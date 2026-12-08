@@ -1,0 +1,24 @@
+# Upstream's workflows target DeepSeek's runners, secrets and release channels.
+# Their files stay (so upstream merges stay clean) but they are disabled in this
+# repository; this job re-applies that after every push, so workflows a sync adds
+# never run here. Only vora-* workflows stay enabled.
+name: Vora · Disable upstream workflows
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  disable:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/actions/workflows" --paginate \
+            --jq '.workflows[] | select(.state == "active") | select(.path | test("^\\.github/workflows/vora-") | not) | .id' |
+          while read -r id; do gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/${id}/disable"; done

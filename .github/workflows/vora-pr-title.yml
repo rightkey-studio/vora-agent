@@ -1,0 +1,32 @@
+# Release notes come from merged PR titles, so every PR title is a conventional
+# commit with a Chinese summary, and its type becomes the label the notes group by.
+name: Vora · PR title
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  title:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check title and label the change type
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: ${{ github.event.pull_request.title }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          pattern='^(feat|fix|perf|refactor|docs|chore|ci|build|test)(\([a-z0-9-]+\))?!?: .+'
+          if ! [[ "$TITLE" =~ $pattern ]]; then
+            echo "::error::PR 标题需为约定式格式，例如 feat(vora): 首页加入积分面板"
+            exit 1
+          fi
+          type="${BASH_REMATCH[1]}"
+          scope="${BASH_REMATCH[2]}"
+          label="$type"
+          [[ "$type" == chore && "$scope" == "(upstream)" ]] && label=upstream
+          gh label create "$label" --repo "$GITHUB_REPOSITORY" --force >/dev/null
+          gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-label "$label"

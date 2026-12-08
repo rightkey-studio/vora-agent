@@ -18,3 +18,4 @@
 | builder-exclusions | `apps/desktop/scripts/runtime-file-policy.ts` | 运行时封存清单省略 electron-builder 默认丢弃的文件名（`.gitkeep`、`.npmignore` 等，直接读它的 `excludedNames`），否则安装包的 ASAR 完整性校验失败。上游自己的依赖里碰巧没有这类文件，预装插件的依赖有 |
 | hooks-scope | `lefthook.yml` | 提交钩子的 oxlint 自动修复与空白检查不作用于 `vora/`：插件工作区有自己的规则与 `npm run check`，上游的 `--fix` 会悄悄改写迁入的插件脚本 |
 | icons | （无标记）`apps/desktop/resources/icon.png`、`icon-macos.png`、`icon-windows.png`、`tray-windows.ico`、`apps/desktop/installer/assets/*.png`、`apps/desktop/renderer/assets/welcome-brand.svg` | 由 `vora/scripts/render-brand-assets.mjs` 从 `vora/brand/` 生成；合并冲突时取我们的版本并重跑脚本。上游 `resources/icon*.svg` 不进安装包，保持原样 |
+| upstream-automation | （无标记）`.github/dependabot.yml`（删除） | 依赖升级只随上游版本进入；Dependabot 会让我们的依赖偏离上游锁文件。上游工作流文件保留，在仓库设置里停用（见 `vora-disable-upstream-workflows.yml`） |
