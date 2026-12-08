@@ -10,10 +10,14 @@
  *    merges the two macOS architectures into one nightly-mac.yml (electron-updater picks the
  *    file whose name matches the running architecture), and uploads them to the rolling
  *    `update-feed` release that PRODUCT_UPDATE_FEED_URL names.
+ * Resumable: the release is created as a draft, every file is uploaded on its own with retries
+ * (large uploads to GitHub can be reset mid-way), and only then is the draft published. Rerun the
+ * script after a failure: it reuses the draft, skips files already uploaded at their full size and
+ * replaces partial ones.
  * Requires the gh CLI authenticated with contents: write.
  */
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -60,7 +64,7 @@ const feedFiles = [...feeds].map(([file, info]) => {
   return path
 })
 
-const previous = gh('release', 'list', '--repo', repo, '--limit', '100', '--json', 'tagName', '--jq', '.[].tagName')
+const previous = gh('release', 'list', '--repo', repo, '--limit', '100', '--exclude-drafts', '--json', 'tagName', '--jq', '.[].tagName')
   .split('\n').filter(name => /^v\d/u.test(name) && name !== tag)[0]
 const generated = values['dry-run'] ? '' : JSON.parse(gh('api', `repos/${repo}/releases/generate-notes`, '-f', `tag_name=${tag}`,
   ...(previous === undefined ? [] : ['-f', `previous_tag_name=${previous}`]))).body
@@ -73,11 +77,36 @@ writeFileSync(notesPath, notes)
 console.log(`publish: ${tag} to ${repo}\n  assets: ${assets.length}\n  feed: ${feedFiles.map(file => file.split('/').pop()).join(', ')}`)
 if (values['dry-run']) process.exit(0)
 
-gh('release', 'create', tag, '--repo', repo, '--prerelease', '--title', `Vora Agent ${PRODUCT_VERSION}`, '--notes-file', notesPath, ...assets)
-const feedExists = gh('release', 'list', '--repo', repo, '--limit', '100', '--json', 'tagName', '--jq', '.[].tagName').split('\n').includes(FEED_TAG)
-if (!feedExists) {
+const listReleases = () => JSON.parse(gh('api', `repos/${repo}/releases?per_page=100`))
+const releases = () => listReleases().map(release => release.tag_name)
+/**
+ * Upload one file, retrying resets; --clobber replaces a partial upload left by an earlier attempt.
+ * Versioned assets already uploaded at full size are skipped; feed files always replace the old ones.
+ */
+function upload(release, file, { resume }) {
+  const name = file.split('/').pop()
+  const existing = listReleases().find(entry => entry.tag_name === release)?.assets.find(asset => asset.name === name)
+  if (resume && existing?.state === 'uploaded' && existing.size === statSync(file).size) return
+  for (let attempt = 1; ; attempt++) {
+    try { gh('release', 'upload', release, '--repo', repo, '--clobber', file); return }
+    catch (error) {
+      if (attempt === 4) throw error
+      console.warn(`publish: retrying ${name} (attempt ${attempt} failed)`)
+    }
+  }
+}
+
+if (!releases().includes(tag)) {
+  // The draft's tag is created on publication; pin it to the commit the artifacts were built from.
+  const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim()
+  gh('release', 'create', tag, '--repo', repo, '--draft', '--prerelease', '--target', commit,
+    '--title', `Vora Agent ${PRODUCT_VERSION}`, '--notes-file', notesPath)
+}
+for (const asset of assets) upload(tag, asset, { resume: true })
+gh('release', 'edit', tag, '--repo', repo, '--draft=false', '--prerelease')
+if (!releases().includes(FEED_TAG)) {
   gh('release', 'create', FEED_TAG, '--repo', repo, '--prerelease', '--title', 'Update feed',
     '--notes', '自动更新使用的渠道文件，由发布流程覆盖；请从版本 release 下载安装包。')
 }
-gh('release', 'upload', FEED_TAG, '--repo', repo, '--clobber', ...feedFiles)
+for (const file of feedFiles) upload(FEED_TAG, file, { resume: false })
 console.log(`publish: ${tag} released; ${FEED_TAG} now serves ${PRODUCT_VERSION}`)
