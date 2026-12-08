@@ -1,0 +1,4 @@
+# dsh bundle layer: mount the 工作台 Host and its browser client.
+- insert:
+    - id: dsh-workbench
+      name: '@dsh-plugins/dsh-workbench'

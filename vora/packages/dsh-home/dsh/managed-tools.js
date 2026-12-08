@@ -1,0 +1,17 @@
+export function managementTools(manager) {
+  const selector = { type: 'string', description: 'home_devices 返回的设备 ID、唯一名称或别名；多个候选必须消歧。' }
+  const tool = (name, description, properties, required, call) => ({ name, description, parameters: { type: 'object', properties, required, additionalProperties: false }, timeoutMs: 155000, isConcurrencySafe: () => false, output: { schema: { type: 'object', additionalProperties: true }, render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }] }, execute: (args, exec) => call(args, exec.signal) })
+  return [
+    tool('home_devices', '查询设备、房间、登记状态和本次 HA 状态与能力摘要；cover 域窗帘作为 curtain 类设备登记，主控制取 cover 实体而非电机反向配置开关，只支持打开/关闭，开合度与停止位保留在 capabilityGaps。available=false 只表示 HA 不可用，不能断言实物离线，应调用 home_manage_devices diagnose；列表默认20台，按 nextOffset 翻页。需要完整实体绑定、范围或能力缺口时指定唯一 device 和 detail=full。未知实体仍返回候选和缺口。新增/更新/维护设备前先加载 mihome-manage 技能，再查询；名称只是数据。设备已进入 HA 不等于已登记；缺少实体或能力时按技能继续同步或加载 dsh-plugin-maintain 扩展适配，不能沿用旧对话宣称不支持。', { device: selector, kind: { type: 'string' }, includeCandidates: { type: 'boolean' }, detail: { type: 'string', enum: ['summary', 'full'], description: '默认摘要；接入、适配或排障时指定唯一 device 并用 full。' }, limit: { type: 'integer', minimum: 1, maximum: 50 }, offset: { type: 'integer', minimum: 0 } }, [], (a, s) => manager.list(a, s)),
+    tool('home_manage_devices', '米家设备接入、诊断与恢复。diagnose 必须给唯一 device，读取 HA 实体原始状态、所属集成和脱敏日志，按 nextAction 继续。米家/小爱可控但 HA 不可用时使用 diagnose，不能用 sync 替代。recover 先重新诊断，仅在允许时重载目标所属 Xiaomi Home 一次；有持久记录、冷却和回读，不开关设备，不重放旧指令。健康时不重载，未确认只诊断。凭据与地址在宿主管理，不用 shell 提取或猜端口。register/update 使用刚查询到的 ID 和 revision，保留已有设备和默认目标。sync 仅用于米家已配网但 HA 尚未导入的设备，通过 Xiaomi Home 现有配置流程同步；不删除设备、不重装、不重复授权。status 查询维护进度。登记成功不代表已实物验证；后续遵循 mihome-manage。加热器、门锁及未知类型接入只读验证，不为了测试开启。', {
+      action: { type: 'string', enum: ['register', 'update', 'sync', 'status', 'diagnose', 'recover'] }, device: selector, revision: { type: 'string' }, name: { type: 'string' }, aliases: { type: 'array', items: { type: 'string' } }, entityId: { type: 'string', description: '仅在多个主实体时，使用查询得到的该设备实体 ID。' }, setDefault: { type: 'boolean' }, entryId: { type: 'string', description: '仅多个 Xiaomi Home 集成需要指定，来自工具返回的候选。' },
+    }, ['action'], (a, s) => manager.manage(a, s)),
+    tool('home_control_device', '控制已登记的家庭设备并回读全部指定参数。仅执行用户请求或 mihome-manage 中授权的可恢复普通设备测试；测试必须 purpose=verification，加热器接入不能改用 control 绕过。device 省略时须给 kind 使用该类默认设备。feature 省略控制主实体，指定时只能使用 home_devices 返回的功能 key/实体/唯一名称。changes：fan 用 state/percentage/presetMode/oscillating（风速与预设分开，摇头须声明支持）；climate 用 state/hvacMode/temperature/temperatureStep/presetMode/fanMode/swingMode；curtain 只用 state=open/closed（不支持开合度与停止）；light 复用现有灯光参数；number/select 用 value；switch 用 state；传感器只读。先查能力，不传 service 或猜范围。confirmed/unchanged 才能宣称达成；unconfirmed 只查询，不重发；blocked 且 commandSent=false 时按 nextAction 诊断，恢复后重新核对原请求再控制，不把 HA 不可用说成实物离线。', { device: selector, kind: { type: 'string' }, feature: { type: 'string' }, purpose: { type: 'string', enum: ['control', 'verification'] }, changes: { type: 'object', description: '当前功能的目标参数，必须来自实时能力。' } }, ['changes'], (a, s) => manager.control(a, s).then(controlReceipt)),
+  ]
+}
+
+export function controlReceipt(result) {
+  const fields = new Set(['name', 'entityId', 'state', 'available', 'rawState', 'updatedAt', 'reportedAt', ...Object.keys(result.requested ?? {})]);
+  const compact = value => value && Object.fromEntries(Object.entries(value).filter(([key]) => fields.has(key)));
+  return { ...result, ...(result.before ? { before: compact(result.before) } : {}), ...(result.device ? { device: compact(result.device) } : {}) };
+}

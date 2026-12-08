@@ -1,0 +1,261 @@
+import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname } from 'node:path'
+import { SignInError } from './errors.js'
+
+// 2: the record carries the provider's credentials and the account's balance (2026-12-07, real Vora sign-in).
+const FORMAT = 2
+const text = (value, max) => typeof value === 'string' && value.trim().length > 0 && value.length <= max
+// Refresh this long before the access token runs out, so a request never starts with one about to expire.
+const REFRESH_MARGIN_MS = 60_000
+// How often a read goes back to Vora to see that this computer is still signed in, and how long it waits for that.
+const CHECK_EVERY_MS = 60_000
+const CHECK_WAIT_MS = 2_000
+
+function validAccount(account) {
+  if (account === null || typeof account !== 'object') throw new Error('provider returned no account')
+  // The avatar is an expiring signed address: shown, never kept as the account's identity; every check refreshes it.
+  const { id, name, email = null, avatar = null } = account
+  if (!text(id, 128) || !text(name, 80) || !(email === null || text(email, 254))) throw new Error('provider returned an invalid account')
+  return { id, name, email, avatar: text(avatar, 4096) && /^https?:\/\//.test(avatar) ? avatar : null }
+}
+
+function validCredentials(credentials) {
+  if (credentials === undefined || credentials === null) return null
+  const { accessToken, refreshToken, expiresAt, scope = '' } = credentials
+  if (!text(accessToken, 512) || !text(refreshToken, 512) || !Number.isFinite(expiresAt)) throw new Error('provider returned invalid credentials')
+  return { accessToken, refreshToken, expiresAt, scope: String(scope) }
+}
+
+const validCredits = (value) => (Number.isFinite(value) ? value : null)
+
+function load(file, provider) {
+  let raw
+  try { raw = readFileSync(file, 'utf8') } catch (error) {
+    if (error.code === 'ENOENT') return null
+    throw error
+  }
+  // A record this version cannot read signs the user out rather than trusting it; the next sign-in replaces it.
+  try {
+    const record = JSON.parse(raw)
+    if (record?.format !== FORMAT) throw new Error('unknown format')
+    // A session from another provider (the mock one, say) is not a Vora sign-in.
+    if (record.provider !== provider) throw new Error(`signed in through ${record.provider}, not ${provider}`)
+    return { ...record, account: validAccount(record.account), credentials: validCredentials(record.credentials), credits: validCredits(record.credits) }
+  } catch (error) {
+    console.error(`[dsh-vora] ignoring unreadable session ${file}: ${error.message}`)
+    return null
+  }
+}
+
+function persist(file, record) {
+  mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
+  const temporary = `${file}.${process.pid}.tmp`
+  const handle = openSync(temporary, 'w', 0o600)
+  try { writeFileSync(handle, JSON.stringify(record, null, 2) + '\n'); fsyncSync(handle) } finally { closeSync(handle) }
+  renameSync(temporary, file)
+}
+
+const settleWithin = (promise, ms) => Promise.race([promise.catch(() => {}), new Promise(resolve => setTimeout(resolve, ms).unref?.())])
+
+// The signed-in account, kept in a Host-private file. Callers only get the public view: status, provider, account and
+// balance, never what the provider stored to stay signed in.
+//
+// Signing in is optional: a user who skips it is a guest (`guest: true` in the signed-out view) and keeps working
+// with everything that does not need a Vora account. The choice is kept on this computer until they sign in or out.
+//
+// A browser sign-in waits for the user in another app for minutes, so it runs in the background: sign-in answers at
+// once with `waiting`, and reads report the outcome (signed in, or `failure` until the next attempt).
+export class VoraSession {
+  #file
+  #guestFile
+  #guest
+  #provider
+  #now
+  #record
+  // The sign-in in progress: { method, via, controller, promise }.
+  #flow = null
+  #failure = null
+  #refreshing = null
+  #checking = null
+  // Bumped by every sign-out, so work that was still running when the user signed out is discarded.
+  #epoch = 0
+
+  constructor({ file, guestFile = null, provider, now = Date.now }) {
+    this.#file = file
+    this.#guestFile = guestFile
+    this.#provider = provider
+    this.#now = now
+    this.#record = load(file, provider.id)
+    this.#guest = this.#record === null && guestFile !== null && existsSync(guestFile)
+  }
+
+  get signedIn() { return this.#record !== null }
+
+  view() {
+    if (this.#record === null) {
+      return {
+        status: 'signed-out',
+        provider: this.#provider.id,
+        ...(this.#guest ? { guest: true } : {}),
+        ...(this.#flow?.method === 'browser' ? { waiting: this.#flow.via ?? 'browser' } : {}),
+        ...(this.#failure ? { failure: this.#failure.toJSON() } : {}),
+      }
+    }
+    const { provider, account, credits } = this.#record
+    return { status: 'signed-in', provider, account: { ...account }, credits }
+  }
+
+  // The view for a page: signed out, with the methods Vora offers; signed in, after making sure (briefly) that Vora
+  // still knows this computer.
+  async get() {
+    if (this.#record?.credentials && this.#now() - (this.#record.checkedAt ?? 0) >= CHECK_EVERY_MS) await settleWithin(this.#check(), CHECK_WAIT_MS)
+    return this.withMethods(this.view())
+  }
+
+  // Every signed-out answer carries the ways in, so the page never draws a partial row (after signing out too).
+  async withMethods(view) {
+    return view?.status === 'signed-out' && !view.methods ? { ...view, methods: await this.#provider.options?.() ?? { email: true, providers: [] } } : view
+  }
+
+  async sendCode(email) {
+    this.#failure = null
+    await this.#provider.sendCode(email)
+    return { sent: true }
+  }
+
+  // Email: answers when signed in or refused. Browser: answers at once; the outcome shows up in later reads.
+  async signIn(input = {}) {
+    if (this.#record) return this.view()
+    // Another way in replaces a browser sign-in still waiting; the same way again joins it.
+    if (this.#flow) {
+      if (this.#flow.method === input.method && this.#flow.via === (input.provider ?? null)) return input.method === 'browser' ? this.view() : this.#flow.promise
+      this.#stopFlow()
+    }
+    this.#failure = null
+    const epoch = this.#epoch
+    const controller = new AbortController()
+    const flow = { method: input.method, via: input.provider ?? null, controller }
+    flow.promise = this.#provider.signIn(input, { signal: controller.signal }).then((result) => {
+      if (epoch !== this.#epoch || this.#flow !== flow) return this.view()
+      const record = {
+        format: FORMAT, provider: this.#provider.id, account: validAccount(result?.account), credits: validCredits(result?.credits),
+        credentials: validCredentials(result?.credentials), signedInAt: new Date(this.#now()).toISOString(), checkedAt: this.#now(),
+      }
+      persist(this.#file, record)
+      this.#record = record
+      this.#leaveGuest()
+      return this.view()
+    }).finally(() => { if (this.#flow === flow) this.#flow = null })
+    this.#flow = flow
+    if (input.method !== 'browser') return flow.promise
+    flow.promise.catch((error) => {
+      if (epoch !== this.#epoch || controller.signal.aborted) return
+      console.error('[dsh-vora] browser sign-in failed:', error?.detail ?? error)
+      this.#failure = error instanceof SignInError ? error : new SignInError('server')
+    })
+    return this.view()
+  }
+
+  // Go on without signing in.
+  skip() {
+    if (this.#record) return this.view()
+    if (this.#guestFile) persist(this.#guestFile, { format: 1, since: new Date(this.#now()).toISOString() })
+    this.#guest = true
+    return this.view()
+  }
+
+  // The browser sign-in under way, opened again in the browser.
+  async reopen() {
+    if (this.#flow?.method === 'browser') await this.#provider.reopen?.()
+    return this.view()
+  }
+
+  cancel() {
+    this.#stopFlow()
+    this.#failure = null
+    return this.view()
+  }
+
+  // Forgets the record at once; telling Vora (so this computer leaves「已连接的 Agent」) happens on the side.
+  signOut() {
+    this.#epoch += 1
+    this.#stopFlow()
+    this.#failure = null
+    const credentials = this.#record?.credentials
+    rmSync(this.#file, { force: true })
+    this.#record = null
+    // Signing out is a choice about the account, so the entry stage asks again instead of resuming as a guest.
+    this.#leaveGuest()
+    this.#refreshing = null
+    this.#checking = null
+    if (credentials && this.#provider.revoke) {
+      this.#provider.revoke(credentials).catch(error => console.error('[dsh-vora] revoking on sign-out failed:', error?.detail ?? error))
+    }
+    return this.view()
+  }
+
+  // A live access token for Vora (MCP and the account routes), refreshed when due. Throws SignInError('signed-out')
+  // when Vora no longer accepts this computer, which also signs it out here.
+  async accessToken() {
+    const record = this.#record
+    if (record === null || !record.credentials) throw new SignInError('signed-out', 'not signed in to Vora')
+    if (record.credentials.expiresAt - this.#now() > REFRESH_MARGIN_MS) return record.credentials.accessToken
+    this.#refreshing ??= this.#refresh(record).finally(() => { this.#refreshing = null })
+    return this.#refreshing
+  }
+
+  #leaveGuest() {
+    this.#guest = false
+    if (this.#guestFile) rmSync(this.#guestFile, { force: true })
+  }
+
+  #stopFlow() {
+    if (!this.#flow) return
+    this.#flow.controller.abort(new SignInError('cancelled'))
+    this.#flow = null
+  }
+
+  async #refresh(record) {
+    const epoch = this.#epoch
+    try {
+      const credentials = validCredentials(await this.#provider.refresh(record.credentials))
+      if (epoch !== this.#epoch || this.#record !== record) throw new SignInError('signed-out', 'signed out while refreshing')
+      this.#save({ ...record, credentials })
+      return credentials.accessToken
+    } catch (error) {
+      if (error instanceof SignInError && error.code === 'signed-out' && epoch === this.#epoch && this.#record === record) this.#forget('the refresh token was refused')
+      throw error
+    }
+  }
+
+  // Reads the account again: the name or balance may have changed, or the user disconnected this computer on the web.
+  // Only Vora saying no signs out; an unreachable Vora keeps the user signed in.
+  #check() {
+    this.#checking ??= (async () => {
+      const epoch = this.#epoch
+      try {
+        await this.accessToken()
+        const record = this.#record
+        const { account, credits } = await this.#provider.account(record.credentials)
+        if (epoch === this.#epoch && this.#record === record) this.#save({ ...record, account: validAccount(account), credits: validCredits(credits), checkedAt: this.#now() })
+      } catch (error) {
+        if (error instanceof SignInError && error.code === 'signed-out' && epoch === this.#epoch && this.#record) this.#forget('Vora no longer accepts this computer')
+        else console.error('[dsh-vora] checking the session failed:', error?.detail ?? error)
+      }
+    })().finally(() => { this.#checking = null })
+    return this.#checking
+  }
+
+  #save(record) {
+    persist(this.#file, record)
+    this.#record = record
+  }
+
+  #forget(reason) {
+    console.error(`[dsh-vora] signed out: ${reason}`)
+    this.#epoch += 1
+    rmSync(this.#file, { force: true })
+    this.#record = null
+    this.#failure = new SignInError('signed-out')
+  }
+}

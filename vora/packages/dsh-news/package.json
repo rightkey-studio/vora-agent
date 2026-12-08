@@ -1,0 +1,672 @@
+{
+  "name": "@dsh-plugins/dsh-news",
+  "version": "0.1.0",
+  "description": "资讯热点：采集、AI 精选、事件聚合与日报。基于 AIHOT 开源项目迁移。",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "exports": {
+    ".": "./dsh/index.js",
+    "./dsh": "./dsh/index.js",
+    "./client": "./dsh/client.js",
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "dsh": ">=0.2.1-rc.3"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [],
+      "platform": "web",
+      "immediately": true
+    },
+    "meta": {
+      "id": "dsh-news",
+      "name": "dsh-news",
+      "description": "资讯热点：公开信源采集、AI 精选、事件聚合与报告。",
+      "layer": "product",
+      "configSchema": {
+        "fields": [
+          {
+            "key": "collectEnabled",
+            "label": "自动采集",
+            "type": "boolean",
+            "default": true,
+            "group": "运行"
+          },
+          {
+            "key": "modelCallsEnabled",
+            "label": "AI 处理",
+            "type": "boolean",
+            "default": true,
+            "group": "运行"
+          },
+          {
+            "key": "modelMode",
+            "label": "模型配置",
+            "type": "select",
+            "default": "main",
+            "options": [
+              {
+                "value": "main",
+                "label": "跟随主会话"
+              },
+              {
+                "value": "registered",
+                "label": "已有 DSH 模型"
+              },
+              {
+                "value": "custom",
+                "label": "自定义连接"
+              }
+            ],
+            "group": "模型"
+          },
+          {
+            "key": "provider",
+            "label": "DSH Provider",
+            "type": "text",
+            "group": "模型",
+            "visibleWhen": {
+              "key": "modelMode",
+              "in": [
+                "registered"
+              ]
+            }
+          },
+          {
+            "key": "model",
+            "label": "DSH 模型",
+            "type": "text",
+            "group": "模型",
+            "visibleWhen": {
+              "key": "modelMode",
+              "in": [
+                "registered"
+              ]
+            }
+          },
+          {
+            "key": "baseUrl",
+            "label": "自定义 Base URL",
+            "type": "text",
+            "group": "模型",
+            "visibleWhen": {
+              "key": "modelMode",
+              "in": [
+                "custom"
+              ]
+            }
+          },
+          {
+            "key": "customModel",
+            "label": "自定义模型",
+            "type": "text",
+            "group": "模型",
+            "visibleWhen": {
+              "key": "modelMode",
+              "in": [
+                "custom"
+              ]
+            }
+          },
+          {
+            "key": "apiKey",
+            "label": "自定义 API key",
+            "type": "secret",
+            "group": "模型",
+            "visibleWhen": {
+              "key": "modelMode",
+              "in": [
+                "custom"
+              ]
+            }
+          },
+          {
+            "key": "customVision",
+            "label": "自定义模型支持图片",
+            "type": "boolean",
+            "default": false,
+            "group": "模型",
+            "visibleWhen": {
+              "key": "modelMode",
+              "in": [
+                "custom"
+              ]
+            }
+          },
+          {
+            "key": "stageModels",
+            "label": "阶段模型覆盖",
+            "type": "textarea",
+            "default": "{}",
+            "maxLength": 10000,
+            "description": "JSON：{\"score\":{\"provider\":\"已注册路由\",\"model\":\"模型 ID\"}}；空对象表示全部继承。",
+            "group": "模型"
+          },
+          {
+            "key": "timeoutMs",
+            "label": "模型超时（毫秒）",
+            "type": "number",
+            "default": 180000,
+            "min": 1000,
+            "max": 600000,
+            "group": "运行"
+          },
+          {
+            "key": "concurrency",
+            "label": "处理并发",
+            "type": "number",
+            "default": 2,
+            "min": 1,
+            "max": 6,
+            "group": "运行"
+          },
+          {
+            "key": "perMinute",
+            "label": "模型每分钟请求上限",
+            "type": "number",
+            "default": 300,
+            "min": 0,
+            "max": 100000,
+            "group": "运行"
+          },
+          {
+            "key": "perHour",
+            "label": "模型每小时请求上限",
+            "type": "number",
+            "default": 6000,
+            "min": 0,
+            "max": 100000,
+            "group": "运行"
+          },
+          {
+            "key": "perDay",
+            "label": "模型每日请求上限",
+            "type": "number",
+            "default": 40000,
+            "min": 0,
+            "max": 1000000,
+            "group": "运行"
+          },
+          {
+            "key": "socialdataKey",
+            "label": "SocialData API key（X）",
+            "type": "secret",
+            "group": "可选服务"
+          },
+          {
+            "key": "dajialaKey",
+            "label": "Dajiala key（公众号）",
+            "type": "secret",
+            "group": "可选服务"
+          },
+          {
+            "key": "jinaKey",
+            "label": "Jina API key（正文兜底）",
+            "type": "secret",
+            "group": "可选服务"
+          },
+          {
+            "key": "githubToken",
+            "label": "GitHub token",
+            "type": "secret",
+            "group": "可选服务"
+          },
+          {
+            "key": "embeddingKey",
+            "label": "Embedding API key",
+            "type": "secret",
+            "group": "可选服务"
+          },
+          {
+            "key": "egressProxyUrl",
+            "label": "采集代理 URL",
+            "type": "text",
+            "group": "可选服务"
+          },
+          {
+            "key": "embeddingBaseUrl",
+            "label": "Embedding Base URL",
+            "type": "text",
+            "group": "可选服务"
+          },
+          {
+            "key": "embeddingModel",
+            "label": "Embedding 模型",
+            "type": "text",
+            "group": "可选服务"
+          },
+          {
+            "key": "promptContentUnderstanding",
+            "label": "内容理解规则",
+            "type": "textarea",
+            "default": "",
+            "emptyUsesDefault": true,
+            "contextRule": "promptContentUnderstanding",
+            "contextSlot": "news.pipeline",
+            "contextType": "rule",
+            "maxLength": 20000,
+            "rows": 4,
+            "group": "资讯处理提示词",
+            "description": "上游 content-understanding.md；保存后用于后续任务，不自动重算历史内容。"
+          },
+          {
+            "key": "promptGroupBatch",
+            "label": "批量事件归组",
+            "type": "textarea",
+            "default": "",
+            "emptyUsesDefault": true,
+            "contextRule": "promptGroupBatch",
+            "contextSlot": "news.pipeline",
+            "contextType": "rule",
+            "maxLength": 20000,
+            "rows": 4,
+            "group": "资讯处理提示词",
+            "description": "上游 group-batch.md；保存后用于后续任务，不自动重算历史内容。"
+          },
+          {
+            "key": "promptGroupDefinitions",
+            "label": "group-definitions",
+            "type": "textarea",
+            "default": "",
+            "emptyUsesDefault": true,
+            "contextRule": "promptGroupDefinitions",
+            "contextSlot": "news.pipeline",
+            "contextType": "rule",
+            "maxLength": 20000,
+            "rows": 4,
+            "group": "资讯处理提示词",
+            "description": "上游 group-definitions.md；保存后用于后续任务，不自动重算历史内容。"
+          },
+          {
+            "key": "promptGroupMethod",
+            "label": "group-method",
+            "type": "textarea",
+            "default": "",
+            "emptyUsesDefault": true,
+            "contextRule": "promptGroupMethod",
+            "contextSlot": "news.pipeline",
+            "contextType": "rule",
+            "maxLength": 20000,
+            "rows": 4,
+            "group": "资讯处理提示词",
+            "description": "上游 group-method.md；保存后用于后续任务，不自动重算历史内容。"
+          },
+          {
+            "key": "promptGroupPair",
+            "label": "事件归组复核",
+            "type": "textarea",
+            "default": "",
+            "emptyUsesDefault": true,
+            "contextRule": "promptGroupPair",
+            "contextSlot": "news.pipeline",
+            "contextType": "rule",
+            "maxLength": 20000,
+            "rows": 4,
+            "group": "资讯处理提示词",
+            "description": "上游 group-pair.md；保存后用于后续任务，不自动重算历史内容。"
+          },
+          {
+            "key": "promptGroupSignal",
+            "label": "讨论信号归组",
+            "type": "textarea",
+            "default": "",
+            "emptyUsesDefault": true,
+            "contextRule": "promptGroupSignal",
+            "contextSlot": "news.pipeline",
+            "contextType": "rule",
+            "maxLength": 20000,
+            "rows": 4,
+            "group": "资讯处理提示词",
+            "description": "上游 group-signal.md；保存后用于后续任务，不自动重算历史内容。"
+          },
+          {
+            "key": "promptIdentityContext",
+            "label": "identity-context",
+            "type": "textarea",
+            "default": "",
+            "emptyUsesDefault": true,
+            "contextRule": "promptIdentityContext",
+            "contextSlot": "news.pipeline",
+            "contextType": "rule",
+            "maxLength": 20000,
+            "rows": 4,
+            "group": "资讯处理提示词",
+            "description": "上游 identity-context.md；保存后用于后续任务，不自动重算历史内容。"
+          },
+          {
+            "key": "promptPrefilter",
+            "label": "行业预筛",
+            "type": "textarea",
+            "default": "",
+            "emptyUsesDefault": true,
+            "contextRule": "promptPrefilter",
+            "contextSlot": "news.pipeline",
+            "contextType": "rule",
+            "maxLength": 20000,
+            "rows": 4,
+            "group": "资讯处理提示词",
+            "description": "上游 prefilter.md；保存后用于后续任务，不自动重算历史内容。"
+          },
+          {
+            "key": "promptReportDailyLead",
+            "label": "日报导语",
+            "type": "textarea",
+            "default": "",
+            "emptyUsesDefault": true,
+            "contextRule": "promptReportDailyLead",
+            "contextSlot": "news.pipeline",
+            "contextType": "rule",
+            "maxLength": 20000,
+            "rows": 4,
+            "group": "资讯处理提示词",
+            "description": "上游 report-daily-lead.md；保存后用于后续任务，不自动重算历史内容。"
+          },
+          {
+            "key": "promptReportPeriod",
+            "label": "周报与月报",
+            "type": "textarea",
+            "default": "",
+            "emptyUsesDefault": true,
+            "contextRule": "promptReportPeriod",
+            "contextSlot": "news.pipeline",
+            "contextType": "rule",
+            "maxLength": 20000,
+            "rows": 4,
+            "group": "资讯处理提示词",
+            "description": "上游 report-period.md；保存后用于后续任务，不自动重算历史内容。"
+          },
+          {
+            "key": "promptRulesAnswerFirstSummary",
+            "label": "rules-answer-first-summary",
+            "type": "textarea",
+            "default": "",
+            "emptyUsesDefault": true,
+            "contextRule": "promptRulesAnswerFirstSummary",
+            "contextSlot": "news.pipeline",
+            "contextType": "rule",
+            "maxLength": 20000,
+            "rows": 4,
+            "group": "资讯处理提示词",
+            "description": "上游 rules-answer-first-summary.md；保存后用于后续任务，不自动重算历史内容。"
+          },
+          {
+            "key": "promptRulesAntiHallucination",
+            "label": "rules-anti-hallucination",
+            "type": "textarea",
+            "default": "",
+            "emptyUsesDefault": true,
+            "contextRule": "promptRulesAntiHallucination",
+            "contextSlot": "news.pipeline",
+            "contextType": "rule",
+            "maxLength": 20000,
+            "rows": 4,
+            "group": "资讯处理提示词",
+            "description": "上游 rules-anti-hallucination.md；保存后用于后续任务，不自动重算历史内容。"
+          },
+          {
+            "key": "promptRulesDomain",
+            "label": "rules-domain",
+            "type": "textarea",
+            "default": "",
+            "emptyUsesDefault": true,
+            "contextRule": "promptRulesDomain",
+            "contextSlot": "news.pipeline",
+            "contextType": "rule",
+            "maxLength": 20000,
+            "rows": 4,
+            "group": "资讯处理提示词",
+            "description": "上游 rules-domain.md；保存后用于后续任务，不自动重算历史内容。"
+          },
+          {
+            "key": "promptRulesSelfContainedTitle",
+            "label": "rules-self-contained-title",
+            "type": "textarea",
+            "default": "",
+            "emptyUsesDefault": true,
+            "contextRule": "promptRulesSelfContainedTitle",
+            "contextSlot": "news.pipeline",
+            "contextType": "rule",
+            "maxLength": 20000,
+            "rows": 4,
+            "group": "资讯处理提示词",
+            "description": "上游 rules-self-contained-title.md；保存后用于后续任务，不自动重算历史内容。"
+          },
+          {
+            "key": "promptSafety",
+            "label": "输入安全规则",
+            "type": "textarea",
+            "default": "",
+            "emptyUsesDefault": true,
+            "contextRule": "promptSafety",
+            "contextSlot": "news.pipeline",
+            "contextType": "rule",
+            "maxLength": 20000,
+            "rows": 4,
+            "group": "资讯处理提示词",
+            "description": "上游 safety.md；保存后用于后续任务，不自动重算历史内容。"
+          },
+          {
+            "key": "promptSelectionScore",
+            "label": "精选评分",
+            "type": "textarea",
+            "default": "",
+            "emptyUsesDefault": true,
+            "contextRule": "promptSelectionScore",
+            "contextSlot": "news.pipeline",
+            "contextType": "rule",
+            "maxLength": 20000,
+            "rows": 4,
+            "group": "资讯处理提示词",
+            "description": "上游 selection-score.md；保存后用于后续任务，不自动重算历史内容。"
+          },
+          {
+            "key": "promptStoryDigest",
+            "label": "事件综述",
+            "type": "textarea",
+            "default": "",
+            "emptyUsesDefault": true,
+            "contextRule": "promptStoryDigest",
+            "contextSlot": "news.pipeline",
+            "contextType": "rule",
+            "maxLength": 20000,
+            "rows": 4,
+            "group": "资讯处理提示词",
+            "description": "上游 story-digest.md；保存后用于后续任务，不自动重算历史内容。"
+          },
+          {
+            "key": "promptStructure",
+            "label": "结构化抽取",
+            "type": "textarea",
+            "default": "",
+            "emptyUsesDefault": true,
+            "contextRule": "promptStructure",
+            "contextSlot": "news.pipeline",
+            "contextType": "rule",
+            "maxLength": 20000,
+            "rows": 4,
+            "group": "资讯处理提示词",
+            "description": "上游 structure.md；保存后用于后续任务，不自动重算历史内容。"
+          },
+          {
+            "key": "promptSummarizeArticleEmpty",
+            "label": "summarize-article-empty",
+            "type": "textarea",
+            "default": "",
+            "emptyUsesDefault": true,
+            "contextRule": "promptSummarizeArticleEmpty",
+            "contextSlot": "news.pipeline",
+            "contextType": "rule",
+            "maxLength": 20000,
+            "rows": 4,
+            "group": "资讯处理提示词",
+            "description": "上游 summarize-article-empty.md；保存后用于后续任务，不自动重算历史内容。"
+          },
+          {
+            "key": "promptSummarizeArticle",
+            "label": "summarize-article",
+            "type": "textarea",
+            "default": "",
+            "emptyUsesDefault": true,
+            "contextRule": "promptSummarizeArticle",
+            "contextSlot": "news.pipeline",
+            "contextType": "rule",
+            "maxLength": 20000,
+            "rows": 4,
+            "group": "资讯处理提示词",
+            "description": "上游 summarize-article.md；保存后用于后续任务，不自动重算历史内容。"
+          },
+          {
+            "key": "promptSummarizeLongPostQuoted",
+            "label": "summarize-long-post-quoted",
+            "type": "textarea",
+            "default": "",
+            "emptyUsesDefault": true,
+            "contextRule": "promptSummarizeLongPostQuoted",
+            "contextSlot": "news.pipeline",
+            "contextType": "rule",
+            "maxLength": 20000,
+            "rows": 4,
+            "group": "资讯处理提示词",
+            "description": "上游 summarize-long-post-quoted.md；保存后用于后续任务，不自动重算历史内容。"
+          },
+          {
+            "key": "promptSummarizeLongPost",
+            "label": "summarize-long-post",
+            "type": "textarea",
+            "default": "",
+            "emptyUsesDefault": true,
+            "contextRule": "promptSummarizeLongPost",
+            "contextSlot": "news.pipeline",
+            "contextType": "rule",
+            "maxLength": 20000,
+            "rows": 4,
+            "group": "资讯处理提示词",
+            "description": "上游 summarize-long-post.md；保存后用于后续任务，不自动重算历史内容。"
+          },
+          {
+            "key": "promptSummarizeShortPostQuoted",
+            "label": "summarize-short-post-quoted",
+            "type": "textarea",
+            "default": "",
+            "emptyUsesDefault": true,
+            "contextRule": "promptSummarizeShortPostQuoted",
+            "contextSlot": "news.pipeline",
+            "contextType": "rule",
+            "maxLength": 20000,
+            "rows": 4,
+            "group": "资讯处理提示词",
+            "description": "上游 summarize-short-post-quoted.md；保存后用于后续任务，不自动重算历史内容。"
+          },
+          {
+            "key": "promptSummarizeShortPost",
+            "label": "summarize-short-post",
+            "type": "textarea",
+            "default": "",
+            "emptyUsesDefault": true,
+            "contextRule": "promptSummarizeShortPost",
+            "contextSlot": "news.pipeline",
+            "contextType": "rule",
+            "maxLength": 20000,
+            "rows": 4,
+            "group": "资讯处理提示词",
+            "description": "上游 summarize-short-post.md；保存后用于后续任务，不自动重算历史内容。"
+          },
+          {
+            "key": "promptTranslateBody",
+            "label": "正文翻译",
+            "type": "textarea",
+            "default": "",
+            "emptyUsesDefault": true,
+            "contextRule": "promptTranslateBody",
+            "contextSlot": "news.pipeline",
+            "contextType": "rule",
+            "maxLength": 20000,
+            "rows": 4,
+            "group": "资讯处理提示词",
+            "description": "上游 translate-body.md；保存后用于后续任务，不自动重算历史内容。"
+          },
+          {
+            "key": "promptTranslatePost",
+            "label": "帖子翻译",
+            "type": "textarea",
+            "default": "",
+            "emptyUsesDefault": true,
+            "contextRule": "promptTranslatePost",
+            "contextSlot": "news.pipeline",
+            "contextType": "rule",
+            "maxLength": 20000,
+            "rows": 4,
+            "group": "资讯处理提示词",
+            "description": "上游 translate-post.md；保存后用于后续任务，不自动重算历史内容。"
+          },
+          {
+            "key": "promptUnderstand",
+            "label": "内容理解入口",
+            "type": "textarea",
+            "default": "",
+            "emptyUsesDefault": true,
+            "contextRule": "promptUnderstand",
+            "contextSlot": "news.pipeline",
+            "contextType": "rule",
+            "maxLength": 20000,
+            "rows": 4,
+            "group": "资讯处理提示词",
+            "description": "上游 understand.md；保存后用于后续任务，不自动重算历史内容。"
+          },
+          {
+            "key": "ruleExternalContent",
+            "label": "外部资料边界",
+            "type": "textarea",
+            "default": "",
+            "emptyUsesDefault": true,
+            "contextRule": "ruleExternalContent",
+            "contextSlot": "news.pipeline",
+            "contextType": "rule",
+            "maxLength": 2000,
+            "rows": 4,
+            "group": "资讯处理规则"
+          }
+        ],
+        "contextRulesHidden": true
+      },
+      "contextSchemaVersion": 1,
+      "contextRulesFile": "prompts/rules.json",
+      "contextRpc": "/dsh-news"
+    },
+    "engines": {
+      "dsh": ">=0.2.1-rc.3"
+    }
+  },
+  "dependencies": {
+    "@hugeicons/core-free-icons": "^4.2.2",
+    "@hugeicons/react": "^1.1.9",
+    "@mozilla/readability": "0.6.0",
+    "@tailwindcss/node": "^4.3.3",
+    "@tailwindcss/oxide": "^4.3.3",
+    "cheerio": "1.2.0",
+    "fast-xml-parser": "5.11.1",
+    "linkedom": "0.18.13",
+    "motion": "^12.43.0",
+    "radix-ui": "^1.6.7",
+    "react-router": "^7.18.4",
+    "sanitize-html": "2.17.7",
+    "tailwindcss": "^4.3.3",
+    "undici": "8.11.2",
+    "zod": "4.6.5"
+  },
+  "peerDependencies": {
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "@deepseek-ai/dsh": ">=0.2.1-rc.3"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh": {
+      "optional": true
+    }
+  }
+}

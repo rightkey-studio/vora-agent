@@ -1,0 +1,377 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { __test as hub } from '../packages/dsh-hub/dsh/index.js'
+
+const plugin = {
+  id: 'agent-desktop',
+  schema: {
+    fields: [
+      { key: 'prompt', type: 'textarea', maxLength: 20, emptyUsesDefault: true },
+    ],
+  },
+}
+
+const config = { 'agent-desktop': { prompt: 'old prompt', untouched: 'keep me' } }
+hub.applyConfigPatch(plugin, { prompt: 'line one\nline two' }, config)
+assert.equal(config['agent-desktop'].prompt, 'line one\nline two')
+assert.equal(config['agent-desktop'].untouched, 'keep me')
+
+const boundedNumberPlugin = { id: 'dsh-remote', schema: { fields: [{ key: 'maxDevices', type: 'number', min: 1, max: 16 }] } }
+const boundedNumberConfig = {}
+hub.applyConfigPatch(boundedNumberPlugin, { maxDevices: 4 }, boundedNumberConfig)
+assert.equal(boundedNumberConfig['dsh-remote'].maxDevices, 4)
+assert.throws(() => hub.applyConfigPatch(boundedNumberPlugin, { maxDevices: 0 }, boundedNumberConfig), /out of range/)
+assert.throws(() => hub.applyConfigPatch(boundedNumberPlugin, { maxDevices: 17 }, boundedNumberConfig), /out of range/)
+
+// No range is assumed: a number field must declare its own, and every package's number fields do, around their default.
+assert.throws(() => hub.applyConfigPatch({ id: 'p', schema: { fields: [{ key: 'n', type: 'number' }] } }, { n: 2 }, {}), /declares no range/)
+const { readdir } = await import('node:fs/promises')
+for (const name of await readdir(new URL('../packages/', import.meta.url))) {
+  const manifest = JSON.parse(await readFile(new URL(`../packages/${name}/package.json`, import.meta.url), 'utf8').catch(() => '{}'))
+  for (const field of manifest.dsh?.meta?.configSchema?.fields ?? []) {
+    if (field.type !== 'number') continue
+    assert.ok(Number.isSafeInteger(field.min) && Number.isSafeInteger(field.max) && field.min <= field.default && field.default <= field.max, `${name}.${field.key} declares a range holding its default`)
+  }
+}
+
+hub.applyConfigPatch(plugin, { prompt: '  \n  ' }, config)
+assert.equal('prompt' in config['agent-desktop'], false)
+assert.equal(config['agent-desktop'].untouched, 'keep me')
+
+assert.throws(
+  () => hub.applyConfigPatch(plugin, { prompt: 'x'.repeat(21) }, config),
+  /prompt is too long/,
+)
+assert.throws(
+  () => hub.applyConfigPatch(plugin, { prompt: 42 }, config),
+  /prompt must be a string/,
+)
+
+const promptField = { key: 'prompt', type: 'textarea', default: 'built-in', emptyUsesDefault: true }
+assert.equal(hub.publicConfigValue(promptField, {}), 'built-in')
+assert.equal(hub.publicConfigValue(promptField, { prompt: '  \n' }), 'built-in')
+assert.equal(hub.publicConfigValue(promptField, { prompt: 'custom' }), 'custom')
+assert.equal(hub.publicConfigValue(promptField, { prompt: null }), 'built-in')
+assert.equal(hub.isManagedPlugin('hub'), false)
+assert.equal(hub.isManagedPlugin('assistant'), true)
+assert.equal(hub.isManagedPlugin('agent-desktop'), true)
+
+// 回归：DSH 0.1.2 起 pluginInventory.list() 是异步 Remote；漏 await 会在
+// Promise 上读 entries 静默得到空列表，而不是报错。
+const fakeInventory = {
+  list: async () => ({
+    entries: [
+      { entryId: 'include:dsh-agent-desktop', moduleName: '@dsh-plugins/dsh-agent-desktop', enabled: true, fiberPhase: 'active' },
+      { entryId: 'include:dsh-hub', moduleName: '@dsh-plugins/dsh-hub', enabled: true, fiberPhase: 'active' },
+      { entryId: 'include:market', moduleName: 'dshmarket', enabled: true, fiberPhase: 'active' },
+      { entryId: 'include:gone', moduleName: '@dsh-plugins/not-installed', enabled: true, fiberPhase: null },
+    ],
+  }),
+}
+const fakeCtx = { get: (name) => (name === 'pluginInventory' ? fakeInventory : undefined) }
+const discovered = await hub.discoverPlugins(fakeCtx, {})
+assert.deepEqual(discovered.map((row) => row.id), ['agent-desktop'])
+assert.equal(discovered[0].package, '@dsh-plugins/dsh-agent-desktop')
+assert.equal(discovered[0].fiberPhase, 'active')
+assert.equal(discovered[0].enabled, true)
+assert.deepEqual(await hub.discoverPlugins({ get: () => undefined }, {}), [])
+
+// A stale private switch must never override the Loader in either direction.
+assert.equal((await hub.discoverPlugins(fakeCtx, { plugins: { 'agent-desktop': { enabled: false } } }))[0].enabled, true)
+const disabledCtx = { get: () => ({ list: async () => ({ entries: [
+  { entryId: 'include:dsh-agent-desktop', moduleName: '@dsh-plugins/dsh-agent-desktop', enabled: false, fiberPhase: null },
+] }) }) }
+assert.equal((await hub.discoverPlugins(disabledCtx, {}))[0].enabled, false)
+
+const { setPluginEnabled } = await import('../packages/dsh-hub/dsh/lifecycle.js')
+for (const enabled of [false, true]) {
+  const result = await setPluginEnabled('@dsh-plugins/dsh-agent-desktop', enabled, async (path, init) => {
+    if (path === '/dsh-plugins/hub') return { status: 501 }
+    assert.equal(path, '/dsh-market/toggle')
+    assert.deepEqual(JSON.parse(init.body), { name: '@dsh-plugins/dsh-agent-desktop', enabled })
+    return { ok: true, json: async () => ({ ok: true, refresh: true, patchWrite: { ok: true } }) }
+  })
+  assert.equal(result.refresh, true)
+}
+for (const enabled of [false, true]) {
+  const result = await setPluginEnabled('@dsh-plugins/dsh-agent-desktop', enabled, async (path, init) => {
+    assert.equal(path, '/dsh-plugins/hub')
+    assert.deepEqual(JSON.parse(init.body), { action: 'toggle', name: '@dsh-plugins/dsh-agent-desktop', enabled })
+    return { ok: true, json: async () => ({ ok: true, management: { application: 'applied' } }) }
+  })
+  assert.equal(result.management.application, 'applied')
+}
+await assert.rejects(setPluginEnabled('@dsh-plugins/dsh-agent-desktop', true, async () => ({ ok: true, json: async () => ({ ok: true, management: { application: 'restart-required' } }) })), /请重启 DSH/)
+for (const [response, message] of [
+  [{ status: 404 }, /插件市场不可用/],
+  [{ ok: false, json: async () => ({ error: 'untrusted origin' }) }, /untrusted origin/],
+  [{ ok: true, json: async () => ({ ok: false, reason: 'mount failed' }) }, /mount failed/],
+  [{ ok: true, json: async () => ({ ok: true, patchWrite: { ok: false, reason: 'read only' } }) }, /read only/],
+  [{ ok: true, json: async () => ({ ok: true, restart: true }) }, /请重启 DSH/],
+]) {
+  await assert.rejects(setPluginEnabled('@dsh-plugins/dsh-agent-desktop', true, async path => path === '/dsh-plugins/hub' ? { status: 501 } : response), message)
+}
+await assert.rejects(setPluginEnabled('@dsh-plugins/dsh-agent-desktop', true, async () => { throw new Error('offline') }), /offline/)
+
+const secretFields = ['mossApiKey']
+const secretConfig = { ...Object.fromEntries(secretFields.map((key) => [key, `sensitive-${key}`])), webSearchApiKey: 'retired-search-secret', enableWebSearch: true }
+const secretCtx = { get: () => ({ list: async () => ({ entries: [
+  { moduleName: '@dsh-plugins/dsh-call', enabled: true },
+] }) }) }
+const [callPlugin] = await hub.discoverPlugins(secretCtx, { 'dsh-call': secretConfig })
+assert.ok(!callPlugin.schema.fields.some(field => ['enableWebSearch', 'webSearchType', 'webSearchApiKey'].includes(field.key)))
+assert.ok(!JSON.stringify(callPlugin).includes('retired-search-secret'))
+for (const key of secretFields) {
+  assert.equal(callPlugin.config[key], undefined)
+  assert.equal(callPlugin.hasSecrets[key], true)
+  assert.ok(!JSON.stringify(callPlugin).includes(secretConfig[key]))
+  assert.equal(hub.publicConfigValue({ key, type: 'secret', default: 'secret-default' }, secretConfig), undefined)
+}
+const callConfig = { 'dsh-call': { ...secretConfig } }
+hub.applyConfigPatch(callPlugin, { mossApiKey: '' }, callConfig)
+assert.equal(callConfig['dsh-call'].mossApiKey, secretConfig.mossApiKey)
+assert.throws(() => hub.applyConfigPatch(callPlugin, { mossApiKey: 'x'.repeat(16001) }, callConfig), /too long/)
+const clientBundle = await readFile(new URL('../packages/dsh-hub/dsh/client.js', import.meta.url), 'utf8')
+assert.match(clientBundle, /Generated from packages\/dsh-hub\/dsh\/client\.source\.js/)
+assert.match(clientBundle, /window\.__ModuleLoader__\.load/)
+// Settings form behaviour, exercised on the generated client in a DOM.
+{
+  const { JSDOM } = await import('jsdom')
+  const { runInNewContext } = await import('node:vm')
+  const { createRequire } = await import('node:module')
+  const dom = new JSDOM('<!doctype html><html lang="zh-CN"><head></head><body><div id="app"></div></body></html>', { url: 'http://127.0.0.1/', pretendToBeVisual: true })
+  const keys = ['window', 'document', 'navigator', 'HTMLElement', 'Element', 'Node', 'NodeFilter', 'DocumentFragment', 'Event', 'MouseEvent', 'KeyboardEvent', 'FocusEvent', 'PointerEvent', 'CustomEvent', 'MutationObserver', 'getComputedStyle', 'HTMLInputElement', 'HTMLTextAreaElement', 'HTMLFormElement', 'HTMLSelectElement', 'HTMLButtonElement', 'DOMRect', 'ResizeObserver']
+  for (const key of keys) Object.defineProperty(globalThis, key, { value: dom.window[key], configurable: true, writable: true })
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  // react-dom decides input-event support when it loads, so the DOM globals must exist first.
+  const require = createRequire(import.meta.url), React = require('react'), { createRoot } = require('react-dom/client')
+  const field = (key, extra) => ({ key, label: key, ...extra })
+  const demoFields = [
+    field('route', { type: 'select', default: 'a', options: [{ value: 'a' }, { value: 'b' }] }),
+    field('internal', { type: 'text', hidden: true }),
+    field('onlyB', { type: 'text', default: '', visibleWhen: { key: 'route', in: ['b'] } }),
+    field('count', { type: 'number', default: 3, min: 1, max: 10 }),
+    field('rule', { type: 'textarea', default: 'built-in', emptyUsesDefault: true, contextRule: 'rule', group: '规则' }),
+  ]
+  const plugin = (id, extra) => ({ id, package: '@dsh-plugins/' + id, name: id, layer: 'interaction', enabled: true, revision: 1, contextRpc: null, contextError: null, panel: null, hasSecrets: {}, config: {}, ...extra })
+  let summary = { plugins: [
+    plugin('demo', { schema: { fields: demoFields }, config: { route: 'a', count: 5, rule: 'custom' } }),
+    plugin('demo-b', { schema: { fields: demoFields }, config: { route: 'b', count: 3, rule: 'built-in' } }),
+    plugin('panel-only', { layer: 'control', schema: null, panel: {} }),
+    plugin('owned', { layer: 'platform', panel: {}, schema: { fields: [field('accent', { type: 'text', control: 'panel', default: '#FF6A00', pattern: '^#[0-9A-F]{6}$' }), field('level', { type: 'number', control: 'panel', default: 40, min: 0, max: 100 })] }, config: { accent: '#FF6A00', level: 40 } }),
+    plugin('grouped', { schema: { fields: [field('words', { type: 'textarea', default: '', group: '本地唤醒' })] }, panel: { group: '本地唤醒' } }),
+    plugin('keyed', { schema: { fields: [field('apiKey', { type: 'secret' })] }, hasSecrets: { apiKey: false } }),
+    plugin('prompts', { layer: 'product', schema: { contextRulesHidden: true, fields: [field('rule', { type: 'textarea', default: 'x', emptyUsesDefault: true, contextRule: 'rule' })] } }),
+  ] }
+  const posts = []
+  // Stands in for the host: a save merges the patch (an empty default-following rule clears its override) and bumps
+  // the revision; count 9 stands for any value the host refuses.
+  const fetch = async (path, init) => {
+    if (init?.method === 'POST') {
+      const body = JSON.parse(init.body); posts.push(body)
+      // A runaway save loop stalls here instead of spinning forever, so the assertions after it report the loop.
+      if (posts.length > 200) return new Promise(() => {})
+      const row = summary.plugins.find(item => item.id === body.plugin)
+      if (body.config.count === 9) return { ok: false, json: async () => ({ error: 'refused by host' }) }
+      const config = { ...row.config, ...body.config }
+      for (const [key, value] of Object.entries(body.config)) if (value === '') delete config[key]
+      summary = { plugins: summary.plugins.map(item => item === row ? { ...row, config, revision: row.revision + 1 } : item) }
+      return { ok: true, json: async () => summary }
+    }
+    if (pollDelay) { const snapshot = summary; await new Promise(resolve => setTimeout(resolve, pollDelay)); return { ok: true, json: async () => snapshot } }
+    return { ok: true, json: async () => summary }
+  }
+  let pollDelay = 0
+  let registration
+  dom.window.__ModuleLoader__ = { load(value) { registration = value } }
+  runInNewContext(clientBundle, { ...Object.fromEntries(keys.map(key => [key, globalThis[key]])), console, setTimeout, clearTimeout, setInterval, clearInterval, AbortSignal, fetch })
+  let Section, options
+  const scope = {
+    slots: { inject(_name, generator) { for (const _ of generator()); }, register(value, component) { options = value; Section = component; return () => {} } },
+    locale: { register: () => () => {}, bind: () => key => key },
+    connection: { rpc: { call: async () => ({ ok: true, value: {} }) } },
+  }
+  registration.factory(require).apply({ inject: (_deps, run) => run(scope), effect: run => run() })
+  assert.equal(JSON.stringify(options.children), JSON.stringify({ 'dsh-plugins.panel': { kind: 'keyed', scope: 'root' } }))
+  const panels = []
+  const renderSlot = (key, owner, opts) => { panels.push({ key, owner, opts }); return React.createElement('div', { 'data-panel': opts.entryKey }, 'panel:' + opts.entryKey) }
+  const root = createRoot(document.getElementById('app'))
+  const settle = (ms = 10) => React.act(async () => { await new Promise(resolve => setTimeout(resolve, ms)) })
+  const card = id => document.getElementById('dshp-plugin-' + id)
+  const buttonIn = (node, text) => [...node.querySelectorAll('button')].find(item => item.textContent === text || item.getAttribute('aria-label')?.startsWith(text))
+  const click = async (node, text) => { const target = buttonIn(node, text); assert.ok(target, text); await React.act(async () => target.click()); await settle() }
+  const type = async (node, label, value) => {
+    const input = node.querySelector(`[aria-label="${label}"]`); assert.ok(input, label)
+    const prototype = input.tagName === 'TEXTAREA' ? dom.window.HTMLTextAreaElement.prototype : dom.window.HTMLInputElement.prototype
+    await React.act(async () => { Object.getOwnPropertyDescriptor(prototype, 'value').set.call(input, value); input.dispatchEvent(new dom.window.Event('input', { bubbles: true })) })
+  }
+  const value = (node, label) => node.querySelector(`[aria-label="${label}"]`).value
+  const leave = async (node, label) => { await React.act(async () => node.querySelector(`[aria-label="${label}"]`).dispatchEvent(new dom.window.FocusEvent('focusout', { bubbles: true }))); await settle() }
+  const config = id => JSON.parse(JSON.stringify(posts.at(-1))).plugin === id ? JSON.parse(JSON.stringify(posts.at(-1).config)) : null
+  const toggle = async node => { await React.act(async () => node.querySelector('button.dshp-card-toggle').click()); await settle() }
+  try {
+    await React.act(async () => root.render(React.createElement(Section, { renderSlot })))
+    await settle()
+    const demo = card('demo')
+    assert.equal(document.querySelector('.dshp-footer'), null, 'form actions no longer sit at the bottom')
+    assert.equal(demo.querySelector('.dshp-card-actions'), null, 'a collapsed clean card shows no form actions')
+    await toggle(demo)
+    const header = demo.querySelector('.dshp-card-header')
+    assert.ok(buttonIn(header, '恢复默认'), 'restore defaults sits on the plugin row')
+    assert.equal(buttonIn(header, '保存'), undefined, 'there is no save action: settings apply as they change')
+    assert.equal(buttonIn(header, '放弃修改'), undefined)
+    assert.equal(demo.querySelector('[aria-label="internal"]'), null, 'hidden fields are declared, not hard-coded')
+    assert.equal(demo.querySelector('[aria-label="onlyB"]'), null)
+    assert.ok(card('demo-b').querySelector('.dshp-card-toggle'))
+    const order = [...header.querySelectorAll('button')].map(node => node.textContent || node.getAttribute('aria-label'))
+    assert.match(order.at(-1), /^demo：禁用$/, 'the switch is pinned to the far right')
+    assert.match(order.at(-2), /^demo：收起$/, 'the chevron sits directly left of the switch')
+    assert.equal(order.at(-3), '恢复默认', 'restore defaults sits left of the chevron')
+    await type(demo, 'count', ''); await leave(demo, 'count')
+    assert.match(demo.textContent, /请输入整数/)
+    assert.equal(posts.length, 0, 'an empty number is never saved as 0')
+    assert.ok(demo.querySelector('.dshp-unsaved'), 'an edit that cannot apply is marked unsaved')
+    await type(demo, 'count', '11'); await leave(demo, 'count')
+    assert.match(demo.textContent, /取值范围 1–10/); assert.equal(posts.length, 0)
+    await type(demo, 'count', '7')
+    assert.equal(posts.length, 0, 'a typed value waits until the user pauses or leaves the field')
+    await leave(demo, 'count')
+    assert.deepEqual(JSON.parse(JSON.stringify(posts.at(-1))), { action: 'save-config', plugin: 'demo', config: { count: 7 } }, 'leaving the field saves only that edit, merged by the host without a revision')
+    assert.match(header.textContent, /已保存/); assert.equal(demo.querySelector('.dshp-unsaved'), null)
+    assert.equal(value(demo, 'count'), '7', 'the stored value replaces the edit')
+    await type(demo, 'count', '8'); await settle(700)
+    assert.deepEqual(config('demo'), { count: 8 }, 'pausing saves the value')
+    await type(demo, 'count', '2'); await type(demo, 'count', '4'); await settle(700)
+    assert.equal(posts.length, 3, 'typing is coalesced into one save'); assert.deepEqual(config('demo'), { count: 4 })
+    await click(header, '恢复默认')
+    assert.equal(posts.length, 3, 'restoring defaults asks for confirmation first')
+    await click(header, '确认恢复默认')
+    assert.deepEqual(config('demo'), { count: 3, rule: '' }, 'confirmed defaults apply at once; a default rule clears its override')
+    assert.deepEqual([value(demo, 'count'), value(demo, 'rule')], ['3', 'built-in'])
+    assert.equal(buttonIn(header, '恢复默认').disabled, true, 'nothing to restore at defaults')
+    await type(demo, 'count', '9'); await leave(demo, 'count')
+    assert.match(demo.querySelector('[role="alert"]').textContent, /refused by host/)
+    assert.ok(demo.querySelector('.dshp-unsaved'), 'a failed save keeps the edit')
+    const attempts = posts.length
+    await settle(50)
+    assert.equal(posts.length, attempts, 'a rejected value is not retried in a loop')
+    await toggle(demo)
+    assert.ok(demo.querySelector('.dshp-unsaved'), 'the failure stays visible when collapsed')
+    await click(demo, '重试')
+    assert.equal(posts.length, attempts + 1, 'retry sends it again')
+    await toggle(demo)
+    await type(demo, 'count', '6'); await leave(demo, 'count')
+    assert.deepEqual(config('demo'), { count: 6 }); assert.equal(demo.querySelector('[role="alert"]'), null)
+    await type(demo, 'count', '5')
+    await React.act(async () => root.render(React.createElement(Section, { renderSlot, key: 'reload' }))); await settle()
+    assert.deepEqual(config('demo'), { count: 5 }, 'closing the settings saves a value still being typed')
+    const live = card('demo')
+    await toggle(live)
+    pollDelay = 80
+    await React.act(async () => window.dispatchEvent(new dom.window.Event('focus')))
+    await type(live, 'count', '7'); await leave(live, 'count')
+    await settle(150); pollDelay = 0
+    assert.deepEqual([config('demo'), value(live, 'count')], [{ count: 7 }, '7'], 'a poll that started before a save cannot roll the card back')
+    const panelOnly = card('panel-only')
+    await toggle(panelOnly)
+    const call = panels.findLast(item => item.opts.entryKey === 'panel-only')
+    assert.equal(call.key, 'dsh-plugins.panel')
+    assert.equal(typeof call.owner.save, 'function'); assert.equal(call.owner.dirty, false)
+    assert.equal(typeof call.owner.ui.Button, 'function'); assert.equal(typeof call.owner.ui.Section, 'function')
+    assert.equal(buttonIn(panelOnly.querySelector('.dshp-card-header'), '恢复默认'), undefined, 'a panel without schema fields has no form actions')
+    // Panel-owned fields: the panel renders them and edits through setField, which applies them at once.
+    const owned = card('owned')
+    await toggle(owned)
+    assert.equal(owned.querySelector('[aria-label="accent"]'), null, 'a panel-controlled field gets no form row')
+    const ownedPanel = () => panels.findLast(item => item.opts.entryKey === 'owned').owner
+    assert.equal(typeof ownedPanel().ui.Range, 'function')
+    const before = posts.length
+    await React.act(async () => { ownedPanel().setField('accent', '#3B76F6'); ownedPanel().setField('level', 70) })
+    await settle()
+    assert.equal(posts.length, before + 1, 'edits in one event are saved together')
+    assert.deepEqual(config('owned'), { accent: '#3B76F6', level: 70 })
+    assert.deepEqual([ownedPanel().draft.accent, ownedPanel().draft.level, ownedPanel().dirty], ['#3B76F6', 70, false])
+    await React.act(async () => ownedPanel().setField('accent', '#3b76f6')); await settle()
+    assert.equal(posts.length, before + 1, 'a value outside the declared pattern is not saved')
+    let rejected = ''
+    await React.act(async () => { ownedPanel().save().catch(error => { rejected = error.message }) }); await settle()
+    assert.match(rejected, /修正后自动保存/, 'a panel waiting on the save learns that an edit cannot apply')
+    const grouped = card('grouped')
+    await toggle(grouped)
+    const group = grouped.querySelector('details.dshp-config-group')
+    assert.equal(group.querySelector('summary').textContent, '本地唤醒')
+    assert.ok(group.querySelector('[data-panel="grouped"]'), 'a grouped panel renders inside its schema group')
+    await type(grouped, 'words', 'hey')
+    let stored = false
+    await React.act(async () => { panels.findLast(item => item.opts.entryKey === 'grouped').owner.save().then(() => { stored = true }) }); await settle()
+    assert.deepEqual([stored, config('grouped')], [true, { words: 'hey' }], 'a panel save stores a value still being typed, then settles')
+    const keyed = card('keyed')
+    await toggle(keyed)
+    const sent = posts.length
+    await type(keyed, 'apiKey', 'sk-part'); await settle(700)
+    assert.equal(posts.length, sent, 'a secret is never saved while it is being entered')
+    assert.ok(keyed.querySelector('.dshp-unsaved'), 'a secret still being entered is marked unsaved')
+    await type(keyed, 'apiKey', 'sk-full'); await leave(keyed, 'apiKey')
+    assert.deepEqual(config('keyed'), { apiKey: 'sk-full' }, 'leaving the field saves the secret')
+    assert.equal(value(keyed, 'apiKey'), '', 'a stored secret leaves the field empty')
+    const prompts = card('prompts')
+    assert.equal(prompts.querySelector('button.dshp-card-toggle'), null, 'plugin-owned prompt rules leave nothing to configure here')
+  } finally {
+    await React.act(async () => root.unmount()); dom.window.close()
+  }
+}
+
+{
+  const patterned = { id: 'theme', schema: { fields: [{ key: 'accent', type: 'text', maxLength: 7, pattern: '^#[0-9A-F]{6}$' }] }, contextError: null }
+  const config = {}
+  hub.applyConfigPatch(patterned, { accent: '#3B76F6' }, config)
+  assert.equal(config.theme.accent, '#3B76F6')
+  assert.throws(() => hub.applyConfigPatch(patterned, { accent: 'red' }, config), /invalid format/, 'the host enforces the declared pattern')
+}
+
+const host = await readFile(new URL('../packages/dsh-hub/dsh/index.js', import.meta.url), 'utf8')
+assert.match(host, /readBody\(req, 128 \* 1024\)/)
+assert.match(host, /if \(!isManagedPlugin\(id\)\) return null/)
+assert.doesNotMatch(host, /toggleable:/)
+
+assert.equal(hub.settingsPanel(undefined), null)
+assert.equal(hub.settingsPanel([]), null)
+assert.deepEqual(hub.settingsPanel({}), {})
+assert.deepEqual(hub.settingsPanel({ group: '本地唤醒', extra: 1 }), { group: '本地唤醒' })
+// Every declared panel is registered under the same meta id the card dispatches on, and nothing else claims the slot.
+{
+  const { readdir } = await import('node:fs/promises')
+  for (const name of await readdir(new URL('../packages/', import.meta.url))) {
+    const pkg = JSON.parse(await readFile(new URL(`../packages/${name}/package.json`, import.meta.url), 'utf8'))
+    const meta = pkg.dsh?.meta
+    const source = await readFile(new URL(`../packages/${name}/dsh/client.source.js`, import.meta.url), 'utf8').catch(() => '')
+    const keys = [...source.matchAll(/name: 'dsh-plugins\.panel', key: '([^']+)'/g)].map(match => match[1])
+    assert.deepEqual(keys, meta?.settingsPanel ? [meta.id] : [], `${name} settings panel declaration and registration agree`)
+    if (name !== 'dsh-hub') assert.doesNotMatch(source, /name: 'settings\.section'/, `${name} contributes settings through its Super DSH card`)
+  }
+}
+const ruleMeta = { contextSchemaVersion: 1, configSchema: { fields: [{ key: 'r', label: 'R', type: 'textarea', contextRule: 'r', contextType: 'rule', contextSlot: 'voice.persona', maxLength: 10, visibleWhen: { key: 'route', in: ['local'] } }] } }
+assert.throws(() => hub.contextDefaults(structuredClone(ruleMeta), [{ key: 'r', label: 'R', type: 'rule', slot: 'voice.persona', maxLength: 10, text: 'ok' }]), /不一致/, 'a display condition drift is rejected')
+hub.contextDefaults(ruleMeta, [{ key: 'r', label: 'R', type: 'rule', slot: 'voice.persona', maxLength: 10, text: 'ok', visibleWhen: { key: 'route', in: ['local'] } }])
+const { contextFields } = await import('./build-context-modules.mjs')
+const contextMeta = { id: 'dsh-call', contextSchemaVersion: 1, contextRulesFile: 'prompts/rules.json', configSchema: { fields: [{ key: 'route', type: 'select', options: [{ value: 'cloud' }, { value: 'local' }] }] } }
+const contextRow = visibleWhen => [{ key: 'greeting', label: 'P', type: 'rule', slot: 'voice.persona', maxLength: 10, text: 'ok', visibleWhen }]
+assert.deepEqual(contextFields(contextRow({ key: 'route', in: ['local'] }), contextMeta)[0].visibleWhen, { key: 'route', in: ['local'] })
+for (const bad of [{ key: 'route', in: ['missing'] }, { key: 'nope', in: ['local'] }, { key: 'route', in: [] }, { key: 'route', in: ['local'], notIn: ['cloud'] }]) {
+  assert.throws(() => contextFields(contextRow(bad), contextMeta), /显示条件/)
+}
+
+const packageJson = JSON.parse(await readFile(new URL('../packages/dsh-hub/package.json', import.meta.url), 'utf8'))
+assert.equal(packageJson.dsh.meta.name, 'dsh-hub')
+
+// Settings styles (DESIGN.md §6.2–§6.3, U-034): no focus rings, a text field marks focus only with its own 1px border,
+// and the select panel is edgeless thick glass.
+const clientSource = await readFile(new URL('../packages/dsh-hub/dsh/client.source.js', import.meta.url), 'utf8')
+const focusRules = [...clientSource.matchAll(/([^{}'\n]*:focus(?:-visible|-within)?[^{}'\n]*)\{([^}]*)\}/g)]
+assert.deepEqual(focusRules.filter(([, , body]) => /(?:^|;)\s*outline:\s*(?!none)/.test(body) || /box-shadow/.test(body)).map(([, selector]) => selector.trim()), [], 'no focus ring or glow')
+// DESIGN.md §6.2: focus only swaps the 1px border for muted, one neutral step darker; the accent is not a focus colour.
+assert.ok(focusRules.some(([, selector, body]) => /\.dshp-input:focus\b/.test(selector) && body.trim() === 'border-color:var(--dshp-text-2)'), 'a text field darkens its border to muted on focus')
+assert.match(clientSource, /\.dshp-select-popover\{[^}]*border:0;[^}]*background:var\(--dshp-float-surface\)/)
+assert.doesNotMatch(clientSource, /--sdsh-/, 'the Hub reads the Vora contract only')
+
+console.log('hub checks passed')

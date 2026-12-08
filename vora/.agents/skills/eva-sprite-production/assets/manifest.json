@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "approval_date": "2026-11-03",
+  "approval_quote": "最后这2版本非常好。",
+  "approval_scope": "第三轮原画和像素风图的静态造型；动作、源像素网格和 DSH 播放未验收。",
+  "files": [
+    {
+      "path": "assets/eva-original-fullbody-approved.png",
+      "role": "approved-static-original-proportions-immersive",
+      "sha256": "0cdc50fdf28484bdbe28356a519982dfe3ceb9b4b192fa17e31d25b86865b473",
+      "width": 1024,
+      "height": 1536,
+      "mode": "RGBA",
+      "alpha_extrema": [0, 254],
+      "approval_date": "2026-11-03",
+      "approval_quote": "可以，就用这张原版形象",
+      "approval_scope": "沉浸模式正常比例全身插画静态造型；派生待机动画待用户评价。"
+    },
+    {
+      "path": "assets/eva-design-reference.png",
+      "role": "user-final-design",
+      "sha256": "31af039cf1d65984969b847ae8a778083f4010eba84a43ac7eff64e68a0f926e",
+      "width": 896,
+      "height": 1200,
+      "mode": "RGBA",
+      "alpha_extrema": [
+        255,
+        255
+      ]
+    },
+    {
+      "path": "assets/eva-chibi-painted-approved.png",
+      "role": "approved-static-painted",
+      "sha256": "00a41ad56839a0fe01962fa206dcb581f598cd0e785322be4095aaa67223e975",
+      "width": 1024,
+      "height": 1536,
+      "mode": "RGBA",
+      "alpha_extrema": [
+        0,
+        254
+      ]
+    },
+    {
+      "path": "assets/eva-chibi-pixel-approved.png",
+      "role": "approved-static-pixel",
+      "sha256": "abf9208d523131fa97c8deb90bfda73ac8dfcaf974a1b689f054eaddf1d73d27",
+      "width": 1024,
+      "height": 1536,
+      "mode": "RGBA",
+      "alpha_extrema": [
+        0,
+        254
+      ]
+    },
+    {
+      "path": "assets/history/eva-chibi-painted-v1.png",
+      "role": "superseded-selection-evidence",
+      "sha256": "4eba3b11f514276a1a434be3c4a68710f96edd2bcdfef4dc9bb86cc2dac01b14",
+      "width": 1024,
+      "height": 1536,
+      "mode": "RGBA",
+      "alpha_extrema": [
+        0,
+        254
+      ]
+    },
+    {
+      "path": "assets/history/eva-chibi-pixel-v1.png",
+      "role": "superseded-selection-evidence",
+      "sha256": "4a5f7aab8c1b473ba4afeb8f274a6430ed5ceff4b16870db6ba56fff66ec108d",
+      "width": 1024,
+      "height": 1536,
+      "mode": "RGBA",
+      "alpha_extrema": [
+        0,
+        254
+      ]
+    },
+    {
+      "path": "assets/history/eva-chibi-painted-v2.png",
+      "role": "superseded-selection-evidence",
+      "sha256": "c904a3c49cea3e6fe6d3785b138efeadf417f99b349548841980bbeb0761a655",
+      "width": 1024,
+      "height": 1536,
+      "mode": "RGBA",
+      "alpha_extrema": [
+        0,
+        254
+      ]
+    },
+    {
+      "path": "assets/history/eva-chibi-pixel-v2.png",
+      "role": "superseded-selection-evidence",
+      "sha256": "a18329edc23faafd2cc41d08f28fe7c175de190789aa5067049f01e1fbe1f04a",
+      "width": 1024,
+      "height": 1536,
+      "mode": "RGBA",
+      "alpha_extrema": [
+        0,
+        254
+      ]
+    }
+  ],
+  "sprite_baseline": "assets/approved-sprites/manifest.json"
+}

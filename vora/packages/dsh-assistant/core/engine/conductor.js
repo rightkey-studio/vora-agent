@@ -1,0 +1,988 @@
+import { randomUUID } from 'node:crypto'
+import { FILES_PER_INPUT, IMAGE_MAX_BYTES, IMAGES_PER_INPUT, imageMediaType, readImageFile } from '../partners/attachments.js'
+import { PartnerError } from '../partners/errors.js'
+import { auxiliaryRoute, disabledSkills, primaryRoute, storedRoute } from './capabilities.js'
+import { buildHandoff } from './handoff.js'
+import { assertEngine } from './interface.js'
+import { ProductCapabilities } from './products.js'
+import { composePartnerPrompt, partnerPromptParts } from './prompt.js'
+import { inputTimeZone } from './time-zone.js'
+import { partnerTools } from './tools.js'
+import { LEAD_NOTES, voiceCallContent, voiceCallLead } from './voice-call.js'
+
+const MAX_INPUT_LENGTH = 100_000
+// A quote keeps the head of the quoted message: enough to know what it was, not a second copy of it.
+const QUOTE_MAX_LENGTH = 600
+const QUOTABLE_ROLES = new Set(['user', 'assistant'])
+// Consecutive failed turns after which the queue stops instead of feeding the next input into the same failure.
+const FAILURE_STREAK_LIMIT = 3
+const SENDABLE_STATUSES = new Set(['active', 'error'])
+// How long an input stays held for an editor that stopped renewing its hold
+// (the page closed, the connection dropped). Editors renew well within it.
+const EDIT_HOLD_MS = 120_000
+
+// Why a queue holds, as `queue()` reports it.
+export const QUEUE_HOLDS = Object.freeze({
+  stopped: 'stopped',
+  consecutiveErrors: 'consecutive-errors',
+  deliveryFailed: 'delivery-failed',
+  rebuild: 'rebuild',
+  hostRestart: 'host-restart',
+})
+
+// Drives every partner's canonical session through an engine. The conductor
+// owns what must not depend on an engine: the timeline, the input queue, the
+// one canonical session per partner, and the rebuild of an engine context
+// from the timeline when (and only when) the engine context is broken. Turns
+// are opened only from the queue, so failure recovery, holds and restarts
+// treat every input the same way (partners-plan §10.1).
+export class PartnerConductor {
+  /**
+   * @param {object} options
+   * @param {import('../partners/registry.js').PartnerRegistry} options.registry
+   * @param {import('./interface.js').Engine[]} [options.engines] - engines attached from the start; more attach and detach later.
+   * @param {(engineId: string) => string | null} [options.unavailable] - why an engine that is not attached is
+   *   missing, in words for the user (the host knows which of its interfaces are absent); null when it cannot tell.
+   * @param {import('./interface.js').EngineRoute} options.defaultRoute - route of a session that never chose one.
+   * @param {() => { partnerPersona: string, partnerMemory: string, mainRules: string }} options.rules - effective rule texts.
+   * @param {(error: unknown, context: string) => void} [options.report]
+   * @param {number} [options.editHoldMs] - lease of an edit hold.
+   * @param {{ list(): { id: string, name: string, path: string }[] }} [options.projects] - the host's registered
+   *   projects; a partner sees and reads only the linked ones among them. A host without a registry has none.
+   * @param {ProductCapabilities} [options.products] - what product plugins give the user's main assistant.
+   */
+  constructor({ registry, engines = [], unavailable = () => null, defaultRoute, rules, report = (error, context) => console.error(`伙伴运行时：${context}`, error), editHoldMs = EDIT_HOLD_MS, projects = { list: () => [] }, products = new ProductCapabilities() }) {
+    this.registry = registry
+    this.projects = projects
+    // The settings' write service, attached once it exists; through it a partner changes itself (self-tools.js).
+    this.settings = null
+    // What product plugins give the user's main assistant; a change reaches her live session before its next request.
+    this.products = products
+    this.stopProducts = products.onChange(() => this.refreshMainTask())
+    this.engines = new Map(engines.map(engine => [assertEngine(engine).id, engine]))
+    this.unavailable = unavailable
+    // Engines still closing their sessions after they detached; closing the conductor waits for them.
+    this.detaching = new Set()
+    this.defaultRoute = defaultRoute
+    this.rules = rules
+    this.report = report
+    this.live = new Map()
+    this.opening = new Map()
+    this.listeners = new Map()
+    // sessionId → inputId → expiry timer of an edit hold.
+    this.holds = new Map()
+    // partnerId → the model a waiting engine switch goes to, with the name the
+    // user chose it by, so the switch row needs no catalog read (B-010).
+    this.switchNames = new Map()
+    this.editHoldMs = editHoldMs
+    // sessionId → why its queue holds; absent while the queue runs or when the reason predates this Host.
+    this.holdReasons = new Map()
+    this.closed = false
+    for (const sessionId of registry.holdWaitingQueues()) this.holdReasons.set(sessionId, QUEUE_HOLDS.hostRestart)
+  }
+
+  attachSettings(settings) {
+    this.settings = settings
+  }
+
+  engine(id) {
+    const engine = this.engines.get(id)
+    if (!engine) throw new PartnerError('engine-unavailable', this.unavailable(id) ?? `引擎 ${id} 当前不可用`)
+    return engine
+  }
+
+  // An engine joins while the conductor runs, e.g. once the host provides
+  // what it needs; sessions on it open the next time they are used.
+  attachEngine(engine) {
+    if (this.closed) throw new PartnerError('runtime-closed', '伙伴运行时已停止')
+    const id = assertEngine(engine).id
+    if (this.engines.has(id)) throw new PartnerError('engine-exists', `引擎 ${id} 已经接入`)
+    this.engines.set(id, engine)
+  }
+
+  // An engine leaves (the host withdrew an interface it needs): its live
+  // sessions end as on release, and the timeline, queue and handles stay for
+  // when it is back. Inputs sent meanwhile are refused, not queued.
+  detachEngine(id) {
+    if (!this.engines.delete(id)) return Promise.resolve()
+    const states = [...this.live.values()].filter(state => this.routeOf(state).engine === id)
+    for (const state of states) {
+      this.live.delete(state.sessionId)
+      state.token = null
+    }
+    const closing = Promise.allSettled(states.map(state => state.handle?.close())).finally(() => this.detaching.delete(closing))
+    this.detaching.add(closing)
+    return closing.then(() => {})
+  }
+
+  // Whether the engine a partner's canonical session takes its next input on can take it now, and why not.
+  engineStatus(partnerId) {
+    const partner = this.registry.get(partnerId)
+    const { engine } = this.nextRoute(partner.canonicalSessionId ? this.registry.session(partner.canonicalSessionId) : { partnerId })
+    if (this.engines.has(engine)) return { id: engine, available: true }
+    return { id: engine, available: false, message: this.unavailable(engine) ?? `引擎 ${engine} 当前不可用` }
+  }
+
+  subscribe(partnerId, listener) {
+    let set = this.listeners.get(partnerId)
+    if (!set) this.listeners.set(partnerId, set = new Set())
+    set.add(listener)
+    return () => set.delete(listener)
+  }
+
+  emit(partnerId, event) {
+    for (const listener of this.listeners.get(partnerId) ?? []) {
+      try { listener(event) } catch (error) { this.report(error, '事件订阅者出错') }
+    }
+  }
+
+  // Concurrent opens of one partner share one attempt, so a session is never started twice.
+  open(partnerId) {
+    if (this.closed) return Promise.reject(new PartnerError('runtime-closed', '伙伴运行时已停止'))
+    const pending = this.opening.get(partnerId)
+    if (pending) return pending
+    const attempt = this.attach(partnerId).finally(() => this.opening.delete(partnerId))
+    this.opening.set(partnerId, attempt)
+    return attempt
+  }
+
+  async attach(partnerId) {
+    const partner = this.registry.get(partnerId)
+    const session = partner.canonicalSessionId ? this.registry.session(partner.canonicalSessionId) : this.registry.restoreCanonical(partnerId).session
+    const existing = this.live.get(session.id)
+    if (existing) return existing
+    const state = { partnerId, sessionId: session.id, handle: null, token: null, busy: false, rebuilding: null, interactions: new Map(), failureStreak: 0, completedSeq: null }
+    const target = this.pendingSwitch(session)
+    if (session.engineSessionId && target && !this.engines.has(session.engine)) {
+      // The engine the session ran on is gone, and the user chose another: it opens there now.
+      await this.replaceNative(state, 'engine-switch', target)
+    } else if (session.engineSessionId) {
+      try {
+        state.handle = await this.engine(session.engine).resume(this.spec(state, session, this.routeFor(session)), session.engineSessionId)
+        this.primeHandoff(state)
+      } catch (error) {
+        if (error?.code !== 'native-missing') throw error
+        await this.replaceNative(state, 'native-session-recovery')
+      }
+    } else if (this.registry.messages(session.id).length > 0) {
+      await this.replaceNative(state, 'migration')
+    } else {
+      const route = this.routeFor(session)
+      state.handle = await this.engine(route.engine).start(this.spec(state, session, route))
+      this.registry.setEngineHandle(session.id, { engine: route.engine, engineSessionId: state.handle.id, route })
+    }
+    this.live.set(session.id, state)
+    return state
+  }
+
+  // The route a session runs on: its own, else the partner's configured one
+  // (a canonical session restored after a loss has none yet), else the default.
+  routeFor(session) {
+    return session.route ?? (session.partnerId ? primaryRoute(this.registry.capabilities(session.partnerId)) : null) ?? this.defaultRoute
+  }
+
+  // A route on another engine the user chose for a session that runs on one:
+  // the partner's configured route holds it, and the session moves only when
+  // its next input goes (partners-plan §5.3), so choosing back and forth costs
+  // nothing. Null when there is none.
+  pendingSwitch(session) {
+    if (!session.route || !session.partnerId) return null
+    const chosen = primaryRoute(this.registry.capabilities(session.partnerId))
+    return chosen && chosen.engine !== session.route.engine ? chosen : null
+  }
+
+  // The route the session's next input goes to.
+  nextRoute(session) {
+    return this.pendingSwitch(session) ?? this.routeFor(session)
+  }
+
+  // A fresh token per native session: events from a handle that was replaced are dropped.
+  spec(state, session, route) {
+    const token = {}
+    state.token = token
+    return {
+      partnerId: state.partnerId,
+      sessionId: state.sessionId,
+      title: session.title,
+      workingDir: session.workingDir ?? this.registry.home(state.partnerId).workspace,
+      route,
+      currentRoute: () => this.routeOf(state),
+      prompt: () => this.prompt(state.partnerId, state.sessionId),
+      tools: this.sessionTools(state),
+      skills: () => this.skillSet(state.partnerId, state.sessionId),
+      onEvent: event => {
+        if (state.token !== token) return
+        try { this.handle(state, route, event) } catch (error) { this.report(error, `处理引擎事件 ${event.type} 失败`) }
+      },
+    }
+  }
+
+  // The user's main assistant: the default partner's canonical session, the one
+  // session other plugins hand their work to (partners-plan §9, A-110).
+  isMainTask(partnerId, sessionId) {
+    const partner = this.registry.getDefault()
+    return partner !== null && partner.id === partnerId && partner.canonicalSessionId === sessionId
+  }
+
+  // The partner's own tools, bound when the session is composed, and on the
+  // main assistant the product tools as they are when the engine reads them.
+  sessionTools(state) {
+    const own = partnerTools(this.registry, state.partnerId, () => this.projects.list(), () => this.refreshSkills(state.partnerId), this.settings)
+    const names = new Set(own.map(tool => tool.name))
+    return () => (this.isMainTask(state.partnerId, state.sessionId)
+      ? [...own, ...this.products.tools().filter(({ tool }) => !names.has(tool.name)).map(product => this.productTool(state, product))]
+      : own)
+  }
+
+  // A product tool runs only in the main assistant's running turn, and is told
+  // that turn's inputs; which of them authorize a write is the product's rule.
+  productTool(state, { owner, tool }) {
+    return {
+      name: tool.name,
+      description: tool.description,
+      parameters: tool.parameters,
+      output: tool.output,
+      execute: async (args, call) => {
+        call.signal?.throwIfAborted()
+        if (!this.isMainTask(state.partnerId, state.sessionId)) throw new PartnerError('not-main-task', `${owner}的工具只在 Eva 的主任务里可用`)
+        return tool.execute(args, { signal: call.signal, callId: call.callId, sessionId: state.sessionId, turn: call.turn() })
+      },
+    }
+  }
+
+  // The skills a session brings beyond the engine's shared ones: the partner's
+  // own enabled skills and, on the main assistant, the product skills. A
+  // switched-off name stays off whoever ships it.
+  skillSet(partnerId, sessionId) {
+    const disabled = disabledSkills(this.registry.capabilities(partnerId))
+    const own = this.registry.home(partnerId).ownSkills.list()
+    const ownNames = new Set(own.map(skill => skill.name))
+    const products = this.isMainTask(partnerId, sessionId) ? this.products.skills().filter(skill => !ownNames.has(skill.name)) : []
+    return { enabled: [...own, ...products].filter(skill => !disabled.includes(skill.name)), disabled }
+  }
+
+  // Starts a new native session for the same product session and records the
+  // handoff the next input carries. The timeline, the session ID and the queue
+  // stay. `route` is the route of the new native session; it is stored with
+  // the new handle, so a failed start leaves the old route and handle in place.
+  async replaceNative(state, reason, route = this.routeFor(this.registry.session(state.sessionId))) {
+    const session = this.registry.session(state.sessionId)
+    const previous = state.handle
+    state.handle = null
+    if (previous) await previous.close()
+    const handle = await this.engine(route.engine).start(this.spec(state, session, route))
+    state.handle = handle
+    this.registry.replaceEngineHandle(state.sessionId, { engine: route.engine, engineSessionId: handle.id, route })
+    const handoff = buildHandoff(this.registry.messages(state.sessionId), { reason })
+    // Another engine means another model answers from now on, and the row says which (U-035).
+    const answering = reason === 'engine-switch' ? { modelName: this.chosenName(state.partnerId, route) ?? await this.modelName(route) } : {}
+    const row = this.registry.appendMessage(state.sessionId, {
+      clientId: `agent_switch:${handle.id}`, role: 'agent_switch', source: 'host', engine: route.engine,
+      content: { reason, handoff: handoff.text, fromEngine: session.engine, fromEngineSessionId: session.engineSessionId, toEngineSessionId: handle.id, route, ...answering },
+    })
+    this.emit(state.partnerId, { type: 'message', message: row })
+    this.primeHandoff(state)
+    return handle
+  }
+
+  // The name the user chose a waiting switch's model by, when the switch goes to that model.
+  chosenName(partnerId, route) {
+    const chosen = this.switchNames.get(partnerId)
+    this.switchNames.delete(partnerId)
+    const same = chosen && chosen.engine === route.engine && chosen.provider === route.provider && chosen.model === route.model
+    return same && chosen.modelName ? chosen.modelName : null
+  }
+
+  // The display name of the model a route answers with, as its engine lists
+  // it; the model ID when the listing fails or does not name it.
+  async modelName(route) {
+    try {
+      const catalog = await this.engine(route.engine).catalog()
+      const provider = route.provider ?? catalog.fallback?.provider
+      const model = route.model ?? catalog.fallback?.model
+      return catalog.sources.find(source => source.id === provider)?.models.find(row => row.id === model)?.name ?? model ?? null
+    } catch {
+      return route.model ?? null
+    }
+  }
+
+  // A handoff is owed until a turn-opening input follows it. It is primed on
+  // the native session as soon as there is one, so the next turn carries it
+  // whoever opens that turn: the conductor, or another plugin handing the
+  // engine an input directly (assistantMain.resolveExisting). Priming again after a Host
+  // restart covers a handoff the engine dropped before any turn took it.
+  primeHandoff(state) {
+    const owed = this.registry.pendingHandoff(state.sessionId)
+    if (owed) state.handle.prime(owed.content.handoff)
+  }
+
+  // The stored form of a user input: the user's own words, images by
+  // reference to the partner's attachments, and the quoted message by excerpt.
+  // An image is either new (`data` in base64) or one already stored (`id`).
+  // `voice` marks a task the user handed over in a voice call.
+  inputContent(partnerId, sessionId, { text = '', images = [], files = [], quote = null, voice = false }) {
+    if (typeof text !== 'string') throw new PartnerError('invalid-input', '消息必须是文字')
+    if (text.length > MAX_INPUT_LENGTH) throw new PartnerError('invalid-input', `消息不能超过 ${MAX_INPUT_LENGTH} 个字符`)
+    if (!Array.isArray(images) || images.length > IMAGES_PER_INPUT) throw new PartnerError('invalid-input', `一条消息最多带 ${IMAGES_PER_INPUT} 张图片`)
+    if (!Array.isArray(files) || files.length > FILES_PER_INPUT) throw new PartnerError('invalid-input', `一条消息最多带 ${FILES_PER_INPUT} 个文件`)
+    if (!text.trim() && images.length === 0 && files.length === 0) throw new PartnerError('invalid-input', '消息不能为空')
+    const attachments = images.length || files.length ? this.registry.home(partnerId).attachments : null
+    const imageRefs = images.map(image => (typeof image?.id === 'string' ? attachments.ref(image) : attachments.save(image ?? {})))
+    const fileRefs = files.map(file => (typeof file?.id === 'string' ? attachments.fileRef(file) : attachments.saveFile(file ?? {})))
+    return { text, ...(imageRefs.length ? { images: imageRefs } : {}), ...(fileRefs.length ? { files: fileRefs } : {}), ...(quote === null ? {} : { quote: this.quoteOf(sessionId, quote) }), ...(voice === true ? { voice: true } : {}) }
+  }
+
+  quoteOf(sessionId, quote) {
+    const message = typeof quote?.messageId === 'string' ? this.registry.findMessageById(sessionId, quote.messageId) : null
+    if (!message || !QUOTABLE_ROLES.has(message.role)) throw new PartnerError('invalid-quote', '只能引用这段对话里的消息')
+    const text = typeof message.content.text === 'string' ? message.content.text : ''
+    const images = message.content.images?.length ?? 0
+    const files = message.content.files?.length ?? 0
+    return { messageId: message.id, role: message.role, text: text.length > QUOTE_MAX_LENGTH ? `${text.slice(0, QUOTE_MAX_LENGTH)}…` : text, ...(images ? { images } : {}), ...(files ? { files } : {}) }
+  }
+
+  assertSendable(partnerId) {
+    const partner = this.registry.get(partnerId)
+    if (!SENDABLE_STATUSES.has(partner.status)) {
+      throw new PartnerError('partner-unavailable', partner.status === 'paused' ? '伙伴已暂停，恢复后才能发送' : '伙伴当前不能接收消息')
+    }
+    return partner
+  }
+
+  async writable(partnerId) {
+    this.assertSendable(partnerId)
+    return this.open(partnerId)
+  }
+
+  // Sending queues the input before the engine session is even open, so it
+  // is kept (and shown) however long opening takes or if it fails; it is
+  // dispatched at once when the session is idle. With no engine to run the
+  // session at all, the input is refused instead. A held queue keeps earlier
+  // inputs from going out unasked; a send into a held queue with nothing else
+  // waiting is the user carrying on, so it goes. `timeZone` is the zone of the
+  // device the input was written on (time-zone.js).
+  async send(partnerId, { text, images, files, quote, voice, timeZone, clientId = randomUUID() }) {
+    if (this.closed) throw new PartnerError('runtime-closed', '伙伴运行时已停止')
+    const partner = this.assertSendable(partnerId)
+    const zone = inputTimeZone(timeZone)
+    const sessionId = partner.canonicalSessionId ?? this.registry.restoreCanonical(partnerId).session.id
+    this.engine(this.nextRoute(this.registry.session(sessionId)).engine)
+    const content = this.inputContent(partnerId, sessionId, { text, images, files, quote, voice })
+    const { duplicate } = this.registry.enqueueInput(sessionId, { clientId, content, timeZone: zone })
+    if (!duplicate) {
+      let queue = this.registry.queue(sessionId)
+      if (queue.paused && queue.inputs.length === 1 && !this.liveOf(partnerId)?.busy) queue = this.setPaused(sessionId, false)
+      this.emit(partnerId, { type: 'queue', queue })
+    }
+    this.pump(await this.open(partnerId))
+    return { clientId, duplicate }
+  }
+
+  // Holding or resuming a queue, with the reason a hold is reported under.
+  setPaused(sessionId, paused, reason = null) {
+    if (paused && reason) this.holdReasons.set(sessionId, reason)
+    if (!paused) this.holdReasons.delete(sessionId)
+    return this.registry.setQueuePaused(sessionId, paused)
+  }
+
+  // Changes an input that still waits in the queue and ends its edit hold.
+  editQueued(partnerId, inputId, { text, images, files, quote }) {
+    const sessionId = this.canonicalOf(partnerId)
+    const input = this.registry.updateInput(sessionId, inputId, this.inputContent(partnerId, sessionId, { text, images, files, quote }))
+    if (!input) throw this.leftQueue(sessionId, inputId)
+    this.emit(partnerId, { type: 'queue', queue: this.registry.queue(sessionId) })
+    this.unhold(sessionId, inputId)
+    return input
+  }
+
+  // An input the user is editing is not dispatched, and nothing queued after
+  // it overtakes it, so it goes out as edited and in its place. The hold is a
+  // lease: the editor renews it while editing; it ends with the edit, the
+  // input's deletion, or when the editor stops renewing.
+  holdQueued(partnerId, inputId) {
+    const sessionId = this.canonicalOf(partnerId)
+    if (!this.registry.queue(sessionId).inputs.some(input => input.id === inputId)) throw this.leftQueue(sessionId, inputId)
+    let held = this.holds.get(sessionId)
+    if (!held) this.holds.set(sessionId, held = new Map())
+    clearTimeout(held.get(inputId))
+    const timer = setTimeout(() => this.unhold(sessionId, inputId), this.editHoldMs)
+    timer.unref?.()
+    held.set(inputId, timer)
+    return { heldMs: this.editHoldMs }
+  }
+
+  releaseQueued(partnerId, inputId) {
+    return { released: this.unhold(this.canonicalOf(partnerId), inputId) }
+  }
+
+  isHeld(sessionId, inputId) {
+    return this.holds.get(sessionId)?.has(inputId) ?? false
+  }
+
+  unhold(sessionId, inputId) {
+    const held = this.holds.get(sessionId)
+    if (!held?.has(inputId)) return false
+    clearTimeout(held.get(inputId))
+    held.delete(inputId)
+    if (held.size === 0) this.holds.delete(sessionId)
+    const state = this.live.get(sessionId)
+    if (state) this.pump(state)
+    return true
+  }
+
+  // Why an input is no longer queued: a dispatched input keeps its id in the timeline.
+  leftQueue(sessionId, inputId) {
+    return this.registry.findMessageById(sessionId, inputId)
+      ? new PartnerError('input-sent', '这条消息已经发出')
+      : new PartnerError('not-found', '这条消息已被删除')
+  }
+
+  // Whether a turn runs or an input is on its way to the engine.
+  activity(partnerId) {
+    const state = this.liveOf(partnerId)
+    return { running: Boolean(state && (state.busy || state.rebuilding || state.handle?.running)) }
+  }
+
+  // Steering joins the running turn; with nothing running it is an ordinary send.
+  async steer(partnerId, { text, voice, timeZone, clientId = randomUUID() }) {
+    const zone = inputTimeZone(timeZone)
+    const state = await this.writable(partnerId)
+    const content = this.inputContent(partnerId, state.sessionId, { text, voice })
+    const route = this.routeOf(state)
+    if (!state.busy || state.rebuilding || !this.engine(route.engine).capabilities.steer) return this.send(partnerId, { text, voice, timeZone: zone, clientId })
+    if (this.registry.findMessage(state.sessionId, clientId)) return { clientId, duplicate: true }
+    // Read before the user row is written: the lead is what was said since the row before it.
+    const lead = this.voiceLead(state.sessionId)
+    const message = this.registry.appendMessage(state.sessionId, { clientId, role: 'user', content: { ...content, steer: true }, source: 'user', engine: route.engine })
+    state.handle.steer({ clientId, text: lead + modelText(content), ...(zone ? { timeZone: zone } : {}) })
+    this.emit(partnerId, { type: 'message', message })
+    return { clientId, duplicate: false }
+  }
+
+  routeOf(state) { return this.routeFor(this.registry.session(state.sessionId)) }
+
+  // Ends the running turn. A turn runs whether the conductor dispatched it or
+  // the engine is still busy with one that was not (a rebuild in flight is not
+  // a turn). The chat's stop button and pausing the partner hold the queue
+  // until it is resumed; withdrawing one task (`holdQueue: false`, a cancelled
+  // voice task) lets what waits behind it go on.
+  async interrupt(partnerId, { holdQueue = true } = {}) {
+    const state = this.liveOf(partnerId)
+    if (!state?.handle || !(state.busy || state.handle.running)) return { interrupted: false }
+    if (holdQueue) this.emit(partnerId, { type: 'queue', queue: this.setPaused(state.sessionId, true, QUEUE_HOLDS.stopped) })
+    state.handle.interrupt()
+    return { interrupted: true }
+  }
+
+  // The user's context compaction, between turns. An engine that compacts its
+  // own context does it in place (the native session stays); any other has
+  // its context rebuilt from the timeline. Queued inputs wait meanwhile, and
+  // the chat shows it running so that it can be stopped.
+  async compact(partnerId) {
+    const session = this.registry.session(this.canonicalOf(partnerId))
+    if (!session.engineSessionId && !this.liveOf(partnerId)) return { compacted: false }
+    const state = await this.open(partnerId)
+    if (state.busy || state.rebuilding || state.handle?.running) throw new PartnerError('busy', '这一轮还没结束，结束后再压缩')
+    const route = this.routeOf(state)
+    if (!this.engine(route.engine).capabilities.nativeCompaction) {
+      await this.rebuild(partnerId, { reason: 'compact' })
+      return { compacted: true }
+    }
+    state.busy = true
+    this.emit(partnerId, { type: 'status', running: true })
+    try {
+      const { compacted } = await state.handle.compact()
+      if (compacted) this.appendEvent(state, route, { clientId: `compacted:${randomUUID()}`, role: 'notice', source: 'host', content: { kind: 'compacted' } })
+      return { compacted }
+    } catch (error) {
+      // A stop ends it like a stopped turn: noted in the timeline, not an error.
+      if (error?.code === 'compaction-cancelled') {
+        this.appendEvent(state, route, { clientId: `compaction-stopped:${randomUUID()}`, role: 'notice', source: 'host', content: { kind: 'interrupted' } })
+        return { compacted: false }
+      }
+      throw new PartnerError('compaction-failed', `上下文压缩失败：${error?.message ?? error}`)
+    } finally {
+      state.busy = false
+      this.emit(partnerId, { type: 'status', running: false })
+      this.pump(state)
+    }
+  }
+
+  // The inputs waiting for the partner's canonical session, and why they wait when the queue holds.
+  queue(partnerId) {
+    const sessionId = this.canonicalOf(partnerId)
+    const queue = this.registry.queue(sessionId)
+    return { ...queue, reason: queue.paused ? this.holdReasons.get(sessionId) ?? null : null }
+  }
+
+  removeQueued(partnerId, inputId) {
+    const sessionId = this.canonicalOf(partnerId)
+    const removed = this.registry.removeInput(sessionId, inputId)
+    if (removed) this.emit(partnerId, { type: 'queue', queue: this.registry.queue(sessionId) })
+    this.unhold(sessionId, inputId)
+    return { removed }
+  }
+
+  async resumeQueue(partnerId) {
+    const state = await this.writable(partnerId)
+    this.emit(partnerId, { type: 'queue', queue: this.setPaused(state.sessionId, false) })
+    this.pump(state)
+    return this.queue(state.partnerId)
+  }
+
+  // The model-facing identity of a partner session, as its next request will receive it.
+  prompt(partnerId, sessionId = this.canonicalOf(partnerId)) {
+    return composePartnerPrompt(partnerPromptParts(this.registry, partnerId, this.projects.list(), sessionId), this.rules())
+  }
+
+  latestSeq(sessionId) {
+    return this.registry.messagePage(sessionId, { limit: 1 }).messages.at(-1)?.seq ?? null
+  }
+
+  // Where the timeline stood when the partner's last turn ended normally,
+  // while nothing has happened since: no new row, nothing running, no input
+  // about to go and no decision waiting. In memory only, so it covers turns
+  // this Host saw end; the thinking suggestion answers it (suggestion.js).
+  completedRevision(partnerId) {
+    const state = this.liveOf(partnerId)
+    if (!state?.completedSeq || state.busy || state.rebuilding || state.handle?.running || state.interactions.size > 0 || this.isPaused(state)) return null
+    const queue = this.registry.queue(state.sessionId)
+    if (queue.inputs.length > 0 && !queue.paused) return null
+    return this.latestSeq(state.sessionId) === state.completedSeq ? state.completedSeq : null
+  }
+
+  // The newest of the user's and the partner's words, with the directory the partner works in.
+  suggestionMaterial(partnerId, limit) {
+    const session = this.registry.session(this.canonicalOf(partnerId))
+    return {
+      messages: this.registry.messagePage(session.id, { limit, roles: ['user', 'assistant'] }).messages,
+      workingDir: session.workingDir ?? this.registry.home(partnerId).workspace,
+    }
+  }
+
+  // The partner's auxiliary model: its own choice, else the default of the
+  // engine its canonical session takes its next input on, the engine its
+  // settings show. Null when that engine has none.
+  auxiliaryRoute(partnerId) {
+    const chosen = auxiliaryRoute(this.registry.capabilities(partnerId))
+    if (chosen) return { ...chosen, chosen: true }
+    const { engine } = this.nextRoute(this.registry.session(this.canonicalOf(partnerId)))
+    const fallback = this.engines.get(engine)?.auxiliaryDefault
+    return fallback ? { engine, provider: fallback.provider, model: fallback.model, chosen: false } : null
+  }
+
+  // One reply of the partner's auxiliary model, with no tools, history or
+  // session: for host features such as the thinking suggestion.
+  async completeText(partnerId, request) {
+    const auxiliary = this.auxiliaryRoute(partnerId)
+    if (!auxiliary) throw new PartnerError('engine-unavailable', '这个引擎没有辅助模型')
+    const { chosen: _chosen, ...route } = auxiliary
+    return this.engine(route.engine).completeText({ route, ...request })
+  }
+
+  pendingInteractions(partnerId) {
+    return [...(this.liveOf(partnerId)?.interactions.values() ?? [])]
+  }
+
+  respond(partnerId, interactionId, answer) {
+    const state = this.liveOf(partnerId)
+    const interaction = state?.interactions.get(interactionId)
+    if (!interaction) throw new PartnerError('not-found', '这项确认已经结束或不存在')
+    if (interaction.kind === 'approval' && !['allow', 'reject'].includes(answer?.decision)) throw new PartnerError('invalid-answer', '审批只能批准或拒绝')
+    if (interaction.kind === 'question' && !Array.isArray(answer?.answers)) throw new PartnerError('invalid-answer', '回答格式无效')
+    state.handle.respond(interactionId, answer)
+  }
+
+  // Explicit rebuild (restart, a new work mode): stop what runs, then rebuild
+  // from the timeline. Queued inputs stay and wait for an explicit resume.
+  // `route` is the route the new native session runs on (a new work mode).
+  async rebuild(partnerId, { reason, route }) {
+    const state = await this.open(partnerId)
+    if (state.rebuilding) await state.rebuilding
+    this.emit(partnerId, { type: 'queue', queue: this.setPaused(state.sessionId, true, QUEUE_HOLDS.rebuild) })
+    if (state.busy || state.handle?.running) {
+      state.handle.interrupt()
+      await state.handle.whenIdle()
+    }
+    await this.rebuildNative(state, reason, route)
+    return this.registry.session(state.sessionId)
+  }
+
+  // A failed rebuild drops the live session, so the next open attaches again
+  // from what the store records instead of reusing a session with no engine.
+  rebuildNative(state, reason, route) {
+    state.rebuilding = this.replaceNative(state, reason, route).catch(error => {
+      if (this.live.get(state.sessionId) === state) this.live.delete(state.sessionId)
+      state.token = null
+      this.emit(state.partnerId, { type: 'rebuild-failed', reason, message: error?.message ?? String(error) })
+      throw error
+    }).finally(() => {
+      state.rebuilding = null
+      state.busy = false
+      this.pump(state)
+    })
+    return state.rebuilding
+  }
+
+  liveOf(partnerId) {
+    for (const state of this.live.values()) if (state.partnerId === partnerId) return state
+    return null
+  }
+
+  canonicalOf(partnerId) {
+    const sessionId = this.registry.get(partnerId).canonicalSessionId
+    if (!sessionId) throw new PartnerError('not-found', '伙伴没有主任务')
+    return sessionId
+  }
+
+  // A paused partner takes no input. Pausing a running turn also holds the
+  // queue; an input that waited for an edit when the partner paused idle is
+  // kept back by this.
+  isPaused(state) {
+    return this.registry.get(state.partnerId).status === 'paused'
+  }
+
+  // Dispatch one queued input when nothing runs. Taking it off the queue,
+  // writing the user row and handing it to the engine are one transaction,
+  // so the timeline holds exactly what the engine received. Images are staged
+  // with the engine first; the input is then taken only if it is still the
+  // one that was staged and nobody started editing it meanwhile.
+  pump(state) {
+    if (this.closed || state.busy || state.rebuilding || !state.handle || state.handle.running || this.isPaused(state)) return
+    const { paused, inputs: [input] } = this.registry.queue(state.sessionId)
+    if (paused || !input || this.isHeld(state.sessionId, input.id)) return
+    const target = this.pendingSwitch(this.registry.session(state.sessionId))
+    if (target) {
+      this.switchEngine(state, target)
+      return
+    }
+    const handle = state.handle
+    // Busy before the engine is called, so nothing it reports re-enters here.
+    state.busy = true
+    if (!input.content.images?.length && !input.content.files?.length) {
+      this.dispatch(state, handle, input, null)
+      return
+    }
+    this.stageAttachments(state, handle, input).then(staged => this.dispatch(state, handle, input, staged), error => this.deliveryFailed(state, input, error))
+  }
+
+  // The engine switch the user chose, made as the next input is about to go:
+  // the old native session closes, the new engine starts one, and the handoff
+  // waits on it for that input. A failed switch leaves the input queued and
+  // holds the queue; the live session is dropped, so the next open attaches
+  // again from what the store records and the switch is tried again.
+  switchEngine(state, route) {
+    state.busy = true
+    const from = this.routeOf(state)
+    state.rebuilding = this.replaceNative(state, 'engine-switch', route).catch(error => {
+      if (this.live.get(state.sessionId) === state) this.live.delete(state.sessionId)
+      state.token = null
+      this.report(error, '切换引擎失败')
+      this.appendEvent(state, from, { clientId: `switch-failed:${randomUUID()}`, role: 'error', content: { kind: 'switch-failed', engine: route.engine, message: error?.message ?? String(error) } })
+      this.emit(state.partnerId, { type: 'queue', queue: this.setPaused(state.sessionId, true, QUEUE_HOLDS.deliveryFailed) })
+    }).finally(() => {
+      state.rebuilding = null
+      state.busy = false
+      this.pump(state)
+    })
+  }
+
+  // Images and files enter the engine before the turn is handed over, so a
+  // refused attachment leaves the input queued and nothing reaches the model.
+  async stageAttachments(state, handle, input) {
+    const { images = [], files = [] } = input.content
+    if (images.length && !this.engine(this.routeOf(state).engine).capabilities.imageInput) throw new PartnerError('images-unsupported', '当前引擎不能接收图片')
+    if (files.length && typeof handle.stageFiles !== 'function') throw new PartnerError('files-unsupported', '当前引擎不能接收文件')
+    const attachments = this.registry.home(state.partnerId).attachments
+    const named = item => (item.name ? { name: item.name } : {})
+    return {
+      images: images.length ? await handle.stageImages(images.map(image => ({ mediaType: image.mediaType, data: attachments.read(image), ...named(image) }))) : [],
+      files: files.length ? await handle.stageFiles(files.map(file => ({ data: attachments.readFile(file), ...named(file) }))) : [],
+    }
+  }
+
+  // `staged` is null for an input without attachments, dispatched in the same tick it was read.
+  dispatch(state, handle, input, staged) {
+    // A handle replaced while attachments were staged belongs to whoever replaced it.
+    if (this.closed || state.handle !== handle) return
+    // Held while its attachments were staged: the end of the edit pumps again.
+    if (this.isHeld(state.sessionId, input.id)) {
+      state.busy = false
+      return
+    }
+    const route = this.routeOf(state)
+    const lead = this.voiceLead(state.sessionId)
+    let attempted = null
+    const deliver = ({ input: taken }) => {
+      attempted = taken
+      handle.send({ clientId: taken.clientId, text: lead + modelText(taken.content), ...(staged ? { staged } : {}), ...(taken.timeZone ? { timeZone: taken.timeZone } : {}) })
+    }
+    let dispatched
+    try {
+      dispatched = this.registry.dispatchInput(state.sessionId, { engine: route.engine, expected: staged ? input : null, deliver })
+    } catch (error) {
+      this.deliveryFailed(state, attempted ?? input, error)
+      return
+    }
+    if (!dispatched) {
+      state.busy = false
+      // The staged input was edited, removed or held meanwhile; look at the queue again.
+      if (staged) this.pump(state)
+      return
+    }
+    this.emit(state.partnerId, { type: 'message', message: dispatched.message })
+    this.emit(state.partnerId, { type: 'queue', queue: this.registry.queue(state.sessionId) })
+  }
+
+  // Nothing was handed over: the input is still first in the queue. The queue
+  // holds until resumed, so one failure is not repeated on every later event.
+  deliveryFailed(state, input, error) {
+    state.busy = false
+    this.report(error, '投递输入失败')
+    this.appendEvent(state, this.routeOf(state), { clientId: `send-failed:${randomUUID()}`, role: 'error', content: { kind: 'send-failed', clientId: input?.clientId ?? null, message: error?.message ?? String(error) } })
+    this.emit(state.partnerId, { type: 'queue', queue: this.setPaused(state.sessionId, true, QUEUE_HOLDS.deliveryFailed) })
+  }
+
+  // An engine's row with the images it produced stored in the partner's own
+  // attachments, as the user's are, so the timeline shows them and they stay
+  // when the engine's own copy goes. An image that cannot be stored is named
+  // in the row's text instead of failing the turn.
+  engineContent(partnerId, content) {
+    if (!Array.isArray(content?.images) || content.images.length === 0) return content
+    const attachments = this.registry.home(partnerId).attachments
+    const images = []
+    const lost = []
+    for (const image of content.images) {
+      try {
+        const bytes = typeof image?.path === 'string' ? readImageFile(image.path, IMAGE_MAX_BYTES) : Buffer.from(image?.data ?? '', 'base64')
+        const mediaType = imageMediaType(bytes)
+        if (!mediaType) throw new PartnerError('invalid-attachment', '不是 PNG、JPEG、WebP 或 GIF 图片')
+        images.push(attachments.save({ mediaType, data: bytes.toString('base64') }))
+      } catch (error) {
+        this.report(error, '保存引擎生成的图片失败')
+        lost.push(error?.message ?? String(error))
+      }
+    }
+    const text = [content.text, ...lost.map(reason => `（图片没能保存：${reason}）`)].filter(Boolean).join('\n')
+    const { images: _engineImages, ...rest } = content
+    return { ...rest, ...(text ? { text } : {}), ...(images.length ? { images } : {}) }
+  }
+
+  // What Eva said in a voice call since she last took an input; it leads that input.
+  voiceLead(sessionId) {
+    return voiceCallLead(this.registry.voiceCallsSince(sessionId, LEAD_NOTES))
+  }
+
+  // One stretch of a voice call in Eva's timeline. The voice model answered it
+  // itself; it reaches her model with her next input (voiceLead) and in a
+  // handoff. `clientId` makes a repeated record a no-op. Nothing is recorded
+  // for a stretch without words.
+  recordVoiceCall(partnerId, { clientId, lines }) {
+    const sessionId = this.registry.get(partnerId).canonicalSessionId ?? this.registry.restoreCanonical(partnerId).session.id
+    if (this.registry.findMessage(sessionId, clientId)) return null
+    const content = voiceCallContent(lines)
+    if (!content.lines.length) return null
+    const message = this.registry.appendMessage(sessionId, { clientId, role: 'notice', content, source: 'dsh-call', engine: this.routeFor(this.registry.session(sessionId)).engine })
+    this.emit(partnerId, { type: 'message', message })
+    return message
+  }
+
+  // `source` names who produced the row: the engine, or the plugin that handed the engine an input.
+  appendEvent(state, route, { clientId, role, content, toolUseId = null, model = null, source = route.engine }) {
+    const message = this.registry.appendMessage(state.sessionId, { clientId, role, content, toolUseId, source, engine: route.engine, model })
+    this.emit(state.partnerId, { type: 'message', message })
+    return message
+  }
+
+  handle(state, route, event) {
+    switch (event.type) {
+      case 'message':
+        this.appendEvent(state, route, { ...event, content: this.engineContent(state.partnerId, event.content) })
+        return
+      case 'interaction':
+        state.interactions.set(event.interaction.id, event.interaction)
+        this.emit(state.partnerId, event)
+        return
+      case 'interaction-settled': {
+        const interaction = state.interactions.get(event.id)
+        state.interactions.delete(event.id)
+        const content = event.kind === 'approval'
+          ? { toolName: interaction?.toolName ?? null, reason: interaction?.reason ?? null, outcome: event.outcome }
+          : { questions: interaction?.questions ?? [], outcome: event.outcome, answer: event.answer ?? null }
+        this.appendEvent(state, route, { clientId: `${event.kind}:${event.id}`, role: event.kind === 'approval' ? 'approval' : 'ask_user', content, toolUseId: interaction?.toolUseId ?? null })
+        this.emit(state.partnerId, event)
+        return
+      }
+      case 'turn-end':
+        this.endTurn(state, route, event)
+        return
+      case 'status':
+        this.emit(state.partnerId, event)
+        // The engine reports the turn's end before it is idle again; the next input goes once it is.
+        if (!event.running) this.pump(state)
+        return
+      case 'delta':
+        this.emit(state.partnerId, event)
+        return
+      default:
+        throw new TypeError(`unknown engine event ${event.type}`)
+    }
+  }
+
+  endTurn(state, route, event) {
+    state.busy = false
+    state.completedSeq = event.outcome === 'completed' && !event.fault ? this.latestSeq(state.sessionId) : null
+    if (event.outcome === 'error') {
+      this.appendEvent(state, route, { clientId: `turn-error:${state.handle.id}:${randomUUID()}`, role: 'error', content: { kind: 'turn-failed', code: event.error?.code ?? 'unknown', message: event.error?.message ?? '', fault: event.fault ?? null } })
+      state.failureStreak += 1
+      if (state.failureStreak >= FAILURE_STREAK_LIMIT) this.emit(state.partnerId, { type: 'queue', queue: this.setPaused(state.sessionId, true, QUEUE_HOLDS.consecutiveErrors) })
+    } else {
+      state.failureStreak = 0
+      if (event.outcome === 'interrupted') this.appendEvent(state, route, { clientId: `turn-interrupted:${state.handle.id}:${randomUUID()}`, role: 'notice', content: { kind: 'interrupted' } })
+    }
+    this.emit(state.partnerId, event)
+    // A broken engine context is rebuilt from the timeline; the failed request
+    // is not sent again, the next queued input goes to the rebuilt context.
+    if (event.fault) {
+      this.rebuildNative(state, event.fault).catch(error => this.report(error, '重建引擎上下文失败'))
+      return
+    }
+    this.pump(state)
+  }
+
+  // A new model, effort, work mode or engine for the canonical session. A
+  // model takes effect at the next model request of the live session; a work
+  // mode needs a new native session, built from the timeline like a restart.
+  // Another engine takes over when the next input goes: the caller stores the
+  // route as the partner's configured one, which is the pending switch.
+  // `names` are the display names of the model and effort,
+  // for the timeline's note that says who answers from now on (a host note:
+  // handoffs and the model skip it); `names.running` says the model is the one
+  // the session already answers with, so there is nothing to note. Without a native session yet, the first
+  // start opens on whatever was chosen.
+  async changeRoute(partnerId, route, names = {}) {
+    const next = storedRoute(route)
+    const sessionId = this.canonicalOf(partnerId)
+    const session = this.registry.session(sessionId)
+    const current = this.routeFor(session)
+    const fresh = !session.engineSessionId && !this.liveOf(partnerId)
+    if (next.engine !== current.engine) {
+      this.engine(next.engine)
+      if (!fresh) {
+        this.switchNames.set(partnerId, { engine: next.engine, provider: next.provider, model: next.model, modelName: names.modelName })
+        return
+      }
+    }
+    if ((next.preset ?? null) === (current.preset ?? null) || fresh) this.registry.setRoute(sessionId, next)
+    else await this.rebuild(partnerId, { reason: 'preset-change', route: next })
+    if (!names.running && ['provider', 'model', 'reasoningEffort'].some(key => (next[key] ?? null) !== (current[key] ?? null))) {
+      this.noteModel(partnerId, sessionId, next, names)
+      this.liveOf(partnerId)?.handle?.routeChanged?.()
+    }
+  }
+
+  noteModel(partnerId, sessionId, route, { modelName, effortName }) {
+    const content = {
+      kind: 'model-change', provider: route.provider, model: route.model, modelName: modelName || route.model,
+      ...(route.reasoningEffort ? { reasoningEffort: route.reasoningEffort, effortName: effortName || route.reasoningEffort } : {}),
+    }
+    const message = this.registry.appendMessage(sessionId, { clientId: `model-change:${randomUUID()}`, role: 'notice', source: 'host', engine: route.engine, content })
+    this.emit(partnerId, { type: 'message', message })
+  }
+
+  // The partner's skills changed: a live session reads them again before its next request.
+  refreshSkills(partnerId) {
+    this.liveOf(partnerId)?.handle?.refresh()
+  }
+
+  /**
+   * Every tool a partner's main session has, by where it comes from: its own
+   * partner tools, the products' on the user's main assistant, and the
+   * engine's own, which only an open session can tell (null until then).
+   */
+  async toolView(partnerId) {
+    const sessionId = this.registry.get(partnerId).canonicalSessionId
+    const summary = tool => ({ name: tool.name, description: tool.description })
+    const state = this.liveOf(partnerId)
+    let native = null
+    if (state?.handle && state.sessionId === sessionId) {
+      try { native = { tools: await state.handle.nativeTools() } } catch (error) { native = { unavailable: error?.message ?? String(error) } }
+    }
+    return {
+      own: partnerTools(this.registry, partnerId, () => this.projects.list(), () => {}, this.settings).map(summary),
+      products: this.isMainTask(partnerId, sessionId) ? this.products.list() : [],
+      native,
+    }
+  }
+
+  // The product plugins' tools or skills changed: the main assistant's live session reads them again.
+  refreshMainTask() {
+    const partner = this.registry.getDefault()
+    const state = partner ? this.liveOf(partner.id) : null
+    if (state && this.isMainTask(state.partnerId, state.sessionId)) state.handle?.refresh()
+  }
+
+  // A paused partner neither runs nor takes input: what runs stops, and the
+  // queue waits until the partner is resumed.
+  async pause(partnerId) {
+    await this.interrupt(partnerId)
+  }
+
+  resume(partnerId) {
+    const state = this.liveOf(partnerId)
+    if (state) this.pump(state)
+  }
+
+  // A partner going away: its live session ends first, then its store
+  // records and home. The engine's native sessions stay where the engine keeps them.
+  async remove(partnerId) {
+    if (this.registry.get(partnerId).kind === 'default') throw new PartnerError('default-partner', '默认伙伴不能删除，只能重启或暂停')
+    await this.release(partnerId)
+    this.registry.delete(partnerId)
+    this.emit(partnerId, { type: 'removed' })
+  }
+
+  // Ends the live session of one partner, e.g. before it is deleted; the native session record stays.
+  async release(partnerId) {
+    const state = this.liveOf(partnerId)
+    if (!state) return
+    this.live.delete(state.sessionId)
+    this.dropHolds(state.sessionId)
+    state.token = null
+    await state.handle?.close()
+  }
+
+  // Without a session, every hold.
+  dropHolds(sessionId) {
+    for (const [id, held] of this.holds) {
+      if (sessionId !== undefined && id !== sessionId) continue
+      for (const timer of held.values()) clearTimeout(timer)
+      this.holds.delete(id)
+    }
+  }
+
+  async close() {
+    this.closed = true
+    this.stopProducts()
+    this.dropHolds()
+    await Promise.allSettled([...this.opening.values(), ...this.detaching])
+    const states = [...this.live.values()]
+    this.live.clear()
+    await Promise.allSettled(states.map(state => { state.token = null; return state.handle?.close() }))
+  }
+}
+
+// What the model reads for a user input: the quoted message comes first, as a
+// quotation, then the user's words. The timeline keeps the two apart.
+export function modelText(content) {
+  if (content.voice) return voiceText(content)
+  if (!content.quote) return content.text
+  const { images, files, text } = content.quote
+  const quoted = [images ? `（${images} 张图片）` : '', files ? `（${files} 个文件）` : '', text].filter(Boolean).join('\n').split('\n').map(line => `> ${line}`).join('\n')
+  return `（引用${content.quote.role === 'user' ? '我之前说的' : '你之前的回复'}）\n${quoted}\n\n${content.text}`
+}
+
+// A spoken task reaches the model marked as one: its conclusion is said to the user by voice.
+function voiceText(content) {
+  return `（用户在语音通话里交给你的事，你的结论会由语音说给用户听）\n${content.text}`
+}

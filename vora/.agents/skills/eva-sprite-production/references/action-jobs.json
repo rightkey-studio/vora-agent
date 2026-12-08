@@ -1,0 +1,63 @@
+{
+  "style": "pixel",
+  "reference": "assets/eva-chibi-pixel-approved.png",
+  "generator": "built-in imagegen",
+  "basePrompt": "Create ONE production pixel-art sprite atlas of the exact Eva in the reference. Reference defines identity, proportions, outfit and pixel style. Exactly SIXTEEN complete full-body poses in a perfectly regular FOUR COLUMN by FOUR ROW grid. Portrait canvas 2:3 aspect ratio, ideally 1024x1536, equal invisible cells each 256x384. Read frames left-to-right then top-to-bottom. Each character has the SAME scale and centered planted feet at 90 percent cell height, character occupies about 80 percent cell height, generous transparent margins in every cell. All hair and both shoes fully inside each cell. True RGBA transparent background everywhere outside character; no colored background, no checkerboard, no text, no numbers, no borders, no ground shadow, no glow or haze. Crisp deliberate square pixel clusters, stepped outlines, discrete shading, limited copper/black/white palette. Preserve moderately large head, compact SLENDER body, copper-orange layered hair and ahoge, gold hair clip on viewer right, half-lidded amber eyes, white short-sleeve shirt, black tie with silver clip, black pleated skirt with side slit, below-knee white socks with outer black stars, black loafers. Do not enlarge head or widen body. Stable camera, full body, frontal slight three-quarter stance throughout. This is 16 successive animation frames of ONE action; small smooth differences between adjacent frames. Continuous coherent sequence, not sixteen unrelated poses.  All sixteen cells share one material palette sampled from the attached approved reference. Preserve the same skin, shirt, tie, skirt, socks, shoes and hair base colors across every cell. Keep white balance, exposure, saturation, light color and direction constant. Preserve localized blush and the same highlight/shadow color families. Apply the task-specific sRGB palette supplied with this prompt.",
+  "jobs": [
+    {
+      "id": "idle",
+      "label": "待机",
+      "fps": 8,
+      "description": "IDLE relaxed thoughtful loop: one hand rests gently beneath chin as reference, other hand behind back. Frames 1-4 very subtle breathing inhale and tiny hair settling, 5-6 eyelids lower, 7 eyes gently closed, 8-9 reopen, 10-13 exhale with slight head settle, 14-16 return smoothly to starting expression and pose. Both feet stay planted. No gestures or speech. First and last frames near-identical."
+    },
+    {
+      "id": "talk",
+      "label": "说话",
+      "fps": 10,
+      "description": "SPEAKING seamless loop. Body stable, hands relaxed with one near chin but leave mouth visible. Mouth has visibly different closed, small-open, medium-open, rounded O and wide-open speaking shapes. Frame mouth order: closed, small, medium, wide, medium, small, closed, O, medium, small, closed, medium, wide, medium, small, closed. Subtle natural eye motion and minimal head bob, no subtitles, no speech bubbles. Preserve Eva's face. Mouth interior must be drawn, not stretched closed lips."
+    },
+    {
+      "id": "smile",
+      "label": "微笑",
+      "fps": 10,
+      "description": "GENTLE SMILE: subtle closed-mouth warm smile, no exuberant celebration. Frames 1-3 neutral, 4-6 mouth corners gently rise and eyes soften, 7-10 hold warm little smile with small head tilt, 11-13 tilt eases, 14-16 return to neutral. Hands and planted feet remain stable. Small coherent facial changes."
+    },
+    {
+      "id": "angry",
+      "label": "生气",
+      "fps": 10,
+      "description": "MILD ANGER sequence: frames 1-3 neutral thoughtful, 4-6 brows lower and mouth tightens, 7-10 lightly pout with a small indignant head turn and free hand at hip, 11-13 soften, 14-16 return to neutral thoughtful pose. Recognizable frustrated expression, no symbols, no anger marks, no props. Feet fixed."
+    },
+    {
+      "id": "sad",
+      "label": "沮丧",
+      "fps": 8,
+      "description": "DEJECTED sequence: frames 1-3 neutral, 4-6 shoulders gently sink and head bows, 7-10 downcast eyes and small disappointed mouth with restrained sigh, 11-13 recover head and shoulders, 14-16 return to initial thoughtful pose. No tears, puddles, particles or symbols. Both feet fixed, compact silhouette."
+    },
+    {
+      "id": "happy",
+      "label": "开心",
+      "fps": 10,
+      "description": "HAPPY sequence with visibly joyful expression distinct from subtle smile: frames 1-3 neutral, 4-6 delighted broad smile and cheeks lift, 7-10 eyes curved happily with small fists lifted near chest and slight excited knee bend, 11-13 hands lower, 14-16 return to neutral thoughtful pose. Keep feet on ground; no jumping, no hearts, stars or detached effects."
+    },
+    {
+      "id": "acknowledge",
+      "label": "应答",
+      "fps": 10,
+      "description": "ACKNOWLEDGING yes nod: frames 1-3 neutral attentive, 4-6 chin lowers in small affirmative nod and eyes focus at viewer, 7-9 chin lifts, 10-12 a second smaller nod with slight friendly smile, 13-16 settle to neutral. One hand near chin or chest, no waving, no textual symbols. Fixed body and feet."
+    },
+    {
+      "id": "question",
+      "label": "疑问",
+      "fps": 8,
+      "description": "CURIOUS QUESTION sequence: frames 1-3 neutral thoughtful, 4-6 one eyebrow lifts and head tilts slightly to viewer right, 7-10 curious widened amber eyes and small parted lips, 11-13 ease tilt back, 14-16 return neutral. Finger near chin reinforces curiosity. No question mark or speech bubbles. Head tilt subtle and anatomically coherent."
+    },
+    {
+      "id": "follow",
+      "label": "鼠标跟随 · 方向探索",
+      "fps": 0,
+      "description": "Create ONE full-body pixel EVA directional sprite atlas from the approved character reference. Preserve identity, compact slender proportions, orange hair, gold hairclip on the same anatomical side, amber eyes, white shirt, black tie and skirt, below-knee white socks with outer black stars, black loafers. Exactly 16 complete characters in a 4-column by 4-row invisible grid, 1024x1536 transparent RGBA canvas, each cell 256x384. Keep feet and torso fixed facing the camera, one hand under chin, the other behind the body. Same character scale throughout, generous margins, all hair and shoes inside each cell. Only head rotation and eye direction vary. Every row: column 1 turns face and nose 40 degrees toward SCREEN LEFT; column 2 turns 12 degrees toward SCREEN LEFT; column 3 turns 12 degrees toward SCREEN RIGHT; column 4 turns 40 degrees toward SCREEN RIGHT. Right-facing heads show the opposite cheek from left-facing heads. Redraw the head geometry with coherent eyes and hair; preserve the anatomical side of the hairclip. Row 1 looks up 16 degrees; row 2 looks up 5 degrees; row 3 looks down 5 degrees; row 4 looks down 16 degrees. Pupils track the same target as the head. Crisp stepped pixel clusters and limited shading. Opaque character, true alpha-zero empty space. No text, arrows, borders, glow, haze or ground shadow. These are spatial direction poses for mouse selection."
+    }
+  ],
+  "colorContract": "references/color-consistency.md"
+}

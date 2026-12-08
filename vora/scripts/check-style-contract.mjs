@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict'
+import { readFile, readdir } from 'node:fs/promises'
+import { join, relative } from 'node:path'
+import { loadThemeAssets } from './theme-source.mjs'
+
+loadThemeAssets()
+const { SDSH_BRIDGE_TOKENS, VORA_TOKENS } = await import('../packages/dsh-theme/dsh/client.source.js')
+
+// DESIGN.md §0: the Vora look belongs to dsh-theme. Plugins only read --vora-* tokens (or the --sdsh-* names bridged to
+// them until each plugin migrates) and must name the official DSH fallback, so disabling the theme restores the official
+// look; theme-owned decisions never appear in plugin code.
+const root = new URL('..', import.meta.url).pathname
+const published = new Set([...Object.keys(VORA_TOKENS.light), ...Object.keys(SDSH_BRIDGE_TOKENS)])
+const skipped = /\/(node_modules|assets|dist|runtime|local-voice|fixtures)\//
+async function* sources(dir) {
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name)
+    if (skipped.test(path + '/')) continue
+    if (entry.isDirectory()) yield* sources(path)
+    else if (/\.(js|mjs|css|tsx|ts)$/.test(entry.name) && !path.endsWith('/dsh/client.js') && !path.endsWith('/dsh/client.source.js.map')) yield path
+  }
+}
+let references = 0, appPages = 0
+for (const name of await readdir(join(root, 'packages'))) {
+  if (name === 'dsh-theme') continue
+  const page = { registers: false, clearance: false, drag: false, panel: false }
+  for await (const file of sources(join(root, 'packages', name))) {
+    const text = await readFile(file, 'utf8')
+    const where = relative(root, file)
+    // A page registers a component; an action entry (select) opens its own dialog and has no top bar.
+    page.registers ||= [...text.matchAll(/assistantApps\.register\(\{[\s\S]*?\}\)/g)].some(([call]) => /\bcomponent\b/.test(call))
+    page.clearance ||= text.includes('--dsh-frame-leading-clearance')
+    page.drag ||= text.includes('data-window-drag')
+    page.panel ||= /--vora-surface|--sdsh-panel-surface/.test(text)
+    for (const match of text.matchAll(/var\(\s*(--(?:vora|sdsh)-[a-z0-9-]+)\s*([,)])/g)) {
+      references++
+      assert.ok(published.has(match[1]), `${where}: ${match[1]} is not published by dsh-theme`)
+      assert.equal(match[2], ',', `${where}: ${match[1]} needs an official DSH fallback`)
+    }
+    assert.doesNotMatch(text, /--(?:vora|sdsh)-[a-z0-9-]+\s*:/, `${where}: plugins read the contract and never declare --vora-* or --sdsh-* tokens`)
+    assert.doesNotMatch(text, /button-info-fill/, `${where}: the filled primary comes from --vora-primary`)
+    assert.doesNotMatch(text, /data-ds-dark-theme/, `${where}: mode-specific materials are owned by dsh-theme`)
+  }
+  // DESIGN.md §7.2: product pages fill the main panel, which macOS Desktop shares with the window chrome once the
+  // sidebar collapses; their top bars clear the published band and stay window drag rows. Their cards sit on the
+  // wallpaper with the main conversation, so they take the theme's wallpaper material (§5).
+  if (!page.registers) continue
+  appPages++
+  assert.ok(page.clearance, `${name}: the app page top bar must clear --dsh-frame-leading-clearance`)
+  assert.ok(page.drag, `${name}: the app page top bar must be a data-window-drag row`)
+  assert.ok(page.panel, `${name}: the app page cards must read the surface token (--vora-surface, or --sdsh-panel-surface until migrated)`)
+}
+assert.ok(references > 40, 'plugins consume the contract')
+assert.ok(appPages >= 4, 'assistant app pages are covered')
+console.log(`style contract passed: ${references} contract references, all published with official fallbacks; no theme-owned values in plugins; ${appPages} app pages clear the window chrome`)

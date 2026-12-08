@@ -1,0 +1,244 @@
+// The engine contract the partner system depends on. A partner never talks to
+// DSH or Codex directly: the conductor drives an Engine through these shapes,
+// and each engine translates its native events into them. Nothing here names a
+// type of any one engine.
+//
+// Besides the partner's identity (PartnerPrompt), every engine gives the model
+// the current time on each model request: dates the partner writes for
+// "today" or "tomorrow" depend on it. The clock reads in the time zone of the
+// turn's input when the input carries one; a turn without one (an input
+// another plugin hands the engine directly) gets the host's zone and is told to ask.
+
+/**
+ * What an engine can do; the conductor and the interface read this instead of guessing.
+ * @typedef {object} EngineCapabilities
+ * @property {boolean} steer - accepts input into the running turn.
+ * @property {boolean} imageInput - accepts images in a turn.
+ * @property {boolean} nativeCompaction - compacts its own context.
+ * @property {boolean} nativeSubagents - can run sub-agents itself.
+ * @property {boolean} mcp - can mount MCP servers.
+ */
+
+/**
+ * Where a session runs: the engine plus the engine-specific work mode and model.
+ * @typedef {object} EngineRoute
+ * @property {string} engine - engine id, e.g. `dsh`.
+ * @property {string} [preset] - work mode inside the engine.
+ * @property {string} [provider]
+ * @property {string} [model]
+ * @property {string} [reasoningEffort]
+ */
+
+/**
+ * A partner tool, described once and mounted by every engine in its own way.
+ * `execute` is bound to one partner when the session is composed; arguments
+ * never choose whose data the tool touches.
+ * @typedef {object} PartnerTool
+ * @property {string} name
+ * @property {string} description
+ * @property {object} parameters - JSON Schema of the arguments (object, properties, required, enum).
+ * @property {object} output - JSON Schema of the result.
+ * @property {(args: object, call: ToolCall) => Promise<object>} execute
+ */
+
+/**
+ * One call of a partner tool, as the engine that runs it describes it.
+ * `turn` reads the turn the call runs in when the tool needs it, and throws
+ * `EngineError('no-turn')` when the call is not part of the session's running turn.
+ * @typedef {object} ToolCall
+ * @property {AbortSignal} signal
+ * @property {string} callId - the engine's id of this call.
+ * @property {() => EngineTurn} turn
+ */
+
+/**
+ * The running turn of a session and the inputs that went into it, in order:
+ * the one that opened it and those steered in. `grants` says what an input
+ * lets a tool do on the user's behalf: the user's own words grant both; a
+ * task another plugin handed in grants what that plugin verified for it.
+ * @typedef {object} EngineTurn
+ * @property {string} id - stable for the turn.
+ * @property {{ text: string, grants: { userTask: boolean, todo: boolean } }[]} inputs
+ */
+
+/**
+ * The model-facing identity of a partner, read fresh for every model request.
+ * @typedef {object} PartnerPrompt
+ * @property {string} persona - identity framing plus SOUL.md (and system_prompt.md).
+ * @property {string} memory - memory rules, USER.md and the MEMORY.md index.
+ * @property {string} mainRules - the task rules of the user's main assistant
+ *   (task handling, record destinations); empty for every other session.
+ */
+
+/**
+ * A skill bundle a partner session may use: one of its own, as its home
+ * holds it, or one a product plugin ships.
+ * @typedef {object} PartnerSkill
+ * @property {string} name - kebab-case.
+ * @property {string} description
+ * @property {string} path - the skill file.
+ * @property {string} content - the instructions, without frontmatter.
+ */
+
+/**
+ * The skills a partner session may use, read before every model request: the
+ * skills it brings beyond the engine's shared ones (its own enabled skills,
+ * and on the user's main assistant the product plugins' skills), and the
+ * names of the engine's shared skills it switched off.
+ * @typedef {object} PartnerSkillSet
+ * @property {PartnerSkill[]} enabled
+ * @property {string[]} disabled
+ */
+
+/**
+ * Everything an engine needs to run one product session of one partner.
+ * `route` is the route the session is composed with; `currentRoute` is read
+ * before every model request, so a model chosen later answers the next
+ * request. A different work mode needs a new native session.
+ * @typedef {object} EngineSessionSpec
+ * @property {string} partnerId
+ * @property {string} sessionId - product session ID; never changes.
+ * @property {string} title
+ * @property {string} workingDir
+ * @property {EngineRoute} route
+ * @property {() => EngineRoute} currentRoute
+ * @property {() => PartnerPrompt} prompt
+ * @property {() => PartnerTool[]} tools - read when the session is composed and again after `refresh`.
+ * @property {() => PartnerSkillSet} skills
+ * @property {(event: EngineEvent) => void} onEvent
+ */
+
+/**
+ * An image in a turn, as bytes; engines without `imageInput` never receive one.
+ * @typedef {object} EngineImage
+ * @property {'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif'} mediaType
+ * @property {string} data - base64 bytes.
+ * @property {string} [name]
+ */
+
+/**
+ * One user turn handed to an engine. `text` is what the model reads (a quoted
+ * message already folded in); `staged` holds what `stageImages` and
+ * `stageFiles` returned for the turn's attachments. The timeline keeps the
+ * user's own words.
+ * @typedef {object} EngineInput
+ * @property {string} clientId - stable identity of the input across retries.
+ * @property {string} text
+ * @property {{ images: unknown[], files: unknown[] }} [staged]
+ * @property {string} [timeZone] - canonical IANA zone (or UTC) of the device the input was written on.
+ */
+
+/**
+ * A question the partner asks the user, in the partner system's own shape;
+ * each engine translates its native question format into this one.
+ * @typedef {object} InteractionQuestion
+ * @property {string} id
+ * @property {string} question
+ * @property {string} [header] - a short label for the question.
+ * @property {string} [detail]
+ * @property {{ label: string, description?: string }[]} options - may be empty: then only a written answer fits.
+ * @property {boolean} multiSelect
+ */
+
+/**
+ * The answer to a pending interaction. A question answer carries one item per
+ * question: the chosen option labels and, optionally, the user's own words.
+ * @typedef {{ decision: 'allow' | 'reject' } | { answers: { id: string, selected: string[], custom?: string }[] }} InteractionAnswer
+ */
+
+/**
+ * Events an engine reports. Durable ones become timeline rows; `delta` and
+ * `status` are live only. A message's `content.images` are images the engine
+ * produced, each `{ data }` (base64) or `{ path }` (a file on this computer);
+ * the conductor stores them with the partner and the row keeps references.
+ * @typedef {(
+ *   { type: 'message', clientId: string, role: 'user' | 'assistant' | 'thinking' | 'tool_use' | 'tool_result' | 'error' | 'notice', content: object, toolUseId?: string, model?: string, source?: string } |
+ *   { type: 'delta', block: 'text' | 'reasoning', text: string } |
+ *   { type: 'interaction', interaction: { id: string, kind: 'approval', toolName: string, reason?: string, toolUseId?: string } | { id: string, kind: 'question', questions: InteractionQuestion[] } } |
+ *   { type: 'interaction-settled', id: string, kind: 'approval' | 'question', outcome: string, answer?: object } |
+ *   { type: 'turn-end', outcome: 'completed' | 'interrupted' | 'error' | 'rejected', error?: { code: string, message: string }, fault?: 'context-overflow' | 'compaction-failed' | 'native-session-recovery' } |
+ *   { type: 'status', running: boolean }
+ * )} EngineEvent
+ */
+
+/**
+ * A live engine session. Methods throw `EngineError` with a stable code.
+ * @typedef {object} EngineHandle
+ * @property {string} id - the engine's native session ID.
+ * @property {boolean} running
+ * @property {(images: EngineImage[]) => Promise<unknown[]>} stageImages - prepares a turn's images (only with `imageInput`); throws `invalid-image` when the engine refuses one, before anything is sent.
+ * @property {(files: { data: Buffer, name?: string }[]) => Promise<unknown[]>} [stageFiles] - prepares a turn's other files byte for byte, for the model to read with its tools; an engine without it cannot take files.
+ * @property {(input: EngineInput) => void} send - starts a turn; only while idle.
+ * @property {(context: string) => void} prime - queues model-facing context (a handoff) for the next turn, whoever opens it; priming the same context again is ignored.
+ * @property {(input: EngineInput) => void} steer - joins the running turn.
+ * @property {() => void} interrupt - stops the running turn (or a compaction in progress); pending interactions end as `cancelled`.
+ * @property {() => Promise<{ compacted: boolean }>} [compact] - with `nativeCompaction`: the engine summarizes the older history of this native session in place, between turns; `compacted` is false when there was nothing to compact.
+ * @property {(interactionId: string, answer: InteractionAnswer) => void} respond
+ * @property {() => Promise<void>} whenIdle
+ * @property {() => void} refresh - the session's skills or tools changed; the next model request reads them again.
+ * @property {() => void} [routeChanged] - the partner chose another model or effort; an engine that does not read `currentRoute` per request takes it now, so the next request uses it.
+ * @property {() => Promise<{ name: string, description: string }[]>} nativeTools - the tools the engine itself gives
+ *   the session, beside the partner's and the products' (`spec.tools`), as far as the engine can tell.
+ * @property {() => Promise<void>} close - ends pending interactions as `cancelled`, then stops the session; every step runs even when one fails, and the native record stays.
+ */
+
+/**
+ * The models an engine can route to right now, grouped by the source that
+ * serves them. Advisory: it says what can be offered, not that a request will
+ * succeed. `fallback` is what a route naming no model uses.
+ * @typedef {object} EngineCatalog
+ * @property {{ id: string, name: string, models: { id: string, name: string, description?: string }[] }[]} sources
+ * @property {{ provider: string, model: string } | null} fallback
+ * @property {{ id: string, name: string, message: string, code?: 'missing' | 'signed-out' | 'unavailable', action?: string }[]} failures - sources
+ *   that offer nothing now, in words for the user; `code` says why when the engine can tell
+ *   (its program is missing, nobody is signed in, it did not answer), and `action` what the
+ *   user can do about it on this computer, when there is something.
+ */
+
+/**
+ * What one model offers beyond its name.
+ * @typedef {object} EngineModelDetails
+ * @property {{ id: string, name: string, description?: string }[]} efforts - reasoning efforts, empty when the model has none.
+ * @property {string} [defaultEffort]
+ */
+
+/**
+ * A way an engine can work (tools, prompt sections and skills it composes).
+ * @typedef {object} EngineWorkMode
+ * @property {string} id
+ * @property {string} name
+ * @property {string} [description]
+ */
+
+/**
+ * @typedef {object} Engine
+ * @property {string} id
+ * @property {EngineCapabilities} capabilities
+ * @property {(spec: EngineSessionSpec) => Promise<EngineHandle>} start - a new native session.
+ * @property {(spec: EngineSessionSpec, nativeId: string) => Promise<EngineHandle>} resume - throws `native-missing` when the native session is gone.
+ * @property {() => Promise<EngineCatalog>} catalog
+ * @property {(route: EngineRoute) => Promise<EngineModelDetails>} describeModel
+ * @property {() => Promise<EngineWorkMode[]>} workModes
+ * @property {(options: { workingDir: string, route: EngineRoute }) => Promise<{ name: string, description: string, userInvocable: boolean }[]>} sharedSkills - skills a session on `route` sees unless the partner switches them off; `userInvocable` says whether a `/name` in the user's input loads it.
+ * @property {{ provider: string, model: string } | null} auxiliaryDefault - the model of short host-generated text for a partner that chose none.
+ * @property {(request: { route: EngineRoute, system: string, prompt: string, maxTokens: number, signal: AbortSignal }) => Promise<string>} completeText - one reply to `prompt` on `route`'s model, with reasoning off where the model allows it, no tools and no session; throws `EngineError('empty-response')` when the model says nothing.
+ */
+
+export const CAPABILITY_KEYS = Object.freeze(['steer', 'imageInput', 'nativeCompaction', 'nativeSubagents', 'mcp'])
+const ENGINE_METHODS = Object.freeze(['start', 'resume', 'catalog', 'describeModel', 'workModes', 'sharedSkills', 'completeText'])
+
+export class EngineError extends Error {
+  constructor(code, message, options) {
+    super(message, options)
+    this.name = 'EngineError'
+    this.code = code
+  }
+}
+
+export function assertEngine(engine) {
+  if (!engine || typeof engine.id !== 'string' || !engine.id) throw new TypeError('engine must have an id')
+  for (const method of ENGINE_METHODS) if (typeof engine[method] !== 'function') throw new TypeError(`engine ${engine.id} lacks ${method}()`)
+  const capabilities = engine.capabilities ?? {}
+  for (const key of CAPABILITY_KEYS) if (typeof capabilities[key] !== 'boolean') throw new TypeError(`engine ${engine.id} must declare capability ${key}`)
+  return engine
+}

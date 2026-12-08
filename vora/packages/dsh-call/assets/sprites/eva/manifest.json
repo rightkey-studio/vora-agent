@@ -1,0 +1,282 @@
+{
+  "version": 2,
+  "type": "sprite",
+  "id": "eva",
+  "name": "EVA 像素",
+  "shortName": "像素",
+  "description": "橙发 EVA 的像素精灵",
+  "credit": "EVA · 原创角色",
+  "palette": {
+    "accent": "#a45227",
+    "night": "#ffc28f",
+    "environment": "#e9b58c",
+    "secondary": "#b9a8a0"
+  },
+  "preview": {
+    "file": "preview.png",
+    "width": 140,
+    "height": 140,
+    "sha256": "71dd8f9604aba6eb2f6884183d7237080e62308f28e6d28feeedde8f251b94ff"
+  },
+  "smoothing": false,
+  "layout": {
+    "columns": 4,
+    "rows": 4,
+    "frameWidth": 256,
+    "frameHeight": 384,
+    "frameOrder": "row-major",
+    "anchor": [
+      128,
+      368
+    ],
+    "alphaValues": [
+      0,
+      255
+    ]
+  },
+  "actions": [
+    {
+      "id": "idle",
+      "label": "待机",
+      "fps": 8,
+      "file": "actions/idle.png",
+      "sha256": "e5d85ac3c2a08b5767d47b1ea7104c1ebaaf2a69944f72b73aebc47b0264c7dc"
+    },
+    {
+      "id": "talk",
+      "label": "说话",
+      "fps": 10,
+      "file": "actions/talk.png",
+      "sha256": "d1de2f47cf761daf03071271202233bc983bc8f3d4a08b031896d96cae98656b"
+    },
+    {
+      "id": "smile",
+      "label": "微笑",
+      "fps": 10,
+      "file": "actions/smile.png",
+      "sha256": "342fdea74c13ced7f9c92937e646fb843eb9c4feee2351fa2777ae2b6fd9baf4"
+    },
+    {
+      "id": "angry",
+      "label": "生气",
+      "fps": 10,
+      "file": "actions/angry.png",
+      "sha256": "9d36117a6356e99fbc2a2ece4871b7b26161975bab03d23e3309a2f8e027cf1a"
+    },
+    {
+      "id": "sad",
+      "label": "沮丧",
+      "fps": 8,
+      "file": "actions/sad.png",
+      "sha256": "80f9f42ea0e28398aae11b8d55534a52cc5730ad24890ae95f7014f52ca5850f"
+    },
+    {
+      "id": "happy",
+      "label": "开心",
+      "fps": 10,
+      "file": "actions/happy.png",
+      "sha256": "72796c4db26ef88c64c379d7cd85a495cbde550ba3406000587d5dd6eb32ef03"
+    },
+    {
+      "id": "acknowledge",
+      "label": "应答",
+      "fps": 10,
+      "file": "actions/acknowledge.png",
+      "sha256": "699dc4a126f3ff81fffa31b4902e8643939f4670f48ff054c8ba433febaec4ca"
+    },
+    {
+      "id": "question",
+      "label": "疑问",
+      "fps": 8,
+      "file": "actions/question.png",
+      "sha256": "045775c3e730ce25a074819ee8455b3931e1f1a9e5958f921f7be09b9f521dd1"
+    }
+  ],
+  "directions": [
+    {
+      "id": "right",
+      "label": "看向右侧",
+      "coordinate": [
+        1,
+        0
+      ],
+      "file": "atlases/right.png",
+      "sha256": "64a0bf57dc64695aa8a6daa0da52be20da5ac4d0b8ac45cefd57e3bdebe567b9"
+    },
+    {
+      "id": "left",
+      "label": "看向左侧",
+      "coordinate": [
+        -1,
+        0
+      ],
+      "file": "atlases/left.png",
+      "sha256": "55b4d0a09634a74147b095329d1df4e5aa0502a35210f7bafee1e00cbc7b9442"
+    },
+    {
+      "id": "up",
+      "label": "看向上方",
+      "coordinate": [
+        0,
+        -1
+      ],
+      "file": "atlases/up.png",
+      "sha256": "faf6ce3144087ad8736876548047e1841aec7d63557e71dfbdcd91dc94a81176"
+    },
+    {
+      "id": "down",
+      "label": "看向下方",
+      "coordinate": [
+        0,
+        1
+      ],
+      "file": "atlases/down.png",
+      "sha256": "0202448ccca88315413aa9b1a4a73bbf3d5d44a8e2b6bd82b3fd5f43504d08a0"
+    },
+    {
+      "id": "up-left",
+      "label": "看向左上",
+      "coordinate": [
+        -1,
+        -1
+      ],
+      "file": "atlases/up-left.png",
+      "sha256": "181347c3ee6d288bda9f7fed85241532bc1ddcd33d0351145fa01ab0d94f5e2c"
+    },
+    {
+      "id": "up-right",
+      "label": "看向右上",
+      "coordinate": [
+        1,
+        -1
+      ],
+      "file": "atlases/up-right.png",
+      "sha256": "62f9b7a0b7a22b31d13e7fc30ff51ab1bc39f810525453c59e07ad0bc0e05e4e"
+    },
+    {
+      "id": "down-left",
+      "label": "看向左下",
+      "coordinate": [
+        -1,
+        1
+      ],
+      "file": "atlases/down-left.png",
+      "sha256": "c4c454eb909a2a600f2786762b0f146d514e01cc6b82d67b0269867ff1468e1d"
+    },
+    {
+      "id": "down-right",
+      "label": "看向右下",
+      "coordinate": [
+        1,
+        1
+      ],
+      "file": "atlases/down-right.png",
+      "sha256": "b1c91749777c42ee485546da9ffe12a8d1f78a0090e412181be42071b385df43"
+    },
+    {
+      "id": "center",
+      "label": "正面",
+      "coordinate": [
+        0,
+        0
+      ],
+      "file": "actions/idle.png",
+      "sha256": "e5d85ac3c2a08b5767d47b1ea7104c1ebaaf2a69944f72b73aebc47b0264c7dc"
+    }
+  ],
+  "transitions": {
+    "file": "atlases/transitions.png",
+    "coordinates": [
+      [
+        -0.5,
+        -1
+      ],
+      [
+        0.5,
+        -1
+      ],
+      [
+        -1,
+        -0.5
+      ],
+      [
+        -0.5,
+        -0.5
+      ],
+      [
+        0,
+        -0.5
+      ],
+      [
+        0.5,
+        -0.5
+      ],
+      [
+        1,
+        -0.5
+      ],
+      [
+        -0.5,
+        0
+      ],
+      [
+        0.5,
+        0
+      ],
+      [
+        -1,
+        0.5
+      ],
+      [
+        -0.5,
+        0.5
+      ],
+      [
+        0,
+        0.5
+      ],
+      [
+        0.5,
+        0.5
+      ],
+      [
+        1,
+        0.5
+      ],
+      [
+        -0.5,
+        1
+      ],
+      [
+        0.5,
+        1
+      ]
+    ],
+    "sha256": "ce4d8f4f59d624a5581235282cfb3ff66eba1ba6f53e6a380aee99aba1269b4a"
+  },
+  "frameDurations": [
+    240,
+    240,
+    240,
+    240,
+    240,
+    60,
+    60,
+    60,
+    60,
+    280,
+    280,
+    280,
+    280,
+    280,
+    280,
+    280
+  ],
+  "transitionMs": 220,
+  "illustration": {
+    "file": "illustration.png",
+    "width": 1024,
+    "height": 1536,
+    "sha256": "0cdc50fdf28484bdbe28356a519982dfe3ceb9b4b192fa17e31d25b86865b473"
+  }
+}

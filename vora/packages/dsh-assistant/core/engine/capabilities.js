@@ -1,0 +1,61 @@
+// A partner's capabilities as its profile versions record them: the model
+// chain (one primary route in this phase), the auxiliary model for short
+// host-generated text, and the shared skills it switched off. Unknown fields
+// written by a later version are carried along untouched.
+
+const ROUTE_FIELDS = ['engine', 'preset', 'provider', 'model', 'reasoningEffort']
+
+function cleanRoute(route) {
+  if (!route || typeof route !== 'object' || typeof route.engine !== 'string' || !route.engine) return null
+  return Object.fromEntries(ROUTE_FIELDS.filter(key => typeof route[key] === 'string' && route[key]).map(key => [key, route[key]]))
+}
+
+/** The configured primary route, or null when the partner never chose one. */
+export function primaryRoute(capabilities) {
+  return Array.isArray(capabilities?.models) ? cleanRoute(capabilities.models[0]) : null
+}
+
+export function withPrimaryRoute(capabilities, route) {
+  const rest = Array.isArray(capabilities.models) ? capabilities.models.slice(1) : []
+  return { ...capabilities, models: [cleanRoute(route), ...rest] }
+}
+
+// The model of short, tool-free text the host generates for the partner
+// (the thinking suggestion): a cost choice, apart from the chain that talks
+// and works. Null while the partner keeps its engine's default.
+const AUXILIARY_FIELDS = ['engine', 'provider', 'model']
+
+export function auxiliaryRoute(capabilities) {
+  const route = capabilities?.auxiliary
+  if (!route || typeof route !== 'object' || AUXILIARY_FIELDS.some(key => typeof route[key] !== 'string' || !route[key])) return null
+  return Object.fromEntries(AUXILIARY_FIELDS.map(key => [key, route[key]]))
+}
+
+export function withAuxiliaryRoute(capabilities, route) {
+  const { auxiliary: _previous, ...rest } = capabilities
+  return route ? { ...rest, auxiliary: Object.fromEntries(AUXILIARY_FIELDS.map(key => [key, route[key]])) } : rest
+}
+
+export function disabledSkills(capabilities) {
+  const names = capabilities?.skills?.disabled
+  return Array.isArray(names) ? names.filter(name => typeof name === 'string') : []
+}
+
+export function withSkill(capabilities, name, enabled) {
+  const disabled = disabledSkills(capabilities).filter(row => row !== name)
+  return { ...capabilities, skills: { ...capabilities.skills, disabled: enabled ? disabled : [...disabled, name].sort() } }
+}
+
+// Memory is on unless the user switched it off (Cindy's memory switch).
+export function memoryEnabled(capabilities) {
+  return capabilities?.memory?.enabled !== false
+}
+
+export function withMemory(capabilities, enabled) {
+  return { ...capabilities, memory: { ...capabilities.memory, enabled } }
+}
+
+/** A route as the conductor stores it: only the fields an engine reads. */
+export function storedRoute(route) {
+  return cleanRoute(route)
+}

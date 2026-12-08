@@ -1,0 +1,270 @@
+{
+  "schema_version": 1,
+  "role": "approved-production-reference",
+  "approval_date": "2026-11-03",
+  "approvals": [
+    {
+      "scope": "八项动作",
+      "quote": "都很好"
+    },
+    {
+      "scope": "九方向动态跟随及右向下巴、肩颈修订",
+      "quote": "很不错"
+    }
+  ],
+  "validation_scope": "已核对历史文件与临时浏览器验收记录；本次归档重新核验文件哈希、尺寸和透明度。DSH 已接入同一套素材；播放器与桌面宿主验收单独记录在 EVA 文档。",
+  "layout": {
+    "columns": 4,
+    "rows": 4,
+    "frameWidth": 256,
+    "frameHeight": 384,
+    "frameOrder": "row-major",
+    "anchor": [
+      128,
+      368
+    ],
+    "alphaValues": [
+      0,
+      255
+    ]
+  },
+  "frameDurations": [
+    240,
+    240,
+    240,
+    240,
+    240,
+    60,
+    60,
+    60,
+    60,
+    280,
+    280,
+    280,
+    280,
+    280,
+    280,
+    280
+  ],
+  "transitionMs": 220,
+  "directions": [
+    {
+      "id": "right",
+      "label": "看向右侧",
+      "coordinate": [
+        1,
+        0
+      ],
+      "file": "atlases/right.png",
+      "sha256": "b29ef76073b4538a4457be2908d9fb70a23f6ce71f9e336b550342d3e7e6c675"
+    },
+    {
+      "id": "left",
+      "label": "看向左侧",
+      "coordinate": [
+        -1,
+        0
+      ],
+      "file": "atlases/left.png",
+      "sha256": "6b3e1c66ffd44425f9c0841595e982474bb0a5760f8fb42fa033ae2eba7dffd3"
+    },
+    {
+      "id": "up",
+      "label": "看向上方",
+      "coordinate": [
+        0,
+        -1
+      ],
+      "file": "atlases/up.png",
+      "sha256": "441719b7d20b49f61afbead6b5b92131dab58d518131d9794cbe5ad79531bf3c"
+    },
+    {
+      "id": "down",
+      "label": "看向下方",
+      "coordinate": [
+        0,
+        1
+      ],
+      "file": "atlases/down.png",
+      "sha256": "3d30d435bafa8a7869e89e0cf8c00b58e44a47528a89806cfd31cabb709501b0"
+    },
+    {
+      "id": "up-left",
+      "label": "看向左上",
+      "coordinate": [
+        -1,
+        -1
+      ],
+      "file": "atlases/up-left.png",
+      "sha256": "9691e07ca9bbec732a33bc25cd995dca95daa3eab8781fd9eceb1c1d1150121b"
+    },
+    {
+      "id": "up-right",
+      "label": "看向右上",
+      "coordinate": [
+        1,
+        -1
+      ],
+      "file": "atlases/up-right.png",
+      "sha256": "1c0b2d41b5c70e2a2840e1675eeb5d297a902b655fc14a40750c30ed7fb294d4"
+    },
+    {
+      "id": "down-left",
+      "label": "看向左下",
+      "coordinate": [
+        -1,
+        1
+      ],
+      "file": "atlases/down-left.png",
+      "sha256": "d4752fc1408409843f9313b714d7b6514e78b816cf2bf34535b6f832e849e444"
+    },
+    {
+      "id": "down-right",
+      "label": "看向右下",
+      "coordinate": [
+        1,
+        1
+      ],
+      "file": "atlases/down-right.png",
+      "sha256": "63f4ecb1d9445b53795933293d7678b72f0f23213743ff376e892184e53e5e90"
+    },
+    {
+      "id": "center",
+      "label": "正面",
+      "coordinate": [
+        0,
+        0
+      ],
+      "file": "actions/idle.png",
+      "sha256": "9484b649f08a7b22fd885311eb327f0953edb48bbd6d72b3b7860f4792a0214e"
+    }
+  ],
+  "actions": [
+    {
+      "id": "idle",
+      "label": "待机",
+      "fps": 8,
+      "file": "actions/idle.png",
+      "sha256": "9484b649f08a7b22fd885311eb327f0953edb48bbd6d72b3b7860f4792a0214e"
+    },
+    {
+      "id": "talk",
+      "label": "说话",
+      "fps": 10,
+      "file": "actions/talk.png",
+      "sha256": "0dadf7b9b91514abb10e24e7bae02ee7940d1b934b596ec2ce742d83299f8ab8"
+    },
+    {
+      "id": "smile",
+      "label": "微笑",
+      "fps": 10,
+      "file": "actions/smile.png",
+      "sha256": "21c2339c5a9d1ec236e376af4fc645951992f1b35d2a73ad74e11ae108cb2280"
+    },
+    {
+      "id": "angry",
+      "label": "生气",
+      "fps": 10,
+      "file": "actions/angry.png",
+      "sha256": "182d6d4a6809151888d5501badbf58bf3e7969b6c851aedde25061c33946488c"
+    },
+    {
+      "id": "sad",
+      "label": "沮丧",
+      "fps": 8,
+      "file": "actions/sad.png",
+      "sha256": "f265e901fbe5f22eccc6159c245d094b9916fcddd66822d9aea7126b2fe89715"
+    },
+    {
+      "id": "happy",
+      "label": "开心",
+      "fps": 10,
+      "file": "actions/happy.png",
+      "sha256": "ecda8aa2c684a492195595c76a5265ed66984a5011e7b711830dd31a7032b0bd"
+    },
+    {
+      "id": "acknowledge",
+      "label": "应答",
+      "fps": 10,
+      "file": "actions/acknowledge.png",
+      "sha256": "78b8ddd6f2c0280a2bae7e3bd1b1a24cde248f9fb348aff89927ef1f2d8521b1"
+    },
+    {
+      "id": "question",
+      "label": "疑问",
+      "fps": 8,
+      "file": "actions/question.png",
+      "sha256": "10ae22f948e728224f2b8ca32f12a220c0ec74189347f0e08c30fdbbd52cd574"
+    }
+  ],
+  "transitions": {
+    "file": "atlases/transitions.png",
+    "coordinates": [
+      [
+        -0.5,
+        -1
+      ],
+      [
+        0.5,
+        -1
+      ],
+      [
+        -1,
+        -0.5
+      ],
+      [
+        -0.5,
+        -0.5
+      ],
+      [
+        0,
+        -0.5
+      ],
+      [
+        0.5,
+        -0.5
+      ],
+      [
+        1,
+        -0.5
+      ],
+      [
+        -0.5,
+        0
+      ],
+      [
+        0.5,
+        0
+      ],
+      [
+        -1,
+        0.5
+      ],
+      [
+        -0.5,
+        0.5
+      ],
+      [
+        0,
+        0.5
+      ],
+      [
+        0.5,
+        0.5
+      ],
+      [
+        1,
+        0.5
+      ],
+      [
+        -0.5,
+        1
+      ],
+      [
+        0.5,
+        1
+      ]
+    ],
+    "sha256": "4cd64a51389732cb8db9f93b217eae2eab224243842fc31a4da2fa7f8787838c"
+  }
+}

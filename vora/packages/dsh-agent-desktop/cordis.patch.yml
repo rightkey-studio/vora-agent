@@ -1,0 +1,3 @@
+- insert:
+    - id: dsh-agent-desktop
+      name: '@dsh-plugins/dsh-agent-desktop'

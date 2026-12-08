@@ -1,0 +1,17 @@
+EVA 右向与俯仰修订提示词
+
+2026-11-03 实际成功编辑的提示词。角度、坐标及保持要求是生成目标，须核验实际输出。
+正式参考位于 ../assets/approved-sprites/，完整流程见 production-guide.md。
+
+1. 右向循环
+输入：侧别正确的右上完整循环。正式参考：../assets/approved-sprites/atlases/up-right.png。
+结果：完整右向 16 帧；经透明度与脚底整理后保存为 atlases/right.png。
+
+Use case: identity-preserve sprite editing. EDIT the provided 1024x1536 transparent EVA sprite atlas into a level SCREEN-RIGHT gaze idle loop. Keep the exact same 4x4 grid of sixteen 256x384 full-body frames. Preserve every existing body, raised SCREEN-LEFT hand/forearm, lowered SCREEN-RIGHT arm, shirt collar, shoulders, skirt, legs and shoes in their original coordinates and exact scale. Keep the head size and copper hair silhouette, gold clip, amber eyes and pixel clusters. Change only the pitch of the head and gaze: from up-right to LEVEL RIGHT, nose points screen right about 25 degrees, eyes look horizontally right, relaxed half-lidded expression. Pivot the head naturally around the short neck rooted at the collar, never translate/stretch the neck or move the torso. Chin touches the same screen-left supporting fingers with a clean continuous jaw, no cut seams or stray skin marks. Entire head, neck and hand must be anatomically connected. Very subtle breathing and hair motion. Frames 1-5 open eyes, frame 6 half closed, frames 7-8 closed, frame 9 half open, frames 10-16 open, seamless loop. Each cell retains shoes centered at x128, soles at y368 and head size matching input. Full transparent alpha background, no backdrop, no labels, no borders. Preserve quality and fine pixel-art style. Output exactly 1024x1536.
+
+2. 右向俯仰候选
+输入：新生成的完整右向循环。正式参考：../assets/approved-sprites/atlases/right.png。
+结果：候选第 0、2 格分别替换过渡图第 6、13 格，格号从零开始。
+提示词中的逐像素保持是目标；其余十四格保持一致由完整格替换及校验保证。
+
+Edit the attached transparent sprite atlas. Preserve the exact underlying body position, height, scale, silhouette, shoulders, white collar, SCREEN LEFT raised arm and supporting hand, skirt, feet, and pixel style in every cell. It is 1024x1536, regular 4x4 grid, 256x384 cells, soles y368. Transform it into four subtly different head PITCH poses across every row, all with eyes OPEN. Column 1: rightward head with chin gently raised 5 degrees, glance slightly up-right. Column 2: rightward head at level, look right. Column 3: rightward head with chin gently lowered 6 degrees, glance slightly down-right. Column 4: chin lowered 10 degrees, look down-right. Repeat these same four poses in all four rows. Nose faces screen right, both eyes visible with yaw around 25 degrees. MOST IMPORTANT lock base of short neck to existing shirt collar, maintain existing hand-to-chin contact and short natural neck length; rotate the face at the neck, keep head centered over shoulders; no neck extension, no horizontal thrust, no whole head elevation. The existing body remains identical pixel for pixel. Keep copper hair volume and ahoge position close to original. All eyes remain open and half-lidded, no blink. True transparent background, no backdrop, no labels. Pixel art, exact original 1024x1536 output.

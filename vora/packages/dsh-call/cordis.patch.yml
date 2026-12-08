@@ -1,0 +1,3 @@
+- insert:
+    - id: dsh-plugins-dsh-call
+      name: '@dsh-plugins/dsh-call'

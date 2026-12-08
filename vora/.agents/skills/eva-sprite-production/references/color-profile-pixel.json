@@ -1,0 +1,49 @@
+{
+  "frame_size": [
+    256,
+    384
+  ],
+  "reference": "actions/idle.png",
+  "max_shift": 16,
+  "headroom": 16,
+  "selection": {
+    "min_y": 86,
+    "ranges": [
+      [
+        181,
+        255
+      ],
+      [
+        136,
+        255
+      ],
+      [
+        111,
+        255
+      ],
+      [
+        11,
+        69
+      ],
+      [
+        -2,
+        44
+      ],
+      [
+        0.6,
+        1
+      ]
+    ],
+    "min_component": 65,
+    "feather": 0.65,
+    "sample_box": [
+      0,
+      120,
+      256,
+      166
+    ],
+    "sample_min_green": 165,
+    "min_samples": 80,
+    "quantile": 0.65
+  }
+}

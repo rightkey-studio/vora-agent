@@ -1,0 +1,251 @@
+{
+  "version": 2,
+  "assets": [
+    {
+      "path": "licenses/AIRI-MIT.txt",
+      "bytes": 1075,
+      "sha256": "f334260edf0508041280b534ca9d0abd5a02a9626c1d2e20a556ac4eb72b07f9",
+      "source": "Project AIRI MIT notice retained with adapted layout helpers"
+    },
+    {
+      "path": "sprites/eva/actions/acknowledge.png",
+      "bytes": 1037243,
+      "sha256": "699dc4a126f3ff81fffa31b4902e8643939f4670f48ff054c8ba433febaec4ca",
+      "source": "EVA original artwork; deterministic masked color correction, 2026-11-03. Fullbody illustration bytes preserved."
+    },
+    {
+      "path": "sprites/eva/actions/angry.png",
+      "bytes": 1030370,
+      "sha256": "9d36117a6356e99fbc2a2ece4871b7b26161975bab03d23e3309a2f8e027cf1a",
+      "source": "EVA original artwork; deterministic masked color correction, 2026-11-03. Fullbody illustration bytes preserved."
+    },
+    {
+      "path": "sprites/eva/actions/happy.png",
+      "bytes": 1000572,
+      "sha256": "72796c4db26ef88c64c379d7cd85a495cbde550ba3406000587d5dd6eb32ef03",
+      "source": "EVA original artwork; deterministic masked color correction, 2026-11-03. Fullbody illustration bytes preserved."
+    },
+    {
+      "path": "sprites/eva/actions/idle.png",
+      "bytes": 1002059,
+      "sha256": "e5d85ac3c2a08b5767d47b1ea7104c1ebaaf2a69944f72b73aebc47b0264c7dc",
+      "source": "EVA original artwork; deterministic masked color correction, 2026-11-03. Fullbody illustration bytes preserved."
+    },
+    {
+      "path": "sprites/eva/actions/question.png",
+      "bytes": 1003076,
+      "sha256": "045775c3e730ce25a074819ee8455b3931e1f1a9e5958f921f7be09b9f521dd1",
+      "source": "EVA original artwork; deterministic masked color correction, 2026-11-03. Fullbody illustration bytes preserved."
+    },
+    {
+      "path": "sprites/eva/actions/sad.png",
+      "bytes": 995346,
+      "sha256": "80f9f42ea0e28398aae11b8d55534a52cc5730ad24890ae95f7014f52ca5850f",
+      "source": "EVA original artwork; deterministic masked color correction, 2026-11-03. Fullbody illustration bytes preserved."
+    },
+    {
+      "path": "sprites/eva/actions/smile.png",
+      "bytes": 1024361,
+      "sha256": "342fdea74c13ced7f9c92937e646fb843eb9c4feee2351fa2777ae2b6fd9baf4",
+      "source": "EVA original artwork; deterministic masked color correction, 2026-11-03. Fullbody illustration bytes preserved."
+    },
+    {
+      "path": "sprites/eva/actions/talk.png",
+      "bytes": 1018660,
+      "sha256": "d1de2f47cf761daf03071271202233bc983bc8f3d4a08b031896d96cae98656b",
+      "source": "EVA original artwork; deterministic masked color correction, 2026-11-03. Fullbody illustration bytes preserved."
+    },
+    {
+      "path": "sprites/eva/atlases/down-left.png",
+      "bytes": 1008069,
+      "sha256": "c4c454eb909a2a600f2786762b0f146d514e01cc6b82d67b0269867ff1468e1d",
+      "source": "EVA original artwork; deterministic masked color correction, 2026-11-03. Fullbody illustration bytes preserved."
+    },
+    {
+      "path": "sprites/eva/atlases/down-right.png",
+      "bytes": 949457,
+      "sha256": "b1c91749777c42ee485546da9ffe12a8d1f78a0090e412181be42071b385df43",
+      "source": "EVA original artwork; deterministic masked color correction, 2026-11-03. Fullbody illustration bytes preserved."
+    },
+    {
+      "path": "sprites/eva/atlases/down.png",
+      "bytes": 970526,
+      "sha256": "0202448ccca88315413aa9b1a4a73bbf3d5d44a8e2b6bd82b3fd5f43504d08a0",
+      "source": "EVA original artwork; deterministic masked color correction, 2026-11-03. Fullbody illustration bytes preserved."
+    },
+    {
+      "path": "sprites/eva/atlases/left.png",
+      "bytes": 997956,
+      "sha256": "55b4d0a09634a74147b095329d1df4e5aa0502a35210f7bafee1e00cbc7b9442",
+      "source": "EVA original artwork; deterministic masked color correction, 2026-11-03. Fullbody illustration bytes preserved."
+    },
+    {
+      "path": "sprites/eva/atlases/right.png",
+      "bytes": 1011244,
+      "sha256": "64a0bf57dc64695aa8a6daa0da52be20da5ac4d0b8ac45cefd57e3bdebe567b9",
+      "source": "EVA original artwork; deterministic masked color correction, 2026-11-03. Fullbody illustration bytes preserved."
+    },
+    {
+      "path": "sprites/eva/atlases/transitions.png",
+      "bytes": 1004388,
+      "sha256": "ce4d8f4f59d624a5581235282cfb3ff66eba1ba6f53e6a380aee99aba1269b4a",
+      "source": "EVA original artwork; deterministic masked color correction, 2026-11-03. Fullbody illustration bytes preserved."
+    },
+    {
+      "path": "sprites/eva/atlases/up-left.png",
+      "bytes": 1026269,
+      "sha256": "181347c3ee6d288bda9f7fed85241532bc1ddcd33d0351145fa01ab0d94f5e2c",
+      "source": "EVA original artwork; deterministic masked color correction, 2026-11-03. Fullbody illustration bytes preserved."
+    },
+    {
+      "path": "sprites/eva/atlases/up-right.png",
+      "bytes": 1044052,
+      "sha256": "62f9b7a0b7a22b31d13e7fc30ff51ab1bc39f810525453c59e07ad0bc0e05e4e",
+      "source": "EVA original artwork; deterministic masked color correction, 2026-11-03. Fullbody illustration bytes preserved."
+    },
+    {
+      "path": "sprites/eva/atlases/up.png",
+      "bytes": 1044871,
+      "sha256": "faf6ce3144087ad8736876548047e1841aec7d63557e71dfbdcd91dc94a81176",
+      "source": "EVA original artwork; deterministic masked color correction, 2026-11-03. Fullbody illustration bytes preserved."
+    },
+    {
+      "path": "sprites/eva/illustration.png",
+      "bytes": 1325074,
+      "sha256": "0cdc50fdf28484bdbe28356a519982dfe3ceb9b4b192fa17e31d25b86865b473",
+      "source": "EVA original artwork; deterministic masked color correction, 2026-11-03. Fullbody illustration bytes preserved."
+    },
+    {
+      "path": "sprites/eva/manifest.json",
+      "bytes": 5650,
+      "sha256": "b1976bb27ebee6d540aee9c27824c90cae9e8f6bc5e81f2307bd6fc6453c9d7d",
+      "source": "EVA original artwork; deterministic masked color correction, 2026-11-03. Fullbody illustration bytes preserved."
+    },
+    {
+      "path": "sprites/eva/preview.png",
+      "bytes": 33464,
+      "sha256": "71dd8f9604aba6eb2f6884183d7237080e62308f28e6d28feeedde8f251b94ff",
+      "source": "EVA original artwork; head of the first idle frame, cropped 2026-11-22."
+    },
+    {
+      "path": "sprites/eva-painted/actions/acknowledge.png",
+      "bytes": 2078718,
+      "sha256": "5003ef278f890db6dbebe3ac17cde8703e18ced81d4feb1d651859528ce5b42a",
+      "source": "EVA original artwork; deterministic masked color correction, 2026-11-03. Fullbody illustration bytes preserved."
+    },
+    {
+      "path": "sprites/eva-painted/actions/angry.png",
+      "bytes": 2049166,
+      "sha256": "7ba02c7478977d7930feb55b65544cfea5f08e1c3a9a59f2ac0e9cb7112e2c61",
+      "source": "EVA original artwork; deterministic masked color correction, 2026-11-03. Fullbody illustration bytes preserved."
+    },
+    {
+      "path": "sprites/eva-painted/actions/happy.png",
+      "bytes": 2063508,
+      "sha256": "4ab951a002a083534550f7a379cfea07c3acf6fe5f2f33b326372be8eaf8e7ee",
+      "source": "EVA original artwork; deterministic masked color correction, 2026-11-03. Fullbody illustration bytes preserved."
+    },
+    {
+      "path": "sprites/eva-painted/actions/idle.png",
+      "bytes": 2093635,
+      "sha256": "a16ce7e9ae44796989a9b1cc048fa5ac8eba161fb81ad6c37c3e73ef01ba1453",
+      "source": "EVA original artwork; deterministic masked color correction, 2026-11-03. Fullbody illustration bytes preserved."
+    },
+    {
+      "path": "sprites/eva-painted/actions/question.png",
+      "bytes": 2123093,
+      "sha256": "1ce11274656410ec86cc97a46afe4f84865a4c12200a36b58b463e17a69d0da0",
+      "source": "EVA original artwork; deterministic masked color correction, 2026-11-03. Fullbody illustration bytes preserved."
+    },
+    {
+      "path": "sprites/eva-painted/actions/sad.png",
+      "bytes": 2092667,
+      "sha256": "cb90395134ab3cb56024e6e91610efeb48d5bb67404d46a75a103348ff7cbc86",
+      "source": "EVA original artwork; deterministic masked color correction, 2026-11-03. Fullbody illustration bytes preserved."
+    },
+    {
+      "path": "sprites/eva-painted/actions/smile.png",
+      "bytes": 2136200,
+      "sha256": "29052f0f561ccd19a4d70f067ac00d87faa3f00440f8137087c7fb666380ee72",
+      "source": "EVA original artwork; deterministic masked color correction, 2026-11-03. Fullbody illustration bytes preserved."
+    },
+    {
+      "path": "sprites/eva-painted/actions/talk.png",
+      "bytes": 2110994,
+      "sha256": "70994de1ab49f9223d472c45fe47d404acc087a288a539a11b45a8bcbbc80a82",
+      "source": "EVA original artwork; deterministic masked color correction, 2026-11-03. Fullbody illustration bytes preserved."
+    },
+    {
+      "path": "sprites/eva-painted/atlases/down-left.png",
+      "bytes": 2143457,
+      "sha256": "080f17b920f787cf662c2cd46435155f5f235cc47952dc3072eb9f7c9ae8373d",
+      "source": "EVA original artwork; deterministic masked color correction, 2026-11-03. Fullbody illustration bytes preserved."
+    },
+    {
+      "path": "sprites/eva-painted/atlases/down-right.png",
+      "bytes": 2060732,
+      "sha256": "c2ab17b5c540030fd0954fb09185d5cfe5dabfc2365d03ca92935ddf6d0678e3",
+      "source": "EVA original artwork; deterministic masked color correction, 2026-11-03. Fullbody illustration bytes preserved."
+    },
+    {
+      "path": "sprites/eva-painted/atlases/down.png",
+      "bytes": 2084700,
+      "sha256": "976f8aa0133b2e58be84ebfc91fcb17856f6f018c0738886ada792f0578bf458",
+      "source": "EVA original artwork; deterministic masked color correction, 2026-11-03. Fullbody illustration bytes preserved."
+    },
+    {
+      "path": "sprites/eva-painted/atlases/left.png",
+      "bytes": 2070886,
+      "sha256": "45ad3324e17644f9d1f6401b2259617d8555ef25301e8f37513bae7c4a9e78d3",
+      "source": "EVA original artwork; deterministic masked color correction, 2026-11-03. Fullbody illustration bytes preserved."
+    },
+    {
+      "path": "sprites/eva-painted/atlases/right.png",
+      "bytes": 2009962,
+      "sha256": "34463869d4e7ebb036d69d2fc774d6e212a3e8b9edd3558c8a2676ce68e03257",
+      "source": "EVA original artwork; deterministic masked color correction, 2026-11-03. Fullbody illustration bytes preserved."
+    },
+    {
+      "path": "sprites/eva-painted/atlases/transitions.png",
+      "bytes": 2084084,
+      "sha256": "611482467daf952b1caace342fc974cc898b2a357cadd8aee3ad2291746315cb",
+      "source": "EVA original artwork; deterministic masked color correction, 2026-11-03. Fullbody illustration bytes preserved."
+    },
+    {
+      "path": "sprites/eva-painted/atlases/up-left.png",
+      "bytes": 2044418,
+      "sha256": "ba34ce3aea07a893542d9aff3e99ba155330adbebe5dcbee04267673f0267543",
+      "source": "EVA original artwork; deterministic masked color correction, 2026-11-03. Fullbody illustration bytes preserved."
+    },
+    {
+      "path": "sprites/eva-painted/atlases/up-right.png",
+      "bytes": 2003690,
+      "sha256": "f8f8c351dfc93eaa82f691b57e6b2a73c2108031dd27300f071076fc6b14772e",
+      "source": "EVA original artwork; deterministic masked color correction, 2026-11-03. Fullbody illustration bytes preserved."
+    },
+    {
+      "path": "sprites/eva-painted/atlases/up.png",
+      "bytes": 2058389,
+      "sha256": "47f2a88c9dab9a11ffd0c5a3caf7bde3a3483587bd1cbb064d3fffb8cfe5759d",
+      "source": "EVA original artwork; deterministic masked color correction, 2026-11-03. Fullbody illustration bytes preserved."
+    },
+    {
+      "path": "sprites/eva-painted/illustration.png",
+      "bytes": 1325074,
+      "sha256": "0cdc50fdf28484bdbe28356a519982dfe3ceb9b4b192fa17e31d25b86865b473",
+      "source": "EVA original artwork; deterministic masked color correction, 2026-11-03. Fullbody illustration bytes preserved."
+    },
+    {
+      "path": "sprites/eva-painted/manifest.json",
+      "bytes": 5550,
+      "sha256": "110625e97c1559db0d342c9e87c8cdc6f6020e6058bc2c00d42cbe1955ac8c55",
+      "source": "EVA original artwork; deterministic masked color correction, 2026-11-03. Fullbody illustration bytes preserved."
+    },
+    {
+      "path": "sprites/eva-painted/preview.png",
+      "bytes": 63566,
+      "sha256": "60f050f03cf00dd0d307701ff8777e2b2def36a3d100fd15758797027e173937",
+      "source": "EVA original artwork; head of the first idle frame, cropped 2026-11-22."
+    }
+  ]
+}

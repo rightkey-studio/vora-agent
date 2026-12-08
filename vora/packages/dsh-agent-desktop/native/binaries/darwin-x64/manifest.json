@@ -1,0 +1,11 @@
+{
+  "version": "0.9.4",
+  "arch": "x64",
+  "target": "x86_64-apple-darwin",
+  "rustVersion": "1.89.0",
+  "deploymentTarget": "10.15",
+  "archiveSha256": "dcb25737a8c992ce3f25b9e4e4eb7db89308c3a55ab15b5ca5ab9e186c3bfc30",
+  "sourceSha256": "ed492deff87a832bd33e314760fb838ef38a7f84fd6005b0ce821988c1cb0b72",
+  "binarySha256": "252226026d45af459e574e35fc71e5eae54a258b9d14a3ddcd132ce6c64a27b2",
+  "helperSha256": "2aaaf92dae2c006422aba4a59a976d1980397b0cef9bff21a4346b367396da36"
+}

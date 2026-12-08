@@ -1,0 +1,333 @@
+# 个人助理（Assistant）插件：伙伴、Eva 与实现边界
+
+Assistant 是[系统架构](../Knowledge/architecture/system-architecture.md)中的个人助理基础层。本文维护其当前实现、身份隔离与验证边界；系统分层和跨产品策略以系统架构为准，伙伴系统的设计以[伙伴系统规划](partners-plan.md)为准。
+
+用户的主助理是默认伙伴 Eva 的主任务（`canonical` 会话）：时间线在插件自己的消息库里，DSH Session 只是她的引擎句柄。伙伴系统之前的 Assistant Main 已经退役，旧 Eva 的会话、记忆与配置不迁移：切换时整份备份，之后是一位全新初始化的 Eva（A-126，见「旧数据备份与全新 Eva」）。
+
+卸载 Preset 内的外部记忆服务时，配置清理与现有 Main 的工具注销须分别验收；旧 standing generation 可能继续存活，不能仅根据新配置断言当前会话已刷新。适用版本和诊断边界见 [KB-079](../Knowledge/development/knowledge-base.md#kb-079preset-配置删除不代表现有会话工具立即卸载)。
+
+## 1. 目标与非目标
+
+### 当前核心能力
+
+- 侧栏顶部是一组同样式的行：「新对话」、官方面板（插件、自动化任务等）和产品插件入口，每个一行，其余收进同一个「更多」，可在「自定义导航」里调整：产品页在伙伴聊天面板里叠在 Eva 的聊天之上，伴随小窗就是 Eva 的聊天（见「Eva 与插件契约」）。再往下的「伙伴」分组列出伙伴库里未隐藏的伙伴，点开后在插件自己的聊天面板里对话（见「伙伴聊天」）。
+- 用户可把任意已注册 Workspace 作为整个项目置顶；置顶不绑定某个 Session，项目仍可折叠、展开并打开全部可见会话。
+- 在 Hub 的 Assistant 设置中编辑 Eva 的任务规则（`main.rules`，只进入 Eva 的主任务）与所有伙伴共用的「伙伴身份规则」「伙伴记忆规则」（怎样使用各自的 SOUL 与记忆，不是某位伙伴的内容）；空值使用包内默认值。每位伙伴自己的性格、记忆与模型只在伙伴设置里改；Eva 的初始 SOUL 是包内的 `dsh/eva-soul.md`，建好后归她自己，设置页不再有「人格」一项。另有「思考建议」开关，默认开启。规则来源、最近实际请求和模型用量见[上下文治理](../Knowledge/architecture/context-governance.md)。
+- 复用 DSH 的 Session 持久化、模型路由、上下文压缩、工具审批与 Agent Preset 体系；伙伴的时间线与聊天界面是插件自己的。
+
+### 职责与未验证能力
+
+- 伙伴的长期记忆是伙伴自己的 `memories/`。OpenViking 已于 2026-11-12 从本项目和本机移除（原 A-127 的隔离随之删除，KB-251）。
+- 语音和沉浸视觉由 DSH Call、EVA 维护，远程接入由 Remote 维护；这些插件已存在，不列为 Assistant 的未来子模块。
+- 跨项目 Manager 工具、后台心跳和显式 Threads/Forks 不属于当前核心实现，不据此确定开发顺序。
+- DSH 拥有 Agent 执行、上下文压缩、Session 日志与审批；伙伴的时间线与聊天界面由插件自己持有（partners-plan D4），Assistant 不重写 DSH Sidebar 或 Workspace Browser。
+
+## 2. 第一性原理与不可变量
+
+1. **主助理只有一个解析入口。** “用户的主助理”一律是 Eva 的主任务：跨插件的 `assistantMain`、HiEva 页面（产品页与伴随小窗）、维护执行器、上下文预览都经它或伙伴库解析，没有第二条路通向退役的 Main（partners-plan §3 第 1 条）。语音助手（Call）与伙伴的联动不在第 1 期（A-123），见「语音助手」。
+2. **时间线归插件。** 伙伴的完整聊天记录在消息库里；任何入口都不能让用户在 Eva 的引擎 Session 上直接输入：那样的输入不经协调器，不进时间线（翻译层不写 `source: user` 的消息）。
+3. **执行范围按契约授权。** 伙伴的默认工作目录是自己的 `workspace/`；[Home 插件维护](../../packages/dsh-assistant/skills/dsh-plugin-maintain/SKILL.md)只服务 Eva 的主任务，候选副本仍在 Assistant Home，由独立执行器校验、启用与恢复，不直接写正在运行的项目源码。
+4. **配置有真实用途。** `main.rules` 进入 Eva 主任务的后续请求，伙伴规则进入每位伙伴的请求；业务流程由技能目录按需发现，不在长期规则硬编码业务名称。
+5. **启停不删除数据。** Hub 通过插件市场操作 Cordis 生命周期；伙伴库、退役 Main 的日志与状态文件保留。
+6. **项目置顶只保存身份。** 插件只持久化 Workspace ID 的有序集合；Workspace 标题、路径、Session 归属、归档和排序仍由 DSH Runtime 实时提供。
+
+## 3. 数据流与模块
+
+```text
+侧栏
+    -> 产品行与「更多」（assistantApps 注册项，位置与顺序见 navigation.json）
+       -> 同一面板里的产品页，叠在 Eva 的聊天之上；伴随小窗是 Eva 的伙伴聊天
+    -> 伙伴（可折叠，partners/list 读伙伴库，也给出要从官方树里藏起来的引擎会话）
+       -> 伙伴聊天面板（官方 main 槽位的 assistant-partner 键，partners/* 端点）
+    -> 置顶 Workspace（可折叠的实时 Session 树）
+    -> Connection RPC /dsh-assistant（partners/*、pins/*、navigation/*、context/*）
+    -> Host 伙伴运行时（伙伴库、协调器、DSH 引擎）
+
+其他插件
+    -> assistantMain（Host）：Eva 的主任务、她的 DSH Agent、模型路由
+    -> assistantApps（Client）：注册产品页、关闭、提交后刷新
+
+assistant Agent Preset（退役的 Main，仅为让旧 Session 可打开而登记）
+    -> @dsh-plugins/dsh-assistant/agent：每一轮都以“请到 HiEva 和 Eva 继续”拒绝
+```
+
+### 包结构
+
+```text
+packages/dsh-assistant/
+├── package.json
+├── cordis.patch.yml
+├── prompts/rules.json   # 可编辑规则：Eva 的初始人格与主任务规则，伙伴的身份与记忆说明
+├── core/                # 与引擎无关的伙伴系统，不 import DSH 或 Cordis
+│   ├── partners/        # 伙伴数据层：partners.db、伙伴目录、资料版本、记忆
+│   └── engine/          # 引擎接口、协调器（时间线、输入队列、重建）、交接文本、伙伴工具
+└── dsh/                 # DSH 适配层：本包所有 DSH 调用都在这里
+    ├── config.js        # 配置、默认值和 Home 路径
+    ├── index.js         # Host 入口：挂载伙伴运行时、提供 assistantMain、HiEva 偏好与 RPC、退役 Preset 登记
+    ├── partner-runtime.js  # 伙伴运行时插件：打开伙伴库，组装协调器、DSH 引擎与实时事件
+    ├── partner-engine.js   # DSH 引擎：ctx.agents 创建/恢复、setup 组装、会话事件翻译、审批与提问、图片入附件库
+    ├── partner-rpc.js   # 伙伴聊天的 partners/* 端点
+    ├── main-partner.js  # assistantMain：Eva 主任务的跨插件契约
+    ├── maintenance*.js  # Home 插件维护执行器（只服务 Eva 的主任务）
+    ├── agent.js         # 退役 Main 预设的 Agent 插件：拒绝新轮次
+    ├── client.source.js # 产品/伙伴/置顶导航、伙伴聊天面板与叠在 Eva 之上的产品页、模式过滤
+    ├── ui/              # 伙伴聊天：时间线编排、状态与长轮询、组件与样式（Radix、Hugeicons）；app-nav.js 为产品导航
+    └── client.js        # 由 npm run build:clients 从 client.source.js 生成，不手改
+```
+
+Client 提供 `assistantApps` 注册表。个人应用只注册 ID、名称、顺序、图标、组件和是否带伴随小窗；只打开对话框的功能（如「连接手机」）注册 `select` 代替组件，成为不切换主区域的动作条目；产品一律从「更多」开始，只有用户在「自定义导航」里勾选才放到外面；Assistant 负责侧栏排布、「自定义导航」、打开/关闭、Escape、焦点恢复。导航的样子见 [DESIGN §7.1](../../DESIGN.md#71-左侧主导航)，组件在 `dsh/ui/app-nav.js`。产品页在 HiEva 面板里叠在 Eva 的聊天之上，不包裹任何 DSH 会话；离开面板（打开 DSH 会话）即关闭。
+
+### 持久状态
+
+退役 Main 的 `~/.dsh-plugins/assistant/state.json` 只读（切换后连同 `assistant/` 一起进备份，不再存在）：`partners/list` 把其中的 Session ID（`activeSessionId`、`candidateSessionId`、`retiringSessionId`）与伙伴的引擎会话一起交给页面，从官方树里藏起来；文件读不出时不藏、也不报错。没有代码再写它。
+
+项目置顶存放于 `~/.dsh-plugins/assistant/pins.json`，采用私有目录、`0600` 文件与原子替换：
+
+```json
+{
+  "version": 1,
+  "workspaceIds": ["..."]
+}
+```
+
+- 数组顺序就是置顶项目顺序。
+- 删除或暂时不可用的 Workspace 不会被错误映射到其他项目，也不会渲染为错误的置顶项。
+
+伙伴系统之前的预设伙伴各有 `~/.dsh-plugins/assistant/partners/<presetId>/state.json`（结构同主会话 `state.json`，会话 cwd 为同目录的 `home/`）。读写它们的协调器已随 HiEva 改读伙伴库而删除；它们不迁移，切换时随 `assistant/` 进备份（A-126）。
+
+伙伴分组的折叠状态和产品入口的摆放位于 `~/.dsh-plugins/assistant/navigation.json`，与置顶同样经 Host 原子写入；Desktop 的页面源不保证跨启动稳定，因此不使用 localStorage。它是可重建的界面偏好：内容不符合下列格式（包括产品宫格时期的第 1 版）时按默认值读取，下次修改即覆盖；只有文件无法读取时才报错。每次写入都带完整状态，`navigation/set` 的参数就是 `collapsed` 和 `apps` 两项：
+
+```json
+{
+  "version": 2,
+  "collapsed": { "partners": false },
+  "apps": {
+    "order": ["dsh-content", "dsh-workbench"],
+    "placement": { "dsh-news": "more" }
+  }
+}
+```
+
+- `apps` 只记与默认不同的部分：`placement` 只存位置和产品自己声明的不一样的产品；`order` 与注册顺序一样时存空数组。这样以后改了某个产品的默认位置或顺序，用户没动过的产品都会跟着变。
+- 排序时已保存的顺序在前，没排过的产品按注册顺序跟在后面；暂时没注册的产品在顺序和位置里都原样保留。产品 ID 为 kebab-case，最多 64 个字符，`order` 与 `placement` 各最多 100 项。
+
+### 伙伴数据层
+
+[伙伴系统规划](partners-plan.md)的存储在 `core/partners/`，只依赖 Node 内置模块和 `js-yaml`，不 import DSH 或 Cordis。Host 启动时由伙伴运行时打开（见下节）。
+
+- `PartnerRegistry(root)` 管理 `<root>/partners.db`（`node:sqlite`，`application_id` 为 `DSHP`）与 `<root>/partners/<partnerId>/`，`root` 正常为 `~/.dsh-plugins/assistant`。表为 `partner_profiles`、`partner_profile_versions`、`partner_session_links`、`sessions`、`messages`，不含群表。
+- 库不存在时，先在同目录的私有草稿里建表并切换为 WAL，再用硬链接发布为 `partners.db`，名字已被占用就改用已发布的库。多个进程同时首次打开不会争抢同一个文件（[KB-202](../Knowledge/development/knowledge-base.md#kb-202并发首次打开同一个新-sqlite-库时切换-wal-会直接报-database-is-locked)）。草稿在 SQLite 打开前就是 0600，库和它的 `-wal`、`-shm` 因此都只有本人可读。已存在的文件只有文件头带 `DSHP` 才会被打开；空文件、外来库和更高版本的库都原样拒绝。
+- `partnerId` 是生成的 UUID，伙伴目录用不覆盖的方式创建，撞上已有目录就换一个 ID；旧的 `partners/<presetId>/` 不会被采用或写入。
+- 新伙伴随创建获得第 1 版资料、伙伴目录和唯一一条 `canonical` 会话。每位伙伴至多一条 `canonical` 由数据库部分唯一索引保证，`partner_profiles.canonical_session_id` 由触发器跟随关联变化。会话的 `working_dir` 为空表示所属伙伴的 `workspace/`，库里不存数据根的绝对路径，副本可以整体搬动。
+- 名字去首尾空格、NFKC 规范化、去掉零宽等不可见字符并忽略大小写后判重。判重键 `name_key` 由部分唯一索引约束，只在还存在的伙伴之间唯一：停在 `deleting` 等待续删的伙伴不再占用名字。
+- 改名字、简介、头像、SOUL、`system_prompt.md` 或能力 JSON 产生新版本，主任务不变；没有实际变化不加版本。SOUL 与 `system_prompt.md` 的文件是当前值，在同一个 `BEGIN IMMEDIATE` 事务内写入，提交失败时还原；隐藏、置顶、状态不产生版本。
+- 删除普通伙伴：先提交 `deleting`，再删伙伴目录（目录被换成链接时只删链接），最后删除资料、版本、关联及其名下的会话与消息；中断的删除在下次打开时完成。DSH 原生 Session 不在本库，不受影响。默认伙伴（`kind = 'default'`，即 Eva）不能删除，API 与数据库触发器都拒绝；触发器也拒绝把它的 `kind` 改掉，删除保护不能先改类型再绕过。
+- 消息 ID 已被另一条消息占用时，写入返回 `message-id-taken`。
+- 时间线消息按会话内 `seq` 排序；同一 `client_id` 重复写入返回首条，不产生重复。
+- `sessions.queue_json` 是等待交给引擎的输入（最早的在前），`queue_paused` 为 1 时不投递。队列属于产品会话而不是引擎，Host 重启和引擎重建后仍在。
+
+伙伴记忆（`memories/`）的规则移植自 Cindy 的 Bot Memory（Apache-2.0，Copyright 2026 XD Inc.），代码为本项目重写：每条记忆一个 `<类型>_<标识>.md`，类型为 `user`、`feedback`、`project`、`reference`；`MEMORY.md` 只由宿主根据条目重建，没有条目时为空文件；摘要缺省取正文首句，只改标题时保留原摘要；页面编辑带打开时的 `updatedAt`，伙伴在此期间写过就拒绝覆盖。读写只接受本伙伴记忆目录里的文件名，带路径分隔、`..` 或绝对路径的一律拒绝；伙伴目录、`memories/` 或条目被换成链接时同样拒绝，不跟随链接。宿主写入总是把新文件改名到位，自己不会产生硬链接；文件有第二个名字（硬链接）时两个名字都不读，直到多出的那个被删掉，所以别的伙伴的条目进不了本伙伴的索引。清空删除全部条目（含无法解析的）并把 `MEMORY.md` 置空，`USER.md` 不变。记忆写入在同一进程内是同步的，跨进程同时编辑同一条记忆不做互斥。
+
+新伙伴只给名字时，`SOUL.md` 取包内 `core/partners/default-soul.md` 的通用缺省身份，`USER.md`、`MEMORY.md`、`system_prompt.md` 为空，`workbench.json` 为 `{"directories": []}`。回归检查为 `scripts/check-partners.mjs`，它与以后新增的伙伴检查一样，用 `scripts/isolated-environment.mjs` 在临时目录自建 `DSH_HOME`、`DSH_PLUGINS_HOME` 副本；调用方的变量指向用户真实目录时拒绝运行（见[开发手册](../Knowledge/development/development-playbook.md)）。
+
+### 伙伴运行时（重构第 1 期 P2）
+
+Host 入口挂载 `dsh/partner-runtime.js`：它在 `~/.dsh-plugins/assistant/` 打开伙伴库，组装 `core/engine/conductor.js` 的协调器、`dsh/partner-engine.js` 的 DSH 引擎与 `core/engine/feed.js` 的实时事件，并以 `assistantPartners` 服务提供给本包的聊天端点与设置（不是跨插件契约）。Eva 还没有迁入。
+
+- **引擎接口**（`core/engine/interface.js`）：启动、恢复、关闭；发送一轮、同轮插话、中断；审批与提问的作答；能力声明（插话、图片、原生压缩、原生子 Agent、MCP）。事件分两类：正文、思考、工具调用与结果、错误、审批与提问的结论写入时间线；流式增量与运行状态只推给订阅者。接口里不出现任何引擎专有类型。
+- **协调器**拥有不依赖引擎的部分：每位伙伴唯一的主任务、时间线、输入队列和引擎上下文的重建。发送先进入队列（不等引擎挂接完成），空闲时立即投递；出队、写入用户消息与交给引擎在同一事务内完成，时间线只记录引擎真正收到的内容。引擎拒收时什么都不变：这条输入仍排在队首，时间线记一条 `send-failed` 错误，队列暂停到显式继续。插话直接进入正在运行的一轮；停止会中断这一轮并暂停队列，显式继续才投递积压的输入，其他插件转交的请求则被停止拿出队列（见「转交与队列」）；暂停而没有积压时，用户新发的一条视为继续，照常发出；连续 3 轮失败也会暂停队列。排队中的输入可以修改（含图片）或删除，已发出的不能。修改期间这条输入被**持有**：不投递，排在它后面的也不越过它，保存或取消后才继续；持有是 120 秒的租约，界面在编辑期间每 30 秒续一次，页面关闭、连接断开时到期自动放开。输入发出后在时间线里沿用它的 ID，所以拒绝修改时能分清「已经发出」（`input-sent`）与「已被删除」（`not-found`）。主任务的关联确实丢失时用条件写入补一条，并发恢复只得到一条。
+- **重建**只在引擎明确报告上下文超窗（`CONTEXT_WINDOW_EXCEEDED`，压缩补救之后仍失败）或这一轮因压缩失败而出错时进行：产品会话 ID 与时间线不变，换一条新的原生会话，旧的原生会话以 `history` 关联保留，时间线插入 `agent_switch` 行保存交接全文。失败的那条请求不会重发。交接在新的原生会话一建好就**预置**进去（DSH 引擎用 `agent.inject`，不唤醒 Agent），由下一轮带给模型，不论这一轮由谁开启：协调器投递的输入，或其他插件直接交给 Agent 的输入（Call 的语音任务，见「Eva 迁移与插件契约」）；用户消息仍是原话（KB-223）。待附加的交接由时间线推导（最后一条 `agent_switch` 之后还没有开启一轮的输入：用户消息或替用户转交的请求），Host 重启后重新预置。原生会话丢失时同样重建；有时间线而没有引擎句柄（迁移）时首轮也带交接。
+- **交接文本**（`core/engine/handoff.js`）由代码从时间线拼出，不调用模型：最近一轮逐字，最多再保留 3 轮逐字，更早的每轮一行提要，放不下的只写省略了几轮。总长不超过 16000 字，标题、分隔、省略行与截断标记都计入；长度按 UTF-16 码元计（JS `length`），不少于任何口径的字数，截断不拆开代理对。有更早的轮次时，至少要给「更早的对话」标题和「另有 N 轮」留出位置；最近一轮在这之外放不下时只截掉中间、保留开头与结尾，交接正好占满预算。思考、旧交接和通知不进入交接。规则移植自 Cindy 的 agentHandoff（Apache-2.0，Copyright 2026 XD Inc.），代码为本项目重写。
+- **DSH 引擎**用 `ctx.agents.create()` / `resume()` 驱动伙伴的 DSH Session，在未发布的 `setup` 里：挂载工作方式所用的预设（默认 `standard`），以 Agent 作用域的 `deployment:persona-prefix` 段注入伙伴身份（遮蔽预设自带的人格），以 `assistant:partner-memory` 段注入记忆说明、`USER.md` 与 `MEMORY.md` 索引，注册伙伴工具，并以 prepend 的应答者接管这位伙伴的审批与提问。审批与提问请求的中止信号是可选的，停止、重建或关闭时由引擎自己取消全部待答项（结论 `cancelled`），再释放 Agent；关闭中任何一步出错都不影响后面的步骤。身份与记忆每次请求都从文件重新读取，改 SOUL 或写入记忆后下一次请求就生效，不换会话。原生 Session 创建后即命名，不触发标题生成请求。
+- **时钟**：每个伙伴会话组装时都挂上 DSH 自带的 `dsh-time-context`（按包名从 Host 自己的安装导入，与预设行同一种解析），配置与伙伴系统之前 Main 的预设相同（`refreshIntervalMs: 0`，KB-089）：每个模型步骤开始时追加一条持久的时间快照，含精确到秒的当前时间、这一轮输入所带的设备时区与距上一条消息的时长。所挂工作方式自己已组合这个插件（启用的预设行）时不再挂第二份。Host 取不到这个插件时会话组装失败（`clock-unavailable`），伙伴不会在不知道日期的情况下运行。时区随输入一起走：伙伴聊天（含产品页的伴随小窗）与 Call 沉浸体验聊天发送时带上浏览器的 `Intl` 时区，协调器把它规范成 IANA 名（非法的以 `invalid-time-zone` 拒绝，什么都不入队），存在排队项上（不进时间线行），投递与插话时以 DSH 浏览器提示的来源形状 `{ kind: 'user', rpcId, clientTimeZone }` 交给 Agent，快照据此按用户的时区显示，并要求模型按它理解没写时区的日期与时间；Call 转交的语音任务、插件通知不带时区，按 Host 时区显示并要求向用户确认，与旧 Main 相同。时钟只给当前时间：工作台「一天的分界」（`dayStartsAt`）仍由工作台自己的设置与工具读回，不进时钟（KB-226）。
+- **全局记忆不进伙伴**：`dsh-base` 的 `agent-instructions` 给所有会话注入 `$DSH_HOME/AGENTS.md` 与项目指令链；伙伴的每一步都按消息来源（`agent-instructions`）把它们去掉，与所挂预设无关。关闭全局记忆不影响伙伴的 `memories/`。
+- **伙伴工具**（`core/engine/tools.js`）在组装会话时绑定到一位伙伴，参数里没有伙伴 ID：`memory_list`、`memory_read`、`memory_write`、`memory_delete`、`memory_search` 只读写自己的 `memories/`，`history_search`、`history_read` 只检索自己名下的会话（主任务、`history` 等全部关联）。`self_profile` 与 `self_profile_update`（`core/engine/self-tools.js`，设置服务构造时经 `conductor.attachSettings` 交给协调器）让伙伴看到并修改设置里的自己：读取返回资料版本、名字、简介、头像图片的绝对路径、模型路由（配置值，不证明本轮实际所用；思考档位与输入框显示的一致，没选过时给出型号自己的默认档位并注明来源）、辅助模型、记忆开关、技能与关联项目，可选列出当前引擎下的模型和当前模型可选的思考档位；修改要带读取到的 `version`，每项都调用 `PartnerSettings` 现有方法，校验、版本与设置页刷新与用户自己改相同，头像接受图库 ID、`default`、`latest-image`（主任务里最近的一张图片：用户发来的，或伙伴自己生成的）或本机 PNG/JPEG/WebP 绝对路径（不跟链接、非阻塞打开、不超过 10 MB，图片在任何改动之前读好；超过 2 MB 的按下面「资料」里的规则缩小），模型只在当前引擎内换，后面的步骤失败时错误写明已生效的项。工具在边界上自行校验参数。执行时引擎交给工具「这次调用」（取消信号、调用 ID，以及按需读取所在轮次的 `turn()`），伙伴工具不需要轮次，产品工具靠它授权。记忆条目有四类可写的整理类型（`user`、`feedback`、`project`、`reference`，进 `MEMORY.md` 索引）和归档类型 `digest`（照 Cindy：存储、列出、可检索，但不进索引、不自动进提示词）。`memory_list` 默认列整理类型，按 `type` 列归档，每次最多 100 条；`memory_search` 按关键词检索全部类型。
+- **翻译层**（`dsh/session-events.js`）把 DSH 会话事件变成时间线行：正文、思考、每个工具调用、工具结果；其他插件交给 Agent 的输入里，替用户转交的请求（`form: 'relay'`）是用户行（`source` 为插件、`content.via` 为插件名），插件通知（`form: 'notice'`，如迁移前 Main 里的通话转写、清空上下文提示）是 `notice` 行，时间、运行时、技能目录、召回记忆、交接等模型上下文不进时间线。压缩裁剪时 DSH 以 `surfaceOp: replace` 重写同 ID 的旧工具结果，时间线保留原文，重写不算新行（KB-222）。工具结果在会话格式 3 是一个 `tool-result` 块，格式 4 把调用 ID、错误标记和内容放在消息本身（KB-221）。
+- 身份说明（`partnerPersona`，槽位 `partner.persona`）与记忆说明（`partnerMemory`，槽位 `partner.memory`）登记在 `prompts/rules.json`，可在设置中覆盖；SOUL、简介（非空时以 `<profile-description>` 放在名字之后）、USER.md 与记忆索引是伙伴自己的资料，不是可编辑规则。头像、模型等其余设置不逐轮注入，由身份说明指向 `self_profile` 按需查询。
+- 伙伴的技能、关联项目与模型选择见下文「伙伴设置」。
+- **用户输入**存三部分：原话、图片引用与被引用消息的摘录（`{ messageId, role, text }`，取前 600 字）。图片归伙伴所有，按内容哈希存在伙伴目录的 `attachments/`（首张图片时才创建），PNG、JPEG、WebP、GIF，每张不超过 10 MB，每条最多 4 张。投递前先由引擎接收图片（DSH 引擎经官方附件库 `attachments.saveImages`），这一步失败时输入留在队首、队列暂停并记 `send-failed`；接收期间输入被修改或删除，则不按旧内容发出。模型读到的是引用块在前、原话在后；时间线与交接仍只用原话。
+
+回归检查：`scripts/check-partner-core.mjs` 覆盖交接、工具隔离、队列、主任务恢复（多进程竞争）与适配层边界；`scripts/check-partner-engine.mjs` 在临时 `DSH_HOME` 中真实启动官方 Web Host（0.1.5-rc.2），用模型桩记录每个请求，跨两次 Host 启动验证上述行为。
+
+### 伙伴聊天（重构第 1 期 P3）
+
+伙伴的对话完全由插件界面呈现，只读伙伴消息库，不打开伙伴的 DSH Session（官方窗口打开它会让伙伴报 `native-in-use`）。对标 Cindy 的伙伴私聊：单栏居中的时间线，用户为右侧气泡；伙伴一侧是 IM 的样子，每句回复（含正在流出的和「正在回复」）左侧是 28px 的伙伴头像，正文在带细边的气泡里，气泡随内容定宽、不超过栏宽；工作过程、审批与提问的结果行和待处理卡片与回复同列缩进，不重复画头像（照 Cindy：身份标记只属于真正的那句回复）；停止、出错、换模型等宿主提示仍占整栏。本界面的记忆点是工作中的九格像素灯（与 HiEva 运行中的伙伴同一盏）和可整条折叠的「工作过程」条。
+
+- **入口**：面板注册在官方 `main` 键控槽位的 `assistant-partner` 键，HiEva 点击伙伴时 `layout.selectPanel('assistant-partner')`；打开任意 DSH 会话时官方布局回到会话面板，聊天面板随之卸载。这条路不依赖任何界面补丁。没有选定伙伴时（例如面板被恢复）打开名册第一位。
+- **侧栏**：「伙伴」只列 `partners/list` 返回的未隐藏伙伴（置顶在前），每行头像、名称、最近一句（Markdown 记号去掉）、相对时间，运行中的伙伴以九格灯代替时间。头像见「伙伴设置·资料」；窄栏只放产品、「更多」与默认伙伴。全部伙伴用过的引擎会话（当前与 `history`，含隐藏伙伴的）从官方工作区树隐藏。
+- **端点**（`dsh/partner-rpc.js`，同一 `/dsh-assistant` 通道）：`partners/list`、`partners/chat`（快照：最新 200 行、队列、待答项、流式中的文字与游标；带 `beforeSeq` 时取更早一页）、`partners/events`（长轮询）、`partners/send`、`partners/interrupt`、`partners/queue/hold|release|edit|remove|resume`、`partners/respond`、`partners/attachment`。参数多一个、少一个都拒绝。
+- **实时**：Connection RPC 只有一问一答，界面以长轮询跟随协调器事件。游标带进程纪元与序号，每次最多等 20 秒；游标来自另一个进程或比保留的 4000 条事件更旧时返回 `reset`，界面重新读快照。快照先取游标再读库，在同一个同步段里完成，中间不会漏掉事件；页面不可见时停止轮询。
+- **时间线编排**（`dsh/ui/timeline.js`）：用户与伙伴的话独立成行；相邻的思考、工具调用与结果、计划合成一条「工作过程」，默认折叠，展开后每个工具还能再展开参数与结果；为进行中的调用作出的审批与回答归入那条工作过程但始终可见，其余审批、提问结论、停止、换型号、错误、重建分隔行单独显示。每一项都列出它展示的 seq，所有项连起来恰好是库里的 seq 顺序。
+- **待答项**：审批卡（拒绝 / 批准）与提问卡（选项为切换按钮，可另写回答，必须每题都有答案才能提交）显示在时间线末尾，作答后由结论行接替。提问的数据结构是插件自己的（`InteractionQuestion`），DSH 的 plan-review `intent` 目前按普通提问显示。
+- **输入框**：与项目对话是同一套规格（[DESIGN §6.2](../../DESIGN.md#62-输入) 会话输入框）：20px 圆角（`--vora-radius-composer`）的薄档玻璃，工具栏顺序相同，加号与工具栏圆钮显式写 `corner-shape: round`。Enter 发送、Shift+Enter 换行、输入法组合中的 Enter 不发；可加图片（选择或粘贴）与引用；发送后立即清空，失败且没有新输入时把草稿放回。上层是文字，下层是工具栏，两层常驻、不随焦点收放（KB-235）：左下是「添加」（加号），右下是「语音输入」和主按钮，右上是放大按钮，放大后 Esc 可缩小。加号和手打 `@` 打开的是同一个面板实例（`composer-tools.js` 的 `AddPicker`，照 Cindy 的统一建议面板，带搜索框）：在输入框里打出一个独立的 `@` 时，面板弹出、焦点移到它的搜索框，后面打的字都进搜索框；选中的引用替换这个 `@`，选动作时 `@` 被去掉，不选就关闭（Esc、点外面）时 `@` 原样留下，焦点和光标回到 `@` 之后。词中间的 `@`（如邮箱）不触发。什么都没打时分两组：「添加」里是「添加文件、图片或视频…」，「目录」里是伙伴已关联的项目（选中即写入整个目录的引用 `@项目名/`，悬停或高亮时出现 × 取消关联）和「添加目录…」；打了字就只列关联项目里匹配的文件和文件夹。从加号选中的引用写到草稿末尾。「添加文件、图片或视频…」打开本机的文件选择（不限类型，同 Cindy）：PNG、JPEG、WebP、GIF 且不超过 10 MB 的作为图片（模型能看），其他文件原样存进伙伴目录的 `files/`（按内容哈希，单个不超过 20 MB，一条消息最多 10 个，受聊天 RPC 的 base64 传输所限），发送前经 DSH 的 `attachments.saveFile` 原样保存，模型收到的是 DSH 生成的说明：文件名、大小和只读副本的路径，用文件工具去读（Cindy 的做法是附上本机路径，浏览器里拿不到路径，所以改走 DSH 自己的文件附件）。「添加目录…」调用宿主的 `directoryPicker`（只支持弹出本机系统选择框的 native 能力），选中的文件夹经 `workspaceRegistry.create` 登记为 DSH 项目（已登记的沿用原记录）再关联，端点 `partners/projects/pick`；取消选择什么都不变。面板样式照 Cindy 的毛玻璃菜单：宽 480、内边距 6、圆角 12、1px 描边、背景半透明加 6px 模糊；分组标题 24px 高、12px；行高 36（文件与目录 44）；整块面板只有一层悬停高亮，跟着离指针最近的行或键盘高亮的行滑动（`menu-highlight.js`，移植自 Cindy），所在行字重变 500。主按钮跟着草稿变：草稿为空时是语音通话，有内容时是发送（运行中发送即排队，编辑时是保存），草稿为空且一轮正在运行时是停止。语音输入与语音通话目前只预留按钮，点击提示「还在接入中」。工具栏右侧放型号选择，型号带思考档位时再放一个「思考 档位名」选择（含「默认」），见「伙伴设置」的模型一条。队列在输入框上方：每条可编辑（回到输入框里改，含图片与引用）或删除。停止后显示「已暂停，N 条等待发送」与「继续发送」。同一伙伴的发送按书写顺序逐条到达 Host。草稿按伙伴存在聊天状态里，切换伙伴或面板卸载再回来都还在；刷新页面会丢。
+- **`/` 与 `@`**：在一个词的开头写 `/` 列出伙伴开着、且用户可以用 `/名字` 调用的技能（自有与共享，名字须符合 `dsh-tool-skill` 的手势语法，否则写了也不会加载）；写 `@` 列出已关联且 DSH 仍登记的项目里的文件和目录（`partners/projects/files`，与 `project_read` 同一份可读项目）。光标处的词就是查询：文件名以它开头的排前面，再按路径长短。上下键移动、Enter 或 Tab 选定，选中项替换这个词：技能写成 `/名字 `，文件写成 `@项目名/相对路径 `（目录以 `/` 结尾），`project_read` 的说明告诉模型这种写法指关联项目里的内容。Esc 只关掉列表、不动草稿。列表是 Base UI 的 Autocomplete 套在输入框上：列表关着时按键与输入全归输入框（Base UI 自己的处理会在 Esc 时清空文本、在 Home/End 时跳过整段），开着时由 Base UI 移动高亮与选定。每次打开都重读技能或文件，设置里的改动下一次就生效。文件列表按项目平分 2000 条的上限，广度优先、深度至多 8 层，只进真实目录（链接既不列也不跟），跳过 `.git`、`node_modules` 和常见构建目录，管道、套接字等非普通文件不列也不打开。
+- **上下文压缩**（`/compact`）：`/` 列表分成「命令」「技能」两组（Base UI Autocomplete 的 `Group` 与 `GroupLabel`，组间一条分隔线，方向键跨组移动），命令组在上，只在草稿开头的词里出现，目前只有 `/compact`（说明「上下文压缩」）；同名技能不再列出，没有条目的组不显示。草稿只有 `/compact`（没有图片、引用，也不在编辑排队消息）时按 Enter 执行命令、不当消息发出，草稿立即清空，失败写在聊天的提示条里。协调器的 `compact()` 只在两轮之间执行，这一轮没结束时拒绝（「这一轮还没结束，结束后再压缩」）。引擎声明 `nativeCompaction` 时调用句柄的 `compact()`：DSH 引擎执行这条原生会话自己的 `/compact`（`commands.execute`，压缩服务在 Agent 作用域里，插件取不到），模型把较早的历史写成摘要，原生会话 ID 不变，下一轮不带交接；执行期间聊天显示为运行中（`status` 事件），主按钮可以停止，停止后记一行「已停止这一轮」而不是错误；成功后时间线多一行「已压缩上下文，较早的对话由摘要代替」，没有可压缩的历史时什么都不记。DSH 命令只返回文字，失败按它的固定文案对照成中文（`COMPACTION_FAILURES`），对照不上的原样显示。引擎没有自带压缩时，按时间线重建原生上下文（交接原因 `compact`，分隔行「已重建上下文：上下文压缩」）。排队的输入不会自动发出；从没开始过的伙伴返回 `{ compacted: false }`。端点 `partners/compact`。它取代了设置管理区原来的「重启伙伴」（`partners/restart` 已删除；旧时间线里原因为 `restart` 的分隔行仍显示为「重启伙伴」）。回归：`check-partner-settings.mjs` 在真实 Web Host 上核对拒绝、原生压缩、停止压缩与之后的一轮，并在 jsdom 中走一遍 `/comp` → Enter 选中 → Enter 执行；`partner-settings-contracts.mjs` 覆盖没有自带压缩时的重建。
+- **思考建议**（移植自 Cindy 的推荐提示词，规则不变；`core/engine/suggestion.js`）：伙伴一轮正常结束（`turn-end` 为 `completed` 且没有故障）后，conductor 在内存里记下当时最新一行的 `seq`。之后只要出现新行、一轮在运行、有待处理的审批或提问、有将要自动发出的排队输入（暂停的队列不算）、伙伴已暂停或开关关闭，这一轮就不再有建议；Host 重启后也不会为旧轮补生成。输入框为空（没有文字、图片、引用，也不在编辑排队消息）且这一轮已结束约 500ms 时，客户端调 `partners/suggestion`；同一轮所有窗口共用一次请求，结果只存在内存里，生成前后都再核对一次这一轮仍是最新。请求走伙伴辅助模型（见「伙伴设置」的辅助模型一条）的 `engine.completeText()`：只带一条 user 消息，没有历史与工具，`maxTokens` 96，12 秒超时；型号有不推理的思考档位（`none`、`off`、`disabled`、`minimal`）时选它，没有时按型号自带的输出预算。素材是最近 3 轮里用户与伙伴的文字：用户每条截到 400 字，伙伴每条保留开头 40% 与结尾 60%（共 600 字），合计超过 2000 字时从最旧的一侧截掉；再附上伙伴的工作目录，并照 Cindy 的提示词要求只给一句 140 字以内的中文。超时、传输中断、空回复、429 与 5xx 隔 1.5 秒重试一次；其他失败、多行或过长的回答都不显示，也不换成默认文案。界面：建议画在 placeholder 的位置，用 placeholder 的颜色，后面跟一个可以点的「Tab」键帽；它浮在输入框上，不进草稿，打字时隐藏、清空后重新出现。Tab（不带修饰键、不在输入法组字时）或点键帽把它填进草稿，用掉后不再出现；输入框为空时按 Enter 直接发出建议；主按钮仍是语音通话。只有伙伴聊天接入，DSH 自己的项目与工作区会话不受影响。回归：`check-partner-suggestion.mjs`（资格规则、截断、去重、迟到作废、重试分类、jsdom 中的输入框交互），`check-partner-engine.mjs` 在真实 Web Host 上核对一次请求、无工具、预算 96、时间线不变。
+- **修改排队项**：点「编辑」先请 Host 持有这条输入，成功后输入框换成它的内容，原来输入框里没发的草稿先收起，修改结束（保存成功、取消、删除这条）时放回。同一时间只改一条，其他条目的编辑按钮不可用。保存失败（如连接中断）时编辑保持打开，可以再保存；Esc 与「取消编辑」放弃修改，排队项保持原样。这条输入在编辑中离开了队列（租约到期后被发出、在别处被删除）时：没有改动就关闭编辑并提示「这条消息已经发出 / 已被删除」；有改动就保留在输入框里，顶部写「原消息已发出（已删除），修改可作为新消息发送」，发送即作为新消息，只有「放弃修改」按钮能丢掉它（Esc 不丢）。
+- **引用回复**：悬停或聚焦消息出现「引用回复」，引用块显示在气泡顶端（带图片的消息先写图片张数，模型读到的引用块同样带上），点击跳到原消息并短暂描边；原消息早于已载入的行时先逐页载入，找不到就提示「原消息已不在这段对话里」。
+- **焦点**：不画焦点环（U-034，KB-213）；文本输入框聚焦时只把 1px 边线换成 muted，会话输入框本身聚焦时边界不变。HiEva 侧栏与伴随小窗相同。聚焦中的控件消失时（作答后的卡片、删掉的排队项）焦点交给输入框；本轮结束时停止按钮原地变回通话按钮，焦点留在按钮上，不落到页面（KB-175 补充）。暂不可用的按钮用 `aria-disabled`，不用原生 `disabled`（KB-168）。
+- **加载与滚动**：打开伙伴时先用名册里的名字和头像，快照到来前在时间线里显示「正在读取对话」（300 毫秒后才出现，快的时候不闪）。处在底部时，新内容、窗口缩放、输入区变高或图片载入都保持贴底；滚动区关闭浏览器的滚动锚定，只有用户自己的滚动改变是否贴底（KB-215）。
+- **样式**：令牌层为面板根 `.dshp-partner-panel` 的 `--pc-*`（新建伙伴的对话框与设置抽屉同样读它），全部映射到 DSH alias 或 `--sdsh-*` 契约；页面读 `--sdsh-page-*`，顶栏读 `--sdsh-bar-*` 并避让窗口 chrome；正文字号读 `--dsh-content-font-size`，栏宽读 `--dsh-chat-content-width`，气泡与输入卡读官方 `--dsw-specific-bubble`、`--dsw-specific-input-major`。Tooltip 为包内 Radix 包装，图标为 Hugeicons。
+
+回归检查：`scripts/check-partner-chat.mjs` 用脚本引擎驱动真实的伙伴库、协调器、事件流与端点，并在 jsdom 中挂载生成的 `client.js`，覆盖图片归属与链接拒绝、引用、挂接前入队、排队修改与删除、暂停与继续、接收图片期间被改的输入、编辑持有（本轮结束、接收图片期间开始编辑、取消、删除、租约到期）、长轮询与 `reset`、名册与隐藏、时间线逐行对账，以及界面上的流式、折叠、排队编辑（含图片）、编辑中本轮结束（续租超过租约长度）、保存失败后重试、取消、编辑中被发出后改动留作新消息或放弃、保存晚于发出、审批与提问、停止、引用（含跳到未载入的原消息）、焦点来源、加载中的名字和重新挂载后的逐行一致。`scripts/check-partner-engine.mjs` 另在真实 Web Host 中验证图片经官方附件库到达模型、引用块在原话之前、提问以插件结构到达界面。人工预览：`scripts/preview-partners.mjs` 在调用方的隔离副本上启动带 dsh-assistant、dsh-theme 与模型桩（`scripts/partner-model-stub.mjs`，以 `#慢`、`#思考`、`#审批`、`#提问` 触发对应行为）的 Web Host。
+
+### 伙伴设置（重构第 1 期 P4）
+
+对标 Cindy 的伙伴设置抽屉：聊天顶栏右侧的设置按钮打开右侧抽屉（宽 `min(440px, 100%)`，从右侧滑入，盖在聊天上，不能点遮罩关闭；Esc 先回到分组列表再关闭）。首页是伙伴的头像、名字与简介，下面是八个分组：资料、性格、记忆、关联项目、工作方式、能力、历史检索、高级，每组一页；分组之下是「伙伴管理」区。型号与思考档位不在设置里，在聊天输入框的工具栏。本界面的记忆点是资料页的九格像素头像图库，与 HiEva 运行灯同一种五乘五方格。
+
+- **新建**：HiEva 分组标题右侧的「新建伙伴」（纯图标，带提示）或没有伙伴时面板中央的按钮，打开有「名字」与图库头像（随机预选一个）的对话框。名字按 NFKC、去首尾空格与不可见字符、忽略大小写判重，`" eva"`、`"ＥＶＡ"` 都会被拒并在字段下写明「已有同名伙伴「Eva」」。建好后打开它的聊天。
+- **资料**：头像可选默认样子（Eva 为她的头像，其他伙伴为中性占位）、图库头像之一（`avatar` 存 `gallery:<id>`），或上传 PNG、JPEG、WebP（不超过 10 MB，与聊天图片相同）。存下的头像不超过 2 MB：更大的图由 Host 交给 DSH 附件存储按发给模型的方式重新编码，长边最多 1024 像素、1 MB（`dsh/image-fit.js` 的 `fitAvatar`，KB-253），伙伴生成的大图因此也能直接当头像；DSH 没有附件存储时超过 2 MB 的图被拒绝。图库是单选的切换组（Radix ToggleGroup，`role=radiogroup`）：每项只有图片，悬停或键盘聚焦时用 tooltip 显示名称（「虎斑猫」「默认头像」「上传的图片」）；方向键只移动焦点、不保存，空格或回车才选定，每次选定一版资料；选中的一项除描边外另带对勾，不会与旁边一项的焦点环混淆（KB-219）。上传的图片按内容哈希存在伙伴目录的 `avatars/`（首次上传才创建），`avatar` 存 `upload:<sha256>.<扩展名>`，只保留当前那一张，换成别的头像时删除。图库是 24 个插画头像（12 个人物、4 只动物、8 台机器人与机甲，其中 3 台反派；128px WebP），从两张 4×4 生成图裁出，整图、提示词和裁切脚本在 `scripts/partner-gallery/`，脚本里的名单决定收录哪些格子和显示顺序；人物与机甲是原创设计，不收录与现有作品角色相似的格子。加一批头像时用本机 Codex 再生成一张整图，把已有整图作为画风参考附上（`codex exec -c features.image_generation=true`，不需要 API key，图片落在 `~/.codex/generated_images/<会话>/`）并运行 `build.mjs`（需要 `cwebp`），产物是 `core/partners/gallery-faces.js`。Eva 的头像与图库头像的唯一真源是 `core/partners/avatar-gallery.js`，界面显示它、Host 在 `self_profile` 读取时把当前那张原样写进 `avatars/`（Eva 为 `eva.webp`，图库头像为 `<id>.webp`），供模型用自己的看图工具打开（DSH 的 `read_image`、Codex 的 `view_image`）；换头像时与旧上传一起清掉，下次读取再写。侧栏与聊天经 `partners/avatar` 读取上传的图片，每个值每页只读一次；读到后同一页里后来挂载的头像（聊天里的每句回复）首帧就是图片，不先闪占位。名字与简介在离开字段时保存，名字回车也保存。
+- **性格**：编辑 `SOUL.md`，离开字段时保存为新的一版资料，下一次请求即生效，主任务不变。所有可能产生新版本的文本都在离开字段时保存（不按停顿保存，否则一句话会留下好几版）；离开页面或关闭抽屉时没保存的改动随即保存。编辑都带打开时的资料版本，版本不符时整体拒绝并载入最新内容。
+- **记忆**：「开启记忆」开关（关闭后不读取也不保存记忆，记忆索引与记忆工具都不进模型输入），「关于我的记忆」（`USER.md`，单独编辑），下方是 `memories/` 的条目列表，可按关键词搜索，展开一条可改标题与内容（带条目的 `updatedAt`，伙伴在此期间写过就拒绝），可确认后删除一条。与 Cindy 一样没有「清空记忆」，也没有对应端点。
+- **模型**（输入框工具栏）：对标 Cindy 的统一模型选择器（Cindy 仓库的 `model-selector-unified.md`），但型号和思考档位都在输入框边换，不收进伙伴设置。工具栏只显示型号名，点开是本包基于 Base UI Combobox 的模型面板，浮在整个输入框上方：顶部搜索（搜所有来源的型号名、来源名与描述，不受左栏选中项限制），左栏是文字的「最近 / 收藏 / 全部 / 各来源」，右侧每行写型号名、星标和第二行的描述（混排的列表里换成来源名），不写思考档位：档位在工具栏旁边就能调，面板里再列一遍没有用；打开时当前型号高亮，↑↓ 选、回车确认、Esc 关。「收藏」和「最近」（最近选过的 5 个，选定即记，被拒的不记）描述的是用户的习惯，所有伙伴共用一份，存在插件数据目录的 `model-picks.json`（`core/engine/model-picks.js`），随 `partners/model` 一起返回，星标走 `partners/model/favorite`（只收当前目录里有的型号，取消收藏总能成功）；来源不再列出的型号留在文件里，面板不显示；文件读不懂时按空处理，下一次改动整体重写。没有选过时显示所在引擎的默认型号。选定型号时不带档位，用这个型号自己的默认档位（`partners/model/describe` 的 `defaultEffort`）；型号右侧的档位控件只显示档位值（如「低」，可访问名称是「思考档位」），菜单里标出默认档位，在对话里临时调整，选回默认档位就是不带档位。伙伴自己用 `self_profile_update` 换了型号或档位时，工具栏随时间线里的换型号提示重新读取，之后在工具栏改档位从新型号出发。型号没有默认档位时菜单首项是「默认」。选定后写入主任务的路由与资料能力里的模型链（本期只有一项），从下一次模型请求起由该型号回答：主任务和原生会话都不换：Desktop 0.2 起的 DSH 在每一步开始前定下模型，DSH 引擎在选定时、每轮发出前和压缩前用 `agent.model.select()` 记下伙伴当前的路由，下一步就由新型号回答；Web 0.1.5 没有这个接口，改为在伙伴 Agent 上挂 `agent/request` 瀑布，每次请求按当前路由改写 provider、model 与思考档位（KB-216、KB-252）。伙伴正在回复时也可以换，包括伙伴自己用 `self_profile_update` 在这一轮里换。来源、型号或档位真的变了，时间线就由 Host 插一行「之后由 型号名 回答（思考档位 档位名）」（`notice`，`content.kind` 为 `model-change`，记下当时的显示名）；选回当前值、被拒的选择与工作方式的更换都不插。这一行和其他 `notice` 一样不进交接，也不进模型输入。价格档与在设置里改每个型号的默认档位还没做。
+- **工作方式**：列出可用的 DSH 预设（Assistant 主会话自己的预设除外）；改选先弹风险告知，取消则什么都不变；确认后按 §4.2 新开一条原生会话、旧的作为 `history` 保留，时间线插入「已重建上下文：更换工作方式」分隔行，下一轮带交接发出，队列暂停；伙伴正在回复或有排队消息时，告知里另写明这一轮会停止、等待发送的消息先暂停。还没开始过的伙伴只记下新的工作方式。
+- **辅助模型**（「工作方式」页，在工作方式下面）：伙伴短文本用的模型，目前只有思考建议在用。存在资料能力的 `auxiliary`（`engine`、`provider`、`model`，不存思考档位，每次请求都关推理），改动产生新的资料版本，不碰主模型与对话路由。没选时用伙伴所在引擎的 `auxiliaryDefault`：DSH 引擎是 `deepseek-official` 的 `deepseek-v4-flash`。下拉按来源分组列出引擎当前能路由的型号，只接受列出的型号；正在用的型号不在列表里时，下拉显示「型号（不可用）」，说明写「当前不可用，思考建议暂停」，请求照常失败、不显示建议，不改用主模型。端点 `partners/auxiliary-model` 返回 `{ route, available, name, catalog }`（`route.chosen` 为 false 表示仍是默认），`partners/auxiliary-model/set` 接受 `provider`、`model`。
+- **能力**：先是「工具」，按来源分组、各自折叠成一行（名称、工具数、来源标记「伙伴」「产品」「引擎」），展开后每个工具一行（名称与说明的第一句）：伙伴工具；Eva 主任务上每个产品一组；引擎自带的一组，会话打开后才知道（DSH 取 Agent 实际可见的工具 `tools.schemas(agent)` 去掉伙伴和产品的，Codex 是它自带能力的固定说明加「你的 Codex 配置」一行），会话没开时写「发一条消息后显示」。端点 `partners/tools`（协调器 `toolView`）。然后是技能开关，分「它自己的技能」（伙伴目录 `skills/<名字>/SKILL.md`，frontmatter 写 `name` 与 `description`）、「产品技能」（只在 Eva 主任务，产品插件登记的技能目录）与「共享技能」（所选预设能看到的 DSH 技能）。开关存在资料能力的 `skills.disabled` 里（每次切换一版资料）。DSH 引擎在伙伴 Agent 自己的技能层注册一个提供方：列出开着的自有技能，并用模型和用户都不能调用的同名条目遮住关掉的共享技能，所以下一轮的技能目录与 `skill` 工具都随之变化（KB-217）。
+- **关联项目**：列出 DSH 已登记的项目（工作区）与开关，关联写入 `workbench.json` 的 `directories`（`path`、`name`、`addedAt`，保留文件里本版本不认识的字段；文件损坏时拒绝修改，不用空列表覆盖）。关联不改默认工作目录（仍是 `workspace/`），也不授予任何写权限。已有写权限继续由运行时管理。macOS Desktop 的系统临时目录对照见 KB-218。模型输入的记忆段末尾列出关联项目的名称与路径，伙伴用 `project_list` 查看、用 `project_read` 读取项目里的文件或目录列表（只读、只在项目真实目录之内，`..`、绝对路径与指向外部的链接都拒绝；只打开普通文件，管道、套接字与设备文件以「不是普通文件」拒绝且不等待，目录列表标出条目类型；文件最多返回前 20000 字，见 KB-218）。伙伴只看到、只能读「已关联且 DSH 仍登记」的项目；项目取消登记后，关联只留在设置页里供删除，`workbench.json` 里不经设置写入的路径同样不认。规则移植自 Cindy 的关联项目（Apache-2.0，Copyright 2026 XD Inc.），代码为本项目重写。
+- **历史检索**：按关键词检索这位伙伴的历史消息，与 `history_search` 读同一份库。
+- **高级**：显示伙伴文件夹的路径（含 `SOUL.md`、`USER.md`、技能与记忆文件夹），可在系统文件管理器里打开，供需要纠正时直接改文件。
+- **管理**：设置里不提供暂停（D-052）；伙伴处于暂停时（经 `partners/pause`）发送被拒，聊天顶栏与输入框上方显示已暂停与「恢复」，管理区也多一行「恢复」，侧栏以「已暂停」代替时间；暂停会停止正在运行的一轮，恢复后积压的输入仍要显式继续。「在侧栏隐藏」后伙伴移到侧栏的「已隐藏」折叠列表（打开中的伙伴所在时自动展开），「置顶」后排在名册首位。「删除伙伴」的确认写明会删除聊天记录、记忆和它目录里的文件，确认后资料、版本、伙伴目录与库里的会话都删除，DSH 原生 Session 留在 DSH（不再从官方会话树隐藏）；Eva 的管理区没有删除，也没有「在侧栏隐藏」：默认伙伴总在侧栏，`partners/hide` 拒绝隐藏它（D-058）。
+- **端点**：`partners/create`、`partners/profile`、`partners/profile/update`（`expectedVersion` 必填）、`partners/avatar`、`partners/avatar/upload`、`partners/memory`、`partners/memory/update|remove|enabled|user`、`partners/model`、`partners/model/describe`、`partners/model/set`、`partners/work-mode/set`、`partners/skills`、`partners/skills/set`、`partners/skills/remove`、`partners/projects`、`partners/projects/set`、`partners/projects/files`、`partners/history/search`、`partners/folder`、`partners/folder/open`、`partners/pause`、`partners/hide`、`partners/pin`、`partners/delete`；`partners/list` 另返回 `hidden`。设置的业务规则在 `core/engine/settings.js`，引擎相关的目录（模型、工作方式、共享技能）经引擎接口的 `catalog`、`describeModel`、`workModes`、`sharedSkills` 取得，已登记项目由 DSH 适配层从工作区注册表提供给协调器，设置页、提示词与 `project_*` 工具都从这一处读取。资料变化经事件流推给打开的聊天（`profile` 事件）。
+
+回归检查：`scripts/check-partner-settings.mjs` 先在脚本引擎上经端点验证上述规则与拒绝情形（`partner-self-contracts.mjs` 另验伙伴自我工具：头像落成真实文件、各类拒绝不留改动、部分失败的提示）、在 jsdom 中挂载生成的 `client.js` 走一遍新建、八个分组、输入框工具栏的型号与档位（含时间线提示）、`/` 与 `@` 的选定与 Esc 和各项操作，再在临时 `DSH_HOME` 中真实启动官方 Web Host（0.1.5-rc.2），用模型桩验证技能开关、SOUL、选定型号与思考档位、工作方式重建、关联项目进入模型输入并可读、重启与暂停。检查自建的副本连 `DSH_AGENTS_HOME` 一起换掉，不读用户的 `~/.agents` 技能。人工预览的 `scripts/preview-partners.mjs` 另建 Eva、两个登记项目与一个共享技能。真实模型调用尚未执行（D-028）。
+
+### Eva 与插件契约（重构第 1 期 P5、P9）
+
+**默认伙伴**：伙伴运行时启动时，库里没有默认伙伴就建 Eva，SOUL 取包内 `dsh/eva-soul.md`（配置里遗留的 `assistant.persona` 不再读取），时间线、`memories/` 与 `USER.md` 为空；已有自定义伙伴叫 Eva 时不建。
+
+**`assistantMain`**（`dsh/main-partner.js`）指向 Eva 的主任务，调用方无需修改：
+
+- `resolveExisting()` 打开 Eva 的主任务，返回 `{ sessionId, generation, agent, persona, userProfile, partnerId, canonicalSessionId }`。`sessionId` 是当前原生 DSH Session，`agent` 是它的 DSH Agent；`generation` 是这条主任务用过的原生会话数，重建后加 1，调用方据此和 `sessionId` 发现主会话已换；`persona`、`userProfile` 是 `SOUL.md` 与 `USER.md`。Eva 暂停时拒绝（`partner-unavailable`），重建中没有 Agent 时拒绝（`engine-unavailable`）。
+- `provideCapabilities(owner, { tools, skills })`：产品插件把给 Eva 主任务的工具和技能交给 Assistant，返回撤回函数；工作台、健身饮食、资讯都在 `ctx.inject(['assistantMain'])` 里用 `scope.effect` 登记，所以 Assistant 晚到、产品停用都自动跟上。登记表（`core/engine/products.js` 的 `ProductCapabilities`）由 Assistant 插件持有、伙伴运行时订阅，产品可以比伙伴运行时先登记；工具名、技能名在产品之间不能重复，技能是包内的技能目录（`<目录>/SKILL.md`）。
+- **产品工具授权**（A-110，KB-250）：产品工具与引擎无关，只装进 Eva 主任务的会话（协调器 `sessionTools`），DSH 引擎注册到她的 Agent，Codex 引擎经 `hieva_partner` MCP 暴露；其他伙伴、普通项目会话拿不到。每次调用由引擎确认它属于这个会话正在进行的轮次（否则 `no-turn`），协调器再把「本轮输入」交给工具：`{ callId, sessionId, turn: { id, inputs: [{ text, grants: { userTask, todo } }] } }`。伙伴自己的输入两项都给；DSH 上 Call 转述的语音任务由 `callTaskAuthority` 核对后给（`dshTurn`）；插件提示不算输入。写入需要哪一项由产品决定：工作台看 `todo` 并校验 `quote` 逐字出自这些输入，健身饮食与资讯采集看 `userTask`；读取不需要授权。产品登记或撤回时 Eva 打开着的会话立即刷新：DSH 引擎就地换掉挂载的工具，Codex 在下一轮前重新载入线程（Codex 只在载入线程时列 MCP 工具）。
+- `modelRoute()`：Eva 下一次请求所用的模型，供“跟随主会话”的插件（工作台每日一句、资讯 AI 处理）调用：她自己选的型号，否则她打开着的原生会话正在用的，否则 DSH 默认；不打开会话，Eva 暂停也照常返回。
+- **规则**：`prompts/rules.json` 里 `main.rules` 的两条规则（通用任务规则、记录目的地与真实回执）只进入 Eva 主任务的请求（DSH 引擎的 `assistant:task-rules` 段，order 30；其他伙伴与 Eva 的其他会话这一段为空，DSH 不渲染空段），用户在 Hub 里改写的值照样生效。记录目的地规则里的长期记忆是 Eva 自己的记忆工具。伙伴系统之前 Main 的「统一语音对话」规则与通用任务规则里的语音任务一句随 A-123 去掉；用户在 Hub 里对已删除规则的改写不再注入。
+- **产品页与伴随小窗**（`assistantApps`）：从导航行或「更多」打开产品页时选中 HiEva 面板、把 Eva 设为当前伙伴，产品页叠在她的聊天之上，不解析、不打开任何 DSH 会话。带 `companionConversation` 的产品页右下角有小窗按钮，Eva 运行时（不论这一轮是谁开启的）按钮显示处理中；小窗里是 Eva 的伙伴聊天，在这里说的话经 `partners/send` 进入她的主任务与时间线，这一轮照常可用产品工具。Esc 先收起小窗再关闭产品页；「全屏」关闭产品页，留下 Eva 的聊天；打开 DSH 会话离开面板时产品页一起关闭。
+- **维护执行器**：`plugin_maintenance` 只接受 Eva 主任务的 Agent，任务属于她的主任务 ID（重建后不变）；空闲时投递回执、排队启用都经 `assistantMain`；健康端点看她打开着的 Agent。
+- **上下文预览**：Hub 的 Assistant 上下文面板列出规则与目标位置，另列只读的运行时模块「当前时间」（槽位 `partner.time`，说明时钟怎样取时区）；“最近实际请求”与模型用量读 Eva 当前打开的原生会话，并给出她最近一步的时间快照原文。
+
+**旧数据备份与全新 Eva**（A-126）：旧 Eva 与旧预设伙伴的会话、记忆、规则都不迁移。`scripts/eva-backup.mjs` 处理切换（步骤见[切换手册](partners-switch.md)）：
+
+| 命令 | 作用 |
+| --- | --- |
+| `backup --to <目录> [--legacy-root <路径>]` | 只读源数据，复制到 `<目录>/eva-backup-<时间>/`：`$DSH_PLUGINS_HOME/assistant/` 整个目录、`$DSH_PLUGINS_HOME/config.json`（整份，含 `assistant` 一段）、工作目录在 `assistant/` 下的 DSH Session（旧 Main 与旧预设伙伴的，按 DSH 以工作目录命名的会话文件夹认出）与 DSH 的 `assistant` 预设目录；写 `manifest.md5`（每个文件一行）与 `sources.json`，复制前后各核一次 MD5。真实数据的副本里会话文件夹仍以真实路径命名，用 `--legacy-root` 给出原来的 `assistant/` 路径 |
+| `verify <备份>` | 按清单重算备份的 MD5 |
+| `reset <备份>` | 备份与清单一致、且现有数据与备份逐字节相同时，删除上述数据、从 `config.json` 去掉 `assistant` 一段；下次启动伙伴运行时按包内默认值建出全新的 Eva。备份之后有改动则拒绝 |
+| `restore <备份>` | 按清单放回，结束时 MD5 与清单一致；被替换的现有数据移到 `<备份>/displaced-<时间>/`，不删除 |
+
+- 回归检查：`scripts/check-eva-fresh.mjs` 在合成的旧数据上走 `backup`、`verify`、`reset`（含备份后改动与备份损坏的拒绝）与 `restore`，并核对全新 Eva：伙伴只有 Eva、时间线与记忆为空、SOUL 与规则为包内默认值，其他插件数据与项目会话不动；`inspect` 模式打印调用方隔离副本里的同一组状态。`scripts/check-partner-main.mjs` 在真实 Web Host 上验证 `assistantMain`、Call 的委托、插话、inbox 与转写、工作台工具授权（含小窗开启的一轮）、`main.rules` 只进 Eva 的请求、沉浸体验聊天的读写、模型路由、上下文预览、退役端点不存在、退役 Main 被隐藏并拒绝新轮次、维护执行器只认 Eva。`scripts/check-assistant-companion.mjs` 在 jsdom 中挂载生成的 `client.js`，经脚本引擎走一遍产品页与伴随小窗。
+
+### 退役的 Assistant Main
+
+伙伴系统之前的 Main（`assistant` 预设、Assistant Home 里的一条 DSH Session、`state.json` 指针）不再是任何入口的目标：`status`、`main/resolve`、`main/history` 端点、主会话协调器、`/new` 命令、「历史会话」弹窗都已删除。保留的只有：
+
+- `assistant` 预设照旧登记（Desktop 由插件注册，Web 是用户预设），让官方格式读得了的旧 Session 仍能打开查看。删除会话格式兼容补丁后，首批通话通知排在系统头之前的旧 Main 日志被官方读取器判为损坏（`SESSION_QUERY_CORRUPT_SESSION`，KB-229），只是这一条打不开；它的对话已迁入 Eva 的时间线，在 HiEva 里照常可读。它加载的 `@dsh-plugins/dsh-assistant/agent` 在每一轮组装提示词时抛出“这是伙伴系统之前的主会话，只能查看……请在 HiEva 里和 Eva 继续对话”，所以旧 Session 不会再有新的一轮（partners-plan §3 第 1 条由宿主执行）。普通项目的预设选择器仍过滤掉它。
+- `state.json` 只读，用法见「持久状态」；切换（`eva-backup.mjs reset`）后它与旧 Main 的 Session 只在备份里。
+
+### 零补丁运行（重构第 1 期 P6）
+
+本包与其他插件只用官方包的公开接口：伙伴聊天、排队、审批、提问、停止都是插件自己的界面；输入队列与失败恢复在伙伴协调层（`core/engine/conductor.js`）；伙伴记忆在伙伴目录。Desktop Profile 没有 `runtime-overrides`。
+
+协调层只管伙伴会话。普通项目会话的队列是官方的，与补丁版相比少了：一轮失败后排队的输入自动续跑、Host 正常退出或卸载时保留未开始的排队输入、停止与重启后暂停并由「继续队列」放行、排队项带图片编辑、图片路由准入（`imageInputAdapter`，仓库里没有提供者）。前两项没有公开替代，仓库保留一份默认不应用的补丁 `patches/dsh-agent-loop-queue.json`，是否应用是用户切换日常 Profile 时的可选项（D-091、KB-230，`docs/Knowledge/development/architecture.md`「零补丁运行」）；其余随界面补丁删除，没有保留（D-092）。
+
+- 证据：`scripts/check-partner-queue.mjs`（协调层：失败后续、连续失败暂停、取消与停止、编辑含图片与删除、Host 重启保持暂停）；`scripts/check-desktop-runtime.mjs`（官方 Desktop 运行时、全新临时 Home、无覆盖目录、全部插件启动、Eva 队列在官方 Agent 循环上停止与恢复）；用官方 Desktop 运行时启动 `scripts/preview-partners.mjs` 时，伙伴聊天的全部交互可在浏览器里复现。
+- 未覆盖：官方 Desktop 图形窗口本身在零补丁下的启动只由同一运行时与 Profile 引导间接证明。
+
+### 升级韧性（重构第 1 期 P7）
+
+- 版本围栏：所有包的 `engines.dsh`、`dsh.engines.dsh` 与 `peerDependencies["@deepseek-ai/dsh"]` 统一为 `>=0.2.1-rc.3`：下界是已验证的 Desktop 0.2.1-rc.3，没有上界（A-129），DSH 升级后插件照常加载，新版本缺少的接口只停用用到它的能力（下一条）。由 `scripts/check-dsh-fence.mjs` 检查；`upgrade-gate.mjs <App> --simulate-version 0.3.0` 用应用自己的兼容规则按指定版本号判断围栏。
+- 缺接口只停用伙伴引擎：DSH 缺少伙伴引擎用到的接口时，Assistant 照常激活，伙伴聊天显示「DSH 引擎不可用」，聊天记录与设置可读，其他插件不受影响（`scripts/check-partner-degraded.mjs`、`scripts/check-desktop-degraded.mjs`）。
+- 升级门禁：`ELECTRON_RUN_AS_NODE=1 "<App>/Contents/MacOS/DeepSeek Harness" scripts/upgrade-gate.mjs <App.app>` 在临时 Home 上对该应用内置的 DSH 跑接口契约、真实打开、重启恢复、伙伴切换模型（`check-desktop-model-switch.mjs`）与图片缩小（`check-desktop-image-fit.mjs`）测试，输出通过或不通过。平时的 `npm run check` 跑在 Web 0.1.5 上，只有 Desktop 才有的行为要放进门禁才能被验到（KB-252）。
+- 自动更新：官方 Desktop 不能关闭更新检查，但不会自动安装。依据是 0.2.1-rc.3 的 `app.asar/lib/main.js`：`autoUpdater.autoDownload = false`、`autoInstallOnAppQuit = false`，按 `DSH_DESKTOP_UPDATE_CHECK_INTERVAL_MS`（默认 10 分钟）检查，新版本只弹「Install and Restart / Later」由人确认；另有服务端的强制更新策略（「Update to continue」），命中时不更新就不能继续用，设置里没有关闭开关。因此每次点「安装并重启」前先跑升级门禁（[切换手册](partners-switch.md)第 4 步）。
+
+### Codex 引擎（重构第 2 期）
+
+伙伴除了 DSH，还能用本机用户自己装好并登录的官方 Codex（app-server）作执行引擎，复用用户自己的账号与额度（[伙伴系统规划](partners-plan.md) §5.2）。用法照搬 Cindy 的 Codex 适配（Apache-2.0，Copyright 2026 XD Inc.，移植文件见 `NOTICE`），代码在 `core/codex/`。
+
+- **识别**（`core/codex/discovery.js`）：依次找 `PATH`、`/Applications/ChatGPT.app` 与 `/Applications/Codex.app` 里的 `codex`。伙伴运行时启动时找一次，之后每次读模型列表时没找到就再找，装好后不用重启。找到只是接入引擎，不起进程；app-server 在第一次用到（读模型列表、伙伴开对话）时启动，所有伙伴共用一个进程，Host 卸载时随引擎关闭。登录状态只经 app-server 的 `account/read` 判断，仓库代码不读 `~/.codex/` 下的任何文件。检查与预览用伙伴运行时的 `codex` 配置（`searchPath`、`appLocations`、`env`）指向假 app-server 或「没有 Codex」，绝不碰用户自己的 Codex（`scripts/partner-host.mjs` 的 `NO_CODEX`，`scripts/preview-partners.mjs --codex ready|signed-out|missing`）。
+- **引擎**（`core/codex/engine.js`）：一位伙伴的主任务对应一条 Codex 线程。身份（SOUL、`USER.md`、`MEMORY.md` 索引）作 `developerInstructions`，之后变了在下一轮开头以带标记的开发者消息补送；Codex 压缩时按线程设置重建开发者上下文，补送过的会被压掉，所以压缩后若身份已不同于线程设置，下一轮再补送一次（KB-254）；每轮输入开头带当前时间；审批策略照 Cindy（按需审批，沙箱限伙伴 `workspace/`），审批与提问用第一期已有的卡片；伙伴自己的工具以进程内 MCP 服务 `hieva_partner` 挂进线程（`core/codex/partner-mcp.js`）；伙伴技能写进线程的 `skills.config`，列技能时一律让 Codex 重新扫描技能目录，Codex 运行中新装的技能也看得到。事件经移植的翻译层写成与 DSH 同一套时间线行。
+- **模型选择器**：模型面板列出所有引擎的来源，Codex 的模型来自 `model/list`。Codex 没装或没登录时，「全部」里 Codex 一组只有一行说明（「未安装」「未登录」及怎么办），不能选，其余来源照常可用。怎么办由引擎按找到的位置给出（目录失败项的 `action`）：没装时是安装 ChatGPT 桌面版或 Codex 命令行工具；没登录时按找到的那个程序，ChatGPT 或 Codex 桌面版自带的写「在 ChatGPT 桌面版里登录，或在终端运行 `<完整路径> login`」，其他位置写「在终端运行 `<完整路径> login`」。桌面版自带的 `codex` 不在终端的 `PATH` 上，所以命令一律写完整路径（含空格等字符的路径加引号）。
+- **引擎页**（伙伴设置首页最后一组「引擎」，标「所有伙伴共用」；模型面板里 Codex 的说明行点开也到这里）：对标 Cindy 的模型供应商，只留插件自己管的部分。DSH 一张卡只写模型来源和 API Key 在 DSH 的设置里管理，附来源数与模型数；宿主没有给插件打开某个设置分区的接口，所以不放跳转按钮。Codex 一张卡用一条来源链说明连接从哪来：这台电脑上的 Codex 登录（账号与套餐，经 `account/read`）→ Codex 程序（桌面版自带还是命令行工具，完整路径）→ 在用的伙伴；断的那一环标出来。状态有已连接、要重新登录（桌面版自带的给「打开 ChatGPT」，经 `open` 打开所在的 `.app`；都给「复制登录命令」，命令写完整路径）、已断开、未安装（给下载链接，装好后「重新查找」不用重启）、没有响应。「断开」先确认，写明在用 Codex 的伙伴要先换模型；断开把 Codex 引擎从协调器摘下并停掉 app-server，记在插件数据目录的 `codex-connection.json`，重启和自动查找都不会重新接上，Codex 自己的登录与历史不动（Cindy `provider-settings.md` 的本机 Codex 规则）。断开期间模型面板里 Codex 一组只有「已断开」一行，选 Codex 的模型和在 Codex 上的伙伴发消息都被拒绝，理由是「Codex 已断开。在伙伴设置的「引擎」里恢复后再用」；「恢复使用」清掉标记并重新查找。卡片里还有一个开关「沿用我的 Codex 配置」，默认关：伙伴线程不带用户自己 Codex 里的 hooks、插件、connectors、Codex 记忆和 MCP 服务（`CODEX_ISOLATED_THREAD_CONFIG` 加上经 `config/read` 读到的每个 MCP 名逐个停用，伙伴自己的 `hieva_partner` 保留；只取 MCP 的名字），用户全局的 `~/.codex/AGENTS.md` 在线程级关不掉；打开后伙伴线程带上这些。选择与「断开」一起记在 `codex-connection.json`，改了以后打开着的线程在下一轮前重新载入（KB-251）。端点：`partners/engines`、`partners/engines/codex/disconnect`、`partners/engines/codex/restore`、`partners/engines/codex/open-app`、`partners/engines/codex/own-config`（`enabled`），都不带伙伴。
+- **手动切换**：选另一个引擎的模型前先确认（新开会话、只带交接），确认框照 Cindy 带「下次不再提醒」，勾选并确认后这个浏览器之后不再问（存在 `localStorage` 的 `dsh-assistant.confirm-skip:engine-switch`，删掉即恢复询问）；已挂着的切换不算问过，再选另一个非当前引擎的模型仍会问。确认后只记下意图：伙伴资料里的主路由换成新引擎的，会话仍在原引擎上，输入框上方出现登记提示「已登记切换：发出下一条消息时换到 Codex，由 GPT-5.5 Mini 回答」，照 Cindy 4 秒后淡出（D-207），只在用户确认的那一刻出现；挂着期间工具栏的型号名改用强调色，模型面板顶部写「选回 DSH 的模型，就取消换到 Codex。」反复改选不花任何代价：选回会话正在跑的引擎的模型即取消（Cindy 的同引擎 no-op），以会话自己的路由为底只换模型，工作方式和原生会话都不动，也不弹确认。挂着切换时，伙伴设置里的工作方式与辅助模型都按下一条消息要去的引擎显示和修改，与模型选择器同一个口径：这时改的工作方式是这次切换的一部分，不重建、不弹确认，切过去时按它开会话。下一条消息发出时才切换：关掉旧的原生会话（旧句柄以 `history` 关联保留），在新引擎上新开一个，时间线插入 `agent_switch` 行（「已从 DSH 换到 Codex，之后由 GPT-5.5 Mini 回答」，模型名用选型号时的显示名，Host 重启后才切换时按新引擎的目录取，存在行的 `content.modelName`；可展开看交接全文），交接只放在这条消息之前发给新引擎，用户看到的仍是原话。换到 DSH 时用默认工作方式，挂着期间在设置里改过的除外。切换失败（如 Codex 起不来）时这条消息留在队首、队列暂停并写一行「没能换到 Codex」，继续时再试；原引擎已不可用而用户选了另一个引擎时，打开会话即切换。切回原引擎同样新开会话、带全量交接（停泊与切回推后）。
+- **压缩与文件**：`/compact` 在 Codex 上走 Codex 自带的线程压缩（`thread/compact/start`，作为 Codex 自己的一轮运行，可以停止），线程不换，时间线只记「已压缩上下文」；Cindy 没有给 Codex 做手动压缩入口，自动压缩照常由 Codex 负责。消息里的文件逐字节写进伙伴 `workspace/attachments/<内容哈希前 16 位>/<文件名>`，这一轮按 Cindy 的写法列出文件名与路径、再接用户的话，由 Codex 用工具读；那个位置被换成链接时拒绝发送。图片以 data URL 发送：超过 500 KB 的静态图先由 Host 交给 DSH 附件存储缩到长边 1568 像素（Cindy 的阈值），GIF 原样发，时间线保留原图。
+- **生图**：伙伴线程的配置带 `features.image_generation: true`（`CODEX_THREAD_FEATURES`），用户在自己的 `~/.codex/config.toml` 里关掉生图也不影响伙伴。Codex 的 `imageGeneration` 条目译成 `image_generation` 工具调用：结果优先取条目里内联的图片字节，没有时读它的 `savedPath` 文件；协调器（`engineContent`）按文件签名识别类型后存进伙伴自己的 `attachments/`，时间线行只留引用，聊天里这张图放在工作过程条外、折叠时也看得到。额度用尽、生成失败或字节不是图片时写进结果文字，不中断这一轮。`self_profile_update` 的 `latest-image` 取对话里最近的一张图，包括伙伴自己生成的。
+- **Eva**：默认仍在 DSH 上。Eva 换到 Codex 后，工作台、健身饮食、资讯的工具和技能照常可用（经 MCP 与线程的 `skills.config`）；语音委托经 `assistantVoice` 走伙伴协调层，同样可用；仍要经 `assistantMain.resolveExisting()` 拿 DSH Agent 的功能（插件维护执行器 `plugin_maintenance`）提示「换回 DSH 的模型后再试」，`modelRoute()` 回落到 DSH 的默认模型。
+- 本期不做：候选链自动切换、停泊与切回、任务模型、权限档、Codex 子 Agent（2026-11-17 用户决定暂不做，见[伙伴规划](partners-plan.md)第 11 节）。
+
+回归检查（全部用 `scripts/codex-app-server-stub.mjs` 假 app-server）：`check-partner-codex-client.mjs`（查找、初始化、账号与模型目录、进程生命周期）、`check-partner-codex-engine.mjs`（轮次、翻译、审批提问、身份、技能、孤儿轮次、进程退出、辅助模型）、`check-partner-codex-mcp.mjs`（伙伴工具挂载与隔离）、`check-partner-codex-switch.mjs`（压缩、文件、按位置给出的登录方式；真实 Web Host 上的识别、非默认工作方式下改选再选回不重建、挂着切换时设置的口径、DSH 与 Codex 互相切换及切换行的模型名、切换失败与继续、Eva 契约）。
+
+#### 真实 Codex 冒烟清单（人在最终验收时做，最多 3 轮对话）
+
+前提：本机已装官方 Codex 并登录。在终端运行 `/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex login status`（`which codex` 有输出时也可以直接运行 `codex login status`），显示已登录；没登录就在 ChatGPT 桌面版里登录，或把同一条命令末尾的 ` status` 去掉运行一次。用新建的测试伙伴，结束后在伙伴设置里删除它。
+
+1. **第 1 轮 · 在 Codex 上正常回复、工作过程可见**：新建伙伴「hx-冒烟」，在输入框工具栏「模型」里选 Codex 下的一个模型，弹出「换到 Codex？」，不勾「下次不再提醒」，点「切换」（还没说过话，不会出现分隔行）。发：「用一条命令看一下当前目录有什么，然后用一句话告诉我。」预期：得到一句中文回复，回复上方有折叠的「工作过程」，展开能看到命令和输出。看目录是沙箱里的只读命令，按需审批（`on-request`）不会为它弹审批卡片；要看审批卡片，就让它在伙伴工作目录以外写文件。
+2. **第 2 轮 · 记忆**：发：「记住：我最喜欢的茶是乌龙茶，记到你的记忆里。」预期：回复说已记下（伙伴记忆写入不弹审批）；打开伙伴设置的「记忆」，看到一条关于乌龙茶的记忆。
+3. **第 3 轮 · 从 Codex 切到 DSH**：在「模型」里选 DeepSeek 的一个模型，弹出「换到 DSH？」，点「切换」；输入框上方出现「已登记切换：发出下一条消息时换到 DSH，由 该模型 回答」，几秒后淡出。发：「我最喜欢什么茶？刚才你在哪个目录看过文件？」预期：时间线先出现「已从 Codex 换到 DSH，之后由 该模型 回答」分隔行，点「查看交接」能看到前两轮的原话；DSH 的回复答出乌龙茶并接上前文。
+可选（会用一点额度）：第 2 轮之后、第 3 轮之前输入 `/compact` 回车。预期：输入框显示运行中，随后时间线出现「已压缩上下文，较早的对话由摘要代替」，之后照常对话。
+
+4. **不用对话 · 没有 Codex 时**：退出 HiEva，把 `/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex`（以及 `which codex` 找到的那个）临时改名，再打开 HiEva。预期：正常启动，Eva 和 DSH 伙伴照常对话；「模型」列表里 Codex 一组显示「未安装」和安装说明，选不了。验完把文件名改回来。
+
+### 语音委托（assistantVoice）
+
+语音（Call 的 MOSS-Live 线路）以 Eva 的身份说话，并通过 Eva 工作：闲聊由语音模型自己回答，要用工具、上下文或记忆的事交给 Eva。Assistant 提供的 `assistantVoice`（`core/engine/voice-port.js`）是 Call 与伙伴系统之间唯一的接口，Call 不读伙伴库或 DSH Agent：
+
+- **身份与近期对话**：`identity()` 返回 Eva 的名字、SOUL 与 USER.md；`recentConversation()` 返回她主任务最近 20 行里用户与 Eva 的文字。Call 每次建立语音连接时把后者作为只读的 `voice.history` 模块放进 MOSS 的 `session.instructions`（最新的行优先，最多 6000 字，单行超过 500 字截断，只占用户资料与补充提示词剩下的额度）。
+- **通话记录**：`recordCall({ id, lines })` 把一段通话（用户和语音模型各说了什么，含被打断时已说出的部分）写进 Eva 的时间线，是一行 `notice`（`content.kind: 'voice-call'`，`core/engine/voice-call.js`），聊天里显示为可展开的「语音通话 · N 句」。Call 在每次交任务之前和每次对话结束时各写一段，`id` 是这段第一句的字幕 ID，重复写不生效；没写成的留到下一段一起写；一句话写进时间线后就是定稿，之后才到的打断修订不再记。Eva 上一条输入之后的通话记录，会以「（你在语音通话里和用户说过这些，是你自己说的话，供参考；每段开头是通话的时间）」开头放在她下一条输入（打字的、插话的或语音交来的）之前：只取最新 20 段里放得进 6000 字的最新几句，单句超过 1000 字截断，每段标上通话时间；交接（重建上下文、换引擎）里一段通话算单独一轮。
+- **委托**：`delegate({ id, objective, signal })` 把 MOSS 交来的一件事变成 Eva 的一条输入（`clientId` 为 `voice:<委托 ID>`，`content.voice` 为 `true`），同一委托不重复执行（Host 重启后再交，已处理过的直接拒绝）。任务一律排队：Eva 正在工作时，新任务等她这一轮做完再作为新的一轮发出，不引导进正在跑的一轮，所以每件事都有自己的结论；DSH 与 Codex 引擎都可用。时间线显示 MOSS 改写过的任务原文，模型收到的是「（用户在语音通话里交给你的事，你的结论会由语音说给用户听）」加任务。它和打字一样是用户本人的输入，产品工具的写入授权相同。
+- **取消**：以 `cancel` 中止时，还在排队的任务从队列撤回，正在跑的那一轮被停止（`interrupt(partnerId, { holdQueue: false })`），排在它后面的输入照常发出；聊天里的停止按钮和暂停伙伴才会挂起队列。任务还在送往 Eva 的途中（引擎正在启动）就被取消，同样生效。
+- **聊天挂载**：Assistant 的 Web Client 另外提供 `assistantEvaChat`（`{ version: 1, subscribe, getSnapshot }`，`getSnapshot()` 返回一个 React 组件，伙伴界面没在运行时为 `null`）。它就是 Eva 的伙伴聊天本身，带自己的存储、令牌层和浮层容器；Call 的沉浸界面把它挂进聊天面板，不读取会话、不自己渲染消息或发送输入，所以面板里和伙伴面板里是同一段对话，语音通话记录也在其中。Call 不引用 Assistant 的代码。
+- **结果**：一轮结束时按时间线核对这一轮收下了哪些语音输入（KB-255）。正常结束时最后一条回复就是结果，超过 2000 字时取能放下的最后几段；完整念出还是改写成简短口语，由 MOSS 按人设规则自己判断。出错、被停止或没有文字回复时委托失败，MOSS 会把原因说出来。
+- **取消、超时与结束**：用户叫停时 MOSS 调用 Call 的 `cancel_task` 控制工具，委托以 `cancel` 中止：还在排队就撤回，已在执行就停止 Eva 这一轮（队列随之暂停，与聊天里点停止相同）。一件事 45 秒还没结果，语音先说一句还在处理；10 分钟还没结果（服务给了时限则提前 3 秒），就告诉用户结果会留在聊天里并以 `timeout` 中止。超时和通话结束都只是不再等：Eva 照常做完，回复留在聊天里，下次通话的近期对话里能看到，但语音不主动提。
+- 不做：与语音委托无关的后台结果不经语音播报（MOSS 协议没有主动开口的入口，见 [MOSS 方案](dsh-call-moss-plan.md)第 6 节）。
+
+回归：`scripts/check-voice-port.mjs` 在真实的伙伴库与协调器上用脚本引擎覆盖身份与近期对话、通话记录的去重与带入下一条输入、任务作为输入、按这一轮的回复结算、第二件事排队并各自结算、排在打字的一轮后面、交接里的通话、取消撤回与停止、通话结束不打断 Eva、失败与停止与无回复、重复委托与 2000 字截断；`scripts/check-call-moss.mjs` 覆盖 Call 一侧的通话记录写入时机与重试、`cancel_task`、中途进度与超时收尾、近期对话模块。
+
+## 4. Preset 与隔离
+
+退役 Main 的预设在首次安装时由 Host 通过官方 `agentPresets.copy('standard', 'assistant')`（Web）或 `agentPresets.register`（Desktop）创建，persona 行换成 `@dsh-plugins/dsh-assistant/agent`；已存在且由本插件管理的直接复用，同名的外部预设拒绝覆盖。它只为旧 Session 可读而存在，见上一节。
+
+伙伴的工作方式是普通预设（默认 `standard`），身份、记忆与 Eva 的主任务规则由 DSH 引擎在每个伙伴会话自己的作用域里注册（`deployment:persona-prefix`、`assistant:partner-memory`、`assistant:task-rules`），全局与项目记忆从伙伴的模型输入里过滤掉。
+
+## 5. Web 体验
+
+当前验证的 `sidebar.workspaces` 是 single slot，内部只开放目录选择子槽，没有可追加的 section 或项目菜单槽。插件读取当前获胜 entry，以组合容器 shadow 该 slot，并且只实例化一次原 Workspace Browser；原 entry 的 `store`、`inject`、`locale` 和目录选择子槽能力全部透传。组合层按 `role="tree"` / `role="treeitem"` 语义结构移动真实官方项目 group，不读取构建哈希类名，也不复制搜索、选中、折叠、重命名或拖拽实现。项目菜单通过稳定组合组件定位真实 ProjectRow 的官方 `Menu` element，只扩展其 `items` 与 `onSelect`；portal、定位、键盘、悬停关闭、Rename 和 Delete 仍由原官方组件负责。
+
+- **新对话的上下文行**：插件以 priority -10 占 `conversation.hero.agentPreset`（single、可能没有会话，props 为空），在官方工作区按钮后面放 Agent 预设胶囊和分支胶囊，样子见 [DESIGN §6.2](../../DESIGN.md#62-输入)。会话所在工作区与官方查法相同：`workspaces.list` 快照里 `sessionIds` 含当前会话的那一项。分支由 Host 端点 `git/branches`（`{ path }` → 非仓库时 `{ repository: false }`，否则当前分支、游离时的提交和本地分支，当前分支在前）与 `git/switch`（`{ path, branch }`，只切本地已有分支，用 `git switch`，不会丢弃未提交的改动；失败带人话原因）提供，实现在 `dsh/git-branch.js`；路径变化、窗口重新获得焦点或重新可见时重读。
+- 依次为「新对话」、面板与产品行与「更多」、「伙伴」分组、「置顶项目」与官方工作区，样式见 [DESIGN §7.1](../../DESIGN.md#71-左侧主导航)。官方的「新会话」按钮由 `sidebar.session.action` 最外层的空组件让位，它挂载时把 `uiWorkspace.startSession` 交给「新对话」行；官方面板列表用锚点选择器隐藏，面板条目从 `sidebar.panellist` 读出后与产品合成一张列表，点开调用 `layout.selectPanel`（[KB-267](../Knowledge/development/knowledge-base.md#kb-267接管侧栏顶部的新会话和全局面板列表不改官方包)）。
+- 产品行打开的应用在 HiEva 面板里叠在 Eva 的聊天之上（见「Eva 与插件契约」）；「更多」菜单和「自定义导航」用 Radix DropdownMenu、Checkbox，拖动排序用 motion 的 `Reorder`。
+- 伙伴分组展开为伙伴列表（见「伙伴聊天」）；折叠为一行头像，放不下时以 `+N` 展开。
+- 侧栏收起为窄栏时依次是「新对话」、放在外面的面板与产品图标、「更多」、Eva 头像；仅图标的入口使用官方 Tooltip。
+- 产品与伙伴超出窗口高度时，整个区域连同官方工作区一起滚动，工作区保有最小高度。
+- 置顶只保存 Workspace ID，不保存 Session ID。置顶区域展示的就是原 Workspace Browser 项目节点，因此会话可见性、文件夹激活色、悬停操作、选中效果与官方行为完全一致。
+- 普通项目的“…”菜单显示「置顶」，置顶项目的同一菜单显示「取消置顶」；操作只更新原有置顶状态并在同一官方树内移动项目。
+- 点击置顶项目仍由官方项目行折叠或展开全部可见会话；置顶和其余项目共享一棵官方滚动树。
+- 官方 Workspace Browser 的会话列表隐藏全部伙伴的引擎会话与退役 Main 的 Session（`partners/list` 的 `engineSessionIds`）；普通项目会话继续由官方树管理。伙伴系统之前预设伙伴的会话不在伙伴库里，切换前会作为未分组会话出现在官方树中，切换后只在备份里。
+- 普通项目新会话的 single preset seat 由插件用更低 priority 接管，只过滤内部 `assistant` Preset；切换仍调用官方 `agentPresets.list/select` API。
+
+## 6. 实现证据与演进边界
+
+### 验收状态
+
+- 已验收（第一期各阶段验收评审通过，均在隔离副本与模型桩上）：伙伴数据层、伙伴运行时、伙伴聊天（流式、排队、停止与继续、审批、提问、引用、带图编辑）、伙伴设置、Eva 与插件契约、零补丁运行、版本围栏、缺接口降级、升级门禁、切换与回退手册演练。
+- 第二期（Codex 引擎）各阶段在假 app-server 上验收：识别与登录状态、引擎与翻译、伙伴工具经 MCP、模型选择器与手动切换、Codex 下的压缩与文件。
+- 真实环境（2026-11-14，Desktop 0.2.2-rc.1，真实 Codex 与 DeepSeek）：按「真实 Codex 冒烟清单」的对话、记忆、压缩与互相切换；引擎页的断开与恢复；Codex 生图；伙伴用 `self_profile` 读出模型、技能与项目，并用各自引擎的看图工具打开自己的头像文件；`self_profile_update` 改资料、头像、同引擎型号、技能与项目，越权请求（换引擎、工作方式、记忆开关、删除自己、改别的伙伴）被拒；Eva 在 Codex 上读写工作台、读健身饮食与资讯，其他伙伴拿不到产品工具。这一轮发现的 DSH 换型号报错与大图不能当头像已修（KB-252、KB-253），修复由检查与升级门禁覆盖，尚未在真实环境复测。
+- 未验收：Codex 线程打开后才登记的产品工具在真实 Codex 上下一轮出现（假 app-server 覆盖）；官方 Desktop 图形窗口本身的打开与更新提示（由同一应用的 Electron 运行时引导同一 Profile 间接证明）；Call 与伙伴的联动（A-123，第一期不含；改由 [MOSS 重构方案](dsh-call-moss-plan.md)的委托口接入）；Windows。
+
+现有检查覆盖包与 Hub 元数据、退役预设的登记与所有权、伙伴数据层、引擎与聊天、设置、旧数据备份与全新 Eva、跨插件契约、产品页与伴随小窗、导航与生命周期清理；各检查脚本见上文对应小节。退役 Main 的状态机、`/new` 与「历史会话」随 P5 第 2 次开发删除，相关历史验证记录在[知识库](../Knowledge/development/knowledge-base.md)。
+
+跨项目委派、历史搜索等能力需在明确需求下独立设计，不作为既定开发排期。若提供跨项目执行，目标 Workspace Session 保留自己的 cwd、Preset 和审批权威；Assistant 不因主会话身份直接取得其他项目的执行权。Voice、EVA、Remote 的当前能力和验收范围分别维护在各自文档。
+
+## 7. 对抗审计清单
+
+- 退役 Main 的任何旧 Session 都不能开始新的一轮；同名外部 `assistant` 预设拒绝覆盖；退役状态文件损坏时不藏也不报错。
+- 没有入口通向退役 Main 或 Eva 的引擎 Session：产品页与小窗都落在 Eva 的伙伴聊天；普通项目 Session 不收到伙伴身份与 Eva 的规则，也看不到 `assistant` 模式。
+- 禁用、启用、刷新不会叠加 slot、listener、style 或注册项。
+- HiEva 只列伙伴库中未隐藏的伙伴，没有条目来自预设列表；点伙伴只切换面板，不选中、不打开 DSH 会话；刷新与 Host 重启后聊天显示的行数与顺序与 `messages` 表一致；项目可从官方“…”菜单置顶或取消置顶，刷新后状态正确，取消置顶不影响 Workspace 或任何 Session；置顶项目就是官方 Workspace group，折叠、展开与会话打开只有一份一致状态。
+- Hub 保存规则时保留未知配置，配置文件权限保持 `0600`。
+- 导航文件内容损坏或为旧结构时，验证折叠可用且文件被覆盖为现行格式；写入失败时，验证乐观状态回滚，以及之后的成功写入能清除对应错误提示；连续切换时旧写入失败不得覆盖仍在途的新写入。
+- 主题插件启用与停用时，分别测量浅色、深色外观和各强调色下普通行与选中行的文字对比度；官方浅色 `label-tertiary` 不足 4.5:1，可读文字不使用它，详见 KB-158。
+- Loader 无 failed/pending entry；页面无 console error、unhandled rejection 或重复 single-slot 注册。
+
+## 9. 审计节奏
+
+每完成 Host、Client、运行验证三个边界之一，主 Agent进行一次偏移审计：删除未被当前范围使用的状态、配置和兼容层；核对数据流与上述不可变量；让测试 Agent从并发、失败、恢复、禁用和隔离方向主动证伪。任务完成前执行 `dsh-plugin-development` 学习审计，只把新验证且无法直接从代码读出的规律写入知识库。

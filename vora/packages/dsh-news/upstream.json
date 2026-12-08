@@ -1,0 +1,306 @@
+{
+  "repository": "https://github.com/KKKKhazix/AIHOT",
+  "commit": "44578fa11da55f2e863900752653e0c221f6cf70",
+  "files": [
+    {
+      "source": "packages/backend/src/lib/text.ts",
+      "destination": "dsh/lib/text.js",
+      "sha256": "e012a381f747ca210c438fd2141d3ea8e5c6f06724827caab0b6eba875a85ef0"
+    },
+    {
+      "source": "packages/backend/src/lib/url.ts",
+      "destination": "dsh/lib/url.js",
+      "sha256": "97d7faaffa2ffd4a858d63c9112fb8fed3160a449ee128562b1d2f26e17dfe4e"
+    },
+    {
+      "source": "packages/backend/src/sources/types.ts",
+      "destination": "dsh/sources/types.js",
+      "sha256": "0d1aed284681aafd5466a05de52d69cb28797abdbd28f9ef16fe0e0fafcb9237"
+    },
+    {
+      "source": "packages/backend/src/sources/config-keys.ts",
+      "destination": "dsh/sources/config-keys.js",
+      "sha256": "dcf89b3511dedb0f455b8992c022cc98355bd0eb13cd4a44b6bccec816fe149d"
+    },
+    {
+      "source": "packages/backend/src/sources/rss.ts",
+      "destination": "dsh/sources/rss.js",
+      "sha256": "895f9ce693a34ca3133d27d41759081b804f21828424a35eaca1793027446700"
+    },
+    {
+      "source": "packages/backend/src/sources/web-list.ts",
+      "destination": "dsh/sources/web-list.js",
+      "sha256": "9ab658f813d9592075a08f11bd6f7096970c6cef56ec5ad205c733b3d7667e7a"
+    },
+    {
+      "source": "packages/backend/src/sources/json-list.ts",
+      "destination": "dsh/sources/json-list.js",
+      "sha256": "6d4394653e7fc1567630562f6429f39fc22a343f027adb10bbddb190a6c56326"
+    },
+    {
+      "source": "packages/backend/src/sources/x.ts",
+      "destination": "dsh/sources/x.js",
+      "sha256": "2ee111e93de4eaf57193298c4b1cf3db15d92cb3ddf6c5dd8d53be7d6991bbf2"
+    },
+    {
+      "source": "packages/backend/src/content/sanitize.ts",
+      "destination": "dsh/content/sanitize.js",
+      "sha256": "23deabdb8cc4ce50658cf1161ff7fd9a6f3be364d16b0662c5da57427148965e"
+    },
+    {
+      "source": "packages/backend/src/providers/socialdata.ts",
+      "destination": "dsh/providers/socialdata.js",
+      "sha256": "fb5b527b2d6e7c205b33b0175c033faabc99855a5d19082525890c50b557299b"
+    },
+    {
+      "source": "packages/backend/src/providers/dajiala.ts",
+      "destination": "dsh/providers/dajiala.js",
+      "sha256": "9750c390862ea1e1ffef777db225fd3de01241c975cb8b655f4206467c1738ea"
+    },
+    {
+      "source": "packages/backend/src/providers/jina.ts",
+      "destination": "dsh/providers/jina.js",
+      "sha256": "f0119f13dc35e2a91bfb22a285eaa74252c4fffe39f435976b12a18cec8527ed"
+    },
+    {
+      "source": "packages/backend/src/editorial/vocabulary.ts",
+      "destination": "dsh/editorial/vocabulary.js",
+      "sha256": "58d4cc58e1dce3b74e43188472b9834b9e64c6aaf10659acf4d4d2e27fe5ca94"
+    },
+    {
+      "source": "packages/backend/src/lib/ids.ts",
+      "destination": "dsh/lib/ids.js",
+      "sha256": "e14fbf18a75cf5744761722d65f0b50a13e14cc6d17c693404c618b77be5d779"
+    },
+    {
+      "source": "industry/taxonomy.ts",
+      "destination": "industry/taxonomy.js",
+      "sha256": "b452537054e6ab7877781b80bc15d38b7a7a809cead4bdcc9d149cec7a20ae18"
+    },
+    {
+      "source": "industry/selection.ts",
+      "destination": "industry/selection.js",
+      "sha256": "770195fcae042d4d64d765e9f3921055a85779509bd31dceb66ab853428fcc9b"
+    },
+    {
+      "source": "packages/contracts/src/time.ts",
+      "destination": "contracts/time.js",
+      "sha256": "a88c799b3bc2d6c75e865476e3f91fca6636e8fcf12169fd5bf166e630b2ed6e"
+    },
+    {
+      "source": "packages/contracts/src/taxonomy.ts",
+      "destination": "contracts/taxonomy.js",
+      "sha256": "efbd68250686ee29db5ce8c50e61a53fc83d11157f73b9123264b5c02087c60a"
+    },
+    {
+      "source": "packages/backend/src/content/materials.ts",
+      "destination": "dsh/content/timeline.js",
+      "sha256": "84c029ce0c995060c18ce7f7a1b52ea1eb7f0201d602775c2039a393331c72ec"
+    },
+    {
+      "source": "packages/backend/src/content/extract.ts",
+      "destination": "dsh/content/extract.js",
+      "sha256": "adbe031d1b8f52f1d309bf7ec2c1c8c1f92b8ca0d55b9c3583bf3ee5a57d9cd4"
+    },
+    {
+      "source": "packages/backend/src/editorial/input.ts",
+      "destination": "dsh/editorial/input.js",
+      "sha256": "66bc6f2de7555f623d7e5cb24846f7edd9d37db3b8c4a9863848cf1789e90dda"
+    },
+    {
+      "source": "packages/backend/src/editorial/writing.ts",
+      "destination": "dsh/editorial/writing.js",
+      "sha256": "aa046c22d968059fce643cf0881bdfa85adda842bb0fcfbc100bd0811c7070a5"
+    },
+    {
+      "source": "packages/backend/src/editorial/analyze.ts",
+      "destination": "dsh/editorial/analyze.js",
+      "sha256": "8a190d94a19e9ffa5aa976c1c0b3c55c11039a683ac2dc8dc9defe2d33eeacc9"
+    },
+    {
+      "source": "packages/backend/src/events/relate.ts",
+      "destination": "dsh/events/relate.js",
+      "sha256": "20947ca5f05b483c154b337ecfe35b5d2f3b73179d49b0627ae8ed55196c5e9e"
+    },
+    {
+      "source": "packages/backend/src/lib/http-fetch.ts",
+      "destination": "dsh/lib/http-fetch.js",
+      "sha256": "1266fcffff058294ea51aef497cf80f85d7b2bf06cca95d1b92eb4f903140219"
+    },
+    {
+      "source": "packages/backend/src/editorial/translate.ts",
+      "destination": "dsh/editorial/translate.js",
+      "sha256": "e8ecb7f8a64376be9d40485163561c15cb14a9d780de9e4ef680724e4c0fb495"
+    },
+    {
+      "source": "packages/backend/src/reports/compose.ts",
+      "destination": "dsh/reports/compose.js",
+      "sha256": "0a73d33b1d1808c1c13371d6c064c58f162d983f487e2b819eca0192405976f2"
+    },
+    {
+      "source": "packages/backend/src/sources/mp.ts",
+      "destination": "dsh/collect.js",
+      "sha256": "f08cd4348b35019d4264c6e7bbad988c48b758b7076e561af8f195dde4fd8c7d"
+    },
+    {
+      "source": "packages/backend/src/events/group.ts",
+      "destination": "dsh/events/group.js",
+      "sha256": "e2992d7445ffec5ff8f291d98b5f9d2ae153bd245cf1c77d1f24fb0f977a379b"
+    },
+    {
+      "source": "industry/sources.json",
+      "destination": "industry/sources.json",
+      "sha256": "e4382bc879979cf0506ac65a4f5e6707db5fa7bc595f37806a1f0b4d874452a7"
+    },
+    {
+      "source": "industry/topics.json",
+      "destination": "industry/topics.json",
+      "sha256": "5c8d7ba4ae7f2c65a8401c4ddc920f44de2a5268fe6a77b1e622eb20463cf22f"
+    },
+    {
+      "source": "industry/prompts/content-understanding.md",
+      "destination": "prompts/rules.json",
+      "sha256": "1258869a380794e925e024c4b9595a18fdfc49c551927fdd106b8040b820c8ef"
+    },
+    {
+      "source": "industry/prompts/group-batch.md",
+      "destination": "prompts/rules.json",
+      "sha256": "13a5e1fc191523888bab1eed0296d06677ca27c6a7e213b87e20875e44b0a8bc"
+    },
+    {
+      "source": "industry/prompts/group-definitions.md",
+      "destination": "prompts/rules.json",
+      "sha256": "b7e5aae668e8773178fea8fd96a9c0701200ed1b706f14c1aa4bd04bc7f74c48"
+    },
+    {
+      "source": "industry/prompts/group-method.md",
+      "destination": "prompts/rules.json",
+      "sha256": "8c51856fbfa4b66f6f26ef36bc38fbb857090d7d7d42528233dc05b0284c0e05"
+    },
+    {
+      "source": "industry/prompts/group-pair.md",
+      "destination": "prompts/rules.json",
+      "sha256": "ef967620b842cb4ee9aaeb4716445dabade536ff7ec42bb0eb61e536f1ea77b3"
+    },
+    {
+      "source": "industry/prompts/group-signal.md",
+      "destination": "prompts/rules.json",
+      "sha256": "e5f3746474e6d18bc292254109b9b3f9fbb42c51384843879f2a6899a67f79c5"
+    },
+    {
+      "source": "industry/prompts/identity-context.md",
+      "destination": "prompts/rules.json",
+      "sha256": "6ac2adecce61231fa8ce50685eacf2871e386983dadb58977f522674f0b0ddc7"
+    },
+    {
+      "source": "industry/prompts/prefilter.md",
+      "destination": "prompts/rules.json",
+      "sha256": "bc27aaf562982f23e1b6fd93a45506073ea10f1552b68e3ea85a1697277ccce0"
+    },
+    {
+      "source": "industry/prompts/report-daily-lead.md",
+      "destination": "prompts/rules.json",
+      "sha256": "77f6576c77a19dbd25d24e1fd9b614b0acc3f3d3c23b51d1d3339854e5b10fed"
+    },
+    {
+      "source": "industry/prompts/report-period.md",
+      "destination": "prompts/rules.json",
+      "sha256": "125f7b603aabc64ea70602e5c4b624a0b915b581f53701a35015b1178c4a6632"
+    },
+    {
+      "source": "industry/prompts/rules-answer-first-summary.md",
+      "destination": "prompts/rules.json",
+      "sha256": "b8a517e60351e5adc453159e9d4e49a08d765c657a9b726044f04601d7f5a923"
+    },
+    {
+      "source": "industry/prompts/rules-anti-hallucination.md",
+      "destination": "prompts/rules.json",
+      "sha256": "37026fd742a233cb932166e173c19588fdbba086709d3ef4a8fd532f2be1cccf"
+    },
+    {
+      "source": "industry/prompts/rules-domain.md",
+      "destination": "prompts/rules.json",
+      "sha256": "d2ae6066259bac3144eb2bea32f0239e15dd23f7e19d1acf281727853277a864"
+    },
+    {
+      "source": "industry/prompts/rules-self-contained-title.md",
+      "destination": "prompts/rules.json",
+      "sha256": "4f1652d77ef64ee6756b6872a4b4405fcb46edc8356c4de3cb577e21208f4f6b"
+    },
+    {
+      "source": "industry/prompts/safety.md",
+      "destination": "prompts/rules.json",
+      "sha256": "3963b20e601f9bdde876ea9a9f2e68b58d6e618e59109791773ff6e1d4e7badd"
+    },
+    {
+      "source": "industry/prompts/selection-score.md",
+      "destination": "prompts/rules.json",
+      "sha256": "11700da358cfa0a07b73deaf872ac7fcf43cf665e47e8a6b40e594fa82447ace"
+    },
+    {
+      "source": "industry/prompts/story-digest.md",
+      "destination": "prompts/rules.json",
+      "sha256": "db6c73aab6f7bdd7fe796b1b832a01fb8a19cf8c8ea76f80ed20a57352eabdc6"
+    },
+    {
+      "source": "industry/prompts/structure.md",
+      "destination": "prompts/rules.json",
+      "sha256": "8040e4b8f8649fcb96225eca9d5f4c09d600358df66ba531c1cabb8c1bfdeaff"
+    },
+    {
+      "source": "industry/prompts/summarize-article-empty.md",
+      "destination": "prompts/rules.json",
+      "sha256": "776095e536b4c8d6305bef073b6c421d4da876b974a2395baf1befb2e7fdd71a"
+    },
+    {
+      "source": "industry/prompts/summarize-article.md",
+      "destination": "prompts/rules.json",
+      "sha256": "da153a6788fb88fe176642857720b629bb6345500c418b4d1222061442dad989"
+    },
+    {
+      "source": "industry/prompts/summarize-long-post-quoted.md",
+      "destination": "prompts/rules.json",
+      "sha256": "4b9d46e6f676d9ac021f29a669144d178398ba8490a07ada2764a5c2b9f46fd0"
+    },
+    {
+      "source": "industry/prompts/summarize-long-post.md",
+      "destination": "prompts/rules.json",
+      "sha256": "4ff01e94427e6437991559364ccac22ad6889a87c8d2991d3e7dc696c8261826"
+    },
+    {
+      "source": "industry/prompts/summarize-short-post-quoted.md",
+      "destination": "prompts/rules.json",
+      "sha256": "13932cd0485af8e8d249ce901d4eced7f61bb1844ba0abaf7976076879d8b992"
+    },
+    {
+      "source": "industry/prompts/summarize-short-post.md",
+      "destination": "prompts/rules.json",
+      "sha256": "b0555ac7545d3053549665ddcf3fd9115b4d359a487f6f44cf089203bce859e2"
+    },
+    {
+      "source": "industry/prompts/translate-body.md",
+      "destination": "prompts/rules.json",
+      "sha256": "36485f1e8373fc5d4e42d3178362eb628ac0427a64907c2f53908c31c582c090"
+    },
+    {
+      "source": "industry/prompts/translate-post.md",
+      "destination": "prompts/rules.json",
+      "sha256": "ebb220eeabad45b548c05b0e94337701af010d0b011434d4ea6ac3e03ffec993"
+    },
+    {
+      "source": "industry/prompts/understand.md",
+      "destination": "prompts/rules.json",
+      "sha256": "39bbbd78478b7b4f9fcd236a31acad74f51e423f4bd91ab5946a9e09430abe50"
+    },
+    {
+      "source": "packages/backend/src/sources/collect.ts",
+      "destination": "dsh/sources/filters.js",
+      "sha256": "f718c943e5ad2b12a0e4ac5b9d563135043dd23dc61eea6f3fb8efcee788995c"
+    }
+  ],
+  "layoutReferences": [
+    "apps/web/app/routes/hot.tsx",
+    "apps/web/app/features/report/ReportPaper.tsx",
+    "docs/assets/shots-light.png"
+  ]
+}

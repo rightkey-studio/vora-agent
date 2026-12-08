@@ -1,0 +1,4 @@
+# Mount the DSH Remote host and browser halves from one self-contained package.
+- insert:
+    - id: dsh-plugins-dsh-remote
+      name: '@dsh-plugins/dsh-remote'

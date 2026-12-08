@@ -1,0 +1,54 @@
+[
+  {
+    "dshVersion": "0.1.5-rc.2",
+    "package": "@deepseek-ai/dsh-agent-loop",
+    "packageVersion": "0.1.5-rc.2",
+    "files": [
+      {
+        "path": "lib/index.js",
+        "beforeSha256": "257eb83c00a05ee068e9f4ba80ca71ab94e3a1275d24b7a0cf5038ff23dd0fd8",
+        "afterSha256": "fddb0039094e001ee667fc86585082aaa42ef6b410d5254facbbb60afde3da3b",
+        "edits": [
+          {
+            "before": "import { Service } from \"@deepseek-ai/cordis\";",
+            "after": "import { setTimeout as queueDelay } from \"node:timers/promises\";\nimport { Service } from \"@deepseek-ai/cordis\";"
+          },
+          {
+            "before": "\tasync kick() {\n\t\ttry {\n\t\t\twhile (await this.turn());\n\t\t} catch (_error) {} finally {\n\t\t\t/* v8 ignore next -- kick owns a running phase until this driver boundary */\n\t\t\tif (this.phase.kind === \"running\") {\n\t\t\t\tconst { turn, wakeRequested } = this.phase;\n\t\t\t\tthis.setPhase({\n\t\t\t\t\tkind: \"idle\",\n\t\t\t\t\tlastTurn: turn\n\t\t\t\t});\n\t\t\t\tif (wakeRequested && this.inbox.hasPending) this.wakeDriver();\n\t\t\t}\n\t\t}\n\t}",
+            "after": "\tasync kick() {\n\t\tlet failures = 0;\n\t\ttry {\n\t\t\twhile (true) try {\n\t\t\t\tif (!await this.turn()) break;\n\t\t\t\tfailures = 0;\n\t\t\t} catch (_error) {\n\t\t\t\tconst phase = this.phase;\n\t\t\t\tconst last = this.session.snapshotEvents().findLast((event) => event.type === \"turn/end\" || event.type === \"turn/start\");\n\t\t\t\tif (phase.kind !== \"running\" || phase.abort.signal.aborted || last?.type !== \"turn/end\" || last.data.reason.kind !== \"error\" || !this.inbox.hasPending || ++failures >= 3) break;\n\t\t\t\tawait queueDelay(1e3 * 2 ** (failures - 1), void 0, { signal: phase.abort.signal });\n\t\t\t\tif (!this.inbox.hasPending) break;\n\t\t\t\tphase.step = 0;\n\t\t\t\tphase.wakeRequested = false;\n\t\t\t}\n\t\t} catch (_error) {} finally {\n\t\t\t/* v8 ignore next -- kick owns a running phase until this driver boundary */\n\t\t\tif (this.phase.kind === \"running\") {\n\t\t\t\tconst { turn, wakeRequested } = this.phase;\n\t\t\t\tthis.setPhase({\n\t\t\t\t\tkind: \"idle\",\n\t\t\t\t\tlastTurn: turn\n\t\t\t\t});\n\t\t\t\tif (wakeRequested && this.inbox.hasPending) this.wakeDriver();\n\t\t\t}\n\t\t}\n\t}"
+          },
+          {
+            "before": "machine.cancel({ kind: \"disposed\" });",
+            "after": "machine.cancel({ kind: \"disposed\" }, { keepInbox: true });"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "dshVersion": "0.2.1-rc.3",
+    "package": "@deepseek-ai/dsh-agent-loop",
+    "packageVersion": "0.2.1-rc.3",
+    "files": [
+      {
+        "path": "lib/index.js",
+        "beforeSha256": "cf57e3ecd487ac5c2553455aaa5cef2c6fb41e6bd61be5aa455675d1d7193033",
+        "afterSha256": "607c38921e52c37f2b43a48c906e895f0efb59087bd77cc1cf3ebc41c6e76ce6",
+        "edits": [
+          {
+            "before": "import { Service } from \"@deepseek-ai/cordis\";",
+            "after": "import { setTimeout as queueDelay } from \"node:timers/promises\";\nimport { Service } from \"@deepseek-ai/cordis\";"
+          },
+          {
+            "before": "\tasync kick() {\n\t\ttry {\n\t\t\twhile (await this.turn());\n\t\t} catch (_error) {} finally {\n\t\t\t/* v8 ignore next -- kick owns a running phase until this driver boundary */\n\t\t\tif (this.phase.kind === \"running\") {\n\t\t\t\tconst { turn, wakeRequested } = this.phase;\n\t\t\t\tthis.setPhase({\n\t\t\t\t\tkind: \"idle\",\n\t\t\t\t\tlastTurn: turn\n\t\t\t\t});\n\t\t\t\tif (wakeRequested && this.inbox.hasPending) this.wakeDriver();\n\t\t\t}\n\t\t}\n\t}",
+            "after": "\tasync kick() {\n\t\tlet failures = 0;\n\t\ttry {\n\t\t\twhile (true) try {\n\t\t\t\tif (!await this.turn()) break;\n\t\t\t\tfailures = 0;\n\t\t\t} catch (_error) {\n\t\t\t\tconst phase = this.phase;\n\t\t\t\tconst last = this.session.snapshotEvents().findLast((event) => event.type === \"turn/end\" || event.type === \"turn/start\");\n\t\t\t\tif (phase.kind !== \"running\" || phase.abort.signal.aborted || last?.type !== \"turn/end\" || last.data.reason.kind !== \"error\" || !this.inbox.hasPending || ++failures >= 3) break;\n\t\t\t\tawait queueDelay(1e3 * 2 ** (failures - 1), void 0, { signal: phase.abort.signal });\n\t\t\t\tif (!this.inbox.hasPending) break;\n\t\t\t\tphase.step = 0;\n\t\t\t\tphase.wakeRequested = false;\n\t\t\t}\n\t\t} catch (_error) {} finally {\n\t\t\t/* v8 ignore next -- kick owns a running phase until this driver boundary */\n\t\t\tif (this.phase.kind === \"running\") {\n\t\t\t\tconst { turn, wakeRequested } = this.phase;\n\t\t\t\tthis.setPhase({\n\t\t\t\t\tkind: \"idle\",\n\t\t\t\t\tlastTurn: turn\n\t\t\t\t});\n\t\t\t\tif (wakeRequested && this.inbox.hasPending) this.wakeDriver();\n\t\t\t}\n\t\t}\n\t}"
+          },
+          {
+            "before": "machine.cancel({ kind: \"disposed\" });",
+            "after": "machine.cancel({ kind: \"disposed\" }, { keepInbox: true });"
+          }
+        ]
+      }
+    ]
+  }
+]

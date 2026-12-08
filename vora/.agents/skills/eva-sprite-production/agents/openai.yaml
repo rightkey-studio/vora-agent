@@ -1,0 +1,4 @@
+interface:
+  display_name: "EVA 角色与精灵图制作"
+  short_description: "复用已确认的 EVA 形象，制作换装原画、像素素材与动作精灵图"
+  default_prompt: "使用 $eva-sprite-production，按照已确认的 EVA 比例和我的参考图制作素材，并复用当前已固定的动作与导出规范。"

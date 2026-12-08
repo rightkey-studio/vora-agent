@@ -1,0 +1,122 @@
+{
+  "name": "@dsh-plugins/dsh-assistant",
+  "version": "0.1.0",
+  "description": "HiEva 伙伴系统：Eva 与各位伙伴各有资料、性格、独立记忆和一条主任务，时间线与聊天界面由插件持有；另有置顶项目。",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "exports": {
+    ".": "./dsh/index.js",
+    "./dsh": "./dsh/index.js",
+    "./agent": "./dsh/agent.js",
+    "./client": "./dsh/client.js",
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "dsh": ">=0.2.1-rc.3"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [],
+      "platform": "web",
+      "immediately": true
+    },
+    "meta": {
+      "id": "assistant",
+      "name": "dsh-assistant",
+      "description": "个人助理：Eva 的主任务是你的主助理，HiEva 伙伴各有资料、性格、独立记忆与聊天，另有置顶项目。",
+      "configSchema": {
+        "fields": [
+          {
+            "key": "thinkingSuggestions",
+            "label": "思考建议",
+            "type": "boolean",
+            "default": true,
+            "description": "伙伴正常答完一轮后，用伙伴的辅助模型（在伙伴设置的「工作方式」里选，默认 DeepSeek V4 Flash，不推理）预测你可能接着说的一句话，浅色显示在输入框里，按 Tab 填入。只用于伙伴聊天。"
+          },
+          {
+            "key": "agentRules",
+            "label": "通用任务规则",
+            "type": "textarea",
+            "default": "",
+            "emptyUsesDefault": true,
+            "contextRule": "agentRules",
+            "contextSlot": "main.rules",
+            "contextType": "rule",
+            "maxLength": 6000,
+            "rows": 4,
+            "group": "Eva 主任务"
+          },
+          {
+            "key": "recordDestination",
+            "label": "记录目的地与真实回执",
+            "type": "textarea",
+            "default": "",
+            "emptyUsesDefault": true,
+            "contextRule": "recordDestination",
+            "contextSlot": "main.rules",
+            "contextType": "rule",
+            "maxLength": 6000,
+            "rows": 4,
+            "group": "Eva 主任务"
+          },
+          {
+            "key": "partnerPersona",
+            "label": "伙伴身份规则",
+            "type": "textarea",
+            "default": "",
+            "emptyUsesDefault": true,
+            "contextRule": "partnerPersona",
+            "contextSlot": "partner.persona",
+            "contextType": "rule",
+            "maxLength": 1000,
+            "rows": 4,
+            "group": "所有伙伴",
+            "description": "每位伙伴怎样按自己的 SOUL 说话做事；各自的性格在伙伴设置的「性格」里改。"
+          },
+          {
+            "key": "partnerMemory",
+            "label": "伙伴记忆规则",
+            "type": "textarea",
+            "default": "",
+            "emptyUsesDefault": true,
+            "contextRule": "partnerMemory",
+            "contextSlot": "partner.memory",
+            "contextType": "rule",
+            "maxLength": 3000,
+            "rows": 4,
+            "group": "所有伙伴",
+            "description": "每位伙伴怎样维护自己的记忆、检索自己的历史；记忆内容在伙伴设置的「记忆」里看和改。"
+          }
+        ]
+      },
+      "contextRulesFile": "prompts/rules.json",
+      "contextRpc": "/dsh-assistant",
+      "contextSchemaVersion": 1,
+      "layer": "foundation"
+    },
+    "engines": {
+      "dsh": ">=0.2.1-rc.3"
+    }
+  },
+  "dependencies": {
+    "@base-ui/react": "^1.8.0",
+    "@hugeicons/core-free-icons": "^4.2.2",
+    "@hugeicons/react": "^1.1.9",
+    "js-yaml": "^4.2.0",
+    "motion": "^12.43.0",
+    "radix-ui": "^1.6.7"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis-plugin-include": "^1.0.9",
+    "@deepseek-ai/dsh": ">=0.2.1-rc.3"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh": {
+      "optional": true
+    }
+  }
+}

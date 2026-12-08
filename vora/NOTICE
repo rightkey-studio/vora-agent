@@ -1,0 +1,37 @@
+Super DSH (dsh-plugins)
+
+This product includes work derived from Cindy:
+
+  Cindy
+  Copyright 2026 XD Inc.
+  Licensed under the Apache License, Version 2.0
+  https://www.apache.org/licenses/LICENSE-2.0
+
+The partner system of packages/dsh-assistant ports product rules from Cindy
+and implements them in code written for this project. The Codex app-server
+client under packages/dsh-assistant/core/codex/app-server/ and the Codex
+engine, translator and question mapping beside it are ported from Cindy's
+TypeScript source (packages/maker-core/src/agents/codex/) to JavaScript and
+modified; the partner tool server beside them follows Cindy's Codex MCP
+bridge (apps/desktop/src/main/mcp-integrations/), rewritten in JavaScript.
+Each file that carries Cindy's rules or code names
+its Cindy counterpart and states that it is modified:
+
+  packages/dsh-assistant/core/engine/handoff.js      Cindy agentHandoff
+  packages/dsh-assistant/core/partners/memory.js     Cindy Bot Memory
+  packages/dsh-assistant/core/partners/workbench.js  Cindy linked projects
+  packages/dsh-assistant/core/codex/app-server/client.js           Cindy AppServerClient
+  packages/dsh-assistant/core/codex/app-server/host.js             Cindy AppServerHost, listCodexModels
+  packages/dsh-assistant/core/codex/app-server/protocol.js         Cindy app-server protocol
+  packages/dsh-assistant/core/codex/app-server/stdio-transport.js  Cindy stdioTransport
+  packages/dsh-assistant/core/codex/engine.js              Cindy CodexAgent, teammate runtime instructions
+  packages/dsh-assistant/core/codex/translator.js          Cindy Codex translator
+  packages/dsh-assistant/core/codex/request-user-input.js  Cindy request-user-input
+  packages/dsh-assistant/core/codex/partner-mcp.js         Cindy codexHttpBridge, codexEnvironment
+  packages/dsh-assistant/core/engine/suggestion.js  Cindy prompt recommendation
+                                                     (its prediction prompt wording is reproduced)
+  packages/dsh-assistant/dsh/ui/menu-highlight.js   Cindy dropdown-menu-highlight
+  packages/dsh-vora/dsh/menu-highlight.js           Cindy dropdown-menu-highlight
+
+Third-party components bundled by individual packages keep their own notices
+next to them (for example THIRD_PARTY_NOTICES.md and *-LICENSE.md files).

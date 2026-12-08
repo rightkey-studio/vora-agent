@@ -1,0 +1,36 @@
+{
+  "name": "super-dsh",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Super DSH：通过独立插件扩展 DSH 的个人助理、交互、控制与产品能力。",
+  "type": "module",
+  "packageManager": "npm@11.19.1",
+  "engines": {
+    "npm": ">=11.19.1",
+    "node": "26.9.0"
+  },
+  "scripts": {
+    "build:clients": "node scripts/build-clients.mjs",
+    "check": "node scripts/run-checks.mjs check",
+    "setup:call-local": "node scripts/setup-call-local.mjs",
+    "check:health": "node scripts/run-checks.mjs check:health",
+    "check:context": "node scripts/run-checks.mjs check:context",
+    "setup:call-diagnostics": "node scripts/setup-call-diagnostics.mjs",
+    "check:upgrade": "node scripts/run-checks.mjs check:upgrade",
+    "check:news": "node scripts/run-checks.mjs check:news",
+    "check:agent-desktop": "node scripts/run-checks.mjs check:agent-desktop",
+    "setup:call-companion": "node scripts/setup-call-companion.mjs",
+    "check:call-companion": "node scripts/run-checks.mjs check:call-companion"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "devDependencies": {
+    "@deepseek-ai/dsh-client-ui-slots": "0.1.5-rc.2",
+    "esbuild": "^0.28.2",
+    "jsdom": "^29.1.1",
+    "radix-ui": "^1.6.7",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  }
+}

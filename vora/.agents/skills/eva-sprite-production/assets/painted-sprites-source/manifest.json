@@ -1,0 +1,256 @@
+{
+  "version": 1,
+  "type": "sprite",
+  "name": "EVA 插画",
+  "layout": {
+    "columns": 4,
+    "rows": 4,
+    "frameWidth": 256,
+    "frameHeight": 416,
+    "frameOrder": "row-major",
+    "anchor": [
+      128,
+      400
+    ]
+  },
+  "frameDurations": [
+    240,
+    240,
+    240,
+    240,
+    240,
+    60,
+    60,
+    60,
+    60,
+    280,
+    280,
+    280,
+    280,
+    280,
+    280,
+    280
+  ],
+  "transitionMs": 220,
+  "actions": [
+    {
+      "id": "idle",
+      "label": "待机",
+      "fps": 8,
+      "file": "actions/idle.png",
+      "sha256": "c9d74a2815d855137935d857c3331e73d3d442415516bc2c2c4f4125ad55e36b"
+    },
+    {
+      "id": "talk",
+      "label": "说话",
+      "fps": 10,
+      "file": "actions/talk.png",
+      "sha256": "5d05f7a84d8d3590d23ec2459dc60d7b15b8184fa05f7705f27c7539d41c7526"
+    },
+    {
+      "id": "smile",
+      "label": "微笑",
+      "fps": 10,
+      "file": "actions/smile.png",
+      "sha256": "1548eedcffba1fe62212c5763cf62ac63c9b9d34cfa5ca81cf910d86c38c61e3"
+    },
+    {
+      "id": "angry",
+      "label": "生气",
+      "fps": 10,
+      "file": "actions/angry.png",
+      "sha256": "68fb610f5f9b1166b52441c14e2160d70e2c293a0671761cf68772e04baccb93"
+    },
+    {
+      "id": "sad",
+      "label": "沮丧",
+      "fps": 8,
+      "file": "actions/sad.png",
+      "sha256": "45782e52f53a8b698d774613f2e9b091737baff5e3a127edfe636f7589a76655"
+    },
+    {
+      "id": "happy",
+      "label": "开心",
+      "fps": 10,
+      "file": "actions/happy.png",
+      "sha256": "99c723553e9c33c4d7920489a5c37f062d90c6552dc7bbbce8f7adc13b89f9d5"
+    },
+    {
+      "id": "acknowledge",
+      "label": "应答",
+      "fps": 10,
+      "file": "actions/acknowledge.png",
+      "sha256": "d51590aadb090d58530b4a9ae0065b81b974441b65a60a4b16ee870e32d1c354"
+    },
+    {
+      "id": "question",
+      "label": "疑问",
+      "fps": 8,
+      "file": "actions/question.png",
+      "sha256": "9a12544f012767042496296a0822a1d4323eebde91be5d925f283f5564f86e0f"
+    }
+  ],
+  "directions": [
+    {
+      "id": "up-left",
+      "label": "左上",
+      "coordinate": [
+        -1,
+        -1
+      ],
+      "file": "atlases/up-left.png",
+      "sha256": "a7b1e92bcffc1d7631de56564d427cc143c69347341790f7f3e9f35de4e5afc1"
+    },
+    {
+      "id": "up",
+      "label": "上",
+      "coordinate": [
+        0,
+        -1
+      ],
+      "file": "atlases/up.png",
+      "sha256": "18baf9ac8ee628a133f96f603284f1d22c38abb0c391094da1d587e3b7bef638"
+    },
+    {
+      "id": "up-right",
+      "label": "右上",
+      "coordinate": [
+        1,
+        -1
+      ],
+      "file": "atlases/up-right.png",
+      "sha256": "d0f5e1b6521fe050f7f70acff15c9c69ac64d4d61fe972d3778ab778428fbde9"
+    },
+    {
+      "id": "left",
+      "label": "左",
+      "coordinate": [
+        -1,
+        0
+      ],
+      "file": "atlases/left.png",
+      "sha256": "69657451f28e56072ddf7368f37944e0ad4471709dea1d72578b9d3be70f97a0"
+    },
+    {
+      "id": "center",
+      "label": "正面",
+      "coordinate": [
+        0,
+        0
+      ],
+      "file": "actions/idle.png",
+      "sha256": "c9d74a2815d855137935d857c3331e73d3d442415516bc2c2c4f4125ad55e36b"
+    },
+    {
+      "id": "right",
+      "label": "右",
+      "coordinate": [
+        1,
+        0
+      ],
+      "file": "atlases/right.png",
+      "sha256": "f6a0d53995c57169d7b466e544df3723079b09412745b2de7ddc15fe054a9fd0"
+    },
+    {
+      "id": "down-left",
+      "label": "左下",
+      "coordinate": [
+        -1,
+        1
+      ],
+      "file": "atlases/down-left.png",
+      "sha256": "85cd83e1a46850dea5ec16ed0ed65d0167b5e854885aa9a38f6a0eca452e77ed"
+    },
+    {
+      "id": "down",
+      "label": "下",
+      "coordinate": [
+        0,
+        1
+      ],
+      "file": "atlases/down.png",
+      "sha256": "ff7d6dcfdb0ff0059cbe0c50cf0e799907417949b61d861f0f74ce1f2378ecf3"
+    },
+    {
+      "id": "down-right",
+      "label": "右下",
+      "coordinate": [
+        1,
+        1
+      ],
+      "file": "atlases/down-right.png",
+      "sha256": "52460d3804e4585e9444d8eaf4ff6792b421232c0e4a2b9fd7afac61e7c2259f"
+    }
+  ],
+  "transitions": {
+    "file": "atlases/transitions.png",
+    "coordinates": [
+      [
+        -0.5,
+        -1
+      ],
+      [
+        0.5,
+        -1
+      ],
+      [
+        -1,
+        -0.5
+      ],
+      [
+        -0.5,
+        -0.5
+      ],
+      [
+        0,
+        -0.5
+      ],
+      [
+        0.5,
+        -0.5
+      ],
+      [
+        1,
+        -0.5
+      ],
+      [
+        -0.5,
+        0
+      ],
+      [
+        0.5,
+        0
+      ],
+      [
+        -1,
+        0.5
+      ],
+      [
+        -0.5,
+        0.5
+      ],
+      [
+        0,
+        0.5
+      ],
+      [
+        0.5,
+        0.5
+      ],
+      [
+        1,
+        0.5
+      ],
+      [
+        -0.5,
+        1
+      ],
+      [
+        0.5,
+        1
+      ]
+    ],
+    "sha256": "1538244cf6fe838480e6cde8a6595558de96fce06a202385f520d2ae12f5e598"
+  },
+  "status": "original source; visual approval pending; before deterministic color correction"
+}

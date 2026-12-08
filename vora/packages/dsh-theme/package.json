@@ -1,0 +1,81 @@
+{
+  "name": "@dsh-plugins/dsh-theme",
+  "version": "0.1.0",
+  "description": "Vora 主题：把 DSH 官方界面与插件界面换成 Vora 的颜色、玻璃、圆角与动效，并提供壁纸。",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "exports": {
+    ".": "./dsh/index.js",
+    "./dsh": "./dsh/index.js",
+    "./client": "./dsh/client.js",
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "dsh": ">=0.2.1-rc.3"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "theme",
+        "slots"
+      ],
+      "platform": "web",
+      "immediately": true
+    },
+    "meta": {
+      "id": "theme",
+      "name": "dsh-theme",
+      "description": "Vora 主题：官方界面与插件统一为 Vora 视觉，默认暗色，可设壁纸；停用即恢复官方外观。",
+      "layer": "platform",
+      "settingsPanel": {},
+      "configSchema": {
+        "fields": [
+          {
+            "key": "wallpaper",
+            "label": "壁纸",
+            "type": "text",
+            "control": "panel",
+            "default": "none",
+            "maxLength": 40,
+            "pattern": "^(none|preset:[a-z-]{1,24}|custom:[0-9a-f]{32})$"
+          },
+          {
+            "key": "wallpaperVisibility",
+            "label": "背景不透明度",
+            "type": "number",
+            "control": "panel",
+            "default": 40,
+            "min": 0,
+            "max": 100,
+            "unit": "%"
+          },
+          {
+            "key": "wallpaperBlur",
+            "label": "壁纸模糊",
+            "type": "number",
+            "control": "panel",
+            "default": 8,
+            "min": 0,
+            "max": 40,
+            "unit": "px"
+          }
+        ]
+      }
+    },
+    "engines": {
+      "dsh": ">=0.2.1-rc.3"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh": ">=0.2.1-rc.3"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh": {
+      "optional": true
+    }
+  }
+}

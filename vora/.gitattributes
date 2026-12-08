@@ -1,0 +1,3 @@
+# The DeepSeek Harness .gitattributes stores text as LF; Windows batch files need CRLF for cmd.exe,
+# as its own *.cmd rule does.
+*.bat text eol=crlf

@@ -1,0 +1,483 @@
+@import "tailwindcss";
+
+/* ---------------------------------------------------------------------------
+   Role tokens (DESIGN.md §0, §2). Every colour maps to a DSH alias or the SuperDSH contract, so the host
+   theme and dsh-theme recolour the plugin; the light-dark() fallbacks only matter outside DSH. The page
+   paints no background of its own (§5): cards, wells and bars take the theme's materials.
+   --------------------------------------------------------------------------- */
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme {
+  --font-sans: var(--dsw-font-family, -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif);
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-white: #fff;
+  --color-black: #000;
+  --color-bg-sunk: var(--inset);
+  --color-bg-muted: var(--inset);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--inset);
+  --color-raised: var(--raised);
+  --color-sidebar: var(--surface);
+  --color-field: var(--field);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-ink-4: var(--ink-4);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-line-soft: var(--line);
+  --color-hover: var(--hover);
+  --color-press: var(--press);
+  --color-accent: var(--accent);
+  --color-selected: var(--selected);
+  --color-link: var(--link);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-pressed: var(--primary-pressed);
+  --color-on-primary: var(--on-primary);
+  --color-track: var(--track);
+  --color-error: var(--error);
+  --color-error-ink: var(--error-ink);
+  --color-error-soft: var(--error-soft);
+  --color-warn: var(--warn);
+  --color-warn-ink: var(--warn-ink);
+  --color-warn-soft: var(--warn-soft);
+  --color-ok: var(--ok);
+  --color-ok-ink: var(--ok-ink);
+  --color-ok-soft: var(--ok-soft);
+
+  /* Radius tiers follow DESIGN.md §4: mark 4 (kbd, swatches), control and tile 8 (inner blocks, list
+     rows, hover areas, menu rows), card / panel / sheet 12 (boxes, wells, popovers, dialogs). Action frames
+     (buttons, single-line inputs, select triggers, nav items) use `action`, which dsh-theme turns into a
+     pill through the SuperDSH contract; without the theme it stays the control radius. */
+  --radius-mark: 4px;
+  --radius-control: 8px;
+  --radius-tile: 8px;
+  --radius-card: 12px;
+  --radius-panel: 12px;
+  --radius-sheet: 12px;
+  --radius-action: var(--sdsh-radius-action, var(--radius-control));
+
+  --ease-out-quart: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* The original site's breakpoints: phones ≤ 640, the mobile shell up to 960, desktop above. */
+  --breakpoint-sm: 641px;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 961px;
+  --breakpoint-xl: 1280px;
+  --breakpoint-2xl: 1536px;
+}
+
+:root {
+  /* Page widths follow the screen's shape. Lists fill the screen up to 21:9
+     and centre beyond it (32:9); reading pages fill a 16:9 screen and centre on wider ones. A browser
+     window is shorter than its screen (tabs, address bar), so a 16:9 screen gives a window of about 2:1
+     and a 21:9 screen one of about 2.7:1. 236px is the sidebar and the main area's padding. */
+  --page-max-wide: max(1200px, calc(270dvh - 64px));
+  --page-max-reading: max(1100px, calc(200dvh - 64px));
+  color-scheme: light;
+  --surface: var(--sdsh-panel-surface, var(--dsw-alias-bg-layer-1, light-dark(#fff, #232324)));
+  --inset: var(--sdsh-inset-surface, var(--dsw-alias-bg-layer-2, light-dark(#f5f6f8, #2c2c2e)));
+  /* Dialogs, tooltips and inputs stay solid over translucent cards. */
+  --raised: var(--dsw-alias-bg-layer-1, light-dark(#fff, #232324));
+  --field: var(--dsw-alias-bg-layer-1, light-dark(#fff, #232324));
+  --ink: var(--dsw-alias-label-primary, light-dark(#14171c, #f1f4f9));
+  --ink-2: var(--dsw-alias-label-secondary, light-dark(#39465b, #c3ccdb));
+  --ink-3: var(--dsw-alias-label-secondary, light-dark(#39465b, #c3ccdb));
+  --ink-4: var(--dsw-alias-label-tertiary, light-dark(#586579, #aab7ca));
+  --line: var(--dsw-alias-border-l1, light-dark(#e2e8f0, rgb(255 255 255 / 8%)));
+  --line-strong: var(--dsw-alias-border-l2, light-dark(#cbd5e1, rgb(255 255 255 / 14%)));
+  --hover: var(--dsw-alias-interactive-bg-hover, light-dark(rgb(23 28 38 / 5%), rgb(241 244 249 / 6%)));
+  --press: var(--dsw-alias-interactive-bg-active, light-dark(rgb(23 28 38 / 9%), rgb(241 244 249 / 10%)));
+  --accent: var(--dsw-alias-state-business-primary, #3b76f6);
+  /* Selection is neutral, a step deeper than hover (Vora DESIGN.md §2.3); the accent marks only on, progress and unread. */
+  --selected: var(--vora-selected, var(--dsw-alias-interactive-bg-active, light-dark(rgb(23 28 38 / 9%), rgb(241 244 249 / 10%))));
+  --link: var(--dsw-alias-link, light-dark(#245bdb, #8eafff));
+  --primary: var(--sdsh-primary-fill, var(--dsw-alias-button-primary-fill, light-dark(#171c26, #f1f4f9)));
+  --primary-hover: var(--sdsh-primary-hover, var(--dsw-alias-button-primary-hover, light-dark(#39465b, #c3ccdb)));
+  --primary-pressed: var(--sdsh-primary-pressed, var(--dsw-alias-button-primary-hover, light-dark(#39465b, #c3ccdb)));
+  --on-primary: var(--sdsh-on-primary, var(--dsw-alias-label-primary-inverted, light-dark(#fff, #171c26)));
+  --track: var(--sdsh-segment-track, var(--dsw-alias-bg-layer-2, light-dark(#eef1f5, #1c2633)));
+  --error: var(--dsw-alias-state-error-primary, light-dark(#c2261b, #ff6b5e));
+  --warn: var(--dsw-alias-state-warn-primary, light-dark(#a15c00, #ffb300));
+  --ok: var(--dsw-alias-state-success-primary, light-dark(#15803d, #4bff9a));
+  /* Semantic hues are bright fills; text in them is mixed toward the label colour so it keeps 4.5:1 on
+     their soft wash (measured against the official light and dark values). */
+  --warn-ink: color-mix(in srgb, var(--warn), var(--ink) 50%);
+  --ok-ink: color-mix(in srgb, var(--ok), var(--ink) 50%);
+  --error-ink: color-mix(in srgb, var(--error), var(--ink) 25%);
+  --error-soft: color-mix(in srgb, var(--error) 10%, transparent);
+  --warn-soft: color-mix(in srgb, var(--warn) 14%, transparent);
+  --ok-soft: color-mix(in srgb, var(--ok) 12%, transparent);
+  --float: var(--sdsh-float-surface, var(--dsw-specific-menu, var(--raised)));
+  --float-filter: var(--sdsh-float-filter, var(--dsw-menu-backdrop-filter, none));
+  --float-shadow: var(--sdsh-float-shadow, var(--dsw-elevation-panel, 0 4px 16px rgb(0 0 0 / 15%)));
+  --thumb-shadow: 0 1px 2px rgb(0 0 0 / 10%), 0 3px 8px rgb(0 0 0 / 6%);
+  --selection: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --thumb-shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 3px 8px rgb(0 0 0 / 24%);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  ::selection {
+    background: var(--selection);
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: default;
+  }
+  img {
+    max-width: 100%;
+  }
+}
+
+@layer components {
+  /* Floating layers and modal scrims read the SuperDSH contract from dsh-theme, which also owns the dark,
+     Windows and reduced-transparency variants; without the theme they keep the official solid look. */
+  .glass-pop {
+    background: var(--float);
+    -webkit-backdrop-filter: var(--float-filter);
+    backdrop-filter: var(--float-filter);
+    box-shadow: var(--float-shadow);
+  }
+  /* Bars that content scrolls under. */
+  .glass-bar {
+    background: var(--sdsh-bar-surface, var(--surface));
+    -webkit-backdrop-filter: var(--sdsh-bar-filter, none);
+    backdrop-filter: var(--sdsh-bar-filter, none);
+  }
+  /* Sticky rows inside a page (day headers, section tabs) are page content until they stick; only then does
+     content pass beneath them, so only then do they take the bar material. */
+  .sticky-bar {
+    transition: background-color 150ms var(--ease-out-quart);
+  }
+  .sticky-bar[data-stuck] {
+    background: var(--sdsh-bar-surface, var(--surface));
+    -webkit-backdrop-filter: var(--sdsh-bar-filter, none);
+    backdrop-filter: var(--sdsh-bar-filter, none);
+  }
+  .scrim {
+    background: var(--sdsh-scrim, var(--dsw-alias-bg-mask-1, light-dark(rgb(0 0 0 / 50%), rgb(0 0 0 / 70%))));
+    -webkit-backdrop-filter: var(--sdsh-scrim-filter, var(--dsw-mask-blur, blur(4px)));
+    backdrop-filter: var(--sdsh-scrim-filter, var(--dsw-mask-blur, blur(4px)));
+  }
+  /* Hints for icon-only controls (DESIGN §6.6). */
+  .news-tooltip {
+    z-index: 110;
+    max-width: 320px;
+    padding: 4px 8px;
+    border-radius: var(--radius-control);
+    background: var(--dsw-alias-tooltip-bg, #171c26);
+    color: #fff;
+    font-size: 12px;
+    line-height: 1.5;
+    animation: aihot-fade-in 150ms var(--ease-out-quart) both;
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+  .mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+  /* Tag chips (DESIGN §6.16): a 22px pill outlined in the line, muted text. */
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 22px;
+    padding: 0 8px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-action);
+    color: var(--ink-3);
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+    transition: background-color 150ms var(--ease-out-quart);
+  }
+  a.chip:hover {
+    background: var(--hover);
+  }
+  .skeleton {
+    background: var(--dsw-alias-bg-skeleton, var(--inset));
+    border-radius: var(--radius-control);
+  }
+  /* Hide horizontal scrollbars on chip and tab rows that scroll on small screens. */
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+  /* Quiet scrollbars for side columns that scroll on their own. */
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+  }
+  /* <details> without the native marker (source lists, method notes). */
+  .disclosure > summary {
+    list-style: none;
+    cursor: pointer;
+  }
+  .disclosure > summary::-webkit-details-marker {
+    display: none;
+  }
+}
+
+/* Where the browser can animate to an auto height, disclosures open and close smoothly. */
+@supports (interpolate-size: allow-keywords) {
+  .disclosure {
+    interpolate-size: allow-keywords;
+  }
+  .disclosure::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition: block-size 200ms var(--ease-out-quart), content-visibility 200ms allow-discrete;
+  }
+  .disclosure[open]::details-content {
+    block-size: auto;
+  }
+}
+
+/* Cards are utilities so they take variants (lg:card: a card on desktop, a plain row on phones).
+   Depth comes from the hairline, never a shadow (DESIGN §1.1). */
+@utility card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+}
+/* The well: a quiet inset panel for what navigates or annotates rather than reads (the report's 报眼,
+   the hot lead's heat panel). Radius is set where it is used. */
+@utility well {
+  background-color: var(--inset);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+/* Clickable cards answer hover with a stronger outline, without moving. */
+@utility card-hover {
+  transition: border-color 150ms var(--ease-out-quart);
+  &:hover {
+    border-color: var(--line-strong);
+  }
+}
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes spin-slow {
+  to { transform: rotate(360deg); }
+}
+
+.animate-fade-up {
+  animation: fade-up 280ms var(--ease-out-quart) both;
+}
+
+/* Enter/leave keyframes for components/ui/Presence.tsx; --anim-ms overrides a default length. */
+@keyframes aihot-collapse-in { from { grid-template-rows: 0fr; opacity: 0; } to { grid-template-rows: 1fr; opacity: 1; } }
+@keyframes aihot-collapse-out { from { grid-template-rows: 1fr; opacity: 1; } to { grid-template-rows: 0fr; opacity: 0; } }
+@keyframes aihot-fade-in { from { opacity: 0; } }
+@keyframes aihot-fade-out { to { opacity: 0; } }
+@keyframes aihot-drop-in { from { opacity: 0; transform: translateY(-4px) scale(0.98); } }
+@keyframes aihot-drop-out { to { opacity: 0; transform: translateY(-4px) scale(0.98); } }
+@keyframes aihot-notice-in { from { opacity: 0; transform: translateY(-6px); } }
+@keyframes aihot-zoom-in { from { transform: scale(0.96); } }
+@keyframes aihot-zoom-out { to { transform: scale(0.98); } }
+@keyframes aihot-sheet-in { from { transform: translateY(100%); } }
+@keyframes aihot-sheet-out { to { transform: translateY(100%); } }
+@keyframes aihot-slide-in-x { from { opacity: 0; transform: translateX(10px); } }
+@keyframes aihot-swap-in { from { opacity: 0; transform: scale(0.7); } }
+@keyframes aihot-bump { from { transform: scale(0.7); } to { transform: scale(1); } }
+@keyframes aihot-pop-in { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: scale(1); } }
+@keyframes aihot-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+/* Dialogs (DESIGN §5): the panel fades in, rises 8px and grows from 0.96; leaving only fades. */
+@keyframes news-dialog-in { from { opacity: 0; transform: translateY(8px) scale(0.96); } }
+.news-overlay[data-state="open"] { animation: aihot-fade-in 150ms var(--ease-out-quart) both; }
+.news-overlay[data-state="closed"], .news-dialog[data-state="closed"] { animation: aihot-fade-out 150ms cubic-bezier(0.4, 0, 1, 1) both; }
+.news-dialog[data-state="open"] { animation: news-dialog-in 250ms var(--ease-out-quart) both; }
+.anim-collapse-in { animation: aihot-collapse-in var(--anim-ms, 240ms) var(--ease-out-quart) both; }
+.anim-collapse-out { animation: aihot-collapse-out var(--anim-ms, 240ms) var(--ease-out-quart) both; }
+.anim-fade-in { animation: aihot-fade-in var(--anim-ms, 160ms) ease-out both; }
+.anim-fade-out { animation: aihot-fade-out var(--anim-ms, 160ms) ease-in both; }
+.anim-drop-in { animation: aihot-drop-in 140ms var(--ease-out-quart) both; }
+.anim-drop-out { animation: aihot-drop-out 140ms ease-in both; }
+.anim-notice-in { animation: aihot-notice-in 200ms var(--ease-out-quart) both; }
+.anim-zoom-in { animation: aihot-zoom-in 180ms var(--ease-out-quart) both; }
+.anim-zoom-out { animation: aihot-zoom-out 160ms ease-in both; }
+.anim-sheet-in { animation: aihot-sheet-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.anim-sheet-out { animation: aihot-sheet-out 220ms cubic-bezier(0.4, 0, 1, 1) both; }
+.anim-slide-in-x { animation: aihot-slide-in-x 160ms var(--ease-out-quart) both; }
+.anim-swap-in { animation: aihot-swap-in 120ms var(--ease-out-quart) both; }
+.anim-bump { animation: aihot-bump 320ms var(--ease-out-quart) both; }
+.anim-pop-in { animation: aihot-pop-in 460ms var(--ease-out-quart) both; }
+.anim-draw { stroke-dasharray: 1; animation: aihot-draw 900ms var(--ease-out-quart) both; }
+
+/* Cross-fade between pages; the theme switch fades the whole document. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 200ms;
+  animation-timing-function: cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Long-form reading (article bodies, reports, legal pages)
+   --------------------------------------------------------------------------- */
+/*
+ * Article text as Chinese long-form reading sites usually set it (16–17px at 1.63–1.88 in 680–730px): 17px on phones, 18px from xl in the 760px column, about 42 characters a
+ * line, at 1.8 with a little tracking; paragraphs a good breath apart.
+ */
+.prose {
+  color: var(--ink);
+  font-size: 17px;
+  line-height: 1.8;
+  letter-spacing: 0.012em;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 80rem) {
+  .prose { font-size: 18px; }
+}
+.prose > * + * { margin-top: 1.2em; }
+.prose p { margin: 0; }
+.prose p + p { margin-top: 1.2em; }
+.prose h2, .prose h3, .prose h4, .prose h5 {
+  color: var(--ink);
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0;
+  scroll-margin-top: 88px;
+}
+.prose h2 { font-size: 1.26em; margin-top: 2.2em; }
+.prose h3 { font-size: 1.1em; margin-top: 1.8em; }
+.prose h4, .prose h5 { font-size: 1em; margin-top: 1.5em; }
+.prose :is(h2, h3, h4, h5) + * { margin-top: 0.7em; }
+.prose a {
+  color: var(--link);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--link) 35%, transparent);
+  text-underline-offset: 3px;
+  transition: text-decoration-color 120ms;
+}
+.prose a:hover { text-decoration-color: var(--link); }
+.prose strong, .prose b { color: var(--ink); font-weight: 600; }
+.prose ul, .prose ol { padding-left: 1.4em; }
+.prose ul { list-style: disc; }
+.prose ol { list-style: decimal; }
+.prose li + li { margin-top: 0.35em; }
+.prose li::marker { color: var(--ink-4); }
+.prose blockquote {
+  border-left: 3px solid var(--line-strong);
+  padding: 0.1em 0 0.1em 1em;
+  color: var(--ink-3);
+}
+.prose img, .prose video {
+  border-radius: var(--radius-tile);
+  margin-inline: auto;
+  height: auto;
+  background: var(--inset);
+}
+.prose figure { margin: 1.5em 0; }
+.prose figcaption { font-size: 13px; color: var(--ink-4); text-align: center; margin-top: 0.6em; }
+.prose code {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  background: var(--inset);
+  border: 1px solid var(--line);
+  padding: 0.1em 0.35em;
+  border-radius: var(--radius-mark);
+}
+.prose pre {
+  position: relative;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.65;
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-tile);
+  padding: 0.9em 1em;
+  overflow-x: auto;
+}
+.prose pre code { background: none; border: 0; padding: 0; font-size: inherit; }
+.prose table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.prose th, .prose td { border: 1px solid var(--line); padding: 0.5em 0.75em; text-align: left; }
+.prose th { background: var(--inset); font-weight: 600; }
+.prose hr { border: 0; border-top: 1px solid var(--line); margin: 2em 0; }
+
+/* Policy pages read smaller and quieter than article bodies, with numbered sections set apart. */
+.prose-compact {
+  font-size: 15px;
+  line-height: 1.85;
+  color: var(--ink-2);
+}
+@media (min-width: 80rem) {
+  .prose-compact { font-size: 16px; line-height: 1.85; }
+}
+.prose-compact h2 {
+  font-size: 18px;
+  font-weight: 600;
+  margin-top: 2.2em;
+  padding-top: 1.4em;
+  border-top: 1px solid var(--line);
+}
+.prose-compact h3 {
+  font-size: 16px;
+  margin-top: 1.6em;
+}
+.prose-compact table {
+  font-size: 13px;
+}
+.prose-compact td:first-child {
+  color: var(--ink);
+  font-weight: 600;
+  white-space: nowrap;
+}

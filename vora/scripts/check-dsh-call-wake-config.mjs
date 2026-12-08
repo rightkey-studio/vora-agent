@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict'
+import { parseWakeWords, resolveWakeConfig, personaWakeName } from '../packages/dsh-call/dsh/wake-config.js'
+import { prepareWakeConfig } from '../packages/dsh-call/dsh/wake-keywords.js'
+import { resolveVoiceSettings } from '../packages/dsh-call/dsh/voice-settings.js'
+
+assert.equal(resolveWakeConfig().hint, '伊万')
+assert.equal(resolveWakeConfig({}, { persona: '你是个人助理' }).source, 'default')
+assert.equal(personaWakeName('你叫Eva是一个个人生活工作助手'), 'Eva')
+assert.equal(personaWakeName('你的名字是“小明”，你负责工作。'), '小明')
+assert.deepEqual(parseWakeWords('你好，伊万！'), ['你好,伊万!'])
+const phrases = prepareWakeConfig({ wakeWords: 'hi, Eva\nEva\n伊万\n伊娃', wakeMinDbfs: -45 })
+assert.equal(phrases.hint, 'hi, Eva')
+assert.ok(!phrases.phrases.includes('Hi hi, Eva'))
+assert.ok(phrases.keywords.includes('#0.35 @hi,_Eva'))
+assert.equal(phrases.wakeMinDbfs, -45)
+for (const wakeMinDbfs of [-80, -60, -30, 0]) assert.equal(prepareWakeConfig({ wakeMinDbfs }).wakeMinDbfs, wakeMinDbfs)
+for (const wakeMinDbfs of [-81, 1, -.5, NaN, '-60']) {
+  assert.throws(() => prepareWakeConfig({ wakeMinDbfs }))
+  assert.throws(() => resolveVoiceSettings({ wakeMinDbfs }))
+}
+assert.equal(prepareWakeConfig().wakeMinDbfs, -60)
+const bilingualGreeting = prepareWakeConfig({ wakeWords: '嗨，伊万' })
+assert.match(bilingualGreeting.keywords, /h āi y ī w àn/)
+assert.match(bilingualGreeting.keywords, /HH AY1 y ī w àn/)
+assert.ok(bilingualGreeting.keywords.trim().split('\n').every(line => line.endsWith('@嗨,伊万')))
+assert.equal(prepareWakeConfig({ wakeMinDbfs: -40 }, { persona: '你叫Xyzqvvv' }).wakeMinDbfs, -40)
+assert.equal(personaWakeName('你是伊万，一位助理。'), '伊万')
+assert.equal(personaWakeName('你是个人助理'), '')
+assert.equal(personaWakeName('Your name is Alice. Be helpful.'), 'Alice')
+assert.equal(resolveWakeConfig({ inheritPersona: false }, { persona: '你叫小明' }).source, 'default')
+const persona = resolveWakeConfig({}, { persona: '你叫Eva是一个个人生活工作助手' })
+assert.equal(persona.source, 'persona')
+for (const name of ['Eva', '伊娃', '伊万', 'Ivan']) assert.ok(persona.names.includes(name))
+for (const phrase of ['伊万', '伊万在吗', '你好伊万', 'Hi Eva', 'Hello Ivan']) assert.ok(persona.phrases.includes(phrase))
+const custom = prepareWakeConfig({ wakeWords: '小明\nAlice' }, { persona: '你叫Eva' })
+assert.equal(custom.source, 'custom')
+assert.deepEqual(custom.names, ['小明', 'Alice'])
+assert.ok(!custom.keywords.includes('Eva'))
+assert.deepEqual(parseWakeWords('  小明 \n\n 小明\nAlice  '), ['小明', 'Alice'])
+for (const value of ['#0.01 @owned', '你好\n@owned', 'x', '1234', '🎤', '一'.repeat(33), '小明\n'.repeat(200)]) assert.throws(() => parseWakeWords(value))
+assert.throws(() => resolveVoiceSettings({ wakeWords: '@override' }), /唤醒词/)
+assert.throws(() => prepareWakeConfig({ wakeWords: 'Xyzqvvv' }), /发音词典/)
+assert.equal(prepareWakeConfig({}, { persona: '你叫Xyzqvvv' }).source, 'default')
+assert.match(prepareWakeConfig({}, { persona: '你叫Xyzqvvv' }).warning, /默认伊万/)
+
+console.log('Wake configuration checks passed: explicit settings, persona and default precedence, bilingual aliases, validation and unsupported pronunciation')
