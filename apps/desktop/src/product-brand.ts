@@ -16,6 +16,12 @@ export const UPSTREAM_PRODUCT_NAME = 'DeepSeek Harness'
 /** Bundle identifier and Windows AppUserModelID; fixed once released. */
 export const PRODUCT_APP_ID = 'studio.rightkey.vora-agent'
 
+/**
+ * Name of the packaged application manifest. electron-builder derives the updater download cache
+ * (`<name>-updater`) from it, which the official app's `@deepseek-ai/dsh-desktop` would otherwise share.
+ */
+export const PRODUCT_PACKAGE_NAME = 'vora-agent'
+
 /** File name prefix for installers and update archives. */
 export const PRODUCT_ARTIFACT_PREFIX = 'vora-agent'
 

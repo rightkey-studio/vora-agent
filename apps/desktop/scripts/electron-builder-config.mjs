@@ -24,7 +24,7 @@ import { resolveDesktopBuildCommit } from './desktop-build-commit.mjs'
 import { resolveDesktopBuildVersion } from './desktop-build-version.mjs'
 import { resolveDesktopPolicyEnvironment } from './desktop-policy-environment.mjs'
 // VORA-PATCH(builder-identity)
-import { PRODUCT_ARTIFACT_PREFIX, PRODUCT_MANDATORY_UPDATE_POLICY, PRODUCT_NAME, PRODUCT_PROTOCOL_SCHEME, PRODUCT_UPDATE_FEED_URL } from '../src/product-brand.ts'
+import { PRODUCT_ARTIFACT_PREFIX, PRODUCT_MANDATORY_UPDATE_POLICY, PRODUCT_NAME, PRODUCT_PACKAGE_NAME, PRODUCT_PROTOCOL_SCHEME, PRODUCT_UPDATE_FEED_URL } from '../src/product-brand.ts'
 import { desktopArtifactOutput, desktopTargetBuildPaths, resolveDesktopBuildTarget } from './desktop-build-paths.mjs'
 import { installWindowsDirectoryInstaller } from './windows-directory-installer.mjs'
 import { preserveWindowsRuntimeSignature, signWindowsCode } from './windows-runtime-signature.mjs'
@@ -112,8 +112,10 @@ export function createElectronBuilderConfig(
     appId,
     protocols: [{ name: PRODUCT_NAME, schemes: [PRODUCT_PROTOCOL_SCHEME] }], // VORA-PATCH(builder-identity)
     extraMetadata: {
-      // VORA-PATCH(builder-identity): app.name, and with it userData and logs, follow the product name.
+      // VORA-PATCH(builder-identity): app.name, and with it userData and logs, follow the product name;
+      // the manifest name gives the updater cache its own directory.
       productName: PRODUCT_NAME,
+      name: PRODUCT_PACKAGE_NAME,
       dshDesktopAppId: appId,
       dshDesktopUpdateChannel: update?.channel ?? 'nightly',
       ...(policy === undefined ? {} : { dshMandatoryUpdatePolicy: policy }),
