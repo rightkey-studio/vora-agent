@@ -14,7 +14,7 @@
 | about | `apps/desktop/src/main.ts` | 关于面板与关于对话框显示产品名，并加一行「基于 DeepSeek Harness <dsh 版本> 构建 · 部分设计参考 Cindy」 |
 | update-feed | `apps/desktop/scripts/electron-builder-config.mjs`、`apps/desktop/src/main.ts` | 所有构建（含未签名）都带产品更新源与 macOS ZIP；`VORA_AGENT_UPDATE_FEED_URL` 只用于对本地镜像验证更新 |
 | no-policy | `apps/desktop/scripts/electron-builder-config.mjs`、`apps/desktop/scripts/desktop-package-environment.mjs` | 不接 DeepSeek 的强制更新策略服务：`PRODUCT_MANDATORY_UPDATE_POLICY` 为 false 时打包不解析、不写入策略配置；策略模块本身不改 |
-| preinstall | `apps/desktop/scripts/prepare-package-set.ts`、`apps/desktop/src/project-manager.ts` | 预装插件的 tarball 进入运行时包集合，新 profile 在 web 模板之后启用它们；插件恢复仍回退到裸模板。运行时 `allowBuilds` 追加预装插件依赖的安装脚本决定（`PRODUCT_RUNTIME_BUILD_DECISIONS`），pnpm 拒绝任何未登记的脚本 |
+| preinstall | `apps/desktop/scripts/prepare-package-set.ts`、`apps/desktop/src/project-manager.ts`、`packages/boot/app-boot/src/profile.ts` | 预装插件的 tarball 进入运行时包集合，新 profile 在 web 模板之后启用它们；插件恢复仍回退到裸模板。运行时解析表保留从安装目录解析到、但不在 dsh 依赖图里的 bundle，否则插件导入时找不到包。运行时 `allowBuilds` 追加预装插件依赖的安装脚本决定（`PRODUCT_RUNTIME_BUILD_DECISIONS`），pnpm 拒绝任何未登记的脚本 |
 | builder-exclusions | `apps/desktop/scripts/runtime-file-policy.ts` | 运行时封存清单省略 electron-builder 默认丢弃的文件名（`.gitkeep`、`.npmignore` 等，直接读它的 `excludedNames`），否则安装包的 ASAR 完整性校验失败。上游自己的依赖里碰巧没有这类文件，预装插件的依赖有 |
 | hooks-scope | `lefthook.yml` | 提交钩子的 oxlint 自动修复与空白检查不作用于 `vora/`：插件工作区有自己的规则与 `npm run check`，上游的 `--fix` 会悄悄改写迁入的插件脚本 |
 | icons | （无标记）`apps/desktop/resources/icon.png`、`icon-macos.png`、`icon-windows.png`、`tray-windows.ico`、`apps/desktop/installer/assets/*.png`、`apps/desktop/renderer/assets/welcome-brand.svg` | 由 `vora/scripts/render-brand-assets.mjs` 从 `vora/brand/` 生成；合并冲突时取我们的版本并重跑脚本。上游 `resources/icon*.svg` 不进安装包，保持原样 |
