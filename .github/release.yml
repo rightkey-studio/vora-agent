@@ -1,0 +1,11 @@
+# Categories for GitHub's generated release notes (labels come from vora-pr-title.yml).
+changelog:
+  categories:
+    - title: 新功能
+      labels: [feat]
+    - title: 修复
+      labels: [fix, perf]
+    - title: 上游同步
+      labels: [upstream]
+    - title: 其他
+      labels: ['*']

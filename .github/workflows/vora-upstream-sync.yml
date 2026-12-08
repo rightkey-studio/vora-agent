@@ -1,0 +1,56 @@
+# Daily: when DeepSeek Harness publishes a newer rc or stable tag than vora/release.json
+# records, merge it on sync/<tag> and open a PR (gated by vora-upstream-gate.yml).
+# A conflicted merge opens an issue listing the files instead. Merge the PR with a
+# merge commit, never squash: the next sync needs upstream's commits as parents.
+name: Vora · Upstream sync
+
+on:
+  schedule:
+    - cron: '0 1 * * *'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Upstream tag to merge (defaults to the newest rc or stable tag)
+        required: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Find the newer upstream tag
+        id: tag
+        env:
+          REQUESTED: ${{ inputs.tag }}
+        run: node vora/scripts/upstream-next-tag.mjs "$REQUESTED" >> "$GITHUB_OUTPUT"
+      - name: Merge upstream and open the PR
+        if: steps.tag.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+          COMMIT: ${{ steps.tag.outputs.commit }}
+        run: |
+          branch="sync/${TAG}"
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+            echo "$branch already exists"; exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git checkout -b "$branch"
+          if ! git -c core.hooksPath=/dev/null merge --no-ff --no-edit -m "chore(upstream): 同步 DeepSeek Harness ${TAG}" "$COMMIT"; then
+            files=$(git diff --name-only --diff-filter=U | sed 's/^/- `/;s/$/`/')
+            gh issue create --title "上游同步 ${TAG} 有冲突" --body "$(printf '合并 DeepSeek Harness %s（%s）时出现冲突，需要人工处理：\n\n%s\n\n按 vora/docs/upstream-sync.md 在本地合并后推送 %s 分支并开 PR。' "$TAG" "$COMMIT" "$files" "$branch")"
+            exit 0
+          fi
+          node -e "const f='vora/release.json';const fs=require('fs');const r=JSON.parse(fs.readFileSync(f));r.upstream={tag:process.env.TAG,commit:process.env.COMMIT};fs.writeFileSync(f,JSON.stringify(r,null,2)+'\n')"
+          git commit -q -am "chore(upstream): 记录基于 ${TAG}"
+          git push origin "$branch"
+          gh pr create --head "$branch" --title "chore(upstream): 同步 DeepSeek Harness ${TAG}" \
+            --body "$(printf '合并上游 %s（commit %s）。\n\n升级门禁见检查结果；真机验收清单见 vora/docs/upstream-sync.md。合并时请用 merge commit，不要 squash。' "$TAG" "$COMMIT")"

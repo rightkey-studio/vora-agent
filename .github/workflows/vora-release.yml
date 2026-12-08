@@ -1,0 +1,96 @@
+# Package Vora Agent for every target and, for a v* tag, publish a GitHub pre-release
+# and advance the update feed. Unsigned by default; `signing: signed` needs the
+# signing secrets described in apps/desktop/packaging before it can succeed.
+name: Vora · Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      signing:
+        description: Code signing
+        type: choice
+        options: [unsigned, signed]
+        default: unsigned
+      publish:
+        description: Publish a pre-release for vora/release.json's version
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: vora-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    name: Package ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: mac-arm64, runner: macos-15 }
+          - { target: mac-x64, runner: macos-15-intel }
+          - { target: win-x64, runner: windows-latest }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Check tag matches vora/release.json
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: test "v$(node -p "require('./vora/release.json').version")" = "${GITHUB_REF_NAME}"
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: npm ci --prefix vora
+      - name: Package
+        shell: bash
+        run: node vora/scripts/package.mjs ${{ matrix.target }} ${{ inputs.signing == 'signed' && '--signed' || '' }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vora-agent-${{ matrix.target }}
+          path: vora/.build/artifacts/${{ matrix.target }}/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload packaging logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: packaging-logs-${{ matrix.target }}
+          path: apps/desktop/.desktop-build/packaging-runs/
+          retention-days: 7
+
+  publish:
+    name: Publish pre-release
+    needs: package
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter @deepseek-ai/dsh-desktop
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: vora-agent-*
+          path: vora/.build/artifacts
+      - name: Name artifact directories by target
+        shell: bash
+        run: for d in vora/.build/artifacts/vora-agent-*; do mv "$d" "vora/.build/artifacts/${d##*/vora-agent-}"; done
+      - run: node vora/scripts/publish-release.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}

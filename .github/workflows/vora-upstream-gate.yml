@@ -1,0 +1,45 @@
+# Checks every PR (upstream syncs included) can still be the next Vora Agent:
+# the upstream change registry holds, the Desktop shell type-checks, the plugins
+# pass their checks, and a macOS app assembles with the preinstalled plugins.
+name: Vora · Gate
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  registry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: node vora/scripts/check-upstream-changes.mjs
+
+  plugins:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: vora/.node-version
+      - run: npm ci --prefix vora
+      - run: npm run check --prefix vora
+
+  app:
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: npm ci --prefix vora
+      - run: pnpm exec tsc -p tsconfig.host.json
+      - run: node vora/scripts/package.mjs mac-arm64 --dir
