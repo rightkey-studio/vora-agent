@@ -1,5 +1,8 @@
 # AGENTS.md
 
+<!-- VORA-PATCH(agents-entry) -->
+> **Vora Agent fork.** Product work (plugins, branding, packaging, releases) lives in `vora/`: read [vora/AGENTS.md](vora/AGENTS.md) first. Changes to upstream files must stay minimal and be registered in [vora/UPSTREAM_CHANGES.md](vora/UPSTREAM_CHANGES.md); the rest of this file is upstream's guide to the DeepSeek Harness code.
+
 DeepSeek Harness is an all-plugin Cordis agent harness. Read [docs/architecture.md](docs/architecture.md) before changing `packages/`; follow [docs/AGENTS.md](docs/AGENTS.md) for documentation.
 
 ## Pre-stable APIs and released Session data

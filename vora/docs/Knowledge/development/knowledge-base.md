@@ -2729,3 +2729,26 @@
 - 规则：要让外壳透出壁纸，不去改官方令牌（它们还给对话框、菜单等需要实色的地方用），而是把窗口框和侧栏这两处背景设为透明，由壁纸层自己的遮罩充当外壳色；面板读 `--vora-stage`（主题样式表声明，不在内联里），有壁纸时在 `:root:root body` 上把它改成半透明，面板里重声明的 `--dsw-alias-bg-base` 跟着变。
 - 回归验证：`check-theme.mjs` 断言窗口框、侧栏在 jsdom 里透明、`--vora-stage` 两种模式的半透明取值。2026-12-08 隔离 Desktop（暗色）实测：壁纸层图片已解码，面板背景 `rgb(25 25 25 / 0.19)`（可见度 63%），侧栏透明，首屏头像与输入框左沿同为 416.5px。
 
+
+## KB-273：插件只给客户端用的库不能放 `dependencies`
+
+- 适用：随 Vora Agent 安装包预装的插件（[发行 §3](../../distribution.md#3-换品牌)），Desktop `0.2.2-rc.5` 起。
+- 契约：插件的 `dsh/client.js` 由 `build:clients` 预先打包，产物里没有裸模块 import；运行时只按 `dependencies` 安装 Host 侧代码要用的包。插件进 Desktop 运行时后，`dependencies` 里的每个包都会被装进 `app.asar/dsh`。
+- BUG 根因：`dsh-workbench` 把只在客户端用的 `react-markdown`、`remark-gfm` 声明成 `dependencies`，它们带进 `mdast-util-gfm-autolink-literal`。上游把这个包登记为「补丁只用于构建期打包」（`runtime-patch-policy.ts` 的 `workspace-only`），运行时出现同名包就拒绝打包：`workspace-only dependency entered the runtime`。
+- 规则：只给客户端用的库放 `devDependencies`（npm workspace 照样安装，`build:clients` 照样能打包）；`dependencies` 只放 Host 侧代码真正 import 的包。判断方法：在排除 `dsh/client*.js` 与 `dsh/ui/` 后搜索包名。
+- 待清理：2026-12-08 同样情况还有 `dsh-assistant`、`dsh-hub`、`dsh-news`、`dsh-remote`、`dsh-vora`、`dsh-agent-desktop` 的图标、Radix、motion 等，目前不触发上游检查，只是让安装包变大。
+
+## KB-274：把插件预装进 Desktop 运行时要过的三道上游检查
+
+- 适用：`vora/scripts/package.mjs` 调上游 `package:desktop:*`，DSH `0.2.2-rc.5`、pnpm 11。
+- 安装脚本：运行时用 pnpm 安装，未登记的依赖安装脚本一律报 `ERR_PNPM_IGNORED_BUILDS`。预装插件依赖的脚本在 `PRODUCT_RUNTIME_BUILD_DECISIONS` 逐个决定。`onnxruntime-node` 的 postinstall 只为 Linux 下载 CUDA 版二进制，macOS 与 Windows 的二进制在包内，拒绝即可。
+- 完整性校验：打包后冒烟用封存的文件清单逐字节核对 `app.asar/dsh`。electron-builder 复制时默认丢掉 `.gitkeep`、`.npmignore`、`.github` 等名字（`app-builder-lib/out/fileMatcher.js` 的 `excludedNames`），上游自己的依赖碰巧没有，插件的依赖（`undici` 的 `lib/llhttp/.gitkeep`）有，于是报 `ASAR integrity verification failed`。修法是运行时文件策略直接读 `excludedNames` 省略这些条目（登记 `builder-exclusions`）。扩展名排除表（`excludedExts`）是否同样生效未实测，上游测试要求保留 `.obj`、`.pdb`，没有一并处理。
+- 打包源：`npm pack` 会把插件目录里未被忽略的本地文件一起打进 tarball。曾因 `dsh-call/local-voice` 下 8.5 GB 本地模型得到 7 GB 的包。打包只从干净检出（或 `git archive`）进行。
+- 失败排查：每次打包的步骤与证据在 `apps/desktop/.desktop-build/packaging-runs/<时间>/events.jsonl`；完整性失败时用同样逻辑对比 ASAR 与 `dsh/desktop-runtime.json` 的 `files`，能直接列出缺失或多出的路径。
+
+## KB-275：插件工作区嵌在上游仓库里，要挡住上层配置
+
+- 适用：Vora Agent 仓库，插件工作区在 `vora/`，上层是 DeepSeek Harness 的根目录。
+- BUG 根因：esbuild 对每个源文件使用最近的 `tsconfig.json`。迁入后 `vora/` 上层是上游的 `tsconfig.json`（继承 `strict: true`），`build:clients` 的每个产物都多出 `"use strict";`，`npm run check` 报全部客户端过期。
+- 规则：`vora/tsconfig.json` 只写空的 `compilerOptions`，把插件工作区和上游配置隔开；产物与原 dsh-plugins 逐字节一致。新增的构建工具同样先确认它会不会向上查找配置（tsconfig、`.npmrc`、`pnpm-workspace.yaml`、lefthook）。
+- 回归验证：`node scripts/build-clients.mjs --check` 在 `vora/` 通过，且重建后的 `dsh/client.js` 与迁入前相同。

@@ -1,0 +1,60 @@
+# Vora Agent 发行：仓库、品牌、版本与更新
+
+本文是 Vora Agent 仓库结构、换品牌边界、版本号和更新发布的真源。合并上游的操作步骤见[跟进上游](upstream-sync.md)，每一处上游改动见 [UPSTREAM_CHANGES.md](../UPSTREAM_CHANGES.md)。
+
+## 1. 不变量
+
+1. **上游合并要便宜**。上游文件尽量不碰，必须碰的改动集中、登记、可由 `check-upstream-changes.mjs` 机器核对。
+2. **与官方 DeepSeek Harness 共存**。应用 ID、用户数据目录、Harness 主目录、URL 协议、安装包名和更新源全部分开，两个应用装在同一台电脑上互不影响。
+3. **外壳和运行时一起发版**。上游的 Electron 外壳与 `app.asar/dsh` 运行时在同一个安装包和更新包里，沿用不拆。
+4. **只改用户看得见的品牌**。`@deepseek-ai/*` 包名、`DSH_*` 环境变量、`@dsh-plugins/*` 插件包名和内部 ID 不动。
+5. **许可与商标**。上游 MIT（Copyright DeepSeek），根目录 `LICENSE` 与 `THIRD_PARTY_NOTICES.md` 原样保留。按上游 BRAND_GUIDELINES，可以说明「基于 DeepSeek Harness 构建」，但不用它的名称和鲸鱼标识作为我们的产品，不暗示官方背书。
+
+## 2. 仓库
+
+`rightkey-studio/vora-agent`（私有，是否公开由用户决定）是上游仓库的完整拷贝，不是 GitHub 的 fork。上游 remote 只用于拉取，push 地址禁用。
+
+- `vora/`：插件工作区（原 dsh-plugins，2026-12-08 不带历史迁入，旧历史留在本地的 dsh-plugins 仓库）、文档、品牌素材、打包与发布脚本、`release.json`。它是独立的 npm 工程，Node 版本见 `.node-version`；上游 pnpm workspace 不包含它。
+- `.github/README.md` 是仓库首页，`.github/workflows/vora-*.yml` 是我们的工作流；上游工作流文件保留，由 `vora-disable-upstream-workflows.yml` 在仓库里停用，Dependabot 配置已删除。
+- 迁入时排除：`.harness/`、Eva 官网 `apps/eva-site/`（含鲸鱼素材，官网不在本仓库范围）、`references/cindy` 与 `references/dsh-remote-web-ui` 两份上游快照、含鲸鱼标识与来源不明参考图的 `references/research/eva-pet-study`、`eva-site-accent`、`eva-site-cindy`。本机路径和用户名已从迁入内容中去掉。
+
+## 3. 换品牌
+
+`apps/desktop/src/product-brand.ts` 是所有产品身份的唯一来源，主进程和打包脚本都读它：
+
+| 项目 | Vora Agent | 官方 DSH |
+| --- | --- | --- |
+| 产品名 | Vora Agent | DeepSeek Harness |
+| 应用 ID | `studio.rightkey.vora-agent`（发布后不可改） | `com.deepseek.harness` |
+| 用户数据 | `~/Library/Application Support/Vora Agent` | `…/@deepseek-ai/dsh-desktop` |
+| Harness 主目录 | `~/.vora-agent`（未设 `DSH_HOME` 时） | `~/.dsh` |
+| URL 协议 | `vora-agent://` | `dsh://` |
+| 安装包 | `vora-agent-<版本>-<平台>…` | `deepseek-harness-…` |
+
+外壳文案在 8 种语言的字典里统一把产品名替换掉，不逐条改译文。关于面板和关于对话框加一行「基于 DeepSeek Harness <dsh 版本> 构建 · 部分设计参考 Cindy」。图标与安装器图片由 `vora/scripts/render-brand-assets.mjs` 从 `vora/brand/` 生成。
+
+新建的 profile 在上游 Web 模板之后启用首发预装插件（名单见[系统架构 §1](Knowledge/architecture/system-architecture.md#1-插件分层与交付)）。插件以 tarball 进入运行时包集合，随安装包离线安装；预装插件依赖的安装脚本由 `PRODUCT_RUNTIME_BUILD_DECISIONS` 逐个决定，pnpm 拒绝任何未登记的脚本。插件的 `dependencies` 只能放服务端代码真正 import 的包：客户端由 `build:clients` 打包进 `dsh/client.js`，只给客户端用的库放 `devDependencies`，否则会被装进运行时。
+
+不接 DeepSeek 的强制更新策略服务。上游的终端命令（macOS 的 `/usr/local/bin/dsh`）仍由用户在应用里主动安装，与官方 DSH 争用同一个命令，首版是否保留、改用什么名字尚未决定。
+
+## 4. 版本
+
+- 产品版本在 `vora/release.json` 的 `version`，从 `0.1.0` 开始，用于安装包、`app.getVersion()` 和更新渠道文件。
+- `release.json` 的 `upstream` 记录所基于的上游 tag 与 commit，只由上游同步改写。`app.asar/dsh` 里的运行时和外壳 `package.json` 保持上游版本号；上游的「构建版本必须延伸 dsh 版本」校验对产品版本放行。
+- 只跟上游的 rc 与正式版 tag。
+
+## 5. 更新日志
+
+用 GitHub 的 generate-notes（按合并的 PR）加 `.github/release.yml` 分组，不用按提交生成的工具：一次上游同步会带进大量上游提交，按 PR 只是一条「同步 DeepSeek Harness <tag>」。PR 标题用约定式前缀加中文（`vora-pr-title.yml` 检查并打标签）。发布脚本在说明最上方写所基于的上游 tag 与 commit，以及未签名安装提示。
+
+## 6. 打包与发布
+
+- `node vora/scripts/package.mjs <mac-arm64|mac-x64|win-x64>` 调上游的打包命令，默认未签名；`--signed` 走上游签名流程，需要证书，目前不申请。
+- 推送 `v<版本>` tag 后 `vora-release.yml` 在三个平台构建，`publish-release.mjs` 创建 GitHub 预发布版本并上传安装包、macOS 更新 ZIP 和 blockmap。
+- 更新源是 electron-updater 的 generic 渠道，地址 `https://github.com/rightkey-studio/vora-agent/releases/download/update-feed/`：滚动的 `update-feed` 发布里放 `nightly-mac.yml`（两种 Mac 架构合并）和 `nightly.yml`，条目用绝对地址指向对应版本发布里的文件。选 generic 而不是 electron-updater 的 GitHub provider，是为了不依赖 GitHub API 的「最新版本」语义和速率限制，渠道文件也能整体换到别的存储。
+- 所有构建都带更新源，包括未签名构建。`VORA_AGENT_UPDATE_FEED_URL` 只用于对本地镜像验证更新。
+
+### 更新的已知限制
+
+- **私有仓库**：发布附件不能匿名下载，已安装的应用读不到渠道文件。仓库公开、或把渠道文件和安装包放到公开存储之前，应用内更新不可用。
+- **macOS 未签名**：Squirrel.Mac 安装更新前校验新旧应用的代码签名是否同一身份，ad-hoc 签名通不过，检测和下载能完成，安装这一步会失败，只能下载新 DMG 覆盖安装。取得 Developer ID 签名后才能在 macOS 上自动更新。Windows 未签名可以更新，会有 SmartScreen 提示。
