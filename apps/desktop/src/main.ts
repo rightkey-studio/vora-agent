@@ -1,4 +1,7 @@
 /** Electron shell: desktop project ownership, custom protocol, windows, and lifecycle. */
+// VORA-PATCH(product-environment): must precede every import that resolves Harness paths.
+import { applyProductUpdateFeedOverride } from './product-environment.ts'
+import { PRODUCT_NAME, productAttribution } from './product-brand.ts'
 
 import { installFileActions } from './file-actions.ts'
 import { configurationFailure, channelSaveFailure, configurationMessage } from './update-configuration.ts'
@@ -384,6 +387,8 @@ async function main(): Promise<void> {
   const journalDirectory = process.env.DSH_DESKTOP_UPDATE_JOURNAL_DIR
   const updateJournal = journalDirectory === undefined ? undefined : new DesktopUpdateJournal(journalDirectory, app.getVersion())
   const resources = runtimeResources()
+  // VORA-PATCH(about): the About surfaces credit the bundled runtime version.
+  const bundledDshVersion = app.isPackaged ? readDesktopRuntime(resources.dsh).release.version : app.getVersion()
   const paths = resolveDesktopPaths()
   const development = !app.isPackaged
   const primaryRuntime = development
@@ -473,7 +478,9 @@ async function main(): Promise<void> {
   // chrome and its content never mix languages.
   const showAbout = async (): Promise<void> => {
     await ordinaryMessageBox({ type: 'info', title: locale.messages.aboutMenu, message: locale.messages.aboutProduct,
-      detail: formatDesktopMessage(locale.messages.aboutVersion, { version: app.getVersion() }),
+      // VORA-PATCH(about): credit the upstream runtime beside the product version.
+      detail: `${formatDesktopMessage(locale.messages.aboutVersion, { version: app.getVersion() })}\n${
+        productAttribution(locale.id, bundledDshVersion)}`,
       buttons: [locale.messages.updateAcknowledge], cancelId: 0 })
   }
   const commandManager = new DesktopCommandManager({
@@ -702,6 +709,7 @@ async function main(): Promise<void> {
     packagedChannel, changing: false,
     ...(initialChannel.kind === 'error' ? { error: configurationFailure(initialChannel.error) } : {}) }
   const updateChannel = initialChannel.kind === 'ready' ? initialChannel.channel : packagedChannel
+  applyProductUpdateFeedOverride() // VORA-PATCH(update-feed)
   const updates = new DesktopUpdateCoordinator(
     publishUpdate,
     async () => {
@@ -1158,11 +1166,11 @@ async function main(): Promise<void> {
   const applicationIconPath = development ? join(app.getAppPath(), 'resources', 'icon-windows.png')
     : join(process.resourcesPath, 'icon.png')
   app.setAboutPanelOptions({
-    applicationName: 'DeepSeek Harness',
+    applicationName: PRODUCT_NAME, // VORA-PATCH(about)
     applicationVersion: app.getVersion(),
     // The release has no separate build number; omit Electron's bundle version.
     version: '',
-    copyright: '',
+    copyright: productAttribution(currentDesktopLocale().id, bundledDshVersion),
     iconPath: applicationIconPath,
   })
   // A custom application menu replaces Electron's default menu, so macOS needs

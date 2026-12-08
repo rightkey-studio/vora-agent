@@ -1,4 +1,5 @@
 /** Typed shell copy for every shipped language owned by the Electron shell. */
+import { brandMessages } from './product-brand.ts' // VORA-PATCH(locale-brand)
 
 export const en = {
   cliCommandMenu: 'Manage dsh Command…',
@@ -1545,7 +1546,9 @@ export const pt = {
   mandatoryNotification: 'Retorne ao aplicativo para confirmar a instalação e reinicie.',
 } satisfies DesktopMessages
 
-const dictionaries = { en, zh, ja, es, fr, de, ru, pt }
+// VORA-PATCH(locale-brand): every shipped dictionary names the product, not the upstream shell.
+const dictionaries = { en: brandMessages(en), zh: brandMessages(zh), ja: brandMessages(ja), es: brandMessages(es),
+  fr: brandMessages(fr), de: brandMessages(de), ru: brandMessages(ru), pt: brandMessages(pt) }
 
 /** Locale payload exposed to the Desktop-owned renderer. */
 export interface DesktopLocale {
@@ -1560,7 +1563,7 @@ export function resolveDesktopLocale(locale: string): DesktopLocale {
     const id = primary as keyof typeof dictionaries
     return { id: id === 'zh' ? 'zh-CN' : id, messages: dictionaries[id] }
   }
-  return { id: 'en', messages: en }
+  return { id: 'en', messages: dictionaries.en } // VORA-PATCH(locale-brand)
 }
 
 /**

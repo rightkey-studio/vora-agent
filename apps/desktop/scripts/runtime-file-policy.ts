@@ -1,4 +1,9 @@
 /** Desktop-only omissions from already installed production npm packages. */
+import { excludedNames } from 'app-builder-lib/out/fileMatcher.js' // VORA-PATCH(builder-exclusions)
+
+// VORA-PATCH(builder-exclusions): electron-builder drops entries with these names (.gitkeep, .npmignore, …)
+// while copying the runtime, so the sealed inventory must omit them too; preinstalled plugin dependencies contain them.
+const BUILDER_EXCLUDED_NAMES = new Set(excludedNames.split(','))
 
 /**
  * Identify build, diagnostic and other-platform files omitted from the immutable Desktop runtime.
@@ -16,6 +21,8 @@ export function desktopRuntimeFileExclusion(
   if (parts.some(part => ['.bin', '.pnpm', '.modules.yaml', '.pnpm-workspace-state-v1.json'].includes(part))) {
     return 'package-manager metadata'
   }
+  // VORA-PATCH(builder-exclusions)
+  if (parts.some(part => BUILDER_EXCLUDED_NAMES.has(part))) return 'electron-builder default exclusion'
   const file = parts.at(-1)!
   if (/\.(?:[cm]?[jt]s|css)\.map$/u.test(file)) return 'source map'
   if (/\.d\.[cm]?ts$/u.test(file)) return 'TypeScript declaration'

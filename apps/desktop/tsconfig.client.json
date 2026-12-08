@@ -7,7 +7,9 @@
   "include": [
     "src/client",
     "src/welcome-api.ts",
-    "src/locale.ts"
+    "src/locale.ts",
+    // VORA-PATCH(locale-brand): locale.ts reads the product name.
+    "src/product-brand.ts"
   ],
   "references": [
     {

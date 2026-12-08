@@ -26,9 +26,12 @@ import {
 import { capture } from '../../../scripts/release/process.ts'
 import { tarballFiles } from '../../../scripts/release/tarball.ts'
 import { desktopTargetPlatform, resolveDesktopBuildTarget, resolveDesktopTargetBuildPaths } from './desktop-build-paths.mjs'
+// VORA-PATCH(preinstall): the preinstalled plugins ship in the runtime package set beside dsh.
+import { PRODUCT_PREINSTALLED_BUNDLES } from '../src/product-brand.ts'
+import { PRODUCT_PLUGIN_TARBALLS } from './product-release.mjs'
 
 const DSH_PACKAGE = '@deepseek-ai/dsh'
-const ROOT_PACKAGES = [DSH_PACKAGE, DESKTOP_HOST_PACKAGE] as const
+const ROOT_PACKAGES = [DSH_PACKAGE, DESKTOP_HOST_PACKAGE, ...PRODUCT_PREINSTALLED_BUNDLES] as const // VORA-PATCH(preinstall)
 const APP_ROOT = resolve(import.meta.dirname, '..')
 const REPOSITORY_ROOT = resolve(APP_ROOT, '..', '..')
 
@@ -186,6 +189,7 @@ function main(): void {
     buildPaths.packedDsh,
     buildPaths.packedVendor,
     buildPaths.packedLandlock,
+    PRODUCT_PLUGIN_TARBALLS, // VORA-PATCH(preinstall)
   ]
   const { values } = parseArgs({
     options: { from: { type: 'string', multiple: true }, out: { type: 'string' } },

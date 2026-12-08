@@ -24,6 +24,7 @@
  */
 
 import { parse } from 'semver'
+import { PRODUCT_VERSION } from './product-release.mjs' // VORA-PATCH(product-version)
 
 /** Environment variable that carries the build version through one packaging and upload run. */
 export const DESKTOP_BUILD_VERSION_ENV = 'DSH_DESKTOP_BUILD_VERSION'
@@ -66,6 +67,7 @@ export function validateDesktopBuildVersion(buildVersion, productVersion) {
   const build = parseVersion(buildVersion, 'build version')
   const product = parseVersion(productVersion, 'product version')
   if (build.version === product.version) return build.version
+  if (build.version === PRODUCT_VERSION) return build.version // VORA-PATCH(product-version)
   if (build.compareMain(product) !== 0) {
     throw new Error(`desktop build version: ${buildVersion} must extend product version ${productVersion}`)
   }

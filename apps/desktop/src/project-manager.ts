@@ -24,6 +24,7 @@ import type { DesktopRelease } from './release.ts'
 import { readDesktopRuntime } from './runtime-tree.ts'
 import { initProfile, removeLinkProjections, sanitizeProfile } from '@deepseek-ai/dsh-app-boot'
 import { PROFILE_TEMPLATES, type ProfileTemplate } from '@deepseek-ai/dsh-official-bundles'
+import { PRODUCT_PREINSTALLED_BUNDLES, PRODUCT_RUNTIME_BUILD_DECISIONS } from './product-brand.ts' // VORA-PATCH(preinstall)
 
 const PROJECT_NAME = '@deepseek-ai/dsh-desktop-runtime'
 const DSH_PACKAGE = '@deepseek-ai/dsh'
@@ -45,6 +46,8 @@ function workspaceFile(overrides: Readonly<Record<string, string>> = {}): string
     ? CORE_BUILD_PACKAGE
     : `${CORE_BUILD_PACKAGE}@${coreBuildSpec.replace('file:./', 'file:')}`
   return `packages:\n  - .\n\n${overrideSection}${WORKSPACE_SETTINGS}allowBuilds:\n  node-pty: true\n  koffi: true\n  fs-ext: true\n  ${JSON.stringify(coreBuildKey)}: true\n  '@google/genai': false\n  protobufjs: false\n  node-addon-require-builtin: false\n`
+    // VORA-PATCH(preinstall): install-script decisions for the preinstalled plugins' dependencies.
+    + Object.entries(PRODUCT_RUNTIME_BUILD_DECISIONS).map(([name, allowed]) => `  ${JSON.stringify(name)}: ${String(allowed)}\n`).join('')
 }
 
 function migrateProfileSettings(projectDir: string): void {
@@ -171,5 +174,7 @@ export function createDevelopmentProjectMetadata(projectDir: string, release: De
 
 /** Create the first external plugin profile without running a package manager. */
 export function createPluginProfile(projectDir: string): void {
-  initProfile(projectDir, WEB_PROFILE.bundles)
+  // VORA-PATCH(preinstall): a new profile enables the preinstalled plugins after the web template;
+  // plugin recovery still falls back to the bare template.
+  initProfile(projectDir, [...WEB_PROFILE.bundles, ...PRODUCT_PREINSTALLED_BUNDLES])
 }
