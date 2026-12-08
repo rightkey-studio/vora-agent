@@ -1,0 +1,53 @@
+{
+  "name": "@dsh-plugins/dsh-health",
+  "version": "0.1.0",
+  "description": "健身饮食：按日管理训练、餐食、身体记录与目标。",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "exports": {
+    ".": "./dsh/index.js",
+    "./dsh": "./dsh/index.js",
+    "./client": "./dsh/client.js",
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "dsh": ">=0.2.1-rc.3"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [],
+      "platform": "web",
+      "immediately": true
+    },
+    "meta": {
+      "id": "dsh-health",
+      "name": "dsh-health",
+      "description": "健身饮食：按日管理训练、餐食、身体记录与目标。",
+      "configSchema": null,
+      "layer": "product"
+    },
+    "engines": {
+      "dsh": ">=0.2.1-rc.3"
+    }
+  },
+  "dependencies": {
+    "radix-ui": "^1.6.7",
+    "@base-ui/react": "^1.8.0",
+    "react-day-picker": "^9.14.0",
+    "@hugeicons/core-free-icons": "^4.2.2",
+    "@hugeicons/react": "^1.1.9"
+  },
+  "peerDependencies": {
+    "react": "^18.2.0 || ^19.0.0",
+    "@deepseek-ai/dsh": ">=0.2.1-rc.3"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh": {
+      "optional": true
+    }
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "name": "@dsh-plugins/dsh-agent-desktop",
+  "version": "0.1.0",
+  "description": "直接复用 agent-desktop 的通用 macOS 应用控制与授权键鼠能力。",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "exports": {
+    ".": "./dsh/index.js",
+    "./dsh": "./dsh/index.js",
+    "./client": "./dsh/client.js",
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "dsh": ">=0.2.1-rc.3"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "slots",
+        "connection"
+      ],
+      "platform": "web",
+      "immediately": true
+    },
+    "meta": {
+      "id": "agent-desktop",
+      "name": "dsh-agent-desktop",
+      "description": "通用 macOS 应用控制、用户授权的前台键鼠与窗口观察；视觉分析路由到 DSH 已配置的视觉模型。",
+      "layer": "control",
+      "settingsPanel": {}
+    },
+    "engines": {
+      "dsh": ">=0.2.1-rc.3"
+    }
+  },
+  "dependencies": {
+    "radix-ui": "^1.6.7"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh": ">=0.2.1-rc.3"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh": {
+      "optional": true
+    }
+  }
+}

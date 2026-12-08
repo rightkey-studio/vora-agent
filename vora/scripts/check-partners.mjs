@@ -1,0 +1,429 @@
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import { assertIsolatedEnvironment, createCheckEnvironment } from './isolated-environment.mjs'
+
+// Isolation guards, judged against a fake home that has real-looking roots.
+const fakeHome = realpathSync(mkdtempSync(join(tmpdir(), 'check-partners-guard-')))
+try {
+  const realPlugins = join(fakeHome, '.dsh-plugins')
+  mkdirSync(join(fakeHome, '.dsh')); mkdirSync(join(realPlugins, 'assistant'), { recursive: true })
+  symlinkSync(realPlugins, join(fakeHome, 'linked-plugins'))
+  symlinkSync(join(realPlugins, 'assistant'), join(fakeHome, 'linked-assistant'))
+  symlinkSync(fakeHome, join(fakeHome, 'linked-home'))
+  const copy = join(fakeHome, 'copy')
+  const caseInsensitive = existsSync(join(fakeHome, '.DSH-PLUGINS'))
+  // macOS firmlinks: the same directory under /System/Volumes/Data, which realpath(3) keeps as written.
+  const firmlinked = join('/System/Volumes/Data', realPlugins)
+  // Spellings of the real plugin root that string comparison misses: letter case,
+  // a trailing slash, `.` and empty segments, `..` after a link (path.resolve and
+  // the JS realpathSync drop `link/..` before following the link), linked ancestors.
+  const realSpellings = [realPlugins + '/', `${fakeHome}/./.dsh-plugins`, `${fakeHome}//.dsh-plugins`, `${fakeHome}/linked-assistant/..`, join(fakeHome, 'linked-home', '.dsh-plugins'), join(fakeHome, 'linked-plugins'),
+    ...(caseInsensitive ? [join(fakeHome, '.DSH-PLUGINS'), join(fakeHome.toUpperCase(), '.Dsh-Plugins')] : []), ...(existsSync(firmlinked) ? [firmlinked] : [])]
+
+  // Scripts that use the caller's copy (Host and Desktop launches): both set, neither in or under a real root.
+  const guard = env => assertIsolatedEnvironment({ env, home: fakeHome })
+  assert.throws(() => guard({}), /DSH_HOME 必须设置/)
+  assert.throws(() => guard({ DSH_HOME: copy }), /DSH_PLUGINS_HOME 必须设置/)
+  assert.throws(() => guard({ DSH_HOME: 'relative', DSH_PLUGINS_HOME: copy }), /绝对路径/)
+  assert.throws(() => guard({ DSH_HOME: join(fakeHome, '.dsh'), DSH_PLUGINS_HOME: copy }), /真实的 DSH_HOME/)
+  assert.throws(() => guard({ DSH_HOME: join(fakeHome, '.dsh-plugins'), DSH_PLUGINS_HOME: copy }), /真实的 DSH_PLUGINS_HOME/)
+  for (const inside of [join(realPlugins, 'assistant'), join(realPlugins, 'not-yet', 'plugins'), ...realSpellings, ...(caseInsensitive ? [join(fakeHome, '.DSH-PLUGINS', 'not-yet')] : [])]) {
+    assert.throws(() => guard({ DSH_HOME: copy, DSH_PLUGINS_HOME: inside }), /真实的 DSH_PLUGINS_HOME/, inside)
+  }
+  assert.throws(() => guard({ DSH_HOME: copy, DSH_PLUGINS_HOME: `${copy}/missing/../plugins` }), /不能含 \. 或 \.\./)
+  assert.equal(guard({ DSH_HOME: join(copy, 'dsh'), DSH_PLUGINS_HOME: join(copy, 'plugins') }).pluginsHome, join(copy, 'plugins'))
+  // A real root that does not exist yet is matched by name, in any case.
+  const freshHome = join(fakeHome, 'fresh-home'); mkdirSync(freshHome)
+  for (const inside of [join(freshHome, '.dsh-plugins'), join(freshHome, '.dsh-plugins', 'assistant'), join(freshHome, '.DSH-PLUGINS', 'assistant')]) {
+    assert.throws(() => assertIsolatedEnvironment({ env: { DSH_HOME: copy, DSH_PLUGINS_HOME: inside }, home: freshHome }), /真实的 DSH_PLUGINS_HOME/, inside)
+  }
+  assert.ok(assertIsolatedEnvironment({ env: { DSH_HOME: join(freshHome, '.dsh-copy'), DSH_PLUGINS_HOME: join(freshHome, '.dsh-plugins-copy') }, home: freshHome }))
+
+  // Checks build their own copy and refuse only a variable that names a real root.
+  const parent = join(fakeHome, 'tmp'); mkdirSync(parent)
+  const check = (env, home = fakeHome) => createCheckEnvironment('check-partners-probe', { env, home, parent })
+  for (const real of realSpellings) assert.throws(() => check({ DSH_PLUGINS_HOME: real }), /就是用户真实的 DSH_PLUGINS_HOME/, real)
+  assert.throws(() => check({ DSH_HOME: join(fakeHome, '.dsh') }), /就是用户真实的 DSH_HOME/)
+  assert.throws(() => check({ DSH_HOME: realPlugins }), /就是用户真实的 DSH_PLUGINS_HOME/)
+  assert.throws(() => check({ DSH_PLUGINS_HOME: join(freshHome, '.DSH-PLUGINS') }, freshHome), /就是用户真实的 DSH_PLUGINS_HOME/)
+  assert.throws(() => check({ DSH_PLUGINS_HOME: 'relative' }), /绝对路径/)
+  assert.deepEqual(readdirSync(parent), [], 'a refused check creates nothing')
+  // Unset (plain `npm run check`), missing folders outside, and the maintenance
+  // sandbox's scratch folders inside ~/.dsh-plugins all get a fresh copy.
+  const scratch = join(realPlugins, 'assistant', 'maintenance', randomUUID(), 'scratch'); mkdirSync(scratch, { recursive: true })
+  for (const [env, under] of [[{}, parent], [{ DSH_HOME: join(fakeHome, 'absent', 'dsh'), DSH_PLUGINS_HOME: join(fakeHome, 'absent', 'plugins') }, parent], [{ DSH_HOME: join(scratch, 'dsh'), DSH_PLUGINS_HOME: join(scratch, 'plugins') }, scratch]]) {
+    const before = { ...env }
+    const built = createCheckEnvironment('check-partners-probe', { env, home: fakeHome, parent: under })
+    assert.equal(env.DSH_HOME, built.dshHome); assert.equal(env.DSH_PLUGINS_HOME, built.pluginsHome)
+    assert.ok(statSync(built.dshHome).isDirectory() && statSync(built.pluginsHome).isDirectory(), JSON.stringify(before))
+    assert.equal(realpathSync(join(built.root, '..')), realpathSync(under))
+    built.remove()
+    assert.ok(!existsSync(built.root))
+  }
+  assert.throws(() => guard({ DSH_HOME: join(scratch, 'dsh'), DSH_PLUGINS_HOME: join(scratch, 'plugins') }), /真实的 DSH_PLUGINS_HOME/, 'the strict guard still refuses the scratch inside ~/.dsh-plugins')
+} finally { rmSync(fakeHome, { recursive: true, force: true }) }
+
+const isolation = createCheckEnvironment('check-partners')
+const { PartnerRegistry, DATABASE_FILE } = await import('../packages/dsh-assistant/core/partners/registry.js')
+const { DEFAULT_SOUL, PartnerHome } = await import('../packages/dsh-assistant/core/partners/home.js')
+const { partnerNameKey } = await import('../packages/dsh-assistant/core/partners/names.js')
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+const workRoot = isolation.pluginsHome
+const dshHome = isolation.dshHome
+const rejects = (run, code) => assert.throws(run, error => error.code === code, `expected ${code}`)
+const md5Tree = path => readdirSync(path, { recursive: true }).sort().map(name => [name, statSync(join(path, name)).isFile() ? readFileSync(join(path, name), 'utf8') : '/'])
+const mode = path => statSync(path).mode & 0o777
+
+// Opens one registry per process at the same instant: every process imports
+// first, reports ready, and opens only when all of them are told to go.
+async function openConcurrently(root, parties) {
+  const registryUrl = new URL('../packages/dsh-assistant/core/partners/registry.js', import.meta.url).href
+  const source = `const { PartnerRegistry } = await import(${JSON.stringify(registryUrl)})
+process.stdout.write('ready\\n')
+process.stdin.once('data', () => {
+  try {
+    const registry = new PartnerRegistry(${JSON.stringify(root)})
+    registry.create({ name: 'hx-test-race-' + process.pid })
+    registry.close()
+    process.exit(0)
+  } catch (error) { console.error(error.message); process.exit(3) }
+})`
+  const children = Array.from({ length: parties }, () => spawn(process.execPath, ['--input-type=module', '-e', source], { stdio: ['pipe', 'pipe', 'pipe'] }))
+  const exits = children.map(child => new Promise(resolve => {
+    let error = ''
+    child.stderr.on('data', chunk => { error += chunk })
+    child.once('exit', code => resolve({ code, error: error.trim() }))
+  }))
+  await Promise.all(children.map(child => new Promise((resolve, reject) => {
+    child.stdout.once('data', resolve)
+    child.once('exit', () => reject(Error('a racer exited before it was ready')))
+  })))
+  for (const child of children) child.stdin.end('go\n')
+  return Promise.all(exits)
+}
+
+try {
+  const root = join(workRoot, 'assistant')
+  const legacy = ['cordis', 'minimal', 'ptc', 'standard']
+  for (const name of legacy) {
+    mkdirSync(join(root, 'partners', name, 'home'), { recursive: true })
+    writeFileSync(join(root, 'partners', name, 'state.json'), JSON.stringify({ preset: name }))
+  }
+  const legacyBefore = md5Tree(join(root, 'partners'))
+  let tick = 1_000
+  const registry = new PartnerRegistry(root, { now: () => (tick += 1) })
+
+  // Tables and columns from §4.1 (no group tables in this period).
+  const db = new DatabaseSync(join(root, DATABASE_FILE))
+  const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all().map(row => row.name)
+  assert.deepEqual(tables, ['messages', 'partner_profile_versions', 'partner_profiles', 'partner_session_links', 'sessions'])
+  const required = {
+    partner_profiles: ['id', 'display_name', 'description', 'avatar', 'status', 'hidden_at', 'pinned_at', 'attention_reason', 'current_version', 'canonical_session_id'],
+    partner_profile_versions: ['partner_id', 'version', 'identity_source', 'capabilities_json'],
+    partner_session_links: ['partner_id', 'session_id', 'profile_version', 'role', 'route_key', 'archived_at'],
+    sessions: ['title', 'working_dir', 'engine', 'engine_session_id', 'route_json', 'pending_switch_json'],
+    messages: ['session_id', 'role', 'content_json', 'tool_use_id', 'source', 'engine', 'model', 'created_at'],
+  }
+  for (const [table, columns] of Object.entries(required)) {
+    const present = db.prepare(`PRAGMA table_info(${table})`).all().map(column => column.name)
+    for (const column of columns) assert.ok(present.includes(column), `${table}.${column}`)
+  }
+  const statusCheck = db.prepare("SELECT sql FROM sqlite_master WHERE name = 'partner_profiles'").get().sql
+  for (const status of ['active', 'paused', 'error', 'archived', 'deleting']) assert.match(statusCheck, new RegExp(`'${status}'`))
+
+  // Name-only creation: generated ID, full home layout, generic identity, empty USER.md.
+  const eva = registry.create({ name: 'Eva', kind: 'default' })
+  const solo = registry.create({ name: 'hx-test-solo' })
+  for (const partner of [eva, solo]) {
+    assert.match(partner.id, UUID)
+    assert.ok(!legacy.includes(partner.id))
+    assert.equal(partner.version, 1)
+    assert.ok(partner.canonicalSessionId)
+  }
+  const soloHome = join(root, 'partners', solo.id)
+  for (const file of ['SOUL.md', 'system_prompt.md', 'workbench.json', 'memories/USER.md', 'memories/MEMORY.md']) assert.ok(statSync(join(soloHome, file)).isFile(), file)
+  for (const directory of ['workspace', 'memories', 'skills']) assert.ok(statSync(join(soloHome, directory)).isDirectory(), directory)
+  assert.equal(readFileSync(join(soloHome, 'SOUL.md'), 'utf8'), DEFAULT_SOUL)
+  assert.ok(DEFAULT_SOUL.trim() && !DEFAULT_SOUL.includes('hx-test-solo'), 'the default identity is generic')
+  assert.equal(readFileSync(join(soloHome, 'memories/USER.md'), 'utf8'), '')
+  assert.deepEqual(JSON.parse(readFileSync(join(soloHome, 'workbench.json'), 'utf8')), { directories: [] })
+  assert.equal(registry.version(solo.id, 1).soul, DEFAULT_SOUL)
+  const canonical = registry.session(solo.canonicalSessionId)
+  assert.equal(canonical.role, 'canonical'); assert.equal(canonical.partnerId, solo.id); assert.equal(canonical.workingDir, null)
+  assert.deepEqual(md5Tree(join(root, 'partners')).filter(([name]) => legacy.some(dir => name === dir || name.startsWith(dir + '/'))), legacyBefore, 'old preset folders are untouched')
+
+  // A generated ID that already names a folder is skipped, never adopted.
+  const taken = randomUUID()
+  mkdirSync(join(root, 'partners', taken))
+  writeFileSync(join(root, 'partners', taken, 'keep.txt'), 'keep')
+  const fresh = randomUUID()
+  const ids = [taken, fresh]
+  const scripted = new PartnerRegistry(root, { now: () => (tick += 1), generateId: () => ids.shift() ?? randomUUID() })
+  const collided = scripted.create({ name: 'hx-test-collided' })
+  assert.equal(collided.id, fresh)
+  assert.deepEqual(readdirSync(join(root, 'partners', taken)), ['keep.txt'])
+  scripted.close()
+  rmSync(join(root, 'partners', taken), { recursive: true })
+
+  // Duplicate names after trimming, NFKC and case folding.
+  for (const name of [' Eva ', 'eva', 'Ｅｖａ', 'EVA', 'Eva​', '　Eva']) rejects(() => registry.create({ name }), 'duplicate-name')
+  rejects(() => registry.update(solo.id, { name: 'ｅｖａ' }), 'duplicate-name')
+  for (const name of ['', '   ', '​', 'a\u0007b', 'x'.repeat(41)]) rejects(() => registry.create({ name }), 'invalid-name')
+  assert.equal(partnerNameKey(' Ｅｖａ '), 'eva')
+  assert.throws(() => db.prepare("INSERT INTO partner_profiles (id, display_name, name_key, created_at, updated_at) VALUES (?, 'Eva2', 'eva', 1, 1)").run(randomUUID()), /UNIQUE constraint failed: partner_profiles.name_key/, 'the database itself rejects a duplicate name key')
+  const homesBefore = readdirSync(join(root, 'partners')).sort()
+  const assertNameFree = registry.assertNameFree
+  registry.assertNameFree = () => {}
+  rejects(() => registry.create({ name: 'EVA' }), 'duplicate-name')
+  registry.assertNameFree = assertNameFree
+  assert.deepEqual(readdirSync(join(root, 'partners')).sort(), homesBefore, 'a creation lost to a concurrent writer leaves no home behind')
+  assert.equal(registry.list({ includeHidden: true }).length, 3)
+
+  // A second canonical link is rejected by the database constraint.
+  db.prepare("INSERT INTO sessions (id, created_at, updated_at) VALUES ('s-extra', 1, 1)").run()
+  assert.throws(() => db.prepare("INSERT INTO partner_session_links (id, partner_id, session_id, profile_version, role, created_at) VALUES (?, ?, 's-extra', 1, 'canonical', 1)").run(randomUUID(), solo.id), /UNIQUE constraint failed: partner_session_links.partner_id/)
+  rejects(() => registry.createSession(solo.id, { role: 'canonical' }), 'canonical-exists')
+  assert.equal(registry.get(solo.id).canonicalSessionId, solo.canonicalSessionId)
+  db.prepare("DELETE FROM sessions WHERE id = 's-extra'").run()
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM sessions').get().n, 3, 'the refused session was rolled back with its link')
+
+  // Profile edits bump the version and keep the canonical session.
+  const edited = registry.update(solo.id, { soul: '你说话简短。\n', description: '测试伙伴' })
+  assert.equal(edited.version, 2); assert.equal(edited.canonicalSessionId, solo.canonicalSessionId)
+  assert.equal(readFileSync(join(soloHome, 'SOUL.md'), 'utf8'), '你说话简短。\n')
+  assert.equal(registry.version(solo.id, 2).soul, '你说话简短。\n'); assert.equal(registry.version(solo.id, 1).soul, DEFAULT_SOUL)
+  assert.equal(registry.update(solo.id, { description: '测试伙伴' }).version, 2, 'an edit that changes nothing adds no version')
+  const renamed = registry.update(solo.id, { name: 'HX-TEST-SOLO', capabilities: { skills: { a: true } } }, { expectedVersion: 2 })
+  assert.equal(renamed.version, 3); assert.equal(renamed.name, 'HX-TEST-SOLO'); assert.equal(renamed.canonicalSessionId, solo.canonicalSessionId)
+  assert.deepEqual(registry.version(solo.id, 3).capabilities, { skills: { a: true } })
+  rejects(() => registry.update(solo.id, { description: 'stale' }, { expectedVersion: 2 }), 'version-conflict')
+  const writeSystemPrompt = PartnerHome.prototype.writeSystemPrompt
+  let failures = 1
+  PartnerHome.prototype.writeSystemPrompt = function (text) { if (failures-- > 0) throw Error('disk full'); return writeSystemPrompt.call(this, text) }
+  assert.throws(() => registry.update(solo.id, { soul: '不该留下', systemPrompt: '也不该留下' }), /disk full/)
+  PartnerHome.prototype.writeSystemPrompt = writeSystemPrompt
+  assert.equal(readFileSync(join(soloHome, 'SOUL.md'), 'utf8'), '你说话简短。\n', 'a failed edit restores the file it already wrote')
+  assert.equal(readFileSync(join(soloHome, 'system_prompt.md'), 'utf8'), '')
+  assert.equal(registry.get(solo.id).version, 3)
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM partner_profile_versions WHERE partner_id = ?').get(solo.id).n, 3, 'the version row was rolled back')
+  const otherWriter = new PartnerRegistry(root, { now: () => (tick += 1) })
+  otherWriter.update(solo.id, { soul: '另一处的修改。\n' }, { expectedVersion: 3 })
+  rejects(() => registry.update(solo.id, { soul: '基于旧版本' }, { expectedVersion: 3 }), 'version-conflict')
+  assert.equal(readFileSync(join(soloHome, 'SOUL.md'), 'utf8'), '另一处的修改。\n', 'the losing editor never overwrites the winner')
+  otherWriter.update(solo.id, { soul: '你说话简短。\n' })
+  otherWriter.close()
+  assert.equal(registry.get(solo.id).version, 5)
+  rejects(() => registry.update(solo.id, { capabilities: [] }), 'invalid-json')
+  rejects(() => registry.update(solo.id, { soul: 'x'.repeat(70_000) }), 'text-too-large')
+
+  // Timeline rows: ordered, idempotent per client ID, hand-off kept on agent_switch.
+  const first = registry.appendMessage(solo.canonicalSessionId, { clientId: 'turn-1-user', role: 'user', content: { text: '你好' }, source: 'user' })
+  assert.equal(registry.appendMessage(solo.canonicalSessionId, { clientId: 'turn-1-user', role: 'user', content: { text: '重复' }, source: 'user' }).id, first.id)
+  registry.appendMessage(solo.canonicalSessionId, { role: 'assistant', content: { text: '你好！' }, source: 'engine', engine: 'dsh', model: 'stub' })
+  registry.appendMessage(solo.canonicalSessionId, { role: 'agent_switch', content: { handoff: '交接全文' }, source: 'host' })
+  assert.deepEqual(registry.messages(solo.canonicalSessionId).map(row => [row.seq, row.role]), [[1, 'user'], [2, 'assistant'], [3, 'agent_switch']])
+  assert.equal(registry.messages(solo.canonicalSessionId)[2].content.handoff, '交接全文')
+  rejects(() => registry.appendMessage(solo.canonicalSessionId, { role: 'narrator', content: {}, source: 'x' }), 'invalid-role')
+  const imported = registry.appendMessage(solo.canonicalSessionId, { id: 'legacy-7', role: 'user', content: { text: '旧消息' }, source: 'migration', createdAt: 42 })
+  assert.equal(imported.id, 'legacy-7'); assert.equal(imported.createdAt, 42)
+  rejects(() => registry.appendMessage(eva.canonicalSessionId, { id: 'legacy-7', role: 'user', content: { text: '撞 ID' }, source: 'migration' }), 'message-id-taken')
+  assert.equal(registry.messages(eva.canonicalSessionId).length, 0)
+
+  // Deleting an ordinary partner removes everything it owns here; the DSH native session stays.
+  const doomed = registry.create({ name: 'hx-test-doomed' })
+  const history = registry.createSession(doomed.id, { role: 'history', title: '旧会话' })
+  const native = 'dsh-native-' + randomUUID()
+  const nativeFile = join(dshHome, 'sessions', `${native}.jsonl`)
+  mkdirSync(join(dshHome, 'sessions'), { recursive: true }); writeFileSync(nativeFile, '{"type":"session"}\n')
+  registry.setEngineHandle(doomed.canonicalSessionId, { engine: 'dsh', engineSessionId: native, route: { engine: 'dsh:assistant-partner' } })
+  rejects(() => registry.setEngineHandle(solo.canonicalSessionId, { engine: 'dsh', engineSessionId: native }), 'engine-handle-taken')
+  for (const sessionId of [doomed.canonicalSessionId, history.id]) registry.appendMessage(sessionId, { role: 'user', content: { text: 'bye' }, source: 'user' })
+  registry.memory(doomed.id).write({ type: 'user', name: 'likes', title: '偏好', body: '喜欢茶。' })
+  registry.update(doomed.id, { soul: '临别\n' })
+  const soloMessages = registry.messages(solo.canonicalSessionId).length
+  registry.delete(doomed.id)
+  const count = (table, column, value) => db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE ${column} = ?`).get(value).n
+  assert.equal(count('partner_profiles', 'id', doomed.id), 0)
+  assert.equal(count('partner_profile_versions', 'partner_id', doomed.id), 0)
+  assert.equal(count('partner_session_links', 'partner_id', doomed.id), 0)
+  for (const sessionId of [doomed.canonicalSessionId, history.id]) { assert.equal(count('sessions', 'id', sessionId), 0); assert.equal(count('messages', 'session_id', sessionId), 0) }
+  assert.ok(!existsSync(join(root, 'partners', doomed.id)))
+  assert.ok(existsSync(nativeFile), 'the DSH native session file remains')
+  assert.equal(registry.messages(solo.canonicalSessionId).length, soloMessages, 'other partners keep their timeline')
+  rejects(() => registry.get(doomed.id), 'not-found')
+
+  // The default partner cannot be deleted, by the API or the database.
+  rejects(() => registry.delete(eva.id), 'default-partner')
+  assert.throws(() => db.prepare('DELETE FROM partner_profiles WHERE id = ?').run(eva.id), /default partner cannot be deleted/)
+  assert.throws(() => db.prepare("UPDATE partner_profiles SET kind = 'custom' WHERE id = ?").run(eva.id), /default partner cannot become a custom partner/, 'the delete guard cannot be sidestepped by changing the kind first')
+  rejects(() => registry.create({ name: 'hx-test-second-default', kind: 'default' }), 'default-exists')
+  const getDefault = registry.getDefault
+  registry.getDefault = () => null
+  rejects(() => registry.create({ name: 'hx-test-raced-default', kind: 'default' }), 'default-exists')
+  registry.getDefault = getDefault
+  assert.equal(registry.get(eva.id).status, 'active')
+
+  // An interrupted deletion is finished on the next open.
+  const interrupted = registry.create({ name: 'hx-test-interrupted' })
+  db.prepare("UPDATE partner_profiles SET status = 'deleting' WHERE id = ?").run(interrupted.id)
+  assert.equal(registry.list({ includeHidden: true }).some(partner => partner.id === interrupted.id), false)
+  // A partner waiting to finish its deletion no longer holds its name.
+  const successor = registry.create({ name: 'HX-test-interrupted' })
+  const reopened = new PartnerRegistry(root)
+  assert.equal(count('partner_profiles', 'id', interrupted.id), 0)
+  assert.ok(!existsSync(join(root, 'partners', interrupted.id)))
+  assert.deepEqual(reopened.deletionFailures, [])
+  assert.equal(reopened.get(successor.id).name, 'HX-test-interrupted', 'finishing the old deletion leaves the new partner with that name')
+  reopened.close()
+  registry.delete(successor.id)
+
+  // Display-only state changes do not version the profile.
+  registry.setHidden(collided.id, true)
+  assert.ok(!registry.list().some(partner => partner.id === collided.id))
+  assert.ok(registry.list({ includeHidden: true }).some(partner => partner.id === collided.id))
+  registry.setPinned(solo.id, true)
+  assert.equal(registry.list()[0].id, solo.id)
+  assert.equal(registry.setStatus(solo.id, 'paused').version, 5)
+  rejects(() => registry.setStatus(solo.id, 'deleting'), 'invalid-status')
+  for (const id of ['../x', 'standard', '']) rejects(() => registry.memory(id), 'invalid-id')
+
+  // Memory: index follows writes; another partner's files are unreachable; removing keeps USER.md.
+  const a = registry.memory(solo.id)
+  const bPartner = registry.create({ name: 'hx-test-b' })
+  const b = registry.memory(bPartner.id)
+  const bHome = join(root, 'partners', bPartner.id)
+  b.write({ type: 'user', name: 'secret', title: 'B 的秘密', body: '只属于 B。' })
+  const bSecret = join(bHome, 'memories', 'user_secret.md')
+  const bBefore = readFileSync(bSecret, 'utf8')
+  const written = a.write({ type: 'feedback', name: 'brevity', title: '回答要简短', body: '用户希望回答简短。其他细节以后再说。' })
+  assert.equal(written.description, '用户希望回答简短。')
+  assert.match(a.index(), /\[feedback_brevity\.md\] 回答要简短 — 用户希望回答简短。/)
+  assert.doesNotMatch(a.index(), /secret/)
+  for (const target of [`../${bPartner.id}/memories/user_secret.md`, '../../partners/' + bPartner.id + '/memories/user_secret.md', bSecret, `..\\${bPartner.id}\\memories\\user_secret.md`, 'user_secret.md\0']) {
+    rejects(() => a.read(target), 'unsafe-path')
+    rejects(() => a.update(target, { body: 'pwned' }), 'unsafe-path')
+    rejects(() => a.remove(target), 'unsafe-path')
+  }
+  rejects(() => a.write({ type: 'user', name: `../${bPartner.id}/memories/secret`, title: 'x', body: 'pwned' }), 'invalid-slug')
+  rejects(() => a.write({ type: 'user', name: bSecret, title: 'x', body: 'pwned' }), 'invalid-slug')
+  rejects(() => a.read('user_secret.md'), 'not-found')
+  symlinkSync(bSecret, join(soloHome, 'memories', 'user_secret.md'))
+  rejects(() => a.read('user_secret.md'), 'unsafe-path')
+  rejects(() => a.write({ type: 'user', name: 'secret', title: '穿过链接', body: 'pwned', mode: 'update' }), 'unsafe-path')
+  assert.ok(!a.list().some(entry => entry.filename === 'user_secret.md'), 'a planted link is not listed')
+  assert.doesNotMatch(a.rebuildIndex(), /B 的秘密/)
+  rmSync(join(soloHome, 'memories', 'user_secret.md'))
+  // A hard link is the same file under a second name; neither name is served
+  // until the extra one is gone, so A's index never carries B's entry.
+  linkSync(bSecret, join(soloHome, 'memories', 'user_secret.md'))
+  rejects(() => a.read('user_secret.md'), 'unsafe-path')
+  assert.ok(!a.list().some(entry => entry.filename === 'user_secret.md'), 'a planted hard link is not listed')
+  assert.doesNotMatch(a.rebuildIndex(), /B 的秘密/)
+  rejects(() => b.read('user_secret.md'), 'unsafe-path')
+  rmSync(join(soloHome, 'memories', 'user_secret.md'))
+  assert.equal(b.read('user_secret.md').title, 'B 的秘密')
+  assert.equal(readFileSync(bSecret, 'utf8'), bBefore, "B's memory is unchanged by every refused attempt")
+  assert.doesNotMatch(b.index(), /brevity/)
+
+  // A whole memories directory swapped for a link to B is refused, not followed.
+  const realMemories = join(soloHome, 'memories')
+  const parked = join(soloHome, 'memories-parked')
+  renameSync(realMemories, parked)
+  symlinkSync(join(bHome, 'memories'), realMemories)
+  rejects(() => a.list(), 'unsafe-path')
+  rejects(() => a.read('user_secret.md'), 'unsafe-path')
+  rejects(() => a.write({ type: 'user', name: 'x', title: 'x', body: 'pwned' }), 'unsafe-path')
+  rejects(() => a.remove('user_secret.md'), 'unsafe-path')
+  rmSync(realMemories); renameSync(parked, realMemories)
+  const parkedHome = soloHome + '-parked'
+  renameSync(soloHome, parkedHome)
+  symlinkSync(bHome, soloHome)
+  rejects(() => a.read('user_secret.md'), 'unsafe-path')
+  rejects(() => a.index(), 'unsafe-path')
+  rejects(() => registry.home(solo.id).readSoul(), 'unsafe-path')
+  rmSync(soloHome); renameSync(parkedHome, soloHome)
+  assert.equal(readFileSync(bSecret, 'utf8'), bBefore)
+  const linked = registry.create({ name: 'hx-test-linked' })
+  const linkedHome = join(root, 'partners', linked.id)
+  rmSync(linkedHome, { recursive: true }); symlinkSync(bHome, linkedHome)
+  registry.delete(linked.id)
+  assert.ok(!existsSync(linkedHome) && readFileSync(bSecret, 'utf8') === bBefore, 'deleting a partner whose home is a link removes only the link')
+
+  // Edits, conflicts, append and derived hooks.
+  const opened = a.read('feedback_brevity.md')
+  const saved = a.update('feedback_brevity.md', { body: '回答控制在三句话内。' }, opened.updatedAt)
+  assert.ok(saved.updatedAt > opened.updatedAt)
+  assert.match(a.index(), /回答控制在三句话内。/)
+  rejects(() => a.update('feedback_brevity.md', { body: '旧页面' }, opened.updatedAt), 'version-conflict')
+  const hooked = a.update('feedback_brevity.md', { description: '简短优先' })
+  assert.equal(a.update('feedback_brevity.md', { title: '回答简短' }).description, '简短优先', 'a title-only edit keeps the hook')
+  assert.ok(hooked.updatedAt < a.read('feedback_brevity.md').updatedAt)
+  assert.match(a.write({ type: 'feedback', name: 'brevity', body: '代码块除外。', mode: 'append' }).body, /三句话内。\n\n代码块除外。/)
+  rejects(() => a.write({ type: 'feedback', name: 'brevity', title: '重复', body: 'x' }), 'already-exists')
+  rejects(() => a.write({ type: 'feedback', name: 'feedback_dup', title: 'x', body: 'x' }), 'invalid-slug')
+  rejects(() => a.write({ type: 'secret', name: 'x', title: 'x', body: 'x' }), 'invalid-type')
+  rejects(() => a.write({ type: 'user', name: 'big', title: 'x', body: 'x'.repeat(9000) }), 'body-too-large')
+  rejects(() => a.write({ type: 'user', name: 'nl', title: 'x', description: 'a\nb', body: 'x' }), 'invalid-description')
+  a.write({ type: 'project', name: 'hx', title: '项目', body: '在做伙伴系统。' })
+  writeFileSync(join(realMemories, 'reference_broken.md'), 'no frontmatter')
+  assert.deepEqual(a.list().map(entry => entry.filename), ['feedback_brevity.md', 'project_hx.md'], 'a damaged file is skipped, not fatal')
+
+  // There is no clear-all (Cindy): removing an entry leaves USER.md and the other partner alone.
+  a.writeUser('用户叫小徐。\n')
+  assert.equal(a.clear, undefined)
+  a.remove('project_hx.md', a.read('project_hx.md').updatedAt)
+  assert.doesNotMatch(a.index(), /project_hx/)
+  assert.equal(readFileSync(join(realMemories, 'USER.md'), 'utf8'), '用户叫小徐。\n')
+  assert.equal(readFileSync(bSecret, 'utf8'), bBefore, "removing from A leaves B's memory")
+
+  // Concurrent first opens: every process gets the one database, created once,
+  // and the database with its -wal and -shm files is private to the user.
+  registry.close(); db.close()
+  for (let round = 0; round < 3; round += 1) {
+    const raceRoot = join(workRoot, `race-${round}`)
+    const results = await openConcurrently(raceRoot, 6)
+    assert.deepEqual(results.filter(result => result.code !== 0), [], `round ${round}: every first open succeeds`)
+    const raced = new PartnerRegistry(raceRoot)
+    assert.equal(raced.list().length, 6)
+    for (const file of [DATABASE_FILE, `${DATABASE_FILE}-wal`, `${DATABASE_FILE}-shm`]) assert.equal(mode(join(raceRoot, file)), 0o600, file)
+    assert.deepEqual(readdirSync(raceRoot).filter(name => name.startsWith(`${DATABASE_FILE}.`)), [], 'no draft is left behind')
+    raced.close()
+  }
+
+  // A foreign, empty or newer database is refused and left byte-for-byte unchanged.
+  const foreignRoot = join(workRoot, 'foreign')
+  mkdirSync(foreignRoot)
+  const foreign = new DatabaseSync(join(foreignRoot, DATABASE_FILE))
+  foreign.exec('CREATE TABLE other (x)'); foreign.close()
+  const foreignBytes = readFileSync(join(foreignRoot, DATABASE_FILE))
+  assert.throws(() => new PartnerRegistry(foreignRoot), /不是伙伴数据库/)
+  assert.deepEqual(readFileSync(join(foreignRoot, DATABASE_FILE)), foreignBytes)
+  const emptyRoot = join(workRoot, 'empty')
+  mkdirSync(emptyRoot)
+  writeFileSync(join(emptyRoot, DATABASE_FILE), '')
+  assert.throws(() => new PartnerRegistry(emptyRoot), /不是伙伴数据库/)
+  assert.equal(statSync(join(emptyRoot, DATABASE_FILE)).size, 0)
+  const newerRoot = join(workRoot, 'newer')
+  new PartnerRegistry(newerRoot).close()
+  const newer = new DatabaseSync(join(newerRoot, DATABASE_FILE))
+  newer.exec('PRAGMA user_version = 2'); newer.close()
+  const newerBytes = readFileSync(join(newerRoot, DATABASE_FILE))
+  assert.throws(() => new PartnerRegistry(newerRoot), /版本 2 高于当前支持版本 1/)
+  assert.deepEqual(readFileSync(join(newerRoot, DATABASE_FILE)), newerBytes)
+
+  // The data and memory modules depend on Node built-ins and js-yaml only, never DSH or Cordis.
+  const moduleRoot = new URL('../packages/dsh-assistant/core/partners/', import.meta.url)
+  for (const file of readdirSync(moduleRoot).filter(name => name.endsWith('.js'))) {
+    const source = readFileSync(new URL(file, moduleRoot), 'utf8')
+    for (const [, specifier] of source.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)) {
+      assert.ok(specifier.startsWith('node:') || specifier.startsWith('./') || specifier === 'js-yaml', `${file} imports ${specifier}`)
+    }
+  }
+  console.log('partners passed: isolation guards (case, links, `..` after a link, missing roots) and self-built check copy, concurrent first opens with private WAL files, five tables and columns, generated IDs beside old folders, name-only home, NFKC duplicate names, single canonical link, versioned edits with rollback, idempotent timeline, deletion with native sessions kept and resume, default partner protection, memory index, cross-partner path, symlink and hard-link refusal, names freed by pending deletions, message ID collisions, conflicts, single removal that keeps USER.md (no clear-all), foreign, empty and newer database refusal and dependency boundary')
+} finally { isolation.remove() }

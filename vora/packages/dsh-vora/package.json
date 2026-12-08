@@ -1,0 +1,53 @@
+{
+  "name": "@dsh-plugins/dsh-vora",
+  "version": "0.1.0",
+  "description": "Vora 连接：启动与登录的入口舞台（可暂不登录），侧栏底部的账户入口，以及供其他插件判断是否已登录的 voraAccount 服务。",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "exports": {
+    ".": "./dsh/index.js",
+    "./dsh": "./dsh/index.js",
+    "./client": "./dsh/client.js",
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "dsh": ">=0.2.1-rc.3"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "slots",
+        "connection"
+      ],
+      "platform": "web",
+      "immediately": true
+    },
+    "meta": {
+      "id": "vora",
+      "name": "dsh-vora",
+      "description": "Vora 连接：登录 Vora 账号或暂不登录；侧栏底部的账户入口提供设置与退出登录，需要账号的功能会请访客登录。",
+      "configSchema": null,
+      "layer": "platform"
+    },
+    "engines": {
+      "dsh": ">=0.2.1-rc.3"
+    }
+  },
+  "dependencies": {
+    "@hugeicons/core-free-icons": "^4.2.2",
+    "@hugeicons/react": "^1.1.9",
+    "radix-ui": "^1.6.7"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh": ">=0.2.1-rc.3"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh": {
+      "optional": true
+    }
+  }
+}

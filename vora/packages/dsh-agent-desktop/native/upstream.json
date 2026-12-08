@@ -1,0 +1,9 @@
+{
+  "version": "0.9.4",
+  "sourceUrl": "https://codeload.github.com/lahfir/agent-desktop/tar.gz/refs/tags/v0.9.4",
+  "archiveSha256": "dcb25737a8c992ce3f25b9e4e4eb7db89308c3a55ab15b5ca5ab9e186c3bfc30",
+  "sourcePath": "crates/macos/src/system/appkit_bridge.m",
+  "originalSourceSha256": "15e9c79b89a0cac73e34856a9f078e06ea5d48e267ff535e96b590421d2b1e54",
+  "rustVersion": "1.89.0",
+  "deploymentTarget": "10.15"
+}

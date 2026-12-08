@@ -1,0 +1,3 @@
+- insert:
+    - id: dsh-content
+      name: '@dsh-plugins/dsh-content'

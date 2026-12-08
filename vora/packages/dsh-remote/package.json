@@ -1,0 +1,67 @@
+{
+  "name": "@dsh-plugins/dsh-remote",
+  "version": "0.1.0",
+  "description": "DSH 手机连接：官方中转、扫码配对、持久设备授权与撤销。",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.19.0",
+    "dsh": ">=0.2.1-rc.3"
+  },
+  "exports": {
+    ".": "./dsh/index.js",
+    "./dsh": "./dsh/index.js",
+    "./client": "./dsh/client.js",
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "jose": "6.2.12",
+    "qrcode.react": "4.2.0",
+    "radix-ui": "1.6.7",
+    "ws": "8.21.3"
+  },
+  "peerDependencies": {
+    "react": "^18.2.0 || ^19.0.0",
+    "react-dom": "^18.2.0 || ^19.0.0",
+    "@deepseek-ai/dsh": ">=0.2.1-rc.3"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh": {
+      "optional": true
+    }
+  },
+  "dsh": {
+    "engines": {
+      "dsh": ">=0.2.1-rc.3"
+    },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ],
+      "platform": "web",
+      "immediately": true
+    },
+    "meta": {
+      "id": "dsh-remote",
+      "name": "dsh-remote",
+      "description": "DSH 手机连接：官方中转、扫码配对、持久设备授权与撤销。",
+      "configSchema": {
+        "fields": [
+          {
+            "key": "serviceOrigin",
+            "label": "官方连接服务地址",
+            "type": "text",
+            "default": "",
+            "placeholder": "https://连接服务域名",
+            "description": "填写官方提供的 HTTPS 地址。"
+          }
+        ]
+      },
+      "layer": "interaction"
+    }
+  }
+}

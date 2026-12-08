@@ -1,0 +1,5 @@
+# dsh bundle layer: mount the Assistant Host. Its Agent-plane identity plugin
+# is loaded only by the generated assistant preset.
+- insert:
+    - id: dsh-assistant
+      name: '@dsh-plugins/dsh-assistant'

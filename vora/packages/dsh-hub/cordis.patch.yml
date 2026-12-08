@@ -1,0 +1,5 @@
+# dsh bundle layer: mount the dsh-plugins management hub (dsh/index.js via the
+# package root export).
+- insert:
+    - id: dsh-hub
+      name: '@dsh-plugins/dsh-hub'

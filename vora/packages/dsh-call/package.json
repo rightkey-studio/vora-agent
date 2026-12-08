@@ -1,0 +1,246 @@
+{
+  "name": "@dsh-plugins/dsh-call",
+  "version": "0.1.0",
+  "description": "EVA 语音、像素精灵角色、macOS 系统悬浮与 Assistant 主会话交互。",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "exports": {
+    ".": "./dsh/index.js",
+    "./dsh": "./dsh/index.js",
+    "./client": "./dsh/client.js",
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@hugeicons/core-free-icons": "4.2.2",
+    "@hugeicons/react": "1.1.9",
+    "@roamhq/wrtc": "0.10.0",
+    "cmu-pronouncing-dictionary": "3.0.0",
+    "fft.js": "4.0.4",
+    "onnxruntime-node": "1.30.0",
+    "pinyin-pro": "3.29.4",
+    "radix-ui": "^1.6.7",
+    "sherpa-onnx-node": "1.13.8",
+    "ws": "8.21.3"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh": ">=0.2.1-rc.3",
+    "@deepseek-ai/dsh-session": ">=0.2.1-rc.3",
+    "react": "^18.2.0 || ^19.0.0"
+  },
+  "engines": {
+    "dsh": ">=0.2.1-rc.3"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout"
+      ],
+      "platform": "web",
+      "immediately": true
+    },
+    "meta": {
+      "id": "dsh-call",
+      "name": "dsh-call",
+      "description": "EVA 语音与角色交互：本地唤醒、主会话通信、像素精灵与 macOS 系统悬浮。",
+      "configSchema": {
+        "validationPath": "/dsh-call/validate-settings",
+        "fields": [
+          {
+            "key": "voiceRoute",
+            "label": "语音线路",
+            "type": "select",
+            "default": "moss",
+            "options": [
+              {
+                "value": "moss",
+                "label": "MOSS-Live"
+              },
+              {
+                "value": "local",
+                "label": "本地语音"
+              }
+            ]
+          },
+          {
+            "key": "characterEnabled",
+            "label": "显示 EVA 角色",
+            "type": "boolean",
+            "default": true
+          },
+          {
+            "key": "presentationMode",
+            "label": "呈现方式",
+            "type": "select",
+            "default": "auto",
+            "options": [
+              {
+                "value": "auto",
+                "label": "自动选择"
+              },
+              {
+                "value": "app",
+                "label": "应用内悬浮"
+              },
+              {
+                "value": "system",
+                "label": "系统悬浮（macOS）"
+              }
+            ]
+          },
+          {
+            "key": "autoListen",
+            "label": "默认进入聆听",
+            "type": "boolean",
+            "default": true
+          },
+          {
+            "key": "idleStandbyMinutes",
+            "label": "空闲多久后断开并回到本地待机（分钟）",
+            "type": "number",
+            "default": 3,
+            "min": 0,
+            "max": 120,
+            "description": "Eva 连续这么久没有开口，就关闭语音连接，回到本地唤醒。填 0 表示不自动断开。"
+          },
+          {
+            "key": "wakeWords",
+            "label": "自定义唤醒词",
+            "type": "textarea",
+            "default": "",
+            "group": "本地唤醒",
+            "rows": 3,
+            "maxLength": 500,
+            "description": "每行一个叫法，留空跟随人设名称；录入发音后以录入的叫法为准。"
+          },
+          {
+            "key": "wakeMinDbfs",
+            "label": "唤醒分贝阈值",
+            "type": "number",
+            "default": -60,
+            "min": -80,
+            "max": 0,
+            "step": 1,
+            "unit": "dBFS",
+            "control": "range",
+            "group": "本地唤醒"
+          },
+          {
+            "key": "customInstructions",
+            "label": "补充系统提示词",
+            "type": "textarea",
+            "default": "",
+            "group": "人设与上下文",
+            "rows": 4,
+            "maxLength": 4000
+          },
+          {
+            "key": "inheritPersona",
+            "label": "携带主会话人设",
+            "type": "boolean",
+            "default": true,
+            "group": "人设与上下文",
+            "description": ""
+          },
+          {
+            "key": "inheritUserProfile",
+            "label": "携带用户画像",
+            "type": "boolean",
+            "default": true,
+            "group": "人设与上下文",
+            "description": ""
+          },
+          {
+            "key": "mossApiKey",
+            "label": "MOSS API Key",
+            "type": "secret",
+            "visibleWhen": {
+              "key": "voiceRoute",
+              "in": [
+                "moss"
+              ]
+            }
+          },
+          {
+            "key": "personaIdentity",
+            "label": "身份与说话方式",
+            "type": "textarea",
+            "default": "",
+            "emptyUsesDefault": true,
+            "contextRule": "personaIdentity",
+            "contextSlot": "voice.persona",
+            "contextType": "rule",
+            "maxLength": 2000,
+            "rows": 4,
+            "group": "MOSS 人设",
+            "visibleWhen": {
+              "key": "voiceRoute",
+              "in": [
+                "moss"
+              ]
+            }
+          },
+          {
+            "key": "personaRouting",
+            "label": "自己回答与交给后台",
+            "type": "textarea",
+            "default": "",
+            "emptyUsesDefault": true,
+            "contextRule": "personaRouting",
+            "contextSlot": "voice.persona",
+            "contextType": "rule",
+            "maxLength": 2000,
+            "rows": 4,
+            "group": "MOSS 人设",
+            "visibleWhen": {
+              "key": "voiceRoute",
+              "in": [
+                "moss"
+              ]
+            }
+          },
+          {
+            "key": "personaEnding",
+            "label": "安静与结束对话",
+            "type": "textarea",
+            "default": "",
+            "emptyUsesDefault": true,
+            "contextRule": "personaEnding",
+            "contextSlot": "voice.persona",
+            "contextType": "rule",
+            "maxLength": 2000,
+            "rows": 4,
+            "group": "MOSS 人设",
+            "visibleWhen": {
+              "key": "voiceRoute",
+              "in": [
+                "moss"
+              ]
+            }
+          }
+        ]
+      },
+      "contextRpc": "/dsh-call",
+      "contextRulesFile": "prompts/rules.json",
+      "contextSchemaVersion": 1,
+      "layer": "interaction",
+      "settingsPanel": {
+        "group": "本地唤醒"
+      }
+    },
+    "engines": {
+      "dsh": ">=0.2.1-rc.3"
+    }
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-session": {
+      "optional": true
+    }
+  }
+}

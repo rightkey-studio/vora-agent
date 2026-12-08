@@ -1,0 +1,3 @@
+- insert:
+    - id: dsh-news
+      name: '@dsh-plugins/dsh-news'

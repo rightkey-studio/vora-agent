@@ -1,0 +1,366 @@
+import { AVATAR_MAX_BYTES, AVATAR_SOURCE_MAX_BYTES } from '../partners/avatars.js'
+import { PartnerError } from '../partners/errors.js'
+import { spawn } from 'node:child_process'
+import { readableProjects } from '../partners/workbench.js'
+import { disabledSkills, memoryEnabled, withAuxiliaryRoute, withMemory, withPrimaryRoute, withSkill } from './capabilities.js'
+import { listProjectFiles } from './projects.js'
+
+// What the partner settings change, each through the owner of the data: the
+// registry for the profile and its versions, the partner home for memories,
+// avatars, skills and linked projects, the conductor for what a live session
+// must notice and for the host's registered projects.
+export class PartnerSettings {
+  /**
+   * @param {object} options
+   * @param {import('../partners/registry.js').PartnerRegistry} options.registry
+   * @param {import('./conductor.js').PartnerConductor} options.conductor
+   * @param {() => { engine: string, id: string, name: string, code: string, message: string }[]} [options.absentEngines] -
+   *   the engines the host knows but cannot run now, each as a catalog failure with the reason in
+   *   words for the user; the host may look for them again first.
+   * @param {import('./model-picks.js').ModelPicks} options.picks - the starred and recently chosen models, shared by every partner.
+   * @param {((image: { mediaType: string, data: string }) => Promise<{ mediaType: string, data: string }>) | null} [options.fitImage] -
+   *   re-encodes a picture smaller for the host; without it a picture over the avatar limit is refused.
+   */
+  constructor({ registry, conductor, picks, absentEngines = () => [], fitImage = null }) {
+    this.registry = registry
+    this.conductor = conductor
+    this.picks = picks
+    this.absentEngines = absentEngines
+    this.fitImage = fitImage
+    conductor.attachSettings(this)
+  }
+
+  changed(partnerId) {
+    const partner = this.registry.get(partnerId)
+    this.conductor.emit(partnerId, { type: 'profile', partner })
+    return partner
+  }
+
+  create({ name, avatar }) {
+    if (avatar !== undefined && !avatar.startsWith('gallery:')) throw new PartnerError('invalid-avatar', '新建时只能选图库里的头像')
+    return this.registry.create({ name, ...(avatar === undefined ? {} : { avatar }) })
+  }
+
+  // The profile as the settings show it. `version` is what an edit sends back
+  // as `expectedVersion`, so an edit made against an older profile is refused.
+  profile(partnerId) {
+    const partner = this.registry.get(partnerId)
+    return { ...partner, soul: this.registry.home(partnerId).readSoul() }
+  }
+
+  update(partnerId, changes, expectedVersion) {
+    const edits = {}
+    for (const key of ['name', 'description', 'avatar', 'soul']) if (changes[key] !== undefined) edits[key] = changes[key]
+    if (edits.avatar !== undefined && edits.avatar.startsWith('upload:')) throw new PartnerError('invalid-avatar', '上传的头像要经头像上传保存')
+    this.registry.update(partnerId, edits, { expectedVersion })
+    if (edits.avatar !== undefined) this.registry.home(partnerId).avatars.prune(edits.avatar)
+    return this.changed(partnerId)
+  }
+
+  // A picture over the stored limit (a photo, an image a model generated) is
+  // shrunk first, so it becomes the avatar instead of being refused.
+  async uploadAvatar(partnerId, image, expectedVersion) {
+    const avatars = this.registry.home(partnerId).avatars
+    const avatar = avatars.save(await this.avatarImage(image))
+    try {
+      this.registry.update(partnerId, { avatar }, { expectedVersion })
+    } catch (error) {
+      avatars.prune(this.registry.get(partnerId).avatar)
+      throw error
+    }
+    avatars.prune(avatar)
+    return this.changed(partnerId)
+  }
+
+  async avatarImage(image) {
+    const bytes = typeof image?.data === 'string' ? Buffer.byteLength(image.data, 'base64') : 0
+    if (bytes <= AVATAR_MAX_BYTES || !this.fitImage) return image
+    if (bytes > AVATAR_SOURCE_MAX_BYTES) throw new PartnerError('avatar-too-large', `头像图片不能超过 ${AVATAR_SOURCE_MAX_BYTES / 1024 / 1024} MB`)
+    return await this.fitImage(image)
+  }
+
+  avatar(partnerId) {
+    return this.registry.home(partnerId).avatars.read(this.registry.get(partnerId).avatar)
+  }
+
+  memory(partnerId) {
+    const memory = this.registry.memory(partnerId)
+    return { enabled: memoryEnabled(this.registry.capabilities(partnerId)), entries: memory.list(), user: memory.readUser() }
+  }
+
+  // One profile version per switch, like any other capability change.
+  setMemoryEnabled(partnerId, enabled) {
+    this.registry.update(partnerId, { capabilities: capabilities => withMemory(capabilities, enabled) })
+    this.changed(partnerId)
+    return this.memory(partnerId)
+  }
+
+  updateMemory(partnerId, filename, { title, body }, expectedUpdatedAt) {
+    return this.registry.memory(partnerId).update(filename, { title, body }, expectedUpdatedAt)
+  }
+
+  removeMemory(partnerId, filename, expectedUpdatedAt) {
+    this.registry.memory(partnerId).remove(filename, expectedUpdatedAt)
+  }
+
+  setUser(partnerId, text) {
+    if (typeof text !== 'string') throw new PartnerError('invalid-text', '内容必须是文字')
+    this.registry.memory(partnerId).writeUser(text)
+    return this.memory(partnerId)
+  }
+
+  // Every settings page reads and writes the route the next input goes to,
+  // as the model picker does: while a switch waits, that is the chosen
+  // engine's, so a work mode chosen then is part of the switch.
+  engineOf(partnerId) {
+    const { route } = this.routeView(partnerId)
+    return { route, engine: this.conductor.engine(route.engine) }
+  }
+
+  // The routes the composer shows: the one the next input goes to (an engine
+  // switch the user chose waits for it, `pending`), the engine the session
+  // runs on now, and the models of every engine, so the partner can move to
+  // another one. An engine the host knows but cannot run now is among the
+  // catalog's failures with the reason. `picks` are the starred and recently
+  // chosen models of every partner.
+  async model(partnerId) {
+    const view = this.routeView(partnerId)
+    const engine = this.conductor.engines.get(view.route.engine)
+    const [catalog, workModes] = await Promise.all([this.catalog(view.route.engine), engine ? engine.workModes() : []])
+    return { ...view, catalog, workModes, picks: this.picks.read() }
+  }
+
+  // Only a model its engine lists now can be starred; unstarring always works.
+  async setFavorite({ engine: engineId, provider, model }, favorite) {
+    if (favorite) {
+      const catalog = await this.conductor.engine(engineId).catalog()
+      if (!catalog.sources.find(row => row.id === provider)?.models.some(row => row.id === model)) throw new PartnerError('invalid-route', '这个模型当前不可用')
+    }
+    return this.picks.setFavorite({ engine: engineId, provider, model }, favorite)
+  }
+
+  routeView(partnerId) {
+    const session = this.registry.session(this.registry.get(partnerId).canonicalSessionId)
+    const current = this.conductor.routeFor(session)
+    const route = this.conductor.nextRoute(session)
+    return { route, engine: current.engine, pending: route.engine !== current.engine }
+  }
+
+  // Each source names its engine. `fallback` is that of `engineId`, the engine of the shown route.
+  async catalog(engineId) {
+    const absent = this.absentEngines()
+    const listings = await Promise.all([...this.conductor.engines.values()].map(async engine => {
+      try { return { engine: engine.id, ...(await engine.catalog()) } } catch (error) {
+        return { engine: engine.id, sources: [], fallback: null, failures: [{ id: engine.id, name: engine.id, code: 'unavailable', message: error?.message ?? String(error) }] }
+      }
+    }))
+    return {
+      sources: listings.flatMap(listing => listing.sources.map(source => ({ ...source, engine: listing.engine }))),
+      fallback: listings.find(listing => listing.engine === engineId)?.fallback ?? null,
+      failures: [...listings.flatMap(listing => listing.failures.map(failure => ({ ...failure, engine: listing.engine }))), ...absent],
+    }
+  }
+
+  // The engine a model is chosen on: the one named, else that of the route the next input goes to.
+  targetEngine(partnerId, engineId) {
+    return this.conductor.engine(engineId ?? this.routeView(partnerId).route.engine)
+  }
+
+  async describeModel(partnerId, { engine: engineId, provider, model }) {
+    const engine = this.targetEngine(partnerId, engineId)
+    return engine.describeModel({ ...this.baseRoute(partnerId, engine.id), provider, model })
+  }
+
+  // What a route on `engineId` keeps of the partner's: on the engine the
+  // session runs on, the session's own route, so choosing it again while a
+  // switch waits only cancels the switch (Cindy's same-engine no-op) and the
+  // work mode stays; on the engine a waiting switch goes to, that switch's
+  // route; else the conductor's default work mode when it is the default
+  // engine's, else nothing beyond the engine.
+  baseRoute(partnerId, engineId) {
+    const session = this.registry.session(this.registry.get(partnerId).canonicalSessionId)
+    for (const route of [this.conductor.routeFor(session), this.conductor.nextRoute(session)]) if (route.engine === engineId) return route
+    const { defaultRoute } = this.conductor
+    return defaultRoute.engine === engineId && defaultRoute.preset ? { engine: engineId, preset: defaultRoute.preset } : { engine: engineId }
+  }
+
+  // Only a route the engine offers is taken: the model must be listed by its
+  // source, the effort by the model, the work mode by the engine. A model of
+  // another engine is a switch, made when the next input goes.
+  async setModel(partnerId, { engine: engineId, provider, model, reasoningEffort }) {
+    const engine = this.targetEngine(partnerId, engineId)
+    const catalog = await engine.catalog()
+    const entry = catalog.sources.find(row => row.id === provider)?.models.find(row => row.id === model)
+    if (!entry) throw new PartnerError('invalid-route', '这个模型当前不可用')
+    const { reasoningEffort: _previous, ...base } = this.baseRoute(partnerId, engine.id)
+    let effort = null
+    if (reasoningEffort !== undefined) {
+      const details = await engine.describeModel({ ...base, provider, model })
+      effort = details.efforts.find(row => row.id === reasoningEffort)
+      if (!effort) throw new PartnerError('invalid-route', '这个模型没有该思考档位')
+    }
+    // A session that names no model answers with the engine's default; choosing that one changes nothing it says (B-009).
+    const running = !base.model && !base.reasoningEffort && reasoningEffort === undefined && catalog.fallback?.provider === provider && catalog.fallback?.model === model
+    const view = await this.applyRoute(partnerId, { ...base, provider, model, ...(reasoningEffort === undefined ? {} : { reasoningEffort }) }, { modelName: entry.name, effortName: effort?.name, running })
+    this.picks.noteChosen({ engine: engine.id, provider, model })
+    return view
+  }
+
+  // The auxiliary model in use (`chosen` false while it is the engine's
+  // default), whether its source lists it now, and what can be chosen.
+  async auxiliaryModel(partnerId) {
+    const { engine } = this.engineOf(partnerId)
+    const catalog = await engine.catalog()
+    const route = this.conductor.auxiliaryRoute(partnerId)
+    const listed = route ? catalog.sources.find(row => row.id === route.provider)?.models.find(row => row.id === route.model) : null
+    return { route, available: Boolean(listed), name: listed?.name ?? route?.model ?? null, catalog }
+  }
+
+  // Only a model the engine lists is taken; it is asked with reasoning off, so no effort is stored.
+  async setAuxiliaryModel(partnerId, { provider, model }) {
+    const { route, engine } = this.engineOf(partnerId)
+    const catalog = await engine.catalog()
+    if (!catalog.sources.find(row => row.id === provider)?.models.some(row => row.id === model)) throw new PartnerError('invalid-route', '这个模型当前不可用')
+    this.registry.update(partnerId, { capabilities: capabilities => withAuxiliaryRoute(capabilities, { engine: route.engine, provider, model }) })
+    return this.auxiliaryModel(partnerId)
+  }
+
+  async setWorkMode(partnerId, preset) {
+    const { route, engine } = this.engineOf(partnerId)
+    if (!(await engine.workModes()).some(row => row.id === preset)) throw new PartnerError('invalid-route', '这种工作方式当前不可用')
+    return this.applyRoute(partnerId, { ...route, preset })
+  }
+
+  // The session takes the route first (a work mode rebuilds it); the profile
+  // records it only once that succeeded. On another engine the profile's
+  // route is the switch the next input makes.
+  async applyRoute(partnerId, route, names) {
+    await this.conductor.changeRoute(partnerId, route, names)
+    this.registry.update(partnerId, { capabilities: capabilities => withPrimaryRoute(capabilities, route) })
+    this.changed(partnerId)
+    return this.routeView(partnerId)
+  }
+
+  async skills(partnerId) {
+    const { route, engine } = this.engineOf(partnerId)
+    const disabled = disabledSkills(this.registry.capabilities(partnerId))
+    const own = this.registry.home(partnerId).ownSkills.list()
+    const shared = await engine.sharedSkills({ workingDir: this.registry.home(partnerId).workspace, route })
+    // A partner's own skill shadows a product or shared one of the same name, and a product skill a shared one, as in the engine.
+    const ownNames = new Set(own.map(skill => skill.name))
+    const mainTask = this.conductor.isMainTask(partnerId, this.registry.get(partnerId).canonicalSessionId)
+    const bundled = mainTask ? this.conductor.products.skills().filter(skill => !ownNames.has(skill.name)) : []
+    const taken = new Set([...ownNames, ...bundled.map(skill => skill.name)])
+    const row = (skill, origin, userInvocable) => ({ name: skill.name, description: skill.description, origin, enabled: !disabled.includes(skill.name), userInvocable })
+    return [
+      ...own.map(skill => row(skill, 'own', true)),
+      ...bundled.map(skill => row(skill, 'product', true)),
+      ...shared.filter(skill => !taken.has(skill.name)).map(skill => row(skill, 'shared', skill.userInvocable)),
+    ]
+  }
+
+  async tools(partnerId) {
+    return { engine: this.routeView(partnerId).route.engine, ...(await this.conductor.toolView(partnerId)) }
+  }
+
+  // Only the partner's own skills can be deleted; shared ones are switched off instead.
+  async removeSkill(partnerId, name) {
+    this.registry.home(partnerId).ownSkills.remove(name)
+    this.registry.update(partnerId, { capabilities: capabilities => withSkill(capabilities, name, true) })
+    this.conductor.refreshSkills(partnerId)
+    this.changed(partnerId)
+    return this.skills(partnerId)
+  }
+
+  async setSkill(partnerId, name, enabled) {
+    if (!(await this.skills(partnerId)).some(skill => skill.name === name)) throw new PartnerError('not-found', '没有这个技能')
+    this.registry.update(partnerId, { capabilities: capabilities => withSkill(capabilities, name, enabled) })
+    this.conductor.refreshSkills(partnerId)
+    this.changed(partnerId)
+    return this.skills(partnerId)
+  }
+
+  // Registered projects with whether this partner links them, then links
+  // whose project is no longer registered: the partner no longer sees or reads
+  // them, and here they can be removed.
+  projects(partnerId) {
+    const linked = this.registry.home(partnerId).workbench.projects()
+    const registered = this.conductor.projects.list()
+    const known = new Set(registered.map(project => project.path))
+    return [
+      ...registered.map(project => ({ name: project.name, path: project.path, linked: linked.some(row => row.path === project.path), registered: true })),
+      ...linked.filter(row => !known.has(row.path)).map(row => ({ name: row.name, path: row.path, linked: true, registered: false })),
+    ]
+  }
+
+  // Any folder on this computer, as Cindy's directories: the host's own
+  // chooser picks it, DSH registers it as a project (a known path keeps its
+  // record), and the partner links it. Null when the chooser was cancelled.
+  async pickProject(partnerId, signal) {
+    const picked = await this.conductor.projects.pick(signal)
+    if (!picked) return this.projects(partnerId)
+    this.registry.home(partnerId).workbench.link({ path: picked.path, name: picked.name })
+    return this.projects(partnerId)
+  }
+
+  setProject(partnerId, path, linked) {
+    const workbench = this.registry.home(partnerId).workbench
+    if (linked) {
+      const project = this.conductor.projects.list().find(row => row.path === path)
+      if (!project) throw new PartnerError('not-found', '这个项目没有登记')
+      workbench.link({ path: project.path, name: project.name })
+    } else {
+      workbench.unlink(path)
+    }
+    return this.projects(partnerId)
+  }
+
+  // What the composer's `@` picker offers: the files and folders of the
+  // projects this partner may read, the same ones project_read opens.
+  projectFiles(partnerId) {
+    return listProjectFiles(readableProjects(this.registry.home(partnerId).workbench, this.conductor.projects.list()))
+  }
+
+  async setPaused(partnerId, paused) {
+    const partner = this.registry.get(partnerId)
+    if (paused === (partner.status === 'paused')) return partner
+    this.registry.setStatus(partnerId, paused ? 'paused' : 'active')
+    if (paused) await this.conductor.pause(partnerId)
+    else this.conductor.resume(partnerId)
+    return this.changed(partnerId)
+  }
+
+  // As in Cindy, the default partner can be hidden too; only deleting it is refused.
+  setHidden(partnerId, hidden) {
+    this.registry.setHidden(partnerId, hidden)
+    return this.changed(partnerId)
+  }
+
+  setPinned(partnerId, pinned) {
+    this.registry.setPinned(partnerId, pinned)
+    return this.changed(partnerId)
+  }
+
+  // The settings' history page searches the same store as history_search.
+  searchHistory(partnerId, query) {
+    if (typeof query !== 'string' || !query.trim()) throw new PartnerError('invalid-query', '检索词不能为空')
+    return this.registry.searchMessages(partnerId, query.trim(), { limit: 20 })
+  }
+
+  folder(partnerId) {
+    return { path: this.registry.home(partnerId).root }
+  }
+
+  // Opens the partner's folder in the system file manager.
+  openFolder(partnerId) {
+    const { path } = this.folder(partnerId)
+    const [command, args] = process.platform === 'darwin' ? ['open', [path]] : process.platform === 'win32' ? ['explorer', [path]] : ['xdg-open', [path]]
+    spawn(command, args, { detached: true, stdio: 'ignore' }).on('error', () => {}).unref()
+    return { path }
+  }
+
+  remove(partnerId) {
+    return this.conductor.remove(partnerId)
+  }
+}
+

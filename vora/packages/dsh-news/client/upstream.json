@@ -1,0 +1,365 @@
+{
+  "commit": "44578fa11da55f2e863900752653e0c221f6cf70",
+  "files": [
+    {
+      "path": "client/app.css",
+      "upstream": "apps/web/app/app.css",
+      "sha256": "35c67155810d3d8cd53467ff40d8bbc3cec1683bfbf7d2be98a15246892e9355"
+    },
+    {
+      "path": "client/components/Logo.tsx",
+      "upstream": "apps/web/app/components/Logo.tsx",
+      "sha256": "886f0f65cc106f41ecf8922ecf41de68b485fe31b028fa215ad58a5ae82f37a2"
+    },
+    {
+      "path": "client/components/icons.tsx",
+      "upstream": "apps/web/app/components/icons.tsx",
+      "sha256": "8a9918f7c370b2cd71e02ea589171d28c315a560a03252d2024d6809bcccc26e"
+    },
+    {
+      "path": "client/components/ui/Tabs.tsx",
+      "upstream": "apps/web/app/components/ui/Tabs.tsx",
+      "sha256": "845a0e04dd853cd3eac8111ca8ffca4deee79223eee815e6cda61ff870250934"
+    },
+    {
+      "path": "client/components/ui/IntentLink.tsx",
+      "upstream": "apps/web/app/components/ui/IntentLink.tsx",
+      "sha256": "172a896879c93b5719600bf98d1074339275cdc7ccb13baaa53b305dee003cc4"
+    },
+    {
+      "path": "client/components/ui/Kicker.tsx",
+      "upstream": "apps/web/app/components/ui/Kicker.tsx",
+      "sha256": "92dc39286326aa0ac9360b91f4b519199d8a6c67d72c471a852a3bd799483033"
+    },
+    {
+      "path": "client/components/ui/Presence.tsx",
+      "upstream": "apps/web/app/components/ui/Presence.tsx",
+      "sha256": "e6b16ff66c4ee684a6c4426222aef1cb35ca8e3ac126e3a77b2ed8bd337fb19d"
+    },
+    {
+      "path": "client/components/ui/SourceAvatar.tsx",
+      "upstream": "apps/web/app/components/ui/SourceAvatar.tsx",
+      "sha256": "9e85be6cd4b4de244e68a2cf712456b68831f5ef32e3a5a8350c455e54ed0c0a"
+    },
+    {
+      "path": "client/components/ui/Score.tsx",
+      "upstream": "apps/web/app/components/ui/Score.tsx",
+      "sha256": "9ab1ad552e8f3f4ec06d0191d3020cc8cdee98bf5ed9397b74c441e984bcd9c2"
+    },
+    {
+      "path": "client/components/ui/Menu.tsx",
+      "upstream": "apps/web/app/components/ui/Menu.tsx",
+      "sha256": "05612543ba4c84258e0e0b5b3e0421b35930e32a9a915aa1bc7c8a7882f85835"
+    },
+    {
+      "path": "client/components/ui/Badge.tsx",
+      "upstream": "apps/web/app/components/ui/Badge.tsx",
+      "sha256": "3ee83eb6f1b0a11c587fc45e4596729dd2b28e10feb6990e2a4571d0d00897a0"
+    },
+    {
+      "path": "client/components/ui/Page.tsx",
+      "upstream": "apps/web/app/components/ui/Page.tsx",
+      "sha256": "95614c7edd08512e5c95243f9c490ea4b8e2220985f2541f6da82580abf37a42"
+    },
+    {
+      "path": "client/components/ui/Controls.tsx",
+      "upstream": "apps/web/app/components/ui/Controls.tsx",
+      "sha256": "749ad4d76bb732b9fb351ca096df0b4c911d14a989b92254507c1b41e7b49e23"
+    },
+    {
+      "path": "client/components/ui/Lightbox.tsx",
+      "upstream": "apps/web/app/components/ui/Lightbox.tsx",
+      "sha256": "ace932c969061150be494091d1f01e78f212413171f00b64e50a56e9a36c7976"
+    },
+    {
+      "path": "client/components/shell/MobileTabBar.tsx",
+      "upstream": "apps/web/app/components/shell/MobileTabBar.tsx",
+      "sha256": "1bcb83433c8f556d49f700c9d9d9ba8c7e21f513acb95ee0253fd00539a2b39d"
+    },
+    {
+      "path": "client/components/shell/nav.ts",
+      "upstream": "apps/web/app/components/shell/nav.ts",
+      "sha256": "9d6d87dcc27bbca20199bc8221c2e400270719c5be2b4480e77089cf6e759e7b"
+    },
+    {
+      "path": "client/components/shell/Chrome.tsx",
+      "upstream": "apps/web/app/components/shell/Chrome.tsx",
+      "sha256": "0ecf7d2d284acb5f13e7c71be96ed6347547ca3ae9490161502c816a2641de3d"
+    },
+    {
+      "path": "client/components/shell/Sidebar.tsx",
+      "upstream": "apps/web/app/components/shell/Sidebar.tsx",
+      "sha256": "d9efd95dd28c61c497f3ad16e31be0f93d8a52387be27c8d0898bbaf251c1e94"
+    },
+    {
+      "path": "client/lib/hydration.ts",
+      "upstream": "apps/web/app/lib/hydration.ts",
+      "sha256": "6ccbfaa6194c31eea66523ce90881b65052e3c25d52dbff96494cbfbdbc643dc"
+    },
+    {
+      "path": "client/lib/format.ts",
+      "upstream": "apps/web/app/lib/format.ts",
+      "sha256": "e5e7fb28287dbb60e76c0973fbb0984ba82996e96d9e01d804099d72ac0572b2"
+    },
+    {
+      "path": "client/lib/admin.server.ts",
+      "upstream": "apps/web/app/lib/admin.server.ts",
+      "sha256": "01e5b647ff11d23a2d6298c417832a363c823ac407335e4b29f1eac23bc8fef1"
+    },
+    {
+      "path": "client/lib/local-state.ts",
+      "upstream": "apps/web/app/lib/local-state.ts",
+      "sha256": "62e8a011eb59c250fee2f07c9d148c125c8084d487a02a6b7abc5cd9718edbfc"
+    },
+    {
+      "path": "client/lib/api.server.ts",
+      "upstream": "apps/web/app/lib/api.server.ts",
+      "sha256": "31edcfb298c65f74243bd67c25d3052ed7792d0cca38397a3205b2030ee4cd5b"
+    },
+    {
+      "path": "client/features/feed/restore.ts",
+      "upstream": "apps/web/app/features/feed/restore.ts",
+      "sha256": "fd2e0669dd048bf1005412c0daf9fe33de414666d2cec06863327b9cac739a71"
+    },
+    {
+      "path": "client/features/feed/Filters.tsx",
+      "upstream": "apps/web/app/features/feed/Filters.tsx",
+      "sha256": "afab156ad371451cc3383e719d515f109942c7bb35245c7c9d058dc188d8670a"
+    },
+    {
+      "path": "client/features/feed/HotTopics.tsx",
+      "upstream": "apps/web/app/features/feed/HotTopics.tsx",
+      "sha256": "005a4076ebed51f543d0e21a8f6a22c19f9894957d21cc09c4188be2d3938570"
+    },
+    {
+      "path": "client/features/feed/Timeline.tsx",
+      "upstream": "apps/web/app/features/feed/Timeline.tsx",
+      "sha256": "29de10dad127ee5cb331e9f34091d3fd8efa4647d1b910bd6ba6f6792e0cf1c0"
+    },
+    {
+      "path": "client/features/feed/FeedItem.tsx",
+      "upstream": "apps/web/app/features/feed/FeedItem.tsx",
+      "sha256": "a09fe1cfdc853d4d89b215b4c10978c638527a4482590c30d55bfa0f1df5e87f"
+    },
+    {
+      "path": "client/features/feed/ReadingGroup.tsx",
+      "upstream": "apps/web/app/features/feed/ReadingGroup.tsx",
+      "sha256": "8d6d174454d5bb3d9deded5fed1121b37e32093cfe067741f003279924efcc1e"
+    },
+    {
+      "path": "client/features/feed/parts.tsx",
+      "upstream": "apps/web/app/features/feed/parts.tsx",
+      "sha256": "915dc6973c900947cac92bd86d11c3e37008a5b566eda36ccf77dd2706f2ad88"
+    },
+    {
+      "path": "client/features/feed/session-cache.ts",
+      "upstream": "apps/web/app/features/feed/session-cache.ts",
+      "sha256": "7933208195a32a4c9eadd90529e7d8360e679a7b7caa24b320ad96d7e290d7f0"
+    },
+    {
+      "path": "client/features/feed/DayList.tsx",
+      "upstream": "apps/web/app/features/feed/DayList.tsx",
+      "sha256": "45f855418a0d7fa0a07c693ef582add491986aae052ca7d4c23abf592a8c7f30"
+    },
+    {
+      "path": "client/features/item/StoryFollowups.tsx",
+      "upstream": "apps/web/app/features/item/StoryFollowups.tsx",
+      "sha256": "4aa48ec8568e41d81a496ec483a5c52d3d81634b76be6e3a228b4da3d7d611fb"
+    },
+    {
+      "path": "client/features/item/MediaGallery.tsx",
+      "upstream": "apps/web/app/features/item/MediaGallery.tsx",
+      "sha256": "80157eb6c63459c0e8d631084b286566c581efa2fa474573777415e7476d2332"
+    },
+    {
+      "path": "client/features/item/QuotedPost.tsx",
+      "upstream": "apps/web/app/features/item/QuotedPost.tsx",
+      "sha256": "5b5d9a3a948ff4ed1532845b268e8cb87cfeefbd13f17964400372363a9ad239"
+    },
+    {
+      "path": "client/features/hot/Sparkline.tsx",
+      "upstream": "apps/web/app/features/hot/Sparkline.tsx",
+      "sha256": "7f9f00aeb5592916f5705f9d0b20b522e5cb26aade4c028538558d23c929e1eb"
+    },
+    {
+      "path": "client/features/hot/Delta.tsx",
+      "upstream": "apps/web/app/features/hot/Delta.tsx",
+      "sha256": "8dc14d87c1b50ec020bb1dca95a127d4e23feed1405d8ea86b26e78d1b7c76ae"
+    },
+    {
+      "path": "client/features/hot/Faces.tsx",
+      "upstream": "apps/web/app/features/hot/Faces.tsx",
+      "sha256": "a3050da8512cfa04ffd5e1117c96e4637412b5c3cdefd1c54322a7954a96d0ce"
+    },
+    {
+      "path": "client/features/story/HeatChart.tsx",
+      "upstream": "apps/web/app/features/story/HeatChart.tsx",
+      "sha256": "5929d95460d0a1a9e59199be0d930c2552bbcb8578cd4e63f1b25ebeff880faf"
+    },
+    {
+      "path": "client/features/report/ReportLayout.tsx",
+      "upstream": "apps/web/app/features/report/ReportLayout.tsx",
+      "sha256": "83b898f1b36ad2b355b58a13ff5886c48ddbbda5c03eb9a6c111934bf8185dd9"
+    },
+    {
+      "path": "client/features/report/Halftone.tsx",
+      "upstream": "apps/web/app/features/report/Halftone.tsx",
+      "sha256": "21ba848d75f9174e1556bef1963e797ada35ac8de6f1532449930ae93159691a"
+    },
+    {
+      "path": "client/features/report/Nameplate.tsx",
+      "upstream": "apps/web/app/features/report/Nameplate.tsx",
+      "sha256": "a4c345f13e51acd69c8f92f065105cdaad27ff8d6a04d29840a4c214e30246bc"
+    },
+    {
+      "path": "client/features/report/IssueDots.tsx",
+      "upstream": "apps/web/app/features/report/IssueDots.tsx",
+      "sha256": "de49ddead2693a4128aa2ade286632700a484cb05c23b76e5fd61abc7f9bc9a9"
+    },
+    {
+      "path": "client/features/report/format.ts",
+      "upstream": "apps/web/app/features/report/format.ts",
+      "sha256": "6ddc7c9451c094c7b0851f9bc433e7ffb673613e01c11315794f4f160b52b64f"
+    },
+    {
+      "path": "client/features/report/ReportNav.tsx",
+      "upstream": "apps/web/app/features/report/ReportNav.tsx",
+      "sha256": "0c7f0dd06b217f19dc18342e0e3b2b0a6a04efe07f9346fa2d6155c236f709a3"
+    },
+    {
+      "path": "client/features/report/ReportPaper.tsx",
+      "upstream": "apps/web/app/features/report/ReportPaper.tsx",
+      "sha256": "92ad53d8eac34ed86fb0150a58b6d3e13e3404f256c860107b84a45fa8023fb2"
+    },
+    {
+      "path": "client/features/admin/action.ts",
+      "upstream": "apps/web/app/features/admin/action.ts",
+      "sha256": "b326b52f1bfec51616bca1a6dedaa8619a01b81ef627edce76f47cb94f6f3e43"
+    },
+    {
+      "path": "client/features/admin/format.ts",
+      "upstream": "apps/web/app/features/admin/format.ts",
+      "sha256": "a42aca3fc4982b87a3f5a3256ecb57153c4102e2f50a6b0dc9075ea927d18064"
+    },
+    {
+      "path": "client/features/admin/toast.tsx",
+      "upstream": "apps/web/app/features/admin/toast.tsx",
+      "sha256": "03daaaab2227848cc09681152155e47879275cecbbd654f7a918a8096003592f"
+    },
+    {
+      "path": "client/features/admin/labels.ts",
+      "upstream": "apps/web/app/features/admin/labels.ts",
+      "sha256": "05c9ee49035d043c761285349a23dcff02455b2f0e8fbc0b5c1d5816945639dd"
+    },
+    {
+      "path": "client/features/admin/ui.tsx",
+      "upstream": "apps/web/app/features/admin/ui.tsx",
+      "sha256": "cb0409743a48f57a219732713ff940222b00422b0f2c63c497233afc0080faf6"
+    },
+    {
+      "path": "client/routes/home.tsx",
+      "upstream": "apps/web/app/routes/home.tsx",
+      "sha256": "fa8eb6917a58e54a12780b4ff46b526c46213f9c509df19f3ebe61483425ba1c"
+    },
+    {
+      "path": "client/routes/all.tsx",
+      "upstream": "apps/web/app/routes/all.tsx",
+      "sha256": "a1dc40d93b423532d7c0cb396f5a913cc301bc89f386dc9c2fd84a15ce965779"
+    },
+    {
+      "path": "client/routes/hot.tsx",
+      "upstream": "apps/web/app/routes/hot.tsx",
+      "sha256": "2fecbb3828df539e560503798d1c70ebbde84eaf664d8d5cb9f75b8ae95488e5"
+    },
+    {
+      "path": "client/routes/item.tsx",
+      "upstream": "apps/web/app/routes/item.tsx",
+      "sha256": "5cc0be9e387e799c5576f23c0a60e24dcddee46408cc60df7df8eb7a84a5698c"
+    },
+    {
+      "path": "client/routes/item-original.tsx",
+      "upstream": "apps/web/app/routes/item-original.tsx",
+      "sha256": "87545248d1e43f9e563e967e488f985ff7d2604738af2c8b9505a1739a36bb99"
+    },
+    {
+      "path": "client/routes/story.tsx",
+      "upstream": "apps/web/app/routes/story.tsx",
+      "sha256": "d5fb08def3c11d180efbd4efdd5dad8861a198648e57ff3c9f549893ade255ce"
+    },
+    {
+      "path": "client/routes/topics.tsx",
+      "upstream": "apps/web/app/routes/topics.tsx",
+      "sha256": "9f33108c76c3c9a402f38a05d765006ba3186fd16f7c5ab7d9e94179564ec06b"
+    },
+    {
+      "path": "client/routes/topic.tsx",
+      "upstream": "apps/web/app/routes/topic.tsx",
+      "sha256": "b6f3e39722709bc941930c1783d7ef2d8678c21b51d9df34b6be7f8669f0716b"
+    },
+    {
+      "path": "client/routes/starred.tsx",
+      "upstream": "apps/web/app/routes/starred.tsx",
+      "sha256": "2903f054083a92c4a9f542c98b8a89c34378217190de7a86b52755f3e56a1fd9"
+    },
+    {
+      "path": "client/routes/report-latest.tsx",
+      "upstream": "apps/web/app/routes/report-latest.tsx",
+      "sha256": "3ac9ba2b446fb33386d01ad0a3ca334a801c718e3028567a56756c53bce66641"
+    },
+    {
+      "path": "client/routes/report-detail.tsx",
+      "upstream": "apps/web/app/routes/report-detail.tsx",
+      "sha256": "494212d119761b1356294af64afc5577a6c947b4f67e33d50ee2156daa717f50"
+    },
+    {
+      "path": "client/routes/daily-archive.tsx",
+      "upstream": "apps/web/app/routes/daily-archive.tsx",
+      "sha256": "410a750e3242633ed5c4d332cc63191d59eb549f42ae24869a80804abcda1b67"
+    },
+    {
+      "path": "client/routes/more.tsx",
+      "upstream": "apps/web/app/routes/more.tsx",
+      "sha256": "7cc453a70f5461e4888f5f4f50ee6e7277c74689906a2dacd2dae2d5ab6afeb6"
+    },
+    {
+      "path": "client/routes/admin/layout.tsx",
+      "upstream": "apps/web/app/routes/admin/layout.tsx",
+      "sha256": "4e6118cb507d8454320a61b69a181662d88887448123f75ed7fd810ea436d379"
+    },
+    {
+      "path": "client/routes/admin/sources.tsx",
+      "upstream": "apps/web/app/routes/admin/sources.tsx",
+      "sha256": "40c8a57622dd720280a7bd060e17b75a8abfa436a7689d83d018efb1314d44cd"
+    },
+    {
+      "path": "client/routes/admin/source.tsx",
+      "upstream": "apps/web/app/routes/admin/source.tsx",
+      "sha256": "6464ea7c67189fd00a4841cdd3a6d9ff65337f2ca0cd7c177b73b11cea2f3775"
+    },
+    {
+      "path": "client/routes/admin/source-new.tsx",
+      "upstream": "apps/web/app/routes/admin/source-new.tsx",
+      "sha256": "4815393ce1df8efeb369fe82102fdefeae403e3cc91ca9822e438aa995574149"
+    },
+    {
+      "path": "client/routes/admin/content.tsx",
+      "upstream": "apps/web/app/routes/admin/content.tsx",
+      "sha256": "c65ea851dcad3f1a11f87235ab169dc94c2618072948974d2cb71ff510c5292b"
+    },
+    {
+      "path": "client/routes/admin/audit.tsx",
+      "upstream": "apps/web/app/routes/admin/audit.tsx",
+      "sha256": "12238b90e7fe1a65fbc7e691fbe9286bc9de3cf199beaeb1746ea1515845d5a9"
+    },
+    {
+      "path": "contracts/site.ts",
+      "upstream": "packages/contracts/src/site.ts",
+      "sha256": "d667496a5242b9fce2ceb4bed4d78bd21b9e123dddb878546e227ad5adf25fe5"
+    },
+    {
+      "path": "contracts/taxonomy.ts",
+      "upstream": "packages/contracts/src/taxonomy.ts",
+      "sha256": "efbd68250686ee29db5ce8c50e61a53fc83d11157f73b9123264b5c02087c60a"
+    }
+  ]
+}

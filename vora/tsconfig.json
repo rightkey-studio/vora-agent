@@ -1,0 +1,6 @@
+{
+  // The plugin workspace is plain JavaScript. This file stops esbuild and editors from
+  // inheriting the DeepSeek Harness tsconfig one directory up (its strict mode would add
+  // "use strict" to every built client and make them differ from the checked-in output).
+  "compilerOptions": {}
+}

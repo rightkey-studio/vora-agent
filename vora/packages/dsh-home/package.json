@@ -1,0 +1,77 @@
+{
+  "name": "@dsh-plugins/dsh-home",
+  "version": "0.1.0",
+  "description": "内置米家接入技能，通过 Home Assistant 发现、登记、控制和维护设备，按实际能力回读验证。",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "exports": {
+    ".": "./dsh/index.js",
+    "./dsh": "./dsh/index.js",
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "dsh": ">=0.2.1-rc.3"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "meta": {
+      "id": "home",
+      "name": "dsh-home",
+      "description": "对 Eva 说“把新设备接进来”，自动发现并登记；支持灯光、空调、净化器、加热器及已声明能力。",
+      "configSchema": {
+        "fields": [
+          {
+            "key": "baseUrl",
+            "label": "Home Assistant 地址",
+            "type": "text",
+            "default": "http://homeassistant.local",
+            "placeholder": "http://homeassistant.local"
+          },
+          {
+            "key": "autoStart",
+            "label": "自动启动本机 HA",
+            "type": "boolean",
+            "default": true
+          },
+          {
+            "key": "localVmId",
+            "label": "本机虚拟机 UUID",
+            "type": "text",
+            "placeholder": "可选"
+          },
+          {
+            "key": "accessToken",
+            "label": "访问令牌",
+            "type": "secret",
+            "maxLength": 4096,
+            "placeholder": "已保存时留空不改动"
+          },
+          {
+            "key": "deviceCatalog",
+            "label": "设备目录",
+            "type": "textarea",
+            "rows": 8,
+            "maxLength": 65000,
+            "jsonShape": "object",
+            "group": "高级配置"
+          }
+        ]
+      },
+      "layer": "control"
+    },
+    "engines": {
+      "dsh": ">=0.2.1-rc.3"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh": ">=0.2.1-rc.3"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh": {
+      "optional": true
+    }
+  }
+}
