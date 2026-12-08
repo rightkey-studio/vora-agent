@@ -32,6 +32,19 @@ git merge --no-ff <tag>
 
 解决后更新 `vora/release.json` 的 `upstream`，运行 `node vora/scripts/check-upstream-changes.mjs`，推送分支并开 PR。
 
+## 上游单元测试的基线
+
+上游的 Desktop 单元测试有一部分断言官方品牌，在本仓库按设计失败，门禁不运行它们。基于 `dsh-v0.2.2-rc.5` 时 `pnpm exec vitest run apps/desktop/tests` 有 14 个文件、91 个用例失败，全部属于下面四类：
+
+| 原因 | 测试文件 |
+| --- | --- |
+| 产品名、安装包名与版权行 | `main-startup`、`tray`、`locale`、`quit-confirmation`、`background-notice`、`macos-signature`、`windows-update-publisher`、`installer-packaging`，以及 `welcome-renderer.client`、`fatal-recovery` 的快照 |
+| 不接 DeepSeek 的强制更新策略 | `desktop-package-environment`、`desktop-policy-environment`、`installer-packaging` |
+| 未签名构建也带更新源 | `desktop-channel-version` |
+| 包集合必须含预装插件 tarball | `prepare-package-set` |
+
+合并上游后重跑这组测试：失败落在表外的文件或原因，才说明合并带来了问题。
+
 ## 合并前的真机验收
 
 门禁通过只说明能构建。合并前在 macOS 上用 `node vora/scripts/package.mjs mac-arm64` 打出安装包，安装后核对：
