@@ -2761,3 +2761,11 @@
 - 规则：`npm ci --prefix vora/runtime` 装一份全新的官方运行时，`DSH_RUNTIME_ROOT` 指向其中的 `@deepseek-ai/dsh` 再检查；CI 门禁同样这样做，并跑在 macOS 上（含 Call 伴随窗口等 macOS 专属检查）。`check-notice.mjs` 用 `git grep`，插件文件未提交时会误报失败。
 - 回归验证：2026-12-08 迁入后的工作区按此方式完整通过。
 
+
+## KB-277：Desktop 预装插件要进运行时解析表，否则静默不加载
+
+- 适用：Vora Agent 安装包（DSH Desktop `0.2.2-rc.5` 外壳）里随运行时预装的 `@dsh-plugins/*`。
+- 根因：Desktop 宿主的 `installAnchor` 是 `app.asar/dsh/node_modules/@deepseek-ai/dsh/package.json`，运行时解析表的安装范围只收 `@deepseek-ai/dsh` 依赖图里的包。预装插件在 `app.asar/dsh/node_modules` 里，`resolveBundleDir` 按 Node 查找能找到 bundle，补丁层也生效，但 `collectProfileScopePackages` 默认 bundle 装在 profile 里、把它从表里删掉，插件导入时报 `ERR_MODULE_NOT_FOUND`。Desktop 主进程不打印宿主的「N entries did not activate」警告，界面只表现为官方外观。
+- 修法：`VORA-PATCH(preinstall)` 只删除确实装在 profile `node_modules` 里的 bundle，其余保留解析表条目。不改 `installAnchor`：插件管理器等多处把它当作 dsh 包本身读版本与官方 bundle。
+- 诊断：把 Desktop profile 复制到临时 `DSH_HOME` 下改名（Desktop 独占的 profile 拒绝 CLI 启动），用打包目录里的 `dsh/node_modules/@deepseek-ai/dsh/lib/bin.js --profile <名> --port <端口>` 启动，日志会列出每个未激活的条目；再看首页 HTML 的 `plugins/??` 预加载列表里有没有 `@dsh-plugins/*/client.js`。
+- 回归验证：2026-12-09 修复后临时 profile 下发全部 8 个预装插件客户端；`packages/boot/app-boot` 单元测试全部通过。

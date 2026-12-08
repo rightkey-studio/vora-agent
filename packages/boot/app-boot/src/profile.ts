@@ -535,7 +535,11 @@ function collectProfileScopePackages(
     .filter(layer => !installationPackageNames.has(layer.packageName))
     .map(layer => join(layer.packageDir, 'package.json'))
   const bundleLinks = dependencyClosure(bundleAnchors, installationPackageNames, declarers, versions)
-  for (const layer of profile.layers) bundleLinks.delete(layer.packageName)
+  // VORA-PATCH(preinstall): only bundles installed in the profile resolve through Node; a bundle found in the
+  // installation tree outside dsh's own dependency graph (a Desktop preinstalled plugin) keeps its table entry.
+  for (const layer of profile.layers) {
+    if (existsSync(join(profile.dir, 'node_modules', layer.packageName, 'package.json'))) bundleLinks.delete(layer.packageName)
+  }
   return bundleLinks
 }
 
