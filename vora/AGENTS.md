@@ -37,3 +37,7 @@
 每个 DSH 插件任务完成前必须执行“学习审计”。发现已验证、可复用且无法直接从代码获得的新 API 契约、BUG 根因、失败方案或回归验证时，在同一任务更新 `docs/Knowledge/development/knowledge-base.md` 及相关架构/流程文档；开发 Agent 应在任务内主动判断验收报告、诊断结果和失败尝试中哪些结论值得沉淀，核验后直接更新对应真源；不自动归档或批量复制报告，没有新知识时不制造记录。调研只保留在 `references/research/`，正式文档必须独立表达已采纳的结论，不要求继续阅读调研；`output/` 与 `.playwright-cli/` 是本地产物。不得沉淀猜测、密钥、会话 ID、临时路径或一次性日志。
 
 新增或修改模型上下文必须遵循 [上下文模块开发规范](docs/Knowledge/standards/context-modules.md)。可编辑默认规则只在所属插件的 `prompts/rules.json` 登记，设置字段由构建生成；稳定 ID、显示分类、类型与注入 slot 分开。禁止按业务名称新增散落的拼接分支，禁止手改生成的 `contextRule` 字段；新增位置须提供发送适配器和对应预览。执行 `npm run build:clients`、`npm run check:context` 及相关完整检查，验证默认/覆盖、目标位置和失败边界。
+
+# Vora Agent 仓库
+
+本目录是 Vora Agent 仓库里的插件工作区，文中路径都相对 `vora/`。仓库其余部分是 DeepSeek Harness 上游代码：对上游文件的改动只能是换品牌所必需的最小改动，加 `VORA-PATCH(<id>)` 标记并登记在 [UPSTREAM_CHANGES.md](UPSTREAM_CHANGES.md)，`node vora/scripts/check-upstream-changes.mjs` 必须通过。产品版本与所基于的上游 tag 在 `release.json`；打包用 `node vora/scripts/package.mjs <目标>`，发布与跟进上游的流程见[跟进上游](docs/upstream-sync.md)。
