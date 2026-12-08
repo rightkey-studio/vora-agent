@@ -2769,3 +2769,11 @@
 - 修法：`VORA-PATCH(preinstall)` 只删除确实装在 profile `node_modules` 里的 bundle，其余保留解析表条目。不改 `installAnchor`：插件管理器等多处把它当作 dsh 包本身读版本与官方 bundle。
 - 诊断：把 Desktop profile 复制到临时 `DSH_HOME` 下改名（Desktop 独占的 profile 拒绝 CLI 启动），用打包目录里的 `dsh/node_modules/@deepseek-ai/dsh/lib/bin.js --profile <名> --port <端口>` 启动，日志会列出每个未激活的条目；再看首页 HTML 的 `plugins/??` 预加载列表里有没有 `@dsh-plugins/*/client.js`。
 - 回归验证：2026-12-09 修复后临时 profile 下发全部 8 个预装插件客户端；`packages/boot/app-boot` 单元测试全部通过。
+
+## KB-278：未签名 macOS 构建的应用内更新卡在「正在准备重启」
+
+- 适用：Vora Agent 未签名（ad-hoc）macOS 安装包，electron-updater generic 渠道。
+- 事实：`codesign -d -r-` 显示 ad-hoc 应用的指定要求是 `cdhash H"…"`，即旧包自身的哈希。Squirrel.Mac 安装前要求新包满足旧包的指定要求，ad-hoc 构建之间永远不满足。
+- 现象：用 `VORA_AGENT_UPDATE_FEED_URL` 指向本地镜像时，检测和全量下载都成功（缓存目录 `~/Library/Caches/vora-agent-updater`），electron-updater 为 Squirrel 起了本地代理，但 Squirrel 从未请求代理，界面停在「正在准备重启…」，主进程不打印错误。
+- 规则：未签名 Mac 构建的更新只能靠用户下载新 DMG 覆盖安装（覆盖后 profile 与数据保留）。要在 macOS 上自动更新，必须有 Developer ID 签名。
+- 回归验证：2026-12-09 0.1.0 → 0.1.1 本地镜像实测。
