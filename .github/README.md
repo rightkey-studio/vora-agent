@@ -17,15 +17,24 @@ Vora Agent 是 [Vora](https://vora.rightkey.studio) 的本地 Agent 桌面应用
 
 ## 构建安装包
 
-需要 Node 24 以上与 pnpm（版本见根目录 `package.json`）。插件检查使用 `vora/.node-version` 指定的 Node。
+需要 Node 24 以上与 pnpm（版本见根目录 `package.json`）。
 
 ```bash
 pnpm install --frozen-lockfile
-npm ci --prefix vora
 node vora/scripts/package.mjs mac-arm64
 ```
 
 目标可选 `mac-arm64`、`mac-x64`、`win-x64`。默认构建未签名安装包；`--signed` 走上游的签名流程，需要 Developer ID 与公证（macOS）或代码签名证书（Windows）。产物在 `vora/.build/artifacts/<目标>/`。
+
+## 插件检查
+
+插件检查使用 `vora/.node-version` 指定的 Node，并在 `vora/runtime` 固定的官方 Web DSH 上运行：
+
+```bash
+npm ci --prefix vora
+npm ci --prefix vora/runtime
+DSH_RUNTIME_ROOT="$PWD/vora/runtime/node_modules/@deepseek-ai/dsh" npm run check --prefix vora
+```
 
 ## 发布与自动更新
 

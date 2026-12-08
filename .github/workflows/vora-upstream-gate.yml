@@ -20,14 +20,19 @@ jobs:
       - run: node vora/scripts/check-upstream-changes.mjs
 
   plugins:
-    runs-on: ubuntu-latest
+    # The suite includes macOS-only checks (Call companion, Agent Desktop) and runs against the
+    # official Web DSH that vora/runtime pins, installed fresh so no local patch leaks in.
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version-file: vora/.node-version
       - run: npm ci --prefix vora
+      - run: npm ci --prefix vora/runtime
       - run: npm run check --prefix vora
+        env:
+          DSH_RUNTIME_ROOT: ${{ github.workspace }}/vora/runtime/node_modules/@deepseek-ai/dsh
 
   app:
     runs-on: macos-15
@@ -40,6 +45,5 @@ jobs:
           node-version: '24'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: npm ci --prefix vora
       - run: pnpm exec tsc -p tsconfig.host.json
       - run: node vora/scripts/package.mjs mac-arm64 --dir

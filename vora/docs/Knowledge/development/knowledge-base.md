@@ -2744,6 +2744,7 @@
 - 安装脚本：运行时用 pnpm 安装，未登记的依赖安装脚本一律报 `ERR_PNPM_IGNORED_BUILDS`。预装插件依赖的脚本在 `PRODUCT_RUNTIME_BUILD_DECISIONS` 逐个决定。`onnxruntime-node` 的 postinstall 只为 Linux 下载 CUDA 版二进制，macOS 与 Windows 的二进制在包内，拒绝即可。
 - 完整性校验：打包后冒烟用封存的文件清单逐字节核对 `app.asar/dsh`。electron-builder 复制时默认丢掉 `.gitkeep`、`.npmignore`、`.github` 等名字（`app-builder-lib/out/fileMatcher.js` 的 `excludedNames`），上游自己的依赖碰巧没有，插件的依赖（`undici` 的 `lib/llhttp/.gitkeep`）有，于是报 `ASAR integrity verification failed`。修法是运行时文件策略直接读 `excludedNames` 省略这些条目（登记 `builder-exclusions`）。扩展名排除表（`excludedExts`）是否同样生效未实测，上游测试要求保留 `.obj`、`.pdb`，没有一并处理。
 - 打包源：`npm pack` 会把插件目录里未被忽略的本地文件一起打进 tarball。曾因 `dsh-call/local-voice` 下 8.5 GB 本地模型得到 7 GB 的包。打包只从干净检出（或 `git archive`）进行。
+- 打包期间不改工作区：上游在多个步骤记录 git 是否有未提交改动（`DSH_CLIENT_GIT_DIRTY`），前后不一致就报 `client build environment differs from the required artifact profile`。发布用的包从干净的提交打。
 - 失败排查：每次打包的步骤与证据在 `apps/desktop/.desktop-build/packaging-runs/<时间>/events.jsonl`；完整性失败时用同样逻辑对比 ASAR 与 `dsh/desktop-runtime.json` 的 `files`，能直接列出缺失或多出的路径。
 
 ## KB-275：插件工作区嵌在上游仓库里，要挡住上层配置
@@ -2752,3 +2753,11 @@
 - BUG 根因：esbuild 对每个源文件使用最近的 `tsconfig.json`。迁入后 `vora/` 上层是上游的 `tsconfig.json`（继承 `strict: true`），`build:clients` 的每个产物都多出 `"use strict";`，`npm run check` 报全部客户端过期。
 - 规则：`vora/tsconfig.json` 只写空的 `compilerOptions`，把插件工作区和上游配置隔开；产物与原 dsh-plugins 逐字节一致。新增的构建工具同样先确认它会不会向上查找配置（tsconfig、`.npmrc`、`pnpm-workspace.yaml`、lefthook）。
 - 回归验证：`node scripts/build-clients.mjs --check` 在 `vora/` 通过，且重建后的 `dsh/client.js` 与迁入前相同。
+
+## KB-276：插件检查在 `vora/runtime` 固定的官方 Web DSH 上跑
+
+- 适用：`npm run check --prefix vora`（Web DSH `0.1.5-rc.2`、Node `26.9.0`）。
+- 契约：`run-checks.mjs` 默认读 `~/.dsh/profiles/web` 的运行时，`DSH_RUNTIME_ROOT` 可指定别处。本机长期使用的运行时被打过补丁时，`check-queue-recovery.mjs` 报「dsh-agent-loop 既不是官方文件，也不是这份补丁的结果」并中止后面的全部检查。
+- 规则：`npm ci --prefix vora/runtime` 装一份全新的官方运行时，`DSH_RUNTIME_ROOT` 指向其中的 `@deepseek-ai/dsh` 再检查；CI 门禁同样这样做，并跑在 macOS 上（含 Call 伴随窗口等 macOS 专属检查）。`check-notice.mjs` 用 `git grep`，插件文件未提交时会误报失败。
+- 回归验证：2026-12-08 迁入后的工作区按此方式完整通过。
+
