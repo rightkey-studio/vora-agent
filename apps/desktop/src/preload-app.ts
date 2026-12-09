@@ -83,6 +83,7 @@ function createProductApi(): DshDesktopProductApi {
         return () => { ipcRenderer.off(DESKTOP_IPC.updatesPresentation, handle) }
       },
     },
+    relaunch: () => ipcRenderer.invoke(DESKTOP_IPC.relaunch) as Promise<void>, // VORA-PATCH(plugin-updates)
   }
 }
 

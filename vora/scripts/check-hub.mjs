@@ -166,7 +166,16 @@ assert.match(clientBundle, /window\.__ModuleLoader__\.load/)
   const posts = []
   // Stands in for the host: a save merges the patch (an empty default-following rule clears its override) and bumps
   // the revision; count 9 stands for any value the host refuses.
+  // The changelog route (./updates.js) answers from a fixture; its own rules are checked on the Host above.
+  const changelogEntry = (version, title, body) => ({ version, date: '2026-12-09', time: '12:00:00', type: 'fix', title, body })
+  const updates = { current: '0.1.2', shell: '0.1.2', plugins: '0.1.2', entries: [changelogEntry('0.1.2', '新版本标题', '一句话\n- 分点甲'), changelogEntry('0.1.1', '旧版本标题', '旧的')] }
+  updates.unseen = updates.entries.slice(0, 1)
+  const updatesPosts = []
   const fetch = async (path, init) => {
+    if (path === '/dsh-plugins/hub/updates') {
+      if (init?.method === 'POST') updatesPosts.push(JSON.parse(init.body))
+      return { ok: true, json: async () => (init?.method === 'POST' ? { ok: true } : updates) }
+    }
     if (init?.method === 'POST') {
       const body = JSON.parse(init.body); posts.push(body)
       // A runaway save loop stalls here instead of spinning forever, so the assertions after it report the loop.
@@ -185,14 +194,42 @@ assert.match(clientBundle, /window\.__ModuleLoader__\.load/)
   let registration
   dom.window.__ModuleLoader__ = { load(value) { registration = value } }
   runInNewContext(clientBundle, { ...Object.fromEntries(keys.map(key => [key, globalThis[key]])), console, setTimeout, clearTimeout, setInterval, clearInterval, AbortSignal, fetch })
-  let Section, options
+  const registered = new Map()
   const scope = {
-    slots: { inject(_name, generator) { for (const _ of generator()); }, register(value, component) { options = value; Section = component; return () => {} } },
+    slots: { inject(_name, generator) { for (const _ of generator()); }, register(value, component) { registered.set(value.name + ':' + value.id, { value, component }); return () => {} } },
     locale: { register: () => () => {}, bind: () => key => key },
     connection: { rpc: { call: async () => ({ ok: true, value: {} }) } },
   }
   registration.factory(require).apply({ inject: (_deps, run) => run(scope), effect: run => run() })
+  const { value: options, component: Section } = registered.get('settings.section:dsh-plugins')
   assert.equal(JSON.stringify(options.children), JSON.stringify({ 'dsh-plugins.panel': { kind: 'keyed', scope: 'root' } }))
+  {
+    // Changelog (vora/docs/dsh-plugin/updates.md): the settings section lists every entry with the running version;
+    // the one-time dialog waits for the login stage to leave, shows only the unseen entries and records them on close.
+    const host = document.body.appendChild(document.createElement('div'))
+    const updatesRoot = createRoot(host)
+    const pause = () => React.act(async () => { await new Promise(resolve => setTimeout(resolve, 10)) })
+    await React.act(async () => updatesRoot.render(React.createElement(registered.get('settings.section:vora-updates').component)))
+    await pause()
+    assert.match(host.textContent, /当前版本0\.1\.2/)
+    assert.ok(host.textContent.includes('新版本标题') && host.textContent.includes('旧版本标题'), 'settings lists every entry')
+    assert.equal(host.querySelectorAll('.dshp-log li li').length, 1, 'bullet lines become list items')
+    document.documentElement.setAttribute('data-vora-gate', '')
+    await React.act(async () => updatesRoot.render(React.createElement(registered.get('shell.overlay:dsh-hub-whatsnew').component)))
+    await pause()
+    assert.equal(document.querySelector('.dshp-whatsnew'), null, 'no dialog over the login stage')
+    document.documentElement.removeAttribute('data-vora-gate')
+    await pause()
+    const dialog = document.querySelector('.dshp-whatsnew')
+    assert.ok(dialog?.textContent.includes('新版本标题') && !dialog.textContent.includes('旧版本标题'), 'the dialog shows only the unseen entries')
+    assert.notEqual(document.activeElement, dialog.querySelector('.dshp-whatsnew-close'), 'opening does not focus the close button and its tooltip')
+    await React.act(async () => dialog.querySelector('.dshp-whatsnew-close').click())
+    await pause()
+    assert.equal(document.querySelector('.dshp-whatsnew'), null)
+    assert.deepEqual(updatesPosts, [{ action: 'seen', version: '0.1.2' }])
+    await React.act(async () => updatesRoot.unmount())
+    host.remove()
+  }
   const panels = []
   const renderSlot = (key, owner, opts) => { panels.push({ key, owner, opts }); return React.createElement('div', { 'data-panel': opts.entryKey }, 'panel:' + opts.entryKey) }
   const root = createRoot(document.getElementById('app'))
@@ -373,5 +410,120 @@ assert.deepEqual(focusRules.filter(([, , body]) => /(?:^|;)\s*outline:\s*(?!none
 assert.ok(focusRules.some(([, selector, body]) => /\.dshp-input:focus\b/.test(selector) && body.trim() === 'border-color:var(--dshp-text-2)'), 'a text field darkens its border to muted on focus')
 assert.match(clientSource, /\.dshp-select-popover\{[^}]*border:0;[^}]*background:var\(--dshp-float-surface\)/)
 assert.doesNotMatch(clientSource, /--sdsh-/, 'the Hub reads the Vora contract only')
+
+// Changelog entries and the shown-version record (vora/docs/dsh-plugin/updates.md).
+{
+  const { mkdtemp, writeFile, rm } = await import('node:fs/promises')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const { parseEntry, readChangelog } = await import('../packages/dsh-hub/dsh/changelog.js')
+  const { updatesSummary, markSeen, versions } = await import('../packages/dsh-hub/dsh/updates.js')
+  const entry = (version, date = '2026-12-10', time = '10:00:00', extra = '') => `---\nversion: ${version}\ndate: ${date}\ntime: ${time}\ntype: fix\ntitle: 标题\n${extra}---\n正文`
+  assert.equal(parseEntry(entry('1.0.0').replaceAll('\n', '\r\n'), '1.0.0.md').title, '标题')
+  for (const [text, file, rule] of [[entry('1.0.0'), '1.0.1.md', /file name/], [entry('1.0'), '1.0.md', /x\.y\.z/], [entry('1.0.0').replace('fix', 'bug'), '1.0.0.md', /type/],
+    [entry('1.0.0', '2026-12-10', '24:00:00'), '1.0.0.md', /time/], [entry('1.0.0').replace('正文', ''), '1.0.0.md', /body/], [entry('1.0.0').replace('标题', '字'.repeat(41)), '1.0.0.md', /title/], ['正文', '1.0.0.md', /front matter/]]) {
+    assert.throws(() => parseEntry(text, file), rule)
+  }
+  readChangelog()
+  const directory = await mkdtemp(join(tmpdir(), 'hub-changelog-'))
+  try {
+    await writeFile(join(directory, '1.0.0.md'), entry('1.0.0'))
+    await writeFile(join(directory, '1.0.1.md'), entry('1.0.1', '2026-12-09'))
+    assert.throws(() => readChangelog(directory), /released before/, 'versions rise with the release moment')
+    await writeFile(join(directory, '1.0.1.md'), entry('1.0.1', '2026-12-11'))
+    await writeFile(join(directory, '1.0.2.md'), entry('1.0.2', '2026-12-12'))
+    const stateFile = join(directory, 'state', 'updates.json')
+    const environment = { VORA_AGENT_SHELL_VERSION: '1.0.1' }
+    assert.equal(versions({ VORA_AGENT_SHELL_VERSION: 'junk' }).shell, null)
+    const first = updatesSummary({ environment, stateFile, changelogDir: directory })
+    assert.deepEqual([first.current, first.entries.map(item => item.version), first.unseen], ['1.0.1', ['1.0.1', '1.0.0'], []], 'a first launch shows nothing and hides entries above the running version')
+    await writeFile(stateFile, JSON.stringify({ seen: '1.0.0' }))
+    assert.deepEqual(updatesSummary({ environment, stateFile, changelogDir: directory }).unseen.map(item => item.version), ['1.0.1'])
+    markSeen('1.0.1', { environment, stateFile })
+    markSeen('1.0.0', { environment, stateFile })
+    assert.deepEqual(updatesSummary({ environment, stateFile, changelogDir: directory }).unseen, [], 'the record never moves backwards')
+    assert.throws(() => markSeen('1.0.2', { environment, stateFile }), /newer/)
+    assert.throws(() => markSeen('x', { environment, stateFile }), /invalid/)
+    await writeFile(stateFile, '{corrupt')
+    assert.deepEqual(updatesSummary({ environment, stateFile, changelogDir: directory }).unseen, [], 'a corrupt record counts as a first launch')
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+}
+
+// Plugin hot updates (vora/docs/dsh-plugin/updates.md): feed checks, download verification and staging.
+{
+  const { mkdtemp, mkdir, writeFile, readFile, readdir, rm } = await import('node:fs/promises')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const { createHash } = await import('node:crypto')
+  const { execFileSync } = await import('node:child_process')
+  const { createPluginUpdater, parseFeed } = await import('../packages/dsh-hub/dsh/plugin-updates.js')
+  const root = await mkdtemp(join(tmpdir(), 'hub-plugin-updates-'))
+  try {
+    const names = ['@dsh-plugins/dsh-hub', '@dsh-plugins/dsh-theme']
+    const tarballs = new Map()
+    for (const name of names) {
+      const source = join(root, 'source', name.split('/')[1], 'package')
+      await mkdir(source, { recursive: true })
+      await writeFile(join(source, 'package.json'), JSON.stringify({ name, version: '0.1.3' }))
+      const file = join(root, name.split('/')[1] + '.tgz')
+      execFileSync('tar', ['-czf', file, '-C', join(source, '..'), 'package'])
+      tarballs.set(name, await readFile(file))
+    }
+    const entry = name => ({ name, url: `https://feed.test/${name.split('/')[1]}.tgz`, sha256: createHash('sha256').update(tarballs.get(name)).digest('hex'), size: tarballs.get(name).length })
+    const feedOf = patch => ({ version: '0.1.3', shell: '0.1.2', required: false, plugins: names.map(entry), ...patch })
+    let feed = feedOf({}), downloads = 0, offline = false, corrupt = false
+    const fetchImpl = async url => {
+      if (offline) throw TypeError('fetch failed')
+      const href = String(url)
+      if (href === 'https://feed.test/plugins.json') return { ok: true, status: 200, json: async () => feed }
+      const name = names.find(item => href.endsWith(item.split('/')[1] + '.tgz'))
+      if (name === undefined) return { ok: false, status: 404, body: null }
+      downloads++
+      const bytes = Buffer.from(tarballs.get(name))
+      if (corrupt) bytes[bytes.length - 1] ^= 1
+      return { ok: true, status: 200, body: (async function* () { yield bytes.subarray(0, 10); yield bytes.subarray(10) })() }
+    }
+    const staging = join(root, 'staging')
+    const environment = { VORA_AGENT_SHELL_VERSION: '0.1.2', VORA_AGENT_FEED_URL: 'https://feed.test', VORA_AGENT_PLUGIN_STAGING: staging }
+    const quiet = { error() {} }
+    const updater = createPluginUpdater({ environment, fetchImpl, log: quiet })
+
+    assert.equal(createPluginUpdater({ environment: {}, fetchImpl, log: quiet }).snapshot().phase, 'off', 'off outside the Desktop')
+    for (const bad of [{ version: '1' }, { shell: '0.2.0' }, { required: 'no' }, { plugins: [] }, { plugins: [entry(names[0]), entry(names[0])] },
+      { plugins: [{ ...entry(names[0]), name: '@dsh-plugins/../x' }] }, { plugins: [{ ...entry(names[0]), url: 'file:///etc/passwd' }] }, { plugins: [{ ...entry(names[0]), sha256: 'x' }] }]) {
+      assert.throws(() => parseFeed(feedOf(bad)), /plugins\.json/)
+    }
+
+    const [first, concurrent] = await Promise.all([updater.check(), updater.check()])
+    assert.equal(first.phase, 'ready')
+    assert.deepEqual(concurrent, first, 'a check during a check shares it')
+    assert.equal(downloads, 2)
+    assert.deepEqual((await readdir(staging)).sort(), ['staged'], 'nothing but the staged set is left')
+    assert.deepEqual(JSON.parse(await readFile(join(staging, 'staged', 'update.json'), 'utf8')), { version: '0.1.3', plugins: names })
+    assert.equal(JSON.parse(await readFile(join(staging, 'staged', 'dsh-theme', 'package.json'), 'utf8')).version, '0.1.3')
+    assert.equal((await updater.check()).phase, 'ready')
+    assert.equal(downloads, 2, 'a staged version is not downloaded again')
+
+    feed = feedOf({ version: '0.1.4', shell: '0.1.4', required: true })
+    assert.deepEqual([(await updater.check()).phase, updater.snapshot().required], ['installer', true], 'a newer installer is announced, not downloaded')
+    feed = feedOf({ version: '0.1.2' })
+    assert.equal((await updater.check()).phase, 'latest')
+
+    await rm(join(staging, 'staged'), { recursive: true })
+    feed = feedOf({}); corrupt = true
+    const failed = await updater.check()
+    assert.deepEqual([failed.phase, failed.error], ['error', '更新下载失败，稍后会再试'])
+    assert.deepEqual(await readdir(staging), [], 'a failed download leaves nothing staged')
+    corrupt = false
+    feed = feedOf({ plugins: [{ ...entry(names[0]), size: entry(names[0]).size - 1 }, entry(names[1])] })
+    assert.equal((await updater.check()).phase, 'error', 'a size the feed did not announce is refused')
+    offline = true
+    assert.equal((await updater.check()).error, '暂时连不上更新服务器，稍后会再试')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+}
 
 console.log('hub checks passed')

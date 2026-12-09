@@ -5,7 +5,7 @@ import { Cancel01Icon, ComputerIcon, Globe02Icon, Login03Icon, Logout03Icon, Set
 import { HugeiconsIcon } from '@hugeicons/react'
 import { ShortcutKeys, Tooltip as ShellTooltip } from '@deepseek-ai/dsh-client-ui-primitives'
 import { CreditIris } from './credit-iris.js'
-import { GATE_BOOT_ID, GATE_LAYER, GATE_LIVE_FLAG } from './contract.js'
+import { GATE_BOOT_ID, GATE_LAYER, GATE_LIVE_FLAG, GATE_OPEN_ATTRIBUTE } from './contract.js'
 import { MENU_ROW, attachMenuHighlight } from './menu-highlight.js'
 import { registerOnboarding } from './model-onboarding.js'
 import { createCall, createSessionStore } from './session-store.js'
@@ -293,6 +293,11 @@ function Gate({ store }) {
     document.getElementById(GATE_BOOT_ID)?.remove()
     return () => { delete window[GATE_LIVE_FLAG] }
   }, [])
+  useLayoutEffect(() => {
+    if (phase === 'gone') return undefined
+    document.documentElement.setAttribute(GATE_OPEN_ATTRIBUTE, '')
+    return () => document.documentElement.removeAttribute(GATE_OPEN_ATTRIBUTE)
+  }, [phase === 'gone'])
   useEffect(() => {
     if (!out) { setPhase((now) => (now === 'gone' ? 'open' : now === 'closing' ? 'still' : now)); return undefined }
     const timer = setTimeout(() => setPhase((now) => (now === 'gone' ? now : 'closing')), Math.max(0, BOOT_MIN_MS - performance.now()))

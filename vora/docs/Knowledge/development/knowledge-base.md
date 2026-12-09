@@ -2794,3 +2794,11 @@
 - 规则：对两个服务名各注入一次（每个宿主只提供其中一个）；`deepseek-account` 不参与 key 引用，只看模型目录；`credentials/record-updated` 也触发重读。原来原生欢迎窗拦着没登录也没 key 的用户进不了工作区，所以这两个问题一直没暴露。
 - 诊断：插件状态没有全局句柄时，从 `#root` 的 React fiber 找到带 `readiness` 的组件读快照；找到 props 或 hooks 里的 Cordis context 后，用 `ctx.inject([名])` 逐个探测哪个服务名在当前宿主可用。
 - 回归验证：2026-12-09 `vora/scripts/check-vora.mjs` 覆盖未登录、已登录 DeepSeek 账号两种情况和两个服务名；0.1.2 全新目录实测见 KB-279。
+
+## KB-281：插件热更新只换代码，依赖留在安装包里
+
+- 适用：Vora Agent Desktop（DSH `0.2.2-rc.5` 外壳）的预装插件热更新，见 [更新与更新日志](../../dsh-plugin/updates.md)。
+- 事实：预装插件和它们的依赖都平铺在 `app.asar/dsh/node_modules`，Host 是 Electron 以 `ELECTRON_RUN_AS_NODE` 跑的子进程，能读 asar。Loader 以 profile 目录为基准解析插件行名，profile 里有实体目录 `node_modules/@dsh-plugins/<名>` 时插件代码和 Web 客户端都从这里取；`VORA-PATCH(preinstall)` 只删掉该包自己的解析表项，它的依赖表项仍以安装包那份 `package.json` 为声明方，裸导入照样解析到 asar。
+- 限制：`resolveBundleDir` 先查安装树，所以 `cordis.patch.yml`、`dsh.bundle` 和兼容性检查仍读安装包那份；解析表在 Host 启动时算一次，运行中换目录会被拒绝，只能在 Host 启动前替换。
+- 失败方案：官方 `pluginManager.installBundle(file:…)` 走 `pnpm add`，会从 npm 拉全部依赖（`dsh-call` 的原生依赖几百 MB）并要求批准安装脚本；`link:` 或指向 profile 之外的软链接会被当成 linked root，只解析 peer 依赖，普通依赖全部失败。
+- 回归验证：2026-12-09 用 0.1.2 安装版，把 0.1.3 的插件集放进隔离 profile 的 `node_modules`，Hub 报告插件集 0.1.3、其余插件无加载错误；Hub 从本地镜像下载 0.1.4 并暂存，替换后运行 0.1.4。替换逻辑的单元测试在 `apps/desktop/tests/product-plugin-updates.spec.ts`，下载校验在 `vora/scripts/check-hub.mjs`。

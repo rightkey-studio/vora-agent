@@ -69,4 +69,4 @@ git merge --no-ff <tag>
 
 ## 发布
 
-合并后改 `vora/release.json` 的 `version`，打 `v<版本>` tag 推送，由 [vora-release](../../.github/workflows/vora-release.yml) 构建并发布预发布版本。
+合并并通过验收后按[发布手册](release.md)发版。

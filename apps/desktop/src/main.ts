@@ -1,7 +1,8 @@
 /** Electron shell: desktop project ownership, custom protocol, windows, and lifecycle. */
 // VORA-PATCH(product-environment): must precede every import that resolves Harness paths.
-import { applyProductUpdateFeedOverride } from './product-environment.ts'
+import { applyProductUpdateFeedOverride, productPluginStaging } from './product-environment.ts'
 import { PRODUCT_NAME, productAttribution } from './product-brand.ts'
+import { applyStagedPluginUpdate } from './product-plugin-updates.ts' // VORA-PATCH(plugin-updates)
 
 import { installFileActions } from './file-actions.ts'
 import { configurationFailure, channelSaveFailure, configurationMessage } from './update-configuration.ts'
@@ -387,6 +388,13 @@ async function main(): Promise<void> {
   // VORA-PATCH(about): the About surfaces credit the bundled runtime version.
   const bundledDshVersion = app.isPackaged ? readDesktopRuntime(resources.dsh).release.version : app.getVersion()
   const paths = resolveDesktopPaths()
+  // VORA-PATCH(plugin-updates): a staged plugin update moves into the profile before any Host resolves it.
+  try {
+    const outcome = applyStagedPluginUpdate(paths.profile, productPluginStaging, app.getVersion())
+    if (outcome.kind !== 'none') console.info(`desktop: plugin set ${outcome.version} ${outcome.kind}`)
+  } catch (error) {
+    console.error('desktop: staged plugin update was not applied', error)
+  }
   const development = !app.isPackaged
   const primaryRuntime = development
     ? developmentPrimaryRuntime()
@@ -943,6 +951,13 @@ async function main(): Promise<void> {
   ipcMain.handle(DESKTOP_IPC.updatesOpen, async (event) => {
     assertProductSender(event)
     await openUpdatePrompt()
+  })
+  // VORA-PATCH(plugin-updates): the Hub's 「重启生效」 restarts the app and its Host.
+  ipcMain.handle(DESKTOP_IPC.relaunch, (event) => {
+    assertProductSender(event)
+    if (quitting) return
+    app.relaunch()
+    quitWithoutConfirmation()
   })
 
   let configurationPrompt: Promise<void> | undefined
