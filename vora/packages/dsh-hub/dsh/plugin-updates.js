@@ -8,9 +8,12 @@
 //   VORA_AGENT_PLUGIN_STAGING   the staging directory, on the profile's volume
 import { execFile } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { open } from 'node:fs/promises'
+import { createWriteStream, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { request as httpRequest } from 'node:http'
+import { request as httpsRequest } from 'node:https'
 import { join } from 'node:path'
+import { Transform } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
 import { promisify } from 'node:util'
 import { compareVersions } from './changelog.js'
 import { versions } from './updates.js'
@@ -20,6 +23,9 @@ const BUNDLE = /^@dsh-plugins\/([a-z0-9][a-z0-9-]*)$/
 const SHA256 = /^[0-9a-f]{64}$/
 export const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000
 const FIRST_CHECK_DELAY_MS = 15 * 1000
+const IDLE_TIMEOUT_MS = 30 * 1000
+const MAX_REDIRECTS = 5
+const MAX_FEED_BYTES = 1024 * 1024
 const run = promisify(execFile)
 
 /** plugins.json, checked field by field; anything else in the feed is refused. */
@@ -50,23 +56,63 @@ function readStagedVersion(staging) {
   } catch { return null }
 }
 
-async function download(plugin, file, fetchImpl, onBytes) {
-  const response = await fetchImpl(plugin.url)
-  if (!response.ok || response.body === null) throw Error(`${plugin.name}: download answered ${response.status}`)
-  const hash = createHash('sha256')
-  const handle = await open(file, 'w', 0o600)
-  let received = 0
-  try {
-    for await (const chunk of response.body) {
-      received += chunk.length
-      if (received > plugin.size) throw Error(`${plugin.name}: larger than the feed says`)
-      hash.update(chunk)
-      await handle.write(chunk)
-      onBytes(chunk.length)
-    }
-  } finally {
-    await handle.close()
+/**
+ * GET over node:http(s), following redirects (release assets answer with one to their CDN) and resolving with the
+ * 200 response stream. Not fetch: undici in the Host's Node (24.21, undici 7.29) can fail an internal assertion when a
+ * server closes the connection while a large body is paused for backpressure, and that exception kills the Host.
+ */
+export function httpGet(url, { timeout = IDLE_TIMEOUT_MS, redirects = MAX_REDIRECTS } = {}) {
+  return new Promise((resolve, reject) => {
+    const target = new URL(url)
+    if (target.protocol !== 'https:' && target.protocol !== 'http:') return reject(Error(`${target.href}: only http(s) is allowed`))
+    const request = (target.protocol === 'https:' ? httpsRequest : httpRequest)(target, { headers: { 'cache-control': 'no-cache' } }, response => {
+      const status = response.statusCode ?? 0
+      const location = response.headers.location
+      if (status >= 300 && status < 400 && location) {
+        response.resume()
+        const next = new URL(location, target)
+        if (redirects === 0) return reject(Error(`${url}: too many redirects`))
+        if (target.protocol === 'https:' && next.protocol !== 'https:') return reject(Error(`${url}: refusing a redirect away from https`))
+        return resolve(httpGet(next, { timeout, redirects: redirects - 1 }))
+      }
+      if (status !== 200) {
+        response.resume()
+        return reject(Error(`${target.href} answered ${status}`))
+      }
+      resolve(response)
+    })
+    // The idle timeout covers the body too: a stalled download fails instead of holding the check forever.
+    request.setTimeout(timeout, () => request.destroy(Error(`${target.host}: no data for ${timeout} ms`)))
+    request.on('error', reject)
+    request.end()
+  })
+}
+
+async function readFeed(response) {
+  const chunks = []
+  let size = 0
+  for await (const chunk of response) {
+    size += chunk.length
+    if (size > MAX_FEED_BYTES) { response.destroy(); throw Error('plugins.json is too large') }
+    chunks.push(chunk)
   }
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'))
+}
+
+async function download(plugin, file, get, onBytes) {
+  const response = await get(plugin.url)
+  const hash = createHash('sha256')
+  let received = 0
+  const meter = new Transform({
+    transform(chunk, _encoding, done) {
+      received += chunk.length
+      if (received > plugin.size) return done(Error(`${plugin.name}: larger than the feed says`))
+      hash.update(chunk)
+      onBytes(chunk.length)
+      done(null, chunk)
+    },
+  })
+  await pipeline(response, meter, createWriteStream(file, { mode: 0o600 }))
   if (received !== plugin.size) throw Error(`${plugin.name}: ${received} bytes, the feed says ${plugin.size}`)
   if (hash.digest('hex') !== plugin.sha256) throw Error(`${plugin.name}: checksum does not match`)
 }
@@ -82,7 +128,7 @@ const MESSAGES = {
   failed: '更新下载失败，稍后会再试',
 }
 
-export function createPluginUpdater({ environment = process.env, fetchImpl = fetch, extract = extractTarball, log = console } = {}) {
+export function createPluginUpdater({ environment = process.env, get = httpGet, extract = extractTarball, log = console } = {}) {
   const shell = VERSION.test(environment.VORA_AGENT_SHELL_VERSION ?? '') ? environment.VORA_AGENT_SHELL_VERSION : null
   const feedUrl = environment.VORA_AGENT_FEED_URL?.trim() || null
   const staging = environment.VORA_AGENT_PLUGIN_STAGING?.trim() || null
@@ -94,22 +140,24 @@ export function createPluginUpdater({ environment = process.env, fetchImpl = fet
 
   async function fetchFeed() {
     const base = feedUrl.endsWith('/') ? feedUrl : feedUrl + '/'
-    let response
-    try { response = await fetchImpl(new URL('plugins.json', base), { cache: 'no-store' }) }
+    let value
+    try { value = await readFeed(await get(new URL('plugins.json', base))) }
     catch (error) { throw Object.assign(Error(MESSAGES.offline), { cause: error }) }
-    if (!response.ok) throw Object.assign(Error(MESSAGES.offline), { cause: Error(`plugins.json answered ${response.status}`) })
-    return parseFeed(await response.json())
+    return parseFeed(value)
   }
 
   async function stage(feed) {
     const incoming = join(staging, `incoming-${randomUUID()}`)
     set({ phase: 'downloading', received: 0, total: feed.plugins.reduce((sum, plugin) => sum + plugin.size, 0) })
     try {
-      mkdirSync(incoming, { recursive: true, mode: 0o700 })
+      mkdirSync(staging, { recursive: true, mode: 0o700 })
+      // A download cut short by a crash or quit leaves its incoming directory behind; one check runs at a time.
+      for (const entry of readdirSync(staging)) if (entry.startsWith('incoming-')) rmSync(join(staging, entry), { recursive: true, force: true })
+      mkdirSync(incoming, { mode: 0o700 })
       for (const plugin of feed.plugins) {
         const short = BUNDLE.exec(plugin.name)[1]
         const tarball = join(incoming, `${short}.tgz`)
-        await download(plugin, tarball, fetchImpl, bytes => set({ received: state.received + bytes }))
+        await download(plugin, tarball, get, bytes => set({ received: state.received + bytes }))
         await extract(tarball, join(incoming, short))
         rmSync(tarball, { force: true })
         const manifest = JSON.parse(readFileSync(join(incoming, short, 'package.json'), 'utf8'))
