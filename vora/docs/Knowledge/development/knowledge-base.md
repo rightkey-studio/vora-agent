@@ -2786,3 +2786,11 @@
 - 验证方法：`HOME` 指向空目录（换 `~/.vora-agent`）加 `--user-data-dir` 指向空目录（macOS 的 Application Support 不随 `HOME` 变），再加 `--remote-debugging-port` 启动安装版，通过 CDP 读取页面并截图。只设 `HOME` 时 userData 仍是真实目录。
 - 回归验证：2026-12-09 0.1.2 在全新目录下首屏是 Vora 登录舞台，只有工作区一个页面；`apps/desktop/tests` 失败集合与改动前一致（均为品牌断言基线）。
 
+## KB-280：Desktop 里的模型卡片从未出现：设置服务改名，DeepSeek 账号路由另算
+
+- 适用：dsh-vora 的模型卡片（`model-readiness.js`、`model-onboarding.js`），同时运行在 Web DSH `0.1.5-rc.2`（插件检查）和 Desktop 内置的 DSH `0.2.2-rc.5`（产品）上。
+- 根因一：设置镜像在 Web DSH `0.1.5` 叫 `settingsScope`，在 DSH `0.2` 改叫 `configForms`，两者的 `describe()` 接口相同。插件只注入 `settingsScope`，在 Desktop 里注入回调永远不运行，卡片一直停在 `loading`，不报错。插件检查跑在 Web DSH 上，所以发现不了。
+- 根因二：全新 profile 也注册了 `deepseek-account`，它的设置不声明 key。按「已注册且不需要 key 就算可用」的通用规则，它总是可用。官方模型页对它单独判断：`session.modelCatalog()` 里 `deepseek-account` 分组有模型（已登录 DeepSeek 账号）才算可用。
+- 规则：对两个服务名各注入一次（每个宿主只提供其中一个）；`deepseek-account` 不参与 key 引用，只看模型目录；`credentials/record-updated` 也触发重读。原来原生欢迎窗拦着没登录也没 key 的用户进不了工作区，所以这两个问题一直没暴露。
+- 诊断：插件状态没有全局句柄时，从 `#root` 的 React fiber 找到带 `readiness` 的组件读快照；找到 props 或 hooks 里的 Cordis context 后，用 `ctx.inject([名])` 逐个探测哪个服务名在当前宿主可用。
+- 回归验证：2026-12-09 `vora/scripts/check-vora.mjs` 覆盖未登录、已登录 DeepSeek 账号两种情况和两个服务名；0.1.2 全新目录实测见 KB-279。

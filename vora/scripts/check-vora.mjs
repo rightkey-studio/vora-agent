@@ -482,7 +482,7 @@ try {
   }
 
   { // Model readiness: the official Models page's rule over the same remotes (KB-263).
-    const { anyUsable, joinProviders, keyRefs, createModelReadiness } = await import('../packages/dsh-vora/dsh/model-readiness.js')
+    const { accountModelsListed, anyUsable, joinProviders, keyRefs, createModelReadiness } = await import('../packages/dsh-vora/dsh/model-readiness.js')
     const declared = [
       { provider: 'deepseek-official', settingsNs: 'llm-deepseek', settingsPath: [] },
       { provider: 'openai', settingsNs: 'llm-pi-ai', settingsPath: ['providers', 'openai'] },
@@ -502,12 +502,19 @@ try {
     assert.equal(anyUsable(keyed, { MY_OPENAI: { configured: true } }), true)
     assert.equal(anyUsable(joinProviders([], declared.slice(2), namespaces), {}), false, 'a declared route nobody registered is not usable')
     assert.equal(anyUsable(joinProviders([{ id: 'gateway' }], [], []), {}), true, 'a registered route nobody declared owes no key')
+    const account = joinProviders([{ id: 'deepseek-account' }], [{ provider: 'deepseek-account', settingsNs: 'llm-deepseek-account', settingsPath: [] }], [])
+    assert.deepEqual(keyRefs(account), [], 'the DeepSeek account route owes no key')
+    assert.equal(anyUsable(account, {}), false, 'the DeepSeek account route without a signed-in account is not usable')
+    assert.equal(anyUsable(account, {}, true), true)
+    assert.equal(accountModelsListed({ groups: [{ id: 'deepseek-account', models: [] }] }), false)
+    assert.equal(accountModelsListed({ groups: [{ id: 'deepseek-account', models: [{ id: 'm' }] }] }), true)
 
     const reply = (value) => Promise.resolve({ ok: true, value })
     const remotes = (stored, providers = [{ id: 'openai' }]) => ({
       llm: { listProviders: () => reply(providers), listConfigurableProviders: () => reply(declared.slice(1, 2)) },
       credentials: { describe: () => reply(stored) },
       describe: { ensure: async () => {}, getSnapshot: () => ({ view: { namespaces } }) },
+      session: { modelCatalog: () => reply({ groups: [] }) },
     })
     const settle = () => new Promise(resolve => setTimeout(resolve))
     const readiness = createModelReadiness()
@@ -519,6 +526,13 @@ try {
     assert.equal(readiness.getSnapshot().status, 'loading', 'losing the remotes forgets the answer')
     readiness.connect(remotes({ MY_OPENAI: { configured: true } })); await settle()
     assert.equal(readiness.getSnapshot().status, 'ready')
+    const signedOut = createModelReadiness()
+    signedOut.connect(remotes({}, [{ id: 'openai' }, { id: 'deepseek-account' }])); await settle()
+    assert.equal(signedOut.getSnapshot().status, 'missing', 'a fresh profile without a DeepSeek login or key still gets the model card')
+    const signedIn = createModelReadiness()
+    signedIn.connect({ ...remotes({}, [{ id: 'deepseek-account' }]), session: { modelCatalog: () => reply({ groups: [{ id: 'deepseek-account', models: [{ id: 'm' }] }] }) } })
+    await settle()
+    assert.equal(signedIn.getSnapshot().status, 'ready')
     const failing = createModelReadiness()
     await quietly(async () => { failing.connect({ ...remotes({}), llm: { listProviders: () => Promise.resolve({ ok: false, error: { message: 'down' } }), listConfigurableProviders: () => reply([]) } }); await settle() })
     assert.equal(failing.getSnapshot().status, 'unknown', 'an unreadable state never asks the user for a key')
@@ -537,6 +551,7 @@ try {
     assert.match(source, /const STEP_PRIORITY = -1/)
     const registration = source.slice(source.indexOf('export function registerOnboarding'))
     assert.ok(registration.indexOf("ctx.slots.inject('settings.onboarding'") < registration.indexOf('ctx.inject('), 'both steps register before the remotes are injected')
+    assert.match(source, /const SETTINGS_SERVICES = \['configForms', 'settingsScope'\]/, 'the readiness source binds on DSH 0.2 (Desktop) and Web DSH 0.1.5 alike')
     assert.doesNotMatch(source, /\.inert\b|welcomeNoticeVersion/, 'the replacement neither blocks the shell nor writes the official acknowledgement')
   }
 
