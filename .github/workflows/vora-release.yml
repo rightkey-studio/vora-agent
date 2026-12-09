@@ -1,6 +1,9 @@
-# Package Vora Agent for every target and, for a v* tag, publish a GitHub pre-release
-# and advance the update feed. Unsigned by default; `signing: signed` needs the
-# signing secrets described in apps/desktop/packaging before it can succeed.
+# Release Vora Agent from vora/release.json (vora/docs/release.md). A v* tag, or a manual run with
+# `publish`, ends in a GitHub pre-release and an advanced update feed; a manual run without it only
+# builds and keeps the artifacts for 14 days.
+#   installer release (shell == version): checks, then every installer target, then publish
+#   plugins release   (shell <  version): checks, then the plugin tarballs alone, then publish
+# Unsigned by default; `signing: signed` needs the signing secrets described in apps/desktop/packaging.
 name: Vora · Release
 
 on:
@@ -26,8 +29,42 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  check:
+    name: Check
+    # The plugin checks compile and run the macOS call companion (xcrun, darwin bundles).
+    runs-on: macos-15
+    timeout-minutes: 60
+    outputs:
+      kind: ${{ steps.release.outputs.kind }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The plugins-only guard diffs against the tag of the installer it ships on.
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: vora/.node-version
+      - name: Read vora/release.json
+        id: release
+        run: |
+          version=$(node -p "require('./vora/release.json').version")
+          shell=$(node -p "require('./vora/release.json').shell")
+          if [[ "$GITHUB_REF" == refs/tags/v* && "v$version" != "$GITHUB_REF_NAME" ]]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match vora/release.json version $version"; exit 1
+          fi
+          if [ "$shell" = "$version" ]; then echo kind=installer >> "$GITHUB_OUTPUT"; else echo kind=plugins >> "$GITHUB_OUTPUT"; fi
+      - run: node vora/scripts/changelog.mjs check
+      - run: node vora/scripts/check-upstream-changes.mjs
+      - run: npm ci --prefix vora && npm ci --prefix vora/runtime
+      - name: Client bundles are committed
+        run: npm run build:clients --prefix vora && git diff --exit-code
+      - name: Plugin checks
+        run: DSH_RUNTIME_ROOT=$(realpath vora/runtime/node_modules/@deepseek-ai/dsh) npm run check --prefix vora
+
   package:
     name: Package ${{ matrix.target }}
+    needs: check
+    if: needs.check.outputs.kind == 'installer'
     strategy:
       fail-fast: false
       matrix:
@@ -41,16 +78,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 1
-      - name: Check tag matches vora/release.json
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: bash
-        run: test "v$(node -p "require('./vora/release.json').version")" = "${GITHUB_REF_NAME}"
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version-file: vora/.node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: npm ci --prefix vora
       - name: Package
         shell: bash
         run: node vora/scripts/package.mjs ${{ matrix.target }} ${{ inputs.signing == 'signed' && '--signed' || '' }}
@@ -58,6 +92,14 @@ jobs:
         with:
           name: vora-agent-${{ matrix.target }}
           path: vora/.build/artifacts/${{ matrix.target }}/
+          if-no-files-found: error
+          retention-days: 14
+      # Every target packs the same plugin set; one copy is published.
+      - if: matrix.target == 'mac-arm64'
+        uses: actions/upload-artifact@v4
+        with:
+          name: vora-agent-plugins
+          path: vora/.build/artifacts/plugins/
           if-no-files-found: error
           retention-days: 14
       - name: Upload packaging logs
@@ -68,10 +110,32 @@ jobs:
           path: apps/desktop/.desktop-build/packaging-runs/
           retention-days: 7
 
+  plugins:
+    name: Package plugins
+    needs: check
+    if: needs.check.outputs.kind == 'plugins'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: vora/.node-version
+      - run: node vora/scripts/package.mjs plugins
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vora-agent-plugins
+          path: vora/.build/artifacts/plugins/
+          if-no-files-found: error
+          retention-days: 14
+
   publish:
     name: Publish pre-release
-    needs: package
-    if: startsWith(github.ref, 'refs/tags/v') || inputs.publish
+    needs: [check, package, plugins]
+    # Exactly one of package / plugins runs; the other is skipped, not failed.
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && (startsWith(github.ref, 'refs/tags/v') || inputs.publish) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -80,7 +144,7 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version-file: vora/.node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile --filter @deepseek-ai/dsh-desktop
       - uses: actions/download-artifact@v4
