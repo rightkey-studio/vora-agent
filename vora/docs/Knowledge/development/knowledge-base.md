@@ -2823,5 +2823,5 @@
 - 适用：`.github/workflows/vora-release.yml` 在 GitHub Actions 上打包发布 Vora Agent（私有仓库）。
 - 现象：2026-12-09 第一次完整 CI 发版，mac-arm64 与 mac-x64 都打包成功，却在 `actions/upload-artifact` 报 `Artifact storage quota has been hit`；win-x64 在 `pack-plugins.mjs` 报 `spawnSync npm ENOENT`。
 - 根因：artifact 存储配额按账户算，一个安装包就约 500 MB，三个目标加插件包超过 1 GB，配额每 6–12 小时才重算，等待不能解决。Windows 上 `npm` 是 `.cmd` 脚本，`execFileSync('npm')` 不经 shell 找不到它。
-- 做法：打包任务打完直接把文件传到草稿 release（`publish-release.mjs stage`），草稿由检查任务开好且只开一个（草稿不按 tag 去重，并行创建会得到几份草稿）；发布任务读回渠道文件和插件包，核对每个渠道文件列出的文件都已完整上传，再合并更新源、转正（`finish`）。仓库里调 npm 与 package.mjs 一样，在 Windows 上加 `shell: true`。
+- 做法：打包任务打完直接把文件传到草稿 release（`publish-release.mjs stage`），草稿由检查任务开好且只开一个（草稿不按 tag 去重，并行创建会得到几份草稿）；发布任务读回渠道文件和插件包，核对每个渠道文件列出的文件都已完整上传，再合并更新源、转正（`finish`）。仓库里调 npm 与 package.mjs 一样，在 Windows 上加 `shell: true`。Windows 上的打包步骤用默认的 PowerShell，不用 `shell: bash`：Git Bash 把 GNU tar 放在 PATH 前面，它把 `D:\…` 的盘符当成远程主机（`Cannot connect to D: resolve failed`），上游打包要用系统自带的 tar。
 - 回归验证：`publish-release.mjs` 的 draft、stage、finish 用记录状态的假 `gh` 跑过一遍：未开草稿就 stage 被拒、上传被重置后重试、已完整上传的不重传、缺文件或大小不符时停在草稿、已发布版本不再复用。

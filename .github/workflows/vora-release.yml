@@ -91,8 +91,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: npm ci --prefix vora
+      # The default shell: PowerShell on Windows, as upstream packages there. Git Bash puts GNU tar
+      # first on PATH, which reads the drive letter in D:\… as a remote host.
       - name: Package
-        shell: bash
         run: node vora/scripts/package.mjs ${{ matrix.target }} ${{ inputs.signing == 'signed' && '--signed' || '' }}
       # Every target packs the same plugin set; mac-arm64 stages the one copy that is published.
       - name: Stage on the draft release
