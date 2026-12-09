@@ -51,7 +51,7 @@ Hub（`dsh-hub/dsh/plugin-updates.js`）在 Host 启动 15 秒后检查一次，
 
 1. 读 `plugins.json` 并逐字段校验；`version` 不大于当前版本就是「已是最新」。
 2. `shell` 大于外壳版本：不下载，状态为 `installer`。普通情况下由 Desktop 自己的安装包更新提示负责；`required` 时 Hub 弹出关不掉的窗口，按钮打开 Desktop 的安装包更新（`dshDesktop.updates.open()`）。
-3. 否则逐个下载到 `vora-updates/incoming-<随机>/`，边下边算 SHA-256，大小或摘要不符就整体放弃并删除。用系统 `tar` 解开，核对包名和版本后写 `update.json`，再整体改名为 `vora-updates/staged/`。已经暂存了同一版本时不重复下载。
+3. 否则先清掉上次崩溃或退出时留下的 `incoming-*`，再逐个下载到 `vora-updates/incoming-<随机>/`。下载走 `node:http(s)` 流，跟随发布资产的重定向，不允许从 https 降到 http，30 秒没有数据就放弃；不用 `fetch`（[KB-282](../Knowledge/development/knowledge-base.md#kb-282host-里用-fetch-下载大文件会让-host-崩溃)）。边下边算 SHA-256，大小或摘要不符就整体放弃并删除。用系统 `tar` 解开，核对包名和版本后写 `update.json`，再整体改名为 `vora-updates/staged/`。已经暂存了同一版本时不重复下载。
 4. 暂存好后右下角提示「Vora Agent x 已就绪」，可以稍后；`required` 时改为关不掉的窗口。「重启生效」调用 `dshDesktop.relaunch()`（`VORA-PATCH(plugin-updates)`），重启应用与 Host。
 
 **为什么在下次启动时才替换**：Host 启动时算一次模块解析表，运行中不能改一个包解析到的目录。所以 Desktop 主进程在拉起 Host 之前（`product-plugin-updates.ts`）把 `staged/` 里的每个插件改名进 profile 的 `node_modules/@dsh-plugins/<名>`，全部成功才算数，任何一步失败就把已经挪动的目录全部挪回。不重启也没关系，下次正常打开时同样生效。

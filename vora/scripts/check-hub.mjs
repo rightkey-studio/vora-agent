@@ -458,49 +458,65 @@ assert.doesNotMatch(clientSource, /--sdsh-/, 'the Hub reads the Vora contract on
   const { join } = await import('node:path')
   const { createHash } = await import('node:crypto')
   const { execFileSync } = await import('node:child_process')
-  const { createPluginUpdater, parseFeed } = await import('../packages/dsh-hub/dsh/plugin-updates.js')
+  const { createServer } = await import('node:http')
+  const { createPluginUpdater, httpGet, parseFeed } = await import('../packages/dsh-hub/dsh/plugin-updates.js')
   const root = await mkdtemp(join(tmpdir(), 'hub-plugin-updates-'))
+  // A real HTTP server: the updater's client is node:http, and release assets redirect to a CDN that may close the connection.
+  let feed, downloads = 0, corrupt = false
+  const tarballs = new Map()
+  const server = createServer((request, response) => {
+    const path = new URL(request.url, 'http://feed.test').pathname
+    if (path === '/plugins.json') return response.writeHead(200, { 'content-type': 'application/json', connection: 'close' }).end(JSON.stringify(feed))
+    if (path.startsWith('/release/')) return response.writeHead(302, { location: '/cdn/' + path.slice('/release/'.length) }).end()
+    if (path === '/loop') return response.writeHead(302, { location: '/loop' }).end()
+    if (path === '/stall') { response.writeHead(200); response.write('x'); return }
+    const bytes = tarballs.get(path.slice('/cdn/'.length))
+    if (bytes === undefined) return response.writeHead(404).end()
+    downloads++
+    const body = Buffer.from(bytes)
+    if (corrupt) body[body.length - 1] ^= 1
+    response.writeHead(200, { 'content-length': body.length, connection: 'close' })
+    response.write(body.subarray(0, 10))
+    setTimeout(() => response.end(body.subarray(10)), 5)
+  })
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  const origin = `http://127.0.0.1:${server.address().port}`
   try {
     const names = ['@dsh-plugins/dsh-hub', '@dsh-plugins/dsh-theme']
-    const tarballs = new Map()
     for (const name of names) {
       const source = join(root, 'source', name.split('/')[1], 'package')
       await mkdir(source, { recursive: true })
       await writeFile(join(source, 'package.json'), JSON.stringify({ name, version: '0.1.3' }))
       const file = join(root, name.split('/')[1] + '.tgz')
       execFileSync('tar', ['-czf', file, '-C', join(source, '..'), 'package'])
-      tarballs.set(name, await readFile(file))
+      tarballs.set(name.split('/')[1] + '.tgz', await readFile(file))
     }
-    const entry = name => ({ name, url: `https://feed.test/${name.split('/')[1]}.tgz`, sha256: createHash('sha256').update(tarballs.get(name)).digest('hex'), size: tarballs.get(name).length })
+    const bytesOf = name => tarballs.get(name.split('/')[1] + '.tgz')
+    const entry = name => ({ name, url: `${origin}/release/${name.split('/')[1]}.tgz`, sha256: createHash('sha256').update(bytesOf(name)).digest('hex'), size: bytesOf(name).length })
     const feedOf = patch => ({ version: '0.1.3', shell: '0.1.2', required: false, plugins: names.map(entry), ...patch })
-    let feed = feedOf({}), downloads = 0, offline = false, corrupt = false
-    const fetchImpl = async url => {
-      if (offline) throw TypeError('fetch failed')
-      const href = String(url)
-      if (href === 'https://feed.test/plugins.json') return { ok: true, status: 200, json: async () => feed }
-      const name = names.find(item => href.endsWith(item.split('/')[1] + '.tgz'))
-      if (name === undefined) return { ok: false, status: 404, body: null }
-      downloads++
-      const bytes = Buffer.from(tarballs.get(name))
-      if (corrupt) bytes[bytes.length - 1] ^= 1
-      return { ok: true, status: 200, body: (async function* () { yield bytes.subarray(0, 10); yield bytes.subarray(10) })() }
-    }
+    feed = feedOf({})
     const staging = join(root, 'staging')
-    const environment = { VORA_AGENT_SHELL_VERSION: '0.1.2', VORA_AGENT_FEED_URL: 'https://feed.test', VORA_AGENT_PLUGIN_STAGING: staging }
+    const environment = { VORA_AGENT_SHELL_VERSION: '0.1.2', VORA_AGENT_FEED_URL: origin, VORA_AGENT_PLUGIN_STAGING: staging }
     const quiet = { error() {} }
-    const updater = createPluginUpdater({ environment, fetchImpl, log: quiet })
+    const updater = createPluginUpdater({ environment, log: quiet })
 
-    assert.equal(createPluginUpdater({ environment: {}, fetchImpl, log: quiet }).snapshot().phase, 'off', 'off outside the Desktop')
+    assert.equal(createPluginUpdater({ environment: {}, log: quiet }).snapshot().phase, 'off', 'off outside the Desktop')
     for (const bad of [{ version: '1' }, { shell: '0.2.0' }, { required: 'no' }, { plugins: [] }, { plugins: [entry(names[0]), entry(names[0])] },
       { plugins: [{ ...entry(names[0]), name: '@dsh-plugins/../x' }] }, { plugins: [{ ...entry(names[0]), url: 'file:///etc/passwd' }] }, { plugins: [{ ...entry(names[0]), sha256: 'x' }] }]) {
       assert.throws(() => parseFeed(feedOf(bad)), /plugins\.json/)
     }
+    await assert.rejects(httpGet(`${origin}/loop`), /too many redirects/)
+    await assert.rejects(httpGet(`${origin}/missing`), /answered 404/)
+    await assert.rejects(httpGet('file:///etc/passwd'), /only http/)
+    const stalled = await httpGet(`${origin}/stall`, { timeout: 100 })
+    await assert.rejects((async () => { for await (const _ of stalled); })(), 'a stalled body times out')
 
+    await mkdir(join(staging, 'incoming-left-by-a-crash'), { recursive: true })
     const [first, concurrent] = await Promise.all([updater.check(), updater.check()])
-    assert.equal(first.phase, 'ready')
+    assert.equal(first.phase, 'ready', first.error)
     assert.deepEqual(concurrent, first, 'a check during a check shares it')
     assert.equal(downloads, 2)
-    assert.deepEqual((await readdir(staging)).sort(), ['staged'], 'nothing but the staged set is left')
+    assert.deepEqual((await readdir(staging)).sort(), ['staged'], 'nothing but the staged set is left, crash leftovers included')
     assert.deepEqual(JSON.parse(await readFile(join(staging, 'staged', 'update.json'), 'utf8')), { version: '0.1.3', plugins: names })
     assert.equal(JSON.parse(await readFile(join(staging, 'staged', 'dsh-theme', 'package.json'), 'utf8')).version, '0.1.3')
     assert.equal((await updater.check()).phase, 'ready')
@@ -519,9 +535,11 @@ assert.doesNotMatch(clientSource, /--sdsh-/, 'the Hub reads the Vora contract on
     corrupt = false
     feed = feedOf({ plugins: [{ ...entry(names[0]), size: entry(names[0]).size - 1 }, entry(names[1])] })
     assert.equal((await updater.check()).phase, 'error', 'a size the feed did not announce is refused')
-    offline = true
-    assert.equal((await updater.check()).error, '暂时连不上更新服务器，稍后会再试')
+    const offline = createPluginUpdater({ environment: { ...environment, VORA_AGENT_FEED_URL: 'http://127.0.0.1:1' }, log: quiet })
+    assert.equal((await offline.check()).error, '暂时连不上更新服务器，稍后会再试')
   } finally {
+    server.closeAllConnections()
+    server.close()
     await rm(root, { recursive: true, force: true })
   }
 }

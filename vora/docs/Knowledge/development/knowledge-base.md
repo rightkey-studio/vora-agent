@@ -2802,3 +2802,11 @@
 - 限制：`resolveBundleDir` 先查安装树，所以 `cordis.patch.yml`、`dsh.bundle` 和兼容性检查仍读安装包那份；解析表在 Host 启动时算一次，运行中换目录会被拒绝，只能在 Host 启动前替换。
 - 失败方案：官方 `pluginManager.installBundle(file:…)` 走 `pnpm add`，会从 npm 拉全部依赖（`dsh-call` 的原生依赖几百 MB）并要求批准安装脚本；`link:` 或指向 profile 之外的软链接会被当成 linked root，只解析 peer 依赖，普通依赖全部失败。
 - 回归验证：2026-12-09 用 0.1.2 安装版，把 0.1.3 的插件集放进隔离 profile 的 `node_modules`，Hub 报告插件集 0.1.3、其余插件无加载错误；Hub 从本地镜像下载 0.1.4 并暂存，替换后运行 0.1.4。替换逻辑的单元测试在 `apps/desktop/tests/product-plugin-updates.spec.ts`，下载校验在 `vora/scripts/check-hub.mjs`。
+
+## KB-282：Host 里用 fetch 下载大文件会让 Host 崩溃
+
+- 适用：DSH Host（Vora Agent 0.1.3 安装包：Electron 44，Node 24.21.0，内置 undici 7.29.1）里的插件代码下载大文件。
+- 现象：插件热更新下载 55 MB 的 `dsh-call` 时，Host 以 `fatal uncaught exception: AssertionError ... assert(!this.paused)` 退出（栈在 `Parser.finish` ← `Socket.onHttpSocketEnd`），Desktop 不会重新拉起 Host，窗口失去后端。
+- 根因：`fetch` 的响应体因写盘背压暂停解析时，服务器关闭连接（`Connection: close`）触发 undici 内部断言；异常抛在 socket 事件里，任何 try/catch 都接不住。同一 Node 单独运行、慢速消费都没复现，Host 启动期间事件循环被插件加载占住时出现。
+- 做法：插件里下载大文件用 `node:http(s)` 流加 `stream.pipeline`（`dsh-hub/dsh/plugin-updates.js` 的 `httpGet`），自己处理重定向和空闲超时；小的 JSON 也走同一个客户端，不混用。
+- 回归验证：`vora/scripts/check-hub.mjs` 用真实 HTTP 服务器覆盖重定向、`Connection: close`、重定向循环、卡住超时和崩溃残留清理；在安装包的 Electron Node 下对本地镜像连续下载整套插件三次都完整通过。
