@@ -37,7 +37,7 @@ const tag = `v${PRODUCT_VERSION}`
 const gh = (...args) => execFileSync('gh', args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] })
 const assetUrl = (file) => `https://github.com/${repo}/releases/download/${tag}/${encodeURIComponent(file)}`
 
-const targets = existsSync(ARTIFACTS) ? readdirSync(ARTIFACTS) : []
+const targets = existsSync(ARTIFACTS) ? readdirSync(ARTIFACTS, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name) : []
 if (targets.length === 0) throw new Error(`publish: ${ARTIFACTS} holds no packaged targets`)
 const assets = []
 const feeds = new Map()
