@@ -2777,3 +2777,12 @@
 - 现象：用 `VORA_AGENT_UPDATE_FEED_URL` 指向本地镜像时，检测和全量下载都成功（缓存目录 `~/Library/Caches/vora-agent-updater`），electron-updater 为 Squirrel 起了本地代理，但 Squirrel 从未请求代理，界面停在「正在准备重启…」，主进程不打印错误。
 - 规则：未签名 Mac 构建的更新只能靠用户下载新 DMG 覆盖安装（覆盖后 profile 与数据保留）。要在 macOS 上自动更新，必须有 Developer ID 签名。
 - 回归验证：2026-12-09 0.1.0 → 0.1.1 本地镜像实测。
+
+## KB-279：Desktop 原生欢迎窗会挡住 Vora 登录舞台
+
+- 适用：DSH Desktop `0.2.2-rc.5` 外壳（Vora Agent 0.1.1 及以前）。
+- 根因：主进程 `openInitialWindow` 读宿主的 `loggedIn`（DeepSeek 账号）和 `hasApiKey`，两者都没有时先开独立的原生欢迎窗（`welcome-window.ts`，DeepSeek 登录与「添加 API Key」），不进工作区；DeepSeek 退出登录或会话失效时再弹回来。Vora 登录舞台是工作区里的 `shell.overlay`，新用户先看到的永远是 DeepSeek 欢迎窗。
+- 修法：`VORA-PATCH(native-welcome)` 删除整个原生欢迎流程，启动直接 `enterWorkspace()`。`welcome-backend.ts` 不是欢迎窗专用：主进程读账号状态、语言、主题、API Key 是否存在都走它，保留。外壳对话框的 `lib/welcome/design-platform.css` 原来由欢迎页的 vite 构建顺带产出，改为构建时直接拷贝。合并上游的处理方式见 `upstream-sync.md`「原生欢迎窗」。
+- 验证方法：`HOME` 指向空目录（换 `~/.vora-agent`）加 `--user-data-dir` 指向空目录（macOS 的 Application Support 不随 `HOME` 变），再加 `--remote-debugging-port` 启动安装版，通过 CDP 读取页面并截图。只设 `HOME` 时 userData 仍是真实目录。
+- 回归验证：2026-12-09 0.1.2 在全新目录下首屏是 Vora 登录舞台，只有工作区一个页面；`apps/desktop/tests` 失败集合与改动前一致（均为品牌断言基线）。
+

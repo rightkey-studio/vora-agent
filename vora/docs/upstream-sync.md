@@ -29,16 +29,29 @@ git merge --no-ff <tag>
 - 冲突落在登记表以外的文件，说明有未登记的改动，先查清来源再处理。
 - 图标与安装器图片（登记 id `icons`）取我们的版本，再运行 `node vora/scripts/render-brand-assets.mjs` 重新生成。
 - 上游改了预装、版本、打包配置相关的接口时，优先调整 `product-brand.ts` 等我们自己的文件去适配，不扩大对上游文件的改动。
+- 原生欢迎窗（登记 id `native-welcome`）已整体删除，见下一节。
+
+### 原生欢迎窗
+
+上游 Desktop 在既没登录 DeepSeek、也没配 API Key 时先开一个原生欢迎窗，不进工作区。Vora Agent 不要它：启动直接进工作区，工作区里的 Vora 登录舞台是唯一入口。合并时按冲突类型处理：
+
+- 上游改了已删除的欢迎窗文件（`welcome-window.ts`、`welcome-api.ts`、`preload-welcome.ts`、`src/client/`、`renderer/welcome.*`、`welcome-*` 测试）：git 报 modify/delete 冲突，保持删除（`git rm`）。只有 `welcome-backend.ts` 和 `welcome-host.spec.ts` 保留，照常合并上游。
+- `main.ts`：上游加回或改动 `welcomeWindow`、`showWelcome`、`needsWelcome` 相关逻辑时，不接这部分。`openInitialWindow` 应用语言和主题后直接 `enterWorkspace()`；账号监听只负责打开浏览器登录、登录失败时聚焦窗口，DeepSeek 退出登录或会话失效都不开别的窗口。
+- `locale.ts`：上游新增或改动 `welcome*` 文案时不接。上游往欢迎文案附近插入新文案，冲突会落在每种语言的同一位置，保留新文案、去掉 `welcome*` 即可。
+- `tsdown.config.ts`：外壳对话框读的 `lib/welcome/design-platform.css` 改为构建时直接拷贝。上游往原来的 vite 欢迎页构建里加了新的共享资源时，要改成同样的拷贝。目录名 `lib/welcome` 保持不变，主进程和更新打包脚本都按这个路径找样式。
+- 上游以后如果给原生欢迎窗加新功能，例如新的登录方式，先判断 Vora 登录舞台是否需要对应能力，不把欢迎窗加回来。
+
+`apps/desktop/package.json` 里的 `vite` 开发依赖只给原来的欢迎页构建用，现在已经用不到。为了不让锁文件和上游分叉，这个依赖保留不删。
 
 解决后更新 `vora/release.json` 的 `upstream`，运行 `node vora/scripts/check-upstream-changes.mjs`，推送分支并开 PR。
 
 ## 上游单元测试的基线
 
-上游的 Desktop 单元测试有一部分断言官方品牌，在本仓库按设计失败，门禁不运行它们。基于 `dsh-v0.2.2-rc.5` 时 `pnpm exec vitest run apps/desktop/tests` 有 14 个文件、91 个用例失败，全部属于下面四类：
+上游的 Desktop 单元测试有一部分断言官方品牌，在本仓库按设计失败，门禁不运行它们。基于 `dsh-v0.2.2-rc.5`、删除原生欢迎窗之后，`pnpm exec vitest run apps/desktop/tests` 有 13 个文件、83 个用例失败，全部属于下面四类：
 
 | 原因 | 测试文件 |
 | --- | --- |
-| 产品名、安装包名与版权行 | `main-startup`、`tray`、`locale`、`quit-confirmation`、`background-notice`、`macos-signature`、`windows-update-publisher`、`installer-packaging`，以及 `welcome-renderer.client`、`fatal-recovery` 的快照 |
+| 产品名、安装包名与版权行 | `main-startup`、`tray`、`locale`、`quit-confirmation`、`background-notice`、`macos-signature`、`windows-update-publisher`、`installer-packaging`，以及 `fatal-recovery` 的快照 |
 | 不接 DeepSeek 的强制更新策略 | `desktop-package-environment`、`desktop-policy-environment`、`installer-packaging` |
 | 未签名构建也带更新源 | `desktop-channel-version` |
 | 包集合必须含预装插件 tarball | `prepare-package-set` |

@@ -55,20 +55,6 @@ async function renderTray(plate) {
   writeFileSync(join(DESKTOP, 'resources', 'tray-windows.ico'), Buffer.concat([header, ...images]))
 }
 
-/** Welcome page lockup: 472x40, wordmark centred, text colour follows the colour scheme. */
-function renderWelcomeWordmark() {
-  const width = WORDMARK_VIEWBOX.height * 472 / 40
-  const x = WORDMARK_VIEWBOX.x - (width - WORDMARK_VIEWBOX.width) / 2
-  writeFileSync(join(DESKTOP, 'renderer', 'assets', 'welcome-brand.svg'), `<svg width="472" height="40" viewBox="${x.toFixed(1)} ${WORDMARK_VIEWBOX.y} ${width.toFixed(1)} ${WORDMARK_VIEWBOX.height}" fill="none" xmlns="http://www.w3.org/2000/svg">
-<style>
-  :root { --vora-wordmark: #0f1115; }
-  @media (prefers-color-scheme: dark) { :root { --vora-wordmark: #f9fafb; } }
-</style>
-${wordmarkPaths('var(--vora-wordmark)')}
-</svg>
-`)
-}
-
 /** NSIS installer header (600x196 and 2x) for both themes: icon above the wordmark. */
 async function renderInstallerHeaders() {
   for (const [suffix, text] of [['', '#0f1115'], ['-dark', '#f9fafb']]) {
@@ -96,6 +82,5 @@ async function renderInstallerHeaders() {
 
 const plate = await renderIcons()
 await renderTray(plate)
-renderWelcomeWordmark()
 await renderInstallerHeaders()
-console.log('brand assets: rendered apps/desktop resources, installer headers, and welcome wordmark')
+console.log('brand assets: rendered apps/desktop resources, and installer headers')
