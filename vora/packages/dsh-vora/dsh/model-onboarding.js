@@ -13,6 +13,7 @@ import { createModelReadiness } from './model-readiness.js'
 const STEPS = { notice: { id: 'welcome-notice', order: -100 }, model: { id: 'deepseek-official', order: 0 } }
 const STEP_PRIORITY = -1
 const MODELS_SECTION = 'models'
+const SETTINGS_SERVICES = ['configForms', 'settingsScope']
 // Cindy keeps a dismissal until any provider connects, then forgets it so the card returns if every model goes away.
 const DISMISS_KEY = 'dsh-vora.model-card.dismissed'
 
@@ -81,16 +82,22 @@ export function registerOnboarding(ctx) {
     yield ctx.slots.register({ name: 'settings.onboarding', ...STEPS.notice, priority: STEP_PRIORITY }, SkipNotice)
     yield ctx.slots.register({ name: 'settings.onboarding', ...STEPS.model, priority: STEP_PRIORITY }, Step)
   })
-  ctx.inject(['remote', 'remote.llm', 'remote.credentials', 'settingsScope'], (sub) => {
-    sub.effect(() => readiness.connect({ llm: sub.remote.llm, credentials: sub.remote.credentials, describe: sub.settingsScope.describe() }), 'dsh-vora: model readiness source')
-    sub.effect(() => {
-      const offs = [
-        sub.remote.$on('llm/adapters-updated', readiness.load),
-        sub.remote.$on('credentials/reference-updated', readiness.load),
-        sub.remote.$on('settings/document-updated', readiness.load),
-        sub.on('connection/reset', readiness.load),
-      ]
-      return () => { for (const off of offs) off() }
-    }, 'dsh-vora: model readiness refresh')
-  })
+  // The settings mirror is the same face under two names: `settingsScope` on Web DSH 0.1.5, `configForms` on the DSH 0.2
+  // runtime inside the Desktop app. Each host provides one of them, so exactly one of these injections ever runs.
+  for (const settings of SETTINGS_SERVICES) {
+    ctx.inject(['remote', 'remote.llm', 'remote.credentials', 'remote.session', settings], (sub) => {
+      sub.effect(() => readiness.connect({ llm: sub.remote.llm, credentials: sub.remote.credentials, session: sub.remote.session,
+        describe: sub[settings].describe() }), 'dsh-vora: model readiness source')
+      sub.effect(() => {
+        const offs = [
+          sub.remote.$on('llm/adapters-updated', readiness.load),
+          sub.remote.$on('credentials/record-updated', readiness.load),
+          sub.remote.$on('credentials/reference-updated', readiness.load),
+          sub.remote.$on('settings/document-updated', readiness.load),
+          sub.on('connection/reset', readiness.load),
+        ]
+        return () => { for (const off of offs) off() }
+      }, 'dsh-vora: model readiness refresh')
+    })
+  }
 }

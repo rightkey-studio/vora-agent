@@ -1,8 +1,11 @@
 // Whether the user has any model to talk to, read the way the official Models page reads it (dsh-client-ui-settings-
 // models, Web 0.1.5-rc.2, KB-263): the provider directory joined with the settings mirror and the credential store. A
 // provider counts when its route is registered and whatever key its profile names is stored; a profile that names no
-// key authenticates on its own path. That page's join is private to it, so this is the same rule over the same public
-// remotes, not a second policy.
+// key authenticates on its own path. The DeepSeek account route is the exception: it names no key, and counts only while
+// the session's model catalog lists models under it, i.e. while someone is signed in to a DeepSeek account. That page's
+// join is private to it, so this is the same rule over the same public remotes, not a second policy.
+
+const ACCOUNT_PROVIDER = 'deepseek-account'
 
 const credentialRef = (provider) => `${provider.toUpperCase().replace(/[^A-Z0-9]+/g, '_')}_API_KEY`
 
@@ -35,10 +38,13 @@ export function joinProviders(registered, declared, namespaces) {
   return rows
 }
 
-export const keyRefs = (rows) => [...new Set(rows.map(row => row.apiKeyEnv ?? credentialRef(row.provider)))]
+export const keyRefs = (rows) => [...new Set(rows.filter(row => row.provider !== ACCOUNT_PROVIDER)
+  .map(row => row.apiKeyEnv ?? credentialRef(row.provider)))]
 
-export const anyUsable = (rows, credentials) =>
-  rows.some(row => row.active && (row.apiKeyEnv === undefined || credentials[row.apiKeyEnv]?.configured === true))
+export const anyUsable = (rows, credentials, accountAvailable = false) => rows.some(row => row.active
+  && (row.provider === ACCOUNT_PROVIDER ? accountAvailable : row.apiKeyEnv === undefined || credentials[row.apiKeyEnv]?.configured === true))
+
+export const accountModelsListed = (catalog) => catalog.groups.some(group => group.id === ACCOUNT_PROVIDER && group.models.length > 0)
 
 const unwrap = (reply) => { if (!reply?.ok) throw new Error(reply?.error?.message ?? 'no reply'); return reply.value }
 
@@ -53,7 +59,7 @@ export function createModelReadiness() {
   const publish = (next) => { state = next; for (const listener of listeners) listener() }
   async function load() {
     if (source === null) return
-    const { llm, credentials, describe } = source
+    const { llm, credentials, describe, session } = source
     const current = ++generation
     try {
       const [registered, declared] = await Promise.all([llm.listProviders().then(unwrap), llm.listConfigurableProviders().then(unwrap), describe.ensure()])
@@ -61,8 +67,11 @@ export function createModelReadiness() {
       if (view === undefined) throw new Error('settings unavailable')
       const rows = joinProviders(registered, declared, view.namespaces)
       const refs = keyRefs(rows)
-      const stored = refs.length > 0 ? unwrap(await credentials.describe(refs)) : {}
-      if (current === generation) publish({ status: anyUsable(rows, stored) ? 'ready' : 'missing' })
+      const [stored, accountAvailable] = await Promise.all([
+        refs.length > 0 ? credentials.describe(refs).then(unwrap) : {},
+        rows.some(row => row.active && row.provider === ACCOUNT_PROVIDER) ? session.modelCatalog().then(unwrap).then(accountModelsListed) : false,
+      ])
+      if (current === generation) publish({ status: anyUsable(rows, stored, accountAvailable) ? 'ready' : 'missing' })
     } catch (error) {
       if (current !== generation) return
       console.error('[dsh-vora] model readiness', error)

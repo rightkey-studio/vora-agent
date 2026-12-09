@@ -5101,7 +5101,7 @@ var import_react5 = require("react"), import_react_dom2 = require("react-dom");
 var import_dsh_client_ui_primitives = require("@deepseek-ai/dsh-client-ui-primitives");
 
 // packages/dsh-vora/dsh/model-readiness.js
-var credentialRef = (provider) => "".concat(provider.toUpperCase().replace(/[^A-Z0-9]+/g, "_"), "_API_KEY");
+var ACCOUNT_PROVIDER = "deepseek-account", credentialRef = (provider) => "".concat(provider.toUpperCase().replace(/[^A-Z0-9]+/g, "_"), "_API_KEY");
 function valueAt(value, path) {
   let node = value;
   for (let key of path) {
@@ -5124,7 +5124,7 @@ function joinProviders(registered, declared, namespaces) {
   for (let provider of registered) named.has(provider.id) || rows.push({ provider: provider.id, active: !0, apiKeyEnv: void 0 });
   return rows;
 }
-var keyRefs = (rows) => [...new Set(rows.map((row) => row.apiKeyEnv ?? credentialRef(row.provider)))], anyUsable = (rows, credentials) => rows.some((row) => row.active && (row.apiKeyEnv === void 0 || credentials[row.apiKeyEnv]?.configured === !0)), unwrap = (reply) => {
+var keyRefs = (rows) => [...new Set(rows.filter((row) => row.provider !== ACCOUNT_PROVIDER).map((row) => row.apiKeyEnv ?? credentialRef(row.provider)))], anyUsable = (rows, credentials, accountAvailable = !1) => rows.some((row) => row.active && (row.provider === ACCOUNT_PROVIDER ? accountAvailable : row.apiKeyEnv === void 0 || credentials[row.apiKeyEnv]?.configured === !0)), accountModelsListed = (catalog) => catalog.groups.some((group) => group.id === ACCOUNT_PROVIDER && group.models.length > 0), unwrap = (reply) => {
   if (!reply?.ok) throw new Error(reply?.error?.message ?? "no reply");
   return reply.value;
 };
@@ -5135,12 +5135,15 @@ function createModelReadiness() {
   };
   async function load() {
     if (source === null) return;
-    let { llm, credentials, describe } = source, current = ++generation;
+    let { llm, credentials, describe, session } = source, current = ++generation;
     try {
       let [registered, declared] = await Promise.all([llm.listProviders().then(unwrap), llm.listConfigurableProviders().then(unwrap), describe.ensure()]), view = describe.getSnapshot().view;
       if (view === void 0) throw new Error("settings unavailable");
-      let rows = joinProviders(registered, declared, view.namespaces), refs = keyRefs(rows), stored = refs.length > 0 ? unwrap(await credentials.describe(refs)) : {};
-      current === generation && publish({ status: anyUsable(rows, stored) ? "ready" : "missing" });
+      let rows = joinProviders(registered, declared, view.namespaces), refs = keyRefs(rows), [stored, accountAvailable] = await Promise.all([
+        refs.length > 0 ? credentials.describe(refs).then(unwrap) : {},
+        rows.some((row) => row.active && row.provider === ACCOUNT_PROVIDER) ? session.modelCatalog().then(unwrap).then(accountModelsListed) : !1
+      ]);
+      current === generation && publish({ status: anyUsable(rows, stored, accountAvailable) ? "ready" : "missing" });
     } catch (error) {
       if (current !== generation) return;
       console.error("[dsh-vora] model readiness", error), publish({ status: "unknown" });
@@ -5161,7 +5164,7 @@ function createModelReadiness() {
 }
 
 // packages/dsh-vora/dsh/model-onboarding.js
-var STEPS = { notice: { id: "welcome-notice", order: -100 }, model: { id: "deepseek-official", order: 0 } }, STEP_PRIORITY = -1, MODELS_SECTION = "models", DISMISS_KEY = "dsh-vora.model-card.dismissed", dismissal = {
+var STEPS = { notice: { id: "welcome-notice", order: -100 }, model: { id: "deepseek-official", order: 0 } }, STEP_PRIORITY = -1, MODELS_SECTION = "models", SETTINGS_SERVICES = ["configForms", "settingsScope"], DISMISS_KEY = "dsh-vora.model-card.dismissed", dismissal = {
   read() {
     try {
       return localStorage.getItem(DISMISS_KEY) === "1";
@@ -5237,19 +5240,27 @@ function registerOnboarding(ctx) {
   let readiness = createModelReadiness(), Step = (props) => (0, import_react5.createElement)(ModelStep, { ...props, readiness });
   ctx.slots.inject("settings.onboarding", function* () {
     yield ctx.slots.register({ name: "settings.onboarding", ...STEPS.notice, priority: STEP_PRIORITY }, SkipNotice), yield ctx.slots.register({ name: "settings.onboarding", ...STEPS.model, priority: STEP_PRIORITY }, Step);
-  }), ctx.inject(["remote", "remote.llm", "remote.credentials", "settingsScope"], (sub) => {
-    sub.effect(() => readiness.connect({ llm: sub.remote.llm, credentials: sub.remote.credentials, describe: sub.settingsScope.describe() }), "dsh-vora: model readiness source"), sub.effect(() => {
-      let offs = [
-        sub.remote.$on("llm/adapters-updated", readiness.load),
-        sub.remote.$on("credentials/reference-updated", readiness.load),
-        sub.remote.$on("settings/document-updated", readiness.load),
-        sub.on("connection/reset", readiness.load)
-      ];
-      return () => {
-        for (let off of offs) off();
-      };
-    }, "dsh-vora: model readiness refresh");
   });
+  for (let settings of SETTINGS_SERVICES)
+    ctx.inject(["remote", "remote.llm", "remote.credentials", "remote.session", settings], (sub) => {
+      sub.effect(() => readiness.connect({
+        llm: sub.remote.llm,
+        credentials: sub.remote.credentials,
+        session: sub.remote.session,
+        describe: sub[settings].describe()
+      }), "dsh-vora: model readiness source"), sub.effect(() => {
+        let offs = [
+          sub.remote.$on("llm/adapters-updated", readiness.load),
+          sub.remote.$on("credentials/record-updated", readiness.load),
+          sub.remote.$on("credentials/reference-updated", readiness.load),
+          sub.remote.$on("settings/document-updated", readiness.load),
+          sub.on("connection/reset", readiness.load)
+        ];
+        return () => {
+          for (let off of offs) off();
+        };
+      }, "dsh-vora: model readiness refresh");
+    });
 }
 
 // packages/dsh-vora/dsh/session-store.js
