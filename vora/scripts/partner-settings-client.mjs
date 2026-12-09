@@ -81,14 +81,23 @@ export async function checkSettingsClient() {
   })
   const blur = element => act(async () => { element.blur() })
   const key = (element, name) => act(async () => { element.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })) })
+  // Radix hands Esc to the top layer only, and a layer starts and stops being the top one in React effects that run
+  // after its DOM appears or goes: an Esc pressed in between reaches the wrong layer or none (seen on the slower CI
+  // runner). A layer takes pointer events in the update that makes it the top one; one more turn of the event loop
+  // runs the effect that starts listening for Esc.
+  const pressEsc = async selector => {
+    await until(() => $(selector) && $(selector).style.pointerEvents !== 'none', `${selector} on top`)
+    await new Promise(resolve => setImmediate(resolve))
+    await key($(selector), 'Escape')
+  }
   // Esc goes back a page before it closes the drawer: each press waits for its
   // own effect, so the next one meets the page it is meant for.
   const closeDrawer = async () => {
     if ($('.pc-drawer-head [aria-label="返回设置"]')) {
-      await key($('.pc-drawer'), 'Escape')
+      await pressEsc('.pc-drawer')
       await until(() => !$('.pc-drawer-head [aria-label="返回设置"]'), 'the settings home')
     }
-    await key($('.pc-drawer'), 'Escape')
+    await pressEsc('.pc-drawer')
     await until(() => !$('.pc-drawer'), 'the drawer closed')
   }
   const openGroup = async label => {
@@ -179,7 +188,7 @@ export async function checkSettingsClient() {
     engines.codex = { ...engines.codex, state: 'signed-out', account: null }
     await click(engineButton('断开'))
     await until(() => $('[role="alertdialog"]'), 'the confirmation again')
-    await key($('[role="alertdialog"]'), 'Escape')
+    await pressEsc('[role="alertdialog"]')
     await until(() => !$('[role="alertdialog"]'), 'cancelled')
     await openGroup('引擎')
     await until(() => card('Codex').querySelector('.pc-engine-status').textContent === '要重新登录', 'the signed-out card')

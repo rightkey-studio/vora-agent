@@ -2810,3 +2810,10 @@
 - 根因：`fetch` 的响应体因写盘背压暂停解析时，服务器关闭连接（`Connection: close`）触发 undici 内部断言；异常抛在 socket 事件里，任何 try/catch 都接不住。同一 Node 单独运行、慢速消费都没复现，Host 启动期间事件循环被插件加载占住时出现。
 - 做法：插件里下载大文件用 `node:http(s)` 流加 `stream.pipeline`（`dsh-hub/dsh/plugin-updates.js` 的 `httpGet`），自己处理重定向和空闲超时；小的 JSON 也走同一个客户端，不混用。
 - 回归验证：`vora/scripts/check-hub.mjs` 用真实 HTTP 服务器覆盖重定向、`Connection: close`、重定向循环、卡住超时和崩溃残留清理；在安装包的 Electron Node 下对本地镜像连续下载整套插件三次都完整通过。
+
+## KB-283：jsdom 检查里对 Radix 浮层按 Esc 要等它成为最上层
+
+- 适用：插件检查脚本在 jsdom 里驱动 Radix Dialog、AlertDialog、Select 等浮层，并对它们发 Esc。
+- 现象：本机稳定通过，CI 的 macOS runner 上 `check-partner-settings` 偶发 `timed out waiting for the settings home`：确认框关掉后立刻对设置抽屉按 Esc，抽屉没有返回上一页。
+- 根因：Radix 只把 Esc 交给最上层的浮层，而浮层登记和注销最上层、挂上 Esc 监听都在 React 的 passive effect 里，晚于 DOM 出现或消失。检查只看 DOM 就按键，落在这段空档里的 Esc 会被已经关掉的浮层吞掉，或者落到下层浮层。机器越慢，空档越长。
+- 做法：按 Esc 前先等目标浮层 `style.pointerEvents` 不是 `none`（它重新成为最上层的那次更新会把它设回来），再让出一轮事件循环（`setImmediate`）让挂监听的 effect 跑完，见 `vora/scripts/partner-settings-client.mjs` 的 `pressEsc`。不要用重复按 Esc 掩盖丢键。
