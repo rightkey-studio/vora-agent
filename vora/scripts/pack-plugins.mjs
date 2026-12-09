@@ -32,7 +32,9 @@ for (const bundle of bundles) {
   const staged = join(stage, bundle.slice('@dsh-plugins/'.length))
   cpSync(directory, staged, { recursive: true, filter: path => !path.split(/[\\/]/u).includes('node_modules') })
   writeFileSync(join(staged, 'package.json'), JSON.stringify({ ...manifest, version }, null, 2) + '\n')
-  execFileSync('npm', ['pack', '--ignore-scripts', '--loglevel=error', '--pack-destination', output], { cwd: staged, stdio: ['ignore', 'ignore', 'inherit'] })
+  // npm is a .cmd shim on Windows, which only a shell runs (the same as package.mjs runs its commands).
+  execFileSync('npm', ['pack', '--ignore-scripts', '--loglevel=error', '--pack-destination', output],
+    { cwd: staged, stdio: ['ignore', 'ignore', 'inherit'], shell: process.platform === 'win32' })
 }
 rmSync(stage, { recursive: true, force: true })
 console.log(`pack-plugins: ${bundles.length} tarballs of ${version} in ${output}`)
