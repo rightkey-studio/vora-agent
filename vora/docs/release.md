@@ -4,7 +4,7 @@
 
 ## 分工
 
-- **本机只做开发**：迭代功能、修 bug、跑检查、用开发环境验证。本机不打包、不上传发布文件。2026-12-09 起本机经代理（Shadowrocket TUN）往 GitHub 上传时，持续约 10 秒以上的连接会被断开，几十 MB 的文件传不上去；在 CI 里打包和上传都在 GitHub 自己的网络里完成。
+- **本机只做开发**：迭代功能、修 bug、跑检查，用[开发版](Knowledge/development/development-playbook.md#vora-agent-开发版)直接从源码运行验证。本机不打包、不上传发布文件。2026-12-09 起本机经代理（Shadowrocket TUN）往 GitHub 上传时，持续约 10 秒以上的连接会被断开，几十 MB 的文件传不上去；在 CI 里打包和上传都在 GitHub 自己的网络里完成。
 - **CI 负责发版**：推送 `v<版本>` tag 触发工作流。检查跑在 macOS runner 上（插件检查要编译运行 macOS 原生组件）；安装包发布打 `mac-arm64`、`mac-x64`、`win-x64` 三个目标，插件发布只打插件包。任何一个任务失败都不会发布。
 - **少发版**：功能攒够、本机验证过再发。私有仓库的 macOS runner 按 10 倍计时，一次安装包发布约几百分钟额度。
 - 安装包未签名（ad-hoc）。macOS 上的应用内更新不可用（[KB-278](Knowledge/development/knowledge-base.md#kb-278未签名-macos-构建的应用内更新卡在正在准备重启)），私有仓库的更新源也不能匿名下载。用户升级安装包靠下载新 DMG 覆盖安装，profile 与数据保留。
