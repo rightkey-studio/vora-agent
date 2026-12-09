@@ -51,7 +51,7 @@
 ## 6. 打包与发布
 
 - `node vora/scripts/package.mjs <mac-arm64|mac-x64|win-x64>` 调上游的打包命令，默认未签名；`--signed` 走上游签名流程，需要证书，目前不申请。
-- 发版只走 GitHub Actions：推送 `v<版本>` tag 后，`vora-release.yml` 先在 macOS runner 上跑检查，再按 `release.json` 打三个平台的安装包或只打插件包，最后由 `publish-release.mjs` 创建 GitHub 预发布版本、上传全部文件并推进更新源。本机只做开发和验证，不打包上传，步骤见[发布手册](release.md)。
+- 发版只走 GitHub Actions：推送 `v<版本>` tag 后，`vora-release.yml` 先在 macOS runner 上跑检查，再按 `release.json` 打三个平台的安装包或只打插件包，每个打包任务直接把自己的文件传到草稿 release（`publish-release.mjs stage`），最后由 `publish-release.mjs finish` 核对文件、合并更新源并转为预发布版本。不经过 workflow artifact：一个安装包就占满私有仓库的 artifact 存储配额。本机只做开发和验证，不打包上传，步骤见[发布手册](release.md)。
 - 更新源是 electron-updater 的 generic 渠道，地址 `https://github.com/rightkey-studio/vora-agent/releases/download/update-feed/`：滚动的 `update-feed` 发布里放 `nightly-mac.yml`（两种 Mac 架构合并）和 `nightly.yml`，条目用绝对地址指向对应版本发布里的文件。选 generic 而不是 electron-updater 的 GitHub provider，是为了不依赖 GitHub API 的「最新版本」语义和速率限制，渠道文件也能整体换到别的存储。
 - 所有构建都带更新源，包括未签名构建。`VORA_AGENT_UPDATE_FEED_URL` 只用于对本地镜像验证更新。
 - 同一个 `update-feed` 发布里还有插件热更新的 `plugins.json`：只改插件代码的版本不出安装包，已安装的应用在后台下载并在重启后换上。设计见[更新与更新日志](dsh-plugin/updates.md)。

@@ -64,17 +64,17 @@ gh run watch <run-id> -R rightkey-studio/vora-agent --exit-status
 gh run view <run-id> -R rightkey-studio/vora-agent --log-failed   # 失败时看出错的步骤
 ```
 
-检查约 10 分钟，每个安装包目标 15–30 分钟，发布任务上传约 1 GB。打包失败时下载 `packaging-logs-<目标>` 产物，看每一步的 `events.jsonl`：`ASAR integrity verification failed` 按 KB-274 对比 ASAR 与 `dsh/desktop-runtime.json` 的 `files`；插件静默不加载、界面只有官方外观按 [KB-277](Knowledge/development/knowledge-base.md#kb-277desktop-预装插件要进运行时解析表否则静默不加载) 诊断。
+检查约 5 分钟。打包任务在 mac-arm64 上约 10 分钟，在 Intel 的 mac-x64 上约 40 分钟；每个打包任务打完就把自己的文件传到检查任务开好的草稿 release，发布任务只核对、合并更新源并转正。打包失败时看任务日志里的 `Package` 步骤，必要时下载 `packaging-logs-<目标>` 产物（artifact 存储配额满时这一步会失败，不影响结果），看每一步的 `events.jsonl`：`ASAR integrity verification failed` 按 KB-274 对比 ASAR 与 `dsh/desktop-runtime.json` 的 `files`；插件静默不加载、界面只有官方外观按 [KB-277](Knowledge/development/knowledge-base.md#kb-277desktop-预装插件要进运行时解析表否则静默不加载) 诊断。
 
 修复要提交成新的提交，版本号不变，再把 tag 移到新提交（改远端 tag 同样先向用户确认）：
 
 ```sh
 git tag -d v<版本> && git push origin :refs/tags/v<版本>
-gh release delete v<版本> -R rightkey-studio/vora-agent -y   # 只在发布任务已经建了草稿时需要
+gh release delete v<版本> -R rightkey-studio/vora-agent -y   # 检查通过后就有草稿；草稿要和新提交一起重建
 git tag v<版本> && git push origin v<版本>
 ```
 
-发布任务中途失败（上传被重置之类）时直接在 Actions 页面重跑失败的任务：发布脚本复用草稿，跳过已完整上传的文件，替换残缺的。
+上传中途失败（连接被重置之类）时直接在 Actions 页面重跑失败的任务：`stage` 复用草稿，跳过已完整上传的文件，替换残缺的；`finish` 发现缺文件或大小不符就停在草稿，不会发布。
 
 ## 5. 装到本机验收
 
@@ -118,4 +118,4 @@ git status -sb                                                                  
 - **应用内更新不可用**：见「分工」。签名与仓库公开都由用户决定。
 - **插件热更新要等仓库公开**：私有仓库的 release 不能匿名下载，客户端检查会显示「暂时连不上更新服务器」。公开前先审一遍仓库，确认没有密钥、本机路径、内部地址和不能公开的参考资料。
 - **第一个能热更新的版本必须是安装包**：启动时替换和「重启生效」都在外壳里，0.1.2 及以前的安装包不会应用插件更新。
-- **`mac-x64` 与 `win-x64` 尚未打过**：第一次 CI 发版时才会知道这两个目标能否打成；失败时整个版本不发布，先修好再发。
+- **`win-x64` 还没打成过**：`mac-x64` 在 CI 上打包成功过（2026-12-09）；`win-x64` 第一次在 `npm pack` 处失败，已修，下一次发版才知道后面的步骤能否走通。任何目标失败，整个版本都不发布，先修好再发。

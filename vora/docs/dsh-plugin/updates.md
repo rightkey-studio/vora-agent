@@ -24,7 +24,7 @@ Vora Agent 的版本分两层：插件随时热更新，外壳和 DSH 运行时�
 
 ## 3. 插件发布与更新源
 
-`release.json` 的 `shell` 等于 `version` 时是安装包发布（`package.mjs mac-arm64`），小于时是插件发布（`package.mjs plugins`）。两种发布都把预装插件打进 `vora/.build/artifacts/plugins/`，发布时上传到版本 release，并覆盖 `update-feed` 发布里的 `plugins.json`：
+`release.json` 的 `shell` 等于 `version` 时是安装包发布（`package.mjs mac-arm64`），小于时是插件发布（`package.mjs plugins`）。两种发布都把预装插件打进 `vora/.build/artifacts/plugins/`，发布时传到版本 release，并覆盖 `update-feed` 发布里的 `plugins.json`：
 
 ```json
 {
@@ -76,7 +76,7 @@ Hub（`dsh-hub/dsh/plugin-updates.js`）在 Host 启动 15 秒后检查一次，
 | --- | --- |
 | 更新日志格式、校验与发布脚本接入 | 已完成（`check-hub` 覆盖解析与记录规则） |
 | Hub 更新日志界面 | 已完成，Web 隔离实例里验过弹窗时机、亮暗两色和关闭记录；设置栏在 0.1.2 安装版里实测 |
-| 插件发布与 `plugins.json` | 已完成：`package.mjs plugins`、`publish-release.mjs --dry-run` 验过；尚未真正发布过插件版本 |
+| 插件发布与 `plugins.json` | 已完成：`package.mjs plugins` 验过，`publish-release.mjs` 的 draft、stage、finish 用假 `gh` 验过；尚未真正发布过插件版本 |
 | Hub 检查、下载、暂存与重启生效 | 已完成（`check-hub` 覆盖校验、失败清理与并发） |
 | 换包提示与 `required` | 已完成，`required` 的两种窗口没有实机看过 |
 | 本地镜像端到端验证 | 2026-12-09 用 0.1.2 安装版 + 本地镜像跑通：profile 里的 0.1.3 盖过预装版本、其余插件照常加载，Hub 从镜像下载并暂存 0.1.4，替换后运行 0.1.4。替换步骤由脚本代替新外壳执行；新外壳的启动替换与「重启生效」要等含本改动的安装包装上后再验 |
