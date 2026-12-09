@@ -22,6 +22,21 @@
 
 本仓库锁文件使用 npm `11.19.1` 验证。遇到 workspace 的 override 已声明却仍安装旧依赖，先用 `npm ls` 和真实依赖树确认规则是否跨过 Link；不要直接执行 `npm audit fix --force` 改变功能依赖版本。安装命令和 npm 版本边界见 [KB-074](knowledge-base.md#kb-074独立语音视觉层须隔离生命周期与历史读取)。
 
+## Vora Agent 开发版
+
+本机迭代从源码运行未打包的 Vora Agent，改动不用打包，也不用等 CI。命令都在仓库根目录执行：
+
+```sh
+npm ci --prefix vora && npm run build:clients --prefix vora   # 第一次，或插件依赖变了
+pnpm install && pnpm dev:desktop                              # 第一次，或改了 vora/ 以外的外壳代码：先构建再启动
+pnpm start:desktop                                            # 外壳没改：跳过构建直接启动
+```
+
+- 预装插件从 `vora/packages` 直接链接进开发版（`VORA-PATCH(dev-plugins)`）。改了插件的 Web Client，执行 `npm run build:clients --prefix vora`，再在窗口里按 ⌘R 刷新；改了插件的 Host 代码（`dsh/index.js` 等），退出开发版后重新 `pnpm start:desktop`；改了外壳，退出后 `pnpm dev:desktop`。
+- 开发版的数据在 `apps/desktop/.desktop-build/development/` 的 `home` 与 `electron-user-data`，和正式安装的 `~/.vora-agent` 分开。删掉这两个目录就是全新安装的状态。窗口标题是「DSH 本地构建」。
+- 调试端口：主进程 9229，渲染进程 9222（Chrome DevTools Protocol），Host 9230，可用 `apps/desktop/scripts/dev.ts` 里的环境变量改。
+- 只有安装包本身的行为（打包、首次安装、插件热更新的替换）需要 CI 出的包来验证，见[发布手册](../../release.md)。
+
 ## Desktop 迁移与回退
 
 Web 到 Desktop 的一次性迁移已在 `0.2.0-rc.2` 完成；当时依赖的会话格式兼容补丁、`runtime-overrides` 与 OpenViking 覆盖包已随零补丁运行删除（partners-plan §10.1），旧主会话不迁移，切换时整份备份后从全新的 Eva 开始（`scripts/eva-backup.mjs`，见 [Assistant](../../dsh-plugin/assistant.md)）。现在安装或升级 Desktop 只用官方包：

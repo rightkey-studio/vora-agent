@@ -22,3 +22,4 @@
 | icons | （无标记）`apps/desktop/resources/icon.png`、`icon-macos.png`、`icon-windows.png`、`tray-windows.ico`、`apps/desktop/installer/assets/*.png` | 由 `vora/scripts/render-brand-assets.mjs` 从 `vora/brand/` 生成；合并冲突时取我们的版本并重跑脚本。上游 `resources/icon*.svg` 不进安装包，保持原样 |
 | agents-entry | `AGENTS.md`（`CLAUDE.md` 是它的软链接） | 开头一段把 Agent 引到 `vora/AGENTS.md` 与本登记表；上游的说明保持原样 |
 | upstream-automation | （无标记）`.github/dependabot.yml`（删除） | 依赖升级只随上游版本进入；Dependabot 会让我们的依赖偏离上游锁文件。上游工作流文件保留，在仓库设置里停用（见 `vora-disable-upstream-workflows.yml`） |
+| dev-plugins | `apps/desktop/scripts/product-development.ts`（新增）、`apps/desktop/scripts/dev.ts` | 未打包的开发版（`pnpm dev:desktop`、`start:desktop`）把预装插件从 `vora/packages` 链接进开发项目，本机改插件不用打包就能在完整的 Vora Agent 里看到；安装包仍走运行时包集合 |
