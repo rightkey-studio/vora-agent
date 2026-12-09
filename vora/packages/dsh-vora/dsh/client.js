@@ -5046,7 +5046,7 @@ function CreditIris({ size: size4 = 15 }) {
 }
 
 // packages/dsh-vora/dsh/contract.js
-var RPC_CHANNEL = "/dsh-vora", GATE_BOOT_ID = "vora-gate-boot", GATE_LIVE_FLAG = "__voraGateLive";
+var RPC_CHANNEL = "/dsh-vora", GATE_BOOT_ID = "vora-gate-boot", GATE_LIVE_FLAG = "__voraGateLive", GATE_OPEN_ATTRIBUTE = "data-vora-gate";
 
 // packages/dsh-vora/dsh/menu-highlight.js
 var MENU_ROW = "data-menu-row", ACTIVE = "data-menu-active", MOVE = "transform var(--pc-instant) var(--pc-ease-out), opacity var(--pc-instant) var(--pc-ease-out)", FADE_IN = "opacity var(--pc-instant) var(--pc-ease-out)", FADE_OUT = "opacity var(--pc-instant) var(--pc-ease-in)";
@@ -5643,7 +5643,10 @@ function Gate({ store }) {
   let state = useSession(store), out = admitted(state), [phase, setPhase] = (0, import_react7.useState)("still"), prompted = (0, import_react7.useRef)(!1);
   return out || (prompted.current = state.prompting), (0, import_react7.useLayoutEffect)(() => (window[GATE_LIVE_FLAG] = !0, document.getElementById(GATE_BOOT_ID)?.remove(), () => {
     delete window[GATE_LIVE_FLAG];
-  }), []), (0, import_react7.useEffect)(() => {
+  }), []), (0, import_react7.useLayoutEffect)(() => {
+    if (phase !== "gone")
+      return document.documentElement.setAttribute(GATE_OPEN_ATTRIBUTE, ""), () => document.documentElement.removeAttribute(GATE_OPEN_ATTRIBUTE);
+  }, [phase === "gone"]), (0, import_react7.useEffect)(() => {
     if (!out) {
       setPhase((now) => now === "gone" ? "open" : now === "closing" ? "still" : now);
       return;

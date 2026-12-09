@@ -40,19 +40,21 @@
 ## 4. 版本
 
 - 产品版本在 `vora/release.json` 的 `version`，从 `0.1.0` 开始，用于安装包、`app.getVersion()` 和更新渠道文件。
+- `shell` 是这一版插件集要求的最低安装包版本：等于 `version` 时发安装包，小于时只发插件；`required` 标记旧版本必须停用。预装插件打包时都盖上产品版本号。
 - `release.json` 的 `upstream` 记录所基于的上游 tag 与 commit，只由上游同步改写。`app.asar/dsh` 里的运行时和外壳 `package.json` 保持上游版本号；上游的「构建版本必须延伸 dsh 版本」校验对产品版本放行。
 - 只跟上游的 rc 与正式版 tag。
 
 ## 5. 更新日志
 
-用 GitHub 的 generate-notes（按合并的 PR）加 `.github/release.yml` 分组，不用按提交生成的工具：一次上游同步会带进大量上游提交，按 PR 只是一条「同步 DeepSeek Harness <tag>」。PR 标题用约定式前缀加中文（`vora-pr-title.yml` 检查并打标签）。发布脚本在说明最上方写所基于的上游 tag 与 commit，以及未签名安装提示。
+每个版本一条给用户看的更新日志，放在 `vora/packages/dsh-hub/changelog/`，随 Hub 一起打包：应用里更新后弹一次，设置里能看全部；GitHub 发布说明也以它开头。格式见 [changelog/README.md](../packages/dsh-hub/changelog/README.md)，机制见[更新与更新日志](dsh-plugin/updates.md)。发布说明下方接着写所基于的上游 tag 与 commit、未签名安装提示，再附 GitHub generate-notes 按 PR 生成的变更（`.github/release.yml` 分组，PR 标题用约定式前缀加中文，`vora-pr-title.yml` 检查并打标签）。
 
 ## 6. 打包与发布
 
 - `node vora/scripts/package.mjs <mac-arm64|mac-x64|win-x64>` 调上游的打包命令，默认未签名；`--signed` 走上游签名流程，需要证书，目前不申请。
-- 推送 `v<版本>` tag 后 `vora-release.yml` 在三个平台构建，`publish-release.mjs` 创建 GitHub 预发布版本并上传安装包、macOS 更新 ZIP 和 blockmap。
+- `publish-release.mjs` 创建 GitHub 预发布版本，上传安装包、macOS 更新 ZIP 和 blockmap，并推进更新源。仓库的 GitHub Actions 目前关闭，发版在本机进行，只出 `mac-arm64`，步骤见[发布手册](release.md)；Actions 打开后，推送 `v<版本>` tag 由 `vora-release.yml` 在三个平台构建并发布。
 - 更新源是 electron-updater 的 generic 渠道，地址 `https://github.com/rightkey-studio/vora-agent/releases/download/update-feed/`：滚动的 `update-feed` 发布里放 `nightly-mac.yml`（两种 Mac 架构合并）和 `nightly.yml`，条目用绝对地址指向对应版本发布里的文件。选 generic 而不是 electron-updater 的 GitHub provider，是为了不依赖 GitHub API 的「最新版本」语义和速率限制，渠道文件也能整体换到别的存储。
 - 所有构建都带更新源，包括未签名构建。`VORA_AGENT_UPDATE_FEED_URL` 只用于对本地镜像验证更新。
+- 同一个 `update-feed` 发布里还有插件热更新的 `plugins.json`：只改插件代码的版本不出安装包，已安装的应用在后台下载并在重启后换上。设计见[更新与更新日志](dsh-plugin/updates.md)。
 
 ### 更新的已知限制
 

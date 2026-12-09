@@ -9,6 +9,7 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import { ArrowDown01Icon, HelpCircleIcon } from '@hugeicons/core-free-icons'
 import { setPluginEnabled } from './lifecycle.js'
 import { PreviewAudio } from './preview-audio.js'
+import { UPDATES_CSS, UpdateNotice, UpdatesSection, WhatsNew } from './updates-client.js'
 
     var h = react.createElement
     var useEffect = react.useEffect
@@ -40,6 +41,7 @@ import { PreviewAudio } from './preview-audio.js'
     var NS = 'dsh-plugins'
     var zh = {
       nav: 'HiEva',
+      updates: '更新',
       empty: '未发现已安装的 Super DSH 插件。',
       errorPrefix: '加载失败：',
       loading: '加载中…',
@@ -85,6 +87,7 @@ import { PreviewAudio } from './preview-audio.js'
     }
     var en = {
       nav: 'HiEva',
+      updates: 'Updates',
       empty: 'No Super DSH packages found.',
       errorPrefix: 'Failed to load: ',
       loading: 'Loading…',
@@ -133,7 +136,7 @@ import { PreviewAudio } from './preview-audio.js'
     // official DSH tokens as fallbacks, so the form looks official without the theme. Portaled popovers and tooltips
     // carry the same layer.
     var SETTINGS_CSS = [
-      '.dshp-section,.dshp-select-popover,.dshp-tooltip{--dshp-accent:var(--vora-accent,var(--dsw-alias-state-business-primary,#3b76f6));--dshp-on-accent:var(--vora-on-accent,#fff);--dshp-text:var(--vora-ink,var(--dsw-alias-label-primary));--dshp-text-2:var(--vora-muted,var(--dsw-alias-label-secondary));--dshp-text-3:var(--vora-faint,var(--dsw-alias-label-tertiary,rgba(127,127,127,.8)));--dshp-border:var(--vora-line,var(--dsw-alias-border-l1,rgba(127,127,127,.22)));--dshp-border-strong:var(--vora-line-strong,var(--dsw-alias-border-l2,rgba(127,127,127,.34)));--dshp-surface:var(--vora-surface,var(--dsw-alias-bg-layer-1,#fff));--dshp-surface-sunken:var(--vora-well,color-mix(in srgb,var(--dsw-alias-bg-layer-2,rgba(127,127,127,.06)) 55%,transparent));--dshp-hover:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.08)));--dshp-switch-off:var(--vora-line-strong,var(--dsw-alias-interactive-bg-hover-accent,rgba(127,127,127,.28)));--dshp-danger:var(--vora-error,var(--dsw-alias-state-error-primary,#d73a49));--dshp-ok:var(--vora-success,var(--dsw-alias-state-success-primary,#2a9d63));--dshp-warn:var(--vora-warning,var(--dsw-alias-state-warn-label,var(--dshp-text-2)));--dshp-primary-fill:var(--vora-primary,var(--dsw-alias-button-primary-fill,#171c26));--dshp-primary-hover:var(--vora-primary-hover,var(--dsw-alias-button-primary-hover,#39465b));--dshp-primary-pressed:var(--vora-primary-hover,var(--dsw-alias-button-primary-hover,#39465b));--dshp-on-primary:var(--vora-on-primary,var(--dsw-alias-label-primary-inverted,#fff));--dshp-tooltip-bg:var(--vora-ink,var(--dsw-alias-tooltip-bg,#2e3440));--dshp-tooltip-text:var(--vora-canvas,var(--dsw-static-neutral-bluish-00,#fff));--dshp-radius-pill:var(--vora-radius-full,9999px);--dshp-radius-action:var(--vora-radius-button,var(--dsw-radius-sm,8px));--dshp-radius-inner:var(--vora-radius-input,8px);--dshp-radius-sm:var(--vora-radius-sm,8px);--dshp-radius-card:var(--vora-radius-card,12px);--dshp-motion-instant:80ms;--dshp-motion-fast:var(--vora-duration-feedback,150ms);--dshp-motion-base:200ms;--dshp-ease-out:cubic-bezier(.16,1,.3,1);--dshp-ease-move:cubic-bezier(.4,0,.2,1);--dshp-float-surface:var(--vora-glass-panel,var(--dsw-specific-menu,var(--dsw-alias-bg-layer-1,#fff)));--dshp-float-filter:var(--vora-glass-panel-filter,var(--dsw-menu-backdrop-filter,none));--dshp-shadow-menu:var(--vora-glass-shadow,var(--dsw-elevation-panel,0 12px 32px rgba(0,0,0,.18)))}',
+      '.dshp-section,.dshp-select-popover,.dshp-tooltip,.dshp-whatsnew,.dshp-notice{--dshp-accent:var(--vora-accent,var(--dsw-alias-state-business-primary,#3b76f6));--dshp-on-accent:var(--vora-on-accent,#fff);--dshp-text:var(--vora-ink,var(--dsw-alias-label-primary));--dshp-text-2:var(--vora-muted,var(--dsw-alias-label-secondary));--dshp-text-3:var(--vora-faint,var(--dsw-alias-label-tertiary,rgba(127,127,127,.8)));--dshp-border:var(--vora-line,var(--dsw-alias-border-l1,rgba(127,127,127,.22)));--dshp-border-strong:var(--vora-line-strong,var(--dsw-alias-border-l2,rgba(127,127,127,.34)));--dshp-surface:var(--vora-surface,var(--dsw-alias-bg-layer-1,#fff));--dshp-surface-sunken:var(--vora-well,color-mix(in srgb,var(--dsw-alias-bg-layer-2,rgba(127,127,127,.06)) 55%,transparent));--dshp-hover:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.08)));--dshp-switch-off:var(--vora-line-strong,var(--dsw-alias-interactive-bg-hover-accent,rgba(127,127,127,.28)));--dshp-danger:var(--vora-error,var(--dsw-alias-state-error-primary,#d73a49));--dshp-ok:var(--vora-success,var(--dsw-alias-state-success-primary,#2a9d63));--dshp-warn:var(--vora-warning,var(--dsw-alias-state-warn-label,var(--dshp-text-2)));--dshp-primary-fill:var(--vora-primary,var(--dsw-alias-button-primary-fill,#171c26));--dshp-primary-hover:var(--vora-primary-hover,var(--dsw-alias-button-primary-hover,#39465b));--dshp-primary-pressed:var(--vora-primary-hover,var(--dsw-alias-button-primary-hover,#39465b));--dshp-on-primary:var(--vora-on-primary,var(--dsw-alias-label-primary-inverted,#fff));--dshp-tooltip-bg:var(--vora-ink,var(--dsw-alias-tooltip-bg,#2e3440));--dshp-tooltip-text:var(--vora-canvas,var(--dsw-static-neutral-bluish-00,#fff));--dshp-radius-pill:var(--vora-radius-full,9999px);--dshp-radius-action:var(--vora-radius-button,var(--dsw-radius-sm,8px));--dshp-radius-inner:var(--vora-radius-input,8px);--dshp-radius-sm:var(--vora-radius-sm,8px);--dshp-radius-card:var(--vora-radius-card,12px);--dshp-motion-instant:80ms;--dshp-motion-fast:var(--vora-duration-feedback,150ms);--dshp-motion-base:200ms;--dshp-ease-out:cubic-bezier(.16,1,.3,1);--dshp-ease-move:cubic-bezier(.4,0,.2,1);--dshp-float-surface:var(--vora-glass-panel,var(--dsw-specific-menu,var(--dsw-alias-bg-layer-1,#fff)));--dshp-float-filter:var(--vora-glass-panel-filter,var(--dsw-menu-backdrop-filter,none));--dshp-shadow-menu:var(--vora-glass-shadow,var(--dsw-elevation-panel,0 12px 32px rgba(0,0,0,.18)))}',
       '.dshp-section{max-width:720px;color:var(--dshp-text);display:flex;flex-direction:column;gap:14px}',
       '.dshp-heading{margin:0;font-size:18px;font-weight:600;line-height:1.4}',
       '.dshp-panel{min-width:0;display:flex;flex-direction:column;gap:12px}',
@@ -242,7 +245,7 @@ import { PreviewAudio } from './preview-audio.js'
         var tag = document.createElement('style')
         tag.dataset.plugin = '@dsh-plugins/dsh-hub'
         tag.dataset.pluginCss = cssTagId
-        tag.textContent = SETTINGS_CSS
+        tag.textContent = SETTINGS_CSS + '\n' + UPDATES_CSS
         document.head.appendChild(tag)
       }
     }
@@ -957,6 +960,13 @@ import { PreviewAudio } from './preview-audio.js'
             { name: 'settings.section', id: 'dsh-plugins', order: 20, label: () => t('nav'), locale: NS, children: { 'dsh-plugins.panel': { kind: 'keyed', scope: 'root' } } },
             Section,
           )
+        })
+        scope.slots.inject('settings.section', function* () {
+          yield scope.slots.register({ name: 'settings.section', id: 'vora-updates', order: 30, label: () => t('updates'), locale: NS }, UpdatesSection)
+        })
+        scope.slots.inject('shell.overlay', function* () {
+          yield scope.slots.register({ name: 'shell.overlay', id: 'dsh-hub-whatsnew', order: 100, label: t('updates') }, WhatsNew)
+          yield scope.slots.register({ name: 'shell.overlay', id: 'dsh-hub-update-notice', order: 101, label: t('updates') }, UpdateNotice)
         })
       })
     }

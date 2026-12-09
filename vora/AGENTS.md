@@ -40,4 +40,4 @@
 
 # Vora Agent 仓库
 
-本目录是 Vora Agent 仓库里的插件工作区，文中路径都相对 `vora/`。仓库其余部分是 DeepSeek Harness 上游代码：对上游文件的改动只能是换品牌所必需的最小改动，加 `VORA-PATCH(<id>)` 标记并登记在 [UPSTREAM_CHANGES.md](UPSTREAM_CHANGES.md)，`node vora/scripts/check-upstream-changes.mjs` 必须通过。产品版本与所基于的上游 tag 在 `release.json`；打包用 `node vora/scripts/package.mjs <目标>`，发布与跟进上游的流程见[跟进上游](docs/upstream-sync.md)。
+本目录是 Vora Agent 仓库里的插件工作区，文中路径都相对 `vora/`。仓库其余部分是 DeepSeek Harness 上游代码：对上游文件的改动只能是换品牌所必需的最小改动，加 `VORA-PATCH(<id>)` 标记并登记在 [UPSTREAM_CHANGES.md](UPSTREAM_CHANGES.md)，`node vora/scripts/check-upstream-changes.mjs` 必须通过。产品版本与所基于的上游 tag 在 `release.json`；发版按[发布手册](docs/release.md)，跟进上游见[跟进上游](docs/upstream-sync.md)。

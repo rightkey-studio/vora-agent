@@ -40,6 +40,18 @@ export const PRODUCT_UPDATE_FEED_URL = 'https://github.com/rightkey-studio/vora-
 /** Test-only override of the packaged feed, for exercising updates against a local mirror. */
 export const PRODUCT_UPDATE_FEED_OVERRIDE_ENV = 'VORA_AGENT_UPDATE_FEED_URL'
 
+/** Environment variable through which the Host learns the installed shell's product version. */
+export const PRODUCT_SHELL_VERSION_ENV = 'VORA_AGENT_SHELL_VERSION'
+
+/** Environment variable through which the Host learns the update feed in effect, where the Hub reads plugins.json. */
+export const PRODUCT_FEED_URL_ENV = 'VORA_AGENT_FEED_URL'
+
+/** Environment variable naming where the Hub stages a downloaded plugin update for the next launch to apply. */
+export const PRODUCT_PLUGIN_STAGING_ENV = 'VORA_AGENT_PLUGIN_STAGING'
+
+/** Directory under the Harness home where plugin updates are staged; on the profile's volume, so swaps are renames. */
+export const PRODUCT_PLUGIN_STAGING_DIRECTORY = 'vora-updates'
+
 /** Vora Agent runs no mandatory-update policy service; upstream's packaging resolves one only when this is true. */
 export const PRODUCT_MANDATORY_UPDATE_POLICY: boolean = false
 

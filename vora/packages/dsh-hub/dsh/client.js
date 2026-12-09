@@ -134,7 +134,7 @@ __name(useComposedRefs, "useComposedRefs");
 var __defProp3 = Object.defineProperty, __name2 = (target, value) => __defProp3(target, "name", { value, configurable: !0 });
 // @__NO_SIDE_EFFECTS__
 function createSlot(ownerName) {
-  let Slot2 = React2.forwardRef((props, forwardedRef) => {
+  let Slot22 = React2.forwardRef((props, forwardedRef) => {
     let { children, ...slotProps } = props, slottableElement = null, hasSlottable = !1, newChildren = [];
     isLazyComponent(children) && typeof use == "function" && (children = use(children._payload)), React2.Children.forEach(children, (maybeSlottable) => {
       if (isSlottable(maybeSlottable)) {
@@ -161,7 +161,7 @@ function createSlot(ownerName) {
     let mergedProps = mergeProps(slotProps, slottableElement.props ?? {});
     return slottableElement.type !== React2.Fragment && (mergedProps.ref = forwardedRef ? composedRef : slottableElementRef), React2.cloneElement(slottableElement, mergedProps);
   });
-  return Slot2.displayName = "".concat(ownerName, ".Slot"), Slot2;
+  return Slot22.displayName = "".concat(ownerName, ".Slot"), Slot22;
 }
 __name2(createSlot, "createSlot");
 var SLOTTABLE_IDENTIFIER = /* @__PURE__ */ Symbol.for("radix.slottable");
@@ -230,8 +230,8 @@ var import_jsx_runtime = require("react/jsx-runtime"), __defProp4 = Object.defin
   "svg",
   "ul"
 ], Primitive = NODES.reduce((primitive, node) => {
-  let Slot2 = createSlot("Primitive.".concat(node)), Node2 = React3.forwardRef((props, forwardedRef) => {
-    let { asChild, ...primitiveProps } = props, Comp = asChild ? Slot2 : node;
+  let Slot3 = createSlot("Primitive.".concat(node)), Node2 = React3.forwardRef((props, forwardedRef) => {
+    let { asChild, ...primitiveProps } = props, Comp = asChild ? Slot3 : node;
     return typeof window < "u" && (window[/* @__PURE__ */ Symbol.for("radix-ui")] = !0), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Comp, { ...primitiveProps, ref: forwardedRef });
   });
   return Node2.displayName = "Primitive.".concat(node), { ...primitive, [node]: Node2 };
@@ -996,6 +996,30 @@ function useDirection(localDir) {
   return localDir || globalDir || "ltr";
 }
 __name12(useDirection, "useDirection");
+
+// node_modules/@radix-ui/react-dialog/dist/index.mjs
+var dist_exports = {};
+__export(dist_exports, {
+  Close: () => DialogClose,
+  Content: () => DialogContent,
+  Description: () => DialogDescription,
+  Dialog: () => Dialog,
+  DialogClose: () => DialogClose,
+  DialogContent: () => DialogContent,
+  DialogDescription: () => DialogDescription,
+  DialogOverlay: () => DialogOverlay,
+  DialogPortal: () => DialogPortal,
+  DialogTitle: () => DialogTitle,
+  DialogTrigger: () => DialogTrigger,
+  Overlay: () => DialogOverlay,
+  Portal: () => DialogPortal,
+  Root: () => Dialog,
+  Title: () => DialogTitle,
+  Trigger: () => DialogTrigger,
+  WarningProvider: () => WarningProvider,
+  createDialogScope: () => createDialogScope
+});
+var React28 = __toESM(require("react"), 1);
 
 // node_modules/@radix-ui/react-dismissable-layer/dist/index.mjs
 var React14 = __toESM(require("react"), 1);
@@ -1949,11 +1973,205 @@ var getDefaultParent = function(originalTarget) {
   };
 };
 
+// node_modules/@radix-ui/react-dialog/dist/index.mjs
+var import_jsx_runtime10 = require("react/jsx-runtime"), __defProp19 = Object.defineProperty, __name18 = (target, value) => __defProp19(target, "name", { value, configurable: !0 }), DIALOG_NAME = "Dialog", [createDialogContext, createDialogScope] = createContextScope(DIALOG_NAME), [DialogProvider, useDialogContext] = createDialogContext(DIALOG_NAME), Dialog = /* @__PURE__ */ __name18((props) => {
+  let {
+    __scopeDialog,
+    children,
+    open: openProp,
+    defaultOpen,
+    onOpenChange,
+    modal = !0
+  } = props, triggerRef = React28.useRef(null), contentRef = React28.useRef(null), [open, setOpen] = useControllableState({
+    prop: openProp,
+    defaultProp: defaultOpen ?? !1,
+    onChange: onOpenChange,
+    caller: DIALOG_NAME
+  }), [titleCount, setTitleCount] = React28.useState(0), [descriptionCount, setDescriptionCount] = React28.useState(0);
+  return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+    DialogProvider,
+    {
+      scope: __scopeDialog,
+      triggerRef,
+      contentRef,
+      contentId: useId(),
+      titleId: useId(),
+      descriptionId: useId(),
+      titlePresent: titleCount > 0,
+      descriptionPresent: descriptionCount > 0,
+      setTitleCount,
+      setDescriptionCount,
+      open,
+      onOpenChange: setOpen,
+      onOpenToggle: React28.useCallback(() => setOpen((prevOpen) => !prevOpen), [setOpen]),
+      modal,
+      children
+    }
+  );
+}, "Dialog"), TRIGGER_NAME = "DialogTrigger", DialogTrigger = /* @__PURE__ */ React28.forwardRef(
+  /* @__PURE__ */ __name18(function(props, forwardedRef) {
+    let { __scopeDialog, ...triggerProps } = props, context = useDialogContext(TRIGGER_NAME, __scopeDialog), composedTriggerRef = useComposedRefs(forwardedRef, context.triggerRef);
+    return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+      Primitive.button,
+      {
+        type: "button",
+        "aria-haspopup": "dialog",
+        "aria-expanded": context.open,
+        "aria-controls": context.open ? context.contentId : void 0,
+        "data-state": getState(context.open),
+        ...triggerProps,
+        ref: composedTriggerRef,
+        onClick: composeEventHandlers(props.onClick, context.onOpenToggle)
+      }
+    );
+  }, "DialogTrigger")
+), PORTAL_NAME = "DialogPortal", [PortalProvider, usePortalContext] = createDialogContext(PORTAL_NAME, {
+  forceMount: void 0
+}), DialogPortal = /* @__PURE__ */ __name18((props) => {
+  let { __scopeDialog, forceMount, children, container } = props, context = useDialogContext(PORTAL_NAME, __scopeDialog);
+  return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(PortalProvider, { scope: __scopeDialog, forceMount, children: React28.Children.map(children, (child) => /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Presence, { present: forceMount || context.open, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Portal, { asChild: !0, container, children: child }) })) });
+}, "DialogPortal"), OVERLAY_NAME = "DialogOverlay", DialogOverlay = /* @__PURE__ */ React28.forwardRef(
+  /* @__PURE__ */ __name18(function(props, forwardedRef) {
+    let portalContext = usePortalContext(OVERLAY_NAME, props.__scopeDialog), { forceMount = portalContext.forceMount, ...overlayProps } = props, context = useDialogContext(OVERLAY_NAME, props.__scopeDialog);
+    return context.modal ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Presence, { present: forceMount || context.open, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(DialogOverlayImpl, { ...overlayProps, ref: forwardedRef }) }) : null;
+  }, "DialogOverlay")
+), Slot = createSlot("DialogOverlay.RemoveScroll"), DialogOverlayImpl = /* @__PURE__ */ React28.forwardRef(
+  // blank line to reduce diff noise
+  /* @__PURE__ */ __name18(function(props, forwardedRef) {
+    let { __scopeDialog, ...overlayProps } = props, context = useDialogContext(OVERLAY_NAME, __scopeDialog), registerDismissableSurface = useDismissableLayerSurface(), composedRefs = useComposedRefs(forwardedRef, registerDismissableSurface);
+    return (
+      // Make sure `Content` is scrollable even when it doesn't live inside `RemoveScroll`
+      // ie. when `Overlay` and `Content` are siblings
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Combination_default, { as: Slot, allowPinchZoom: !0, shards: [context.contentRef], children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+        Primitive.div,
+        {
+          "data-state": getState(context.open),
+          ...overlayProps,
+          ref: composedRefs,
+          style: { pointerEvents: "auto", ...overlayProps.style }
+        }
+      ) })
+    );
+  }, "DialogOverlayImpl")
+), CONTENT_NAME = "DialogContent", DialogContent = /* @__PURE__ */ React28.forwardRef(
+  /* @__PURE__ */ __name18(function(props, forwardedRef) {
+    let portalContext = usePortalContext(CONTENT_NAME, props.__scopeDialog), { forceMount = portalContext.forceMount, ...contentProps } = props, context = useDialogContext(CONTENT_NAME, props.__scopeDialog);
+    return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Presence, { present: forceMount || context.open, children: context.modal ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(DialogContentModal, { ...contentProps, ref: forwardedRef }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(DialogContentNonModal, { ...contentProps, ref: forwardedRef }) });
+  }, "DialogContent")
+), DialogContentModal = /* @__PURE__ */ React28.forwardRef(
+  // blank line to reduce diff noise
+  /* @__PURE__ */ __name18(function(props, forwardedRef) {
+    let context = useDialogContext(CONTENT_NAME, props.__scopeDialog), contentRef = React28.useRef(null), composedRefs = useComposedRefs(forwardedRef, context.contentRef, contentRef);
+    return React28.useEffect(() => {
+      let content = contentRef.current;
+      if (content) return hideOthers(content);
+    }, []), /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+      DialogContentImpl,
+      {
+        ...props,
+        ref: composedRefs,
+        trapFocus: context.open,
+        disableOutsidePointerEvents: context.open,
+        onCloseAutoFocus: composeEventHandlers(props.onCloseAutoFocus, (event) => {
+          event.preventDefault(), context.triggerRef.current?.focus();
+        }),
+        onPointerDownOutside: composeEventHandlers(props.onPointerDownOutside, (event) => {
+          let originalEvent = event.detail.originalEvent, ctrlLeftClick = originalEvent.button === 0 && originalEvent.ctrlKey === !0;
+          (originalEvent.button === 2 || ctrlLeftClick) && event.preventDefault();
+        }),
+        onFocusOutside: composeEventHandlers(
+          props.onFocusOutside,
+          (event) => event.preventDefault()
+        )
+      }
+    );
+  }, "DialogContentModal")
+), DialogContentNonModal = /* @__PURE__ */ React28.forwardRef(
+  // blank line to reduce diff noise
+  /* @__PURE__ */ __name18(function(props, forwardedRef) {
+    let context = useDialogContext(CONTENT_NAME, props.__scopeDialog), hasInteractedOutsideRef = React28.useRef(!1), hasPointerDownOutsideRef = React28.useRef(!1);
+    return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+      DialogContentImpl,
+      {
+        ...props,
+        ref: forwardedRef,
+        trapFocus: !1,
+        disableOutsidePointerEvents: !1,
+        onCloseAutoFocus: (event) => {
+          props.onCloseAutoFocus?.(event), event.defaultPrevented || (hasInteractedOutsideRef.current || context.triggerRef.current?.focus(), event.preventDefault()), hasInteractedOutsideRef.current = !1, hasPointerDownOutsideRef.current = !1;
+        },
+        onInteractOutside: (event) => {
+          props.onInteractOutside?.(event), event.defaultPrevented || (hasInteractedOutsideRef.current = !0, event.detail.originalEvent.type === "pointerdown" && (hasPointerDownOutsideRef.current = !0));
+          let target = event.target;
+          context.triggerRef.current?.contains(target) && event.preventDefault(), event.detail.originalEvent.type === "focusin" && hasPointerDownOutsideRef.current && event.preventDefault();
+        }
+      }
+    );
+  }, "DialogContentNonModal")
+), DialogContentImpl = /* @__PURE__ */ React28.forwardRef(
+  // blank line to reduce diff noise
+  /* @__PURE__ */ __name18(function(props, forwardedRef) {
+    let { __scopeDialog, trapFocus, onOpenAutoFocus, onCloseAutoFocus, ...contentProps } = props, context = useDialogContext(CONTENT_NAME, __scopeDialog);
+    return useFocusGuards(), /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(import_jsx_runtime10.Fragment, { children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+      FocusScope,
+      {
+        asChild: !0,
+        loop: !0,
+        trapped: trapFocus,
+        onMountAutoFocus: onOpenAutoFocus,
+        onUnmountAutoFocus: onCloseAutoFocus,
+        children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+          DismissableLayer,
+          {
+            role: "dialog",
+            id: context.contentId,
+            "aria-describedby": context.descriptionPresent ? context.descriptionId : void 0,
+            "aria-labelledby": context.titlePresent ? context.titleId : void 0,
+            "data-state": getState(context.open),
+            ...contentProps,
+            ref: forwardedRef,
+            deferPointerDownOutside: !0,
+            onDismiss: () => context.onOpenChange(!1)
+          }
+        )
+      }
+    ) });
+  }, "DialogContentImpl")
+), TITLE_NAME = "DialogTitle", DialogTitle = /* @__PURE__ */ React28.forwardRef(
+  /* @__PURE__ */ __name18(function(props, forwardedRef) {
+    let { __scopeDialog, ...titleProps } = props, context = useDialogContext(TITLE_NAME, __scopeDialog), { setTitleCount } = context;
+    return useLayoutEffect2(() => (setTitleCount((count3) => count3 + 1), () => setTitleCount((count3) => count3 - 1)), [setTitleCount]), /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Primitive.h2, { id: context.titleId, ...titleProps, ref: forwardedRef });
+  }, "DialogTitle")
+), DESCRIPTION_NAME = "DialogDescription", DialogDescription = /* @__PURE__ */ React28.forwardRef(
+  // blank line to reduce diff noise
+  /* @__PURE__ */ __name18(function(props, forwardedRef) {
+    let { __scopeDialog, ...descriptionProps } = props, context = useDialogContext(DESCRIPTION_NAME, __scopeDialog), { setDescriptionCount } = context;
+    return useLayoutEffect2(() => (setDescriptionCount((count3) => count3 + 1), () => setDescriptionCount((count3) => count3 - 1)), [setDescriptionCount]), /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Primitive.p, { id: context.descriptionId, ...descriptionProps, ref: forwardedRef });
+  }, "DialogDescription")
+), CLOSE_NAME = "DialogClose", DialogClose = /* @__PURE__ */ React28.forwardRef(
+  /* @__PURE__ */ __name18(function(props, forwardedRef) {
+    let { __scopeDialog, ...closeProps } = props, context = useDialogContext(CLOSE_NAME, __scopeDialog);
+    return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+      Primitive.button,
+      {
+        type: "button",
+        ...closeProps,
+        ref: forwardedRef,
+        onClick: composeEventHandlers(props.onClick, () => context.onOpenChange(!1))
+      }
+    );
+  }, "DialogClose")
+), WarningProvider = /* @__PURE__ */ __name18((props) => props.children, "WarningProvider");
+function getState(open) {
+  return open ? "open" : "closed";
+}
+__name18(getState, "getState");
+
 // node_modules/@radix-ui/react-use-size/dist/index.mjs
-var React28 = __toESM(require("react"), 1);
-var __defProp19 = Object.defineProperty, __name18 = (target, value) => __defProp19(target, "name", { value, configurable: !0 });
+var React29 = __toESM(require("react"), 1);
+var __defProp20 = Object.defineProperty, __name19 = (target, value) => __defProp20(target, "name", { value, configurable: !0 });
 function useSize(element) {
-  let [size4, setSize] = React28.useState(void 0);
+  let [size4, setSize] = React29.useState(void 0);
   return useLayoutEffect2(() => {
     if (element) {
       setSize({ width: element.offsetWidth, height: element.offsetHeight });
@@ -1973,10 +2191,10 @@ function useSize(element) {
       setSize(void 0);
   }, [element]), size4;
 }
-__name18(useSize, "useSize");
+__name19(useSize, "useSize");
 
 // node_modules/@radix-ui/react-popper/dist/index.mjs
-var React31 = __toESM(require("react"), 1);
+var React32 = __toESM(require("react"), 1);
 
 // node_modules/@floating-ui/utils/dist/floating-ui.utils.mjs
 var sides = ["top", "right", "bottom", "left"];
@@ -3051,7 +3269,7 @@ var limitShift2 = limitShift, computePosition2 = (reference, floating, options2)
 };
 
 // node_modules/@floating-ui/react-dom/dist/floating-ui.react-dom.mjs
-var React29 = __toESM(require("react"), 1), import_react3 = require("react"), ReactDOM3 = __toESM(require("react-dom"), 1), isClient = typeof document < "u", noop = function() {
+var React30 = __toESM(require("react"), 1), import_react3 = require("react"), ReactDOM3 = __toESM(require("react-dom"), 1), isClient = typeof document < "u", noop = function() {
 }, index = isClient ? import_react3.useLayoutEffect : noop;
 function deepEqual(a, b) {
   if (a === b)
@@ -3091,7 +3309,7 @@ function roundByDPR(element, value) {
   return Math.round(value * dpr) / dpr;
 }
 function useLatestRef(value) {
-  let ref = React29.useRef(value);
+  let ref = React30.useRef(value);
   return index(() => {
     ref.current = value;
   }), ref;
@@ -3110,20 +3328,20 @@ function useFloating(options2) {
     transform = !0,
     whileElementsMounted,
     open
-  } = options2, [data, setData] = React29.useState({
+  } = options2, [data, setData] = React30.useState({
     x: 0,
     y: 0,
     strategy,
     placement,
     middlewareData: {},
     isPositioned: !1
-  }), [latestMiddleware, setLatestMiddleware] = React29.useState(middleware);
+  }), [latestMiddleware, setLatestMiddleware] = React30.useState(middleware);
   deepEqual(latestMiddleware, middleware) || setLatestMiddleware(middleware);
-  let [_reference, _setReference] = React29.useState(null), [_floating, _setFloating] = React29.useState(null), setReference = React29.useCallback((node) => {
+  let [_reference, _setReference] = React30.useState(null), [_floating, _setFloating] = React30.useState(null), setReference = React30.useCallback((node) => {
     node !== referenceRef.current && (referenceRef.current = node, _setReference(node));
-  }, []), setFloating = React29.useCallback((node) => {
+  }, []), setFloating = React30.useCallback((node) => {
     node !== floatingRef.current && (floatingRef.current = node, _setFloating(node));
-  }, []), referenceEl = externalReference || _reference, floatingEl = externalFloating || _floating, referenceRef = React29.useRef(null), floatingRef = React29.useRef(null), dataRef = React29.useRef(data), hasWhileElementsMounted = whileElementsMounted != null, whileElementsMountedRef = useLatestRef(whileElementsMounted), platformRef = useLatestRef(platform2), openRef = useLatestRef(open), update = React29.useCallback(() => {
+  }, []), referenceEl = externalReference || _reference, floatingEl = externalFloating || _floating, referenceRef = React30.useRef(null), floatingRef = React30.useRef(null), dataRef = React30.useRef(data), hasWhileElementsMounted = whileElementsMounted != null, whileElementsMountedRef = useLatestRef(whileElementsMounted), platformRef = useLatestRef(platform2), openRef = useLatestRef(open), update = React30.useCallback(() => {
     if (!referenceRef.current || !floatingRef.current)
       return;
     let config = {
@@ -3151,7 +3369,7 @@ function useFloating(options2) {
       isPositioned: !1
     })));
   }, [open]);
-  let isMountedRef = React29.useRef(!1);
+  let isMountedRef = React30.useRef(!1);
   index(() => (isMountedRef.current = !0, () => {
     isMountedRef.current = !1;
   }), []), index(() => {
@@ -3161,15 +3379,15 @@ function useFloating(options2) {
       update();
     }
   }, [referenceEl, floatingEl, update, whileElementsMountedRef, hasWhileElementsMounted]);
-  let refs = React29.useMemo(() => ({
+  let refs = React30.useMemo(() => ({
     reference: referenceRef,
     floating: floatingRef,
     setReference,
     setFloating
-  }), [setReference, setFloating]), elements = React29.useMemo(() => ({
+  }), [setReference, setFloating]), elements = React30.useMemo(() => ({
     reference: referenceEl,
     floating: floatingEl
-  }), [referenceEl, floatingEl]), floatingStyles = React29.useMemo(() => {
+  }), [referenceEl, floatingEl]), floatingStyles = React30.useMemo(() => {
     let initialStyles = {
       position: strategy,
       left: 0,
@@ -3190,7 +3408,7 @@ function useFloating(options2) {
       top: y
     };
   }, [strategy, transform, elements.floating, data.x, data.y]);
-  return React29.useMemo(() => ({
+  return React30.useMemo(() => ({
     ...data,
     update,
     refs,
@@ -3269,11 +3487,11 @@ var arrow3 = (options2, deps) => {
 };
 
 // node_modules/@radix-ui/react-arrow/dist/index.mjs
-var React30 = __toESM(require("react"), 1);
-var import_jsx_runtime10 = require("react/jsx-runtime"), __defProp20 = Object.defineProperty, __name19 = (target, value) => __defProp20(target, "name", { value, configurable: !0 }), Arrow = /* @__PURE__ */ React30.forwardRef(
-  /* @__PURE__ */ __name19(function(props, forwardedRef) {
+var React31 = __toESM(require("react"), 1);
+var import_jsx_runtime11 = require("react/jsx-runtime"), __defProp21 = Object.defineProperty, __name20 = (target, value) => __defProp21(target, "name", { value, configurable: !0 }), Arrow = /* @__PURE__ */ React31.forwardRef(
+  /* @__PURE__ */ __name20(function(props, forwardedRef) {
     let { children, width = 10, height = 5, ...arrowProps } = props;
-    return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+    return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
       Primitive.svg,
       {
         ...arrowProps,
@@ -3282,17 +3500,17 @@ var import_jsx_runtime10 = require("react/jsx-runtime"), __defProp20 = Object.de
         height,
         viewBox: "0 0 30 10",
         preserveAspectRatio: "none",
-        children: props.asChild ? children : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("polygon", { points: "0,0 30,0 15,10" })
+        children: props.asChild ? children : /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("polygon", { points: "0,0 30,0 15,10" })
       }
     );
   }, "Arrow")
 ), Root2 = Arrow;
 
 // node_modules/@radix-ui/react-popper/dist/index.mjs
-var import_jsx_runtime11 = require("react/jsx-runtime"), __defProp21 = Object.defineProperty, __name20 = (target, value) => __defProp21(target, "name", { value, configurable: !0 });
-var POPPER_NAME = "Popper", [createPopperContext, createPopperScope] = createContextScope(POPPER_NAME), [PopperProvider, usePopperContext] = createPopperContext(POPPER_NAME), Popper = /* @__PURE__ */ __name20((props) => {
-  let { __scopePopper, children } = props, [anchor, setAnchor] = React31.useState(null), [placementState, setPlacementState] = React31.useState(void 0);
-  return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+var import_jsx_runtime12 = require("react/jsx-runtime"), __defProp22 = Object.defineProperty, __name21 = (target, value) => __defProp22(target, "name", { value, configurable: !0 });
+var POPPER_NAME = "Popper", [createPopperContext, createPopperScope] = createContextScope(POPPER_NAME), [PopperProvider, usePopperContext] = createPopperContext(POPPER_NAME), Popper = /* @__PURE__ */ __name21((props) => {
+  let { __scopePopper, children } = props, [anchor, setAnchor] = React32.useState(null), [placementState, setPlacementState] = React32.useState(void 0);
+  return /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
     PopperProvider,
     {
       scope: __scopePopper,
@@ -3303,22 +3521,22 @@ var POPPER_NAME = "Popper", [createPopperContext, createPopperScope] = createCon
       children
     }
   );
-}, "Popper"), ANCHOR_NAME = "PopperAnchor", PopperAnchor = /* @__PURE__ */ React31.forwardRef(
-  /* @__PURE__ */ __name20(function(props, forwardedRef) {
-    let { __scopePopper, virtualRef, ...anchorProps } = props, context = usePopperContext(ANCHOR_NAME, __scopePopper), ref = React31.useRef(null), onAnchorChange = context.onAnchorChange, callbackRef = React31.useCallback(
+}, "Popper"), ANCHOR_NAME = "PopperAnchor", PopperAnchor = /* @__PURE__ */ React32.forwardRef(
+  /* @__PURE__ */ __name21(function(props, forwardedRef) {
+    let { __scopePopper, virtualRef, ...anchorProps } = props, context = usePopperContext(ANCHOR_NAME, __scopePopper), ref = React32.useRef(null), onAnchorChange = context.onAnchorChange, callbackRef = React32.useCallback(
       (node) => {
         ref.current = node, node && onAnchorChange(node);
       },
       [onAnchorChange]
-    ), composedRefs = useComposedRefs(forwardedRef, callbackRef), anchorRef = React31.useRef(null);
-    React31.useEffect(() => {
+    ), composedRefs = useComposedRefs(forwardedRef, callbackRef), anchorRef = React32.useRef(null);
+    React32.useEffect(() => {
       if (!virtualRef)
         return;
       let previousAnchor = anchorRef.current;
       anchorRef.current = virtualRef.current, previousAnchor !== anchorRef.current && onAnchorChange(anchorRef.current);
     });
     let sideAndAlign = context.placementState && getSideAndAlignFromPlacement(context.placementState), placedSide = sideAndAlign?.[0], placedAlign = sideAndAlign?.[1];
-    return virtualRef ? null : /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+    return virtualRef ? null : /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
       Primitive.div,
       {
         "data-radix-popper-side": placedSide,
@@ -3328,8 +3546,8 @@ var POPPER_NAME = "Popper", [createPopperContext, createPopperScope] = createCon
       }
     );
   }, "PopperAnchor")
-), CONTENT_NAME = "PopperContent", [PopperContentProvider, useContentContext] = createPopperContext(CONTENT_NAME), PopperContent = /* @__PURE__ */ React31.forwardRef(
-  /* @__PURE__ */ __name20(function(props, forwardedRef) {
+), CONTENT_NAME2 = "PopperContent", [PopperContentProvider, useContentContext] = createPopperContext(CONTENT_NAME2), PopperContent = /* @__PURE__ */ React32.forwardRef(
+  /* @__PURE__ */ __name21(function(props, forwardedRef) {
     let {
       __scopePopper,
       side = "bottom",
@@ -3345,7 +3563,7 @@ var POPPER_NAME = "Popper", [createPopperContext, createPopperScope] = createCon
       updatePositionStrategy = "optimized",
       onPlaced,
       ...contentProps
-    } = props, context = usePopperContext(CONTENT_NAME, __scopePopper), [content, setContent] = React31.useState(null), composedRefs = useComposedRefs(forwardedRef, setContent), [arrow4, setArrow] = React31.useState(null), arrowSize = useSize(arrow4), arrowWidth = arrowSize?.width ?? 0, arrowHeight = arrowSize?.height ?? 0, desiredPlacement = side + (align !== "center" ? "-" + align : ""), collisionPadding = typeof collisionPaddingProp == "number" ? collisionPaddingProp : { top: 0, right: 0, bottom: 0, left: 0, ...collisionPaddingProp }, boundary = Array.isArray(collisionBoundary) ? collisionBoundary : [collisionBoundary], hasExplicitBoundaries = boundary.length > 0, detectOverflowOptions = {
+    } = props, context = usePopperContext(CONTENT_NAME2, __scopePopper), [content, setContent] = React32.useState(null), composedRefs = useComposedRefs(forwardedRef, setContent), [arrow4, setArrow] = React32.useState(null), arrowSize = useSize(arrow4), arrowWidth = arrowSize?.width ?? 0, arrowHeight = arrowSize?.height ?? 0, desiredPlacement = side + (align !== "center" ? "-" + align : ""), collisionPadding = typeof collisionPaddingProp == "number" ? collisionPaddingProp : { top: 0, right: 0, bottom: 0, left: 0, ...collisionPaddingProp }, boundary = Array.isArray(collisionBoundary) ? collisionBoundary : [collisionBoundary], hasExplicitBoundaries = boundary.length > 0, detectOverflowOptions = {
       padding: collisionPadding,
       boundary: boundary.filter(isNotNull),
       // with `strategy: 'fixed'`, this is the only way to get it to respect boundaries
@@ -3354,7 +3572,7 @@ var POPPER_NAME = "Popper", [createPopperContext, createPopperScope] = createCon
       // default to `fixed` strategy so users don't have to pick and we also avoid focus scroll issues
       strategy: "fixed",
       placement: desiredPlacement,
-      whileElementsMounted: /* @__PURE__ */ __name20((...args) => autoUpdate(...args, {
+      whileElementsMounted: /* @__PURE__ */ __name21((...args) => autoUpdate(...args, {
         animationFrame: updatePositionStrategy === "always"
       }), "whileElementsMounted"),
       elements: {
@@ -3371,7 +3589,7 @@ var POPPER_NAME = "Popper", [createPopperContext, createPopperScope] = createCon
         avoidCollisions && flip3({ ...detectOverflowOptions }),
         size3({
           ...detectOverflowOptions,
-          apply: /* @__PURE__ */ __name20(({ elements, rects, availableWidth, availableHeight }) => {
+          apply: /* @__PURE__ */ __name21(({ elements, rects, availableWidth, availableHeight }) => {
             let { width: anchorWidth, height: anchorHeight } = rects.reference, contentStyle = elements.floating.style;
             contentStyle.setProperty("--radix-popper-available-width", "".concat(availableWidth, "px")), contentStyle.setProperty("--radix-popper-available-height", "".concat(availableHeight, "px")), contentStyle.setProperty("--radix-popper-anchor-width", "".concat(anchorWidth, "px")), contentStyle.setProperty("--radix-popper-anchor-height", "".concat(anchorHeight, "px"));
           }, "apply")
@@ -3399,10 +3617,10 @@ var POPPER_NAME = "Popper", [createPopperContext, createPopperScope] = createCon
     useLayoutEffect2(() => {
       isPositioned && handlePlaced?.();
     }, [isPositioned, handlePlaced]);
-    let arrowX = middlewareData.arrow?.x, arrowY = middlewareData.arrow?.y, cannotCenterArrow = middlewareData.arrow?.centerOffset !== 0, [contentZIndex, setContentZIndex] = React31.useState();
+    let arrowX = middlewareData.arrow?.x, arrowY = middlewareData.arrow?.y, cannotCenterArrow = middlewareData.arrow?.centerOffset !== 0, [contentZIndex, setContentZIndex] = React32.useState();
     return useLayoutEffect2(() => {
       content && setContentZIndex(window.getComputedStyle(content).zIndex);
-    }, [content]), /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+    }, [content]), /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
       "div",
       {
         ref: refs.setFloating,
@@ -3426,7 +3644,7 @@ var POPPER_NAME = "Popper", [createPopperContext, createPopperScope] = createCon
           }
         },
         dir: props.dir,
-        children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+        children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
           PopperContentProvider,
           {
             scope: __scopePopper,
@@ -3436,7 +3654,7 @@ var POPPER_NAME = "Popper", [createPopperContext, createPopperScope] = createCon
             arrowX,
             arrowY,
             shouldHideArrow: cannotCenterArrow,
-            children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+            children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
               Primitive.div,
               {
                 "data-side": placedSide,
@@ -3462,14 +3680,14 @@ var POPPER_NAME = "Popper", [createPopperContext, createPopperScope] = createCon
   right: "left",
   bottom: "top",
   left: "right"
-}, PopperArrow = /* @__PURE__ */ React31.forwardRef(
-  /* @__PURE__ */ __name20(function(props, forwardedRef) {
+}, PopperArrow = /* @__PURE__ */ React32.forwardRef(
+  /* @__PURE__ */ __name21(function(props, forwardedRef) {
     let { __scopePopper, ...arrowProps } = props, contentContext = useContentContext(ARROW_NAME, __scopePopper), baseSide = OPPOSITE_SIDE[contentContext.placedSide];
     return (
       // we have to use an extra wrapper because `ResizeObserver` (used by `useSize`)
       // doesn't report size as we'd expect on SVG elements.
       // it reports their bounding box which is effectively the largest path inside the SVG.
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
         "span",
         {
           ref: contentContext.onArrowChange,
@@ -3492,7 +3710,7 @@ var POPPER_NAME = "Popper", [createPopperContext, createPopperScope] = createCon
             }[contentContext.placedSide],
             visibility: contentContext.shouldHideArrow ? "hidden" : void 0
           },
-          children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+          children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
             Root2,
             {
               ...arrowProps,
@@ -3512,8 +3730,8 @@ var POPPER_NAME = "Popper", [createPopperContext, createPopperScope] = createCon
 function isNotNull(value) {
   return value !== null;
 }
-__name20(isNotNull, "isNotNull");
-var transformOrigin = /* @__PURE__ */ __name20((options2) => ({
+__name21(isNotNull, "isNotNull");
+var transformOrigin = /* @__PURE__ */ __name21((options2) => ({
   name: "transformOrigin",
   options: options2,
   fn(data) {
@@ -3525,27 +3743,27 @@ function getSideAndAlignFromPlacement(placement) {
   let [side, align = "center"] = placement.split("-");
   return [side, align];
 }
-__name20(getSideAndAlignFromPlacement, "getSideAndAlignFromPlacement");
+__name21(getSideAndAlignFromPlacement, "getSideAndAlignFromPlacement");
 var Root22 = Popper, Anchor = PopperAnchor, Content = PopperContent, Arrow3 = PopperArrow;
 
 // node_modules/@radix-ui/react-use-previous/dist/index.mjs
-var React32 = __toESM(require("react"), 1), __defProp22 = Object.defineProperty, __name21 = (target, value) => __defProp22(target, "name", { value, configurable: !0 });
+var React33 = __toESM(require("react"), 1), __defProp23 = Object.defineProperty, __name22 = (target, value) => __defProp23(target, "name", { value, configurable: !0 });
 function usePrevious(value) {
-  let ref = React32.useRef({ value, previous: value });
-  return React32.useMemo(() => (ref.current.value !== value && (ref.current.previous = ref.current.value, ref.current.value = value), ref.current.previous), [value]);
+  let ref = React33.useRef({ value, previous: value });
+  return React33.useMemo(() => (ref.current.value !== value && (ref.current.previous = ref.current.value, ref.current.value = value), ref.current.previous), [value]);
 }
-__name21(usePrevious, "usePrevious");
+__name22(usePrevious, "usePrevious");
 
 // node_modules/@radix-ui/number/dist/index.mjs
-var __defProp23 = Object.defineProperty, __name22 = (target, value) => __defProp23(target, "name", { value, configurable: !0 });
+var __defProp24 = Object.defineProperty, __name23 = (target, value) => __defProp24(target, "name", { value, configurable: !0 });
 function clamp2(value, [min2, max2]) {
   return Math.min(max2, Math.max(min2, value));
 }
-__name22(clamp2, "clamp");
+__name23(clamp2, "clamp");
 
 // node_modules/@radix-ui/react-select/dist/index.mjs
-var dist_exports2 = {};
-__export(dist_exports2, {
+var dist_exports3 = {};
+__export(dist_exports3, {
   Arrow: () => SelectArrow,
   Content: () => SelectContent,
   Group: () => SelectGroup,
@@ -3584,8 +3802,8 @@ __export(dist_exports2, {
   unstable_SelectBubbleInput: () => SelectBubbleInput,
   unstable_SelectProvider: () => SelectProvider
 });
-var React33 = __toESM(require("react"), 1), ReactDOM4 = __toESM(require("react-dom"), 1);
-var import_jsx_runtime12 = require("react/jsx-runtime"), __defProp24 = Object.defineProperty, __name23 = (target, value) => __defProp24(target, "name", { value, configurable: !0 }), OPEN_KEYS = [" ", "Enter", "ArrowUp", "ArrowDown"], SELECTION_KEYS = [" ", "Enter"], SELECT_NAME = "Select", [Collection, useCollection, createCollectionScope] = createCollection(SELECT_NAME), [createSelectContext, createSelectScope] = createContextScope(SELECT_NAME, [
+var React34 = __toESM(require("react"), 1), ReactDOM4 = __toESM(require("react-dom"), 1);
+var import_jsx_runtime13 = require("react/jsx-runtime"), __defProp25 = Object.defineProperty, __name24 = (target, value) => __defProp25(target, "name", { value, configurable: !0 }), OPEN_KEYS = [" ", "Enter", "ArrowUp", "ArrowDown"], SELECTION_KEYS = [" ", "Enter"], SELECT_NAME = "Select", [Collection, useCollection, createCollectionScope] = createCollection(SELECT_NAME), [createSelectContext, createSelectScope] = createContextScope(SELECT_NAME, [
   createCollectionScope,
   createPopperScope
 ]), usePopperScope = createPopperScope(), [SelectProviderImpl, useSelectContext] = createSelectContext(SELECT_NAME), [SelectNativeOptionsProvider, useSelectNativeOptionsContext] = createSelectContext(SELECT_NAME);
@@ -3607,7 +3825,7 @@ function SelectProvider(props) {
     form,
     // @ts-expect-error internal render prop used by `Select` to compose its default parts
     internal_do_not_use_render
-  } = props, popperScope = usePopperScope(__scopeSelect), [trigger, setTrigger] = React33.useState(null), [valueNode, setValueNode] = React33.useState(null), [valueNodeHasChildren, setValueNodeHasChildren] = React33.useState(!1), direction = useDirection(dir), [open, setOpen] = useControllableState({
+  } = props, popperScope = usePopperScope(__scopeSelect), [trigger, setTrigger] = React34.useState(null), [valueNode, setValueNode] = React34.useState(null), [valueNodeHasChildren, setValueNodeHasChildren] = React34.useState(!1), direction = useDirection(dir), [open, setOpen] = useControllableState({
     prop: openProp,
     defaultProp: defaultOpen ?? !1,
     onChange: onOpenChange,
@@ -3617,17 +3835,17 @@ function SelectProvider(props) {
     defaultProp: defaultValue,
     onChange: onValueChange,
     caller: SELECT_NAME
-  }), triggerPointerDownPosRef = React33.useRef(null), initialValueRef = React33.useRef(value);
-  React33.useEffect(() => {
+  }), triggerPointerDownPosRef = React34.useRef(null), initialValueRef = React34.useRef(value);
+  React34.useEffect(() => {
     let associatedForm = form ? trigger?.ownerDocument.getElementById(form) : trigger?.form;
     if (associatedForm instanceof HTMLFormElement) {
-      let reset = /* @__PURE__ */ __name23(() => setValue(initialValueRef.current), "reset");
+      let reset = /* @__PURE__ */ __name24(() => setValue(initialValueRef.current), "reset");
       return associatedForm.addEventListener("reset", reset), () => associatedForm.removeEventListener("reset", reset);
     }
   }, [form, trigger, setValue]);
-  let isFormControl = trigger ? !!form || !!trigger.closest("form") : !0, [nativeOptionsSet, setNativeOptionsSet] = React33.useState(/* @__PURE__ */ new Set()), contentId = useId(), nativeSelectKey = Array.from(nativeOptionsSet).map((option) => option.props.value).join(";"), handleNativeOptionAdd = React33.useCallback((option) => {
+  let isFormControl = trigger ? !!form || !!trigger.closest("form") : !0, [nativeOptionsSet, setNativeOptionsSet] = React34.useState(/* @__PURE__ */ new Set()), contentId = useId(), nativeSelectKey = Array.from(nativeOptionsSet).map((option) => option.props.value).join(";"), handleNativeOptionAdd = React34.useCallback((option) => {
     setNativeOptionsSet((prev) => new Set(prev).add(option));
-  }, []), handleNativeOptionRemove = React33.useCallback((option) => {
+  }, []), handleNativeOptionRemove = React34.useCallback((option) => {
     setNativeOptionsSet((prev) => {
       let optionsSet = new Set(prev);
       return optionsSet.delete(option), optionsSet;
@@ -3655,7 +3873,7 @@ function SelectProvider(props) {
     nativeSelectKey,
     isFormControl
   };
-  return /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Root22, { ...popperScope, children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(SelectProviderImpl, { scope: __scopeSelect, ...context, children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Collection.Provider, { scope: __scopeSelect, children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Root22, { ...popperScope, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SelectProviderImpl, { scope: __scopeSelect, ...context, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Collection.Provider, { scope: __scopeSelect, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
     SelectNativeOptionsProvider,
     {
       scope: __scopeSelect,
@@ -3665,17 +3883,17 @@ function SelectProvider(props) {
     }
   ) }) }) });
 }
-__name23(SelectProvider, "SelectProvider");
-var Select = /* @__PURE__ */ __name23((props) => {
+__name24(SelectProvider, "SelectProvider");
+var Select = /* @__PURE__ */ __name24((props) => {
   let { __scopeSelect, children, ...providerProps } = props;
-  return /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
     SelectProvider,
     {
       __scopeSelect,
       ...providerProps,
-      internal_do_not_use_render: ({ isFormControl }) => /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(import_jsx_runtime12.Fragment, { children: [
+      internal_do_not_use_render: ({ isFormControl }) => /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
         children,
-        isFormControl ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+        isFormControl ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
           SelectBubbleInput,
           {
             __scopeSelect
@@ -3684,18 +3902,18 @@ var Select = /* @__PURE__ */ __name23((props) => {
       ] })
     }
   );
-}, "Select"), TRIGGER_NAME = "SelectTrigger", SelectTrigger = /* @__PURE__ */ React33.forwardRef(
-  /* @__PURE__ */ __name23(function(props, forwardedRef) {
-    let { __scopeSelect, disabled = !1, ...triggerProps } = props, popperScope = usePopperScope(__scopeSelect), context = useSelectContext(TRIGGER_NAME, __scopeSelect), isDisabled = context.disabled || disabled, composedRefs = useComposedRefs(forwardedRef, context.onTriggerChange), getItems = useCollection(__scopeSelect), pointerTypeRef = React33.useRef("touch"), [searchRef, handleTypeaheadSearch, resetTypeahead] = useTypeaheadSearch((search) => {
+}, "Select"), TRIGGER_NAME2 = "SelectTrigger", SelectTrigger = /* @__PURE__ */ React34.forwardRef(
+  /* @__PURE__ */ __name24(function(props, forwardedRef) {
+    let { __scopeSelect, disabled = !1, ...triggerProps } = props, popperScope = usePopperScope(__scopeSelect), context = useSelectContext(TRIGGER_NAME2, __scopeSelect), isDisabled = context.disabled || disabled, composedRefs = useComposedRefs(forwardedRef, context.onTriggerChange), getItems = useCollection(__scopeSelect), pointerTypeRef = React34.useRef("touch"), [searchRef, handleTypeaheadSearch, resetTypeahead] = useTypeaheadSearch((search) => {
       let enabledItems = getItems().filter((item) => !item.disabled), currentItem = enabledItems.find((item) => item.value === context.value), nextItem = findNextItem(enabledItems, search, currentItem);
       nextItem !== void 0 && context.onValueChange(nextItem.value);
-    }), handleOpen = /* @__PURE__ */ __name23((pointerEvent) => {
+    }), handleOpen = /* @__PURE__ */ __name24((pointerEvent) => {
       isDisabled || (context.onOpenChange(!0), resetTypeahead()), pointerEvent && (context.triggerPointerDownPosRef.current = {
         x: Math.round(pointerEvent.pageX),
         y: Math.round(pointerEvent.pageY)
       });
     }, "handleOpen");
-    return /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Anchor, { asChild: !0, ...popperScope, children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+    return /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Anchor, { asChild: !0, ...popperScope, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
       Primitive.button,
       {
         type: "button",
@@ -3726,50 +3944,50 @@ var Select = /* @__PURE__ */ __name23((props) => {
       }
     ) });
   }, "SelectTrigger")
-), VALUE_NAME = "SelectValue", SelectValue = /* @__PURE__ */ React33.forwardRef(
-  /* @__PURE__ */ __name23(function(props, forwardedRef) {
+), VALUE_NAME = "SelectValue", SelectValue = /* @__PURE__ */ React34.forwardRef(
+  /* @__PURE__ */ __name24(function(props, forwardedRef) {
     let { __scopeSelect, className, style, children, placeholder = "", ...valueProps } = props, context = useSelectContext(VALUE_NAME, __scopeSelect), { onValueNodeHasChildrenChange } = context, hasChildren = children !== void 0, composedRefs = useComposedRefs(forwardedRef, context.onValueNodeChange);
     useLayoutEffect2(() => {
       onValueNodeHasChildrenChange(hasChildren);
     }, [onValueNodeHasChildrenChange, hasChildren]);
     let showPlaceholder = shouldShowPlaceholder(context.value);
-    return /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+    return /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
       Primitive.span,
       {
         ...valueProps,
         asChild: showPlaceholder ? !1 : valueProps.asChild,
         ref: composedRefs,
         style: { pointerEvents: "none" },
-        children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(React33.Fragment, { children: showPlaceholder ? placeholder : children }, showPlaceholder ? "placeholder" : "value")
+        children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(React34.Fragment, { children: showPlaceholder ? placeholder : children }, showPlaceholder ? "placeholder" : "value")
       }
     );
   }, "SelectValue")
-), SelectIcon = /* @__PURE__ */ React33.forwardRef(
-  /* @__PURE__ */ __name23(function(props, forwardedRef) {
+), SelectIcon = /* @__PURE__ */ React34.forwardRef(
+  /* @__PURE__ */ __name24(function(props, forwardedRef) {
     let { __scopeSelect, children, ...iconProps } = props;
-    return /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Primitive.span, { "aria-hidden": !0, ...iconProps, ref: forwardedRef, children: children || "\u25BC" });
+    return /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Primitive.span, { "aria-hidden": !0, ...iconProps, ref: forwardedRef, children: children || "\u25BC" });
   }, "SelectIcon")
-), PORTAL_NAME = "SelectPortal", [PortalProvider, usePortalContext] = createSelectContext(PORTAL_NAME, {
+), PORTAL_NAME2 = "SelectPortal", [PortalProvider2, usePortalContext2] = createSelectContext(PORTAL_NAME2, {
   forceMount: void 0
-}), SelectPortal = /* @__PURE__ */ __name23((props) => {
+}), SelectPortal = /* @__PURE__ */ __name24((props) => {
   let { __scopeSelect, forceMount, ...portalProps } = props;
-  return /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(PortalProvider, { scope: props.__scopeSelect, forceMount, children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Portal, { asChild: !0, ...portalProps }) });
-}, "SelectPortal"), CONTENT_NAME2 = "SelectContent", SelectContent = /* @__PURE__ */ React33.forwardRef(
-  /* @__PURE__ */ __name23(function(props, forwardedRef) {
-    let portalContext = usePortalContext(CONTENT_NAME2, props.__scopeSelect), { forceMount = portalContext.forceMount, ...contentProps } = props, context = useSelectContext(CONTENT_NAME2, props.__scopeSelect), [fragment, setFragment] = React33.useState();
+  return /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(PortalProvider2, { scope: props.__scopeSelect, forceMount, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Portal, { asChild: !0, ...portalProps }) });
+}, "SelectPortal"), CONTENT_NAME3 = "SelectContent", SelectContent = /* @__PURE__ */ React34.forwardRef(
+  /* @__PURE__ */ __name24(function(props, forwardedRef) {
+    let portalContext = usePortalContext2(CONTENT_NAME3, props.__scopeSelect), { forceMount = portalContext.forceMount, ...contentProps } = props, context = useSelectContext(CONTENT_NAME3, props.__scopeSelect), [fragment, setFragment] = React34.useState();
     return useLayoutEffect2(() => {
       setFragment(new DocumentFragment());
-    }, []), /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Presence, { present: forceMount || context.open, children: ({ present }) => present ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(SelectContentImpl, { ...contentProps, ref: forwardedRef }) : /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(SelectContentFragment, { ...contentProps, fragment }) });
+    }, []), /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Presence, { present: forceMount || context.open, children: ({ present }) => present ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SelectContentImpl, { ...contentProps, ref: forwardedRef }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SelectContentFragment, { ...contentProps, fragment }) });
   }, "SelectContent")
-), SelectContentFragment = /* @__PURE__ */ React33.forwardRef(/* @__PURE__ */ __name23(function(props, forwardedRef) {
+), SelectContentFragment = /* @__PURE__ */ React34.forwardRef(/* @__PURE__ */ __name24(function(props, forwardedRef) {
   let { __scopeSelect, children, fragment } = props;
   return fragment ? ReactDOM4.createPortal(
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(SelectContentProvider, { scope: __scopeSelect, children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Collection.Slot, { scope: __scopeSelect, children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { ref: forwardedRef, children }) }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SelectContentProvider, { scope: __scopeSelect, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Collection.Slot, { scope: __scopeSelect, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { ref: forwardedRef, children }) }) }),
     fragment
   ) : null;
-}, "SelectContentFragment")), CONTENT_MARGIN = 10, [SelectContentProvider, useSelectContentContext] = createSelectContext(CONTENT_NAME2), Slot = createSlot("SelectContent.RemoveScroll"), SelectContentImpl = /* @__PURE__ */ React33.forwardRef(
+}, "SelectContentFragment")), CONTENT_MARGIN = 10, [SelectContentProvider, useSelectContentContext] = createSelectContext(CONTENT_NAME3), Slot2 = createSlot("SelectContent.RemoveScroll"), SelectContentImpl = /* @__PURE__ */ React34.forwardRef(
   // blank line to reduce diff noise
-  /* @__PURE__ */ __name23(function(props, forwardedRef) {
+  /* @__PURE__ */ __name24(function(props, forwardedRef) {
     let { __scopeSelect } = props, {
       position = "item-aligned",
       onCloseAutoFocus,
@@ -3789,43 +4007,43 @@ var Select = /* @__PURE__ */ __name23((props) => {
       avoidCollisions,
       //
       ...contentProps
-    } = props, context = useSelectContext(CONTENT_NAME2, __scopeSelect), [content, setContent] = React33.useState(null), [viewport, setViewport] = React33.useState(null), composedRefs = useComposedRefs(forwardedRef, setContent), [selectedItem, setSelectedItem] = React33.useState(null), [selectedItemText, setSelectedItemText] = React33.useState(
+    } = props, context = useSelectContext(CONTENT_NAME3, __scopeSelect), [content, setContent] = React34.useState(null), [viewport, setViewport] = React34.useState(null), composedRefs = useComposedRefs(forwardedRef, setContent), [selectedItem, setSelectedItem] = React34.useState(null), [selectedItemText, setSelectedItemText] = React34.useState(
       null
-    ), getItems = useCollection(__scopeSelect), [isPositioned, setIsPositioned] = React33.useState(!1), firstValidItemFoundRef = React33.useRef(!1);
-    React33.useEffect(() => {
+    ), getItems = useCollection(__scopeSelect), [isPositioned, setIsPositioned] = React34.useState(!1), firstValidItemFoundRef = React34.useRef(!1);
+    React34.useEffect(() => {
       if (content) return hideOthers(content);
     }, [content]), useFocusGuards();
-    let focusFirst2 = React33.useCallback(
+    let focusFirst2 = React34.useCallback(
       (candidates) => {
         let [firstItem, ...restItems] = getItems().map((item) => item.ref.current), [lastItem] = restItems.slice(-1), PREVIOUSLY_FOCUSED_ELEMENT = document.activeElement;
         for (let candidate of candidates)
           if (candidate === PREVIOUSLY_FOCUSED_ELEMENT || (candidate?.scrollIntoView({ block: "nearest" }), candidate === firstItem && viewport && (viewport.scrollTop = 0), candidate === lastItem && viewport && (viewport.scrollTop = viewport.scrollHeight), candidate?.focus(), document.activeElement !== PREVIOUSLY_FOCUSED_ELEMENT)) return;
       },
       [getItems, viewport]
-    ), focusSelectedItem = React33.useCallback(
+    ), focusSelectedItem = React34.useCallback(
       () => focusFirst2([selectedItem, content]),
       [focusFirst2, selectedItem, content]
     );
-    React33.useEffect(() => {
+    React34.useEffect(() => {
       isPositioned && focusSelectedItem();
     }, [isPositioned, focusSelectedItem]);
     let { onOpenChange, triggerPointerDownPosRef } = context;
-    React33.useEffect(() => {
+    React34.useEffect(() => {
       if (content) {
-        let pointerMoveDelta = { x: 0, y: 0 }, handlePointerMove = /* @__PURE__ */ __name23((event) => {
+        let pointerMoveDelta = { x: 0, y: 0 }, handlePointerMove = /* @__PURE__ */ __name24((event) => {
           pointerMoveDelta = {
             x: Math.abs(Math.round(event.pageX) - (triggerPointerDownPosRef.current?.x ?? 0)),
             y: Math.abs(Math.round(event.pageY) - (triggerPointerDownPosRef.current?.y ?? 0))
           };
-        }, "handlePointerMove"), handlePointerUp = /* @__PURE__ */ __name23((event) => {
+        }, "handlePointerMove"), handlePointerUp = /* @__PURE__ */ __name24((event) => {
           pointerMoveDelta.x <= 10 && pointerMoveDelta.y <= 10 ? event.preventDefault() : event.composedPath().includes(content) || onOpenChange(!1), document.removeEventListener("pointermove", handlePointerMove), triggerPointerDownPosRef.current = null;
         }, "handlePointerUp");
         return triggerPointerDownPosRef.current !== null && (document.addEventListener("pointermove", handlePointerMove), document.addEventListener("pointerup", handlePointerUp, { capture: !0, once: !0 })), () => {
           document.removeEventListener("pointermove", handlePointerMove), document.removeEventListener("pointerup", handlePointerUp, { capture: !0 });
         };
       }
-    }, [content, onOpenChange, triggerPointerDownPosRef]), React33.useEffect(() => {
-      let close = /* @__PURE__ */ __name23(() => onOpenChange(!1), "close");
+    }, [content, onOpenChange, triggerPointerDownPosRef]), React34.useEffect(() => {
+      let close = /* @__PURE__ */ __name24(() => onOpenChange(!1), "close");
       return window.addEventListener("blur", close), window.addEventListener("resize", close), () => {
         window.removeEventListener("blur", close), window.removeEventListener("resize", close);
       };
@@ -3833,13 +4051,13 @@ var Select = /* @__PURE__ */ __name23((props) => {
     let [searchRef, handleTypeaheadSearch] = useTypeaheadSearch((search) => {
       let enabledItems = getItems().filter((item) => !item.disabled), currentItem = enabledItems.find((item) => item.ref.current === document.activeElement), nextItem = findNextItem(enabledItems, search, currentItem);
       nextItem && setTimeout(() => nextItem.ref.current?.focus());
-    }), itemRefCallback = React33.useCallback(
+    }), itemRefCallback = React34.useCallback(
       (node, value, disabled) => {
         let isFirstValidItem = !firstValidItemFoundRef.current && !disabled;
         (context.value !== void 0 && context.value === value || isFirstValidItem) && (setSelectedItem(node), isFirstValidItem && (firstValidItemFoundRef.current = !0));
       },
       [context.value]
-    ), handleItemLeave = React33.useCallback(() => content?.focus(), [content]), itemTextRefCallback = React33.useCallback(
+    ), handleItemLeave = React34.useCallback(() => content?.focus(), [content]), itemTextRefCallback = React34.useCallback(
       (node, value, disabled) => {
         let isFirstValidItem = !firstValidItemFoundRef.current && !disabled;
         (context.value !== void 0 && context.value === value || isFirstValidItem) && setSelectedItemText(node);
@@ -3857,7 +4075,7 @@ var Select = /* @__PURE__ */ __name23((props) => {
       hideWhenDetached,
       avoidCollisions
     } : {};
-    return /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+    return /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
       SelectContentProvider,
       {
         scope: __scopeSelect,
@@ -3873,7 +4091,7 @@ var Select = /* @__PURE__ */ __name23((props) => {
         position,
         isPositioned,
         searchRef,
-        children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Combination_default, { as: Slot, allowPinchZoom: !0, children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+        children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Combination_default, { as: Slot2, allowPinchZoom: !0, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
           FocusScope,
           {
             asChild: !0,
@@ -3884,7 +4102,7 @@ var Select = /* @__PURE__ */ __name23((props) => {
             onUnmountAutoFocus: composeEventHandlers(onCloseAutoFocus, (event) => {
               context.trigger?.focus({ preventScroll: !0 }), event.preventDefault();
             }),
-            children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+            children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
               DismissableLayer,
               {
                 asChild: !0,
@@ -3893,7 +4111,7 @@ var Select = /* @__PURE__ */ __name23((props) => {
                 onPointerDownOutside,
                 onFocusOutside: (event) => event.preventDefault(),
                 onDismiss: () => context.onOpenChange(!1),
-                children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+                children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
                   SelectPosition,
                   {
                     role: "listbox",
@@ -3933,8 +4151,8 @@ var Select = /* @__PURE__ */ __name23((props) => {
       }
     );
   }, "SelectContentImpl")
-), SelectItemAlignedPosition = /* @__PURE__ */ React33.forwardRef(/* @__PURE__ */ __name23(function(props, forwardedRef) {
-  let { __scopeSelect, onPlaced, ...popperProps } = props, context = useSelectContext(CONTENT_NAME2, __scopeSelect), contentContext = useSelectContentContext(CONTENT_NAME2, __scopeSelect), [contentWrapper, setContentWrapper] = React33.useState(null), [content, setContent] = React33.useState(null), composedRefs = useComposedRefs(forwardedRef, setContent), getItems = useCollection(__scopeSelect), shouldExpandOnScrollRef = React33.useRef(!1), shouldRepositionRef = React33.useRef(!0), { viewport, selectedItem, selectedItemText, focusSelectedItem } = contentContext, position = React33.useCallback(() => {
+), SelectItemAlignedPosition = /* @__PURE__ */ React34.forwardRef(/* @__PURE__ */ __name24(function(props, forwardedRef) {
+  let { __scopeSelect, onPlaced, ...popperProps } = props, context = useSelectContext(CONTENT_NAME3, __scopeSelect), contentContext = useSelectContentContext(CONTENT_NAME3, __scopeSelect), [contentWrapper, setContentWrapper] = React34.useState(null), [content, setContent] = React34.useState(null), composedRefs = useComposedRefs(forwardedRef, setContent), getItems = useCollection(__scopeSelect), shouldExpandOnScrollRef = React34.useRef(!1), shouldRepositionRef = React34.useRef(!0), { viewport, selectedItem, selectedItemText, focusSelectedItem } = contentContext, position = React34.useCallback(() => {
     if (context.trigger && context.valueNode && contentWrapper && content && viewport && selectedItem && selectedItemText) {
       let triggerRect = context.trigger.getBoundingClientRect(), contentRect = content.getBoundingClientRect(), valueNodeRect = context.valueNode.getBoundingClientRect(), itemTextRect = selectedItemText.getBoundingClientRect();
       if (context.dir !== "rtl") {
@@ -3990,24 +4208,24 @@ var Select = /* @__PURE__ */ __name23((props) => {
     onPlaced
   ]);
   useLayoutEffect2(() => position(), [position]);
-  let [contentZIndex, setContentZIndex] = React33.useState();
+  let [contentZIndex, setContentZIndex] = React34.useState();
   useLayoutEffect2(() => {
     content && setContentZIndex(window.getComputedStyle(content).zIndex);
   }, [content]);
-  let handleScrollButtonChange = React33.useCallback(
+  let handleScrollButtonChange = React34.useCallback(
     (node) => {
       node && shouldRepositionRef.current === !0 && (position(), focusSelectedItem?.(), shouldRepositionRef.current = !1);
     },
     [position, focusSelectedItem]
   );
-  return /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
     SelectViewportProvider,
     {
       scope: __scopeSelect,
       contentWrapper,
       shouldExpandOnScrollRef,
       onScrollButtonChange: handleScrollButtonChange,
-      children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+      children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
         "div",
         {
           ref: setContentWrapper,
@@ -4017,7 +4235,7 @@ var Select = /* @__PURE__ */ __name23((props) => {
             position: "fixed",
             zIndex: contentZIndex
           },
-          children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+          children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
             Primitive.div,
             {
               ...popperProps,
@@ -4036,14 +4254,14 @@ var Select = /* @__PURE__ */ __name23((props) => {
       )
     }
   );
-}, "SelectItemAlignedPosition")), SelectPopperPosition = /* @__PURE__ */ React33.forwardRef(/* @__PURE__ */ __name23(function(props, forwardedRef) {
+}, "SelectItemAlignedPosition")), SelectPopperPosition = /* @__PURE__ */ React34.forwardRef(/* @__PURE__ */ __name24(function(props, forwardedRef) {
   let {
     __scopeSelect,
     align = "start",
     collisionPadding = CONTENT_MARGIN,
     ...popperProps
   } = props, popperScope = usePopperScope(__scopeSelect);
-  return /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
     Content,
     {
       ...popperScope,
@@ -4063,11 +4281,11 @@ var Select = /* @__PURE__ */ __name23((props) => {
       }
     }
   );
-}, "SelectPopperPosition")), [SelectViewportProvider, useSelectViewportContext] = createSelectContext(CONTENT_NAME2, {}), VIEWPORT_NAME = "SelectViewport", SelectViewport = /* @__PURE__ */ React33.forwardRef(
-  /* @__PURE__ */ __name23(function(props, forwardedRef) {
-    let { __scopeSelect, nonce, ...viewportProps } = props, contentContext = useSelectContentContext(VIEWPORT_NAME, __scopeSelect), viewportContext = useSelectViewportContext(VIEWPORT_NAME, __scopeSelect), composedRefs = useComposedRefs(forwardedRef, contentContext.onViewportChange), prevScrollTopRef = React33.useRef(0);
-    return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(import_jsx_runtime12.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+}, "SelectPopperPosition")), [SelectViewportProvider, useSelectViewportContext] = createSelectContext(CONTENT_NAME3, {}), VIEWPORT_NAME = "SelectViewport", SelectViewport = /* @__PURE__ */ React34.forwardRef(
+  /* @__PURE__ */ __name24(function(props, forwardedRef) {
+    let { __scopeSelect, nonce, ...viewportProps } = props, contentContext = useSelectContentContext(VIEWPORT_NAME, __scopeSelect), viewportContext = useSelectViewportContext(VIEWPORT_NAME, __scopeSelect), composedRefs = useComposedRefs(forwardedRef, contentContext.onViewportChange), prevScrollTopRef = React34.useRef(0);
+    return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
         "style",
         {
           dangerouslySetInnerHTML: {
@@ -4076,7 +4294,7 @@ var Select = /* @__PURE__ */ __name23((props) => {
           nonce
         }
       ),
-      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Collection.Slot, { scope: __scopeSelect, children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Collection.Slot, { scope: __scopeSelect, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
         Primitive.div,
         {
           "data-radix-select-viewport": "",
@@ -4114,30 +4332,30 @@ var Select = /* @__PURE__ */ __name23((props) => {
       ) })
     ] });
   }, "SelectViewport")
-), GROUP_NAME = "SelectGroup", [SelectGroupContextProvider, useSelectGroupContext] = createSelectContext(GROUP_NAME), SelectGroup = /* @__PURE__ */ React33.forwardRef(
-  /* @__PURE__ */ __name23(function(props, forwardedRef) {
+), GROUP_NAME = "SelectGroup", [SelectGroupContextProvider, useSelectGroupContext] = createSelectContext(GROUP_NAME), SelectGroup = /* @__PURE__ */ React34.forwardRef(
+  /* @__PURE__ */ __name24(function(props, forwardedRef) {
     let { __scopeSelect, ...groupProps } = props, groupId = useId();
-    return /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(SelectGroupContextProvider, { scope: __scopeSelect, id: groupId, children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Primitive.div, { role: "group", "aria-labelledby": groupId, ...groupProps, ref: forwardedRef }) });
+    return /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(SelectGroupContextProvider, { scope: __scopeSelect, id: groupId, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Primitive.div, { role: "group", "aria-labelledby": groupId, ...groupProps, ref: forwardedRef }) });
   }, "SelectGroup")
-), LABEL_NAME = "SelectLabel", SelectLabel = /* @__PURE__ */ React33.forwardRef(
-  /* @__PURE__ */ __name23(function(props, forwardedRef) {
+), LABEL_NAME = "SelectLabel", SelectLabel = /* @__PURE__ */ React34.forwardRef(
+  /* @__PURE__ */ __name24(function(props, forwardedRef) {
     let { __scopeSelect, ...labelProps } = props, groupContext = useSelectGroupContext(LABEL_NAME, __scopeSelect);
-    return /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Primitive.div, { id: groupContext.id, ...labelProps, ref: forwardedRef });
+    return /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Primitive.div, { id: groupContext.id, ...labelProps, ref: forwardedRef });
   }, "SelectLabel")
-), ITEM_NAME = "SelectItem", [SelectItemContextProvider, useSelectItemContext] = createSelectContext(ITEM_NAME), SelectItem = /* @__PURE__ */ React33.forwardRef(
-  /* @__PURE__ */ __name23(function(props, forwardedRef) {
+), ITEM_NAME = "SelectItem", [SelectItemContextProvider, useSelectItemContext] = createSelectContext(ITEM_NAME), SelectItem = /* @__PURE__ */ React34.forwardRef(
+  /* @__PURE__ */ __name24(function(props, forwardedRef) {
     let {
       __scopeSelect,
       value,
       disabled = !1,
       textValue: textValueProp,
       ...itemProps
-    } = props, context = useSelectContext(ITEM_NAME, __scopeSelect), contentContext = useSelectContentContext(ITEM_NAME, __scopeSelect), isSelected = context.value === value, [textValue, setTextValue] = React33.useState(textValueProp ?? ""), [isFocused, setIsFocused] = React33.useState(!1), handleItemRefCallback = useCallbackRef(
+    } = props, context = useSelectContext(ITEM_NAME, __scopeSelect), contentContext = useSelectContentContext(ITEM_NAME, __scopeSelect), isSelected = context.value === value, [textValue, setTextValue] = React34.useState(textValueProp ?? ""), [isFocused, setIsFocused] = React34.useState(!1), handleItemRefCallback = useCallbackRef(
       (node) => contentContext.itemRefCallback?.(node, value, disabled)
-    ), composedRefs = useComposedRefs(forwardedRef, handleItemRefCallback), textId = useId(), pointerTypeRef = React33.useRef("touch"), handleSelect = /* @__PURE__ */ __name23(() => {
+    ), composedRefs = useComposedRefs(forwardedRef, handleItemRefCallback), textId = useId(), pointerTypeRef = React34.useRef("touch"), handleSelect = /* @__PURE__ */ __name24(() => {
       disabled || (context.onValueChange(value), context.onOpenChange(!1));
     }, "handleSelect");
-    return /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+    return /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
       SelectItemContextProvider,
       {
         scope: __scopeSelect,
@@ -4145,17 +4363,17 @@ var Select = /* @__PURE__ */ __name23((props) => {
         disabled,
         textId,
         isSelected,
-        onItemTextChange: React33.useCallback((node) => {
+        onItemTextChange: React34.useCallback((node) => {
           setTextValue((prevTextValue) => prevTextValue || (node?.textContent ?? "").trim());
         }, []),
-        children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+        children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
           Collection.ItemSlot,
           {
             scope: __scopeSelect,
             value,
             disabled,
             textValue,
-            children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+            children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
               Primitive.div,
               {
                 role: "option",
@@ -4195,32 +4413,32 @@ var Select = /* @__PURE__ */ __name23((props) => {
       }
     );
   }, "SelectItem")
-), ITEM_TEXT_NAME = "SelectItemText", SelectItemText = /* @__PURE__ */ React33.forwardRef(
-  /* @__PURE__ */ __name23(function(props, forwardedRef) {
-    let { __scopeSelect, className, style, ...itemTextProps } = props, context = useSelectContext(ITEM_TEXT_NAME, __scopeSelect), contentContext = useSelectContentContext(ITEM_TEXT_NAME, __scopeSelect), itemContext = useSelectItemContext(ITEM_TEXT_NAME, __scopeSelect), nativeOptionsContext = useSelectNativeOptionsContext(ITEM_TEXT_NAME, __scopeSelect), [itemTextNode, setItemTextNode] = React33.useState(null), handleItemTextRefCallback = useCallbackRef(
+), ITEM_TEXT_NAME = "SelectItemText", SelectItemText = /* @__PURE__ */ React34.forwardRef(
+  /* @__PURE__ */ __name24(function(props, forwardedRef) {
+    let { __scopeSelect, className, style, ...itemTextProps } = props, context = useSelectContext(ITEM_TEXT_NAME, __scopeSelect), contentContext = useSelectContentContext(ITEM_TEXT_NAME, __scopeSelect), itemContext = useSelectItemContext(ITEM_TEXT_NAME, __scopeSelect), nativeOptionsContext = useSelectNativeOptionsContext(ITEM_TEXT_NAME, __scopeSelect), [itemTextNode, setItemTextNode] = React34.useState(null), handleItemTextRefCallback = useCallbackRef(
       (node) => contentContext.itemTextRefCallback?.(node, itemContext.value, itemContext.disabled)
     ), composedRefs = useComposedRefs(
       forwardedRef,
       setItemTextNode,
       itemContext.onItemTextChange,
       handleItemTextRefCallback
-    ), textContent = itemTextNode?.textContent, nativeOption = React33.useMemo(
-      () => /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("option", { value: itemContext.value, disabled: itemContext.disabled, children: textContent }, itemContext.value),
+    ), textContent = itemTextNode?.textContent, nativeOption = React34.useMemo(
+      () => /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("option", { value: itemContext.value, disabled: itemContext.disabled, children: textContent }, itemContext.value),
       [itemContext.disabled, itemContext.value, textContent]
     ), { onNativeOptionAdd, onNativeOptionRemove } = nativeOptionsContext;
-    return useLayoutEffect2(() => (onNativeOptionAdd(nativeOption), () => onNativeOptionRemove(nativeOption)), [onNativeOptionAdd, onNativeOptionRemove, nativeOption]), /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(import_jsx_runtime12.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Primitive.span, { id: itemContext.textId, ...itemTextProps, ref: composedRefs }),
+    return useLayoutEffect2(() => (onNativeOptionAdd(nativeOption), () => onNativeOptionRemove(nativeOption)), [onNativeOptionAdd, onNativeOptionRemove, nativeOption]), /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Primitive.span, { id: itemContext.textId, ...itemTextProps, ref: composedRefs }),
       itemContext.isSelected && context.valueNode && !context.valueNodeHasChildren && !shouldShowPlaceholder(context.value) ? ReactDOM4.createPortal(itemTextProps.children, context.valueNode) : null
     ] });
   }, "SelectItemText")
-), ITEM_INDICATOR_NAME = "SelectItemIndicator", SelectItemIndicator = /* @__PURE__ */ React33.forwardRef(
+), ITEM_INDICATOR_NAME = "SelectItemIndicator", SelectItemIndicator = /* @__PURE__ */ React34.forwardRef(
   // blank line to reduce diff noise
-  /* @__PURE__ */ __name23(function(props, forwardedRef) {
+  /* @__PURE__ */ __name24(function(props, forwardedRef) {
     let { __scopeSelect, ...itemIndicatorProps } = props;
-    return useSelectItemContext(ITEM_INDICATOR_NAME, __scopeSelect).isSelected ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Primitive.span, { "aria-hidden": !0, ...itemIndicatorProps, ref: forwardedRef }) : null;
+    return useSelectItemContext(ITEM_INDICATOR_NAME, __scopeSelect).isSelected ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Primitive.span, { "aria-hidden": !0, ...itemIndicatorProps, ref: forwardedRef }) : null;
   }, "SelectItemIndicator")
-), SCROLL_UP_BUTTON_NAME = "SelectScrollUpButton", SelectScrollUpButton = /* @__PURE__ */ React33.forwardRef(/* @__PURE__ */ __name23(function(props, forwardedRef) {
-  let contentContext = useSelectContentContext(SCROLL_UP_BUTTON_NAME, props.__scopeSelect), viewportContext = useSelectViewportContext(SCROLL_UP_BUTTON_NAME, props.__scopeSelect), [canScrollUp, setCanScrollUp] = React33.useState(!1), composedRefs = useComposedRefs(forwardedRef, viewportContext.onScrollButtonChange);
+), SCROLL_UP_BUTTON_NAME = "SelectScrollUpButton", SelectScrollUpButton = /* @__PURE__ */ React34.forwardRef(/* @__PURE__ */ __name24(function(props, forwardedRef) {
+  let contentContext = useSelectContentContext(SCROLL_UP_BUTTON_NAME, props.__scopeSelect), viewportContext = useSelectViewportContext(SCROLL_UP_BUTTON_NAME, props.__scopeSelect), [canScrollUp, setCanScrollUp] = React34.useState(!1), composedRefs = useComposedRefs(forwardedRef, viewportContext.onScrollButtonChange);
   return useLayoutEffect2(() => {
     if (contentContext.viewport && contentContext.isPositioned) {
       let handleScroll22 = function() {
@@ -4228,11 +4446,11 @@ var Select = /* @__PURE__ */ __name23((props) => {
         setCanScrollUp(canScrollUp2);
       };
       var handleScroll2 = handleScroll22;
-      __name23(handleScroll22, "handleScroll");
+      __name24(handleScroll22, "handleScroll");
       let viewport = contentContext.viewport;
       return handleScroll22(), viewport.addEventListener("scroll", handleScroll22), () => viewport.removeEventListener("scroll", handleScroll22);
     }
-  }, [contentContext.viewport, contentContext.isPositioned]), canScrollUp ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+  }, [contentContext.viewport, contentContext.isPositioned]), canScrollUp ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
     SelectScrollButtonImpl,
     {
       ...props,
@@ -4243,8 +4461,8 @@ var Select = /* @__PURE__ */ __name23((props) => {
       }
     }
   ) : null;
-}, "SelectScrollUpButton")), SCROLL_DOWN_BUTTON_NAME = "SelectScrollDownButton", SelectScrollDownButton = /* @__PURE__ */ React33.forwardRef(/* @__PURE__ */ __name23(function(props, forwardedRef) {
-  let contentContext = useSelectContentContext(SCROLL_DOWN_BUTTON_NAME, props.__scopeSelect), viewportContext = useSelectViewportContext(SCROLL_DOWN_BUTTON_NAME, props.__scopeSelect), [canScrollDown, setCanScrollDown] = React33.useState(!1), composedRefs = useComposedRefs(forwardedRef, viewportContext.onScrollButtonChange);
+}, "SelectScrollUpButton")), SCROLL_DOWN_BUTTON_NAME = "SelectScrollDownButton", SelectScrollDownButton = /* @__PURE__ */ React34.forwardRef(/* @__PURE__ */ __name24(function(props, forwardedRef) {
+  let contentContext = useSelectContentContext(SCROLL_DOWN_BUTTON_NAME, props.__scopeSelect), viewportContext = useSelectViewportContext(SCROLL_DOWN_BUTTON_NAME, props.__scopeSelect), [canScrollDown, setCanScrollDown] = React34.useState(!1), composedRefs = useComposedRefs(forwardedRef, viewportContext.onScrollButtonChange);
   return useLayoutEffect2(() => {
     if (contentContext.viewport && contentContext.isPositioned) {
       let handleScroll22 = function() {
@@ -4252,11 +4470,11 @@ var Select = /* @__PURE__ */ __name23((props) => {
         setCanScrollDown(canScrollDown2);
       };
       var handleScroll2 = handleScroll22;
-      __name23(handleScroll22, "handleScroll");
+      __name24(handleScroll22, "handleScroll");
       let viewport = contentContext.viewport;
       return handleScroll22(), viewport.addEventListener("scroll", handleScroll22), () => viewport.removeEventListener("scroll", handleScroll22);
     }
-  }, [contentContext.viewport, contentContext.isPositioned]), canScrollDown ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+  }, [contentContext.viewport, contentContext.isPositioned]), canScrollDown ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
     SelectScrollButtonImpl,
     {
       ...props,
@@ -4267,13 +4485,13 @@ var Select = /* @__PURE__ */ __name23((props) => {
       }
     }
   ) : null;
-}, "SelectScrollDownButton")), SelectScrollButtonImpl = /* @__PURE__ */ React33.forwardRef(/* @__PURE__ */ __name23(function(props, forwardedRef) {
-  let { __scopeSelect, onAutoScroll, ...scrollIndicatorProps } = props, contentContext = useSelectContentContext("SelectScrollButton", __scopeSelect), autoScrollTimerRef = React33.useRef(null), getItems = useCollection(__scopeSelect), clearAutoScrollTimer = React33.useCallback(() => {
+}, "SelectScrollDownButton")), SelectScrollButtonImpl = /* @__PURE__ */ React34.forwardRef(/* @__PURE__ */ __name24(function(props, forwardedRef) {
+  let { __scopeSelect, onAutoScroll, ...scrollIndicatorProps } = props, contentContext = useSelectContentContext("SelectScrollButton", __scopeSelect), autoScrollTimerRef = React34.useRef(null), getItems = useCollection(__scopeSelect), clearAutoScrollTimer = React34.useCallback(() => {
     autoScrollTimerRef.current !== null && (window.clearInterval(autoScrollTimerRef.current), autoScrollTimerRef.current = null);
   }, []);
-  return React33.useEffect(() => () => clearAutoScrollTimer(), [clearAutoScrollTimer]), useLayoutEffect2(() => {
+  return React34.useEffect(() => () => clearAutoScrollTimer(), [clearAutoScrollTimer]), useLayoutEffect2(() => {
     getItems().find((item) => item.ref.current === document.activeElement)?.ref.current?.scrollIntoView({ block: "nearest" });
-  }, [getItems]), /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+  }, [getItems]), /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
     Primitive.div,
     {
       "aria-hidden": !0,
@@ -4291,24 +4509,24 @@ var Select = /* @__PURE__ */ __name23((props) => {
       })
     }
   );
-}, "SelectScrollButtonImpl")), SelectSeparator = /* @__PURE__ */ React33.forwardRef(
+}, "SelectScrollButtonImpl")), SelectSeparator = /* @__PURE__ */ React34.forwardRef(
   // blank line to reduce diff noise
-  /* @__PURE__ */ __name23(function(props, forwardedRef) {
+  /* @__PURE__ */ __name24(function(props, forwardedRef) {
     let { __scopeSelect, ...separatorProps } = props;
-    return /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Primitive.div, { "aria-hidden": !0, ...separatorProps, ref: forwardedRef });
+    return /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Primitive.div, { "aria-hidden": !0, ...separatorProps, ref: forwardedRef });
   }, "SelectSeparator")
-), ARROW_NAME2 = "SelectArrow", SelectArrow = /* @__PURE__ */ React33.forwardRef(
-  /* @__PURE__ */ __name23(function(props, forwardedRef) {
+), ARROW_NAME2 = "SelectArrow", SelectArrow = /* @__PURE__ */ React34.forwardRef(
+  /* @__PURE__ */ __name24(function(props, forwardedRef) {
     let { __scopeSelect, ...arrowProps } = props, popperScope = usePopperScope(__scopeSelect);
-    return useSelectContentContext(ARROW_NAME2, __scopeSelect).position === "popper" ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Arrow3, { ...popperScope, ...arrowProps, ref: forwardedRef }) : null;
+    return useSelectContentContext(ARROW_NAME2, __scopeSelect).position === "popper" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Arrow3, { ...popperScope, ...arrowProps, ref: forwardedRef }) : null;
   }, "SelectArrow")
-), BUBBLE_INPUT_NAME = "SelectBubbleInput", SelectBubbleInput = /* @__PURE__ */ React33.forwardRef(
+), BUBBLE_INPUT_NAME = "SelectBubbleInput", SelectBubbleInput = /* @__PURE__ */ React34.forwardRef(
   // blank line to reduce diff noise
-  /* @__PURE__ */ __name23(function({ __scopeSelect, ...props }, forwardedRef) {
-    let context = useSelectContext(BUBBLE_INPUT_NAME, __scopeSelect), { value, onValueChange, required, disabled, name, autoComplete, form } = context, { nativeOptions, nativeSelectKey } = context, ref = React33.useRef(null), composedRefs = useComposedRefs(forwardedRef, ref), selectValue = value ?? "", prevValue = usePrevious(selectValue), hasEmptyValueOption = Array.from(nativeOptions).some(
+  /* @__PURE__ */ __name24(function({ __scopeSelect, ...props }, forwardedRef) {
+    let context = useSelectContext(BUBBLE_INPUT_NAME, __scopeSelect), { value, onValueChange, required, disabled, name, autoComplete, form } = context, { nativeOptions, nativeSelectKey } = context, ref = React34.useRef(null), composedRefs = useComposedRefs(forwardedRef, ref), selectValue = value ?? "", prevValue = usePrevious(selectValue), hasEmptyValueOption = Array.from(nativeOptions).some(
       (option) => (option.props.value ?? "") === ""
     );
-    return React33.useEffect(() => {
+    return React34.useEffect(() => {
       let select = ref.current;
       if (!select) return;
       let selectProto = window.HTMLSelectElement.prototype, setValue = Object.getOwnPropertyDescriptor(
@@ -4319,7 +4537,7 @@ var Select = /* @__PURE__ */ __name23((props) => {
         let event = new Event("change", { bubbles: !0 });
         setValue.call(select, selectValue), select.dispatchEvent(event);
       }
-    }, [prevValue, selectValue]), /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(
+    }, [prevValue, selectValue]), /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
       Primitive.select,
       {
         "aria-hidden": !0,
@@ -4335,7 +4553,7 @@ var Select = /* @__PURE__ */ __name23((props) => {
         ref: composedRefs,
         defaultValue: selectValue,
         children: [
-          shouldShowPlaceholder(value) && !hasEmptyValueOption ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("option", { value: "" }) : null,
+          shouldShowPlaceholder(value) && !hasEmptyValueOption ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("option", { value: "" }) : null,
           Array.from(nativeOptions)
         ]
       },
@@ -4346,26 +4564,26 @@ var Select = /* @__PURE__ */ __name23((props) => {
 function isFunction2(value) {
   return typeof value == "function";
 }
-__name23(isFunction2, "isFunction");
+__name24(isFunction2, "isFunction");
 function shouldShowPlaceholder(value) {
   return value === "" || value === void 0;
 }
-__name23(shouldShowPlaceholder, "shouldShowPlaceholder");
+__name24(shouldShowPlaceholder, "shouldShowPlaceholder");
 function useTypeaheadSearch(onSearchChange) {
-  let handleSearchChange = useCallbackRef(onSearchChange), searchRef = React33.useRef(""), timerRef = React33.useRef(0), handleTypeaheadSearch = React33.useCallback(
+  let handleSearchChange = useCallbackRef(onSearchChange), searchRef = React34.useRef(""), timerRef = React34.useRef(0), handleTypeaheadSearch = React34.useCallback(
     (key) => {
       let search = searchRef.current + key;
-      handleSearchChange(search), (/* @__PURE__ */ __name23((function updateSearch(value) {
+      handleSearchChange(search), (/* @__PURE__ */ __name24((function updateSearch(value) {
         searchRef.current = value, window.clearTimeout(timerRef.current), value !== "" && (timerRef.current = window.setTimeout(() => updateSearch(""), 1e3));
       }), "updateSearch"))(search);
     },
     [handleSearchChange]
-  ), resetTypeahead = React33.useCallback(() => {
+  ), resetTypeahead = React34.useCallback(() => {
     searchRef.current = "", window.clearTimeout(timerRef.current);
   }, []);
-  return React33.useEffect(() => () => window.clearTimeout(timerRef.current), []), [searchRef, handleTypeaheadSearch, resetTypeahead];
+  return React34.useEffect(() => () => window.clearTimeout(timerRef.current), []), [searchRef, handleTypeaheadSearch, resetTypeahead];
 }
-__name23(useTypeaheadSearch, "useTypeaheadSearch");
+__name24(useTypeaheadSearch, "useTypeaheadSearch");
 function findNextItem(items, search, currentItem) {
   let normalizedSearch = search.length > 1 && Array.from(search).every((char) => char === search[0]) ? search[0] : search, currentItemIndex = currentItem ? items.indexOf(currentItem) : -1, wrappedItems = wrapArray(items, Math.max(currentItemIndex, 0));
   normalizedSearch.length === 1 && (wrappedItems = wrappedItems.filter((v) => v !== currentItem));
@@ -4374,15 +4592,15 @@ function findNextItem(items, search, currentItem) {
   );
   return nextItem !== currentItem ? nextItem : void 0;
 }
-__name23(findNextItem, "findNextItem");
+__name24(findNextItem, "findNextItem");
 function wrapArray(array, startIndex) {
   return array.map((_, index2) => array[(startIndex + index2) % array.length]);
 }
-__name23(wrapArray, "wrapArray");
+__name24(wrapArray, "wrapArray");
 
 // node_modules/@radix-ui/react-tooltip/dist/index.mjs
-var dist_exports4 = {};
-__export(dist_exports4, {
+var dist_exports5 = {};
+__export(dist_exports5, {
   Arrow: () => Arrow22,
   Content: () => Content2,
   Portal: () => Portal3,
@@ -4397,44 +4615,44 @@ __export(dist_exports4, {
   Trigger: () => Trigger,
   createTooltipScope: () => createTooltipScope
 });
-var React34 = __toESM(require("react"), 1);
-var import_jsx_runtime13 = require("react/jsx-runtime"), __defProp25 = Object.defineProperty, __name24 = (target, value) => __defProp25(target, "name", { value, configurable: !0 }), [createTooltipContext, createTooltipScope] = createContextScope("Tooltip", [
+var React35 = __toESM(require("react"), 1);
+var import_jsx_runtime14 = require("react/jsx-runtime"), __defProp26 = Object.defineProperty, __name25 = (target, value) => __defProp26(target, "name", { value, configurable: !0 }), [createTooltipContext, createTooltipScope] = createContextScope("Tooltip", [
   createPopperScope
-]), usePopperScope2 = createPopperScope(), PROVIDER_NAME = "TooltipProvider", DEFAULT_DELAY_DURATION = 700, TOOLTIP_OPEN = "tooltip.open", [TooltipProviderContextProvider, useTooltipProviderContext] = createTooltipContext(PROVIDER_NAME), TooltipProvider = /* @__PURE__ */ __name24((props) => {
+]), usePopperScope2 = createPopperScope(), PROVIDER_NAME = "TooltipProvider", DEFAULT_DELAY_DURATION = 700, TOOLTIP_OPEN = "tooltip.open", [TooltipProviderContextProvider, useTooltipProviderContext] = createTooltipContext(PROVIDER_NAME), TooltipProvider = /* @__PURE__ */ __name25((props) => {
   let {
     __scopeTooltip,
     delayDuration = DEFAULT_DELAY_DURATION,
     skipDelayDuration = 300,
     disableHoverableContent = !1,
     children
-  } = props, isOpenDelayedRef = React34.useRef(!0), isPointerInTransitRef = React34.useRef(!1), skipDelayTimerRef = React34.useRef(0);
-  return React34.useEffect(() => {
+  } = props, isOpenDelayedRef = React35.useRef(!0), isPointerInTransitRef = React35.useRef(!1), skipDelayTimerRef = React35.useRef(0);
+  return React35.useEffect(() => {
     let skipDelayTimer = skipDelayTimerRef.current;
     return () => window.clearTimeout(skipDelayTimer);
-  }, []), /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+  }, []), /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
     TooltipProviderContextProvider,
     {
       scope: __scopeTooltip,
       isOpenDelayedRef,
       delayDuration,
-      onOpen: React34.useCallback(() => {
+      onOpen: React35.useCallback(() => {
         skipDelayDuration <= 0 || (window.clearTimeout(skipDelayTimerRef.current), isOpenDelayedRef.current = !1);
       }, [skipDelayDuration]),
-      onClose: React34.useCallback(() => {
+      onClose: React35.useCallback(() => {
         skipDelayDuration <= 0 || (window.clearTimeout(skipDelayTimerRef.current), skipDelayTimerRef.current = window.setTimeout(
           () => isOpenDelayedRef.current = !0,
           skipDelayDuration
         ));
       }, [skipDelayDuration]),
       isPointerInTransitRef,
-      onPointerInTransitChange: React34.useCallback((inTransit) => {
+      onPointerInTransitChange: React35.useCallback((inTransit) => {
         isPointerInTransitRef.current = inTransit;
       }, []),
       disableHoverableContent,
       children
     }
   );
-}, "TooltipProvider"), TOOLTIP_NAME = "Tooltip", [TooltipContextProvider, useTooltipContext] = createTooltipContext(TOOLTIP_NAME), Tooltip = /* @__PURE__ */ __name24((props) => {
+}, "TooltipProvider"), TOOLTIP_NAME = "Tooltip", [TooltipContextProvider, useTooltipContext] = createTooltipContext(TOOLTIP_NAME), Tooltip = /* @__PURE__ */ __name25((props) => {
   let {
     __scopeTooltip,
     children,
@@ -4443,25 +4661,25 @@ var import_jsx_runtime13 = require("react/jsx-runtime"), __defProp25 = Object.de
     onOpenChange,
     disableHoverableContent: disableHoverableContentProp,
     delayDuration: delayDurationProp
-  } = props, providerContext = useTooltipProviderContext(TOOLTIP_NAME, props.__scopeTooltip), popperScope = usePopperScope2(__scopeTooltip), [trigger, setTrigger] = React34.useState(null), [contentIdState, setContentId] = React34.useState(void 0), generatedContentId = useId(), openTimerRef = React34.useRef(0), disableHoverableContent = disableHoverableContentProp ?? providerContext.disableHoverableContent, delayDuration = delayDurationProp ?? providerContext.delayDuration, wasOpenDelayedRef = React34.useRef(!1), [open, setOpen] = useControllableState({
+  } = props, providerContext = useTooltipProviderContext(TOOLTIP_NAME, props.__scopeTooltip), popperScope = usePopperScope2(__scopeTooltip), [trigger, setTrigger] = React35.useState(null), [contentIdState, setContentId] = React35.useState(void 0), generatedContentId = useId(), openTimerRef = React35.useRef(0), disableHoverableContent = disableHoverableContentProp ?? providerContext.disableHoverableContent, delayDuration = delayDurationProp ?? providerContext.delayDuration, wasOpenDelayedRef = React35.useRef(!1), [open, setOpen] = useControllableState({
     prop: openProp,
     defaultProp: defaultOpen ?? !1,
-    onChange: /* @__PURE__ */ __name24((open2) => {
+    onChange: /* @__PURE__ */ __name25((open2) => {
       open2 ? (providerContext.onOpen(), document.dispatchEvent(new CustomEvent(TOOLTIP_OPEN))) : providerContext.onClose(), onOpenChange?.(open2);
     }, "onChange"),
     caller: TOOLTIP_NAME
-  }), stateAttribute = React34.useMemo(() => open ? wasOpenDelayedRef.current ? "delayed-open" : "instant-open" : "closed", [open]), handleOpen = React34.useCallback(() => {
+  }), stateAttribute = React35.useMemo(() => open ? wasOpenDelayedRef.current ? "delayed-open" : "instant-open" : "closed", [open]), handleOpen = React35.useCallback(() => {
     window.clearTimeout(openTimerRef.current), openTimerRef.current = 0, wasOpenDelayedRef.current = !1, setOpen(!0);
-  }, [setOpen]), handleClose = React34.useCallback(() => {
+  }, [setOpen]), handleClose = React35.useCallback(() => {
     window.clearTimeout(openTimerRef.current), openTimerRef.current = 0, setOpen(!1);
-  }, [setOpen]), handleDelayedOpen = React34.useCallback(() => {
+  }, [setOpen]), handleDelayedOpen = React35.useCallback(() => {
     window.clearTimeout(openTimerRef.current), openTimerRef.current = window.setTimeout(() => {
       wasOpenDelayedRef.current = !0, setOpen(!0), openTimerRef.current = 0;
     }, delayDuration);
   }, [delayDuration, setOpen]);
-  return React34.useEffect(() => () => {
+  return React35.useEffect(() => () => {
     openTimerRef.current && (window.clearTimeout(openTimerRef.current), openTimerRef.current = 0);
-  }, []), /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Root22, { ...popperScope, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+  }, []), /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Root22, { ...popperScope, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
     TooltipContextProvider,
     {
       scope: __scopeTooltip,
@@ -4471,10 +4689,10 @@ var import_jsx_runtime13 = require("react/jsx-runtime"), __defProp25 = Object.de
       stateAttribute,
       trigger,
       onTriggerChange: setTrigger,
-      onTriggerEnter: React34.useCallback(() => {
+      onTriggerEnter: React35.useCallback(() => {
         providerContext.isOpenDelayedRef.current ? handleDelayedOpen() : handleOpen();
       }, [providerContext.isOpenDelayedRef, handleDelayedOpen, handleOpen]),
-      onTriggerLeave: React34.useCallback(() => {
+      onTriggerLeave: React35.useCallback(() => {
         disableHoverableContent ? handleClose() : (window.clearTimeout(openTimerRef.current), openTimerRef.current = 0);
       }, [handleClose, disableHoverableContent]),
       onOpen: handleOpen,
@@ -4483,10 +4701,10 @@ var import_jsx_runtime13 = require("react/jsx-runtime"), __defProp25 = Object.de
       children
     }
   ) });
-}, "Tooltip"), TRIGGER_NAME2 = "TooltipTrigger", TooltipTrigger = /* @__PURE__ */ React34.forwardRef(
-  /* @__PURE__ */ __name24(function(props, forwardedRef) {
-    let { __scopeTooltip, ...triggerProps } = props, context = useTooltipContext(TRIGGER_NAME2, __scopeTooltip), providerContext = useTooltipProviderContext(TRIGGER_NAME2, __scopeTooltip), popperScope = usePopperScope2(__scopeTooltip), ref = React34.useRef(null), composedRefs = useComposedRefs(forwardedRef, ref, context.onTriggerChange), isPointerDownRef = React34.useRef(!1), hasPointerMoveOpenedRef = React34.useRef(!1), handlePointerUp = React34.useCallback(() => isPointerDownRef.current = !1, []);
-    return React34.useEffect(() => () => document.removeEventListener("pointerup", handlePointerUp), [handlePointerUp]), /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Anchor, { asChild: !0, ...popperScope, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+}, "Tooltip"), TRIGGER_NAME3 = "TooltipTrigger", TooltipTrigger = /* @__PURE__ */ React35.forwardRef(
+  /* @__PURE__ */ __name25(function(props, forwardedRef) {
+    let { __scopeTooltip, ...triggerProps } = props, context = useTooltipContext(TRIGGER_NAME3, __scopeTooltip), providerContext = useTooltipProviderContext(TRIGGER_NAME3, __scopeTooltip), popperScope = usePopperScope2(__scopeTooltip), ref = React35.useRef(null), composedRefs = useComposedRefs(forwardedRef, ref, context.onTriggerChange), isPointerDownRef = React35.useRef(!1), hasPointerMoveOpenedRef = React35.useRef(!1), handlePointerUp = React35.useCallback(() => isPointerDownRef.current = !1, []);
+    return React35.useEffect(() => () => document.removeEventListener("pointerup", handlePointerUp), [handlePointerUp]), /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Anchor, { asChild: !0, ...popperScope, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
       Primitive.button,
       {
         "aria-describedby": context.open ? context.contentId : void 0,
@@ -4510,45 +4728,45 @@ var import_jsx_runtime13 = require("react/jsx-runtime"), __defProp25 = Object.de
       }
     ) });
   }, "TooltipTrigger")
-), PORTAL_NAME2 = "TooltipPortal", [PortalProvider2, usePortalContext2] = createTooltipContext(PORTAL_NAME2, {
+), PORTAL_NAME3 = "TooltipPortal", [PortalProvider3, usePortalContext3] = createTooltipContext(PORTAL_NAME3, {
   forceMount: void 0
-}), TooltipPortal = /* @__PURE__ */ __name24((props) => {
-  let { __scopeTooltip, forceMount, children, container } = props, context = useTooltipContext(PORTAL_NAME2, __scopeTooltip);
-  return /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(PortalProvider2, { scope: __scopeTooltip, forceMount, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Presence, { present: forceMount || context.open, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Portal, { asChild: !0, container, children }) }) });
-}, "TooltipPortal"), CONTENT_NAME3 = "TooltipContent", TooltipContent = /* @__PURE__ */ React34.forwardRef(
-  /* @__PURE__ */ __name24(function(props, forwardedRef) {
-    let portalContext = usePortalContext2(CONTENT_NAME3, props.__scopeTooltip), { forceMount = portalContext.forceMount, side = "top", ...contentProps } = props, context = useTooltipContext(CONTENT_NAME3, props.__scopeTooltip);
-    return /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Presence, { present: forceMount || context.open, children: context.disableHoverableContent ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(TooltipContentImpl, { side, ...contentProps, ref: forwardedRef }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(TooltipContentHoverable, { side, ...contentProps, ref: forwardedRef }) });
+}), TooltipPortal = /* @__PURE__ */ __name25((props) => {
+  let { __scopeTooltip, forceMount, children, container } = props, context = useTooltipContext(PORTAL_NAME3, __scopeTooltip);
+  return /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(PortalProvider3, { scope: __scopeTooltip, forceMount, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Presence, { present: forceMount || context.open, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Portal, { asChild: !0, container, children }) }) });
+}, "TooltipPortal"), CONTENT_NAME4 = "TooltipContent", TooltipContent = /* @__PURE__ */ React35.forwardRef(
+  /* @__PURE__ */ __name25(function(props, forwardedRef) {
+    let portalContext = usePortalContext3(CONTENT_NAME4, props.__scopeTooltip), { forceMount = portalContext.forceMount, side = "top", ...contentProps } = props, context = useTooltipContext(CONTENT_NAME4, props.__scopeTooltip);
+    return /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Presence, { present: forceMount || context.open, children: context.disableHoverableContent ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(TooltipContentImpl, { side, ...contentProps, ref: forwardedRef }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(TooltipContentHoverable, { side, ...contentProps, ref: forwardedRef }) });
   }, "TooltipContent")
-), TooltipContentHoverable = /* @__PURE__ */ React34.forwardRef(/* @__PURE__ */ __name24(function(props, forwardedRef) {
-  let context = useTooltipContext(CONTENT_NAME3, props.__scopeTooltip), providerContext = useTooltipProviderContext(CONTENT_NAME3, props.__scopeTooltip), ref = React34.useRef(null), composedRefs = useComposedRefs(forwardedRef, ref), [pointerGraceArea, setPointerGraceArea] = React34.useState(null), { trigger, onClose } = context, content = ref.current, { onPointerInTransitChange } = providerContext, handleRemoveGraceArea = React34.useCallback(() => {
+), TooltipContentHoverable = /* @__PURE__ */ React35.forwardRef(/* @__PURE__ */ __name25(function(props, forwardedRef) {
+  let context = useTooltipContext(CONTENT_NAME4, props.__scopeTooltip), providerContext = useTooltipProviderContext(CONTENT_NAME4, props.__scopeTooltip), ref = React35.useRef(null), composedRefs = useComposedRefs(forwardedRef, ref), [pointerGraceArea, setPointerGraceArea] = React35.useState(null), { trigger, onClose } = context, content = ref.current, { onPointerInTransitChange } = providerContext, handleRemoveGraceArea = React35.useCallback(() => {
     setPointerGraceArea(null), onPointerInTransitChange(!1);
-  }, [onPointerInTransitChange]), handleCreateGraceArea = React34.useCallback(
+  }, [onPointerInTransitChange]), handleCreateGraceArea = React35.useCallback(
     (event, hoverTarget) => {
       let currentTarget = event.currentTarget, exitPoint = { x: event.clientX, y: event.clientY }, exitSide = getExitSideFromRect(exitPoint, currentTarget.getBoundingClientRect()), paddedExitPoints = getPaddedExitPoints(exitPoint, exitSide), hoverTargetPoints = getPointsFromRect(hoverTarget.getBoundingClientRect()), graceArea = getHull([...paddedExitPoints, ...hoverTargetPoints]);
       setPointerGraceArea(graceArea), onPointerInTransitChange(!0);
     },
     [onPointerInTransitChange]
   );
-  return React34.useEffect(() => () => handleRemoveGraceArea(), [handleRemoveGraceArea]), React34.useEffect(() => {
+  return React35.useEffect(() => () => handleRemoveGraceArea(), [handleRemoveGraceArea]), React35.useEffect(() => {
     if (trigger && content) {
-      let handleTriggerLeave = /* @__PURE__ */ __name24((event) => handleCreateGraceArea(event, content), "handleTriggerLeave"), handleContentLeave = /* @__PURE__ */ __name24((event) => handleCreateGraceArea(event, trigger), "handleContentLeave");
+      let handleTriggerLeave = /* @__PURE__ */ __name25((event) => handleCreateGraceArea(event, content), "handleTriggerLeave"), handleContentLeave = /* @__PURE__ */ __name25((event) => handleCreateGraceArea(event, trigger), "handleContentLeave");
       return trigger.addEventListener("pointerleave", handleTriggerLeave), content.addEventListener("pointerleave", handleContentLeave), () => {
         trigger.removeEventListener("pointerleave", handleTriggerLeave), content.removeEventListener("pointerleave", handleContentLeave);
       };
     }
-  }, [trigger, content, handleCreateGraceArea, handleRemoveGraceArea]), React34.useEffect(() => {
+  }, [trigger, content, handleCreateGraceArea, handleRemoveGraceArea]), React35.useEffect(() => {
     if (pointerGraceArea) {
-      let handleTrackPointerGrace = /* @__PURE__ */ __name24((event) => {
+      let handleTrackPointerGrace = /* @__PURE__ */ __name25((event) => {
         let target = event.target, pointerPosition = { x: event.clientX, y: event.clientY }, hasEnteredTarget = trigger?.contains(target) || content?.contains(target), isPointerOutsideGraceArea = !isPointInPolygon(pointerPosition, pointerGraceArea);
         hasEnteredTarget ? handleRemoveGraceArea() : isPointerOutsideGraceArea && (handleRemoveGraceArea(), onClose());
       }, "handleTrackPointerGrace");
       return document.addEventListener("pointermove", handleTrackPointerGrace), () => document.removeEventListener("pointermove", handleTrackPointerGrace);
     }
-  }, [trigger, content, pointerGraceArea, onClose, handleRemoveGraceArea]), /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(TooltipContentImpl, { ...props, ref: composedRefs });
-}, "TooltipContentHoverable")), Slottable = createSlottable("TooltipContent"), TooltipContentImpl = /* @__PURE__ */ React34.forwardRef(
+  }, [trigger, content, pointerGraceArea, onClose, handleRemoveGraceArea]), /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(TooltipContentImpl, { ...props, ref: composedRefs });
+}, "TooltipContentHoverable")), Slottable = createSlottable("TooltipContent"), TooltipContentImpl = /* @__PURE__ */ React35.forwardRef(
   // blank line to reduce diff noise
-  /* @__PURE__ */ __name24(function(props, forwardedRef) {
+  /* @__PURE__ */ __name25(function(props, forwardedRef) {
     let {
       __scopeTooltip,
       children,
@@ -4557,10 +4775,10 @@ var import_jsx_runtime13 = require("react/jsx-runtime"), __defProp25 = Object.de
       onEscapeKeyDown,
       onPointerDownOutside,
       ...contentProps
-    } = props, context = useTooltipContext(CONTENT_NAME3, __scopeTooltip), popperScope = usePopperScope2(__scopeTooltip), { onClose } = context;
-    React34.useEffect(() => (document.addEventListener(TOOLTIP_OPEN, onClose), () => document.removeEventListener(TOOLTIP_OPEN, onClose)), [onClose]), React34.useEffect(() => {
+    } = props, context = useTooltipContext(CONTENT_NAME4, __scopeTooltip), popperScope = usePopperScope2(__scopeTooltip), { onClose } = context;
+    React35.useEffect(() => (document.addEventListener(TOOLTIP_OPEN, onClose), () => document.removeEventListener(TOOLTIP_OPEN, onClose)), [onClose]), React35.useEffect(() => {
       if (context.trigger) {
-        let handleScroll2 = /* @__PURE__ */ __name24((event) => {
+        let handleScroll2 = /* @__PURE__ */ __name25((event) => {
           event.target instanceof Node && event.target.contains(context.trigger) && onClose();
         }, "handleScroll");
         return window.addEventListener("scroll", handleScroll2, { capture: !0 }), () => window.removeEventListener("scroll", handleScroll2, { capture: !0 });
@@ -4569,7 +4787,7 @@ var import_jsx_runtime13 = require("react/jsx-runtime"), __defProp25 = Object.de
     let { setContentId } = context;
     return useLayoutEffect2(() => (setContentId(idProp), () => {
       setContentId(void 0);
-    }), [idProp, setContentId]), /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+    }), [idProp, setContentId]), /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
       DismissableLayer,
       {
         asChild: !0,
@@ -4578,7 +4796,7 @@ var import_jsx_runtime13 = require("react/jsx-runtime"), __defProp25 = Object.de
         onPointerDownOutside,
         onFocusOutside: (event) => event.preventDefault(),
         onDismiss: onClose,
-        children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+        children: /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
           Content,
           {
             "data-state": context.stateAttribute,
@@ -4596,18 +4814,18 @@ var import_jsx_runtime13 = require("react/jsx-runtime"), __defProp25 = Object.de
               "--radix-tooltip-trigger-height": "var(--radix-popper-anchor-height)"
             },
             children: [
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Slottable, { children }),
-              ariaLabel ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Root, { id: context.contentId, role: "tooltip", children: ariaLabel }) : null
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Slottable, { children }),
+              ariaLabel ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Root, { id: context.contentId, role: "tooltip", children: ariaLabel }) : null
             ]
           }
         )
       }
     );
   }, "TooltipContentImpl")
-), TooltipArrow = /* @__PURE__ */ React34.forwardRef(
-  /* @__PURE__ */ __name24(function(props, forwardedRef) {
+), TooltipArrow = /* @__PURE__ */ React35.forwardRef(
+  /* @__PURE__ */ __name25(function(props, forwardedRef) {
     let { __scopeTooltip, ...arrowProps } = props, popperScope = usePopperScope2(__scopeTooltip);
-    return /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Arrow3, { ...popperScope, ...arrowProps, ref: forwardedRef });
+    return /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Arrow3, { ...popperScope, ...arrowProps, ref: forwardedRef });
   }, "TooltipArrow")
 );
 function getExitSideFromRect(point, rect) {
@@ -4625,7 +4843,7 @@ function getExitSideFromRect(point, rect) {
       throw new Error("unreachable");
   }
 }
-__name24(getExitSideFromRect, "getExitSideFromRect");
+__name25(getExitSideFromRect, "getExitSideFromRect");
 function getPaddedExitPoints(exitPoint, exitSide, padding = 5) {
   let paddedExitPoints = [];
   switch (exitSide) {
@@ -4656,7 +4874,7 @@ function getPaddedExitPoints(exitPoint, exitSide, padding = 5) {
   }
   return paddedExitPoints;
 }
-__name24(getPaddedExitPoints, "getPaddedExitPoints");
+__name25(getPaddedExitPoints, "getPaddedExitPoints");
 function getPointsFromRect(rect) {
   let { top, right, bottom, left } = rect;
   return [
@@ -4666,7 +4884,7 @@ function getPointsFromRect(rect) {
     { x: left, y: bottom }
   ];
 }
-__name24(getPointsFromRect, "getPointsFromRect");
+__name25(getPointsFromRect, "getPointsFromRect");
 function isPointInPolygon(point, polygon) {
   let { x, y } = point, inside = !1;
   for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
@@ -4675,12 +4893,12 @@ function isPointInPolygon(point, polygon) {
   }
   return inside;
 }
-__name24(isPointInPolygon, "isPointInPolygon");
+__name25(isPointInPolygon, "isPointInPolygon");
 function getHull(points) {
   let newPoints = points.slice();
   return newPoints.sort((a, b) => a.x < b.x ? -1 : a.x > b.x ? 1 : a.y < b.y ? -1 : a.y > b.y ? 1 : 0), getHullPresorted(newPoints);
 }
-__name24(getHull, "getHull");
+__name25(getHull, "getHull");
 function getHullPresorted(points) {
   if (points.length <= 1) return points.slice();
   let upperHull = [];
@@ -4706,7 +4924,7 @@ function getHullPresorted(points) {
   }
   return lowerHull.pop(), upperHull.length === 1 && lowerHull.length === 1 && upperHull[0].x === lowerHull[0].x && upperHull[0].y === lowerHull[0].y ? upperHull : upperHull.concat(lowerHull);
 }
-__name24(getHullPresorted, "getHullPresorted");
+__name25(getHullPresorted, "getHullPresorted");
 var Provider = TooltipProvider, Root3 = Tooltip, Trigger = TooltipTrigger, Portal3 = TooltipPortal, Content2 = TooltipContent, Arrow22 = TooltipArrow;
 
 // packages/dsh-hub/dsh/client.source.js
@@ -4760,11 +4978,38 @@ var ArrowDown01Icon = [
   ["path", { d: "M18 9.00005C18 9.00005 13.5811 15 12 15C10.4188 15 6 9 6 9", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
 ];
 
+// node_modules/@hugeicons/core-free-icons/dist/esm/Cancel01Icon.js
+var Cancel01Icon = [
+  ["path", { d: "M18 6L6.00081 17.9992M17.9992 18L6 6.00085", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
+];
+
 // node_modules/@hugeicons/core-free-icons/dist/esm/HelpCircleIcon.js
 var HelpCircleIcon = [
   ["circle", { cx: "12", cy: "12", r: "10", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
   ["path", { d: "M9.5 9.5C9.5 8.11929 10.6193 7 12 7C13.3807 7 14.5 8.11929 14.5 9.5C14.5 10.3569 14.0689 11.1131 13.4117 11.5636C12.7283 12.0319 12 12.6716 12 13.5", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }],
   ["path", { d: "M12.125 16.75H12M12.25 16.75C12.25 16.8881 12.1381 17 12 17C11.8619 17 11.75 16.8881 11.75 16.75C11.75 16.6119 11.8619 16.5 12 16.5C12.1381 16.5 12.25 16.6119 12.25 16.75Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "2" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/PackageAddIcon.js
+var PackageAddIcon = [
+  ["path", { d: "M11 22C10.1818 22 9.40019 21.6698 7.83693 21.0095C3.94564 19.3657 2 18.5438 2 17.1613C2 16.7742 2 10.0645 2 7M11 22L11 11.3548M11 22C11.7248 22 12.293 21.7409 13.5 21.2226M20 7V11", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
+  ["path", { d: "M15 17.5H22M18.5 21L18.5 14", stroke: "currentColor", strokeLinecap: "round", strokeWidth: "1.5", key: "1" }],
+  ["path", { d: "M7.32592 9.69138L4.40472 8.27785C2.80157 7.5021 2 7.11423 2 6.5C2 5.88577 2.80157 5.4979 4.40472 4.72215L7.32592 3.30862C9.12883 2.43621 10.0303 2 11 2C11.9697 2 12.8712 2.4362 14.6741 3.30862L17.5953 4.72215C19.1984 5.4979 20 5.88577 20 6.5C20 7.11423 19.1984 7.5021 17.5953 8.27785L14.6741 9.69138C12.8712 10.5638 11.9697 11 11 11C10.0303 11 9.12883 10.5638 7.32592 9.69138Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "2" }],
+  ["path", { d: "M5 12L7 13", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "3" }],
+  ["path", { d: "M16 4L6 9", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "4" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/SparklesIcon.js
+var SparklesIcon = [
+  ["path", { d: "M15 2L15.5387 4.39157C15.9957 6.42015 17.5798 8.00431 19.6084 8.46127L22 9L19.6084 9.53873C17.5798 9.99569 15.9957 11.5798 15.5387 13.6084L15 16L14.4613 13.6084C14.0043 11.5798 12.4202 9.99569 10.3916 9.53873L8 9L10.3916 8.46127C12.4201 8.00431 14.0043 6.42015 14.4613 4.39158L15 2Z", stroke: "currentColor", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
+  ["path", { d: "M7 12L7.38481 13.7083C7.71121 15.1572 8.84275 16.2888 10.2917 16.6152L12 17L10.2917 17.3848C8.84275 17.7112 7.71121 18.8427 7.38481 20.2917L7 22L6.61519 20.2917C6.28879 18.8427 5.15725 17.7112 3.70827 17.3848L2 17L3.70827 16.6152C5.15725 16.2888 6.28879 15.1573 6.61519 13.7083L7 12Z", stroke: "currentColor", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/Wrench01Icon.js
+var Wrench01Icon = [
+  ["path", { d: "M20.3584 13.3567C19.1689 14.546 16.9308 14.4998 13.4992 14.4998C11.2914 14.4998 9.50138 12.7071 9.50024 10.4993C9.50024 7.07001 9.454 4.83065 10.6435 3.64138C11.8329 2.45212 12.3583 2.50027 17.6274 2.50027C18.1366 2.49809 18.3929 3.11389 18.0329 3.47394L15.3199 6.18714C14.6313 6.87582 14.6294 7.99233 15.3181 8.68092C16.0068 9.36952 17.1234 9.36959 17.8122 8.68109L20.5259 5.96855C20.886 5.60859 21.5019 5.86483 21.4997 6.37395C21.4997 11.6422 21.5479 12.1675 20.3584 13.3567Z", stroke: "currentColor", strokeWidth: "1.5", key: "0" }],
+  ["path", { d: "M13.5 14.5L7.32842 20.6716C6.22386 21.7761 4.433 21.7761 3.32843 20.6716C2.22386 19.567 2.22386 17.7761 3.32843 16.6716L9.5 10.5", stroke: "currentColor", strokeLinecap: "round", strokeWidth: "1.5", key: "1" }],
+  ["path", { d: "M5.50896 18.5H5.5", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "2", key: "2" }]
 ];
 
 // packages/dsh-hub/dsh/lifecycle.js
@@ -4834,8 +5079,268 @@ var PreviewAudio = class {
   }
 };
 
+// packages/dsh-hub/dsh/updates-client.js
+var import_react5 = require("react");
+var ROUTE = "/dsh-plugins/hub/updates", GATE_BOOT_ID = "vora-gate-boot", GATE_OPEN_ATTRIBUTE = "data-vora-gate", STATE_POLL_MS = 60 * 1e3, TYPES = {
+  feature: { label: "\u65B0\u529F\u80FD", icon: PackageAddIcon },
+  improvement: { label: "\u4F53\u9A8C\u4F18\u5316", icon: SparklesIcon },
+  fix: { label: "\u95EE\u9898\u4FEE\u590D", icon: Wrench01Icon }
+}, UPDATES_CSS = [
+  ".dshp-log{display:flex;flex-direction:column;margin:0;padding:0;list-style:none}",
+  ".dshp-log-entry{display:flex;flex-direction:column;gap:6px;padding:14px 0}",
+  ".dshp-log-entry+.dshp-log-entry{border-top:1px solid color-mix(in srgb,var(--dshp-border) 72%,transparent)}",
+  ".dshp-log-meta{display:flex;align-items:center;gap:8px;font-size:12px;line-height:18px;color:var(--dshp-text-3)}",
+  ".dshp-log-version{font-variant-numeric:tabular-nums;color:var(--dshp-text-2);font-weight:500}",
+  ".dshp-log-type{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 8px 0 6px;border-radius:var(--dshp-radius-pill);background:var(--dshp-hover);color:var(--dshp-text-2);font-weight:500}",
+  ".dshp-log-type[data-type=feature]{background:var(--vora-accent-soft,color-mix(in srgb,var(--dshp-accent) 14%,transparent));color:var(--vora-accent-text,var(--dshp-accent))}",
+  ".dshp-log-title{margin:0;font-size:15px;font-weight:600;line-height:22px;color:var(--dshp-text);overflow-wrap:anywhere}",
+  ".dshp-log-body{display:flex;flex-direction:column;gap:4px;font-size:13px;line-height:20px;color:var(--dshp-text-2);overflow-wrap:anywhere}",
+  ".dshp-log-body p{margin:0}.dshp-log-body ul{margin:0;padding-left:18px}.dshp-log-body li+li{margin-top:2px}",
+  ".dshp-whatsnew-scrim{position:fixed;inset:0;z-index:2147482000;background:var(--vora-scrim,var(--dsw-alias-bg-mask-1,rgba(0,0,0,.4)));-webkit-backdrop-filter:var(--vora-scrim-filter,none);backdrop-filter:var(--vora-scrim-filter,none)}",
+  ".dshp-whatsnew{position:fixed;left:50%;top:50%;z-index:2147482001;box-sizing:border-box;display:flex;flex-direction:column;width:min(460px,calc(100vw - 32px));max-height:min(640px,calc(100vh - 32px));padding:20px 20px 6px;transform:translate(-50%,-50%);border:1px solid var(--vora-edge-float,var(--dsw-alias-border-l1,rgba(127,127,127,.22)));border-radius:var(--vora-radius-composer,16px);background:var(--vora-elevate,var(--dsw-alias-bg-layer-1,#fff));color:var(--dshp-text);box-shadow:var(--dshp-shadow-menu)}",
+  ".dshp-whatsnew-head{display:flex;align-items:center;justify-content:space-between;gap:12px}",
+  ".dshp-whatsnew-title{margin:0;font-size:16px;font-weight:600;line-height:24px}",
+  ".dshp-whatsnew-close{display:inline-grid;place-items:center;flex:none;width:28px;height:28px;min-height:28px;padding:0;border:0;border-radius:var(--dshp-radius-sm);background:transparent;color:var(--dshp-text-2);cursor:pointer;transition:background-color var(--dshp-motion-fast),color var(--dshp-motion-fast)}",
+  ".dshp-whatsnew-close:hover{background:var(--dshp-hover);color:var(--dshp-text)}.dshp-whatsnew-close:focus,.dshp-whatsnew-close:focus-visible{outline:none}",
+  ".dshp-whatsnew .dshp-log{overflow-y:auto;margin:4px -20px 0;padding:0 20px;scrollbar-width:none}.dshp-whatsnew .dshp-log::-webkit-scrollbar{display:none}",
+  ".dshp-whatsnew-scrim[data-state=open]{animation:dshp-fade-in 240ms var(--vora-ease-enter,cubic-bezier(.16,1,.3,1))}.dshp-whatsnew-scrim[data-state=closed]{animation:dshp-fade-out 130ms cubic-bezier(.4,0,1,1) forwards}",
+  ".dshp-whatsnew[data-state=open]{animation:dshp-dialog-in 240ms var(--vora-ease-enter,cubic-bezier(.16,1,.3,1))}.dshp-whatsnew[data-state=closed]{animation:dshp-dialog-out 130ms cubic-bezier(.4,0,1,1) forwards}",
+  "@keyframes dshp-fade-in{from{opacity:0}}@keyframes dshp-fade-out{to{opacity:0}}",
+  "@keyframes dshp-dialog-in{from{opacity:0;transform:translate(-50%,calc(-50% + 8px))}}@keyframes dshp-dialog-out{to{opacity:0;transform:translate(-50%,-50%) scale(.95)}}",
+  "@media (prefers-reduced-motion:reduce){.dshp-whatsnew[data-state=open]{animation:dshp-fade-in 150ms linear}.dshp-whatsnew[data-state=closed]{animation:dshp-fade-out 130ms linear forwards}}",
+  "[data-platform=win32] .dshp-whatsnew-scrim{-webkit-backdrop-filter:none;backdrop-filter:none}",
+  ".dshp-update{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:32px}",
+  ".dshp-update-state{display:flex;align-items:baseline;gap:8px;min-width:0;font-size:13px;color:var(--dshp-text-2)}",
+  ".dshp-update-state strong{flex:none;font-size:15px;font-weight:600;color:var(--dshp-text);font-variant-numeric:tabular-nums}",
+  ".dshp-update-state span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dshp-update-state span[data-tone=warn]{color:var(--dshp-warn)}",
+  ".dshp-update-actions{display:flex;flex:none;gap:8px}",
+  ".dshp-notice{position:fixed;right:20px;bottom:20px;z-index:2147481000;box-sizing:border-box;display:flex;flex-direction:column;gap:12px;width:min(320px,calc(100vw - 40px));padding:14px 16px;border:1px solid var(--vora-edge-float,var(--dsw-alias-border-l1,rgba(127,127,127,.22)));border-radius:var(--vora-radius-card,12px);background:var(--dshp-float-surface);-webkit-backdrop-filter:var(--dshp-float-filter);backdrop-filter:var(--dshp-float-filter);color:var(--dshp-text);box-shadow:var(--dshp-shadow-menu);transform-origin:bottom right;animation:dshp-notice-in 240ms var(--vora-ease-enter,cubic-bezier(.16,1,.3,1))}",
+  ".dshp-notice-title{margin:0;font-size:14px;font-weight:600;line-height:20px}.dshp-notice-text{margin:2px 0 0;font-size:12px;line-height:18px;color:var(--dshp-text-2)}",
+  ".dshp-notice-actions{display:flex;justify-content:flex-end;gap:8px}.dshp-whatsnew .dshp-notice-actions{padding:16px 0 14px}",
+  "@keyframes dshp-notice-in{from{opacity:0;transform:scale(.9)}}",
+  "@media (prefers-reduced-motion:reduce){.dshp-notice{animation:dshp-fade-in 150ms linear}}",
+  "[data-platform=win32] .dshp-notice{background:var(--vora-elevate,var(--dsw-alias-bg-layer-1,#fff));-webkit-backdrop-filter:none;backdrop-filter:none}"
+].join("\n");
+async function loadUpdates() {
+  let response = await fetch(ROUTE), body = await response.json();
+  if (!response.ok) throw Error(body.error || "\u8BFB\u53D6\u66F4\u65B0\u65E5\u5FD7\u5931\u8D25");
+  return body;
+}
+function markSeen(version) {
+  return fetch(ROUTE, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "seen", version }) });
+}
+function requestCheck() {
+  return fetch(ROUTE, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "check" }) }).then((response) => response.json()).then((body) => body.update);
+}
+var desktop = () => globalThis.dshDesktop, relaunch = () => desktop()?.relaunch?.(), openInstallerUpdate = () => desktop()?.updates?.open?.();
+function useUpdates() {
+  let [state, setState] = (0, import_react5.useState)({ summary: null, error: "" });
+  (0, import_react5.useEffect)(() => {
+    let live = !0, read = () => loadUpdates().then((summary) => {
+      live && setState({ summary, error: "" });
+    }, (error) => {
+      live && setState((now) => ({ ...now, error: error.message }));
+    });
+    read();
+    let timer = setInterval(read, STATE_POLL_MS);
+    return () => {
+      live = !1, clearInterval(timer);
+    };
+  }, []);
+  let check = (0, import_react5.useCallback)(() => (setState((now) => now.summary ? { ...now, summary: { ...now.summary, update: { ...now.summary.update, phase: "checking" } } } : now), requestCheck().then((update) => setState((now) => ({ ...now, summary: { ...now.summary, update } })), (error) => setState((now) => ({ ...now, error: error.message })))), []);
+  return { ...state, check };
+}
+function percent(update) {
+  return update.total > 0 ? Math.min(99, Math.floor(update.received / update.total * 100)) : 0;
+}
+function describe(update) {
+  switch (update.phase) {
+    case "checking":
+      return { text: "\u6B63\u5728\u68C0\u67E5\u66F4\u65B0\u2026" };
+    case "latest":
+      return { text: "\u5DF2\u662F\u6700\u65B0\u7248\u672C", action: "check" };
+    case "downloading":
+      return { text: "\u6B63\u5728\u4E0B\u8F7D ".concat(update.version, " \xB7 ").concat(percent(update), "%") };
+    case "ready":
+      return { text: "".concat(update.version, " \u5DF2\u4E0B\u8F7D\uFF0C\u91CD\u542F\u540E\u751F\u6548"), action: "relaunch" };
+    case "installer":
+      return { text: "".concat(update.version, " \u9700\u8981\u4E0B\u8F7D\u65B0\u7684\u5B89\u88C5\u5305"), action: "installer" };
+    case "error":
+      return { text: update.error, tone: "warn", action: "check" };
+    default:
+      return { text: "", action: "check" };
+  }
+}
+function Body({ text }) {
+  let blocks = [];
+  for (let line of text.split("\n").map((item) => item.trim()).filter(Boolean))
+    if (line.startsWith("- ")) {
+      let last = blocks.at(-1);
+      last?.list ? last.items.push(line.slice(2)) : blocks.push({ list: !0, items: [line.slice(2)] });
+    } else blocks.push({ list: !1, text: line });
+  return (0, import_react5.createElement)("div", { className: "dshp-log-body" }, blocks.map((block, index2) => block.list ? (0, import_react5.createElement)("ul", { key: index2 }, block.items.map((item, at2) => (0, import_react5.createElement)("li", { key: at2 }, item))) : (0, import_react5.createElement)("p", { key: index2 }, block.text)));
+}
+function Entry({ entry }) {
+  let type = TYPES[entry.type];
+  return (0, import_react5.createElement)(
+    "li",
+    { className: "dshp-log-entry" },
+    (0, import_react5.createElement)(
+      "div",
+      { className: "dshp-log-meta" },
+      (0, import_react5.createElement)(
+        "span",
+        { className: "dshp-log-type", "data-type": entry.type },
+        (0, import_react5.createElement)(HugeiconsIcon, { icon: type.icon, size: 14, strokeWidth: 1.5, "aria-hidden": !0 }),
+        type.label
+      ),
+      (0, import_react5.createElement)("span", { className: "dshp-log-version" }, entry.version),
+      (0, import_react5.createElement)("time", { dateTime: entry.date }, entry.date.replaceAll("-", "."))
+    ),
+    (0, import_react5.createElement)("h4", { className: "dshp-log-title" }, entry.title),
+    (0, import_react5.createElement)(Body, { text: entry.body })
+  );
+}
+function ChangelogList({ entries }) {
+  return (0, import_react5.createElement)("ul", { className: "dshp-log" }, entries.map((entry) => (0, import_react5.createElement)(Entry, { key: entry.version, entry })));
+}
+var ACTIONS = {
+  check: { label: "\u68C0\u67E5\u66F4\u65B0", variant: "ghost" },
+  relaunch: { label: "\u91CD\u542F\u751F\u6548", variant: "primary" },
+  installer: { label: "\u4E0B\u8F7D\u65B0\u5B89\u88C5\u5305", variant: "primary" }
+};
+function UpdateAction({ action, check }) {
+  let { label, variant } = ACTIONS[action], run = action === "check" ? check : action === "relaunch" ? relaunch : openInstallerUpdate;
+  return (0, import_react5.createElement)("button", { type: "button", className: "dshp-btn dshp-btn-sm dshp-btn-".concat(variant), onClick: () => {
+    run();
+  } }, label);
+}
+function UpdatesSection() {
+  let { summary, error, check } = useUpdates(), update = summary?.update, line = update && update.phase !== "off" ? describe(update) : null;
+  return (0, import_react5.createElement)(
+    "div",
+    { className: "dshp-section" },
+    (0, import_react5.createElement)("h2", { className: "dshp-heading" }, "\u66F4\u65B0"),
+    error ? (0, import_react5.createElement)("p", { className: "dshp-alert", role: "alert" }, error) : null,
+    summary ? (0, import_react5.createElement)(
+      "div",
+      { className: "dshp-update" },
+      (0, import_react5.createElement)(
+        "div",
+        { className: "dshp-update-state", "aria-live": "polite" },
+        "\u5F53\u524D\u7248\u672C",
+        (0, import_react5.createElement)("strong", null, summary.current),
+        line?.text ? (0, import_react5.createElement)("span", { "data-tone": line.tone }, line.text) : null
+      ),
+      line?.action ? (0, import_react5.createElement)("div", { className: "dshp-update-actions" }, (0, import_react5.createElement)(UpdateAction, { action: line.action, check })) : null
+    ) : null,
+    summary ? (0, import_react5.createElement)("section", { "aria-label": "\u66F4\u65B0\u65E5\u5FD7" }, (0, import_react5.createElement)("h3", { className: "dshp-layer-heading" }, "\u66F4\u65B0\u65E5\u5FD7"), (0, import_react5.createElement)(ChangelogList, { entries: summary.entries })) : null
+  );
+}
+function useGateClear() {
+  let clear = () => document.getElementById(GATE_BOOT_ID) === null && !document.documentElement.hasAttribute(GATE_OPEN_ATTRIBUTE), [isClear, setClear] = (0, import_react5.useState)(clear);
+  return (0, import_react5.useEffect)(() => {
+    let observer = new MutationObserver(() => setClear(clear()));
+    return observer.observe(document.documentElement, { attributes: !0, attributeFilter: [GATE_OPEN_ATTRIBUTE] }), observer.observe(document.body, { childList: !0 }), setClear(clear()), () => observer.disconnect();
+  }, []), isClear;
+}
+function WhatsNew() {
+  let [summary, setSummary] = (0, import_react5.useState)(null), [open, setOpen] = (0, import_react5.useState)(!0), gateClear = useGateClear();
+  if ((0, import_react5.useEffect)(() => {
+    let live = !0;
+    return loadUpdates().then((value) => {
+      live && setSummary(value);
+    }, (error) => console.error("[dsh-hub] changelog:", error)), () => {
+      live = !1;
+    };
+  }, []), !summary || summary.unseen.length === 0 || !gateClear) return null;
+  let close = (next) => {
+    next || (setOpen(!1), markSeen(summary.current).catch((error) => console.error("[dsh-hub] changelog seen:", error)));
+  };
+  return (0, import_react5.createElement)(
+    dist_exports.Root,
+    { open, onOpenChange: close },
+    (0, import_react5.createElement)(
+      dist_exports.Portal,
+      null,
+      (0, import_react5.createElement)(dist_exports.Overlay, { className: "dshp-whatsnew-scrim" }),
+      (0, import_react5.createElement)(
+        dist_exports.Content,
+        { className: "dshp-whatsnew", "aria-describedby": void 0, onPointerDownOutside: (event) => event.preventDefault(), onOpenAutoFocus: (event) => event.preventDefault() },
+        (0, import_react5.createElement)(
+          "div",
+          { className: "dshp-whatsnew-head" },
+          (0, import_react5.createElement)(dist_exports.Title, { className: "dshp-whatsnew-title" }, "Vora Agent \u66F4\u65B0\u4E86"),
+          (0, import_react5.createElement)(
+            dist_exports5.Provider,
+            { delayDuration: 150 },
+            (0, import_react5.createElement)(
+              dist_exports5.Root,
+              null,
+              (0, import_react5.createElement)(
+                dist_exports5.Trigger,
+                { asChild: !0 },
+                (0, import_react5.createElement)(
+                  dist_exports.Close,
+                  { className: "dshp-whatsnew-close", "aria-label": "\u5173\u95ED" },
+                  (0, import_react5.createElement)(HugeiconsIcon, { icon: Cancel01Icon, size: 16, strokeWidth: 1.5, "aria-hidden": !0 })
+                )
+              ),
+              (0, import_react5.createElement)(dist_exports5.Portal, null, (0, import_react5.createElement)(dist_exports5.Content, { className: "dshp-tooltip", side: "top", sideOffset: 6, style: { zIndex: 2147482002 } }, "\u5173\u95ED"))
+            )
+          )
+        ),
+        (0, import_react5.createElement)(ChangelogList, { entries: summary.unseen })
+      )
+    )
+  );
+}
+function UpdateNotice() {
+  let { summary } = useUpdates(), [dismissed, setDismissed] = (0, import_react5.useState)(null), gateClear = useGateClear(), update = summary?.update;
+  if (!gateClear || !update || update.phase !== "ready" && update.phase !== "installer") return null;
+  if (update.required) {
+    let installer = update.phase === "installer";
+    return (0, import_react5.createElement)(
+      dist_exports.Root,
+      { open: !0 },
+      (0, import_react5.createElement)(
+        dist_exports.Portal,
+        null,
+        (0, import_react5.createElement)(dist_exports.Overlay, { className: "dshp-whatsnew-scrim" }),
+        (0, import_react5.createElement)(
+          dist_exports.Content,
+          { className: "dshp-whatsnew", "aria-describedby": void 0, onEscapeKeyDown: (event) => event.preventDefault(), onPointerDownOutside: (event) => event.preventDefault() },
+          (0, import_react5.createElement)(dist_exports.Title, { className: "dshp-whatsnew-title" }, installer ? "\u9700\u8981\u66F4\u65B0 Vora Agent" : "\u91CD\u542F\u4EE5\u5B8C\u6210\u66F4\u65B0"),
+          (0, import_react5.createElement)("p", { className: "dshp-notice-text" }, installer ? "\u5F53\u524D\u7248\u672C\u5DF2\u505C\u6B62\u652F\u6301\uFF0C\u8BF7\u4E0B\u8F7D ".concat(update.version, " \u7684\u5B89\u88C5\u5305\uFF0C\u88C5\u597D\u540E\u7EE7\u7EED\u4F7F\u7528\u3002") : "".concat(update.version, " \u5DF2\u4E0B\u8F7D\u597D\uFF0C\u8FD9\u4E00\u7248\u5FC5\u987B\u91CD\u542F\u540E\u624D\u80FD\u7EE7\u7EED\u4F7F\u7528\u3002")),
+          (0, import_react5.createElement)(
+            "div",
+            { className: "dshp-notice-actions" },
+            (0, import_react5.createElement)(UpdateAction, { action: installer ? "installer" : "relaunch" })
+          )
+        )
+      )
+    );
+  }
+  return update.phase !== "ready" || dismissed === update.version ? null : (0, import_react5.createElement)(
+    "section",
+    { className: "dshp-notice", role: "status", "aria-label": "\u66F4\u65B0\u5DF2\u5C31\u7EEA" },
+    (0, import_react5.createElement)(
+      "div",
+      null,
+      (0, import_react5.createElement)("h2", { className: "dshp-notice-title" }, "Vora Agent ".concat(update.version, " \u5DF2\u5C31\u7EEA")),
+      (0, import_react5.createElement)("p", { className: "dshp-notice-text" }, "\u91CD\u542F\u540E\u751F\u6548\uFF0C\u6B63\u5728\u8FDB\u884C\u7684\u5BF9\u8BDD\u4F1A\u4FDD\u7559\u3002")
+    ),
+    (0, import_react5.createElement)(
+      "div",
+      { className: "dshp-notice-actions" },
+      (0, import_react5.createElement)("button", { type: "button", className: "dshp-btn dshp-btn-sm dshp-btn-quiet", onClick: () => setDismissed(update.version) }, "\u7A0D\u540E"),
+      (0, import_react5.createElement)(UpdateAction, { action: "relaunch" })
+    )
+  );
+}
+
 // packages/dsh-hub/dsh/client.source.js
-var h2 = react.createElement, useEffect19 = react.useEffect, useState18 = react.useState, useRef18 = react.useRef, LAYERS = [
+var h3 = react.createElement, useEffect21 = react.useEffect, useState20 = react.useState, useRef19 = react.useRef, LAYERS = [
   ["platform", "\u5E73\u53F0\u5E95\u5EA7"],
   ["foundation", "\u57FA\u7840\u5C42"],
   ["interaction", "\u4EA4\u4E92\u5C42"],
@@ -4857,6 +5362,7 @@ var h2 = react.createElement, useEffect19 = react.useEffect, useState18 = react.
   douyin: "\u6296\u97F3"
 }, NS = "dsh-plugins", zh = {
   nav: "HiEva",
+  updates: "\u66F4\u65B0",
   empty: "\u672A\u53D1\u73B0\u5DF2\u5B89\u88C5\u7684 Super DSH \u63D2\u4EF6\u3002",
   errorPrefix: "\u52A0\u8F7D\u5931\u8D25\uFF1A",
   loading: "\u52A0\u8F7D\u4E2D\u2026",
@@ -4901,6 +5407,7 @@ var h2 = react.createElement, useEffect19 = react.useEffect, useState18 = react.
   unknownField: "\u672A\u77E5\u5B57\u6BB5"
 }, en = {
   nav: "HiEva",
+  updates: "Updates",
   empty: "No Super DSH packages found.",
   errorPrefix: "Failed to load: ",
   loading: "Loading\u2026",
@@ -4944,7 +5451,7 @@ var h2 = react.createElement, useEffect19 = react.useEffect, useState18 = react.
   close: "Collapse",
   unknownField: "Unknown field"
 }, SETTINGS_CSS = [
-  ".dshp-section,.dshp-select-popover,.dshp-tooltip{--dshp-accent:var(--vora-accent,var(--dsw-alias-state-business-primary,#3b76f6));--dshp-on-accent:var(--vora-on-accent,#fff);--dshp-text:var(--vora-ink,var(--dsw-alias-label-primary));--dshp-text-2:var(--vora-muted,var(--dsw-alias-label-secondary));--dshp-text-3:var(--vora-faint,var(--dsw-alias-label-tertiary,rgba(127,127,127,.8)));--dshp-border:var(--vora-line,var(--dsw-alias-border-l1,rgba(127,127,127,.22)));--dshp-border-strong:var(--vora-line-strong,var(--dsw-alias-border-l2,rgba(127,127,127,.34)));--dshp-surface:var(--vora-surface,var(--dsw-alias-bg-layer-1,#fff));--dshp-surface-sunken:var(--vora-well,color-mix(in srgb,var(--dsw-alias-bg-layer-2,rgba(127,127,127,.06)) 55%,transparent));--dshp-hover:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.08)));--dshp-switch-off:var(--vora-line-strong,var(--dsw-alias-interactive-bg-hover-accent,rgba(127,127,127,.28)));--dshp-danger:var(--vora-error,var(--dsw-alias-state-error-primary,#d73a49));--dshp-ok:var(--vora-success,var(--dsw-alias-state-success-primary,#2a9d63));--dshp-warn:var(--vora-warning,var(--dsw-alias-state-warn-label,var(--dshp-text-2)));--dshp-primary-fill:var(--vora-primary,var(--dsw-alias-button-primary-fill,#171c26));--dshp-primary-hover:var(--vora-primary-hover,var(--dsw-alias-button-primary-hover,#39465b));--dshp-primary-pressed:var(--vora-primary-hover,var(--dsw-alias-button-primary-hover,#39465b));--dshp-on-primary:var(--vora-on-primary,var(--dsw-alias-label-primary-inverted,#fff));--dshp-tooltip-bg:var(--vora-ink,var(--dsw-alias-tooltip-bg,#2e3440));--dshp-tooltip-text:var(--vora-canvas,var(--dsw-static-neutral-bluish-00,#fff));--dshp-radius-pill:var(--vora-radius-full,9999px);--dshp-radius-action:var(--vora-radius-button,var(--dsw-radius-sm,8px));--dshp-radius-inner:var(--vora-radius-input,8px);--dshp-radius-sm:var(--vora-radius-sm,8px);--dshp-radius-card:var(--vora-radius-card,12px);--dshp-motion-instant:80ms;--dshp-motion-fast:var(--vora-duration-feedback,150ms);--dshp-motion-base:200ms;--dshp-ease-out:cubic-bezier(.16,1,.3,1);--dshp-ease-move:cubic-bezier(.4,0,.2,1);--dshp-float-surface:var(--vora-glass-panel,var(--dsw-specific-menu,var(--dsw-alias-bg-layer-1,#fff)));--dshp-float-filter:var(--vora-glass-panel-filter,var(--dsw-menu-backdrop-filter,none));--dshp-shadow-menu:var(--vora-glass-shadow,var(--dsw-elevation-panel,0 12px 32px rgba(0,0,0,.18)))}",
+  ".dshp-section,.dshp-select-popover,.dshp-tooltip,.dshp-whatsnew,.dshp-notice{--dshp-accent:var(--vora-accent,var(--dsw-alias-state-business-primary,#3b76f6));--dshp-on-accent:var(--vora-on-accent,#fff);--dshp-text:var(--vora-ink,var(--dsw-alias-label-primary));--dshp-text-2:var(--vora-muted,var(--dsw-alias-label-secondary));--dshp-text-3:var(--vora-faint,var(--dsw-alias-label-tertiary,rgba(127,127,127,.8)));--dshp-border:var(--vora-line,var(--dsw-alias-border-l1,rgba(127,127,127,.22)));--dshp-border-strong:var(--vora-line-strong,var(--dsw-alias-border-l2,rgba(127,127,127,.34)));--dshp-surface:var(--vora-surface,var(--dsw-alias-bg-layer-1,#fff));--dshp-surface-sunken:var(--vora-well,color-mix(in srgb,var(--dsw-alias-bg-layer-2,rgba(127,127,127,.06)) 55%,transparent));--dshp-hover:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.08)));--dshp-switch-off:var(--vora-line-strong,var(--dsw-alias-interactive-bg-hover-accent,rgba(127,127,127,.28)));--dshp-danger:var(--vora-error,var(--dsw-alias-state-error-primary,#d73a49));--dshp-ok:var(--vora-success,var(--dsw-alias-state-success-primary,#2a9d63));--dshp-warn:var(--vora-warning,var(--dsw-alias-state-warn-label,var(--dshp-text-2)));--dshp-primary-fill:var(--vora-primary,var(--dsw-alias-button-primary-fill,#171c26));--dshp-primary-hover:var(--vora-primary-hover,var(--dsw-alias-button-primary-hover,#39465b));--dshp-primary-pressed:var(--vora-primary-hover,var(--dsw-alias-button-primary-hover,#39465b));--dshp-on-primary:var(--vora-on-primary,var(--dsw-alias-label-primary-inverted,#fff));--dshp-tooltip-bg:var(--vora-ink,var(--dsw-alias-tooltip-bg,#2e3440));--dshp-tooltip-text:var(--vora-canvas,var(--dsw-static-neutral-bluish-00,#fff));--dshp-radius-pill:var(--vora-radius-full,9999px);--dshp-radius-action:var(--vora-radius-button,var(--dsw-radius-sm,8px));--dshp-radius-inner:var(--vora-radius-input,8px);--dshp-radius-sm:var(--vora-radius-sm,8px);--dshp-radius-card:var(--vora-radius-card,12px);--dshp-motion-instant:80ms;--dshp-motion-fast:var(--vora-duration-feedback,150ms);--dshp-motion-base:200ms;--dshp-ease-out:cubic-bezier(.16,1,.3,1);--dshp-ease-move:cubic-bezier(.4,0,.2,1);--dshp-float-surface:var(--vora-glass-panel,var(--dsw-specific-menu,var(--dsw-alias-bg-layer-1,#fff)));--dshp-float-filter:var(--vora-glass-panel-filter,var(--dsw-menu-backdrop-filter,none));--dshp-shadow-menu:var(--vora-glass-shadow,var(--dsw-elevation-panel,0 12px 32px rgba(0,0,0,.18)))}",
   ".dshp-section{max-width:720px;color:var(--dshp-text);display:flex;flex-direction:column;gap:14px}",
   ".dshp-heading{margin:0;font-size:18px;font-weight:600;line-height:1.4}",
   ".dshp-panel{min-width:0;display:flex;flex-direction:column;gap:12px}",
@@ -5049,7 +5556,7 @@ var h2 = react.createElement, useEffect19 = react.useEffect, useState18 = react.
 function ensureCss() {
   if (document.querySelector('style[data-plugin-css="' + cssTagId + '"]') === null) {
     var tag = document.createElement("style");
-    tag.dataset.plugin = "@dsh-plugins/dsh-hub", tag.dataset.pluginCss = cssTagId, tag.textContent = SETTINGS_CSS, document.head.appendChild(tag);
+    tag.dataset.plugin = "@dsh-plugins/dsh-hub", tag.dataset.pluginCss = cssTagId, tag.textContent = SETTINGS_CSS + "\n" + UPDATES_CSS, document.head.appendChild(tag);
   }
 }
 function labels() {
@@ -5153,7 +5660,7 @@ function apply(ctx) {
     ensureCss();
     function Switch(props) {
       var trackProps = { className: "dshp-switch-track" }, knobProps = { className: "dshp-switch-knob" };
-      return h2(
+      return h3(
         "button",
         {
           type: "button",
@@ -5165,8 +5672,8 @@ function apply(ctx) {
           disabled: props.disabled === !0,
           onClick: props.onToggle
         },
-        h2("span", trackProps),
-        h2("span", knobProps)
+        h3("span", trackProps),
+        h3("span", knobProps)
       );
     }
     function Select2(props) {
@@ -5177,14 +5684,14 @@ function apply(ctx) {
         var index2 = Number(nextValue.slice(7)), option = options2[index2];
         option && option.disabled !== !0 && props.onValueChange(option.value);
       }
-      return h2(
-        dist_exports2.Root,
+      return h3(
+        dist_exports3.Root,
         { value: radixValue, disabled: props.disabled === !0 || options2.length === 0, onValueChange: change },
-        h2(
+        h3(
           "span",
           { className: "dshp-select-root", "data-slot": "select" },
-          h2(
-            dist_exports2.Trigger,
+          h3(
+            dist_exports3.Trigger,
             {
               id: props.id,
               name: props.name,
@@ -5194,43 +5701,43 @@ function apply(ctx) {
               "data-slot": "select-trigger"
             },
             // Radix drops className on Value and ItemText, so the layout classes sit on a wrapping span.
-            h2("span", { className: "dshp-select-value" }, h2(dist_exports2.Value, { placeholder: props.placeholder || "\u8BF7\u9009\u62E9" })),
-            h2(dist_exports2.Icon, { asChild: !0 }, h2(HugeiconsIcon, { icon: ArrowDown01Icon, size: 14, className: "dshp-select-chevron", strokeWidth: 1.5, "aria-hidden": !0 }))
+            h3("span", { className: "dshp-select-value" }, h3(dist_exports3.Value, { placeholder: props.placeholder || "\u8BF7\u9009\u62E9" })),
+            h3(dist_exports3.Icon, { asChild: !0 }, h3(HugeiconsIcon, { icon: ArrowDown01Icon, size: 14, className: "dshp-select-chevron", strokeWidth: 1.5, "aria-hidden": !0 }))
           )
         ),
-        h2(
-          dist_exports2.Portal,
+        h3(
+          dist_exports3.Portal,
           null,
-          h2(
-            dist_exports2.Content,
+          h3(
+            dist_exports3.Content,
             { className: "dshp-select-popover", position: "popper", align: "start", sideOffset: 4, collisionPadding: 12, onEscapeKeyDown: function(event) {
               event.stopPropagation();
             } },
-            h2(dist_exports2.ScrollUpButton, { className: "dshp-select-scroll", "aria-hidden": !0 }, "\u2303"),
-            h2(
-              dist_exports2.Viewport,
+            h3(dist_exports3.ScrollUpButton, { className: "dshp-select-scroll", "aria-hidden": !0 }, "\u2303"),
+            h3(
+              dist_exports3.Viewport,
               { className: "dshp-select-viewport" },
               options2.map(function(option, index2) {
-                return h2(
-                  dist_exports2.Item,
+                return h3(
+                  dist_exports3.Item,
                   { key: "option:" + index2, value: "option:" + index2, disabled: option.disabled === !0, className: "dshp-select-option", "data-slot": "select-item" },
-                  h2("span", { className: "dshp-select-option-label" }, h2(dist_exports2.ItemText, null, option.label)),
-                  h2(dist_exports2.ItemIndicator, { className: "dshp-select-check", "aria-hidden": !0 }, "\u2713")
+                  h3("span", { className: "dshp-select-option-label" }, h3(dist_exports3.ItemText, null, option.label)),
+                  h3(dist_exports3.ItemIndicator, { className: "dshp-select-check", "aria-hidden": !0 }, "\u2713")
                 );
               })
             ),
-            h2(dist_exports2.ScrollDownButton, { className: "dshp-select-scroll", "aria-hidden": !0 }, "\u2304")
+            h3(dist_exports3.ScrollDownButton, { className: "dshp-select-scroll", "aria-hidden": !0 }, "\u2304")
           )
         )
       );
     }
     function AudioPreview(props) {
-      var playback = useState18({ phase: "idle", error: "" }), request = useState18(null), audio = useRef18(null), player = useState18(function() {
+      var playback = useState20({ phase: "idle", error: "" }), request = useState20(null), audio = useRef19(null), player = useState20(function() {
         return new PreviewAudio(playback[1], { createAudio: function() {
           return audio.current;
         } });
       })[0], payload = JSON.stringify(props.values), path = props.path;
-      useEffect19(function() {
+      useEffect21(function() {
         return player.stop(), request[0] && request[0].payload === payload && player.play(path, payload), function() {
           player.stop();
         };
@@ -5245,38 +5752,38 @@ function apply(ctx) {
           props.onValueChange(option.value), request[1]({ payload: JSON.stringify(values) });
         }
       }
-      return h2(
+      return h3(
         "div",
         { className: "dshp-audio-preview" },
-        h2("audio", { ref: audio, preload: "none" }),
-        h2(
+        h3("audio", { ref: audio, preload: "none" }),
+        h3(
           "div",
           { className: "dshp-preview-controls" },
-          h2("button", { type: "button", className: "dshp-btn dshp-btn-ghost dshp-btn-sm", onClick: function() {
+          h3("button", { type: "button", className: "dshp-btn dshp-btn-ghost dshp-btn-sm", onClick: function() {
             request[1](busy ? null : { payload });
           } }, busy ? props.t.stopPreview : props.t.preview),
-          h2("button", { type: "button", className: "dshp-btn dshp-btn-ghost dshp-btn-sm", disabled: index2 <= 0, onClick: function() {
+          h3("button", { type: "button", className: "dshp-btn dshp-btn-ghost dshp-btn-sm", disabled: index2 <= 0, onClick: function() {
             move(-1);
           } }, props.t.previousPreview),
-          h2("button", { type: "button", className: "dshp-btn dshp-btn-ghost dshp-btn-sm", disabled: index2 < 0 || index2 >= props.options.length - 1, onClick: function() {
+          h3("button", { type: "button", className: "dshp-btn dshp-btn-ghost dshp-btn-sm", disabled: index2 < 0 || index2 >= props.options.length - 1, onClick: function() {
             move(1);
           } }, props.t.nextPreview),
-          h2("span", { className: "dshp-preview-position" }, index2 + 1 + " / " + props.options.length)
+          h3("span", { className: "dshp-preview-position" }, index2 + 1 + " / " + props.options.length)
         ),
-        h2("p", { className: "dshp-note", role: "status" }, playback[0].phase === "loading" ? props.t.previewLoading : playback[0].phase === "playing" ? props.t.previewPlaying : props.t.previewHint),
-        playback[0].error ? h2("p", { className: "dshp-note", role: "alert" }, playback[0].error) : null
+        h3("p", { className: "dshp-note", role: "status" }, playback[0].phase === "loading" ? props.t.previewLoading : playback[0].phase === "playing" ? props.t.previewPlaying : props.t.previewHint),
+        playback[0].error ? h3("p", { className: "dshp-note", role: "alert" }, playback[0].error) : null
       );
     }
     function SearchableSelect(props) {
-      var search = useState18(""), query = search[0].trim().toLocaleLowerCase(), matches = props.options.filter(function(option) {
+      var search = useState20(""), query = search[0].trim().toLocaleLowerCase(), matches = props.options.filter(function(option) {
         return option.label.toLocaleLowerCase().includes(query);
       }), selected = props.options.find(function(option) {
         return option.value === props.value;
       }), options2 = selected && !matches.includes(selected) ? [selected].concat(matches) : matches;
-      return h2(
+      return h3(
         "div",
         { className: "dshp-select-search" },
-        h2("input", {
+        h3("input", {
           type: "search",
           className: "dshp-input",
           value: search[0],
@@ -5287,69 +5794,69 @@ function apply(ctx) {
             search[1](event.target.value);
           }
         }),
-        h2(Select2, Object.assign({}, props, { options: options2, onValueChange: function(value) {
+        h3(Select2, Object.assign({}, props, { options: options2, onValueChange: function(value) {
           props.onValueChange(value), search[1]("");
         } })),
-        query && matches.length === 0 ? h2("p", { className: "dshp-note", role: "status" }, props.t.noOptions) : null
+        query && matches.length === 0 ? h3("p", { className: "dshp-note", role: "status" }, props.t.noOptions) : null
       );
     }
     function phaseBadge(plugin, t2) {
-      return plugin.fiberPhase !== "failed" ? null : h2("span", { className: "dshp-badge dshp-badge-bad" }, t2.phaseFailed);
+      return plugin.fiberPhase !== "failed" ? null : h3("span", { className: "dshp-badge dshp-badge-bad" }, t2.phaseFailed);
     }
     function PanelButton(props) {
       var variant = props.variant || "ghost", rest = Object.assign({}, props);
-      return delete rest.variant, delete rest.size, h2("button", Object.assign({ type: "button" }, rest, { className: "dshp-btn dshp-btn-" + variant + (props.size === "md" ? "" : " dshp-btn-sm") }));
+      return delete rest.variant, delete rest.size, h3("button", Object.assign({ type: "button" }, rest, { className: "dshp-btn dshp-btn-" + variant + (props.size === "md" ? "" : " dshp-btn-sm") }));
     }
     function Help(props) {
-      return props.text ? h2(
-        dist_exports4.Provider,
+      return props.text ? h3(
+        dist_exports5.Provider,
         { delayDuration: 120 },
-        h2(
-          dist_exports4.Root,
+        h3(
+          dist_exports5.Root,
           null,
-          h2(
-            dist_exports4.Trigger,
+          h3(
+            dist_exports5.Trigger,
             { asChild: !0 },
-            h2(
+            h3(
               "button",
               { type: "button", className: "dshp-help", "aria-label": (props.label ? props.label + " \xB7 " : "") + "\u8BF4\u660E", onClick: function(event) {
                 event.preventDefault();
               } },
-              h2(HugeiconsIcon, { icon: HelpCircleIcon, size: 14, strokeWidth: 1.5, "aria-hidden": !0 })
+              h3(HugeiconsIcon, { icon: HelpCircleIcon, size: 14, strokeWidth: 1.5, "aria-hidden": !0 })
             )
           ),
-          h2(
-            dist_exports4.Portal,
+          h3(
+            dist_exports5.Portal,
             null,
-            h2(dist_exports4.Content, { className: "dshp-tooltip", side: "top", align: "start", sideOffset: 6, collisionPadding: 12 }, props.text)
+            h3(dist_exports5.Content, { className: "dshp-tooltip", side: "top", align: "start", sideOffset: 6, collisionPadding: 12 }, props.text)
           )
         )
       ) : null;
     }
     function Label(props) {
-      return h2("div", { className: "dshp-field-label" }, h2("span", null, props.label), h2(Help, { text: props.help, label: props.label }));
+      return h3("div", { className: "dshp-field-label" }, h3("span", null, props.label), h3(Help, { text: props.help, label: props.label }));
     }
     function PanelRow(props) {
-      return h2(
+      return h3(
         "div",
         { className: "dshp-field", "data-inline": "true" },
-        h2(Label, { label: props.label, help: props.help }),
-        h2(
+        h3(Label, { label: props.label, help: props.help }),
+        h3(
           "div",
           { className: "dshp-row-value" },
-          props.value !== void 0 && props.value !== null ? h2("span", { className: "dshp-row-text", "data-tone": props.tone }, props.value) : null,
+          props.value !== void 0 && props.value !== null ? h3("span", { className: "dshp-row-text", "data-tone": props.tone }, props.value) : null,
           props.children
         )
       );
     }
     function PanelSection(props) {
-      return h2(
+      return h3(
         "section",
         { className: "dshp-panel-section", "aria-label": props.title },
-        props.title ? h2(
+        props.title ? h3(
           "div",
           { className: "dshp-panel-section-head" },
-          h2("h4", { className: "dshp-panel-section-title" }, props.title, h2(Help, { text: props.help, label: props.title })),
+          h3("h4", { className: "dshp-panel-section-title" }, props.title, h3(Help, { text: props.help, label: props.title })),
           props.actions || null
         ) : null,
         props.children
@@ -5357,13 +5864,13 @@ function apply(ctx) {
     }
     function Range(props) {
       var unit = props.unit ? " " + props.unit : "";
-      return h2(
+      return h3(
         "div",
         { className: "dshp-range" },
-        h2("input", { type: "range", "aria-label": props.label, "aria-valuetext": props.value + unit, min: props.min, max: props.max, step: props.step, value: props.value, disabled: props.disabled === !0, onChange: function(event) {
+        h3("input", { type: "range", "aria-label": props.label, "aria-valuetext": props.value + unit, min: props.min, max: props.max, step: props.step, value: props.value, disabled: props.disabled === !0, onChange: function(event) {
           props.onChange(Number(event.target.value));
         } }),
-        h2("output", { "aria-hidden": !0 }, props.value + unit)
+        h3("output", { "aria-hidden": !0 }, props.value + unit)
       );
     }
     var PANEL_UI = { Button: PanelButton, Section: PanelSection, Row: PanelRow, Help, Range };
@@ -5375,15 +5882,15 @@ function apply(ctx) {
       if (field.type === "select") {
         var options2 = (field.options || []).map(function(option) {
           return { value: option.value, label: option.label || option.value };
-        }), select = h2(field.searchable === !0 ? SearchableSelect : Select2, { value, options: options2, ariaLabel: labelText, t: props.t, onValueChange: change });
+        }), select = h3(field.searchable === !0 ? SearchableSelect : Select2, { value, options: options2, ariaLabel: labelText, t: props.t, onValueChange: change });
         if (!field.preview) return select;
         var previewValues = Object.fromEntries(field.preview.fields.map(function(name) {
           return [name, props.draft[name]];
         }));
-        return h2("div", null, select, h2(AudioPreview, { path: field.preview.path, values: previewValues, options: options2, value, fieldKey: field.key, t: props.t, onValueChange: change }));
+        return h3("div", null, select, h3(AudioPreview, { path: field.preview.path, values: previewValues, options: options2, value, fieldKey: field.key, t: props.t, onValueChange: change }));
       }
       if (field.type === "textarea")
-        return h2("textarea", {
+        return h3("textarea", {
           className: "dshp-textarea",
           "aria-label": labelText,
           value,
@@ -5397,7 +5904,7 @@ function apply(ctx) {
           }
         });
       if (field.type === "secret")
-        return h2("input", Object.assign({}, secretFieldProps(), {
+        return h3("input", Object.assign({}, secretFieldProps(), {
           className: "dshp-input",
           "aria-label": labelText,
           value,
@@ -5408,13 +5915,13 @@ function apply(ctx) {
             change(event.target.value);
           }
         }));
-      if (field.type === "boolean") return h2(Switch, { label: labelText, checked: value === !0, onToggle: function() {
+      if (field.type === "boolean") return h3(Switch, { label: labelText, checked: value === !0, onToggle: function() {
         change(value !== !0);
       } });
       var unit = field.unit ? " " + field.unit : "";
-      return field.type === "number" && field.control === "range" ? h2(Range, { label: labelText, unit: field.unit, min: field.min, max: field.max, step: field.step, value, onChange: function(next) {
+      return field.type === "number" && field.control === "range" ? h3(Range, { label: labelText, unit: field.unit, min: field.min, max: field.max, step: field.step, value, onChange: function(next) {
         field.zeroOrMin && next > 0 && next < field.zeroOrMin && (next = next > value ? field.zeroOrMin : 0), change(next);
-      } }) : h2("input", {
+      } }) : h3("input", {
         className: "dshp-input",
         "aria-label": labelText,
         "aria-invalid": invalid,
@@ -5434,7 +5941,7 @@ function apply(ctx) {
       });
     }
     function PluginCard(props) {
-      var plugin = props.plugin, t2 = props.t, busy = props.busy === !0, openState = useState18(!1), editsState = useState18({}), typingState = useState18({}), statusState = useState18({ phase: "idle", message: "", key: "" }), confirmState = useState18(!1), waitTick = useState18(0), running = useRef18(null), waiters = useRef18([]), latest = useRef18(null), status = statusState[0], edits = editsState[0], typing = typingState[0], schema = plugin.schema || {}, fields = schema.fields || [], draft = Object.assign(seedDraft(plugin), edits), visible = fields.filter(function(field) {
+      var plugin = props.plugin, t2 = props.t, busy = props.busy === !0, openState = useState20(!1), editsState = useState20({}), typingState = useState20({}), statusState = useState20({ phase: "idle", message: "", key: "" }), confirmState = useState20(!1), waitTick = useState20(0), running = useRef19(null), waiters = useRef19([]), latest = useRef19(null), status = statusState[0], edits = editsState[0], typing = typingState[0], schema = plugin.schema || {}, fields = schema.fields || [], draft = Object.assign(seedDraft(plugin), edits), visible = fields.filter(function(field) {
         return isFieldVisible(schema, field, draft);
       }), configurable = plugin.enabled && (visible.length > 0 || plugin.panel !== null && plugin.panel !== void 0), open = configurable && openState[0], dirty = visible.some(function(field) {
         return isFieldEdited(plugin, field, draft);
@@ -5451,7 +5958,7 @@ function apply(ctx) {
       }), typingKey = JSON.stringify(typing);
       latest.current = { plugin, flush: plugin.contextError ? {} : configPatch(plugin, visible.filter(function(field) {
         return !errors[field.key];
-      }), draft) }, useEffect19(function() {
+      }), draft) }, useEffect21(function() {
         if (status.phase === "saved") {
           var timer = setTimeout(function() {
             statusState[1]({ phase: "idle", message: "", key: "" });
@@ -5460,7 +5967,7 @@ function apply(ctx) {
             clearTimeout(timer);
           };
         }
-      }, [status]), useEffect19(function() {
+      }, [status]), useEffect21(function() {
         var keys = Object.keys(typing).filter(function(key) {
           return !fields.some(function(field) {
             return field.key === key && field.type === "secret";
@@ -5474,7 +5981,7 @@ function apply(ctx) {
             clearTimeout(timer);
           };
         }
-      }, [JSON.stringify(edits), typingKey]), useEffect19(function() {
+      }, [JSON.stringify(edits), typingKey]), useEffect21(function() {
         if (confirmState[0]) {
           var timer = setTimeout(function() {
             confirmState[1](!1);
@@ -5483,7 +5990,7 @@ function apply(ctx) {
             clearTimeout(timer);
           };
         }
-      }, [confirmState[0]]), useEffect19(function() {
+      }, [confirmState[0]]), useEffect21(function() {
         if (!running.current) {
           if (patchKey && !(status.phase === "error" && status.key === patchKey)) {
             commit();
@@ -5498,7 +6005,7 @@ function apply(ctx) {
             });
           }
         }
-      }, [patchKey, status, typingKey, waitTick[0]]), useEffect19(function() {
+      }, [patchKey, status, typingKey, waitTick[0]]), useEffect21(function() {
         return function() {
           var last = latest.current;
           Object.keys(last.flush).length && props.onSave(last.plugin.id, last.flush).catch(function(error) {
@@ -5570,19 +6077,19 @@ function apply(ctx) {
         }), typingState[1]({});
       }
       function fieldRow(field) {
-        var key = field.key, labelText = field.label || t2.field, isInline = field.type === "boolean" || field.type === "number" || field.type === "text" || field.type === "secret" || field.type === "select" && !field.searchable && !field.preview, typed = field.type === "textarea" || field.type === "secret" || field.type === "text" || field.type === "number" && field.control !== "range", labelNode = h2(Label, { label: labelText, help: field.description });
-        return field.contextRule && (labelNode = h2(
+        var key = field.key, labelText = field.label || t2.field, isInline = field.type === "boolean" || field.type === "number" || field.type === "text" || field.type === "secret" || field.type === "select" && !field.searchable && !field.preview, typed = field.type === "textarea" || field.type === "secret" || field.type === "text" || field.type === "number" && field.control !== "range", labelNode = h3(Label, { label: labelText, help: field.description });
+        return field.contextRule && (labelNode = h3(
           "div",
           { className: "dshp-field-head" },
           labelNode,
-          h2(PanelButton, { variant: "quiet", size: "sm", disabled: sameValue(draft[key], defaultFieldValue(field)), onClick: function() {
+          h3(PanelButton, { variant: "quiet", size: "sm", disabled: sameValue(draft[key], defaultFieldValue(field)), onClick: function() {
             setField(key, defaultFieldValue(field));
           } }, t2.restoreFieldDefault)
-        )), h2(
+        )), h3(
           "div",
           { key, className: "dshp-field", "data-inline": isInline ? "true" : void 0 },
           labelNode,
-          h2(FieldControl, {
+          h3(FieldControl, {
             field,
             value: draft[key],
             draft,
@@ -5597,7 +6104,7 @@ function apply(ctx) {
               settle([key]);
             }
           }),
-          errors[key] ? h2("div", { className: "dshp-field-error", role: "alert" }, errors[key]) : null
+          errors[key] ? h3("div", { className: "dshp-field-error", role: "alert" }, errors[key]) : null
         );
       }
       var body = null;
@@ -5607,18 +6114,18 @@ function apply(ctx) {
         }), groups = [];
         rows.forEach(function(field) {
           field.group && !groups.includes(field.group) && groups.push(field.group);
-        }), panelGroup && !groups.includes(panelGroup) && groups.push(panelGroup), body = h2(
+        }), panelGroup && !groups.includes(panelGroup) && groups.push(panelGroup), body = h3(
           "div",
           { className: "dshp-card-body" },
-          plugin.contextError ? h2("p", { className: "dshp-alert", role: "alert" }, plugin.contextError) : null,
+          plugin.contextError ? h3("p", { className: "dshp-alert", role: "alert" }, plugin.contextError) : null,
           rows.filter(function(field) {
             return !field.group;
           }).map(fieldRow),
           groups.map(function(group) {
-            return h2(
+            return h3(
               "details",
               { key: group, className: "dshp-config-group" },
-              h2("summary", null, group),
+              h3("summary", null, group),
               rows.filter(function(field) {
                 return field.group === group;
               }).map(fieldRow),
@@ -5626,12 +6133,12 @@ function apply(ctx) {
             );
           }),
           panelGroup ? null : panel,
-          plugin.contextRpc ? h2(ContextPanel, { plugin, Select: Select2, rpc: props.rpc }) : null
+          plugin.contextRpc ? h3(ContextPanel, { plugin, Select: Select2, rpc: props.rpc }) : null
         );
       }
       var displayName = PLUGIN_TITLES[plugin.id] || plugin.name, toggleOpen = function() {
         openState[1](!open);
-      }, hasForm = configurable && visible.length > 0, unsaved = dirty && !saving && (invalid || held || status.phase === "error"), lead = h2(
+      }, hasForm = configurable && visible.length > 0, unsaved = dirty && !saving && (invalid || held || status.phase === "error"), lead = h3(
         "div",
         {
           className: "dshp-card-lead",
@@ -5640,24 +6147,24 @@ function apply(ctx) {
             event.target.closest("button") || toggleOpen();
           } : void 0
         },
-        h2(
+        h3(
           "div",
           { className: "dshp-row-main" },
-          h2("span", { className: "dshp-row-name" }, displayName),
+          h3("span", { className: "dshp-row-name" }, displayName),
           phaseBadge(plugin, t2),
-          unsaved ? h2("span", { className: "dshp-unsaved" }, t2.unsaved) : null,
-          h2("span", { className: "dshp-card-status", role: "status" }, saving ? t2.saving : status.phase === "saved" ? t2.saved : "")
+          unsaved ? h3("span", { className: "dshp-unsaved" }, t2.unsaved) : null,
+          h3("span", { className: "dshp-card-status", role: "status" }, saving ? t2.saving : status.phase === "saved" ? t2.saved : "")
         )
-      ), trail = h2(
+      ), trail = h3(
         "div",
         { className: "dshp-card-trail" },
-        hasForm && open ? h2(PanelButton, { variant: confirmState[0] ? "primary" : "ghost", disabled: atDefaults && !confirmState[0], onClick: restoreDefaults }, confirmState[0] ? t2.confirmRestoreDefaults : t2.restoreDefaults) : null,
-        configurable ? h2(
+        hasForm && open ? h3(PanelButton, { variant: confirmState[0] ? "primary" : "ghost", disabled: atDefaults && !confirmState[0], onClick: restoreDefaults }, confirmState[0] ? t2.confirmRestoreDefaults : t2.restoreDefaults) : null,
+        configurable ? h3(
           "button",
           { type: "button", "aria-expanded": open, "aria-label": displayName + "\uFF1A" + (open ? t2.close : t2.open), className: "dshp-card-toggle", onClick: toggleOpen },
-          h2(HugeiconsIcon, { icon: ArrowDown01Icon, size: 16, className: "dshp-chevron", strokeWidth: 1.5, "aria-hidden": !0 })
-        ) : h2("span", { className: "dshp-card-toggle", "aria-hidden": !0 }),
-        h2(Switch, {
+          h3(HugeiconsIcon, { icon: ArrowDown01Icon, size: 16, className: "dshp-chevron", strokeWidth: 1.5, "aria-hidden": !0 })
+        ) : h3("span", { className: "dshp-card-toggle", "aria-hidden": !0 }),
+        h3(Switch, {
           checked: plugin.enabled,
           disabled: busy,
           label: displayName + "\uFF1A" + (plugin.enabled ? t2.toggleDisable : t2.toggleEnable),
@@ -5669,22 +6176,22 @@ function apply(ctx) {
           }
         })
       );
-      return h2(
+      return h3(
         "div",
         { id: "dshp-plugin-" + plugin.id, className: "dshp-card", "data-open": open },
-        h2("div", { className: "dshp-card-header" }, lead, trail),
-        status.phase === "error" ? h2(
+        h3("div", { className: "dshp-card-header" }, lead, trail),
+        status.phase === "error" ? h3(
           "div",
           { className: "dshp-alert dshp-card-alert", role: "alert" },
-          h2("span", null, status.message),
-          status.key ? h2(PanelButton, { variant: "ghost", onClick: retry }, t2.retry) : null
+          h3("span", null, status.message),
+          status.key ? h3(PanelButton, { variant: "ghost", onClick: retry }, t2.retry) : null
         ) : null,
         body
       );
     }
     function Section(props) {
-      var summaryState = useState18(null), errorState = useState18(""), loadErrorState = useState18(""), busyState = useState18(!1), summary = summaryState[0], error = errorState[0] || loadErrorState[0], busy = busyState[0], requests = react.useRef({ generation: 0, busy: !1 });
-      useEffect19(function() {
+      var summaryState = useState20(null), errorState = useState20(""), loadErrorState = useState20(""), busyState = useState20(!1), summary = summaryState[0], error = errorState[0] || loadErrorState[0], busy = busyState[0], requests = react.useRef({ generation: 0, busy: !1 });
+      useEffect21(function() {
         var alive = !0, loading = !1;
         function reconcile() {
           if (!(loading || requests.current.busy || document.visibilityState === "hidden")) {
@@ -5747,24 +6254,24 @@ function apply(ctx) {
         if (!result.ok) throw Error(result.error?.message || "\u4E0A\u4E0B\u6587\u8BFB\u53D6\u5931\u8D25");
         return result.value;
       }, listBody = null;
-      return summary === null ? listBody = h2("p", { className: "dshp-note" }, t("loading")) : plugins.length === 0 ? listBody = h2("p", { className: "dshp-empty" }, t("empty")) : listBody = LAYERS.map(function([id, label]) {
+      return summary === null ? listBody = h3("p", { className: "dshp-note" }, t("loading")) : plugins.length === 0 ? listBody = h3("p", { className: "dshp-empty" }, t("empty")) : listBody = LAYERS.map(function([id, label]) {
         var rows = plugins.filter(function(plugin) {
           return (plugin.layer || "other") === id;
         });
-        return rows.length ? h2(
+        return rows.length ? h3(
           "section",
           { key: id, className: "dshp-layer", "aria-label": label },
-          h2("h3", { className: "dshp-layer-heading" }, label),
+          h3("h3", { className: "dshp-layer-heading" }, label),
           rows.map(function(plugin) {
-            return h2(PluginCard, { key: plugin.id, plugin, t: labels(), busy, onToggle: toggle, onSave: save, renderSlot: props.renderSlot, rpc });
+            return h3(PluginCard, { key: plugin.id, plugin, t: labels(), busy, onToggle: toggle, onSave: save, renderSlot: props.renderSlot, rpc });
           })
         ) : null;
-      }), h2(
+      }), h3(
         "div",
         { className: "dshp-section" },
-        h2("h2", { className: "dshp-heading" }, t("nav")),
-        error !== "" ? h2("p", { className: "dshp-alert", role: "alert" }, error) : null,
-        h2("div", { className: "dshp-panel" }, listBody)
+        h3("h2", { className: "dshp-heading" }, t("nav")),
+        error !== "" ? h3("p", { className: "dshp-alert", role: "alert" }, error) : null,
+        h3("div", { className: "dshp-panel" }, listBody)
       );
     }
     scope.slots.inject("settings.section", function* () {
@@ -5772,6 +6279,10 @@ function apply(ctx) {
         { name: "settings.section", id: "dsh-plugins", order: 20, label: () => t("nav"), locale: NS, children: { "dsh-plugins.panel": { kind: "keyed", scope: "root" } } },
         Section
       );
+    }), scope.slots.inject("settings.section", function* () {
+      yield scope.slots.register({ name: "settings.section", id: "vora-updates", order: 30, label: () => t("updates"), locale: NS }, UpdatesSection);
+    }), scope.slots.inject("shell.overlay", function* () {
+      yield scope.slots.register({ name: "shell.overlay", id: "dsh-hub-whatsnew", order: 100, label: t("updates") }, WhatsNew), yield scope.slots.register({ name: "shell.overlay", id: "dsh-hub-update-notice", order: 101, label: t("updates") }, UpdateNotice);
     });
   });
 }

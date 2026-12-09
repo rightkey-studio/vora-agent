@@ -43,6 +43,7 @@ export const DESKTOP_IPC = {
   windowFullscreen: 'dsh-desktop:window-fullscreen',
   windowsAppearance: 'dsh-desktop:windows-appearance',
   windowsMenu: 'dsh-desktop:windows-menu',
+  relaunch: 'dsh-desktop:relaunch', // VORA-PATCH(plugin-updates)
 } as const
 
 /** Desktop release update state rendered by desktop-owned UI. */
@@ -107,6 +108,8 @@ export interface DshDesktopProductApi {
     open(): Promise<void>
     subscribe(listener: (state: DesktopUpdatePresentation) => void): () => void
   }
+  /** VORA-PATCH(plugin-updates): restart the app and its Host, so a staged plugin update takes effect. */
+  relaunch(): Promise<void>
 }
 
 /** Scheme of Desktop-owned application documents. */

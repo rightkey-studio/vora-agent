@@ -4,12 +4,15 @@
  *
  * Usage: node vora/scripts/publish-release.mjs [--repo owner/name] [--dry-run]
  *
- * 1. Creates release v<version> (pre-release) with every installer, update archive and blockmap.
- *    The notes are GitHub's PR-based notes since the previous tag, headed by the upstream base.
+ * 1. Creates release v<version> (pre-release) with every installer, update archive and blockmap, and the
+ *    plugin tarballs. The notes start with the version's changelog entry.
  * 2. Rewrites the channel files so each entry points at that release's assets by absolute URL,
  *    merges the two macOS architectures into one nightly-mac.yml (electron-updater picks the
  *    file whose name matches the running architecture), and uploads them to the rolling
  *    `update-feed` release that PRODUCT_UPDATE_FEED_URL names.
+ * 3. Writes plugins.json, the plugin set's feed (vora/docs/dsh-plugin/updates.md), to the same release.
+ * A plugins-only release (release.json `shell` older than `version`) publishes the tarballs and plugins.json
+ * alone; the installer channel files keep naming the installer it runs on.
  * Resumable: the release is created as a draft, every file is uploaded on its own with retries
  * (large uploads to GitHub can be reset mid-way), and only then is the draft published. Rerun the
  * script after a failure: it reuses the draft, skips files already uploaded at their full size and
@@ -24,6 +27,8 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { PRODUCT_UPDATE_FEED_URL } from '../../apps/desktop/src/product-brand.ts'
 import { PRODUCT_UPSTREAM, PRODUCT_VERSION } from '../../apps/desktop/scripts/product-release.mjs'
+import { releaseNotes } from './changelog.mjs'
+import { PLUGIN_ARTIFACTS, pluginFeed, productRelease } from './plugin-release.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const yaml = createRequire(join(ROOT, 'apps', 'desktop', 'package.json'))('js-yaml')
@@ -37,9 +42,13 @@ const tag = `v${PRODUCT_VERSION}`
 const gh = (...args) => execFileSync('gh', args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] })
 const assetUrl = (file) => `https://github.com/${repo}/releases/download/${tag}/${encodeURIComponent(file)}`
 
-const targets = existsSync(ARTIFACTS) ? readdirSync(ARTIFACTS, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name) : []
-if (targets.length === 0) throw new Error(`publish: ${ARTIFACTS} holds no packaged targets`)
-const assets = []
+const release = productRelease()
+if (!existsSync(PLUGIN_ARTIFACTS)) throw new Error(`publish: ${PLUGIN_ARTIFACTS} is missing; run package.mjs first`)
+// A plugins-only release leaves the installers of older versions where they are, unpublished.
+const targets = release.kind === 'plugins' ? [] : readdirSync(ARTIFACTS, { withFileTypes: true })
+  .filter(entry => entry.isDirectory() && entry.name !== 'plugins').map(entry => entry.name)
+if (release.kind === 'installer' && targets.length === 0) throw new Error(`publish: ${ARTIFACTS} holds no packaged installer targets`)
+const assets = readdirSync(PLUGIN_ARTIFACTS).map(file => join(PLUGIN_ARTIFACTS, file))
 const feeds = new Map()
 for (const target of targets) {
   for (const file of readdirSync(join(ARTIFACTS, target))) {
@@ -54,7 +63,7 @@ for (const target of targets) {
       : { ...merged, files: [...merged.files, ...files] })
   }
 }
-if (feeds.size === 0) throw new Error('publish: no update channel files were packaged')
+if (release.kind === 'installer' && feeds.size === 0) throw new Error('publish: no update channel files were packaged')
 
 const feedDirectory = join(ROOT, 'vora', '.build', 'feed')
 mkdirSync(feedDirectory, { recursive: true })
@@ -63,18 +72,24 @@ const feedFiles = [...feeds].map(([file, info]) => {
   writeFileSync(path, yaml.dump(info, { lineWidth: -1, noRefs: true }))
   return path
 })
+const pluginFeedPath = join(feedDirectory, 'plugins.json')
+writeFileSync(pluginFeedPath, JSON.stringify(pluginFeed(PLUGIN_ARTIFACTS, assetUrl), null, 2) + '\n')
+feedFiles.push(pluginFeedPath)
 
 const previous = gh('release', 'list', '--repo', repo, '--limit', '100', '--exclude-drafts', '--json', 'tagName', '--jq', '.[].tagName')
   .split('\n').filter(name => /^v\d/u.test(name) && name !== tag)[0]
 const generated = values['dry-run'] ? '' : JSON.parse(gh('api', `repos/${repo}/releases/generate-notes`, '-f', `tag_name=${tag}`,
   ...(previous === undefined ? [] : ['-f', `previous_tag_name=${previous}`]))).body
-const notes = `基于 DeepSeek Harness ${PRODUCT_UPSTREAM.tag}（commit ${PRODUCT_UPSTREAM.commit.slice(0, 7)}）。\n\n`
-  + '安装包未签名：macOS 首次打开需在「系统设置 → 隐私与安全性」中允许；Windows 会出现 SmartScreen 提示。\n\n'
+const notes = `${releaseNotes()}\n`
+  + (release.kind === 'plugins'
+    ? `插件更新：已安装 ${release.shell} 及以后版本的 Vora Agent 会自动下载，重启后生效；这一版没有新的安装包。\n\n`
+    : `基于 DeepSeek Harness ${PRODUCT_UPSTREAM.tag}（commit ${PRODUCT_UPSTREAM.commit.slice(0, 7)}）。\n\n`
+      + '安装包未签名：macOS 首次打开需在「系统设置 → 隐私与安全性」中允许；Windows 会出现 SmartScreen 提示。\n\n')
   + generated
 const notesPath = join(feedDirectory, 'notes.md')
 writeFileSync(notesPath, notes)
 
-console.log(`publish: ${tag} to ${repo}\n  assets: ${assets.length}\n  feed: ${feedFiles.map(file => file.split('/').pop()).join(', ')}`)
+console.log(`publish: ${tag} (${release.kind}) to ${repo}\n  assets: ${assets.length}\n  feed: ${feedFiles.map(file => file.split('/').pop()).join(', ')}`)
 if (values['dry-run']) process.exit(0)
 
 const listReleases = () => JSON.parse(gh('api', `repos/${repo}/releases?per_page=100`))
