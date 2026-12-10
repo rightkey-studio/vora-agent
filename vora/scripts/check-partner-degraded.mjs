@@ -49,7 +49,7 @@ async function host() {
     const partners = () => ctx.get('assistantPartners')
     assert.equal(partners().dsh, null, 'no DSH engine without sessionProjections')
     const eva = registry.getDefault()
-    assert.equal(eva?.name, 'Eva', 'the store opens and gets its default partner')
+    assert.equal(eva?.name, 'Vora', 'the store opens and gets its default partner')
     const partner = registry.create({ name: 'hx-test-降级' })
     registry.appendMessage(partner.canonicalSessionId ?? registry.restoreCanonical(partner.id).session.id, { role: 'user', content: { text: 'hx-降级前的一句' }, source: 'user' })
     const sessionId = registry.get(partner.id).canonicalSessionId
@@ -62,18 +62,18 @@ async function host() {
     const rpc = createPartnerRpc({ registry, conductor, feed, settings })
     const list = await rpc('partners/list', {})
     assert.ok(list.partners.some(row => row.id === partner.id && row.engine.available === false && row.engine.message === status.message))
-    const chat = await rpc('partners/chat', { partnerId: partner.id })
+    const chat = await rpc('partners/chat', { chatId: partner.id })
     assert.deepEqual(chat.messages.map(row => row.content.text), ['hx-降级前的一句'])
     assert.equal(chat.partner.engine.available, false)
-    await assert.rejects(rpc('partners/send', { partnerId: partner.id, clientId: 'hx-off', text: '现在发' }), error => error.code === 'engine-unavailable' && error.message === status.message)
+    await assert.rejects(rpc('partners/send', { chatId: partner.id, clientId: 'hx-off', text: '现在发' }), error => error.code === 'engine-unavailable' && error.message === status.message)
     assert.deepEqual(registry.queue(sessionId).inputs, [], 'a refused input is not queued')
-    await assert.rejects(rpc('partners/queue/resume', { partnerId: partner.id }), error => error.code === 'engine-unavailable')
+    await assert.rejects(rpc('partners/queue/resume', { chatId: partner.id }), error => error.code === 'engine-unavailable')
 
-    // Other plugins see Eva's engine as unavailable; her model route needs no engine.
+    // Other plugins see Vora's engine as unavailable; her model route needs no engine.
     const main = ctx.get('assistantMain')
     await assert.rejects(main.resolveExisting(), error => error.code === 'engine-unavailable' && /sessionProjections/.test(error.message))
     const withdraw = main.provideCapabilities('hx-产品', { tools: [] })
-    assert.equal(typeof withdraw, 'function', 'products still give Eva their capabilities while her engine is off')
+    assert.equal(typeof withdraw, 'function', 'products still give Vora their capabilities while her engine is off')
     withdraw()
     assert.deepEqual(main.modelRoute(), { provider: 'hx-stub', model: 'hx-stub-model' })
 

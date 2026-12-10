@@ -154,7 +154,7 @@ try {
   health = new HealthDomain(store)
   assert.equal(health.getDay('2026-09-24').meals.intakes.length, 1, 'reopening keeps one corrected intake')
   assert.equal(health.getDay('2026-09-24').body.measurements.length, 2)
-  // The Assistant runs the tools only in Eva's running turn and says what its inputs grant (check-partner-main.mjs).
+  // The Assistant runs the tools only in Vora's running turn and says what its inputs grant (check-partner-main.mjs).
   const relayed = { id: 'turn-relay', inputs: [{ text: '记一下体重 80', grants: { userTask: false, todo: false } }] }
   const definitions = createAssistantTools(health)
   for (const definition of definitions) {

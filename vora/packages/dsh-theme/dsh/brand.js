@@ -52,9 +52,10 @@ export const BRAND_CSS = [
   ':root body :has(> [data-sidebar-scrollport]){margin-top:0}',
   ':root body [data-sidebar-scrollport]{grid-template-rows:4px 0 0 max-content}',
   // The official headline centres the fish above a title group; the hero replaces both. The composer card is 16px
-  // wider than the stack the headline spans (8px each side), so the hero steps 8px out to start on the card's edge.
-  `:root body ${heroHeadline}{justify-content:flex-start;margin-inline-start:-8px}`,
-  `:root body ${heroHeadline} > :not(:has(> [data-slot="conversation.hero.brand.mark"])){display:none}`,
+  // wider than the stack the headline spans (8px each side), so the row steps 8px out on both sides to span the card.
+  // What another plugin adds to the row marks itself [data-vora-hero-side] and stays (dsh-assistant's Vora/Codex choice).
+  `:root body ${heroHeadline}{justify-content:flex-start;margin-inline:-8px}`,
+  `:root body ${heroHeadline} > :not(:has(> [data-slot="conversation.hero.brand.mark"]),[data-vora-hero-side]){display:none}`,
   '[data-vora-hero]{display:flex;align-items:center;gap:12px}',
   '[data-vora-hero-avatar]{flex:none;display:block;width:42px;height:42px;border-radius:50%;corner-shape:round;object-fit:cover;box-shadow:0 0 0 1px var(--vora-edge-float);user-select:none}',
   '[data-vora-hero-wordmark]{position:relative;display:block;color:var(--vora-ink)}',

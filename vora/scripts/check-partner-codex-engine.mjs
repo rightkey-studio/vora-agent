@@ -104,7 +104,7 @@ try {
   assert.match(firstTurn.params.input[0].text, /^<current-time time-zone="Asia\/Shanghai">.+<\/current-time>$/, 'the turn carries the clock in the input zone')
   assert.deepEqual(firstTurn.params.input.slice(1), [{ type: 'text', text: '你好', text_elements: [] }])
   assert.equal(requests('thread/inject_items').length, 0, 'a new thread already has the current instructions')
-  assert.deepEqual(Object.keys(threadStart.params.config).filter(key => !key.startsWith('mcp_servers.hieva_partner.')), ['features.image_generation'], 'a partner that changes no skill leaves Codex its own skill config; its tools are mounted')
+  assert.deepEqual(Object.keys(threadStart.params.config).filter(key => !key.startsWith('mcp_servers.vora_partner.')), ['features.image_generation'], 'a partner that changes no skill leaves Codex its own skill config; its tools are mounted')
   assert.equal(threadStart.params.config['features.image_generation'], true, 'a partner draws even where the user turned image generation off')
   assert.deepEqual([requests('skills/list').length, requests('config/read').length], [0, 0])
   const plainReply = rows().at(-1)
@@ -372,7 +372,7 @@ try {
   const isolated = requests('thread/resume').at(-1).params
   assert.equal(requests('thread/resume').length, sinceReload.resumes + 3, 'the change reloads the open thread')
   for (const [key, value] of Object.entries(CODEX_ISOLATED_THREAD_CONFIG)) assert.equal(isolated.config[key], value, key)
-  assert.deepEqual([isolated.config['mcp_servers.hx_user_memory.enabled'], isolated.config['mcp_servers."hx.dotted".enabled'], isolated.config['mcp_servers.hieva_partner.enabled']], [false, false, true])
+  assert.deepEqual([isolated.config['mcp_servers.hx_user_memory.enabled'], isolated.config['mcp_servers."hx.dotted".enabled'], isolated.config['mcp_servers.vora_partner.enabled']], [false, false, true])
   await skillTurn('隔离不变')
   assert.equal(requests('thread/resume').length, sinceReload.resumes + 3, 'nothing to reload when nothing changed')
   ownConfig = true
@@ -496,6 +496,9 @@ try {
   assert.deepEqual(catalog.sources.map(source => [source.id, source.models.map(model => model.id)]), [['codex', ['gpt-5.5-codex', 'gpt-5.5-mini', 'gpt-5.4']]])
   assert.deepEqual(catalog.fallback, { provider: 'codex', model: 'gpt-5.5-codex' })
   assert.deepEqual(await engine.describeModel(route), { efforts: [{ id: 'low', name: '低' }, { id: 'medium', name: '中' }, { id: 'high', name: '高' }], defaultEffort: 'medium' })
+  // A route that names no model or effort runs on what the composer shows, never on Codex's config.toml defaults.
+  assert.deepEqual(await engine.runningRoute({ engine: CODEX_ENGINE_ID }), { model: 'gpt-5.5-codex', effort: 'medium' })
+  assert.deepEqual(await engine.runningRoute({ engine: CODEX_ENGINE_ID, provider: 'codex', model: 'gpt-5.5-codex', reasoningEffort: 'high' }), { model: 'gpt-5.5-codex', effort: 'high' })
   assert.deepEqual(await engine.workModes(), [])
 
   // The auxiliary model (Cindy's oneShot): one reply in a throwaway thread

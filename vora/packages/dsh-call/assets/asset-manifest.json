@@ -117,8 +117,8 @@
     },
     {
       "path": "sprites/eva/manifest.json",
-      "bytes": 5650,
-      "sha256": "b1976bb27ebee6d540aee9c27824c90cae9e8f6bc5e81f2307bd6fc6453c9d7d",
+      "bytes": 5653,
+      "sha256": "44b2f9cb4c5b3a02ed13d1a966114cdfa27f43b88aeb3d0bc75953513a62e39d",
       "source": "EVA original artwork; deterministic masked color correction, 2026-11-03. Fullbody illustration bytes preserved."
     },
     {
@@ -237,8 +237,8 @@
     },
     {
       "path": "sprites/eva-painted/manifest.json",
-      "bytes": 5550,
-      "sha256": "110625e97c1559db0d342c9e87c8cdc6f6020e6058bc2c00d42cbe1955ac8c55",
+      "bytes": 5553,
+      "sha256": "b39954386b33b26b15b9d07befe46795174b994dfd83b987f5bfe9abb3e70d6b",
       "source": "EVA original artwork; deterministic masked color correction, 2026-11-03. Fullbody illustration bytes preserved."
     },
     {

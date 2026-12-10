@@ -12,7 +12,7 @@ export const SETTINGS_CSS = `
 .pc-drawer-head>.pc-icon-button:first-child{margin-left:-8px}
 .pc-drawer-head .pc-icon-button{width:32px;height:32px}
 .pc-drawer-title{flex:1;min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px;font-weight:600;line-height:1.5}
-.pc-drawer-body{flex:1;display:flex;flex-direction:column;gap:16px;min-height:0;padding:20px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.pc-drawer-body{flex:1;display:flex;flex-direction:column;gap:16px;min-height:0;padding:20px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
 
 .pc-settings-home{display:flex;flex-direction:column;gap:20px}
 .pc-settings-identity{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;text-align:center}
@@ -29,37 +29,7 @@ export const SETTINGS_CSS = `
 .pc-group-name{flex:none;font-size:14px;font-weight:500}
 .pc-group-note{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--pc-t3);font-size:12px;text-align:right}
 .pc-group-chevron{flex:none;color:var(--pc-t3)}
-.pc-group-caption{padding:8px 16px 6px;border-bottom:1px solid var(--pc-line);background:var(--pc-inset);color:var(--pc-t3);font-size:12px}
-.pc-group-caption+.pc-group-row{border-top:0}
 
-/* The engines page: one card per engine; Codex's card spells out where the connection comes from, link by link. */
-.pc-engine{display:flex;flex-direction:column;min-width:0;border:1px solid var(--pc-line);border-radius:var(--pc-radius-card);overflow:hidden}
-.pc-engine-head{display:flex;align-items:center;gap:10px;min-width:0;padding:14px 16px}
-.pc-engine-name{margin:0;font-size:14px;font-weight:600;line-height:1.5}
-.pc-engine-status{display:inline-flex;align-items:center;gap:6px;margin-left:auto;color:var(--pc-t3);font-size:12px;white-space:nowrap}
-.pc-engine-status::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
-.pc-engine-status[data-tone="ok"]{color:var(--pc-ok)}
-.pc-engine-status[data-tone="warn"]{color:var(--pc-warn)}
-.pc-engine-body{display:flex;flex-direction:column;gap:12px;min-width:0;padding:0 16px 16px}
-.pc-engine-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:8px 16px;border-top:1px solid var(--pc-line)}
-.pc-engine-meta{color:var(--pc-t3);font-size:12px}
-.pc-engine-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.pc-engine-actions>a.pc-button{color:var(--pc-t1);text-decoration:none}
-.pc-engine-chain{display:flex;flex-direction:column;margin:0;padding:10px 14px;border-radius:var(--pc-radius-input);background:var(--pc-inset);list-style:none}
-.pc-engine-link{position:relative;display:grid;grid-template-columns:14px minmax(0,1fr) auto;column-gap:10px;align-items:start;padding:6px 0}
-.pc-engine-link::before{content:"";position:absolute;left:6px;top:20px;bottom:-8px;width:2px;border-radius:1px;background:var(--pc-line2);transition:background-color var(--pc-base) var(--pc-ease-out)}
-.pc-engine-link:last-child::before{display:none}
-.pc-engine-link[data-state="ok"]::before{background:color-mix(in srgb,var(--pc-ok) 45%,transparent)}
-.pc-engine-knot{width:14px;height:14px;margin-top:3px;border:2px solid var(--pc-line2);border-radius:50%;background:var(--pc-card);transition:border-color var(--pc-base) var(--pc-ease-out),background-color var(--pc-base) var(--pc-ease-out)}
-.pc-engine-link[data-state="ok"] .pc-engine-knot{border-color:var(--pc-ok)}
-.pc-engine-link[data-state="broken"] .pc-engine-knot{border-color:var(--pc-warn);background:var(--pc-warn)}
-.pc-engine-link[data-state="missing"] .pc-engine-knot{border-style:dashed}
-.pc-engine-link[data-state="off"] .pc-engine-knot{border-color:var(--pc-t3)}
-.pc-engine-link-name{font-size:13px;font-weight:500;line-height:1.6}
-.pc-engine-link-tag{color:var(--pc-t3);font-size:12px;line-height:1.6;white-space:nowrap}
-.pc-engine-link[data-state="broken"] .pc-engine-link-tag{color:var(--pc-warn)}
-.pc-engine-link-detail{grid-column:2/4;display:flex;flex-direction:column;min-width:0;color:var(--pc-t3);font-size:12px;line-height:1.5;overflow-wrap:anywhere}
-.pc-engine-link-detail>[data-path]{font-family:var(--pc-mono);font-size:11.5px}
 
 .pc-settings-page{display:flex;flex-direction:column;gap:20px;min-width:0;animation:pc-page-in var(--pc-base) var(--pc-ease-out)}
 .pc-settings-section{display:flex;flex-direction:column;gap:8px;min-width:0}

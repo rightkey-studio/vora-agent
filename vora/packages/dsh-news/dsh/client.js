@@ -37,7 +37,7 @@ __export(client_source_exports, {
 module.exports = __toCommonJS(client_source_exports);
 
 // packages/dsh-news/client/entry.tsx
-var import_react69 = require("react");
+var import_react68 = require("react");
 
 // node_modules/react-router/dist/development/chunk-OB3PAWPO.mjs
 var React = __toESM(require("react"), 1), React2 = __toESM(require("react"), 1), React3 = __toESM(require("react"), 1), React4 = __toESM(require("react"), 1), React9 = __toESM(require("react"), 1), React8 = __toESM(require("react"), 1), React7 = __toESM(require("react"), 1), React6 = __toESM(require("react"), 1), React5 = __toESM(require("react"), 1), React10 = __toESM(require("react"), 1), React11 = __toESM(require("react"), 1), import_meta = {};
@@ -11516,7 +11516,7 @@ function useChangelogSeen() {
 }
 
 // packages/dsh-news/client/root.tsx
-var import_react33 = require("react");
+var import_react38 = require("react");
 
 // packages/dsh-news/client/site.ts
 var SITE = {
@@ -11533,769 +11533,10 @@ var SITE = {
 }, withSubject = (text) => "AI ".concat(text);
 
 // packages/dsh-news/client/components/shell/Sidebar.tsx
-var import_react30 = require("react");
-
-// packages/dsh-news/client/components/Logo.tsx
-var import_jsx_runtime7 = require("react/jsx-runtime");
-function Wordmark({ size: size4 = 22, className = "" }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("span", { className: "inline-flex items-center font-black leading-none tracking-[-0.03em] ".concat(className), style: { fontSize: size4 }, "aria-label": SITE.name, role: "img", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { "aria-hidden": "true", className: "mr-[0.3em] inline-block size-[0.42em] rounded-full bg-accent" }),
-    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { "aria-hidden": "true", children: SITE.name })
-  ] });
-}
-function RingMark({ className = "", spinning = !1 }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("svg", { viewBox: "0 0 24 24", className, "aria-hidden": "true", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("g", { style: spinning ? { transformOrigin: "12px 12px", animation: "spin-slow 1.1s linear infinite" } : void 0, children: /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("circle", { cx: "12", cy: "12", r: "9", fill: "none", stroke: "currentColor", strokeWidth: "2.6", strokeLinecap: "round", strokeDasharray: "42 15" }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("circle", { cx: "12", cy: "12", r: "2.6", fill: "currentColor" })
-  ] });
-}
-
-// packages/dsh-news/client/features.ts
-var FEATURES = { leaderboard: !1, codexResetMonitor: !1 };
-
-// node_modules/@hugeicons/react/dist/esm/HugeiconsIcon.js
-var import_react28 = require("react"), defaultAttributes = {
-  xmlns: "http://www.w3.org/2000/svg",
-  width: 24,
-  height: 24,
-  viewBox: "0 0 24 24",
-  fill: "none"
-}, HugeiconsIcon = (0, import_react28.forwardRef)(({ color: color2 = "currentColor", size: size4 = 24, strokeWidth, absoluteStrokeWidth = !1, className = "", altIcon, showAlt = !1, icon: icon2, primaryColor, secondaryColor, disableSecondaryOpacity = !1, ...rest }, ref) => {
-  let calculatedStrokeWidth = strokeWidth !== void 0 ? absoluteStrokeWidth ? Number(strokeWidth) * 24 / Number(size4) : strokeWidth : void 0, strokeProps = calculatedStrokeWidth !== void 0 ? {
-    strokeWidth: calculatedStrokeWidth,
-    stroke: "currentColor"
-  } : {}, elementProps = {
-    ref,
-    ...defaultAttributes,
-    width: size4,
-    height: size4,
-    color: primaryColor || color2,
-    className,
-    ...strokeProps,
-    ...rest
-  }, svgChildren = [...showAlt && altIcon ? altIcon : icon2].sort(([, a], [, b]) => {
-    let hasOpacityA = a.opacity !== void 0;
-    return b.opacity !== void 0 ? 1 : hasOpacityA ? -1 : 0;
-  }).map(([tag, attrs]) => {
-    let isSecondaryPath = attrs.opacity !== void 0, pathOpacity = isSecondaryPath && !disableSecondaryOpacity ? attrs.opacity : void 0, fillProps = secondaryColor ? {
-      ...attrs.stroke !== void 0 ? {
-        stroke: isSecondaryPath ? secondaryColor : primaryColor || color2
-      } : {
-        fill: isSecondaryPath ? secondaryColor : primaryColor || color2
-      }
-    } : {};
-    return (0, import_react28.createElement)(tag, {
-      ...attrs,
-      ...strokeProps,
-      ...fillProps,
-      opacity: pathOpacity,
-      key: attrs.key
-    });
-  });
-  return (0, import_react28.createElement)("svg", elementProps, svgChildren);
-});
-HugeiconsIcon.displayName = "HugeiconsIcon";
-
-// node_modules/@hugeicons/core-free-icons/dist/esm/ArrowDown01Icon.js
-var ArrowDown01Icon = [
-  ["path", { d: "M18 9.00005C18 9.00005 13.5811 15 12 15C10.4188 15 6 9 6 9", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
-];
-
-// node_modules/@hugeicons/core-free-icons/dist/esm/ArrowLeft02Icon.js
-var ArrowLeft02Icon = [
-  ["path", { d: "M5.5 12.002H19", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
-  ["path", { d: "M10.9999 18.002C10.9999 18.002 4.99998 13.583 4.99997 12.0019C4.99996 10.4208 11 6.00195 11 6.00195", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }]
-];
-
-// node_modules/@hugeicons/core-free-icons/dist/esm/ArrowRight01Icon.js
-var ArrowRight01Icon = [
-  ["path", { d: "M9.00005 6C9.00005 6 15 10.4189 15 12C15 13.5812 9 18 9 18", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
-];
-
-// node_modules/@hugeicons/core-free-icons/dist/esm/ArrowRight02Icon.js
-var ArrowRight02Icon = [
-  ["path", { d: "M18.5 12L4.99997 12", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
-  ["path", { d: "M13 18C13 18 19 13.5811 19 12C19 10.4188 13 6 13 6", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }]
-];
-
-// node_modules/@hugeicons/core-free-icons/dist/esm/ArrowUp02Icon.js
-var ArrowUp02Icon = [
-  ["path", { d: "M12 5.5V19", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
-  ["path", { d: "M18 11C18 11 13.5811 5.00001 12 5C10.4188 4.99999 6 11 6 11", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }]
-];
-
-// node_modules/@hugeicons/core-free-icons/dist/esm/ArrowUpRight01Icon.js
-var ArrowUpRight01Icon = [
-  ["path", { d: "M9 6.65032C9 6.65032 15.9383 6.10759 16.9154 7.08463C17.8924 8.06167 17.3496 15 17.3496 15M16.5 7.5L6.5 17.5", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
-];
-
-// node_modules/@hugeicons/core-free-icons/dist/esm/Bookmark02Icon.js
-var Bookmark02Icon = [
-  ["path", { d: "M4 17.9808V9.70753C4 6.07416 4 4.25748 5.17157 3.12874C6.34315 2 8.22876 2 12 2C15.7712 2 17.6569 2 18.8284 3.12874C20 4.25748 20 6.07416 20 9.70753V17.9808C20 20.2867 20 21.4396 19.2272 21.8523C17.7305 22.6514 14.9232 19.9852 13.59 19.1824C12.8168 18.7168 12.4302 18.484 12 18.484C11.5698 18.484 11.1832 18.7168 10.41 19.1824C9.0768 19.9852 6.26947 22.6514 4.77285 21.8523C4 21.4396 4 20.2867 4 17.9808Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
-];
-
-// node_modules/@hugeicons/core-free-icons/dist/esm/Cancel01Icon.js
-var Cancel01Icon = [
-  ["path", { d: "M18 6L6.00081 17.9992M17.9992 18L6 6.00085", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
-];
-
-// node_modules/@hugeicons/core-free-icons/dist/esm/ChartDecreaseIcon.js
-var ChartDecreaseIcon = [
-  ["path", { d: "M21 21H10C6.70017 21 5.05025 21 4.02513 19.9749C3 18.9497 3 17.2998 3 14V3", stroke: "currentColor", strokeLinecap: "round", strokeWidth: "1.5", key: "0" }],
-  ["path", { d: "M6.99707 5.99902C10.5286 5.999 17.9122 7.46328 17.6979 16.5654M15.4886 14.955L17.3721 16.8519C17.5656 17.0468 17.8798 17.0482 18.0751 16.8552L19.9971 14.955", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }]
-];
-
-// node_modules/@hugeicons/core-free-icons/dist/esm/ChartHistogramIcon.js
-var ChartHistogramIcon = [
-  ["path", { d: "M21 21H10C6.70017 21 5.05025 21 4.02513 19.9749C3 18.9497 3 17.2998 3 14V3", stroke: "currentColor", strokeLinecap: "round", strokeWidth: "1.5", key: "0" }],
-  ["path", { d: "M13 10L13 21", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }],
-  ["path", { d: "M18 13L18 21", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "2" }],
-  ["path", { d: "M8 13L8 20", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "3" }],
-  ["path", { d: "M21 7.98693C19.16 7.98693 17.1922 8.24252 15.8771 6.49346C14.3798 4.50218 11.6202 4.50218 10.1229 6.49346C8.80782 8.24252 6.84003 7.98693 5 7.98693H3", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "4" }]
-];
-
-// node_modules/@hugeicons/core-free-icons/dist/esm/ChartIncreaseIcon.js
-var ChartIncreaseIcon = [
-  ["path", { d: "M21 21H10C6.70017 21 5.05025 21 4.02513 19.9749C3 18.9497 3 17.2998 3 14V3", stroke: "currentColor", strokeLinecap: "round", strokeWidth: "1.5", key: "0" }],
-  ["path", { d: "M7.99707 16.999C11.5286 16.999 18.9122 15.5348 18.6979 6.43269M16.4886 8.04302L18.3721 6.14612C18.5656 5.95127 18.8798 5.94981 19.0751 6.14286L20.9971 8.04302", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }]
-];
-
-// node_modules/@hugeicons/core-free-icons/dist/esm/Clock01Icon.js
-var Clock01Icon = [
-  ["circle", { cx: "12", cy: "12", r: "10", stroke: "currentColor", strokeWidth: "1.5", key: "0" }],
-  ["path", { d: "M12 8V12L14 14", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }]
-];
-
-// node_modules/@hugeicons/core-free-icons/dist/esm/ComputerIcon.js
-var ComputerIcon = [
-  ["path", { d: "M14 21H16M14 21C13.1716 21 12.5 20.3284 12.5 19.5V17L12 17M14 21H10M10 21H8M10 21C10.8284 21 11.5 20.3284 11.5 19.5V17L12 17M12 17V21", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
-  ["path", { d: "M16 3H8C5.17157 3 3.75736 3 2.87868 3.87868C2 4.75736 2 6.17157 2 9V11C2 13.8284 2 15.2426 2.87868 16.1213C3.75736 17 5.17157 17 8 17H16C18.8284 17 20.2426 17 21.1213 16.1213C22 15.2426 22 13.8284 22 11V9C22 6.17157 22 4.75736 21.1213 3.87868C20.2426 3 18.8284 3 16 3Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }]
-];
-
-// node_modules/@hugeicons/core-free-icons/dist/esm/Copy01Icon.js
-var Copy01Icon = [
-  ["path", { d: "M9 15C9 12.1716 9 10.7574 9.87868 9.87868C10.7574 9 12.1716 9 15 9L16 9C18.8284 9 20.2426 9 21.1213 9.87868C22 10.7574 22 12.1716 22 15V16C22 18.8284 22 20.2426 21.1213 21.1213C20.2426 22 18.8284 22 16 22H15C12.1716 22 10.7574 22 9.87868 21.1213C9 20.2426 9 18.8284 9 16L9 15Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
-  ["path", { d: "M16.9999 9C16.9975 6.04291 16.9528 4.51121 16.092 3.46243C15.9258 3.25989 15.7401 3.07418 15.5376 2.90796C14.4312 2 12.7875 2 9.5 2C6.21252 2 4.56878 2 3.46243 2.90796C3.25989 3.07417 3.07418 3.25989 2.90796 3.46243C2 4.56878 2 6.21252 2 9.5C2 12.7875 2 14.4312 2.90796 15.5376C3.07417 15.7401 3.25989 15.9258 3.46243 16.092C4.51121 16.9528 6.04291 16.9975 9 16.9999", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }]
-];
-
-// node_modules/@hugeicons/core-free-icons/dist/esm/DashboardSquare02Icon.js
-var DashboardSquare02Icon = [
-  ["path", { d: "M10.5 8.75V6.75C10.5 5.10626 10.5 4.28439 10.046 3.73121C9.96291 3.62995 9.87005 3.53709 9.76879 3.45398C9.21561 3 8.39374 3 6.75 3C5.10626 3 4.28439 3 3.73121 3.45398C3.62995 3.53709 3.53709 3.62995 3.45398 3.73121C3 4.28439 3 5.10626 3 6.75V8.75C3 10.3937 3 11.2156 3.45398 11.7688C3.53709 11.8701 3.62995 11.9629 3.73121 12.046C4.28439 12.5 5.10626 12.5 6.75 12.5C8.39374 12.5 9.21561 12.5 9.76879 12.046C9.87005 11.9629 9.96291 11.8701 10.046 11.7688C10.5 11.2156 10.5 10.3937 10.5 8.75Z", stroke: "currentColor", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
-  ["path", { d: "M7.75 15.5H5.75C5.05222 15.5 4.70333 15.5 4.41943 15.5861C3.78023 15.78 3.28002 16.2802 3.08612 16.9194C3 17.2033 3 17.5522 3 18.25C3 18.9478 3 19.2967 3.08612 19.5806C3.28002 20.2198 3.78023 20.72 4.41943 20.9139C4.70333 21 5.05222 21 5.75 21H7.75C8.44778 21 8.79667 21 9.08057 20.9139C9.71977 20.72 10.22 20.2198 10.4139 19.5806C10.5 19.2967 10.5 18.9478 10.5 18.25C10.5 17.5522 10.5 17.2033 10.4139 16.9194C10.22 16.2802 9.71977 15.78 9.08057 15.5861C8.79667 15.5 8.44778 15.5 7.75 15.5Z", stroke: "currentColor", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }],
-  ["path", { d: "M21 17.25V15.25C21 13.6063 21 12.7844 20.546 12.2312C20.4629 12.1299 20.3701 12.0371 20.2688 11.954C19.7156 11.5 18.8937 11.5 17.25 11.5C15.6063 11.5 14.7844 11.5 14.2312 11.954C14.1299 12.0371 14.0371 12.1299 13.954 12.2312C13.5 12.7844 13.5 13.6063 13.5 15.25V17.25C13.5 18.8937 13.5 19.7156 13.954 20.2688C14.0371 20.3701 14.1299 20.4629 14.2312 20.546C14.7844 21 15.6063 21 17.25 21C18.8937 21 19.7156 21 20.2688 20.546C20.3701 20.4629 20.4629 20.3701 20.546 20.2688C21 19.7156 21 18.8937 21 17.25Z", stroke: "currentColor", strokeLinejoin: "round", strokeWidth: "1.5", key: "2" }],
-  ["path", { d: "M18.25 3H16.25C15.5522 3 15.2033 3 14.9194 3.08612C14.2802 3.28002 13.78 3.78023 13.5861 4.41943C13.5 4.70333 13.5 5.05222 13.5 5.75C13.5 6.44778 13.5 6.79667 13.5861 7.08057C13.78 7.71977 14.2802 8.21998 14.9194 8.41388C15.2033 8.5 15.5522 8.5 16.25 8.5H18.25C18.9478 8.5 19.2967 8.5 19.5806 8.41388C20.2198 8.21998 20.72 7.71977 20.9139 7.08057C21 6.79667 21 6.44778 21 5.75C21 5.05222 21 4.70333 20.9139 4.41943C20.72 3.78023 20.2198 3.28002 19.5806 3.08612C19.2967 3 18.9478 3 18.25 3Z", stroke: "currentColor", strokeLinejoin: "round", strokeWidth: "1.5", key: "3" }]
-];
-
-// node_modules/@hugeicons/core-free-icons/dist/esm/Download01Icon.js
-var Download01Icon = [
-  ["path", { d: "M2.99969 17.0002C2.99969 17.9302 2.99969 18.3952 3.10192 18.7767C3.37932 19.8119 4.18796 20.6206 5.22324 20.898C5.60474 21.0002 6.06972 21.0002 6.99969 21.0002L16.9997 21.0002C17.9297 21.0002 18.3947 21.0002 18.7762 20.898C19.8114 20.6206 20.6201 19.8119 20.8975 18.7767C20.9997 18.3952 20.9997 17.9302 20.9997 17.0002", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
-  ["path", { d: "M16.4998 11.5002C16.4998 11.5002 13.1856 16.0002 11.9997 16.0002C10.8139 16.0002 7.49976 11.5002 7.49976 11.5002M11.9997 15.0002V3.00016", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }]
-];
-
-// node_modules/@hugeicons/core-free-icons/dist/esm/FavouriteIcon.js
-var FavouriteIcon = [
-  ["path", { d: "M10.4107 19.9677C7.58942 17.858 2 13.0348 2 8.69444C2 5.82563 4.10526 3.5 7 3.5C8.5 3.5 10 4 12 6C14 4 15.5 3.5 17 3.5C19.8947 3.5 22 5.82563 22 8.69444C22 13.0348 16.4106 17.858 13.5893 19.9677C12.6399 20.6776 11.3601 20.6776 10.4107 19.9677Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
-];
-
-// node_modules/@hugeicons/core-free-icons/dist/esm/FireIcon.js
-var FireIcon = [
-  ["path", { d: "M13.8561 22C26.0783 19 19.2338 7 10.9227 2C9.9453 5.5 8.47838 6.5 5.54497 10C1.66121 14.6339 3.5895 20 8.96719 22C8.1524 21 6.04958 18.9008 7.5 16C8 15 9 14 8.5 12C9.47778 12.5 11.5 13 12 15.5C12.8148 14.5 13.6604 12.4 12.8783 10C19 14.5 16.5 19 13.8561 22Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
-];
-
-// node_modules/@hugeicons/core-free-icons/dist/esm/FlashIcon.js
-var FlashIcon = [
-  ["path", { d: "M5.22576 11.3294L12.224 2.34651C12.7713 1.64397 13.7972 2.08124 13.7972 3.01707V9.96994C13.7972 10.5305 14.1995 10.985 14.6958 10.985H18.0996C18.8729 10.985 19.2851 12.0149 18.7742 12.6706L11.776 21.6535C11.2287 22.356 10.2028 21.9188 10.2028 20.9829V14.0301C10.2028 13.4695 9.80048 13.015 9.3042 13.015H5.90035C5.12711 13.015 4.71494 11.9851 5.22576 11.3294Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
-];
-
-// node_modules/@hugeicons/core-free-icons/dist/esm/GridViewIcon.js
-var GridViewIcon = [
-  ["path", { d: "M3.88884 9.66294C4.39329 10 5.09552 10 6.49998 10C7.90445 10 8.60668 10 9.11113 9.66294C9.32951 9.51702 9.51701 9.32952 9.66292 9.11114C9.99998 8.60669 9.99998 7.90446 9.99998 6.5C9.99998 5.09554 9.99998 4.39331 9.66292 3.88886C9.51701 3.67048 9.32951 3.48298 9.11113 3.33706C8.60668 3 7.90445 3 6.49998 3C5.09552 3 4.39329 3 3.88884 3.33706C3.67046 3.48298 3.48296 3.67048 3.33705 3.88886C2.99998 4.39331 2.99998 5.09554 2.99998 6.5C2.99998 7.90446 2.99998 8.60669 3.33705 9.11114C3.48296 9.32952 3.67046 9.51702 3.88884 9.66294Z", stroke: "currentColor", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
-  ["path", { d: "M14.8888 9.66294C15.3933 10 16.0955 10 17.5 10C18.9044 10 19.6067 10 20.1111 9.66294C20.3295 9.51702 20.517 9.32952 20.6629 9.11114C21 8.60669 21 7.90446 21 6.5C21 5.09554 21 4.39331 20.6629 3.88886C20.517 3.67048 20.3295 3.48298 20.1111 3.33706C19.6067 3 18.9044 3 17.5 3C16.0955 3 15.3933 3 14.8888 3.33706C14.6705 3.48298 14.483 3.67048 14.337 3.88886C14 4.39331 14 5.09554 14 6.5C14 7.90446 14 8.60669 14.337 9.11114C14.483 9.32952 14.6705 9.51702 14.8888 9.66294Z", stroke: "currentColor", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }],
-  ["path", { d: "M3.88884 20.6629C4.39329 21 5.09552 21 6.49998 21C7.90445 21 8.60668 21 9.11113 20.6629C9.32951 20.517 9.51701 20.3295 9.66292 20.1111C9.99998 19.6067 9.99998 18.9045 9.99998 17.5C9.99998 16.0955 9.99998 15.3933 9.66292 14.8889C9.51701 14.6705 9.32951 14.483 9.11113 14.3371C8.60668 14 7.90445 14 6.49998 14C5.09552 14 4.39329 14 3.88884 14.3371C3.67046 14.483 3.48296 14.6705 3.33705 14.8889C2.99998 15.3933 2.99998 16.0955 2.99998 17.5C2.99998 18.9045 2.99998 19.6067 3.33705 20.1111C3.48296 20.3295 3.67046 20.517 3.88884 20.6629Z", stroke: "currentColor", strokeLinejoin: "round", strokeWidth: "1.5", key: "2" }],
-  ["path", { d: "M14.8888 20.6629C15.3933 21 16.0955 21 17.5 21C18.9044 21 19.6067 21 20.1111 20.6629C20.3295 20.517 20.517 20.3295 20.6629 20.1111C21 19.6067 21 18.9045 21 17.5C21 16.0955 21 15.3933 20.6629 14.8889C20.517 14.6705 20.3295 14.483 20.1111 14.3371C19.6067 14 18.9044 14 17.5 14C16.0955 14 15.3933 14 14.8888 14.3371C14.6705 14.483 14.483 14.6705 14.337 14.8889C14 15.3933 14 16.0955 14 17.5C14 18.9045 14 19.6067 14.337 20.1111C14.483 20.3295 14.6705 20.517 14.8888 20.6629Z", stroke: "currentColor", strokeLinejoin: "round", strokeWidth: "1.5", key: "3" }]
-];
-
-// node_modules/@hugeicons/core-free-icons/dist/esm/Image01Icon.js
-var Image01Icon = [
-  ["circle", { cx: "7.5", cy: "7.5", r: "1.5", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
-  ["path", { d: "M2.5 12C2.5 7.52166 2.5 5.28249 3.89124 3.89124C5.28249 2.5 7.52166 2.5 12 2.5C16.4783 2.5 18.7175 2.5 20.1088 3.89124C21.5 5.28249 21.5 7.52166 21.5 12C21.5 16.4783 21.5 18.7175 20.1088 20.1088C18.7175 21.5 16.4783 21.5 12 21.5C7.52166 21.5 5.28249 21.5 3.89124 20.1088C2.5 18.7175 2.5 16.4783 2.5 12Z", stroke: "currentColor", strokeWidth: "1.5", key: "1" }],
-  ["path", { d: "M5 21C9.37246 15.775 14.2741 8.88406 21.4975 13.5424", stroke: "currentColor", strokeWidth: "1.5", key: "2" }]
-];
-
-// node_modules/@hugeicons/core-free-icons/dist/esm/InformationCircleIcon.js
-var InformationCircleIcon = [
-  ["circle", { cx: "12", cy: "12", r: "10", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
-  ["path", { d: "M12 16V12", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }],
-  ["path", { d: "M12.125 8.25H12M12.25 8.25C12.25 8.11193 12.1381 8 12 8C11.8619 8 11.75 8.11193 11.75 8.25C11.75 8.38807 11.8619 8.5 12 8.5C12.1381 8.5 12.25 8.38807 12.25 8.25Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "2" }]
-];
-
-// node_modules/@hugeicons/core-free-icons/dist/esm/LeftToRightListBulletIcon.js
-var LeftToRightListBulletIcon = [
-  ["path", { d: "M8 5.5L20 5.5", stroke: "currentColor", strokeLinecap: "round", strokeWidth: "1.5", key: "0" }],
-  ["path", { d: "M8 12.5L20 12.5", stroke: "currentColor", strokeLinecap: "round", strokeWidth: "1.5", key: "1" }],
-  ["path", { d: "M8 19.5L20 19.5", stroke: "currentColor", strokeLinecap: "round", strokeWidth: "1.5", key: "2" }],
-  ["path", { d: "M4.375 5.5H4.25M4.5 5.5C4.5 5.63807 4.38807 5.75 4.25 5.75C4.11193 5.75 4 5.63807 4 5.5C4 5.36193 4.11193 5.25 4.25 5.25C4.38807 5.25 4.5 5.36193 4.5 5.5Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "3" }],
-  ["path", { d: "M4.375 12.5H4.25M4.5 12.5C4.5 12.6381 4.38807 12.75 4.25 12.75C4.11193 12.75 4 12.6381 4 12.5C4 12.3619 4.11193 12.25 4.25 12.25C4.38807 12.25 4.5 12.3619 4.5 12.5Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "4" }],
-  ["path", { d: "M4.375 19.5H4.25M4.5 19.5C4.5 19.6381 4.38807 19.75 4.25 19.75C4.11193 19.75 4 19.6381 4 19.5C4 19.3619 4.11193 19.25 4.25 19.25C4.38807 19.25 4.5 19.3619 4.5 19.5Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "5" }]
-];
-
-// node_modules/@hugeicons/core-free-icons/dist/esm/LinkSquare02Icon.js
-var LinkSquare02Icon = [
-  ["path", { d: "M11.0991 3.00012C7.45013 3.00669 5.53932 3.09629 4.31817 4.31764C3.00034 5.63568 3.00034 7.75704 3.00034 11.9997C3.00034 16.2424 3.00034 18.3638 4.31817 19.6818C5.63599 20.9999 7.75701 20.9999 11.9991 20.9999C16.241 20.9999 18.3621 20.9999 19.6799 19.6818C20.901 18.4605 20.9906 16.5493 20.9972 12.8998", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
-  ["path", { d: "M20.556 3.49612L11.0487 13.0586M20.556 3.49612C20.062 3.00151 16.7343 3.04761 16.0308 3.05762M20.556 3.49612C21.05 3.99074 21.0039 7.32273 20.9939 8.02714", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }]
-];
-
-// node_modules/@hugeicons/core-free-icons/dist/esm/Menu01Icon.js
-var Menu01Icon = [
-  ["path", { d: "M4 5L20 5", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
-  ["path", { d: "M4 12L20 12", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }],
-  ["path", { d: "M4 19L20 19", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "2" }]
-];
-
-// node_modules/@hugeicons/core-free-icons/dist/esm/Message01Icon.js
-var Message01Icon = [
-  ["path", { d: "M8.5 14.5H15.5M8.5 9.5H12", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
-  ["path", { d: "M14.1706 20.8905C18.3536 20.6125 21.6856 17.2332 21.9598 12.9909C22.0134 12.1607 22.0134 11.3009 21.9598 10.4707C21.6856 6.22838 18.3536 2.84913 14.1706 2.57107C12.7435 2.47621 11.2536 2.47641 9.8294 2.57107C5.64639 2.84913 2.31441 6.22838 2.04024 10.4707C1.98659 11.3009 1.98659 12.1607 2.04024 12.9909C2.1401 14.536 2.82343 15.9666 3.62791 17.1746C4.09501 18.0203 3.78674 19.0758 3.30021 19.9978C2.94941 20.6626 2.77401 20.995 2.91484 21.2351C3.05568 21.4752 3.37026 21.4829 3.99943 21.4982C5.24367 21.5285 6.08268 21.1757 6.74868 20.6846C7.1264 20.4061 7.31527 20.2668 7.44544 20.2508C7.5756 20.2348 7.83177 20.3403 8.34401 20.5513C8.8044 20.7409 9.33896 20.8579 9.8294 20.8905C11.2536 20.9852 12.7435 20.9854 14.1706 20.8905Z", stroke: "currentColor", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }]
-];
-
-// node_modules/@hugeicons/core-free-icons/dist/esm/MinusSignIcon.js
-var MinusSignIcon = [
-  ["path", { d: "M20 12L4 12", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
-];
-
-// node_modules/@hugeicons/core-free-icons/dist/esm/Moon02Icon.js
-var Moon02Icon = [
-  ["path", { d: "M21.5 14.0784C20.3003 14.7189 18.9301 15.0821 17.4751 15.0821C12.7491 15.0821 8.91792 11.2509 8.91792 6.52485C8.91792 5.06986 9.28105 3.69968 9.92163 2.5C5.66765 3.49698 2.5 7.31513 2.5 11.8731C2.5 17.1899 6.8101 21.5 12.1269 21.5C16.6849 21.5 20.503 18.3324 21.5 14.0784Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
-];
-
-// node_modules/@hugeicons/core-free-icons/dist/esm/News01Icon.js
-var News01Icon = [
-  ["path", { d: "M10.5 8H18.5M10.5 12H13M18.5 12H16M10.5 16H13M18.5 16H16", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
-  ["path", { d: "M7 7.5H6C4.11438 7.5 3.17157 7.5 2.58579 8.08579C2 8.67157 2 9.61438 2 11.5V18C2 19.3807 3.11929 20.5 4.5 20.5C5.88071 20.5 7 19.3807 7 18V7.5Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }],
-  ["path", { d: "M16 3.5H11C10.07 3.5 9.60504 3.5 9.22354 3.60222C8.18827 3.87962 7.37962 4.68827 7.10222 5.72354C7 6.10504 7 6.57003 7 7.5V18C7 19.3807 5.88071 20.5 4.5 20.5H16C18.8284 20.5 20.2426 20.5 21.1213 19.6213C22 18.7426 22 17.3284 22 14.5V9.5C22 6.67157 22 5.25736 21.1213 4.37868C20.2426 3.5 18.8284 3.5 16 3.5Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "2" }]
-];
-
-// node_modules/@hugeicons/core-free-icons/dist/esm/PlugSocketIcon.js
-var PlugSocketIcon = [
-  ["path", { d: "M17.854 12.16C17.471 12.6105 16.7631 12.6138 16.3165 12.1671L11.8329 7.68351C11.3862 7.23686 11.3895 6.529 11.84 6.14596L13.071 5.09939C13.9559 4.34704 15.0349 3.84824 16.2044 3.6509L16.9294 3.52858C17.614 3.41306 18.3339 3.65221 18.8475 4.16577L19.8342 5.15255C20.3478 5.66611 20.5869 6.38601 20.4714 7.07063L20.3491 7.79559C20.1518 8.9651 19.653 10.0441 18.9006 10.929L17.854 12.16Z", stroke: "currentColor", strokeWidth: "1.5", key: "0" }],
-  ["path", { d: "M19.5 4.5L21.5 2.5", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }],
-  ["path", { d: "M2.5 21.5L4.5 19.5", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "2" }],
-  ["path", { d: "M6.14596 11.84C6.52901 11.3895 7.23686 11.3862 7.68351 11.8329L12.1671 16.3165C12.6138 16.7631 12.6105 17.471 12.16 17.854L10.929 18.9006C10.0441 19.653 8.9651 20.1518 7.79559 20.3491L7.07063 20.4714C6.38601 20.5869 5.66611 20.3478 5.15255 19.8342L4.16577 18.8475C3.65221 18.3339 3.41306 17.614 3.52858 16.9294L3.6509 16.2044C3.84824 15.0349 4.34704 13.9559 5.09939 13.071L6.14596 11.84Z", stroke: "currentColor", strokeWidth: "1.5", key: "3" }],
-  ["path", { d: "M8.5 12.5L10.5 10.5M11.5 15.5L13.5 13.5", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "4" }]
-];
-
-// node_modules/@hugeicons/core-free-icons/dist/esm/Search01Icon.js
-var Search01Icon = [
-  ["path", { d: "M17 17L21 21", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
-  ["path", { d: "M19 11C19 6.58172 15.4183 3 11 3C6.58172 3 3 6.58172 3 11C3 15.4183 6.58172 19 11 19C15.4183 19 19 15.4183 19 11Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }]
-];
-
-// node_modules/@hugeicons/core-free-icons/dist/esm/Share08Icon.js
-var Share08Icon = [
-  ["path", { d: "M21 6.5C21 8.15685 19.6569 9.5 18 9.5C16.3431 9.5 15 8.15685 15 6.5C15 4.84315 16.3431 3.5 18 3.5C19.6569 3.5 21 4.84315 21 6.5Z", stroke: "currentColor", strokeWidth: "1.5", key: "0" }],
-  ["path", { d: "M9 12C9 13.6569 7.65685 15 6 15C4.34315 15 3 13.6569 3 12C3 10.3431 4.34315 9 6 9C7.65685 9 9 10.3431 9 12Z", stroke: "currentColor", strokeWidth: "1.5", key: "1" }],
-  ["path", { d: "M21 17.5C21 19.1569 19.6569 20.5 18 20.5C16.3431 20.5 15 19.1569 15 17.5C15 15.8431 16.3431 14.5 18 14.5C19.6569 14.5 21 15.8431 21 17.5Z", stroke: "currentColor", strokeWidth: "1.5", key: "2" }],
-  ["path", { d: "M8.72852 10.7495L15.2285 7.75M8.72852 13.25L15.2285 16.2495", stroke: "currentColor", strokeWidth: "1.5", key: "3" }]
-];
-
-// node_modules/@hugeicons/core-free-icons/dist/esm/Sun03Icon.js
-var Sun03Icon = [
-  ["path", { d: "M17 12C17 14.7614 14.7614 17 12 17C9.23858 17 7 14.7614 7 12C7 9.23858 9.23858 7 12 7C14.7614 7 17 9.23858 17 12Z", stroke: "currentColor", strokeWidth: "1.5", key: "0" }],
-  ["path", { d: "M12 2V3.5M12 20.5V22M19.0708 19.0713L18.0101 18.0106M5.98926 5.98926L4.9286 4.9286M22 12H20.5M3.5 12H2M19.0713 4.92871L18.0106 5.98937M5.98975 18.0107L4.92909 19.0714", stroke: "currentColor", strokeLinecap: "round", strokeWidth: "1.5", key: "1" }]
-];
-
-// node_modules/@hugeicons/core-free-icons/dist/esm/Tick02Icon.js
-var Tick02Icon = [
-  ["path", { d: "M5 14L8.5 17.5L19 6.5", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
-];
-
-// node_modules/@hugeicons/core-free-icons/dist/esm/UserGroupIcon.js
-var UserGroupIcon = [
-  ["path", { d: "M15.5 11C15.5 9.067 13.933 7.5 12 7.5C10.067 7.5 8.5 9.067 8.5 11C8.5 12.933 10.067 14.5 12 14.5C13.933 14.5 15.5 12.933 15.5 11Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
-  ["path", { d: "M15.4827 11.3499C15.8047 11.4475 16.1462 11.5 16.5 11.5C18.433 11.5 20 9.933 20 8C20 6.067 18.433 4.5 16.5 4.5C14.6851 4.5 13.1928 5.8814 13.0173 7.65013", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }],
-  ["path", { d: "M10.9827 7.65013C10.8072 5.8814 9.31492 4.5 7.5 4.5C5.567 4.5 4 6.067 4 8C4 9.933 5.567 11.5 7.5 11.5C7.85381 11.5 8.19535 11.4475 8.51727 11.3499", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "2" }],
-  ["path", { d: "M22 16.5C22 13.7386 19.5376 11.5 16.5 11.5", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "3" }],
-  ["path", { d: "M17.5 19.5C17.5 16.7386 15.0376 14.5 12 14.5C8.96243 14.5 6.5 16.7386 6.5 19.5", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "4" }],
-  ["path", { d: "M7.5 11.5C4.46243 11.5 2 13.7386 2 16.5", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "5" }]
-];
-
-// node_modules/@hugeicons/core-free-icons/dist/esm/WorkHistoryIcon.js
-var WorkHistoryIcon = [
-  ["path", { d: "M11.0065 21H9.60546C6.02021 21 4.22759 21 3.11379 19.865C2 18.7301 2 16.9034 2 13.25C2 9.59661 2 7.76992 3.11379 6.63496C4.22759 5.5 6.02021 5.5 9.60546 5.5H13.4082C16.9934 5.5 18.7861 5.5 19.8999 6.63496C20.7568 7.50819 20.9544 8.7909 21 11", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
-  ["path", { d: "M18.85 18.85L17.5 17.95V15.7M13 17.5C13 19.9853 15.0147 22 17.5 22C19.9853 22 22 19.9853 22 17.5C22 15.0147 19.9853 13 17.5 13C15.0147 13 13 15.0147 13 17.5Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }],
-  ["path", { d: "M16 5.5L15.9007 5.19094C15.4056 3.65089 15.1581 2.88087 14.5689 2.44043C13.9796 2 13.197 2 11.6316 2H11.3684C9.80304 2 9.02036 2 8.43111 2.44043C7.84186 2.88087 7.59436 3.65089 7.09934 5.19094L7 5.5", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "2" }]
-];
-
-// packages/dsh-news/client/components/icons.tsx
-var import_jsx_runtime8 = require("react/jsx-runtime");
-function icon(shape) {
-  return function({ size: size4 = 18, strokeWidth, ...rest }) {
-    let named = rest["aria-label"] !== void 0;
-    return /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(HugeiconsIcon, { icon: shape, size: size4, strokeWidth: Number(strokeWidth ?? 1.8), "aria-hidden": named ? void 0 : !0, role: named ? "img" : void 0, ...rest });
-  };
-}
-var IconBolt = icon(FlashIcon), IconHeart = icon(FavouriteIcon), IconApps = icon(DashboardSquare02Icon), IconUsers = icon(UserGroupIcon), IconDoc = icon(News01Icon), IconList = icon(LeftToRightListBulletIcon), IconFlame = icon(FireIcon), IconGrid = icon(GridViewIcon), Bookmark = icon(Bookmark02Icon), IconBookmark = ({ filled, className = "", ...rest }) => /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Bookmark, { ...rest, className: "".concat(filled ? "[&_path]:fill-current" : "", " ").concat(className) }), IconChart = icon(ChartHistogramIcon), IconClock = icon(Clock01Icon), IconPlug = icon(PlugSocketIcon), IconInfo = icon(InformationCircleIcon), IconHistory = icon(WorkHistoryIcon), IconMessage = icon(Message01Icon), IconSearch = icon(Search01Icon), IconSun = icon(Sun03Icon), IconMoon = icon(Moon02Icon), IconMonitor = icon(ComputerIcon), IconArrowLeft = icon(ArrowLeft02Icon), IconArrowRight = icon(ArrowRight02Icon), IconArrowUpRight = icon(ArrowUpRight01Icon), IconChevronDown = icon(ArrowDown01Icon), IconChevronRight = icon(ArrowRight01Icon), IconExternal = icon(LinkSquare02Icon), IconDownload = icon(Download01Icon), IconImage = icon(Image01Icon), IconShare = icon(Share08Icon), IconMenu = icon(Menu01Icon), IconClose = icon(Cancel01Icon), IconArrowUp = icon(ArrowUp02Icon), IconTrendUp = icon(ChartIncreaseIcon), IconTrendDown = icon(ChartDecreaseIcon), IconMinus = icon(MinusSignIcon), IconCheck = icon(Tick02Icon), IconCopy = icon(Copy01Icon);
-
-// packages/dsh-news/client/components/shell/nav.ts
-var SIDEBAR = [
-  {
-    title: "\u5185\u5BB9",
-    items: [
-      { to: "/", label: "\u7CBE\u9009", icon: IconBolt, end: !0 },
-      { to: "/all", label: "\u5168\u90E8".concat(withSubject("\u52A8\u6001")), icon: IconList },
-      { to: "/hot", label: "\u70ED\u70B9\u699C", icon: IconFlame },
-      { to: "/daily", label: withSubject("\u65E5\u62A5"), icon: IconDoc },
-      { to: "/topics", label: "\u4E3B\u9898", icon: IconGrid },
-      { to: "/starred", label: "\u6536\u85CF", icon: IconBookmark }
-    ]
-  },
-  // The optional AI-only modules (industry/features.ts).
-  ...FEATURES.leaderboard || FEATURES.codexResetMonitor ? [
-    {
-      title: "\u6A21\u578B",
-      items: [
-        ...FEATURES.leaderboard ? [{ to: "/leaderboard", label: "\u6A21\u578B\u699C", icon: IconChart }] : [],
-        ...FEATURES.codexResetMonitor ? [{ to: "/codex-reset", label: "Tibo\u91CD\u7F6E\u76D1\u63A7", icon: IconHistory }] : []
-      ]
-    }
-  ] : [],
-  {
-    title: "\u66F4\u591A",
-    items: [
-      { to: "/admin/sources", label: "\u8FD0\u884C\u7BA1\u7406", icon: IconApps }
-    ]
-  }
-], TABBAR = [
-  { to: "/", label: "\u7CBE\u9009", icon: IconBolt, end: !0 },
-  { to: "/all", label: "\u5168\u90E8", icon: IconList },
-  { to: "/daily", label: "\u65E5\u62A5", icon: IconDoc },
-  { to: "/more", label: "\u66F4\u591A", icon: IconApps, changelog: !0 }
-], MORE_PATHS = ["/more", "/hot", "/topics", "/starred", "/leaderboard", "/codex-reset", "/agent", "/about", "/changelog", "/feedback", "/terms", "/privacy", "/admin"];
-function tabIsActive(item, pathname) {
-  return item.end ? pathname === item.to : item.to === "/more" ? MORE_PATHS.some((p) => pathname === p || pathname.startsWith("".concat(p, "/"))) : item.to === "/daily" ? /^\/(daily|weekly|monthly)(\/|$)/.test(pathname) : pathname === item.to || pathname.startsWith("".concat(item.to, "/"));
-}
-
-// packages/dsh-news/client/components/shell/Sidebar.tsx
-var import_jsx_runtime9 = require("react/jsx-runtime");
-function useChangelogDot(latestVersion) {
-  let seen = useChangelogSeen(), [mounted, setMounted] = (0, import_react30.useState)(!1);
-  return (0, import_react30.useEffect)(() => setMounted(!0), []), !mounted || !latestVersion ? !1 : !seen || seen < latestVersion;
-}
-function SideLink({ item, dot }) {
-  let { pathname } = useLocation(), isActive = tabIsActive(item, pathname), Icon2 = item.icon;
-  return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
-    Link,
-    {
-      to: item.to,
-      prefetch: "intent",
-      "aria-current": isActive ? "page" : void 0,
-      className: "inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-action px-3 text-[13px] transition-colors duration-150 ".concat(isActive ? "bg-selected font-medium text-ink" : "font-medium text-ink-2 hover:bg-hover hover:text-ink"),
-      children: [
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "flex shrink-0 items-center justify-center ".concat(isActive ? "text-link" : "text-ink-3"), children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Icon2, { size: 16 }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: item.label }),
-        dot && item.changelog && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "size-1.5 shrink-0 rounded-full bg-accent", "aria-label": "\u6709\u65B0\u7684\u66F4\u65B0" })
-      ]
-    }
-  );
-}
-function Sidebar({ changelogVersion }) {
-  let dot = useChangelogDot(changelogVersion), primaryItems = SIDEBAR.filter((section) => section.title !== "\u66F4\u591A").flatMap((section) => section.items), trailingItems = SIDEBAR.filter((section) => section.title === "\u66F4\u591A").flatMap((section) => section.items);
-  return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("header", { "data-window-drag": !0, className: "sticky top-0 z-30 hidden h-[56px] shrink-0 items-center justify-between gap-4 border-b border-line glass-bar px-5 lg:flex lg:pl-[max(1.25rem,var(--dsh-frame-leading-clearance,0px))]", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "flex min-w-0 items-center gap-4", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Link, { to: "/", className: "flex shrink-0 items-center gap-2 text-ink", "aria-label": "".concat(SITE.name, " \u9996\u9875"), children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Wordmark, { size: 20 }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("nav", { className: "no-scrollbar flex items-center gap-1 overflow-x-auto", "aria-label": "\u4E3B\u5BFC\u822A", children: primaryItems.map((item) => /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(SideLink, { item, dot }, item.to)) })
-    ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "flex shrink-0 items-center gap-1.5", children: trailingItems.map((item) => /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(SideLink, { item, dot }, item.to)) })
-  ] });
-}
-
-// packages/dsh-news/client/components/shell/MobileTabBar.tsx
-var import_jsx_runtime10 = require("react/jsx-runtime");
-function MobileTabBar({ changelogVersion }) {
-  let { pathname } = useLocation(), dot = useChangelogDot(changelogVersion);
-  return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("nav", { "aria-label": "\u5E95\u90E8\u5BFC\u822A", className: "fixed inset-x-0 bottom-0 z-40 border-t border-line glass-bar pb-[env(safe-area-inset-bottom)] lg:hidden", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "mx-auto grid h-[54px] max-w-[640px] grid-cols-4", children: TABBAR.map((t) => {
-    let active = tabIsActive(t, pathname), Icon2 = t.icon;
-    return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
-      Link,
-      {
-        to: t.to,
-        prefetch: "intent",
-        "aria-current": active ? "page" : void 0,
-        className: "relative flex flex-col items-center justify-center gap-[3px] text-[11px] transition-colors ".concat(active ? "font-semibold text-link" : "text-ink-3 active:text-ink"),
-        children: [
-          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Icon2, { size: 21 }),
-          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: t.label }),
-          dot && t.changelog && /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "absolute right-[calc(50%-17px)] top-2 size-1.5 rounded-full bg-accent", "aria-label": "\u6709\u65B0\u7684\u66F4\u65B0" })
-        ]
-      },
-      t.to
-    );
-  }) }) });
-}
-
-// packages/dsh-news/client/components/shell/Chrome.tsx
-var import_react31 = require("react");
-var import_jsx_runtime11 = require("react/jsx-runtime");
-function NavigationProgress({ active }) {
-  let [visible, setVisible] = (0, import_react31.useState)(!1), timer = (0, import_react31.useRef)(null);
-  return (0, import_react31.useEffect)(() => (active ? timer.current = setTimeout(() => setVisible(!0), 150) : (timer.current && clearTimeout(timer.current), setVisible(!1)), () => {
-    timer.current && clearTimeout(timer.current);
-  }), [active]), /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "pointer-events-none fixed inset-x-0 top-0 z-[60] h-[2px] overflow-hidden", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
-    "div",
-    {
-      className: "h-full origin-left bg-accent",
-      style: {
-        transform: "scaleX(".concat(visible ? 0.85 : active ? 0 : 1, ")"),
-        opacity: visible ? 1 : 0,
-        transition: visible ? "transform 2.4s cubic-bezier(0.1, 0.7, 0.2, 1), opacity 120ms" : "transform 200ms, opacity 300ms 120ms"
-      }
-    }
-  ) });
-}
-function BackToTop() {
-  let [shown, setShown] = (0, import_react31.useState)(!1);
-  return (0, import_react31.useEffect)(() => {
-    let onScroll = () => setShown((document.querySelector(".dsh-news-root .news-scroll")?.scrollTop ?? 0) > (document.querySelector(".dsh-news-root .news-scroll")?.clientHeight ?? 0) * 1.2);
-    return onScroll(), document.querySelector(".dsh-news-root .news-scroll")?.addEventListener("scroll", onScroll, { passive: !0 }), () => document.querySelector(".dsh-news-root .news-scroll")?.removeEventListener("scroll", onScroll);
-  }, []), /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
-    "button",
-    {
-      type: "button",
-      "aria-label": "\u56DE\u5230\u9876\u90E8",
-      onClick: () => document.querySelector(".dsh-news-root .news-scroll")?.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }),
-      className: "fixed bottom-[calc(70px+env(safe-area-inset-bottom))] right-4 z-30 flex size-11 items-center justify-center rounded-full border border-line bg-surface text-ink-2 shadow-[var(--float-shadow)] transition-all duration-200 hover:text-ink lg:bottom-6 lg:right-6 ".concat(shown ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-2 opacity-0"),
-      children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(IconArrowUp, { size: 18 })
-    }
-  );
-}
-
-// packages/dsh-news/client/lib/hydration.ts
-var import_react32 = require("react"), hydrated = !1;
-function useEntrance() {
-  let [entrance] = (0, import_react32.useState)(() => hydrated);
-  return entrance;
-}
-function useHydratedFlag() {
-  (0, import_react32.useEffect)(() => {
-    hydrated = !0;
-  }, []);
-}
-
-// packages/dsh-news/client/root.tsx
-var import_jsx_runtime12 = require("react/jsx-runtime"), loader = async () => (await refreshReader(), { changelogVersion: null });
-function App() {
-  useHydratedFlag();
-  let { pathname } = useLocation(), navigation = useNavigation(), root = useNewsPortal();
-  return (0, import_react33.useEffect)(() => {
-    root?.querySelector(".news-scroll")?.scrollTo({ top: 0 });
-  }, [pathname, root]), pathname.startsWith("/admin") ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Outlet, {}) : /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "flex min-h-dvh flex-col", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(NavigationProgress, { active: navigation.state === "loading" }),
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
-      "a",
-      {
-        href: "#news-main",
-        className: "sr-only focus:not-sr-only focus:absolute focus:z-[70]",
-        children: "\u8DF3\u5230\u6B63\u6587"
-      }
-    ),
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Sidebar, { changelogVersion: null }),
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
-      "main",
-      {
-        id: "news-main",
-        className: "min-w-0 flex-1 pb-[calc(72px+env(safe-area-inset-bottom))] lg:px-6 lg:pb-[56px] lg:pt-5",
-        children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "mx-auto w-full max-w-[640px] px-4 lg:max-w-[var(--page-max-wide)] lg:px-0", children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Outlet, {}) })
-      }
-    ),
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(MobileTabBar, { changelogVersion: null }),
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(BackToTop, {}),
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Toaster, {})
-  ] });
-}
-function ErrorBoundary() {
-  let error = useRouteError();
-  return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "mx-auto max-w-lg p-8 text-ink", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("h1", { className: "text-xl font-semibold", children: "\u6682\u65F6\u65E0\u6CD5\u52A0\u8F7D" }),
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("p", { className: "my-4 text-ink-3", children: error instanceof Error ? error.message : "\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002" }),
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Link, { to: "/all", className: "text-link", children: "\u8FD4\u56DE\u5168\u90E8\u52A8\u6001" })
-  ] });
-}
-
-// packages/dsh-news/client/routes/home.tsx
-var home_exports = {};
-__export(home_exports, {
-  default: () => Home,
-  loader: () => loader2
-});
-
-// packages/dsh-news/industry/taxonomy.js
-var CATEGORIES = [
-  { key: "ai-models", label: "\u6A21\u578B", section: "\u6A21\u578B\u53D1\u5E03/\u66F4\u65B0", guide: "\u65B0\u6A21\u578B\u3001\u6A21\u578B\u7248\u672C\u3001\u6743\u91CD\u5F00\u653E\u3001\u6A21\u578B\u80FD\u529B\u4E0E\u4EF7\u683C\u53D8\u5316\u7684\u53D1\u5E03\u4E0E\u8BC4\u6D4B\u7ED3\u679C" },
-  { key: "ai-products", label: "\u4EA7\u54C1", section: "\u4EA7\u54C1\u53D1\u5E03/\u66F4\u65B0", guide: "AI \u4EA7\u54C1\u3001\u529F\u80FD\u3001\u5E94\u7528\u3001\u5DE5\u5177\u3001API \u4E0E\u5E73\u53F0\u7684\u53D1\u5E03\u548C\u66F4\u65B0" },
-  { key: "industry", label: "\u884C\u4E1A", section: "\u884C\u4E1A\u52A8\u6001", guide: "\u516C\u53F8\u7ECF\u8425\u3001\u878D\u8D44\u5E76\u8D2D\u3001\u4EBA\u4E8B\u3001\u5408\u4F5C\u3001\u8BC9\u8BBC\u3001\u76D1\u7BA1\u4E0E\u653F\u7B56\u3001\u5E02\u573A\u4E0E\u57FA\u7840\u8BBE\u65BD" },
-  { key: "paper", label: "\u8BBA\u6587", section: "\u8BBA\u6587\u7814\u7A76", guide: "\u7814\u7A76\u8BBA\u6587\u3001\u6280\u672F\u62A5\u544A\u3001\u57FA\u51C6\u4E0E\u6570\u636E\u96C6" },
-  { key: "tip", label: "\u6559\u7A0B", section: "\u6280\u5DE7\u4E0E\u89C2\u70B9", guide: "\u6559\u7A0B\u3001\u5B9E\u8DF5\u7ECF\u9A8C\u3001\u4F7F\u7528\u6280\u5DE7\u3001\u63D0\u793A\u8BCD\u4E0E\u5DE5\u5177\u7528\u6CD5\u3001\u6DF1\u5EA6\u6280\u672F\u8BB2\u89E3" },
-  { key: "opinion", label: "\u89C2\u70B9", section: "\u6280\u5DE7\u4E0E\u89C2\u70B9", guide: "\u4EBA\u7269\u89C2\u70B9\u3001\u8BC4\u8BBA\u3001\u5206\u6790\u3001\u8BBF\u8C08\u3001\u73B0\u8C61\u4E0E\u8D8B\u52BF\u8BA8\u8BBA" }
-];
-
-// packages/dsh-news/contracts/taxonomy.js
-var CATEGORY_KEYS = CATEGORIES.map((c) => c.key), CATEGORY_LABELS = Object.fromEntries(CATEGORIES.map((c) => [c.key, c.label]));
-function isCategoryKey(value) {
-  return typeof value == "string" && CATEGORY_KEYS.includes(value);
-}
-var CHANNEL_KEYS = ["all", "news", "x", "firstParty"], CHANNEL_LABELS = {
-  all: "\u5168\u90E8",
-  news: "\u8D44\u8BAF",
-  x: "X",
-  firstParty: "\u4E00\u624B"
-};
-function isChannelKey(value) {
-  return typeof value == "string" && CHANNEL_KEYS.includes(value);
-}
-
-// packages/dsh-news/client/lib/api.server.ts
-var ApiError = class extends Error {
-  status;
-  code;
-  retryAfter;
-  constructor(status, code, retryAfter) {
-    super("api ".concat(status, " ").concat(code ?? "")), this.status = status, this.code = code, this.retryAfter = retryAfter;
-  }
-};
-async function apiGet(path, init = {}) {
-  return rpc("site/get", { path }, init.signal);
-}
-async function loadOr404(path, opts = {}) {
-  try {
-    return await apiGet(path, { responseHeaders: opts.responseHeaders, signal: opts.signal });
-  } catch (error) {
-    if (opts.signal?.aborted) throw error;
-    if (error instanceof ApiError) {
-      if (error.status === 404) throw data({ message: "not_found" }, { status: 404 });
-      if (error.status === 503 && opts.busyRedirect) throw redirect(opts.busyRedirect);
-      if (error.status === 400) throw data({ message: "bad_request" }, { status: 400 });
-    }
-    throw data({ message: "unavailable" }, { status: 503 });
-  }
-}
-function queryString(params) {
-  let sp = new URLSearchParams();
-  for (let [k, v] of Object.entries(params)) v != null && v !== "" && sp.set(k, String(v));
-  let s = sp.toString();
-  return s ? "?".concat(s) : "";
-}
-function releaseBoundCache(refreshAt, maxSeconds, now2 = Date.now(), upstream) {
-  let deadline = Math.floor(now2 / 1e3) + maxSeconds;
-  refreshAt && (deadline = Math.min(deadline, Math.floor(Date.parse(refreshAt) / 1e3)));
-  let sourceDeadline = upstream?.get("X-Accel-Expires");
-  sourceDeadline?.startsWith("@") && (deadline = Math.min(deadline, Number(sourceDeadline.slice(1)))), (sourceDeadline === "0" || /(?:no-cache|no-store)/i.test(upstream?.get("Cache-Control") ?? "")) && (deadline = Math.floor(now2 / 1e3));
-  let seconds = Math.max(0, Math.floor(deadline - now2 / 1e3));
-  return {
-    "Cache-Control": seconds > 0 ? "public, max-age=0, s-maxage=".concat(seconds) : "no-cache",
-    "X-Accel-Expires": seconds > 0 ? "@".concat(deadline) : "0"
-  };
-}
-
-// packages/dsh-news/client/features/feed/Timeline.tsx
-var import_react46 = require("react");
-
-// packages/dsh-news/client/components/ui/Presence.tsx
-var import_react34 = require("react"), import_jsx_runtime13 = require("react/jsx-runtime");
-function Presence({ show, children, enter, exit, duration: duration2 }) {
-  let [phase, setPhase] = (0, import_react34.useState)(show ? "still" : "gone"), last = (0, import_react34.useRef)(children);
-  show && (last.current = children);
-  let mounted = (0, import_react34.useRef)(!1);
-  if ((0, import_react34.useEffect)(() => {
-    if (!mounted.current) {
-      mounted.current = !0;
-      return;
-    }
-    if (show) {
-      setPhase("in");
-      return;
-    }
-    setPhase((p) => p === "gone" ? p : "out");
-    let timer = setTimeout(() => setPhase((p) => p === "out" ? "gone" : p), duration2);
-    return () => clearTimeout(timer);
-  }, [show, duration2]), !show && phase === "gone") return null;
-  let child = show ? children : last.current, cls = show ? phase === "in" ? enter : "" : exit;
-  return (0, import_react34.cloneElement)(child, { className: "".concat(child.props.className ?? "", " ").concat(cls).trim() });
-}
-function Collapse({ open, children, duration: duration2 = 240, className = "" }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Presence, { show: open, enter: "anim-collapse-in", exit: "anim-collapse-out", duration: duration2, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "grid ".concat(className), style: { "--anim-ms": "".concat(duration2, "ms") }, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "min-h-0 overflow-hidden", children }) }) });
-}
-
-// packages/dsh-news/client/features/feed/FeedItem.tsx
-var import_react41 = require("react");
-
-// packages/dsh-news/client/components/ui/IntentLink.tsx
 var import_react35 = require("react");
-var import_jsx_runtime14 = require("react/jsx-runtime");
-function IntentLink({ onFocus, onBlur, onMouseEnter, onMouseLeave, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, ...props }) {
-  let [ready, setReady] = (0, import_react35.useState)(!1), timer = (0, import_react35.useRef)(null), clear = () => {
-    timer.current !== null && clearTimeout(timer.current), timer.current = null;
-  }, start = () => {
-    clear(), timer.current = setTimeout(() => {
-      timer.current = null, setReady(!0);
-    }, 100);
-  }, cancel = () => {
-    clear(), setReady(!1);
-  };
-  return (0, import_react35.useEffect)(() => (cancel(), clear), [props.to]), /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
-    Link,
-    {
-      ...props,
-      prefetch: ready ? "render" : "none",
-      onFocus: (e) => {
-        onFocus?.(e), e.defaultPrevented || start();
-      },
-      onBlur: (e) => {
-        onBlur?.(e), cancel();
-      },
-      onMouseEnter: (e) => {
-        onMouseEnter?.(e), e.defaultPrevented || start();
-      },
-      onMouseLeave: (e) => {
-        onMouseLeave?.(e), cancel();
-      },
-      onTouchStart: (e) => {
-        onTouchStart?.(e), e.defaultPrevented || start();
-      },
-      onTouchMove: (e) => {
-        onTouchMove?.(e), cancel();
-      },
-      onTouchEnd: (e) => {
-        onTouchEnd?.(e), cancel();
-      },
-      onTouchCancel: (e) => {
-        onTouchCancel?.(e), cancel();
-      }
-    }
-  );
-}
 
-// packages/dsh-news/client/components/ui/Badge.tsx
-var import_jsx_runtime15 = require("react/jsx-runtime"), TONES = {
-  selected: "bg-selected text-ink",
-  accent: "ring-1 ring-inset ring-line text-ink-3",
-  warn: "bg-warn-soft text-warn-ink",
-  hot: "bg-selected text-ink",
-  ok: "bg-ok-soft text-ok-ink",
-  neutral: "bg-track text-ink-2"
-};
-function Badge({ tone = "neutral", dot = !1, children, className = "", title }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { title, className: "inline-flex h-[18px] shrink-0 items-center gap-1 rounded-action px-2 text-[11px] font-medium leading-none ".concat(TONES[tone], " ").concat(className), children: [
-    dot && /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "size-[5px] rounded-full bg-current", "aria-hidden": "true" }),
-    children
-  ] });
-}
-function SelectedBadge() {
-  return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Badge, { tone: "selected", dot: !0, children: "\u7CBE\u9009" });
-}
-
-// packages/dsh-news/client/components/ui/Score.tsx
-var import_jsx_runtime16 = require("react/jsx-runtime"), TIERS = [
-  { min: 85, className: "bg-selected text-ink ring-line-strong" },
-  { min: 70, className: "text-ink ring-line-strong" },
-  { min: 0, className: "text-ink-3 ring-line-strong" }
-];
-function ScoreLabel({ score, compact = !1 }) {
-  if (score === null) return null;
-  let value = Math.round(score), tier = TIERS.find((t) => value >= t.min);
-  return /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)(
-    "span",
-    {
-      role: compact ? "img" : void 0,
-      "aria-label": compact ? "AI \u8BC4\u5206 ".concat(value, " \u5206") : void 0,
-      className: "inline-flex h-5 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-action px-2 ring-1 ring-inset ".concat(tier.className),
-      children: [
-        !compact && /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)(import_jsx_runtime16.Fragment, { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("span", { className: "text-[11px] font-medium leading-none", children: "AI \u8BC4\u5206" }),
-          /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("span", { className: "h-2.5 w-px bg-current opacity-25", "aria-hidden": "true" })
-        ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("span", { className: "mono text-[12px] font-semibold leading-none tabular-nums", children: value })
-      ]
-    }
-  );
-}
-
-// packages/dsh-news/client/features/feed/parts.tsx
-var import_react39 = require("react");
-
-// packages/dsh-news/client/components/ui/SourceAvatar.tsx
-var import_react36 = require("react");
-
-// packages/dsh-news/contracts/time.js
-function beijingDate(instant) {
-  return new Date(new Date(instant).getTime() + 288e5).toISOString().slice(0, 10);
-}
-function beijingTime(instant) {
-  return new Date(new Date(instant).getTime() + 288e5).toISOString().slice(11, 16);
-}
-var WEEKDAYS = ["\u661F\u671F\u65E5", "\u661F\u671F\u4E00", "\u661F\u671F\u4E8C", "\u661F\u671F\u4E09", "\u661F\u671F\u56DB", "\u661F\u671F\u4E94", "\u661F\u671F\u516D"];
-function beijingWeekday(date) {
-  return WEEKDAYS[(/* @__PURE__ */ new Date("".concat(date, "T00:00:00Z"))).getUTCDay()];
-}
-
-// packages/dsh-news/client/lib/format.ts
-function relativeTime(iso, now2 = Date.now()) {
-  let t = Date.parse(iso), s = Math.max(0, Math.round((now2 - t) / 1e3));
-  if (s < 60) return "\u521A\u521A";
-  let m2 = Math.round(s / 60);
-  if (m2 < 60) return "".concat(m2, " \u5206\u949F\u524D");
-  let h = Math.round(m2 / 60);
-  if (h < 24) return "".concat(h, " \u5C0F\u65F6\u524D");
-  let d = Math.round(h / 24);
-  return d < 30 ? "".concat(d, " \u5929\u524D") : beijingDate(iso);
-}
-function fullDateTime(iso) {
-  return "".concat(beijingDate(iso), " ").concat(beijingTime(iso));
-}
-function monthDayTime(iso) {
-  let [, m2, d] = beijingDate(iso).split("-").map(Number);
-  return "".concat(m2, "\u6708").concat(d, "\u65E5 ").concat(beijingTime(iso));
-}
-function shortSourceName(name) {
-  let m2 = /^X[:：]\s*(.+?)\s*\(@[^)]+\)\s*$/.exec(name);
-  return m2 ? m2[1].replace(/（.*?）/g, "").trim() : name.replace(/（RSS）|（网页）|（API）/g, "").trim();
-}
-function sourceInitial(name) {
-  return (shortSourceName(name).replace(/^[^\p{L}\p{N}]+/u, "")[0] ?? "A").toUpperCase();
-}
-
-// packages/dsh-news/client/components/ui/SourceAvatar.tsx
-var import_jsx_runtime17 = require("react/jsx-runtime");
-function SourceAvatar({ name, iconUrl, avatarUrl, iconSrcSet, avatarSrcSet, size: size4 = 18 }) {
-  let [failed, setFailed] = (0, import_react36.useState)(!1), src = avatarUrl ?? iconUrl;
-  if (src && !failed)
-    return /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
-      "img",
-      {
-        src,
-        srcSet: avatarUrl ? avatarSrcSet : iconSrcSet,
-        sizes: "".concat(size4, "px"),
-        decoding: "async",
-        alt: "",
-        width: size4,
-        height: size4,
-        loading: "lazy",
-        onError: () => setFailed(!0),
-        className: "shrink-0 rounded-full bg-bg-sunk object-cover",
-        style: { width: size4, height: size4 }
-      }
-    );
-  let h = 0;
-  for (let ch of name) h = (h * 31 + ch.charCodeAt(0)) % 360;
-  return /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
-    "span",
-    {
-      "aria-hidden": "true",
-      className: "inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white",
-      style: { width: size4, height: size4, fontSize: Math.max(9, Math.round(size4 * 0.5)), background: "oklch(0.6 0.07 ".concat(h, ")") },
-      children: sourceInitial(name)
-    }
-  );
-}
+// packages/dsh-news/client/components/ui/Controls.tsx
+var import_react34 = require("react");
 
 // node_modules/@radix-ui/react-visually-hidden/dist/index.mjs
 var React18 = __toESM(require("react"), 1);
@@ -12416,7 +11657,7 @@ __name2(isPromiseLike, "isPromiseLike");
 var createSlotError = /* @__PURE__ */ __name2((ownerName) => "".concat(ownerName, " failed to slot onto its children. Expected a single React element child or `Slottable`."), "createSlotError"), createSlottableError = /* @__PURE__ */ __name2((ownerName) => "".concat(ownerName, " failed to slot onto its `Slottable`. Expected `Slottable` to receive a single React element child."), "createSlottableError"), use = React16[" use ".trim().toString()];
 
 // node_modules/@radix-ui/react-primitive/dist/index.mjs
-var import_jsx_runtime18 = require("react/jsx-runtime"), __defProp4 = Object.defineProperty, __name3 = (target, value) => __defProp4(target, "name", { value, configurable: !0 }), NODES = [
+var import_jsx_runtime7 = require("react/jsx-runtime"), __defProp4 = Object.defineProperty, __name3 = (target, value) => __defProp4(target, "name", { value, configurable: !0 }), NODES = [
   "a",
   "button",
   "div",
@@ -12437,7 +11678,7 @@ var import_jsx_runtime18 = require("react/jsx-runtime"), __defProp4 = Object.def
 ], Primitive = NODES.reduce((primitive, node) => {
   let Slot4 = createSlot("Primitive.".concat(node)), Node2 = React17.forwardRef((props, forwardedRef) => {
     let { asChild, ...primitiveProps } = props, Comp = asChild ? Slot4 : node;
-    return typeof window < "u" && (window[/* @__PURE__ */ Symbol.for("radix-ui")] = !0), /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(Comp, { ...primitiveProps, ref: forwardedRef });
+    return typeof window < "u" && (window[/* @__PURE__ */ Symbol.for("radix-ui")] = !0), /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Comp, { ...primitiveProps, ref: forwardedRef });
   });
   return Node2.displayName = "Primitive.".concat(node), { ...primitive, [node]: Node2 };
 }, {});
@@ -12447,7 +11688,7 @@ function dispatchDiscreteCustomEvent(target, event) {
 __name3(dispatchDiscreteCustomEvent, "dispatchDiscreteCustomEvent");
 
 // node_modules/@radix-ui/react-visually-hidden/dist/index.mjs
-var import_jsx_runtime19 = require("react/jsx-runtime"), __defProp5 = Object.defineProperty, __name4 = (target, value) => __defProp5(target, "name", { value, configurable: !0 }), VISUALLY_HIDDEN_STYLES = Object.freeze({
+var import_jsx_runtime8 = require("react/jsx-runtime"), __defProp5 = Object.defineProperty, __name4 = (target, value) => __defProp5(target, "name", { value, configurable: !0 }), VISUALLY_HIDDEN_STYLES = Object.freeze({
   // See: https://github.com/twbs/bootstrap/blob/main/scss/mixins/_visually-hidden.scss
   position: "absolute",
   border: 0,
@@ -12461,7 +11702,7 @@ var import_jsx_runtime19 = require("react/jsx-runtime"), __defProp5 = Object.def
   wordWrap: "normal"
 }), VisuallyHidden = /* @__PURE__ */ React18.forwardRef(
   /* @__PURE__ */ __name4(function(props, forwardedRef) {
-    return /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
+    return /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
       Primitive.span,
       {
         ...props,
@@ -12473,14 +11714,14 @@ var import_jsx_runtime19 = require("react/jsx-runtime"), __defProp5 = Object.def
 ), Root = VisuallyHidden;
 
 // node_modules/@radix-ui/react-context/dist/index.mjs
-var React19 = __toESM(require("react"), 1), import_jsx_runtime20 = require("react/jsx-runtime"), __defProp6 = Object.defineProperty, __name5 = (target, value) => __defProp6(target, "name", { value, configurable: !0 });
+var React19 = __toESM(require("react"), 1), import_jsx_runtime9 = require("react/jsx-runtime"), __defProp6 = Object.defineProperty, __name5 = (target, value) => __defProp6(target, "name", { value, configurable: !0 });
 // @__NO_SIDE_EFFECTS__
 function createContext22(rootComponentName, defaultContext) {
   let Context = React19.createContext(defaultContext);
   Context.displayName = rootComponentName + "Context";
   let Provider2 = /* @__PURE__ */ __name5((props) => {
     let { children, ...context } = props, value = React19.useMemo(() => context, Object.values(context));
-    return /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Context.Provider, { value, children });
+    return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Context.Provider, { value, children });
   }, "Provider");
   Provider2.displayName = rootComponentName + "Provider";
   function useContext22(consumerName, options2 = {}) {
@@ -12503,7 +11744,7 @@ function createContextScope(scopeName, createContextScopeDeps = []) {
     defaultContexts = [...defaultContexts, defaultContext];
     let Provider2 = /* @__PURE__ */ __name5((props) => {
       let { scope, children, ...context } = props, Context = scope?.[scopeName]?.[index2] || BaseContext, value = React19.useMemo(() => context, Object.values(context));
-      return /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Context.Provider, { value, children });
+      return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Context.Provider, { value, children });
     }, "Provider");
     Provider2.displayName = rootComponentName + "Provider";
     function useContext22(consumerName, scope, options2 = {}) {
@@ -12551,8 +11792,8 @@ __name5(composeContextScopes, "composeContextScopes");
 
 // node_modules/@radix-ui/react-collection/dist/index.mjs
 var React20 = __toESM(require("react"), 1);
-var import_jsx_runtime21 = require("react/jsx-runtime"), React22 = __toESM(require("react"), 1);
-var import_jsx_runtime22 = require("react/jsx-runtime"), __defProp7 = Object.defineProperty, __name6 = (target, value) => __defProp7(target, "name", { value, configurable: !0 });
+var import_jsx_runtime10 = require("react/jsx-runtime"), React22 = __toESM(require("react"), 1);
+var import_jsx_runtime11 = require("react/jsx-runtime"), __defProp7 = Object.defineProperty, __name6 = (target, value) => __defProp7(target, "name", { value, configurable: !0 });
 // @__NO_SIDE_EFFECTS__
 function createCollection(name) {
   let PROVIDER_NAME2 = name + "CollectionProvider", [createCollectionContext, createCollectionScope4] = createContextScope(PROVIDER_NAME2), [CollectionProviderImpl, useCollectionContext] = createCollectionContext(
@@ -12560,13 +11801,13 @@ function createCollection(name) {
     { collectionRef: { current: null }, itemMap: /* @__PURE__ */ new Map() }
   ), CollectionProvider = /* @__PURE__ */ __name6((props) => {
     let { scope, children } = props, ref = React20.useRef(null), itemMap = React20.useRef(/* @__PURE__ */ new Map()).current;
-    return /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(CollectionProviderImpl, { scope, itemMap, collectionRef: ref, children });
+    return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(CollectionProviderImpl, { scope, itemMap, collectionRef: ref, children });
   }, "CollectionProvider");
   CollectionProvider.displayName = PROVIDER_NAME2;
   let COLLECTION_SLOT_NAME = name + "CollectionSlot", CollectionSlotImpl = createSlot(COLLECTION_SLOT_NAME), CollectionSlot = React20.forwardRef(
     (props, forwardedRef) => {
       let { scope, children } = props, context = useCollectionContext(COLLECTION_SLOT_NAME, scope), composedRefs = useComposedRefs2(forwardedRef, context.collectionRef);
-      return /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(CollectionSlotImpl, { ref: composedRefs, children });
+      return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(CollectionSlotImpl, { ref: composedRefs, children });
     }
   );
   CollectionSlot.displayName = COLLECTION_SLOT_NAME;
@@ -12575,7 +11816,7 @@ function createCollection(name) {
       let { scope, children, ...itemData } = props, ref = React20.useRef(null), composedRefs = useComposedRefs2(forwardedRef, ref), context = useCollectionContext(ITEM_SLOT_NAME, scope);
       return React20.useEffect(() => (context.itemMap.set(ref, { ref, ...itemData }), () => {
         context.itemMap.delete(ref);
-      })), /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(CollectionItemSlotImpl, { [ITEM_DATA_ATTR]: "", ref: composedRefs, children });
+      })), /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(CollectionItemSlotImpl, { [ITEM_DATA_ATTR]: "", ref: composedRefs, children });
     }
   );
   CollectionItemSlot.displayName = ITEM_SLOT_NAME;
@@ -12818,11 +12059,11 @@ function createCollection2(name) {
       setItemMap: /* @__PURE__ */ __name6(() => {
       }, "setItemMap")
     }
-  ), CollectionProvider = /* @__PURE__ */ __name6(({ state, ...props }) => state ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(CollectionProviderImpl, { ...props, state }) : /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(CollectionInit, { ...props }), "CollectionProvider");
+  ), CollectionProvider = /* @__PURE__ */ __name6(({ state, ...props }) => state ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(CollectionProviderImpl, { ...props, state }) : /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(CollectionInit, { ...props }), "CollectionProvider");
   CollectionProvider.displayName = PROVIDER_NAME2;
   let CollectionInit = /* @__PURE__ */ __name6((props) => {
     let state = useInitCollection();
-    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(CollectionProviderImpl, { ...props, state });
+    return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(CollectionProviderImpl, { ...props, state });
   }, "CollectionInit");
   CollectionInit.displayName = PROVIDER_NAME2 + "Init";
   let CollectionProviderImpl = /* @__PURE__ */ __name6((props) => {
@@ -12839,7 +12080,7 @@ function createCollection2(name) {
       }), () => {
         observer2.disconnect();
       };
-    }, [collectionElement]), /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
+    }, [collectionElement]), /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
       CollectionContextProvider,
       {
         scope,
@@ -12856,7 +12097,7 @@ function createCollection2(name) {
   let COLLECTION_SLOT_NAME = name + "CollectionSlot", CollectionSlotImpl = createSlot(COLLECTION_SLOT_NAME), CollectionSlot = React22.forwardRef(
     (props, forwardedRef) => {
       let { scope, children } = props, context = useCollectionContext(COLLECTION_SLOT_NAME, scope), composedRefs = useComposedRefs2(forwardedRef, context.collectionRef);
-      return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(CollectionSlotImpl, { ref: composedRefs, children });
+      return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(CollectionSlotImpl, { ref: composedRefs, children });
     }
   );
   CollectionSlot.displayName = COLLECTION_SLOT_NAME;
@@ -12870,7 +12111,7 @@ function createCollection2(name) {
         return setItemMap((map) => element ? map.has(element) ? map.set(element, { ...itemData2, element }).toSorted(sortByDocumentPosition) : (map.set(element, { ...itemData2, element }), map.toSorted(sortByDocumentPosition)) : map), () => {
           setItemMap((map) => !element || !map.has(element) ? map : (map.delete(element), new OrderedDict(map)));
         };
-      }, [element, memoizedItemData, setItemMap]), /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(CollectionItemSlotImpl, { [ITEM_DATA_ATTR]: "", ref: composedRefs, children });
+      }, [element, memoizedItemData, setItemMap]), /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(CollectionItemSlotImpl, { [ITEM_DATA_ATTR]: "", ref: composedRefs, children });
     }
   );
   CollectionItemSlot.displayName = ITEM_SLOT_NAME;
@@ -13092,7 +12333,7 @@ function useStateMachine(initialState, machine) {
   return React27.useReducer((state, event) => machine[state][event] ?? state, initialState);
 }
 __name10(useStateMachine, "useStateMachine");
-var Presence2 = /* @__PURE__ */ __name10((props) => {
+var Presence = /* @__PURE__ */ __name10((props) => {
   let { present, children } = props, presence = usePresence2(present), child = typeof children == "function" ? children({ present: presence.isPresent }) : React26.Children.only(children), ref = useStableComposedRefs(presence.ref, getElementRef2(child));
   return typeof children == "function" || presence.isPresent ? React26.cloneElement(child, { ref }) : null;
 }, "Presence");
@@ -13195,7 +12436,7 @@ function useId5(deterministicId) {
 __name11(useId5, "useId");
 
 // node_modules/@radix-ui/react-direction/dist/index.mjs
-var React29 = __toESM(require("react"), 1), import_jsx_runtime23 = require("react/jsx-runtime"), __defProp13 = Object.defineProperty, __name12 = (target, value) => __defProp13(target, "name", { value, configurable: !0 }), DirectionContext = React29.createContext(void 0);
+var React29 = __toESM(require("react"), 1), import_jsx_runtime12 = require("react/jsx-runtime"), __defProp13 = Object.defineProperty, __name12 = (target, value) => __defProp13(target, "name", { value, configurable: !0 }), DirectionContext = React29.createContext(void 0);
 function useDirection(localDir) {
   let globalDir = React29.useContext(DirectionContext);
   return localDir || globalDir || "ltr";
@@ -13240,7 +12481,7 @@ function useCallbackRef(callback) {
 __name13(useCallbackRef, "useCallbackRef");
 
 // node_modules/@radix-ui/react-dismissable-layer/dist/index.mjs
-var import_jsx_runtime24 = require("react/jsx-runtime"), __defProp15 = Object.defineProperty, __name14 = (target, value) => __defProp15(target, "name", { value, configurable: !0 }), CONTEXT_UPDATE = "dismissableLayer.update", POINTER_DOWN_OUTSIDE = "dismissableLayer.pointerDownOutside", FOCUS_OUTSIDE = "dismissableLayer.focusOutside", originalBodyPointerEvents, DismissableLayerContext = React31.createContext({
+var import_jsx_runtime13 = require("react/jsx-runtime"), __defProp15 = Object.defineProperty, __name14 = (target, value) => __defProp15(target, "name", { value, configurable: !0 }), CONTEXT_UPDATE = "dismissableLayer.update", POINTER_DOWN_OUTSIDE = "dismissableLayer.pointerDownOutside", FOCUS_OUTSIDE = "dismissableLayer.focusOutside", originalBodyPointerEvents, DismissableLayerContext = React31.createContext({
   layers: /* @__PURE__ */ new Set(),
   layersWithOutsidePointerEventsDisabled: /* @__PURE__ */ new Set(),
   branches: /* @__PURE__ */ new Set(),
@@ -13306,7 +12547,7 @@ var import_jsx_runtime24 = require("react/jsx-runtime"), __defProp15 = Object.de
     }, [node, context]), React31.useEffect(() => {
       let handleUpdate = /* @__PURE__ */ __name14(() => force({}), "handleUpdate");
       return document.addEventListener(CONTEXT_UPDATE, handleUpdate), () => document.removeEventListener(CONTEXT_UPDATE, handleUpdate);
-    }, []), /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(
+    }, []), /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
       Primitive.div,
       {
         ...layerProps,
@@ -13448,7 +12689,7 @@ __name14(handleAndDispatchCustomEvent, "handleAndDispatchCustomEvent");
 
 // node_modules/@radix-ui/react-focus-scope/dist/index.mjs
 var React32 = __toESM(require("react"), 1);
-var import_jsx_runtime25 = require("react/jsx-runtime"), __defProp16 = Object.defineProperty, __name15 = (target, value) => __defProp16(target, "name", { value, configurable: !0 }), AUTOFOCUS_ON_MOUNT = "focusScope.autoFocusOnMount", AUTOFOCUS_ON_UNMOUNT = "focusScope.autoFocusOnUnmount", EVENT_OPTIONS = { bubbles: !1, cancelable: !0 }, FocusScope = /* @__PURE__ */ React32.forwardRef(
+var import_jsx_runtime14 = require("react/jsx-runtime"), __defProp16 = Object.defineProperty, __name15 = (target, value) => __defProp16(target, "name", { value, configurable: !0 }), AUTOFOCUS_ON_MOUNT = "focusScope.autoFocusOnMount", AUTOFOCUS_ON_UNMOUNT = "focusScope.autoFocusOnUnmount", EVENT_OPTIONS = { bubbles: !1, cancelable: !0 }, FocusScope = /* @__PURE__ */ React32.forwardRef(
   /* @__PURE__ */ __name15(function(props, forwardedRef) {
     let {
       loop = !1,
@@ -13514,7 +12755,7 @@ var import_jsx_runtime25 = require("react/jsx-runtime"), __defProp16 = Object.de
       },
       [loop, trapped, focusScope.paused]
     );
-    return /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(Primitive.div, { tabIndex: -1, ...scopeProps, ref: composedRefs, onKeyDown: handleKeyDown });
+    return /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Primitive.div, { tabIndex: -1, ...scopeProps, ref: composedRefs, onKeyDown: handleKeyDown });
   }, "FocusScope")
 );
 function focusFirst(candidates, { select = !1 } = {}) {
@@ -13593,12 +12834,12 @@ __name15(removeLinks, "removeLinks");
 
 // node_modules/@radix-ui/react-portal/dist/index.mjs
 var React33 = __toESM(require("react"), 1), ReactDOM2 = __toESM(require("react-dom"), 1);
-var import_jsx_runtime26 = require("react/jsx-runtime"), __defProp17 = Object.defineProperty, __name16 = (target, value) => __defProp17(target, "name", { value, configurable: !0 }), Portal = /* @__PURE__ */ React33.forwardRef(
+var import_jsx_runtime15 = require("react/jsx-runtime"), __defProp17 = Object.defineProperty, __name16 = (target, value) => __defProp17(target, "name", { value, configurable: !0 }), Portal = /* @__PURE__ */ React33.forwardRef(
   /* @__PURE__ */ __name16(function(props, forwardedRef) {
     let { container: containerProp, ...portalProps } = props, [mounted, setMounted] = React33.useState(!1);
     useLayoutEffect22(() => setMounted(!0), []);
     let container = containerProp || mounted && globalThis?.document?.body;
-    return container ? ReactDOM2.createPortal(/* @__PURE__ */ (0, import_jsx_runtime26.jsx)(Primitive.div, { ...portalProps, ref: forwardedRef }), container) : null;
+    return container ? ReactDOM2.createPortal(/* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Primitive.div, { ...portalProps, ref: forwardedRef }), container) : null;
   }, "Portal")
 );
 
@@ -13663,9 +12904,9 @@ function assignRef(ref, value) {
 }
 
 // node_modules/use-callback-ref/dist/es2015/useRef.js
-var import_react37 = require("react");
+var import_react28 = require("react");
 function useCallbackRef2(initialValue, callback) {
-  var ref = (0, import_react37.useState)(function() {
+  var ref = (0, import_react28.useState)(function() {
     return {
       // value
       value: initialValue,
@@ -14179,7 +13420,7 @@ var getDefaultParent = function(originalTarget) {
 };
 
 // node_modules/@radix-ui/react-dialog/dist/index.mjs
-var import_jsx_runtime27 = require("react/jsx-runtime"), __defProp19 = Object.defineProperty, __name18 = (target, value) => __defProp19(target, "name", { value, configurable: !0 }), DIALOG_NAME = "Dialog", [createDialogContext, createDialogScope] = createContextScope(DIALOG_NAME), [DialogProvider, useDialogContext] = createDialogContext(DIALOG_NAME), Dialog = /* @__PURE__ */ __name18((props) => {
+var import_jsx_runtime16 = require("react/jsx-runtime"), __defProp19 = Object.defineProperty, __name18 = (target, value) => __defProp19(target, "name", { value, configurable: !0 }), DIALOG_NAME = "Dialog", [createDialogContext, createDialogScope] = createContextScope(DIALOG_NAME), [DialogProvider, useDialogContext] = createDialogContext(DIALOG_NAME), Dialog = /* @__PURE__ */ __name18((props) => {
   let {
     __scopeDialog,
     children,
@@ -14193,7 +13434,7 @@ var import_jsx_runtime27 = require("react/jsx-runtime"), __defProp19 = Object.de
     onChange: onOpenChange,
     caller: DIALOG_NAME
   }), [titleCount, setTitleCount] = React42.useState(0), [descriptionCount, setDescriptionCount] = React42.useState(0);
-  return /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
     DialogProvider,
     {
       scope: __scopeDialog,
@@ -14216,7 +13457,7 @@ var import_jsx_runtime27 = require("react/jsx-runtime"), __defProp19 = Object.de
 }, "Dialog"), TRIGGER_NAME = "DialogTrigger", DialogTrigger = /* @__PURE__ */ React42.forwardRef(
   /* @__PURE__ */ __name18(function(props, forwardedRef) {
     let { __scopeDialog, ...triggerProps } = props, context = useDialogContext(TRIGGER_NAME, __scopeDialog), composedTriggerRef = useComposedRefs2(forwardedRef, context.triggerRef);
-    return /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(
+    return /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
       Primitive.button,
       {
         type: "button",
@@ -14234,11 +13475,11 @@ var import_jsx_runtime27 = require("react/jsx-runtime"), __defProp19 = Object.de
   forceMount: void 0
 }), DialogPortal = /* @__PURE__ */ __name18((props) => {
   let { __scopeDialog, forceMount, children, container } = props, context = useDialogContext(PORTAL_NAME, __scopeDialog);
-  return /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(PortalProvider, { scope: __scopeDialog, forceMount, children: React42.Children.map(children, (child) => /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(Presence2, { present: forceMount || context.open, children: /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(Portal, { asChild: !0, container, children: child }) })) });
+  return /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(PortalProvider, { scope: __scopeDialog, forceMount, children: React42.Children.map(children, (child) => /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(Presence, { present: forceMount || context.open, children: /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(Portal, { asChild: !0, container, children: child }) })) });
 }, "DialogPortal"), OVERLAY_NAME = "DialogOverlay", DialogOverlay = /* @__PURE__ */ React42.forwardRef(
   /* @__PURE__ */ __name18(function(props, forwardedRef) {
     let portalContext = usePortalContext(OVERLAY_NAME, props.__scopeDialog), { forceMount = portalContext.forceMount, ...overlayProps } = props, context = useDialogContext(OVERLAY_NAME, props.__scopeDialog);
-    return context.modal ? /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(Presence2, { present: forceMount || context.open, children: /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(DialogOverlayImpl, { ...overlayProps, ref: forwardedRef }) }) : null;
+    return context.modal ? /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(Presence, { present: forceMount || context.open, children: /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(DialogOverlayImpl, { ...overlayProps, ref: forwardedRef }) }) : null;
   }, "DialogOverlay")
 ), Slot = createSlot("DialogOverlay.RemoveScroll"), DialogOverlayImpl = /* @__PURE__ */ React42.forwardRef(
   // blank line to reduce diff noise
@@ -14247,7 +13488,7 @@ var import_jsx_runtime27 = require("react/jsx-runtime"), __defProp19 = Object.de
     return (
       // Make sure `Content` is scrollable even when it doesn't live inside `RemoveScroll`
       // ie. when `Overlay` and `Content` are siblings
-      /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(Combination_default, { as: Slot, allowPinchZoom: !0, shards: [context.contentRef], children: /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(
+      /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(Combination_default, { as: Slot, allowPinchZoom: !0, shards: [context.contentRef], children: /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
         Primitive.div,
         {
           "data-state": getState(context.open),
@@ -14261,7 +13502,7 @@ var import_jsx_runtime27 = require("react/jsx-runtime"), __defProp19 = Object.de
 ), CONTENT_NAME = "DialogContent", DialogContent = /* @__PURE__ */ React42.forwardRef(
   /* @__PURE__ */ __name18(function(props, forwardedRef) {
     let portalContext = usePortalContext(CONTENT_NAME, props.__scopeDialog), { forceMount = portalContext.forceMount, ...contentProps } = props, context = useDialogContext(CONTENT_NAME, props.__scopeDialog);
-    return /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(Presence2, { present: forceMount || context.open, children: context.modal ? /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(DialogContentModal, { ...contentProps, ref: forwardedRef }) : /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(DialogContentNonModal, { ...contentProps, ref: forwardedRef }) });
+    return /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(Presence, { present: forceMount || context.open, children: context.modal ? /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(DialogContentModal, { ...contentProps, ref: forwardedRef }) : /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(DialogContentNonModal, { ...contentProps, ref: forwardedRef }) });
   }, "DialogContent")
 ), DialogContentModal = /* @__PURE__ */ React42.forwardRef(
   // blank line to reduce diff noise
@@ -14270,7 +13511,7 @@ var import_jsx_runtime27 = require("react/jsx-runtime"), __defProp19 = Object.de
     return React42.useEffect(() => {
       let content = contentRef.current;
       if (content) return hideOthers(content);
-    }, []), /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(
+    }, []), /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
       DialogContentImpl,
       {
         ...props,
@@ -14295,7 +13536,7 @@ var import_jsx_runtime27 = require("react/jsx-runtime"), __defProp19 = Object.de
   // blank line to reduce diff noise
   /* @__PURE__ */ __name18(function(props, forwardedRef) {
     let context = useDialogContext(CONTENT_NAME, props.__scopeDialog), hasInteractedOutsideRef = React42.useRef(!1), hasPointerDownOutsideRef = React42.useRef(!1);
-    return /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(
+    return /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
       DialogContentImpl,
       {
         ...props,
@@ -14317,7 +13558,7 @@ var import_jsx_runtime27 = require("react/jsx-runtime"), __defProp19 = Object.de
   // blank line to reduce diff noise
   /* @__PURE__ */ __name18(function(props, forwardedRef) {
     let { __scopeDialog, trapFocus, onOpenAutoFocus, onCloseAutoFocus, ...contentProps } = props, context = useDialogContext(CONTENT_NAME, __scopeDialog);
-    return useFocusGuards(), /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(import_jsx_runtime27.Fragment, { children: /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(
+    return useFocusGuards(), /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(import_jsx_runtime16.Fragment, { children: /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
       FocusScope,
       {
         asChild: !0,
@@ -14325,7 +13566,7 @@ var import_jsx_runtime27 = require("react/jsx-runtime"), __defProp19 = Object.de
         trapped: trapFocus,
         onMountAutoFocus: onOpenAutoFocus,
         onUnmountAutoFocus: onCloseAutoFocus,
-        children: /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(
+        children: /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
           DismissableLayer,
           {
             role: "dialog",
@@ -14345,18 +13586,18 @@ var import_jsx_runtime27 = require("react/jsx-runtime"), __defProp19 = Object.de
 ), TITLE_NAME = "DialogTitle", DialogTitle = /* @__PURE__ */ React42.forwardRef(
   /* @__PURE__ */ __name18(function(props, forwardedRef) {
     let { __scopeDialog, ...titleProps } = props, context = useDialogContext(TITLE_NAME, __scopeDialog), { setTitleCount } = context;
-    return useLayoutEffect22(() => (setTitleCount((count3) => count3 + 1), () => setTitleCount((count3) => count3 - 1)), [setTitleCount]), /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(Primitive.h2, { id: context.titleId, ...titleProps, ref: forwardedRef });
+    return useLayoutEffect22(() => (setTitleCount((count3) => count3 + 1), () => setTitleCount((count3) => count3 - 1)), [setTitleCount]), /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(Primitive.h2, { id: context.titleId, ...titleProps, ref: forwardedRef });
   }, "DialogTitle")
 ), DESCRIPTION_NAME = "DialogDescription", DialogDescription = /* @__PURE__ */ React42.forwardRef(
   // blank line to reduce diff noise
   /* @__PURE__ */ __name18(function(props, forwardedRef) {
     let { __scopeDialog, ...descriptionProps } = props, context = useDialogContext(DESCRIPTION_NAME, __scopeDialog), { setDescriptionCount } = context;
-    return useLayoutEffect22(() => (setDescriptionCount((count3) => count3 + 1), () => setDescriptionCount((count3) => count3 - 1)), [setDescriptionCount]), /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(Primitive.p, { id: context.descriptionId, ...descriptionProps, ref: forwardedRef });
+    return useLayoutEffect22(() => (setDescriptionCount((count3) => count3 + 1), () => setDescriptionCount((count3) => count3 - 1)), [setDescriptionCount]), /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(Primitive.p, { id: context.descriptionId, ...descriptionProps, ref: forwardedRef });
   }, "DialogDescription")
 ), CLOSE_NAME = "DialogClose", DialogClose = /* @__PURE__ */ React42.forwardRef(
   /* @__PURE__ */ __name18(function(props, forwardedRef) {
     let { __scopeDialog, ...closeProps } = props, context = useDialogContext(CLOSE_NAME, __scopeDialog);
-    return /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(
+    return /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
       Primitive.button,
       {
         type: "button",
@@ -15477,8 +14718,8 @@ var limitShift2 = limitShift, computePosition2 = (reference, floating, options2)
 };
 
 // node_modules/@floating-ui/react-dom/dist/floating-ui.react-dom.mjs
-var React44 = __toESM(require("react"), 1), import_react38 = require("react"), ReactDOM3 = __toESM(require("react-dom"), 1), isClient = typeof document < "u", noop2 = function() {
-}, index = isClient ? import_react38.useLayoutEffect : noop2;
+var React44 = __toESM(require("react"), 1), import_react29 = require("react"), ReactDOM3 = __toESM(require("react-dom"), 1), isClient = typeof document < "u", noop2 = function() {
+}, index = isClient ? import_react29.useLayoutEffect : noop2;
 function deepEqual(a, b) {
   if (a === b)
     return !0;
@@ -15696,10 +14937,10 @@ var arrow3 = (options2, deps) => {
 
 // node_modules/@radix-ui/react-arrow/dist/index.mjs
 var React45 = __toESM(require("react"), 1);
-var import_jsx_runtime28 = require("react/jsx-runtime"), __defProp21 = Object.defineProperty, __name20 = (target, value) => __defProp21(target, "name", { value, configurable: !0 }), Arrow = /* @__PURE__ */ React45.forwardRef(
+var import_jsx_runtime17 = require("react/jsx-runtime"), __defProp21 = Object.defineProperty, __name20 = (target, value) => __defProp21(target, "name", { value, configurable: !0 }), Arrow = /* @__PURE__ */ React45.forwardRef(
   /* @__PURE__ */ __name20(function(props, forwardedRef) {
     let { children, width = 10, height = 5, ...arrowProps } = props;
-    return /* @__PURE__ */ (0, import_jsx_runtime28.jsx)(
+    return /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
       Primitive.svg,
       {
         ...arrowProps,
@@ -15708,17 +14949,17 @@ var import_jsx_runtime28 = require("react/jsx-runtime"), __defProp21 = Object.de
         height,
         viewBox: "0 0 30 10",
         preserveAspectRatio: "none",
-        children: props.asChild ? children : /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("polygon", { points: "0,0 30,0 15,10" })
+        children: props.asChild ? children : /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("polygon", { points: "0,0 30,0 15,10" })
       }
     );
   }, "Arrow")
 ), Root2 = Arrow;
 
 // node_modules/@radix-ui/react-popper/dist/index.mjs
-var import_jsx_runtime29 = require("react/jsx-runtime"), __defProp22 = Object.defineProperty, __name21 = (target, value) => __defProp22(target, "name", { value, configurable: !0 });
+var import_jsx_runtime18 = require("react/jsx-runtime"), __defProp22 = Object.defineProperty, __name21 = (target, value) => __defProp22(target, "name", { value, configurable: !0 });
 var POPPER_NAME = "Popper", [createPopperContext, createPopperScope] = createContextScope(POPPER_NAME), [PopperProvider, usePopperContext] = createPopperContext(POPPER_NAME), Popper = /* @__PURE__ */ __name21((props) => {
   let { __scopePopper, children } = props, [anchor, setAnchor] = React46.useState(null), [placementState, setPlacementState] = React46.useState(void 0);
-  return /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
     PopperProvider,
     {
       scope: __scopePopper,
@@ -15744,7 +14985,7 @@ var POPPER_NAME = "Popper", [createPopperContext, createPopperScope] = createCon
       anchorRef.current = virtualRef.current, previousAnchor !== anchorRef.current && onAnchorChange(anchorRef.current);
     });
     let sideAndAlign = context.placementState && getSideAndAlignFromPlacement(context.placementState), placedSide = sideAndAlign?.[0], placedAlign = sideAndAlign?.[1];
-    return virtualRef ? null : /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(
+    return virtualRef ? null : /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
       Primitive.div,
       {
         "data-radix-popper-side": placedSide,
@@ -15828,7 +15069,7 @@ var POPPER_NAME = "Popper", [createPopperContext, createPopperScope] = createCon
     let arrowX = middlewareData.arrow?.x, arrowY = middlewareData.arrow?.y, cannotCenterArrow = middlewareData.arrow?.centerOffset !== 0, [contentZIndex, setContentZIndex] = React46.useState();
     return useLayoutEffect22(() => {
       content && setContentZIndex(window.getComputedStyle(content).zIndex);
-    }, [content]), /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(
+    }, [content]), /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
       "div",
       {
         ref: refs.setFloating,
@@ -15852,7 +15093,7 @@ var POPPER_NAME = "Popper", [createPopperContext, createPopperScope] = createCon
           }
         },
         dir: props.dir,
-        children: /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(
+        children: /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
           PopperContentProvider,
           {
             scope: __scopePopper,
@@ -15862,7 +15103,7 @@ var POPPER_NAME = "Popper", [createPopperContext, createPopperScope] = createCon
             arrowX,
             arrowY,
             shouldHideArrow: cannotCenterArrow,
-            children: /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(
+            children: /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
               Primitive.div,
               {
                 "data-side": placedSide,
@@ -15895,7 +15136,7 @@ var POPPER_NAME = "Popper", [createPopperContext, createPopperScope] = createCon
       // we have to use an extra wrapper because `ResizeObserver` (used by `useSize`)
       // doesn't report size as we'd expect on SVG elements.
       // it reports their bounding box which is effectively the largest path inside the SVG.
-      /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(
+      /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
         "span",
         {
           ref: contentContext.onArrowChange,
@@ -15918,7 +15159,7 @@ var POPPER_NAME = "Popper", [createPopperContext, createPopperScope] = createCon
             }[contentContext.placedSide],
             visibility: contentContext.shouldHideArrow ? "hidden" : void 0
           },
-          children: /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(
+          children: /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
             Root2,
             {
               ...arrowProps,
@@ -15983,13 +15224,13 @@ __name22(useIsHydratedModern, "useIsHydratedModern");
 var useIsHydrated2 = typeof useReactSyncExternalStore == "function" ? useIsHydratedModern : useIsHydrated;
 
 // node_modules/@radix-ui/react-roving-focus/dist/index.mjs
-var import_jsx_runtime30 = require("react/jsx-runtime"), __defProp24 = Object.defineProperty, __name23 = (target, value) => __defProp24(target, "name", { value, configurable: !0 }), ENTRY_FOCUS = "rovingFocusGroup.onEntryFocus", EVENT_OPTIONS2 = { bubbles: !1, cancelable: !0 }, GROUP_NAME = "RovingFocusGroup", [Collection, useCollection, createCollectionScope] = createCollection(GROUP_NAME), [createRovingFocusGroupContext, createRovingFocusGroupScope] = createContextScope(
+var import_jsx_runtime19 = require("react/jsx-runtime"), __defProp24 = Object.defineProperty, __name23 = (target, value) => __defProp24(target, "name", { value, configurable: !0 }), ENTRY_FOCUS = "rovingFocusGroup.onEntryFocus", EVENT_OPTIONS2 = { bubbles: !1, cancelable: !0 }, GROUP_NAME = "RovingFocusGroup", [Collection, useCollection, createCollectionScope] = createCollection(GROUP_NAME), [createRovingFocusGroupContext, createRovingFocusGroupScope] = createContextScope(
   GROUP_NAME,
   [createCollectionScope]
 ), [RovingFocusProvider, useRovingFocusContext] = createRovingFocusGroupContext(GROUP_NAME), RovingFocusGroup = /* @__PURE__ */ React48.forwardRef(
   // blank line to reduce diff noise
   /* @__PURE__ */ __name23(function(props, forwardedRef) {
-    return /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(Collection.Provider, { scope: props.__scopeRovingFocusGroup, children: /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(Collection.Slot, { scope: props.__scopeRovingFocusGroup, children: /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(RovingFocusGroupImpl, { ...props, ref: forwardedRef }) }) });
+    return /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(Collection.Provider, { scope: props.__scopeRovingFocusGroup, children: /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(Collection.Slot, { scope: props.__scopeRovingFocusGroup, children: /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(RovingFocusGroupImpl, { ...props, ref: forwardedRef }) }) });
   }, "RovingFocusGroup")
 ), RovingFocusGroupImpl = /* @__PURE__ */ React48.forwardRef(/* @__PURE__ */ __name23(function(props, forwardedRef) {
   let {
@@ -16013,7 +15254,7 @@ var import_jsx_runtime30 = require("react/jsx-runtime"), __defProp24 = Object.de
     let node = ref.current;
     if (node)
       return node.addEventListener(ENTRY_FOCUS, handleEntryFocus), () => node.removeEventListener(ENTRY_FOCUS, handleEntryFocus);
-  }, [handleEntryFocus]), /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(
+  }, [handleEntryFocus]), /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
     RovingFocusProvider,
     {
       scope: __scopeRovingFocusGroup,
@@ -16034,7 +15275,7 @@ var import_jsx_runtime30 = require("react/jsx-runtime"), __defProp24 = Object.de
         () => setFocusableItemsCount((prevCount) => prevCount - 1),
         []
       ),
-      children: /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(
+      children: /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
         Primitive.div,
         {
           tabIndex: isTabbingBackOut || focusableItemsCount === 0 ? -1 : 0,
@@ -16080,14 +15321,14 @@ var import_jsx_runtime30 = require("react/jsx-runtime"), __defProp24 = Object.de
     }, [isHydrated2, focusable, onFocusableItemAdd, onFocusableItemRemove]), React48.useEffect(() => {
       if (!(isHydrated2 || !focusable))
         return onFocusableItemAdd(), () => onFocusableItemRemove();
-    }, [isHydrated2, focusable, onFocusableItemAdd, onFocusableItemRemove]), /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(
+    }, [isHydrated2, focusable, onFocusableItemAdd, onFocusableItemRemove]), /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
       Collection.ItemSlot,
       {
         scope: __scopeRovingFocusGroup,
         id: id3,
         focusable,
         active,
-        children: /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(
+        children: /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
           Primitive.span,
           {
             tabIndex: isCurrentTabStop ? 0 : -1,
@@ -16157,7 +15398,7 @@ __name23(wrapArray, "wrapArray");
 var Root3 = RovingFocusGroup, Item = RovingFocusGroupItem;
 
 // node_modules/@radix-ui/react-menu/dist/index.mjs
-var import_jsx_runtime31 = require("react/jsx-runtime"), __defProp25 = Object.defineProperty, __name24 = (target, value) => __defProp25(target, "name", { value, configurable: !0 }), SELECTION_KEYS = ["Enter", " "], FIRST_KEYS = ["ArrowDown", "PageUp", "Home"], LAST_KEYS = ["ArrowUp", "PageDown", "End"], FIRST_LAST_KEYS = [...FIRST_KEYS, ...LAST_KEYS], SUB_OPEN_KEYS = {
+var import_jsx_runtime20 = require("react/jsx-runtime"), __defProp25 = Object.defineProperty, __name24 = (target, value) => __defProp25(target, "name", { value, configurable: !0 }), SELECTION_KEYS = ["Enter", " "], FIRST_KEYS = ["ArrowDown", "PageUp", "Home"], LAST_KEYS = ["ArrowUp", "PageDown", "End"], FIRST_LAST_KEYS = [...FIRST_KEYS, ...LAST_KEYS], SUB_OPEN_KEYS = {
   ltr: [...SELECTION_KEYS, "ArrowRight"],
   rtl: [...SELECTION_KEYS, "ArrowLeft"]
 }, SUB_CLOSE_KEYS = {
@@ -16181,7 +15422,7 @@ var import_jsx_runtime31 = require("react/jsx-runtime"), __defProp25 = Object.de
       return;
     let handleBlur = /* @__PURE__ */ __name24(() => handleOpenChange(!1), "handleBlur");
     return window.addEventListener("blur", handleBlur), () => window.removeEventListener("blur", handleBlur);
-  }, [open, handleOpenChange]), /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(Root22, { ...popperScope, children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(
+  }, [open, handleOpenChange]), /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Root22, { ...popperScope, children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
     MenuProvider,
     {
       scope: __scopeMenu,
@@ -16189,7 +15430,7 @@ var import_jsx_runtime31 = require("react/jsx-runtime"), __defProp25 = Object.de
       onOpenChange: handleOpenChange,
       content,
       onContentChange: setContent,
-      children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(
+      children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
         MenuRootProvider,
         {
           scope: __scopeMenu,
@@ -16205,17 +15446,17 @@ var import_jsx_runtime31 = require("react/jsx-runtime"), __defProp25 = Object.de
 }, "Menu"), MenuAnchor = /* @__PURE__ */ React49.forwardRef(
   /* @__PURE__ */ __name24(function(props, forwardedRef) {
     let { __scopeMenu, ...anchorProps } = props, popperScope = usePopperScope(__scopeMenu);
-    return /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(Anchor, { ...popperScope, ...anchorProps, ref: forwardedRef });
+    return /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Anchor, { ...popperScope, ...anchorProps, ref: forwardedRef });
   }, "MenuAnchor")
 ), PORTAL_NAME2 = "MenuPortal", [PortalProvider2, usePortalContext2] = createMenuContext(PORTAL_NAME2, {
   forceMount: void 0
 }), MenuPortal = /* @__PURE__ */ __name24((props) => {
   let { __scopeMenu, forceMount, children, container } = props, context = useMenuContext(PORTAL_NAME2, __scopeMenu);
-  return /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(PortalProvider2, { scope: __scopeMenu, forceMount, children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(Presence2, { present: forceMount || context.open, children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(Portal, { asChild: !0, container, children }) }) });
+  return /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(PortalProvider2, { scope: __scopeMenu, forceMount, children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Presence, { present: forceMount || context.open, children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Portal, { asChild: !0, container, children }) }) });
 }, "MenuPortal"), CONTENT_NAME3 = "MenuContent", [MenuContentProvider, useMenuContentContext] = createMenuContext(CONTENT_NAME3), MenuContent = /* @__PURE__ */ React49.forwardRef(
   /* @__PURE__ */ __name24(function(props, forwardedRef) {
     let portalContext = usePortalContext2(CONTENT_NAME3, props.__scopeMenu), { forceMount = portalContext.forceMount, ...contentProps } = props, context = useMenuContext(CONTENT_NAME3, props.__scopeMenu), rootContext = useMenuRootContext(CONTENT_NAME3, props.__scopeMenu);
-    return /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(Collection2.Provider, { scope: props.__scopeMenu, children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(Presence2, { present: forceMount || context.open, children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(Collection2.Slot, { scope: props.__scopeMenu, children: rootContext.modal ? /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(MenuRootContentModal, { ...contentProps, ref: forwardedRef }) : /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(MenuRootContentNonModal, { ...contentProps, ref: forwardedRef }) }) }) });
+    return /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Collection2.Provider, { scope: props.__scopeMenu, children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Presence, { present: forceMount || context.open, children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Collection2.Slot, { scope: props.__scopeMenu, children: rootContext.modal ? /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(MenuRootContentModal, { ...contentProps, ref: forwardedRef }) : /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(MenuRootContentNonModal, { ...contentProps, ref: forwardedRef }) }) }) });
   }, "MenuContent")
 ), MenuRootContentModal = /* @__PURE__ */ React49.forwardRef(
   // blank line to reduce diff noise
@@ -16224,7 +15465,7 @@ var import_jsx_runtime31 = require("react/jsx-runtime"), __defProp25 = Object.de
     return React49.useEffect(() => {
       let content = ref.current;
       if (content) return hideOthers(content);
-    }, []), /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(
+    }, []), /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
       MenuContentImpl,
       {
         ...props,
@@ -16243,7 +15484,7 @@ var import_jsx_runtime31 = require("react/jsx-runtime"), __defProp25 = Object.de
   }, "MenuRootContentModal")
 ), MenuRootContentNonModal = /* @__PURE__ */ React49.forwardRef(/* @__PURE__ */ __name24(function(props, forwardedRef) {
   let context = useMenuContext(CONTENT_NAME3, props.__scopeMenu);
-  return /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
     MenuContentImpl,
     {
       ...props,
@@ -16280,7 +15521,7 @@ var import_jsx_runtime31 = require("react/jsx-runtime"), __defProp25 = Object.de
     }, "handleTypeaheadSearch");
     React49.useEffect(() => () => window.clearTimeout(timerRef.current), []), useFocusGuards();
     let isPointerMovingToSubmenu = React49.useCallback((event) => pointerDirRef.current === pointerGraceIntentRef.current?.side && isPointerInGraceArea(event, pointerGraceIntentRef.current?.area), []);
-    return /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(
+    return /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
       MenuContentProvider,
       {
         scope: __scopeMenu,
@@ -16307,7 +15548,7 @@ var import_jsx_runtime31 = require("react/jsx-runtime"), __defProp25 = Object.de
         onPointerGraceIntentChange: React49.useCallback((intent) => {
           pointerGraceIntentRef.current = intent;
         }, []),
-        children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(ScrollLockWrapper, { ...scrollLockWrapperProps, children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(
+        children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(ScrollLockWrapper, { ...scrollLockWrapperProps, children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
           FocusScope,
           {
             asChild: !0,
@@ -16316,7 +15557,7 @@ var import_jsx_runtime31 = require("react/jsx-runtime"), __defProp25 = Object.de
               event.preventDefault(), contentRef.current?.focus({ preventScroll: !0 });
             }),
             onUnmountAutoFocus: onCloseAutoFocus,
-            children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(
+            children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
               DismissableLayer,
               {
                 asChild: !0,
@@ -16326,7 +15567,7 @@ var import_jsx_runtime31 = require("react/jsx-runtime"), __defProp25 = Object.de
                 onFocusOutside,
                 onInteractOutside,
                 onDismiss,
-                children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(
+                children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
                   Root3,
                   {
                     asChild: !0,
@@ -16340,7 +15581,7 @@ var import_jsx_runtime31 = require("react/jsx-runtime"), __defProp25 = Object.de
                       rootContext.isUsingKeyboardRef.current || event.preventDefault();
                     }),
                     preventScrollOnEntryFocus: !0,
-                    children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(
+                    children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
                       Content,
                       {
                         role: "menu",
@@ -16388,12 +15629,12 @@ var import_jsx_runtime31 = require("react/jsx-runtime"), __defProp25 = Object.de
 ), MenuGroup = /* @__PURE__ */ React49.forwardRef(
   /* @__PURE__ */ __name24(function(props, forwardedRef) {
     let { __scopeMenu, ...groupProps } = props;
-    return /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(Primitive.div, { role: "group", ...groupProps, ref: forwardedRef });
+    return /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Primitive.div, { role: "group", ...groupProps, ref: forwardedRef });
   }, "MenuGroup")
 ), MenuLabel = /* @__PURE__ */ React49.forwardRef(
   /* @__PURE__ */ __name24(function(props, forwardedRef) {
     let { __scopeMenu, ...labelProps } = props;
-    return /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(Primitive.div, { ...labelProps, ref: forwardedRef });
+    return /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Primitive.div, { ...labelProps, ref: forwardedRef });
   }, "MenuLabel")
 ), ITEM_NAME2 = "MenuItem", ITEM_SELECT = "menu.itemSelect", MenuItem = /* @__PURE__ */ React49.forwardRef(
   // blank line to reduce diff noise
@@ -16405,7 +15646,7 @@ var import_jsx_runtime31 = require("react/jsx-runtime"), __defProp25 = Object.de
         menuItem.addEventListener(ITEM_SELECT, (event) => onSelect?.(event), { once: !0 }), dispatchDiscreteCustomEvent(menuItem, itemSelectEvent), itemSelectEvent.defaultPrevented ? isPointerDownRef.current = !1 : rootContext.onClose();
       }
     }, "handleSelect");
-    return /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(
+    return /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
       MenuItemImpl,
       {
         ...itemProps,
@@ -16430,13 +15671,13 @@ var import_jsx_runtime31 = require("react/jsx-runtime"), __defProp25 = Object.de
     return React49.useEffect(() => {
       let menuItem = ref.current;
       menuItem && setTextContent((menuItem.textContent ?? "").trim());
-    }, [itemProps.children]), /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(
+    }, [itemProps.children]), /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
       Collection2.ItemSlot,
       {
         scope: __scopeMenu,
         disabled,
         textValue: textValue ?? textContent,
-        children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(Item, { asChild: !0, ...rovingFocusGroupScope, focusable: !disabled, children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(
+        children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Item, { asChild: !0, ...rovingFocusGroupScope, focusable: !disabled, children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
           Primitive.div,
           {
             role: "menuitem",
@@ -16466,7 +15707,7 @@ var import_jsx_runtime31 = require("react/jsx-runtime"), __defProp25 = Object.de
   // blank line to reduce diff noise
   /* @__PURE__ */ __name24(function(props, forwardedRef) {
     let { checked = !1, onCheckedChange, ...checkboxItemProps } = props;
-    return /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(ItemIndicatorProvider, { scope: props.__scopeMenu, checked, children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(
+    return /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(ItemIndicatorProvider, { scope: props.__scopeMenu, checked, children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
       MenuItem,
       {
         role: "menuitemcheckbox",
@@ -16489,12 +15730,12 @@ var import_jsx_runtime31 = require("react/jsx-runtime"), __defProp25 = Object.de
 ), MenuRadioGroup = /* @__PURE__ */ React49.forwardRef(
   /* @__PURE__ */ __name24(function(props, forwardedRef) {
     let { value, onValueChange, ...groupProps } = props, handleValueChange = useCallbackRef(onValueChange);
-    return /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(RadioGroupProvider, { scope: props.__scopeMenu, value, onValueChange: handleValueChange, children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(MenuGroup, { ...groupProps, ref: forwardedRef }) });
+    return /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(RadioGroupProvider, { scope: props.__scopeMenu, value, onValueChange: handleValueChange, children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(MenuGroup, { ...groupProps, ref: forwardedRef }) });
   }, "MenuRadioGroup")
 ), RADIO_ITEM_NAME = "MenuRadioItem", MenuRadioItem = /* @__PURE__ */ React49.forwardRef(
   /* @__PURE__ */ __name24(function(props, forwardedRef) {
     let { value, ...radioItemProps } = props, context = useRadioGroupContext(RADIO_ITEM_NAME, props.__scopeMenu), checked = value === context.value;
-    return /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(ItemIndicatorProvider, { scope: props.__scopeMenu, checked, children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(
+    return /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(ItemIndicatorProvider, { scope: props.__scopeMenu, checked, children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
       MenuItem,
       {
         role: "menuitemradio",
@@ -16517,11 +15758,11 @@ var import_jsx_runtime31 = require("react/jsx-runtime"), __defProp25 = Object.de
   // blank line to reduce diff noise
   /* @__PURE__ */ __name24(function(props, forwardedRef) {
     let { __scopeMenu, forceMount, ...itemIndicatorProps } = props, indicatorContext = useItemIndicatorContext(ITEM_INDICATOR_NAME, __scopeMenu);
-    return /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(
-      Presence2,
+    return /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+      Presence,
       {
         present: forceMount || isIndeterminate(indicatorContext.checked) || indicatorContext.checked === !0,
-        children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(
+        children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
           Primitive.span,
           {
             ...itemIndicatorProps,
@@ -16535,7 +15776,7 @@ var import_jsx_runtime31 = require("react/jsx-runtime"), __defProp25 = Object.de
 ), MenuSeparator = /* @__PURE__ */ React49.forwardRef(
   /* @__PURE__ */ __name24(function(props, forwardedRef) {
     let { __scopeMenu, ...separatorProps } = props;
-    return /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(
+    return /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
       Primitive.div,
       {
         role: "separator",
@@ -16548,11 +15789,11 @@ var import_jsx_runtime31 = require("react/jsx-runtime"), __defProp25 = Object.de
 ), MenuArrow = /* @__PURE__ */ React49.forwardRef(
   /* @__PURE__ */ __name24(function(props, forwardedRef) {
     let { __scopeMenu, ...arrowProps } = props, popperScope = usePopperScope(__scopeMenu);
-    return /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(Arrow3, { ...popperScope, ...arrowProps, ref: forwardedRef });
+    return /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Arrow3, { ...popperScope, ...arrowProps, ref: forwardedRef });
   }, "MenuArrow")
 ), SUB_NAME = "MenuSub", [MenuSubProvider, useMenuSubContext] = createMenuContext(SUB_NAME), MenuSub = /* @__PURE__ */ __name24((props) => {
   let { __scopeMenu, children, open = !1, onOpenChange } = props, parentMenuContext = useMenuContext(SUB_NAME, __scopeMenu), popperScope = usePopperScope(__scopeMenu), [trigger, setTrigger] = React49.useState(null), [content, setContent] = React49.useState(null), handleOpenChange = useCallbackRef(onOpenChange);
-  return React49.useEffect(() => (parentMenuContext.open === !1 && handleOpenChange(!1), () => handleOpenChange(!1)), [parentMenuContext.open, handleOpenChange]), /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(Root22, { ...popperScope, children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(
+  return React49.useEffect(() => (parentMenuContext.open === !1 && handleOpenChange(!1), () => handleOpenChange(!1)), [parentMenuContext.open, handleOpenChange]), /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Root22, { ...popperScope, children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
     MenuProvider,
     {
       scope: __scopeMenu,
@@ -16560,7 +15801,7 @@ var import_jsx_runtime31 = require("react/jsx-runtime"), __defProp25 = Object.de
       onOpenChange: handleOpenChange,
       content,
       onContentChange: setContent,
-      children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(
+      children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
         MenuSubProvider,
         {
           scope: __scopeMenu,
@@ -16585,7 +15826,7 @@ var import_jsx_runtime31 = require("react/jsx-runtime"), __defProp25 = Object.de
       };
     }, [pointerGraceTimerRef, onPointerGraceIntentChange]);
     let composedRefs = useComposedRefs2(forwardedRef, subContext.onTriggerChange);
-    return /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(MenuAnchor, { asChild: !0, ...scope, children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(
+    return /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(MenuAnchor, { asChild: !0, ...scope, children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
       MenuItemImpl,
       {
         id: subContext.triggerId,
@@ -16643,7 +15884,7 @@ var import_jsx_runtime31 = require("react/jsx-runtime"), __defProp25 = Object.de
 ), SUB_CONTENT_NAME = "MenuSubContent", MenuSubContent = /* @__PURE__ */ React49.forwardRef(
   /* @__PURE__ */ __name24(function(props, forwardedRef) {
     let portalContext = usePortalContext2(CONTENT_NAME3, props.__scopeMenu), { forceMount = portalContext.forceMount, align = "start", ...subContentProps } = props, context = useMenuContext(CONTENT_NAME3, props.__scopeMenu), rootContext = useMenuRootContext(CONTENT_NAME3, props.__scopeMenu), subContext = useMenuSubContext(SUB_CONTENT_NAME, props.__scopeMenu), ref = React49.useRef(null), composedRefs = useComposedRefs2(forwardedRef, ref);
-    return /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(Collection2.Provider, { scope: props.__scopeMenu, children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(Presence2, { present: forceMount || context.open, children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(Collection2.Slot, { scope: props.__scopeMenu, children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(
+    return /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Collection2.Provider, { scope: props.__scopeMenu, children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Presence, { present: forceMount || context.open, children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Collection2.Slot, { scope: props.__scopeMenu, children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
       MenuContentImpl,
       {
         id: subContext.contentId,
@@ -16763,7 +16004,7 @@ __export(dist_exports5, {
   createDropdownMenuScope: () => createDropdownMenuScope
 });
 var React50 = __toESM(require("react"), 1);
-var import_jsx_runtime32 = require("react/jsx-runtime"), __defProp26 = Object.defineProperty, __name25 = (target, value) => __defProp26(target, "name", { value, configurable: !0 }), DROPDOWN_MENU_NAME = "DropdownMenu", [createDropdownMenuContext, createDropdownMenuScope] = createContextScope(
+var import_jsx_runtime21 = require("react/jsx-runtime"), __defProp26 = Object.defineProperty, __name25 = (target, value) => __defProp26(target, "name", { value, configurable: !0 }), DROPDOWN_MENU_NAME = "DropdownMenu", [createDropdownMenuContext, createDropdownMenuScope] = createContextScope(
   DROPDOWN_MENU_NAME,
   [createMenuScope]
 ), useMenuScope = createMenuScope(), [DropdownMenuProvider, useDropdownMenuContext] = createDropdownMenuContext(DROPDOWN_MENU_NAME), DropdownMenu = /* @__PURE__ */ __name25((props) => {
@@ -16781,7 +16022,7 @@ var import_jsx_runtime32 = require("react/jsx-runtime"), __defProp26 = Object.de
     onChange: onOpenChange,
     caller: DROPDOWN_MENU_NAME
   });
-  return /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
     DropdownMenuProvider,
     {
       scope: __scopeDropdownMenu,
@@ -16792,14 +16033,14 @@ var import_jsx_runtime32 = require("react/jsx-runtime"), __defProp26 = Object.de
       onOpenChange: setOpen,
       onOpenToggle: React50.useCallback(() => setOpen((prevOpen) => !prevOpen), [setOpen]),
       modal,
-      children: /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(Root32, { ...menuScope, open, onOpenChange: setOpen, dir, modal, children })
+      children: /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(Root32, { ...menuScope, open, onOpenChange: setOpen, dir, modal, children })
     }
   );
 }, "DropdownMenu"), TRIGGER_NAME2 = "DropdownMenuTrigger", DropdownMenuTrigger = /* @__PURE__ */ React50.forwardRef(
   // blank line to reduce diff noise
   /* @__PURE__ */ __name25(function(props, forwardedRef) {
     let { __scopeDropdownMenu, disabled = !1, ...triggerProps } = props, context = useDropdownMenuContext(TRIGGER_NAME2, __scopeDropdownMenu), menuScope = useMenuScope(__scopeDropdownMenu), composedRefs = useComposedRefs2(forwardedRef, context.triggerRef);
-    return /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(Anchor2, { asChild: !0, ...menuScope, children: /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(
+    return /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(Anchor2, { asChild: !0, ...menuScope, children: /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
       Primitive.button,
       {
         type: "button",
@@ -16823,12 +16064,12 @@ var import_jsx_runtime32 = require("react/jsx-runtime"), __defProp26 = Object.de
   }, "DropdownMenuTrigger")
 ), DropdownMenuPortal = /* @__PURE__ */ __name25((props) => {
   let { __scopeDropdownMenu, ...portalProps } = props, menuScope = useMenuScope(__scopeDropdownMenu);
-  return /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(Portal3, { ...menuScope, ...portalProps });
+  return /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(Portal3, { ...menuScope, ...portalProps });
 }, "DropdownMenuPortal"), CONTENT_NAME4 = "DropdownMenuContent", DropdownMenuContent = /* @__PURE__ */ React50.forwardRef(
   // blank line to reduce diff noise
   /* @__PURE__ */ __name25(function(props, forwardedRef) {
     let { __scopeDropdownMenu, ...contentProps } = props, context = useDropdownMenuContext(CONTENT_NAME4, __scopeDropdownMenu), menuScope = useMenuScope(__scopeDropdownMenu), hasInteractedOutsideRef = React50.useRef(!1);
-    return /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(
+    return /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
       Content2,
       {
         id: context.contentId,
@@ -16858,40 +16099,40 @@ var import_jsx_runtime32 = require("react/jsx-runtime"), __defProp26 = Object.de
   // blank line to reduce diff noise
   /* @__PURE__ */ __name25(function(props, forwardedRef) {
     let { __scopeDropdownMenu, ...groupProps } = props, menuScope = useMenuScope(__scopeDropdownMenu);
-    return /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(Group, { ...menuScope, ...groupProps, ref: forwardedRef });
+    return /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(Group, { ...menuScope, ...groupProps, ref: forwardedRef });
   }, "DropdownMenuGroup")
 ), DropdownMenuLabel = /* @__PURE__ */ React50.forwardRef(
   // blank line to reduce diff noise
   /* @__PURE__ */ __name25(function(props, forwardedRef) {
     let { __scopeDropdownMenu, ...labelProps } = props, menuScope = useMenuScope(__scopeDropdownMenu);
-    return /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(Label, { ...menuScope, ...labelProps, ref: forwardedRef });
+    return /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(Label, { ...menuScope, ...labelProps, ref: forwardedRef });
   }, "DropdownMenuLabel")
 ), DropdownMenuItem = /* @__PURE__ */ React50.forwardRef(
   // blank line to reduce diff noise
   /* @__PURE__ */ __name25(function(props, forwardedRef) {
     let { __scopeDropdownMenu, ...itemProps } = props, menuScope = useMenuScope(__scopeDropdownMenu);
-    return /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(Item2, { ...menuScope, ...itemProps, ref: forwardedRef });
+    return /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(Item2, { ...menuScope, ...itemProps, ref: forwardedRef });
   }, "DropdownMenuItem")
 ), DropdownMenuCheckboxItem = /* @__PURE__ */ React50.forwardRef(/* @__PURE__ */ __name25(function(props, forwardedRef) {
   let { __scopeDropdownMenu, ...checkboxItemProps } = props, menuScope = useMenuScope(__scopeDropdownMenu);
-  return /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(CheckboxItem, { ...menuScope, ...checkboxItemProps, ref: forwardedRef });
+  return /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(CheckboxItem, { ...menuScope, ...checkboxItemProps, ref: forwardedRef });
 }, "DropdownMenuCheckboxItem")), DropdownMenuRadioGroup = /* @__PURE__ */ React50.forwardRef(/* @__PURE__ */ __name25(function(props, forwardedRef) {
   let { __scopeDropdownMenu, ...radioGroupProps } = props, menuScope = useMenuScope(__scopeDropdownMenu);
-  return /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(RadioGroup, { ...menuScope, ...radioGroupProps, ref: forwardedRef });
+  return /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(RadioGroup, { ...menuScope, ...radioGroupProps, ref: forwardedRef });
 }, "DropdownMenuRadioGroup")), DropdownMenuRadioItem = /* @__PURE__ */ React50.forwardRef(/* @__PURE__ */ __name25(function(props, forwardedRef) {
   let { __scopeDropdownMenu, ...radioItemProps } = props, menuScope = useMenuScope(__scopeDropdownMenu);
-  return /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(RadioItem, { ...menuScope, ...radioItemProps, ref: forwardedRef });
+  return /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(RadioItem, { ...menuScope, ...radioItemProps, ref: forwardedRef });
 }, "DropdownMenuRadioItem")), DropdownMenuItemIndicator = /* @__PURE__ */ React50.forwardRef(/* @__PURE__ */ __name25(function(props, forwardedRef) {
   let { __scopeDropdownMenu, ...itemIndicatorProps } = props, menuScope = useMenuScope(__scopeDropdownMenu);
-  return /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(ItemIndicator, { ...menuScope, ...itemIndicatorProps, ref: forwardedRef });
+  return /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(ItemIndicator, { ...menuScope, ...itemIndicatorProps, ref: forwardedRef });
 }, "DropdownMenuItemIndicator")), DropdownMenuSeparator = /* @__PURE__ */ React50.forwardRef(/* @__PURE__ */ __name25(function(props, forwardedRef) {
   let { __scopeDropdownMenu, ...separatorProps } = props, menuScope = useMenuScope(__scopeDropdownMenu);
-  return /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(Separator, { ...menuScope, ...separatorProps, ref: forwardedRef });
+  return /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(Separator, { ...menuScope, ...separatorProps, ref: forwardedRef });
 }, "DropdownMenuSeparator")), DropdownMenuArrow = /* @__PURE__ */ React50.forwardRef(
   // blank line to reduce diff noise
   /* @__PURE__ */ __name25(function(props, forwardedRef) {
     let { __scopeDropdownMenu, ...arrowProps } = props, menuScope = useMenuScope(__scopeDropdownMenu);
-    return /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(Arrow22, { ...menuScope, ...arrowProps, ref: forwardedRef });
+    return /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(Arrow22, { ...menuScope, ...arrowProps, ref: forwardedRef });
   }, "DropdownMenuArrow")
 ), DropdownMenuSub = /* @__PURE__ */ __name25((props) => {
   let { __scopeDropdownMenu, children, open: openProp, onOpenChange, defaultOpen } = props, menuScope = useMenuScope(__scopeDropdownMenu), [open, setOpen] = useControllableState({
@@ -16900,13 +16141,13 @@ var import_jsx_runtime32 = require("react/jsx-runtime"), __defProp26 = Object.de
     onChange: onOpenChange,
     caller: "DropdownMenuSub"
   });
-  return /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(Sub, { ...menuScope, open, onOpenChange: setOpen, children });
+  return /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(Sub, { ...menuScope, open, onOpenChange: setOpen, children });
 }, "DropdownMenuSub"), DropdownMenuSubTrigger = /* @__PURE__ */ React50.forwardRef(/* @__PURE__ */ __name25(function(props, forwardedRef) {
   let { __scopeDropdownMenu, ...subTriggerProps } = props, menuScope = useMenuScope(__scopeDropdownMenu);
-  return /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(SubTrigger, { ...menuScope, ...subTriggerProps, ref: forwardedRef });
+  return /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(SubTrigger, { ...menuScope, ...subTriggerProps, ref: forwardedRef });
 }, "DropdownMenuSubTrigger")), DropdownMenuSubContent = /* @__PURE__ */ React50.forwardRef(/* @__PURE__ */ __name25(function(props, forwardedRef) {
   let { __scopeDropdownMenu, ...subContentProps } = props, menuScope = useMenuScope(__scopeDropdownMenu);
-  return /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
     SubContent,
     {
       ...menuScope,
@@ -16981,7 +16222,7 @@ __export(dist_exports7, {
   unstable_SelectProvider: () => SelectProvider
 });
 var React52 = __toESM(require("react"), 1), ReactDOM4 = __toESM(require("react-dom"), 1);
-var import_jsx_runtime33 = require("react/jsx-runtime"), __defProp29 = Object.defineProperty, __name28 = (target, value) => __defProp29(target, "name", { value, configurable: !0 }), OPEN_KEYS = [" ", "Enter", "ArrowUp", "ArrowDown"], SELECTION_KEYS2 = [" ", "Enter"], SELECT_NAME = "Select", [Collection3, useCollection3, createCollectionScope3] = createCollection(SELECT_NAME), [createSelectContext, createSelectScope] = createContextScope(SELECT_NAME, [
+var import_jsx_runtime22 = require("react/jsx-runtime"), __defProp29 = Object.defineProperty, __name28 = (target, value) => __defProp29(target, "name", { value, configurable: !0 }), OPEN_KEYS = [" ", "Enter", "ArrowUp", "ArrowDown"], SELECTION_KEYS2 = [" ", "Enter"], SELECT_NAME = "Select", [Collection3, useCollection3, createCollectionScope3] = createCollection(SELECT_NAME), [createSelectContext, createSelectScope] = createContextScope(SELECT_NAME, [
   createCollectionScope3,
   createPopperScope
 ]), usePopperScope2 = createPopperScope(), [SelectProviderImpl, useSelectContext] = createSelectContext(SELECT_NAME), [SelectNativeOptionsProvider, useSelectNativeOptionsContext] = createSelectContext(SELECT_NAME);
@@ -17051,7 +16292,7 @@ function SelectProvider(props) {
     nativeSelectKey,
     isFormControl
   };
-  return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Root22, { ...popperScope, children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(SelectProviderImpl, { scope: __scopeSelect, ...context, children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Collection3.Provider, { scope: __scopeSelect, children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Root22, { ...popperScope, children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(SelectProviderImpl, { scope: __scopeSelect, ...context, children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Collection3.Provider, { scope: __scopeSelect, children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
     SelectNativeOptionsProvider,
     {
       scope: __scopeSelect,
@@ -17064,14 +16305,14 @@ function SelectProvider(props) {
 __name28(SelectProvider, "SelectProvider");
 var Select = /* @__PURE__ */ __name28((props) => {
   let { __scopeSelect, children, ...providerProps } = props;
-  return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
     SelectProvider,
     {
       __scopeSelect,
       ...providerProps,
-      internal_do_not_use_render: ({ isFormControl }) => /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(import_jsx_runtime33.Fragment, { children: [
+      internal_do_not_use_render: ({ isFormControl }) => /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)(import_jsx_runtime22.Fragment, { children: [
         children,
-        isFormControl ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(
+        isFormControl ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
           SelectBubbleInput,
           {
             __scopeSelect
@@ -17091,7 +16332,7 @@ var Select = /* @__PURE__ */ __name28((props) => {
         y: Math.round(pointerEvent.pageY)
       });
     }, "handleOpen");
-    return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Anchor, { asChild: !0, ...popperScope, children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(
+    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Anchor, { asChild: !0, ...popperScope, children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
       Primitive.button,
       {
         type: "button",
@@ -17129,38 +16370,38 @@ var Select = /* @__PURE__ */ __name28((props) => {
       onValueNodeHasChildrenChange(hasChildren);
     }, [onValueNodeHasChildrenChange, hasChildren]);
     let showPlaceholder = shouldShowPlaceholder(context.value);
-    return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(
+    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
       Primitive.span,
       {
         ...valueProps,
         asChild: showPlaceholder ? !1 : valueProps.asChild,
         ref: composedRefs,
         style: { pointerEvents: "none" },
-        children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(React52.Fragment, { children: showPlaceholder ? placeholder : children }, showPlaceholder ? "placeholder" : "value")
+        children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(React52.Fragment, { children: showPlaceholder ? placeholder : children }, showPlaceholder ? "placeholder" : "value")
       }
     );
   }, "SelectValue")
 ), SelectIcon = /* @__PURE__ */ React52.forwardRef(
   /* @__PURE__ */ __name28(function(props, forwardedRef) {
     let { __scopeSelect, children, ...iconProps } = props;
-    return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Primitive.span, { "aria-hidden": !0, ...iconProps, ref: forwardedRef, children: children || "\u25BC" });
+    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Primitive.span, { "aria-hidden": !0, ...iconProps, ref: forwardedRef, children: children || "\u25BC" });
   }, "SelectIcon")
 ), PORTAL_NAME3 = "SelectPortal", [PortalProvider3, usePortalContext3] = createSelectContext(PORTAL_NAME3, {
   forceMount: void 0
 }), SelectPortal = /* @__PURE__ */ __name28((props) => {
   let { __scopeSelect, forceMount, ...portalProps } = props;
-  return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(PortalProvider3, { scope: props.__scopeSelect, forceMount, children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Portal, { asChild: !0, ...portalProps }) });
+  return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(PortalProvider3, { scope: props.__scopeSelect, forceMount, children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Portal, { asChild: !0, ...portalProps }) });
 }, "SelectPortal"), CONTENT_NAME5 = "SelectContent", SelectContent = /* @__PURE__ */ React52.forwardRef(
   /* @__PURE__ */ __name28(function(props, forwardedRef) {
     let portalContext = usePortalContext3(CONTENT_NAME5, props.__scopeSelect), { forceMount = portalContext.forceMount, ...contentProps } = props, context = useSelectContext(CONTENT_NAME5, props.__scopeSelect), [fragment, setFragment] = React52.useState();
     return useLayoutEffect22(() => {
       setFragment(new DocumentFragment());
-    }, []), /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Presence2, { present: forceMount || context.open, children: ({ present }) => present ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(SelectContentImpl, { ...contentProps, ref: forwardedRef }) : /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(SelectContentFragment, { ...contentProps, fragment }) });
+    }, []), /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Presence, { present: forceMount || context.open, children: ({ present }) => present ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(SelectContentImpl, { ...contentProps, ref: forwardedRef }) : /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(SelectContentFragment, { ...contentProps, fragment }) });
   }, "SelectContent")
 ), SelectContentFragment = /* @__PURE__ */ React52.forwardRef(/* @__PURE__ */ __name28(function(props, forwardedRef) {
   let { __scopeSelect, children, fragment } = props;
   return fragment ? ReactDOM4.createPortal(
-    /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(SelectContentProvider, { scope: __scopeSelect, children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Collection3.Slot, { scope: __scopeSelect, children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("div", { ref: forwardedRef, children }) }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(SelectContentProvider, { scope: __scopeSelect, children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Collection3.Slot, { scope: __scopeSelect, children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("div", { ref: forwardedRef, children }) }) }),
     fragment
   ) : null;
 }, "SelectContentFragment")), CONTENT_MARGIN = 10, [SelectContentProvider, useSelectContentContext] = createSelectContext(CONTENT_NAME5), Slot3 = createSlot("SelectContent.RemoveScroll"), SelectContentImpl = /* @__PURE__ */ React52.forwardRef(
@@ -17253,7 +16494,7 @@ var Select = /* @__PURE__ */ __name28((props) => {
       hideWhenDetached,
       avoidCollisions
     } : {};
-    return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(
+    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
       SelectContentProvider,
       {
         scope: __scopeSelect,
@@ -17269,7 +16510,7 @@ var Select = /* @__PURE__ */ __name28((props) => {
         position,
         isPositioned,
         searchRef,
-        children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Combination_default, { as: Slot3, allowPinchZoom: !0, children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(
+        children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Combination_default, { as: Slot3, allowPinchZoom: !0, children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
           FocusScope,
           {
             asChild: !0,
@@ -17280,7 +16521,7 @@ var Select = /* @__PURE__ */ __name28((props) => {
             onUnmountAutoFocus: composeEventHandlers2(onCloseAutoFocus, (event) => {
               context.trigger?.focus({ preventScroll: !0 }), event.preventDefault();
             }),
-            children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(
+            children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
               DismissableLayer,
               {
                 asChild: !0,
@@ -17289,7 +16530,7 @@ var Select = /* @__PURE__ */ __name28((props) => {
                 onPointerDownOutside,
                 onFocusOutside: (event) => event.preventDefault(),
                 onDismiss: () => context.onOpenChange(!1),
-                children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(
+                children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
                   SelectPosition,
                   {
                     role: "listbox",
@@ -17396,14 +16637,14 @@ var Select = /* @__PURE__ */ __name28((props) => {
     },
     [position, focusSelectedItem]
   );
-  return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
     SelectViewportProvider,
     {
       scope: __scopeSelect,
       contentWrapper,
       shouldExpandOnScrollRef,
       onScrollButtonChange: handleScrollButtonChange,
-      children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(
+      children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
         "div",
         {
           ref: setContentWrapper,
@@ -17413,7 +16654,7 @@ var Select = /* @__PURE__ */ __name28((props) => {
             position: "fixed",
             zIndex: contentZIndex
           },
-          children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(
+          children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
             Primitive.div,
             {
               ...popperProps,
@@ -17439,7 +16680,7 @@ var Select = /* @__PURE__ */ __name28((props) => {
     collisionPadding = CONTENT_MARGIN,
     ...popperProps
   } = props, popperScope = usePopperScope2(__scopeSelect);
-  return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
     Content,
     {
       ...popperScope,
@@ -17462,8 +16703,8 @@ var Select = /* @__PURE__ */ __name28((props) => {
 }, "SelectPopperPosition")), [SelectViewportProvider, useSelectViewportContext] = createSelectContext(CONTENT_NAME5, {}), VIEWPORT_NAME = "SelectViewport", SelectViewport = /* @__PURE__ */ React52.forwardRef(
   /* @__PURE__ */ __name28(function(props, forwardedRef) {
     let { __scopeSelect, nonce, ...viewportProps } = props, contentContext = useSelectContentContext(VIEWPORT_NAME, __scopeSelect), viewportContext = useSelectViewportContext(VIEWPORT_NAME, __scopeSelect), composedRefs = useComposedRefs2(forwardedRef, contentContext.onViewportChange), prevScrollTopRef = React52.useRef(0);
-    return /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(import_jsx_runtime33.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(
+    return /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)(import_jsx_runtime22.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
         "style",
         {
           dangerouslySetInnerHTML: {
@@ -17472,7 +16713,7 @@ var Select = /* @__PURE__ */ __name28((props) => {
           nonce
         }
       ),
-      /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Collection3.Slot, { scope: __scopeSelect, children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(
+      /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Collection3.Slot, { scope: __scopeSelect, children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
         Primitive.div,
         {
           "data-radix-select-viewport": "",
@@ -17513,12 +16754,12 @@ var Select = /* @__PURE__ */ __name28((props) => {
 ), GROUP_NAME2 = "SelectGroup", [SelectGroupContextProvider, useSelectGroupContext] = createSelectContext(GROUP_NAME2), SelectGroup = /* @__PURE__ */ React52.forwardRef(
   /* @__PURE__ */ __name28(function(props, forwardedRef) {
     let { __scopeSelect, ...groupProps } = props, groupId = useId5();
-    return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(SelectGroupContextProvider, { scope: __scopeSelect, id: groupId, children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Primitive.div, { role: "group", "aria-labelledby": groupId, ...groupProps, ref: forwardedRef }) });
+    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(SelectGroupContextProvider, { scope: __scopeSelect, id: groupId, children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Primitive.div, { role: "group", "aria-labelledby": groupId, ...groupProps, ref: forwardedRef }) });
   }, "SelectGroup")
 ), LABEL_NAME = "SelectLabel", SelectLabel = /* @__PURE__ */ React52.forwardRef(
   /* @__PURE__ */ __name28(function(props, forwardedRef) {
     let { __scopeSelect, ...labelProps } = props, groupContext = useSelectGroupContext(LABEL_NAME, __scopeSelect);
-    return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Primitive.div, { id: groupContext.id, ...labelProps, ref: forwardedRef });
+    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Primitive.div, { id: groupContext.id, ...labelProps, ref: forwardedRef });
   }, "SelectLabel")
 ), ITEM_NAME3 = "SelectItem", [SelectItemContextProvider, useSelectItemContext] = createSelectContext(ITEM_NAME3), SelectItem = /* @__PURE__ */ React52.forwardRef(
   /* @__PURE__ */ __name28(function(props, forwardedRef) {
@@ -17533,7 +16774,7 @@ var Select = /* @__PURE__ */ __name28((props) => {
     ), composedRefs = useComposedRefs2(forwardedRef, handleItemRefCallback), textId = useId5(), pointerTypeRef = React52.useRef("touch"), handleSelect = /* @__PURE__ */ __name28(() => {
       disabled || (context.onValueChange(value), context.onOpenChange(!1));
     }, "handleSelect");
-    return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(
+    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
       SelectItemContextProvider,
       {
         scope: __scopeSelect,
@@ -17544,14 +16785,14 @@ var Select = /* @__PURE__ */ __name28((props) => {
         onItemTextChange: React52.useCallback((node) => {
           setTextValue((prevTextValue) => prevTextValue || (node?.textContent ?? "").trim());
         }, []),
-        children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(
+        children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
           Collection3.ItemSlot,
           {
             scope: __scopeSelect,
             value,
             disabled,
             textValue,
-            children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(
+            children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
               Primitive.div,
               {
                 role: "option",
@@ -17601,11 +16842,11 @@ var Select = /* @__PURE__ */ __name28((props) => {
       itemContext.onItemTextChange,
       handleItemTextRefCallback
     ), textContent = itemTextNode?.textContent, nativeOption = React52.useMemo(
-      () => /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("option", { value: itemContext.value, disabled: itemContext.disabled, children: textContent }, itemContext.value),
+      () => /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("option", { value: itemContext.value, disabled: itemContext.disabled, children: textContent }, itemContext.value),
       [itemContext.disabled, itemContext.value, textContent]
     ), { onNativeOptionAdd, onNativeOptionRemove } = nativeOptionsContext;
-    return useLayoutEffect22(() => (onNativeOptionAdd(nativeOption), () => onNativeOptionRemove(nativeOption)), [onNativeOptionAdd, onNativeOptionRemove, nativeOption]), /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(import_jsx_runtime33.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Primitive.span, { id: itemContext.textId, ...itemTextProps, ref: composedRefs }),
+    return useLayoutEffect22(() => (onNativeOptionAdd(nativeOption), () => onNativeOptionRemove(nativeOption)), [onNativeOptionAdd, onNativeOptionRemove, nativeOption]), /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)(import_jsx_runtime22.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Primitive.span, { id: itemContext.textId, ...itemTextProps, ref: composedRefs }),
       itemContext.isSelected && context.valueNode && !context.valueNodeHasChildren && !shouldShowPlaceholder(context.value) ? ReactDOM4.createPortal(itemTextProps.children, context.valueNode) : null
     ] });
   }, "SelectItemText")
@@ -17613,7 +16854,7 @@ var Select = /* @__PURE__ */ __name28((props) => {
   // blank line to reduce diff noise
   /* @__PURE__ */ __name28(function(props, forwardedRef) {
     let { __scopeSelect, ...itemIndicatorProps } = props;
-    return useSelectItemContext(ITEM_INDICATOR_NAME2, __scopeSelect).isSelected ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Primitive.span, { "aria-hidden": !0, ...itemIndicatorProps, ref: forwardedRef }) : null;
+    return useSelectItemContext(ITEM_INDICATOR_NAME2, __scopeSelect).isSelected ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Primitive.span, { "aria-hidden": !0, ...itemIndicatorProps, ref: forwardedRef }) : null;
   }, "SelectItemIndicator")
 ), SCROLL_UP_BUTTON_NAME = "SelectScrollUpButton", SelectScrollUpButton = /* @__PURE__ */ React52.forwardRef(/* @__PURE__ */ __name28(function(props, forwardedRef) {
   let contentContext = useSelectContentContext(SCROLL_UP_BUTTON_NAME, props.__scopeSelect), viewportContext = useSelectViewportContext(SCROLL_UP_BUTTON_NAME, props.__scopeSelect), [canScrollUp, setCanScrollUp] = React52.useState(!1), composedRefs = useComposedRefs2(forwardedRef, viewportContext.onScrollButtonChange);
@@ -17628,7 +16869,7 @@ var Select = /* @__PURE__ */ __name28((props) => {
       let viewport = contentContext.viewport;
       return handleScroll22(), viewport.addEventListener("scroll", handleScroll22), () => viewport.removeEventListener("scroll", handleScroll22);
     }
-  }, [contentContext.viewport, contentContext.isPositioned]), canScrollUp ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(
+  }, [contentContext.viewport, contentContext.isPositioned]), canScrollUp ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
     SelectScrollButtonImpl,
     {
       ...props,
@@ -17652,7 +16893,7 @@ var Select = /* @__PURE__ */ __name28((props) => {
       let viewport = contentContext.viewport;
       return handleScroll22(), viewport.addEventListener("scroll", handleScroll22), () => viewport.removeEventListener("scroll", handleScroll22);
     }
-  }, [contentContext.viewport, contentContext.isPositioned]), canScrollDown ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(
+  }, [contentContext.viewport, contentContext.isPositioned]), canScrollDown ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
     SelectScrollButtonImpl,
     {
       ...props,
@@ -17669,7 +16910,7 @@ var Select = /* @__PURE__ */ __name28((props) => {
   }, []);
   return React52.useEffect(() => () => clearAutoScrollTimer(), [clearAutoScrollTimer]), useLayoutEffect22(() => {
     getItems().find((item) => item.ref.current === document.activeElement)?.ref.current?.scrollIntoView({ block: "nearest" });
-  }, [getItems]), /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(
+  }, [getItems]), /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
     Primitive.div,
     {
       "aria-hidden": !0,
@@ -17691,12 +16932,12 @@ var Select = /* @__PURE__ */ __name28((props) => {
   // blank line to reduce diff noise
   /* @__PURE__ */ __name28(function(props, forwardedRef) {
     let { __scopeSelect, ...separatorProps } = props;
-    return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Primitive.div, { "aria-hidden": !0, ...separatorProps, ref: forwardedRef });
+    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Primitive.div, { "aria-hidden": !0, ...separatorProps, ref: forwardedRef });
   }, "SelectSeparator")
 ), ARROW_NAME2 = "SelectArrow", SelectArrow = /* @__PURE__ */ React52.forwardRef(
   /* @__PURE__ */ __name28(function(props, forwardedRef) {
     let { __scopeSelect, ...arrowProps } = props, popperScope = usePopperScope2(__scopeSelect);
-    return useSelectContentContext(ARROW_NAME2, __scopeSelect).position === "popper" ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Arrow3, { ...popperScope, ...arrowProps, ref: forwardedRef }) : null;
+    return useSelectContentContext(ARROW_NAME2, __scopeSelect).position === "popper" ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Arrow3, { ...popperScope, ...arrowProps, ref: forwardedRef }) : null;
   }, "SelectArrow")
 ), BUBBLE_INPUT_NAME = "SelectBubbleInput", SelectBubbleInput = /* @__PURE__ */ React52.forwardRef(
   // blank line to reduce diff noise
@@ -17715,7 +16956,7 @@ var Select = /* @__PURE__ */ __name28((props) => {
         let event = new Event("change", { bubbles: !0 });
         setValue.call(select, selectValue), select.dispatchEvent(event);
       }
-    }, [prevValue, selectValue]), /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(
+    }, [prevValue, selectValue]), /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)(
       Primitive.select,
       {
         "aria-hidden": !0,
@@ -17731,7 +16972,7 @@ var Select = /* @__PURE__ */ __name28((props) => {
         ref: composedRefs,
         defaultValue: selectValue,
         children: [
-          shouldShowPlaceholder(value) && !hasEmptyValueOption ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("option", { value: "" }) : null,
+          shouldShowPlaceholder(value) && !hasEmptyValueOption ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("option", { value: "" }) : null,
           Array.from(nativeOptions)
         ]
       },
@@ -17792,7 +17033,7 @@ __export(dist_exports8, {
   unstable_Trigger: () => SwitchTrigger
 });
 var React53 = __toESM(require("react"), 1);
-var import_jsx_runtime34 = require("react/jsx-runtime"), __defProp30 = Object.defineProperty, __name29 = (target, value) => __defProp30(target, "name", { value, configurable: !0 }), SWITCH_NAME = "Switch", [createSwitchContext, createSwitchScope] = createContextScope(SWITCH_NAME), [SwitchProviderImpl, useSwitchContext] = createSwitchContext(SWITCH_NAME);
+var import_jsx_runtime23 = require("react/jsx-runtime"), __defProp30 = Object.defineProperty, __name29 = (target, value) => __defProp30(target, "name", { value, configurable: !0 }), SWITCH_NAME = "Switch", [createSwitchContext, createSwitchScope] = createContextScope(SWITCH_NAME), [SwitchProviderImpl, useSwitchContext] = createSwitchContext(SWITCH_NAME);
 function SwitchProvider(props) {
   let {
     __scopeSwitch,
@@ -17836,7 +17077,7 @@ function SwitchProvider(props) {
     bubbleInput,
     setBubbleInput
   };
-  return /* @__PURE__ */ (0, import_jsx_runtime34.jsx)(SwitchProviderImpl, { scope: __scopeSwitch, ...context, children: isFunction3(internal_do_not_use_render) ? internal_do_not_use_render(context) : children });
+  return /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(SwitchProviderImpl, { scope: __scopeSwitch, ...context, children: isFunction3(internal_do_not_use_render) ? internal_do_not_use_render(context) : children });
 }
 __name29(SwitchProvider, "SwitchProvider");
 var TRIGGER_NAME4 = "SwitchTrigger", SwitchTrigger = /* @__PURE__ */ React53.forwardRef(
@@ -17861,7 +17102,7 @@ var TRIGGER_NAME4 = "SwitchTrigger", SwitchTrigger = /* @__PURE__ */ React53.for
         let reset = /* @__PURE__ */ __name29(() => setChecked(initialCheckedStateRef.current), "reset");
         return associatedForm.addEventListener("reset", reset), () => associatedForm.removeEventListener("reset", reset);
       }
-    }, [control, form, setChecked]), /* @__PURE__ */ (0, import_jsx_runtime34.jsx)(
+    }, [control, form, setChecked]), /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(
       Primitive.button,
       {
         type: "button",
@@ -17895,7 +17136,7 @@ var TRIGGER_NAME4 = "SwitchTrigger", SwitchTrigger = /* @__PURE__ */ React53.for
       form,
       ...switchProps
     } = props;
-    return /* @__PURE__ */ (0, import_jsx_runtime34.jsx)(
+    return /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(
       SwitchProvider,
       {
         __scopeSwitch,
@@ -17907,8 +17148,8 @@ var TRIGGER_NAME4 = "SwitchTrigger", SwitchTrigger = /* @__PURE__ */ React53.for
         name,
         form,
         value,
-        internal_do_not_use_render: ({ isFormControl }) => /* @__PURE__ */ (0, import_jsx_runtime34.jsxs)(import_jsx_runtime34.Fragment, { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime34.jsx)(
+        internal_do_not_use_render: ({ isFormControl }) => /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)(import_jsx_runtime23.Fragment, { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(
             SwitchTrigger,
             {
               ...switchProps,
@@ -17916,7 +17157,7 @@ var TRIGGER_NAME4 = "SwitchTrigger", SwitchTrigger = /* @__PURE__ */ React53.for
               __scopeSwitch
             }
           ),
-          isFormControl && /* @__PURE__ */ (0, import_jsx_runtime34.jsx)(
+          isFormControl && /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(
             SwitchBubbleInput,
             {
               __scopeSwitch
@@ -17929,7 +17170,7 @@ var TRIGGER_NAME4 = "SwitchTrigger", SwitchTrigger = /* @__PURE__ */ React53.for
 ), THUMB_NAME = "SwitchThumb", SwitchThumb = /* @__PURE__ */ React53.forwardRef(
   /* @__PURE__ */ __name29(function(props, forwardedRef) {
     let { __scopeSwitch, ...thumbProps } = props, context = useSwitchContext(THUMB_NAME, __scopeSwitch);
-    return /* @__PURE__ */ (0, import_jsx_runtime34.jsx)(
+    return /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(
       Primitive.span,
       {
         "data-state": getState2(context.checked),
@@ -17974,7 +17215,7 @@ var TRIGGER_NAME4 = "SwitchTrigger", SwitchTrigger = /* @__PURE__ */ React53.for
       }
     }, [bubbleInput, checked, hasConsumerStoppedPropagationRef, userInteractionCount]);
     let defaultCheckedRef = React53.useRef(checked);
-    return /* @__PURE__ */ (0, import_jsx_runtime34.jsx)(
+    return /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(
       Primitive.input,
       {
         type: "checkbox",
@@ -18034,7 +17275,7 @@ __export(dist_exports9, {
   createTooltipScope: () => createTooltipScope
 });
 var React54 = __toESM(require("react"), 1);
-var import_jsx_runtime35 = require("react/jsx-runtime"), __defProp31 = Object.defineProperty, __name30 = (target, value) => __defProp31(target, "name", { value, configurable: !0 }), [createTooltipContext, createTooltipScope] = createContextScope("Tooltip", [
+var import_jsx_runtime24 = require("react/jsx-runtime"), __defProp31 = Object.defineProperty, __name30 = (target, value) => __defProp31(target, "name", { value, configurable: !0 }), [createTooltipContext, createTooltipScope] = createContextScope("Tooltip", [
   createPopperScope
 ]), usePopperScope3 = createPopperScope(), PROVIDER_NAME = "TooltipProvider", DEFAULT_DELAY_DURATION = 700, TOOLTIP_OPEN = "tooltip.open", [TooltipProviderContextProvider, useTooltipProviderContext] = createTooltipContext(PROVIDER_NAME), TooltipProvider = /* @__PURE__ */ __name30((props) => {
   let {
@@ -18047,7 +17288,7 @@ var import_jsx_runtime35 = require("react/jsx-runtime"), __defProp31 = Object.de
   return React54.useEffect(() => {
     let skipDelayTimer = skipDelayTimerRef.current;
     return () => window.clearTimeout(skipDelayTimer);
-  }, []), /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(
+  }, []), /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(
     TooltipProviderContextProvider,
     {
       scope: __scopeTooltip,
@@ -18097,7 +17338,7 @@ var import_jsx_runtime35 = require("react/jsx-runtime"), __defProp31 = Object.de
   }, [delayDuration, setOpen]);
   return React54.useEffect(() => () => {
     openTimerRef.current && (window.clearTimeout(openTimerRef.current), openTimerRef.current = 0);
-  }, []), /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(Root22, { ...popperScope, children: /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(
+  }, []), /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(Root22, { ...popperScope, children: /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(
     TooltipContextProvider,
     {
       scope: __scopeTooltip,
@@ -18122,7 +17363,7 @@ var import_jsx_runtime35 = require("react/jsx-runtime"), __defProp31 = Object.de
 }, "Tooltip"), TRIGGER_NAME5 = "TooltipTrigger", TooltipTrigger = /* @__PURE__ */ React54.forwardRef(
   /* @__PURE__ */ __name30(function(props, forwardedRef) {
     let { __scopeTooltip, ...triggerProps } = props, context = useTooltipContext(TRIGGER_NAME5, __scopeTooltip), providerContext = useTooltipProviderContext(TRIGGER_NAME5, __scopeTooltip), popperScope = usePopperScope3(__scopeTooltip), ref = React54.useRef(null), composedRefs = useComposedRefs2(forwardedRef, ref, context.onTriggerChange), isPointerDownRef = React54.useRef(!1), hasPointerMoveOpenedRef = React54.useRef(!1), handlePointerUp = React54.useCallback(() => isPointerDownRef.current = !1, []);
-    return React54.useEffect(() => () => document.removeEventListener("pointerup", handlePointerUp), [handlePointerUp]), /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(Anchor, { asChild: !0, ...popperScope, children: /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(
+    return React54.useEffect(() => () => document.removeEventListener("pointerup", handlePointerUp), [handlePointerUp]), /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(Anchor, { asChild: !0, ...popperScope, children: /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(
       Primitive.button,
       {
         "aria-describedby": context.open ? context.contentId : void 0,
@@ -18150,11 +17391,11 @@ var import_jsx_runtime35 = require("react/jsx-runtime"), __defProp31 = Object.de
   forceMount: void 0
 }), TooltipPortal = /* @__PURE__ */ __name30((props) => {
   let { __scopeTooltip, forceMount, children, container } = props, context = useTooltipContext(PORTAL_NAME4, __scopeTooltip);
-  return /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(PortalProvider4, { scope: __scopeTooltip, forceMount, children: /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(Presence2, { present: forceMount || context.open, children: /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(Portal, { asChild: !0, container, children }) }) });
+  return /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(PortalProvider4, { scope: __scopeTooltip, forceMount, children: /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(Presence, { present: forceMount || context.open, children: /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(Portal, { asChild: !0, container, children }) }) });
 }, "TooltipPortal"), CONTENT_NAME6 = "TooltipContent", TooltipContent = /* @__PURE__ */ React54.forwardRef(
   /* @__PURE__ */ __name30(function(props, forwardedRef) {
     let portalContext = usePortalContext4(CONTENT_NAME6, props.__scopeTooltip), { forceMount = portalContext.forceMount, side = "top", ...contentProps } = props, context = useTooltipContext(CONTENT_NAME6, props.__scopeTooltip);
-    return /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(Presence2, { present: forceMount || context.open, children: context.disableHoverableContent ? /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(TooltipContentImpl, { side, ...contentProps, ref: forwardedRef }) : /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(TooltipContentHoverable, { side, ...contentProps, ref: forwardedRef }) });
+    return /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(Presence, { present: forceMount || context.open, children: context.disableHoverableContent ? /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(TooltipContentImpl, { side, ...contentProps, ref: forwardedRef }) : /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(TooltipContentHoverable, { side, ...contentProps, ref: forwardedRef }) });
   }, "TooltipContent")
 ), TooltipContentHoverable = /* @__PURE__ */ React54.forwardRef(/* @__PURE__ */ __name30(function(props, forwardedRef) {
   let context = useTooltipContext(CONTENT_NAME6, props.__scopeTooltip), providerContext = useTooltipProviderContext(CONTENT_NAME6, props.__scopeTooltip), ref = React54.useRef(null), composedRefs = useComposedRefs2(forwardedRef, ref), [pointerGraceArea, setPointerGraceArea] = React54.useState(null), { trigger, onClose } = context, content = ref.current, { onPointerInTransitChange } = providerContext, handleRemoveGraceArea = React54.useCallback(() => {
@@ -18181,7 +17422,7 @@ var import_jsx_runtime35 = require("react/jsx-runtime"), __defProp31 = Object.de
       }, "handleTrackPointerGrace");
       return document.addEventListener("pointermove", handleTrackPointerGrace), () => document.removeEventListener("pointermove", handleTrackPointerGrace);
     }
-  }, [trigger, content, pointerGraceArea, onClose, handleRemoveGraceArea]), /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(TooltipContentImpl, { ...props, ref: composedRefs });
+  }, [trigger, content, pointerGraceArea, onClose, handleRemoveGraceArea]), /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(TooltipContentImpl, { ...props, ref: composedRefs });
 }, "TooltipContentHoverable")), Slottable = createSlottable("TooltipContent"), TooltipContentImpl = /* @__PURE__ */ React54.forwardRef(
   // blank line to reduce diff noise
   /* @__PURE__ */ __name30(function(props, forwardedRef) {
@@ -18205,7 +17446,7 @@ var import_jsx_runtime35 = require("react/jsx-runtime"), __defProp31 = Object.de
     let { setContentId } = context;
     return useLayoutEffect22(() => (setContentId(idProp), () => {
       setContentId(void 0);
-    }), [idProp, setContentId]), /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(
+    }), [idProp, setContentId]), /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(
       DismissableLayer,
       {
         asChild: !0,
@@ -18214,7 +17455,7 @@ var import_jsx_runtime35 = require("react/jsx-runtime"), __defProp31 = Object.de
         onPointerDownOutside,
         onFocusOutside: (event) => event.preventDefault(),
         onDismiss: onClose,
-        children: /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)(
+        children: /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)(
           Content,
           {
             "data-state": context.stateAttribute,
@@ -18232,8 +17473,8 @@ var import_jsx_runtime35 = require("react/jsx-runtime"), __defProp31 = Object.de
               "--radix-tooltip-trigger-height": "var(--radix-popper-anchor-height)"
             },
             children: [
-              /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(Slottable, { children }),
-              ariaLabel ? /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(Root, { id: context.contentId, role: "tooltip", children: ariaLabel }) : null
+              /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(Slottable, { children }),
+              ariaLabel ? /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(Root, { id: context.contentId, role: "tooltip", children: ariaLabel }) : null
             ]
           }
         )
@@ -18243,7 +17484,7 @@ var import_jsx_runtime35 = require("react/jsx-runtime"), __defProp31 = Object.de
 ), TooltipArrow = /* @__PURE__ */ React54.forwardRef(
   /* @__PURE__ */ __name30(function(props, forwardedRef) {
     let { __scopeTooltip, ...arrowProps } = props, popperScope = usePopperScope3(__scopeTooltip);
-    return /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(Arrow3, { ...popperScope, ...arrowProps, ref: forwardedRef });
+    return /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(Arrow3, { ...popperScope, ...arrowProps, ref: forwardedRef });
   }, "TooltipArrow")
 );
 function getExitSideFromRect(point, rect) {
@@ -18345,17 +17586,908 @@ function getHullPresorted(points) {
 __name30(getHullPresorted, "getHullPresorted");
 var Provider = TooltipProvider, Root33 = Tooltip, Trigger2 = TooltipTrigger, Portal4 = TooltipPortal, Content23 = TooltipContent, Arrow24 = TooltipArrow;
 
+// packages/dsh-news/client/components/ui/Select.tsx
+var import_react33 = require("react");
+
+// packages/dsh-news/client/lib/focus-return.ts
+var import_react30 = require("react");
+function useFocusReturn() {
+  let trigger = (0, import_react30.useRef)(null), keyboard = (0, import_react30.useRef)(!0);
+  return {
+    triggerProps: {
+      ref: trigger,
+      onPointerDown: () => {
+        keyboard.current = !1;
+      },
+      onKeyDown: () => {
+        keyboard.current = !0;
+      }
+    },
+    onCloseAutoFocus: (event) => {
+      event.preventDefault();
+      let active = document.activeElement;
+      active !== null && active !== document.body || trigger.current?.focus({ preventScroll: !0, focusVisible: keyboard.current });
+    }
+  };
+}
+
+// node_modules/@hugeicons/react/dist/esm/HugeiconsIcon.js
+var import_react31 = require("react"), defaultAttributes = {
+  xmlns: "http://www.w3.org/2000/svg",
+  width: 24,
+  height: 24,
+  viewBox: "0 0 24 24",
+  fill: "none"
+}, HugeiconsIcon = (0, import_react31.forwardRef)(({ color: color2 = "currentColor", size: size4 = 24, strokeWidth, absoluteStrokeWidth = !1, className = "", altIcon, showAlt = !1, icon: icon2, primaryColor, secondaryColor, disableSecondaryOpacity = !1, ...rest }, ref) => {
+  let calculatedStrokeWidth = strokeWidth !== void 0 ? absoluteStrokeWidth ? Number(strokeWidth) * 24 / Number(size4) : strokeWidth : void 0, strokeProps = calculatedStrokeWidth !== void 0 ? {
+    strokeWidth: calculatedStrokeWidth,
+    stroke: "currentColor"
+  } : {}, elementProps = {
+    ref,
+    ...defaultAttributes,
+    width: size4,
+    height: size4,
+    color: primaryColor || color2,
+    className,
+    ...strokeProps,
+    ...rest
+  }, svgChildren = [...showAlt && altIcon ? altIcon : icon2].sort(([, a], [, b]) => {
+    let hasOpacityA = a.opacity !== void 0;
+    return b.opacity !== void 0 ? 1 : hasOpacityA ? -1 : 0;
+  }).map(([tag, attrs]) => {
+    let isSecondaryPath = attrs.opacity !== void 0, pathOpacity = isSecondaryPath && !disableSecondaryOpacity ? attrs.opacity : void 0, fillProps = secondaryColor ? {
+      ...attrs.stroke !== void 0 ? {
+        stroke: isSecondaryPath ? secondaryColor : primaryColor || color2
+      } : {
+        fill: isSecondaryPath ? secondaryColor : primaryColor || color2
+      }
+    } : {};
+    return (0, import_react31.createElement)(tag, {
+      ...attrs,
+      ...strokeProps,
+      ...fillProps,
+      opacity: pathOpacity,
+      key: attrs.key
+    });
+  });
+  return (0, import_react31.createElement)("svg", elementProps, svgChildren);
+});
+HugeiconsIcon.displayName = "HugeiconsIcon";
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/ArrowDown01Icon.js
+var ArrowDown01Icon = [
+  ["path", { d: "M18 9.00005C18 9.00005 13.5811 15 12 15C10.4188 15 6 9 6 9", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/ArrowLeft02Icon.js
+var ArrowLeft02Icon = [
+  ["path", { d: "M5.5 12.002H19", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
+  ["path", { d: "M10.9999 18.002C10.9999 18.002 4.99998 13.583 4.99997 12.0019C4.99996 10.4208 11 6.00195 11 6.00195", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/ArrowRight01Icon.js
+var ArrowRight01Icon = [
+  ["path", { d: "M9.00005 6C9.00005 6 15 10.4189 15 12C15 13.5812 9 18 9 18", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/ArrowRight02Icon.js
+var ArrowRight02Icon = [
+  ["path", { d: "M18.5 12L4.99997 12", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
+  ["path", { d: "M13 18C13 18 19 13.5811 19 12C19 10.4188 13 6 13 6", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/ArrowUp02Icon.js
+var ArrowUp02Icon = [
+  ["path", { d: "M12 5.5V19", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
+  ["path", { d: "M18 11C18 11 13.5811 5.00001 12 5C10.4188 4.99999 6 11 6 11", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/ArrowUpRight01Icon.js
+var ArrowUpRight01Icon = [
+  ["path", { d: "M9 6.65032C9 6.65032 15.9383 6.10759 16.9154 7.08463C17.8924 8.06167 17.3496 15 17.3496 15M16.5 7.5L6.5 17.5", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/Bookmark02Icon.js
+var Bookmark02Icon = [
+  ["path", { d: "M4 17.9808V9.70753C4 6.07416 4 4.25748 5.17157 3.12874C6.34315 2 8.22876 2 12 2C15.7712 2 17.6569 2 18.8284 3.12874C20 4.25748 20 6.07416 20 9.70753V17.9808C20 20.2867 20 21.4396 19.2272 21.8523C17.7305 22.6514 14.9232 19.9852 13.59 19.1824C12.8168 18.7168 12.4302 18.484 12 18.484C11.5698 18.484 11.1832 18.7168 10.41 19.1824C9.0768 19.9852 6.26947 22.6514 4.77285 21.8523C4 21.4396 4 20.2867 4 17.9808Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/Cancel01Icon.js
+var Cancel01Icon = [
+  ["path", { d: "M18 6L6.00081 17.9992M17.9992 18L6 6.00085", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/ChartDecreaseIcon.js
+var ChartDecreaseIcon = [
+  ["path", { d: "M21 21H10C6.70017 21 5.05025 21 4.02513 19.9749C3 18.9497 3 17.2998 3 14V3", stroke: "currentColor", strokeLinecap: "round", strokeWidth: "1.5", key: "0" }],
+  ["path", { d: "M6.99707 5.99902C10.5286 5.999 17.9122 7.46328 17.6979 16.5654M15.4886 14.955L17.3721 16.8519C17.5656 17.0468 17.8798 17.0482 18.0751 16.8552L19.9971 14.955", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/ChartHistogramIcon.js
+var ChartHistogramIcon = [
+  ["path", { d: "M21 21H10C6.70017 21 5.05025 21 4.02513 19.9749C3 18.9497 3 17.2998 3 14V3", stroke: "currentColor", strokeLinecap: "round", strokeWidth: "1.5", key: "0" }],
+  ["path", { d: "M13 10L13 21", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }],
+  ["path", { d: "M18 13L18 21", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "2" }],
+  ["path", { d: "M8 13L8 20", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "3" }],
+  ["path", { d: "M21 7.98693C19.16 7.98693 17.1922 8.24252 15.8771 6.49346C14.3798 4.50218 11.6202 4.50218 10.1229 6.49346C8.80782 8.24252 6.84003 7.98693 5 7.98693H3", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "4" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/ChartIncreaseIcon.js
+var ChartIncreaseIcon = [
+  ["path", { d: "M21 21H10C6.70017 21 5.05025 21 4.02513 19.9749C3 18.9497 3 17.2998 3 14V3", stroke: "currentColor", strokeLinecap: "round", strokeWidth: "1.5", key: "0" }],
+  ["path", { d: "M7.99707 16.999C11.5286 16.999 18.9122 15.5348 18.6979 6.43269M16.4886 8.04302L18.3721 6.14612C18.5656 5.95127 18.8798 5.94981 19.0751 6.14286L20.9971 8.04302", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/Clock01Icon.js
+var Clock01Icon = [
+  ["circle", { cx: "12", cy: "12", r: "10", stroke: "currentColor", strokeWidth: "1.5", key: "0" }],
+  ["path", { d: "M12 8V12L14 14", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/ComputerIcon.js
+var ComputerIcon = [
+  ["path", { d: "M14 21H16M14 21C13.1716 21 12.5 20.3284 12.5 19.5V17L12 17M14 21H10M10 21H8M10 21C10.8284 21 11.5 20.3284 11.5 19.5V17L12 17M12 17V21", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
+  ["path", { d: "M16 3H8C5.17157 3 3.75736 3 2.87868 3.87868C2 4.75736 2 6.17157 2 9V11C2 13.8284 2 15.2426 2.87868 16.1213C3.75736 17 5.17157 17 8 17H16C18.8284 17 20.2426 17 21.1213 16.1213C22 15.2426 22 13.8284 22 11V9C22 6.17157 22 4.75736 21.1213 3.87868C20.2426 3 18.8284 3 16 3Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/Copy01Icon.js
+var Copy01Icon = [
+  ["path", { d: "M9 15C9 12.1716 9 10.7574 9.87868 9.87868C10.7574 9 12.1716 9 15 9L16 9C18.8284 9 20.2426 9 21.1213 9.87868C22 10.7574 22 12.1716 22 15V16C22 18.8284 22 20.2426 21.1213 21.1213C20.2426 22 18.8284 22 16 22H15C12.1716 22 10.7574 22 9.87868 21.1213C9 20.2426 9 18.8284 9 16L9 15Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
+  ["path", { d: "M16.9999 9C16.9975 6.04291 16.9528 4.51121 16.092 3.46243C15.9258 3.25989 15.7401 3.07418 15.5376 2.90796C14.4312 2 12.7875 2 9.5 2C6.21252 2 4.56878 2 3.46243 2.90796C3.25989 3.07417 3.07418 3.25989 2.90796 3.46243C2 4.56878 2 6.21252 2 9.5C2 12.7875 2 14.4312 2.90796 15.5376C3.07417 15.7401 3.25989 15.9258 3.46243 16.092C4.51121 16.9528 6.04291 16.9975 9 16.9999", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/DashboardSquare02Icon.js
+var DashboardSquare02Icon = [
+  ["path", { d: "M10.5 8.75V6.75C10.5 5.10626 10.5 4.28439 10.046 3.73121C9.96291 3.62995 9.87005 3.53709 9.76879 3.45398C9.21561 3 8.39374 3 6.75 3C5.10626 3 4.28439 3 3.73121 3.45398C3.62995 3.53709 3.53709 3.62995 3.45398 3.73121C3 4.28439 3 5.10626 3 6.75V8.75C3 10.3937 3 11.2156 3.45398 11.7688C3.53709 11.8701 3.62995 11.9629 3.73121 12.046C4.28439 12.5 5.10626 12.5 6.75 12.5C8.39374 12.5 9.21561 12.5 9.76879 12.046C9.87005 11.9629 9.96291 11.8701 10.046 11.7688C10.5 11.2156 10.5 10.3937 10.5 8.75Z", stroke: "currentColor", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
+  ["path", { d: "M7.75 15.5H5.75C5.05222 15.5 4.70333 15.5 4.41943 15.5861C3.78023 15.78 3.28002 16.2802 3.08612 16.9194C3 17.2033 3 17.5522 3 18.25C3 18.9478 3 19.2967 3.08612 19.5806C3.28002 20.2198 3.78023 20.72 4.41943 20.9139C4.70333 21 5.05222 21 5.75 21H7.75C8.44778 21 8.79667 21 9.08057 20.9139C9.71977 20.72 10.22 20.2198 10.4139 19.5806C10.5 19.2967 10.5 18.9478 10.5 18.25C10.5 17.5522 10.5 17.2033 10.4139 16.9194C10.22 16.2802 9.71977 15.78 9.08057 15.5861C8.79667 15.5 8.44778 15.5 7.75 15.5Z", stroke: "currentColor", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }],
+  ["path", { d: "M21 17.25V15.25C21 13.6063 21 12.7844 20.546 12.2312C20.4629 12.1299 20.3701 12.0371 20.2688 11.954C19.7156 11.5 18.8937 11.5 17.25 11.5C15.6063 11.5 14.7844 11.5 14.2312 11.954C14.1299 12.0371 14.0371 12.1299 13.954 12.2312C13.5 12.7844 13.5 13.6063 13.5 15.25V17.25C13.5 18.8937 13.5 19.7156 13.954 20.2688C14.0371 20.3701 14.1299 20.4629 14.2312 20.546C14.7844 21 15.6063 21 17.25 21C18.8937 21 19.7156 21 20.2688 20.546C20.3701 20.4629 20.4629 20.3701 20.546 20.2688C21 19.7156 21 18.8937 21 17.25Z", stroke: "currentColor", strokeLinejoin: "round", strokeWidth: "1.5", key: "2" }],
+  ["path", { d: "M18.25 3H16.25C15.5522 3 15.2033 3 14.9194 3.08612C14.2802 3.28002 13.78 3.78023 13.5861 4.41943C13.5 4.70333 13.5 5.05222 13.5 5.75C13.5 6.44778 13.5 6.79667 13.5861 7.08057C13.78 7.71977 14.2802 8.21998 14.9194 8.41388C15.2033 8.5 15.5522 8.5 16.25 8.5H18.25C18.9478 8.5 19.2967 8.5 19.5806 8.41388C20.2198 8.21998 20.72 7.71977 20.9139 7.08057C21 6.79667 21 6.44778 21 5.75C21 5.05222 21 4.70333 20.9139 4.41943C20.72 3.78023 20.2198 3.28002 19.5806 3.08612C19.2967 3 18.9478 3 18.25 3Z", stroke: "currentColor", strokeLinejoin: "round", strokeWidth: "1.5", key: "3" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/Download01Icon.js
+var Download01Icon = [
+  ["path", { d: "M2.99969 17.0002C2.99969 17.9302 2.99969 18.3952 3.10192 18.7767C3.37932 19.8119 4.18796 20.6206 5.22324 20.898C5.60474 21.0002 6.06972 21.0002 6.99969 21.0002L16.9997 21.0002C17.9297 21.0002 18.3947 21.0002 18.7762 20.898C19.8114 20.6206 20.6201 19.8119 20.8975 18.7767C20.9997 18.3952 20.9997 17.9302 20.9997 17.0002", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
+  ["path", { d: "M16.4998 11.5002C16.4998 11.5002 13.1856 16.0002 11.9997 16.0002C10.8139 16.0002 7.49976 11.5002 7.49976 11.5002M11.9997 15.0002V3.00016", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/FavouriteIcon.js
+var FavouriteIcon = [
+  ["path", { d: "M10.4107 19.9677C7.58942 17.858 2 13.0348 2 8.69444C2 5.82563 4.10526 3.5 7 3.5C8.5 3.5 10 4 12 6C14 4 15.5 3.5 17 3.5C19.8947 3.5 22 5.82563 22 8.69444C22 13.0348 16.4106 17.858 13.5893 19.9677C12.6399 20.6776 11.3601 20.6776 10.4107 19.9677Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/FireIcon.js
+var FireIcon = [
+  ["path", { d: "M13.8561 22C26.0783 19 19.2338 7 10.9227 2C9.9453 5.5 8.47838 6.5 5.54497 10C1.66121 14.6339 3.5895 20 8.96719 22C8.1524 21 6.04958 18.9008 7.5 16C8 15 9 14 8.5 12C9.47778 12.5 11.5 13 12 15.5C12.8148 14.5 13.6604 12.4 12.8783 10C19 14.5 16.5 19 13.8561 22Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/FlashIcon.js
+var FlashIcon = [
+  ["path", { d: "M5.22576 11.3294L12.224 2.34651C12.7713 1.64397 13.7972 2.08124 13.7972 3.01707V9.96994C13.7972 10.5305 14.1995 10.985 14.6958 10.985H18.0996C18.8729 10.985 19.2851 12.0149 18.7742 12.6706L11.776 21.6535C11.2287 22.356 10.2028 21.9188 10.2028 20.9829V14.0301C10.2028 13.4695 9.80048 13.015 9.3042 13.015H5.90035C5.12711 13.015 4.71494 11.9851 5.22576 11.3294Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/GridViewIcon.js
+var GridViewIcon = [
+  ["path", { d: "M3.88884 9.66294C4.39329 10 5.09552 10 6.49998 10C7.90445 10 8.60668 10 9.11113 9.66294C9.32951 9.51702 9.51701 9.32952 9.66292 9.11114C9.99998 8.60669 9.99998 7.90446 9.99998 6.5C9.99998 5.09554 9.99998 4.39331 9.66292 3.88886C9.51701 3.67048 9.32951 3.48298 9.11113 3.33706C8.60668 3 7.90445 3 6.49998 3C5.09552 3 4.39329 3 3.88884 3.33706C3.67046 3.48298 3.48296 3.67048 3.33705 3.88886C2.99998 4.39331 2.99998 5.09554 2.99998 6.5C2.99998 7.90446 2.99998 8.60669 3.33705 9.11114C3.48296 9.32952 3.67046 9.51702 3.88884 9.66294Z", stroke: "currentColor", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
+  ["path", { d: "M14.8888 9.66294C15.3933 10 16.0955 10 17.5 10C18.9044 10 19.6067 10 20.1111 9.66294C20.3295 9.51702 20.517 9.32952 20.6629 9.11114C21 8.60669 21 7.90446 21 6.5C21 5.09554 21 4.39331 20.6629 3.88886C20.517 3.67048 20.3295 3.48298 20.1111 3.33706C19.6067 3 18.9044 3 17.5 3C16.0955 3 15.3933 3 14.8888 3.33706C14.6705 3.48298 14.483 3.67048 14.337 3.88886C14 4.39331 14 5.09554 14 6.5C14 7.90446 14 8.60669 14.337 9.11114C14.483 9.32952 14.6705 9.51702 14.8888 9.66294Z", stroke: "currentColor", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }],
+  ["path", { d: "M3.88884 20.6629C4.39329 21 5.09552 21 6.49998 21C7.90445 21 8.60668 21 9.11113 20.6629C9.32951 20.517 9.51701 20.3295 9.66292 20.1111C9.99998 19.6067 9.99998 18.9045 9.99998 17.5C9.99998 16.0955 9.99998 15.3933 9.66292 14.8889C9.51701 14.6705 9.32951 14.483 9.11113 14.3371C8.60668 14 7.90445 14 6.49998 14C5.09552 14 4.39329 14 3.88884 14.3371C3.67046 14.483 3.48296 14.6705 3.33705 14.8889C2.99998 15.3933 2.99998 16.0955 2.99998 17.5C2.99998 18.9045 2.99998 19.6067 3.33705 20.1111C3.48296 20.3295 3.67046 20.517 3.88884 20.6629Z", stroke: "currentColor", strokeLinejoin: "round", strokeWidth: "1.5", key: "2" }],
+  ["path", { d: "M14.8888 20.6629C15.3933 21 16.0955 21 17.5 21C18.9044 21 19.6067 21 20.1111 20.6629C20.3295 20.517 20.517 20.3295 20.6629 20.1111C21 19.6067 21 18.9045 21 17.5C21 16.0955 21 15.3933 20.6629 14.8889C20.517 14.6705 20.3295 14.483 20.1111 14.3371C19.6067 14 18.9044 14 17.5 14C16.0955 14 15.3933 14 14.8888 14.3371C14.6705 14.483 14.483 14.6705 14.337 14.8889C14 15.3933 14 16.0955 14 17.5C14 18.9045 14 19.6067 14.337 20.1111C14.483 20.3295 14.6705 20.517 14.8888 20.6629Z", stroke: "currentColor", strokeLinejoin: "round", strokeWidth: "1.5", key: "3" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/Image01Icon.js
+var Image01Icon = [
+  ["circle", { cx: "7.5", cy: "7.5", r: "1.5", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
+  ["path", { d: "M2.5 12C2.5 7.52166 2.5 5.28249 3.89124 3.89124C5.28249 2.5 7.52166 2.5 12 2.5C16.4783 2.5 18.7175 2.5 20.1088 3.89124C21.5 5.28249 21.5 7.52166 21.5 12C21.5 16.4783 21.5 18.7175 20.1088 20.1088C18.7175 21.5 16.4783 21.5 12 21.5C7.52166 21.5 5.28249 21.5 3.89124 20.1088C2.5 18.7175 2.5 16.4783 2.5 12Z", stroke: "currentColor", strokeWidth: "1.5", key: "1" }],
+  ["path", { d: "M5 21C9.37246 15.775 14.2741 8.88406 21.4975 13.5424", stroke: "currentColor", strokeWidth: "1.5", key: "2" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/InformationCircleIcon.js
+var InformationCircleIcon = [
+  ["circle", { cx: "12", cy: "12", r: "10", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
+  ["path", { d: "M12 16V12", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }],
+  ["path", { d: "M12.125 8.25H12M12.25 8.25C12.25 8.11193 12.1381 8 12 8C11.8619 8 11.75 8.11193 11.75 8.25C11.75 8.38807 11.8619 8.5 12 8.5C12.1381 8.5 12.25 8.38807 12.25 8.25Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "2" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/LeftToRightListBulletIcon.js
+var LeftToRightListBulletIcon = [
+  ["path", { d: "M8 5.5L20 5.5", stroke: "currentColor", strokeLinecap: "round", strokeWidth: "1.5", key: "0" }],
+  ["path", { d: "M8 12.5L20 12.5", stroke: "currentColor", strokeLinecap: "round", strokeWidth: "1.5", key: "1" }],
+  ["path", { d: "M8 19.5L20 19.5", stroke: "currentColor", strokeLinecap: "round", strokeWidth: "1.5", key: "2" }],
+  ["path", { d: "M4.375 5.5H4.25M4.5 5.5C4.5 5.63807 4.38807 5.75 4.25 5.75C4.11193 5.75 4 5.63807 4 5.5C4 5.36193 4.11193 5.25 4.25 5.25C4.38807 5.25 4.5 5.36193 4.5 5.5Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "3" }],
+  ["path", { d: "M4.375 12.5H4.25M4.5 12.5C4.5 12.6381 4.38807 12.75 4.25 12.75C4.11193 12.75 4 12.6381 4 12.5C4 12.3619 4.11193 12.25 4.25 12.25C4.38807 12.25 4.5 12.3619 4.5 12.5Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "4" }],
+  ["path", { d: "M4.375 19.5H4.25M4.5 19.5C4.5 19.6381 4.38807 19.75 4.25 19.75C4.11193 19.75 4 19.6381 4 19.5C4 19.3619 4.11193 19.25 4.25 19.25C4.38807 19.25 4.5 19.3619 4.5 19.5Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "5" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/LinkSquare02Icon.js
+var LinkSquare02Icon = [
+  ["path", { d: "M11.0991 3.00012C7.45013 3.00669 5.53932 3.09629 4.31817 4.31764C3.00034 5.63568 3.00034 7.75704 3.00034 11.9997C3.00034 16.2424 3.00034 18.3638 4.31817 19.6818C5.63599 20.9999 7.75701 20.9999 11.9991 20.9999C16.241 20.9999 18.3621 20.9999 19.6799 19.6818C20.901 18.4605 20.9906 16.5493 20.9972 12.8998", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
+  ["path", { d: "M20.556 3.49612L11.0487 13.0586M20.556 3.49612C20.062 3.00151 16.7343 3.04761 16.0308 3.05762M20.556 3.49612C21.05 3.99074 21.0039 7.32273 20.9939 8.02714", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/Menu01Icon.js
+var Menu01Icon = [
+  ["path", { d: "M4 5L20 5", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
+  ["path", { d: "M4 12L20 12", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }],
+  ["path", { d: "M4 19L20 19", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "2" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/Message01Icon.js
+var Message01Icon = [
+  ["path", { d: "M8.5 14.5H15.5M8.5 9.5H12", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
+  ["path", { d: "M14.1706 20.8905C18.3536 20.6125 21.6856 17.2332 21.9598 12.9909C22.0134 12.1607 22.0134 11.3009 21.9598 10.4707C21.6856 6.22838 18.3536 2.84913 14.1706 2.57107C12.7435 2.47621 11.2536 2.47641 9.8294 2.57107C5.64639 2.84913 2.31441 6.22838 2.04024 10.4707C1.98659 11.3009 1.98659 12.1607 2.04024 12.9909C2.1401 14.536 2.82343 15.9666 3.62791 17.1746C4.09501 18.0203 3.78674 19.0758 3.30021 19.9978C2.94941 20.6626 2.77401 20.995 2.91484 21.2351C3.05568 21.4752 3.37026 21.4829 3.99943 21.4982C5.24367 21.5285 6.08268 21.1757 6.74868 20.6846C7.1264 20.4061 7.31527 20.2668 7.44544 20.2508C7.5756 20.2348 7.83177 20.3403 8.34401 20.5513C8.8044 20.7409 9.33896 20.8579 9.8294 20.8905C11.2536 20.9852 12.7435 20.9854 14.1706 20.8905Z", stroke: "currentColor", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/MinusSignIcon.js
+var MinusSignIcon = [
+  ["path", { d: "M20 12L4 12", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/Moon02Icon.js
+var Moon02Icon = [
+  ["path", { d: "M21.5 14.0784C20.3003 14.7189 18.9301 15.0821 17.4751 15.0821C12.7491 15.0821 8.91792 11.2509 8.91792 6.52485C8.91792 5.06986 9.28105 3.69968 9.92163 2.5C5.66765 3.49698 2.5 7.31513 2.5 11.8731C2.5 17.1899 6.8101 21.5 12.1269 21.5C16.6849 21.5 20.503 18.3324 21.5 14.0784Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/News01Icon.js
+var News01Icon = [
+  ["path", { d: "M10.5 8H18.5M10.5 12H13M18.5 12H16M10.5 16H13M18.5 16H16", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
+  ["path", { d: "M7 7.5H6C4.11438 7.5 3.17157 7.5 2.58579 8.08579C2 8.67157 2 9.61438 2 11.5V18C2 19.3807 3.11929 20.5 4.5 20.5C5.88071 20.5 7 19.3807 7 18V7.5Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }],
+  ["path", { d: "M16 3.5H11C10.07 3.5 9.60504 3.5 9.22354 3.60222C8.18827 3.87962 7.37962 4.68827 7.10222 5.72354C7 6.10504 7 6.57003 7 7.5V18C7 19.3807 5.88071 20.5 4.5 20.5H16C18.8284 20.5 20.2426 20.5 21.1213 19.6213C22 18.7426 22 17.3284 22 14.5V9.5C22 6.67157 22 5.25736 21.1213 4.37868C20.2426 3.5 18.8284 3.5 16 3.5Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "2" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/PlugSocketIcon.js
+var PlugSocketIcon = [
+  ["path", { d: "M17.854 12.16C17.471 12.6105 16.7631 12.6138 16.3165 12.1671L11.8329 7.68351C11.3862 7.23686 11.3895 6.529 11.84 6.14596L13.071 5.09939C13.9559 4.34704 15.0349 3.84824 16.2044 3.6509L16.9294 3.52858C17.614 3.41306 18.3339 3.65221 18.8475 4.16577L19.8342 5.15255C20.3478 5.66611 20.5869 6.38601 20.4714 7.07063L20.3491 7.79559C20.1518 8.9651 19.653 10.0441 18.9006 10.929L17.854 12.16Z", stroke: "currentColor", strokeWidth: "1.5", key: "0" }],
+  ["path", { d: "M19.5 4.5L21.5 2.5", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }],
+  ["path", { d: "M2.5 21.5L4.5 19.5", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "2" }],
+  ["path", { d: "M6.14596 11.84C6.52901 11.3895 7.23686 11.3862 7.68351 11.8329L12.1671 16.3165C12.6138 16.7631 12.6105 17.471 12.16 17.854L10.929 18.9006C10.0441 19.653 8.9651 20.1518 7.79559 20.3491L7.07063 20.4714C6.38601 20.5869 5.66611 20.3478 5.15255 19.8342L4.16577 18.8475C3.65221 18.3339 3.41306 17.614 3.52858 16.9294L3.6509 16.2044C3.84824 15.0349 4.34704 13.9559 5.09939 13.071L6.14596 11.84Z", stroke: "currentColor", strokeWidth: "1.5", key: "3" }],
+  ["path", { d: "M8.5 12.5L10.5 10.5M11.5 15.5L13.5 13.5", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "4" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/Search01Icon.js
+var Search01Icon = [
+  ["path", { d: "M17 17L21 21", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
+  ["path", { d: "M19 11C19 6.58172 15.4183 3 11 3C6.58172 3 3 6.58172 3 11C3 15.4183 6.58172 19 11 19C15.4183 19 19 15.4183 19 11Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/Share08Icon.js
+var Share08Icon = [
+  ["path", { d: "M21 6.5C21 8.15685 19.6569 9.5 18 9.5C16.3431 9.5 15 8.15685 15 6.5C15 4.84315 16.3431 3.5 18 3.5C19.6569 3.5 21 4.84315 21 6.5Z", stroke: "currentColor", strokeWidth: "1.5", key: "0" }],
+  ["path", { d: "M9 12C9 13.6569 7.65685 15 6 15C4.34315 15 3 13.6569 3 12C3 10.3431 4.34315 9 6 9C7.65685 9 9 10.3431 9 12Z", stroke: "currentColor", strokeWidth: "1.5", key: "1" }],
+  ["path", { d: "M21 17.5C21 19.1569 19.6569 20.5 18 20.5C16.3431 20.5 15 19.1569 15 17.5C15 15.8431 16.3431 14.5 18 14.5C19.6569 14.5 21 15.8431 21 17.5Z", stroke: "currentColor", strokeWidth: "1.5", key: "2" }],
+  ["path", { d: "M8.72852 10.7495L15.2285 7.75M8.72852 13.25L15.2285 16.2495", stroke: "currentColor", strokeWidth: "1.5", key: "3" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/Sun03Icon.js
+var Sun03Icon = [
+  ["path", { d: "M17 12C17 14.7614 14.7614 17 12 17C9.23858 17 7 14.7614 7 12C7 9.23858 9.23858 7 12 7C14.7614 7 17 9.23858 17 12Z", stroke: "currentColor", strokeWidth: "1.5", key: "0" }],
+  ["path", { d: "M12 2V3.5M12 20.5V22M19.0708 19.0713L18.0101 18.0106M5.98926 5.98926L4.9286 4.9286M22 12H20.5M3.5 12H2M19.0713 4.92871L18.0106 5.98937M5.98975 18.0107L4.92909 19.0714", stroke: "currentColor", strokeLinecap: "round", strokeWidth: "1.5", key: "1" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/Tick02Icon.js
+var Tick02Icon = [
+  ["path", { d: "M5 14L8.5 17.5L19 6.5", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/UserGroupIcon.js
+var UserGroupIcon = [
+  ["path", { d: "M15.5 11C15.5 9.067 13.933 7.5 12 7.5C10.067 7.5 8.5 9.067 8.5 11C8.5 12.933 10.067 14.5 12 14.5C13.933 14.5 15.5 12.933 15.5 11Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
+  ["path", { d: "M15.4827 11.3499C15.8047 11.4475 16.1462 11.5 16.5 11.5C18.433 11.5 20 9.933 20 8C20 6.067 18.433 4.5 16.5 4.5C14.6851 4.5 13.1928 5.8814 13.0173 7.65013", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }],
+  ["path", { d: "M10.9827 7.65013C10.8072 5.8814 9.31492 4.5 7.5 4.5C5.567 4.5 4 6.067 4 8C4 9.933 5.567 11.5 7.5 11.5C7.85381 11.5 8.19535 11.4475 8.51727 11.3499", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "2" }],
+  ["path", { d: "M22 16.5C22 13.7386 19.5376 11.5 16.5 11.5", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "3" }],
+  ["path", { d: "M17.5 19.5C17.5 16.7386 15.0376 14.5 12 14.5C8.96243 14.5 6.5 16.7386 6.5 19.5", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "4" }],
+  ["path", { d: "M7.5 11.5C4.46243 11.5 2 13.7386 2 16.5", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "5" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/WorkHistoryIcon.js
+var WorkHistoryIcon = [
+  ["path", { d: "M11.0065 21H9.60546C6.02021 21 4.22759 21 3.11379 19.865C2 18.7301 2 16.9034 2 13.25C2 9.59661 2 7.76992 3.11379 6.63496C4.22759 5.5 6.02021 5.5 9.60546 5.5H13.4082C16.9934 5.5 18.7861 5.5 19.8999 6.63496C20.7568 7.50819 20.9544 8.7909 21 11", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
+  ["path", { d: "M18.85 18.85L17.5 17.95V15.7M13 17.5C13 19.9853 15.0147 22 17.5 22C19.9853 22 22 19.9853 22 17.5C22 15.0147 19.9853 13 17.5 13C15.0147 13 13 15.0147 13 17.5Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }],
+  ["path", { d: "M16 5.5L15.9007 5.19094C15.4056 3.65089 15.1581 2.88087 14.5689 2.44043C13.9796 2 13.197 2 11.6316 2H11.3684C9.80304 2 9.02036 2 8.43111 2.44043C7.84186 2.88087 7.59436 3.65089 7.09934 5.19094L7 5.5", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "2" }]
+];
+
+// packages/dsh-news/client/components/icons.tsx
+var import_jsx_runtime25 = require("react/jsx-runtime");
+function icon(shape) {
+  return function({ size: size4 = 18, strokeWidth, ...rest }) {
+    let named = rest["aria-label"] !== void 0;
+    return /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(HugeiconsIcon, { icon: shape, size: size4, strokeWidth: Number(strokeWidth ?? 1.8), "aria-hidden": named ? void 0 : !0, role: named ? "img" : void 0, ...rest });
+  };
+}
+var IconBolt = icon(FlashIcon), IconHeart = icon(FavouriteIcon), IconApps = icon(DashboardSquare02Icon), IconUsers = icon(UserGroupIcon), IconDoc = icon(News01Icon), IconList = icon(LeftToRightListBulletIcon), IconFlame = icon(FireIcon), IconGrid = icon(GridViewIcon), Bookmark = icon(Bookmark02Icon), IconBookmark = ({ filled, className = "", ...rest }) => /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(Bookmark, { ...rest, className: "".concat(filled ? "[&_path]:fill-current" : "", " ").concat(className) }), IconChart = icon(ChartHistogramIcon), IconClock = icon(Clock01Icon), IconPlug = icon(PlugSocketIcon), IconInfo = icon(InformationCircleIcon), IconHistory = icon(WorkHistoryIcon), IconMessage = icon(Message01Icon), IconSearch = icon(Search01Icon), IconSun = icon(Sun03Icon), IconMoon = icon(Moon02Icon), IconMonitor = icon(ComputerIcon), IconArrowLeft = icon(ArrowLeft02Icon), IconArrowRight = icon(ArrowRight02Icon), IconArrowUpRight = icon(ArrowUpRight01Icon), IconChevronDown = icon(ArrowDown01Icon), IconChevronRight = icon(ArrowRight01Icon), IconExternal = icon(LinkSquare02Icon), IconDownload = icon(Download01Icon), IconImage = icon(Image01Icon), IconShare = icon(Share08Icon), IconMenu = icon(Menu01Icon), IconClose = icon(Cancel01Icon), IconArrowUp = icon(ArrowUp02Icon), IconTrendUp = icon(ChartIncreaseIcon), IconTrendDown = icon(ChartDecreaseIcon), IconMinus = icon(MinusSignIcon), IconCheck = icon(Tick02Icon), IconCopy = icon(Copy01Icon);
+
+// packages/dsh-news/client/components/ui/Select.tsx
+var import_jsx_runtime26 = require("react/jsx-runtime");
+function Select2({
+  value,
+  defaultValue,
+  onChange,
+  children,
+  className = "",
+  disabled,
+  name,
+  id: id3,
+  "aria-label": label,
+  ...rest
+}) {
+  let portal = useNewsPortal(), [uncontrolled, setUncontrolled] = (0, import_react33.useState)(String(defaultValue ?? "")), focusReturn = useFocusReturn(), options2 = import_react33.Children.toArray(children).filter(import_react33.isValidElement).map((child) => ({
+    value: String(child.props.value ?? ""),
+    label: child.props.children,
+    disabled: child.props.disabled
+  })), encode = (v) => v === "" ? "__news_empty__" : v;
+  return /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)(
+    dist_exports7.Root,
+    {
+      name,
+      disabled,
+      value: encode(String(value ?? uncontrolled)),
+      onValueChange: (v) => {
+        let next = v === "__news_empty__" ? "" : v;
+        setUncontrolled(next), onChange?.({
+          target: { value: next },
+          currentTarget: { value: next }
+        });
+      },
+      children: [
+        /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)(
+          dist_exports7.Trigger,
+          {
+            ...focusReturn.triggerProps,
+            id: id3,
+            "aria-label": label,
+            className: "group flex h-9 w-full items-center justify-between gap-2 rounded-action border border-line-strong bg-field pl-3.5 pr-2.5 text-[13px] text-ink outline-none transition-[border-color,box-shadow] duration-150 focus-visible:border-ink-3 disabled:opacity-40 ".concat(className),
+            children: [
+              /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("span", { className: "min-w-0 truncate", children: /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(dist_exports7.Value, {}) }),
+              /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(dist_exports7.Icon, { asChild: !0, children: /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(IconChevronDown, { size: 14, className: "shrink-0 text-ink-3 transition-transform duration-200 group-data-[state=open]:rotate-180" }) })
+            ]
+          }
+        ),
+        /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(dist_exports7.Portal, { container: portal, children: /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
+          dist_exports7.Content,
+          {
+            position: "popper",
+            sideOffset: 5,
+            collisionPadding: 10,
+            onCloseAutoFocus: focusReturn.onCloseAutoFocus,
+            className: "glass-pop z-[100] max-h-[var(--radix-select-content-available-height)] min-w-[max(8em,var(--radix-select-trigger-width))] max-w-[min(320px,calc(100vw-24px))] overflow-hidden rounded-card border border-line p-1.5 anim-drop-in",
+            children: /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(dist_exports7.Viewport, { children: options2.map((o) => /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)(
+              dist_exports7.Item,
+              {
+                value: encode(o.value),
+                disabled: o.disabled,
+                className: "flex min-h-[34px] cursor-pointer select-none items-center justify-between gap-3 rounded-control px-2.5 text-[13px] text-ink outline-none data-[highlighted]:bg-hover data-[disabled]:cursor-default data-[disabled]:opacity-45",
+                children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(dist_exports7.ItemText, { children: o.label }),
+                  /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(dist_exports7.ItemIndicator, { className: "flex text-link", children: /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(IconCheck, { size: 14 }) })
+                ]
+              },
+              o.value
+            )) })
+          }
+        ) })
+      ]
+    }
+  );
+}
+
+// packages/dsh-news/client/components/ui/Controls.tsx
+var import_jsx_runtime27 = require("react/jsx-runtime"), VARIANTS = {
+  primary: "bg-primary text-on-primary hover:bg-primary-hover active:bg-primary-pressed",
+  secondary: "border-line-strong text-ink hover:bg-hover",
+  ghost: "text-ink-2 hover:bg-hover hover:text-ink",
+  danger: "border-line-strong text-error-ink hover:bg-error-soft"
+}, SIZES = { sm: "h-7 px-3", md: "h-8 px-6", lg: "h-9 px-6" };
+function buttonClass(variant = "secondary", size4 = "md") {
+  return "relative inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-action border border-transparent text-[13px] font-medium leading-none transition-colors duration-150 active:bg-clip-padding disabled:pointer-events-none disabled:opacity-40 aria-disabled:pointer-events-none ".concat(SIZES[size4], " ").concat(VARIANTS[variant]);
+}
+var Button = (0, import_react34.forwardRef)(function({ variant = "secondary", size: size4 = "md", busy = !1, className = "", children, onClick, type = "button", ...rest }, ref) {
+  return /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)(
+    "button",
+    {
+      ref,
+      type,
+      ...rest,
+      "aria-busy": busy || void 0,
+      "aria-disabled": busy || void 0,
+      onClick: busy ? void 0 : onClick,
+      className: "".concat(buttonClass(variant, size4), " ").concat(className),
+      children: [
+        /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { className: "inline-flex items-center gap-1.5 ".concat(busy ? "opacity-0" : ""), children }),
+        busy && /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { className: "absolute inset-0 flex items-center justify-center", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { className: "size-3.5 animate-spin rounded-full border-[1.5px] border-current border-r-transparent" }) })
+      ]
+    }
+  );
+}), Toggle = (0, import_react34.forwardRef)(function(props, ref) {
+  return /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(
+    dist_exports8.Root,
+    {
+      ref,
+      ...props,
+      className: "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full bg-line-strong transition-colors duration-150 after:absolute after:-inset-y-1 after:inset-x-0 data-[state=checked]:bg-accent disabled:opacity-40",
+      children: /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(dist_exports8.Thumb, { className: "block size-4 translate-x-0.5 rounded-full bg-white shadow-[0_1px_2px_rgb(0_0_0/30%)] transition-transform duration-200 data-[state=checked]:translate-x-[18px]" })
+    }
+  );
+});
+
+// packages/dsh-news/client/features.ts
+var FEATURES = { leaderboard: !1, codexResetMonitor: !1 };
+
+// packages/dsh-news/client/components/shell/nav.ts
+var SIDEBAR = [
+  {
+    title: "\u5185\u5BB9",
+    items: [
+      { to: "/", label: "\u7CBE\u9009", icon: IconBolt, end: !0 },
+      { to: "/all", label: "\u5168\u90E8".concat(withSubject("\u52A8\u6001")), icon: IconList },
+      { to: "/hot", label: "\u70ED\u70B9\u699C", icon: IconFlame },
+      { to: "/daily", label: withSubject("\u65E5\u62A5"), icon: IconDoc },
+      { to: "/topics", label: "\u4E3B\u9898", icon: IconGrid },
+      { to: "/starred", label: "\u6536\u85CF", icon: IconBookmark }
+    ]
+  },
+  // The optional AI-only modules (industry/features.ts).
+  ...FEATURES.leaderboard || FEATURES.codexResetMonitor ? [
+    {
+      title: "\u6A21\u578B",
+      items: [
+        ...FEATURES.leaderboard ? [{ to: "/leaderboard", label: "\u6A21\u578B\u699C", icon: IconChart }] : [],
+        ...FEATURES.codexResetMonitor ? [{ to: "/codex-reset", label: "Tibo\u91CD\u7F6E\u76D1\u63A7", icon: IconHistory }] : []
+      ]
+    }
+  ] : [],
+  {
+    title: "\u66F4\u591A",
+    items: [
+      { to: "/admin/sources", label: "\u8FD0\u884C\u7BA1\u7406", icon: IconApps }
+    ]
+  }
+], TABBAR = [
+  { to: "/", label: "\u7CBE\u9009", icon: IconBolt, end: !0 },
+  { to: "/all", label: "\u5168\u90E8", icon: IconList },
+  { to: "/daily", label: "\u65E5\u62A5", icon: IconDoc },
+  { to: "/more", label: "\u66F4\u591A", icon: IconApps, changelog: !0 }
+], MORE_PATHS = ["/more", "/hot", "/topics", "/starred", "/leaderboard", "/codex-reset", "/agent", "/about", "/changelog", "/feedback", "/terms", "/privacy", "/admin"];
+function tabIsActive(item, pathname) {
+  return item.end ? pathname === item.to : item.to === "/more" ? MORE_PATHS.some((p) => pathname === p || pathname.startsWith("".concat(p, "/"))) : item.to === "/daily" ? /^\/(daily|weekly|monthly)(\/|$)/.test(pathname) : pathname === item.to || pathname.startsWith("".concat(item.to, "/"));
+}
+
+// packages/dsh-news/client/components/shell/Sidebar.tsx
+var import_jsx_runtime28 = require("react/jsx-runtime");
+function useChangelogDot(latestVersion) {
+  let seen = useChangelogSeen(), [mounted, setMounted] = (0, import_react35.useState)(!1);
+  return (0, import_react35.useEffect)(() => setMounted(!0), []), !mounted || !latestVersion ? !1 : !seen || seen < latestVersion;
+}
+function SideLink({ item, dot }) {
+  let { pathname } = useLocation();
+  return /* @__PURE__ */ (0, import_jsx_runtime28.jsxs)(Link, { to: item.to, prefetch: "intent", "aria-current": tabIsActive(item, pathname) ? "page" : void 0, className: "gap-1.5", children: [
+    item.label,
+    dot && item.changelog && /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("span", { className: "size-1.5 shrink-0 rounded-full bg-accent", "aria-label": "\u6709\u65B0\u7684\u66F4\u65B0" })
+  ] });
+}
+function Sidebar({ changelogVersion }) {
+  let dot = useChangelogDot(changelogVersion), primaryItems = SIDEBAR.filter((section) => section.title !== "\u66F4\u591A").flatMap((section) => section.items), trailingItems = SIDEBAR.filter((section) => section.title === "\u66F4\u591A").flatMap((section) => section.items);
+  return /* @__PURE__ */ (0, import_jsx_runtime28.jsxs)("header", { "data-window-drag": !0, "data-vora-band": !0, className: "justify-between gap-4 px-5 lg:pl-[max(1.25rem,var(--dsh-frame-leading-clearance,0px))]", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime28.jsxs)("div", { className: "flex min-w-0 items-center gap-3", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("h1", { "data-vora-band-title": !0, children: SITE.name }),
+      /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("div", { className: "hidden min-w-0 lg:block", children: /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("nav", { "data-vora-band-tabs": !0, className: "no-scrollbar max-w-full overflow-x-auto", "aria-label": "\u4E3B\u5BFC\u822A", children: primaryItems.map((item) => /* @__PURE__ */ (0, import_jsx_runtime28.jsx)(SideLink, { item, dot }, item.to)) }) })
+    ] }),
+    /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("div", { className: "hidden items-center gap-1 lg:flex", children: trailingItems.map((item) => /* @__PURE__ */ (0, import_jsx_runtime28.jsx)(Link, { to: item.to, prefetch: "intent", className: buttonClass("ghost", "sm"), children: item.label }, item.to)) })
+  ] });
+}
+
+// packages/dsh-news/client/components/shell/MobileTabBar.tsx
+var import_jsx_runtime29 = require("react/jsx-runtime");
+function MobileTabBar({ changelogVersion }) {
+  let { pathname } = useLocation(), dot = useChangelogDot(changelogVersion);
+  return /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("nav", { "aria-label": "\u5E95\u90E8\u5BFC\u822A", className: "fixed inset-x-0 bottom-0 z-40 border-t border-line glass-bar pb-[env(safe-area-inset-bottom)] lg:hidden", children: /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("div", { className: "mx-auto grid h-[54px] max-w-[640px] grid-cols-4", children: TABBAR.map((t) => {
+    let active = tabIsActive(t, pathname), Icon2 = t.icon;
+    return /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)(
+      Link,
+      {
+        to: t.to,
+        prefetch: "intent",
+        "aria-current": active ? "page" : void 0,
+        className: "relative flex flex-col items-center justify-center gap-[3px] text-[11px] transition-colors ".concat(active ? "font-semibold text-link" : "text-ink-3 active:text-ink"),
+        children: [
+          /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(Icon2, { size: 21 }),
+          /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("span", { children: t.label }),
+          dot && t.changelog && /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("span", { className: "absolute right-[calc(50%-17px)] top-2 size-1.5 rounded-full bg-accent", "aria-label": "\u6709\u65B0\u7684\u66F4\u65B0" })
+        ]
+      },
+      t.to
+    );
+  }) }) });
+}
+
+// packages/dsh-news/client/components/shell/Chrome.tsx
+var import_react36 = require("react");
+var import_jsx_runtime30 = require("react/jsx-runtime");
+function NavigationProgress({ active }) {
+  let [visible, setVisible] = (0, import_react36.useState)(!1), timer = (0, import_react36.useRef)(null);
+  return (0, import_react36.useEffect)(() => (active ? timer.current = setTimeout(() => setVisible(!0), 150) : (timer.current && clearTimeout(timer.current), setVisible(!1)), () => {
+    timer.current && clearTimeout(timer.current);
+  }), [active]), /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("div", { className: "pointer-events-none fixed inset-x-0 top-0 z-[60] h-[2px] overflow-hidden", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(
+    "div",
+    {
+      className: "h-full origin-left bg-accent",
+      style: {
+        transform: "scaleX(".concat(visible ? 0.85 : active ? 0 : 1, ")"),
+        opacity: visible ? 1 : 0,
+        transition: visible ? "transform 2.4s cubic-bezier(0.1, 0.7, 0.2, 1), opacity 120ms" : "transform 200ms, opacity 300ms 120ms"
+      }
+    }
+  ) });
+}
+function BackToTop() {
+  let [shown, setShown] = (0, import_react36.useState)(!1);
+  return (0, import_react36.useEffect)(() => {
+    let onScroll = () => setShown((document.querySelector(".dsh-news-root .news-scroll")?.scrollTop ?? 0) > (document.querySelector(".dsh-news-root .news-scroll")?.clientHeight ?? 0) * 1.2);
+    return onScroll(), document.querySelector(".dsh-news-root .news-scroll")?.addEventListener("scroll", onScroll, { passive: !0 }), () => document.querySelector(".dsh-news-root .news-scroll")?.removeEventListener("scroll", onScroll);
+  }, []), /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(
+    "button",
+    {
+      type: "button",
+      "aria-label": "\u56DE\u5230\u9876\u90E8",
+      onClick: () => document.querySelector(".dsh-news-root .news-scroll")?.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }),
+      className: "fixed bottom-[calc(70px+env(safe-area-inset-bottom))] right-4 z-30 flex size-11 items-center justify-center rounded-full border border-line bg-surface text-ink-2 shadow-[var(--float-shadow)] transition-all duration-200 hover:text-ink lg:bottom-6 lg:right-6 ".concat(shown ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-2 opacity-0"),
+      children: /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(IconArrowUp, { size: 18 })
+    }
+  );
+}
+
+// packages/dsh-news/client/lib/hydration.ts
+var import_react37 = require("react"), hydrated = !1;
+function useEntrance() {
+  let [entrance] = (0, import_react37.useState)(() => hydrated);
+  return entrance;
+}
+function useHydratedFlag() {
+  (0, import_react37.useEffect)(() => {
+    hydrated = !0;
+  }, []);
+}
+
+// packages/dsh-news/client/root.tsx
+var import_jsx_runtime31 = require("react/jsx-runtime"), loader = async () => (await refreshReader(), { changelogVersion: null });
+function App() {
+  useHydratedFlag();
+  let { pathname } = useLocation(), navigation = useNavigation(), root = useNewsPortal();
+  return (0, import_react38.useEffect)(() => {
+    root?.querySelector(".news-scroll")?.scrollTo({ top: 0 });
+  }, [pathname, root]), pathname.startsWith("/admin") ? /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(Outlet, {}) : /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("div", { className: "flex h-full flex-col", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(NavigationProgress, { active: navigation.state === "loading" }),
+    /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(
+      "a",
+      {
+        href: "#news-main",
+        className: "sr-only focus:not-sr-only focus:absolute focus:z-[70]",
+        children: "\u8DF3\u5230\u6B63\u6587"
+      }
+    ),
+    /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(Sidebar, { changelogVersion: null }),
+    /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(
+      "main",
+      {
+        id: "news-main",
+        "data-vora-stage-panel": !0,
+        className: "news-scroll min-h-0 min-w-0 flex-1 pb-[calc(72px+env(safe-area-inset-bottom))] lg:px-6 lg:pb-[56px] lg:pt-5",
+        children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("div", { className: "mx-auto w-full max-w-[640px] px-4 lg:max-w-[var(--page-max-wide)] lg:px-0", children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(Outlet, {}) })
+      }
+    ),
+    /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(MobileTabBar, { changelogVersion: null }),
+    /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(BackToTop, {}),
+    /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(Toaster, {})
+  ] });
+}
+function ErrorBoundary() {
+  let error = useRouteError();
+  return /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("div", { className: "mx-auto max-w-lg p-8 text-ink", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("h1", { className: "text-xl font-semibold", children: "\u6682\u65F6\u65E0\u6CD5\u52A0\u8F7D" }),
+    /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("p", { className: "my-4 text-ink-3", children: error instanceof Error ? error.message : "\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002" }),
+    /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(Link, { to: "/all", className: "text-link", children: "\u8FD4\u56DE\u5168\u90E8\u52A8\u6001" })
+  ] });
+}
+
+// packages/dsh-news/client/routes/home.tsx
+var home_exports = {};
+__export(home_exports, {
+  default: () => Home,
+  loader: () => loader2
+});
+
+// packages/dsh-news/industry/taxonomy.js
+var CATEGORIES = [
+  { key: "ai-models", label: "\u6A21\u578B", section: "\u6A21\u578B\u53D1\u5E03/\u66F4\u65B0", guide: "\u65B0\u6A21\u578B\u3001\u6A21\u578B\u7248\u672C\u3001\u6743\u91CD\u5F00\u653E\u3001\u6A21\u578B\u80FD\u529B\u4E0E\u4EF7\u683C\u53D8\u5316\u7684\u53D1\u5E03\u4E0E\u8BC4\u6D4B\u7ED3\u679C" },
+  { key: "ai-products", label: "\u4EA7\u54C1", section: "\u4EA7\u54C1\u53D1\u5E03/\u66F4\u65B0", guide: "AI \u4EA7\u54C1\u3001\u529F\u80FD\u3001\u5E94\u7528\u3001\u5DE5\u5177\u3001API \u4E0E\u5E73\u53F0\u7684\u53D1\u5E03\u548C\u66F4\u65B0" },
+  { key: "industry", label: "\u884C\u4E1A", section: "\u884C\u4E1A\u52A8\u6001", guide: "\u516C\u53F8\u7ECF\u8425\u3001\u878D\u8D44\u5E76\u8D2D\u3001\u4EBA\u4E8B\u3001\u5408\u4F5C\u3001\u8BC9\u8BBC\u3001\u76D1\u7BA1\u4E0E\u653F\u7B56\u3001\u5E02\u573A\u4E0E\u57FA\u7840\u8BBE\u65BD" },
+  { key: "paper", label: "\u8BBA\u6587", section: "\u8BBA\u6587\u7814\u7A76", guide: "\u7814\u7A76\u8BBA\u6587\u3001\u6280\u672F\u62A5\u544A\u3001\u57FA\u51C6\u4E0E\u6570\u636E\u96C6" },
+  { key: "tip", label: "\u6559\u7A0B", section: "\u6280\u5DE7\u4E0E\u89C2\u70B9", guide: "\u6559\u7A0B\u3001\u5B9E\u8DF5\u7ECF\u9A8C\u3001\u4F7F\u7528\u6280\u5DE7\u3001\u63D0\u793A\u8BCD\u4E0E\u5DE5\u5177\u7528\u6CD5\u3001\u6DF1\u5EA6\u6280\u672F\u8BB2\u89E3" },
+  { key: "opinion", label: "\u89C2\u70B9", section: "\u6280\u5DE7\u4E0E\u89C2\u70B9", guide: "\u4EBA\u7269\u89C2\u70B9\u3001\u8BC4\u8BBA\u3001\u5206\u6790\u3001\u8BBF\u8C08\u3001\u73B0\u8C61\u4E0E\u8D8B\u52BF\u8BA8\u8BBA" }
+];
+
+// packages/dsh-news/contracts/taxonomy.js
+var CATEGORY_KEYS = CATEGORIES.map((c) => c.key), CATEGORY_LABELS = Object.fromEntries(CATEGORIES.map((c) => [c.key, c.label]));
+function isCategoryKey(value) {
+  return typeof value == "string" && CATEGORY_KEYS.includes(value);
+}
+var CHANNEL_KEYS = ["all", "news", "x", "firstParty"], CHANNEL_LABELS = {
+  all: "\u5168\u90E8",
+  news: "\u8D44\u8BAF",
+  x: "X",
+  firstParty: "\u4E00\u624B"
+};
+function isChannelKey(value) {
+  return typeof value == "string" && CHANNEL_KEYS.includes(value);
+}
+
+// packages/dsh-news/client/lib/api.server.ts
+var ApiError = class extends Error {
+  status;
+  code;
+  retryAfter;
+  constructor(status, code, retryAfter) {
+    super("api ".concat(status, " ").concat(code ?? "")), this.status = status, this.code = code, this.retryAfter = retryAfter;
+  }
+};
+async function apiGet(path, init = {}) {
+  return rpc("site/get", { path }, init.signal);
+}
+async function loadOr404(path, opts = {}) {
+  try {
+    return await apiGet(path, { responseHeaders: opts.responseHeaders, signal: opts.signal });
+  } catch (error) {
+    if (opts.signal?.aborted) throw error;
+    if (error instanceof ApiError) {
+      if (error.status === 404) throw data({ message: "not_found" }, { status: 404 });
+      if (error.status === 503 && opts.busyRedirect) throw redirect(opts.busyRedirect);
+      if (error.status === 400) throw data({ message: "bad_request" }, { status: 400 });
+    }
+    throw data({ message: "unavailable" }, { status: 503 });
+  }
+}
+function queryString(params) {
+  let sp = new URLSearchParams();
+  for (let [k, v] of Object.entries(params)) v != null && v !== "" && sp.set(k, String(v));
+  let s = sp.toString();
+  return s ? "?".concat(s) : "";
+}
+function releaseBoundCache(refreshAt, maxSeconds, now2 = Date.now(), upstream) {
+  let deadline = Math.floor(now2 / 1e3) + maxSeconds;
+  refreshAt && (deadline = Math.min(deadline, Math.floor(Date.parse(refreshAt) / 1e3)));
+  let sourceDeadline = upstream?.get("X-Accel-Expires");
+  sourceDeadline?.startsWith("@") && (deadline = Math.min(deadline, Number(sourceDeadline.slice(1)))), (sourceDeadline === "0" || /(?:no-cache|no-store)/i.test(upstream?.get("Cache-Control") ?? "")) && (deadline = Math.floor(now2 / 1e3));
+  let seconds = Math.max(0, Math.floor(deadline - now2 / 1e3));
+  return {
+    "Cache-Control": seconds > 0 ? "public, max-age=0, s-maxage=".concat(seconds) : "no-cache",
+    "X-Accel-Expires": seconds > 0 ? "@".concat(deadline) : "0"
+  };
+}
+
+// packages/dsh-news/client/components/Logo.tsx
+var import_jsx_runtime32 = require("react/jsx-runtime");
+function Wordmark({ size: size4 = 22, className = "" }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("span", { className: "inline-flex items-center font-black leading-none tracking-[-0.03em] ".concat(className), style: { fontSize: size4 }, "aria-label": SITE.name, role: "img", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("span", { "aria-hidden": "true", className: "mr-[0.3em] inline-block size-[0.42em] rounded-full bg-accent" }),
+    /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("span", { "aria-hidden": "true", children: SITE.name })
+  ] });
+}
+function RingMark({ className = "", spinning = !1 }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("svg", { viewBox: "0 0 24 24", className, "aria-hidden": "true", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("g", { style: spinning ? { transformOrigin: "12px 12px", animation: "spin-slow 1.1s linear infinite" } : void 0, children: /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("circle", { cx: "12", cy: "12", r: "9", fill: "none", stroke: "currentColor", strokeWidth: "2.6", strokeLinecap: "round", strokeDasharray: "42 15" }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("circle", { cx: "12", cy: "12", r: "2.6", fill: "currentColor" })
+  ] });
+}
+
+// packages/dsh-news/client/features/feed/Timeline.tsx
+var import_react46 = require("react");
+
+// packages/dsh-news/client/components/ui/Presence.tsx
+var import_react39 = require("react"), import_jsx_runtime33 = require("react/jsx-runtime");
+function Presence2({ show, children, enter, exit, duration: duration2 }) {
+  let [phase, setPhase] = (0, import_react39.useState)(show ? "still" : "gone"), last = (0, import_react39.useRef)(children);
+  show && (last.current = children);
+  let mounted = (0, import_react39.useRef)(!1);
+  if ((0, import_react39.useEffect)(() => {
+    if (!mounted.current) {
+      mounted.current = !0;
+      return;
+    }
+    if (show) {
+      setPhase("in");
+      return;
+    }
+    setPhase((p) => p === "gone" ? p : "out");
+    let timer = setTimeout(() => setPhase((p) => p === "out" ? "gone" : p), duration2);
+    return () => clearTimeout(timer);
+  }, [show, duration2]), !show && phase === "gone") return null;
+  let child = show ? children : last.current, cls = show ? phase === "in" ? enter : "" : exit;
+  return (0, import_react39.cloneElement)(child, { className: "".concat(child.props.className ?? "", " ").concat(cls).trim() });
+}
+function Collapse({ open, children, duration: duration2 = 240, className = "" }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Presence2, { show: open, enter: "anim-collapse-in", exit: "anim-collapse-out", duration: duration2, children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("div", { className: "grid ".concat(className), style: { "--anim-ms": "".concat(duration2, "ms") }, children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("div", { className: "min-h-0 overflow-hidden", children }) }) });
+}
+
+// packages/dsh-news/client/features/feed/FeedItem.tsx
+var import_react44 = require("react");
+
+// packages/dsh-news/client/components/ui/IntentLink.tsx
+var import_react40 = require("react");
+var import_jsx_runtime34 = require("react/jsx-runtime");
+function IntentLink({ onFocus, onBlur, onMouseEnter, onMouseLeave, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, ...props }) {
+  let [ready, setReady] = (0, import_react40.useState)(!1), timer = (0, import_react40.useRef)(null), clear = () => {
+    timer.current !== null && clearTimeout(timer.current), timer.current = null;
+  }, start = () => {
+    clear(), timer.current = setTimeout(() => {
+      timer.current = null, setReady(!0);
+    }, 100);
+  }, cancel = () => {
+    clear(), setReady(!1);
+  };
+  return (0, import_react40.useEffect)(() => (cancel(), clear), [props.to]), /* @__PURE__ */ (0, import_jsx_runtime34.jsx)(
+    Link,
+    {
+      ...props,
+      prefetch: ready ? "render" : "none",
+      onFocus: (e) => {
+        onFocus?.(e), e.defaultPrevented || start();
+      },
+      onBlur: (e) => {
+        onBlur?.(e), cancel();
+      },
+      onMouseEnter: (e) => {
+        onMouseEnter?.(e), e.defaultPrevented || start();
+      },
+      onMouseLeave: (e) => {
+        onMouseLeave?.(e), cancel();
+      },
+      onTouchStart: (e) => {
+        onTouchStart?.(e), e.defaultPrevented || start();
+      },
+      onTouchMove: (e) => {
+        onTouchMove?.(e), cancel();
+      },
+      onTouchEnd: (e) => {
+        onTouchEnd?.(e), cancel();
+      },
+      onTouchCancel: (e) => {
+        onTouchCancel?.(e), cancel();
+      }
+    }
+  );
+}
+
+// packages/dsh-news/client/components/ui/Badge.tsx
+var import_jsx_runtime35 = require("react/jsx-runtime"), TONES = {
+  selected: "bg-selected text-ink",
+  accent: "ring-1 ring-inset ring-line text-ink-3",
+  warn: "bg-warn-soft text-warn-ink",
+  hot: "bg-selected text-ink",
+  ok: "bg-ok-soft text-ok-ink",
+  neutral: "bg-track text-ink-2"
+};
+function Badge({ tone = "neutral", dot = !1, children, className = "", title }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("span", { title, className: "inline-flex h-[18px] shrink-0 items-center gap-1 rounded-action px-2 text-[11px] font-medium leading-none ".concat(TONES[tone], " ").concat(className), children: [
+    dot && /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: "size-[5px] rounded-full bg-current", "aria-hidden": "true" }),
+    children
+  ] });
+}
+function SelectedBadge() {
+  return /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(Badge, { tone: "selected", dot: !0, children: "\u7CBE\u9009" });
+}
+
+// packages/dsh-news/client/components/ui/Score.tsx
+var import_jsx_runtime36 = require("react/jsx-runtime"), TIERS = [
+  { min: 85, className: "bg-selected text-ink ring-line-strong" },
+  { min: 70, className: "text-ink ring-line-strong" },
+  { min: 0, className: "text-ink-3 ring-line-strong" }
+];
+function ScoreLabel({ score, compact = !1 }) {
+  if (score === null) return null;
+  let value = Math.round(score), tier = TIERS.find((t) => value >= t.min);
+  return /* @__PURE__ */ (0, import_jsx_runtime36.jsxs)(
+    "span",
+    {
+      role: compact ? "img" : void 0,
+      "aria-label": compact ? "AI \u8BC4\u5206 ".concat(value, " \u5206") : void 0,
+      className: "inline-flex h-5 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-action px-2 ring-1 ring-inset ".concat(tier.className),
+      children: [
+        !compact && /* @__PURE__ */ (0, import_jsx_runtime36.jsxs)(import_jsx_runtime36.Fragment, { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime36.jsx)("span", { className: "text-[11px] font-medium leading-none", children: "AI \u8BC4\u5206" }),
+          /* @__PURE__ */ (0, import_jsx_runtime36.jsx)("span", { className: "h-2.5 w-px bg-current opacity-25", "aria-hidden": "true" })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime36.jsx)("span", { className: "mono text-[12px] font-semibold leading-none tabular-nums", children: value })
+      ]
+    }
+  );
+}
+
+// packages/dsh-news/client/features/feed/parts.tsx
+var import_react42 = require("react");
+
+// packages/dsh-news/client/components/ui/SourceAvatar.tsx
+var import_react41 = require("react");
+
+// packages/dsh-news/contracts/time.js
+function beijingDate(instant) {
+  return new Date(new Date(instant).getTime() + 288e5).toISOString().slice(0, 10);
+}
+function beijingTime(instant) {
+  return new Date(new Date(instant).getTime() + 288e5).toISOString().slice(11, 16);
+}
+var WEEKDAYS = ["\u661F\u671F\u65E5", "\u661F\u671F\u4E00", "\u661F\u671F\u4E8C", "\u661F\u671F\u4E09", "\u661F\u671F\u56DB", "\u661F\u671F\u4E94", "\u661F\u671F\u516D"];
+function beijingWeekday(date) {
+  return WEEKDAYS[(/* @__PURE__ */ new Date("".concat(date, "T00:00:00Z"))).getUTCDay()];
+}
+
+// packages/dsh-news/client/lib/format.ts
+function relativeTime(iso, now2 = Date.now()) {
+  let t = Date.parse(iso), s = Math.max(0, Math.round((now2 - t) / 1e3));
+  if (s < 60) return "\u521A\u521A";
+  let m2 = Math.round(s / 60);
+  if (m2 < 60) return "".concat(m2, " \u5206\u949F\u524D");
+  let h = Math.round(m2 / 60);
+  if (h < 24) return "".concat(h, " \u5C0F\u65F6\u524D");
+  let d = Math.round(h / 24);
+  return d < 30 ? "".concat(d, " \u5929\u524D") : beijingDate(iso);
+}
+function fullDateTime(iso) {
+  return "".concat(beijingDate(iso), " ").concat(beijingTime(iso));
+}
+function monthDayTime(iso) {
+  let [, m2, d] = beijingDate(iso).split("-").map(Number);
+  return "".concat(m2, "\u6708").concat(d, "\u65E5 ").concat(beijingTime(iso));
+}
+function shortSourceName(name) {
+  let m2 = /^X[:：]\s*(.+?)\s*\(@[^)]+\)\s*$/.exec(name);
+  return m2 ? m2[1].replace(/（.*?）/g, "").trim() : name.replace(/（RSS）|（网页）|（API）/g, "").trim();
+}
+function sourceInitial(name) {
+  return (shortSourceName(name).replace(/^[^\p{L}\p{N}]+/u, "")[0] ?? "A").toUpperCase();
+}
+
+// packages/dsh-news/client/components/ui/SourceAvatar.tsx
+var import_jsx_runtime37 = require("react/jsx-runtime");
+function SourceAvatar({ name, iconUrl, avatarUrl, iconSrcSet, avatarSrcSet, size: size4 = 18 }) {
+  let [failed, setFailed] = (0, import_react41.useState)(!1), src = avatarUrl ?? iconUrl;
+  if (src && !failed)
+    return /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(
+      "img",
+      {
+        src,
+        srcSet: avatarUrl ? avatarSrcSet : iconSrcSet,
+        sizes: "".concat(size4, "px"),
+        decoding: "async",
+        alt: "",
+        width: size4,
+        height: size4,
+        loading: "lazy",
+        onError: () => setFailed(!0),
+        className: "shrink-0 rounded-full bg-bg-sunk object-cover",
+        style: { width: size4, height: size4 }
+      }
+    );
+  let h = 0;
+  for (let ch of name) h = (h * 31 + ch.charCodeAt(0)) % 360;
+  return /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(
+    "span",
+    {
+      "aria-hidden": "true",
+      className: "inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white",
+      style: { width: size4, height: size4, fontSize: Math.max(9, Math.round(size4 * 0.5)), background: "oklch(0.6 0.07 ".concat(h, ")") },
+      children: sourceInitial(name)
+    }
+  );
+}
+
 // packages/dsh-news/client/components/ui/Lightbox.tsx
-var import_jsx_runtime36 = require("react/jsx-runtime");
+var import_jsx_runtime38 = require("react/jsx-runtime");
 function Lightbox({ images, index: index2, onIndex, onClose }) {
   let portal = useNewsPortal(), open = index2 !== null && !!images[index2], current = open ? images[index2] : null, many = images.length > 1, step = (by) => {
     index2 !== null && many && onIndex((index2 + by + images.length) % images.length);
   }, nav = "absolute top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20";
-  return /* @__PURE__ */ (0, import_jsx_runtime36.jsx)(dist_exports.Root, { open, onOpenChange: (next) => {
+  return /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(dist_exports.Root, { open, onOpenChange: (next) => {
     next || onClose();
-  }, children: /* @__PURE__ */ (0, import_jsx_runtime36.jsxs)(dist_exports.Portal, { container: portal, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime36.jsx)(dist_exports.Overlay, { className: "news-overlay fixed inset-0 z-[80] bg-black/85" }),
-    /* @__PURE__ */ (0, import_jsx_runtime36.jsxs)(
+  }, children: /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)(dist_exports.Portal, { container: portal, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(dist_exports.Overlay, { className: "news-overlay fixed inset-0 z-[80] bg-black/85" }),
+    /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)(
       dist_exports.Content,
       {
         "aria-describedby": void 0,
@@ -18370,13 +18502,13 @@ function Lightbox({ images, index: index2, onIndex, onClose }) {
         },
         className: "news-overlay fixed inset-0 z-[81] grid cursor-zoom-out place-items-center p-4 outline-none sm:p-10",
         children: [
-          /* @__PURE__ */ (0, import_jsx_runtime36.jsx)(dist_exports.Title, { className: "sr-only", children: many && index2 !== null ? "\u56FE\u7247 ".concat(index2 + 1, " / ").concat(images.length) : "\u56FE\u7247" }),
-          current && /* @__PURE__ */ (0, import_jsx_runtime36.jsx)("img", { src: current.src, decoding: "async", alt: current.alt ?? "", onClick: onClose, className: "anim-zoom-in min-h-0 min-w-0 max-h-[calc(100dvh-5rem)] max-w-full rounded-control object-contain" }, current.src),
-          /* @__PURE__ */ (0, import_jsx_runtime36.jsx)(dist_exports.Close, { "aria-label": "\u5173\u95ED", className: "absolute right-4 top-4 grid size-9 place-items-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20", children: /* @__PURE__ */ (0, import_jsx_runtime36.jsx)(IconClose, { size: 18 }) }),
-          many && index2 !== null && /* @__PURE__ */ (0, import_jsx_runtime36.jsxs)(import_jsx_runtime36.Fragment, { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime36.jsx)("button", { type: "button", "aria-label": "\u4E0A\u4E00\u5F20", onClick: () => step(-1), className: "".concat(nav, " left-3 sm:left-5"), children: /* @__PURE__ */ (0, import_jsx_runtime36.jsx)(IconArrowLeft, { size: 18 }) }),
-            /* @__PURE__ */ (0, import_jsx_runtime36.jsx)("button", { type: "button", "aria-label": "\u4E0B\u4E00\u5F20", onClick: () => step(1), className: "".concat(nav, " right-3 sm:right-5"), children: /* @__PURE__ */ (0, import_jsx_runtime36.jsx)(IconArrowRight, { size: 18 }) }),
-            /* @__PURE__ */ (0, import_jsx_runtime36.jsxs)("span", { className: "num pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-black/40 px-2.5 py-0.5 text-[12px] text-white/85", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(dist_exports.Title, { className: "sr-only", children: many && index2 !== null ? "\u56FE\u7247 ".concat(index2 + 1, " / ").concat(images.length) : "\u56FE\u7247" }),
+          current && /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("img", { src: current.src, decoding: "async", alt: current.alt ?? "", onClick: onClose, className: "anim-zoom-in min-h-0 min-w-0 max-h-[calc(100dvh-5rem)] max-w-full rounded-control object-contain" }, current.src),
+          /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(dist_exports.Close, { "aria-label": "\u5173\u95ED", className: "absolute right-4 top-4 grid size-9 place-items-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20", children: /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(IconClose, { size: 18 }) }),
+          many && index2 !== null && /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)(import_jsx_runtime38.Fragment, { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("button", { type: "button", "aria-label": "\u4E0A\u4E00\u5F20", onClick: () => step(-1), className: "".concat(nav, " left-3 sm:left-5"), children: /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(IconArrowLeft, { size: 18 }) }),
+            /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("button", { type: "button", "aria-label": "\u4E0B\u4E00\u5F20", onClick: () => step(1), className: "".concat(nav, " right-3 sm:right-5"), children: /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(IconArrowRight, { size: 18 }) }),
+            /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)("span", { className: "num pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-black/40 px-2.5 py-0.5 text-[12px] text-white/85", children: [
               index2 + 1,
               " / ",
               images.length
@@ -18389,45 +18521,45 @@ function Lightbox({ images, index: index2, onIndex, onClose }) {
 }
 
 // packages/dsh-news/client/components/ui/Hint.tsx
-var import_jsx_runtime37 = require("react/jsx-runtime");
+var import_jsx_runtime39 = require("react/jsx-runtime");
 function Hint({ label, children }) {
   let portal = useNewsPortal();
-  return /* @__PURE__ */ (0, import_jsx_runtime37.jsxs)(dist_exports9.Root, { children: [
-    /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(dist_exports9.Trigger, { asChild: !0, children }),
-    /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(dist_exports9.Portal, { container: portal, children: /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(dist_exports9.Content, { side: "bottom", sideOffset: 6, collisionPadding: 8, className: "news-tooltip", children: label }) })
+  return /* @__PURE__ */ (0, import_jsx_runtime39.jsxs)(dist_exports9.Root, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime39.jsx)(dist_exports9.Trigger, { asChild: !0, children }),
+    /* @__PURE__ */ (0, import_jsx_runtime39.jsx)(dist_exports9.Portal, { container: portal, children: /* @__PURE__ */ (0, import_jsx_runtime39.jsx)(dist_exports9.Content, { side: "bottom", sideOffset: 6, collisionPadding: 8, className: "news-tooltip", children: label }) })
   ] });
 }
 
 // packages/dsh-news/client/features/feed/parts.tsx
-var import_jsx_runtime38 = require("react/jsx-runtime");
+var import_jsx_runtime40 = require("react/jsx-runtime");
 function SourceLine({ item, avatarSize = 16, className = "" }) {
-  return item.channel === "x" && item.x ? /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)("span", { className: "flex min-w-0 items-center gap-1.5 ".concat(className), children: [
-    /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(SourceAvatar, { name: item.x.authorName, avatarUrl: item.x.avatarUrl, avatarSrcSet: item.x.avatarSrcSet, size: avatarSize }),
-    /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("span", { className: "truncate text-ink-3", children: item.x.authorName }),
-    /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)("span", { className: "hidden shrink-0 text-ink-4 min-[400px]:inline", children: [
+  return item.channel === "x" && item.x ? /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("span", { className: "flex min-w-0 items-center gap-1.5 ".concat(className), children: [
+    /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(SourceAvatar, { name: item.x.authorName, avatarUrl: item.x.avatarUrl, avatarSrcSet: item.x.avatarSrcSet, size: avatarSize }),
+    /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("span", { className: "truncate text-ink-3", children: item.x.authorName }),
+    /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("span", { className: "hidden shrink-0 text-ink-4 min-[400px]:inline", children: [
       "@",
       item.x.handle
     ] })
-  ] }) : /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("span", { className: "min-w-0 truncate ".concat(className), children: item.source.name });
+  ] }) : /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("span", { className: "min-w-0 truncate ".concat(className), children: item.source.name });
 }
 function MediaThumbs({ media, className = "" }) {
-  let [index2, setIndex] = (0, import_react39.useState)(null), images = media.filter((m2) => m2.kind === "image").map((m2) => ({ src: m2.fullUrl ?? m2.url, alt: m2.alt })), shown = media.slice(0, 4);
-  return shown.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)(import_jsx_runtime38.Fragment, { children: [
-    /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("div", { className: "flex gap-1.5 overflow-hidden ".concat(className), children: shown.map((m2) => {
+  let [index2, setIndex] = (0, import_react42.useState)(null), images = media.filter((m2) => m2.kind === "image").map((m2) => ({ src: m2.fullUrl ?? m2.url, alt: m2.alt })), shown = media.slice(0, 4);
+  return shown.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)(import_jsx_runtime40.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("div", { className: "flex gap-1.5 overflow-hidden ".concat(className), children: shown.map((m2) => {
       let Wrapper = m2.kind === "image" ? "button" : "span";
-      return /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)(Wrapper, { ...m2.kind === "image" ? { type: "button", "aria-label": "\u67E5\u770B\u56FE\u7247".concat(m2.alt ? "\uFF1A".concat(m2.alt) : ""), onClick: (e) => {
+      return /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)(Wrapper, { ...m2.kind === "image" ? { type: "button", "aria-label": "\u67E5\u770B\u56FE\u7247".concat(m2.alt ? "\uFF1A".concat(m2.alt) : ""), onClick: (e) => {
         e.preventDefault(), e.stopPropagation(), setIndex(images.findIndex((image) => image.src === (m2.fullUrl ?? m2.url)));
       } } : {}, className: "relative ".concat(m2.kind === "image" ? "z-10 cursor-zoom-in" : "", " shrink-0 overflow-hidden rounded-control border border-line-soft bg-bg-sunk ").concat(shown.length === 1 ? "max-w-[240px]" : "w-[112px]"), children: [
-        /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("img", { src: m2.poster ?? m2.url, srcSet: m2.srcSet, sizes: shown.length === 1 ? "".concat(m2.width && m2.height ? Math.min(240, Math.ceil(112 * m2.width / m2.height)) : 240, "px") : "112px", width: m2.width ?? void 0, height: m2.height ?? void 0, alt: m2.alt ?? "", loading: "lazy", decoding: "async", className: "h-[112px] object-cover ".concat(shown.length === 1 ? "w-auto max-w-[240px]" : "w-[112px]") }),
-        m2.kind === "video" && /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("span", { className: "absolute inset-0 grid place-items-center", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("span", { className: "grid size-8 place-items-center rounded-full bg-black/55 text-white", children: /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("svg", { width: "12", height: "12", viewBox: "0 0 24 24", fill: "currentColor", className: "ml-px", children: /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("path", { d: "M7 4.5v15a1 1 0 001.5.87l13-7.5a1 1 0 000-1.74l-13-7.5A1 1 0 007 4.5z" }) }) }) })
+        /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("img", { src: m2.poster ?? m2.url, srcSet: m2.srcSet, sizes: shown.length === 1 ? "".concat(m2.width && m2.height ? Math.min(240, Math.ceil(112 * m2.width / m2.height)) : 240, "px") : "112px", width: m2.width ?? void 0, height: m2.height ?? void 0, alt: m2.alt ?? "", loading: "lazy", decoding: "async", className: "h-[112px] object-cover ".concat(shown.length === 1 ? "w-auto max-w-[240px]" : "w-[112px]") }),
+        m2.kind === "video" && /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("span", { className: "absolute inset-0 grid place-items-center", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("span", { className: "grid size-8 place-items-center rounded-full bg-black/55 text-white", children: /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("svg", { width: "12", height: "12", viewBox: "0 0 24 24", fill: "currentColor", className: "ml-px", children: /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("path", { d: "M7 4.5v15a1 1 0 001.5.87l13-7.5a1 1 0 000-1.74l-13-7.5A1 1 0 007 4.5z" }) }) }) })
       ] }, m2.url);
     }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(Lightbox, { images, index: index2, onIndex: setIndex, onClose: () => setIndex(null) })
+    /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(Lightbox, { images, index: index2, onIndex: setIndex, onClose: () => setIndex(null) })
   ] });
 }
 function StarButton({ item, size: size4 = 26, className = "" }) {
-  let starred = useIsStarred(item.id), [pulse, setPulse] = (0, import_react39.useState)(0), on = starred;
-  return /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(Hint, { label: on ? "\u53D6\u6D88\u6536\u85CF" : "\u6536\u85CF", children: /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(
+  let starred = useIsStarred(item.id), [pulse, setPulse] = (0, import_react42.useState)(0), on = starred;
+  return /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(Hint, { label: on ? "\u53D6\u6D88\u6536\u85CF" : "\u6536\u85CF", children: /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(
     "button",
     {
       type: "button",
@@ -18446,13 +18578,13 @@ function StarButton({ item, size: size4 = 26, className = "" }) {
       },
       style: { width: size4, height: size4 },
       className: "relative z-10 inline-flex shrink-0 items-center justify-center rounded-full transition-colors duration-150 hover:bg-hover ".concat(on ? "text-link" : "text-ink-3 hover:text-ink", " ").concat(className),
-      children: /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("span", { className: "flex ".concat(pulse ? "anim-bump" : ""), children: /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(IconBookmark, { size: Math.round(size4 * 0.6), filled: on }) }, pulse)
+      children: /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("span", { className: "flex ".concat(pulse ? "anim-bump" : ""), children: /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(IconBookmark, { size: Math.round(size4 * 0.6), filled: on }) }, pulse)
     }
   ) });
 }
 
 // packages/dsh-news/client/features/feed/ReadingGroup.tsx
-var import_react40 = require("react");
+var import_react43 = require("react");
 
 // packages/dsh-news/client/features/feed/session-cache.ts
 function sessionCache(prefix, maxAge) {
@@ -18567,7 +18699,7 @@ function restoreAnchor(anchor, scrollY) {
 }
 
 // packages/dsh-news/client/features/feed/ReadingGroup.tsx
-var import_jsx_runtime39 = require("react/jsx-runtime");
+var import_jsx_runtime41 = require("react/jsx-runtime");
 function filterParams(filters, cursor) {
   let sp = new URLSearchParams();
   return filters?.channel && filters.channel !== "all" && sp.set("channel", filters.channel), filters?.category && sp.set("category", filters.category), filters?.tag && sp.set("tag", filters.tag), cursor && sp.set("cursor", cursor), sp;
@@ -18583,19 +18715,19 @@ function remember(entry, key, saved) {
   keep ? next[key] = { ...saved, paged: { ...saved.paged, loading: !1 } } : delete next[key], groupsCache.set(entry, { savedAt: Date.now(), groups: next });
 }
 function useGroupState(key, url, pick) {
-  let entry = useLocation().key, initial = groupsCache.peek(entry)?.groups[key], [open, setOpen] = (0, import_react40.useState)(initial?.open ?? !1), paged = usePaged(url, pick, initial?.paged);
-  return (0, import_react40.useEffect)(() => {
+  let entry = useLocation().key, initial = groupsCache.peek(entry)?.groups[key], [open, setOpen] = (0, import_react43.useState)(initial?.open ?? !1), paged = usePaged(url, pick, initial?.paged);
+  return (0, import_react43.useEffect)(() => {
     let inMemory = groupsCache.peek(entry)?.groups[key], saved = inMemory ?? (isReload() ? void 0 : stored(entry)[key]);
     saved && (inMemory || (setOpen(saved.open), paged.restore(saved.paged)), saved.open && !saved.paged.loaded && paged.load(null));
-  }, [entry, key]), (0, import_react40.useEffect)(() => {
+  }, [entry, key]), (0, import_react43.useEffect)(() => {
     remember(entry, key, { open, paged: paged.raw });
   }, [entry, key, open, paged.raw]), { open, setOpen, ...paged };
 }
 function usePaged(url, pick, from) {
-  let scope = url(null), latest = (0, import_react40.useRef)(scope);
+  let scope = url(null), latest = (0, import_react43.useRef)(scope);
   latest.current = scope;
-  let [state, setState] = (0, import_react40.useState)(() => from && from.scope === scope ? { ...from, loading: !1 } : { ...EMPTY, scope }), current = state.scope === scope ? state : EMPTY, request = (0, import_react40.useRef)(null);
-  return (0, import_react40.useEffect)(() => () => {
+  let [state, setState] = (0, import_react43.useState)(() => from && from.scope === scope ? { ...from, loading: !1 } : { ...EMPTY, scope }), current = state.scope === scope ? state : EMPTY, request = (0, import_react43.useRef)(null);
+  return (0, import_react43.useEffect)(() => () => {
     request.current?.abort(), request.current = null;
   }, [scope]), { state: current, load: async (cursor) => {
     if (request.current) return;
@@ -18618,8 +18750,8 @@ function usePaged(url, pick, from) {
     saved.scope === latest.current && setState({ ...saved, loading: !1 });
   }, raw: state };
 }
-function Toggle({ open, onToggle, children }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime39.jsxs)(
+function Toggle3({ open, onToggle, children }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)(
     "button",
     {
       type: "button",
@@ -18630,16 +18762,16 @@ function Toggle({ open, onToggle, children }) {
       className: "relative z-10 inline-flex items-center gap-0.5 text-[12.5px] text-ink-4 transition-colors hover:text-link",
       children: [
         children,
-        /* @__PURE__ */ (0, import_jsx_runtime39.jsx)(IconChevronDown, { size: 13, className: "transition-transform duration-200 ".concat(open ? "rotate-180" : "") })
+        /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(IconChevronDown, { size: 13, className: "transition-transform duration-200 ".concat(open ? "rotate-180" : "") })
       ]
     }
   );
 }
 function Panel({ open, children }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime39.jsx)(Collapse, { open, className: "relative z-10", children: /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("div", { className: "mt-2 rounded-control bg-bg-sunk px-3 py-2", children }) });
+  return /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(Collapse, { open, className: "relative z-10", children: /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("div", { className: "mt-2 rounded-control bg-bg-sunk px-3 py-2", children }) });
 }
 function LoadState({ loading, error, next, onMore, onRetry, empty }) {
-  return loading && empty ? /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("div", { className: "space-y-2 py-1", children: [0, 1].map((i) => /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("div", { className: "skeleton h-4" }, i)) }) : error ? /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("button", { type: "button", onClick: onRetry, className: "py-1 text-[12.5px] text-error-ink", children: "\u6682\u65F6\u65E0\u6CD5\u52A0\u8F7D\uFF0C\u70B9\u6B64\u91CD\u8BD5" }) : next && !loading ? /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("button", { type: "button", onClick: onMore, className: "py-1 text-[12.5px] text-link hover:underline", children: "\u52A0\u8F7D\u66F4\u591A" }) : null;
+  return loading && empty ? /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("div", { className: "space-y-2 py-1", children: [0, 1].map((i) => /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("div", { className: "skeleton h-4" }, i)) }) : error ? /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("button", { type: "button", onClick: onRetry, className: "py-1 text-[12.5px] text-error-ink", children: "\u6682\u65F6\u65E0\u6CD5\u52A0\u8F7D\uFF0C\u70B9\u6B64\u91CD\u8BD5" }) : next && !loading ? /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("button", { type: "button", onClick: onMore, className: "py-1 text-[12.5px] text-link hover:underline", children: "\u52A0\u8F7D\u66F4\u591A" }) : null;
 }
 function GroupSources({ group, filters, parentId }) {
   let { open, setOpen, state, load } = useGroupState(
@@ -18647,9 +18779,9 @@ function GroupSources({ group, filters, parentId }) {
     (cursor) => "/api/site/groups/".concat(encodeURIComponent(group.factId), "/reports?").concat(filterParams(filters, cursor)),
     (b) => b.reports
   ), others = state.items.filter((r) => r.id !== parentId), label = group.additionalSourceCount > 0 ? "\u53E6\u6709 ".concat(group.additionalSourceCount, " \u5BB6\u4FE1\u6E90\u62A5\u9053") : "".concat(group.reportCount, " \u7BC7\u62A5\u9053");
-  return /* @__PURE__ */ (0, import_jsx_runtime39.jsxs)("div", { children: [
-    /* @__PURE__ */ (0, import_jsx_runtime39.jsx)(
-      Toggle,
+  return /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("div", { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(
+      Toggle3,
       {
         open,
         onToggle: () => {
@@ -18658,13 +18790,13 @@ function GroupSources({ group, filters, parentId }) {
         children: label
       }
     ),
-    /* @__PURE__ */ (0, import_jsx_runtime39.jsxs)(Panel, { open, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("ul", { className: "divide-y divide-line-soft", children: others.map((r) => /* @__PURE__ */ (0, import_jsx_runtime39.jsxs)("li", { className: "flex items-baseline gap-2 py-1.5 text-[13px]", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("span", { className: "w-[108px] shrink-0 truncate text-ink-4", children: shortSourceName(r.source.name) }),
-        /* @__PURE__ */ (0, import_jsx_runtime39.jsx)(Link, { to: "/items/".concat(r.id), className: "min-w-0 flex-1 truncate text-ink-2 hover:text-link", children: r.title }),
-        /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("a", { href: r.originalUrl, target: "_blank", rel: "noopener noreferrer", "aria-label": "\u6253\u5F00\u539F\u6587", className: "shrink-0 text-ink-4 hover:text-link", children: /* @__PURE__ */ (0, import_jsx_runtime39.jsx)(IconArrowUpRight, { size: 13 }) })
+    /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)(Panel, { open, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("ul", { className: "divide-y divide-line-soft", children: others.map((r) => /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("li", { className: "flex items-baseline gap-2 py-1.5 text-[13px]", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("span", { className: "w-[108px] shrink-0 truncate text-ink-4", children: shortSourceName(r.source.name) }),
+        /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(Link, { to: "/items/".concat(r.id), className: "min-w-0 flex-1 truncate text-ink-2 hover:text-link", children: r.title }),
+        /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("a", { href: r.originalUrl, target: "_blank", rel: "noopener noreferrer", "aria-label": "\u6253\u5F00\u539F\u6587", className: "shrink-0 text-ink-4 hover:text-link", children: /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(IconArrowUpRight, { size: 13 }) })
       ] }, r.id)) }),
-      /* @__PURE__ */ (0, import_jsx_runtime39.jsx)(LoadState, { loading: state.loading, error: state.error, next: state.next, empty: others.length === 0, onMore: () => load(state.next), onRetry: () => load(null) })
+      /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(LoadState, { loading: state.loading, error: state.error, next: state.next, empty: others.length === 0, onMore: () => load(state.next), onRetry: () => load(null) })
     ] })
   ] });
 }
@@ -18674,9 +18806,9 @@ function GroupDevelopments({ group, filters, parentId }) {
     (cursor) => "/api/site/stories/".concat(encodeURIComponent(group.story.publicId), "/developments?").concat(filterParams(filters, cursor)),
     (b) => b.developments
   );
-  return /* @__PURE__ */ (0, import_jsx_runtime39.jsxs)("div", { children: [
-    /* @__PURE__ */ (0, import_jsx_runtime39.jsxs)(
-      Toggle,
+  return /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("div", { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)(
+      Toggle3,
       {
         open,
         onToggle: () => {
@@ -18689,40 +18821,40 @@ function GroupDevelopments({ group, filters, parentId }) {
         ]
       }
     ),
-    /* @__PURE__ */ (0, import_jsx_runtime39.jsxs)(Panel, { open, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("ol", { className: "relative space-y-2 py-1 pl-3.5 before:absolute before:bottom-2 before:left-[3px] before:top-2 before:w-px before:bg-line", children: state.items.map((d) => /* @__PURE__ */ (0, import_jsx_runtime39.jsxs)("li", { className: "relative", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("span", { className: "absolute -left-[13.5px] top-[7px] size-[7px] rounded-full ".concat(d.representative.id === parentId ? "bg-accent" : "bg-line-strong") }),
-        /* @__PURE__ */ (0, import_jsx_runtime39.jsx)(Link, { to: "/items/".concat(d.representative.id), className: "block text-[13px] leading-snug text-ink-2 hover:text-link", children: d.title }),
-        /* @__PURE__ */ (0, import_jsx_runtime39.jsxs)("div", { className: "mt-0.5 text-[11.5px] text-ink-4", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)(Panel, { open, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("ol", { className: "relative space-y-2 py-1 pl-3.5 before:absolute before:bottom-2 before:left-[3px] before:top-2 before:w-px before:bg-line", children: state.items.map((d) => /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("li", { className: "relative", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("span", { className: "absolute -left-[13.5px] top-[7px] size-[7px] rounded-full ".concat(d.representative.id === parentId ? "bg-accent" : "bg-line-strong") }),
+        /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(Link, { to: "/items/".concat(d.representative.id), className: "block text-[13px] leading-snug text-ink-2 hover:text-link", children: d.title }),
+        /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("div", { className: "mt-0.5 text-[11.5px] text-ink-4", children: [
           shortSourceName(d.representative.source.name),
           " \xB7 ",
-          /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("span", { className: "num", children: monthDayTime(d.representative.timelineAt) }),
+          /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("span", { className: "num", children: monthDayTime(d.representative.timelineAt) }),
           d.reportCount > 1 ? " \xB7 ".concat(d.reportCount, " \u7BC7\u62A5\u9053") : ""
         ] })
       ] }, d.factId)) }),
-      /* @__PURE__ */ (0, import_jsx_runtime39.jsx)(LoadState, { loading: state.loading, error: state.error, next: state.next, empty: state.items.length === 0, onMore: () => load(state.next), onRetry: () => load(null) }),
-      /* @__PURE__ */ (0, import_jsx_runtime39.jsxs)(Link, { to: "/story/".concat(group.story.publicId), className: "mt-1 inline-flex items-center gap-0.5 py-1 text-[12.5px] font-medium text-link hover:text-link", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(LoadState, { loading: state.loading, error: state.error, next: state.next, empty: state.items.length === 0, onMore: () => load(state.next), onRetry: () => load(null) }),
+      /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)(Link, { to: "/story/".concat(group.story.publicId), className: "mt-1 inline-flex items-center gap-0.5 py-1 text-[12.5px] font-medium text-link hover:text-link", children: [
         "\u67E5\u770B\u5B8C\u6574\u4E8B\u4EF6 ",
-        /* @__PURE__ */ (0, import_jsx_runtime39.jsx)(IconArrowUpRight, { size: 12 })
+        /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(IconArrowUpRight, { size: 12 })
       ] })
     ] })
   ] });
 }
 function LatestDevelopment({ group }) {
-  return !group.latestDevelopment || group.developmentCount <= 1 ? null : /* @__PURE__ */ (0, import_jsx_runtime39.jsxs)("p", { className: "relative z-10 mt-2.5 flex items-baseline gap-1.5 text-[13px] leading-relaxed", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("span", { className: "shrink-0 font-medium text-link", children: "\u6700\u65B0\u8FDB\u5C55" }),
-    /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("span", { className: "num shrink-0 text-ink-4", children: monthDayTime(group.latestDevelopment.at) }),
-    /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("span", { className: "line-clamp-1 text-ink-3", children: group.latestDevelopment.title })
+  return !group.latestDevelopment || group.developmentCount <= 1 ? null : /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("p", { className: "relative z-10 mt-2.5 flex items-baseline gap-1.5 text-[13px] leading-relaxed", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("span", { className: "shrink-0 font-medium text-link", children: "\u6700\u65B0\u8FDB\u5C55" }),
+    /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("span", { className: "num shrink-0 text-ink-4", children: monthDayTime(group.latestDevelopment.at) }),
+    /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("span", { className: "line-clamp-1 text-ink-3", children: group.latestDevelopment.title })
   ] });
 }
 
 // packages/dsh-news/client/features/item/QuotedPost.tsx
-var import_jsx_runtime40 = require("react/jsx-runtime");
+var import_jsx_runtime42 = require("react/jsx-runtime");
 function Author({ quoted }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)(import_jsx_runtime40.Fragment, { children: [
-    /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("span", { className: "text-ink-4", children: "\u5F15\u7528" }),
-    /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("span", { className: "font-semibold text-ink-2", children: quoted.authorName || "@".concat(quoted.handle) }),
-    quoted.authorName && quoted.handle && /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("span", { className: "text-ink-4", children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime42.jsxs)(import_jsx_runtime42.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("span", { className: "text-ink-4", children: "\u5F15\u7528" }),
+    /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("span", { className: "font-semibold text-ink-2", children: quoted.authorName || "@".concat(quoted.handle) }),
+    quoted.authorName && quoted.handle && /* @__PURE__ */ (0, import_jsx_runtime42.jsxs)("span", { className: "text-ink-4", children: [
       "@",
       quoted.handle
     ] })
@@ -18730,58 +18862,58 @@ function Author({ quoted }) {
 }
 function QuotedPost({ quoted, original = !1 }) {
   let zh = original ? null : quoted.translation;
-  return /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("figure", { className: "mt-6 rounded-card border border-line px-4 py-3.5", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("figcaption", { className: "flex flex-wrap items-baseline gap-x-1.5 text-[13px]", children: /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(Author, { quoted }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("blockquote", { className: "mt-2 whitespace-pre-line text-[15px] leading-[1.75] text-ink-2", children: zh ?? quoted.text }),
-    zh && /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("details", { className: "mt-2 text-[13px] text-ink-4", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("summary", { className: "cursor-pointer select-none hover:text-ink-3", children: "\u539F\u6587" }),
-      /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("p", { className: "mt-1.5 whitespace-pre-line text-[14px] leading-[1.7] text-ink-3", children: quoted.text })
+  return /* @__PURE__ */ (0, import_jsx_runtime42.jsxs)("figure", { className: "mt-6 rounded-card border border-line px-4 py-3.5", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("figcaption", { className: "flex flex-wrap items-baseline gap-x-1.5 text-[13px]", children: /* @__PURE__ */ (0, import_jsx_runtime42.jsx)(Author, { quoted }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("blockquote", { className: "mt-2 whitespace-pre-line text-[15px] leading-[1.75] text-ink-2", children: zh ?? quoted.text }),
+    zh && /* @__PURE__ */ (0, import_jsx_runtime42.jsxs)("details", { className: "mt-2 text-[13px] text-ink-4", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("summary", { className: "cursor-pointer select-none hover:text-ink-3", children: "\u539F\u6587" }),
+      /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("p", { className: "mt-1.5 whitespace-pre-line text-[14px] leading-[1.7] text-ink-3", children: quoted.text })
     ] }),
-    quoted.url && /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("a", { href: quoted.url, target: "_blank", rel: "noopener noreferrer", className: "mt-2 inline-flex items-center gap-0.5 text-[13px] text-link hover:text-link", children: [
+    quoted.url && /* @__PURE__ */ (0, import_jsx_runtime42.jsxs)("a", { href: quoted.url, target: "_blank", rel: "noopener noreferrer", className: "mt-2 inline-flex items-center gap-0.5 text-[13px] text-link hover:text-link", children: [
       "\u5728 X \u67E5\u770B\u88AB\u5F15\u7528\u7684\u5E16\u5B50 ",
-      /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(IconArrowUpRight, { size: 13 })
+      /* @__PURE__ */ (0, import_jsx_runtime42.jsx)(IconArrowUpRight, { size: 13 })
     ] })
   ] });
 }
 function QuotedLine({ quoted }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("div", { className: "mt-2.5 rounded-tile border border-line-soft px-3 py-2 text-[13px] leading-[1.6]", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("div", { className: "flex flex-wrap items-baseline gap-x-1.5", children: /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(Author, { quoted }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("p", { className: "mt-0.5 line-clamp-2 text-ink-3", children: quoted.translation ?? quoted.text })
+  return /* @__PURE__ */ (0, import_jsx_runtime42.jsxs)("div", { className: "mt-2.5 rounded-tile border border-line-soft px-3 py-2 text-[13px] leading-[1.6]", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("div", { className: "flex flex-wrap items-baseline gap-x-1.5", children: /* @__PURE__ */ (0, import_jsx_runtime42.jsx)(Author, { quoted }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("p", { className: "mt-0.5 line-clamp-2 text-ink-3", children: quoted.translation ?? quoted.text })
   ] });
 }
 
 // packages/dsh-news/client/features/feed/FeedItem.tsx
-var import_jsx_runtime41 = require("react/jsx-runtime"), FeedItem = (0, import_react41.memo)(function({ item, group, filters, read = !1, onOpen, showTags = !1 }) {
+var import_jsx_runtime43 = require("react/jsx-runtime"), FeedItem = (0, import_react44.memo)(function({ item, group, filters, read = !1, onOpen, showTags = !1 }) {
   let isX = item.channel === "x" && !!item.x, open = () => onOpen?.(item.id), showSources = !!group && (group.additionalSourceCount > 0 || group.developmentCount <= 1 && group.reportCount > 1), showDevelopments = !!group?.story && group.developmentCount > 1, tags = showTags ? item.tags.slice(0, 3) : [];
-  return /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("article", { className: "relative min-w-0 lg:card lg:card-hover lg:px-[18px] lg:pb-[14px] lg:pt-[15px]", "data-item-id": item.id, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("header", { className: "flex min-h-[18px] items-center gap-2 text-[12.5px] leading-[18px] text-ink-4", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(SourceLine, { item, className: "text-ink-4" }),
-      item.selected && /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("span", { className: "hidden lg:inline-flex", children: /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(SelectedBadge, {}) }),
-      /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("span", { className: "ml-auto flex shrink-0 items-center gap-1.5 pl-2", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("span", { className: "hidden lg:inline-flex", children: /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(ScoreLabel, { score: item.score }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("span", { className: "lg:hidden", children: /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(ScoreLabel, { score: item.score, compact: !0 }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("span", { className: "-my-1 hidden lg:inline-flex", children: /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(StarButton, { item }) })
+  return /* @__PURE__ */ (0, import_jsx_runtime43.jsxs)("article", { className: "relative min-w-0 lg:card lg:card-hover lg:px-[18px] lg:pb-[14px] lg:pt-[15px]", "data-item-id": item.id, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime43.jsxs)("header", { className: "flex min-h-[18px] items-center gap-2 text-[12.5px] leading-[18px] text-ink-4", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime43.jsx)(SourceLine, { item, className: "text-ink-4" }),
+      item.selected && /* @__PURE__ */ (0, import_jsx_runtime43.jsx)("span", { className: "hidden lg:inline-flex", children: /* @__PURE__ */ (0, import_jsx_runtime43.jsx)(SelectedBadge, {}) }),
+      /* @__PURE__ */ (0, import_jsx_runtime43.jsxs)("span", { className: "ml-auto flex shrink-0 items-center gap-1.5 pl-2", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime43.jsx)("span", { className: "hidden lg:inline-flex", children: /* @__PURE__ */ (0, import_jsx_runtime43.jsx)(ScoreLabel, { score: item.score }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime43.jsx)("span", { className: "lg:hidden", children: /* @__PURE__ */ (0, import_jsx_runtime43.jsx)(ScoreLabel, { score: item.score, compact: !0 }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime43.jsx)("span", { className: "-my-1 hidden lg:inline-flex", children: /* @__PURE__ */ (0, import_jsx_runtime43.jsx)(StarButton, { item }) })
       ] })
     ] }),
-    isX ? /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("p", { className: "mt-2 whitespace-pre-line text-[15px] leading-[1.75] line-clamp-5 lg:line-clamp-4 ".concat(read ? "text-ink-4" : "text-ink"), children: /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(IntentLink, { to: "/items/".concat(item.id), onClick: open, className: "after:absolute after:inset-0 after:content-['']", children: item.summary ?? item.title }) }) : /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)(import_jsx_runtime41.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("h3", { className: "mt-2 line-clamp-2 text-[17px] font-semibold leading-[1.55] lg:line-clamp-none ".concat(read ? "text-ink-4" : "text-ink"), children: /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(IntentLink, { to: "/items/".concat(item.id), onClick: open, className: "after:absolute after:inset-0 after:content-['']", children: item.title }) }),
-      item.summary && /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("p", { className: "mt-1.5 line-clamp-2 text-[14.5px] leading-[1.75] text-ink-3 lg:mt-2 lg:line-clamp-3 lg:text-[15px]", children: item.summary })
+    isX ? /* @__PURE__ */ (0, import_jsx_runtime43.jsx)("p", { className: "mt-2 whitespace-pre-line text-[15px] leading-[1.75] line-clamp-5 lg:line-clamp-4 ".concat(read ? "text-ink-4" : "text-ink"), children: /* @__PURE__ */ (0, import_jsx_runtime43.jsx)(IntentLink, { to: "/items/".concat(item.id), onClick: open, className: "after:absolute after:inset-0 after:content-['']", children: item.summary ?? item.title }) }) : /* @__PURE__ */ (0, import_jsx_runtime43.jsxs)(import_jsx_runtime43.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime43.jsx)("h3", { className: "mt-2 line-clamp-2 text-[17px] font-semibold leading-[1.55] lg:line-clamp-none ".concat(read ? "text-ink-4" : "text-ink"), children: /* @__PURE__ */ (0, import_jsx_runtime43.jsx)(IntentLink, { to: "/items/".concat(item.id), onClick: open, className: "after:absolute after:inset-0 after:content-['']", children: item.title }) }),
+      item.summary && /* @__PURE__ */ (0, import_jsx_runtime43.jsx)("p", { className: "mt-1.5 line-clamp-2 text-[14.5px] leading-[1.75] text-ink-3 lg:mt-2 lg:line-clamp-3 lg:text-[15px]", children: item.summary })
     ] }),
-    isX && item.x.media.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(MediaThumbs, { media: item.x.media, className: "mt-2.5" }),
-    isX && item.x.quoted?.text && /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(QuotedLine, { quoted: item.x.quoted }),
-    (tags.length > 0 || showTags && item.category) && /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("div", { className: "relative z-10 mt-2 hidden flex-wrap gap-x-2.5 gap-y-1 text-[12px] text-ink-4 lg:flex", children: [
-      showTags && item.category && /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(Link, { to: "/all?category=".concat(item.category), className: "hover:text-link", children: CATEGORY_LABELS[item.category] }),
-      tags.map((t) => /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)(Link, { to: "/all?tag=".concat(encodeURIComponent(t)), className: "hover:text-link", children: [
+    isX && item.x.media.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime43.jsx)(MediaThumbs, { media: item.x.media, className: "mt-2.5" }),
+    isX && item.x.quoted?.text && /* @__PURE__ */ (0, import_jsx_runtime43.jsx)(QuotedLine, { quoted: item.x.quoted }),
+    (tags.length > 0 || showTags && item.category) && /* @__PURE__ */ (0, import_jsx_runtime43.jsxs)("div", { className: "relative z-10 mt-2 hidden flex-wrap gap-x-2.5 gap-y-1 text-[12px] text-ink-4 lg:flex", children: [
+      showTags && item.category && /* @__PURE__ */ (0, import_jsx_runtime43.jsx)(Link, { to: "/all?category=".concat(item.category), className: "hover:text-link", children: CATEGORY_LABELS[item.category] }),
+      tags.map((t) => /* @__PURE__ */ (0, import_jsx_runtime43.jsxs)(Link, { to: "/all?tag=".concat(encodeURIComponent(t)), className: "hover:text-link", children: [
         "#",
         t
       ] }, t))
     ] }),
-    group && /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(LatestDevelopment, { group }),
-    (showSources || showDevelopments) && /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("div", { className: "mt-2 flex flex-wrap items-start gap-x-4 gap-y-1", children: [
-      showSources && /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(GroupSources, { group, filters, parentId: item.id }),
-      showDevelopments && /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(GroupDevelopments, { group: { ...group, story: group.story }, filters, parentId: item.id })
+    group && /* @__PURE__ */ (0, import_jsx_runtime43.jsx)(LatestDevelopment, { group }),
+    (showSources || showDevelopments) && /* @__PURE__ */ (0, import_jsx_runtime43.jsxs)("div", { className: "mt-2 flex flex-wrap items-start gap-x-4 gap-y-1", children: [
+      showSources && /* @__PURE__ */ (0, import_jsx_runtime43.jsx)(GroupSources, { group, filters, parentId: item.id }),
+      showDevelopments && /* @__PURE__ */ (0, import_jsx_runtime43.jsx)(GroupDevelopments, { group: { ...group, story: group.story }, filters, parentId: item.id })
     ] }),
-    item.reason && /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("div", { className: "mt-2.5 rounded-control bg-bg-sunk px-3 py-2 lg:mt-3 lg:rounded-none lg:border-t lg:border-line-soft lg:bg-transparent lg:px-0 lg:pb-0 lg:pt-3", children: /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("p", { className: "line-clamp-2 text-[13px] leading-[1.65] text-ink-3 lg:line-clamp-none lg:leading-[1.75]", children: [
+    item.reason && /* @__PURE__ */ (0, import_jsx_runtime43.jsx)("div", { className: "mt-2.5 rounded-control bg-bg-sunk px-3 py-2 lg:mt-3 lg:rounded-none lg:border-t lg:border-line-soft lg:bg-transparent lg:px-0 lg:pb-0 lg:pt-3", children: /* @__PURE__ */ (0, import_jsx_runtime43.jsxs)("p", { className: "line-clamp-2 text-[13px] leading-[1.65] text-ink-3 lg:line-clamp-none lg:leading-[1.75]", children: [
       "\u63A8\u8350\u7406\u7531\uFF1A",
       item.reason
     ] }) })
@@ -18789,174 +18921,33 @@ var import_jsx_runtime41 = require("react/jsx-runtime"), FeedItem = (0, import_r
 });
 
 // packages/dsh-news/client/components/ui/Page.tsx
-var import_jsx_runtime42 = require("react/jsx-runtime");
+var import_jsx_runtime44 = require("react/jsx-runtime");
 function ArticleLayout({ children, left, right, railTop = "top-6" }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime42.jsxs)("div", { className: "mx-auto grid max-w-[var(--page-max-reading)] grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_240px] lg:gap-x-12 2xl:grid-cols-[minmax(200px,1fr)_minmax(0,760px)_minmax(200px,1fr)] 2xl:gap-x-12", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("aside", { className: "hidden 2xl:block", children: /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("div", { className: "sticky ".concat(railTop, " max-w-[260px] space-y-8"), children: left }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("div", { className: "min-w-0", children: /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("div", { className: "mx-auto max-w-[760px]", children }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("aside", { className: "hidden lg:block", children: /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("div", { className: "sticky ".concat(railTop, " ml-auto max-w-[260px] space-y-8"), children: right }) })
+  return /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)("div", { className: "mx-auto grid max-w-[var(--page-max-reading)] grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_240px] lg:gap-x-12 2xl:grid-cols-[minmax(200px,1fr)_minmax(0,760px)_minmax(200px,1fr)] 2xl:gap-x-12", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("aside", { className: "hidden 2xl:block", children: /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("div", { className: "sticky ".concat(railTop, " max-w-[260px] space-y-8"), children: left }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("div", { className: "min-w-0", children: /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("div", { className: "mx-auto max-w-[760px]", children }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("aside", { className: "hidden lg:block", children: /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("div", { className: "sticky ".concat(railTop, " ml-auto max-w-[260px] space-y-8"), children: right }) })
   ] });
 }
 function RailSection({ title, children, className = "" }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime42.jsxs)("section", { className: "border-t border-line pt-3.5 ".concat(className), children: [
-    /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("h2", { className: "text-[12px] font-semibold text-ink-3", children: title }),
-    /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("div", { className: "mt-2.5", children })
+  return /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)("section", { className: "border-t border-line pt-3.5 ".concat(className), children: [
+    /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("h2", { className: "text-[12px] font-semibold text-ink-3", children: title }),
+    /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("div", { className: "mt-2.5", children })
   ] });
 }
 function MoreLink({ to, children }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime42.jsxs)(Link, { to, className: "inline-flex items-center gap-0.5 whitespace-nowrap text-[12px] font-semibold text-link hover:text-link", children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)(Link, { to, className: "inline-flex items-center gap-0.5 whitespace-nowrap text-[12px] font-semibold text-link hover:text-link", children: [
     children,
-    /* @__PURE__ */ (0, import_jsx_runtime42.jsx)(IconChevronRight, { size: 13 })
+    /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(IconChevronRight, { size: 13 })
   ] });
 }
 function EmptyState({ title, children, action }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime42.jsxs)("div", { className: "flex flex-col items-center px-6 py-14 text-center", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("div", { className: "text-[15px] font-semibold text-ink-2", children: title }),
-    children && /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("p", { className: "mt-1.5 max-w-sm text-[13px] leading-relaxed text-ink-4", children }),
-    action && /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("div", { className: "mt-4", children: action })
+  return /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)("div", { className: "flex flex-col items-center px-6 py-14 text-center", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("div", { className: "text-[15px] font-semibold text-ink-2", children: title }),
+    children && /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("p", { className: "mt-1.5 max-w-sm text-[13px] leading-relaxed text-ink-4", children }),
+    action && /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("div", { className: "mt-4", children: action })
   ] });
 }
-
-// packages/dsh-news/client/components/ui/Controls.tsx
-var import_react44 = require("react");
-
-// packages/dsh-news/client/components/ui/Select.tsx
-var import_react43 = require("react");
-
-// packages/dsh-news/client/lib/focus-return.ts
-var import_react42 = require("react");
-function useFocusReturn() {
-  let trigger = (0, import_react42.useRef)(null), keyboard = (0, import_react42.useRef)(!0);
-  return {
-    triggerProps: {
-      ref: trigger,
-      onPointerDown: () => {
-        keyboard.current = !1;
-      },
-      onKeyDown: () => {
-        keyboard.current = !0;
-      }
-    },
-    onCloseAutoFocus: (event) => {
-      event.preventDefault();
-      let active = document.activeElement;
-      active !== null && active !== document.body || trigger.current?.focus({ preventScroll: !0, focusVisible: keyboard.current });
-    }
-  };
-}
-
-// packages/dsh-news/client/components/ui/Select.tsx
-var import_jsx_runtime43 = require("react/jsx-runtime");
-function Select2({
-  value,
-  defaultValue,
-  onChange,
-  children,
-  className = "",
-  disabled,
-  name,
-  id: id3,
-  "aria-label": label,
-  ...rest
-}) {
-  let portal = useNewsPortal(), [uncontrolled, setUncontrolled] = (0, import_react43.useState)(String(defaultValue ?? "")), focusReturn = useFocusReturn(), options2 = import_react43.Children.toArray(children).filter(import_react43.isValidElement).map((child) => ({
-    value: String(child.props.value ?? ""),
-    label: child.props.children,
-    disabled: child.props.disabled
-  })), encode = (v) => v === "" ? "__news_empty__" : v;
-  return /* @__PURE__ */ (0, import_jsx_runtime43.jsxs)(
-    dist_exports7.Root,
-    {
-      name,
-      disabled,
-      value: encode(String(value ?? uncontrolled)),
-      onValueChange: (v) => {
-        let next = v === "__news_empty__" ? "" : v;
-        setUncontrolled(next), onChange?.({
-          target: { value: next },
-          currentTarget: { value: next }
-        });
-      },
-      children: [
-        /* @__PURE__ */ (0, import_jsx_runtime43.jsxs)(
-          dist_exports7.Trigger,
-          {
-            ...focusReturn.triggerProps,
-            id: id3,
-            "aria-label": label,
-            className: "group flex h-9 w-full items-center justify-between gap-2 rounded-action border border-line-strong bg-field pl-3.5 pr-2.5 text-[13px] text-ink outline-none transition-[border-color,box-shadow] duration-150 focus-visible:border-ink-3 disabled:opacity-40 ".concat(className),
-            children: [
-              /* @__PURE__ */ (0, import_jsx_runtime43.jsx)("span", { className: "min-w-0 truncate", children: /* @__PURE__ */ (0, import_jsx_runtime43.jsx)(dist_exports7.Value, {}) }),
-              /* @__PURE__ */ (0, import_jsx_runtime43.jsx)(dist_exports7.Icon, { asChild: !0, children: /* @__PURE__ */ (0, import_jsx_runtime43.jsx)(IconChevronDown, { size: 14, className: "shrink-0 text-ink-3 transition-transform duration-200 group-data-[state=open]:rotate-180" }) })
-            ]
-          }
-        ),
-        /* @__PURE__ */ (0, import_jsx_runtime43.jsx)(dist_exports7.Portal, { container: portal, children: /* @__PURE__ */ (0, import_jsx_runtime43.jsx)(
-          dist_exports7.Content,
-          {
-            position: "popper",
-            sideOffset: 5,
-            collisionPadding: 10,
-            onCloseAutoFocus: focusReturn.onCloseAutoFocus,
-            className: "glass-pop z-[100] max-h-[var(--radix-select-content-available-height)] min-w-[max(8em,var(--radix-select-trigger-width))] max-w-[min(320px,calc(100vw-24px))] overflow-hidden rounded-card border border-line p-1.5 anim-drop-in",
-            children: /* @__PURE__ */ (0, import_jsx_runtime43.jsx)(dist_exports7.Viewport, { children: options2.map((o) => /* @__PURE__ */ (0, import_jsx_runtime43.jsxs)(
-              dist_exports7.Item,
-              {
-                value: encode(o.value),
-                disabled: o.disabled,
-                className: "flex min-h-[34px] cursor-pointer select-none items-center justify-between gap-3 rounded-control px-2.5 text-[13px] text-ink outline-none data-[highlighted]:bg-hover data-[disabled]:cursor-default data-[disabled]:opacity-45",
-                children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime43.jsx)(dist_exports7.ItemText, { children: o.label }),
-                  /* @__PURE__ */ (0, import_jsx_runtime43.jsx)(dist_exports7.ItemIndicator, { className: "flex text-link", children: /* @__PURE__ */ (0, import_jsx_runtime43.jsx)(IconCheck, { size: 14 }) })
-                ]
-              },
-              o.value
-            )) })
-          }
-        ) })
-      ]
-    }
-  );
-}
-
-// packages/dsh-news/client/components/ui/Controls.tsx
-var import_jsx_runtime44 = require("react/jsx-runtime"), VARIANTS = {
-  primary: "bg-primary text-on-primary hover:bg-primary-hover active:bg-primary-pressed",
-  secondary: "border-line-strong text-ink hover:bg-hover",
-  ghost: "text-ink-2 hover:bg-hover hover:text-ink",
-  danger: "border-line-strong text-error-ink hover:bg-error-soft"
-}, SIZES = { sm: "h-7 px-3", md: "h-8 px-6", lg: "h-9 px-6" };
-function buttonClass(variant = "secondary", size4 = "md") {
-  return "relative inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-action border border-transparent text-[13px] font-medium leading-none transition-colors duration-150 active:bg-clip-padding disabled:pointer-events-none disabled:opacity-40 aria-disabled:pointer-events-none ".concat(SIZES[size4], " ").concat(VARIANTS[variant]);
-}
-var Button = (0, import_react44.forwardRef)(function({ variant = "secondary", size: size4 = "md", busy = !1, className = "", children, onClick, type = "button", ...rest }, ref) {
-  return /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)(
-    "button",
-    {
-      ref,
-      type,
-      ...rest,
-      "aria-busy": busy || void 0,
-      "aria-disabled": busy || void 0,
-      onClick: busy ? void 0 : onClick,
-      className: "".concat(buttonClass(variant, size4), " ").concat(className),
-      children: [
-        /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("span", { className: "inline-flex items-center gap-1.5 ".concat(busy ? "opacity-0" : ""), children }),
-        busy && /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("span", { className: "absolute inset-0 flex items-center justify-center", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("span", { className: "size-3.5 animate-spin rounded-full border-[1.5px] border-current border-r-transparent" }) })
-      ]
-    }
-  );
-}), Toggle2 = (0, import_react44.forwardRef)(function(props, ref) {
-  return /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(
-    dist_exports8.Root,
-    {
-      ref,
-      ...props,
-      className: "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full bg-line-strong transition-colors duration-150 after:absolute after:-inset-y-1 after:inset-x-0 data-[state=checked]:bg-accent disabled:opacity-40",
-      children: /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(dist_exports8.Thumb, { className: "block size-4 translate-x-0.5 rounded-full bg-white shadow-[0_1px_2px_rgb(0_0_0/30%)] transition-transform duration-200 data-[state=checked]:translate-x-[18px]" })
-    }
-  );
-});
 
 // packages/dsh-news/client/lib/sticky.ts
 var import_react45 = require("react");
@@ -18992,7 +18983,7 @@ function fromResponse(r) {
 var WEEKDAY_SHORT = ["\u5468\u65E5", "\u5468\u4E00", "\u5468\u4E8C", "\u5468\u4E09", "\u5468\u56DB", "\u5468\u4E94", "\u5468\u516D"];
 function DayHeader({ day, today, count: count3, collapsed, onToggle }) {
   let [bar, stuck] = useStuck(), [, m2, d] = day.split("-").map(Number), date = "".concat(m2, "\u6708").concat(d, "\u65E5"), weekday = beijingWeekday(day), short = WEEKDAY_SHORT[new Date("".concat(day, "T12:00:00+08:00")).getUTCDay()] ?? "";
-  return /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("div", { ref: bar, "data-stuck": stuck || void 0, className: "sticky-bar sticky top-0 z-20 -mx-4 px-4 lg:top-14 lg:mx-0 lg:px-0", children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("div", { ref: bar, "data-stuck": stuck || void 0, className: "sticky-bar sticky top-0 z-20 -mx-4 px-4 lg:mx-0 lg:px-0", children: [
     /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("div", { className: "flex h-9 items-center gap-2 lg:hidden", children: [
       /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("span", { className: "text-[14px] font-semibold text-ink", children: day === today ? "\u4ECA\u5929" : date }),
       day === today && /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("span", { className: "text-[12.5px] text-ink-4", children: date }),
@@ -20471,7 +20462,7 @@ function StoryPage() {
         ] })
       ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("div", { ref: sectionBar, "data-stuck": sectionBarStuck || void 0, className: "sticky-bar sticky top-0 z-20 -mx-4 mt-5 px-4 py-2 lg:top-14 lg:mx-0 lg:px-0", children: /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("div", { ref: sectionBar, "data-stuck": sectionBarStuck || void 0, className: "sticky-bar sticky top-0 z-20 -mx-4 mt-5 px-4 py-2 lg:mx-0 lg:px-0", children: /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(
       PillTabs,
       {
         size: "sm",
@@ -20867,7 +20858,7 @@ function ReportArchive({ kind, index: index2, current }) {
   return /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)("aside", { className: "sticky top-0 hidden h-dvh w-[280px] shrink-0 flex-col border-r border-line bg-surface pl-5 pr-3 lg:flex", children: [
     /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("div", { className: "pb-4 pt-8", children: /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(KindSwitch, { kind }) }),
     /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("div", { className: "border-b border-line-strong pb-2 pl-1 text-[11.5px] font-semibold tracking-[0.3em] text-ink", children: "\u5F80\u671F" }),
-    /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("nav", { "aria-label": "".concat(KIND_LABEL[kind], "\u5386\u53F2"), className: "scrollbar-thin -mr-3 flex-1 overflow-y-auto pb-6 pr-3", children: groups.map((g) => /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(ArchiveGroup, { g, kind, current, initiallyOpen: g.id === openId }, g.id)) }),
+    /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("nav", { "aria-label": "".concat(KIND_LABEL[kind], "\u5386\u53F2"), className: "-mr-3 flex-1 overflow-y-auto pb-6 pr-3", children: groups.map((g) => /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(ArchiveGroup, { g, kind, current, initiallyOpen: g.id === openId }, g.id)) }),
     kind === "daily" && /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)(Link, { to: "/daily/archive", className: "flex h-12 shrink-0 items-center justify-between border-t border-line pl-1 pr-1.5 text-[12.5px] font-medium text-ink-2 transition-colors hover:text-link", children: [
       "\u65E5\u62A5\u5408\u8BA2\u672C ",
       /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(IconChevronRight, { size: 14 })
@@ -21564,7 +21555,7 @@ function StarredPage() {
       ] })
     ] }),
     /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { className: "rounded-card border border-line bg-surface px-4 py-2.5 text-[12.5px] text-ink-3", children: "\u6536\u85CF\u548C\u5DF2\u8BFB\u72B6\u6001\u4FDD\u5B58\u5728\u8D44\u8BAF\u63D2\u4EF6\u7684\u672C\u5730\u6570\u636E\u5E93\u4E2D\u3002" }),
-    /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(Presence, { show: !!notice, enter: "anim-notice-in", exit: "anim-fade-out", duration: 160, children: /* @__PURE__ */ (0, import_jsx_runtime74.jsxs)(
+    /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(Presence2, { show: !!notice, enter: "anim-notice-in", exit: "anim-fade-out", duration: 160, children: /* @__PURE__ */ (0, import_jsx_runtime74.jsxs)(
       "div",
       {
         role: "status",
@@ -21690,33 +21681,29 @@ var shouldRevalidate = () => !0, NAV = [
   }
 ];
 function NavItem({ to, label, count: count3, tone }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(NavLink, { to, prefetch: "intent", className: "group relative shrink-0", children: ({ isActive }) => /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)("span", { className: "relative inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-action px-3 text-[13px] transition-colors duration-150 ".concat(isActive ? "font-semibold text-link" : "font-medium text-ink-2 hover:bg-hover hover:text-ink"), children: [
-    isActive && /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(motion2.span, { layoutId: "admin-nav", className: "absolute inset-0 rounded-action bg-selected", transition: { duration: 0.2, ease: [0.4, 0, 0.2, 1] } }),
-    /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("span", { className: "relative", children: label }),
-    !!count3 && /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("span", { className: "num relative min-w-5 rounded-full px-1.5 text-center text-[11px] font-semibold leading-[18px] ".concat(tone === "bad" ? "bg-error-soft text-error-ink" : "bg-track text-ink-2"), children: count3 })
-  ] }) });
+  return /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)(NavLink, { to, prefetch: "intent", children: [
+    label,
+    !!count3 && /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("span", { className: "num min-w-5 rounded-full px-1.5 text-center text-[11px] font-semibold leading-[18px] ".concat(tone === "bad" ? "bg-error-soft text-error-ink" : "bg-track text-ink-2"), children: count3 })
+  ] });
 }
 function AdminLayout({ loaderData }) {
   let { me, counts } = loaderData, navigation = useNavigation(), flat = NAV.flatMap((g) => g.items);
-  return /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)("div", { className: "flex min-h-dvh flex-col", children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)("div", { className: "flex h-full flex-col", children: [
     /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(NavigationProgress, { active: navigation.state === "loading" }),
-    /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)("header", { "data-window-drag": !0, className: "sticky top-0 z-40 flex min-h-[56px] items-center justify-between gap-4 border-b border-line glass-bar py-2 px-5 lg:pl-[max(1.25rem,var(--dsh-frame-leading-clearance,0px))]", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)("header", { "data-window-drag": !0, "data-vora-band": !0, className: "justify-between gap-4 px-5 lg:pl-[max(1.25rem,var(--dsh-frame-leading-clearance,0px))]", children: [
       /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)("div", { className: "flex min-w-0 items-center gap-3", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)(Link, { to: "/", "aria-label": "\u8FD4\u56DE\u8D44\u8BAF\u9996\u9875", className: "flex shrink-0 items-center gap-2 text-[14px] font-semibold tracking-tight text-ink", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(RingMark, { className: "size-5 text-accent" }),
-          /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)("span", { children: [
-            SITE.name,
-            " \u540E\u53F0"
-          ] })
+        /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)("h1", { "data-vora-band-title": !0, children: [
+          SITE.name,
+          " \u540E\u53F0"
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("nav", { className: "no-scrollbar flex items-center gap-1 overflow-x-auto", children: flat.map((i) => /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(NavItem, { to: i.to, label: i.label, count: i.count ? counts[i.count] : void 0, tone: i.tone }, i.to)) })
+        /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("nav", { "data-vora-band-tabs": !0, className: "no-scrollbar min-w-0 overflow-x-auto", "aria-label": "\u540E\u53F0\u5BFC\u822A", children: flat.map((i) => /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(NavItem, { to: i.to, label: i.label, count: i.count ? counts[i.count] : void 0, tone: i.tone }, i.to)) })
       ] }),
       /* @__PURE__ */ (0, import_jsx_runtime76.jsxs)("div", { className: "flex shrink-0 items-center gap-2 text-[12px] text-ink-3", children: [
         /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(Link, { to: "/", className: buttonClass("secondary", "sm"), children: "\u8FD4\u56DE\u8D44\u8BAF" }),
         me.dev && /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("span", { className: "rounded-action bg-warn-soft px-2 text-[11px] font-medium text-warn-ink", children: "\u5F00\u53D1" })
       ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("main", { className: "min-w-0 flex-1", children: /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(Outlet, {}) }),
+    /* @__PURE__ */ (0, import_jsx_runtime76.jsx)("main", { "data-vora-stage-panel": !0, className: "news-scroll min-h-0 min-w-0 flex-1", children: /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(Outlet, {}) }),
     /* @__PURE__ */ (0, import_jsx_runtime76.jsx)(Toaster, {})
   ] });
 }
@@ -21759,7 +21746,7 @@ var KIND_LABEL3 = { rss: "RSS", web_list: "\u7F51\u9875\u5217\u8868", json_list:
 var TIER_LABEL = { T1: "T1", T1_5: "T1.5", T2: "T2", EXCLUDE_MP: "\u6392\u9664\u516C\u4F17\u53F7" };
 
 // packages/dsh-news/client/features/admin/ui.tsx
-var import_react63 = require("react");
+var import_react62 = require("react");
 var import_jsx_runtime77 = require("react/jsx-runtime");
 function AdminPage({ title, subtitle, actions, children }) {
   return /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)("div", { className: "mx-auto w-full max-w-[1320px] px-4 pb-24 pt-6 sm:px-6 lg:px-8 lg:pt-8", children: [
@@ -21841,16 +21828,16 @@ function ButtonLink({ to, children, tone = "secondary", size: size4 = "md" }) {
 }
 var FIELD = "w-full border border-line-strong bg-field text-[13px] text-ink outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-ink-4 focus-visible:border-ink-3 focus-visible:outline-none aria-invalid:border-error disabled:opacity-40", INPUT = "".concat(FIELD, " h-9 rounded-action px-3.5"), TEXTAREA = "".concat(FIELD, " min-h-[84px] resize-y rounded-control px-3.5 py-2 leading-relaxed");
 function Field({ label, hint, children }) {
-  let id3 = (0, import_react63.useId)();
+  let id3 = (0, import_react62.useId)();
   return /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)("label", { htmlFor: id3, className: "block", children: [
     /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("span", { className: "mb-1 block text-[12.5px] font-medium text-ink-2", children: label }),
-    /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("span", { className: "[&>*]:w-full", children: (0, import_react63.isValidElement)(children) ? (0, import_react63.cloneElement)(children, { id: id3 }) : children }),
+    /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("span", { className: "[&>*]:w-full", children: (0, import_react62.isValidElement)(children) ? (0, import_react62.cloneElement)(children, { id: id3 }) : children }),
     hint && /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("span", { className: "mt-1 block text-[12px] text-ink-4", children: hint })
   ] });
 }
-var Input = (0, import_react63.forwardRef)(function(props, ref) {
+var Input = (0, import_react62.forwardRef)(function(props, ref) {
   return /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("input", { ref, ...props, className: "".concat(INPUT, " ").concat(props.className ?? "") });
-}), Textarea = (0, import_react63.forwardRef)(function(props, ref) {
+}), Textarea = (0, import_react62.forwardRef)(function(props, ref) {
   return /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("textarea", { ref, ...props, className: "".concat(TEXTAREA, " ").concat(props.className ?? "") });
 });
 function FilterChips({ param, options: options2 }) {
@@ -21891,7 +21878,7 @@ function Pager({ page, hasMore }) {
   ] });
 }
 function Json({ value, collapsed = !0, label = "\u539F\u59CB\u6570\u636E" }) {
-  let [open, setOpen] = (0, import_react63.useState)(!collapsed);
+  let [open, setOpen] = (0, import_react62.useState)(!collapsed);
   return /* @__PURE__ */ (0, import_jsx_runtime77.jsxs)("details", { open, onToggle: (event) => setOpen(event.currentTarget.open), className: "group rounded-card bg-bg-sunk ring-1 ring-line", children: [
     /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("summary", { className: "cursor-pointer select-none px-3 py-1.5 text-[12px] text-ink-3 hover:text-ink-2", children: label }),
     open && /* @__PURE__ */ (0, import_jsx_runtime77.jsx)("pre", { className: "max-h-[420px] overflow-auto px-3 pb-3 font-mono text-[11.5px] leading-relaxed text-ink-2", children: JSON.stringify(value, null, 2) })
@@ -21909,8 +21896,8 @@ function ReasonDialog({
   onSubmit,
   busy
 }) {
-  let portal = useNewsPortal(), [reason, setReason] = (0, import_react63.useState)(""), ref = (0, import_react63.useRef)(null), opener = (0, import_react63.useRef)(null);
-  (0, import_react63.useLayoutEffect)(() => {
+  let portal = useNewsPortal(), [reason, setReason] = (0, import_react62.useState)(""), ref = (0, import_react62.useRef)(null), opener = (0, import_react62.useRef)(null);
+  (0, import_react62.useLayoutEffect)(() => {
     if (!open) return;
     let active = document.activeElement;
     opener.current = active instanceof HTMLElement ? { element: active, ring: active.matches(":focus-visible") } : null;
@@ -22088,14 +22075,14 @@ __export(source_exports, {
 });
 
 // packages/dsh-news/client/features/admin/ProbeResult.tsx
-var import_react64 = require("react");
+var import_react63 = require("react");
 var import_jsx_runtime79 = require("react/jsx-runtime");
 function ProbeResult({
   taskId,
   onClose
 }) {
-  let [job, setJob] = (0, import_react64.useState)(null), [error, setError] = (0, import_react64.useState)("");
-  (0, import_react64.useEffect)(() => {
+  let [job, setJob] = (0, import_react63.useState)(null), [error, setError] = (0, import_react63.useState)("");
+  (0, import_react63.useEffect)(() => {
     if (setJob(null), setError(""), !taskId) return;
     let controller = new AbortController(), timer, poll = async () => {
       try {
@@ -22137,12 +22124,12 @@ function ProbeResult({
 }
 
 // packages/dsh-news/client/routes/admin/source.tsx
-var import_react66 = require("react");
+var import_react65 = require("react");
 
 // packages/dsh-news/client/features/admin/action.ts
-var import_react65 = require("react");
+var import_react64 = require("react");
 function useAdminAction() {
-  let revalidator = useRevalidator(), [pending, setPending] = (0, import_react65.useState)(null);
+  let revalidator = useRevalidator(), [pending, setPending] = (0, import_react64.useState)(null);
   return { run: async (method, path, body = {}, opts = {}) => {
     setPending(opts.label ?? path);
     try {
@@ -22202,7 +22189,7 @@ function draftOf(s) {
   };
 }
 function SourceDetail({ loaderData }) {
-  let { source: s, runs, items: items2, stats, history } = loaderData, { run, pending } = useAdminAction(), [draft, setDraft] = (0, import_react66.useState)(() => draftOf(s)), [draftFor, setDraftFor] = (0, import_react66.useState)(s.revision), [preview, setPreview] = (0, import_react66.useState)(null), [dialog, setDialog] = (0, import_react66.useState)(null), [configError, setConfigError] = (0, import_react66.useState)(null);
+  let { source: s, runs, items: items2, stats, history } = loaderData, { run, pending } = useAdminAction(), [draft, setDraft] = (0, import_react65.useState)(() => draftOf(s)), [draftFor, setDraftFor] = (0, import_react65.useState)(s.revision), [preview, setPreview] = (0, import_react65.useState)(null), [dialog, setDialog] = (0, import_react65.useState)(null), [configError, setConfigError] = (0, import_react65.useState)(null);
   draftFor !== s.revision && (setDraft(draftOf(s)), setDraftFor(s.revision));
   let base = "/api/admin/sources/".concat(encodeURIComponent(s.id)), patch = () => {
     let config;
@@ -22293,7 +22280,7 @@ function SourceDetail({ loaderData }) {
                   ["site_fulltext", "\u7AD9\u5185\u53EF\u5C55\u793A\u5168\u6587"],
                   ["syndicate_fulltext", "\u5BF9\u5916\u63A5\u53E3\u53EF\u5E26\u5168\u6587"]
                 ].map(([k, label]) => /* @__PURE__ */ (0, import_jsx_runtime80.jsxs)("label", { className: "inline-flex items-center gap-2.5", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime80.jsx)(Toggle2, { checked: draft[k], onCheckedChange: (checked) => setDraft({ ...draft, [k]: checked }) }),
+                  /* @__PURE__ */ (0, import_jsx_runtime80.jsx)(Toggle, { checked: draft[k], onCheckedChange: (checked) => setDraft({ ...draft, [k]: checked }) }),
                   label
                 ] }, k)) })
               ] }),
@@ -22435,7 +22422,7 @@ var source_new_exports = {};
 __export(source_new_exports, {
   default: () => NewSource
 });
-var import_react67 = require("react");
+var import_react66 = require("react");
 var import_jsx_runtime81 = require("react/jsx-runtime"), TEMPLATES = {
   rss: { feedUrl: "https://example.com/feed.xml" },
   web_list: { url: "https://example.com/blog", baseUrl: "https://example.com", itemSelector: "article", linkSelector: "a", titleSelector: "h2", allowUrlPrefixes: ["https://example.com/blog/"] },
@@ -22445,7 +22432,7 @@ var import_jsx_runtime81 = require("react/jsx-runtime"), TEMPLATES = {
   external: {}
 };
 function NewSource() {
-  let navigate = useNavigate(), { run, pending } = useAdminAction(), [form, setForm] = (0, import_react67.useState)({ id: "", name: "", kind: "rss", tier: "T2", participation_mode: "editorial", interval_minutes: 30, first_party: !1, site_fulltext: !0, syndicate_fulltext: !1, tags: "" }), [config, setConfig] = (0, import_react67.useState)(JSON.stringify(TEMPLATES.rss, null, 2)), [error, setError] = (0, import_react67.useState)(null), [preview, setPreview] = (0, import_react67.useState)(null), [duplicate, setDuplicate] = (0, import_react67.useState)(null), parsed = () => {
+  let navigate = useNavigate(), { run, pending } = useAdminAction(), [form, setForm] = (0, import_react66.useState)({ id: "", name: "", kind: "rss", tier: "T2", participation_mode: "editorial", interval_minutes: 30, first_party: !1, site_fulltext: !0, syndicate_fulltext: !1, tags: "" }), [config, setConfig] = (0, import_react66.useState)(JSON.stringify(TEMPLATES.rss, null, 2)), [error, setError] = (0, import_react66.useState)(null), [preview, setPreview] = (0, import_react66.useState)(null), [duplicate, setDuplicate] = (0, import_react66.useState)(null), parsed = () => {
     try {
       return setError(null), JSON.parse(config);
     } catch (e) {
@@ -22476,7 +22463,7 @@ function NewSource() {
           ["site_fulltext", "\u7AD9\u5185\u53EF\u5C55\u793A\u5168\u6587"],
           ["syndicate_fulltext", "\u5BF9\u5916\u63A5\u53E3\u53EF\u5E26\u5168\u6587"]
         ].map(([k, label]) => /* @__PURE__ */ (0, import_jsx_runtime81.jsxs)("label", { className: "inline-flex items-center gap-2.5", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(Toggle2, { checked: form[k], onCheckedChange: (checked) => setForm({ ...form, [k]: checked }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime81.jsx)(Toggle, { checked: form[k], onCheckedChange: (checked) => setForm({ ...form, [k]: checked }) }),
           label
         ] }, k)) })
       ] }),
@@ -22629,10 +22616,10 @@ function Audit({ loaderData }) {
 }
 
 // packages/dsh-news/client/routes/admin/dsh.tsx
-var import_react68 = require("react");
+var import_react67 = require("react");
 var import_jsx_runtime84 = require("react/jsx-runtime");
 function useCommand() {
-  let [busy, setBusy] = (0, import_react68.useState)(!1), refresh = useRevalidator();
+  let [busy, setBusy] = (0, import_react67.useState)(!1), refresh = useRevalidator();
   return {
     busy,
     run: async (method, payload) => {
@@ -22655,7 +22642,7 @@ async function modelLoader() {
   };
 }
 function Models() {
-  let { settings, models } = useLoaderData(), [saved, setSaved] = (0, import_react68.useState)(settings), [patch, setPatch] = (0, import_react68.useState)({}), { run, busy } = useCommand(), values = { ...saved.values, ...patch }, change = (key, value) => setPatch((p) => ({ ...p, [key]: value }));
+  let { settings, models } = useLoaderData(), [saved, setSaved] = (0, import_react67.useState)(settings), [patch, setPatch] = (0, import_react67.useState)({}), { run, busy } = useCommand(), values = { ...saved.values, ...patch }, change = (key, value) => setPatch((p) => ({ ...p, [key]: value }));
   return /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(
     AdminPage,
     {
@@ -22687,7 +22674,7 @@ function Models() {
             label: m2.name ?? m2.id
           })) : f.options;
           return /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(Field, { label: f.label, hint: f.description, children: /* @__PURE__ */ (0, import_jsx_runtime84.jsx)("span", { className: "block", children: f.type === "boolean" ? /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(
-            Toggle2,
+            Toggle,
             {
               "aria-label": f.label,
               checked: !!values[f.key],
@@ -22739,8 +22726,8 @@ async function promptLoader() {
   };
 }
 function Prompts() {
-  let { pipeline, preview } = useLoaderData(), [key, setKey] = (0, import_react68.useState)(pipeline.rules[0]?.key ?? ""), row = pipeline.rules.find((r) => r.key === key), [text, setText] = (0, import_react68.useState)(row?.text ?? ""), [purpose, setPurpose] = (0, import_react68.useState)(""), [sent, setSent] = (0, import_react68.useState)(preview.sent), { run, busy } = useCommand();
-  return (0, import_react68.useEffect)(() => setText(row?.text ?? ""), [key, pipeline.revision]), /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)(
+  let { pipeline, preview } = useLoaderData(), [key, setKey] = (0, import_react67.useState)(pipeline.rules[0]?.key ?? ""), row = pipeline.rules.find((r) => r.key === key), [text, setText] = (0, import_react67.useState)(row?.text ?? ""), [purpose, setPurpose] = (0, import_react67.useState)(""), [sent, setSent] = (0, import_react67.useState)(preview.sent), { run, busy } = useCommand();
+  return (0, import_react67.useEffect)(() => setText(row?.text ?? ""), [key, pipeline.revision]), /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)(
     AdminPage,
     {
       title: "\u6D41\u7A0B\u4E0E\u63D0\u793A\u8BCD",
@@ -22845,8 +22832,8 @@ async function runsLoader() {
   return rpc("runs/list");
 }
 function Runs() {
-  let data2 = useLoaderData(), refresh = useRevalidator(), { run, busy } = useCommand(), [receipt, setReceipt] = (0, import_react68.useState)(null);
-  return (0, import_react68.useEffect)(() => {
+  let data2 = useLoaderData(), refresh = useRevalidator(), { run, busy } = useCommand(), [receipt, setReceipt] = (0, import_react67.useState)(null);
+  return (0, import_react67.useEffect)(() => {
     let id3 = setInterval(() => {
       document.visibilityState === "visible" && refresh.revalidate();
     }, 2e4);
@@ -22950,7 +22937,7 @@ async function detailLoader({ params }) {
   return rpc("content/diagnose", { id: params.id });
 }
 function Diagnose() {
-  let a = useLoaderData(), { run, busy } = useCommand(), [fact, setFact] = (0, import_react68.useState)(""), [confirm, setConfirm] = (0, import_react68.useState)(null);
+  let a = useLoaderData(), { run, busy } = useCommand(), [fact, setFact] = (0, import_react67.useState)(""), [confirm, setConfirm] = (0, import_react67.useState)(null);
   return /* @__PURE__ */ (0, import_jsx_runtime84.jsxs)(
     AdminPage,
     {
@@ -23041,7 +23028,7 @@ async function evaluationLoader() {
   return rpc("evaluations/list");
 }
 function Evaluations() {
-  let rows = useLoaderData(), [name, setName] = (0, import_react68.useState)(""), [samples, setSamples] = (0, import_react68.useState)("[]"), { run, busy } = useCommand();
+  let rows = useLoaderData(), [name, setName] = (0, import_react67.useState)(""), [samples, setSamples] = (0, import_react67.useState)("[]"), { run, busy } = useCommand();
   return /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(
     AdminPage,
     {
@@ -23111,7 +23098,7 @@ async function importLoader() {
   return (await rpc("sources/list")).filter((s) => s.kind === "external");
 }
 function ImportContent() {
-  let sources = useLoaderData(), [sourceId, setSource] = (0, import_react68.useState)(sources[0]?.id ?? ""), [items2, setItems] = (0, import_react68.useState)("[]"), [result, setResult] = (0, import_react68.useState)(null), { run, busy } = useCommand();
+  let sources = useLoaderData(), [sourceId, setSource] = (0, import_react67.useState)(sources[0]?.id ?? ""), [items2, setItems] = (0, import_react67.useState)("[]"), [result, setResult] = (0, import_react67.useState)(null), { run, busy } = useCommand();
   return /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(
     AdminPage,
     {
@@ -23173,7 +23160,7 @@ function ImportContent() {
   );
 }
 function GenerateReport() {
-  let [kind, setKind] = (0, import_react68.useState)("daily"), [key, setKey] = (0, import_react68.useState)(""), [result, setResult] = (0, import_react68.useState)(null), { run, busy } = useCommand();
+  let [kind, setKind] = (0, import_react67.useState)("daily"), [key, setKey] = (0, import_react67.useState)(""), [result, setResult] = (0, import_react67.useState)(null), { run, busy } = useCommand();
   return /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(
     AdminPage,
     {
@@ -23232,7 +23219,7 @@ function GenerateReport() {
 }
 
 // packages/dsh-news/client/app.css
-var app_default = '@property --tw-translate-x {\n  syntax: "*";\n  inherits: false;\n  initial-value: 0;\n}\n@property --tw-translate-y {\n  syntax: "*";\n  inherits: false;\n  initial-value: 0;\n}\n@property --tw-translate-z {\n  syntax: "*";\n  inherits: false;\n  initial-value: 0;\n}\n@property --tw-scale-x {\n  syntax: "*";\n  inherits: false;\n  initial-value: 1;\n}\n@property --tw-scale-y {\n  syntax: "*";\n  inherits: false;\n  initial-value: 1;\n}\n@property --tw-scale-z {\n  syntax: "*";\n  inherits: false;\n  initial-value: 1;\n}\n@property --tw-rotate-x {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-rotate-y {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-rotate-z {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-skew-x {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-skew-y {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-pan-x {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-pan-y {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-pinch-zoom {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-space-y-reverse {\n  syntax: "*";\n  inherits: false;\n  initial-value: 0;\n}\n@property --tw-divide-y-reverse {\n  syntax: "*";\n  inherits: false;\n  initial-value: 0;\n}\n@property --tw-border-style {\n  syntax: "*";\n  inherits: false;\n  initial-value: solid;\n}\n@property --tw-leading {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-font-weight {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-tracking {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-ordinal {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-slashed-zero {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-numeric-figure {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-numeric-spacing {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-numeric-fraction {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-shadow {\n  syntax: "*";\n  inherits: false;\n  initial-value: 0 0 #0000;\n}\n@property --tw-shadow-color {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-shadow-alpha {\n  syntax: "<percentage>";\n  inherits: false;\n  initial-value: 100%;\n}\n@property --tw-inset-shadow {\n  syntax: "*";\n  inherits: false;\n  initial-value: 0 0 #0000;\n}\n@property --tw-inset-shadow-color {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-inset-shadow-alpha {\n  syntax: "<percentage>";\n  inherits: false;\n  initial-value: 100%;\n}\n@property --tw-ring-color {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-ring-shadow {\n  syntax: "*";\n  inherits: false;\n  initial-value: 0 0 #0000;\n}\n@property --tw-inset-ring-color {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-inset-ring-shadow {\n  syntax: "*";\n  inherits: false;\n  initial-value: 0 0 #0000;\n}\n@property --tw-ring-inset {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-ring-offset-width {\n  syntax: "<length>";\n  inherits: false;\n  initial-value: 0px;\n}\n@property --tw-ring-offset-color {\n  syntax: "*";\n  inherits: false;\n  initial-value: #fff;\n}\n@property --tw-ring-offset-shadow {\n  syntax: "*";\n  inherits: false;\n  initial-value: 0 0 #0000;\n}\n@property --tw-outline-style {\n  syntax: "*";\n  inherits: false;\n  initial-value: solid;\n}\n@property --tw-blur {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-brightness {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-contrast {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-grayscale {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-hue-rotate {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-invert {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-opacity {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-saturate {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-sepia {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-drop-shadow {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-drop-shadow-color {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-drop-shadow-alpha {\n  syntax: "<percentage>";\n  inherits: false;\n  initial-value: 100%;\n}\n@property --tw-drop-shadow-size {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-backdrop-blur {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-backdrop-brightness {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-backdrop-contrast {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-backdrop-grayscale {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-backdrop-hue-rotate {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-backdrop-invert {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-backdrop-opacity {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-backdrop-saturate {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-backdrop-sepia {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-duration {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-ease {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-content {\n  syntax: "*";\n  initial-value: "";\n  inherits: false;\n}\n.dsh-news-root{container:news / size;isolation:isolate;position:relative;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;transform:translateZ(0)}.dsh-news-root .news-frame{container:news / size;box-sizing:border-box;height:100%}.dsh-news-root .news-scroll{height:100%;overflow:auto;overscroll-behavior:contain}\n@scope (.dsh-news-root){\n/*! tailwindcss v4.3.3 | MIT License | https://tailwindcss.com */\n@layer properties;\n@layer theme, base, components, utilities;\n@layer theme {\n  :scope, :scope {\n    --font-sans: var(--dsw-font-family, -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif);\n    --font-mono: ui-monospace, "SF Mono", Menlo, monospace;\n    --spacing: 0.25rem;\n    --container-xs: 20rem;\n    --container-sm: 24rem;\n    --container-md: 28rem;\n    --container-lg: 32rem;\n    --container-xl: 36rem;\n    --container-2xl: 42rem;\n    --text-xl: 1.25rem;\n    --text-xl--line-height: calc(1.75 / 1.25);\n    --font-weight-normal: 400;\n    --font-weight-medium: 500;\n    --font-weight-semibold: 600;\n    --font-weight-black: 900;\n    --tracking-tight: -0.025em;\n    --leading-snug: 1.375;\n    --leading-relaxed: 1.625;\n    --ease-out: cubic-bezier(0, 0, 0.2, 1);\n    --animate-spin: spin 1s linear infinite;\n    --blur-sm: 8px;\n    --default-transition-duration: 150ms;\n    --default-transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);\n    --default-font-family: var(--font-sans);\n    --default-mono-font-family: var(--font-mono);\n    --color-white: #fff;\n    --color-black: #000;\n    --color-bg-sunk: var(--inset);\n    --color-surface: var(--surface);\n    --color-surface-2: var(--inset);\n    --color-raised: var(--raised);\n    --color-field: var(--field);\n    --color-ink: var(--ink);\n    --color-ink-2: var(--ink-2);\n    --color-ink-3: var(--ink-3);\n    --color-ink-4: var(--ink-4);\n    --color-line: var(--line);\n    --color-line-strong: var(--line-strong);\n    --color-line-soft: var(--line);\n    --color-hover: var(--hover);\n    --color-press: var(--press);\n    --color-accent: var(--accent);\n    --color-selected: var(--selected);\n    --color-link: var(--link);\n    --color-primary: var(--primary);\n    --color-primary-hover: var(--primary-hover);\n    --color-primary-pressed: var(--primary-pressed);\n    --color-on-primary: var(--on-primary);\n    --color-track: var(--track);\n    --color-error: var(--error);\n    --color-error-ink: var(--error-ink);\n    --color-error-soft: var(--error-soft);\n    --color-warn: var(--warn);\n    --color-warn-ink: var(--warn-ink);\n    --color-warn-soft: var(--warn-soft);\n    --color-ok: var(--ok);\n    --color-ok-ink: var(--ok-ink);\n    --color-ok-soft: var(--ok-soft);\n    --radius-mark: 4px;\n    --radius-control: 8px;\n    --radius-tile: 8px;\n    --radius-card: 12px;\n    --radius-panel: 12px;\n    --radius-sheet: 12px;\n    --radius-action: var(--sdsh-radius-action, var(--radius-control));\n    --ease-out-quart: cubic-bezier(0.16, 1, 0.3, 1);\n  }\n}\n@layer base {\n  *, ::after, ::before, ::backdrop, ::file-selector-button {\n    box-sizing: border-box;\n    margin: 0;\n    padding: 0;\n    border: 0 solid;\n  }\n  :scope, :scope {\n    line-height: 1.5;\n    -webkit-text-size-adjust: 100%;\n    tab-size: 4;\n    font-family: var(--default-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji");\n    font-feature-settings: var(--default-font-feature-settings, normal);\n    font-variation-settings: var(--default-font-variation-settings, normal);\n    -webkit-tap-highlight-color: transparent;\n  }\n  hr {\n    height: 0;\n    color: inherit;\n    border-top-width: 1px;\n  }\n  abbr:where([title]) {\n    -webkit-text-decoration: underline dotted;\n    text-decoration: underline dotted;\n  }\n  h1, h2, h3, h4, h5, h6 {\n    font-size: inherit;\n    font-weight: inherit;\n  }\n  a {\n    color: inherit;\n    -webkit-text-decoration: inherit;\n    text-decoration: inherit;\n  }\n  b, strong {\n    font-weight: bolder;\n  }\n  code, kbd, samp, pre {\n    font-family: var(--default-mono-font-family, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace);\n    font-feature-settings: var(--default-mono-font-feature-settings, normal);\n    font-variation-settings: var(--default-mono-font-variation-settings, normal);\n    font-size: 1em;\n  }\n  small {\n    font-size: 80%;\n  }\n  sub, sup {\n    font-size: 75%;\n    line-height: 0;\n    position: relative;\n    vertical-align: baseline;\n  }\n  sub {\n    bottom: -0.25em;\n  }\n  sup {\n    top: -0.5em;\n  }\n  table {\n    text-indent: 0;\n    border-color: inherit;\n    border-collapse: collapse;\n  }\n  :-moz-focusring:where(:not(iframe)) {\n    outline: auto;\n  }\n  progress {\n    vertical-align: baseline;\n  }\n  summary {\n    display: list-item;\n  }\n  ol, ul, menu {\n    list-style: none;\n  }\n  img, svg, video, canvas, audio, iframe, embed, object {\n    display: block;\n    vertical-align: middle;\n  }\n  img, video {\n    max-width: 100%;\n    height: auto;\n  }\n  button, input, select, optgroup, textarea, ::file-selector-button {\n    font: inherit;\n    font-feature-settings: inherit;\n    font-variation-settings: inherit;\n    letter-spacing: inherit;\n    color: inherit;\n    border-radius: 0;\n    background-color: transparent;\n    opacity: 1;\n  }\n  :where(select:is([multiple], [size])) optgroup {\n    font-weight: bolder;\n  }\n  :where(select:is([multiple], [size])) optgroup option {\n    padding-inline-start: 20px;\n  }\n  ::file-selector-button {\n    margin-inline-end: 4px;\n  }\n  ::placeholder {\n    opacity: 1;\n  }\n  @supports (not (-webkit-appearance: -apple-pay-button))  or (contain-intrinsic-size: 1px) {\n    ::placeholder {\n      color: currentcolor;\n      @supports (color: color-mix(in lab, red, red)) {\n        color: color-mix(in oklab, currentcolor 50%, transparent);\n      }\n    }\n  }\n  textarea {\n    resize: vertical;\n  }\n  ::-webkit-search-decoration {\n    -webkit-appearance: none;\n  }\n  ::-webkit-date-and-time-value {\n    min-height: 1lh;\n    text-align: inherit;\n  }\n  ::-webkit-datetime-edit {\n    display: inline-flex;\n  }\n  ::-webkit-datetime-edit-fields-wrapper {\n    padding: 0;\n  }\n  ::-webkit-datetime-edit, ::-webkit-datetime-edit-year-field, ::-webkit-datetime-edit-month-field, ::-webkit-datetime-edit-day-field, ::-webkit-datetime-edit-hour-field, ::-webkit-datetime-edit-minute-field, ::-webkit-datetime-edit-second-field, ::-webkit-datetime-edit-millisecond-field, ::-webkit-datetime-edit-meridiem-field {\n    padding-block: 0;\n  }\n  ::-webkit-calendar-picker-indicator {\n    line-height: 1;\n  }\n  :-moz-ui-invalid {\n    box-shadow: none;\n  }\n  button, input:where([type="button"], [type="reset"], [type="submit"]), ::file-selector-button {\n    appearance: button;\n  }\n  ::-webkit-inner-spin-button, ::-webkit-outer-spin-button {\n    height: auto;\n  }\n  [hidden]:where(:not([hidden="until-found"])) {\n    display: none !important;\n  }\n}\n@layer utilities {\n  .\\@container {\n    container-type: inline-size;\n  }\n  .pointer-events-auto {\n    pointer-events: auto;\n  }\n  .pointer-events-none {\n    pointer-events: none;\n  }\n  .visible {\n    visibility: visible;\n  }\n  .sr-only {\n    position: absolute;\n    width: 1px;\n    height: 1px;\n    padding: 0;\n    margin: -1px;\n    overflow: hidden;\n    clip-path: inset(50%);\n    white-space: nowrap;\n    border-width: 0;\n  }\n  .absolute {\n    position: absolute;\n  }\n  .fixed {\n    position: fixed;\n  }\n  .relative {\n    position: relative;\n  }\n  .sticky {\n    position: sticky;\n  }\n  .inset-0 {\n    inset: 0px;\n  }\n  .inset-x-0 {\n    inset-inline: 0px;\n  }\n  .top-0 {\n    top: 0px;\n  }\n  .top-1 {\n    top: var(--spacing);\n  }\n  .top-1\\/2 {\n    top: calc(1 / 2 * 100%);\n  }\n  .top-2 {\n    top: calc(var(--spacing) * 2);\n  }\n  .top-4 {\n    top: calc(var(--spacing) * 4);\n  }\n  .top-6 {\n    top: calc(var(--spacing) * 6);\n  }\n  .top-\\[7px\\] {\n    top: 7px;\n  }\n  .top-\\[25\\.5px\\] {\n    top: 25.5px;\n  }\n  .top-\\[36\\.5px\\] {\n    top: 36.5px;\n  }\n  .right-2\\.5 {\n    right: calc(var(--spacing) * 2.5);\n  }\n  .right-3 {\n    right: calc(var(--spacing) * 3);\n  }\n  .right-4 {\n    right: calc(var(--spacing) * 4);\n  }\n  .right-\\[calc\\(50\\%-17px\\)\\] {\n    right: calc(50% - 17px);\n  }\n  .-bottom-\\[21\\.5px\\] {\n    bottom: calc(21.5px * -1);\n  }\n  .bottom-0 {\n    bottom: 0px;\n  }\n  .bottom-4 {\n    bottom: calc(var(--spacing) * 4);\n  }\n  .bottom-\\[calc\\(70px\\+env\\(safe-area-inset-bottom\\)\\)\\] {\n    bottom: calc(70px + env(safe-area-inset-bottom));\n  }\n  .bottom-\\[calc\\(80px\\+env\\(safe-area-inset-bottom\\)\\)\\] {\n    bottom: calc(80px + env(safe-area-inset-bottom));\n  }\n  .-left-5 {\n    left: calc(var(--spacing) * -5);\n  }\n  .-left-\\[13\\.5px\\] {\n    left: calc(13.5px * -1);\n  }\n  .left-0 {\n    left: 0px;\n  }\n  .left-1\\/2 {\n    left: calc(1 / 2 * 100%);\n  }\n  .left-3 {\n    left: calc(var(--spacing) * 3);\n  }\n  .left-3\\.5 {\n    left: calc(var(--spacing) * 3.5);\n  }\n  .left-4 {\n    left: calc(var(--spacing) * 4);\n  }\n  .left-\\[7\\.5px\\] {\n    left: 7.5px;\n  }\n  .left-\\[10\\.5px\\] {\n    left: 10.5px;\n  }\n  .z-10 {\n    z-index: 10;\n  }\n  .z-20 {\n    z-index: 20;\n  }\n  .z-30 {\n    z-index: 30;\n  }\n  .z-40 {\n    z-index: 40;\n  }\n  .z-50 {\n    z-index: 50;\n  }\n  .z-\\[60\\] {\n    z-index: 60;\n  }\n  .z-\\[75\\] {\n    z-index: 75;\n  }\n  .z-\\[76\\] {\n    z-index: 76;\n  }\n  .z-\\[80\\] {\n    z-index: 80;\n  }\n  .z-\\[81\\] {\n    z-index: 81;\n  }\n  .z-\\[100\\] {\n    z-index: 100;\n  }\n  .order-1 {\n    order: 1;\n  }\n  .order-2 {\n    order: 2;\n  }\n  .order-3 {\n    order: 3;\n  }\n  .order-4 {\n    order: 4;\n  }\n  .order-5 {\n    order: 5;\n  }\n  .order-6 {\n    order: 6;\n  }\n  .order-first {\n    order: -9999;\n  }\n  .container {\n    width: 100%;\n    @container news (width >= 641px) {\n      max-width: 641px;\n    }\n    @container news (width >= 768px) {\n      max-width: 768px;\n    }\n    @container news (width >= 961px) {\n      max-width: 961px;\n    }\n    @container news (width >= 1280px) {\n      max-width: 1280px;\n    }\n    @container news (width >= 1536px) {\n      max-width: 1536px;\n    }\n  }\n  .-m-1 {\n    margin: calc(var(--spacing) * -1);\n  }\n  .-mx-2 {\n    margin-inline: calc(var(--spacing) * -2);\n  }\n  .-mx-4 {\n    margin-inline: calc(var(--spacing) * -4);\n  }\n  .-mx-5 {\n    margin-inline: calc(var(--spacing) * -5);\n  }\n  .mx-1 {\n    margin-inline: var(--spacing);\n  }\n  .mx-1\\.5 {\n    margin-inline: calc(var(--spacing) * 1.5);\n  }\n  .mx-auto {\n    margin-inline: auto;\n  }\n  .-my-1 {\n    margin-block: calc(var(--spacing) * -1);\n  }\n  .my-4 {\n    margin-block: calc(var(--spacing) * 4);\n  }\n  .-mt-1 {\n    margin-top: calc(var(--spacing) * -1);\n  }\n  .mt-0\\.5 {\n    margin-top: calc(var(--spacing) * 0.5);\n  }\n  .mt-1 {\n    margin-top: var(--spacing);\n  }\n  .mt-1\\.5 {\n    margin-top: calc(var(--spacing) * 1.5);\n  }\n  .mt-2 {\n    margin-top: calc(var(--spacing) * 2);\n  }\n  .mt-2\\.5 {\n    margin-top: calc(var(--spacing) * 2.5);\n  }\n  .mt-3 {\n    margin-top: calc(var(--spacing) * 3);\n  }\n  .mt-3\\.5 {\n    margin-top: calc(var(--spacing) * 3.5);\n  }\n  .mt-4 {\n    margin-top: calc(var(--spacing) * 4);\n  }\n  .mt-5 {\n    margin-top: calc(var(--spacing) * 5);\n  }\n  .mt-6 {\n    margin-top: calc(var(--spacing) * 6);\n  }\n  .mt-7 {\n    margin-top: calc(var(--spacing) * 7);\n  }\n  .mt-8 {\n    margin-top: calc(var(--spacing) * 8);\n  }\n  .mt-9 {\n    margin-top: calc(var(--spacing) * 9);\n  }\n  .mt-10 {\n    margin-top: calc(var(--spacing) * 10);\n  }\n  .mt-16 {\n    margin-top: calc(var(--spacing) * 16);\n  }\n  .mt-\\[9px\\] {\n    margin-top: 9px;\n  }\n  .mt-auto {\n    margin-top: auto;\n  }\n  .-mr-2 {\n    margin-right: calc(var(--spacing) * -2);\n  }\n  .-mr-3 {\n    margin-right: calc(var(--spacing) * -3);\n  }\n  .mr-1 {\n    margin-right: var(--spacing);\n  }\n  .mr-2 {\n    margin-right: calc(var(--spacing) * 2);\n  }\n  .mr-\\[0\\.3em\\] {\n    margin-right: 0.3em;\n  }\n  .mb-1 {\n    margin-bottom: var(--spacing);\n  }\n  .mb-2 {\n    margin-bottom: calc(var(--spacing) * 2);\n  }\n  .mb-3 {\n    margin-bottom: calc(var(--spacing) * 3);\n  }\n  .mb-4 {\n    margin-bottom: calc(var(--spacing) * 4);\n  }\n  .mb-5 {\n    margin-bottom: calc(var(--spacing) * 5);\n  }\n  .mb-6 {\n    margin-bottom: calc(var(--spacing) * 6);\n  }\n  .-ml-1\\.5 {\n    margin-left: calc(var(--spacing) * -1.5);\n  }\n  .-ml-2 {\n    margin-left: calc(var(--spacing) * -2);\n  }\n  .-ml-px {\n    margin-left: -1px;\n  }\n  .ml-0\\.5 {\n    margin-left: calc(var(--spacing) * 0.5);\n  }\n  .ml-1 {\n    margin-left: var(--spacing);\n  }\n  .ml-2 {\n    margin-left: calc(var(--spacing) * 2);\n  }\n  .ml-auto {\n    margin-left: auto;\n  }\n  .ml-px {\n    margin-left: 1px;\n  }\n  .line-clamp-1 {\n    overflow: hidden;\n    display: -webkit-box;\n    -webkit-box-orient: vertical;\n    -webkit-line-clamp: 1;\n  }\n  .line-clamp-2 {\n    overflow: hidden;\n    display: -webkit-box;\n    -webkit-box-orient: vertical;\n    -webkit-line-clamp: 2;\n  }\n  .line-clamp-3 {\n    overflow: hidden;\n    display: -webkit-box;\n    -webkit-box-orient: vertical;\n    -webkit-line-clamp: 3;\n  }\n  .line-clamp-4 {\n    overflow: hidden;\n    display: -webkit-box;\n    -webkit-box-orient: vertical;\n    -webkit-line-clamp: 4;\n  }\n  .line-clamp-5 {\n    overflow: hidden;\n    display: -webkit-box;\n    -webkit-box-orient: vertical;\n    -webkit-line-clamp: 5;\n  }\n  .block {\n    display: block;\n  }\n  .contents {\n    display: contents;\n  }\n  .flex {\n    display: flex;\n  }\n  .grid {\n    display: grid;\n  }\n  .hidden {\n    display: none;\n  }\n  .inline {\n    display: inline;\n  }\n  .inline-block {\n    display: inline-block;\n  }\n  .inline-flex {\n    display: inline-flex;\n  }\n  .aspect-\\[2\\/1\\] {\n    aspect-ratio: 2/1;\n  }\n  .aspect-\\[16\\/9\\] {\n    aspect-ratio: 16/9;\n  }\n  .aspect-\\[16\\/10\\] {\n    aspect-ratio: 16/10;\n  }\n  .size-0 {\n    width: 0px;\n    height: 0px;\n  }\n  .size-1\\.5 {\n    width: calc(var(--spacing) * 1.5);\n    height: calc(var(--spacing) * 1.5);\n  }\n  .size-2 {\n    width: calc(var(--spacing) * 2);\n    height: calc(var(--spacing) * 2);\n  }\n  .size-3\\.5 {\n    width: calc(var(--spacing) * 3.5);\n    height: calc(var(--spacing) * 3.5);\n  }\n  .size-4 {\n    width: calc(var(--spacing) * 4);\n    height: calc(var(--spacing) * 4);\n  }\n  .size-5 {\n    width: calc(var(--spacing) * 5);\n    height: calc(var(--spacing) * 5);\n  }\n  .size-6 {\n    width: calc(var(--spacing) * 6);\n    height: calc(var(--spacing) * 6);\n  }\n  .size-7 {\n    width: calc(var(--spacing) * 7);\n    height: calc(var(--spacing) * 7);\n  }\n  .size-8 {\n    width: calc(var(--spacing) * 8);\n    height: calc(var(--spacing) * 8);\n  }\n  .size-9 {\n    width: calc(var(--spacing) * 9);\n    height: calc(var(--spacing) * 9);\n  }\n  .size-10 {\n    width: calc(var(--spacing) * 10);\n    height: calc(var(--spacing) * 10);\n  }\n  .size-11 {\n    width: calc(var(--spacing) * 11);\n    height: calc(var(--spacing) * 11);\n  }\n  .size-\\[0\\.42em\\] {\n    width: 0.42em;\n    height: 0.42em;\n  }\n  .size-\\[5px\\] {\n    width: 5px;\n    height: 5px;\n  }\n  .size-\\[7px\\] {\n    width: 7px;\n    height: 7px;\n  }\n  .size-full {\n    width: 100%;\n    height: 100%;\n  }\n  .h-2\\.5 {\n    height: calc(var(--spacing) * 2.5);\n  }\n  .h-3 {\n    height: calc(var(--spacing) * 3);\n  }\n  .h-4 {\n    height: calc(var(--spacing) * 4);\n  }\n  .h-5 {\n    height: calc(var(--spacing) * 5);\n  }\n  .h-6 {\n    height: calc(var(--spacing) * 6);\n  }\n  .h-7 {\n    height: calc(var(--spacing) * 7);\n  }\n  .h-8 {\n    height: calc(var(--spacing) * 8);\n  }\n  .h-9 {\n    height: calc(var(--spacing) * 9);\n  }\n  .h-10 {\n    height: calc(var(--spacing) * 10);\n  }\n  .h-11 {\n    height: calc(var(--spacing) * 11);\n  }\n  .h-12 {\n    height: calc(var(--spacing) * 12);\n  }\n  .h-14 {\n    height: calc(var(--spacing) * 14);\n  }\n  .h-\\[2px\\] {\n    height: 2px;\n  }\n  .h-\\[18px\\] {\n    height: 18px;\n  }\n  .h-\\[22px\\] {\n    height: 22px;\n  }\n  .h-\\[50px\\] {\n    height: 50px;\n  }\n  .h-\\[54px\\] {\n    height: 54px;\n  }\n  .h-\\[56px\\] {\n    height: 56px;\n  }\n  .h-\\[112px\\] {\n    height: 112px;\n  }\n  .h-auto {\n    height: auto;\n  }\n  .h-dvh {\n    height: 100cqh;\n  }\n  .h-full {\n    height: 100%;\n  }\n  .max-h-\\[240px\\] {\n    max-height: 240px;\n  }\n  .max-h-\\[360px\\] {\n    max-height: 360px;\n  }\n  .max-h-\\[420px\\] {\n    max-height: 420px;\n  }\n  .max-h-\\[calc\\(100\\%-32px\\)\\] {\n    max-height: calc(100% - 32px);\n  }\n  .max-h-\\[calc\\(100dvh-5rem\\)\\] {\n    max-height: calc(100cqh - 5rem);\n  }\n  .max-h-\\[var\\(--radix-select-content-available-height\\)\\] {\n    max-height: var(--radix-select-content-available-height);\n  }\n  .min-h-0 {\n    min-height: 0px;\n  }\n  .min-h-7 {\n    min-height: calc(var(--spacing) * 7);\n  }\n  .min-h-\\[18px\\] {\n    min-height: 18px;\n  }\n  .min-h-\\[34px\\] {\n    min-height: 34px;\n  }\n  .min-h-\\[56px\\] {\n    min-height: 56px;\n  }\n  .min-h-\\[84px\\] {\n    min-height: 84px;\n  }\n  .min-h-dvh {\n    min-height: 100cqh;\n  }\n  .\\!w-auto {\n    width: auto !important;\n  }\n  .w-5 {\n    width: calc(var(--spacing) * 5);\n  }\n  .w-6 {\n    width: calc(var(--spacing) * 6);\n  }\n  .w-7 {\n    width: calc(var(--spacing) * 7);\n  }\n  .w-8 {\n    width: calc(var(--spacing) * 8);\n  }\n  .w-9 {\n    width: calc(var(--spacing) * 9);\n  }\n  .w-\\[76px\\] {\n    width: 76px;\n  }\n  .w-\\[88px\\] {\n    width: 88px;\n  }\n  .w-\\[92px\\] {\n    width: 92px;\n  }\n  .w-\\[104px\\] {\n    width: 104px;\n  }\n  .w-\\[108px\\] {\n    width: 108px;\n  }\n  .w-\\[112px\\] {\n    width: 112px;\n  }\n  .w-\\[140px\\] {\n    width: 140px;\n  }\n  .w-\\[176px\\] {\n    width: 176px;\n  }\n  .w-\\[240px\\] {\n    width: 240px;\n  }\n  .w-\\[280px\\] {\n    width: 280px;\n  }\n  .w-\\[min\\(460px\\,calc\\(100\\%-32px\\)\\)\\] {\n    width: min(460px, calc(100% - 32px));\n  }\n  .w-auto {\n    width: auto;\n  }\n  .w-full {\n    width: 100%;\n  }\n  .w-max {\n    width: max-content;\n  }\n  .w-px {\n    width: 1px;\n  }\n  .max-w-2xl {\n    max-width: var(--container-2xl);\n  }\n  .max-w-\\[240px\\] {\n    max-width: 240px;\n  }\n  .max-w-\\[260px\\] {\n    max-width: 260px;\n  }\n  .max-w-\\[420px\\] {\n    max-width: 420px;\n  }\n  .max-w-\\[640px\\] {\n    max-width: 640px;\n  }\n  .max-w-\\[760px\\] {\n    max-width: 760px;\n  }\n  .max-w-\\[960px\\] {\n    max-width: 960px;\n  }\n  .max-w-\\[1320px\\] {\n    max-width: 1320px;\n  }\n  .max-w-\\[min\\(320px\\,calc\\(100vw-24px\\)\\)\\] {\n    max-width: min(320px, calc(100vw - 24px));\n  }\n  .max-w-\\[var\\(--page-max-reading\\)\\] {\n    max-width: var(--page-max-reading);\n  }\n  .max-w-full {\n    max-width: 100%;\n  }\n  .max-w-lg {\n    max-width: var(--container-lg);\n  }\n  .max-w-md {\n    max-width: var(--container-md);\n  }\n  .max-w-sm {\n    max-width: var(--container-sm);\n  }\n  .max-w-xl {\n    max-width: var(--container-xl);\n  }\n  .max-w-xs {\n    max-width: var(--container-xs);\n  }\n  .min-w-0 {\n    min-width: 0px;\n  }\n  .min-w-5 {\n    min-width: calc(var(--spacing) * 5);\n  }\n  .min-w-8 {\n    min-width: calc(var(--spacing) * 8);\n  }\n  .min-w-\\[220px\\] {\n    min-width: 220px;\n  }\n  .min-w-\\[260px\\] {\n    min-width: 260px;\n  }\n  .min-w-\\[320px\\] {\n    min-width: 320px;\n  }\n  .min-w-\\[640px\\] {\n    min-width: 640px;\n  }\n  .min-w-\\[max\\(8em\\,var\\(--radix-dropdown-menu-trigger-width\\)\\)\\] {\n    min-width: max(8em, var(--radix-dropdown-menu-trigger-width));\n  }\n  .min-w-\\[max\\(8em\\,var\\(--radix-select-trigger-width\\)\\)\\] {\n    min-width: max(8em, var(--radix-select-trigger-width));\n  }\n  .flex-1 {\n    flex: 1;\n  }\n  .flex-\\[1_1_18rem\\] {\n    flex: 1 1 18rem;\n  }\n  .shrink {\n    flex-shrink: 1;\n  }\n  .shrink-0 {\n    flex-shrink: 0;\n  }\n  .grow {\n    flex-grow: 1;\n  }\n  .border-collapse {\n    border-collapse: collapse;\n  }\n  .origin-left {\n    transform-origin: 0;\n  }\n  .-translate-x-1\\/2 {\n    --tw-translate-x: calc(calc(1 / 2 * 100%) * -1);\n    translate: var(--tw-translate-x) var(--tw-translate-y);\n  }\n  .translate-x-0\\.5 {\n    --tw-translate-x: calc(var(--spacing) * 0.5);\n    translate: var(--tw-translate-x) var(--tw-translate-y);\n  }\n  .-translate-y-1\\/2 {\n    --tw-translate-y: calc(calc(1 / 2 * 100%) * -1);\n    translate: var(--tw-translate-x) var(--tw-translate-y);\n  }\n  .-translate-y-px {\n    --tw-translate-y: -1px;\n    translate: var(--tw-translate-x) var(--tw-translate-y);\n  }\n  .translate-y-0 {\n    --tw-translate-y: 0px;\n    translate: var(--tw-translate-x) var(--tw-translate-y);\n  }\n  .translate-y-2 {\n    --tw-translate-y: calc(var(--spacing) * 2);\n    translate: var(--tw-translate-x) var(--tw-translate-y);\n  }\n  .translate-y-\\[-2px\\] {\n    --tw-translate-y: -2px;\n    translate: var(--tw-translate-x) var(--tw-translate-y);\n  }\n  .scale-x-0 {\n    --tw-scale-x: 0%;\n    scale: var(--tw-scale-x) var(--tw-scale-y);\n  }\n  .-rotate-90 {\n    rotate: calc(90deg * -1);\n  }\n  .rotate-180 {\n    rotate: 180deg;\n  }\n  .transform {\n    transform: var(--tw-rotate-x,) var(--tw-rotate-y,) var(--tw-rotate-z,) var(--tw-skew-x,) var(--tw-skew-y,);\n  }\n  .animate-spin {\n    animation: var(--animate-spin);\n  }\n  .cursor-pointer {\n    cursor: pointer;\n  }\n  .cursor-zoom-in {\n    cursor: zoom-in;\n  }\n  .cursor-zoom-out {\n    cursor: zoom-out;\n  }\n  .touch-pan-y {\n    --tw-pan-y: pan-y;\n    touch-action: var(--tw-pan-x,) var(--tw-pan-y,) var(--tw-pinch-zoom,);\n  }\n  .resize {\n    resize: both;\n  }\n  .resize-y {\n    resize: vertical;\n  }\n  .scroll-mt-6 {\n    scroll-margin-top: calc(var(--spacing) * 6);\n  }\n  .scroll-mt-\\[64px\\] {\n    scroll-margin-top: 64px;\n  }\n  .scrollbar-none {\n    scrollbar-width: none;\n  }\n  .scrollbar-thin {\n    scrollbar-width: thin;\n  }\n  .break-inside-avoid {\n    break-inside: avoid;\n  }\n  .grid-cols-1 {\n    grid-template-columns: repeat(1, minmax(0, 1fr));\n  }\n  .grid-cols-2 {\n    grid-template-columns: repeat(2, minmax(0, 1fr));\n  }\n  .grid-cols-3 {\n    grid-template-columns: repeat(3, minmax(0, 1fr));\n  }\n  .grid-cols-4 {\n    grid-template-columns: repeat(4, minmax(0, 1fr));\n  }\n  .grid-cols-\\[20px_minmax\\(0\\,1fr\\)_auto\\] {\n    grid-template-columns: 20px minmax(0,1fr) auto;\n  }\n  .grid-cols-\\[30px_minmax\\(0\\,1fr\\)\\] {\n    grid-template-columns: 30px minmax(0,1fr);\n  }\n  .grid-cols-\\[48px_minmax\\(0\\,1fr\\)\\] {\n    grid-template-columns: 48px minmax(0,1fr);\n  }\n  .grid-cols-\\[76px_22px_minmax\\(0\\,1fr\\)\\] {\n    grid-template-columns: 76px 22px minmax(0,1fr);\n  }\n  .grid-cols-\\[max-content_1fr\\] {\n    grid-template-columns: max-content 1fr;\n  }\n  .grid-cols-\\[minmax\\(0\\,1fr\\)\\] {\n    grid-template-columns: minmax(0,1fr);\n  }\n  .flex-col {\n    flex-direction: column;\n  }\n  .flex-wrap {\n    flex-wrap: wrap;\n  }\n  .place-items-center {\n    place-items: center;\n  }\n  .items-baseline {\n    align-items: baseline;\n  }\n  .items-center {\n    align-items: center;\n  }\n  .items-end {\n    align-items: flex-end;\n  }\n  .items-start {\n    align-items: flex-start;\n  }\n  .items-stretch {\n    align-items: stretch;\n  }\n  .justify-between {\n    justify-content: space-between;\n  }\n  .justify-center {\n    justify-content: center;\n  }\n  .justify-end {\n    justify-content: flex-end;\n  }\n  .gap-0\\.5 {\n    gap: calc(var(--spacing) * 0.5);\n  }\n  .gap-1 {\n    gap: var(--spacing);\n  }\n  .gap-1\\.5 {\n    gap: calc(var(--spacing) * 1.5);\n  }\n  .gap-2 {\n    gap: calc(var(--spacing) * 2);\n  }\n  .gap-2\\.5 {\n    gap: calc(var(--spacing) * 2.5);\n  }\n  .gap-3 {\n    gap: calc(var(--spacing) * 3);\n  }\n  .gap-3\\.5 {\n    gap: calc(var(--spacing) * 3.5);\n  }\n  .gap-4 {\n    gap: calc(var(--spacing) * 4);\n  }\n  .gap-5 {\n    gap: calc(var(--spacing) * 5);\n  }\n  .gap-6 {\n    gap: calc(var(--spacing) * 6);\n  }\n  .gap-8 {\n    gap: calc(var(--spacing) * 8);\n  }\n  .gap-\\[3px\\] {\n    gap: 3px;\n  }\n  :where(.space-y-0\\.5 > :not(:last-child)) {\n    --tw-space-y-reverse: 0;\n    margin-block-start: calc(calc(var(--spacing) * 0.5) * var(--tw-space-y-reverse));\n    margin-block-end: calc(calc(var(--spacing) * 0.5) * calc(1 - var(--tw-space-y-reverse)));\n  }\n  :where(.space-y-2 > :not(:last-child)) {\n    --tw-space-y-reverse: 0;\n    margin-block-start: calc(calc(var(--spacing) * 2) * var(--tw-space-y-reverse));\n    margin-block-end: calc(calc(var(--spacing) * 2) * calc(1 - var(--tw-space-y-reverse)));\n  }\n  :where(.space-y-2\\.5 > :not(:last-child)) {\n    --tw-space-y-reverse: 0;\n    margin-block-start: calc(calc(var(--spacing) * 2.5) * var(--tw-space-y-reverse));\n    margin-block-end: calc(calc(var(--spacing) * 2.5) * calc(1 - var(--tw-space-y-reverse)));\n  }\n  :where(.space-y-3 > :not(:last-child)) {\n    --tw-space-y-reverse: 0;\n    margin-block-start: calc(calc(var(--spacing) * 3) * var(--tw-space-y-reverse));\n    margin-block-end: calc(calc(var(--spacing) * 3) * calc(1 - var(--tw-space-y-reverse)));\n  }\n  :where(.space-y-4 > :not(:last-child)) {\n    --tw-space-y-reverse: 0;\n    margin-block-start: calc(calc(var(--spacing) * 4) * var(--tw-space-y-reverse));\n    margin-block-end: calc(calc(var(--spacing) * 4) * calc(1 - var(--tw-space-y-reverse)));\n  }\n  :where(.space-y-5 > :not(:last-child)) {\n    --tw-space-y-reverse: 0;\n    margin-block-start: calc(calc(var(--spacing) * 5) * var(--tw-space-y-reverse));\n    margin-block-end: calc(calc(var(--spacing) * 5) * calc(1 - var(--tw-space-y-reverse)));\n  }\n  :where(.space-y-8 > :not(:last-child)) {\n    --tw-space-y-reverse: 0;\n    margin-block-start: calc(calc(var(--spacing) * 8) * var(--tw-space-y-reverse));\n    margin-block-end: calc(calc(var(--spacing) * 8) * calc(1 - var(--tw-space-y-reverse)));\n  }\n  .gap-x-1\\.5 {\n    column-gap: calc(var(--spacing) * 1.5);\n  }\n  .gap-x-2\\.5 {\n    column-gap: calc(var(--spacing) * 2.5);\n  }\n  .gap-x-3 {\n    column-gap: calc(var(--spacing) * 3);\n  }\n  .gap-x-4 {\n    column-gap: calc(var(--spacing) * 4);\n  }\n  .gap-x-5 {\n    column-gap: calc(var(--spacing) * 5);\n  }\n  .gap-x-6 {\n    column-gap: calc(var(--spacing) * 6);\n  }\n  .gap-x-8 {\n    column-gap: calc(var(--spacing) * 8);\n  }\n  .gap-y-0\\.5 {\n    row-gap: calc(var(--spacing) * 0.5);\n  }\n  .gap-y-1 {\n    row-gap: var(--spacing);\n  }\n  .gap-y-1\\.5 {\n    row-gap: calc(var(--spacing) * 1.5);\n  }\n  .gap-y-2 {\n    row-gap: calc(var(--spacing) * 2);\n  }\n  .gap-y-4 {\n    row-gap: calc(var(--spacing) * 4);\n  }\n  :where(.divide-y > :not(:last-child)) {\n    --tw-divide-y-reverse: 0;\n    border-bottom-style: var(--tw-border-style);\n    border-top-style: var(--tw-border-style);\n    border-top-width: calc(1px * var(--tw-divide-y-reverse));\n    border-bottom-width: calc(1px * calc(1 - var(--tw-divide-y-reverse)));\n  }\n  :where(.divide-line-soft > :not(:last-child)) {\n    border-color: var(--color-line-soft);\n  }\n  .self-center {\n    align-self: center;\n  }\n  .justify-self-center {\n    justify-self: center;\n  }\n  .justify-self-end {\n    justify-self: flex-end;\n  }\n  .truncate {\n    overflow: hidden;\n    text-overflow: ellipsis;\n    white-space: nowrap;\n  }\n  .overflow-auto {\n    overflow: auto;\n  }\n  .overflow-hidden {\n    overflow: hidden;\n  }\n  .overflow-visible {\n    overflow: visible;\n  }\n  .overflow-x-auto {\n    overflow-x: auto;\n  }\n  .overflow-y-auto {\n    overflow-y: auto;\n  }\n  .card {\n    background: var(--surface);\n    border: 1px solid var(--line);\n    border-radius: var(--radius-card);\n  }\n  .rounded-action {\n    border-radius: var(--radius-action);\n  }\n  .rounded-card {\n    border-radius: var(--radius-card);\n  }\n  .rounded-control {\n    border-radius: var(--radius-control);\n  }\n  .rounded-full {\n    border-radius: calc(infinity * 1px);\n  }\n  .rounded-mark {\n    border-radius: var(--radius-mark);\n  }\n  .rounded-panel {\n    border-radius: var(--radius-panel);\n  }\n  .rounded-sheet {\n    border-radius: var(--radius-sheet);\n  }\n  .rounded-tile {\n    border-radius: var(--radius-tile);\n  }\n  .border {\n    border-style: var(--tw-border-style);\n    border-width: 1px;\n  }\n  .border-\\[1\\.5px\\] {\n    border-style: var(--tw-border-style);\n    border-width: 1.5px;\n  }\n  .border-y {\n    border-block-style: var(--tw-border-style);\n    border-block-width: 1px;\n  }\n  .border-t {\n    border-top-style: var(--tw-border-style);\n    border-top-width: 1px;\n  }\n  .border-r {\n    border-right-style: var(--tw-border-style);\n    border-right-width: 1px;\n  }\n  .border-b {\n    border-bottom-style: var(--tw-border-style);\n    border-bottom-width: 1px;\n  }\n  .border-l {\n    border-left-style: var(--tw-border-style);\n    border-left-width: 1px;\n  }\n  .border-dashed {\n    --tw-border-style: dashed;\n    border-style: dashed;\n  }\n  .card-hover {\n    transition: border-color 150ms var(--ease-out-quart);\n    &:hover {\n      border-color: var(--line-strong);\n    }\n  }\n  .border-current {\n    border-color: currentcolor;\n  }\n  .border-line {\n    border-color: var(--color-line);\n  }\n  .border-line-soft {\n    border-color: var(--color-line-soft);\n  }\n  .border-line-strong {\n    border-color: var(--color-line-strong);\n  }\n  .border-line\\/70 {\n    border-color: var(--color-line);\n    @supports (color: color-mix(in lab, red, red)) {\n      border-color: color-mix(in oklab, var(--color-line) 70%, transparent);\n    }\n  }\n  .border-transparent {\n    border-color: transparent;\n  }\n  .border-r-transparent {\n    border-right-color: transparent;\n  }\n  .well {\n    background-color: var(--inset);\n    box-shadow: inset 0 0 0 1px var(--line);\n  }\n  .bg-accent {\n    background-color: var(--color-accent);\n  }\n  .bg-bg-sunk {\n    background-color: var(--color-bg-sunk);\n  }\n  .bg-black\\/40 {\n    background-color: color-mix(in srgb, #000 40%, transparent);\n    @supports (color: color-mix(in lab, red, red)) {\n      background-color: color-mix(in oklab, var(--color-black) 40%, transparent);\n    }\n  }\n  .bg-black\\/55 {\n    background-color: color-mix(in srgb, #000 55%, transparent);\n    @supports (color: color-mix(in lab, red, red)) {\n      background-color: color-mix(in oklab, var(--color-black) 55%, transparent);\n    }\n  }\n  .bg-black\\/85 {\n    background-color: color-mix(in srgb, #000 85%, transparent);\n    @supports (color: color-mix(in lab, red, red)) {\n      background-color: color-mix(in oklab, var(--color-black) 85%, transparent);\n    }\n  }\n  .bg-current {\n    background-color: currentcolor;\n  }\n  .bg-error {\n    background-color: var(--color-error);\n  }\n  .bg-error-soft {\n    background-color: var(--color-error-soft);\n  }\n  .bg-field {\n    background-color: var(--color-field);\n  }\n  .bg-ink-4 {\n    background-color: var(--color-ink-4);\n  }\n  .bg-line-strong {\n    background-color: var(--color-line-strong);\n  }\n  .bg-ok {\n    background-color: var(--color-ok);\n  }\n  .bg-ok-soft {\n    background-color: var(--color-ok-soft);\n  }\n  .bg-primary {\n    background-color: var(--color-primary);\n  }\n  .bg-raised {\n    background-color: var(--color-raised);\n  }\n  .bg-selected {\n    background-color: var(--color-selected);\n  }\n  .bg-surface {\n    background-color: var(--color-surface);\n  }\n  .bg-surface-2 {\n    background-color: var(--color-surface-2);\n  }\n  .bg-track {\n    background-color: var(--color-track);\n  }\n  .bg-warn {\n    background-color: var(--color-warn);\n  }\n  .bg-warn-soft {\n    background-color: var(--color-warn-soft);\n  }\n  .bg-white {\n    background-color: var(--color-white);\n  }\n  .bg-white\\/10 {\n    background-color: color-mix(in srgb, #fff 10%, transparent);\n    @supports (color: color-mix(in lab, red, red)) {\n      background-color: color-mix(in oklab, var(--color-white) 10%, transparent);\n    }\n  }\n  .object-contain {\n    object-fit: contain;\n  }\n  .object-cover {\n    object-fit: cover;\n  }\n  .p-0\\.5 {\n    padding: calc(var(--spacing) * 0.5);\n  }\n  .p-1 {\n    padding: var(--spacing);\n  }\n  .p-1\\.5 {\n    padding: calc(var(--spacing) * 1.5);\n  }\n  .p-3 {\n    padding: calc(var(--spacing) * 3);\n  }\n  .p-4 {\n    padding: calc(var(--spacing) * 4);\n  }\n  .p-5 {\n    padding: calc(var(--spacing) * 5);\n  }\n  .p-6 {\n    padding: calc(var(--spacing) * 6);\n  }\n  .p-8 {\n    padding: calc(var(--spacing) * 8);\n  }\n  .px-0\\.5 {\n    padding-inline: calc(var(--spacing) * 0.5);\n  }\n  .px-1 {\n    padding-inline: var(--spacing);\n  }\n  .px-1\\.5 {\n    padding-inline: calc(var(--spacing) * 1.5);\n  }\n  .px-2 {\n    padding-inline: calc(var(--spacing) * 2);\n  }\n  .px-2\\.5 {\n    padding-inline: calc(var(--spacing) * 2.5);\n  }\n  .px-3 {\n    padding-inline: calc(var(--spacing) * 3);\n  }\n  .px-3\\.5 {\n    padding-inline: calc(var(--spacing) * 3.5);\n  }\n  .px-4 {\n    padding-inline: calc(var(--spacing) * 4);\n  }\n  .px-5 {\n    padding-inline: calc(var(--spacing) * 5);\n  }\n  .px-6 {\n    padding-inline: calc(var(--spacing) * 6);\n  }\n  .py-0\\.5 {\n    padding-block: calc(var(--spacing) * 0.5);\n  }\n  .py-1 {\n    padding-block: var(--spacing);\n  }\n  .py-1\\.5 {\n    padding-block: calc(var(--spacing) * 1.5);\n  }\n  .py-2 {\n    padding-block: calc(var(--spacing) * 2);\n  }\n  .py-2\\.5 {\n    padding-block: calc(var(--spacing) * 2.5);\n  }\n  .py-3 {\n    padding-block: calc(var(--spacing) * 3);\n  }\n  .py-3\\.5 {\n    padding-block: calc(var(--spacing) * 3.5);\n  }\n  .py-4 {\n    padding-block: calc(var(--spacing) * 4);\n  }\n  .py-5 {\n    padding-block: calc(var(--spacing) * 5);\n  }\n  .py-6 {\n    padding-block: calc(var(--spacing) * 6);\n  }\n  .py-7 {\n    padding-block: calc(var(--spacing) * 7);\n  }\n  .py-8 {\n    padding-block: calc(var(--spacing) * 8);\n  }\n  .py-10 {\n    padding-block: calc(var(--spacing) * 10);\n  }\n  .py-12 {\n    padding-block: calc(var(--spacing) * 12);\n  }\n  .py-14 {\n    padding-block: calc(var(--spacing) * 14);\n  }\n  .py-16 {\n    padding-block: calc(var(--spacing) * 16);\n  }\n  .py-24 {\n    padding-block: calc(var(--spacing) * 24);\n  }\n  .py-\\[18px\\] {\n    padding-block: 18px;\n  }\n  .pt-1 {\n    padding-top: var(--spacing);\n  }\n  .pt-2 {\n    padding-top: calc(var(--spacing) * 2);\n  }\n  .pt-3 {\n    padding-top: calc(var(--spacing) * 3);\n  }\n  .pt-3\\.5 {\n    padding-top: calc(var(--spacing) * 3.5);\n  }\n  .pt-4 {\n    padding-top: calc(var(--spacing) * 4);\n  }\n  .pt-5 {\n    padding-top: calc(var(--spacing) * 5);\n  }\n  .pt-6 {\n    padding-top: calc(var(--spacing) * 6);\n  }\n  .pt-8 {\n    padding-top: calc(var(--spacing) * 8);\n  }\n  .pt-12 {\n    padding-top: calc(var(--spacing) * 12);\n  }\n  .pt-\\[2px\\] {\n    padding-top: 2px;\n  }\n  .pr-1\\.5 {\n    padding-right: calc(var(--spacing) * 1.5);\n  }\n  .pr-2 {\n    padding-right: calc(var(--spacing) * 2);\n  }\n  .pr-2\\.5 {\n    padding-right: calc(var(--spacing) * 2.5);\n  }\n  .pr-3 {\n    padding-right: calc(var(--spacing) * 3);\n  }\n  .pr-5 {\n    padding-right: calc(var(--spacing) * 5);\n  }\n  .pr-9 {\n    padding-right: calc(var(--spacing) * 9);\n  }\n  .pr-10 {\n    padding-right: calc(var(--spacing) * 10);\n  }\n  .pb-0\\.5 {\n    padding-bottom: calc(var(--spacing) * 0.5);\n  }\n  .pb-1 {\n    padding-bottom: var(--spacing);\n  }\n  .pb-2 {\n    padding-bottom: calc(var(--spacing) * 2);\n  }\n  .pb-3 {\n    padding-bottom: calc(var(--spacing) * 3);\n  }\n  .pb-4 {\n    padding-bottom: calc(var(--spacing) * 4);\n  }\n  .pb-5 {\n    padding-bottom: calc(var(--spacing) * 5);\n  }\n  .pb-6 {\n    padding-bottom: calc(var(--spacing) * 6);\n  }\n  .pb-8 {\n    padding-bottom: calc(var(--spacing) * 8);\n  }\n  .pb-10 {\n    padding-bottom: calc(var(--spacing) * 10);\n  }\n  .pb-12 {\n    padding-bottom: calc(var(--spacing) * 12);\n  }\n  .pb-14 {\n    padding-bottom: calc(var(--spacing) * 14);\n  }\n  .pb-24 {\n    padding-bottom: calc(var(--spacing) * 24);\n  }\n  .pb-\\[calc\\(72px\\+env\\(safe-area-inset-bottom\\)\\)\\] {\n    padding-bottom: calc(72px + env(safe-area-inset-bottom));\n  }\n  .pb-\\[env\\(safe-area-inset-bottom\\)\\] {\n    padding-bottom: env(safe-area-inset-bottom);\n  }\n  .pl-1 {\n    padding-left: var(--spacing);\n  }\n  .pl-2 {\n    padding-left: calc(var(--spacing) * 2);\n  }\n  .pl-2\\.5 {\n    padding-left: calc(var(--spacing) * 2.5);\n  }\n  .pl-3 {\n    padding-left: calc(var(--spacing) * 3);\n  }\n  .pl-3\\.5 {\n    padding-left: calc(var(--spacing) * 3.5);\n  }\n  .pl-4 {\n    padding-left: calc(var(--spacing) * 4);\n  }\n  .pl-5 {\n    padding-left: calc(var(--spacing) * 5);\n  }\n  .pl-10 {\n    padding-left: calc(var(--spacing) * 10);\n  }\n  .pl-\\[21px\\] {\n    padding-left: 21px;\n  }\n  .pl-\\[46px\\] {\n    padding-left: 46px;\n  }\n  .text-center {\n    text-align: center;\n  }\n  .text-left {\n    text-align: left;\n  }\n  .text-right {\n    text-align: right;\n  }\n  .align-middle {\n    vertical-align: middle;\n  }\n  .align-top {\n    vertical-align: top;\n  }\n  .font-mono {\n    font-family: var(--font-mono);\n  }\n  .text-xl {\n    font-size: var(--text-xl);\n    line-height: var(--tw-leading, var(--text-xl--line-height));\n  }\n  .\\!text-\\[12px\\] {\n    font-size: 12px !important;\n  }\n  .text-\\[10\\.5px\\] {\n    font-size: 10.5px;\n  }\n  .text-\\[10px\\] {\n    font-size: 10px;\n  }\n  .text-\\[11\\.5px\\] {\n    font-size: 11.5px;\n  }\n  .text-\\[11px\\] {\n    font-size: 11px;\n  }\n  .text-\\[12\\.5px\\] {\n    font-size: 12.5px;\n  }\n  .text-\\[12px\\] {\n    font-size: 12px;\n  }\n  .text-\\[13\\.5px\\] {\n    font-size: 13.5px;\n  }\n  .text-\\[13px\\] {\n    font-size: 13px;\n  }\n  .text-\\[14\\.5px\\] {\n    font-size: 14.5px;\n  }\n  .text-\\[14px\\] {\n    font-size: 14px;\n  }\n  .text-\\[15\\.5px\\] {\n    font-size: 15.5px;\n  }\n  .text-\\[15px\\] {\n    font-size: 15px;\n  }\n  .text-\\[16\\.5px\\] {\n    font-size: 16.5px;\n  }\n  .text-\\[16px\\] {\n    font-size: 16px;\n  }\n  .text-\\[17px\\] {\n    font-size: 17px;\n  }\n  .text-\\[18px\\] {\n    font-size: 18px;\n  }\n  .text-\\[19px\\] {\n    font-size: 19px;\n  }\n  .text-\\[20px\\] {\n    font-size: 20px;\n  }\n  .text-\\[21px\\] {\n    font-size: 21px;\n  }\n  .text-\\[22px\\] {\n    font-size: 22px;\n  }\n  .text-\\[24px\\] {\n    font-size: 24px;\n  }\n  .text-\\[26px\\] {\n    font-size: 26px;\n  }\n  .text-\\[27px\\] {\n    font-size: 27px;\n  }\n  .text-\\[32px\\] {\n    font-size: 32px;\n  }\n  .text-\\[34px\\] {\n    font-size: 34px;\n  }\n  .text-\\[44px\\] {\n    font-size: 44px;\n  }\n  .leading-4 {\n    --tw-leading: calc(var(--spacing) * 4);\n    line-height: calc(var(--spacing) * 4);\n  }\n  .leading-6 {\n    --tw-leading: calc(var(--spacing) * 6);\n    line-height: calc(var(--spacing) * 6);\n  }\n  .leading-\\[0\\.95\\] {\n    --tw-leading: 0.95;\n    line-height: 0.95;\n  }\n  .leading-\\[1\\.3\\] {\n    --tw-leading: 1.3;\n    line-height: 1.3;\n  }\n  .leading-\\[1\\.4\\] {\n    --tw-leading: 1.4;\n    line-height: 1.4;\n  }\n  .leading-\\[1\\.5\\] {\n    --tw-leading: 1.5;\n    line-height: 1.5;\n  }\n  .leading-\\[1\\.6\\] {\n    --tw-leading: 1.6;\n    line-height: 1.6;\n  }\n  .leading-\\[1\\.7\\] {\n    --tw-leading: 1.7;\n    line-height: 1.7;\n  }\n  .leading-\\[1\\.8\\] {\n    --tw-leading: 1.8;\n    line-height: 1.8;\n  }\n  .leading-\\[1\\.9\\] {\n    --tw-leading: 1.9;\n    line-height: 1.9;\n  }\n  .leading-\\[1\\.25\\] {\n    --tw-leading: 1.25;\n    line-height: 1.25;\n  }\n  .leading-\\[1\\.28\\] {\n    --tw-leading: 1.28;\n    line-height: 1.28;\n  }\n  .leading-\\[1\\.35\\] {\n    --tw-leading: 1.35;\n    line-height: 1.35;\n  }\n  .leading-\\[1\\.38\\] {\n    --tw-leading: 1.38;\n    line-height: 1.38;\n  }\n  .leading-\\[1\\.55\\] {\n    --tw-leading: 1.55;\n    line-height: 1.55;\n  }\n  .leading-\\[1\\.65\\] {\n    --tw-leading: 1.65;\n    line-height: 1.65;\n  }\n  .leading-\\[1\\.75\\] {\n    --tw-leading: 1.75;\n    line-height: 1.75;\n  }\n  .leading-\\[1\\.85\\] {\n    --tw-leading: 1.85;\n    line-height: 1.85;\n  }\n  .leading-\\[16px\\] {\n    --tw-leading: 16px;\n    line-height: 16px;\n  }\n  .leading-\\[18px\\] {\n    --tw-leading: 18px;\n    line-height: 18px;\n  }\n  .leading-\\[20px\\] {\n    --tw-leading: 20px;\n    line-height: 20px;\n  }\n  .leading-\\[24px\\] {\n    --tw-leading: 24px;\n    line-height: 24px;\n  }\n  .leading-none {\n    --tw-leading: 1;\n    line-height: 1;\n  }\n  .leading-relaxed {\n    --tw-leading: var(--leading-relaxed);\n    line-height: var(--leading-relaxed);\n  }\n  .leading-snug {\n    --tw-leading: var(--leading-snug);\n    line-height: var(--leading-snug);\n  }\n  .font-black {\n    --tw-font-weight: var(--font-weight-black);\n    font-weight: var(--font-weight-black);\n  }\n  .font-medium {\n    --tw-font-weight: var(--font-weight-medium);\n    font-weight: var(--font-weight-medium);\n  }\n  .font-normal {\n    --tw-font-weight: var(--font-weight-normal);\n    font-weight: var(--font-weight-normal);\n  }\n  .font-semibold {\n    --tw-font-weight: var(--font-weight-semibold);\n    font-weight: var(--font-weight-semibold);\n  }\n  .tracking-\\[-0\\.01em\\] {\n    --tw-tracking: -0.01em;\n    letter-spacing: -0.01em;\n  }\n  .tracking-\\[-0\\.02em\\] {\n    --tw-tracking: -0.02em;\n    letter-spacing: -0.02em;\n  }\n  .tracking-\\[-0\\.03em\\] {\n    --tw-tracking: -0.03em;\n    letter-spacing: -0.03em;\n  }\n  .tracking-\\[-0\\.04em\\] {\n    --tw-tracking: -0.04em;\n    letter-spacing: -0.04em;\n  }\n  .tracking-\\[0\\.2em\\] {\n    --tw-tracking: 0.2em;\n    letter-spacing: 0.2em;\n  }\n  .tracking-\\[0\\.3em\\] {\n    --tw-tracking: 0.3em;\n    letter-spacing: 0.3em;\n  }\n  .tracking-\\[0\\.6em\\] {\n    --tw-tracking: 0.6em;\n    letter-spacing: 0.6em;\n  }\n  .tracking-\\[0\\.08em\\] {\n    --tw-tracking: 0.08em;\n    letter-spacing: 0.08em;\n  }\n  .tracking-\\[0\\.16em\\] {\n    --tw-tracking: 0.16em;\n    letter-spacing: 0.16em;\n  }\n  .tracking-\\[0\\.36em\\] {\n    --tw-tracking: 0.36em;\n    letter-spacing: 0.36em;\n  }\n  .tracking-tight {\n    --tw-tracking: var(--tracking-tight);\n    letter-spacing: var(--tracking-tight);\n  }\n  .\\[text-wrap\\:balance\\] {\n    text-wrap: balance;\n  }\n  .\\[text-wrap\\:pretty\\] {\n    text-wrap: pretty;\n  }\n  .\\[overflow-wrap\\:anywhere\\] {\n    overflow-wrap: anywhere;\n  }\n  .break-words {\n    overflow-wrap: break-word;\n  }\n  .break-all {\n    word-break: break-all;\n  }\n  .whitespace-nowrap {\n    white-space: nowrap;\n  }\n  .whitespace-pre-line {\n    white-space: pre-line;\n  }\n  .text-accent {\n    color: var(--color-accent);\n  }\n  .text-error-ink {\n    color: var(--color-error-ink);\n  }\n  .text-ink {\n    color: var(--color-ink);\n  }\n  .text-ink-2 {\n    color: var(--color-ink-2);\n  }\n  .text-ink-3 {\n    color: var(--color-ink-3);\n  }\n  .text-ink-4 {\n    color: var(--color-ink-4);\n  }\n  .text-line-strong {\n    color: var(--color-line-strong);\n  }\n  .text-link {\n    color: var(--color-link);\n  }\n  .text-ok-ink {\n    color: var(--color-ok-ink);\n  }\n  .text-on-primary {\n    color: var(--color-on-primary);\n  }\n  .text-warn-ink {\n    color: var(--color-warn-ink);\n  }\n  .text-white {\n    color: var(--color-white);\n  }\n  .text-white\\/85 {\n    color: color-mix(in srgb, #fff 85%, transparent);\n    @supports (color: color-mix(in lab, red, red)) {\n      color: color-mix(in oklab, var(--color-white) 85%, transparent);\n    }\n  }\n  .tabular-nums {\n    --tw-numeric-spacing: tabular-nums;\n    font-variant-numeric: var(--tw-ordinal,) var(--tw-slashed-zero,) var(--tw-numeric-figure,) var(--tw-numeric-spacing,) var(--tw-numeric-fraction,);\n  }\n  .line-through {\n    text-decoration-line: line-through;\n  }\n  .opacity-0 {\n    opacity: 0%;\n  }\n  .opacity-25 {\n    opacity: 25%;\n  }\n  .opacity-50 {\n    opacity: 50%;\n  }\n  .opacity-60 {\n    opacity: 60%;\n  }\n  .opacity-70 {\n    opacity: 70%;\n  }\n  .opacity-100 {\n    opacity: 100%;\n  }\n  .shadow-\\[0_1px_2px_rgb\\(0_0_0\\/30\\%\\)\\] {\n    --tw-shadow: 0 1px 2px var(--tw-shadow-color, rgb(0 0 0/30%));\n    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);\n  }\n  .shadow-\\[var\\(--float-shadow\\)\\] {\n    --tw-shadow: var(--float-shadow);\n    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);\n  }\n  .shadow-\\[var\\(--thumb-shadow\\)\\] {\n    --tw-shadow: var(--thumb-shadow);\n    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);\n  }\n  .ring {\n    --tw-ring-shadow: var(--tw-ring-inset,) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);\n    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);\n  }\n  .ring-1 {\n    --tw-ring-shadow: var(--tw-ring-inset,) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);\n    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);\n  }\n  .ring-2 {\n    --tw-ring-shadow: var(--tw-ring-inset,) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);\n    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);\n  }\n  .ring-error\\/30 {\n    --tw-ring-color: var(--color-error);\n    @supports (color: color-mix(in lab, red, red)) {\n      --tw-ring-color: color-mix(in oklab, var(--color-error) 30%, transparent);\n    }\n  }\n  .ring-line {\n    --tw-ring-color: var(--color-line);\n  }\n  .ring-line-soft {\n    --tw-ring-color: var(--color-line-soft);\n  }\n  .ring-line-strong {\n    --tw-ring-color: var(--color-line-strong);\n  }\n  .ring-ok\\/40 {\n    --tw-ring-color: var(--color-ok);\n    @supports (color: color-mix(in lab, red, red)) {\n      --tw-ring-color: color-mix(in oklab, var(--color-ok) 40%, transparent);\n    }\n  }\n  .ring-surface {\n    --tw-ring-color: var(--color-surface);\n  }\n  .ring-warn\\/40 {\n    --tw-ring-color: var(--color-warn);\n    @supports (color: color-mix(in lab, red, red)) {\n      --tw-ring-color: color-mix(in oklab, var(--color-warn) 40%, transparent);\n    }\n  }\n  .ring-white\\/30 {\n    --tw-ring-color: color-mix(in srgb, #fff 30%, transparent);\n    @supports (color: color-mix(in lab, red, red)) {\n      --tw-ring-color: color-mix(in oklab, var(--color-white) 30%, transparent);\n    }\n  }\n  .outline {\n    outline-style: var(--tw-outline-style);\n    outline-width: 1px;\n  }\n  .outline-offset-1 {\n    outline-offset: 1px;\n  }\n  .outline-offset-2 {\n    outline-offset: 2px;\n  }\n  .filter {\n    filter: var(--tw-blur,) var(--tw-brightness,) var(--tw-contrast,) var(--tw-grayscale,) var(--tw-hue-rotate,) var(--tw-invert,) var(--tw-saturate,) var(--tw-sepia,) var(--tw-drop-shadow,);\n  }\n  .backdrop-blur-sm {\n    --tw-backdrop-blur: blur(var(--blur-sm));\n    -webkit-backdrop-filter: var(--tw-backdrop-blur,) var(--tw-backdrop-brightness,) var(--tw-backdrop-contrast,) var(--tw-backdrop-grayscale,) var(--tw-backdrop-hue-rotate,) var(--tw-backdrop-invert,) var(--tw-backdrop-opacity,) var(--tw-backdrop-saturate,) var(--tw-backdrop-sepia,);\n    backdrop-filter: var(--tw-backdrop-blur,) var(--tw-backdrop-brightness,) var(--tw-backdrop-contrast,) var(--tw-backdrop-grayscale,) var(--tw-backdrop-hue-rotate,) var(--tw-backdrop-invert,) var(--tw-backdrop-opacity,) var(--tw-backdrop-saturate,) var(--tw-backdrop-sepia,);\n  }\n  .transition {\n    transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to, opacity, box-shadow, transform, translate, scale, rotate, filter, -webkit-backdrop-filter, backdrop-filter, display, content-visibility, overlay, pointer-events;\n    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));\n    transition-duration: var(--tw-duration, var(--default-transition-duration));\n  }\n  .transition-\\[border-color\\,box-shadow\\] {\n    transition-property: border-color,box-shadow;\n    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));\n    transition-duration: var(--tw-duration, var(--default-transition-duration));\n  }\n  .transition-all {\n    transition-property: all;\n    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));\n    transition-duration: var(--tw-duration, var(--default-transition-duration));\n  }\n  .transition-colors {\n    transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to;\n    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));\n    transition-duration: var(--tw-duration, var(--default-transition-duration));\n  }\n  .transition-opacity {\n    transition-property: opacity;\n    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));\n    transition-duration: var(--tw-duration, var(--default-transition-duration));\n  }\n  .transition-transform {\n    transition-property: transform, translate, scale, rotate;\n    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));\n    transition-duration: var(--tw-duration, var(--default-transition-duration));\n  }\n  .duration-150 {\n    --tw-duration: 150ms;\n    transition-duration: 150ms;\n  }\n  .duration-200 {\n    --tw-duration: 200ms;\n    transition-duration: 200ms;\n  }\n  .duration-300 {\n    --tw-duration: 300ms;\n    transition-duration: 300ms;\n  }\n  .duration-500 {\n    --tw-duration: 500ms;\n    transition-duration: 500ms;\n  }\n  .ease-out {\n    --tw-ease: var(--ease-out);\n    transition-timing-function: var(--ease-out);\n  }\n  .outline-none {\n    --tw-outline-style: none;\n    outline-style: none;\n  }\n  .select-none {\n    -webkit-user-select: none;\n    user-select: none;\n  }\n  .ring-inset {\n    --tw-ring-inset: inset;\n  }\n  .group-last\\/slot\\:hidden:is(:where(.group\\/slot):last-child *) {\n    display: none;\n  }\n  .group-open\\/method\\:hidden:is(:where(.group\\/method):is([open], :popover-open, :open) *) {\n    display: none;\n  }\n  .group-open\\/method\\:inline:is(:where(.group\\/method):is([open], :popover-open, :open) *) {\n    display: inline;\n  }\n  .group-open\\/method\\:rotate-180:is(:where(.group\\/method):is([open], :popover-open, :open) *) {\n    rotate: 180deg;\n  }\n  .group-open\\/month\\:rotate-90:is(:where(.group\\/month):is([open], :popover-open, :open) *) {\n    rotate: 90deg;\n  }\n  .group-focus-within\\:text-ink-3:is(:where(.group):focus-within *) {\n    color: var(--color-ink-3);\n  }\n  @media (hover: hover) {\n    .group-hover\\:translate-x-0\\.5:is(:where(.group):hover *) {\n      --tw-translate-x: calc(var(--spacing) * 0.5);\n      translate: var(--tw-translate-x) var(--tw-translate-y);\n    }\n    .group-hover\\:scale-105:is(:where(.group):hover *) {\n      --tw-scale-x: 105%;\n      --tw-scale-y: 105%;\n      --tw-scale-z: 105%;\n      scale: var(--tw-scale-x) var(--tw-scale-y);\n    }\n    .group-hover\\:scale-\\[1\\.02\\]:is(:where(.group):hover *) {\n      scale: 1.02;\n    }\n    .group-hover\\:scale-\\[1\\.015\\]:is(:where(.group):hover *) {\n      scale: 1.015;\n    }\n    .group-hover\\:text-ink:is(:where(.group):hover *) {\n      color: var(--color-ink);\n    }\n    .group-hover\\:text-link:is(:where(.group):hover *) {\n      color: var(--color-link);\n    }\n    .group-hover\\/slot\\:scale-\\[1\\.15\\]:is(:where(.group\\/slot):hover *) {\n      scale: 1.15;\n    }\n  }\n  .group-data-\\[state\\=open\\]\\:rotate-180:is(:where(.group)[data-state="open"] *) {\n    rotate: 180deg;\n  }\n  .placeholder\\:text-ink-4::placeholder {\n    color: var(--color-ink-4);\n  }\n  .before\\:absolute::before {\n    content: var(--tw-content);\n    position: absolute;\n  }\n  .before\\:top-2::before {\n    content: var(--tw-content);\n    top: calc(var(--spacing) * 2);\n  }\n  .before\\:bottom-2::before {\n    content: var(--tw-content);\n    bottom: calc(var(--spacing) * 2);\n  }\n  .before\\:left-\\[3px\\]::before {\n    content: var(--tw-content);\n    left: 3px;\n  }\n  .before\\:w-px::before {\n    content: var(--tw-content);\n    width: 1px;\n  }\n  .before\\:bg-line::before {\n    content: var(--tw-content);\n    background-color: var(--color-line);\n  }\n  .after\\:absolute::after {\n    content: var(--tw-content);\n    position: absolute;\n  }\n  .after\\:inset-0::after {\n    content: var(--tw-content);\n    inset: 0px;\n  }\n  .after\\:inset-x-0::after {\n    content: var(--tw-content);\n    inset-inline: 0px;\n  }\n  .after\\:-inset-y-1::after {\n    content: var(--tw-content);\n    inset-block: calc(var(--spacing) * -1);\n  }\n  .after\\:content-\\[\\\'\\\'\\]::after {\n    --tw-content: \'\';\n    content: var(--tw-content);\n  }\n  .last\\:border-0:last-child {\n    border-style: var(--tw-border-style);\n    border-width: 0px;\n  }\n  .last\\:border-b-0:last-child {\n    border-bottom-style: var(--tw-border-style);\n    border-bottom-width: 0px;\n  }\n  @media (hover: hover) {\n    .hover\\:border-line-strong:hover {\n      border-color: var(--color-line-strong);\n    }\n    .hover\\:bg-error-soft:hover {\n      background-color: var(--color-error-soft);\n    }\n    .hover\\:bg-hover:hover {\n      background-color: var(--color-hover);\n    }\n    .hover\\:bg-primary-hover:hover {\n      background-color: var(--color-primary-hover);\n    }\n    .hover\\:bg-white\\/20:hover {\n      background-color: color-mix(in srgb, #fff 20%, transparent);\n    }\n    @supports (color: color-mix(in lab, red, red)) {\n      .hover\\:bg-white\\/20:hover {\n        background-color: color-mix(in oklab, var(--color-white) 20%, transparent);\n      }\n    }\n    .hover\\:text-ink:hover {\n      color: var(--color-ink);\n    }\n    .hover\\:text-ink-2:hover {\n      color: var(--color-ink-2);\n    }\n    .hover\\:text-ink-3:hover {\n      color: var(--color-ink-3);\n    }\n    .hover\\:text-link:hover {\n      color: var(--color-link);\n    }\n    .hover\\:underline:hover {\n      text-decoration-line: underline;\n    }\n    .hover\\:opacity-100:hover {\n      opacity: 100%;\n    }\n  }\n  .focus\\:not-sr-only:focus {\n    position: static;\n    width: auto;\n    height: auto;\n    padding: 0;\n    margin: 0;\n    overflow: visible;\n    clip-path: none;\n    white-space: normal;\n  }\n  .focus\\:absolute:focus {\n    position: absolute;\n  }\n  .focus\\:z-\\[70\\]:focus {\n    z-index: 70;\n  }\n  .focus-visible\\:border-ink-3:focus-visible {\n    border-color: var(--color-ink-3);\n  }\n  .focus-visible\\:outline-none:focus-visible {\n    --tw-outline-style: none;\n    outline-style: none;\n  }\n  .active\\:bg-press:active {\n    background-color: var(--color-press);\n  }\n  .active\\:bg-primary-pressed:active {\n    background-color: var(--color-primary-pressed);\n  }\n  .active\\:bg-clip-padding:active {\n    background-clip: padding-box;\n  }\n  .active\\:text-ink:active {\n    color: var(--color-ink);\n  }\n  .disabled\\:pointer-events-none:disabled {\n    pointer-events: none;\n  }\n  .disabled\\:opacity-40:disabled {\n    opacity: 40%;\n  }\n  .aria-disabled\\:pointer-events-none[aria-disabled="true"] {\n    pointer-events: none;\n  }\n  .aria-invalid\\:border-error[aria-invalid="true"] {\n    border-color: var(--color-error);\n  }\n  .data-\\[disabled\\]\\:cursor-default[data-disabled] {\n    cursor: default;\n  }\n  .data-\\[disabled\\]\\:opacity-45[data-disabled] {\n    opacity: 45%;\n  }\n  .data-\\[highlighted\\]\\:bg-hover[data-highlighted] {\n    background-color: var(--color-hover);\n  }\n  .data-\\[state\\=checked\\]\\:translate-x-\\[18px\\][data-state="checked"] {\n    --tw-translate-x: 18px;\n    translate: var(--tw-translate-x) var(--tw-translate-y);\n  }\n  .data-\\[state\\=checked\\]\\:bg-accent[data-state="checked"] {\n    background-color: var(--color-accent);\n  }\n  .data-\\[state\\=open\\]\\:bg-hover[data-state="open"] {\n    background-color: var(--color-hover);\n  }\n  .data-\\[state\\=open\\]\\:text-ink[data-state="open"] {\n    color: var(--color-ink);\n  }\n  @container news (width < 961px) {\n    .max-lg\\:pt-\\[var\\(--dsh-frame-top-clearance\\,0px\\)\\] {\n      padding-top: var(--dsh-frame-top-clearance,0px);\n    }\n  }\n  @container news (width >= 400px) {\n    .min-\\[400px\\]\\:inline {\n      display: inline;\n    }\n  }\n  @container news (width >= 641px) {\n    .sm\\:right-5 {\n      right: calc(var(--spacing) * 5);\n    }\n    .sm\\:left-5 {\n      left: calc(var(--spacing) * 5);\n    }\n    .sm\\:ml-0 {\n      margin-left: 0px;\n    }\n    .sm\\:ml-auto {\n      margin-left: auto;\n    }\n    .sm\\:contents {\n      display: contents;\n    }\n    .sm\\:flex {\n      display: flex;\n    }\n    .sm\\:inline {\n      display: inline;\n    }\n    .sm\\:w-auto {\n      width: auto;\n    }\n    .sm\\:grid-cols-2 {\n      grid-template-columns: repeat(2, minmax(0, 1fr));\n    }\n    .sm\\:grid-cols-3 {\n      grid-template-columns: repeat(3, minmax(0, 1fr));\n    }\n    .sm\\:grid-cols-\\[20px_minmax\\(0\\,1fr\\)_120px_64px_20px\\] {\n      grid-template-columns: 20px minmax(0,1fr) 120px 64px 20px;\n    }\n    .sm\\:flex-row {\n      flex-direction: row;\n    }\n    .sm\\:items-baseline {\n      align-items: baseline;\n    }\n    .sm\\:items-end {\n      align-items: flex-end;\n    }\n    .sm\\:items-start {\n      align-items: flex-start;\n    }\n    .sm\\:justify-between {\n      justify-content: space-between;\n    }\n    .sm\\:justify-end {\n      justify-content: flex-end;\n    }\n    .sm\\:gap-3 {\n      gap: calc(var(--spacing) * 3);\n    }\n    .sm\\:gap-x-4 {\n      column-gap: calc(var(--spacing) * 4);\n    }\n    .sm\\:truncate {\n      overflow: hidden;\n      text-overflow: ellipsis;\n      white-space: nowrap;\n    }\n    .sm\\:p-6 {\n      padding: calc(var(--spacing) * 6);\n    }\n    .sm\\:p-10 {\n      padding: calc(var(--spacing) * 10);\n    }\n    .sm\\:px-5 {\n      padding-inline: calc(var(--spacing) * 5);\n    }\n    .sm\\:px-6 {\n      padding-inline: calc(var(--spacing) * 6);\n    }\n    .sm\\:pt-1\\.5 {\n      padding-top: calc(var(--spacing) * 1.5);\n    }\n    .sm\\:pl-0 {\n      padding-left: 0px;\n    }\n    .sm\\:text-\\[23px\\] {\n      font-size: 23px;\n    }\n    .sm\\:text-\\[24px\\] {\n      font-size: 24px;\n    }\n  }\n  @container news (width >= 768px) {\n    .md\\:grid-cols-4 {\n      grid-template-columns: repeat(4, minmax(0, 1fr));\n    }\n  }\n  @container news (width >= 961px) {\n    .lg\\:sticky {\n      position: sticky;\n    }\n    .lg\\:top-6 {\n      top: calc(var(--spacing) * 6);\n    }\n    .lg\\:top-14 {\n      top: calc(var(--spacing) * 14);\n    }\n    .lg\\:right-6 {\n      right: calc(var(--spacing) * 6);\n    }\n    .lg\\:bottom-6 {\n      bottom: calc(var(--spacing) * 6);\n    }\n    .lg\\:bottom-8 {\n      bottom: calc(var(--spacing) * 8);\n    }\n    .lg\\:order-none {\n      order: 0;\n    }\n    .lg\\:col-span-2 {\n      grid-column: span 2 / span 2;\n    }\n    .lg\\:col-span-5 {\n      grid-column: span 5 / span 5;\n    }\n    .lg\\:col-span-7 {\n      grid-column: span 7 / span 7;\n    }\n    .lg\\:row-span-2 {\n      grid-row: span 2 / span 2;\n    }\n    .lg\\:-mx-6 {\n      margin-inline: calc(var(--spacing) * -6);\n    }\n    .lg\\:-mx-7 {\n      margin-inline: calc(var(--spacing) * -7);\n    }\n    .lg\\:mx-0 {\n      margin-inline: 0px;\n    }\n    .lg\\:-mt-6 {\n      margin-top: calc(var(--spacing) * -6);\n    }\n    .lg\\:mt-0 {\n      margin-top: 0px;\n    }\n    .lg\\:mt-2 {\n      margin-top: calc(var(--spacing) * 2);\n    }\n    .lg\\:mt-3 {\n      margin-top: calc(var(--spacing) * 3);\n    }\n    .lg\\:mt-6 {\n      margin-top: calc(var(--spacing) * 6);\n    }\n    .lg\\:mt-7 {\n      margin-top: calc(var(--spacing) * 7);\n    }\n    .lg\\:-mb-\\[72px\\] {\n      margin-bottom: calc(72px * -1);\n    }\n    .lg\\:mb-1 {\n      margin-bottom: var(--spacing);\n    }\n    .lg\\:line-clamp-1 {\n      overflow: hidden;\n      display: -webkit-box;\n      -webkit-box-orient: vertical;\n      -webkit-line-clamp: 1;\n    }\n    .lg\\:line-clamp-3 {\n      overflow: hidden;\n      display: -webkit-box;\n      -webkit-box-orient: vertical;\n      -webkit-line-clamp: 3;\n    }\n    .lg\\:line-clamp-4 {\n      overflow: hidden;\n      display: -webkit-box;\n      -webkit-box-orient: vertical;\n      -webkit-line-clamp: 4;\n    }\n    .lg\\:line-clamp-none {\n      overflow: visible;\n      display: block;\n      -webkit-box-orient: horizontal;\n      -webkit-line-clamp: unset;\n    }\n    .lg\\:block {\n      display: block;\n    }\n    .lg\\:flex {\n      display: flex;\n    }\n    .lg\\:grid {\n      display: grid;\n    }\n    .lg\\:hidden {\n      display: none;\n    }\n    .lg\\:inline-flex {\n      display: inline-flex;\n    }\n    .lg\\:min-h-dvh {\n      min-height: 100cqh;\n    }\n    .lg\\:w-60 {\n      width: calc(var(--spacing) * 60);\n    }\n    .lg\\:max-w-\\[1160px\\] {\n      max-width: 1160px;\n    }\n    .lg\\:max-w-\\[var\\(--page-max-wide\\)\\] {\n      max-width: var(--page-max-wide);\n    }\n    .lg\\:min-w-0 {\n      min-width: 0px;\n    }\n    .lg\\:grid-cols-2 {\n      grid-template-columns: repeat(2, minmax(0, 1fr));\n    }\n    .lg\\:grid-cols-3 {\n      grid-template-columns: repeat(3, minmax(0, 1fr));\n    }\n    .lg\\:grid-cols-12 {\n      grid-template-columns: repeat(12, minmax(0, 1fr));\n    }\n    .lg\\:grid-cols-\\[44px_minmax\\(0\\,1fr\\)_auto_104px_76px\\] {\n      grid-template-columns: 44px minmax(0,1fr) auto 104px 76px;\n    }\n    .lg\\:grid-cols-\\[48px_minmax\\(0\\,1fr\\)\\] {\n      grid-template-columns: 48px minmax(0,1fr);\n    }\n    .lg\\:grid-cols-\\[76px_22px_minmax\\(0\\,1fr\\)\\] {\n      grid-template-columns: 76px 22px minmax(0,1fr);\n    }\n    .lg\\:grid-cols-\\[minmax\\(0\\,1fr\\)_240px\\] {\n      grid-template-columns: minmax(0,1fr) 240px;\n    }\n    .lg\\:grid-cols-\\[minmax\\(0\\,1fr\\)_300px\\] {\n      grid-template-columns: minmax(0,1fr) 300px;\n    }\n    .lg\\:flex-col {\n      flex-direction: column;\n    }\n    .lg\\:flex-row {\n      flex-direction: row;\n    }\n    .lg\\:items-center {\n      align-items: center;\n    }\n    .lg\\:items-start {\n      align-items: flex-start;\n    }\n    .lg\\:justify-between {\n      justify-content: space-between;\n    }\n    .lg\\:gap-4 {\n      gap: calc(var(--spacing) * 4);\n    }\n    .lg\\:gap-5 {\n      gap: calc(var(--spacing) * 5);\n    }\n    .lg\\:gap-6 {\n      gap: calc(var(--spacing) * 6);\n    }\n    .lg\\:gap-10 {\n      gap: calc(var(--spacing) * 10);\n    }\n    :where(.lg\\:space-y-0 > :not(:last-child)) {\n      --tw-space-y-reverse: 0;\n      margin-block-start: 0;\n      margin-block-end: 0;\n    }\n    :where(.lg\\:space-y-3 > :not(:last-child)) {\n      --tw-space-y-reverse: 0;\n      margin-block-start: calc(calc(var(--spacing) * 3) * var(--tw-space-y-reverse));\n      margin-block-end: calc(calc(var(--spacing) * 3) * calc(1 - var(--tw-space-y-reverse)));\n    }\n    .lg\\:gap-x-6 {\n      column-gap: calc(var(--spacing) * 6);\n    }\n    .lg\\:gap-x-12 {\n      column-gap: calc(var(--spacing) * 12);\n    }\n    .lg\\:self-start {\n      align-self: flex-start;\n    }\n    .lg\\:card {\n      background: var(--surface);\n      border: 1px solid var(--line);\n      border-radius: var(--radius-card);\n    }\n    .lg\\:rounded-none {\n      border-radius: 0;\n    }\n    .lg\\:border-t {\n      border-top-style: var(--tw-border-style);\n      border-top-width: 1px;\n    }\n    .lg\\:border-b-0 {\n      border-bottom-style: var(--tw-border-style);\n      border-bottom-width: 0px;\n    }\n    .lg\\:card-hover {\n      transition: border-color 150ms var(--ease-out-quart);\n    }\n    .lg\\:card-hover:hover {\n      border-color: var(--line-strong);\n    }\n    .lg\\:border-line-soft {\n      border-color: var(--color-line-soft);\n    }\n    .lg\\:bg-transparent {\n      background-color: transparent;\n    }\n    .lg\\:p-6 {\n      padding: calc(var(--spacing) * 6);\n    }\n    .lg\\:p-\\[22px\\] {\n      padding: 22px;\n    }\n    .lg\\:px-0 {\n      padding-inline: 0px;\n    }\n    .lg\\:px-5 {\n      padding-inline: calc(var(--spacing) * 5);\n    }\n    .lg\\:px-6 {\n      padding-inline: calc(var(--spacing) * 6);\n    }\n    .lg\\:px-8 {\n      padding-inline: calc(var(--spacing) * 8);\n    }\n    .lg\\:px-10 {\n      padding-inline: calc(var(--spacing) * 10);\n    }\n    .lg\\:px-\\[18px\\] {\n      padding-inline: 18px;\n    }\n    .lg\\:py-0 {\n      padding-block: 0px;\n    }\n    .lg\\:py-3\\.5 {\n      padding-block: calc(var(--spacing) * 3.5);\n    }\n    .lg\\:py-\\[15px\\] {\n      padding-block: 15px;\n    }\n    .lg\\:pt-0 {\n      padding-top: 0px;\n    }\n    .lg\\:pt-1 {\n      padding-top: var(--spacing);\n    }\n    .lg\\:pt-2 {\n      padding-top: calc(var(--spacing) * 2);\n    }\n    .lg\\:pt-3 {\n      padding-top: calc(var(--spacing) * 3);\n    }\n    .lg\\:pt-4 {\n      padding-top: calc(var(--spacing) * 4);\n    }\n    .lg\\:pt-5 {\n      padding-top: calc(var(--spacing) * 5);\n    }\n    .lg\\:pt-8 {\n      padding-top: calc(var(--spacing) * 8);\n    }\n    .lg\\:pt-9 {\n      padding-top: calc(var(--spacing) * 9);\n    }\n    .lg\\:pt-\\[15px\\] {\n      padding-top: 15px;\n    }\n    .lg\\:pt-\\[17px\\] {\n      padding-top: 17px;\n    }\n    .lg\\:pb-0 {\n      padding-bottom: 0px;\n    }\n    .lg\\:pb-3 {\n      padding-bottom: calc(var(--spacing) * 3);\n    }\n    .lg\\:pb-5 {\n      padding-bottom: calc(var(--spacing) * 5);\n    }\n    .lg\\:pb-16 {\n      padding-bottom: calc(var(--spacing) * 16);\n    }\n    .lg\\:pb-\\[14px\\] {\n      padding-bottom: 14px;\n    }\n    .lg\\:pb-\\[56px\\] {\n      padding-bottom: 56px;\n    }\n    .lg\\:pl-\\[max\\(1\\.25rem\\,var\\(--dsh-frame-leading-clearance\\,0px\\)\\)\\] {\n      padding-left: max(1.25rem, var(--dsh-frame-leading-clearance,0px));\n    }\n    .lg\\:text-\\[12\\.5px\\] {\n      font-size: 12.5px;\n    }\n    .lg\\:text-\\[15\\.5px\\] {\n      font-size: 15.5px;\n    }\n    .lg\\:text-\\[15px\\] {\n      font-size: 15px;\n    }\n    .lg\\:text-\\[17px\\] {\n      font-size: 17px;\n    }\n    .lg\\:text-\\[25px\\] {\n      font-size: 25px;\n    }\n    .lg\\:text-\\[26px\\] {\n      font-size: 26px;\n    }\n    .lg\\:text-\\[32px\\] {\n      font-size: 32px;\n    }\n    .lg\\:text-\\[36px\\] {\n      font-size: 36px;\n    }\n    .lg\\:leading-6 {\n      --tw-leading: calc(var(--spacing) * 6);\n      line-height: calc(var(--spacing) * 6);\n    }\n    .lg\\:leading-\\[1\\.34\\] {\n      --tw-leading: 1.34;\n      line-height: 1.34;\n    }\n    .lg\\:leading-\\[1\\.38\\] {\n      --tw-leading: 1.38;\n      line-height: 1.38;\n    }\n    .lg\\:leading-\\[1\\.75\\] {\n      --tw-leading: 1.75;\n      line-height: 1.75;\n    }\n    .lg\\:font-\\[730\\] {\n      --tw-font-weight: 730;\n      font-weight: 730;\n    }\n    .lg\\:font-semibold {\n      --tw-font-weight: var(--font-weight-semibold);\n      font-weight: var(--font-weight-semibold);\n    }\n    .lg\\:text-ink-3 {\n      color: var(--color-ink-3);\n    }\n    .lg\\:last\\:pb-0:last-child {\n      padding-bottom: 0px;\n    }\n    @media (hover: hover) {\n      .lg\\:hover\\:bg-hover:hover {\n        background-color: var(--color-hover);\n      }\n    }\n  }\n  @container news (width >= 1280px) {\n    .xl\\:order-none {\n      order: 0;\n    }\n    .xl\\:col-span-4 {\n      grid-column: span 4 / span 4;\n    }\n    .xl\\:col-span-8 {\n      grid-column: span 8 / span 8;\n    }\n    .xl\\:mt-8 {\n      margin-top: calc(var(--spacing) * 8);\n    }\n    .xl\\:mt-10 {\n      margin-top: calc(var(--spacing) * 10);\n    }\n    .xl\\:aspect-\\[16\\/10\\] {\n      aspect-ratio: 16/10;\n    }\n    .xl\\:grid-cols-4 {\n      grid-template-columns: repeat(4, minmax(0, 1fr));\n    }\n    .xl\\:grid-cols-\\[1fr_380px\\] {\n      grid-template-columns: 1fr 380px;\n    }\n    .xl\\:grid-cols-\\[1fr_420px\\] {\n      grid-template-columns: 1fr 420px;\n    }\n    .xl\\:grid-cols-\\[minmax\\(0\\,1fr\\)_minmax\\(0\\,0\\.72fr\\)\\] {\n      grid-template-columns: minmax(0,1fr) minmax(0,0.72fr);\n    }\n    .xl\\:gap-7 {\n      gap: calc(var(--spacing) * 7);\n    }\n    .xl\\:text-\\[20px\\] {\n      font-size: 20px;\n    }\n    .xl\\:text-\\[36px\\] {\n      font-size: 36px;\n    }\n    .xl\\:leading-\\[1\\.3\\] {\n      --tw-leading: 1.3;\n      line-height: 1.3;\n    }\n    .xl\\:leading-\\[1\\.7\\] {\n      --tw-leading: 1.7;\n      line-height: 1.7;\n    }\n  }\n  @container news (width >= 1536px) {\n    .\\32 xl\\:block {\n      display: block;\n    }\n    .\\32 xl\\:hidden {\n      display: none;\n    }\n    .\\32 xl\\:grid-cols-3 {\n      grid-template-columns: repeat(3, minmax(0, 1fr));\n    }\n    .\\32 xl\\:grid-cols-\\[minmax\\(0\\,1fr\\)_340px\\] {\n      grid-template-columns: minmax(0,1fr) 340px;\n    }\n    .\\32 xl\\:grid-cols-\\[minmax\\(200px\\,1fr\\)_minmax\\(0\\,760px\\)_minmax\\(200px\\,1fr\\)\\] {\n      grid-template-columns: minmax(200px,1fr) minmax(0,760px) minmax(200px,1fr);\n    }\n    .\\32 xl\\:gap-x-12 {\n      column-gap: calc(var(--spacing) * 12);\n    }\n    .\\32 xl\\:pt-1 {\n      padding-top: var(--spacing);\n    }\n  }\n  @container (width >= 520px) {\n    .\\@\\[520px\\]\\:h-\\[70px\\] {\n      height: 70px;\n    }\n    .\\@\\[520px\\]\\:h-\\[74px\\] {\n      height: 74px;\n    }\n    .\\@\\[520px\\]\\:text-\\[40px\\] {\n      font-size: 40px;\n    }\n  }\n  @container (width >= 560px) {\n    .\\@\\[560px\\]\\:text-justify {\n      text-align: justify;\n    }\n  }\n  @container (width >= 640px) {\n    .\\@\\[640px\\]\\:inline {\n      display: inline;\n    }\n    .\\@\\[640px\\]\\:grid-cols-\\[minmax\\(0\\,1fr\\)_minmax\\(0\\,38\\%\\)\\] {\n      grid-template-columns: minmax(0,1fr) minmax(0,38%);\n    }\n  }\n  @container (width >= 760px) {\n    .\\@\\[760px\\]\\:block {\n      display: block;\n    }\n    .\\@\\[760px\\]\\:columns-2 {\n      columns: 2;\n    }\n    .\\@\\[760px\\]\\:grid-cols-2 {\n      grid-template-columns: repeat(2, minmax(0, 1fr));\n    }\n    .\\@\\[760px\\]\\:gap-x-12 {\n      column-gap: calc(var(--spacing) * 12);\n    }\n    .\\@\\[760px\\]\\:border-t-0 {\n      border-top-style: var(--tw-border-style);\n      border-top-width: 0px;\n    }\n    .\\@\\[760px\\]\\:border-l {\n      border-left-style: var(--tw-border-style);\n      border-left-width: 1px;\n    }\n    .\\@\\[760px\\]\\:pr-10 {\n      padding-right: calc(var(--spacing) * 10);\n    }\n    .\\@\\[760px\\]\\:pl-10 {\n      padding-left: calc(var(--spacing) * 10);\n    }\n    .\\@\\[760px\\]\\:\\[column-rule\\:1px_solid_var\\(--line\\)\\] {\n      column-rule: 1px solid var(--line);\n    }\n  }\n  @container (width >= 880px) {\n    .\\@\\[880px\\]\\:mt-4 {\n      margin-top: calc(var(--spacing) * 4);\n    }\n    .\\@\\[880px\\]\\:mt-7 {\n      margin-top: calc(var(--spacing) * 7);\n    }\n    .\\@\\[880px\\]\\:h-\\[98px\\] {\n      height: 98px;\n    }\n    .\\@\\[880px\\]\\:w-\\[150px\\] {\n      width: 150px;\n    }\n    .\\@\\[880px\\]\\:w-\\[196px\\] {\n      width: 196px;\n    }\n    .\\@\\[880px\\]\\:grid-cols-\\[minmax\\(0\\,1fr\\)_300px\\] {\n      grid-template-columns: minmax(0,1fr) 300px;\n    }\n    .\\@\\[880px\\]\\:gap-4 {\n      gap: calc(var(--spacing) * 4);\n    }\n    .\\@\\[880px\\]\\:gap-10 {\n      gap: calc(var(--spacing) * 10);\n    }\n    .\\@\\[880px\\]\\:border-t-0 {\n      border-top-style: var(--tw-border-style);\n      border-top-width: 0px;\n    }\n    .\\@\\[880px\\]\\:border-r {\n      border-right-style: var(--tw-border-style);\n      border-right-width: 1px;\n    }\n    .\\@\\[880px\\]\\:border-line {\n      border-color: var(--color-line);\n    }\n    .\\@\\[880px\\]\\:py-4 {\n      padding-block: calc(var(--spacing) * 4);\n    }\n    .\\@\\[880px\\]\\:py-8 {\n      padding-block: calc(var(--spacing) * 8);\n    }\n    .\\@\\[880px\\]\\:py-10 {\n      padding-block: calc(var(--spacing) * 10);\n    }\n    .\\@\\[880px\\]\\:pt-16 {\n      padding-top: calc(var(--spacing) * 16);\n    }\n    .\\@\\[880px\\]\\:pr-10 {\n      padding-right: calc(var(--spacing) * 10);\n    }\n    .\\@\\[880px\\]\\:pl-8 {\n      padding-left: calc(var(--spacing) * 8);\n    }\n    .\\@\\[880px\\]\\:pl-10 {\n      padding-left: calc(var(--spacing) * 10);\n    }\n    .\\@\\[880px\\]\\:text-\\[12\\.5px\\] {\n      font-size: 12.5px;\n    }\n    .\\@\\[880px\\]\\:text-\\[17\\.5px\\] {\n      font-size: 17.5px;\n    }\n    .\\@\\[880px\\]\\:text-\\[18px\\] {\n      font-size: 18px;\n    }\n    .\\@\\[880px\\]\\:text-\\[20px\\] {\n      font-size: 20px;\n    }\n    .\\@\\[880px\\]\\:text-\\[24px\\] {\n      font-size: 24px;\n    }\n    .\\@\\[880px\\]\\:text-\\[28px\\] {\n      font-size: 28px;\n    }\n    .\\@\\[880px\\]\\:text-\\[30px\\] {\n      font-size: 30px;\n    }\n    .\\@\\[880px\\]\\:text-\\[64px\\] {\n      font-size: 64px;\n    }\n  }\n  @container (width >= 1040px) {\n    .\\@\\[1040px\\]\\:h-\\[112px\\] {\n      height: 112px;\n    }\n    .\\@\\[1040px\\]\\:columns-3 {\n      columns: 3;\n    }\n    .\\@\\[1040px\\]\\:grid-cols-\\[minmax\\(0\\,1fr\\)_340px\\] {\n      grid-template-columns: minmax(0,1fr) 340px;\n    }\n    .\\@\\[1040px\\]\\:pr-12 {\n      padding-right: calc(var(--spacing) * 12);\n    }\n    .\\@\\[1040px\\]\\:pl-12 {\n      padding-left: calc(var(--spacing) * 12);\n    }\n    .\\@\\[1040px\\]\\:text-\\[48px\\] {\n      font-size: 48px;\n    }\n    .\\@\\[1040px\\]\\:leading-\\[1\\.22\\] {\n      --tw-leading: 1.22;\n      line-height: 1.22;\n    }\n  }\n  .\\[\\&_path\\]\\:fill-current path {\n    fill: currentcolor;\n  }\n  .\\[\\&\\>\\*\\]\\:w-full > * {\n    width: 100%;\n  }\n}\n:scope {\n  --page-max-wide: max(1200px, calc(270cqh - 64px));\n  --page-max-reading: max(1100px, calc(200cqh - 64px));\n  color-scheme: light;\n  --surface: var(--sdsh-panel-surface, var(--dsw-alias-bg-layer-1, light-dark(#fff, #232324)));\n  --inset: var(--sdsh-inset-surface, var(--dsw-alias-bg-layer-2, light-dark(#f5f6f8, #2c2c2e)));\n  --raised: var(--dsw-alias-bg-layer-1, light-dark(#fff, #232324));\n  --field: var(--dsw-alias-bg-layer-1, light-dark(#fff, #232324));\n  --ink: var(--dsw-alias-label-primary, light-dark(#14171c, #f1f4f9));\n  --ink-2: var(--dsw-alias-label-secondary, light-dark(#39465b, #c3ccdb));\n  --ink-3: var(--dsw-alias-label-secondary, light-dark(#39465b, #c3ccdb));\n  --ink-4: var(--dsw-alias-label-tertiary, light-dark(#586579, #aab7ca));\n  --line: var(--dsw-alias-border-l1, light-dark(#e2e8f0, rgb(255 255 255 / 8%)));\n  --line-strong: var(--dsw-alias-border-l2, light-dark(#cbd5e1, rgb(255 255 255 / 14%)));\n  --hover: var(--dsw-alias-interactive-bg-hover, light-dark(rgb(23 28 38 / 5%), rgb(241 244 249 / 6%)));\n  --press: var(--dsw-alias-interactive-bg-active, light-dark(rgb(23 28 38 / 9%), rgb(241 244 249 / 10%)));\n  --accent: var(--dsw-alias-state-business-primary, #3b76f6);\n  --selected: var(--vora-selected, var(--dsw-alias-interactive-bg-active, light-dark(rgb(23 28 38 / 9%), rgb(241 244 249 / 10%))));\n  --link: var(--dsw-alias-link, light-dark(#245bdb, #8eafff));\n  --primary: var(--sdsh-primary-fill, var(--dsw-alias-button-primary-fill, light-dark(#171c26, #f1f4f9)));\n  --primary-hover: var(--sdsh-primary-hover, var(--dsw-alias-button-primary-hover, light-dark(#39465b, #c3ccdb)));\n  --primary-pressed: var(--sdsh-primary-pressed, var(--dsw-alias-button-primary-hover, light-dark(#39465b, #c3ccdb)));\n  --on-primary: var(--sdsh-on-primary, var(--dsw-alias-label-primary-inverted, light-dark(#fff, #171c26)));\n  --track: var(--sdsh-segment-track, var(--dsw-alias-bg-layer-2, light-dark(#eef1f5, #1c2633)));\n  --error: var(--dsw-alias-state-error-primary, light-dark(#c2261b, #ff6b5e));\n  --warn: var(--dsw-alias-state-warn-primary, light-dark(#a15c00, #ffb300));\n  --ok: var(--dsw-alias-state-success-primary, light-dark(#15803d, #4bff9a));\n  --warn-ink: var(--warn);\n  @supports (color: color-mix(in lab, red, red)) {\n    --warn-ink: color-mix(in srgb, var(--warn), var(--ink) 50%);\n  }\n  --ok-ink: var(--ok);\n  @supports (color: color-mix(in lab, red, red)) {\n    --ok-ink: color-mix(in srgb, var(--ok), var(--ink) 50%);\n  }\n  --error-ink: var(--error);\n  @supports (color: color-mix(in lab, red, red)) {\n    --error-ink: color-mix(in srgb, var(--error), var(--ink) 25%);\n  }\n  --error-soft: var(--error);\n  @supports (color: color-mix(in lab, red, red)) {\n    --error-soft: color-mix(in srgb, var(--error) 10%, transparent);\n  }\n  --warn-soft: var(--warn);\n  @supports (color: color-mix(in lab, red, red)) {\n    --warn-soft: color-mix(in srgb, var(--warn) 14%, transparent);\n  }\n  --ok-soft: var(--ok);\n  @supports (color: color-mix(in lab, red, red)) {\n    --ok-soft: color-mix(in srgb, var(--ok) 12%, transparent);\n  }\n  --float: var(--sdsh-float-surface, var(--dsw-specific-menu, var(--raised)));\n  --float-filter: var(--sdsh-float-filter, var(--dsw-menu-backdrop-filter, none));\n  --float-shadow: var(--sdsh-float-shadow, var(--dsw-elevation-panel, 0 4px 16px rgb(0 0 0 / 15%)));\n  --thumb-shadow: 0 1px 2px rgb(0 0 0 / 10%), 0 3px 8px rgb(0 0 0 / 6%);\n  --selection: var(--accent);\n  @supports (color: color-mix(in lab, red, red)) {\n    --selection: color-mix(in srgb, var(--accent) 16%, transparent);\n  }\n}\n:scope[data-theme="dark"] {\n  color-scheme: dark;\n  --thumb-shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 3px 8px rgb(0 0 0 / 24%);\n}\n@layer base {\n  :scope {\n    -webkit-text-size-adjust: 100%;\n    text-rendering: optimizeLegibility;\n    -webkit-font-smoothing: antialiased;\n    -moz-osx-font-smoothing: grayscale;\n    -webkit-tap-highlight-color: transparent;\n  }\n  :scope {\n    color: var(--ink);\n    font-family: var(--font-sans);\n    font-size: 14px;\n    line-height: 1.5;\n  }\n  ::selection {\n    background: var(--selection);\n  }\n  :focus-visible {\n    outline: 2px solid var(--accent);\n    outline-offset: 2px;\n  }\n  a {\n    color: inherit;\n    text-decoration: none;\n  }\n  button {\n    cursor: pointer;\n  }\n  button:disabled {\n    cursor: default;\n  }\n  img {\n    max-width: 100%;\n  }\n}\n@layer components {\n  .glass-pop {\n    background: var(--float);\n    -webkit-backdrop-filter: var(--float-filter);\n    backdrop-filter: var(--float-filter);\n    box-shadow: var(--float-shadow);\n  }\n  .glass-bar {\n    background: var(--sdsh-bar-surface, var(--surface));\n    -webkit-backdrop-filter: var(--sdsh-bar-filter, none);\n    backdrop-filter: var(--sdsh-bar-filter, none);\n  }\n  .sticky-bar {\n    transition: background-color 150ms var(--ease-out-quart);\n  }\n  .sticky-bar[data-stuck] {\n    background: var(--sdsh-bar-surface, var(--surface));\n    -webkit-backdrop-filter: var(--sdsh-bar-filter, none);\n    backdrop-filter: var(--sdsh-bar-filter, none);\n  }\n  .scrim {\n    background: var(--sdsh-scrim, var(--dsw-alias-bg-mask-1, light-dark(rgb(0 0 0 / 50%), rgb(0 0 0 / 70%))));\n    -webkit-backdrop-filter: var(--sdsh-scrim-filter, var(--dsw-mask-blur, blur(4px)));\n    backdrop-filter: var(--sdsh-scrim-filter, var(--dsw-mask-blur, blur(4px)));\n  }\n  .news-tooltip {\n    z-index: 110;\n    max-width: 320px;\n    padding: 4px 8px;\n    border-radius: var(--radius-control);\n    background: var(--dsw-alias-tooltip-bg, #171c26);\n    color: #fff;\n    font-size: 12px;\n    line-height: 1.5;\n    animation: aihot-fade-in 150ms var(--ease-out-quart) both;\n  }\n  .num {\n    font-variant-numeric: tabular-nums;\n  }\n  .mono {\n    font-family: var(--font-mono);\n    font-variant-numeric: tabular-nums;\n  }\n  .chip {\n    display: inline-flex;\n    align-items: center;\n    gap: 4px;\n    height: 22px;\n    padding: 0 8px;\n    border: 1px solid var(--line);\n    border-radius: var(--radius-action);\n    color: var(--ink-3);\n    font-size: 12px;\n    font-weight: 500;\n    white-space: nowrap;\n    transition: background-color 150ms var(--ease-out-quart);\n  }\n  a.chip:hover {\n    background: var(--hover);\n  }\n  .skeleton {\n    background: var(--dsw-alias-bg-skeleton, var(--inset));\n    border-radius: var(--radius-control);\n  }\n  .scrollbar-none {\n    scrollbar-width: none;\n  }\n  .scrollbar-none::-webkit-scrollbar {\n    display: none;\n  }\n  .scrollbar-thin {\n    scrollbar-width: thin;\n    scrollbar-color: var(--line-strong) transparent;\n  }\n  .disclosure > summary {\n    list-style: none;\n    cursor: pointer;\n  }\n  .disclosure > summary::-webkit-details-marker {\n    display: none;\n  }\n}\n@supports (interpolate-size: allow-keywords) {\n  .disclosure {\n    interpolate-size: allow-keywords;\n  }\n  .disclosure::details-content {\n    block-size: 0;\n    overflow: clip;\n    transition: block-size 200ms var(--ease-out-quart), content-visibility 200ms allow-discrete;\n  }\n  .disclosure[open]::details-content {\n    block-size: auto;\n  }\n}\n@keyframes fade-up {\n  from {\n    opacity: 0;\n    transform: translateY(6px);\n  }\n  to {\n    opacity: 1;\n    transform: none;\n  }\n}\n@keyframes spin-slow {\n  to {\n    transform: rotate(360deg);\n  }\n}\n.animate-fade-up {\n  animation: fade-up 280ms var(--ease-out-quart) both;\n}\n@keyframes aihot-collapse-in {\n  from {\n    grid-template-rows: 0fr;\n    opacity: 0;\n  }\n  to {\n    grid-template-rows: 1fr;\n    opacity: 1;\n  }\n}\n@keyframes aihot-collapse-out {\n  from {\n    grid-template-rows: 1fr;\n    opacity: 1;\n  }\n  to {\n    grid-template-rows: 0fr;\n    opacity: 0;\n  }\n}\n@keyframes aihot-fade-in {\n  from {\n    opacity: 0;\n  }\n}\n@keyframes aihot-fade-out {\n  to {\n    opacity: 0;\n  }\n}\n@keyframes aihot-drop-in {\n  from {\n    opacity: 0;\n    transform: translateY(-4px) scale(0.98);\n  }\n}\n@keyframes aihot-drop-out {\n  to {\n    opacity: 0;\n    transform: translateY(-4px) scale(0.98);\n  }\n}\n@keyframes aihot-notice-in {\n  from {\n    opacity: 0;\n    transform: translateY(-6px);\n  }\n}\n@keyframes aihot-zoom-in {\n  from {\n    transform: scale(0.96);\n  }\n}\n@keyframes aihot-zoom-out {\n  to {\n    transform: scale(0.98);\n  }\n}\n@keyframes aihot-sheet-in {\n  from {\n    transform: translateY(100%);\n  }\n}\n@keyframes aihot-sheet-out {\n  to {\n    transform: translateY(100%);\n  }\n}\n@keyframes aihot-slide-in-x {\n  from {\n    opacity: 0;\n    transform: translateX(10px);\n  }\n}\n@keyframes aihot-swap-in {\n  from {\n    opacity: 0;\n    transform: scale(0.7);\n  }\n}\n@keyframes aihot-bump {\n  from {\n    transform: scale(0.7);\n  }\n  to {\n    transform: scale(1);\n  }\n}\n@keyframes aihot-pop-in {\n  from {\n    opacity: 0;\n    transform: scale(0.6);\n  }\n  to {\n    opacity: 1;\n    transform: scale(1);\n  }\n}\n@keyframes aihot-draw {\n  from {\n    stroke-dashoffset: 1;\n  }\n  to {\n    stroke-dashoffset: 0;\n  }\n}\n@keyframes news-dialog-in {\n  from {\n    opacity: 0;\n    transform: translateY(8px) scale(0.96);\n  }\n}\n.news-overlay[data-state="open"] {\n  animation: aihot-fade-in 150ms var(--ease-out-quart) both;\n}\n.news-overlay[data-state="closed"], .news-dialog[data-state="closed"] {\n  animation: aihot-fade-out 150ms cubic-bezier(0.4, 0, 1, 1) both;\n}\n.news-dialog[data-state="open"] {\n  animation: news-dialog-in 250ms var(--ease-out-quart) both;\n}\n.anim-collapse-in {\n  animation: aihot-collapse-in var(--anim-ms, 240ms) var(--ease-out-quart) both;\n}\n.anim-collapse-out {\n  animation: aihot-collapse-out var(--anim-ms, 240ms) var(--ease-out-quart) both;\n}\n.anim-fade-in {\n  animation: aihot-fade-in var(--anim-ms, 160ms) ease-out both;\n}\n.anim-fade-out {\n  animation: aihot-fade-out var(--anim-ms, 160ms) ease-in both;\n}\n.anim-drop-in {\n  animation: aihot-drop-in 140ms var(--ease-out-quart) both;\n}\n.anim-drop-out {\n  animation: aihot-drop-out 140ms ease-in both;\n}\n.anim-notice-in {\n  animation: aihot-notice-in 200ms var(--ease-out-quart) both;\n}\n.anim-zoom-in {\n  animation: aihot-zoom-in 180ms var(--ease-out-quart) both;\n}\n.anim-zoom-out {\n  animation: aihot-zoom-out 160ms ease-in both;\n}\n.anim-sheet-in {\n  animation: aihot-sheet-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;\n}\n.anim-sheet-out {\n  animation: aihot-sheet-out 220ms cubic-bezier(0.4, 0, 1, 1) both;\n}\n.anim-slide-in-x {\n  animation: aihot-slide-in-x 160ms var(--ease-out-quart) both;\n}\n.anim-swap-in {\n  animation: aihot-swap-in 120ms var(--ease-out-quart) both;\n}\n.anim-bump {\n  animation: aihot-bump 320ms var(--ease-out-quart) both;\n}\n.anim-pop-in {\n  animation: aihot-pop-in 460ms var(--ease-out-quart) both;\n}\n.anim-draw {\n  stroke-dasharray: 1;\n  animation: aihot-draw 900ms var(--ease-out-quart) both;\n}\n::view-transition-old(root), ::view-transition-new(root) {\n  animation-duration: 200ms;\n  animation-timing-function: cubic-bezier(0.25, 1, 0.5, 1);\n}\n@media (prefers-reduced-motion: reduce) {\n  *, *::before, *::after {\n    animation-duration: 0.01ms !important;\n    animation-iteration-count: 1 !important;\n    transition-duration: 0.01ms !important;\n    scroll-behavior: auto !important;\n  }\n  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {\n    animation: none !important;\n  }\n}\n.prose {\n  color: var(--ink);\n  font-size: 17px;\n  line-height: 1.8;\n  letter-spacing: 0.012em;\n  overflow-wrap: anywhere;\n}\n@container news (min-width: 80rem) {\n  .prose {\n    font-size: 18px;\n  }\n}\n.prose > * + * {\n  margin-top: 1.2em;\n}\n.prose p {\n  margin: 0;\n}\n.prose p + p {\n  margin-top: 1.2em;\n}\n.prose h2, .prose h3, .prose h4, .prose h5 {\n  color: var(--ink);\n  font-weight: 600;\n  line-height: 1.4;\n  letter-spacing: 0;\n  scroll-margin-top: 88px;\n}\n.prose h2 {\n  font-size: 1.26em;\n  margin-top: 2.2em;\n}\n.prose h3 {\n  font-size: 1.1em;\n  margin-top: 1.8em;\n}\n.prose h4, .prose h5 {\n  font-size: 1em;\n  margin-top: 1.5em;\n}\n.prose :is(h2, h3, h4, h5) + * {\n  margin-top: 0.7em;\n}\n.prose a {\n  color: var(--link);\n  text-decoration: underline;\n  text-decoration-color: var(--link);\n  @supports (color: color-mix(in lab, red, red)) {\n    text-decoration-color: color-mix(in srgb, var(--link) 35%, transparent);\n  }\n  text-underline-offset: 3px;\n  transition: text-decoration-color 120ms;\n}\n.prose a:hover {\n  text-decoration-color: var(--link);\n}\n.prose strong, .prose b {\n  color: var(--ink);\n  font-weight: 600;\n}\n.prose ul, .prose ol {\n  padding-left: 1.4em;\n}\n.prose ul {\n  list-style: disc;\n}\n.prose ol {\n  list-style: decimal;\n}\n.prose li + li {\n  margin-top: 0.35em;\n}\n.prose li::marker {\n  color: var(--ink-4);\n}\n.prose blockquote {\n  border-left: 3px solid var(--line-strong);\n  padding: 0.1em 0 0.1em 1em;\n  color: var(--ink-3);\n}\n.prose img, .prose video {\n  border-radius: var(--radius-tile);\n  margin-inline: auto;\n  height: auto;\n  background: var(--inset);\n}\n.prose figure {\n  margin: 1.5em 0;\n}\n.prose figcaption {\n  font-size: 13px;\n  color: var(--ink-4);\n  text-align: center;\n  margin-top: 0.6em;\n}\n.prose code {\n  font-family: var(--font-mono);\n  font-size: 0.86em;\n  background: var(--inset);\n  border: 1px solid var(--line);\n  padding: 0.1em 0.35em;\n  border-radius: var(--radius-mark);\n}\n.prose pre {\n  position: relative;\n  font-family: var(--font-mono);\n  font-size: 13px;\n  line-height: 1.65;\n  background: var(--inset);\n  border: 1px solid var(--line);\n  border-radius: var(--radius-tile);\n  padding: 0.9em 1em;\n  overflow-x: auto;\n}\n.prose pre code {\n  background: none;\n  border: 0;\n  padding: 0;\n  font-size: inherit;\n}\n.prose table {\n  display: block;\n  overflow-x: auto;\n  border-collapse: collapse;\n  font-size: 14px;\n  line-height: 1.55;\n}\n.prose th, .prose td {\n  border: 1px solid var(--line);\n  padding: 0.5em 0.75em;\n  text-align: left;\n}\n.prose th {\n  background: var(--inset);\n  font-weight: 600;\n}\n.prose hr {\n  border: 0;\n  border-top: 1px solid var(--line);\n  margin: 2em 0;\n}\n.prose-compact {\n  font-size: 15px;\n  line-height: 1.85;\n  color: var(--ink-2);\n}\n@container news (min-width: 80rem) {\n  .prose-compact {\n    font-size: 16px;\n    line-height: 1.85;\n  }\n}\n.prose-compact h2 {\n  font-size: 18px;\n  font-weight: 600;\n  margin-top: 2.2em;\n  padding-top: 1.4em;\n  border-top: 1px solid var(--line);\n}\n.prose-compact h3 {\n  font-size: 16px;\n  margin-top: 1.6em;\n}\n.prose-compact table {\n  font-size: 13px;\n}\n.prose-compact td:first-child {\n  color: var(--ink);\n  font-weight: 600;\n  white-space: nowrap;\n}\n@keyframes spin {\n  to {\n    transform: rotate(360deg);\n  }\n}\n@layer properties {\n  @supports ((-webkit-hyphens: none) and (not (margin-trim: inline))) or ((-moz-orient: inline) and (not (color:rgb(from red r g b)))) {\n    *, ::before, ::after, ::backdrop {\n      --tw-translate-x: 0;\n      --tw-translate-y: 0;\n      --tw-translate-z: 0;\n      --tw-scale-x: 1;\n      --tw-scale-y: 1;\n      --tw-scale-z: 1;\n      --tw-rotate-x: initial;\n      --tw-rotate-y: initial;\n      --tw-rotate-z: initial;\n      --tw-skew-x: initial;\n      --tw-skew-y: initial;\n      --tw-pan-x: initial;\n      --tw-pan-y: initial;\n      --tw-pinch-zoom: initial;\n      --tw-space-y-reverse: 0;\n      --tw-divide-y-reverse: 0;\n      --tw-border-style: solid;\n      --tw-leading: initial;\n      --tw-font-weight: initial;\n      --tw-tracking: initial;\n      --tw-ordinal: initial;\n      --tw-slashed-zero: initial;\n      --tw-numeric-figure: initial;\n      --tw-numeric-spacing: initial;\n      --tw-numeric-fraction: initial;\n      --tw-shadow: 0 0 #0000;\n      --tw-shadow-color: initial;\n      --tw-shadow-alpha: 100%;\n      --tw-inset-shadow: 0 0 #0000;\n      --tw-inset-shadow-color: initial;\n      --tw-inset-shadow-alpha: 100%;\n      --tw-ring-color: initial;\n      --tw-ring-shadow: 0 0 #0000;\n      --tw-inset-ring-color: initial;\n      --tw-inset-ring-shadow: 0 0 #0000;\n      --tw-ring-inset: initial;\n      --tw-ring-offset-width: 0px;\n      --tw-ring-offset-color: #fff;\n      --tw-ring-offset-shadow: 0 0 #0000;\n      --tw-outline-style: solid;\n      --tw-blur: initial;\n      --tw-brightness: initial;\n      --tw-contrast: initial;\n      --tw-grayscale: initial;\n      --tw-hue-rotate: initial;\n      --tw-invert: initial;\n      --tw-opacity: initial;\n      --tw-saturate: initial;\n      --tw-sepia: initial;\n      --tw-drop-shadow: initial;\n      --tw-drop-shadow-color: initial;\n      --tw-drop-shadow-alpha: 100%;\n      --tw-drop-shadow-size: initial;\n      --tw-backdrop-blur: initial;\n      --tw-backdrop-brightness: initial;\n      --tw-backdrop-contrast: initial;\n      --tw-backdrop-grayscale: initial;\n      --tw-backdrop-hue-rotate: initial;\n      --tw-backdrop-invert: initial;\n      --tw-backdrop-opacity: initial;\n      --tw-backdrop-saturate: initial;\n      --tw-backdrop-sepia: initial;\n      --tw-duration: initial;\n      --tw-ease: initial;\n      --tw-content: "";\n    }\n  }\n}\n\n}';
+var app_default = '@property --tw-translate-x {\n  syntax: "*";\n  inherits: false;\n  initial-value: 0;\n}\n@property --tw-translate-y {\n  syntax: "*";\n  inherits: false;\n  initial-value: 0;\n}\n@property --tw-translate-z {\n  syntax: "*";\n  inherits: false;\n  initial-value: 0;\n}\n@property --tw-scale-x {\n  syntax: "*";\n  inherits: false;\n  initial-value: 1;\n}\n@property --tw-scale-y {\n  syntax: "*";\n  inherits: false;\n  initial-value: 1;\n}\n@property --tw-scale-z {\n  syntax: "*";\n  inherits: false;\n  initial-value: 1;\n}\n@property --tw-rotate-x {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-rotate-y {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-rotate-z {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-skew-x {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-skew-y {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-pan-x {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-pan-y {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-pinch-zoom {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-space-y-reverse {\n  syntax: "*";\n  inherits: false;\n  initial-value: 0;\n}\n@property --tw-divide-y-reverse {\n  syntax: "*";\n  inherits: false;\n  initial-value: 0;\n}\n@property --tw-border-style {\n  syntax: "*";\n  inherits: false;\n  initial-value: solid;\n}\n@property --tw-leading {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-font-weight {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-tracking {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-ordinal {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-slashed-zero {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-numeric-figure {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-numeric-spacing {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-numeric-fraction {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-shadow {\n  syntax: "*";\n  inherits: false;\n  initial-value: 0 0 #0000;\n}\n@property --tw-shadow-color {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-shadow-alpha {\n  syntax: "<percentage>";\n  inherits: false;\n  initial-value: 100%;\n}\n@property --tw-inset-shadow {\n  syntax: "*";\n  inherits: false;\n  initial-value: 0 0 #0000;\n}\n@property --tw-inset-shadow-color {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-inset-shadow-alpha {\n  syntax: "<percentage>";\n  inherits: false;\n  initial-value: 100%;\n}\n@property --tw-ring-color {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-ring-shadow {\n  syntax: "*";\n  inherits: false;\n  initial-value: 0 0 #0000;\n}\n@property --tw-inset-ring-color {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-inset-ring-shadow {\n  syntax: "*";\n  inherits: false;\n  initial-value: 0 0 #0000;\n}\n@property --tw-ring-inset {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-ring-offset-width {\n  syntax: "<length>";\n  inherits: false;\n  initial-value: 0px;\n}\n@property --tw-ring-offset-color {\n  syntax: "*";\n  inherits: false;\n  initial-value: #fff;\n}\n@property --tw-ring-offset-shadow {\n  syntax: "*";\n  inherits: false;\n  initial-value: 0 0 #0000;\n}\n@property --tw-outline-style {\n  syntax: "*";\n  inherits: false;\n  initial-value: solid;\n}\n@property --tw-blur {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-brightness {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-contrast {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-grayscale {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-hue-rotate {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-invert {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-opacity {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-saturate {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-sepia {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-drop-shadow {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-drop-shadow-color {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-drop-shadow-alpha {\n  syntax: "<percentage>";\n  inherits: false;\n  initial-value: 100%;\n}\n@property --tw-drop-shadow-size {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-backdrop-blur {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-backdrop-brightness {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-backdrop-contrast {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-backdrop-grayscale {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-backdrop-hue-rotate {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-backdrop-invert {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-backdrop-opacity {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-backdrop-saturate {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-backdrop-sepia {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-duration {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-ease {\n  syntax: "*";\n  inherits: false;\n}\n@property --tw-content {\n  syntax: "*";\n  initial-value: "";\n  inherits: false;\n}\n.dsh-news-root{container:news / size;isolation:isolate;position:relative;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;transform:translateZ(0)}.dsh-news-root .news-frame{container:news / size;box-sizing:border-box;height:100%}.dsh-news-root .news-scroll{overflow:auto;overscroll-behavior:contain}\n@scope (.dsh-news-root){\n/*! tailwindcss v4.3.3 | MIT License | https://tailwindcss.com */\n@layer properties;\n@layer theme, base, components, utilities;\n@layer theme {\n  :scope, :scope {\n    --font-sans: var(--dsw-font-family, -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif);\n    --font-mono: ui-monospace, "SF Mono", Menlo, monospace;\n    --spacing: 0.25rem;\n    --container-xs: 20rem;\n    --container-sm: 24rem;\n    --container-md: 28rem;\n    --container-lg: 32rem;\n    --container-xl: 36rem;\n    --container-2xl: 42rem;\n    --text-xl: 1.25rem;\n    --text-xl--line-height: calc(1.75 / 1.25);\n    --font-weight-normal: 400;\n    --font-weight-medium: 500;\n    --font-weight-semibold: 600;\n    --font-weight-black: 900;\n    --tracking-tight: -0.025em;\n    --leading-snug: 1.375;\n    --leading-relaxed: 1.625;\n    --ease-out: cubic-bezier(0, 0, 0.2, 1);\n    --animate-spin: spin 1s linear infinite;\n    --blur-sm: 8px;\n    --default-transition-duration: 150ms;\n    --default-transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);\n    --default-font-family: var(--font-sans);\n    --default-mono-font-family: var(--font-mono);\n    --color-white: #fff;\n    --color-black: #000;\n    --color-bg-sunk: var(--inset);\n    --color-surface: var(--surface);\n    --color-surface-2: var(--inset);\n    --color-raised: var(--raised);\n    --color-field: var(--field);\n    --color-ink: var(--ink);\n    --color-ink-2: var(--ink-2);\n    --color-ink-3: var(--ink-3);\n    --color-ink-4: var(--ink-4);\n    --color-line: var(--line);\n    --color-line-strong: var(--line-strong);\n    --color-line-soft: var(--line);\n    --color-hover: var(--hover);\n    --color-press: var(--press);\n    --color-accent: var(--accent);\n    --color-selected: var(--selected);\n    --color-link: var(--link);\n    --color-primary: var(--primary);\n    --color-primary-hover: var(--primary-hover);\n    --color-primary-pressed: var(--primary-pressed);\n    --color-on-primary: var(--on-primary);\n    --color-track: var(--track);\n    --color-error: var(--error);\n    --color-error-ink: var(--error-ink);\n    --color-error-soft: var(--error-soft);\n    --color-warn: var(--warn);\n    --color-warn-ink: var(--warn-ink);\n    --color-warn-soft: var(--warn-soft);\n    --color-ok: var(--ok);\n    --color-ok-ink: var(--ok-ink);\n    --color-ok-soft: var(--ok-soft);\n    --radius-mark: 4px;\n    --radius-control: 8px;\n    --radius-tile: 8px;\n    --radius-card: 12px;\n    --radius-panel: 12px;\n    --radius-sheet: 12px;\n    --radius-action: var(--sdsh-radius-action, var(--radius-control));\n    --ease-out-quart: cubic-bezier(0.16, 1, 0.3, 1);\n  }\n}\n@layer base {\n  *, ::after, ::before, ::backdrop, ::file-selector-button {\n    box-sizing: border-box;\n    margin: 0;\n    padding: 0;\n    border: 0 solid;\n  }\n  :scope, :scope {\n    line-height: 1.5;\n    -webkit-text-size-adjust: 100%;\n    tab-size: 4;\n    font-family: var(--default-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji");\n    font-feature-settings: var(--default-font-feature-settings, normal);\n    font-variation-settings: var(--default-font-variation-settings, normal);\n    -webkit-tap-highlight-color: transparent;\n  }\n  hr {\n    height: 0;\n    color: inherit;\n    border-top-width: 1px;\n  }\n  abbr:where([title]) {\n    -webkit-text-decoration: underline dotted;\n    text-decoration: underline dotted;\n  }\n  h1, h2, h3, h4, h5, h6 {\n    font-size: inherit;\n    font-weight: inherit;\n  }\n  a {\n    color: inherit;\n    -webkit-text-decoration: inherit;\n    text-decoration: inherit;\n  }\n  b, strong {\n    font-weight: bolder;\n  }\n  code, kbd, samp, pre {\n    font-family: var(--default-mono-font-family, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace);\n    font-feature-settings: var(--default-mono-font-feature-settings, normal);\n    font-variation-settings: var(--default-mono-font-variation-settings, normal);\n    font-size: 1em;\n  }\n  small {\n    font-size: 80%;\n  }\n  sub, sup {\n    font-size: 75%;\n    line-height: 0;\n    position: relative;\n    vertical-align: baseline;\n  }\n  sub {\n    bottom: -0.25em;\n  }\n  sup {\n    top: -0.5em;\n  }\n  table {\n    text-indent: 0;\n    border-color: inherit;\n    border-collapse: collapse;\n  }\n  :-moz-focusring:where(:not(iframe)) {\n    outline: auto;\n  }\n  progress {\n    vertical-align: baseline;\n  }\n  summary {\n    display: list-item;\n  }\n  ol, ul, menu {\n    list-style: none;\n  }\n  img, svg, video, canvas, audio, iframe, embed, object {\n    display: block;\n    vertical-align: middle;\n  }\n  img, video {\n    max-width: 100%;\n    height: auto;\n  }\n  button, input, select, optgroup, textarea, ::file-selector-button {\n    font: inherit;\n    font-feature-settings: inherit;\n    font-variation-settings: inherit;\n    letter-spacing: inherit;\n    color: inherit;\n    border-radius: 0;\n    background-color: transparent;\n    opacity: 1;\n  }\n  :where(select:is([multiple], [size])) optgroup {\n    font-weight: bolder;\n  }\n  :where(select:is([multiple], [size])) optgroup option {\n    padding-inline-start: 20px;\n  }\n  ::file-selector-button {\n    margin-inline-end: 4px;\n  }\n  ::placeholder {\n    opacity: 1;\n  }\n  @supports (not (-webkit-appearance: -apple-pay-button))  or (contain-intrinsic-size: 1px) {\n    ::placeholder {\n      color: currentcolor;\n      @supports (color: color-mix(in lab, red, red)) {\n        color: color-mix(in oklab, currentcolor 50%, transparent);\n      }\n    }\n  }\n  textarea {\n    resize: vertical;\n  }\n  ::-webkit-search-decoration {\n    -webkit-appearance: none;\n  }\n  ::-webkit-date-and-time-value {\n    min-height: 1lh;\n    text-align: inherit;\n  }\n  ::-webkit-datetime-edit {\n    display: inline-flex;\n  }\n  ::-webkit-datetime-edit-fields-wrapper {\n    padding: 0;\n  }\n  ::-webkit-datetime-edit, ::-webkit-datetime-edit-year-field, ::-webkit-datetime-edit-month-field, ::-webkit-datetime-edit-day-field, ::-webkit-datetime-edit-hour-field, ::-webkit-datetime-edit-minute-field, ::-webkit-datetime-edit-second-field, ::-webkit-datetime-edit-millisecond-field, ::-webkit-datetime-edit-meridiem-field {\n    padding-block: 0;\n  }\n  ::-webkit-calendar-picker-indicator {\n    line-height: 1;\n  }\n  :-moz-ui-invalid {\n    box-shadow: none;\n  }\n  button, input:where([type="button"], [type="reset"], [type="submit"]), ::file-selector-button {\n    appearance: button;\n  }\n  ::-webkit-inner-spin-button, ::-webkit-outer-spin-button {\n    height: auto;\n  }\n  [hidden]:where(:not([hidden="until-found"])) {\n    display: none !important;\n  }\n}\n@layer utilities {\n  .\\@container {\n    container-type: inline-size;\n  }\n  .pointer-events-auto {\n    pointer-events: auto;\n  }\n  .pointer-events-none {\n    pointer-events: none;\n  }\n  .visible {\n    visibility: visible;\n  }\n  .sr-only {\n    position: absolute;\n    width: 1px;\n    height: 1px;\n    padding: 0;\n    margin: -1px;\n    overflow: hidden;\n    clip-path: inset(50%);\n    white-space: nowrap;\n    border-width: 0;\n  }\n  .absolute {\n    position: absolute;\n  }\n  .fixed {\n    position: fixed;\n  }\n  .relative {\n    position: relative;\n  }\n  .sticky {\n    position: sticky;\n  }\n  .inset-0 {\n    inset: 0px;\n  }\n  .inset-x-0 {\n    inset-inline: 0px;\n  }\n  .top-0 {\n    top: 0px;\n  }\n  .top-1 {\n    top: var(--spacing);\n  }\n  .top-1\\/2 {\n    top: calc(1 / 2 * 100%);\n  }\n  .top-2 {\n    top: calc(var(--spacing) * 2);\n  }\n  .top-4 {\n    top: calc(var(--spacing) * 4);\n  }\n  .top-6 {\n    top: calc(var(--spacing) * 6);\n  }\n  .top-\\[7px\\] {\n    top: 7px;\n  }\n  .top-\\[25\\.5px\\] {\n    top: 25.5px;\n  }\n  .top-\\[36\\.5px\\] {\n    top: 36.5px;\n  }\n  .right-2\\.5 {\n    right: calc(var(--spacing) * 2.5);\n  }\n  .right-3 {\n    right: calc(var(--spacing) * 3);\n  }\n  .right-4 {\n    right: calc(var(--spacing) * 4);\n  }\n  .right-\\[calc\\(50\\%-17px\\)\\] {\n    right: calc(50% - 17px);\n  }\n  .-bottom-\\[21\\.5px\\] {\n    bottom: calc(21.5px * -1);\n  }\n  .bottom-0 {\n    bottom: 0px;\n  }\n  .bottom-4 {\n    bottom: calc(var(--spacing) * 4);\n  }\n  .bottom-\\[calc\\(70px\\+env\\(safe-area-inset-bottom\\)\\)\\] {\n    bottom: calc(70px + env(safe-area-inset-bottom));\n  }\n  .bottom-\\[calc\\(80px\\+env\\(safe-area-inset-bottom\\)\\)\\] {\n    bottom: calc(80px + env(safe-area-inset-bottom));\n  }\n  .-left-5 {\n    left: calc(var(--spacing) * -5);\n  }\n  .-left-\\[13\\.5px\\] {\n    left: calc(13.5px * -1);\n  }\n  .left-0 {\n    left: 0px;\n  }\n  .left-1\\/2 {\n    left: calc(1 / 2 * 100%);\n  }\n  .left-3 {\n    left: calc(var(--spacing) * 3);\n  }\n  .left-3\\.5 {\n    left: calc(var(--spacing) * 3.5);\n  }\n  .left-4 {\n    left: calc(var(--spacing) * 4);\n  }\n  .left-\\[7\\.5px\\] {\n    left: 7.5px;\n  }\n  .left-\\[10\\.5px\\] {\n    left: 10.5px;\n  }\n  .z-10 {\n    z-index: 10;\n  }\n  .z-20 {\n    z-index: 20;\n  }\n  .z-30 {\n    z-index: 30;\n  }\n  .z-40 {\n    z-index: 40;\n  }\n  .z-50 {\n    z-index: 50;\n  }\n  .z-\\[60\\] {\n    z-index: 60;\n  }\n  .z-\\[75\\] {\n    z-index: 75;\n  }\n  .z-\\[76\\] {\n    z-index: 76;\n  }\n  .z-\\[80\\] {\n    z-index: 80;\n  }\n  .z-\\[81\\] {\n    z-index: 81;\n  }\n  .z-\\[100\\] {\n    z-index: 100;\n  }\n  .order-1 {\n    order: 1;\n  }\n  .order-2 {\n    order: 2;\n  }\n  .order-3 {\n    order: 3;\n  }\n  .order-4 {\n    order: 4;\n  }\n  .order-5 {\n    order: 5;\n  }\n  .order-6 {\n    order: 6;\n  }\n  .order-first {\n    order: -9999;\n  }\n  .container {\n    width: 100%;\n    @container news (width >= 641px) {\n      max-width: 641px;\n    }\n    @container news (width >= 768px) {\n      max-width: 768px;\n    }\n    @container news (width >= 961px) {\n      max-width: 961px;\n    }\n    @container news (width >= 1280px) {\n      max-width: 1280px;\n    }\n    @container news (width >= 1536px) {\n      max-width: 1536px;\n    }\n  }\n  .-m-1 {\n    margin: calc(var(--spacing) * -1);\n  }\n  .-mx-2 {\n    margin-inline: calc(var(--spacing) * -2);\n  }\n  .-mx-4 {\n    margin-inline: calc(var(--spacing) * -4);\n  }\n  .-mx-5 {\n    margin-inline: calc(var(--spacing) * -5);\n  }\n  .mx-1 {\n    margin-inline: var(--spacing);\n  }\n  .mx-1\\.5 {\n    margin-inline: calc(var(--spacing) * 1.5);\n  }\n  .mx-auto {\n    margin-inline: auto;\n  }\n  .-my-1 {\n    margin-block: calc(var(--spacing) * -1);\n  }\n  .my-4 {\n    margin-block: calc(var(--spacing) * 4);\n  }\n  .-mt-1 {\n    margin-top: calc(var(--spacing) * -1);\n  }\n  .mt-0\\.5 {\n    margin-top: calc(var(--spacing) * 0.5);\n  }\n  .mt-1 {\n    margin-top: var(--spacing);\n  }\n  .mt-1\\.5 {\n    margin-top: calc(var(--spacing) * 1.5);\n  }\n  .mt-2 {\n    margin-top: calc(var(--spacing) * 2);\n  }\n  .mt-2\\.5 {\n    margin-top: calc(var(--spacing) * 2.5);\n  }\n  .mt-3 {\n    margin-top: calc(var(--spacing) * 3);\n  }\n  .mt-3\\.5 {\n    margin-top: calc(var(--spacing) * 3.5);\n  }\n  .mt-4 {\n    margin-top: calc(var(--spacing) * 4);\n  }\n  .mt-5 {\n    margin-top: calc(var(--spacing) * 5);\n  }\n  .mt-6 {\n    margin-top: calc(var(--spacing) * 6);\n  }\n  .mt-7 {\n    margin-top: calc(var(--spacing) * 7);\n  }\n  .mt-8 {\n    margin-top: calc(var(--spacing) * 8);\n  }\n  .mt-9 {\n    margin-top: calc(var(--spacing) * 9);\n  }\n  .mt-10 {\n    margin-top: calc(var(--spacing) * 10);\n  }\n  .mt-16 {\n    margin-top: calc(var(--spacing) * 16);\n  }\n  .mt-\\[9px\\] {\n    margin-top: 9px;\n  }\n  .mt-auto {\n    margin-top: auto;\n  }\n  .-mr-2 {\n    margin-right: calc(var(--spacing) * -2);\n  }\n  .-mr-3 {\n    margin-right: calc(var(--spacing) * -3);\n  }\n  .mr-1 {\n    margin-right: var(--spacing);\n  }\n  .mr-2 {\n    margin-right: calc(var(--spacing) * 2);\n  }\n  .mr-\\[0\\.3em\\] {\n    margin-right: 0.3em;\n  }\n  .mb-1 {\n    margin-bottom: var(--spacing);\n  }\n  .mb-2 {\n    margin-bottom: calc(var(--spacing) * 2);\n  }\n  .mb-3 {\n    margin-bottom: calc(var(--spacing) * 3);\n  }\n  .mb-4 {\n    margin-bottom: calc(var(--spacing) * 4);\n  }\n  .mb-5 {\n    margin-bottom: calc(var(--spacing) * 5);\n  }\n  .mb-6 {\n    margin-bottom: calc(var(--spacing) * 6);\n  }\n  .-ml-1\\.5 {\n    margin-left: calc(var(--spacing) * -1.5);\n  }\n  .-ml-2 {\n    margin-left: calc(var(--spacing) * -2);\n  }\n  .-ml-px {\n    margin-left: -1px;\n  }\n  .ml-0\\.5 {\n    margin-left: calc(var(--spacing) * 0.5);\n  }\n  .ml-1 {\n    margin-left: var(--spacing);\n  }\n  .ml-2 {\n    margin-left: calc(var(--spacing) * 2);\n  }\n  .ml-auto {\n    margin-left: auto;\n  }\n  .ml-px {\n    margin-left: 1px;\n  }\n  .line-clamp-1 {\n    overflow: hidden;\n    display: -webkit-box;\n    -webkit-box-orient: vertical;\n    -webkit-line-clamp: 1;\n  }\n  .line-clamp-2 {\n    overflow: hidden;\n    display: -webkit-box;\n    -webkit-box-orient: vertical;\n    -webkit-line-clamp: 2;\n  }\n  .line-clamp-3 {\n    overflow: hidden;\n    display: -webkit-box;\n    -webkit-box-orient: vertical;\n    -webkit-line-clamp: 3;\n  }\n  .line-clamp-4 {\n    overflow: hidden;\n    display: -webkit-box;\n    -webkit-box-orient: vertical;\n    -webkit-line-clamp: 4;\n  }\n  .line-clamp-5 {\n    overflow: hidden;\n    display: -webkit-box;\n    -webkit-box-orient: vertical;\n    -webkit-line-clamp: 5;\n  }\n  .block {\n    display: block;\n  }\n  .contents {\n    display: contents;\n  }\n  .flex {\n    display: flex;\n  }\n  .grid {\n    display: grid;\n  }\n  .hidden {\n    display: none;\n  }\n  .inline {\n    display: inline;\n  }\n  .inline-block {\n    display: inline-block;\n  }\n  .inline-flex {\n    display: inline-flex;\n  }\n  .aspect-\\[2\\/1\\] {\n    aspect-ratio: 2/1;\n  }\n  .aspect-\\[16\\/9\\] {\n    aspect-ratio: 16/9;\n  }\n  .aspect-\\[16\\/10\\] {\n    aspect-ratio: 16/10;\n  }\n  .size-0 {\n    width: 0px;\n    height: 0px;\n  }\n  .size-1\\.5 {\n    width: calc(var(--spacing) * 1.5);\n    height: calc(var(--spacing) * 1.5);\n  }\n  .size-2 {\n    width: calc(var(--spacing) * 2);\n    height: calc(var(--spacing) * 2);\n  }\n  .size-3\\.5 {\n    width: calc(var(--spacing) * 3.5);\n    height: calc(var(--spacing) * 3.5);\n  }\n  .size-4 {\n    width: calc(var(--spacing) * 4);\n    height: calc(var(--spacing) * 4);\n  }\n  .size-6 {\n    width: calc(var(--spacing) * 6);\n    height: calc(var(--spacing) * 6);\n  }\n  .size-7 {\n    width: calc(var(--spacing) * 7);\n    height: calc(var(--spacing) * 7);\n  }\n  .size-8 {\n    width: calc(var(--spacing) * 8);\n    height: calc(var(--spacing) * 8);\n  }\n  .size-9 {\n    width: calc(var(--spacing) * 9);\n    height: calc(var(--spacing) * 9);\n  }\n  .size-10 {\n    width: calc(var(--spacing) * 10);\n    height: calc(var(--spacing) * 10);\n  }\n  .size-11 {\n    width: calc(var(--spacing) * 11);\n    height: calc(var(--spacing) * 11);\n  }\n  .size-\\[0\\.42em\\] {\n    width: 0.42em;\n    height: 0.42em;\n  }\n  .size-\\[5px\\] {\n    width: 5px;\n    height: 5px;\n  }\n  .size-\\[7px\\] {\n    width: 7px;\n    height: 7px;\n  }\n  .size-full {\n    width: 100%;\n    height: 100%;\n  }\n  .h-2\\.5 {\n    height: calc(var(--spacing) * 2.5);\n  }\n  .h-3 {\n    height: calc(var(--spacing) * 3);\n  }\n  .h-4 {\n    height: calc(var(--spacing) * 4);\n  }\n  .h-5 {\n    height: calc(var(--spacing) * 5);\n  }\n  .h-6 {\n    height: calc(var(--spacing) * 6);\n  }\n  .h-7 {\n    height: calc(var(--spacing) * 7);\n  }\n  .h-8 {\n    height: calc(var(--spacing) * 8);\n  }\n  .h-9 {\n    height: calc(var(--spacing) * 9);\n  }\n  .h-10 {\n    height: calc(var(--spacing) * 10);\n  }\n  .h-11 {\n    height: calc(var(--spacing) * 11);\n  }\n  .h-12 {\n    height: calc(var(--spacing) * 12);\n  }\n  .h-14 {\n    height: calc(var(--spacing) * 14);\n  }\n  .h-\\[2px\\] {\n    height: 2px;\n  }\n  .h-\\[18px\\] {\n    height: 18px;\n  }\n  .h-\\[22px\\] {\n    height: 22px;\n  }\n  .h-\\[50px\\] {\n    height: 50px;\n  }\n  .h-\\[54px\\] {\n    height: 54px;\n  }\n  .h-\\[112px\\] {\n    height: 112px;\n  }\n  .h-auto {\n    height: auto;\n  }\n  .h-dvh {\n    height: 100cqh;\n  }\n  .h-full {\n    height: 100%;\n  }\n  .max-h-\\[240px\\] {\n    max-height: 240px;\n  }\n  .max-h-\\[360px\\] {\n    max-height: 360px;\n  }\n  .max-h-\\[420px\\] {\n    max-height: 420px;\n  }\n  .max-h-\\[calc\\(100\\%-32px\\)\\] {\n    max-height: calc(100% - 32px);\n  }\n  .max-h-\\[calc\\(100dvh-5rem\\)\\] {\n    max-height: calc(100cqh - 5rem);\n  }\n  .max-h-\\[var\\(--radix-select-content-available-height\\)\\] {\n    max-height: var(--radix-select-content-available-height);\n  }\n  .min-h-0 {\n    min-height: 0px;\n  }\n  .min-h-7 {\n    min-height: calc(var(--spacing) * 7);\n  }\n  .min-h-\\[18px\\] {\n    min-height: 18px;\n  }\n  .min-h-\\[34px\\] {\n    min-height: 34px;\n  }\n  .min-h-\\[84px\\] {\n    min-height: 84px;\n  }\n  .\\!w-auto {\n    width: auto !important;\n  }\n  .w-5 {\n    width: calc(var(--spacing) * 5);\n  }\n  .w-6 {\n    width: calc(var(--spacing) * 6);\n  }\n  .w-7 {\n    width: calc(var(--spacing) * 7);\n  }\n  .w-8 {\n    width: calc(var(--spacing) * 8);\n  }\n  .w-9 {\n    width: calc(var(--spacing) * 9);\n  }\n  .w-\\[76px\\] {\n    width: 76px;\n  }\n  .w-\\[88px\\] {\n    width: 88px;\n  }\n  .w-\\[92px\\] {\n    width: 92px;\n  }\n  .w-\\[104px\\] {\n    width: 104px;\n  }\n  .w-\\[108px\\] {\n    width: 108px;\n  }\n  .w-\\[112px\\] {\n    width: 112px;\n  }\n  .w-\\[140px\\] {\n    width: 140px;\n  }\n  .w-\\[176px\\] {\n    width: 176px;\n  }\n  .w-\\[240px\\] {\n    width: 240px;\n  }\n  .w-\\[280px\\] {\n    width: 280px;\n  }\n  .w-\\[min\\(460px\\,calc\\(100\\%-32px\\)\\)\\] {\n    width: min(460px, calc(100% - 32px));\n  }\n  .w-auto {\n    width: auto;\n  }\n  .w-full {\n    width: 100%;\n  }\n  .w-max {\n    width: max-content;\n  }\n  .w-px {\n    width: 1px;\n  }\n  .max-w-2xl {\n    max-width: var(--container-2xl);\n  }\n  .max-w-\\[240px\\] {\n    max-width: 240px;\n  }\n  .max-w-\\[260px\\] {\n    max-width: 260px;\n  }\n  .max-w-\\[420px\\] {\n    max-width: 420px;\n  }\n  .max-w-\\[640px\\] {\n    max-width: 640px;\n  }\n  .max-w-\\[760px\\] {\n    max-width: 760px;\n  }\n  .max-w-\\[960px\\] {\n    max-width: 960px;\n  }\n  .max-w-\\[1320px\\] {\n    max-width: 1320px;\n  }\n  .max-w-\\[min\\(320px\\,calc\\(100vw-24px\\)\\)\\] {\n    max-width: min(320px, calc(100vw - 24px));\n  }\n  .max-w-\\[var\\(--page-max-reading\\)\\] {\n    max-width: var(--page-max-reading);\n  }\n  .max-w-full {\n    max-width: 100%;\n  }\n  .max-w-lg {\n    max-width: var(--container-lg);\n  }\n  .max-w-md {\n    max-width: var(--container-md);\n  }\n  .max-w-sm {\n    max-width: var(--container-sm);\n  }\n  .max-w-xl {\n    max-width: var(--container-xl);\n  }\n  .max-w-xs {\n    max-width: var(--container-xs);\n  }\n  .min-w-0 {\n    min-width: 0px;\n  }\n  .min-w-5 {\n    min-width: calc(var(--spacing) * 5);\n  }\n  .min-w-8 {\n    min-width: calc(var(--spacing) * 8);\n  }\n  .min-w-\\[220px\\] {\n    min-width: 220px;\n  }\n  .min-w-\\[260px\\] {\n    min-width: 260px;\n  }\n  .min-w-\\[320px\\] {\n    min-width: 320px;\n  }\n  .min-w-\\[640px\\] {\n    min-width: 640px;\n  }\n  .min-w-\\[max\\(8em\\,var\\(--radix-dropdown-menu-trigger-width\\)\\)\\] {\n    min-width: max(8em, var(--radix-dropdown-menu-trigger-width));\n  }\n  .min-w-\\[max\\(8em\\,var\\(--radix-select-trigger-width\\)\\)\\] {\n    min-width: max(8em, var(--radix-select-trigger-width));\n  }\n  .flex-1 {\n    flex: 1;\n  }\n  .flex-\\[1_1_18rem\\] {\n    flex: 1 1 18rem;\n  }\n  .shrink {\n    flex-shrink: 1;\n  }\n  .shrink-0 {\n    flex-shrink: 0;\n  }\n  .grow {\n    flex-grow: 1;\n  }\n  .border-collapse {\n    border-collapse: collapse;\n  }\n  .origin-left {\n    transform-origin: 0;\n  }\n  .-translate-x-1\\/2 {\n    --tw-translate-x: calc(calc(1 / 2 * 100%) * -1);\n    translate: var(--tw-translate-x) var(--tw-translate-y);\n  }\n  .translate-x-0\\.5 {\n    --tw-translate-x: calc(var(--spacing) * 0.5);\n    translate: var(--tw-translate-x) var(--tw-translate-y);\n  }\n  .-translate-y-1\\/2 {\n    --tw-translate-y: calc(calc(1 / 2 * 100%) * -1);\n    translate: var(--tw-translate-x) var(--tw-translate-y);\n  }\n  .-translate-y-px {\n    --tw-translate-y: -1px;\n    translate: var(--tw-translate-x) var(--tw-translate-y);\n  }\n  .translate-y-0 {\n    --tw-translate-y: 0px;\n    translate: var(--tw-translate-x) var(--tw-translate-y);\n  }\n  .translate-y-2 {\n    --tw-translate-y: calc(var(--spacing) * 2);\n    translate: var(--tw-translate-x) var(--tw-translate-y);\n  }\n  .translate-y-\\[-2px\\] {\n    --tw-translate-y: -2px;\n    translate: var(--tw-translate-x) var(--tw-translate-y);\n  }\n  .scale-x-0 {\n    --tw-scale-x: 0%;\n    scale: var(--tw-scale-x) var(--tw-scale-y);\n  }\n  .-rotate-90 {\n    rotate: calc(90deg * -1);\n  }\n  .rotate-180 {\n    rotate: 180deg;\n  }\n  .transform {\n    transform: var(--tw-rotate-x,) var(--tw-rotate-y,) var(--tw-rotate-z,) var(--tw-skew-x,) var(--tw-skew-y,);\n  }\n  .animate-spin {\n    animation: var(--animate-spin);\n  }\n  .cursor-pointer {\n    cursor: pointer;\n  }\n  .cursor-zoom-in {\n    cursor: zoom-in;\n  }\n  .cursor-zoom-out {\n    cursor: zoom-out;\n  }\n  .touch-pan-y {\n    --tw-pan-y: pan-y;\n    touch-action: var(--tw-pan-x,) var(--tw-pan-y,) var(--tw-pinch-zoom,);\n  }\n  .resize {\n    resize: both;\n  }\n  .resize-y {\n    resize: vertical;\n  }\n  .scroll-mt-6 {\n    scroll-margin-top: calc(var(--spacing) * 6);\n  }\n  .scroll-mt-\\[64px\\] {\n    scroll-margin-top: 64px;\n  }\n  .scrollbar-none {\n    scrollbar-width: none;\n  }\n  .break-inside-avoid {\n    break-inside: avoid;\n  }\n  .grid-cols-1 {\n    grid-template-columns: repeat(1, minmax(0, 1fr));\n  }\n  .grid-cols-2 {\n    grid-template-columns: repeat(2, minmax(0, 1fr));\n  }\n  .grid-cols-3 {\n    grid-template-columns: repeat(3, minmax(0, 1fr));\n  }\n  .grid-cols-4 {\n    grid-template-columns: repeat(4, minmax(0, 1fr));\n  }\n  .grid-cols-\\[20px_minmax\\(0\\,1fr\\)_auto\\] {\n    grid-template-columns: 20px minmax(0,1fr) auto;\n  }\n  .grid-cols-\\[30px_minmax\\(0\\,1fr\\)\\] {\n    grid-template-columns: 30px minmax(0,1fr);\n  }\n  .grid-cols-\\[48px_minmax\\(0\\,1fr\\)\\] {\n    grid-template-columns: 48px minmax(0,1fr);\n  }\n  .grid-cols-\\[76px_22px_minmax\\(0\\,1fr\\)\\] {\n    grid-template-columns: 76px 22px minmax(0,1fr);\n  }\n  .grid-cols-\\[max-content_1fr\\] {\n    grid-template-columns: max-content 1fr;\n  }\n  .grid-cols-\\[minmax\\(0\\,1fr\\)\\] {\n    grid-template-columns: minmax(0,1fr);\n  }\n  .flex-col {\n    flex-direction: column;\n  }\n  .flex-wrap {\n    flex-wrap: wrap;\n  }\n  .place-items-center {\n    place-items: center;\n  }\n  .items-baseline {\n    align-items: baseline;\n  }\n  .items-center {\n    align-items: center;\n  }\n  .items-end {\n    align-items: flex-end;\n  }\n  .items-start {\n    align-items: flex-start;\n  }\n  .items-stretch {\n    align-items: stretch;\n  }\n  .justify-between {\n    justify-content: space-between;\n  }\n  .justify-center {\n    justify-content: center;\n  }\n  .justify-end {\n    justify-content: flex-end;\n  }\n  .gap-0\\.5 {\n    gap: calc(var(--spacing) * 0.5);\n  }\n  .gap-1 {\n    gap: var(--spacing);\n  }\n  .gap-1\\.5 {\n    gap: calc(var(--spacing) * 1.5);\n  }\n  .gap-2 {\n    gap: calc(var(--spacing) * 2);\n  }\n  .gap-2\\.5 {\n    gap: calc(var(--spacing) * 2.5);\n  }\n  .gap-3 {\n    gap: calc(var(--spacing) * 3);\n  }\n  .gap-3\\.5 {\n    gap: calc(var(--spacing) * 3.5);\n  }\n  .gap-4 {\n    gap: calc(var(--spacing) * 4);\n  }\n  .gap-5 {\n    gap: calc(var(--spacing) * 5);\n  }\n  .gap-6 {\n    gap: calc(var(--spacing) * 6);\n  }\n  .gap-8 {\n    gap: calc(var(--spacing) * 8);\n  }\n  .gap-\\[3px\\] {\n    gap: 3px;\n  }\n  :where(.space-y-0\\.5 > :not(:last-child)) {\n    --tw-space-y-reverse: 0;\n    margin-block-start: calc(calc(var(--spacing) * 0.5) * var(--tw-space-y-reverse));\n    margin-block-end: calc(calc(var(--spacing) * 0.5) * calc(1 - var(--tw-space-y-reverse)));\n  }\n  :where(.space-y-2 > :not(:last-child)) {\n    --tw-space-y-reverse: 0;\n    margin-block-start: calc(calc(var(--spacing) * 2) * var(--tw-space-y-reverse));\n    margin-block-end: calc(calc(var(--spacing) * 2) * calc(1 - var(--tw-space-y-reverse)));\n  }\n  :where(.space-y-2\\.5 > :not(:last-child)) {\n    --tw-space-y-reverse: 0;\n    margin-block-start: calc(calc(var(--spacing) * 2.5) * var(--tw-space-y-reverse));\n    margin-block-end: calc(calc(var(--spacing) * 2.5) * calc(1 - var(--tw-space-y-reverse)));\n  }\n  :where(.space-y-3 > :not(:last-child)) {\n    --tw-space-y-reverse: 0;\n    margin-block-start: calc(calc(var(--spacing) * 3) * var(--tw-space-y-reverse));\n    margin-block-end: calc(calc(var(--spacing) * 3) * calc(1 - var(--tw-space-y-reverse)));\n  }\n  :where(.space-y-4 > :not(:last-child)) {\n    --tw-space-y-reverse: 0;\n    margin-block-start: calc(calc(var(--spacing) * 4) * var(--tw-space-y-reverse));\n    margin-block-end: calc(calc(var(--spacing) * 4) * calc(1 - var(--tw-space-y-reverse)));\n  }\n  :where(.space-y-5 > :not(:last-child)) {\n    --tw-space-y-reverse: 0;\n    margin-block-start: calc(calc(var(--spacing) * 5) * var(--tw-space-y-reverse));\n    margin-block-end: calc(calc(var(--spacing) * 5) * calc(1 - var(--tw-space-y-reverse)));\n  }\n  :where(.space-y-8 > :not(:last-child)) {\n    --tw-space-y-reverse: 0;\n    margin-block-start: calc(calc(var(--spacing) * 8) * var(--tw-space-y-reverse));\n    margin-block-end: calc(calc(var(--spacing) * 8) * calc(1 - var(--tw-space-y-reverse)));\n  }\n  .gap-x-1\\.5 {\n    column-gap: calc(var(--spacing) * 1.5);\n  }\n  .gap-x-2\\.5 {\n    column-gap: calc(var(--spacing) * 2.5);\n  }\n  .gap-x-3 {\n    column-gap: calc(var(--spacing) * 3);\n  }\n  .gap-x-4 {\n    column-gap: calc(var(--spacing) * 4);\n  }\n  .gap-x-5 {\n    column-gap: calc(var(--spacing) * 5);\n  }\n  .gap-x-6 {\n    column-gap: calc(var(--spacing) * 6);\n  }\n  .gap-x-8 {\n    column-gap: calc(var(--spacing) * 8);\n  }\n  .gap-y-0\\.5 {\n    row-gap: calc(var(--spacing) * 0.5);\n  }\n  .gap-y-1 {\n    row-gap: var(--spacing);\n  }\n  .gap-y-1\\.5 {\n    row-gap: calc(var(--spacing) * 1.5);\n  }\n  .gap-y-2 {\n    row-gap: calc(var(--spacing) * 2);\n  }\n  .gap-y-4 {\n    row-gap: calc(var(--spacing) * 4);\n  }\n  :where(.divide-y > :not(:last-child)) {\n    --tw-divide-y-reverse: 0;\n    border-bottom-style: var(--tw-border-style);\n    border-top-style: var(--tw-border-style);\n    border-top-width: calc(1px * var(--tw-divide-y-reverse));\n    border-bottom-width: calc(1px * calc(1 - var(--tw-divide-y-reverse)));\n  }\n  :where(.divide-line-soft > :not(:last-child)) {\n    border-color: var(--color-line-soft);\n  }\n  .self-center {\n    align-self: center;\n  }\n  .justify-self-center {\n    justify-self: center;\n  }\n  .justify-self-end {\n    justify-self: flex-end;\n  }\n  .truncate {\n    overflow: hidden;\n    text-overflow: ellipsis;\n    white-space: nowrap;\n  }\n  .overflow-auto {\n    overflow: auto;\n  }\n  .overflow-hidden {\n    overflow: hidden;\n  }\n  .overflow-visible {\n    overflow: visible;\n  }\n  .overflow-x-auto {\n    overflow-x: auto;\n  }\n  .overflow-y-auto {\n    overflow-y: auto;\n  }\n  .card {\n    background: var(--surface);\n    border: 1px solid var(--line);\n    border-radius: var(--radius-card);\n  }\n  .rounded-action {\n    border-radius: var(--radius-action);\n  }\n  .rounded-card {\n    border-radius: var(--radius-card);\n  }\n  .rounded-control {\n    border-radius: var(--radius-control);\n  }\n  .rounded-full {\n    border-radius: calc(infinity * 1px);\n  }\n  .rounded-mark {\n    border-radius: var(--radius-mark);\n  }\n  .rounded-panel {\n    border-radius: var(--radius-panel);\n  }\n  .rounded-sheet {\n    border-radius: var(--radius-sheet);\n  }\n  .rounded-tile {\n    border-radius: var(--radius-tile);\n  }\n  .border {\n    border-style: var(--tw-border-style);\n    border-width: 1px;\n  }\n  .border-\\[1\\.5px\\] {\n    border-style: var(--tw-border-style);\n    border-width: 1.5px;\n  }\n  .border-y {\n    border-block-style: var(--tw-border-style);\n    border-block-width: 1px;\n  }\n  .border-t {\n    border-top-style: var(--tw-border-style);\n    border-top-width: 1px;\n  }\n  .border-r {\n    border-right-style: var(--tw-border-style);\n    border-right-width: 1px;\n  }\n  .border-b {\n    border-bottom-style: var(--tw-border-style);\n    border-bottom-width: 1px;\n  }\n  .border-l {\n    border-left-style: var(--tw-border-style);\n    border-left-width: 1px;\n  }\n  .border-dashed {\n    --tw-border-style: dashed;\n    border-style: dashed;\n  }\n  .card-hover {\n    transition: border-color 150ms var(--ease-out-quart);\n    &:hover {\n      border-color: var(--line-strong);\n    }\n  }\n  .border-current {\n    border-color: currentcolor;\n  }\n  .border-line {\n    border-color: var(--color-line);\n  }\n  .border-line-soft {\n    border-color: var(--color-line-soft);\n  }\n  .border-line-strong {\n    border-color: var(--color-line-strong);\n  }\n  .border-line\\/70 {\n    border-color: var(--color-line);\n    @supports (color: color-mix(in lab, red, red)) {\n      border-color: color-mix(in oklab, var(--color-line) 70%, transparent);\n    }\n  }\n  .border-transparent {\n    border-color: transparent;\n  }\n  .border-r-transparent {\n    border-right-color: transparent;\n  }\n  .well {\n    background-color: var(--inset);\n    box-shadow: inset 0 0 0 1px var(--line);\n  }\n  .bg-accent {\n    background-color: var(--color-accent);\n  }\n  .bg-bg-sunk {\n    background-color: var(--color-bg-sunk);\n  }\n  .bg-black\\/40 {\n    background-color: color-mix(in srgb, #000 40%, transparent);\n    @supports (color: color-mix(in lab, red, red)) {\n      background-color: color-mix(in oklab, var(--color-black) 40%, transparent);\n    }\n  }\n  .bg-black\\/55 {\n    background-color: color-mix(in srgb, #000 55%, transparent);\n    @supports (color: color-mix(in lab, red, red)) {\n      background-color: color-mix(in oklab, var(--color-black) 55%, transparent);\n    }\n  }\n  .bg-black\\/85 {\n    background-color: color-mix(in srgb, #000 85%, transparent);\n    @supports (color: color-mix(in lab, red, red)) {\n      background-color: color-mix(in oklab, var(--color-black) 85%, transparent);\n    }\n  }\n  .bg-current {\n    background-color: currentcolor;\n  }\n  .bg-error {\n    background-color: var(--color-error);\n  }\n  .bg-error-soft {\n    background-color: var(--color-error-soft);\n  }\n  .bg-field {\n    background-color: var(--color-field);\n  }\n  .bg-ink-4 {\n    background-color: var(--color-ink-4);\n  }\n  .bg-line-strong {\n    background-color: var(--color-line-strong);\n  }\n  .bg-ok {\n    background-color: var(--color-ok);\n  }\n  .bg-ok-soft {\n    background-color: var(--color-ok-soft);\n  }\n  .bg-primary {\n    background-color: var(--color-primary);\n  }\n  .bg-raised {\n    background-color: var(--color-raised);\n  }\n  .bg-selected {\n    background-color: var(--color-selected);\n  }\n  .bg-surface {\n    background-color: var(--color-surface);\n  }\n  .bg-surface-2 {\n    background-color: var(--color-surface-2);\n  }\n  .bg-track {\n    background-color: var(--color-track);\n  }\n  .bg-warn {\n    background-color: var(--color-warn);\n  }\n  .bg-warn-soft {\n    background-color: var(--color-warn-soft);\n  }\n  .bg-white {\n    background-color: var(--color-white);\n  }\n  .bg-white\\/10 {\n    background-color: color-mix(in srgb, #fff 10%, transparent);\n    @supports (color: color-mix(in lab, red, red)) {\n      background-color: color-mix(in oklab, var(--color-white) 10%, transparent);\n    }\n  }\n  .object-contain {\n    object-fit: contain;\n  }\n  .object-cover {\n    object-fit: cover;\n  }\n  .p-0\\.5 {\n    padding: calc(var(--spacing) * 0.5);\n  }\n  .p-1 {\n    padding: var(--spacing);\n  }\n  .p-1\\.5 {\n    padding: calc(var(--spacing) * 1.5);\n  }\n  .p-3 {\n    padding: calc(var(--spacing) * 3);\n  }\n  .p-4 {\n    padding: calc(var(--spacing) * 4);\n  }\n  .p-5 {\n    padding: calc(var(--spacing) * 5);\n  }\n  .p-6 {\n    padding: calc(var(--spacing) * 6);\n  }\n  .p-8 {\n    padding: calc(var(--spacing) * 8);\n  }\n  .px-0\\.5 {\n    padding-inline: calc(var(--spacing) * 0.5);\n  }\n  .px-1 {\n    padding-inline: var(--spacing);\n  }\n  .px-1\\.5 {\n    padding-inline: calc(var(--spacing) * 1.5);\n  }\n  .px-2 {\n    padding-inline: calc(var(--spacing) * 2);\n  }\n  .px-2\\.5 {\n    padding-inline: calc(var(--spacing) * 2.5);\n  }\n  .px-3 {\n    padding-inline: calc(var(--spacing) * 3);\n  }\n  .px-3\\.5 {\n    padding-inline: calc(var(--spacing) * 3.5);\n  }\n  .px-4 {\n    padding-inline: calc(var(--spacing) * 4);\n  }\n  .px-5 {\n    padding-inline: calc(var(--spacing) * 5);\n  }\n  .px-6 {\n    padding-inline: calc(var(--spacing) * 6);\n  }\n  .py-0\\.5 {\n    padding-block: calc(var(--spacing) * 0.5);\n  }\n  .py-1 {\n    padding-block: var(--spacing);\n  }\n  .py-1\\.5 {\n    padding-block: calc(var(--spacing) * 1.5);\n  }\n  .py-2 {\n    padding-block: calc(var(--spacing) * 2);\n  }\n  .py-2\\.5 {\n    padding-block: calc(var(--spacing) * 2.5);\n  }\n  .py-3 {\n    padding-block: calc(var(--spacing) * 3);\n  }\n  .py-3\\.5 {\n    padding-block: calc(var(--spacing) * 3.5);\n  }\n  .py-4 {\n    padding-block: calc(var(--spacing) * 4);\n  }\n  .py-5 {\n    padding-block: calc(var(--spacing) * 5);\n  }\n  .py-6 {\n    padding-block: calc(var(--spacing) * 6);\n  }\n  .py-7 {\n    padding-block: calc(var(--spacing) * 7);\n  }\n  .py-8 {\n    padding-block: calc(var(--spacing) * 8);\n  }\n  .py-10 {\n    padding-block: calc(var(--spacing) * 10);\n  }\n  .py-12 {\n    padding-block: calc(var(--spacing) * 12);\n  }\n  .py-14 {\n    padding-block: calc(var(--spacing) * 14);\n  }\n  .py-16 {\n    padding-block: calc(var(--spacing) * 16);\n  }\n  .py-24 {\n    padding-block: calc(var(--spacing) * 24);\n  }\n  .py-\\[18px\\] {\n    padding-block: 18px;\n  }\n  .pt-1 {\n    padding-top: var(--spacing);\n  }\n  .pt-2 {\n    padding-top: calc(var(--spacing) * 2);\n  }\n  .pt-3 {\n    padding-top: calc(var(--spacing) * 3);\n  }\n  .pt-3\\.5 {\n    padding-top: calc(var(--spacing) * 3.5);\n  }\n  .pt-4 {\n    padding-top: calc(var(--spacing) * 4);\n  }\n  .pt-5 {\n    padding-top: calc(var(--spacing) * 5);\n  }\n  .pt-6 {\n    padding-top: calc(var(--spacing) * 6);\n  }\n  .pt-8 {\n    padding-top: calc(var(--spacing) * 8);\n  }\n  .pt-12 {\n    padding-top: calc(var(--spacing) * 12);\n  }\n  .pt-\\[2px\\] {\n    padding-top: 2px;\n  }\n  .pr-1\\.5 {\n    padding-right: calc(var(--spacing) * 1.5);\n  }\n  .pr-2 {\n    padding-right: calc(var(--spacing) * 2);\n  }\n  .pr-2\\.5 {\n    padding-right: calc(var(--spacing) * 2.5);\n  }\n  .pr-3 {\n    padding-right: calc(var(--spacing) * 3);\n  }\n  .pr-5 {\n    padding-right: calc(var(--spacing) * 5);\n  }\n  .pr-9 {\n    padding-right: calc(var(--spacing) * 9);\n  }\n  .pr-10 {\n    padding-right: calc(var(--spacing) * 10);\n  }\n  .pb-0\\.5 {\n    padding-bottom: calc(var(--spacing) * 0.5);\n  }\n  .pb-1 {\n    padding-bottom: var(--spacing);\n  }\n  .pb-2 {\n    padding-bottom: calc(var(--spacing) * 2);\n  }\n  .pb-3 {\n    padding-bottom: calc(var(--spacing) * 3);\n  }\n  .pb-4 {\n    padding-bottom: calc(var(--spacing) * 4);\n  }\n  .pb-5 {\n    padding-bottom: calc(var(--spacing) * 5);\n  }\n  .pb-6 {\n    padding-bottom: calc(var(--spacing) * 6);\n  }\n  .pb-8 {\n    padding-bottom: calc(var(--spacing) * 8);\n  }\n  .pb-10 {\n    padding-bottom: calc(var(--spacing) * 10);\n  }\n  .pb-12 {\n    padding-bottom: calc(var(--spacing) * 12);\n  }\n  .pb-14 {\n    padding-bottom: calc(var(--spacing) * 14);\n  }\n  .pb-24 {\n    padding-bottom: calc(var(--spacing) * 24);\n  }\n  .pb-\\[calc\\(72px\\+env\\(safe-area-inset-bottom\\)\\)\\] {\n    padding-bottom: calc(72px + env(safe-area-inset-bottom));\n  }\n  .pb-\\[env\\(safe-area-inset-bottom\\)\\] {\n    padding-bottom: env(safe-area-inset-bottom);\n  }\n  .pl-1 {\n    padding-left: var(--spacing);\n  }\n  .pl-2 {\n    padding-left: calc(var(--spacing) * 2);\n  }\n  .pl-2\\.5 {\n    padding-left: calc(var(--spacing) * 2.5);\n  }\n  .pl-3 {\n    padding-left: calc(var(--spacing) * 3);\n  }\n  .pl-3\\.5 {\n    padding-left: calc(var(--spacing) * 3.5);\n  }\n  .pl-4 {\n    padding-left: calc(var(--spacing) * 4);\n  }\n  .pl-5 {\n    padding-left: calc(var(--spacing) * 5);\n  }\n  .pl-10 {\n    padding-left: calc(var(--spacing) * 10);\n  }\n  .pl-\\[21px\\] {\n    padding-left: 21px;\n  }\n  .pl-\\[46px\\] {\n    padding-left: 46px;\n  }\n  .text-center {\n    text-align: center;\n  }\n  .text-left {\n    text-align: left;\n  }\n  .text-right {\n    text-align: right;\n  }\n  .align-middle {\n    vertical-align: middle;\n  }\n  .align-top {\n    vertical-align: top;\n  }\n  .font-mono {\n    font-family: var(--font-mono);\n  }\n  .text-xl {\n    font-size: var(--text-xl);\n    line-height: var(--tw-leading, var(--text-xl--line-height));\n  }\n  .\\!text-\\[12px\\] {\n    font-size: 12px !important;\n  }\n  .text-\\[10\\.5px\\] {\n    font-size: 10.5px;\n  }\n  .text-\\[10px\\] {\n    font-size: 10px;\n  }\n  .text-\\[11\\.5px\\] {\n    font-size: 11.5px;\n  }\n  .text-\\[11px\\] {\n    font-size: 11px;\n  }\n  .text-\\[12\\.5px\\] {\n    font-size: 12.5px;\n  }\n  .text-\\[12px\\] {\n    font-size: 12px;\n  }\n  .text-\\[13\\.5px\\] {\n    font-size: 13.5px;\n  }\n  .text-\\[13px\\] {\n    font-size: 13px;\n  }\n  .text-\\[14\\.5px\\] {\n    font-size: 14.5px;\n  }\n  .text-\\[14px\\] {\n    font-size: 14px;\n  }\n  .text-\\[15\\.5px\\] {\n    font-size: 15.5px;\n  }\n  .text-\\[15px\\] {\n    font-size: 15px;\n  }\n  .text-\\[16\\.5px\\] {\n    font-size: 16.5px;\n  }\n  .text-\\[16px\\] {\n    font-size: 16px;\n  }\n  .text-\\[17px\\] {\n    font-size: 17px;\n  }\n  .text-\\[18px\\] {\n    font-size: 18px;\n  }\n  .text-\\[19px\\] {\n    font-size: 19px;\n  }\n  .text-\\[20px\\] {\n    font-size: 20px;\n  }\n  .text-\\[21px\\] {\n    font-size: 21px;\n  }\n  .text-\\[22px\\] {\n    font-size: 22px;\n  }\n  .text-\\[24px\\] {\n    font-size: 24px;\n  }\n  .text-\\[26px\\] {\n    font-size: 26px;\n  }\n  .text-\\[27px\\] {\n    font-size: 27px;\n  }\n  .text-\\[32px\\] {\n    font-size: 32px;\n  }\n  .text-\\[34px\\] {\n    font-size: 34px;\n  }\n  .text-\\[44px\\] {\n    font-size: 44px;\n  }\n  .leading-4 {\n    --tw-leading: calc(var(--spacing) * 4);\n    line-height: calc(var(--spacing) * 4);\n  }\n  .leading-6 {\n    --tw-leading: calc(var(--spacing) * 6);\n    line-height: calc(var(--spacing) * 6);\n  }\n  .leading-\\[0\\.95\\] {\n    --tw-leading: 0.95;\n    line-height: 0.95;\n  }\n  .leading-\\[1\\.3\\] {\n    --tw-leading: 1.3;\n    line-height: 1.3;\n  }\n  .leading-\\[1\\.4\\] {\n    --tw-leading: 1.4;\n    line-height: 1.4;\n  }\n  .leading-\\[1\\.5\\] {\n    --tw-leading: 1.5;\n    line-height: 1.5;\n  }\n  .leading-\\[1\\.6\\] {\n    --tw-leading: 1.6;\n    line-height: 1.6;\n  }\n  .leading-\\[1\\.7\\] {\n    --tw-leading: 1.7;\n    line-height: 1.7;\n  }\n  .leading-\\[1\\.8\\] {\n    --tw-leading: 1.8;\n    line-height: 1.8;\n  }\n  .leading-\\[1\\.9\\] {\n    --tw-leading: 1.9;\n    line-height: 1.9;\n  }\n  .leading-\\[1\\.25\\] {\n    --tw-leading: 1.25;\n    line-height: 1.25;\n  }\n  .leading-\\[1\\.28\\] {\n    --tw-leading: 1.28;\n    line-height: 1.28;\n  }\n  .leading-\\[1\\.35\\] {\n    --tw-leading: 1.35;\n    line-height: 1.35;\n  }\n  .leading-\\[1\\.38\\] {\n    --tw-leading: 1.38;\n    line-height: 1.38;\n  }\n  .leading-\\[1\\.55\\] {\n    --tw-leading: 1.55;\n    line-height: 1.55;\n  }\n  .leading-\\[1\\.65\\] {\n    --tw-leading: 1.65;\n    line-height: 1.65;\n  }\n  .leading-\\[1\\.75\\] {\n    --tw-leading: 1.75;\n    line-height: 1.75;\n  }\n  .leading-\\[1\\.85\\] {\n    --tw-leading: 1.85;\n    line-height: 1.85;\n  }\n  .leading-\\[16px\\] {\n    --tw-leading: 16px;\n    line-height: 16px;\n  }\n  .leading-\\[18px\\] {\n    --tw-leading: 18px;\n    line-height: 18px;\n  }\n  .leading-\\[20px\\] {\n    --tw-leading: 20px;\n    line-height: 20px;\n  }\n  .leading-\\[24px\\] {\n    --tw-leading: 24px;\n    line-height: 24px;\n  }\n  .leading-none {\n    --tw-leading: 1;\n    line-height: 1;\n  }\n  .leading-relaxed {\n    --tw-leading: var(--leading-relaxed);\n    line-height: var(--leading-relaxed);\n  }\n  .leading-snug {\n    --tw-leading: var(--leading-snug);\n    line-height: var(--leading-snug);\n  }\n  .font-black {\n    --tw-font-weight: var(--font-weight-black);\n    font-weight: var(--font-weight-black);\n  }\n  .font-medium {\n    --tw-font-weight: var(--font-weight-medium);\n    font-weight: var(--font-weight-medium);\n  }\n  .font-normal {\n    --tw-font-weight: var(--font-weight-normal);\n    font-weight: var(--font-weight-normal);\n  }\n  .font-semibold {\n    --tw-font-weight: var(--font-weight-semibold);\n    font-weight: var(--font-weight-semibold);\n  }\n  .tracking-\\[-0\\.01em\\] {\n    --tw-tracking: -0.01em;\n    letter-spacing: -0.01em;\n  }\n  .tracking-\\[-0\\.02em\\] {\n    --tw-tracking: -0.02em;\n    letter-spacing: -0.02em;\n  }\n  .tracking-\\[-0\\.03em\\] {\n    --tw-tracking: -0.03em;\n    letter-spacing: -0.03em;\n  }\n  .tracking-\\[-0\\.04em\\] {\n    --tw-tracking: -0.04em;\n    letter-spacing: -0.04em;\n  }\n  .tracking-\\[0\\.2em\\] {\n    --tw-tracking: 0.2em;\n    letter-spacing: 0.2em;\n  }\n  .tracking-\\[0\\.3em\\] {\n    --tw-tracking: 0.3em;\n    letter-spacing: 0.3em;\n  }\n  .tracking-\\[0\\.6em\\] {\n    --tw-tracking: 0.6em;\n    letter-spacing: 0.6em;\n  }\n  .tracking-\\[0\\.08em\\] {\n    --tw-tracking: 0.08em;\n    letter-spacing: 0.08em;\n  }\n  .tracking-\\[0\\.16em\\] {\n    --tw-tracking: 0.16em;\n    letter-spacing: 0.16em;\n  }\n  .tracking-\\[0\\.36em\\] {\n    --tw-tracking: 0.36em;\n    letter-spacing: 0.36em;\n  }\n  .tracking-tight {\n    --tw-tracking: var(--tracking-tight);\n    letter-spacing: var(--tracking-tight);\n  }\n  .\\[text-wrap\\:balance\\] {\n    text-wrap: balance;\n  }\n  .\\[text-wrap\\:pretty\\] {\n    text-wrap: pretty;\n  }\n  .\\[overflow-wrap\\:anywhere\\] {\n    overflow-wrap: anywhere;\n  }\n  .break-words {\n    overflow-wrap: break-word;\n  }\n  .break-all {\n    word-break: break-all;\n  }\n  .whitespace-nowrap {\n    white-space: nowrap;\n  }\n  .whitespace-pre-line {\n    white-space: pre-line;\n  }\n  .text-accent {\n    color: var(--color-accent);\n  }\n  .text-error-ink {\n    color: var(--color-error-ink);\n  }\n  .text-ink {\n    color: var(--color-ink);\n  }\n  .text-ink-2 {\n    color: var(--color-ink-2);\n  }\n  .text-ink-3 {\n    color: var(--color-ink-3);\n  }\n  .text-ink-4 {\n    color: var(--color-ink-4);\n  }\n  .text-line-strong {\n    color: var(--color-line-strong);\n  }\n  .text-link {\n    color: var(--color-link);\n  }\n  .text-ok-ink {\n    color: var(--color-ok-ink);\n  }\n  .text-on-primary {\n    color: var(--color-on-primary);\n  }\n  .text-warn-ink {\n    color: var(--color-warn-ink);\n  }\n  .text-white {\n    color: var(--color-white);\n  }\n  .text-white\\/85 {\n    color: color-mix(in srgb, #fff 85%, transparent);\n    @supports (color: color-mix(in lab, red, red)) {\n      color: color-mix(in oklab, var(--color-white) 85%, transparent);\n    }\n  }\n  .tabular-nums {\n    --tw-numeric-spacing: tabular-nums;\n    font-variant-numeric: var(--tw-ordinal,) var(--tw-slashed-zero,) var(--tw-numeric-figure,) var(--tw-numeric-spacing,) var(--tw-numeric-fraction,);\n  }\n  .line-through {\n    text-decoration-line: line-through;\n  }\n  .opacity-0 {\n    opacity: 0%;\n  }\n  .opacity-25 {\n    opacity: 25%;\n  }\n  .opacity-50 {\n    opacity: 50%;\n  }\n  .opacity-60 {\n    opacity: 60%;\n  }\n  .opacity-70 {\n    opacity: 70%;\n  }\n  .opacity-100 {\n    opacity: 100%;\n  }\n  .shadow-\\[0_1px_2px_rgb\\(0_0_0\\/30\\%\\)\\] {\n    --tw-shadow: 0 1px 2px var(--tw-shadow-color, rgb(0 0 0/30%));\n    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);\n  }\n  .shadow-\\[var\\(--float-shadow\\)\\] {\n    --tw-shadow: var(--float-shadow);\n    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);\n  }\n  .shadow-\\[var\\(--thumb-shadow\\)\\] {\n    --tw-shadow: var(--thumb-shadow);\n    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);\n  }\n  .ring {\n    --tw-ring-shadow: var(--tw-ring-inset,) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);\n    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);\n  }\n  .ring-1 {\n    --tw-ring-shadow: var(--tw-ring-inset,) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);\n    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);\n  }\n  .ring-2 {\n    --tw-ring-shadow: var(--tw-ring-inset,) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);\n    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);\n  }\n  .ring-error\\/30 {\n    --tw-ring-color: var(--color-error);\n    @supports (color: color-mix(in lab, red, red)) {\n      --tw-ring-color: color-mix(in oklab, var(--color-error) 30%, transparent);\n    }\n  }\n  .ring-line {\n    --tw-ring-color: var(--color-line);\n  }\n  .ring-line-soft {\n    --tw-ring-color: var(--color-line-soft);\n  }\n  .ring-line-strong {\n    --tw-ring-color: var(--color-line-strong);\n  }\n  .ring-ok\\/40 {\n    --tw-ring-color: var(--color-ok);\n    @supports (color: color-mix(in lab, red, red)) {\n      --tw-ring-color: color-mix(in oklab, var(--color-ok) 40%, transparent);\n    }\n  }\n  .ring-surface {\n    --tw-ring-color: var(--color-surface);\n  }\n  .ring-warn\\/40 {\n    --tw-ring-color: var(--color-warn);\n    @supports (color: color-mix(in lab, red, red)) {\n      --tw-ring-color: color-mix(in oklab, var(--color-warn) 40%, transparent);\n    }\n  }\n  .ring-white\\/30 {\n    --tw-ring-color: color-mix(in srgb, #fff 30%, transparent);\n    @supports (color: color-mix(in lab, red, red)) {\n      --tw-ring-color: color-mix(in oklab, var(--color-white) 30%, transparent);\n    }\n  }\n  .outline {\n    outline-style: var(--tw-outline-style);\n    outline-width: 1px;\n  }\n  .outline-offset-1 {\n    outline-offset: 1px;\n  }\n  .outline-offset-2 {\n    outline-offset: 2px;\n  }\n  .filter {\n    filter: var(--tw-blur,) var(--tw-brightness,) var(--tw-contrast,) var(--tw-grayscale,) var(--tw-hue-rotate,) var(--tw-invert,) var(--tw-saturate,) var(--tw-sepia,) var(--tw-drop-shadow,);\n  }\n  .backdrop-blur-sm {\n    --tw-backdrop-blur: blur(var(--blur-sm));\n    -webkit-backdrop-filter: var(--tw-backdrop-blur,) var(--tw-backdrop-brightness,) var(--tw-backdrop-contrast,) var(--tw-backdrop-grayscale,) var(--tw-backdrop-hue-rotate,) var(--tw-backdrop-invert,) var(--tw-backdrop-opacity,) var(--tw-backdrop-saturate,) var(--tw-backdrop-sepia,);\n    backdrop-filter: var(--tw-backdrop-blur,) var(--tw-backdrop-brightness,) var(--tw-backdrop-contrast,) var(--tw-backdrop-grayscale,) var(--tw-backdrop-hue-rotate,) var(--tw-backdrop-invert,) var(--tw-backdrop-opacity,) var(--tw-backdrop-saturate,) var(--tw-backdrop-sepia,);\n  }\n  .transition {\n    transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to, opacity, box-shadow, transform, translate, scale, rotate, filter, -webkit-backdrop-filter, backdrop-filter, display, content-visibility, overlay, pointer-events;\n    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));\n    transition-duration: var(--tw-duration, var(--default-transition-duration));\n  }\n  .transition-\\[border-color\\,box-shadow\\] {\n    transition-property: border-color,box-shadow;\n    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));\n    transition-duration: var(--tw-duration, var(--default-transition-duration));\n  }\n  .transition-all {\n    transition-property: all;\n    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));\n    transition-duration: var(--tw-duration, var(--default-transition-duration));\n  }\n  .transition-colors {\n    transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to;\n    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));\n    transition-duration: var(--tw-duration, var(--default-transition-duration));\n  }\n  .transition-opacity {\n    transition-property: opacity;\n    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));\n    transition-duration: var(--tw-duration, var(--default-transition-duration));\n  }\n  .transition-transform {\n    transition-property: transform, translate, scale, rotate;\n    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));\n    transition-duration: var(--tw-duration, var(--default-transition-duration));\n  }\n  .duration-150 {\n    --tw-duration: 150ms;\n    transition-duration: 150ms;\n  }\n  .duration-200 {\n    --tw-duration: 200ms;\n    transition-duration: 200ms;\n  }\n  .duration-300 {\n    --tw-duration: 300ms;\n    transition-duration: 300ms;\n  }\n  .duration-500 {\n    --tw-duration: 500ms;\n    transition-duration: 500ms;\n  }\n  .ease-out {\n    --tw-ease: var(--ease-out);\n    transition-timing-function: var(--ease-out);\n  }\n  .outline-none {\n    --tw-outline-style: none;\n    outline-style: none;\n  }\n  .select-none {\n    -webkit-user-select: none;\n    user-select: none;\n  }\n  .ring-inset {\n    --tw-ring-inset: inset;\n  }\n  .group-last\\/slot\\:hidden:is(:where(.group\\/slot):last-child *) {\n    display: none;\n  }\n  .group-open\\/method\\:hidden:is(:where(.group\\/method):is([open], :popover-open, :open) *) {\n    display: none;\n  }\n  .group-open\\/method\\:inline:is(:where(.group\\/method):is([open], :popover-open, :open) *) {\n    display: inline;\n  }\n  .group-open\\/method\\:rotate-180:is(:where(.group\\/method):is([open], :popover-open, :open) *) {\n    rotate: 180deg;\n  }\n  .group-open\\/month\\:rotate-90:is(:where(.group\\/month):is([open], :popover-open, :open) *) {\n    rotate: 90deg;\n  }\n  .group-focus-within\\:text-ink-3:is(:where(.group):focus-within *) {\n    color: var(--color-ink-3);\n  }\n  @media (hover: hover) {\n    .group-hover\\:translate-x-0\\.5:is(:where(.group):hover *) {\n      --tw-translate-x: calc(var(--spacing) * 0.5);\n      translate: var(--tw-translate-x) var(--tw-translate-y);\n    }\n    .group-hover\\:scale-105:is(:where(.group):hover *) {\n      --tw-scale-x: 105%;\n      --tw-scale-y: 105%;\n      --tw-scale-z: 105%;\n      scale: var(--tw-scale-x) var(--tw-scale-y);\n    }\n    .group-hover\\:scale-\\[1\\.02\\]:is(:where(.group):hover *) {\n      scale: 1.02;\n    }\n    .group-hover\\:scale-\\[1\\.015\\]:is(:where(.group):hover *) {\n      scale: 1.015;\n    }\n    .group-hover\\:text-ink:is(:where(.group):hover *) {\n      color: var(--color-ink);\n    }\n    .group-hover\\:text-link:is(:where(.group):hover *) {\n      color: var(--color-link);\n    }\n    .group-hover\\/slot\\:scale-\\[1\\.15\\]:is(:where(.group\\/slot):hover *) {\n      scale: 1.15;\n    }\n  }\n  .group-data-\\[state\\=open\\]\\:rotate-180:is(:where(.group)[data-state="open"] *) {\n    rotate: 180deg;\n  }\n  .placeholder\\:text-ink-4::placeholder {\n    color: var(--color-ink-4);\n  }\n  .before\\:absolute::before {\n    content: var(--tw-content);\n    position: absolute;\n  }\n  .before\\:top-2::before {\n    content: var(--tw-content);\n    top: calc(var(--spacing) * 2);\n  }\n  .before\\:bottom-2::before {\n    content: var(--tw-content);\n    bottom: calc(var(--spacing) * 2);\n  }\n  .before\\:left-\\[3px\\]::before {\n    content: var(--tw-content);\n    left: 3px;\n  }\n  .before\\:w-px::before {\n    content: var(--tw-content);\n    width: 1px;\n  }\n  .before\\:bg-line::before {\n    content: var(--tw-content);\n    background-color: var(--color-line);\n  }\n  .after\\:absolute::after {\n    content: var(--tw-content);\n    position: absolute;\n  }\n  .after\\:inset-0::after {\n    content: var(--tw-content);\n    inset: 0px;\n  }\n  .after\\:inset-x-0::after {\n    content: var(--tw-content);\n    inset-inline: 0px;\n  }\n  .after\\:-inset-y-1::after {\n    content: var(--tw-content);\n    inset-block: calc(var(--spacing) * -1);\n  }\n  .after\\:content-\\[\\\'\\\'\\]::after {\n    --tw-content: \'\';\n    content: var(--tw-content);\n  }\n  .last\\:border-0:last-child {\n    border-style: var(--tw-border-style);\n    border-width: 0px;\n  }\n  .last\\:border-b-0:last-child {\n    border-bottom-style: var(--tw-border-style);\n    border-bottom-width: 0px;\n  }\n  @media (hover: hover) {\n    .hover\\:border-line-strong:hover {\n      border-color: var(--color-line-strong);\n    }\n    .hover\\:bg-error-soft:hover {\n      background-color: var(--color-error-soft);\n    }\n    .hover\\:bg-hover:hover {\n      background-color: var(--color-hover);\n    }\n    .hover\\:bg-primary-hover:hover {\n      background-color: var(--color-primary-hover);\n    }\n    .hover\\:bg-white\\/20:hover {\n      background-color: color-mix(in srgb, #fff 20%, transparent);\n    }\n    @supports (color: color-mix(in lab, red, red)) {\n      .hover\\:bg-white\\/20:hover {\n        background-color: color-mix(in oklab, var(--color-white) 20%, transparent);\n      }\n    }\n    .hover\\:text-ink:hover {\n      color: var(--color-ink);\n    }\n    .hover\\:text-ink-2:hover {\n      color: var(--color-ink-2);\n    }\n    .hover\\:text-ink-3:hover {\n      color: var(--color-ink-3);\n    }\n    .hover\\:text-link:hover {\n      color: var(--color-link);\n    }\n    .hover\\:underline:hover {\n      text-decoration-line: underline;\n    }\n    .hover\\:opacity-100:hover {\n      opacity: 100%;\n    }\n  }\n  .focus\\:not-sr-only:focus {\n    position: static;\n    width: auto;\n    height: auto;\n    padding: 0;\n    margin: 0;\n    overflow: visible;\n    clip-path: none;\n    white-space: normal;\n  }\n  .focus\\:absolute:focus {\n    position: absolute;\n  }\n  .focus\\:z-\\[70\\]:focus {\n    z-index: 70;\n  }\n  .focus-visible\\:border-ink-3:focus-visible {\n    border-color: var(--color-ink-3);\n  }\n  .focus-visible\\:outline-none:focus-visible {\n    --tw-outline-style: none;\n    outline-style: none;\n  }\n  .active\\:bg-press:active {\n    background-color: var(--color-press);\n  }\n  .active\\:bg-primary-pressed:active {\n    background-color: var(--color-primary-pressed);\n  }\n  .active\\:bg-clip-padding:active {\n    background-clip: padding-box;\n  }\n  .active\\:text-ink:active {\n    color: var(--color-ink);\n  }\n  .disabled\\:pointer-events-none:disabled {\n    pointer-events: none;\n  }\n  .disabled\\:opacity-40:disabled {\n    opacity: 40%;\n  }\n  .aria-disabled\\:pointer-events-none[aria-disabled="true"] {\n    pointer-events: none;\n  }\n  .aria-invalid\\:border-error[aria-invalid="true"] {\n    border-color: var(--color-error);\n  }\n  .data-\\[disabled\\]\\:cursor-default[data-disabled] {\n    cursor: default;\n  }\n  .data-\\[disabled\\]\\:opacity-45[data-disabled] {\n    opacity: 45%;\n  }\n  .data-\\[highlighted\\]\\:bg-hover[data-highlighted] {\n    background-color: var(--color-hover);\n  }\n  .data-\\[state\\=checked\\]\\:translate-x-\\[18px\\][data-state="checked"] {\n    --tw-translate-x: 18px;\n    translate: var(--tw-translate-x) var(--tw-translate-y);\n  }\n  .data-\\[state\\=checked\\]\\:bg-accent[data-state="checked"] {\n    background-color: var(--color-accent);\n  }\n  .data-\\[state\\=open\\]\\:bg-hover[data-state="open"] {\n    background-color: var(--color-hover);\n  }\n  .data-\\[state\\=open\\]\\:text-ink[data-state="open"] {\n    color: var(--color-ink);\n  }\n  @container news (width >= 400px) {\n    .min-\\[400px\\]\\:inline {\n      display: inline;\n    }\n  }\n  @container news (width >= 641px) {\n    .sm\\:right-5 {\n      right: calc(var(--spacing) * 5);\n    }\n    .sm\\:left-5 {\n      left: calc(var(--spacing) * 5);\n    }\n    .sm\\:ml-0 {\n      margin-left: 0px;\n    }\n    .sm\\:ml-auto {\n      margin-left: auto;\n    }\n    .sm\\:contents {\n      display: contents;\n    }\n    .sm\\:flex {\n      display: flex;\n    }\n    .sm\\:inline {\n      display: inline;\n    }\n    .sm\\:w-auto {\n      width: auto;\n    }\n    .sm\\:grid-cols-2 {\n      grid-template-columns: repeat(2, minmax(0, 1fr));\n    }\n    .sm\\:grid-cols-3 {\n      grid-template-columns: repeat(3, minmax(0, 1fr));\n    }\n    .sm\\:grid-cols-\\[20px_minmax\\(0\\,1fr\\)_120px_64px_20px\\] {\n      grid-template-columns: 20px minmax(0,1fr) 120px 64px 20px;\n    }\n    .sm\\:flex-row {\n      flex-direction: row;\n    }\n    .sm\\:items-baseline {\n      align-items: baseline;\n    }\n    .sm\\:items-end {\n      align-items: flex-end;\n    }\n    .sm\\:items-start {\n      align-items: flex-start;\n    }\n    .sm\\:justify-between {\n      justify-content: space-between;\n    }\n    .sm\\:justify-end {\n      justify-content: flex-end;\n    }\n    .sm\\:gap-3 {\n      gap: calc(var(--spacing) * 3);\n    }\n    .sm\\:gap-x-4 {\n      column-gap: calc(var(--spacing) * 4);\n    }\n    .sm\\:truncate {\n      overflow: hidden;\n      text-overflow: ellipsis;\n      white-space: nowrap;\n    }\n    .sm\\:p-6 {\n      padding: calc(var(--spacing) * 6);\n    }\n    .sm\\:p-10 {\n      padding: calc(var(--spacing) * 10);\n    }\n    .sm\\:px-5 {\n      padding-inline: calc(var(--spacing) * 5);\n    }\n    .sm\\:px-6 {\n      padding-inline: calc(var(--spacing) * 6);\n    }\n    .sm\\:pt-1\\.5 {\n      padding-top: calc(var(--spacing) * 1.5);\n    }\n    .sm\\:pl-0 {\n      padding-left: 0px;\n    }\n    .sm\\:text-\\[23px\\] {\n      font-size: 23px;\n    }\n    .sm\\:text-\\[24px\\] {\n      font-size: 24px;\n    }\n  }\n  @container news (width >= 768px) {\n    .md\\:grid-cols-4 {\n      grid-template-columns: repeat(4, minmax(0, 1fr));\n    }\n  }\n  @container news (width >= 961px) {\n    .lg\\:sticky {\n      position: sticky;\n    }\n    .lg\\:top-6 {\n      top: calc(var(--spacing) * 6);\n    }\n    .lg\\:right-6 {\n      right: calc(var(--spacing) * 6);\n    }\n    .lg\\:bottom-6 {\n      bottom: calc(var(--spacing) * 6);\n    }\n    .lg\\:bottom-8 {\n      bottom: calc(var(--spacing) * 8);\n    }\n    .lg\\:order-none {\n      order: 0;\n    }\n    .lg\\:col-span-2 {\n      grid-column: span 2 / span 2;\n    }\n    .lg\\:col-span-5 {\n      grid-column: span 5 / span 5;\n    }\n    .lg\\:col-span-7 {\n      grid-column: span 7 / span 7;\n    }\n    .lg\\:row-span-2 {\n      grid-row: span 2 / span 2;\n    }\n    .lg\\:-mx-6 {\n      margin-inline: calc(var(--spacing) * -6);\n    }\n    .lg\\:-mx-7 {\n      margin-inline: calc(var(--spacing) * -7);\n    }\n    .lg\\:mx-0 {\n      margin-inline: 0px;\n    }\n    .lg\\:-mt-6 {\n      margin-top: calc(var(--spacing) * -6);\n    }\n    .lg\\:mt-0 {\n      margin-top: 0px;\n    }\n    .lg\\:mt-2 {\n      margin-top: calc(var(--spacing) * 2);\n    }\n    .lg\\:mt-3 {\n      margin-top: calc(var(--spacing) * 3);\n    }\n    .lg\\:mt-6 {\n      margin-top: calc(var(--spacing) * 6);\n    }\n    .lg\\:mt-7 {\n      margin-top: calc(var(--spacing) * 7);\n    }\n    .lg\\:-mb-\\[72px\\] {\n      margin-bottom: calc(72px * -1);\n    }\n    .lg\\:mb-1 {\n      margin-bottom: var(--spacing);\n    }\n    .lg\\:line-clamp-1 {\n      overflow: hidden;\n      display: -webkit-box;\n      -webkit-box-orient: vertical;\n      -webkit-line-clamp: 1;\n    }\n    .lg\\:line-clamp-3 {\n      overflow: hidden;\n      display: -webkit-box;\n      -webkit-box-orient: vertical;\n      -webkit-line-clamp: 3;\n    }\n    .lg\\:line-clamp-4 {\n      overflow: hidden;\n      display: -webkit-box;\n      -webkit-box-orient: vertical;\n      -webkit-line-clamp: 4;\n    }\n    .lg\\:line-clamp-none {\n      overflow: visible;\n      display: block;\n      -webkit-box-orient: horizontal;\n      -webkit-line-clamp: unset;\n    }\n    .lg\\:block {\n      display: block;\n    }\n    .lg\\:flex {\n      display: flex;\n    }\n    .lg\\:grid {\n      display: grid;\n    }\n    .lg\\:hidden {\n      display: none;\n    }\n    .lg\\:inline-flex {\n      display: inline-flex;\n    }\n    .lg\\:min-h-dvh {\n      min-height: 100cqh;\n    }\n    .lg\\:w-60 {\n      width: calc(var(--spacing) * 60);\n    }\n    .lg\\:max-w-\\[1160px\\] {\n      max-width: 1160px;\n    }\n    .lg\\:max-w-\\[var\\(--page-max-wide\\)\\] {\n      max-width: var(--page-max-wide);\n    }\n    .lg\\:min-w-0 {\n      min-width: 0px;\n    }\n    .lg\\:grid-cols-2 {\n      grid-template-columns: repeat(2, minmax(0, 1fr));\n    }\n    .lg\\:grid-cols-3 {\n      grid-template-columns: repeat(3, minmax(0, 1fr));\n    }\n    .lg\\:grid-cols-12 {\n      grid-template-columns: repeat(12, minmax(0, 1fr));\n    }\n    .lg\\:grid-cols-\\[44px_minmax\\(0\\,1fr\\)_auto_104px_76px\\] {\n      grid-template-columns: 44px minmax(0,1fr) auto 104px 76px;\n    }\n    .lg\\:grid-cols-\\[48px_minmax\\(0\\,1fr\\)\\] {\n      grid-template-columns: 48px minmax(0,1fr);\n    }\n    .lg\\:grid-cols-\\[76px_22px_minmax\\(0\\,1fr\\)\\] {\n      grid-template-columns: 76px 22px minmax(0,1fr);\n    }\n    .lg\\:grid-cols-\\[minmax\\(0\\,1fr\\)_240px\\] {\n      grid-template-columns: minmax(0,1fr) 240px;\n    }\n    .lg\\:grid-cols-\\[minmax\\(0\\,1fr\\)_300px\\] {\n      grid-template-columns: minmax(0,1fr) 300px;\n    }\n    .lg\\:flex-col {\n      flex-direction: column;\n    }\n    .lg\\:flex-row {\n      flex-direction: row;\n    }\n    .lg\\:items-center {\n      align-items: center;\n    }\n    .lg\\:items-start {\n      align-items: flex-start;\n    }\n    .lg\\:justify-between {\n      justify-content: space-between;\n    }\n    .lg\\:gap-4 {\n      gap: calc(var(--spacing) * 4);\n    }\n    .lg\\:gap-5 {\n      gap: calc(var(--spacing) * 5);\n    }\n    .lg\\:gap-6 {\n      gap: calc(var(--spacing) * 6);\n    }\n    .lg\\:gap-10 {\n      gap: calc(var(--spacing) * 10);\n    }\n    :where(.lg\\:space-y-0 > :not(:last-child)) {\n      --tw-space-y-reverse: 0;\n      margin-block-start: 0;\n      margin-block-end: 0;\n    }\n    :where(.lg\\:space-y-3 > :not(:last-child)) {\n      --tw-space-y-reverse: 0;\n      margin-block-start: calc(calc(var(--spacing) * 3) * var(--tw-space-y-reverse));\n      margin-block-end: calc(calc(var(--spacing) * 3) * calc(1 - var(--tw-space-y-reverse)));\n    }\n    .lg\\:gap-x-6 {\n      column-gap: calc(var(--spacing) * 6);\n    }\n    .lg\\:gap-x-12 {\n      column-gap: calc(var(--spacing) * 12);\n    }\n    .lg\\:self-start {\n      align-self: flex-start;\n    }\n    .lg\\:card {\n      background: var(--surface);\n      border: 1px solid var(--line);\n      border-radius: var(--radius-card);\n    }\n    .lg\\:rounded-none {\n      border-radius: 0;\n    }\n    .lg\\:border-t {\n      border-top-style: var(--tw-border-style);\n      border-top-width: 1px;\n    }\n    .lg\\:border-b-0 {\n      border-bottom-style: var(--tw-border-style);\n      border-bottom-width: 0px;\n    }\n    .lg\\:card-hover {\n      transition: border-color 150ms var(--ease-out-quart);\n    }\n    .lg\\:card-hover:hover {\n      border-color: var(--line-strong);\n    }\n    .lg\\:border-line-soft {\n      border-color: var(--color-line-soft);\n    }\n    .lg\\:bg-transparent {\n      background-color: transparent;\n    }\n    .lg\\:p-6 {\n      padding: calc(var(--spacing) * 6);\n    }\n    .lg\\:p-\\[22px\\] {\n      padding: 22px;\n    }\n    .lg\\:px-0 {\n      padding-inline: 0px;\n    }\n    .lg\\:px-5 {\n      padding-inline: calc(var(--spacing) * 5);\n    }\n    .lg\\:px-6 {\n      padding-inline: calc(var(--spacing) * 6);\n    }\n    .lg\\:px-8 {\n      padding-inline: calc(var(--spacing) * 8);\n    }\n    .lg\\:px-10 {\n      padding-inline: calc(var(--spacing) * 10);\n    }\n    .lg\\:px-\\[18px\\] {\n      padding-inline: 18px;\n    }\n    .lg\\:py-0 {\n      padding-block: 0px;\n    }\n    .lg\\:py-3\\.5 {\n      padding-block: calc(var(--spacing) * 3.5);\n    }\n    .lg\\:py-\\[15px\\] {\n      padding-block: 15px;\n    }\n    .lg\\:pt-0 {\n      padding-top: 0px;\n    }\n    .lg\\:pt-1 {\n      padding-top: var(--spacing);\n    }\n    .lg\\:pt-2 {\n      padding-top: calc(var(--spacing) * 2);\n    }\n    .lg\\:pt-3 {\n      padding-top: calc(var(--spacing) * 3);\n    }\n    .lg\\:pt-4 {\n      padding-top: calc(var(--spacing) * 4);\n    }\n    .lg\\:pt-5 {\n      padding-top: calc(var(--spacing) * 5);\n    }\n    .lg\\:pt-8 {\n      padding-top: calc(var(--spacing) * 8);\n    }\n    .lg\\:pt-9 {\n      padding-top: calc(var(--spacing) * 9);\n    }\n    .lg\\:pt-\\[15px\\] {\n      padding-top: 15px;\n    }\n    .lg\\:pt-\\[17px\\] {\n      padding-top: 17px;\n    }\n    .lg\\:pb-0 {\n      padding-bottom: 0px;\n    }\n    .lg\\:pb-3 {\n      padding-bottom: calc(var(--spacing) * 3);\n    }\n    .lg\\:pb-5 {\n      padding-bottom: calc(var(--spacing) * 5);\n    }\n    .lg\\:pb-16 {\n      padding-bottom: calc(var(--spacing) * 16);\n    }\n    .lg\\:pb-\\[14px\\] {\n      padding-bottom: 14px;\n    }\n    .lg\\:pb-\\[56px\\] {\n      padding-bottom: 56px;\n    }\n    .lg\\:pl-\\[max\\(1\\.25rem\\,var\\(--dsh-frame-leading-clearance\\,0px\\)\\)\\] {\n      padding-left: max(1.25rem, var(--dsh-frame-leading-clearance,0px));\n    }\n    .lg\\:text-\\[12\\.5px\\] {\n      font-size: 12.5px;\n    }\n    .lg\\:text-\\[15\\.5px\\] {\n      font-size: 15.5px;\n    }\n    .lg\\:text-\\[15px\\] {\n      font-size: 15px;\n    }\n    .lg\\:text-\\[17px\\] {\n      font-size: 17px;\n    }\n    .lg\\:text-\\[25px\\] {\n      font-size: 25px;\n    }\n    .lg\\:text-\\[26px\\] {\n      font-size: 26px;\n    }\n    .lg\\:text-\\[32px\\] {\n      font-size: 32px;\n    }\n    .lg\\:text-\\[36px\\] {\n      font-size: 36px;\n    }\n    .lg\\:leading-6 {\n      --tw-leading: calc(var(--spacing) * 6);\n      line-height: calc(var(--spacing) * 6);\n    }\n    .lg\\:leading-\\[1\\.34\\] {\n      --tw-leading: 1.34;\n      line-height: 1.34;\n    }\n    .lg\\:leading-\\[1\\.38\\] {\n      --tw-leading: 1.38;\n      line-height: 1.38;\n    }\n    .lg\\:leading-\\[1\\.75\\] {\n      --tw-leading: 1.75;\n      line-height: 1.75;\n    }\n    .lg\\:font-\\[730\\] {\n      --tw-font-weight: 730;\n      font-weight: 730;\n    }\n    .lg\\:font-semibold {\n      --tw-font-weight: var(--font-weight-semibold);\n      font-weight: var(--font-weight-semibold);\n    }\n    .lg\\:text-ink-3 {\n      color: var(--color-ink-3);\n    }\n    .lg\\:last\\:pb-0:last-child {\n      padding-bottom: 0px;\n    }\n    @media (hover: hover) {\n      .lg\\:hover\\:bg-hover:hover {\n        background-color: var(--color-hover);\n      }\n    }\n  }\n  @container news (width >= 1280px) {\n    .xl\\:order-none {\n      order: 0;\n    }\n    .xl\\:col-span-4 {\n      grid-column: span 4 / span 4;\n    }\n    .xl\\:col-span-8 {\n      grid-column: span 8 / span 8;\n    }\n    .xl\\:mt-8 {\n      margin-top: calc(var(--spacing) * 8);\n    }\n    .xl\\:mt-10 {\n      margin-top: calc(var(--spacing) * 10);\n    }\n    .xl\\:aspect-\\[16\\/10\\] {\n      aspect-ratio: 16/10;\n    }\n    .xl\\:grid-cols-4 {\n      grid-template-columns: repeat(4, minmax(0, 1fr));\n    }\n    .xl\\:grid-cols-\\[1fr_380px\\] {\n      grid-template-columns: 1fr 380px;\n    }\n    .xl\\:grid-cols-\\[1fr_420px\\] {\n      grid-template-columns: 1fr 420px;\n    }\n    .xl\\:grid-cols-\\[minmax\\(0\\,1fr\\)_minmax\\(0\\,0\\.72fr\\)\\] {\n      grid-template-columns: minmax(0,1fr) minmax(0,0.72fr);\n    }\n    .xl\\:gap-7 {\n      gap: calc(var(--spacing) * 7);\n    }\n    .xl\\:text-\\[20px\\] {\n      font-size: 20px;\n    }\n    .xl\\:text-\\[36px\\] {\n      font-size: 36px;\n    }\n    .xl\\:leading-\\[1\\.3\\] {\n      --tw-leading: 1.3;\n      line-height: 1.3;\n    }\n    .xl\\:leading-\\[1\\.7\\] {\n      --tw-leading: 1.7;\n      line-height: 1.7;\n    }\n  }\n  @container news (width >= 1536px) {\n    .\\32 xl\\:block {\n      display: block;\n    }\n    .\\32 xl\\:hidden {\n      display: none;\n    }\n    .\\32 xl\\:grid-cols-3 {\n      grid-template-columns: repeat(3, minmax(0, 1fr));\n    }\n    .\\32 xl\\:grid-cols-\\[minmax\\(0\\,1fr\\)_340px\\] {\n      grid-template-columns: minmax(0,1fr) 340px;\n    }\n    .\\32 xl\\:grid-cols-\\[minmax\\(200px\\,1fr\\)_minmax\\(0\\,760px\\)_minmax\\(200px\\,1fr\\)\\] {\n      grid-template-columns: minmax(200px,1fr) minmax(0,760px) minmax(200px,1fr);\n    }\n    .\\32 xl\\:gap-x-12 {\n      column-gap: calc(var(--spacing) * 12);\n    }\n    .\\32 xl\\:pt-1 {\n      padding-top: var(--spacing);\n    }\n  }\n  @container (width >= 520px) {\n    .\\@\\[520px\\]\\:h-\\[70px\\] {\n      height: 70px;\n    }\n    .\\@\\[520px\\]\\:h-\\[74px\\] {\n      height: 74px;\n    }\n    .\\@\\[520px\\]\\:text-\\[40px\\] {\n      font-size: 40px;\n    }\n  }\n  @container (width >= 560px) {\n    .\\@\\[560px\\]\\:text-justify {\n      text-align: justify;\n    }\n  }\n  @container (width >= 640px) {\n    .\\@\\[640px\\]\\:inline {\n      display: inline;\n    }\n    .\\@\\[640px\\]\\:grid-cols-\\[minmax\\(0\\,1fr\\)_minmax\\(0\\,38\\%\\)\\] {\n      grid-template-columns: minmax(0,1fr) minmax(0,38%);\n    }\n  }\n  @container (width >= 760px) {\n    .\\@\\[760px\\]\\:block {\n      display: block;\n    }\n    .\\@\\[760px\\]\\:columns-2 {\n      columns: 2;\n    }\n    .\\@\\[760px\\]\\:grid-cols-2 {\n      grid-template-columns: repeat(2, minmax(0, 1fr));\n    }\n    .\\@\\[760px\\]\\:gap-x-12 {\n      column-gap: calc(var(--spacing) * 12);\n    }\n    .\\@\\[760px\\]\\:border-t-0 {\n      border-top-style: var(--tw-border-style);\n      border-top-width: 0px;\n    }\n    .\\@\\[760px\\]\\:border-l {\n      border-left-style: var(--tw-border-style);\n      border-left-width: 1px;\n    }\n    .\\@\\[760px\\]\\:pr-10 {\n      padding-right: calc(var(--spacing) * 10);\n    }\n    .\\@\\[760px\\]\\:pl-10 {\n      padding-left: calc(var(--spacing) * 10);\n    }\n    .\\@\\[760px\\]\\:\\[column-rule\\:1px_solid_var\\(--line\\)\\] {\n      column-rule: 1px solid var(--line);\n    }\n  }\n  @container (width >= 880px) {\n    .\\@\\[880px\\]\\:mt-4 {\n      margin-top: calc(var(--spacing) * 4);\n    }\n    .\\@\\[880px\\]\\:mt-7 {\n      margin-top: calc(var(--spacing) * 7);\n    }\n    .\\@\\[880px\\]\\:h-\\[98px\\] {\n      height: 98px;\n    }\n    .\\@\\[880px\\]\\:w-\\[150px\\] {\n      width: 150px;\n    }\n    .\\@\\[880px\\]\\:w-\\[196px\\] {\n      width: 196px;\n    }\n    .\\@\\[880px\\]\\:grid-cols-\\[minmax\\(0\\,1fr\\)_300px\\] {\n      grid-template-columns: minmax(0,1fr) 300px;\n    }\n    .\\@\\[880px\\]\\:gap-4 {\n      gap: calc(var(--spacing) * 4);\n    }\n    .\\@\\[880px\\]\\:gap-10 {\n      gap: calc(var(--spacing) * 10);\n    }\n    .\\@\\[880px\\]\\:border-t-0 {\n      border-top-style: var(--tw-border-style);\n      border-top-width: 0px;\n    }\n    .\\@\\[880px\\]\\:border-r {\n      border-right-style: var(--tw-border-style);\n      border-right-width: 1px;\n    }\n    .\\@\\[880px\\]\\:border-line {\n      border-color: var(--color-line);\n    }\n    .\\@\\[880px\\]\\:py-4 {\n      padding-block: calc(var(--spacing) * 4);\n    }\n    .\\@\\[880px\\]\\:py-8 {\n      padding-block: calc(var(--spacing) * 8);\n    }\n    .\\@\\[880px\\]\\:py-10 {\n      padding-block: calc(var(--spacing) * 10);\n    }\n    .\\@\\[880px\\]\\:pt-16 {\n      padding-top: calc(var(--spacing) * 16);\n    }\n    .\\@\\[880px\\]\\:pr-10 {\n      padding-right: calc(var(--spacing) * 10);\n    }\n    .\\@\\[880px\\]\\:pl-8 {\n      padding-left: calc(var(--spacing) * 8);\n    }\n    .\\@\\[880px\\]\\:pl-10 {\n      padding-left: calc(var(--spacing) * 10);\n    }\n    .\\@\\[880px\\]\\:text-\\[12\\.5px\\] {\n      font-size: 12.5px;\n    }\n    .\\@\\[880px\\]\\:text-\\[17\\.5px\\] {\n      font-size: 17.5px;\n    }\n    .\\@\\[880px\\]\\:text-\\[18px\\] {\n      font-size: 18px;\n    }\n    .\\@\\[880px\\]\\:text-\\[20px\\] {\n      font-size: 20px;\n    }\n    .\\@\\[880px\\]\\:text-\\[24px\\] {\n      font-size: 24px;\n    }\n    .\\@\\[880px\\]\\:text-\\[28px\\] {\n      font-size: 28px;\n    }\n    .\\@\\[880px\\]\\:text-\\[30px\\] {\n      font-size: 30px;\n    }\n    .\\@\\[880px\\]\\:text-\\[64px\\] {\n      font-size: 64px;\n    }\n  }\n  @container (width >= 1040px) {\n    .\\@\\[1040px\\]\\:h-\\[112px\\] {\n      height: 112px;\n    }\n    .\\@\\[1040px\\]\\:columns-3 {\n      columns: 3;\n    }\n    .\\@\\[1040px\\]\\:grid-cols-\\[minmax\\(0\\,1fr\\)_340px\\] {\n      grid-template-columns: minmax(0,1fr) 340px;\n    }\n    .\\@\\[1040px\\]\\:pr-12 {\n      padding-right: calc(var(--spacing) * 12);\n    }\n    .\\@\\[1040px\\]\\:pl-12 {\n      padding-left: calc(var(--spacing) * 12);\n    }\n    .\\@\\[1040px\\]\\:text-\\[48px\\] {\n      font-size: 48px;\n    }\n    .\\@\\[1040px\\]\\:leading-\\[1\\.22\\] {\n      --tw-leading: 1.22;\n      line-height: 1.22;\n    }\n  }\n  .\\[\\&_path\\]\\:fill-current path {\n    fill: currentcolor;\n  }\n  .\\[\\&\\>\\*\\]\\:w-full > * {\n    width: 100%;\n  }\n}\n:scope {\n  --page-max-wide: max(1200px, calc(270cqh - 64px));\n  --page-max-reading: max(1100px, calc(200cqh - 64px));\n  color-scheme: light;\n  --surface: var(--sdsh-panel-surface, var(--dsw-alias-bg-layer-1, light-dark(#fff, #232324)));\n  --inset: var(--sdsh-inset-surface, var(--dsw-alias-bg-layer-2, light-dark(#f5f6f8, #2c2c2e)));\n  --raised: var(--dsw-alias-bg-layer-1, light-dark(#fff, #232324));\n  --field: var(--dsw-alias-bg-layer-1, light-dark(#fff, #232324));\n  --ink: var(--dsw-alias-label-primary, light-dark(#14171c, #f1f4f9));\n  --ink-2: var(--dsw-alias-label-secondary, light-dark(#39465b, #c3ccdb));\n  --ink-3: var(--dsw-alias-label-secondary, light-dark(#39465b, #c3ccdb));\n  --ink-4: var(--dsw-alias-label-tertiary, light-dark(#586579, #aab7ca));\n  --line: var(--dsw-alias-border-l1, light-dark(#e2e8f0, rgb(255 255 255 / 8%)));\n  --line-strong: var(--dsw-alias-border-l2, light-dark(#cbd5e1, rgb(255 255 255 / 14%)));\n  --hover: var(--dsw-alias-interactive-bg-hover, light-dark(rgb(23 28 38 / 5%), rgb(241 244 249 / 6%)));\n  --press: var(--dsw-alias-interactive-bg-active, light-dark(rgb(23 28 38 / 9%), rgb(241 244 249 / 10%)));\n  --accent: var(--dsw-alias-state-business-primary, #3b76f6);\n  --selected: var(--vora-selected, var(--dsw-alias-interactive-bg-active, light-dark(rgb(23 28 38 / 9%), rgb(241 244 249 / 10%))));\n  --link: var(--dsw-alias-link, light-dark(#245bdb, #8eafff));\n  --primary: var(--sdsh-primary-fill, var(--dsw-alias-button-primary-fill, light-dark(#171c26, #f1f4f9)));\n  --primary-hover: var(--sdsh-primary-hover, var(--dsw-alias-button-primary-hover, light-dark(#39465b, #c3ccdb)));\n  --primary-pressed: var(--sdsh-primary-pressed, var(--dsw-alias-button-primary-hover, light-dark(#39465b, #c3ccdb)));\n  --on-primary: var(--sdsh-on-primary, var(--dsw-alias-label-primary-inverted, light-dark(#fff, #171c26)));\n  --track: var(--sdsh-segment-track, var(--dsw-alias-bg-layer-2, light-dark(#eef1f5, #1c2633)));\n  --error: var(--dsw-alias-state-error-primary, light-dark(#c2261b, #ff6b5e));\n  --warn: var(--dsw-alias-state-warn-primary, light-dark(#a15c00, #ffb300));\n  --ok: var(--dsw-alias-state-success-primary, light-dark(#15803d, #4bff9a));\n  --warn-ink: var(--warn);\n  @supports (color: color-mix(in lab, red, red)) {\n    --warn-ink: color-mix(in srgb, var(--warn), var(--ink) 50%);\n  }\n  --ok-ink: var(--ok);\n  @supports (color: color-mix(in lab, red, red)) {\n    --ok-ink: color-mix(in srgb, var(--ok), var(--ink) 50%);\n  }\n  --error-ink: var(--error);\n  @supports (color: color-mix(in lab, red, red)) {\n    --error-ink: color-mix(in srgb, var(--error), var(--ink) 25%);\n  }\n  --error-soft: var(--error);\n  @supports (color: color-mix(in lab, red, red)) {\n    --error-soft: color-mix(in srgb, var(--error) 10%, transparent);\n  }\n  --warn-soft: var(--warn);\n  @supports (color: color-mix(in lab, red, red)) {\n    --warn-soft: color-mix(in srgb, var(--warn) 14%, transparent);\n  }\n  --ok-soft: var(--ok);\n  @supports (color: color-mix(in lab, red, red)) {\n    --ok-soft: color-mix(in srgb, var(--ok) 12%, transparent);\n  }\n  --float: var(--sdsh-float-surface, var(--dsw-specific-menu, var(--raised)));\n  --float-filter: var(--sdsh-float-filter, var(--dsw-menu-backdrop-filter, none));\n  --float-shadow: var(--sdsh-float-shadow, var(--dsw-elevation-panel, 0 4px 16px rgb(0 0 0 / 15%)));\n  --thumb-shadow: 0 1px 2px rgb(0 0 0 / 10%), 0 3px 8px rgb(0 0 0 / 6%);\n  --selection: var(--accent);\n  @supports (color: color-mix(in lab, red, red)) {\n    --selection: color-mix(in srgb, var(--accent) 16%, transparent);\n  }\n}\n:scope[data-theme="dark"] {\n  color-scheme: dark;\n  --thumb-shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 3px 8px rgb(0 0 0 / 24%);\n}\n@layer base {\n  :scope {\n    -webkit-text-size-adjust: 100%;\n    text-rendering: optimizeLegibility;\n    -webkit-font-smoothing: antialiased;\n    -moz-osx-font-smoothing: grayscale;\n    -webkit-tap-highlight-color: transparent;\n  }\n  :scope {\n    color: var(--ink);\n    font-family: var(--font-sans);\n    font-size: 14px;\n    line-height: 1.5;\n  }\n  ::selection {\n    background: var(--selection);\n  }\n  :focus-visible {\n    outline: 2px solid var(--accent);\n    outline-offset: 2px;\n  }\n  a {\n    color: inherit;\n    text-decoration: none;\n  }\n  button {\n    cursor: pointer;\n  }\n  button:disabled {\n    cursor: default;\n  }\n  img {\n    max-width: 100%;\n  }\n}\n@layer components {\n  .glass-pop {\n    background: var(--float);\n    -webkit-backdrop-filter: var(--float-filter);\n    backdrop-filter: var(--float-filter);\n    box-shadow: var(--float-shadow);\n  }\n  .glass-bar {\n    background: var(--sdsh-bar-surface, var(--surface));\n    -webkit-backdrop-filter: var(--sdsh-bar-filter, none);\n    backdrop-filter: var(--sdsh-bar-filter, none);\n  }\n  .sticky-bar {\n    transition: background-color 150ms var(--ease-out-quart);\n  }\n  .sticky-bar[data-stuck] {\n    background: var(--sdsh-bar-surface, var(--surface));\n    -webkit-backdrop-filter: var(--sdsh-bar-filter, none);\n    backdrop-filter: var(--sdsh-bar-filter, none);\n  }\n  .scrim {\n    background: var(--sdsh-scrim, var(--dsw-alias-bg-mask-1, light-dark(rgb(0 0 0 / 50%), rgb(0 0 0 / 70%))));\n    -webkit-backdrop-filter: var(--sdsh-scrim-filter, var(--dsw-mask-blur, blur(4px)));\n    backdrop-filter: var(--sdsh-scrim-filter, var(--dsw-mask-blur, blur(4px)));\n  }\n  .news-tooltip {\n    z-index: 110;\n    max-width: 320px;\n    padding: 4px 8px;\n    border-radius: var(--radius-control);\n    background: var(--dsw-alias-tooltip-bg, #171c26);\n    color: #fff;\n    font-size: 12px;\n    line-height: 1.5;\n    animation: aihot-fade-in 150ms var(--ease-out-quart) both;\n  }\n  .num {\n    font-variant-numeric: tabular-nums;\n  }\n  .mono {\n    font-family: var(--font-mono);\n    font-variant-numeric: tabular-nums;\n  }\n  .chip {\n    display: inline-flex;\n    align-items: center;\n    gap: 4px;\n    height: 22px;\n    padding: 0 8px;\n    border: 1px solid var(--line);\n    border-radius: var(--radius-action);\n    color: var(--ink-3);\n    font-size: 12px;\n    font-weight: 500;\n    white-space: nowrap;\n    transition: background-color 150ms var(--ease-out-quart);\n  }\n  a.chip:hover {\n    background: var(--hover);\n  }\n  .skeleton {\n    background: var(--dsw-alias-bg-skeleton, var(--inset));\n    border-radius: var(--radius-control);\n  }\n  .scrollbar-none {\n    scrollbar-width: none;\n  }\n  .scrollbar-none::-webkit-scrollbar {\n    display: none;\n  }\n  .disclosure > summary {\n    list-style: none;\n    cursor: pointer;\n  }\n  .disclosure > summary::-webkit-details-marker {\n    display: none;\n  }\n}\n@supports (interpolate-size: allow-keywords) {\n  .disclosure {\n    interpolate-size: allow-keywords;\n  }\n  .disclosure::details-content {\n    block-size: 0;\n    overflow: clip;\n    transition: block-size 200ms var(--ease-out-quart), content-visibility 200ms allow-discrete;\n  }\n  .disclosure[open]::details-content {\n    block-size: auto;\n  }\n}\n@keyframes fade-up {\n  from {\n    opacity: 0;\n    transform: translateY(6px);\n  }\n  to {\n    opacity: 1;\n    transform: none;\n  }\n}\n@keyframes spin-slow {\n  to {\n    transform: rotate(360deg);\n  }\n}\n.animate-fade-up {\n  animation: fade-up 280ms var(--ease-out-quart) both;\n}\n@keyframes aihot-collapse-in {\n  from {\n    grid-template-rows: 0fr;\n    opacity: 0;\n  }\n  to {\n    grid-template-rows: 1fr;\n    opacity: 1;\n  }\n}\n@keyframes aihot-collapse-out {\n  from {\n    grid-template-rows: 1fr;\n    opacity: 1;\n  }\n  to {\n    grid-template-rows: 0fr;\n    opacity: 0;\n  }\n}\n@keyframes aihot-fade-in {\n  from {\n    opacity: 0;\n  }\n}\n@keyframes aihot-fade-out {\n  to {\n    opacity: 0;\n  }\n}\n@keyframes aihot-drop-in {\n  from {\n    opacity: 0;\n    transform: translateY(-4px) scale(0.98);\n  }\n}\n@keyframes aihot-drop-out {\n  to {\n    opacity: 0;\n    transform: translateY(-4px) scale(0.98);\n  }\n}\n@keyframes aihot-notice-in {\n  from {\n    opacity: 0;\n    transform: translateY(-6px);\n  }\n}\n@keyframes aihot-zoom-in {\n  from {\n    transform: scale(0.96);\n  }\n}\n@keyframes aihot-zoom-out {\n  to {\n    transform: scale(0.98);\n  }\n}\n@keyframes aihot-sheet-in {\n  from {\n    transform: translateY(100%);\n  }\n}\n@keyframes aihot-sheet-out {\n  to {\n    transform: translateY(100%);\n  }\n}\n@keyframes aihot-slide-in-x {\n  from {\n    opacity: 0;\n    transform: translateX(10px);\n  }\n}\n@keyframes aihot-swap-in {\n  from {\n    opacity: 0;\n    transform: scale(0.7);\n  }\n}\n@keyframes aihot-bump {\n  from {\n    transform: scale(0.7);\n  }\n  to {\n    transform: scale(1);\n  }\n}\n@keyframes aihot-pop-in {\n  from {\n    opacity: 0;\n    transform: scale(0.6);\n  }\n  to {\n    opacity: 1;\n    transform: scale(1);\n  }\n}\n@keyframes aihot-draw {\n  from {\n    stroke-dashoffset: 1;\n  }\n  to {\n    stroke-dashoffset: 0;\n  }\n}\n@keyframes news-dialog-in {\n  from {\n    opacity: 0;\n    transform: translateY(8px) scale(0.96);\n  }\n}\n.news-overlay[data-state="open"] {\n  animation: aihot-fade-in 150ms var(--ease-out-quart) both;\n}\n.news-overlay[data-state="closed"], .news-dialog[data-state="closed"] {\n  animation: aihot-fade-out 150ms cubic-bezier(0.4, 0, 1, 1) both;\n}\n.news-dialog[data-state="open"] {\n  animation: news-dialog-in 250ms var(--ease-out-quart) both;\n}\n.anim-collapse-in {\n  animation: aihot-collapse-in var(--anim-ms, 240ms) var(--ease-out-quart) both;\n}\n.anim-collapse-out {\n  animation: aihot-collapse-out var(--anim-ms, 240ms) var(--ease-out-quart) both;\n}\n.anim-fade-in {\n  animation: aihot-fade-in var(--anim-ms, 160ms) ease-out both;\n}\n.anim-fade-out {\n  animation: aihot-fade-out var(--anim-ms, 160ms) ease-in both;\n}\n.anim-drop-in {\n  animation: aihot-drop-in 140ms var(--ease-out-quart) both;\n}\n.anim-drop-out {\n  animation: aihot-drop-out 140ms ease-in both;\n}\n.anim-notice-in {\n  animation: aihot-notice-in 200ms var(--ease-out-quart) both;\n}\n.anim-zoom-in {\n  animation: aihot-zoom-in 180ms var(--ease-out-quart) both;\n}\n.anim-zoom-out {\n  animation: aihot-zoom-out 160ms ease-in both;\n}\n.anim-sheet-in {\n  animation: aihot-sheet-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;\n}\n.anim-sheet-out {\n  animation: aihot-sheet-out 220ms cubic-bezier(0.4, 0, 1, 1) both;\n}\n.anim-slide-in-x {\n  animation: aihot-slide-in-x 160ms var(--ease-out-quart) both;\n}\n.anim-swap-in {\n  animation: aihot-swap-in 120ms var(--ease-out-quart) both;\n}\n.anim-bump {\n  animation: aihot-bump 320ms var(--ease-out-quart) both;\n}\n.anim-pop-in {\n  animation: aihot-pop-in 460ms var(--ease-out-quart) both;\n}\n.anim-draw {\n  stroke-dasharray: 1;\n  animation: aihot-draw 900ms var(--ease-out-quart) both;\n}\n::view-transition-old(root), ::view-transition-new(root) {\n  animation-duration: 200ms;\n  animation-timing-function: cubic-bezier(0.25, 1, 0.5, 1);\n}\n@media (prefers-reduced-motion: reduce) {\n  *, *::before, *::after {\n    animation-duration: 0.01ms !important;\n    animation-iteration-count: 1 !important;\n    transition-duration: 0.01ms !important;\n    scroll-behavior: auto !important;\n  }\n  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {\n    animation: none !important;\n  }\n}\n.prose {\n  color: var(--ink);\n  font-size: 17px;\n  line-height: 1.8;\n  letter-spacing: 0.012em;\n  overflow-wrap: anywhere;\n}\n@container news (min-width: 80rem) {\n  .prose {\n    font-size: 18px;\n  }\n}\n.prose > * + * {\n  margin-top: 1.2em;\n}\n.prose p {\n  margin: 0;\n}\n.prose p + p {\n  margin-top: 1.2em;\n}\n.prose h2, .prose h3, .prose h4, .prose h5 {\n  color: var(--ink);\n  font-weight: 600;\n  line-height: 1.4;\n  letter-spacing: 0;\n  scroll-margin-top: 88px;\n}\n.prose h2 {\n  font-size: 1.26em;\n  margin-top: 2.2em;\n}\n.prose h3 {\n  font-size: 1.1em;\n  margin-top: 1.8em;\n}\n.prose h4, .prose h5 {\n  font-size: 1em;\n  margin-top: 1.5em;\n}\n.prose :is(h2, h3, h4, h5) + * {\n  margin-top: 0.7em;\n}\n.prose a {\n  color: var(--link);\n  text-decoration: underline;\n  text-decoration-color: var(--link);\n  @supports (color: color-mix(in lab, red, red)) {\n    text-decoration-color: color-mix(in srgb, var(--link) 35%, transparent);\n  }\n  text-underline-offset: 3px;\n  transition: text-decoration-color 120ms;\n}\n.prose a:hover {\n  text-decoration-color: var(--link);\n}\n.prose strong, .prose b {\n  color: var(--ink);\n  font-weight: 600;\n}\n.prose ul, .prose ol {\n  padding-left: 1.4em;\n}\n.prose ul {\n  list-style: disc;\n}\n.prose ol {\n  list-style: decimal;\n}\n.prose li + li {\n  margin-top: 0.35em;\n}\n.prose li::marker {\n  color: var(--ink-4);\n}\n.prose blockquote {\n  border-left: 3px solid var(--line-strong);\n  padding: 0.1em 0 0.1em 1em;\n  color: var(--ink-3);\n}\n.prose img, .prose video {\n  border-radius: var(--radius-tile);\n  margin-inline: auto;\n  height: auto;\n  background: var(--inset);\n}\n.prose figure {\n  margin: 1.5em 0;\n}\n.prose figcaption {\n  font-size: 13px;\n  color: var(--ink-4);\n  text-align: center;\n  margin-top: 0.6em;\n}\n.prose code {\n  font-family: var(--font-mono);\n  font-size: 0.86em;\n  background: var(--inset);\n  border: 1px solid var(--line);\n  padding: 0.1em 0.35em;\n  border-radius: var(--radius-mark);\n}\n.prose pre {\n  position: relative;\n  font-family: var(--font-mono);\n  font-size: 13px;\n  line-height: 1.65;\n  background: var(--inset);\n  border: 1px solid var(--line);\n  border-radius: var(--radius-tile);\n  padding: 0.9em 1em;\n  overflow-x: auto;\n}\n.prose pre code {\n  background: none;\n  border: 0;\n  padding: 0;\n  font-size: inherit;\n}\n.prose table {\n  display: block;\n  overflow-x: auto;\n  border-collapse: collapse;\n  font-size: 14px;\n  line-height: 1.55;\n}\n.prose th, .prose td {\n  border: 1px solid var(--line);\n  padding: 0.5em 0.75em;\n  text-align: left;\n}\n.prose th {\n  background: var(--inset);\n  font-weight: 600;\n}\n.prose hr {\n  border: 0;\n  border-top: 1px solid var(--line);\n  margin: 2em 0;\n}\n.prose-compact {\n  font-size: 15px;\n  line-height: 1.85;\n  color: var(--ink-2);\n}\n@container news (min-width: 80rem) {\n  .prose-compact {\n    font-size: 16px;\n    line-height: 1.85;\n  }\n}\n.prose-compact h2 {\n  font-size: 18px;\n  font-weight: 600;\n  margin-top: 2.2em;\n  padding-top: 1.4em;\n  border-top: 1px solid var(--line);\n}\n.prose-compact h3 {\n  font-size: 16px;\n  margin-top: 1.6em;\n}\n.prose-compact table {\n  font-size: 13px;\n}\n.prose-compact td:first-child {\n  color: var(--ink);\n  font-weight: 600;\n  white-space: nowrap;\n}\n@keyframes spin {\n  to {\n    transform: rotate(360deg);\n  }\n}\n@layer properties {\n  @supports ((-webkit-hyphens: none) and (not (margin-trim: inline))) or ((-moz-orient: inline) and (not (color:rgb(from red r g b)))) {\n    *, ::before, ::after, ::backdrop {\n      --tw-translate-x: 0;\n      --tw-translate-y: 0;\n      --tw-translate-z: 0;\n      --tw-scale-x: 1;\n      --tw-scale-y: 1;\n      --tw-scale-z: 1;\n      --tw-rotate-x: initial;\n      --tw-rotate-y: initial;\n      --tw-rotate-z: initial;\n      --tw-skew-x: initial;\n      --tw-skew-y: initial;\n      --tw-pan-x: initial;\n      --tw-pan-y: initial;\n      --tw-pinch-zoom: initial;\n      --tw-space-y-reverse: 0;\n      --tw-divide-y-reverse: 0;\n      --tw-border-style: solid;\n      --tw-leading: initial;\n      --tw-font-weight: initial;\n      --tw-tracking: initial;\n      --tw-ordinal: initial;\n      --tw-slashed-zero: initial;\n      --tw-numeric-figure: initial;\n      --tw-numeric-spacing: initial;\n      --tw-numeric-fraction: initial;\n      --tw-shadow: 0 0 #0000;\n      --tw-shadow-color: initial;\n      --tw-shadow-alpha: 100%;\n      --tw-inset-shadow: 0 0 #0000;\n      --tw-inset-shadow-color: initial;\n      --tw-inset-shadow-alpha: 100%;\n      --tw-ring-color: initial;\n      --tw-ring-shadow: 0 0 #0000;\n      --tw-inset-ring-color: initial;\n      --tw-inset-ring-shadow: 0 0 #0000;\n      --tw-ring-inset: initial;\n      --tw-ring-offset-width: 0px;\n      --tw-ring-offset-color: #fff;\n      --tw-ring-offset-shadow: 0 0 #0000;\n      --tw-outline-style: solid;\n      --tw-blur: initial;\n      --tw-brightness: initial;\n      --tw-contrast: initial;\n      --tw-grayscale: initial;\n      --tw-hue-rotate: initial;\n      --tw-invert: initial;\n      --tw-opacity: initial;\n      --tw-saturate: initial;\n      --tw-sepia: initial;\n      --tw-drop-shadow: initial;\n      --tw-drop-shadow-color: initial;\n      --tw-drop-shadow-alpha: 100%;\n      --tw-drop-shadow-size: initial;\n      --tw-backdrop-blur: initial;\n      --tw-backdrop-brightness: initial;\n      --tw-backdrop-contrast: initial;\n      --tw-backdrop-grayscale: initial;\n      --tw-backdrop-hue-rotate: initial;\n      --tw-backdrop-invert: initial;\n      --tw-backdrop-opacity: initial;\n      --tw-backdrop-saturate: initial;\n      --tw-backdrop-sepia: initial;\n      --tw-duration: initial;\n      --tw-ease: initial;\n      --tw-content: "";\n    }\n  }\n}\n\n}';
 
 // packages/dsh-news/client/entry.tsx
 var import_jsx_runtime85 = require("react/jsx-runtime");
@@ -23240,7 +23227,7 @@ function route(path, module2) {
   return {
     path,
     loader: module2.loader,
-    Component: () => (0, import_react69.createElement)(module2.default, { loaderData: useLoaderData() }),
+    Component: () => (0, import_react68.createElement)(module2.default, { loaderData: useLoaderData() }),
     ErrorBoundary
   };
 }
@@ -23302,8 +23289,8 @@ function createRouter2() {
   return createMemoryRouter(routes, { initialEntries: [initial] });
 }
 function NewsApp({ watchChanges, active = !0 }) {
-  let ref = (0, import_react69.useRef)(null), [portal, setPortal] = (0, import_react69.useState)(null), [theme, setTheme] = (0, import_react69.useState)("light"), router = (0, import_react69.useMemo)(createRouter2, []);
-  return (0, import_react69.useEffect)(() => {
+  let ref = (0, import_react68.useRef)(null), [portal, setPortal] = (0, import_react68.useState)(null), [theme, setTheme] = (0, import_react68.useState)("light"), router = (0, import_react68.useMemo)(createRouter2, []);
+  return (0, import_react68.useEffect)(() => {
     setPortal(ref.current);
     let sync = () => {
       if (!ref.current) return;
@@ -23327,7 +23314,7 @@ function NewsApp({ watchChanges, active = !0 }) {
     return () => {
       observer2.disconnect(), stop(), router.dispose();
     };
-  }, [router]), (0, import_react69.useEffect)(
+  }, [router]), (0, import_react68.useEffect)(
     () => active ? watchChanges?.({
       readVersion: async (signal) => (await rpc("changes/version", {}, signal)).cursor,
       refresh: async () => {
@@ -23335,7 +23322,7 @@ function NewsApp({ watchChanges, active = !0 }) {
       }
     }) : void 0,
     [active, watchChanges, router]
-  ), /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("section", { ref, className: "dsh-news-root", "data-theme": theme, children: /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(NewsPortal.Provider, { value: portal, children: /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("div", { className: "news-frame max-lg:pt-[var(--dsh-frame-top-clearance,0px)]", children: /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("div", { className: "news-scroll", children: /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(dist_exports9.Provider, { delayDuration: 400, children: /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(RouterProvider, { router }) }) }) }) }) });
+  ), /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("section", { ref, className: "dsh-news-root", "data-theme": theme, children: /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(NewsPortal.Provider, { value: portal, children: /* @__PURE__ */ (0, import_jsx_runtime85.jsx)("div", { className: "news-frame", children: /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(dist_exports9.Provider, { delayDuration: 400, children: /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(RouterProvider, { router }) }) }) }) });
 }
 function Icon() {
   return /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(

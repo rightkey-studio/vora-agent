@@ -20,7 +20,7 @@ function sameOriginRequest(req, port) {
 
 export async function readSettings(file = CONFIG_FILE, patch = {}, { allowUnconfigured = false } = {}) {
   const info = await lstat(file).catch((error) => { if (error.code !== 'ENOENT') throw error })
-  if (!info && !allowUnconfigured) throw new Error('请在 HiEva 设置中配置 DSH Call')
+  if (!info && !allowUnconfigured) throw new Error('请在 Vora 设置中配置 DSH Call')
   if (info && (!info.isFile() || info.isSymbolicLink())) throw new Error('DSH Call 配置必须是普通文件')
   let document = {}
   if (info) {
@@ -30,7 +30,7 @@ export async function readSettings(file = CONFIG_FILE, patch = {}, { allowUnconf
   const resolved = resolveVoiceSettings(settings)
   const mossApiKey = settings.mossApiKey ?? ''
   if (typeof mossApiKey !== 'string' || mossApiKey.length > 512) throw new Error('MOSS API Key 格式无效')
-  if (resolved.voiceRoute === 'moss' && !mossApiKey.trim() && !allowUnconfigured) throw new Error('请在 HiEva 设置中配置 MOSS API Key')
+  if (resolved.voiceRoute === 'moss' && !mossApiKey.trim() && !allowUnconfigured) throw new Error('请在 Vora 设置中配置 MOSS API Key')
   voiceRules(resolved)
   if (resolved.voiceRoute === 'local' && !allowUnconfigured) await localSpeechResources()
   if (resolved.wakeWords) prepareWakeConfig(resolved)

@@ -167,12 +167,12 @@ export class ModelBridge {
       else if (settings.modelMode === 'registered')
         route = { provider: settings.provider, model: settings.model }
       else {
-        // Following Eva uses the model she answers with; it neither opens her session nor waits for her.
-        if (!this.ctx.assistantMain?.modelRoute) throw new ConfigurationError('Eva 不可用，等待个人助理就绪')
+        // Following Vora uses the model she answers with; it neither opens her session nor waits for her.
+        if (!this.ctx.assistantMain?.modelRoute) throw new ConfigurationError('Vora 不可用，等待个人助理就绪')
         try {
           route = this.ctx.assistantMain.modelRoute()
         } catch (error) {
-          throw new ConfigurationError(error?.message || 'Eva 还没有可用的模型')
+          throw new ConfigurationError(error?.message || 'Vora 还没有可用的模型')
         }
       }
     }

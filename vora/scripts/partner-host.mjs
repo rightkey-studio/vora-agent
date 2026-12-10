@@ -82,7 +82,7 @@ export async function startPartnerHost({ workingDirectory, plugins = [], withhol
   const partnerRuntime = await import('../packages/dsh-assistant/dsh/partner-runtime.js')
   const { createAssistantMain } = await import('../packages/dsh-assistant/dsh/main-partner.js')
   const { ProductCapabilities } = await import('../packages/dsh-assistant/core/engine/products.js')
-  // As the Assistant plugin does: one registry of what products give Eva, shared by the runtime and assistantMain.
+  // As the Assistant plugin does: one registry of what products give Vora, shared by the runtime and assistantMain.
   const products = new ProductCapabilities()
   await withhold.reduce(withheldScope, ctx).plugin(partnerRuntime, { root: join(pluginsHome, 'assistant'), codex, products })
   ctx.provide('assistantMain', createAssistantMain(ctx, products))

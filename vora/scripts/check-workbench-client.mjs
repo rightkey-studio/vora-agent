@@ -516,7 +516,7 @@ try {
   assert.equal(activityToggle.getAttribute('aria-expanded'), 'false')
   await click(activityToggle)
   assert.match(text(find('.wb-feed')), new RegExp(`你 \\d\\d:\\d\\d 勾选了子步骤「${secondLabel}」`))
-  assert.match(text(find('.wb-feed')), /Eva .*创建了这一项/)
+  assert.match(text(find('.wb-feed')), /Vora .*创建了这一项/)
 
   // Following a dependency keeps the panel and moves focus into it.
   // A browser focuses the clicked link before it unmounts.
@@ -571,11 +571,11 @@ try {
   assert.equal(workbench.getProject({ projectId: releaseId }).project.targetDate, null)
   assert.ok(find('.wb-detail .wb-date-trigger[aria-label="目标日：未设置"]'))
   await click(find('.wb-detail .wb-linked-row', /前端：兼容/))
-  workbench.addChecklistItem({ itemId: frontend.id, expectedVersion: frontend.version, text: 'Eva 刚加的一步' }, actors.eva)
+  workbench.addChecklistItem({ itemId: frontend.id, expectedVersion: frontend.version, text: 'Vora 刚加的一步' }, actors.eva)
   await click(find('.wb-detail button', '验收通过'))
   assert.match(text(find('.wb-detail [role="alert"]')), /已被其他操作修改/)
   assert.equal(item(frontend.id).status, 'verify', 'a conflicting review writes nothing')
-  assert.ok(find('.wb-detail .wb-step', /Eva 刚加的一步/), 'the conflict refreshed the panel')
+  assert.ok(find('.wb-detail .wb-step', /Vora 刚加的一步/), 'the conflict refreshed the panel')
   await click(find('.wb-detail button', '验收通过'))
   assert.equal(item(frontend.id).status, 'done')
 
@@ -605,7 +605,7 @@ try {
   assert.equal(siteStatus(), 'active')
   assert.equal(document.activeElement, projectStatusTrigger(), 'focus stays on the status trigger')
   assert.deepEqual(await projectMoves(), ['已完成'], 'a reopened project with nothing open can be finished again')
-  // Eva adds work the page has not seen yet: the finish is refused and the panel refreshes.
+  // Vora adds work the page has not seen yet: the finish is refused and the panel refreshes.
   const late = workbench.createItem({ spaceId: vora.id, title: '官网补一张截图', projectId: siteId() }, actors.eva).item
   await moveProject('已完成')
   assert.match(text(find('.wb-detail [role="alert"]')), /还有 1 个未结束的工作项/)
@@ -637,7 +637,7 @@ try {
   assert.equal(before.scroll.scrollTop, 120, 'scroll position survives the refresh')
   assert.equal(find('.wb-group-head', /已完成/).getAttribute('aria-expanded'), 'true', 'expanded groups stay expanded')
   assert.equal(find('.wb-detail button', /^动态/).getAttribute('aria-expanded'), 'true')
-  assert.match(text(find('.wb-feed')), new RegExp(`Eva .*添加了子步骤「${external.launch.step}」`))
+  assert.match(text(find('.wb-feed')), new RegExp(`Vora .*添加了子步骤「${external.launch.step}」`))
   assert.equal(find('.wb-row-main', /生产发布/).getAttribute('aria-current'), 'true')
 
   // Deleted under the open panel: a notice, never a silent close.
@@ -872,7 +872,7 @@ try {
   workbench.addVerification({ itemId: bugId, method: 'auto', result: 'pass', evidence: '回归脚本：连续进入 5 次均可唤醒' }, actors.eva)
   await poke()
   assert.deepEqual(all('.wb-detail .wb-record-result').map(text), ['通过', '不计入'], 'newest first; an AI claim never counts')
-  assert.ok(text(find('.wb-detail .wb-records')).includes('Eva自动检查'))
+  assert.ok(text(find('.wb-detail .wb-records')).includes('Vora自动检查'))
   assert.ok(!all('.wb-detail button').some((node) => text(node) === '验收通过'), 'a defect is reviewed on the device')
   assert.equal(document.querySelector('.wb-detail .wb-review-cause'), null, 'a recorded root cause is not asked again')
   // Without a recorded root cause the person writes it beside the verdict.

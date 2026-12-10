@@ -1,7 +1,7 @@
 import { PLUGINS_ROOT } from './paths.js'
 // @dsh-plugins/dsh-hub —— 宿主半边。
 //
-// 「HiEva」设置页的宿主支撑：发现 @dsh-plugins/* 包（经 DSH 自身插件清单
+// 「Vora」设置页的宿主支撑：发现 @dsh-plugins/* 包（经 DSH 自身插件清单
 // pluginInventory + 各包 package.json 的 dsh.meta 声明），读写约定的共享配置
 // ~/.dsh-plugins/config.json。写路由仅回环 + 同源；密钥永不下发浏览器，
 // 空 key 不回写覆盖。各插件共享配置文件与声明式 Schema。

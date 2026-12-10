@@ -3,9 +3,9 @@ import { join, isAbsolute } from 'node:path'
 import { listSessionLogs, readSessionLog } from './session-log.mjs'
 
 // Counts the event and message-source shapes of the DSH Sessions behind
-// Eva's conversation in a data snapshot: her main task's current native
+// Vora's conversation in a data snapshot: her main task's current native
 // session first, then the native sessions her history came from (the retired
-// Assistant Main's among them). Eva's sessions are the partner store's
+// Assistant Main's among them). Vora's sessions are the partner store's
 // (partners.db); the Main's old state file names a session nothing writes to
 // any more. Logs are read with the reader of the Desktop format
 // (KB-220); a session in another format is reported, not guessed at.
@@ -20,7 +20,7 @@ try {
     WHERE p.kind = 'default' AND s.engine = 'dsh' AND s.engine_session_id IS NOT NULL
     ORDER BY l.role = 'canonical' DESC, l.created_at`).all()
 } finally { store.close() }
-if (!natives.length) throw Error('快照里的 Eva 还没有 DSH 会话：先迁移，再打开一次 Eva')
+if (!natives.length) throw Error('快照里的 Vora 还没有 DSH 会话：先迁移，再打开一次 Vora')
 
 const directories = new Map(listSessionLogs(home).sessions.map(session => [session.id, session.directory]))
 const sessions = natives.map(({ role, id }) => {

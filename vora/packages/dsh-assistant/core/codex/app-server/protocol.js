@@ -22,6 +22,7 @@ export const JSONRPC_ERROR_CODE = Object.freeze({
 export const Method = Object.freeze({
   Initialize: 'initialize',
   AccountRead: 'account/read',
+  AccountRateLimitsRead: 'account/rateLimits/read',
   ModelList: 'model/list',
   SkillsList: 'skills/list',
   ConfigRead: 'config/read',

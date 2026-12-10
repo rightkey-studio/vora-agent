@@ -56,7 +56,7 @@ function Activity({ entries }) {
       return h('li', { key: entry.id, className: 'wb-feed-row' },
         h('span', { className: 'wb-avatar', 'data-executor': human ? 'me' : 'agent', 'aria-hidden': true }, human ? '我' : 'E'),
         h('div', { className: 'wb-feed-body' },
-          h('div', { className: 'wb-feed-meta' }, h('span', { className: 'wb-feed-name' }, human ? '你' : 'Eva'), h('span', { className: 'wb-num wb-faint' }, activityTime(entry.createdAt))),
+          h('div', { className: 'wb-feed-meta' }, h('span', { className: 'wb-feed-name' }, human ? '你' : 'Vora'), h('span', { className: 'wb-num wb-faint' }, activityTime(entry.createdAt))),
           h('span', { className: 'wb-secondary' }, activityText(entry, resolutions, executors))))
     })) : null)
 }
@@ -134,8 +134,8 @@ function Steps({ item, disabled, onCheck }) {
 }
 
 const TRACK = ['todo', 'doing', 'verify', 'done']
-const METHOD_LABELS = { auto: '自动检查', device: '实机验证', review: '人工验收', ai_claim: 'Eva 自报' }
-const VERIFIER_LABELS = { user: '你', agent: 'Eva' }
+const METHOD_LABELS = { auto: '自动检查', device: '实机验证', review: '人工验收', ai_claim: 'Vora 自报' }
+const VERIFIER_LABELS = { user: '你', agent: 'Vora' }
 const SUSPECTED = '推测：'
 
 // Only the steps this item passes through: an item without verification

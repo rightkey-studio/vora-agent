@@ -240,11 +240,6 @@
   .scrollbar-none::-webkit-scrollbar {
     display: none;
   }
-  /* Quiet scrollbars for side columns that scroll on their own. */
-  .scrollbar-thin {
-    scrollbar-width: thin;
-    scrollbar-color: var(--line-strong) transparent;
-  }
   /* <details> without the native marker (source lists, method notes). */
   .disclosure > summary {
     list-style: none;

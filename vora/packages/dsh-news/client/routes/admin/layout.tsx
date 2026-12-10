@@ -1,9 +1,7 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { FEATURES } from "../../features.ts";
 import { SITE } from "../../site.ts";
-import { motion } from "motion/react";
 import { Link, NavLink, Outlet, useLocation, useNavigation, type ShouldRevalidateFunction } from "react-router";
-import { RingMark } from "../../components/Logo";
 import { buttonClass } from "../../components/ui/Controls";
 import { NavigationProgress } from "../../components/shell/Chrome";
 import type { AdminMe } from "../../features/admin/action";
@@ -45,17 +43,13 @@ const NAV: Array<{ group: string; items: Array<{ to: string; label: string; coun
   },
 ];
 
+// A view tab in the window band; the host draws the segmented track and the selected block (DESIGN.md §7.2).
 function NavItem({ to, label, count, tone }: { to: string; label: string; count?: number; tone?: "bad" | "accent" }) {
   return (
-    <NavLink to={to} prefetch="intent" className="group relative shrink-0">
-      {({ isActive }) => (
-        <span className={`relative inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-action px-3 text-[13px] transition-colors duration-150 ${isActive ? "font-semibold text-link" : "font-medium text-ink-2 hover:bg-hover hover:text-ink"}`}>
-          {isActive && <motion.span layoutId="admin-nav" className="absolute inset-0 rounded-action bg-selected" transition={{ duration: 0.2, ease: [0.4, 0, 0.2, 1] }} />}
-          <span className="relative">{label}</span>
-          {!!count && (
-            <span className={`num relative min-w-5 rounded-full px-1.5 text-center text-[11px] font-semibold leading-[18px] ${tone === "bad" ? "bg-error-soft text-error-ink" : "bg-track text-ink-2"}`}>{count}</span>
-          )}
-        </span>
+    <NavLink to={to} prefetch="intent">
+      {label}
+      {!!count && (
+        <span className={`num min-w-5 rounded-full px-1.5 text-center text-[11px] font-semibold leading-[18px] ${tone === "bad" ? "bg-error-soft text-error-ink" : "bg-track text-ink-2"}`}>{count}</span>
       )}
     </NavLink>
   );
@@ -66,15 +60,12 @@ export default function AdminLayout({ loaderData }: { loaderData: Awaited<Return
   const navigation = useNavigation();
   const flat = NAV.flatMap((g) => g.items);
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="flex h-full flex-col">
       <NavigationProgress active={navigation.state === "loading"} />
-      <header data-window-drag className="sticky top-0 z-40 flex min-h-[56px] items-center justify-between gap-4 border-b border-line glass-bar py-2 px-5 lg:pl-[max(1.25rem,var(--dsh-frame-leading-clearance,0px))]">
+      <header data-window-drag data-vora-band className="justify-between gap-4 px-5 lg:pl-[max(1.25rem,var(--dsh-frame-leading-clearance,0px))]">
         <div className="flex min-w-0 items-center gap-3">
-          <Link to="/" aria-label="返回资讯首页" className="flex shrink-0 items-center gap-2 text-[14px] font-semibold tracking-tight text-ink">
-            <RingMark className="size-5 text-accent" />
-            <span>{SITE.name} 后台</span>
-          </Link>
-          <nav className="no-scrollbar flex items-center gap-1 overflow-x-auto">
+          <h1 data-vora-band-title>{SITE.name} 后台</h1>
+          <nav data-vora-band-tabs className="no-scrollbar min-w-0 overflow-x-auto" aria-label="后台导航">
             {flat.map((i) => (
               <NavItem key={i.to} to={i.to} label={i.label} count={i.count ? counts[i.count] : undefined} tone={i.tone} />
             ))}
@@ -87,7 +78,7 @@ export default function AdminLayout({ loaderData }: { loaderData: Awaited<Return
           {me.dev && <span className="rounded-action bg-warn-soft px-2 text-[11px] font-medium text-warn-ink">开发</span>}
         </div>
       </header>
-      <main className="min-w-0 flex-1">
+      <main data-vora-stage-panel className="news-scroll min-h-0 min-w-0 flex-1">
         <Outlet />
       </main>
       <Toaster />

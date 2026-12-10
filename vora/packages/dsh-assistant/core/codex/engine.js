@@ -74,7 +74,7 @@ export const CODEX_IMAGE_SHRINK_BYTES = 500_000
 export const CODEX_IMAGE_EDGE = 1568
 
 // What a partner thread leaves out of the user's own Codex setup unless the
-// user keeps it (the engines page's switch, KB-251): hooks and plugins run the
+// user keeps it (the Settings · Models switch, KB-251): hooks and plugins run the
 // user's code, connectors and Codex's memories carry the user's other work,
 // and each of the user's MCP servers is switched off by name (Cindy's guest
 // thread config, device-hosted-guest.ts; Codex 0.169 takes every key). The
@@ -133,10 +133,9 @@ export function clockText(timeZone, now = new Date()) {
 
 // ── files (Cindy's referenced paths) ───────────────────────────────────────
 
-// Where a turn's files are written in the partner's workspace, each under
-// the head of its content hash and its own name, so the model reads it by a
-// name that says what it is.
-export const CODEX_FILES_DIRECTORY = 'attachments'
+// A turn's files are written in the session's files directory (`spec.filesDir`),
+// each under the head of its content hash and its own name, so the model reads
+// it by a name that says what it is.
 const FILE_HASH_LENGTH = 16
 const FILES_MENTIONED_HEADER = '# Files mentioned by the user:'
 const USER_REQUEST_HEADER = '## My request for Codex:'
@@ -219,6 +218,9 @@ const sameSkills = (left, right) => JSON.stringify(left) === JSON.stringify(righ
 // The Codex turn an event is about.
 const isCompaction = (method, params) => method === Notification.ContextCompacted || (method === Notification.ItemCompleted && params?.item?.type === 'contextCompaction')
 const turnIdOf = (method, params) => method === Notification.TurnStarted || method === Notification.TurnCompleted ? params?.turn?.id : params?.turnId
+
+// The model a thread runs on when none was chosen; the composer shows it as the session's model.
+const defaultModel = models => models.find(model => model.isDefault) ?? models[0] ?? null
 
 class CodexEngineHandle {
   constructor(engine, spec, threadId, { route = null, delivered, configured = '', skills = null, history }) {
@@ -373,12 +375,12 @@ class CodexEngineHandle {
     return sent.map(image => ({ type: 'image', url: `data:${image.mediaType};base64,${image.data}` }))
   }
 
-  // Other files are written byte for byte into the partner's workspace, where
+  // Other files are written byte for byte into the session's files directory, where
   // Codex reads them with its tools; the turn names each one (Cindy's
   // referenced paths). A rename puts each in place, so a link planted at its
   // name is replaced, not written through.
   async stageFiles(files) {
-    const root = join(this.spec.workingDir, CODEX_FILES_DIRECTORY)
+    const root = this.spec.filesDir
     await ownDirectory(root)
     const staged = []
     for (const file of files) {
@@ -429,7 +431,7 @@ class CodexEngineHandle {
     if (this.stoppedBeforeStart(turn)) return
     const words = await this.userItems(input.text)
     if (this.stoppedBeforeStart(turn)) return
-    const route = this.spec.currentRoute()
+    const route = await this.engine.runningRoute(this.spec.currentRoute())
     const context = this.context
     const items = [...(context ? [text(context)] : []), text(clockText(input.timeZone)), ...withFiles(words, input.staged?.files ?? []), ...(input.staged?.images ?? [])]
     // Codex may write a rollout from here on, even when no answer comes.
@@ -438,8 +440,7 @@ class CodexEngineHandle {
       threadId: this.id,
       clientUserMessageId: input.clientId,
       input: items,
-      ...(route.model ? { model: route.model } : {}),
-      ...(route.reasoningEffort ? { effort: route.reasoningEffort } : {}),
+      ...route,
     }, { timeoutMs: this.timeouts.turn })
     // The handoff went with an accepted turn; priming it again is ignored.
     if (this.context === context) this.context = null
@@ -623,7 +624,7 @@ class CodexEngineHandle {
   // are then. Codex lists a thread's MCP tools when it loads the thread, so
   // other tools need the thread loaded again.
   refresh() {
-    const tools = this.spec.tools()
+    const tools = this.route ? this.spec.tools() : []
     if (this.route && toolNames(tools) !== toolNames([...this.route.tools.values()])) {
       this.route.setTools(tools)
       this.toolsChanged = true
@@ -868,11 +869,11 @@ export class CodexEngine {
   // The thread's settings; `route` mounts the partner's tools.
   async threadParams(spec, extra, route) {
     const instructions = codexInstructions(spec.prompt())
-    const [skills, isolation] = await Promise.all([this.skillsConfig(spec), this.isolationConfig(spec)])
+    const [skills, isolation, { model }] = await Promise.all([this.skillsConfig(spec), this.isolationConfig(spec), this.runningRoute(spec.route)])
     const config = { ...CODEX_THREAD_FEATURES, ...isolation, ...(skills ? { 'skills.config': skills } : {}), ...route?.threadConfig() }
     return {
       ...extra, cwd: spec.workingDir, ...CODEX_THREAD_POLICY,
-      ...(spec.route.model ? { model: spec.route.model } : {}),
+      ...(model ? { model } : {}),
       ...(instructions ? { developerInstructions: instructions } : {}),
       ...(Object.keys(config).length ? { config } : {}),
     }
@@ -893,9 +894,10 @@ export class CodexEngine {
     for (const handle of this.handles.values()) handle.settingsChanged()
   }
 
-  // The session's own URL for its tools; `turn` reads the running turn of the handle that will own it.
+  // The session's own URL for its tools; `turn` reads the running turn of the
+  // handle that will own it. A session without host tools (a task) mounts nothing.
   mountTools(spec, turn) {
-    return this.tools.mount(spec.tools(), turn)
+    return spec.tools ? this.tools.mount(spec.tools(), turn) : null
   }
 
   // The thread's skill entries (Cindy's per-thread `skills.config`): the
@@ -977,10 +979,32 @@ export class CodexEngine {
     return models
   }
 
+  // What a thread and its turns run on, always named: the route's model, else the listing's default that the composer
+  // shows; the route's effort, else that model's default. Left out, Codex takes its config.toml defaults, which may be
+  // a model the signed-in account cannot use (a ChatGPT plan refuses API-only slugs) and differ from what is shown.
+  async runningRoute(route) {
+    const models = this.models ?? await this.listModels()
+    const model = route.model ?? defaultModel(models)?.model ?? null
+    const effort = route.reasoningEffort ?? models.find(row => row.model === model)?.defaultReasoningEffort ?? null
+    return { ...(model ? { model } : {}), ...(effort ? { effort } : {}) }
+  }
+
   // Who is signed in to this Codex, as app-server's `account/read` says: `account` null with
   // `requiresOpenaiAuth` true is nobody. Throws when Codex does not start or answer.
   account() {
     return this.host.readAccount({ timeoutMs: this.timeouts.catalog })
+  }
+
+  // How much of the account's included usage is gone, per window (five hours, a week). An account that bills by API
+  // key or a Codex too old for `account/rateLimits/read` has none: null.
+  async usage() {
+    try {
+      const { rateLimits } = await this.host.readRateLimits({ timeoutMs: this.timeouts.catalog })
+      const window = value => (value ? { usedPercent: value.usedPercent, minutes: value.windowDurationMins ?? null, resetsAt: value.resetsAt ?? null } : null)
+      return rateLimits ? { primary: window(rateLimits.primary), secondary: window(rateLimits.secondary) } : null
+    } catch {
+      return null
+    }
   }
 
   // Advisory (interface.js): the catalog says what can be offered; only a completed turn shows the account has quota.
@@ -990,7 +1014,7 @@ export class CodexEngine {
       const { account, requiresOpenaiAuth } = await this.host.readAccount({ timeoutMs: this.timeouts.catalog })
       if (!account && requiresOpenaiAuth !== false) return { sources: [], fallback: null, failures: [this.signedOut] }
       const models = await this.listModels()
-      const fallback = models.find(model => model.isDefault) ?? models[0]
+      const fallback = defaultModel(models)
       return {
         sources: [{ ...CODEX_SOURCE, models: models.map(model => ({ id: model.model, name: model.displayName || model.model, ...(model.description ? { description: model.description } : {}) })) }],
         fallback: fallback ? { provider: CODEX_SOURCE.id, model: fallback.model } : null,

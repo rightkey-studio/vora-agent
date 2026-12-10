@@ -4,7 +4,13 @@ export const SOCIAL_CSS = `
 /* No focus rings (U-034): only the search field marks focus, by turning its own border muted. */
 .org-social:focus,.org-social :focus,.org-social:focus-visible,.org-social :focus-visible,.org-social-dialog:focus,.org-social-dialog :focus,.org-social-dialog:focus-visible,.org-social-dialog :focus-visible,.org-social-menu :focus,.org-social-menu :focus-visible{outline:none}
 
-.org-social-top{--org-top-gutter:20px;flex:none;display:flex;align-items:center;gap:12px;height:56px;padding:0 var(--org-top-gutter);padding-inline-start:max(var(--org-top-gutter),var(--dsh-frame-leading-clearance,0px));border-bottom:1px solid var(--vora-edge-float,var(--org-border));background:var(--vora-glass-bar,var(--org-panel));-webkit-backdrop-filter:var(--vora-glass-bar-filter,none);backdrop-filter:var(--vora-glass-bar-filter,none);container-type:inline-size;container-name:bar;position:relative;z-index:2}
+.org-social-top{--org-top-gutter:20px;gap:12px;padding-inline:max(var(--org-top-gutter),var(--dsh-frame-leading-clearance,0px)) var(--org-top-gutter);container-type:inline-size;container-name:bar;position:relative;z-index:2}
+.org-social-top :is(.org-social-crumb,.org-social-search,.org-social-segment){height:var(--vora-band-control,28px)}
+.org-social-top .org-social-icon{width:var(--vora-band-control,28px);height:var(--vora-band-control,28px)}
+.org-social-top .org-social-search>.org-social-icon{width:calc(var(--vora-band-control,28px) - 2px);height:calc(var(--vora-band-control,28px) - 2px)}
+.org-social-views{margin-inline-start:8px}
+.org-social-top .org-social-views>[data-pending]:not([data-state=checked]){color:var(--org-text-tertiary)}
+.org-social-panel{flex:1;display:flex;flex-direction:column;min-height:0;min-width:0}
 .org-social-crumbs{display:flex;align-items:center;gap:4px;min-width:0;overflow-x:auto;scrollbar-width:none;padding:4px;margin:-4px}
 .org-social-crumbs::-webkit-scrollbar{display:none}
 /* When the bar is too narrow, only the crumbs give way: they scroll sideways, never wrap or run under the tools, and
@@ -12,7 +18,6 @@ export const SOCIAL_CSS = `
 .org-social-crumbs[data-clip=end]{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 32px),transparent)}
 .org-social-crumbs[data-clip=start]{-webkit-mask-image:linear-gradient(to right,transparent,#000 32px);mask-image:linear-gradient(to right,transparent,#000 32px)}
 .org-social-crumbs[data-clip=both]{-webkit-mask-image:linear-gradient(to right,transparent,#000 32px,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(to right,transparent,#000 32px,#000 calc(100% - 32px),transparent)}
-.org-social-crumbs h1{margin:0;font-size:16px;font-weight:600;line-height:1.35;white-space:nowrap}
 .org-social-slash{font-size:18px;color:var(--org-border-control);padding:0 2px;flex:none}
 .org-social-crumb{position:relative;display:inline-flex;align-items:center;gap:6px;min-width:0;height:32px;padding:0 8px 0 12px;border:1px solid transparent;border-radius:var(--org-radius-pill);background:transparent;white-space:nowrap;transition:background-color var(--org-instant),border-color var(--org-instant)}
 .org-social-crumb:hover,.org-social-crumb[data-state=open]{background:var(--org-hover);border-color:var(--org-border-control)}
@@ -61,7 +66,7 @@ export const SOCIAL_CSS = `
 .org-social-chip-count{font-size:11px;font-weight:400;color:var(--org-text-tertiary);font-variant-numeric:tabular-nums}
 .org-social-chip-error{color:var(--org-danger)}
 
-.org-social-main{flex:1;min-height:0;min-width:0;overflow:auto;scrollbar-width:thin;overflow-anchor:auto;padding:20px 24px 40px}
+.org-social-main{flex:1;min-height:0;min-width:0;overflow:auto;overflow-anchor:auto;padding:20px 24px 40px}
 .org-social-grid{--masonry-gap:16px;display:grid;grid-template-columns:repeat(var(--org-columns,2),minmax(0,1fr));column-gap:16px;align-items:start}
 .org-social-grid[data-layout=masonry]{grid-auto-rows:1px;row-gap:0}
 .org-social-grid[data-layout=grid]{row-gap:20px}
@@ -149,7 +154,7 @@ export const SOCIAL_CSS = `
 .org-social-detail-head{flex:none;display:flex;align-items:center;gap:10px;height:56px;padding:0 12px 0 20px;border-bottom:1px solid var(--org-border)}
 .org-social-detail-avatar{width:32px;height:32px;flex:none;display:grid;place-items:center;border-radius:50%;object-fit:cover;background:var(--org-panel-soft);font-size:13px;font-weight:600}
 .org-social-detail-author{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:500}
-.org-social-detail-scroll{flex:1;min-height:0;overflow:auto;padding:20px;display:flex;flex-direction:column;align-items:flex-start;gap:12px;scrollbar-width:thin;overflow-wrap:anywhere}
+.org-social-detail-scroll{flex:1;min-height:0;overflow:auto;padding:20px;display:flex;flex-direction:column;align-items:flex-start;gap:12px;overflow-wrap:anywhere}
 .org-social-detail-scroll .org-social-feedback{align-self:stretch;margin:0}
 .org-social-detail-title{margin:0;font-size:16px;font-weight:600;line-height:1.35}
 .org-social-text{align-self:stretch;display:flex;flex-direction:column}

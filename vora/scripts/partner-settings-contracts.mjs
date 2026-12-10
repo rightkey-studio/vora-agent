@@ -41,13 +41,13 @@ export async function checkSettingsContracts() {
   const { registry, conductor, engine, registered, rpc } = runtime
   try {
     // Creation: a name is all it takes; a name another partner holds is refused however it is spelled.
-    const eva = registry.create({ name: 'Eva', kind: 'default' })
-    for (const name of [' eva', 'ＥＶＡ', 'Eva​']) await assert.rejects(rpc('partners/create', { name }), { code: 'duplicate-name', message: /已有同名伙伴「Eva」/ }, name)
+    const eva = registry.create({ name: 'Vora', kind: 'default' })
+    for (const name of [' vora', 'ＶＯＲＡ', 'Vora​']) await assert.rejects(rpc('partners/create', { name }), { code: 'duplicate-name', message: /已有同名伙伴「Vora」/ }, name)
     await assert.rejects(rpc('partners/create', { name: '   ' }), /不能为空/)
     await assert.rejects(rpc('partners/create', { name: 'x', soul: 'y' }), /不接受参数 soul/)
     const created = await rpc('partners/create', { name: 'hx-test-新' })
     assert.equal(created.name, 'hx-test-新')
-    assert.deepEqual((await rpc('partners/list', {})).partners.map(row => row.name), ['Eva', 'hx-test-新'])
+    assert.deepEqual((await rpc('partners/list', {})).partners.map(row => row.name), ['Vora', 'hx-test-新'])
     const id = created.id
     const home = registry.home(id).root
     assert.equal(fs.readFileSync(join(home, 'SOUL.md'), 'utf8'), fs.readFileSync(new URL('../packages/dsh-assistant/core/partners/default-soul.md', import.meta.url), 'utf8'))
@@ -58,7 +58,7 @@ export async function checkSettingsContracts() {
     profile = await rpc('partners/profile/update', { partnerId: id, expectedVersion: 1, description: 'hx 简介' })
     assert.equal(profile.version, 2)
     await assert.rejects(rpc('partners/profile/update', { partnerId: id, expectedVersion: 1, name: 'hx-test-旧版' }), { code: 'version-conflict' })
-    await assert.rejects(rpc('partners/profile/update', { partnerId: id, expectedVersion: 2, name: 'eva' }), { code: 'duplicate-name' })
+    await assert.rejects(rpc('partners/profile/update', { partnerId: id, expectedVersion: 2, name: 'vora' }), { code: 'duplicate-name' })
     await assert.rejects(rpc('partners/profile/update', { partnerId: id, expectedVersion: 2, color: 'x' }), /不接受参数 color/)
     profile = await rpc('partners/profile/update', { partnerId: id, expectedVersion: 2, soul: 'hx-性格：慢慢说。' })
     assert.deepEqual([profile.version, profile.soul, fs.readFileSync(join(home, 'SOUL.md'), 'utf8')], [3, 'hx-性格：慢慢说。', 'hx-性格：慢慢说。'])
@@ -119,7 +119,7 @@ export async function checkSettingsContracts() {
     assert.equal(refreshed, 1)
     assert.match(fs.readFileSync(join(home, 'skills/hx-weekly/SKILL.md'), 'utf8'), /^---\nname: "hx-weekly"/)
     assert.throws(() => registry.home(id).ownSkills.save({ name: '../x', description: 'd', content: 'c' }), { code: 'invalid-skill' })
-    assert.ok((await rpc('partners/skills', { partnerId: id })).skills.some(skill => skill.name === 'hx-weekly' && skill.origin === 'own'))
+    assert.ok((await rpc('partners/skills', { chatId: id })).skills.some(skill => skill.name === 'hx-weekly' && skill.origin === 'own'))
     const afterRemove = await rpc('partners/skills/remove', { partnerId: id, name: 'hx-weekly' })
     assert.ok(!afterRemove.skills.some(skill => skill.name === 'hx-weekly') && !fs.existsSync(join(home, 'skills/hx-weekly')))
     await assert.rejects(rpc('partners/skills/remove', { partnerId: id, name: 'hx-weekly' }), { code: 'not-found' })
@@ -129,24 +129,24 @@ export async function checkSettingsContracts() {
     await until(() => engine.handles.length === 1 && engine.handles[0].sent.length === 1, 'the first turn')
     const first = engine.handles[0]
     first.finish()
-    const model = await rpc('partners/model', { partnerId: id })
+    const model = await rpc('partners/model', { chatId: id })
     assert.deepEqual(model.catalog.sources.map(source => source.id), ['hx-source'])
     assert.deepEqual(model.route, { engine: 'hx-scripted', preset: 'standard' })
-    await assert.rejects(rpc('partners/model/set', { partnerId: id, provider: 'hx-other', model: 'hx-model-a' }), /当前不可用/)
-    await assert.rejects(rpc('partners/model/set', { partnerId: id, provider: 'hx-source', model: 'hx-model-a', reasoningEffort: 'high' }), /思考档位/)
+    await assert.rejects(rpc('partners/model/set', { chatId: id, provider: 'hx-other', model: 'hx-model-a' }), /当前不可用/)
+    await assert.rejects(rpc('partners/model/set', { chatId: id, provider: 'hx-source', model: 'hx-model-a', reasoningEffort: 'high' }), /思考档位/)
     const notes = () => registry.messages(registry.get(id).canonicalSessionId).filter(row => row.content.kind === 'model-change')
     assert.equal(registry.session(registry.get(id).canonicalSessionId).route.model, undefined, 'the session answers with the engine default')
-    await rpc('partners/model/set', { partnerId: id, provider: 'hx-source', model: 'hx-model-a' })
+    await rpc('partners/model/set', { chatId: id, provider: 'hx-source', model: 'hx-model-a' })
     assert.equal(notes().length, 0, 'choosing the default it already answers with notes nothing (B-009)')
     const versionBeforeModel = registry.get(id).version
-    assert.deepEqual((await rpc('partners/model/set', { partnerId: id, provider: 'hx-source', model: 'hx-model-b', reasoningEffort: 'high' })).route, { engine: 'hx-scripted', preset: 'standard', provider: 'hx-source', model: 'hx-model-b', reasoningEffort: 'high' })
+    assert.deepEqual((await rpc('partners/model/set', { chatId: id, provider: 'hx-source', model: 'hx-model-b', reasoningEffort: 'high' })).route, { engine: 'hx-scripted', preset: 'standard', provider: 'hx-source', model: 'hx-model-b', reasoningEffort: 'high' })
     assert.equal(first.spec.currentRoute().model, 'hx-model-b', 'the live session reads the new model before its next request')
     assert.equal(registry.get(id).version, versionBeforeModel + 1)
     assert.equal(engine.handles.length, 1, 'a model change keeps the native session')
     assert.deepEqual(notes().map(row => [row.role, row.source, row.content]), [['notice', 'host', { kind: 'model-change', provider: 'hx-source', model: 'hx-model-b', modelName: '桩模型乙', reasoningEffort: 'high', effortName: '高' }]], 'the timeline notes who answers from now on, in display names')
-    assert.deepEqual((await rpc('partners/model/set', { partnerId: id, provider: 'hx-source', model: 'hx-model-b' })).route.reasoningEffort, undefined, 'no effort is the model default')
+    assert.deepEqual((await rpc('partners/model/set', { chatId: id, provider: 'hx-source', model: 'hx-model-b' })).route.reasoningEffort, undefined, 'no effort is the model default')
     assert.deepEqual(notes().at(-1).content, { kind: 'model-change', provider: 'hx-source', model: 'hx-model-b', modelName: '桩模型乙' }, 'back to the default effort is noted too')
-    await rpc('partners/model/set', { partnerId: id, provider: 'hx-source', model: 'hx-model-b' })
+    await rpc('partners/model/set', { chatId: id, provider: 'hx-source', model: 'hx-model-b' })
     assert.equal(notes().length, 2, 'choosing the current route notes nothing; a refused one neither')
     await assert.rejects(rpc('partners/work-mode/set', { partnerId: id, preset: 'hx-missing' }), /工作方式当前不可用/)
     const canonicalId = registry.get(id).canonicalSessionId
@@ -169,7 +169,7 @@ export async function checkSettingsContracts() {
     fs.mkdirSync(join(registry.home(id).skills, 'Bad_Name'))
     fs.mkdirSync(join(registry.home(id).skills, 'hx-no-description'))
     fs.writeFileSync(join(registry.home(id).skills, 'hx-no-description/SKILL.md'), '---\nname: hx-no-description\n---\n正文\n')
-    let skills = (await rpc('partners/skills', { partnerId: id })).skills
+    let skills = (await rpc('partners/skills', { chatId: id })).skills
     assert.deepEqual(skills.map(skill => [skill.name, skill.origin, skill.enabled]), [['hx-own-skill', 'own', true], ['hx-shared-skill', 'shared', true]])
     const live = engine.handles[1]
     skills = (await rpc('partners/skills/set', { partnerId: id, name: 'hx-own-skill', enabled: false })).skills
@@ -179,7 +179,7 @@ export async function checkSettingsContracts() {
     await rpc('partners/skills/set', { partnerId: id, name: 'hx-own-skill', enabled: true })
     assert.deepEqual([live.spec.skills().enabled.map(skill => skill.name), live.spec.skills().disabled], [['hx-own-skill'], ['hx-shared-skill']])
     // The capability page: a partner's own tools always, the engine's own once its session is open,
-    // the products' tools and skills only on Eva's main task.
+    // the products' tools and skills only on Vora's main task.
     let toolView = await rpc('partners/tools', { partnerId: id })
     assert.ok(toolView.own.some(tool => tool.name === 'memory_list' && tool.description) && toolView.own.some(tool => tool.name === 'self_profile'))
     assert.deepEqual([toolView.products, toolView.native], [[], { tools: [{ name: 'hx_native_tool', description: '引擎自带的桩工具。' }] }])
@@ -188,10 +188,10 @@ export async function checkSettingsContracts() {
     fs.writeFileSync(join(productSkill, 'SKILL.md'), '---\nname: hx-product-skill\ndescription: 产品带来的技能\n---\n正文\n')
     const withdrawProduct = conductor.products.provide('hx-产品', { tools: [{ name: 'hx_product_tool', description: '产品工具。', parameters: { type: 'object', properties: {} }, execute: () => ({}) }], skills: [productSkill] })
     assert.deepEqual((await rpc('partners/tools', { partnerId: id })).products, [], 'another partner gets no product tools')
-    assert.equal((await rpc('partners/skills', { partnerId: id })).skills.some(skill => skill.origin === 'product'), false)
+    assert.equal((await rpc('partners/skills', { chatId: id })).skills.some(skill => skill.origin === 'product'), false)
     toolView = await rpc('partners/tools', { partnerId: eva.id })
-    assert.deepEqual([toolView.products, toolView.native], [[{ owner: 'hx-产品', tools: [{ name: 'hx_product_tool', description: '产品工具。' }], skills: [{ name: 'hx-product-skill', description: '产品带来的技能' }] }], null], 'Eva\'s main task lists the products; her engine\'s own tools wait for an open session')
-    assert.deepEqual((await rpc('partners/skills', { partnerId: eva.id })).skills.filter(skill => skill.origin === 'product').map(skill => [skill.name, skill.enabled]), [['hx-product-skill', true]])
+    assert.deepEqual([toolView.products, toolView.native], [[{ owner: 'hx-产品', tools: [{ name: 'hx_product_tool', description: '产品工具。' }], skills: [{ name: 'hx-product-skill', description: '产品带来的技能' }] }], null], 'Vora\'s main task lists the products; her engine\'s own tools wait for an open session')
+    assert.deepEqual((await rpc('partners/skills', { chatId: eva.id })).skills.filter(skill => skill.origin === 'product').map(skill => [skill.name, skill.enabled]), [['hx-product-skill', true]])
     assert.throws(() => conductor.products.provide('hx-重名', { tools: [{ name: 'hx_product_tool', description: 'x', parameters: { type: 'object' }, execute() {} }] }), /重名/)
     assert.throws(() => conductor.products.provide('hx-坏技能', { skills: [join(isolation.pluginsHome, 'hx-product/Bad_Name')] }), /不是有效的技能名/)
     withdrawProduct()
@@ -200,9 +200,9 @@ export async function checkSettingsContracts() {
     await assert.rejects(rpc('partners/skills/set', { partnerId: id, name: 'hx-own-skill', enabled: 'no' }), /布尔值/)
 
     // Linked projects: registered ones only, written to workbench.json, named in the prompt, readable inside the project only.
-    let projects = (await rpc('partners/projects', { partnerId: id })).projects
+    let projects = (await rpc('partners/projects', { chatId: id })).projects
     assert.deepEqual(projects.map(row => [row.name, row.linked]), [['hx-项目甲', false], ['hx-项目乙', false]])
-    assert.deepEqual(await rpc('partners/projects/files', { partnerId: id }), { files: [], truncated: false }, 'the @ picker lists nothing before a project is linked')
+    assert.deepEqual(await rpc('partners/projects/files', { chatId: id }), { files: [], truncated: false }, 'the @ picker lists nothing before a project is linked')
     await assert.rejects(rpc('partners/projects/set', { partnerId: id, path: '/etc', linked: true }), /没有登记/)
     projects = (await rpc('partners/projects/set', { partnerId: id, path: registered[0].path, linked: true })).projects
     assert.deepEqual(projects.map(row => row.linked), [true, false])
@@ -228,7 +228,7 @@ export async function checkSettingsContracts() {
       const listing = Object.fromEntries((await tools.project_read.execute({ project: 'hx-项目甲' })).entries.map(entry => [entry.name, entry.kind]))
       assert.deepEqual(listing, { 'README.md': 'file', escape: 'link', 'hx-pipe': 'other', 'hx-pipe-link': 'link', 'hx.sock': 'other' }, 'a listing tells what project_read will not open')
       const started = performance.now()
-      assert.deepEqual(await rpc('partners/projects/files', { partnerId: id }), { files: [{ project: 'hx-项目甲', path: 'README.md', kind: 'file' }], truncated: false }, 'the @ picker lists regular files only, never a link, FIFO or socket')
+      assert.deepEqual(await rpc('partners/projects/files', { chatId: id }), { files: [{ project: 'hx-项目甲', path: 'README.md', kind: 'file', base: 'hx-项目甲/' }], truncated: false }, 'the @ picker lists regular files only, never a link, FIFO or socket')
       assert.ok(performance.now() - started < 1000, 'listing never opens what it skips')
     } finally { special.close() }
     // A device, through a project registered at /dev for this check only.
@@ -239,9 +239,9 @@ export async function checkSettingsContracts() {
     registered.pop()
     assert.deepEqual((await tools.project_list.execute({})).projects.map(row => row.name), ['hx-项目甲'])
     await assert.rejects(tools.project_read.execute({ project: 'hx-设备', path: '.' }), /没有关联/)
-    assert.ok((await rpc('partners/projects/files', { partnerId: id })).files.every(row => row.project === 'hx-项目甲'), 'nor listed for @')
+    assert.ok((await rpc('partners/projects/files', { chatId: id })).files.every(row => row.project === 'hx-项目甲'), 'nor listed for @')
     assert.ok(!conductor.prompt(id).memory.includes('hx-设备'))
-    assert.deepEqual((await rpc('partners/projects', { partnerId: id })).projects.find(row => row.path === '/dev'), { name: 'hx-设备', path: '/dev', linked: true, registered: false })
+    assert.deepEqual((await rpc('partners/projects', { chatId: id })).projects.find(row => row.path === '/dev'), { name: 'hx-设备', path: '/dev', linked: true, registered: false, fixed: false, base: 'hx-设备/' })
     await rpc('partners/projects/set', { partnerId: id, path: '/dev', linked: false })
     // Nor is a link written into workbench.json by other means than the settings.
     const workbench = fs.readFileSync(join(home, 'workbench.json'), 'utf8')
@@ -263,15 +263,15 @@ export async function checkSettingsContracts() {
     await conductor.send(id, { text: 'hx-在跑', clientId: 'hx-c2' })
     await until(() => live.sent.length === 1, 'a running turn')
     await conductor.send(id, { text: 'hx-排队', clientId: 'hx-c3' })
-    await assert.rejects(rpc('partners/compact', { partnerId: id }), error => error.code === 'busy' && /结束后再压缩/.test(error.message))
+    await assert.rejects(rpc('partners/compact', { chatId: id }), error => error.code === 'busy' && /结束后再压缩/.test(error.message))
     assert.equal(engine.handles.length, 2, 'a refused compaction leaves the session alone')
-    await rpc('partners/interrupt', { partnerId: id })
+    await rpc('partners/interrupt', { chatId: id })
     assert.equal(live.interrupts, 1)
-    assert.deepEqual(await rpc('partners/compact', { partnerId: id }), { compacted: true })
+    assert.deepEqual(await rpc('partners/compact', { chatId: id }), { compacted: true })
     assert.equal(engine.handles.length, 3)
     assert.deepEqual([conductor.queue(id).paused, conductor.queue(id).inputs.map(row => row.clientId)], [true, ['hx-c3']])
     assert.equal(registry.messages(canonicalId).at(-1).content.reason, 'compact')
-    assert.deepEqual(await rpc('partners/compact', { partnerId: fresh.id }), { compacted: false })
+    assert.deepEqual(await rpc('partners/compact', { chatId: fresh.id }), { compacted: false })
     const { isPartnerEndpoint } = await import('../packages/dsh-assistant/dsh/partner-rpc.js')
     assert.deepEqual([isPartnerEndpoint('partners/compact'), isPartnerEndpoint('partners/restart')], [true, false], 'compaction replaced the restart')
 
@@ -326,20 +326,20 @@ export async function checkSettingsContracts() {
     fs.rmSync(picksFile, { force: true })
     const modelB = { engine: 'hx-scripted', provider: 'hx-source', model: 'hx-model-b' }
     const modelA = { ...modelB, model: 'hx-model-a' }
-    await assert.rejects(rpc('partners/model/set', { partnerId: id, provider: 'hx-other', model: 'hx-model-a' }), /当前不可用/)
-    assert.deepEqual((await rpc('partners/model', { partnerId: id })).picks, { favorites: [], recent: [] }, 'a refused choice is not recent')
-    await rpc('partners/model/set', { partnerId: id, provider: 'hx-source', model: 'hx-model-b' })
-    await rpc('partners/model/set', { partnerId: id, provider: 'hx-source', model: 'hx-model-a' })
-    await rpc('partners/model/set', { partnerId: id, provider: 'hx-source', model: 'hx-model-b' })
-    assert.deepEqual((await rpc('partners/model', { partnerId: id })).picks.recent, [modelB, modelA], 'each model once, newest first')
+    await assert.rejects(rpc('partners/model/set', { chatId: id, provider: 'hx-other', model: 'hx-model-a' }), /当前不可用/)
+    assert.deepEqual((await rpc('partners/model', { chatId: id })).picks, { favorites: [], recent: [] }, 'a refused choice is not recent')
+    await rpc('partners/model/set', { chatId: id, provider: 'hx-source', model: 'hx-model-b' })
+    await rpc('partners/model/set', { chatId: id, provider: 'hx-source', model: 'hx-model-a' })
+    await rpc('partners/model/set', { chatId: id, provider: 'hx-source', model: 'hx-model-b' })
+    assert.deepEqual((await rpc('partners/model', { chatId: id })).picks.recent, [modelB, modelA], 'each model once, newest first')
     await assert.rejects(rpc('partners/model/favorite', { ...modelB, model: 'hx-missing', favorite: true }), /当前不可用/)
     await assert.rejects(rpc('partners/model/favorite', { ...modelB, favorite: 'yes' }), { code: 'bad-request' })
     assert.deepEqual((await rpc('partners/model/favorite', { ...modelA, favorite: true })).favorites, [modelA])
     assert.deepEqual((await rpc('partners/model/favorite', { ...modelB, favorite: true })).favorites, [modelB, modelA], 'a newly starred model comes first')
     assert.deepEqual((await rpc('partners/model/favorite', { ...modelA, favorite: false })).favorites, [modelB])
-    assert.deepEqual((await rpc('partners/model', { partnerId: eva.id })).picks, { favorites: [modelB], recent: [modelB, modelA] }, 'every partner reads the same picks')
+    assert.deepEqual((await rpc('partners/model', { chatId: eva.id })).picks, { favorites: [modelB], recent: [modelB, modelA] }, 'every partner reads the same picks')
     fs.writeFileSync(picksFile, '{ not json')
-    assert.deepEqual((await rpc('partners/model', { partnerId: id })).picks, { favorites: [], recent: [] }, 'a damaged file reads as empty')
+    assert.deepEqual((await rpc('partners/model', { chatId: id })).picks, { favorites: [], recent: [] }, 'a damaged file reads as empty')
     await rpc('partners/model/favorite', { ...modelB, favorite: true })
     assert.deepEqual(JSON.parse(fs.readFileSync(picksFile, 'utf8')), { favorites: [modelB], recent: [] }, 'the next change writes it whole again')
 

@@ -2,39 +2,39 @@ import { PartnerError } from '../partners/errors.js'
 
 // What a voice reply carries back: the conclusion, read aloud by the voice model.
 export const VOICE_RESULT_MAX_LENGTH = 2000
-// How much of Eva's chat a voice conversation is told about when it opens.
+// How much of Vora's chat a voice conversation is told about when it opens.
 const CONVERSATION_ROWS = 20
 
 // `assistantVoice`, the contract dsh-call speaks through (dsh-call-moss-plan §4.2).
-// Voice speaks as Eva and works through her: a task the voice model hands over
-// is Eva's input like a typed one, and the reply of the turn that took it is
-// the task's result. Eva is the default partner; voice never uses another.
+// Voice speaks as Vora and works through her: a task the voice model hands over
+// is Vora's input like a typed one, and the reply of the turn that took it is
+// the task's result. Vora is the default partner; voice never uses another.
 //
-// Tasks queue: one spoken while Eva works waits for its own turn rather than
+// Tasks queue: one spoken while Vora works waits for its own turn rather than
 // joining the running one, so every task gets its own conclusion. What was said
-// in the call is recorded in Eva's timeline (recordCall) and reaches her model
+// in the call is recorded in Vora's timeline (recordCall) and reaches her model
 // with her next input.
 export class VoicePort {
   constructor({ registry, conductor }) {
     Object.assign(this, { registry, conductor })
-    // Per Eva session: the last row a finished turn was read up to, and the tasks waiting on a turn.
+    // Per Vora session: the last row a finished turn was read up to, and the tasks waiting on a turn.
     this.watching = null
   }
 
   eva() {
     const partner = this.registry.getDefault()
-    if (!partner) throw new PartnerError('not-found', '还没有默认伙伴 Eva')
+    if (!partner) throw new PartnerError('not-found', '还没有默认伙伴 Vora')
     return partner
   }
 
-  // Who the voice speaks as: Eva's name, persona and what she knows about the user.
+  // Who the voice speaks as: Vora's name, persona and what she knows about the user.
   identity() {
     const partner = this.eva()
     const home = this.registry.home(partner.id)
     return { name: partner.name, persona: home.readSoul().trim(), userProfile: home.memory.readUser().trim() }
   }
 
-  // The newest lines of Eva's own chat with the user, oldest first.
+  // The newest lines of Vora's own chat with the user, oldest first.
   recentConversation() {
     const partner = this.eva()
     if (!partner.canonicalSessionId) return []
@@ -43,11 +43,11 @@ export class VoicePort {
       .filter(line => line.text)
   }
 
-  // Runs one spoken task as Eva's input and resolves with `{ result }` once
+  // Runs one spoken task as Vora's input and resolves with `{ result }` once
   // the turn that took it ends. `id` is the voice model's delegation ID;
-  // the same ID never runs twice. Aborting with reason 'cancel' stops Eva's
+  // the same ID never runs twice. Aborting with reason 'cancel' stops Vora's
   // turn (or withdraws the task while it waits); any other abort (the call
-  // ended, or it ran too long to wait for) only stops waiting: Eva finishes
+  // ended, or it ran too long to wait for) only stops waiting: Vora finishes
   // and her reply stays in the chat.
   async delegate({ id, objective, signal = null }) {
     if (typeof id !== 'string' || !id || typeof objective !== 'string' || !objective.trim()) throw new PartnerError('invalid-input', '语音任务格式错误')
@@ -62,7 +62,7 @@ export class VoicePort {
       const { duplicate } = await this.conductor.send(partner.id, { text: objective.trim(), voice: true, clientId })
       // Handed over before (a Host restart since): its turn is over unless it still waits or runs.
       const earlier = duplicate ? this.registry.findMessage(watch.sessionId, clientId) : null
-      if (earlier && earlier.seq <= watch.seq) throw new PartnerError('duplicate', '这件事已经交给 Eva 处理过了，结果在聊天里')
+      if (earlier && earlier.seq <= watch.seq) throw new PartnerError('duplicate', '这件事已经交给 Vora 处理过了，结果在聊天里')
     } catch (error) {
       watch.tasks.delete(clientId)
       throw error
@@ -73,7 +73,7 @@ export class VoicePort {
     return task.promise
   }
 
-  // One stretch of the call, recorded in Eva's timeline: `id` is the stretch's
+  // One stretch of the call, recorded in Vora's timeline: `id` is the stretch's
   // first line, so recording it again changes nothing.
   recordCall({ id, lines }) {
     if (typeof id !== 'string' || !id) throw new PartnerError('invalid-input', '通话记录格式错误')
@@ -88,11 +88,11 @@ export class VoicePort {
     if (signal.reason !== 'cancel') return
     const queued = this.conductor.queue(partner.id).inputs.find(input => input.clientId === clientId)
     if (queued) this.conductor.removeQueued(partner.id, queued.id)
-    // Only this task stops: what waits behind it in Eva's queue still goes.
+    // Only this task stops: what waits behind it in Vora's queue still goes.
     else if (this.registry.findMessage(watch.sessionId, clientId)) this.conductor.interrupt(partner.id, { holdQueue: false }).catch(error => this.conductor.report(error, '停止语音任务失败'))
   }
 
-  // One subscription to Eva's events, kept while tasks wait on her. It reads
+  // One subscription to Vora's events, kept while tasks wait on her. It reads
   // the timeline when a turn ends, so it does not depend on the order in which
   // the input row and the engine's first events were reported.
   watch(partner) {
@@ -112,7 +112,7 @@ export class VoicePort {
     if (!taken.length) return
     for (const [clientId] of taken) watch.tasks.delete(clientId)
     if (event.outcome !== 'completed') {
-      const error = new PartnerError('turn-failed', event.outcome === 'interrupted' ? '这件事被停下了' : `Eva 这一轮出错：${event.error?.message || event.error?.code || '未知错误'}`)
+      const error = new PartnerError('turn-failed', event.outcome === 'interrupted' ? '这件事被停下了' : `Vora 这一轮出错：${event.error?.message || event.error?.code || '未知错误'}`)
       for (const [, task] of taken) task.reject(error)
       return
     }
@@ -120,7 +120,7 @@ export class VoicePort {
     const reply = rows.findLast(row => row.role === 'assistant' && typeof row.content.text === 'string' && row.content.text.trim())?.content.text.trim()
     for (const [, task] of taken) {
       if (reply) task.resolve({ result: conclusion(reply) })
-      else task.reject(new PartnerError('no-reply', 'Eva 这一轮没有给出文字回复，请在聊天里查看'))
+      else task.reject(new PartnerError('no-reply', 'Vora 这一轮没有给出文字回复，请在聊天里查看'))
     }
   }
 

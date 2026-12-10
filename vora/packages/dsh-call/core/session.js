@@ -6,14 +6,14 @@ const CANCEL_TOOL = 'cancel_task'
 const FAREWELL_GRACE_MS = 2500
 // A task that takes a while gets one spoken word that it is still going; one that
 // takes too long to wait for is closed on the route with a word that its result will
-// be in the chat, while Eva goes on. The service sends no deadline of its own (KB-248);
+// be in the chat, while Vora goes on. The service sends no deadline of its own (KB-248);
 // when it does, the task is closed a little before it.
 export const DELEGATION_TIMINGS = Object.freeze({ progressMs: 45_000, limitMs: 600_000, marginMs: 3_000 })
 const STILL_WORKING = '这件事还在处理，需要多一点时间'
 const LEFT_IN_CHAT = '这件事比较久，还没做完；做完的结果会留在聊天里'
 // Being asked to be quiet is the model's own business and keeps the connection.
 // Ending the conversation closes it; cancelling is a tool rather than a task
-// ("停止任务：……") so that stopping is a definite act, not something Eva has to read.
+// ("停止任务：……") so that stopping is a definite act, not something Vora has to read.
 export const CONTROL_TOOLS = [
   { name: END_TOOL, description: '仅在用户明确表示结束这次对话时调用，例如“今天就到这里”“结束对话”“断开连接”“回到待机”。调用后连接会关闭，用户需要重新唤醒你。用户只是要你安静、别说话、先退下或等一会儿时不要调用，自己停下来等着即可。' },
   { name: CANCEL_TOOL, description: '用户要求停下、取消或不用再做正在后台处理的事时调用，例如“别查了”“不用了，取消吧”“停下刚才那件事”。调用后后台的事会停止。不要为此再交一个“停止任务”给后台。' },

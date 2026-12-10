@@ -27,11 +27,11 @@ export function attachCallRuntime(ctx, { store, settings = readSettings, visual,
     if (!main) throw new Error('请启用个人助理插件，并打开主会话')
     return main.resolveExisting()
   }
-  // Voice speaks as Eva and works through her (assistantVoice): her identity and recent
+  // Voice speaks as Vora and works through her (assistantVoice): her identity and recent
   // chat come from her partner home and timeline, and a task it hands over is her input,
   // whichever engine her chat runs on.
   const assistant = () => {
-    if (!eva) throw new Error('请启用个人助理插件：语音要通过 Eva 工作')
+    if (!eva) throw new Error('请启用个人助理插件：语音要通过 Vora 工作')
     return eva
   }
   const identity = async () => {

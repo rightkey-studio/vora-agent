@@ -60,7 +60,7 @@ export class HomeEnvironment {
   async probe(config, baseUrl, signal) {
     signal.throwIfAborted()
     const token = config.accessToken
-    if (token !== undefined && (typeof token !== 'string' || token.length > 4096 || /[\r\n\x00-\x1f]/.test(token))) return result('configuration_required', '访问令牌格式无效，请在HiEva 设置的家庭控制中重新保存。不要把令牌发送到聊天。', 'open_authorization')
+    if (token !== undefined && (typeof token !== 'string' || token.length > 4096 || /[\r\n\x00-\x1f]/.test(token))) return result('configuration_required', '访问令牌格式无效，请在 Vora 设置的家庭控制中重新保存。不要把令牌发送到聊天。', 'open_authorization')
     let response
     try {
       response = await this.fetch(baseUrl + '/api/config', { headers: token ? { Authorization: `Bearer ${token}` } : {}, redirect: 'manual', signal: AbortSignal.any([signal, AbortSignal.timeout(4000)]) })
@@ -159,7 +159,7 @@ export class HomeEnvironment {
         info.airConditionersConfigured = settings.airConditioners.length > 0
       } catch {
         info.lightsConfigured = false; info.airConditionersConfigured = false
-        info.configurationHint = '在 HiEva 设置 → 家庭控制配置灯具或空调的名称、实体映射和默认目标；令牌只在设置中输入。'
+        info.configurationHint = '在 Vora 设置 → 家庭控制配置灯具或空调的名称、实体映射和默认目标；令牌只在设置中输入。'
       }
       if (!state.xiaomiLoaded) info.xiaomiHint = 'Xiaomi Home 当前未加载；在 HA 集成页检查是否未安装、配置失败或需要重新认证，不能仅凭此确定账号失效。'
     }
@@ -178,7 +178,7 @@ export class HomeEnvironment {
         { step: '安装 Home Assistant OS', action: 'install_ha', url: LINKS.install_ha, instruction: '按官方指南选择与 Mac 芯片架构匹配的镜像。UTM 创建 Linux 虚拟机并使用 HAOS 磁盘；建议 2 核、至少 2GB 内存、至少 32GB 磁盘，启用网络。命名 Home Assistant，或在插件设置保存 UUID。不要覆盖已有虚拟机磁盘。' },
         { step: '启动和配置 HA', action: 'start', instruction: '工具启动已有虚拟机并等待真实 HTTP 服务。首次在 HA 页面创建本地账号；地址和端口以实际服务为准。' },
         { step: '接入小米', action: 'install_xiaomi', url: LINKS.install_xiaomi, instruction: '按小米官方指南安装 Xiaomi Home，在 HA 设置 → 设备与服务添加集成。用户登录或扫码授权，选择正确地区、家庭和设备，完成原向导。' },
-        { step: '授权 DSH', action: 'open_authorization', instruction: '在 HA 用户资料 → 安全创建长期访问令牌，直接保存到 DSH 设置 → HiEva → 家庭控制。不要粘贴到聊天。此授权与小米账号授权独立。' },
+        { step: '授权 DSH', action: 'open_authorization', instruction: '在 HA 用户资料 → 安全创建长期访问令牌，直接保存到 DSH 设置 → Vora → 家庭控制。不要粘贴到聊天。此授权与小米账号授权独立。' },
         { step: '配置并验收', action: 'status', instruction: '保存 HA 地址及灯具/空调名称、实体映射和默认目标。灯具使用 home_lights / home_set_light，空调使用 home_air_conditioners / home_set_air_conditioner；先查询再执行并回读。授权页打开或虚拟机 started 均不代表控制成功。' },
       ],
     }

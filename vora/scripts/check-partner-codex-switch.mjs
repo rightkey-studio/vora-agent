@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { chmodSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createCheckEnvironment } from './isolated-environment.mjs'
@@ -25,7 +25,9 @@ import { createCheckEnvironment } from './isolated-environment.mjs'
 // message goes to (a work mode chosen then is part of the switch, the
 // auxiliary model is that engine's); a switch that fails keeps the message
 // queued and is made on resume;
-// Eva stays on DSH and her product contracts refuse another engine.
+// Vora stays on DSH and her product contracts refuse another engine; a Codex
+// session (no partner) runs in a registered project without partner identity
+// or tools, stays on Codex, and leaves the project untouched.
 const script = fileURLToPath(import.meta.url)
 const stub = resolve(import.meta.dirname, 'codex-app-server-stub.mjs')
 
@@ -66,7 +68,7 @@ else {
     // The Host's shutdown stopped Codex with it.
     for (const pid of stubLog(join(isolation.root, 'stub.log'), { keep: true }).spawned()) await until(() => !alive(pid), `stub ${pid} to exit`)
   } finally { isolation.remove() }
-  console.log('partner codex switch passed: /compact as Codex\'s own thread compaction in place (done, failed, stopped, not started, nothing to compact on a new thread) with the next turn unaffected, files written byte for byte into the workspace and named in the turn as Cindy\'s referenced paths, a planted link refused, a signed-out Codex listed with how to sign in to the program found; on a Web Host Codex missing listed with the reason and refused, found once installed, a model of the other engine registered without cost and cancelled by choosing the running engine again with the work mode kept, switched by the next message from DSH to Codex and back with an expandable agent_switch row naming the answering model and the handoff in front of that message only, settings going by the waiting switch\'s engine, a failed switch keeping the message queued until resumed, Eva on DSH and her product contracts refusing another engine, the engines page naming the program, the account and the partners on Codex, a disconnect that stops Codex, takes its models away and refuses its partners until restored, and no process left')
+  console.log('partner codex switch passed: /compact as Codex\'s own thread compaction in place (done, failed, stopped, not started, nothing to compact on a new thread) with the next turn unaffected, files written byte for byte into the workspace and named in the turn as Cindy\'s referenced paths, a planted link refused, a signed-out Codex listed with how to sign in to the program found; on a Web Host Codex missing listed with the reason and refused, found once installed, a model of the other engine registered without cost and cancelled by choosing the running engine again with the work mode kept, switched by the next message from DSH to Codex and back with an expandable agent_switch row naming the answering model and the handoff in front of that message only, settings going by the waiting switch\'s engine, a failed switch keeping the message queued until resumed, Vora on DSH and her product contracts refusing another engine, the Settings · Models row naming the program, the account and the partners on Codex, a disconnect that stops Codex, takes its models away and refuses its partners until restored, and no process left; a project task started on Codex with no partner identity or tools, offered every engine\'s models, a title from the first line, its files beside it and none in the project, switched to DSH (project instructions, no partner identity) and back with a handoff each way, deleted with its timeline, and a dialogue task on DSH in a directory of its own that goes with it')
 }
 
 async function engineAlone() {
@@ -75,8 +77,8 @@ async function engineAlone() {
   const compactMode = join(isolation.root, 'compact-mode')
   const program = stubProgram(isolation.root)
   const { PartnerRegistry } = await import('../packages/dsh-assistant/core/partners/registry.js')
-  const { PartnerConductor } = await import('../packages/dsh-assistant/core/engine/conductor.js')
-  const { CodexEngine, CODEX_ENGINE_ID, CODEX_FILES_DIRECTORY, referencedFilesText } = await import('../packages/dsh-assistant/core/codex/engine.js')
+  const { PartnerConductor, PARTNER_ENGINE_FILES } = await import('../packages/dsh-assistant/core/engine/conductor.js')
+  const { CodexEngine, CODEX_ENGINE_ID, referencedFilesText } = await import('../packages/dsh-assistant/core/codex/engine.js')
   const { codexApp, codexLoginCommand, codexSignIn } = await import('../packages/dsh-assistant/core/codex/discovery.js')
   const env = { ...process.env, CODEX_STUB_MODE: 'ready', CODEX_STUB_LOG: join(isolation.root, 'stub.log'), CODEX_STUB_COMPACT: compactMode }
   const engine = new CodexEngine({ binaryPath: program, env, timeouts: { turn: 800, control: 800 } })
@@ -139,7 +141,7 @@ async function engineAlone() {
     const sent = await turnOf('看看这个 [plain]', { files: [{ name: '../hx 笔记.txt', data: bytes.toString('base64') }] })
     assert.equal(sent.outcome, 'completed')
     const workspace = registry.home(partner.id).workspace
-    const staged = join(workspace, CODEX_FILES_DIRECTORY, createHash('sha256').update(bytes).digest('hex').slice(0, 16), '_hx 笔记.txt')
+    const staged = join(workspace, PARTNER_ENGINE_FILES, createHash('sha256').update(bytes).digest('hex').slice(0, 16), '_hx 笔记.txt')
     assert.deepEqual(readFileSync(staged), bytes, 'the file byte for byte, its name one path segment')
     const fileTurn = log.requests('turn/start').at(-1)
     assert.deepEqual(fileTurn.params.input.slice(1), [{ type: 'text', text: referencedFilesText([{ name: '_hx 笔记.txt', path: staged }], '看看这个 [plain]'), text_elements: [] }])
@@ -149,14 +151,14 @@ async function engineAlone() {
     // A link planted where files go is refused; nothing is written through it.
     const elsewhere = join(isolation.root, 'elsewhere')
     mkdirSync(elsewhere)
-    rmSync(join(workspace, CODEX_FILES_DIRECTORY), { recursive: true })
-    symlinkSync(elsewhere, join(workspace, CODEX_FILES_DIRECTORY))
+    rmSync(join(workspace, PARTNER_ENGINE_FILES), { recursive: true })
+    symlinkSync(elsewhere, join(workspace, PARTNER_ENGINE_FILES))
     await conductor.send(partner.id, { text: '再看一个', files: [{ name: 'b.txt', data: Buffer.from('b').toString('base64') }] })
     await until(() => rows().at(-1).content.kind === 'send-failed', 'the refused file')
     assert.match(rows().at(-1).content.message, /不是普通目录/)
     assert.deepEqual(readdirSync(elsewhere), [])
     assert.equal(conductor.queue(partner.id).inputs.length, 1, 'the message stays queued')
-    rmSync(join(workspace, CODEX_FILES_DIRECTORY))
+    rmSync(join(workspace, PARTNER_ENGINE_FILES))
     const ended = events.filter(event => event.type === 'turn-end').length
     await conductor.resumeQueue(partner.id)
     await until(() => events.filter(event => event.type === 'turn-end').length > ended, 'the resumed file turn')
@@ -165,7 +167,7 @@ async function engineAlone() {
     // the one a desktop app ships is not on the terminal's PATH.
     const signedOut = new CodexEngine({ binaryPath: program, env: { ...env, CODEX_STUB_MODE: 'signed-out' } })
     assert.deepEqual(await signedOut.catalog(), { sources: [], fallback: null, failures: [{ id: 'codex', name: 'Codex', code: 'signed-out', message: `Codex 还没有登录。在终端运行 ${program} login 后再试`, action: `在终端运行 ${program} login 后再打开` }] })
-    assert.deepEqual(await signedOut.account(), { account: null, requiresOpenaiAuth: true }, 'the engines page reads nobody signed in')
+    assert.deepEqual(await signedOut.account(), { account: null, requiresOpenaiAuth: true }, 'the Settings · Models row reads nobody signed in')
     assert.deepEqual(codexApp('/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex'), { name: 'ChatGPT', bundle: '/Applications/ChatGPT.app' })
     assert.equal(codexApp('/usr/local/bin/codex'), null)
     assert.equal(codexLoginCommand("/Users/hx a/codex"), "'/Users/hx a/codex' login")
@@ -204,32 +206,32 @@ async function host(root) {
     const ends = () => events.filter(event => event.type === 'turn-end').length
     const turnOf = async text => {
       const ended = ends()
-      await rpc('partners/send', { partnerId: partner.id, clientId: `hx-${ends()}-${text.length}`, text })
+      await rpc('partners/send', { chatId: partner.id, clientId: `hx-${ends()}-${text.length}`, text })
       await until(() => ends() > ended, `the turn of ${text}`, 30_000)
       await until(() => !conductor.activity(partner.id).running, 'idle')
     }
 
     // Codex missing: listed with the reason, its models cannot be chosen, DSH works as before.
     const missingStatus = await rpc('partners/engines', {})
-    assert.deepEqual(missingStatus.codex, { state: 'missing', program: null, account: null, ownConfig: false, partners: [] }, 'the engines page: Codex not found')
+    assert.deepEqual(missingStatus.codex, { state: 'missing', program: null, account: null, ownConfig: false, partners: [] }, 'the Settings · Models row: Codex not found')
     assert.equal(missingStatus.dsh.state, 'connected')
     await assert.rejects(rpc('partners/engines', { partnerId: partner.id }), { code: 'bad-request' })
-    let model = await rpc('partners/model', { partnerId: partner.id })
+    let model = await rpc('partners/model', { chatId: partner.id })
     assert.equal(model.route.engine, 'dsh')
     assert.deepEqual([model.engine, model.pending], ['dsh', false])
     assert.ok(model.catalog.sources.some(source => source.engine === 'dsh' && source.id === 'hx-stub'), 'the DSH sources, by engine')
     assert.deepEqual(model.catalog.failures, [{ engine: 'codex', id: 'codex', name: 'Codex', code: 'missing', message: CODEX_MISSING_MESSAGE, action: '安装 ChatGPT 桌面版或 Codex 命令行工具后再打开' }])
-    await assert.rejects(rpc('partners/model/set', { partnerId: partner.id, engine: 'codex', provider: 'codex', model: 'gpt-5.5-codex' }), error => error.code === 'engine-unavailable' && error.message === CODEX_MISSING_MESSAGE)
+    await assert.rejects(rpc('partners/model/set', { chatId: partner.id, engine: 'codex', provider: 'codex', model: 'gpt-5.5-codex' }), error => error.code === 'engine-unavailable' && error.message === CODEX_MISSING_MESSAGE)
     await turnOf('hx 第一句，在 DSH 上')
     assert.equal(rows().at(-1).engine, 'dsh')
     assert.equal(log.spawned().length, 0, 'nothing of Codex started')
 
     // Installed meanwhile: found on the next read of the model list.
     stubProgram(bin)
-    model = await rpc('partners/model', { partnerId: partner.id })
+    model = await rpc('partners/model', { chatId: partner.id })
     assert.deepEqual(model.catalog.failures, [])
     assert.deepEqual(model.catalog.sources.find(source => source.engine === 'codex'), { engine: 'codex', id: 'codex', name: 'Codex', models: [{ id: 'gpt-5.5-codex', name: 'GPT-5.5 Codex', description: '默认模型' }, { id: 'gpt-5.5-mini', name: 'GPT-5.5 Mini', description: '更快' }, { id: 'gpt-5.4', name: 'gpt-5.4', description: '上一代' }] })
-    assert.deepEqual((await rpc('partners/model/describe', { partnerId: partner.id, engine: 'codex', provider: 'codex', model: 'gpt-5.5-codex' })).efforts.map(row => row.id), ['low', 'medium', 'high'])
+    assert.deepEqual((await rpc('partners/model/describe', { chatId: partner.id, engine: 'codex', provider: 'codex', model: 'gpt-5.5-codex' })).efforts.map(row => row.id), ['low', 'medium', 'high'])
 
     // A DSH work mode other than the default, which choosing back and forth must keep.
     const otherMode = model.workModes.find(mode => mode.id !== 'standard')
@@ -244,14 +246,14 @@ async function host(root) {
     assert.equal(dshRoute.preset, otherMode.id)
     const dshNativeBefore = registry.session(sessionId()).engineSessionId
     const rowsBefore = rows().length
-    let view = await rpc('partners/model/set', { partnerId: partner.id, engine: 'codex', provider: 'codex', model: 'gpt-5.5-mini' })
+    let view = await rpc('partners/model/set', { chatId: partner.id, engine: 'codex', provider: 'codex', model: 'gpt-5.5-mini' })
     assert.deepEqual(view, { route: { engine: 'codex', provider: 'codex', model: 'gpt-5.5-mini' }, engine: 'dsh', pending: true })
-    view = await rpc('partners/model/set', { partnerId: partner.id, engine: 'dsh', provider: dshRoute.provider ?? 'hx-stub', model: dshRoute.model ?? 'hx-stub-model' })
+    view = await rpc('partners/model/set', { chatId: partner.id, engine: 'dsh', provider: dshRoute.provider ?? 'hx-stub', model: dshRoute.model ?? 'hx-stub-model' })
     assert.equal(view.pending, false, 'choosing the running engine again cancels the switch')
     assert.deepEqual([registry.session(sessionId()).route.preset, view.route.preset], [otherMode.id, otherMode.id], 'cancelling keeps the work mode')
     assert.equal(registry.session(sessionId()).engineSessionId, dshNativeBefore, 'cancelling rebuilds nothing')
     assert.deepEqual(rows().slice(rowsBefore).filter(row => row.role === 'agent_switch'), [], 'cancelling leaves no switch or rebuild row')
-    view = await rpc('partners/model/set', { partnerId: partner.id, engine: 'codex', provider: 'codex', model: 'gpt-5.5-codex', reasoningEffort: 'high' })
+    view = await rpc('partners/model/set', { chatId: partner.id, engine: 'codex', provider: 'codex', model: 'gpt-5.5-codex', reasoningEffort: 'high' })
     assert.deepEqual(view, { route: { engine: 'codex', provider: 'codex', model: 'gpt-5.5-codex', reasoningEffort: 'high' }, engine: 'dsh', pending: true })
     assert.deepEqual(rows().slice(rowsBefore).filter(row => row.role === 'agent_switch'), [])
     assert.equal(log.requests('thread/start').length, 0, 'no Codex thread before the next message')
@@ -262,7 +264,7 @@ async function host(root) {
     await conductor.engines.get('codex').host.shutdown('hx: the catalog process goes')
     writeFileSync(location, '#!/bin/sh\nexit 9\n')
     const dshNative = registry.session(sessionId()).engineSessionId
-    await rpc('partners/send', { partnerId: partner.id, clientId: 'hx-switch-1', text: 'hx 第二句 [plain]' })
+    await rpc('partners/send', { chatId: partner.id, clientId: 'hx-switch-1', text: 'hx 第二句 [plain]' })
     await until(() => rows().at(-1)?.content.kind === 'switch-failed', 'the failed switch')
     assert.equal(rows().at(-1).content.engine, 'codex')
     assert.deepEqual(conductor.queue(partner.id).inputs.map(input => input.clientId), ['hx-switch-1'])
@@ -271,7 +273,7 @@ async function host(root) {
     stubProgram(bin)
     const ended = ends()
     const catalogReads = log.requests('model/list').length
-    await rpc('partners/queue/resume', { partnerId: partner.id })
+    await rpc('partners/queue/resume', { chatId: partner.id })
     await until(() => ends() > ended, 'the switched turn', 30_000)
     await until(() => !conductor.activity(partner.id).running, 'idle')
 
@@ -299,12 +301,12 @@ async function host(root) {
 
     // AC2 · Codex → DSH, starting in DSH's default work mode (D-205).
     const codexThread = registry.session(sessionId()).engineSessionId
-    view = await rpc('partners/model/set', { partnerId: partner.id, engine: 'dsh', provider: 'hx-stub', model: 'hx-stub-model' })
+    view = await rpc('partners/model/set', { chatId: partner.id, engine: 'dsh', provider: 'hx-stub', model: 'hx-stub-model' })
     assert.deepEqual(view, { route: { engine: 'dsh', preset: 'standard', provider: 'hx-stub', model: 'hx-stub-model' }, engine: 'codex', pending: true })
     // While the switch waits, every settings page goes by the engine the next message goes to, as the
     // picker does: a work mode chosen then is part of the switch, and nothing is rebuilt.
     const waitingRows = rows().length
-    assert.deepEqual((await rpc('partners/model', { partnerId: partner.id })).workModes.map(mode => mode.id), model.workModes.map(mode => mode.id), 'the work modes of DSH')
+    assert.deepEqual((await rpc('partners/model', { chatId: partner.id })).workModes.map(mode => mode.id), model.workModes.map(mode => mode.id), 'the work modes of DSH')
     view = await rpc('partners/work-mode/set', { partnerId: partner.id, preset: otherMode.id })
     assert.deepEqual(view, { route: { engine: 'dsh', preset: otherMode.id, provider: 'hx-stub', model: 'hx-stub-model' }, engine: 'codex', pending: true })
     assert.deepEqual([registry.session(sessionId()).engineSessionId, registry.session(sessionId()).route.engine, rows().length], [codexThread, 'codex', waitingRows], 'the Codex session is left as it is')
@@ -326,25 +328,25 @@ async function host(root) {
     // DSH keeps the handoff in its own history; it is not given again.
     for (const record of requests.slice(later)) assert.equal(record.input.split(back.content.handoff.slice(0, 40)).length - 1, 1, 'the handoff goes once')
 
-    // Eva stays on DSH; on another engine her product contracts say so and models fall back to DSH's.
+    // Vora stays on DSH; on another engine her product contracts say so and models fall back to DSH's.
     const eva = registry.getDefault()
     const main = ctx.get('assistantMain')
-    assert.equal(conductor.routeFor(registry.session(eva.canonicalSessionId)).engine, 'dsh', 'Eva starts on DSH')
-    await rpc('partners/model/set', { partnerId: eva.id, engine: 'codex', provider: 'codex', model: 'gpt-5.5-mini' })
+    assert.equal(conductor.routeFor(registry.session(eva.canonicalSessionId)).engine, 'dsh', 'Vora starts on DSH')
+    await rpc('partners/model/set', { chatId: eva.id, engine: 'codex', provider: 'codex', model: 'gpt-5.5-mini' })
     await assert.rejects(main.resolveExisting(), error => error.code === 'engine-unavailable' && /不是 DSH 模型/.test(error.message))
-    assert.equal(main.modelRoute().provider, 'hx-stub', 'a plugin calling a model the way Eva does gets DSH\'s')
+    assert.equal(main.modelRoute().provider, 'hx-stub', 'a plugin calling a model the way Vora does gets DSH\'s')
     assert.ok(log.spawned().length > 0, 'Codex ran')
 
-    // The engines page: where Codex comes from and who is signed in; disconnecting keeps Codex's own sign-in,
+    // The Settings · Models row: where Codex comes from and who is signed in; disconnecting keeps Codex's own sign-in,
     // takes its models away, survives finding Codex again, and restoring brings them back.
     const connectionFile = join(registry.root, 'codex-connection.json')
     let status = await rpc('partners/engines', {})
-    assert.deepEqual(status.codex, { state: 'connected', program: { path: location, app: null, loginCommand: `${location} login` }, account: { type: 'chatgpt', email: 'stub@example.invalid', plan: 'plus' }, ownConfig: false, partners: ['Eva'] }, 'Eva, never started, runs on the engine she was given')
+    assert.deepEqual(status.codex, { state: 'connected', program: { path: location, app: null, loginCommand: `${location} login` }, account: { type: 'chatgpt', email: 'stub@example.invalid', plan: 'plus' }, usage: { primary: { usedPercent: 12, minutes: 300, resetsAt: 1900000000 }, secondary: { usedPercent: 40, minutes: 10080, resetsAt: 1900500000 } }, ownConfig: false, partners: ['Vora'] }, 'Vora, never started, runs on the engine she was given')
     assert.ok(status.dsh.sources >= 1 && status.dsh.models >= status.dsh.sources && status.dsh.partners.includes('hx-test-换'), `DSH counts its own sources: ${JSON.stringify(status.dsh)}`)
     await assert.rejects(rpc('partners/engines/codex/open-app', {}), { code: 'app-unavailable' })
-    await rpc('partners/model/set', { partnerId: partner.id, engine: 'codex', provider: 'codex', model: 'gpt-5.5-mini' })
+    await rpc('partners/model/set', { chatId: partner.id, engine: 'codex', provider: 'codex', model: 'gpt-5.5-mini' })
     await turnOf('hx 第六句，换到 Codex')
-    assert.deepEqual((await rpc('partners/engines', {})).codex.partners.sort(), ['Eva', 'hx-test-换'].sort(), 'the partners on Codex are named')
+    assert.deepEqual((await rpc('partners/engines', {})).codex.partners.sort(), ['Vora', 'hx-test-换'].sort(), 'the partners on Codex are named')
     // The user's own Codex setup is left out until the user keeps it (KB-251); the choice outlives a restart.
     assert.equal(log.requests('thread/start').at(-1).params.config['features.plugins'], false, 'a partner thread leaves the user’s plugins out by default')
     await assert.rejects(rpc('partners/engines/codex/own-config', { enabled: 'yes' }), { code: 'bad-request' })
@@ -358,16 +360,114 @@ async function host(root) {
     assert.deepEqual([status.codex.state, status.codex.program?.path, status.codex.account], ['disconnected', location, null])
     assert.deepEqual(JSON.parse(readFileSync(connectionFile, 'utf8')), { disconnected: true, ownConfig: false })
     for (const pid of codexProcesses) await until(() => !alive(pid), `Codex ${pid} to stop on disconnect`)
-    model = await rpc('partners/model', { partnerId: partner.id })
+    model = await rpc('partners/model', { chatId: partner.id })
     assert.equal(model.catalog.sources.some(source => source.engine === 'codex'), false, 'no Codex model while disconnected')
     assert.deepEqual(model.catalog.failures, [{ engine: 'codex', id: 'codex', name: 'Codex', code: 'disconnected', message: CODEX_DISCONNECTED_MESSAGE, action: '在伙伴设置的「引擎」里恢复' }])
-    await assert.rejects(rpc('partners/model/set', { partnerId: eva.id, engine: 'codex', provider: 'codex', model: 'gpt-5.5-codex' }), error => error.code === 'engine-unavailable' && error.message === CODEX_DISCONNECTED_MESSAGE)
-    await assert.rejects(rpc('partners/send', { partnerId: partner.id, clientId: 'hx-disconnected', text: 'hx 断开后的一句' }), error => error.code === 'engine-unavailable' && error.message === CODEX_DISCONNECTED_MESSAGE, 'the partner on Codex says why it cannot answer')
+    await assert.rejects(rpc('partners/model/set', { chatId: eva.id, engine: 'codex', provider: 'codex', model: 'gpt-5.5-codex' }), error => error.code === 'engine-unavailable' && error.message === CODEX_DISCONNECTED_MESSAGE)
+    await assert.rejects(rpc('partners/send', { chatId: partner.id, clientId: 'hx-disconnected', text: 'hx 断开后的一句' }), error => error.code === 'engine-unavailable' && error.message === CODEX_DISCONNECTED_MESSAGE, 'the partner on Codex says why it cannot answer')
     assert.equal(log.spawned().length, codexProcesses.length, 'nothing of Codex started while disconnected')
     status = await rpc('partners/engines/codex/restore', {})
     assert.deepEqual([status.codex.state, status.codex.account?.email], ['connected', 'stub@example.invalid'])
     assert.deepEqual(JSON.parse(readFileSync(connectionFile, 'utf8')), { disconnected: false, ownConfig: false }, 'restoring keeps the other choice')
-    assert.ok((await rpc('partners/model', { partnerId: partner.id })).catalog.sources.some(source => source.engine === 'codex'), 'Codex models back after restoring')
+    assert.ok((await rpc('partners/model', { chatId: partner.id })).catalog.sources.some(source => source.engine === 'codex'), 'Codex models back after restoring')
+
+    // A project task: no partner, in a registered project, started on Codex as the new conversation asked. Its thread
+    // has no partner identity or tools, its title comes from the first words, and its files and timeline go when it is
+    // deleted; the project is never written to (partners-plan §4.3).
+    const projectDir = join(root, 'hx-codex-project')
+    mkdirSync(projectDir)
+    writeFileSync(join(projectDir, 'README.md'), 'hx 项目说明')
+    writeFileSync(join(projectDir, 'AGENTS.md'), 'hx-项目规则：回答前先读 README。')
+    await ctx.get('workspaceRegistry').create(projectDir, 'hx-码项目')
+    const project = conductor.projects.list().find(row => row.name === 'hx-码项目')
+    const projectBefore = readdirSync(projectDir)
+    await assert.rejects(rpc('tasks/draft', { workingDir: join(root, 'hx-unregistered') }), { code: 'not-found' })
+    await assert.rejects(rpc('tasks/draft', { workingDir: project.path, partnerId: partner.id }), { code: 'bad-request' })
+    const task = await rpc('tasks/draft', { workingDir: project.path, engine: 'codex' })
+    assert.deepEqual([task.kind, task.title, task.project, task.engine, task.running], ['project', '', { name: 'hx-码项目', path: project.path }, { id: 'codex', available: true }, false])
+    assert.equal((await rpc('tasks/draft', { workingDir: project.path })).id, task.id, 'the project keeps one draft')
+    assert.deepEqual((await rpc('tasks/list', {})).tasks, [], 'a draft is not listed before its first message')
+    assert.ok(!(await rpc('partners/list', {})).partners.some(row => row.id === task.id), 'a task is not on the roster')
+    await assert.rejects(rpc('partners/profile', { partnerId: task.id }), { code: 'not-found' })
+    assert.deepEqual((await rpc('partners/projects', { chatId: task.id })).projects, [{ name: 'hx-码项目', path: project.path, linked: true, registered: true, fixed: true, base: './' }])
+    // One model picker for every engine (D11): the task's model list offers DSH's models beside Codex's.
+    const taskModel = await rpc('partners/model', { chatId: task.id })
+    assert.deepEqual([...new Set(taskModel.catalog.sources.map(source => source.engine))].sort(), ['codex', 'dsh'])
+    const taskEvents = []
+    conductor.subscribe(task.id, event => taskEvents.push(event))
+    const taskEnds = () => taskEvents.filter(event => event.type === 'turn-end').length
+    const taskTurn = async (clientId, text, files) => {
+      const ended = taskEnds()
+      await rpc('partners/send', { chatId: task.id, clientId, text, ...(files ? { files } : {}) })
+      await until(() => taskEnds() > ended, `the task turn ${clientId}`, 30_000)
+      await until(() => !conductor.activity(task.id).running, 'the task idle')
+    }
+    const threadsBefore = log.requests('thread/start').length
+    await taskTurn('hx-task-1', 'hx 看看 @./README.md 写了什么\n第二行', [{ name: 'hx-附件.txt', mediaType: 'text/plain', data: Buffer.from('hx 附件内容').toString('base64') }])
+    assert.equal(log.requests('thread/start').length, threadsBefore + 1)
+    const taskThread = log.requests('thread/start').at(-1).params
+    assert.equal(taskThread.cwd, project.path, 'Codex works in the project')
+    assert.equal(taskThread.developerInstructions, undefined, 'no partner identity')
+    assert.ok(!Object.keys(taskThread.config ?? {}).some(key => key.startsWith('mcp_servers.vora_partner')), 'no partner tools mounted')
+    assert.deepEqual((await rpc('tasks/list', {})).tasks.map(row => row.id), [task.id], 'listed from its first message')
+    assert.notEqual((await rpc('tasks/draft', { workingDir: project.path })).id, task.id, 'a written task is no longer the draft')
+    const chat = await rpc('partners/chat', { chatId: task.id })
+    assert.equal(chat.partner, undefined)
+    assert.deepEqual([chat.task.id, chat.task.kind, chat.task.title], [task.id, 'project', 'hx 看看 @./README.md 写了什么'], 'the first line names the task')
+    assert.ok(chat.messages.some(row => row.role === 'assistant'), 'Codex answered in the timeline')
+    assert.deepEqual(readdirSync(projectDir), projectBefore, 'the attachment went beside the task, not into the project')
+    const taskFiles = join(registry.root, 'tasks', task.id)
+    assert.ok(readdirSync(taskFiles).length > 0, 'the task keeps its files in its own directory')
+
+    // Choosing a DSH model waits for the next message, then the task moves to DSH with a handoff: a task's DSH agent
+    // has the global and project instructions and no partner identity, and the parked Codex thread is let go.
+    let taskView = await rpc('partners/model/set', { chatId: task.id, engine: 'dsh', provider: 'hx-stub', model: 'hx-stub-model' })
+    assert.deepEqual([taskView.engine, taskView.pending, taskView.route.engine], ['codex', true, 'dsh'])
+    const askedBefore = requests.length
+    await taskTurn('hx-task-2', 'hx 到 DSH 上继续')
+    const toDsh = registry.messages(task.id).filter(row => row.role === 'agent_switch').at(-1)
+    assert.equal(toDsh.content.reason, 'engine-switch')
+    assert.ok(toDsh.content.handoff.includes('hx 看看'), 'the handoff carries the Codex part of the task')
+    assert.ok(toDsh.content.handoff.includes('这个任务换了新的引擎上下文') && toDsh.content.handoff.includes('### 助手') && !/history_search|主任务|伙伴/.test(toDsh.content.handoff), 'a task\'s handoff names no partner, main task or partner tool')
+    const dshRecord = requests.slice(askedBefore)[0]
+    assert.equal(dshRecord.partner, null, 'a task is no partner on DSH')
+    assert.ok(dshRecord.input.includes('hx-项目规则'), 'the project instructions reach the task on DSH')
+    assert.ok(dshRecord.input.includes('[交接]'), 'the handoff reaches DSH with the message')
+    taskView = await rpc('partners/model', { chatId: task.id })
+    assert.deepEqual([taskView.engine, taskView.pending], ['dsh', false])
+    // And back to Codex the same way: a new thread with the handoff, the DSH part carried over.
+    await rpc('partners/model/set', { chatId: task.id, engine: 'codex', provider: 'codex', model: 'gpt-5.5-codex' })
+    const threadsBack = log.requests('thread/start').length
+    await taskTurn('hx-task-3', 'hx 回到 Codex')
+    assert.equal(log.requests('thread/start').length, threadsBack + 1, 'switching back starts a new Codex thread')
+    assert.match(log.requests('turn/start').at(-1).params.input[0].text, /^\[交接\]/)
+    assert.equal(registry.messages(task.id).filter(row => row.role === 'agent_switch').length, 2)
+
+    assert.equal((await rpc('tasks/rename', { sessionId: task.id, title: '  hx 读 README  ' })).title, 'hx 读 README')
+    await assert.rejects(rpc('tasks/rename', { sessionId: partner.canonicalSessionId ?? sessionId(), title: 'x' }), { code: 'not-found' })
+    await rpc('tasks/delete', { sessionId: task.id })
+    assert.deepEqual((await rpc('tasks/list', {})).tasks, [])
+    assert.equal(registry.messages(task.id).length, 0)
+    assert.throws(() => readdirSync(taskFiles), { code: 'ENOENT' })
+    assert.deepEqual(readdirSync(projectDir), projectBefore, 'deleting the task leaves the project as it was')
+
+    // A dialogue task: no folder, on the default engine (DSH), working in a directory of the plugin's own that goes
+    // with it.
+    const dialogue = await rpc('tasks/draft', {})
+    assert.deepEqual([dialogue.kind, dialogue.project, dialogue.engine.id], ['dialogue', null, 'dsh'])
+    const dialogueEvents = []
+    conductor.subscribe(dialogue.id, event => dialogueEvents.push(event))
+    const askedDialogue = requests.length
+    await rpc('partners/send', { chatId: dialogue.id, clientId: 'hx-dialogue-1', text: 'hx 随便聊聊' })
+    await until(() => dialogueEvents.some(event => event.type === 'turn-end'), 'the dialogue turn', 30_000)
+    await until(() => !conductor.activity(dialogue.id).running, 'the dialogue idle')
+    assert.equal(requests.slice(askedDialogue)[0].partner, null)
+    assert.ok(!requests.slice(askedDialogue)[0].input.includes('hx-项目规则'), 'a dialogue has no project')
+    const dialogueDir = registry.taskWorkingDir(dialogue.id)
+    assert.ok(dialogueDir.startsWith(join(registry.root, 'dialogues') + '/'))
+    assert.deepEqual((await rpc('tasks/list', {})).tasks.map(row => [row.id, row.kind]), [[dialogue.id, 'dialogue']])
+    await rpc('tasks/delete', { sessionId: dialogue.id })
+    assert.equal(existsSync(dialogueDir), false, 'deleting a dialogue takes its directory')
   } catch (error) {
     console.error(error)
     await runtime.stop(1)

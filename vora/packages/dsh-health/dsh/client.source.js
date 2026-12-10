@@ -188,12 +188,12 @@ function HealthApp({ active, call, watchChanges }) {
   // day takes focus back with a ring only when the dialog was opened from the keyboard (a click of detail 0).
   function restoreFocus() { calendar.current?.querySelector(`[data-date="${openedDate.current}"]`)?.focus({ preventScroll: true, focusVisible: openedByKeyboard.current }) }
   return h('main', { ref: surface, className: 'dshp-health', 'data-dshp-health': true, 'data-dshp-ui-effect': 'glass', 'aria-label': '健身饮食' },
-    h('header', { className: 'dshp-health-toolbar', 'data-window-drag': true, inert: selectedDate ? '' : undefined }, h('h1', { 'aria-live': 'polite' }, monthLabel(visibleMonth)),
-      h('div', { className: 'dshp-health-month-nav' },
+    h('header', { className: 'dshp-health-toolbar', 'data-window-drag': true, 'data-vora-band': true, inert: selectedDate ? '' : undefined }, h('h1', { 'data-vora-band-title': true }, '健身饮食'),
+      h('div', { className: 'dshp-health-month-nav' }, h('h2', { className: 'dshp-health-month-label', 'aria-live': 'polite' }, monthLabel(visibleMonth)),
         button(h(Icon, { name: 'left' }), () => changeMonth(shiftMonth(visibleMonth, -1)), { 'aria-label': '上一月', disabled: visibleMonth === '1900-01' }),
         button('今天', () => { changeMonth(monthKey(new Date())); setReload(value => value + 1) }, { className: 'dshp-health-today' }),
         button(h(Icon, { name: 'right' }), () => changeMonth(shiftMonth(visibleMonth, 1)), { 'aria-label': '下一月', disabled: visibleMonth === '2199-12' }))),
-    h('div', { className: 'dshp-health-calendar-surface', inert: selectedDate ? '' : undefined, ref: calendar }, h(CalendarMonth, { month: visibleMonth, days: monthData.month === visibleMonth ? monthData.days : [], loading: monthData.month !== visibleMonth || monthData.loading, error: monthData.month === visibleMonth ? monthData.error : '', retry: () => setReload(value => value + 1), selectedDate, onOpen: (date, event) => { openedByKeyboard.current = event.detail === 0; openDate(date) }, onMonth: changeMonth })),
+    h('div', { className: 'dshp-health-calendar-surface', 'data-vora-stage-panel': true, inert: selectedDate ? '' : undefined, ref: calendar }, h(CalendarMonth, { month: visibleMonth, days: monthData.month === visibleMonth ? monthData.days : [], loading: monthData.month !== visibleMonth || monthData.loading, error: monthData.month === visibleMonth ? monthData.error : '', retry: () => setReload(value => value + 1), selectedDate, onOpen: (date, event) => { openedByKeyboard.current = event.detail === 0; openDate(date) }, onMonth: changeMonth })),
     h(DayDialog, { container: surface.current, date: active ? selectedDate : null, detail, loading: dayLoading, error: dayError, onClose: closeDate, onDate: openDate, onReload: () => setReload(value => value + 1), openedByKeyboard: openedByKeyboard.current, onRestoreFocus: () => { if (active) restoreFocus() } }))
 }
 

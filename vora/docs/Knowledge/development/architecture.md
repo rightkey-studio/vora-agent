@@ -40,18 +40,18 @@ Host 插件使用 `export { name, inject, apply }`。所有直接访问的 Cordi
 - Host 配置和凭据不能下发浏览器；客户端只保留展示所需的最小状态。
 - Hub 的 secret 判断以 schema 字段类型为准，不能只遮蔽名为 `apiKey` 的键；逐字段仅返回是否已配置（KB-055）。
 - 任意 Host/Cordis event 不会自动转发到浏览器。公开 Connection RPC 是 unary；没有正式推送契约时，用持久单调 cursor 加激活/聚焦/可见性恢复和低频轮询实现 UI 收敛。
-- `webServer.register` 的自注册资源路由不自动继承 Connection RPC 的浏览器认证。只提供包内资源时仍须限定请求来源、真实文件边界与 MIME，不能将其扩展成任意路径或网络代理；EVA 的本机同源资源边界见 [KB-074](knowledge-base.md#kb-074独立语音视觉层须隔离生命周期与历史读取)。
+- `webServer.register` 的自注册资源路由不自动继承 Connection RPC 的浏览器认证。只提供包内资源时仍须限定请求来源、真实文件边界与 MIME，不能将其扩展成任意路径或网络代理；Vora 的本机同源资源边界见 [KB-074](knowledge-base.md#kb-074独立语音视觉层须隔离生命周期与历史读取)。
 - Agent scope 的 `tools`、`skills` 和 `systemPrompt` 必须通过 `agent.ctx.inject(...)` 取得并注册；直接访问未注入服务会拒绝 Agent 创建。
 
 异步业务任务应使用稳定消息 ID 投递 `Agent.followup()`，在 RC.2 中通过 `agent/inbox/spliced` 的队列移除与当前 `turn/start` 关联对应轮次，再读取该轮次的终态。`whenIdle()` 等待整个 Agent 的活动收敛，不能说明某条输入成功完成；一个工具返回也不能代表整个 Agent 任务结束。Inbox 只拒绝当前仍排队的重复消息 ID，已领取的 ID 可再次投递，跨重试幂等必须由业务层结合持久 Session 对账维护（KB-054）。
 
-Call 只经 Assistant 的 `assistantVoice` 通过 Eva 工作（[Assistant「语音委托」](../../dsh-plugin/assistant.md#语音委托assistantvoice)）：MOSS-Live 交来的委托是 Eva 的一条输入，与打字同样经伙伴协调层排队或引导进运行中的一轮，所以 Eva 用 DSH 还是 Codex 都可用；这一轮的最后一条回复就是委托结果。委托 ID 是幂等键，同一委托不重复执行。Call 不再读写 DSH Agent 的 Inbox、`followup`、`steer` 或自己的任务账本，产品工具的写入授权也不再经 `callTaskAuthority`：语音输入就是用户本人的输入。
+Call 只经 Assistant 的 `assistantVoice` 通过 Vora 工作（[Assistant「语音委托」](../../dsh-plugin/assistant.md#语音委托assistantvoice)）：MOSS-Live 交来的委托是 Vora 的一条输入，与打字同样经伙伴协调层排队或引导进运行中的一轮，所以 Vora 用 DSH 还是 Codex 都可用；这一轮的最后一条回复就是委托结果。委托 ID 是幂等键，同一委托不重复执行。Call 不再读写 DSH Agent 的 Inbox、`followup`、`steer` 或自己的任务账本，产品工具的写入授权也不再经 `callTaskAuthority`：语音输入就是用户本人的输入。
 
-应用播放操作保留 Call 的当前语音状态和 EVA 动作。音量优先级由 VoiceClient 的交流状态和 NativeAudio 的实际队列共同决定：聆听启用系统语音活动动态 ducking，助手播放期间强制压低其他音频，本地待机释放语音处理并保留普通输入采集；不修改用户系统或应用音量。
+应用播放操作保留 Call 的当前语音状态和 Vora 动作。音量优先级由 VoiceClient 的交流状态和 NativeAudio 的实际队列共同决定：聆听启用系统语音活动动态 ducking，助手播放期间强制压低其他音频，本地待机释放语音处理并保留普通输入采集；不修改用户系统或应用音量。
 
 Call 的远端清理属于根作用域，不能跟随可选 Assistant 注入作用域消失。通话失效立即撤销所有者资格，但资源占位保留到 Stop 和结束状态落盘；会话记录失败仍需清理。任务在异步 intent 写入之后、followup 之前还需同步验证当前主会话身份与重置边界（KB-056）。
 
-Call 由 `shell.overlay` 注册生命周期，以 Portal 挂到 document.body，跨过 overlay 自身的层叠上下文，保持在设置窗口上方（KB-059）。媒体 controller 由 Host LocalVoice 持有，不属于页面或浮球组件；EVA 独立消费实际播放电平快照，页面隐藏时暂停绘制。连接状态以云端会话创建及 Host 启动成功为准，不等待首音频帧。首次连接与待机恢复在控制器成功激活、VoiceClient attention 门开放后统一发送一次短问候；失败、重复与过期恢复不发送。音频验收仍须另查实际输入/输出（KB-060）。语音设置的目录、默认值和校验统一读取 Call schema，Hub 只负责通用表单和持久化。
+Call 由 `shell.overlay` 注册生命周期，以 Portal 挂到 document.body，跨过 overlay 自身的层叠上下文，保持在设置窗口上方（KB-059）。媒体 controller 由 Host LocalVoice 持有，不属于页面或浮球组件；Vora 独立消费实际播放电平快照，页面隐藏时暂停绘制。连接状态以云端会话创建及 Host 启动成功为准，不等待首音频帧。首次连接与待机恢复在控制器成功激活、VoiceClient attention 门开放后统一发送一次短问候；失败、重复与过期恢复不发送。音频验收仍须另查实际输入/输出（KB-060）。语音设置的目录、默认值和校验统一读取 Call schema，Hub 只负责通用表单和持久化。
 
 配置字段可声明 `preview.path` 与 `preview.fields`，由 Hub 的通用播放器将当前草稿提交到插件自身的同源音频接口；Hub 不导入 Call 代码或读取语音凭据。试听生成和资源取消归 Call 根作用域，播放和有限缓存归设置组件。试听不进入 CallController、MainBridge 或持久账本；更换音色只改草稿，保存仍是唯一配置写入入口。
 
@@ -81,7 +81,7 @@ factory 包装必须原样保留编译结果；按行缩进或删空白会改变
 
 Remote 子服务需要同时注入访问路径上的父服务和命名子服务：访问 `ctx.remote.session.prompt` 时，Client 必须声明 `inject: ['remote', 'remote.session']`，仅保留任一项都会触发 Cordis 访问错误。现行官方 Chat Client 与真实发送错误共同确认这一围栏；见 [KB-074](knowledge-base.md#kb-074独立语音视觉层须隔离生命周期与历史读取)。
 
-dsh-call 的角色模块通过可选 Cordis Client 服务 `dshCallVisual` v3、`dsh-call.character` 单角色槽位与 `dsh-call.actions` 按钮槽位接入。Call 持有唯一语音控制器，角色模块只订阅快照并转交明确控制；订阅者异常不得中断语音观察路径，视觉卸载只撤销自身订阅与界面。角色槽位上报加载状态，按钮槽位提供 Call 的 `Button` 组件；当前服务还提供绑定同一 VoiceRemote 的 `Dock`（沉浸界面的控制坞，与悬浮胶囊共用菜单），消费者通过 `surface` 把自己的配色和浮层容器交给它；EVA 只移动同一个角色 canvas 容器实现悬浮/沉浸切换。该服务是本项目内部契约，同包复用控件和渲染器；见 [KB-074](knowledge-base.md#kb-074独立语音视觉层须隔离生命周期与历史读取)。 沉浸界面的聊天面板挂载 Assistant Web Client 提供的 `assistantEvaChat` 组件，Call 不读取会话。
+dsh-call 的角色模块通过可选 Cordis Client 服务 `dshCallVisual` v3、`dsh-call.character` 单角色槽位与 `dsh-call.actions` 按钮槽位接入。Call 持有唯一语音控制器，角色模块只订阅快照并转交明确控制；订阅者异常不得中断语音观察路径，视觉卸载只撤销自身订阅与界面。角色槽位上报加载状态，按钮槽位提供 Call 的 `Button` 组件；当前服务还提供绑定同一 VoiceRemote 的 `Dock`（沉浸界面的控制坞，与悬浮胶囊共用菜单），消费者通过 `surface` 把自己的配色和浮层容器交给它；Vora 只移动同一个角色 canvas 容器实现悬浮/沉浸切换。该服务是本项目内部契约，同包复用控件和渲染器；见 [KB-074](knowledge-base.md#kb-074独立语音视觉层须隔离生命周期与历史读取)。 沉浸界面的聊天面板挂载 Assistant Web Client 提供的 `assistantEvaChat` 组件，Call 不读取会话。
 
 ## 4. UI 槽位
 
@@ -115,7 +115,7 @@ Desktop `0.2.1-rc.3` 的主视图当前会话由 `uiSession.current` 的 key 表
 - 面向人的 transcript 应投影原始追加来源事件，因此仍能显示已被模型 surface 替换的历史。
 - `sourceEventSeqs` 记录替换事件引用的原始来源，必须引用更早且有效的事件。
 
-Host 的 `sessionController.inspect(sessionId, signal)` 可读取已有或持久 Session 而不激活 Agent。读取聊天投影时按正式来源识别人类消息、模型正文和插件通知，不依据正文中的角色名称判断身份。`assistantMain.resolveExisting()` 会打开 Eva 的引擎会话，只给真要用她 Agent 的调用方；只要模型的调用方用 `modelRoute`；见 [KB-074](knowledge-base.md#kb-074独立语音视觉层须隔离生命周期与历史读取)。
+Host 的 `sessionController.inspect(sessionId, signal)` 可读取已有或持久 Session 而不激活 Agent。读取聊天投影时按正式来源识别人类消息、模型正文和插件通知，不依据正文中的角色名称判断身份。`assistantMain.resolveExisting()` 会打开 Vora 的引擎会话，只给真要用她 Agent 的调用方；只要模型的调用方用 `modelRoute`；见 [KB-074](knowledge-base.md#kb-074独立语音视觉层须隔离生命周期与历史读取)。
 
 需要“历史可见、模型不可见”的内容时，应显式设计 transcript 载体和 surface 替换，不能只依赖 UI 隐藏。完成后必须直接检查 `deriveMessages()`，证明敏感或不兼容的内容没有进入模型输入。
 
@@ -183,7 +183,7 @@ Assistant 的规则正文支持热更新，但每次必须整体匹配已加载�
 
 图片准入以提交为边界，DSH 附件服务校验并持久化图片；伙伴发送图片前先经引擎暂存，`dsh-vision` 已移除。详见[图片输入](../../dsh-plugin/image-input.md)。
 
-`scripts/check-desktop-runtime.mjs` 用官方应用的 Electron 运行时在全新临时 Home 引导 Desktop Profile，核对 Profile 没有覆盖目录、官方包都解析到应用内部、全部插件启动，并在官方 Agent 循环上验证 Eva 队列的停止与恢复。
+`scripts/check-desktop-runtime.mjs` 用官方应用的 Electron 运行时在全新临时 Home 引导 Desktop Profile，核对 Profile 没有覆盖目录、官方包都解析到应用内部、全部插件启动，并在官方 Agent 循环上验证 Vora 队列的停止与恢复。
 
 普通项目会话不经协调层，用官方 `dsh-agent-loop` 的 Inbox，与删补丁前相比能力变化如下：
 
@@ -202,4 +202,4 @@ Assistant 的规则正文支持热更新，但每次必须整体匹配已加载�
 
 资讯热点属于产品层，SQLite 与任务调度随插件 Host 生命周期运行，Client 只经 `/dsh-news` RPC 访问业务层。页面关闭不会停采集；停用取消当前执行并保留任务和响应回执，重启复用已保存响应。模型任务不进入 Main 的收件箱或聊天历史。
 
-`assistantMain.modelRoute()` 只用于取得 Eva 的模型，不打开她的会话；每次请求通过 `ctx.llm.prepareCall()` 固定模型与推理配置。自定义连接使用官方适配器并按连接版本注册独立路由，防止异步阶段间切换连接污染在途调用；密钥仅在 Host 私有配置及适配器闭包中。详情与验收范围见[资讯热点](../../dsh-plugin/news.md)。
+`assistantMain.modelRoute()` 只用于取得 Vora 的模型，不打开她的会话；每次请求通过 `ctx.llm.prepareCall()` 固定模型与推理配置。自定义连接使用官方适配器并按连接版本注册独立路由，防止异步阶段间切换连接污染在途调用；密钥仅在 Host 私有配置及适配器闭包中。详情与验收范围见[资讯热点](../../dsh-plugin/news.md)。

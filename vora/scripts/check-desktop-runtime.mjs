@@ -14,7 +14,7 @@ import { queueFiles, queueManifest } from './patch-dsh-queue.mjs'
 // The plugins on an official Desktop runtime without patches: every plugin
 // active, the partner engine on DSH's interfaces, the page and the partner
 // chat served by the Host with a partner turn answered end to end (model
-// stub), Eva's main task with product and desktop tools and her queue.
+// stub), Vora's main task with product and desktop tools and her queue.
 //   check-desktop-runtime.mjs <App.app>          the verified release only
 //   check-desktop-runtime.mjs <App.app> --gate   whatever release the application ships (scripts/upgrade-gate.mjs)
 //   ... --withhold <service>                     the Assistant's Loader entry does not see that Host service
@@ -91,13 +91,13 @@ try {
     assert.ok(Date.now() - started < 10_000, `the default model is the stub: ${JSON.stringify(ctx.get('agentDefaultModel').currentSelection())}`)
   const tester = partners.registry.create({ name: 'hx-test-门禁' })
   assert.ok((await partnerRpc('partners/list', {})).partners.some(row => row.id === tester.id && row.engine.available))
-  await partnerRpc('partners/send', { partnerId: tester.id, clientId: 'desktop-partner-turn', text: 'hx 门禁的一轮' })
+  await partnerRpc('partners/send', { chatId: tester.id, clientId: 'desktop-partner-turn', text: 'hx 门禁的一轮' })
   let rows = []
   for (const started = Date.now(); !rows.some(row => row.role === 'assistant' || row.role === 'error') && Date.now() - started < 30_000; await new Promise(resolve => setTimeout(resolve, 50)))
-    rows = (await partnerRpc('partners/chat', { partnerId: tester.id })).messages
+    rows = (await partnerRpc('partners/chat', { chatId: tester.id })).messages
   assert.match(rows.find(row => row.role === 'assistant')?.content.text ?? '', /hx 门禁的一轮/, `the stub answered the partner through the DSH engine: ${JSON.stringify(rows.map(row => [row.role, row.content]))}`)
   // The capability page lists the shared skills through Desktop's preset scope lease.
-  assert.ok(Array.isArray((await partnerRpc('partners/skills', { partnerId: tester.id })).skills), 'the partner skills are listed on Desktop')
+  assert.ok(Array.isArray((await partnerRpc('partners/skills', { chatId: tester.id })).skills), 'the partner skills are listed on Desktop')
   const permissionRpc = async (method, payload, requestOrigin = origin) => {
     const response = await fetch(origin + '/dsh-agent-desktop-permissions/' + method, { method: 'POST', headers: { 'content-type': 'application/json', origin: requestOrigin, cookie },
       body: JSON.stringify({ type: 'client-request', rpcId: 'desktop-permission-check', method, payload }) })
@@ -109,7 +109,7 @@ try {
   assert.equal(desktopPermissions.value.permissions, null, 'startup must not request or inspect permissions')
   assert.equal((await permissionRpc('request', { kind: 'microphone' })).ok, false)
   assert.equal((await permissionRpc('request', { kind: 'accessibility' }, 'https://evil.invalid')).status, 403)
-  // The main assistant is Eva's canonical session (assistantMain), on the base work mode.
+  // The main assistant is Vora's canonical session (assistantMain), on the base work mode.
   const assistantMain = ctx.get('assistantMain')
   const main = await assistantMain.resolveExisting(), agent = main.agent
   for (const old of ['music_status', 'music_play', 'douyin_open', 'douyin_status', 'dsh_plugins_read_image']) assert.equal(ctx.tools.get(old, agent), undefined)
@@ -151,7 +151,7 @@ try {
   assert.equal((await assistantMain.resolveExisting()).sessionId, main.sessionId)
   assert.equal(ctx.sessionProjections.stateOf(agent.session, 'agentPreset'), 'standard')
   assert.ok(!agent.session.snapshotEvents().some(event => event.type === 'agent/error'))
-  // Eva's queue on the official agent loop: an input sent while a turn runs
+  // Vora's queue on the official agent loop: an input sent while a turn runs
   // waits in her queue, not in the Agent's inbox; a stop holds it and an
   // explicit resume sends it.
   const { registry, conductor } = ctx.get('assistantPartners')
@@ -167,7 +167,7 @@ try {
   while (!executed.includes('hold')) await new Promise(resolve => setTimeout(resolve, 1))
   await send('next')
   assert.deepEqual(conductor.queue(eva.id).inputs.map(input => input.clientId), ['next'])
-  assert.equal(agent.inbox.hasPending, false, 'queued work waits with Eva, not in the official inbox')
+  assert.equal(agent.inbox.hasPending, false, 'queued work waits with Vora, not in the official inbox')
   assert.deepEqual(await conductor.interrupt(eva.id), { interrupted: true })
   await agent.whenIdle()
   assert.deepEqual([executed, conductor.queue(eva.id).paused, conductor.queue(eva.id).reason], [['hold'], true, 'stopped'])
@@ -176,5 +176,5 @@ try {
   await agent.whenIdle()
   assert.deepEqual(executed, ['hold', 'next'])
   assert.deepEqual(conductor.queue(eva.id).inputs, [])
-  console.log(`Desktop ${shipped} without patches: no runtime-overrides (${queuePatchNote}), all configured plugins active, the partner engine on DSH's interfaces, the page and a partner's chat served with a turn answered, Eva's canonical session on the base work mode, product and desktop tools, and her queue holding an input across a stop until resumed passed`)
+  console.log(`Desktop ${shipped} without patches: no runtime-overrides (${queuePatchNote}), all configured plugins active, the partner engine on DSH's interfaces, the page and a partner's chat served with a turn answered, Vora's canonical session on the base work mode, product and desktop tools, and her queue holding an input across a stop until resumed passed`)
 } finally { await application.shutdown.shutdown(0); fs.rmSync(home, { recursive: true, force: true }) }

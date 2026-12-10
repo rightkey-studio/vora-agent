@@ -29,29 +29,51 @@ import { DSH_ENGINE_ID, DSH_ENGINE_INTERFACES, DshEngine, PARTNER_BASE_PRESET, d
 export const name = 'dsh-assistant-partners'
 export const inject = []
 
-export const DEFAULT_PARTNER_NAME = 'Eva'
+export const DEFAULT_PARTNER_NAME = 'Vora'
 
 const MODEL_PICKS_FILE = 'model-picks.json'
 const CODEX_CONNECTION_FILE = 'codex-connection.json'
 
 const projectOf = workspace => ({ id: workspace.id, name: workspace.title || workspace.path, path: workspace.path })
 
-// `main.rules` are the user's main assistant's own: they reach Eva's canonical session only (prompt.js).
+// `main.rules` are the user's main assistant's own: they reach Vora's canonical session only (prompt.js).
 export function partnerRules(settings = cachedAssistantSettings(), rows = readAssistantRules()) {
   return { partnerPersona: assistantSlot(settings, 'partner.persona', rows), partnerMemory: assistantSlot(settings, 'partner.memory', rows), mainRules: assistantSlot(settings, 'main.rules', rows) }
 }
 
-// Eva, the default partner, is the one every product plugin addresses
+// Vora, the default partner, is the one every product plugin addresses
 // (assistantMain). A store without one gets her with the SOUL she starts
 // with; from then on it is hers, edited in her settings. A custom partner
-// already called Eva keeps the name and the store stays without a default partner.
-export const EVA_SOUL = readFileSync(new URL('./eva-soul.md', import.meta.url), 'utf8')
+// already called Vora keeps the name and the store stays without a default partner.
+export const DEFAULT_PARTNER_SOUL = readFileSync(new URL('./vora-soul.md', import.meta.url), 'utf8')
+
+// The default partner was called Eva before the product became Vora Agent. A default partner still under that name
+// takes the new one, and a SOUL still opening with the line she was given takes the new opening; a name or SOUL the
+// user wrote is theirs and stays.
+const RETIRED_NAME = 'Eva'
+const RETIRED_SOUL_OPENING = '你叫 Eva，女性，是 Boss 的长期生活与工作助手：名字取自《新世纪福音战士》，紫色 🟣 是你的标记。'
+const SOUL_OPENING = DEFAULT_PARTNER_SOUL.slice(0, DEFAULT_PARTNER_SOUL.indexOf('。') + 1)
+
+function renameRetiredDefault(registry, partner) {
+  const changes = {}
+  const soul = registry.home(partner.id).readSoul()
+  if (partner.name === RETIRED_NAME) changes.name = DEFAULT_PARTNER_NAME
+  if (soul.startsWith(RETIRED_SOUL_OPENING)) changes.soul = SOUL_OPENING + soul.slice(RETIRED_SOUL_OPENING.length)
+  if (!Object.keys(changes).length) return partner
+  try {
+    return registry.update(partner.id, changes)
+  } catch (error) {
+    // A custom partner already holds the new name: the default keeps its old one.
+    if (error.code !== 'duplicate-name') throw error
+    return changes.soul ? registry.update(partner.id, { soul: changes.soul }) : partner
+  }
+}
 
 export function ensureDefaultPartner(registry) {
   const existing = registry.getDefault()
-  if (existing) return existing
+  if (existing) return renameRetiredDefault(registry, existing)
   try {
-    return registry.create({ name: DEFAULT_PARTNER_NAME, kind: 'default', soul: EVA_SOUL })
+    return registry.create({ name: DEFAULT_PARTNER_NAME, kind: 'default', soul: DEFAULT_PARTNER_SOUL })
   } catch (error) {
     if (error.code === 'duplicate-name' || error.code === 'default-exists') return registry.getDefault()
     throw error
@@ -121,7 +143,7 @@ function codexAccess(ctx, conductor, connection, { searchPath = true, appLocatio
       find()
       return engine ? [] : [{ engine: CODEX_ENGINE_ID, id: CODEX_SOURCE.id, name: CODEX_SOURCE.name, code: 'missing', message: CODEX_MISSING_MESSAGE, action: CODEX_INSTALL_ACTION }]
     },
-    // The engines page's card: where Codex comes from and who is signed in.
+    // The Settings · Models row: where Codex comes from and who is signed in.
     // `state` is connected, signed-out, disconnected, missing or unavailable
     // (found but not answering, with Codex's reason).
     async status() {
@@ -131,7 +153,8 @@ function codexAccess(ctx, conductor, connection, { searchPath = true, appLocatio
       try {
         const { account, requiresOpenaiAuth } = await engine.account()
         if (!account && requiresOpenaiAuth !== false) return { state: 'signed-out', program: program(), account: null }
-        return { state: 'connected', program: program(), account: account ? { type: account.type, email: account.email ?? null, plan: account.planType ?? null } : null }
+        const usage = account?.type === 'chatgpt' ? await engine.usage() : null
+        return { state: 'connected', program: program(), account: account ? { type: account.type, email: account.email ?? null, plan: account.planType ?? null } : null, usage }
       } catch (error) {
         return { state: 'unavailable', program: program(), account: null, message: `Codex 没有响应：${error?.message ?? String(error)}` }
       }
@@ -160,7 +183,7 @@ function codexAccess(ctx, conductor, connection, { searchPath = true, appLocatio
   }
 }
 
-// Each engine's connection as the engines page shows it, with the partners
+// Each engine's connection as Settings · Models shows it, with the partners
 // whose session runs on it. DSH's sources are DSH's own settings.
 function partnerEngines({ registry, conductor, codex }) {
   const using = engineId => registry.list({ includeHidden: true })
@@ -233,7 +256,7 @@ export async function apply(ctx, config = {}) {
   ctx.effect(() => () => codex.close(), 'codex.close()')
   // `dsh` is the attached DSH engine, or null while it is off.
   ctx.provide('assistantPartners', { registry, conductor, feed, settings, suggestions, engines, get dsh() { return conductor.engines.get(DSH_ENGINE_ID) ?? null } })
-  // Voice speaks as Eva and hands her its tasks (dsh-call); it closes before the conductor does.
+  // Voice speaks as Vora and hands her its tasks (dsh-call); it closes before the conductor does.
   const voice = new VoicePort({ registry, conductor })
   ctx.effect(() => () => voice.close(), 'assistantVoice.close()')
   ctx.provide('assistantVoice', voice)

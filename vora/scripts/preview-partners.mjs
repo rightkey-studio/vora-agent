@@ -8,9 +8,9 @@ import { STUB_MODEL, STUB_PROVIDER, createPartnerModelStub } from './partner-mod
 // A Host for the partner chat on the caller's isolated copy: DSH_HOME and
 // DSH_PLUGINS_HOME must both name a copy, never the user's real data. The
 // Profile carries dsh-assistant, dsh-theme and dsh-workbench (a product page
-// with a companion window over Eva); every model call goes to the partner
+// with a companion window over Vora); every model call goes to the partner
 // model stub, so no provider or credential is involved. Test partners are
-// created on first start (names start with hx-test-), with Eva as the default
+// created on first start (names start with hx-test-), with Vora as the default
 // partner, two registered projects and one shared skill.
 //
 // Under Node it is a Web Host on the runtime named by DSH_RUNTIME_ROOT. Run
@@ -100,7 +100,7 @@ await ctx.plugin({
 await new Promise(resolve => setTimeout(resolve, 500))
 const { registry } = ctx.get('assistantPartners')
 // The default partner holds the name the settings must refuse in any spelling.
-if (!registry.getDefault()) registry.create({ name: 'Eva', kind: 'default' })
+if (!registry.getDefault()) registry.create({ name: 'Vora', kind: 'default' })
 for (const name of ['hx-test-甲', 'hx-test-乙']) {
   if (!registry.list({ includeHidden: true }).some(partner => partner.name === name)) registry.create({ name })
 }

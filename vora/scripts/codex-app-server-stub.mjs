@@ -15,7 +15,7 @@ import { createInterface } from 'node:readline'
 //   ignore-eof       stays alive after stdin closes and ignores SIGTERM
 // In every mode threads, turns and skills work (thread/start, thread/resume,
 // thread/inject_items, thread/unsubscribe, thread/compact/start, turn/start, turn/steer,
-// turn/interrupt, skills/list, config/read). A turn plays the script named by
+// turn/interrupt, skills/list, config/read, account/rateLimits/read). A turn plays the script named by
 // a `[tag]` in the user's text (the last text item of its input); see
 // TURN_SCRIPTS and the turns startTurn answers late or never. A thread whose
 // config mounts an MCP server over HTTP has it connected as Codex would (the
@@ -388,7 +388,9 @@ rl.on('line', line => {
     } else if (active && !active.deaf && active.turnId === params.turnId) complete(active, 'interrupted')
   } else if (method === 'initialize') {
     if (mode === 'hang-initialize') return
-    send({ id, result: { userAgent: `hieva/${params.clientInfo.version} (stub)`, codexHome: '/nonexistent/codex-home', platformFamily: 'unix', platformOs: 'macos' } })
+    send({ id, result: { userAgent: `vora/${params.clientInfo.version} (stub)`, codexHome: '/nonexistent/codex-home', platformFamily: 'unix', platformOs: 'macos' } })
+  } else if (method === 'account/rateLimits/read') {
+    send({ id, result: { rateLimits: { limitId: 'codex', primary: { usedPercent: 12, windowDurationMins: 300, resetsAt: 1900000000 }, secondary: { usedPercent: 40, windowDurationMins: 10080, resetsAt: 1900500000 }, planType: 'plus' } } })
   } else if (method === 'account/read') {
     if (mode === 'exit-on-account') process.exit(3)
     if (mode === 'signed-out') send({ id, result: { account: null, requiresOpenaiAuth: true } })

@@ -1,7 +1,7 @@
 {
   "name": "@dsh-plugins/dsh-call",
   "version": "0.1.0",
-  "description": "EVA 语音、像素精灵角色、macOS 系统悬浮与 Assistant 主会话交互。",
+  "description": "Vora 语音、像素精灵角色、macOS 系统悬浮与 Assistant 主会话交互。",
   "type": "module",
   "private": true,
   "license": "MIT",
@@ -45,7 +45,7 @@
     "meta": {
       "id": "dsh-call",
       "name": "dsh-call",
-      "description": "EVA 语音与角色交互：本地唤醒、主会话通信、像素精灵与 macOS 系统悬浮。",
+      "description": "Vora 语音与角色交互：本地唤醒、主会话通信、像素精灵与 macOS 系统悬浮。",
       "configSchema": {
         "validationPath": "/dsh-call/validate-settings",
         "fields": [
@@ -67,7 +67,7 @@
           },
           {
             "key": "characterEnabled",
-            "label": "显示 EVA 角色",
+            "label": "显示 Vora 角色",
             "type": "boolean",
             "default": true
           },
@@ -104,7 +104,7 @@
             "default": 3,
             "min": 0,
             "max": 120,
-            "description": "Eva 连续这么久没有开口，就关闭语音连接，回到本地唤醒。填 0 表示不自动断开。"
+            "description": "Vora 连续这么久没有开口，就关闭语音连接，回到本地唤醒。填 0 表示不自动断开。"
           },
           {
             "key": "wakeWords",

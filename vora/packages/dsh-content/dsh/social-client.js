@@ -33,11 +33,13 @@ const IconButton = React.forwardRef(function IconButton({ label, hint = label, s
     h(Tooltip.Portal, null, h(Tooltip.Content, { className: 'org-social-tooltip', side, sideOffset: 6, collisionPadding: 8 }, hint)))
 })
 
-function Segment({ label, value, options, onChange, size, disabled = false }) {
+// In the band (`band`) the choice is the page's view tabs: the host draws them as the band's segmented control and slides
+// its selected block (DESIGN.md §7.2), so the product renders no thumb and no item look of its own there.
+function Segment({ label, value, options, onChange, size, disabled = false, band = false }) {
   const index = Math.max(0, options.findIndex(option => option.value === value))
-  return h(RadioGroup.Root, { className: 'org-social-segment', 'data-size': size, 'aria-label': label, value, onValueChange: onChange, disabled, orientation: 'horizontal', loop: true, style: { '--segment-count': options.length, '--segment-index': index } },
-    h('span', { className: 'org-social-segment-thumb', 'aria-hidden': true }),
-    options.map(option => h(RadioGroup.Item, { key: option.value, value: option.value, className: 'org-social-segment-item', 'data-pending': option.pending || undefined },
+  return h(RadioGroup.Root, { className: band ? 'org-social-views' : 'org-social-segment', 'data-size': size, 'data-vora-band-tabs': band || undefined, 'aria-label': label, value, onValueChange: onChange, disabled, orientation: 'horizontal', loop: true, style: band ? undefined : { '--segment-count': options.length, '--segment-index': index } },
+    band ? null : h('span', { className: 'org-social-segment-thumb', 'aria-hidden': true }),
+    options.map(option => h(RadioGroup.Item, { key: option.value, value: option.value, className: band ? undefined : 'org-social-segment-item', 'data-pending': option.pending || undefined },
       option.label, option.pending ? h('span', { className: 'org-social-sr-only' }, '，暂未开放') : null)))
 }
 
@@ -323,10 +325,10 @@ export function SocialLibraryView({ call, active = true }) {
   searchAvailable.current = showBrowse && query.loaded && !selected && !source.qrOpen && !confirmOpen
   function pickView(next) { setView(next); setSearchOpen(false); setSearch('') }
   const refreshHint = readError ? '刷新，上次读取失败：' + readError : '刷新'
-  const bar = h('header', { className: 'org-social-top', 'data-window-drag': true },
+  const bar = h('header', { className: 'org-social-top', 'data-window-drag': true, 'data-vora-band': true },
     h('nav', { className: 'org-social-crumbs', ref: crumbsRef, 'aria-label': '位置' },
-      h('h1', null, '内容运营'),
-      h(Segment, { label: '视图', value: view, onChange: pickView, options: [{ value: 'material', label: '素材' }, { value: 'bench', label: '对标', pending: true }] }),
+      h('h1', { 'data-vora-band-title': true }, '内容运营'),
+      h(Segment, { band: true, label: '视图', value: view, onChange: pickView, options: [{ value: 'material', label: '素材' }, { value: 'bench', label: '对标', pending: true }] }),
       h('span', { className: 'org-social-slash', 'aria-hidden': true }, '/'), h(PlatformMenu, { browser }),
       showBrowse && (connected || query.loaded) ? h(Segment, { label: '来源', value: query.scope === 'likes' ? 'likes' : 'favorites', onChange: pickSource, disabled: !connected,
         options: [{ value: 'favorites', label: h(React.Fragment, null, solid(StarIcon), '收藏') }, { value: 'likes', label: h(React.Fragment, null, solid(FavouriteIcon), '喜欢') }] }) : null),
@@ -364,8 +366,9 @@ export function SocialLibraryView({ call, active = true }) {
 
   return h(Tooltip.Provider, { delayDuration: 400 }, h('section', { className: 'org-social', ref: rootRef, tabIndex: -1, 'aria-label': '内容运营', 'data-searching': searchOpen || undefined, onKeyDown },
     bar,
-    showBrowse && (connected || query.loaded) && query.scope !== 'likes' ? h(FolderStrip, { browser, disabled: !connected }) : null,
-    h('main', { className: 'org-social-main', ref: listRef, 'aria-busy': query.loading || undefined, onScroll: () => { query.scrollTop = listRef.current.scrollTop; maybeLoad() } }, content),
+    h('div', { className: 'org-social-panel', 'data-vora-stage-panel': true },
+      showBrowse && (connected || query.loaded) && query.scope !== 'likes' ? h(FolderStrip, { browser, disabled: !connected }) : null,
+      h('main', { className: 'org-social-main', ref: listRef, 'aria-busy': query.loading || undefined, onScroll: () => { query.scrollTop = listRef.current.scrollTop; maybeLoad() } }, content)),
     selected ? h(Dialog.Root, { open: true, onOpenChange: next => { if (!next) closeDetail() } },
       h(WorkReader, { selection: selected, source, call: browser.request.bind(browser), active: active && !selected.closing, blocked: !connected, items, onStep: stepDetail, onClose: closeDetail, fallbackFocus: rootRef })) : null,
     h(Dialog.Root, { open: source.qrOpen, onOpenChange: next => { if (!next) void browser.closeAuth() } }, h(Dialog.Portal, null,

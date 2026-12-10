@@ -49,11 +49,11 @@ const lossless = (value) => assert.deepEqual(JSON.parse(JSON.stringify(value)), 
 
 try {
   // --- the real adapter refuses without a Main binding or model service --
-  await assert.rejects(resolveMainModel({ get: () => undefined }), (error) => error instanceof ModelUnavailableError && /Eva 尚未就绪/.test(error.message))
-  // The motto's model is Eva's, read without opening her session (a paused Eva keeps it).
-  const evaModel = { modelRoute: () => ({ provider: 'eva', model: 'eva-model' }), resolveExisting: async () => { throw new Error('不该打开 Eva 的会话') } }
+  await assert.rejects(resolveMainModel({ get: () => undefined }), (error) => error instanceof ModelUnavailableError && /Vora 尚未就绪/.test(error.message))
+  // The motto's model is Vora's, read without opening her session (a paused Vora keeps it).
+  const evaModel = { modelRoute: () => ({ provider: 'eva', model: 'eva-model' }), resolveExisting: async () => { throw new Error('不该打开 Vora 的会话') } }
   await assert.rejects(resolveMainModel({ get: (name) => (name === 'assistantMain' ? evaModel : undefined) }), /模型服务尚未就绪/)
-  await assert.rejects(resolveMainModel({ get: (name) => (name === 'assistantMain' ? { modelRoute: () => { throw new Error('Eva 还没有可用的模型') } } : name === 'llm' ? {} : undefined) }), (error) => error instanceof ModelUnavailableError && /Eva 还没有可用的模型/.test(error.message))
+  await assert.rejects(resolveMainModel({ get: (name) => (name === 'assistantMain' ? { modelRoute: () => { throw new Error('Vora 还没有可用的模型') } } : name === 'llm' ? {} : undefined) }), (error) => error instanceof ModelUnavailableError && /Vora 还没有可用的模型/.test(error.message))
 
   // --- motto: unavailable model leaves it empty and does not use the day --
   const day = wb.workDate()

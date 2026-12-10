@@ -1,8 +1,8 @@
 # DSH Call 角色与系统窗口
 
-系统定位见[系统架构](../Knowledge/architecture/system-architecture.md)。EVA 属于交互层。语音资源、通话生命周期和主会话入口由 `dsh-call` 持有。
+系统定位见[系统架构](../Knowledge/architecture/system-architecture.md)。Vora 属于交互层。语音资源、通话生命周期和主会话入口由 `dsh-call` 持有。
 
-> **当前状态**：沉浸界面的聊天是 Assistant 提供的 Eva 伙伴聊天（`assistantEvaChat`），Call 不再读写会话；界面结构与控件见 [DSH Call](dsh-call.md) 的沉浸界面一节。
+> **当前状态**：沉浸界面的聊天是 Assistant 提供的 Vora 伙伴聊天（`assistantEvaChat`），Call 不再读写会话；界面结构与控件见 [DSH Call](dsh-call.md) 的沉浸界面一节。
 
 `characterEnabled` 控制角色显示。`presentationMode` 支持 `auto`、`app` 与 `system`。`auto` 在 macOS Desktop 使用系统悬浮，Web 使用应用内浮层。关闭角色后保留简洁语音浮层。角色设置与语音凭据独立保存。
 
@@ -18,7 +18,7 @@
 flowchart LR
   Mixer[原生音频混音器] -->|只读播放电平| Voice
   Voice[dsh-call VoiceRemote] --> Bridge[dshCallVisual v3]
-  Bridge --> UI[EVA 场景]
+  Bridge --> UI[Vora 场景]
   UI -->|转发已有语音控制| Bridge
   UI -->|只读快照| Renderer[Canvas 2D 精灵播放器]
   Assets[包内 PNG 图集] --> Renderer
@@ -109,7 +109,7 @@ Host 退出、插件卸载或管道 EOF 释放窗口。60 秒内三次子进程�
 
 ## 设置与验收
 
-角色动作、缩放、主题、应用内位置和系统位置保存在 `dsh-call/presentation.json`。首次初始化可迁移已有浏览器设置。文件写入后读取校验，再清理旧键。并发初始化保留第一个完成的目标。读取已初始化的设置时，未知角色标识规范化为默认像素 EVA；有效的 `eva` 与 `eva-painted` 标识分别保留，并原子写入新设置。转换保留位置、大小、主题和跟随开关，删除已停用的表情与舞蹈字段。重新读取不重复改写。
+角色动作、缩放、主题、应用内位置和系统位置保存在 `dsh-call/presentation.json`。首次初始化可迁移已有浏览器设置。文件写入后读取校验，再清理旧键。并发初始化保留第一个完成的目标。读取已初始化的设置时，未知角色标识规范化为默认像素 Vora；有效的 `eva` 与 `eva-painted` 标识分别保留，并原子写入新设置。转换保留位置、大小、主题和跟随开关，删除已停用的表情与舞蹈字段。重新读取不重复改写。
 
 1. 资源检查核对真实 PNG 的尺寸、哈希和清单约束。
 2. 动画检查覆盖九方向循环、72 种转向、连续反向、完整眨眼和语音状态限制。
@@ -123,6 +123,6 @@ Host 退出、插件卸载或管道 EOF 释放窗口。60 秒内三次子进程�
 
 模拟音频检查证明视觉切换保留原通话对象。真实通话、听感、物理输出延迟和实体显示器行为需要各自的实机证据。素材确认、代码检查与实际窗口验收分别记录。
 
-2026-11-03 接入验证：完整项目检查通过。浏览器验证八项动作和鼠标跟随。实际 WKWebView 验证八项动作、模拟说话和资源失败恢复。官方 Desktop 0.2.1-rc.3 独立 Host 验证启动和组件恢复。正式桌面重启后，保存设置已转换为 EVA，保留原有位置、大小和主题。Android 应用构建及应用模块检查通过；第三方配网模块的全量检查仍有既有权限错误。本次未执行真实通话和 Android 实机安装。
+2026-11-03 接入验证：完整项目检查通过。浏览器验证八项动作和鼠标跟随。实际 WKWebView 验证八项动作、模拟说话和资源失败恢复。官方 Desktop 0.2.1-rc.3 独立 Host 验证启动和组件恢复。正式桌面重启后，保存设置已转换为 Vora，保留原有位置、大小和主题。Android 应用构建及应用模块检查通过；第三方配网模块的全量检查仍有既有权限错误。本次未执行真实通话和 Android 实机安装。
 
 双形象隔离预览：运行 `npm run preview:voice-ui`，打开 `/characters`。页面使用包内真实播放器和图集，提供形象、八项动作、动画暂停、鼠标跟随及深浅背景控制。该页面保存在浏览器的选择仅影响预览；正式悬浮窗口选择由 Host 保存。

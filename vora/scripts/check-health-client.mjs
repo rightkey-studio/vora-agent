@@ -196,14 +196,14 @@ async function checkCalendarFlow(date) {
     assert.equal(calendar.querySelectorAll('.rdp-weekday')[0].textContent, '周日')
     assert.match(find(`[data-date="${date}"] .dshp-health-training-meter`).textContent, /12组/)
     assert.equal(find(`[data-date="${date}"] .dshp-health-training-meter`).getAttribute('role'), 'img', 'unplanned volume is not target progress')
-    const heading = find('.dshp-health-toolbar h1').textContent
+    const heading = find('.dshp-health-month-label').textContent
     await act(async () => calendar.dispatchEvent(new Event('scroll', { bubbles: true })))
-    assert.equal(find('.dshp-health-toolbar h1').textContent, heading, 'scroll does not change month')
+    assert.equal(find('.dshp-health-month-label').textContent, heading, 'scroll does not change month')
     await click(find('[aria-label="下一月"]'))
-    assert.notEqual(find('.dshp-health-toolbar h1').textContent, heading)
+    assert.notEqual(find('.dshp-health-month-label').textContent, heading)
     assert.equal(calendar.querySelectorAll('.rdp-month').length, 1)
     await click(find('button', '今天'))
-    assert.equal(find('.dshp-health-toolbar h1').textContent, heading)
+    assert.equal(find('.dshp-health-month-label').textContent, heading)
     pendingRanges = []
     await click(find('[aria-label="下一月"]'))
     await click(find('[aria-label="上一月"]'))
@@ -234,7 +234,7 @@ async function checkCalendarFlow(date) {
     await act(async () => dayButton.focus())
     await key(dayButton, 'ArrowRight')
     assert.equal(document.activeElement.dataset.date, nextDate, 'DayPicker owns keyboard navigation')
-    assert.equal(find('.dshp-health-toolbar h1').textContent, `${nextDate.slice(0, 4)}年${Number(nextDate.slice(5, 7))}月`, 'focus crossing a month end shows that month')
+    assert.equal(find('.dshp-health-month-label').textContent, `${nextDate.slice(0, 4)}年${Number(nextDate.slice(5, 7))}月`, 'focus crossing a month end shows that month')
     await click(find('button', '今天'))
     failDay = true
     await click(find(`[data-date="${date}"]`))

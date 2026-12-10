@@ -38,7 +38,7 @@ try {
   const { resolveAssistantSettings } = await load(join(root, 'assistant/dsh/config.js'))
   const { assistantContext, assistantSlot, readAssistantRules } = await load(join(root, 'assistant/dsh/context.js'))
   const defaults = resolveVoiceSettings({}), binding = { persona: '原人格', userProfile: '原资料' }
-  const compose = settings => composeMossContext({ name: 'Eva', aliases: [], persona: binding.persona, userProfile: binding.userProfile, customInstructions: '', rules: voiceRules(settings).filter(row => row.slot === 'voice.persona' && (!row.enabledBy || settings[row.enabledBy] === true)), tools: [] })
+  const compose = settings => composeMossContext({ name: 'Vora', aliases: [], persona: binding.persona, userProfile: binding.userProfile, customInstructions: '', rules: voiceRules(settings).filter(row => row.slot === 'voice.persona' && (!row.enabledBy || settings[row.enabledBy] === true)), tools: [] })
   const call = compose(defaults)
   assert.match(call.persona.prompt, /隔离验证的新增上下文/)
   assert.equal(call.persona.prompt, call.blocks.filter(b => b.field === 'session.persona.prompt').map(b => b.text).join('\n\n'))
@@ -49,7 +49,7 @@ try {
   const mainConfig = resolveAssistantSettings({ assistant: { partnerPersona: '已有身份', testNewContext: 'Main 用户覆盖。' } })
   const main = assistantContext(mainConfig)
   assert.equal(assistantSlot(mainConfig, 'partner.persona'), '已有身份')
-  assert.throws(() => assistantSlot(mainConfig, 'main.persona'), /位置无效/, 'Eva\'s SOUL is hers, not a rule position')
+  assert.throws(() => assistantSlot(mainConfig, 'main.persona'), /位置无效/, 'Vora\'s SOUL is hers, not a rule position')
   assert.equal(assistantSlot(mainConfig, 'main.rules'), main.preview.blocks.filter(b => b.slot === 'main.rules').map(b => b.text).join('\n'))
   assert.match(assistantSlot(mainConfig, 'main.rules'), /Main 用户覆盖/)
   assert.throws(() => assistantSlot(mainConfig, 'main.ruels'), /位置无效/)

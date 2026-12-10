@@ -23,7 +23,7 @@ const RETRY_MS = 2000
 const EMPTY_QUEUE = Object.freeze({ paused: false, inputs: [] })
 const IDLE_STREAM = Object.freeze({ text: '', reasoning: '' })
 export const EMPTY_CHAT = Object.freeze({
-  phase: 'loading', error: '', notice: '', partner: null, messages: [], hasMore: false, loadingOlder: false,
+  phase: 'loading', error: '', notice: '', partner: null, task: null, messages: [], hasMore: false, loadingOlder: false,
   queue: EMPTY_QUEUE, interactions: [], running: false, streaming: IDLE_STREAM, suggestion: null,
 })
 export const EMPTY_DRAFT = Object.freeze({ text: '', images: [], files: [], quote: null, focus: 0, edit: null })
@@ -106,225 +106,225 @@ export function createChatStore({ call, onActivity = () => {}, document: page = 
   const watchers = new Map()
   const images = new Map()
   const older = new Map()
-  // partnerId → the timeline position a suggestion was last asked for.
+  // chatId → the timeline position a suggestion was last asked for.
   const askedSuggestions = new Map()
 
   const notify = () => { for (const listener of listeners) listener() }
-  const get = partnerId => chats.get(partnerId) ?? EMPTY_CHAT
-  function set(partnerId, next) {
-    chats.set(partnerId, next)
+  const get = chatId => chats.get(chatId) ?? EMPTY_CHAT
+  function set(chatId, next) {
+    chats.set(chatId, next)
     notify()
-    reconcileEdit(partnerId)
+    reconcileEdit(chatId)
   }
-  const patch = (partnerId, changes) => set(partnerId, { ...get(partnerId), ...changes })
+  const patch = (chatId, changes) => set(chatId, { ...get(chatId), ...changes })
 
-  const draft = partnerId => drafts.get(partnerId) ?? EMPTY_DRAFT
-  function setDraft(partnerId, next) {
-    drafts.set(partnerId, next)
+  const draft = chatId => drafts.get(chatId) ?? EMPTY_DRAFT
+  function setDraft(chatId, next) {
+    drafts.set(chatId, next)
     notify()
   }
-  const updateDraft = (partnerId, update) => setDraft(partnerId, update(draft(partnerId)))
+  const updateDraft = (chatId, update) => setDraft(chatId, update(draft(chatId)))
   // Applies `update` only while the draft still edits `inputId`: an answer that arrives after the edit ended changes nothing.
-  function updateEdit(partnerId, inputId, update) {
-    const current = draft(partnerId)
-    if (current.edit?.inputId === inputId) setDraft(partnerId, update(current))
+  function updateEdit(chatId, inputId, update) {
+    const current = draft(chatId)
+    if (current.edit?.inputId === inputId) setDraft(chatId, update(current))
   }
 
-  function endEdit(partnerId) {
-    stopRenewal(partnerId)
-    const { edit } = draft(partnerId)
-    if (edit) setDraft(partnerId, { ...edit.stash, focus: Date.now() })
+  function endEdit(chatId) {
+    stopRenewal(chatId)
+    const { edit } = draft(chatId)
+    if (edit) setDraft(chatId, { ...edit.stash, focus: Date.now() })
   }
 
   // Hold, renewal, save and release of one partner reach the Host one after
   // another, so a renewal can never land after the save or release that ended the hold.
-  function inOrder(partnerId, run) {
-    const next = (holdCalls.get(partnerId) ?? Promise.resolve()).catch(() => {}).then(run)
-    holdCalls.set(partnerId, next)
-    next.catch(() => {}).finally(() => { if (holdCalls.get(partnerId) === next) holdCalls.delete(partnerId) })
+  function inOrder(chatId, run) {
+    const next = (holdCalls.get(chatId) ?? Promise.resolve()).catch(() => {}).then(run)
+    holdCalls.set(chatId, next)
+    next.catch(() => {}).finally(() => { if (holdCalls.get(chatId) === next) holdCalls.delete(chatId) })
     return next
   }
 
   // The hold is a lease on the Host; renewing it at a quarter of its length rides out throttled timers.
-  function renew(partnerId, inputId, heldMs) {
-    stopRenewal(partnerId)
+  function renew(chatId, inputId, heldMs) {
+    stopRenewal(chatId)
     const timer = setInterval(() => {
-      const { edit } = draft(partnerId)
-      if (edit?.inputId !== inputId || edit.phase === 'detached') return stopRenewal(partnerId)
+      const { edit } = draft(chatId)
+      if (edit?.inputId !== inputId || edit.phase === 'detached') return stopRenewal(chatId)
       if (edit.phase !== 'editing') return
-      inOrder(partnerId, async () => {
-        if (draft(partnerId).edit?.phase !== 'editing') return
-        await call('partners/queue/hold', { partnerId, inputId })
+      inOrder(chatId, async () => {
+        if (draft(chatId).edit?.phase !== 'editing') return
+        await call('partners/queue/hold', { chatId, inputId })
       }).catch(error => {
-        if (LEFT_QUEUE.has(error.code)) leaveQueue(partnerId, inputId, error.code)
+        if (LEFT_QUEUE.has(error.code)) leaveQueue(chatId, inputId, error.code)
       })
     }, heldMs / 4)
-    renewals.set(partnerId, timer)
+    renewals.set(chatId, timer)
   }
 
-  function stopRenewal(partnerId) {
-    clearInterval(renewals.get(partnerId))
-    renewals.delete(partnerId)
+  function stopRenewal(chatId) {
+    clearInterval(renewals.get(chatId))
+    renewals.delete(chatId)
   }
 
   // The edited input left the queue: an unchanged draft just closes with a
   // notice; one with changes stays, detached, for the user to send or discard.
-  function leaveQueue(partnerId, inputId, code) {
-    const current = draft(partnerId)
+  function leaveQueue(chatId, inputId, code) {
+    const current = draft(chatId)
     if (current.edit?.inputId !== inputId || !['editing', 'saving'].includes(current.edit.phase)) return
-    stopRenewal(partnerId)
+    stopRenewal(chatId)
     if (signature(current) === current.edit.original) {
-      endEdit(partnerId)
-      patch(partnerId, { notice: GONE_NOTICE[code] })
-    } else setDraft(partnerId, { ...current, edit: { ...current.edit, phase: 'detached', gone: code } })
+      endEdit(chatId)
+      patch(chatId, { notice: GONE_NOTICE[code] })
+    } else setDraft(chatId, { ...current, edit: { ...current.edit, phase: 'detached', gone: code } })
   }
 
   // The queue shown no longer has the edited input (the hold lapsed, another view deleted it).
-  function reconcileEdit(partnerId) {
-    const { edit } = draft(partnerId)
-    const chat = get(partnerId)
+  function reconcileEdit(chatId) {
+    const { edit } = draft(chatId)
+    const chat = get(chatId)
     if (edit?.phase !== 'editing' || chat.phase !== 'ready' || chat.queue.inputs.some(input => input.id === edit.inputId)) return
-    leaveQueue(partnerId, edit.inputId, chat.messages.some(message => message.id === edit.inputId) ? 'input-sent' : 'not-found')
+    leaveQueue(chatId, edit.inputId, chat.messages.some(message => message.id === edit.inputId) ? 'input-sent' : 'not-found')
   }
 
-  async function startEdit(partnerId, input) {
-    if (draft(partnerId).edit) return false
-    updateDraft(partnerId, current => ({ ...current, edit: { inputId: input.id, phase: 'holding' } }))
+  async function startEdit(chatId, input) {
+    if (draft(chatId).edit) return false
+    updateDraft(chatId, current => ({ ...current, edit: { inputId: input.id, phase: 'holding' } }))
     let lease
     try {
-      lease = await inOrder(partnerId, () => call('partners/queue/hold', { partnerId, inputId: input.id }))
+      lease = await inOrder(chatId, () => call('partners/queue/hold', { chatId, inputId: input.id }))
     } catch (error) {
-      updateEdit(partnerId, input.id, current => ({ ...current, edit: null }))
-      patch(partnerId, { notice: error.message || String(error) })
+      updateEdit(chatId, input.id, current => ({ ...current, edit: null }))
+      patch(chatId, { notice: error.message || String(error) })
       return false
     }
     // What the user typed while the hold was asked for stays in the draft given back afterwards.
-    updateEdit(partnerId, input.id, current => {
+    updateEdit(chatId, input.id, current => {
       const editing = { ...draftOfInput(input.content), focus: Date.now() }
       const { edit, ...typed } = current
       return { ...editing, edit: { inputId: input.id, phase: 'editing', original: signature(editing), stash: { ...typed, edit: null } } }
     })
-    renew(partnerId, input.id, lease.heldMs)
+    renew(chatId, input.id, lease.heldMs)
     return true
   }
 
-  async function saveEdit(partnerId, current) {
+  async function saveEdit(chatId, current) {
     const { inputId } = current.edit
-    setDraft(partnerId, { ...current, edit: { ...current.edit, phase: 'saving' } })
+    setDraft(chatId, { ...current, edit: { ...current.edit, phase: 'saving' } })
     try {
-      await inOrder(partnerId, () => call('partners/queue/edit', { partnerId, inputId, ...payloadOf(current) }))
+      await inOrder(chatId, () => call('partners/queue/edit', { chatId, inputId, ...payloadOf(current) }))
     } catch (error) {
-      updateEdit(partnerId, inputId, latest => ({ ...latest, edit: { ...latest.edit, phase: 'editing' } }))
-      if (LEFT_QUEUE.has(error.code)) leaveQueue(partnerId, inputId, error.code)
-      else patch(partnerId, { notice: error.message || String(error) })
+      updateEdit(chatId, inputId, latest => ({ ...latest, edit: { ...latest.edit, phase: 'editing' } }))
+      if (LEFT_QUEUE.has(error.code)) leaveQueue(chatId, inputId, error.code)
+      else patch(chatId, { notice: error.message || String(error) })
       return false
     }
-    if (draft(partnerId).edit?.inputId === inputId) endEdit(partnerId)
-    if (get(partnerId).notice) patch(partnerId, { notice: '' })
+    if (draft(chatId).edit?.inputId === inputId) endEdit(chatId)
+    if (get(chatId).notice) patch(chatId, { notice: '' })
     return true
   }
 
-  async function sendDetached(partnerId, current) {
+  async function sendDetached(chatId, current) {
     const { inputId } = current.edit
-    setDraft(partnerId, { ...current, edit: { ...current.edit, phase: 'sending' } })
-    const sent = await send(partnerId, payloadOf(current))
+    setDraft(chatId, { ...current, edit: { ...current.edit, phase: 'sending' } })
+    const sent = await send(chatId, payloadOf(current))
     if (sent) {
-      if (draft(partnerId).edit?.inputId === inputId) endEdit(partnerId)
-    } else updateEdit(partnerId, inputId, latest => ({ ...latest, edit: { ...latest.edit, phase: 'detached' } }))
+      if (draft(chatId).edit?.inputId === inputId) endEdit(chatId)
+    } else updateEdit(chatId, inputId, latest => ({ ...latest, edit: { ...latest.edit, phase: 'detached' } }))
     return Boolean(sent)
   }
 
-  async function submit(partnerId) {
-    const current = draft(partnerId)
+  async function submit(chatId) {
+    const current = draft(chatId)
     if (!hasContent(current)) return false
     switch (current.edit?.phase) {
-      case 'editing': return saveEdit(partnerId, current)
-      case 'detached': return sendDetached(partnerId, current)
+      case 'editing': return saveEdit(chatId, current)
+      case 'detached': return sendDetached(chatId, current)
       case undefined: break
       default: return false
     }
     // A new message: the composer empties at once so the next one can be
     // typed; a failed send gives the draft back unless something was started meanwhile.
-    setDraft(partnerId, { ...EMPTY_DRAFT, focus: Date.now() })
-    const sent = await send(partnerId, payloadOf(current))
-    if (!sent) updateDraft(partnerId, latest => (hasContent(latest) || latest.quote || latest.edit ? latest : { ...current, focus: Date.now() }))
+    setDraft(chatId, { ...EMPTY_DRAFT, focus: Date.now() })
+    const sent = await send(chatId, payloadOf(current))
+    if (!sent) updateDraft(chatId, latest => (hasContent(latest) || latest.quote || latest.edit ? latest : { ...current, focus: Date.now() }))
     return Boolean(sent)
   }
 
   // Cancelling an edit leaves the input as it was; discarding a detached draft drops the changes the user chose to drop.
-  function cancelEdit(partnerId) {
-    const { edit } = draft(partnerId)
+  function cancelEdit(chatId) {
+    const { edit } = draft(chatId)
     if (!edit || !['editing', 'detached'].includes(edit.phase)) return
-    if (edit.phase === 'editing') inOrder(partnerId, () => call('partners/queue/release', { partnerId, inputId: edit.inputId })).catch(() => {})
-    endEdit(partnerId)
+    if (edit.phase === 'editing') inOrder(chatId, () => call('partners/queue/release', { chatId, inputId: edit.inputId })).catch(() => {})
+    endEdit(chatId)
   }
 
   // Deleting the input being edited ends its edit; the Host drops the hold with the input.
-  function removeQueued(partnerId, inputId) {
-    const { edit } = draft(partnerId)
-    if (edit?.inputId === inputId && edit.phase === 'editing') endEdit(partnerId)
-    return act(partnerId, 'partners/queue/remove', { inputId })
+  function removeQueued(chatId, inputId) {
+    const { edit } = draft(chatId)
+    if (edit?.inputId === inputId && edit.phase === 'editing') endEdit(chatId)
+    return act(chatId, 'partners/queue/remove', { inputId })
   }
 
   // A closing page cannot finish its edits; the inputs go on instead of waiting out their holds.
   function releaseHolds() {
-    for (const [partnerId, value] of drafts) {
-      if (value.edit?.phase === 'editing') call('partners/queue/release', { partnerId, inputId: value.edit.inputId }).catch(() => {})
-      stopRenewal(partnerId)
+    for (const [chatId, value] of drafts) {
+      if (value.edit?.phase === 'editing') call('partners/queue/release', { chatId, inputId: value.edit.inputId }).catch(() => {})
+      stopRenewal(chatId)
     }
   }
   page.defaultView?.addEventListener('pagehide', releaseHolds)
 
-  async function load(partnerId, signal) {
-    const snapshot = await call('partners/chat', { partnerId }, signal)
-    askedSuggestions.delete(partnerId)
-    set(partnerId, {
-      ...EMPTY_CHAT, phase: 'ready', notice: get(partnerId).notice, partner: snapshot.partner, messages: snapshot.messages, hasMore: snapshot.hasMore,
-      queue: snapshot.queue, interactions: snapshot.interactions, running: snapshot.partner.running, streaming: snapshot.streaming,
+  async function load(chatId, signal) {
+    const snapshot = await call('partners/chat', { chatId }, signal)
+    askedSuggestions.delete(chatId)
+    set(chatId, {
+      ...EMPTY_CHAT, phase: 'ready', notice: get(chatId).notice, partner: snapshot.partner ?? null, task: snapshot.task ?? null, messages: snapshot.messages, hasMore: snapshot.hasMore,
+      queue: snapshot.queue, interactions: snapshot.interactions, running: (snapshot.partner ?? snapshot.task).running, streaming: snapshot.streaming,
     })
     return snapshot.cursor
   }
 
-  async function follow(partnerId, signal) {
+  async function follow(chatId, signal) {
     let cursor = null
     while (!signal.aborted) {
       try {
-        cursor ??= await load(partnerId, signal)
-        const result = await call('partners/events', { partnerId, cursor }, signal)
+        cursor ??= await load(chatId, signal)
+        const result = await call('partners/events', { chatId, cursor }, signal)
         if (signal.aborted) return
         if (result.reset) { cursor = null; continue }
         if (result.events.length) {
-          let chat = get(partnerId)
+          let chat = get(chatId)
           for (const { event } of result.events) chat = reduce(chat, event)
-          set(partnerId, chat)
-          onActivity(partnerId)
+          set(chatId, chat)
+          onActivity(chatId)
         }
         cursor = result.cursor
       } catch (error) {
         if (signal.aborted) return
         cursor = null
-        if (get(partnerId).phase !== 'ready') patch(partnerId, { phase: 'error', error: error.message || String(error) })
+        if (get(chatId).phase !== 'ready') patch(chatId, { phase: 'error', error: error.message || String(error) })
         await sleep(RETRY_MS, signal)
       }
     }
   }
 
   // One follower per partner while any view watches it and the page is visible.
-  function watch(partnerId) {
-    let watcher = watchers.get(partnerId)
+  function watch(chatId) {
+    let watcher = watchers.get(chatId)
     if (!watcher) {
       watcher = { count: 0, controller: null }
       const start = () => {
         if (watcher.controller || page.visibilityState === 'hidden') return
         watcher.controller = new AbortController()
-        follow(partnerId, watcher.controller.signal)
+        follow(chatId, watcher.controller.signal)
       }
       const stop = () => { watcher.controller?.abort(); watcher.controller = null }
       watcher.visibility = () => (page.visibilityState === 'hidden' ? stop() : start())
       watcher.start = start
       watcher.stop = stop
       page.addEventListener('visibilitychange', watcher.visibility)
-      watchers.set(partnerId, watcher)
+      watchers.set(chatId, watcher)
     }
     watcher.count += 1
     watcher.start()
@@ -333,7 +333,7 @@ export function createChatStore({ call, onActivity = () => {}, document: page = 
       if (watcher.count > 0) return
       watcher.stop()
       page.removeEventListener('visibilitychange', watcher.visibility)
-      watchers.delete(partnerId)
+      watchers.delete(chatId)
     }
   }
 
@@ -341,50 +341,52 @@ export function createChatStore({ call, onActivity = () => {}, document: page = 
   // the order they were written. Each carries the browser's time zone: the
   // partner's clock reads in it, so "today" is the user's day.
   const sending = new Map()
-  function send(partnerId, payload) {
-    const previous = sending.get(partnerId) ?? Promise.resolve()
+  function send(chatId, payload) {
+    const previous = sending.get(chatId) ?? Promise.resolve()
     const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
-    const next = previous.then(() => act(partnerId, 'partners/send', { clientId: crypto.randomUUID(), ...payload, ...(timeZone ? { timeZone } : {}) }))
-    sending.set(partnerId, next)
+    const next = previous.then(() => act(chatId, 'partners/send', { clientId: crypto.randomUUID(), ...payload, ...(timeZone ? { timeZone } : {}) }))
+    sending.set(chatId, next)
     return next
   }
 
   const newestSeq = chat => chat.messages.at(-1)?.seq ?? null
 
-  function suggestion(partnerId) {
-    const chat = get(partnerId)
+  function suggestion(chatId) {
+    const chat = get(chatId)
     const shown = chat.suggestion
     return shown && !chat.running && chat.interactions.length === 0 && shown.revision === newestSeq(chat) ? shown.text : null
   }
 
   // Asks once per turn; no answer, or an answer for another turn, is simply no suggestion.
-  function requestSuggestion(partnerId) {
-    const chat = get(partnerId)
+  function requestSuggestion(chatId) {
+    const chat = get(chatId)
     const revision = newestSeq(chat)
-    if (chat.phase !== 'ready' || chat.running || revision === null || askedSuggestions.get(partnerId) === revision) return
-    askedSuggestions.set(partnerId, revision)
-    call('partners/suggestion', { partnerId }).then(value => {
-      if (value?.text && value.revision === revision && newestSeq(get(partnerId)) === revision) patch(partnerId, { suggestion: { revision, text: value.text } })
+    if (chat.phase !== 'ready' || chat.running || revision === null || askedSuggestions.get(chatId) === revision) return
+    askedSuggestions.set(chatId, revision)
+    call('partners/suggestion', { chatId }).then(value => {
+      if (value?.text && value.revision === revision && newestSeq(get(chatId)) === revision) patch(chatId, { suggestion: { revision, text: value.text } })
     }, () => {})
   }
 
   // Taking the suggestion uses it up: it becomes the draft, and does not come back once that is cleared.
-  function takeSuggestion(partnerId) {
-    const text = suggestion(partnerId)
+  function takeSuggestion(chatId) {
+    const text = suggestion(chatId)
     if (text === null) return false
-    patch(partnerId, { suggestion: null })
-    updateDraft(partnerId, current => ({ ...current, text }))
+    patch(chatId, { suggestion: null })
+    updateDraft(chatId, current => ({ ...current, text }))
     return true
   }
 
-  // An action's failure is shown in the chat it came from; the caller learns whether it went through.
-  async function act(partnerId, endpoint, payload) {
+  // An action's failure is shown in the chat it came from; the caller learns
+  // whether it went through. `subject` is how the endpoint names the chat: by
+  // `chatId`, or by `partnerId` for a partner's own settings.
+  async function act(chatId, endpoint, payload, subject = { chatId }) {
     try {
-      const value = await call(endpoint, { partnerId, ...payload })
-      if (get(partnerId).notice) patch(partnerId, { notice: '' })
+      const value = await call(endpoint, { ...subject, ...payload })
+      if (get(chatId).notice) patch(chatId, { notice: '' })
       return value
     } catch (error) {
-      patch(partnerId, { notice: error.message || String(error) })
+      patch(chatId, { notice: error.message || String(error) })
       return null
     }
   }
@@ -406,38 +408,40 @@ export function createChatStore({ call, onActivity = () => {}, document: page = 
     cancelEdit,
     removeQueued,
     act,
-    interrupt: partnerId => act(partnerId, 'partners/interrupt', {}),
+    interrupt: chatId => act(chatId, 'partners/interrupt', {}),
     // A command clears the draft at once, like a send; its failure is the chat's notice.
-    runCommand(partnerId, name) {
-      setDraft(partnerId, { ...EMPTY_DRAFT, focus: Date.now() })
-      return act(partnerId, `partners/${name}`, {})
+    runCommand(chatId, name) {
+      setDraft(chatId, { ...EMPTY_DRAFT, focus: Date.now() })
+      return act(chatId, `partners/${name}`, {})
     },
-    resumeQueue: partnerId => act(partnerId, 'partners/queue/resume', {}),
-    respond: (partnerId, interactionId, answer) => act(partnerId, 'partners/respond', { interactionId, answer }),
-    notify: (partnerId, notice) => patch(partnerId, { notice }),
-    dismissNotice: partnerId => patch(partnerId, { notice: '' }),
+    resumeQueue: chatId => act(chatId, 'partners/queue/resume', {}),
+    // A paused partner's chat offers to resume the partner itself.
+    resumePartner: chatId => act(chatId, 'partners/pause', { paused: false }, { partnerId: chatId }),
+    respond: (chatId, interactionId, answer) => act(chatId, 'partners/respond', { interactionId, answer }),
+    notify: (chatId, notice) => patch(chatId, { notice }),
+    dismissNotice: chatId => patch(chatId, { notice: '' }),
     // One page before the oldest row shown; callers asking while it loads share the request.
-    loadOlder(partnerId) {
-      const chat = get(partnerId)
-      if (older.has(partnerId)) return older.get(partnerId)
+    loadOlder(chatId) {
+      const chat = get(chatId)
+      if (older.has(chatId)) return older.get(chatId)
       if (!chat.hasMore || chat.messages.length === 0) return Promise.resolve()
-      patch(partnerId, { loadingOlder: true })
-      const pending = call('partners/chat', { partnerId, beforeSeq: chat.messages[0].seq }).then(page => {
-        const current = get(partnerId)
+      patch(chatId, { loadingOlder: true })
+      const pending = call('partners/chat', { chatId, beforeSeq: chat.messages[0].seq }).then(page => {
+        const current = get(chatId)
         const known = new Set(current.messages.map(row => row.id))
-        patch(partnerId, { loadingOlder: false, hasMore: page.hasMore, messages: [...page.messages.filter(row => !known.has(row.id)), ...current.messages] })
+        patch(chatId, { loadingOlder: false, hasMore: page.hasMore, messages: [...page.messages.filter(row => !known.has(row.id)), ...current.messages] })
       }, error => {
-        patch(partnerId, { loadingOlder: false, notice: error.message || String(error) })
-      }).finally(() => older.delete(partnerId))
-      older.set(partnerId, pending)
+        patch(chatId, { loadingOlder: false, notice: error.message || String(error) })
+      }).finally(() => older.delete(chatId))
+      older.set(chatId, pending)
       return pending
     },
     // A stored image as a data URL; each image is fetched once per page.
-    image(partnerId, ref) {
-      const key = `${partnerId}:${ref.id}`
+    image(chatId, ref) {
+      const key = `${chatId}:${ref.id}`
       let pending = images.get(key)
       if (!pending) {
-        pending = call('partners/attachment', { partnerId, id: ref.id, mediaType: ref.mediaType }).then(value => `data:${ref.mediaType};base64,${value.data}`)
+        pending = call('partners/attachment', { chatId, id: ref.id, mediaType: ref.mediaType }).then(value => `data:${ref.mediaType};base64,${value.data}`)
         pending.catch(() => images.delete(key))
         images.set(key, pending)
       }

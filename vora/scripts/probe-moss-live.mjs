@@ -14,9 +14,9 @@ const INPUT_RATE = 16000, OUTPUT_RATE = 48000, FRAME_MS = 20
 const FRAME_BYTES = INPUT_RATE * 2 * FRAME_MS / 1000
 const SILENCE = Buffer.alloc(FRAME_BYTES)
 const PERSONA = {
-  name: 'Eva',
-  aliases: ['伊娃', 'EVA'],
-  prompt: '你是 Eva，Boss 的个人助理。说话简短、沉稳。闲聊和简单问题自己回答；凡是需要查询 Boss 的工作台、日程、文件或执行操作的请求，都交给后台任务处理。',
+  name: 'Vora',
+  aliases: ['伊娃', 'Vora'],
+  prompt: '你是 Vora，Boss 的个人助理。说话简短、沉稳。闲聊和简单问题自己回答；凡是需要查询 Boss 的工作台、日程、文件或执行操作的请求，都交给后台任务处理。',
 }
 
 const args = process.argv.slice(2)

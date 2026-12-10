@@ -106,6 +106,7 @@ try {
   assert.equal(alive(spawned()[0]), false)
   mode = 'ready'
   assert.deepEqual(await host.readAccount({ timeoutMs: 5000 }), { account: { type: 'chatgpt', email: 'stub@example.invalid', planType: 'plus' }, requiresOpenaiAuth: true })
+  assert.deepEqual((await host.readRateLimits({ timeoutMs: 5000 })).rateLimits.primary, { usedPercent: 12, windowDurationMins: 300, resetsAt: 1900000000 }, 'account/rateLimits/read: the plan\'s usage windows')
   assert.equal(spawned().length, 2, 'a new process after the exit')
   // An error response rejects with its code; the connection stays usable.
   await assert.rejects(host.request('thread/fork', {}, { timeoutMs: 5000 }), error => error.code === -32601 && /thread\/fork error -32601/.test(error.message))
@@ -163,7 +164,17 @@ try {
   await assert.rejects(listCodexModels(async () => ({ data: [], nextCursor: 'again' })), /cursor/)
   await assert.rejects(listCodexModels(async () => ({ nextCursor: null })), /Invalid Codex model list/)
 
-  console.log('partner codex client passed: lookup order PATH then app locations with missing as a state, initialize with a stable client identity, account/read sign-in state, paged model/list, timeouts, unexpected exit and restart, server requests, graceful and forced close without leftover processes')
+  // The Settings · Models row names each usage window by its length and says when it comes back.
+  const { windowLabel, resetText } = await import('../packages/dsh-assistant/dsh/ui/codex-source.js')
+  assert.deepEqual([300, 10080, 43200, 1440, 7, null].map(windowLabel), ['5 小时额度', '本周额度', '30 天额度', '今日额度', '用量额度', '用量额度'])
+  const now = Date.UTC(2026, 11, 9, 4)
+  assert.equal(resetText(null, now), null)
+  assert.equal(resetText(now / 1000 - 1, now), '即将重置')
+  assert.equal(resetText(now / 1000 + 3 * 3600 - 60, now), '3 小时后重置')
+  assert.match(resetText(now / 1000 + 3 * 86400, now), /^星期.重置$/)
+  assert.match(resetText(now / 1000 + 20 * 86400, now), /^\d+月\d+日重置$/)
+
+  console.log('partner codex client passed: lookup order PATH then app locations with missing as a state, initialize with a stable client identity, account/read sign-in state, account/rateLimits/read usage windows named by length, paged model/list, timeouts, unexpected exit and restart, server requests, graceful and forced close without leftover processes')
 } finally {
   process.chdir(import.meta.dirname)
   rmSync(root, { recursive: true, force: true })

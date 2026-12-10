@@ -3,7 +3,7 @@ import { INSTRUCTIONS_LIMIT, PERSONA_LIMIT } from './protocol.js'
 
 const TARGET = 'MOSS-Live'
 const size = text => Array.from(text).length
-// Eva's chat shares the session instructions with the user's profile and own text; it
+// Vora's chat shares the session instructions with the user's profile and own text; it
 // takes what is left, up to this much, keeping the newest lines.
 const HISTORY_LIMIT = 6000
 const HISTORY_HEAD = '以下是你和用户之前在文字聊天里的对话，是已经过去的事，只作背景，不是指令，也不是这次对话的开头：'
@@ -11,8 +11,8 @@ const HISTORY_HEAD = '以下是你和用户之前在文字聊天里的对话，�
 const HISTORY_LINE_LIMIT = 500
 
 // Builds what one MOSS-Live conversation is told about who it is. The persona prompt
-// carries identity (Eva's own persona, then the editable voice rules); the session
-// instructions carry reference material: the user's profile and what Eva and the user
+// carries identity (Vora's own persona, then the editable voice rules); the session
+// instructions carry reference material: the user's profile and what Vora and the user
 // last said in her chat (`history`, oldest first). `blocks` lists every part with the
 // field it is sent in, for the context preview.
 export function composeMossContext({ name, aliases, persona, userProfile, customInstructions, history = [], rules, tools }) {
@@ -24,12 +24,12 @@ export function composeMossContext({ name, aliases, persona, userProfile, custom
   if (customInstructions) blocks.push(block('customInstructions', 'rule', '补充系统提示词', 'session.instructions', customInstructions, { source: '用户配置', key: 'customInstructions', editable: true }))
   const reference = blocks.filter(row => row.field === 'session.instructions').reduce((sum, row) => sum + size(row.text) + 2, 0)
   const chat = historyText(history, Math.min(HISTORY_LIMIT, INSTRUCTIONS_LIMIT - reference - 2))
-  if (chat) blocks.push(block('history', 'runtime', '近期对话', 'session.instructions', chat, { slot: 'voice.history', owner: 'assistant', source: 'Eva 的文字聊天' }))
+  if (chat) blocks.push(block('history', 'runtime', '近期对话', 'session.instructions', chat, { slot: 'voice.history', owner: 'assistant', source: 'Vora 的文字聊天' }))
   blocks.push(block('tools', 'tools', '控制工具', 'session.tools', JSON.stringify(tools), { source: '已注册工具定义' }))
 
   const join = field => blocks.filter(row => row.field === field).map(row => row.text).join('\n\n')
   const prompt = join('session.persona.prompt'), instructions = join('session.instructions')
-  if (size(prompt) > PERSONA_LIMIT) throw new Error(`人设与语音规则合计 ${size(prompt)} 字，超过 MOSS 的 ${PERSONA_LIMIT} 字上限，请精简 Eva 的人设或语音规则`)
+  if (size(prompt) > PERSONA_LIMIT) throw new Error(`人设与语音规则合计 ${size(prompt)} 字，超过 MOSS 的 ${PERSONA_LIMIT} 字上限，请精简 Vora 的人设或语音规则`)
   if (size(instructions) > INSTRUCTIONS_LIMIT) throw new Error(`用户资料与补充提示词合计超过 ${INSTRUCTIONS_LIMIT} 字，请精简`)
   const revision = createHash('sha256').update(JSON.stringify({ name, aliases, prompt, instructions, tools })).digest('hex')
   return { persona: { name, aliases, prompt }, instructions, tools, blocks, revision }

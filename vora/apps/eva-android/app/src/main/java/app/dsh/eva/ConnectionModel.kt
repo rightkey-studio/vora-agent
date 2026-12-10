@@ -48,7 +48,7 @@ class ConnectionModel(app: Application) : AndroidViewModel(app) {
                 lateinit var attached: JsonObject
                 media.negotiate { offer -> command("companion/connect", obj("sdp" to offer)).also { attached = it }.text("sdp") }
                 generation = attached.getValue("binding").jsonObject.text("generation")
-                companionMutable.value = CompanionState(message = "正在同步 Eva 角色…")
+                companionMutable.value = CompanionState(message = "正在同步 Vora 角色…")
                 val character = CharacterFiles(getApplication()).download(media, attached.getValue("character").jsonObject)
                 companionMutable.value = CompanionState(connected = true, character = character, message = "可以开始对话")
                 while (isActive) {
@@ -66,7 +66,7 @@ class ConnectionModel(app: Application) : AndroidViewModel(app) {
                 currentCoroutineContext().ensureActive()
                 if (BuildConfig.DEBUG) android.util.Log.w("EvaVoice", "${e.javaClass.simpleName}: ${e.message?.take(180)}")
                 peer?.close(); peer = null; CharacterFiles(getApplication()).clear()
-                companionMutable.value = CompanionState(message = e.message ?: "Eva 连接失败")
+                companionMutable.value = CompanionState(message = e.message ?: "Vora 连接失败")
                 socket?.cancel()
             }
         }
@@ -75,7 +75,7 @@ class ConnectionModel(app: Application) : AndroidViewModel(app) {
         if (voiceJob?.isActive == true || companionMutable.value.voice["phase"]?.jsonPrimitive?.content == "active") return
         voiceJob = viewModelScope.launch {
         try {
-            val media = peer ?: error("请等待 Eva 连接")
+            val media = peer ?: error("请等待 Vora 连接")
             companionMutable.value = companionMutable.value.copy(voice = obj("phase" to "preparing"), message = "正在接通语音…")
             lateinit var reply: JsonObject
             media.negotiate(startMicrophone = true) { offer -> command("voice/start", obj("sdp" to offer)).also { reply = it }.text("sdp") }

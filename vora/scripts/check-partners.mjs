@@ -122,13 +122,14 @@ try {
   // Tables and columns from §4.1 (no group tables in this period).
   const db = new DatabaseSync(join(root, DATABASE_FILE))
   const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all().map(row => row.name)
-  assert.deepEqual(tables, ['messages', 'partner_profile_versions', 'partner_profiles', 'partner_session_links', 'sessions'])
+  assert.deepEqual(tables, ['messages', 'partner_profile_versions', 'partner_profiles', 'partner_session_links', 'sessions', 'tasks'])
   const required = {
     partner_profiles: ['id', 'display_name', 'description', 'avatar', 'status', 'hidden_at', 'pinned_at', 'attention_reason', 'current_version', 'canonical_session_id'],
     partner_profile_versions: ['partner_id', 'version', 'identity_source', 'capabilities_json'],
     partner_session_links: ['partner_id', 'session_id', 'profile_version', 'role', 'route_key', 'archived_at'],
     sessions: ['title', 'working_dir', 'engine', 'engine_session_id', 'route_json', 'pending_switch_json'],
     messages: ['session_id', 'role', 'content_json', 'tool_use_id', 'source', 'engine', 'model', 'created_at'],
+    tasks: ['session_id', 'kind', 'created_at'],
   }
   for (const [table, columns] of Object.entries(required)) {
     const present = db.prepare(`PRAGMA table_info(${table})`).all().map(column => column.name)
@@ -138,7 +139,7 @@ try {
   for (const status of ['active', 'paused', 'error', 'archived', 'deleting']) assert.match(statusCheck, new RegExp(`'${status}'`))
 
   // Name-only creation: generated ID, full home layout, generic identity, empty USER.md.
-  const eva = registry.create({ name: 'Eva', kind: 'default' })
+  const eva = registry.create({ name: 'Vora', kind: 'default' })
   const solo = registry.create({ name: 'hx-test-solo' })
   for (const partner of [eva, solo]) {
     assert.match(partner.id, UUID)
@@ -172,15 +173,15 @@ try {
   rmSync(join(root, 'partners', taken), { recursive: true })
 
   // Duplicate names after trimming, NFKC and case folding.
-  for (const name of [' Eva ', 'eva', 'Ｅｖａ', 'EVA', 'Eva​', '　Eva']) rejects(() => registry.create({ name }), 'duplicate-name')
-  rejects(() => registry.update(solo.id, { name: 'ｅｖａ' }), 'duplicate-name')
+  for (const name of [' Vora ', 'vora', 'Ｖｏｒａ', 'VORA', 'Vora​', '　Vora']) rejects(() => registry.create({ name }), 'duplicate-name')
+  rejects(() => registry.update(solo.id, { name: 'ｖｏｒａ' }), 'duplicate-name')
   for (const name of ['', '   ', '​', 'a\u0007b', 'x'.repeat(41)]) rejects(() => registry.create({ name }), 'invalid-name')
   assert.equal(partnerNameKey(' Ｅｖａ '), 'eva')
-  assert.throws(() => db.prepare("INSERT INTO partner_profiles (id, display_name, name_key, created_at, updated_at) VALUES (?, 'Eva2', 'eva', 1, 1)").run(randomUUID()), /UNIQUE constraint failed: partner_profiles.name_key/, 'the database itself rejects a duplicate name key')
+  assert.throws(() => db.prepare("INSERT INTO partner_profiles (id, display_name, name_key, created_at, updated_at) VALUES (?, 'Vora2', 'vora', 1, 1)").run(randomUUID()), /UNIQUE constraint failed: partner_profiles.name_key/, 'the database itself rejects a duplicate name key')
   const homesBefore = readdirSync(join(root, 'partners')).sort()
   const assertNameFree = registry.assertNameFree
   registry.assertNameFree = () => {}
-  rejects(() => registry.create({ name: 'EVA' }), 'duplicate-name')
+  rejects(() => registry.create({ name: 'VORA' }), 'duplicate-name')
   registry.assertNameFree = assertNameFree
   assert.deepEqual(readdirSync(join(root, 'partners')).sort(), homesBefore, 'a creation lost to a concurrent writer leaves no home behind')
   assert.equal(registry.list({ includeHidden: true }).length, 3)
@@ -412,10 +413,113 @@ try {
   const newerRoot = join(workRoot, 'newer')
   new PartnerRegistry(newerRoot).close()
   const newer = new DatabaseSync(join(newerRoot, DATABASE_FILE))
-  newer.exec('PRAGMA user_version = 2'); newer.close()
+  newer.exec('PRAGMA user_version = 4'); newer.close()
   const newerBytes = readFileSync(join(newerRoot, DATABASE_FILE))
-  assert.throws(() => new PartnerRegistry(newerRoot), /版本 2 高于当前支持版本 1/)
+  assert.throws(() => new PartnerRegistry(newerRoot), /版本 4 高于当前支持版本 3/)
   assert.deepEqual(readFileSync(join(newerRoot, DATABASE_FILE)), newerBytes)
+
+  // A version 1 file (before Codex sessions) gains the tasks on open and keeps its partners and timeline.
+  const olderRoot = join(workRoot, 'older')
+  const seeded = new PartnerRegistry(olderRoot)
+  const kept = seeded.create({ name: 'hx-test-kept' })
+  seeded.appendMessage(kept.canonicalSessionId, { role: 'user', content: { text: '还在' }, source: 'user' })
+  seeded.close()
+  const older = new DatabaseSync(join(olderRoot, DATABASE_FILE))
+  older.exec('DROP TABLE tasks; PRAGMA user_version = 1'); older.close()
+  const migrated = new PartnerRegistry(olderRoot)
+  const migratedDb = new DatabaseSync(join(olderRoot, DATABASE_FILE))
+  assert.equal(migratedDb.prepare('PRAGMA user_version').get().user_version, 3)
+  assert.ok(migratedDb.prepare("SELECT name FROM sqlite_master WHERE name = 'tasks'").get())
+  assert.equal(migratedDb.prepare("SELECT name FROM sqlite_master WHERE name = 'direct_sessions'").get(), undefined)
+  migratedDb.close()
+  assert.equal(migrated.get(kept.id).name, 'hx-test-kept')
+  assert.equal(migrated.messages(kept.canonicalSessionId).at(-1).content.text, '还在')
+  migrated.createTask({ kind: 'project', workingDir: olderRoot, route: { engine: 'codex' } })
+  migrated.close()
+
+  // A version 2 file: its Codex sessions become project tasks with their files, and a partner whose configured
+  // model is on another engine than its session runs on gets that switch waiting for its next message
+  // (partners-plan §5.3); a partner already on its configured engine gets none.
+  const v2Root = join(workRoot, 'version-2')
+  const v2 = new PartnerRegistry(v2Root, { now: () => (tick += 1) })
+  const codexSession = v2.createTask({ kind: 'project', workingDir: '/tmp/project-v2', title: 'hx-旧 Codex 会话', route: { engine: 'codex' } })
+  v2.appendMessage(codexSession.id, { role: 'user', content: { text: '旧消息' }, source: 'user' })
+  v2.taskAttachments(codexSession.id)
+  writeFileSync(join(v2.taskRoot(codexSession.id), 'hx-file'), 'kept')
+  const moved = v2.create({ name: 'hx-test-moved', capabilities: { models: [{ engine: 'codex', model: 'gpt-hx' }] } })
+  v2.setEngineHandle(moved.canonicalSessionId, { engine: 'dsh', engineSessionId: 'native-moved', route: { engine: 'dsh', model: 'deepseek-hx' } })
+  const stayed = v2.create({ name: 'hx-test-stayed', capabilities: { models: [{ engine: 'dsh', model: 'deepseek-hx' }] } })
+  v2.setEngineHandle(stayed.canonicalSessionId, { engine: 'dsh', engineSessionId: 'native-stayed', route: { engine: 'dsh', model: 'deepseek-hx' } })
+  v2.close()
+  renameSync(join(v2Root, 'tasks'), join(v2Root, 'direct'))
+  const v2Db = new DatabaseSync(join(v2Root, DATABASE_FILE))
+  v2Db.exec(`CREATE TABLE direct_sessions (session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE, created_at INTEGER NOT NULL);
+    INSERT INTO direct_sessions SELECT session_id, created_at FROM tasks; DROP TABLE tasks; PRAGMA user_version = 2`)
+  v2Db.close()
+  const upgraded = new PartnerRegistry(v2Root, { now: () => (tick += 1) })
+  assert.deepEqual(upgraded.tasks().map(task => [task.id, task.taskKind, task.title, task.workingDir]), [[codexSession.id, 'project', 'hx-旧 Codex 会话', '/tmp/project-v2']])
+  assert.equal(readFileSync(join(upgraded.taskRoot(codexSession.id), 'hx-file'), 'utf8'), 'kept', 'a Codex session keeps its files')
+  assert.ok(!existsSync(join(v2Root, 'direct')))
+  assert.deepEqual(upgraded.session(moved.canonicalSessionId).pendingSwitch, { engine: 'codex', model: 'gpt-hx' })
+  assert.equal(upgraded.session(stayed.canonicalSessionId).pendingSwitch, null)
+  assert.equal(upgraded.session(codexSession.id).pendingSwitch, null)
+  // The switch itself clears what waited.
+  upgraded.replaceEngineHandle(moved.canonicalSessionId, { engine: 'codex', engineSessionId: 'thread-moved', route: { engine: 'codex', model: 'gpt-hx' } })
+  assert.equal(upgraded.session(moved.canonicalSessionId).pendingSwitch, null)
+  upgraded.close()
+
+  // Tasks: sessions with no partner, in a project folder or a dialogue directory of the plugin's own, their files
+  // beside the partners and gone with them.
+  const taskRegistry = new PartnerRegistry(join(workRoot, 'tasks'), { now: () => Date.UTC(2026, 11, 10, 23, 30) + (tick += 1) })
+  rejects(() => taskRegistry.createTask({ kind: 'project', workingDir: 'relative/path', route: { engine: 'codex' } }), 'invalid-session')
+  rejects(() => taskRegistry.createTask({ kind: 'dialogue', workingDir: '/tmp/project-a', route: { engine: 'dsh' } }), 'invalid-session')
+  rejects(() => taskRegistry.createTask({ kind: 'chat', route: { engine: 'dsh' } }), 'invalid-session')
+  const projectA = taskRegistry.createTask({ kind: 'project', workingDir: '/tmp/project-a', title: '  修   登录页  ', route: { engine: 'codex' } })
+  const projectB = taskRegistry.createTask({ kind: 'project', workingDir: '/tmp/project-b', route: { engine: 'dsh' } })
+  const dialogue = taskRegistry.createTask({ kind: 'dialogue', route: { engine: 'dsh' } })
+  assert.equal(projectA.title, '修 登录页')
+  assert.equal(projectA.partnerId, null)
+  assert.equal(projectA.taskKind, 'project')
+  assert.equal(projectA.workingDir, '/tmp/project-a')
+  assert.deepEqual(projectA.route, { engine: 'codex' })
+  assert.equal(dialogue.taskKind, 'dialogue')
+  assert.equal(dialogue.workingDir, null)
+  assert.ok(taskRegistry.isTask(projectA.id))
+  assert.equal(taskRegistry.list().length, 0, 'a task is no partner')
+  // Before its first message a task is the new conversation's draft of its folder: not listed, found again.
+  assert.deepEqual(taskRegistry.tasks(), [], 'drafts are not listed')
+  assert.equal(taskRegistry.taskDraft({ kind: 'project', workingDir: '/tmp/project-a' }).id, projectA.id)
+  assert.equal(taskRegistry.taskDraft({ kind: 'project', workingDir: '/tmp/project-c' }), null)
+  assert.equal(taskRegistry.taskDraft({ kind: 'dialogue' }).id, dialogue.id)
+  taskRegistry.appendMessage(projectA.id, { role: 'user', content: { text: '先看看' }, source: 'user' })
+  assert.equal(taskRegistry.taskDraft({ kind: 'project', workingDir: '/tmp/project-a' }), null, 'a task written to is no draft')
+  taskRegistry.appendMessage(projectB.id, { role: 'user', content: { text: '也看看' }, source: 'user' })
+  taskRegistry.appendMessage(dialogue.id, { role: 'user', content: { text: '聊聊' }, source: 'user' })
+  taskRegistry.appendMessage(projectA.id, { role: 'user', content: { text: '再看看' }, source: 'user' })
+  assert.deepEqual(taskRegistry.tasks().map(task => task.id), [projectA.id, dialogue.id, projectB.id], 'newest activity first')
+  assert.equal(taskRegistry.renameTask(projectB.id, 'x'.repeat(120)).title.length, 80)
+  // A project task works in its project; a dialogue in a private directory of its own, under its UTC creation day.
+  assert.equal(taskRegistry.taskWorkingDir(projectA.id), '/tmp/project-a')
+  const dialogueDir = taskRegistry.taskWorkingDir(dialogue.id)
+  assert.equal(dialogueDir, join(workRoot, 'tasks', 'dialogues', '2026-12-10', dialogue.id))
+  assert.equal(statSync(dialogueDir).mode & 0o777, 0o700)
+  const files = taskRegistry.taskAttachments(projectA.id)
+  assert.equal(statSync(taskRegistry.taskRoot(projectA.id)).mode & 0o777, 0o700)
+  assert.ok(files)
+  rejects(() => taskRegistry.task(randomUUID()), 'not-found')
+  rejects(() => taskRegistry.taskRoot('../escape'), 'not-found')
+  const ownPartner = taskRegistry.create({ name: 'hx-test-owner' })
+  rejects(() => taskRegistry.task(ownPartner.canonicalSessionId), 'not-found')
+  // Deleting a project task leaves the project; deleting a dialogue takes its directory.
+  taskRegistry.deleteTask(projectA.id)
+  assert.ok(!existsSync(taskRegistry.taskRoot(projectA.id)))
+  assert.equal(taskRegistry.messages(projectA.id).length, 0, 'the timeline goes with the task')
+  rejects(() => taskRegistry.task(projectA.id), 'not-found')
+  writeFileSync(join(dialogueDir, 'hx-note.md'), 'x')
+  taskRegistry.deleteTask(dialogue.id)
+  assert.ok(!existsSync(dialogueDir))
+  assert.deepEqual(taskRegistry.tasks().map(task => task.id), [projectB.id])
+  taskRegistry.close()
 
   // The data and memory modules depend on Node built-ins and js-yaml only, never DSH or Cordis.
   const moduleRoot = new URL('../packages/dsh-assistant/core/partners/', import.meta.url)
@@ -425,5 +529,5 @@ try {
       assert.ok(specifier.startsWith('node:') || specifier.startsWith('./') || specifier === 'js-yaml', `${file} imports ${specifier}`)
     }
   }
-  console.log('partners passed: isolation guards (case, links, `..` after a link, missing roots) and self-built check copy, concurrent first opens with private WAL files, five tables and columns, generated IDs beside old folders, name-only home, NFKC duplicate names, single canonical link, versioned edits with rollback, idempotent timeline, deletion with native sessions kept and resume, default partner protection, memory index, cross-partner path, symlink and hard-link refusal, names freed by pending deletions, message ID collisions, conflicts, single removal that keeps USER.md (no clear-all), foreign, empty and newer database refusal and dependency boundary')
+  console.log('partners passed: isolation guards (case, links, `..` after a link, missing roots) and self-built check copy, concurrent first opens with private WAL files, six tables and columns, generated IDs beside old folders, name-only home, NFKC duplicate names, single canonical link, versioned edits with rollback, idempotent timeline, deletion with native sessions kept and resume, default partner protection, memory index, cross-partner path, symlink and hard-link refusal, names freed by pending deletions, message ID collisions, conflicts, single removal that keeps USER.md (no clear-all), foreign, empty and newer database refusal, the version 1 file migrated in place, Codex sessions (absolute project, no partner, newest first, bounded titles, private files, deletion with timeline and files) and dependency boundary')
 } finally { isolation.remove() }

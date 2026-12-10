@@ -4,7 +4,7 @@ const CAPACITY = 4000
 const HOLD_MS = 20_000
 
 // The conductor's live events for clients that can only ask, never be told:
-// per partner, every event after a cursor, held until one arrives or the hold
+// per chat, every event after a cursor, held until one arrives or the hold
 // ends. A cursor names the process it came from, so one kept across a Host
 // restart, or one older than the events still kept, asks the client for a
 // fresh snapshot instead of silently skipping events. The text and reasoning
@@ -20,12 +20,12 @@ export class PartnerFeed {
     this.closed = false
   }
 
-  channel(partnerId) {
-    let channel = this.channels.get(partnerId)
+  channel(chatId) {
+    let channel = this.channels.get(chatId)
     if (!channel) {
       channel = { events: [], first: 1, last: 0, waiters: new Set(), streaming: { text: '', reasoning: '' } }
-      channel.stop = this.conductor.subscribe(partnerId, event => this.push(channel, event))
-      this.channels.set(partnerId, channel)
+      channel.stop = this.conductor.subscribe(chatId, event => this.push(channel, event))
+      this.channels.set(chatId, channel)
     }
     return channel
   }
@@ -46,15 +46,15 @@ export class PartnerFeed {
   }
 
   // Where a client that has just read the snapshot continues, and what was streamed so far.
-  watch(partnerId) {
-    const channel = this.channel(partnerId)
+  watch(chatId) {
+    const channel = this.channel(chatId)
     return { cursor: { epoch: this.epoch, seq: channel.last }, streaming: { ...channel.streaming } }
   }
 
   // Events after `cursor`, waiting up to the hold for the first one. An empty
   // list means the hold ended; `reset` means the client must reload.
-  async wait(partnerId, cursor, signal) {
-    const channel = this.channel(partnerId)
+  async wait(chatId, cursor, signal) {
+    const channel = this.channel(chatId)
     const after = () => {
       if (cursor?.epoch !== this.epoch || !Number.isSafeInteger(cursor.seq) || cursor.seq > channel.last || cursor.seq < channel.first - 1) return { reset: true }
       const events = channel.events.slice(cursor.seq - channel.first + 1)

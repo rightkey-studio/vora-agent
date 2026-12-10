@@ -10,7 +10,7 @@ export const CSS = `
   --health-hover:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.1));--health-selected:var(--vora-selected,var(--dsw-alias-interactive-bg-active,rgba(127,127,127,.16)));
   --health-danger:var(--dsw-alias-state-danger-primary,#b33b3b);
   width:100%;height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden;
-  box-sizing:border-box;padding:0 24px 20px;color:var(--health-text);
+  box-sizing:border-box;color:var(--health-text);
   font:14px/1.55 var(--dsw-font-family,-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",sans-serif)
 }
 :is(.dshp-health,.dshp-health-dialog,.dshp-health-side-dialog,.dshp-health-select-content,.dshp-health-date-popover),:is(.dshp-health,.dshp-health-dialog,.dshp-health-side-dialog,.dshp-health-select-content,.dshp-health-date-popover) *{box-sizing:border-box}
@@ -19,14 +19,16 @@ export const CSS = `
 .dshp-health :focus-visible,.dshp-health-dialog :focus-visible,.dshp-health-side-dialog :focus-visible,.dshp-health-select-content :focus-visible{outline:2px solid var(--health-accent,#3b76f6);outline-offset:2px}
 /* The day panel only receives focus and never draws a ring: Chromium marks the focused element focus-visible on any key press. */
 .dshp-health-dialog:focus-visible{outline:none}
-.dshp-health-toolbar{--health-toolbar-gutter:20px;display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:56px;margin:0 -24px 16px;padding:8px var(--health-toolbar-gutter);padding-inline-start:max(var(--health-toolbar-gutter),var(--dsh-frame-leading-clearance,0px));border-bottom:1px solid var(--health-border);background:var(--sdsh-bar-surface,var(--health-panel));-webkit-backdrop-filter:var(--sdsh-bar-filter,none);backdrop-filter:var(--sdsh-bar-filter,none)}
-.dshp-health h1{font-size:16px;line-height:24px;font-weight:600;letter-spacing:-.01em;margin:0;white-space:nowrap}
+.dshp-health-toolbar{--health-toolbar-gutter:20px;justify-content:space-between;gap:20px;padding-inline:max(var(--health-toolbar-gutter),var(--dsh-frame-leading-clearance,0px)) var(--health-toolbar-gutter)}
+.dshp-health-month-label{margin:0 4px 0 0;font-size:14px;font-weight:600;line-height:20px;white-space:nowrap}
+.dshp-health-toolbar .dshp-health-month-nav button{height:var(--vora-band-control,28px)}
+.dshp-health-toolbar .dshp-health-month-nav button:not(.dshp-health-today){width:var(--vora-band-control,28px)}
 .dshp-health-month-nav,.dshp-health-day-navigation{display:flex;align-items:center;gap:8px}
 .dshp-health-month-nav button,.dshp-health-day-navigation button,.dshp-health-close{display:inline-flex;align-items:center;justify-content:center;flex:none;width:32px;height:32px;padding:0;border:1px solid var(--health-border);background:var(--health-panel);color:var(--health-text);box-shadow:none;border-radius:var(--sdsh-radius-action,var(--dsw-radius-sm,8px));line-height:1;transition:background-color 150ms,box-shadow 80ms cubic-bezier(.16,1,.3,1)}
 .dshp-health-month-nav button:active:not(:disabled),.dshp-health-day-navigation button:active:not(:disabled),.dshp-health-close:active:not(:disabled){box-shadow:inset 0 0 0 1px var(--health-panel)}
-.dshp-health-month-nav .dshp-health-today{width:auto;padding:0 24px;border-radius:var(--sdsh-radius-action,var(--dsw-radius-sm,8px));font-size:13px;font-weight:500}
+.dshp-health-month-nav .dshp-health-today{width:auto;padding:0 12px;border-radius:var(--sdsh-radius-action,var(--dsw-radius-sm,8px));font-size:13px;font-weight:500}
 .dshp-health-month-nav button:hover,.dshp-health-day-navigation button:hover{background:var(--health-hover)}
-.dshp-health-calendar-surface{flex:1;min-height:0;overflow:auto}
+.dshp-health-calendar-surface{flex:1;min-height:0;overflow:auto;padding:16px 24px 20px}
 .dshp-health-month{height:100%;min-height:460px;display:flex;flex-direction:column;position:relative}
 .dshp-health-calendar,.dshp-health-calendar .rdp-months,.dshp-health-calendar .rdp-month{height:100%;min-height:0}
 .dshp-health-calendar{flex:1}
@@ -162,7 +164,7 @@ export const CSS = `
 .dshp-health-error{color:var(--health-danger);padding:12px}.dshp-health-error button{margin-left:12px}
 @media(max-width:440px){.dshp-health-nutrient-grid{grid-template-columns:1fr}}
 @media(max-width:760px){
- .dshp-health{padding:0 12px 12px}.dshp-health-toolbar{--health-toolbar-gutter:12px;margin:0 -12px 12px;gap:8px}.dshp-health h1{font-size:16px}.dshp-health-month-nav{gap:5px}.dshp-health-month-nav .dshp-health-today{padding:0 12px}
+ .dshp-health-calendar-surface{padding:12px}.dshp-health-toolbar{--health-toolbar-gutter:12px;gap:8px}.dshp-health-month-nav{gap:5px}.dshp-health-month-nav .dshp-health-today{padding:0 12px}
  .dshp-health-day{padding:5px 3px;gap:3px}.dshp-health-calendar .rdp-weekday{padding-right:6px;font-size:11px}.dshp-health-day-number{font-size:12px;min-width:22px;height:22px;line-height:22px}.dshp-health-lunar{font-size:10px}.dshp-health-date-line{flex-wrap:wrap;justify-content:flex-end;gap:1px}.dshp-health-lunar{margin-right:auto}.dshp-health-day-meter{font-size:10px;gap:3px}.dshp-health-month{min-height:420px}
  .dshp-health-dialog{width:calc(100% - 20px);max-height:calc(100% - 20px)}.dshp-health-dialog-header{padding:8px 10px}.dshp-health-dialog-scroll{padding:0 10px 10px}.dshp-health-detail-columns{grid-template-columns:1fr;gap:10px}.dshp-health-detail-panel{padding:16px}.dshp-health-parts{gap:4px}.dshp-health-parts>span{flex:1 0 60px;min-width:60px;padding:6px 4px}.dshp-health-action-row{gap:8px}.dshp-health-set-dots{max-width:80px;gap:4px}.dshp-health-set-dots i{width:10px;height:10px}
 }

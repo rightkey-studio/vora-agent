@@ -12,7 +12,7 @@ const run = promisify(execFile), wait = ms => new Promise(resolve => setTimeout(
 const directory = await mkdtemp(join(tmpdir(), 'dsh-transcription-check-'))
 let audio, sequence = 0, wakes = 0, uplink = 0
 try {
-  const phrases = [['Hi Eva', 'Samantha'], ['嗨，伊娃', 'Tingting'], ['今天天气很好', 'Tingting']]
+  const phrases = [['Hi Vora', 'Samantha'], ['嗨，伊娃', 'Tingting'], ['今天天气很好', 'Tingting']]
   const samples = []
   for (const [text, voice] of phrases) {
     const file = join(directory, `${samples.length}.wav`)
@@ -23,7 +23,7 @@ try {
     const padded = new Float32Array(16000 + wave.samples.length + 16000)
     padded.set(wave.samples, 16000); samples.push(padded)
   }
-  audio = new NativeAudio({ wakeConfig: prepareWakeConfig({ wakeWords: 'Hi Eva' }), onFrame() { uplink++ }, onLevel() {}, onOutput() {}, onError: message => { throw Error(message) }, onWake() { wakes++ } })
+  audio = new NativeAudio({ wakeConfig: prepareWakeConfig({ wakeWords: 'Hi Vora' }), onFrame() { uplink++ }, onLevel() {}, onOutput() {}, onError: message => { throw Error(message) }, onWake() { wakes++ } })
   await audio.startDetector(); audio.standby(true)
   const feed = async values => {
     for (let offset = 0; offset < values.length; offset += 320) {
@@ -46,7 +46,7 @@ try {
   assert.ok(result.transcription.segments.every(segment => segment.status === 'finished' && segment.end > segment.start && segment.peakLevel > 0))
   assert.match(result.transcription.segments.map(segment => segment.text).join(' '), /今天天气/)
   assert.match(result.transcription.segments.map(segment => segment.text).join(' '), /嗨/, 'keep name homophones as raw ASR output; do not rewrite them to the configured keyword')
-  assert.ok(result.detections.some(hit => hit.keyword === 'Hi Eva' && !hit.belowVolume), 'the real wake decision stays separate from ASR')
+  assert.ok(result.detections.some(hit => hit.keyword === 'Hi Vora' && !hit.belowVolume), 'the real wake decision stays separate from ASR')
   assert.equal(wakes, 0); assert.equal(uplink, 0)
   assert.equal(audio.transcriber.closed, true, 'ASR worker releases its model after finishing')
   audio.clearWakeTest('speech'); assert.equal(audio.wakeSnapshot().wakeTest, null)

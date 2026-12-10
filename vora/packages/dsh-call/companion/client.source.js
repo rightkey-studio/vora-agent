@@ -155,8 +155,8 @@ function App() {
   ]
   return h('main', { className: 'companion dsh-call-surface' },
     h('div', { className: 'companion-figure', style: { '--head-top': (headTop < 1 ? headTop * 100 : 0).toFixed(1) + '%' } },
-      enabled && h('canvas', { key: preset.id, ref: canvas, 'aria-label': 'EVA 系统悬浮角色', ...drag }),
-      (!enabled || error) && h('div', { className: 'orb', onDoubleClick: () => post({ type: 'ui' }), ...drag }, 'EVA'),
+      enabled && h('canvas', { key: preset.id, ref: canvas, 'aria-label': 'Vora 系统悬浮角色', ...drag }),
+      (!enabled || error) && h('div', { className: 'orb', onDoubleClick: () => post({ type: 'ui' }), ...drag }, 'Vora'),
       h('div', { className: 'dsh-call-message-layer' },
         h(MessageBubble, { tone: 'error', role: 'alert' }, failure || null),
         h(MessageBubble, { tail: Boolean(transcript) }, failure ? null : transcript || hint || null))),

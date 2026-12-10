@@ -17,7 +17,7 @@ export const CODEX_APP_LOCATIONS = Object.freeze([
 ])
 
 // The identity app-server records for this client; it stays the same across installs.
-export const CODEX_CLIENT_INFO = Object.freeze({ name: 'hieva', title: 'HiEva', version: '1' })
+export const CODEX_CLIENT_INFO = Object.freeze({ name: 'vora', title: 'Vora', version: '1' })
 
 const PROBE_TIMEOUT_MS = 15_000
 

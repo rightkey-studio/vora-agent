@@ -113,7 +113,7 @@ try {
     [key('url')]: jiaUrl, [key('bearer_token_env_var')]: PARTNER_MCP_TOKEN_ENV, [key('enabled')]: true,
     [key('startup_timeout_sec')]: 600, [key('tool_timeout_sec')]: 600, [key('default_tools_approval_mode')]: 'approve',
   })
-  for (const url of [jiaUrl, yiUrl]) assert.match(url, /^http:\/\/127\.0\.0\.1:\d+\/mcp\/hieva_partner\?route=[0-9a-f-]{36}$/)
+  for (const url of [jiaUrl, yiUrl]) assert.match(url, /^http:\/\/127\.0\.0\.1:\d+\/mcp\/vora_partner\?route=[0-9a-f-]{36}$/)
   assert.notEqual(jiaUrl, yiUrl, 'each partner session has a URL of its own')
   // What Codex was given: the token in its environment, never in its arguments or a thread's config.
   const token = seen('mcpServers').find(entry => entry.threadId === threadOf(jia)).servers[PARTNER_MCP_SERVER].token
@@ -206,12 +206,12 @@ try {
   assert.notEqual(resumedUrl, jiaUrl)
   assert.equal(seen('mcpCall').at(-1).result.structuredContent.body, 'hx-用户爱喝冻顶乌龙。')
 
-  // Product tools reach Eva's main task on Codex as well (KB-250). Provided
+  // Product tools reach Vora's main task on Codex as well (KB-250). Provided
   // after her thread was opened, they come with the next turn, which loads the
   // thread again so Codex lists them; a call is told the session and the
   // turn's inputs, the user's own words granting everything; another partner
   // has none of them, and a withdrawn tool is gone the turn after.
-  const eva = registry.create({ name: 'hx-Eva', kind: 'default', soul: 'hx-SOUL：你是 Eva。\n', capabilities: { models: [route] } })
+  const eva = registry.create({ name: 'hx-Vora', kind: 'default', soul: 'hx-SOUL：你是 Vora。\n', capabilities: { models: [route] } })
   conductor.subscribe(eva.id, event => events.push({ partnerId: eva.id, ...event }))
   assert.equal((await turnOf(eva, 'hx-在吗')).outcome, 'completed')
   const productCalls = []
@@ -248,7 +248,7 @@ try {
   await racing.close()
   await assert.rejects(mounting, /closed/)
   assert.deepEqual([racing.server, racing.routes.size], [null, 0])
-  console.log(`partner codex mcp passed: the thread config mounting each partner session's tools at a loopback URL of its own with the token in Codex's environment only, the ${listed.length} tools one for one with the partner's, a memory written by Codex landing in memories/ and shown under its own name, refusals as tool answers, one partner's server unable to read, search, delete or write the other's memories or history, wrong routes, sessions, tokens and origins refused, the same URL on a new Codex process, an ended session's URL serving nothing, product tools reaching only Eva's main task with the turn's inputs and coming and going with a reload of her thread, and nothing listening or running after shutdown`)
+  console.log(`partner codex mcp passed: the thread config mounting each partner session's tools at a loopback URL of its own with the token in Codex's environment only, the ${listed.length} tools one for one with the partner's, a memory written by Codex landing in memories/ and shown under its own name, refusals as tool answers, one partner's server unable to read, search, delete or write the other's memories or history, wrong routes, sessions, tokens and origins refused, the same URL on a new Codex process, an ended session's URL serving nothing, product tools reaching only Vora's main task with the turn's inputs and coming and going with a reload of her thread, and nothing listening or running after shutdown`)
 } finally {
   for (const client of clients) await client.close().catch(() => {})
   await conductor?.close().catch(() => {})

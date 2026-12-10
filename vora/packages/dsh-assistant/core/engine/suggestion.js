@@ -114,39 +114,39 @@ export class PartnerSuggestions {
     this.conductor = conductor
     this.enabled = enabled
     this.delay = delay
-    // partnerId → { revision, pending }
+    // chatId → { revision, pending }
     this.entries = new Map()
   }
 
   // Whether the turn this suggestion answers is still current.
-  current(partnerId, revision) {
-    return this.enabled() && this.conductor.completedRevision(partnerId) === revision
+  current(chatId, revision) {
+    return this.enabled() && this.conductor.completedRevision(chatId) === revision
   }
 
-  async suggest(partnerId) {
+  async suggest(chatId) {
     if (!this.enabled()) return NONE
-    const revision = this.conductor.completedRevision(partnerId)
+    const revision = this.conductor.completedRevision(chatId)
     if (revision === null) {
-      this.entries.delete(partnerId)
+      this.entries.delete(chatId)
       return NONE
     }
-    let entry = this.entries.get(partnerId)
+    let entry = this.entries.get(chatId)
     if (entry?.revision !== revision) {
-      entry = { revision, pending: this.generate(partnerId, revision).catch(() => null) }
-      this.entries.set(partnerId, entry)
+      entry = { revision, pending: this.generate(chatId, revision).catch(() => null) }
+      this.entries.set(chatId, entry)
     }
     const text = await entry.pending
-    return text && this.current(partnerId, revision) ? { revision, text } : NONE
+    return text && this.current(chatId, revision) ? { revision, text } : NONE
   }
 
-  async generate(partnerId, revision) {
-    const { messages, workingDir } = this.conductor.suggestionMaterial(partnerId, RECENT_PAIRS * 2)
+  async generate(chatId, revision) {
+    const { messages, workingDir } = this.conductor.suggestionMaterial(chatId, RECENT_PAIRS * 2)
     const context = suggestionContext(messages)
     if (!context) return null
     const { system, prompt } = suggestionPrompt(context, workingDir)
     const attempt = async () => {
-      if (!this.current(partnerId, revision)) return null
-      return normalizeSuggestion(await this.conductor.completeText(partnerId, {
+      if (!this.current(chatId, revision)) return null
+      return normalizeSuggestion(await this.conductor.completeText(chatId, {
         system, prompt, maxTokens: SUGGESTION_MAX_TOKENS, signal: AbortSignal.timeout(SUGGESTION_TIMEOUT_MS),
       }))
     }

@@ -6,7 +6,6 @@ import {
   mkdir,
   mkdtemp,
   readFile,
-  readdir,
   rm,
   writeFile,
 } from 'node:fs/promises'
@@ -21,16 +20,10 @@ import {
   HiEvaPreferences,
   createAssistantRpcHandler,
   provisionAssistantPreset,
-  readAssistantState,
   readNavigationState,
-  readPinnedWorkspaceState,
-  retiredMainSessionIds,
   rewriteAssistantComposition,
-  validateAssistantState,
   validateNavigationState,
-  validatePinnedWorkspaceState,
   writeNavigationState,
-  writePinnedWorkspaceState,
   __test as assistantTest,
 } from '../packages/dsh-assistant/dsh/index.js'
 import {
@@ -168,65 +161,34 @@ async function checkConfiguration() {
 }
 
 async function checkStatePersistence() {
-  // The retired Main's state file is only read: it names the DSH Sessions hidden with Eva's own.
-  await inTemporaryDirectory('dsh-assistant-state-', async (root) => {
-    const path = join(root, 'state.json')
-    assert.deepEqual(await readAssistantState(path), assistantTest.INITIAL_STATE)
-    assert.deepEqual(await retiredMainSessionIds(path), [])
-    await writeFile(path, JSON.stringify({ version: 1, activeSessionId: 'active', candidateSessionId: 'candidate', retiringSessionId: null, generation: 4, ignored: true }))
-    assert.deepEqual(await readAssistantState(path), { version: 1, activeSessionId: 'active', candidateSessionId: 'candidate', retiringSessionId: null, generation: 4 })
-    assert.deepEqual(await retiredMainSessionIds(path), ['active', 'candidate'])
-    const before = await readFile(path, 'utf8')
-    await writeFile(path, '{broken json', { mode: 0o600 })
-    await assert.rejects(readAssistantState(path), /invalid; refusing to overwrite/)
-    assert.deepEqual(await retiredMainSessionIds(path), [], 'an unreadable state file hides nothing and breaks nothing')
-    assert.notEqual(before, await readFile(path, 'utf8'))
-  })
-
-  await inTemporaryDirectory('dsh-assistant-pins-', async (root) => {
-    const parent = join(root, 'private')
-    const path = join(parent, 'pins.json')
-    await mkdir(parent, { mode: 0o755 })
-    assert.deepEqual(await readPinnedWorkspaceState(path), { version: 1, workspaceIds: [] })
-    await writePinnedWorkspaceState({ version: 1, workspaceIds: ['workspace-a', 'workspace-b'], ignored: true }, path)
-    assert.deepEqual(await readPinnedWorkspaceState(path), {
-      version: 1,
-      workspaceIds: ['workspace-a', 'workspace-b'],
-    })
-    assert.equal((await lstat(parent)).mode & 0o777, 0o700)
-    assert.equal((await lstat(path)).mode & 0o777, 0o600)
-    assert.deepEqual((await readdir(parent)).sort(), ['pins.json'])
-    const before = await readFile(path, 'utf8')
-    await assert.rejects(
-      writePinnedWorkspaceState({ version: 1, workspaceIds: ['duplicate', 'duplicate'] }, path),
-      /unique/,
-    )
-    assert.equal(await readFile(path, 'utf8'), before)
-    await writeFile(path, '{broken json', { mode: 0o600 })
-    const broken = await readFile(path, 'utf8')
-    await assert.rejects(readPinnedWorkspaceState(path), /invalid; refusing to overwrite/)
-    const preferences = new HiEvaPreferences({ pinsFile: path, navigationFile: join(parent, 'navigation.json') })
-    await assert.rejects(preferences.setPinnedWorkspaces(['workspace-c']), /invalid; refusing to overwrite/)
-    assert.equal(await readFile(path, 'utf8'), broken)
-  })
-
   await inTemporaryDirectory('dsh-assistant-navigation-', async (root) => {
     const parent = join(root, 'private')
     const path = join(parent, 'navigation.json')
     await mkdir(parent, { mode: 0o755 })
     const empty = { order: [], placement: {} }
     const moved = { order: ['dsh-news', 'dsh-workbench'], placement: { 'dsh-news': 'more', 'dsh-health': 'top' } }
-    assert.deepEqual(await readNavigationState(path), { version: 2, collapsed: { partners: false }, apps: empty })
-    await writeNavigationState({ version: 2, collapsed: { partners: true }, apps: moved }, path)
-    assert.deepEqual(await readNavigationState(path), { version: 2, collapsed: { partners: true }, apps: moved })
+    const initial = { version: 3, collapsed: { partners: false, projects: false, dialogues: false }, apps: empty }
+    assert.deepEqual(await readNavigationState(path), initial)
+    // Version 2 (the Codex group and the Vora | Codex home) migrates: the partners' folding and the products carry over.
+    await writeFile(path, JSON.stringify({ version: 2, collapsed: { partners: true, codex: true }, apps: moved, home: 'codex' }), { mode: 0o600 })
+    assert.deepEqual(await readNavigationState(path), { version: 3, collapsed: { partners: true, projects: false, dialogues: false }, apps: moved })
+    await writeFile(path, JSON.stringify({ version: 2, collapsed: {}, apps: moved }), { mode: 0o600 })
+    assert.deepEqual(await readNavigationState(path), { version: 3, collapsed: { partners: false, projects: false, dialogues: false }, apps: moved })
+    // A file from before a group existed reads with that group expanded.
+    await writeFile(path, JSON.stringify({ version: 3, collapsed: { dialogues: true }, apps: moved }), { mode: 0o600 })
+    assert.deepEqual(await readNavigationState(path), { version: 3, collapsed: { partners: false, projects: false, dialogues: true }, apps: moved })
+    await writeNavigationState({ version: 3, collapsed: { partners: true, projects: true, dialogues: false }, apps: moved }, path)
+    assert.deepEqual(await readNavigationState(path), { version: 3, collapsed: { partners: true, projects: true, dialogues: false }, apps: moved })
     assert.equal((await lstat(path)).mode & 0o777, 0o600)
-    const preferences = new HiEvaPreferences({ pinsFile: join(parent, 'pins.json'), navigationFile: path })
-    assert.deepEqual(await preferences.setNavigation({ collapsed: { partners: false }, apps: moved }), { collapsed: { partners: false }, apps: moved })
-    assert.deepEqual(await preferences.navigation(), { collapsed: { partners: false }, apps: moved })
+    const preferences = new HiEvaPreferences({ navigationFile: path })
+    assert.deepEqual(await preferences.setNavigation({ collapsed: { partners: false, projects: true }, apps: moved }), { collapsed: { partners: false, projects: true, dialogues: false }, apps: moved })
+    assert.deepEqual(await preferences.navigation(), { collapsed: { partners: false, projects: true, dialogues: false }, apps: moved })
     const before = await readFile(path, 'utf8')
     for (const [state, field] of [
       [{ collapsed: { partners: 'yes' }, apps: empty }, /collapsed/],
       [{ collapsed: { partners: true, apps: false }, apps: empty }, /collapsed/],
+      [{ collapsed: { partners: true, codex: true }, apps: empty }, /collapsed/],
+      [{ collapsed: { partners: true, projects: 'no' }, apps: empty }, /collapsed/],
       [{ collapsed: { partners: true }, apps: { order: ['Not An Id'], placement: {} } }, /apps\.order/],
       [{ collapsed: { partners: true }, apps: { order: ['dsh-news', 'dsh-news'], placement: {} } }, /apps\.order/],
       [{ collapsed: { partners: true }, apps: { order: [], placement: { 'dsh-news': 'side' } } }, /apps\.placement/],
@@ -235,17 +197,18 @@ async function checkStatePersistence() {
       await assert.rejects(preferences.setNavigation(state), field)
     }
     assert.equal(await readFile(path, 'utf8'), before)
-    // Damaged content and earlier layouts (the product grid's version 1, the older app navigation) read as the
-    // defaults and are replaced by the next write.
+    // Damaged content and earlier layouts (the product grid's version 1, the older app navigation, a version 2 file
+    // that is not one) read as the defaults and are replaced by the next write.
     for (const stale of [
       '{broken json',
       JSON.stringify({ version: 1, collapsed: { partners: true, apps: false } }),
       JSON.stringify({ version: 1, pinnedAppIds: ['dsh-workbench'], collapsed: false, recent: { 'dsh-workbench': 1 } }),
+      JSON.stringify({ version: 2, collapsed: { partners: true } }),
     ]) {
       await writeFile(path, stale, { mode: 0o600 })
-      assert.deepEqual(await preferences.navigation(), { collapsed: { partners: false }, apps: empty })
-      assert.deepEqual(await preferences.setNavigation({ collapsed: { partners: true }, apps: moved }), { collapsed: { partners: true }, apps: moved })
-      assert.deepEqual(JSON.parse(await readFile(path, 'utf8')), { version: 2, collapsed: { partners: true }, apps: moved })
+      assert.deepEqual(await preferences.navigation(), { collapsed: initial.collapsed, apps: empty })
+      assert.deepEqual(await preferences.setNavigation({ collapsed: { partners: true }, apps: moved }), { collapsed: { partners: true, projects: false, dialogues: false }, apps: moved })
+      assert.deepEqual(JSON.parse(await readFile(path, 'utf8')), { version: 3, collapsed: { partners: true, projects: false, dialogues: false }, apps: moved })
       assert.equal((await lstat(path)).mode & 0o777, 0o600)
     }
     await rm(path)
@@ -254,37 +217,13 @@ async function checkStatePersistence() {
   })
   for (const state of [
     null,
-    { version: 2, collapsed: { partners: true, apps: true } },
+    { version: 3, collapsed: { partners: true, apps: true } },
+    { version: 2, collapsed: { partners: true }, apps: { order: [], placement: {} } },
     { version: 1, collapsed: null },
     { version: 1, collapsed: { partners: true } },
     { version: 1, collapsed: { partners: true, apps: true, extra: true } },
     { version: 1, collapsed: { partners: 1, apps: true } },
   ]) assert.throws(() => validateNavigationState(state))
-
-  const invalidStates = [
-    null,
-    [],
-    { ...assistantTest.INITIAL_STATE, version: 2 },
-    { ...assistantTest.INITIAL_STATE, activeSessionId: '' },
-    { ...assistantTest.INITIAL_STATE, generation: -1 },
-    { ...assistantTest.INITIAL_STATE, generation: 1 },
-    { ...assistantTest.INITIAL_STATE, activeSessionId: 'active', generation: 0 },
-    { ...assistantTest.INITIAL_STATE, retiringSessionId: 'retiring' },
-    { ...assistantTest.INITIAL_STATE, candidateSessionId: 'same', retiringSessionId: 'other' },
-    { ...assistantTest.INITIAL_STATE, activeSessionId: 'same', candidateSessionId: 'same' },
-  ]
-  for (const [index, state] of invalidStates.entries()) assert.throws(() => validateAssistantState(state), `invalid state case ${index + 1} was accepted`)
-
-  const invalidPinsStates = [
-    null,
-    [],
-    { version: 2, workspaceIds: [] },
-    { version: 1, workspaceIds: 'workspace-a' },
-    { version: 1, workspaceIds: [''] },
-    { version: 1, workspaceIds: ['same', 'same'] },
-    { version: 1, workspaceIds: Array.from({ length: 101 }, (_, index) => `workspace-${index}`) },
-  ]
-  for (const state of invalidPinsStates) assert.throws(() => validatePinnedWorkspaceState(state))
 }
 
 async function checkPresetProvisioning() {
@@ -425,22 +364,21 @@ async function checkPresetProvisioning() {
   }
 }
 
-// The retired Main's preset loads this plugin alone: every turn refuses with the way to Eva.
+// The retired Main's preset loads this plugin alone: every turn refuses with the way to Vora.
 async function checkRetiredMainAgent() {
   assert.deepEqual(retiredMainAgentInject, ['systemPrompt'])
   const sections = []
   applyRetiredMainAgent({ effect(register) { register() }, systemPrompt: { section(value) { sections.push(value) } } })
   assert.equal(sections.length, 1)
   assert.throws(() => sections[0].text({ agent: { session: { header: { cwd: '/anywhere' } } } }), (error) => error.message === RETIRED_MAIN_MESSAGE)
-  assert.match(RETIRED_MAIN_MESSAGE, /HiEva/)
-  assert.match(RETIRED_MAIN_MESSAGE, /Eva/)
+  assert.match(RETIRED_MAIN_MESSAGE, /Vora/)
+  assert.match(RETIRED_MAIN_MESSAGE, /Vora/)
 }
 
 async function checkRpcContract() {
   const values = {
-    pins: { workspaceIds: ['workspace-a'] },
     navigation: { collapsed: { partners: true }, apps: { order: [], placement: {} } },
-    partners: { partners: [{ id: 'partner-a', name: 'hx-test-甲' }], engineSessionIds: ['native-a'] },
+    partners: { partners: [{ id: 'partner-a', name: 'hx-test-甲' }] },
   }
   // Partner chat endpoints go to the partner runtime's handler, with the payload and the request signal.
   const partnerCalls = []
@@ -452,51 +390,42 @@ async function checkRpcContract() {
   const preferences = {
     async navigation() { return values.navigation },
     async setNavigation({ collapsed, apps }) {
-      const state = validateNavigationState({ version: 2, collapsed, apps })
+      const state = validateNavigationState({ version: 3, collapsed, apps })
       return { collapsed: state.collapsed, apps: state.apps }
     },
-    async pinnedWorkspaces() { return values.pins },
-    async setPinnedWorkspaces(workspaceIds) {
-      return { workspaceIds: validatePinnedWorkspaceState({ version: 1, workspaceIds }).workspaceIds }
-    },
   }
-  // Context preview and usage read the DSH Session Eva's canonical session runs on, when it is open.
+  // Context preview and usage read the DSH Session Vora's canonical session runs on, when it is open.
   let session = null
   const handler = createAssistantRpcHandler({ preferences, partners, mainSession: () => session, settings: () => resolveAssistantSettings({}) })
   assert.deepEqual(await handler('navigation/get', {}), { ok: true, value: values.navigation })
   assert.deepEqual(await handler('navigation/set', { collapsed: { partners: false }, apps: { order: ['dsh-news'], placement: { 'dsh-news': 'more' } } }), {
     ok: true,
-    value: { collapsed: { partners: false }, apps: { order: ['dsh-news'], placement: { 'dsh-news': 'more' } } },
+    value: { collapsed: { partners: false, projects: false, dialogues: false }, apps: { order: ['dsh-news'], placement: { 'dsh-news': 'more' } } },
   })
   assert.deepEqual(await handler('partners/list', {}, new AbortController().signal), { ok: true, value: values.partners })
-  assert.deepEqual(await handler('partners/send', { partnerId: 'partner-a', clientId: 'c' }, new AbortController().signal), {
+  assert.deepEqual(await handler('partners/send', { chatId: 'partner-a', clientId: 'c' }, new AbortController().signal), {
     ok: false,
     error: { code: 'partner-unavailable', message: '伙伴已暂停，恢复后才能发送', details: {} },
   })
-  assert.deepEqual(partnerCalls, [['partners/list', {}, true], ['partners/send', { partnerId: 'partner-a', clientId: 'c' }, true]])
-  // The preset-based partner endpoints are gone: HiEva reads the partner store only.
+  assert.deepEqual(partnerCalls, [['partners/list', {}, true], ['partners/send', { chatId: 'partner-a', clientId: 'c' }, true]])
+  // The preset-based partner endpoints are gone: Vora reads the partner store only.
   assert.equal((await handler('partners/resolve', { presetId: 'standard', title: '标准模式' })).error.code, 'bad-request')
-  assert.deepEqual(await handler('pins/list', {}), { ok: true, value: values.pins })
-  assert.deepEqual(await handler('pins/set', { workspaceIds: ['workspace-b'] }), {
-    ok: true,
-    value: { workspaceIds: ['workspace-b'] },
-  })
   const closed = (await handler('context/preview', {})).value
-  assert.equal(closed.sent, null, 'nothing was sent while Eva\'s session is not open')
+  assert.equal(closed.sent, null, 'nothing was sent while Vora\'s session is not open')
   assert.deepEqual(closed.preview.blocks.map(block => [block.id, block.target]), [
-    ['agentRules', 'DSH 伙伴引擎 · Eva 主任务'], ['recordDestination', 'DSH 伙伴引擎 · Eva 主任务'],
+    ['agentRules', 'DSH 伙伴引擎 · Vora 主任务'], ['recordDestination', 'DSH 伙伴引擎 · Vora 主任务'],
     ['partnerPersona', 'DSH 伙伴引擎'], ['partnerMemory', 'DSH 伙伴引擎'],
     ['timeContext', 'DSH 伙伴引擎 · 每个模型步骤（所有伙伴）'],
   ])
   session = { snapshotEvents: () => [
-    { type: 'system/message', data: { message: { content: [{ type: 'text', text: 'hx-Eva 的系统提示' }] } } },
+    { type: 'system/message', data: { message: { content: [{ type: 'text', text: 'hx-Vora 的系统提示' }] } } },
     { type: 'request/header', data: { header: { tools: [], config: { model: 'hx-model' } } } },
     { type: 'user/message', data: { role: 'user', source: { kind: 'plugin', plugin: 'time-context', form: 'snapshot' }, content: [{ type: 'text', text: 'hx-较早的时间快照' }] } },
     { type: 'user/message', data: { role: 'user', source: { kind: 'plugin', plugin: 'time-context', form: 'snapshot' }, content: [{ type: 'text', text: 'hx-最近的时间快照' }] } },
     { type: 'assistant/message', seq: 3, time: 0, data: { usage: { inputTokens: 5, cacheReadTokens: 1, outputTokens: 2 } } },
   ] }
   const sent = (await handler('context/preview', {})).value.sent
-  assert.equal(sent.blocks[0].text, 'hx-Eva 的系统提示')
+  assert.equal(sent.blocks[0].text, 'hx-Vora 的系统提示')
   assert.deepEqual(sent.blocks.filter(block => block.slot === 'partner.time').map(block => [block.text, block.editable]), [['hx-最近的时间快照', false]], 'the clock reading of her latest step')
   assert.equal((await handler('context/usage', {})).value.requests, 1)
   const invalidCalls = [
@@ -505,18 +434,14 @@ async function checkRpcContract() {
     ['main/history', {}],
     ['main/new', { sessionId: 'main', generation: 1 }],
     ['context/preview', { extra: true }],
-    ['pins/list', null],
-    ['pins/list', { extra: true }],
-    ['pins/set', null],
-    ['pins/set', {}],
-    ['pins/set', { workspaceIds: 'workspace-a' }],
-    ['pins/set', { workspaceIds: ['same', 'same'] }],
-    ['pins/set', { workspaceIds: [], extra: true }],
     ['navigation/get', { extra: true }],
     ['navigation/set', null],
     ['navigation/set', {}],
     ['navigation/set', { collapsed: { partners: true } }],
+    // The home choice is gone with version 2: a payload still carrying it is refused.
+    ['navigation/set', { collapsed: { partners: true }, apps: { order: [], placement: {} }, home: 'vora' }],
     ['navigation/set', { collapsed: { partners: 'yes' }, apps: { order: [], placement: {} } }],
+    ['navigation/set', { collapsed: { codex: true }, apps: { order: [], placement: {} } }],
     ['navigation/set', { collapsed: { partners: true }, apps: { order: ['dsh-news'], placement: { 'dsh-news': 'pinned' } } }],
     ['navigation/set', { collapsed: { partners: true }, apps: { order: [], placement: {} }, extra: true }],
     ['unknown', {}],
@@ -530,8 +455,8 @@ async function checkRpcContract() {
   }
   assert.equal((await handler('context/usage', { date: 'yesterday' })).error.code, 'command-error')
 
-  const failed = createAssistantRpcHandler({ preferences: { async pinnedWorkspaces() { throw new Error('broken state') } }, partners, mainSession: () => null })
-  assert.deepEqual(await failed('pins/list', {}), {
+  const failed = createAssistantRpcHandler({ preferences: { async navigation() { throw new Error('broken state') } }, partners, mainSession: () => null })
+  assert.deepEqual(await failed('navigation/get', {}), {
     ok: false,
     error: { code: 'command-error', message: 'broken state', details: {} },
   })
@@ -577,59 +502,44 @@ async function checkClientContract() {
   // Text contracts read the source; the generated bundle runs in the sandbox below.
   const source = await readFile(join(ASSISTANT_DIR, 'dsh', 'client.source.js'), 'utf8')
   const bundle = await readFile(join(ASSISTANT_DIR, 'dsh', 'client.js'), 'utf8')
-  assert.match(source, /function mainIcon\(h\)/)
-  assert.match(source, /M14\.1706 20\.8905C18\.3536 20\.6125/)
   assert.doesNotMatch(source, /function houseIcon\(h\)/)
+  // The host's workspace tree gives way to this navigation; the projects are the host's workspaces, listed with their
+  // tasks, and the host's own sessions are listed nowhere (partners-plan §4.3).
   assert.match(source, /slots\.inject\('sidebar\.workspaces', installWorkspaceBrowserComposition\)/)
   assert.match(source, /scope\.slots\.entries\('sidebar\.workspaces'\)/)
   assert.match(source, /return entry && entry\.component !== undefined/)
-  assert.match(source, /mapReactElements\(OriginalBrowser\(browserProps\)/)
-  assert.match(source, /element\.type !== primitives\.Menu/)
-  assert.match(source, /label: pinned \? '取消置顶' : '置顶'/)
-  assert.match(source, /element\.props\.onClose\(\)/)
-  assert.match(source, /name !== 'sidebar\.workspaces\.directoryFlow'/)
-  assert.match(source, /h\(entry\.component, Object\.assign\(\{\}, injected, owner\)\)/)
-  assert.match(source, /group\.dataset\.dshpPinned = workspace && pinnedIds\.has\(workspace\.workspaceId\) \? 'true' : 'false'/)
-  assert.match(source, /var observer = new MutationObserver\(arrange\)/)
-  assert.match(source, /officialRoot\.insertBefore\(header, officialRoot\.firstElementChild\)/)
-  assert.equal((source.match(/OriginalBrowser\(browserProps\)/g) ?? []).length, 1)
-  assert.match(source, /'置顶'/)
-  assert.doesNotMatch(source, /管理置顶项目/)
-  assert.doesNotMatch(source, /dshp-assistant-pinned-manage/)
-  assert.doesNotMatch(source, /dshp-assistant-pins-modal/)
+  assert.match(source, /scope\.slots\.register\(workspaceBrowserOptions\(next\), AssistantNavigation\)/)
+  assert.doesNotMatch(source, /OfficialBrowser|hiddenSessionIds|sidebar\.workspaces\.directoryFlow|engineSessionIds/)
   assert.match(source, /workspaces\.list\.subscribe/)
-  assert.match(source, /call\('pins\/list', \{\}\)/)
-  assert.match(source, /call\('pins\/set', \{ workspaceIds: workspaceIds \}\)/)
-  assert.doesNotMatch(source, /dshp-assistant-project-row/)
+  assert.match(source, /workspaces\.create\(\{ path: path \}\)/)
   assert.doesNotMatch(source, /dshp-assistant-session/)
-  assert.match(source, /slots\.inject\('conversation\.hero\.agentPreset'/)
-  assert.match(source, /name: 'conversation\.hero\.agentPreset', id: 'assistant-hero-context', priority: -10/)
+  // The new conversation is a task's draft: the host's composer and its preset menu never show.
+  assert.doesNotMatch(source, /conversation\.hero\.agentPreset|agentPresets|settings\.agentPreset|ASSISTANT_PRESET/)
+  assert.match(source, /name: 'conversation\.hero\.options', id: 'assistant-new-task'/)
+  assert.match(source, /call\('tasks\/draft', payload\)/)
+  assert.doesNotMatch(source, /direct\/|assistantCodex|chooseHome|home: next\.home/)
   // The branch chip reads and switches only through the Host, and a refused switch lands on the chip (DESIGN.md §6.9).
   assert.match(source, /call\('git\/branches', \{ path: path \}\)/)
   assert.match(source, /call\('git\/switch', \{ path: path, branch: branch \}\)/)
   assert.match(source, /'aria-describedby': error \? 'dshp-hero-branch-error'/)
   assert.doesNotMatch(source, /h\(primitives\.Toast, \{ text: error/)
-  assert.match(source, /preset\.id !== ASSISTANT_PRESET/)
-  assert.match(source, /scope\.remote\.agentPresets\.list/)
-  assert.match(source, /scope\.remote\.agentPresets\.select/)
   // The retired Main has no entry on the page: no status, resolve or history call, no conversation decorations for it.
   assert.doesNotMatch(source, /call\('status'|main\/resolve|main\/history|main\/new|newClaim|rotateMain|inputTriggers/)
   assert.doesNotMatch(source, /conversation\.session\.header\.actions|conversation\.chat\.commandview|conversation\.chat\.contextPresentation|main\.conversation\.presentation|remote\.session/)
   assert.doesNotMatch(source, /dshp-assistant-history|dshp-assistant-new-context|data-dshp-assistant-glass|openSession\(/)
-  // Product pages sit in the HiEva panel over Eva; the companion is her chat.
+  // Product pages sit in the Vora panel over Vora; the companion is her chat.
   assert.match(source, /function AppStage\(props\)/)
-  assert.match(source, /h\(PartnerChat, \{ store: chatStore, partnerId: eva\.id, partner: eva, settings: props\.settings \}\)/)
-  assert.doesNotMatch(source, /assistantMainView/, 'no client service for the voice assistant to open Eva (A-123)')
+  assert.match(source, /h\(PartnerChat, \{ store: chatStore, chatId: eva\.id, partner: eva, settings: props\.settings \}\)/)
+  assert.doesNotMatch(source, /assistantMainView/, 'no client service for the voice assistant to open Vora (A-123)')
   assert.match(source, /\[data-dshp-assistant-conversation-companion="true"\] \.pc-bar\{padding-inline-end:100px\}/)
   assert.match(source, /connection\.rpc\.call\(CHANNEL, endpoint, payload, signal\)/)
   assert.doesNotMatch(source, /dshp-assistant-home|appsExpanded|dshp-assistant-app-more/)
   assert.match(source, /call\('partners\/list', \{\}\)/)
-  // AC3: HiEva lists the partner store; nothing in the sidebar is built from the preset roster.
+  // AC3: Vora lists the partner store; nothing in the sidebar is built from the preset roster.
   assert.doesNotMatch(source, /partners\/resolve|presetId/)
-  assert.match(source, /scope\.slots\.register\(\{ name: 'main', key: PARTNER_PANEL, label: 'HiEva 伙伴' \}, PartnerPanel\)/)
+  assert.match(source, /scope\.slots\.register\(\{ name: 'main', key: PARTNER_PANEL, label: 'Vora 伙伴' \}, PartnerPanel\)/)
   assert.match(source, /scope\.layout\.selectPanel\(PARTNER_PANEL\)/)
   assert.match(source, /call\('navigation\/set', \{ collapsed: next\.collapsed, apps: next\.apps \}\)/)
-  assert.match(source, /scope\.locale\.bind\('settings\.agentPreset'\)/)
   assert.doesNotMatch(source, /code: \['PTC 模式'/)
   assert.doesNotMatch(source, /sessions\.open\(/)
   assert.match(source, /@media\(prefers-reduced-motion:reduce\)\{\.dshp-assistant-group-toggle/)
@@ -642,14 +552,24 @@ async function checkClientContract() {
   // theme owns the unsupported/reduced-transparency fallbacks.
   assert.match(source, /--dshp-glass-filter:var\(--sdsh-shell-filter,none\)/)
   assert.match(source, /var\(--sdsh-shell-opacity,100%\)/)
-  assert.match(source, /backdrop-filter:var\(--sdsh-page-filter,none\)/)
-  assert.match(source, /box-shadow:var\(--sdsh-page-shadow,none\)/)
+  // DESIGN.md §7.2: a product page has no band of the Assistant's own; its top bar is the transparent band row and only
+  // the body it marks carries the stage material, so the product's title and tools share one row.
+  assert.doesNotMatch(source, /dshp-stage-band/)
+  assert.match(source, /\.dshp-assistant-app-surface\{[^}]*background:transparent/)
+  assert.match(source, /\.dshp-assistant-app-surface \[data-vora-band\]\{[^}]*align-items:center;[^}]*height:var\(--vora-band,50px\);[^}]*padding-block:0;[^}]*background:transparent/)
+  // The view tabs are the band's one segmented control (§6.4): a track on the row, the selected block its ::before,
+  // clipped to the current tab the host tracks, sliding with clip-path; products draw no tab look of their own.
+  assert.match(source, /\[data-vora-band-tabs\]\{position:relative;isolation:isolate;[^}]*padding:2px;[^}]*background:color-mix\(in srgb,var\(--vora-ink,[^)]*\)\) 6%,transparent\)\}/)
+  assert.match(source, /\[data-vora-band-tabs\]::before\{[^}]*clip-path:inset\(2px calc\(var\(--dshp-band-track,100%\) - var\(--dshp-band-thumb-x,0px\) - var\(--dshp-band-thumb-w,0px\)\) 2px var\(--dshp-band-thumb-x,0px\)/)
+  assert.match(source, /\[data-dshp-band-current="sliding"\]::before\{transition:clip-path /)
+  assert.match(source, /function trackBandTabs\(root\)/)
+  assert.match(source, /trackBandTabs\(hostRef\.current\)/)
+  assert.match(source, /\.dshp-assistant-app-surface \[data-vora-stage-panel\]\{[^}]*background:var\(--vora-stage,/)
   assert.doesNotMatch(source, /var\(--dshp-glass-base\) 58%/, 'the header shares the page surface')
   assert.doesNotMatch(source, /@supports not \(\(backdrop-filter|prefers-reduced-transparency/)
   assert.match(source, /@media\(forced-colors:active\)/)
   assert.doesNotMatch(source, /document\.querySelector\('\[data-slot="(?:main\.)?conversation"\]'/)
   assert.doesNotMatch(source, /scope\.layout\.selectPanel\(null\)/)
-  assert.match(source, /'data-dshp-assistant-preset': true/)
   assert.match(source, /window\.removeEventListener\('focus', onFocus\)/)
   assert.match(source, /removeCss\(\)/)
   assert.doesNotMatch(source, /New conversation/)
@@ -688,6 +608,8 @@ async function checkClientContract() {
   assert.notEqual(definition, undefined)
 
   const hookStateQueue = []
+  // Effects run only while a check asks for them: the client keeps its own reference to useEffect.
+  let runningEffects = false
   const react = {
     Fragment: Symbol('Fragment'),
     createElement(type, props, ...children) {
@@ -709,10 +631,10 @@ async function checkClientContract() {
     isValidElement(value) {
       return value !== null && typeof value === 'object' && Object.hasOwn(value, 'type') && Object.hasOwn(value, 'props')
     },
-    useEffect() {},
+    useEffect(effect) { if (runningEffects) effect() },
     useLayoutEffect() {},
     useRef(value) { return { current: value } },
-    useState(value) { return [hookStateQueue.length > 0 ? hookStateQueue.shift() : value, () => {}] },
+    useState(value) { return [hookStateQueue.length > 0 ? hookStateQueue.shift() : typeof value === 'function' ? value() : value, () => {}] },
     useSyncExternalStore(_subscribe, snapshot) { return snapshot() },
     // The bundled chat controls (Radix, Hugeicons) and the navigation's drag library (motion) only define components at load time.
     Component: class {},
@@ -744,7 +666,6 @@ async function checkClientContract() {
     }
     throw new Error('unexpected client dependency: ' + id)
   })
-  let rejectNextPinSave = false
   let rejectNextNavigationSave = false
   // While an array, each navigation/set waits until the test settles it with 'ok' or 'fail', in the order sent.
   let heldNavigationSaves = null
@@ -760,76 +681,21 @@ async function checkClientContract() {
   }
   const officialStore = {}
   const officialInject = () => ({})
-  const officialSessionSnapshot = {
-    ids: ['main', 'partner-standard', 'workspace-session'],
-    current: 'main',
-    byId: {
-      main: { id: 'main', blank: false },
-      'partner-standard': { id: 'partner-standard', blank: false },
-      'workspace-session': { id: 'workspace-session', blank: false },
-    },
+  function WorkspaceBrowser() { return null }
+  const uiWorkspace = {
+    openSession(sessionId) { opened.push(sessionId) },
+    startSession() { startedSessions += 1 },
+    async pickDirectory() { return pickedDirectory },
   }
-  const hiddenSessionSnapshots = []
-  const officialUseSessions = (selector) => selector(officialSessionSnapshot)
-  let renamedWorkspace = 0
-  let deletedWorkspace = 0
-  let closedWorkspaceMenu = 0
-  function ProjectRowItem(props) {
-    return react.createElement(
-      'div',
-      { role: 'treeitem' },
-      react.createElement('Menu', {
-        open: true,
-        items: [
-          { id: 'rename', label: '重命名' },
-          { id: 'delete', label: '删除工作区', danger: true },
-        ],
-        onClose() { closedWorkspaceMenu += 1 },
-        onSelect(id) {
-          if (id === 'rename') props.actions.rename()
-          if (id === 'delete') props.actions.delete()
-        },
-      }),
-    )
-  }
-  function WorkspaceTree(props) {
-    hiddenSessionSnapshots.push(props.list)
-    return react.createElement(
-      'div',
-      { role: 'tree' },
-      react.createElement(ProjectRowItem, {
-        group: { workspaceId: 'workspace-a', label: 'Workspace A' },
-        actions: {
-          rename() { renamedWorkspace += 1 },
-          delete() { deletedWorkspace += 1 },
-        },
-        onToggle() {},
-        onCreate() {},
-      }),
-    )
-  }
-  // DSH 0.2.1: the browser reads useSessions once and hands the tree a derived list.
-  function WorkspaceBrowser(props) {
-    const list = props.useSessions((snapshot) => snapshot)
-    return react.createElement(
-      'div',
-      null,
-      react.createElement(WorkspaceTree, {
-        workspaces: [{ workspaceId: 'workspace-a' }],
-        list,
-        onRenameRequest() {},
-        onDeleteRequest() {},
-        setGroupExpanded() {},
-      }),
-    )
-  }
+  let pickedDirectory = null
+  const createdWorkspaces = []
+  const projects = [{ workspaceId: 'workspace-a', path: '/tmp/hx-project', title: 'hx-项目' }]
   const registrations = []
   const provided = {}
   const rpcPayloads = []
   const officialWorkspaceEntry = {
     component: WorkspaceBrowser,
     options: { registrant: '@deepseek-ai/dsh-client-ui-workspace' },
-    children: { 'sidebar.workspaces.directoryFlow': { kind: 'single', scope: 'root' } },
     store: officialStore,
     inject: officialInject,
     locale: 'workspace',
@@ -848,8 +714,14 @@ async function checkClientContract() {
     },
     subscribe() { return () => {} },
   }
+  // Another plugin asking for a new task before the page may start one is refused, not queued.
+  let earlyTask
+  let startedSessions = 0
   module.apply({
-    provide(name, value) { provided[name] = value },
+    provide(name, value) {
+      provided[name] = value
+      if (name === 'assistantTasks') earlyTask = value.startNew({ engine: 'codex' }).then(() => 'resolved', (error) => error.message)
+    },
     inject(_dependencies, activate) {
       activate({
         connection: {
@@ -857,29 +729,31 @@ async function checkClientContract() {
             async call(_channel, endpoint, payload) {
               rpcCalls.push(endpoint)
               rpcPayloads.push({ endpoint, payload })
-              if (endpoint === 'pins/list') {
-                return { ok: true, value: { workspaceIds: [] } }
-              }
-              if (endpoint === 'pins/set') {
-                if (rejectNextPinSave) {
-                  rejectNextPinSave = false
-                  return { ok: false, error: { message: 'pins write failed' } }
-                }
-                return { ok: true, value: { workspaceIds: payload.workspaceIds } }
-              }
               if (endpoint === 'partners/list') {
                 return {
                   ok: true,
                   value: {
                     partners: [
-                      { id: 'partner-eva', kind: 'default', name: 'Eva', description: '', running: false, updatedAt: 1, preview: null },
+                      { id: 'partner-eva', kind: 'default', name: 'Vora', description: '', running: false, updatedAt: 1, preview: null },
                       { id: 'partner-b', kind: 'custom', name: 'hx-test-乙', description: '', running: true, updatedAt: 1, preview: { role: 'assistant', text: '**你好**\n\n- 世界', images: 0 } },
                     ],
-                    engineSessionIds: ['partner-standard', 'main'],
                   },
                 }
               }
-              if (endpoint === 'navigation/get') return { ok: true, value: { collapsed: { partners: false }, apps: { order: [], placement: {} } } }
+              if (endpoint === 'tasks/list') {
+                return {
+                  ok: true,
+                  value: {
+                    tasks: [
+                      { id: 'task-dialogue', kind: 'dialogue', title: 'hx-对话任务', project: null, running: false, engine: 'dsh', updatedAt: 3, preview: null },
+                      { id: 'task-project', kind: 'project', title: 'hx-项目任务', project: { name: 'hx-project', path: '/tmp/hx-project' }, running: false, engine: 'codex', updatedAt: 2, preview: null },
+                      { id: 'task-gone', kind: 'project', title: '', project: { name: 'hx-gone', path: '/tmp/hx-gone' }, running: true, engine: 'dsh', updatedAt: 1, preview: null },
+                    ],
+                  },
+                }
+              }
+              if (endpoint === 'tasks/draft') return { ok: true, value: { id: 'draft-1', kind: payload.workingDir ? 'project' : 'dialogue', title: '', project: null, running: false, engine: 'dsh', updatedAt: 0, preview: null } }
+              if (endpoint === 'navigation/get') return { ok: true, value: { collapsed: { partners: false, projects: false, dialogues: false }, apps: { order: [], placement: {} } } }
               if (endpoint === 'navigation/set') {
                 if (heldNavigationSaves !== null) {
                   const outcome = await new Promise((resolve) => heldNavigationSaves.push(resolve))
@@ -899,17 +773,18 @@ async function checkClientContract() {
         },
         shortcuts: { catalog: { subscribe() { return () => {} }, getSnapshot() { return NO_SHORTCUTS } } },
         effect(register) { register() },
-        get(name) {
-          if (name === 'uiWorkspace') return { openSession(sessionId) { opened.push(sessionId) } }
-          return undefined
-        },
         locale: { bind(namespace) { return (key) => namespace + ':' + key } },
         sessions,
+        uiWorkspace,
         layout: { beginNavigation() { return new AbortController().signal }, selectPanel(id) { selectedPanels.push(id) } },
         workspaces: {
           list: {
-            getSnapshot() { return { items: [], archivedSessionIds: [], phase: 'ready' } },
+            getSnapshot() { return { items: projects, archivedSessionIds: [], phase: 'ready' } },
             subscribe() { return () => {} },
+          },
+          async create(input) {
+            createdWorkspaces.push(input)
+            return { workspaceId: 'workspace-new', path: input.path }
           },
         },
         slots,
@@ -918,7 +793,11 @@ async function checkClientContract() {
   })
   assert.equal(typeof provided.assistantApps?.register, 'function')
   assert.equal(typeof provided.assistantApps?.open, 'function')
-  assert.deepEqual(Object.keys(provided), ['assistantApps', 'assistantEvaChat'], 'the Assistant client provides the product page registry and Eva\'s chat for another plugin to mount')
+  assert.deepEqual(Object.keys(provided), ['assistantApps', 'assistantEvaChat', 'assistantTasks'], 'the Assistant client provides the product page registry, Vora\'s chat and new tasks for another plugin to use')
+  assert.equal(provided.assistantTasks.version, 1)
+  assert.deepEqual(Object.keys(provided.assistantTasks), ['version', 'startNew'])
+  assert.equal(await earlyTask, '现在不能新建对话')
+  await assert.rejects(provided.assistantTasks.startNew({ engine: 7 }), /engine 必须是引擎 ID/)
   assert.equal(provided.assistantEvaChat.version, 1)
   assert.equal(typeof provided.assistantEvaChat.getSnapshot(), 'function', 'the chat is a component while the partner UI runs')
   assert.equal(typeof provided.assistantEvaChat.subscribe(() => {}), 'function')
@@ -931,7 +810,10 @@ async function checkClientContract() {
   assert.notEqual(workspaceRegistration.component, WorkspaceBrowser)
   await new Promise((resolve) => setImmediate(resolve))
 
-  assert.deepEqual(registrations.map((entry) => entry.options.name).sort(), ['conversation.hero.agentPreset', 'main', 'sidebar.session.action', 'sidebar.workspaces'])
+  assert.deepEqual(registrations.map((entry) => entry.options.name).sort(), ['conversation.hero.options', 'main', 'sidebar.session.action', 'sidebar.workspaces', 'vora.models.sources'])
+  // The new conversation is a task's draft, drawn over the hero in place of the host's composer.
+  const heroRegistration = registrations.find((entry) => entry.options.name === 'conversation.hero.options')
+  assert.equal(heroRegistration.options.id, 'assistant-new-task')
   // The official 新会话 button gives way to the 新对话 row: the outermost layer empties its seat, and mounting is the
   // host's word that this page may start sessions.
   const newChatSeat = registrations.find((entry) => entry.options.name === 'sidebar.session.action')
@@ -979,20 +861,7 @@ async function checkClientContract() {
     return found
   }
 
-  function renderWorkspaceMenu() {
-    const rendered = renderClientElement(workspaceRegistration.component({ wide: true, useSessions: officialUseSessions }))
-    return findClientElement(rendered, (element) => (
-      element.type === 'Menu'
-      && Array.isArray(element.props.items)
-      && element.props.items.some((item) => item.id === 'delete')
-    ))
-  }
-
-  renderWorkspaceMenu()
-  renderWorkspaceMenu()
-  assert.deepEqual(hiddenSessionSnapshots.at(-1).ids, ['workspace-session'])
-  assert.equal(hiddenSessionSnapshots.at(-1), hiddenSessionSnapshots.at(-2), 'one store snapshot must map to one filtered list')
-  assert.equal(hiddenSessionSnapshots.at(-1).byId['partner-standard'].id, 'partner-standard')
+  const sidebar = (wide = true) => renderClientElement(workspaceRegistration.component({ wide }))
 
   // Every product starts in 更多, even one that asks for the top level; only 自定义导航 brings a product out.
   provided.assistantApps.register({ id: 'workbench', label: '工作台', order: 10, placement: 'top', component() { return null } })
@@ -1005,11 +874,24 @@ async function checkClientContract() {
   assert.throws(() => provided.assistantApps.register({ id: 'both', label: 'x', component() { return null }, select() {} }), /exactly one/)
   assert.equal(actionTrigger, undefined)
   disposeAction()
-  const wideSidebar = renderClientElement(workspaceRegistration.component({ wide: true, useSessions: officialUseSessions }))
+  const wideSidebar = sidebar()
   const groups = findClientElements(wideSidebar, (element) => element.props['data-dshp-assistant-group'] !== undefined)
   assert.deepEqual(groups.map((group) => [group.props['data-dshp-assistant-group'], group.props['aria-label'], group.props['data-expanded']]), [
     ['partners', '伙伴', 'true'],
+    ['projects', '项目', 'true'],
+    ['dialogues', '对话', 'true'],
   ])
+  // 项目 lists the host's projects, then the folders of tasks whose project is gone, each with its tasks; 对话 lists
+  // the tasks with no folder. An untitled task reads as 新任务, a running one shows the lamp.
+  const projectRows = findClientElements(wideSidebar, (element) => element.props['data-dshp-assistant-project'] !== undefined)
+  assert.deepEqual(projectRows.map((row) => row.props['data-dshp-assistant-project']), ['/tmp/hx-project', '/tmp/hx-gone'])
+  assert.deepEqual(projectRows.map((row) => findClientElements(row, (element) => element.props['data-dshp-assistant-task'] !== undefined).map((task) => task.props['data-dshp-assistant-task'])), [['task-project'], ['task-gone']])
+  assert.deepEqual(findClientElements(projectRows[1], (element) => element.props.className === 'dshp-assistant-task-title').map((element) => element.props.children), ['新任务'])
+  assert.equal(findClientElements(projectRows[1], (element) => element.props['aria-label'] === '正在回复').length, 1)
+  const dialogueGroup = findClientElement(wideSidebar, (element) => element.props['data-dshp-assistant-group'] === 'dialogues')
+  assert.deepEqual(findClientElements(dialogueGroup, (element) => element.props['data-dshp-assistant-task'] !== undefined).map((task) => task.props['data-dshp-assistant-task']), ['task-dialogue'])
+  // The host's own sessions are no task: nothing of the host's tree is drawn.
+  assert.equal(findClientElements(wideSidebar, (element) => element.type === WorkspaceBrowser).length, 0)
   // Products sit in 更多 above the partners; none is placed out on its own.
   const productRows = findClientElements(wideSidebar, (element) => element.props.className === 'dshp-nav-row')
   assert.deepEqual(productRows.map((row) => row.props['data-dshp-assistant-app'] ?? (row.props['data-more'] === '' ? 'more' : null)), ['more'])
@@ -1017,16 +899,17 @@ async function checkClientContract() {
   // The rows' gliding hover lives in its own list, so it never answers for 新对话 above it.
   const glideList = findClientElement(wideSidebar, (element) => element.props.className === 'dshp-nav-rows-list')
   assert.ok(glideList !== undefined && findClientElement(glideList, (element) => element.props.className === 'dshp-nav-glide') !== undefined)
-  // AC3: HiEva lists exactly the partner store's roster.
+  // AC3: Vora lists exactly the partner store's roster.
   const partnerRows = findClientElements(wideSidebar, (element) => element.props.className === 'dshp-assistant-partner')
   assert.deepEqual(partnerRows.map((row) => row.props['data-dshp-assistant-partner']), ['partner-eva', 'partner-b'])
   const partnerNames = findClientElements(wideSidebar, (element) => element.props.className === 'dshp-assistant-partner-name')
-  assert.deepEqual(partnerNames.map((element) => element.props.children), ['Eva', 'hx-test-乙'])
+  assert.deepEqual(partnerNames.map((element) => element.props.children), ['Vora', 'hx-test-乙'])
   const avatarTones = findClientElements(wideSidebar, (element) => element.props.className === 'dshp-assistant-avatar')
   assert.deepEqual([...new Set(avatarTones.map((element) => element.props['data-tone']))], ['eva', 'placeholder'])
   const previews = findClientElements(wideSidebar, (element) => element.props.className === 'dshp-assistant-partner-preview')
   assert.deepEqual(previews.map((element) => element.props.children), ['', '你好 - 世界'], 'previews read as plain words')
-  assert.equal(findClientElements(wideSidebar, (element) => element.props['aria-label'] === '正在回复').length, 1, 'a running partner shows the lamp')
+  const partnerGroup = findClientElement(wideSidebar, (element) => element.props['data-dshp-assistant-group'] === 'partners')
+  assert.equal(findClientElements(partnerGroup, (element) => element.props['aria-label'] === '正在回复').length, 1, 'a running partner shows the lamp')
   assert.equal(findClientElements(wideSidebar, (element) => element.props.title !== undefined && element.props.className?.startsWith?.('dshp-nav')).length, 0)
 
   // A partner opens in the plugin's own main panel; no DSH session is selected for it.
@@ -1036,13 +919,13 @@ async function checkClientContract() {
   assert.deepEqual(opened, [])
   assert.ok(registrations.some((entry) => entry.options.name === 'main' && entry.options.key === 'assistant-partner'))
 
-  // A product page opens from 更多 in the same panel, over Eva; no DSH session is resolved or opened for it, and 更多
+  // A product page opens from 更多 in the same panel, over Vora; no DSH session is resolved or opened for it, and 更多
   // shows as current while the open product sits in it.
   const workbenchItem = findClientElement(wideSidebar, (element) => element.props['data-dshp-assistant-app'] === 'workbench')
   workbenchItem.props.onSelect({ currentTarget: {} })
   assert.equal(provided.assistantApps.getSnapshot().activeId, 'workbench')
   assert.deepEqual(selectedPanels, ['assistant-partner', 'assistant-partner'])
-  const withApp = renderClientElement(workspaceRegistration.component({ wide: true, useSessions: officialUseSessions }))
+  const withApp = sidebar()
   assert.equal(findClientElement(withApp, (element) => element.props['data-more'] === '').props['data-active'], true)
   assert.deepEqual(opened, [])
 
@@ -1052,28 +935,28 @@ async function checkClientContract() {
     body.props.ref.current = { offsetHeight: 120 }
     return findClientElement(group, (element) => element.props.className === 'dshp-assistant-group-toggle')
   }
-  let toggle = groupToggle(renderClientElement(workspaceRegistration.component({ wide: true, useSessions: officialUseSessions })), 'partners')
+  let toggle = groupToggle(sidebar(), 'partners')
   assert.equal(toggle.props['aria-expanded'], true)
   assert.equal(toggle.props['aria-controls'], 'dshp-assistant-group-partners')
   toggle.props.onClick()
   await new Promise((resolve) => setImmediate(resolve))
   assert.deepEqual(JSON.parse(JSON.stringify(rpcPayloads.findLast((entry) => entry.endpoint === 'navigation/set')?.payload)), {
-    collapsed: { partners: true },
+    collapsed: { partners: true, projects: false, dialogues: false },
     apps: { order: [], placement: {} },
   })
-  const collapsedSurface = renderClientElement(workspaceRegistration.component({ wide: true, useSessions: officialUseSessions }))
+  const collapsedSurface = sidebar()
   assert.equal(findClientElement(collapsedSurface, (element) => element.props['data-dshp-assistant-group'] === 'partners').props['data-expanded'], 'false')
   const avatarButtons = findClientElements(collapsedSurface, (element) => element.props.className === 'dshp-assistant-avatar-button')
-  assert.deepEqual(avatarButtons.map((element) => element.props['aria-label']), ['Eva', 'hx-test-乙'])
+  assert.deepEqual(avatarButtons.map((element) => element.props['aria-label']), ['Vora', 'hx-test-乙'])
 
   function navigationView() {
-    const surface = renderClientElement(workspaceRegistration.component({ wide: true, useSessions: officialUseSessions }))
+    const surface = sidebar()
     const expanded = findClientElement(surface, (element) => element.props['data-dshp-assistant-group'] === 'partners').props['data-expanded']
     const notice = findClientElements(surface, (element) => element.props.className === 'dshp-assistant-error')[0]
     return { partners: expanded, error: notice?.props.children ?? null }
   }
   function toggleGroup(id) {
-    groupToggle(renderClientElement(workspaceRegistration.component({ wide: true, useSessions: officialUseSessions })), id).props.onClick()
+    groupToggle(sidebar(), id).props.onClick()
   }
   async function settleNavigationSave(outcome) {
     while (heldNavigationSaves.length === 0) await new Promise((resolve) => setImmediate(resolve))
@@ -1113,65 +996,96 @@ async function checkClientContract() {
   await new Promise((resolve) => setImmediate(resolve))
   assert.deepEqual(navigationView(), { partners: 'true', error: null })
 
-  // The 56px rail shows 更多 for the products, then Eva.
-  const railSurface = renderClientElement(workspaceRegistration.component({ wide: false, useSessions: officialUseSessions }))
+  // The 56px rail shows 更多 for the products, then Vora.
+  const railSurface = sidebar(false)
   assert.equal(findClientElements(railSurface, (element) => element.props['data-dshp-assistant-group'] !== undefined).length, 0)
   assert.deepEqual(
     findClientElements(railSurface, (element) => element.type === 'button').map((element) => element.props['data-dshp-assistant-partner'] ?? element.props['data-dshp-assistant-app'] ?? element.props['aria-label']),
     ['更多', 'partner-eva'],
   )
-  assert.equal(hiddenSessionSnapshots.at(-1).byId.main.id, 'main')
 
-  let workspaceMenu = renderWorkspaceMenu()
-  assert.deepEqual(workspaceMenu.props.items.map((item) => item.id), [
-    'rename',
-    'assistant.workspace.pin',
-    'delete',
+  // The new conversation's target: where its draft works and on which engine it starts.
+  function heroTarget() {
+    hookStateQueue.push({ fake: 'composer stack' })
+    const fragment = heroRegistration.component({})
+    const heroTask = [].concat(fragment.props.children).find((child) => child?.props?.target !== undefined)
+    hookStateQueue.length = 0
+    return heroTask
+  }
+  const target = () => { const { workingDir, engine } = heroTarget().props.target; return JSON.parse(JSON.stringify({ workingDir, engine })) }
+  // Starting a task waits for the host's word that sessions may start; before it, every way to start one does nothing.
+  const actionButton = (label) => findClientElement(sidebar(), (element) => element.type === 'button' && element.props['aria-label'] === label)
+  assert.equal(actionButton('新对话'), undefined)
+  assert.equal(actionButton('在 hx-项目 里新建任务'), undefined)
+  assert.equal(startedSessions, 0)
+  runningEffects = true
+  newChatSeat.component({})
+  runningEffects = false
+  // 对话's 「+」 starts a dialogue, a project's 「+」 a task in that folder; dsh-vora's 用本机 Codex starts one on Codex.
+  actionButton('新对话').props.onClick()
+  assert.equal(startedSessions, 1)
+  assert.deepEqual(target(), { workingDir: null, engine: null })
+  actionButton('在 hx-项目 里新建任务').props.onClick()
+  assert.equal(startedSessions, 2)
+  assert.deepEqual(target(), { workingDir: '/tmp/hx-project', engine: null })
+  await provided.assistantTasks.startNew({ engine: 'codex' })
+  assert.equal(startedSessions, 3)
+  assert.deepEqual(target(), { workingDir: null, engine: 'codex' })
+  const requests = new Set([heroTarget().key])
+  actionButton('新对话').props.onClick()
+  requests.add(heroTarget().key)
+  assert.equal(requests.size, 2, 'every request to start a task remounts the draft')
+  // 添加文件夹 registers the chosen folder with the host and starts a task there; a cancelled chooser does nothing.
+  pickedDirectory = null
+  actionButton('添加文件夹').props.onClick()
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(startedSessions, 4)
+  pickedDirectory = '/tmp/hx-new'
+  actionButton('添加文件夹').props.onClick()
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.deepEqual(JSON.parse(JSON.stringify(createdWorkspaces)), [{ path: '/tmp/hx-new' }])
+  assert.equal(startedSessions, 5)
+  assert.deepEqual(target(), { workingDir: '/tmp/hx-new', engine: null })
+
+  // The draft asks the Host for the chosen folder's draft task, on the requested engine; its composer heads with the
+  // folder picker: 对话, the host's projects, 添加文件夹….
+  await provided.assistantTasks.startNew({ engine: 'codex' })
+  const heroTask = heroTarget()
+  runningEffects = true
+  hookStateQueue.push('/tmp/hx-project', null, '')
+  heroTask.type(heroTask.props)
+  runningEffects = false
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.deepEqual(JSON.parse(JSON.stringify(rpcPayloads.findLast((entry) => entry.endpoint === 'tasks/draft').payload)), { workingDir: '/tmp/hx-project', engine: 'codex' })
+  hookStateQueue.push('/tmp/hx-project', { path: '/tmp/hx-project', task: { id: 'draft-1' }, error: '' }, '')
+  const ready = heroTask.type(heroTask.props)
+  const composer = findClientElement(ready, (element) => element.props.chatId === 'draft-1')
+  assert.notEqual(composer, undefined)
+  const picker = findClientElement(composer.props.head, (element) => element.props.path === '/tmp/hx-project' && Array.isArray(element.props.projects))
+  const menu = picker.type(picker.props)
+  assert.deepEqual(JSON.parse(JSON.stringify(menu.props.items.map((item) => [item.id, item.label, item.note ?? null]))), [
+    ['dshp-dialogue', '对话', null],
+    ['/tmp/hx-project', 'hx-项目', '当前'],
+    ['dshp-add-folder', '添加文件夹…', null],
   ])
-  assert.equal(workspaceMenu.props.items[1].label, '置顶')
-  workspaceMenu.props.onSelect('rename')
-  workspaceMenu.props.onSelect('delete')
-  assert.equal(renamedWorkspace, 1)
-  assert.equal(deletedWorkspace, 1)
-  workspaceMenu.props.onSelect('assistant.workspace.pin')
-  workspaceMenu = renderWorkspaceMenu()
-  assert.equal(workspaceMenu.props.items[1].disabled, true)
-  await new Promise((resolve) => setImmediate(resolve))
-  assert.equal(closedWorkspaceMenu, 1)
-  assert.deepEqual(JSON.parse(JSON.stringify(rpcPayloads.findLast((entry) => entry.endpoint === 'pins/set')?.payload)), {
-    workspaceIds: ['workspace-a'],
-  })
+  // A draft the Host refuses says why and leads to the models.
+  hookStateQueue.push(null, { path: null, task: null, error: 'hx-没有可用模型' }, '')
+  const refused = renderClientElement(heroTask.type(heroTask.props))
+  assert.ok(findClientElement(refused, (element) => element.props.children === '没能准备新任务：hx-没有可用模型') !== undefined)
+  hookStateQueue.length = 0
 
-  workspaceMenu = renderWorkspaceMenu()
-  assert.equal(workspaceMenu.props.items[1].label, '取消置顶')
-  workspaceMenu.props.onSelect('assistant.workspace.pin')
-  await new Promise((resolve) => setImmediate(resolve))
-  assert.equal(closedWorkspaceMenu, 2)
-  assert.deepEqual(JSON.parse(JSON.stringify(rpcPayloads.findLast((entry) => entry.endpoint === 'pins/set')?.payload)), {
-    workspaceIds: [],
-  })
-
-  rejectNextPinSave = true
-  workspaceMenu = renderWorkspaceMenu()
-  workspaceMenu.props.onSelect('assistant.workspace.pin')
-  await new Promise((resolve) => setImmediate(resolve))
-  const failedSurface = renderClientElement(workspaceRegistration.component({ wide: true, useSessions: officialUseSessions }))
-  const failedMenu = findClientElement(failedSurface, (element) => (
-    element.type === 'Menu'
-    && Array.isArray(element.props.items)
-    && element.props.items.some((item) => item.id === 'assistant.workspace.pin')
-  ))
-  const pinFailureToast = findClientElement(failedSurface, (element) => element.type === 'Toast')
-  assert.equal(failedMenu.props.items[1].label, '置顶')
-  assert.equal(pinFailureToast.props.text, 'pins write failed')
-  pinFailureToast.props.onDone()
+  // A task opens in the partner panel; the host's session is never opened for it.
+  findClientElement(sidebar(), (element) => element.props['data-dshp-assistant-task'] === 'task-dialogue').props.onClick()
+  assert.equal(selectedPanels.at(-1), 'assistant-partner')
+  assert.equal(provided.assistantApps.getSnapshot().activeId, null, 'a task opens over the product page')
+  assert.deepEqual(opened, [])
+  assert.ok(!rpcCalls.some((endpoint) => endpoint.startsWith('direct/')), 'the Codex sessions are gone')
 
   assert.deepEqual(rpcCalls.slice(0, 3), [
-    'pins/list',
     'partners/list',
+    'tasks/list',
     'navigation/get',
   ])
-  assert.deepEqual(rpcCalls.filter((endpoint) => endpoint === 'pins/set').length, 3)
 }
 
 async function checkPackageContract() {
@@ -1213,12 +1127,12 @@ async function checkPackageContract() {
 
 const checks = [
   ['configuration defaults and fail-closed parsing', checkConfiguration],
-  ['retired Main state reading and HiEva preferences', checkStatePersistence],
+  ['Vora preferences', checkStatePersistence],
   ['retired Main preset provisioning and ownership conflicts', checkPresetProvisioning],
   ['retired Main preset refusing turns', checkRetiredMainAgent],
   ['RPC payload and error contract', checkRpcContract],
   ['product entry placement and customize rules', checkAppNavigationRules],
-  ['Client slots, product pages over Eva, and navigation contract', checkClientContract],
+  ['Client slots, product pages over Vora, and navigation contract', checkClientContract],
   ['package metadata, exports, and Cordis patch', checkPackageContract],
 ]
 

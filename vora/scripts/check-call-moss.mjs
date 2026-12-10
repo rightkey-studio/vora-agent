@@ -16,7 +16,7 @@ import { MossTrace } from '../packages/dsh-call/dsh/moss-trace.js'
 import { readdirSync } from 'node:fs'
 
 const mock = await startMossMock()
-const PERSONA = { name: 'Eva', aliases: ['伊娃'], prompt: '你是 Eva。' }
+const PERSONA = { name: 'Vora', aliases: ['伊娃'], prompt: '你是 Vora。' }
 const until = async (condition, label) => {
   for (let attempt = 0; attempt < 300; attempt++) { if (condition()) return; await sleep(10) }
   assert.fail('没有等到：' + label)
@@ -64,7 +64,7 @@ try {
     await sleep(50)
     assert.deepEqual(events, [], '握手失败只由 start 报告，不再发 failure')
     assert.throws(() => new MossRoute({ apiKey: ' ', url: mock.url }), /配置 MOSS API Key/)
-    await assert.rejects(new MossRoute({ apiKey: MOCK_KEY, url: mock.url }).start({ persona: { name: 'Eva', prompt: '字'.repeat(8001) }, onEvent() {} }), /人设提示词/)
+    await assert.rejects(new MossRoute({ apiKey: MOCK_KEY, url: mock.url }).start({ persona: { name: 'Vora', prompt: '字'.repeat(8001) }, onEvent() {} }), /人设提示词/)
   }
 
   // ---- route: audio, transcripts, receipts ----
@@ -374,7 +374,7 @@ try {
     server.send('session.delegation.created', { delegation: { id: 'dlg_3' }, objective: '长任务', purpose: 'task', context: [] })
     await until(() => delegated.length === 3, '第三个委托')
     await session.setAttention('listening')
-    assert.equal(delegated[2].signal.reason, 'closed', '结束对话不等于取消：Eva 照常做完')
+    assert.equal(delegated[2].signal.reason, 'closed', '结束对话不等于取消：Vora 照常做完')
     release.resolve({ result: '迟到的结果' })
     assert.deepEqual([session.state.attention, session.state.cloudConnected, session.state.stage], ['listening', false, '本地待机'])
     assert.deepEqual(mediaCalls.slice(-2), ['standby:true', 'clear'])
@@ -471,7 +471,7 @@ try {
     assert.equal(session.state.phase, 'idle')
   }
 
-  // ---- a task that takes long: one spoken word that it goes on, then closed on the route while Eva goes on ----
+  // ---- a task that takes long: one spoken word that it goes on, then closed on the route while Vora goes on ----
   {
     let hooks
     const media = {
@@ -496,7 +496,7 @@ try {
     assert.equal(still.content, '这件事还在处理，需要多一点时间')
     const closed = await server.next('session.commentary.append', frame => frame.delegation_id === 'dlg_slow' && frame.status === 'completed')
     assert.equal(closed.content, '这件事比较久，还没做完；做完的结果会留在聊天里')
-    assert.equal(delegated[0].signal.reason, 'timeout', '超时只停止等待：执行方按非取消处理，Eva 照常做完')
+    assert.equal(delegated[0].signal.reason, 'timeout', '超时只停止等待：执行方按非取消处理，Vora 照常做完')
     assert.equal(session.delegations.size, 0)
 
     // A deadline the service gives closes the task a margin before it.
@@ -528,12 +528,12 @@ try {
   } finally { await rm(directory, { recursive: true, force: true }) }
 
   // ---- persona context ----
-  const binding = { persona: '你的名字是 Eva，称呼用户为 Boss。', userProfile: '用户常驻上海。' }
+  const binding = { persona: '你的名字是 Vora，称呼用户为 Boss。', userProfile: '用户常驻上海。' }
   const defaults = resolveVoiceSettings({})
   {
     const context = mossContext(binding, { ...defaults, customInstructions: '周末不谈工作。', mossApiKey: 'secret-key' })
-    assert.equal(context.persona.name, 'Eva')
-    assert.ok(context.persona.aliases.includes('伊娃'))
+    assert.equal(context.persona.name, 'Vora')
+    assert.ok(context.persona.aliases.includes('Vora'))
     assert.ok(context.persona.prompt.startsWith(binding.persona), '人设以继承的人格开头')
     assert.match(context.persona.prompt, /end_conversation/)
     assert.match(context.persona.prompt, /刚被叫醒、这次对话刚开始时，先像熟人一样自然地应一声/, '刚接通先打招呼，不接着之前的话题')
@@ -545,10 +545,10 @@ try {
     assert.match(mossContext(binding, { ...defaults, personaRouting: '只在用户说“去办”时交给后台。' }).persona.prompt, /去办/)
     const bare = mossContext(binding, { ...defaults, inheritPersona: false, inheritUserProfile: false })
     assert.doesNotMatch(bare.persona.prompt, /Boss/); assert.equal(bare.instructions, '')
-    assert.throws(() => mossContext({ persona: '你是 Eva。' + '长'.repeat(8000), userProfile: '' }, defaults), /超过 MOSS 的 8000 字上限/)
+    assert.throws(() => mossContext({ persona: '你是 Vora。' + '长'.repeat(8000), userProfile: '' }, defaults), /超过 MOSS 的 8000 字上限/)
     assert.notEqual(context.revision, bare.revision)
 
-    // Eva's recent chat goes into the session instructions as a read-only block, newest lines kept.
+    // Vora's recent chat goes into the session instructions as a read-only block, newest lines kept.
     const chat = [{ role: 'user', text: '明天要交周报' }, { role: 'assistant', text: '好的，我提醒你。\n下午三点前交。' }]
     const told = mossContext(binding, defaults, chat)
     const history = told.blocks.find(block => block.id === 'history')
@@ -579,7 +579,7 @@ try {
       store: { state: stored, update: async change => { change(stored) } },
       settings: async () => settings, identity: async () => binding,
       conversation: async () => [{ role: 'user', text: '下午有什么安排？' }, { role: 'assistant', text: '三点开会。' }],
-      recordCall: stretch => { if (failRecord) throw new Error('Eva 不在'); recorded.push(stretch) },
+      recordCall: stretch => { if (failRecord) throw new Error('Vora 不在'); recorded.push(stretch) },
       delegate: task => { delegatedTasks.push([task.objective, recorded.length]); return Promise.resolve({ result: '记好了。' }) },
       createMedia: () => media, devices: async () => [{ deviceId: 'mic-1', label: '内置麦克风' }],
       createRoute: config => new MossRoute({ apiKey: config.mossApiKey, url: mock.url }),
@@ -592,7 +592,7 @@ try {
 
     let snapshot = await host.handle('voice/ensure-listening', surface)
     assert.deepEqual([snapshot.state.phase, snapshot.state.attention, snapshot.state.voiceRoute, snapshot.state.local], ['active', 'listening', 'moss', true])
-    assert.ok(snapshot.state.wake.names.includes('Eva'))
+    assert.ok(snapshot.state.wake.names.includes('Vora'))
     assert.equal(snapshot.state.wake.keywords, undefined)
     await assert.rejects(host.handle('voice/control', { ...surface, action: 'interrupt' }), /本地待机/)
 
@@ -603,11 +603,11 @@ try {
     const sentPersona = server.frames.find(frame => frame.action === 'session.update').session
     assert.ok(sentPersona.persona.prompt.startsWith(binding.persona))
     assert.match(sentPersona.instructions, /用户常驻上海/)
-    assert.match(sentPersona.instructions, /用户：下午有什么安排？\n你：三点开会。$/, '对话开始时带上 Eva 的近期聊天')
+    assert.match(sentPersona.instructions, /用户：下午有什么安排？\n你：三点开会。$/, '对话开始时带上 Vora 的近期聊天')
     assert.equal(host.applied.revision, host.sent.revision)
     assert.equal(host.acquireMaintenance(), null, '对话中不让出给插件更新')
 
-    // What was said goes into Eva's timeline before a task, so she reads it with the task.
+    // What was said goes into Vora's timeline before a task, so she reads it with the task.
     server.send('input.transcript.done', { text: '今天好累', turn: 't1' })
     server.send('output.transcript.done', { run_id: 'o1', turn_id: 't1', text: '辛苦了，早点休息。' })
     server.send('input.transcript.done', { text: '帮我记个待办：明天买牛奶', turn: 't2' })
@@ -627,7 +627,7 @@ try {
     server.send('input.transcript.done', { text: '好的谢谢', turn: 't3' })
     await sleep(30)
     host.flushCall()
-    assert.match(host.state({}).state.error, /通话记录没能写进 Eva 的聊天/)
+    assert.match(host.state({}).state.error, /通话记录没能写进 Vora 的聊天/)
     failRecord = false
 
     snapshot = await host.handle('voice/microphone', surface)

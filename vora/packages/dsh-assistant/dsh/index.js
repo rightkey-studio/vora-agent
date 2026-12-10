@@ -2,9 +2,9 @@
 // 所有 DSH 调用都在 dsh/ 目录里，core/ 只依赖插件自己的接口。
 //
 // 伙伴系统（partner-runtime.js）由插件自己的消息库持有时间线，DSH 只是引擎句柄，
-// 浏览器经 partner-rpc.js 的端点读写。用户的主助理是 Eva 的主任务：跨插件的
-// assistantMain（main-partner.js）、HiEva 页面、维护执行器与上下文预览都只认它。
-// 伙伴系统之前的 Assistant Main 已经退役：它的 Session 迁移后是 Eva 的 history，
+// 浏览器经 partner-rpc.js 的端点读写。用户的主助理是 Vora 的主任务：跨插件的
+// assistantMain（main-partner.js）、Vora 页面、维护执行器与上下文预览都只认它。
+// 伙伴系统之前的 Assistant Main 已经退役：它的 Session 迁移后是 Vora 的 history，
 // 只读；这里只保留它的预设登记（agent.js 让该预设的会话拒绝新轮次）与状态文件读取。
 import { randomUUID } from 'node:crypto'
 import { constants } from 'node:fs'
@@ -25,12 +25,10 @@ import { ASSISTANT_ROOT, cachedAssistantSettings, ensureAssistantHome } from './
 
 export const name = 'dsh-assistant'
 // Only what every plugin page needs: the partner runtime asks DSH for its
-// engine services itself, so a DSH without one still opens HiEva (partner-runtime.js).
+// engine services itself, so a DSH without one still opens Vora (partner-runtime.js).
 export const inject = ['webServer', 'connection']
 
 export const ASSISTANT_PRESET = 'assistant'
-export const STATE_FILE = join(ASSISTANT_ROOT, 'state.json')
-export const PINS_FILE = join(ASSISTANT_ROOT, 'pins.json')
 export const NAVIGATION_FILE = join(ASSISTANT_ROOT, 'navigation.json')
 
 const RPC_CHANNEL = '/dsh-assistant'
@@ -43,132 +41,37 @@ const TIME_CONTEXT_ROW = Object.freeze([
   '  config:',
   '    refreshIntervalMs: 0',
 ])
-const INITIAL_STATE = Object.freeze({
-  version: 1,
-  activeSessionId: null,
-  candidateSessionId: null,
-  retiringSessionId: null,
-  generation: 0,
-})
-const MAX_PINNED_WORKSPACES = 100
-const NAVIGATION_VERSION = 2
+const NAVIGATION_VERSION = 3
 const APP_ID_PATTERN = /^[a-z][a-z0-9-]{0,63}$/
 const MAX_NAVIGATION_APPS = 100
 const APP_PLACEMENTS = Object.freeze(['top', 'more'])
+// The sidebar's foldable groups. A file written before a group existed leaves it out: it starts expanded.
+const NAVIGATION_GROUPS = Object.freeze(['partners', 'projects', 'dialogues'])
 const INITIAL_NAVIGATION_STATE = Object.freeze({
   version: NAVIGATION_VERSION,
-  collapsed: Object.freeze({ partners: false }),
+  collapsed: Object.freeze({ partners: false, projects: false, dialogues: false }),
   apps: Object.freeze({ order: Object.freeze([]), placement: Object.freeze({}) }),
 })
 
 class AssistantBadRequestError extends Error {}
-
-function isNullableString(value) {
-  return value === null || (typeof value === 'string' && value.length > 0)
-}
-
-export function validateAssistantState(value) {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
-    throw new Error('Assistant state must be a JSON object')
-  }
-  if (value.version !== 1) throw new Error('unsupported Assistant state version')
-  if (!isNullableString(value.activeSessionId)) throw new Error('activeSessionId must be a non-empty string or null')
-  if (!isNullableString(value.candidateSessionId)) throw new Error('candidateSessionId must be a non-empty string or null')
-  if (!isNullableString(value.retiringSessionId)) throw new Error('retiringSessionId must be a non-empty string or null')
-  if (!Number.isSafeInteger(value.generation) || value.generation < 0) throw new Error('generation must be a non-negative integer')
-  if (value.candidateSessionId !== null && value.retiringSessionId !== null) {
-    throw new Error('candidateSessionId and retiringSessionId cannot both be set')
-  }
-  if (value.activeSessionId === null && value.generation !== 0) {
-    throw new Error('generation must be zero before the first Main is promoted')
-  }
-  if (value.activeSessionId !== null && value.generation === 0) {
-    throw new Error('generation must be positive when an active Main exists')
-  }
-  if (value.retiringSessionId !== null && value.activeSessionId === null) {
-    throw new Error('retiringSessionId requires an active Main')
-  }
-  const ids = [value.activeSessionId, value.candidateSessionId, value.retiringSessionId].filter(Boolean)
-  if (new Set(ids).size !== ids.length) throw new Error('Assistant state session ids must be distinct')
-  return {
-    version: 1,
-    activeSessionId: value.activeSessionId,
-    candidateSessionId: value.candidateSessionId,
-    retiringSessionId: value.retiringSessionId,
-    generation: value.generation,
-  }
-}
-
-export async function readAssistantState(path = STATE_FILE) {
-  let raw
-  try {
-    raw = await readFile(path, 'utf8')
-  } catch (error) {
-    if (error?.code === 'ENOENT') return { ...INITIAL_STATE }
-    throw new Error('cannot read Assistant state: ' + (error?.message ?? error))
-  }
-  try {
-    return validateAssistantState(JSON.parse(raw))
-  } catch (error) {
-    throw new Error('Assistant state is invalid; refusing to overwrite it: ' + (error?.message ?? error))
-  }
-}
-
-// The DSH Sessions the retired Assistant Main named. They are Eva's from
-// before the partner system, so engine UIs hide them like her own engine
-// sessions; a state file that cannot be read hides nothing.
-export async function retiredMainSessionIds(path = STATE_FILE) {
-  try {
-    const state = await readAssistantState(path)
-    return [state.activeSessionId, state.candidateSessionId, state.retiringSessionId].filter(Boolean)
-  } catch {
-    return []
-  }
-}
-
-export function validatePinnedWorkspaceState(value) {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
-    throw new Error('Assistant pins state must be a JSON object')
-  }
-  if (value.version !== 1) throw new Error('unsupported Assistant pins state version')
-  if (!Array.isArray(value.workspaceIds)) throw new Error('workspaceIds must be an array')
-  if (value.workspaceIds.length > MAX_PINNED_WORKSPACES) {
-    throw new Error(`workspaceIds cannot contain more than ${MAX_PINNED_WORKSPACES} entries`)
-  }
-  const workspaceIds = value.workspaceIds.map((workspaceId) => {
-    if (typeof workspaceId !== 'string' || workspaceId.length === 0 || workspaceId.length > 256) {
-      throw new Error('workspaceIds must contain non-empty strings no longer than 256 characters')
-    }
-    return workspaceId
-  })
-  if (new Set(workspaceIds).size !== workspaceIds.length) throw new Error('workspaceIds must be unique')
-  return { version: 1, workspaceIds }
-}
-
-export async function readPinnedWorkspaceState(path = PINS_FILE) {
-  let raw
-  try {
-    raw = await readFile(path, 'utf8')
-  } catch (error) {
-    if (error?.code === 'ENOENT') return { version: 1, workspaceIds: [] }
-    throw new Error('cannot read Assistant pins state: ' + (error?.message ?? error))
-  }
-  try {
-    return validatePinnedWorkspaceState(JSON.parse(raw))
-  } catch (error) {
-    throw new Error('Assistant pins state is invalid; refusing to overwrite it: ' + (error?.message ?? error))
-  }
-}
 
 export function validateNavigationState(value) {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
     throw new Error('Assistant navigation state must be a JSON object')
   }
   if (value.version !== NAVIGATION_VERSION) throw new Error('unsupported Assistant navigation state version')
-  if (!isPlainObject(value.collapsed) || Object.keys(value.collapsed).join() !== 'partners' || typeof value.collapsed.partners !== 'boolean') {
-    throw new Error('collapsed must contain exactly the boolean group partners')
+  if (!isPlainObject(value.collapsed) || Object.entries(value.collapsed).some(([group, folded]) => !NAVIGATION_GROUPS.includes(group) || typeof folded !== 'boolean')) {
+    throw new Error(`collapsed may only hold the boolean groups ${NAVIGATION_GROUPS.join(', ')}`)
   }
-  return { version: NAVIGATION_VERSION, collapsed: { partners: value.collapsed.partners }, apps: validateAppNavigation(value.apps) }
+  return { version: NAVIGATION_VERSION, collapsed: Object.fromEntries(NAVIGATION_GROUPS.map(group => [group, value.collapsed[group] ?? false])), apps: validateAppNavigation(value.apps) }
+}
+
+// Version 2 had a Codex group and a choice of Vora or Codex for the new conversation; tasks replaced both
+// (partners-plan §4.3). The partners' folding and the product entries carry over.
+function migrateNavigationState(value) {
+  if (!isPlainObject(value) || value.version !== 2 || !isPlainObject(value.collapsed)) return value
+  const partners = value.collapsed.partners
+  return { version: NAVIGATION_VERSION, collapsed: typeof partners === 'boolean' ? { partners } : {}, apps: value.apps }
 }
 
 // Where each product entry sits (the top level or 更多) and their shared order. Only what the user changed is kept:
@@ -208,7 +111,7 @@ export async function readNavigationState(path = NAVIGATION_FILE) {
     throw new Error('cannot read Assistant navigation state: ' + (error?.message ?? error))
   }
   try {
-    return validateNavigationState(JSON.parse(raw))
+    return validateNavigationState(migrateNavigationState(JSON.parse(raw)))
   } catch {
     return initialNavigationState()
   }
@@ -246,10 +149,6 @@ async function writePrivateJsonState(normalized, path, temporaryPrefix) {
     await unlink(temporary).catch(() => {})
     throw error
   }
-}
-
-export async function writePinnedWorkspaceState(state, path = PINS_FILE) {
-  return writePrivateJsonState(validatePinnedWorkspaceState(state), path, '.pins-')
 }
 
 export async function writeNavigationState(state, path = NAVIGATION_FILE) {
@@ -410,11 +309,10 @@ export async function provisionAssistantPreset(agentPresets, retain = () => {}) 
   return preset.path
 }
 
-// HiEva's view preferences: pinned projects, the folded partner group and where the product entries sit. Writes
+// Vora's view preferences: the folded navigation groups and where the product entries sit. Writes
 // go out one after another, so the newest request decides what is kept.
 export class HiEvaPreferences {
-  constructor({ pinsFile = PINS_FILE, navigationFile = NAVIGATION_FILE } = {}) {
-    this.pinsFile = pinsFile
+  constructor({ navigationFile = NAVIGATION_FILE } = {}) {
     this.navigationFile = navigationFile
     this.tail = Promise.resolve()
   }
@@ -423,19 +321,6 @@ export class HiEvaPreferences {
     const current = this.tail.then(operation, operation)
     this.tail = current.catch(() => {})
     return current
-  }
-
-  pinnedWorkspaces() {
-    return this.run(async () => ({ workspaceIds: (await readPinnedWorkspaceState(this.pinsFile)).workspaceIds }))
-  }
-
-  setPinnedWorkspaces(workspaceIds) {
-    return this.run(async () => {
-      await readPinnedWorkspaceState(this.pinsFile)
-      const state = validatePinnedWorkspaceState({ version: 1, workspaceIds })
-      await writePinnedWorkspaceState(state, this.pinsFile)
-      return { workspaceIds: state.workspaceIds }
-    })
   }
 
   navigation() {
@@ -495,7 +380,7 @@ async function preferenceWrite(write, field) {
 /**
  * @param {{ preferences: HiEvaPreferences, partners: () => Function, mainSession: () => object | null, settings?: () => object }} options
  *   `partners` serves the partner endpoints once the partner runtime is up;
- *   `mainSession` is the DSH Session Eva's canonical session runs on now, if open.
+ *   `mainSession` is the DSH Session Vora's canonical session runs on now, if open.
  */
 export function createAssistantRpcHandler({ preferences, partners, mainSession, settings = cachedAssistantSettings }) {
   return async (endpoint, payload, signal) => {
@@ -506,14 +391,6 @@ export function createAssistantRpcHandler({ preferences, partners, mainSession, 
         return ok(assistantContext(settings(), mainSession()))
       }
       if (endpoint === 'context/usage') return ok(mainUsage(mainSession(), payload))
-      if (endpoint === 'pins/list') {
-        if (!isEmptyPayload(payload)) throw new AssistantBadRequestError('pins/list payload must be an empty object')
-        return ok(await preferences.pinnedWorkspaces())
-      }
-      if (endpoint === 'pins/set') {
-        const { workspaceIds } = exactPayload(endpoint, payload, ['workspaceIds'])
-        return ok(await preferenceWrite(() => preferences.setPinnedWorkspaces(workspaceIds), 'workspaceIds'))
-      }
       if (endpoint === 'git/branches') {
         const { path } = exactPayload(endpoint, payload, ['path'])
         return ok(await readBranches(path))
@@ -543,7 +420,7 @@ export async function apply(ctx, config = {}) {
   const home = await ensureAssistantHome()
   // The retired Main's preset, so its Session still opens read-only.
   if (cachedAssistantSettings().enabled) ctx.inject(['agentPresets'], scope => provisionAssistantPreset(scope.agentPresets, dispose => scope.effect(() => dispose)))
-  // What product plugins give Eva's main task; it outlives a restart of the partner runtime.
+  // What product plugins give Vora's main task; it outlives a restart of the partner runtime.
   const products = new ProductCapabilities()
   ctx.plugin(partnerRuntime, { root: ASSISTANT_ROOT, products, ...(config?.codex ? { codex: config.codex } : {}) })
   const main = createAssistantMain(ctx, products)
@@ -552,7 +429,7 @@ export async function apply(ctx, config = {}) {
   const partners = () => {
     const runtime = ctx.get('assistantPartners')
     if (!runtime) throw new PartnerError('runtime-unavailable', '伙伴运行时尚未就绪')
-    partnerRpc ??= createPartnerRpc(runtime, { retiredSessionIds: () => retiredMainSessionIds() })
+    partnerRpc ??= createPartnerRpc(runtime)
     return partnerRpc
   }
   const mainSession = () => evaLiveAgent(ctx.get('assistantPartners'))?.session ?? null
@@ -564,7 +441,6 @@ export async function apply(ctx, config = {}) {
 }
 
 export const __test = {
-  INITIAL_STATE,
   INITIAL_NAVIGATION_STATE,
   RPC_CHANNEL,
   AssistantBadRequestError,

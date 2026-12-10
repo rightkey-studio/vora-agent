@@ -27,7 +27,7 @@ export default function App() {
   }, [pathname, root]);
   if (pathname.startsWith("/admin")) return <Outlet />;
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="flex h-full flex-col">
       <NavigationProgress active={navigation.state === "loading"} />
       <a
         href="#news-main"
@@ -38,7 +38,8 @@ export default function App() {
       <Sidebar changelogVersion={null} />
       <main
         id="news-main"
-        className="min-w-0 flex-1 pb-[calc(72px+env(safe-area-inset-bottom))] lg:px-6 lg:pb-[56px] lg:pt-5"
+        data-vora-stage-panel
+        className="news-scroll min-h-0 min-w-0 flex-1 pb-[calc(72px+env(safe-area-inset-bottom))] lg:px-6 lg:pb-[56px] lg:pt-5"
       >
         <div className="mx-auto w-full max-w-[640px] px-4 lg:max-w-[var(--page-max-wide)] lg:px-0">
           <Outlet />

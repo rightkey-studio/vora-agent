@@ -17,7 +17,7 @@ const ENGINE_NAMES = Object.freeze({ dsh: 'DSH', codex: 'Codex' })
 export const engineName = id => ENGINE_NAMES[id] ?? id
 // A source that offers nothing now is named in the picker by why, with what
 // the engine says can be done about it on this computer (EngineCatalog
-// failures); choosing that row opens the engines page of the settings.
+// failures); choosing that row opens Settings · Models.
 const ABSENT_LABELS = Object.freeze({ missing: '未安装', 'signed-out': '未登录', disconnected: '已断开' })
 
 const ALL_VIEW = 'all'
@@ -162,8 +162,8 @@ function ModelPicker({ name, current, catalog, picks, pending, sessionEngine, bu
 // a switch carries over. `onSwitchRegistered` hears of a switch the user has
 // just registered for the next message (`{ engine, model }` by name), so the
 // composer can say so for a moment; while it waits, the model name stays accented.
-export function ModelControls({ call, partnerId, onNotice, engineSwitch, modelChange, conversed, onSwitchRegistered, onOpenEngines }) {
-  const [state, setState] = useState({ phase: 'loading', partnerId, view: null, catalog: null, picks: null })
+export function ModelControls({ call, chatId, onNotice, engineSwitch, modelChange, conversed, onSwitchRegistered, onOpenEngines }) {
+  const [state, setState] = useState({ phase: 'loading', chatId, view: null, catalog: null, picks: null })
   const [detail, setDetail] = useState(null)
   const [busy, setBusy] = useState('')
   const [asking, setAsking] = useState(null)
@@ -175,16 +175,16 @@ export function ModelControls({ call, partnerId, onNotice, engineSwitch, modelCh
   // panel, keeps what is shown until it answers.
   const read = useCallback(() => {
     let live = true
-    call('partners/model', { partnerId }).then(
-      ({ catalog, picks, workModes: _modes, ...view }) => { if (live) setState({ phase: 'ready', partnerId, view, catalog, picks }) },
-      error => { if (live) { setState(current => (current.phase === 'ready' && current.partnerId === partnerId ? current : { phase: 'error', partnerId, view: null, catalog: null, picks: null })); onNotice(`读取模型失败：${failureText(error)}`) } },
+    call('partners/model', { chatId }).then(
+      ({ catalog, picks, workModes: _modes, ...view }) => { if (live) setState({ phase: 'ready', chatId, view, catalog, picks }) },
+      error => { if (live) { setState(current => (current.phase === 'ready' && current.chatId === chatId ? current : { phase: 'error', chatId, view: null, catalog: null, picks: null })); onNotice(`读取模型失败：${failureText(error)}`) } },
     )
     return () => { live = false }
-  }, [partnerId])
+  }, [chatId])
   useEffect(() => {
-    setState(current => (current.partnerId === partnerId ? current : { phase: 'loading', partnerId, view: null, catalog: null, picks: null }))
+    setState(current => (current.chatId === chatId ? current : { phase: 'loading', chatId, view: null, catalog: null, picks: null }))
     return read()
-  }, [partnerId, engineSwitch, modelChange])
+  }, [chatId, engineSwitch, modelChange])
 
   const route = state.view?.route
   const fallback = state.catalog?.fallback
@@ -198,15 +198,15 @@ export function ModelControls({ call, partnerId, onNotice, engineSwitch, modelCh
     if (!engine || !provider || !modelId) return
     let live = true
     setDetail(null)
-    call('partners/model/describe', { partnerId, engine, provider, model: modelId }).then(value => { if (live) setDetail(value) }, () => {})
+    call('partners/model/describe', { chatId, engine, provider, model: modelId }).then(value => { if (live) setDetail(value) }, () => {})
     return () => { live = false }
-  }, [partnerId, engine, provider, modelId])
+  }, [chatId, engine, provider, modelId])
 
   if (state.phase !== 'ready') return null
   async function change(kind, payload) {
     setBusy(kind)
     try {
-      const value = await call('partners/model/set', { partnerId, ...payload })
+      const value = await call('partners/model/set', { chatId, ...payload })
       setState(current => ({ ...current, view: value }))
       if (kind === 'model' && value.pending) {
         const chosen = state.catalog.sources.find(source => source.engine === payload.engine && source.id === payload.provider)?.models.find(row => row.id === payload.model)
@@ -324,23 +324,27 @@ function fileItems(files, query) {
     .slice(0, SUGGESTIONS_MAX)
     .map(({ file }) => {
       const shown = file.kind === 'directory' ? `${file.path}/` : file.path
-      return { key: `file:${file.project}:${file.path}`, kind: 'insert', icon: file.kind === 'directory' ? 'folder' : 'file', label: shown, note: several ? file.project : undefined, insert: `@${file.project}/${shown}` }
+      return { key: `file:${file.project}:${file.path}`, kind: 'insert', icon: file.kind === 'directory' ? 'folder' : 'file', label: shown, note: several ? file.project : undefined, insert: `@${file.base}${shown}` }
     })
 }
 
 // What `@` and the + offer, as Cindy's composer panel: with nothing typed,
-// what can be added (files from this computer) and the partner's directories
-// (its linked projects, each one a reference to the whole folder, and adding
-// another); with a query, the files and folders of those projects that match.
+// what can be added (files from this computer) and the chat's directories
+// (a partner's linked projects, each one a reference to the whole folder, and
+// adding another; a Codex session's one fixed project); with a query, the
+// files and folders of those projects that match. A mention is written from
+// the project's `base`: `name/` for a partner, `./` inside a Codex session.
 const ATTACH = Object.freeze({ key: 'action:attach', kind: 'attach', icon: 'attach', label: '添加文件、图片或视频…' })
 const ADD_DIRECTORY = Object.freeze({ key: 'action:directory', kind: 'add-directory', icon: 'folder-add', label: '添加目录…' })
 
 function referenceGroups(query, { files, projects }) {
   if (query) return [{ value: 'files', label: null, items: fileItems(files, query) }]
   const linked = projects.filter(project => project.linked)
+  const fixed = linked.some(project => project.fixed)
+  const directories = linked.map(project => ({ key: `directory:${project.path}`, kind: 'insert', icon: 'folder', label: project.name, path: project.path, removable: !project.fixed, insert: `@${project.base}` }))
   return [
     { value: 'add', label: '添加', items: [ATTACH] },
-    { value: 'directories', label: '目录', items: [...linked.map(project => ({ key: `directory:${project.path}`, kind: 'insert', icon: 'folder', label: project.name, path: project.path, removable: true, insert: `@${project.name}/` })), ADD_DIRECTORY] },
+    { value: 'directories', label: '目录', items: fixed ? directories : [...directories, ADD_DIRECTORY] },
   ]
 }
 
@@ -355,7 +359,7 @@ function emptyText(texts, source, query) {
 
 // The skills, or the files and projects, read again each time a list opens:
 // both change in the settings. `reload` reads them again while it stays open.
-function useSources(call, partnerId, kind) {
+function useSources(call, chatId, kind) {
   const [state, setState] = useState({ skill: null, files: null, projects: null })
   const [round, setRound] = useState(0)
   useEffect(() => {
@@ -363,7 +367,7 @@ function useSources(call, partnerId, kind) {
     let live = true
     const read = (key, endpoint, pick) => {
       setState(current => ({ ...current, [key]: { phase: current[key]?.phase === 'ready' ? 'ready' : 'loading', rows: current[key]?.rows ?? [] } }))
-      call(endpoint, { partnerId }).then(
+      call(endpoint, { chatId }).then(
         value => { if (live) setState(current => ({ ...current, [key]: { phase: 'ready', rows: pick(value) } })) },
         error => { if (live) setState(current => ({ ...current, [key]: { phase: 'error', rows: [], error: failureText(error) } })) },
       )
@@ -374,24 +378,26 @@ function useSources(call, partnerId, kind) {
       read('projects', 'partners/projects', value => value.projects)
     }
     return () => { live = false }
-  }, [kind, partnerId, round])
+  }, [kind, chatId, round])
   return [state, () => setRound(value => value + 1)]
 }
 
 // The actions behind a reference panel's rows that are not text to insert:
-// files from this computer, picking and unlinking directories.
-function useReferenceActions({ call, partnerId, reload, onAttach, onNotice }) {
+// files from this computer, picking and unlinking directories. Only a
+// partner's chat offers the directory actions (a Codex session's project is
+// fixed), so they name the partner.
+function useReferenceActions({ call, chatId, reload, onAttach, onNotice }) {
   return {
     attach: onAttach,
     async addDirectory() {
       try {
-        await call('partners/projects/pick', { partnerId })
+        await call('partners/projects/pick', { partnerId: chatId })
         reload()
       } catch (error) { onNotice(`添加目录失败：${failureText(error)}`) }
     },
     async removeDirectory(path) {
       try {
-        await call('partners/projects/set', { partnerId, path, linked: false })
+        await call('partners/projects/set', { partnerId: chatId, path, linked: false })
         reload()
       } catch (error) { onNotice(`移除目录失败：${failureText(error)}`) }
     },
@@ -438,7 +444,7 @@ function SuggestPanel({ label, groups, empty, search = null, keyboardSource = nu
 // written into the draft (in place of the `@`, or at the end); an action adds
 // files from this computer or a directory and takes the `@` away; closing it
 // without a choice leaves the `@` as written.
-export function AddPicker({ call, partnerId, busy, request, onInsert, onRemoveMention, onClose, onAttach, onNotice }) {
+export function AddPicker({ call, chatId, busy, request, onInsert, onRemoveMention, onClose, onAttach, onNotice }) {
   const container = useContext(PortalContainer)
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -449,8 +455,8 @@ export function AddPicker({ call, partnerId, busy, request, onInsert, onRemoveMe
     setQuery('')
     setOpen(true)
   }, [request?.id])
-  const [sources, reload] = useSources(call, partnerId, open ? 'reference' : null)
-  const actions = useReferenceActions({ call, partnerId, reload, onAttach, onNotice })
+  const [sources, reload] = useSources(call, chatId, open ? 'reference' : null)
+  const actions = useReferenceActions({ call, chatId, reload, onAttach, onNotice })
   const search = query.trim().toLowerCase()
   const source = search ? sources.files : sources.projects
   const groups = referenceGroups(search, { files: sources.files?.rows ?? [], projects: sources.projects?.rows ?? [] }).filter(group => group.items.length > 0)
@@ -508,7 +514,7 @@ export function AddPicker({ call, partnerId, busy, request, onInsert, onRemoveMe
 // while it is open, Base UI moves the highlight and Enter picks, and Tab picks
 // too. The text is the draft's: Base UI's own value changes (Esc clearing, a
 // pick replacing the whole text) are ignored.
-export function SuggestingInput({ call, partnerId, value, onText, inputRef, onKeyDown, readOnly, onMention, ...textareaProps }) {
+export function SuggestingInput({ call, chatId, value, onText, inputRef, onKeyDown, readOnly, onMention, ...textareaProps }) {
   const container = useContext(PortalContainer)
   const [caret, setCaret] = useState(null)
   const [dismissed, setDismissed] = useState(null)
@@ -518,7 +524,7 @@ export function SuggestingInput({ call, partnerId, value, onText, inputRef, onKe
   const wordKey = word ? `${word.kind}:${word.start}` : null
   const open = word?.kind === 'skill' && !readOnly && dismissed !== wordKey
   const kind = open ? word.kind : null
-  const [sources] = useSources(call, partnerId, kind)
+  const [sources] = useSources(call, chatId, kind)
 
   useEffect(() => { if (!word) setDismissed(null) }, [wordKey])
 

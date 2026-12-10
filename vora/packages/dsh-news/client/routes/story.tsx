@@ -208,7 +208,7 @@ export default function StoryPage() {
         </div>
       </header>
 
-      <div ref={sectionBar} data-stuck={sectionBarStuck || undefined} className="sticky-bar sticky top-0 z-20 -mx-4 mt-5 px-4 py-2 lg:top-14 lg:mx-0 lg:px-0">
+      <div ref={sectionBar} data-stuck={sectionBarStuck || undefined} className="sticky-bar sticky top-0 z-20 -mx-4 mt-5 px-4 py-2 lg:mx-0 lg:px-0">
         <PillTabs
           size="sm"
           layoutId="story-sections"

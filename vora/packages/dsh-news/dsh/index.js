@@ -27,7 +27,7 @@ export function createRpcHandler(domain) {
 export function assertCollectRequested(call) {
   if (!call.turn.inputs.some((input) => input.grants.userTask)) throw Error('采集需要用户请求')
 }
-// The news tools for Eva's main task, on whichever engine runs it
+// The news tools for Vora's main task, on whichever engine runs it
 // (assistantMain.provideCapabilities): the Assistant runs them only inside
 // that session's running turn and tells them the turn's inputs.
 export function createAssistantTools(domain) {
@@ -102,7 +102,7 @@ export function apply(ctx) {
   const store = new NewsStore(),
     engine = new NewsEngine(runtime, store),
     domain = new NewsDomain(engine)
-  // Eva's main task gets the news tools on whichever engine runs it; the Assistant may arrive after this plugin.
+  // Vora's main task gets the news tools on whichever engine runs it; the Assistant may arrive after this plugin.
   ctx.inject(['assistantMain'], (scope) => {
     scope.effect(() => scope.assistantMain.provideCapabilities('资讯', { tools: createAssistantTools(domain) }), 'dsh-news: assistant capabilities')
   })

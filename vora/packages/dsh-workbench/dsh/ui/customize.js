@@ -181,7 +181,7 @@ function TypeEditor({ type, save, apply }) {
     h(SettingRow, { label: '启用', note: type.builtin ? '内置类型始终启用' : '停用后不能再新建这一类' }, (labelId) => h(Toggle, {
       checked: type.enabled, disabled: type.builtin, 'aria-labelledby': labelId, onCheckedChange: (enabled) => quietly({ enabled }),
     })),
-    h(SettingRow, { label: '完成前必须验证', note: issue ? '缺陷类必须验证' : '需要一条不是 Eva 自报的通过记录' }, (labelId) => h(Toggle, {
+    h(SettingRow, { label: '完成前必须验证', note: issue ? '缺陷类必须验证' : '需要一条不是 Vora 自报的通过记录' }, (labelId) => h(Toggle, {
       checked: type.requireVerification, disabled: issue, 'aria-labelledby': labelId, onCheckedChange: (requireVerification) => quietly({ requireVerification }),
     })),
     h('h3', { className: 'wb-customize-heading' }, '字段'),

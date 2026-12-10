@@ -1,6 +1,6 @@
 # Vora Agent（Super DSH 插件体系）
 
-Vora Agent 是 Vora 的本地 Agent：以 DSH 为底座，用一组独立插件把 Vora 的账号、画布、素材库和创作能力带到用户电脑上。2026-12-05 起产品从「个人生活与工作助理」收口到这条主线，源码与安装命令中的 Super DSH、HiEva、Eva 名称按[系统架构 §7](docs/Knowledge/architecture/system-architecture.md#7-重构顺序与迁移状态)逐步迁移。仓库包名为 `super-dsh`；插件使用 `@dsh-plugins/dsh-<用途>`，目录与设置页名称统一为全小写 `dsh-<用途>`。DSH 是唯一 Runtime，Assistant 提供个人助理基础层，交互层、控制层与产品层共享平台能力；独立插件不等于独立 Agent。系统职责、数据所有权和演进边界见[系统与产品架构](docs/Knowledge/architecture/system-architecture.md)。
+Vora Agent 是 Vora 的本地 Agent：以 DSH 为底座，用一组独立插件把 Vora 的账号、画布、素材库和创作能力带到用户电脑上。2026-12-05 起产品从「个人生活与工作助理」收口到这条主线，源码与安装命令中的 Super DSH、Vora、Vora 名称按[系统架构 §7](docs/Knowledge/architecture/system-architecture.md#7-重构顺序与迁移状态)逐步迁移。仓库包名为 `super-dsh`；插件使用 `@dsh-plugins/dsh-<用途>`，目录与设置页名称统一为全小写 `dsh-<用途>`。DSH 是唯一 Runtime，Assistant 提供个人助理基础层，交互层、控制层与产品层共享平台能力；独立插件不等于独立 Agent。系统职责、数据所有权和演进边界见[系统与产品架构](docs/Knowledge/architecture/system-architecture.md)。
 
 每个插件独立目录、独立安装；插件之间不互相 import，不建立共享实现包。跨插件协作通过明确的元数据、Cordis 服务、RPC 与业务契约，功能依赖须单独声明。
 
@@ -50,11 +50,11 @@ dsh --profile web
 
 ## 使用边界
 
-- 点击侧栏 HiEva 中的 Eva 进入 Assistant 主会话；首次进入创建专属物理 Session。其他伙伴对应 DSH 的 Agent 预设，各自续写一条不属于任何项目的长期会话。`/new` 清模型上下文，保留同一物理 Session 的追加日志；历史会话入口用于升级前已有的归档记录，不把聊天历史等同于长期记忆。
+- 点击侧栏 Vora 中的 Vora 进入 Assistant 主会话；首次进入创建专属物理 Session。其他伙伴对应 DSH 的 Agent 预设，各自续写一条不属于任何项目的长期会话。`/new` 清模型上下文，保留同一物理 Session 的追加日志；历史会话入口用于升级前已有的归档记录，不把聊天历史等同于长期记忆。
 - 工作台使用独立导航和界面，AI 操作复用 Assistant 主会话与产品业务规则。没有可用的唯一主会话时，原始投递仍保存，自动识别与 AI 动作不派发。
-- Call 负责本地音频、待机和云端通话。EVA 通过 Call 视觉服务接入，聊天使用 Assistant 主会话；退出视觉界面不挂断语音。配套接口升级的部署与验收见对应文档。
+- Call 负责本地音频、待机和云端通话。Vora 通过 Call 视觉服务接入，聊天使用 Assistant 主会话；退出视觉界面不挂断语音。配套接口升级的部署与验收见对应文档。
 - Home、Music、Douyin 通过 Host 工具操作外部环境，结果按实际回读报告；注册工具不等于所有会话、设备和权限组合都已验收。
-- Hub 在「设置 → HiEva」统一管理配置与启停；启停权威是 DSH Loader，私有配置文件不维护第二道开关。密钥只存 Host，浏览器只获得已配置状态，详见[配置契约](docs/Knowledge/standards/conventions.md#配置文件格式dsh-pluginsconfigjson0600)。
+- Hub 在「设置 → Vora」统一管理配置与启停；启停权威是 DSH Loader，私有配置文件不维护第二道开关。密钥只存 Host，浏览器只获得已配置状态，详见[配置契约](docs/Knowledge/standards/conventions.md#配置文件格式dsh-pluginsconfigjson0600)。
 - Remote 配对设备拥有当前 DSH 的完整操作权，包括运行 Agent 和执行已授权工具，只向可信设备授权。不要为公开域名配置 DSH `trusted-host`；公网入口、撤销及 Named Tunnel 验收边界见 [Remote](docs/dsh-plugin/dsh-remote.md)。
 
 ## 开发入口

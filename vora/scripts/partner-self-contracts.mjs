@@ -20,7 +20,7 @@ export async function checkSelfContracts() {
   const scratch = join(isolation.pluginsHome, 'hx-images')
   fs.mkdirSync(scratch, { recursive: true })
   try {
-    const eva = registry.create({ name: 'Eva', kind: 'default' })
+    const eva = registry.create({ name: 'Vora', kind: 'default' })
     const custom = registry.create({ name: 'hx-test-自己' })
     const toolsOf = id => Object.fromEntries(partnerTools(registry, id, () => registered, () => {}, settings).map(tool => [tool.name, tool]))
     const evaTools = toolsOf(eva.id)
@@ -35,7 +35,7 @@ export async function checkSelfContracts() {
     for (const name of ['self_profile', 'self_profile_update']) assert.ok(sessionTools.includes(name), `${name} is mounted`)
     engine.handles[0].finish()
 
-    // Eva without an avatar of her own sees the portrait the client shows, as a real file.
+    // Vora without an avatar of her own sees the portrait the client shows, as a real file.
     const evaView = await read(eva.id)
     assert.equal(evaView.avatar.kind, 'eva')
     assert.equal(evaView.avatar.mediaType, 'image/webp')
@@ -58,7 +58,7 @@ export async function checkSelfContracts() {
     await assert.rejects(tools.self_profile_update.execute({ version: before - 1, name: 'hx-test-旧' }), { code: 'version-conflict' })
     await assert.rejects(update({ partnerId: eva.id, name: 'hx-test-越权' }), { code: 'invalid-arguments' })
     await assert.rejects(update({}), { code: 'invalid-arguments', message: /没有要改的项/ })
-    await assert.rejects(update({ name: 'ＥＶＡ' }), { code: 'duplicate-name' })
+    await assert.rejects(update({ name: 'ＶＯＲＡ' }), { code: 'duplicate-name' })
     assert.equal(registry.get(custom.id).version, before)
 
     // Name, description and SOUL as one profile version; the description reaches the next model request.
@@ -145,7 +145,7 @@ export async function checkSelfContracts() {
     // A later step failing says what already took effect.
     await assert.rejects(update({ description: 'hx 改到一半', model: 'hx-missing' }), { code: 'invalid-route', message: /^已生效：简介；之后的改动没有完成：/ })
     assert.equal(registry.get(custom.id).description, 'hx 改到一半')
-    assert.equal(registry.get(eva.id).name, 'Eva', 'nothing reached the other partner')
+    assert.equal(registry.get(eva.id).name, 'Vora', 'nothing reached the other partner')
   } finally {
     await runtime.close()
     isolation.remove()

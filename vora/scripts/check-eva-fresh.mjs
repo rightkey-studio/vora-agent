@@ -6,15 +6,15 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createCheckEnvironment } from './isolated-environment.mjs'
 
-// The old Eva is backed up, not migrated (A-126). On synthetic data shaped
+// The old Vora is backed up, not migrated (A-126). On synthetic data shaped
 // like the Assistant before the partner system, `eva-backup.mjs` copies the
 // old data with an MD5 manifest without touching the source, `reset` refuses
 // a change made after the backup and otherwise clears the old data, the
-// partner store then starts one Eva from the package defaults with nothing in
+// partner store then starts one Vora from the package defaults with nothing in
 // her timeline or memory, and `restore` puts the old data back byte for byte.
 //
 //   node scripts/check-eva-fresh.mjs            the synthetic run
-//   node scripts/check-eva-fresh.mjs inspect    print the fresh-Eva state of $DSH_PLUGINS_HOME (a copy)
+//   node scripts/check-eva-fresh.mjs inspect    print the fresh-Vora state of $DSH_PLUGINS_HOME (a copy)
 const repository = resolve(import.meta.dirname, '..')
 const cli = join(repository, 'scripts/eva-backup.mjs')
 const md5 = path => createHash('md5').update(fs.readFileSync(path)).digest('hex')
@@ -26,7 +26,7 @@ async function inspect() {
   const { PartnerRegistry } = await import('../packages/dsh-assistant/core/partners/registry.js')
   const { ASSISTANT_ROOT } = await import('../packages/dsh-assistant/dsh/config.js')
   const { readAssistantRules } = await import('../packages/dsh-assistant/dsh/context.js')
-  const { EVA_SOUL, ensureDefaultPartner, partnerRules } = await import('../packages/dsh-assistant/dsh/partner-runtime.js')
+  const { DEFAULT_PARTNER_SOUL, ensureDefaultPartner, partnerRules } = await import('../packages/dsh-assistant/dsh/partner-runtime.js')
   const registry = new PartnerRegistry(ASSISTANT_ROOT)
   try {
     const eva = ensureDefaultPartner(registry)
@@ -41,7 +41,7 @@ async function inspect() {
       memories: fs.existsSync(memories) ? fs.readdirSync(memories).filter(name => !['MEMORY.md', 'USER.md'].includes(name)) : [],
       indexEntries: fs.existsSync(join(memories, 'MEMORY.md')) ? fs.readFileSync(join(memories, 'MEMORY.md'), 'utf8').split('\n').filter(line => /^- \[/.test(line)).length : 0,
       userFile: fs.existsSync(join(memories, 'USER.md')) ? fs.readFileSync(join(memories, 'USER.md'), 'utf8').trim().length : 0,
-      soulIsDefault: fs.readFileSync(join(memories, '..', 'SOUL.md'), 'utf8') === EVA_SOUL,
+      soulIsDefault: fs.readFileSync(join(memories, '..', 'SOUL.md'), 'utf8') === DEFAULT_PARTNER_SOUL,
       rulesAreDefault: rules.mainRules === defaults('main.rules') && rules.partnerPersona === defaults('partner.persona') && rules.partnerMemory === defaults('partner.memory'),
     }
     console.log(JSON.stringify(state))
@@ -62,7 +62,7 @@ if (process.argv[2] === 'inspect') {
     const write = (path, text) => { fs.mkdirSync(join(path, '..'), { recursive: true }); fs.writeFileSync(path, text) }
     // Old data: the Main's state and home, the old preset partners, the
     // Assistant configuration with the user's rewrites, the old Main and
-    // preset partner Sessions, the Main's preset, and data that is not Eva's.
+    // preset partner Sessions, the Main's preset, and data that is not Vora's.
     const assistant = join(pluginsHome, 'assistant')
     write(join(assistant, 'state.json'), JSON.stringify({ version: 1, activeSessionId: 'hx-main' }))
     write(join(assistant, 'home/notes.md'), 'hx-旧 Main 的家目录\n')
@@ -111,17 +111,45 @@ if (process.argv[2] === 'inspect') {
     assert.deepEqual(fs.readdirSync(join(dshHome, 'sessions')), ['--hx-project--'], 'only the old Assistant Sessions go')
     assert.equal(fs.readFileSync(join(pluginsHome, 'workbench/data.json'), 'utf8'), 'hx-别的插件\n')
 
-    // The fresh Eva, as the plugin starts her.
+    // The fresh Vora, as the plugin starts her.
     const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url), 'inspect'], { env: process.env, encoding: 'utf8' })
     assert.equal(child.status, 0, child.stderr)
     const fresh = JSON.parse(child.stdout)
-    assert.deepEqual(fresh, { partners: ['Eva'], timeline: 0, memories: [], indexEntries: 0, userFile: 0, soulIsDefault: true, rulesAreDefault: true }, child.stdout)
+    assert.deepEqual(fresh, { partners: ['Vora'], timeline: 0, memories: [], indexEntries: 0, userFile: 0, soulIsDefault: true, rulesAreDefault: true }, child.stdout)
 
-    // Restore: the old data back byte for byte; the fresh Eva kept aside.
+    // Restore: the old data back byte for byte; the fresh Vora kept aside.
     const restored = run(['restore', backup.backup])
     assert.equal(restored.consistent, true)
     assert.deepEqual(sources(), before, 'restore brings back exactly the backed-up data')
     assert.ok(fs.existsSync(join(restored.displaced, 'plugins/assistant/partners.db')), 'the fresh store is kept aside, not deleted')
-    console.log(`Eva fresh start passed: backup of ${manifest.length} files with MD5 manifest and untouched sources, reset refusing a later change and a damaged backup, one Eva with the package SOUL and rules and an empty timeline and memory, other plugins and project Sessions untouched, restore byte for byte`)
+    // The default partner from before the rename: still called Eva with the SOUL she was given, she becomes Vora with
+    // the new opening and the rest of her SOUL kept; a name or SOUL the user wrote stays theirs.
+    const { PartnerRegistry } = await import('../packages/dsh-assistant/core/partners/registry.js')
+    const { DEFAULT_PARTNER_SOUL, ensureDefaultPartner } = await import('../packages/dsh-assistant/dsh/partner-runtime.js')
+    const retiredOpening = '你叫 Eva，女性，是 Boss 的长期生活与工作助手：名字取自《新世纪福音战士》，紫色 🟣 是你的标记。'
+    const opening = DEFAULT_PARTNER_SOUL.slice(0, DEFAULT_PARTNER_SOUL.indexOf('。') + 1)
+    const renamed = (soul, name = 'Eva', others = []) => {
+      const registry = new PartnerRegistry(fs.mkdtempSync(join(root, 'renamed-')))
+      try {
+        for (const other of others) registry.create({ name: other })
+        const before = registry.create({ name, kind: 'default', soul })
+        const after = ensureDefaultPartner(registry)
+        assert.equal(after.id, before.id, 'the same partner, renamed in place')
+        assert.equal(ensureDefaultPartner(registry).version, after.version, 'a second start changes nothing')
+        return { name: after.name, soul: registry.home(after.id).readSoul() }
+      } finally { registry.close() }
+    }
+    const old = renamed(`${retiredOpening}hx-她后来学会的事。\n`)
+    assert.equal(old.name, 'Vora')
+    assert.equal(old.soul, `${opening}hx-她后来学会的事。\n`)
+    assert.ok(!opening.includes('Eva') && opening.startsWith('你叫 Vora'))
+    const rewritten = renamed('hx-用户自己写的 SOUL\n')
+    assert.equal(rewritten.name, 'Vora', 'the name follows even when the SOUL was rewritten')
+    assert.equal(rewritten.soul, 'hx-用户自己写的 SOUL\n')
+    assert.equal(renamed(`${retiredOpening}\n`, 'hx-小助').name, 'hx-小助', 'a name the user chose stays')
+    const held = renamed(`${retiredOpening}\n`, 'Eva', ['Vora'])
+    assert.equal(held.name, 'Eva', 'a custom partner already called Vora keeps the name; the default keeps hers')
+    assert.ok(held.soul.startsWith(opening))
+    console.log(`Vora fresh start passed: backup of ${manifest.length} files with MD5 manifest and untouched sources, reset refusing a later change and a damaged backup, one Vora with the package SOUL and rules, the default partner once called Eva renamed in place (her own SOUL and a chosen name kept), and an empty timeline and memory, other plugins and project Sessions untouched, restore byte for byte`)
   } finally { isolation.remove() }
 }

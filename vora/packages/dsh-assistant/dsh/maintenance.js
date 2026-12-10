@@ -96,7 +96,7 @@ export class PluginMaintenance {
   dispose() { for (const abort of this.running.values()) abort.abort() }
 }
 
-// The executor serves the user's main assistant only: Eva's canonical session
+// The executor serves the user's main assistant only: Vora's canonical session
 // (`main` is assistantMain). A job belongs to that session, which keeps its ID
 // when its engine session is rebuilt; `mainAgent` reads her open DSH Agent
 // without opening one.
@@ -112,7 +112,7 @@ export async function registerMaintenance(ctx, { root, home, main, mainAgent }) 
   const engine = new PluginMaintenance({ root: join(root, 'maintenance'), home, source, port: ctx.webServer.port, launch })
   const raw = await readFile(join(skillRoot, 'SKILL.md'), 'utf8')
   ctx.effect(() => ctx.skills.register({ name: 'dsh-plugin-maintain', description: raw.match(/^description:\s*(.+)$/m)?.[1]?.trim() || '维护 Home 设备适配、同步契约及状态诊断恢复。', content: raw.replace(/^---\n[\s\S]*?\n---\n/, ''), source: 'bundled', resourceBase: { kind: 'directory', path: skillRoot } }))
-  ctx.effect(() => ctx.tools.register({ name: 'plugin_maintenance', description: 'Home 插件维护执行器，仅 Eva 的主任务可用。先加载 dsh-plugin-maintain。prepare 提供隔离源码候选；你在候选中开发，validate 运行保护的隔离测试和宿主回归，activate 排队等待主任务空闲且语音未交谈后启用（聆听待机可启用，启用期间暂不可唤醒）。Desktop 文件就绪后按回执从原生菜单重启应用与 Host，随后核验或恢复旧版本；Web 自动重启。status 查询持久进度，cancel 取消尚未启用的任务。不得直接修改正在运行的插件或执行器。', parameters: { type: 'object', properties: { action: { type: 'string', enum: ['prepare', 'status', 'validate', 'activate', 'cancel'] }, id: { type: 'string' }, request: { type: 'string', description: 'prepare 必填：实际设备、能力缺口或可复现同步/诊断故障、证据与预期行为' } }, required: ['action'], additionalProperties: false }, timeoutMs: 1200000, isConcurrencySafe: () => false, output: { schema: { type: 'object', additionalProperties: true }, render: (_a, result) => [{ type: 'text', text: JSON.stringify(result) }] }, execute: async (args, exec) => { const binding = await main.resolveExisting(); if (binding.agent !== exec.agent) throw Error('只能在 Eva 的主任务里维护 Home 插件'); return engine.execute(args, binding.canonicalSessionId, exec.signal) } }))
+  ctx.effect(() => ctx.tools.register({ name: 'plugin_maintenance', description: 'Home 插件维护执行器，仅 Vora 的主任务可用。先加载 dsh-plugin-maintain。prepare 提供隔离源码候选；你在候选中开发，validate 运行保护的隔离测试和宿主回归，activate 排队等待主任务空闲且语音未交谈后启用（聆听待机可启用，启用期间暂不可唤醒）。Desktop 文件就绪后按回执从原生菜单重启应用与 Host，随后核验或恢复旧版本；Web 自动重启。status 查询持久进度，cancel 取消尚未启用的任务。不得直接修改正在运行的插件或执行器。', parameters: { type: 'object', properties: { action: { type: 'string', enum: ['prepare', 'status', 'validate', 'activate', 'cancel'] }, id: { type: 'string' }, request: { type: 'string', description: 'prepare 必填：实际设备、能力缺口或可复现同步/诊断故障、证据与预期行为' } }, required: ['action'], additionalProperties: false }, timeoutMs: 1200000, isConcurrencySafe: () => false, output: { schema: { type: 'object', additionalProperties: true }, render: (_a, result) => [{ type: 'text', text: JSON.stringify(result) }] }, execute: async (args, exec) => { const binding = await main.resolveExisting(); if (binding.agent !== exec.agent) throw Error('只能在 Vora 的主任务里维护 Home 插件'); return engine.execute(args, binding.canonicalSessionId, exec.signal) } }))
   let ticking = false, disposed = false, callMaintenance = null
   ctx.inject(['callMaintenance'], voice => {
     const service = voice.callMaintenance; callMaintenance = service
@@ -167,7 +167,7 @@ export async function registerMaintenance(ctx, { root, home, main, mainAgent }) 
     } finally { ticking = false }
   }
   // The Agent of the main task a job belongs to, opened for a receipt or an
-  // activation; null while that task is not Eva's main task or she is paused.
+  // activation; null while that task is not Vora's main task or she is paused.
   async function ownerAgent(job) {
     try {
       const binding = await main.resolveExisting()

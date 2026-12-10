@@ -12,7 +12,7 @@ import { runChecks } from '../packages/dsh-assistant/dsh/maintenance-runner.js'
 import { VoiceHost } from '../packages/dsh-call/dsh/voice-host.js'
 
 const root = await realpath(await mkdtemp(join(tmpdir(), 'dsh-maintenance-')))
-// Jobs belong to the main task that started them: Eva's canonical session ID.
+// Jobs belong to the main task that started them: Vora's canonical session ID.
 const signal = new AbortController().signal, owner = 'eva-canonical-session'
 async function world(label, checks = async () => {}) {
   const source = join(root, label, 'source'), privateRoot = join(root, label, 'private'), home = join(root, label, 'home')

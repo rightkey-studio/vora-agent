@@ -20,15 +20,15 @@ import { codedToolMessage } from '../engine/tools.js'
 import { silentLogger } from './app-server/client.js'
 
 /** The MCP server name Codex knows the partner's tools by. */
-export const PARTNER_MCP_SERVER = 'hieva_partner'
+export const PARTNER_MCP_SERVER = 'vora_partner'
 /** The environment variable that carries the token to the Codex process. */
-export const PARTNER_MCP_TOKEN_ENV = 'HIEVA_PARTNER_MCP_TOKEN'
+export const PARTNER_MCP_TOKEN_ENV = 'VORA_PARTNER_MCP_TOKEN'
 // Cindy's MCP_TIMEOUT_SEC: a tool may take as long as Codex lets a turn wait.
 const MCP_TIMEOUT_SEC = 10 * 60
 const PATH = `/mcp/${PARTNER_MCP_SERVER}`
 // Newest first; an initialize asking for another version is answered with the newest.
 const PROTOCOL_VERSIONS = Object.freeze(['2025-06-18', '2025-03-26', '2024-11-05'])
-const SERVER_INFO = Object.freeze({ name: 'hieva-partner', version: '1.0.0' })
+const SERVER_INFO = Object.freeze({ name: 'vora-partner', version: '1.0.0' })
 const BODY_LIMIT = 4 * 1024 * 1024
 const SESSION_HEADER = 'mcp-session-id'
 

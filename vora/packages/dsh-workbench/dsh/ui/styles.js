@@ -51,8 +51,9 @@ export const WORKBENCH_CSS = `
 
 .wb-frame{display:flex;flex-direction:column;height:100%;min-height:0}
 /* macOS Desktop puts the window controls over the top-left corner once the sidebar collapses. */
-.wb-bar{--wb-bar-gutter:20px;container:bar/inline-size;flex:none;display:flex;align-items:center;gap:12px;height:56px;min-width:0;padding:0 var(--wb-bar-gutter);padding-inline-start:max(var(--wb-bar-gutter),var(--dsh-frame-leading-clearance,0px));border-bottom:1px solid var(--vora-edge-float,var(--wb-line));background:var(--vora-glass-bar,var(--wb-surface));-webkit-backdrop-filter:var(--vora-glass-bar-filter,none);backdrop-filter:var(--vora-glass-bar-filter,none)}
-.wb-title{margin:0;font-size:16px;font-weight:600;line-height:1.5;white-space:nowrap}
+.wb-bar{--wb-bar-gutter:20px;container:bar/inline-size;gap:12px;min-width:0;padding-inline:max(var(--wb-bar-gutter),var(--dsh-frame-leading-clearance,0px)) var(--wb-bar-gutter)}
+.wb-bar .wb-icon-button{width:28px;height:28px}
+.wb-stage{flex:1;display:flex;flex-direction:column;min-height:0;min-width:0}
 /* Segmented control (DESIGN.md §6.4): an ink 6% track, the selected block another ink 10% with no edge or shadow. */
 .wb-segment{display:inline-flex;flex:none;gap:2px;height:32px;padding:2px;border-radius:var(--wb-radius-input);background:color-mix(in srgb,var(--wb-t1) 6%,transparent)}
 .wb-segment-item{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;padding:0 12px;border:1px solid transparent;border-radius:var(--wb-radius-sm);background:transparent;color:var(--wb-t2);font-size:13px;font-weight:500;white-space:nowrap;transition:background-color var(--wb-base) var(--wb-ease-move),color var(--wb-fast) var(--wb-ease-out)}
@@ -61,7 +62,7 @@ export const WORKBENCH_CSS = `
 .wb-segment-sm .wb-segment-item{font-size:12px}
 .wb-segment-count{margin-left:2px;color:var(--wb-t3);font-size:11px;font-weight:400}
 .wb-crumb{flex:none;color:var(--wb-line2);font-size:18px;font-weight:400}
-.wb-switcher{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:240px;height:32px;margin-left:-8px;padding:0 8px 0 12px;border:1px solid transparent;border-radius:var(--wb-radius-action);background:transparent;font-size:14px;font-weight:600}
+.wb-switcher{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:240px;height:28px;margin-left:-8px;padding:0 8px 0 12px;border:1px solid transparent;border-radius:var(--wb-radius-action);background:transparent;font-size:14px;font-weight:600}
 .wb-switcher:hover,.wb-switcher[data-state="open"]{border-color:var(--wb-line2);background:var(--wb-hover)}
 .wb-switcher-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wb-chevron{flex:none;color:var(--wb-t3);transition:transform var(--wb-base) var(--wb-ease-out)}
@@ -451,7 +452,6 @@ button.wb-prop-status[aria-disabled]{cursor:default}
    inside the window. */
 @container bar (max-width:440px){
   .wb-bar>.wb-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-  .wb-bar .wb-segment-item{padding:0 8px}
   .wb-bar>.wb-crumb{display:none}
   .wb-bar>.wb-switcher{margin-left:0;padding-left:8px}
 }
