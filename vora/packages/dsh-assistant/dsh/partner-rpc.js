@@ -1,16 +1,23 @@
 import { PartnerError } from '../core/partners/errors.js'
 
-// The partner chat's Connection RPC endpoints. Everything the browser shows
-// comes from the partner store and the conductor; live events reach it by
-// long polling `partners/events`, since Connection RPC is unary.
+// The chat's Connection RPC endpoints. Everything the browser shows comes from
+// the partner store and the conductor; live events reach it by long polling
+// `partners/events`, since Connection RPC is unary. A chat is a partner's or a
+// task's (conductor.js): the endpoints of the conversation and of what its
+// composer reads and changes name it by `chatId`; those of a partner's
+// profile, memory and roster by `partnerId`; `tasks/*` list, start, rename and
+// delete tasks.
 const PAGE_SIZE = 200
 const CHAT_ENDPOINTS = ['partners/list', 'partners/chat', 'partners/events', 'partners/send', 'partners/interrupt', 'partners/queue/hold', 'partners/queue/release', 'partners/queue/edit', 'partners/queue/remove', 'partners/queue/resume', 'partners/respond', 'partners/attachment', 'partners/suggestion', 'partners/compact']
+const TASK_ENDPOINTS = ['tasks/list', 'tasks/draft', 'tasks/rename', 'tasks/delete']
 const SETTINGS_ENDPOINTS = ['partners/create', 'partners/profile', 'partners/profile/update', 'partners/avatar', 'partners/avatar/upload', 'partners/memory', 'partners/memory/update', 'partners/memory/remove', 'partners/memory/enabled', 'partners/memory/user',
   'partners/model', 'partners/model/describe', 'partners/model/set', 'partners/model/favorite', 'partners/work-mode/set', 'partners/auxiliary-model', 'partners/auxiliary-model/set', 'partners/tools', 'partners/skills', 'partners/skills/set', 'partners/skills/remove', 'partners/projects', 'partners/projects/set', 'partners/projects/pick', 'partners/projects/files',
   'partners/history/search', 'partners/folder', 'partners/folder/open',
   'partners/engines', 'partners/engines/codex/disconnect', 'partners/engines/codex/restore', 'partners/engines/codex/open-app', 'partners/engines/codex/own-config',
   'partners/pause', 'partners/hide', 'partners/pin', 'partners/delete']
-const ENDPOINTS = new Set([...CHAT_ENDPOINTS, ...SETTINGS_ENDPOINTS])
+const ENDPOINTS = new Set([...CHAT_ENDPOINTS, ...TASK_ENDPOINTS, ...SETTINGS_ENDPOINTS])
+// A task's title is taken from the user's first words until it has one.
+const AUTO_TITLE_LENGTH = 40
 
 export const isPartnerEndpoint = endpoint => ENDPOINTS.has(endpoint)
 
@@ -46,11 +53,7 @@ function preview(message) {
   return { role: message.role, text: message.content.text ?? '', images: message.content.images?.length ?? 0, files: message.content.files?.length ?? 0, createdAt: message.createdAt }
 }
 
-/**
- * @param {{ retiredSessionIds?: () => Promise<string[]> }} [options] - DSH
- *   Sessions of the retired Assistant Main, hidden from engine UIs with the partners' own.
- */
-export function createPartnerRpc({ registry, conductor, feed, settings, suggestions, engines }, { retiredSessionIds = async () => [] } = {}) {
+export function createPartnerRpc({ registry, conductor, feed, settings, suggestions, engines }) {
   function summary(partner) {
     const session = partner.canonicalSessionId ? registry.session(partner.canonicalSessionId) : null
     return {
@@ -61,80 +64,124 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     }
   }
 
+  // A task as the sidebar and the chat show it: a dialogue has no project.
+  function taskSummary(session) {
+    return {
+      id: session.id, kind: session.taskKind, title: session.title, project: session.taskKind === 'project' ? { name: settings.projectName(session.workingDir), path: session.workingDir } : null,
+      running: conductor.activity(session.id).running, engine: conductor.engineStatus(session.id),
+      updatedAt: session.updatedAt, preview: preview(registry.lastConversationMessage(session.id)),
+    }
+  }
+
   // The profile the settings edit, with the version an edit must name.
   function profile(partner) {
     return { ...summary(partner), version: partner.version, soul: settings.profile(partner.id).soul }
   }
 
   const partnerOf = (endpoint, payload, required = [], optional = []) => fields(endpoint, payload, ['partnerId', ...required], optional)
+  const chatOf = (endpoint, payload, required = [], optional = []) => fields(endpoint, payload, ['chatId', ...required], optional)
+  const taskOf = (endpoint, payload, required = []) => fields(endpoint, payload, ['sessionId', ...required])
 
-  function canonical(partnerId) {
-    const sessionId = registry.get(partnerId).canonicalSessionId
-    if (!sessionId) throw new PartnerError('not-found', '伙伴没有主任务')
-    return sessionId
+  // The first line of the user's first words names a task that has no title yet.
+  function titleFromFirstWords(chatId, words) {
+    if (!registry.isTask(chatId) || registry.task(chatId).title) return
+    const line = words.trim().split('\n')[0] ?? ''
+    if (line) registry.renameTask(chatId, [...line].length > AUTO_TITLE_LENGTH ? `${[...line].slice(0, AUTO_TITLE_LENGTH).join('')}…` : line)
   }
 
   const handlers = {
-    // Hidden partners stay out of the roster; their engine sessions are hidden from engine UIs all the same.
-    'partners/list': async payload => {
+    // Hidden partners stay out of the roster.
+    'partners/list': payload => {
       fields('partners/list', payload, [])
-      const engineSessionIds = [...new Set([...registry.engineSessionIds().map(row => row.engineSessionId), ...await retiredSessionIds()])]
-      return { partners: registry.list().map(summary), hidden: registry.hidden().map(summary), engineSessionIds }
+      return { partners: registry.list().map(summary), hidden: registry.hidden().map(summary) }
     },
     // The cursor is read before the store, in the same tick, so no event falls between the two.
     'partners/chat': payload => {
-      const { partnerId, beforeSeq } = fields('partners/chat', payload, ['partnerId'], ['beforeSeq'])
+      const { chatId, beforeSeq } = chatOf('partners/chat', payload, [], ['beforeSeq'])
       if (beforeSeq !== undefined) {
         if (!Number.isSafeInteger(beforeSeq) || beforeSeq < 1) throw new PartnerError('bad-request', 'beforeSeq 必须是正整数')
-        return registry.messagePage(canonical(partnerId), { beforeSeq, limit: PAGE_SIZE })
+        return registry.messagePage(conductor.sessionIdOf(chatId), { beforeSeq, limit: PAGE_SIZE })
       }
-      const partner = registry.get(partnerId)
-      const live = feed.watch(partnerId)
-      const sessionId = canonical(partnerId)
+      const subject = registry.isTask(chatId) ? { task: taskSummary(registry.task(chatId)) } : { partner: summary(registry.get(chatId)) }
+      const live = feed.watch(chatId)
+      const sessionId = conductor.sessionIdOf(chatId)
       return {
-        partner: summary(partner), ...registry.messagePage(sessionId, { limit: PAGE_SIZE }), queue: registry.queue(sessionId),
-        interactions: conductor.pendingInteractions(partnerId), ...live,
+        ...subject, ...registry.messagePage(sessionId, { limit: PAGE_SIZE }), queue: registry.queue(sessionId),
+        interactions: conductor.pendingInteractions(chatId), ...live,
       }
     },
     'partners/events': (payload, signal) => {
-      const { partnerId, cursor } = fields('partners/events', payload, ['partnerId', 'cursor'])
-      registry.get(partnerId)
-      return feed.wait(partnerId, cursor, signal)
+      const { chatId, cursor } = chatOf('partners/events', payload, ['cursor'])
+      conductor.chat(chatId)
+      return feed.wait(chatId, cursor, signal)
     },
     'partners/send': async payload => {
-      const { partnerId, clientId, text: words = '', images = [], files = [], quote = null, timeZone } = fields('partners/send', payload, ['partnerId', 'clientId'], ['text', 'images', 'files', 'quote', 'timeZone'])
-      return conductor.send(partnerId, { clientId: text(clientId, 'clientId '), text: words, images, files, quote, timeZone })
+      const { chatId, clientId, text: words = '', images = [], files = [], quote = null, timeZone } = chatOf('partners/send', payload, ['clientId'], ['text', 'images', 'files', 'quote', 'timeZone'])
+      const sent = await conductor.send(chatId, { clientId: text(clientId, 'clientId '), text: words, images, files, quote, timeZone })
+      if (typeof words === 'string') titleFromFirstWords(chatId, words)
+      return sent
     },
-    'partners/interrupt': payload => conductor.interrupt(fields('partners/interrupt', payload, ['partnerId']).partnerId),
+    'partners/interrupt': payload => conductor.interrupt(chatOf('partners/interrupt', payload).chatId),
     'partners/queue/hold': payload => {
-      const { partnerId, inputId } = fields('partners/queue/hold', payload, ['partnerId', 'inputId'])
-      return conductor.holdQueued(partnerId, text(inputId, 'inputId '))
+      const { chatId, inputId } = chatOf('partners/queue/hold', payload, ['inputId'])
+      return conductor.holdQueued(chatId, text(inputId, 'inputId '))
     },
     'partners/queue/release': payload => {
-      const { partnerId, inputId } = fields('partners/queue/release', payload, ['partnerId', 'inputId'])
-      return conductor.releaseQueued(partnerId, text(inputId, 'inputId '))
+      const { chatId, inputId } = chatOf('partners/queue/release', payload, ['inputId'])
+      return conductor.releaseQueued(chatId, text(inputId, 'inputId '))
     },
     'partners/queue/edit': payload => {
-      const { partnerId, inputId, text: words = '', images = [], files = [], quote = null } = fields('partners/queue/edit', payload, ['partnerId', 'inputId'], ['text', 'images', 'files', 'quote'])
-      return conductor.editQueued(partnerId, text(inputId, 'inputId '), { text: words, images, files, quote })
+      const { chatId, inputId, text: words = '', images = [], files = [], quote = null } = chatOf('partners/queue/edit', payload, ['inputId'], ['text', 'images', 'files', 'quote'])
+      return conductor.editQueued(chatId, text(inputId, 'inputId '), { text: words, images, files, quote })
     },
     'partners/queue/remove': payload => {
-      const { partnerId, inputId } = fields('partners/queue/remove', payload, ['partnerId', 'inputId'])
-      return conductor.removeQueued(partnerId, text(inputId, 'inputId '))
+      const { chatId, inputId } = chatOf('partners/queue/remove', payload, ['inputId'])
+      return conductor.removeQueued(chatId, text(inputId, 'inputId '))
     },
-    'partners/queue/resume': payload => conductor.resumeQueue(fields('partners/queue/resume', payload, ['partnerId']).partnerId),
+    'partners/queue/resume': payload => conductor.resumeQueue(chatOf('partners/queue/resume', payload).chatId),
     'partners/respond': payload => {
-      const { partnerId, interactionId, answer } = fields('partners/respond', payload, ['partnerId', 'interactionId', 'answer'])
-      conductor.respond(partnerId, text(interactionId, 'interactionId '), answer)
+      const { chatId, interactionId, answer } = chatOf('partners/respond', payload, ['interactionId', 'answer'])
+      conductor.respond(chatId, text(interactionId, 'interactionId '), answer)
       return {}
     },
     'partners/attachment': payload => {
-      const { partnerId, id, mediaType } = fields('partners/attachment', payload, ['partnerId', 'id', 'mediaType'])
-      return { data: registry.home(partnerId).attachments.read({ id, mediaType }) }
+      const { chatId, id, mediaType } = chatOf('partners/attachment', payload, ['id', 'mediaType'])
+      return { data: conductor.chat(chatId).attachments().read({ id, mediaType }) }
     },
-    'partners/compact': payload => conductor.compact(partnerOf('partners/compact', payload).partnerId),
-    // The thinking suggestion for the partner's last completed turn, generated on the first ask.
-    'partners/suggestion': payload => suggestions.suggest(partnerOf('partners/suggestion', payload).partnerId),
+    'partners/compact': payload => conductor.compact(chatOf('partners/compact', payload).chatId),
+    // The thinking suggestion for the chat's last completed turn, generated on the first ask.
+    'partners/suggestion': payload => suggestions.suggest(chatOf('partners/suggestion', payload).chatId),
+    'tasks/list': payload => {
+      fields('tasks/list', payload, [])
+      return { tasks: registry.tasks().map(taskSummary) }
+    },
+    // The new conversation's draft: a dialogue, or a task in one of the host's registered projects; the one already
+    // there, else a new task on the default engine. It is listed once the user writes to it. `engine` moves the draft
+    // to that engine's default model, as choosing one of its models in the picker would.
+    'tasks/draft': async payload => {
+      const { workingDir = null, engine } = fields('tasks/draft', payload, [], ['workingDir', 'engine'])
+      if (workingDir !== null) {
+        text(workingDir, '工作目录')
+        if (!conductor.projects.list().some(project => project.path === workingDir)) throw new PartnerError('not-found', '这个项目没有登记')
+      }
+      const kind = workingDir === null ? 'dialogue' : 'project'
+      const { engine: defaultEngine, preset } = conductor.defaultRoute
+      const draft = registry.taskDraft({ kind, workingDir }) ?? registry.createTask({ kind, workingDir, route: { engine: defaultEngine, ...(preset ? { preset } : {}) } })
+      if (engine !== undefined && engine !== draft.route.engine) await conductor.changeRoute(draft.id, { engine: text(engine, 'engine ') })
+      return taskSummary(registry.task(draft.id))
+    },
+    'tasks/rename': payload => {
+      const { sessionId, title } = taskOf('tasks/rename', payload, ['title'])
+      return taskSummary(registry.renameTask(text(sessionId, 'sessionId '), optionalText(title, '标题')))
+    },
+    // Its live engine session ends first; each engine keeps its own copy of the native session.
+    'tasks/delete': async payload => {
+      const { sessionId } = taskOf('tasks/delete', payload)
+      registry.task(text(sessionId, 'sessionId '))
+      await conductor.release(sessionId)
+      registry.deleteTask(sessionId)
+      return {}
+    },
     'partners/create': payload => {
       const { name, avatar } = fields('partners/create', payload, ['name'], ['avatar'])
       return summary(settings.create({ name: text(name, '名字'), ...(avatar === undefined ? {} : { avatar: optionalText(avatar, '头像') }) }))
@@ -168,14 +215,14 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       const { partnerId, text: words } = partnerOf('partners/memory/user', payload, ['text'])
       return settings.setUser(partnerId, words)
     },
-    'partners/model': payload => settings.model(partnerOf('partners/model', payload).partnerId),
+    'partners/model': payload => settings.model(chatOf('partners/model', payload).chatId),
     'partners/model/describe': payload => {
-      const { partnerId, engine, provider, model } = partnerOf('partners/model/describe', payload, ['provider', 'model'], ['engine'])
-      return settings.describeModel(partnerId, { ...(engine === undefined ? {} : { engine: text(engine, 'engine ') }), provider: text(provider, 'provider '), model: text(model, 'model ') })
+      const { chatId, engine, provider, model } = chatOf('partners/model/describe', payload, ['provider', 'model'], ['engine'])
+      return settings.describeModel(chatId, { ...(engine === undefined ? {} : { engine: text(engine, 'engine ') }), provider: text(provider, 'provider '), model: text(model, 'model ') })
     },
     'partners/model/set': payload => {
-      const { partnerId, engine, provider, model, reasoningEffort } = partnerOf('partners/model/set', payload, ['provider', 'model'], ['engine', 'reasoningEffort'])
-      return settings.setModel(partnerId, { ...(engine === undefined ? {} : { engine: text(engine, 'engine ') }), provider: text(provider, 'provider '), model: text(model, 'model '), ...(reasoningEffort === undefined ? {} : { reasoningEffort: text(reasoningEffort, 'reasoningEffort ') }) })
+      const { chatId, engine, provider, model, reasoningEffort } = chatOf('partners/model/set', payload, ['provider', 'model'], ['engine', 'reasoningEffort'])
+      return settings.setModel(chatId, { ...(engine === undefined ? {} : { engine: text(engine, 'engine ') }), provider: text(provider, 'provider '), model: text(model, 'model '), ...(reasoningEffort === undefined ? {} : { reasoningEffort: text(reasoningEffort, 'reasoningEffort ') }) })
     },
     'partners/model/favorite': payload => {
       const { engine, provider, model, favorite } = fields('partners/model/favorite', payload, ['engine', 'provider', 'model', 'favorite'])
@@ -200,7 +247,7 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       return settings.setWorkMode(partnerId, text(preset, 'preset '))
     },
     'partners/tools': async payload => settings.tools(partnerOf('partners/tools', payload).partnerId),
-    'partners/skills': async payload => ({ skills: await settings.skills(partnerOf('partners/skills', payload).partnerId) }),
+    'partners/skills': async payload => ({ skills: await settings.skills(chatOf('partners/skills', payload).chatId) }),
     'partners/skills/set': async payload => {
       const { partnerId, name, enabled } = partnerOf('partners/skills/set', payload, ['name', 'enabled'])
       return { skills: await settings.setSkill(partnerId, text(name, 'name '), flag(enabled, 'enabled ')) }
@@ -219,14 +266,14 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     },
     'partners/folder': payload => settings.folder(partnerOf('partners/folder', payload).partnerId),
     'partners/folder/open': payload => settings.openFolder(partnerOf('partners/folder/open', payload).partnerId),
-    'partners/projects': payload => ({ projects: settings.projects(partnerOf('partners/projects', payload).partnerId) }),
+    'partners/projects': payload => ({ projects: settings.projects(chatOf('partners/projects', payload).chatId) }),
     // A folder chosen on this computer: registered as a DSH project if it is not one yet, then linked.
     'partners/projects/pick': async (payload, signal) => ({ projects: await settings.pickProject(partnerOf('partners/projects/pick', payload).partnerId, signal) }),
     'partners/projects/set': payload => {
       const { partnerId, path, linked } = partnerOf('partners/projects/set', payload, ['path', 'linked'])
       return { projects: settings.setProject(partnerId, text(path, 'path '), flag(linked, 'linked ')) }
     },
-    'partners/projects/files': payload => settings.projectFiles(partnerOf('partners/projects/files', payload).partnerId),
+    'partners/projects/files': payload => settings.projectFiles(chatOf('partners/projects/files', payload).chatId),
     'partners/pause': async payload => {
       const { partnerId, paused } = partnerOf('partners/pause', payload, ['paused'])
       return profile(await settings.setPaused(partnerId, flag(paused, 'paused ')))

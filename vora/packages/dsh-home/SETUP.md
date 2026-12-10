@@ -4,7 +4,7 @@
 
 ## 日常恢复
 
-直接对 Eva 发出控灯请求。插件依次检查 HA HTTP 服务和 DSH 访问令牌；只有地址不可达且能匹配本机虚拟机时才尝试启动 UTM 中的 HA。确认服务就绪后执行原指令。已发送控制的未知回执只允许读状态，不自动重发。
+直接对 Vora 发出控灯请求。插件依次检查 HA HTTP 服务和 DSH 访问令牌；只有地址不可达且能匹配本机虚拟机时才尝试启动 UTM 中的 HA。确认服务就绪后执行原指令。已发送控制的未知回执只允许读状态，不自动重发。
 
 说“检查家庭控制环境”可以只读诊断；“启动家庭控制”调用 `home_setup start`；“指导安装家庭控制”调用 `home_setup guide`。
 
@@ -29,7 +29,7 @@
 4. **创建 UTM 虚拟机。** 选择虚拟化 Linux，按镜像指南导入已解压的 HAOS 虚拟磁盘作为启动盘，不把空盘作为系统盘。起步分配 2 核、至少 2GB 内存、至少 32GB 虚拟磁盘；启用网络，先使用共享网络验证 Mac 到 HA 的可达性。特殊的局域网发现/网关需求再评估桥接。名称使用 `Home Assistant` 或 `HAOS`，自定义名称可在插件配置 UUID。不得覆盖已有磁盘。
 5. **完成 HA 初始化。** `home_setup start` 启动已有虚拟机；`open_ha` 打开当前配置地址。首次需用户创建 HA 本地账号。地址和端口以实际页面/控制台为准，不假定所有版本都使用 8123；在插件设置保存实测地址。
 6. **安装 Xiaomi Home。** `install_xiaomi` 打开[小米官方说明](https://github.com/XiaoMi/ha_xiaomi_home/blob/main/doc/README_zh.md)，按其安装方法将集成放入 HA。随后在 HA 设置 → 设备与服务添加 Xiaomi Home；用户登录绑定设备的小米账号，匹配米家地区并选择家庭、设备，直到原配置向导完成。
-7. **授权 DSH。** `open_authorization` 打开 HA 用户资料的安全页，用户创建长期访问令牌，直接填入 DSH 设置 → HiEva → 家庭控制。令牌不能经聊天、日志或模型传递。保存令牌不需要重复小米授权。
+7. **授权 DSH。** `open_authorization` 打开 HA 用户资料的安全页，用户创建长期访问令牌，直接填入 DSH 设置 → Vora → 家庭控制。令牌不能经聊天、日志或模型传递。保存令牌不需要重复小米授权。
 8. **接入设备。** 对原 Main 或语音助手说“把新设备接进来”，按内置 [mihome-manage](skills/mihome-manage/SKILL.md) 完成发现、同步、身份匹配、登记和验证。实体与默认目标由统一设备目录维护，已有灯具、空调映射在首次登记时迁移并保留名称、别名和分类默认目标。
 
 Xiaomi Home v0.4.7 的固定 OAuth 回调地址与 HA 新版默认 HTTP 端口可能不同。遇到回调不可达，按[小米官方回调说明](https://github.com/XiaoMi/ha_xiaomi_home/wiki/OAuth-2.0-login-when-Home-Assistant-URL-is-not-homeassistant.local:8123)处理，保留路径/查询参数及原配置向导；不要把含授权码的 URL 发给模型，不修改 OAuth 客户端或绕过授权。

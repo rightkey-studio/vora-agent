@@ -1,16 +1,25 @@
-import { mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { PartnerDatabase } from './database.js'
 import { PartnerError } from './errors.js'
 import { DEFAULT_SOUL, PartnerHome, assertPartnerId } from './home.js'
 import { validatePartnerName } from './names.js'
-import { LINK_ROLES, MESSAGE_ROLES, PARTNER_KINDS, PARTNER_STATUSES } from './schema.js'
+import { LINK_ROLES, MESSAGE_ROLES, PARTNER_KINDS, PARTNER_STATUSES, TASK_KINDS } from './schema.js'
 import { assertTextSize } from './files.js'
 import { assertAvatarValue } from './avatars.js'
+import { PartnerAttachments } from './attachments.js'
 
 export const DATABASE_FILE = 'partners.db'
 export const PARTNERS_DIRECTORY = 'partners'
+// Each task's own files: what the user sends it, and the files written for the engine to read.
+export const TASKS_DIRECTORY = 'tasks'
+// Where version 2 kept them, as direct sessions; moved to TASKS_DIRECTORY on open.
+const DIRECT_DIRECTORY = 'direct'
+// The working directories of dialogue tasks, by the UTC day each was created (Cindy's dialogues/<date>/<id>/).
+export const DIALOGUES_DIRECTORY = 'dialogues'
+const TITLE_MAX_LENGTH = 80
+const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const DESCRIPTION_MAX_LENGTH = 500
 // Display-only states; `deleting` is reserved for the deletion protocol.
 const SETTABLE_STATUSES = PARTNER_STATUSES.filter(status => status !== 'deleting')
@@ -30,6 +39,12 @@ function optionalText(value, label, max) {
   const text = value.trim()
   if ([...text].length > max) throw new PartnerError('invalid-profile', `${label}不能超过 ${max} 个字`)
   return text
+}
+
+// A task's title: one line, trimmed, at most TITLE_MAX_LENGTH characters.
+function taskTitle(value) {
+  if (typeof value !== 'string') throw new PartnerError('invalid-session', '标题必须是文字')
+  return [...value.replace(/\s+/g, ' ').trim()].slice(0, TITLE_MAX_LENGTH).join('')
 }
 
 function toPartner(row) {
@@ -92,10 +107,17 @@ export class PartnerRegistry {
     this.partnersRoot = join(root, PARTNERS_DIRECTORY)
     mkdirSync(this.partnersRoot, { recursive: true, mode: 0o700 })
     this.db = new PartnerDatabase(join(root, DATABASE_FILE))
+    this.moveDirectFiles()
     this.resumeDeletions()
   }
 
   close() { this.db.close() }
+
+  // The files of version 2's direct sessions belong to the tasks they became.
+  moveDirectFiles() {
+    const legacy = join(this.root, DIRECT_DIRECTORY)
+    if (existsSync(legacy) && !existsSync(join(this.root, TASKS_DIRECTORY))) renameSync(legacy, join(this.root, TASKS_DIRECTORY))
+  }
 
   home(id) {
     this.require(id)
@@ -287,15 +309,16 @@ export class PartnerRegistry {
     if (typeof engine !== 'string' || !engine) throw new PartnerError('invalid-engine', '引擎无效')
     const routeJson = route === undefined ? null : plainObject(route, '路由')
     try {
-      const result = this.db.run('UPDATE sessions SET engine = ?, engine_session_id = ?, route_json = COALESCE(?, route_json), updated_at = ? WHERE id = ?', engine, engineSessionId ?? null, routeJson, this.now(), sessionId)
+      const result = this.db.run('UPDATE sessions SET engine = ?, engine_session_id = ?, route_json = COALESCE(?, route_json), pending_switch_json = NULL, updated_at = ? WHERE id = ?', engine, engineSessionId ?? null, routeJson, this.now(), sessionId)
       if (result.changes !== 1) throw new PartnerError('not-found', '会话不存在')
     } catch (error) { throw this.translate(error) }
     return this.session(sessionId)
   }
 
-  // The route a product session takes from its next request on; the engine handle stays.
+  // The route a product session takes from its next request on; the engine handle stays, and a switch to another
+  // engine the user chose before is dropped.
   setRoute(sessionId, route) {
-    const result = this.db.run('UPDATE sessions SET route_json = ?, updated_at = ? WHERE id = ?', plainObject(route, '路由'), this.now(), sessionId)
+    const result = this.db.run('UPDATE sessions SET route_json = ?, pending_switch_json = NULL, updated_at = ? WHERE id = ?', plainObject(route, '路由'), this.now(), sessionId)
     if (result.changes !== 1) throw new PartnerError('not-found', '会话不存在')
     return this.session(sessionId)
   }
@@ -309,11 +332,10 @@ export class PartnerRegistry {
     const routeJson = route === undefined ? null : plainObject(route, '路由')
     try {
       return this.db.transaction(() => {
-        const current = this.session(sessionId)
-        if (!current.partnerId) throw new PartnerError('not-found', '会话不属于任何伙伴')
+        const current = this.ownedSession(sessionId)
         const now = this.now()
-        this.db.run('UPDATE sessions SET engine = ?, engine_session_id = ?, route_json = COALESCE(?, route_json), updated_at = ? WHERE id = ?', engine, engineSessionId, routeJson, now, sessionId)
-        if (!current.engineSessionId) return { historySessionId: null }
+        this.db.run('UPDATE sessions SET engine = ?, engine_session_id = ?, route_json = COALESCE(?, route_json), pending_switch_json = NULL, updated_at = ? WHERE id = ?', engine, engineSessionId, routeJson, now, sessionId)
+        if (!current.engineSessionId || !current.partnerId) return { historySessionId: null }
         const historySessionId = randomUUID()
         this.db.run(`INSERT INTO sessions (id, title, working_dir, engine, engine_session_id, route_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
           historySessionId, current.title, current.workingDir, current.engine, current.engineSessionId, current.route === null ? null : JSON.stringify(current.route), now, now)
@@ -362,12 +384,12 @@ export class PartnerRegistry {
   releaseEngineHandle(sessionId) {
     try {
       return this.db.transaction(() => {
-        const current = this.session(sessionId)
-        if (!current.partnerId) throw new PartnerError('not-found', '会话不属于任何伙伴')
+        const current = this.ownedSession(sessionId)
         if (!current.engineSessionId) return { historySessionId: null }
         const now = this.now()
-        const historySessionId = randomUUID()
         this.db.run('UPDATE sessions SET engine_session_id = NULL, updated_at = ? WHERE id = ?', now, sessionId)
+        if (!current.partnerId) return { historySessionId: null }
+        const historySessionId = randomUUID()
         this.db.run(`INSERT INTO sessions (id, title, working_dir, engine, engine_session_id, route_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
           historySessionId, current.title, current.workingDir, current.engine, current.engineSessionId, current.route === null ? null : JSON.stringify(current.route), now, now)
         this.insertLink(current.partnerId, historySessionId, 'history', `rebuilt:${sessionId}`, this.require(current.partnerId).current_version, now)
@@ -399,16 +421,118 @@ export class PartnerRegistry {
   }
 
   session(sessionId) {
-    const row = this.db.one(`SELECT s.*, l.partner_id, l.role, l.profile_version, l.route_key, l.archived_at
-      FROM sessions s LEFT JOIN partner_session_links l ON l.session_id = s.id WHERE s.id = ?`, sessionId)
+    const row = this.db.one(`SELECT s.*, l.partner_id, l.role, l.profile_version, l.route_key, l.archived_at, t.kind AS task_kind
+      FROM sessions s LEFT JOIN partner_session_links l ON l.session_id = s.id LEFT JOIN tasks t ON t.session_id = s.id WHERE s.id = ?`, sessionId)
     if (!row) throw new PartnerError('not-found', '会话不存在')
     return {
       id: row.id, title: row.title, workingDir: row.working_dir, engine: row.engine, engineSessionId: row.engine_session_id,
       route: row.route_json === null ? null : JSON.parse(row.route_json),
       pendingSwitch: row.pending_switch_json === null ? null : JSON.parse(row.pending_switch_json),
-      partnerId: row.partner_id, role: row.role, profileVersion: row.profile_version, routeKey: row.route_key, archivedAt: row.archived_at,
+      partnerId: row.partner_id, taskKind: row.task_kind, role: row.role, profileVersion: row.profile_version, routeKey: row.route_key, archivedAt: row.archived_at,
       createdAt: row.created_at, updatedAt: row.updated_at,
     }
+  }
+
+  // A session a partner or the user owns as a task; any other is not driven.
+  // A task's replaced native sessions are not kept as history: the switch row
+  // in its timeline names the one it left.
+  ownedSession(sessionId) {
+    const current = this.session(sessionId)
+    if (!current.partnerId && !current.taskKind) throw new PartnerError('not-found', '会话不属于任何伙伴')
+    return current
+  }
+
+  // The engine switch the user chose for the session's next input, or null to
+  // drop one; the switch itself (replaceEngineHandle) clears it.
+  setPendingSwitch(sessionId, route) {
+    const result = this.db.run('UPDATE sessions SET pending_switch_json = ? WHERE id = ?', route === null ? null : plainObject(route, '路由'), sessionId)
+    if (result.changes === 0) throw new PartnerError('not-found', '会话不存在')
+  }
+
+  // ── tasks: no partner, the user's own work with an engine ──
+
+  isTask(sessionId) {
+    return typeof sessionId === 'string' && Boolean(this.db.one('SELECT 1 FROM tasks WHERE session_id = ?', sessionId))
+  }
+
+  // A project task works in `workingDir`, a folder the host registered; a dialogue task in a directory of its own.
+  createTask({ kind, title = '', workingDir = null, route }) {
+    if (!TASK_KINDS.includes(kind)) throw new PartnerError('invalid-session', '任务种类无效')
+    if (kind === 'project' && (typeof workingDir !== 'string' || !workingDir.startsWith('/'))) throw new PartnerError('invalid-session', '工作目录必须是绝对路径')
+    if (kind === 'dialogue' && workingDir !== null) throw new PartnerError('invalid-session', '对话没有项目文件夹')
+    const sessionId = this.generateId()
+    const now = this.now()
+    try {
+      this.db.transaction(() => {
+        this.db.run('INSERT INTO sessions (id, title, working_dir, route_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)', sessionId, taskTitle(title), workingDir, plainObject(route, '路由'), now, now)
+        this.db.run('INSERT INTO tasks (session_id, kind, created_at) VALUES (?, ?, ?)', sessionId, kind, now)
+      })
+    } catch (error) { throw this.translate(error) }
+    return this.task(sessionId)
+  }
+
+  task(sessionId) {
+    if (!this.isTask(sessionId)) throw new PartnerError('not-found', '任务不存在')
+    return this.session(sessionId)
+  }
+
+  // Newest activity first, as the sidebar lists them. A task the user has not written to yet is the new
+  // conversation's draft (taskDraft), not a task: it is listed from its first message on.
+  tasks() {
+    return this.db.all(`SELECT t.session_id FROM tasks t JOIN sessions s ON s.id = t.session_id
+      WHERE EXISTS (SELECT 1 FROM messages m WHERE m.session_id = t.session_id) ORDER BY s.updated_at DESC, s.id`).map(row => this.session(row.session_id))
+  }
+
+  // The new conversation's draft of a kind (in `workingDir` for a project): the newest such task nothing has been
+  // written to, so coming back to the new conversation finds the same draft instead of piling up empty tasks.
+  taskDraft({ kind, workingDir = null }) {
+    const row = this.db.one(`SELECT t.session_id FROM tasks t JOIN sessions s ON s.id = t.session_id
+      WHERE t.kind = ? AND s.working_dir IS ? AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.session_id = t.session_id)
+      ORDER BY s.created_at DESC, s.id LIMIT 1`, kind, workingDir)
+    return row ? this.session(row.session_id) : null
+  }
+
+  renameTask(sessionId, title) {
+    this.task(sessionId)
+    this.db.run('UPDATE sessions SET title = ? WHERE id = ?', taskTitle(title), sessionId)
+    return this.task(sessionId)
+  }
+
+  // The rows go first, in one transaction; files left behind by a failed removal are only bytes. A dialogue's
+  // directory is the plugin's and goes with it; a project folder is the user's and stays.
+  deleteTask(sessionId) {
+    const task = this.task(sessionId)
+    const dialogue = task.taskKind === 'dialogue' ? this.dialogueRoot(task) : null
+    this.db.transaction(() => this.db.run('DELETE FROM sessions WHERE id = ?', sessionId))
+    rmSync(this.taskRoot(sessionId), { recursive: true, force: true })
+    if (dialogue) rmSync(dialogue, { recursive: true, force: true })
+  }
+
+  // Where a task's engine works: its project, or its dialogue directory, made private on first use.
+  taskWorkingDir(sessionId) {
+    const task = this.task(sessionId)
+    if (task.taskKind === 'project') return task.workingDir
+    const dir = this.dialogueRoot(task)
+    mkdirSync(dir, { recursive: true, mode: 0o700 })
+    return dir
+  }
+
+  dialogueRoot(task) {
+    if (!SESSION_ID.test(task.id)) throw new PartnerError('not-found', '任务不存在')
+    return join(this.root, DIALOGUES_DIRECTORY, new Date(task.createdAt).toISOString().slice(0, 10), task.id)
+  }
+
+  taskRoot(sessionId) {
+    if (!SESSION_ID.test(sessionId)) throw new PartnerError('not-found', '任务不存在')
+    return join(this.root, TASKS_DIRECTORY, sessionId)
+  }
+
+  // Created on first use, private to the user, as a partner home is.
+  taskAttachments(sessionId) {
+    this.task(sessionId)
+    const root = this.taskRoot(sessionId)
+    mkdirSync(root, { recursive: true, mode: 0o700 })
+    return new PartnerAttachments(root)
   }
 
   sessions(partnerId) {
@@ -466,12 +590,6 @@ export class PartnerRegistry {
     const row = this.db.one(`SELECT * FROM messages WHERE session_id = ? AND role IN ('user', 'assistant')
       AND (json_extract(content_json, '$.text') != '' OR json_array_length(content_json, '$.images') > 0) ORDER BY seq DESC LIMIT 1`, sessionId)
     return row ? toMessage(row) : null
-  }
-
-  // Every engine-native session any partner uses or used, for hiding them from engine UIs.
-  engineSessionIds() {
-    return this.db.all(`SELECT DISTINCT s.engine, s.engine_session_id FROM sessions s JOIN partner_session_links l ON l.session_id = s.id
-      WHERE s.engine_session_id IS NOT NULL ORDER BY s.engine, s.engine_session_id`).map(row => ({ engine: row.engine, engineSessionId: row.engine_session_id }))
   }
 
   // The handoff a rebuilt engine still owes: the latest agent_switch row with no

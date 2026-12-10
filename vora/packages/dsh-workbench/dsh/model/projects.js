@@ -39,7 +39,7 @@ function lockProject(wb, projectId, expectedVersion) {
   return row
 }
 
-// Informational only: Eva must ask which project to pause, writes never block.
+// Informational only: Vora must ask which project to pause, writes never block.
 function activeLimit(wb) {
   const active = Number(wb.store.one("SELECT COUNT(*) AS count FROM projects WHERE status = 'active'").count)
   const limit = readSettings(wb).activeProjectLimit

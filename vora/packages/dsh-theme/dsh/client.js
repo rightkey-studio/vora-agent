@@ -96,9 +96,10 @@ var Empty = () => null, heroHeadline = ':has(> * > [data-slot="conversation.hero
   ":root body :has(> [data-sidebar-scrollport]){margin-top:0}",
   ":root body [data-sidebar-scrollport]{grid-template-rows:4px 0 0 max-content}",
   // The official headline centres the fish above a title group; the hero replaces both. The composer card is 16px
-  // wider than the stack the headline spans (8px each side), so the hero steps 8px out to start on the card's edge.
-  ":root body ".concat(heroHeadline, "{justify-content:flex-start;margin-inline-start:-8px}"),
-  ":root body ".concat(heroHeadline, ' > :not(:has(> [data-slot="conversation.hero.brand.mark"])){display:none}'),
+  // wider than the stack the headline spans (8px each side), so the row steps 8px out on both sides to span the card.
+  // What another plugin adds to the row marks itself [data-vora-hero-side] and stays (dsh-assistant's Vora/Codex choice).
+  ":root body ".concat(heroHeadline, "{justify-content:flex-start;margin-inline:-8px}"),
+  ":root body ".concat(heroHeadline, ' > :not(:has(> [data-slot="conversation.hero.brand.mark"]),[data-vora-hero-side]){display:none}'),
   "[data-vora-hero]{display:flex;align-items:center;gap:12px}",
   "[data-vora-hero-avatar]{flex:none;display:block;width:42px;height:42px;border-radius:50%;corner-shape:round;object-fit:cover;box-shadow:0 0 0 1px var(--vora-edge-float);user-select:none}",
   "[data-vora-hero-wordmark]{position:relative;display:block;color:var(--vora-ink)}",
@@ -133,8 +134,36 @@ var TEXT = '"Google Sans Flex", "PingFang SC", "Microsoft YaHei", -apple-system,
   ':root body :is(h1,h2,h3){font-stretch:100%;font-variation-settings:"ROND" 40}'
 ].join("\n");
 
+// packages/dsh-theme/dsh/scrollbar.js
+var thumb = (percent) => "color-mix(in srgb, var(--vora-ink, var(--dsw-alias-label-primary)) ".concat(percent, "%, transparent)"), SCROLLING_ATTRIBUTE = "data-vora-scrolling";
+var SCROLLBAR_CSS = [
+  ":root body *{--dsh-scrollbar-width:10px;--dsh-scrollbar-thumb-border:3px;--dsh-scrollbar-track-margin:var(--vora-radius-card,16px);--dsh-scrollbar-thumb:transparent;--dsh-scrollbar-thumb-hover:".concat(thumb(30), "}"),
+  ":root body [".concat(SCROLLING_ATTRIBUTE, "]{--dsh-scrollbar-thumb:").concat(thumb(16), "}"),
+  ":root body ::-webkit-scrollbar-thumb{background-color:var(--dsh-scrollbar-thumb)}",
+  // Under the pointer the bar shows whether or not the area is scrolling, so it can be found and dragged.
+  ":root body ::-webkit-scrollbar-thumb:is(:hover,:active){background-color:var(--dsh-scrollbar-thumb-hover)}",
+  // The official track margin is a block margin, right for a vertical bar only; a horizontal bar clears the corners
+  // at its two ends instead.
+  ":root body ::-webkit-scrollbar-track:horizontal{margin-block:0;margin-inline:var(--dsh-scrollbar-track-margin)}"
+].join("\n");
+function trackScrolling(doc = document) {
+  let timers = /* @__PURE__ */ new Map();
+  function settle(element) {
+    timers.delete(element), element.removeAttribute(SCROLLING_ATTRIBUTE);
+  }
+  function onScroll(event) {
+    let element = event.target === doc ? doc.scrollingElement : event.target;
+    element instanceof Element && (clearTimeout(timers.get(element)), element.hasAttribute(SCROLLING_ATTRIBUTE) || element.setAttribute(SCROLLING_ATTRIBUTE, ""), timers.set(element, setTimeout(settle, 900, element)));
+  }
+  return doc.addEventListener("scroll", onScroll, { capture: !0, passive: !0 }), () => {
+    doc.removeEventListener("scroll", onScroll, { capture: !0 }), timers.forEach((timer, element) => {
+      clearTimeout(timer), element.removeAttribute(SCROLLING_ATTRIBUTE);
+    }), timers.clear();
+  };
+}
+
 // packages/dsh-theme/dsh/shell.js
-var STAGE_BAND = "40px", HERO_COMPOSER_MAX = "1112px", frame = '[data-slot="root"] > [class]', rail = "".concat(frame, ' > :has(> [data-slot="sidebar"])'), centre = "".concat(frame, ' > :has(> * > [data-slot="main"])'), main = ':has(> [data-slot="main"])', conversationStage = '[data-slot="main.conversation"] > [data-phase] > [data-conversation-content]', panelStage = '[data-global-panel] > [data-slot="main"] > :not([data-vora-stage-frame])', tabbedHeader = ':root body [data-slot="conversation.header"] > header:has([data-conversation-tabs])', titleRow = '[data-slot="conversation.session.header"] > :has(> [data-conversation-header-corner])', tabRow = '[data-slot="conversation.session.header"] > :has(> [data-conversation-tabs])', stageLook = "background:var(--vora-stage);border-radius:var(--vora-radius-card);box-shadow:0 0 0 1px var(--vora-edge-inner);overflow:clip;--dsw-alias-bg-base:var(--vora-stage)", SHELL_CSS = [
+var STAGE_BAND = "50px", HERO_COMPOSER_MAX = "1112px", frame = '[data-slot="root"] > [class]', rail = "".concat(frame, ' > :has(> [data-slot="sidebar"])'), centre = "".concat(frame, ' > :has(> * > [data-slot="main"])'), main = ':has(> [data-slot="main"])', conversationStage = '[data-slot="main.conversation"] > [data-phase] > [data-conversation-content]', panelOccupant = '[data-global-panel] > [data-slot="main"] > *', panelStage = '[data-global-panel] > [data-slot="main"] > :not([data-vora-stage-frame])', tabbedHeader = ':root body [data-slot="conversation.header"] > header:has([data-conversation-tabs])', titleRow = '[data-slot="conversation.session.header"] > :has(> [data-conversation-header-corner])', tabRow = '[data-slot="conversation.session.header"] > :has(> [data-conversation-tabs])', stageLook = "background:var(--vora-stage);border-radius:var(--vora-radius-card);box-shadow:0 0 0 1px var(--vora-edge-inner);overflow:clip;--dsw-alias-bg-base:var(--vora-stage)", SHELL_CSS = [
   ":root body ".concat(frame, "{background:var(--dsw-alias-bg-base)}"),
   // The drawer (narrow windows) keeps the rail's own fill: there it floats over the panel.
   ":root body ".concat(rail, "{background:var(--dsw-specific-sidebar-fill);border-right:none}"),
@@ -142,11 +171,14 @@ var STAGE_BAND = "40px", HERO_COMPOSER_MAX = "1112px", frame = '[data-slot="root
   ":root body ".concat(main, "{box-sizing:border-box;padding:0 8px 8px 0}"),
   ":root body [data-sidebar-collapsed] ".concat(main, ",:root body [data-sidebar-drawer] ").concat(main, "{padding-left:8px}"),
   // Panels without a header row of their own get the band as space above them; the band stays a window drag row.
+  // Whatever occupies the panel subtracts itself from that drag, or every click in it would move the window; a stage
+  // frame (§7.1) that draws its own band marks that band `data-window-drag`, which adds the drag back for its row only.
   ":root body ".concat(main, "[data-global-panel]{-webkit-app-region:drag}"),
-  ":root body ".concat(panelStage, "{flex:1;min-height:0;margin-top:").concat(STAGE_BAND, ";-webkit-app-region:no-drag;").concat(stageLook, "}"),
+  ":root body ".concat(panelOccupant, "{-webkit-app-region:no-drag}"),
+  ":root body ".concat(panelStage, "{flex:1;min-height:0;margin-top:").concat(STAGE_BAND, ";").concat(stageLook, "}"),
   // The conversation: its header row is the band, transparent and without the hairline under it.
   ':root body [data-slot="main.conversation"] > [data-phase]{background:transparent}',
-  ':root body [data-slot="conversation.header"] > header{border-bottom:none;background:transparent}',
+  ':root body [data-slot="conversation.header"] > header{box-sizing:border-box;height:'.concat(STAGE_BAND, ";min-height:0;padding-block:0;align-items:center;border-bottom:none;background:transparent}"),
   // No 更多会话视图 beside the view tabs (§7.2): it only offers 浏览更多插件 and 创建你的插件 and reads as a second
   // 更多操作 next to the header's own. Its content comes from entry-customization's list entry, which a plugin cannot
   // withdraw, so the trigger after the tab list is hidden; the few views there are all stay as tabs.
@@ -156,7 +188,7 @@ var STAGE_BAND = "40px", HERO_COMPOSER_MAX = "1112px", frame = '[data-slot="root
   // its parts and the tab row share one row: title, tabs filling the middle, then the utilities and the corner at the
   // right. The tab track never falls under 288px: the official header shows floor((width - 48) / 120) views while it
   // has view actions, so two views need that width; a long title fades instead.
-  "".concat(tabbedHeader, "{grid-template-columns:auto minmax(0,max-content) minmax(288px,1fr) auto auto;align-items:center;min-height:0;padding-bottom:10px}"),
+  "".concat(tabbedHeader, "{grid-template-columns:auto minmax(0,max-content) minmax(288px,1fr) auto auto}"),
   "".concat(tabbedHeader, " ").concat(titleRow, "{display:contents}"),
   // The title row kept the title clear of the window buttons when the sidebar is collapsed; the title carries it now.
   "".concat(tabbedHeader, " ").concat(titleRow, " > :has(> nav){grid-area:1/2;margin-inline-start:calc(max(0px,var(--dsh-frame-leading-clearance,0px) - 20px) - 4px)}"),
@@ -551,6 +583,10 @@ var roles = (mode) => Object.fromEntries(Object.entries(VORA_COLORS[mode]).map((
   "--vora-radius-card": "16px",
   "--vora-radius-composer": "20px",
   "--vora-radius-full": "9999px",
+  // The window band above the inset panel (DESIGN.md §7.1): its height, its row centred on the window buttons, and the
+  // tallest control a band row holds. Product pages build their top bar from these (§7.2).
+  "--vora-band": STAGE_BAND,
+  "--vora-band-control": "28px",
   "--vora-ease-enter": "cubic-bezier(0.16, 1, 0.3, 1)",
   "--vora-duration-feedback": "150ms",
   "--vora-pop-in": "200ms cubic-bezier(0.25, 1, 0.5, 1)",
@@ -642,9 +678,9 @@ function styleElement(name, text) {
 }
 function apply(ctx) {
   ctx.effect(() => {
-    let styles = [["vora", CONTRACT_CSS], ["fonts", FONT_CSS], ["shell", SHELL_CSS], ["brand", BRAND_CSS]].map(([name, text]) => styleElement(name, text)), removeTokens = ctx.theme.overrideTokens(THEME_SOURCE, themeTokens());
+    let styles = [["vora", CONTRACT_CSS], ["fonts", FONT_CSS], ["shell", SHELL_CSS], ["scrollbar", SCROLLBAR_CSS], ["brand", BRAND_CSS]].map(([name, text]) => styleElement(name, text)), removeTokens = ctx.theme.overrideTokens(THEME_SOURCE, themeTokens()), stopScrolling = trackScrolling();
     return () => {
-      removeTokens(), styles.forEach((style) => style.remove());
+      stopScrolling(), removeTokens(), styles.forEach((style) => style.remove());
     };
   }, "dsh-theme: vora");
   let appearance = mountWallpaper(ctx, styleElement);

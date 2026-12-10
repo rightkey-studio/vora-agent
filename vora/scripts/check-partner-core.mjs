@@ -103,6 +103,11 @@ try {
     assert.ok(wellFormed(text) && text.includes(`问${count}：`), `random history ${round}: ${text.length}`)
   }
   assert.throws(() => buildHandoff(history, { reason: 'unknown' }), /unknown handoff reason/)
+  assert.throws(() => buildHandoff(history, { reason: 'compact', subject: 'unknown' }), /unknown handoff subject/)
+  const partnerHandoff = buildHandoff(history, { reason: 'engine-switch' }).text
+  const taskHandoff = buildHandoff(history, { reason: 'engine-switch', subject: 'task' }).text
+  assert.ok(partnerHandoff.includes('这条主任务') && partnerHandoff.includes('history_search') && partnerHandoff.includes('### 伙伴'), 'a partner\'s handoff points at her history tool')
+  assert.ok(taskHandoff.includes('这个任务') && taskHandoff.includes('### 助手') && !/history_search|主任务|伙伴/.test(taskHandoff), 'a task\'s handoff names no partner or partner tool')
 
   // Partner tools are bound to one partner: neither memory nor history of another partner is reachable.
   const registry = new PartnerRegistry(join(isolation.pluginsHome, 'assistant'))

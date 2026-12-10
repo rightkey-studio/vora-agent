@@ -52,13 +52,13 @@ const runtime = { load: async () => ({ createStage(options) {
   entry.controller = { dispose() { entry.disposals++ }, expression(id) { entry.expressions.push(id); return Promise.resolve(true) }, motion(group, index) { entry.motions.push({ group, index }); return true } }
   stages.push(entry); return pending.promise
 } }) }
-// Assistant provides Eva's chat as a component; the scene only mounts it.
+// Assistant provides Vora's chat as a component; the scene only mounts it.
 let chatMounts = 0, chatComponent = null
 const chatListeners = new Set()
 const chatService = { subscribe(listener) { chatListeners.add(listener); return () => chatListeners.delete(listener) }, getSnapshot: () => chatComponent }
 function EvaChat() {
   React.useEffect(() => { chatMounts++; return () => { chatMounts-- } }, [])
-  return React.createElement('section', { className: 'fixture-eva-chat' }, 'Eva 的聊天')
+  return React.createElement('section', { className: 'fixture-eva-chat' }, 'Vora 的聊天')
 }
 let presentationValue = { view: normalizeView(), companion: { characterEnabled: true } }
 const presentationListeners = new Set()
@@ -147,15 +147,15 @@ try {
   assert.deepEqual(commands, [])
   await click(button('更多'))
   await click(menuRow('人物形象'))
-  assert.equal(menuRow('EVA 像素').getAttribute('aria-checked'), 'true', 'the current look is shown as checked')
-  await click(menuRow('EVA 插画'))
-  assert.equal(menuRow('EVA 插画').getAttribute('aria-checked'), 'true')
+  assert.equal(menuRow('Vora 像素').getAttribute('aria-checked'), 'true', 'the current look is shown as checked')
+  await click(menuRow('Vora 插画'))
+  assert.equal(menuRow('Vora 插画').getAttribute('aria-checked'), 'true')
   const paintedRequest = requests.at(-1)
   assert.equal(presentationValue.view.model, 'eva-painted')
   await finishManifest(paintedRequest, 'eva-painted')
   const paintedStage = stages.at(-1)
   assert.equal(paintedStage.options.manifest.layout.frameHeight, 416)
-  await click(menuRow('EVA 像素'))
+  await click(menuRow('Vora 像素'))
   await click(button('更多'))
   assert.equal(document.querySelector('[role=menu]'), null)
   // The floating capsule's menu lists the looks by name; choosing one reports its id, and the menu stays open.
@@ -170,11 +170,11 @@ try {
   assert.deepEqual([...document.querySelectorAll('[role=menu] [data-row]')].map(node => node.textContent), ['静音播报', '输入设备', '人物形象', '回主会话', '关闭语音'], 'surface commands follow the shared rows, the danger one last')
   assert.ok(document.querySelector('[role=menu] [role=slider][aria-label=人物大小]'), 'the size is a slider in the menu')
   await click(menuRow('人物形象'))
-  assert.equal(menuRow('EVA 像素').getAttribute('aria-checked'), 'true')
-  await click(menuRow('EVA 插画'))
+  assert.equal(menuRow('Vora 像素').getAttribute('aria-checked'), 'true')
+  await click(menuRow('Vora 插画'))
   await act(async () => switchRoot.render(capsule('eva-painted')))
-  assert.equal(menuRow('EVA 插画').getAttribute('aria-checked'), 'true')
-  await click(menuRow('EVA 像素'))
+  assert.equal(menuRow('Vora 插画').getAttribute('aria-checked'), 'true')
+  await click(menuRow('Vora 像素'))
   assert.deepEqual(switched, ['eva-painted', 'eva'], 'a look is chosen by name')
   await click(menuRow('回主会话'))
   assert.deepEqual(chosen, ['main'])
@@ -195,7 +195,7 @@ try {
   await click(button('打开聊天'))
   assert.match(node('.eva-chat-panel').textContent, /启用个人助理插件/, 'without Assistant the panel says what is missing')
   await act(async () => { chatComponent = EvaChat; for (const listener of chatListeners) listener() })
-  assert.equal(node('.eva-chat-panel .fixture-eva-chat').textContent, 'Eva 的聊天', 'the panel holds the chat Assistant provides, with nothing drawn around it')
+  assert.equal(node('.eva-chat-panel .fixture-eva-chat').textContent, 'Vora 的聊天', 'the panel holds the chat Assistant provides, with nothing drawn around it')
   assert.equal(chatMounts, 1)
   assert.equal(node('.eva-chat-panel').children.length, 1, 'no header, composer or close button of the scene\'s own')
   assert.equal(node('.eva-experience').dataset.chat, 'true')

@@ -11,11 +11,11 @@ import { voiceRules } from './prompt-rules.js'
 const SURFACE_TIMEOUT_MS = 10000
 const ID = /^[a-zA-Z0-9-]{1,64}$/
 
-// `history` is Eva's recent chat, read when a conversation opens (assistantVoice).
+// `history` is Vora's recent chat, read when a conversation opens (assistantVoice).
 export function mossContext(binding, settings, history = []) {
   const persona = settings.inheritPersona && binding.persona ? binding.persona : ''
   return composeMossContext({
-    name: personaWakeName(persona) || 'Eva',
+    name: personaWakeName(persona) || 'Vora',
     aliases: resolveWakeConfig(settings, binding).names,
     persona,
     userProfile: settings.inheritUserProfile ? binding.userProfile : '',
@@ -31,7 +31,7 @@ export function mossContext(binding, settings, history = []) {
 export class VoiceHost {
   constructor({ store, settings, identity, conversation = () => [], delegate = null, recordCall = null, usage = null, timings, trace = null, createMedia = options => new NativeAudio(options), devices = inputDevices, createRoute = config => new MossRoute({ apiKey: config.mossApiKey, trace: trace?.open() ?? null }) }) {
     Object.assign(this, { store, settings, identity, conversation, recordCall, devices, createRoute })
-    // What was said since the call was last recorded in Eva's timeline, by transcript line ID,
+    // What was said since the call was last recorded in Vora's timeline, by transcript line ID,
     // and the lines of this conversation already recorded there. A recorded line is final:
     // the heard part of a reply that is interrupted after its record does not come again.
     this.callLines = new Map(); this.recordedLines = new Set(); this.recordError = ''
@@ -51,7 +51,7 @@ export class VoiceHost {
         return { wakeConfig, maxBufferedSeconds: 30 }
       },
       openRoute: () => this.openRoute(),
-      // Eva reads what was said before a task with the task.
+      // Vora reads what was said before a task with the task.
       delegate: delegate && (task => { this.flushCall(); return delegate(task) }),
       record: entry => { if (!this.recordedLines.has(entry.id)) this.callLines.set(entry.id, entry) },
       meter: usage && ((direction, seconds) => usage.audio(this.instanceId, 'moss-live-1.0', direction, seconds)),
@@ -67,7 +67,7 @@ export class VoiceHost {
     this.timer.unref?.()
   }
 
-  // Records what was said since the last record as one stretch of the call in Eva's
+  // Records what was said since the last record as one stretch of the call in Vora's
   // timeline. A failed record is kept to be tried again with the next stretch.
   flushCall() {
     if (!this.recordCall || !this.callLines.size) return
@@ -76,7 +76,7 @@ export class VoiceHost {
       this.recordCall({ id: lines[0].id, lines: lines.map(({ role, text }) => ({ role, text })) })
       for (const line of lines) this.recordedLines.add(line.id)
       this.callLines.clear(); this.recordError = ''
-    } catch (error) { this.recordError = '通话记录没能写进 Eva 的聊天：' + error.message }
+    } catch (error) { this.recordError = '通话记录没能写进 Vora 的聊天：' + error.message }
   }
 
   async openRoute() {

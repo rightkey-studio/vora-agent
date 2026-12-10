@@ -1,6 +1,6 @@
 # Third-party notices
 
-EVA uses the user-approved character artwork and pixel sprite atlases. Their source and SHA-256 are recorded in `assets/asset-manifest.json`.
+Vora uses the user-approved character artwork and pixel sprite atlases. Their source and SHA-256 are recorded in `assets/asset-manifest.json`.
 
 ## Project AIRI
 

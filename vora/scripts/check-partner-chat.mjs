@@ -219,20 +219,19 @@ try {
   handleB.emit({ type: 'message', clientId: 'reply', role: 'assistant', content: { text: '流式之后的正文' } })
   assert.equal(feed.watch(b.id).streaming.text, '', 'a stored reply replaces what was streamed')
 
-  // RPC: unknown fields are refused; the roster hides hidden partners but not their engine sessions.
+  // RPC: unknown fields are refused; the roster leaves hidden partners out.
   assert.ok(isPartnerEndpoint('partners/chat') && !isPartnerEndpoint('partners/resolve'))
   await assert.rejects(rpc('partners/list', { extra: 1 }), /不接受参数/)
-  await assert.rejects(rpc('partners/send', { partnerId: b.id }), /缺少参数 clientId/)
-  await assert.rejects(rpc('partners/chat', { partnerId: b.id, beforeSeq: 0 }), /正整数/)
+  await assert.rejects(rpc('partners/send', { chatId: b.id }), /缺少参数 clientId/)
+  await assert.rejects(rpc('partners/chat', { chatId: b.id, beforeSeq: 0 }), /正整数/)
   registry.setEngineHandle(registry.get(a.id).canonicalSessionId, { engine: engine.id, engineSessionId: 'hx-native-a' })
   registry.setHidden(a.id, true)
   const roster = await rpc('partners/list', {})
   assert.deepEqual(roster.partners.map(row => row.name), ['hx-test-乙'])
-  assert.ok(roster.engineSessionIds.includes('hx-native-a') && roster.engineSessionIds.includes(handleB.id))
   assert.equal(roster.partners[0].preview.text, '流式之后的正文')
-  const snapshot = await rpc('partners/chat', { partnerId: b.id })
+  const snapshot = await rpc('partners/chat', { chatId: b.id })
   assert.deepEqual(snapshot.messages.map(row => row.seq), registry.messages(sessionB).map(row => row.seq))
-  assert.equal((await rpc('partners/attachment', { partnerId: b.id, id: image.id, mediaType: 'image/png' })).data, PNG, "the image is read from the sender's home")
+  assert.equal((await rpc('partners/attachment', { chatId: b.id, id: image.id, mediaType: 'image/png' })).data, PNG, "the image is read from the sender's home")
 
   // Timeline accounting: every stored row is shown by exactly one item, in the stored order, for any mix of roles.
   const roles = ['user', 'assistant', 'thinking', 'tool_use', 'tool_result', 'approval', 'ask_user', 'notice', 'error', 'agent_switch', 'plan']
@@ -291,7 +290,7 @@ try {
           return { ok: false, error: { code: 'command-error', message: 'hx 连接中断', details: {} } }
         }
         if (!isPartnerEndpoint(endpoint)) {
-          const values = { 'pins/list': { workspaceIds: [] }, 'navigation/get': { collapsed: { partners: false, apps: false } } }
+          const values = { 'navigation/get': { collapsed: { partners: false, apps: false } } }
           return { ok: true, value: values[endpoint] ?? {} }
         }
         try {
@@ -396,6 +395,24 @@ try {
   handleB.emit({ type: 'delta', block: 'text', text: '正在流' })
   await act(async () => { await until(() => $('[data-live="true"]')?.textContent.includes('正在流'), 'streamed text') })
   assert.ok($('button[aria-label="停止这一轮"]'), 'a running turn can be stopped')
+
+  // Pressing on the composer's own surface writes in it. A press in a menu it portals out (the new conversation's
+  // folder picker) reaches the same handler through the React tree; taking focus there would close the menu before
+  // it selects, so focus stays where the press put it.
+  const composerBox = $('.pc-composer')
+  const pressOn = (target) => {
+    let prevented = false
+    composerBox[Object.keys(composerBox).find((key) => key.startsWith('__reactProps'))].onMouseDown({ currentTarget: composerBox, target, preventDefault: () => { prevented = true } })
+    return prevented
+  }
+  const portaled = document.createElement('div')
+  document.body.append(portaled)
+  input.blur()
+  assert.equal(pressOn(portaled), false, 'a press in a portaled menu is not a press on the composer')
+  assert.notEqual(document.activeElement, input)
+  assert.equal(pressOn(composerBox), true, 'a press on the composer surface writes in it')
+  assert.equal(document.activeElement, input)
+  portaled.remove()
 
   // Queue: what is sent while a turn runs waits, can be edited (an image added) or deleted, and goes when the turn ends.
   await type('排队的甲')
@@ -625,7 +642,7 @@ try {
   const sendsBefore = rpcCalls.filter(name => name === 'partners/send').length
   await act(async () => offline.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
   assert.equal(rpcCalls.filter(name => name === 'partners/send').length, sendsBefore, 'Enter sends nothing either')
-  await assert.rejects(rpc('partners/send', { partnerId: b.id, clientId: 'hx-offline', text: '绕过界面' }), error => error.code === 'engine-unavailable' && error.message === 'hx 引擎缺少接口 hx.missing')
+  await assert.rejects(rpc('partners/send', { chatId: b.id, clientId: 'hx-offline', text: '绕过界面' }), error => error.code === 'engine-unavailable' && error.message === 'hx 引擎缺少接口 hx.missing')
   assert.equal(registry.queue(sessionB).inputs.length, 0, 'a refused input is not left waiting')
   await act(async () => fourth.unmount())
   conductor.attachEngine(engine)
@@ -642,5 +659,5 @@ try {
   await conductor.close()
   registry.close()
   assert.deepEqual(reports.map(error => error.message), ['图片太大'])
-  console.log('partner chat passed: partner-owned images, quotes before the words, queue before attach, edits and deletions, held and resumed queues, staged images re-checked, edit holds (turn end, staging, cancel, deletion, lapse), live feed with reset, roster hiding engine sessions, timeline accounting in order, and the mounted chat streaming, folding work, queueing, editing with an image, edits racing the turn (renewed hold, failed save retried, cancel, detached changes sent or dropped), answering approvals and questions, stopping, quoting, no focus rings, showing every stored row after a remount, older pages included, and without its engine saying why and sending nothing')
+  console.log('partner chat passed: partner-owned images, quotes before the words, queue before attach, edits and deletions, held and resumed queues, staged images re-checked, edit holds (turn end, staging, cancel, deletion, lapse), live feed with reset, roster leaving hidden partners out, timeline accounting in order, and the mounted chat streaming, folding work, queueing, editing with an image, edits racing the turn (renewed hold, failed save retried, cancel, detached changes sent or dropped), answering approvals and questions, stopping, quoting, no focus rings, showing every stored row after a remount, older pages included, and without its engine saying why and sending nothing')
 } finally { isolation.remove() }

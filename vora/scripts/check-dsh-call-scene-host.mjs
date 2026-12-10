@@ -89,4 +89,4 @@ try {
   assets.close(); server.close(); server.closeAllConnections(); await once(server, 'close')
   await rm(root, { recursive: true, force: true })
 }
-console.log('Eva Immersive Host passed: view endpoints without a session read, installed Cordis music injection and reload, shared observation cancellation, asset security, caching, disable/re-enable')
+console.log('Vora Immersive Host passed: view endpoints without a session read, installed Cordis music injection and reload, shared observation cancellation, asset security, caching, disable/re-enable')

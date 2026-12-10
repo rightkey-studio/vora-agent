@@ -307,17 +307,17 @@ try {
     await composeDaily(next)
     assert.equal(store.one('SELECT count(*) n FROM reports').n, 1)
   })
-  // Following Eva takes the model she answers with, without opening her session; she being paused does not matter.
+  // Following Vora takes the model she answers with, without opening her session; she being paused does not matter.
   const followed = async (assistantMain) => {
     const bridge = new ModelBridge({ llm: { resolveModelInfo: async () => ({}) }, assistantMain })
     return inTask({ settings: effectiveSettings({}), rules: rules(), signal: new AbortController().signal }, async () => bridge.route(await bridge.resolve('score')))
   }
   let opened = 0
-  const eva = { modelRoute: () => ({ provider: 'eva', model: 'eva-model', reasoningEffort: 'high' }), resolveExisting: async () => { opened++; throw new Error('不该打开 Eva 的会话') } }
+  const eva = { modelRoute: () => ({ provider: 'eva', model: 'eva-model', reasoningEffort: 'high' }), resolveExisting: async () => { opened++; throw new Error('不该打开 Vora 的会话') } }
   assert.deepEqual(await followed(eva), { provider: 'eva', model: 'eva-model', reasoningEffort: 'high', vision: false, limits: { defaultMaxTokens: undefined, reasoning: undefined } })
   assert.equal(opened, 0)
-  await assert.rejects(followed({ modelRoute: () => { throw new Error('Eva 还没有可用的模型') } }), error => error instanceof ConfigurationError && /Eva 还没有可用的模型/.test(error.message))
-  await assert.rejects(followed(undefined), error => error instanceof ConfigurationError && /Eva 不可用/.test(error.message))
+  await assert.rejects(followed({ modelRoute: () => { throw new Error('Vora 还没有可用的模型') } }), error => error instanceof ConfigurationError && /Vora 还没有可用的模型/.test(error.message))
+  await assert.rejects(followed(undefined), error => error instanceof ConfigurationError && /Vora 不可用/.test(error.message))
   const schema = rules()
   assert.ok(
     calls.every((call) => call.system !== undefined),
@@ -366,7 +366,7 @@ try {
   const rpc = createRpcHandler(domain)
   assert.equal((await rpc('sources/save', { source: {} })).ok, false)
   assert.equal((await rpc('unknown', {})).ok, false)
-  // The Assistant runs the tools only in Eva's running turn and says what its inputs grant (check-partner-main.mjs).
+  // The Assistant runs the tools only in Vora's running turn and says what its inputs grant (check-partner-main.mjs).
   const newsTools = new Map(createAssistantTools(domain).map((tool) => [tool.name, tool]))
   const newsCall = (grants) => ({ callId: 'hx-call', sessionId: 'hx-main', signal: new AbortController().signal, turn: { id: 'hx-turn', inputs: [{ text: '采集一下', grants }] } })
   assert.deepEqual([...newsTools.keys()], ['news_search', 'news_detail', 'news_report', 'news_collect', 'news_task_status', 'news_sources'])

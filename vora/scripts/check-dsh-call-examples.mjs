@@ -44,7 +44,7 @@ if (process.argv.includes('--real')) {
       assert.ok(samples.length && samples.some(value => Math.abs(value) > .001), 'system TTS returned empty audio; local speech access is required')
       return samples
     }
-    const words = ['Hi Eva', '伊娃', 'Hello Eva', '你好小猫'], entries = []
+    const words = ['Hi Vora', '伊娃', 'Hello Vora', '你好小猫'], entries = []
     for (const phrase of words) {
       const examples = []
       for (const rate of [150, 180, 210]) examples.push(encodeExample(await model.extract(await synth(phrase, rate))))
@@ -62,7 +62,7 @@ if (process.argv.includes('--real')) {
       await evaluate(word, 'held-out faster speech', heldout, true)
       await evaluate(word, '-30 dB input', Float32Array.from(heldout, value => value * .0316228), true)
     }
-    for (const word of ['Hi Eva', 'Hello Eva']) await evaluate(word, 'different synthetic voice', await synth(word, 170, 'Samantha'), true)
+    for (const word of ['Hi Vora', 'Hello Vora']) await evaluate(word, 'different synthetic voice', await synth(word, 170, 'Samantha'), true)
     for (const text of ['你好小明', 'Hi Evan', 'Hello everyone', 'Hello evening', 'Hey Siri', '开一下', '下一步', '今天天气很好', '打开客厅的灯', '我说的是你好小猫']) await evaluate(text, 'negative', await synth(text, 250), false)
     // Stress results are reported honestly; noisy speech is not assumed to pass.
     let seed = 7

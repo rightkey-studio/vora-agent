@@ -8,7 +8,10 @@
 // are `[data-platform=darwin] .frame{background:0 0}` (window vibrancy), the darwin rail gradient and the hairlines
 // between rail and centre; each override below is written one class above them, so load order does not matter.
 
-export const STAGE_BAND = '40px'
+// The window band above the inset panel: one row on the window buttons' centre line. The sidebar toggle beside the
+// traffic lights spans 11px to 39px (brand.js), so a 50px band puts a 28px control on that line with 11px clear above
+// and below, and the panel starts a full gap under it rather than against the controls.
+export const STAGE_BAND = '50px'
 export const HERO_COMPOSER_MAX = '1112px'
 
 const frame = '[data-slot="root"] > [class]'
@@ -19,6 +22,7 @@ const main = ':has(> [data-slot="main"])'
 // other panel, unless it draws its own band and panel ([data-vora-stage-frame], the Assistant's partner and product
 // pages, whose band carries the partner or product name).
 const conversationStage = '[data-slot="main.conversation"] > [data-phase] > [data-conversation-content]'
+const panelOccupant = '[data-global-panel] > [data-slot="main"] > *'
 const panelStage = `[data-global-panel] > [data-slot="main"] > :not([data-vora-stage-frame])`
 // The conversation header of a session with more than one view, its title row and its tab row (the session header
 // slot renders both straight into the header's grid).
@@ -35,11 +39,14 @@ export const SHELL_CSS = [
   `:root body ${main}{box-sizing:border-box;padding:0 8px 8px 0}`,
   `:root body [data-sidebar-collapsed] ${main},:root body [data-sidebar-drawer] ${main}{padding-left:8px}`,
   // Panels without a header row of their own get the band as space above them; the band stays a window drag row.
+  // Whatever occupies the panel subtracts itself from that drag, or every click in it would move the window; a stage
+  // frame (§7.1) that draws its own band marks that band `data-window-drag`, which adds the drag back for its row only.
   `:root body ${main}[data-global-panel]{-webkit-app-region:drag}`,
-  `:root body ${panelStage}{flex:1;min-height:0;margin-top:${STAGE_BAND};-webkit-app-region:no-drag;${stageLook}}`,
+  `:root body ${panelOccupant}{-webkit-app-region:no-drag}`,
+  `:root body ${panelStage}{flex:1;min-height:0;margin-top:${STAGE_BAND};${stageLook}}`,
   // The conversation: its header row is the band, transparent and without the hairline under it.
   `:root body [data-slot="main.conversation"] > [data-phase]{background:transparent}`,
-  `:root body [data-slot="conversation.header"] > header{border-bottom:none;background:transparent}`,
+  `:root body [data-slot="conversation.header"] > header{box-sizing:border-box;height:${STAGE_BAND};min-height:0;padding-block:0;align-items:center;border-bottom:none;background:transparent}`,
   // No 更多会话视图 beside the view tabs (§7.2): it only offers 浏览更多插件 and 创建你的插件 and reads as a second
   // 更多操作 next to the header's own. Its content comes from entry-customization's list entry, which a plugin cannot
   // withdraw, so the trigger after the tab list is hidden; the few views there are all stay as tabs.
@@ -49,7 +56,7 @@ export const SHELL_CSS = [
   // its parts and the tab row share one row: title, tabs filling the middle, then the utilities and the corner at the
   // right. The tab track never falls under 288px: the official header shows floor((width - 48) / 120) views while it
   // has view actions, so two views need that width; a long title fades instead.
-  `${tabbedHeader}{grid-template-columns:auto minmax(0,max-content) minmax(288px,1fr) auto auto;align-items:center;min-height:0;padding-bottom:10px}`,
+  `${tabbedHeader}{grid-template-columns:auto minmax(0,max-content) minmax(288px,1fr) auto auto}`,
   `${tabbedHeader} ${titleRow}{display:contents}`,
   // The title row kept the title clear of the window buttons when the sidebar is collapsed; the title carries it now.
   `${tabbedHeader} ${titleRow} > :has(> nav){grid-area:1/2;margin-inline-start:calc(max(0px,var(--dsh-frame-leading-clearance,0px) - 20px) - 4px)}`,

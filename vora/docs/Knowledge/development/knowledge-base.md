@@ -124,6 +124,7 @@
 - 规则：通过 `slots.entries('sidebar.workspaces')` 取得获胜 entry，shadow 为组合容器并透传其 `store`、`inject`、`locale`，但只实例化一次原 Browser。子槽 occupant 通过现有 entry 的 `component`/`inject` 桥接给原 Browser。置顶分区直接标记和重排这一个 Browser 已渲染的真实项目 group，选择器只依赖 `role="tree"` / `role="treeitem"` 等语义结构；标题节点移动必须由 layout effect 观察搜索态变化，并在清理时恢复到原 owner。需要扩展项目菜单时，在稳定的组合组件中各调用一次原 Browser、SessionTree 与 ProjectRow function component，只按语义 props 识别真实项目行和含 Rename/Delete 的官方 `Menu` element；向原 `items` 插入动作并转发原 `onSelect`/`onClose`，不得替换项目行或 `Menu` 实例。
 - 回归验证：真实 Web 中主会话行与官方项目行同为 `256 × 34`；置顶项目保持官方文件夹激活色、会话选中效果和折叠/展开行为；项目菜单顺序为 Rename → Pin/Unpin → Delete，置顶与取消置顶会在同一官方树中迁移节点，硬刷新后状态正确；搜索进入/退出、刷新与返回主会话均正常，控制台无 React 错误，导航底色一致。
 - 证据：rc.8 与 rc.2 `ui-workspace` live slot entry、rc.2 `ProjectRowItem`/`Menu` 实现、单实例 Browser DOM 契约、Client 菜单桥接测试，以及 Playwright 置顶—取消—硬刷新验证。
+- 现状（2026-12-09）：项目置顶已从 Vora Agent 移除，shadow entry 只剩隐藏伙伴引擎会话的 `useSessions` 过滤；单实例规则仍适用于以后对工作区树的任何扩展。
 
 ## KB-119：主会话与伙伴会话不能进入官方工作区树
 
@@ -2628,7 +2629,7 @@
 - 适用：DSH Web 0.1.5-rc.2 的 `dsh-client-ui-settings-general`（引导外壳）和 `dsh-client-ui-settings-models`（两个步骤），落在 dsh-vora 上。源码核对，2026-12-06 隔离 Web Host 实测。
 - 契约：`settings.onboarding` 是 `list` 槽位。外壳只在当前会话为空白（新会话首屏）时，按 `order` 升序每次挂载一个未完成的步骤；注册方收到 `complete()` 和 `openSection(id)`，离开空白会话时完成记录清零，回到首屏会重新走一遍。官方注册了两步：`welcome-notice`（order -100，DeepSeek 内测声明，确认版本写入 `ui-onboarding.welcomeNoticeVersion`）和 `deepseek-official`（order 0，没有任何可用模型时弹出的「添加 API Key」模态框，会把 `#root` 设为 inert）。列表槽位允许同一 id 以不同 priority 并存：注册表按 priority 升序排列，渲染时每个 id 只取第一个，所以以 priority -1 注册同 id 就能盖住官方步骤，不用卸官方包。外壳的步骤清单来自未去重的 `slots.entries()`，重复 id 只会让 `find` 先命中同一个 id，行为不变。设置页里模型分区的 id 是 `models`。
 - 规则：替换步骤要和官方步骤在同一时刻注册，不能先等服务注入；晚注册的话，官方模态框会先挂上去。需要的远程服务通过 `ctx.inject([...])` 晚一点接上，接上之前步骤停在加载中，不渲染也不完成。「有没有可用模型」沿用模型页的判断：`llm.listProviders` 加 `llm.listConfigurableProviders`，再结合设置镜像（`settingsScope.describe()`）和 `credentials.describe`。路由已注册，并且 profile 的 `apiKeyEnv` 指向的密钥已存，才算可用；不指名密钥的 profile、以及注册了但没声明的路由，也算可用。读不出来时什么都不提示。监听 `llm/adapters-updated`、`credentials/reference-updated`、`settings/document-updated` 和 `connection/reset` 后重读。
-- 首屏位置：新会话首屏里输入框下面没有槽位（`conversation.input.dock` 在输入框上方，而且要有会话）。卡片用 portal 挂到 `[data-composer-seat] [data-chain-overlay-fallback] > div`，也就是首屏的输入栈；容器用 MutationObserver 跟踪。
+- 首屏位置：新会话首屏里输入框下面没有槽位（`conversation.input.dock` 在输入框上方，而且要有会话）。2026-12-09 起不再用卡片：步骤只做空替换（立即 `complete()`），没有模型时的三种接入方式和推荐任务改由 `conversation.hero.options` 的组件 portal 到输入栏下方，定位要点见 KB-286。
 - 回归验证：隔离 Web Host 上，登录后两个官方框都不出现，`#root.inert` 为 false。卡片出现在输入框下面，与输入卡片同宽（x 481、宽 820）。「填写 API Key」打开设置里的模型页；保存测试密钥后卡片自动消失，删掉密钥后重新出现；关闭后刷新也不再出现，深色和浅色都正常。`scripts/check-vora.mjs` 覆盖判断规则、加载竞争和注册顺序。
 
 ## KB-264：侧栏产品导航的「更多」菜单与拖动排序，三处容易踩的坑
@@ -2823,5 +2824,121 @@
 - 适用：`.github/workflows/vora-release.yml` 在 GitHub Actions 上打包发布 Vora Agent（私有仓库）。
 - 现象：2026-12-09 第一次完整 CI 发版，mac-arm64 与 mac-x64 都打包成功，却在 `actions/upload-artifact` 报 `Artifact storage quota has been hit`；win-x64 在 `pack-plugins.mjs` 报 `spawnSync npm ENOENT`。
 - 根因：artifact 存储配额按账户算，一个安装包就约 500 MB，三个目标加插件包超过 1 GB，配额每 6–12 小时才重算，等待不能解决。Windows 上 `npm` 是 `.cmd` 脚本，`execFileSync('npm')` 不经 shell 找不到它。
-- 做法：打包任务打完直接把文件传到草稿 release（`publish-release.mjs stage`），草稿由检查任务开好且只开一个（草稿不按 tag 去重，并行创建会得到几份草稿）；发布任务读回渠道文件和插件包，核对每个渠道文件列出的文件都已完整上传，再合并更新源、转正（`finish`）。仓库里调 npm 与 package.mjs 一样，在 Windows 上加 `shell: true`。Windows 上的打包步骤用默认的 PowerShell，不用 `shell: bash`：Git Bash 把 GNU tar 放在 PATH 前面，它把 `D:\…` 的盘符当成远程主机（`Cannot connect to D: resolve failed`），上游打包要用系统自带的 tar。脚本里由 `import.meta.url` 得到的目录用 `fileURLToPath`，不用 URL 的 `pathname`：Windows 上它是 `/D:/…`，拼出来成了 `D:\D:\…`。
+- 做法：打包任务打完直接把文件传到草稿 release（`publish-release.mjs stage`），草稿由检查任务开好且只开一个（草稿不按 tag 去重，并行创建会得到几份草稿）；发布任务读回渠道文件和插件包，核对每个渠道文件列出的文件都已完整上传，再合并更新源、转正（`finish`）。仓库里调 npm 与 package.mjs 一样，在 Windows 上加 `shell: true`。Windows 上的打包步骤用默认的 PowerShell，不用 `shell: bash`：Git Bash 把 GNU tar 放在 PATH 前面，它把 `D:\…` 的盘符当成远程主机（`Cannot connect to D: resolve failed`），上游打包要用系统自带的 tar。
 - 回归验证：`publish-release.mjs` 的 draft、stage、finish 用记录状态的假 `gh` 跑过一遍：未开草稿就 stage 被拒、上传被重置后重试、已完整上传的不重传、缺文件或大小不符时停在草稿、已发布版本不再复用。
+
+## KB-285：模型页的账号与本机引擎：`settings.models.footer` 里声明子列表，DeepSeek 账号用官方 `remote.account`
+
+- 适用：dsh-vora 在设置·模型页加「账号与本机引擎」（DeepSeek 账号、本机 Codex、Vora 积分），Desktop 内置 DSH `0.2.2-rc.5`。
+- 契约：`settings.models.footer` 是列表槽位，渲染在供应商列表和「添加模型提供商」之后，零补丁可用。dsh-vora 注册一个组件并在注册项的 `children` 里声明 `vora.models.sources`（`kind: 'list', scope: 'root'`），组件用 `renderSlot(name, ownerProps)` 渲染子列表，行壳（`SourceRow`、`Meter`、`SwitchRow`）作为 owner props 传给每一行；dsh-assistant 把 `CodexSource` 注册进这个子列表，不跨插件 import。dsh-vora 另外 `ctx.provide('voraSettings', { open })`，别的插件用 `ctx.inject(['voraSettings'])` 打开设置的某一页（`settings.launcher` 提供的 `openSettings` 由 dsh-vora 绑定）。
+- DeepSeek 账号：Host 侧服务 `remote.account` 提供 `getState`、`getProfile`、`getBalance`、`startSignIn(client, callbackOrigin, 'desktop')`、`cancelSignIn`、`signOut`、`watch`；客户端元数据来自 `accountUi.clientMetadata(locale)`，回调来源取 `__DSH_TRANSPORT__.streamBaseUrl`。登录是官方浏览器 OAuth：尝试进入 `waiting-browser` 时由主进程打开系统浏览器。余额来自 `get_user_summary`（充值与赠送两个钱包），用量明细和充值是状态里 `links` 给的 Platform 地址。注入时必须把 `'remote.account'` 单独列进 `ctx.inject` 的名单，只列 `remote` 会报 `cannot get property remote.account without inject`。
+- 已知重复：登录后官方会注册自己的「账户」设置分区，余额在那里也显示一份。
+- 回归验证：2026-12-09 开发版 Desktop 实测，未登录时行显示「未登录 · 登录」，Codex 行读到真实计划与额度，深浅两种主题目检；登录点击会打开真实浏览器，未在检查里自动化。`check-vora.mjs` 覆盖钱包格式。
+
+## KB-286：在首屏输入栏下方挂内容，锚点要越过 `display: contents` 包装
+
+- 适用：dsh-vora 的首屏推荐与模型接入胶囊（`hero-start.js`），`conversation.hero.options` 槽位只在首屏阶段存在，以 `inject: (sessionId) => ({ sessionId })` 注册拿到会话。
+- 现象：按 `[data-composer-seat] [data-chain-overlay-fallback] > div > :last-child` 找到的元素是槽位渲染器包的 `display: contents` 盒子，绝对定位的块以它为锚时被排到屏幕外，看起来就是不显示。
+- 做法：找到元素后沿 `firstElementChild` 往下走，直到 `getComputedStyle(...).display !== 'contents'`，再 portal 进去；CSS 用 `[data-composer-seat] :has(> .vora-hero-start) { position: relative }` 当锚，块本身 `position: absolute; top: calc(100% + 10px)`，左右取 `--dsh-composer-side-clearance`，输入卡片仍居中。点推荐填草稿用 `sessions.scope(sessionId).get('conversation').input.for(scope).setDraft(text)` 再 `.focus()`。
+- 回归验证：2026-12-09 开发版 Desktop 深色与浅色实测：输入框保持居中，块在输入框下方，点击推荐填入草稿，「填写 API Key」打开设置·模型页。
+
+## KB-287：Codex 额度用 app-server 的 `account/rateLimits/read`，窗口长度随计划变
+
+- 适用：dsh-assistant 读取本机 Codex（ChatGPT 0.173 内置 `codex-cli`）的用量，显示在设置·模型页的本机 Codex 行。
+- 契约：`account/rateLimits/read`（参数 `{ excludeResetCreditDetails: true }`）返回 `rateLimits.primary/secondary`，每个窗口是 `{ usedPercent, windowDurationMins, resetsAt }`（`resetsAt` 为秒），另有 `planType`。Plus 等付费计划是 300 分钟与 10080 分钟两个窗口；Free 只有一个 43200 分钟（30 天）窗口。API Key 登录的账号没有额度，较旧的 Codex 没有这个方法，都按「没有用量」处理（`usage` 为 null），不当成错误。
+- 做法：窗口名按长度换算（`windowLabel`：10080 为「本周额度」，整天数为「N 天额度」，整小时数为「N 小时额度」）；重置时间一天内写小时、一周内写星期、更远写日期。只对 `chatgpt` 账号读额度。
+- 回归验证：`check-partner-codex-client.mjs` 覆盖 stub 的额度读取和窗口命名；`check-partner-codex-switch.mjs` 核对 `partners/engines` 状态里的 `usage`；2026-12-09 开发版对真实 Free 账号显示「30 天额度 · 已用 0%，1 月 8 日重置」。
+
+## KB-288：默认伙伴从 Eva 改名 Vora，只迁移没被用户改过的部分
+
+- 适用：dsh-assistant 的默认伙伴（`kind: 'default'`）与产品内所有显示名，2026-12-09 产品名统一为 Vora。
+- 做法：`ensureDefaultPartner` 每次启动检查默认伙伴：名字仍是 `Eva` 才改成 `Vora`；SOUL 文件（以伙伴家目录里的 `SOUL.md` 为准，伙伴对象上没有 SOUL 字段）仍以旧的第一句开头才换成新第一句，其余内容保留；已有自定义伙伴叫 Vora 时默认伙伴保留旧名。改名走 `registry.update`，产生一个新的资料版本。
+- 不改的标识：手机协议（`eva-mobile/1`、`eva-*+jws`、中继域名）、Android 包名 `app.dsh.eva`、角色皮肤 id（`eva`、`eva-painted`）、CSS 类名和内部变量名，改了会让已配对手机和已存设置失效；唤醒词兼容逻辑仍认 Eva 的读音（`wake-config.js`），新默认的唤醒名跟随人设变成 Vora，未经真实语音验证。Codex 的客户端名与伙伴 MCP 服务名改为 `vora`、`vora_partner`，它们每次开线程随配置下发，没有存量。
+- 回归验证：`check-eva-fresh.mjs` 覆盖旧名旧 SOUL、改写过的 SOUL、用户自选名字、名字被占用四种情况，以及二次启动不再产生版本；2026-12-09 开发版重启后侧栏伙伴显示为 Vora。
+
+## KB-289：官方模型菜单里加自己的一行，用 `conversation.input.model.options` 槽位
+
+- 状态：2026-12-09 起 dsh-assistant 不再在模型菜单里加「用 Codex 对话」；2026-12-10 起新对话就是任务的草稿，`assistantCodex` 已删除，换成 `assistantTasks.startNew({ engine })`（KB-297）。下面的槽位契约仍然成立。
+- 适用：dsh-assistant 在官方会话的模型菜单里加「用 Codex 对话」，Desktop 内置 DSH `0.2.2-rc.5`。
+- 契约：`conversation.input.model.options` 是会话作用域的列表槽位（源码 `packages/client/ui-model-selection/src/client/ModelSelect.tsx`），组件收到 `sessionId`、`useInput`、`inputActions`、`locked`、`dismiss`、`reportFailure`，零补丁可用。行的样式要自己照官方单元格写：高 34px、左右内边距 8px、13px 字，左边名称、右边次要文字。点完要调用 `dismiss()` 关掉菜单，失败交给 `reportFailure(error)`。
+- 读写会话草稿：`sessions.scope(sessionId).get('conversation').input.for(scope)`，读用 `.state.getSnapshot().draft`，写用 `.setDraft(text)`。
+- 会话属于哪个项目：读 `sessions.list.getSnapshot().byId[sessionId].cwd`，再到 `workspaces.list` 里按 `path` 找项目（项目名是 `title`，不是 `name`）。不要用项目的 `sessionIds`：首屏还没发过消息的新会话已经有 `cwd`，却要到第一条消息后才进项目的会话列表，按它判断时这一行在最常用的首屏上不出现。槽位组件里用 `props.useSessions(selector)` 读，会话换项目时跟着更新。
+- 跨插件：别的插件要做同一件事时不 import，由本插件 `ctx.provide('assistantCodex', { version: 1, continueSession({ sessionId }) })`，dsh-vora 首屏用 `ctx.inject(['assistantCodex'])` 调用；会话不在任何项目里时 `continueSession` 拒绝并说明原因。
+- 预览：Web 预览（`preview-partners.mjs` 在 Node 下）用 `vora/runtime` 的 DSH 0.1.5-rc.2，没有这个槽位，菜单里看不到这一行；要在 0.2.2-rc.5 的界面上看，得用已安装应用的 Electron 跑预览（`ELECTRON_RUN_AS_NODE=1`）。但 `scripts/desktop/runtime.mjs` 的 `desktopVersion` 仍是 0.2.1-rc.3，与 2026-12-09 已安装的 Vora Agent、DeepSeek Harness 自带的 0.2.2-rc.5 不符，直接运行会报版本不符。开发版 Desktop 不设 `DSH_PLUGINS_HOME` 时读写用户真实的 `~/.dsh-plugins`，Host 代码改了伙伴库结构时不能拿它验证，否则真实库被升级，已安装的旧版就打不开了。
+- 回归验证：`check-assistant.mjs` 核对槽位注册、会话不在项目里时这一行不出现和服务的拒绝。2026-12-09 在隔离副本上用 Vora Agent 自带的 0.2.2-rc.5 运行预览，深浅两种主题目检：首屏新会话的模型菜单里有「用 Codex 对话 · hx-项目乙」，点下后带着草稿打开该项目的 Codex 会话。
+
+## KB-290：对话端点改用 `chatId` 时，别用全局替换改名
+
+- 适用：dsh-assistant 让伙伴与 Codex 会话共用聊天端点，把对话参数从 `partnerId` 改成 `chatId`。
+- 现象：对协调器整文件把 `partnerId` 替换成 `chatId`，也替换了伙伴库会话对象上真实存在的字段 `session.partnerId`。`routeFor` 读到 `session.chatId`（不存在），伙伴的 Codex 线程拿不到模型，检查里表现为模型为 `undefined`，与改名毫无字面关联。客户端同样被替换的还有只属于伙伴的端点（`partners/projects/pick`、`partners/projects/set`），服务端仍要 `partnerId`，于是「添加目录」静默失败。
+- 做法：改名只改参数和局部变量；数据对象的字段（`session.partnerId`）和只属于伙伴的端点逐个核对后保留原名。改完用 `grep -n "call('partners/[^']*', {"` 列出客户端的全部端点调用，逐个对照服务端端点要的参数名。
+- 回归验证：`check-partner-codex-engine.mjs` 覆盖 Codex 线程的模型；`check-partner-settings.mjs` 覆盖 @ 面板里的添加和移除目录。
+
+## KB-291：伙伴库升级版本：`user_version` 加逐版迁移，每版一个事务
+
+- 适用：`core/partners/schema.js` 与 `database.js`；第 2 版加了 `direct_sessions` 表，第 3 版把它换成 `tasks` 并给伙伴补登待切换。
+- 做法：新库直接按最新结构建表；旧库读 `user_version`，按 `MIGRATIONS[n]` 从当前版本逐版执行，每一版与写入新的 `user_version` 在同一个事务里，失败时回滚，库不会停在两版之间。比当前支持版本高的库原样拒绝（「版本 N 高于当前支持版本 M」），不降级、不改写。
+- 注意：新表通过外键 `ON DELETE CASCADE` 跟随 `sessions` 删除，删会话的旧代码路径无需改动。改已有行含义的迁移（第 3 版的 `pending_switch_json`）只写原本为空的列，并用 SQL 在同一事务里从现有数据推出来，不依赖运行时代码；库外的文件（`direct/` → `tasks/`）在打开时搬，目标已存在就不动。
+- 回归验证：`check-partners.mjs` 造第 1 版与第 2 版的库，打开后核对升到第 3 版、数据与文件保留、待切换只补给引擎不一致的伙伴，并核对第 4 版的库被拒绝。
+
+## KB-292：Desktop 登录 DeepSeek 账号后弹出官方引导，盖住设置弹窗、整窗变成拖动区
+
+- 适用：DSH Desktop 0.2.2-rc.5 的 `dsh-client-ui-settings-account`（`DesktopOnboardingEntry` / `OnboardingSurface`），落在 dsh-vora 上。2026-12-09 开发版 Desktop 实测。
+- 症状：在设置·模型里登录 DeepSeek 账号后，窗口里什么都点不了、滚不动，设置的关闭按钮也没反应；点下去窗口会跟着移动。画面上是「欢迎使用 DeepSeek Harness / 开始设置」，右边看起来像工作台的部分只是引导页里的预览图（`#root` 已是 `opacity: 0` 且 inert）。
+- 根因：账号插件以 `shell.overlay` 的 `desktop-onboarding` 注册 DeepSeek 自己的引导，只要 DeepSeek 账号已登录、`ui-onboarding` 的进度不是 `done` 就显示。它的第一个子节点 `dragBand` 在 macOS 上是铺满窗口的 `app-region: drag`（`inset: 8px`），靠文档顺序在后面、声明 `no-drag` 的节点把可交互区域减掉。设置弹窗已经先 portal 到 body，排在引导前面，它的 `no-drag` 被后来的拖动带盖住，整个窗口都成了拖动区。原生点击和滚动在窗口层就被当成拖动，页面收不到任何事件；CDP 派发的合成事件绕过窗口层，看起来一切正常，所以不能用它判断。
+- 规则：Vora Agent 不显示 DeepSeek 的桌面引导，DeepSeek 账号只是接入模型的一种方式。dsh-vora 在 `registerOnboarding` 里以同一 id、`priority: -1` 注册一个返回 null 的条目（`shell.overlay` 是列表槽位，按 id 分格，同格数值小的渲染，KB-263 同理），和替换首次运行步骤一样立即注册。代价：引导完成时写入的偏好（工作步骤展示、用量详细程度、开发者工具）保持默认；`account.desktopOnboardingVisible` 在 Desktop 上停留在初值 true，只影响已被 `settings.launcher` 盖住的 DeepSeek 账户菜单（KB-266）。
+- 排查方法：页面里挂捕获阶段的 `pointerdown`/`wheel` 探针，主进程（`--inspect` 端口）记 `BrowserWindow` 的 `move`/`show`/`hide`；真人点击时探针为空、窗口出现 `move`，就是拖动区问题。再遍历元素的计算样式 `app-region`，看哪个 `drag` 节点在 DOM 顺序上排在弹窗之后。
+- 回归验证：`check-vora.mjs` 断言替换条目的 id、priority 和注册时机。开发版 Desktop 登录 DeepSeek 账号后不再出现官方引导，设置弹窗可点击、可滚动、可关闭。
+
+## KB-293：主区域外壳整块是窗口拖动区，自带顶栏的伙伴页和产品页必须把自己减掉
+
+- 适用：dsh-theme 的外壳样式（`dsh/shell.js`）与 dsh-assistant 的伙伴页、产品页（`.dshp-partner-panel[data-vora-stage-frame]`）；DSH Desktop 0.2.2-rc.5，macOS。2026-12-09 开发版 Desktop 实测。
+- 症状：工作台、内容运营、资讯热点等自研插件页面里，卡片和列表都点不了、滚不动，只有顶栏的标签、按钮还能用。
+- 根因：为了让面板上方 40px 的带子能拖动窗口，外壳把 `:has(> [data-slot="main"])[data-global-panel]` 整块设成 `app-region: drag`，再由面板占用者声明 `no-drag` 减掉。原来的减法只写在「没有自带顶栏」的占用者上（`:not([data-vora-stage-frame])`），伙伴页和产品页被排除后自己也没声明，整块内容都成了拖动区。顶栏的按钮和链接靠官方 `base.css` 里「`[data-window-drag]` 内的可交互元素一律 `no-drag`」的规则才还能点。
+- 规则：`[data-global-panel] > [data-slot="main"] > *` 一律 `no-drag`，外观（下移 40px、舞台底色）仍只给没有自带顶栏的占用者。自带顶栏的页面在顶栏上标 `data-window-drag`，它在文档顺序上排在面板之后，只把那一行加回拖动。
+- 排查方法：同 KB-292，遍历计算样式 `app-region` 找出尺寸接近整个内容区的 `drag` 节点；CDP 合成事件绕过窗口层，测不出这类问题，要用真实输入。
+- 回归验证：`check-theme.mjs` 断言拖动规则与占用者的 `no-drag` 同时存在。开发版 Desktop 资讯热点页：真实滚动和点击落到列表条目上，产品顶栏仍可拖动窗口。
+
+## KB-294：产品页的顶栏就是窗口顶带：产品标 `data-vora-band`，宿主管样式
+
+- 适用：所有经 `assistantApps` 注册、带页面组件的产品页（工作台、内容运营、资讯热点、健身饮食）。DSH Desktop 0.2.2-rc.5，macOS，2026-12-09 开发版 Desktop 实测。
+- 症状：产品页顶部有两行标题。Assistant 先画一条 40px 的顶带写产品名，下面的面板里产品又画了自己 56px 的实底顶栏，再写一遍产品名。
+- 规则：Assistant 不再给产品页画顶带，产品页铺满整个框架（`.dshp-app-frame`）。产品在自己的顶栏上标 `data-vora-band`，标题标 `data-vora-band-title`，同级视图页签的容器标 `data-vora-band-tabs`，顶栏以下的主体标 `data-vora-stage-panel`。顶带行的高度与居中、透明背景、标题字号，以及视图页签的分段控件（轨道、选中块和它在页签间的滑动）由 Assistant 统一给出，面板的 stage 底色、圆角和描边也由它给。尺寸读主题发布的 `--vora-band`、`--vora-band-control` 令牌（50px、28px）；按样式契约，插件只能读取这些令牌，不能自己声明。 视图页签是所有产品共用的一个分段控件：选中块画在页签容器的 `::before` 上，用 `clip-path` 裁到当前页签并以 `clip-path` 过渡滑动；宿主用 MutationObserver 和 ResizeObserver 读当前页签（`aria-selected`、`aria-current="page"`、`aria-checked`）的位置，写进容器的 `--dshp-band-thumb-*` 变量。容器第一次可见时直接落位，之后的切换才滑动；隐藏时清掉位置，再显示不会从旧位置滑过来。
+- 坑：
+  - 面板的裁剪规则 `overflow: clip` 要写在 `:where()` 里。否则宿主规则的选择器权重更高，会盖掉产品给面板写的 `overflow: auto`，页面滚不动（健身日历、资讯列表都是面板自己在滚）。
+  - 顶栏原来在滚动容器里吸顶（资讯热点），要改成顶栏在外、面板滚动。原来的吸顶偏移（`lg:top-14`）也要一起删掉。
+  - 主体容器的类名不能复用产品里已有的类名。工作台把主体叫 `wb-panel`，而 `.wb-panel` 本来是页内卡片（1px 实线边框、圆角、surface 底），整块面板于是多了一圈实线，和对话页的面板边缘明显不一样。主体容器起一个新名字（工作台用 `wb-stage`）。
+  - 顶带原来是 40px、上内边距 10px，内容中线在 y=25（对准窗口按钮），28px 控件的下沿离面板只剩 1px，看起来偏低。改为 50px、不加内边距：中线仍在 y=25，控件上下各空 11px。官方会话头本身也是 40px 加 10px 上内边距，主题把它改成同样的 50px，对话页与产品页的面板上沿一致。
+  - 宿主的 `[data-vora-band-tabs]` 会写 `display`，会盖掉产品写在同一元素上的响应式显隐（资讯热点的 `hidden lg:flex`），显隐要放在外层包裹上。
+- 回归验证：`check-assistant.mjs` 断言宿主不再画 `dshp-stage-band`，并断言顶带行居中、分段轨道、选中块的裁剪与滑动和位置追踪；`check-theme.mjs` 断言 `STAGE_BAND` 与会话头的高度。
+
+## KB-295：插件写了 `scrollbar-width: thin` 或 `scrollbar-color`，主题的滚动条就管不到它
+
+- 适用：dsh-theme 的全局滚动条（`dsh/scrollbar.js`）与所有插件的滚动区域；DSH Desktop 0.2.2-rc.5（Chromium 121 以后）。
+- 症状：同一窗口里有的滚动条细而淡，有的是系统默认的粗条或别的颜色，主题改 `::-webkit-scrollbar` 对它们不起作用。
+- 根因：Chromium 121 起，元素的 `scrollbar-width` 不是 `auto` 或 `scrollbar-color` 不是 `auto` 时，就改用标准滚动条属性绘制，忽略该元素的 `::-webkit-scrollbar*` 样式。官方外壳的滚动条全部走 `::-webkit-scrollbar`，读 `--dsh-scrollbar-thumb`、`-thumb-hover`、`-width`、`-thumb-border`、`-track-margin` 变量，官方组件在自己的类上改这些变量。
+- 规则：滚动条只由主题决定。主题在 `:root body *` 上设这组变量（权重高于官方组件的单个类），滚动中的元素由主题标 `data-vora-scrolling` 才给滑块上色，停下 0.9 秒后撤掉；横向轨道另把 `margin-block` 换成 `margin-inline`。插件里不写 `scrollbar-width: thin` 和 `scrollbar-color`；要藏滚动条仍写 `scrollbar-width: none`，它不受影响。
+- 回归验证：`check-theme.mjs` 断言变量规则、滚动标记的加上与清除；`check-style-contract.mjs` 拒绝插件源码里的 `scrollbar-width: thin` 与 `scrollbar-color`。
+
+## KB-296：Codex 线程不指定型号就用 `~/.codex/config.toml` 的型号，和输入框显示的不一致
+
+- 适用：dsh-assistant 的 Codex 引擎（`core/codex/engine.js`），真实 Codex app-server，ChatGPT 账号登录。
+- 症状：输入框显示 GPT-6-Luna，发出后报「The 'gpt-6.2-astra' model is not supported when using Codex with a ChatGPT account」。
+- 根因：会话路由里没有存型号（用户没在菜单里改过）时，`thread/start` 和 `turn/start` 不带 `model`，app-server 按 `~/.codex/config.toml` 的 `model` 与 `model_reasoning_effort` 跑；输入框却显示 `model/list` 里标了 `isDefault` 的那个。两边各取各的默认值。
+- 规则：开线程和每一轮都显式带上实际要用的型号与推理强度（`runningRoute`）：路由里有就用路由的，没有就用 `model/list` 的默认型号和它的默认推理强度，与输入框显示的同一个来源。不依赖用户本机 Codex 配置里的默认值。
+- 新对话首屏的插件控件：`conversation.hero.options` 槽位随首屏挂载、随首屏卸载，组件从自己的锚点找到 `[data-conversation-content]`，再用槽位锚点定位品牌行（`:has(> * > [data-slot="conversation.hero.brand.mark"])`）和输入栈（`:has(> [data-slot="conversation.composer.bar"])`），用 Portal 放进去；不用宿主的哈希类名。槽位座位带行内 `display: contents`，隐藏宿主输入卡要 `!important`。dsh-theme 隐藏品牌行里除品牌标志外的子元素，插件放进去的元素标 `data-vora-hero-side`。
+- 首条消息之前的会话：草稿在 `tasks/list`（原 `direct/list`）里不出现，首条消息发出后才列出。发出后立即打开它时，若在消息落库前有一次列表刷新，会把它从列表挤掉，面板因此回退或卡在「正在读取对话」。客户端在发送完成前把这条任务保留在列表里（`startingTask`），发送结束后再按 Host 的列表为准。2026-12-10 起首屏不再有 Vora / Codex 分段控件，宿主输入卡总被任务输入框取代（KB-297）。
+- 回归验证：`check-partner-codex-engine.mjs` 断言没有路由型号时用列表默认型号与推理强度；`check-partner-codex-switch.mjs` 断言草稿只在首条消息后列出；`check-assistant.mjs` 断言 `home` 的读写与 `navigation/set` 参数、`conversation.hero.options` 注册、`assistantCodex.chooseHome` 与侧栏「+」。2026-12-09 开发版 Desktop 真实 Codex 发送，会话日志型号为 `gpt-6-luna`。
+
+## KB-297：新对话只开任务：宿主的工作区树和输入卡整个让位，不再逐个藏会话
+
+- 适用：dsh-assistant 的侧栏（`sidebar.workspaces`）与新对话首屏（`conversation.hero.options`）；DSH Desktop 0.2.2-rc.5。2026-12-10 任务结构（partners-plan §4.3）。
+- 做法：插件导航以官方 entry 的 `store`、`inject`、`locale` 注册到同一槽位，官方 Workspace Browser 不再实例化；项目就是 `workspaces.list` 的条目（`path`、`title`），加文件夹用 `uiWorkspace.pickDirectory()` 加 `workspaces.create({ path })`，和宿主自己的「添加项目」同一条路。首屏总是隐藏宿主的输入卡、上下文行和输入坞，换成任务草稿的输入框。宿主会话不是任务，于是不用再维护「要从官方树里藏起来的会话」：`partners/list` 的 `engineSessionIds`、读退役 Main `state.json` 的 `retiredMainSessionIds` 都已删掉。
+- 开新任务带目标：新对话的入口（顶部「新对话」、项目行的「+」、对话组的「+」、`assistantTasks.startNew`）都先记下「文件夹 + 引擎」和一个递增序号，再调 `uiWorkspace.startSession()`；首屏组件以序号作 key 重挂草稿，同一目标再点一次也会回到干净的草稿。宿主快捷键直接开会话时沿用上次的目标。
+- 坑：任务在第一条消息前没有标题，DSH 的 `sessionController.rename` 拒绝空标题（`session/title-invalid`），对话任务一上来就在 DSH 上起步时发送直接失败；协调器给引擎会话的名字在任务没标题时用「新任务」。Codex 不改名，所以只在 DSH 上暴露。
+- 坑：任务在 DSH 上要保留全局 `AGENTS.md` 和项目说明链，伙伴才要滤掉；项目说明以 `source.kind === 'agent-instructions'` 的用户消息进入模型输入，不在 system 里，检查时要看输入而不是系统提示。
+- 坑：`scope.get('uiWorkspace', false)` 在没有声明 `uiWorkspace` 的 `ctx.inject([...])` 作用域里取不到，实机上「添加文件夹」整个不出现；测试沙箱的 `get` 什么都给，掩盖了它。宿主服务只在声明了它的作用域里用，要给别处用就从那里发布出去（这里和 `startSession` 一起经 `hostNav` 发布 `pickDirectory`）。测试的作用域模拟不提供 `get`。
+- 坑：交接文字原来只为伙伴写（「这条主任务」「用 history_search 查原文」「### 伙伴」），任务没有伙伴工具，引擎会去找不存在的工具。`buildHandoff` 按 `subject`（`partner` / `task`）换措辞，协调器按会话有没有伙伴传。
+- 坑：首屏的「对话 / 项目」菜单 portal 到 body，DOM 不在输入框里，React 事件却沿组件树冒泡到输入框外壳的 `onMouseDown`（「点在框上空白处就聚焦输入框」）。它把焦点抢回输入框，Radix 菜单把焦点离开当成点在外面，在 `click` 之前就关了，`onSelect` 从不触发：点哪一项都没反应。外壳只处理 DOM 上真在框里的按下（`event.currentTarget.contains(event.target)`），不靠逐个列出要放过的角色或类名。排查：页面上挂捕获阶段的 `pointerdown`/`pointerup` 探针，看到菜单在 `pointerup` 前已是 `closed`，就沿菜单 DOM 的 React fiber 往上找带 `onMouseDown`/`onPointerDown` 的祖先。
+- 坑：首屏输入框等 `tasks/draft` 返回才渲染，而宿主的输入卡在首屏挂上时就已藏起，中间几帧整块没有输入框，标志靠垂直居中掉下来再弹回：每点一次「新对话」、每切一次「对话 / 项目」都闪一下。草稿在第一条消息前每个「文件夹 + 引擎」固定一份（`registry.taskDraft`），所以按这个键缓存上次拿到的草稿，挂载时直接用；没缓存的目标先留着上一个输入框，新草稿到了再换。发出第一条后删掉该键的缓存。排查：窗口在后台时 rAF 和计时器被节流，用 `MutationObserver` 记录每次提交时首屏标记和 `.pc-draft` 是否同时在场，出现「有首屏、无输入框」就是空帧。
+- 回归验证：`check-assistant.mjs`（导航取代官方树、`assistantTasks`、新对话目标与文件夹选择）、`check-partner-codex-switch.mjs`（对话任务在 DSH 上起步、项目任务的项目说明）、`check-partner-chat.mjs`（输入框外壳不响应 portal 出去的按下）。2026-12-10 开发版 Desktop 实测：首屏菜单能在「对话」和项目之间切换；项目组或项目行折叠时新建项目任务会展开并选中；删除当前任务后回到新对话首屏。

@@ -32,7 +32,7 @@ export async function newsCss() {
   });
   return (
     globals.join("\n") +
-    "\n.dsh-news-root{container:news / size;isolation:isolate;position:relative;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;transform:translateZ(0)}.dsh-news-root .news-frame{container:news / size;box-sizing:border-box;height:100%}.dsh-news-root .news-scroll{height:100%;overflow:auto;overscroll-behavior:contain}\n@scope (.dsh-news-root){\n" +
+    "\n.dsh-news-root{container:news / size;isolation:isolate;position:relative;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;transform:translateZ(0)}.dsh-news-root .news-frame{container:news / size;box-sizing:border-box;height:100%}.dsh-news-root .news-scroll{overflow:auto;overscroll-behavior:contain}\n@scope (.dsh-news-root){\n" +
     sheet.toString() +
     "\n}"
   );

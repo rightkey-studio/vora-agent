@@ -71,7 +71,7 @@ function Stage({ host, presentation, runtime, voice, view, controller, retry, ma
   useEffect(() => {
     const node = canvas.current
     node.tabIndex = presentation === 'immersive' ? 0 : -1
-    node.setAttribute('aria-label', presentation === 'immersive' ? 'EVA 全身立绘，可拖动人物调整位置，方向键微调' : 'EVA 悬浮角色，单击互动，双击进入沉浸体验，拖动移动助手')
+    node.setAttribute('aria-label', presentation === 'immersive' ? 'Vora 全身立绘，可拖动人物调整位置，方向键微调' : 'Vora 悬浮角色，单击互动，双击进入沉浸体验，拖动移动助手')
     if (host) host.appendChild(node)
     return () => { if (node.parentNode === host) node.remove() }
   }, [host, presentation])
@@ -104,7 +104,7 @@ function Stage({ host, presentation, runtime, voice, view, controller, retry, ma
   return null
 }
 
-// Eva's chat is Assistant's to draw: it provides the component (assistantEvaChat) and
+// Vora's chat is Assistant's to draw: it provides the component (assistantEvaChat) and
 // the scene mounts it. Null while Assistant's partner UI is not there.
 const NO_CHAT = { subscribe: () => () => {}, getSnapshot: () => null }
 // One thing to subscribe to, whichever service is behind it at the moment.
@@ -177,8 +177,8 @@ function Experience({ voiceApi, ctx, runtime, chatService = NO_CHAT, close, open
     h('div', { className: 'eva-corner eva-corner-start' }, h('button', { type: 'button', className: 'eva-back', onClick: returnMain }, icon('back'), '主会话')),
     h('div', { className: 'eva-corner eva-corner-end' }, h(Button, { name: 'exit', label: '退出沉浸界面', onClick: close })),
     (status === 'loading' || renderError) && h('div', { className: 'eva-model-status', role: renderError ? 'alert' : 'status' }, renderError || '正在加载 ' + preset.name + '…', renderError && h('button', { onClick: () => setRetry(n => n + 1) }, '重新加载角色')),
-    h(Presence.Root, { present: chatVisible }, h('section', { id: 'eva-chat-panel', className: 'eva-chat-panel', 'data-state': chatVisible ? 'open' : 'closed', 'aria-label': '与 EVA 的聊天' },
-      EvaChat ? h(EvaChat) : h('p', { className: 'eva-chat-missing' }, '启用个人助理插件后，这里是和 Eva 的聊天'))),
+    h(Presence.Root, { present: chatVisible }, h('section', { id: 'eva-chat-panel', className: 'eva-chat-panel', 'data-state': chatVisible ? 'open' : 'closed', 'aria-label': '与 Vora 的聊天' },
+      EvaChat ? h(EvaChat) : h('p', { className: 'eva-chat-missing' }, '启用个人助理插件后，这里是和 Vora 的聊天'))),
     h('div', { className: 'eva-caption', role: 'status', 'aria-live': 'off', 'data-on': Boolean(caption) }, h('div', null, mine && h('span', { className: 'eva-caption-who' }, '我　'), words)),
     h('div', { className: 'eva-dock dsh-call-surface' }, h(voiceApi.Dock, { surface, look, entries, chatOpen: chatVisible, onChat: () => setChatVisible(visible => !visible), chatId: 'eva-chat-panel' })),
     (error || (voice.error && voice.error !== dismissedError)) && h('div', { className: 'eva-toast', role: 'alert' }, error || voice.error, h('button', { onClick: () => { setError(''); setDismissedError(voice.error) } }, '关闭')),
@@ -198,7 +198,7 @@ function Experience({ voiceApi, ctx, runtime, chatService = NO_CHAT, close, open
         // The scene itself takes focus: no control is lit, and Esc still closes it.
         onOpenAutoFocus: event => { event.preventDefault(); event.currentTarget.focus() },
         onCloseAutoFocus: event => { event.preventDefault(); if (trigger?.current?.isConnected) trigger.current.focus() } },
-        h(Dialog.Title, { className: 'eva-sr-only' }, 'EVA 精灵'), content))))
+        h(Dialog.Title, { className: 'eva-sr-only' }, 'Vora 精灵'), content))))
 }
 
 export function apply(ctx) {
@@ -231,13 +231,13 @@ export function apply(ctx) {
     const snapshot = () => state
     function Entry({ Button }) {
       const { open } = useSyncExternalStore(subscribe, snapshot)
-      return h(Button, { ref: trigger, label: '开启 EVA 精灵', 'aria-expanded': open, onClick: activate }, icon('immersive'))
+      return h(Button, { ref: trigger, label: '开启 Vora 精灵', 'aria-expanded': open, onClick: activate }, icon('immersive'))
     }
     function Character({ onStatus }) {
       const { status, open } = useSyncExternalStore(subscribe, snapshot)
       const display = useSyncExternalStore(ctx.callPresentation.subscribe, ctx.callPresentation.snapshot)
       useEffect(() => { onStatus(status) }, [status, onStatus])
-      if (display.companion?.characterEnabled === false) return h('span', { className: 'dsh-call-character-fallback', onPointerDown: event => { if (event.button === 0) { event.currentTarget.setPointerCapture(event.pointerId); event.preventDefault() } }, onDoubleClick: activate }, 'EVA')
+      if (display.companion?.characterEnabled === false) return h('span', { className: 'dsh-call-character-fallback', onPointerDown: event => { if (event.button === 0) { event.currentTarget.setPointerCapture(event.pointerId); event.preventDefault() } }, onDoubleClick: activate }, 'Vora')
       return h('div', { className: 'eva-character-slot', ref: setHost, 'data-stage': status, 'aria-hidden': open || undefined })
     }
     function Overlay() {

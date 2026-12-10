@@ -2,9 +2,9 @@ import { PartnerError } from '../core/partners/errors.js'
 import { DSH_ENGINE_ID } from './partner-engine.js'
 
 // `assistantMain`, the contract other plugins use to reach the user's main
-// assistant (partners-plan §9). It is Eva's canonical session: product
+// assistant (partners-plan §9). It is Vora's canonical session: product
 // plugins give it their tools and skills on whichever engine runs it, and
-// call a model the way Eva does. Voice delegation from Call is not part of
+// call a model the way Vora does. Voice delegation from Call is not part of
 // the first period (A-123).
 
 function runtimeOf(ctx) {
@@ -15,11 +15,11 @@ function runtimeOf(ctx) {
 
 function evaOf(registry) {
   const partner = registry.getDefault()
-  if (!partner) throw new PartnerError('not-found', '还没有默认伙伴 Eva')
+  if (!partner) throw new PartnerError('not-found', '还没有默认伙伴 Vora')
   return partner
 }
 
-// The DSH Agent running Eva's canonical session now, or null when her engine
+// The DSH Agent running Vora's canonical session now, or null when her engine
 // session is not open. Reading it never opens one.
 export function evaLiveAgent(partners) {
   const partner = partners?.registry.getDefault()
@@ -35,19 +35,19 @@ function routeOf(selection) {
 
 export function createAssistantMain(ctx, products) {
   return {
-    // Opens Eva's canonical session on its engine. `sessionId` is the DSH
+    // Opens Vora's canonical session on its engine. `sessionId` is the DSH
     // Session the Agent runs and `generation` counts the native sessions the
     // canonical session has had, so a caller holding either notices a rebuild.
-    // A paused Eva takes no work from other plugins either.
+    // A paused Vora takes no work from other plugins either.
     async resolveExisting() {
       const { registry, conductor, dsh } = runtimeOf(ctx)
       const partner = evaOf(registry)
-      // Product plugins work through a DSH Agent; with Eva on another engine they have none (spec T-5).
+      // Product plugins work through a DSH Agent; with Vora on another engine they have none (spec T-5).
       const current = partner.canonicalSessionId ? conductor.routeFor(registry.session(partner.canonicalSessionId)) : null
-      if (current && current.engine !== DSH_ENGINE_ID) throw new PartnerError('engine-unavailable', 'Eva 现在用的不是 DSH 模型，这项功能暂不可用；在 Eva 的模型里换回 DSH 的模型后再试')
+      if (current && current.engine !== DSH_ENGINE_ID) throw new PartnerError('engine-unavailable', 'Vora 现在用的不是 DSH 模型，这项功能暂不可用；在 Vora 的模型里换回 DSH 的模型后再试')
       const state = await conductor.writable(partner.id)
       const agent = dsh?.agentOf(state.handle)
-      if (!agent) throw new PartnerError('engine-unavailable', 'Eva 当前没有可用的 DSH 会话，请稍后再试')
+      if (!agent) throw new PartnerError('engine-unavailable', 'Vora 当前没有可用的 DSH 会话，请稍后再试')
       const home = registry.home(partner.id)
       return {
         sessionId: state.handle.id,
@@ -59,15 +59,15 @@ export function createAssistantMain(ctx, products) {
         canonicalSessionId: state.sessionId,
       }
     },
-    // A product's tools and skills for Eva's main task (A-110), on whichever
+    // A product's tools and skills for Vora's main task (A-110), on whichever
     // engine runs it; skills are bundle directories. Each tool runs only in
     // that session's running turn and is told the turn's inputs
     // (core/engine/products.js). Returns the call that withdraws them.
     provideCapabilities(owner, capabilities) {
       return products.provide(owner, capabilities)
     },
-    // The model Eva's next request answers with, for plugins that call a model
-    // "the way Eva does": her own choice, else the model her open native
+    // The model Vora's next request answers with, for plugins that call a model
+    // "the way Vora does": her own choice, else the model her open native
     // session runs, else DSH's default. Neither opens her engine session nor
     // depends on whether she is paused.
     modelRoute() {
@@ -81,7 +81,7 @@ export function createAssistantMain(ctx, products) {
       const header = evaLiveAgent(partners)?.session.requestHeader?.()
       const running = header ? routeOf(header.adapterDefaults?.reasoningEffort ? { ...header.config, reasoningEffort: undefined } : header.config) : null
       const route = chosen ?? running ?? routeOf(ctx.get('agentDefaultModel')?.currentSelection())
-      if (!route) throw new PartnerError('model-unavailable', 'Eva 还没有可用的模型')
+      if (!route) throw new PartnerError('model-unavailable', 'Vora 还没有可用的模型')
       return route
     },
   }

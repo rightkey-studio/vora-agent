@@ -31,7 +31,7 @@ export function apply(ctx, overrides) {
         await runtime?.close(); runtime = null
         if (disposed) return
         runtime = new MobileRuntime({ ...config, directory: join(PLUGINS_ROOT, 'dsh-remote', 'mobile'), dispatch: (command, context, valid) => {
-          if (!callMobile) throw Error('请启用 Eva 和个人助理插件')
+          if (!callMobile) throw Error('请启用 Vora 和个人助理插件')
           const service = callMobile
           return service.handle(command, context, () => callMobile === service && valid())
         } })

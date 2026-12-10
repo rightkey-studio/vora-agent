@@ -55,7 +55,7 @@ export const PARTNER_CHAT_CSS = `
   --pc-card:var(--vora-elevate,var(--dsw-alias-bg-layer-1,light-dark(#fff,#151c25)));
   --pc-layer-modal:60;--pc-layer-confirm:65;
   --pc-enter:250ms;
-  --pc-band:40px;
+  --pc-band:var(--vora-band,50px);
   position:relative;display:flex;box-sizing:border-box;width:100%;height:100%;min-width:0;min-height:0;
   color:var(--pc-t1);font:400 13px/1.5 var(--dsw-font-family,-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",sans-serif)
 }
@@ -73,6 +73,8 @@ export const PARTNER_CHAT_CSS = `
 .pc-bar{flex:none;display:flex;align-items:center;gap:10px;height:56px;min-width:0;padding:0 20px;padding-inline-start:max(20px,var(--dsh-frame-leading-clearance,0px));border-bottom:1px solid var(--pc-line);background:var(--vora-glass-bar,var(--dsw-alias-bg-layer-1,transparent));-webkit-backdrop-filter:var(--vora-glass-bar-filter,none);backdrop-filter:var(--vora-glass-bar-filter,none)}
 .pc-bar .dshp-assistant-avatar{width:28px;height:28px}
 .pc-title{min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px;font-weight:600;line-height:1.5}
+.pc-title-field{flex:0 1 320px;height:24px;padding:0;border:0;border-bottom:1px solid var(--pc-line2);border-radius:0;background:transparent;color:var(--pc-t1);font:inherit;font-size:16px;font-weight:600;line-height:1.5;outline:none}
+.dshp-partner-panel[data-vora-stage-frame] .pc-title-field{height:20px;font-size:14px;font-weight:500;line-height:20px}
 .pc-status{flex:none;padding:0 8px;border-radius:var(--pc-radius-action);background:var(--pc-inset);color:var(--pc-t2);font-size:12px;font-weight:500;line-height:22px}
 .pc-bar-spacer{flex:1}
 .pc-icon-button.pc-bar-action{width:32px;height:32px}
@@ -81,23 +83,23 @@ export const PARTNER_CHAT_CSS = `
    composer sit on the stage panel below it. The companion window keeps its own bar. */
 .dshp-partner-panel[data-vora-stage-frame]{flex-direction:column}
 .dshp-partner-panel[data-vora-stage-frame]>.dshp-partner-chat{isolation:isolate;background:transparent}
-.dshp-partner-panel[data-vora-stage-frame]>.dshp-partner-chat::before,.dshp-stage{border-radius:var(--vora-radius-card,var(--pc-radius-card));background:var(--vora-stage,var(--dsw-alias-bg-base));box-shadow:0 0 0 1px var(--vora-edge-inner,transparent)}
+.dshp-partner-panel[data-vora-stage-frame]>.dshp-partner-chat::before{border-radius:var(--vora-radius-card,var(--pc-radius-card));background:var(--vora-stage,var(--dsw-alias-bg-base));box-shadow:0 0 0 1px var(--vora-edge-inner,transparent)}
 .dshp-partner-panel[data-vora-stage-frame]>.dshp-partner-chat::before{content:"";position:absolute;inset:var(--pc-band) 0 0;z-index:-1;pointer-events:none}
 .dshp-partner-panel[data-vora-stage-frame]>.dshp-partner-chat>.pc-scroll{border-radius:var(--vora-radius-card,var(--pc-radius-card)) var(--vora-radius-card,var(--pc-radius-card)) 0 0}
 .dshp-partner-panel[data-vora-stage-frame]>.dshp-partner-chat>.pc-empty-page{margin-top:calc(20vh + var(--pc-band))}
-.dshp-partner-panel[data-vora-stage-frame] .pc-bar,.dshp-stage-band{height:var(--pc-band);padding-top:10px;padding-bottom:0;border-bottom:none;background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
+.dshp-partner-panel[data-vora-stage-frame] .pc-bar{height:var(--pc-band);padding-block:0;border-bottom:none;background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
 .dshp-partner-panel[data-vora-stage-frame] .pc-bar{gap:8px}
 .dshp-partner-panel[data-vora-stage-frame] .pc-bar .dshp-assistant-avatar{width:22px;height:22px}
-.dshp-partner-panel[data-vora-stage-frame] .pc-title,.dshp-stage-band .pc-title{font-size:14px;font-weight:500;line-height:20px}
+.dshp-partner-panel[data-vora-stage-frame] .pc-title{font-size:14px;font-weight:500;line-height:20px}
 .dshp-partner-panel[data-vora-stage-frame] .pc-icon-button.pc-bar-action{width:28px;height:28px}
-.dshp-stage-band{flex:none;display:flex;align-items:center;min-width:0;padding-inline:max(20px,var(--dsh-frame-leading-clearance,0px)) 20px}
-.dshp-stage{position:relative;display:flex;flex:1;min-width:0;min-height:0;overflow:clip;--dsw-alias-bg-base:var(--vora-stage,var(--dsw-alias-bg-base))}
+/* A product page fills the frame; its own top bar is the band (DESIGN.md §7.2). */
+.dshp-app-frame{position:relative;display:flex;flex:1;min-width:0;min-height:0;--dsw-alias-bg-base:var(--vora-stage,var(--dsw-alias-bg-base))}
 .pc-empty-page{display:flex;flex-direction:column;align-items:center;gap:16px;max-width:480px;margin:20vh auto 0;padding:0 16px}
 .pc-empty-page .pc-empty{margin:0}
 
 /* The chat anchors its own scroll (bottom while pinned, the first row when older rows come in): the browser's anchoring would
    move the view on a reflow and read as the user scrolling away. */
-.pc-scroll{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;overflow-anchor:none;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--dsh-scrollbar-thumb,var(--pc-line2)) transparent}
+.pc-scroll{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;overflow-anchor:none;overscroll-behavior:contain}
 .pc-column{display:flex;flex-direction:column;gap:16px;width:100%;max-width:calc(var(--dsh-chat-content-width,748px) + 2 * var(--pc-gutter));min-width:0;margin:0 auto;padding:24px var(--pc-gutter)}
 .pc-dock{flex:none}
 .pc-dock .pc-column{gap:8px;padding-top:0;padding-bottom:16px}
@@ -106,12 +108,14 @@ export const PARTNER_CHAT_CSS = `
 
 .pc-row{position:relative;display:flex;flex-direction:column;gap:4px;min-width:0}
 .pc-row[data-role="user"]{align-items:flex-end}
-.pc-user{display:flex;flex-direction:column;gap:8px;max-width:min(calc(var(--dsh-chat-content-width,748px) * .7),82%);min-width:0;padding:10px 16px;border-radius:var(--pc-radius-card);background:var(--pc-bubble);transition:box-shadow var(--pc-base) var(--pc-ease-out)}
-.pc-user-text{font-size:var(--pc-content-font);line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+/* One 16px inset on every side: the text box is trimmed to cap height and baseline, so the line's leading adds nothing above or below. */
+.pc-user{display:flex;flex-direction:column;gap:8px;max-width:min(calc(var(--dsh-chat-content-width,748px) * .7),82%);min-width:0;padding:16px;border-radius:var(--pc-radius-card);background:var(--pc-bubble);transition:box-shadow var(--pc-base) var(--pc-ease-out)}
+.pc-user-text{font-size:var(--pc-content-font);line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;text-box:trim-both cap alphabetic}
 /* The partner's column: its face (or the same width left empty) and what belongs to it. */
 .pc-side{display:flex;flex-direction:row;align-items:flex-start;gap:10px;min-width:0}
 .pc-side>.dshp-assistant-avatar{width:28px;height:28px;margin-top:2px}
 .pc-side-gap{flex:none;width:28px}
+.dshp-partner-chat[data-task] .pc-side-gap{display:none}
 .pc-side-body{display:flex;flex:1;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
 .pc-side-body>:is(.pc-card,.pc-work){align-self:stretch}
 .pc-side-body>.pc-pending{min-height:32px}
@@ -220,7 +224,10 @@ export const PARTNER_CHAT_CSS = `
 .pc-input{width:100%;min-height:24px;max-height:200px;padding:0;border:0;background:transparent;color:var(--pc-t1);font:inherit;font-size:var(--pc-content-font);line-height:1.6;resize:none;overflow-y:auto}
 .pc-composer[data-large="true"] .pc-input{flex:1;max-height:none}
 .pc-input:focus{outline:none}
-.pc-icon-button.pc-composer-size{position:absolute;top:12px;right:10px}
+/* The size toggle sits in the card's top-right corner, in the send key's column; the card's first row keeps out of it. */
+.pc-composer{--pc-composer-corner:calc(var(--pc-composer-edge) + (var(--pc-composer-key) - 28px) / 2)}
+.pc-icon-button.pc-composer-size{position:absolute;top:var(--pc-composer-corner);right:var(--pc-composer-corner)}
+.pc-composer>:is(.pc-composer-head,.pc-composer-chip,.pc-thumbs,.pc-files):first-child{margin-right:calc(var(--pc-composer-corner) * 2 + 28px)}
 .pc-composer-tools{display:flex;height:var(--pc-composer-row);align-items:center;justify-content:flex-end;gap:2px;padding:0 calc(var(--pc-composer-key) * 2 + 6px + var(--pc-composer-edge) * 2) 0 calc(var(--pc-composer-key) + var(--pc-composer-edge) * 2)}
 .pc-icon-button.pc-composer-add{position:absolute;left:var(--pc-composer-edge);bottom:var(--pc-composer-edge)}
 .pc-icon-button.pc-composer-add[aria-expanded="true"]{background:var(--pc-press)}
@@ -263,7 +270,7 @@ export const PARTNER_CHAT_CSS = `
 .pc-model-view{flex:none;height:30px;padding:0 8px;overflow:hidden;border:0;border-radius:8px;background:transparent;color:var(--pc-t2);font-size:12px;text-align:left;text-overflow:ellipsis;white-space:nowrap;transition:background-color var(--pc-fast) var(--pc-ease-out),color var(--pc-fast) var(--pc-ease-out)}
 .pc-model-view:hover{background:var(--pc-hover);color:var(--pc-t1)}
 .pc-model-view[aria-pressed="true"]{background:var(--pc-selected);color:var(--pc-t1);font-weight:500}
-.pc-model-list{position:relative;flex:1;min-width:0;padding:6px;overflow-x:hidden;overflow-y:auto;scrollbar-width:thin}
+.pc-model-list{position:relative;flex:1;min-width:0;padding:6px;overflow-x:hidden;overflow-y:auto}
 .pc-model-warning{margin:0 0 6px;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,var(--pc-t1) 6%,transparent);color:var(--pc-t1);font-size:12px;line-height:1.5}
 .pc-model-row{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 14px;column-gap:8px;align-items:center;min-height:36px;padding:6px 10px;border-radius:8px;color:var(--pc-t1);font-size:14px;line-height:1.43;outline:none;cursor:pointer;user-select:none}
 .pc-model-row[data-disabled]{cursor:default}

@@ -53,7 +53,7 @@ internal data class EvaScreenState(
         active && voice["activity"]?.jsonPrimitive?.content in setOf("thinking", "llmInput") -> "我在想，稍等一下。"
         active -> "我在听，你说。"
         companion.connected -> "我在这里。"
-        canScan -> "你好，我是 Eva。"
+        canScan -> "你好，我是 Vora。"
         else -> "等你重新连上。"
     }
     val hint get() = when {
@@ -165,9 +165,9 @@ internal fun EvaScreen(
                 }
                 OutlinedButton(onClick = { panel = null; onProvision() }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) { Text("为 AI Passport 配网") }
                 HorizontalDivider(Modifier.padding(vertical = 22.dp), color = EvaColors.Line)
-                Text("Eva for Android · ${BuildConfig.VERSION_NAME} Beta", fontSize = 11.sp, color = EvaColors.Muted)
+                Text("Vora for Android · ${BuildConfig.VERSION_NAME} Beta", fontSize = 11.sp, color = EvaColors.Muted)
                 Text("请保持电脑上的 DSH 在线。麦克风只会在你开始对话后打开。", fontSize = 11.sp, lineHeight = 19.sp, color = EvaColors.Muted, modifier = Modifier.padding(top = 9.dp))
-                Text("EVA 像素精灵", fontSize = 9.sp, color = EvaColors.Muted, modifier = Modifier.padding(top = 14.dp))
+                Text("Vora 像素精灵", fontSize = 9.sp, color = EvaColors.Muted, modifier = Modifier.padding(top = 14.dp))
             } else ConversationContent(state.voice)
         }
     }

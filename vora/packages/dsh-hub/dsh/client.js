@@ -5361,7 +5361,7 @@ var h3 = react.createElement, useEffect21 = react.useEffect, useState20 = react.
   xiaohongshu: "\u5C0F\u7EA2\u4E66",
   douyin: "\u6296\u97F3"
 }, NS = "dsh-plugins", zh = {
-  nav: "HiEva",
+  nav: "Vora",
   updates: "\u66F4\u65B0",
   empty: "\u672A\u53D1\u73B0\u5DF2\u5B89\u88C5\u7684 Super DSH \u63D2\u4EF6\u3002",
   errorPrefix: "\u52A0\u8F7D\u5931\u8D25\uFF1A",
@@ -5406,7 +5406,7 @@ var h3 = react.createElement, useEffect21 = react.useEffect, useState20 = react.
   close: "\u6536\u8D77",
   unknownField: "\u672A\u77E5\u5B57\u6BB5"
 }, en = {
-  nav: "HiEva",
+  nav: "Vora",
   updates: "Updates",
   empty: "No Super DSH packages found.",
   errorPrefix: "Failed to load: ",

@@ -5,11 +5,11 @@ import { createHash } from 'node:crypto'
 import manifest from '../package.json' with { type: 'json' }
 
 const source = new URL('../prompts/rules.json', import.meta.url)
-// The user's main assistant is Eva: `main.rules` reach her canonical session
+// The user's main assistant is Vora: `main.rules` reach her canonical session
 // only; partner slots reach every partner's DSH engine session
 // (context-modules.md). Her SOUL is her own, edited in her partner settings.
 export const ASSISTANT_SLOTS = Object.freeze(['main.rules', 'partner.persona', 'partner.memory'])
-const SLOT_TARGETS = Object.freeze({ 'main.rules': 'DSH 伙伴引擎 · Eva 主任务', 'partner.persona': 'DSH 伙伴引擎', 'partner.memory': 'DSH 伙伴引擎' })
+const SLOT_TARGETS = Object.freeze({ 'main.rules': 'DSH 伙伴引擎 · Vora 主任务', 'partner.persona': 'DSH 伙伴引擎', 'partner.memory': 'DSH 伙伴引擎' })
 const revision = value => createHash('sha256').update(JSON.stringify(value)).digest('hex')
 // The clock every partner step carries is runtime context, not a rule: DSH's
 // time-context plugin writes it from the current time and the turn's zone

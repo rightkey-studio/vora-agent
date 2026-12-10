@@ -38,6 +38,8 @@ for (const name of await readdir(join(root, 'packages'))) {
       assert.equal(match[2], ',', `${where}: ${match[1]} needs an official DSH fallback`)
     }
     assert.doesNotMatch(text, /--(?:vora|sdsh)-[a-z0-9-]+\s*:/, `${where}: plugins read the contract and never declare --vora-* or --sdsh-* tokens`)
+    // DESIGN.md §5.6, KB-295: a non-default scrollbar-width or scrollbar-color takes the area out of the theme's scrollbar.
+    assert.doesNotMatch(text, /scrollbar-width:\s*thin|scrollbar-color\s*:/, `${where}: scrollbars belong to dsh-theme; only scrollbar-width: none may be written`)
     assert.doesNotMatch(text, /button-info-fill/, `${where}: the filled primary comes from --vora-primary`)
     assert.doesNotMatch(text, /data-ds-dark-theme/, `${where}: mode-specific materials are owned by dsh-theme`)
   }

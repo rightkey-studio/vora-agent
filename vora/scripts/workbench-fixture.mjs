@@ -136,7 +136,7 @@ function seed(workbench, clock) {
   return { launch, backend, frontend, listening }
 }
 
-// An Eva turn the interface did not start: it moves the backend item on and
+// An Vora turn the interface did not start: it moves the backend item on and
 // adds a step to the release, as the main conversation would.
 export function applyExternalChange(workbench, items) {
   const backend = workbench.getItem({ itemId: items.backend.id }).item

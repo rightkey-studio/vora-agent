@@ -96,7 +96,7 @@ export function apply(ctx) {
           h('p', null, `目标窗口：${pending.title || pending.app}`),
           pending.capabilities.includes('input') && h('p', null, '允许前台键鼠点击、输入、按键及拖动。操作会激活目标应用，请避免同时操作该窗口。'),
           pending.capabilities.includes('capture') && h('p', null, `允许截取窗口并发送给 DSH 模型 ${pending.provider?.provider}/${pending.provider?.model}。截图保存为 DSH 附件，不写入主会话消息。`),
-          h('p', null, '授权仅供发起请求的会话使用，15 分钟后结束，可在 HiEva 设置的“桌面控制”中随时撤销。'),
+          h('p', null, '授权仅供发起请求的会话使用，15 分钟后结束，可在 Vora 设置的“桌面控制”中随时撤销。'),
           state.error && h('p', { role: 'alert' }, state.error),
           h('div', { className: 'dsh-agent-desktop-permission-footer' },
             h(DialogButton, { disabled: state.busy, onClick: () => client.perform('control/deny', { id: pending.id }) }, '拒绝'),

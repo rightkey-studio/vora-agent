@@ -31,6 +31,13 @@ export const HANDOFF_REASONS = Object.freeze({
   migration: '对话迁入了伙伴系统',
 })
 
+// Who the timeline belongs to. A partner's main task keeps her history tool; a task has neither a partner nor her
+// tools, so what the handoff leaves out is for the user to fill in.
+const SUBJECTS = Object.freeze({
+  partner: { speaker: '伙伴', what: '这条主任务', missing: '记录里看不到的细节，用 history_search 按话题查原文后再回答' },
+  task: { speaker: '助手', what: '这个任务', missing: '记录里看不到的细节如实说明，需要时问用户' },
+})
+
 const isLeadSurrogate = code => code >= 0xd800 && code <= 0xdbff
 const isTrailSurrogate = code => code >= 0xdc00 && code <= 0xdfff
 
@@ -83,12 +90,12 @@ function toolLine(row) {
   return null
 }
 
-function verbatim(turn) {
+function verbatim(turn, speaker) {
   const lines = []
   for (const row of turn.rows) {
     if (isVoiceCall(row)) lines.push(`### 语音通话（${stamp(row.createdAt)}）\n${textOf(row)}`)
     else if (row.role === 'user') lines.push(`### 用户（${stamp(row.createdAt)}）\n${textOf(row)}`)
-    else if (row.role === 'assistant') lines.push(`### 伙伴\n${textOf(row)}`)
+    else if (row.role === 'assistant') lines.push(`### ${speaker}\n${textOf(row)}`)
     else {
       const line = toolLine(row)
       if (line) lines.push(line)
@@ -97,11 +104,11 @@ function verbatim(turn) {
   return lines.join('\n')
 }
 
-function digest(turn) {
+function digest(turn, speaker) {
   if (isVoiceCall(turn.rows[0])) return clip(`- ${stamp(turn.at)} 语音通话：${oneLine(textOf(turn.rows[0]))}`, DIGEST_LINE_MAX)
   const user = turn.rows.find(row => row.role === 'user')
   const reply = turn.rows.findLast(row => row.role === 'assistant')
-  const parts = [user ? `用户：${oneLine(textOf(user))}` : null, reply ? `伙伴：${oneLine(textOf(reply))}` : null].filter(Boolean)
+  const parts = [user ? `用户：${oneLine(textOf(user))}` : null, reply ? `${speaker}：${oneLine(textOf(reply))}` : null].filter(Boolean)
   return clip(`- ${stamp(turn.at)} ${parts.join(' → ') || '（工具操作）'}`, DIGEST_LINE_MAX)
 }
 
@@ -117,22 +124,24 @@ const olderFloor = count => (count ? OLDER_HEADING.length + omittedNote(count).l
  * beside the header and the count of the older turns; then only its middle is
  * cut and the text fills the budget.
  * @param {{ role: string, content: object, createdAt: number }[]} messages - one session's timeline in order.
- * @param {{ reason: keyof HANDOFF_REASONS }} options
+ * @param {{ reason: keyof HANDOFF_REASONS, subject?: keyof SUBJECTS }} options
  * @returns {{ text: string, turns: number, verbatimTurns: number, digestTurns: number, omittedTurns: number }}
  */
-export function buildHandoff(messages, { reason }) {
+export function buildHandoff(messages, { reason, subject = 'partner' }) {
   if (!Object.hasOwn(HANDOFF_REASONS, reason)) throw new TypeError(`unknown handoff reason: ${reason}`)
+  if (!Object.hasOwn(SUBJECTS, subject)) throw new TypeError(`unknown handoff subject: ${subject}`)
+  const { speaker, what, missing } = SUBJECTS[subject]
   const turns = turnsOf(messages)
-  const header = `[交接] ${HANDOFF_REASONS[reason]}，这条主任务换了新的引擎上下文。以下由宿主按聊天记录整理，不是用户的新消息；记录里看不到的细节，用 history_search 按话题查原文后再回答。`
+  const header = `[交接] ${HANDOFF_REASONS[reason]}，${what}换了新的引擎上下文。以下由宿主按聊天记录整理，不是用户的新消息；${missing}。`
   if (turns.length === 0) return { text: `${header}\n\n（此前没有对话。）`, turns: 0, verbatimTurns: 0, digestTurns: 0, omittedTurns: 0 }
 
   const fixed = header.length + RECENT_HEADING.length
   // turns[0, unplaced) are the turns not yet in `recent`.
   let unplaced = turns.length - 1
-  const recent = [excerpt(verbatim(turns[unplaced]), HANDOFF_BUDGET - fixed - olderFloor(unplaced))]
+  const recent = [excerpt(verbatim(turns[unplaced], speaker), HANDOFF_BUDGET - fixed - olderFloor(unplaced))]
   let recentSize = recent[0].length
   while (unplaced > 0 && recent.length < RECENT_TURNS) {
-    const block = verbatim(turns[unplaced - 1])
+    const block = verbatim(turns[unplaced - 1], speaker)
     const size = recentSize + TURN_SEPARATOR.length + block.length
     if (fixed + size + olderFloor(unplaced - 1) > HANDOFF_BUDGET) break
     recent.unshift(block)
@@ -145,7 +154,7 @@ export function buildHandoff(messages, { reason }) {
   let linesSize = 0
   let omitted = unplaced
   while (omitted > 0) {
-    const line = digest(turns[omitted - 1])
+    const line = digest(turns[omitted - 1], speaker)
     const size = linesSize + (lines.length ? LINE_SEPARATOR.length : 0) + line.length
     const rest = omitted - 1
     const olderSize = OLDER_HEADING.length + size + (rest ? omittedNote(rest).length + LINE_SEPARATOR.length : 0)

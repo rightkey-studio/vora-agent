@@ -4,7 +4,7 @@
 
 ## 职责
 
-Remote 管理电脑身份、二维码邀请、设备授权和撤销。DSH 保持唯一 Runtime。Assistant 持有主会话。Call 提供移动语音与 Main 委托。Eva 提供角色清单与资源。Remote 只分发允许的签名操作，详见 [Eva 本地连接](eva-mobile-local.md)。
+Remote 管理电脑身份、二维码邀请、设备授权和撤销。DSH 保持唯一 Runtime。Assistant 持有主会话。Call 提供移动语音与 Main 委托。Vora 提供角色清单与资源。Remote 只分发允许的签名操作，详见 [Vora 本地连接](eva-mobile-local.md)。
 
 ```text
 DSH 连接手机弹窗 → Remote → HTTPS 中转签发 → 一次性二维码
@@ -16,9 +16,9 @@ DSH 连接手机弹窗 → Remote → HTTPS 中转签发 → 一次性二维码
 
 ## 使用与状态
 
-1. 在 HiEva 设置中填写 `dsh-remote.serviceOrigin`，使用 HTTPS 服务地址。
+1. 在 Vora 设置中填写 `dsh-remote.serviceOrigin`，使用 HTTPS 服务地址。
 2. 在侧栏导航的「更多」里点“连接手机”（可在「自定义导航」里放到外面）。DSH 弹窗显示五分钟有效的二维码。
-3. 在 Eva Android 内扫码。手机创建设备密钥，并提交认领证明。
+3. 在 Vora Android 内扫码。手机创建设备密钥，并提交认领证明。
 4. Remote 保存授权，并核对服务完成回执。手机取得该电脑签名的授权。
 5. 双方通过 WSS 完成挑战握手。手机显示“已连接电脑”。
 6. 关闭弹窗会取消未完成的邀请。刷新二维码会使旧邀请失效。

@@ -3,5 +3,5 @@
 <plist version="1.0"><dict>
 <key>CFBundleIdentifier</key><string>local.dsh.call.audio</string>
 <key>CFBundleName</key><string>DSH Call Audio</string>
-<key>NSMicrophoneUsageDescription</key><string>DSH Call 在本机识别 Eva 唤醒词；仅通话时将音频发送到语音服务。</string>
+<key>NSMicrophoneUsageDescription</key><string>DSH Call 在本机识别 Vora 唤醒词；仅通话时将音频发送到语音服务。</string>
 </dict></plist>

@@ -3,7 +3,7 @@ import { readBundledSkill } from '../partners/skills.js'
 
 // What product plugins (workbench, health, news) give the user's main
 // assistant through `assistantMain.provideCapabilities`: tools and the skills
-// that teach them, in engine-neutral form. They join Eva's canonical session
+// that teach them, in engine-neutral form. They join Vora's canonical session
 // on whichever engine runs it (A-110, KB-250); the conductor wraps each tool
 // so it runs only inside that session's running turn and is told the turn's
 // inputs, which is what a product's own write rules read.
@@ -25,7 +25,7 @@ const OUTPUT = { type: 'object', additionalProperties: true }
  * @typedef {object} ProductCall
  * @property {AbortSignal} signal
  * @property {string} callId
- * @property {string} sessionId - Eva's canonical session.
+ * @property {string} sessionId - Vora's canonical session.
  * @property {import('./interface.js').EngineTurn} turn
  */
 

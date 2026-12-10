@@ -13,8 +13,8 @@ import { desktopRuntimeOf, desktopVersion } from './desktop/runtime.mjs'
 //   2. interface contract and opening: check-desktop-runtime.mjs --gate boots
 //      the release with every plugin, requires each active, the partner engine
 //      on DSH's interfaces, the page and a partner's chat served with a turn
-//      answered, Eva's tools and queue;
-//   3. relaunch: check-desktop-assistant-resume.mjs --gate resumes Eva's
+//      answered, Vora's tools and queue;
+//   3. relaunch: check-desktop-assistant-resume.mjs --gate resumes Vora's
 //      session on a second boot without minting sessions;
 //   4. model switch: check-desktop-model-switch.mjs --gate has a partner's
 //      next turn, and the next step after a tool, run on a newly chosen model;

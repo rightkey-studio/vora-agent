@@ -38,7 +38,7 @@ const snapshot = () => ({ definitions: definitionsNow(), items: wb.store.all('SE
 const lossless = (value) => assert.deepEqual(JSON.parse(JSON.stringify(value)), value, 'tool output must be lossless JSON (KB-020)')
 
 // --- the call the Assistant hands a product tool ------------------------
-// The Assistant runs the tools only inside Eva's running turn (checked in
+// The Assistant runs the tools only inside Vora's running turn (checked in
 // check-partner-main.mjs) and tells them the turn's inputs with what each
 // grants; the user's own words grant everything, a plugin notice is no input.
 const tools = new Map(createAssistantTools(wb).map((definition) => [definition.name, definition]))
@@ -85,7 +85,7 @@ try {
   turn('看看工作台')
   const definitions = await call('organizer_list_definitions')
   assert.deepEqual(definitions.spaces.map((space) => space.key), ['LIFE', 'VOR'])
-  assert.deepEqual(definitions.settings, wb.getSettings().settings, 'Eva reads the settings instead of recalling them')
+  assert.deepEqual(definitions.settings, wb.getSettings().settings, 'Vora reads the settings instead of recalling them')
   // A projection that leaks `undefined` must still leave the tool lossless (KB-020).
   const leaky = { listDefinitions: () => ({ spaces: [{ key: 'X', room: undefined }], cursor: undefined }), getSettings: () => ({ settings: {} }), listProjects: () => ({ projects: [] }) }
   const leakyOutput = await createAssistantTools(leaky).find((definition) => definition.name === 'organizer_list_definitions').execute({}, exec('leaky'))
@@ -182,7 +182,7 @@ try {
   const fitness = await call('organizer_create_space', { key: 'fit', name: '健身', quote: '建一个健身空间' })
   assert.equal(fitness.space.key, 'FIT', 'keys are stored upper-case')
   assert.equal(wb.auditLog({ recordKind: 'space', recordId: fitness.space.id })[0].quote, '建一个健身空间')
-  assert.ok((await call('organizer_list_definitions', {})).spaces.some((entry) => entry.id === fitness.space.id), 'Eva sees the new space at once')
+  assert.ok((await call('organizer_list_definitions', {})).spaces.some((entry) => entry.id === fitness.space.id), 'Vora sees the new space at once')
 
   // --- definitions and settings only on the user's own explicit request --
   turn('把健身空间改名叫运动，再建一个「后端」标签，进行中项目上限改成 8，加一个执行者叫 Cursor')
@@ -359,7 +359,7 @@ try {
   assert.notEqual(deleted.item.deletedAt, null)
   const restored = await call('organizer_restore_item', { itemId: 'VOR-2', expectedVersion: deleted.item.version })
   assert.equal(restored.item.deletedAt, null)
-  const agentItem = await call('organizer_create_item', { spaceId: vora.id, title: 'Eva 跑一遍回归', executor: 'dsh' })
+  const agentItem = await call('organizer_create_item', { spaceId: vora.id, title: 'Vora 跑一遍回归', executor: 'dsh' })
   assert.notEqual((await call('organizer_delete_item', { itemId: agentItem.item.key, expectedVersion: agentItem.item.version })).item.deletedAt, null, 'agent items need no quote to delete')
 
   // --- a voice task grants what dsh-call verified for it ------------------
@@ -443,7 +443,7 @@ try {
   let fiber = host.plugin(plugin)
   await fiber
   await new Promise((resolve) => setImmediate(resolve))
-  assert.deepEqual(provided.map(({ owner, tools: names, skills, live }) => [owner, names, skills, live]), [['工作台', TOOL_NAMES, [ORGANIZER_SKILL_DIRECTORY], true]], 'Eva\'s main task gets the tools and the organizer skill through the Assistant')
+  assert.deepEqual(provided.map(({ owner, tools: names, skills, live }) => [owner, names, skills, live]), [['工作台', TOOL_NAMES, [ORGANIZER_SKILL_DIRECTORY], true]], 'Vora\'s main task gets the tools and the organizer skill through the Assistant')
   assert.deepEqual([...rpc.keys()], ['/dsh-organizer'], 'the interface RPC keeps the voice-shared channel name')
   assert.equal((await rpc.get('/dsh-organizer')('changes/version', {})).ok, true)
   const service = host.get('workbenchCapture')

@@ -54,7 +54,7 @@ export function DayHeader({ day, today, count, collapsed, onToggle }: { day: str
   const weekday = beijingWeekday(day);
   const short = WEEKDAY_SHORT[new Date(`${day}T12:00:00+08:00`).getUTCDay()] ?? "";
   return (
-    <div ref={bar} data-stuck={stuck || undefined} className="sticky-bar sticky top-0 z-20 -mx-4 px-4 lg:top-14 lg:mx-0 lg:px-0">
+    <div ref={bar} data-stuck={stuck || undefined} className="sticky-bar sticky top-0 z-20 -mx-4 px-4 lg:mx-0 lg:px-0">
       {/* Phones: a full-width day bar. */}
       <div className="flex h-9 items-center gap-2 lg:hidden">
         <span className="text-[14px] font-semibold text-ink">{day === today ? "今天" : date}</span>

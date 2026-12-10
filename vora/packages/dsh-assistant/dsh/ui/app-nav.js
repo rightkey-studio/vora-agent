@@ -63,6 +63,22 @@ function MoreMenu({ trigger, wrap = (element) => element, entries, onOpen, onCus
           h('span', { className: 'dshp-nav-row-label' }, '自定义导航')) : null)))
 }
 
+// A short list of actions on the sidebar's glass with the same gliding hover (U-044): a Codex session's 重命名 and 删除,
+// the project a new Codex session starts in. An item may carry an icon and a quiet note after its label. `wrap`
+// dresses the trigger from outside (a tooltip), as 更多 does.
+export function ActionMenu({ trigger, wrap = element => element, items, label, side = 'bottom', align = 'end', container }) {
+  const glide = useGlide()
+  return h(DropdownMenu.Root, { modal: false },
+    wrap(h(DropdownMenu.Trigger, { asChild: true }, trigger)),
+    h(DropdownMenu.Portal, { container },
+      h(DropdownMenu.Content, { ref: glide, className: 'dshp-nav-menu', 'aria-label': label, side, align, sideOffset: 6, collisionPadding: 8, loop: true },
+        glideLayer(),
+        items.map(item => h(DropdownMenu.Item, { key: item.id, className: 'dshp-nav-menu-item', [MENU_ROW]: '', 'data-tone': item.tone, onSelect: item.onSelect },
+          item.icon ? h('span', { className: 'dshp-nav-row-icon' }, item.icon) : null,
+          h('span', { className: 'dshp-nav-row-label' }, item.label),
+          item.note ? h('span', { className: 'dshp-nav-menu-note' }, item.note) : null)))))
+}
+
 export const NEW_CHAT_LABEL = '新对话'
 
 // The one raised button of the app (DESIGN.md §6.1): a solid key floating on the rail, outside the rows' shared hover.
@@ -210,6 +226,9 @@ export const APP_NAV_CSS = [
   '.dshp-nav-menu[data-state="open"]{animation:dshp-nav-pop-in 200ms cubic-bezier(.25,1,.5,1)}',
   '.dshp-nav-menu[data-state="closed"]{animation:dshp-nav-pop-out 130ms cubic-bezier(.4,0,1,1) forwards;pointer-events:none}',
   '.dshp-nav-menu-item{position:relative;z-index:1;box-sizing:border-box;display:flex;align-items:center;gap:8px;height:34px;border-radius:var(--vora-radius-input,10px);padding:0 10px;white-space:nowrap;cursor:pointer;outline:none}',
+  '.dshp-nav-menu-note{min-width:0;margin-left:auto;padding-left:12px;overflow:hidden;text-overflow:ellipsis;color:var(--vora-muted,var(--dsw-alias-label-secondary,#666));font-size:12px}',
+  '.dshp-nav-menu-item[data-tone="danger"]{color:var(--vora-error,#ce2c31)}',
+  '.dshp-nav-menu-item[data-tone="danger"] .dshp-nav-row-icon{color:inherit}',
   '.dshp-nav-menu-separator{height:1px;margin:0 4px;background:var(--vora-edge-inner,light-dark(rgb(0 0 0 / 8%),rgb(255 255 255 / 10%)))}',
   '@keyframes dshp-nav-pop-in{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}',
   '@keyframes dshp-nav-pop-out{from{opacity:1;transform:none}to{opacity:0;transform:scale(.95)}}',

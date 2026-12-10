@@ -9,7 +9,7 @@ import { createWorkbenchFixture } from './workbench-fixture.mjs'
 //   --empty       no spaces or work items
 //   --model-down  the motto stays absent and 今日建议 fails retryably
 //   ?theme=dark   dark color scheme (default light)
-//   POST /fixture/external applies an Eva change without reloading the page.
+//   POST /fixture/external applies an Vora change without reloading the page.
 const fixture = await createWorkbenchFixture({ empty: process.argv.includes('--empty'), modelDown: process.argv.includes('--model-down') })
 const handle = createRpcHandler(fixture.rpc)
 const assistantClient = await readFile(new URL('../packages/dsh-assistant/dsh/client.js', import.meta.url), 'utf8')

@@ -546,13 +546,22 @@ try {
 
   { // Onboarding: the official DeepSeek steps are shadowed by id, not removed, and nothing waits for a service first.
     const source = readFileSync(new URL('../packages/dsh-vora/dsh/model-onboarding.js', import.meta.url), 'utf8')
-    assert.match(source, /notice: \{ id: 'welcome-notice', order: -100 \}/)
-    assert.match(source, /model: \{ id: 'deepseek-official', order: 0 \}/)
+    assert.match(source, /const STEPS = \[\{ id: 'welcome-notice', order: -100 \}, \{ id: 'deepseek-official', order: 0 \}\]/)
     assert.match(source, /const STEP_PRIORITY = -1/)
     const registration = source.slice(source.indexOf('export function registerOnboarding'))
     assert.ok(registration.indexOf("ctx.slots.inject('settings.onboarding'") < registration.indexOf('ctx.inject('), 'both steps register before the remotes are injected')
     assert.match(source, /const SETTINGS_SERVICES = \['configForms', 'settingsScope'\]/, 'the readiness source binds on DSH 0.2 (Desktop) and Web DSH 0.1.5 alike')
     assert.doesNotMatch(source, /\.inert\b|welcomeNoticeVersion/, 'the replacement neither blocks the shell nor writes the official acknowledgement')
+    assert.match(source, /const DESKTOP_ONBOARDING = \{ name: 'shell\.overlay', id: 'desktop-onboarding', priority: -1 \}/,
+      'Desktop\'s DeepSeek introduction is shadowed by its overlay id below the official priority')
+    assert.ok(registration.indexOf("ctx.slots.inject('shell.overlay'") < registration.indexOf('ctx.inject('), 'the introduction is shadowed before any remote is injected')
+  }
+
+  { // The DeepSeek account row: a wallet reads as its currency and two decimals; no wallet is no figure.
+    const { formatWallet } = await import('../packages/dsh-vora/dsh/deepseek-account.js')
+    assert.equal(formatWallet([{ currency: 'CNY', balance: '12.5' }, { currency: 'USD', balance: 3 }]), '¥ 12.50 · $ 3.00')
+    assert.equal(formatWallet([]), null)
+    assert.equal(formatWallet(undefined), null)
   }
 
   { // Manifest: a platform plugin with a client that boots before the shell renders.

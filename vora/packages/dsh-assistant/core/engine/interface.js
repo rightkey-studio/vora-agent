@@ -96,14 +96,16 @@
  * before every model request, so a model chosen later answers the next
  * request. A different work mode needs a new native session.
  * @typedef {object} EngineSessionSpec
- * @property {string} partnerId
+ * @property {string | null} partnerId - null for a task, which has no partner.
  * @property {string} sessionId - product session ID; never changes.
  * @property {string} title
  * @property {string} workingDir
+ * @property {string} filesDir - where the files a message brings are written for the engine to read.
  * @property {EngineRoute} route
  * @property {() => EngineRoute} currentRoute
  * @property {() => PartnerPrompt} prompt
- * @property {() => PartnerTool[]} tools - read when the session is composed and again after `refresh`.
+ * @property {(() => PartnerTool[]) | null} tools - read when the session is composed and again after `refresh`;
+ *   null when the session has no host tools (a task), so nothing is mounted.
  * @property {() => PartnerSkillSet} skills
  * @property {(event: EngineEvent) => void} onEvent
  */

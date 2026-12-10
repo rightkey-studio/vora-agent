@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { closeSync, existsSync, linkSync, lstatSync, openSync, readSync, rmSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
-import { APPLICATION_ID, SCHEMA, SCHEMA_VERSION } from './schema.js'
+import { APPLICATION_ID, MIGRATIONS, SCHEMA, SCHEMA_VERSION } from './schema.js'
 
 const SQLITE_MAGIC = 'SQLite format 3\0'
 const NOT_PARTNER_DATABASE = '文件不是伙伴数据库'
@@ -14,9 +14,10 @@ function assertOwnedFile(path) {
   }
 }
 
+// An older version is migrated when the database opens; only a newer one, or none, is refused.
 function assertSchemaVersion(version) {
   if (version > SCHEMA_VERSION) throw new Error(`伙伴数据库版本 ${version} 高于当前支持版本 ${SCHEMA_VERSION}`)
-  if (version !== SCHEMA_VERSION) throw new Error(`伙伴数据库版本 ${version} 不完整`)
+  if (version < 1) throw new Error(`伙伴数据库版本 ${version} 不完整`)
 }
 
 // The header is read before SQLite opens the file, so a refused file stays
@@ -70,11 +71,25 @@ export class PartnerDatabase {
     this.db = new DatabaseSync(path)
     try {
       this.db.exec('PRAGMA busy_timeout = 5000; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON;')
-      assertSchemaVersion(Number(this.db.prepare('PRAGMA user_version').get().user_version))
+      this.migrate()
     } catch (error) {
       this.db.close()
       throw error
     }
+  }
+
+  // The version is read again under the write lock, so of several processes
+  // opening an older database together only the first one migrates it.
+  migrate() {
+    const version = () => Number(this.db.prepare('PRAGMA user_version').get().user_version)
+    assertSchemaVersion(version())
+    if (version() === SCHEMA_VERSION) return
+    this.transaction(() => {
+      for (let next = version() + 1; next <= SCHEMA_VERSION; next += 1) {
+        this.db.exec(MIGRATIONS[next])
+        this.db.exec(`PRAGMA user_version = ${next}`)
+      }
+    })
   }
 
   transaction(operation) {

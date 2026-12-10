@@ -298,10 +298,10 @@ export function createWorkbenchApp({ call, watchChanges }) {
     h(Tooltip.Provider, { delayDuration: 400 },
       h(PortalContainer.Provider, { value: root }, h(LastPress.Provider, { value: lastPress }, h(Resolutions.Provider, { value: resolutions }, h(Executors.Provider, { value: executors },
         h(Tabs.Root, { className: 'wb-frame', value: view.page, onValueChange: (page) => changeView({ page }) },
-          h('header', { className: 'wb-bar', 'data-window-drag': true },
-            h('h1', { className: 'wb-title' }, '工作台'),
-            h(Tabs.List, { className: 'wb-segment', 'aria-label': '工作台视图' },
-              PAGES.map(([value, label]) => h(Tabs.Trigger, { key: value, value, className: 'wb-segment-item' }, label))),
+          h('header', { className: 'wb-bar', 'data-window-drag': true, 'data-vora-band': true },
+            h('h1', { className: 'wb-title', 'data-vora-band-title': true }, '工作台'),
+            h(Tabs.List, { className: 'wb-views', 'aria-label': '工作台视图', 'data-vora-band-tabs': true },
+              PAGES.map(([value, label]) => h(Tabs.Trigger, { key: value, value, className: 'wb-view' }, label))),
             view.page === 'space' && spaces.length > 0
               ? h(React.Fragment, null,
                 h('span', { className: 'wb-crumb', 'aria-hidden': true }, '/'),
@@ -315,6 +315,7 @@ export function createWorkbenchApp({ call, watchChanges }) {
                 setCustomizing(true)
               },
             }, h(CustomizeIcon))),
+          h('div', { className: 'wb-stage', 'data-vora-stage-panel': true },
           syncError === null ? null : h('div', { className: 'wb-notice-bar' }, h(InlineError, { message: syncError.message, onRetry: retry, busy: retrying })),
           writeError === null ? null : h('div', { className: 'wb-notice-bar' },
             h('div', { className: 'wb-inline-error', role: 'alert' },
@@ -328,7 +329,7 @@ export function createWorkbenchApp({ call, watchChanges }) {
                 h(SpacePage, { ...pageProps, spaceId: view.spaceId, hasSpaces: shell === null ? null : spaces.length > 0, data: space?.spaceId === view.spaceId ? space.value : null })),
               h(Tabs.Content, { value: 'review', className: 'wb-page' },
                 h(ReviewPage, { ...pageProps, data: review?.number === (view.cycleNumber ?? null) ? review.value : null, onCycle: (number) => changeView({ cycleNumber: number }) }))),
-            detail === null ? null : h(DetailPanel, { detail, actions, spaces, sheet, onRetry: () => openDetail(detail.target.kind, detail.target.ref, detail.preview) })),
+            detail === null ? null : h(DetailPanel, { detail, actions, spaces, sheet, onRetry: () => openDetail(detail.target.kind, detail.target.ref, detail.preview) }))),
           h(CreateSpaceDialog, {
             open: creatingSpace,
             onOpenChange: setCreatingSpace,

@@ -166,6 +166,16 @@ export class AppServerHost {
   }
 
   /**
+   * The account's usage windows as Codex reports them; a background read skips the reset-credit details.
+   * @param {{ timeoutMs?: number }} [options]
+   * @returns {Promise<{ rateLimits: { primary: RateLimitWindow | null, secondary: RateLimitWindow | null, planType: string | null } | null }>}
+   * @typedef {{ usedPercent: number, windowDurationMins: number | null, resetsAt: number | null }} RateLimitWindow
+   */
+  readRateLimits(options) {
+    return this.request(Method.AccountRateLimitsRead, { excludeResetCreditDetails: true }, options)
+  }
+
+  /**
    * The visible models; `timeoutMs` bounds the whole catalog.
    * @param {{ timeoutMs?: number }} [options]
    * @returns {Promise<import('./protocol.js').CodexModelListItem[]>}

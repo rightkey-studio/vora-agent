@@ -32,7 +32,7 @@ export async function checkSettingsClient() {
       async call(_channel, endpoint, payload, signal) {
         calls.push({ endpoint, payload })
         if (!endpoint.startsWith('partners/')) {
-          const values = { 'pins/list': { workspaceIds: [] }, 'navigation/get': { collapsed: { partners: false }, apps: { order: [], placement: {} } } }
+          const values = { 'navigation/get': { collapsed: { partners: false }, apps: { order: [], placement: {} } } }
           return { ok: true, value: values[endpoint] ?? {} }
         }
         try { return { ok: true, value: await rpc(endpoint, structuredClone(payload), signal) } } catch (error) { return { ok: false, error: { code: error.code ?? 'error', message: error.message, details: {} } } }
@@ -52,7 +52,7 @@ export async function checkSettingsClient() {
     slots: {
       entries: () => [],
       subscribe: () => () => {},
-      inject(name, install) { if (name === 'main') [...install()] },
+      inject(name, install) { if (name === 'main' || name === 'vora.models.sources') [...install()] },
       register(options, component) { registrations.push({ options, component }); return () => {} },
     },
     get: () => undefined,
@@ -114,7 +114,7 @@ export async function checkSettingsClient() {
   }
   const noNativeSelect = () => assert.equal($('select'), null, 'no native <select> is rendered')
 
-  const eva = registry.create({ name: 'Eva', kind: 'default' })
+  const eva = registry.create({ name: 'Vora', kind: 'default' })
   registry.setHidden(eva.id, true)
   const root = createRoot(document.getElementById('app'))
   try {
@@ -127,11 +127,11 @@ export async function checkSettingsClient() {
     const offered = $$('.pc-dialog [role="radio"]')
     assert.equal(offered.length, GALLERY.length, 'every gallery face')
     assert.equal(offered.filter(face => face.getAttribute('aria-checked') === 'true').length, 1, 'one face is preselected')
-    for (const name of [' eva', 'ＥＶＡ']) {
+    for (const name of [' vora', 'ＶＯＲＡ']) {
       await type($('.pc-dialog input'), name)
       await click(byText('.pc-dialog button', '创建'))
       await until(() => $('.pc-dialog .pc-field-error'), `the refusal of ${name}`)
-      assert.match($('.pc-dialog .pc-field-error').textContent, /已有同名伙伴「Eva」/)
+      assert.match($('.pc-dialog .pc-field-error').textContent, /已有同名伙伴「Vora」/)
       assert.equal($('.pc-dialog input').getAttribute('aria-invalid'), 'true')
     }
     assert.equal(registry.list({ includeHidden: true }).length, 1, 'nothing was created')
@@ -148,62 +148,64 @@ export async function checkSettingsClient() {
     // AC3: Cindy's groups in her order, the management rows on the home page, no pause.
     await click($('.pc-bar [aria-label="伙伴设置"]'))
     await until(() => $$('.pc-group-name').length, 'the settings drawer')
-    assert.deepEqual($$('.pc-group-name').map(element => element.textContent), [...GROUPS, '引擎'], 'the partner\'s groups, then the engines every partner shares')
-    assert.equal($('.pc-group-caption').textContent, '所有伙伴共用')
+    assert.deepEqual($$('.pc-group-name').map(element => element.textContent), GROUPS, 'the partner\'s groups')
     assert.deepEqual($$('.pc-manage .pc-setting-label > span:first-child').map(element => element.textContent), [...MANAGE, '永久删除'])
     assert.ok(!$('[role="switch"][aria-label="暂停"]'), 'pausing is not offered')
     assert.equal($('.pc-drawer').getAttribute('role'), 'dialog')
 
-    // The engines page: DSH's sources stay in DSH; Codex link by link, disconnected and restored without touching its sign-in.
-    const card = name => $(`.pc-engine[aria-label="${name}"]`)
-    const links = () => $$('.pc-engine-link').map(link => [link.dataset.state, link.querySelector('.pc-engine-link-name').textContent, link.querySelector('.pc-engine-link-tag')?.textContent ?? ''])
-    const engineButton = label => byText('.pc-engine-actions .pc-button', label)
-    await openGroup('引擎')
-    await until(() => card('Codex'), 'the engines page')
-    assert.equal(card('DSH').querySelector('.pc-engine-status').textContent, '已连接')
-    assert.equal(card('DSH').querySelector('.pc-engine-meta').textContent, '1 个来源，2 个模型')
-    assert.deepEqual(links(), [['ok', '这台电脑上的 Codex 登录', '已登录'], ['ok', 'Codex 程序', '已找到'], ['ok', '伙伴', '在用']])
-    assert.match(card('Codex').textContent, /hx@example\.invalid，ChatGPT Plus/)
-    assert.match(card('Codex').textContent, /ChatGPT 自带\/Applications\/ChatGPT\.app/)
-    // The user's own Codex setup: left out until switched on, the note saying what a partner then takes along.
-    const ownConfig = () => card('Codex').querySelector('[role="switch"][aria-label="沿用我的 Codex 配置"]')
+    // The local Codex is a row of Settings · Models (dsh-vora's list), mounted here in a stand-in for that list's row shell.
+    const source = registrations.find(entry => entry.options.name === 'vora.models.sources' && entry.options.id === 'local-codex')
+    const shell = {
+      SourceRow: ({ name, sub, status, action, children }) => h('section', { className: 'src', 'aria-label': name, 'data-tone': status[1] },
+        h('span', { className: 'src-sub' }, sub), h('span', { className: 'src-status' }, status[0]),
+        action ? h('button', { type: 'button', className: 'src-action', onClick: action.run }, action.label) : null, children),
+      Meter: ({ label, usedPercent, note }) => h('p', { className: 'src-meter' }, `${label} ${usedPercent}% ${note ?? ''}`),
+      SwitchRow: ({ label, note, checked, onCheckedChange }) => h('button', { type: 'button', role: 'switch', 'aria-label': label, 'aria-checked': String(checked), title: note, onClick: () => onCheckedChange(!checked) }),
+    }
+    const sourceHost = document.createElement('div')
+    document.body.append(sourceHost)
+    const sourceRoot = createRoot(sourceHost)
+    await act(async () => sourceRoot.render(h(source.component, shell)))
+    const row = () => sourceHost.querySelector('.src')
+    const status = () => row()?.querySelector('.src-status').textContent
+    const action = () => row().querySelector('.src-action')
+    await until(() => status() === '已连接', 'the Codex row')
+    assert.equal(row().querySelector('.src-sub').textContent, 'ChatGPT Plus，hx@example.invalid')
+    // The user's own Codex setup: left out until switched on.
+    const ownConfig = () => row().querySelector('[role="switch"][aria-label="沿用我的 Codex 配置"]')
     assert.equal(ownConfig().getAttribute('aria-checked'), 'false')
-    assert.match(card('Codex').textContent, /伙伴只用自己的记忆和工具，不带你的插件、MCP、hooks 和 Codex 记忆/)
     await click(ownConfig())
     await until(() => ownConfig().getAttribute('aria-checked') === 'true', 'the user’s setup kept')
     assert.equal(engines.codex.ownConfig, true)
-    assert.match(card('Codex').textContent, /伙伴会带上你在 Codex 里装的插件、MCP、hooks 和 Codex 记忆/)
     await click(ownConfig())
     await until(() => ownConfig().getAttribute('aria-checked') === 'false', 'left out again')
-    await click(engineButton('断开'))
-    await until(() => $('[role="alertdialog"]'), 'the disconnect confirmation')
-    assert.match($('[role="alertdialog"]').textContent, /hx@example\.invalid 这个 Codex 账号，Codex 自己的登录和对话历史不受影响。hx-test-界面 正在用 Codex，断开后要先换个模型才能继续发消息/)
-    await click(byText('[role="alertdialog"] .pc-button', '断开'))
-    await until(() => card('Codex').querySelector('.pc-engine-status').textContent === '已断开', 'Codex disconnected')
+    // Disconnecting is undone by 恢复使用 and never touches Codex's own sign-in.
+    await click(action())
+    await until(() => status() === '已断开', 'Codex disconnected')
     assert.equal(engines.codex.state, 'disconnected')
-    assert.deepEqual(links().map(link => link[0]), ['off', 'ok', 'off'])
-    await click(engineButton('恢复使用'))
-    await until(() => card('Codex').querySelector('.pc-engine-status').textContent === '已连接', 'Codex restored')
-    // Signed out: the link that breaks is marked, the desktop app opens, the login command is copied.
+    await click(action())
+    await until(() => status() === '已连接', 'Codex restored')
+    // Signed out: the desktop app opens; without one, the login command is copied.
     engines.codex = { ...engines.codex, state: 'signed-out', account: null }
-    await click(engineButton('断开'))
-    await until(() => $('[role="alertdialog"]'), 'the confirmation again')
-    await pressEsc('[role="alertdialog"]')
-    await until(() => !$('[role="alertdialog"]'), 'cancelled')
-    await openGroup('引擎')
-    await until(() => card('Codex').querySelector('.pc-engine-status').textContent === '要重新登录', 'the signed-out card')
-    assert.deepEqual(links(), [['broken', '这台电脑上的 Codex 登录', '未登录'], ['ok', 'Codex 程序', '已找到'], ['off', '伙伴', '暂停']])
-    await click(engineButton('打开 ChatGPT'))
+    await act(async () => dom.window.dispatchEvent(new dom.window.Event('focus')))
+    await until(() => status() === '要重新登录', 'the signed-out row')
+    assert.equal(action().textContent, '打开 ChatGPT')
+    await click(action())
     await until(() => engines.opened === 1, 'the desktop app opened')
     let copied = null
     Object.defineProperty(dom.window.navigator, 'clipboard', { configurable: true, value: { writeText: async text => { copied = text } } })
-    await click(engineButton('复制登录命令'))
-    await until(() => engineButton('已复制'), 'the command copied')
-    assert.equal(copied, '/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex login')
+    engines.codex = { ...engines.codex, program: { ...engines.codex.program, app: null, loginCommand: '/usr/local/bin/codex login' } }
+    await act(async () => dom.window.dispatchEvent(new dom.window.Event('focus')))
+    await until(() => action().textContent === '复制登录命令', 'the CLI sign-in')
+    await click(action())
+    await until(() => action().textContent === '已复制', 'the command copied')
+    assert.equal(copied, '/usr/local/bin/codex login')
     engines.codex = { state: 'missing', program: null, account: null, partners: [] }
-    await click(engineButton('重新检查'))
-    await until(() => card('Codex').querySelector('.pc-engine-status').textContent === '未安装', 'Codex missing after checking again')
-    assert.equal(byText('.pc-engine-actions a', '下载 ChatGPT 桌面版').getAttribute('href'), 'https://chatgpt.com/download')
+    await act(async () => dom.window.dispatchEvent(new dom.window.Event('focus')))
+    await until(() => status() === '未安装', 'Codex missing')
+    assert.equal(action().textContent, '下载 ChatGPT')
+    await act(async () => sourceRoot.unmount())
+    sourceHost.remove()
     engines.codex = { state: 'connected', program: { path: '/usr/local/bin/codex', app: null, loginCommand: '/usr/local/bin/codex login' }, account: { type: 'chatgpt', email: 'hx@example.invalid', plan: 'plus' }, partners: [] }
 
     // AC3: a gallery face and an upload; the upload lands in the partner home and shows in the chat.
@@ -243,7 +245,7 @@ export async function checkSettingsClient() {
     assert.deepEqual(fs.readdirSync(join(home, 'avatars')), [registry.get(partner.id).avatar.slice('upload:'.length)])
     await until(() => $('.pc-bar .dshp-assistant-avatar img')?.src.startsWith('data:image/png;base64,'), 'the chat shows the upload')
     const nameField = byText('.pc-field', /^名字/).querySelector('input')
-    await type(nameField, 'eva')
+    await type(nameField, 'vora')
     await blur(nameField)
     await until(() => byText('.pc-field', /^名字/).querySelector('.pc-field-error'), 'the rename refusal')
     assert.match(byText('.pc-field', /^名字/).querySelector('.pc-field-error').textContent, /已有同名伙伴/)
@@ -264,7 +266,7 @@ export async function checkSettingsClient() {
     // An edit still in the field when the page goes away (Esc goes back a page) is saved on the way out.
     await type(intro, 'hx-界面里写的简介')
     await key($('.pc-drawer'), 'Escape')
-    await until(() => registry.get(partner.id).description === 'hx-界面里写的简介' && $$('.pc-group-name').length === GROUPS.length + 1, 'the description saved on leaving the page')
+    await until(() => registry.get(partner.id).description === 'hx-界面里写的简介' && $$('.pc-group-name').length === GROUPS.length, 'the description saved on leaving the page')
 
     // AC5: one sentence in 性格 is one version more and the SOUL file.
     await openGroup('性格')
@@ -368,9 +370,9 @@ export async function checkSettingsClient() {
     await until(() => registry.messages(partner.canonicalSessionId).filter(row => row.content.kind === 'model-change').length === 3, 'back to the default noted')
     assert.equal(registry.session(partner.canonicalSessionId).route.reasoningEffort, undefined, 'the default is chosen by naming no effort')
     // A model the partner chooses itself (self_profile_update) shows in the toolbar, and a later effort change keeps it.
-    await rpc('partners/model/set', { partnerId: partner.id, provider: 'hx-source', model: 'hx-model-a' })
+    await rpc('partners/model/set', { chatId: partner.id, provider: 'hx-source', model: 'hx-model-a' })
     await until(() => modelTrigger().textContent === '桩模型甲', 'the toolbar following a model chosen elsewhere')
-    await rpc('partners/model/set', { partnerId: partner.id, provider: 'hx-source', model: 'hx-model-b' })
+    await rpc('partners/model/set', { chatId: partner.id, provider: 'hx-source', model: 'hx-model-b' })
     await until(() => modelTrigger().textContent === '桩模型乙' && $('.pc-composer [role="combobox"][aria-label="思考档位"]'), 'and back')
     await choose('思考档位', '高')
     await until(() => registry.session(partner.canonicalSessionId).route?.reasoningEffort === 'high', 'the effort saved')
@@ -617,22 +619,22 @@ export async function checkSettingsClient() {
     await click($('.pc-bar [aria-label="伙伴设置"]'))
     await until(() => $('.pc-manage'), 'the management area again')
 
-    // AC3: deleting says what goes in Cindy's words; Eva can be hidden and shown again, never deleted.
+    // AC3: deleting says what goes in Cindy's words; Vora can be hidden and shown again, never deleted.
     registry.setHidden(eva.id, false)
     await click(byText('.pc-setting-row button', '删除'))
     await until(() => $('[role="alertdialog"]'), 'the delete confirmation')
-    assert.match($('[role="alertdialog"]').textContent, /永久删除伙伴删除 hx-test-界面 后，这位伙伴的资料、性格、记忆、工作区和在 HiEva 里的聊天记录将被删除，无法撤销。DSH 原生会话仍保留在官方会话列表。/)
+    assert.match($('[role="alertdialog"]').textContent, /永久删除伙伴删除 hx-test-界面 后，这位伙伴的资料、性格、记忆、工作区和在 Vora 里的聊天记录将被删除，无法撤销。DSH 原生会话仍保留在官方会话列表。/)
     await click(byText('[role="alertdialog"] button', '永久删除'))
     await until(() => !fs.existsSync(home), 'the partner home removed')
     assert.throws(() => registry.get(partner.id), /不存在/)
-    await until(() => $('.dshp-partner-chat')?.dataset.partner === eva.id && !$('.pc-drawer'), 'the panel moves on to Eva')
+    await until(() => $('.dshp-partner-chat')?.dataset.partner === eva.id && !$('.pc-drawer'), 'the panel moves on to Vora')
     await click($('.pc-bar [aria-label="伙伴设置"]'))
-    await until(() => $('.pc-manage'), 'Eva\'s management area')
-    assert.deepEqual($$('.pc-manage .pc-setting-label > span:first-child').map(element => element.textContent), MANAGE, 'Eva cannot be deleted')
+    await until(() => $('.pc-manage'), 'Vora\'s management area')
+    assert.deepEqual($$('.pc-manage .pc-setting-label > span:first-child').map(element => element.textContent), MANAGE, 'Vora cannot be deleted')
     await click($('[role="switch"][aria-label="在侧栏隐藏"]'))
-    await until(() => registry.get(eva.id).hiddenAt !== null, 'Eva hidden')
+    await until(() => registry.get(eva.id).hiddenAt !== null, 'Vora hidden')
     await click($('[role="switch"][aria-label="在侧栏隐藏"]'))
-    await until(() => registry.get(eva.id).hiddenAt === null, 'Eva shown again')
+    await until(() => registry.get(eva.id).hiddenAt === null, 'Vora shown again')
   } finally {
     await act(async () => root.unmount())
     for (const dispose of disposers) dispose?.()

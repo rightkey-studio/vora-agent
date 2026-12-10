@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { createCheckEnvironment } from './isolated-environment.mjs'
 import { scriptedEngine } from './partner-scripted-engine.mjs'
 
-// assistantVoice: a task the voice model hands over is Eva's input, and the
+// assistantVoice: a task the voice model hands over is Vora's input, and the
 // reply of the turn that took it is the result (dsh-call-moss-plan §4.2).
 // Driven on the real registry and conductor with a scripted engine.
 const isolation = createCheckEnvironment('check-voice-port')
@@ -27,18 +27,18 @@ try {
   const conductor = new PartnerConductor({ registry, engines: [engine], defaultRoute: { engine: engine.id }, rules: () => ({ partnerPersona: '', partnerMemory: '' }), report: () => {} })
   const voice = new VoicePort({ registry, conductor })
 
-  await assert.rejects(outcome(voice.delegate({ id: 'd0', objective: '查待办' })).then(result => { throw Error(result.error) }), /默认伙伴 Eva/, 'no Eva, no voice tasks')
-  const eva = registry.create({ name: 'Eva', kind: 'default', soul: '# Eva\n温和、直接。' })
+  await assert.rejects(outcome(voice.delegate({ id: 'd0', objective: '查待办' })).then(result => { throw Error(result.error) }), /默认伙伴 Vora/, 'no Vora, no voice tasks')
+  const eva = registry.create({ name: 'Vora', kind: 'default', soul: '# Vora\n温和、直接。' })
   registry.create({ name: 'hx-别的伙伴' })
   registry.home(eva.id).memory.writeUser('用户住在上海。')
-  assert.deepEqual(voice.identity(), { name: 'Eva', persona: '# Eva\n温和、直接。', userProfile: '用户住在上海。' })
-  assert.deepEqual(voice.recentConversation(), [], 'a fresh Eva has no chat to tell')
+  assert.deepEqual(voice.identity(), { name: 'Vora', persona: '# Vora\n温和、直接。', userProfile: '用户住在上海。' })
+  assert.deepEqual(voice.recentConversation(), [], 'a fresh Vora has no chat to tell')
 
   const handle = () => engine.handles.find(row => row.spec.partnerId === eva.id)
   const reply = (text, id = `reply:${Math.random()}`) => handle().emit({ type: 'message', clientId: id, role: 'assistant', content: { text } })
   const rows = () => registry.messages(registry.get(eva.id).canonicalSessionId)
 
-  // What was said in the call is a note in Eva's timeline; it leads her next input.
+  // What was said in the call is a note in Vora's timeline; it leads her next input.
   assert.equal(voice.recordCall({ id: 's1:user:1', lines: [{ role: 'user', text: '早上好' }, { role: 'assistant', text: '早，今天想先做什么？' }, { role: 'system', text: '不该进来' }, { role: 'user', text: '  ' }] }), true)
   assert.equal(voice.recordCall({ id: 's1:user:1', lines: [{ role: 'user', text: '早上好' }] }), false, 'recording the same stretch again changes nothing')
   assert.equal(voice.recordCall({ id: 's1:user:9', lines: [{ role: 'user', text: '   ' }] }), false, 'a stretch without words is not recorded')
@@ -46,7 +46,7 @@ try {
   assert.deepEqual([note.clientId, note.source, note.content], ['voice-call:s1:user:1', 'dsh-call', { kind: 'voice-call', lines: [{ role: 'user', text: '早上好' }, { role: 'assistant', text: '早，今天想先做什么？' }] }])
   assert.equal(voice.recordCall({ id: 's1:user:2', lines: [{ role: 'user', text: '帮我看看今天有什么事' }, { role: 'assistant', text: '我看一下' }] }), true)
 
-  // An idle Eva takes the task as a new turn; the reply of that turn is the result.
+  // An idle Vora takes the task as a new turn; the reply of that turn is the result.
   const first = voice.delegate({ id: 'd1', objective: '  看看今天的待办  ' })
   await until(() => handle()?.sent.length === 1, 'the first task reaching the engine')
   const sent = handle().sent[0]
@@ -61,9 +61,9 @@ try {
   reply('今天有三件事：写周报、取快递、给妈妈打电话。')
   handle().finish('completed')
   assert.deepEqual(await first, { result: '今天有三件事：写周报、取快递、给妈妈打电话。' }, 'the last reply of the turn is the result')
-  assert.deepEqual(voice.recentConversation().map(line => line.role), ['user', 'assistant', 'assistant'], 'Eva\'s chat, including what voice handed her, is what the next call is told')
+  assert.deepEqual(voice.recentConversation().map(line => line.role), ['user', 'assistant', 'assistant'], 'Vora\'s chat, including what voice handed her, is what the next call is told')
 
-  // A task spoken while Eva works queues for its own turn, even on an engine that
+  // A task spoken while Vora works queues for its own turn, even on an engine that
   // could steer; each task gets its own conclusion, none is lost.
   const early = voice.delegate({ id: 'd2', objective: '查一下明天的天气' })
   await until(() => handle().sent.length === 2, 'the second task')
@@ -120,7 +120,7 @@ try {
   assert.match(buildHandoff(rows().slice(0, 4), { reason: 'compact' }).text, /### 语音通话（[^）]+）\n用户：早上好\n你：早，今天想先做什么？/, 'a recent stretch is word for word')
   assert.ok(handoff.indexOf('早上好') < handoff.indexOf('看看今天的待办'), 'in timeline order')
 
-  // Cancelling stops Eva's turn; a cancelled task that still waited is withdrawn.
+  // Cancelling stops Vora's turn; a cancelled task that still waited is withdrawn.
   const cancelRunning = new AbortController()
   const running = outcome(voice.delegate({ id: 'd5', objective: '把下周的会议都整理出来', signal: cancelRunning.signal }))
   await until(() => handle().sent.at(-1).clientId === 'voice:d5', 'the long task')
@@ -133,14 +133,14 @@ try {
   await conductor.send(eva.id, { text: '顺便看下邮件', clientId: 'typed-5' })
   cancelRunning.abort('cancel')
   assert.equal((await running).error, '已取消这件事')
-  assert.equal(handle().interrupts, interrupts + 1, 'cancelling a running task stops Eva\'s turn')
+  assert.equal(handle().interrupts, interrupts + 1, 'cancelling a running task stops Vora\'s turn')
   await until(() => handle().sent.at(-1).clientId === 'typed-5', 'what waited behind the cancelled task')
-  assert.equal(conductor.queue(eva.id).paused, false, 'cancelling one task does not hold Eva\'s queue')
+  assert.equal(conductor.queue(eva.id).paused, false, 'cancelling one task does not hold Vora\'s queue')
   reply('没有新邮件。')
   handle().finish('completed')
   await settle()
 
-  // Cancelled while the task is still on its way to Eva (her engine starting): it is stopped all the same.
+  // Cancelled while the task is still on its way to Vora (her engine starting): it is stopped all the same.
   const cancelEarly = new AbortController()
   const early2 = outcome(voice.delegate({ id: 'd5b', objective: '查一下汇率', signal: cancelEarly.signal }))
   cancelEarly.abort('cancel')
@@ -148,13 +148,13 @@ try {
   await settle()
   assert.ok(conductor.queue(eva.id).inputs.every(input => input.clientId !== 'voice:d5b') && (handle().sent.at(-1).clientId !== 'voice:d5b' || !handle().running), 'a task cancelled on its way does not run')
 
-  // The call ending only stops waiting: Eva finishes and her reply stays in the chat.
+  // The call ending only stops waiting: Vora finishes and her reply stays in the chat.
   const closing = new AbortController()
   const ended = outcome(voice.delegate({ id: 'd7', objective: '把今天的支出记一下', signal: closing.signal }))
   await until(() => handle().sent.at(-1).clientId === 'voice:d7', 'the task before the call ends')
   closing.abort('closed')
   assert.equal((await ended).error, '语音对话已结束，结果会留在聊天里')
-  assert.equal(handle().running, true, 'Eva keeps working after the call ends')
+  assert.equal(handle().running, true, 'Vora keeps working after the call ends')
   reply('记好了：午饭 32 元。')
   handle().finish('completed')
   assert.equal(rows().at(-1).content.text, '记好了：午饭 32 元。')
@@ -165,11 +165,11 @@ try {
   handle().emit({ type: 'turn-end', outcome: 'error', error: { code: 'model-error', message: '模型暂时不可用' } })
   handle().running = false
   handle().emit({ type: 'status', running: false })
-  assert.equal((await failing).error, 'Eva 这一轮出错：模型暂时不可用')
+  assert.equal((await failing).error, 'Vora 这一轮出错：模型暂时不可用')
   const silentTurn = outcome(voice.delegate({ id: 'd9', objective: '整理桌面文件' }))
   await until(() => handle().sent.at(-1).clientId === 'voice:d9', 'the turn without a reply')
   handle().finish('completed')
-  assert.equal((await silentTurn).error, 'Eva 这一轮没有给出文字回复，请在聊天里查看')
+  assert.equal((await silentTurn).error, 'Vora 这一轮没有给出文字回复，请在聊天里查看')
   const stopped = outcome(voice.delegate({ id: 'd10', objective: '查一下航班' }))
   await until(() => handle().sent.at(-1).clientId === 'voice:d10', 'the turn stopped from the chat')
   await conductor.interrupt(eva.id)
@@ -177,7 +177,7 @@ try {
   await conductor.resumeQueue(eva.id)
 
   // A delegation handed over before is not run again.
-  assert.equal((await outcome(voice.delegate({ id: 'd1', objective: '看看今天的待办' }))).error, '这件事已经交给 Eva 处理过了，结果在聊天里')
+  assert.equal((await outcome(voice.delegate({ id: 'd1', objective: '看看今天的待办' }))).error, '这件事已经交给 Vora 处理过了，结果在聊天里')
   assert.equal(handle().sent.filter(input => input.clientId === 'voice:d1').length, 1)
   await assert.rejects(voice.delegate({ id: 'd11', objective: '   ' }), /格式错误/)
 
@@ -196,5 +196,5 @@ try {
   assert.equal((await pending).error, '伙伴运行时已停止')
   await conductor.close()
   registry.close()
-  console.log('voice port passed: identity and recent chat from Eva, call stretches recorded once and leading her next input (steered ones too, within a budget), a task as her input, the reply of its own turn as the result, a second task queued and answered on its own, a task queued behind a typed turn, the call kept in a handoff, cancel stops or withdraws without holding the queue (also on the way in), a call ending leaves Eva working, failed / stopped / reply-less turns, no second run of a delegation, and the 2000-character conclusion')
+  console.log('voice port passed: identity and recent chat from Vora, call stretches recorded once and leading her next input (steered ones too, within a budget), a task as her input, the reply of its own turn as the result, a second task queued and answered on its own, a task queued behind a typed turn, the call kept in a handoff, cancel stops or withdraws without holding the queue (also on the way in), a call ending leaves Vora working, failed / stopped / reply-less turns, no second run of a delegation, and the 2000-character conclusion')
 } finally { isolation.remove() }

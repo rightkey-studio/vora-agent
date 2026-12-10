@@ -1,6 +1,6 @@
 // "DSHP"; identifies the partner database so a foreign SQLite file is never adopted.
 export const APPLICATION_ID = 0x44534850
-export const SCHEMA_VERSION = 1
+export const SCHEMA_VERSION = 3
 
 export const PARTNER_KINDS = Object.freeze(['default', 'custom'])
 export const PARTNER_STATUSES = Object.freeze(['active', 'paused', 'error', 'archived', 'deleting'])
@@ -13,6 +13,52 @@ const list = values => values.map(value => `'${value}'`).join(', ')
 const JSON_OBJECT = column => `CHECK (json_valid(${column}) AND json_type(${column}) = 'object')`
 const OPTIONAL_JSON_OBJECT = column => `CHECK (${column} IS NULL OR (json_valid(${column}) AND json_type(${column}) = 'object'))`
 const JSON_ARRAY = column => `CHECK (json_valid(${column}) AND json_type(${column}) = 'array')`
+
+export const TASK_KINDS = Object.freeze(['project', 'dialogue'])
+
+// A task is a session no partner owns: the user's own work with an engine,
+// with no identity, memory or partner tools (partners-plan §4.3). A project
+// task works in a folder the host registered (its session's working_dir); a
+// dialogue task has none and works in an empty directory the plugin makes
+// for it, derived from its ID, so working_dir stays null.
+const TASKS = String.raw`
+CREATE TABLE tasks (
+  session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind IN (${list(TASK_KINDS)})),
+  created_at INTEGER NOT NULL
+);
+`
+
+// Version 2 had direct sessions: Codex in a project. Each becomes a project
+// task on the route it had. A partner's engine switch waiting for the next
+// input was its profile's primary route on another engine than the canonical
+// session runs; from version 3 a session holds its own waiting switch.
+const TASKS_FROM_DIRECT_SESSIONS = String.raw`
+${TASKS}
+INSERT INTO tasks (session_id, kind, created_at) SELECT session_id, 'project', created_at FROM direct_sessions;
+DROP TABLE direct_sessions;
+UPDATE sessions SET pending_switch_json = (
+  SELECT json_extract(v.capabilities_json, '$.models[0]')
+  FROM partner_session_links l
+  JOIN partner_profiles p ON p.id = l.partner_id
+  JOIN partner_profile_versions v ON v.partner_id = p.id AND v.version = p.current_version
+  WHERE l.session_id = sessions.id AND l.role = 'canonical'
+    AND json_type(v.capabilities_json, '$.models[0]') = 'object'
+    AND json_extract(v.capabilities_json, '$.models[0].engine') != json_extract(sessions.route_json, '$.engine')
+)
+WHERE engine_session_id IS NOT NULL AND route_json IS NOT NULL;
+`
+
+const DIRECT_SESSIONS = String.raw`
+CREATE TABLE direct_sessions (
+  session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+  created_at INTEGER NOT NULL
+);
+`
+
+// What an older database runs to reach each version, in order; a version is
+// reached inside one transaction, so a database is never left between two.
+export const MIGRATIONS = Object.freeze({ 2: DIRECT_SESSIONS, 3: TASKS_FROM_DIRECT_SESSIONS })
 
 // sessions.queue_json holds the inputs waiting for the engine, oldest first; the
 // queue belongs to the product session, not to an engine, so it survives Host
@@ -120,4 +166,4 @@ END;
 
 CREATE TRIGGER partner_canonical_unlinked AFTER DELETE ON partner_session_links WHEN OLD.role = 'canonical'
 BEGIN UPDATE partner_profiles SET canonical_session_id = NULL WHERE id = OLD.partner_id AND canonical_session_id = OLD.session_id; END;
-`
+${TASKS}`

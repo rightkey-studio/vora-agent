@@ -185,7 +185,7 @@ function AvatarPicker({ profile }) {
         // Choosing the current face again asks to clear it (an empty value); the avatar stays.
         onValueChange: value => { if (value && !busy) run(() => saveProfile({ avatar: value === 'none' ? '' : `gallery:${value}` })) },
       },
-      h(GalleryItem, { value: 'none', label: profile.kind === 'default' ? 'Eva 的头像' : '默认头像' },
+      h(GalleryItem, { value: 'none', label: profile.kind === 'default' ? 'Vora 的头像' : '默认头像' },
         h(PartnerAvatar, { partner: { ...profile, avatar: '' } })),
       GALLERY.map(face => h(GalleryItem, { key: face.id, value: face.id, label: face.name },
         h(PartnerAvatar, { partner: { avatar: `gallery:${face.id}` } }))),
@@ -343,7 +343,7 @@ function AuxiliaryModelRow() {
 
 function WorkModePage() {
   const { call, partnerId, refreshProfile, activity } = useSettings()
-  const [model, setModel, reload] = useLoad('partners/model', { partnerId })
+  const [model, setModel, reload] = useLoad('partners/model', { chatId: partnerId })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [asking, setAsking] = useState(null)
@@ -398,7 +398,7 @@ function ToggleList({ items, label, note, onToggle, busy, action }) {
 
 function SkillSections() {
   const { call, partnerId, refreshProfile } = useSettings()
-  const [skills, setSkills, reload] = useLoad('partners/skills', { partnerId })
+  const [skills, setSkills, reload] = useLoad('partners/skills', { chatId: partnerId })
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [asking, setAsking] = useState(null)
@@ -481,7 +481,7 @@ function CapabilitiesPage() {
 
 function ProjectsPage() {
   const { call, partnerId } = useSettings()
-  const [projects, setProjects, reload] = useLoad('partners/projects', { partnerId })
+  const [projects, setProjects, reload] = useLoad('partners/projects', { chatId: partnerId })
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   if (projects.phase === 'loading') return h('p', { className: 'pc-settings-empty' }, '正在读取项目…')
@@ -573,7 +573,7 @@ function ManageArea({ profile }) {
     h(Confirm, {
       open: asking, onOpenChange: open => { if (!open && busy !== 'delete') setAsking(false) }, danger: true, busy: busy === 'delete',
       title: '永久删除伙伴',
-      description: `删除 ${profile.name} 后，这位伙伴的资料、性格、记忆、工作区和在 HiEva 里的聊天记录将被删除，无法撤销。DSH 原生会话仍保留在官方会话列表。`,
+      description: `删除 ${profile.name} 后，这位伙伴的资料、性格、记忆、工作区和在 Vora 里的聊天记录将被删除，无法撤销。DSH 原生会话仍保留在官方会话列表。`,
       action: '永久删除',
       onConfirm: async () => {
         if ((await run('delete', () => call('partners/delete', { partnerId }))) !== null) onDeleted(partnerId)
@@ -582,148 +582,7 @@ function ManageArea({ profile }) {
     }))
 }
 
-// Every partner shares the engines: they follow the partner's own groups under a caption that says so.
-const SHARED_GROUPS = Object.freeze([{ id: 'engines', label: '引擎' }])
-
-const PLAN_NAMES = Object.freeze({ free: 'ChatGPT Free', plus: 'ChatGPT Plus', pro: 'ChatGPT Pro', team: 'ChatGPT Team', business: 'ChatGPT Business', enterprise: 'ChatGPT Enterprise', edu: 'ChatGPT Edu' })
-const accountText = account => [account.email, account.type === 'apiKey' ? 'API Key' : PLAN_NAMES[account.plan] ?? account.plan].filter(Boolean).join('，')
-const CHATGPT_DOWNLOAD = 'https://chatgpt.com/download'
-
-// Where the partners' Codex comes from, link by link: the sign-in on this
-// computer, the program, the partners using it. The link that breaks is the
-// one marked; the others say what they are.
-function codexChain({ state, program, account, partners }) {
-  const programDetail = program ? [program.app ? `${program.app} 自带` : '命令行工具', program.path] : ['在 PATH、ChatGPT App 和 Codex App 里都没找到']
-  const using = partners.length ? partners.join('、') : '还没有伙伴在用'
-  if (state === 'missing') return [
-    { state: 'missing', name: '这台电脑上的 Codex 登录', detail: ['装好 Codex 后读取'] },
-    { state: 'missing', name: 'Codex 程序', tag: '没找到', detail: programDetail },
-    { state: 'off', name: '伙伴', detail: ['只能用 DSH 的模型'] },
-  ]
-  if (state === 'disconnected') return [
-    { state: 'off', name: '这台电脑上的 Codex 登录', detail: ['断开期间不读取，登录本身不受影响'] },
-    { state: program ? 'ok' : 'missing', name: 'Codex 程序', tag: program ? '已找到' : '没找到', detail: programDetail },
-    { state: 'off', name: '伙伴', tag: '已断开', detail: ['模型面板里不列出 Codex 的模型'] },
-  ]
-  if (state === 'unavailable') return [
-    { state: 'off', name: '这台电脑上的 Codex 登录', detail: ['Codex 没有响应，读不到'] },
-    { state: 'broken', name: 'Codex 程序', tag: '没有响应', detail: programDetail },
-    { state: 'off', name: '伙伴', tag: '暂停', detail: [partners.length ? `${partners.join('、')} 暂时发不出消息` : '暂时用不了 Codex 的模型'] },
-  ]
-  if (state === 'signed-out') return [
-    { state: 'broken', name: '这台电脑上的 Codex 登录', tag: '未登录', detail: ['没有登录，或登录已过期'] },
-    { state: 'ok', name: 'Codex 程序', tag: '已找到', detail: programDetail },
-    { state: 'off', name: '伙伴', tag: '暂停', detail: [partners.length ? `${partners.join('、')} 的下一条消息发不出去，先换个模型或重新登录` : '登录后才能用 Codex 的模型'] },
-  ]
-  return [
-    { state: 'ok', name: '这台电脑上的 Codex 登录', tag: '已登录', detail: [account ? accountText(account) : '不需要 OpenAI 登录'] },
-    { state: 'ok', name: 'Codex 程序', tag: '已找到', detail: programDetail },
-    { state: 'ok', name: '伙伴', tag: partners.length ? '在用' : '', detail: [using] },
-  ]
-}
-
-const CODEX_STATUS = Object.freeze({ connected: ['已连接', 'ok'], 'signed-out': ['要重新登录', 'warn'], disconnected: ['已断开', 'off'], missing: ['未安装', 'off'], unavailable: ['没有响应', 'warn'] })
-
-function EngineCard({ name, status, children, foot }) {
-  const [text, tone] = status
-  return h('section', { className: 'pc-engine', 'aria-label': name },
-    h('div', { className: 'pc-engine-head' }, h('h3', { className: 'pc-engine-name' }, name), h('span', { className: 'pc-engine-status', 'data-tone': tone }, text)),
-    h('div', { className: 'pc-engine-body' }, children),
-    foot ? h('div', { className: 'pc-engine-foot' }, foot) : null)
-}
-
-function CodexChain({ links }) {
-  return h('ol', { className: 'pc-engine-chain', 'aria-label': 'Codex 的来源' }, links.map(link => h('li', { key: link.name, className: 'pc-engine-link', 'data-state': link.state },
-    h('span', { className: 'pc-engine-knot', 'aria-hidden': 'true' }),
-    h('span', { className: 'pc-engine-link-name' }, link.name),
-    link.tag ? h('span', { className: 'pc-engine-link-tag' }, link.tag) : null,
-    h('span', { className: 'pc-engine-link-detail' }, link.detail.map((line, index) => h('span', { key: index, 'data-path': index === 1 ? '' : undefined }, line))))))
-}
-
-// The engines the partners run on, shared by every partner (Cindy's model
-// providers, reduced to what this plugin owns): DSH's sources stay in DSH's
-// own settings; Codex is the user's own program and sign-in, which the page
-// explains link by link and can disconnect and restore without touching it.
-function EnginesPage() {
-  const { call } = useSettings()
-  const [state, setState, reload] = useLoad('partners/engines', {})
-  const [busy, setBusy] = useState('')
-  const [error, setError] = useState('')
-  const [asking, setAsking] = useState(false)
-  const [copied, setCopied] = useState(false)
-  if (state.phase === 'loading') return h('p', { className: 'pc-settings-empty' }, '正在读取引擎…')
-  if (state.phase === 'error') return h(InlineError, { text: `读取引擎失败：${state.error}`, onRetry: reload })
-  const { dsh, codex } = state.value
-  async function run(kind, endpoint, payload = {}) {
-    setBusy(kind)
-    setError('')
-    try {
-      const value = await call(endpoint, payload)
-      if (value?.codex) setState(value)
-    } catch (failure) {
-      setError(failureText(failure))
-    } finally {
-      setBusy('')
-    }
-  }
-  async function copyLogin() {
-    try {
-      await navigator.clipboard.writeText(codex.program.loginCommand)
-      setCopied(true)
-      window.setTimeout(() => setCopied(false), 1500)
-    } catch {
-      setError(`复制失败，请手动在终端运行：${codex.program.loginCommand}`)
-    }
-  }
-  const disconnect = h(Button, { key: 'disconnect', variant: 'quiet', busy: busy === 'disconnect', onClick: () => setAsking(true) }, '断开')
-  const recheck = h(Button, { key: 'recheck', variant: 'quiet', busy: busy === 'reload', onClick: reload }, codex.state === 'missing' ? '重新查找' : '重新检查')
-  const codexText = {
-    connected: 'Assistant 沿用这台电脑上的 Codex 登录，不另存凭证，用量算在这个账号上。',
-    'signed-out': codex.program?.app ? `在 ${codex.program.app} 里重新登录后回到这里，Assistant 会自动接上，不会另开一份登录。` : '在终端运行登录命令，登录后回到这里，Assistant 会自动接上。',
-    disconnected: '断开只停止伙伴使用这个账号，Codex 自己的登录和对话历史都还在；重启后仍保持断开。',
-    missing: '装好 ChatGPT 桌面版或 Codex 命令行工具后不用重启，回到这里重新查找。',
-    unavailable: codex.message,
-  }[codex.state]
-  const codexActions = {
-    connected: [disconnect],
-    'signed-out': [
-      codex.program?.app ? h(Button, { key: 'open', variant: 'primary', busy: busy === 'open', onClick: () => run('open', 'partners/engines/codex/open-app') }, `打开 ${codex.program.app}`) : null,
-      h(Button, { key: 'copy', variant: 'secondary', 'data-done': copied ? 'true' : undefined, onClick: copyLogin }, copied ? '已复制' : '复制登录命令'),
-      recheck, disconnect,
-    ],
-    disconnected: [h(Button, { key: 'restore', variant: 'primary', busy: busy === 'restore', onClick: () => run('restore', 'partners/engines/codex/restore') }, '恢复使用')],
-    missing: [h('a', { key: 'download', className: 'pc-button', 'data-variant': 'secondary', href: CHATGPT_DOWNLOAD, target: '_blank', rel: 'noreferrer' }, '下载 ChatGPT 桌面版'), recheck],
-    unavailable: [recheck, disconnect],
-  }[codex.state]
-  return h('div', { className: 'pc-settings-page' },
-    h('p', { className: 'pc-settings-text' }, '伙伴回答时由哪个引擎执行。这里的连接所有伙伴共用。'),
-    error ? h(InlineError, { text: error }) : null,
-    h(EngineCard, {
-      name: 'DSH', status: dsh.state === 'connected' ? ['已连接', 'ok'] : ['不可用', 'warn'],
-      foot: dsh.state === 'connected' ? h('span', { className: 'pc-engine-meta' }, `${dsh.sources} 个来源，${dsh.models} 个模型`) : null,
-    }, h('p', { className: 'pc-settings-text' }, dsh.state === 'connected' ? '模型来源和 API Key 在 DSH 的设置里管理，那里加的来源会出现在模型面板里。' : dsh.message)),
-    h(EngineCard, { name: 'Codex', status: CODEX_STATUS[codex.state] },
-      h(CodexChain, { links: codexChain(codex) }),
-      codexText ? h('p', { className: 'pc-settings-text' }, codexText) : null,
-      // Whether partner threads take the user's own Codex setup (KB-251); off keeps a partner to its own memory.
-      codex.state === 'missing' ? null : h('div', { className: 'pc-setting-rows' },
-        h(Row, {
-          label: '沿用我的 Codex 配置',
-          note: codex.ownConfig
-            ? '伙伴会带上你在 Codex 里装的插件、MCP、hooks 和 Codex 记忆'
-            : '伙伴只用自己的记忆和工具，不带你的插件、MCP、hooks 和 Codex 记忆；全局 AGENTS.md 仍会读到',
-        }, h(Toggle, { checked: codex.ownConfig, busy: busy === 'own-config', 'aria-label': '沿用我的 Codex 配置', onCheckedChange: on => run('own-config', 'partners/engines/codex/own-config', { enabled: on }) }))),
-      h('div', { className: 'pc-engine-actions' }, codexActions)),
-    h(Confirm, {
-      open: asking, onOpenChange: open => { if (!open && busy !== 'disconnect') setAsking(false) }, busy: busy === 'disconnect',
-      title: '断开 Codex？',
-      description: `伙伴不再使用${codex.account?.email ? ` ${codex.account.email} ` : '这台电脑上的 '}这个 Codex 账号，Codex 自己的登录和对话历史不受影响。${codex.partners.length ? `${codex.partners.join('、')} 正在用 Codex，断开后要先换个模型才能继续发消息。` : ''}`,
-      action: '断开', danger: true,
-      onConfirm: async () => { await run('disconnect', 'partners/engines/codex/disconnect'); setAsking(false) },
-    }))
-}
-
-const PAGES = { profile: ProfilePage, soul: SoulPage, memory: MemoryPage, projects: ProjectsPage, 'work-mode': WorkModePage, skills: CapabilitiesPage, history: HistoryPage, advanced: AdvancedPage, engines: EnginesPage }
+const PAGES = { profile: ProfilePage, soul: SoulPage, memory: MemoryPage, projects: ProjectsPage, 'work-mode': WorkModePage, skills: CapabilitiesPage, history: HistoryPage, advanced: AdvancedPage }
 
 // One line under a group's name, only where the profile already knows it (U-008).
 function groupNote(id, profile) {
@@ -739,9 +598,6 @@ function Home({ profile, onOpen }) {
       h('span', { className: 'pc-settings-name' }, profile.name),
       profile.description ? h('span', { className: 'pc-settings-description' }, profile.description) : null),
     h('nav', { className: 'pc-group-list', 'aria-label': '设置分组' }, GROUPS.map(group => h(GroupRow, { key: group.id, group, note: groupNote(group.id, profile), onOpen }))),
-    h('nav', { className: 'pc-group-list', 'aria-labelledby': 'pc-shared-groups' },
-      h('span', { id: 'pc-shared-groups', className: 'pc-group-caption' }, '所有伙伴共用'),
-      SHARED_GROUPS.map(group => h(GroupRow, { key: group.id, group, note: '', onOpen }))),
     h(ManageArea, { profile }))
 }
 
@@ -754,8 +610,7 @@ function GroupRow({ group, note, onOpen }) {
 
 // The partner settings drawer. Edits go out one after another, each naming
 // the newest profile version, so two quick edits never refuse each other.
-// `initialPage` is the page it opens on (the model panel sends a source that
-// offers nothing to the engines page).
+// `initialPage` is the page it opens on.
 export function SettingsDrawer({ open, onOpenChange, partnerId, call, onProfile, onDeleted, activity, initialPage = 'home' }) {
   const container = useContext(PortalContainer)
   const [page, setPage] = useState('home')
@@ -808,7 +663,7 @@ export function SettingsDrawer({ open, onOpenChange, partnerId, call, onProfile,
     // Model and skill changes add a profile version; the next edit must name it.
     refreshProfile: load,
   }
-  const group = [...GROUPS, ...SHARED_GROUPS].find(row => row.id === page)
+  const group = GROUPS.find(row => row.id === page)
   const Page = PAGES[page]
   return h(Dialog.Root, { open, onOpenChange },
     h(Dialog.Portal, { container },

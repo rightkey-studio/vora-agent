@@ -1,7 +1,7 @@
 import { ContextPanel } from './context-panel.js'
 // @dsh-plugins/dsh-hub —— 浏览器半边。
 //
-// 设置面板一级导航「HiEva」（Super DSH 插件的设置页）：插件状态、启停开关与可展开配置统一在一张卡片中。
+// 设置面板一级导航「Vora」（Super DSH 插件的设置页）：插件状态、启停开关与可展开配置统一在一张卡片中。
 // 数据走宿主回环路由 /dsh-plugins/hub；密钥只显示「已保存/未设置」，永不下发。
 import { Select as SelectPrimitive, Tooltip as TooltipPrimitive } from 'radix-ui'
 import * as react from 'react'
@@ -40,7 +40,7 @@ import { UPDATES_CSS, UpdateNotice, UpdatesSection, WhatsNew } from './updates-c
     }
     var NS = 'dsh-plugins'
     var zh = {
-      nav: 'HiEva',
+      nav: 'Vora',
       updates: '更新',
       empty: '未发现已安装的 Super DSH 插件。',
       errorPrefix: '加载失败：',
@@ -86,7 +86,7 @@ import { UPDATES_CSS, UpdateNotice, UpdatesSection, WhatsNew } from './updates-c
       unknownField: '未知字段',
     }
     var en = {
-      nav: 'HiEva',
+      nav: 'Vora',
       updates: 'Updates',
       empty: 'No Super DSH packages found.',
       errorPrefix: 'Failed to load: ',

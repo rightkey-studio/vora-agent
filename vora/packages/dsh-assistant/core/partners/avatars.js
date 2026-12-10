@@ -52,7 +52,7 @@ export class PartnerAvatars {
   }
 
   // The current avatar as a real picture in avatars/, so a model can look at
-  // it with its own image tool: an upload is already there; Eva's portrait and
+  // it with its own image tool: an upload is already there; Vora's portrait and
   // a gallery face are written beside it when asked for (prune clears them
   // with any other non-current file). Null for the placeholder.
   picture(partner) {
@@ -63,7 +63,7 @@ export class PartnerAvatars {
       return { tone, name: '上传的图片', mediaType, path: join(this.directory, partner.avatar.slice('upload:'.length)) }
     }
     const face = tone === 'gallery' ? galleryFace(partner.avatar.slice('gallery:'.length)) : null
-    const { name, mediaType, data } = face ?? { name: 'Eva 的头像', ...EVA_PORTRAIT }
+    const { name, mediaType, data } = face ?? { name: 'Vora 的头像', ...EVA_PORTRAIT }
     const bytes = Buffer.from(data, 'base64')
     const path = this.pathFor(`${face?.id ?? 'eva'}.${AVATAR_MEDIA_TYPES[mediaType]}`)
     if (!sameFile(path, bytes)) writeAtomic(path, bytes)

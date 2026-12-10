@@ -119,7 +119,7 @@ export function apply(ctx) {
   }
   function CharacterFallback({ onStatus }) {
     useEffect(() => { onStatus('unavailable') }, [onStatus])
-    return h('span', { className: 'dsh-call-character-fallback', onPointerDown: event => { if (event.button === 0) { event.currentTarget.setPointerCapture(event.pointerId); event.preventDefault() } } }, 'EVA')
+    return h('span', { className: 'dsh-call-character-fallback', onPointerDown: event => { if (event.button === 0) { event.currentTarget.setPointerCapture(event.pointerId); event.preventDefault() } } }, 'Vora')
   }
   ctx.slots.inject('shell.overlay', function* () { yield ctx.slots.register({ name: 'shell.overlay', id: 'dsh-call', order: 1000, label: 'DSH Call', children: { 'dsh-call.character': { kind: 'single', scope: 'root' }, 'dsh-call.actions': { kind: 'list', scope: 'root' } } }, Overlay) })
   ctx.slots.inject('dsh-call.character', function* () { yield ctx.slots.register({ name: 'dsh-call.character', id: 'dsh-call-fallback', priority: 100 }, CharacterFallback) })

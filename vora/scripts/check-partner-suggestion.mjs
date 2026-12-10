@@ -99,7 +99,7 @@ try {
   await turnOf()
   const revision = conductor.completedRevision(partner.id)
   assert.equal(revision, registry.messages(partner.canonicalSessionId).at(-1).seq, 'the revision is the newest row')
-  const [first, second] = await Promise.all([rpc('partners/suggestion', { partnerId: partner.id }), suggestions.suggest(partner.id)])
+  const [first, second] = await Promise.all([rpc('partners/suggestion', { chatId: partner.id }), suggestions.suggest(partner.id)])
   assert.deepEqual(first, { revision, text: '把这个改动的测试也补上' })
   assert.deepEqual(second, first)
   assert.deepEqual(await suggestions.suggest(partner.id), first, 'an answered turn is not asked again')
@@ -110,7 +110,7 @@ try {
   assert.ok(request.signal instanceof AbortSignal, 'the request carries its deadline')
   assert.match(request.prompt, /User: 第 1 个问题\nAssistant: 第 1 个回答，要我接着做吗？/)
   assert.match(request.prompt, new RegExp(`Current working directory: ${registry.home(partner.id).workspace.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`))
-  await assert.rejects(rpc('partners/suggestion', { partnerId: partner.id, revision: 1 }), error => error.code === 'bad-request', 'the endpoint takes the partner only')
+  await assert.rejects(rpc('partners/suggestion', { chatId: partner.id, revision: 1 }), error => error.code === 'bad-request', 'the endpoint takes the partner only')
 
   // The auxiliary model: the engine default until the partner chooses one the
   // engine lists; the choice is stored without an effort and answers from then on.
@@ -247,7 +247,7 @@ try {
       async call(_channel, endpoint, payload, signal) {
         calls.push(endpoint)
         if (!endpoint.startsWith('partners/')) {
-          const values = { 'pins/list': { workspaceIds: [] }, 'navigation/get': { collapsed: { partners: false, apps: false } } }
+          const values = { 'navigation/get': { collapsed: { partners: false, apps: false } } }
           return { ok: true, value: values[endpoint] ?? {} }
         }
         try { return { ok: true, value: await rpc(endpoint, structuredClone(payload), signal) } } catch (error) { return { ok: false, error: { code: error.code ?? 'error', message: error.message, details: {} } } }

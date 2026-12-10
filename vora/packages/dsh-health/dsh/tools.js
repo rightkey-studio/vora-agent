@@ -56,7 +56,7 @@ function tool(name, description, properties, required, run) {
   }
 }
 
-// The health tools for Eva's main task, on whichever engine runs it
+// The health tools for Vora's main task, on whichever engine runs it
 // (assistantMain.provideCapabilities): the Assistant runs them only inside
 // that session's running turn and tells them the turn's inputs.
 export function createAssistantTools(domain) {

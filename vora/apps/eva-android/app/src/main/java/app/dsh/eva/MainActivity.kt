@@ -62,7 +62,7 @@ class MainActivity : ComponentActivity() {
                 )
                 if (microphoneDenied) AlertDialog(
                     onDismissRequest = { microphoneDenied = false },
-                    title = { Text("允许 Eva 听到你的声音") },
+                    title = { Text("允许 Vora 听到你的声音") },
                     text = { Text("语音对话需要麦克风权限。你可以授权后开始，也可以稍后再说。") },
                     confirmButton = { TextButton(onClick = {
                         microphoneDenied = false

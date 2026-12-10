@@ -1,10 +1,12 @@
 import * as React from 'react'
 import { MarkdownText } from '@deepseek-ai/dsh-client-ui-primitives'
+import { DropdownMenu } from 'radix-ui'
 import { PartnerAvatar } from './avatars.js'
-import { Button, IconButton, PortalContainer, TooltipProvider } from './controls.js'
+import { Button, Confirm, Hint, IconButton, PortalContainer, TooltipProvider } from './controls.js'
+import { ActionMenu } from './app-nav.js'
 import {
   AlertIcon, ApprovedIcon, ChevronIcon, CloseIcon, DeleteIcon, EditIcon, ExpandIcon, FileIcon, MicIcon, QuestionIcon, QuoteIcon,
-  RebuiltIcon, RejectedIcon, SendIcon, SettingsIcon, ShrinkIcon, ThinkingIcon, ToolIcon, VoiceCallIcon,
+  MoreIcon, RebuiltIcon, RejectedIcon, SendIcon, SettingsIcon, ShrinkIcon, ThinkingIcon, ToolIcon, VoiceCallIcon,
 } from './icons.js'
 import { AddPicker, ModelControls, SuggestingInput, commandOf, engineName } from './composer-tools.js'
 import { SettingsDrawer } from './settings.js'
@@ -45,18 +47,18 @@ function WorkingLamp({ label }) {
     Array.from({ length: 9 }, (_, index) => h('i', { key: index, style: { animationDelay: `${((index % 3) + Math.abs(Math.floor(index / 3) - 1)) * 90}ms` } })))
 }
 
-function useChat(store, partnerId) {
-  return useSyncExternalStore(store.subscribe, () => store.get(partnerId), () => store.get(partnerId))
+function useChat(store, chatId) {
+  return useSyncExternalStore(store.subscribe, () => store.get(chatId), () => store.get(chatId))
 }
 
-function StoredImage({ store, partnerId, image }) {
+function StoredImage({ store, chatId, image }) {
   const [url, setUrl] = useState(null)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
     let live = true
-    store.image(partnerId, image).then(value => { if (live) setUrl(value) }, () => { if (live) setFailed(true) })
+    store.image(chatId, image).then(value => { if (live) setUrl(value) }, () => { if (live) setFailed(true) })
     return () => { live = false }
-  }, [partnerId, image.id])
+  }, [chatId, image.id])
   const name = image.name || '图片'
   if (failed) return h('span', { className: 'pc-thumb', 'data-state': 'missing', role: 'img', 'aria-label': `${name}（已不存在）` })
   return url ? h('img', { className: 'pc-thumb', src: url, alt: name, draggable: false }) : h('span', { className: 'pc-thumb', 'data-state': 'loading', role: 'img', 'aria-label': name })
@@ -72,9 +74,9 @@ function Files({ files, onRemove = null, busy = false }) {
     onRemove ? h(IconButton, { label: `移除${file.name || '文件'}`, className: 'pc-file-remove', 'aria-disabled': busy ? 'true' : undefined, onClick: () => { if (!busy) onRemove(file) } }, h(CloseIcon)) : null)))
 }
 
-function Images({ store, partnerId, images, produced = false }) {
+function Images({ store, chatId, images, produced = false }) {
   if (!images?.length) return null
-  return h('div', { className: 'pc-thumbs', 'data-produced': produced ? 'true' : undefined }, images.map(image => h(StoredImage, { key: image.id, store, partnerId, image })))
+  return h('div', { className: 'pc-thumbs', 'data-produced': produced ? 'true' : undefined }, images.map(image => h(StoredImage, { key: image.id, store, chatId, image })))
 }
 
 // The quoted message in one line: its images by count, then its words.
@@ -93,29 +95,29 @@ function MessageActions({ onQuote }) {
     h(IconButton, { label: '引用回复', onClick: onQuote }, h(QuoteIcon)))
 }
 
-function UserMessage({ item, store, partnerId, partnerName, onQuote, onJump }) {
+function UserMessage({ item, store, chatId, partnerName, onQuote, onJump }) {
   const { content } = item.message
   return h('div', { className: 'pc-row', 'data-role': 'user', 'data-seq': item.message.seq, id: `pc-message-${item.message.id}` },
     h('div', { className: 'pc-user' },
       content.quote ? h(QuoteBlock, { quote: content.quote, partnerName, onJump: () => onJump(content.quote.messageId) }) : null,
-      h(Images, { store, partnerId, images: content.images }),
+      h(Images, { store, chatId, images: content.images }),
       h(Files, { files: content.files }),
       content.text ? h('div', { className: 'pc-user-text' }, content.text) : null),
     h(MessageActions, { onQuote: () => onQuote(item.message) }))
 }
 
-// The partner's column of the timeline, in Cindy's shape for a partner chat:
+// The replying side of the timeline, in Cindy's shape for a partner chat:
 // its face beside what it says, and its work, decisions and cards in the same
-// column without the face again. `partner` is given where the partner speaks.
-function PartnerSide({ partner = null, className = '', children, ...row }) {
+// column without the face again. `avatar` is given where it speaks.
+function PartnerSide({ avatar = null, className = '', children, ...row }) {
   return h('div', { ...row, className: `pc-side ${className}`.trim() },
-    partner ? h(PartnerAvatar, { partner }) : h('span', { className: 'pc-side-gap', 'aria-hidden': true }),
+    avatar ?? h('span', { className: 'pc-side-gap', 'aria-hidden': true }),
     h('div', { className: 'pc-side-body' }, children))
 }
 
-function AssistantMessage({ item, partner, onQuote }) {
+function AssistantMessage({ item, avatar, onQuote }) {
   const { content } = item.message
-  return h(PartnerSide, { partner: content.text ? partner : null, className: 'pc-row', 'data-role': 'assistant', 'data-seq': item.message.seq, id: `pc-message-${item.message.id}` },
+  return h(PartnerSide, { avatar: content.text ? avatar : null, className: 'pc-row', 'data-role': 'assistant', 'data-seq': item.message.seq, id: `pc-message-${item.message.id}` },
     content.text ? h('div', { className: 'pc-assistant' }, h(MarkdownText, { text: content.text, labels: MARKDOWN_LABELS })) : null,
     content.interrupted ? h('div', { className: 'pc-meta' }, '已停止') : null,
     content.text ? h(MessageActions, { onQuote: () => onQuote(item.message) }) : null)
@@ -135,7 +137,7 @@ function ToolStep({ step, live }) {
 }
 
 // What the work produced (a generated image) stays in sight while its steps are folded.
-function WorkItem({ item, live, streamingReasoning, partnerName, store, partnerId }) {
+function WorkItem({ item, live, streamingReasoning, partnerName, store, chatId }) {
   const [open, setOpen] = useState(false)
   const runningTool = live ? item.steps.findLast(step => step.kind === 'tool' && !step.result) : null
   const label = runningTool ? `正在使用 ${toolName(runningTool)}` : streamingReasoning ? '正在思考' : workSummary(item.steps)
@@ -152,7 +154,7 @@ function WorkItem({ item, live, streamingReasoning, partnerName, store, partnerI
           h('div', { className: 'pc-step-head', 'data-static': 'true' }, h(ThinkingIcon), h('span', { className: 'pc-step-name' }, step.kind === 'plan' ? '计划' : '思考')),
           h('p', { className: 'pc-thought' }, step.message.content.text ?? ''))),
       streamingReasoning ? h('li', { className: 'pc-step', 'data-kind': 'thinking' }, h('p', { className: 'pc-thought' }, streamingReasoning)) : null) : null,
-    h(Images, { store, partnerId, images: item.steps.flatMap(step => step.result?.content.images ?? []), produced: true }),
+    h(Images, { store, chatId, images: item.steps.flatMap(step => step.result?.content.images ?? []), produced: true }),
     item.decisions.map(decision => h(DecisionLine, { key: decision.key, item: decision, partnerName, nested: true })))
 }
 
@@ -196,7 +198,7 @@ function HostNote({ item, partnerName }) {
     h('span', null, text))
 }
 
-// A stretch of a voice call: what Eva said and heard there, folded under one line.
+// A stretch of a voice call: what Vora said and heard there, folded under one line.
 function VoiceCallNote({ item, partnerName }) {
   const [open, setOpen] = useState(false)
   const { lines } = item.message.content
@@ -279,22 +281,22 @@ function QuestionCard({ interaction, onAnswer }) {
 
 // One edit at a time: while a draft edits (or is about to edit) an input,
 // the other inputs cannot be edited; the edited one cannot be deleted while its edit is on its way.
-function QueuePanel({ chat, store, partnerId, edit }) {
+function QueuePanel({ chat, store, chatId, edit }) {
   const { inputs, paused } = chat.queue
   if (inputs.length === 0) return null
   const editingId = edit && ['holding', 'editing', 'saving'].includes(edit.phase) ? edit.inputId : null
   return h('section', { className: 'pc-queue', 'aria-label': '等待发送' },
     h('div', { className: 'pc-queue-head' },
       h('span', { className: 'pc-queue-title' }, paused ? `已暂停，${inputs.length} 条等待发送` : `${inputs.length} 条等待发送`),
-      paused ? h(Button, { variant: 'quiet', onClick: () => store.resumeQueue(partnerId) }, '继续发送') : null),
+      paused ? h(Button, { variant: 'quiet', onClick: () => store.resumeQueue(chatId) }, '继续发送') : null),
     h('ol', { className: 'pc-queue-list' }, inputs.map(input => {
       const locked = edit !== null
       const fixed = input.id === editingId && edit.phase !== 'editing'
       return h('li', { key: input.id, className: 'pc-queue-item', 'data-editing': input.id === editingId ? 'true' : undefined },
-        h(Images, { store, partnerId, images: input.content.images }),
+        h(Images, { store, chatId, images: input.content.images }),
         h('span', { className: 'pc-queue-text' }, input.content.text || [input.content.images?.length ? `${input.content.images.length} 张图片` : '', input.content.files?.length ? `${input.content.files.length} 个文件` : ''].filter(Boolean).join('，')),
-        h(IconButton, { label: '编辑这条消息', 'aria-disabled': locked ? 'true' : undefined, onClick: () => { if (!locked) store.startEdit(partnerId, input) } }, h(EditIcon)),
-        h(IconButton, { label: '删除这条消息', 'aria-disabled': fixed ? 'true' : undefined, onClick: () => { if (!fixed) store.removeQueued(partnerId, input.id) } }, h(DeleteIcon)))
+        h(IconButton, { label: '编辑这条消息', 'aria-disabled': locked ? 'true' : undefined, onClick: () => { if (!locked) store.startEdit(chatId, input) } }, h(EditIcon)),
+        h(IconButton, { label: '删除这条消息', 'aria-disabled': fixed ? 'true' : undefined, onClick: () => { if (!fixed) store.removeQueued(chatId, input.id) } }, h(DeleteIcon)))
     })))
 }
 
@@ -315,15 +317,17 @@ const DETACHED_NOTE = { 'input-sent': '原消息已发出，修改可作为新�
 //
 // The text sits over a toolbar, always: the toolbar's menus take focus, so a
 // box that folded away with focus would close under them. The main button
-// follows the draft: a voice call while it is empty, send once there is
-// something to send, stop while a turn runs.
+// follows the draft: a voice call while it is empty (only with a partner to
+// call; a task shows send), send once there is something to send,
+// stop while a turn runs.
 //
 // After a turn that ended normally, an empty composer shows the thinking
 // suggestion where the placeholder is, in its colour, beside a Tab key: Tab
 // (or the key) puts it into the draft, Enter sends it as it is. It is drawn
 // over the field and never part of the draft, so typing hides it and an
 // emptied draft shows it again; the main button stays the voice call.
-function Composer({ chat, store, call, partnerId, draft, name, paused, engineOff, onResume, onNotice, onSend, onOpenEngines }) {
+// `head` is a row at the top of the card for what the message goes with before it is sent (the new conversation's project).
+function Composer({ chat, store, call, chatId, draft, name, head = null, voiceCall, paused, engineOff, onResume, onNotice, onSend, onOpenEngines }) {
   const input = useRef(null)
   const picker = useRef(null)
   const focusRequest = useRef(draft.focus)
@@ -333,7 +337,7 @@ function Composer({ chat, store, call, partnerId, draft, name, paused, engineOff
   const editing = phase === 'editing' || phase === 'saving'
   const detached = phase === 'detached' || phase === 'sending'
   const busy = phase === 'saving' || phase === 'sending'
-  const setDraft = update => store.updateDraft(partnerId, update)
+  const setDraft = update => store.updateDraft(chatId, update)
   const empty = !draft.text.trim() && draft.images.length === 0 && draft.files.length === 0
 
   // A registered switch is said for a moment; a later one starts the moment again.
@@ -347,7 +351,7 @@ function Composer({ chat, store, call, partnerId, draft, name, paused, engineOff
     const gone = setTimeout(() => setSwitchNotice(current => (current === switchNotice ? null : current)), NOTICE_FADE_MS)
     return () => clearTimeout(gone)
   }, [switchNotice])
-  useEffect(() => setSwitchNotice(null), [partnerId])
+  useEffect(() => setSwitchNotice(null), [chatId])
 
   // A large field takes its height from the stylesheet; otherwise it follows its text.
   useLayoutEffect(() => {
@@ -433,18 +437,18 @@ function Composer({ chat, store, call, partnerId, draft, name, paused, engineOff
 
   const blocked = empty || busy || phase === 'holding' || ((paused || engineOff) && !editing)
   const awaitsSuggestion = draft.text === '' && draft.images.length === 0 && draft.files.length === 0 && !draft.quote && !phase && !paused && !engineOff && !chat.running
-  const suggested = awaitsSuggestion ? store.suggestion(partnerId) : null
+  const suggested = awaitsSuggestion ? store.suggestion(chatId) : null
   const newestSeq = chat.messages.at(-1)?.seq ?? null
 
   // A short settle after the turn: the engine reports the end before it is idle again.
   useEffect(() => {
     if (!awaitsSuggestion || chat.phase !== 'ready') return
-    const timer = setTimeout(() => store.requestSuggestion(partnerId), SUGGESTION_SETTLE_MS)
+    const timer = setTimeout(() => store.requestSuggestion(chatId), SUGGESTION_SETTLE_MS)
     return () => clearTimeout(timer)
-  }, [awaitsSuggestion, chat.phase, newestSeq, partnerId])
+  }, [awaitsSuggestion, chat.phase, newestSeq, chatId])
 
   function takeSuggestion() {
-    store.takeSuggestion(partnerId)
+    store.takeSuggestion(chatId)
     input.current?.focus()
   }
 
@@ -453,14 +457,14 @@ function Composer({ chat, store, call, partnerId, draft, name, paused, engineOff
 
   function submit() {
     if (command) {
-      store.runCommand(partnerId, command.name)
+      store.runCommand(chatId, command.name)
       return
     }
-    if (suggested !== null) store.takeSuggestion(partnerId)
+    if (suggested !== null) store.takeSuggestion(chatId)
     else if (blocked) return
-    if (!editing) onSend()
+    const sending = store.submit(chatId)
+    if (!editing) onSend(sending)
     setLarge(false)
-    store.submit(partnerId)
   }
 
   // Esc cancels an edit, which leaves the queued input as it was. A detached
@@ -474,7 +478,7 @@ function Composer({ chat, store, call, partnerId, draft, name, paused, engineOff
       submit()
     } else if (event.key === 'Escape' && phase === 'editing') {
       event.preventDefault()
-      store.cancelEdit(partnerId)
+      store.cancelEdit(chatId)
     } else if (event.key === 'Escape' && draft.quote && !busy) {
       event.preventDefault()
       setDraft(current => ({ ...current, quote: null }))
@@ -484,23 +488,26 @@ function Composer({ chat, store, call, partnerId, draft, name, paused, engineOff
     }
   }
 
-  // Pressing on the box outside its controls writes in it, the way a field does.
+  // Pressing on the box outside its controls writes in it, the way a field does. A press in one of its portaled menus
+  // reaches here through the React tree but is not on the box: taking focus there would dismiss the menu before it selects.
   function onMouseDown(event) {
+    if (!event.currentTarget.contains(event.target)) return
     if (event.target.closest('button, input, textarea, [role="combobox"], [role="listbox"], .pc-thumbs, .pc-files, .pc-composer-chip')) return
     event.preventDefault()
     input.current?.focus()
   }
 
-  const main = editing || !empty ? 'send' : chat.running ? 'stop' : 'call'
+  const main = editing || !empty ? 'send' : chat.running ? 'stop' : voiceCall ? 'call' : 'send'
   const mainButton = {
     send: { label: editing ? '保存修改' : chat.running ? '排队发送' : '发送', 'aria-disabled': blocked ? 'true' : undefined, 'aria-busy': busy ? 'true' : undefined, onClick: submit },
-    stop: { label: '停止这一轮', onClick: () => store.interrupt(partnerId) },
+    stop: { label: '停止这一轮', onClick: () => store.interrupt(chatId) },
     call: { label: '语音通话', onClick: () => onNotice('语音通话还在接入中') },
   }[main]
 
   return h('div', {
     className: 'pc-composer', 'data-large': large ? 'true' : undefined, 'data-editing': editing || detached ? 'true' : undefined, onMouseDown,
   },
+    head ? h('div', { className: 'pc-composer-head' }, head) : null,
     paused ? h('div', { className: 'pc-composer-chip', 'data-kind': 'paused' },
       h('span', null, `${name}已暂停，恢复后才能发送`),
       h(Button, { variant: 'quiet', onClick: onResume }, '恢复')) : null,
@@ -510,20 +517,20 @@ function Composer({ chat, store, call, partnerId, draft, name, paused, engineOff
       h('span', null, `已登记切换：发出下一条消息时换到 ${engineName(switchNotice.engine)}，由 ${switchNotice.model} 回答`)) : null,
     editing || detached ? h('div', { className: 'pc-composer-chip', 'data-kind': detached ? 'detached' : 'editing' },
       h('span', null, detached ? DETACHED_NOTE[draft.edit.gone] : '编辑等待发送的消息'),
-      h(IconButton, { label: detached ? '放弃修改' : '取消编辑', 'aria-disabled': busy ? 'true' : undefined, onClick: () => store.cancelEdit(partnerId) }, h(CloseIcon))) : null,
+      h(IconButton, { label: detached ? '放弃修改' : '取消编辑', 'aria-disabled': busy ? 'true' : undefined, onClick: () => store.cancelEdit(chatId) }, h(CloseIcon))) : null,
     draft.quote ? h('div', { className: 'pc-composer-chip', 'data-kind': 'quote' },
       h(QuoteIcon),
       h('span', { className: 'pc-composer-quote' }, `${draft.quote.role === 'user' ? '你' : name}：${quoteLine(draft.quote)}`),
       h(IconButton, { label: '取消引用', 'aria-disabled': busy ? 'true' : undefined, onClick: () => { if (!busy) setDraft(current => ({ ...current, quote: null })) } }, h(CloseIcon))) : null,
     draft.images.length ? h('div', { className: 'pc-thumbs', 'data-editable': 'true' }, draft.images.map(image => h('span', { key: image.key, className: 'pc-thumb-slot' },
-      image.url ? h('img', { className: 'pc-thumb', src: image.url, alt: image.name || '图片' }) : h(StoredImage, { store, partnerId, image }),
+      image.url ? h('img', { className: 'pc-thumb', src: image.url, alt: image.name || '图片' }) : h(StoredImage, { store, chatId, image }),
       h(IconButton, { label: `移除${image.name || '图片'}`, className: 'pc-thumb-remove', 'aria-disabled': busy ? 'true' : undefined, onClick: () => { if (!busy) setDraft(current => ({ ...current, images: current.images.filter(item => item.key !== image.key) })) } }, h(CloseIcon))))) : null,
     h(Files, { files: draft.files, busy, onRemove: file => setDraft(current => ({ ...current, files: current.files.filter(item => item.key !== file.key) })) }),
     h('input', { ref: picker, type: 'file', multiple: true, hidden: true, tabIndex: -1, onChange: event => { attach([...event.target.files]); event.target.value = '' } }),
-    h(AddPicker, { call, partnerId, busy, request: mentionRequest, onInsert: insertReference, onRemoveMention: removeMention, onClose: closeMention, onAttach: () => picker.current.click(), onNotice }),
+    h(AddPicker, { call, chatId, busy, request: mentionRequest, onInsert: insertReference, onRemoveMention: removeMention, onClose: closeMention, onAttach: () => picker.current.click(), onNotice }),
     h('div', { className: 'pc-composer-field' },
       h(SuggestingInput, {
-        call, partnerId, inputRef: input, onMention: target => setMentionRequest({ id: Date.now(), target }), className: 'pc-input', rows: 1, value: draft.text, placeholder: suggested === null ? `给 ${name} 发消息` : '', 'aria-label': `给 ${name} 发消息`, readOnly: busy,
+        call, chatId, inputRef: input, onMention: target => setMentionRequest({ id: Date.now(), target }), className: 'pc-input', rows: 1, value: draft.text, placeholder: suggested === null ? `给 ${name} 发消息` : '', 'aria-label': `给 ${name} 发消息`, readOnly: busy,
         onText: text => setDraft(current => ({ ...current, text })),
         onKeyDown,
         onPaste: event => {
@@ -533,28 +540,125 @@ function Composer({ chat, store, call, partnerId, draft, name, paused, engineOff
       }),
       suggested === null ? null : h('div', { className: 'pc-suggestion' },
         h('span', { className: 'pc-suggestion-text', 'aria-hidden': 'true' }, suggested),
-        h('button', { type: 'button', className: 'pc-suggestion-key', 'aria-label': `Tab 填入建议：${suggested}`, onMouseDown: event => event.preventDefault(), onClick: takeSuggestion }, 'Tab')),
-      h(IconButton, { label: large ? '缩小输入框' : '放大输入框', className: 'pc-composer-size', onClick: () => { setLarge(!large); input.current?.focus() } }, h(large ? ShrinkIcon : ExpandIcon))),
-    h('div', { className: 'pc-composer-tools' }, h(ModelControls, { call, partnerId, onNotice, onOpenEngines, conversed: chat.messages.some(message => message.role === 'user'), modelChange: chat.messages.findLast(message => message.role === 'notice' && message.content?.kind === 'model-change')?.id ?? null, onSwitchRegistered: registered => setSwitchNotice({ ...registered, leaving: false }), engineSwitch: chat.messages.findLast(message => message.role === 'agent_switch')?.id ?? null })),
+        h('button', { type: 'button', className: 'pc-suggestion-key', 'aria-label': `Tab 填入建议：${suggested}`, onMouseDown: event => event.preventDefault(), onClick: takeSuggestion }, 'Tab'))),
+    h('div', { className: 'pc-composer-tools' }, h(ModelControls, { call, chatId, onNotice, onOpenEngines, conversed: chat.messages.some(message => message.role === 'user'), modelChange: chat.messages.findLast(message => message.role === 'notice' && message.content?.kind === 'model-change')?.id ?? null, onSwitchRegistered: registered => setSwitchNotice({ ...registered, leaving: false }), engineSwitch: chat.messages.findLast(message => message.role === 'agent_switch')?.id ?? null })),
     h('div', { className: 'pc-composer-actions' },
       h(IconButton, { label: '语音输入', variant: 'soft', onClick: () => onNotice('语音输入还在接入中') }, h(MicIcon)),
       h(IconButton, { ...mainButton, variant: 'primary', className: 'pc-composer-main', 'data-mode': main },
         h('span', { className: 'pc-main-glyph', 'data-glyph': 'call' }, h(VoiceCallIcon)),
         h('span', { className: 'pc-main-glyph', 'data-glyph': 'send' }, h(SendIcon)),
-        h('span', { className: 'pc-main-glyph', 'data-glyph': 'stop' }, h('span', { className: 'pc-stop-square' })))))
+        h('span', { className: 'pc-main-glyph', 'data-glyph': 'stop' }, h('span', { className: 'pc-stop-square' })))),
+    // Last in the card, so whichever row opens the card (the head, a chip, the field) is its first child and keeps out of the corner.
+    h(IconButton, { label: large ? '缩小输入框' : '放大输入框', className: 'pc-composer-size', onClick: () => { setLarge(!large); input.current?.focus() } }, h(large ? ShrinkIcon : ExpandIcon)))
 }
 
-function useDraft(store, partnerId) {
-  return useSyncExternalStore(store.subscribe, () => store.draft(partnerId), () => store.draft(partnerId))
+const TITLE_MAX_LENGTH = 80
+
+// A task's title, renamed where it is shown: the field keeps the title's size
+// and place; Enter and leaving the field save, Esc keeps the old name. An
+// Enter that ends an IME composition is not a save.
+function TaskTitle({ title, editing, onSave, onDone }) {
+  const [text, setText] = useState(title)
+  const field = useRef(null)
+  useEffect(() => {
+    if (!editing) return
+    setText(title)
+    requestAnimationFrame(() => { field.current?.focus(); field.current?.select() })
+  }, [editing])
+  if (!editing) return h('h2', { className: 'pc-title' }, title)
+  const save = () => {
+    const next = text.replace(/\s+/g, ' ').trim()
+    if (next && next !== title) onSave(next)
+    onDone()
+  }
+  return h('input', {
+    ref: field, className: 'pc-title pc-title-field', value: text, maxLength: TITLE_MAX_LENGTH, 'aria-label': '任务名称',
+    onChange: event => setText(event.target.value),
+    onBlur: save,
+    onKeyDown: event => {
+      if (event.nativeEvent.isComposing) return
+      if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() }
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onDone() }
+    },
+  })
 }
 
-// One partner's chat: the stored timeline with what is streaming now, the
-// decisions waiting for the user, the queue and the composer. `partner` is
-// the roster's entry, shown until the chat's own snapshot arrives. `settings`
-// reaches the Host for the settings drawer and tells the roster what changed.
-export function PartnerChat({ store, partnerId, partner: listed = null, settings }) {
-  const chat = useChat(store, partnerId)
-  const draft = useDraft(store, partnerId)
+// The name of a task nobody has named yet; its first words name it once it has them.
+export const UNTITLED_TASK = '新任务'
+// What talks in a task: no partner, the engine the task runs on (partners-plan §4.3).
+const TASK_SPEAKER = 'Agent'
+
+// Where a task works: its project, or, for a dialogue, its own empty directory.
+export function taskPlace(task) {
+  return task.project ? { label: task.project.name, detail: task.project.path } : { label: '对话', detail: '不在项目文件夹里，用自己的空目录' }
+}
+
+// The bar of a task: the title, where it works, and a menu to rename or
+// delete it. There is no partner to set up.
+function TaskBar({ task, live, settings }) {
+  const [editing, setEditing] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const container = React.useContext(PortalContainer)
+  const title = task.title || UNTITLED_TASK
+  const place = taskPlace(task)
+  return h(React.Fragment, null,
+    h(TaskTitle, { title, editing, onSave: next => settings.renameTask(task.id, next), onDone: () => setEditing(false) }),
+    live ? h(WorkingLamp, { label: '正在回复' }) : null,
+    h(Hint, { label: place.detail }, h('span', { className: 'pc-status', tabIndex: -1 }, place.label)),
+    h('span', { className: 'pc-bar-spacer' }),
+    h(ActionMenu, {
+      label: '任务操作', container,
+      trigger: h(IconButton, { label: '任务操作', className: 'pc-bar-action' }, h(MoreIcon)),
+      items: [
+        { id: 'rename', label: '重命名', icon: h(EditIcon), onSelect: () => setEditing(true) },
+        { id: 'delete', label: '删除', icon: h(DeleteIcon), tone: 'danger', onSelect: () => setDeleting(true) },
+      ],
+    }),
+    h(Confirm, {
+      open: deleting, onOpenChange: setDeleting, danger: true, busy, action: '删除',
+      title: `删除「${title}」？`,
+      description: task.project
+        ? '这个任务的对话和它收到的文件会一起删除，无法恢复。项目里的文件不受影响。'
+        : '这个对话和它收到的文件会一起删除，对话目录里的文件也会删掉，无法恢复。',
+      onConfirm: () => {
+        setBusy(true)
+        settings.deleteTask(task.id).finally(() => { setBusy(false); setDeleting(false) })
+      },
+    }))
+}
+
+function useDraft(store, chatId) {
+  return useSyncExternalStore(store.subscribe, () => store.draft(chatId), () => store.draft(chatId))
+}
+
+// The new conversation's composer: the composer of a task that nothing has been written to yet (the draft of a
+// dialogue or a project, `tasks/draft`), with no timeline around it. `onSend(sending)` runs as the first message goes, with
+// the promise of its send, so the caller can open the session it now belongs to.
+export function DraftComposer({ store, chatId, settings, head, onSend }) {
+  const chat = useChat(store, chatId)
+  const draft = useDraft(store, chatId)
+  const [container, setContainer] = useState(null)
+  useEffect(() => store.watch(chatId), [chatId])
+  return h(PortalContainer.Provider, { value: container },
+    h(TooltipProvider, null,
+      h('div', { ref: node => setContainer(current => current ?? node), className: 'pc-draft' },
+        chat.notice ? h('div', { className: 'pc-error', role: 'alert' }, h(AlertIcon), h('span', null, chat.notice), h(IconButton, { label: '关闭提示', onClick: () => store.dismissNotice(chatId) }, h(CloseIcon))) : null,
+        h(Composer, {
+          chat, store, call: settings.call, chatId, draft, name: TASK_SPEAKER, head, voiceCall: false, paused: false, engineOff: false,
+          onNotice: text => store.notify(chatId, text), onSend, onResume: () => {}, onOpenEngines: settings.openModels,
+        }))))
+}
+
+// One chat: the stored timeline with what is streaming now, the decisions
+// waiting for the user, the queue and the composer. The chat is a partner's
+// (`partner`, the roster's entry) or a task's (`task`, the sidebar's entry);
+// either is shown until the chat's own snapshot arrives. `settings` reaches
+// the Host for the partner's settings drawer or the task's rename and delete,
+// and tells the sidebar what changed.
+export function PartnerChat({ store, chatId, partner: listed = null, task: listedTask = null, settings }) {
+  const chat = useChat(store, chatId)
+  const draft = useDraft(store, chatId)
   const root = useRef(null)
   const scroller = useRef(null)
   const pinned = useRef(true)
@@ -563,13 +667,19 @@ export function PartnerChat({ store, partnerId, partner: listed = null, settings
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [settingsPage, setSettingsPage] = useState('home')
   const openSettings = page => { setSettingsPage(page); setSettingsOpen(true) }
-  const partner = chat.partner ?? listed
+  // The listed task is refreshed on every change (its title comes with the first message); the chat's own copy is
+  // only read when it opens.
+  const task = listedTask ?? chat.task
+  const partner = task ? null : chat.partner ?? listed
+  const subject = task ?? partner
   const paused = partner?.status === 'paused'
-  // Why the partner's engine cannot take input now (the Host lacks an interface it needs), or null.
-  const engineOff = partner?.engine?.available === false ? partner.engine.message : null
+  // Why the chat's engine cannot take input now (Codex is gone, the Host lacks an interface it needs), or null.
+  const engineOff = subject?.engine?.available === false ? subject.engine.message : null
+  // A task's replies stand alone: no partner speaks them.
+  const avatar = partner ? h(PartnerAvatar, { partner }) : null
 
-  useEffect(() => store.watch(partnerId), [partnerId])
-  useEffect(() => { pinned.current = true }, [partnerId])
+  useEffect(() => store.watch(chatId), [chatId])
+  useEffect(() => { pinned.current = true }, [chatId])
 
   // A control that disappears while focused (an answered card, a removed queue
   // row) would leave focus on the page,
@@ -609,7 +719,7 @@ export function PartnerChat({ store, partnerId, partner: listed = null, settings
     } else if (pinned.current) element.scrollTop = element.scrollHeight
   })
 
-  const name = partner?.name ?? ''
+  const name = task ? TASK_SPEAKER : partner?.name ?? ''
   const items = buildTimeline(chat.messages)
   const lastUser = items.findLastIndex(item => item.kind === 'user')
   const live = chat.running
@@ -620,22 +730,22 @@ export function PartnerChat({ store, partnerId, partner: listed = null, settings
   function quote(message) {
     const text = message.content.text ?? ''
     const images = message.content.images?.length ?? 0
-    store.updateDraft(partnerId, current => ({ ...current, quote: { messageId: message.id, role: message.role, text: text.length > 120 ? `${text.slice(0, 120)}…` : text, ...(images ? { images } : {}) }, focus: Date.now() }))
+    store.updateDraft(chatId, current => ({ ...current, quote: { messageId: message.id, role: message.role, text: text.length > 120 ? `${text.slice(0, 120)}…` : text, ...(images ? { images } : {}) }, focus: Date.now() }))
   }
 
   // A quoted message older than the rows shown is brought in page by page first.
   async function jump(messageId) {
     const find = () => root.current?.querySelector(`#pc-message-${CSS.escape(messageId)}`)
-    while (root.current && !find() && store.get(partnerId).hasMore) {
-      const shown = store.get(partnerId).messages.length
-      await store.loadOlder(partnerId)
+    while (root.current && !find() && store.get(chatId).hasMore) {
+      const shown = store.get(chatId).messages.length
+      await store.loadOlder(chatId)
       // A page that failed to load leaves its error as the notice.
-      if (store.get(partnerId).messages.length === shown) return
+      if (store.get(chatId).messages.length === shown) return
       await new Promise(resolve => requestAnimationFrame(resolve))
     }
     const target = find()
     if (!target) {
-      if (root.current) store.notify(partnerId, '原消息已不在这段对话里')
+      if (root.current) store.notify(chatId, '原消息已不在这段对话里')
       return
     }
     target.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
@@ -643,19 +753,20 @@ export function PartnerChat({ store, partnerId, partner: listed = null, settings
     setTimeout(() => { delete target.dataset.flash }, 1200)
   }
 
-  const respond = (interaction, answer) => store.respond(partnerId, interaction.id, answer)
+  const respond = (interaction, answer) => store.respond(chatId, interaction.id, answer)
   const showReasoningAlone = liveReasoning && !liveWork
 
   return h(PortalContainer.Provider, { value: container },
     h(TooltipProvider, null,
-      h('section', { ref: node => { root.current = node; setContainer(current => current ?? node) }, className: 'dshp-partner-chat', 'aria-label': name ? `与 ${name} 的对话` : '伙伴对话', 'data-partner': partnerId },
+      h('section', { ref: node => { root.current = node; setContainer(current => current ?? node) }, className: 'dshp-partner-chat', 'aria-label': name ? `与 ${name} 的对话` : '伙伴对话', 'data-partner': task ? undefined : chatId, 'data-task': task ? chatId : undefined },
         h('header', { className: 'pc-bar', 'data-window-drag': true },
-          h(PartnerAvatar, { partner }),
-          h('h2', { className: 'pc-title' }, name),
-          live ? h(WorkingLamp, { label: `${name}正在回复` }) : null,
-          paused ? h('span', { className: 'pc-status' }, '已暂停') : null,
-          h('span', { className: 'pc-bar-spacer' }),
-          h(IconButton, { label: '伙伴设置', className: 'pc-bar-action', 'aria-haspopup': 'dialog', 'aria-expanded': settingsOpen, onClick: () => openSettings('home') }, h(SettingsIcon))),
+          task ? h(TaskBar, { task, live, settings }) : h(React.Fragment, null,
+            h(PartnerAvatar, { partner }),
+            h('h2', { className: 'pc-title' }, name),
+            live ? h(WorkingLamp, { label: `${name}正在回复` }) : null,
+            paused ? h('span', { className: 'pc-status' }, '已暂停') : null,
+            h('span', { className: 'pc-bar-spacer' }),
+            h(IconButton, { label: '伙伴设置', className: 'pc-bar-action', 'aria-haspopup': 'dialog', 'aria-expanded': settingsOpen, onClick: () => openSettings('home') }, h(SettingsIcon)))),
         h('div', {
           // Busy while loading or streaming, so assistive technology reads the reply once it settles, not every delta.
           ref: scroller, className: 'pc-scroll', role: 'log', 'aria-live': 'polite', 'aria-busy': chat.phase === 'loading' || live ? 'true' : undefined,
@@ -668,37 +779,37 @@ export function PartnerChat({ store, partnerId, partner: listed = null, settings
               variant: 'quiet', className: 'pc-older', 'aria-busy': chat.loadingOlder ? 'true' : undefined,
               onClick: () => {
                 older.current = { distance: scroller.current.scrollHeight - scroller.current.scrollTop, firstSeq: chat.messages[0]?.seq }
-                store.loadOlder(partnerId).finally(() => { if (older.current?.firstSeq === store.get(partnerId).messages[0]?.seq) older.current = null })
+                store.loadOlder(chatId).finally(() => { if (older.current?.firstSeq === store.get(chatId).messages[0]?.seq) older.current = null })
               },
             }, chat.loadingOlder ? '正在读取…' : '更早的消息') : null,
-            chat.phase === 'ready' && items.length === 0 && !live ? h('p', { className: 'pc-empty' }, `和 ${name} 说点什么吧`) : null,
+            chat.phase === 'ready' && items.length === 0 && !live ? h('p', { className: 'pc-empty' }, task ? (task.project ? `在 ${task.project.name} 里工作` : '说说要做的事') : `和 ${name} 说点什么吧`) : null,
             items.map(item => {
               switch (item.kind) {
-                case 'user': return h(UserMessage, { key: item.key, item, store, partnerId, partnerName: name, onQuote: quote, onJump: jump })
-                case 'assistant': return h(AssistantMessage, { key: item.key, item, partner, onQuote: quote })
-                case 'work': return h(PartnerSide, { key: item.key }, h(WorkItem, { item, live: item === liveWork, streamingReasoning: item === liveWork ? liveReasoning : '', partnerName: name, store, partnerId }))
+                case 'user': return h(UserMessage, { key: item.key, item, store, chatId, partnerName: name, onQuote: quote, onJump: jump })
+                case 'assistant': return h(AssistantMessage, { key: item.key, item, avatar, onQuote: quote })
+                case 'work': return h(PartnerSide, { key: item.key }, h(WorkItem, { item, live: item === liveWork, streamingReasoning: item === liveWork ? liveReasoning : '', partnerName: name, store, chatId }))
                 case 'approval':
                 case 'question': return h(PartnerSide, { key: item.key }, h(DecisionLine, { item, partnerName: name }))
                 default: return h(HostNote, { key: item.key, item, partnerName: name })
               }
             }),
             showReasoningAlone ? h(PartnerSide, null, h(WorkItem, { item: { key: 'live', seqs: [], steps: [], decisions: [] }, live: true, streamingReasoning: liveReasoning, partnerName: name })) : null,
-            liveText ? h(PartnerSide, { partner, className: 'pc-row', 'data-role': 'assistant', 'data-live': 'true' }, h('div', { className: 'pc-assistant' }, h(MarkdownText, { text: liveText, labels: MARKDOWN_LABELS, streaming: true }))) : null,
-            live && !liveText && !liveWork && !showReasoningAlone && chat.interactions.length === 0 ? h(PartnerSide, { partner }, h('div', { className: 'pc-pending' }, h(WorkingLamp, { label: '正在回复' }), h('span', null, '正在回复'))) : null,
+            liveText ? h(PartnerSide, { avatar, className: 'pc-row', 'data-role': 'assistant', 'data-live': 'true' }, h('div', { className: 'pc-assistant' }, h(MarkdownText, { text: liveText, labels: MARKDOWN_LABELS, streaming: true }))) : null,
+            live && !liveText && !liveWork && !showReasoningAlone && chat.interactions.length === 0 ? h(PartnerSide, { avatar }, h('div', { className: 'pc-pending' }, h(WorkingLamp, { label: '正在回复' }), h('span', null, '正在回复'))) : null,
             chat.interactions.map(interaction => h(PartnerSide, { key: interaction.id },
               h(interaction.kind === 'approval' ? ApprovalCard : QuestionCard, { interaction, onAnswer: answer => respond(interaction, answer) }))))),
         h('div', { className: 'pc-dock' },
           h('div', { className: 'pc-column' },
-            chat.notice ? h('div', { className: 'pc-error', role: 'alert' }, h(AlertIcon), h('span', null, chat.notice), h(IconButton, { label: '关闭提示', onClick: () => store.dismissNotice(partnerId) }, h(CloseIcon))) : null,
+            chat.notice ? h('div', { className: 'pc-error', role: 'alert' }, h(AlertIcon), h('span', null, chat.notice), h(IconButton, { label: '关闭提示', onClick: () => store.dismissNotice(chatId) }, h(CloseIcon))) : null,
             engineOff ? h('div', { className: 'pc-error', role: 'status', 'data-kind': 'engine' }, h(AlertIcon), h('span', null, engineOff)) : null,
-            h(QueuePanel, { chat, store, partnerId, edit: draft.edit }),
+            h(QueuePanel, { chat, store, chatId, edit: draft.edit }),
             h(Composer, {
-              chat, store, call: settings.call, partnerId, draft, name: name || '伙伴', paused, engineOff: Boolean(engineOff), onNotice: text => store.notify(partnerId, text), onSend: () => { pinned.current = true },
-              onResume: () => store.act(partnerId, 'partners/pause', { paused: false }),
-              onOpenEngines: () => openSettings('engines'),
+              chat, store, call: settings.call, chatId, draft, name: name || '伙伴', voiceCall: !task, paused, engineOff: Boolean(engineOff), onNotice: text => store.notify(chatId, text), onSend: () => { pinned.current = true },
+              onResume: () => store.resumePartner(chatId),
+              onOpenEngines: settings.openModels,
             }))),
-        h(SettingsDrawer, {
-          open: settingsOpen, onOpenChange: setSettingsOpen, initialPage: settingsPage, partnerId, call: settings.call, onProfile: settings.onProfile, onDeleted: settings.onDeleted,
+        task ? null : h(SettingsDrawer, {
+          open: settingsOpen, onOpenChange: setSettingsOpen, initialPage: settingsPage, partnerId: chatId, call: settings.call, onProfile: settings.onProfile, onDeleted: settings.onDeleted,
           activity: { running: chat.running, queued: chat.queue.inputs.length },
         }))))
 }

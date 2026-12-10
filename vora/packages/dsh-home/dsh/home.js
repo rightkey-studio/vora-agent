@@ -24,7 +24,7 @@ function entity(value, domain) {
 }
 
 export function resolveSettings(section) {
-  if (!object(section)) throw new Error('请在 HiEva 设置中配置家庭控制')
+  if (!object(section)) throw new Error('请在 Vora 设置中配置家庭控制')
   const baseUrl = resolveAddress(section.baseUrl)
   const accessToken = text(section.accessToken, 'Home Assistant 访问令牌', 4096)
   const catalog = parseCatalog(section.deviceCatalog)
@@ -82,7 +82,7 @@ export async function readHomeConfig(file = CONFIG_FILE) {
     document = JSON.parse(await handle.readFile('utf8'))
   } catch (error) {
     if (error.code === 'ENOENT') return {}
-    throw new Error('家庭控制配置不可读：需要本机私有目录和配置文件，请在 HiEva 设置中检查设置')
+    throw new Error('家庭控制配置不可读：需要本机私有目录和配置文件，请在 Vora 设置中检查设置')
   } finally { await handle?.close() }
   return object(document?.home) ? document.home : {}
 }
@@ -246,7 +246,7 @@ export class HomeControl {
     try { return { settings: await this.settings(), environment } }
     catch (error) {
       if (!this.environment) throw error
-      return { attention: { status: 'configuration_required', message: '请在 HiEva 设置 → 家庭控制完成设备名称、默认设备和实体映射；使用 home_setup 的 guide 查看安装与配置流程，不要在聊天中传递令牌。', nextAction: { tool: 'home_setup', action: 'guide' } } }
+      return { attention: { status: 'configuration_required', message: '请在 Vora 设置 → 家庭控制完成设备名称、默认设备和实体映射；使用 home_setup 的 guide 查看安装与配置流程，不要在聊天中传递令牌。', nextAction: { tool: 'home_setup', action: 'guide' } } }
     }
   }
 

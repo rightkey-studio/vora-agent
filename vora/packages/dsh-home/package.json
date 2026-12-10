@@ -20,7 +20,7 @@
     "meta": {
       "id": "home",
       "name": "dsh-home",
-      "description": "对 Eva 说“把新设备接进来”，自动发现并登记；支持灯光、空调、净化器、加热器及已声明能力。",
+      "description": "对 Vora 说“把新设备接进来”，自动发现并登记；支持灯光、空调、净化器、加热器及已声明能力。",
       "configSchema": {
         "fields": [
           {

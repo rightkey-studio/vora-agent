@@ -51,7 +51,7 @@ export function dshUnavailableMessage(missing) {
 export const PARTNER_BASE_PRESET = 'standard'
 const HANDOFF_SOURCE = 'plugin:@dsh-plugins/dsh-assistant/handoff'
 const MEMORY_SECTION = 'assistant:partner-memory'
-// The `main.rules` position (context-modules.md); its text is empty outside Eva's canonical session.
+// The `main.rules` position (context-modules.md); its text is empty outside Vora's canonical session.
 const MAIN_RULES_SECTION = 'assistant:task-rules'
 const MAIN_RULES_ORDER = 30
 const PERSONA_PREFIX_SECTION = 'deployment:persona-prefix'
@@ -75,7 +75,7 @@ const COMPACTION_FAILURES = Object.freeze([
 ].map(([code, message, text]) => Object.freeze([code, message, text])))
 // Efforts that mean no reasoning, in the order a short one-shot request prefers them.
 const NO_REASONING_EFFORTS = ['none', 'off', 'disabled', 'minimal']
-// The Assistant Main's own preset carries Eva's old main-session identity; it is not a partner work mode.
+// The Assistant Main's own preset carries Vora's old main-session identity; it is not a partner work mode.
 const ASSISTANT_PRESET = 'assistant'
 const INVOCABLE = Object.freeze({ modelInvocable: true, userInvocable: true })
 const SWITCHED_OFF = Object.freeze({ modelInvocable: false, userInvocable: false })
@@ -177,14 +177,10 @@ class DshEngineHandle {
     const { agentPresets } = this.engine.ctx
     await agentPresets.mount(agentCtx, presetId)
     await this.engine.mountClock(agentCtx, presetId)
-    const prompts = agentCtx.systemPrompt
-    const personaOrder = prompts.getSectionOrder('DEPLOYMENT_PERSONA_PREFIX')
-    prompts.section({ name: PERSONA_PREFIX_SECTION, order: personaOrder, text: () => this.spec.prompt().persona })
-    prompts.section({ name: MEMORY_SECTION, order: personaOrder + 1, text: () => this.spec.prompt().memory })
-    prompts.section({ name: MAIN_RULES_SECTION, order: MAIN_RULES_ORDER, text: () => this.spec.prompt().mainRules })
-    this.agentTools = agentCtx.tools
-    this.mountTools()
-    this.composeSkills(agentCtx)
+    // A task is the user's own work, as a DSH session of the work mode is: no
+    // identity, memory, partner tools or skills, and the workspace instruction
+    // files stay (partners-plan §4.3). Everything below is the same for both.
+    if (this.spec.partnerId) this.composePartner(agentCtx)
     // The model of every step is the partner's current choice: a model picked
     // after the session was composed answers the next step. DSH lines with a
     // recorded selection (`agent.model`, Desktop 0.2) fix it before the step
@@ -199,11 +195,6 @@ class DshEngineHandle {
         return { ...rest, provider, model, ...(reasoningEffort ? { reasoningEffort } : {}) }
       })
     }
-    agentCtx.on('agent/pre-step', async (_payload, next) => {
-      const decision = await next()
-      if (decision.kind !== 'enter') return decision
-      return { ...decision, messages: decision.messages.filter(message => !isGlobalMemory(message)) }
-    }, { prepend: true })
     // Prepended so this partner's interactions reach the partner interface
     // before any DSH window answerer sees them.
     agentCtx.on('approval/request', request => this.ask({ kind: 'approval', toolName: request.toolName, reason: request.reason, toolUseId: request.callId }, request.signal)
@@ -213,6 +204,25 @@ class DshEngineHandle {
       return { answers: answer.answers }
     }, { prepend: true })
     if (agent.id !== this.id) throw new EngineError('engine-mismatch', 'DSH 返回了不同的会话 ID')
+  }
+
+  // What makes the session a partner's: its identity, memory and rules, its
+  // own tools and skills, and only its own memory (global and project memory
+  // are dropped from every step, whichever preset is mounted).
+  composePartner(agentCtx) {
+    const prompts = agentCtx.systemPrompt
+    const personaOrder = prompts.getSectionOrder('DEPLOYMENT_PERSONA_PREFIX')
+    prompts.section({ name: PERSONA_PREFIX_SECTION, order: personaOrder, text: () => this.spec.prompt().persona })
+    prompts.section({ name: MEMORY_SECTION, order: personaOrder + 1, text: () => this.spec.prompt().memory })
+    prompts.section({ name: MAIN_RULES_SECTION, order: MAIN_RULES_ORDER, text: () => this.spec.prompt().mainRules })
+    this.agentTools = agentCtx.tools
+    this.mountTools()
+    this.composeSkills(agentCtx)
+    agentCtx.on('agent/pre-step', async (_payload, next) => {
+      const decision = await next()
+      if (decision.kind !== 'enter') return decision
+      return { ...decision, messages: decision.messages.filter(message => !isGlobalMemory(message)) }
+    }, { prepend: true })
   }
 
   // The partner's skills enter this Agent's own skill layer, which outranks
@@ -290,7 +300,7 @@ class DshEngineHandle {
 
   // What the Agent sees beside the session's own tools: its work mode's and DSH's.
   async nativeTools() {
-    const own = new Set(this.spec.tools().map(tool => tool.name))
+    const own = new Set((this.spec.tools?.() ?? []).map(tool => tool.name))
     return this.engine.ctx.tools.schemas(this.agent).filter(schema => !own.has(schema.name)).map(schema => ({ name: schema.name, description: schema.description ?? '' }))
   }
 

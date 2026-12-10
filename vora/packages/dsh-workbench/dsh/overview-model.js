@@ -70,15 +70,15 @@ async function hostModule(name) {
 }
 
 // Readiness only: nothing here calls the model, so a failure here does not
-// use up the day's single motto attempt. The model is the one Eva answers
+// use up the day's single motto attempt. The model is the one Vora answers
 // with (assistantMain.modelRoute), read without opening her session.
 export async function resolveMainModel(ctx) {
   const main = ctx.get?.('assistantMain', false)
-  if (!main?.modelRoute) throw new ModelUnavailableError('Eva 尚未就绪')
+  if (!main?.modelRoute) throw new ModelUnavailableError('Vora 尚未就绪')
   const llm = ctx.get?.('llm', false)
   if (!llm) throw new ModelUnavailableError('DSH 模型服务尚未就绪')
   let route
-  try { route = main.modelRoute() } catch (error) { throw new ModelUnavailableError(error?.message || 'Eva 还没有可用的模型') }
+  try { route = main.modelRoute() } catch (error) { throw new ModelUnavailableError(error?.message || 'Vora 还没有可用的模型') }
   return { llm, route, runtime: await hostModule('@deepseek-ai/dsh-llm') }
 }
 

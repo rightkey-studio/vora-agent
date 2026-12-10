@@ -2,10 +2,10 @@
   "version": 2,
   "type": "sprite",
   "id": "eva",
-  "name": "EVA 像素",
+  "name": "Vora 像素",
   "shortName": "像素",
-  "description": "橙发 EVA 的像素精灵",
-  "credit": "EVA · 原创角色",
+  "description": "橙发 Vora 的像素精灵",
+  "credit": "Vora · 原创角色",
   "palette": {
     "accent": "#a45227",
     "night": "#ffc28f",

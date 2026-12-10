@@ -155,7 +155,7 @@ function reject(message) {
   throw error
 }
 
-// Said where the refusal is, because the skill rule alone did not keep Eva
+// Said where the refusal is, because the skill rule alone did not keep Vora
 // from offering a near synonym or recalling stale names.
 const MISSING_DEFINITION_GUIDE = '现有词条以 organizer_list_definitions 读回的为准，不要换用近义词。缺了先向用户提议；用户本轮明确要求新建时，用对应的 organizer_create_* 工具并在 quote 里附上原话，用户也可以在工作台顶栏的「自定义」里自己建。'
 
@@ -254,7 +254,7 @@ function checklistInput(args) {
   return { kind: action.kind, input: { itemId: args.itemId, expectedVersion: args.expectedVersion, ...action.input(args) } }
 }
 
-// The workbench's tools for Eva's main task, on whichever engine runs it
+// The workbench's tools for Vora's main task, on whichever engine runs it
 // (assistantMain.provideCapabilities): the Assistant runs them only inside
 // that session's running turn and tells them the turn's inputs.
 export function createAssistantTools(workbench) {
@@ -308,7 +308,7 @@ export function createAssistantTools(workbench) {
       const actor = write(call, 'organizer_set_status', { quote: args.quote, reason: args.reason.trim() })
       return workbench.setStatus(pick(args, ['itemId', 'expectedVersion', 'status', 'resolutionId', 'duplicateOf', 'rootCause']), actor)
     }),
-    tool('organizer_add_verification', '追加一条验证记录。Eva 自己验证只能用 auto（必须附证据）或 ai_claim；转述用户实机或评审结果用 device 或 review，并带用户本轮原话 quote。fail 会让工作项回到进行中。', {
+    tool('organizer_add_verification', '追加一条验证记录。Vora 自己验证只能用 auto（必须附证据）或 ai_claim；转述用户实机或评审结果用 device 或 review，并带用户本轮原话 quote。fail 会让工作项回到进行中。', {
       itemId: ITEM_REF,
       method: { type: 'string', enum: ['auto', 'device', 'review', 'ai_claim'] },
       result: { type: 'string', enum: ['pass', 'fail'] },

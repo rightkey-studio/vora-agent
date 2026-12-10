@@ -167,14 +167,12 @@ function NewsApp({ watchChanges, active = true }: any) {
   return (
     <section ref={ref} className="dsh-news-root" data-theme={theme}>
       <NewsPortal.Provider value={portal}>
-        {/* Narrow layouts have no top bar, so the frame keeps the macOS window-chrome band clear above the scroller;
-            wide layouts clear it horizontally in their top bars. The frame is the size container the pages measure. */}
-        <div className="news-frame max-lg:pt-[var(--dsh-frame-top-clearance,0px)]">
-          <div className="news-scroll">
-            <Tooltip.Provider delayDuration={400}>
-              <RouterProvider router={router} />
-            </Tooltip.Provider>
-          </div>
+        {/* The frame is the size container the pages measure; each layout puts its band row on top and scrolls the
+            stage panel under it (.news-scroll). */}
+        <div className="news-frame">
+          <Tooltip.Provider delayDuration={400}>
+            <RouterProvider router={router} />
+          </Tooltip.Provider>
         </div>
       </NewsPortal.Provider>
     </section>

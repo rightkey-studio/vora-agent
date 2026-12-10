@@ -6,7 +6,8 @@ import { loadThemeAssets } from './theme-source.mjs'
 loadThemeAssets()
 const themeHost = await import('../packages/dsh-theme/dsh/index.js')
 const { CONTRACT_CSS, SDSH_BRIDGE_TOKENS, THEME_SOURCE, VORA_TOKENS, apply: applyClient, inject: clientInject, themeTokens } = await import('../packages/dsh-theme/dsh/client.source.js')
-const { SHELL_CSS, STAGE_SELECTORS } = await import('../packages/dsh-theme/dsh/shell.js')
+const { SHELL_CSS, STAGE_BAND, STAGE_SELECTORS } = await import('../packages/dsh-theme/dsh/shell.js')
+const { SCROLLBAR_CSS, SCROLLING_ATTRIBUTE, trackScrolling } = await import('../packages/dsh-theme/dsh/scrollbar.js')
 const { FONT_CSS } = await import('../packages/dsh-theme/dsh/fonts.js')
 const { ACCENT_SCALES, NEUTRAL_SCALES, VORA_COLORS, contrast, luminance } = await import('../packages/dsh-theme/dsh/palette.js')
 const { APPEARANCE_GLOBAL, DEFAULT_APPEARANCE, PRESETS, resolveAppearance, wallpaperSelection } = await import('../packages/dsh-theme/dsh/appearance.js')
@@ -58,6 +59,13 @@ const { VoraHero } = await import('../packages/dsh-theme/dsh/brand.js')
     assert.ok(SHELL_CSS.includes(`${selector}{`) || SHELL_CSS.includes(`${selector}{`.replace('{', ' {')), selector)
   }
   assert.match(SHELL_CSS, /background:var\(--vora-stage\);border-radius:var\(--vora-radius-card\)/)
+  // The band is one row on the window buttons' centre line: the conversation header takes its height, unpadded.
+  assert.equal(STAGE_BAND, '50px')
+  assert.ok(SHELL_CSS.includes(`[data-slot="conversation.header"] > header{box-sizing:border-box;height:${STAGE_BAND};min-height:0;padding-block:0;align-items:center;`))
+  // The panel is a window drag row only above its occupant: every occupant, stage frames included, subtracts itself.
+  assert.ok(SHELL_CSS.includes(':has(> [data-slot="main"])[data-global-panel]{-webkit-app-region:drag}'))
+  assert.ok(SHELL_CSS.includes(':root body [data-global-panel] > [data-slot="main"] > *{-webkit-app-region:no-drag}'),
+    'partner and product pages are not window drag areas')
   assert.match(SHELL_CSS, /\[data-composer-card\]\{[^}]*border-radius:var\(--vora-radius-composer\)/)
   // The new conversation's composer spans 86.5% of the panel (Cindy's proportion), only on the hero.
   assert.ok(SHELL_CSS.includes('[data-content-phase="hero"] [data-composer-seat] :has(> [data-slot="conversation.composer.bar"]){width:min(100%, calc(86.5% + 32px), 1112px)}'))
@@ -144,7 +152,7 @@ const { VoraHero } = await import('../packages/dsh-theme/dsh/brand.js')
   })
   assert.equal(layers.length, 1); assert.equal(layers[0].source, THEME_SOURCE)
   assert.deepEqual(layers[0].tokens, themeTokens())
-  assert.deepEqual([...window.document.querySelectorAll('style[data-dsh-theme]')].map(style => style.dataset.dshTheme), ['vora', 'fonts', 'shell', 'brand', 'panel', 'wallpaper'])
+  assert.deepEqual([...window.document.querySelectorAll('style[data-dsh-theme]')].map(style => style.dataset.dshTheme), ['vora', 'fonts', 'shell', 'scrollbar', 'brand', 'panel', 'wallpaper'])
   const layer = window.document.querySelector('body > .dsh-theme-wallpaper')
   assert.ok(layer, 'the saved wallpaper is painted without waiting for /state')
   assert.match(layer.firstElementChild.style.backgroundImage, /wallpapers\/a{32}\.png/)
@@ -272,3 +280,25 @@ assert.equal(manifest.dsh.meta.layer, 'platform'); assert.deepEqual(manifest.dsh
 assert.deepEqual(manifest.dsh.meta.configSchema.fields.map(field => [field.key, field.default]), Object.entries(DEFAULT_APPEARANCE), 'the Hub saves exactly the appearance the theme resolves')
 assert.ok(manifest.dsh.meta.configSchema.fields.every(field => field.control === 'panel'), 'the theme panel draws every field')
 console.log('dsh-theme checks passed')
+
+{ // Scrollbars (DESIGN.md §5.6): one look set on every element above per-component values, the thumb transparent until
+  // its area scrolls or the pointer is on it, the track clear of rounded corners at both ends of either axis.
+  assert.match(SCROLLBAR_CSS, /:root body \*\{--dsh-scrollbar-width:10px;--dsh-scrollbar-thumb-border:3px;--dsh-scrollbar-track-margin:var\(--vora-radius-card,16px\);--dsh-scrollbar-thumb:transparent;/)
+  assert.ok(SCROLLBAR_CSS.includes(`:root body [${SCROLLING_ATTRIBUTE}]{--dsh-scrollbar-thumb:`))
+  assert.match(SCROLLBAR_CSS, /::-webkit-scrollbar-track:horizontal\{margin-block:0;margin-inline:var\(--dsh-scrollbar-track-margin\)\}/)
+  const { window } = new JSDOM('<div id="area"></div>')
+  const area = window.document.getElementById('area')
+  const Element = globalThis.Element
+  globalThis.Element = window.Element
+  try {
+    const stop = trackScrolling(window.document)
+    area.dispatchEvent(new window.Event('scroll'))
+    assert.ok(area.hasAttribute(SCROLLING_ATTRIBUTE), 'a scrolling area shows its bar')
+    stop()
+    assert.ok(!area.hasAttribute(SCROLLING_ATTRIBUTE), 'stopping clears the mark')
+    area.dispatchEvent(new window.Event('scroll'))
+    assert.ok(!area.hasAttribute(SCROLLING_ATTRIBUTE), 'a stopped tracker no longer listens')
+  } finally {
+    globalThis.Element = Element
+  }
+}

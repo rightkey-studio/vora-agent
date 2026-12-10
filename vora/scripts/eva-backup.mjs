@@ -5,9 +5,9 @@ import { homedir } from 'node:os'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 
 // Backup, restore and reset of the Assistant data from before the partner
-// system (A-126): the old Eva is not migrated. Her data is copied into a
+// system (A-126): the old Vora is not migrated. Her data is copied into a
 // timestamped directory with an MD5 manifest, and `reset` then clears it so
-// the plugin starts a freshly initialized Eva from its package defaults.
+// the plugin starts a freshly initialized Vora from its package defaults.
 //
 //   node scripts/eva-backup.mjs backup --to <parent>   copy into <parent>/eva-backup-<time>/, sources only read
 //   node scripts/eva-backup.mjs verify <backup>        re-hash the backup against its manifest

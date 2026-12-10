@@ -10,7 +10,7 @@
 //   #思考 stream reasoning first, call the `hx_lookup` tool, then answer
 //   #审批 call `hx_needs_approval` and report the decision
 //   #提问 call `ask_user_question` and repeat the answer
-//   #工作台 call the workbench tool `organizer_list_definitions` (Eva's main task only)
+//   #工作台 call the workbench tool `organizer_list_definitions` (Vora's main task only)
 // A message with images is answered with their count. With PARTNER_STUB_DUMP
 // set, the last request is written there: the system prompt whole, other
 // messages cut to 300 characters.
@@ -110,7 +110,7 @@ export function createPartnerModelStub(LlmAdapter) {
         for (const chunk of finish('tool-calls')) yield chunk
         return
       }
-      // A product tool, offered to Eva's main task only (A-110).
+      // A product tool, offered to Vora's main task only (A-110).
       if (asked.includes('#工作台')) {
         for (const chunk of toolCall(0, `workbench-${requests.length}`, 'organizer_list_definitions', {})) yield chunk
         for (const chunk of finish('tool-calls')) yield chunk

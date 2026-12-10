@@ -1,6 +1,6 @@
 import { GALLERY } from './gallery-faces.js'
 
-// Identity images every surface shows the same way (DESIGN.md §12): Eva's
+// Identity images every surface shows the same way (DESIGN.md §12): Vora's
 // portrait and the gallery faces. Pure data, shared by the client, which shows
 // them, and the host, which writes the current one out as a file a model can
 // look at (avatars.js). Their colours do not follow the theme or the accent.
@@ -16,7 +16,7 @@ export { GALLERY }
 
 export const galleryFace = id => GALLERY.find(face => face.id === id) ?? null
 
-// What a partner's avatar shows: its upload, a gallery face, Eva's portrait
+// What a partner's avatar shows: its upload, a gallery face, Vora's portrait
 // (the default partner without one of its own), or the neutral placeholder.
 export function avatarTone(partner) {
   if (partner?.avatar?.startsWith('upload:')) return 'upload'

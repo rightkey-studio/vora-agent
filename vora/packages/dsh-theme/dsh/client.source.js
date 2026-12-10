@@ -1,6 +1,7 @@
 import { BRAND_CSS, registerBrand } from './brand.js'
 import { FONT_CSS } from './fonts.js'
-import { SHELL_CSS } from './shell.js'
+import { SCROLLBAR_CSS, trackScrolling } from './scrollbar.js'
+import { SHELL_CSS, STAGE_BAND } from './shell.js'
 import { ACCENT_SCALES, NEUTRAL_SCALES, VORA_COLORS } from './palette.js'
 import { createPanel, mountWallpaper } from './wallpaper.js'
 
@@ -70,6 +71,10 @@ const VORA_SHARED = {
   '--vora-radius-card': '16px',
   '--vora-radius-composer': '20px',
   '--vora-radius-full': '9999px',
+  // The window band above the inset panel (DESIGN.md §7.1): its height, its row centred on the window buttons, and the
+  // tallest control a band row holds. Product pages build their top bar from these (§7.2).
+  '--vora-band': STAGE_BAND,
+  '--vora-band-control': '28px',
   '--vora-ease-enter': 'cubic-bezier(0.16, 1, 0.3, 1)',
   '--vora-duration-feedback': '150ms',
   '--vora-pop-in': '200ms cubic-bezier(0.25, 1, 0.5, 1)',
@@ -187,9 +192,10 @@ function styleElement(name, text) {
 
 export function apply(ctx) {
   ctx.effect(() => {
-    const styles = [['vora', CONTRACT_CSS], ['fonts', FONT_CSS], ['shell', SHELL_CSS], ['brand', BRAND_CSS]].map(([name, text]) => styleElement(name, text))
+    const styles = [['vora', CONTRACT_CSS], ['fonts', FONT_CSS], ['shell', SHELL_CSS], ['scrollbar', SCROLLBAR_CSS], ['brand', BRAND_CSS]].map(([name, text]) => styleElement(name, text))
     const removeTokens = ctx.theme.overrideTokens(THEME_SOURCE, themeTokens())
-    return () => { removeTokens(); styles.forEach(style => style.remove()) }
+    const stopScrolling = trackScrolling()
+    return () => { stopScrolling(); removeTokens(); styles.forEach(style => style.remove()) }
   }, 'dsh-theme: vora')
   const appearance = mountWallpaper(ctx, styleElement)
   ctx.slots.inject('dsh-plugins.panel', function* () { yield ctx.slots.register({ name: 'dsh-plugins.panel', key: 'theme' }, createPanel(appearance)) })

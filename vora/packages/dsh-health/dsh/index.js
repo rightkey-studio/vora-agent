@@ -55,7 +55,7 @@ export function apply(ctx) {
   const store = new HealthStore()
   const domain = new HealthDomain(store)
   const coordinator = new HealthCoordinator(domain)
-  // Eva's main task gets the health tools and the health-record skill on
+  // Vora's main task gets the health tools and the health-record skill on
   // whichever engine runs it; the Assistant may arrive after this plugin.
   ctx.inject(['assistantMain'], (scope) => {
     scope.effect(() => scope.assistantMain.provideCapabilities('健身饮食', { tools: createAssistantTools(domain), skills: [HEALTH_SKILL_DIRECTORY] }), 'dsh-health: assistant capabilities')

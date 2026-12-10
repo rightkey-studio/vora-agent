@@ -70,7 +70,7 @@ export const CSS = `
 .eva-dock{position:absolute;z-index:4;left:var(--eva-center);bottom:max(28px,env(safe-area-inset-bottom));transform:translateX(-50%);transition:left .5s var(--eva-ease)}
 .eva-attribution{position:absolute;bottom:12px;left:20px;font-size:10px;color:var(--eva-muted);pointer-events:none}
 
-/* The chat: Eva's own conversation, drawn by Assistant, in a panel the scene makes room for. */
+/* The chat: Vora's own conversation, drawn by Assistant, in a panel the scene makes room for. */
 .eva-chat-panel{position:absolute;z-index:3;top:20px;right:20px;bottom:20px;width:var(--eva-chat-width);display:flex;border:1px solid var(--eva-line);border-radius:20px;background:var(--eva-surface);overflow:hidden;transform-origin:100% 100%;animation:eva-chat-in .42s var(--eva-ease)}
 .eva-chat-panel[data-state=closed]{pointer-events:none;animation:eva-chat-out .18s cubic-bezier(.4,0,1,1) forwards}
 @keyframes eva-chat-in{from{opacity:0;transform:translateX(32px) scale(.96)}}

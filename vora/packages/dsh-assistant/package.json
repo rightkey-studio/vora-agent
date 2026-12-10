@@ -1,7 +1,7 @@
 {
   "name": "@dsh-plugins/dsh-assistant",
   "version": "0.1.0",
-  "description": "HiEva 伙伴系统：Eva 与各位伙伴各有资料、性格、独立记忆和一条主任务，时间线与聊天界面由插件持有；另有置顶项目。",
+  "description": "Vora 伙伴系统：Vora 与各位伙伴各有资料、性格、独立记忆和一条主任务，时间线与聊天界面由插件持有。",
   "type": "module",
   "private": true,
   "license": "MIT",
@@ -27,7 +27,7 @@
     "meta": {
       "id": "assistant",
       "name": "dsh-assistant",
-      "description": "个人助理：Eva 的主任务是你的主助理，HiEva 伙伴各有资料、性格、独立记忆与聊天，另有置顶项目。",
+      "description": "个人助理：Vora 的主任务是你的主助理，Vora 伙伴各有资料、性格、独立记忆与聊天。",
       "configSchema": {
         "fields": [
           {
@@ -48,7 +48,7 @@
             "contextType": "rule",
             "maxLength": 6000,
             "rows": 4,
-            "group": "Eva 主任务"
+            "group": "Vora 主任务"
           },
           {
             "key": "recordDestination",
@@ -61,7 +61,7 @@
             "contextType": "rule",
             "maxLength": 6000,
             "rows": 4,
-            "group": "Eva 主任务"
+            "group": "Vora 主任务"
           },
           {
             "key": "partnerPersona",

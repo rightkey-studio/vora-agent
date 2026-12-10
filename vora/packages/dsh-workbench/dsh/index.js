@@ -41,7 +41,7 @@ export async function apply(ctx) {
   ctx.provide('workbenchCapture', { version: 2, submit: (payload) => coordinator.capture(payload) })
   ctx.connection.register(ctx, RPC_CHANNEL, createRpcHandler(new WorkbenchRpc(workbench, coordinator)))
 
-  // Eva's main task gets the workbench tools and the organizer skill on
+  // Vora's main task gets the workbench tools and the organizer skill on
   // whichever engine runs it; the Assistant may arrive after this plugin.
   ctx.inject(['assistantMain'], (scope) => {
     scope.effect(() => scope.assistantMain.provideCapabilities('工作台', { tools: createAssistantTools(workbench), skills: [ORGANIZER_SKILL_DIRECTORY] }), 'dsh-workbench: assistant capabilities')

@@ -4,7 +4,7 @@ export const PARTNER_NAME_MAX_LENGTH = 40
 
 // Same identity rule on create and rename: NFKC first so full-width letters and
 // ideographic spaces fold before trimming, then case-insensitive. Invisible
-// code points are dropped so "Eva" followed by a zero-width space is not a new name.
+// code points are dropped so "Vora" followed by a zero-width space is not a new name.
 export function partnerNameKey(name) {
   return String(name).normalize('NFKC').replace(/\p{Default_Ignorable_Code_Point}/gu, '').trim().toLowerCase()
 }

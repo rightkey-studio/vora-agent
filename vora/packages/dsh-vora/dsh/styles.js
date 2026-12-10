@@ -95,26 +95,78 @@ export const STYLES = `
 .vora-account-item svg{flex:none;color:var(--vora-muted,var(--dsw-alias-label-secondary))}
 .vora-account-item-label{flex:1;min-width:0}
 .vora-account-item[data-disabled]{color:var(--vora-muted,var(--dsw-alias-label-secondary));cursor:default}
-/* The "connect a model" card under the new-conversation composer (Cindy's ConnectProviderCard): a surface card in the
-   composer stack, one action row, dismissible. It is a quiet guide, not a warning, so it stays neutral. */
-.vora-model-card{display:flex;flex-direction:column;gap:12px;margin:0 var(--dsh-composer-side-clearance,0px);padding:16px;border:1px solid var(--vora-line,var(--dsw-alias-border-l2));border-radius:var(--vora-radius-card,16px);background:var(--vora-surface,var(--dsw-alias-bg-layer-1));color:var(--vora-ink,var(--dsw-alias-label-primary));font-size:13px;line-height:1.5;animation:vora-stage-in var(--vora-panel-in,240ms ease-out)}
-.vora-model-card-head{display:flex;align-items:flex-start;gap:12px}
-.vora-model-card-copy{display:flex;flex:1;flex-direction:column;gap:2px;min-width:0}
-.vora-model-card-title{margin:0;font-size:14px;font-weight:600;line-height:1.35}
-.vora-model-card-desc{margin:0;color:var(--vora-muted,var(--dsw-alias-label-secondary));font-size:12px}
-.vora-model-card-close{display:grid;flex:none;place-items:center;width:32px;height:32px;margin:-8px -8px 0 0;padding:0;border:0;border-radius:var(--vora-radius-button,12px);background:transparent;color:var(--vora-muted,var(--dsw-alias-label-secondary));cursor:pointer;transition:background-color var(--vora-duration-feedback,150ms)}
-.vora-model-card-close:hover{background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover));color:var(--vora-ink,var(--dsw-alias-label-primary))}
-.vora-model-card-row{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 12px 8px 8px;border:1px solid var(--vora-line,var(--dsw-alias-border-l2));border-radius:var(--vora-radius-button,12px);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;transition:background-color var(--vora-duration-feedback,150ms)}
-.vora-model-card-row:hover{background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover))}
-.vora-model-card-icon{display:grid;flex:none;place-items:center;width:32px;height:32px;border-radius:var(--vora-radius-sm,8px);background:var(--vora-control,var(--dsw-alias-bg-layer-2));color:var(--vora-ink,var(--dsw-alias-label-primary))}
-.vora-model-card-text{display:flex;flex:1;flex-direction:column;min-width:0}
-.vora-model-card-label{overflow:hidden;font-weight:500;text-overflow:ellipsis;white-space:nowrap}
-.vora-model-card-sub{overflow:hidden;color:var(--vora-muted,var(--dsw-alias-label-secondary));font-size:12px;text-overflow:ellipsis;white-space:nowrap}
-.vora-model-card-chevron{display:grid;flex:none;color:var(--vora-faint,var(--dsw-alias-label-tertiary))}
-.vora-model-card :focus,.vora-model-card :focus-visible{outline:none}
+/* Under the new-conversation composer (hero-start.js): the block hangs below the input bar out of flow, so the card
+   keeps the hero's centre (KB-263). Its left edge is the card's: the bar pads its sides by the composer clearance. */
+[data-composer-seat] :has(>.vora-hero-start){position:relative}
+.vora-hero-start{position:absolute;top:calc(100% + 10px);left:var(--dsh-composer-side-clearance,0px);right:var(--dsh-composer-side-clearance,0px);display:flex;flex-direction:column;gap:10px;animation:vora-fade-in var(--vora-panel-in,240ms ease-out)}
+.vora-hero-ways{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-left:4px}
+.vora-hero-ways-lead{color:var(--vora-muted,var(--dsw-alias-label-secondary));font-size:12px}
+.vora-hero-way{display:inline-flex;align-items:center;gap:6px;height:32px;min-height:32px;padding:0 12px 0 10px;border:1px solid var(--vora-edge-float,var(--dsw-alias-border-l1));border-radius:var(--vora-radius-full,9999px);background:var(--vora-glass-thin,var(--dsw-alias-bg-layer-1));backdrop-filter:var(--vora-glass-thin-filter,none);color:var(--vora-ink,var(--dsw-alias-label-primary));font:inherit;font-size:13px;white-space:nowrap;cursor:pointer;transition:background-color var(--vora-duration-feedback,150ms)}
+.vora-hero-way:hover{background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover))}
+.vora-hero-way svg{flex:none;color:var(--vora-muted,var(--dsw-alias-label-secondary))}
+.vora-hero-way[aria-busy]{color:var(--vora-muted,var(--dsw-alias-label-secondary));cursor:progress}
+.vora-hero-suggestions{display:flex;flex-direction:column;align-items:flex-start}
+.vora-hero-tasks{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.vora-hero-glide{position:absolute;left:0;top:0;z-index:0;border-radius:var(--vora-radius-full,9999px);background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover));opacity:0;pointer-events:none}
+.vora-hero-task{position:relative;z-index:1;display:inline-flex;align-items:center;gap:10px;max-width:100%;height:36px;min-height:36px;padding:0 12px;border:0;border-radius:var(--vora-radius-full,9999px);background:transparent;color:var(--vora-muted,var(--dsw-alias-label-secondary));font:inherit;font-size:14px;cursor:pointer;transition:color var(--vora-duration-feedback,150ms)}
+.vora-hero-task[data-menu-active]{color:var(--vora-ink,var(--dsw-alias-label-primary))}
+.vora-hero-task svg{flex:none}
+.vora-hero-task-label{overflow:hidden;min-width:0;text-overflow:ellipsis;white-space:nowrap}
+.vora-hero-foot{display:flex;gap:4px;padding-left:4px;opacity:0;transition:opacity var(--vora-duration-feedback,150ms)}
+.vora-hero-suggestions:hover .vora-hero-foot{opacity:1}
+.vora-hero-foot-action{display:inline-flex;align-items:center;gap:4px;height:24px;min-height:24px;padding:0 8px;border:0;border-radius:var(--vora-radius-full,9999px);background:transparent;color:var(--vora-faint,var(--dsw-alias-label-tertiary));font:inherit;font-size:12px;cursor:pointer}
+.vora-hero-foot-action:hover{background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover));color:var(--vora-muted,var(--dsw-alias-label-secondary))}
+.vora-hero-start :focus,.vora-hero-start :focus-visible{outline:none}
+/* Settings → Models, after the providers list (model-sources.js): one list of the sources that need no API key. */
+.vora-sources{display:flex;flex-direction:column;gap:8px;margin-top:24px}
+.vora-sources-title{margin:0;color:var(--vora-faint,var(--dsw-alias-label-tertiary));font-size:12px;font-weight:500}
+.vora-sources-list{display:flex;flex-direction:column;border:1px solid var(--vora-line,var(--dsw-alias-border-l1));border-radius:var(--vora-radius-card,16px);overflow:hidden}
+.vora-source+.vora-source{border-top:1px solid var(--vora-line,var(--dsw-alias-border-l1))}
+.vora-source-row{display:flex;align-items:center;gap:12px;padding:10px 14px 10px 10px}
+.vora-source-toggle{display:flex;flex:1;align-items:center;gap:12px;min-width:0;padding:4px;border:0;border-radius:var(--vora-radius-input,10px);background:transparent;color:inherit;font:inherit;text-align:left}
+button.vora-source-toggle{cursor:pointer;transition:background-color var(--vora-duration-feedback,150ms)}
+button.vora-source-toggle:hover{background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover))}
+.vora-source-mark{display:grid;flex:none;place-items:center;width:32px;height:32px;border-radius:var(--vora-radius-sm,8px);background:var(--vora-control,var(--dsw-alias-bg-layer-2));color:var(--vora-ink,var(--dsw-alias-label-primary))}
+.vora-source-glyph{font-size:14px;font-weight:700}
+.vora-source-name{display:flex;flex:1;flex-direction:column;min-width:0}
+.vora-source-title{font-size:14px;font-weight:500}
+.vora-source-sub{overflow:hidden;color:var(--vora-muted,var(--dsw-alias-label-secondary));font-size:12px;text-overflow:ellipsis;white-space:nowrap}
+.vora-source-status{display:inline-flex;flex:none;align-items:center;gap:6px;color:var(--vora-muted,var(--dsw-alias-label-secondary));font-size:12px;white-space:nowrap}
+.vora-source-status i{width:7px;height:7px;border-radius:50%;background:var(--vora-faint,var(--dsw-alias-label-tertiary))}
+.vora-source-status[data-tone="ok"] i{background:var(--vora-success,var(--dsw-alias-state-success-primary))}
+.vora-source-status[data-tone="warn"] i{background:var(--vora-warning,var(--dsw-alias-state-warning-primary))}
+.vora-source-chevron{display:grid;flex:none;color:var(--vora-faint,var(--dsw-alias-label-tertiary));transition:transform var(--vora-duration-feedback,150ms)}
+.vora-source[data-open] .vora-source-chevron{transform:rotate(180deg)}
+.vora-source-action{flex:none;height:30px;min-height:30px;padding:0 12px;border:1px solid var(--vora-line,var(--dsw-alias-border-l1));border-radius:var(--vora-radius-button,12px);background:var(--vora-control,var(--dsw-alias-bg-layer-2));color:var(--vora-ink,var(--dsw-alias-label-primary));font:inherit;font-size:13px;white-space:nowrap;cursor:pointer;transition:background-color var(--vora-duration-feedback,150ms)}
+.vora-source-action:hover{background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover))}
+.vora-source-action[data-variant="primary"]{border-color:transparent;background:var(--vora-primary,var(--dsw-alias-button-primary-fill));color:var(--vora-on-primary,var(--dsw-alias-label-primary-inverted))}
+.vora-source-action[data-variant="primary"]:hover{background:var(--vora-primary-hover,var(--dsw-alias-button-primary-fill-hover))}
+.vora-source-action[aria-disabled]{opacity:.45;cursor:default}
+.vora-source-action[aria-busy]{cursor:progress}
+.vora-source-details{display:flex;flex-direction:column;gap:8px;padding:0 18px 14px 62px;font-size:12px}
+.vora-source-fact{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px}
+.vora-source-fact-label{color:var(--vora-muted,var(--dsw-alias-label-secondary))}
+.vora-source-fact-dots{height:0;border-bottom:1px dotted var(--vora-line,var(--dsw-alias-border-l1))}
+.vora-source-fact-value{font-variant-numeric:tabular-nums}
+.vora-source-links{display:flex;gap:4px;margin-left:-8px}
+.vora-source-link{height:26px;min-height:26px;padding:0 8px;border:0;border-radius:var(--vora-radius-input,10px);background:transparent;color:var(--vora-accent-text,var(--dsw-alias-link));font:inherit;font-size:12px;cursor:pointer}
+.vora-source-link:hover{background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover))}
+.vora-source-meter{display:flex;flex-direction:column;gap:5px}
+.vora-source-meter-head{display:flex;justify-content:space-between;gap:12px;color:var(--vora-muted,var(--dsw-alias-label-secondary));font-variant-numeric:tabular-nums}
+.vora-source-meter-track{height:6px;border-radius:var(--vora-radius-full,9999px);background:var(--vora-accent-soft,var(--dsw-alias-bg-layer-2));overflow:hidden}
+.vora-source-meter-fill{display:block;height:100%;border-radius:inherit;background:var(--vora-accent,var(--dsw-alias-state-business-primary))}
+.vora-source-switch{display:flex;align-items:center;gap:12px;margin-top:2px}
+.vora-source-switch-text{display:flex;flex:1;flex-direction:column;min-width:0;font-size:13px}
+.vora-source-switch-note{color:var(--vora-faint,var(--dsw-alias-label-tertiary));font-size:12px}
+.vora-switch{position:relative;flex:none;width:32px;height:18px;min-height:18px;padding:0;border:1px solid var(--vora-line-strong,var(--dsw-alias-border-l2));border-radius:var(--vora-radius-full,9999px);background:var(--vora-control,var(--dsw-alias-bg-layer-2));cursor:pointer;transition:background-color var(--vora-duration-feedback,150ms)}
+.vora-switch[data-state="checked"]{border-color:transparent;background:var(--vora-accent,var(--dsw-alias-state-business-primary))}
+.vora-switch[aria-busy]{cursor:progress;opacity:.6}
+.vora-switch-thumb{position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--vora-faint,var(--dsw-alias-label-tertiary));transition:transform var(--vora-duration-feedback,150ms)}
+.vora-switch[data-state="checked"] .vora-switch-thumb{transform:translateX(14px);background:var(--vora-on-accent,var(--dsw-alias-label-primary-inverted))}
+.vora-sources :focus,.vora-sources :focus-visible{outline:none}
 @keyframes vora-pop-in{from{opacity:0;transform:scale(.9)}}
 @keyframes vora-pop-out{to{opacity:0;transform:scale(.95)}}
-@media (prefers-reduced-motion:reduce){.vora-field-bubble,.vora-stage-bubble,.vora-account-menu,.vora-credits-panel,.vora-model-card{animation-name:vora-fade-in}:is(.vora-account-menu,.vora-credits-panel)[data-state="closed"]{animation-name:vora-fade-out}.vora-gate-primary{transition:none}.vora-account-avatar[data-waiting]{animation:none}}
+@media (prefers-reduced-motion:reduce){.vora-field-bubble,.vora-stage-bubble,.vora-account-menu,.vora-credits-panel{animation-name:vora-fade-in}:is(.vora-account-menu,.vora-credits-panel)[data-state="closed"]{animation-name:vora-fade-out}.vora-gate-primary{transition:none}.vora-account-avatar[data-waiting]{animation:none}}
 @keyframes vora-fade-in{from{opacity:0}}
 @keyframes vora-fade-out{to{opacity:0}}
 `
