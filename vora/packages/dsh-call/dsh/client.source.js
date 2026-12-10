@@ -123,8 +123,8 @@ export function apply(ctx) {
   }
   ctx.slots.inject('shell.overlay', function* () { yield ctx.slots.register({ name: 'shell.overlay', id: 'dsh-call', order: 1000, label: 'DSH Call', children: { 'dsh-call.character': { kind: 'single', scope: 'root' }, 'dsh-call.actions': { kind: 'list', scope: 'root' } } }, Overlay) })
   ctx.slots.inject('dsh-call.character', function* () { yield ctx.slots.register({ name: 'dsh-call.character', id: 'dsh-call-fallback', priority: 100 }, CharacterFallback) })
-  // Super DSH declares this slot inside the dsh-call card; without the Hub the panel simply has no host.
-  ctx.slots.inject('dsh-plugins.panel', function* () { yield ctx.slots.register({ name: 'dsh-plugins.panel', key: 'dsh-call' }, props => h(WakePanel, { client, draft: props.draft, dirty: props.dirty, save: props.save, ui: props.ui })) })
+  // The Hub declares this slot on the 语音通话 settings page; without the Hub the panel simply has no host.
+  ctx.slots.inject('dsh-plugins.panel.voice', function* () { yield ctx.slots.register({ name: 'dsh-plugins.panel.voice', key: 'dsh-call' }, props => h(WakePanel, { client, draft: props.draft, dirty: props.dirty, save: props.save, ui: props.ui })) })
   ctx.effect(() => {
     const style = document.createElement('style'); style.textContent = CSS + CHAT_CSS + WAKE_SETTINGS_CSS; document.head.appendChild(style)
     return () => { style.remove(); return client.dispose() }

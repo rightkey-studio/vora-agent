@@ -54,7 +54,7 @@ dsh --profile web
 - 工作台使用独立导航和界面，AI 操作复用 Assistant 主会话与产品业务规则。没有可用的唯一主会话时，原始投递仍保存，自动识别与 AI 动作不派发。
 - Call 负责本地音频、待机和云端通话。Vora 通过 Call 视觉服务接入，聊天使用 Assistant 主会话；退出视觉界面不挂断语音。配套接口升级的部署与验收见对应文档。
 - Home、Music、Douyin 通过 Host 工具操作外部环境，结果按实际回读报告；注册工具不等于所有会话、设备和权限组合都已验收。
-- Hub 在「设置 → Vora」统一管理配置与启停；启停权威是 DSH Loader，私有配置文件不维护第二道开关。密钥只存 Host，浏览器只获得已配置状态，详见[配置契约](docs/Knowledge/standards/conventions.md#配置文件格式dsh-pluginsconfigjson0600)。
+- Hub 在设置页的「插件」「语音通话」「外观」「个性化」各处统一管理配置与启停（[Hub](docs/dsh-plugin/hub.md#设置页)）；启停权威是 DSH Loader，私有配置文件不维护第二道开关。密钥只存 Host，浏览器只获得已配置状态，详见[配置契约](docs/Knowledge/standards/conventions.md#配置文件格式dsh-pluginsconfigjson0600)。
 - Remote 配对设备拥有当前 DSH 的完整操作权，包括运行 Agent 和执行已授权工具，只向可信设备授权。不要为公开域名配置 DSH `trusted-host`；公网入口、撤销及 Named Tunnel 验收边界见 [Remote](docs/dsh-plugin/dsh-remote.md)。
 
 ## 开发入口

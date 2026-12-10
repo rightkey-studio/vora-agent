@@ -67,6 +67,11 @@ export const STYLES = `
 .vora-account>.vora-account-trigger{position:absolute;inset:0;width:auto;height:auto;padding:0;border:0;border-radius:inherit;background:transparent;cursor:pointer}
 .vora-account-trigger{box-sizing:border-box;display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--vora-ink,var(--dsw-alias-label-primary));font:inherit;cursor:pointer;transition:background-color var(--vora-duration-feedback,150ms)}
 .vora-account-trigger:not([data-wide]):is(:hover,[data-state="open"]){background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover))}
+.vora-settings-account{display:flex;align-items:center;gap:12px;padding:16px 0;border-bottom:.5px solid var(--dsw-alias-border-l2)}
+.vora-settings-account>.vora-account-avatar{width:40px;height:40px;font-size:16px}
+.vora-settings-account-text{flex:1;min-width:0}
+.vora-settings-account-name{overflow:hidden;font-size:14px;line-height:20px;text-overflow:ellipsis;white-space:nowrap}
+.vora-settings-account-detail{margin-top:4px;overflow:hidden;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
 .vora-account-avatar{position:relative;display:grid;flex:none;place-items:center;box-sizing:border-box;width:32px;height:32px;overflow:hidden;border:1px solid var(--vora-edge-float,var(--dsw-alias-border-l1));border-radius:50%;corner-shape:round;background:var(--vora-glass-thin,var(--dsw-alias-bg-layer-1));color:var(--vora-ink,var(--dsw-alias-label-primary));font-size:14px;font-weight:500}
 .vora-account-avatar[data-picture]{border:0}
 .vora-account-avatar[data-waiting]{border:0;background:color-mix(in srgb,currentColor 12%,transparent);animation:vora-avatar-wait 1.1s ease-in-out infinite alternate}

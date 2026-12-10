@@ -31,7 +31,8 @@
       "name": "dsh-vora",
       "description": "Vora 连接：登录 Vora 账号或暂不登录；侧栏底部的账户入口提供设置与退出登录，需要账号的功能会请访客登录。",
       "configSchema": null,
-      "layer": "platform"
+      "layer": "platform",
+      "settingsPlacement": "hidden"
     },
     "engines": {
       "dsh": ">=0.2.1-rc.3"

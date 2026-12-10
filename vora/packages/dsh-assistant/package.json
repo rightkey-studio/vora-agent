@@ -96,7 +96,8 @@
       "contextRulesFile": "prompts/rules.json",
       "contextRpc": "/dsh-assistant",
       "contextSchemaVersion": 1,
-      "layer": "foundation"
+      "layer": "foundation",
+      "settingsPlacement": "personalization"
     },
     "engines": {
       "dsh": ">=0.2.1-rc.3"

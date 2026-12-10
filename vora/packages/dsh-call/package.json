@@ -227,6 +227,7 @@
       "contextRulesFile": "prompts/rules.json",
       "contextSchemaVersion": 1,
       "layer": "interaction",
+      "settingsPlacement": "voice",
       "settingsPanel": {
         "group": "本地唤醒"
       }

@@ -198,6 +198,6 @@ export function apply(ctx) {
     return () => { stopScrolling(); removeTokens(); styles.forEach(style => style.remove()) }
   }, 'dsh-theme: vora')
   const appearance = mountWallpaper(ctx, styleElement)
-  ctx.slots.inject('dsh-plugins.panel', function* () { yield ctx.slots.register({ name: 'dsh-plugins.panel', key: 'theme' }, createPanel(appearance)) })
+  ctx.slots.inject('dsh-plugins.panel.appearance', function* () { yield ctx.slots.register({ name: 'dsh-plugins.panel.appearance', key: 'theme' }, createPanel(appearance)) })
   registerBrand(ctx.slots)
 }

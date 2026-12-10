@@ -1,12 +1,16 @@
 import { ContextPanel } from './context-panel.js'
 // @dsh-plugins/dsh-hub —— 浏览器半边。
 //
-// 设置面板一级导航「Vora」（Super DSH 插件的设置页）：插件状态、启停开关与可展开配置统一在一张卡片中。
+// Vora Agent 设置页里的插件部分：「插件」页的 Vora 插件页签、「语音通话」页，以及外观、个性化页里各插件的设置块。
+// 插件按 meta.settingsPlacement 放到对应位置（默认「插件」页）；每处都是同一张卡片：状态、启停开关与配置。
 // 数据走宿主回环路由 /dsh-plugins/hub；密钥只显示「已保存/未设置」，永不下发。
 import { Select as SelectPrimitive, Tooltip as TooltipPrimitive } from 'radix-ui'
 import * as react from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { ArrowDown01Icon, HelpCircleIcon } from '@hugeicons/core-free-icons'
+import { Switch as HostSwitch } from '@deepseek-ai/dsh-client-ui-primitives'
+import {
+  AiChipIcon, ArrowDown01Icon, HelpCircleIcon, HistoryIcon, Mic01Icon, PaintBoardIcon, PuzzleIcon, Settings02Icon, SparklesIcon,
+} from '@hugeicons/core-free-icons'
 import { setPluginEnabled } from './lifecycle.js'
 import { PreviewAudio } from './preview-audio.js'
 import { UPDATES_CSS, UpdateNotice, UpdatesSection, WhatsNew } from './updates-client.js'
@@ -16,14 +20,26 @@ import { UPDATES_CSS, UpdateNotice, UpdatesSection, WhatsNew } from './updates-c
     var useState = react.useState
     var useRef = react.useRef
 
-    var LAYERS = [
-      ['platform', '平台底座'],
-      ['foundation', '基础层'],
-      ['interaction', '交互层'],
-      ['control', '控制层'],
-      ['product', '应用层'],
-      ['other', '其他'],
+    // The Plugins page's two groups: the apps in the sidebar, and everything that extends what Vora can do.
+    var PLUGIN_GROUPS = [
+      ['apps', '插件应用', function (plugin) { return plugin.layer === 'product' }],
+      ['extensions', '扩展能力', function (plugin) { return plugin.layer !== 'product' }],
     ]
+    // Each placement outside the Plugins page renders its plugins' panels through its own slot: one slot has one
+    // declarer, and each page is a separate registration.
+    function panelSlotFor(placement) {
+      return placement === 'plugins' ? 'dsh-plugins.panel' : 'dsh-plugins.panel.' + placement
+    }
+    // Nav icons for every settings page, so the rail draws from one icon set (DESIGN.md §6.10).
+    var SECTION_ICONS = {
+      general: Settings02Icon,
+      appearance: PaintBoardIcon,
+      personalization: SparklesIcon,
+      models: AiChipIcon,
+      voice: Mic01Icon,
+      plugins: PuzzleIcon,
+      'vora-updates': HistoryIcon,
+    }
     var PLUGIN_TITLES = {
       'assistant': '个人助理',
       'dsh-call': '语音通话',
@@ -34,15 +50,23 @@ import { UPDATES_CSS, UpdateNotice, UpdatesSection, WhatsNew } from './updates-c
       'home': '米家智能家居',
       'agent-desktop': '桌面控制',
       'dsh-remote': '手机互联',
-      'theme': '主题外观',
+      'theme': 'Vora 主题',
       'xiaohongshu': '小红书',
       'douyin': '抖音',
     }
     var NS = 'dsh-plugins'
     var zh = {
-      nav: 'Vora',
-      updates: '更新',
-      empty: '未发现已安装的 Super DSH 插件。',
+      tab: 'Vora 插件',
+      voice: '语音通话',
+      voiceSwitch: '开启语音通话',
+      updates: '更新日志',
+      notifications: '通知',
+      notificationsHint: '任务完成、伙伴消息时提醒你',
+      notReady: '暂未开放',
+      notInstalled: '未安装',
+      themeHint: '关闭后回到 DSH 官方外观',
+      assistantRules: 'Vora 主任务与伙伴',
+      empty: '未发现已安装的 Vora 插件。',
       errorPrefix: '加载失败：',
       loading: '加载中…',
       enabled: '已启用',
@@ -86,9 +110,17 @@ import { UPDATES_CSS, UpdateNotice, UpdatesSection, WhatsNew } from './updates-c
       unknownField: '未知字段',
     }
     var en = {
-      nav: 'Vora',
-      updates: 'Updates',
-      empty: 'No Super DSH packages found.',
+      tab: 'Vora plugins',
+      voice: 'Voice calls',
+      voiceSwitch: 'Turn on voice calls',
+      updates: 'Changelog',
+      notifications: 'Notifications',
+      notificationsHint: 'Alerts when a task finishes or a partner messages you',
+      notReady: 'Not available yet',
+      notInstalled: 'Not installed',
+      themeHint: 'Turn off to return to the official DSH look',
+      assistantRules: 'Vora main task and partners',
+      empty: 'No Vora plugins found.',
       errorPrefix: 'Failed to load: ',
       loading: 'Loading…',
       enabled: 'Enabled',
@@ -136,7 +168,7 @@ import { UPDATES_CSS, UpdateNotice, UpdatesSection, WhatsNew } from './updates-c
     // official DSH tokens as fallbacks, so the form looks official without the theme. Portaled popovers and tooltips
     // carry the same layer.
     var SETTINGS_CSS = [
-      '.dshp-section,.dshp-select-popover,.dshp-tooltip,.dshp-whatsnew,.dshp-notice{--dshp-accent:var(--vora-accent,var(--dsw-alias-state-business-primary,#3b76f6));--dshp-on-accent:var(--vora-on-accent,#fff);--dshp-text:var(--vora-ink,var(--dsw-alias-label-primary));--dshp-text-2:var(--vora-muted,var(--dsw-alias-label-secondary));--dshp-text-3:var(--vora-faint,var(--dsw-alias-label-tertiary,rgba(127,127,127,.8)));--dshp-border:var(--vora-line,var(--dsw-alias-border-l1,rgba(127,127,127,.22)));--dshp-border-strong:var(--vora-line-strong,var(--dsw-alias-border-l2,rgba(127,127,127,.34)));--dshp-surface:var(--vora-surface,var(--dsw-alias-bg-layer-1,#fff));--dshp-surface-sunken:var(--vora-well,color-mix(in srgb,var(--dsw-alias-bg-layer-2,rgba(127,127,127,.06)) 55%,transparent));--dshp-hover:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.08)));--dshp-switch-off:var(--vora-line-strong,var(--dsw-alias-interactive-bg-hover-accent,rgba(127,127,127,.28)));--dshp-danger:var(--vora-error,var(--dsw-alias-state-error-primary,#d73a49));--dshp-ok:var(--vora-success,var(--dsw-alias-state-success-primary,#2a9d63));--dshp-warn:var(--vora-warning,var(--dsw-alias-state-warn-label,var(--dshp-text-2)));--dshp-primary-fill:var(--vora-primary,var(--dsw-alias-button-primary-fill,#171c26));--dshp-primary-hover:var(--vora-primary-hover,var(--dsw-alias-button-primary-hover,#39465b));--dshp-primary-pressed:var(--vora-primary-hover,var(--dsw-alias-button-primary-hover,#39465b));--dshp-on-primary:var(--vora-on-primary,var(--dsw-alias-label-primary-inverted,#fff));--dshp-tooltip-bg:var(--vora-ink,var(--dsw-alias-tooltip-bg,#2e3440));--dshp-tooltip-text:var(--vora-canvas,var(--dsw-static-neutral-bluish-00,#fff));--dshp-radius-pill:var(--vora-radius-full,9999px);--dshp-radius-action:var(--vora-radius-button,var(--dsw-radius-sm,8px));--dshp-radius-inner:var(--vora-radius-input,8px);--dshp-radius-sm:var(--vora-radius-sm,8px);--dshp-radius-card:var(--vora-radius-card,12px);--dshp-motion-instant:80ms;--dshp-motion-fast:var(--vora-duration-feedback,150ms);--dshp-motion-base:200ms;--dshp-ease-out:cubic-bezier(.16,1,.3,1);--dshp-ease-move:cubic-bezier(.4,0,.2,1);--dshp-float-surface:var(--vora-glass-panel,var(--dsw-specific-menu,var(--dsw-alias-bg-layer-1,#fff)));--dshp-float-filter:var(--vora-glass-panel-filter,var(--dsw-menu-backdrop-filter,none));--dshp-shadow-menu:var(--vora-glass-shadow,var(--dsw-elevation-panel,0 12px 32px rgba(0,0,0,.18)))}',
+      '.dshp-section,.dshp-pref-row,.dshp-select-popover,.dshp-tooltip,.dshp-whatsnew,.dshp-notice{--dshp-accent:var(--vora-accent,var(--dsw-alias-state-business-primary,#3b76f6));--dshp-on-accent:var(--vora-on-accent,#fff);--dshp-text:var(--vora-ink,var(--dsw-alias-label-primary));--dshp-text-2:var(--vora-muted,var(--dsw-alias-label-secondary));--dshp-text-3:var(--vora-faint,var(--dsw-alias-label-tertiary,rgba(127,127,127,.8)));--dshp-border:var(--vora-line,var(--dsw-alias-border-l1,rgba(127,127,127,.22)));--dshp-border-strong:var(--vora-line-strong,var(--dsw-alias-border-l2,rgba(127,127,127,.34)));--dshp-surface:var(--vora-surface,var(--dsw-alias-bg-layer-1,#fff));--dshp-surface-sunken:var(--vora-well,color-mix(in srgb,var(--dsw-alias-bg-layer-2,rgba(127,127,127,.06)) 55%,transparent));--dshp-hover:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.08)));--dshp-switch-off:var(--vora-line-strong,var(--dsw-alias-interactive-bg-hover-accent,rgba(127,127,127,.28)));--dshp-danger:var(--vora-error,var(--dsw-alias-state-error-primary,#d73a49));--dshp-ok:var(--vora-success,var(--dsw-alias-state-success-primary,#2a9d63));--dshp-warn:var(--vora-warning,var(--dsw-alias-state-warn-label,var(--dshp-text-2)));--dshp-primary-fill:var(--vora-primary,var(--dsw-alias-button-primary-fill,#171c26));--dshp-primary-hover:var(--vora-primary-hover,var(--dsw-alias-button-primary-hover,#39465b));--dshp-primary-pressed:var(--vora-primary-hover,var(--dsw-alias-button-primary-hover,#39465b));--dshp-on-primary:var(--vora-on-primary,var(--dsw-alias-label-primary-inverted,#fff));--dshp-tooltip-bg:var(--vora-ink,var(--dsw-alias-tooltip-bg,#2e3440));--dshp-tooltip-text:var(--vora-canvas,var(--dsw-static-neutral-bluish-00,#fff));--dshp-radius-pill:var(--vora-radius-full,9999px);--dshp-radius-action:var(--vora-radius-button,var(--dsw-radius-sm,8px));--dshp-radius-inner:var(--vora-radius-input,8px);--dshp-radius-sm:var(--vora-radius-sm,8px);--dshp-radius-card:var(--vora-radius-card,12px);--dshp-motion-instant:80ms;--dshp-motion-fast:var(--vora-duration-feedback,150ms);--dshp-motion-base:200ms;--dshp-ease-out:cubic-bezier(.16,1,.3,1);--dshp-ease-move:cubic-bezier(.4,0,.2,1);--dshp-float-surface:var(--vora-glass-panel,var(--dsw-specific-menu,var(--dsw-alias-bg-layer-1,#fff)));--dshp-float-filter:var(--vora-glass-panel-filter,var(--dsw-menu-backdrop-filter,none));--dshp-shadow-menu:var(--vora-glass-shadow,var(--dsw-elevation-panel,0 12px 32px rgba(0,0,0,.18)))}',
       '.dshp-section{max-width:720px;color:var(--dshp-text);display:flex;flex-direction:column;gap:14px}',
       '.dshp-heading{margin:0;font-size:18px;font-weight:600;line-height:1.4}',
       '.dshp-panel{min-width:0;display:flex;flex-direction:column;gap:12px}',
@@ -153,6 +185,13 @@ import { UPDATES_CSS, UpdateNotice, UpdatesSection, WhatsNew } from './updates-c
       '.dshp-card-trail{display:flex;align-items:center;gap:12px;flex:none;margin-left:auto}',
       '.dshp-card-toggle{appearance:none;display:grid;place-items:center;flex:none;width:28px;height:28px;padding:0;border:0;border-radius:var(--dshp-radius-inner);background:none;color:var(--dshp-text-3);font:inherit}',
       'button.dshp-card-toggle{cursor:pointer}button.dshp-card-toggle:hover{background:var(--dshp-hover);color:var(--dshp-text)}',
+      '.dshp-card-hint{flex-basis:100%;color:var(--dshp-text-3);font-size:12px;line-height:1.5}',
+      // A row on a host page (通用 › 通知) matches the host's own preference rows.
+      '.dshp-pref-row{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:16px 0;border-bottom:.5px solid var(--dsw-alias-border-l2)}',
+      '.dshp-pref-title{display:flex;align-items:center;gap:8px;font-size:14px;line-height:20px}',
+      '.dshp-pref-hint{margin-top:4px;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px}',
+      '.dshp-pref-row[aria-disabled=true] .dshp-pref-title,.dshp-pref-row[aria-disabled=true] .dshp-pref-hint{opacity:.55}',
+      '.dshp-appearance{padding:16px 0}',
       '.dshp-row-name{font-size:14px;font-weight:600;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
       '.dshp-badge{white-space:nowrap;background:var(--dshp-hover);color:var(--dshp-text-2);border-radius:var(--dshp-radius-pill);padding:1px 8px;font-size:11px;font-weight:500;line-height:17px;flex:none}',
       '.dshp-badge-bad{background:color-mix(in srgb,var(--dshp-danger) 14%,transparent);color:var(--dshp-danger)}',
@@ -638,7 +677,9 @@ import { UPDATES_CSS, UpdateNotice, UpdatesSection, WhatsNew } from './updates-c
           var draft = Object.assign(seedDraft(plugin), edits)
           var visible = fields.filter(function (field) { return isFieldVisible(schema, field, draft) })
           var configurable = plugin.enabled && (visible.length > 0 || plugin.panel !== null && plugin.panel !== undefined)
-          var open = configurable && openState[0]
+          // A plugin with a page of its own (voice, a block on Appearance or Personalization) shows its settings whenever it is on.
+          var standalone = props.standalone === true
+          var open = configurable && (standalone || openState[0])
           var dirty = visible.some(function (field) { return isFieldEdited(plugin, field, draft) })
           var atDefaults = visible.every(function (field) { return field.type === 'secret' || sameValue(draft[field.key], defaultFieldValue(field)) })
           var errors = Object.fromEntries(visible.map(function (field) { return [field.key, fieldError(field, draft[field.key], t2)] }))
@@ -780,7 +821,7 @@ import { UPDATES_CSS, UpdateNotice, UpdatesSection, WhatsNew } from './updates-c
           var body = null
           if (open) {
             var panelGroup = plugin.panel && plugin.panel.group ? plugin.panel.group : null
-            var panel = plugin.panel ? props.renderSlot('dsh-plugins.panel', { plugin: plugin, draft: draft, dirty: dirty, save: save, setField: setField, ui: PANEL_UI }, { entryKey: plugin.id, fallback: null }) : null
+            var panel = plugin.panel ? props.renderSlot(props.panelSlot, { plugin: plugin, draft: draft, dirty: dirty, save: save, setField: setField, ui: PANEL_UI }, { entryKey: plugin.id, fallback: null }) : null
             // `control: 'panel'` fields are edited by the plugin's panel through setField and apply the same way.
             var rows = visible.filter(function (field) { return field.control !== 'panel' })
             var groups = []
@@ -798,24 +839,26 @@ import { UPDATES_CSS, UpdateNotice, UpdatesSection, WhatsNew } from './updates-c
               plugin.contextRpc ? h(ContextPanel, { plugin: plugin, Select: Select, rpc: props.rpc }) : null)
           }
 
-          var displayName = PLUGIN_TITLES[plugin.id] || plugin.name
+          var displayName = props.title || PLUGIN_TITLES[plugin.id] || plugin.name
+          var collapsible = configurable && !standalone
           var toggleOpen = function () { openState[1](!open) }
           var hasForm = configurable && visible.length > 0
           // Edits that cannot apply yet: invalid, a secret still being entered, or a failed save.
           var unsaved = dirty && !saving && (invalid || held || status.phase === 'error')
           // Left: identity and save state. Right, fixed: restore defaults, chevron, switch.
           var lead = h('div', {
-            className: 'dshp-card-lead', 'data-clickable': configurable ? 'true' : undefined,
-            onClick: configurable ? function (event) { if (!event.target.closest('button')) toggleOpen() } : undefined,
+            className: 'dshp-card-lead', 'data-clickable': collapsible ? 'true' : undefined,
+            onClick: collapsible ? function (event) { if (!event.target.closest('button')) toggleOpen() } : undefined,
           },
             h('div', { className: 'dshp-row-main' },
               h('span', { className: 'dshp-row-name' }, displayName),
               phaseBadge(plugin, t2),
               unsaved ? h('span', { className: 'dshp-unsaved' }, t2.unsaved) : null,
-              h('span', { className: 'dshp-card-status', role: 'status' }, saving ? t2.saving : status.phase === 'saved' ? t2.saved : '')))
+              h('span', { className: 'dshp-card-status', role: 'status' }, saving ? t2.saving : status.phase === 'saved' ? t2.saved : '')),
+            props.hint ? h('span', { className: 'dshp-card-hint' }, props.hint) : null)
           var trail = h('div', { className: 'dshp-card-trail' },
             hasForm && open ? h(PanelButton, { variant: confirmState[0] ? 'primary' : 'ghost', disabled: atDefaults && !confirmState[0], onClick: restoreDefaults }, confirmState[0] ? t2.confirmRestoreDefaults : t2.restoreDefaults) : null,
-            configurable
+            standalone ? null : configurable
               ? h('button', { type: 'button', 'aria-expanded': open, 'aria-label': displayName + '：' + (open ? t2.close : t2.open), className: 'dshp-card-toggle', onClick: toggleOpen },
                   h(HugeiconsIcon, { icon: ArrowDown01Icon, size: 16, className: 'dshp-chevron', strokeWidth: 1.5, 'aria-hidden': true }))
               : h('span', { className: 'dshp-card-toggle', 'aria-hidden': true }),
@@ -840,14 +883,14 @@ import { UPDATES_CSS, UpdateNotice, UpdatesSection, WhatsNew } from './updates-c
             body)
         }
 
-        function Section(props) {
+        // One summary of the managed plugins for whichever settings page is open, kept fresh while it is shown; toggles
+        // and saves go through it so a stale poll never rolls a card back.
+        function usePluginHub() {
           var summaryState = useState(null)
           var errorState = useState('')
           var loadErrorState = useState('')
           var busyState = useState(false)
           var summary = summaryState[0]
-          var error = errorState[0] || loadErrorState[0]
-          var busy = busyState[0]
           var requests = react.useRef({ generation: 0, busy: false })
           useEffect(function () {
             var alive = true
@@ -876,9 +919,6 @@ import { UPDATES_CSS, UpdateNotice, UpdatesSection, WhatsNew } from './updates-c
               document.removeEventListener('visibilitychange', reconcile)
             }
           }, [])
-          var refresh = function (body) {
-            summaryState[1](body)
-          }
           var toggle = function (id, enabled) {
             if (requests.current.busy) return Promise.reject(new Error('操作进行中'))
             var plugin = (summary.plugins || []).find(function (row) { return row.id === id })
@@ -895,7 +935,7 @@ import { UPDATES_CSS, UpdateNotice, UpdatesSection, WhatsNew } from './updates-c
               function (body) {
                 requests.current.busy = false
                 busyState[1](false)
-                refresh(body)
+                summaryState[1](body)
                 return body
               },
               function (err) {
@@ -921,48 +961,141 @@ import { UPDATES_CSS, UpdateNotice, UpdatesSection, WhatsNew } from './updates-c
               }) : Promise.resolve()
               return validation.then(function () { return postAction({ action: 'save-config', plugin: id, config: config }) }).then(function (body) {
                 requests.current.generation += 1
-                refresh(body)
+                summaryState[1](body)
                 return body
               })
             })
             saves.current = run.catch(function () {})
             return run
           }
-          var plugins = summary ? summary.plugins || [] : []
           var rpc = async function (channel, endpoint, payload) {
             if (!/^\/dsh-[a-z-]+$/.test(channel)) throw Error('上下文通道无效')
             var result = await scope.connection.rpc.call(channel, endpoint, payload, AbortSignal.timeout(15000))
             if (!result.ok) throw Error(result.error?.message || '上下文读取失败')
             return result.value
           }
-          var listBody = null
-          if (summary === null) listBody = h('p', { className: 'dshp-note' }, t('loading'))
-          else if (plugins.length === 0) listBody = h('p', { className: 'dshp-empty' }, t('empty'))
-          else listBody = LAYERS.map(function ([id, label]) {
-            var rows = plugins.filter(function (plugin) { return (plugin.layer || 'other') === id })
+          return {
+            plugins: summary ? summary.plugins || [] : null,
+            error: errorState[0] || loadErrorState[0],
+            busy: busyState[0],
+            toggle: toggle,
+            save: save,
+            rpc: rpc,
+          }
+        }
+
+        function hubCard(hub, plugin, props) {
+          return h(PluginCard, Object.assign({
+            key: plugin.id, plugin: plugin, t: labels(), busy: hub.busy, onToggle: hub.toggle, onSave: hub.save, rpc: hub.rpc,
+          }, props))
+        }
+
+        function hubAlert(hub) {
+          return hub.error !== '' ? h('p', { className: 'dshp-alert', role: 'alert' }, hub.error) : null
+        }
+
+        // 插件 › Vora 插件: every plugin without a page of its own, grouped by what it is to the user.
+        function PluginsTab(props) {
+          var hub = usePluginHub()
+          var placed = hub.plugins === null ? null : hub.plugins.filter(function (plugin) { return plugin.placement === 'plugins' })
+          var body
+          if (placed === null) body = h('p', { className: 'dshp-note' }, t('loading'))
+          else if (placed.length === 0) body = h('p', { className: 'dshp-empty' }, t('empty'))
+          else body = PLUGIN_GROUPS.map(function ([id, label, belongs]) {
+            var rows = placed.filter(belongs)
             if (!rows.length) return null
             return h('section', { key: id, className: 'dshp-layer', 'aria-label': label },
               h('h3', { className: 'dshp-layer-heading' }, label),
-              rows.map(function (plugin) { return h(PluginCard, { key: plugin.id, plugin: plugin, t: labels(), busy: busy, onToggle: toggle, onSave: save, renderSlot: props.renderSlot, rpc: rpc }) }),
-            )
+              rows.map(function (plugin) { return hubCard(hub, plugin, { renderSlot: props.renderSlot, panelSlot: panelSlotFor('plugins') }) }))
           })
-          return h(
-            'div',
-            { className: 'dshp-section' },
-            h('h2', { className: 'dshp-heading' }, t('nav')),
-            error !== '' ? h('p', { className: 'dshp-alert', role: 'alert' }, error) : null,
-            h('div', { className: 'dshp-panel' }, listBody),
-          )
+          return h('div', { className: 'dshp-section' }, hubAlert(hub), h('div', { className: 'dshp-panel' }, body))
         }
 
-        scope.slots.inject('settings.section', function* () {
+        // The plugins whose settings belong on another page, each as an always-open card there.
+        function placedCards(hub, placement, props) {
+          if (hub.plugins === null) return h('p', { className: 'dshp-note' }, t('loading'))
+          var rows = hub.plugins.filter(function (plugin) { return plugin.placement === placement })
+          if (!rows.length) return h('p', { className: 'dshp-empty' }, t('notInstalled'))
+          return rows.map(function (plugin) {
+            return hubCard(hub, plugin, Object.assign({ standalone: true, renderSlot: props.renderSlot, panelSlot: panelSlotFor(placement) }, props.card))
+          })
+        }
+
+        function PlacedBlock(props) {
+          var hub = usePluginHub()
+          return h('div', { className: 'dshp-section' },
+            props.heading ? h('h2', { className: 'dshp-heading' }, props.heading) : null,
+            hubAlert(hub),
+            placedCards(hub, props.placement, props))
+        }
+
+        function VoiceSection(props) {
+          return h(PlacedBlock, { placement: 'voice', heading: t('voice'), renderSlot: props.renderSlot, card: { title: t('voiceSwitch') } })
+        }
+
+        // 外观: the product theme follows the host's own rows. Its switch is the plugin's, so turning the theme off
+        // returns every surface to the official look.
+        function AppearanceBlock(props) {
+          return h('div', { className: 'dshp-appearance' },
+            h(PlacedBlock, { placement: 'appearance', renderSlot: props.renderSlot, card: { hint: t('themeHint') } }))
+        }
+
+        function PersonalizationBlock(props) {
+          return h(PlacedBlock, { placement: 'personalization', heading: PLUGIN_TITLES.assistant, renderSlot: props.renderSlot, card: { title: t('assistantRules') } })
+        }
+
+        // 通用 › 通知: shown before it exists so people know where it will be (U-125).
+        function NotificationsRow() {
+          return h('div', { className: 'dshp-pref-row', 'aria-disabled': 'true' },
+            h('div', null,
+              h('div', { className: 'dshp-pref-title' }, t('notifications'), h('span', { className: 'dshp-badge' }, t('notReady'))),
+              h('div', { className: 'dshp-pref-hint' }, t('notificationsHint'))),
+            h(HostSwitch, { checked: false, disabled: true, label: t('notifications'), onChange: function () {} }))
+        }
+
+        function sectionIcon(icon) {
+          return function (props) {
+            return h(HugeiconsIcon, { icon: icon, size: props.size, strokeWidth: 1.5, 'aria-hidden': true })
+          }
+        }
+
+        scope.slots.inject('settings.plugins.tab', function* () {
           yield scope.slots.register(
-            { name: 'settings.section', id: 'dsh-plugins', order: 20, label: () => t('nav'), locale: NS, children: { 'dsh-plugins.panel': { kind: 'keyed', scope: 'root' } } },
-            Section,
+            { name: 'settings.plugins.tab', id: 'vora', order: 0, label: () => t('tab'), locale: NS, children: { 'dsh-plugins.panel': { kind: 'keyed', scope: 'root' } } },
+            PluginsTab,
           )
         })
         scope.slots.inject('settings.section', function* () {
-          yield scope.slots.register({ name: 'settings.section', id: 'vora-updates', order: 30, label: () => t('updates'), locale: NS }, UpdatesSection)
+          yield scope.slots.register(
+            { name: 'settings.section', id: 'voice', order: 12, label: () => t('voice'), locale: NS, children: { 'dsh-plugins.panel.voice': { kind: 'keyed', scope: 'root' } } },
+            VoiceSection,
+          )
+        })
+        scope.slots.inject('settings.appearance.item', function* () {
+          yield scope.slots.register(
+            { name: 'settings.appearance.item', id: 'vora-theme', order: 20, children: { 'dsh-plugins.panel.appearance': { kind: 'keyed', scope: 'root' } } },
+            AppearanceBlock,
+          )
+        })
+        scope.slots.inject('settings.personalization.item', function* () {
+          yield scope.slots.register(
+            { name: 'settings.personalization.item', id: 'assistant', order: 10, children: { 'dsh-plugins.panel.personalization': { kind: 'keyed', scope: 'root' } } },
+            PersonalizationBlock,
+          )
+        })
+        scope.slots.inject('settings.general.item', function* () {
+          yield scope.slots.register({ name: 'settings.general.item', id: 'notifications', order: 40 }, NotificationsRow)
+        })
+        scope.slots.inject('settings.section', function* () {
+          yield scope.slots.register(
+            { name: 'settings.section', id: 'vora-updates', order: 100, label: () => t('updates'), locale: NS, children: { 'settings.updates.item': { kind: 'list', scope: 'root' } } },
+            UpdatesSection,
+          )
+        })
+        scope.slots.inject('settings.section.icon', function* () {
+          for (var id of Object.keys(SECTION_ICONS)) {
+            yield scope.slots.register({ name: 'settings.section.icon', id: id }, sectionIcon(SECTION_ICONS[id]))
+          }
         })
         scope.slots.inject('shell.overlay', function* () {
           yield scope.slots.register({ name: 'shell.overlay', id: 'dsh-hub-whatsnew', order: 100, label: t('updates') }, WhatsNew)

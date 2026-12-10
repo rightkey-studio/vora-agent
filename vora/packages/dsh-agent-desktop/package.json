@@ -31,6 +31,7 @@
       "name": "dsh-agent-desktop",
       "description": "通用 macOS 应用控制、用户授权的前台键鼠与窗口观察；视觉分析路由到 DSH 已配置的视觉模型。",
       "layer": "control",
+      "settingsPlacement": "hidden",
       "settingsPanel": {}
     },
     "engines": {

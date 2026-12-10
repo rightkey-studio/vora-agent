@@ -113,6 +113,7 @@ function describePlugin(entry, config, profileDir) {
     revision: settingsStore.read(id).revision,
     contextRpc: typeof meta.contextRpc === 'string' ? meta.contextRpc : null,
     panel: settingsPanel(meta.settingsPanel),
+    placement: settingsPlacement(meta.settingsPlacement),
     contextError,
     fiberPhase: entry.fiberPhase ?? null,
     schema: schema ?? null,
@@ -127,6 +128,14 @@ function describePlugin(entry, config, profileDir) {
 function settingsPanel(declaration) {
   if (declaration === null || typeof declaration !== 'object' || Array.isArray(declaration)) return null
   return typeof declaration.group === 'string' && declaration.group !== '' ? { group: declaration.group } : {}
+}
+
+// Where Vora Agent's settings show a plugin: its card on the Plugins page by default, or the page the
+// plugin's settings belong to. `hidden` keeps it out of settings altogether (the Vora connection, shelved plugins).
+const SETTINGS_PLACEMENTS = new Set(['plugins', 'appearance', 'personalization', 'voice', 'hidden'])
+
+function settingsPlacement(declaration) {
+  return SETTINGS_PLACEMENTS.has(declaration) ? declaration : 'plugins'
 }
 
 function isManagedPlugin(id) {
@@ -350,4 +359,4 @@ export function apply(ctx, config = {}) {
   }
 }
 
-export const __test = { applyConfigPatch, discoverPlugins, isManagedPlugin, publicConfigValue, contextDefaults, settingsPanel }
+export const __test = { applyConfigPatch, discoverPlugins, isManagedPlugin, publicConfigValue, contextDefaults, settingsPanel, settingsPlacement }
