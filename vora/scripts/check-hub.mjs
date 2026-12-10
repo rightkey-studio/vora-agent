@@ -153,7 +153,7 @@ assert.match(clientBundle, /window\.__ModuleLoader__\.load/)
     field('count', { type: 'number', default: 3, min: 1, max: 10 }),
     field('rule', { type: 'textarea', default: 'built-in', emptyUsesDefault: true, contextRule: 'rule', group: '规则' }),
   ]
-  const plugin = (id, extra) => ({ id, package: '@dsh-plugins/' + id, name: id, layer: 'interaction', enabled: true, revision: 1, contextRpc: null, contextError: null, panel: null, hasSecrets: {}, config: {}, ...extra })
+  const plugin = (id, extra) => ({ id, package: '@dsh-plugins/' + id, name: id, layer: 'interaction', enabled: true, revision: 1, contextRpc: null, contextError: null, panel: null, placement: 'plugins', hasSecrets: {}, config: {}, ...extra })
   let summary = { plugins: [
     plugin('demo', { schema: { fields: demoFields }, config: { route: 'a', count: 5, rule: 'custom' } }),
     plugin('demo-b', { schema: { fields: demoFields }, config: { route: 'b', count: 3, rule: 'built-in' } }),
@@ -162,6 +162,8 @@ assert.match(clientBundle, /window\.__ModuleLoader__\.load/)
     plugin('grouped', { schema: { fields: [field('words', { type: 'textarea', default: '', group: '本地唤醒' })] }, panel: { group: '本地唤醒' } }),
     plugin('keyed', { schema: { fields: [field('apiKey', { type: 'secret' })] }, hasSecrets: { apiKey: false } }),
     plugin('prompts', { layer: 'product', schema: { contextRulesHidden: true, fields: [field('rule', { type: 'textarea', default: 'x', emptyUsesDefault: true, contextRule: 'rule' })] } }),
+    plugin('voice-demo', { placement: 'voice', panel: {}, schema: { fields: [field('greeting', { type: 'text', default: 'hi' })] } }),
+    plugin('vora', { placement: 'hidden', layer: 'platform' }),
   ] }
   const posts = []
   // Stands in for the host: a save merges the patch (an empty default-following rule clears its override) and bumps
@@ -200,18 +202,41 @@ assert.match(clientBundle, /window\.__ModuleLoader__\.load/)
     locale: { register: () => () => {}, bind: () => key => key },
     connection: { rpc: { call: async () => ({ ok: true, value: {} }) } },
   }
-  registration.factory(require).apply({ inject: (_deps, run) => run(scope), effect: run => run() })
-  const { value: options, component: Section } = registered.get('settings.section:dsh-plugins')
+  // Stand-in for the host's primitives, which the client build leaves external.
+  const primitives = { Switch: ({ checked, disabled, label, onChange }) => React.createElement('button', { type: 'button', role: 'switch', 'aria-checked': checked, 'aria-label': label, disabled, onClick: () => onChange(!checked) }) }
+  registration.factory(name => (name === '@deepseek-ai/dsh-client-ui-primitives' ? primitives : require(name))).apply({ inject: (_deps, run) => run(scope), effect: run => run() })
+  const { value: options, component: Section } = registered.get('settings.plugins.tab:vora')
   assert.equal(JSON.stringify(options.children), JSON.stringify({ 'dsh-plugins.panel': { kind: 'keyed', scope: 'root' } }))
+  // Each page that hosts plugin settings declares its own panel slot; one slot has one declarer.
+  assert.deepEqual(Object.keys(registered.get('settings.section:voice').value.children), ['dsh-plugins.panel.voice'])
+  assert.deepEqual(Object.keys(registered.get('settings.appearance.item:vora-theme').value.children), ['dsh-plugins.panel.appearance'])
+  assert.deepEqual(Object.keys(registered.get('settings.personalization.item:assistant').value.children), ['dsh-plugins.panel.personalization'])
+  assert.deepEqual(Object.keys(registered.get('settings.section:vora-updates').value.children), ['settings.updates.item'])
+  {
+    // 通用 › 通知 exists before the feature, switched off and marked as not available yet.
+    const host = document.body.appendChild(document.createElement('div'))
+    const notifications = createRoot(host)
+    await React.act(async () => notifications.render(React.createElement(registered.get('settings.general.item:notifications').component)))
+    assert.equal(host.textContent, 'notificationsnotReadynotificationsHint', 'title, the not-ready badge and the hint (the stub locale returns keys)')
+    assert.equal(host.querySelector('[role="switch"]').disabled, true)
+    await React.act(async () => notifications.unmount()); host.remove()
+  }
+  for (const id of ['general', 'appearance', 'personalization', 'models', 'voice', 'plugins', 'vora-updates']) {
+    assert.ok(registered.has('settings.section.icon:' + id), `${id} has a nav icon`)
+  }
+  assert.equal(registered.has('settings.section:dsh-plugins'), false, 'there is no separate Vora page; plugins share the Plugins page')
   {
     // Changelog (vora/docs/dsh-plugin/updates.md): the settings section lists every entry with the running version;
     // the one-time dialog waits for the login stage to leave, shows only the unseen entries and records them on close.
     const host = document.body.appendChild(document.createElement('div'))
     const updatesRoot = createRoot(host)
     const pause = () => React.act(async () => { await new Promise(resolve => setTimeout(resolve, 10)) })
-    await React.act(async () => updatesRoot.render(React.createElement(registered.get('settings.section:vora-updates').component)))
+    const updateItems = []
+    const updatesSlot = (key, owner) => { updateItems.push(key); return React.createElement('div', { 'data-slot': key }) }
+    await React.act(async () => updatesRoot.render(React.createElement(registered.get('settings.section:vora-updates').component, { renderSlot: updatesSlot })))
     await pause()
     assert.match(host.textContent, /当前版本0\.1\.2/)
+    assert.deepEqual([...new Set(updateItems)], ['settings.updates.item'], 'the update channel row renders on the changelog page')
     assert.ok(host.textContent.includes('新版本标题') && host.textContent.includes('旧版本标题'), 'settings lists every entry')
     assert.equal(host.querySelectorAll('.dshp-log li li').length, 1, 'bullet lines become list items')
     document.documentElement.setAttribute('data-vora-gate', '')
@@ -353,6 +378,16 @@ assert.match(clientBundle, /window\.__ModuleLoader__\.load/)
     assert.equal(value(keyed, 'apiKey'), '', 'a stored secret leaves the field empty')
     const prompts = card('prompts')
     assert.equal(prompts.querySelector('button.dshp-card-toggle'), null, 'plugin-owned prompt rules leave nothing to configure here')
+    assert.equal(card('voice-demo'), null, 'a plugin with a page of its own is not on the Plugins page')
+    assert.equal(card('vora'), null, 'a hidden plugin is not in settings')
+    assert.deepEqual([...document.querySelectorAll('.dshp-layer-heading')].map(node => node.textContent), ['插件应用', '扩展能力'])
+    // The voice page: the same card, always open, its panel through the page's own slot.
+    await React.act(async () => root.render(React.createElement(registered.get('settings.section:voice').component, { renderSlot }))); await settle()
+    const voice = card('voice-demo')
+    assert.ok(voice.querySelector('[aria-label="greeting"]'), 'a placed card shows its settings without expanding')
+    assert.equal(voice.querySelector('.dshp-card-header [aria-expanded]'), null, 'a placed card has no collapse chevron')
+    assert.equal(panels.findLast(item => item.opts.entryKey === 'voice-demo').key, 'dsh-plugins.panel.voice')
+    assert.equal(card('demo'), null)
   } finally {
     await React.act(async () => root.unmount()); dom.window.close()
   }
@@ -375,6 +410,9 @@ assert.equal(hub.settingsPanel(undefined), null)
 assert.equal(hub.settingsPanel([]), null)
 assert.deepEqual(hub.settingsPanel({}), {})
 assert.deepEqual(hub.settingsPanel({ group: '本地唤醒', extra: 1 }), { group: '本地唤醒' })
+assert.equal(hub.settingsPlacement(undefined), 'plugins')
+assert.equal(hub.settingsPlacement('voice'), 'voice')
+assert.equal(hub.settingsPlacement('sidebar'), 'plugins', 'an unknown placement falls back to the Plugins page')
 // Every declared panel is registered under the same meta id the card dispatches on, and nothing else claims the slot.
 {
   const { readdir } = await import('node:fs/promises')
@@ -382,8 +420,12 @@ assert.deepEqual(hub.settingsPanel({ group: '本地唤醒', extra: 1 }), { group
     const pkg = JSON.parse(await readFile(new URL(`../packages/${name}/package.json`, import.meta.url), 'utf8'))
     const meta = pkg.dsh?.meta
     const source = await readFile(new URL(`../packages/${name}/dsh/client.source.js`, import.meta.url), 'utf8').catch(() => '')
-    const keys = [...source.matchAll(/name: 'dsh-plugins\.panel', key: '([^']+)'/g)].map(match => match[1])
-    assert.deepEqual(keys, meta?.settingsPanel ? [meta.id] : [], `${name} settings panel declaration and registration agree`)
+    const placement = hub.settingsPlacement(meta?.settingsPlacement)
+    // A hidden plugin keeps its Plugins-page panel, so taking it off the shelf only changes its placement.
+    const slot = placement === 'plugins' || placement === 'hidden' ? 'dsh-plugins.panel' : 'dsh-plugins.panel.' + placement
+    const registrations = [...source.matchAll(/name: '(dsh-plugins\.panel(?:\.[a-z]+)?)', key: '([^']+)'/g)]
+    assert.deepEqual(registrations.map(match => match[2]), meta?.settingsPanel ? [meta.id] : [], `${name} settings panel declaration and registration agree`)
+    for (const match of registrations) assert.equal(match[1], slot, `${name} registers its panel on the page its settingsPlacement names`)
     if (name !== 'dsh-hub') assert.doesNotMatch(source, /name: 'settings\.section'/, `${name} contributes settings through its Super DSH card`)
   }
 }

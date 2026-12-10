@@ -98,7 +98,20 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
      * layer and every registrant already depends on it for `ctx.configForms`.
      */
     'settings.general.item': { kind: 'list'; scope: 'root'; owner: SettingsGeneralItemOwnerProps }
+    // VORA-PATCH(settings-layout): Vora Agent's settings pages beyond General. Appearance and
+    // Personalization are declared by ui-settings-general; Updates by the product's update page
+    // (dsh-hub), which shows the running version, so the update channel row joins it there.
+    /** One row on the Appearance page (theme mode, fonts, the product theme). */
+    'settings.appearance.item': { kind: 'list'; scope: 'root'; owner: SettingsGeneralItemOwnerProps }
+    /** One block on the Personalization page (the assistant, agent presets); receives the dialog's close. */
+    'settings.personalization.item': { kind: 'list'; scope: 'root'; owner: SettingsPersonalizationItemOwnerProps }
+    /** One row on the Updates page, under the running version. */
+    'settings.updates.item': { kind: 'list'; scope: 'root'; owner: SettingsGeneralItemOwnerProps }
   }
+}
+/** Owner share of a Personalization block: closes the settings dialog. VORA-PATCH(settings-layout) */
+export interface SettingsPersonalizationItemOwnerProps {
+  close: () => void
 }
 /** Owner share of a General preference row (the section supplies nothing). */
 export interface SettingsGeneralItemOwnerProps {

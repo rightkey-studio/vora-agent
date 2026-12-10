@@ -31,6 +31,7 @@
       "name": "dsh-theme",
       "description": "Vora 主题：官方界面与插件统一为 Vora 视觉，默认暗色，可设壁纸；停用即恢复官方外观。",
       "layer": "platform",
+      "settingsPlacement": "appearance",
       "settingsPanel": {},
       "configSchema": {
         "fields": [

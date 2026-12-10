@@ -278,13 +278,11 @@ export function apply(ctx: ClientContext): void {
     makeDefault: (id: string) => section.makeDefault(id, captureBlankSessionSync()),
   })
 
-  // Ordered after Models: choosing a model is routine, and composing an
-  // agent is the deployment-shaping act behind it.
-  ctx.slots.inject('settings.section', () => ctx.slots.register({
-    name: 'settings.section',
+  // VORA-PATCH(settings-layout): presets are one block of Vora Agent's Personalization page.
+  ctx.slots.inject('settings.personalization.item', () => ctx.slots.register({
+    name: 'settings.personalization.item',
     id: 'agent-presets',
     order: 20,
-    label: () => ctx.locale.bind('settings.agentPreset')('nav'),
     locale: 'settings.agentPreset',
     inject: sectionInjected,
   }, AgentPresetSection))

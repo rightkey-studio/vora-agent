@@ -63,8 +63,11 @@ async function client(mock: RemoteMock, start: () => Promise<TestClient>, hasDoc
 }
 
 /** This plugin's rows in a seat: the list seats also carry feature-owned rows (the product's other sections and actions). */
+// VORA-PATCH(settings-layout): the Appearance and Personalization pages are this package's too; the shell test checks them.
+const PRODUCT_SECTIONS = new Set(['appearance', 'personalization'])
+
 function ownEntries(c: TestClient, name: (typeof SEATS)[number][0]) {
-  return c.ctx.slots.entries(name).filter(entry => entry.locale === NS)
+  return c.ctx.slots.entries(name).filter(entry => entry.locale === NS && !PRODUCT_SECTIONS.has(String(entry.options.id)))
 }
 
 function generalEntry(c: TestClient) {
@@ -108,10 +111,10 @@ describe('ui-settings-general apply', () => {
     const entry = generalEntry(c)
     expect(entry.options).toMatchObject({ id: 'general', order: 0 })
     // The nav label is a locale-following thunk; owners resolve at read time.
-    expect(generalLabel(c)).toBe('通用设置')
+    expect(generalLabel(c)).toBe('通用') // VORA-PATCH(settings-layout)
     expect(c.ctx.slots.spec('settings.general.item')).toEqual({ kind: 'list', scope: 'root' })
     // The shared developer-tool control belongs to General; onboarding remains feature-owned.
-    expect(c.ctx.slots.entries('settings.general.item').filter(row => row.locale === NS).map(row => row.options.id)).toEqual(['developer-tools', 'current-version'])
+    expect(c.ctx.slots.entries('settings.general.item').filter(row => row.locale === NS).map(row => row.options.id)).toEqual(['developer-tools']) // VORA-PATCH(settings-layout): the version is on the changelog page
     expect(c.ctx.slots.entries('settings.onboarding').filter(row => row.locale === NS)).toEqual([])
     const developer = developerToolsRowOf(c)
     expect(developer.hooks.developerTools).toBe(c.ctx.configForms.developerTools.enabled)
@@ -221,7 +224,9 @@ describe('ui-settings-general apply', () => {
       status: async () => ({ phase: 'idle' }), open, subscribe: () => () => {} } })
     onTestFinished(() => { vi.unstubAllGlobals() })
     const { c } = await client(mock, start)
-    const row = c.ctx.slots.entries('settings.general.item').find(row => row.options.id === 'desktop-update-channel')!
+    // VORA-PATCH(settings-layout): the Hub's changelog page declares the slot the channel row joins.
+    c.ctx.slots.register({ name: 'settings.section', id: 'vora-updates', children: { 'settings.updates.item': { kind: 'list', scope: 'root' } } } as never, () => null)
+    const row = c.ctx.slots.entries('settings.updates.item').find(row => row.options.id === 'desktop-update-channel')! // VORA-PATCH(settings-layout)
     expect(c.ctx.slots.entries('shell.overlay').some(entry => entry.options.id === 'desktop-channel-toast')).toBe(true)
     const select = row.inject!().select as DesktopChannelRowInjected['select']
     await select('stable')
@@ -260,7 +265,7 @@ describe('ui-settings-general apply', () => {
       expect(c.ctx.configForms.describe().getSnapshot().view?.namespaces).toEqual([english])
     })
     c.ctx.locale.setLocale('zh')
-    expect(generalLabel(c)).toBe('通用设置')
+    expect(generalLabel(c)).toBe('通用') // VORA-PATCH(settings-layout)
     await vi.waitFor(() => {
       expect(settings.mutate.mock.calls).toEqual([
         [LOCALE_SETTINGS_NAMESPACE, [{ op: 'set', path: ['preference'], value: 'en' }], 0],
@@ -332,7 +337,7 @@ describe('ui-settings-general apply', () => {
     await c.mock.streams.opened('$events', 2)
     await vi.waitFor(() => {
       expect(c.ctx.locale.getSnapshot().active).toBe('zh')
-      expect(generalLabel(c)).toBe('通用设置')
+      expect(generalLabel(c)).toBe('通用') // VORA-PATCH(settings-layout)
     })
     expect(settings.mutate).not.toHaveBeenCalled()
   })
@@ -347,7 +352,7 @@ describe('ui-settings-general apply', () => {
       expect(ownEntries(c, name)[0]).not.toBe(before[index])
     })
     expect(c.ctx.slots.spec('settings.general.item')).toEqual({ kind: 'list', scope: 'root' })
-    expect(c.ctx.slots.entries('settings.general.item').filter(row => row.locale === NS).map(row => row.options.id)).toEqual(['developer-tools', 'current-version'])
+    expect(c.ctx.slots.entries('settings.general.item').filter(row => row.locale === NS).map(row => row.options.id)).toEqual(['developer-tools'])
     // The recovered registrations still ride the locale path.
     const english = localeView('en', 1)
     const chinese = localeView('zh', 2)
@@ -355,7 +360,7 @@ describe('ui-settings-general apply', () => {
     c.ctx.locale.setLocale('en')
     expect(generalLabel(c)).toBe('General')
     c.ctx.locale.setLocale('zh')
-    expect(generalLabel(c)).toBe('通用设置')
+    expect(generalLabel(c)).toBe('通用') // VORA-PATCH(settings-layout)
     await vi.waitFor(() => {
       expect(settings.mutate.mock.calls).toEqual([
         [LOCALE_SETTINGS_NAMESPACE, [{ op: 'set', path: ['preference'], value: 'en' }], 0],

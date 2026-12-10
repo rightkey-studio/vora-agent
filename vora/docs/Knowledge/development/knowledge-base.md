@@ -2942,3 +2942,13 @@
 - 坑：首屏的「对话 / 项目」菜单 portal 到 body，DOM 不在输入框里，React 事件却沿组件树冒泡到输入框外壳的 `onMouseDown`（「点在框上空白处就聚焦输入框」）。它把焦点抢回输入框，Radix 菜单把焦点离开当成点在外面，在 `click` 之前就关了，`onSelect` 从不触发：点哪一项都没反应。外壳只处理 DOM 上真在框里的按下（`event.currentTarget.contains(event.target)`），不靠逐个列出要放过的角色或类名。排查：页面上挂捕获阶段的 `pointerdown`/`pointerup` 探针，看到菜单在 `pointerup` 前已是 `closed`，就沿菜单 DOM 的 React fiber 往上找带 `onMouseDown`/`onPointerDown` 的祖先。
 - 坑：首屏输入框等 `tasks/draft` 返回才渲染，而宿主的输入卡在首屏挂上时就已藏起，中间几帧整块没有输入框，标志靠垂直居中掉下来再弹回：每点一次「新对话」、每切一次「对话 / 项目」都闪一下。草稿在第一条消息前每个「文件夹 + 引擎」固定一份（`registry.taskDraft`），所以按这个键缓存上次拿到的草稿，挂载时直接用；没缓存的目标先留着上一个输入框，新草稿到了再换。发出第一条后删掉该键的缓存。排查：窗口在后台时 rAF 和计时器被节流，用 `MutationObserver` 记录每次提交时首屏标记和 `.pc-draft` 是否同时在场，出现「有首屏、无输入框」就是空帧。
 - 回归验证：`check-assistant.mjs`（导航取代官方树、`assistantTasks`、新对话目标与文件夹选择）、`check-partner-codex-switch.mjs`（对话任务在 DSH 上起步、项目任务的项目说明）、`check-partner-chat.mjs`（输入框外壳不响应 portal 出去的按下）。2026-12-10 开发版 Desktop 实测：首屏菜单能在「对话」和项目之间切换；项目组或项目行折叠时新建项目任务会展开并选中；删除当前任务后回到新对话首屏。
+
+## KB-298：把插件设置分到宿主的多个设置页：一个面板槽只能有一处声明，每页各声明一个
+
+- 适用：dsh-hub 的设置页注册（外观、个性化、语音通话、插件页签），DSH Desktop 0.2.2-rc.5。设计见 [Hub](../../dsh-plugin/hub.md#设置页)。
+- 坑：插件面板原来只有 Hub 卡片声明的 keyed 子槽 `dsh-plugins.panel`。把同一张卡片放到外观、个性化、语音通话各页时，若几个注册都在 `children` 里声明 `dsh-plugins.panel`，槽位只认第一处声明，其余页的面板不渲染，`renderSlot` 还会报「slot is not declared by this entry's children」。做法：每一页声明自己的子槽 `dsh-plugins.panel.<settingsPlacement>`，插件按 `dsh.meta.settingsPlacement` 注册到对应的那一个；`check-hub.mjs` 核对声明、位置与注册三者一致。
+- 坑：宿主的导航是 `settings.section` 条目原样投影出来的，用同 id、低 priority 「盖住」一个上游页面并不会少一行，反而多出一行同名导航。要移走上游的页（DeepSeek「账号与余额」）或把上游的行挪到别的页（主题模式、字体、Agent 预设、更新渠道），只能改上游注册（补丁 `settings-layout`），插件侧做不到。
+- 坑：locale 命名空间每种语言只能注册一次，插件无法覆盖上游导航文案（「模型」改「模型供应商」等），同样要走上游补丁。
+- 坑：上游页内行（`settings.general.item` 等）由宿主的偏好行样式绘制，插件插进去的行要照它写（flex 两端、16px 上下内边距、0.5px `--dsw-alias-border-l2` 分隔、标题 14/20、说明 12/18 secondary），控件用 `@deepseek-ai/dsh-client-ui-primitives` 的 `Switch`、`Button`（构建时为外部依赖），否则和相邻的上游行对不齐。检查脚本加载 Hub 客户端时要给这个包一个替身。
+- 回归验证：`check-hub.mjs`（各页子槽声明、导航图标、插件页分组、隐藏插件、独立页卡片常开、更新日志页的渠道槽、通知占位行）、`check-theme.mjs`（壁纸面板在外观槽）；上游 `ui-settings-*`、`ui-theme`、`ui-agent-preset` 测试随补丁更新。2026-12-10 开发版 Desktop 明暗两套逐页截图核对：七页导航与图标、通用页账号行与通知占位、外观页 Vora 主题卡片、个性化页两块间距、插件页分组与「DSH 内置」页签、更新日志页渠道行。
+- 坑：页内槽位的座位是行内 `display: contents`，给座位写 `gap` 不起作用（个性化页两块贴在一起）；间距写在座位外的列容器上。

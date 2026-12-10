@@ -92,22 +92,23 @@ it('withdraws every account surface and the account stream on revocation, and re
     },
   }
   const surfaces = (): Record<string, number | undefined> => Object.fromEntries(
-    ['settings.launcher', 'shell.quota-notice', 'settings.models.sign-in', 'settings.section'].map(name => [name, registered.get(name)]),
+    // VORA-PATCH(settings-layout): the account page is not mounted, so it is no longer one of the surfaces.
+    ['settings.launcher', 'shell.quota-notice', 'settings.models.sign-in'].map(name => [name, registered.get(name)]),
   )
   try {
     apply(ctx as never)
     expect(new Set(guards.map(guard => guard.action))).toEqual(new Set(['account/watch']))
     grant(guards)
     await streams[0]!.accepted
-    expect(surfaces()).toEqual({ 'settings.launcher': 1, 'shell.quota-notice': 1, 'settings.models.sign-in': 1, 'settings.section': 1 })
+    expect(surfaces()).toEqual({ 'settings.launcher': 1, 'shell.quota-notice': 1, 'settings.models.sign-in': 1 })
 
     revoke(guards)
     expect(streams[0]!.signal.aborted).toBe(true)
-    expect(surfaces()).toEqual({ 'settings.launcher': 0, 'shell.quota-notice': 0, 'settings.models.sign-in': 0, 'settings.section': 0 })
+    expect(surfaces()).toEqual({ 'settings.launcher': 0, 'shell.quota-notice': 0, 'settings.models.sign-in': 0 })
 
     grant(guards)
     await streams[1]!.accepted
-    expect(surfaces()).toEqual({ 'settings.launcher': 1, 'shell.quota-notice': 1, 'settings.models.sign-in': 1, 'settings.section': 1 })
+    expect(surfaces()).toEqual({ 'settings.launcher': 1, 'shell.quota-notice': 1, 'settings.models.sign-in': 1 })
   } finally {
     revoke(guards)
     for (const dispose of lifetime.reverse()) dispose()
@@ -178,7 +179,7 @@ it('drops reads a revoked grant started, and the next grant shows no account sec
     grant(guards)
     firstFrames[0]!.release()
     await firstFrames[0]!.accepted
-    expect(registered.get('settings.section')).toBe(1)
+    expect(registered.get('settings.section') ?? 0).toBe(0) // VORA-PATCH(settings-layout): never mounted
 
     // The profile read started under the first grant settles only after the revocation.
     revoke(guards)
@@ -188,10 +189,10 @@ it('drops reads a revoked grant started, and the next grant shows no account sec
     expect(operations!.hooks.account.getSnapshot().details).toBeUndefined()
 
     grant(guards)
-    expect(registered.get('settings.section')).toBe(0)
+    expect(registered.get('settings.section') ?? 0).toBe(0)
     firstFrames[1]!.release()
     await firstFrames[1]!.accepted
-    expect(registered.get('settings.section')).toBe(1)
+    expect(registered.get('settings.section') ?? 0).toBe(0)
   } finally {
     revoke(guards)
     for (const dispose of lifetime.reverse()) dispose()

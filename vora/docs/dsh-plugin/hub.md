@@ -1,12 +1,28 @@
-# Super DSH（packages/dsh-hub）
+# Hub（packages/dsh-hub）
 
-设置面板一级导航「HiEva」（`settings.section`，id `dsh-plugins`，order 20，排在官方「插件」之后），用一张可展开卡片统一承载每个插件的状态、启停与配置。
+Hub 把 Vora 插件放进 Vora Agent 设置页的对应位置，每处都是同一张卡片：状态、启停与配置。它没有自己的一级导航。
+
+## 设置页
+
+Vora Agent 的设置导航依次为：通用、外观、个性化、模型供应商、语音通话、插件、更新日志。外观、个性化两页和更新日志页里的渠道行来自上游补丁 `settings-layout`（[UPSTREAM_CHANGES.md](../../UPSTREAM_CHANGES.md)），其余由 Hub 与 dsh-vora 注册：
+
+| 页 | 内容 | 注册方 |
+| --- | --- | --- |
+| 通用 | Vora 账号（登录、退出、积分）、语言、开发者工具、通知（「暂未开放」占位） | dsh-vora 账号行；Hub 通知行；其余上游 |
+| 外观 | 主题模式、字体（上游 ui-theme）；「Vora 主题」卡片：开关即 dsh-theme 启停，关闭回到 DSH 官方外观，下面是壁纸与背景 | Hub |
+| 个性化 | 个人助理（dsh-assistant 的主任务与伙伴规则）、Agent 预设（上游） | Hub、上游 |
+| 模型供应商 | 上游模型页，含 Vora 账号与本地引擎；DeepSeek 登录也在这里，不再有单独的「账号与余额」页 | 上游、dsh-vora |
+| 语音通话 | dsh-call 卡片 | Hub（id `voice`，order 12） |
+| 插件 | 页签「Vora 插件」（插件应用：layer 为 product；扩展能力：其余）与「DSH 内置」（上游清单） | Hub 页签 id `vora` |
+| 更新日志 | 当前版本、插件更新、更新渠道（上游行，经 `settings.updates.item`）、全部更新日志 | Hub（id `vora-updates`，order 100） |
+
+插件用 `dsh.meta.settingsPlacement` 声明卡片的位置：`plugins`（默认）、`appearance`、`personalization`、`voice`，或 `hidden`（不进设置：dsh-vora 是 Vora 连接本身，不能关；桌面控制暂时雪藏）。放在插件页之外的卡片始终展开、没有折叠箭头。各页导航图标由 Hub 以 Hugeicons 统一注册。
 
 Hub 是[系统架构](../Knowledge/architecture/system-architecture.md)中的 DSH 平台底座扩展。`dsh.meta` 是本项目的发现/配置扩展，不是 DSH 核心官方通用 API，也不是产品业务契约或 Agent 工具授权目录。
 
 ## 插件列表
 
-按 `dsh.meta.layer` 分为 DSH 平台底座、个人助理基础层、交互层、控制层、产品层。名称使用包的全小写 `dsh-*`，中文描述说明用途。Hub 自身作为设置入口，不提供停用自身的开关。
+插件页按 `dsh.meta.layer` 分成「插件应用」（product）与「扩展能力」两组。Hub 自身作为设置入口，不提供停用自身的开关。
 
 - 列出除 Hub 自身外的 `@dsh-plugins/*` 包（经宿主 `pluginInventory.list()` 发现 + 各包 package.json 的 `dsh.meta`）；管理入口不把自己显示成可管理插件。
 - 每张卡片：名称、版本、描述、启用/禁用开关、状态徽标（fiber 运行态）。
@@ -35,9 +51,9 @@ Hub 是[系统架构](../Knowledge/architecture/system-architecture.md)中的 DS
 
 schema 表单表达不了的设置（唤醒校准与测试、系统权限与会话授权）由插件在自己的卡片内提供面板，而不是另开设置导航：
 
-- 插件在 `dsh.meta.settingsPanel` 声明 `{}`，或 `{ "group": "<schema 分组名>" }` 把面板放进该分组；再向 Hub 声明的 keyed 子槽 `dsh-plugins.panel` 以自己的 `meta.id` 注册组件。两处不一致由 `check-hub.mjs` 拒绝；Hub 未加载时注册自然等待，不报错。
+- 插件在 `dsh.meta.settingsPanel` 声明 `{}`，或 `{ "group": "<schema 分组名>" }` 把面板放进该分组；再以自己的 `meta.id` 注册到卡片所在页的 keyed 子槽：插件页为 `dsh-plugins.panel`，其他位置为 `dsh-plugins.panel.<settingsPlacement>`（一个槽只能由一处声明，每页各有一个）；`hidden` 的插件保留插件页的槽，取消雪藏时只改位置。声明、位置与注册不一致由 `check-hub.mjs` 拒绝；Hub 未加载时注册自然等待，不报错。
 - 面板收到 `{ plugin, draft, dirty, save, setField, ui }`：`draft` 为已保存配置叠加尚未落地的修改，`dirty` 表示仍有修改未落地。`setField(key, value)` 立即生效并保存，同一事件内多次调用合并为一笔；`save()` 立即保存仍在输入中的修改，全部落地后 resolve，有字段未通过校验或保存失败时 reject，面板据此只在设置已存储后执行测试等操作。schema 中 `control: "panel"` 的字段只由面板编辑，Hub 不渲染其表单行，但同样计入保存状态与恢复默认。`ui` 是与表单同源的组件：`Row`（标签 + 帮助 | 状态文字 + 操作，与 schema 字段行同一行高、分隔线和边距）、`Section`（小标题 + 帮助 + 右侧操作）、`Help`、`Button`（ghost / primary / quiet / danger，`size: 'sm'`）、`Range`（与 schema 滑块相同）。面板说明一律放进帮助，不铺小字；插件之间仍不 import。
-- 当前面板：语音通话的「本地唤醒」分组内为唤醒方式、发音校准与唤醒测试；桌面控制卡片内为应用控制系统权限与会话授权。
+- 当前面板：语音通话页「本地唤醒」分组内为唤醒方式、发音校准与唤醒测试；外观页 Vora 主题卡片内为壁纸；桌面控制（雪藏）卡片内为应用控制系统权限与会话授权。
 
 ## 安全
 

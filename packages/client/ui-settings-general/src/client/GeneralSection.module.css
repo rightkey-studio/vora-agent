@@ -7,6 +7,16 @@
   width: 100%;
 }
 
-.section > :global([data-slot='settings.general.item']) > :last-child {
+.section > :global([data-slot='settings.general.item']) > :last-child,
+.section > :global([data-slot='settings.appearance.item']) > :last-child {
   border-bottom: none;
+}
+
+/* VORA-PATCH(settings-layout): Personalization stacks whole blocks, each with its own heading. The slot seat is
+   display: contents, so the blocks are this column's own flex items. */
+.blocks {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+  width: 100%;
 }

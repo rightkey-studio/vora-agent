@@ -7663,8 +7663,8 @@ function apply2(ctx) {
     yield ctx.slots.register({ name: "shell.overlay", id: "dsh-call", order: 1e3, label: "DSH Call", children: { "dsh-call.character": { kind: "single", scope: "root" }, "dsh-call.actions": { kind: "list", scope: "root" } } }, Overlay);
   }), ctx.slots.inject("dsh-call.character", function* () {
     yield ctx.slots.register({ name: "dsh-call.character", id: "dsh-call-fallback", priority: 100 }, CharacterFallback);
-  }), ctx.slots.inject("dsh-plugins.panel", function* () {
-    yield ctx.slots.register({ name: "dsh-plugins.panel", key: "dsh-call" }, (props) => h10(WakePanel, { client, draft: props.draft, dirty: props.dirty, save: props.save, ui: props.ui }));
+  }), ctx.slots.inject("dsh-plugins.panel.voice", function* () {
+    yield ctx.slots.register({ name: "dsh-plugins.panel.voice", key: "dsh-call" }, (props) => h10(WakePanel, { client, draft: props.draft, dirty: props.dirty, save: props.save, ui: props.ui }));
   }), ctx.effect(() => {
     let style = document.createElement("style");
     return style.textContent = CSS3 + CHAT_CSS + WAKE_SETTINGS_CSS, document.head.appendChild(style), () => (style.remove(), client.dispose());

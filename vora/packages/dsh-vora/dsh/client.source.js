@@ -3,7 +3,7 @@ import { Fragment, createElement as h, useCallback, useEffect, useLayoutEffect, 
 import { createPortal } from 'react-dom'
 import { Cancel01Icon, ComputerIcon, Globe02Icon, Login03Icon, Logout03Icon, Settings02Icon, Tick02Icon, UserIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { ShortcutKeys, Tooltip as ShellTooltip } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, ShortcutKeys, Tooltip as ShellTooltip } from '@deepseek-ai/dsh-client-ui-primitives'
 import { CreditIris } from './credit-iris.js'
 import { GATE_BOOT_ID, GATE_LAYER, GATE_LIVE_FLAG, GATE_OPEN_ATTRIBUTE } from './contract.js'
 import { MENU_ROW, attachMenuHighlight } from './menu-highlight.js'
@@ -412,6 +412,25 @@ function AccountLauncher({ store, settings, wide, openSettings, settingsShortcut
     account ? h(CreditsButton, { credits: state.session.credits, pill }) : null)
 }
 
+// Settings › 通用 opens with the Vora account, in the host's preference-row shape: who is signed in and what the
+// account holds on the left, the one account action on the right.
+function AccountRow({ store }) {
+  const state = useSession(store)
+  const account = signedIn(state) ? state.session.account : null
+  const credits = state.session?.credits
+  const detail = account
+    ? [account.email ?? 'Vora 账号', Number.isFinite(credits) ? `积分 ${credits.toLocaleString('en-US')}` : null].filter(Boolean).join(' · ')
+    : '登录后使用 Vora 的功能'
+  return h('div', { className: 'vora-settings-account' },
+    h(Avatar, { account }),
+    h('div', { className: 'vora-settings-account-text' },
+      h('div', { className: 'vora-settings-account-name' }, account?.name ?? '未登录'),
+      h('div', { className: 'vora-settings-account-detail' }, detail)),
+    account
+      ? h(Button, { variant: 'outline', size: 'sm', disabled: state.busy === 'sign-out', onClick: store.signOut }, '退出登录')
+      : h(Button, { variant: 'primary', size: 'sm', onClick: store.requestSignIn }, '登录'))
+}
+
 function ensureStyles() {
   const id = 'dsh-vora-styles'
   if (document.getElementById(id)) return () => {}
@@ -439,6 +458,7 @@ export function apply(ctx) {
   ctx.slots.inject('shell.overlay', () => ctx.slots.register({ name: 'shell.overlay', id: 'dsh-vora-gate', order: 10000, label: 'Vora 登录' }, GateOverlay))
   // A single slot shows its lowest priority (KB-261): below DeepSeek's account menu at 0.
   ctx.slots.inject('settings.launcher', () => ctx.slots.register({ name: 'settings.launcher', priority: LAUNCHER_PRIORITY }, Launcher))
+  ctx.slots.inject('settings.general.item', () => ctx.slots.register({ name: 'settings.general.item', id: 'vora-account', order: -30 }, () => h(AccountRow, { store })))
   // Other plugins gate what needs a Vora account on this, and call requireSignIn() when a guest reaches it.
   ctx.provide('voraAccount', Object.freeze({
     subscribe: store.subscribe,

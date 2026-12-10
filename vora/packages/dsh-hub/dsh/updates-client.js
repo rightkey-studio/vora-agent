@@ -156,19 +156,21 @@ function UpdateAction({ action, check }) {
   return h('button', { type: 'button', className: `dshp-btn dshp-btn-sm dshp-btn-${variant}`, onClick: () => { void run() } }, label)
 }
 
-/** Settings: the running version, the plugin update state, and every changelog entry up to it, newest first. */
-export function UpdatesSection() {
+/** Settings › 更新日志: the running version, the plugin update state, the update channel and every changelog entry up to it, newest first. */
+export function UpdatesSection({ renderSlot }) {
   const { summary, error, check } = useUpdates()
   const update = summary?.update
   const line = update && update.phase !== 'off' ? describe(update) : null
   return h('div', { className: 'dshp-section' },
-    h('h2', { className: 'dshp-heading' }, '更新'),
+    h('h2', { className: 'dshp-heading' }, '更新日志'),
     error ? h('p', { className: 'dshp-alert', role: 'alert' }, error) : null,
     summary ? h('div', { className: 'dshp-update' },
       h('div', { className: 'dshp-update-state', 'aria-live': 'polite' }, '当前版本', h('strong', null, summary.current),
         line?.text ? h('span', { 'data-tone': line.tone }, line.text) : null),
       line?.action ? h('div', { className: 'dshp-update-actions' }, h(UpdateAction, { action: line.action, check })) : null) : null,
-    summary ? h('section', { 'aria-label': '更新日志' }, h('h3', { className: 'dshp-layer-heading' }, '更新日志'), h(ChangelogList, { entries: summary.entries })) : null)
+    // The host's update channel row sits under the running version.
+    h('div', { className: 'dshp-update-items' }, renderSlot('settings.updates.item', {})),
+    summary ? h('section', { 'aria-label': '更新日志' }, h(ChangelogList, { entries: summary.entries })) : null)
 }
 
 function useGateClear() {

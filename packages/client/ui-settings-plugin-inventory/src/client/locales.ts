@@ -2,7 +2,7 @@
 
 /** Simplified Chinese dictionary and key source of truth. */
 export const zh = {
-  tab: '插件列表',
+  tab: 'DSH 内置', // VORA-PATCH(settings-layout): this tab lists what DSH itself ships
   loading: '正在读取插件…',
   clientSyncing: '正在同步本页面的插件…',
   clientSyncFailed: '本页面的插件未能完成同步；服务端的启用状态保持不变。',
@@ -46,7 +46,7 @@ export type PluginInventoryLocaleKey = keyof typeof zh
 
 /** English dictionary checked against the Chinese key set. */
 export const en = {
-  tab: 'Plugin list',
+  tab: 'DSH built-in',
   loading: 'Reading plugins…',
   clientSyncing: 'Syncing plugins on this page…',
   clientSyncFailed: 'Some plugins could not sync on this page. Host enablement is unchanged.',
@@ -87,7 +87,7 @@ export const en = {
 
 /** Japanese copy, checked against the English keys. */
 export const ja = {
-  'tab': 'プラグイン一覧',
+  'tab': 'DSH 組み込み',
   'loading': 'プラグインを読み込み中…',
   'clientSyncing': 'このページでプラグインを同期中…',
   'clientSyncFailed': '一部のプラグインをこのページで同期できませんでした。ホスト側の有効化状態は変更されていません。',
@@ -128,7 +128,7 @@ export const ja = {
 
 /** Spanish dictionary, checked against the English keys. */
 export const es = {
-  tab: 'Lista de complementos',
+  tab: 'Integrados de DSH',
   loading: 'Leyendo complementos…',
   clientSyncing: 'Sincronizando complementos en esta página…',
   clientSyncFailed: 'Algunos complementos no se pudieron sincronizar en esta página. La habilitación del host no ha cambiado.',
@@ -169,7 +169,7 @@ export const es = {
 
 /** French dictionary, checked against the English keys. */
 export const fr = {
-  tab: 'Liste des plugins',
+  tab: 'Intégrés à DSH',
   loading: 'Plugins de lecture…',
   clientSyncing: 'Synchronisation des plugins sur cette page…',
   clientSyncFailed: "Certains plugins n'ont pas pu se synchroniser sur cette page. L'activation de l'hôte est inchangée.",
@@ -210,7 +210,7 @@ export const fr = {
 
 /** German dictionary, checked against the English keys. */
 export const de = {
-  tab: 'Plugin-Liste',
+  tab: 'In DSH integriert',
   loading: 'Plugins lesen…',
   clientSyncing: 'Plugins auf dieser Seite werden synchronisiert…',
   clientSyncFailed: 'Einige Plugins konnten auf dieser Seite nicht synchronisiert werden. Die Host-Aktivierung bleibt unverändert.',
@@ -251,7 +251,7 @@ export const de = {
 
 /** Russian dictionary, checked against the English keys. */
 export const ru = {
-  tab: 'Список плагинов',
+  tab: 'Встроенные в DSH',
   loading: 'Чтение плагинов…',
   clientSyncing: 'Синхронизация плагинов на этой странице…',
   clientSyncFailed: 'Некоторые плагины не смогли синхронизироваться на этой странице. Включение хоста не изменилось.',
@@ -292,7 +292,7 @@ export const ru = {
 
 /** Portuguese dictionary, checked against the English keys. */
 export const pt = {
-  tab: 'Lista de plug-ins',
+  tab: 'Integrados do DSH',
   loading: 'Lendo plug-ins…',
   clientSyncing: 'Sincronizando plug-ins nesta página…',
   clientSyncFailed: 'Alguns plug-ins não puderam ser sincronizados nesta página. A ativação do host permanece inalterada.',

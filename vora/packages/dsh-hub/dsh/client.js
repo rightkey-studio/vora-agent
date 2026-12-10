@@ -4973,6 +4973,16 @@ var import_react4 = require("react"), defaultAttributes = {
 });
 HugeiconsIcon.displayName = "HugeiconsIcon";
 
+// packages/dsh-hub/dsh/client.source.js
+var import_dsh_client_ui_primitives = require("@deepseek-ai/dsh-client-ui-primitives");
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/AiChipIcon.js
+var AiChipIcon = [
+  ["path", { d: "M18.8284 18.8284C17.6569 20 15.7712 20 12 20C8.22876 20 6.34315 20 5.17157 18.8284C4 17.6569 4 15.7712 4 12C4 8.22876 4 6.34315 5.17157 5.17157C6.34315 4 8.22876 4 12 4C15.7712 4 17.6569 4 18.8284 5.17157C20 6.34315 20 8.22876 20 12C20 15.7712 20 17.6569 18.8284 18.8284Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
+  ["path", { d: "M8 2V4M16 2V4M12 2V4M8 20V22M12 20V22M16 20V22M22 16H20M4 8H2M4 16H2M4 12H2M22 8H20M22 12H20", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }],
+  ["path", { d: "M11.4802 7.86193C11.6587 7.37936 12.3413 7.37936 12.5198 7.86193L13.3202 10.0248C13.4325 10.3283 13.6717 10.5675 13.9752 10.6798L16.1381 11.4802C16.6206 11.6587 16.6206 12.3413 16.1381 12.5198L13.9752 13.3202C13.6717 13.4325 13.4325 13.6717 13.3202 13.9752L12.5198 16.1381C12.3413 16.6206 11.6587 16.6206 11.4802 16.1381L10.6798 13.9752C10.5675 13.6717 10.3283 13.4325 10.0248 13.3202L7.86193 12.5198C7.37936 12.3413 7.37936 11.6587 7.86193 11.4802L10.0248 10.6798C10.3283 10.5675 10.5675 10.3283 10.6798 10.0248L11.4802 7.86193Z", stroke: "currentColor", strokeWidth: "1.5", key: "2" }]
+];
+
 // node_modules/@hugeicons/core-free-icons/dist/esm/ArrowDown01Icon.js
 var ArrowDown01Icon = [
   ["path", { d: "M18 9.00005C18 9.00005 13.5811 15 12 15C10.4188 15 6 9 6 9", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
@@ -4990,6 +5000,20 @@ var HelpCircleIcon = [
   ["path", { d: "M12.125 16.75H12M12.25 16.75C12.25 16.8881 12.1381 17 12 17C11.8619 17 11.75 16.8881 11.75 16.75C11.75 16.6119 11.8619 16.5 12 16.5C12.1381 16.5 12.25 16.6119 12.25 16.75Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "2" }]
 ];
 
+// node_modules/@hugeicons/core-free-icons/dist/esm/HistoryIcon.js
+var HistoryIcon = [
+  ["path", { d: "M4.43186 14.9656C5.65759 18.4791 9.00032 21 12.9318 21C17.9024 21 21.9318 16.9706 21.9318 12C21.9318 7.02944 17.9024 3 12.9318 3C9.23111 3 5.83124 5.6756 4.62227 8.5", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
+  ["path", { d: "M12.9319 7V12L15.9319 14", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }],
+  ["path", { d: "M8.43054 8.74363C8.43054 8.74363 4.74691 9.3026 4.1879 8.7436C3.62888 8.1846 4.18791 4.50098 4.18791 4.50098", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "2" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/Mic01Icon.js
+var Mic01Icon = [
+  ["path", { d: "M17 7V11C17 13.7614 14.7614 16 12 16C9.23858 16 7 13.7614 7 11V7C7 4.23858 9.23858 2 12 2C14.7614 2 17 4.23858 17 7Z", stroke: "currentColor", strokeWidth: "1.5", key: "0" }],
+  ["path", { d: "M17 7H14M17 11H14", stroke: "currentColor", strokeLinecap: "round", strokeWidth: "1.5", key: "1" }],
+  ["path", { d: "M20 11C20 15.4183 16.4183 19 12 19M12 19C7.58172 19 4 15.4183 4 11M12 19V22M12 22H15M12 22H9", stroke: "currentColor", strokeLinecap: "round", strokeWidth: "1.5", key: "2" }]
+];
+
 // node_modules/@hugeicons/core-free-icons/dist/esm/PackageAddIcon.js
 var PackageAddIcon = [
   ["path", { d: "M11 22C10.1818 22 9.40019 21.6698 7.83693 21.0095C3.94564 19.3657 2 18.5438 2 17.1613C2 16.7742 2 10.0645 2 7M11 22L11 11.3548M11 22C11.7248 22 12.293 21.7409 13.5 21.2226M20 7V11", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
@@ -4997,6 +5021,25 @@ var PackageAddIcon = [
   ["path", { d: "M7.32592 9.69138L4.40472 8.27785C2.80157 7.5021 2 7.11423 2 6.5C2 5.88577 2.80157 5.4979 4.40472 4.72215L7.32592 3.30862C9.12883 2.43621 10.0303 2 11 2C11.9697 2 12.8712 2.4362 14.6741 3.30862L17.5953 4.72215C19.1984 5.4979 20 5.88577 20 6.5C20 7.11423 19.1984 7.5021 17.5953 8.27785L14.6741 9.69138C12.8712 10.5638 11.9697 11 11 11C10.0303 11 9.12883 10.5638 7.32592 9.69138Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "2" }],
   ["path", { d: "M5 12L7 13", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "3" }],
   ["path", { d: "M16 4L6 9", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "4" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/PaintBoardIcon.js
+var PaintBoardIcon = [
+  ["path", { d: "M22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22C12.8417 22 14 22.1163 14 21C14 20.391 13.6832 19.9212 13.3686 19.4544C12.9082 18.7715 12.4523 18.0953 13 17C13.6667 15.6667 14.7778 15.6667 16.4815 15.6667C17.3334 15.6667 18.3334 15.6667 19.5 15.5C21.601 15.1999 22 13.9084 22 12Z", stroke: "currentColor", strokeWidth: "1.5", key: "0" }],
+  ["circle", { cx: "9.5", cy: "8.5", r: "1.5", stroke: "currentColor", strokeWidth: "1.5", key: "1" }],
+  ["circle", { cx: "16.5", cy: "9.5", r: "1.5", stroke: "currentColor", strokeWidth: "1.5", key: "2" }],
+  ["path", { d: "M7.125 15H7M7.25 15C7.25 15.1381 7.13807 15.25 7 15.25C6.86193 15.25 6.75 15.1381 6.75 15C6.75 14.8619 6.86193 14.75 7 14.75C7.13807 14.75 7.25 14.8619 7.25 15Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "3" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/PuzzleIcon.js
+var PuzzleIcon = [
+  ["path", { d: "M12.828 6.00096C12.9388 5.68791 12.999 5.35099 12.999 5C12.999 3.34315 11.6559 2 9.99904 2C8.34219 2 6.99904 3.34315 6.99904 5C6.99904 5.35099 7.05932 5.68791 7.17008 6.00096C4.88532 6.0093 3.66601 6.09039 2.87772 6.87868C2.08951 7.66689 2.00836 8.88603 2 11.1704C2.31251 11.06 2.64876 11 2.99904 11C4.6559 11 5.99904 12.3431 5.99904 14C5.99904 15.6569 4.6559 17 2.99904 17C2.64876 17 2.31251 16.94 2 16.8296C2.00836 19.114 2.08951 20.3331 2.87772 21.1213C3.66593 21.9095 4.88508 21.9907 7.16941 21.999C7.05908 21.6865 6.99904 21.3503 6.99904 21C6.99904 19.3431 8.34219 18 9.99904 18C11.6559 18 12.999 19.3431 12.999 21C12.999 21.3503 12.939 21.6865 12.8287 21.999C15.113 21.9907 16.3322 21.9095 17.1204 21.1213C17.9086 20.333 17.9897 19.1137 17.9981 16.829C18.3111 16.9397 18.648 17 18.999 17C20.6559 17 21.999 15.6569 21.999 14C21.999 12.3431 20.6559 11 18.999 11C18.648 11 18.3111 11.0603 17.9981 11.171C17.9897 8.88627 17.9086 7.66697 17.1204 6.87868C16.3321 6.09039 15.1128 6.0093 12.828 6.00096Z", stroke: "currentColor", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
+];
+
+// node_modules/@hugeicons/core-free-icons/dist/esm/Settings02Icon.js
+var Settings02Icon = [
+  ["path", { d: "M15.5 12C15.5 13.933 13.933 15.5 12 15.5C10.067 15.5 8.5 13.933 8.5 12C8.5 10.067 10.067 8.5 12 8.5C13.933 8.5 15.5 10.067 15.5 12Z", stroke: "currentColor", strokeWidth: "1.5", key: "0" }],
+  ["path", { d: "M21.011 14.0965C21.5329 13.9558 21.7939 13.8854 21.8969 13.7508C22 13.6163 22 13.3998 22 12.9669V11.0332C22 10.6003 22 10.3838 21.8969 10.2493C21.7938 10.1147 21.5329 10.0443 21.011 9.90358C19.0606 9.37759 17.8399 7.33851 18.3433 5.40087C18.4817 4.86799 18.5509 4.60156 18.4848 4.44529C18.4187 4.28902 18.2291 4.18134 17.8497 3.96596L16.125 2.98673C15.7528 2.77539 15.5667 2.66972 15.3997 2.69222C15.2326 2.71472 15.0442 2.90273 14.6672 3.27873C13.208 4.73448 10.7936 4.73442 9.33434 3.27864C8.95743 2.90263 8.76898 2.71463 8.60193 2.69212C8.43489 2.66962 8.24877 2.77529 7.87653 2.98663L6.15184 3.96587C5.77253 4.18123 5.58287 4.28891 5.51678 4.44515C5.45068 4.6014 5.51987 4.86787 5.65825 5.4008C6.16137 7.3385 4.93972 9.37763 2.98902 9.9036C2.46712 10.0443 2.20617 10.1147 2.10308 10.2492C2 10.3838 2 10.6003 2 11.0332V12.9669C2 13.3998 2 13.6163 2.10308 13.7508C2.20615 13.8854 2.46711 13.9558 2.98902 14.0965C4.9394 14.6225 6.16008 16.6616 5.65672 18.5992C5.51829 19.1321 5.44907 19.3985 5.51516 19.5548C5.58126 19.7111 5.77092 19.8188 6.15025 20.0341L7.87495 21.0134C8.24721 21.2247 8.43334 21.3304 8.6004 21.3079C8.76746 21.2854 8.95588 21.0973 9.33271 20.7213C10.7927 19.2644 13.2088 19.2643 14.6689 20.7212C15.0457 21.0973 15.2341 21.2853 15.4012 21.3078C15.5682 21.3303 15.7544 21.2246 16.1266 21.0133L17.8513 20.034C18.2307 19.8187 18.4204 19.711 18.4864 19.5547C18.5525 19.3984 18.4833 19.132 18.3448 18.5991C17.8412 16.6616 19.0609 14.6226 21.011 14.0965Z", stroke: "currentColor", strokeLinecap: "round", strokeWidth: "1.5", key: "1" }]
 ];
 
 // node_modules/@hugeicons/core-free-icons/dist/esm/SparklesIcon.js
@@ -5215,12 +5258,12 @@ function UpdateAction({ action, check }) {
     run();
   } }, label);
 }
-function UpdatesSection() {
+function UpdatesSection({ renderSlot }) {
   let { summary, error, check } = useUpdates(), update = summary?.update, line = update && update.phase !== "off" ? describe(update) : null;
   return (0, import_react5.createElement)(
     "div",
     { className: "dshp-section" },
-    (0, import_react5.createElement)("h2", { className: "dshp-heading" }, "\u66F4\u65B0"),
+    (0, import_react5.createElement)("h2", { className: "dshp-heading" }, "\u66F4\u65B0\u65E5\u5FD7"),
     error ? (0, import_react5.createElement)("p", { className: "dshp-alert", role: "alert" }, error) : null,
     summary ? (0, import_react5.createElement)(
       "div",
@@ -5234,7 +5277,9 @@ function UpdatesSection() {
       ),
       line?.action ? (0, import_react5.createElement)("div", { className: "dshp-update-actions" }, (0, import_react5.createElement)(UpdateAction, { action: line.action, check })) : null
     ) : null,
-    summary ? (0, import_react5.createElement)("section", { "aria-label": "\u66F4\u65B0\u65E5\u5FD7" }, (0, import_react5.createElement)("h3", { className: "dshp-layer-heading" }, "\u66F4\u65B0\u65E5\u5FD7"), (0, import_react5.createElement)(ChangelogList, { entries: summary.entries })) : null
+    // The host's update channel row sits under the running version.
+    (0, import_react5.createElement)("div", { className: "dshp-update-items" }, renderSlot("settings.updates.item", {})),
+    summary ? (0, import_react5.createElement)("section", { "aria-label": "\u66F4\u65B0\u65E5\u5FD7" }, (0, import_react5.createElement)(ChangelogList, { entries: summary.entries })) : null
   );
 }
 function useGateClear() {
@@ -5340,14 +5385,26 @@ function UpdateNotice() {
 }
 
 // packages/dsh-hub/dsh/client.source.js
-var h3 = react.createElement, useEffect21 = react.useEffect, useState20 = react.useState, useRef19 = react.useRef, LAYERS = [
-  ["platform", "\u5E73\u53F0\u5E95\u5EA7"],
-  ["foundation", "\u57FA\u7840\u5C42"],
-  ["interaction", "\u4EA4\u4E92\u5C42"],
-  ["control", "\u63A7\u5236\u5C42"],
-  ["product", "\u5E94\u7528\u5C42"],
-  ["other", "\u5176\u4ED6"]
-], PLUGIN_TITLES = {
+var h3 = react.createElement, useEffect21 = react.useEffect, useState20 = react.useState, useRef19 = react.useRef, PLUGIN_GROUPS = [
+  ["apps", "\u63D2\u4EF6\u5E94\u7528", function(plugin) {
+    return plugin.layer === "product";
+  }],
+  ["extensions", "\u6269\u5C55\u80FD\u529B", function(plugin) {
+    return plugin.layer !== "product";
+  }]
+];
+function panelSlotFor(placement) {
+  return placement === "plugins" ? "dsh-plugins.panel" : "dsh-plugins.panel." + placement;
+}
+var SECTION_ICONS = {
+  general: Settings02Icon,
+  appearance: PaintBoardIcon,
+  personalization: SparklesIcon,
+  models: AiChipIcon,
+  voice: Mic01Icon,
+  plugins: PuzzleIcon,
+  "vora-updates": HistoryIcon
+}, PLUGIN_TITLES = {
   assistant: "\u4E2A\u4EBA\u52A9\u7406",
   "dsh-call": "\u8BED\u97F3\u901A\u8BDD",
   "dsh-workbench": "\u5DE5\u4F5C\u53F0",
@@ -5357,13 +5414,21 @@ var h3 = react.createElement, useEffect21 = react.useEffect, useState20 = react.
   home: "\u7C73\u5BB6\u667A\u80FD\u5BB6\u5C45",
   "agent-desktop": "\u684C\u9762\u63A7\u5236",
   "dsh-remote": "\u624B\u673A\u4E92\u8054",
-  theme: "\u4E3B\u9898\u5916\u89C2",
+  theme: "Vora \u4E3B\u9898",
   xiaohongshu: "\u5C0F\u7EA2\u4E66",
   douyin: "\u6296\u97F3"
 }, NS = "dsh-plugins", zh = {
-  nav: "Vora",
-  updates: "\u66F4\u65B0",
-  empty: "\u672A\u53D1\u73B0\u5DF2\u5B89\u88C5\u7684 Super DSH \u63D2\u4EF6\u3002",
+  tab: "Vora \u63D2\u4EF6",
+  voice: "\u8BED\u97F3\u901A\u8BDD",
+  voiceSwitch: "\u5F00\u542F\u8BED\u97F3\u901A\u8BDD",
+  updates: "\u66F4\u65B0\u65E5\u5FD7",
+  notifications: "\u901A\u77E5",
+  notificationsHint: "\u4EFB\u52A1\u5B8C\u6210\u3001\u4F19\u4F34\u6D88\u606F\u65F6\u63D0\u9192\u4F60",
+  notReady: "\u6682\u672A\u5F00\u653E",
+  notInstalled: "\u672A\u5B89\u88C5",
+  themeHint: "\u5173\u95ED\u540E\u56DE\u5230 DSH \u5B98\u65B9\u5916\u89C2",
+  assistantRules: "Vora \u4E3B\u4EFB\u52A1\u4E0E\u4F19\u4F34",
+  empty: "\u672A\u53D1\u73B0\u5DF2\u5B89\u88C5\u7684 Vora \u63D2\u4EF6\u3002",
   errorPrefix: "\u52A0\u8F7D\u5931\u8D25\uFF1A",
   loading: "\u52A0\u8F7D\u4E2D\u2026",
   enabled: "\u5DF2\u542F\u7528",
@@ -5406,9 +5471,17 @@ var h3 = react.createElement, useEffect21 = react.useEffect, useState20 = react.
   close: "\u6536\u8D77",
   unknownField: "\u672A\u77E5\u5B57\u6BB5"
 }, en = {
-  nav: "Vora",
-  updates: "Updates",
-  empty: "No Super DSH packages found.",
+  tab: "Vora plugins",
+  voice: "Voice calls",
+  voiceSwitch: "Turn on voice calls",
+  updates: "Changelog",
+  notifications: "Notifications",
+  notificationsHint: "Alerts when a task finishes or a partner messages you",
+  notReady: "Not available yet",
+  notInstalled: "Not installed",
+  themeHint: "Turn off to return to the official DSH look",
+  assistantRules: "Vora main task and partners",
+  empty: "No Vora plugins found.",
   errorPrefix: "Failed to load: ",
   loading: "Loading\u2026",
   enabled: "Enabled",
@@ -5451,7 +5524,7 @@ var h3 = react.createElement, useEffect21 = react.useEffect, useState20 = react.
   close: "Collapse",
   unknownField: "Unknown field"
 }, SETTINGS_CSS = [
-  ".dshp-section,.dshp-select-popover,.dshp-tooltip,.dshp-whatsnew,.dshp-notice{--dshp-accent:var(--vora-accent,var(--dsw-alias-state-business-primary,#3b76f6));--dshp-on-accent:var(--vora-on-accent,#fff);--dshp-text:var(--vora-ink,var(--dsw-alias-label-primary));--dshp-text-2:var(--vora-muted,var(--dsw-alias-label-secondary));--dshp-text-3:var(--vora-faint,var(--dsw-alias-label-tertiary,rgba(127,127,127,.8)));--dshp-border:var(--vora-line,var(--dsw-alias-border-l1,rgba(127,127,127,.22)));--dshp-border-strong:var(--vora-line-strong,var(--dsw-alias-border-l2,rgba(127,127,127,.34)));--dshp-surface:var(--vora-surface,var(--dsw-alias-bg-layer-1,#fff));--dshp-surface-sunken:var(--vora-well,color-mix(in srgb,var(--dsw-alias-bg-layer-2,rgba(127,127,127,.06)) 55%,transparent));--dshp-hover:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.08)));--dshp-switch-off:var(--vora-line-strong,var(--dsw-alias-interactive-bg-hover-accent,rgba(127,127,127,.28)));--dshp-danger:var(--vora-error,var(--dsw-alias-state-error-primary,#d73a49));--dshp-ok:var(--vora-success,var(--dsw-alias-state-success-primary,#2a9d63));--dshp-warn:var(--vora-warning,var(--dsw-alias-state-warn-label,var(--dshp-text-2)));--dshp-primary-fill:var(--vora-primary,var(--dsw-alias-button-primary-fill,#171c26));--dshp-primary-hover:var(--vora-primary-hover,var(--dsw-alias-button-primary-hover,#39465b));--dshp-primary-pressed:var(--vora-primary-hover,var(--dsw-alias-button-primary-hover,#39465b));--dshp-on-primary:var(--vora-on-primary,var(--dsw-alias-label-primary-inverted,#fff));--dshp-tooltip-bg:var(--vora-ink,var(--dsw-alias-tooltip-bg,#2e3440));--dshp-tooltip-text:var(--vora-canvas,var(--dsw-static-neutral-bluish-00,#fff));--dshp-radius-pill:var(--vora-radius-full,9999px);--dshp-radius-action:var(--vora-radius-button,var(--dsw-radius-sm,8px));--dshp-radius-inner:var(--vora-radius-input,8px);--dshp-radius-sm:var(--vora-radius-sm,8px);--dshp-radius-card:var(--vora-radius-card,12px);--dshp-motion-instant:80ms;--dshp-motion-fast:var(--vora-duration-feedback,150ms);--dshp-motion-base:200ms;--dshp-ease-out:cubic-bezier(.16,1,.3,1);--dshp-ease-move:cubic-bezier(.4,0,.2,1);--dshp-float-surface:var(--vora-glass-panel,var(--dsw-specific-menu,var(--dsw-alias-bg-layer-1,#fff)));--dshp-float-filter:var(--vora-glass-panel-filter,var(--dsw-menu-backdrop-filter,none));--dshp-shadow-menu:var(--vora-glass-shadow,var(--dsw-elevation-panel,0 12px 32px rgba(0,0,0,.18)))}",
+  ".dshp-section,.dshp-pref-row,.dshp-select-popover,.dshp-tooltip,.dshp-whatsnew,.dshp-notice{--dshp-accent:var(--vora-accent,var(--dsw-alias-state-business-primary,#3b76f6));--dshp-on-accent:var(--vora-on-accent,#fff);--dshp-text:var(--vora-ink,var(--dsw-alias-label-primary));--dshp-text-2:var(--vora-muted,var(--dsw-alias-label-secondary));--dshp-text-3:var(--vora-faint,var(--dsw-alias-label-tertiary,rgba(127,127,127,.8)));--dshp-border:var(--vora-line,var(--dsw-alias-border-l1,rgba(127,127,127,.22)));--dshp-border-strong:var(--vora-line-strong,var(--dsw-alias-border-l2,rgba(127,127,127,.34)));--dshp-surface:var(--vora-surface,var(--dsw-alias-bg-layer-1,#fff));--dshp-surface-sunken:var(--vora-well,color-mix(in srgb,var(--dsw-alias-bg-layer-2,rgba(127,127,127,.06)) 55%,transparent));--dshp-hover:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.08)));--dshp-switch-off:var(--vora-line-strong,var(--dsw-alias-interactive-bg-hover-accent,rgba(127,127,127,.28)));--dshp-danger:var(--vora-error,var(--dsw-alias-state-error-primary,#d73a49));--dshp-ok:var(--vora-success,var(--dsw-alias-state-success-primary,#2a9d63));--dshp-warn:var(--vora-warning,var(--dsw-alias-state-warn-label,var(--dshp-text-2)));--dshp-primary-fill:var(--vora-primary,var(--dsw-alias-button-primary-fill,#171c26));--dshp-primary-hover:var(--vora-primary-hover,var(--dsw-alias-button-primary-hover,#39465b));--dshp-primary-pressed:var(--vora-primary-hover,var(--dsw-alias-button-primary-hover,#39465b));--dshp-on-primary:var(--vora-on-primary,var(--dsw-alias-label-primary-inverted,#fff));--dshp-tooltip-bg:var(--vora-ink,var(--dsw-alias-tooltip-bg,#2e3440));--dshp-tooltip-text:var(--vora-canvas,var(--dsw-static-neutral-bluish-00,#fff));--dshp-radius-pill:var(--vora-radius-full,9999px);--dshp-radius-action:var(--vora-radius-button,var(--dsw-radius-sm,8px));--dshp-radius-inner:var(--vora-radius-input,8px);--dshp-radius-sm:var(--vora-radius-sm,8px);--dshp-radius-card:var(--vora-radius-card,12px);--dshp-motion-instant:80ms;--dshp-motion-fast:var(--vora-duration-feedback,150ms);--dshp-motion-base:200ms;--dshp-ease-out:cubic-bezier(.16,1,.3,1);--dshp-ease-move:cubic-bezier(.4,0,.2,1);--dshp-float-surface:var(--vora-glass-panel,var(--dsw-specific-menu,var(--dsw-alias-bg-layer-1,#fff)));--dshp-float-filter:var(--vora-glass-panel-filter,var(--dsw-menu-backdrop-filter,none));--dshp-shadow-menu:var(--vora-glass-shadow,var(--dsw-elevation-panel,0 12px 32px rgba(0,0,0,.18)))}",
   ".dshp-section{max-width:720px;color:var(--dshp-text);display:flex;flex-direction:column;gap:14px}",
   ".dshp-heading{margin:0;font-size:18px;font-weight:600;line-height:1.4}",
   ".dshp-panel{min-width:0;display:flex;flex-direction:column;gap:12px}",
@@ -5468,6 +5541,13 @@ var h3 = react.createElement, useEffect21 = react.useEffect, useState20 = react.
   ".dshp-card-trail{display:flex;align-items:center;gap:12px;flex:none;margin-left:auto}",
   ".dshp-card-toggle{appearance:none;display:grid;place-items:center;flex:none;width:28px;height:28px;padding:0;border:0;border-radius:var(--dshp-radius-inner);background:none;color:var(--dshp-text-3);font:inherit}",
   "button.dshp-card-toggle{cursor:pointer}button.dshp-card-toggle:hover{background:var(--dshp-hover);color:var(--dshp-text)}",
+  ".dshp-card-hint{flex-basis:100%;color:var(--dshp-text-3);font-size:12px;line-height:1.5}",
+  // A row on a host page (通用 › 通知) matches the host's own preference rows.
+  ".dshp-pref-row{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:16px 0;border-bottom:.5px solid var(--dsw-alias-border-l2)}",
+  ".dshp-pref-title{display:flex;align-items:center;gap:8px;font-size:14px;line-height:20px}",
+  ".dshp-pref-hint{margin-top:4px;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px}",
+  ".dshp-pref-row[aria-disabled=true] .dshp-pref-title,.dshp-pref-row[aria-disabled=true] .dshp-pref-hint{opacity:.55}",
+  ".dshp-appearance{padding:16px 0}",
   ".dshp-row-name{font-size:14px;font-weight:600;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
   ".dshp-badge{white-space:nowrap;background:var(--dshp-hover);color:var(--dshp-text-2);border-radius:var(--dshp-radius-pill);padding:1px 8px;font-size:11px;font-weight:500;line-height:17px;flex:none}",
   ".dshp-badge-bad{background:color-mix(in srgb,var(--dshp-danger) 14%,transparent);color:var(--dshp-danger)}",
@@ -5943,7 +6023,7 @@ function apply(ctx) {
     function PluginCard(props) {
       var plugin = props.plugin, t2 = props.t, busy = props.busy === !0, openState = useState20(!1), editsState = useState20({}), typingState = useState20({}), statusState = useState20({ phase: "idle", message: "", key: "" }), confirmState = useState20(!1), waitTick = useState20(0), running = useRef19(null), waiters = useRef19([]), latest = useRef19(null), status = statusState[0], edits = editsState[0], typing = typingState[0], schema = plugin.schema || {}, fields = schema.fields || [], draft = Object.assign(seedDraft(plugin), edits), visible = fields.filter(function(field) {
         return isFieldVisible(schema, field, draft);
-      }), configurable = plugin.enabled && (visible.length > 0 || plugin.panel !== null && plugin.panel !== void 0), open = configurable && openState[0], dirty = visible.some(function(field) {
+      }), configurable = plugin.enabled && (visible.length > 0 || plugin.panel !== null && plugin.panel !== void 0), standalone = props.standalone === !0, open = configurable && (standalone || openState[0]), dirty = visible.some(function(field) {
         return isFieldEdited(plugin, field, draft);
       }), atDefaults = visible.every(function(field) {
         return field.type === "secret" || sameValue(draft[field.key], defaultFieldValue(field));
@@ -6109,7 +6189,7 @@ function apply(ctx) {
       }
       var body = null;
       if (open) {
-        var panelGroup = plugin.panel && plugin.panel.group ? plugin.panel.group : null, panel = plugin.panel ? props.renderSlot("dsh-plugins.panel", { plugin, draft, dirty, save, setField, ui: PANEL_UI }, { entryKey: plugin.id, fallback: null }) : null, rows = visible.filter(function(field) {
+        var panelGroup = plugin.panel && plugin.panel.group ? plugin.panel.group : null, panel = plugin.panel ? props.renderSlot(props.panelSlot, { plugin, draft, dirty, save, setField, ui: PANEL_UI }, { entryKey: plugin.id, fallback: null }) : null, rows = visible.filter(function(field) {
           return field.control !== "panel";
         }), groups = [];
         rows.forEach(function(field) {
@@ -6136,14 +6216,14 @@ function apply(ctx) {
           plugin.contextRpc ? h3(ContextPanel, { plugin, Select: Select2, rpc: props.rpc }) : null
         );
       }
-      var displayName = PLUGIN_TITLES[plugin.id] || plugin.name, toggleOpen = function() {
+      var displayName = props.title || PLUGIN_TITLES[plugin.id] || plugin.name, collapsible = configurable && !standalone, toggleOpen = function() {
         openState[1](!open);
       }, hasForm = configurable && visible.length > 0, unsaved = dirty && !saving && (invalid || held || status.phase === "error"), lead = h3(
         "div",
         {
           className: "dshp-card-lead",
-          "data-clickable": configurable ? "true" : void 0,
-          onClick: configurable ? function(event) {
+          "data-clickable": collapsible ? "true" : void 0,
+          onClick: collapsible ? function(event) {
             event.target.closest("button") || toggleOpen();
           } : void 0
         },
@@ -6154,12 +6234,13 @@ function apply(ctx) {
           phaseBadge(plugin, t2),
           unsaved ? h3("span", { className: "dshp-unsaved" }, t2.unsaved) : null,
           h3("span", { className: "dshp-card-status", role: "status" }, saving ? t2.saving : status.phase === "saved" ? t2.saved : "")
-        )
+        ),
+        props.hint ? h3("span", { className: "dshp-card-hint" }, props.hint) : null
       ), trail = h3(
         "div",
         { className: "dshp-card-trail" },
         hasForm && open ? h3(PanelButton, { variant: confirmState[0] ? "primary" : "ghost", disabled: atDefaults && !confirmState[0], onClick: restoreDefaults }, confirmState[0] ? t2.confirmRestoreDefaults : t2.restoreDefaults) : null,
-        configurable ? h3(
+        standalone ? null : configurable ? h3(
           "button",
           { type: "button", "aria-expanded": open, "aria-label": displayName + "\uFF1A" + (open ? t2.close : t2.open), className: "dshp-card-toggle", onClick: toggleOpen },
           h3(HugeiconsIcon, { icon: ArrowDown01Icon, size: 16, className: "dshp-chevron", strokeWidth: 1.5, "aria-hidden": !0 })
@@ -6189,8 +6270,8 @@ function apply(ctx) {
         body
       );
     }
-    function Section(props) {
-      var summaryState = useState20(null), errorState = useState20(""), loadErrorState = useState20(""), busyState = useState20(!1), summary = summaryState[0], error = errorState[0] || loadErrorState[0], busy = busyState[0], requests = react.useRef({ generation: 0, busy: !1 });
+    function usePluginHub() {
+      var summaryState = useState20(null), errorState = useState20(""), loadErrorState = useState20(""), busyState = useState20(!1), summary = summaryState[0], requests = react.useRef({ generation: 0, busy: !1 });
       useEffect21(function() {
         var alive = !0, loading = !1;
         function reconcile() {
@@ -6212,9 +6293,7 @@ function apply(ctx) {
           alive = !1, clearInterval(timer), window.removeEventListener("focus", reconcile), document.removeEventListener("visibilitychange", reconcile);
         };
       }, []);
-      var refresh = function(body) {
-        summaryState[1](body);
-      }, toggle = function(id, enabled) {
+      var toggle = function(id, enabled) {
         if (requests.current.busy) return Promise.reject(new Error("\u64CD\u4F5C\u8FDB\u884C\u4E2D"));
         var plugin = (summary.plugins || []).find(function(row) {
           return row.id === id;
@@ -6225,7 +6304,7 @@ function apply(ctx) {
           });
         }).then(
           function(body) {
-            return requests.current.busy = !1, busyState[1](!1), refresh(body), body;
+            return requests.current.busy = !1, busyState[1](!1), summaryState[1](body), body;
           },
           function(err) {
             throw requests.current.busy = !1, busyState[1](!1), errorState[1](String(err && err.message ? err.message : err)), err;
@@ -6243,44 +6322,137 @@ function apply(ctx) {
           return validation.then(function() {
             return postAction({ action: "save-config", plugin: id, config });
           }).then(function(body) {
-            return requests.current.generation += 1, refresh(body), body;
+            return requests.current.generation += 1, summaryState[1](body), body;
           });
         });
         return saves.current = run.catch(function() {
         }), run;
-      }, plugins = summary ? summary.plugins || [] : [], rpc = async function(channel, endpoint, payload) {
+      }, rpc = async function(channel, endpoint, payload) {
         if (!/^\/dsh-[a-z-]+$/.test(channel)) throw Error("\u4E0A\u4E0B\u6587\u901A\u9053\u65E0\u6548");
         var result = await scope.connection.rpc.call(channel, endpoint, payload, AbortSignal.timeout(15e3));
         if (!result.ok) throw Error(result.error?.message || "\u4E0A\u4E0B\u6587\u8BFB\u53D6\u5931\u8D25");
         return result.value;
-      }, listBody = null;
-      return summary === null ? listBody = h3("p", { className: "dshp-note" }, t("loading")) : plugins.length === 0 ? listBody = h3("p", { className: "dshp-empty" }, t("empty")) : listBody = LAYERS.map(function([id, label]) {
-        var rows = plugins.filter(function(plugin) {
-          return (plugin.layer || "other") === id;
-        });
+      };
+      return {
+        plugins: summary ? summary.plugins || [] : null,
+        error: errorState[0] || loadErrorState[0],
+        busy: busyState[0],
+        toggle,
+        save,
+        rpc
+      };
+    }
+    function hubCard(hub, plugin, props) {
+      return h3(PluginCard, Object.assign({
+        key: plugin.id,
+        plugin,
+        t: labels(),
+        busy: hub.busy,
+        onToggle: hub.toggle,
+        onSave: hub.save,
+        rpc: hub.rpc
+      }, props));
+    }
+    function hubAlert(hub) {
+      return hub.error !== "" ? h3("p", { className: "dshp-alert", role: "alert" }, hub.error) : null;
+    }
+    function PluginsTab(props) {
+      var hub = usePluginHub(), placed = hub.plugins === null ? null : hub.plugins.filter(function(plugin) {
+        return plugin.placement === "plugins";
+      }), body;
+      return placed === null ? body = h3("p", { className: "dshp-note" }, t("loading")) : placed.length === 0 ? body = h3("p", { className: "dshp-empty" }, t("empty")) : body = PLUGIN_GROUPS.map(function([id, label, belongs]) {
+        var rows = placed.filter(belongs);
         return rows.length ? h3(
           "section",
           { key: id, className: "dshp-layer", "aria-label": label },
           h3("h3", { className: "dshp-layer-heading" }, label),
           rows.map(function(plugin) {
-            return h3(PluginCard, { key: plugin.id, plugin, t: labels(), busy, onToggle: toggle, onSave: save, renderSlot: props.renderSlot, rpc });
+            return hubCard(hub, plugin, { renderSlot: props.renderSlot, panelSlot: panelSlotFor("plugins") });
           })
         ) : null;
-      }), h3(
+      }), h3("div", { className: "dshp-section" }, hubAlert(hub), h3("div", { className: "dshp-panel" }, body));
+    }
+    function placedCards(hub, placement, props) {
+      if (hub.plugins === null) return h3("p", { className: "dshp-note" }, t("loading"));
+      var rows = hub.plugins.filter(function(plugin) {
+        return plugin.placement === placement;
+      });
+      return rows.length ? rows.map(function(plugin) {
+        return hubCard(hub, plugin, Object.assign({ standalone: !0, renderSlot: props.renderSlot, panelSlot: panelSlotFor(placement) }, props.card));
+      }) : h3("p", { className: "dshp-empty" }, t("notInstalled"));
+    }
+    function PlacedBlock(props) {
+      var hub = usePluginHub();
+      return h3(
         "div",
         { className: "dshp-section" },
-        h3("h2", { className: "dshp-heading" }, t("nav")),
-        error !== "" ? h3("p", { className: "dshp-alert", role: "alert" }, error) : null,
-        h3("div", { className: "dshp-panel" }, listBody)
+        props.heading ? h3("h2", { className: "dshp-heading" }, props.heading) : null,
+        hubAlert(hub),
+        placedCards(hub, props.placement, props)
       );
     }
-    scope.slots.inject("settings.section", function* () {
+    function VoiceSection(props) {
+      return h3(PlacedBlock, { placement: "voice", heading: t("voice"), renderSlot: props.renderSlot, card: { title: t("voiceSwitch") } });
+    }
+    function AppearanceBlock(props) {
+      return h3(
+        "div",
+        { className: "dshp-appearance" },
+        h3(PlacedBlock, { placement: "appearance", renderSlot: props.renderSlot, card: { hint: t("themeHint") } })
+      );
+    }
+    function PersonalizationBlock(props) {
+      return h3(PlacedBlock, { placement: "personalization", heading: PLUGIN_TITLES.assistant, renderSlot: props.renderSlot, card: { title: t("assistantRules") } });
+    }
+    function NotificationsRow() {
+      return h3(
+        "div",
+        { className: "dshp-pref-row", "aria-disabled": "true" },
+        h3(
+          "div",
+          null,
+          h3("div", { className: "dshp-pref-title" }, t("notifications"), h3("span", { className: "dshp-badge" }, t("notReady"))),
+          h3("div", { className: "dshp-pref-hint" }, t("notificationsHint"))
+        ),
+        h3(import_dsh_client_ui_primitives.Switch, { checked: !1, disabled: !0, label: t("notifications"), onChange: function() {
+        } })
+      );
+    }
+    function sectionIcon(icon) {
+      return function(props) {
+        return h3(HugeiconsIcon, { icon, size: props.size, strokeWidth: 1.5, "aria-hidden": !0 });
+      };
+    }
+    scope.slots.inject("settings.plugins.tab", function* () {
       yield scope.slots.register(
-        { name: "settings.section", id: "dsh-plugins", order: 20, label: () => t("nav"), locale: NS, children: { "dsh-plugins.panel": { kind: "keyed", scope: "root" } } },
-        Section
+        { name: "settings.plugins.tab", id: "vora", order: 0, label: () => t("tab"), locale: NS, children: { "dsh-plugins.panel": { kind: "keyed", scope: "root" } } },
+        PluginsTab
       );
     }), scope.slots.inject("settings.section", function* () {
-      yield scope.slots.register({ name: "settings.section", id: "vora-updates", order: 30, label: () => t("updates"), locale: NS }, UpdatesSection);
+      yield scope.slots.register(
+        { name: "settings.section", id: "voice", order: 12, label: () => t("voice"), locale: NS, children: { "dsh-plugins.panel.voice": { kind: "keyed", scope: "root" } } },
+        VoiceSection
+      );
+    }), scope.slots.inject("settings.appearance.item", function* () {
+      yield scope.slots.register(
+        { name: "settings.appearance.item", id: "vora-theme", order: 20, children: { "dsh-plugins.panel.appearance": { kind: "keyed", scope: "root" } } },
+        AppearanceBlock
+      );
+    }), scope.slots.inject("settings.personalization.item", function* () {
+      yield scope.slots.register(
+        { name: "settings.personalization.item", id: "assistant", order: 10, children: { "dsh-plugins.panel.personalization": { kind: "keyed", scope: "root" } } },
+        PersonalizationBlock
+      );
+    }), scope.slots.inject("settings.general.item", function* () {
+      yield scope.slots.register({ name: "settings.general.item", id: "notifications", order: 40 }, NotificationsRow);
+    }), scope.slots.inject("settings.section", function* () {
+      yield scope.slots.register(
+        { name: "settings.section", id: "vora-updates", order: 100, label: () => t("updates"), locale: NS, children: { "settings.updates.item": { kind: "list", scope: "root" } } },
+        UpdatesSection
+      );
+    }), scope.slots.inject("settings.section.icon", function* () {
+      for (var id of Object.keys(SECTION_ICONS))
+        yield scope.slots.register({ name: "settings.section.icon", id }, sectionIcon(SECTION_ICONS[id]));
     }), scope.slots.inject("shell.overlay", function* () {
       yield scope.slots.register({ name: "shell.overlay", id: "dsh-hub-whatsnew", order: 100, label: t("updates") }, WhatsNew), yield scope.slots.register({ name: "shell.overlay", id: "dsh-hub-update-notice", order: 101, label: t("updates") }, UpdateNotice);
     });
