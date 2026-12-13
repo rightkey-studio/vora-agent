@@ -5,9 +5,9 @@
 ## 分工
 
 - **本机只做开发**：迭代功能、修 bug、跑检查，用[开发版](Knowledge/development/development-playbook.md#vora-agent-开发版)直接从源码运行验证。本机不打包、不上传发布文件。2026-12-09 起本机经代理（Shadowrocket TUN）往 GitHub 上传时，持续约 10 秒以上的连接会被断开，几十 MB 的文件传不上去；在 CI 里打包和上传都在 GitHub 自己的网络里完成。
-- **CI 负责发版**：推送 `v<版本>` tag 触发工作流。检查跑在 macOS runner 上（插件检查要编译运行 macOS 原生组件）；安装包发布打 `mac-arm64`、`mac-x64`、`win-x64` 三个目标，插件发布只打插件包。任何一个任务失败都不会发布。
-- **少发版**：功能攒够、本机验证过再发。私有仓库的 macOS runner 按 10 倍计时，一次安装包发布约几百分钟额度。
-- 安装包未签名（ad-hoc）。macOS 上的应用内更新不可用（[KB-278](Knowledge/development/knowledge-base.md#kb-278未签名-macos-构建的应用内更新卡在正在准备重启)），私有仓库的更新源也不能匿名下载。用户升级安装包靠下载新 DMG 覆盖安装，profile 与数据保留。
+- **CI 负责发版**：推送 `v<版本>` tag 触发工作流。检查跑在 macOS runner 上（插件检查要编译运行 macOS 原生组件）；安装包发布目前只打 `mac-arm64`（2026-12-13 起先只支持 Apple 芯片的 Mac；`mac-x64` 与 `win-x64` 在 `package.mjs` 里仍可用，恢复时在工作流的打包矩阵里加回），插件发布只打插件包。任何一个任务失败都不会发布。
+- **少发版**：功能攒够、本机验证过再发。仓库 2026-12-10 起公开，托管 runner 不计额度；之前私有时组织的 Free 套餐额度被 macOS 的 10 倍计时耗尽，发布任务直接被拒，改回私有会重现这个问题。
+- 安装包未签名（ad-hoc）。macOS 上的应用内更新不可用（[KB-278](Knowledge/development/knowledge-base.md#kb-278未签名-macos-构建的应用内更新卡在正在准备重启)）。用户升级安装包靠下载新 DMG 覆盖安装，profile 与数据保留。
 
 ## 两种发布
 
@@ -64,7 +64,7 @@ gh run watch <run-id> -R rightkey-studio/vora-agent --exit-status
 gh run view <run-id> -R rightkey-studio/vora-agent --log-failed   # 失败时看出错的步骤
 ```
 
-检查约 5 分钟。打包任务在 mac-arm64 上约 10 分钟，在 Intel 的 mac-x64 上约 40 分钟；每个打包任务打完就把自己的文件传到检查任务开好的草稿 release，发布任务只核对、合并更新源并转正。打包失败时看任务日志里的 `Package` 步骤，必要时下载 `packaging-logs-<目标>` 产物（artifact 存储配额满时这一步会失败，不影响结果），看每一步的 `events.jsonl`：`ASAR integrity verification failed` 按 KB-274 对比 ASAR 与 `dsh/desktop-runtime.json` 的 `files`；插件静默不加载、界面只有官方外观按 [KB-277](Knowledge/development/knowledge-base.md#kb-277desktop-预装插件要进运行时解析表否则静默不加载) 诊断。
+检查约 5 分钟，mac-arm64 打包约 25 分钟（Intel 的 mac-x64 约 40 分钟）；每个打包任务打完就把自己的文件传到检查任务开好的草稿 release，发布任务只核对、合并更新源并转正。打包失败时看任务日志里的 `Package` 步骤，必要时下载 `packaging-logs-<目标>` 产物（artifact 存储配额满时这一步会失败，不影响结果），看每一步的 `events.jsonl`：`ASAR integrity verification failed` 按 KB-274 对比 ASAR 与 `dsh/desktop-runtime.json` 的 `files`；插件静默不加载、界面只有官方外观按 [KB-277](Knowledge/development/knowledge-base.md#kb-277desktop-预装插件要进运行时解析表否则静默不加载) 诊断。
 
 修复要提交成新的提交，版本号不变，再把 tag 移到新提交（改远端 tag 同样先向用户确认）：
 
@@ -94,7 +94,7 @@ open -a "/Applications/Vora Agent.app"
 - **已有数据**：本机 `~/.vora-agent` 的 profile 照常打开，会话与设置都在，设置「更新」里的当前版本是新版本。
 - **全新目录**：按 [KB-279](Knowledge/development/knowledge-base.md#kb-279desktop-原生欢迎窗会挡住-vora-登录舞台) 的方法，`HOME` 与 `--user-data-dir` 都指向空的临时目录启动安装版，首屏是 Vora 登录舞台，全部预装插件都已加载。
 
-**插件发布**：已装 `shell` 版本安装包的 Vora Agent 会在启动 15 秒后自己发现新版本；在设置「更新」里点「检查更新」可以立刻检查。确认出现「已就绪」，点「重启生效」后当前版本变成新版本，各插件照常加载，并弹出一次「Vora Agent 更新了」。仓库公开之前更新源不能匿名下载，只能用本地镜像验收：用 `gh release download` 把插件包和 `plugins.json` 下到一个目录，把 `plugins.json` 里的地址改成镜像地址，用 `python3 -m http.server` 托管，再以 `VORA_AGENT_UPDATE_FEED_URL=http://127.0.0.1:<端口>/` 启动安装版。
+**插件发布**：已装 `shell` 版本安装包的 Vora Agent 会在启动 15 秒后自己发现新版本；在设置「更新」里点「检查更新」可以立刻检查。确认出现「已就绪」，点「重启生效」后当前版本变成新版本，各插件照常加载，并弹出一次「Vora Agent 更新了」。要在发布前验证插件包，可以用本地镜像：用 `gh release download` 把插件包和 `plugins.json` 下到一个目录，把 `plugins.json` 里的地址改成镜像地址，用 `python3 -m http.server` 托管，再以 `VORA_AGENT_UPDATE_FEED_URL=http://127.0.0.1:<端口>/` 启动安装版。
 
 再按[合并前的真机验收](upstream-sync.md#合并前的真机验收)逐项核对本次改动涉及的部分。验收发现问题时，修复后发下一个版本；已经发布的版本号不复用。
 
@@ -107,7 +107,7 @@ gh release download update-feed -R rightkey-studio/vora-agent -p nightly-mac.yml
 git status -sb                                                                                    # 仍是 "## main...origin/main"
 ```
 
-版本 release 是预发布，有 8 个插件包；安装包发布另有每个目标的安装包、更新压缩包和 blockmap。`update-feed` 的 `plugins.json` 指向新版本，安装包发布的 `nightly-mac.yml` 与 `nightly.yml` 也是新版本。
+版本 release 是预发布，有 8 个插件包；安装包发布另有每个目标的安装包、更新压缩包和 blockmap。`update-feed` 的 `plugins.json` 指向新版本，安装包发布的 `nightly-mac.yml` 也是新版本（Windows 的 `nightly.yml` 只在打 `win-x64` 时更新）。
 
 ## 本机打包
 
@@ -115,7 +115,7 @@ git status -sb                                                                  
 
 ## 已知缺口
 
-- **应用内更新不可用**：见「分工」。签名与仓库公开都由用户决定。
-- **插件热更新要等仓库公开**：私有仓库的 release 不能匿名下载，客户端检查会显示「暂时连不上更新服务器」。公开前先审一遍仓库，确认没有密钥、本机路径、内部地址和不能公开的参考资料。
+- **应用内更新不可用**：见「分工」。签名由用户决定。
+- **插件热更新还没在公开仓库上实测**：仓库公开后 release 可匿名下载，第一个插件发布时按第 5 节确认客户端能发现并换上新版本。仓库是公开的，提交前确认没有密钥、本机路径、内部地址和不能公开的参考资料。
 - **第一个能热更新的版本必须是安装包**：启动时替换和「重启生效」都在外壳里，0.1.2 及以前的安装包不会应用插件更新。
-- **`win-x64` 还没打成过**：`mac-x64` 在 CI 上打包成功过（2026-12-09）；`win-x64` 先后在 `npm pack` 和 Git Bash 的 tar 处失败，都已修，还没完整打成过。托管的 Intel runner 慢，`mac-x64` 的打包冒烟测试偶尔在 LibreOffice 单次转换的 60 秒上限处超时，代码没变时重跑这一个任务即可。任何目标失败，整个版本都不发布，先修好再发。
+- **只发 Apple 芯片的 Mac**：三个目标都在 CI 上打成过（`win-x64` 首次是 2026-12-10 的 0.1.3），但托管的 Intel runner 慢，`mac-x64` 的打包冒烟测试会在 LibreOffice 单次转换的 60 秒上限、或 `prepare:dsh` 处超时，0.1.3 因此卡在草稿。恢复 `mac-x64` 前先解决这个超时。任何目标失败，整个版本都不发布。

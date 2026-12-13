@@ -73,11 +73,11 @@ jobs:
     if: needs.check.outputs.kind == 'installer'
     strategy:
       fail-fast: false
+      # Apple silicon only for now. package.mjs still builds mac-x64 (macos-15-intel) and win-x64
+      # (windows-latest); add their rows back to ship them again.
       matrix:
         include:
           - { target: mac-arm64, runner: macos-15 }
-          - { target: mac-x64, runner: macos-15-intel }
-          - { target: win-x64, runner: windows-latest }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 150
     steps:
