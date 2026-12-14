@@ -167,7 +167,10 @@ try {
   const items = buildTimeline(full)
   assert.deepEqual(items.map(item => item.kind), ['user', 'work', 'assistant', 'work', 'question', 'work', 'assistant'])
   assert.deepEqual(items[3].steps.map(step => [step.kind, step.use.content.name, Boolean(step.result)]), [['tool', 'exec', true]])
-  assert.deepEqual(items[3].decisions.map(decision => decision.kind), ['approval'], 'the approval joins the command it was asked for')
+  const granted = full.find(row => row.role === 'approval')
+  assert.equal(granted.content.outcome, 'allowed')
+  assert.ok(items[3].seqs.includes(granted.seq), 'the approval joins the command it was asked for')
+  assert.deepEqual(items[3].decisions, [], 'granted, it leaves no line of its own')
   assert.deepEqual(items[5].steps.map(step => [step.use.content.name, Boolean(step.result)]), [['mcp:docs:search', true], ['file_change', true], ['update_plan', true]])
 
   // Generated images: a tool call whose result keeps the image in the

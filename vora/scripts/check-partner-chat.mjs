@@ -250,7 +250,17 @@ try {
   ])
   assert.equal(approvalTurn.length, 1, 'an approval for a call in flight stays with that call')
   assert.equal(approvalTurn[0].steps[0].result.seq, 3)
-  assert.equal(approvalTurn[0].decisions.length, 1)
+  assert.deepEqual(approvalTurn[0].seqs, [1, 2, 3])
+  assert.equal(approvalTurn[0].decisions.length, 0, 'a granted approval leaves no line: the call shows what ran')
+  const refusedTurn = buildTimeline([
+    { id: '1', seq: 1, role: 'tool_use', toolUseId: 't', content: { name: 'x' } },
+    { id: '2', seq: 2, role: 'approval', toolUseId: 't', content: { outcome: 'rejected' } },
+    { id: '3', seq: 3, role: 'tool_result', toolUseId: 't', content: { text: 'no' } },
+    { id: '4', seq: 4, role: 'approval', toolUseId: 't', content: { outcome: 'allowed' } },
+  ])
+  assert.equal(refusedTurn.length, 1)
+  assert.deepEqual(refusedTurn[0].decisions.map(row => row.message.seq), [2], 'a refusal stays visible; an approval settled after its call is still counted there')
+  assert.deepEqual(buildTimeline([{ id: '1', seq: 1, role: 'approval', content: { outcome: 'allowed' } }]).map(item => item.kind), ['approval'], 'an approval with no call beside it stands alone')
   assert.equal(plainText('**粗体**\n\n```js\ncode()\n```'), '粗体 code()')
 
   // The client: the generated bundle mounted in jsdom against this RPC.
