@@ -24,9 +24,9 @@ export function apply(ctx) {
       error.details = result?.error?.details || {}
       throw error
     }
-    function ContentApp({ active }) {
+    function ContentApp({ active, floatSlot }) {
       return h('main', { className: 'dshp-content', 'data-dshp-content': true, 'data-dshp-ui-effect': 'glass', 'aria-label': '内容运营' },
-        h(SocialLibraryView, { call, active }),
+        h(SocialLibraryView, { call, active, floatSlot }),
       )
     }
     scope.effect(() => {

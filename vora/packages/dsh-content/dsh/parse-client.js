@@ -1,10 +1,11 @@
 import * as React from 'react'
-import { Dialog, DropdownMenu, Tooltip } from 'radix-ui'
+import { Dialog, DropdownMenu } from 'radix-ui'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { Alert02Icon, ArrowDown01Icon, ArrowLeft01Icon, ArrowRight01Icon, Cancel01Icon, CheckListIcon, Copy01Icon, Delete02Icon, Download04Icon, FolderOpenIcon, FilterHorizontalIcon, Image01Icon, LinkSquare01Icon, MoreHorizontalIcon, RefreshIcon, StopIcon, Tick02Icon, Video01Icon } from '@hugeicons/core-free-icons'
 import { PLATFORM_MARKS } from './parse-brands.js'
 import { countsOf, mediaOf, mediaUrl } from './parse-state.js'
 import { clock as duration, VideoStage } from './video-stage.js'
+import { Hint } from './tip.js'
 
 const h = React.createElement
 const { useEffect, useLayoutEffect, useRef, useState } = React
@@ -37,15 +38,11 @@ export function PlatformMark({ platform, size = 16 }) {
   return PLATFORM_MARKS[platform] ? h('img', { className: 'org-parse-mark', src: PLATFORM_MARKS[platform], alt: '', width: size, height: size, draggable: false }) : null
 }
 
-function Tip({ label, keys, side = 'top', children }) {
-  return h(Tooltip.Root, null, h(Tooltip.Trigger, { asChild: true }, children),
-    h(Tooltip.Portal, null, h(Tooltip.Content, { className: 'org-social-tooltip org-parse-tip', side, sideOffset: 6, collisionPadding: 8 }, label, keys ? h('kbd', null, keys) : null)))
-}
 const IconButton = React.forwardRef(function IconButton({ label, keys, side, className = '', children, ...props }, ref) {
-  return h(Tip, { label, keys, side }, h('button', { ref, type: 'button', className: ('org-social-icon ' + className).trim(), 'aria-label': label, ...props }, children))
+  return h(Hint, { label, keys, side }, h('button', { ref, type: 'button', className: ('org-social-icon ' + className).trim(), 'aria-label': label, ...props }, children))
 })
 
-const titleOf = record => record.content?.title || record.content?.text?.split('\n')[0] || (record.state === 'failed' ? '没能解析' : '正在解析') + PARSE_PLATFORMS[record.platform] + '链接'
+export const recordTitle = record => record.content?.title || record.content?.text?.split('\n')[0] || (record.state === 'failed' ? '没能解析' : '正在解析') + PARSE_PLATFORMS[record.platform] + '链接'
 const clock = iso => { const date = new Date(iso); return String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0') }
 function dayOf(iso) {
   const date = new Date(iso), today = new Date(); today.setHours(0, 0, 0, 0)
@@ -206,7 +203,7 @@ function Stages({ state }) {
     stages.map((label, index) => h('div', { key: label, 'data-step': index < current ? 'done' : index === current ? 'current' : undefined }, h('i'), h('span', null, label))))
 }
 
-function Thumb({ record, media, className = '', children, onError }) {
+export function Thumb({ record, media, className = '', children, onError }) {
   const [shown, setShown] = useState(false), [failed, setFailed] = useState(false)
   const src = media >= 0 && record.media[media]?.type === 'image' ? mediaUrl(record, media) : ''
   useEffect(() => { setShown(false); setFailed(false) }, [src])
@@ -261,7 +258,7 @@ function Row({ store, record, onOpenView }) {
       ui.selecting ? h('span', { className: 'org-parse-rowcheck', 'aria-hidden': true }, icon(Tick02Icon, 12)) : null,
       h(Thumb, { record, media: cover }, record.content ? h('span', { className: 'org-parse-kind', 'aria-hidden': true }, icon(record.content.kind === 'video' ? Video01Icon : Image01Icon, 11)) : null),
       h('div', { className: 'org-parse-text' },
-        h('div', { className: 'org-parse-title' }, titleOf(record)),
+        h('div', { className: 'org-parse-title' }, recordTitle(record)),
         h('div', { className: 'org-parse-meta' }, h(PlatformMark, { platform: record.platform, size: 14 }), h('span', null, PARSE_PLATFORMS[record.platform]),
           record.content?.author ? h('span', { className: 'org-parse-author' }, record.content.author) : null),
         working ? h(Stages, { state: record.state }) : null),
@@ -305,7 +302,7 @@ function Detail({ store, record, onOpenView }) {
     ui.pick = { id: record.id, chosen: new Set(views.map((_, index) => index)) }; store.notify()
   }
   const lastDownload = record.downloads?.at(-1)
-  return h('section', { className: 'org-parse-detail', 'aria-label': titleOf(record) },
+  return h('section', { className: 'org-parse-detail', 'aria-label': recordTitle(record) },
     content.text ? h('div', { className: 'org-parse-prose' },
       h('p', { ref: body, className: 'org-parse-body', 'data-clamp': full ? undefined : true }, content.text),
       h(IconButton, { label: '复制原文', className: 'org-parse-square', onClick: () => void copy(store, content.text, '原文') }, icon(Copy01Icon, 15)),
@@ -331,7 +328,7 @@ function Detail({ store, record, onOpenView }) {
     h('div', { className: 'org-parse-actions' },
       h('button', { type: 'button', className: 'org-social-button', onClick: startDownload, 'aria-disabled': picking || undefined }, icon(Download04Icon), '下载'),
       lastDownload ? h('button', { type: 'button', className: 'org-social-button', onClick: () => void showDownload(store, lastDownload) }, icon(FolderOpenIcon), REVEAL) : null,
-      link ? h(Tip, { label: '在' + PARSE_PLATFORMS[record.platform] + '打开' }, h('a', { className: 'org-social-icon', href: link, target: '_blank', rel: 'noopener noreferrer', 'aria-label': '在' + PARSE_PLATFORMS[record.platform] + '打开' }, icon(LinkSquare01Icon, 18))) : null))
+      link ? h(Hint, { label: '在' + PARSE_PLATFORMS[record.platform] + '打开' }, h('a', { className: 'org-social-icon', href: link, target: '_blank', rel: 'noopener noreferrer', 'aria-label': '在' + PARSE_PLATFORMS[record.platform] + '打开' }, icon(LinkSquare01Icon, 18))) : null))
 }
 
 // The page-level mode bars (U-053): picking files to download from one record, or choosing records.
@@ -411,10 +408,10 @@ function ParseReader({ store, viewer, onClose }) {
     ['尺寸', media.variants[variant]?.width ? media.variants[variant].width + ' × ' + media.variants[variant].height : media.width ? media.width + ' × ' + media.height : null],
   ].filter(([, value]) => value)
   const stage = view.type === 'video'
-    ? h(VideoStage, { key: view.index + ':' + variant, src: mediaUrl(record, view.index, variant), poster: poster !== undefined ? mediaUrl(record, poster) : undefined, title: titleOf(record), onRatio: measure })
+    ? h(VideoStage, { key: view.index + ':' + variant, src: mediaUrl(record, view.index, variant), poster: poster !== undefined ? mediaUrl(record, poster) : undefined, title: recordTitle(record), onRatio: measure })
     : live && view.live !== undefined
       ? h(VideoStage, { key: 'live' + view.index, src: mediaUrl(record, view.live), title: '实况', onRatio: measure })
-      : h('img', { key: view.index + ':' + variant, className: 'org-parse-stage-image', src: mediaUrl(record, view.index, variant), alt: titleOf(record) + '，第 ' + (index + 1) + ' 个', draggable: false, onLoad: event => measure(event.currentTarget.naturalWidth / event.currentTarget.naturalHeight) })
+      : h('img', { key: view.index + ':' + variant, className: 'org-parse-stage-image', src: mediaUrl(record, view.index, variant), alt: recordTitle(record) + '，第 ' + (index + 1) + ' 个', draggable: false, onLoad: event => measure(event.currentTarget.naturalWidth / event.currentTarget.naturalHeight) })
   return h(Dialog.Portal, null,
     h(Dialog.Overlay, { className: 'org-social-overlay' }),
     h(Dialog.Content, { ref: panel, className: 'org-social-dialog org-social-reader', style: { '--reader-media-ratio': ratio || 0.8 }, 'aria-describedby': undefined,
@@ -425,7 +422,7 @@ function ParseReader({ store, viewer, onClose }) {
         const delta = direction(event)
         if (delta !== null) { event.preventDefault(); step(delta) }
       } },
-      h(Dialog.Title, { className: 'org-social-sr-only' }, titleOf(record)),
+      h(Dialog.Title, { className: 'org-social-sr-only' }, recordTitle(record)),
       h('div', { className: 'org-social-detail' },
         h('div', { className: 'org-social-detail-stage org-parse-stage' }, stage,
           views.length > 1 ? h(React.Fragment, null,

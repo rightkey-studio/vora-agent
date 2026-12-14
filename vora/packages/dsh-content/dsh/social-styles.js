@@ -30,7 +30,10 @@ export const SOCIAL_CSS = `
 .org-social-icon:hover,.org-social-icon[data-state=open]{background:var(--org-hover);color:var(--org-text)}
 .org-social-icon[aria-disabled=true]{opacity:.4;cursor:default}
 .org-social-dot{position:absolute;right:5px;top:5px;width:8px;height:8px;border-radius:50%;background:var(--org-danger);box-shadow:0 0 0 2px var(--vora-canvas,var(--org-panel))}
-.org-social-tooltip{z-index:var(--org-layer-float);max-width:320px;padding:4px 8px;border-radius:var(--org-radius-sm);background:var(--org-tooltip);color:var(--org-on-tooltip);font-size:12px;font-weight:500;line-height:1.5;animation:org-fade-in var(--org-fast) var(--org-ease-out)}
+.org-social-tooltip{z-index:var(--org-layer-float);display:flex;align-items:center;gap:6px;max-width:320px;padding:6px 10px;border-radius:var(--org-radius-sm);background:var(--org-tooltip);color:var(--org-on-tooltip);font-size:12px;font-weight:500;line-height:18px;box-shadow:0 6px 16px -4px rgb(0 0 0 / 35%),0 1px 3px rgb(0 0 0 / 20%);transform-origin:var(--radix-tooltip-content-transform-origin);animation:org-tip-in 150ms var(--org-ease-out)}
+.org-social-tooltip kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border-radius:4px;background:rgb(128 128 128 / 30%);font:500 11px/1 inherit}
+.org-social-tooltip-arrow{fill:var(--org-tooltip)}
+@keyframes org-tip-in{from{opacity:0;transform:scale(.9);filter:blur(4px)}}
 
 .org-social-search{flex:none;display:inline-flex;align-items:center;height:32px;min-width:0;border:1px solid transparent;border-radius:var(--org-radius-pill);transition:border-color var(--org-fast),background-color var(--org-fast)}
 .org-social-search[data-open=true]{border-color:var(--org-border-control);background:var(--org-panel)}

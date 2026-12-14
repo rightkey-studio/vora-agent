@@ -36,7 +36,7 @@ __export(client_source_exports, {
   inject: () => inject
 });
 module.exports = __toCommonJS(client_source_exports);
-var React43 = __toESM(require("react"), 1);
+var React45 = __toESM(require("react"), 1);
 
 // node_modules/@hugeicons/react/dist/esm/HugeiconsIcon.js
 var import_react = require("react"), defaultAttributes = {
@@ -45,7 +45,7 @@ var import_react = require("react"), defaultAttributes = {
   height: 24,
   viewBox: "0 0 24 24",
   fill: "none"
-}, HugeiconsIcon = (0, import_react.forwardRef)(({ color = "currentColor", size: size4 = 24, strokeWidth, absoluteStrokeWidth = !1, className = "", altIcon, showAlt = !1, icon: icon5, primaryColor, secondaryColor, disableSecondaryOpacity = !1, ...rest }, ref) => {
+}, HugeiconsIcon = (0, import_react.forwardRef)(({ color = "currentColor", size: size4 = 24, strokeWidth, absoluteStrokeWidth = !1, className = "", altIcon, showAlt = !1, icon: icon6, primaryColor, secondaryColor, disableSecondaryOpacity = !1, ...rest }, ref) => {
   let calculatedStrokeWidth = strokeWidth !== void 0 ? absoluteStrokeWidth ? Number(strokeWidth) * 24 / Number(size4) : strokeWidth : void 0, strokeProps = calculatedStrokeWidth !== void 0 ? {
     strokeWidth: calculatedStrokeWidth,
     stroke: "currentColor"
@@ -58,7 +58,7 @@ var import_react = require("react"), defaultAttributes = {
     className,
     ...strokeProps,
     ...rest
-  }, svgChildren = [...showAlt && altIcon ? altIcon : icon5].sort(([, a], [, b]) => {
+  }, svgChildren = [...showAlt && altIcon ? altIcon : icon6].sort(([, a], [, b]) => {
     let hasOpacityA = a.opacity !== void 0;
     return b.opacity !== void 0 ? 1 : hasOpacityA ? -1 : 0;
   }).map(([tag, attrs]) => {
@@ -259,7 +259,7 @@ var VolumeMute02Icon = [
 ];
 
 // packages/dsh-content/dsh/social-client.js
-var React42 = __toESM(require("react"), 1);
+var React44 = __toESM(require("react"), 1);
 
 // node_modules/@radix-ui/react-visually-hidden/dist/index.mjs
 var React4 = __toESM(require("react"), 1);
@@ -6021,7 +6021,7 @@ var ParseStore = class {
 };
 
 // packages/dsh-content/dsh/parse-client.js
-var React41 = __toESM(require("react"), 1);
+var React42 = __toESM(require("react"), 1);
 
 // packages/dsh-content/dsh/parse-brands.js
 var PLATFORM_MARKS = {
@@ -6115,8 +6115,26 @@ var h = React40.createElement, { useEffect: useEffect23, useRef: useRef22, useSt
   );
 }), VIDEO_CSS = "\n.org-video{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:var(--org-media-bg);color:var(--org-media-text)}\n.org-video video{display:block;width:100%;height:100%;object-fit:contain;cursor:pointer}\n.org-video-big{position:absolute;left:50%;top:50%;width:56px;height:56px;min-height:0;margin:-28px 0 0 -28px;padding:0;border:0;border-radius:50%;display:grid;place-items:center;background:var(--org-media-overlay);color:var(--org-media-text)!important;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);transition:background-color var(--org-fast)}\n.org-video-big:hover{background:rgb(0 0 0 / 65%)}\n.org-video-bar{position:absolute;left:12px;right:12px;bottom:12px;display:flex;align-items:center;gap:8px;height:36px;padding:0 6px;border-radius:999px;background:var(--org-media-overlay);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);transition:opacity var(--org-base) var(--org-ease-out)}\n.org-video[data-still] .org-video-bar{opacity:0}\n.org-video[data-still]{cursor:none}\n.org-video-button{flex:none;width:28px;height:28px;min-height:0;padding:0;border:0;border-radius:50%;display:grid;place-items:center;background:transparent;color:var(--org-media-text)!important}\n.org-video-button:hover{background:rgb(255 255 255 / 16%)}\n.org-video-time{flex:none;font-size:12px;font-variant-numeric:tabular-nums;opacity:.85}\n.org-video-track{position:relative;flex:1;height:20px;cursor:pointer;touch-action:none}\n.org-video-track::before,.org-video-track i{content:'';position:absolute;left:0;right:0;top:50%;height:3px;margin-top:-1.5px;border-radius:2px}\n.org-video-track::before{background:rgb(255 255 255 / 25%)}\n.org-video-track i{display:block;background:var(--org-media-text);transform-origin:left}\n@media(prefers-reduced-motion:reduce){.org-video-bar{transition:none}}\n";
 
+// packages/dsh-content/dsh/tip.js
+var React41 = __toESM(require("react"), 1);
+var h2 = React41.createElement, TIP_TIMING = { delayDuration: 150, skipDelayDuration: 500 };
+function Hint({ label, keys, side = "top", children }) {
+  return label ? h2(
+    dist_exports9.Root,
+    null,
+    h2(dist_exports9.Trigger, { asChild: !0 }, children),
+    h2(dist_exports9.Portal, null, h2(
+      dist_exports9.Content,
+      { className: "org-social-tooltip", side, sideOffset: 6, collisionPadding: 8 },
+      label,
+      keys ? h2("kbd", null, keys) : null,
+      h2(dist_exports9.Arrow, { className: "org-social-tooltip-arrow", width: 10, height: 5 })
+    ))
+  ) : children;
+}
+
 // packages/dsh-content/dsh/parse-client.js
-var h2 = React41.createElement, { useEffect: useEffect24, useLayoutEffect: useLayoutEffect5, useRef: useRef23, useState: useState22 } = React41, icon2 = (value, size4 = 16) => h2(HugeiconsIcon, { icon: value, size: size4, strokeWidth: 1.5, "aria-hidden": !0 }), PARSE_PLATFORMS = { douyin: "\u6296\u97F3", xiaohongshu: "\u5C0F\u7EA2\u4E66", bilibili: "\u54D4\u54E9\u54D4\u54E9", tiktok: "TikTok" }, KINDS = { video: "\u89C6\u9891", images: "\u56FE\u6587", live: "\u542B\u5B9E\u51B5" }, APPLE = /mac|iphone|ipad/i.test(window.navigator?.userAgentData?.platform || window.navigator?.platform || ""), REVEAL = APPLE ? "\u5728\u8BBF\u8FBE\u4E2D\u663E\u793A" : "\u5728\u6587\u4EF6\u5939\u4E2D\u663E\u793A", compact = (value) => new Intl.NumberFormat("zh-CN", { notation: "compact", maximumFractionDigits: 1 }).format(value), reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === !0, editable = (target) => target?.closest?.('input, textarea, [contenteditable="true"], [role="menu"], [role="dialog"]'), direction = (event) => event.metaKey || event.ctrlKey || event.altKey || event.shiftKey ? null : { ArrowLeft: -1, ArrowUp: -1, KeyA: -1, KeyW: -1, ArrowRight: 1, ArrowDown: 1, KeyD: 1, KeyS: 1 }[event.key.startsWith("Arrow") ? event.key : event.code] ?? null, LINKS = [
+var h3 = React42.createElement, { useEffect: useEffect24, useLayoutEffect: useLayoutEffect5, useRef: useRef23, useState: useState22 } = React42, icon2 = (value, size4 = 16) => h3(HugeiconsIcon, { icon: value, size: size4, strokeWidth: 1.5, "aria-hidden": !0 }), PARSE_PLATFORMS = { douyin: "\u6296\u97F3", xiaohongshu: "\u5C0F\u7EA2\u4E66", bilibili: "\u54D4\u54E9\u54D4\u54E9", tiktok: "TikTok" }, KINDS = { video: "\u89C6\u9891", images: "\u56FE\u6587", live: "\u542B\u5B9E\u51B5" }, APPLE = /mac|iphone|ipad/i.test(window.navigator?.userAgentData?.platform || window.navigator?.platform || ""), REVEAL = APPLE ? "\u5728\u8BBF\u8FBE\u4E2D\u663E\u793A" : "\u5728\u6587\u4EF6\u5939\u4E2D\u663E\u793A", compact = (value) => new Intl.NumberFormat("zh-CN", { notation: "compact", maximumFractionDigits: 1 }).format(value), reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === !0, editable = (target) => target?.closest?.('input, textarea, [contenteditable="true"], [role="menu"], [role="dialog"]'), direction = (event) => event.metaKey || event.ctrlKey || event.altKey || event.shiftKey ? null : { ArrowLeft: -1, ArrowUp: -1, KeyA: -1, KeyW: -1, ArrowRight: 1, ArrowDown: 1, KeyD: 1, KeyS: 1 }[event.key.startsWith("Arrow") ? event.key : event.code] ?? null, LINKS = [
   ["tiktok", /https?:\/\/(?:[\w-]+\.)*tiktok\.com\/[^\s，。]*/giu],
   ["douyin", /https?:\/\/(?:[\w-]+\.)*(?:douyin\.com|iesdouyin\.com)\/[^\s，。]*/giu],
   ["xiaohongshu", /https?:\/\/(?:[\w-]+\.)*(?:xiaohongshu\.com|xhslink\.com)\/[^\s，。]*/giu],
@@ -6128,19 +6146,11 @@ function detectLinks(text) {
   return found.sort((a, b) => a.at - b.at);
 }
 function PlatformMark({ platform: platform2, size: size4 = 16 }) {
-  return PLATFORM_MARKS[platform2] ? h2("img", { className: "org-parse-mark", src: PLATFORM_MARKS[platform2], alt: "", width: size4, height: size4, draggable: !1 }) : null;
+  return PLATFORM_MARKS[platform2] ? h3("img", { className: "org-parse-mark", src: PLATFORM_MARKS[platform2], alt: "", width: size4, height: size4, draggable: !1 }) : null;
 }
-function Tip({ label, keys, side = "top", children }) {
-  return h2(
-    dist_exports9.Root,
-    null,
-    h2(dist_exports9.Trigger, { asChild: !0 }, children),
-    h2(dist_exports9.Portal, null, h2(dist_exports9.Content, { className: "org-social-tooltip org-parse-tip", side, sideOffset: 6, collisionPadding: 8 }, label, keys ? h2("kbd", null, keys) : null))
-  );
-}
-var IconButton = React41.forwardRef(function({ label, keys, side, className = "", children, ...props }, ref) {
-  return h2(Tip, { label, keys, side }, h2("button", { ref, type: "button", className: ("org-social-icon " + className).trim(), "aria-label": label, ...props }, children));
-}), titleOf = (record) => record.content?.title || record.content?.text?.split("\n")[0] || (record.state === "failed" ? "\u6CA1\u80FD\u89E3\u6790" : "\u6B63\u5728\u89E3\u6790") + PARSE_PLATFORMS[record.platform] + "\u94FE\u63A5", clock2 = (iso) => {
+var IconButton = React42.forwardRef(function({ label, keys, side, className = "", children, ...props }, ref) {
+  return h3(Hint, { label, keys, side }, h3("button", { ref, type: "button", className: ("org-social-icon " + className).trim(), "aria-label": label, ...props }, children));
+}), recordTitle = (record) => record.content?.title || record.content?.text?.split("\n")[0] || (record.state === "failed" ? "\u6CA1\u80FD\u89E3\u6790" : "\u6B63\u5728\u89E3\u6790") + PARSE_PLATFORMS[record.platform] + "\u94FE\u63A5", clock2 = (iso) => {
   let date = new Date(iso);
   return String(date.getHours()).padStart(2, "0") + ":" + String(date.getMinutes()).padStart(2, "0");
 };
@@ -6212,28 +6222,28 @@ function visibleRecords(store) {
 function FilterMenu({ store }) {
   let ui = parseUi(store), needle = ui.search.trim().toLowerCase(), base = store.visible.filter((record) => !needle || matches(record, needle)), platformCount = (id) => base.filter((record) => record.platform === id && (!ui.kinds.size || kindsOf(record).some((kind) => ui.kinds.has(kind)))).length, kindCount = (id) => base.filter((record) => kindsOf(record).includes(id) && (!ui.platforms.size || ui.platforms.has(record.platform))).length, active = ui.platforms.size + ui.kinds.size, toggle = (set, id) => {
     set.has(id) ? set.delete(id) : set.add(id), store.notify();
-  }, item = (set, id, label, count3, mark) => count3 || set.has(id) ? h2(
+  }, item = (set, id, label, count3, mark) => count3 || set.has(id) ? h3(
     dist_exports5.CheckboxItem,
     { key: id, className: "org-social-menu-item", checked: set.has(id), onSelect: (event) => event.preventDefault(), onCheckedChange: () => toggle(set, id) },
     mark,
-    h2("span", { className: "org-social-menu-label" }, label),
-    h2("span", { className: "org-social-menu-note" }, count3),
-    h2("span", { className: "org-parse-check" }, h2(dist_exports5.ItemIndicator, null, icon2(Tick02Icon, 14)))
+    h3("span", { className: "org-social-menu-label" }, label),
+    h3("span", { className: "org-social-menu-note" }, count3),
+    h3("span", { className: "org-parse-check" }, h3(dist_exports5.ItemIndicator, null, icon2(Tick02Icon, 14)))
   ) : null;
-  return h2(
+  return h3(
     dist_exports5.Root,
     { modal: !1 },
-    h2(dist_exports5.Trigger, { asChild: !0 }, h2(IconButton, { label: active ? "\u7B5B\u9009\uFF0C\u5DF2\u9009 " + active + " \u9879" : "\u7B5B\u9009" }, icon2(FilterHorizontalIcon, 18), active ? h2("span", { className: "org-parse-badge", "aria-hidden": !0 }, active) : null)),
-    h2(dist_exports5.Portal, null, h2(
+    h3(dist_exports5.Trigger, { asChild: !0 }, h3(IconButton, { label: active ? "\u7B5B\u9009\uFF0C\u5DF2\u9009 " + active + " \u9879" : "\u7B5B\u9009" }, icon2(FilterHorizontalIcon, 18), active ? h3("span", { className: "org-parse-badge", "aria-hidden": !0 }, active) : null)),
+    h3(dist_exports5.Portal, null, h3(
       dist_exports5.Content,
       { className: "org-social-menu org-parse-menu", align: "end", sideOffset: 6, collisionPadding: 12, onCloseAutoFocus: (event) => event.preventDefault() },
-      h2(dist_exports5.Label, { className: "org-parse-menu-head" }, "\u5E73\u53F0"),
-      Object.entries(PARSE_PLATFORMS).map(([id, label]) => item(ui.platforms, id, label, platformCount(id), h2(PlatformMark, { platform: id }))),
-      h2(dist_exports5.Separator, { className: "org-social-menu-separator" }),
-      h2(dist_exports5.Label, { className: "org-parse-menu-head" }, "\u7C7B\u578B"),
+      h3(dist_exports5.Label, { className: "org-parse-menu-head" }, "\u5E73\u53F0"),
+      Object.entries(PARSE_PLATFORMS).map(([id, label]) => item(ui.platforms, id, label, platformCount(id), h3(PlatformMark, { platform: id }))),
+      h3(dist_exports5.Separator, { className: "org-social-menu-separator" }),
+      h3(dist_exports5.Label, { className: "org-parse-menu-head" }, "\u7C7B\u578B"),
       Object.entries(KINDS).map(([id, label]) => item(ui.kinds, id, label, kindCount(id), icon2(id === "video" ? Video01Icon : Image01Icon, 16))),
-      active ? h2(dist_exports5.Separator, { className: "org-social-menu-separator" }) : null,
-      active ? h2(dist_exports5.Item, { className: "org-social-menu-item", onSelect: () => {
+      active ? h3(dist_exports5.Separator, { className: "org-social-menu-separator" }) : null,
+      active ? h3(dist_exports5.Item, { className: "org-social-menu-item", onSelect: () => {
         ui.platforms.clear(), ui.kinds.clear(), store.notify();
       } }, "\u6E05\u9664\u7B5B\u9009") : null
     ))
@@ -6241,10 +6251,10 @@ function FilterMenu({ store }) {
 }
 function ParseTools({ store, SearchBox: SearchBox3, searchRef }) {
   let ui = parseUi(store);
-  return store.visible.length ? h2(
-    React41.Fragment,
+  return store.visible.length ? h3(
+    React42.Fragment,
     null,
-    h2(SearchBox3, {
+    h3(SearchBox3, {
       ref: searchRef,
       label: "\u641C\u7D22\u89E3\u6790\u8BB0\u5F55",
       placeholder: "\u641C\u7D22\u6807\u9898\u3001\u4F5C\u8005\u3001\u6B63\u6587\u6216\u94FE\u63A5",
@@ -6257,8 +6267,8 @@ function ParseTools({ store, SearchBox: SearchBox3, searchRef }) {
         ui.searchOpen = next, next || (ui.search = ""), store.notify();
       }
     }),
-    h2(FilterMenu, { store }),
-    h2(IconButton, { label: ui.selecting ? "\u9000\u51FA\u591A\u9009" : "\u591A\u9009", "aria-pressed": ui.selecting, onClick: () => {
+    h3(FilterMenu, { store }),
+    h3(IconButton, { label: ui.selecting ? "\u9000\u51FA\u591A\u9009" : "\u591A\u9009", "aria-pressed": ui.selecting, onClick: () => {
       ui.selecting = !ui.selecting, ui.chosen.clear(), ui.pick = null, store.notify();
     } }, icon2(CheckListIcon, 18))
   ) : null;
@@ -6285,10 +6295,10 @@ function PasteBox({ store, big, inputRef }) {
     }
   }
   let counts = links.reduce((all, link) => ({ ...all, [link.platform]: (all[link.platform] || 0) + 1 }), {});
-  return h2(
+  return h3(
     "div",
     { className: "org-parse-paste", "data-big": big || void 0, "data-invalid": ui.fieldError ? !0 : void 0 },
-    h2("textarea", {
+    h3("textarea", {
       ref: inputRef,
       rows: 1,
       value: ui.draft,
@@ -6302,16 +6312,16 @@ function PasteBox({ store, big, inputRef }) {
         event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && (event.preventDefault(), submit());
       }
     }),
-    links.length ? h2("div", { className: "org-parse-chips", "aria-label": "\u8BC6\u522B\u5230\u7684\u94FE\u63A5" }, Object.entries(counts).map(([platform2, count3]) => h2("span", { key: platform2, className: "org-parse-chip" }, h2(PlatformMark, { platform: platform2 }), PARSE_PLATFORMS[platform2], count3 > 1 ? " \xD7" + count3 : ""))) : null,
-    h2(
+    links.length ? h3("div", { className: "org-parse-chips", "aria-label": "\u8BC6\u522B\u5230\u7684\u94FE\u63A5" }, Object.entries(counts).map(([platform2, count3]) => h3("span", { key: platform2, className: "org-parse-chip" }, h3(PlatformMark, { platform: platform2 }), PARSE_PLATFORMS[platform2], count3 > 1 ? " \xD7" + count3 : ""))) : null,
+    h3(
       "button",
       { type: "button", className: "org-social-button org-social-primary org-parse-go", "aria-disabled": busy || !ui.draft.trim() || void 0, onClick: () => {
         submit();
       } },
       busy ? "\u63D0\u4EA4\u4E2D\u2026" : links.length > 1 ? "\u89E3\u6790 " + links.length + " \u4E2A" : "\u89E3\u6790",
-      h2("kbd", { "aria-hidden": !0 }, "\u21B5")
+      h3("kbd", { "aria-hidden": !0 }, "\u21B5")
     ),
-    ui.fieldError ? h2("div", { className: "org-parse-field-error", role: "alert" }, ui.fieldError) : null
+    ui.fieldError ? h3("div", { className: "org-parse-field-error", role: "alert" }, ui.fieldError) : null
   );
 }
 function Orbit() {
@@ -6325,10 +6335,10 @@ function Orbit() {
     return observer.observe(node), () => observer.disconnect();
   }, []);
   let radius = 12, inset = 0.75, width = box ? box.width - 2 * inset : 0, height = box ? box.height - 2 * inset : 0, perimeter = 2 * (width + height - 4 * radius) + 2 * Math.PI * radius;
-  return h2(
+  return h3(
     "svg",
     { ref, className: "org-parse-orbit", "aria-hidden": !0, style: { "--perimeter": perimeter } },
-    box ? [[0.18, 120, 24], [0.45, 72, 0], [1, 36, -18]].map(([alpha, dash, lead], layer) => h2("rect", {
+    box ? [[0.18, 120, 24], [0.45, 72, 0], [1, 36, -18]].map(([alpha, dash, lead], layer) => h3("rect", {
       key: layer,
       x: inset,
       y: inset,
@@ -6342,20 +6352,20 @@ function Orbit() {
 }
 function Stages({ state }) {
   let stages = ["\u8BC6\u522B\u94FE\u63A5", "\u8BFB\u53D6\u4F5C\u54C1", "\u4FDD\u5B58\u5A92\u4F53"], current = state === "parsing" ? 1 : 2;
-  return h2(
+  return h3(
     "div",
     { className: "org-parse-stages", role: "progressbar", "aria-label": stages[current], "aria-valuemin": 0, "aria-valuemax": 3, "aria-valuenow": current },
-    stages.map((label, index2) => h2("div", { key: label, "data-step": index2 < current ? "done" : index2 === current ? "current" : void 0 }, h2("i"), h2("span", null, label)))
+    stages.map((label, index2) => h3("div", { key: label, "data-step": index2 < current ? "done" : index2 === current ? "current" : void 0 }, h3("i"), h3("span", null, label)))
   );
 }
 function Thumb({ record, media, className = "", children, onError }) {
   let [shown, setShown] = useState22(!1), [failed, setFailed] = useState22(!1), src = media >= 0 && record.media[media]?.type === "image" ? mediaUrl(record, media) : "";
   return useEffect24(() => {
     setShown(!1), setFailed(!1);
-  }, [src]), h2(
+  }, [src]), h3(
     "span",
     { className: "org-parse-thumb " + className, "data-loading": src && !shown && !failed ? !0 : void 0 },
-    src && !failed ? h2("img", { src, alt: "", draggable: !1, decoding: "async", "data-shown": shown || void 0, onLoad: () => setShown(!0), onError: () => {
+    src && !failed ? h3("img", { src, alt: "", draggable: !1, decoding: "async", "data-shown": shown || void 0, onLoad: () => setShown(!0), onError: () => {
       setFailed(!0), onError?.();
     } }) : null,
     children
@@ -6363,27 +6373,27 @@ function Thumb({ record, media, className = "", children, onError }) {
 }
 function RowMenu({ store, record }) {
   let ui = parseUi(store);
-  return h2(
+  return h3(
     dist_exports5.Root,
     { modal: !1 },
-    h2(dist_exports5.Trigger, { asChild: !0 }, h2(IconButton, { label: "\u66F4\u591A", className: "org-parse-more", onClick: (event) => event.stopPropagation() }, icon2(MoreHorizontalIcon, 18))),
-    h2(dist_exports5.Portal, null, h2(
+    h3(dist_exports5.Trigger, { asChild: !0 }, h3(IconButton, { label: "\u66F4\u591A", className: "org-parse-more", onClick: (event) => event.stopPropagation() }, icon2(MoreHorizontalIcon, 18))),
+    h3(dist_exports5.Portal, null, h3(
       dist_exports5.Content,
       { className: "org-social-menu org-parse-menu", align: "end", sideOffset: 6, collisionPadding: 12, onCloseAutoFocus: (event) => event.preventDefault() },
-      h2(dist_exports5.Item, { className: "org-social-menu-item", onSelect: () => {
+      h3(dist_exports5.Item, { className: "org-social-menu-item", onSelect: () => {
         copy(store, record.content?.url || record.input, "\u94FE\u63A5");
       } }, icon2(LinkSquare01Icon), "\u590D\u5236\u94FE\u63A5"),
-      record.content?.text ? h2(dist_exports5.Item, { className: "org-social-menu-item", onSelect: () => {
+      record.content?.text ? h3(dist_exports5.Item, { className: "org-social-menu-item", onSelect: () => {
         copy(store, record.content.text, "\u539F\u6587");
       } }, icon2(Copy01Icon), "\u590D\u5236\u539F\u6587") : null,
-      record.downloads?.length ? h2(dist_exports5.Item, { className: "org-social-menu-item", onSelect: () => {
+      record.downloads?.length ? h3(dist_exports5.Item, { className: "org-social-menu-item", onSelect: () => {
         showDownload(store, record.downloads.at(-1));
       } }, icon2(FolderOpenIcon), REVEAL) : null,
-      h2(dist_exports5.Item, { className: "org-social-menu-item", disabled: ["parsing", "saving"].includes(record.state), onSelect: () => {
+      h3(dist_exports5.Item, { className: "org-social-menu-item", disabled: ["parsing", "saving"].includes(record.state), onSelect: () => {
         store.act("reread", record.id).catch((error) => toast(store, error.message));
       } }, icon2(RefreshIcon), "\u91CD\u65B0\u89E3\u6790"),
-      h2(dist_exports5.Separator, { className: "org-social-menu-separator" }),
-      h2(dist_exports5.Item, { className: "org-social-menu-item org-social-menu-danger", onSelect: () => {
+      h3(dist_exports5.Separator, { className: "org-social-menu-separator" }),
+      h3(dist_exports5.Item, { className: "org-social-menu-item org-social-menu-danger", onSelect: () => {
         ui.open === record.id && (ui.open = null), removeWithUndo(store, [record.id]);
       } }, icon2(Delete02Icon), "\u5220\u9664\u8BB0\u5F55")
     ))
@@ -6398,14 +6408,14 @@ function Problem({ store, record }) {
   let partial = record.state === "partial", login = problem.code === "tiktok-login", act = (command) => (event) => {
     event.stopPropagation(), store.act(command, record.id).catch((error) => toast(store, error.message));
   };
-  return h2(
+  return h3(
     "div",
     { className: "org-parse-problem", "data-tone": partial ? "warning" : "error", role: "alert", onClick: (event) => event.stopPropagation() },
-    h2("p", null, problem.message),
-    login ? h2("button", { type: "button", className: "org-social-quiet", onClick: (event) => {
+    h3("p", null, problem.message),
+    login ? h3("button", { type: "button", className: "org-social-quiet", onClick: (event) => {
       event.stopPropagation(), store.loginTikTok().catch((error) => toast(store, error.message));
-    }, "aria-disabled": store.tiktok?.running || void 0 }, store.tiktok?.running ? "\u7B49\u5F85\u767B\u5F55\u2026" : "\u767B\u5F55 TikTok") : h2("button", { type: "button", className: "org-social-quiet", onClick: act("reread") }, partial ? "\u91CD\u65B0\u4FDD\u5B58" : "\u91CD\u8BD5"),
-    partial ? null : h2("button", { type: "button", className: "org-social-quiet", onClick: (event) => {
+    }, "aria-disabled": store.tiktok?.running || void 0 }, store.tiktok?.running ? "\u7B49\u5F85\u767B\u5F55\u2026" : "\u767B\u5F55 TikTok") : h3("button", { type: "button", className: "org-social-quiet", onClick: act("reread") }, partial ? "\u91CD\u65B0\u4FDD\u5B58" : "\u91CD\u8BD5"),
+    partial ? null : h3("button", { type: "button", className: "org-social-quiet", onClick: (event) => {
       event.stopPropagation(), ui.open === record.id && (ui.open = null), removeWithUndo(store, [record.id]);
     } }, "\u79FB\u9664")
   );
@@ -6418,10 +6428,10 @@ function Row({ store, record, onOpenView }) {
     }
     record.content && (ui.open = open ? null : record.id, ui.pick = null, store.notify());
   };
-  return h2(
-    React41.Fragment,
+  return h3(
+    React42.Fragment,
     null,
-    h2(
+    h3(
       "div",
       {
         className: "org-parse-row",
@@ -6433,42 +6443,42 @@ function Row({ store, record, onOpenView }) {
         tabIndex: -1,
         onClick: click
       },
-      ui.selecting ? h2("span", { className: "org-parse-rowcheck", "aria-hidden": !0 }, icon2(Tick02Icon, 12)) : null,
-      h2(Thumb, { record, media: cover }, record.content ? h2("span", { className: "org-parse-kind", "aria-hidden": !0 }, icon2(record.content.kind === "video" ? Video01Icon : Image01Icon, 11)) : null),
-      h2(
+      ui.selecting ? h3("span", { className: "org-parse-rowcheck", "aria-hidden": !0 }, icon2(Tick02Icon, 12)) : null,
+      h3(Thumb, { record, media: cover }, record.content ? h3("span", { className: "org-parse-kind", "aria-hidden": !0 }, icon2(record.content.kind === "video" ? Video01Icon : Image01Icon, 11)) : null),
+      h3(
         "div",
         { className: "org-parse-text" },
-        h2("div", { className: "org-parse-title" }, titleOf(record)),
-        h2(
+        h3("div", { className: "org-parse-title" }, recordTitle(record)),
+        h3(
           "div",
           { className: "org-parse-meta" },
-          h2(PlatformMark, { platform: record.platform, size: 14 }),
-          h2("span", null, PARSE_PLATFORMS[record.platform]),
-          record.content?.author ? h2("span", { className: "org-parse-author" }, record.content.author) : null
+          h3(PlatformMark, { platform: record.platform, size: 14 }),
+          h3("span", null, PARSE_PLATFORMS[record.platform]),
+          record.content?.author ? h3("span", { className: "org-parse-author" }, record.content.author) : null
         ),
-        working ? h2(Stages, { state: record.state }) : null
+        working ? h3(Stages, { state: record.state }) : null
       ),
-      h2(
+      h3(
         "div",
         { className: "org-parse-end" },
-        working ? h2("button", { type: "button", className: "org-social-quiet", onClick: (event) => {
+        working ? h3("button", { type: "button", className: "org-social-quiet", onClick: (event) => {
           event.stopPropagation(), store.act("stop", record.id).catch((error) => toast(store, error.message));
-        } }, icon2(StopIcon, 14), "\u505C\u6B62") : h2(
-          React41.Fragment,
+        } }, icon2(StopIcon, 14), "\u505C\u6B62") : h3(
+          React42.Fragment,
           null,
-          record.state === "partial" ? h2("span", { className: "org-parse-flag", "data-tone": "warning" }, icon2(Alert02Icon, 14), "\u90E8\u5206\u672A\u4FDD\u5B58") : null,
-          record.state === "failed" ? h2("span", { className: "org-parse-flag", "data-tone": "error" }, icon2(Alert02Icon, 14), "\u5931\u8D25") : null,
-          counts.videos ? h2("span", { className: "org-parse-count" }, icon2(Video01Icon, 13), counts.videos) : null,
-          counts.images ? h2("span", { className: "org-parse-count" }, icon2(Image01Icon, 13), counts.images) : null,
-          counts.live ? h2("span", { className: "org-parse-count" }, "\u5B9E\u51B5 " + counts.live) : null
+          record.state === "partial" ? h3("span", { className: "org-parse-flag", "data-tone": "warning" }, icon2(Alert02Icon, 14), "\u90E8\u5206\u672A\u4FDD\u5B58") : null,
+          record.state === "failed" ? h3("span", { className: "org-parse-flag", "data-tone": "error" }, icon2(Alert02Icon, 14), "\u5931\u8D25") : null,
+          counts.videos ? h3("span", { className: "org-parse-count" }, icon2(Video01Icon, 13), counts.videos) : null,
+          counts.images ? h3("span", { className: "org-parse-count" }, icon2(Image01Icon, 13), counts.images) : null,
+          counts.live ? h3("span", { className: "org-parse-count" }, "\u5B9E\u51B5 " + counts.live) : null
         ),
-        h2("time", { dateTime: record.createdAt }, clock2(record.createdAt)),
-        ui.selecting ? null : h2(RowMenu, { store, record })
+        h3("time", { dateTime: record.createdAt }, clock2(record.createdAt)),
+        ui.selecting ? null : h3(RowMenu, { store, record })
       ),
-      working ? h2(Orbit) : null,
-      ui.selecting ? null : h2(Problem, { store, record })
+      working ? h3(Orbit) : null,
+      ui.selecting ? null : h3(Problem, { store, record })
     ),
-    open && !ui.selecting ? h2(Detail, { store, record, onOpenView }) : null
+    open && !ui.selecting ? h3(Detail, { store, record, onOpenView }) : null
   );
 }
 function cellRatio(record, views) {
@@ -6497,26 +6507,26 @@ function Detail({ store, record, onOpenView }) {
     if (views.length === 1) return void download(store, filesOf(record, views));
     ui.pick = { id: record.id, chosen: new Set(views.map((_, index2) => index2)) }, store.notify();
   }, lastDownload = record.downloads?.at(-1);
-  return h2(
+  return h3(
     "section",
-    { className: "org-parse-detail", "aria-label": titleOf(record) },
-    content.text ? h2(
+    { className: "org-parse-detail", "aria-label": recordTitle(record) },
+    content.text ? h3(
       "div",
       { className: "org-parse-prose" },
-      h2("p", { ref: body, className: "org-parse-body", "data-clamp": full ? void 0 : !0 }, content.text),
-      h2(IconButton, { label: "\u590D\u5236\u539F\u6587", className: "org-parse-square", onClick: () => {
+      h3("p", { ref: body, className: "org-parse-body", "data-clamp": full ? void 0 : !0 }, content.text),
+      h3(IconButton, { label: "\u590D\u5236\u539F\u6587", className: "org-parse-square", onClick: () => {
         copy(store, content.text, "\u539F\u6587");
       } }, icon2(Copy01Icon, 15)),
-      long || full ? h2("button", { type: "button", className: "org-social-quiet org-parse-expand", onClick: () => setFull(!full) }, full ? "\u6536\u8D77" : "\u663E\u793A\u5168\u90E8") : null
+      long || full ? h3("button", { type: "button", className: "org-social-quiet org-parse-expand", onClick: () => setFull(!full) }, full ? "\u6536\u8D77" : "\u663E\u793A\u5168\u90E8") : null
     ) : null,
-    content.topics?.length ? h2("div", { className: "org-parse-tags" }, content.topics.map((topic) => h2("span", { key: topic, className: "org-parse-tag" }, "#" + topic))) : null,
-    facts.length ? h2("dl", { className: "org-parse-facts" }, facts.map(([label, value]) => h2("div", { key: label }, h2("dt", null, label), h2("dd", null, value)))) : null,
-    h2(
+    content.topics?.length ? h3("div", { className: "org-parse-tags" }, content.topics.map((topic) => h3("span", { key: topic, className: "org-parse-tag" }, "#" + topic))) : null,
+    facts.length ? h3("dl", { className: "org-parse-facts" }, facts.map(([label, value]) => h3("div", { key: label }, h3("dt", null, label), h3("dd", null, value)))) : null,
+    h3(
       "div",
       { className: "org-parse-grid", "data-picking": picking || void 0, style: { "--org-cell-ratio": cellRatio(record, views) } },
       views.map((view, at2) => {
         let media = record.media[view.index], checked = picking && ui.pick.chosen.has(at2), image = view.type === "image" ? view.index : poster ?? -1;
-        return h2(
+        return h3(
           "button",
           {
             key: view.index,
@@ -6533,29 +6543,29 @@ function Detail({ store, record, onOpenView }) {
               onOpenView(record, at2, event.currentTarget);
             }
           },
-          h2(
+          h3(
             Thumb,
             { record, media: image },
-            h2(
+            h3(
               "span",
               { className: "org-parse-corner" },
-              view.type === "video" ? h2("span", { className: "org-parse-pill" }, icon2(Video01Icon, 11), media.durationMs ? clock(media.durationMs / 1e3) : "\u89C6\u9891") : null,
-              view.live !== void 0 ? h2("span", { className: "org-parse-pill" }, "\u5B9E\u51B5") : null
+              view.type === "video" ? h3("span", { className: "org-parse-pill" }, icon2(Video01Icon, 11), media.durationMs ? clock(media.durationMs / 1e3) : "\u89C6\u9891") : null,
+              view.live !== void 0 ? h3("span", { className: "org-parse-pill" }, "\u5B9E\u51B5") : null
             ),
-            media.saved || working ? null : h2("span", { className: "org-parse-unsaved", "aria-label": "\u8FD9\u4E2A\u6587\u4EF6\u6CA1\u4FDD\u5B58\u4E0B\u6765" }, "!"),
-            picking ? h2("span", { className: "org-parse-cellcheck", "aria-hidden": !0 }, icon2(Tick02Icon, 12)) : null
+            media.saved || working ? null : h3("span", { className: "org-parse-unsaved", "aria-label": "\u8FD9\u4E2A\u6587\u4EF6\u6CA1\u4FDD\u5B58\u4E0B\u6765" }, "!"),
+            picking ? h3("span", { className: "org-parse-cellcheck", "aria-hidden": !0 }, icon2(Tick02Icon, 12)) : null
           )
         );
       })
     ),
-    h2(
+    h3(
       "div",
       { className: "org-parse-actions" },
-      h2("button", { type: "button", className: "org-social-button", onClick: startDownload, "aria-disabled": picking || void 0 }, icon2(Download04Icon), "\u4E0B\u8F7D"),
-      lastDownload ? h2("button", { type: "button", className: "org-social-button", onClick: () => {
+      h3("button", { type: "button", className: "org-social-button", onClick: startDownload, "aria-disabled": picking || void 0 }, icon2(Download04Icon), "\u4E0B\u8F7D"),
+      lastDownload ? h3("button", { type: "button", className: "org-social-button", onClick: () => {
         showDownload(store, lastDownload);
       } }, icon2(FolderOpenIcon), REVEAL) : null,
-      link ? h2(Tip, { label: "\u5728" + PARSE_PLATFORMS[record.platform] + "\u6253\u5F00" }, h2("a", { className: "org-social-icon", href: link, target: "_blank", rel: "noopener noreferrer", "aria-label": "\u5728" + PARSE_PLATFORMS[record.platform] + "\u6253\u5F00" }, icon2(LinkSquare01Icon, 18))) : null
+      link ? h3(Hint, { label: "\u5728" + PARSE_PLATFORMS[record.platform] + "\u6253\u5F00" }, h3("a", { className: "org-social-icon", href: link, target: "_blank", rel: "noopener noreferrer", "aria-label": "\u5728" + PARSE_PLATFORMS[record.platform] + "\u6253\u5F00" }, icon2(LinkSquare01Icon, 18))) : null
     )
   );
 }
@@ -6568,39 +6578,39 @@ function ModeBar({ store }) {
       let chosen2 = views.filter((_, at2) => ui.pick.chosen.has(at2));
       ui.pick = null, store.notify(), download(store, filesOf(record, chosen2));
     };
-    return h2(
+    return h3(
       "div",
       { className: "org-parse-modebar", role: "toolbar", "aria-label": "\u9009\u62E9\u8981\u4E0B\u8F7D\u7684\u6587\u4EF6" },
-      h2("b", null, "\u9009\u62E9\u8981\u4E0B\u8F7D\u7684\u6587\u4EF6"),
-      h2("span", null, "\u5DF2\u9009 " + count3),
-      h2("button", { type: "button", onClick: () => {
+      h3("b", null, "\u9009\u62E9\u8981\u4E0B\u8F7D\u7684\u6587\u4EF6"),
+      h3("span", null, "\u5DF2\u9009 " + count3),
+      h3("button", { type: "button", onClick: () => {
         ui.pick.chosen = new Set(views.map((_, at2) => at2)), store.notify();
       } }, "\u5168\u9009"),
-      h2("button", { type: "button", onClick: () => {
+      h3("button", { type: "button", onClick: () => {
         ui.pick = null, store.notify();
-      } }, "\u53D6\u6D88", h2("kbd", null, "Esc")),
-      h2("button", { type: "button", className: "org-parse-modego", "aria-disabled": !count3 || void 0, onClick: () => {
+      } }, "\u53D6\u6D88", h3("kbd", null, "Esc")),
+      h3("button", { type: "button", className: "org-parse-modego", "aria-disabled": !count3 || void 0, onClick: () => {
         count3 && go();
-      } }, "\u4E0B\u8F7D " + count3 + " \u4E2A", h2("kbd", null, "\u21B5"))
+      } }, "\u4E0B\u8F7D " + count3 + " \u4E2A", h3("kbd", null, "\u21B5"))
     );
   }
   if (!ui.selecting) return null;
   let shown = visibleRecords(store), chosen = [...ui.chosen].filter((id) => store.record(id)), done = chosen.map((id) => store.record(id)).filter((record) => record.content && !["parsing", "saving"].includes(record.state));
-  return h2(
+  return h3(
     "div",
     { className: "org-parse-modebar", role: "toolbar", "aria-label": "\u9009\u62E9\u8BB0\u5F55" },
-    h2("b", null, "\u9009\u62E9\u8BB0\u5F55"),
-    h2("span", null, "\u5DF2\u9009 " + chosen.length),
-    h2("button", { type: "button", onClick: () => {
+    h3("b", null, "\u9009\u62E9\u8BB0\u5F55"),
+    h3("span", null, "\u5DF2\u9009 " + chosen.length),
+    h3("button", { type: "button", onClick: () => {
       ui.chosen = new Set(shown.map((record) => record.id)), store.notify();
     } }, "\u5168\u9009"),
-    h2("button", { type: "button", onClick: () => {
+    h3("button", { type: "button", onClick: () => {
       ui.selecting = !1, ui.chosen.clear(), store.notify();
-    } }, "\u53D6\u6D88", h2("kbd", null, "Esc")),
-    h2("button", { type: "button", className: "org-parse-modedanger", "aria-disabled": !chosen.length || void 0, onClick: () => {
+    } }, "\u53D6\u6D88", h3("kbd", null, "Esc")),
+    h3("button", { type: "button", className: "org-parse-modedanger", "aria-disabled": !chosen.length || void 0, onClick: () => {
       chosen.length && (ui.selecting = !1, ui.chosen.clear(), removeWithUndo(store, chosen));
     } }, "\u5220\u9664"),
-    h2("button", { type: "button", className: "org-parse-modego", "aria-disabled": !done.length || void 0, onClick: () => {
+    h3("button", { type: "button", className: "org-parse-modego", "aria-disabled": !done.length || void 0, onClick: () => {
       done.length && (ui.selecting = !1, ui.chosen.clear(), store.notify(), download(store, done.flatMap((record) => filesOf(record, mediaOf(record).views))));
     } }, "\u4E0B\u8F7D " + done.length + " \u6761")
   );
@@ -6646,12 +6656,12 @@ function ParseReader({ store, viewer, onClose }) {
     ["\u5E73\u53F0", PARSE_PLATFORMS[record.platform]],
     ["\u53D1\u5E03", content.publishedAt ? new Date(content.publishedAt * 1e3).toLocaleDateString("zh-CN") : null],
     ["\u5C3A\u5BF8", media.variants[variant]?.width ? media.variants[variant].width + " \xD7 " + media.variants[variant].height : media.width ? media.width + " \xD7 " + media.height : null]
-  ].filter(([, value]) => value), stage = view.type === "video" ? h2(VideoStage, { key: view.index + ":" + variant, src: mediaUrl(record, view.index, variant), poster: poster !== void 0 ? mediaUrl(record, poster) : void 0, title: titleOf(record), onRatio: measure }) : live && view.live !== void 0 ? h2(VideoStage, { key: "live" + view.index, src: mediaUrl(record, view.live), title: "\u5B9E\u51B5", onRatio: measure }) : h2("img", { key: view.index + ":" + variant, className: "org-parse-stage-image", src: mediaUrl(record, view.index, variant), alt: titleOf(record) + "\uFF0C\u7B2C " + (index2 + 1) + " \u4E2A", draggable: !1, onLoad: (event) => measure(event.currentTarget.naturalWidth / event.currentTarget.naturalHeight) });
-  return h2(
+  ].filter(([, value]) => value), stage = view.type === "video" ? h3(VideoStage, { key: view.index + ":" + variant, src: mediaUrl(record, view.index, variant), poster: poster !== void 0 ? mediaUrl(record, poster) : void 0, title: recordTitle(record), onRatio: measure }) : live && view.live !== void 0 ? h3(VideoStage, { key: "live" + view.index, src: mediaUrl(record, view.live), title: "\u5B9E\u51B5", onRatio: measure }) : h3("img", { key: view.index + ":" + variant, className: "org-parse-stage-image", src: mediaUrl(record, view.index, variant), alt: recordTitle(record) + "\uFF0C\u7B2C " + (index2 + 1) + " \u4E2A", draggable: !1, onLoad: (event) => measure(event.currentTarget.naturalWidth / event.currentTarget.naturalHeight) });
+  return h3(
     dist_exports.Portal,
     null,
-    h2(dist_exports.Overlay, { className: "org-social-overlay" }),
-    h2(
+    h3(dist_exports.Overlay, { className: "org-social-overlay" }),
+    h3(
       dist_exports.Content,
       {
         ref: panel,
@@ -6670,55 +6680,55 @@ function ParseReader({ store, viewer, onClose }) {
           delta !== null && (event.preventDefault(), step(delta));
         }
       },
-      h2(dist_exports.Title, { className: "org-social-sr-only" }, titleOf(record)),
-      h2(
+      h3(dist_exports.Title, { className: "org-social-sr-only" }, recordTitle(record)),
+      h3(
         "div",
         { className: "org-social-detail" },
-        h2(
+        h3(
           "div",
           { className: "org-social-detail-stage org-parse-stage" },
           stage,
-          views.length > 1 ? h2(
-            React41.Fragment,
+          views.length > 1 ? h3(
+            React42.Fragment,
             null,
-            h2("button", { type: "button", className: "org-social-gallery-arrow", "data-side": "previous", disabled: index2 === 0, onClick: () => step(-1), "aria-label": "\u4E0A\u4E00\u4E2A \u2190 / A" }, icon2(ArrowLeft01Icon)),
-            h2("button", { type: "button", className: "org-social-gallery-arrow", "data-side": "next", disabled: index2 === views.length - 1, onClick: () => step(1), "aria-label": "\u4E0B\u4E00\u4E2A \u2192 / D" }, icon2(ArrowRight01Icon)),
-            h2("span", { className: "org-parse-position" }, index2 + 1 + " / " + views.length)
+            h3("button", { type: "button", className: "org-social-gallery-arrow", "data-side": "previous", disabled: index2 === 0, onClick: () => step(-1), "aria-label": "\u4E0A\u4E00\u4E2A \u2190 / A" }, icon2(ArrowLeft01Icon)),
+            h3("button", { type: "button", className: "org-social-gallery-arrow", "data-side": "next", disabled: index2 === views.length - 1, onClick: () => step(1), "aria-label": "\u4E0B\u4E00\u4E2A \u2192 / D" }, icon2(ArrowRight01Icon)),
+            h3("span", { className: "org-parse-position" }, index2 + 1 + " / " + views.length)
           ) : null,
-          view.live !== void 0 ? h2("button", { type: "button", className: "org-parse-live", "aria-pressed": live, onClick: () => setLive(!live) }, live ? "\u770B\u7167\u7247" : "\u64AD\u653E\u5B9E\u51B5") : null
+          view.live !== void 0 ? h3("button", { type: "button", className: "org-parse-live", "aria-pressed": live, onClick: () => setLive(!live) }, live ? "\u770B\u7167\u7247" : "\u64AD\u653E\u5B9E\u51B5") : null
         ),
-        h2(
+        h3(
           "aside",
           { className: "org-social-detail-side" },
-          h2(
+          h3(
             "header",
             { className: "org-social-detail-head" },
-            h2(PlatformMark, { platform: record.platform, size: 28 }),
-            h2("span", { className: "org-social-detail-author" }, content.author || PARSE_PLATFORMS[record.platform]),
-            h2(IconButton, { label: "\u5173\u95ED", side: "bottom", onClick: onClose }, icon2(Cancel01Icon, 18))
+            h3(PlatformMark, { platform: record.platform, size: 28 }),
+            h3("span", { className: "org-social-detail-author" }, content.author || PARSE_PLATFORMS[record.platform]),
+            h3(IconButton, { label: "\u5173\u95ED", side: "bottom", onClick: onClose }, icon2(Cancel01Icon, 18))
           ),
-          h2(
+          h3(
             "div",
             { className: "org-social-detail-scroll" },
-            content.title && content.title !== content.text ? h2("h2", { className: "org-social-detail-title" }, content.title) : null,
-            h2(
+            content.title && content.title !== content.text ? h3("h2", { className: "org-social-detail-title" }, content.title) : null,
+            h3(
               "dl",
               { className: "org-social-meta" },
-              facts.map(([label, value]) => h2("div", { key: label, className: "org-social-meta-row" }, h2("dt", null, label), h2("span", { className: "org-social-meta-leader", "aria-hidden": !0 }), h2("dd", null, value))),
-              media.variants.length > 1 ? h2(
+              facts.map(([label, value]) => h3("div", { key: label, className: "org-social-meta-row" }, h3("dt", null, label), h3("span", { className: "org-social-meta-leader", "aria-hidden": !0 }), h3("dd", null, value))),
+              media.variants.length > 1 ? h3(
                 "div",
                 { className: "org-social-meta-row" },
-                h2("dt", null, "\u7248\u672C"),
-                h2("span", { className: "org-social-meta-leader", "aria-hidden": !0 }),
-                h2("dd", null, h2(VariantMenu, { media, value: variant, onChange: (value) => setVariants({ ...variants, [view.index]: value }) }))
+                h3("dt", null, "\u7248\u672C"),
+                h3("span", { className: "org-social-meta-leader", "aria-hidden": !0 }),
+                h3("dd", null, h3(VariantMenu, { media, value: variant, onChange: (value) => setVariants({ ...variants, [view.index]: value }) }))
               ) : null
             ),
-            content.text ? h2("p", { className: "org-social-description" }, content.text) : null
+            content.text ? h3("p", { className: "org-social-description" }, content.text) : null
           ),
-          h2(
+          h3(
             "footer",
             { className: "org-parse-readerfoot" },
-            h2("button", { type: "button", className: "org-social-button", onClick: () => {
+            h3("button", { type: "button", className: "org-social-button", onClick: () => {
               download(store, [{ id: record.id, media: view.index, variant, name: media.variants[variant]?.filename || "" }, ...view.live !== void 0 ? filesOf(record, [{ index: view.live }]) : []]);
             } }, icon2(Download04Icon), "\u4E0B\u8F7D\u8FD9\u4E2A")
           )
@@ -6731,22 +6741,22 @@ function variantName(variant, index2) {
   return [variant.quality || (variant.width ? variant.width + "p" : "\u7248\u672C " + (index2 + 1)), variant.watermarked ? "\u5E26\u6C34\u5370" : variant.watermarked === !1 ? "\u65E0\u6C34\u5370" : ""].filter(Boolean).join(" \xB7 ");
 }
 function VariantMenu({ media, value, onChange }) {
-  return h2(
+  return h3(
     dist_exports5.Root,
     { modal: !1 },
-    h2(dist_exports5.Trigger, { className: "org-parse-variant" }, variantName(media.variants[value], value), icon2(ArrowDown01Icon, 14)),
-    h2(dist_exports5.Portal, null, h2(
+    h3(dist_exports5.Trigger, { className: "org-parse-variant" }, variantName(media.variants[value], value), icon2(ArrowDown01Icon, 14)),
+    h3(dist_exports5.Portal, null, h3(
       dist_exports5.Content,
       { className: "org-social-menu org-parse-menu", align: "end", sideOffset: 6, collisionPadding: 12, onCloseAutoFocus: (event) => event.preventDefault() },
-      h2(
+      h3(
         dist_exports5.RadioGroup,
         { value: String(value), onValueChange: (next) => onChange(Number(next)) },
-        media.variants.map((variant, index2) => h2(
+        media.variants.map((variant, index2) => h3(
           dist_exports5.RadioItem,
           { key: index2, value: String(index2), className: "org-social-menu-item" },
-          h2("span", { className: "org-social-menu-label" }, variantName(variant, index2)),
-          variant.size ? h2("span", { className: "org-social-menu-note" }, (variant.size / 1048576).toFixed(1) + " MB") : null,
-          h2("span", { className: "org-parse-check" }, h2(dist_exports5.ItemIndicator, null, icon2(Tick02Icon, 14)))
+          h3("span", { className: "org-social-menu-label" }, variantName(variant, index2)),
+          variant.size ? h3("span", { className: "org-social-menu-note" }, (variant.size / 1048576).toFixed(1) + " MB") : null,
+          h3("span", { className: "org-parse-check" }, h3(dist_exports5.ItemIndicator, null, icon2(Tick02Icon, 14)))
         ))
       )
     ))
@@ -6754,11 +6764,11 @@ function VariantMenu({ media, value, onChange }) {
 }
 function ParseToast({ store }) {
   let ui = parseUi(store);
-  return ui.toast ? h2(
+  return ui.toast ? h3(
     "div",
     { key: ui.toast.key, className: "org-parse-toast", role: "status" },
-    h2("span", null, ui.toast.text),
-    ui.toast.action ? h2("button", { type: "button", className: "org-social-quiet", onClick: () => {
+    h3("span", null, ui.toast.text),
+    ui.toast.action ? h3("button", { type: "button", className: "org-social-quiet", onClick: () => {
       let action = ui.toast.action;
       ui.toast = null, store.notify(), action.run();
     } }, ui.toast.action.label) : null
@@ -6788,16 +6798,16 @@ function ParseView({ store, active }) {
   let openView = (record, at2, trigger) => {
     ui.viewer = { id: record.id, at: at2, trigger }, store.notify();
   }, body;
-  if (!store.loaded) body = store.error ? h2("div", { className: "org-social-whole" }, h2("div", { className: "org-social-whole-inner" }, h2("h2", null, "\u5185\u5BB9\u89E3\u6790\u6CA1\u80FD\u542F\u52A8"), h2("p", null, store.error), h2("button", { type: "button", className: "org-social-button", onClick: () => {
+  if (!store.loaded) body = store.error ? h3("div", { className: "org-social-whole" }, h3("div", { className: "org-social-whole-inner" }, h3("h2", null, "\u5185\u5BB9\u89E3\u6790\u6CA1\u80FD\u542F\u52A8"), h3("p", null, store.error), h3("button", { type: "button", className: "org-social-button", onClick: () => {
     store.refresh();
   } }, "\u91CD\u8BD5"))) : null;
   else if (!store.visible.length)
-    body = h2("div", { className: "org-parse-hero" }, h2(
+    body = h3("div", { className: "org-parse-hero" }, h3(
       "div",
       { className: "org-parse-hero-inner" },
-      h2("h2", null, "\u7C98\u8D34\u5206\u4EAB\u94FE\u63A5"),
-      h2(PasteBox, { store, big: !0, inputRef: input }),
-      h2("div", { className: "org-parse-platforms" }, Object.entries(PARSE_PLATFORMS).map(([id, label]) => h2("span", { key: id }, h2(PlatformMark, { platform: id }), label)))
+      h3("h2", null, "\u7C98\u8D34\u5206\u4EAB\u94FE\u63A5"),
+      h3(PasteBox, { store, big: !0, inputRef: input }),
+      h3("div", { className: "org-parse-platforms" }, Object.entries(PARSE_PLATFORMS).map(([id, label]) => h3("span", { key: id }, h3(PlatformMark, { platform: id }), label)))
     ));
   else {
     let groups = [];
@@ -6805,131 +6815,336 @@ function ParseView({ store, active }) {
       let day = dayOf(record.createdAt);
       groups.at(-1)?.day !== day && groups.push({ day, records: [] }), groups.at(-1).records.push(record);
     }
-    body = h2(
+    body = h3(
       "div",
       { className: "org-parse-col" },
-      ui.pick || ui.selecting ? h2("div", { className: "org-parse-modeslot" }, h2(ModeBar, { store })) : h2(PasteBox, { store, inputRef: input }),
-      store.error ? h2("div", { className: "org-social-feedback", role: "alert" }, h2("p", null, store.error), h2("button", { type: "button", className: "org-social-quiet", onClick: () => {
+      ui.pick || ui.selecting ? h3("div", { className: "org-parse-modeslot" }, h3(ModeBar, { store })) : h3(PasteBox, { store, inputRef: input }),
+      store.error ? h3("div", { className: "org-social-feedback", role: "alert" }, h3("p", null, store.error), h3("button", { type: "button", className: "org-social-quiet", onClick: () => {
         store.refresh();
       } }, "\u91CD\u8BD5")) : null,
-      h2(
+      h3(
         "div",
         { className: "org-parse-list", ref: list, "data-selecting": ui.selecting || void 0 },
-        h2("div", { className: "org-parse-hl", "aria-hidden": !0 }),
-        records.length ? groups.map((group) => h2(React41.Fragment, { key: group.day }, h2("h3", { className: "org-parse-day" }, group.day), group.records.map((record) => h2(Row, { key: record.id, store, record, onOpenView: openView })))) : h2("p", { className: "org-social-list-empty" }, ui.search.trim() ? "\u6CA1\u6709\u627E\u5230\u300C" + ui.search.trim() + "\u300D\u76F8\u5173\u7684\u8BB0\u5F55" : "\u6CA1\u6709\u7B26\u5408\u7B5B\u9009\u7684\u8BB0\u5F55")
+        h3("div", { className: "org-parse-hl", "aria-hidden": !0 }),
+        records.length ? groups.map((group) => h3(React42.Fragment, { key: group.day }, h3("h3", { className: "org-parse-day" }, group.day), group.records.map((record) => h3(Row, { key: record.id, store, record, onOpenView: openView })))) : h3("p", { className: "org-social-list-empty" }, ui.search.trim() ? "\u6CA1\u6709\u627E\u5230\u300C" + ui.search.trim() + "\u300D\u76F8\u5173\u7684\u8BB0\u5F55" : "\u6CA1\u6709\u7B26\u5408\u7B5B\u9009\u7684\u8BB0\u5F55")
       )
     );
   }
-  return h2(
-    React41.Fragment,
+  return h3(
+    React42.Fragment,
     null,
-    h2("main", { className: "org-social-main org-parse", "aria-busy": !store.loaded || void 0 }, body),
-    ui.viewer ? h2(
+    h3("main", { className: "org-social-main org-parse", "aria-busy": !store.loaded || void 0 }, body),
+    ui.viewer ? h3(
       dist_exports.Root,
       { open: !0, onOpenChange: (next) => {
         next || (ui.viewer = null, store.notify());
       } },
-      h2(ParseReader, { key: ui.viewer.id, store, viewer: ui.viewer, onClose: () => {
+      h3(ParseReader, { key: ui.viewer.id, store, viewer: ui.viewer, onClose: () => {
         ui.viewer = null, store.notify();
       } })
     ) : null
   );
 }
 
+// packages/dsh-content/dsh/parse-dock.js
+var React43 = __toESM(require("react"), 1), import_react_dom2 = require("react-dom");
+var h4 = React43.createElement, { useEffect: useEffect25, useImperativeHandle: useImperativeHandle2, useRef: useRef24, useState: useState23 } = React43, icon3 = (value, size4 = 16) => h4(HugeiconsIcon, { icon: value, size: size4, strokeWidth: 1.5, "aria-hidden": !0 }), WORKING2 = /* @__PURE__ */ new Set(["parsing", "saving"]), STAGES = ["\u8BC6\u522B\u94FE\u63A5", "\u8BFB\u53D6\u4F5C\u54C1", "\u4FDD\u5B58\u5A92\u4F53"], stageOf = (state) => state === "parsing" ? 1 : state === "saving" ? 2 : 0, OPEN_DELAY = 120, CLOSE_DELAY = 180, NOTICE_MS = 5e3, reducedMotion2 = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === !0, clock3 = (iso) => {
+  let date = new Date(iso);
+  return String(date.getHours()).padStart(2, "0") + ":" + String(date.getMinutes()).padStart(2, "0");
+};
+function whenOf(iso) {
+  let date = new Date(iso), today = /* @__PURE__ */ new Date();
+  today.setHours(0, 0, 0, 0);
+  let day = new Date(date);
+  day.setHours(0, 0, 0, 0);
+  let diff = Math.round((today - day) / 864e5);
+  return diff === 0 ? clock3(iso) : diff === 1 ? "\u6628\u5929" : date.getMonth() + 1 + "\u6708" + date.getDate() + "\u65E5";
+}
+var ARC = { size: 32, r: 14, gap: 14 };
+function arcPath(index2) {
+  let c = ARC.size / 2, start = -90 + index2 * 120 + ARC.gap / 2, end = start + 120 - ARC.gap, point = (deg) => [c + ARC.r * Math.cos(deg * Math.PI / 180), c + ARC.r * Math.sin(deg * Math.PI / 180)].map((n) => n.toFixed(3)).join(" ");
+  return "M ".concat(point(start), " A ").concat(ARC.r, " ").concat(ARC.r, " 0 0 1 ").concat(point(end));
+}
+function Ring({ stage }) {
+  return h4(
+    "svg",
+    { className: "org-dock-ring", viewBox: "0 0 ".concat(ARC.size, " ").concat(ARC.size), "aria-hidden": !0 },
+    [0, 1, 2].map((index2) => h4(
+      React43.Fragment,
+      { key: index2 },
+      h4("path", { className: "org-dock-track", d: arcPath(index2) }),
+      h4("path", { key: stage + ":" + index2, className: "org-dock-arc", d: arcPath(index2), pathLength: 1, "data-step": index2 < stage ? "done" : index2 === stage ? "current" : void 0 })
+    ))
+  );
+}
+function Bar({ stage }) {
+  return h4(
+    "span",
+    { className: "org-dock-bar", role: "progressbar", "aria-label": STAGES[stage], "aria-valuemin": 0, "aria-valuemax": 3, "aria-valuenow": stage },
+    [0, 1, 2].map((index2) => h4("i", { key: index2, "data-step": index2 < stage ? "done" : index2 === stage ? "current" : void 0 }))
+  );
+}
+function PendingRow({ item }) {
+  return h4(
+    "div",
+    { className: "org-dock-row", "data-state": "working" },
+    h4("span", { className: "org-parse-thumb org-dock-thumb" }, item.cover ? h4("img", { src: item.cover, alt: "", draggable: !1, decoding: "async", onLoad: (event) => {
+      event.currentTarget.dataset.shown = "";
+    } }) : null),
+    h4(
+      "span",
+      { className: "org-dock-text" },
+      h4("span", { className: "org-dock-title" }, item.title),
+      h4("span", { className: "org-dock-sub" }, h4(PlatformMark, { platform: item.platform, size: 12 }), STAGES[0])
+    ),
+    h4("span", { className: "org-dock-end" }, h4(Bar, { stage: 0 }))
+  );
+}
+function RecordRow({ store, record, onOpenRecord }) {
+  let { cover } = mediaOf(record), working = WORKING2.has(record.state), failed = record.state === "failed", act = (command) => () => {
+    store.act(command, record.id).catch((error) => toast(store, error.message));
+  }, sub = failed ? h4("span", { className: "org-dock-reason" }, record.problem?.message || "\u6CA1\u80FD\u89E3\u6790") : h4(
+    React43.Fragment,
+    null,
+    h4(PlatformMark, { platform: record.platform, size: 12 }),
+    working ? STAGES[stageOf(record.state)] : h4(React43.Fragment, null, PARSE_PLATFORMS[record.platform], record.content?.author ? h4("span", null, record.content.author) : null)
+  ), end = working ? h4(React43.Fragment, null, h4(Bar, { stage: stageOf(record.state) }), h4(Hint, { label: "\u505C\u6B62" }, h4("button", { type: "button", className: "org-dock-stop", "aria-label": "\u505C\u6B62\u89E3\u6790", onClick: act("stop") }, icon3(StopIcon, 14)))) : h4(
+    React43.Fragment,
+    null,
+    h4("time", { dateTime: record.createdAt }, whenOf(record.createdAt)),
+    failed && record.problem?.code !== "tiktok-login" ? h4("button", { type: "button", className: "org-dock-act", "data-tone": "error", onClick: act("reread") }, "\u91CD\u8BD5") : h4("button", { type: "button", className: "org-dock-act", onClick: () => onOpenRecord(record.id) }, failed ? "\u53BB\u5904\u7406" : "\u53BB\u4E0B\u8F7D")
+  );
+  return h4(
+    "div",
+    { className: "org-dock-row", "data-state": working ? "working" : record.state },
+    h4(Thumb, { record, media: cover, className: "org-dock-thumb" }),
+    h4("span", { className: "org-dock-text" }, h4("span", { className: "org-dock-title" }, recordTitle(record)), h4("span", { className: "org-dock-sub" }, sub)),
+    h4("span", { className: "org-dock-end" }, end)
+  );
+}
+function useSlider(list, open) {
+  useEffect25(() => {
+    let node = list.current;
+    if (!node) return;
+    let slider = node.querySelector(".org-dock-hl"), move = (event) => {
+      let row = event.target.closest?.(".org-dock-row");
+      if (!row || !node.contains(row)) {
+        slider.style.opacity = "0";
+        return;
+      }
+      let first = slider.style.opacity !== "1";
+      first && (slider.style.transition = "opacity 120ms"), slider.style.transform = "translateY(".concat(row.offsetTop, "px)"), slider.style.height = row.offsetHeight + "px", slider.style.opacity = "1", first && requestAnimationFrame(() => {
+        slider.style.transition = "";
+      });
+    }, leave = () => {
+      slider.style.opacity = "0";
+    };
+    return node.addEventListener("pointerover", move), node.addEventListener("pointerleave", leave), () => {
+      node.removeEventListener("pointerover", move), node.removeEventListener("pointerleave", leave);
+    };
+  }, [open]);
+}
+function useFinished(store, onFinish) {
+  let seen = useRef24(null);
+  useEffect25(() => {
+    if (!store.loaded) return;
+    let states = new Map(store.visible.map((record) => [record.id, record.state])), before = seen.current;
+    if (seen.current = states, !before) return;
+    let finished = store.visible.filter((record) => WORKING2.has(before.get(record.id)) && !WORKING2.has(record.state));
+    finished.length && onFinish(finished);
+  });
+}
+var ParseDock = React43.forwardRef(function({ store, slot, pending, onOpenRecord, onOpenAll }, ref) {
+  let [open, setOpen] = useState23(!1), [notice, setNotice] = useState23(null), [unseen, setUnseen] = useState23(null), [landing, setLanding] = useState23(0), ball = useRef24(null), list = useRef24(null), timer = useRef24(null), noticeTimer = useRef24(null), noticeHeld = useRef24(!1), records = store.visible, working = records.filter((record) => WORKING2.has(record.state)), rest = records.filter((record) => !WORKING2.has(record.state)), active = pending.length + working.length, lead = pending.length ? 0 : working.length ? stageOf(working[working.length - 1].state) : null;
+  useFinished(store, (finished) => {
+    let done = finished.filter((record) => record.state !== "failed");
+    setUnseen(finished.some((record) => record.state === "failed") ? "failed" : "done"), !(!done.length || open) && (setNotice({ record: done[0], more: done.length - 1 }), clearTimeout(noticeTimer.current), noticeHeld.current || (noticeTimer.current = setTimeout(() => setNotice(null), NOTICE_MS)));
+  }), useEffect25(() => () => {
+    clearTimeout(timer.current), clearTimeout(noticeTimer.current);
+  }, []), useSlider(list, open), useImperativeHandle2(ref, () => ({
+    receive(from) {
+      let target = ball.current?.getBoundingClientRect();
+      if (!target || !from || reducedMotion2()) {
+        setLanding((value) => value + 1);
+        return;
+      }
+      let x0 = from.left + from.width / 2, y0 = from.top + from.height / 2, x1 = target.left + target.width / 2, y1 = target.top + target.height / 2, dot = document.createElement("span");
+      dot.className = "org-dock-fly", dot.style.offsetPath = 'path("M '.concat(x0, " ").concat(y0, " Q ").concat((x0 + x1) / 2, " ").concat(Math.min(y0, y1) - 120, " ").concat(x1, " ").concat(y1, '")'), (ball.current.closest(".dshp-content") || document.body).appendChild(dot), dot.addEventListener("animationend", () => {
+        dot.remove(), setLanding((value) => value + 1);
+      }, { once: !0 });
+    }
+  }), []);
+  let show = () => {
+    clearTimeout(timer.current), open || (timer.current = setTimeout(() => {
+      setOpen(!0), setUnseen(null), setNotice(null);
+    }, OPEN_DELAY));
+  }, hide4 = () => {
+    clearTimeout(timer.current), timer.current = setTimeout(() => setOpen(!1), CLOSE_DELAY);
+  };
+  useEffect25(() => {
+    if (!open) return;
+    let onKey = (event) => {
+      event.key === "Escape" && (event.preventDefault(), event.stopPropagation(), setOpen(!1));
+    };
+    return window.addEventListener("keydown", onKey, !0), () => window.removeEventListener("keydown", onKey, !0);
+  }, [open]);
+  let go = (id) => {
+    setOpen(!1), setNotice(null), setUnseen(null), onOpenRecord(id);
+  };
+  if (!slot || !records.length && !pending.length) return null;
+  let center = active > 1 ? h4("span", { className: "org-dock-count" }, active) : icon3(notice && !active ? Tick02Icon : Download04Icon, 16), capsule = notice ? h4(
+    "div",
+    {
+      className: "org-dock-float org-dock-notice",
+      role: "status",
+      key: notice.record.id,
+      onPointerEnter: () => {
+        noticeHeld.current = !0, clearTimeout(noticeTimer.current);
+      },
+      onPointerLeave: () => {
+        noticeHeld.current = !1, noticeTimer.current = setTimeout(() => setNotice(null), NOTICE_MS);
+      }
+    },
+    h4(Thumb, { record: notice.record, media: mediaOf(notice.record).cover, className: "org-dock-notice-thumb" }),
+    h4("span", { className: "org-dock-notice-text" }, "\u5DF2\u89E3\u6790 ", h4("b", null, recordTitle(notice.record)), notice.more ? " \u7B49 " + (notice.more + 1) + " \u6761" : null),
+    h4("button", { type: "button", className: "org-dock-go", onClick: () => go(notice.record.id) }, "\u53BB\u4E0B\u8F7D")
+  ) : null, panel = h4(
+    "section",
+    { className: "org-dock-window", "aria-label": "\u89E3\u6790\u8BB0\u5F55", "data-open": open || void 0, inert: open ? void 0 : "", onPointerEnter: show, onPointerLeave: hide4 },
+    h4("div", { className: "org-dock-head" }, h4("b", null, "\u89E3\u6790\u8BB0\u5F55"), h4("button", { type: "button", className: "org-dock-all", onClick: () => {
+      setOpen(!1), onOpenAll();
+    } }, "\u6253\u5F00\u89E3\u6790")),
+    h4(
+      "div",
+      { className: "org-dock-rows", ref: list },
+      h4("span", { className: "org-dock-hl", "aria-hidden": !0 }),
+      active ? h4("div", { className: "org-dock-group" }, "\u8FDB\u884C\u4E2D " + active) : null,
+      pending.map((item) => h4(PendingRow, { key: "pending:" + item.key, item })),
+      working.map((record) => h4(RecordRow, { key: record.id, store, record, onOpenRecord: go })),
+      rest.length ? h4("div", { className: "org-dock-group" }, "\u6700\u8FD1") : null,
+      rest.map((record) => h4(RecordRow, { key: record.id, store, record, onOpenRecord: go }))
+    )
+  );
+  return (0, import_react_dom2.createPortal)(h4(
+    "div",
+    { className: "dshp-content org-dock" },
+    capsule,
+    h4(
+      "button",
+      {
+        ref: ball,
+        type: "button",
+        className: "org-dock-float org-dock-ball",
+        key: "ball:" + landing,
+        "data-landed": landing ? !0 : void 0,
+        "aria-label": active ? "\u89E3\u6790\u8FDB\u5EA6\uFF0C" + active + " \u6761\u8FDB\u884C\u4E2D" : "\u89E3\u6790\u8BB0\u5F55",
+        "aria-expanded": open,
+        onPointerEnter: show,
+        onPointerLeave: hide4,
+        onClick: () => {
+          clearTimeout(timer.current), setOpen((value) => !value), setUnseen(null), setNotice(null);
+        }
+      },
+      lead !== null ? h4(Ring, { stage: lead }) : null,
+      center,
+      unseen ? h4("span", { className: "org-dock-dot", "data-tone": unseen, "aria-hidden": !0 }) : null
+    ),
+    panel
+  ), slot);
+});
+
 // packages/dsh-content/dsh/social-styles.js
-var SOCIAL_CSS = "\n.org-social{position:relative;height:100%;min-height:0;min-width:0;display:flex;flex-direction:column;outline:none;container-type:inline-size;container-name:page}\n.org-social button,.org-social-dialog button,.org-social-menu button{font:inherit;color:inherit;cursor:pointer}\n/* No focus rings (U-034): only the search field marks focus, by turning its own border muted. */\n.org-social:focus,.org-social :focus,.org-social:focus-visible,.org-social :focus-visible,.org-social-dialog:focus,.org-social-dialog :focus,.org-social-dialog:focus-visible,.org-social-dialog :focus-visible,.org-social-menu :focus,.org-social-menu :focus-visible{outline:none}\n\n.org-social-top{--org-top-gutter:20px;gap:12px;padding-inline:max(var(--org-top-gutter),var(--dsh-frame-leading-clearance,0px)) var(--org-top-gutter);container-type:inline-size;container-name:bar;position:relative;z-index:2}\n.org-social-top :is(.org-social-crumb,.org-social-search,.org-social-segment){height:var(--vora-band-control,28px)}\n.org-social-top .org-social-icon{width:var(--vora-band-control,28px);height:var(--vora-band-control,28px)}\n.org-social-top .org-social-search>.org-social-icon{width:calc(var(--vora-band-control,28px) - 2px);height:calc(var(--vora-band-control,28px) - 2px)}\n.org-social-views{margin-inline-start:8px}\n.org-social-top .org-social-views>[data-pending]:not([data-state=checked]){color:var(--org-text-tertiary)}\n.org-social-panel{flex:1;display:flex;flex-direction:column;min-height:0;min-width:0}\n.org-social-crumbs{display:flex;align-items:center;gap:4px;min-width:0;overflow-x:auto;scrollbar-width:none;padding:4px;margin:-4px}\n.org-social-crumbs::-webkit-scrollbar{display:none}\n/* When the bar is too narrow, only the crumbs give way: they scroll sideways, never wrap or run under the tools, and\n   the side that is cut off fades. */\n.org-social-crumbs[data-clip=end]{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 32px),transparent)}\n.org-social-crumbs[data-clip=start]{-webkit-mask-image:linear-gradient(to right,transparent,#000 32px);mask-image:linear-gradient(to right,transparent,#000 32px)}\n.org-social-crumbs[data-clip=both]{-webkit-mask-image:linear-gradient(to right,transparent,#000 32px,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(to right,transparent,#000 32px,#000 calc(100% - 32px),transparent)}\n.org-social-slash{font-size:18px;color:var(--org-border-control);padding:0 2px;flex:none}\n.org-social-crumb{position:relative;display:inline-flex;align-items:center;gap:6px;min-width:0;height:32px;padding:0 8px 0 12px;border:1px solid transparent;border-radius:var(--org-radius-pill);background:transparent;white-space:nowrap;transition:background-color var(--org-instant),border-color var(--org-instant)}\n.org-social-crumb:hover,.org-social-crumb[data-state=open]{background:var(--org-hover);border-color:var(--org-border-control)}\n.org-social-crumb[aria-disabled=true]{cursor:default;background:transparent;border-color:transparent}\n.org-social-crumb svg{flex:none;color:var(--org-text-secondary);transition:transform var(--org-base) var(--org-ease-move)}\n.org-social-crumb[data-state=open] svg{transform:rotate(180deg)}\n.org-social-crumb-name{min-width:0;max-width:240px;overflow:hidden;text-overflow:ellipsis;font-size:14px;font-weight:600}\n.org-social-grow{flex:1;min-width:0}\n.org-social-icon{position:relative;flex:none;display:inline-grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--org-text-secondary);transition:background-color var(--org-instant),color var(--org-instant)}\n.org-social-icon:hover,.org-social-icon[data-state=open]{background:var(--org-hover);color:var(--org-text)}\n.org-social-icon[aria-disabled=true]{opacity:.4;cursor:default}\n.org-social-dot{position:absolute;right:5px;top:5px;width:8px;height:8px;border-radius:50%;background:var(--org-danger);box-shadow:0 0 0 2px var(--vora-canvas,var(--org-panel))}\n.org-social-tooltip{z-index:var(--org-layer-float);max-width:320px;padding:4px 8px;border-radius:var(--org-radius-sm);background:var(--org-tooltip);color:var(--org-on-tooltip);font-size:12px;font-weight:500;line-height:1.5;animation:org-fade-in var(--org-fast) var(--org-ease-out)}\n\n.org-social-search{flex:none;display:inline-flex;align-items:center;height:32px;min-width:0;border:1px solid transparent;border-radius:var(--org-radius-pill);transition:border-color var(--org-fast),background-color var(--org-fast)}\n.org-social-search[data-open=true]{border-color:var(--org-border-control);background:var(--org-panel)}\n.org-social-search>.org-social-icon{width:30px;height:30px}\n.org-social-search input{width:0;min-width:0;padding:0;border:0;outline:0;background:transparent;color:inherit;font:inherit;opacity:0;transition:width var(--org-base) var(--org-ease-move),opacity var(--org-fast)}\n.org-social-search[data-open=true] input{width:200px;opacity:1}\n.org-social-search[data-open=false] .org-social-search-trigger{display:inline-flex;align-items:center;width:auto;gap:6px;padding:0 4px 0 6px;border-radius:var(--org-radius-pill)}\n.org-social-search-trigger .org-social-search-key{margin:0}\n.org-social-search input::placeholder{color:var(--org-text-tertiary)}\n.org-social-search[data-open=true]:focus-within{border-color:var(--org-text-secondary)}\n.org-social-search input::-webkit-search-cancel-button{display:none}\n.org-social-search .org-social-search-clear{width:24px;height:24px;margin-right:3px}\n.org-social-search-key{flex:none;display:inline-grid;place-items:center;height:20px;min-width:20px;margin-right:6px;padding:0 6px;border:1px solid var(--org-border-control);border-radius:var(--org-radius-pill);color:var(--org-text-tertiary);font:500 11px/1 var(--dsw-font-family,-apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif);white-space:nowrap}\n\n/* Segmented control (DESIGN.md \xA76.4): ink 6% track, the selected block another ink 10% with no edge or shadow. */\n.org-social-segment{position:relative;display:flex;height:32px;padding:2px;border-radius:var(--org-radius-control);background:var(--org-segment-track)}\n.org-social-segment[data-size=sm]{height:28px}\n.org-social-segment-thumb{position:absolute;top:2px;bottom:2px;left:2px;width:calc((100% - 4px) / var(--segment-count));border-radius:var(--org-radius-sm);background:color-mix(in srgb,var(--org-text) 10%,transparent);transform:translateX(calc(var(--segment-index) * 100%));transition:transform var(--org-base) var(--org-ease-move)}\n.org-social-segment-item{position:relative;z-index:1;flex:1;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 12px;border:0;border-radius:var(--org-radius-sm);background:transparent;color:var(--org-text-secondary)!important;font-size:13px;font-weight:500;white-space:nowrap}\n.org-social-segment[data-size=sm] .org-social-segment-item{font-size:12px;padding:0 8px}\n.org-social-segment-item[data-state=checked]{color:var(--org-text)!important}\n.org-social-segment-item[data-disabled]{cursor:default;opacity:.4}\n.org-social-segment-item[data-pending]:not([data-state=checked]){color:var(--org-text-tertiary)}\n.org-social-crumbs .org-social-segment{margin-left:8px;flex:none}\n\n.org-social-strip{flex:none;display:flex;align-items:center;gap:8px;height:52px;padding:0 20px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--org-border);-webkit-mask-image:linear-gradient(to right,transparent,#000 20px,#000 calc(100% - 48px),transparent);mask-image:linear-gradient(to right,transparent,#000 20px,#000 calc(100% - 48px),transparent)}\n.org-social-strip::-webkit-scrollbar{display:none}\n.org-social-chip{position:relative;flex:none;display:inline-flex;align-items:center;gap:6px;max-width:220px;height:32px;padding:0 12px;border:1px solid var(--org-border-control);border-radius:var(--org-radius-pill);background:transparent;white-space:nowrap;font-size:13px;font-weight:500;transition:background-color var(--org-instant),border-color var(--org-instant)}\n.org-social-chip:hover:not([data-disabled]){background:var(--org-hover)}\n.org-social-chip[data-disabled]{cursor:default;opacity:.4}\n.org-social-chip[data-state=active]{background:var(--org-selected);color:var(--org-text);font-weight:500}\n.org-social-chip-name{min-width:0;overflow:hidden;text-overflow:ellipsis}\n.org-social-chip-count{font-size:11px;font-weight:400;color:var(--org-text-tertiary);font-variant-numeric:tabular-nums}\n.org-social-chip-error{color:var(--org-danger)}\n\n.org-social-main{flex:1;min-height:0;min-width:0;overflow:auto;overflow-anchor:auto;scrollbar-gutter:stable;padding:20px 24px 40px}\n.org-social-grid{display:grid;grid-template-columns:repeat(var(--org-columns,2),minmax(0,1fr));gap:20px 16px;align-items:start}\n.org-social-card{min-width:0}\n.org-social-card-open{display:block;width:100%;padding:0;border:0;border-radius:var(--org-radius-surface);background:transparent;text-align:left}\n.org-social-cover{position:relative;display:flex;align-items:center;justify-content:center;aspect-ratio:3 / 4;overflow:hidden;border-radius:var(--org-radius-surface);background:var(--org-panel-soft);transition:transform var(--org-base) var(--org-ease-move),box-shadow var(--org-base) var(--org-ease-move)}\n.org-social-cover img{display:block;width:100%;height:100%;object-fit:cover}\n.org-social-cover-missing{font-size:12px;color:var(--org-text-tertiary)}\n.org-social-kind{position:absolute;top:8px;right:8px;display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border-radius:var(--org-radius-pill);background:var(--org-media-overlay);color:var(--org-media-text);font-size:11px;font-weight:500;font-variant-numeric:tabular-nums}\n.org-social-hover-author{position:absolute;left:8px;bottom:8px;max-width:calc(100% - 16px);display:flex;align-items:center;gap:6px;height:24px;padding:0 10px 0 2px;border-radius:var(--org-radius-pill);background:var(--org-media-overlay);color:var(--org-media-text);font-size:12px;opacity:0;transform:translateY(4px);transition:opacity var(--org-fast),transform var(--org-base) var(--org-ease-out)}\n.org-social-hover-author>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.org-social-hover-author img,.org-social-avatar{width:20px;height:20px;flex:none;border-radius:50%;object-fit:cover}\n.org-social-avatar{display:grid;place-items:center;background:rgb(255 255 255 / 22%);font-size:11px;font-weight:600}\n.org-social-card-open:hover .org-social-cover{transform:translateY(-2px);box-shadow:0 6px 18px rgb(0 0 0 / 18%)}\n.org-social-card-open:hover .org-social-hover-author{opacity:1;transform:none}\n.org-social-card-open[aria-current=true] .org-social-cover{box-shadow:0 0 0 2px var(--org-border-control)}\n.org-social-card-title{display:block;margin:8px 2px 0;font-size:14px;font-weight:500;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n.org-social-skeleton{display:flex;flex-direction:column;gap:8px}\n.org-social-skeleton::before{content:'';aspect-ratio:3 / 4;border-radius:var(--org-radius-surface);background:var(--org-skeleton)}\n/* The title line keeps the card's own height (8px gap + 21px line), so the loaded grid lands where the skeleton was. */\n.org-social-skeleton::after{content:'';width:70%;height:14px;margin:4px 2px 3px;border-radius:4px;background:var(--org-skeleton)}\n\n.org-social-whole{min-height:100%;display:grid;place-items:center;padding:24px}\n.org-social-whole-inner{max-width:480px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}\n.org-social-whole h2{margin:0;font-size:16px;font-weight:600;line-height:1.35}\n.org-social-whole p{margin:0;color:var(--org-text-secondary);overflow-wrap:anywhere}\n.org-social-whole .org-social-button{margin-top:4px}\n.org-social-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:var(--org-button-height);padding:0 24px;border:1px solid var(--org-border-control);border-radius:var(--org-radius-pill);background:transparent;font-size:13px;font-weight:500;white-space:nowrap;transition:background-color var(--org-instant)}\n.org-social-button:hover:not([aria-disabled=true]){background:var(--org-hover)}\n.org-social-button:active:not([aria-disabled=true]){background:var(--org-active)}\n.org-social-button[aria-disabled=true]{opacity:.4;cursor:default}\n.org-social-primary{border-color:transparent;background:var(--org-primary-fill);color:var(--org-on-primary)!important}\n.org-social-primary:hover:not([aria-disabled=true]){background:var(--org-primary-hover)}\n.org-social-primary:active:not([aria-disabled=true]){background:var(--org-primary-pressed)}\n.org-social-danger{color:var(--org-danger)!important}\n.org-social-quiet{height:28px;padding:0 10px;border:0;border-radius:var(--org-radius-pill);background:transparent;color:var(--org-text-secondary)!important;font-size:13px;font-weight:500;white-space:nowrap}\n.org-social-quiet:hover:not([aria-disabled=true]){background:var(--org-hover);color:var(--org-text)!important}\n.org-social-quiet[aria-disabled=true]{opacity:.4;cursor:default}\n.org-social-feedback{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 16px;padding:8px 8px 8px 16px;border:1px solid var(--org-border);border-radius:var(--org-radius-surface);background:var(--org-panel)}\n.org-social-feedback p{flex:1;min-width:0;margin:0;color:var(--org-danger);font-size:13px;overflow-wrap:anywhere}\n.org-social-banner{display:flex;align-items:center;gap:8px;margin:0 0 16px;padding:8px 8px 8px 16px;border:1px solid var(--org-border);border-radius:var(--org-radius-surface);background:var(--org-panel)}\n.org-social-banner p{flex:1;margin:0;color:var(--org-text)}\n.org-social-notice{margin:0 0 16px;color:var(--org-text-tertiary);font-size:13px}\n.org-social-results{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:-4px 0 16px;color:var(--org-text-secondary)}\n.org-social-results-more{color:var(--org-text-tertiary)}\n.org-social-list-empty{margin:0;padding:16px 0;color:var(--org-text-tertiary)}\n.org-social-more{padding:16px 0;text-align:center;color:var(--org-text-tertiary);font-size:13px}\n.org-social-more .org-social-feedback{margin:0;text-align:left}\n\n.org-social-menu{z-index:var(--org-layer-float);min-width:max(8em,var(--radix-dropdown-menu-trigger-width,0px));max-width:min(320px,calc(100vw - 24px));max-height:var(--radix-dropdown-menu-content-available-height,420px);overflow:auto;padding:6px;border:0;border-radius:var(--org-radius-surface);background:var(--org-float-surface);-webkit-backdrop-filter:var(--org-float-filter);backdrop-filter:var(--org-float-filter);box-shadow:var(--org-shadow-menu);color:var(--org-text);font-size:13px;animation:org-menu-in var(--org-fast) var(--org-ease-out)}\n.org-social-menu[data-state=closed]{animation:org-fade-out var(--org-instant) var(--org-ease-in) forwards}\n.org-social-menu-item{position:relative;display:flex;align-items:center;gap:10px;min-height:34px;padding:0 10px;border-radius:var(--org-radius-control);outline:none;cursor:pointer;user-select:none}\n.org-social-menu-item[data-highlighted]{background:var(--org-hover)}\n.org-social-menu-item[data-disabled]{opacity:.45;cursor:default}\n.org-social-menu-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.org-social-menu-note{font-size:12px;color:var(--org-text-tertiary);font-variant-numeric:tabular-nums}\n.org-social-menu-check{display:inline-grid;color:var(--org-text)}\n.org-social-menu-separator{height:1px;margin:4px 0;background:var(--org-border)}\n.org-social-menu-danger{color:var(--org-danger)}\n\n.org-social-overlay{position:fixed;inset:0;z-index:var(--org-layer-scrim);background:var(--org-scrim);-webkit-backdrop-filter:var(--org-scrim-filter);backdrop-filter:var(--org-scrim-filter);animation:org-fade-in var(--org-enter) var(--org-ease-out)}\n.org-social-overlay[data-state=closed]{animation:org-fade-out var(--org-fast) var(--org-ease-in) forwards}\n.org-social-reader-overlay[data-leaving]{opacity:0;transition:opacity var(--org-base) var(--org-ease-in)}\n.org-social-dialog{box-sizing:border-box;position:fixed;z-index:var(--org-layer-modal);left:50%;top:50%;transform:translate(-50%,-50%);max-height:calc(100dvh - 32px);overflow:auto;border:1px solid var(--vora-edge-float,var(--org-border));border-radius:var(--org-radius-surface);background:var(--org-panel);color:var(--org-text);box-shadow:var(--org-shadow-menu);font-size:13px;animation:org-dialog-in var(--org-enter) var(--org-ease-out)}\n.org-social-dialog[data-state=closed]{animation:org-fade-out var(--org-fast) var(--org-ease-in) forwards}\n.org-social-dialog *{box-sizing:border-box}\n.org-social-auth{width:min(400px,calc(100vw - 32px));padding:20px}\n.org-social-auth h2{margin:0 0 8px;font-size:16px;font-weight:600}\n.org-social-auth p{margin:10px 0;line-height:1.6;color:var(--org-text-secondary)}\n.org-social-qr{width:min(240px,100%);aspect-ratio:1;margin:20px auto;padding:12px;display:grid;place-items:center;background:white;color:#13100f}\n.org-social-qr img{display:block;width:100%;height:100%;object-fit:contain}\n.org-social-auth-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:20px}\n.org-social-auth .org-social-feedback{margin:12px 0 0}\n\n.org-social-reader{--reader-copy-width:380px;--reader-height:min(680px,calc(100dvh - 48px));width:min(1040px,calc(100vw - 48px),calc(max(320px,var(--reader-height) * var(--reader-media-ratio,.8)) + var(--reader-copy-width)));height:var(--reader-height);max-height:none;overflow:hidden;padding:0;animation:none;transition:translate var(--org-enter) var(--org-ease-out),scale var(--org-enter) var(--org-ease-out),opacity var(--org-fast)}\n.org-social-reader[data-leaving]{opacity:0;transition:translate var(--org-base) var(--org-ease-in),scale var(--org-base) var(--org-ease-in),opacity var(--org-base) var(--org-ease-in)}\n.org-social-detail{height:100%;min-height:0;display:flex}\n.org-social-detail-stage{position:relative;flex:1 1 0;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;background:var(--org-media-bg)}\n.org-social-detail-stage>.org-social-media{width:100%;height:100%;border-radius:0}\n.org-social-steps{position:absolute;top:16px;right:16px;display:flex;flex-direction:column;gap:8px}\n.org-social-step{width:36px;height:36px;background:var(--org-media-overlay);color:var(--org-media-text)}\n.org-social-step:hover{background:rgb(0 0 0 / 65%);color:var(--org-media-text)}\n.org-social-step[aria-disabled=true]{opacity:.35}\n.org-social-detail-side{width:var(--reader-copy-width);flex:none;display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--org-border)}\n.org-social-detail-head{flex:none;display:flex;align-items:center;gap:10px;height:56px;padding:0 12px 0 20px;border-bottom:1px solid var(--org-border)}\n.org-social-detail-avatar{width:32px;height:32px;flex:none;display:grid;place-items:center;border-radius:50%;object-fit:cover;background:var(--org-panel-soft);font-size:13px;font-weight:600}\n.org-social-detail-author{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:500}\n.org-social-detail-scroll{flex:1;min-height:0;overflow:auto;padding:20px;display:flex;flex-direction:column;align-items:flex-start;gap:12px;overflow-wrap:anywhere}\n.org-social-detail-scroll .org-social-feedback{align-self:stretch;margin:0}\n.org-social-detail-title{margin:0;font-size:16px;font-weight:600;line-height:1.35}\n.org-social-text{align-self:stretch;display:flex;flex-direction:column}\n.org-social-disclosure{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;padding:0;border:0;border-bottom:1px solid var(--org-border);background:transparent;color:var(--org-text)!important;font-size:14px;font-weight:500;text-align:left}\n.org-social-disclosure svg{flex:none;color:var(--org-text-secondary);transition:transform var(--org-base) var(--org-ease-move)}\n.org-social-disclosure[aria-expanded=true] svg{transform:rotate(180deg)}\n.org-social-disclosure:hover svg{color:var(--org-text)}\n.org-social-text-body{display:flex;flex-direction:column;gap:12px;padding-top:16px;transform-origin:top;clip-path:inset(0 0 0 0);transition:opacity var(--org-base) var(--org-ease-out),transform var(--org-base) var(--org-ease-out),clip-path var(--org-base) var(--org-ease-out)}\n.org-social-text-body[data-state=closed]{opacity:0;transform:translateY(-8px);clip-path:inset(0 0 100% 0);transition-timing-function:var(--org-ease-in)}\n.org-social-description{margin:0;white-space:pre-wrap;font-size:14px;line-height:1.7;color:var(--org-text)}\n.org-social-meta{align-self:stretch;display:flex;flex-direction:column;gap:14px;margin:0 0 8px}\n.org-social-meta-row{display:flex;align-items:baseline;gap:12px;min-width:0}\n.org-social-meta dt{flex:none;color:var(--org-text-tertiary);font-size:13px;font-weight:600;letter-spacing:.12em}\n.org-social-meta-leader{flex:1;min-width:24px;border-bottom:2px dotted color-mix(in srgb,var(--org-text-tertiary) 45%,transparent);transform:translateY(-4px)}\n.org-social-meta dd{flex:none;margin:0;color:var(--org-text);font-family:var(--dsw-font-mono,ui-monospace,'SF Mono',Menlo,monospace);font-size:13px;font-variant-numeric:tabular-nums;letter-spacing:.02em}\n.org-social-media{position:relative;min-height:120px;display:flex;align-items:center;justify-content:center;background:var(--org-media-bg);color:var(--org-media-text);overflow:hidden}\n.org-social-preview-poster{display:block;width:100%;height:100%;object-fit:contain}\n.org-social-media video{display:block;width:100%;height:100%;object-fit:contain}\n.org-social-image-open,.org-social-gallery-viewport{position:absolute;inset:0;display:block;width:100%;height:100%;padding:0;border:0;background:transparent;overflow:hidden}\n.org-social-image-open{cursor:zoom-in!important}\n.org-social-gallery-track{position:absolute;inset:0}\n.org-social-gallery-track[data-animate]{transition:transform 250ms var(--org-ease-out)}\n.org-social-gallery-slide{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}\n.org-social-gallery{touch-action:pan-y;user-select:none}\n.org-social-gallery img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}\n.org-social-gallery[data-dragging] .org-social-image-open{cursor:grabbing!important}\n.org-social-media-error{padding:24px;display:flex;flex-direction:column;gap:12px;align-items:center}\n.org-social-media-error p{margin:0}\n.org-social-gallery>.org-social-media-error{position:absolute;inset:0;justify-content:center}\n.org-social-media-error .org-social-button{color:var(--org-media-text)!important;border-color:rgb(255 255 255 / 24%)}\n.org-social-gallery-controls{position:absolute;inset:0;pointer-events:none;opacity:0;visibility:hidden;transition:opacity var(--org-fast) var(--org-ease-out),visibility var(--org-fast)}\n.org-social-gallery:hover .org-social-gallery-controls{opacity:1;visibility:visible}\n.org-social-gallery-arrow{position:absolute;top:50%;margin-top:-16px;display:flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:var(--org-media-overlay);color:var(--org-media-text)!important;pointer-events:auto}\n.org-social-gallery-arrow[data-side=previous]{left:12px}\n.org-social-gallery-arrow[data-side=next]{right:12px}\n.org-social-gallery-arrow:disabled{opacity:.35;cursor:default}\n.org-social-gallery-dots{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);max-width:calc(100% - 96px);display:flex;flex-wrap:nowrap;justify-content:center;gap:0;overflow:hidden;pointer-events:auto}\n.org-social-gallery-dot{position:relative;width:12px;height:12px;padding:0;border:0;border-radius:50%;background:transparent}\n.org-social-gallery-dot{flex:none}\n.org-social-gallery-dot::before{content:'';position:absolute;inset:3px;border-radius:50%;background:var(--org-media-text);box-shadow:0 0 2px rgb(0 0 0 / 60%);opacity:.45;transition:opacity var(--org-fast),transform var(--org-fast) var(--org-ease-out)}\n.org-social-gallery-dot[aria-current=true]::before{opacity:1;transform:scale(1.2)}\n.org-social-image-overlay{z-index:calc(var(--org-layer-scrim) + 2)}\n.org-social-dialog.org-social-image-viewer{inset:12px;left:12px;top:12px;width:calc(100vw - 24px);height:calc(100dvh - 24px);max-height:none;transform:none;z-index:calc(var(--org-layer-modal) + 2);padding:48px 12px 12px;background:var(--org-media-bg);color:var(--org-media-text);border:0;overflow:hidden}\n.org-social-image-viewer .org-social-gallery{width:100%;height:100%}\n.org-social-image-close{position:absolute;right:12px;top:8px;bottom:auto;margin-top:0;width:36px;height:36px;z-index:1}\n.org-social-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}\n\n@container page (min-width:600px){.org-social-grid{--org-columns:3}}\n@container page (min-width:840px){.org-social-grid{--org-columns:4}}\n@container page (min-width:1100px){.org-social-grid{--org-columns:5}}\n@container page (min-width:1500px){.org-social-grid{--org-columns:6}}\n@container page (max-width:640px){.org-social-top{--org-top-gutter:16px;gap:6px}.org-social-main{padding:12px 12px 32px}.org-social-grid{column-gap:10px}.org-social-strip{padding:0 16px}.org-social-crumb-name{max-width:120px}.org-social-search[data-open=true]{flex:1}.org-social-search[data-open=true] input{flex:1;width:auto}.org-social[data-searching] .org-social-crumbs{display:none}}\n@container bar (max-width:520px){.org-social-crumbs h1,.org-social-crumbs .org-social-slash,.org-social-platform-crumb{display:none}.org-social-crumbs .org-social-segment{margin-left:0}}\n@media(max-width:767px){.org-social-reader{inset:0;transform:none;translate:none;width:100%;height:100dvh;border-radius:0;border:0}.org-social-reader .org-social-detail{flex-direction:column}.org-social-reader .org-social-detail-stage{flex:0 0 min(46dvh,calc(100vw / var(--reader-media-ratio,.8)))}.org-social-reader .org-social-detail-side{width:auto;flex:1;border-left:0;border-top:1px solid var(--org-border)}}\n@media(hover:none),(pointer:coarse){.org-social-gallery-controls{opacity:1;visibility:visible}.org-social-icon::after,.org-social-crumb::after,.org-social-chip::after{content:'';position:absolute;inset:-6px}}\n@keyframes org-menu-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}\n@keyframes org-dialog-in{from{opacity:0;transform:translate(-50%,-50%) translateY(8px) scale(.96)}}\n@keyframes org-fade-in{from{opacity:0}to{opacity:1}}\n@keyframes org-fade-out{from{opacity:1}to{opacity:0}}\n@media(prefers-reduced-motion:reduce){.org-social *,.org-social-dialog,.org-social-dialog *,.org-social-overlay,.org-social-menu,.org-social-tooltip{animation:none!important;transition:none!important}}\n";
+var SOCIAL_CSS = "\n.org-social{position:relative;height:100%;min-height:0;min-width:0;display:flex;flex-direction:column;outline:none;container-type:inline-size;container-name:page}\n.org-social button,.org-social-dialog button,.org-social-menu button{font:inherit;color:inherit;cursor:pointer}\n/* No focus rings (U-034): only the search field marks focus, by turning its own border muted. */\n.org-social:focus,.org-social :focus,.org-social:focus-visible,.org-social :focus-visible,.org-social-dialog:focus,.org-social-dialog :focus,.org-social-dialog:focus-visible,.org-social-dialog :focus-visible,.org-social-menu :focus,.org-social-menu :focus-visible{outline:none}\n\n.org-social-top{--org-top-gutter:20px;gap:12px;padding-inline:max(var(--org-top-gutter),var(--dsh-frame-leading-clearance,0px)) var(--org-top-gutter);container-type:inline-size;container-name:bar;position:relative;z-index:2}\n.org-social-top :is(.org-social-crumb,.org-social-search,.org-social-segment){height:var(--vora-band-control,28px)}\n.org-social-top .org-social-icon{width:var(--vora-band-control,28px);height:var(--vora-band-control,28px)}\n.org-social-top .org-social-search>.org-social-icon{width:calc(var(--vora-band-control,28px) - 2px);height:calc(var(--vora-band-control,28px) - 2px)}\n.org-social-views{margin-inline-start:8px}\n.org-social-top .org-social-views>[data-pending]:not([data-state=checked]){color:var(--org-text-tertiary)}\n.org-social-panel{flex:1;display:flex;flex-direction:column;min-height:0;min-width:0}\n.org-social-crumbs{display:flex;align-items:center;gap:4px;min-width:0;overflow-x:auto;scrollbar-width:none;padding:4px;margin:-4px}\n.org-social-crumbs::-webkit-scrollbar{display:none}\n/* When the bar is too narrow, only the crumbs give way: they scroll sideways, never wrap or run under the tools, and\n   the side that is cut off fades. */\n.org-social-crumbs[data-clip=end]{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 32px),transparent)}\n.org-social-crumbs[data-clip=start]{-webkit-mask-image:linear-gradient(to right,transparent,#000 32px);mask-image:linear-gradient(to right,transparent,#000 32px)}\n.org-social-crumbs[data-clip=both]{-webkit-mask-image:linear-gradient(to right,transparent,#000 32px,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(to right,transparent,#000 32px,#000 calc(100% - 32px),transparent)}\n.org-social-slash{font-size:18px;color:var(--org-border-control);padding:0 2px;flex:none}\n.org-social-crumb{position:relative;display:inline-flex;align-items:center;gap:6px;min-width:0;height:32px;padding:0 8px 0 12px;border:1px solid transparent;border-radius:var(--org-radius-pill);background:transparent;white-space:nowrap;transition:background-color var(--org-instant),border-color var(--org-instant)}\n.org-social-crumb:hover,.org-social-crumb[data-state=open]{background:var(--org-hover);border-color:var(--org-border-control)}\n.org-social-crumb[aria-disabled=true]{cursor:default;background:transparent;border-color:transparent}\n.org-social-crumb svg{flex:none;color:var(--org-text-secondary);transition:transform var(--org-base) var(--org-ease-move)}\n.org-social-crumb[data-state=open] svg{transform:rotate(180deg)}\n.org-social-crumb-name{min-width:0;max-width:240px;overflow:hidden;text-overflow:ellipsis;font-size:14px;font-weight:600}\n.org-social-grow{flex:1;min-width:0}\n.org-social-icon{position:relative;flex:none;display:inline-grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--org-text-secondary);transition:background-color var(--org-instant),color var(--org-instant)}\n.org-social-icon:hover,.org-social-icon[data-state=open]{background:var(--org-hover);color:var(--org-text)}\n.org-social-icon[aria-disabled=true]{opacity:.4;cursor:default}\n.org-social-dot{position:absolute;right:5px;top:5px;width:8px;height:8px;border-radius:50%;background:var(--org-danger);box-shadow:0 0 0 2px var(--vora-canvas,var(--org-panel))}\n.org-social-tooltip{z-index:var(--org-layer-float);display:flex;align-items:center;gap:6px;max-width:320px;padding:6px 10px;border-radius:var(--org-radius-sm);background:var(--org-tooltip);color:var(--org-on-tooltip);font-size:12px;font-weight:500;line-height:18px;box-shadow:0 6px 16px -4px rgb(0 0 0 / 35%),0 1px 3px rgb(0 0 0 / 20%);transform-origin:var(--radix-tooltip-content-transform-origin);animation:org-tip-in 150ms var(--org-ease-out)}\n.org-social-tooltip kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border-radius:4px;background:rgb(128 128 128 / 30%);font:500 11px/1 inherit}\n.org-social-tooltip-arrow{fill:var(--org-tooltip)}\n@keyframes org-tip-in{from{opacity:0;transform:scale(.9);filter:blur(4px)}}\n\n.org-social-search{flex:none;display:inline-flex;align-items:center;height:32px;min-width:0;border:1px solid transparent;border-radius:var(--org-radius-pill);transition:border-color var(--org-fast),background-color var(--org-fast)}\n.org-social-search[data-open=true]{border-color:var(--org-border-control);background:var(--org-panel)}\n.org-social-search>.org-social-icon{width:30px;height:30px}\n.org-social-search input{width:0;min-width:0;padding:0;border:0;outline:0;background:transparent;color:inherit;font:inherit;opacity:0;transition:width var(--org-base) var(--org-ease-move),opacity var(--org-fast)}\n.org-social-search[data-open=true] input{width:200px;opacity:1}\n.org-social-search[data-open=false] .org-social-search-trigger{display:inline-flex;align-items:center;width:auto;gap:6px;padding:0 4px 0 6px;border-radius:var(--org-radius-pill)}\n.org-social-search-trigger .org-social-search-key{margin:0}\n.org-social-search input::placeholder{color:var(--org-text-tertiary)}\n.org-social-search[data-open=true]:focus-within{border-color:var(--org-text-secondary)}\n.org-social-search input::-webkit-search-cancel-button{display:none}\n.org-social-search .org-social-search-clear{width:24px;height:24px;margin-right:3px}\n.org-social-search-key{flex:none;display:inline-grid;place-items:center;height:20px;min-width:20px;margin-right:6px;padding:0 6px;border:1px solid var(--org-border-control);border-radius:var(--org-radius-pill);color:var(--org-text-tertiary);font:500 11px/1 var(--dsw-font-family,-apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif);white-space:nowrap}\n\n/* Segmented control (DESIGN.md \xA76.4): ink 6% track, the selected block another ink 10% with no edge or shadow. */\n.org-social-segment{position:relative;display:flex;height:32px;padding:2px;border-radius:var(--org-radius-control);background:var(--org-segment-track)}\n.org-social-segment[data-size=sm]{height:28px}\n.org-social-segment-thumb{position:absolute;top:2px;bottom:2px;left:2px;width:calc((100% - 4px) / var(--segment-count));border-radius:var(--org-radius-sm);background:color-mix(in srgb,var(--org-text) 10%,transparent);transform:translateX(calc(var(--segment-index) * 100%));transition:transform var(--org-base) var(--org-ease-move)}\n.org-social-segment-item{position:relative;z-index:1;flex:1;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 12px;border:0;border-radius:var(--org-radius-sm);background:transparent;color:var(--org-text-secondary)!important;font-size:13px;font-weight:500;white-space:nowrap}\n.org-social-segment[data-size=sm] .org-social-segment-item{font-size:12px;padding:0 8px}\n.org-social-segment-item[data-state=checked]{color:var(--org-text)!important}\n.org-social-segment-item[data-disabled]{cursor:default;opacity:.4}\n.org-social-segment-item[data-pending]:not([data-state=checked]){color:var(--org-text-tertiary)}\n.org-social-crumbs .org-social-segment{margin-left:8px;flex:none}\n\n.org-social-strip{flex:none;display:flex;align-items:center;gap:8px;height:52px;padding:0 20px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--org-border);-webkit-mask-image:linear-gradient(to right,transparent,#000 20px,#000 calc(100% - 48px),transparent);mask-image:linear-gradient(to right,transparent,#000 20px,#000 calc(100% - 48px),transparent)}\n.org-social-strip::-webkit-scrollbar{display:none}\n.org-social-chip{position:relative;flex:none;display:inline-flex;align-items:center;gap:6px;max-width:220px;height:32px;padding:0 12px;border:1px solid var(--org-border-control);border-radius:var(--org-radius-pill);background:transparent;white-space:nowrap;font-size:13px;font-weight:500;transition:background-color var(--org-instant),border-color var(--org-instant)}\n.org-social-chip:hover:not([data-disabled]){background:var(--org-hover)}\n.org-social-chip[data-disabled]{cursor:default;opacity:.4}\n.org-social-chip[data-state=active]{background:var(--org-selected);color:var(--org-text);font-weight:500}\n.org-social-chip-name{min-width:0;overflow:hidden;text-overflow:ellipsis}\n.org-social-chip-count{font-size:11px;font-weight:400;color:var(--org-text-tertiary);font-variant-numeric:tabular-nums}\n.org-social-chip-error{color:var(--org-danger)}\n\n.org-social-main{flex:1;min-height:0;min-width:0;overflow:auto;overflow-anchor:auto;scrollbar-gutter:stable;padding:20px 24px 40px}\n.org-social-grid{display:grid;grid-template-columns:repeat(var(--org-columns,2),minmax(0,1fr));gap:20px 16px;align-items:start}\n.org-social-card{min-width:0}\n.org-social-card-open{display:block;width:100%;padding:0;border:0;border-radius:var(--org-radius-surface);background:transparent;text-align:left}\n.org-social-cover{position:relative;display:flex;align-items:center;justify-content:center;aspect-ratio:3 / 4;overflow:hidden;border-radius:var(--org-radius-surface);background:var(--org-panel-soft);transition:transform var(--org-base) var(--org-ease-move),box-shadow var(--org-base) var(--org-ease-move)}\n.org-social-cover img{display:block;width:100%;height:100%;object-fit:cover}\n.org-social-cover-missing{font-size:12px;color:var(--org-text-tertiary)}\n.org-social-kind{position:absolute;top:8px;right:8px;display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border-radius:var(--org-radius-pill);background:var(--org-media-overlay);color:var(--org-media-text);font-size:11px;font-weight:500;font-variant-numeric:tabular-nums}\n.org-social-hover-author{position:absolute;left:8px;bottom:8px;max-width:calc(100% - 16px);display:flex;align-items:center;gap:6px;height:24px;padding:0 10px 0 2px;border-radius:var(--org-radius-pill);background:var(--org-media-overlay);color:var(--org-media-text);font-size:12px;opacity:0;transform:translateY(4px);transition:opacity var(--org-fast),transform var(--org-base) var(--org-ease-out)}\n.org-social-hover-author>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.org-social-hover-author img,.org-social-avatar{width:20px;height:20px;flex:none;border-radius:50%;object-fit:cover}\n.org-social-avatar{display:grid;place-items:center;background:rgb(255 255 255 / 22%);font-size:11px;font-weight:600}\n.org-social-card-open:hover .org-social-cover{transform:translateY(-2px);box-shadow:0 6px 18px rgb(0 0 0 / 18%)}\n.org-social-card-open:hover .org-social-hover-author{opacity:1;transform:none}\n.org-social-card-open[aria-current=true] .org-social-cover{box-shadow:0 0 0 2px var(--org-border-control)}\n.org-social-card-title{display:block;margin:8px 2px 0;font-size:14px;font-weight:500;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n.org-social-skeleton{display:flex;flex-direction:column;gap:8px}\n.org-social-skeleton::before{content:'';aspect-ratio:3 / 4;border-radius:var(--org-radius-surface);background:var(--org-skeleton)}\n/* The title line keeps the card's own height (8px gap + 21px line), so the loaded grid lands where the skeleton was. */\n.org-social-skeleton::after{content:'';width:70%;height:14px;margin:4px 2px 3px;border-radius:4px;background:var(--org-skeleton)}\n\n.org-social-whole{min-height:100%;display:grid;place-items:center;padding:24px}\n.org-social-whole-inner{max-width:480px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}\n.org-social-whole h2{margin:0;font-size:16px;font-weight:600;line-height:1.35}\n.org-social-whole p{margin:0;color:var(--org-text-secondary);overflow-wrap:anywhere}\n.org-social-whole .org-social-button{margin-top:4px}\n.org-social-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:var(--org-button-height);padding:0 24px;border:1px solid var(--org-border-control);border-radius:var(--org-radius-pill);background:transparent;font-size:13px;font-weight:500;white-space:nowrap;transition:background-color var(--org-instant)}\n.org-social-button:hover:not([aria-disabled=true]){background:var(--org-hover)}\n.org-social-button:active:not([aria-disabled=true]){background:var(--org-active)}\n.org-social-button[aria-disabled=true]{opacity:.4;cursor:default}\n.org-social-primary{border-color:transparent;background:var(--org-primary-fill);color:var(--org-on-primary)!important}\n.org-social-primary:hover:not([aria-disabled=true]){background:var(--org-primary-hover)}\n.org-social-primary:active:not([aria-disabled=true]){background:var(--org-primary-pressed)}\n.org-social-danger{color:var(--org-danger)!important}\n.org-social-quiet{height:28px;padding:0 10px;border:0;border-radius:var(--org-radius-pill);background:transparent;color:var(--org-text-secondary)!important;font-size:13px;font-weight:500;white-space:nowrap}\n.org-social-quiet:hover:not([aria-disabled=true]){background:var(--org-hover);color:var(--org-text)!important}\n.org-social-quiet[aria-disabled=true]{opacity:.4;cursor:default}\n.org-social-feedback{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 16px;padding:8px 8px 8px 16px;border:1px solid var(--org-border);border-radius:var(--org-radius-surface);background:var(--org-panel)}\n.org-social-feedback p{flex:1;min-width:0;margin:0;color:var(--org-danger);font-size:13px;overflow-wrap:anywhere}\n.org-social-banner{display:flex;align-items:center;gap:8px;margin:0 0 16px;padding:8px 8px 8px 16px;border:1px solid var(--org-border);border-radius:var(--org-radius-surface);background:var(--org-panel)}\n.org-social-banner p{flex:1;margin:0;color:var(--org-text)}\n.org-social-notice{margin:0 0 16px;color:var(--org-text-tertiary);font-size:13px}\n.org-social-results{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:-4px 0 16px;color:var(--org-text-secondary)}\n.org-social-results-more{color:var(--org-text-tertiary)}\n.org-social-list-empty{margin:0;padding:16px 0;color:var(--org-text-tertiary)}\n.org-social-more{padding:16px 0;text-align:center;color:var(--org-text-tertiary);font-size:13px}\n.org-social-more .org-social-feedback{margin:0;text-align:left}\n\n.org-social-menu{z-index:var(--org-layer-float);min-width:max(8em,var(--radix-dropdown-menu-trigger-width,0px));max-width:min(320px,calc(100vw - 24px));max-height:var(--radix-dropdown-menu-content-available-height,420px);overflow:auto;padding:6px;border:0;border-radius:var(--org-radius-surface);background:var(--org-float-surface);-webkit-backdrop-filter:var(--org-float-filter);backdrop-filter:var(--org-float-filter);box-shadow:var(--org-shadow-menu);color:var(--org-text);font-size:13px;animation:org-menu-in var(--org-fast) var(--org-ease-out)}\n.org-social-menu[data-state=closed]{animation:org-fade-out var(--org-instant) var(--org-ease-in) forwards}\n.org-social-menu-item{position:relative;display:flex;align-items:center;gap:10px;min-height:34px;padding:0 10px;border-radius:var(--org-radius-control);outline:none;cursor:pointer;user-select:none}\n.org-social-menu-item[data-highlighted]{background:var(--org-hover)}\n.org-social-menu-item[data-disabled]{opacity:.45;cursor:default}\n.org-social-menu-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.org-social-menu-note{font-size:12px;color:var(--org-text-tertiary);font-variant-numeric:tabular-nums}\n.org-social-menu-check{display:inline-grid;color:var(--org-text)}\n.org-social-menu-separator{height:1px;margin:4px 0;background:var(--org-border)}\n.org-social-menu-danger{color:var(--org-danger)}\n\n.org-social-overlay{position:fixed;inset:0;z-index:var(--org-layer-scrim);background:var(--org-scrim);-webkit-backdrop-filter:var(--org-scrim-filter);backdrop-filter:var(--org-scrim-filter);animation:org-fade-in var(--org-enter) var(--org-ease-out)}\n.org-social-overlay[data-state=closed]{animation:org-fade-out var(--org-fast) var(--org-ease-in) forwards}\n.org-social-reader-overlay[data-leaving]{opacity:0;transition:opacity var(--org-base) var(--org-ease-in)}\n.org-social-dialog{box-sizing:border-box;position:fixed;z-index:var(--org-layer-modal);left:50%;top:50%;transform:translate(-50%,-50%);max-height:calc(100dvh - 32px);overflow:auto;border:1px solid var(--vora-edge-float,var(--org-border));border-radius:var(--org-radius-surface);background:var(--org-panel);color:var(--org-text);box-shadow:var(--org-shadow-menu);font-size:13px;animation:org-dialog-in var(--org-enter) var(--org-ease-out)}\n.org-social-dialog[data-state=closed]{animation:org-fade-out var(--org-fast) var(--org-ease-in) forwards}\n.org-social-dialog *{box-sizing:border-box}\n.org-social-auth{width:min(400px,calc(100vw - 32px));padding:20px}\n.org-social-auth h2{margin:0 0 8px;font-size:16px;font-weight:600}\n.org-social-auth p{margin:10px 0;line-height:1.6;color:var(--org-text-secondary)}\n.org-social-qr{width:min(240px,100%);aspect-ratio:1;margin:20px auto;padding:12px;display:grid;place-items:center;background:white;color:#13100f}\n.org-social-qr img{display:block;width:100%;height:100%;object-fit:contain}\n.org-social-auth-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:20px}\n.org-social-auth .org-social-feedback{margin:12px 0 0}\n\n.org-social-reader{--reader-copy-width:380px;--reader-height:min(680px,calc(100dvh - 48px));width:min(1040px,calc(100vw - 48px),calc(max(320px,var(--reader-height) * var(--reader-media-ratio,.8)) + var(--reader-copy-width)));height:var(--reader-height);max-height:none;overflow:hidden;padding:0;animation:none;transition:translate var(--org-enter) var(--org-ease-out),scale var(--org-enter) var(--org-ease-out),opacity var(--org-fast)}\n.org-social-reader[data-leaving]{opacity:0;transition:translate var(--org-base) var(--org-ease-in),scale var(--org-base) var(--org-ease-in),opacity var(--org-base) var(--org-ease-in)}\n.org-social-detail{height:100%;min-height:0;display:flex}\n.org-social-detail-stage{position:relative;flex:1 1 0;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;background:var(--org-media-bg)}\n.org-social-detail-stage>.org-social-media{width:100%;height:100%;border-radius:0}\n.org-social-steps{position:absolute;top:16px;right:16px;display:flex;flex-direction:column;gap:8px}\n.org-social-step{width:36px;height:36px;background:var(--org-media-overlay);color:var(--org-media-text)}\n.org-social-step:hover{background:rgb(0 0 0 / 65%);color:var(--org-media-text)}\n.org-social-step[aria-disabled=true]{opacity:.35}\n.org-social-detail-side{width:var(--reader-copy-width);flex:none;display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--org-border)}\n.org-social-detail-head{flex:none;display:flex;align-items:center;gap:10px;height:56px;padding:0 12px 0 20px;border-bottom:1px solid var(--org-border)}\n.org-social-detail-avatar{width:32px;height:32px;flex:none;display:grid;place-items:center;border-radius:50%;object-fit:cover;background:var(--org-panel-soft);font-size:13px;font-weight:600}\n.org-social-detail-author{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:500}\n.org-social-detail-scroll{flex:1;min-height:0;overflow:auto;padding:20px;display:flex;flex-direction:column;align-items:flex-start;gap:12px;overflow-wrap:anywhere}\n.org-social-detail-scroll .org-social-feedback{align-self:stretch;margin:0}\n.org-social-detail-title{margin:0;font-size:16px;font-weight:600;line-height:1.35}\n.org-social-text{align-self:stretch;display:flex;flex-direction:column}\n.org-social-disclosure{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;padding:0;border:0;border-bottom:1px solid var(--org-border);background:transparent;color:var(--org-text)!important;font-size:14px;font-weight:500;text-align:left}\n.org-social-disclosure svg{flex:none;color:var(--org-text-secondary);transition:transform var(--org-base) var(--org-ease-move)}\n.org-social-disclosure[aria-expanded=true] svg{transform:rotate(180deg)}\n.org-social-disclosure:hover svg{color:var(--org-text)}\n.org-social-text-body{display:flex;flex-direction:column;gap:12px;padding-top:16px;transform-origin:top;clip-path:inset(0 0 0 0);transition:opacity var(--org-base) var(--org-ease-out),transform var(--org-base) var(--org-ease-out),clip-path var(--org-base) var(--org-ease-out)}\n.org-social-text-body[data-state=closed]{opacity:0;transform:translateY(-8px);clip-path:inset(0 0 100% 0);transition-timing-function:var(--org-ease-in)}\n.org-social-description{margin:0;white-space:pre-wrap;font-size:14px;line-height:1.7;color:var(--org-text)}\n.org-social-meta{align-self:stretch;display:flex;flex-direction:column;gap:14px;margin:0 0 8px}\n.org-social-meta-row{display:flex;align-items:baseline;gap:12px;min-width:0}\n.org-social-meta dt{flex:none;color:var(--org-text-tertiary);font-size:13px;font-weight:600;letter-spacing:.12em}\n.org-social-meta-leader{flex:1;min-width:24px;border-bottom:2px dotted color-mix(in srgb,var(--org-text-tertiary) 45%,transparent);transform:translateY(-4px)}\n.org-social-meta dd{flex:none;margin:0;color:var(--org-text);font-family:var(--dsw-font-mono,ui-monospace,'SF Mono',Menlo,monospace);font-size:13px;font-variant-numeric:tabular-nums;letter-spacing:.02em}\n.org-social-media{position:relative;min-height:120px;display:flex;align-items:center;justify-content:center;background:var(--org-media-bg);color:var(--org-media-text);overflow:hidden}\n.org-social-preview-poster{display:block;width:100%;height:100%;object-fit:contain}\n.org-social-media video{display:block;width:100%;height:100%;object-fit:contain}\n.org-social-image-open,.org-social-gallery-viewport{position:absolute;inset:0;display:block;width:100%;height:100%;padding:0;border:0;background:transparent;overflow:hidden}\n.org-social-image-open{cursor:zoom-in!important}\n.org-social-gallery-track{position:absolute;inset:0}\n.org-social-gallery-track[data-animate]{transition:transform 250ms var(--org-ease-out)}\n.org-social-gallery-slide{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}\n.org-social-gallery{touch-action:pan-y;user-select:none}\n.org-social-gallery img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}\n.org-social-gallery[data-dragging] .org-social-image-open{cursor:grabbing!important}\n.org-social-media-error{padding:24px;display:flex;flex-direction:column;gap:12px;align-items:center}\n.org-social-media-error p{margin:0}\n.org-social-gallery>.org-social-media-error{position:absolute;inset:0;justify-content:center}\n.org-social-media-error .org-social-button{color:var(--org-media-text)!important;border-color:rgb(255 255 255 / 24%)}\n.org-social-gallery-controls{position:absolute;inset:0;pointer-events:none;opacity:0;visibility:hidden;transition:opacity var(--org-fast) var(--org-ease-out),visibility var(--org-fast)}\n.org-social-gallery:hover .org-social-gallery-controls{opacity:1;visibility:visible}\n.org-social-gallery-arrow{position:absolute;top:50%;margin-top:-16px;display:flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:var(--org-media-overlay);color:var(--org-media-text)!important;pointer-events:auto}\n.org-social-gallery-arrow[data-side=previous]{left:12px}\n.org-social-gallery-arrow[data-side=next]{right:12px}\n.org-social-gallery-arrow:disabled{opacity:.35;cursor:default}\n.org-social-gallery-dots{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);max-width:calc(100% - 96px);display:flex;flex-wrap:nowrap;justify-content:center;gap:0;overflow:hidden;pointer-events:auto}\n.org-social-gallery-dot{position:relative;width:12px;height:12px;padding:0;border:0;border-radius:50%;background:transparent}\n.org-social-gallery-dot{flex:none}\n.org-social-gallery-dot::before{content:'';position:absolute;inset:3px;border-radius:50%;background:var(--org-media-text);box-shadow:0 0 2px rgb(0 0 0 / 60%);opacity:.45;transition:opacity var(--org-fast),transform var(--org-fast) var(--org-ease-out)}\n.org-social-gallery-dot[aria-current=true]::before{opacity:1;transform:scale(1.2)}\n.org-social-image-overlay{z-index:calc(var(--org-layer-scrim) + 2)}\n.org-social-dialog.org-social-image-viewer{inset:12px;left:12px;top:12px;width:calc(100vw - 24px);height:calc(100dvh - 24px);max-height:none;transform:none;z-index:calc(var(--org-layer-modal) + 2);padding:48px 12px 12px;background:var(--org-media-bg);color:var(--org-media-text);border:0;overflow:hidden}\n.org-social-image-viewer .org-social-gallery{width:100%;height:100%}\n.org-social-image-close{position:absolute;right:12px;top:8px;bottom:auto;margin-top:0;width:36px;height:36px;z-index:1}\n.org-social-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}\n\n@container page (min-width:600px){.org-social-grid{--org-columns:3}}\n@container page (min-width:840px){.org-social-grid{--org-columns:4}}\n@container page (min-width:1100px){.org-social-grid{--org-columns:5}}\n@container page (min-width:1500px){.org-social-grid{--org-columns:6}}\n@container page (max-width:640px){.org-social-top{--org-top-gutter:16px;gap:6px}.org-social-main{padding:12px 12px 32px}.org-social-grid{column-gap:10px}.org-social-strip{padding:0 16px}.org-social-crumb-name{max-width:120px}.org-social-search[data-open=true]{flex:1}.org-social-search[data-open=true] input{flex:1;width:auto}.org-social[data-searching] .org-social-crumbs{display:none}}\n@container bar (max-width:520px){.org-social-crumbs h1,.org-social-crumbs .org-social-slash,.org-social-platform-crumb{display:none}.org-social-crumbs .org-social-segment{margin-left:0}}\n@media(max-width:767px){.org-social-reader{inset:0;transform:none;translate:none;width:100%;height:100dvh;border-radius:0;border:0}.org-social-reader .org-social-detail{flex-direction:column}.org-social-reader .org-social-detail-stage{flex:0 0 min(46dvh,calc(100vw / var(--reader-media-ratio,.8)))}.org-social-reader .org-social-detail-side{width:auto;flex:1;border-left:0;border-top:1px solid var(--org-border)}}\n@media(hover:none),(pointer:coarse){.org-social-gallery-controls{opacity:1;visibility:visible}.org-social-icon::after,.org-social-crumb::after,.org-social-chip::after{content:'';position:absolute;inset:-6px}}\n@keyframes org-menu-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}\n@keyframes org-dialog-in{from{opacity:0;transform:translate(-50%,-50%) translateY(8px) scale(.96)}}\n@keyframes org-fade-in{from{opacity:0}to{opacity:1}}\n@keyframes org-fade-out{from{opacity:1}to{opacity:0}}\n@media(prefers-reduced-motion:reduce){.org-social *,.org-social-dialog,.org-social-dialog *,.org-social-overlay,.org-social-menu,.org-social-tooltip{animation:none!important;transition:none!important}}\n";
 
 // packages/dsh-content/dsh/social-client.js
-var h3 = React42.createElement, { useState: useState23, useEffect: useEffect25, useLayoutEffect: useLayoutEffect6, useRef: useRef24, useReducer: useReducer4 } = React42, LABELS = Object.fromEntries(Object.entries(PLATFORM_CATALOG).map(([id, entry]) => [id, entry.name])), ALL_FAVORITES = "favorites:", icon3 = (value, size4 = 16) => h3(HugeiconsIcon, { icon: value, size: size4, strokeWidth: 1.5, "aria-hidden": !0 }), solid = (value) => h3(HugeiconsIcon, { icon: value, size: 14, strokeWidth: 1.5, fill: "currentColor", "aria-hidden": !0 }), titleOf2 = (work) => work.title || "\u65E0\u6807\u9898\u4F5C\u54C1", nameOf = (work) => {
-  let line = titleOf2(work).split("\n")[0].trim() || "\u65E0\u6807\u9898\u4F5C\u54C1";
+var h5 = React44.createElement, { useState: useState24, useEffect: useEffect26, useLayoutEffect: useLayoutEffect6, useRef: useRef25, useReducer: useReducer4 } = React44, LABELS = Object.fromEntries(Object.entries(PLATFORM_CATALOG).map(([id, entry]) => [id, entry.name])), ALL_FAVORITES = "favorites:", icon4 = (value, size4 = 16) => h5(HugeiconsIcon, { icon: value, size: size4, strokeWidth: 1.5, "aria-hidden": !0 }), solid = (value) => h5(HugeiconsIcon, { icon: value, size: 14, strokeWidth: 1.5, fill: "currentColor", "aria-hidden": !0 }), titleOf = (work) => work.title || "\u65E0\u6807\u9898\u4F5C\u54C1", nameOf = (work) => {
+  let line = titleOf(work).split("\n")[0].trim() || "\u65E0\u6807\u9898\u4F5C\u54C1";
   return line.length > 60 ? line.slice(0, 60) + "\u2026" : line;
 }, compact2 = (value) => new Intl.NumberFormat("zh-CN", { notation: "compact", maximumFractionDigits: 1 }).format(value), dateOf = (ms) => {
   let date = new Date(ms);
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
-}, reducedMotion2 = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === !0, matches2 = (work, needle) => [work.title, work.author, work.description].some((text) => typeof text == "string" && text.toLowerCase().includes(needle)), IconButton3 = React42.forwardRef(function({ label, hint = label, side = "bottom", children, className = "", ...props }, ref) {
-  return h3(
-    dist_exports9.Root,
-    null,
-    h3(dist_exports9.Trigger, { asChild: !0 }, h3("button", { ref, type: "button", className: ("org-social-icon " + className).trim(), "aria-label": label, ...props }, children)),
-    h3(dist_exports9.Portal, null, h3(dist_exports9.Content, { className: "org-social-tooltip", side, sideOffset: 6, collisionPadding: 8 }, hint))
-  );
+}, reducedMotion3 = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === !0, matches2 = (work, needle) => [work.title, work.author, work.description].some((text) => typeof text == "string" && text.toLowerCase().includes(needle)), IconButton3 = React44.forwardRef(function({ label, hint = label, side, children, className = "", ...props }, ref) {
+  return h5(Hint, { label: hint, side }, h5("button", { ref, type: "button", className: ("org-social-icon " + className).trim(), "aria-label": label, ...props }, children));
 });
 function Segment({ label, value, options: options2, onChange, size: size4, disabled = !1, band = !1 }) {
   let index2 = Math.max(0, options2.findIndex((option) => option.value === value));
-  return h3(
+  return h5(
     dist_exports7.Root,
     { className: band ? "org-social-views" : "org-social-segment", "data-size": size4, "data-vora-band-tabs": band || void 0, "aria-label": label, value, onValueChange: onChange, disabled, orientation: "horizontal", loop: !0, style: band ? void 0 : { "--segment-count": options2.length, "--segment-index": index2 } },
-    band ? null : h3("span", { className: "org-social-segment-thumb", "aria-hidden": !0 }),
-    options2.map((option) => h3(
+    band ? null : h5("span", { className: "org-social-segment-thumb", "aria-hidden": !0 }),
+    options2.map((option) => h5(
       dist_exports7.Item,
       { key: option.value, value: option.value, className: band ? void 0 : "org-social-segment-item", "data-pending": option.pending || void 0 },
       option.label,
-      option.pending ? h3("span", { className: "org-social-sr-only" }, "\uFF0C\u6682\u672A\u5F00\u653E") : null
+      option.pending ? h5("span", { className: "org-social-sr-only" }, "\uFF0C\u6682\u672A\u5F00\u653E") : null
     ))
   );
 }
 function Feedback({ message, retry, label = "\u91CD\u8BD5\u8BFB\u53D6" }) {
-  return message ? h3("div", { className: "org-social-feedback", role: "alert" }, h3("p", null, message), retry ? h3("button", { type: "button", className: "org-social-quiet", onClick: retry }, label) : null) : null;
+  return message ? h5("div", { className: "org-social-feedback", role: "alert" }, h5("p", null, message), retry ? h5("button", { type: "button", className: "org-social-quiet", onClick: retry }, label) : null) : null;
 }
 function WholeState({ title, text, action, onAction, primary = !1, busy = !1 }) {
-  return h3(
+  return h5(
     "section",
     { className: "org-social-whole", "aria-live": "polite" },
-    h3(
+    h5(
       "div",
       { className: "org-social-whole-inner" },
-      h3("h2", null, title),
-      text ? h3("p", null, text) : null,
-      action ? h3("button", { type: "button", className: "org-social-button" + (primary ? " org-social-primary" : ""), onClick: busy ? void 0 : onAction, "aria-disabled": busy || void 0 }, action) : null
+      h5("h2", null, title),
+      text ? h5("p", null, text) : null,
+      action ? h5("button", { type: "button", className: "org-social-button" + (primary ? " org-social-primary" : ""), onClick: busy ? void 0 : onAction, "aria-disabled": busy || void 0 }, action) : null
     )
   );
 }
-var PARSE_STAGE = { parsing: "\u8BFB\u53D6\u4F5C\u54C1", saving: "\u4FDD\u5B58\u5A92\u4F53" };
 function WorkCard({ work, selected, onOpen, parse: parse2 }) {
-  let [broken, setBroken] = useState23(!1);
-  useEffect25(() => setBroken(!1), [work.cover]);
-  let images = work.type === "images" && work.images?.length > 1 ? work.images.length : 0, record = parse2?.recordOf(work), working = record && Object.hasOwn(PARSE_STAGE, record.state), parsed = record && ["done", "partial"].includes(record.state);
-  return h3(
+  let [broken, setBroken] = useState24(!1);
+  useEffect26(() => setBroken(!1), [work.cover]);
+  let images = work.type === "images" && work.images?.length > 1 ? work.images.length : 0, record = parse2?.recordOf(work), stage = parse2?.sending(work) ? "recognizing" : record && ["parsing", "saving"].includes(record.state) ? record.state : null, working = stage !== null, parsed = record && ["done", "partial"].includes(record.state);
+  return h5(
     "article",
     { className: "org-social-card", "data-work-id": work.id },
-    h3(
+    h5(
       "button",
       { type: "button", className: "org-social-card-open", onClick: (event) => onOpen(work, event), "aria-label": "\u9884\u89C8 " + nameOf(work), "aria-current": selected ? "true" : void 0 },
-      h3(
+      h5(
         "span",
         { className: "org-social-cover", "data-parsing": working || void 0 },
-        work.cover && !broken ? h3("img", { src: work.cover, alt: "", loading: "lazy", onError: () => setBroken(!0) }) : h3("span", { className: "org-social-cover-missing" }, "\u5C01\u9762\u4E0D\u53EF\u7528"),
-        h3("span", { className: "org-social-kind", "aria-label": work.type === "video" ? "\u89C6\u9891" : images ? "\u56FE\u6587\uFF0C" + images + " \u5F20" : "\u56FE\u6587" }, icon3(work.type === "video" ? PlayIcon : Album02Icon, 12), images || null),
-        work.author ? h3(
+        work.cover && !broken ? h5("img", { src: work.cover, alt: "", loading: "lazy", onError: () => setBroken(!0) }) : h5("span", { className: "org-social-cover-missing" }, "\u5C01\u9762\u4E0D\u53EF\u7528"),
+        h5("span", { className: "org-social-kind", "aria-label": work.type === "video" ? "\u89C6\u9891" : images ? "\u56FE\u6587\uFF0C" + images + " \u5F20" : "\u56FE\u6587" }, icon4(work.type === "video" ? PlayIcon : Album02Icon, 12), images || null),
+        work.author ? h5(
           "span",
           { className: "org-social-hover-author", "aria-hidden": !0 },
-          work.authorAvatar ? h3("img", { src: work.authorAvatar, alt: "" }) : h3("span", { className: "org-social-avatar" }, work.author.slice(0, 1)),
-          h3("span", null, work.author)
+          work.authorAvatar ? h5("img", { src: work.authorAvatar, alt: "" }) : h5("span", { className: "org-social-avatar" }, work.author.slice(0, 1)),
+          h5("span", null, work.author)
         ) : null,
-        parsed ? h3("span", { className: "org-social-parsed" }, "\u5DF2\u89E3\u6790") : null,
-        working ? h3("span", { className: "org-social-parsing", role: "status" }, PARSE_STAGE[record.state], h3("i", { "data-state": record.state })) : null
+        parsed ? h5("span", { className: "org-social-parsed" }, "\u5DF2\u89E3\u6790") : null,
+        working ? h5("span", { className: "org-social-parsing", role: "status" }, STAGES[stage === "recognizing" ? 0 : stage === "parsing" ? 1 : 2], h5("i", { "data-state": stage })) : null
       ),
-      h3("span", { className: "org-social-card-title" }, titleOf2(work))
+      h5("span", { className: "org-social-card-title" }, titleOf(work))
     ),
     // Beside the card's button, never inside it: one button cannot hold another.
-    parse2 && !working ? h3("button", { type: "button", className: "org-social-parse-act", onClick: () => parse2.download(work) }, "\u4E0B\u8F7D") : null
+    parse2 && !working ? h5(
+      Hint,
+      { label: record ? "\u5728\u89E3\u6790\u91CC\u67E5\u770B\u548C\u4E0B\u8F7D" : "\u5C06\u5C1D\u8BD5\u65E0\u6C34\u5370\u89E3\u6790\u540E\u4E0B\u8F7D\u539F\u7D20\u6750" },
+      h5("button", { type: "button", className: "org-social-parse-act", onClick: (event) => parse2.download(work, event.currentTarget.getBoundingClientRect()) }, "\u4E0B\u8F7D")
+    ) : null
   );
 }
 function WorkGrid({ items, selected, onOpen, parse: parse2 }) {
-  return h3("div", { className: "org-social-grid" }, ...items.map((work) => h3(WorkCard, { key: work.id, work, selected: selected?.work.id === work.id, onOpen, parse: parse2 })));
+  return h5("div", { className: "org-social-grid" }, ...items.map((work) => h5(WorkCard, { key: work.id, work, selected: selected?.work.id === work.id, onOpen, parse: parse2 })));
 }
-var APPLE2 = /mac|iphone|ipad/i.test(window.navigator?.userAgentData?.platform || window.navigator?.platform || ""), SEARCH_KEYS = APPLE2 ? { label: "\u2318K", aria: "Meta+K" } : { label: "Ctrl K", aria: "Control+K" }, isSearchShortcut = (event) => event.key?.toLowerCase() === "k" && !event.altKey && !event.shiftKey && (APPLE2 ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey), SearchBox = React42.forwardRef(function({ value, open, onChange, onOpenChange, label = "\u641C\u7D22\u4F5C\u54C1", placeholder = "\u641C\u7D22\u6807\u9898\u3001\u4F5C\u8005\u6216\u6B63\u6587" }, ref) {
-  let input = useRef24(null), focus2 = () => input.current?.focus();
-  return React42.useImperativeHandle(ref, () => ({ open: () => {
+var APPLE2 = /mac|iphone|ipad/i.test(window.navigator?.userAgentData?.platform || window.navigator?.platform || ""), SEARCH_KEYS = APPLE2 ? { label: "\u2318K", aria: "Meta+K" } : { label: "Ctrl K", aria: "Control+K" }, isSearchShortcut = (event) => event.key?.toLowerCase() === "k" && !event.altKey && !event.shiftKey && (APPLE2 ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey), SearchBox = React44.forwardRef(function({ value, open, onChange, onOpenChange, label = "\u641C\u7D22\u4F5C\u54C1", placeholder = "\u641C\u7D22\u6807\u9898\u3001\u4F5C\u8005\u6216\u6B63\u6587" }, ref) {
+  let input = useRef25(null), focus2 = () => input.current?.focus();
+  return React44.useImperativeHandle(ref, () => ({ open: () => {
     onOpenChange(!0), input.current?.focus(), input.current?.select();
-  } })), h3(
+  } })), h5(
     "div",
     { className: "org-social-search", "data-open": open, role: "search" },
     // Collapsed, the keycap rides inside the button, so the whole "search + shortcut" is one control.
-    h3(IconButton3, { label, hint: label + " " + SEARCH_KEYS.label, className: "org-social-search-trigger", "aria-keyshortcuts": SEARCH_KEYS.aria, "aria-expanded": open, onClick: () => {
+    h5(IconButton3, { label, hint: label + " " + SEARCH_KEYS.label, className: "org-social-search-trigger", "aria-keyshortcuts": SEARCH_KEYS.aria, "aria-expanded": open, onClick: () => {
       open && !value ? onOpenChange(!1) : (onOpenChange(!0), focus2());
-    } }, icon3(Search01Icon, 18), open ? null : h3("kbd", { className: "org-social-search-key", "aria-hidden": !0 }, SEARCH_KEYS.label)),
-    h3("input", {
+    } }, icon4(Search01Icon, 18), open ? null : h5("kbd", { className: "org-social-search-key", "aria-hidden": !0 }, SEARCH_KEYS.label)),
+    h5("input", {
       ref: input,
       type: "search",
       value,
@@ -6943,9 +7158,9 @@ var APPLE2 = /mac|iphone|ipad/i.test(window.navigator?.userAgentData?.platform |
         event.key === "Escape" && (event.preventDefault(), event.stopPropagation(), value ? onChange("") : onOpenChange(!1));
       }
     }),
-    open && value ? h3(IconButton3, { label: "\u6E05\u9664\u641C\u7D22", className: "org-social-search-clear", onClick: () => {
+    open && value ? h5(IconButton3, { label: "\u6E05\u9664\u641C\u7D22", className: "org-social-search-clear", onClick: () => {
       onChange(""), focus2();
-    } }, icon3(Cancel01Icon, 14)) : open ? h3("kbd", { className: "org-social-search-key", "aria-hidden": !0 }, SEARCH_KEYS.label) : null
+    } }, icon4(Cancel01Icon, 14)) : open ? h5("kbd", { className: "org-social-search-key", "aria-hidden": !0 }, SEARCH_KEYS.label) : null
   );
 });
 function useClippedEdges(ref) {
@@ -6964,7 +7179,7 @@ function useClippedEdges(ref) {
   });
 }
 function useMenuFocus() {
-  let trigger = useRef24(null), keyboard = useRef24(!1);
+  let trigger = useRef25(null), keyboard = useRef25(!1);
   return {
     trigger: { ref: trigger, onPointerDown: () => {
       keyboard.current = !1;
@@ -6978,76 +7193,76 @@ function useMenuFocus() {
 }
 function PlatformMenu({ browser }) {
   let menuFocus = useMenuFocus();
-  return h3(
+  return h5(
     dist_exports5.Root,
     { modal: !1 },
-    h3(dist_exports5.Trigger, { ...menuFocus.trigger, className: "org-social-crumb org-social-platform-crumb", "aria-label": "\u5E73\u53F0\uFF1A" + LABELS[browser.platform] }, h3("span", { className: "org-social-crumb-name" }, LABELS[browser.platform]), icon3(ArrowDown01Icon, 14)),
-    h3(dist_exports5.Portal, null, h3(
+    h5(dist_exports5.Trigger, { ...menuFocus.trigger, className: "org-social-crumb org-social-platform-crumb", "aria-label": "\u5E73\u53F0\uFF1A" + LABELS[browser.platform] }, h5("span", { className: "org-social-crumb-name" }, LABELS[browser.platform]), icon4(ArrowDown01Icon, 14)),
+    h5(dist_exports5.Portal, null, h5(
       dist_exports5.Content,
       { ...menuFocus.content, className: "org-social-menu", align: "start", sideOffset: 6, collisionPadding: 12 },
-      h3(
+      h5(
         dist_exports5.RadioGroup,
         { value: browser.platform, onValueChange: (value) => browser.switchPlatform(value) },
-        Object.keys(LABELS).map((id) => h3(
+        Object.keys(LABELS).map((id) => h5(
           dist_exports5.RadioItem,
           { key: id, value: id, className: "org-social-menu-item" },
-          h3("span", { className: "org-social-menu-label" }, LABELS[id]),
-          isPlatformOpen(id) ? null : h3("span", { className: "org-social-menu-note" }, "\u6682\u672A\u5F00\u653E"),
-          h3(dist_exports5.ItemIndicator, { className: "org-social-menu-check" }, icon3(Tick02Icon, 14))
+          h5("span", { className: "org-social-menu-label" }, LABELS[id]),
+          isPlatformOpen(id) ? null : h5("span", { className: "org-social-menu-note" }, "\u6682\u672A\u5F00\u653E"),
+          h5(dist_exports5.ItemIndicator, { className: "org-social-menu-check" }, icon4(Tick02Icon, 14))
         ))
       )
     ))
   );
 }
 function FolderStrip({ browser, disabled }) {
-  let source = browser.source, query = browser.query(), list = useRef24(null), value = query.scope === "folder" ? query.folderId : "__all";
-  useEffect25(() => {
-    list.current?.querySelector("[data-state=active]")?.scrollIntoView?.({ block: "nearest", inline: "nearest", behavior: reducedMotion2() ? "auto" : "smooth" });
+  let source = browser.source, query = browser.query(), list = useRef25(null), value = query.scope === "folder" ? query.folderId : "__all";
+  useEffect26(() => {
+    list.current?.querySelector("[data-state=active]")?.scrollIntoView?.({ block: "nearest", inline: "nearest", behavior: reducedMotion3() ? "auto" : "smooth" });
   }, [value]);
   let nearEnd = () => {
     let node = list.current;
     node && source.folderCursor && !source.folderLoading && !source.folderError && node.scrollWidth - node.scrollLeft - node.clientWidth < 80 && browser.loadFolders();
   };
-  return useEffect25(nearEnd, [source.folders.length, source.folderCursor, source.folderLoading]), h3(
+  return useEffect26(nearEnd, [source.folders.length, source.folderCursor, source.folderLoading]), h5(
     dist_exports8.Root,
     { value, onValueChange: (next) => {
       next === "__all" ? (source.favourite = ALL_FAVORITES, browser.select("favorites")) : browser.select("folder", next);
     } },
-    h3(
+    h5(
       dist_exports8.List,
       { className: "org-social-strip", ref: list, "aria-label": LABELS[source.platform] + "\u6536\u85CF\u5939", "aria-keyshortcuts": "[ ]", onScroll: nearEnd },
-      h3(dist_exports8.Trigger, { className: "org-social-chip", value: "__all", disabled }, "\u5168\u90E8\u6536\u85CF"),
-      ...source.folders.map((folder) => h3(
+      h5(dist_exports8.Trigger, { className: "org-social-chip", value: "__all", disabled }, "\u5168\u90E8\u6536\u85CF"),
+      ...source.folders.map((folder) => h5(
         dist_exports8.Trigger,
         { key: folder.id, className: "org-social-chip", value: folder.id, disabled, "aria-label": folder.name },
-        h3("span", { className: "org-social-chip-name" }, folder.name),
-        folder.count !== null && folder.count !== void 0 ? h3("span", { className: "org-social-chip-count" }, folder.count) : null
+        h5("span", { className: "org-social-chip-name" }, folder.name),
+        folder.count !== null && folder.count !== void 0 ? h5("span", { className: "org-social-chip-count" }, folder.count) : null
       )),
-      source.folderError ? h3("button", { type: "button", className: "org-social-chip org-social-chip-error", onClick: () => {
+      source.folderError ? h5("button", { type: "button", className: "org-social-chip org-social-chip-error", onClick: () => {
         browser.loadFolders();
       } }, "\u6536\u85CF\u5939\u8BFB\u53D6\u5931\u8D25\uFF0C\u91CD\u8BD5") : null
     )
   );
 }
-function SocialLibraryView({ call, active = !0 }) {
-  let [, render] = useReducer4((value) => value + 1, 0), settingsFocus = useMenuFocus(), [browser] = useState23(() => new SocialBrowserState(call, render)), [parse2] = useState23(() => new ParseStore(call, render)), parseSearchRef = useRef24(null), [now, setNow] = useState23(Date.now()), [confirmOpen, setConfirmOpen] = useState23(!1), [search, setSearch] = useState23(""), [searchOpen, setSearchOpen] = useState23(!1), [view, setView] = useState23("material"), parsing = view === "parse", searchRef = useRef24(null), searchAvailable = useRef24(!1), crumbsRef = useRef24(null);
-  useClippedEdges(crumbsRef), useEffect25(() => {
+function SocialLibraryView({ call, active = !0, floatSlot = null }) {
+  let [, render] = useReducer4((value) => value + 1, 0), settingsFocus = useMenuFocus(), [browser] = useState24(() => new SocialBrowserState(call, render)), [parse2] = useState24(() => new ParseStore(call, render)), parseSearchRef = useRef25(null), [now, setNow] = useState24(Date.now()), [confirmOpen, setConfirmOpen] = useState24(!1), [search, setSearch] = useState24(""), [searchOpen, setSearchOpen] = useState24(!1), [view, setView] = useState24("material"), parsing = view === "parse", searchRef = useRef25(null), searchAvailable = useRef25(!1), crumbsRef = useRef25(null);
+  useClippedEdges(crumbsRef), useEffect26(() => {
     if (!active) return;
     let onKey = (event) => {
       isSearchShortcut(event) && (event.preventDefault(), event.stopImmediatePropagation(), searchAvailable.current && (searchAvailable.current === "parse" ? parseSearchRef : searchRef).current?.open());
     };
     return window.addEventListener("keydown", onKey, !0), () => window.removeEventListener("keydown", onKey, !0);
   }, [active]);
-  let rootRef = useRef24(null), listRef = useRef24(null), closeTimerRef = useRef24(null), [showSkeleton, setShowSkeleton] = useState23(!1), source = browser.source, query = browser.query(), status = source.status, connected = status.state === "connected", open = isPlatformOpen(source.platform), selected = source.selected, needle = search.trim().toLowerCase(), items = needle ? query.items.filter((work) => matches2(work, needle)) : query.items, retrySeconds = Math.max(0, Math.ceil(((status.retryAt || 0) - now) / 1e3)), readError = query.error || query.moreError || source.folderError || (["unavailable", "paused"].includes(status.state) ? status.message : "");
-  useEffect25(() => (browser.disposed = !1, () => {
+  let rootRef = useRef25(null), listRef = useRef25(null), closeTimerRef = useRef25(null), dockRef = useRef25(null), [sending, setSending] = useState24([]), [showSkeleton, setShowSkeleton] = useState24(!1), source = browser.source, query = browser.query(), status = source.status, connected = status.state === "connected", open = isPlatformOpen(source.platform), selected = source.selected, needle = search.trim().toLowerCase(), items = needle ? query.items.filter((work) => matches2(work, needle)) : query.items, retrySeconds = Math.max(0, Math.ceil(((status.retryAt || 0) - now) / 1e3)), readError = query.error || query.moreError || source.folderError || (["unavailable", "paused"].includes(status.state) ? status.message : "");
+  useEffect26(() => (browser.disposed = !1, () => {
     clearTimeout(closeTimerRef.current), browser.dispose();
-  }), [browser]), useEffect25(() => (parse2.setActive(active), () => parse2.setActive(!1)), [parse2, active]), useEffect25(() => () => parse2.dispose(), [parse2]), useEffect25(() => {
+  }), [browser]), useEffect26(() => (parse2.setActive(active), () => parse2.setActive(!1)), [parse2, active]), useEffect26(() => () => parse2.dispose(), [parse2]), useEffect26(() => {
     if (!active) {
       browser.suspend();
       return;
     }
     browser.initialize();
-  }, [browser, browser.platform, active]), useEffect25(() => {
+  }, [browser, browser.platform, active]), useEffect26(() => {
     if (!source.qrOpen || !active || status.state !== "authorizing") return;
     let controller = new AbortController(), timer, poll = async () => {
       try {
@@ -7060,24 +7275,24 @@ function SocialLibraryView({ call, active = !0 }) {
     return timer = setTimeout(poll, 1e3), () => {
       controller.abort(), clearTimeout(timer);
     };
-  }, [browser, source, source.qrOpen, status.state, active]), useEffect25(() => {
+  }, [browser, source, source.qrOpen, status.state, active]), useEffect26(() => {
     if (!status.retryAt) return;
     let timer = setInterval(() => setNow(Date.now()), 1e3);
     return () => clearInterval(timer);
-  }, [status.retryAt]), useEffect25(() => {
+  }, [status.retryAt]), useEffect26(() => {
     if (setShowSkeleton(!1), !query.loading || query.loaded) return;
     let timer = setTimeout(() => setShowSkeleton(!0), 150);
     return () => clearTimeout(timer);
   }, [query, query.loading, query.loaded]), useLayoutEffect6(() => {
     listRef.current && (listRef.current.scrollTop = query.scrollTop);
-  }, [query, parsing]), useEffect25(() => {
+  }, [query, parsing]), useEffect26(() => {
     active && connected && needle && query.loaded && query.cursor && !query.loading && !query.moreError && !query.error && browser.loadWorks();
   }, [active, connected, needle, query, query.loaded, query.cursor, query.loading, query.moreError, query.error, query.items.length]);
   let maybeLoad = () => {
     let node = listRef.current;
     active && connected && !needle && query.loaded && !query.loading && !query.moreError && !query.error && query.cursor && node && node.scrollHeight - node.scrollTop - node.clientHeight <= 600 && browser.loadWorks();
   };
-  useEffect25(maybeLoad, [active, connected, query.items.length, query.cursor, query.loading, query.moreError, query.error]);
+  useEffect26(maybeLoad, [active, connected, query.items.length, query.cursor, query.loading, query.moreError, query.error]);
   function pickSource(value) {
     value === "likes" ? browser.select("likes") : browser.select("favorites");
   }
@@ -7101,37 +7316,37 @@ function SocialLibraryView({ call, active = !0 }) {
   function closeDetail() {
     !selected || selected.closing || (selected.closing = !0, browser.notify(), closeTimerRef.current = setTimeout(() => {
       source.selected === selected && (source.selected = null, browser.notify());
-    }, reducedMotion2() ? 0 : 200));
+    }, reducedMotion3() ? 0 : 200));
   }
-  let settings = h3(
+  let settings = h5(
     dist_exports5.Root,
     { modal: !1 },
-    h3(dist_exports5.Trigger, { ...settingsFocus.trigger, asChild: !0 }, h3(IconButton3, { label: "\u8FDE\u63A5\u8BBE\u7F6E" }, icon3(Settings01Icon, 18))),
-    h3(dist_exports5.Portal, null, h3(
+    h5(dist_exports5.Trigger, { ...settingsFocus.trigger, asChild: !0 }, h5(IconButton3, { label: "\u8FDE\u63A5\u8BBE\u7F6E" }, icon4(Settings01Icon, 18))),
+    h5(dist_exports5.Portal, null, h5(
       dist_exports5.Content,
       { ...settingsFocus.content, className: "org-social-menu", sideOffset: 6, align: "end", collisionPadding: 12 },
-      open ? h3(dist_exports5.Item, { className: "org-social-menu-item", disabled: !!source.busy, onSelect: () => {
+      open ? h5(dist_exports5.Item, { className: "org-social-menu-item", disabled: !!source.busy, onSelect: () => {
         browser.control("open-window");
       } }, "\u6253\u5F00\u767B\u5F55\u7A97\u53E3") : null,
-      open ? h3(dist_exports5.Item, { className: "org-social-menu-item", disabled: !!source.busy || status.state === "paused", onSelect: () => {
+      open ? h5(dist_exports5.Item, { className: "org-social-menu-item", disabled: !!source.busy || status.state === "paused", onSelect: () => {
         browser.control("connect");
       } }, "\u626B\u7801\u767B\u5F55") : null,
-      open && status.state === "paused" ? h3(dist_exports5.Item, { className: "org-social-menu-item", disabled: retrySeconds > 0 || !!source.busy, onSelect: () => {
+      open && status.state === "paused" ? h5(dist_exports5.Item, { className: "org-social-menu-item", disabled: retrySeconds > 0 || !!source.busy, onSelect: () => {
         browser.control("verify");
       } }, "\u7EE7\u7EED\u8BFB\u53D6") : null,
-      open ? h3(dist_exports5.Separator, { className: "org-social-menu-separator" }) : null,
-      h3(dist_exports5.Item, { className: "org-social-menu-item org-social-menu-danger", disabled: !status.hasSavedSession || !!source.busy, onSelect: () => setConfirmOpen(!0) }, "\u6E05\u9664\u767B\u5F55\u8D44\u6599")
+      open ? h5(dist_exports5.Separator, { className: "org-social-menu-separator" }) : null,
+      h5(dist_exports5.Item, { className: "org-social-menu-item org-social-menu-danger", disabled: !status.hasSavedSession || !!source.busy, onSelect: () => setConfirmOpen(!0) }, "\u6E05\u9664\u767B\u5F55\u8D44\u6599")
     ))
-  ), confirmDialog = h3(dist_exports.Root, { open: confirmOpen, onOpenChange: setConfirmOpen }, h3(dist_exports.Portal, null, h3(dist_exports.Overlay, { className: "org-social-overlay" }), h3(
+  ), confirmDialog = h5(dist_exports.Root, { open: confirmOpen, onOpenChange: setConfirmOpen }, h5(dist_exports.Portal, null, h5(dist_exports.Overlay, { className: "org-social-overlay" }), h5(
     dist_exports.Content,
     { className: "org-social-dialog org-social-auth", "aria-describedby": void 0, onPointerDownOutside: (event) => event.preventDefault() },
-    h3(dist_exports.Title, null, "\u6E05\u9664" + LABELS[source.platform] + "\u767B\u5F55\u8D44\u6599"),
-    h3(Feedback, { message: source.notice }),
-    h3(
+    h5(dist_exports.Title, null, "\u6E05\u9664" + LABELS[source.platform] + "\u767B\u5F55\u8D44\u6599"),
+    h5(Feedback, { message: source.notice }),
+    h5(
       "div",
       { className: "org-social-auth-actions" },
-      h3(dist_exports.Close, { asChild: !0 }, h3("button", { type: "button", className: "org-social-button" }, "\u53D6\u6D88")),
-      h3("button", { type: "button", className: "org-social-button org-social-danger", "aria-disabled": !!source.busy || void 0, onClick: async () => {
+      h5(dist_exports.Close, { asChild: !0 }, h5("button", { type: "button", className: "org-social-button" }, "\u53D6\u6D88")),
+      h5("button", { type: "button", className: "org-social-button org-social-danger", "aria-disabled": !!source.busy || void 0, onClick: async () => {
         source.busy || (await browser.control("disconnect"), browser.source.status.state === "disconnected" && setConfirmOpen(!1));
       } }, "\u9000\u51FA\u5E76\u6E05\u9664\u767B\u5F55")
     )
@@ -7140,129 +7355,133 @@ function SocialLibraryView({ call, active = !0 }) {
   function pickView(next) {
     setView(next), setSearchOpen(!1), setSearch("");
   }
-  let cardParse = Object.hasOwn(PARSE_PLATFORMS, source.platform) ? {
+  let openRecord = (id) => {
+    pickView("parse"), reveal(parse2, id);
+  }, cardParse = Object.hasOwn(PARSE_PLATFORMS, source.platform) ? {
     recordOf: (work) => parse2.forWork(source.platform, work.id, work.sourceUrl),
-    download: (work) => {
+    sending: (work) => sending.some((item) => item.key === work.id),
+    download: (work, from) => {
       let record = parse2.forWork(source.platform, work.id, work.sourceUrl);
-      if (pickView("parse"), record) return reveal(parse2, record.id);
-      parse2.submit(work.sourceUrl).then(({ created, existing }) => {
-        let first = created[0]?.id || existing[0]?.id;
-        first && reveal(parse2, first);
-      }).catch((error) => toast(parse2, error.message));
+      if (record) return openRecord(record.id);
+      sending.some((item) => item.key === work.id) || (setSending((list) => [{ key: work.id, title: nameOf(work), cover: work.cover, platform: source.platform }, ...list]), requestAnimationFrame(() => dockRef.current?.receive(from)), parse2.submit(work.sourceUrl).catch((error) => toast(parse2, error.message)).finally(() => setSending((list) => list.filter((item) => item.key !== work.id))));
     }
   } : null, downloadDetail = cardParse && selected ? () => {
-    clearTimeout(closeTimerRef.current), source.selected = null, browser.notify(), cardParse.download(selected.work);
-  } : null, refreshHint = readError ? "\u5237\u65B0\uFF0C\u4E0A\u6B21\u8BFB\u53D6\u5931\u8D25\uFF1A" + readError : "\u5237\u65B0", bar = h3(
+    let work = selected.work;
+    closeDetail();
+    let card = [...rootRef.current?.querySelectorAll("[data-work-id]") || []].find((node) => node.dataset.workId === String(work.id));
+    cardParse.download(work, card?.querySelector(".org-social-cover")?.getBoundingClientRect());
+  } : null, refreshHint = readError ? "\u5237\u65B0\uFF0C\u4E0A\u6B21\u8BFB\u53D6\u5931\u8D25\uFF1A" + readError : "\u5237\u65B0", bar = h5(
     "header",
     { className: "org-social-top", "data-window-drag": !0, "data-vora-band": !0 },
-    h3(
+    h5(
       "nav",
       { className: "org-social-crumbs", ref: crumbsRef, "aria-label": "\u4F4D\u7F6E" },
-      h3("h1", { "data-vora-band-title": !0 }, "\u5185\u5BB9\u8FD0\u8425"),
-      h3(Segment, { band: !0, label: "\u89C6\u56FE", value: view, onChange: pickView, options: [{ value: "material", label: "\u7D20\u6750" }, { value: "parse", label: "\u89E3\u6790" }, { value: "bench", label: "\u5BF9\u6807", pending: !0 }] }),
-      parsing ? null : h3("span", { className: "org-social-slash", "aria-hidden": !0 }, "/"),
-      parsing ? null : h3(PlatformMenu, { browser }),
-      showBrowse && (connected || query.loaded) ? h3(Segment, {
+      h5("h1", { "data-vora-band-title": !0 }, "\u5185\u5BB9\u8FD0\u8425"),
+      h5(Segment, { band: !0, label: "\u89C6\u56FE", value: view, onChange: pickView, options: [{ value: "material", label: "\u7D20\u6750" }, { value: "parse", label: "\u89E3\u6790" }, { value: "bench", label: "\u5BF9\u6807", pending: !0 }] }),
+      parsing ? null : h5("span", { className: "org-social-slash", "aria-hidden": !0 }, "/"),
+      parsing ? null : h5(PlatformMenu, { browser }),
+      showBrowse && (connected || query.loaded) ? h5(Segment, {
         label: "\u6765\u6E90",
         value: query.scope === "likes" ? "likes" : "favorites",
         onChange: pickSource,
         disabled: !connected,
-        options: [{ value: "favorites", label: h3(React42.Fragment, null, solid(StarIcon), "\u6536\u85CF") }, { value: "likes", label: h3(React42.Fragment, null, solid(FavouriteIcon), "\u559C\u6B22") }]
+        options: [{ value: "favorites", label: h5(React44.Fragment, null, solid(StarIcon), "\u6536\u85CF") }, { value: "likes", label: h5(React44.Fragment, null, solid(FavouriteIcon), "\u559C\u6B22") }]
       }) : null
     ),
-    h3("span", { className: "org-social-grow" }),
-    parsing ? h3(ParseTools, { store: parse2, SearchBox, searchRef: parseSearchRef }) : null,
-    showBrowse && query.loaded ? h3(SearchBox, { ref: searchRef, value: search, open: searchOpen, onChange: setSearch, onOpenChange: (next) => {
+    h5("span", { className: "org-social-grow" }),
+    parsing ? h5(ParseTools, { store: parse2, SearchBox, searchRef: parseSearchRef }) : null,
+    showBrowse && query.loaded ? h5(SearchBox, { ref: searchRef, value: search, open: searchOpen, onChange: setSearch, onOpenChange: (next) => {
       setSearchOpen(next), next || setSearch("");
     } }) : null,
-    showBrowse ? h3(
+    showBrowse ? h5(
       IconButton3,
       { label: readError ? "\u5237\u65B0\uFF0C\u4E0A\u6B21\u8BFB\u53D6\u5931\u8D25" : "\u5237\u65B0", hint: refreshHint, className: "org-social-refresh", "aria-busy": query.loading || void 0, onClick: () => {
         query.loading || browser.refresh();
       } },
-      icon3(RefreshIcon, 18),
-      readError ? h3("span", { className: "org-social-dot", "aria-hidden": !0 }) : null
+      icon4(RefreshIcon, 18),
+      readError ? h5("span", { className: "org-social-dot", "aria-hidden": !0 }) : null
     ) : null,
     parsing ? null : settings
   ), content;
-  return material ? open ? login ? content = h3(WholeState, { title: "\u767B\u5F55" + LABELS[source.platform], text: status.message || "\u626B\u7801\u540E\u8BFB\u53D6\u4F60\u7684\u6536\u85CF\u548C\u559C\u6B22", action: "\u626B\u7801\u767B\u5F55", primary: !0, busy: !!source.busy, onAction: () => {
+  return material ? open ? login ? content = h5(WholeState, { title: "\u767B\u5F55" + LABELS[source.platform], text: status.message || "\u626B\u7801\u540E\u8BFB\u53D6\u4F60\u7684\u6536\u85CF\u548C\u559C\u6B22", action: "\u626B\u7801\u767B\u5F55", primary: !0, busy: !!source.busy, onAction: () => {
     browser.control("connect");
-  } }) : !query.loaded && query.loading ? content = showSkeleton ? h3("div", { className: "org-social-grid", "aria-hidden": !0 }, ...Array.from({ length: 10 }, (_, i) => h3("div", { key: i, className: "org-social-skeleton" }))) : null : !query.items.length && (query.error || status.state === "unavailable" || status.state === "paused" && !query.loaded) ? content = status.state === "paused" ? h3(WholeState, { title: "\u8BFB\u53D6\u5DF2\u6682\u505C", text: status.message, action: retrySeconds ? retrySeconds + " \u79D2\u540E\u53EF\u7EE7\u7EED" : "\u7EE7\u7EED\u8BFB\u53D6", busy: retrySeconds > 0 || !!source.busy, onAction: () => {
+  } }) : !query.loaded && query.loading ? content = showSkeleton ? h5("div", { className: "org-social-grid", "aria-hidden": !0 }, ...Array.from({ length: 10 }, (_, i) => h5("div", { key: i, className: "org-social-skeleton" }))) : null : !query.items.length && (query.error || status.state === "unavailable" || status.state === "paused" && !query.loaded) ? content = status.state === "paused" ? h5(WholeState, { title: "\u8BFB\u53D6\u5DF2\u6682\u505C", text: status.message, action: retrySeconds ? retrySeconds + " \u79D2\u540E\u53EF\u7EE7\u7EED" : "\u7EE7\u7EED\u8BFB\u53D6", busy: retrySeconds > 0 || !!source.busy, onAction: () => {
     browser.control("verify");
-  } }) : h3(WholeState, { title: "\u6CA1\u80FD\u8BFB\u5230" + (query.scope === "likes" ? "\u559C\u6B22" : "\u6536\u85CF"), text: query.error || status.message, action: "\u91CD\u8BD5", busy: query.loading, onAction: () => {
+  } }) : h5(WholeState, { title: "\u6CA1\u80FD\u8BFB\u5230" + (query.scope === "likes" ? "\u559C\u6B22" : "\u6536\u85CF"), text: query.error || status.message, action: "\u91CD\u8BD5", busy: query.loading, onAction: () => {
     browser.refresh();
-  } }) : !query.loaded && !connected ? content = h3(WholeState, { title: "\u6B63\u5728\u6062\u590D\u8FDE\u63A5", text: "" }) : content = h3(
-    React42.Fragment,
+  } }) : !query.loaded && !connected ? content = h5(WholeState, { title: "\u6B63\u5728\u6062\u590D\u8FDE\u63A5", text: "" }) : content = h5(
+    React44.Fragment,
     null,
-    status.state === "paused" ? h3(
+    status.state === "paused" ? h5(
       "div",
       { className: "org-social-banner", role: "alert" },
-      h3("p", null, status.message),
-      h3("button", { type: "button", className: "org-social-quiet", "aria-disabled": retrySeconds > 0 || !!source.busy || void 0, onClick: () => {
+      h5("p", null, status.message),
+      h5("button", { type: "button", className: "org-social-quiet", "aria-disabled": retrySeconds > 0 || !!source.busy || void 0, onClick: () => {
         !retrySeconds && !source.busy && browser.control("verify");
       } }, retrySeconds ? retrySeconds + " \u79D2\u540E\u53EF\u7EE7\u7EED" : "\u7EE7\u7EED\u8BFB\u53D6")
     ) : null,
-    source.notice ? h3("p", { className: "org-social-notice", role: "status" }, source.notice) : null,
-    needle ? h3(
+    source.notice ? h5("p", { className: "org-social-notice", role: "status" }, source.notice) : null,
+    needle ? h5(
       "div",
       { className: "org-social-results", role: "status" },
-      h3("span", null, items.length ? "\u627E\u5230 " + items.length + " \u4E2A\u4F5C\u54C1" : "\u6CA1\u6709\u627E\u5230\u300C" + search.trim() + "\u300D\u76F8\u5173\u7684\u4F5C\u54C1"),
-      query.cursor && !query.moreError ? h3("span", { className: "org-social-results-more" }, "\u6B63\u5728\u8BFB\u53D6\u66F4\u591A\u6536\u85CF\u2026") : null,
-      query.scope === "folder" ? h3("button", { type: "button", className: "org-social-quiet", onClick: () => {
+      h5("span", null, items.length ? "\u627E\u5230 " + items.length + " \u4E2A\u4F5C\u54C1" : "\u6CA1\u6709\u627E\u5230\u300C" + search.trim() + "\u300D\u76F8\u5173\u7684\u4F5C\u54C1"),
+      query.cursor && !query.moreError ? h5("span", { className: "org-social-results-more" }, "\u6B63\u5728\u8BFB\u53D6\u66F4\u591A\u6536\u85CF\u2026") : null,
+      query.scope === "folder" ? h5("button", { type: "button", className: "org-social-quiet", onClick: () => {
         source.favourite = ALL_FAVORITES, browser.select("favorites");
       } }, "\u5728\u5168\u90E8\u6536\u85CF\u4E2D\u641C\u7D22") : null
     ) : null,
-    h3(Feedback, { message: query.error, retry: () => {
+    h5(Feedback, { message: query.error, retry: () => {
       browser.refresh();
     } }),
-    items.length ? h3(WorkGrid, { items, selected, onOpen: openDetail, parse: cardParse }) : !needle && query.loaded ? h3("p", { className: "org-social-list-empty" }, query.scope === "folder" ? "\u8FD9\u4E2A\u6536\u85CF\u5939\u8FD8\u6CA1\u6709\u4F5C\u54C1" : query.scope === "likes" ? "\u8FD8\u6CA1\u6709\u559C\u6B22\u7684\u4F5C\u54C1" : "\u8FD8\u6CA1\u6709\u6536\u85CF\u7684\u4F5C\u54C1") : null,
-    query.loaded && (query.loading || query.moreError) ? h3("div", { className: "org-social-more", role: "status" }, query.moreError ? h3(Feedback, { message: query.moreError, retry: () => {
+    items.length ? h5(WorkGrid, { items, selected, onOpen: openDetail, parse: cardParse }) : !needle && query.loaded ? h5("p", { className: "org-social-list-empty" }, query.scope === "folder" ? "\u8FD9\u4E2A\u6536\u85CF\u5939\u8FD8\u6CA1\u6709\u4F5C\u54C1" : query.scope === "likes" ? "\u8FD8\u6CA1\u6709\u559C\u6B22\u7684\u4F5C\u54C1" : "\u8FD8\u6CA1\u6709\u6536\u85CF\u7684\u4F5C\u54C1") : null,
+    query.loaded && (query.loading || query.moreError) ? h5("div", { className: "org-social-more", role: "status" }, query.moreError ? h5(Feedback, { message: query.moreError, retry: () => {
       browser.retryWorks();
     } }) : "\u6B63\u5728\u8BFB\u53D6\u66F4\u591A\u2026") : null
-  ) : content = h3(WholeState, { title: closedMessage(source.platform), text: status.hasSavedSession ? "\u6B64\u524D\u4FDD\u5B58\u7684\u767B\u5F55\u8D44\u6599\u53EF\u4EE5\u5728\u8FDE\u63A5\u8BBE\u7F6E\u91CC\u6E05\u9664" : "" }) : content = h3(WholeState, { title: "\u5BF9\u6807\u8D26\u53F7\u6682\u672A\u5F00\u653E", text: "" }), h3(dist_exports9.Provider, { delayDuration: 400 }, h3(
+  ) : content = h5(WholeState, { title: closedMessage(source.platform), text: status.hasSavedSession ? "\u6B64\u524D\u4FDD\u5B58\u7684\u767B\u5F55\u8D44\u6599\u53EF\u4EE5\u5728\u8FDE\u63A5\u8BBE\u7F6E\u91CC\u6E05\u9664" : "" }) : content = h5(WholeState, { title: "\u5BF9\u6807\u8D26\u53F7\u6682\u672A\u5F00\u653E", text: "" }), h5(dist_exports9.Provider, TIP_TIMING, h5(
     "section",
     { className: "org-social", ref: rootRef, tabIndex: -1, "aria-label": "\u5185\u5BB9\u8FD0\u8425", "data-searching": (parsing ? parseUiState.searchOpen : searchOpen) || void 0, onKeyDown },
     bar,
-    h3(
+    h5(
       "div",
       { className: "org-social-panel", "data-vora-stage-panel": !0 },
-      parsing ? h3(ParseView, { store: parse2, active }) : h3(
-        React42.Fragment,
+      parsing ? h5(ParseView, { store: parse2, active }) : h5(
+        React44.Fragment,
         null,
-        showBrowse && (connected || query.loaded) && query.scope !== "likes" ? h3(FolderStrip, { browser, disabled: !connected }) : null,
-        h3("main", { className: "org-social-main", ref: listRef, "aria-busy": query.loading || void 0, onScroll: () => {
+        showBrowse && (connected || query.loaded) && query.scope !== "likes" ? h5(FolderStrip, { browser, disabled: !connected }) : null,
+        h5("main", { className: "org-social-main", ref: listRef, "aria-busy": query.loading || void 0, onScroll: () => {
           query.scrollTop = listRef.current.scrollTop, maybeLoad();
         } }, content)
       ),
-      h3(ParseToast, { store: parse2 })
+      h5(ParseToast, { store: parse2 })
     ),
-    selected ? h3(
+    material ? h5(ParseDock, { ref: dockRef, store: parse2, slot: floatSlot, pending: sending, onOpenRecord: openRecord, onOpenAll: () => pickView("parse") }) : null,
+    selected ? h5(
       dist_exports.Root,
       { open: !0, onOpenChange: (next) => {
         next || closeDetail();
       } },
-      h3(WorkReader, { selection: selected, source, call: browser.request.bind(browser), active: active && !selected.closing, blocked: !connected, items, onStep: stepDetail, onClose: closeDetail, onDownload: downloadDetail, fallbackFocus: rootRef })
+      h5(WorkReader, { selection: selected, source, call: browser.request.bind(browser), active: active && !selected.closing, blocked: !connected, items, onStep: stepDetail, onClose: closeDetail, onDownload: downloadDetail, fallbackFocus: rootRef })
     ) : null,
-    h3(dist_exports.Root, { open: source.qrOpen, onOpenChange: (next) => {
+    h5(dist_exports.Root, { open: source.qrOpen, onOpenChange: (next) => {
       next || browser.closeAuth();
-    } }, h3(
+    } }, h5(
       dist_exports.Portal,
       null,
-      h3(dist_exports.Overlay, { className: "org-social-overlay" }),
-      h3(
+      h5(dist_exports.Overlay, { className: "org-social-overlay" }),
+      h5(
         dist_exports.Content,
         { className: "org-social-dialog org-social-auth", "aria-describedby": void 0, onPointerDownOutside: (event) => event.preventDefault() },
-        h3(dist_exports.Title, null, LABELS[source.platform] + "\u626B\u7801\u767B\u5F55"),
-        h3("div", { className: "org-social-qr" }, status.auth?.imageUrl ? h3("img", { src: status.auth.imageUrl, alt: LABELS[source.platform] + "\u5B98\u7F51\u767B\u5F55\u4E8C\u7EF4\u7801", onError: () => {
+        h5(dist_exports.Title, null, LABELS[source.platform] + "\u626B\u7801\u767B\u5F55"),
+        h5("div", { className: "org-social-qr" }, status.auth?.imageUrl ? h5("img", { src: status.auth.imageUrl, alt: LABELS[source.platform] + "\u5B98\u7F51\u767B\u5F55\u4E8C\u7EF4\u7801", onError: () => {
           source.authError = "\u4E8C\u7EF4\u7801\u56FE\u7247\u52A0\u8F7D\u5931\u8D25\uFF0C\u8BF7\u91CD\u65B0\u751F\u6210", browser.notify();
-        } }) : h3("span", null, source.busy === "connect" || status.state === "authorizing" ? "\u6B63\u5728\u8BFB\u53D6\u5B98\u7F51\u4E8C\u7EF4\u7801\u2026" : "\u4E8C\u7EF4\u7801\u6682\u4E0D\u53EF\u7528")),
-        h3("p", { role: "status" }, status.auth?.imageUrl ? "\u7B49\u5F85\u626B\u7801\u2026" : status.message || "\u8BF7\u5728\u624B\u673A\u7AEF\u786E\u8BA4"),
-        h3(Feedback, { message: source.authError || (status.state !== "authorizing" && !connected ? status.message : ""), retry: source.busy ? null : () => {
+        } }) : h5("span", null, source.busy === "connect" || status.state === "authorizing" ? "\u6B63\u5728\u8BFB\u53D6\u5B98\u7F51\u4E8C\u7EF4\u7801\u2026" : "\u4E8C\u7EF4\u7801\u6682\u4E0D\u53EF\u7528")),
+        h5("p", { role: "status" }, status.auth?.imageUrl ? "\u7B49\u5F85\u626B\u7801\u2026" : status.message || "\u8BF7\u5728\u624B\u673A\u7AEF\u786E\u8BA4"),
+        h5(Feedback, { message: source.authError || (status.state !== "authorizing" && !connected ? status.message : ""), retry: source.busy ? null : () => {
           browser.control("connect");
         }, label: "\u91CD\u65B0\u751F\u6210\u4E8C\u7EF4\u7801" }),
-        h3("div", { className: "org-social-auth-actions" }, h3("button", { type: "button", className: "org-social-button", onClick: () => {
+        h5("div", { className: "org-social-auth-actions" }, h5("button", { type: "button", className: "org-social-button", onClick: () => {
           browser.closeAuth();
-        }, "aria-label": "\u53D6\u6D88\u626B\u7801\u767B\u5F55" }, "\u53D6\u6D88"), h3("button", { type: "button", className: "org-social-button", "aria-disabled": !!source.busy || void 0, onClick: () => {
+        }, "aria-label": "\u53D6\u6D88\u626B\u7801\u767B\u5F55" }, "\u53D6\u6D88"), h5("button", { type: "button", className: "org-social-button", "aria-disabled": !!source.busy || void 0, onClick: () => {
           source.busy || browser.control("open-window");
         } }, "\u6253\u5F00\u767B\u5F55\u7A97\u53E3"))
       )
@@ -7270,16 +7489,16 @@ function SocialLibraryView({ call, active = !0 }) {
     confirmDialog
   ));
 }
-var ImageGallery = React42.forwardRef(function({ images, index: index2, onChange, title, onExpand, onRatio, fullscreen = !1 }, ref) {
-  let [failed, setFailed] = useState23(!1), [retry, setRetry] = useState23(0), [offset4, setOffset] = useState23(0), [moving, setMoving] = useState23(0), [animate, setAnimate] = useState23(!1), drag = useRef24(null), dragged = useRef24(!1), timer = useRef24(null), preloaded = useRef24(/* @__PURE__ */ new Map()), container = useRef24(null), many = images.length > 1;
+var ImageGallery = React44.forwardRef(function({ images, index: index2, onChange, title, onExpand, onRatio, fullscreen = !1 }, ref) {
+  let [failed, setFailed] = useState24(!1), [retry, setRetry] = useState24(0), [offset4, setOffset] = useState24(0), [moving, setMoving] = useState24(0), [animate, setAnimate] = useState24(!1), drag = useRef25(null), dragged = useRef25(!1), timer = useRef25(null), preloaded = useRef25(/* @__PURE__ */ new Map()), container = useRef25(null), many = images.length > 1;
   useLayoutEffect6(() => {
     let image = container.current?.querySelector("img[data-current]");
     image?.complete && image.naturalWidth && image.naturalHeight && onRatio?.(image.naturalWidth / image.naturalHeight);
-  }, [index2]), useEffect25(() => {
+  }, [index2]), useEffect26(() => {
     setFailed(!1), setRetry(0);
-  }, [images[index2]]), useEffect25(() => () => {
+  }, [images[index2]]), useEffect26(() => () => {
     clearTimeout(timer.current), preloaded.current.clear();
-  }, []), useEffect25(() => {
+  }, []), useEffect26(() => {
     for (let url of [images[index2 - 2], images[index2 + 2]]) {
       if (!url || preloaded.current.has(url) || typeof Image != "function") continue;
       let loader = new Image();
@@ -7289,7 +7508,7 @@ var ImageGallery = React42.forwardRef(function({ images, index: index2, onChange
   }, [images, index2]);
   function go(target) {
     if (!(target < 0 || target >= images.length || target === index2 || moving)) {
-      if (clearTimeout(timer.current), Math.abs(target - index2) > 1 || reducedMotion2()) {
+      if (clearTimeout(timer.current), Math.abs(target - index2) > 1 || reducedMotion3()) {
         setAnimate(!1), setOffset(0), onChange(target);
         return;
       }
@@ -7298,7 +7517,7 @@ var ImageGallery = React42.forwardRef(function({ images, index: index2, onChange
       }, 250);
     }
   }
-  React42.useImperativeHandle(ref, () => ({ step: (delta) => go(index2 + delta) }));
+  React44.useImperativeHandle(ref, () => ({ step: (delta) => go(index2 + delta) }));
   let end = (event) => {
     let start = drag.current;
     if (!start || start.id !== event.pointerId) return;
@@ -7311,10 +7530,10 @@ var ImageGallery = React42.forwardRef(function({ images, index: index2, onChange
     start.moved && Math.abs(dx) > distance && target >= 0 && target < images.length ? go(target) : (setAnimate(!0), setOffset(0));
   }, slides = [-1, 0, 1].map((step) => index2 + step).filter((position) => position >= 0 && position < images.length).map((position) => {
     let current = position === index2;
-    return h3(
+    return h5(
       "div",
       { key: position, className: "org-social-gallery-slide", style: { transform: "translateX(" + (position - index2) * 100 + "%)" }, "aria-hidden": current ? void 0 : !0 },
-      current && failed ? null : h3("img", {
+      current && failed ? null : h5("img", {
         key: current && retry ? "retry-" + retry : "image",
         src: images[position],
         alt: current ? title + "\uFF0C\u7B2C" + (index2 + 1) + "\u5F20" : "",
@@ -7327,8 +7546,8 @@ var ImageGallery = React42.forwardRef(function({ images, index: index2, onChange
         onError: current ? () => setFailed(!0) : void 0
       })
     );
-  }), track = h3("div", { className: "org-social-gallery-track", "data-animate": animate || void 0, style: { transform: "translateX(calc(" + -moving * 100 + "% + " + offset4 + "px))" } }, slides);
-  return h3(
+  }), track = h5("div", { className: "org-social-gallery-track", "data-animate": animate || void 0, style: { transform: "translateX(calc(" + -moving * 100 + "% + " + offset4 + "px))" } }, slides);
+  return h5(
     "div",
     {
       ref: container,
@@ -7355,59 +7574,59 @@ var ImageGallery = React42.forwardRef(function({ images, index: index2, onChange
         dragged.current && (event.preventDefault(), event.stopPropagation());
       }
     },
-    fullscreen ? h3("div", { className: "org-social-gallery-viewport" }, track) : h3("button", { type: "button", className: "org-social-image-open", onClick: onExpand, "aria-label": "\u5168\u5C4F\u67E5\u770B\u56FE\u7247" }, track),
+    fullscreen ? h5("div", { className: "org-social-gallery-viewport" }, track) : h5("button", { type: "button", className: "org-social-image-open", onClick: onExpand, "aria-label": "\u5168\u5C4F\u67E5\u770B\u56FE\u7247" }, track),
     // The retry sits over the stage beside the full-screen button, never inside it: a button cannot hold another.
-    failed ? h3("div", { className: "org-social-media-error" }, h3("p", { role: "alert" }, "\u56FE\u7247\u52A0\u8F7D\u5931\u8D25"), h3("button", { type: "button", className: "org-social-button", onClick: () => {
+    failed ? h5("div", { className: "org-social-media-error" }, h5("p", { role: "alert" }, "\u56FE\u7247\u52A0\u8F7D\u5931\u8D25"), h5("button", { type: "button", className: "org-social-button", onClick: () => {
       setFailed(!1), setRetry((value) => value + 1);
     } }, "\u91CD\u8BD5\u8BFB\u53D6\u5A92\u4F53")) : null,
-    many ? h3(
+    many ? h5(
       "div",
       { className: "org-social-gallery-controls" },
-      h3("button", { type: "button", className: "org-social-gallery-arrow", "data-side": "previous", onClick: () => go(index2 - 1), disabled: index2 === 0, "aria-label": "\u4E0A\u4E00\u5F20\u56FE\u7247" }, icon3(ArrowLeft01Icon)),
-      h3("button", { type: "button", className: "org-social-gallery-arrow", "data-side": "next", onClick: () => go(index2 + 1), disabled: index2 === images.length - 1, "aria-label": "\u4E0B\u4E00\u5F20\u56FE\u7247" }, icon3(ArrowRight01Icon))
+      h5("button", { type: "button", className: "org-social-gallery-arrow", "data-side": "previous", onClick: () => go(index2 - 1), disabled: index2 === 0, "aria-label": "\u4E0A\u4E00\u5F20\u56FE\u7247" }, icon4(ArrowLeft01Icon)),
+      h5("button", { type: "button", className: "org-social-gallery-arrow", "data-side": "next", onClick: () => go(index2 + 1), disabled: index2 === images.length - 1, "aria-label": "\u4E0B\u4E00\u5F20\u56FE\u7247" }, icon4(ArrowRight01Icon))
     ) : null,
     // Progress stays visible; only the arrows wait for hover or focus.
-    many ? h3(
+    many ? h5(
       "div",
       { className: "org-social-gallery-dots", role: "group", "aria-label": "\u7B2C " + (index2 + 1) + " \u5F20\uFF0C\u5171 " + images.length + " \u5F20" },
-      images.map((_, dot) => h3("button", { key: dot, type: "button", className: "org-social-gallery-dot", "aria-label": "\u7B2C " + (dot + 1) + " \u5F20", "aria-current": dot === index2 || void 0, onClick: () => go(dot) }))
+      images.map((_, dot) => h5("button", { key: dot, type: "button", className: "org-social-gallery-dot", "aria-label": "\u7B2C " + (dot + 1) + " \u5F20", "aria-current": dot === index2 || void 0, onClick: () => go(dot) }))
     ) : null
   );
 });
 function useCardMorph(node, selection) {
   useLayoutEffect6(() => {
     let panel = node.current, cover = selection.trigger?.querySelector?.(".org-social-cover");
-    if (!panel || selection.entered || reducedMotion2() || (selection.entered = !0, !cover?.isConnected)) return;
+    if (!panel || selection.entered || reducedMotion3() || (selection.entered = !0, !cover?.isConnected)) return;
     let from = cover.getBoundingClientRect(), to = panel.getBoundingClientRect();
     !from.width || !to.width || (panel.style.transition = "none", panel.style.translate = "".concat(from.left + from.width / 2 - (to.left + to.width / 2), "px ").concat(from.top + from.height / 2 - (to.top + to.height / 2), "px"), panel.style.scale = String(Math.max(from.width / to.width, 0.1)), panel.style.opacity = "0.4", panel.getBoundingClientRect(), requestAnimationFrame(() => {
       panel.style.transition = "", panel.style.translate = "", panel.style.scale = "", panel.style.opacity = "";
     }));
   }, [selection]), useLayoutEffect6(() => {
     let panel = node.current, cover = selection.trigger?.querySelector?.(".org-social-cover");
-    if (!panel || !selection.closing || reducedMotion2() || (panel.setAttribute("data-leaving", ""), !cover?.isConnected)) return;
+    if (!panel || !selection.closing || reducedMotion3() || (panel.setAttribute("data-leaving", ""), !cover?.isConnected)) return;
     let from = panel.getBoundingClientRect(), to = cover.getBoundingClientRect();
     !from.width || !to.width || (panel.style.translate = "".concat(to.left + to.width / 2 - (from.left + from.width / 2), "px ").concat(to.top + to.height / 2 - (from.top + from.height / 2), "px"), panel.style.scale = String(Math.max(to.width / from.width, 0.1)));
   }, [selection, selection.closing]);
 }
 function WorkReader({ selection, source, call, onClose, onStep, onDownload, items, active, blocked, fallbackFocus }) {
-  let [, render] = useReducer4((value) => value + 1, 0), [loading, setLoading] = useState23(!1), [mediaError, setMediaError] = useState23(!1), [detailRetry, setDetailRetry] = useState23(0), [mediaRetry, setMediaRetry] = useState23(0), panelRef = useRef24(null), closeRef = useRef24(null), scrollRef = useRef24(null), videoRef = useRef24(null), imageTriggerRef = useRef24(null), imageKeyboard = useRef24(!1), galleryRef = useRef24(null), fullGalleryRef = useRef24(null), [expanded, setExpanded] = useState23(!1), [textOpen, setTextOpen] = useState23(!0), [textShown, setTextShown] = useState23(!0), textId = React42.useId(), textTimer = useRef24(null), textBody = useRef24(null), textOpening = useRef24(!1);
+  let [, render] = useReducer4((value) => value + 1, 0), [loading, setLoading] = useState24(!1), [mediaError, setMediaError] = useState24(!1), [detailRetry, setDetailRetry] = useState24(0), [mediaRetry, setMediaRetry] = useState24(0), panelRef = useRef25(null), closeRef = useRef25(null), scrollRef = useRef25(null), videoRef = useRef25(null), imageTriggerRef = useRef25(null), imageKeyboard = useRef25(!1), galleryRef = useRef25(null), fullGalleryRef = useRef25(null), [expanded, setExpanded] = useState24(!1), [textOpen, setTextOpen] = useState24(!0), [textShown, setTextShown] = useState24(!0), textId = React44.useId(), textTimer = useRef25(null), textBody = useRef25(null), textOpening = useRef25(!1);
   function toggleText() {
-    clearTimeout(textTimer.current), textOpen ? (setTextOpen(!1), textTimer.current = setTimeout(() => setTextShown(!1), reducedMotion2() ? 0 : 200)) : (textOpening.current = !0, setTextShown(!0));
+    clearTimeout(textTimer.current), textOpen ? (setTextOpen(!1), textTimer.current = setTimeout(() => setTextShown(!1), reducedMotion3() ? 0 : 200)) : (textOpening.current = !0, setTextShown(!0));
   }
   useLayoutEffect6(() => {
     !textOpening.current || !textShown || (textOpening.current = !1, textBody.current && getComputedStyle(textBody.current).opacity, setTextOpen(!0));
-  }, [textShown]), useEffect25(() => () => clearTimeout(textTimer.current), []);
-  let [ratio, setRatio] = useState23(selection.work.coverWidth > 0 && selection.work.coverHeight > 0 ? selection.work.coverWidth / selection.work.coverHeight : 4 / 5), measured = useRef24(!1);
+  }, [textShown]), useEffect26(() => () => clearTimeout(textTimer.current), []);
+  let [ratio, setRatio] = useState24(selection.work.coverWidth > 0 && selection.work.coverHeight > 0 ? selection.work.coverWidth / selection.work.coverHeight : 4 / 5), measured = useRef25(!1);
   function measure(value) {
     measured.current || (measured.current = !0, setRatio(value));
   }
-  let detail = selection.detail, work = detail || selection.work, images = work.type === "video" ? [] : work.images?.length ? work.images : work.cover ? [work.cover] : [], index2 = Math.min(selection.index, Math.max(0, images.length - 1)), position = items.findIndex((row) => row.id === selection.work.id), body = work.description || titleOf2(work), heading = work.title && work.title !== body ? work.title : "", facts = [
+  let detail = selection.detail, work = detail || selection.work, images = work.type === "video" ? [] : work.images?.length ? work.images : work.cover ? [work.cover] : [], index2 = Math.min(selection.index, Math.max(0, images.length - 1)), position = items.findIndex((row) => row.id === selection.work.id), body = work.description || titleOf(work), heading = work.title && work.title !== body ? work.title : "", facts = [
     ["\u53D1\u5E03", work.publishedAt ? dateOf(work.publishedAt) : null],
     ["\u70B9\u8D5E", work.likeCount !== void 0 ? compact2(work.likeCount) : null],
     ["\u6536\u85CF", work.collectCount !== void 0 ? compact2(work.collectCount) : null],
     ["\u8BC4\u8BBA", work.commentCount !== void 0 ? compact2(work.commentCount) : null]
   ].filter(([, value]) => value !== null);
-  useCardMorph(panelRef, selection), useEffect25(() => {
+  useCardMorph(panelRef, selection), useEffect26(() => {
     let controller = new AbortController();
     return !active || blocked || selection.detail && !selection.error ? () => controller.abort() : (setLoading(!0), selection.error = "", call("detail", source, { id: selection.work.id }, controller.signal).then((result) => {
       !controller.signal.aborted && source.selected === selection && (selection.detail = result, render());
@@ -7420,11 +7639,11 @@ function WorkReader({ selection, source, call, onClose, onStep, onDownload, item
     scrollRef.current && (selection.scrollTop = scrollRef.current.scrollTop);
     let video = videoRef.current;
     video && (video.pause(), video.removeAttribute("src"), video.load());
-  }), [selection]), useEffect25(() => {
+  }), [selection]), useEffect26(() => {
     (!active || blocked) && videoRef.current?.pause();
-  }, [active, blocked]), useEffect25(() => {
+  }, [active, blocked]), useEffect26(() => {
     active || setExpanded(!1);
-  }, [active]), useEffect25(() => setMediaError(!1), [selection, index2, mediaRetry]);
+  }, [active]), useEffect26(() => setMediaError(!1), [selection, index2, mediaRetry]);
   function change(next) {
     next >= 0 && next < images.length && (selection.index = next, render());
   }
@@ -7434,20 +7653,20 @@ function WorkReader({ selection, source, call, onClose, onStep, onDownload, item
     url.protocol === "https:" && !url.username && !url.password && ["www.douyin.com", "www.xiaohongshu.com"].includes(url.hostname) && (link = url.href);
   } catch {
   }
-  let stage = work.type !== "video" && images.length ? h3(ImageGallery, { ref: galleryRef, images, index: index2, onChange: change, title: titleOf2(work), onRatio: measure, onExpand: (event) => {
+  let stage = work.type !== "video" && images.length ? h5(ImageGallery, { ref: galleryRef, images, index: index2, onChange: change, title: titleOf(work), onRatio: measure, onExpand: (event) => {
     imageTriggerRef.current = event.currentTarget, imageKeyboard.current = event.detail === 0, setExpanded(!0);
-  } }) : h3(
+  } }) : h5(
     "div",
     { className: "org-social-media", "aria-label": "\u4F5C\u54C1\u5A92\u4F53" },
-    mediaError ? h3("div", { className: "org-social-media-error" }, h3("p", { role: "alert" }, "\u89C6\u9891\u52A0\u8F7D\u5931\u8D25"), h3("button", { type: "button", className: "org-social-button", onClick: () => {
+    mediaError ? h5("div", { className: "org-social-media-error" }, h5("p", { role: "alert" }, "\u89C6\u9891\u52A0\u8F7D\u5931\u8D25"), h5("button", { type: "button", className: "org-social-button", onClick: () => {
       setMediaError(!1), setMediaRetry((value) => value + 1);
-    } }, "\u91CD\u8BD5\u8BFB\u53D6\u5A92\u4F53")) : work.type === "video" && work.video ? h3(VideoStage, { key: work.video + mediaRetry, ref: videoRef, src: work.video, poster: work.cover || void 0, title: titleOf2(work), autoPlay: !1, onRatio: measure, onError: () => setMediaError(!0) }) : work.cover ? h3("img", { className: "org-social-preview-poster", src: work.cover, alt: titleOf2(work) }) : h3("p", { role: "status" }, loading ? "\u6B63\u5728\u52A0\u8F7D\u9884\u89C8\u2026" : detail ? "\u5E73\u53F0\u672A\u63D0\u4F9B\u53EF\u9884\u89C8\u5A92\u4F53" : "\u5A92\u4F53\u7B49\u5F85\u52A0\u8F7D")
+    } }, "\u91CD\u8BD5\u8BFB\u53D6\u5A92\u4F53")) : work.type === "video" && work.video ? h5(VideoStage, { key: work.video + mediaRetry, ref: videoRef, src: work.video, poster: work.cover || void 0, title: titleOf(work), autoPlay: !1, onRatio: measure, onError: () => setMediaError(!0) }) : work.cover ? h5("img", { className: "org-social-preview-poster", src: work.cover, alt: titleOf(work) }) : h5("p", { role: "status" }, loading ? "\u6B63\u5728\u52A0\u8F7D\u9884\u89C8\u2026" : detail ? "\u5E73\u53F0\u672A\u63D0\u4F9B\u53EF\u9884\u89C8\u5A92\u4F53" : "\u5A92\u4F53\u7B49\u5F85\u52A0\u8F7D")
   );
-  return h3(
+  return h5(
     dist_exports.Portal,
     null,
-    h3(dist_exports.Overlay, { className: "org-social-overlay org-social-reader-overlay", "data-leaving": selection.closing || void 0 }),
-    h3(
+    h5(dist_exports.Overlay, { className: "org-social-overlay org-social-reader-overlay", "data-leaving": selection.closing || void 0 }),
+    h5(
       dist_exports.Content,
       {
         ref: panelRef,
@@ -7475,79 +7694,79 @@ function WorkReader({ selection, source, call, onClose, onStep, onDownload, item
           event.preventDefault(), (selection.trigger?.isConnected ? selection.trigger : fallbackFocus.current)?.focus({ preventScroll: !0, focusVisible: selection.keyboard });
         }
       },
-      h3(dist_exports.Title, { className: "org-social-sr-only" }, nameOf(work)),
-      h3(
+      h5(dist_exports.Title, { className: "org-social-sr-only" }, nameOf(work)),
+      h5(
         "div",
         { className: "org-social-detail" },
-        h3(
+        h5(
           "div",
           { className: "org-social-detail-stage" },
           stage,
-          items.length > 1 ? h3(
+          items.length > 1 ? h5(
             "div",
             { className: "org-social-steps" },
-            h3(IconButton3, { label: "\u4E0A\u4E00\u4E2A\u4F5C\u54C1", side: "left", className: "org-social-step", "aria-keyshortcuts": "ArrowUp", "aria-disabled": position <= 0 || void 0, onClick: () => {
+            h5(IconButton3, { label: "\u4E0A\u4E00\u4E2A\u4F5C\u54C1", side: "left", className: "org-social-step", "aria-keyshortcuts": "ArrowUp", "aria-disabled": position <= 0 || void 0, onClick: () => {
               position > 0 && onStep(-1);
-            } }, icon3(ArrowUp01Icon, 18)),
-            h3(IconButton3, { label: "\u4E0B\u4E00\u4E2A\u4F5C\u54C1", side: "left", className: "org-social-step", "aria-keyshortcuts": "ArrowDown", "aria-disabled": position >= items.length - 1 || void 0, onClick: () => {
+            } }, icon4(ArrowUp01Icon, 18)),
+            h5(IconButton3, { label: "\u4E0B\u4E00\u4E2A\u4F5C\u54C1", side: "left", className: "org-social-step", "aria-keyshortcuts": "ArrowDown", "aria-disabled": position >= items.length - 1 || void 0, onClick: () => {
               position < items.length - 1 && onStep(1);
-            } }, icon3(ArrowDown01Icon, 18))
+            } }, icon4(ArrowDown01Icon, 18))
           ) : null
         ),
-        h3(
+        h5(
           "aside",
           { className: "org-social-detail-side" },
-          h3(
+          h5(
             "header",
             { className: "org-social-detail-head" },
-            work.authorAvatar ? h3("img", { className: "org-social-detail-avatar", src: work.authorAvatar, alt: "" }) : h3("span", { className: "org-social-detail-avatar", "aria-hidden": !0 }, (work.author || "?").slice(0, 1)),
-            h3("span", { className: "org-social-detail-author" }, work.author || "\u672A\u77E5\u4F5C\u8005"),
-            onDownload ? h3(IconButton3, { label: "\u4E0B\u8F7D", onClick: onDownload }, icon3(Download04Icon, 18)) : null,
-            link ? h3(
+            work.authorAvatar ? h5("img", { className: "org-social-detail-avatar", src: work.authorAvatar, alt: "" }) : h5("span", { className: "org-social-detail-avatar", "aria-hidden": !0 }, (work.author || "?").slice(0, 1)),
+            h5("span", { className: "org-social-detail-author" }, work.author || "\u672A\u77E5\u4F5C\u8005"),
+            onDownload ? h5(IconButton3, { label: "\u4E0B\u8F7D", onClick: onDownload }, icon4(Download04Icon, 18)) : null,
+            link ? h5(
               dist_exports9.Root,
               null,
-              h3(dist_exports9.Trigger, { asChild: !0 }, h3("a", { className: "org-social-icon", href: link, target: "_blank", rel: "noopener noreferrer", "aria-label": "\u5728" + LABELS[source.platform] + "\u6253\u5F00" }, icon3(LinkSquare01Icon, 18))),
-              h3(dist_exports9.Portal, null, h3(dist_exports9.Content, { className: "org-social-tooltip", side: "bottom", sideOffset: 6, collisionPadding: 8 }, "\u5728" + LABELS[source.platform] + "\u6253\u5F00"))
+              h5(dist_exports9.Trigger, { asChild: !0 }, h5("a", { className: "org-social-icon", href: link, target: "_blank", rel: "noopener noreferrer", "aria-label": "\u5728" + LABELS[source.platform] + "\u6253\u5F00" }, icon4(LinkSquare01Icon, 18))),
+              h5(dist_exports9.Portal, null, h5(dist_exports9.Content, { className: "org-social-tooltip", side: "bottom", sideOffset: 6, collisionPadding: 8 }, "\u5728" + LABELS[source.platform] + "\u6253\u5F00"))
             ) : null,
-            h3(IconButton3, { label: "\u5173\u95ED\u9884\u89C8", ref: closeRef, onClick: onClose }, icon3(Cancel01Icon, 18))
+            h5(IconButton3, { label: "\u5173\u95ED\u9884\u89C8", ref: closeRef, onClick: onClose }, icon4(Cancel01Icon, 18))
           ),
-          h3(
+          h5(
             "div",
             { className: "org-social-detail-scroll", ref: scrollRef, onScroll: () => {
               selection.scrollTop = scrollRef.current.scrollTop;
             } },
-            h3(Feedback, { message: selection.error || (blocked ? source.status.message || "\u8FDE\u63A5\u6062\u590D\u540E\u53EF\u4EE5\u8BFB\u53D6\u8BE6\u60C5" : ""), retry: blocked ? null : () => setDetailRetry((value) => value + 1), label: "\u91CD\u8BD5\u8BFB\u53D6\u8BE6\u60C5" }),
-            facts.length ? h3("dl", { className: "org-social-meta" }, facts.map(([label, value]) => h3(
+            h5(Feedback, { message: selection.error || (blocked ? source.status.message || "\u8FDE\u63A5\u6062\u590D\u540E\u53EF\u4EE5\u8BFB\u53D6\u8BE6\u60C5" : ""), retry: blocked ? null : () => setDetailRetry((value) => value + 1), label: "\u91CD\u8BD5\u8BFB\u53D6\u8BE6\u60C5" }),
+            facts.length ? h5("dl", { className: "org-social-meta" }, facts.map(([label, value]) => h5(
               "div",
               { key: label, className: "org-social-meta-row" },
-              h3("dt", null, label),
-              h3("span", { className: "org-social-meta-leader", "aria-hidden": !0 }),
-              h3("dd", null, value)
+              h5("dt", null, label),
+              h5("span", { className: "org-social-meta-leader", "aria-hidden": !0 }),
+              h5("dd", null, value)
             ))) : null,
-            h3(
+            h5(
               "section",
               { className: "org-social-text" },
-              h3(
+              h5(
                 "button",
                 { type: "button", className: "org-social-disclosure", "aria-expanded": textOpen, "aria-controls": textId, onClick: toggleText },
-                h3("span", null, textOpen ? "\u6536\u8D77\u6B63\u6587" : "\u663E\u793A\u6B63\u6587"),
-                icon3(ArrowDown01Icon, 16)
+                h5("span", null, textOpen ? "\u6536\u8D77\u6B63\u6587" : "\u663E\u793A\u6B63\u6587"),
+                icon4(ArrowDown01Icon, 16)
               ),
-              textShown ? h3(
+              textShown ? h5(
                 "div",
                 { id: textId, ref: textBody, className: "org-social-text-body", "data-state": textOpen ? "open" : "closed" },
-                heading ? h3("h2", { className: "org-social-detail-title" }, heading) : null,
-                h3("p", { className: "org-social-description" }, body)
+                heading ? h5("h2", { className: "org-social-detail-title" }, heading) : null,
+                h5("p", { className: "org-social-description" }, body)
               ) : null
             )
           )
         )
       ),
-      h3(dist_exports.Root, { open: expanded, onOpenChange: setExpanded }, h3(
+      h5(dist_exports.Root, { open: expanded, onOpenChange: setExpanded }, h5(
         dist_exports.Portal,
         null,
-        h3(dist_exports.Overlay, { className: "org-social-overlay org-social-image-overlay" }),
-        h3(
+        h5(dist_exports.Overlay, { className: "org-social-overlay org-social-image-overlay" }),
+        h5(
           dist_exports.Content,
           {
             className: "org-social-dialog org-social-image-viewer",
@@ -7560,9 +7779,9 @@ function WorkReader({ selection, source, call, onClose, onStep, onDownload, item
               event.preventDefault(), imageTriggerRef.current?.focus({ preventScroll: !0, focusVisible: imageKeyboard.current });
             }
           },
-          h3(dist_exports.Title, { className: "org-social-sr-only" }, "\u5168\u5C4F\u56FE\u7247\u9884\u89C8"),
-          h3(dist_exports.Close, { asChild: !0 }, h3("button", { type: "button", className: "org-social-gallery-arrow org-social-image-close", "aria-label": "\u5173\u95ED\u5168\u5C4F\u56FE\u7247" }, icon3(Cancel01Icon))),
-          h3(ImageGallery, { ref: fullGalleryRef, images, index: index2, onChange: change, title: titleOf2(work), fullscreen: !0 })
+          h5(dist_exports.Title, { className: "org-social-sr-only" }, "\u5168\u5C4F\u56FE\u7247\u9884\u89C8"),
+          h5(dist_exports.Close, { asChild: !0 }, h5("button", { type: "button", className: "org-social-gallery-arrow org-social-image-close", "aria-label": "\u5173\u95ED\u5168\u5C4F\u56FE\u7247" }, icon4(Cancel01Icon))),
+          h5(ImageGallery, { ref: fullGalleryRef, images, index: index2, onChange: change, title: titleOf(work), fullscreen: !0 })
         )
       ))
     )
@@ -7573,12 +7792,12 @@ function WorkReader({ selection, source, call, onClose, onStep, onDownload, item
 var CSS2 = "\n.dshp-content,.org-social-dialog,.org-social-menu,.org-social-overlay,.org-social-tooltip{\n /* Vora contract from dsh-theme (--vora-*) with the official DSH look as fallback (DESIGN.md \xA70, \xA72). */\n --org-text:var(--vora-ink,var(--dsw-alias-label-primary,light-dark(#13100f,#fdf9f6)));\n --org-text-secondary:var(--vora-muted,var(--dsw-alias-label-secondary,light-dark(#686563,#d5d2cf)));\n --org-text-tertiary:var(--vora-faint,var(--dsw-alias-label-tertiary,light-dark(#888481,#b4b1ae)));\n --org-border:var(--vora-line,var(--dsw-alias-border-l1,light-dark(rgb(0 0 0 / 4%),rgb(255 255 255 / 6%))));\n --org-border-control:var(--vora-line-strong,var(--dsw-alias-border-l2,light-dark(rgb(0 0 0 / 10%),rgb(255 255 255 / 12%))));\n --org-panel:var(--vora-elevate,var(--dsw-alias-bg-layer-1,light-dark(#fff,#252321)));\n --org-panel-soft:var(--vora-control,var(--dsw-alias-bg-layer-2,light-dark(#fff,#2e2c2a)));\n --org-skeleton:var(--dsw-alias-bg-skeleton,light-dark(rgb(0 0 0 / 4%),rgb(255 255 255 / 8%)));\n --org-hover:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover,light-dark(rgb(43 33 24 / 6%),rgb(255 255 255 / 8%))));\n --org-active:var(--dsw-alias-interactive-bg-active,light-dark(rgb(43 33 24 / 10%),rgb(255 255 255 / 14%)));\n --org-accent:var(--vora-accent,var(--dsw-alias-state-business-primary,light-dark(#e76312,#fd8449)));\n --org-on-accent:var(--vora-on-accent,#fff);\n --org-selected:var(--vora-selected,var(--dsw-alias-interactive-bg-active,rgba(127,127,127,.16)));\n --org-link:var(--vora-accent-text,var(--dsw-alias-link,light-dark(#b74d0d,#fd8449)));\n --org-danger:var(--vora-error,var(--dsw-alias-state-error-primary,light-dark(#ec1313,#f25a5a)));\n --org-tooltip:var(--vora-ink,var(--dsw-alias-tooltip-bg,light-dark(#2e2c2a,#474442)));--org-on-tooltip:var(--vora-canvas,#fff);\n --org-media-bg:var(--vora-frame,#0b0a09);--org-media-text:var(--vora-on-media,#f5f3f1);--org-media-overlay:rgb(0 0 0 / 45%);\n --org-radius-pill:var(--vora-radius-button,var(--dsw-radius-sm,8px));--org-radius-control:var(--vora-radius-input,8px);--org-radius-sm:var(--vora-radius-sm,8px);--org-radius-surface:var(--vora-radius-card,12px);--org-button-height:32px;\n --org-primary-fill:var(--vora-primary,var(--dsw-alias-button-primary-fill,light-dark(#13100f,#fdf9f6)));--org-on-primary:var(--vora-on-primary,var(--dsw-alias-label-primary-inverted,light-dark(#fff,#383533)));--org-primary-hover:var(--vora-primary-hover,var(--dsw-alias-button-primary-hover,light-dark(#474442,#f1edea)));--org-primary-pressed:var(--vora-primary-hover,var(--dsw-alias-button-primary-hover,light-dark(#474442,#f1edea)));\n --org-segment-track:color-mix(in srgb,var(--org-text) 6%,transparent);\n --org-float-surface:var(--vora-glass-panel,var(--dsw-specific-menu,var(--org-panel)));--org-float-filter:var(--vora-glass-panel-filter,var(--dsw-menu-backdrop-filter,none));--org-shadow-menu:var(--vora-glass-shadow,var(--dsw-elevation-panel,0 12px 32px rgb(0 0 0 / 18%)));\n --org-scrim:var(--vora-scrim,var(--dsw-alias-bg-mask-1,rgb(0 0 0 / 40%)));--org-scrim-filter:var(--vora-scrim-filter,var(--dsw-mask-blur,none));\n --org-instant:80ms;--org-fast:150ms;--org-base:200ms;--org-enter:250ms;\n --org-ease-out:cubic-bezier(0.16,1,0.3,1);--org-ease-in:cubic-bezier(0.4,0,1,1);--org-ease-move:cubic-bezier(0.4,0,0.2,1);\n /* Portals go to body (a glass ancestor would contain fixed layers), so the layers sit above the host page. */\n --org-layer-scrim:1000;--org-layer-modal:1001;--org-layer-float:1002;\n color:var(--org-text);font-family:var(--dsw-font-family,-apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif);font-size:13px;line-height:1.5\n}\n/* On the page, panels are surface; portaled dialogs and menus keep the elevated layer above. */\n.dshp-content{--org-panel:var(--vora-surface,var(--dsw-alias-bg-layer-1,light-dark(#fff,#252321)));width:100%;height:100%;min-height:0;min-width:0;container-type:inline-size;box-sizing:border-box}\n.dshp-content *{box-sizing:border-box}\n.dshp-content button{font:inherit;color:inherit}\n@media(forced-colors:active){.dshp-content,.org-social-dialog,.org-social-menu{--org-text:CanvasText;--org-text-secondary:CanvasText;--org-text-tertiary:CanvasText;--org-panel:Canvas;--org-panel-soft:Canvas;--org-border:CanvasText;--org-border-control:CanvasText;--org-accent:Highlight;--org-media-bg:Canvas;--org-media-text:CanvasText}}\n";
 
 // packages/dsh-content/dsh/parse-styles.js
-var PARSE_CSS = "\n.dshp-content,.org-social-menu,.org-social-tooltip{--org-warning:var(--vora-warning,light-dark(#ab6400,#ffca16));--org-warning-soft:var(--vora-warning-soft,light-dark(#fff7c2,#302008));--org-danger-soft:var(--vora-error-soft,light-dark(#feebec,#3b1219));--org-glow:var(--vora-glow,light-dark(#5d76ad,#c9d5f4));--org-pop-in:var(--vora-pop-in,200ms cubic-bezier(0.25,1,0.5,1));--org-pop-out:var(--vora-pop-out,130ms cubic-bezier(0.4,0,1,1))}\n.org-social-panel{position:relative}\n.org-parse-mark{flex:none;display:block;border-radius:4px;object-fit:cover}\n.org-parse-tip{display:flex;align-items:center;gap:6px}\n.org-parse-tip kbd{display:inline-grid;place-items:center;min-width:16px;height:16px;padding:0 4px;border-radius:4px;background:rgb(128 128 128 / 30%);font:500 10px/1 inherit}\n.org-parse-badge{position:absolute;top:1px;right:1px;min-width:14px;height:14px;padding:0 3px;border-radius:999px;background:var(--org-text);color:var(--vora-canvas,var(--org-panel));font-size:10px;font-weight:600;line-height:14px;text-align:center}\n.org-social-icon[aria-pressed=true]{background:var(--org-selected);color:var(--org-text)}\n.org-parse-menu-head{padding:6px 10px 2px;color:var(--org-text-tertiary);font-size:12px}\n.org-parse-check{display:inline-grid;width:14px;color:var(--org-text)}\n.org-parse-menu .org-social-menu-item>svg{flex:none;color:var(--org-text-secondary)}\n\n/* \u7C98\u8D34\u6846: one bordered field with the found platforms and the parse button inside it. */\n.org-parse{position:relative}\n.org-parse-col{width:min(880px,100%);margin:0 auto;padding:8px 0 96px}\n.org-parse-paste{position:relative;display:flex;align-items:center;gap:8px;min-height:48px;padding:6px 6px 6px 14px;border:1px solid var(--org-border-control);border-radius:var(--vora-radius-composer,16px);background:var(--org-panel);transition:border-color var(--org-fast)}\n.org-parse-paste:focus-within{border-color:var(--org-text-secondary)}\n.org-parse-paste[data-invalid]{border-color:var(--org-danger)}\n.org-parse-paste[data-big]{min-height:56px}\n.org-parse-paste textarea{flex:1;min-width:0;height:22px;max-height:120px;padding:0;border:0;outline:0;resize:none;background:transparent;color:inherit;font:inherit;font-size:14px;line-height:22px}\n.org-parse-paste textarea::placeholder{color:var(--org-text-tertiary)}\n.org-parse-chips{flex:none;display:flex;gap:4px}\n.org-parse-chip{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px 0 5px;border-radius:999px;background:var(--org-panel-soft);font-size:12px;font-weight:500;white-space:nowrap;animation:org-parse-chip var(--org-pop-in) both}\n@keyframes org-parse-chip{from{opacity:0;transform:scale(.9)}}\n.org-parse-go{flex:none;height:36px;padding:0 14px 0 16px}\n.org-parse-go kbd,.org-parse-modebar kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border-radius:4px;background:rgb(128 128 128 / 22%);font:500 11px/1 inherit}\n/* A field-level problem is a bubble off the field's top-right edge (U-108): the field keeps its size. */\n.org-parse-field-error{position:absolute;right:12px;bottom:calc(100% + 8px);z-index:3;max-width:min(420px,90%);padding:6px 10px;border-radius:var(--org-radius-sm);background:var(--org-tooltip);color:var(--org-on-tooltip);font-size:12px;font-weight:500;transform-origin:bottom right;animation:org-parse-chip var(--org-pop-in) both}\n.org-parse-field-error::after{content:'';position:absolute;right:24px;bottom:-4px;width:8px;height:8px;background:inherit;transform:rotate(45deg)}\n.org-parse-hero{min-height:100%;display:grid;place-items:center;padding:24px}\n.org-parse-hero-inner{width:min(640px,100%);display:grid;gap:14px;transform:translateY(-24px)}\n.org-parse-hero h2{margin:0 0 4px;font-size:20px;font-weight:600}\n.org-parse-platforms{display:flex;flex-wrap:wrap;gap:6px 14px;color:var(--org-text-secondary);font-size:12px}\n.org-parse-platforms span{display:inline-flex;align-items:center;gap:6px}\n\n/* \u8BB0\u5F55\u5217\u8868 */\n.org-parse-day{margin:0;padding:24px 12px 6px;color:var(--org-text-secondary);font-size:12px;font-weight:500}\n.org-parse-list{position:relative;display:flex;flex-direction:column;gap:4px}\n.org-parse-hl{position:absolute;left:0;right:0;top:0;border-radius:12px;background:var(--org-hover);opacity:0;pointer-events:none;transition:transform var(--vora-motion-highlight,180ms cubic-bezier(0.16,1,0.3,1)),height var(--vora-motion-highlight,180ms cubic-bezier(0.16,1,0.3,1)),opacity 120ms}\n.org-parse-row{position:relative;z-index:1;display:grid;grid-template-columns:56px minmax(0,1fr) auto;align-items:center;gap:4px 14px;min-height:72px;padding:8px 12px;border-radius:12px;outline:none;cursor:default}\n.org-parse-row[aria-expanded]{cursor:pointer}\n.org-parse-row[aria-expanded=true]{background:var(--org-selected)}\n.org-parse-row[data-state=parsing],.org-parse-row[data-state=saving]{box-shadow:inset 0 0 0 1px var(--vora-edge-float,var(--org-border-control))}\n.org-parse-thumb{position:relative;display:block;width:56px;height:56px;overflow:hidden;border-radius:8px;background:var(--org-panel-soft)}\n.org-parse-thumb img{display:block;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity var(--org-fast)}\n.org-parse-thumb img[data-shown]{opacity:1}\n.org-parse-thumb[data-loading]{animation:org-parse-breathe 1.4s ease-in-out infinite}\n@keyframes org-parse-breathe{50%{opacity:.55}}\n.org-parse-kind{position:absolute;right:3px;bottom:3px;width:18px;height:18px;display:grid;place-items:center;border-radius:50%;background:var(--org-media-overlay);color:var(--org-media-text)}\n.org-parse-text{min-width:0}\n.org-parse-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:500}\n.org-parse-meta{display:flex;align-items:center;gap:6px;min-width:0;margin-top:3px;color:var(--org-text-secondary);font-size:12px;white-space:nowrap}\n.org-parse-author{min-width:0;overflow:hidden;text-overflow:ellipsis}\n.org-parse-end{display:flex;align-items:center;gap:12px;color:var(--org-text-secondary);font-size:12px;white-space:nowrap}\n.org-parse-end time{min-width:36px;text-align:right;font-variant-numeric:tabular-nums}\n.org-parse-count,.org-parse-flag{display:inline-flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums}\n.org-parse-flag[data-tone=error]{color:var(--org-danger)}\n.org-parse-flag[data-tone=warning]{color:var(--org-warning)}\n.org-parse-end .org-social-quiet{display:inline-flex;align-items:center;gap:4px;height:28px}\n.org-parse-more{width:28px;height:28px;min-height:0;opacity:0;transition:opacity var(--org-fast)}\n.org-parse-row:hover .org-parse-more,.org-parse-row[aria-expanded=true] .org-parse-more,.org-parse-more[data-state=open]{opacity:1}\n.org-parse-problem{grid-column:2 / -1;display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;padding:6px 6px 6px 12px;border-radius:10px;background:var(--org-danger-soft);cursor:default}\n.org-parse-problem[data-tone=warning]{background:var(--org-warning-soft)}\n.org-parse-problem p{flex:1;min-width:200px;margin:0;font-size:12.5px;line-height:1.5}\n.org-parse-stages{display:flex;gap:6px;max-width:360px;margin-top:7px}\n.org-parse-stages div{flex:1}\n.org-parse-stages i{position:relative;display:block;height:3px;overflow:hidden;border-radius:2px;background:var(--org-border-control)}\n.org-parse-stages i::after{content:'';position:absolute;inset:0;background:var(--org-glow);transform:scaleX(0);transform-origin:left;transition:transform 600ms var(--org-ease-out)}\n.org-parse-stages [data-step=done] i::after{transform:scaleX(1)}\n.org-parse-stages [data-step=current] i::after{transform:scaleX(.9);transition-duration:2400ms;transition-timing-function:cubic-bezier(.1,.6,.3,1)}\n.org-parse-stages span{display:block;margin-top:3px;color:var(--org-text-tertiary);font-size:11px}\n.org-parse-stages [data-step=current] span{color:var(--org-text);font-weight:500}\n.org-parse-stages [data-step=done] span{color:var(--org-text-secondary)}\n/* The working row's light runs at an even pace along its edge; reduced motion leaves a still, faint edge. */\n.org-parse-orbit{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}\n.org-parse-orbit rect{fill:none;stroke:var(--org-glow);stroke-width:1.5;stroke-linecap:butt;animation:org-parse-orbit 2.6s linear infinite}\n/* Offsets are lengths: a unitless calc() of custom properties does not interpolate, and the light would stand still. */\n@keyframes org-parse-orbit{from{stroke-dashoffset:calc(var(--lead) * 1px)}to{stroke-dashoffset:calc((var(--lead) - var(--perimeter)) * 1px)}}\n.org-parse-list[data-selecting] .org-parse-row{cursor:pointer;padding-left:40px;grid-template-columns:56px minmax(0,1fr) auto}\n.org-parse-rowcheck{position:absolute;left:12px;top:50%;width:18px;height:18px;margin-top:-9px;display:grid;place-items:center;border:1.5px solid var(--org-border-control);border-radius:4px;color:transparent}\n.org-parse-row[aria-checked=true] .org-parse-rowcheck{border-color:var(--org-text);background:var(--org-text);color:var(--vora-canvas,var(--org-panel))}\n\n/* \u539F\u4F4D\u5C55\u5F00 */\n.org-parse-detail{position:relative;margin:2px 0 8px 82px;padding:16px 18px;border:1px solid var(--org-border-control);border-radius:16px;animation:org-parse-open 260ms var(--org-ease-out) both}\n@keyframes org-parse-open{from{opacity:0;transform:translateY(-6px)}}\n.org-parse-body{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.6}\n.org-parse-body[data-clamp]{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}\n/* The copy button sits beside the text, centred on its first line (22.4px line, 28px button), never on a row of its own. */\n.org-parse-prose{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;align-items:start}\n.org-parse-prose .org-parse-square{margin-top:-3px}\n.org-parse-expand{grid-column:1;justify-self:start;margin-top:4px}\n.org-parse-square{width:28px;height:28px;min-height:0;border-radius:var(--org-radius-sm)}\n.org-parse-detail>:first-child{margin-top:0}\n.org-parse-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}\n.org-parse-tag{display:inline-flex;align-items:center;height:22px;padding:0 9px;border:1px solid var(--org-border-control);border-radius:999px;color:var(--org-text-secondary);font-size:12px;font-weight:500}\n.org-parse-facts{display:flex;flex-wrap:wrap;gap:4px 20px;margin:12px 0 0;color:var(--org-text-tertiary);font-size:12px}\n.org-parse-facts div{display:flex;gap:6px}\n.org-parse-facts dd{margin:0;color:var(--org-text-secondary);font-weight:500;font-variant-numeric:tabular-nums}\n.org-parse-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(160px * min(var(--org-cell-ratio,0.75),1.2)),1fr));gap:8px;margin-top:14px}\n.org-parse-cell{position:relative;display:block;padding:0;border:0;border-radius:10px;background:transparent;cursor:zoom-in!important}\n.org-parse-grid[data-picking] .org-parse-cell{cursor:pointer!important}\n.org-parse-cell .org-parse-thumb{width:100%;height:auto;aspect-ratio:var(--org-cell-ratio,0.75);border-radius:10px}\n.org-parse-cell .org-parse-thumb img{transition:opacity var(--org-fast),transform 400ms var(--org-ease-out)}\n.org-parse-cell:hover .org-parse-thumb img{transform:scale(1.03)}\n.org-parse-corner{position:absolute;top:6px;left:6px;right:6px;display:flex;gap:4px;justify-content:flex-end}\n.org-parse-pill{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border-radius:999px;background:var(--org-media-overlay);color:var(--org-media-text);font-size:11px;font-weight:500}\n.org-parse-unsaved{position:absolute;inset:0;display:grid;place-items:center;background:rgb(0 0 0 / 35%);color:transparent}\n.org-parse-unsaved::after{content:'!';width:22px;height:22px;display:grid;place-items:center;border-radius:50%;background:var(--org-warning);color:#111;font-size:12px;font-weight:700}\n.org-parse-cellcheck{position:absolute;top:6px;left:6px;width:20px;height:20px;display:grid;place-items:center;border:1.5px solid rgb(255 255 255 / 85%);border-radius:50%;background:rgb(0 0 0 / 25%);color:transparent}\n.org-parse-cell[aria-checked=true] .org-parse-cellcheck{border-color:#fff;background:#fff;color:#111}\n.org-parse-cell[aria-checked=true] .org-parse-thumb{box-shadow:inset 0 0 0 2px var(--org-text)}\n.org-parse-actions{display:flex;align-items:center;gap:8px;margin-top:14px}\n\n/* \u9875\u9762\u7EA7\u6A21\u5F0F\u6761 (U-053): top centre, solid inverted fill. */\n.org-parse-modeslot{display:flex;align-items:center;justify-content:center;min-height:50px}\n.org-parse-modebar{display:flex;align-items:center;gap:8px;height:40px;padding:0 6px 0 16px;border-radius:999px;background:var(--org-primary-fill);color:var(--org-on-primary);box-shadow:var(--org-shadow-menu);white-space:nowrap;transform-origin:center;animation:org-parse-modebar var(--org-pop-in) both}\n@keyframes org-parse-modebar{from{opacity:0;transform:scale(.9)}}\n.org-parse-modebar b{font-size:13px;font-weight:600}\n.org-parse-modebar>span{font-size:12px;opacity:.7;font-variant-numeric:tabular-nums}\n.org-parse-modebar button{display:inline-flex;align-items:center;gap:6px;height:28px;min-height:0;padding:0 10px;border:0;border-radius:999px;background:transparent;color:inherit!important;font-size:12px;font-weight:500}\n.org-parse-modebar button:hover{background:rgb(128 128 128 / 18%)}\n.org-parse-modebar button[aria-disabled=true]{opacity:.45;cursor:default}\n.org-parse-modebar .org-parse-modedanger{color:var(--vora-error,#e5484d)!important}\n.org-parse-modebar .org-parse-modego{background:var(--org-on-primary);color:var(--org-primary-fill)!important}\n.org-parse-modebar .org-parse-modego:hover{background:var(--org-on-primary);opacity:.9}\n.org-parse-toast{position:absolute;left:50%;bottom:18px;z-index:5;display:flex;align-items:center;gap:12px;max-width:calc(100% - 32px);height:40px;padding:0 6px 0 16px;border-radius:16px;background:var(--org-float-surface);-webkit-backdrop-filter:var(--org-float-filter);backdrop-filter:var(--org-float-filter);box-shadow:var(--org-shadow-menu);font-size:13px;white-space:nowrap;transform:translateX(-50%);transform-origin:bottom center;animation:org-parse-toast var(--org-pop-in) both}\n.org-parse-toast span{overflow:hidden;text-overflow:ellipsis}\n@keyframes org-parse-toast{from{opacity:0;transform:translateX(-50%) scale(.9)}}\n\n/* \u67E5\u770B\u5668 (the material reader's frame) */\n.org-parse-stage{background:var(--org-media-bg)}\n.org-parse-stage-image{display:block;max-width:100%;max-height:100%;object-fit:contain}\n.org-parse-stage .org-social-gallery-arrow{opacity:0;transition:opacity var(--org-fast)}\n.org-parse-stage:hover .org-social-gallery-arrow{opacity:1}\n.org-parse-position{position:absolute;left:50%;top:12px;padding:2px 8px;border-radius:999px;background:var(--org-media-overlay);color:var(--org-media-text);font-size:12px;font-variant-numeric:tabular-nums;transform:translateX(-50%)}\n.org-parse-live{position:absolute;left:12px;top:12px;height:28px;min-height:0;padding:0 12px;border:0;border-radius:999px;background:var(--org-media-overlay);color:var(--org-media-text)!important;font-size:12px;font-weight:500;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}\n.org-parse-live:hover{background:rgb(0 0 0 / 65%)}\n.org-parse-variant{display:inline-flex;align-items:center;gap:4px;height:28px;margin-right:-8px;padding:0 8px;border:0;border-radius:var(--org-radius-sm);background:transparent;font:inherit;font-size:13px}\n.org-parse-variant:hover,.org-parse-variant[data-state=open]{background:var(--org-hover)}\n.org-parse-readerfoot{flex:none;display:flex;gap:8px;padding:12px 20px 16px;border-top:1px solid var(--org-border)}\n\n/* \u7D20\u6750\u5361\u7247\u8054\u52A8: the act sits on the cover's bottom-right corner, outside the card's own button. Overlays repeated on every\n   card or row stay unblurred: each backdrop-filter is a compositor layer reading back the wallpaper, and dozens of them\n   make the whole window drop tiles and flicker. */\n.org-social-card{position:relative;anchor-scope:--org-cover}\n.org-social-cover{anchor-name:--org-cover}\n.org-social-parse-act{position:absolute;position-anchor:--org-cover;right:calc(anchor(right) + 8px);bottom:calc(anchor(bottom) + 8px);height:26px;min-height:0;padding:0 10px;border:0;border-radius:999px;background:var(--org-media-overlay);color:var(--org-media-text)!important;font-size:12px;font-weight:500;opacity:0;transform:scale(.9);transform-origin:bottom right;transition:opacity var(--org-fast),transform var(--org-base) var(--org-ease-out)}\n.org-social-parse-act:hover{background:rgb(0 0 0 / 65%)}\n.org-social-card:hover .org-social-parse-act,.org-social-parse-act:focus-visible{opacity:1;transform:none}\n.org-social-parsed{position:absolute;left:8px;top:8px;display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;background:var(--org-media-overlay);color:var(--org-media-text);font-size:11px;font-weight:500}\n/* While the card is being parsed its progress owns the cover's foot, where the hover author would sit. */\n.org-social-cover[data-parsing] .org-social-hover-author{visibility:hidden}\n.org-social-parsing{position:absolute;left:0;right:0;bottom:0;padding:18px 10px 8px;background:linear-gradient(transparent,rgb(0 0 0 / 55%));color:var(--org-media-text);font-size:11px;font-weight:500;text-align:left}\n.org-social-parsing i{position:relative;display:block;height:3px;margin-top:4px;overflow:hidden;border-radius:2px;background:rgb(255 255 255 / 25%)}\n.org-social-parsing i::after{content:'';position:absolute;inset:0;background:var(--org-media-text);transform:scaleX(.35);transform-origin:left;transition:transform 2400ms cubic-bezier(.1,.6,.3,1)}\n.org-social-parsing i[data-state=saving]::after{transform:scaleX(.9)}\n\n@container page (max-width:640px){.org-parse-col{padding-top:4px}.org-parse-count{display:none}.org-parse-detail{margin-left:0}.org-parse-chips{display:none}}\n@media(prefers-reduced-motion:reduce){.org-parse-orbit rect{animation:none;stroke-dasharray:none!important;opacity:.4!important}.org-parse-thumb[data-loading]{animation:none}}\n";
+var PARSE_CSS = "\n.dshp-content,.org-social-menu,.org-social-tooltip{--org-warning:var(--vora-warning,light-dark(#ab6400,#ffca16));--org-warning-soft:var(--vora-warning-soft,light-dark(#fff7c2,#302008));--org-danger-soft:var(--vora-error-soft,light-dark(#feebec,#3b1219));--org-glow:var(--vora-glow,light-dark(#5d76ad,#c9d5f4));--org-pop-in:var(--vora-pop-in,200ms cubic-bezier(0.25,1,0.5,1));--org-pop-out:var(--vora-pop-out,130ms cubic-bezier(0.4,0,1,1))}\n.org-social-panel{position:relative}\n.org-parse-mark{flex:none;display:block;border-radius:4px;object-fit:cover}\n.org-parse-badge{position:absolute;top:1px;right:1px;min-width:14px;height:14px;padding:0 3px;border-radius:999px;background:var(--org-text);color:var(--vora-canvas,var(--org-panel));font-size:10px;font-weight:600;line-height:14px;text-align:center}\n.org-social-icon[aria-pressed=true]{background:var(--org-selected);color:var(--org-text)}\n.org-parse-menu-head{padding:6px 10px 2px;color:var(--org-text-tertiary);font-size:12px}\n.org-parse-check{display:inline-grid;width:14px;color:var(--org-text)}\n.org-parse-menu .org-social-menu-item>svg{flex:none;color:var(--org-text-secondary)}\n\n/* \u7C98\u8D34\u6846: one bordered field with the found platforms and the parse button inside it. */\n.org-parse{position:relative}\n.org-parse-col{width:min(880px,100%);margin:0 auto;padding:8px 0 96px}\n.org-parse-paste{position:relative;display:flex;align-items:center;gap:8px;min-height:48px;padding:6px 6px 6px 14px;border:1px solid var(--org-border-control);border-radius:var(--vora-radius-composer,16px);background:var(--org-panel);transition:border-color var(--org-fast)}\n.org-parse-paste:focus-within{border-color:var(--org-text-secondary)}\n.org-parse-paste[data-invalid]{border-color:var(--org-danger)}\n.org-parse-paste[data-big]{min-height:56px}\n.org-parse-paste textarea{flex:1;min-width:0;height:22px;max-height:120px;padding:0;border:0;outline:0;resize:none;background:transparent;color:inherit;font:inherit;font-size:14px;line-height:22px}\n.org-parse-paste textarea::placeholder{color:var(--org-text-tertiary)}\n.org-parse-chips{flex:none;display:flex;gap:4px}\n.org-parse-chip{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px 0 5px;border-radius:999px;background:var(--org-panel-soft);font-size:12px;font-weight:500;white-space:nowrap;animation:org-parse-chip var(--org-pop-in) both}\n@keyframes org-parse-chip{from{opacity:0;transform:scale(.9)}}\n.org-parse-go{flex:none;height:36px;padding:0 14px 0 16px}\n.org-parse-go kbd,.org-parse-modebar kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border-radius:4px;background:rgb(128 128 128 / 22%);font:500 11px/1 inherit}\n/* A field-level problem is a bubble off the field's top-right edge (U-108): the field keeps its size. */\n.org-parse-field-error{position:absolute;right:12px;bottom:calc(100% + 8px);z-index:3;max-width:min(420px,90%);padding:6px 10px;border-radius:var(--org-radius-sm);background:var(--org-tooltip);color:var(--org-on-tooltip);font-size:12px;font-weight:500;transform-origin:bottom right;animation:org-parse-chip var(--org-pop-in) both}\n.org-parse-field-error::after{content:'';position:absolute;right:24px;bottom:-4px;width:8px;height:8px;background:inherit;transform:rotate(45deg)}\n.org-parse-hero{min-height:100%;display:grid;place-items:center;padding:24px}\n.org-parse-hero-inner{width:min(640px,100%);display:grid;gap:14px;transform:translateY(-24px)}\n.org-parse-hero h2{margin:0 0 4px;font-size:20px;font-weight:600}\n.org-parse-platforms{display:flex;flex-wrap:wrap;gap:6px 14px;color:var(--org-text-secondary);font-size:12px}\n.org-parse-platforms span{display:inline-flex;align-items:center;gap:6px}\n\n/* \u8BB0\u5F55\u5217\u8868 */\n.org-parse-day{margin:0;padding:24px 12px 6px;color:var(--org-text-secondary);font-size:12px;font-weight:500}\n.org-parse-list{position:relative;display:flex;flex-direction:column;gap:4px}\n.org-parse-hl{position:absolute;left:0;right:0;top:0;border-radius:12px;background:var(--org-hover);opacity:0;pointer-events:none;transition:transform var(--vora-motion-highlight,180ms cubic-bezier(0.16,1,0.3,1)),height var(--vora-motion-highlight,180ms cubic-bezier(0.16,1,0.3,1)),opacity 120ms}\n.org-parse-row{position:relative;z-index:1;display:grid;grid-template-columns:56px minmax(0,1fr) auto;align-items:center;gap:4px 14px;min-height:72px;padding:8px 12px;border-radius:12px;outline:none;cursor:default}\n.org-parse-row[aria-expanded]{cursor:pointer}\n.org-parse-row[aria-expanded=true]{background:var(--org-selected)}\n.org-parse-row[data-state=parsing],.org-parse-row[data-state=saving]{box-shadow:inset 0 0 0 1px var(--vora-edge-float,var(--org-border-control))}\n.org-parse-thumb{position:relative;display:block;width:56px;height:56px;overflow:hidden;border-radius:8px;background:var(--org-panel-soft)}\n.org-parse-thumb img{display:block;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity var(--org-fast)}\n.org-parse-thumb img[data-shown]{opacity:1}\n.org-parse-thumb[data-loading]{animation:org-parse-breathe 1.4s ease-in-out infinite}\n@keyframes org-parse-breathe{50%{opacity:.55}}\n.org-parse-kind{position:absolute;right:3px;bottom:3px;width:18px;height:18px;display:grid;place-items:center;border-radius:50%;background:var(--org-media-overlay);color:var(--org-media-text)}\n.org-parse-text{min-width:0}\n.org-parse-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:500}\n.org-parse-meta{display:flex;align-items:center;gap:6px;min-width:0;margin-top:3px;color:var(--org-text-secondary);font-size:12px;white-space:nowrap}\n.org-parse-author{min-width:0;overflow:hidden;text-overflow:ellipsis}\n.org-parse-end{display:flex;align-items:center;gap:12px;color:var(--org-text-secondary);font-size:12px;white-space:nowrap}\n.org-parse-end time{min-width:36px;text-align:right;font-variant-numeric:tabular-nums}\n.org-parse-count,.org-parse-flag{display:inline-flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums}\n.org-parse-flag[data-tone=error]{color:var(--org-danger)}\n.org-parse-flag[data-tone=warning]{color:var(--org-warning)}\n.org-parse-end .org-social-quiet{display:inline-flex;align-items:center;gap:4px;height:28px}\n.org-parse-more{width:28px;height:28px;min-height:0;opacity:0;transition:opacity var(--org-fast)}\n.org-parse-row:hover .org-parse-more,.org-parse-row[aria-expanded=true] .org-parse-more,.org-parse-more[data-state=open]{opacity:1}\n.org-parse-problem{grid-column:2 / -1;display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;padding:6px 6px 6px 12px;border-radius:10px;background:var(--org-danger-soft);cursor:default}\n.org-parse-problem[data-tone=warning]{background:var(--org-warning-soft)}\n.org-parse-problem p{flex:1;min-width:200px;margin:0;font-size:12.5px;line-height:1.5}\n.org-parse-stages{display:flex;gap:6px;max-width:360px;margin-top:7px}\n.org-parse-stages div{flex:1}\n.org-parse-stages i{position:relative;display:block;height:3px;overflow:hidden;border-radius:2px;background:var(--org-border-control)}\n.org-parse-stages i::after{content:'';position:absolute;inset:0;background:var(--org-glow);transform:scaleX(0);transform-origin:left;transition:transform 600ms var(--org-ease-out)}\n.org-parse-stages [data-step=done] i::after{transform:scaleX(1)}\n.org-parse-stages [data-step=current] i::after{transform:scaleX(.9);transition-duration:2400ms;transition-timing-function:cubic-bezier(.1,.6,.3,1)}\n.org-parse-stages span{display:block;margin-top:3px;color:var(--org-text-tertiary);font-size:11px}\n.org-parse-stages [data-step=current] span{color:var(--org-text);font-weight:500}\n.org-parse-stages [data-step=done] span{color:var(--org-text-secondary)}\n/* The working row's light runs at an even pace along its edge; reduced motion leaves a still, faint edge. */\n.org-parse-orbit{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}\n.org-parse-orbit rect{fill:none;stroke:var(--org-glow);stroke-width:1.5;stroke-linecap:butt;animation:org-parse-orbit 2.6s linear infinite}\n/* Offsets are lengths: a unitless calc() of custom properties does not interpolate, and the light would stand still. */\n@keyframes org-parse-orbit{from{stroke-dashoffset:calc(var(--lead) * 1px)}to{stroke-dashoffset:calc((var(--lead) - var(--perimeter)) * 1px)}}\n.org-parse-list[data-selecting] .org-parse-row{cursor:pointer;padding-left:40px;grid-template-columns:56px minmax(0,1fr) auto}\n.org-parse-rowcheck{position:absolute;left:12px;top:50%;width:18px;height:18px;margin-top:-9px;display:grid;place-items:center;border:1.5px solid var(--org-border-control);border-radius:4px;color:transparent}\n.org-parse-row[aria-checked=true] .org-parse-rowcheck{border-color:var(--org-text);background:var(--org-text);color:var(--vora-canvas,var(--org-panel))}\n\n/* \u539F\u4F4D\u5C55\u5F00 */\n.org-parse-detail{position:relative;margin:2px 0 8px 82px;padding:16px 18px;border:1px solid var(--org-border-control);border-radius:16px;animation:org-parse-open 260ms var(--org-ease-out) both}\n@keyframes org-parse-open{from{opacity:0;transform:translateY(-6px)}}\n.org-parse-body{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.6}\n.org-parse-body[data-clamp]{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}\n/* The copy button sits beside the text, centred on its first line (22.4px line, 28px button), never on a row of its own. */\n.org-parse-prose{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;align-items:start}\n.org-parse-prose .org-parse-square{margin-top:-3px}\n.org-parse-expand{grid-column:1;justify-self:start;margin-top:4px}\n.org-parse-square{width:28px;height:28px;min-height:0;border-radius:var(--org-radius-sm)}\n.org-parse-detail>:first-child{margin-top:0}\n.org-parse-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}\n.org-parse-tag{display:inline-flex;align-items:center;height:22px;padding:0 9px;border:1px solid var(--org-border-control);border-radius:999px;color:var(--org-text-secondary);font-size:12px;font-weight:500}\n.org-parse-facts{display:flex;flex-wrap:wrap;gap:4px 20px;margin:12px 0 0;color:var(--org-text-tertiary);font-size:12px}\n.org-parse-facts div{display:flex;gap:6px}\n.org-parse-facts dd{margin:0;color:var(--org-text-secondary);font-weight:500;font-variant-numeric:tabular-nums}\n.org-parse-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(160px * min(var(--org-cell-ratio,0.75),1.2)),1fr));gap:8px;margin-top:14px}\n.org-parse-cell{position:relative;display:block;padding:0;border:0;border-radius:10px;background:transparent;cursor:zoom-in!important}\n.org-parse-grid[data-picking] .org-parse-cell{cursor:pointer!important}\n.org-parse-cell .org-parse-thumb{width:100%;height:auto;aspect-ratio:var(--org-cell-ratio,0.75);border-radius:10px}\n.org-parse-cell .org-parse-thumb img{transition:opacity var(--org-fast),transform 400ms var(--org-ease-out)}\n.org-parse-cell:hover .org-parse-thumb img{transform:scale(1.03)}\n.org-parse-corner{position:absolute;top:6px;left:6px;right:6px;display:flex;gap:4px;justify-content:flex-end}\n.org-parse-pill{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border-radius:999px;background:var(--org-media-overlay);color:var(--org-media-text);font-size:11px;font-weight:500}\n.org-parse-unsaved{position:absolute;inset:0;display:grid;place-items:center;background:rgb(0 0 0 / 35%);color:transparent}\n.org-parse-unsaved::after{content:'!';width:22px;height:22px;display:grid;place-items:center;border-radius:50%;background:var(--org-warning);color:#111;font-size:12px;font-weight:700}\n.org-parse-cellcheck{position:absolute;top:6px;left:6px;width:20px;height:20px;display:grid;place-items:center;border:1.5px solid rgb(255 255 255 / 85%);border-radius:50%;background:rgb(0 0 0 / 25%);color:transparent}\n.org-parse-cell[aria-checked=true] .org-parse-cellcheck{border-color:#fff;background:#fff;color:#111}\n.org-parse-cell[aria-checked=true] .org-parse-thumb{box-shadow:inset 0 0 0 2px var(--org-text)}\n.org-parse-actions{display:flex;align-items:center;gap:8px;margin-top:14px}\n\n/* \u9875\u9762\u7EA7\u6A21\u5F0F\u6761 (U-053): top centre, solid inverted fill. */\n.org-parse-modeslot{display:flex;align-items:center;justify-content:center;min-height:50px}\n.org-parse-modebar{display:flex;align-items:center;gap:8px;height:40px;padding:0 6px 0 16px;border-radius:999px;background:var(--org-primary-fill);color:var(--org-on-primary);box-shadow:var(--org-shadow-menu);white-space:nowrap;transform-origin:center;animation:org-parse-modebar var(--org-pop-in) both}\n@keyframes org-parse-modebar{from{opacity:0;transform:scale(.9)}}\n.org-parse-modebar b{font-size:13px;font-weight:600}\n.org-parse-modebar>span{font-size:12px;opacity:.7;font-variant-numeric:tabular-nums}\n.org-parse-modebar button{display:inline-flex;align-items:center;gap:6px;height:28px;min-height:0;padding:0 10px;border:0;border-radius:999px;background:transparent;color:inherit!important;font-size:12px;font-weight:500}\n.org-parse-modebar button:hover{background:rgb(128 128 128 / 18%)}\n.org-parse-modebar button[aria-disabled=true]{opacity:.45;cursor:default}\n.org-parse-modebar .org-parse-modedanger{color:var(--vora-error,#e5484d)!important}\n.org-parse-modebar .org-parse-modego{background:var(--org-on-primary);color:var(--org-primary-fill)!important}\n.org-parse-modebar .org-parse-modego:hover{background:var(--org-on-primary);opacity:.9}\n.org-parse-toast{position:absolute;left:50%;bottom:18px;z-index:5;display:flex;align-items:center;gap:12px;max-width:calc(100% - 32px);height:40px;padding:0 6px 0 16px;border-radius:16px;background:var(--org-float-surface);-webkit-backdrop-filter:var(--org-float-filter);backdrop-filter:var(--org-float-filter);box-shadow:var(--org-shadow-menu);font-size:13px;white-space:nowrap;transform:translateX(-50%);transform-origin:bottom center;animation:org-parse-toast var(--org-pop-in) both}\n.org-parse-toast span{overflow:hidden;text-overflow:ellipsis}\n@keyframes org-parse-toast{from{opacity:0;transform:translateX(-50%) scale(.9)}}\n\n/* \u67E5\u770B\u5668 (the material reader's frame) */\n.org-parse-stage{background:var(--org-media-bg)}\n.org-parse-stage-image{display:block;max-width:100%;max-height:100%;object-fit:contain}\n.org-parse-stage .org-social-gallery-arrow{opacity:0;transition:opacity var(--org-fast)}\n.org-parse-stage:hover .org-social-gallery-arrow{opacity:1}\n.org-parse-position{position:absolute;left:50%;top:12px;padding:2px 8px;border-radius:999px;background:var(--org-media-overlay);color:var(--org-media-text);font-size:12px;font-variant-numeric:tabular-nums;transform:translateX(-50%)}\n.org-parse-live{position:absolute;left:12px;top:12px;height:28px;min-height:0;padding:0 12px;border:0;border-radius:999px;background:var(--org-media-overlay);color:var(--org-media-text)!important;font-size:12px;font-weight:500;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}\n.org-parse-live:hover{background:rgb(0 0 0 / 65%)}\n.org-parse-variant{display:inline-flex;align-items:center;gap:4px;height:28px;margin-right:-8px;padding:0 8px;border:0;border-radius:var(--org-radius-sm);background:transparent;font:inherit;font-size:13px}\n.org-parse-variant:hover,.org-parse-variant[data-state=open]{background:var(--org-hover)}\n.org-parse-readerfoot{flex:none;display:flex;gap:8px;padding:12px 20px 16px;border-top:1px solid var(--org-border)}\n\n/* \u7D20\u6750\u5361\u7247\u8054\u52A8: the act sits on the cover's bottom-right corner, outside the card's own button. Overlays repeated on every\n   card or row stay unblurred: each backdrop-filter is a compositor layer reading back the wallpaper, and dozens of them\n   make the whole window drop tiles and flicker. */\n.org-social-card{position:relative;anchor-scope:--org-cover}\n.org-social-cover{anchor-name:--org-cover}\n.org-social-parse-act{position:absolute;position-anchor:--org-cover;right:calc(anchor(right) + 8px);bottom:calc(anchor(bottom) + 8px);height:26px;min-height:0;padding:0 10px;border:0;border-radius:999px;background:var(--org-media-overlay);color:var(--org-media-text)!important;font-size:12px;font-weight:500;opacity:0;transform:scale(.9);transform-origin:bottom right;transition:opacity var(--org-fast),transform var(--org-base) var(--org-ease-out)}\n.org-social-parse-act:hover{background:rgb(0 0 0 / 65%)}\n.org-social-card:hover .org-social-parse-act,.org-social-parse-act:focus-visible{opacity:1;transform:none}\n.org-social-parsed{position:absolute;left:8px;top:8px;display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;background:var(--org-media-overlay);color:var(--org-media-text);font-size:11px;font-weight:500}\n/* While the card is being parsed its progress owns the cover's foot, where the hover author would sit. */\n.org-social-cover[data-parsing] .org-social-hover-author{visibility:hidden}\n.org-social-parsing{position:absolute;left:0;right:0;bottom:0;padding:18px 10px 8px;background:linear-gradient(transparent,rgb(0 0 0 / 55%));color:var(--org-media-text);font-size:11px;font-weight:500;text-align:left}\n.org-social-parsing i{position:relative;display:block;height:3px;margin-top:4px;overflow:hidden;border-radius:2px;background:rgb(255 255 255 / 25%)}\n.org-social-parsing i::after{content:'';position:absolute;inset:0;background:var(--org-media-text);transform:scaleX(.35);transform-origin:left;transition:transform 2400ms cubic-bezier(.1,.6,.3,1)}\n.org-social-parsing i[data-state=recognizing]::after{transform:scaleX(.12)}\n.org-social-parsing i[data-state=saving]::after{transform:scaleX(.9)}\n\n/* \u7D20\u6750's parse ball, portalled into the host's floating corner beside \u5BF9\u8BDD (floatSlot): same height, bottom edge and\n   material as the launcher, read from the rail's --dshp-float-* (assistant.md). The ball's three arcs are the parse's\n   three stages, the same language as the rows' three-part bar. */\n.dshp-content.org-dock{position:relative;display:flex;align-items:center;gap:8px;width:auto;height:auto;min-width:0;container-type:normal;--org-dock-h:var(--dshp-float-height,36px);--org-dock-surface:var(--dshp-float-surface,var(--org-panel));--org-dock-filter:var(--dshp-float-filter,none);--org-dock-line:var(--dshp-float-line,var(--org-border));--org-dock-shadow:var(--dshp-float-shadow,var(--org-shadow-menu))}\n.org-dock-float{height:var(--org-dock-h);min-height:0;border:1px solid var(--org-dock-line);border-radius:999px;background:var(--org-dock-surface);-webkit-backdrop-filter:var(--org-dock-filter);backdrop-filter:var(--org-dock-filter);box-shadow:var(--org-dock-shadow);color:var(--org-text)}\n.org-dock-ball{position:relative;display:grid;place-items:center;width:var(--org-dock-h);padding:0;cursor:pointer;transition:background var(--org-fast)}\n.org-dock-ball:hover,.org-dock-ball[aria-expanded=true]{background:color-mix(in srgb,var(--org-text) 6%,var(--org-dock-surface))}\n.org-dock-ball[data-landed]{animation:org-dock-land 420ms var(--org-ease-out)}\n@keyframes org-dock-land{40%{transform:scale(1.12)}}\n.org-dock-ring{position:absolute;inset:1px;width:calc(100% - 2px);height:calc(100% - 2px);pointer-events:none}\n.org-dock-track{fill:none;stroke:var(--org-border-control);stroke-width:2.5}\n.org-dock-arc{fill:none;stroke:var(--org-glow);stroke-width:2.5;stroke-dasharray:1 1;stroke-dashoffset:1}\n.org-dock-arc[data-step=done]{stroke-dashoffset:0}\n.org-dock-arc[data-step=current]{animation:org-dock-arc 2400ms cubic-bezier(.1,.6,.3,1) forwards}\n@keyframes org-dock-arc{to{stroke-dashoffset:.1}}\n.org-dock-count{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}\n.org-dock-dot{position:absolute;top:0;right:0;width:8px;height:8px;border-radius:50%;background:var(--vora-success,light-dark(#218358,#3dd68c));box-shadow:0 0 0 2px var(--org-dock-surface);animation:org-parse-chip var(--org-fast) var(--org-ease-out)}\n.org-dock-dot[data-tone=failed]{background:var(--org-danger)}\n.org-dock-fly{position:fixed;left:0;top:0;z-index:var(--org-layer-float);width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:var(--org-glow);pointer-events:none;offset-rotate:0deg;animation:org-dock-fly 560ms cubic-bezier(.5,0,.3,1) forwards}\n@keyframes org-dock-fly{to{offset-distance:100%;transform:scale(.6)}}\n.org-dock-notice{display:flex;align-items:center;gap:8px;max-width:360px;padding:0 3px;white-space:nowrap;transform-origin:right center;animation:org-dock-pop var(--org-pop-in)}\n.org-dock-notice .org-parse-thumb.org-dock-notice-thumb{flex:none;width:calc(var(--org-dock-h) - 10px);height:calc(var(--org-dock-h) - 10px);border-radius:50%}\n.org-dock-notice-text{min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--org-text-secondary);font-size:12px}\n.org-dock-notice-text b{color:var(--org-text);font-weight:500}\n.org-dock-go{flex:none;height:calc(var(--org-dock-h) - 10px);min-height:0;padding:0 12px;border:0;border-radius:999px;background:var(--org-primary-fill);color:var(--org-on-primary)!important;font-size:12px;font-weight:500;cursor:pointer}\n.org-dock-go:hover{background:var(--org-primary-hover)}\n@keyframes org-dock-pop{from{opacity:0;transform:scale(.9)}}\n.org-dock-window{position:absolute;right:0;bottom:calc(100% + 8px);width:380px;max-width:calc(100vw - 32px);padding:6px;border:1px solid var(--org-dock-line);border-radius:var(--org-radius-surface);background:var(--org-dock-surface);-webkit-backdrop-filter:var(--org-dock-filter);backdrop-filter:var(--org-dock-filter);box-shadow:var(--org-dock-shadow);color:var(--org-text);transform-origin:right bottom;opacity:0;transform:scale(.95);pointer-events:none;transition:opacity 130ms var(--org-ease-in),transform 130ms var(--org-ease-in)}\n.org-dock-window[data-open]{opacity:1;transform:none;pointer-events:auto;transition:opacity 200ms var(--org-ease-out),transform var(--org-pop-in)}\n.org-dock-window::after{content:'';position:absolute;left:0;right:0;top:100%;height:8px}\n.org-dock-head{display:flex;align-items:center;justify-content:space-between;height:36px;padding:0 4px 0 10px}\n.org-dock-head b{font-size:13px;font-weight:600}\n.org-dock-all{height:28px;min-height:0;padding:0 8px;border:0;border-radius:var(--org-radius-sm);background:transparent;color:var(--org-text-secondary)!important;font-size:12px;font-weight:500;cursor:pointer}\n.org-dock-all:hover{background:var(--org-hover);color:var(--org-text)!important}\n.org-dock-rows{position:relative;display:flex;flex-direction:column;gap:4px;max-height:min(360px,60vh);overflow:auto;scrollbar-width:none}\n.org-dock-hl{position:absolute;left:0;right:0;top:0;border-radius:10px;background:var(--org-hover);opacity:0;pointer-events:none;transition:transform 160ms var(--org-ease-out),height 160ms var(--org-ease-out),opacity 120ms}\n.org-dock-group{padding:8px 10px 2px;color:var(--org-text-secondary);font-size:12px}\n.org-dock-row{position:relative;display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:52px;padding:0 8px;border-radius:10px}\n.org-dock-row .org-parse-thumb.org-dock-thumb{width:36px;height:36px;border-radius:8px}\n.org-dock-thumb img{display:block;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity var(--org-fast)}\n.org-dock-thumb img[data-shown]{opacity:1}\n.org-dock-text{display:flex;flex-direction:column;gap:2px;min-width:0}\n.org-dock-title{overflow:hidden;font-size:13px;font-weight:500;white-space:nowrap;text-overflow:ellipsis}\n.org-dock-sub{display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;color:var(--org-text-secondary);font-size:12px;white-space:nowrap}\n.org-dock-sub span{overflow:hidden;text-overflow:ellipsis}\n.org-dock-reason{color:var(--org-danger)}\n.org-dock-end{display:flex;align-items:center;gap:8px;color:var(--org-text-secondary);font-size:12px;font-variant-numeric:tabular-nums}\n.org-dock-act{height:28px;min-height:0;padding:0 10px;border:0;border-radius:var(--org-radius-sm);background:color-mix(in srgb,var(--org-text) 8%,transparent);color:var(--org-text)!important;font-size:12px;font-weight:500;cursor:pointer}\n.org-dock-act:hover{background:color-mix(in srgb,var(--org-text) 14%,transparent)}\n.org-dock-act[data-tone=error]{background:transparent;color:var(--org-danger)!important}\n.org-dock-act[data-tone=error]:hover{background:var(--org-danger-soft)}\n.org-dock-stop{display:grid;place-items:center;width:28px;height:28px;min-height:0;padding:0;border:0;border-radius:var(--org-radius-sm);background:transparent;color:var(--org-text-secondary)!important;cursor:pointer}\n.org-dock-stop:hover{background:var(--org-hover);color:var(--org-text)!important}\n.org-dock-bar{display:flex;gap:3px;width:72px}\n.org-dock-bar i{position:relative;flex:1;height:3px;overflow:hidden;border-radius:2px;background:var(--org-border-control)}\n.org-dock-bar i::after{content:'';position:absolute;inset:0;background:var(--org-glow);transform:scaleX(0);transform-origin:left}\n.org-dock-bar [data-step=done]::after{transform:scaleX(1)}\n.org-dock-bar [data-step=current]::after{animation:org-dock-bar 2400ms cubic-bezier(.1,.6,.3,1) forwards}\n@keyframes org-dock-bar{to{transform:scaleX(.9)}}\n@media(prefers-reduced-motion:reduce){.org-dock-notice,.org-dock-ball,.org-dock-arc,.org-dock-bar i::after,.org-dock-dot{animation:none!important}.org-dock-window,.org-dock-window[data-open]{transform:none;transition:opacity 120ms}.org-dock-arc[data-step=current]{stroke-dashoffset:.5}.org-dock-bar [data-step=current]::after{transform:scaleX(.5)}}\n\n@container page (max-width:640px){.org-parse-col{padding-top:4px}.org-parse-count{display:none}.org-parse-detail{margin-left:0}.org-parse-chips{display:none}}\n@media(prefers-reduced-motion:reduce){.org-parse-orbit rect{animation:none;stroke-dasharray:none!important;opacity:.4!important}.org-parse-thumb[data-loading]{animation:none}}\n";
 
 // packages/dsh-content/dsh/client.source.js
-var h4 = React43.createElement, CSS_ID = "@dsh-plugins/dsh-content/client.css", inject = [];
-function icon4(createElement11) {
-  return createElement11(HugeiconsIcon, { icon: Bookmark02Icon, size: 16, "aria-hidden": !0 });
+var h6 = React45.createElement, CSS_ID = "@dsh-plugins/dsh-content/client.css", inject = [];
+function icon5(createElement13) {
+  return createElement13(HugeiconsIcon, { icon: Bookmark02Icon, size: 16, "aria-hidden": !0 });
 }
 function apply(ctx) {
   ctx.inject(["assistantApps", "connection"], (scope) => {
@@ -7588,17 +7807,17 @@ function apply(ctx) {
       let error = new Error(result?.error?.message || "\u5185\u5BB9\u8FD0\u8425\u8BF7\u6C42\u5931\u8D25");
       throw error.code = result?.error?.details?.domainCode || result?.error?.code, error.details = result?.error?.details || {}, error;
     };
-    function ContentApp({ active }) {
-      return h4(
+    function ContentApp({ active, floatSlot }) {
+      return h6(
         "main",
         { className: "dshp-content", "data-dshp-content": !0, "data-dshp-ui-effect": "glass", "aria-label": "\u5185\u5BB9\u8FD0\u8425" },
-        h4(SocialLibraryView, { call, active })
+        h6(SocialLibraryView, { call, active, floatSlot })
       );
     }
     scope.effect(() => {
       let style = document.createElement("style");
       return style.dataset.pluginCss = CSS_ID, style.textContent = CSS2 + SOCIAL_CSS + VIDEO_CSS + PARSE_CSS, document.head.appendChild(style), () => style.remove();
-    }), scope.effect(() => scope.assistantApps.register({ id: "dsh-content", label: "\u5185\u5BB9\u8FD0\u8425", order: 20, icon: icon4, component: ContentApp, companionConversation: !0 }));
+    }), scope.effect(() => scope.assistantApps.register({ id: "dsh-content", label: "\u5185\u5BB9\u8FD0\u8425", order: 20, icon: icon5, component: ContentApp, companionConversation: !0 }));
   });
 }
 
