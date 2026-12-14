@@ -7,6 +7,8 @@ import { PLATFORM_CATALOG, closedMessage, isPlatformOpen } from './social-catalo
 import { ParseStore } from './parse-state.js'
 import { PARSE_PLATFORMS, ParseToast, ParseTools, ParseView, parseUi, reveal, toast } from './parse-client.js'
 import { VideoStage } from './video-stage.js'
+import { Hint, TIP_TIMING } from './tip.js'
+import { ParseDock, STAGES } from './parse-dock.js'
 export { SOCIAL_CSS } from './social-styles.js'
 const h = React.createElement
 const { useState, useEffect, useLayoutEffect, useRef, useReducer } = React
@@ -23,10 +25,8 @@ const dateOf = ms => { const date = new Date(ms); return [date.getFullYear(), St
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
 const matches = (work, needle) => [work.title, work.author, work.description].some(text => typeof text === 'string' && text.toLowerCase().includes(needle))
 
-const IconButton = React.forwardRef(function IconButton({ label, hint = label, side = 'bottom', children, className = '', ...props }, ref) {
-  return h(Tooltip.Root, null,
-    h(Tooltip.Trigger, { asChild: true }, h('button', { ref, type: 'button', className: ('org-social-icon ' + className).trim(), 'aria-label': label, ...props }, children)),
-    h(Tooltip.Portal, null, h(Tooltip.Content, { className: 'org-social-tooltip', side, sideOffset: 6, collisionPadding: 8 }, hint)))
+const IconButton = React.forwardRef(function IconButton({ label, hint = label, side, children, className = '', ...props }, ref) {
+  return h(Hint, { label: hint, side }, h('button', { ref, type: 'button', className: ('org-social-icon ' + className).trim(), 'aria-label': label, ...props }, children))
 })
 
 // In the band (`band`) the choice is the page's view tabs: the host draws them as the band's segmented control and slides
@@ -50,13 +50,14 @@ function WholeState({ title, text, action, onAction, primary = false, busy = fal
       action ? h('button', { type: 'button', className: 'org-social-button' + (primary ? ' org-social-primary' : ''), onClick: busy ? undefined : onAction, 'aria-disabled': busy || undefined }, action) : null))
 }
 
-const PARSE_STAGE = { parsing: '读取作品', saving: '保存媒体' }
-
 function WorkCard({ work, selected, onOpen, parse }) {
   const [broken, setBroken] = useState(false)
   useEffect(() => setBroken(false), [work.cover])
   const images = work.type === 'images' && work.images?.length > 1 ? work.images.length : 0
-  const record = parse?.recordOf(work), working = record && Object.hasOwn(PARSE_STAGE, record.state), parsed = record && ['done', 'partial'].includes(record.state)
+  // A submitted link with no record yet is still being recognised: the card shows that first stage at once.
+  const record = parse?.recordOf(work), sending = parse?.sending(work)
+  const stage = sending ? 'recognizing' : record && ['parsing', 'saving'].includes(record.state) ? record.state : null
+  const working = stage !== null, parsed = record && ['done', 'partial'].includes(record.state)
   return h('article', { className: 'org-social-card', 'data-work-id': work.id },
     h('button', { type: 'button', className: 'org-social-card-open', onClick: event => onOpen(work, event), 'aria-label': '预览 ' + nameOf(work), 'aria-current': selected ? 'true' : undefined },
       h('span', { className: 'org-social-cover', 'data-parsing': working || undefined },
@@ -65,10 +66,11 @@ function WorkCard({ work, selected, onOpen, parse }) {
         work.author ? h('span', { className: 'org-social-hover-author', 'aria-hidden': true },
           work.authorAvatar ? h('img', { src: work.authorAvatar, alt: '' }) : h('span', { className: 'org-social-avatar' }, work.author.slice(0, 1)), h('span', null, work.author)) : null,
         parsed ? h('span', { className: 'org-social-parsed' }, '已解析') : null,
-        working ? h('span', { className: 'org-social-parsing', role: 'status' }, PARSE_STAGE[record.state], h('i', { 'data-state': record.state })) : null),
+        working ? h('span', { className: 'org-social-parsing', role: 'status' }, STAGES[stage === 'recognizing' ? 0 : stage === 'parsing' ? 1 : 2], h('i', { 'data-state': stage })) : null),
       h('span', { className: 'org-social-card-title' }, titleOf(work))),
     // Beside the card's button, never inside it: one button cannot hold another.
-    parse && !working ? h('button', { type: 'button', className: 'org-social-parse-act', onClick: () => parse.download(work) }, '下载') : null)
+    parse && !working ? h(Hint, { label: record ? '在解析里查看和下载' : '将尝试无水印解析后下载原素材' },
+      h('button', { type: 'button', className: 'org-social-parse-act', onClick: event => parse.download(work, event.currentTarget.getBoundingClientRect()) }, '下载')) : null)
 }
 
 function WorkGrid({ items, selected, onOpen, parse }) {
@@ -152,7 +154,7 @@ function FolderStrip({ browser, disabled }) {
       source.folderError ? h('button', { type: 'button', className: 'org-social-chip org-social-chip-error', onClick: () => void browser.loadFolders() }, '收藏夹读取失败，重试') : null))
 }
 
-export function SocialLibraryView({ call, active = true }) {
+export function SocialLibraryView({ call, active = true, floatSlot = null }) {
   const [, render] = useReducer(value => value + 1, 0)
   const settingsFocus = useMenuFocus()
   const [browser] = useState(() => new SocialBrowserState(call, render))
@@ -181,6 +183,7 @@ export function SocialLibraryView({ call, active = true }) {
     return () => window.removeEventListener('keydown', onKey, true)
   }, [active])
   const rootRef = useRef(null), listRef = useRef(null), closeTimerRef = useRef(null)
+  const dockRef = useRef(null), [sending, setSending] = useState([])
   const [showSkeleton, setShowSkeleton] = useState(false)
   const source = browser.source, query = browser.query(), status = source.status, connected = status.state === 'connected'
   const open = isPlatformOpen(source.platform)
@@ -288,22 +291,29 @@ export function SocialLibraryView({ call, active = true }) {
   const parseUiState = parseUi(parse)
   searchAvailable.current = parsing ? (parse.visible.length && !parseUiState.viewer ? 'parse' : false) : showBrowse && query.loaded && !selected && !source.qrOpen && !confirmOpen
   function pickView(next) { setView(next); setSearchOpen(false); setSearch('') }
-  // 下载 is how a person thinks of it; the files come from 内容解析, so it parses the work (once) and goes to its record.
-  // Only platforms 内容解析 reads take part.
+  const openRecord = id => { pickView('parse'); reveal(parse, id) }
+  // 下载 is how a person thinks of it; the files come from 内容解析. A new work is parsed where it is: the card shows its
+  // stage and a dot flies into the parse ball, and the page stays on 素材, since the person rarely wants the files right
+  // then. A work already parsed goes to its record. Only platforms 内容解析 reads take part.
   const cardParse = Object.hasOwn(PARSE_PLATFORMS, source.platform) ? {
     recordOf: work => parse.forWork(source.platform, work.id, work.sourceUrl),
-    download: work => {
+    sending: work => sending.some(item => item.key === work.id),
+    download: (work, from) => {
       const record = parse.forWork(source.platform, work.id, work.sourceUrl)
-      pickView('parse')
-      if (record) return reveal(parse, record.id)
-      parse.submit(work.sourceUrl).then(({ created, existing }) => {
-        const first = created[0]?.id || existing[0]?.id
-        if (first) reveal(parse, first)
-      }).catch(error => toast(parse, error.message))
+      if (record) return openRecord(record.id)
+      if (sending.some(item => item.key === work.id)) return
+      setSending(list => [{ key: work.id, title: nameOf(work), cover: work.cover, platform: source.platform }, ...list])
+      requestAnimationFrame(() => dockRef.current?.receive(from))
+      parse.submit(work.sourceUrl).catch(error => toast(parse, error.message)).finally(() => setSending(list => list.filter(item => item.key !== work.id)))
     },
   } : null
-  // The viewer steps aside at once: the page it would shrink back into is no longer on screen.
-  const downloadDetail = cardParse && selected ? () => { clearTimeout(closeTimerRef.current); source.selected = null; browser.notify(); cardParse.download(selected.work) } : null
+  // The viewer shrinks back into its card, and the dot leaves from that card's 下载.
+  const downloadDetail = cardParse && selected ? () => {
+    const work = selected.work
+    closeDetail()
+    const card = [...(rootRef.current?.querySelectorAll('[data-work-id]') || [])].find(node => node.dataset.workId === String(work.id))
+    cardParse.download(work, card?.querySelector('.org-social-cover')?.getBoundingClientRect())
+  } : null
   const refreshHint = readError ? '刷新，上次读取失败：' + readError : '刷新'
   const bar = h('header', { className: 'org-social-top', 'data-window-drag': true, 'data-vora-band': true },
     h('nav', { className: 'org-social-crumbs', ref: crumbsRef, 'aria-label': '位置' },
@@ -344,13 +354,14 @@ export function SocialLibraryView({ call, active = true }) {
       query.loaded && (query.loading || query.moreError) ? h('div', { className: 'org-social-more', role: 'status' }, query.moreError ? h(Feedback, { message: query.moreError, retry: () => void browser.retryWorks() }) : '正在读取更多…') : null)
   }
 
-  return h(Tooltip.Provider, { delayDuration: 400 }, h('section', { className: 'org-social', ref: rootRef, tabIndex: -1, 'aria-label': '内容运营', 'data-searching': (parsing ? parseUiState.searchOpen : searchOpen) || undefined, onKeyDown },
+  return h(Tooltip.Provider, TIP_TIMING, h('section', { className: 'org-social', ref: rootRef, tabIndex: -1, 'aria-label': '内容运营', 'data-searching': (parsing ? parseUiState.searchOpen : searchOpen) || undefined, onKeyDown },
     bar,
     h('div', { className: 'org-social-panel', 'data-vora-stage-panel': true },
       parsing ? h(ParseView, { store: parse, active }) : h(React.Fragment, null,
         showBrowse && (connected || query.loaded) && query.scope !== 'likes' ? h(FolderStrip, { browser, disabled: !connected }) : null,
         h('main', { className: 'org-social-main', ref: listRef, 'aria-busy': query.loading || undefined, onScroll: () => { query.scrollTop = listRef.current.scrollTop; maybeLoad() } }, content)),
       h(ParseToast, { store: parse })),
+    material ? h(ParseDock, { ref: dockRef, store: parse, slot: floatSlot, pending: sending, onOpenRecord: openRecord, onOpenAll: () => pickView('parse') }) : null,
     selected ? h(Dialog.Root, { open: true, onOpenChange: next => { if (!next) closeDetail() } },
       h(WorkReader, { selection: selected, source, call: browser.request.bind(browser), active: active && !selected.closing, blocked: !connected, items, onStep: stepDetail, onClose: closeDetail, onDownload: downloadDetail, fallbackFocus: rootRef })) : null,
     h(Dialog.Root, { open: source.qrOpen, onOpenChange: next => { if (!next) void browser.closeAuth() } }, h(Dialog.Portal, null,

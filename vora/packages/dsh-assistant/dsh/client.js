@@ -23178,7 +23178,15 @@ function ensureCss() {
       // The panel clips to its corners unless the product scrolls it itself (overflow: auto clips as well).
       ":where(.dshp-assistant-app-surface [data-vora-stage-panel]){overflow:clip}",
       ".dshp-assistant-app-surface[hidden]{display:none}",
-      ".dshp-assistant-companion-launcher{position:fixed;z-index:31;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;flex-direction:row;gap:7px;height:36px;border:1px solid var(--dshp-glass-line);border-radius:999px;padding:0 13px;background:var(--dshp-glass-surface-strong);-webkit-backdrop-filter:var(--dshp-glass-filter);backdrop-filter:var(--dshp-glass-filter);box-shadow:var(--dshp-glass-shadow);color:var(--dsw-alias-label-primary,#111);font:inherit;cursor:pointer;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .14s ease,box-shadow .16s ease,border-color .16s ease}",
+      // The page's floating corner: the 对话 launcher on the right, the page's own floats (its floatSlot) to its left, one
+      // height, one bottom edge and one material (U-015). A page's floats size and dress themselves with --dshp-float-*;
+      // the surface is near-solid so the text on them reads over any image behind (U-041).
+      ".dshp-assistant-float-rail{--dshp-float-height:36px;--dshp-float-surface:color-mix(in srgb,var(--dshp-glass-base) 88%,transparent);--dshp-float-filter:blur(40px) saturate(1.2);--dshp-float-line:var(--dshp-glass-line);--dshp-float-shadow:var(--dshp-glass-shadow);position:fixed;z-index:31;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:8px;pointer-events:none}",
+      ".dshp-assistant-float-rail>*{pointer-events:auto}",
+      ".dshp-assistant-float-rail[hidden]{display:none}",
+      ".dshp-assistant-float-slot{display:flex;align-items:center;gap:8px}",
+      ".dshp-assistant-float-slot:empty,.dshp-assistant-float-slot[hidden]{display:none}",
+      ".dshp-assistant-companion-launcher{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;flex-direction:row;gap:7px;height:var(--dshp-float-height);border:1px solid var(--dshp-float-line);border-radius:999px;padding:0 13px;background:var(--dshp-float-surface);-webkit-backdrop-filter:var(--dshp-float-filter);backdrop-filter:var(--dshp-float-filter);box-shadow:var(--dshp-float-shadow);color:var(--dsw-alias-label-primary,#111);font:inherit;cursor:pointer;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .14s ease,box-shadow .16s ease,border-color .16s ease}",
       ".dshp-assistant-companion-launcher:hover{border-color:var(--vora-edge-rail,color-mix(in srgb,var(--dsw-alias-state-business-primary,#3b76f6) 28%,var(--dshp-glass-line)));background:var(--dshp-glass-surface-strong);box-shadow:var(--dsw-shadow-lv3,0 14px 36px rgba(0,0,0,.18))}",
       ".dshp-assistant-companion-launcher:active{transform:scale(.97)}",
       // Adapted from Beautiful UI Loading State (Drive), MIT; see BeautifulUI-LICENSE.md.
@@ -23228,7 +23236,7 @@ function ensureCss() {
       '@starting-style{.dshp-hero-error-card[data-open="true"]{opacity:0;transform:scale(.9)}}',
       ".dshp-hero-divider{flex:none;width:1px;height:14px;margin:0 4px;background:var(--vora-edge-float,rgba(127,127,127,.24))}",
       '@media(forced-colors:active){.dshp-assistant-app-surface,.dshp-assistant-companion-launcher,[data-dshp-assistant-conversation-companion="true"]{border-color:CanvasText!important;background:Canvas!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}',
-      '@media(max-width:720px){.dshp-assistant-companion-launcher{right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));height:34px;padding:0 12px}[data-dshp-assistant-conversation-companion="true"]{inset:auto max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))!important;width:auto!important;height:min(72vh,620px)!important;height:min(72dvh,620px)!important;min-width:0!important;min-height:320px!important;border-radius:var(--vora-radius-card,var(--dsw-radius-lg))!important}.dshp-assistant-companion-controls{right:8px}}',
+      '@media(max-width:720px){.dshp-assistant-float-rail{--dshp-float-height:34px;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom))}.dshp-assistant-companion-launcher{padding:0 12px}[data-dshp-assistant-conversation-companion="true"]{inset:auto max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))!important;width:auto!important;height:min(72vh,620px)!important;height:min(72dvh,620px)!important;min-width:0!important;min-height:320px!important;border-radius:var(--vora-radius-card,var(--dsw-radius-lg))!important}.dshp-assistant-companion-controls{right:8px}}',
       APP_NAV_CSS,
       PARTNER_CHAT_CSS
     ].join("\n"), document.head.appendChild(tag);
@@ -23961,7 +23969,15 @@ function apply(ctx) {
       };
     }
     function AppStage(props) {
-      var apps = props.apps, eva = props.eva, hostRef = useRef60(null), companionLauncherRef = useRef60(null), companionRef = useRef60(null), previousCompanionExpandedRef = useRef60(!1), companionExpandedState = useState47(!1), companionExpanded = companionExpandedState[0], activeEntry = apps.entries.find(function(entry) {
+      var apps = props.apps, eva = props.eva, hostRef = useRef60(null), companionLauncherRef = useRef60(null), companionRef = useRef60(null), previousCompanionExpandedRef = useRef60(!1), companionExpandedState = useState47(!1), companionExpanded = companionExpandedState[0], floatSlotsState = useState47({}), floatSlots = floatSlotsState[0], floatSlotRefs = useRef60(/* @__PURE__ */ new Map());
+      function floatSlotRef(id3) {
+        return floatSlotRefs.current.has(id3) || floatSlotRefs.current.set(id3, function(node) {
+          floatSlotsState[1](function(current) {
+            return current[id3] === node ? current : Object.assign({}, current, { [id3]: node });
+          });
+        }), floatSlotRefs.current.get(id3);
+      }
+      var activeEntry = apps.entries.find(function(entry) {
         return entry.id === apps.activeId;
       }), offersCompanion = activeEntry?.companionConversation === !0 && eva !== null, showCompanion = offersCompanion && companionExpanded;
       function readEvaChat() {
@@ -24050,23 +24066,33 @@ function apply(ctx) {
           h9(PartnerChat, { store: chatStore, chatId: eva.id, partner: eva, settings: props.settings }),
           companionControls
         ) : null,
-        offersCompanion && !showCompanion ? h9(
-          "button",
-          {
-            ref: companionLauncherRef,
-            type: "button",
-            className: "dshp-assistant-companion-launcher",
-            "aria-label": evaRunning ? eva.name + " \u5904\u7406\u4E2D\uFF0C\u6253\u5F00\u5C0F\u7A97" : "\u6253\u5F00\u4E0E " + eva.name + " \u7684\u5C0F\u7A97",
-            "data-working": evaRunning ? "true" : "false",
-            onClick: function() {
-              companionExpandedState[1](!0);
-            }
-          },
-          evaRunning ? h9("span", { className: "dshp-assistant-loading-grid", "aria-hidden": !0 }, Array.from({ length: 9 }, function(_, index2) {
-            return h9("i", { key: index2, style: { animationDelay: (index2 % 3 + Math.abs(Math.floor(index2 / 3) - 1)) * 90 + "ms" } });
-          })) : companionChatIcon(h9),
-          h9("span", { className: "dshp-assistant-companion-launcher-label", role: "status" }, evaRunning ? "\u5904\u7406\u4E2D" : "\u5BF9\u8BDD")
-        ) : null,
+        // The open companion covers the corner, so the whole rail steps aside while it is up.
+        h9(
+          "div",
+          { className: "dshp-assistant-float-rail", hidden: showCompanion || void 0 },
+          apps.entries.filter(function(entry) {
+            return entry.component !== null;
+          }).map(function(entry) {
+            return h9("div", { key: entry.id, ref: floatSlotRef(entry.id), className: "dshp-assistant-float-slot", hidden: apps.activeId !== entry.id || void 0 });
+          }),
+          offersCompanion ? h9(
+            "button",
+            {
+              ref: companionLauncherRef,
+              type: "button",
+              className: "dshp-assistant-companion-launcher",
+              "aria-label": evaRunning ? eva.name + " \u5904\u7406\u4E2D\uFF0C\u6253\u5F00\u5C0F\u7A97" : "\u6253\u5F00\u4E0E " + eva.name + " \u7684\u5C0F\u7A97",
+              "data-working": evaRunning ? "true" : "false",
+              onClick: function() {
+                companionExpandedState[1](!0);
+              }
+            },
+            evaRunning ? h9("span", { className: "dshp-assistant-loading-grid", "aria-hidden": !0 }, Array.from({ length: 9 }, function(_, index2) {
+              return h9("i", { key: index2, style: { animationDelay: (index2 % 3 + Math.abs(Math.floor(index2 / 3) - 1)) * 90 + "ms" } });
+            })) : companionChatIcon(h9),
+            h9("span", { className: "dshp-assistant-companion-launcher-label", role: "status" }, evaRunning ? "\u5904\u7406\u4E2D" : "\u5BF9\u8BDD")
+          ) : null
+        ),
         apps.entries.filter(function(entry) {
           return entry.component !== null;
         }).map(function(entry) {
@@ -24083,7 +24109,7 @@ function apply(ctx) {
               "data-dshp-ui-effect": "glass",
               "aria-label": entry.label
             },
-            h9(entry.component, { active: selected, close: assistantApps.close })
+            h9(entry.component, { active: selected, close: assistantApps.close, floatSlot: floatSlots[entry.id] || null })
           );
         })
       );

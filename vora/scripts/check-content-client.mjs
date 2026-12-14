@@ -9,6 +9,9 @@ for (const key of ['window', 'document', 'HTMLElement', 'HTMLInputElement', 'HTM
   prior.set(key, Object.getOwnPropertyDescriptor(globalThis, key)); globalThis[key] = dom.window[key]
 }
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
+// jsdom has no ResizeObserver; Radix measures tooltip arrows with it.
+globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
+dom.window.Element.prototype.scrollIntoView = function () {}
 const require = createRequire(import.meta.url), React = require('react'), { createRoot } = require('react-dom/client'), { act } = React
 let client, app
 window.__ModuleLoader__ = { load({ factory }) { client = factory(require) } }
@@ -16,6 +19,7 @@ new Function('window', await readFile(new URL('../packages/dsh-content/dsh/clien
 const cleanups = [], calls = []
 let finishDetail = null
 let fail = false, nextName = '已恢复的收藏', pendingRefresh = null
+const parseRecords = []
 let statuses = [
   { platform: 'douyin', label: '抖音', state: 'saved', hasSavedSession: true, account: { id: 'one', name: '测试账号' }, auth: null },
   { platform: 'xiaohongshu', label: '小红书', state: 'disconnected', hasSavedSession: false, account: null, auth: null },
@@ -40,8 +44,11 @@ const rpc = async (_channel, endpoint, payload, signal) => {
     return { ok: true, value: { status: structuredClone(status), scope: 'favorites', folderId: '', folders: { items: [], cursor: null }, works: { items: [{ id: 'work', title: nextName, author: '作者', type: 'images', images: [], cover: '/cover', coverWidth: 600, coverHeight: 600 }], cursor: null } } }
   }
   if (endpoint === 'social/works') return { ok: true, value: { items: [], hasMore: false, cursor: null } }
-  if (endpoint === 'parse/records') return { ok: true, value: { records: [], moved: {} } }
-  if (endpoint === 'parse/submit') return { ok: true, value: { created: [{ id: 'parsed-work' }], existing: [] } }
+  if (endpoint === 'parse/records') return { ok: true, value: { records: structuredClone(parseRecords), moved: {} } }
+  if (endpoint === 'parse/submit') {
+    parseRecords.unshift({ id: 'parsed-work', platform: 'douyin', input: payload.text, state: 'parsing', createdAt: new Date().toISOString(), content: { id: 'work', title: '解析出的作品', author: '作者', kind: 'images' }, media: [] })
+    return { ok: true, value: { created: [{ id: 'parsed-work' }], existing: [] } }
+  }
   return { ok: true, value: structuredClone(statuses) }
 }
 client.apply({ inject(names, callback) {
@@ -52,7 +59,9 @@ let root = createRoot(document.getElementById('app'))
 const settle = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
 const find = label => { const node = [...document.querySelectorAll('button')].find(node => (node.getAttribute('aria-label') || node.textContent.trim()).endsWith(label)); assert.ok(node, 'Missing button: ' + label); return node }
 const click = async label => { await act(async () => { const node = find(label); if (node.getAttribute('role') === 'tab') node.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 })); node.click() }); await settle() }
-const mount = async () => { await act(async () => root.render(React.createElement(app.component, { active: true }))); await settle() }
+// The host's floating corner beside 对话: the page portals its parse ball here.
+const floatSlot = document.body.appendChild(document.createElement('div'))
+const mount = async () => { await act(async () => root.render(React.createElement(app.component, { active: true, floatSlot }))); await settle() }
 // Stands in for the host's own ⌘K / Ctrl+K session search, bound on the document as page handlers usually are.
 let hostShortcuts = 0
 document.addEventListener('keydown', event => { if (event.key === 'k' && (event.ctrlKey || event.metaKey)) hostShortcuts++ })
@@ -218,21 +227,41 @@ try {
   assert.equal(hostShortcuts, 0, 'with nothing to search the page still keeps the shortcut from the host')
   await act(async () => viewItem('素材').click()); await settle()
   assert.equal(document.querySelectorAll('.org-social-card').length, cardsInMaterial, 'back on 素材 the list is as it was')
-  // 下载 on a card or in the viewer parses the work and goes to 解析 at once; the viewer leaves without shrinking back.
+  // 下载 on a card parses the work where it is: the page stays on 素材, the card shows its stage and the parse ball in the
+  // host's floating corner lists it. A finished parse names itself beside the ball, and 去下载 goes to its record.
   const downloadButtons = () => [...document.querySelectorAll('.org-social-parse-act')]
   assert.deepEqual(downloadButtons().map(node => node.textContent), downloadButtons().map(() => '下载'), 'cards say 下载, never 解析')
+  assert.equal(floatSlot.querySelector('.org-dock-ball'), null, 'with no parse records the corner holds no ball')
   await act(async () => downloadButtons()[0].click()); await settle()
-  assert.equal(viewItem('解析').getAttribute('aria-checked'), 'true', 'a card 下载 lands on 解析')
+  assert.equal(viewItem('素材').getAttribute('aria-checked'), 'true', 'a card 下载 stays on 素材')
   assert.equal(calls.filter(row => row.endpoint === 'parse/submit').length, 1, 'a work not parsed yet is sent to 内容解析')
+  assert.match(document.querySelector('.org-social-parsing').textContent, /读取作品/, 'the card shows the stage it is in')
+  const ball = floatSlot.querySelector('.org-dock-ball')
+  assert.ok(ball, 'the parse ball sits in the host floating corner')
+  assert.match(floatSlot.querySelector('.org-dock-window').textContent, /进行中 1.*解析出的作品.*读取作品/, 'its window lists the work in progress with its stage')
+  await act(async () => ball.click()); await settle()
+  assert.equal(floatSlot.querySelector('.org-dock-window').hasAttribute('data-open'), true, 'a click on the ball opens the window too')
+  await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))); await settle()
+  assert.equal(floatSlot.querySelector('.org-dock-window').hasAttribute('data-open'), false, 'Esc closes the window')
+  assert.equal(document.querySelector('.org-social-card') !== null, true, 'and leaves the page as it was')
+  parseRecords[0].state = 'done'
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 1100)) }); await settle()
+  assert.match(floatSlot.querySelector('.org-dock-notice')?.textContent || '', /已解析 解析出的作品去下载/, 'a finished parse names itself beside the ball')
+  assert.ok(floatSlot.querySelector('.org-dock-dot'), 'and the ball marks a result not looked at yet')
+  assert.equal(document.querySelector('.org-social-parsed')?.textContent, '已解析', 'the card shows it is parsed')
+  await act(async () => floatSlot.querySelector('.org-dock-go').click()); await settle()
+  assert.equal(viewItem('解析').getAttribute('aria-checked'), 'true', '去下载 goes to 解析')
+  assert.equal(floatSlot.querySelector('.org-dock-ball'), null, 'on 解析 the ball steps away: the records are the page')
   await act(async () => viewItem('素材').click()); await settle()
+  // The viewer's 下载 on a work already parsed goes straight to its record, without parsing it again.
   await act(async () => document.querySelector('.org-social-card-open').click()); await settle()
   const readerDownload = document.querySelector('[role="dialog"] [aria-label="下载"]')
   assert.ok(readerDownload, 'the viewer offers 下载')
   assert.equal(readerDownload.nextElementSibling?.getAttribute('aria-label')?.startsWith('在'), true, '下载 sits left of opening it on the platform')
-  await act(async () => readerDownload.click()); await settle()
-  assert.equal(document.querySelector('[role="dialog"]'), null, 'the viewer steps aside at once')
-  assert.equal(viewItem('解析').getAttribute('aria-checked'), 'true', 'the viewer 下载 lands on 解析')
-  assert.equal(calls.filter(row => row.endpoint === 'parse/submit').length, 2)
+  await act(async () => readerDownload.click()); await act(async () => { await new Promise(resolve => setTimeout(resolve, 250)) }); await settle()
+  assert.equal(document.querySelector('[role="dialog"]'), null, 'the viewer steps aside')
+  assert.equal(viewItem('解析').getAttribute('aria-checked'), 'true', 'the viewer 下载 on a parsed work lands on its record')
+  assert.equal(calls.filter(row => row.endpoint === 'parse/submit').length, 1, 'a parsed work is not sent again')
   await act(async () => viewItem('素材').click()); await settle()
   assert.equal(document.querySelector('.org-social-search').getAttribute('data-open'), 'false')
   // Search filters the loaded list by title, author or text, and says when nothing matches.
@@ -283,7 +312,7 @@ try {
   assert.equal(pending.signal.aborted, true)
   release(); pendingRefresh = null; await settle()
   assert.doesNotMatch(document.body.textContent, /新账号的收藏/, 'late responses cannot populate another platform')
-  console.log('content client passed: Loader build, source switch in the bar, one grid without a layout switch, 下载 from a card or the viewer going to 解析, whole-card selection, reader shrink-back and focus, facts before the 显示正文 / 收起正文 text, nested image viewer/focus/Escape, gallery bounds, media retry, automatic restore, QR reattachment/cancellation, structured pauses with the failure light, search and its shortcut, 收藏 / 喜欢 switch with the folder strip, platform menu, account changes and stale responses')
+  console.log('content client passed: Loader build, source switch in the bar, one grid without a layout switch, 下载 parsing in place with the parse ball, its window, finished notice and 去下载, the viewer 下载 on a parsed work going to its record, whole-card selection, reader shrink-back and focus, facts before the 显示正文 / 收起正文 text, nested image viewer/focus/Escape, gallery bounds, media retry, automatic restore, QR reattachment/cancellation, structured pauses with the failure light, search and its shortcut, 收藏 / 喜欢 switch with the folder strip, platform menu, account changes and stale responses')
 } finally {
   await act(async () => root.unmount())
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
