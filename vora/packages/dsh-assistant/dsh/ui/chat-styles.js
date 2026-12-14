@@ -162,6 +162,8 @@ export const PARTNER_CHAT_CSS = `
 
 .pc-decision{display:flex;align-items:flex-start;gap:6px;min-width:0;color:var(--pc-t2);font-size:12px;line-height:1.5;overflow-wrap:anywhere}
 .pc-decision svg{flex:none;margin-top:2px}
+/* The call an approval was about shows its command in full; its line keeps to two. */
+.pc-decision[data-kind="approval"] span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .pc-decision[data-outcome="allowed"] svg,.pc-decision[data-outcome="answered"] svg{color:var(--pc-ok)}
 .pc-decision[data-outcome="rejected"] svg{color:var(--pc-error)}
 .pc-decision[data-outcome="cancelled"]{color:var(--pc-t3)}

@@ -164,7 +164,7 @@ function DecisionLine({ item, partnerName, nested = false }) {
   const seq = nested ? undefined : item.message.seq
   if (item.kind === 'approval') {
     const outcome = APPROVAL_OUTCOMES[content.outcome] ?? content.outcome
-    return h('div', { className: 'pc-decision', 'data-outcome': content.outcome, 'data-seq': seq },
+    return h('div', { className: 'pc-decision', 'data-kind': 'approval', 'data-outcome': content.outcome, 'data-seq': seq },
       content.outcome === 'allowed' ? h(ApprovedIcon) : h(RejectedIcon),
       h('span', null, `${outcome}：${content.reason || content.toolName || '操作'}`))
   }

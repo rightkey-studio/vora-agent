@@ -2,9 +2,10 @@
 // what the chat shows. The user's and the partner's words stand on their own;
 // consecutive steps of work (thinking, tool calls and their results, plans)
 // fold into one 工作过程 item. A decision the user made for a call still in
-// flight (an approval, an answer) belongs to that work item but stays visible
-// under its header; what the host noted (stops, errors, rebuilt contexts)
-// stands alone. Every item lists the seqs it shows, and items and their seqs
+// flight (a refusal, an answer) belongs to that work item but stays visible
+// under its header. An approval the user granted says nothing the call it let
+// through does not show, so the work item counts its row and shows no line.
+// What the host noted (stops, errors, rebuilt contexts) stands alone. Every item lists the seqs it shows, and items and their seqs
 // keep the stored order, so the chat accounts for every row in order.
 const WORK_ROLES = new Set(['thinking', 'tool_use', 'tool_result', 'plan'])
 const DECISION_ROLES = new Set(['approval', 'ask_user'])
@@ -14,6 +15,10 @@ export function buildTimeline(messages) {
   const items = []
   let work = null
   for (const message of messages) {
+    if (work && message.role === 'approval' && message.content.outcome === 'allowed') {
+      work.seqs.push(message.seq)
+      continue
+    }
     if (DECISION_ROLES.has(message.role) && work?.steps.some(step => step.kind === 'tool' && step.use && !step.result)) {
       work.seqs.push(message.seq)
       work.decisions.push({ kind: ITEM_KINDS[message.role], key: message.id, seqs: [message.seq], message })
