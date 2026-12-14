@@ -3,7 +3,7 @@
 // host-generated text, and the shared skills it switched off. Unknown fields
 // written by a later version are carried along untouched.
 
-const ROUTE_FIELDS = ['engine', 'preset', 'provider', 'model', 'reasoningEffort']
+const ROUTE_FIELDS = ['engine', 'preset', 'provider', 'model', 'reasoningEffort', 'permission']
 
 function cleanRoute(route) {
   if (!route || typeof route !== 'object' || typeof route.engine !== 'string' || !route.engine) return null

@@ -27,6 +27,7 @@ import { lstat, mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { EngineError } from '../engine/interface.js'
+import { PERMISSION_ASK, PERMISSION_AUTO, PERMISSION_FULL, permissionOf } from '../engine/permissions.js'
 import { silentLogger } from './app-server/client.js'
 import { AppServerHost } from './app-server/host.js'
 import { Method, Notification, ServerRequest } from './app-server/protocol.js'
@@ -54,10 +55,25 @@ const toolNames = tools => tools.map(tool => tool.name).sort().join('\n')
 // The one source of Codex models: the user's own Codex sign-in.
 export const CODEX_SOURCE = Object.freeze({ id: 'codex', name: 'Codex' })
 
+// What each permission mode is to Codex (Cindy's mapPermissionToCodex). `ask`,
 // Cindy's default (spec T-7): Codex asks before stepping outside the sandbox,
 // the user answers, and the sandbox lets it write in the working directory,
-// the partner's `workspace/`.
-export const CODEX_THREAD_POLICY = Object.freeze({ approvalPolicy: 'on-request', approvalsReviewer: 'user', sandbox: 'workspace-write' })
+// the partner's `workspace/`. `auto` keeps that sandbox and hands the question
+// to Codex's own reviewer, which asks the user only about what it will not
+// pass. `full` lifts the sandbox and asks nothing.
+export const CODEX_THREAD_POLICIES = Object.freeze({
+  [PERMISSION_ASK]: Object.freeze({ approvalPolicy: 'on-request', approvalsReviewer: 'user', sandbox: 'workspace-write' }),
+  [PERMISSION_AUTO]: Object.freeze({ approvalPolicy: 'on-request', approvalsReviewer: 'auto_review', sandbox: 'workspace-write' }),
+  [PERMISSION_FULL]: Object.freeze({ approvalPolicy: 'never', sandbox: 'danger-full-access' }),
+})
+const POLICY_KEYS = Object.freeze(['approvalPolicy', 'approvalsReviewer', 'sandbox'])
+const samePolicy = (a, b) => POLICY_KEYS.every(key => (a?.[key] ?? null) === (b?.[key] ?? null))
+const policyOf = params => Object.fromEntries(POLICY_KEYS.filter(key => params[key]).map(key => [key, params[key]]))
+// A policy as one turn takes it. The sandbox of a turn carries none of the
+// user's own `sandbox_workspace_write` settings, which a thread's does, so a
+// turn names its policy only while its thread cannot be loaded again with it.
+const SANDBOX_POLICIES = Object.freeze({ 'workspace-write': Object.freeze({ type: 'workspaceWrite' }), 'danger-full-access': Object.freeze({ type: 'dangerFullAccess' }) })
+const turnPolicy = ({ sandbox, ...policy }) => ({ ...policy, sandboxPolicy: SANDBOX_POLICIES[sandbox] })
 // A partner draws when asked, whatever the user's own Codex turns off for
 // their own threads (`[features] image_generation = false` in config.toml);
 // the image comes back as a tool result the chat shows (translator.js).
@@ -223,7 +239,7 @@ const turnIdOf = (method, params) => method === Notification.TurnStarted || meth
 const defaultModel = models => models.find(model => model.isDefault) ?? models[0] ?? null
 
 class CodexEngineHandle {
-  constructor(engine, spec, threadId, { route = null, delivered, configured = '', skills = null, history }) {
+  constructor(engine, spec, threadId, { route = null, delivered, configured = '', skills = null, policy = null, history }) {
     this.engine = engine
     this.spec = spec
     this.id = threadId
@@ -238,6 +254,8 @@ class CodexEngineHandle {
     this.configured = configured
     // The `skills.config` the thread was loaded with, and whether the partner's skills changed since.
     this.skills = skills
+    // The approval policy and sandbox the thread was loaded with.
+    this.policy = policy
     // Whether the session's skills or tools changed since the thread was loaded,
     // and whether the tools it serves differ from those the loaded thread listed.
     this.stale = false
@@ -293,7 +311,7 @@ class CodexEngineHandle {
     }
     if (!this.stale || !this.history) return
     const params = await this.engine.threadParams(this.spec, { threadId: this.id, excludeTurns: true }, this.route)
-    if (this.toolsChanged || this.settingsOutdated || !sameSkills(skillsOf(params), this.skills)) {
+    if (this.toolsChanged || this.settingsOutdated || !sameSkills(skillsOf(params), this.skills) || !samePolicy(policyOf(params), this.policy)) {
       await this.host.request(Method.ThreadUnsubscribe, { threadId: this.id }, { timeoutMs: this.timeouts.control })
       this.loaded = false
       await this.resume(params)
@@ -301,6 +319,13 @@ class CodexEngineHandle {
     this.stale = false
     this.toolsChanged = false
     this.settingsOutdated = false
+  }
+
+  // Another permission mode means another policy for the thread, which a
+  // loaded thread keeps: its settings are read again before its next turn.
+  // The model and effort go with every turn and need nothing here.
+  routeChanged() {
+    this.stale = true
   }
 
   // The thread's settings changed beyond skills and tools: it is loaded again before its next turn.
@@ -323,6 +348,7 @@ class CodexEngineHandle {
     this.history = true
     this.configured = params.developerInstructions ?? ''
     this.skills = skillsOf(params)
+    this.policy = policyOf(params)
     this.stale = false
     this.toolsChanged = false
     this.settingsOutdated = false
@@ -432,6 +458,8 @@ class CodexEngineHandle {
     const words = await this.userItems(input.text)
     if (this.stoppedBeforeStart(turn)) return
     const route = await this.engine.runningRoute(this.spec.currentRoute())
+    // A thread that never had a turn cannot be loaded again (load), so a mode chosen since it opened goes with the turn.
+    const policy = await this.engine.policy(this.spec.currentRoute())
     const context = this.context
     const items = [...(context ? [text(context)] : []), text(clockText(input.timeZone)), ...withFiles(words, input.staged?.files ?? []), ...(input.staged?.images ?? [])]
     // Codex may write a rollout from here on, even when no answer comes.
@@ -441,6 +469,7 @@ class CodexEngineHandle {
       clientUserMessageId: input.clientId,
       input: items,
       ...route,
+      ...(samePolicy(policy, this.policy) ? {} : turnPolicy(policy)),
     }, { timeoutMs: this.timeouts.turn })
     // The handoff went with an accepted turn; priming it again is ignored.
     if (this.context === context) this.context = null
@@ -869,10 +898,10 @@ export class CodexEngine {
   // The thread's settings; `route` mounts the partner's tools.
   async threadParams(spec, extra, route) {
     const instructions = codexInstructions(spec.prompt())
-    const [skills, isolation, { model }] = await Promise.all([this.skillsConfig(spec), this.isolationConfig(spec), this.runningRoute(spec.route)])
+    const [skills, isolation, { model }, policy] = await Promise.all([this.skillsConfig(spec), this.isolationConfig(spec), this.runningRoute(spec.route), this.policy(spec.currentRoute())])
     const config = { ...CODEX_THREAD_FEATURES, ...isolation, ...(skills ? { 'skills.config': skills } : {}), ...route?.threadConfig() }
     return {
-      ...extra, cwd: spec.workingDir, ...CODEX_THREAD_POLICY,
+      ...extra, cwd: spec.workingDir, ...policy,
       ...(model ? { model } : {}),
       ...(instructions ? { developerInstructions: instructions } : {}),
       ...(Object.keys(config).length ? { config } : {}),
@@ -951,7 +980,7 @@ export class CodexEngine {
       route?.close()
       throw error
     }
-    handle = new CodexEngineHandle(this, spec, response.thread.id, { route, delivered: params.developerInstructions ?? '', configured: params.developerInstructions ?? '', skills: skillsOf(params), history: false })
+    handle = new CodexEngineHandle(this, spec, response.thread.id, { route, delivered: params.developerInstructions ?? '', configured: params.developerInstructions ?? '', skills: skillsOf(params), policy: policyOf(params), history: false })
     this.handles.set(handle.id, handle)
     handle.subscribe()
     handle.loaded = true
@@ -1037,6 +1066,19 @@ export class CodexEngine {
 
   // Codex has one way of working; the partner's identity is what differs.
   async workModes() { return [] }
+
+  // Codex's own reviewer runs on the ChatGPT sign-in only (Cindy: an API key
+  // or another provider has no route to it), so `auto` is offered to that
+  // account alone. While nobody can be told to be signed in, it is not.
+  async permissionModes() {
+    const { account } = await this.host.readAccount({ timeoutMs: this.timeouts.catalog }).catch(() => ({ account: null }))
+    return [PERMISSION_ASK, ...(account?.type === 'chatgpt' ? [PERMISSION_AUTO] : []), PERMISSION_FULL]
+  }
+
+  /** The approval policy and sandbox of the route's permission mode, among the modes offered now. */
+  async policy(route) {
+    return CODEX_THREAD_POLICIES[permissionOf(route, await this.permissionModes())]
+  }
 
   // What the slash palette offers for the working directory (Cindy); any of
   // them is loaded by its `/name`. A name listed twice shows once.

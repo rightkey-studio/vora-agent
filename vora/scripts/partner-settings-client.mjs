@@ -369,6 +369,27 @@ export async function checkSettingsClient() {
     await choose('思考档位', '低默认')
     await until(() => registry.messages(partner.canonicalSessionId).filter(row => row.content.kind === 'model-change').length === 3, 'back to the default noted')
     assert.equal(registry.session(partner.canonicalSessionId).route.reasoningEffort, undefined, 'the default is chosen by naming no effort')
+    // The permission mode: full access is asked about every time it is entered and taken only on a yes; any other
+    // mode is taken at once. The toolbar shows the mode, full access in the warning tone, and the timeline notes it.
+    const permission = () => $('.pc-composer [role="combobox"][aria-label="审批方式"]')
+    const routePermission = () => registry.session(partner.canonicalSessionId).route?.permission
+    assert.equal(permission().textContent, '请求批准')
+    assert.deepEqual(await choose('审批方式', '完全访问可改任意文件、联网执行命令，不再询问'), ['请求批准工作区内可读写，越界的操作先问你', '完全访问可改任意文件、联网执行命令，不再询问'], 'each mode says what it allows; one the engine does not offer is not listed')
+    await until(() => byText('.pc-dialog-title', '开启完全访问？'), 'the full access confirmation')
+    assert.equal(routePermission(), undefined, 'nothing changes before the answer')
+    await click(byText('.pc-dialog button', '先不开'))
+    await until(() => !$('.pc-dialog'), 'the declined confirmation')
+    assert.deepEqual([routePermission(), permission().textContent, permission().dataset.tone], [undefined, '请求批准', undefined], 'declined, the mode stays')
+    await choose('审批方式', '完全访问可改任意文件、联网执行命令，不再询问')
+    await until(() => byText('.pc-dialog-title', '开启完全访问？'), 'asked again')
+    await click(byText('.pc-dialog button', '开启'))
+    await until(() => routePermission() === 'full' && !$('.pc-dialog'), 'full access taken')
+    await until(() => byText('.pc-divider', '审批方式改为「完全访问」'), 'the permission change noted')
+    assert.deepEqual([permission().textContent, permission().dataset.tone], ['完全访问', 'caution'])
+    await choose('审批方式', '请求批准工作区内可读写，越界的操作先问你')
+    await until(() => routePermission() === undefined && permission().textContent === '请求批准', 'back to asking without a confirmation')
+    assert.equal($('.pc-dialog'), null)
+    noNativeSelect()
     // A model the partner chooses itself (self_profile_update) shows in the toolbar, and a later effort change keeps it.
     await rpc('partners/model/set', { chatId: partner.id, provider: 'hx-source', model: 'hx-model-a' })
     await until(() => modelTrigger().textContent === '桩模型甲', 'the toolbar following a model chosen elsewhere')

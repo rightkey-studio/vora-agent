@@ -3027,3 +3027,11 @@
 - 根因：用例把核验窗口设成 `verifyMs: 15`、`pollMs: 3`。机器一忙，单次 HTTP 往返就超过 15ms，窗口里凑不齐两次稳定读数，确认结果随负载变化。产品默认是 12 秒窗口、500ms 轮询，不受影响。
 - 规则：用真实 HTTP 往返的用例，核验窗口留到数百毫秒（现为 `verifyMs: 300`），轮询间隔可以保持很短。等不到确认的反向用例会把整个窗口等完，所以窗口不必更大。用假 `fetch` 的用例没有这个问题，可以保持毫秒级窗口。
 - 回归验证：改后并行 40 份 0 失败，单次约 1.7 秒；其余家居检查各并行 30 份也都是 0 失败。
+
+## KB-308：Codex 线程的审批策略要靠重新加载线程来换，不能每轮带沙箱策略
+
+- 适用：`core/codex/engine.js` 里按审批方式（`ask` / `auto` / `full`）给 Codex 线程下发 `approvalPolicy`、`approvalsReviewer`、`sandbox`；2026-12-14 做三档审批时确定。
+- 契约：`thread/start` 和 `thread/resume` 的 `sandbox` 是模式名（`workspace-write`），线程会带上用户 `config.toml` 里 `sandbox_workspace_write` 的细节（联网、额外可写目录）。`turn/start` 的 `sandboxPolicy` 是完整策略对象（`{ type: 'workspaceWrite' }`），覆盖后这些细节全部丢掉，并且对线程是粘性的。已加载的线程保留打开时的策略；没有跑过一轮的线程没有 rollout，不能 `thread/resume`。
+- 失败方案：照 Cindy 每轮都带 `approvalPolicy` 和 `sandboxPolicy`。Cindy 自己管理可写目录所以没问题；我们的伙伴线程沿用用户的 Codex 配置，这样做会让配置了联网的用户每条联网命令都被询问。
+- 规则：换档只把句柄标成过期，下一轮 `load()` 重新算线程参数，策略和加载时不同就 `thread/unsubscribe` 后冷 `thread/resume`。只有「线程还没跑过一轮、换过档」这一种情况在第一轮的 `turn/start` 里带策略，保证完全访问不会比用户的选择多活一轮；这一轮结束后线程有了 rollout，下一轮照常重新加载。`auto` 只在 `account/read` 返回 `chatgpt` 账号时提供，审查器走的是官方登录的路由。
+- 回归验证：`check-partner-codex-engine.mjs` 直接起一条线程，依次断言：完全访问开线程的策略、首轮前改回 `ask` 时首轮带 `workspaceWrite`、第二轮重新加载且不再带策略、档位不变不重载、`auto` 的审查者、未知档位按 `ask`。`check-partner-engine.mjs` 在真实 DSH 会话上断言换档立即切预设、别处改过预设后下一轮被改回。

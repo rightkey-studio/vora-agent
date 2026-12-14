@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process'
 import { basename } from 'node:path'
 import { readableProjects } from '../partners/workbench.js'
 import { disabledSkills, memoryEnabled, withAuxiliaryRoute, withMemory, withPrimaryRoute, withSkill } from './capabilities.js'
+import { PERMISSION_ASK, PERMISSION_MODES, permissionOf } from './permissions.js'
 import { listProjectFiles } from './projects.js'
 
 // What the partner settings change, each through the owner of the data: the
@@ -130,8 +131,8 @@ export class PartnerSettings {
   async model(chatId) {
     const view = this.routeView(chatId)
     const engine = this.conductor.engines.get(view.route.engine)
-    const [catalog, workModes] = await Promise.all([this.catalog(view.route.engine), engine ? engine.workModes() : []])
-    return { ...view, catalog, workModes, picks: this.picks.read() }
+    const [catalog, workModes, permissionModes] = await Promise.all([this.catalog(view.route.engine), engine ? engine.workModes() : [], this.permissionModes(view.route)])
+    return { ...view, catalog, workModes, permissionModes, picks: this.picks.read() }
   }
 
   // Only a model its engine lists now can be starred; unstarring always works.
@@ -228,6 +229,26 @@ export class PartnerSettings {
     if (!catalog.sources.find(row => row.id === provider)?.models.some(row => row.id === model)) throw new PartnerError('invalid-route', '这个模型当前不可用')
     this.registry.update(partnerId, { capabilities: capabilities => withAuxiliaryRoute(capabilities, { engine: route.engine, provider, model }) })
     return this.auxiliaryModel(partnerId)
+  }
+
+  // The permission modes the engine of `route` offers now, in order of how
+  // much they allow, and the one the route runs with. An engine that cannot
+  // run now offers nothing.
+  async permissionModes(route) {
+    const engine = this.conductor.engines.get(route.engine)
+    const offered = engine ? await engine.permissionModes().catch(() => []) : []
+    return { current: permissionOf(route, offered), options: Object.values(PERMISSION_MODES).filter(mode => offered.includes(mode.id)) }
+  }
+
+  // Only a mode the engine of the next input offers is taken. The route keeps
+  // its model and the rest; `ask` is stored as no mode at all.
+  async setPermission(chatId, mode) {
+    const { route } = this.routeView(chatId)
+    const engine = this.conductor.engine(route.engine)
+    if (!(await engine.permissionModes()).includes(mode)) throw new PartnerError('invalid-route', '这种审批方式当前不可用')
+    const { permission: _previous, ...base } = route
+    const view = await this.applyRoute(chatId, mode === PERMISSION_ASK ? base : { ...base, permission: mode })
+    return { ...view, permissionModes: await this.permissionModes(view.route) }
   }
 
   async setWorkMode(partnerId, preset) {

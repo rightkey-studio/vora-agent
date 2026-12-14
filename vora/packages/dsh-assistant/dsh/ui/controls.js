@@ -45,12 +45,12 @@ export function TooltipProvider({ children }) {
 // and only refuses to open (KB-168). `display` words the chosen option on the
 // trigger when its label alone would not say what is chosen; `variant: 'bar'`
 // is the borderless trigger of the composer's toolbar, opening upwards.
-export function PartnerSelect({ label, value, groups, onValueChange, busy = false, placeholder = '请选择', id, display = option => option.label, variant }) {
+export function PartnerSelect({ label, value, groups, onValueChange, busy = false, placeholder = '请选择', id, display = option => option.label, variant, tone }) {
   const container = React.useContext(PortalContainer)
   const [open, setOpen] = React.useState(false)
   const current = groups.flatMap(group => group.options).find(option => option.value === value)
   return h(Select.Root, { value, onValueChange, open, onOpenChange: next => setOpen(next && !busy) },
-    h(Select.Trigger, { id, className: 'pc-select-trigger', 'data-variant': variant, 'aria-label': label, 'aria-busy': busy ? 'true' : undefined, 'aria-disabled': busy ? 'true' : undefined },
+    h(Select.Trigger, { id, className: 'pc-select-trigger', 'data-variant': variant, 'data-tone': tone, 'aria-label': label, 'aria-busy': busy ? 'true' : undefined, 'aria-disabled': busy ? 'true' : undefined },
       h('span', { className: 'pc-select-value' }, h(Select.Value, { placeholder }, current ? display(current) : null)),
       h(Select.Icon, { asChild: true }, h(ChevronIcon, { className: 'pc-chevron' }))),
     h(Select.Portal, { container },
@@ -58,8 +58,8 @@ export function PartnerSelect({ label, value, groups, onValueChange, busy = fals
         h(Select.Viewport, null, groups.map((group, index) => h(Select.Group, { key: group.label ?? index },
           index > 0 ? h(Select.Separator, { className: 'pc-menu-separator' }) : null,
           group.label ? h(Select.Label, { className: 'pc-menu-label' }, group.label) : null,
-          group.options.map(option => h(Select.Item, { key: option.value, value: option.value, disabled: option.disabled, className: 'pc-menu-item', 'data-kind': option.hint ? 'hint' : undefined },
-            h('span', { className: 'pc-menu-text' }, h(Select.ItemText, null, option.label), option.note ? h('span', { className: 'pc-menu-note' }, option.note) : null),
+          group.options.map(option => h(Select.Item, { key: option.value, value: option.value, disabled: option.disabled, className: 'pc-menu-item', 'data-kind': option.hint ? 'hint' : option.description ? 'described' : undefined },
+            h('span', { className: 'pc-menu-text' }, h(Select.ItemText, null, option.label), option.note || option.description ? h('span', { className: 'pc-menu-note' }, option.note ?? option.description) : null),
             h(Select.ItemIndicator, { className: 'pc-menu-check' }, h(CheckIcon))))))))))
 }
 

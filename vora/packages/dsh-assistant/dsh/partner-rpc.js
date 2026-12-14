@@ -11,7 +11,7 @@ const PAGE_SIZE = 200
 const CHAT_ENDPOINTS = ['partners/list', 'partners/chat', 'partners/events', 'partners/send', 'partners/interrupt', 'partners/queue/hold', 'partners/queue/release', 'partners/queue/edit', 'partners/queue/remove', 'partners/queue/resume', 'partners/respond', 'partners/attachment', 'partners/suggestion', 'partners/compact']
 const TASK_ENDPOINTS = ['tasks/list', 'tasks/draft', 'tasks/rename', 'tasks/delete']
 const SETTINGS_ENDPOINTS = ['partners/create', 'partners/profile', 'partners/profile/update', 'partners/avatar', 'partners/avatar/upload', 'partners/memory', 'partners/memory/update', 'partners/memory/remove', 'partners/memory/enabled', 'partners/memory/user',
-  'partners/model', 'partners/model/describe', 'partners/model/set', 'partners/model/favorite', 'partners/work-mode/set', 'partners/auxiliary-model', 'partners/auxiliary-model/set', 'partners/tools', 'partners/skills', 'partners/skills/set', 'partners/skills/remove', 'partners/projects', 'partners/projects/set', 'partners/projects/pick', 'partners/projects/files',
+  'partners/model', 'partners/model/describe', 'partners/model/set', 'partners/model/favorite', 'partners/permission/set', 'partners/work-mode/set', 'partners/auxiliary-model', 'partners/auxiliary-model/set', 'partners/tools', 'partners/skills', 'partners/skills/set', 'partners/skills/remove', 'partners/projects', 'partners/projects/set', 'partners/projects/pick', 'partners/projects/files',
   'partners/history/search', 'partners/folder', 'partners/folder/open',
   'partners/engines', 'partners/engines/codex/disconnect', 'partners/engines/codex/restore', 'partners/engines/codex/open-app', 'partners/engines/codex/own-config',
   'partners/pause', 'partners/hide', 'partners/pin', 'partners/delete']
@@ -223,6 +223,10 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     'partners/model/set': payload => {
       const { chatId, engine, provider, model, reasoningEffort } = chatOf('partners/model/set', payload, ['provider', 'model'], ['engine', 'reasoningEffort'])
       return settings.setModel(chatId, { ...(engine === undefined ? {} : { engine: text(engine, 'engine ') }), provider: text(provider, 'provider '), model: text(model, 'model '), ...(reasoningEffort === undefined ? {} : { reasoningEffort: text(reasoningEffort, 'reasoningEffort ') }) })
+    },
+    'partners/permission/set': payload => {
+      const { chatId, mode } = chatOf('partners/permission/set', payload, ['mode'])
+      return settings.setPermission(chatId, text(mode, 'mode '))
     },
     'partners/model/favorite': payload => {
       const { engine, provider, model, favorite } = fields('partners/model/favorite', payload, ['engine', 'provider', 'model', 'favorite'])

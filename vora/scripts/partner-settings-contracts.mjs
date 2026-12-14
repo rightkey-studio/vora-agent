@@ -148,6 +148,27 @@ export async function checkSettingsContracts() {
     assert.deepEqual(notes().at(-1).content, { kind: 'model-change', provider: 'hx-source', model: 'hx-model-b', modelName: '桩模型乙' }, 'back to the default effort is noted too')
     await rpc('partners/model/set', { chatId: id, provider: 'hx-source', model: 'hx-model-b' })
     assert.equal(notes().length, 2, 'choosing the current route notes nothing; a refused one neither')
+
+    // Permission modes: only what the engine offers is taken; the route keeps its model, `ask` is stored as no mode,
+    // the timeline notes each change by name, and the live session is told at once.
+    const permissionNotes = () => registry.messages(registry.get(id).canonicalSessionId).filter(row => row.content.kind === 'permission-change').map(row => row.content)
+    assert.deepEqual((await rpc('partners/model', { chatId: id })).permissionModes, { current: 'ask', options: [{ id: 'ask', name: '请求批准', description: '工作区内可读写，越界的操作先问你' }, { id: 'full', name: '完全访问', description: '可改任意文件、联网执行命令，不再询问' }] })
+    await assert.rejects(rpc('partners/permission/set', { chatId: id, mode: 'auto' }), /当前不可用/, 'a mode the engine does not offer')
+    await assert.rejects(rpc('partners/permission/set', { chatId: id, mode: 'hx-root' }), /当前不可用/)
+    await assert.rejects(rpc('partners/permission/set', { chatId: id }), /缺少参数 mode/)
+    await assert.rejects(rpc('partners/permission/set', { chatId: id, mode: 'full', extra: 1 }), /extra/)
+    assert.deepEqual(permissionNotes(), [], 'a refused mode notes nothing')
+    const full = await rpc('partners/permission/set', { chatId: id, mode: 'full' })
+    assert.deepEqual([full.route, full.permissionModes.current], [{ engine: 'hx-scripted', preset: 'standard', provider: 'hx-source', model: 'hx-model-b', permission: 'full' }, 'full'])
+    assert.equal(first.spec.currentRoute().permission, 'full', 'the live session reads the mode')
+    assert.equal(engine.handles.length, 1, 'a permission mode keeps the native session')
+    assert.deepEqual(permissionNotes(), [{ kind: 'permission-change', permission: 'full', permissionName: '完全访问' }])
+    await rpc('partners/permission/set', { chatId: id, mode: 'full' })
+    assert.equal(permissionNotes().length, 1, 'choosing the current mode notes nothing')
+    const asked = await rpc('partners/permission/set', { chatId: id, mode: 'ask' })
+    assert.deepEqual([asked.route, asked.permissionModes.current], [{ engine: 'hx-scripted', preset: 'standard', provider: 'hx-source', model: 'hx-model-b' }, 'ask'])
+    assert.deepEqual(permissionNotes().at(-1), { kind: 'permission-change', permission: 'ask', permissionName: '请求批准' })
+    assert.equal(notes().length, 2, 'a permission mode is no model change')
     await assert.rejects(rpc('partners/work-mode/set', { partnerId: id, preset: 'hx-missing' }), /工作方式当前不可用/)
     const canonicalId = registry.get(id).canonicalSessionId
     await rpc('partners/work-mode/set', { partnerId: id, preset: 'hx-mode' })
