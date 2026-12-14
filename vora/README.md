@@ -20,7 +20,7 @@ Vora Agent 是 Vora 的本地 Agent：以 DSH 为底座，用一组独立插件�
 | `packages/dsh-vora` | Vora 接入层：启动与登录的入口舞台（可暂不登录）、侧栏底部账户入口、`voraAccount` 服务 | [Vora 连接](docs/dsh-plugin/vora.md) |
 | `packages/dsh-remote` | 交互层：配对设备和受控远程接入既有 DSH Web | [Remote](docs/dsh-plugin/dsh-remote.md) |
 
-工作台与内容运营已经独立成包，左侧主导航以「新对话」开头，下面是官方面板和各产品，健身饮食与[资讯热点](docs/dsh-plugin/news.md)也从这里进入，不常用的收进「更多」。[Vora 连接](docs/dsh-plugin/vora.md)已建包，目前是模拟登录；内容解析、AIGC 创作与管理员插件尚未建包；产品必须登录 Vora 才能使用，Agent Desktop 已雪藏；哪些插件预装、哪些作为扩展，以及 Vora 登录与模型算力的设计见[插件分层与交付](docs/Knowledge/architecture/system-architecture.md#1-插件分层与交付)与[产品边界与操作契约](docs/Knowledge/architecture/system-architecture.md#5-产品边界与操作契约)。
+工作台与内容运营已经独立成包，左侧主导航以「新对话」开头，下面是官方面板和各产品，健身饮食与[资讯热点](docs/dsh-plugin/news.md)也从这里进入，不常用的收进「更多」。[Vora 连接](docs/dsh-plugin/vora.md)已建包；内容解析正在并入[内容运营](docs/dsh-plugin/content.md#内容解析)，AIGC 创作与管理员插件尚未建包；产品以 Vora 账号为主、可以暂不登录，Agent Desktop 已雪藏；哪些插件预装、哪些作为扩展，以及 Vora 登录与模型算力的设计见[插件分层与交付](docs/Knowledge/architecture/system-architecture.md#1-插件分层与交付)与[产品边界与操作契约](docs/Knowledge/architecture/system-architecture.md#5-产品边界与操作契约)。
 
 ## 安装（Web Profile）
 

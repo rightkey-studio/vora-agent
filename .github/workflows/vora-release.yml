@@ -45,6 +45,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: vora/.node-version
+      # The content resolver (dsh-content's parse binary) is built from source for every target.
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: vora/packages/dsh-content/resolver/go.mod
+          cache-dependency-path: vora/packages/dsh-content/resolver/go.sum
       - name: Read vora/release.json
         id: release
         run: |
@@ -59,6 +64,9 @@ jobs:
       - run: npm ci --prefix vora && npm ci --prefix vora/runtime
       - name: Client bundles are committed
         run: npm run build:clients --prefix vora && git diff --exit-code
+      - name: Content resolver tests
+        working-directory: vora/packages/dsh-content/resolver
+        run: go vet ./... && go test ./...
       - name: Plugin checks
         run: DSH_RUNTIME_ROOT=$(realpath vora/runtime/node_modules/@deepseek-ai/dsh) npm run check --prefix vora
       - name: Open the draft release
@@ -89,6 +97,11 @@ jobs:
         with:
           node-version-file: vora/.node-version
           cache: pnpm
+      # The content resolver (dsh-content's parse binary) is built from source for every target.
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: vora/packages/dsh-content/resolver/go.mod
+          cache-dependency-path: vora/packages/dsh-content/resolver/go.sum
       - run: pnpm install --frozen-lockfile
       - run: npm ci --prefix vora
       # The default shell: PowerShell on Windows, as upstream packages there. Git Bash puts GNU tar
@@ -124,6 +137,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: vora/.node-version
+      # The content resolver (dsh-content's parse binary) is built from source for every target.
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: vora/packages/dsh-content/resolver/go.mod
+          cache-dependency-path: vora/packages/dsh-content/resolver/go.sum
       - run: node vora/scripts/package.mjs plugins
       - name: Stage on the draft release
         if: startsWith(github.ref, 'refs/tags/v') || inputs.publish

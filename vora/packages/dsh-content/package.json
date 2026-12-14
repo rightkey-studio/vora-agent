@@ -5,6 +5,7 @@
   "type": "module",
   "private": true,
   "license": "MIT",
+  "files": ["dsh", "native", "cordis.patch.yml", "README.md"],
   "exports": {
     ".": "./dsh/index.js",
     "./dsh": "./dsh/index.js",

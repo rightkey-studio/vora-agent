@@ -1,14 +1,16 @@
 import * as React from 'react'
 import { Dialog, DropdownMenu, RadioGroup, Tabs, Tooltip } from 'radix-ui'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { Album02Icon, ArrowDown01Icon, ArrowLeft01Icon, ArrowRight01Icon, ArrowUp01Icon, Cancel01Icon, DashboardSquare02Icon, FavouriteIcon, GridViewIcon, LinkSquare01Icon, PlayIcon, RefreshIcon, Search01Icon, Settings01Icon, StarIcon, Tick02Icon } from '@hugeicons/core-free-icons'
+import { Album02Icon, ArrowDown01Icon, ArrowLeft01Icon, ArrowRight01Icon, ArrowUp01Icon, Cancel01Icon, Download04Icon, FavouriteIcon, LinkSquare01Icon, PlayIcon, RefreshIcon, Search01Icon, Settings01Icon, StarIcon, Tick02Icon } from '@hugeicons/core-free-icons'
 import { SocialBrowserState } from './social-state.js'
 import { PLATFORM_CATALOG, closedMessage, isPlatformOpen } from './social-catalog.js'
+import { ParseStore } from './parse-state.js'
+import { PARSE_PLATFORMS, ParseToast, ParseTools, ParseView, parseUi, reveal, toast } from './parse-client.js'
+import { VideoStage } from './video-stage.js'
 export { SOCIAL_CSS } from './social-styles.js'
 const h = React.createElement
 const { useState, useEffect, useLayoutEffect, useRef, useReducer } = React
 const LABELS = Object.fromEntries(Object.entries(PLATFORM_CATALOG).map(([id, entry]) => [id, entry.name]))
-const VIEW_KEY = 'dsh-content:view'
 const ALL_FAVORITES = 'favorites:'
 const icon = (value, size = 16) => h(HugeiconsIcon, { icon: value, size, strokeWidth: 1.5, 'aria-hidden': true })
 // The same Hugeicons outline, filled: the source switch reads at a glance as 收藏 (star) and 喜欢 (heart).
@@ -20,12 +22,6 @@ const compact = value => new Intl.NumberFormat('zh-CN', { notation: 'compact', m
 const dateOf = ms => { const date = new Date(ms); return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-') }
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
 const matches = (work, needle) => [work.title, work.author, work.description].some(text => typeof text === 'string' && text.toLowerCase().includes(needle))
-
-// The layout choice is this viewer's own convenience; losing it only restores the default.
-function readLayout() {
-  try { return JSON.parse(window.localStorage.getItem(VIEW_KEY) || '{}').layout === 'grid' ? 'grid' : 'masonry' } catch { return 'masonry' }
-}
-function saveLayout(layout) { try { window.localStorage.setItem(VIEW_KEY, JSON.stringify({ layout })) } catch {} }
 
 const IconButton = React.forwardRef(function IconButton({ label, hint = label, side = 'bottom', children, className = '', ...props }, ref) {
   return h(Tooltip.Root, null,
@@ -54,65 +50,29 @@ function WholeState({ title, text, action, onAction, primary = false, busy = fal
       action ? h('button', { type: 'button', className: 'org-social-button' + (primary ? ' org-social-primary' : ''), onClick: busy ? undefined : onAction, 'aria-disabled': busy || undefined }, action) : null))
 }
 
-function WorkCard({ work, selected, onOpen }) {
+const PARSE_STAGE = { parsing: '读取作品', saving: '保存媒体' }
+
+function WorkCard({ work, selected, onOpen, parse }) {
   const [broken, setBroken] = useState(false)
-  const initialRatio = work.coverWidth > 0 && work.coverHeight > 0 ? work.coverWidth / work.coverHeight : 4 / 5
-  const [ratio, setRatio] = useState(initialRatio)
-  useEffect(() => { setBroken(false); setRatio(initialRatio) }, [work.cover, initialRatio])
+  useEffect(() => setBroken(false), [work.cover])
   const images = work.type === 'images' && work.images?.length > 1 ? work.images.length : 0
+  const record = parse?.recordOf(work), working = record && Object.hasOwn(PARSE_STAGE, record.state), parsed = record && ['done', 'partial'].includes(record.state)
   return h('article', { className: 'org-social-card', 'data-work-id': work.id },
     h('button', { type: 'button', className: 'org-social-card-open', onClick: event => onOpen(work, event), 'aria-label': '预览 ' + nameOf(work), 'aria-current': selected ? 'true' : undefined },
-      h('span', { className: 'org-social-cover', style: { '--cover-ratio': ratio } },
-        work.cover && !broken ? h('img', { src: work.cover, alt: '', loading: 'lazy', onLoad: event => { const image = event.currentTarget; if (image.naturalWidth && image.naturalHeight) setRatio(image.naturalWidth / image.naturalHeight) }, onError: () => setBroken(true) }) : h('span', { className: 'org-social-cover-missing' }, '封面不可用'),
+      h('span', { className: 'org-social-cover', 'data-parsing': working || undefined },
+        work.cover && !broken ? h('img', { src: work.cover, alt: '', loading: 'lazy', onError: () => setBroken(true) }) : h('span', { className: 'org-social-cover-missing' }, '封面不可用'),
         h('span', { className: 'org-social-kind', 'aria-label': work.type === 'video' ? '视频' : images ? '图文，' + images + ' 张' : '图文' }, icon(work.type === 'video' ? PlayIcon : Album02Icon, 12), images ? images : null),
         work.author ? h('span', { className: 'org-social-hover-author', 'aria-hidden': true },
-          work.authorAvatar ? h('img', { src: work.authorAvatar, alt: '' }) : h('span', { className: 'org-social-avatar' }, work.author.slice(0, 1)), h('span', null, work.author)) : null),
-      h('span', { className: 'org-social-card-title' }, titleOf(work))))
+          work.authorAvatar ? h('img', { src: work.authorAvatar, alt: '' }) : h('span', { className: 'org-social-avatar' }, work.author.slice(0, 1)), h('span', null, work.author)) : null,
+        parsed ? h('span', { className: 'org-social-parsed' }, '已解析') : null,
+        working ? h('span', { className: 'org-social-parsing', role: 'status' }, PARSE_STAGE[record.state], h('i', { 'data-state': record.state })) : null),
+      h('span', { className: 'org-social-card-title' }, titleOf(work))),
+    // Beside the card's button, never inside it: one button cannot hold another.
+    parse && !working ? h('button', { type: 'button', className: 'org-social-parse-act', onClick: () => parse.download(work) }, '下载') : null)
 }
 
-// Masonry keeps source order and reserves each card's whole height; switching layouts slides every visible card from
-// its old cell to its new one, while cards outside the viewport simply take their place.
-function WorkGrid({ items, layout, selected, onOpen, flip }) {
-  const ref = useRef(null)
-  useLayoutEffect(() => {
-    const grid = ref.current
-    if (!grid) return
-    let frame
-    const measure = () => {
-      const cards = [...grid.children]
-      if (layout !== 'masonry') { for (const card of cards) card.style.gridRowEnd = ''; return }
-      const gap = parseFloat(getComputedStyle(grid).getPropertyValue('--masonry-gap')) || 0
-      const spans = cards.map(card => Math.ceil(card.firstElementChild.getBoundingClientRect().height + gap))
-      cards.forEach((card, index) => { card.style.gridRowEnd = 'span ' + spans[index] })
-    }
-    const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(measure) }
-    const observer = layout === 'masonry' && typeof ResizeObserver === 'function' ? new ResizeObserver(schedule) : null
-    for (const card of grid.children) observer?.observe(card.firstElementChild)
-    window.addEventListener('resize', schedule)
-    measure()
-    const before = flip.current; flip.current = null
-    if (before && !reducedMotion()) {
-      const viewport = grid.closest('.org-social-main')?.getBoundingClientRect()
-      const visible = rect => !viewport || (rect.bottom > viewport.top && rect.top < viewport.bottom)
-      const moved = []
-      for (const card of grid.children) {
-        const old = before.get(card.getAttribute('data-work-id')), now = card.getBoundingClientRect()
-        if (!old || !now.width || !visible(old) || !visible(now)) continue
-        card.style.transformOrigin = '0 0'; card.style.transition = 'none'
-        card.style.transform = `translate(${old.left - now.left}px, ${old.top - now.top}px) scale(${old.width / now.width}, ${old.height / now.height})`
-        moved.push(card)
-      }
-      if (moved.length) {
-        grid.getBoundingClientRect()
-        requestAnimationFrame(() => {
-          for (const card of moved) { card.style.transition = 'transform 200ms var(--org-ease-move)'; card.style.transform = '' }
-          setTimeout(() => { for (const card of moved) { card.style.transition = ''; card.style.transformOrigin = '' } }, 220)
-        })
-      }
-    }
-    return () => { cancelAnimationFrame(frame); observer?.disconnect(); window.removeEventListener('resize', schedule) }
-  }, [items, layout])
-  return h('div', { className: 'org-social-grid', 'data-layout': layout, ref }, ...items.map(work => h(WorkCard, { key: work.id, work, selected: selected?.work.id === work.id, onOpen })))
+function WorkGrid({ items, selected, onOpen, parse }) {
+  return h('div', { className: 'org-social-grid' }, ...items.map(work => h(WorkCard, { key: work.id, work, selected: selected?.work.id === work.id, onOpen, parse })))
 }
 
 // ⌘K on macOS and Ctrl+K elsewhere, as the platform's own apps use it; the keycap shows the one that applies.
@@ -120,15 +80,15 @@ const APPLE = /mac|iphone|ipad/i.test(window.navigator?.userAgentData?.platform 
 const SEARCH_KEYS = APPLE ? { label: '⌘K', aria: 'Meta+K' } : { label: 'Ctrl K', aria: 'Control+K' }
 const isSearchShortcut = event => event.key?.toLowerCase() === 'k' && !event.altKey && !event.shiftKey && (APPLE ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey)
 
-const SearchBox = React.forwardRef(function SearchBox({ value, open, onChange, onOpenChange }, ref) {
+const SearchBox = React.forwardRef(function SearchBox({ value, open, onChange, onOpenChange, label = '搜索作品', placeholder = '搜索标题、作者或正文' }, ref) {
   const input = useRef(null)
   // The field stays mounted while collapsed, so focus moves at once and no keystroke typed right after the click is lost.
   const focus = () => input.current?.focus()
   React.useImperativeHandle(ref, () => ({ open: () => { onOpenChange(true); input.current?.focus(); input.current?.select() } }))
   return h('div', { className: 'org-social-search', 'data-open': open, role: 'search' },
     // Collapsed, the keycap rides inside the button, so the whole "search + shortcut" is one control.
-    h(IconButton, { label: '搜索作品', hint: '搜索作品 ' + SEARCH_KEYS.label, className: 'org-social-search-trigger', 'aria-keyshortcuts': SEARCH_KEYS.aria, 'aria-expanded': open, onClick: () => { if (open && !value) onOpenChange(false); else { onOpenChange(true); focus() } } }, icon(Search01Icon, 18), open ? null : h('kbd', { className: 'org-social-search-key', 'aria-hidden': true }, SEARCH_KEYS.label)),
-    h('input', { ref: input, type: 'search', value, placeholder: '搜索标题、作者或正文', 'aria-label': '搜索作品', 'aria-keyshortcuts': SEARCH_KEYS.aria, tabIndex: open ? 0 : -1, 'aria-hidden': open ? undefined : true,
+    h(IconButton, { label, hint: label + ' ' + SEARCH_KEYS.label, className: 'org-social-search-trigger', 'aria-keyshortcuts': SEARCH_KEYS.aria, 'aria-expanded': open, onClick: () => { if (open && !value) onOpenChange(false); else { onOpenChange(true); focus() } } }, icon(Search01Icon, 18), open ? null : h('kbd', { className: 'org-social-search-key', 'aria-hidden': true }, SEARCH_KEYS.label)),
+    h('input', { ref: input, type: 'search', value, placeholder, 'aria-label': label, 'aria-keyshortcuts': SEARCH_KEYS.aria, tabIndex: open ? 0 : -1, 'aria-hidden': open ? undefined : true,
       onChange: event => onChange(event.target.value),
       onKeyDown: event => { if (event.key !== 'Escape') return; event.preventDefault(); event.stopPropagation(); if (value) onChange(''); else onOpenChange(false) } }),
     open && value ? h(IconButton, { label: '清除搜索', className: 'org-social-search-clear', onClick: () => { onChange(''); focus() } }, icon(Cancel01Icon, 14))
@@ -196,10 +156,14 @@ export function SocialLibraryView({ call, active = true }) {
   const [, render] = useReducer(value => value + 1, 0)
   const settingsFocus = useMenuFocus()
   const [browser] = useState(() => new SocialBrowserState(call, render))
+  const [parse] = useState(() => new ParseStore(call, render))
+  const parseSearchRef = useRef(null)
   const [now, setNow] = useState(Date.now()), [confirmOpen, setConfirmOpen] = useState(false)
-  const [layout, setLayout] = useState(readLayout), [search, setSearch] = useState(''), [searchOpen, setSearchOpen] = useState(false)
-  // 素材 reads the account's own favourites and likes; 对标 (tracking other accounts) is listed but not open yet.
+  const [search, setSearch] = useState(''), [searchOpen, setSearchOpen] = useState(false)
+  // 素材 reads the account's own favourites and likes; 解析 keeps works read from share links; 对标 (tracking other
+  // accounts) is listed but not open yet.
   const [view, setView] = useState('material')
+  const parsing = view === 'parse'
   const searchRef = useRef(null), searchAvailable = useRef(false)
   const crumbsRef = useRef(null)
   useClippedEdges(crumbsRef)
@@ -211,12 +175,12 @@ export function SocialLibraryView({ call, active = true }) {
     const onKey = event => {
       if (!isSearchShortcut(event)) return
       event.preventDefault(); event.stopImmediatePropagation()
-      if (searchAvailable.current) searchRef.current?.open()
+      if (searchAvailable.current) (searchAvailable.current === 'parse' ? parseSearchRef : searchRef).current?.open()
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   }, [active])
-  const rootRef = useRef(null), listRef = useRef(null), flipRef = useRef(null), closeTimerRef = useRef(null)
+  const rootRef = useRef(null), listRef = useRef(null), closeTimerRef = useRef(null)
   const [showSkeleton, setShowSkeleton] = useState(false)
   const source = browser.source, query = browser.query(), status = source.status, connected = status.state === 'connected'
   const open = isPlatformOpen(source.platform)
@@ -229,6 +193,9 @@ export function SocialLibraryView({ call, active = true }) {
     browser.disposed = false
     return () => { clearTimeout(closeTimerRef.current); browser.dispose() }
   }, [browser])
+  // Parse records refresh while the page is in front (a card's progress shows under 素材 too) and stop polling behind it.
+  useEffect(() => { parse.setActive(active); return () => parse.setActive(false) }, [parse, active])
+  useEffect(() => () => parse.dispose(), [parse])
   useEffect(() => {
     if (!active) { browser.suspend(); return }
     void browser.initialize()
@@ -255,7 +222,8 @@ export function SocialLibraryView({ call, active = true }) {
     const timer = setTimeout(() => setShowSkeleton(true), 150)
     return () => clearTimeout(timer)
   }, [query, query.loading, query.loaded])
-  useLayoutEffect(() => { if (listRef.current) listRef.current.scrollTop = query.scrollTop }, [query])
+  // The list unmounts under 解析, so coming back puts it where it was.
+  useLayoutEffect(() => { if (listRef.current) listRef.current.scrollTop = query.scrollTop }, [query, parsing])
   // Searching needs the whole list: the platform has no search for favorites, so the remaining pages load in turn.
   useEffect(() => {
     if (active && connected && needle && query.loaded && query.cursor && !query.loading && !query.moreError && !query.error) void browser.loadWorks()
@@ -265,11 +233,6 @@ export function SocialLibraryView({ call, active = true }) {
     if (active && connected && !needle && query.loaded && !query.loading && !query.moreError && !query.error && query.cursor && node && node.scrollHeight - node.scrollTop - node.clientHeight <= 600) void browser.loadWorks()
   }
   useEffect(maybeLoad, [active, connected, query.items.length, query.cursor, query.loading, query.moreError, query.error])
-  function toggleLayout() {
-    flipRef.current = new Map([...(rootRef.current?.querySelectorAll('.org-social-card[data-work-id]') || [])].map(card => [card.getAttribute('data-work-id'), card.getBoundingClientRect()]))
-    const next = layout === 'masonry' ? 'grid' : 'masonry'
-    setLayout(next); saveLayout(next)
-  }
   // 收藏 returns to the folder last open there; 喜欢 has no folders.
   function pickSource(value) {
     if (value === 'likes') void browser.select('likes')
@@ -284,7 +247,7 @@ export function SocialLibraryView({ call, active = true }) {
   }
   function onKeyDown(event) {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.target.closest?.('input, textarea, [contenteditable="true"], [role="menu"], [role="dialog"]')) return
-    if (event.key === '[' || event.key === ']') { event.preventDefault(); stepFolder(event.key === '[' ? -1 : 1) }
+    if (!parsing && (event.key === '[' || event.key === ']')) { event.preventDefault(); stepFolder(event.key === '[' ? -1 : 1) }
   }
   function openDetail(work, event) {
     clearTimeout(closeTimerRef.current)
@@ -322,28 +285,45 @@ export function SocialLibraryView({ call, active = true }) {
   const login = ['disconnected', 'login-required', 'authorizing'].includes(status.state) || (!status.hasSavedSession && !connected)
   const material = view === 'material'
   const showBrowse = open && !login && material
-  searchAvailable.current = showBrowse && query.loaded && !selected && !source.qrOpen && !confirmOpen
+  const parseUiState = parseUi(parse)
+  searchAvailable.current = parsing ? (parse.visible.length && !parseUiState.viewer ? 'parse' : false) : showBrowse && query.loaded && !selected && !source.qrOpen && !confirmOpen
   function pickView(next) { setView(next); setSearchOpen(false); setSearch('') }
+  // 下载 is how a person thinks of it; the files come from 内容解析, so it parses the work (once) and goes to its record.
+  // Only platforms 内容解析 reads take part.
+  const cardParse = Object.hasOwn(PARSE_PLATFORMS, source.platform) ? {
+    recordOf: work => parse.forWork(source.platform, work.id, work.sourceUrl),
+    download: work => {
+      const record = parse.forWork(source.platform, work.id, work.sourceUrl)
+      pickView('parse')
+      if (record) return reveal(parse, record.id)
+      parse.submit(work.sourceUrl).then(({ created, existing }) => {
+        const first = created[0]?.id || existing[0]?.id
+        if (first) reveal(parse, first)
+      }).catch(error => toast(parse, error.message))
+    },
+  } : null
+  // The viewer steps aside at once: the page it would shrink back into is no longer on screen.
+  const downloadDetail = cardParse && selected ? () => { clearTimeout(closeTimerRef.current); source.selected = null; browser.notify(); cardParse.download(selected.work) } : null
   const refreshHint = readError ? '刷新，上次读取失败：' + readError : '刷新'
   const bar = h('header', { className: 'org-social-top', 'data-window-drag': true, 'data-vora-band': true },
     h('nav', { className: 'org-social-crumbs', ref: crumbsRef, 'aria-label': '位置' },
       h('h1', { 'data-vora-band-title': true }, '内容运营'),
-      h(Segment, { band: true, label: '视图', value: view, onChange: pickView, options: [{ value: 'material', label: '素材' }, { value: 'bench', label: '对标', pending: true }] }),
-      h('span', { className: 'org-social-slash', 'aria-hidden': true }, '/'), h(PlatformMenu, { browser }),
+      h(Segment, { band: true, label: '视图', value: view, onChange: pickView, options: [{ value: 'material', label: '素材' }, { value: 'parse', label: '解析' }, { value: 'bench', label: '对标', pending: true }] }),
+      parsing ? null : h('span', { className: 'org-social-slash', 'aria-hidden': true }, '/'), parsing ? null : h(PlatformMenu, { browser }),
       showBrowse && (connected || query.loaded) ? h(Segment, { label: '来源', value: query.scope === 'likes' ? 'likes' : 'favorites', onChange: pickSource, disabled: !connected,
         options: [{ value: 'favorites', label: h(React.Fragment, null, solid(StarIcon), '收藏') }, { value: 'likes', label: h(React.Fragment, null, solid(FavouriteIcon), '喜欢') }] }) : null),
     h('span', { className: 'org-social-grow' }),
+    parsing ? h(ParseTools, { store: parse, SearchBox, searchRef: parseSearchRef }) : null,
     showBrowse && query.loaded ? h(SearchBox, { ref: searchRef, value: search, open: searchOpen, onChange: setSearch, onOpenChange: next => { setSearchOpen(next); if (!next) setSearch('') } }) : null,
     showBrowse ? h(IconButton, { label: readError ? '刷新，上次读取失败' : '刷新', hint: refreshHint, className: 'org-social-refresh', 'aria-busy': query.loading || undefined, onClick: () => { if (!query.loading) void browser.refresh() } },
       icon(RefreshIcon, 18), readError ? h('span', { className: 'org-social-dot', 'aria-hidden': true }) : null) : null,
-    showBrowse ? h(IconButton, { label: layout === 'masonry' ? '改为网格排列' : '改为瀑布流排列', onClick: toggleLayout }, icon(layout === 'masonry' ? GridViewIcon : DashboardSquare02Icon, 18)) : null,
-    settings)
+    parsing ? null : settings)
 
   let content
   if (!material) content = h(WholeState, { title: '对标账号暂未开放', text: '' })
   else if (!open) content = h(WholeState, { title: closedMessage(source.platform), text: status.hasSavedSession ? '此前保存的登录资料可以在连接设置里清除' : '' })
   else if (login) content = h(WholeState, { title: '登录' + LABELS[source.platform], text: status.message || '扫码后读取你的收藏和喜欢', action: '扫码登录', primary: true, busy: Boolean(source.busy), onAction: () => void browser.control('connect') })
-  else if (!query.loaded && query.loading) content = showSkeleton ? h('div', { className: 'org-social-grid org-social-skeletons', 'aria-hidden': true }, ...Array.from({ length: 10 }, (_, i) => h('div', { key: i, className: 'org-social-skeleton', style: { '--cover-ratio': [0.75, 0.5625, 0.8, 0.5625, 1][i % 5] } }))) : null
+  else if (!query.loaded && query.loading) content = showSkeleton ? h('div', { className: 'org-social-grid', 'aria-hidden': true }, ...Array.from({ length: 10 }, (_, i) => h('div', { key: i, className: 'org-social-skeleton' }))) : null
   else if (!query.items.length && (query.error || status.state === 'unavailable' || (status.state === 'paused' && !query.loaded))) {
     content = status.state === 'paused'
       ? h(WholeState, { title: '读取已暂停', text: status.message, action: retrySeconds ? retrySeconds + ' 秒后可继续' : '继续读取', busy: retrySeconds > 0 || Boolean(source.busy), onAction: () => void browser.control('verify') })
@@ -359,18 +339,20 @@ export function SocialLibraryView({ call, active = true }) {
         query.cursor && !query.moreError ? h('span', { className: 'org-social-results-more' }, '正在读取更多收藏…') : null,
         query.scope === 'folder' ? h('button', { type: 'button', className: 'org-social-quiet', onClick: () => { source.favourite = ALL_FAVORITES; void browser.select('favorites') } }, '在全部收藏中搜索') : null) : null,
       h(Feedback, { message: query.error, retry: () => void browser.refresh() }),
-      items.length ? h(WorkGrid, { items, layout, selected, onOpen: openDetail, flip: flipRef })
+      items.length ? h(WorkGrid, { items, selected, onOpen: openDetail, parse: cardParse })
         : !needle && query.loaded ? h('p', { className: 'org-social-list-empty' }, query.scope === 'folder' ? '这个收藏夹还没有作品' : query.scope === 'likes' ? '还没有喜欢的作品' : '还没有收藏的作品') : null,
       query.loaded && (query.loading || query.moreError) ? h('div', { className: 'org-social-more', role: 'status' }, query.moreError ? h(Feedback, { message: query.moreError, retry: () => void browser.retryWorks() }) : '正在读取更多…') : null)
   }
 
-  return h(Tooltip.Provider, { delayDuration: 400 }, h('section', { className: 'org-social', ref: rootRef, tabIndex: -1, 'aria-label': '内容运营', 'data-searching': searchOpen || undefined, onKeyDown },
+  return h(Tooltip.Provider, { delayDuration: 400 }, h('section', { className: 'org-social', ref: rootRef, tabIndex: -1, 'aria-label': '内容运营', 'data-searching': (parsing ? parseUiState.searchOpen : searchOpen) || undefined, onKeyDown },
     bar,
     h('div', { className: 'org-social-panel', 'data-vora-stage-panel': true },
-      showBrowse && (connected || query.loaded) && query.scope !== 'likes' ? h(FolderStrip, { browser, disabled: !connected }) : null,
-      h('main', { className: 'org-social-main', ref: listRef, 'aria-busy': query.loading || undefined, onScroll: () => { query.scrollTop = listRef.current.scrollTop; maybeLoad() } }, content)),
+      parsing ? h(ParseView, { store: parse, active }) : h(React.Fragment, null,
+        showBrowse && (connected || query.loaded) && query.scope !== 'likes' ? h(FolderStrip, { browser, disabled: !connected }) : null,
+        h('main', { className: 'org-social-main', ref: listRef, 'aria-busy': query.loading || undefined, onScroll: () => { query.scrollTop = listRef.current.scrollTop; maybeLoad() } }, content)),
+      h(ParseToast, { store: parse })),
     selected ? h(Dialog.Root, { open: true, onOpenChange: next => { if (!next) closeDetail() } },
-      h(WorkReader, { selection: selected, source, call: browser.request.bind(browser), active: active && !selected.closing, blocked: !connected, items, onStep: stepDetail, onClose: closeDetail, fallbackFocus: rootRef })) : null,
+      h(WorkReader, { selection: selected, source, call: browser.request.bind(browser), active: active && !selected.closing, blocked: !connected, items, onStep: stepDetail, onClose: closeDetail, onDownload: downloadDetail, fallbackFocus: rootRef })) : null,
     h(Dialog.Root, { open: source.qrOpen, onOpenChange: next => { if (!next) void browser.closeAuth() } }, h(Dialog.Portal, null,
       h(Dialog.Overlay, { className: 'org-social-overlay' }), h(Dialog.Content, { className: 'org-social-dialog org-social-auth', 'aria-describedby': undefined, onPointerDownOutside: event => event.preventDefault() },
         h(Dialog.Title, null, LABELS[source.platform] + '扫码登录'),
@@ -495,7 +477,7 @@ function useCardMorph(node, selection) {
   }, [selection, selection.closing])
 }
 
-function WorkReader({ selection, source, call, onClose, onStep, items, active, blocked, fallbackFocus }) {
+function WorkReader({ selection, source, call, onClose, onStep, onDownload, items, active, blocked, fallbackFocus }) {
   const [, render] = useReducer(value => value + 1, 0), [loading, setLoading] = useState(false), [mediaError, setMediaError] = useState(false), [detailRetry, setDetailRetry] = useState(0), [mediaRetry, setMediaRetry] = useState(0)
   const panelRef = useRef(null), closeRef = useRef(null), scrollRef = useRef(null), videoRef = useRef(null), imageTriggerRef = useRef(null), imageKeyboard = useRef(false), galleryRef = useRef(null), fullGalleryRef = useRef(null)
   // The text starts open; a choice to hide it holds while stepping through works in this reader.
@@ -558,7 +540,7 @@ function WorkReader({ selection, source, call, onClose, onStep, items, active, b
     ? h(ImageGallery, { ref: galleryRef, images, index, onChange: change, title: titleOf(work), onRatio: measure, onExpand: event => { imageTriggerRef.current = event.currentTarget; imageKeyboard.current = event.detail === 0; setExpanded(true) } })
     : h('div', { className: 'org-social-media', 'aria-label': '作品媒体' },
       mediaError ? h('div', { className: 'org-social-media-error' }, h('p', { role: 'alert' }, '视频加载失败'), h('button', { type: 'button', className: 'org-social-button', onClick: () => { setMediaError(false); setMediaRetry(value => value + 1) } }, '重试读取媒体'))
-        : work.type === 'video' && work.video ? h('video', { key: work.video + mediaRetry, ref: videoRef, src: work.video, poster: work.cover || undefined, controls: true, playsInline: true, preload: 'metadata', onLoadedMetadata: event => { const video = event.currentTarget; if (video.videoWidth && video.videoHeight) measure(video.videoWidth / video.videoHeight) }, onError: () => setMediaError(true) })
+        : work.type === 'video' && work.video ? h(VideoStage, { key: work.video + mediaRetry, ref: videoRef, src: work.video, poster: work.cover || undefined, title: titleOf(work), autoPlay: false, onRatio: measure, onError: () => setMediaError(true) })
           : work.cover ? h('img', { className: 'org-social-preview-poster', src: work.cover, alt: titleOf(work) })
             : h('p', { role: 'status' }, loading ? '正在加载预览…' : detail ? '平台未提供可预览媒体' : '媒体等待加载'))
   return h(Dialog.Portal, null,
@@ -589,6 +571,7 @@ function WorkReader({ selection, source, call, onClose, onStep, items, active, b
         h('header', { className: 'org-social-detail-head' },
           work.authorAvatar ? h('img', { className: 'org-social-detail-avatar', src: work.authorAvatar, alt: '' }) : h('span', { className: 'org-social-detail-avatar', 'aria-hidden': true }, (work.author || '?').slice(0, 1)),
           h('span', { className: 'org-social-detail-author' }, work.author || '未知作者'),
+          onDownload ? h(IconButton, { label: '下载', onClick: onDownload }, icon(Download04Icon, 18)) : null,
           link ? h(Tooltip.Root, null, h(Tooltip.Trigger, { asChild: true }, h('a', { className: 'org-social-icon', href: link, target: '_blank', rel: 'noopener noreferrer', 'aria-label': '在' + LABELS[source.platform] + '打开' }, icon(LinkSquare01Icon, 18))),
             h(Tooltip.Portal, null, h(Tooltip.Content, { className: 'org-social-tooltip', side: 'bottom', sideOffset: 6, collisionPadding: 8 }, '在' + LABELS[source.platform] + '打开'))) : null,
           h(IconButton, { label: '关闭预览', ref: closeRef, onClick: onClose }, icon(Cancel01Icon, 18))),

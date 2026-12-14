@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { PRODUCT_PREINSTALLED_BUNDLES as bundles } from '../../apps/desktop/src/product-brand.ts'
 import { productRelease } from './plugin-release.mjs'
+import { buildParseBinaries } from '../packages/dsh-content/native/build-parse.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const { values } = parseArgs({ options: { from: { type: 'string' } } })
@@ -32,6 +33,8 @@ for (const bundle of bundles) {
   const staged = join(stage, bundle.slice('@dsh-plugins/'.length))
   cpSync(directory, staged, { recursive: true, filter: path => !path.split(/[\\/]/u).includes('node_modules') })
   writeFileSync(join(staged, 'package.json'), JSON.stringify({ ...manifest, version }, null, 2) + '\n')
+  // 内容运营 ships its parse service for every platform; the binaries are built into the staged copy only.
+  if (bundle === '@dsh-plugins/dsh-content') await buildParseBinaries({ output: join(staged, 'native', 'content-parse') })
   // npm is a .cmd shim on Windows, which only a shell runs (the same as package.mjs runs its commands).
   execFileSync('npm', ['pack', '--ignore-scripts', '--loglevel=error', '--pack-destination', output],
     { cwd: staged, stdio: ['ignore', 'ignore', 'inherit'], shell: process.platform === 'win32' })

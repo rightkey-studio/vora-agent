@@ -16,7 +16,8 @@ import { PLATFORM_CATALOG } from './social-catalog.js'
 export const WIRE_PROTOCOL = 'dsh-social-browser/1'
 export const BINARY = 'DSHContentBrowser'
 export const SOURCE = fileURLToPath(new URL('../native/SocialBrowser.swift', import.meta.url))
-export const BUNDLES = fileURLToPath(new URL('../native/binaries/', import.meta.url))
+// Inside an Electron app.asar the binaries are unpacked beside it; a process cannot be started from the archive.
+export const BUNDLES = fileURLToPath(new URL('../native/binaries/', import.meta.url)).replace(/([\\/])app\.asar(?=[\\/])/u, '$1app.asar.unpacked')
 export const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 const execute = promisify(execFile)
 const USER_AGENT_SUFFIX = 'Version/26.4 Safari/605.1.15'

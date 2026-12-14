@@ -40,6 +40,8 @@ const rpc = async (_channel, endpoint, payload, signal) => {
     return { ok: true, value: { status: structuredClone(status), scope: 'favorites', folderId: '', folders: { items: [], cursor: null }, works: { items: [{ id: 'work', title: nextName, author: '作者', type: 'images', images: [], cover: '/cover', coverWidth: 600, coverHeight: 600 }], cursor: null } } }
   }
   if (endpoint === 'social/works') return { ok: true, value: { items: [], hasMore: false, cursor: null } }
+  if (endpoint === 'parse/records') return { ok: true, value: { records: [], moved: {} } }
+  if (endpoint === 'parse/submit') return { ok: true, value: { created: [{ id: 'parsed-work' }], existing: [] } }
   return { ok: true, value: structuredClone(statuses) }
 }
 client.apply({ inject(names, callback) {
@@ -83,10 +85,6 @@ try {
   assert.doesNotMatch(document.querySelector('.org-social-top').textContent, /已连接|已加载|扫码登录/, 'a healthy connection shows no status text')
   assert.equal(document.querySelector('.org-social-dot'), null)
   assert.equal(document.querySelector('.org-social-kind').getAttribute('aria-label'), '图文')
-  const cover = document.querySelector('.org-social-cover img')
-  Object.defineProperties(cover, { naturalWidth: { value: 400 }, naturalHeight: { value: 1200 } })
-  await act(async () => cover.dispatchEvent(new Event('load', { bubbles: true })))
-  assert.equal(document.querySelector('.org-social-cover').style.getPropertyValue('--cover-ratio'), String(1 / 3), 'loaded image dimensions override mismatched platform metadata without clamping tall covers')
   let resolveDetail
   finishDetail = new Promise(resolve => { resolveDetail = resolve })
   await act(async () => document.querySelector('.org-social-card-open').click()); await settle()
@@ -114,7 +112,7 @@ try {
   await click('显示正文')
   assert.ok(document.querySelector('.org-social-description'))
   const cardsBefore = [...document.querySelectorAll('.org-social-card')]
-  assert.ok(cardsBefore.every(card => /^span \d+$/.test(card.style.gridRowEnd)), 'measured masonry reserves whole-card height')
+  assert.ok([...document.querySelectorAll('button')].every(node => !/排列$/.test(node.getAttribute('aria-label') || '')), 'the material view has one grid and no layout switch')
   await act(async () => document.querySelector('[aria-label="全屏查看图片"]').click()); await settle()
   const viewer = document.querySelector('[data-image-viewer]')
   assert.ok(viewer)
@@ -176,7 +174,7 @@ try {
     await closeMenu()
     assert.equal(returned(), true, 'Escape after a keyboard open keeps the ring on the trigger')
   } finally { window.HTMLElement.prototype.focus = focusBefore }
-  assert.deepEqual([...document.querySelectorAll('.org-social-card')], cardsBefore, 'opening and closing details keeps the masonry mounted and ordered')
+  assert.deepEqual([...document.querySelectorAll('.org-social-card')], cardsBefore, 'opening and closing details keeps the grid mounted and ordered')
   await click('刷新')
   assert.equal(calls.filter(row => row.endpoint === 'social/refresh').length, 2)
   fail = true
@@ -220,6 +218,22 @@ try {
   assert.equal(hostShortcuts, 0, 'with nothing to search the page still keeps the shortcut from the host')
   await act(async () => viewItem('素材').click()); await settle()
   assert.equal(document.querySelectorAll('.org-social-card').length, cardsInMaterial, 'back on 素材 the list is as it was')
+  // 下载 on a card or in the viewer parses the work and goes to 解析 at once; the viewer leaves without shrinking back.
+  const downloadButtons = () => [...document.querySelectorAll('.org-social-parse-act')]
+  assert.deepEqual(downloadButtons().map(node => node.textContent), downloadButtons().map(() => '下载'), 'cards say 下载, never 解析')
+  await act(async () => downloadButtons()[0].click()); await settle()
+  assert.equal(viewItem('解析').getAttribute('aria-checked'), 'true', 'a card 下载 lands on 解析')
+  assert.equal(calls.filter(row => row.endpoint === 'parse/submit').length, 1, 'a work not parsed yet is sent to 内容解析')
+  await act(async () => viewItem('素材').click()); await settle()
+  await act(async () => document.querySelector('.org-social-card-open').click()); await settle()
+  const readerDownload = document.querySelector('[role="dialog"] [aria-label="下载"]')
+  assert.ok(readerDownload, 'the viewer offers 下载')
+  assert.equal(readerDownload.nextElementSibling?.getAttribute('aria-label')?.startsWith('在'), true, '下载 sits left of opening it on the platform')
+  await act(async () => readerDownload.click()); await settle()
+  assert.equal(document.querySelector('[role="dialog"]'), null, 'the viewer steps aside at once')
+  assert.equal(viewItem('解析').getAttribute('aria-checked'), 'true', 'the viewer 下载 lands on 解析')
+  assert.equal(calls.filter(row => row.endpoint === 'parse/submit').length, 2)
+  await act(async () => viewItem('素材').click()); await settle()
   assert.equal(document.querySelector('.org-social-search').getAttribute('data-open'), 'false')
   // Search filters the loaded list by title, author or text, and says when nothing matches.
   await click('搜索作品')
@@ -231,12 +245,6 @@ try {
   assert.match(document.querySelector('.org-social-results').textContent, /没有找到「不存在的词」相关的作品/)
   await click('清除搜索')
   assert.equal(document.querySelectorAll('.org-social-card').length, 1)
-  // The layout choice switches the grid and is remembered for this viewer.
-  await click('改为网格排列')
-  assert.equal(document.querySelector('.org-social-grid').getAttribute('data-layout'), 'grid')
-  assert.equal(JSON.parse(window.localStorage.getItem('dsh-content:view')).layout, 'grid')
-  assert.ok(find('改为瀑布流排列'), 'the same button switches back')
-  window.localStorage.removeItem('dsh-content:view')
   // 喜欢 has no folders, so the strip leaves with it.
   await click('喜欢')
   assert.equal(document.querySelector('.org-social-strip'), null)
@@ -275,7 +283,7 @@ try {
   assert.equal(pending.signal.aborted, true)
   release(); pendingRefresh = null; await settle()
   assert.doesNotMatch(document.body.textContent, /新账号的收藏/, 'late responses cannot populate another platform')
-  console.log('content client passed: Loader build, source switch in the bar, cover dimensions, whole-card selection, reader shrink-back and focus, facts before the 显示正文 / 收起正文 text, nested image viewer/focus/Escape, gallery bounds, media retry, automatic restore, QR reattachment/cancellation, structured pauses with the failure light, search and its shortcut, remembered layout, 收藏 / 喜欢 switch with the folder strip, platform menu, account changes and stale responses')
+  console.log('content client passed: Loader build, source switch in the bar, one grid without a layout switch, 下载 from a card or the viewer going to 解析, whole-card selection, reader shrink-back and focus, facts before the 显示正文 / 收起正文 text, nested image viewer/focus/Escape, gallery bounds, media retry, automatic restore, QR reattachment/cancellation, structured pauses with the failure light, search and its shortcut, 收藏 / 喜欢 switch with the folder strip, platform menu, account changes and stale responses')
 } finally {
   await act(async () => root.unmount())
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
