@@ -6,12 +6,15 @@ export const STYLES = `
 .vora-stage-or{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;width:100%;color:var(--vora-faint,var(--dsw-alias-label-tertiary));font-size:12px;line-height:1}
 .vora-stage-or i{height:1px;background:var(--vora-line,var(--dsw-alias-border-l2))}
 /* The consent page's line (vora-frontend .agent-link): this computer — the browser, a light running along it while waiting. */
-.vora-stage-wire{display:grid;grid-template-columns:auto 1fr auto;align-items:center;width:100%;box-sizing:border-box;margin:auto 0;padding:0 24px}
-.vora-stage-wire-end{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover));box-shadow:0 0 0 1px var(--vora-line,var(--dsw-alias-border-l2));color:var(--vora-ink,var(--dsw-alias-label-primary))}
-.vora-stage-wire-line{position:relative;height:1px;overflow:visible;background:var(--vora-line,var(--dsw-alias-border-l2))}
-.vora-stage-wire-line i{position:absolute;top:-1px;left:-40%;width:40%;height:3px;border-radius:3px;background:linear-gradient(90deg,transparent,var(--vora-metal-tint,currentColor),transparent);filter:drop-shadow(0 0 4px var(--vora-metal-tint,currentColor));animation:vora-wire-flow 1.4s cubic-bezier(.4,0,.2,1) infinite}
-@keyframes vora-wire-flow{from{left:-40%}to{left:100%}}
-@media (prefers-reduced-motion:reduce){.vora-stage-wire-line i{left:30%;animation:none}}
+.vora-stage-wire{display:grid;grid-template-columns:auto 1fr auto;align-items:center;column-gap:6px;width:100%;box-sizing:border-box;margin:auto 0;padding:0 24px}
+.vora-stage-wire-end{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;corner-shape:round;background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover));box-shadow:0 0 0 1px var(--vora-line,var(--dsw-alias-border-l2));color:var(--vora-ink,var(--dsw-alias-label-primary))}
+/* The light is a brighter stretch of the line itself (U-088): as thick as the line, no glow, clipped to the line between
+   the two ends, so no frame reaches or covers either icon. It crosses at an even pace, then rests before the next pass. */
+.vora-stage-wire-line{position:relative;height:1px;overflow:hidden;background:var(--vora-line,var(--dsw-alias-border-l2))}
+.vora-stage-wire-line i{position:absolute;inset:0;background:linear-gradient(90deg,transparent,var(--vora-metal-tint,currentColor),transparent) no-repeat;background-size:40% 100%;background-position:-66.667% 0;animation:vora-wire-flow 2.4s linear infinite}
+/* With a 40% wide image, -66.667% puts it just left of the line and 166.667% just right of it. */
+@keyframes vora-wire-flow{0%{background-position:-66.667% 0}70%,100%{background-position:166.667% 0}}
+@media (prefers-reduced-motion:reduce){.vora-stage-wire-line i{background-position:50% 0;animation:none}}
 /* The one text field of a sign-in view (DESIGN.md §6.8): surface, 10px, a 1px line-strong edge that only turns muted
    on focus and error on a refusal; the error is a bubble out of the top-right corner, never a line under the field. */
 .vora-field{position:relative;width:100%}
