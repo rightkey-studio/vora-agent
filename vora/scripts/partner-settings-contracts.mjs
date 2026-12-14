@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import net from 'node:net'
 import { join } from 'node:path'
 import { createCheckEnvironment } from './isolated-environment.mjs'
-import { PNG, PNG_2, settingsRuntime, until } from './partner-settings-fixture.mjs'
+import { PNG, PNG_2, scriptedEngine, settingsRuntime, until } from './partner-settings-fixture.mjs'
 
 const md5 = path => createHash('md5').update(fs.readFileSync(path)).digest('hex')
 
@@ -369,6 +369,29 @@ export async function checkSettingsContracts() {
     assert.throws(() => registry.get(id), /不存在/)
     assert.equal(registry.db.one('SELECT COUNT(*) AS n FROM partner_profile_versions WHERE partner_id = ?', id).n, 0)
     assert.equal(registry.db.one(`SELECT COUNT(*) AS n FROM sessions WHERE engine_session_id IN (${nativeIds.map(() => '?').join(',')})`, ...nativeIds).n, 0, 'the store forgets the native sessions; the engine keeps them')
+
+    // A new conversation starts on an engine that can route its default model: the default engine while one of its
+    // sources lists that model, else the first engine whose does. A draft somebody chose an engine or a model for stays.
+    const other = Object.assign(scriptedEngine(), { id: 'hx-other' })
+    conductor.attachEngine(other)
+    const listing = { default: engine.catalog, other: other.catalog }
+    const unlisted = async () => ({ sources: [], fallback: { provider: 'hx-signed-out', model: 'hx-model-a' }, failures: [] })
+    const draft = await rpc('tasks/draft', {})
+    assert.equal(draft.engine.id, engine.id, 'the default engine lists its default model')
+    engine.catalog = unlisted
+    assert.deepEqual([(await rpc('tasks/draft', {})).id, (await rpc('tasks/draft', {})).engine.id], [draft.id, other.id], 'the same draft moves to the engine that can answer')
+    assert.equal((await rpc('partners/model', { chatId: draft.id })).catalog.fallback.model, 'hx-model-a')
+    other.catalog = async () => { throw Error('hx down') }
+    assert.equal((await rpc('tasks/draft', { workingDir: registered[0].path })).engine.id, engine.id, 'with no engine able to answer the draft stays on the default')
+    other.catalog = listing.other
+    assert.equal((await rpc('tasks/draft', { workingDir: registered[0].path, engine: engine.id })).engine.id, engine.id, 'an engine asked for is kept')
+    assert.equal((await rpc('tasks/draft', { workingDir: registered[0].path })).engine.id, other.id)
+    await rpc('partners/model/set', { chatId: draft.id, engine: other.id, provider: 'hx-source', model: 'hx-model-a' })
+    engine.catalog = listing.default
+    other.catalog = unlisted
+    assert.equal((await rpc('tasks/draft', {})).engine.id, other.id, 'a draft whose model was chosen stays where it was chosen')
+    assert.equal((await rpc('tasks/draft', { workingDir: registered[1].path })).engine.id, engine.id)
+    other.catalog = listing.other
   } finally {
     await runtime.close()
     isolation.remove()
