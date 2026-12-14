@@ -176,7 +176,18 @@ const SDSH_BRIDGE = {
 export const VORA_TOKENS = { light: VORA_LIGHT, dark: VORA_DARK, solid: VORA_SOLID }
 export const SDSH_BRIDGE_TOKENS = SDSH_BRIDGE
 const declarations = tokens => Object.entries(tokens).map(([name, value]) => `${name}:${value}`).join(';')
-export const CONTRACT_CSS = `body{${declarations(VORA_LIGHT)};${declarations(SDSH_BRIDGE)}}
+// The official radius scale re-pointed to Vora's (DESIGN.md §4): every card, dialog and panel is 16px, so the official
+// 20px (xl) and 28px (panel) steps land on the card step; text fields and the composer read their own steps through
+// --dsw-radius-input and --dsw-radius-composer, steps the radius-scale patch adds to the official base sheet
+// (UPSTREAM_CHANGES.md).
+// 4, 8, 12 and 16 already match.
+const RADIUS_SCALE = {
+  '--dsw-radius-input': 'var(--vora-radius-input)',
+  '--dsw-radius-composer': 'var(--vora-radius-composer)',
+  '--dsw-radius-xl': 'var(--vora-radius-card)',
+  '--dsw-radius-panel': 'var(--vora-radius-card)',
+}
+export const CONTRACT_CSS = `body{${declarations(VORA_LIGHT)};${declarations(SDSH_BRIDGE)};${declarations(RADIUS_SCALE)}}
 body[data-ds-dark-theme]{${declarations(VORA_DARK)}}
 :root[data-platform="win32"] body{${declarations(VORA_SOLID)}}
 @supports not (backdrop-filter: blur(1px)){:root body{${declarations(VORA_SOLID)}}}

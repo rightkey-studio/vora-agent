@@ -20,6 +20,15 @@ async function* sources(dir) {
     else if (/\.(js|mjs|css|tsx|ts)$/.test(entry.name) && !path.endsWith('/dsh/client.js') && !path.endsWith('/dsh/client.source.js.map')) yield path
   }
 }
+// DESIGN.md §4: radii come from one scale, shared with the official UI through dsh-theme. A literal radius is a scale
+// step, a sub-4px mark (hairlines, carets, tiny glyphs), a full round (≥ 99px or a percentage), or nothing.
+const RADIUS_STEPS = new Set([0, 1, 1.5, 2, 2.5, 3, 4, 8, 10, 12, 16, 20])
+function assertRadii(text, where) {
+  for (const [, value] of text.matchAll(/border(?:-(?:top|bottom)-(?:left|right))?-radius:\s*([0-9.]+)px/g)) {
+    const px = Number(value)
+    assert.ok(RADIUS_STEPS.has(px) || px >= 99, `${where}: border-radius ${value}px is off the radius scale (DESIGN.md §4)`)
+  }
+}
 let references = 0, appPages = 0
 for (const name of await readdir(join(root, 'packages'))) {
   if (name === 'dsh-theme') continue
@@ -42,6 +51,7 @@ for (const name of await readdir(join(root, 'packages'))) {
     assert.doesNotMatch(text, /scrollbar-width:\s*thin|scrollbar-color\s*:/, `${where}: scrollbars belong to dsh-theme; only scrollbar-width: none may be written`)
     assert.doesNotMatch(text, /button-info-fill/, `${where}: the filled primary comes from --vora-primary`)
     assert.doesNotMatch(text, /data-ds-dark-theme/, `${where}: mode-specific materials are owned by dsh-theme`)
+    assertRadii(text, where)
   }
   // DESIGN.md §7.2: product pages fill the main panel, which macOS Desktop shares with the window chrome once the
   // sidebar collapses; their top bars clear the published band and stay window drag rows. Their cards sit on the
@@ -54,4 +64,4 @@ for (const name of await readdir(join(root, 'packages'))) {
 }
 assert.ok(references > 40, 'plugins consume the contract')
 assert.ok(appPages >= 4, 'assistant app pages are covered')
-console.log(`style contract passed: ${references} contract references, all published with official fallbacks; no theme-owned values in plugins; ${appPages} app pages clear the window chrome`)
+console.log(`style contract passed: ${references} contract references, all published with official fallbacks; no theme-owned values in plugins; radii on the scale in plugins; ${appPages} app pages clear the window chrome`)
