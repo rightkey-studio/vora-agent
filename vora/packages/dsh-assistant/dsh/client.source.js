@@ -294,8 +294,8 @@ function ensureCss() {
     '.dshp-assistant-app-surface[hidden]{display:none}',
     // The page's floating corner: the 对话 launcher on the right, the page's own floats (its floatSlot) to its left, one
     // height, one bottom edge and one material (U-015). A page's floats size and dress themselves with --dshp-float-*;
-    // the surface is near-solid so the text on them reads over any image behind (U-041).
-    '.dshp-assistant-float-rail{--dshp-float-height:36px;--dshp-float-surface:color-mix(in srgb,var(--dshp-glass-base) 88%,transparent);--dshp-float-filter:blur(40px) saturate(1.2);--dshp-float-line:var(--dshp-glass-line);--dshp-float-shadow:var(--dshp-glass-shadow);position:fixed;z-index:31;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:8px;pointer-events:none}',
+    // the material is the theme's thick glass, near-solid so the text on them reads over any image behind (U-041).
+    '.dshp-assistant-float-rail{--dshp-float-height:36px;--dshp-float-surface:var(--vora-glass-panel,color-mix(in srgb,var(--dshp-glass-base) 90%,transparent));--dshp-float-filter:var(--vora-glass-panel-filter,blur(40px) saturate(1.2));--dshp-float-line:var(--dshp-glass-line);--dshp-float-shadow:var(--dshp-glass-shadow);position:fixed;z-index:31;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:8px;pointer-events:none}',
     '.dshp-assistant-float-rail>*{pointer-events:auto}',
     '.dshp-assistant-float-rail[hidden]{display:none}',
     '.dshp-assistant-float-slot{display:flex;align-items:center;gap:8px}',
