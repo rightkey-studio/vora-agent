@@ -3019,3 +3019,11 @@
 - 根因：弹窗经 `PortalContainer` 挂进最近的 `.dshp-partner-panel`，`.pc-scrim` 和 `.pc-dialog` 都按它绝对定位、居中。整页面板里这个元素就是整个窗口；首屏里它却是只有输入框那么高的一条。
 - 规则：嵌在宿主里的组件由调用方提供一层 `position:fixed; inset:0` 的 `.dshp-partner-panel` 图层（Portal 进 `body`，带面板令牌，`pointer-events:none`，子元素恢复），作为 `PortalContainer`；组件自己不再拿身边的小元素当容器。
 - 回归验证：`check-assistant` 断言首屏渲染了 `dshp-hero-layer`；在 Chromium 里把面板压成 190px 高，遮罩仍是整窗 1200×760，弹窗完整居中。
+
+## KB-307：走真实 HTTP 的核验用例，确认窗口不能只给十几毫秒
+
+- 适用：`HomeControl` 这类「发指令后在 `verifyMs` 内连续读到 `stableReads` 次目标状态才算确认」的逻辑，以及检查脚本里用本机 HTTP 服务模拟 Home Assistant 的用例（`check-home-climate`）。
+- 症状：本机串行一直通过，CI 的 macOS runner 上偶发失败（2026-12-14 的 v0.1.5 断在「stop before swing」，写入次数多一条）。本机并行 40 份把 CPU 压满能复现：40 次里 16 次失败，多数是该确认的操作返回 `unconfirmed`。
+- 根因：用例把核验窗口设成 `verifyMs: 15`、`pollMs: 3`。机器一忙，单次 HTTP 往返就超过 15ms，窗口里凑不齐两次稳定读数，确认结果随负载变化。产品默认是 12 秒窗口、500ms 轮询，不受影响。
+- 规则：用真实 HTTP 往返的用例，核验窗口留到数百毫秒（现为 `verifyMs: 300`），轮询间隔可以保持很短。等不到确认的反向用例会把整个窗口等完，所以窗口不必更大。用假 `fetch` 的用例没有这个问题，可以保持毫秒级窗口。
+- 回归验证：改后并行 40 份 0 失败，单次约 1.7 秒；其余家居检查各并行 30 份也都是 0 失败。
