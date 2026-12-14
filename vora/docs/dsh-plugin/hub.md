@@ -9,7 +9,7 @@ Vora Agent 的设置导航依次为：通用、外观、个性化、模型供应
 | 页 | 内容 | 注册方 |
 | --- | --- | --- |
 | 通用 | Vora 账号（登录、退出、积分）、语言、开发者工具、通知（「暂未开放」占位） | dsh-vora 账号行；Hub 通知行；其余上游 |
-| 外观 | 主题模式、字体（上游 ui-theme）；「Vora 主题」卡片：开关即 dsh-theme 启停，关闭回到 DSH 官方外观，下面是壁纸与背景 | Hub |
+| 外观 | 主题模式（与标题同一行的浅色、深色、跟随系统三段选择，上游补丁 `appearance-segments`）、字体（上游 ui-theme）；「Vora 主题」卡片：开关即 dsh-theme 启停，关闭回到 DSH 官方外观，下面是壁纸与背景 | Hub |
 | 个性化 | 个人助理（dsh-assistant 的主任务与伙伴规则）、Agent 预设（上游） | Hub、上游 |
 | 模型供应商 | 上游模型页，含 Vora 账号与本地引擎；DeepSeek 登录也在这里，不再有单独的「账号与余额」页 | 上游、dsh-vora |
 | 语音通话 | dsh-call 卡片 | Hub（id `voice`，order 12） |
