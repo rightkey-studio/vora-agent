@@ -59,7 +59,7 @@
   padding: 0;
   gap: 0;
   transform: translateY(30px);
-  border-radius: 24px;
+  border-radius: var(--dsw-radius-panel); /* VORA-PATCH(radius-scale): dialogs share the panel step */
   box-shadow: 0 0 1px rgba(0, 0, 0, 0.2), 0 0 4px rgba(0, 0, 0, 0.02), 0 12px 32px rgba(0, 0, 0, 0.08);
 }
 .dialog:focus { outline: none; }
@@ -88,7 +88,8 @@
   height: 28px;
   padding: 6px;
   border: 0;
-  border-radius: 28px;
+  border-radius: 50%; /* VORA-PATCH(radius-scale): a round button is a circle */
+  corner-shape: round;
   background: transparent;
   color: var(--dsw-alias-label-primary);
   cursor: pointer;

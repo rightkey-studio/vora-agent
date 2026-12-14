@@ -116,7 +116,7 @@
   height: 34px;
   padding: 0 12px;
   border: 0.5px solid var(--dsw-alias-border-l4);
-  border-radius: var(--dsw-radius-md);
+  border-radius: var(--dsw-radius-input); /* VORA-PATCH(radius-scale): text fields take the input step of the theme scale */
   background: var(--dsw-alias-bg-layer-3);
   font: inherit;
   font-size: 13px;

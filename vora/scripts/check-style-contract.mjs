@@ -29,7 +29,7 @@ function assertRadii(text, where) {
     assert.ok(RADIUS_STEPS.has(px) || px >= 99, `${where}: border-radius ${value}px is off the radius scale (DESIGN.md §4)`)
   }
 }
-let references = 0, appPages = 0
+let references = 0, appPages = 0, hostSheets = 0
 for (const name of await readdir(join(root, 'packages'))) {
   if (name === 'dsh-theme') continue
   const page = { registers: false, clearance: false, drag: false, panel: false }
@@ -62,6 +62,23 @@ for (const name of await readdir(join(root, 'packages'))) {
   assert.ok(page.drag, `${name}: the app page top bar must be a data-window-drag row`)
   assert.ok(page.panel, `${name}: the app page cards must read the surface token (--vora-surface, or --sdsh-panel-surface until migrated)`)
 }
+// The official sheets the product ships follow the same scale (UPSTREAM_CHANGES.md radius-scale); experimental and
+// extension packages are not part of the product.
+async function* sheets(dir) {
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name)
+    if (/\/(node_modules|lib|dist|tests)\//.test(path + '/')) continue
+    if (entry.isDirectory()) yield* sheets(path)
+    else if (entry.name.endsWith('.css')) yield path
+  }
+}
+for (const dir of ['../packages/client', '../apps/desktop/renderer']) {
+  for await (const file of sheets(join(root, dir))) {
+    hostSheets++
+    assertRadii(await readFile(file, 'utf8'), relative(root, file))
+  }
+}
 assert.ok(references > 40, 'plugins consume the contract')
+assert.ok(hostSheets > 100, 'official sheets are covered')
 assert.ok(appPages >= 4, 'assistant app pages are covered')
-console.log(`style contract passed: ${references} contract references, all published with official fallbacks; no theme-owned values in plugins; radii on the scale in plugins; ${appPages} app pages clear the window chrome`)
+console.log(`style contract passed: ${references} contract references, all published with official fallbacks; no theme-owned values in plugins; radii on the scale in plugins and ${hostSheets} official sheets; ${appPages} app pages clear the window chrome`)
