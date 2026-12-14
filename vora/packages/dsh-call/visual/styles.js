@@ -76,9 +76,9 @@ export const CSS = `
 @keyframes eva-chat-in{from{opacity:0;transform:translateX(32px) scale(.96)}}
 @keyframes eva-chat-out{to{opacity:0;transform:translateX(32px) scale(.96)}}
 .eva-chat-missing{margin:auto;padding:24px;color:var(--eva-muted);font-size:13px;text-align:center}
-.eva-model-status{position:absolute;top:40%;left:var(--eva-center);transform:translate(-50%,-50%);padding:16px 22px;border:1px solid var(--eva-line);border-radius:14px;background:var(--eva-surface);color:var(--eva-muted);max-width:300px;z-index:2;text-align:center}
+.eva-model-status{position:absolute;top:40%;left:var(--eva-center);transform:translate(-50%,-50%);padding:16px 22px;border:1px solid var(--eva-line);border-radius:var(--vora-radius-card,var(--dsw-radius-lg));background:var(--eva-surface);color:var(--eva-muted);max-width:300px;z-index:2;text-align:center}
 .eva-model-status button{display:block;margin:12px auto 0;border-radius:999px;background:var(--eva-wash);padding:7px 14px}
-.eva-toast{position:absolute;left:var(--eva-center);top:76px;transform:translateX(-50%);max-width:min(80%,520px);border:1px solid var(--eva-line);background:var(--eva-surface);color:var(--eva-danger);padding:10px 18px;border-radius:14px;z-index:7;font-size:13px}
+.eva-toast{position:absolute;left:var(--eva-center);top:76px;transform:translateX(-50%);max-width:min(80%,520px);border:1px solid var(--eva-line);background:var(--eva-surface);color:var(--eva-danger);padding:10px 18px;border-radius:var(--vora-radius-card,var(--dsw-radius-lg));z-index:7;font-size:13px}
 .eva-toast button{color:inherit;text-decoration:underline;margin-left:12px}
 
 @keyframes eva-enter{from{opacity:0}to{opacity:1}}

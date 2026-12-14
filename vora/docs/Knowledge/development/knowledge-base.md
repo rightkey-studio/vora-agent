@@ -2952,3 +2952,12 @@
 - 坑：上游页内行（`settings.general.item` 等）由宿主的偏好行样式绘制，插件插进去的行要照它写（flex 两端、16px 上下内边距、0.5px `--dsw-alias-border-l2` 分隔、标题 14/20、说明 12/18 secondary），控件用 `@deepseek-ai/dsh-client-ui-primitives` 的 `Switch`、`Button`（构建时为外部依赖），否则和相邻的上游行对不齐。检查脚本加载 Hub 客户端时要给这个包一个替身。
 - 回归验证：`check-hub.mjs`（各页子槽声明、导航图标、插件页分组、隐藏插件、独立页卡片常开、更新日志页的渠道槽、通知占位行）、`check-theme.mjs`（壁纸面板在外观槽）；上游 `ui-settings-*`、`ui-theme`、`ui-agent-preset` 测试随补丁更新。2026-12-10 开发版 Desktop 明暗两套逐页截图核对：七页导航与图标、通用页账号行与通知占位、外观页 Vora 主题卡片、个性化页两块间距、插件页分组与「DSH 内置」页签、更新日志页渠道行。
 - 坑：页内槽位的座位是行内 `display: contents`，给座位写 `gap` 不起作用（个性化页两块贴在一起）；间距写在座位外的列容器上。
+
+## KB-299：让官方界面用 Vora 的圆角刻度：令牌在主题里映射，写死的值打补丁，胶囊写全圆
+
+- 适用：dsh-theme 的 `CONTRACT_CSS` 与 `radius-scale` 上游补丁，DSH Desktop 0.2.2-rc.5。规则见 [DESIGN.md](../../../DESIGN.md) §4。
+- 事实：官方刻度 `--dsw-radius-xs/sm/md/lg` 是 4、8、12、16，与 Vora 相同；只有 xl（20）和 panel（28）不同，设置弹窗、Modal、反馈弹窗和会话输入框读 panel。它们声明在 `:root`（`ui-theme/src/styles/base.css`），主题在 `body` 上重新声明即可盖住，不必进 `overrideTokens`（那一层只收带明暗两值的颜色令牌）。
+- 坑：官方文本输入框和按钮共用 md，无法只靠映射让输入框变 10px；做法是在 `base.css` 新增 `--dsw-radius-input`、`--dsw-radius-composer`（取上游原值 12px、28px），`Input`、`ConfigField`、设置表单输入框与会话输入框改读它们，主题再指到 10px、20px。令牌必须声明在 `base.css`：上游的 `radius-styles.client.spec.ts` 只认那里声明过的 `--dsw-radius-*`，引用别处的令牌会被当成拼错。
+- 坑：官方的超椭圆（`corner-shape: superellipse(1.5)`）会把按半高写的胶囊（28px 高写 14px）画成圆角方块；胶囊要写 999px 并配 `corner-shape: round`，圆钮写 50%。
+- 回归验证：上游 `ui-theme/tests/radius-styles.client.spec.ts`、`corner-shape-styles.client.spec.ts`（50% 与 999px 必须配 `corner-shape: round`）；`check-style-contract.mjs` 扫插件与 `packages/client`、`apps/desktop/renderer` 的样式表，拒绝刻度外的半径（4px 以下的细线与标记、≥ 99px 的全圆除外）；`check-theme.mjs` 断言四个映射和 well 令牌已退役。实验包（`packages/experimental`）与扩展不在产品里，不检查。
+

@@ -36,7 +36,13 @@ const { VoraHero } = await import('../packages/dsh-theme/dsh/brand.js')
 { // Official shell: every override names both modes; the role aliases land on Vora's values and keep their contrast.
   const tokens = themeTokens()
   for (const [name, value] of Object.entries(tokens)) assert.ok(typeof value.light === 'string' && typeof value.dark === 'string', name)
-  assert.deepEqual(Object.keys(tokens).filter(name => /^--dsw-(corner-shape|radius-)/.test(name)), [], 'official shapes stay official (DESIGN.md §11)')
+  // The superellipse stays official; the radius scale is Vora's (DESIGN.md §4): the contract maps the official steps.
+  assert.deepEqual(Object.keys(tokens).filter(name => /^--dsw-(corner-shape|radius-)/.test(name)), [], 'radii are mapped in the contract, not the token layer')
+  for (const [name, step] of [['input', 'input'], ['composer', 'composer'], ['xl', 'card'], ['panel', 'card']]) {
+    assert.match(CONTRACT_CSS, new RegExp(`^body\\{[^}]*--dsw-radius-${name}:var\\(--vora-radius-${step}\\)`), `official ${name} radius takes the ${step} step`)
+  }
+  assert.doesNotMatch(CONTRACT_CSS, /--dsw-corner-shape/, 'the superellipse stays official (DESIGN.md §4)')
+  for (const mode of ['light', 'dark']) assert.equal(VORA_COLORS[mode].well, undefined, 'no sunken well: nested containers never go darker (DESIGN.md §2.2)')
   const token = (name, mode) => tokens[name][mode]
   for (const mode of ['light', 'dark']) {
     // DESIGN.md §7.1: the window is one shell surface; the rail is filled with it too.

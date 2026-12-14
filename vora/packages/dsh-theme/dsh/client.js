@@ -230,7 +230,6 @@ var VORA_COLORS = Object.freeze({
     control: "#F0F0F0",
     overlay: "#E8E8E8",
     elevate: "#FFFFFF",
-    well: "#F0F0F0",
     shell: "#F0F0F0",
     stage: "#FFFFFF",
     line: "#D9D9D9",
@@ -266,7 +265,6 @@ var VORA_COLORS = Object.freeze({
     control: "#222222",
     overlay: "#2A2A2A",
     elevate: "#222222",
-    well: "#111111",
     shell: "#111111",
     stage: "#191919",
     line: "#3A3A3A",
@@ -671,7 +669,12 @@ var roles = (mode) => Object.fromEntries(Object.entries(VORA_COLORS[mode]).map((
   "--sdsh-page-shadow": "none",
   "--sdsh-panel-surface": "var(--vora-surface)",
   "--sdsh-inset-surface": "var(--vora-control)"
-}, VORA_TOKENS = { light: VORA_LIGHT, dark: VORA_DARK, solid: VORA_SOLID }, SDSH_BRIDGE_TOKENS = SDSH_BRIDGE, declarations = (tokens) => Object.entries(tokens).map(([name, value]) => "".concat(name, ":").concat(value)).join(";"), CONTRACT_CSS = "body{".concat(declarations(VORA_LIGHT), ";").concat(declarations(SDSH_BRIDGE), "}\nbody[data-ds-dark-theme]{").concat(declarations(VORA_DARK), '}\n:root[data-platform="win32"] body{').concat(declarations(VORA_SOLID), "}\n@supports not (backdrop-filter: blur(1px)){:root body{").concat(declarations(VORA_SOLID), "}}\n@media (prefers-reduced-transparency: reduce), (forced-colors: active){:root body{").concat(declarations(VORA_SOLID), "}}");
+}, VORA_TOKENS = { light: VORA_LIGHT, dark: VORA_DARK, solid: VORA_SOLID }, SDSH_BRIDGE_TOKENS = SDSH_BRIDGE, declarations = (tokens) => Object.entries(tokens).map(([name, value]) => "".concat(name, ":").concat(value)).join(";"), RADIUS_SCALE = {
+  "--dsw-radius-input": "var(--vora-radius-input)",
+  "--dsw-radius-composer": "var(--vora-radius-composer)",
+  "--dsw-radius-xl": "var(--vora-radius-card)",
+  "--dsw-radius-panel": "var(--vora-radius-card)"
+}, CONTRACT_CSS = "body{".concat(declarations(VORA_LIGHT), ";").concat(declarations(SDSH_BRIDGE), ";").concat(declarations(RADIUS_SCALE), "}\nbody[data-ds-dark-theme]{").concat(declarations(VORA_DARK), '}\n:root[data-platform="win32"] body{').concat(declarations(VORA_SOLID), "}\n@supports not (backdrop-filter: blur(1px)){:root body{").concat(declarations(VORA_SOLID), "}}\n@media (prefers-reduced-transparency: reduce), (forced-colors: active){:root body{").concat(declarations(VORA_SOLID), "}}");
 function styleElement(name, text) {
   let style = document.createElement("style");
   return style.dataset.dshTheme = name, style.textContent = text, document.head.append(style), style;

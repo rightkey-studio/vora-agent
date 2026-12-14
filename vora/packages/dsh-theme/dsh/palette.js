@@ -5,7 +5,7 @@
 // the window (rail, top band, around the panel) and `stage` the inset panel the conversation and pages sit on (§2.2).
 export const VORA_COLORS = Object.freeze({
   light: Object.freeze({
-    canvas: '#FFFFFF', surface: '#F9F9F9', control: '#F0F0F0', overlay: '#E8E8E8', elevate: '#FFFFFF', well: '#F0F0F0',
+    canvas: '#FFFFFF', surface: '#F9F9F9', control: '#F0F0F0', overlay: '#E8E8E8', elevate: '#FFFFFF',
     shell: '#F0F0F0', stage: '#FFFFFF',
     line: '#D9D9D9', 'line-strong': '#8D8D8D', ink: '#202020', muted: '#646464', faint: '#8D8D8D',
     primary: '#202020', 'primary-hover': '#111111', 'on-primary': '#FFFFFF',
@@ -16,7 +16,7 @@ export const VORA_COLORS = Object.freeze({
     frame: '#111111', 'on-media': '#FFFFFF',
   }),
   dark: Object.freeze({
-    canvas: '#111111', surface: '#191919', control: '#222222', overlay: '#2A2A2A', elevate: '#222222', well: '#111111',
+    canvas: '#111111', surface: '#191919', control: '#222222', overlay: '#2A2A2A', elevate: '#222222',
     shell: '#111111', stage: '#191919',
     line: '#3A3A3A', 'line-strong': '#6E6E6E', ink: '#EEEEEE', muted: '#B4B4B4', faint: '#6E6E6E',
     primary: '#EEEEEE', 'primary-hover': '#FFFFFF', 'on-primary': '#111111',
