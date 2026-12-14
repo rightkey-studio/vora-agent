@@ -133,6 +133,9 @@ button.vora-source-toggle{cursor:pointer;transition:background-color var(--vora-
 button.vora-source-toggle:hover{background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover))}
 .vora-source-mark{display:grid;flex:none;place-items:center;width:32px;height:32px;border-radius:var(--vora-radius-sm,8px);background:var(--vora-control,var(--dsw-alias-bg-layer-2));color:var(--vora-ink,var(--dsw-alias-label-primary))}
 .vora-source-glyph{font-size:14px;font-weight:700}
+/* An account picture is the whole mark: a round photo (U-139), not a picture inside the square tile. */
+.vora-source-mark:has(>.vora-account-avatar){background:none}
+.vora-source-mark>.vora-account-avatar{width:100%;height:100%}
 .vora-source-name{display:flex;flex:1;flex-direction:column;min-width:0}
 .vora-source-title{font-size:14px;font-weight:500}
 .vora-source-sub{overflow:hidden;color:var(--vora-muted,var(--dsw-alias-label-secondary));font-size:12px;text-overflow:ellipsis;white-space:nowrap}

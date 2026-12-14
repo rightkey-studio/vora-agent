@@ -3,6 +3,7 @@ import { Switch } from 'radix-ui'
 import { ArrowDown01Icon, UserCircleIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Avatar } from './avatar.js'
 import { formatWallet } from './deepseek-account.js'
 
 // Settings → Models keeps DeepSeek Harness' provider list (API keys, other providers) and adds, through the page's
@@ -88,7 +89,8 @@ function DeepSeekRow({ account, SourceRow: Row }) {
   const bonus = state.balance && state.balance !== 'failed' ? formatWallet(state.balance.bonus) : null
   const open = url => window.open(url, '_blank', 'noopener')
   return h(Row, {
-    key: state.status, mark: icon(UserCircleIcon), name: 'DeepSeek 账号', status, action,
+    key: state.status, name: 'DeepSeek 账号', status, action,
+    mark: signedIn ? h(Avatar, { account: { name: profile?.name ?? profile?.contact ?? 'D', avatar: profile?.avatarUrl ?? null } }) : icon(UserCircleIcon),
     sub: signedIn ? [profile?.name ?? profile?.contact, '用自己账号的额度'].filter(Boolean).join('，') : '在浏览器里登录 DeepSeek，用自己账号的模型和额度',
     initiallyOpen: signedIn,
   }, signedIn ? [
@@ -100,9 +102,12 @@ function DeepSeekRow({ account, SourceRow: Row }) {
   ] : null)
 }
 
-function VoraRow({ SourceRow: Row }) {
+// Signed in to Vora, the row wears that account's picture; otherwise the source's own letter.
+function VoraRow({ session, SourceRow: Row }) {
+  const state = useSyncExternalStore(session.subscribe, session.getSnapshot)
+  const account = state.session?.status === 'signed-in' ? state.session.account : null
   return h(Row, {
-    mark: h('span', { className: 'vora-source-glyph' }, 'V'), name: 'Vora 积分', sub: '用 Vora 账号的积分调用模型',
+    mark: account ? h(Avatar, { account }) : h('span', { className: 'vora-source-glyph' }, 'V'), name: 'Vora 积分', sub: '用 Vora 账号的积分调用模型',
     status: ['未开放', 'off'], action: { label: '开通', disabled: true, hint: '暂未开放', run: () => {} },
   })
 }
@@ -113,13 +118,13 @@ function SourcesList({ renderSlot }) {
     h('div', { className: 'vora-sources-list' }, renderSlot(SOURCES_SLOT, SHELL)))
 }
 
-export function registerModelSources(ctx, { account }) {
+export function registerModelSources(ctx, { account, session }) {
   ctx.slots.inject('settings.models.footer', () => ctx.slots.register({
     name: 'settings.models.footer', id: 'vora-model-sources', label: '账号与本机引擎',
     children: { [SOURCES_SLOT]: { kind: 'list', scope: 'root' } },
   }, SourcesList))
   ctx.slots.inject(SOURCES_SLOT, function* () {
     yield ctx.slots.register({ name: SOURCES_SLOT, id: 'deepseek-account', order: SOURCE_ORDER.deepseek, label: 'DeepSeek 账号' }, props => h(DeepSeekRow, { ...props, account }))
-    yield ctx.slots.register({ name: SOURCES_SLOT, id: 'vora-credits', order: SOURCE_ORDER.vora, label: 'Vora 积分' }, VoraRow)
+    yield ctx.slots.register({ name: SOURCES_SLOT, id: 'vora-credits', order: SOURCE_ORDER.vora, label: 'Vora 积分' }, props => h(VoraRow, { ...props, session }))
   })
 }

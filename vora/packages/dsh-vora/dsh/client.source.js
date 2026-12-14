@@ -1,12 +1,13 @@
 import { Checkbox, DropdownMenu, Popover } from 'radix-ui'
 import { Fragment, createElement as h, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
-import { Cancel01Icon, ComputerIcon, Globe02Icon, Login03Icon, Logout03Icon, Settings02Icon, Tick02Icon, UserIcon } from '@hugeicons/core-free-icons'
+import { Cancel01Icon, ComputerIcon, Globe02Icon, Login03Icon, Logout03Icon, Settings02Icon, Tick02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { Button, ShortcutKeys, Tooltip as ShellTooltip } from '@deepseek-ai/dsh-client-ui-primitives'
 import { CreditIris } from './credit-iris.js'
 import { GATE_BOOT_ID, GATE_LAYER, GATE_LIVE_FLAG, GATE_OPEN_ATTRIBUTE } from './contract.js'
 import { MENU_ROW, attachMenuHighlight } from './menu-highlight.js'
+import { Avatar } from './avatar.js'
 import { createDeepSeekAccount } from './deepseek-account.js'
 import { MODEL_WAY_GLYPHS, registerHeroStart } from './hero-start.js'
 import { registerOnboarding } from './model-onboarding.js'
@@ -311,35 +312,7 @@ function Gate({ store }) {
   return createPortal(h(Stage, { store, state: out ? { ...state, prompting: prompted.current } : state, entering: phase === 'open', closing: phase === 'closing', onClosed: () => setPhase('gone') }), document.body)
 }
 
-const initial = (name) => Array.from(name.trim())[0]?.toUpperCase() ?? '?'
 const icon = (glyph, size) => h(HugeiconsIcon, { icon: glyph, size, strokeWidth: 1.5, absoluteStrokeWidth: true, 'aria-hidden': true })
-
-// The picture as last fully decoded (U-113). A renewed signature of the same picture keeps the old one on screen
-// until the new address has loaded; only an account with no picture, or one that never loads, has none.
-function usePicture(src) {
-  const [shown, setShown] = useState({ src: null, failed: false })
-  useEffect(() => {
-    if (!src) { setShown({ src: null, failed: false }); return undefined }
-    let live = true
-    const image = new Image()
-    image.src = src
-    image.decode().then(
-      () => { if (live) setShown({ src, failed: false }) },
-      () => { if (live) setShown((now) => (now.src ? now : { src: null, failed: true })) })
-    return () => { live = false }
-  }, [src])
-  return { src: shown.src, waiting: Boolean(src) && shown.src === null && !shown.failed }
-}
-
-// The account's own picture; while it loads, a breathing disc of the same shape. Without one the initial is the face,
-// and a guest, who has no identity to show, gets a neutral figure instead of the first character of「未登录」(Cindy).
-function Avatar({ account }) {
-  const picture = usePicture(account?.avatar ?? null)
-  const face = picture.src
-    ? h('img', { className: 'vora-account-picture', src: picture.src, alt: '', draggable: false })
-    : picture.waiting ? null : account ? initial(account.name) : icon(UserIcon, 15)
-  return h('span', { className: 'vora-account-avatar', 'data-waiting': picture.waiting ? '' : undefined, 'data-picture': picture.src ? '' : undefined, 'aria-hidden': 'true' }, face)
-}
 
 function useGlide() {
   const detach = useRef(null)
@@ -469,7 +442,7 @@ export function apply(ctx) {
       return false
     },
   }))
-  registerModelAccess(ctx, settings)
+  registerModelAccess(ctx, settings, store)
 }
 
 // The launcher is the one seat the settings shell hands `openSettings` to; the rest of the client opens a section
@@ -483,7 +456,7 @@ function createSettingsOpener() {
 }
 
 // The three ways to a model: an API key on the providers list, the DeepSeek account, the local Codex.
-function registerModelAccess(ctx, settings) {
+function registerModelAccess(ctx, settings, session) {
   const readiness = createModelReadiness()
   const account = createDeepSeekAccount()
   registerOnboarding(ctx, readiness)
@@ -499,7 +472,7 @@ function registerModelAccess(ctx, settings) {
       if (next !== signedIn) { signedIn = next; readiness.load() }
     })
   }, 'dsh-vora: readiness follows the deepseek account')
-  registerModelSources(ctx, { account })
+  registerModelSources(ctx, { account, session })
   const openModels = () => settings.open('models')
   // dsh-assistant's tasks, when it runs: 用本机 Codex opens the new conversation with its task on Codex, which shows the
   // composer or the way to connect Codex. Without it the way opens Settings · Models.

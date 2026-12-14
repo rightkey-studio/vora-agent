@@ -5144,7 +5144,7 @@ function getState3(checked) {
 __name26(getState3, "getState");
 
 // packages/dsh-vora/dsh/client.source.js
-var import_react10 = require("react"), import_react_dom3 = require("react-dom");
+var import_react12 = require("react"), import_react_dom3 = require("react-dom");
 
 // node_modules/@hugeicons/core-free-icons/dist/esm/ArrowDown01Icon.js
 var ArrowDown01Icon = [
@@ -5423,6 +5423,34 @@ function attachMenuHighlight(panel, layer, { keyboardSource } = {}) {
   };
 }
 
+// packages/dsh-vora/dsh/avatar.js
+var import_react5 = require("react");
+var initial = (name) => Array.from(String(name ?? "").trim())[0]?.toUpperCase() ?? "?";
+function usePicture(src) {
+  let [shown, setShown] = (0, import_react5.useState)({ src: null, failed: !1 });
+  return (0, import_react5.useEffect)(() => {
+    if (!src) {
+      setShown({ src: null, failed: !1 });
+      return;
+    }
+    let live = !0, image = new Image();
+    return image.src = src, image.decode().then(
+      () => {
+        live && setShown({ src, failed: !1 });
+      },
+      () => {
+        live && setShown((now) => now.src ? now : { src: null, failed: !0 });
+      }
+    ), () => {
+      live = !1;
+    };
+  }, [src]), { src: shown.src, waiting: !!src && shown.src === null && !shown.failed };
+}
+function Avatar({ account }) {
+  let picture = usePicture(account?.avatar ?? null), face = picture.src ? (0, import_react5.createElement)("img", { className: "vora-account-picture", src: picture.src, alt: "", draggable: !1 }) : picture.waiting ? null : account ? initial(account.name) : (0, import_react5.createElement)(HugeiconsIcon, { icon: UserIcon, size: 15, strokeWidth: 1.5, absoluteStrokeWidth: !0, "aria-hidden": !0 });
+  return (0, import_react5.createElement)("span", { className: "vora-account-avatar", "data-waiting": picture.waiting ? "" : void 0, "data-picture": picture.src ? "" : void 0, "aria-hidden": "true" }, face);
+}
+
 // packages/dsh-vora/dsh/deepseek-account.js
 var IN_FLIGHT = /* @__PURE__ */ new Set(["initializing", "waiting-browser", "exchanging", "committing"]), unwrap = (reply) => {
   if (!reply?.ok) throw new Error(reply?.error?.message ?? "no reply");
@@ -5505,7 +5533,7 @@ function formatWallet(wallets) {
 }
 
 // packages/dsh-vora/dsh/hero-start.js
-var import_react5 = require("react"), import_react_dom2 = require("react-dom");
+var import_react7 = require("react"), import_react_dom2 = require("react-dom");
 var HIDE_KEY = "dsh-vora.home-suggestions.hidden", BATCH = 4, TASKS = [
   { id: "watch-page", glyph: ViewIcon, label: "\u66FF\u6211\u76EF\u4F4F\u4E00\u4E2A\u7F51\u9875", prompt: "\u5E2E\u6211\u76EF\u4F4F\u4E00\u4E2A\u7F51\u9875\uFF0C\u6709\u6211\u5173\u5FC3\u7684\u53D8\u5316\u65F6\u63D0\u9192\u6211\u3002\u548C\u6211\u786E\u5B9A\u7F51\u5740\u3001\u5173\u6CE8\u70B9\u548C\u68C0\u67E5\u9891\u7387\u3002" },
   { id: "album-page", glyph: Image02Icon, label: "\u628A\u8FD9\u6279\u7167\u7247\u505A\u6210\u76F8\u518C\u9875", prompt: "\u7528\u6211\u7684\u7167\u7247\u505A\u4E00\u4E2A\u6F02\u4EAE\u3001\u65B9\u4FBF\u7FFB\u770B\u7684\u76F8\u518C\u7F51\u9875\uFF0C\u505A\u597D\u540E\u6253\u5F00\u7ED9\u6211\u770B\uFF0C\u4FDD\u7559\u539F\u56FE\u3002" },
@@ -5536,66 +5564,66 @@ function drawBatch(previous) {
   let shown = new Set(previous?.map((task) => task.id)), fresh = TASKS.filter((task) => !shown.has(task.id)), picked = [...fresh.length >= BATCH ? fresh : TASKS].sort(() => Math.random() - 0.5).slice(0, BATCH);
   return TASKS.filter((task) => picked.includes(task));
 }
-var icon = (glyph, size4 = 16) => (0, import_react5.createElement)(HugeiconsIcon, { icon: glyph, size: size4, strokeWidth: 1.5, absoluteStrokeWidth: !0, "aria-hidden": !0 });
+var icon = (glyph, size4 = 16) => (0, import_react7.createElement)(HugeiconsIcon, { icon: glyph, size: size4, strokeWidth: 1.5, absoluteStrokeWidth: !0, "aria-hidden": !0 });
 function findInputBar() {
   let box = document.querySelector("[data-composer-seat] [data-chain-overlay-fallback] > div > :last-child");
   for (; box && getComputedStyle(box).display === "contents"; ) box = box.firstElementChild;
   return box;
 }
 function useInputBar() {
-  let [bar, setBar] = (0, import_react5.useState)(findInputBar);
-  return (0, import_react5.useEffect)(() => {
+  let [bar, setBar] = (0, import_react7.useState)(findInputBar);
+  return (0, import_react7.useEffect)(() => {
     let observer = new MutationObserver(() => setBar((current) => current?.isConnected ? current : findInputBar()));
     return observer.observe(document.body, { childList: !0, subtree: !0 }), setBar(findInputBar()), () => observer.disconnect();
   }, []), bar;
 }
 function useGlide() {
-  let detach = (0, import_react5.useRef)(null);
-  return (0, import_react5.useCallback)((node) => {
+  let detach = (0, import_react7.useRef)(null);
+  return (0, import_react7.useCallback)((node) => {
     detach.current?.(), detach.current = node ? attachMenuHighlight(node, node.querySelector(":scope > .vora-hero-glide")) : null;
   }, []);
 }
 function ModelWays({ ways }) {
-  return (0, import_react5.createElement)(
+  return (0, import_react7.createElement)(
     "div",
     { className: "vora-hero-ways", role: "group", "aria-label": "\u5148\u63A5\u4E00\u4E2A\u6A21\u578B" },
-    (0, import_react5.createElement)("span", { className: "vora-hero-ways-lead" }, "\u5148\u63A5\u4E00\u4E2A\u6A21\u578B"),
-    ways.map((way) => (0, import_react5.createElement)(
+    (0, import_react7.createElement)("span", { className: "vora-hero-ways-lead" }, "\u5148\u63A5\u4E00\u4E2A\u6A21\u578B"),
+    ways.map((way) => (0, import_react7.createElement)(
       "button",
       { key: way.id, type: "button", className: "vora-hero-way", "data-vora-glow": "", "aria-busy": way.busy || void 0, disabled: way.busy, onClick: way.run },
       icon(way.glyph, 16),
-      (0, import_react5.createElement)("span", null, way.label),
-      way.note ? (0, import_react5.createElement)("span", { className: "vora-hero-way-note" }, way.note) : null
+      (0, import_react7.createElement)("span", null, way.label),
+      way.note ? (0, import_react7.createElement)("span", { className: "vora-hero-way-note" }, way.note) : null
     ))
   );
 }
 function Suggestions({ onPick, onHide }) {
-  let [batch, setBatch] = (0, import_react5.useState)(() => drawBatch(null)), glide = useGlide();
-  return (0, import_react5.createElement)(
+  let [batch, setBatch] = (0, import_react7.useState)(() => drawBatch(null)), glide = useGlide();
+  return (0, import_react7.createElement)(
     "div",
     { className: "vora-hero-suggestions" },
-    (0, import_react5.createElement)(
+    (0, import_react7.createElement)(
       "div",
       { ref: glide, className: "vora-hero-tasks", role: "list", "aria-label": "\u53EF\u4EE5\u8FD9\u6837\u5F00\u59CB" },
-      (0, import_react5.createElement)("span", { className: "vora-hero-glide", "aria-hidden": !0 }),
-      batch.map((task) => (0, import_react5.createElement)(
+      (0, import_react7.createElement)("span", { className: "vora-hero-glide", "aria-hidden": !0 }),
+      batch.map((task) => (0, import_react7.createElement)(
         "button",
         { key: task.id, type: "button", role: "listitem", className: "vora-hero-task", [MENU_ROW]: "", "aria-description": task.prompt, onClick: () => onPick(task.prompt) },
         icon(task.glyph),
-        (0, import_react5.createElement)("span", { className: "vora-hero-task-label" }, task.label)
+        (0, import_react7.createElement)("span", { className: "vora-hero-task-label" }, task.label)
       ))
     ),
-    (0, import_react5.createElement)(
+    (0, import_react7.createElement)(
       "div",
       { className: "vora-hero-foot" },
-      (0, import_react5.createElement)("button", { type: "button", className: "vora-hero-foot-action", onClick: () => setBatch(drawBatch) }, icon(ShuffleIcon, 12), "\u6362\u4E00\u6279"),
-      (0, import_react5.createElement)("button", { type: "button", className: "vora-hero-foot-action", onClick: onHide }, icon(Cancel01Icon, 12), "\u4E0D\u518D\u663E\u793A")
+      (0, import_react7.createElement)("button", { type: "button", className: "vora-hero-foot-action", onClick: () => setBatch(drawBatch) }, icon(ShuffleIcon, 12), "\u6362\u4E00\u6279"),
+      (0, import_react7.createElement)("button", { type: "button", className: "vora-hero-foot-action", onClick: onHide }, icon(Cancel01Icon, 12), "\u4E0D\u518D\u663E\u793A")
     )
   );
 }
 function HeroStart({ readiness, useWays, fill }) {
-  let { status } = (0, import_react5.useSyncExternalStore)(readiness.subscribe, readiness.getSnapshot), [hidden, setHidden] = (0, import_react5.useState)(hiddenPreference.read), bar = useInputBar(), ways = useWays();
-  (0, import_react5.useEffect)(() => {
+  let { status } = (0, import_react7.useSyncExternalStore)(readiness.subscribe, readiness.getSnapshot), [hidden, setHidden] = (0, import_react7.useState)(hiddenPreference.read), bar = useInputBar(), ways = useWays();
+  (0, import_react7.useEffect)(() => {
     readiness.load();
   }, [readiness]);
   let needsModel = status === "missing";
@@ -5603,11 +5631,11 @@ function HeroStart({ readiness, useWays, fill }) {
   let hide4 = () => {
     hiddenPreference.write(), setHidden(!0);
   };
-  return (0, import_react_dom2.createPortal)((0, import_react5.createElement)(
+  return (0, import_react_dom2.createPortal)((0, import_react7.createElement)(
     "div",
     { className: "vora-hero-start" },
-    needsModel ? (0, import_react5.createElement)(ModelWays, { ways }) : null,
-    hidden ? null : (0, import_react5.createElement)(Suggestions, { onPick: fill, onHide: hide4 })
+    needsModel ? (0, import_react7.createElement)(ModelWays, { ways }) : null,
+    hidden ? null : (0, import_react7.createElement)(Suggestions, { onPick: fill, onHide: hide4 })
   ), bar);
 }
 var MODEL_WAY_GLYPHS = { apiKey: Key01Icon, deepseek: UserCircleIcon, codex: ComputerTerminal01Icon };
@@ -5617,16 +5645,16 @@ function registerHeroStart(ctx, { readiness, useWays }) {
     id: "vora-hero-start",
     label: "\u9996\u9875\u63A8\u8350\u4E0E\u6A21\u578B\u63A5\u5165",
     inject: (sessionId) => ({ sessionId })
-  }, ({ sessionId }) => (0, import_react5.createElement)(HeroStart, { readiness, useWays, fill: (prompt) => {
+  }, ({ sessionId }) => (0, import_react7.createElement)(HeroStart, { readiness, useWays, fill: (prompt) => {
     let scope = ctx.sessions.scope(sessionId), input = scope?.get("conversation")?.input.for(scope);
     input !== void 0 && (input.setDraft(prompt), input.focus());
   } })));
 }
 
 // packages/dsh-vora/dsh/model-onboarding.js
-var import_react7 = require("react"), STEPS = [{ id: "welcome-notice", order: -100 }, { id: "deepseek-official", order: 0 }], STEP_PRIORITY = -1, SETTINGS_SERVICES = ["configForms", "settingsScope"], DESKTOP_ONBOARDING = { name: "shell.overlay", id: "desktop-onboarding", priority: -1 };
+var import_react9 = require("react"), STEPS = [{ id: "welcome-notice", order: -100 }, { id: "deepseek-official", order: 0 }], STEP_PRIORITY = -1, SETTINGS_SERVICES = ["configForms", "settingsScope"], DESKTOP_ONBOARDING = { name: "shell.overlay", id: "desktop-onboarding", priority: -1 };
 function SkipStep({ complete }) {
-  return (0, import_react7.useEffect)(() => {
+  return (0, import_react9.useEffect)(() => {
     complete();
   }, [complete]), null;
 }
@@ -5721,27 +5749,27 @@ function createModelReadiness() {
 }
 
 // packages/dsh-vora/dsh/model-sources.js
-var import_react8 = require("react");
+var import_react10 = require("react");
 var import_dsh_client_ui_primitives = require("@deepseek-ai/dsh-client-ui-primitives");
-var SOURCES_SLOT = "vora.models.sources", SOURCE_ORDER = { deepseek: 10, codex: 20, vora: 30 }, icon2 = (glyph, size4 = 16) => (0, import_react8.createElement)(HugeiconsIcon, { icon: glyph, size: size4, strokeWidth: 1.5, absoluteStrokeWidth: !0, "aria-hidden": !0 });
+var SOURCES_SLOT = "vora.models.sources", SOURCE_ORDER = { deepseek: 10, codex: 20, vora: 30 }, icon2 = (glyph, size4 = 16) => (0, import_react10.createElement)(HugeiconsIcon, { icon: glyph, size: size4, strokeWidth: 1.5, absoluteStrokeWidth: !0, "aria-hidden": !0 });
 function SourceRow({ mark, name, sub, status, action, children, initiallyOpen = !1 }) {
-  let [open, setOpen] = (0, import_react8.useState)(initiallyOpen), detailsId = (0, import_react8.useId)(), [text, tone] = status, expandable = children != null && children !== !1, head = [
-    (0, import_react8.createElement)("span", { key: "mark", className: "vora-source-mark", "aria-hidden": !0 }, mark),
-    (0, import_react8.createElement)("span", { key: "name", className: "vora-source-name" }, (0, import_react8.createElement)("span", { className: "vora-source-title" }, name), sub ? (0, import_react8.createElement)("span", { className: "vora-source-sub" }, sub) : null),
-    (0, import_react8.createElement)("span", { key: "status", className: "vora-source-status", "data-tone": tone }, (0, import_react8.createElement)("i", { "aria-hidden": !0 }), text),
-    expandable ? (0, import_react8.createElement)("span", { key: "chevron", className: "vora-source-chevron", "aria-hidden": !0 }, icon2(ArrowDown01Icon, 14)) : null
+  let [open, setOpen] = (0, import_react10.useState)(initiallyOpen), detailsId = (0, import_react10.useId)(), [text, tone] = status, expandable = children != null && children !== !1, head = [
+    (0, import_react10.createElement)("span", { key: "mark", className: "vora-source-mark", "aria-hidden": !0 }, mark),
+    (0, import_react10.createElement)("span", { key: "name", className: "vora-source-name" }, (0, import_react10.createElement)("span", { className: "vora-source-title" }, name), sub ? (0, import_react10.createElement)("span", { className: "vora-source-sub" }, sub) : null),
+    (0, import_react10.createElement)("span", { key: "status", className: "vora-source-status", "data-tone": tone }, (0, import_react10.createElement)("i", { "aria-hidden": !0 }), text),
+    expandable ? (0, import_react10.createElement)("span", { key: "chevron", className: "vora-source-chevron", "aria-hidden": !0 }, icon2(ArrowDown01Icon, 14)) : null
   ];
-  return (0, import_react8.createElement)(
+  return (0, import_react10.createElement)(
     "div",
     { className: "vora-source", "data-open": open && expandable ? "" : void 0 },
-    (0, import_react8.createElement)(
+    (0, import_react10.createElement)(
       "div",
       { className: "vora-source-row" },
-      expandable ? (0, import_react8.createElement)("button", { type: "button", className: "vora-source-toggle", "aria-expanded": open, "aria-controls": detailsId, onClick: () => setOpen((value) => !value) }, head) : (0, import_react8.createElement)("div", { className: "vora-source-toggle" }, head),
-      action ? (0, import_react8.createElement)(
+      expandable ? (0, import_react10.createElement)("button", { type: "button", className: "vora-source-toggle", "aria-expanded": open, "aria-controls": detailsId, onClick: () => setOpen((value) => !value) }, head) : (0, import_react10.createElement)("div", { className: "vora-source-toggle" }, head),
+      action ? (0, import_react10.createElement)(
         import_dsh_client_ui_primitives.Tooltip,
         { label: action.hint ?? "", side: "top", delayMs: 150, disabled: !action.hint },
-        (0, import_react8.createElement)("button", {
+        (0, import_react10.createElement)("button", {
           type: "button",
           className: "vora-source-action",
           "data-variant": action.primary ? "primary" : void 0,
@@ -5753,50 +5781,50 @@ function SourceRow({ mark, name, sub, status, action, children, initiallyOpen = 
         }, action.label)
       ) : null
     ),
-    expandable && open ? (0, import_react8.createElement)("div", { id: detailsId, className: "vora-source-details" }, children) : null
+    expandable && open ? (0, import_react10.createElement)("div", { id: detailsId, className: "vora-source-details" }, children) : null
   );
 }
 function Fact({ label, value }) {
-  return (0, import_react8.createElement)(
+  return (0, import_react10.createElement)(
     "div",
     { className: "vora-source-fact" },
-    (0, import_react8.createElement)("span", { className: "vora-source-fact-label" }, label),
-    (0, import_react8.createElement)("span", { className: "vora-source-fact-dots", "aria-hidden": !0 }),
-    (0, import_react8.createElement)("span", { className: "vora-source-fact-value" }, value)
+    (0, import_react10.createElement)("span", { className: "vora-source-fact-label" }, label),
+    (0, import_react10.createElement)("span", { className: "vora-source-fact-dots", "aria-hidden": !0 }),
+    (0, import_react10.createElement)("span", { className: "vora-source-fact-value" }, value)
   );
 }
 function Meter({ label, usedPercent, note }) {
   let used = Math.max(0, Math.min(100, Math.round(usedPercent)));
-  return (0, import_react8.createElement)(
+  return (0, import_react10.createElement)(
     "div",
     { className: "vora-source-meter" },
-    (0, import_react8.createElement)("div", { className: "vora-source-meter-head" }, (0, import_react8.createElement)("span", null, label), (0, import_react8.createElement)("span", null, note ? "\u5DF2\u7528 ".concat(used, "%\uFF0C").concat(note) : "\u5DF2\u7528 ".concat(used, "%"))),
-    (0, import_react8.createElement)(
+    (0, import_react10.createElement)("div", { className: "vora-source-meter-head" }, (0, import_react10.createElement)("span", null, label), (0, import_react10.createElement)("span", null, note ? "\u5DF2\u7528 ".concat(used, "%\uFF0C").concat(note) : "\u5DF2\u7528 ".concat(used, "%"))),
+    (0, import_react10.createElement)(
       "div",
       { className: "vora-source-meter-track", role: "progressbar", "aria-label": label, "aria-valuenow": used, "aria-valuemin": 0, "aria-valuemax": 100 },
-      (0, import_react8.createElement)("span", { className: "vora-source-meter-fill", style: { width: "".concat(used, "%") } })
+      (0, import_react10.createElement)("span", { className: "vora-source-meter-fill", style: { width: "".concat(used, "%") } })
     )
   );
 }
 function SwitchRow({ label, note, checked, busy, onCheckedChange }) {
-  let id = (0, import_react8.useId)();
-  return (0, import_react8.createElement)(
+  let id = (0, import_react10.useId)();
+  return (0, import_react10.createElement)(
     "div",
     { className: "vora-source-switch" },
-    (0, import_react8.createElement)("label", { htmlFor: id, className: "vora-source-switch-text" }, label, note ? (0, import_react8.createElement)("span", { className: "vora-source-switch-note" }, note) : null),
-    (0, import_react8.createElement)(
+    (0, import_react10.createElement)("label", { htmlFor: id, className: "vora-source-switch-text" }, label, note ? (0, import_react10.createElement)("span", { className: "vora-source-switch-note" }, note) : null),
+    (0, import_react10.createElement)(
       dist_exports8.Root,
       { id, className: "vora-switch", checked, "aria-busy": busy || void 0, onCheckedChange: (value) => {
         busy || onCheckedChange(value);
       } },
-      (0, import_react8.createElement)(dist_exports8.Thumb, { className: "vora-switch-thumb" })
+      (0, import_react10.createElement)(dist_exports8.Thumb, { className: "vora-switch-thumb" })
     )
   );
 }
 var SHELL = Object.freeze({ SourceRow, Fact, Meter, SwitchRow });
 function DeepSeekRow({ account, SourceRow: Row }) {
-  let state = (0, import_react8.useSyncExternalStore)(account.subscribe, account.getSnapshot), [busy, setBusy] = (0, import_react8.useState)(!1);
-  if ((0, import_react8.useEffect)(() => {
+  let state = (0, import_react10.useSyncExternalStore)(account.subscribe, account.getSnapshot), [busy, setBusy] = (0, import_react10.useState)(!1);
+  if ((0, import_react10.useEffect)(() => {
     account.refresh();
   }, [account]), state.status === "unavailable") return null;
   let signedIn2 = state.status === "signed-in", waiting = state.attempt !== null, profile = state.profile && state.profile !== "failed" ? state.profile : null, run = async (task) => {
@@ -5807,28 +5835,29 @@ function DeepSeekRow({ account, SourceRow: Row }) {
       setBusy(!1);
     }
   }, status = signedIn2 ? ["\u5DF2\u767B\u5F55", "ok"] : waiting ? ["\u7B49\u5F85\u6D4F\u89C8\u5668\u6388\u6743", "warn"] : state.error ? ["\u767B\u5F55\u6CA1\u6709\u5B8C\u6210", "warn"] : ["\u672A\u767B\u5F55", "off"], action = signedIn2 ? { label: "\u9000\u51FA\u767B\u5F55", busy, run: () => run(account.signOut) } : waiting ? { label: "\u53D6\u6D88", run: account.cancel } : { label: "\u767B\u5F55", primary: !0, run: account.signIn }, balance = state.balance === "failed" ? "\u6682\u65F6\u8BFB\u4E0D\u5230" : state.balance ? formatWallet(state.balance.wallets) ?? "\xA5 0.00" : "\u2026", bonus = state.balance && state.balance !== "failed" ? formatWallet(state.balance.bonus) : null, open = (url) => window.open(url, "_blank", "noopener");
-  return (0, import_react8.createElement)(Row, {
+  return (0, import_react10.createElement)(Row, {
     key: state.status,
-    mark: icon2(UserCircleIcon),
     name: "DeepSeek \u8D26\u53F7",
     status,
     action,
+    mark: signedIn2 ? (0, import_react10.createElement)(Avatar, { account: { name: profile?.name ?? profile?.contact ?? "D", avatar: profile?.avatarUrl ?? null } }) : icon2(UserCircleIcon),
     sub: signedIn2 ? [profile?.name ?? profile?.contact, "\u7528\u81EA\u5DF1\u8D26\u53F7\u7684\u989D\u5EA6"].filter(Boolean).join("\uFF0C") : "\u5728\u6D4F\u89C8\u5668\u91CC\u767B\u5F55 DeepSeek\uFF0C\u7528\u81EA\u5DF1\u8D26\u53F7\u7684\u6A21\u578B\u548C\u989D\u5EA6",
     initiallyOpen: signedIn2
   }, signedIn2 ? [
-    (0, import_react8.createElement)(Fact, { key: "balance", label: "\u5145\u503C\u4F59\u989D", value: balance }),
-    bonus ? (0, import_react8.createElement)(Fact, { key: "bonus", label: "\u8D60\u9001\u4F59\u989D", value: bonus }) : null,
-    state.links ? (0, import_react8.createElement)(
+    (0, import_react10.createElement)(Fact, { key: "balance", label: "\u5145\u503C\u4F59\u989D", value: balance }),
+    bonus ? (0, import_react10.createElement)(Fact, { key: "bonus", label: "\u8D60\u9001\u4F59\u989D", value: bonus }) : null,
+    state.links ? (0, import_react10.createElement)(
       "div",
       { key: "links", className: "vora-source-links" },
-      (0, import_react8.createElement)("button", { type: "button", className: "vora-source-link", onClick: () => open(state.links.usageUrl) }, "\u7528\u91CF\u660E\u7EC6"),
-      (0, import_react8.createElement)("button", { type: "button", className: "vora-source-link", onClick: () => open(state.links.topUpUrl) }, "\u5145\u503C")
+      (0, import_react10.createElement)("button", { type: "button", className: "vora-source-link", onClick: () => open(state.links.usageUrl) }, "\u7528\u91CF\u660E\u7EC6"),
+      (0, import_react10.createElement)("button", { type: "button", className: "vora-source-link", onClick: () => open(state.links.topUpUrl) }, "\u5145\u503C")
     ) : null
   ] : null);
 }
-function VoraRow({ SourceRow: Row }) {
-  return (0, import_react8.createElement)(Row, {
-    mark: (0, import_react8.createElement)("span", { className: "vora-source-glyph" }, "V"),
+function VoraRow({ session, SourceRow: Row }) {
+  let state = (0, import_react10.useSyncExternalStore)(session.subscribe, session.getSnapshot), account = state.session?.status === "signed-in" ? state.session.account : null;
+  return (0, import_react10.createElement)(Row, {
+    mark: account ? (0, import_react10.createElement)(Avatar, { account }) : (0, import_react10.createElement)("span", { className: "vora-source-glyph" }, "V"),
     name: "Vora \u79EF\u5206",
     sub: "\u7528 Vora \u8D26\u53F7\u7684\u79EF\u5206\u8C03\u7528\u6A21\u578B",
     status: ["\u672A\u5F00\u653E", "off"],
@@ -5837,21 +5866,21 @@ function VoraRow({ SourceRow: Row }) {
   });
 }
 function SourcesList({ renderSlot }) {
-  return (0, import_react8.createElement)(
+  return (0, import_react10.createElement)(
     "section",
     { className: "vora-sources", "aria-labelledby": "vora-sources-title" },
-    (0, import_react8.createElement)("h3", { id: "vora-sources-title", className: "vora-sources-title" }, "\u8D26\u53F7\u4E0E\u672C\u673A\u5F15\u64CE"),
-    (0, import_react8.createElement)("div", { className: "vora-sources-list" }, renderSlot(SOURCES_SLOT, SHELL))
+    (0, import_react10.createElement)("h3", { id: "vora-sources-title", className: "vora-sources-title" }, "\u8D26\u53F7\u4E0E\u672C\u673A\u5F15\u64CE"),
+    (0, import_react10.createElement)("div", { className: "vora-sources-list" }, renderSlot(SOURCES_SLOT, SHELL))
   );
 }
-function registerModelSources(ctx, { account }) {
+function registerModelSources(ctx, { account, session }) {
   ctx.slots.inject("settings.models.footer", () => ctx.slots.register({
     name: "settings.models.footer",
     id: "vora-model-sources",
     label: "\u8D26\u53F7\u4E0E\u672C\u673A\u5F15\u64CE",
     children: { [SOURCES_SLOT]: { kind: "list", scope: "root" } }
   }, SourcesList)), ctx.slots.inject(SOURCES_SLOT, function* () {
-    yield ctx.slots.register({ name: SOURCES_SLOT, id: "deepseek-account", order: SOURCE_ORDER.deepseek, label: "DeepSeek \u8D26\u53F7" }, (props) => (0, import_react8.createElement)(DeepSeekRow, { ...props, account })), yield ctx.slots.register({ name: SOURCES_SLOT, id: "vora-credits", order: SOURCE_ORDER.vora, label: "Vora \u79EF\u5206" }, VoraRow);
+    yield ctx.slots.register({ name: SOURCES_SLOT, id: "deepseek-account", order: SOURCE_ORDER.deepseek, label: "DeepSeek \u8D26\u53F7" }, (props) => (0, import_react10.createElement)(DeepSeekRow, { ...props, account })), yield ctx.slots.register({ name: SOURCES_SLOT, id: "vora-credits", order: SOURCE_ORDER.vora, label: "Vora \u79EF\u5206" }, (props) => (0, import_react10.createElement)(VoraRow, { ...props, session }));
   });
 }
 
@@ -5932,7 +5961,7 @@ var STAGE_PORTRAIT_URL = "data:image/webp;base64,UklGRuzXAABXRUJQVlA4WAoAAAAQAAA
 var WORDMARK_SVG = '<svg viewBox="16 30 792 330" aria-hidden="true" focusable="false"><g fill="currentColor"><path fill="currentColor" d="M20 34 L74 34 L128 127.53 L182 34 L213 34 L143.5 154.38 L148.5 163.04 L223 34 L236 34 L128 221.06 Z M92.08 48 L163.92 48 L144.29 82 L111.71 82 Z"/><path fill="currentColor" fill-rule="evenodd" d="M224 127.53 A95.53 95.53 0 1 1 415.06 127.53 A95.53 95.53 0 1 1 224 127.53 Z M270 127.53 A49.53 49.53 0 1 0 369.06 127.53 A49.53 49.53 0 1 0 270 127.53 Z M358.28 54.66 A82.53 82.53 0 0 1 358.28 200.4 L354.21 192.75 A73.87 73.87 0 0 0 354.21 62.31 Z"/><path fill="currentColor" fill-rule="evenodd" d="M439.06 34 H505.06 A60 60 0 0 1 505.06 154 H439.06 Z M485.06 72 H505.06 A22 22 0 0 1 505.06 116 H485.06 Z"/><path fill="currentColor" d="M439.06 34 L485.06 34 L485.06 221.06 L439.06 221.06 Z M473.06 135 L525.06 135 L574.75 221.06 L522.75 221.06 Z"/><path fill="currentColor" d="M588.75 221.06 L642.75 221.06 L696.75 127.53 L750.75 221.06 L804.75 221.06 L696.75 34 Z M660.83 207.06 L732.67 207.06 L713.04 173.06 L680.46 173.06 Z"/></g><g transform="translate(-639.5 132.7)"><path fill="#1E3FC4" d="M859.76 116.31 L1243.17 116.31 Q1259.93 116.31 1251.55 130.82 L1207.83 206.55 Q1199.45 221.06 1182.69 221.06 L920.24 221.06 Q903.48 221.06 895.1 206.55 L851.38 130.82 Q843 116.31 859.76 116.31 Z"/><path fill="#fff" transform="translate(934.91 192.78) scale(0.26 -0.26) translate(-20 -34)" d="M20 34 L74 34 L128 127.53 L182 34 L213 34 L143.5 154.38 L148.5 163.04 L223 34 L236 34 L128 221.06 Z M92.08 48 L163.92 48 L144.29 82 L111.71 82 Z"/><g transform="translate(993.99 144.59) scale(0.26) translate(0 -34)"><path fill="#fff" d="M191.06 127.53 A95.53 95.53 0 1 1 159.45 56.54 L128.67 90.72 A49.53 49.53 0 1 0 145.06 127.53 Z M105.44 127.53 L191.06 127.53 A95.53 95.53 0 0 1 186.99 155.13 L105.44 155.13 Z"/><path fill="#1E3FC4" d="M160.57 178.34 A82.53 82.53 0 0 1 112.69 208.26 L110.89 199.79 A73.87 73.87 0 0 0 153.74 173.01 Z"/></g><path fill="#fff" d="M1049.48 144.59 L1079.35 144.59 L1079.35 157.6 L1062.49 157.6 L1062.49 163.22 L1076.36 163.22 L1076.36 174.15 L1062.49 174.15 L1062.49 179.77 L1079.35 179.77 L1079.35 192.78 L1049.48 192.78 Z"/><path fill="#fff" d="M1085.62 144.59 L1100.64 144.59 L1127.07 192.78 L1112.05 192.78 Z"/><path fill="#fff" d="M1085.62 144.59 L1098.63 144.59 L1098.63 192.78 L1085.62 192.78 Z"/><path fill="#fff" d="M1114.06 144.59 L1127.07 144.59 L1127.07 192.78 L1114.06 192.78 Z"/><path fill="#fff" d="M1133.33 144.59 L1168.03 144.59 L1168.03 157.6 L1157.19 157.6 L1157.19 192.78 L1144.17 192.78 L1144.17 157.6 L1133.33 157.6 Z"/></g></svg>', WHALE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M23.748 4.482c-.254-.124-.364.113-.512.234-.051.039-.094.09-.137.136-.372.397-.806.657-1.373.626-.829-.046-1.537.214-2.163.848-.133-.782-.575-1.248-1.247-1.548-.352-.156-.708-.311-.955-.65-.172-.241-.219-.51-.305-.774-.055-.16-.11-.323-.293-.35-.2-.031-.278.136-.356.276-.313.572-.434 1.202-.422 1.84.027 1.436.633 2.58 1.838 3.393.137.093.172.187.129.323-.082.28-.18.552-.266.833-.055.179-.137.217-.329.14a5.526 5.526 0 01-1.736-1.18c-.857-.828-1.631-1.742-2.597-2.458a11.365 11.365 0 00-.689-.471c-.985-.957.13-1.743.388-1.836.27-.098.093-.432-.779-.428-.872.004-1.67.295-2.687.684a3.055 3.055 0 01-.465.137 9.597 9.597 0 00-2.883-.102c-1.885.21-3.39 1.102-4.497 2.623C.082 8.606-.231 10.684.152 12.85c.403 2.284 1.569 4.175 3.36 5.653 1.858 1.533 3.997 2.284 6.438 2.14 1.482-.085 3.133-.284 4.994-1.86.47.234.962.327 1.78.397.63.059 1.236-.03 1.705-.128.735-.156.684-.837.419-.961-2.155-1.004-1.682-.595-2.113-.926 1.096-1.296 2.746-2.642 3.392-7.003.05-.347.007-.565 0-.845-.004-.17.035-.237.23-.256a4.173 4.173 0 001.545-.475c1.396-.763 1.96-2.015 2.093-3.517.02-.23-.004-.467-.247-.588zM11.581 18c-2.089-1.642-3.102-2.183-3.52-2.16-.392.024-.321.471-.235.763.09.288.207.486.371.739.114.167.192.416-.113.603-.673.416-1.842-.14-1.897-.167-1.361-.802-2.5-1.86-3.301-3.307-.774-1.393-1.224-2.887-1.298-4.482-.02-.386.093-.522.477-.592a4.696 4.696 0 011.529-.039c2.132.312 3.946 1.265 5.468 2.774.868.86 1.525 1.887 2.202 2.891.72 1.066 1.494 2.082 2.48 2.914.348.292.625.514.891.677-.802.09-2.14.11-3.054-.614zm1-6.44a.306.306 0 01.415-.287.302.302 0 01.2.288.306.306 0 01-.31.307.303.303 0 01-.304-.308zm3.11 1.596c-.2.081-.399.151-.59.16a1.245 1.245 0 01-.798-.254c-.274-.23-.47-.358-.552-.758a1.73 1.73 0 01.016-.588c.07-.327-.008-.537-.239-.727-.187-.156-.426-.199-.688-.199a.559.559 0 01-.254-.078c-.11-.054-.2-.19-.114-.358.028-.054.16-.186.192-.21.356-.202.767-.136 1.146.016.352.144.618.408 1.001.782.391.451.462.576.685.914.176.265.336.537.445.848.067.195-.019.354-.25.452z"/></svg>', ENDORSEMENT = "Built on DeepSeek Harness", BRAND_INNER = '<img class="vora-stage-portrait" src="'.concat(STAGE_PORTRAIT_URL, '" alt="" draggable="false"><div class="vora-stage-lockup" role="img" aria-label="Vora Agent, ').concat(ENDORSEMENT, '"><span class="vora-stage-wordmark">').concat(WORDMARK_SVG, '</span><span class="vora-stage-endorsement">').concat(WHALE_SVG).concat(ENDORSEMENT, "</span></div>"), BOOT_TITLE = "\u6B63\u5728\u8FDE\u63A5 Vora Agent", BOOT_MIN_MS = 800, STAGE_CSS = "\n.vora-stage{position:fixed;inset:0;z-index:__GATE_LAYER__;display:grid;place-items:center;overflow:auto;padding:48px 24px;background:var(--vora-canvas,var(--dsw-alias-bg-base));color:var(--vora-ink,var(--dsw-alias-label-primary));font-size:13px;line-height:1.5}\n.vora-stage[data-entering]{animation:vora-stage-in var(--vora-panel-in,240ms ease-out)}\n.vora-stage[data-closing]{animation:vora-stage-out 240ms ease-in forwards;pointer-events:none}\n.vora-stage-column{display:flex;flex-direction:column;align-items:center;gap:32px;width:min(360px,100%)}\n/* The portrait takes what the window's height leaves after the lockup, panel and foot, between 180 and 400px, so a\n   short window shrinks the art instead of scrolling the panel away. It dissolves downward into the page; the lockup sits\n   on the dissolve, past the point where the white shirt would still fight VORA's white ink in the dark theme. */\n.vora-stage-brand{--stage-portrait-h:clamp(180px,calc((100dvh - 600px) / .7),400px);display:flex;flex-direction:column;align-items:center;width:100%;margin-bottom:-8px}\n.vora-stage-portrait{display:block;flex:none;width:auto;height:var(--stage-portrait-h);aspect-ratio:700/720;-webkit-mask-image:linear-gradient(#000 34%,transparent 78%);mask-image:linear-gradient(#000 34%,transparent 78%);user-select:none;pointer-events:none}\n.vora-stage-lockup{position:relative;display:flex;flex-direction:column;align-items:center;gap:14px;margin-top:calc(var(--stage-portrait-h) * -.3)}\n.vora-stage-wordmark{display:block;color:var(--vora-ink,var(--dsw-alias-label-primary))}\n.vora-stage-wordmark>svg{display:block;width:176px;height:auto}\n/* A glass band with no edge of its own: it thins out over the outer quarter at each end, so it reads as a light\n   pressed into the page rather than a chip (Cindy's script line over the art). */\n.vora-stage-endorsement{display:flex;align-items:center;gap:6px;padding:5px 30px;color:var(--vora-muted,var(--dsw-alias-label-secondary));font-size:11px;font-weight:500;line-height:14px;letter-spacing:.02em;white-space:nowrap;background:color-mix(in srgb,var(--vora-ink,var(--dsw-alias-label-primary)) 7%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);-webkit-mask-image:linear-gradient(90deg,transparent,#000 24%,#000 76%,transparent);mask-image:linear-gradient(90deg,transparent,#000 24%,#000 76%,transparent)}\n.vora-stage-endorsement>svg{display:block;flex:none;width:14px;height:14px}\n.vora-stage-panel{display:grid;box-sizing:border-box;width:100%;height:312px;padding:28px;border:1px solid var(--vora-line,var(--dsw-alias-border-l2));border-radius:20px;background:var(--vora-surface,var(--dsw-alias-bg-layer-1))}\n/* Under the panel: the other ways in and the consent row. Its height is kept on every view, the first frame's too, so\n   the column never moves; only the sign-in views fill it. */\n.vora-stage-foot{display:flex;flex-direction:column;align-items:center;gap:14px;box-sizing:border-box;width:100%;height:72px;margin-top:-12px}\n.vora-stage-foot[data-hidden]{visibility:hidden}\n.vora-stage-view{grid-area:1/1;display:flex;flex-direction:column;align-items:center;min-width:0;text-align:center}\n.vora-stage-view[data-entering]{animation:vora-view-in 420ms cubic-bezier(.35,.1,.25,1) both}\n.vora-stage-view[data-leaving]{animation:vora-view-out 150ms ease-in forwards;pointer-events:none}\n.vora-stage-title{margin:0;font-size:16px;font-weight:600;line-height:1.4}\n.vora-stage-sub{margin:4px 0 0;color:var(--vora-muted,var(--dsw-alias-label-secondary))}\n.vora-stage-sub[role=\"alert\"]{color:var(--vora-error,var(--dsw-alias-state-error-primary))}\n.vora-stage-spinner{display:block;box-sizing:border-box;width:28px;height:28px;margin:auto;border:2px solid var(--vora-line,var(--dsw-alias-border-l2));border-top-color:var(--vora-muted,var(--dsw-alias-label-secondary));border-radius:50%;animation:vora-spin .9s linear infinite}\n.vora-stage-stalled{position:absolute;bottom:32px;left:0;right:0;margin:0;color:var(--vora-muted,var(--dsw-alias-label-secondary));text-align:center;opacity:0;animation:vora-stage-in 0s linear 12s forwards}\n@keyframes vora-stage-in{from{opacity:0}}\n@keyframes vora-stage-out{to{opacity:0}}\n@keyframes vora-view-in{from{opacity:0;transform:translateY(20px)}}\n@keyframes vora-view-out{to{opacity:0}}\n@keyframes vora-spin{to{transform:rotate(360deg)}}\n@media (prefers-reduced-motion:reduce){.vora-stage-view[data-entering]{animation-name:vora-stage-in}.vora-stage-spinner{animation-duration:2.4s}}\n", BOOT_HTML = '<div class="vora-stage-column"><div class="vora-stage-brand">'.concat(BRAND_INNER, '</div><div class="vora-stage-panel"><div class="vora-stage-view"><p class="vora-stage-title">').concat(BOOT_TITLE, '</p><span class="vora-stage-spinner"></span></div></div><div class="vora-stage-foot" data-hidden></div></div>');
 
 // packages/dsh-vora/dsh/styles.js
-var STYLES = '\n.vora-stage-actions{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%;margin-top:auto}\n.vora-stage-or{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;width:100%;color:var(--vora-faint,var(--dsw-alias-label-tertiary));font-size:12px;line-height:1}\n.vora-stage-or i{height:1px;background:var(--vora-line,var(--dsw-alias-border-l2))}\n/* The consent page\'s line (vora-frontend .agent-link): this computer \u2014 the browser, a light running along it while waiting. */\n.vora-stage-wire{display:grid;grid-template-columns:auto 1fr auto;align-items:center;width:100%;box-sizing:border-box;margin:auto 0;padding:0 24px}\n.vora-stage-wire-end{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover));box-shadow:0 0 0 1px var(--vora-line,var(--dsw-alias-border-l2));color:var(--vora-ink,var(--dsw-alias-label-primary))}\n.vora-stage-wire-line{position:relative;height:1px;overflow:visible;background:var(--vora-line,var(--dsw-alias-border-l2))}\n.vora-stage-wire-line i{position:absolute;top:-1px;left:-40%;width:40%;height:3px;border-radius:3px;background:linear-gradient(90deg,transparent,var(--vora-metal-tint,currentColor),transparent);filter:drop-shadow(0 0 4px var(--vora-metal-tint,currentColor));animation:vora-wire-flow 1.4s cubic-bezier(.4,0,.2,1) infinite}\n@keyframes vora-wire-flow{from{left:-40%}to{left:100%}}\n@media (prefers-reduced-motion:reduce){.vora-stage-wire-line i{left:30%;animation:none}}\n/* The one text field of a sign-in view (DESIGN.md \xA76.8): surface, 10px, a 1px line-strong edge that only turns muted\n   on focus and error on a refusal; the error is a bubble out of the top-right corner, never a line under the field. */\n.vora-field{position:relative;width:100%}\n.vora-field-input{box-sizing:border-box;width:100%;height:40px;padding:0 14px;border:1px solid var(--vora-line-strong,var(--dsw-alias-border-l3));border-radius:var(--vora-radius-input,10px);background:var(--vora-surface,var(--dsw-alias-bg-layer-1));color:var(--vora-ink,var(--dsw-alias-label-primary));font:inherit;font-size:14px;outline:none;transition:border-color var(--vora-duration-feedback,150ms)}\n.vora-field-input::placeholder{color:var(--vora-faint,var(--dsw-alias-label-tertiary))}\n.vora-field-input:focus{border-color:var(--vora-muted,var(--dsw-alias-label-secondary))}\n.vora-field-input[aria-invalid="true"]{border-color:var(--vora-error,var(--dsw-alias-state-error-primary))}\n.vora-field-input[data-code]{font-variant-numeric:tabular-nums;letter-spacing:.3em;text-align:center}\n.vora-field-input[data-code]::placeholder{letter-spacing:normal}\n.vora-field-bubble{position:absolute;right:0;bottom:calc(100% + 8px);z-index:1;max-width:100%;padding:6px 10px;border-radius:8px;background:var(--vora-error-soft,var(--dsw-alias-bg-layer-2));color:var(--vora-error,var(--dsw-alias-state-error-primary));font-size:12px;font-weight:500;line-height:1.4;text-align:left;transform-origin:calc(100% - 16px) 100%;animation:vora-pop-in var(--vora-pop-in,200ms ease-out)}\n.vora-field-bubble::after{content:"";position:absolute;top:100%;right:12px;border:4px solid transparent;border-top-color:var(--vora-error-soft,var(--dsw-alias-bg-layer-2))}\n/* Under the code step\'s button: change the address, send again. */\n.vora-stage-links{display:flex;justify-content:space-between;align-items:center;width:100%;height:20px;font-size:12px}\n.vora-stage-link{padding:0;border:0;background:transparent;color:var(--vora-ink,var(--dsw-alias-label-primary));font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:2px;transition:text-decoration-color var(--vora-duration-feedback,150ms)}\n.vora-stage-link:hover{text-decoration-color:currentColor}\n.vora-stage-link[aria-busy]{color:var(--vora-muted,var(--dsw-alias-label-secondary));cursor:default}\n.vora-stage-links[data-single]{justify-content:center}\n.vora-stage-link[data-quiet]{color:var(--vora-muted,var(--dsw-alias-label-secondary))}\n.vora-stage-link[data-quiet]:hover{color:var(--vora-ink,var(--dsw-alias-label-primary))}\n/* A guest asked to sign in can close the stage: the top-right corner, as a full-window sheet\'s close. */\n.vora-stage-dismiss{position:fixed;top:16px;right:16px;display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:999px;background:transparent;color:var(--vora-muted,var(--dsw-alias-label-secondary));cursor:pointer;transition:background-color var(--vora-duration-feedback,150ms),color var(--vora-duration-feedback,150ms)}\n.vora-stage-dismiss:hover{background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover));color:var(--vora-ink,var(--dsw-alias-label-primary))}\n.vora-stage-hint{color:var(--vora-muted,var(--dsw-alias-label-secondary));font-variant-numeric:tabular-nums}\n/* The other ways in: round buttons of one size in one row (U-027, U-052), each named by its tooltip (U-029). */\n.vora-gate-secondary{position:relative;display:grid;place-items:center;width:100%;height:40px;padding:0 24px;border:1px solid var(--vora-line-strong,var(--dsw-alias-border-l3));border-radius:999px;background:transparent;color:var(--vora-ink,var(--dsw-alias-label-primary));font:inherit;font-size:14px;font-weight:500;cursor:pointer;transition:background-color var(--vora-duration-feedback,150ms),transform var(--vora-motion-press,160ms ease-out)}\n.vora-gate-secondary:hover{background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover))}\n.vora-gate-secondary:active:not([aria-disabled]){transform:scale(.97)}\n.vora-gate-secondary[aria-busy] .vora-gate-primary-label{color:transparent}\n.vora-gate-secondary[aria-busy]::after{content:"";position:absolute;width:14px;height:14px;border:1.5px solid currentColor;border-right-color:transparent;border-radius:50%;animation:vora-spin .8s linear infinite}\n.vora-gate-primary{position:relative;display:grid;place-items:center;width:100%;height:40px;padding:0 24px;border:0;border-radius:999px;background:var(--vora-primary,var(--dsw-alias-button-primary-fill));color:var(--vora-on-primary,var(--dsw-alias-label-primary-inverted));font:inherit;font-size:14px;font-weight:500;cursor:pointer;transition:transform var(--vora-motion-press,160ms ease-out)}\n.vora-gate-primary:active:not([aria-disabled]){transform:scale(.97)}\n.vora-gate-primary[aria-disabled]{cursor:default}\n.vora-gate-primary[aria-busy] .vora-gate-primary-label{color:transparent}\n.vora-gate-primary[aria-busy]::after{content:"";position:absolute;width:14px;height:14px;border:1.5px solid currentColor;border-right-color:transparent;border-radius:50%;animation:vora-spin .8s linear infinite}\n/* The consent row under the button, as on Cindy\'s and Vora\'s own sign-in. Signing in without it raises a field-level\n   bubble under the checkbox (U-108), not a line of red text; above it would cover the button of the same ink. */\n.vora-stage-consent{position:relative;display:flex;align-items:center;gap:6px;color:var(--vora-muted,var(--dsw-alias-label-secondary));font-size:12px;white-space:nowrap}\n.vora-stage-consent label{cursor:pointer}\n.vora-stage-consent a{color:var(--vora-ink,var(--dsw-alias-label-primary));text-decoration:underline;text-underline-offset:2px}\n.vora-stage-check{display:grid;flex:none;place-items:center;width:14px;height:14px;padding:0;border:1px solid var(--vora-line-strong,var(--dsw-alias-border-l3));border-radius:50%;background:transparent;color:var(--vora-on-primary,var(--dsw-alias-label-primary-inverted));cursor:pointer;transition:background-color var(--vora-duration-feedback,150ms),border-color var(--vora-duration-feedback,150ms)}\n.vora-stage-check[data-state="checked"]{border-color:var(--vora-primary,var(--dsw-alias-button-primary-fill));background:var(--vora-primary,var(--dsw-alias-button-primary-fill))}\n.vora-stage-check-mark{display:grid;place-items:center}\n.vora-stage-bubble{position:absolute;top:calc(100% + 10px);left:-10px;padding:6px 10px;border-radius:8px;background:var(--vora-ink,var(--dsw-alias-label-primary));color:var(--vora-canvas,var(--dsw-alias-bg-base));font-size:12px;font-weight:500;line-height:1.4;transform-origin:17px 0;animation:vora-pop-in var(--vora-pop-in,200ms ease-out)}\n.vora-stage-bubble::after{content:"";position:absolute;bottom:100%;left:13px;border:4px solid transparent;border-bottom-color:var(--vora-ink,var(--dsw-alias-label-primary))}\n.vora-stage :focus,.vora-stage :focus-visible,.vora-account-trigger:focus,.vora-account-credits:focus,.vora-credits-panel:focus,.vora-account-menu :focus{outline:none}\n/* The account seat at the foot of the sidebar (DESIGN.md \xA77.1): a 54px glass pill (U-061) on the sidebar. The avatar\n   spans both rows; the name above the full email; the credit iris at the far end, a 32px circle spanning both rows.\n   The menu trigger lies under the whole pill, so hovering anywhere but the iris deepens the pill one step without\n   losing the glass. The rail keeps the avatar alone, a 36px circle like its other buttons. */\n.vora-account{--account-fill:var(--vora-glass-thin,var(--dsw-alias-bg-layer-1));position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto;align-content:center;align-items:center;column-gap:10px;row-gap:1px;box-sizing:border-box;width:100%;min-width:0;height:40px;padding:0 6px;border-radius:999px;background:var(--account-fill);box-shadow:inset 0 0 0 1px var(--vora-edge-float,var(--dsw-alias-border-l1));-webkit-backdrop-filter:var(--vora-glass-thin-filter,none);backdrop-filter:var(--vora-glass-thin-filter,none);color:var(--vora-ink,var(--dsw-alias-label-primary));transition:background-color var(--vora-duration-feedback,150ms)}\n.vora-account:has(> .vora-account-trigger:hover),.vora-account[data-open]{background:linear-gradient(color-mix(in srgb,currentColor 7%,transparent),color-mix(in srgb,currentColor 7%,transparent)),var(--account-fill)}\n.vora-account>:not(.vora-account-trigger){position:relative;pointer-events:none}\n.vora-account>.vora-account-trigger{position:absolute;inset:0;width:auto;height:auto;padding:0;border:0;border-radius:inherit;background:transparent;cursor:pointer}\n.vora-account-trigger{box-sizing:border-box;display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--vora-ink,var(--dsw-alias-label-primary));font:inherit;cursor:pointer;transition:background-color var(--vora-duration-feedback,150ms)}\n.vora-account-trigger:not([data-wide]):is(:hover,[data-state="open"]){background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover))}\n.vora-settings-account{display:flex;align-items:center;gap:12px;padding:16px 0;border-bottom:.5px solid var(--dsw-alias-border-l2)}\n.vora-settings-account>.vora-account-avatar{width:40px;height:40px;font-size:16px}\n.vora-settings-account-text{flex:1;min-width:0}\n.vora-settings-account-name{overflow:hidden;font-size:14px;line-height:20px;text-overflow:ellipsis;white-space:nowrap}\n.vora-settings-account-detail{margin-top:4px;overflow:hidden;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}\n.vora-account-avatar{position:relative;display:grid;flex:none;place-items:center;box-sizing:border-box;width:32px;height:32px;overflow:hidden;border:1px solid var(--vora-edge-float,var(--dsw-alias-border-l1));border-radius:50%;corner-shape:round;background:var(--vora-glass-thin,var(--dsw-alias-bg-layer-1));color:var(--vora-ink,var(--dsw-alias-label-primary));font-size:14px;font-weight:500}\n.vora-account-avatar[data-picture]{border:0}\n.vora-account-avatar[data-waiting]{border:0;background:color-mix(in srgb,currentColor 12%,transparent);animation:vora-avatar-wait 1.1s ease-in-out infinite alternate}\n.vora-account-picture{width:100%;height:100%;object-fit:cover;user-select:none;-webkit-user-drag:none;animation:vora-fade-in 200ms ease-out}\n.vora-account>.vora-account-avatar{grid-row:1/3;width:28px;height:28px;font-size:13px}\n@keyframes vora-avatar-wait{from{opacity:.55}to{opacity:1}}\n.vora-account-name{grid-column:2;grid-row:1;overflow:hidden;font-size:14px;font-weight:600;line-height:18px;text-overflow:ellipsis;white-space:nowrap}\n.vora-account-sub{grid-column:2;grid-row:2;overflow:hidden;color:var(--vora-muted,var(--dsw-alias-label-secondary));font-size:10px;line-height:13px;text-overflow:ellipsis;white-space:nowrap}\n.vora-account>.vora-account-credits{pointer-events:auto}\n.vora-account-credits{grid-column:3;grid-row:1/3;display:grid;place-items:center;box-sizing:border-box;width:28px;height:28px;min-height:28px;padding:0;border:0;border-radius:50%;corner-shape:round;background:transparent;cursor:pointer;transition:background-color var(--vora-duration-feedback,150ms)}\n.vora-account-credits:is(:hover,[data-state="open"]){background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover))}\n/* The balance opens as the menus\' glass panel; rows are label left, amount right, one size (U-106). */\n.vora-credits-panel{position:relative;z-index:70;box-sizing:border-box;display:flex;flex-direction:column;gap:4px;min-width:200px;padding:6px;border:1px solid var(--vora-edge-float,var(--dsw-alias-border-l1));border-radius:var(--vora-radius-card,16px);background:var(--vora-glass-panel,var(--dsw-alias-bg-layer-3));-webkit-backdrop-filter:var(--vora-glass-panel-filter,none);backdrop-filter:var(--vora-glass-panel-filter,none);box-shadow:var(--vora-glass-shadow,none);color:var(--vora-ink,var(--dsw-alias-label-primary));font-size:13px;transform-origin:var(--radix-popover-content-transform-origin);animation:vora-pop-in var(--vora-pop-in,200ms ease-out)}\n.vora-credits-panel[data-state="closed"]{animation:vora-pop-out var(--vora-pop-out,130ms ease-in) forwards;pointer-events:none}\n.vora-credits-row{display:flex;align-items:center;justify-content:space-between;gap:16px;height:34px;padding:0 10px}\n.vora-credits-label{color:var(--vora-muted,var(--dsw-alias-label-secondary))}\n.vora-credits-value{display:inline-flex;align-items:center;gap:6px;font-weight:500;font-variant-numeric:tabular-nums}\n.vora-credits-value[data-unknown]{color:var(--vora-muted,var(--dsw-alias-label-secondary));font-weight:400}\n.vora-credit-iris{flex:none}\n.vora-credit-iris-rim{stroke:rgb(0 0 0 / 35%)}\n/* Its menu is every menu\'s glass panel with the one gliding hover (U-044, U-103), the same as the sidebar\'s \u66F4\u591A. */\n.vora-account-menu{--pc-instant:180ms;--pc-ease-out:cubic-bezier(.16,1,.3,1);--pc-ease-in:cubic-bezier(.4,0,1,1);position:relative;z-index:70;box-sizing:border-box;display:flex;flex-direction:column;gap:4px;min-width:200px;padding:6px;border:1px solid var(--vora-edge-float,var(--dsw-alias-border-l1));border-radius:var(--vora-radius-card,16px);background:var(--vora-glass-panel,var(--dsw-alias-bg-layer-3));-webkit-backdrop-filter:var(--vora-glass-panel-filter,none);backdrop-filter:var(--vora-glass-panel-filter,none);box-shadow:var(--vora-glass-shadow,none);color:var(--vora-ink,var(--dsw-alias-label-primary));font-size:13px;transform-origin:var(--radix-dropdown-menu-content-transform-origin);animation:vora-pop-in var(--vora-pop-in,200ms ease-out)}\n.vora-account-menu[data-state="closed"]{animation:vora-pop-out var(--vora-pop-out,130ms ease-in) forwards;pointer-events:none}\n.vora-account-glide{position:absolute;left:0;top:0;z-index:0;border-radius:var(--vora-radius-input,10px);background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover));opacity:0;pointer-events:none}\n.vora-account-item{position:relative;z-index:1;box-sizing:border-box;display:flex;align-items:center;gap:8px;height:34px;padding:0 10px;border-radius:var(--vora-radius-input,10px);white-space:nowrap;cursor:pointer;outline:none}\n.vora-account-item svg{flex:none;color:var(--vora-muted,var(--dsw-alias-label-secondary))}\n.vora-account-item-label{flex:1;min-width:0}\n.vora-account-item[data-disabled]{color:var(--vora-muted,var(--dsw-alias-label-secondary));cursor:default}\n/* Under the new-conversation composer (hero-start.js): the block hangs below the input bar out of flow, so the card\n   keeps the hero\'s centre (KB-263). Its left edge is the card\'s: the bar pads its sides by the composer clearance. */\n[data-composer-seat] :has(>.vora-hero-start){position:relative}\n.vora-hero-start{position:absolute;top:calc(100% + 10px);left:var(--dsh-composer-side-clearance,0px);right:var(--dsh-composer-side-clearance,0px);display:flex;flex-direction:column;gap:10px;animation:vora-fade-in var(--vora-panel-in,240ms ease-out)}\n.vora-hero-ways{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-left:4px}\n.vora-hero-ways-lead{color:var(--vora-muted,var(--dsw-alias-label-secondary));font-size:12px}\n.vora-hero-way{display:inline-flex;align-items:center;gap:6px;height:32px;min-height:32px;padding:0 12px 0 10px;border:1px solid var(--vora-edge-float,var(--dsw-alias-border-l1));border-radius:var(--vora-radius-full,9999px);background:var(--vora-glass-thin,var(--dsw-alias-bg-layer-1));backdrop-filter:var(--vora-glass-thin-filter,none);color:var(--vora-ink,var(--dsw-alias-label-primary));font:inherit;font-size:13px;white-space:nowrap;cursor:pointer;transition:background-color var(--vora-duration-feedback,150ms)}\n.vora-hero-way:hover{background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover))}\n.vora-hero-way svg{flex:none;color:var(--vora-muted,var(--dsw-alias-label-secondary))}\n.vora-hero-way[aria-busy]{color:var(--vora-muted,var(--dsw-alias-label-secondary));cursor:progress}\n.vora-hero-suggestions{display:flex;flex-direction:column;align-items:flex-start}\n.vora-hero-tasks{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px}\n.vora-hero-glide{position:absolute;left:0;top:0;z-index:0;border-radius:var(--vora-radius-full,9999px);background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover));opacity:0;pointer-events:none}\n.vora-hero-task{position:relative;z-index:1;display:inline-flex;align-items:center;gap:10px;max-width:100%;height:36px;min-height:36px;padding:0 12px;border:0;border-radius:var(--vora-radius-full,9999px);background:transparent;color:var(--vora-muted,var(--dsw-alias-label-secondary));font:inherit;font-size:14px;cursor:pointer;transition:color var(--vora-duration-feedback,150ms)}\n.vora-hero-task[data-menu-active]{color:var(--vora-ink,var(--dsw-alias-label-primary))}\n.vora-hero-task svg{flex:none}\n.vora-hero-task-label{overflow:hidden;min-width:0;text-overflow:ellipsis;white-space:nowrap}\n.vora-hero-foot{display:flex;gap:4px;padding-left:4px;opacity:0;transition:opacity var(--vora-duration-feedback,150ms)}\n.vora-hero-suggestions:hover .vora-hero-foot{opacity:1}\n.vora-hero-foot-action{display:inline-flex;align-items:center;gap:4px;height:24px;min-height:24px;padding:0 8px;border:0;border-radius:var(--vora-radius-full,9999px);background:transparent;color:var(--vora-faint,var(--dsw-alias-label-tertiary));font:inherit;font-size:12px;cursor:pointer}\n.vora-hero-foot-action:hover{background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover));color:var(--vora-muted,var(--dsw-alias-label-secondary))}\n.vora-hero-start :focus,.vora-hero-start :focus-visible{outline:none}\n/* Settings \u2192 Models, after the providers list (model-sources.js): one list of the sources that need no API key. */\n.vora-sources{display:flex;flex-direction:column;gap:8px;margin-top:24px}\n.vora-sources-title{margin:0;color:var(--vora-faint,var(--dsw-alias-label-tertiary));font-size:12px;font-weight:500}\n.vora-sources-list{display:flex;flex-direction:column;border:1px solid var(--vora-line,var(--dsw-alias-border-l1));border-radius:var(--vora-radius-card,16px);overflow:hidden}\n.vora-source+.vora-source{border-top:1px solid var(--vora-line,var(--dsw-alias-border-l1))}\n.vora-source-row{display:flex;align-items:center;gap:12px;padding:10px 14px 10px 10px}\n.vora-source-toggle{display:flex;flex:1;align-items:center;gap:12px;min-width:0;padding:4px;border:0;border-radius:var(--vora-radius-input,10px);background:transparent;color:inherit;font:inherit;text-align:left}\nbutton.vora-source-toggle{cursor:pointer;transition:background-color var(--vora-duration-feedback,150ms)}\nbutton.vora-source-toggle:hover{background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover))}\n.vora-source-mark{display:grid;flex:none;place-items:center;width:32px;height:32px;border-radius:var(--vora-radius-sm,8px);background:var(--vora-control,var(--dsw-alias-bg-layer-2));color:var(--vora-ink,var(--dsw-alias-label-primary))}\n.vora-source-glyph{font-size:14px;font-weight:700}\n.vora-source-name{display:flex;flex:1;flex-direction:column;min-width:0}\n.vora-source-title{font-size:14px;font-weight:500}\n.vora-source-sub{overflow:hidden;color:var(--vora-muted,var(--dsw-alias-label-secondary));font-size:12px;text-overflow:ellipsis;white-space:nowrap}\n.vora-source-status{display:inline-flex;flex:none;align-items:center;gap:6px;color:var(--vora-muted,var(--dsw-alias-label-secondary));font-size:12px;white-space:nowrap}\n.vora-source-status i{width:7px;height:7px;border-radius:50%;background:var(--vora-faint,var(--dsw-alias-label-tertiary))}\n.vora-source-status[data-tone="ok"] i{background:var(--vora-success,var(--dsw-alias-state-success-primary))}\n.vora-source-status[data-tone="warn"] i{background:var(--vora-warning,var(--dsw-alias-state-warning-primary))}\n.vora-source-chevron{display:grid;flex:none;color:var(--vora-faint,var(--dsw-alias-label-tertiary));transition:transform var(--vora-duration-feedback,150ms)}\n.vora-source[data-open] .vora-source-chevron{transform:rotate(180deg)}\n.vora-source-action{flex:none;height:30px;min-height:30px;padding:0 12px;border:1px solid var(--vora-line,var(--dsw-alias-border-l1));border-radius:var(--vora-radius-button,12px);background:var(--vora-control,var(--dsw-alias-bg-layer-2));color:var(--vora-ink,var(--dsw-alias-label-primary));font:inherit;font-size:13px;white-space:nowrap;cursor:pointer;transition:background-color var(--vora-duration-feedback,150ms)}\n.vora-source-action:hover{background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover))}\n.vora-source-action[data-variant="primary"]{border-color:transparent;background:var(--vora-primary,var(--dsw-alias-button-primary-fill));color:var(--vora-on-primary,var(--dsw-alias-label-primary-inverted))}\n.vora-source-action[data-variant="primary"]:hover{background:var(--vora-primary-hover,var(--dsw-alias-button-primary-fill-hover))}\n.vora-source-action[aria-disabled]{opacity:.45;cursor:default}\n.vora-source-action[aria-busy]{cursor:progress}\n.vora-source-details{display:flex;flex-direction:column;gap:8px;padding:0 18px 14px 62px;font-size:12px}\n.vora-source-fact{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px}\n.vora-source-fact-label{color:var(--vora-muted,var(--dsw-alias-label-secondary))}\n.vora-source-fact-dots{height:0;border-bottom:1px dotted var(--vora-line,var(--dsw-alias-border-l1))}\n.vora-source-fact-value{font-variant-numeric:tabular-nums}\n.vora-source-links{display:flex;gap:4px;margin-left:-8px}\n.vora-source-link{height:26px;min-height:26px;padding:0 8px;border:0;border-radius:var(--vora-radius-input,10px);background:transparent;color:var(--vora-accent-text,var(--dsw-alias-link));font:inherit;font-size:12px;cursor:pointer}\n.vora-source-link:hover{background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover))}\n.vora-source-meter{display:flex;flex-direction:column;gap:5px}\n.vora-source-meter-head{display:flex;justify-content:space-between;gap:12px;color:var(--vora-muted,var(--dsw-alias-label-secondary));font-variant-numeric:tabular-nums}\n.vora-source-meter-track{height:6px;border-radius:var(--vora-radius-full,9999px);background:var(--vora-accent-soft,var(--dsw-alias-bg-layer-2));overflow:hidden}\n.vora-source-meter-fill{display:block;height:100%;border-radius:inherit;background:var(--vora-accent,var(--dsw-alias-state-business-primary))}\n.vora-source-switch{display:flex;align-items:center;gap:12px;margin-top:2px}\n.vora-source-switch-text{display:flex;flex:1;flex-direction:column;min-width:0;font-size:13px}\n.vora-source-switch-note{color:var(--vora-faint,var(--dsw-alias-label-tertiary));font-size:12px}\n.vora-switch{position:relative;flex:none;width:32px;height:18px;min-height:18px;padding:0;border:1px solid var(--vora-line-strong,var(--dsw-alias-border-l2));border-radius:var(--vora-radius-full,9999px);background:var(--vora-control,var(--dsw-alias-bg-layer-2));cursor:pointer;transition:background-color var(--vora-duration-feedback,150ms)}\n.vora-switch[data-state="checked"]{border-color:transparent;background:var(--vora-accent,var(--dsw-alias-state-business-primary))}\n.vora-switch[aria-busy]{cursor:progress;opacity:.6}\n.vora-switch-thumb{position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--vora-faint,var(--dsw-alias-label-tertiary));transition:transform var(--vora-duration-feedback,150ms)}\n.vora-switch[data-state="checked"] .vora-switch-thumb{transform:translateX(14px);background:var(--vora-on-accent,var(--dsw-alias-label-primary-inverted))}\n.vora-sources :focus,.vora-sources :focus-visible{outline:none}\n@keyframes vora-pop-in{from{opacity:0;transform:scale(.9)}}\n@keyframes vora-pop-out{to{opacity:0;transform:scale(.95)}}\n@media (prefers-reduced-motion:reduce){.vora-field-bubble,.vora-stage-bubble,.vora-account-menu,.vora-credits-panel{animation-name:vora-fade-in}:is(.vora-account-menu,.vora-credits-panel)[data-state="closed"]{animation-name:vora-fade-out}.vora-gate-primary{transition:none}.vora-account-avatar[data-waiting]{animation:none}}\n@keyframes vora-fade-in{from{opacity:0}}\n@keyframes vora-fade-out{to{opacity:0}}\n';
+var STYLES = '\n.vora-stage-actions{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%;margin-top:auto}\n.vora-stage-or{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;width:100%;color:var(--vora-faint,var(--dsw-alias-label-tertiary));font-size:12px;line-height:1}\n.vora-stage-or i{height:1px;background:var(--vora-line,var(--dsw-alias-border-l2))}\n/* The consent page\'s line (vora-frontend .agent-link): this computer \u2014 the browser, a light running along it while waiting. */\n.vora-stage-wire{display:grid;grid-template-columns:auto 1fr auto;align-items:center;width:100%;box-sizing:border-box;margin:auto 0;padding:0 24px}\n.vora-stage-wire-end{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover));box-shadow:0 0 0 1px var(--vora-line,var(--dsw-alias-border-l2));color:var(--vora-ink,var(--dsw-alias-label-primary))}\n.vora-stage-wire-line{position:relative;height:1px;overflow:visible;background:var(--vora-line,var(--dsw-alias-border-l2))}\n.vora-stage-wire-line i{position:absolute;top:-1px;left:-40%;width:40%;height:3px;border-radius:3px;background:linear-gradient(90deg,transparent,var(--vora-metal-tint,currentColor),transparent);filter:drop-shadow(0 0 4px var(--vora-metal-tint,currentColor));animation:vora-wire-flow 1.4s cubic-bezier(.4,0,.2,1) infinite}\n@keyframes vora-wire-flow{from{left:-40%}to{left:100%}}\n@media (prefers-reduced-motion:reduce){.vora-stage-wire-line i{left:30%;animation:none}}\n/* The one text field of a sign-in view (DESIGN.md \xA76.8): surface, 10px, a 1px line-strong edge that only turns muted\n   on focus and error on a refusal; the error is a bubble out of the top-right corner, never a line under the field. */\n.vora-field{position:relative;width:100%}\n.vora-field-input{box-sizing:border-box;width:100%;height:40px;padding:0 14px;border:1px solid var(--vora-line-strong,var(--dsw-alias-border-l3));border-radius:var(--vora-radius-input,10px);background:var(--vora-surface,var(--dsw-alias-bg-layer-1));color:var(--vora-ink,var(--dsw-alias-label-primary));font:inherit;font-size:14px;outline:none;transition:border-color var(--vora-duration-feedback,150ms)}\n.vora-field-input::placeholder{color:var(--vora-faint,var(--dsw-alias-label-tertiary))}\n.vora-field-input:focus{border-color:var(--vora-muted,var(--dsw-alias-label-secondary))}\n.vora-field-input[aria-invalid="true"]{border-color:var(--vora-error,var(--dsw-alias-state-error-primary))}\n.vora-field-input[data-code]{font-variant-numeric:tabular-nums;letter-spacing:.3em;text-align:center}\n.vora-field-input[data-code]::placeholder{letter-spacing:normal}\n.vora-field-bubble{position:absolute;right:0;bottom:calc(100% + 8px);z-index:1;max-width:100%;padding:6px 10px;border-radius:8px;background:var(--vora-error-soft,var(--dsw-alias-bg-layer-2));color:var(--vora-error,var(--dsw-alias-state-error-primary));font-size:12px;font-weight:500;line-height:1.4;text-align:left;transform-origin:calc(100% - 16px) 100%;animation:vora-pop-in var(--vora-pop-in,200ms ease-out)}\n.vora-field-bubble::after{content:"";position:absolute;top:100%;right:12px;border:4px solid transparent;border-top-color:var(--vora-error-soft,var(--dsw-alias-bg-layer-2))}\n/* Under the code step\'s button: change the address, send again. */\n.vora-stage-links{display:flex;justify-content:space-between;align-items:center;width:100%;height:20px;font-size:12px}\n.vora-stage-link{padding:0;border:0;background:transparent;color:var(--vora-ink,var(--dsw-alias-label-primary));font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:2px;transition:text-decoration-color var(--vora-duration-feedback,150ms)}\n.vora-stage-link:hover{text-decoration-color:currentColor}\n.vora-stage-link[aria-busy]{color:var(--vora-muted,var(--dsw-alias-label-secondary));cursor:default}\n.vora-stage-links[data-single]{justify-content:center}\n.vora-stage-link[data-quiet]{color:var(--vora-muted,var(--dsw-alias-label-secondary))}\n.vora-stage-link[data-quiet]:hover{color:var(--vora-ink,var(--dsw-alias-label-primary))}\n/* A guest asked to sign in can close the stage: the top-right corner, as a full-window sheet\'s close. */\n.vora-stage-dismiss{position:fixed;top:16px;right:16px;display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:999px;background:transparent;color:var(--vora-muted,var(--dsw-alias-label-secondary));cursor:pointer;transition:background-color var(--vora-duration-feedback,150ms),color var(--vora-duration-feedback,150ms)}\n.vora-stage-dismiss:hover{background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover));color:var(--vora-ink,var(--dsw-alias-label-primary))}\n.vora-stage-hint{color:var(--vora-muted,var(--dsw-alias-label-secondary));font-variant-numeric:tabular-nums}\n/* The other ways in: round buttons of one size in one row (U-027, U-052), each named by its tooltip (U-029). */\n.vora-gate-secondary{position:relative;display:grid;place-items:center;width:100%;height:40px;padding:0 24px;border:1px solid var(--vora-line-strong,var(--dsw-alias-border-l3));border-radius:999px;background:transparent;color:var(--vora-ink,var(--dsw-alias-label-primary));font:inherit;font-size:14px;font-weight:500;cursor:pointer;transition:background-color var(--vora-duration-feedback,150ms),transform var(--vora-motion-press,160ms ease-out)}\n.vora-gate-secondary:hover{background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover))}\n.vora-gate-secondary:active:not([aria-disabled]){transform:scale(.97)}\n.vora-gate-secondary[aria-busy] .vora-gate-primary-label{color:transparent}\n.vora-gate-secondary[aria-busy]::after{content:"";position:absolute;width:14px;height:14px;border:1.5px solid currentColor;border-right-color:transparent;border-radius:50%;animation:vora-spin .8s linear infinite}\n.vora-gate-primary{position:relative;display:grid;place-items:center;width:100%;height:40px;padding:0 24px;border:0;border-radius:999px;background:var(--vora-primary,var(--dsw-alias-button-primary-fill));color:var(--vora-on-primary,var(--dsw-alias-label-primary-inverted));font:inherit;font-size:14px;font-weight:500;cursor:pointer;transition:transform var(--vora-motion-press,160ms ease-out)}\n.vora-gate-primary:active:not([aria-disabled]){transform:scale(.97)}\n.vora-gate-primary[aria-disabled]{cursor:default}\n.vora-gate-primary[aria-busy] .vora-gate-primary-label{color:transparent}\n.vora-gate-primary[aria-busy]::after{content:"";position:absolute;width:14px;height:14px;border:1.5px solid currentColor;border-right-color:transparent;border-radius:50%;animation:vora-spin .8s linear infinite}\n/* The consent row under the button, as on Cindy\'s and Vora\'s own sign-in. Signing in without it raises a field-level\n   bubble under the checkbox (U-108), not a line of red text; above it would cover the button of the same ink. */\n.vora-stage-consent{position:relative;display:flex;align-items:center;gap:6px;color:var(--vora-muted,var(--dsw-alias-label-secondary));font-size:12px;white-space:nowrap}\n.vora-stage-consent label{cursor:pointer}\n.vora-stage-consent a{color:var(--vora-ink,var(--dsw-alias-label-primary));text-decoration:underline;text-underline-offset:2px}\n.vora-stage-check{display:grid;flex:none;place-items:center;width:14px;height:14px;padding:0;border:1px solid var(--vora-line-strong,var(--dsw-alias-border-l3));border-radius:50%;background:transparent;color:var(--vora-on-primary,var(--dsw-alias-label-primary-inverted));cursor:pointer;transition:background-color var(--vora-duration-feedback,150ms),border-color var(--vora-duration-feedback,150ms)}\n.vora-stage-check[data-state="checked"]{border-color:var(--vora-primary,var(--dsw-alias-button-primary-fill));background:var(--vora-primary,var(--dsw-alias-button-primary-fill))}\n.vora-stage-check-mark{display:grid;place-items:center}\n.vora-stage-bubble{position:absolute;top:calc(100% + 10px);left:-10px;padding:6px 10px;border-radius:8px;background:var(--vora-ink,var(--dsw-alias-label-primary));color:var(--vora-canvas,var(--dsw-alias-bg-base));font-size:12px;font-weight:500;line-height:1.4;transform-origin:17px 0;animation:vora-pop-in var(--vora-pop-in,200ms ease-out)}\n.vora-stage-bubble::after{content:"";position:absolute;bottom:100%;left:13px;border:4px solid transparent;border-bottom-color:var(--vora-ink,var(--dsw-alias-label-primary))}\n.vora-stage :focus,.vora-stage :focus-visible,.vora-account-trigger:focus,.vora-account-credits:focus,.vora-credits-panel:focus,.vora-account-menu :focus{outline:none}\n/* The account seat at the foot of the sidebar (DESIGN.md \xA77.1): a 54px glass pill (U-061) on the sidebar. The avatar\n   spans both rows; the name above the full email; the credit iris at the far end, a 32px circle spanning both rows.\n   The menu trigger lies under the whole pill, so hovering anywhere but the iris deepens the pill one step without\n   losing the glass. The rail keeps the avatar alone, a 36px circle like its other buttons. */\n.vora-account{--account-fill:var(--vora-glass-thin,var(--dsw-alias-bg-layer-1));position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto;align-content:center;align-items:center;column-gap:10px;row-gap:1px;box-sizing:border-box;width:100%;min-width:0;height:40px;padding:0 6px;border-radius:999px;background:var(--account-fill);box-shadow:inset 0 0 0 1px var(--vora-edge-float,var(--dsw-alias-border-l1));-webkit-backdrop-filter:var(--vora-glass-thin-filter,none);backdrop-filter:var(--vora-glass-thin-filter,none);color:var(--vora-ink,var(--dsw-alias-label-primary));transition:background-color var(--vora-duration-feedback,150ms)}\n.vora-account:has(> .vora-account-trigger:hover),.vora-account[data-open]{background:linear-gradient(color-mix(in srgb,currentColor 7%,transparent),color-mix(in srgb,currentColor 7%,transparent)),var(--account-fill)}\n.vora-account>:not(.vora-account-trigger){position:relative;pointer-events:none}\n.vora-account>.vora-account-trigger{position:absolute;inset:0;width:auto;height:auto;padding:0;border:0;border-radius:inherit;background:transparent;cursor:pointer}\n.vora-account-trigger{box-sizing:border-box;display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--vora-ink,var(--dsw-alias-label-primary));font:inherit;cursor:pointer;transition:background-color var(--vora-duration-feedback,150ms)}\n.vora-account-trigger:not([data-wide]):is(:hover,[data-state="open"]){background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover))}\n.vora-settings-account{display:flex;align-items:center;gap:12px;padding:16px 0;border-bottom:.5px solid var(--dsw-alias-border-l2)}\n.vora-settings-account>.vora-account-avatar{width:40px;height:40px;font-size:16px}\n.vora-settings-account-text{flex:1;min-width:0}\n.vora-settings-account-name{overflow:hidden;font-size:14px;line-height:20px;text-overflow:ellipsis;white-space:nowrap}\n.vora-settings-account-detail{margin-top:4px;overflow:hidden;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}\n.vora-account-avatar{position:relative;display:grid;flex:none;place-items:center;box-sizing:border-box;width:32px;height:32px;overflow:hidden;border:1px solid var(--vora-edge-float,var(--dsw-alias-border-l1));border-radius:50%;corner-shape:round;background:var(--vora-glass-thin,var(--dsw-alias-bg-layer-1));color:var(--vora-ink,var(--dsw-alias-label-primary));font-size:14px;font-weight:500}\n.vora-account-avatar[data-picture]{border:0}\n.vora-account-avatar[data-waiting]{border:0;background:color-mix(in srgb,currentColor 12%,transparent);animation:vora-avatar-wait 1.1s ease-in-out infinite alternate}\n.vora-account-picture{width:100%;height:100%;object-fit:cover;user-select:none;-webkit-user-drag:none;animation:vora-fade-in 200ms ease-out}\n.vora-account>.vora-account-avatar{grid-row:1/3;width:28px;height:28px;font-size:13px}\n@keyframes vora-avatar-wait{from{opacity:.55}to{opacity:1}}\n.vora-account-name{grid-column:2;grid-row:1;overflow:hidden;font-size:14px;font-weight:600;line-height:18px;text-overflow:ellipsis;white-space:nowrap}\n.vora-account-sub{grid-column:2;grid-row:2;overflow:hidden;color:var(--vora-muted,var(--dsw-alias-label-secondary));font-size:10px;line-height:13px;text-overflow:ellipsis;white-space:nowrap}\n.vora-account>.vora-account-credits{pointer-events:auto}\n.vora-account-credits{grid-column:3;grid-row:1/3;display:grid;place-items:center;box-sizing:border-box;width:28px;height:28px;min-height:28px;padding:0;border:0;border-radius:50%;corner-shape:round;background:transparent;cursor:pointer;transition:background-color var(--vora-duration-feedback,150ms)}\n.vora-account-credits:is(:hover,[data-state="open"]){background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover))}\n/* The balance opens as the menus\' glass panel; rows are label left, amount right, one size (U-106). */\n.vora-credits-panel{position:relative;z-index:70;box-sizing:border-box;display:flex;flex-direction:column;gap:4px;min-width:200px;padding:6px;border:1px solid var(--vora-edge-float,var(--dsw-alias-border-l1));border-radius:var(--vora-radius-card,16px);background:var(--vora-glass-panel,var(--dsw-alias-bg-layer-3));-webkit-backdrop-filter:var(--vora-glass-panel-filter,none);backdrop-filter:var(--vora-glass-panel-filter,none);box-shadow:var(--vora-glass-shadow,none);color:var(--vora-ink,var(--dsw-alias-label-primary));font-size:13px;transform-origin:var(--radix-popover-content-transform-origin);animation:vora-pop-in var(--vora-pop-in,200ms ease-out)}\n.vora-credits-panel[data-state="closed"]{animation:vora-pop-out var(--vora-pop-out,130ms ease-in) forwards;pointer-events:none}\n.vora-credits-row{display:flex;align-items:center;justify-content:space-between;gap:16px;height:34px;padding:0 10px}\n.vora-credits-label{color:var(--vora-muted,var(--dsw-alias-label-secondary))}\n.vora-credits-value{display:inline-flex;align-items:center;gap:6px;font-weight:500;font-variant-numeric:tabular-nums}\n.vora-credits-value[data-unknown]{color:var(--vora-muted,var(--dsw-alias-label-secondary));font-weight:400}\n.vora-credit-iris{flex:none}\n.vora-credit-iris-rim{stroke:rgb(0 0 0 / 35%)}\n/* Its menu is every menu\'s glass panel with the one gliding hover (U-044, U-103), the same as the sidebar\'s \u66F4\u591A. */\n.vora-account-menu{--pc-instant:180ms;--pc-ease-out:cubic-bezier(.16,1,.3,1);--pc-ease-in:cubic-bezier(.4,0,1,1);position:relative;z-index:70;box-sizing:border-box;display:flex;flex-direction:column;gap:4px;min-width:200px;padding:6px;border:1px solid var(--vora-edge-float,var(--dsw-alias-border-l1));border-radius:var(--vora-radius-card,16px);background:var(--vora-glass-panel,var(--dsw-alias-bg-layer-3));-webkit-backdrop-filter:var(--vora-glass-panel-filter,none);backdrop-filter:var(--vora-glass-panel-filter,none);box-shadow:var(--vora-glass-shadow,none);color:var(--vora-ink,var(--dsw-alias-label-primary));font-size:13px;transform-origin:var(--radix-dropdown-menu-content-transform-origin);animation:vora-pop-in var(--vora-pop-in,200ms ease-out)}\n.vora-account-menu[data-state="closed"]{animation:vora-pop-out var(--vora-pop-out,130ms ease-in) forwards;pointer-events:none}\n.vora-account-glide{position:absolute;left:0;top:0;z-index:0;border-radius:var(--vora-radius-input,10px);background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover));opacity:0;pointer-events:none}\n.vora-account-item{position:relative;z-index:1;box-sizing:border-box;display:flex;align-items:center;gap:8px;height:34px;padding:0 10px;border-radius:var(--vora-radius-input,10px);white-space:nowrap;cursor:pointer;outline:none}\n.vora-account-item svg{flex:none;color:var(--vora-muted,var(--dsw-alias-label-secondary))}\n.vora-account-item-label{flex:1;min-width:0}\n.vora-account-item[data-disabled]{color:var(--vora-muted,var(--dsw-alias-label-secondary));cursor:default}\n/* Under the new-conversation composer (hero-start.js): the block hangs below the input bar out of flow, so the card\n   keeps the hero\'s centre (KB-263). Its left edge is the card\'s: the bar pads its sides by the composer clearance. */\n[data-composer-seat] :has(>.vora-hero-start){position:relative}\n.vora-hero-start{position:absolute;top:calc(100% + 10px);left:var(--dsh-composer-side-clearance,0px);right:var(--dsh-composer-side-clearance,0px);display:flex;flex-direction:column;gap:10px;animation:vora-fade-in var(--vora-panel-in,240ms ease-out)}\n.vora-hero-ways{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-left:4px}\n.vora-hero-ways-lead{color:var(--vora-muted,var(--dsw-alias-label-secondary));font-size:12px}\n.vora-hero-way{display:inline-flex;align-items:center;gap:6px;height:32px;min-height:32px;padding:0 12px 0 10px;border:1px solid var(--vora-edge-float,var(--dsw-alias-border-l1));border-radius:var(--vora-radius-full,9999px);background:var(--vora-glass-thin,var(--dsw-alias-bg-layer-1));backdrop-filter:var(--vora-glass-thin-filter,none);color:var(--vora-ink,var(--dsw-alias-label-primary));font:inherit;font-size:13px;white-space:nowrap;cursor:pointer;transition:background-color var(--vora-duration-feedback,150ms)}\n.vora-hero-way:hover{background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover))}\n.vora-hero-way svg{flex:none;color:var(--vora-muted,var(--dsw-alias-label-secondary))}\n.vora-hero-way[aria-busy]{color:var(--vora-muted,var(--dsw-alias-label-secondary));cursor:progress}\n.vora-hero-suggestions{display:flex;flex-direction:column;align-items:flex-start}\n.vora-hero-tasks{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px}\n.vora-hero-glide{position:absolute;left:0;top:0;z-index:0;border-radius:var(--vora-radius-full,9999px);background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover));opacity:0;pointer-events:none}\n.vora-hero-task{position:relative;z-index:1;display:inline-flex;align-items:center;gap:10px;max-width:100%;height:36px;min-height:36px;padding:0 12px;border:0;border-radius:var(--vora-radius-full,9999px);background:transparent;color:var(--vora-muted,var(--dsw-alias-label-secondary));font:inherit;font-size:14px;cursor:pointer;transition:color var(--vora-duration-feedback,150ms)}\n.vora-hero-task[data-menu-active]{color:var(--vora-ink,var(--dsw-alias-label-primary))}\n.vora-hero-task svg{flex:none}\n.vora-hero-task-label{overflow:hidden;min-width:0;text-overflow:ellipsis;white-space:nowrap}\n.vora-hero-foot{display:flex;gap:4px;padding-left:4px;opacity:0;transition:opacity var(--vora-duration-feedback,150ms)}\n.vora-hero-suggestions:hover .vora-hero-foot{opacity:1}\n.vora-hero-foot-action{display:inline-flex;align-items:center;gap:4px;height:24px;min-height:24px;padding:0 8px;border:0;border-radius:var(--vora-radius-full,9999px);background:transparent;color:var(--vora-faint,var(--dsw-alias-label-tertiary));font:inherit;font-size:12px;cursor:pointer}\n.vora-hero-foot-action:hover{background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover));color:var(--vora-muted,var(--dsw-alias-label-secondary))}\n.vora-hero-start :focus,.vora-hero-start :focus-visible{outline:none}\n/* Settings \u2192 Models, after the providers list (model-sources.js): one list of the sources that need no API key. */\n.vora-sources{display:flex;flex-direction:column;gap:8px;margin-top:24px}\n.vora-sources-title{margin:0;color:var(--vora-faint,var(--dsw-alias-label-tertiary));font-size:12px;font-weight:500}\n.vora-sources-list{display:flex;flex-direction:column;border:1px solid var(--vora-line,var(--dsw-alias-border-l1));border-radius:var(--vora-radius-card,16px);overflow:hidden}\n.vora-source+.vora-source{border-top:1px solid var(--vora-line,var(--dsw-alias-border-l1))}\n.vora-source-row{display:flex;align-items:center;gap:12px;padding:10px 14px 10px 10px}\n.vora-source-toggle{display:flex;flex:1;align-items:center;gap:12px;min-width:0;padding:4px;border:0;border-radius:var(--vora-radius-input,10px);background:transparent;color:inherit;font:inherit;text-align:left}\nbutton.vora-source-toggle{cursor:pointer;transition:background-color var(--vora-duration-feedback,150ms)}\nbutton.vora-source-toggle:hover{background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover))}\n.vora-source-mark{display:grid;flex:none;place-items:center;width:32px;height:32px;border-radius:var(--vora-radius-sm,8px);background:var(--vora-control,var(--dsw-alias-bg-layer-2));color:var(--vora-ink,var(--dsw-alias-label-primary))}\n.vora-source-glyph{font-size:14px;font-weight:700}\n/* An account picture is the whole mark: a round photo (U-139), not a picture inside the square tile. */\n.vora-source-mark:has(>.vora-account-avatar){background:none}\n.vora-source-mark>.vora-account-avatar{width:100%;height:100%}\n.vora-source-name{display:flex;flex:1;flex-direction:column;min-width:0}\n.vora-source-title{font-size:14px;font-weight:500}\n.vora-source-sub{overflow:hidden;color:var(--vora-muted,var(--dsw-alias-label-secondary));font-size:12px;text-overflow:ellipsis;white-space:nowrap}\n.vora-source-status{display:inline-flex;flex:none;align-items:center;gap:6px;color:var(--vora-muted,var(--dsw-alias-label-secondary));font-size:12px;white-space:nowrap}\n.vora-source-status i{width:7px;height:7px;border-radius:50%;background:var(--vora-faint,var(--dsw-alias-label-tertiary))}\n.vora-source-status[data-tone="ok"] i{background:var(--vora-success,var(--dsw-alias-state-success-primary))}\n.vora-source-status[data-tone="warn"] i{background:var(--vora-warning,var(--dsw-alias-state-warning-primary))}\n.vora-source-chevron{display:grid;flex:none;color:var(--vora-faint,var(--dsw-alias-label-tertiary));transition:transform var(--vora-duration-feedback,150ms)}\n.vora-source[data-open] .vora-source-chevron{transform:rotate(180deg)}\n.vora-source-action{flex:none;height:30px;min-height:30px;padding:0 12px;border:1px solid var(--vora-line,var(--dsw-alias-border-l1));border-radius:var(--vora-radius-button,12px);background:var(--vora-control,var(--dsw-alias-bg-layer-2));color:var(--vora-ink,var(--dsw-alias-label-primary));font:inherit;font-size:13px;white-space:nowrap;cursor:pointer;transition:background-color var(--vora-duration-feedback,150ms)}\n.vora-source-action:hover{background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover))}\n.vora-source-action[data-variant="primary"]{border-color:transparent;background:var(--vora-primary,var(--dsw-alias-button-primary-fill));color:var(--vora-on-primary,var(--dsw-alias-label-primary-inverted))}\n.vora-source-action[data-variant="primary"]:hover{background:var(--vora-primary-hover,var(--dsw-alias-button-primary-fill-hover))}\n.vora-source-action[aria-disabled]{opacity:.45;cursor:default}\n.vora-source-action[aria-busy]{cursor:progress}\n.vora-source-details{display:flex;flex-direction:column;gap:8px;padding:0 18px 14px 62px;font-size:12px}\n.vora-source-fact{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px}\n.vora-source-fact-label{color:var(--vora-muted,var(--dsw-alias-label-secondary))}\n.vora-source-fact-dots{height:0;border-bottom:1px dotted var(--vora-line,var(--dsw-alias-border-l1))}\n.vora-source-fact-value{font-variant-numeric:tabular-nums}\n.vora-source-links{display:flex;gap:4px;margin-left:-8px}\n.vora-source-link{height:26px;min-height:26px;padding:0 8px;border:0;border-radius:var(--vora-radius-input,10px);background:transparent;color:var(--vora-accent-text,var(--dsw-alias-link));font:inherit;font-size:12px;cursor:pointer}\n.vora-source-link:hover{background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover))}\n.vora-source-meter{display:flex;flex-direction:column;gap:5px}\n.vora-source-meter-head{display:flex;justify-content:space-between;gap:12px;color:var(--vora-muted,var(--dsw-alias-label-secondary));font-variant-numeric:tabular-nums}\n.vora-source-meter-track{height:6px;border-radius:var(--vora-radius-full,9999px);background:var(--vora-accent-soft,var(--dsw-alias-bg-layer-2));overflow:hidden}\n.vora-source-meter-fill{display:block;height:100%;border-radius:inherit;background:var(--vora-accent,var(--dsw-alias-state-business-primary))}\n.vora-source-switch{display:flex;align-items:center;gap:12px;margin-top:2px}\n.vora-source-switch-text{display:flex;flex:1;flex-direction:column;min-width:0;font-size:13px}\n.vora-source-switch-note{color:var(--vora-faint,var(--dsw-alias-label-tertiary));font-size:12px}\n.vora-switch{position:relative;flex:none;width:32px;height:18px;min-height:18px;padding:0;border:1px solid var(--vora-line-strong,var(--dsw-alias-border-l2));border-radius:var(--vora-radius-full,9999px);background:var(--vora-control,var(--dsw-alias-bg-layer-2));cursor:pointer;transition:background-color var(--vora-duration-feedback,150ms)}\n.vora-switch[data-state="checked"]{border-color:transparent;background:var(--vora-accent,var(--dsw-alias-state-business-primary))}\n.vora-switch[aria-busy]{cursor:progress;opacity:.6}\n.vora-switch-thumb{position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--vora-faint,var(--dsw-alias-label-tertiary));transition:transform var(--vora-duration-feedback,150ms)}\n.vora-switch[data-state="checked"] .vora-switch-thumb{transform:translateX(14px);background:var(--vora-on-accent,var(--dsw-alias-label-primary-inverted))}\n.vora-sources :focus,.vora-sources :focus-visible{outline:none}\n@keyframes vora-pop-in{from{opacity:0;transform:scale(.9)}}\n@keyframes vora-pop-out{to{opacity:0;transform:scale(.95)}}\n@media (prefers-reduced-motion:reduce){.vora-field-bubble,.vora-stage-bubble,.vora-account-menu,.vora-credits-panel{animation-name:vora-fade-in}:is(.vora-account-menu,.vora-credits-panel)[data-state="closed"]{animation-name:vora-fade-out}.vora-gate-primary{transition:none}.vora-account-avatar[data-waiting]{animation:none}}\n@keyframes vora-fade-in{from{opacity:0}}\n@keyframes vora-fade-out{to{opacity:0}}\n';
 
 // packages/dsh-vora/dsh/client.source.js
 var inject = ["slots", "connection"], LAUNCHER_PRIORITY = -1, LEGAL = { terms: "https://vora.rightkey.studio/legal/terms", privacy: "https://vora.rightkey.studio/legal/privacy" }, CONSENT_KEY = "dsh-vora.consent", consent = {
@@ -5951,13 +5980,13 @@ var inject = ["slots", "connection"], LAUNCHER_PRIORITY = -1, LEGAL = { terms: "
   }
 }, signedIn = (state) => state.session?.status === "signed-in", admitted = (state) => signedIn(state) || state.session?.guest === !0 && !state.prompting;
 function useSession(store) {
-  return (0, import_react10.useSyncExternalStore)(store.subscribe, store.getSnapshot);
+  return (0, import_react12.useSyncExternalStore)(store.subscribe, store.getSnapshot);
 }
 function StageBrand() {
-  return (0, import_react10.createElement)("div", { className: "vora-stage-brand", dangerouslySetInnerHTML: { __html: BRAND_INNER } });
+  return (0, import_react12.createElement)("div", { className: "vora-stage-brand", dangerouslySetInnerHTML: { __html: BRAND_INNER } });
 }
 function useKeepInside(ref, onEscape) {
-  (0, import_react10.useEffect)(() => {
+  (0, import_react12.useEffect)(() => {
     let outside = (event) => !ref.current?.contains(event.target), holdFocus = (event) => {
       outside(event) && (event.stopImmediatePropagation(), ref.current?.querySelector("input, button")?.focus({ preventScroll: !0 }));
     }, holdKey = (event) => {
@@ -5970,7 +5999,7 @@ function useKeepInside(ref, onEscape) {
   }, [ref, onEscape]);
 }
 function PrimaryButton({ label, busy, onClick, quiet = !1 }) {
-  return (0, import_react10.createElement)("button", {
+  return (0, import_react12.createElement)("button", {
     type: "button",
     className: quiet ? "vora-gate-secondary" : "vora-gate-primary",
     "data-vora-glow": "",
@@ -5979,33 +6008,33 @@ function PrimaryButton({ label, busy, onClick, quiet = !1 }) {
     onClick: () => {
       busy || onClick();
     }
-  }, (0, import_react10.createElement)("span", { className: "vora-gate-primary-label" }, label));
+  }, (0, import_react12.createElement)("span", { className: "vora-gate-primary-label" }, label));
 }
 function Consent({ agreed, onChange, nudged }) {
-  return (0, import_react10.createElement)(
+  return (0, import_react12.createElement)(
     "div",
     { className: "vora-stage-consent" },
-    nudged && (0, import_react10.createElement)("span", { className: "vora-stage-bubble", role: "alert" }, "\u8BF7\u5148\u9605\u8BFB\u5E76\u540C\u610F\u7528\u6237\u534F\u8BAE\u548C\u9690\u79C1\u653F\u7B56"),
-    (0, import_react10.createElement)(
+    nudged && (0, import_react12.createElement)("span", { className: "vora-stage-bubble", role: "alert" }, "\u8BF7\u5148\u9605\u8BFB\u5E76\u540C\u610F\u7528\u6237\u534F\u8BAE\u548C\u9690\u79C1\u653F\u7B56"),
+    (0, import_react12.createElement)(
       dist_exports.Root,
       { id: "vora-stage-consent", className: "vora-stage-check", checked: agreed, onCheckedChange: (value) => onChange(value === !0) },
-      (0, import_react10.createElement)(dist_exports.Indicator, { className: "vora-stage-check-mark" }, (0, import_react10.createElement)(HugeiconsIcon, { icon: Tick02Icon, size: 10, strokeWidth: 2.5, absoluteStrokeWidth: !0, "aria-hidden": !0 }))
+      (0, import_react12.createElement)(dist_exports.Indicator, { className: "vora-stage-check-mark" }, (0, import_react12.createElement)(HugeiconsIcon, { icon: Tick02Icon, size: 10, strokeWidth: 2.5, absoluteStrokeWidth: !0, "aria-hidden": !0 }))
     ),
-    (0, import_react10.createElement)(
+    (0, import_react12.createElement)(
       "label",
       { htmlFor: "vora-stage-consent" },
       "\u6211\u5DF2\u9605\u8BFB\u5E76\u540C\u610F ",
-      (0, import_react10.createElement)("a", { href: LEGAL.terms, target: "_blank", rel: "noreferrer" }, "\u7528\u6237\u534F\u8BAE"),
+      (0, import_react12.createElement)("a", { href: LEGAL.terms, target: "_blank", rel: "noreferrer" }, "\u7528\u6237\u534F\u8BAE"),
       " \u548C ",
-      (0, import_react10.createElement)("a", { href: LEGAL.privacy, target: "_blank", rel: "noreferrer" }, "\u9690\u79C1\u653F\u7B56")
+      (0, import_react12.createElement)("a", { href: LEGAL.privacy, target: "_blank", rel: "noreferrer" }, "\u9690\u79C1\u653F\u7B56")
     )
   );
 }
 function Field({ id, value, onChange, onEnter, error, ...rest }) {
-  return (0, import_react10.createElement)(
+  return (0, import_react12.createElement)(
     "div",
     { className: "vora-field" },
-    (0, import_react10.createElement)("input", {
+    (0, import_react12.createElement)("input", {
       id,
       className: "vora-field-input",
       value,
@@ -6018,35 +6047,35 @@ function Field({ id, value, onChange, onEnter, error, ...rest }) {
       },
       ...rest
     }),
-    error && (0, import_react10.createElement)("span", { id: "".concat(id, "-error"), className: "vora-field-bubble", role: "alert" }, error)
+    error && (0, import_react12.createElement)("span", { id: "".concat(id, "-error"), className: "vora-field-bubble", role: "alert" }, error)
   );
 }
 var fieldError = (state, field) => state.error?.field === field ? state.error.message : null;
 function Sub3({ state, children }) {
   let message = state.error && !state.error.field ? state.error.message : state.session?.failure?.message;
-  return message ? (0, import_react10.createElement)("p", { className: "vora-stage-sub", role: "alert" }, message) : (0, import_react10.createElement)("p", { className: "vora-stage-sub" }, children);
+  return message ? (0, import_react12.createElement)("p", { className: "vora-stage-sub", role: "alert" }, message) : (0, import_react12.createElement)("p", { className: "vora-stage-sub" }, children);
 }
-var Title = ({ children }) => (0, import_react10.createElement)("h1", { id: "vora-stage-title", className: "vora-stage-title" }, children), methodsOf = (state) => state.session?.methods ?? { email: !0, providers: [] };
+var Title = ({ children }) => (0, import_react12.createElement)("h1", { id: "vora-stage-title", className: "vora-stage-title" }, children), methodsOf = (state) => state.session?.methods ?? { email: !0, providers: [] };
 function SkipRow({ store, state }) {
-  return state.prompting ? null : (0, import_react10.createElement)(
+  return state.prompting ? null : (0, import_react12.createElement)(
     "div",
     { className: "vora-stage-links", "data-single": "" },
-    (0, import_react10.createElement)("button", { type: "button", className: "vora-stage-link", "data-quiet": "", "aria-busy": state.busy === "skip" || void 0, onClick: () => {
+    (0, import_react12.createElement)("button", { type: "button", className: "vora-stage-link", "data-quiet": "", "aria-busy": state.busy === "skip" || void 0, onClick: () => {
       state.busy || store.skip();
     } }, "\u6682\u4E0D\u767B\u5F55")
   );
 }
 function EmailView({ store, state, guard, draft }) {
   let [email, setEmail] = draft, methods = methodsOf(state), send = () => guard(() => store.sendCode(email.trim()));
-  return methods.email ? (0, import_react10.createElement)(
-    import_react10.Fragment,
+  return methods.email ? (0, import_react12.createElement)(
+    import_react12.Fragment,
     null,
-    (0, import_react10.createElement)(Title, null, state.prompting ? "\u767B\u5F55 Vora \u8D26\u53F7" : "\u6B22\u8FCE\u4F7F\u7528 Vora Agent"),
-    (0, import_react10.createElement)(Sub3, { state }, state.session?.provider === "mock" ? "\u6A21\u62DF\u767B\u5F55\uFF0C\u4E0D\u8FDE\u63A5 Vora \u670D\u52A1\u5668" : state.prompting ? "\u8FD9\u9879\u529F\u80FD\u9700\u8981 Vora \u8D26\u53F7" : "\u767B\u5F55 Vora \u8D26\u53F7\uFF0C\u4F7F\u7528 Vora \u7684\u5168\u90E8\u529F\u80FD"),
-    (0, import_react10.createElement)(
+    (0, import_react12.createElement)(Title, null, state.prompting ? "\u767B\u5F55 Vora \u8D26\u53F7" : "\u6B22\u8FCE\u4F7F\u7528 Vora Agent"),
+    (0, import_react12.createElement)(Sub3, { state }, state.session?.provider === "mock" ? "\u6A21\u62DF\u767B\u5F55\uFF0C\u4E0D\u8FDE\u63A5 Vora \u670D\u52A1\u5668" : state.prompting ? "\u8FD9\u9879\u529F\u80FD\u9700\u8981 Vora \u8D26\u53F7" : "\u767B\u5F55 Vora \u8D26\u53F7\uFF0C\u4F7F\u7528 Vora \u7684\u5168\u90E8\u529F\u80FD"),
+    (0, import_react12.createElement)(
       "div",
       { className: "vora-stage-actions" },
-      (0, import_react10.createElement)(Field, {
+      (0, import_react12.createElement)(Field, {
         id: "vora-stage-email",
         type: "email",
         value: email,
@@ -6060,29 +6089,29 @@ function EmailView({ store, state, guard, draft }) {
         },
         onEnter: send
       }),
-      (0, import_react10.createElement)(PrimaryButton, { label: "\u83B7\u53D6\u9A8C\u8BC1\u7801", busy: state.busy === "send-code", onClick: send }),
+      (0, import_react12.createElement)(PrimaryButton, { label: "\u83B7\u53D6\u9A8C\u8BC1\u7801", busy: state.busy === "send-code", onClick: send }),
       // One way through the browser (2026-12-07): Google, GitHub and the rest are chosen on Vora's own sign-in page.
-      (0, import_react10.createElement)("div", { className: "vora-stage-or", "aria-hidden": "true" }, (0, import_react10.createElement)("i"), "\u6216", (0, import_react10.createElement)("i")),
-      (0, import_react10.createElement)(PrimaryButton, { label: "\u5728\u6D4F\u89C8\u5668\u4E2D\u767B\u5F55", quiet: !0, busy: state.busy === "browser", onClick: () => guard(() => store.signInWithBrowser()) }),
-      (0, import_react10.createElement)(SkipRow, { store, state })
+      (0, import_react12.createElement)("div", { className: "vora-stage-or", "aria-hidden": "true" }, (0, import_react12.createElement)("i"), "\u6216", (0, import_react12.createElement)("i")),
+      (0, import_react12.createElement)(PrimaryButton, { label: "\u5728\u6D4F\u89C8\u5668\u4E2D\u767B\u5F55", quiet: !0, busy: state.busy === "browser", onClick: () => guard(() => store.signInWithBrowser()) }),
+      (0, import_react12.createElement)(SkipRow, { store, state })
     )
-  ) : (0, import_react10.createElement)(
-    import_react10.Fragment,
+  ) : (0, import_react12.createElement)(
+    import_react12.Fragment,
     null,
-    (0, import_react10.createElement)(Title, null, state.prompting ? "\u767B\u5F55 Vora \u8D26\u53F7" : "\u6B22\u8FCE\u4F7F\u7528 Vora Agent"),
-    (0, import_react10.createElement)(Sub3, { state }, state.prompting ? "\u8FD9\u9879\u529F\u80FD\u9700\u8981 Vora \u8D26\u53F7" : "\u5728\u6D4F\u89C8\u5668\u91CC\u767B\u5F55 Vora \u8D26\u53F7"),
-    (0, import_react10.createElement)(
+    (0, import_react12.createElement)(Title, null, state.prompting ? "\u767B\u5F55 Vora \u8D26\u53F7" : "\u6B22\u8FCE\u4F7F\u7528 Vora Agent"),
+    (0, import_react12.createElement)(Sub3, { state }, state.prompting ? "\u8FD9\u9879\u529F\u80FD\u9700\u8981 Vora \u8D26\u53F7" : "\u5728\u6D4F\u89C8\u5668\u91CC\u767B\u5F55 Vora \u8D26\u53F7"),
+    (0, import_react12.createElement)(
       "div",
       { className: "vora-stage-actions" },
-      (0, import_react10.createElement)(PrimaryButton, { label: "\u5728\u6D4F\u89C8\u5668\u4E2D\u767B\u5F55", busy: state.busy === "browser", onClick: () => guard(() => store.signInWithBrowser()) }),
-      (0, import_react10.createElement)(SkipRow, { store, state })
+      (0, import_react12.createElement)(PrimaryButton, { label: "\u5728\u6D4F\u89C8\u5668\u4E2D\u767B\u5F55", busy: state.busy === "browser", onClick: () => guard(() => store.signInWithBrowser()) }),
+      (0, import_react12.createElement)(SkipRow, { store, state })
     )
   );
 }
 var CODE_LENGTH = 6, COOLDOWN_SECONDS = 60;
 function useCountdown(since) {
-  let left = () => Math.max(0, COOLDOWN_SECONDS - Math.floor((Date.now() - since) / 1e3)), [seconds, setSeconds] = (0, import_react10.useState)(left);
-  return (0, import_react10.useEffect)(() => {
+  let left = () => Math.max(0, COOLDOWN_SECONDS - Math.floor((Date.now() - since) / 1e3)), [seconds, setSeconds] = (0, import_react12.useState)(left);
+  return (0, import_react12.useEffect)(() => {
     setSeconds(left());
     let timer = setInterval(() => {
       let value = left();
@@ -6092,21 +6121,21 @@ function useCountdown(since) {
   }, [since]), seconds;
 }
 function CodeView({ store, state }) {
-  let sent = state.sent ?? { email: "", at: 0 }, [code, setCode] = (0, import_react10.useState)(""), seconds = useCountdown(sent.at), submit = (value = code) => {
+  let sent = state.sent ?? { email: "", at: 0 }, [code, setCode] = (0, import_react12.useState)(""), seconds = useCountdown(sent.at), submit = (value = code) => {
     value.trim() && store.signInWithCode(sent.email, value.trim());
   }, change = (value) => {
     let next = value.replace(/\s+/g, "").slice(0, CODE_LENGTH);
     setCode(next), store.clearError(), /^\d{6}$/.test(next) && state.busy !== "sign-in" && submit(next);
   };
-  return (0, import_react10.createElement)(
-    import_react10.Fragment,
+  return (0, import_react12.createElement)(
+    import_react12.Fragment,
     null,
-    (0, import_react10.createElement)(Title, null, "\u8F93\u5165\u9A8C\u8BC1\u7801"),
-    (0, import_react10.createElement)(Sub3, { state }, "\u5DF2\u53D1\u9001\u5230 ".concat(sent.email)),
-    (0, import_react10.createElement)(
+    (0, import_react12.createElement)(Title, null, "\u8F93\u5165\u9A8C\u8BC1\u7801"),
+    (0, import_react12.createElement)(Sub3, { state }, "\u5DF2\u53D1\u9001\u5230 ".concat(sent.email)),
+    (0, import_react12.createElement)(
       "div",
       { className: "vora-stage-actions" },
-      (0, import_react10.createElement)(Field, {
+      (0, import_react12.createElement)(Field, {
         id: "vora-stage-code",
         value: code,
         placeholder: "6 \u4F4D\u9A8C\u8BC1\u7801",
@@ -6120,83 +6149,83 @@ function CodeView({ store, state }) {
         onChange: change,
         onEnter: () => submit()
       }),
-      (0, import_react10.createElement)(PrimaryButton, { label: "\u767B\u5F55", busy: state.busy === "sign-in", onClick: () => submit() }),
-      (0, import_react10.createElement)(
+      (0, import_react12.createElement)(PrimaryButton, { label: "\u767B\u5F55", busy: state.busy === "sign-in", onClick: () => submit() }),
+      (0, import_react12.createElement)(
         "div",
         { className: "vora-stage-links" },
-        (0, import_react10.createElement)("button", { type: "button", className: "vora-stage-link", onClick: store.changeEmail }, "\u66F4\u6362\u90AE\u7BB1"),
-        seconds > 0 ? (0, import_react10.createElement)("span", { className: "vora-stage-hint" }, "".concat(seconds, " \u79D2\u540E\u53EF\u91CD\u65B0\u53D1\u9001")) : (0, import_react10.createElement)("button", { type: "button", className: "vora-stage-link", "aria-busy": state.busy === "send-code" || void 0, onClick: () => store.sendCode(sent.email) }, "\u91CD\u65B0\u53D1\u9001")
+        (0, import_react12.createElement)("button", { type: "button", className: "vora-stage-link", onClick: store.changeEmail }, "\u66F4\u6362\u90AE\u7BB1"),
+        seconds > 0 ? (0, import_react12.createElement)("span", { className: "vora-stage-hint" }, "".concat(seconds, " \u79D2\u540E\u53EF\u91CD\u65B0\u53D1\u9001")) : (0, import_react12.createElement)("button", { type: "button", className: "vora-stage-link", "aria-busy": state.busy === "send-code" || void 0, onClick: () => store.sendCode(sent.email) }, "\u91CD\u65B0\u53D1\u9001")
       )
     )
   );
 }
 function BrowserView({ store, state }) {
-  return (0, import_react10.createElement)(
-    import_react10.Fragment,
+  return (0, import_react12.createElement)(
+    import_react12.Fragment,
     null,
-    (0, import_react10.createElement)(Title, null, "\u5728\u6D4F\u89C8\u5668\u4E2D\u5B8C\u6210\u767B\u5F55"),
-    (0, import_react10.createElement)(Sub3, { state }, "\u5DF2\u5728\u6D4F\u89C8\u5668\u6253\u5F00 Vora\uFF0C\u70B9\u300C\u6388\u6743\u300D\u540E\u4F1A\u56DE\u5230\u8FD9\u91CC"),
-    (0, import_react10.createElement)(
+    (0, import_react12.createElement)(Title, null, "\u5728\u6D4F\u89C8\u5668\u4E2D\u5B8C\u6210\u767B\u5F55"),
+    (0, import_react12.createElement)(Sub3, { state }, "\u5DF2\u5728\u6D4F\u89C8\u5668\u6253\u5F00 Vora\uFF0C\u70B9\u300C\u6388\u6743\u300D\u540E\u4F1A\u56DE\u5230\u8FD9\u91CC"),
+    (0, import_react12.createElement)(
       "div",
       { className: "vora-stage-wire", role: "status", "aria-label": "\u7B49\u5F85\u6D4F\u89C8\u5668\u767B\u5F55" },
-      (0, import_react10.createElement)("span", { className: "vora-stage-wire-end" }, (0, import_react10.createElement)(HugeiconsIcon, { icon: ComputerIcon, size: 18, strokeWidth: 1.5, "aria-hidden": !0 })),
-      (0, import_react10.createElement)("span", { className: "vora-stage-wire-line", "aria-hidden": "true" }, (0, import_react10.createElement)("i")),
-      (0, import_react10.createElement)("span", { className: "vora-stage-wire-end" }, (0, import_react10.createElement)(HugeiconsIcon, { icon: Globe02Icon, size: 18, strokeWidth: 1.5, "aria-hidden": !0 }))
+      (0, import_react12.createElement)("span", { className: "vora-stage-wire-end" }, (0, import_react12.createElement)(HugeiconsIcon, { icon: ComputerIcon, size: 18, strokeWidth: 1.5, "aria-hidden": !0 })),
+      (0, import_react12.createElement)("span", { className: "vora-stage-wire-line", "aria-hidden": "true" }, (0, import_react12.createElement)("i")),
+      (0, import_react12.createElement)("span", { className: "vora-stage-wire-end" }, (0, import_react12.createElement)(HugeiconsIcon, { icon: Globe02Icon, size: 18, strokeWidth: 1.5, "aria-hidden": !0 }))
     ),
-    (0, import_react10.createElement)(
+    (0, import_react12.createElement)(
       "div",
       { className: "vora-stage-actions" },
-      (0, import_react10.createElement)(PrimaryButton, { label: "\u91CD\u65B0\u6253\u5F00\u6D4F\u89C8\u5668", quiet: !0, busy: state.busy === "reopen", onClick: store.reopen }),
-      (0, import_react10.createElement)("button", { type: "button", className: "vora-stage-link", "aria-busy": state.busy === "cancel" || void 0, onClick: store.cancel }, "\u53D6\u6D88")
+      (0, import_react12.createElement)(PrimaryButton, { label: "\u91CD\u65B0\u6253\u5F00\u6D4F\u89C8\u5668", quiet: !0, busy: state.busy === "reopen", onClick: store.reopen }),
+      (0, import_react12.createElement)("button", { type: "button", className: "vora-stage-link", "aria-busy": state.busy === "cancel" || void 0, onClick: store.cancel }, "\u53D6\u6D88")
     )
   );
 }
 var SIGN_IN_VIEWS = ["login", "code", "browser"], viewOf = (state, current) => state.session === null ? state.error ? "retry" : "boot" : admitted(state) ? SIGN_IN_VIEWS.includes(current) ? current : "boot" : state.session.waiting ? "browser" : state.sent ? "code" : "login";
 function View({ name, store, state, guard, draft }) {
-  return name === "login" ? (0, import_react10.createElement)(EmailView, { store, state, guard, draft }) : name === "code" ? (0, import_react10.createElement)(CodeView, { store, state }) : name === "browser" ? (0, import_react10.createElement)(BrowserView, { store, state }) : name === "retry" ? (0, import_react10.createElement)(
-    import_react10.Fragment,
+  return name === "login" ? (0, import_react12.createElement)(EmailView, { store, state, guard, draft }) : name === "code" ? (0, import_react12.createElement)(CodeView, { store, state }) : name === "browser" ? (0, import_react12.createElement)(BrowserView, { store, state }) : name === "retry" ? (0, import_react12.createElement)(
+    import_react12.Fragment,
     null,
-    (0, import_react10.createElement)(Title, null, "\u8FDE\u63A5\u5931\u8D25"),
-    (0, import_react10.createElement)("p", { className: "vora-stage-sub", role: "alert" }, state.error?.message),
-    (0, import_react10.createElement)("div", { className: "vora-stage-actions" }, (0, import_react10.createElement)(PrimaryButton, { label: "\u91CD\u8BD5", busy: !1, onClick: store.refresh }))
-  ) : (0, import_react10.createElement)(
-    import_react10.Fragment,
+    (0, import_react12.createElement)(Title, null, "\u8FDE\u63A5\u5931\u8D25"),
+    (0, import_react12.createElement)("p", { className: "vora-stage-sub", role: "alert" }, state.error?.message),
+    (0, import_react12.createElement)("div", { className: "vora-stage-actions" }, (0, import_react12.createElement)(PrimaryButton, { label: "\u91CD\u8BD5", busy: !1, onClick: store.refresh }))
+  ) : (0, import_react12.createElement)(
+    import_react12.Fragment,
     null,
-    (0, import_react10.createElement)(Title, null, BOOT_TITLE),
-    (0, import_react10.createElement)("span", { className: "vora-stage-spinner", role: "status", "aria-label": BOOT_TITLE })
+    (0, import_react12.createElement)(Title, null, BOOT_TITLE),
+    (0, import_react12.createElement)("span", { className: "vora-stage-spinner", role: "status", "aria-label": BOOT_TITLE })
   );
 }
 function useViewSwap(state) {
-  let [shown, setShown] = (0, import_react10.useState)({ current: viewOf(state, null), leaving: null, swapped: !1 }), view = viewOf(state, shown.current);
+  let [shown, setShown] = (0, import_react12.useState)({ current: viewOf(state, null), leaving: null, swapped: !1 }), view = viewOf(state, shown.current);
   return shown.current !== view && setShown({ current: view, leaving: shown.current, swapped: !0 }), { ...shown, settle: () => setShown((value) => ({ ...value, leaving: null })) };
 }
 function usePollWhileWaiting(store, waiting) {
-  (0, import_react10.useEffect)(() => {
+  (0, import_react12.useEffect)(() => {
     if (!waiting) return;
     let timer = setInterval(store.refresh, 1500);
     return () => clearInterval(timer);
   }, [store, waiting]);
 }
 function Dismiss({ store }) {
-  return (0, import_react10.createElement)(
+  return (0, import_react12.createElement)(
     import_dsh_client_ui_primitives2.Tooltip,
     { label: "\u5173\u95ED", shortcutKeys: ["Esc"], side: "bottom", align: "end", delayMs: 150, portal: !1 },
-    (0, import_react10.createElement)(
+    (0, import_react12.createElement)(
       "button",
       { type: "button", className: "vora-stage-dismiss", "aria-label": "\u5173\u95ED", onClick: store.dismissSignIn },
-      (0, import_react10.createElement)(HugeiconsIcon, { icon: Cancel01Icon, size: 20, strokeWidth: 1.5, absoluteStrokeWidth: !0, "aria-hidden": !0 })
+      (0, import_react12.createElement)(HugeiconsIcon, { icon: Cancel01Icon, size: 20, strokeWidth: 1.5, absoluteStrokeWidth: !0, "aria-hidden": !0 })
     )
   );
 }
 function Stage({ store, state, entering, closing, onClosed }) {
-  let ref = (0, import_react10.useRef)(null), dismissible = state.prompting && !closing;
+  let ref = (0, import_react12.useRef)(null), dismissible = state.prompting && !closing;
   useKeepInside(ref, dismissible ? store.dismissSignIn : null), usePollWhileWaiting(store, !!state.session?.waiting);
-  let { current, leaving, swapped, settle } = useViewSwap(state), [agreed, setAgreed] = (0, import_react10.useState)(consent.read), [nudged, setNudged] = (0, import_react10.useState)(!1), draft = (0, import_react10.useState)(""), agree = (value) => {
+  let { current, leaving, swapped, settle } = useViewSwap(state), [agreed, setAgreed] = (0, import_react12.useState)(consent.read), [nudged, setNudged] = (0, import_react12.useState)(!1), draft = (0, import_react12.useState)(""), agree = (value) => {
     consent.write(value), setAgreed(value), value && setNudged(!1);
   }, guard = (run) => {
     agreed ? run() : setNudged(!0);
-  }, view = (name, extra) => (0, import_react10.createElement)("div", { key: name, className: "vora-stage-view", ...extra }, (0, import_react10.createElement)(View, { name, store, state, guard, draft })), footShown = current === "login" || current === "code";
-  return (0, import_react10.createElement)(
+  }, view = (name, extra) => (0, import_react12.createElement)("div", { key: name, className: "vora-stage-view", ...extra }, (0, import_react12.createElement)(View, { name, store, state, guard, draft })), footShown = current === "login" || current === "code";
+  return (0, import_react12.createElement)(
     "div",
     {
       ref,
@@ -6210,11 +6239,11 @@ function Stage({ store, state, entering, closing, onClosed }) {
         closing && event.target === ref.current && onClosed();
       }
     },
-    (0, import_react10.createElement)(
+    (0, import_react12.createElement)(
       "div",
       { className: "vora-stage-column" },
-      (0, import_react10.createElement)(StageBrand),
-      (0, import_react10.createElement)(
+      (0, import_react12.createElement)(StageBrand),
+      (0, import_react12.createElement)(
         "div",
         { className: "vora-stage-panel" },
         leaving && view(leaving, { "data-leaving": "", "aria-hidden": "true", onAnimationEnd: (event) => {
@@ -6222,87 +6251,63 @@ function Stage({ store, state, entering, closing, onClosed }) {
         } }),
         view(current, { "data-entering": swapped ? "" : void 0 })
       ),
-      (0, import_react10.createElement)(
+      (0, import_react12.createElement)(
         "div",
         { className: "vora-stage-foot", "data-hidden": footShown ? void 0 : "", "aria-hidden": footShown ? void 0 : "true" },
-        footShown && (0, import_react10.createElement)(Consent, { agreed, onChange: agree, nudged })
+        footShown && (0, import_react12.createElement)(Consent, { agreed, onChange: agree, nudged })
       )
     ),
-    dismissible && (0, import_react10.createElement)(Dismiss, { store })
+    dismissible && (0, import_react12.createElement)(Dismiss, { store })
   );
 }
 function Gate({ store }) {
-  let state = useSession(store), out = admitted(state), [phase, setPhase] = (0, import_react10.useState)("still"), prompted = (0, import_react10.useRef)(!1);
-  return out || (prompted.current = state.prompting), (0, import_react10.useLayoutEffect)(() => (window[GATE_LIVE_FLAG] = !0, document.getElementById(GATE_BOOT_ID)?.remove(), () => {
+  let state = useSession(store), out = admitted(state), [phase, setPhase] = (0, import_react12.useState)("still"), prompted = (0, import_react12.useRef)(!1);
+  return out || (prompted.current = state.prompting), (0, import_react12.useLayoutEffect)(() => (window[GATE_LIVE_FLAG] = !0, document.getElementById(GATE_BOOT_ID)?.remove(), () => {
     delete window[GATE_LIVE_FLAG];
-  }), []), (0, import_react10.useLayoutEffect)(() => {
+  }), []), (0, import_react12.useLayoutEffect)(() => {
     if (phase !== "gone")
       return document.documentElement.setAttribute(GATE_OPEN_ATTRIBUTE, ""), () => document.documentElement.removeAttribute(GATE_OPEN_ATTRIBUTE);
-  }, [phase === "gone"]), (0, import_react10.useEffect)(() => {
+  }, [phase === "gone"]), (0, import_react12.useEffect)(() => {
     if (!out) {
       setPhase((now) => now === "gone" ? "open" : now === "closing" ? "still" : now);
       return;
     }
     let timer = setTimeout(() => setPhase((now) => now === "gone" ? now : "closing"), Math.max(0, BOOT_MIN_MS - performance.now()));
     return () => clearTimeout(timer);
-  }, [out]), phase === "gone" ? null : (0, import_react_dom3.createPortal)((0, import_react10.createElement)(Stage, { store, state: out ? { ...state, prompting: prompted.current } : state, entering: phase === "open", closing: phase === "closing", onClosed: () => setPhase("gone") }), document.body);
+  }, [out]), phase === "gone" ? null : (0, import_react_dom3.createPortal)((0, import_react12.createElement)(Stage, { store, state: out ? { ...state, prompting: prompted.current } : state, entering: phase === "open", closing: phase === "closing", onClosed: () => setPhase("gone") }), document.body);
 }
-var initial = (name) => Array.from(name.trim())[0]?.toUpperCase() ?? "?", icon3 = (glyph, size4) => (0, import_react10.createElement)(HugeiconsIcon, { icon: glyph, size: size4, strokeWidth: 1.5, absoluteStrokeWidth: !0, "aria-hidden": !0 });
-function usePicture(src) {
-  let [shown, setShown] = (0, import_react10.useState)({ src: null, failed: !1 });
-  return (0, import_react10.useEffect)(() => {
-    if (!src) {
-      setShown({ src: null, failed: !1 });
-      return;
-    }
-    let live = !0, image = new Image();
-    return image.src = src, image.decode().then(
-      () => {
-        live && setShown({ src, failed: !1 });
-      },
-      () => {
-        live && setShown((now) => now.src ? now : { src: null, failed: !0 });
-      }
-    ), () => {
-      live = !1;
-    };
-  }, [src]), { src: shown.src, waiting: !!src && shown.src === null && !shown.failed };
-}
-function Avatar({ account }) {
-  let picture = usePicture(account?.avatar ?? null), face = picture.src ? (0, import_react10.createElement)("img", { className: "vora-account-picture", src: picture.src, alt: "", draggable: !1 }) : picture.waiting ? null : account ? initial(account.name) : icon3(UserIcon, 15);
-  return (0, import_react10.createElement)("span", { className: "vora-account-avatar", "data-waiting": picture.waiting ? "" : void 0, "data-picture": picture.src ? "" : void 0, "aria-hidden": "true" }, face);
-}
+var icon3 = (glyph, size4) => (0, import_react12.createElement)(HugeiconsIcon, { icon: glyph, size: size4, strokeWidth: 1.5, absoluteStrokeWidth: !0, "aria-hidden": !0 });
 function useGlide2() {
-  let detach = (0, import_react10.useRef)(null);
-  return (0, import_react10.useCallback)((node) => {
+  let detach = (0, import_react12.useRef)(null);
+  return (0, import_react12.useCallback)((node) => {
     detach.current?.(), detach.current = node ? attachMenuHighlight(node, node.querySelector(":scope > .vora-account-glide")) : null;
   }, []);
 }
 function CreditsButton({ credits, pill }) {
-  let [open, setOpen] = (0, import_react10.useState)(!1), known = Number.isFinite(credits);
-  return (0, import_react10.createElement)(
+  let [open, setOpen] = (0, import_react12.useState)(!1), known = Number.isFinite(credits);
+  return (0, import_react12.createElement)(
     dist_exports7.Root,
     { open, onOpenChange: setOpen },
-    (0, import_react10.createElement)(dist_exports7.Anchor, { virtualRef: pill }),
-    (0, import_react10.createElement)(
+    (0, import_react12.createElement)(dist_exports7.Anchor, { virtualRef: pill }),
+    (0, import_react12.createElement)(
       import_dsh_client_ui_primitives2.Tooltip,
       { label: "\u79EF\u5206", delayMs: 500, side: "top", portal: !0, disabled: open },
-      (0, import_react10.createElement)(dist_exports7.Trigger, { className: "vora-account-credits", "aria-label": "\u79EF\u5206" }, (0, import_react10.createElement)(CreditIris, { size: 16 }))
+      (0, import_react12.createElement)(dist_exports7.Trigger, { className: "vora-account-credits", "aria-label": "\u79EF\u5206" }, (0, import_react12.createElement)(CreditIris, { size: 16 }))
     ),
-    (0, import_react10.createElement)(
+    (0, import_react12.createElement)(
       dist_exports7.Portal,
       null,
-      (0, import_react10.createElement)(
+      (0, import_react12.createElement)(
         dist_exports7.Content,
         { className: "vora-credits-panel", side: "top", align: "end", sideOffset: 8, collisionPadding: 8, "aria-label": "\u79EF\u5206\u4E0E\u989D\u5EA6" },
-        (0, import_react10.createElement)(
+        (0, import_react12.createElement)(
           "div",
           { className: "vora-credits-row" },
-          (0, import_react10.createElement)("span", { className: "vora-credits-label" }, "\u79EF\u5206"),
-          (0, import_react10.createElement)(
+          (0, import_react12.createElement)("span", { className: "vora-credits-label" }, "\u79EF\u5206"),
+          (0, import_react12.createElement)(
             "span",
             { className: "vora-credits-value", "data-unknown": known ? void 0 : "" },
-            known ? (0, import_react10.createElement)(import_react10.Fragment, null, (0, import_react10.createElement)(CreditIris, { size: 15 }), credits.toLocaleString("en-US")) : "\u6682\u65F6\u8BFB\u4E0D\u5230"
+            known ? (0, import_react12.createElement)(import_react12.Fragment, null, (0, import_react12.createElement)(CreditIris, { size: 15 }), credits.toLocaleString("en-US")) : "\u6682\u65F6\u8BFB\u4E0D\u5230"
           )
         )
       )
@@ -6311,61 +6316,61 @@ function CreditsButton({ credits, pill }) {
 }
 function AccountLauncher({ store, settings, wide, openSettings, settingsShortcut }) {
   let state = useSession(store);
-  (0, import_react10.useEffect)(() => settings.bind(openSettings), [settings, openSettings]);
-  let glide = useGlide2(), pill = (0, import_react10.useRef)(null), [open, setOpen] = (0, import_react10.useState)(!1), account = signedIn(state) ? state.session.account : null, name = account?.name ?? "\u672A\u767B\u5F55", sub = account ? account.email ?? "Vora \u8D26\u53F7" : "\u767B\u5F55\u540E\u4F7F\u7528 Vora \u7684\u529F\u80FD", items = [
+  (0, import_react12.useEffect)(() => settings.bind(openSettings), [settings, openSettings]);
+  let glide = useGlide2(), pill = (0, import_react12.useRef)(null), [open, setOpen] = (0, import_react12.useState)(!1), account = signedIn(state) ? state.session.account : null, name = account?.name ?? "\u672A\u767B\u5F55", sub = account ? account.email ?? "Vora \u8D26\u53F7" : "\u767B\u5F55\u540E\u4F7F\u7528 Vora \u7684\u529F\u80FD", items = [
     account ? null : { id: "sign-in", label: "\u767B\u5F55", glyph: Login03Icon, run: store.requestSignIn },
     { id: "settings", label: "\u8BBE\u7F6E", glyph: Settings02Icon, run: () => openSettings(), shortcut: settingsShortcut?.keys },
     account ? { id: "sign-out", label: "\u9000\u51FA\u767B\u5F55", glyph: Logout03Icon, run: store.signOut } : null
-  ].filter(Boolean), trigger = (0, import_react10.createElement)(
+  ].filter(Boolean), trigger = (0, import_react12.createElement)(
     "button",
     { type: "button", className: "vora-account-trigger", "data-wide": wide ? "" : void 0, "aria-label": "\u8D26\u6237\uFF1A".concat(name) },
-    wide ? null : (0, import_react10.createElement)(Avatar, { account })
-  ), menu = (0, import_react10.createElement)(
+    wide ? null : (0, import_react12.createElement)(Avatar, { account })
+  ), menu = (0, import_react12.createElement)(
     dist_exports5.Root,
     { modal: !1, open, onOpenChange: setOpen },
     // The rail's other icons carry the same tooltip, so the collapsed rail reads as one strip (U-027); it steps aside
     // while the menu, which opens on the same side, is up (KB-264).
-    (0, import_react10.createElement)(import_dsh_client_ui_primitives2.Tooltip, { label: name, delayMs: 500, side: "right", disabled: wide || open }, (0, import_react10.createElement)(dist_exports5.Trigger, { asChild: !0 }, trigger)),
-    (0, import_react10.createElement)(
+    (0, import_react12.createElement)(import_dsh_client_ui_primitives2.Tooltip, { label: name, delayMs: 500, side: "right", disabled: wide || open }, (0, import_react12.createElement)(dist_exports5.Trigger, { asChild: !0 }, trigger)),
+    (0, import_react12.createElement)(
       dist_exports5.Portal,
       null,
-      (0, import_react10.createElement)(
+      (0, import_react12.createElement)(
         dist_exports5.Content,
         { ref: glide, className: "vora-account-menu", side: wide ? "top" : "right", align: wide ? "start" : "end", sideOffset: 8, collisionPadding: 8, loop: !0 },
-        (0, import_react10.createElement)("span", { className: "vora-account-glide", "aria-hidden": !0 }),
-        items.map((item) => (0, import_react10.createElement)(
+        (0, import_react12.createElement)("span", { className: "vora-account-glide", "aria-hidden": !0 }),
+        items.map((item) => (0, import_react12.createElement)(
           dist_exports5.Item,
           { key: item.id, className: "vora-account-item", [MENU_ROW]: "", "data-item": item.id, disabled: item.id === "sign-out" && state.busy === "sign-out", onSelect: item.run },
           icon3(item.glyph, 16),
-          (0, import_react10.createElement)("span", { className: "vora-account-item-label" }, item.label),
-          item.shortcut?.length > 0 && (0, import_react10.createElement)(import_dsh_client_ui_primitives2.ShortcutKeys, { keys: item.shortcut })
+          (0, import_react12.createElement)("span", { className: "vora-account-item-label" }, item.label),
+          item.shortcut?.length > 0 && (0, import_react12.createElement)(import_dsh_client_ui_primitives2.ShortcutKeys, { keys: item.shortcut })
         ))
       )
     )
   );
-  return wide ? (0, import_react10.createElement)(
+  return wide ? (0, import_react12.createElement)(
     "div",
     { ref: pill, className: "vora-account", "data-open": open ? "" : void 0 },
     menu,
-    (0, import_react10.createElement)(Avatar, { account }),
-    (0, import_react10.createElement)("span", { className: "vora-account-name" }, name),
-    (0, import_react10.createElement)("span", { className: "vora-account-sub" }, sub),
-    account ? (0, import_react10.createElement)(CreditsButton, { credits: state.session.credits, pill }) : null
+    (0, import_react12.createElement)(Avatar, { account }),
+    (0, import_react12.createElement)("span", { className: "vora-account-name" }, name),
+    (0, import_react12.createElement)("span", { className: "vora-account-sub" }, sub),
+    account ? (0, import_react12.createElement)(CreditsButton, { credits: state.session.credits, pill }) : null
   ) : menu;
 }
 function AccountRow({ store }) {
   let state = useSession(store), account = signedIn(state) ? state.session.account : null, credits = state.session?.credits, detail = account ? [account.email ?? "Vora \u8D26\u53F7", Number.isFinite(credits) ? "\u79EF\u5206 ".concat(credits.toLocaleString("en-US")) : null].filter(Boolean).join(" \xB7 ") : "\u767B\u5F55\u540E\u4F7F\u7528 Vora \u7684\u529F\u80FD";
-  return (0, import_react10.createElement)(
+  return (0, import_react12.createElement)(
     "div",
     { className: "vora-settings-account" },
-    (0, import_react10.createElement)(Avatar, { account }),
-    (0, import_react10.createElement)(
+    (0, import_react12.createElement)(Avatar, { account }),
+    (0, import_react12.createElement)(
       "div",
       { className: "vora-settings-account-text" },
-      (0, import_react10.createElement)("div", { className: "vora-settings-account-name" }, account?.name ?? "\u672A\u767B\u5F55"),
-      (0, import_react10.createElement)("div", { className: "vora-settings-account-detail" }, detail)
+      (0, import_react12.createElement)("div", { className: "vora-settings-account-name" }, account?.name ?? "\u672A\u767B\u5F55"),
+      (0, import_react12.createElement)("div", { className: "vora-settings-account-detail" }, detail)
     ),
-    account ? (0, import_react10.createElement)(import_dsh_client_ui_primitives2.Button, { variant: "outline", size: "sm", disabled: state.busy === "sign-out", onClick: store.signOut }, "\u9000\u51FA\u767B\u5F55") : (0, import_react10.createElement)(import_dsh_client_ui_primitives2.Button, { variant: "primary", size: "sm", onClick: store.requestSignIn }, "\u767B\u5F55")
+    account ? (0, import_react12.createElement)(import_dsh_client_ui_primitives2.Button, { variant: "outline", size: "sm", disabled: state.busy === "sign-out", onClick: store.signOut }, "\u9000\u51FA\u767B\u5F55") : (0, import_react12.createElement)(import_dsh_client_ui_primitives2.Button, { variant: "primary", size: "sm", onClick: store.requestSignIn }, "\u767B\u5F55")
   );
 }
 function ensureStyles() {
@@ -6385,14 +6390,14 @@ function apply(ctx) {
       window.removeEventListener("focus", refresh), document.removeEventListener("visibilitychange", refresh);
     };
   }, "dsh-vora: refresh on return"), store.refresh();
-  let GateOverlay = () => (0, import_react10.createElement)(Gate, { store }), settings = createSettingsOpener(), Launcher = (props) => (0, import_react10.createElement)(AccountLauncher, { store, settings, ...props });
-  ctx.slots.inject("shell.overlay", () => ctx.slots.register({ name: "shell.overlay", id: "dsh-vora-gate", order: 1e4, label: "Vora \u767B\u5F55" }, GateOverlay)), ctx.slots.inject("settings.launcher", () => ctx.slots.register({ name: "settings.launcher", priority: LAUNCHER_PRIORITY }, Launcher)), ctx.slots.inject("settings.general.item", () => ctx.slots.register({ name: "settings.general.item", id: "vora-account", order: -30 }, () => (0, import_react10.createElement)(AccountRow, { store }))), ctx.provide("voraAccount", Object.freeze({
+  let GateOverlay = () => (0, import_react12.createElement)(Gate, { store }), settings = createSettingsOpener(), Launcher = (props) => (0, import_react12.createElement)(AccountLauncher, { store, settings, ...props });
+  ctx.slots.inject("shell.overlay", () => ctx.slots.register({ name: "shell.overlay", id: "dsh-vora-gate", order: 1e4, label: "Vora \u767B\u5F55" }, GateOverlay)), ctx.slots.inject("settings.launcher", () => ctx.slots.register({ name: "settings.launcher", priority: LAUNCHER_PRIORITY }, Launcher)), ctx.slots.inject("settings.general.item", () => ctx.slots.register({ name: "settings.general.item", id: "vora-account", order: -30 }, () => (0, import_react12.createElement)(AccountRow, { store }))), ctx.provide("voraAccount", Object.freeze({
     subscribe: store.subscribe,
     getSnapshot: () => store.getSnapshot().session,
     requireSignIn() {
       return signedIn(store.getSnapshot()) ? !0 : (store.requestSignIn(), !1);
     }
-  })), registerModelAccess(ctx, settings);
+  })), registerModelAccess(ctx, settings, store);
 }
 function createSettingsOpener() {
   let open = null;
@@ -6407,7 +6412,7 @@ function createSettingsOpener() {
     }
   };
 }
-function registerModelAccess(ctx, settings) {
+function registerModelAccess(ctx, settings, session) {
   let readiness = createModelReadiness(), account = createDeepSeekAccount();
   registerOnboarding(ctx, readiness), ctx.provide("voraSettings", Object.freeze({ open: settings.open })), ctx.inject(["remote", "remote.account", "accountUi", "locale"], (sub) => {
     sub.effect(() => account.connect({ remote: sub.remote, accountUi: sub.accountUi, locale: () => sub.locale.getSnapshot().active }), "dsh-vora: deepseek account");
@@ -6417,7 +6422,7 @@ function registerModelAccess(ctx, settings) {
       let next = account.getSnapshot().status === "signed-in";
       next !== signedIn2 && (signedIn2 = next, readiness.load());
     });
-  }, "dsh-vora: readiness follows the deepseek account"), registerModelSources(ctx, { account });
+  }, "dsh-vora: readiness follows the deepseek account"), registerModelSources(ctx, { account, session });
   let openModels = () => settings.open("models"), tasks = null;
   ctx.inject(["assistantTasks"], (sub) => {
     sub.effect(() => (tasks = sub.assistantTasks, () => {
@@ -6429,7 +6434,7 @@ function registerModelAccess(ctx, settings) {
     tasks.startNew({ engine: "codex" }).catch(openModels);
   };
   function useWays() {
-    let deepseek = (0, import_react10.useSyncExternalStore)(account.subscribe, account.getSnapshot);
+    let deepseek = (0, import_react12.useSyncExternalStore)(account.subscribe, account.getSnapshot);
     return [
       { id: "api-key", glyph: MODEL_WAY_GLYPHS.apiKey, label: "\u586B\u5199 API Key", run: openModels },
       deepseek.status === "unavailable" ? null : { id: "deepseek", glyph: MODEL_WAY_GLYPHS.deepseek, label: deepseek.attempt ? "\u7B49\u5F85\u6D4F\u89C8\u5668\u6388\u6743\u2026" : "DeepSeek \u8D26\u53F7\u767B\u5F55", busy: deepseek.attempt !== null, run: account.signIn },
