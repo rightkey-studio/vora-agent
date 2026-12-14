@@ -151,20 +151,40 @@ export class PartnerSettings {
     return { route, engine: current.engine, pending: route.engine !== current.engine }
   }
 
+  // What each engine lists now; an engine that fails to list is one failure of its own.
+  async listing(engine) {
+    try { return { engine: engine.id, ...(await engine.catalog()) } } catch (error) {
+      return { engine: engine.id, sources: [], fallback: null, failures: [{ id: engine.id, name: engine.id, code: 'unavailable', message: error?.message ?? String(error) }] }
+    }
+  }
+
   // Each source names its engine. `fallback` is that of `engineId`, the engine
   // of the shown route.
   async catalog(engineId) {
     const absent = this.absentEngines()
-    const listings = await Promise.all([...this.conductor.engines.values()].map(async engine => {
-      try { return { engine: engine.id, ...(await engine.catalog()) } } catch (error) {
-        return { engine: engine.id, sources: [], fallback: null, failures: [{ id: engine.id, name: engine.id, code: 'unavailable', message: error?.message ?? String(error) }] }
-      }
-    }))
+    const listings = await Promise.all([...this.conductor.engines.values()].map(engine => this.listing(engine)))
     return {
       sources: listings.flatMap(listing => listing.sources.map(source => ({ ...source, engine: listing.engine }))),
       fallback: listings.find(listing => listing.engine === engineId)?.fallback ?? null,
       failures: [...listings.flatMap(listing => listing.failures.map(failure => ({ ...failure, engine: listing.engine }))), ...absent],
     }
+  }
+
+  // The engine a conversation that chose no model starts on: `engineId` while
+  // one of its sources lists its default model, else the first engine whose
+  // does; `engineId` when none does. The host names a default model whether
+  // or not anyone signed in to its provider, and a composer that opens on it
+  // refuses the first message. The other engines are asked only when needed.
+  async startEngine(engineId) {
+    const ready = async engine => {
+      const { sources, fallback } = await this.listing(engine)
+      return Boolean(fallback && sources.find(row => row.id === fallback.provider)?.models.some(row => row.id === fallback.model))
+    }
+    const engines = [...this.conductor.engines.values()]
+    const named = engines.find(engine => engine.id === engineId)
+    if (named && await ready(named)) return engineId
+    for (const engine of engines) if (engine !== named && await ready(engine)) return engine.id
+    return engineId
   }
 
   // The engine a model is chosen on: the one named, else that of the route the next input goes to.

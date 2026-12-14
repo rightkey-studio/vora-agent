@@ -157,7 +157,8 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     },
     // The new conversation's draft: a dialogue, or a task in one of the host's registered projects; the one already
     // there, else a new task on the default engine. It is listed once the user writes to it. `engine` moves the draft
-    // to that engine's default model, as choosing one of its models in the picker would.
+    // to that engine's default model, as choosing one of its models in the picker would. A draft nobody chose a model
+    // or an engine for moves off an engine that cannot route its default model, to the first one that can.
     'tasks/draft': async payload => {
       const { workingDir = null, engine } = fields('tasks/draft', payload, [], ['workingDir', 'engine'])
       if (workingDir !== null) {
@@ -167,7 +168,8 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       const kind = workingDir === null ? 'dialogue' : 'project'
       const { engine: defaultEngine, preset } = conductor.defaultRoute
       const draft = registry.taskDraft({ kind, workingDir }) ?? registry.createTask({ kind, workingDir, route: { engine: defaultEngine, ...(preset ? { preset } : {}) } })
-      if (engine !== undefined && engine !== draft.route.engine) await conductor.changeRoute(draft.id, { engine: text(engine, 'engine ') })
+      const target = engine !== undefined ? text(engine, 'engine ') : draft.route.model ? draft.route.engine : await settings.startEngine(draft.route.engine)
+      if (target !== draft.route.engine) await conductor.changeRoute(draft.id, { engine: target })
       return taskSummary(registry.task(draft.id))
     },
     'tasks/rename': payload => {

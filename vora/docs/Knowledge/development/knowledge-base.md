@@ -3035,3 +3035,12 @@
 - 失败方案：照 Cindy 每轮都带 `approvalPolicy` 和 `sandboxPolicy`。Cindy 自己管理可写目录所以没问题；我们的伙伴线程沿用用户的 Codex 配置，这样做会让配置了联网的用户每条联网命令都被询问。
 - 规则：换档只把句柄标成过期，下一轮 `load()` 重新算线程参数，策略和加载时不同就 `thread/unsubscribe` 后冷 `thread/resume`。只有「线程还没跑过一轮、换过档」这一种情况在第一轮的 `turn/start` 里带策略，保证完全访问不会比用户的选择多活一轮；这一轮结束后线程有了 rollout，下一轮照常重新加载。`auto` 只在 `account/read` 返回 `chatgpt` 账号时提供，审查器走的是官方登录的路由。
 - 回归验证：`check-partner-codex-engine.mjs` 直接起一条线程，依次断言：完全访问开线程的策略、首轮前改回 `ask` 时首轮带 `workspaceWrite`、第二轮重新加载且不再带策略、档位不变不重载、`auto` 的审查者、未知档位按 `ask`。`check-partner-engine.mjs` 在真实 DSH 会话上断言换档立即切预设、别处改过预设后下一轮被改回。
+
+## KB-309：宿主的默认型号不代表能用，新对话要按「来源列得出」选引擎
+
+- 适用：`dsh/partner-rpc.js` 的 `tasks/draft`、`core/engine/settings.js` 的 `startEngine`，以及任何拿 `agentDefaultModel.currentSelection()` 当默认值的地方。
+- 契约：宿主的 `llm-deepseek` 带一份内置型号目录，`agentDefaultModel.currentSelection()` 在用户没选过时返回其中的 `deepseek/deepseek-flash`，不看有没有登录或密钥。没登录时 `llm.listProviders()` 里没有这个 provider，所以引擎目录的 `fallback` 指向一个 `sources` 里不存在的型号。
+- 症状：没登录 DeepSeek、只登录了 Codex 的用户，新对话输入框默认显示 `deepseek-flash`（找不到显示名，露出的是 ID），型号选择器里却只有 Codex 一组。
+- 规则：判断一个引擎能不能接新对话，看它的 `fallback` 是否被自己的某个来源列出。草稿没人选过引擎和型号时，默认引擎列不出就改开到第一个列得出的引擎；先只问默认引擎，列不出才问其余引擎，不让每次打开首屏都等所有引擎的目录。
+- 边界：选了型号的对话不动；改型号会写一条提示行，草稿从此算正式任务，不再经过这条规则。伙伴的固定对话不走草稿，仍按伙伴自己的路由。
+- 回归验证：`partner-settings-contracts.mjs` 接入第二个脚本引擎，断言默认引擎列不出时同一份草稿移过去、都列不出留在默认、指定了引擎的照指定、选过型号的不动。
