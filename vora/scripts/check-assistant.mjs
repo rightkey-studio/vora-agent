@@ -1061,6 +1061,10 @@ async function checkClientContract() {
   const ready = heroTask.type(heroTask.props)
   const composer = findClientElement(ready, (element) => element.props.chatId === 'draft-1')
   assert.notEqual(composer, undefined)
+  // The draft's dialogs and menus open over the whole window: the hero hands the composer a portal layer in the
+  // document's body, not the composer strip, which would clip a dialog and leave its scrim a band across the page.
+  const layer = findClientElement(ready, (element) => element.props.className === 'dshp-partner-panel dshp-hero-layer')
+  assert.notEqual(layer, undefined, 'the hero portals its overlays into a window-wide layer')
   const picker = findClientElement(composer.props.head, (element) => element.props.path === '/tmp/hx-project' && Array.isArray(element.props.projects))
   const menu = picker.type(picker.props)
   assert.deepEqual(JSON.parse(JSON.stringify(menu.props.items.map((item) => [item.id, item.label, item.note ?? null]))), [

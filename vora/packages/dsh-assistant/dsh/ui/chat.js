@@ -634,20 +634,19 @@ function useDraft(store, chatId) {
 
 // The new conversation's composer: the composer of a task that nothing has been written to yet (the draft of a
 // dialogue or a project, `tasks/draft`), with no timeline around it. `onSend(sending)` runs as the first message goes, with
-// the promise of its send, so the caller can open the session it now belongs to.
+// the promise of its send, so the caller can open the session it now belongs to. Its dialogs and menus portal into the
+// caller's PortalContainer: the draft sits inline in the host's hero, too small to hold a dialog and its scrim.
 export function DraftComposer({ store, chatId, settings, head, onSend }) {
   const chat = useChat(store, chatId)
   const draft = useDraft(store, chatId)
-  const [container, setContainer] = useState(null)
   useEffect(() => store.watch(chatId), [chatId])
-  return h(PortalContainer.Provider, { value: container },
-    h(TooltipProvider, null,
-      h('div', { ref: node => setContainer(current => current ?? node), className: 'pc-draft' },
-        chat.notice ? h('div', { className: 'pc-error', role: 'alert' }, h(AlertIcon), h('span', null, chat.notice), h(IconButton, { label: '关闭提示', onClick: () => store.dismissNotice(chatId) }, h(CloseIcon))) : null,
-        h(Composer, {
-          chat, store, call: settings.call, chatId, draft, name: TASK_SPEAKER, head, voiceCall: false, paused: false, engineOff: false,
-          onNotice: text => store.notify(chatId, text), onSend, onResume: () => {}, onOpenEngines: settings.openModels,
-        }))))
+  return h(TooltipProvider, null,
+    h('div', { className: 'pc-draft' },
+      chat.notice ? h('div', { className: 'pc-error', role: 'alert' }, h(AlertIcon), h('span', null, chat.notice), h(IconButton, { label: '关闭提示', onClick: () => store.dismissNotice(chatId) }, h(CloseIcon))) : null,
+      h(Composer, {
+        chat, store, call: settings.call, chatId, draft, name: TASK_SPEAKER, head, voiceCall: false, paused: false, engineOff: false,
+        onNotice: text => store.notify(chatId, text), onSend, onResume: () => {}, onOpenEngines: settings.openModels,
+      })))
 }
 
 // One chat: the stored timeline with what is streaming now, the decisions

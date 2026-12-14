@@ -22675,35 +22675,31 @@ function useDraft(store, chatId) {
   return useSyncExternalStore2(store.subscribe, () => store.draft(chatId), () => store.draft(chatId));
 }
 function DraftComposer({ store, chatId, settings, head, onSend }) {
-  let chat = useChat(store, chatId), draft = useDraft(store, chatId), [container, setContainer] = useState44(null);
+  let chat = useChat(store, chatId), draft = useDraft(store, chatId);
   return useEffect44(() => store.watch(chatId), [chatId]), h7(
-    PortalContainer.Provider,
-    { value: container },
+    TooltipProvider2,
+    null,
     h7(
-      TooltipProvider2,
-      null,
-      h7(
-        "div",
-        { ref: (node) => setContainer((current) => current ?? node), className: "pc-draft" },
-        chat.notice ? h7("div", { className: "pc-error", role: "alert" }, h7(AlertIcon), h7("span", null, chat.notice), h7(IconButton, { label: "\u5173\u95ED\u63D0\u793A", onClick: () => store.dismissNotice(chatId) }, h7(CloseIcon))) : null,
-        h7(Composer, {
-          chat,
-          store,
-          call: settings.call,
-          chatId,
-          draft,
-          name: TASK_SPEAKER,
-          head,
-          voiceCall: !1,
-          paused: !1,
-          engineOff: !1,
-          onNotice: (text) => store.notify(chatId, text),
-          onSend,
-          onResume: () => {
-          },
-          onOpenEngines: settings.openModels
-        })
-      )
+      "div",
+      { className: "pc-draft" },
+      chat.notice ? h7("div", { className: "pc-error", role: "alert" }, h7(AlertIcon), h7("span", null, chat.notice), h7(IconButton, { label: "\u5173\u95ED\u63D0\u793A", onClick: () => store.dismissNotice(chatId) }, h7(CloseIcon))) : null,
+      h7(Composer, {
+        chat,
+        store,
+        call: settings.call,
+        chatId,
+        draft,
+        name: TASK_SPEAKER,
+        head,
+        voiceCall: !1,
+        paused: !1,
+        engineOff: !1,
+        onNotice: (text) => store.notify(chatId, text),
+        onSend,
+        onResume: () => {
+        },
+        onOpenEngines: settings.openModels
+      })
     )
   );
 }
@@ -23214,6 +23210,10 @@ function ensureCss() {
       '[data-dshp-home="task"]>:is([data-slot="conversation.composer.bar"],[data-slot="conversation.input.dock"],:has(> [data-slot="conversation.hero.workspace"])){display:none!important}',
       ".dshp-hero-task{box-sizing:border-box;width:100%;padding:0 16px}",
       ".dshp-hero-task>.pc-draft{display:flex;flex-direction:column;gap:8px;width:100%}",
+      // The draft's dialogs and menus open over the whole window, not inside the hero's composer strip, which would clip
+      // the dialog and leave its scrim a band across the page. The layer carries the panel's tokens and lets clicks through.
+      ".dshp-partner-panel.dshp-hero-layer{position:fixed;inset:0;z-index:40;display:block;width:auto;height:auto;pointer-events:none}",
+      ".dshp-hero-layer>*{pointer-events:auto}",
       // The head's 28px chips share a midline with the composer's size toggle in the top-right corner (12px in).
       ".dshp-hero-task .pc-composer-head{display:flex;align-items:center;gap:4px;min-width:0;padding:12px 8px 0}",
       ".dshp-hero-task .dshp-hero-chip svg{flex:none}",
@@ -24404,7 +24404,7 @@ function apply(ctx) {
         return project.path === chosen[0];
       }) ? null : chosen[0], engine = props.target.engine, draft = useState47(function() {
         return heroDrafts.get(heroDraftKey(path, engine)) ?? null;
-      }), failure = useState47("");
+      }), failure = useState47(""), layer = useState47(null);
       useEffect47(function() {
         var live = !0, key = heroDraftKey(path, engine), cached = heroDrafts.get(key);
         cached && draft[1](cached);
@@ -24466,10 +24466,15 @@ function apply(ctx) {
         onSend: sent,
         head
       })), h9(
-        "div",
-        { className: "dshp-partner-panel dshp-hero-task" },
-        failure[0] ? h9("div", { className: "pc-error", role: "alert" }, h9("span", null, failure[0])) : null,
-        body
+        PortalContainer.Provider,
+        { value: layer[0] },
+        h9(
+          "div",
+          { className: "dshp-partner-panel dshp-hero-task" },
+          failure[0] ? h9("div", { className: "pc-error", role: "alert" }, h9("span", null, failure[0])) : null,
+          body
+        ),
+        (0, import_react_dom4.createPortal)(h9("div", { ref: layer[1], className: "dshp-partner-panel dshp-hero-layer" }), document.body)
       );
     }
     function HeroHome() {
