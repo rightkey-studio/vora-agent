@@ -176,5 +176,6 @@ await import('./check-content-browser.mjs')
 await import('./check-content-state.mjs')
 await import('./check-content-refresh.mjs')
 await import('./check-content-client.mjs')
+await import('./check-content-parse-downloads.mjs')
 
 await import('./check-content-media.mjs')

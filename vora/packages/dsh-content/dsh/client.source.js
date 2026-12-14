@@ -3,6 +3,8 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import { Bookmark02Icon } from '@hugeicons/core-free-icons'
 import { SocialLibraryView, SOCIAL_CSS } from './social-client.js'
 import { CSS } from './styles.js'
+import { PARSE_CSS } from './parse-styles.js'
+import { VIDEO_CSS } from './video-stage.js'
 
 const h = React.createElement
 const CSS_ID = '@dsh-plugins/dsh-content/client.css'
@@ -30,7 +32,7 @@ export function apply(ctx) {
     scope.effect(() => {
       const style = document.createElement('style')
       style.dataset.pluginCss = CSS_ID
-      style.textContent = CSS + SOCIAL_CSS
+      style.textContent = CSS + SOCIAL_CSS + VIDEO_CSS + PARSE_CSS
       document.head.appendChild(style)
       return () => style.remove()
     })

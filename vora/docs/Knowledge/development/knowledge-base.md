@@ -2961,3 +2961,45 @@
 - 坑：官方的超椭圆（`corner-shape: superellipse(1.5)`）会把按半高写的胶囊（28px 高写 14px）画成圆角方块；胶囊要写 999px 并配 `corner-shape: round`，圆钮写 50%。
 - 回归验证：上游 `ui-theme/tests/radius-styles.client.spec.ts`、`corner-shape-styles.client.spec.ts`（50% 与 999px 必须配 `corner-shape: round`）；`check-style-contract.mjs` 扫插件与 `packages/client`、`apps/desktop/renderer` 的样式表，拒绝刻度外的半径（4px 以下的细线与标记、≥ 99px 的全圆除外）；`check-theme.mjs` 断言四个映射和 well 令牌已退役。实验包（`packages/experimental`）与扩展不在产品里，不检查。
 
+## KB-300：插件自带的可执行文件：安装包里要从 `app.asar` 解包，二进制构建时编译、不入库
+
+- 适用：dsh-content 的内容解析器 `native/content-parse/` 与连接窗口程序 `native/`，以及以后任何插件自带的本机程序；electron-builder 打包的 Vora Agent。设计见[内容运营 · 内容解析](../../dsh-plugin/content.md#实现)。
+- 坑：安装包里预装插件在 `app.asar` 里，`child_process.spawn` 不能启动 asar 内的文件。做法：`apps/desktop/scripts/electron-builder-config.mjs` 的解包列表加 `**/node_modules/@dsh-plugins/*/native/**/*`（`VORA-PATCH(plugin-native)`），Host 解析程序路径时把 `app.asar` 换成 `app.asar.unpacked`；连接窗口程序原来也有同样的问题，一并改了。
+- 规则：Go 二进制是构建产物，不入库。`build:clients` 只编译本机平台供开发；`pack-plugins` 在暂存目录里为 darwin-arm64、darwin-x64、win32-x64 交叉编译（`CGO_ENABLED=0 -trimpath -buildvcs=false`）。每个平台目录写 `manifest.json`（目标、源码哈希、二进制 SHA-256），源码哈希没变且二进制校验通过就跳过编译；Host 启动前按清单校验，对不上就不启动。
+- 坑：第三方声明要按目标系统分别收集：`go list -deps` 的结果随 `GOOS`/`GOARCH` 变化，`golang.org/x/sys` 只在 Windows 构建里出现，在 macOS 上跑一次会漏掉它。找不到许可证文件的模块直接让构建失败，不生成不完整的声明。
+- 回归验证：`node native/build-parse.js` 与 `pack-plugins` 生成三个平台目录和 `THIRD_PARTY_NOTICES.txt`；CI 的检查、打包和插件任务都装 Go，检查任务跑 `go vet ./...` 与 `go test ./...`。2026-12-12 开发版 Desktop 实测解析哔哩哔哩链接与素材卡片上的抖音作品；安装包里的解包路径还没在签名安装包上实机验证。
+
+## KB-301：页面级模式的 Esc 要在捕获阶段处理，否则宿主先把整个产品页关掉
+
+- 适用：dsh-assistant 承载的产品页（内容运营等），DSH Desktop 0.2.2-rc.5。
+- 症状：内容解析的下载选择模式里按 Esc，模式退了，整个内容运营页面也关了。
+- 根因：宿主关闭产品页的 Esc 监听也挂在 `window` 的冒泡阶段，且先注册，先于插件执行；插件在自己的监听里 `preventDefault` 已经晚了。
+- 规则：产品页里「先退出页内模式」的 Esc 处理挂在 `window` 的捕获阶段（`addEventListener('keydown', fn, true)`），消费后 `preventDefault`，宿主的处理会跳过 `defaultPrevented`。弹窗、菜单里的 Esc 交给 Radix，模式处理在事件目标位于 `[role="dialog"]`、`[role="menu"]` 内时不动。
+- 回归验证：2026-12-12 开发版 Desktop 实测：下载选择模式与记录多选模式按 Esc 只退出模式，产品页留在原处；没有模式时 Esc 照常关闭产品页。
+
+## KB-302：迁入 Vora Pick 解析器的几处行为差异
+
+- 适用：dsh-content 的 `resolver/`（Go）与解析视图。
+- 坑：各平台的链接是分开几轮提取的（抖音、TikTok、其余平台各一轮），拼起来的顺序与粘贴顺序无关，多条链接的记录顺序会颠倒。提取结束后按每条链接在原文里的位置排序；通用提取返回的 `RawInput` 是整段粘贴文本，所以位置按 `RawInput`、`URL` 及去掉协议的 `URL` 依次查找，整段原文本身不算。
+- 坑：适配器的 `FusedText` 是「标题 + 换行 + 描述」，当正文展示会把标题重复一遍；哔哩哔哩空简介返回「-」。记录的正文只取 `Body`，不含字母或数字的描述视为没有正文。
+- 坑：插件检查脚本的 RPC 桩对没登记的端点返回状态数组，记录列表读到的是 `undefined`。客户端读 `parse/records` 时先校验 `records` 是数组，不是就当作读取失败给出重试，不让一个形状不对的响应把页面弄崩。
+- 坑：内容变长、出现滚动条时整列向左跳几像素。素材与解析共用的滚动区 `.org-social-main` 写 `scrollbar-gutter: stable`。
+- 回归验证：`go test ./cmd/...` 的 `TestExtractKeepsPasteOrder`；`check-content-client.mjs` 提供 `parse/records` 桩；2026-12-12 实测两条链接按粘贴顺序出现、哔哩哔哩记录不再显示重复标题和「-」。
+
+## KB-303：SVG 虚线跑马灯：偏移要带长度单位，一段虚线加间隔正好一圈，各层带自己的偏移
+
+- 适用：dsh-content 解析记录行的绕边光（`parse-client.js` 的 `Orbit`），以及以后任何用 `stroke-dasharray` + `stroke-dashoffset` 绕闭合路径跑的光带。
+- 症状：光停在左上角一小段不动；修好动起来之前，还会在路径起点附近缩没再整段冒出，三层羽化光带一圈比一圈错开。
+- 根因一（不动）：关键帧写 `stroke-dashoffset: calc(var(--lead) - var(--perimeter))`，自定义属性是无单位数字，Chromium（DSH Desktop）不在两端之间插值，动画按离散值处理，光停在一个位置。偏移写成长度 `calc((var(--lead) - var(--perimeter)) * 1px)` 才连续变化。
+- 根因二（断圈）：`stroke-dasharray: dash perimeter` 的图案周期是 `perimeter + dash`，动画只走 `perimeter`，到圈尾虚线滑出终点而起点没有接上。间隔写 `perimeter - dash`。
+- 根因三（错层）：关键帧只写 `to`，各层从不同的内联偏移走向同一终点，速度不同。各层偏移放进 `--lead`，`from` 和 `to` 都以它为基准。周长按实际 `rect` 的宽高（扣掉描边内缩）算，与 `pathLength` 一致。
+- 回归验证：2026-12-13 在开发版页面里用同一组 SVG 对照：无单位写法 0.7 秒后计算值已是终点 `calc(-518px)`（离散），`* 1px` 写法为中间值 `-207px`；`npm run check` 通过。实际解析一条链接时的观感由用户在 Desktop 里确认。
+
+## KB-304：列表里每项都带 `backdrop-filter`，整个窗口会按块丢画面、频闪
+
+- 适用：DSH Desktop（Electron，macOS）上铺着壁纸的产品页；dsh-content 的素材卡片悬停按钮、解析记录行的类型角标、详情里的媒体角标。
+- 症状：素材页切换网格/瀑布流后，卡片、筛选条、页头和主导航大片消失又出现，有时整屏变黑，持续闪烁。
+- 根因：每张卡片的「解析」悬停按钮都带 `backdrop-filter: blur(10px)`，平时 `opacity: 0` 仍是独立合成层，要读回下面的壁纸。几十个这样的层叠在整窗壁纸上，GPU 合成撑不住，整个窗口按块丢画面；切换布局时 FLIP 动画让所有卡片同时变换，问题更容易触发。
+- 规则：毛玻璃只用于同时只出现一两个的浮层（菜单、Toast、预览里的箭头和控制条）。每张卡片、每行记录都重复出现的媒体角标和按钮，用 `--org-media-overlay` 半透明底，不加 `backdrop-filter`，与素材卡的类型角标一致。
+- 排查方法：经 CDP 统计计算样式 `backdropFilter !== 'none'` 的元素数量，注入一条样式关掉可疑规则后连续截图对照；关掉稳定、恢复即复现，才算定位到根因。
+- 回归验证：2026-12-13 开发版 Desktop 经 CDP 对照：39 张卡片带毛玻璃时连续截图出现整块空白和整屏黑帧，覆盖为 `none` 后 8 帧全部稳定；`npm run check` 通过。重启后的新实例只有 20 张卡片时，旧规则也不触发，切换布局 56 帧均正常，所以复现要在卡片多、运行较久的窗口里做。

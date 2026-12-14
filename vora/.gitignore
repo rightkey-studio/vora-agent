@@ -60,5 +60,8 @@ Thumbs.db
 *.temp
 *~
 
+# 内容解析's service binaries, built from packages/dsh-content/resolver (native/build-parse.js)
+/packages/dsh-content/native/content-parse/
+
 # Prepared local speech resources (installed per machine)
 /packages/dsh-call/local-voice/runtime/

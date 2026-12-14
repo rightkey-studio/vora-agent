@@ -62,7 +62,7 @@ Vora Agent 以 Vora 账号为主，也可以暂不登录（[系统架构 §2.1](
 - 首屏卡片的「Vora 积分」一行要等积分算力接上再加。
 - Desktop 上没有实测：Desktop 的首帧先是官方 Loading 页，注入的舞台大约晚到 1 秒（KB-144）。
 - Cindy 底部的「日志与反馈」入口：我们还没有日志与反馈功能，不放一个点不通的链接。
-- 还没有插件调用 `voraAccount.requireSignIn()`：内容解析、AIGC 创作这类需要账号的 Vora 插件建包时接上。
+- 还没有插件调用 `voraAccount.requireSignIn()`：AIGC 创作这类需要账号的 Vora 插件建包时接上（内容解析在本地完成，不需要账号）。
 - 换掉 DeepSeek 账户菜单的代价：它顺带显示的「DeepSeek 登录已过期」「模型需要登录」两个提示，以及选了 DeepSeek 官方模型却没登录时弹出的登录框，都随菜单一起不再出现；DeepSeek 账号只能在「设置 → 模型」里登录。设置页整体改成以 Vora 账号为主，单独讨论。
 - 浏览器标签页标题仍是构建时写入的「DeepSeek Harness」。
 

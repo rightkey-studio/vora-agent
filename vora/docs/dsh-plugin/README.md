@@ -8,7 +8,7 @@
 | dsh-workbench | [工作台：空间、项目、工作项与周期](workbench.md) |
 | dsh-health | [首版使用与能力边界](../../packages/dsh-health/README.md)、[完整研发方案](health-plan.md) |
 | dsh-news | [资讯热点：采集、精选、事件与报告](news.md) |
-| dsh-content | [内容运营：收藏与媒体预览](content.md) |
+| dsh-content | [内容运营：收藏浏览与内容解析](content.md) |
 | DSH Call | [语音架构与配置](dsh-call.md)、[能力边界](dsh-call-capabilities.md)、[交互预览](voice-ui-demo.md)、[云端线路改用 MOSS-Live 的重构方案](dsh-call-moss-plan.md) |
 | dsh-call 角色与窗口 | [沉浸视觉、像素精灵 与系统悬浮](dsh-call-visual.md) |
 | Home | [家庭控制](../../packages/dsh-home/README.md)、[安装与恢复](../../packages/dsh-home/SETUP.md) |
