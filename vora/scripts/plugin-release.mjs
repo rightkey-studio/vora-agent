@@ -42,8 +42,9 @@ export function checkPluginsOnly({ shell }) {
   const tag = `v${shell}`
   try { git('rev-parse', '--verify', '--quiet', `refs/tags/${tag}^{commit}`) }
   catch { throw Error(`plugin release: the installer tag ${tag} does not exist`) }
-  const outside = git('diff', '--name-only', tag, 'HEAD', '--', '.', ':(exclude)vora').trim()
-  if (outside !== '') throw Error(`plugin release: files outside vora/ changed since ${tag}, so this needs an installer:\n${outside}`)
+  // .github only drives CI; nothing under it ships in the installer.
+  const outside = git('diff', '--name-only', tag, 'HEAD', '--', '.', ':(exclude)vora', ':(exclude).github').trim()
+  if (outside !== '') throw Error(`plugin release: files outside vora/ and .github/ changed since ${tag}, so this needs an installer:\n${outside}`)
   for (const name of PRODUCT_PREINSTALLED_BUNDLES) {
     const path = `${pluginDirectory(name)}/package.json`
     const before = JSON.parse(git('show', `${tag}:${path}`))

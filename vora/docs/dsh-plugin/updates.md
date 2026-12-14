@@ -39,7 +39,7 @@ Vora Agent 的版本分两层：插件随时热更新，外壳和 DSH 运行时�
 
 - `plugins` 列出全部预装插件，整体替换，不做单包增量：插件之间的契约按同一提交验证过，混装没有验证过。全套约 60 MB，其中 `dsh-call` 的语音素材占 55 MB。
 - `required` 来自 `release.json`，只在旧版本无法继续使用（例如后端接口不再兼容）时手动标记。
-- 插件发布不改的东西由 `plugin-release.mjs` 的 `checkPluginsOnly` 在打包前拦下：自 `v<shell>` 起 `vora/` 之外有改动（外壳、dsh 运行时、预装名单），或任何预装插件的 `dependencies`、`optionalDependencies`、`peerDependencies` 变了，都必须发安装包。热更新只换插件自己的文件，依赖仍从安装包解析。
+- 插件发布不改的东西由 `plugin-release.mjs` 的 `checkPluginsOnly` 在打包前拦下：自 `v<shell>` 起 `vora/` 与 `.github/` 之外有改动（外壳、dsh 运行时、预装名单；`.github/` 只驱动 CI，不进安装包），或任何预装插件的 `dependencies`、`optionalDependencies`、`peerDependencies` 变了，都必须发安装包。热更新只换插件自己的文件，依赖仍从安装包解析。
 - 插件的 `cordis.patch.yml` 和 `package.json` 里的 `dsh.bundle` 仍从安装包那份读（见第 4 节），插件发布不能改它们；目前这条没有脚本检查，改了也不会生效。
 - `VORA_AGENT_UPDATE_FEED_URL` 同时改写安装包与插件的更新源，用于本地镜像验证。
 
