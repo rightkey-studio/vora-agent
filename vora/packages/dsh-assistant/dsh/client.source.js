@@ -328,6 +328,10 @@ function ensureCss() {
     '[data-dshp-home="task"]>:is([data-slot="conversation.composer.bar"],[data-slot="conversation.input.dock"],:has(> [data-slot="conversation.hero.workspace"])){display:none!important}',
     '.dshp-hero-task{box-sizing:border-box;width:100%;padding:0 16px}',
     '.dshp-hero-task>.pc-draft{display:flex;flex-direction:column;gap:8px;width:100%}',
+    // The draft's dialogs and menus open over the whole window, not inside the hero's composer strip, which would clip
+    // the dialog and leave its scrim a band across the page. The layer carries the panel's tokens and lets clicks through.
+    '.dshp-partner-panel.dshp-hero-layer{position:fixed;inset:0;z-index:40;display:block;width:auto;height:auto;pointer-events:none}',
+    '.dshp-hero-layer>*{pointer-events:auto}',
     // The head's 28px chips share a midline with the composer's size toggle in the top-right corner (12px in).
     '.dshp-hero-task .pc-composer-head{display:flex;align-items:center;gap:4px;min-width:0;padding:12px 8px 0}',
     '.dshp-hero-task .dshp-hero-chip svg{flex:none}',
@@ -1748,6 +1752,7 @@ function apply(ctx) {
       var engine = props.target.engine
       var draft = useState(function () { return heroDrafts.get(heroDraftKey(path, engine)) ?? null })
       var failure = useState('')
+      var layer = useState(null)
       useEffect(function () {
         var live = true
         var key = heroDraftKey(path, engine)
@@ -1802,9 +1807,11 @@ function apply(ctx) {
           key: current.task.id, store: chatStore, chatId: current.task.id, settings: { call: call, openModels: openModels }, onSend: sent, head: head,
         })
       }
-      return h('div', { className: 'dshp-partner-panel dshp-hero-task' },
-        failure[0] ? h('div', { className: 'pc-error', role: 'alert' }, h('span', null, failure[0])) : null,
-        body)
+      return h(PortalContainer.Provider, { value: layer[0] },
+        h('div', { className: 'dshp-partner-panel dshp-hero-task' },
+          failure[0] ? h('div', { className: 'pc-error', role: 'alert' }, h('span', null, failure[0])) : null,
+          body),
+        createPortal(h('div', { ref: layer[1], className: 'dshp-partner-panel dshp-hero-layer' }), document.body))
     }
 
     // Mounted with the hero (conversation.hero.options lives exactly as long as it): the task's composer takes the host

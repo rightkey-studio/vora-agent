@@ -3011,3 +3011,11 @@
 - 根因：`assert.equal(document.querySelector(...), null)` 失败时，`assert` 要把实际值（一个 jsdom 节点）格式化进报错。React 挂载的节点带着 fiber 和整棵 DOM 的引用，`util.inspect` 会把整个对象图展开。2026-12-14 的这次，起因是新的「解析记录」小窗标了 `role="dialog"`，又常驻在 DOM 里，「扫码弹窗已关闭」那条断言就失败了。
 - 规则：悬停展开、没有焦点管理的常驻面板不标 `role="dialog"`，用带 `aria-label` 的 `section`；页面的按键处理和检查都把 `[role="dialog"]` 当作「有弹窗开着」。检查卡死并且内存猛涨时，先怀疑某条节点断言失败了：在可疑断言前打印节点的 `className`，然后 `process.exit`，不要先去找死循环。
 - 回归验证：把小窗临时改回 `role="dialog"`，用探针打印断言前剩下的对话框，结果是 `org-dock-window`，进程正常退出；改为 `section` 后 `npm run check` 通过。
+
+## KB-306：嵌在宿主页面里的输入框，弹窗要挂到整窗的图层上
+
+- 适用：dsh-assistant 里不占满面板、而是嵌进宿主布局的组件，例如新对话首屏的任务输入框（`HeroTask` → `DraftComposer`）。
+- 症状：首屏切到 Codex 模型时，「换到 Codex？」确认框只露出标题，说明和按钮被裁掉，遮罩只是横过页面的一条。
+- 根因：弹窗经 `PortalContainer` 挂进最近的 `.dshp-partner-panel`，`.pc-scrim` 和 `.pc-dialog` 都按它绝对定位、居中。整页面板里这个元素就是整个窗口；首屏里它却是只有输入框那么高的一条。
+- 规则：嵌在宿主里的组件由调用方提供一层 `position:fixed; inset:0` 的 `.dshp-partner-panel` 图层（Portal 进 `body`，带面板令牌，`pointer-events:none`，子元素恢复），作为 `PortalContainer`；组件自己不再拿身边的小元素当容器。
+- 回归验证：`check-assistant` 断言首屏渲染了 `dshp-hero-layer`；在 Chromium 里把面板压成 190px 高，遮罩仍是整窗 1200×760，弹窗完整居中。
