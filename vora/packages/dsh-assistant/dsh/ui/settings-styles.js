@@ -95,6 +95,10 @@ export const SETTINGS_CSS = `
 .pc-menu-item[data-kind="hint"] .pc-menu-text{flex-direction:column;align-items:flex-start;gap:2px;white-space:normal}
 .pc-menu-item[data-kind="hint"] .pc-menu-text>span:first-child{color:var(--pc-t2)}
 .pc-menu-item[data-kind="hint"] .pc-menu-note{margin-left:0;overflow-wrap:anywhere}
+/* An option that says what it does: its name, and one line under it. */
+.pc-menu-item[data-kind="described"]{padding-block:7px}
+.pc-menu-item[data-kind="described"] .pc-menu-text{flex-direction:column;align-items:flex-start;gap:2px;white-space:normal}
+.pc-menu-item[data-kind="described"] .pc-menu-note{margin-left:0;color:var(--pc-t2)}
 .pc-menu-text{display:flex;flex:1;align-items:baseline;gap:8px;min-width:0;overflow:hidden;white-space:nowrap}
 .pc-menu-text>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .pc-menu-note{flex:none;margin-left:auto;color:var(--pc-t3);font-size:12px}

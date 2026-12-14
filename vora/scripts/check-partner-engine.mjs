@@ -454,6 +454,24 @@ async function runPhase(phase, root) {
       assert.equal((await turn(a.id, 'hx-压缩后的一轮')).outcome, 'completed')
       assert.deepEqual([canonical(a.id).id, canonical(a.id).engineSessionId], [canonicalA, nativeA])
 
+      // Permission modes on a real DSH session: the route's mode is the session's DSH permission preset, taken at
+      // once by the live session and set again before every turn, whatever was chosen on the session elsewhere.
+      const presets = ctx.get('permissionPresets')
+      assert.deepEqual(await conductor.engine('dsh').permissionModes(), ['ask', 'full'], 'this DSH has no Auto review to offer')
+      const routeA = conductor.routeFor(canonical(a.id))
+      const permissionNotes = () => timeline(a.id).filter(row => row.content.kind === 'permission-change').map(row => row.content.permission)
+      await conductor.changeRoute(a.id, { ...routeA, permission: 'full' })
+      assert.equal(presets.current(agentA.session), 'danger-full-access', 'the live session takes full access at once')
+      assert.equal((await turn(a.id, 'hx-完全访问的一轮')).outcome, 'completed')
+      await conductor.changeRoute(a.id, { ...routeA, permission: 'auto' })
+      assert.equal(presets.current(agentA.session), 'workspace-write', 'a mode this DSH does not offer asks')
+      await conductor.changeRoute(a.id, routeA)
+      assert.deepEqual(permissionNotes(), ['full', 'auto', 'ask'], 'the timeline notes each change')
+      presets.set(agentA.session, 'danger-full-access')
+      assert.equal((await turn(a.id, 'hx-别处改过权限后的一轮')).outcome, 'completed')
+      assert.equal(presets.current(agentA.session), 'workspace-write', 'the route decides before every turn')
+      assert.deepEqual([canonical(a.id).id, canonical(a.id).engineSessionId], [canonicalA, nativeA], 'a permission mode keeps the native session')
+
       // AC12 history search: a sentence outside the handoff is found and read back; another partner finds nothing.
       const d = createPartner('hx-test-丁', 'hx-soul-D')
       const old = Date.now() - 86_400_000 * 30

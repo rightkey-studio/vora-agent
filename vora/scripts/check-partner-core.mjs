@@ -214,7 +214,7 @@ process.stdin.once('data', () => {
   assert.equal(reopened.sessions(c.id).filter(row => row.role === 'canonical').length, 1)
   reopened.close()
 
-  const engineMethods = { start() {}, resume() {}, catalog() {}, describeModel() {}, workModes() {}, sharedSkills() {}, completeText() {} }
+  const engineMethods = { start() {}, resume() {}, catalog() {}, describeModel() {}, workModes() {}, permissionModes() {}, sharedSkills() {}, completeText() {} }
   assert.throws(() => assertEngine({ id: 'x', ...engineMethods, capabilities: { steer: true } }), /capability imageInput/)
   assert.throws(() => assertEngine({ id: 'x', start() {}, resume() {}, capabilities: { steer: true, imageInput: true, nativeCompaction: true, nativeSubagents: true, mcp: true } }), /lacks catalog\(\)/)
 
@@ -241,6 +241,7 @@ process.stdin.once('data', () => {
     catalog: async () => ({ sources: [], fallback: null, failures: [] }),
     describeModel: async () => ({ efforts: [] }),
     workModes: async () => [],
+    permissionModes: async () => ['ask'],
     sharedSkills: async () => [],
     completeText: async () => '',
     auxiliaryDefault: null,

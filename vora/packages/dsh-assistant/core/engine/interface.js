@@ -27,6 +27,7 @@
  * @property {string} [provider]
  * @property {string} [model]
  * @property {string} [reasoningEffort]
+ * @property {string} [permission] - how far the session acts without asking (permissions.js); unset is `ask`.
  */
 
 /**
@@ -178,7 +179,7 @@
  * @property {(interactionId: string, answer: InteractionAnswer) => void} respond
  * @property {() => Promise<void>} whenIdle
  * @property {() => void} refresh - the session's skills or tools changed; the next model request reads them again.
- * @property {() => void} [routeChanged] - the partner chose another model or effort; an engine that does not read `currentRoute` per request takes it now, so the next request uses it.
+ * @property {() => void} [routeChanged] - the partner chose another model, effort or permission mode; an engine that does not read `currentRoute` per request takes it now, so the next request uses it.
  * @property {() => Promise<{ name: string, description: string }[]>} nativeTools - the tools the engine itself gives
  *   the session, beside the partner's and the products' (`spec.tools`), as far as the engine can tell.
  * @property {() => Promise<void>} close - ends pending interactions as `cancelled`, then stops the session; every step runs even when one fails, and the native record stays.
@@ -221,13 +222,14 @@
  * @property {() => Promise<EngineCatalog>} catalog
  * @property {(route: EngineRoute) => Promise<EngineModelDetails>} describeModel
  * @property {() => Promise<EngineWorkMode[]>} workModes
+ * @property {() => Promise<string[]>} permissionModes - the permission modes (permissions.js) the engine can run a session with now; always with `ask`.
  * @property {(options: { workingDir: string, route: EngineRoute }) => Promise<{ name: string, description: string, userInvocable: boolean }[]>} sharedSkills - skills a session on `route` sees unless the partner switches them off; `userInvocable` says whether a `/name` in the user's input loads it.
  * @property {{ provider: string, model: string } | null} auxiliaryDefault - the model of short host-generated text for a partner that chose none.
  * @property {(request: { route: EngineRoute, system: string, prompt: string, maxTokens: number, signal: AbortSignal }) => Promise<string>} completeText - one reply to `prompt` on `route`'s model, with reasoning off where the model allows it, no tools and no session; throws `EngineError('empty-response')` when the model says nothing.
  */
 
 export const CAPABILITY_KEYS = Object.freeze(['steer', 'imageInput', 'nativeCompaction', 'nativeSubagents', 'mcp'])
-const ENGINE_METHODS = Object.freeze(['start', 'resume', 'catalog', 'describeModel', 'workModes', 'sharedSkills', 'completeText'])
+const ENGINE_METHODS = Object.freeze(['start', 'resume', 'catalog', 'describeModel', 'workModes', 'permissionModes', 'sharedSkills', 'completeText'])
 
 export class EngineError extends Error {
   constructor(code, message, options) {

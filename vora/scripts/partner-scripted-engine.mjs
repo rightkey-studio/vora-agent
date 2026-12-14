@@ -53,6 +53,7 @@ export function scriptedEngine({ steer = false } = {}) {
     }),
     describeModel: async route => (route.model === 'hx-model-b' ? { efforts: [{ id: 'low', name: '低' }, { id: 'high', name: '高' }], defaultEffort: 'low' } : { efforts: [] }),
     workModes: async () => [{ id: 'standard', name: '标准' }, { id: 'hx-mode', name: '桩方式', description: '测试用的工作方式' }],
+    permissionModes: async () => ['ask', 'full'],
     sharedSkills: async () => [{ name: 'hx-shared-skill', description: '共享的测试技能', userInvocable: true }],
     auxiliaryDefault: { provider: 'hx-source', model: 'hx-model-a' },
     // One-shot replies: every request is kept, and `reply` (replaceable) answers it.

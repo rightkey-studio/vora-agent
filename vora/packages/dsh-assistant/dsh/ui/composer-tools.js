@@ -11,6 +11,8 @@ const { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } 
 const DEFAULT_EFFORT = 'default'
 // Cindy's agent switch confirmation, which the user can choose to skip from then on.
 const ENGINE_SWITCH_CONFIRM = 'engine-switch'
+// The permission mode that asks nothing (core/engine/permissions.js).
+const FULL_ACCESS = 'full'
 const routeKey = (engine, provider, model) => JSON.stringify([engine, provider, model])
 const failureText = error => error?.message || String(error)
 const ENGINE_NAMES = Object.freeze({ dsh: 'DSH', codex: 'Codex' })
@@ -163,8 +165,9 @@ function ModelPicker({ name, current, catalog, picks, pending, sessionEngine, bu
 // just registered for the next message (`{ engine, model }` by name), so the
 // composer can say so for a moment; while it waits, the model name stays accented.
 export function ModelControls({ call, chatId, onNotice, engineSwitch, modelChange, conversed, onSwitchRegistered, onOpenEngines }) {
-  const [state, setState] = useState({ phase: 'loading', chatId, view: null, catalog: null, picks: null })
+  const [state, setState] = useState({ phase: 'loading', chatId, view: null, catalog: null, picks: null, permissions: null })
   const [detail, setDetail] = useState(null)
+  const [confirmingFull, setConfirmingFull] = useState(false)
   const [busy, setBusy] = useState('')
   const [asking, setAsking] = useState(null)
   // The dialog keeps its words while it closes.
@@ -176,13 +179,13 @@ export function ModelControls({ call, chatId, onNotice, engineSwitch, modelChang
   const read = useCallback(() => {
     let live = true
     call('partners/model', { chatId }).then(
-      ({ catalog, picks, workModes: _modes, ...view }) => { if (live) setState({ phase: 'ready', chatId, view, catalog, picks }) },
-      error => { if (live) { setState(current => (current.phase === 'ready' && current.chatId === chatId ? current : { phase: 'error', chatId, view: null, catalog: null, picks: null })); onNotice(`读取模型失败：${failureText(error)}`) } },
+      ({ catalog, picks, workModes: _modes, permissionModes: permissions, ...view }) => { if (live) setState({ phase: 'ready', chatId, view, catalog, picks, permissions }) },
+      error => { if (live) { setState(current => (current.phase === 'ready' && current.chatId === chatId ? current : { phase: 'error', chatId, view: null, catalog: null, picks: null, permissions: null })); onNotice(`读取模型失败：${failureText(error)}`) } },
     )
     return () => { live = false }
   }, [chatId])
   useEffect(() => {
-    setState(current => (current.chatId === chatId ? current : { phase: 'loading', chatId, view: null, catalog: null, picks: null }))
+    setState(current => (current.chatId === chatId ? current : { phase: 'loading', chatId, view: null, catalog: null, picks: null, permissions: null }))
     return read()
   }, [chatId, engineSwitch, modelChange])
 
@@ -208,12 +211,26 @@ export function ModelControls({ call, chatId, onNotice, engineSwitch, modelChang
     try {
       const value = await call('partners/model/set', { chatId, ...payload })
       setState(current => ({ ...current, view: value }))
+      // Another engine offers its own permission modes.
+      if (value.route.engine !== engine) read()
       if (kind === 'model' && value.pending) {
         const chosen = state.catalog.sources.find(source => source.engine === payload.engine && source.id === payload.provider)?.models.find(row => row.id === payload.model)
         onSwitchRegistered({ engine: payload.engine, model: chosen?.name ?? payload.model })
       }
     } catch (error) {
       onNotice(`切换模型失败：${failureText(error)}`)
+    } finally {
+      setBusy('')
+    }
+  }
+  // A mode of the engine the next message goes to; the timeline notes the change.
+  async function permit(mode) {
+    setBusy('permission')
+    try {
+      const { permissionModes: permissions, ...view } = await call('partners/permission/set', { chatId, mode })
+      setState(current => ({ ...current, view, permissions }))
+    } catch (error) {
+      onNotice(`切换审批方式失败：${failureText(error)}`)
     } finally {
       setBusy('')
     }
@@ -253,6 +270,23 @@ export function ModelControls({ call, chatId, onNotice, engineSwitch, modelChang
       // The model's own default is chosen by naming no effort, so the route keeps following the model.
       onValueChange: value => change('effort', { engine, provider, model: modelId, ...(value === DEFAULT_EFFORT || value === defaultEffort ? {} : { reasoningEffort: value }) }),
     }) : null,
+    state.permissions?.options.length > 1 ? h(PartnerSelect, {
+      label: '审批方式', variant: 'bar', value: state.permissions.current, busy: busy === 'permission',
+      tone: state.permissions.current === FULL_ACCESS ? 'caution' : undefined,
+      groups: [{ options: state.permissions.options.map(mode => ({ value: mode.id, label: mode.name, description: mode.description })) }],
+      // Full access is asked about every time it is entered (Cindy); any other mode is taken at once.
+      onValueChange: value => (value === FULL_ACCESS ? setConfirmingFull(true) : permit(value)),
+    }) : null,
+    h(Confirm, {
+      open: confirmingFull, onOpenChange: open => { if (!open && busy !== 'permission') setConfirmingFull(false) }, busy: busy === 'permission',
+      title: '开启完全访问？',
+      description: '这段对话之后可以修改这台电脑上的任意文件、联网执行命令，都不再问你。随时可以在这里改回来。',
+      action: '开启', cancel: '先不开', danger: true,
+      onConfirm: async () => {
+        await permit(FULL_ACCESS)
+        setConfirmingFull(false)
+      },
+    }),
     h(Confirm, {
       open: asking !== null, onOpenChange: open => { if (!open && busy !== 'model') setAsking(null) }, busy: busy === 'model',
       title: `换到 ${engineName(asked.current?.engine)}？`,

@@ -43,7 +43,7 @@ try {
   const { PartnerConductor } = await import('../packages/dsh-assistant/core/engine/conductor.js')
   const { assertEngine } = await import('../packages/dsh-assistant/core/engine/interface.js')
   const { withSkill } = await import('../packages/dsh-assistant/core/engine/capabilities.js')
-  const { CodexEngine, CODEX_ENGINE_ID, CODEX_IMAGE_SHRINK_BYTES, CODEX_ISOLATED_THREAD_CONFIG, CODEX_THREAD_POLICY, instructionsItem } = await import('../packages/dsh-assistant/core/codex/engine.js')
+  const { CodexEngine, CODEX_ENGINE_ID, CODEX_IMAGE_SHRINK_BYTES, CODEX_ISOLATED_THREAD_CONFIG, CODEX_THREAD_POLICIES, instructionsItem } = await import('../packages/dsh-assistant/core/codex/engine.js')
   const { eventRows } = await import('../packages/dsh-assistant/dsh/session-events.js')
   const { buildTimeline } = await import('../packages/dsh-assistant/dsh/ui/timeline.js')
 
@@ -94,7 +94,7 @@ try {
   for (const part of ['hx-人设规则', 'hx-SOUL：你是测试伙伴码', 'hx-记忆规则', 'hx-USER：用户叫小徐', 'hx-记忆：爱喝乌龙茶']) assert.ok(instructions.includes(part), `developerInstructions has ${part}`)
   assert.ok(instructions.indexOf('hx-SOUL') < instructions.indexOf('hx-USER'), 'persona before memory')
   assert.deepEqual({ cwd: threadStart.params.cwd, approvalPolicy: threadStart.params.approvalPolicy, approvalsReviewer: threadStart.params.approvalsReviewer, sandbox: threadStart.params.sandbox, model: threadStart.params.model },
-    { cwd: registry.home(partner.id).workspace, ...CODEX_THREAD_POLICY, model: 'gpt-5.5-codex' })
+    { cwd: registry.home(partner.id).workspace, ...CODEX_THREAD_POLICIES.ask, model: 'gpt-5.5-codex' })
   const threadId = registry.session(sessionId).engineSessionId
   assert.ok(threadId.startsWith('thread-'), 'the Codex thread is the session handle')
   assert.equal(registry.session(sessionId).engine, CODEX_ENGINE_ID)
@@ -503,6 +503,51 @@ try {
   assert.deepEqual(await engine.runningRoute({ engine: CODEX_ENGINE_ID }), { model: 'gpt-5.5-codex', effort: 'medium' })
   assert.deepEqual(await engine.runningRoute({ engine: CODEX_ENGINE_ID, provider: 'codex', model: 'gpt-5.5-codex', reasoningEffort: 'high' }), { model: 'gpt-5.5-codex', effort: 'high' })
   assert.deepEqual(await engine.workModes(), [])
+
+  // Permission modes (Cindy's three): the thread is opened with the policy of
+  // the route's mode. A thread with no turn yet cannot be loaded again, so a
+  // mode chosen before its first turn goes with that turn; from then on the
+  // thread is reloaded with the new policy and a turn names none. A mode the
+  // engine does not offer runs as `ask`.
+  assert.deepEqual(await engine.permissionModes(), ['ask', 'auto', 'full'], 'the ChatGPT sign-in has Codex’s own reviewer')
+  const policyOf = params => ({ approvalPolicy: params.approvalPolicy, approvalsReviewer: params.approvalsReviewer, sandbox: params.sandbox })
+  let permitted = { ...route, permission: 'full' }
+  const permitEnds = []
+  const permitSpec = { partnerId: partner.id, sessionId: 'hx-permit', title: '', workingDir: registry.home(partner.id).workspace, route: permitted, currentRoute: () => permitted, prompt: () => conductor.prompt(partner.id), tools: () => [], skills: () => ({ enabled: [], disabled: [] }), onEvent: event => { if (event.type === 'turn-end') permitEnds.push(event) } }
+  const permit = await engine.start(permitSpec)
+  assert.deepEqual(policyOf(requests('thread/start').at(-1).params), { approvalPolicy: 'never', approvalsReviewer: undefined, sandbox: 'danger-full-access' }, 'full access lifts the sandbox and asks nothing')
+  const permitReloads = () => requests('thread/resume').filter(message => message.params.threadId === permit.id)
+  const permitTurn = async text => {
+    const ended = permitEnds.length
+    permit.send({ clientId: `hx-permit-${ended}`, text, timeZone: 'Asia/Shanghai' })
+    await until(() => permitEnds.length > ended, `the turn of ${text}`)
+    await until(() => !permit.running, 'idle')
+    return requests('turn/start').at(-1).params
+  }
+  permitted = { ...route }
+  permit.routeChanged()
+  const narrowed = await permitTurn('改回请求批准')
+  assert.equal(permitReloads().length, 0, 'the unused thread is not reloaded')
+  assert.deepEqual([narrowed.approvalPolicy, narrowed.approvalsReviewer, narrowed.sandboxPolicy], ['on-request', 'user', { type: 'workspaceWrite' }], 'the first turn carries the mode chosen since the thread opened: full access never outlives the choice')
+  const settled = await permitTurn('第二轮')
+  assert.equal(permitReloads().length, 1, 'with a turn behind it the thread is reloaded with the mode')
+  assert.deepEqual(policyOf(permitReloads().at(-1).params), CODEX_THREAD_POLICIES.ask)
+  assert.ok(!('approvalPolicy' in settled) && !('sandboxPolicy' in settled), 'a turn of a thread loaded with the mode names no policy')
+  await permitTurn('没有变化')
+  assert.equal(permitReloads().length, 1, 'nothing is reloaded while the mode stays')
+  permitted = { ...route, permission: 'auto' }
+  permit.routeChanged()
+  await permitTurn('帮我批准')
+  assert.deepEqual(policyOf(permitReloads().at(-1).params), { approvalPolicy: 'on-request', approvalsReviewer: 'auto_review', sandbox: 'workspace-write' }, 'auto keeps the sandbox and hands the question to Codex’s reviewer')
+  permitted = { ...route, permission: 'hx-unknown' }
+  permit.routeChanged()
+  await permitTurn('不认识的档位')
+  assert.deepEqual(policyOf(permitReloads().at(-1).params), CODEX_THREAD_POLICIES.ask, 'a mode the engine does not offer asks')
+  permitted = { ...route, permission: 'full' }
+  permit.routeChanged()
+  await permitTurn('完全访问')
+  assert.deepEqual(policyOf(permitReloads().at(-1).params), { approvalPolicy: 'never', approvalsReviewer: undefined, sandbox: 'danger-full-access' })
+  await permit.close()
 
   // The auxiliary model (Cindy's oneShot): one reply in a throwaway thread
   // that cannot write, ask or loop, apart from the partner's own thread; a

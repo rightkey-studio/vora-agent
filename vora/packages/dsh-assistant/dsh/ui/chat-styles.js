@@ -262,6 +262,8 @@ export const PARTNER_CHAT_CSS = `
 .pc-suggest-remove:hover{opacity:1;background:var(--pc-glide)}
 .pc-suggest-empty:not(:empty){display:flex;align-items:center;justify-content:center;height:40px;color:var(--pc-meta);font-size:13px}
 /* The model panel (composer-tools.js ModelPicker): search over a text rail of views and the two-line model rows. */
+/* Full access shows in the warning colour for as long as it is on. */
+.pc-select-trigger[data-variant="bar"][data-tone="caution"],.pc-select-trigger[data-variant="bar"][data-tone="caution"]:hover:not([aria-disabled="true"]){color:var(--pc-warn)}
 .pc-select-trigger[data-variant="bar"][data-popup-open]{color:var(--pc-t1);background:var(--pc-hover)}
 .pc-select-trigger[data-pending="true"] .pc-select-value{color:var(--pc-t2)}
 .pc-menu.pc-model-panel{display:flex;flex-direction:column;width:540px;max-width:calc(100vw - 24px);max-height:none;padding:6px 0 0;overflow:hidden;border:0;border-radius:var(--pc-radius-card);background:var(--pc-glass);-webkit-backdrop-filter:var(--pc-glass-filter);backdrop-filter:var(--pc-glass-filter);box-shadow:var(--pc-glass-shadow)}

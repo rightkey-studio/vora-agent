@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { dirname } from 'node:path'
 import { EngineError } from '../core/engine/interface.js'
+import { PERMISSION_ASK, PERMISSION_AUTO, PERMISSION_FULL, permissionOf } from '../core/engine/permissions.js'
 import { codedToolMessage } from '../core/engine/tools.js'
 import { eventRows, userMessageKind } from './session-events.js'
 
@@ -10,6 +11,8 @@ import { eventRows, userMessageKind } from './session-events.js'
 // engine handle; the translation below turns its events into engine events.
 
 export const DSH_ENGINE_ID = 'dsh'
+// The name DSH reserves for its Auto review preset (dsh-permission-presets).
+const DSH_AUTO_PRESET = 'auto'
 
 // The Host services and methods the engine calls, as the DSH versions in the
 // package's fence provide them. A DSH without one of them has no partner
@@ -260,7 +263,22 @@ class DshEngineHandle {
     if (this.agentTools && !this.closed) this.mountTools()
   }
 
-  routeChanged() { this.syncModel() }
+  routeChanged() {
+    this.syncModel()
+    this.syncPermission()
+  }
+
+  // The session's sandbox and approval follow the route's permission mode,
+  // whatever preset DSH pinned when the session was created: set before every
+  // turn and when the mode changes, through DSH's own preset switch, which
+  // records nothing when the preset is already the session's.
+  syncPermission() {
+    const agent = this.agentHandle?.agent
+    if (!agent || this.closed) return
+    const presets = this.engine.permissionPresets()
+    const preset = presets.get(permissionOf(this.spec.currentRoute(), [...presets.keys()]))
+    if (preset) this.engine.ctx.get('permissionPresets').set(agent.session, preset)
+  }
 
   // Records the partner's current model as this Agent's selection, which the
   // next step takes; a resumed session would otherwise keep the model it last
@@ -441,6 +459,7 @@ class DshEngineHandle {
   send(input) {
     if (this.running) throw new EngineError('engine-busy', 'DSH 会话正在运行')
     this.syncModel()
+    this.syncPermission()
     this.agent.followup(this.userMessage(input, input.staged))
   }
 
@@ -454,6 +473,7 @@ class DshEngineHandle {
 
   steer(input) {
     this.syncModel()
+    this.syncPermission()
     this.agent.steer(this.userMessage(input))
   }
 
@@ -614,6 +634,28 @@ export class DshEngine {
     const text = assembler.blocks().filter(block => block.type === 'text').map(block => block.text).join('').trim()
     if (!text) throw new EngineError('empty-response', '模型没有返回内容')
     return text
+  }
+
+  // The DSH permission preset of each mode this host can run: `ask` is the
+  // preset that writes in the workspace and asks, `full` the one with no
+  // sandbox that never asks, `auto` DSH's Auto review while that integration
+  // is live. A host without the preset service, or without an `ask` preset to
+  // come back to, leaves every session as DSH made it.
+  permissionPresets() {
+    const service = this.ctx.get('permissionPresets')
+    const found = new Map()
+    for (const name of service?.names ?? []) {
+      const spec = name === DSH_AUTO_PRESET ? null : service.resolve(name)
+      const mode = !spec ? PERMISSION_AUTO
+        : spec.sandbox === 'workspace-write' && spec.approval === 'ask' ? PERMISSION_ASK
+          : spec.sandbox === 'danger-full-access' && spec.approval === 'never' ? PERMISSION_FULL : null
+      if (mode && !found.has(mode)) found.set(mode, name)
+    }
+    return new Map([PERMISSION_ASK, PERMISSION_AUTO, PERMISSION_FULL].filter(mode => found.has(PERMISSION_ASK) && found.has(mode)).map(mode => [mode, found.get(mode)]))
+  }
+
+  async permissionModes() {
+    return [...new Set([PERMISSION_ASK, ...this.permissionPresets().keys()])]
   }
 
   async workModes() {

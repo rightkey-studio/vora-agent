@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { FILES_PER_INPUT, IMAGE_MAX_BYTES, IMAGES_PER_INPUT, imageMediaType, readImageFile } from '../partners/attachments.js'
 import { PartnerError } from '../partners/errors.js'
 import { auxiliaryRoute, disabledSkills, primaryRoute, storedRoute } from './capabilities.js'
+import { PERMISSION_ASK, PERMISSION_MODES } from './permissions.js'
 import { buildHandoff } from './handoff.js'
 import { assertEngine } from './interface.js'
 import { ProductCapabilities } from './products.js'
@@ -897,9 +898,10 @@ export class PartnerConductor {
     this.pump(state)
   }
 
-  // A new model, effort, work mode or engine for a chat's session, partner
-  // and task alike. A model takes effect at the next model request of the
-  // live session; a work mode needs a new native session, built from the
+  // A new model, effort, permission mode, work mode or engine for a chat's
+  // session, partner and task alike. A model takes effect at the next model
+  // request of the live session, a permission mode as soon as its engine can
+  // apply it (routeChanged); a work mode needs a new native session, built from the
   // timeline like a restart. Another engine takes over when the next input
   // goes: the session holds the chosen route as its pending switch, and
   // choosing on the engine it runs drops that switch again.
@@ -918,16 +920,27 @@ export class PartnerConductor {
       this.engine(next.engine)
       if (!fresh) {
         this.registry.setPendingSwitch(sessionId, next)
-        this.switchNames.set(chatId, { engine: next.engine, provider: next.provider, model: next.model, modelName: names.modelName })
+        // A permission mode chosen while the switch waits names no model; the switch keeps the name it had.
+        this.switchNames.set(chatId, { engine: next.engine, provider: next.provider, model: next.model, modelName: names.modelName ?? this.switchNames.get(chatId)?.modelName })
         return
       }
     }
     if ((next.preset ?? null) === (current.preset ?? null) || fresh) this.registry.setRoute(sessionId, next)
     else await this.rebuild(chatId, { reason: 'preset-change', route: next })
-    if (!names.running && ['provider', 'model', 'reasoningEffort'].some(key => (next[key] ?? null) !== (current[key] ?? null))) {
-      this.noteModel(chatId, sessionId, next, names)
-      this.liveOf(chatId)?.handle?.routeChanged?.()
-    }
+    const differs = keys => keys.some(key => (next[key] ?? null) !== (current[key] ?? null))
+    const model = !names.running && differs(['provider', 'model', 'reasoningEffort'])
+    const permission = differs(['permission'])
+    if (model) this.noteModel(chatId, sessionId, next, names)
+    if (permission) this.notePermission(chatId, sessionId, next)
+    if (model || permission) this.liveOf(chatId)?.handle?.routeChanged?.()
+  }
+
+  // The timeline says from where on the session ran with another permission mode (a host note, like a model change).
+  notePermission(chatId, sessionId, route) {
+    const permission = route.permission ?? PERMISSION_ASK
+    const content = { kind: 'permission-change', permission, permissionName: PERMISSION_MODES[permission]?.name ?? permission }
+    const message = this.registry.appendMessage(sessionId, { clientId: `permission-change:${randomUUID()}`, role: 'notice', source: 'host', engine: route.engine, content })
+    this.emit(chatId, { type: 'message', message })
   }
 
   noteModel(chatId, sessionId, route, { modelName, effortName }) {
