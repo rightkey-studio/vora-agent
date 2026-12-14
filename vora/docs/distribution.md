@@ -12,7 +12,7 @@
 
 ## 2. 仓库
 
-`rightkey-studio/vora-agent`（私有，是否公开由用户决定）是上游仓库的完整拷贝，不是 GitHub 的 fork。上游 remote 只用于拉取，push 地址禁用。
+`rightkey-studio/vora-agent`（2026-12-10 起公开）是上游仓库的完整拷贝，不是 GitHub 的 fork。上游 remote 只用于拉取，push 地址禁用。
 
 - `vora/`：插件工作区（原 dsh-plugins，2026-12-08 不带历史迁入，旧历史留在本地的 dsh-plugins 仓库）、文档、品牌素材、打包与发布脚本、`release.json`。它是独立的 npm 工程，Node 版本见 `.node-version`；上游 pnpm workspace 不包含它。
 - `.github/README.md` 是仓库首页，`.github/workflows/vora-*.yml` 是我们的工作流；上游工作流文件保留，由 `vora-disable-upstream-workflows.yml` 在仓库里停用，Dependabot 配置已删除。
@@ -58,5 +58,5 @@
 
 ### 更新的已知限制
 
-- **私有仓库**：发布附件不能匿名下载，已安装的应用请求渠道文件得到 404（2026-12-09 用 0.1.0 实测），应用内更新不可用。仓库公开、或把渠道文件和安装包放到公开存储之后才可用。
+- **曾是私有仓库**：私有时发布附件不能匿名下载，已安装的应用请求渠道文件得到 404（2026-12-09 用 0.1.0 实测）。2026-12-10 公开后附件可匿名下载；macOS 应用内更新仍因未签名不可用（KB-278）。
 - **macOS 未签名**：ad-hoc 签名的指定要求（designated requirement）是旧应用自己的 cdhash，新版本不可能满足，Squirrel.Mac 不会接受。2026-12-09 用本地镜像实测 0.1.0 → 0.1.1：检测到新版本、点「新版本」后完整下载到 `~/Library/Caches/vora-agent-updater/pending/`，之后停在「正在准备重启…」，不报错也不重启。未签名的 Mac 用户只能下载新 DMG 覆盖安装（已验证可用，profile 与数据保留）；取得 Developer ID 签名后才能在 macOS 上自动更新。Windows 未签名可以更新，会有 SmartScreen 提示，尚未实测。
