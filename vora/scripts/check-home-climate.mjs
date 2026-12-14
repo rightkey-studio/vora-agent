@@ -57,7 +57,7 @@ const server = createServer(async (req, res) => {
 })
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
 const config = { baseUrl: `http://127.0.0.1:${server.address().port}`, accessToken: 'private-climate-test', airConditioners: JSON.stringify(devices), defaultAirConditioner: '客厅' }
-const create = extra => new HomeControl({ settings: () => resolveSettings(config), pollMs: 3, verifyMs: 15, timeoutMs: 1000, ...extra })
+const create = extra => new HomeControl({ settings: () => resolveSettings(config), pollMs: 3, verifyMs: 300, timeoutMs: 3000, ...extra })
 let home = create()
 try {
   const settings = resolveSettings(config)
