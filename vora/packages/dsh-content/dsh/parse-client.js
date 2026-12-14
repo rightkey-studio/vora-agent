@@ -306,10 +306,10 @@ function Detail({ store, record, onOpenView }) {
   }
   const lastDownload = record.downloads?.at(-1)
   return h('section', { className: 'org-parse-detail', 'aria-label': titleOf(record) },
-    content.text ? h('div', { className: 'org-parse-text' },
+    content.text ? h('div', { className: 'org-parse-prose' },
       h('p', { ref: body, className: 'org-parse-body', 'data-clamp': full ? undefined : true }, content.text),
       h(IconButton, { label: '复制原文', className: 'org-parse-square', onClick: () => void copy(store, content.text, '原文') }, icon(Copy01Icon, 15)),
-      long || full ? h('button', { type: 'button', className: 'org-social-quiet org-parse-more', onClick: () => setFull(!full) }, full ? '收起' : '显示全部') : null) : null,
+      long || full ? h('button', { type: 'button', className: 'org-social-quiet org-parse-expand', onClick: () => setFull(!full) }, full ? '收起' : '显示全部') : null) : null,
     content.topics?.length ? h('div', { className: 'org-parse-tags' }, content.topics.map(topic => h('span', { key: topic, className: 'org-parse-tag' }, '#' + topic))) : null,
     facts.length ? h('dl', { className: 'org-parse-facts' }, facts.map(([label, value]) => h('div', { key: label }, h('dt', null, label), h('dd', null, value)))) : null,
     h('div', { className: 'org-parse-grid', 'data-picking': picking || undefined, style: { '--org-cell-ratio': cellRatio(record, views) } },

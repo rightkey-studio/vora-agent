@@ -88,9 +88,9 @@ export const PARSE_CSS = `
 .org-parse-body{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.6}
 .org-parse-body[data-clamp]{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 /* The copy button sits beside the text, centred on its first line (22.4px line, 28px button), never on a row of its own. */
-.org-parse-text{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;align-items:start}
-.org-parse-text .org-parse-square{margin-top:-3px}
-.org-parse-more{grid-column:1;justify-self:start;margin-top:4px}
+.org-parse-prose{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;align-items:start}
+.org-parse-prose .org-parse-square{margin-top:-3px}
+.org-parse-expand{grid-column:1;justify-self:start;margin-top:4px}
 .org-parse-square{width:28px;height:28px;min-height:0;border-radius:var(--org-radius-sm)}
 .org-parse-detail>:first-child{margin-top:0}
 .org-parse-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
