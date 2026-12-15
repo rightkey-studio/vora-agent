@@ -5,7 +5,7 @@
 ## 分工
 
 - **本机只做开发**：迭代功能、修 bug、跑检查，用[开发版](Knowledge/development/development-playbook.md#vora-agent-开发版)直接从源码运行验证。本机不打包、不上传发布文件。2026-12-09 起本机经代理（Shadowrocket TUN）往 GitHub 上传时，持续约 10 秒以上的连接会被断开，几十 MB 的文件传不上去；在 CI 里打包和上传都在 GitHub 自己的网络里完成。
-- **CI 负责发版**：推送 `v<版本>` tag 触发工作流。检查跑在 macOS runner 上（插件检查要编译运行 macOS 原生组件）；安装包发布目前只打 `mac-arm64`（2026-12-13 起先只支持 Apple 芯片的 Mac；`mac-x64` 与 `win-x64` 在 `package.mjs` 里仍可用，恢复时在工作流的打包矩阵里加回），插件发布只打插件包。任何一个任务失败都不会发布。
+- **CI 负责发版**：推送 `v<版本>` tag 触发工作流。检查跑在 macOS runner 上（插件检查要编译运行 macOS 原生组件）；安装包发布打 `mac-arm64` 与 `win-x64`（2026-12-15 起加回 Windows；`mac-x64` 在 `package.mjs` 里仍可用，恢复时在工作流的打包矩阵里加回），插件发布只打插件包。任何一个任务失败都不会发布。
 - **少发版**：功能攒够、本机验证过再发。仓库 2026-12-10 起公开，托管 runner 不计额度；之前私有时组织的 Free 套餐额度被 macOS 的 10 倍计时耗尽，发布任务直接被拒，改回私有会重现这个问题。
 - 安装包未签名（ad-hoc）。macOS 上的应用内更新不可用（[KB-278](Knowledge/development/knowledge-base.md#kb-278未签名-macos-构建的应用内更新卡在正在准备重启)）。用户升级安装包靠下载新 DMG 覆盖安装，profile 与数据保留。
 
@@ -13,7 +13,7 @@
 
 `vora/release.json` 的 `shell` 决定发布哪一种，工作流按它选择打包任务：
 
-- **安装包发布**：`shell` 等于 `version`。外壳、dsh 运行时、预装名单或插件依赖有任何变化都必须发这种。三个安装包目标和插件包一起发布。
+- **安装包发布**：`shell` 等于 `version`。外壳、dsh 运行时、预装名单或插件依赖有任何变化都必须发这种。打包矩阵里的每个安装包目标和插件包一起发布。
 - **插件发布**：`shell` 小于 `version`，只改了插件代码。已安装 `shell` 及以后版本的用户会在后台下载，点「重启生效」或下次打开时换上。只打插件包；`package.mjs plugins` 会拒绝不符合条件的插件发布并说明原因（自 `v<shell>` 起 `vora/` 与 `.github/` 之外有改动，或插件依赖变了）。
 
 需要旧版本立刻停用（例如后端接口不再兼容）时，把 `release.json` 的 `required` 设为 `true`：旧安装包会被挡住，直到用户换上新版本。
@@ -104,10 +104,11 @@ open -a "/Applications/Vora Agent.app"
 gh release view v<版本> -R rightkey-studio/vora-agent --json isPrerelease,assets -q '.isPrerelease, (.assets[].name)'
 gh release download update-feed -R rightkey-studio/vora-agent -p plugins.json -O - | head -4      # version 是新版本
 gh release download update-feed -R rightkey-studio/vora-agent -p nightly-mac.yml -O - | head -3   # 安装包发布：version 是新版本
+gh release download update-feed -R rightkey-studio/vora-agent -p nightly.yml -O - | head -3       # 安装包发布：Windows 的也是新版本
 git status -sb                                                                                    # 仍是 "## main...origin/main"
 ```
 
-版本 release 是预发布，有 8 个插件包；安装包发布另有每个目标的安装包、更新压缩包和 blockmap。`update-feed` 的 `plugins.json` 指向新版本，安装包发布的 `nightly-mac.yml` 也是新版本（Windows 的 `nightly.yml` 只在打 `win-x64` 时更新）。
+版本 release 是预发布，有 8 个插件包；安装包发布另有每个目标的安装包、更新压缩包和 blockmap。`update-feed` 的 `plugins.json` 指向新版本，安装包发布的 `nightly-mac.yml` 与 Windows 的 `nightly.yml` 也是新版本。
 
 ## 本机打包
 
@@ -118,4 +119,4 @@ git status -sb                                                                  
 - **应用内更新不可用**：见「分工」。签名由用户决定。
 - **插件热更新已在线上实测**（2026-12-14，0.1.3 → 0.1.4）：每次插件发布仍要整包重下全部插件，约 72 MB，其中 `dsh-call` 约 53 MB；按内容摘要跳过没变的插件是待做的优化。仓库是公开的，提交前确认没有密钥、本机路径、内部地址和不能公开的参考资料。
 - **第一个能热更新的版本必须是安装包**：启动时替换和「重启生效」都在外壳里，0.1.2 及以前的安装包不会应用插件更新。
-- **只发 Apple 芯片的 Mac**：三个目标都在 CI 上打成过（`win-x64` 首次是 2026-12-10 的 0.1.3），但托管的 Intel runner 慢，`mac-x64` 的打包冒烟测试会在 LibreOffice 单次转换的 60 秒上限、或 `prepare:dsh` 处超时，0.1.3 因此卡在草稿。恢复 `mac-x64` 前先解决这个超时。任何目标失败，整个版本都不发布。
+- **不发 Intel Mac**：三个目标都在 CI 上打成过（`win-x64` 首次是 2026-12-10 的 0.1.3），但托管的 Intel runner 慢，`mac-x64` 的打包冒烟测试会在 LibreOffice 单次转换的 60 秒上限、或 `prepare:dsh` 处超时，0.1.3 因此卡在草稿。恢复 `mac-x64` 前先解决这个超时。任何目标失败，整个版本都不发布。
