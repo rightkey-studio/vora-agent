@@ -5,6 +5,16 @@
   "type": "module",
   "private": true,
   "license": "MIT",
+  "files": [
+    "assets/wallpapers",
+    "cordis.patch.yml",
+    "dsh/appearance.js",
+    "dsh/client.js",
+    "dsh/fonts/*.txt",
+    "dsh/index.js",
+    "dsh/paths.js",
+    "dsh/wallpapers.js"
+  ],
   "exports": {
     ".": "./dsh/index.js",
     "./dsh": "./dsh/index.js",

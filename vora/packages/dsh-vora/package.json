@@ -5,6 +5,23 @@
   "type": "module",
   "private": true,
   "license": "MIT",
+  "files": [
+    "cordis.patch.yml",
+    "dsh/client.js",
+    "dsh/config.js",
+    "dsh/contract.js",
+    "dsh/device.js",
+    "dsh/errors.js",
+    "dsh/gate-boot.js",
+    "dsh/index.js",
+    "dsh/mock-provider.js",
+    "dsh/paths.js",
+    "dsh/rpc.js",
+    "dsh/session.js",
+    "dsh/stage-art.js",
+    "dsh/stage.js",
+    "dsh/vora-provider.js"
+  ],
   "exports": {
     ".": "./dsh/index.js",
     "./dsh": "./dsh/index.js",
@@ -38,7 +55,7 @@
       "dsh": ">=0.2.1-rc.3"
     }
   },
-  "dependencies": {
+  "devDependencies": {
     "@hugeicons/core-free-icons": "^4.2.2",
     "@hugeicons/react": "^1.1.9",
     "radix-ui": "^1.6.7"
