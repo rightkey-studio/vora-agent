@@ -131,9 +131,11 @@ const { VoraHero } = await import('../packages/dsh-theme/dsh/brand.js')
   assert.deepEqual([VORA_TOKENS.dark['--vora-metal-tint'], VORA_TOKENS.dark['--vora-metal-lift'], VORA_TOKENS.dark['--vora-metal-scheme']], ['#93ABE9', '0.5', 'dark'])
 }
 
-{ // Client: one token layer, the contract, font, shell, brand, panel and wallpaper styles, the brand occupants and the
-  // Hub panel; the saved wallpaper paints from the page's first frame; disposal removes all of it.
+// The Windows desktop caption has its own lifetime alongside the common theme and brand styles.
+for (const platform of ['web', 'darwin', 'win32']) {
   const { window } = new JSDOM('<!doctype html><html><head></head><body></body></html>')
+  if (platform !== 'web') window.document.documentElement.dataset.platform = platform
+  if (platform === 'win32') window.document.documentElement.dataset.windowsTitlebar = ''
   globalThis.document = window.document
   globalThis.Image = class { set src(url) { this.url = url } }
   const realFetch = globalThis.fetch
@@ -158,7 +160,18 @@ const { VoraHero } = await import('../packages/dsh-theme/dsh/brand.js')
   })
   assert.equal(layers.length, 1); assert.equal(layers[0].source, THEME_SOURCE)
   assert.deepEqual(layers[0].tokens, themeTokens())
-  assert.deepEqual([...window.document.querySelectorAll('style[data-dsh-theme]')].map(style => style.dataset.dshTheme), ['vora', 'fonts', 'shell', 'scrollbar', 'brand', 'panel', 'wallpaper'])
+  const caption = platform === 'win32' ? ['windows-titlebar'] : []
+  assert.deepEqual([...window.document.querySelectorAll('style[data-dsh-theme]')].map(style => style.dataset.dshTheme),
+    ['vora', 'fonts', 'shell', 'scrollbar', 'brand', ...caption, 'panel', 'wallpaper'])
+  const { document } = window
+  document.body.insertAdjacentHTML('beforeend', '<div data-windows-menu></div><div data-slot="root"><div class="frame"></div></div>')
+  const computed = selector => window.getComputedStyle(document.querySelector(selector))
+  assert.equal(computed('body').getPropertyValue('--vora-band').trim(), platform === 'win32' ? '44px' : STAGE_BAND)
+  assert.equal(computed('[data-windows-menu]').display, platform === 'win32' ? 'none' : 'block')
+  if (platform === 'win32') {
+    assert.equal(computed('.frame').paddingTop, '0px')
+    assert.match(document.querySelector('[data-dsh-theme="windows-titlebar"]').textContent, /env\(titlebar-area-width/)
+  }
   const layer = window.document.querySelector('body > .dsh-theme-wallpaper')
   assert.ok(layer, 'the saved wallpaper is painted without waiting for /state')
   assert.match(layer.firstElementChild.style.backgroundImage, /wallpapers\/a{32}\.png/)

@@ -30,6 +30,8 @@ Profile 从空树开始依次叠加 `dsh.profile.bundles`、Profile `cordis.patc
 
 ## 2. Host 半边
 
+助手、工作台和内容运营初始化存储后才注册接口。Windows 使用用户目录继承的 ACL，保留目录类型和链接检查，不把 Node 返回的权限位当作访问控制列表。自定义 `DSH_PLUGINS_HOME` 应放在当前用户的私有目录。macOS 仍校验所有者和 POSIX 权限。Windows 下 Codex 优先使用 PATH 的原生程序，再查桌面版与 npm 的原生程序，见 [KB-310](knowledge-base.md#kb-310windows-插件初始化与-codex-发现)。
+
 Host 插件使用 `export { name, inject, apply }`。所有直接访问的 Cordis 服务都应在 `inject` 中声明；延迟出现的可选服务使用 `ctx.inject([...], scope => ...)`，并让注册与 disposer 归属该 scope。
 
 重要边界：

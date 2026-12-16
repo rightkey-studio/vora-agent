@@ -75,10 +75,12 @@ export async function readHomeConfig(file = CONFIG_FILE) {
   let handle, document
   try {
     const parent = await lstat(dirname(file))
-    if (!parent.isDirectory() || parent.isSymbolicLink() || (parent.mode & 0o077) || parent.uid !== process.getuid()) throw new Error('private directory required')
+    const windows = process.platform === 'win32'
+    if (!parent.isDirectory() || parent.isSymbolicLink() || (!windows && ((parent.mode & 0o077) || parent.uid !== process.getuid()))) throw new Error('private directory required')
+    if (windows && !(await lstat(file)).isFile()) throw new Error('regular file required')
     handle = await open(file, constants.O_RDONLY | constants.O_NOFOLLOW)
     const info = await handle.stat()
-    if (!info.isFile() || (info.mode & 0o077) || info.uid !== process.getuid()) throw new Error('private file required')
+    if (!info.isFile() || (!windows && ((info.mode & 0o077) || info.uid !== process.getuid()))) throw new Error('private file required')
     document = JSON.parse(await handle.readFile('utf8'))
   } catch (error) {
     if (error.code === 'ENOENT') return {}

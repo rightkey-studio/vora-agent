@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, mkdir, writeFile, readFile, stat, rm, symlink, chmod } from 'node:fs/promises'
+import { mkdtemp, mkdir, writeFile, readFile, stat, lstat, rm, symlink, chmod } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { EventEmitter } from 'node:events'
@@ -63,7 +63,9 @@ try {
   assert.deepEqual(f.windows, [false])
   assert.deepEqual(f.lifecycle, ['load', 'minimized'], 'website initialization completes before minimizing its window')
   const metadata = join(f.root, platform, 'dsh-auth-state.json')
-  assert.equal((await stat(metadata)).mode & 0o777, 0o600)
+  const info = await lstat(metadata)
+  assert(info.isFile())
+  if (process.platform !== 'win32') assert.equal(info.mode & 0o777, 0o600)
   assert.equal(JSON.parse(await readFile(metadata)).version, 1)
   assert.equal((await readFile(join(f.root, platform, 'preserved-profile'), 'utf8')), 'browser-storage')
   await f.context.close()
@@ -255,14 +257,19 @@ try {
   const unsafe = await fixture()
   const metadataPath = join(unsafe.root, platform, 'dsh-auth-state.json')
   const outside = join(unsafe.root, 'outside')
-  await writeFile(outside, 'private', { mode: 0o600 }); await symlink(outside, metadataPath)
+  await writeFile(outside, 'private', { mode: 0o600 })
+  if (process.platform === 'win32') {
+    const directory = join(unsafe.root, 'other-profile')
+    await mkdir(directory)
+    await symlink(directory, metadataPath, 'junction')
+  } else await symlink(outside, metadataPath)
   assert.throws(() => loadSessionState(unsafe.root, platform), { code: 'state-unavailable' })
   await assert.rejects(unsafe.library.dispatch('social/refresh', payload), { code: 'state-unavailable' })
   const calls = unsafe.api.length
   await assert.rejects(unsafe.library.dispatch('social/refresh', payload), { code: 'state-unavailable' })
   assert.equal(unsafe.api.length, calls)
   assert.equal(await readFile(outside, 'utf8'), 'private')
-  await rm(metadataPath); await writeFile(metadataPath, '{}', { mode: 0o600 }); await chmod(metadataPath, 0o644)
+  await rm(metadataPath); await writeFile(metadataPath, '{}', { mode: 0o600 }); if (process.platform !== 'win32') await chmod(metadataPath, 0o644)
   assert.throws(() => loadSessionState(unsafe.root, platform), { code: 'state-unavailable' })
   console.log('content auth passed: saved profiles, one-probe refresh, QR lifecycle, persisted pauses, cancellation, account isolation and private storage')
 } finally {

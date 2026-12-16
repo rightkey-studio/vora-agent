@@ -208,6 +208,27 @@ export const SOCIAL_CSS = `
 @container page (min-width:1100px){.org-social-grid{--org-columns:5}}
 @container page (min-width:1500px){.org-social-grid{--org-columns:6}}
 @container page (max-width:640px){.org-social-top{--org-top-gutter:16px;gap:6px}.org-social-main{padding:12px 12px 32px}.org-social-grid{column-gap:10px}.org-social-strip{padding:0 16px}.org-social-crumb-name{max-width:120px}.org-social-search[data-open=true]{flex:1}.org-social-search[data-open=true] input{flex:1;width:auto}.org-social[data-searching] .org-social-crumbs{display:none}}
+/* Leave room for the Windows caption alongside the library filters and search controls. */
+@container bar (max-width: 520px) {
+  :root[data-windows-titlebar] body .org-social-search-key { display: none }
+  :root[data-windows-titlebar] body .org-social-crumbs button { padding-inline: 6px }
+}
+@container bar (max-width: 360px) {
+  :root[data-windows-titlebar] body .org-social-crumbs button { padding-inline: 4px }
+  :root[data-windows-titlebar] body .org-social-segment-item svg { display: none }
+}
+@container page (width < 660px) {
+  :root[data-windows-titlebar] body .org-social-top { padding-inline: 10px; gap: 4px }
+}
+@container page (width < 360px) {
+  :root[data-windows-titlebar] body [data-vora-stage-frame] .org-social-top:has(.org-social-search[data-open=false]) {
+    flex-wrap: wrap;
+    height: auto;
+    padding-block: 6px;
+  }
+  :root[data-windows-titlebar] body .org-social-top:has(.org-social-search[data-open=false]) .org-social-crumbs { flex-basis: 100% }
+}
+:root[data-windows-titlebar] body .org-social-crumbs[data-clip] { -webkit-app-region: no-drag }
 @container bar (max-width:520px){.org-social-crumbs h1,.org-social-crumbs .org-social-slash,.org-social-platform-crumb{display:none}.org-social-crumbs .org-social-segment{margin-left:0}}
 @media(max-width:767px){.org-social-reader{inset:0;transform:none;translate:none;width:100%;height:100dvh;border-radius:0;border:0}.org-social-reader .org-social-detail{flex-direction:column}.org-social-reader .org-social-detail-stage{flex:0 0 min(46dvh,calc(100vw / var(--reader-media-ratio,.8)))}.org-social-reader .org-social-detail-side{width:auto;flex:1;border-left:0;border-top:1px solid var(--org-border)}}
 @media(hover:none),(pointer:coarse){.org-social-gallery-controls{opacity:1;visibility:visible}.org-social-icon::after,.org-social-crumb::after,.org-social-chip::after{content:'';position:absolute;inset:-6px}}

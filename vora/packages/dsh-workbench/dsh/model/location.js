@@ -16,6 +16,7 @@ function ensureOwnedDirectory(path) {
   if (stat.isSymbolicLink() || !stat.isDirectory()) {
     throw new Error(`工作台数据目录必须是真实目录：${path}`)
   }
+  if (process.platform === 'win32') return
   if (typeof process.getuid !== 'function' || stat.uid !== process.getuid()) {
     throw new Error(`工作台数据目录不属于当前用户：${path}`)
   }
