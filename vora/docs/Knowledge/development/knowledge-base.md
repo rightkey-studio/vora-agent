@@ -3015,10 +3015,10 @@
 ## KB-306：嵌在宿主页面里的输入框，弹窗要挂到整窗的图层上
 
 - 适用：dsh-assistant 里不占满面板、而是嵌进宿主布局的组件，例如新对话首屏的任务输入框（`HeroTask` → `DraftComposer`）。
-- 症状：首屏切到 Codex 模型时，「换到 Codex？」确认框只露出标题，说明和按钮被裁掉，遮罩只是横过页面的一条。
-- 根因：弹窗经 `PortalContainer` 挂进最近的 `.dshp-partner-panel`，`.pc-scrim` 和 `.pc-dialog` 都按它绝对定位、居中。整页面板里这个元素就是整个窗口；首屏里它却是只有输入框那么高的一条。
-- 规则：嵌在宿主里的组件由调用方提供一层 `position:fixed; inset:0` 的 `.dshp-partner-panel` 图层（Portal 进 `body`，带面板令牌，`pointer-events:none`，子元素恢复），作为 `PortalContainer`；组件自己不再拿身边的小元素当容器。
-- 回归验证：`check-assistant` 断言首屏渲染了 `dshp-hero-layer`；在 Chromium 里把面板压成 190px 高，遮罩仍是整窗 1200×760，弹窗完整居中。
+- 症状：首屏切到 Codex 模型时，「换到 Codex？」确认框只露出标题，说明和按钮被裁掉，遮罩只是横过页面的一条；图层 Portal 进 `document.body` 后，新对话页在 macOS 与 Windows 上均无法按住顶部拖动窗口。
+- 根因：弹窗经 `PortalContainer` 挂进最近的 `.dshp-partner-panel`，`.pc-scrim` 和 `.pc-dialog` 都按它绝对定位、居中；整页面板里这个元素就是整个窗口，首屏里它却是只有输入框那么高的一条。另一方面，Electron 计算窗口拖拽区只看元素几何位置和 DOM 顺序、不看 `pointer-events`；macOS（`base.css`）和 Windows（`windows-titlebar.js`）都把 `body > :not(#root)` 设为 `no-drag` 且带 `#root` 的 ID 优先级，排在 `#root` 后面的全屏图层会把整窗的拖拽区全部扣掉。
+- 规则：嵌在宿主里的组件由调用方提供一层 `position:fixed; inset:0` 的 `.dshp-partner-panel` 图层（Portal 进 `body`，带面板令牌，`pointer-events:none`，子元素恢复），作为 `PortalContainer`；组件自己不再拿身边的小元素当容器。该整窗图层必须同时声明 `-webkit-app-region: initial !important`（只能写 `initial` 而非 `none`，当前 Electron 会把 `none` 算成 `no-drag`；且必须加 `!important` 才能压过 `body > :not(#root)` 的 ID 优先级），并给直接子元素 `.dshp-hero-layer > *` 声明 `-webkit-app-region: no-drag`，保证空白时不抵消窗口拖拽，弹出菜单、遮罩和对话框时仍不可拖且可点击。
+- 回归验证：`check-assistant` 断言首屏渲染了 `dshp-hero-layer`，且图层本身 `-webkit-app-region:initial!important`、直接子元素 `-webkit-app-region:no-drag`；在 Chromium 里把面板压成 190px 高，遮罩仍是整窗 1200×760，弹窗完整居中；Windows Electron 桌面端实测新对话页顶栏与侧栏顶部可拖、菜单与「换到 Codex？」确认框可正常点击。
 
 ## KB-307：走真实 HTTP 的核验用例，确认窗口不能只给十几毫秒
 

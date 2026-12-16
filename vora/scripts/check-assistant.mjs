@@ -565,6 +565,10 @@ async function checkClientContract() {
   assert.match(source, /function trackBandTabs\(root\)/)
   assert.match(source, /trackBandTabs\(hostRef\.current\)/)
   assert.match(source, /\.dshp-assistant-app-surface \[data-vora-stage-panel\]\{[^}]*background:var\(--vora-stage,/)
+  // KB-306: body > :not(#root) carries ID-specificity no-drag on macOS and Windows; the full-viewport hero portal
+  // layer must reset to initial !important so it contributes no region, while its direct children stay no-drag.
+  assert.match(source, /\.dshp-partner-panel\.dshp-hero-layer\{[^}]*-webkit-app-region:initial!important/)
+  assert.match(source, /\.dshp-hero-layer>\*\{[^}]*-webkit-app-region:no-drag/)
   assert.doesNotMatch(source, /var\(--dshp-glass-base\) 58%/, 'the header shares the page surface')
   assert.doesNotMatch(source, /@supports not \(\(backdrop-filter|prefers-reduced-transparency/)
   assert.match(source, /@media\(forced-colors:active\)/)

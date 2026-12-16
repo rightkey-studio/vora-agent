@@ -23252,8 +23252,11 @@ function ensureCss() {
       ".dshp-hero-task>.pc-draft{display:flex;flex-direction:column;gap:8px;width:100%}",
       // The draft's dialogs and menus open over the whole window, not inside the hero's composer strip, which would clip
       // the dialog and leave its scrim a band across the page. The layer carries the panel's tokens and lets clicks through.
-      ".dshp-partner-panel.dshp-hero-layer{position:fixed;inset:0;z-index:40;display:block;width:auto;height:auto;pointer-events:none}",
-      ".dshp-hero-layer>*{pointer-events:auto}",
+      // Electron computes app-regions from box geometry and DOM order rather than pointer-events; both platforms mark
+      // `body > :not(#root)` as `no-drag` with ID specificity, so the layer resets to `initial !important` (not `none`,
+      // which Electron treats as `no-drag`) while its direct children restore `no-drag` for open menus and dialogs.
+      ".dshp-partner-panel.dshp-hero-layer{position:fixed;inset:0;z-index:40;display:block;width:auto;height:auto;pointer-events:none;-webkit-app-region:initial!important}",
+      ".dshp-hero-layer>*{pointer-events:auto;-webkit-app-region:no-drag}",
       // The head's 28px chips share a midline with the composer's size toggle in the top-right corner (12px in).
       ".dshp-hero-task .pc-composer-head{display:flex;align-items:center;gap:4px;min-width:0;padding:12px 8px 0}",
       ".dshp-hero-task .dshp-hero-chip svg{flex:none}",
