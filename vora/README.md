@@ -12,6 +12,7 @@ Vora Agent 是 Vora 的本地 Agent：以 DSH 为底座，用一组独立插件�
 | `packages/dsh-workbench` | 产品层：空间、项目、工作项与子步骤，全局周期，由主会话写入、界面确认 | [工作台](docs/dsh-plugin/workbench.md) |
 | `packages/dsh-content` | 产品层：抖音收藏浏览、媒体预览及投递到工作台（小红书暂未开放） | [内容运营](docs/dsh-plugin/content.md) |
 | `packages/dsh-news` | 产品层：公开信源采集、AI 精选、事件聚合与报告 | [资讯热点](docs/dsh-plugin/news.md) |
+| `packages/dsh-skill-map` | 产品层（扩展）：本机各 Agent 的技能、关系与问题，安装、卸载和更新 | [技能地图](docs/dsh-plugin/skill-map.md) |
 | `packages/dsh-call` | 交互层：语音、像素精灵、主会话聊天及 macOS 系统悬浮 | [DSH Call](docs/dsh-plugin/dsh-call.md)、[角色与窗口](docs/dsh-plugin/dsh-call-visual.md)、[资源与许可](packages/dsh-call/THIRD_PARTY_NOTICES.md) |
 | `packages/dsh-home` | 控制层：米家等家庭设备的 Home Assistant 操作、状态核验与环境恢复 | [家庭控制](packages/dsh-home/README.md)、[安装与恢复](packages/dsh-home/SETUP.md) |
 | `packages/dsh-agent-desktop` | 控制层：直接复用 agent-desktop，以无障碍树与语义动作控制 macOS 应用 | [应用控制](packages/dsh-agent-desktop/README.md) |
@@ -34,6 +35,7 @@ dsh plugin --profile web add ./packages/dsh-assistant
 dsh plugin --profile web add ./packages/dsh-workbench
 dsh plugin --profile web add ./packages/dsh-content
 dsh plugin --profile web add ./packages/dsh-news
+dsh plugin --profile web add ./packages/dsh-skill-map
 dsh plugin --profile web add ./packages/dsh-remote
 dsh plugin --profile web add ./packages/dsh-call
 dsh plugin --profile web add ./packages/dsh-home
