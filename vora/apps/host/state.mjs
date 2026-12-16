@@ -1,5 +1,5 @@
 // Drafts belong to the desktop client. Only the partner registry can confirm an input was accepted.
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { migrateNavigation, navigation } from '../../packages/client-api/navigation.mjs'
 import { readFileSync, closeSync, lstatSync, openSync } from 'node:fs'
 import { join } from 'node:path'
@@ -27,6 +27,10 @@ export function openState(home) {
   const db = new DatabaseSync(file)
   try {
     db.exec(`
+      CREATE TABLE IF NOT EXISTS external_feedback (
+        session TEXT NOT NULL, message TEXT NOT NULL, rating TEXT NOT NULL, note TEXT NOT NULL, version TEXT NOT NULL,
+        PRIMARY KEY (session, message)
+      ) STRICT;
       CREATE TABLE IF NOT EXISTS navigation (
         id INTEGER PRIMARY KEY CHECK (id=1), prefs TEXT NOT NULL
       ) STRICT;
@@ -78,7 +82,23 @@ export function openState(home) {
       if (!result.changes) throw failure('conflict')
       return getDraft(chatId)
     },
+    externalFeedback(session, message, change) {
+      const current = db.prepare('SELECT rating,note,version FROM external_feedback WHERE session=? AND message=?').get(session, message)
+      if (!change) return current ? { ...current } : null
+      const { rating, note = '', version } = change
+      if (current?.rating === rating && current.note === note) return { ...current }
+      if (rating === null && !current) return null
+      if ((current?.version ?? null) !== version) throw failure('conflict')
+      if (!rating) {
+        db.prepare('DELETE FROM external_feedback WHERE session=? AND message=?').run(session, message)
+        return null
+      }
+      const next = randomUUID()
+      db.prepare('INSERT OR REPLACE INTO external_feedback VALUES (?,?,?,?,?)').run(session, message, rating, note, next)
+      return { rating, note, version: next }
+    },
     forget(chatId) {
+      db.prepare('DELETE FROM external_feedback WHERE session=?').run(chatId)
       db.prepare('DELETE FROM drafts WHERE chat=?').run(chatId)
       db.prepare('DELETE FROM sends WHERE chat=?').run(chatId)
     },

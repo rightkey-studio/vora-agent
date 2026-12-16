@@ -1,6 +1,6 @@
 # 文件和终端适配
 
-每个桌面窗口持有一个 [createWorkspace](index.mjs) 实例。主进程仅对系统选择器和可信拖放返回的路径调用 grantDirectory 和 grantFile。页面持有的 projectId、fileId 只在该窗口有效。关闭窗口时调用 close，释放授权并中断传输。
+每个桌面窗口持有一个 [createWorkspace](index.mjs) 实例。主进程对系统选择器、可信拖放和已登记项目内通过检查的路径调用 grantDirectory 和 grantFile。页面持有的 projectId、fileId 只在该窗口有效。关闭窗口时调用 close，释放授权并中断传输。
 
 ```text
 grantFile      -> fileId    -> files/read | media
@@ -9,8 +9,23 @@ projectId + fileId + name   -> files/upload
 projectId + name            -> files/download -> fileId
 ```
 
-文件服务限制到项目根目录中的普通文件。上传使用流式复制，完成后通过硬链接发布新文件。目标卷需要支持硬链接。重名、链接或非法文件名会使操作失败。下载返回文件授权。files/read 每次最多读取 1 MiB。media 支持单个字节范围、后缀和完整请求。范围无效时返回 416。
+files/* 服务处理授权目录根层的普通文件。上传使用流式复制，完成后通过硬链接发布新文件。目标卷需要支持硬链接。重名、链接或非法文件名会使操作失败。下载返回文件授权。files/read 每次最多读取 1 MiB。media 支持单个字节范围、后缀和完整请求。范围无效时返回 416。
 
 Host 通过 [createTerminalService](terminal.mjs) 调用 DSH terminalController.openForAgent。ownerFor 逐次核对任务、工作区和 Agent。终端使用该会话的沙箱策略。terminal/read 返回最新屏幕，最多 500 行和 256 KiB。传入 after 可等待 revision 更新。取消等待保留终端。terminal/close 和服务关闭负责释放终端。
 
-在仓库根目录运行 `node --test vora/packages/runtime-adapter/index.test.mjs`。测试使用临时目录、真实文件和模拟终端句柄。真实终端与 Windows 文件系统需要分别验收。
+## 项目文件与终端
+
+[项目文件服务](project-files.mjs) 使用当前窗口的授权。桌面进程逐次查询 Host 中的项目路径。页面只能提交工作区标识和以斜线分隔的相对路径。服务逐层校验目录，拒绝符号链接、硬链接、路径穿越、常见密钥文件和凭据目录。
+
+| 操作 | 行为 |
+| --- | --- |
+| `project-files/tree`、`project-files/watch` | 列出指定目录，等待一次变更通知。原生监控不可用时定期刷新。 |
+| `project-files/preview`、`project-files/save` | 预览授权媒体或最多 1 MiB 的 UTF-8 文本。保存前核对旧版本、项目授权与写入权限。通过同目录临时文件和重命名发布。 |
+| `project-files/grant`、`project-files/release` | 创建或释放单个项目文件的窗口授权。移除项目会撤销关联授权。 |
+| `project-files/open`、`project-files/reveal` | 请求系统应用打开允许的媒体与文档，或在文件管理器中定位文件。 |
+
+[项目服务](projects.mjs) 通过 workspaceRegistry 创建和移除登记。Git 操作仅作用于已登记的仓库根目录。它复用运行时预装的自研分支操作。移除项目时，服务关闭对应终端并拒绝正在启动的终端。
+
+`terminal/resize` 通过 DSH 的公开 attach 方法发送单条尺寸调整命令。收到提供方确认后，适配器释放临时输入通道并保留终端进程。
+
+在仓库根目录运行 `node --test vora/packages/runtime-adapter/*.test.mjs`。使用 `node vora/packages/runtime-adapter/project-smoke.mjs <runtime>` 验证两个实际项目、Git 分支、终端运行和中断、移除与恢复。脚本使用临时目录，要求本机有 Git 和对应平台的完整独立运行时。

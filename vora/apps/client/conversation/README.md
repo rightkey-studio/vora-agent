@@ -1,0 +1,37 @@
+# 伙伴与任务
+
+[Task.jsx](../Task.jsx) 在完整页面、伴随面板和分栏工作区之间保留同一个输入框。侧栏传入新的 `target` 对象。`{chatId}` 打开对话，`{createPartner: true}` 创建伙伴，`{managePartner: id, page}` 打开伙伴设置。设置默认显示首页。可传入 `memory` 或 `history` 直接进入对应页面。
+
+[会话控制器](session.mjs) 用 Host 返回的会话 ID 保存文字草稿。成功发送后清除当前草稿。发送结果未知时记录原始请求 ID，重新连接后查询状态。切换会话保留未发送附件和引用。退出应用会释放这些临时附件和引用。已发送消息中的附件由对应伙伴或任务保存。用户在编辑排队消息期间继续使用原有的保留期限和续期机制。
+
+## 自研代码复用与差异
+
+- 直接使用原版 SettingsDrawer、CreatePartnerDialog、PartnerAvatar、ModelControls、SuggestingInput、AddPicker、createChatStore 和 buildTimeline。设置、记忆、历史检索、队列和工具详情保留原组件的中文文案。英文界面下这些组件仍显示中文。
+- [Cards.mjs](Cards.mjs) 和 [conversation.css](conversation.css) 提取自 Vora Assistant 的 chat.js、chat-styles.js、settings-styles.js。颜色、字号和浮层改为读取独立客户端变量。审批和提问沿用原时间线位置。工具卡保留调用参数、执行结果和计划。思考步骤只显示状态。
+- 使用 react-markdown 和 remark-gfm 渲染 Markdown。只允许打开当前任务项目和伙伴已关联项目中的文件。下载操作调用系统保存对话框。外部链接仅显示文字。消息内文本附件预览最多读取开头约 64 KiB 的文字。二进制附件显示文件名和提示。
+- 右上角增加工作区入口和任务操作菜单。伴随面板保留原有返回操作。运行期间输入新消息可排队。纯文字消息还可选择插话。缺少 Codex 时可复制安装地址，安装后重新检查。语音按钮沿用原版接入提示。
+
+## 验证
+
+从仓库根目录运行。第二条命令需要已构建的独立运行时。
+
+```sh
+node --test vora/apps/client/conversation/conversation.test.mjs vora/packages/client-api/index.test.mjs
+node vora/apps/client/conversation/host-smoke.mjs <runtime>
+```
+
+[单元测试](conversation.test.mjs) 验证队列租期、草稿隔离、重复事件替换、文件路径与未知结果恢复。[Host 验证](host-smoke.mjs) 仅使用临时目录、离线 DSH 模型和脚本模拟的 Codex。验证包含两个伙伴、两个项目、普通对话、附件隔离、引用、记忆、排队编辑和移除。测试在 Codex 压缩后重启进程，继续原会话，再切回 DSH，检查交接摘要、插话去重和停止。真实提供方和桌面截图由迁移计划单独验收。
+
+## 语音按钮
+
+普通任务和伙伴共用[原版输入框](../../../packages/dsh-assistant/dsh/ui/chat.js)的语音入口。麦克风按钮提示“语音输入还在接入中”。伙伴空白输入框的通话按钮提示“语音通话还在接入中”。两个动作均保留草稿并恢复焦点。桌面维持麦克风权限关闭。输入框不会请求麦克风、录音、提交消息或调用外部服务。
+
+[assistantVoice](../../../packages/dsh-assistant/core/engine/voice-port.js) 负责伙伴语音任务委派和通话记录。输入框的两个提示均由 [VoiceButton](VoiceButton.jsx) 在本地显示。
+
+## H11 工具详情与敏感值
+
+展开工作过程，再选择工具。卡片沿用原版的成功、失败和未完成状态。未知工具直接显示原始工具名称。详情增加引擎、消息序号和时间，方便核对调用及返回顺序。
+
+[显示规则](../../../packages/client-api/tool-details.mjs)处理 Host 即将返回的工具行、错误、审批理由和实时事件。客户端在生成卡片前也应用这些规则。工具详情识别结构化凭据字段、常见密钥和令牌、认证头、地址密码、私钥及部分命令参数。匹配的值显示为 `[redacted]`。已发送的用户消息在页面上默认遮盖匹配值，用户可以按消息切换显示。原始数据库和模型输入保留原文。自定义格式、未标记的短字符串和附件内容可能包含无法识别的敏感值。
+
+从根目录执行 `node --test vora/apps/client/conversation/tool-details.test.mjs`。[测试](tool-details.test.mjs)将模拟 DSH 事件通过现有的 `eventRows` 写入临时伙伴数据库。关闭并重新打开数据库后，测试在 jsdom 中展开实际工具卡片，检查成功、失败、未知工具、敏感值遮盖和结果重写去重。实时事件另行检查游标与原始数据保持不变。

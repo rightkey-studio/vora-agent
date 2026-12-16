@@ -10,7 +10,9 @@ if (process.isMainFrame) {
   contextBridge.exposeInMainWorld('vora', {
     async request(operation, payload = {}, id) {
       const result = await ipcRenderer.invoke('vora:request', operation, payload, id)
-      if (!result.ok) throw Object.assign(new Error(result.code), { code: result.code })
+      // Electron clones Error instances without custom properties. A plain rejection
+      // preserves the public code used for retry, conflict and access decisions.
+      if (!result.ok) return Promise.reject({ code: result.code, message: result.code })
       return result.value
     },
     subscribe(listener) {

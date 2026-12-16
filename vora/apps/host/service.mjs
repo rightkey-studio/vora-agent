@@ -3,6 +3,10 @@ import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { ApiError, validate } from '../../packages/client-api/index.mjs'
+import { displayChat } from '../../packages/client-api/tool-details.mjs'
+import { createTools } from './tools.mjs'
+import { createProjects } from '../../packages/runtime-adapter/projects.mjs'
+import { createAutomation } from './automation/index.mjs'
 import { createTerminalService } from '../../packages/runtime-adapter/terminal.mjs'
 import { failure, openState } from './state.mjs'
 
@@ -56,6 +60,10 @@ export async function createService({ ctx, home, runtime, emit = () => {}, testM
       return { ctx, agent, workspace }
     },
   })
+  const tools = createTools({ ctx, registry, conductor, state })
+  const projects = createProjects({ ctx, runtime, terminal })
+  const automation = createAutomation({ ctx, registry, conductor, dsh, home, runtime })
+  const stopMcp = ctx.on('mcp-manager/status', () => emit({ type: 'mcp.changed' }))
   function watch(chatId) {
     if (subscriptions.has(chatId)) return
     const stop = conductor.subscribe(chatId, event => {
@@ -71,6 +79,7 @@ export async function createService({ ctx, home, runtime, emit = () => {}, testM
   }
   async function execute(operation, payload, signal) {
     const { chatId } = payload
+    if (operation.startsWith('workspace/')) return projects.request(operation, payload, signal)
     if (operation.startsWith('terminal/')) return terminal.request(operation, payload, { signal })
     if (pluginReads.has(operation)) return pluginRead(ctx, operation, signal)
     const owner = chatId ?? payload.sessionId
@@ -80,7 +89,10 @@ export async function createService({ ctx, home, runtime, emit = () => {}, testM
         throw failure('access-denied')
       }
     }
+    if (operation.startsWith('tools/') || operation.startsWith('feedback/')) return tools(operation, payload, signal)
+    if (operation.startsWith('automation/')) return automation.request(operation, payload, { signal })
     switch (operation) {
+      case 'partners/file': return { data: conductor.chat(chatId).attachments().readFile({ id: payload.id }).toString('base64') }
       case 'partners/status': return status(payload)
       case 'navigation/get': return state.getNavigation()
       case 'navigation/set': return state.saveNavigation(payload)
@@ -107,14 +119,16 @@ export async function createService({ ctx, home, runtime, emit = () => {}, testM
       case 'partners/chat':
         watch(chatId)
         break
+      case 'partners/steer':
       case 'partners/send': {
-        const first = state.reserve(payload)
+        const steering = operation === 'partners/steer'
+        const first = state.reserve(steering ? { ...payload, steering } : payload)
         if (status(payload).status !== 'unknown') return { clientId: payload.clientId, duplicate: true }
         if (!first) throw failure('unknown-outcome')
         watch(chatId)
         setModel?.(registry, conductor.sessionIdOf(chatId))
         try {
-          const result = await rpc(operation, payload, signal)
+          const result = steering ? await conductor.steer(chatId, payload) : await rpc(operation, payload, signal)
           if (signal.aborted) throw failure('unknown-outcome')
           return result
         } catch (error) {
@@ -124,7 +138,8 @@ export async function createService({ ctx, home, runtime, emit = () => {}, testM
       }
     }
     if (!isPartnerEndpoint(operation)) throw failure('unsupported-operation')
-    return rpc(operation, payload, signal)
+    const reply = await rpc(operation, payload, signal)
+    return operation === 'partners/chat' || operation === 'partners/events' ? displayChat(reply) : reply
   }
 
   return {
@@ -149,9 +164,12 @@ export async function createService({ ctx, home, runtime, emit = () => {}, testM
     async close() {
       if (lifetime.signal.aborted) return
       lifetime.abort()
+      stopMcp()
       for (const unsubscribe of subscriptions.values()) unsubscribe()
       await Promise.allSettled([...pending])
-      try { await terminal.close() } finally { state.close() }
+      try { await automation.close() } finally {
+        try { await terminal.close() } finally { state.close() }
+      }
     },
   }
 }

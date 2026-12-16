@@ -1,8 +1,16 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
-import { Button, Composer, Dialog, Menu, Message, ScrollArea, ToolCard, Tooltip } from '../../packages/ui/index.jsx'
+import { Button, Composer, Menu, ScrollArea, Tooltip } from '../../packages/ui/index.jsx'
 import { Icon } from '../../packages/icons/index.jsx'
-import { buildTimeline, toolName, workSummary } from '../../packages/dsh-assistant/dsh/ui/timeline.js'
+import { AddPicker, ModelControls, SuggestingInput, commandOf } from '../../packages/dsh-assistant/dsh/ui/composer-tools.js'
+import { AvatarCache, PartnerAvatar, createAvatarCache } from '../../packages/dsh-assistant/dsh/ui/avatars.js'
+import { PortalContainer, TooltipProvider } from '../../packages/dsh-assistant/dsh/ui/controls.js'
+import { taskSession, initial } from './conversation/session.mjs'
+import { Files, PartnerSide, QuestionCard, QueuePanel, StoredImage, WorkingLamp } from './conversation/Cards.mjs'
+import { Actions } from './conversation/Actions.jsx'
+import { VoiceButton } from './conversation/VoiceButton.jsx'
+import { Timeline } from './conversation/Timeline.jsx'
+import './conversation/conversation.css'
 import avatar from '../../packages/dsh-theme/assets/brand/vora-agent-avatar.webp'
 import wordmark from '../../packages/dsh-theme/assets/brand/vora-agent-wordmark.svg'
 import whale from '../../packages/dsh-theme/assets/brand/deepseek-mark.svg'
@@ -10,11 +18,20 @@ import './task.css'
 
 const labels = {
   zh: {
+    workspace: '打开工作区', finishDraft: '请先处理当前草稿', createPartner: '创建伙伴', manage: '伙伴设置', memory: '记忆', search: '历史检索', noMatches: '没有符合条件的消息',
+    rename: '重命名', delete: '删除任务', deleteWarning: '这项操作将永久删除任务记录。', more: '更多操作',
+    engines: '模型来源', login: '打开登录', restore: '恢复使用', connected: '已连接', disconnected: '已断开',
+    'signed-out': '请重新登录 Codex', missing: '找不到文件或消息，请检查项目和访问权限', unavailable: '暂时无法连接',
+    missingCodex: '安装 ChatGPT 桌面版或 Codex 命令行工具后，请重新检查。', copied: '已复制', copyDownload: '复制下载地址',
+    compact: '压缩上下文', compacted: '已完成上下文压缩', unchanged: '当前上下文无需压缩', paused: '伙伴已暂停', resume: '恢复',
+    older: '更早的消息', steer: '插话', queue: '排队发送', edit: '正在编辑队列中的消息', detached: '原消息已离开队列，可作为新消息发送',
+    save: '保存更改', retry: '重新发送', replying: '正在回复', open: '打开文件', reveal: '显示所在位置', download: '另存为',
+    image: '图片', binary: '此文件不支持文字预览。', registered: '下一条消息将使用',
     confirmChange: '确认更改', cancel: '取消', expand: '放大输入框', shrink: '缩小输入框',
     fullWarning: '完全访问可修改任意文件并联网执行命令，后续操作将无需审批。', switchEngine: '切换引擎会创建新会话，仅带入最近的对话及摘要。',
     connecting: '正在连接', ready: '已连接', offline: '连接中断，正在恢复', refresh: '刷新', create: '新对话',
     placeholder: name => '给 ' + name + ' 发消息', empty: name => '和 ' + name + ' 说点什么吧',
-    send: '发送', stop: '停止', reject: '拒绝', allow: '允许', confirm: '允许执行这项操作吗？',
+    send: '发送', stop: '停止', reject: '拒绝', allow: '批准', confirm: '需要批准',
     messages: '任务消息', query: '查询发送结果', saved: '草稿已保存', saving: '正在保存',
     unknown: '发送结果未知，请稍后再次查询', queued: '消息已排队', accepted: '消息已收到',
     failed: '操作未完成，请刷新任务并检查连接', conflict: '草稿已更改，请刷新后核对',
@@ -23,6 +40,15 @@ const labels = {
     tool: '工具', notice: '任务状态已更新', tooLarge: '附件过大，请选择较小的文件',
   },
   en: {
+    workspace: 'Open workspace', finishDraft: 'Finish your current draft first', createPartner: 'Create partner', manage: 'Partner settings', memory: 'Memory', search: 'Search history', noMatches: 'No matching messages',
+    rename: 'Rename', delete: 'Delete task', deleteWarning: 'This permanently deletes task history.', more: 'More actions',
+    engines: 'Model sources', login: 'Sign in', restore: 'Reconnect', connected: 'Connected', disconnected: 'Disconnected',
+    'signed-out': 'Sign in to Codex again', missing: 'File or message unavailable. Check project access.', unavailable: 'Unavailable',
+    missingCodex: 'Install the ChatGPT desktop app or Codex CLI and check again.', copied: 'Copied', copyDownload: 'Copy download link',
+    compact: 'Compact context', compacted: 'Context compacted', unchanged: 'No compaction needed', paused: 'Partner paused', resume: 'Resume',
+    older: 'Earlier messages', steer: 'Steer', queue: 'Queue message', edit: 'Editing a queued message', detached: 'No longer queued. Send as a new message.',
+    save: 'Save changes', retry: 'Retry', replying: 'Replying', open: 'Open file', reveal: 'Show in folder', download: 'Save as',
+    image: 'Image', binary: 'Text preview unavailable.', registered: 'The next message will use',
     confirmChange: 'Confirm change', cancel: 'Cancel', expand: 'Expand input', shrink: 'Collapse input',
     fullWarning: 'Full access allows file changes and network commands without approval.', switchEngine: 'Switching engines creates a new session with recent messages and a summary.',
     connecting: 'Connecting', ready: 'Connected', offline: 'Reconnecting', refresh: 'Refresh', create: 'New chat',
@@ -35,162 +61,6 @@ const labels = {
     ask: 'Ask first', auto: 'Auto review', full: 'Full access', work: 'Work details', interrupted: 'Stopped',
     tool: 'Tool', notice: 'Task updated', tooLarge: 'Choose a smaller file.',
   },
-}
-
-const initial = { connection: 'connecting', text: '', files: [], chat: null, ready: false, status: '', saved: '' }
-
-// A single mounted editor serves the full page and the side panel. Only its current generation may commit reads.
-function taskSession(render, onOpen) {
-  const request = window.vora.request
-  let view = initial
-  let chatId = localStorage.getItem('activeChat')
-  let revision = 0
-  let generation = 0
-  let serial = 0
-  let disposed = false
-  let writes = Promise.resolve()
-  const drafts = new Map()
-  function update(change) {
-    if (disposed) return
-    view = { ...view, ...change }
-    render(view)
-  }
-  const current = turn => !disposed && generation === turn
-  function report(error) { update({ status: error.code === 'conflict' ? 'conflict' : 'failed', saving: false }) }
-  function save(text) {
-    const turn = generation
-    const id = chatId
-    drafts.set(id, text)
-    update({ text, saved: 'saving' })
-    writes = writes.catch(() => {}).then(async () => {
-      if (!current(turn)) return
-      const result = await request('draft/save', { chatId: id, text, revision })
-      if (!current(turn)) return
-      revision = result.revision
-      if (drafts.get(id) === text) {
-        drafts.delete(id)
-        localStorage.removeItem('unsaved:' + id)
-        update({ saved: 'saved' })
-      }
-    })
-    writes.catch(error => { if (current(turn)) { update({ saved: '' }); report(error) } })
-    return writes
-  }
-  async function refresh() {
-    const read = ++serial
-    const turn = generation
-    const snapshot = await request('partners/chat', { chatId })
-    if (current(turn) && read === serial) update({ chat: snapshot })
-  }
-  async function query() {
-    const turn = generation
-    const clientId = localStorage.getItem('lastSend:' + chatId)
-    if (!clientId) return
-    const { status } = await request('partners/status', { chatId, clientId })
-    if (!current(turn)) return
-    if (status !== 'unknown') localStorage.removeItem('pending:' + chatId)
-    update({ unknown: status === 'unknown', status })
-    await refresh()
-  }
-  async function model() {
-    const turn = generation
-    const result = await request('partners/model', { chatId })
-    if (current(turn)) update({ model: result })
-  }
-  async function open(destination) {
-    const turn = ++generation
-    update({ ready: false, status: '', sending: false, saved: '' })
-    const id = typeof destination === 'string' ? destination : (await request('tasks/draft', destination || {})).id
-    if (!current(turn)) return
-    const [draft, chat] = await Promise.all([request('draft/get', { chatId: id }), request('partners/chat', { chatId: id })])
-    if (!current(turn)) return
-    localStorage.setItem('activeChat', id)
-    const files = chatId === id ? view.files : []
-    chatId = id
-    revision = draft.revision
-    writes = Promise.resolve()
-    const unsaved = drafts.get(id) ?? localStorage.getItem('unsaved:' + id)
-    const unknown = Boolean(localStorage.getItem('pending:' + id))
-    update({ chat, id, files, text: unsaved ?? draft.text, ready: true, model: null, unknown, query: Boolean(localStorage.getItem('lastSend:' + id)) })
-    if (unsaved !== null) save(unsaved)
-    void model().catch(() => { if (current(turn)) update({ model: null }) })
-    if (unknown) await query()
-  }
-  async function connect(state) {
-    if (disposed) return
-    if (state.state === 'ready') {
-      update({ connection: 'ready' })
-      await open(chatId)
-    } else {
-      generation++
-      update({ connection: 'offline', ready: false })
-    }
-  }
-  async function change(destination) {
-    if (!view.ready || view.sending || view.unknown) return
-    await writes
-    if (disposed) return
-    onOpen()
-    await open(destination)
-  }
-  async function send() {
-    if (!view.ready || view.sending || view.unknown || (!view.text.trim() && !view.files.length)) return
-    const turn = generation
-    const id = chatId
-    const clientId = crypto.randomUUID()
-    update({ sending: true })
-    try {
-      await save(view.text)
-      if (!current(turn)) return
-      localStorage.setItem('lastSend:' + id, clientId)
-      localStorage.setItem('pending:' + id, clientId)
-      update({ query: true })
-      const result = await request('partners/send', { chatId: id, clientId, text: view.text,
-        ...(view.files.length ? { files: view.files } : {}) })
-      if (!current(turn)) return
-      localStorage.removeItem('pending:' + id)
-      update({ status: result.duplicate ? 'accepted' : '', files: [] })
-      await save('')
-      await refresh()
-    } catch (error) {
-      if (current(turn)) {
-        if (localStorage.getItem('pending:' + id)) update({ unknown: true, status: 'unknown' })
-        else report(error)
-      }
-    } finally {
-      if (current(turn)) update({ sending: false })
-    }
-  }
-  async function act(operation, args = {}) {
-    const turn = generation
-    await request(operation, { chatId, ...args })
-    if (!current(turn)) return
-    if (operation.endsWith('/set')) await model()
-    else await refresh()
-  }
-  async function attach(file) {
-    const turn = generation
-    if (file.size > 24 * 1024 * 1024) return update({ status: 'tooLarge' })
-    const reader = new FileReader()
-    reader.onload = () => {
-      if (current(turn)) update({ files: [...view.files, { name: file.name, data: reader.result.split(',')[1] }] })
-    }
-    reader.onerror = () => { if (current(turn)) update({ status: 'failed' }) }
-    reader.readAsDataURL(file)
-  }
-  const unsubscribe = window.vora.subscribe(event => {
-    if (event.type === 'chat-changed' && event.chatId === chatId && view.ready) void refresh().catch(report)
-    if (event.type === 'host.status') void connect(event).catch(report)
-    if (event.type === 'desktop.command' && event.command === 'newChat') void change().catch(report)
-  })
-  const reload = () => request('host/status', {}).then(connect)
-  void reload().catch(report)
-  void request('workspaces/list', {}).then(({ workspaces }) => update({ workspaces })).catch(report)
-  return {
-    save, send, reload, act, change, query, report, attach,
-    remove: index => update({ files: view.files.filter((_, i) => i !== index) }),
-    dispose() { disposed = true; unsubscribe() },
-  }
 }
 
 function Brand() {
@@ -211,74 +81,26 @@ function TaskMenu({ label, items, icon, disabled }) {
   } />
 }
 
-function ModelControls({ data, chatId, act, t, lang, disabled }) {
-  const [detail, setDetail] = useState(null)
-  const [confirm, setConfirm] = useState(null)
-  const route = data?.route
-  const engine = route?.engine
-  const provider = route?.provider ?? data?.catalog?.fallback?.provider
-  const model = route?.model ?? data?.catalog?.fallback?.model
-  useEffect(() => {
-    setDetail(null)
-    if (!engine || !provider || !model) return
-    let live = true
-    window.vora.request('partners/model/describe', { chatId, engine, provider, model })
-      .then(result => { if (live) setDetail(result) }, () => { if (live) setDetail(null) })
-    return () => { live = false }
-  }, [chatId, engine, provider, model])
-  if (!data) return null
-  const models = data.catalog.sources.flatMap(source => source.models.map(row => ({
-    name: row.name, engine: source.engine, provider: source.id, model: row.id,
-  })))
-  const current = models.find(item => item.engine === engine && item.provider === provider && item.model === model)
-  const permission = data.permissionModes
-  const effort = detail?.efforts?.find(item => item.id === (route?.reasoningEffort ?? detail.defaultEffort))
-  return <>
-    <TaskMenu label={current?.name ?? model ?? t.model} disabled={disabled} items={models.map(item => {
-      const select = () => act('partners/model/set', { engine: item.engine, model: item.model, provider: item.provider })
-      return { label: item.name, onSelect: () => item.engine === data.engine ? select() : setConfirm({ select, reason: t.switchEngine }) }
-    })} />
-    {detail?.efforts?.length > 0 && <TaskMenu label={effort?.name ?? t.effort} disabled={disabled}
-      items={detail.efforts.map(row => ({ label: row.name ?? row.id, onSelect: () => act('partners/model/set', {
-        engine, provider, model, ...(row.id === detail.defaultEffort ? {} : { reasoningEffort: row.id }),
-      }) }))} />}
-    {permission && <TaskMenu label={t[permission.current]} disabled={disabled} items={permission.options.map(option => {
-      const select = () => act('partners/permission/set', { mode: option.id })
-      return { label: t[option.id], onSelect: () => option.id === 'full' ? setConfirm({ select, reason: t.fullWarning }) : select() }
-    })} />}
-    <Dialog open={Boolean(confirm)} onOpenChange={open => { if (!open) setConfirm(null) }}
-      title={t.confirmChange} description={confirm?.reason} closeLabel={t.cancel} footer={<>
-        <Button onClick={() => setConfirm(null)}>{t.cancel}</Button>
-        <Button variant="primary" onClick={() => { confirm.select(); setConfirm(null) }}>{t.allow}</Button>
-      </>} />
-  </>
-}
-
-function Timeline({ chat, t, lang }) {
-  return buildTimeline(chat.messages).map(item => {
-    if (item.kind === 'work') return <ToolCard key={item.key} title={lang === 'zh' ? workSummary(item.steps) : t.work}>
-      {item.steps.map(step => <div key={step.key}>{step.kind === 'tool' ? toolName(step) : t.work}</div>)}
-    </ToolCard>
-    const { message } = item
-    const content = message.content
-    const text = content?.text || message.text || (content?.kind === 'interrupted' ? t.interrupted : t.notice)
-    return <Message key={item.key} role={message.role}>{text}</Message>
-  })
-}
-
 /** Keep one editor and one Host subscription while the shell changes its placement. */
-export function Task({ lang, visible, compact, collapsed, onOpen, target }) {
+export function Task({ lang, visible, compact, collapsed, onOpen, target, notify, onWorkspace }) {
   const t = labels[lang]
   const [view, render] = useState(initial)
+  const [container, setContainer] = useState(null)
+  const [dialog, setDialog] = useState(null)
+  const [mention, setMention] = useState(null)
+  const [avatars] = useState(() => createAvatarCache(partnerId => window.vora.request('partners/avatar', { partnerId })))
   const input = useRef(null)
   const fileInput = useRef(null)
   const scroll = useRef(null)
   const pinned = useRef(true)
+  const before = useRef(null)
   const commands = useRef(null)
   const open = useRef(onOpen)
+  const active = useRef(visible)
   open.current = onOpen
+  active.current = visible
   useEffect(() => {
-    const session = taskSession(render, () => open.current?.())
+    const session = taskSession(render, () => open.current?.(), () => active.current)
     commands.current = session
     return session.dispose
   }, [])
@@ -287,46 +109,93 @@ export function Task({ lang, visible, compact, collapsed, onOpen, target }) {
     if (session) void session[name](...args).catch(session.report)
   }
   useEffect(() => {
+    setDialog(null)
     if (target?.chatId) run('change', target.chatId)
+    if (target?.createPartner) setDialog({ action: 'create' })
+    if (target?.managePartner) setDialog({ action: 'manage', partnerId: target.managePartner, page: target.page })
   }, [target])
-  const { chat, ready, sending, text, files, unknown } = view
+  const { chat, ready, sending, unknown, store, id } = view
+  const { files = [], images = [], quote, edit } = view.draft ?? {}
+  const text = edit ? view.draft.text : view.text
   const interaction = chat?.interactions.find(row => row.kind === 'approval')
-  const starting = !compact && !chat?.partner && !chat?.messages.length && !chat?.task?.running
-  const stop = (chat?.task?.running || chat?.partner?.running || interaction) && !text.trim() && !files.length
+  const subject = chat?.partner ?? chat?.task
+  const live = Boolean(subject?.running || chat?.interactions.length)
+  const starting = !compact && !chat?.partner && !chat?.messages.length && !live
+  const empty = !text.trim() && !files.length && !images.length
+  const stop = live && !edit && empty
   const act = (method, payload) => run('act', method, payload)
-  const disabled = !ready || sending
+  const disabled = !ready || sending || ['holding', 'saving', 'sending'].includes(edit?.phase)
+  const locked = disabled || unknown
+  const paused = chat?.partner?.status === 'paused'
+  const engineOff = subject?.engine?.available === false
   const name = chat?.partner?.name || (compact ? 'Vora' : 'Agent')
   const title = chat?.partner?.name || chat?.task?.title || (compact ? 'Vora' : t.create)
-  const answer = decision => act('partners/respond', { interactionId: interaction.id, answer: { decision } })
+  const answer = decision => run('respond', interaction, { decision })
+  const modify = patch => commands.current.modify(patch)
+  const call = commands.current?.partnerRequest ?? window.vora.request
+  const workspace = view.workspaces?.find(row => row.path === chat?.task?.project?.path)
   useLayoutEffect(() => {
     if (ready) document.body.dataset.ready = 'yes'
     if (visible && ready && !sending && !document.querySelector('[role="dialog"]')) input.current?.focus({ preventScroll: true })
-  }, [visible, compact, ready, sending, view.id])
+  }, [visible, compact, ready, sending, id, edit?.phase])
+  useLayoutEffect(() => { pinned.current = true; before.current = null; setMention(null) }, [id])
   useLayoutEffect(() => {
     const node = scroll.current
-    if (visible && node && pinned.current) node.scrollTop = node.scrollHeight
-  }, [chat, visible, compact])
+    if (!visible || !node) return
+    if (before.current !== null && !view.loadingOlder) {
+      node.scrollTop = node.scrollHeight - before.current
+      before.current = null
+    } else if (pinned.current) node.scrollTop = node.scrollHeight
+  }, [chat, visible, compact, view.loadingOlder])
+  function insert(reference, target) {
+    const at = target?.start ?? text.length
+    const after = text.slice(target?.end ?? at)
+    const prefix = text.slice(0, at)
+    const separator = !target && prefix && !/\s$/.test(prefix) ? ' ' : ''
+    const inserted = reference ? separator + reference + (after.startsWith(' ') ? '' : ' ') : ''
+    run('save', prefix + inserted + after)
+    requestAnimationFrame(() => {
+      if (localStorage.activeChat !== id) return
+      input.current?.focus()
+      input.current?.setSelectionRange(at + inserted.length, at + inserted.length)
+    })
+  }
+  function send() {
+    if (stop) return act('partners/interrupt')
+    pinned.current = true
+    if (!edit && !files.length && !images.length && !quote && commandOf(text)) return run('compact', true)
+    run('send')
+  }
   const newChat = <Tooltip label={collapsed ? t.create : null}>
-    <Button id="new" className="task-new" variant="ghost" aria-label={t.create} disabled={disabled || unknown} onClick={() => run('change')}>
+    <Button id="new" className="task-new" variant="ghost" aria-label={t.create} disabled={disabled} onClick={() => run('change')}>
       <Icon name="plus" size={16} /><span>{t.create}</span>
     </Button>
   </Tooltip>
   const nav = document.getElementById('task-create')
-  return <>
+  return <AvatarCache.Provider value={avatars}>
     {nav && createPortal(newChat, nav)}
-    <section className="task-page" hidden={!visible} data-compact={!!compact} data-start={starting} aria-label={t.messages}>
+    <PortalContainer.Provider value={container}><TooltipProvider>
+    <section ref={setContainer} className="task-page" hidden={!visible} data-compact={!!compact} data-start={starting}
+      onDropCapture={event => {
+        if (event.nativeEvent.isTrusted && event.dataTransfer.files.length && !locked) commands.current.beginDrop()
+      }}
+      data-task={chat?.task?.id} data-partner={chat?.partner?.id} aria-label={t.messages}>
       <header className="task-heading">
         {!starting && <>
-          {(chat?.partner || compact) && <img className="task-avatar" src={avatar} alt="" />}
+          {chat?.partner ? <PartnerAvatar partner={chat.partner} /> : compact && <img className="task-avatar" src={avatar} alt="" />}
           <span className="task-title">{title}</span>
+          {live && <WorkingLamp label={t.replying} />}
         </>}
         {!nav && newChat}
         <span id="connection" data-connected={ready}>{t[view.connection]}</span>
         <Tooltip label={t.refresh}>
-          <Button id="refresh" size="icon" variant="ghost" aria-label={t.refresh} onClick={() => run('reload')}>
+          <Button id="refresh" size="icon" variant="ghost" aria-label={t.refresh} disabled={sending} onClick={() => run('reload')}>
             <Icon name="refresh" size={16} />
           </Button>
         </Tooltip>
+        <Actions {...{ view, t, run, call, disabled, notify, dialog, setDialog, live }} />
+        {!compact && onWorkspace && <Tooltip label={t.workspace}><Button id="open-workspace" size="icon" variant="ghost"
+          aria-label={t.workspace} disabled={!ready || Boolean(chat?.task?.project && !workspace)} onClick={() => onWorkspace(workspace, view.id)}><Icon name="panelRight" size={16} /></Button></Tooltip>}
       </header>
       <div className="task-stage">
         <ScrollArea id="messages" ref={scroll} className="task-scroll" aria-label={t.messages} role="log"
@@ -335,46 +204,84 @@ export function Task({ lang, visible, compact, collapsed, onOpen, target }) {
             pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight < 80
           }}>
           <div className="task-column">
-            {chat && !chat.messages.length && !starting && <p className="task-empty">{t.empty(name)}</p>}
-            {chat && <Timeline chat={chat} t={t} lang={lang} />}
-            {chat?.streaming?.text && <Message role="stream">{chat.streaming.text}</Message>}
+            {chat?.hasMore && <Button variant="ghost" className="pc-older" disabled={view.loadingOlder} onClick={() => {
+              before.current = scroll.current.scrollHeight - scroll.current.scrollTop
+              run('older')
+            }}>{t.older}</Button>}
+            {chat && !chat.messages.length && !starting && !live && <p className="task-empty">{t.empty(name)}</p>}
+            {chat && <Timeline key={id} {...{ chat, t, lang, store, notify, live }} workspace={workspace ?? view.linked} chatId={id}
+              onJump={key => run('jump', key)} onQuote={message => {
+                if (locked) return
+                const { text, images, files } = message.content
+                modify({ quote: { messageId: message.id, role: message.role, text: text?.slice(0, 120) ?? '', images: images?.length, files: files?.length } })
+                input.current?.focus()
+              }} onRetry={message => run('retry', message)} />}
+            {interaction ? <PartnerSide>
+              <section id="approval" className="pc-card" aria-label={t.confirm}>
+                <h3 className="pc-card-title">{t.confirm}</h3>
+                <p className="pc-card-text" id="reason">{interaction.reason}</p>
+                {interaction.toolName && <code className="pc-card-meta">{interaction.toolName}</code>}
+                <div className="pc-card-actions">
+                  <Button id="reject" size="sm" disabled={!ready} onClick={() => answer('reject')}>{t.reject}</Button>
+                  <Button id="allow" size="sm" variant="primary" disabled={!ready} onClick={() => answer('allow')}>{t.allow}</Button>
+                </div>
+              </section>
+            </PartnerSide> : <aside id="approval" hidden />}
+            {chat?.interactions.filter(row => row.kind !== 'approval').map(row =>
+              <PartnerSide key={row.id}><QuestionCard interaction={row} onAnswer={answer => commands.current.respond(row, answer)} /></PartnerSide>)}
           </div>
         </ScrollArea>
         <div className="task-column task-dock">
           {starting && <Brand />}
-          <aside id="approval" hidden={!interaction}>
-            <span id="reason">{interaction?.reason || t.confirm}</span>
-            <Button id="reject" disabled={!ready} onClick={() => answer('reject')}>{t.reject}</Button>
-            <Button id="allow" variant="primary" disabled={!ready} onClick={() => answer('allow')}>{t.allow}</Button>
-          </aside>
-          {files.map((file, index) => <Button key={index} size="sm" disabled={disabled}
-            aria-label={t.remove + ' ' + file.name} onClick={() => commands.current.remove(index)}>{file.name}<Icon name="close" size={14} /></Button>)}
+          {chat && <QueuePanel chat={chat} store={store} chatId={id} edit={edit} />}
+          {view.notice && <div className="pc-error" role="alert">{view.notice}<Button size="sm" onClick={() => store.dismissNotice(id)}>{t.cancel}</Button></div>}
+          {engineOff && <div className="pc-error" role="status">{subject.engine.message}<Button size="sm" onClick={() => setDialog({ action: 'engines' })}>{t.engines}</Button></div>}
+          {paused && <div className="pc-composer-chip">{t.paused}<Button size="sm" onClick={() => store.resumePartner(id).then(() => run('refresh'))}>{t.resume}</Button></div>}
+          {edit && <div className="pc-composer-chip"><span>{edit.phase === 'detached' ? t.detached : t.edit}</span>
+            <Button size="sm" disabled={disabled} onClick={() => store.cancelEdit(id)}>{t.cancel}</Button></div>}
+          {quote && <div className="pc-composer-chip"><span>{quote.text || t.image}</span>
+            <Button size="sm" disabled={locked} onClick={() => modify({ quote: null })}>{t.remove}</Button></div>}
+          <Files files={files} busy={locked} onRemove={item => modify({ files: files.filter(file => file !== item) })} />
+          {images.length > 0 && <div className="pc-thumbs">{images.map(item =>
+            <Button key={item.key} aria-label={t.remove + ' ' + item.name} disabled={locked} onClick={() => modify({ images: images.filter(image => image !== item) })}>
+              {item.kind === 'stored' ? <StoredImage store={store} chatId={id} image={item} /> :
+                <img className="pc-thumb" alt={item.name} src={'data:' + item.mediaType + ';base64,' + item.data} />}<Icon name="close" size={14} />
+            </Button>)}</div>}
           <div className="task-feedback">
             <span id="status" role="status">{t[view.status]}</span>
             <Button id="query" size="sm" variant="ghost" hidden={!view.query} disabled={disabled} onClick={() => run('query')}>{t.query}</Button>
             <span id="saved" role="status">{t[view.saved]}</span>
           </div>
-          <input hidden type="file" ref={fileInput} onChange={event => {
-            const file = event.target.files[0]
-            if (file) run('attach', file)
+          <input hidden type="file" multiple ref={fileInput} onChange={event => {
+            run('attach', [...event.target.files])
             event.target.value = ''
           }} />
-          <Composer id="draft" ref={input} value={text} disabled={disabled} placeholder={t.placeholder(name)}
+          <Composer id="draft" ref={input} value={text} disabled={locked} placeholder={t.placeholder(name)}
+            chatId={id} lang={lang} InputComponent={SuggestingInput} onMention={target => setMention({ id: Date.now(), target })} onNotice={notify}
             onChange={value => flushSync(() => commands.current.save(value))}
-            sendId={stop ? 'stop' : 'send'} sendLabel={stop ? t.stop : t.send}
-            sendDisabled={!stop && (unknown || (!text.trim() && !files.length))}
-            onSend={() => stop ? act('partners/interrupt') : run('send')} expandLabel={t.expand} shrinkLabel={t.shrink}
-            header={starting && <TaskMenu label={chat?.task?.project?.name ?? t.dialogue} icon="message" disabled={disabled} items={[
+            onPaste={event => { if (event.clipboardData.files.length) { event.preventDefault(); run('attach', [...event.clipboardData.files]) } }}
+            mainAction={chat?.partner && !edit && empty && !live ? <VoiceButton call {...{ lang, notify, input }} /> : null}
+            sendId={stop ? 'stop' : 'send'} sendLabel={stop ? t.stop : edit?.phase === 'editing' ? t.save : live ? t.queue : t.send}
+            sendDisabled={!stop && (unknown || empty || (!edit && (paused || engineOff)))}
+            onSend={send} expandLabel={t.expand} shrinkLabel={t.shrink}
+            header={starting && <TaskMenu label={chat?.task?.project?.name ?? t.dialogue} icon={chat?.task?.project ? "folder" : "message"} disabled={disabled} items={[
               { label: t.dialogue, onSelect: () => run('change') },
               ...(view.workspaces ?? []).map(item => ({ label: item.title || item.path, onSelect: () => run('change', { workingDir: item.path }) })),
             ]} />}
-            leading={<Tooltip label={t.attach}><Button size="icon" aria-label={t.attach} disabled={disabled} onClick={() => fileInput.current.click()}>
-              <Icon name="plus" size={18} />
-            </Button></Tooltip>}>
-            <ModelControls key={view.id} data={view.model} chatId={view.id} act={act} t={t} lang={lang} disabled={disabled} />
+            leading={<AddPicker key={id} call={call} chatId={id} busy={locked} request={mention}
+              onInsert={insert} onRemoveMention={target => insert('', target)} onClose={() => input.current?.focus()}
+              onAttach={() => fileInput.current.click()} onNotice={notify} />}>
+            {chat && <ModelControls key={id} call={window.vora.request} chatId={id} onNotice={notify}
+              onOpenEngines={() => setDialog({ action: 'engines' })} conversed={chat.messages.some(row => row.role === 'user')}
+              engineSwitch={chat.messages.findLast(row => row.role === 'agent_switch')?.id}
+              modelChange={chat.messages.findLast(row => row.content?.kind === 'model-change')?.id}
+              onSwitchRegistered={({ engine, model }) => notify(t.registered + ' ' + engine + ' · ' + model)} />}
+            {live && !stop && !edit && !quote && !files.length && !images.length && <Button id="steer" size="sm" disabled={locked} onClick={() => run('send', true)}>{t.steer}</Button>}
+            <VoiceButton {...{ lang, notify, input }} />
           </Composer>
         </div>
       </div>
     </section>
-  </>
+    </TooltipProvider></PortalContainer.Provider>
+  </AvatarCache.Provider>
 }

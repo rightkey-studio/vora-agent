@@ -6,7 +6,10 @@ import { navigation } from '../../packages/client-api/navigation.mjs'
 import { Button, Menu, ScrollArea, Tooltip, UIProvider, useToast } from '../../packages/ui/index.jsx'
 import { attachMenuHighlight } from '../../packages/ui/menu-highlight.mjs'
 import { Icon } from '../../packages/icons/index.jsx'
-import avatar from '../../packages/dsh-theme/assets/brand/vora-agent-avatar.webp'
+import { AvatarCache, PartnerAvatar, createAvatarCache } from '../../packages/dsh-assistant/dsh/ui/avatars.js'
+import { Workspace } from './workspace/Workspace.jsx'
+import { Automation } from './automation/index.jsx'
+import { Mcp } from './tools/Mcp.jsx'
 import { Task } from './Task.jsx'
 import { Content } from './Content.jsx'
 import { Settings, NavigationEditor } from './Settings.jsx'
@@ -16,6 +19,11 @@ import './shell.css'
 const registry = createRegistry()
 registry.register({ id: 'partners', icon: 'message', Page: Task })
 registry.register({ id: 'settings', icon: 'settings', Page: Settings })
+registry.register({ id: 'schedules', icon: 'schedule', Page: Automation })
+registry.register({ id: 'workspace', placement: 'more', icon: 'folder', Page: Workspace })
+registry.register({ id: 'progress', placement: 'more', icon: 'check', Page: Automation })
+registry.register({ id: 'jobs', placement: 'more', icon: 'tool', Page: Automation })
+registry.register({ id: 'mcp', placement: 'more', icon: 'link', Page: Mcp })
 const content = { id: 'dsh-content', placement: 'more', icon: 'link', Page: Content }
 const narrow = matchMedia('(max-width: 880px)')
 const request = window.vora.request
@@ -53,18 +61,20 @@ function Tool({ id, label, icon, action }) {
   </Button></Tooltip>
 }
 
-function Group({ id, t, prefs, save, children }) {
+function Group({ id, t, prefs, save, children, action }) {
   const folded = prefs?.collapsed[id]
   return <section className="side-group">
     <Button className="side-group-toggle" variant="ghost" aria-expanded={!folded} disabled={!prefs}
       onClick={() => save({ ...prefs, collapsed: { ...prefs.collapsed, [id]: !folded } })}>
       {t[id]}<Icon name={folded ? 'chevronRight' : 'chevronDown'} size={14} />
     </Button>
+    {action}
     <div hidden={folded}>{children}</div>
   </section>
 }
 
-function Sidebar({ t, pages, prefs, save, active, collapsed, visit, target, showSettings, toggle, setPortal, edit, setEdit }) {
+function Sidebar({ t, pages, prefs, save, active, collapsed, visit, target, manage, showSettings, toggle, setPortal, edit, setEdit }) {
+  const [avatars] = useState(() => createAvatarCache(partnerId => window.vora.request('partners/avatar', { partnerId })))
   const [rows, setRows] = useState({ partners: [], projects: [], dialogues: [] })
   const [failed, setFailed] = useState(false)
   const glide = useRef(null)
@@ -93,8 +103,15 @@ function Sidebar({ t, pages, prefs, save, active, collapsed, visit, target, show
       if (event.type === 'host.status' && event.state === 'ready') void refresh()
       if (event.type === 'chat-changed' && !['delta','stream'].includes(event.kind)) void refresh()
     })
-    return () => { version++; unsubscribe() }
+    window.addEventListener('vora:roster-change', refresh)
+    return () => { version++; unsubscribe(); window.removeEventListener('vora:roster-change', refresh) }
   }, [])
+  async function addFolder() {
+    try {
+      const item = await request('desktop/addProject', {})
+      if (item?.id) { rosterChanged(); visit('workspace', item.id) }
+    } catch { notify(t.generalError) }
+  }
   async function project(item) {
     try { target((await request('tasks/draft', { workingDir: item.path })).id) }
     catch { notify(t.generalError) }
@@ -128,16 +145,19 @@ function Sidebar({ t, pages, prefs, save, active, collapsed, visit, target, show
       {failed && <span role="alert">{t.unable}</span>}
       {collapsed ? row('nav-partners', t.partners, 'message', active === 'partners', () => visit('partners')) :
         <>
-          <Group id="partners" {...{ t, prefs, save }}>
+          <Group id="partners" {...{ t, prefs, save }} action={<Tool id="add-partner" label={t.createPartner} icon="plus" action={() => manage({ createPartner: true })} />}>
             {rows.partners.map((item, index) =>
-              <Button key={item.id} id={index ? undefined : 'nav-partners'} variant="ghost" className="partner-row"
+              <div key={item.id} className="partner-item">
+              <Button aria-current={active === 'partners' && localStorage.activeChat === item.id ? 'page' : undefined} id={index ? undefined : 'nav-partners'} variant="ghost" className="partner-row"
                 onClick={() => target(item.id)}>
-                <img src={item.avatar?.startsWith?.('data:image/') ? item.avatar : avatar} alt="" />
+                <AvatarCache.Provider value={avatars}><PartnerAvatar partner={item} /></AvatarCache.Provider>
                 <span>{item.name}</span>
-              </Button>)}
+              </Button>
+              <Tool label={t.manage} icon="settings" action={() => manage({ managePartner: item.id })} />
+              </div>)}
             {!rows.partners.length && row('nav-partners', t.chat, 'message', active === 'partners', () => visit('partners'))}
           </Group>
-          <Group id="projects" {...{ t, prefs, save }}>
+          <Group id="projects" {...{ t, prefs, save }} action={<Tool id="add-project" label={t.addProject} icon="folder" action={addFolder} />}>
             {rows.projects.map(item => row('project-' + item.id, item.title || item.path, 'folder', false, () => project(item)))}
           </Group>
           <Group id="dialogues" {...{ t, prefs, save }}>
@@ -151,7 +171,18 @@ function Sidebar({ t, pages, prefs, save, active, collapsed, visit, target, show
   </aside>
 }
 
+function rosterChanged() { window.dispatchEvent(new Event('vora:roster-change')) }
+
 function Shell() {
+  const [projectId, setProjectId] = useState()
+  const [full, setFull] = useState(false)
+  const [workspaceMounted, setWorkspaceMounted] = useState(false)
+  const [chatId, setChatId] = useState(localStorage.activeChat)
+  useEffect(() => {
+    const updateChat = () => setChatId(localStorage.activeChat)
+    window.addEventListener('vora:roster-change', updateChat)
+    return () => window.removeEventListener('vora:roster-change', updateChat)
+  }, [])
   const [preferences, setPreferences] = useState(readPreferences)
   const [portal, setPortal] = useState(null)
   const [prefs, setPrefs] = useState(null)
@@ -172,7 +203,35 @@ function Shell() {
   const inContent = product && active === content.id
   const compact = Boolean(inContent && panel)
   const openTask = useCallback(() => { setPanel(false); setActive('partners'); setBack(false) }, [])
-  function visit(id) { setActive(id); setPanel(false); setBack(false); setEdit(false) }
+  const workspaceOpen = active === 'workspace'
+  const [canSplit, setCanSplit] = useState(innerWidth >= 1120)
+  useEffect(() => {
+    const resize = () => setCanSplit(innerWidth >= 1120)
+    window.addEventListener('resize', resize)
+    return () => window.removeEventListener('resize', resize)
+  }, [])
+  const split = workspaceOpen && !full && canSplit
+  const taskVisible = active === 'partners' || compact || split
+  const other = pages.find(item => item.id === active && ['jobs','progress','schedules','mcp'].includes(item.id))
+  function visit(id, workspaceId) {
+    if (id === 'workspace') {
+      setWorkspaceMounted(true)
+      setProjectId(workspaceId)
+      setFull(false)
+    }
+    setActive(id); setPanel(false); setBack(false); setEdit(false)
+  }
+  function manage(next) { setTarget(next); openTask() }
+  function prepare(text) {
+    openTask()
+    requestAnimationFrame(() => {
+      const draft = document.getElementById('draft')
+      if (!draft || draft.disabled) return notify(t.generalError)
+      draft.focus()
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(draft, draft.value + text)
+      draft.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  }
   function targetChat(chatId) { setTarget({ chatId }); openTask() }
   function update(patch) {
     setPreferences(prev => ({ ...prev, ...patch }))
@@ -242,6 +301,7 @@ function Shell() {
       }
       if (event.key !== 'Escape') return
       if (edit) { setEdit(false); focus('nav-more') }
+      else if (workspaceOpen) { openTask(); focus('open-workspace') }
       else if (panel) closePanel()
       else if (back) { visit(content.id); focus('panel-toggle') }
       else return
@@ -249,11 +309,13 @@ function Shell() {
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [settings, collapsed, panel, edit, back])
+  }, [settings, collapsed, panel, edit, back, workspaceOpen])
   return <div className={'app-shell' + (collapsed ? ' is-collapsed' : '')}>
-    <Sidebar {...{ t, pages, prefs, save, active, collapsed, visit, showSettings, setPortal, edit, setEdit }}
+    <Sidebar {...{ t, pages, prefs, save, active, collapsed, visit, manage, showSettings, setPortal, edit, setEdit }}
       target={targetChat} toggle={() => update({ collapsed: !collapsed })} />
-    <main className="app-stage" data-panel={compact}>
+    <main className="app-stage" data-panel={compact} data-split={split}>
+      {other && <Recover key={active} t={t}><other.Page lang={preferences.lang} section={active === 'schedules' ? 'automation' : active} chatId={chatId}
+        prepare={prepare} onOpenChat={targetChat} /></Recover>}
       {product && <section className="content-page" hidden={!inContent}>
         <header className="content-band"><h1>{t[product.id]}</h1><span>{t.parse}</span></header>
         <Recover t={t}><product.Page lang={preferences.lang} visible={inContent} /></Recover>
@@ -261,8 +323,9 @@ function Shell() {
           <Icon name="message" size={16} />{t.chat}
         </Button>}
       </section>}
-      <div className="task-holder" hidden={Boolean(inContent && !compact)} data-compact={compact}>
-        {portal && <Recover t={t}><Task lang={preferences.lang} visible={!inContent || compact} compact={compact}
+      <div className="task-holder" hidden={!taskVisible} data-compact={compact}>
+        {portal && <Recover t={t}><Task lang={preferences.lang} visible={taskVisible} compact={compact}
+          onWorkspace={workspace => visit('workspace', workspace?.id)}
           notify={notify} onOpen={openTask} target={target} collapsed={collapsed} /></Recover>}
         {compact && <div className="panel-tools">
           <Tool id="panel-expand" label={t.full} icon="expand" action={expand} />
@@ -271,6 +334,14 @@ function Shell() {
         {back && <Button id="content-back" className="back-link" size="sm" onClick={() => visit(content.id)}>
           <Icon name="chevronLeft" size={14} />{t.back}</Button>}
       </div>
+      {workspaceMounted && <div className="workspace-panel" hidden={!workspaceOpen}>
+        <Recover t={t}><Workspace lang={preferences.lang} visible={workspaceOpen} notify={notify}
+          initialWorkspaceId={projectId} onOpenTask={targetChat} onProjectsChange={rosterChanged} /></Recover>
+        <div className="panel-tools">
+          {canSplit && <Tool id="workspace-expand" label={split ? t.fullPanel : t.split} icon={split ? 'expand' : 'shrink'} action={() => setFull(!full)} />}
+          <Tool id="workspace-close" label={t.closePanel} icon="close" action={openTask} />
+        </div>
+      </div>}
       {navError && <div role="alert" className="nav-failure">{t.unable}<Button onClick={load}>{t.retry}</Button></div>}
     </main>
     <Settings {...{ t, preferences, update, notify }} open={settings} setOpen={setSettings} />

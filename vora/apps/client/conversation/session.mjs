@@ -1,0 +1,330 @@
+/** One editor serves the full page and side panel. Reads commit only in the current conversation. */
+import { createChatStore } from '../../../packages/dsh-assistant/dsh/ui/chat-store.js'
+
+export const initial = { connection: 'connecting', text: '', chat: null, ready: false, status: '', saved: '' }
+export function rosterChanged() { window.dispatchEvent(new Event('vora:roster-change')) }
+
+export function mergePage(messages, page) {
+  const byId = new Map(messages.map(row => [row.id, row]))
+  for (const row of page) byId.set(row.id, row)
+  return [...byId.values()].sort((a, b) => a.seq - b.seq)
+}
+
+const imageTypes = ['image/png', 'image/jpeg', 'image/webp', 'image/gif']
+const withoutMeta = file => ({ name: file.name, ...(file.id ? { id: file.id } : { data: file.data }), ...(file.mediaType ? { mediaType: file.mediaType } : {}) })
+
+/** File grants from the desktop carry names and sizes. Never accept a native path from a message. */
+export async function readGrant(request, file) {
+  const bytes = new Uint8Array(file.size)
+  for (let offset = 0; offset < file.size;) {
+    const length = Math.min(file.size - offset, 1024 * 1024)
+    const part = await request('files/read', { fileId: file.fileId, offset, length })
+    if (part.length !== length) throw new Error('transfer-failed')
+    bytes.set(part, offset)
+    offset += length
+  }
+  const type = ({ png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' })[file.name.split('.').at(-1).toLowerCase()]
+  return new File([bytes], file.name, { type })
+}
+
+export function taskSession(render, onOpen, active) {
+  const request = window.vora.request
+  let view = initial
+  let chatId = localStorage.getItem('activeChat')
+  let revision = 0
+  let generation = 0
+  let serial = 0
+  let disposed = false
+  let writes = Promise.resolve()
+  const drafts = new Map()
+  const answering = new Set()
+  let queuedRefresh = null
+  let dropTurn = null
+  const store = createChatStore({
+    async call(op, payload) {
+      const value = await request(op, payload)
+      if (op.startsWith('partners/queue/') && chatId === payload.chatId && !disposed) scheduleRefresh()
+      return value
+    },
+  })
+  function update(change) {
+    if (disposed) return
+    view = { ...view, ...change, store, draft: store.draft(chatId), notice: store.get(chatId).notice }
+    render(view)
+  }
+  store.subscribe(() => update({}))
+  const current = turn => !disposed && generation === turn
+  function report(error) { update({ status: error.code === 'conflict' ? 'conflict' : 'failed' }) }
+  function save(text) {
+    const turn = generation
+    const id = chatId
+    if (store.draft(id).edit) {
+      store.updateDraft(id, value => ({ ...value, text }))
+      return Promise.resolve()
+    }
+    drafts.set(id, text)
+    update({ text, saved: 'saving' })
+    writes = writes.catch(() => {}).then(async () => {
+      if (!current(turn)) return
+      const result = await request('draft/save', { chatId: id, text, revision })
+      if (!current(turn)) return
+      revision = result.revision
+      if (drafts.get(id) === text) {
+        drafts.delete(id)
+        localStorage.removeItem('unsaved:' + id)
+        update({ saved: 'saved' })
+      }
+    })
+    writes.catch(error => { if (current(turn)) { update({ saved: '' }); report(error) } })
+    return writes
+  }
+  async function refresh() {
+    const read = ++serial
+    const turn = generation
+    const chat = await request('partners/chat', { chatId })
+    if (!current(turn) || read !== serial) return
+    const older = view.chat?.messages[0]?.seq < chat.messages[0]?.seq
+    update({ chat: older ? { ...chat, messages: mergePage(view.chat.messages, chat.messages), hasMore: view.chat.hasMore } : chat })
+  }
+  function scheduleRefresh() {
+    if (queuedRefresh) return
+    queuedRefresh = setTimeout(() => {
+      queuedRefresh = null
+      if (view.ready && !disposed) void refresh().catch(report)
+    }, 60)
+  }
+  async function older() {
+    const beforeSeq = view.chat.messages[0]?.seq
+    if (!beforeSeq || !view.chat.hasMore || view.loadingOlder) return
+    const turn = generation
+    update({ loadingOlder: true })
+    try {
+      const page = await request('partners/chat', { chatId, beforeSeq })
+      if (!current(turn)) return
+      update({ chat: { ...view.chat, messages: mergePage(page.messages, view.chat.messages), hasMore: page.hasMore } })
+      return page.messages.length > 0 && page.messages[0].seq < beforeSeq
+    } finally {
+      if (current(turn)) update({ loadingOlder: false })
+    }
+  }
+  async function jump(id) {
+    const turn = generation
+    while (current(turn) && !view.chat.messages.some(message => message.id === id) && view.chat.hasMore) {
+      if (!await older()) break
+    }
+    requestAnimationFrame(() => {
+      if (!current(turn)) return
+      const element = document.getElementById('pc-message-' + id)
+      if (element) element.scrollIntoView({ block: 'center' })
+      else update({ status: 'missing' })
+    })
+  }
+  async function query() {
+    const turn = generation
+    const clientId = localStorage.getItem('lastSend:' + chatId)
+    if (!clientId) return
+    const { status } = await request('partners/status', { chatId, clientId })
+    if (!current(turn)) return
+    const pending = localStorage.getItem('pending:' + chatId) === clientId
+    if (status !== 'unknown' && pending) {
+      localStorage.removeItem('pending:' + chatId)
+      clearExtras()
+      await save('')
+    }
+    if (!current(turn)) return
+    update({ unknown: pending && status === 'unknown', status })
+    await refresh()
+  }
+  async function workspaces() {
+    const turn = generation
+    const id = chatId
+    const { workspaces } = await request('workspaces/list', {})
+    if (!current(turn)) return
+    update({ workspaces, linked: [] })
+    if (!view.chat.partner) return
+    const { projects } = await request('partners/projects', { chatId: id })
+    if (!current(turn)) return
+    const linked = projects.filter(project => project.linked && project.registered).flatMap(project => {
+      const workspace = workspaces.find(item => item.path === project.path)
+      return workspace ? [{ ...workspace, base: project.base }] : []
+    })
+    update({ linked })
+  }
+  async function partnerRequest(operation, payload) {
+    if (operation === 'partners/projects/pick') {
+      const project = await request('desktop/addProject', {})
+      if (!project) return request('partners/projects', { chatId: payload.partnerId })
+      return partnerRequest('partners/projects/set', { partnerId: payload.partnerId, path: project.path, linked: true })
+    }
+    const result = await request(operation, payload)
+    if (operation === 'partners/projects/set') {
+      rosterChanged()
+      if (payload.partnerId === chatId) void workspaces().catch(report)
+    }
+    return result
+  }
+  async function open(destination) {
+    const turn = ++generation
+    update({ ready: false, status: '', sending: false, saved: '', loadingOlder: false, compacting: false })
+    const id = typeof destination === 'string' ? destination : (await request('tasks/draft', destination || {})).id
+    if (!current(turn)) return
+    const [draft, chat] = await Promise.all([request('draft/get', { chatId: id }), request('partners/chat', { chatId: id })])
+    if (!current(turn)) return
+    localStorage.setItem('activeChat', id)
+    rosterChanged()
+    chatId = id
+    revision = draft.revision
+    writes = Promise.resolve()
+    const unsaved = drafts.get(id) ?? localStorage.getItem('unsaved:' + id)
+    const unknown = Boolean(localStorage.getItem('pending:' + id))
+    update({ chat, id, linked: [], text: unsaved ?? draft.text, ready: true, unknown, query: Boolean(localStorage.getItem('lastSend:' + id)) })
+    if (unsaved !== null) save(unsaved)
+    void workspaces().catch(report)
+    if (unknown) await query()
+  }
+  async function connect(state) {
+    if (disposed) return
+    if (state.state === 'ready') {
+      update({ connection: 'ready' })
+      try { await open(chatId) }
+      catch (error) {
+        if (error.code !== 'not-found' || !chatId) throw error
+        await open()
+      }
+    } else {
+      generation++
+      update({ connection: 'offline', ready: false })
+    }
+  }
+  async function change(destination) {
+    if (!view.ready || view.sending) return
+    await writes
+    if (disposed) return
+    onOpen()
+    try { await open(destination) }
+    catch (error) { await open(chatId); throw error }
+  }
+  function clearExtras() {
+    store.updateDraft(chatId, value => ({ ...value, images: [], files: [], quote: null }))
+  }
+  async function send(steer = false) {
+    const { files, images, quote, edit } = store.draft(chatId)
+    if (!view.ready || view.sending || view.unknown) return
+    if (edit) return store.submit(chatId)
+    if (!view.text.trim() && !images.length && !files.length) return
+    if (steer && (files.length || images.length || quote)) return
+    const turn = generation
+    const id = chatId
+    const clientId = crypto.randomUUID()
+    update({ sending: true })
+    try {
+      await save(view.text)
+      if (!current(turn)) return
+      localStorage.setItem('lastSend:' + id, clientId)
+      localStorage.setItem('pending:' + id, clientId)
+      update({ query: true })
+      const result = await request(steer ? 'partners/steer' : 'partners/send', { chatId: id, clientId, text: view.text,
+        ...(files.length ? { files: files.map(withoutMeta) } : {}),
+        ...(images.length ? { images: images.map(withoutMeta) } : {}),
+        ...(quote ? { quote: { messageId: quote.messageId } } : {}) })
+      if (!current(turn)) return
+      localStorage.removeItem('pending:' + id)
+      clearExtras()
+      update({ status: result?.duplicate ? 'accepted' : '' })
+      await save('')
+      await refresh()
+      rosterChanged()
+    } catch (error) {
+      if (current(turn)) {
+        if (['invalid-argument', 'access-denied', 'unsupported-operation', 'not-found', 'invalid-input', 'invalid-attachment', 'partner-unavailable'].includes(error.code)) localStorage.removeItem('pending:' + id)
+        if (localStorage.getItem('pending:' + id)) update({ unknown: true, status: 'unknown' })
+        else report(error)
+      }
+    } finally {
+      if (current(turn)) update({ sending: false })
+    }
+  }
+  async function retry(message) {
+    if (view.text || store.draft(chatId).edit || view.unknown || view.sending) return update({ status: 'finishDraft' })
+    const turn = generation
+    const { text = '', quote = null, files = [], images = [] } = message.content
+    const stored = file => ({ ...file, key: file.id, kind: 'stored' })
+    if (store.draft(chatId).images.length || store.draft(chatId).files.length || store.draft(chatId).quote) return update({ status: 'finishDraft' })
+    modify({ quote, files: files.map(stored), images: images.map(stored) })
+    await save(text)
+    if (current(turn) && view.text === text) await send()
+  }
+  async function compact(clear = false) {
+    if (view.compacting || !view.ready || view.sending) return
+    const turn = generation
+    const text = view.text
+    update({ compacting: true })
+    try {
+      const result = await act('partners/compact')
+      if (!current(turn)) return
+      update({ status: result.compacted ? 'compacted' : 'unchanged' })
+      if (clear && view.text === text && !store.draft(chatId).edit) await save('')
+    } finally {
+      if (current(turn)) update({ compacting: false })
+    }
+  }
+  async function act(operation, args = {}) {
+    const turn = generation
+    const result = await request(operation, { chatId, ...args })
+    if (current(turn)) await refresh()
+    return result
+  }
+  async function respond(interaction, answer) {
+    if (answering.has(interaction.id)) return
+    answering.add(interaction.id)
+    try { await act('partners/respond', { interactionId: interaction.id, answer }) }
+    catch (error) { report(error); scheduleRefresh() }
+    finally { answering.delete(interaction.id) }
+  }
+  function modify(change) { store.updateDraft(chatId, value => ({ ...value, ...change })) }
+  let reading = Promise.resolve()
+  function attach(files) {
+    const turn = generation
+    const editing = store.draft(chatId).edit?.inputId
+    reading = reading.catch(() => {}).then(async () => {
+      for (const file of files) {
+        if (!current(turn) || view.sending || view.unknown) return
+        if (!file.size || file.size > 20 * 1024 * 1024) { update({ status: 'tooLarge' }); continue }
+        const blob = file.fileId ? await readGrant(request, file) : file
+        const image = imageTypes.includes(blob.type)
+        const field = image ? 'images' : 'files'
+        const data = await new Promise((resolve, reject) => {
+          const reader = new FileReader()
+          reader.onload = () => resolve(reader.result.split(',')[1])
+          reader.onerror = () => reject(reader.error)
+          reader.readAsDataURL(blob)
+        })
+        if (!current(turn) || view.sending || store.draft(chatId).edit?.inputId !== editing) return
+        const items = store.draft(chatId)[field]
+        if (items.length >= (image ? 4 : 10) || (image && blob.size > 10 * 1024 * 1024)) { update({ status: 'tooLarge' }); continue }
+        const next = { kind: 'new', key: crypto.randomUUID(), data, name: blob.name, bytes: blob.size, ...(image ? { mediaType: blob.type } : {}) }
+        modify({ [field]: [...items, next] })
+      }
+    })
+    return reading
+  }
+  const unsubscribe = window.vora.subscribe(event => {
+    if (event.type === 'chat-changed' && event.chatId === chatId && view.ready) scheduleRefresh()
+    if (event.type === 'host.status') void connect(event).catch(report)
+    if (event.type === 'desktop.command' && event.command === 'newChat') void change().catch(report)
+    if (event.type === 'desktop.files' || event.type === 'desktop.error') {
+      const owned = current(dropTurn) && active() && view.ready
+      dropTurn = null
+      if (!owned) return
+      if (event.type === 'desktop.files') void attach(event.files).catch(report)
+      else report(event)
+    }
+  })
+  const reload = () => request('host/status', {}).then(connect)
+  void reload().catch(report)
+  return {
+    partnerRequest, save, send, reload, act, compact, retry, change, query, report, attach, refresh, modify, older, jump, respond,
+    beginDrop() { dropTurn = generation },
+    dispose() { disposed = true; unsubscribe(); clearTimeout(queuedRefresh); store.dispose() },
+  }
+}

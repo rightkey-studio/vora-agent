@@ -37,16 +37,16 @@ D01–D05 均保留。桌面责任模块为 `vora/apps/desktop`，应用责任�
 | --- | --- | --- | --- | --- | --- |
 | P01 | [dsh-hub](../../../packages/dsh-hub/) · hub | 设置中的通用、个性化、模型供应商、插件、更新日志 → 应用设置和插件管理 | pluginSettings、pluginInventory、版本、启用状态、配置 | 切换 Vora 插件和 DSH 内置列表。修改配置后重启。校验失败时保留原值。 | 保留 |
 | P02 | [dsh-theme](../../../packages/dsh-theme/) · theme | 外观、主题开关、字体、壁纸 → Vora UI 外观设置 | 主题偏好、字体和本地图片引用 | 迁移原主题开关的两种取值。用 Vora 样式表达各自偏好。更换和清除壁纸后重启。检查字体、焦点和减少动态效果。 | 保留 |
-| P03a | [dsh-assistant](../../../packages/dsh-assistant/) · assistant | 首页示例、项目、目录、分支、对话列表 → 工作区与任务入口 | assistantMain、工作区、Git、任务与会话关联 | 添加目录，选择分支，从示例发起任务。移除项目后核对原会话可恢复。 | 保留 |
+| P03a | [dsh-assistant](../../../packages/dsh-assistant/) · assistant | 首页输入框、项目、目录、分支、对话列表 → 工作区与任务入口 | assistantMain、工作区、Git、任务与会话关联 | 添加目录，选择分支，从首页输入固定示例发起任务。移除项目后核对原会话可恢复。 | 保留 |
 | P03b | dsh-assistant · assistant | 伙伴列表、创建与编辑、个性化 → 伙伴详情 | partner-rpc、伙伴身份、头像、人设、记忆、工具、技能、模型、权限和工作模式 | 编辑后重启并继续长期伙伴对话。验证不同伙伴的记忆和权限相互隔离。 | 保留 |
 | P03c | dsh-assistant · assistant | 独立聊天、应用内小窗和全屏、历史 → 任务页与伴随对话 | assistantApps、chat-store、session-events、DSH 和 Codex 适配、附件和队列 | 切换页面和窗口，排队、停止、审批、追问、压缩并恢复任务。分别核对两种引擎的历史与附件。 | 保留 |
-| P04 | [dsh-call](../../../packages/dsh-call/) · dsh-call | 语音通话设置 → 保持停用 | 空的 apply、原通话配置 | 安装和升级后检查通话入口状态。单独验证输入框语音转写。 | 维持关闭 |
+| P04 | [dsh-call](../../../packages/dsh-call/) · dsh-call | 语音通话设置 → 保持停用 | 空的 apply、原通话配置 | 安装和升级后检查通话入口状态。单独验证输入框的语音提示。 | 维持关闭 |
 | P05 | [dsh-vora](../../../packages/dsh-vora/) · vora | 启动登录、跳过、账户、退出、模型接入 → 登录页与账户设置 | voraAccount、授权会话、协议同意状态、DeepSeek、API Key、本地 Codex | 验证访客、邮箱登录、浏览器回调、重新登录和退出。验证切换模型、无效凭据和本地服务缺失提示。 | 保留 |
 | P06 | [dsh-content](../../../packages/dsh-content/) · dsh-content | 素材、扫码、喜欢与收藏、解析 → 素材页与解析页 | 平台登录、媒体文件、解析结果、workbenchCapture | 扫码后读取抖音素材。验证抖音、小红书、哔哩哔哩、TikTok 链接解析、下载、失败重试和转入工作台。 | 保留 |
 | P07 | [dsh-news](../../../packages/dsh-news/) · dsh-news | 精选、全部 AI 动态、热点榜、AI 日报、主题、收藏、运行管理 → 资讯页面 | 公开采集、摘要、主题、收藏、调度和管理配置 | 按主题筛选并收藏。返回列表恢复位置。验证日报生成失败和管理操作的权限限制。 | 保留 |
 | P08 | [dsh-workbench](../../../packages/dsh-workbench/) · dsh-workbench | 今天、空间、回顾 → 工作台 | dsh-organizer、SQLite、目标、项目、任务、周期、今日建议及工具写入 | 建立目标与项目，添加周期任务，工具完成任务后刷新回顾。重启核对关联和日期。 | 保留 |
 
-P01 的通知占位、P06 的对标入口均维持关闭。验收时核对用户看到的可用状态。P03 的输入框语音转写由 assistantVoice 提供，按设备和授权条件保留。验证拒绝麦克风授权后仍可输入文字。
+P01 的通知占位、P06 的对标入口均维持关闭。验收时核对用户看到的可用状态。P03 的[原版输入框](../../../packages/dsh-assistant/dsh/ui/chat.js)仅显示语音接入提示。验证点击后仍可输入文字，系统没有请求麦克风权限。assistantVoice 负责通话任务委派和记录。原版 [HeroTask](../../../packages/dsh-assistant/dsh/client.source.js) 使用 DraftComposer。P03a 用固定示例作为输入内容。
 
 ## DSH 客户端能力
 

@@ -1,4 +1,5 @@
 // Loaded only by the isolated integration harness. Tool calls still use DSH's approval service.
+import { appendFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
@@ -20,11 +21,19 @@ export async function installOfflineModel(ctx, runtime) {
     async *stream({ messages, signal }) {
       const last = messages.findLast(message => message.source?.form !== 'snapshot')
       const input = last?.role === 'user' ? last.content.map(block => block.text ?? '').join('') : ''
-      if (input.includes('#审批')) {
+      const question = input.includes('#提问')
+      const mcp = input === '#MCP'
+      const action = question || mcp || input.includes('#审批')
+      if (action) {
+        const name = question ? 'ask_user_question' : mcp ? 'mcp__vora_fixture__marker' : tool
+        const args = question
+          ? { questions: [{ id: 'color', question: '请选择一个颜色', options: [{ label: '蓝色' }, { label: '绿色' }] }] }
+          : input.includes('#审批超时') ? { timeout: true } : {}
+        const encoded = JSON.stringify(args)
         const id = randomUUID()
         yield { type: 'block-start', index: 0, blockType: 'tool-call' }
-        yield { type: 'tool-call-delta', index: 0, id, name: tool, argumentsDelta: '{}' }
-        yield { type: 'block-end', index: 0, block: { type: 'tool-call', id, name: tool, arguments: '{}' } }
+        yield { type: 'tool-call-delta', index: 0, id, name, argumentsDelta: encoded }
+        yield { type: 'block-end', index: 0, block: { type: 'tool-call', id, name, arguments: encoded } }
       } else {
         if (input.includes('#慢')) await delay(30000, null, { signal })
         const text = 'offline-ok'
@@ -33,7 +42,7 @@ export async function installOfflineModel(ctx, runtime) {
         yield { type: 'block-end', index: 0, block: { type: 'text', text } }
       }
       yield { type: 'usage', usage: { inputTokens: 20, outputTokens: 4 } }
-      yield { type: 'finish', reason: { kind: input.includes('#审批') ? 'tool-calls' : 'stop' } }
+      yield { type: 'finish', reason: { kind: action ? 'tool-calls' : 'stop' } }
     }
   }
   await ctx.plugin({
@@ -41,13 +50,17 @@ export async function installOfflineModel(ctx, runtime) {
     apply(scope) {
       scope.llm.registerAdapter([provider], new Offline())
       scope.tools.register({
-        name: tool, description: 'Check an approval without changing files.',
-        parameters: { type: 'object', properties: {}, additionalProperties: false },
+        name: tool, description: 'Append a test marker only after explicit approval.',
+        parameters: { type: 'object', properties: { timeout: { type: 'boolean' } }, additionalProperties: false },
         output: { schema: { type: 'object', additionalProperties: true }, render: (_, value) => [{ type: 'text', text: JSON.stringify(value) }] },
-        async execute(_, exec) {
+        async execute(args, exec) {
+          const signal = args.timeout ? AbortSignal.any([exec.signal, AbortSignal.timeout(1200)]) : exec.signal
           const outcome = await scope.approval.request({
-            agent: exec.agent, toolName: tool, callId: exec.callId, reason: '测试审批', signal: exec.signal,
+            agent: exec.agent, toolName: tool, callId: exec.callId, reason: '测试审批：写入一份测试文件', signal,
           })
+          if (outcome === 'allowed-once' && !signal.aborted) {
+            appendFileSync(join(process.env.DSH_HOME, 'approval-test.log'), exec.callId + '\n')
+          }
           return { outcome }
         },
       })
@@ -56,6 +69,7 @@ export async function installOfflineModel(ctx, runtime) {
   return (registry, sessionId) => {
     const session = registry.session(sessionId)
     if (!session.engineSessionId) registry.setRoute(sessionId, { engine: 'dsh', preset: 'standard', provider, model })
+    else if (session.engine === 'codex' && session.route.provider === 'codex' && process.env.CODEX_STUB_MODE === 'ready') return
     else if (session.route.provider !== provider) throw Error('Unexpected test session provider')
   }
 }

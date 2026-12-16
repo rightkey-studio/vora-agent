@@ -45,7 +45,7 @@ export function picker(root) {
  * @param {object} context Primary window, native callbacks and result collector.
  * @returns {Promise<void>} Resolves after the live renderer exercises the isolated broker.
  */
-export async function run({ window, tray, report, openLink, bridge, saveState, loadState, testPid }) {
+export async function run({ window, tray, root, report, openLink, bridge, saveState, loadState, testPid }) {
   const contents = window.webContents
   const run = code => contents.executeJavaScript(code, true)
   const check = async (name, action) => {
@@ -224,6 +224,10 @@ export async function run({ window, tray, report, openLink, bridge, saveState, l
     await run("document.getElementById('query').click()")
     await waitFor("document.getElementById('status').textContent.length > 0")
   })
+  const { runWorkspace } = await import('./workspace-test.mjs')
+  await runWorkspace({ window, run, check, waitFor, root })
+  const { runVoice } = await import('./voice-test.mjs')
+  await runVoice({ check, run, waitFor, type })
   const { runNative } = await import('./native-test.mjs')
   await runNative({ window, report })
 }
