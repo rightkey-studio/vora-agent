@@ -1,0 +1,4 @@
+# dsh bundle layer: mount the 本地生成 Host and its browser client.
+- insert:
+    - id: dsh-win-aigc
+      name: '@dsh-plugins/dsh-win-aigc'

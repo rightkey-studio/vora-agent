@@ -51,6 +51,7 @@ import { UPDATES_CSS, UpdateNotice, UpdatesSection, WhatsNew } from './updates-c
       'agent-desktop': '桌面控制',
       'dsh-remote': '手机互联',
       'theme': 'Vora 主题',
+      'win-aigc': '本地生成',
       'xiaohongshu': '小红书',
       'douyin': '抖音',
     }
@@ -77,6 +78,7 @@ import { UPDATES_CSS, UpdateNotice, UpdatesSection, WhatsNew } from './updates-c
       phasePending: '等待中',
       phaseLoading: '加载中',
       phaseUnloading: '卸载中',
+      stageBeta: 'Beta',
       versionUnknown: '未知版本',
       descriptionEmpty: '',
       toggleEnable: '启用',
@@ -132,6 +134,7 @@ import { UPDATES_CSS, UpdateNotice, UpdatesSection, WhatsNew } from './updates-c
       phasePending: 'Pending',
       phaseLoading: 'Loading',
       phaseUnloading: 'Unloading',
+      stageBeta: 'Beta',
       versionUnknown: 'unknown version',
       descriptionEmpty: '',
       toggleEnable: 'Enable',
@@ -548,6 +551,11 @@ import { UPDATES_CSS, UpdateNotice, UpdatesSection, WhatsNew } from './updates-c
           )
         }
 
+        function stageBadge(plugin, t2) {
+          if (plugin.stage !== 'beta') return null
+          return h('span', { className: 'dshp-badge', 'data-stage': 'beta' }, t2.stageBeta)
+        }
+
         function phaseBadge(plugin, t2) {
           if (plugin.fiberPhase !== 'failed') return null
           return h('span', { className: 'dshp-badge dshp-badge-bad' }, t2.phaseFailed)
@@ -855,6 +863,7 @@ import { UPDATES_CSS, UpdateNotice, UpdatesSection, WhatsNew } from './updates-c
           },
             h('div', { className: 'dshp-row-main' },
               h('span', { className: 'dshp-row-name' }, displayName),
+              stageBadge(plugin, t2),
               phaseBadge(plugin, t2),
               unsaved ? h('span', { className: 'dshp-unsaved' }, t2.unsaved) : null,
               h('span', { className: 'dshp-card-status', role: 'status' }, saving ? t2.saving : status.phase === 'saved' ? t2.saved : '')),

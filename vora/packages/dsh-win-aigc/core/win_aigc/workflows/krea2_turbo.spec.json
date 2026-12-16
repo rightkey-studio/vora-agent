@@ -1,0 +1,87 @@
+{
+  "id": "krea2_turbo",
+  "name": "Krea-2 Turbo 文生图",
+  "engine": "comfyui",
+  "kind": "image",
+  "default": true,
+  "graph_file": "krea2_turbo.json",
+  "defaults": {
+    "width": 768,
+    "height": 1344,
+    "steps": 8,
+    "cfg": 1.0,
+    "sampler": "euler",
+    "scheduler": "simple"
+  },
+  "limits": {
+    "width": { "min": 512, "max": 1536, "multiple_of": 16 },
+    "height": { "min": 512, "max": 1536, "multiple_of": 16 },
+    "steps": { "min": 4, "max": 30 },
+    "cfg": { "min": 1.0, "max": 10.0 },
+    "max_loras": 4
+  },
+  "bindings": {
+    "prompt": ["20", "text"],
+    "width": ["22", "width"],
+    "height": ["22", "height"],
+    "seed": ["23", "seed"],
+    "steps": ["23", "steps"],
+    "cfg": ["23", "cfg"],
+    "sampler": ["23", "sampler_name"],
+    "scheduler": ["23", "scheduler"],
+    "filename_prefix": ["25", "filename_prefix"]
+  },
+  "lora_chain": {
+    "loader_class": "LoraLoaderModelOnly",
+    "model_source": ["1", 0],
+    "target_node": "23",
+    "target_field": "model",
+    "start_node_id": 100
+  },
+  "required_nodes": [
+    "UNETLoader",
+    "CLIPLoader",
+    "VAELoader",
+    "CLIPTextEncode",
+    "ConditioningZeroOut",
+    "EmptyLatentImage",
+    "KSampler",
+    "VAEDecode",
+    "SaveImage"
+  ],
+  "required_models": [
+    {
+      "role": "unet",
+      "node_type": "UNETLoader",
+      "input_field": "unet_name",
+      "filename": "krea2_turbo_fp8_scaled.safetensors",
+      "target_dir": "models/diffusion_models"
+    },
+    {
+      "role": "clip",
+      "node_type": "CLIPLoader",
+      "input_field": "clip_name",
+      "filename": "qwen3vl_4b_fp8_scaled.safetensors",
+      "target_dir": "models/text_encoders"
+    },
+    {
+      "role": "vae",
+      "node_type": "VAELoader",
+      "input_field": "vae_name",
+      "filename": "qwen_image_vae.safetensors",
+      "target_dir": "models/vae"
+    }
+  ],
+  "vram": {
+    "min_free_mib": 10240,
+    "measured": {
+      "gpu": "NVIDIA GeForce RTX 4060 Ti 16GB",
+      "resolution": "768x1344",
+      "steps": 8,
+      "peak_used_mib": 15614,
+      "after_release_free_mib": 14116,
+      "elapsed_s": 32.8,
+      "warm_elapsed_s": 30.0
+    }
+  }
+}

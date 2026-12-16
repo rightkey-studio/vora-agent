@@ -94,7 +94,7 @@ packages/dsh-win-aigc/
 ```text
 %USERPROFILE%\.dsh-plugins\win-aigc\     跟随 DSH_PLUGINS_HOME
   win-aigc.sqlite
-  runtime\                            核心的 Python 虚拟环境
+  runtime\                            核心的 Python 虚拟环境与按需缓存的 uv.exe
   logs\
   assets\                             默认成品目录，可在设置里改到其他硬盘
     2026\12\<asset_id>.png
@@ -108,7 +108,8 @@ packages/dsh-win-aigc/
 
 ### 5.1 进程
 
-- 用 Python 3.12，依赖由 `uv.lock` 锁定。第一版要求电脑已装 `uv`；Host 通过 `UV_PROJECT_ENVIRONMENT` 把虚拟环境放到 `runtime\`，不写进插件目录。
+- 用 Python 3.12，依赖由 `uv.lock` 锁定。`uv` 不进仓库和插件包：Host 按 `PATH` → ComfyUI Desktop 自带 `uv.exe`（`%LOCALAPPDATA%\Programs\ComfyUI\resources\uv\win\uv.exe`）→ `%USERPROFILE%\.local\bin\uv.exe` / `runtime\bin\uv.exe` 顺序探测，均缺失时按固定版本与 SHA256 校验（支持环境变量和 Windows 系统代理）自动下载到 `runtime\bin\uv.exe`，并通过 `UV_PROJECT_ENVIRONMENT` 把虚拟环境放到 `runtime\`，不写进插件目录。
+- Windows 下插件加载时由 Host 后台异步拉起核心，保证重启 Vora Agent 后立即恢复上次未完成或排队中的任务（拉起失败不阻塞插件加载）；macOS 非 `mock` 模式不启动核心进程。
 - Host 启动核心时传入数据目录，用环境变量传一次性令牌。核心监听 `127.0.0.1` 的随机端口，在标准输出打印一行 JSON 报告端口和接口版本。每个请求都要带令牌。
 - 核心的标准输入由 Host 一直持有，关闭即退出，所以 Vora Agent 崩溃也不会留下核心进程。做法与内容解析的 `packages/dsh-content/dsh/parse-service.js` 相同。
 - 数据目录有独占锁。第二个核心启动时直接报「本地生成已在另一个窗口运行」，不等待，也不抢。
@@ -139,7 +140,7 @@ packages/dsh-win-aigc/
 **Tela**
 
 - 第一版只支持 MiniMax-H3 INT4 图生视频。已跑通的参数作为默认值：`768×1344`、97 或 121 帧、`--shift 7/3`。
-- Tela 以命令行还是常驻服务接入、怎样取得进度、怎样释放显存，都待实测。若由核心启动进程，结束进程就是最可靠的释放方式。
+- 以命令行子进程（`tela render --preview off`）逐任务调用，并绑定 Windows Job Object（`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`）：任务结束、取消或核心异常退出时均由系统回收进程树，显存随进程退出立即归零。非 TTY 管道下按阶段日志（模型加载、提示词编码、DiT 采样、VAE 解码、封装）上报进度；不使用 `tela serve`（启动即加载单一模型且无显存释放接口）。
 
 ### 5.3 任务
 
@@ -210,6 +211,7 @@ stateDiagram-v2
 | `GET /v1/assets`、`GET /v1/assets/{id}` | 成品列表与详情，游标分页 |
 | `POST /v1/assets/import` | 导入图片 |
 | `POST /v1/assets/{id}/delete`、`/restore` | 移到回收站、恢复 |
+| `POST /v1/assets/{id}/reveal` | 仅本机模式：在文件管理器中选中成品；远程模式返回不支持 |
 | `GET /v1/assets/{id}/file`、`/thumb` | 读文件和缩略图，支持分段读取 |
 
 接口只收发编号，从不收发本机绝对路径。以后做远程时直接沿用，不用改契约。
@@ -273,7 +275,7 @@ stateDiagram-v2
 | 成品目录可写、剩余空间 | 换目录 |
 | ComfyUI 能连上、版本 | 填地址；填过安装目录时可以点「启动」 |
 | 工作流需要的节点、模型、LoRA | 列出缺少的文件名和应放的文件夹 |
-| Tela 程序、版本、MiniMax-H3 模型 | 填程序和模型位置 |
+| Tela 程序、版本、MiniMax-H3 模型、FFmpeg | 填程序和模型位置，或安装 FFmpeg |
 
 每项状态是 `ok`、`warning`、`blocked`，附固定的原因代码。图片和视频分别判断，只装了 ComfyUI 也能正常生图。
 
@@ -356,18 +358,20 @@ win-aigc video --asset <asset_id> --prompt "..."
 
 ## 12. 待实测
 
-| 问题 | 影响 |
-| --- | --- |
-| Tela 的调用方式：命令行、常驻服务，还是都有 | 进度、取消和释放显存的做法 |
-| Tela 输出的视频格式能否直接在页面里播放，是否自带音频 | 不能直接播放就得转码 |
-| Tela 自身是否依赖 FFmpeg | 是的话列进环境检测，但不作为我们的功能 |
-| ComfyUI 调用 `/free` 后实际剩余显存，是否需要等待 | 切换引擎的判断条件 |
-| 当前 ComfyUI 版本能否只中断指定任务 | 不能时，只在确认运行中的是我们的任务后才中断 |
-| 每个工作流的显存需求 | 排队判断 |
-| Windows 开发版装上扩展插件的步骤 | 技能地图已在 Windows 开发版实测可用，但装法没有写进文档；开发版启动脚本只链接预装名单 |
-| 只开了系统代理、没设环境变量时，`uv` 能否下载依赖 | 不能时由 Host 把代理传给它 |
-| Windows 上结束核心时子进程是否一起退出 | 避免残留的 Tela 进程占着显存 |
-| Agent 工具的结果能否带图片 | 决定 Agent 能不能自己看图挑选，第一版默认由用户挑 |
+实测环境（2026-12-17）：Windows x64、NVIDIA GeForce RTX 4060 Ti 16 GB（总显存 16380 MiB，驱动 581.80，桌面空载已用约 2.1–3.3 GiB）、ComfyUI 0.48.0、sfumato tela 0.5.21（abi v5）、uv 0.8.13。
+
+| 问题 | 影响 | 实测结论 |
+| --- | --- | --- |
+| Tela 的调用方式：命令行、常驻服务，还是都有 | 进度、取消和释放显存的做法 | **两者都有（`tela render` / `tela serve`），采用命令行 `tela render --preview off`**。`tela serve` 启动即加载固定模型且无 `/free` 或 `/unload` 接口；`tela render` 退出后显存 0 秒归零（实测退回 2138 MiB 已用 / 13972 MiB 剩余），取消时终止进程树即可。非 TTY 管道下输出阶段日志（无逐 step 百分比），按阶段上报进度。 |
+| Tela 输出的视频格式能否直接在页面里播放，是否自带音频 | 不能直接播放就得转码 | **可直接播放，无需转码，默认自带音频**。实测输出 MP4 为 `H.264 (avc1, High, yuv420p, 24 fps)` + `AAC-LC (32 kHz, stereo)`，且 `moov` 位于 `mdat` 之前（已 faststart），可直接 `<video>` 分段播放；支持 `--audio none` 关闭音频。 |
+| Tela 自身是否依赖 FFmpeg | 是的话列进环境检测，但不作为我们的功能 | **强依赖**。移除 `PATH` 中的 FFmpeg 且未设 `TELA_FFMPEG` 时，`tela doctor --json` 报告 `media.ffmpeg/ffprobe=false` 且总状态 `ok=false`，`tela render -o *.mp4` 在加载模型前即以退出码 1 报错。已列入 `doctor` 的 Tela 环境检查。 |
+| ComfyUI 调用 `/free` 后实际剩余显存，是否需要等待 | 切换引擎的判断条件 | **必须等待并用 `nvidia-smi` 确认**。`POST /free`（`unload_models=true, free_memory=true`）仅置队列标志并在 <1 ms 返回 HTTP 200；实测 t+0.08 s 时仍占用 9.4–10.5 GiB，至 t+0.53–0.78 s 才释放回基线（约 2.1–2.5 GiB 已用 / 13.5–13.9 GiB 剩余）。另 `/system_stats` 的 `vram_free` 比 `nvidia-smi` 高约 1.2–1.6 GiB，以 `nvidia-smi` 为准。 |
+| 当前 ComfyUI 版本能否只中断指定任务 | 不能时，只在确认运行中的是我们的任务后才中断 | **支持定向中断**。ComfyUI 0.48.0 的 `POST /interrupt` 支持 JSON `{"prompt_id": "<id>"}`，核对 `queue_running` 匹配后才中断；实测传入非运行 ID 不会打断当前任务，传入当前 ID 准确中断（`/history` 记为 `execution_interrupted`）。排队中任务用 `POST /queue` 的 `{"delete": ["<id>"]}` 定向删除。 |
+| 每个工作流的显存需求 | 排队判断 | RTX 4060 Ti 16 GB 实测（768×1344，含连续 3 轮「图→视频→图」验收）：Krea-2 Turbo FP8（8 步）峰值总显存 15586–15614 MiB（冷启 32.5–33.1 s、热缓存 29.4–30.7 s，完工滞留约 14.0 GiB，`/free` 后剩余 14035–14185 MiB）；Z-Image Turbo BF16（8 步）峰值 15287 MiB（冷启 27.9 s，释放后剩余 13946 MiB）；Tela MiniMax-H3 INT4 I2V（97 帧、`--shift 7/3`、`vram-budget=auto`）峰值 15521–15815 MiB（自动流式卸载 4/50 块，耗时 198.1–201.3 s，退出即余 14039–14125 MiB）。启动前建议剩余显存门槛：ComfyUI 工作流 10.0 GiB（同引擎同工作流连续复用热缓存时不重复释放），Tela H3 I2V 11.0 GiB。 |
+| Windows 开发版装上扩展插件的步骤 | 技能地图已在 Windows 开发版实测可用，但装法没有写进文档；开发版启动脚本只链接预装名单 | **经运行中开发版的「插件 › 添加插件」以 `link:<绝对路径>` 安装并立即启用**。CLI 命令 `dsh plugin --profile desktop` 会被拒绝（desktop profile 由 Electron 应用独占管理）；通过界面传入 `link:<仓库绝对路径>\vora\packages\dsh-win-aigc` 会写入 `development/home/profiles/desktop/package.json`（`dependencies` + `dsh.profile.bundles`）并在该 profile 下建立指向源码的 junction，跨 `pnpm start:desktop` 重启持久保留，无需改动预装名单或上游文件。 |
+| 只开了系统代理、没设环境变量时，`uv` 能否下载依赖 | 不能时由 Host 把代理传给它 | **可以**。在清除 `HTTP_PROXY`/`HTTPS_PROXY` 环境变量、仅开启 Windows 系统代理（`127.0.0.1:10808`）下实测 `uv 0.8.13`，其自动读取系统代理并走 CONNECT 隧道拉取 PyPI 元数据，Host 无需手工注入注册表代理。 |
+| Windows 上结束核心时子进程是否一起退出 | 避免残留的 Tela 进程占着显存 | **默认不会，使用 Win32 Job Object 后立即一起退出**。实测直接强杀父进程（`TerminateProcess`）会遗留子进程；将子进程加入带 `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` 标志的 Job Object 后，父进程被强杀或调用 `TerminateJobObject` 时 `tela.exe` 在 <0.5 s 内退出，显存即刻归零。 |
+| Agent 工具的结果能否带图片 | 决定 Agent 能不能自己看图挑选，第一版默认由用户挑 | **当前不能**。DSH 底层 `ToolOutputDefinition.render()` 虽支持返回含 `ImageBlock` 的 `ContentBlock[]`，但 Vora Agent 的 `assistantMain.provideCapabilities` 在 DSH 引擎（`dsh/partner-engine.js`）与 Codex 引擎（`core/codex/partner-mcp.js`）两侧均固定将工具返回值序列化为单个 `text` 块。第一版保持由用户在页面看图挑选并用 `asset_id` 指示 Agent 生成视频；后续如需支持，须扩展 `ProductTool` 输出契约。 |
 
 视频封面直接用首帧图的缩略图，不为此引入 FFmpeg。
 

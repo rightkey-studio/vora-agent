@@ -1,0 +1,27 @@
+[project]
+name = "win-aigc"
+version = "0.1.0"
+description = "Local Windows AIGC generation core driving ComfyUI and Tela."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "httpx>=0.28.1,<1.0",
+  "pillow>=11.1.0,<13.0",
+]
+
+[project.scripts]
+win-aigc = "win_aigc.cli:main"
+
+[dependency-groups]
+dev = [
+  "pytest>=8.3.0,<9.0",
+]
+
+[build-system]
+requires = ["hatchling>=1.26.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["win_aigc"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
