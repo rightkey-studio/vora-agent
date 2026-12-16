@@ -20,11 +20,11 @@ Vora Agent 的版本分两层：插件随时热更新，外壳和 DSH 运行时�
 - **插件集版本**：预装插件作为一个整体发布。打包插件时把产品版本盖进每个插件 tarball 的 `package.json`（仓库里的插件版本号不代表发布版本），所以 `dsh-hub` 自己的版本就是正在运行的插件集版本。
 - **当前版本** = 插件集版本与外壳版本中较大的那个，界面和更新日志都按它显示。
 
-`release.json` 另有 `shell` 字段：本次插件集要求的最低外壳版本。`shell` 等于 `version` 的是安装包发布，要打安装包；小于 `version` 的是插件发布，只打插件。外壳或运行时有改动（上游同步、`apps/` 与 `packages/` 下的上游代码、预装名单）就必须是安装包发布。
+`release.json` 另有 `shell` 和 `installers` 两个字段。`shell` 是本次插件集要求的最低外壳版本，只在外壳或运行时有改动（上游同步、`apps/` 与 `packages/` 下的上游代码、预装名单、插件依赖）时提高到 `version`；`installers` 决定这一版打不打安装包。两者分开：打安装包不等于提高 `shell`，只为补某个平台的安装包时 `shell` 保持不变，已安装的各平台仍热更新。规则由 `plugin-release.mjs check` 执行，见[发布手册](../release.md#两种发布)。
 
 ## 3. 插件发布与更新源
 
-`release.json` 的 `shell` 等于 `version` 时是安装包发布（`package.mjs mac-arm64`），小于时是插件发布（`package.mjs plugins`）。两种发布都把预装插件打进 `vora/.build/artifacts/plugins/`，发布时传到版本 release，并覆盖 `update-feed` 发布里的 `plugins.json`：
+`release.json` 的 `installers` 为 `true` 时是安装包发布（`package.mjs mac-arm64` 等），`false` 时是插件发布（`package.mjs plugins`）。两种发布都把预装插件打进 `vora/.build/artifacts/plugins/`，发布时传到版本 release，并覆盖 `update-feed` 发布里的 `plugins.json`：
 
 ```json
 {
@@ -50,7 +50,7 @@ Desktop 通过环境变量把三样东西交给 Host：`VORA_AGENT_SHELL_VERSION
 Hub（`dsh-hub/dsh/plugin-updates.js`）在 Host 启动 15 秒后检查一次，之后每 6 小时一次；设置里「检查更新」立刻检查。同一时间只有一次检查。
 
 1. 读 `plugins.json` 并逐字段校验；`version` 不大于当前版本就是「已是最新」。
-2. `shell` 大于外壳版本：不下载，状态为 `installer`。普通情况下由 Desktop 自己的安装包更新提示负责；`required` 时 Hub 弹出关不掉的窗口，按钮打开 Desktop 的安装包更新（`dshDesktop.updates.open()`）。
+2. `shell` 大于外壳版本：不下载，状态为 `installer`。普通情况下由 Desktop 自己的安装包更新提示负责，未签名的 macOS 安装包点下载时打开该版本的发布页（`VORA-PATCH(manual-installer)`）；`required` 时 Hub 弹出关不掉的窗口，按钮打开 Desktop 的安装包更新（`dshDesktop.updates.open()`）。
 3. 否则先清掉上次崩溃或退出时留下的 `incoming-*`，再逐个下载到 `vora-updates/incoming-<随机>/`。下载走 `node:http(s)` 流，跟随发布资产的重定向，不允许从 https 降到 http，30 秒没有数据就放弃；不用 `fetch`（[KB-282](../Knowledge/development/knowledge-base.md#kb-282host-里用-fetch-下载大文件会让-host-崩溃)）。边下边算 SHA-256，大小或摘要不符就整体放弃并删除。用系统 `tar` 解开，核对包名和版本后写 `update.json`，再整体改名为 `vora-updates/staged/`。已经暂存了同一版本时不重复下载。
 4. 暂存好后右下角提示「Vora Agent x 已就绪」，可以稍后；`required` 时改为关不掉的窗口。「重启生效」调用 `dshDesktop.relaunch()`（`VORA-PATCH(plugin-updates)`），重启应用与 Host。
 

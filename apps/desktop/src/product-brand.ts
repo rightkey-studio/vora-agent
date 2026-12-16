@@ -37,6 +37,9 @@ export const PRODUCT_HOME_DIRECTORY = '.vora-agent'
  */
 export const PRODUCT_UPDATE_FEED_URL = 'https://github.com/rightkey-studio/vora-agent/releases/download/update-feed/'
 
+/** Release pages, one per `v<version>` tag; unsigned macOS builds send users here for a new DMG. */
+export const PRODUCT_RELEASES_URL = 'https://github.com/rightkey-studio/vora-agent/releases/tag/'
+
 /** Test-only override of the packaged feed, for exercising updates against a local mirror. */
 export const PRODUCT_UPDATE_FEED_OVERRIDE_ENV = 'VORA_AGENT_UPDATE_FEED_URL'
 

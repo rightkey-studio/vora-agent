@@ -121,6 +121,8 @@ export function createElectronBuilderConfig(
       name: PRODUCT_PACKAGE_NAME,
       dshDesktopAppId: appId,
       dshDesktopUpdateChannel: update?.channel ?? 'nightly',
+      // VORA-PATCH(manual-installer): an unsigned macOS build cannot install updates in place, so it opens the release page.
+      voraUnsigned: unsigned,
       ...(policy === undefined ? {} : { dshMandatoryUpdatePolicy: policy }),
       ...buildVersion === productVersion ? {} : { version: buildVersion },
       ...packaged === undefined ? {} : { dshBuildCommit: packaged.commit, dshBuildDirty: packaged.dirty },

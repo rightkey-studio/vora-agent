@@ -3,6 +3,7 @@
 import { applyProductUpdateFeedOverride, productPluginStaging } from './product-environment.ts'
 import { PRODUCT_NAME, productAttribution } from './product-brand.ts'
 import { applyStagedPluginUpdate } from './product-plugin-updates.ts' // VORA-PATCH(plugin-updates)
+import { manualInstallerPage } from './product-installer-download.ts' // VORA-PATCH(manual-installer)
 
 import { installFileActions } from './file-actions.ts'
 import { configurationFailure, channelSaveFailure, configurationMessage } from './update-configuration.ts'
@@ -766,6 +767,12 @@ async function main(): Promise<void> {
 
   const downloadUpdate = async (version: string, revision = updates.revision): Promise<DesktopUpdateState> => {
     void track('desktop_upgrade_click', {})
+    // VORA-PATCH(manual-installer): an unsigned macOS build downloads the DMG from the release page instead.
+    const manualPage = manualInstallerPage(manifest, process.platform, version)
+    if (manualPage !== undefined) {
+      await shell.openExternal(manualPage)
+      return updates.state
+    }
     updateJournal?.action('download-requested')
     const state = await updates.download(version, revision)
     if (state.phase !== 'ready' || quitting) return state
