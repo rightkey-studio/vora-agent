@@ -19,14 +19,19 @@ export async function installOfflineModel(ctx, runtime) {
     async listModels() { return [await this.resolveModel(provider, model)] }
     async resolveModel(provider, id) { return { provider, id, name: id, context: { contextWindow: 200000 } } }
     async *stream({ messages, signal }) {
-      const last = messages.findLast(message => message.source?.form !== 'snapshot')
+      const last = messages.findLast(message => message.source?.form !== 'snapshot' && message.source?.form !== 'catalog')
       const input = last?.role === 'user' ? last.content.map(block => block.text ?? '').join('') : ''
       const question = input.includes('#提问')
       const mcp = input === '#MCP'
-      const action = question || mcp || input.includes('#审批')
+      const fixture = [
+        ['#工作台', ['organizer_get_item', { itemId: 'DEMO-1' }]],
+        ['#资讯检索', ['news_search', { query: 'OpenAI' }]],
+        ['#资讯采集', ['news_collect', { sourceId: 'fixture' }]],
+      ].find(([tag]) => input.includes(tag))?.[1]
+      const action = fixture || question || mcp || input.includes('#审批')
       if (action) {
-        const name = question ? 'ask_user_question' : mcp ? 'mcp__vora_fixture__marker' : tool
-        const args = question
+        const name = fixture ? fixture[0] : question ? 'ask_user_question' : mcp ? 'mcp__vora_fixture__marker' : tool
+        const args = fixture ? fixture[1] : question
           ? { questions: [{ id: 'color', question: '请选择一个颜色', options: [{ label: '蓝色' }, { label: '绿色' }] }] }
           : input.includes('#审批超时') ? { timeout: true } : {}
         const encoded = JSON.stringify(args)

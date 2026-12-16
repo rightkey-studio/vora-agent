@@ -46,7 +46,7 @@ D01–D05 均保留。桌面责任模块为 `vora/apps/desktop`，应用责任�
 | P07 | [dsh-news](../../../packages/dsh-news/) · dsh-news | 精选、全部 AI 动态、热点榜、AI 日报、主题、收藏、运行管理 → 资讯页面 | 公开采集、摘要、主题、收藏、调度和管理配置 | 按主题筛选并收藏。返回列表恢复位置。验证日报生成失败和管理操作的权限限制。 | 保留 |
 | P08 | [dsh-workbench](../../../packages/dsh-workbench/) · dsh-workbench | 今天、空间、回顾 → 工作台 | dsh-organizer、SQLite、目标、项目、任务、周期、今日建议及工具写入 | 建立目标与项目，添加周期任务，工具完成任务后刷新回顾。重启核对关联和日期。 | 保留 |
 
-P01 的通知占位、P06 的对标入口均维持关闭。验收时核对用户看到的可用状态。P03 的[原版输入框](../../../packages/dsh-assistant/dsh/ui/chat.js)仅显示语音接入提示。验证点击后仍可输入文字，系统没有请求麦克风权限。assistantVoice 负责通话任务委派和记录。原版 [HeroTask](../../../packages/dsh-assistant/dsh/client.source.js) 使用 DraftComposer。P03a 用固定示例作为输入内容。
+P01 的通知占位、P06 的对标入口均维持关闭。验收时核对用户看到的可用状态。P03 的[原版输入框](../../../packages/dsh-assistant/dsh/ui/chat.js)仅显示语音接入提示。验证点击后仍可输入文字，系统没有请求麦克风权限。assistantVoice 负责通话任务委派和记录。原版 [HeroTask](../../../packages/dsh-assistant/dsh/client.source.js) 使用 DraftComposer。P03a 的[首页示例](../../../packages/dsh-vora/dsh/hero-start.js)由 dsh-vora 提供。点击示例后填入草稿，用户确认后发送。
 
 ## DSH 客户端能力
 

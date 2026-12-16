@@ -94,3 +94,31 @@ node vora/independent/provider-test.mjs RUNTIME deepseek-account CREDENTIAL_FILE
 1. Codex 使用本机 app-server 登录。测试要求模型返回固定短语。预期输出包含 `reply verified, approved tools 0`。
 2. DeepSeek 使用本机账号。程序只批准一次专用工具 vora_verify。模型须原样返回工具生成的随机值。预期输出包含 `reply verified, approved tools 1`。
 3. 仅回传提交号、系统版本、退出码和 CHECK 结果。只有 Codex 登录时可完成第一项。授权调用仍须取得第二项证据。Windows 发布前核对两项和原生自检。
+
+## M5 账户与产品验收
+
+在仓库根目录执行。RUNTIME 指通过摘要校验的独立运行时绝对路径。截图目录与安装目录分开。测试使用临时用户目录、模拟账号和固定输入。真实授权单独验证。
+
+```sh
+node vora/scripts/check-vora.mjs
+node vora/independent/preferences-test.mjs RUNTIME
+node vora/apps/host/appearance/smoke.mjs RUNTIME
+node vora/apps/host/execution/smoke.mjs RUNTIME
+node vora/apps/host/plugins/policy-smoke.mjs RUNTIME
+node vora/apps/host/plugins/smoke.mjs RUNTIME
+node vora/apps/client/workbench/smoke.mjs RUNTIME
+node vora/apps/host/content/smoke.mjs RUNTIME
+node vora/apps/host/news/smoke.mjs RUNTIME
+node vora/independent/task-visual.mjs RUNTIME vora/output/m5 products
+node vora/independent/visual.mjs vora/output/m5/matrix
+```
+
+### macOS 现场操作
+
+打开单独构建的应用。应用默认使用 ~/.vora-agent-independent。请在测试账号中操作。保留正式版数据。凭据、验证码和授权二维码只在对应服务的界面处理。
+
+1. 取消一次浏览器授权。确认登录页可重新操作。使用本人测试账号登录。完全退出应用并重新打开，核对头像与账号状态。
+2. 在测试账号的服务端会话管理中使本次授权失效，再回到应用。检查界面提示。再次登录并退出，检查重启后状态。只操作可独立撤销的测试会话。
+3. 进入模型供应商，核对已有 DeepSeek 和 Codex 的登录、模型及凭据来源。使用专用测试凭据时检查模型可用性。不得将个人密钥同步至 CI。
+4. 在内容运营中扫码授权测试账号。选择允许下载的公开作品。完成链接解析、媒体预览、取消、重新下载和转入工作台。核对工作台中的作品与 Agent 查询结果。取消本次测试授权。
+5. 记录版本、步骤、通过情况和脱敏错误码。清除截图中的个人资料。保留现场结果直至 M5 负责人完成审核。

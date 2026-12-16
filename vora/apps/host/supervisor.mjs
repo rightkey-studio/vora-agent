@@ -92,7 +92,7 @@ export function createSupervisor({ runtime, home, emit = () => {}, testMode = fa
         if (worker.connected) worker.send({ type: 'cancel', id })
         finish(uncertain(operation) ? 'unknown-outcome' : signal?.aborted ? 'cancelled' : 'timeout')
       }
-      const timer = setTimeout(cancel, 60000)
+      const timer = setTimeout(cancel, operation === 'content/parse/export' ? 120000 : 60000)
       function finish(code, value) {
         if (!pending.delete(id)) return
         clearTimeout(timer)

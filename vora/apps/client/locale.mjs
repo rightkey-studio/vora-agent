@@ -1,11 +1,12 @@
 /** Application shell labels. The active product owns its page-specific text. */
 export const strings = {
   zh: {
-    schedules: '自动化任务', jobs: '后台作业', progress: '任务进度', workspace: '工作区', mcp: 'MCP 工具',
+    'dsh-workbench': '工作台', 'dsh-news': '资讯热点', schedules: '自动化任务', jobs: '后台作业', progress: '任务进度', workspace: '工作区', mcp: 'MCP 工具',
     createPartner: '新建伙伴', manage: '伙伴设置', addProject: '添加文件夹', split: '分栏', fullPanel: '全屏', closePanel: '收起右侧边栏',
     dismiss: '关闭', partners: '伙伴', projects: '项目', dialogues: '对话', 'dsh-content': '内容运营', settings: '设置', more: '更多',
     collapse: '收起侧栏', expand: '展开侧栏', navigation: '自定义导航', chat: '对话', full: '打开完整对话',
     close: '关闭对话', back: '返回内容运营', parse: '解析', none: '还没有对话', untitled: '新任务',
+    personal: '个性化', providers: '模型供应商', voice: '语音通话', voiceSoon: '开启语音通话 · 敬请期待', changes: '更新日志',
     general: '通用', appearance: '外观', plugins: '插件', language: '语言', theme: '主题', motion: '减少动态效果',
     wallpaper: '壁纸', choose: '选择图片', clear: '清除', wallpaperError: '无法读取壁纸，请选择 PNG、JPEG 或 WebP 图片。',
     dark: '暗色', light: '亮色', retry: '重试', failed: '此页面无法显示，请重新打开。', unable: '导航读取失败，请重试。',
@@ -15,11 +16,12 @@ export const strings = {
     offline: '连接中断，正在恢复。', restored: '已重新连接', unavailable: '连接失败，请重新启动应用。',
   },
   en: {
-    schedules: 'Automation', jobs: 'Background jobs', progress: 'Task progress', workspace: 'Workspace', mcp: 'MCP tools',
+    'dsh-workbench': 'Workbench', 'dsh-news': 'News', schedules: 'Automation', jobs: 'Background jobs', progress: 'Task progress', workspace: 'Workspace', mcp: 'MCP tools',
     createPartner: 'New partner', manage: 'Partner settings', addProject: 'Add folder', split: 'Split view', fullPanel: 'Full screen', closePanel: 'Close sidebar',
     dismiss: 'Close', partners: 'Partners', projects: 'Projects', dialogues: 'Chats', 'dsh-content': 'Content', settings: 'Settings', more: 'More',
     collapse: 'Collapse sidebar', expand: 'Expand sidebar', navigation: 'Customize navigation', chat: 'Chat', full: 'Open full chat',
     close: 'Close chat', back: 'Back to content', parse: 'Parse', none: 'No chats yet', untitled: 'New task',
+    personal: 'Personalization', providers: 'Model providers', voice: 'Voice calls', voiceSoon: 'Enable voice calls · Coming soon', changes: 'Changelog',
     general: 'General', appearance: 'Appearance', plugins: 'Plugins', language: 'Language', theme: 'Theme', motion: 'Reduce motion',
     wallpaper: 'Wallpaper', choose: 'Choose image', clear: 'Clear', wallpaperError: 'Choose a PNG, JPEG or WebP image.',
     dark: 'Dark', light: 'Light', retry: 'Retry', failed: 'This page could not load. Try opening it again.', unable: 'Could not load navigation. Try again.',

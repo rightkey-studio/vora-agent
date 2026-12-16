@@ -1,0 +1,123 @@
+/** Independent desktop adapters for Vora settings and the engine model catalog. */
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { failure } from './state.mjs'
+import { hub } from './hub.mjs'
+import { pluginRpc } from './plugin-rpc.mjs'
+
+const ref = 'DEEPSEEK_API_KEY'
+const metadata = () => ({ locale: 'zh-CN', version: process.env.DSH_CLIENT_VERSION, timezoneOffsetSeconds: -new Date().getTimezoneOffset() * 60 })
+const providerKey = name => 'VORA_MODEL_' + Buffer.from(name).toString('hex').toUpperCase()
+const pending = new Set(['initializing', 'waiting-browser', 'exchanging', 'committing'])
+
+/**
+ * @param {object} owner Live desktop Profile and install root.
+ * @returns {Function} Operation dispatcher for the validated preferences namespace.
+ */
+export function createPreferences({ ctx, runtime }) {
+  const describe = ns => ctx.settings.describe({ redactSecrets: true }).find(row => row.ns === ns)
+  const account = ctx.deepseekAccount
+  const presets = ctx.agentPresets
+  const conductor = ctx.assistantPartners.conductor
+  conductor.defaultRoute.preset = presets.defaultId
+  async function models() {
+    const { value, revision } = describe('llm-pi-ai')
+    const entries = await Promise.all(Object.entries(value.providers).map(async ([name, profile]) => ({
+      name, label: profile.displayName ?? name, models: profile.models?.map(item => item.id) ?? [],
+      managed: profile.apiKeyEnv === providerKey(name),
+      configured: profile.apiKeyEnv ? (await ctx.credentials.describe(profile.apiKeyEnv)).configured : null,
+    })))
+    const { configured, source } = await ctx.credentials.describe(ref)
+    const { status, attempt } = await account.getState()
+    const current = ctx.agentDefaultModel.currentSelection()
+    const builtin = 'deepseek-official'
+    if (ctx.llm.listProviders().some(item => item.id === builtin)) entries.unshift({
+      name: builtin, label: 'DeepSeek', managed: false, configured,
+      models: current?.provider === builtin ? [current.model] : [],
+    })
+    return { attemptId: attempt?.id, revision, entries, configured, source, status, current,
+      phase: attempt?.phase, waiting: pending.has(attempt?.phase) }
+  }
+  return async function preferences(operation, payload, signal) {
+    const { id, name, revision } = payload
+    switch (operation) {
+      case 'preferences/plugins': return hub(ctx, signal)
+      case 'preferences/configure': return hub(ctx, signal, { action: 'save-config', ...payload })
+      case 'preferences/context/preview':
+      case 'preferences/context/usage':
+        return pluginRpc(ctx, 'dsh-assistant/' + operation.slice('preferences/'.length), payload, signal, 30000, { envelope: true })
+      case 'preferences/changes': {
+        const url = pathToFileURL(join(runtime, 'profile/node_modules/@dsh-plugins/dsh-hub/dsh/changelog.js'))
+        return (await import(url)).readChangelog()
+      }
+      case 'preferences/presets': return presets.remoteExportList()
+      case 'preferences/preset/read': return presets.readDocument(id)
+      case 'preferences/preset/default': {
+        const row = describe('agent-preset-registry')
+        if (!row || (await presets.resolve(id)).broken) throw failure('invalid-argument')
+        await ctx.settings.update(row.ns, { selectedDefault: id }, row.revision)
+        if (presets.defaultId !== id) throw failure('conflict')
+        conductor.defaultRoute.preset = id
+        return presets.remoteExportList()
+      }
+      case 'preferences/models': return models()
+      case 'preferences/key':
+        if (payload.key) await ctx.credentials.set(ref, payload.key)
+        else await ctx.credentials.unset(ref)
+        return models()
+      case 'preferences/provider/add':
+      case 'preferences/provider/remove': {
+        const row = ctx.settings.describe().find(row => row.ns === 'llm-pi-ai')
+        if (revision !== row.revision) throw failure('conflict')
+        const providers = { ...row.user?.providers }
+        const key = providerKey(name)
+        if (operation.endsWith('/remove')) {
+          if (providers[name]?.apiKeyEnv !== key || ctx.agentDefaultModel.currentSelection()?.provider === name) throw failure('access-denied')
+          delete providers[name]
+          await ctx.settings.replace(row.ns, { ...row.user, providers }, revision)
+          await ctx.credentials.unset(key)
+        } else {
+          if (Object.hasOwn(row.value.providers, name) || ctx.llm.listProviders().some(item => item.id === name)) throw failure('conflict')
+          providers[name] = { apiKeyEnv: key, api: payload.api, baseURL: payload.url, models: payload.models.map(id => ({ id })) }
+          await ctx.settings.replace(row.ns, { ...row.user, providers }, revision)
+          try { await ctx.credentials.set(key, payload.key) }
+          catch (error) {
+            await ctx.settings.replace(row.ns, row.user ?? {}, revision + 1)
+            throw error
+          }
+        }
+        return models()
+      }
+      case 'preferences/model/select': {
+        const { provider, model } = payload
+        if (!ctx.llm.listProviders().some(item => item.id === provider)) throw failure('invalid-argument')
+        await ctx.llm.resolveModelInfo(provider, model)
+        await ctx.agentDefaultModel.saveSelection({ provider, model })
+        return models()
+      }
+      case 'preferences/deepseek/details': {
+        const [profile, balance] = await Promise.all([account.getProfile(metadata()), account.getBalance(metadata())])
+        return { links: (await account.getState()).links, profile: profile?.status === 'ready' ? profile.value : 'failed',
+          balance: balance?.status === 'ready' ? { wallets: balance.value, bonus: balance.bonusWallets } : 'failed' }
+      }
+      case 'preferences/deepseek/start': {
+        await account.startSignIn(metadata(), ctx.webServer.getOrigin(), 'desktop')
+        return models()
+      }
+      case 'preferences/deepseek/authorize': {
+        const { attempt } = await account.getState()
+        return attempt?.phase === 'waiting-browser' ? attempt.authorizeUrl : null
+      }
+      case 'preferences/deepseek/cancel': {
+        const { attempt } = await account.getState()
+        if (attempt) await account.cancelSignIn(attempt.id)
+        return models()
+      }
+      case 'preferences/deepseek/sign-out': {
+        await account.signOut(metadata())
+        return models()
+      }
+      default: throw failure('unsupported-operation')
+    }
+  }
+}

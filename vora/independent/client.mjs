@@ -1,4 +1,11 @@
+import { appearanceClientPlugin } from '../apps/client/appearance/build.mjs'
+import { preferencesClientPlugin } from '../apps/client/preferences/build.mjs'
+import { pluginsClientPlugin } from '../apps/client/plugins/build.mjs'
 /** Compile a standalone renderer. No host package may supply React, page slots or styles. */
+import { contentClientPlugin } from '../apps/client/content/build.mjs'
+import { accountClientPlugin } from '../apps/client/account/build.mjs'
+import { newsClientPlugin } from '../apps/client/news/build.mjs'
+import { workbenchClientPlugin } from '../apps/client/workbench/build.mjs'
 import { build } from 'esbuild'
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -25,6 +32,7 @@ export function checkSource(file, source) {
  */
 export async function buildClient(directory) {
   const result = await build({
+    plugins: [appearanceClientPlugin, preferencesClientPlugin, pluginsClientPlugin, contentClientPlugin, accountClientPlugin, newsClientPlugin, workbenchClientPlugin].map(plugin => plugin(checkSource)),
     absWorkingDir: root, entryPoints: { app: 'apps/client/main.jsx' }, outdir: directory ?? 'output/client',
     outExtension: { '.js': '.mjs' }, format: 'esm', bundle: true, platform: 'browser',
     jsx: 'automatic', target: 'chrome140', minify: true, metafile: true, write: false,
@@ -34,6 +42,8 @@ export async function buildClient(directory) {
   const html = join(root, 'apps/client/index.html')
   checkSource('index.html', readFileSync(html, 'utf8'))
   for (const path of Object.keys(result.metafile.inputs)) {
+    // Each virtual source is checked by its loader after adaptation.
+    if (/^vora-(appearance|preferences|plugins|account|content|news|workbench):/.test(path)) continue
     checkSource(path, /\.(?:[cm]?jsx?|css)$/.test(path) && !path.includes('node_modules/') ? readFileSync(join(root, path), 'utf8') : '')
   }
   if (!directory) return

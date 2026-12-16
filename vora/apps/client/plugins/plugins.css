@@ -1,0 +1,5 @@
+.vora-plugins .plugin-toolbar,.vora-plugins .plugin-line { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.vora-plugins .plugin-toolbar [aria-pressed=true] { background:var(--vora-selected); }
+.vora-plugins #plugins-install { margin-inline-start:auto; }
+.vora-plugins .plugin-line { font-size:13px; color:var(--vora-muted); border-bottom:1px solid var(--vora-line); padding:8px 0; }
+.vora-plugins .plugin-line span { flex:1; min-width:100px; color:var(--vora-ink); overflow-wrap:anywhere; }

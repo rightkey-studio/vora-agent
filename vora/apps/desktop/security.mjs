@@ -1,4 +1,5 @@
 /** Native navigation, IPC, and local resource policy. */
+import { contentMedia } from './content-media.mjs'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import { readFile, realpath } from 'node:fs/promises'
 
@@ -59,13 +60,19 @@ const policy = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-
  * @param {string} directory Packaged client directory.
  * @param {object} workspace Window file grants.
  * @param {Request} request Custom-protocol request.
+ * @param {object} supervisor Desktop Host for authorized media streams.
  * @returns {Promise<Response>} Local content or a generic failure.
  */
-export async function resource(directory, workspace, request) {
+export async function resource(directory, workspace, request, supervisor) {
   const url = new URL(request.url)
   if (url.protocol !== 'vora-ui:' || url.host !== 'app' || url.username || url.password ||
       request.method !== 'GET' || url.search) return new Response(null, { status: 403 })
   try {
+    if (supervisor && /^\/dsh-content\/(?:media|parse-media)\//.test(url.pathname)) {
+      const origin = request.headers.get('origin')
+      if (origin && origin !== 'vora-ui://app') return new Response(null, { status: 403 })
+      return await contentMedia(request, supervisor)
+    }
     const media = /^\/media\/([a-f\d-]{36})$/iu.exec(url.pathname)
     if (media) return await workspace.media(media[1], request.headers.get('range'))
     const name = decodeURIComponent(url.pathname.slice(1))

@@ -1,5 +1,5 @@
 /** Vora Desktop. The primary main frame owns a single Host supervisor and workspace. */
-import { app, BrowserWindow, dialog, ipcMain, protocol, screen, session } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, protocol, screen, session, shell } from 'electron'
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
@@ -130,7 +130,7 @@ function createWindow() {
   partition.setPermissionCheckHandler(() => false)
   partition.setDevicePermissionHandler(() => false)
   partition.on('will-download', event => event.preventDefault())
-  partition.protocol.handle('vora-ui', request => resource(client, workspace, request))
+  partition.protocol.handle('vora-ui', request => resource(client, workspace, request, supervisor))
   const primary = new BrowserWindow({
     ...bounds(state, screen.getAllDisplays().map(display => display.workArea)),
     minWidth: 640, minHeight: 440, title: 'Vora Agent', icon, show: false,
@@ -141,7 +141,12 @@ function createWindow() {
     },
   })
   const contents = primary.webContents
-  contents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  contents.setWindowOpenHandler(({ url }) => {
+    if (['https://vora.rightkey.studio/legal/terms', 'https://vora.rightkey.studio/legal/privacy'].includes(url)) {
+      void shell.openExternal(url).catch(() => send({ type: 'desktop.error' }))
+    }
+    return { action: 'deny' }
+  })
   contents.on('will-attach-webview', event => event.preventDefault())
   contents.on('will-navigate', event => event.preventDefault())
   contents.on('will-redirect', event => event.preventDefault())

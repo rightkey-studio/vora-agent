@@ -21,11 +21,12 @@
   display: flex; flex-direction: column; gap: 16px; width: 100%; min-width: 0;
   max-width: calc(748px + 2 * var(--task-gutter)); margin: 0 auto; padding: 24px var(--task-gutter);
 }
-.task-dock { flex: none; gap: 8px; padding-top: 0; padding-bottom: 16px; }
+.task-dock { position: relative; flex: none; gap: 8px; padding-top: 0; padding-bottom: 16px; }
 .task-empty { margin: 20vh 0 0; color: var(--vora-muted); font-size: 14px; text-align: center; }
 .task-page[data-start=true] .task-scroll { display: none; }
 .task-page[data-start=true] .task-stage { overflow-y: auto; }
 .task-page[data-start=true] .task-dock { margin-block: auto; padding-block: 24px; max-width: calc(856px + 2 * var(--task-gutter)); }
+.task-dock .vora-hero-start { left:var(--task-gutter); right:var(--task-gutter); top:calc(100% - 12px) }
 .task-dock .task-choice.vora-button { flex: 0 1 auto; min-width: 0; max-width: 180px; gap: 6px; padding: 0 6px; background: transparent; }
 .task-dock .task-choice.vora-button:hover { background: var(--vora-overlay); }
 .task-page[data-compact=true] .pc-composer-tools { gap: 2px; }

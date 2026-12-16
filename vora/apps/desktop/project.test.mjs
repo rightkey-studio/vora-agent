@@ -38,6 +38,12 @@ test('only a native selection registers a project and file grants expire on its 
   })
   const call = (op, payload = {}) => bridge.request({ sender, senderFrame }, op, payload)
   try {
+    for (const operation of ['preferences/deepseek/authorize', 'plugins/inspect', 'plugins/install']) {
+      assert.equal((await call(operation, { path })).code, 'access-denied')
+    }
+    assert.equal((await call('desktop/choosePlugin', { path })).code, 'invalid-argument')
+    assert.equal((await call('desktop/openExternal', { url: 'file:///private/' })).code, 'access-denied')
+    assert.equal((await call('desktop/openExternal', { url: 'https://127.0.0.1' })).code, 'access-denied')
     assert.equal((await call('workspace/register', { path })).code, 'access-denied')
     assert.equal((await call('desktop/addProject', { path })).code, 'invalid-argument')
     assert.equal((await call('desktop/addProject')).value.path, path)

@@ -1,4 +1,10 @@
+import { appearanceExamples } from './appearance.mjs'
+import { pluginExamples } from './plugins.mjs'
+import { executionExamples } from './execution.mjs'
 /** Every public operation crosses the same validation, deadline and cancellation boundaries. */
+import { contentExamples } from './content.mjs'
+import { workbenchExamples } from './workbench.mjs'
+import { newsExamples } from './news.mjs'
 import { examples as workspace } from './workspace.mjs'
 import { examples as automation } from './automation.mjs'
 import assert from 'node:assert/strict'
@@ -13,7 +19,34 @@ const terminal = { ...owner, terminalId: 'pty' }
 const partner = { partnerId: 'p' }
 const memoryEntry = { ...partner, filename: 'entry.md', expectedUpdatedAt: '2026-12-17T00:00:00Z' }
 const examples = {
-  ...workspace, ...automation,
+  ...workspace, ...automation, ...contentExamples, ...workbenchExamples, ...newsExamples, ...pluginExamples, ...appearanceExamples, ...executionExamples,
+  'preferences/plugins': {},
+  'preferences/changes': {},
+  'preferences/context/preview': {},
+  'preferences/presets': {},
+  'preferences/models': {},
+  'preferences/deepseek/start': {},
+  'preferences/deepseek/details': {},
+  'preferences/deepseek/authorize': {},
+  'preferences/deepseek/cancel': {},
+  'preferences/deepseek/sign-out': {},
+  'preferences/preset/read': { id: 'standard' },
+  'preferences/preset/default': { id: 'standard' },
+  'preferences/configure': { plugin: 'assistant', revision: 'a', config: {} },
+  'preferences/context/usage': {},
+  'preferences/key': { key: null },
+  'preferences/provider/add': { name: 'sample', url: 'https://example.org', api: 'openai-completions', key: 'sample', models: ['a'], revision: 0 },
+  'preferences/provider/remove': { name: 'sample', revision: 0 },
+  'preferences/model/select': { provider: 'sample', model: 'a' },
+  'partners/engines/codex/disconnect': {},
+  'partners/engines/codex/own-config': { enabled: false },
+  'account/session/get': {},
+  'account/session/send-code': { email: 'test@example.org' },
+  'account/session/sign-in': { method: 'browser' },
+  'account/session/skip': {},
+  'account/session/cancel': {},
+  'account/session/reopen': {},
+  'account/session/sign-out': {},
   'tools/mcp': chat, 'feedback/get': { ...chat, seq: 2 },
   'feedback/set': { ...chat, seq: 2, rating: 'positive', version: null },
   'host/status': {}, 'partners/list': {}, 'partners/create': { name: '伙伴' }, 'partners/chat': chat,
@@ -106,4 +139,14 @@ test('conversation input keeps stored references separate from raw attachment by
   const payload = { ...chat, interactionId: 'question', answer: { answers: [{ id: 'q', selected: ['Label'], custom: 'Notes' }] } }
   validate('partners/respond', payload)
   assert.throws(() => validate('partners/respond', { ...payload, answer: { answers: [{ id: 'q', custom: {} }] } }))
+})
+
+test('model providers reject embedded credentials, reuse of reserved names and duplicate model IDs', () => {
+  const operation = 'preferences/provider/add'
+  for (const patch of [
+    { name: 'constructor' }, { name: '__proto__' }, { name: 'remote/route' }, { url: 'http://example.org' },
+    { url: 'https://user:pass@example.org' }, { url: 'https://example.org?key=value' }, { url: 'https://example.org/#id' },
+    { models: [] }, { models: ['a', 'a'] }, { key: ' ' }, { revision: -1 }, { api: 'unregistered' },
+  ]) assert.throws(() => validate(operation, { ...examples[operation], ...patch }), { code: 'invalid-argument' })
+  assert.throws(() => validate('preferences/configure', { plugin: 'other', revision: 'id', config: {} }))
 })

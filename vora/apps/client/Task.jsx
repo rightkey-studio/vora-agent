@@ -1,3 +1,5 @@
+import { useGeneral } from './general/index.jsx'
+import { Examples } from './account/index.jsx'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import { Button, Composer, Menu, ScrollArea, Tooltip } from '../../packages/ui/index.jsx'
@@ -84,6 +86,7 @@ function TaskMenu({ label, items, icon, disabled }) {
 /** Keep one editor and one Host subscription while the shell changes its placement. */
 export function Task({ lang, visible, compact, collapsed, onOpen, target, notify, onWorkspace }) {
   const t = labels[lang]
+  const { preferences } = useGeneral()
   const [view, render] = useState(initial)
   const [container, setContainer] = useState(null)
   const [dialog, setDialog] = useState(null)
@@ -160,11 +163,13 @@ export function Task({ lang, visible, compact, collapsed, onOpen, target, notify
       input.current?.setSelectionRange(at + inserted.length, at + inserted.length)
     })
   }
-  function send() {
+  const canSteer = live && !stop && !edit && !quote && !files.length && !images.length
+  const steerFirst = canSteer && preferences.busyAction === 'steer'
+  function send(alternate = false) {
     if (stop) return act('partners/interrupt')
     pinned.current = true
     if (!edit && !files.length && !images.length && !quote && commandOf(text)) return run('compact', true)
-    run('send')
+    run('send', canSteer && steerFirst !== alternate)
   }
   const newChat = <Tooltip label={collapsed ? t.create : null}>
     <Button id="new" className="task-new" variant="ghost" aria-label={t.create} disabled={disabled} onClick={() => run('change')}>
@@ -258,10 +263,23 @@ export function Task({ lang, visible, compact, collapsed, onOpen, target, notify
           }} />
           <Composer id="draft" ref={input} value={text} disabled={locked} placeholder={t.placeholder(name)}
             chatId={id} lang={lang} InputComponent={SuggestingInput} onMention={target => setMention({ id: Date.now(), target })} onNotice={notify}
+            onKeyDownCapture={event => {
+              if (canSteer && preferences.sendKey === 'enter' && event.key === 'Enter' && !event.shiftKey &&
+                (event.metaKey || event.ctrlKey) && !event.nativeEvent.isComposing && event.keyCode !== 229 &&
+                event.currentTarget.getAttribute('aria-expanded') !== 'true') {
+                event.stopPropagation()
+                event.preventDefault()
+                if (!locked && !paused && !engineOff) send(true)
+                return
+              }
+              if (preferences.sendKey !== 'modEnter' || event.key !== 'Enter' || event.shiftKey ||
+                event.nativeEvent.isComposing || event.keyCode === 229 || event.currentTarget.getAttribute('aria-expanded') === 'true') return
+              if (!event.ctrlKey && !event.metaKey) event.stopPropagation()
+            }}
             onChange={value => flushSync(() => commands.current.save(value))}
             onPaste={event => { if (event.clipboardData.files.length) { event.preventDefault(); run('attach', [...event.clipboardData.files]) } }}
             mainAction={chat?.partner && !edit && empty && !live ? <VoiceButton call {...{ lang, notify, input }} /> : null}
-            sendId={stop ? 'stop' : 'send'} sendLabel={stop ? t.stop : edit?.phase === 'editing' ? t.save : live ? t.queue : t.send}
+            sendId={stop ? 'stop' : 'send'} sendLabel={stop ? t.stop : edit?.phase === 'editing' ? t.save : steerFirst ? t.steer : live ? t.queue : t.send}
             sendDisabled={!stop && (unknown || empty || (!edit && (paused || engineOff)))}
             onSend={send} expandLabel={t.expand} shrinkLabel={t.shrink}
             header={starting && <TaskMenu label={chat?.task?.project?.name ?? t.dialogue} icon={chat?.task?.project ? "folder" : "message"} disabled={disabled} items={[
@@ -276,9 +294,13 @@ export function Task({ lang, visible, compact, collapsed, onOpen, target, notify
               engineSwitch={chat.messages.findLast(row => row.role === 'agent_switch')?.id}
               modelChange={chat.messages.findLast(row => row.content?.kind === 'model-change')?.id}
               onSwitchRegistered={({ engine, model }) => notify(t.registered + ' ' + engine + ' · ' + model)} />}
-            {live && !stop && !edit && !quote && !files.length && !images.length && <Button id="steer" size="sm" disabled={locked} onClick={() => run('send', true)}>{t.steer}</Button>}
+            {canSteer && <Button id="steer" size="sm" disabled={locked || paused || engineOff} onClick={() => send(true)}>{steerFirst ? t.queue : t.steer}</Button>}
             <VoiceButton {...{ lang, notify, input }} />
           </Composer>
+          {starting && !compact && !locked && empty && <Examples fill={prompt => {
+            commands.current.save(prompt)
+            input.current?.focus()
+          }} />}
         </div>
       </div>
     </section>

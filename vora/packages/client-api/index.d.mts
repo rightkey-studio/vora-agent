@@ -1,4 +1,10 @@
+import type { AppearanceCalls } from './appearance.mjs'
+import type { PluginCalls } from './plugins.mjs'
+import type { ExecutionCalls } from './execution.mjs'
 /** Validated request payloads and client-visible results. */
+import type { ContentCalls } from './content.mjs'
+import type { WorkbenchCalls } from './workbench.mjs'
+import type { NewsOperations } from './news.mjs'
 import type { WorkspaceCalls } from './workspace.mjs'
 import type { AutomationOperations } from './automation.mjs'
 type Navigation = {
@@ -31,7 +37,34 @@ type Task = { id: string; kind: 'dialogue' | 'project'; title: string; project: 
 type Detail = Record<string, unknown>
 
 /** Operation to request and result tuple. Plugin-owned records retain their own fields. */
-export interface Calls extends WorkspaceCalls, AutomationOperations {
+export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCalls, WorkbenchCalls, NewsOperations, ExecutionCalls, PluginCalls, AppearanceCalls {
+  'preferences/plugins': [Empty, Detail]
+  'preferences/changes': [Empty, Detail[]]
+  'preferences/context/preview': [Empty, Detail]
+  'preferences/presets': [Empty, Detail]
+  'preferences/models': [Empty, Detail]
+  'preferences/deepseek/start': [Empty, Detail]
+  'preferences/deepseek/details': [Empty, Detail]
+  'preferences/deepseek/authorize': [Empty, string | null]
+  'preferences/deepseek/cancel': [Empty, Detail]
+  'preferences/deepseek/sign-out': [Empty, Detail]
+  'preferences/preset/read': [{ id: string }, Detail]
+  'preferences/preset/default': [{ id: string }, Detail]
+  'preferences/configure': [{ plugin: 'assistant'; revision: string; config: Detail }, Detail]
+  'preferences/context/usage': [{ date?: string; model?: string }, Detail]
+  'preferences/key': [{ key: string | null }, Detail]
+  'preferences/provider/add': [{ name: string; url: string; api: 'openai-completions' | 'openai-responses' | 'anthropic-messages'; key: string; models: string[]; revision: number }, Detail]
+  'preferences/provider/remove': [{ name: string; revision: number }, Detail]
+  'preferences/model/select': [{ provider: string; model: string }, Detail]
+  'partners/engines/codex/disconnect': [Empty, Detail]
+  'partners/engines/codex/own-config': [{ enabled: boolean }, Detail]
+  'account/session/get': [Empty, Detail]
+  'account/session/send-code': [{ email: string }, Detail]
+  'account/session/sign-in': [{ method: 'email'; email: string; code: string } | { method: 'browser'; provider?: string }, Detail]
+  'account/session/skip': [Empty, Detail]
+  'account/session/cancel': [Empty, Detail]
+  'account/session/reopen': [Empty, Detail]
+  'account/session/sign-out': [Empty, Detail]
   'tools/mcp': [Chat, { servers: {name:string;state:string;count:number}[]; tools: string[] }]
   'feedback/get': [Chat & { seq: number }, Feedback | null]
   'feedback/set': [Chat & { seq: number; rating: Feedback['rating'] | null; note?: string; version: string | null }, Feedback | null]

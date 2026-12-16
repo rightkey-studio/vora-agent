@@ -1,9 +1,16 @@
+import { Appearance } from './appearance/index.jsx'
+import { General } from './general/index.jsx'
+import { Personalization, Changes } from './preferences/index.jsx'
+import { Plugins } from './plugins/index.jsx'
+import { Models } from './models/index.jsx'
+import { ExecutionSettings } from './execution/index.jsx'
 /** Shell-owned preferences, using the Hub category rail and setting rows. */
-import React, { useEffect, useRef, useState } from 'react'
+import { AccountSettings } from './account/index.jsx'
+import React, { useRef, useState } from 'react'
 import { Button, Dialog, ScrollArea, Select, Tooltip } from '../../packages/ui/index.jsx'
 import { Icon } from '../../packages/icons/index.jsx'
 
-const sections = { general: 'settings', appearance: 'panelLeft', plugins: 'link' }
+const sections = { general: 'settings', appearance: 'panelLeft', personal: 'tool', providers: 'link', voice: 'mic', plugins: 'folder', changes: 'schedule' }
 
 function Row({ label, children }) {
   return <div className="pref-row"><span>{label}</span><div>{children}</div></div>
@@ -15,46 +22,9 @@ function Toggle({ id, label, checked, set }) {
 }
 
 /** @param {object} props Controlled dialog, application preferences and callbacks. */
-export function Settings({ t, open, setOpen, preferences, update, notify }) {
+export function Settings({ t, open, setOpen, preferences, update, notify, refreshPlugins }) {
+  const { lang } = preferences
   const [tab, setTab] = useState('general')
-  const input = useRef(null)
-  const [image, setImage] = useState(false)
-  const ctrl = navigator.platform.includes('Mac') ? '⌘' : 'Ctrl+'
-  useEffect(() => {
-    if (!preferences.wallpaperRevision) return
-    let disposed = false
-    let url
-    async function showWallpaper() {
-      const cache = await caches.open('vora-wallpaper-v1')
-      const stored = await cache.match('/wallpaper')
-      if (!stored) return
-      const blob = await stored.blob()
-      if (disposed) return
-      url = URL.createObjectURL(blob)
-      document.documentElement.style.setProperty('--vora-wallpaper', 'url("' + url + '")')
-      document.documentElement.dataset.wallpaper = 'true'
-      setImage(true)
-    }
-    showWallpaper().catch(() => notify(t.wallpaperError))
-    return () => { disposed = true; if (url) URL.revokeObjectURL(url) }
-  }, [preferences.wallpaperRevision])
-  async function changeImage(file) {
-    try {
-      const cache = await caches.open('vora-wallpaper-v1')
-      if (!file) {
-        await cache.delete('/wallpaper')
-        document.documentElement.style.removeProperty('--vora-wallpaper')
-        delete document.documentElement.dataset.wallpaper
-        setImage(false)
-      } else {
-        if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) throw Error('format')
-        const bitmap = await createImageBitmap(file)
-        bitmap.close()
-        await cache.put('/wallpaper', new Response(file))
-      }
-      update({ wallpaperRevision: Date.now() })
-    } catch { notify(t.wallpaperError) }
-  }
   return <Dialog className="preferences" closeLabel={t.dismiss} title={t.settings} open={open} onOpenChange={setOpen}>
     <div className="preferences-body">
       <nav aria-label={t.settings}>{Object.entries(sections).map(([id, icon]) =>
@@ -63,31 +33,29 @@ export function Settings({ t, open, setOpen, preferences, update, notify }) {
         </Button>)}</nav>
       <ScrollArea className="pref-content">
         {tab === 'general' && <>
+          <AccountSettings close={() => setOpen(false)} />
+          <ExecutionSettings {...{ lang, notify }} section="permission" />
           <Row label={t.language}><Select id="language" aria-label={t.language} value={preferences.lang}
             options={[{ value: 'zh', label: '中文' }, { value: 'en', label: 'English' }]}
             onValueChange={lang => update({ lang })} /></Row>
-          <h3>{t.shortcuts}</h3>
-          <Row label={t.newChat}><kbd>{ctrl}N</kbd></Row>
-          <Row label={t.settings}><kbd>{ctrl},</kbd></Row>
-          <Row label={t.collapse}><kbd>{ctrl}B</kbd></Row>
+          <General {...{ lang, preferences, update, notify }} />
+          <ExecutionSettings {...{ lang, notify }} section="log" />
         </>}
-        {tab === 'appearance' && <>
-          <Row label={t.theme}><Select id="theme" aria-label={t.theme} value={preferences.theme}
-            options={['dark','light'].map(value => ({ value, label: t[value] }))}
-            onValueChange={theme => update({ theme })} /></Row>
-          <Row label={t.motion}><Toggle id="motion-toggle" label={t.motion} checked={preferences.reduced} set={reduced => update({ reduced })} /></Row>
-          <Row label={t.wallpaper}>
-            <input hidden type="file" accept="image/png,image/jpeg,image/webp" ref={input} onChange={event => {
-              const file = event.target.files[0]
-              event.target.value = ''
-              if (file) void changeImage(file)
-            }} />
-            {image && <Button variant="ghost" onClick={() => changeImage(null)}>{t.clear}</Button>}
-            <Button onClick={() => input.current.click()}>{t.choose}</Button>
-          </Row>
+        {tab === 'appearance' && <Appearance {...{ lang, preferences, update, notify }} />}
+        {tab === 'personal' && <Personalization {...{ lang, notify }} />}
+        {tab === 'providers' && <Models {...{ lang, notify }} />}
+        {tab === 'changes' && <Changes lang={lang} />}
+        {tab === 'voice' && <><h3>{t.voice}</h3><Row label={t.voiceSoon}>
+          <Button role="switch" className="pref-switch" disabled aria-label={t.voice} aria-checked={false}><span /></Button>
+        </Row></>}
+        {tab === 'plugins' && <>
+          <h3>{t.plugins}</h3>
+          <Plugins {...{ lang, notify }} onChange={refreshPlugins}>
+            <ExecutionSettings {...{ lang, notify }} section="plugins" />
+          </Plugins>
+          <Row label={t.contentToggle}><Toggle id="content-toggle" label={t.contentToggle}
+          checked={preferences.content} set={content => update({ content })} /></Row>
         </>}
-        {tab === 'plugins' && <Row label={t.contentToggle}><Toggle id="content-toggle" label={t.contentToggle}
-          checked={preferences.content} set={content => update({ content })} /></Row>}
       </ScrollArea>
     </div>
   </Dialog>

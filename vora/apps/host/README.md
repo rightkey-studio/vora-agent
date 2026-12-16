@@ -29,3 +29,11 @@ node vora/apps/host/integration.mjs RUNTIME
 首次读取导航偏好时，Host 从当前独立数据目录的 `plugins/assistant/navigation.json` 读取版本 2 或 3。Host 把结果存入 `vora-client-v1.sqlite`，保留原文件。标识冲突、格式错误和未知版本会中止导入。旧版用户目录的复制与切换由迁移计划 M6 管理。
 
 [工具服务](tools.mjs)根据当前会话读取 MCP 工具。它用助手消息序号查找底层事件，再由 messageFeedback 保存评价。Codex 评价只保存在独立客户端数据库。写入请求携带已读版本。相同评价的重复提交返回现值。[自动化服务](automation/README.md)管理执行记录、调度与工作流。验证步骤见[独立运行时](../../independent/README.md)。
+
+## 产品服务
+
+[客户端操作清单](../../packages/client-api/index.mjs)限制可用方法和参数。[plugin-rpc.mjs](plugin-rpc.mjs)在 Host 内部取得本机连接凭据。页面仅接收对应插件的结果。媒体读取使用[受限媒体接口](content/README.md)。插件安装由[桌面确认](../desktop/plugin-install.mjs)绑定目录和摘要。
+
+[模型与预设](preferences.mjs)保留设置修订号。新增供应商限制为 HTTPS，密钥名称由 Host 生成。移除前须切换默认模型。默认预设用于后续新建任务。已打开的任务保留已有选择。
+
+[执行设置](execution/index.mjs)使用各自的修订号。权限默认值在新原生会话生效。已有伙伴和任务保留独立审批。并发限制在下次派发时生效。深度与容量在后续委派时生效。子 Agent 的模型范围由新会话读取。网页、日志和命令配置在下一次相应操作生效。

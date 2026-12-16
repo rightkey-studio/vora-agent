@@ -1,0 +1,89 @@
+/** Exercise the adapted Hub controls with isolated request responses. */
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { setTimeout as delay } from 'node:timers/promises'
+import { createRequire } from 'node:module'
+import { build } from 'esbuild'
+import { JSDOM } from 'jsdom'
+import { preferencesClientPlugin } from './build.mjs'
+import { checkSource } from '../../../independent/client.mjs'
+
+const require = createRequire(import.meta.url)
+const schema = require('../../../packages/dsh-assistant/package.json').dsh.meta.configSchema
+const { version } = require('../../../release.json')
+
+test('Hub settings save changes, read diagnostics, select a preset and show published entries', async t => {
+  const result = await build({
+    stdin: { contents: `
+      import React from 'react'
+      import { createRoot } from 'react-dom/client'
+      import { Personalization, Changes } from './index.jsx'
+      const root = createRoot(document.getElementById('root'))
+      window.closePage = () => root.unmount()
+      window.changes = () => root.render(<Changes lang="zh" />)
+      root.render(<Personalization lang="zh" notify={message => window.messages.push(message)} />)
+    `, resolveDir: import.meta.dirname, loader: 'jsx' },
+    plugins: [preferencesClientPlugin(checkSource)], write: false, bundle: true, outdir: 'out',
+    platform: 'browser', format: 'iife', minify: true, loader: { '.ttf': 'file', '.woff2': 'file' },
+  })
+  const script = result.outputFiles.find(file => file.path.endsWith('.js')).text
+  assert.doesNotMatch(script, /__ModuleLoader__|assistantApps\b|--(?:dsw|dsh|sdsh)-|\/dsh-plugins\/hub\//)
+  const dom = new JSDOM('<html lang="zh"><body><div id="root"></div></body></html>', { pretendToBeVisual: true, runScripts: 'outside-only' })
+  const { window } = dom
+  const { document } = window
+  t.after(() => { window.closePage?.(); window.close() })
+  window.messages = []
+  window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
+  const assistant = { id: 'assistant', enabled: true, revision: 'r1', schema, config: {}, contextRpc: '/dsh-assistant' }
+  const calls = []
+  const roster = active => ({ presets: ['standard', 'ptc', 'minimal', 'cordis'].map(id => ({ id, isDefault: active === id })) })
+  window.vora = { async request(operation, payload) {
+    calls.push([operation, payload])
+    switch (operation) {
+      case 'preferences/plugins': return { plugins: [assistant] }
+      case 'preferences/configure': return { plugins: [{ ...assistant, revision: 'r2', config: payload.config }] }
+      case 'preferences/context/preview':
+      case 'preferences/context/usage': return { ok: true, value: {} }
+      case 'preferences/presets': return roster('standard')
+      case 'preferences/preset/default': return roster(payload.id)
+      case 'preferences/preset/read': return { content: 'plugin: example' }
+      case 'preferences/changes': return [
+        { version: '999.0.0', date: '2030-01-01', title: 'future', body: '' },
+        { version, date: '2026-12-10', format: 2, summary: '摘要', sections: [{ title: '主题', detail: '内容', authors: ['author'] }] },
+        { version: '0.1.0', date: '2026-12-09', format: 1, title: '历史记录', body: '- 功能' },
+      ]
+      default: throw Error(operation)
+    }
+  } }
+  const find = selector => document.querySelector(selector)
+  async function until(selector) {
+    for (let attempt = 0; attempt < 80; attempt++) {
+      if (find(selector)) return find(selector)
+      await delay(15)
+    }
+    assert.fail(selector + ' · ' + document.body.innerText)
+  }
+  window.eval(script)
+  const thinking = await until('button[aria-label="思考建议"]')
+  assert.equal(thinking.getAttribute('aria-checked'), 'true')
+  assert.ok(find('button[aria-label*="Vora 主任务与伙伴"]').disabled)
+  thinking.click()
+  await until('button[aria-label="思考建议"][aria-checked=false]')
+  await delay(30)
+  assert.deepEqual(JSON.parse(JSON.stringify(calls.find(([op]) => op === 'preferences/configure')[1])),
+    { plugin: 'assistant', revision: 'r1', config: { thinkingSuggestions: false } })
+  const context = [...document.querySelectorAll('summary')].find(node => node.textContent.includes('上下文'))
+  context.click()
+  await delay(80)
+  for (const name of ['preview', 'usage']) assert(calls.some(([op]) => op === 'preferences/context/' + name))
+  find('[data-preset=ptc] .pref-mode').click()
+  await until('[data-preset=ptc][data-active=true]')
+  find('[data-preset=ptc] footer button:last-child').click()
+  assert.equal((await until('.pref-mode-source')).textContent, 'plugin: example')
+  window.changes()
+  await until('.dshp-log-entry')
+  assert.equal(find('.dshp-update strong').textContent, version)
+  assert.equal(document.querySelectorAll('.dshp-log-entry').length, 2)
+  assert.equal(find('.dshp-log-authors').textContent, '@author')
+  assert.equal(find('.dshp-log-body li').textContent, '功能')
+})

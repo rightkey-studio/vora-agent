@@ -1,11 +1,13 @@
 /** Reproducible renderer measurements, with disposable data and no provider or remote origin. */
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { buildClient } from './client.mjs'
 const { chromium } = createRequire(new URL('../../apps/web/package.json', import.meta.url))('playwright')
+assert.equal(process.argv.length, 3, 'Usage: visual.mjs SCREENSHOTS')
 const out = resolve(process.argv[2])
+assert(!existsSync(join(out, 'runtime.json')), 'Output cannot be a Host installation')
 const dist = join(out, 'dist')
 mkdirSync(out, { recursive: true })
 await buildClient(dist)
@@ -25,6 +27,16 @@ function install({ theme, lang, wide }) {
   }
   const drafts = new Map()
   const values = {
+    'appearance/state': { plugin: { id: 'theme', enabled: true, revision: 'test', config: {} }, uploads: [] },
+    'plugins/list': { plugins: ['workbench', 'news', 'content'].map(id => ({ moduleName: '@dsh-plugins/dsh-' + id, enabled: true, fiberPhase: 'active' })) },
+    'plugins/catalog': { plugins: [], extensions: [], builtins: [] },
+    'execution/get': { sections: {} },
+    'content/social/status': { ok: true, value: [
+      { platform: 'douyin', state: 'disconnected', hasSavedSession: false },
+      { platform: 'xiaohongshu', state: 'closed', hasSavedSession: false },
+    ] },
+    'content/parse/records': { ok: true, value: { records: [], moved: {} } },
+    'account/session/get': { ok: true, value: { status: 'signed-out', guest: true } },
     'partners/list': { partners: [partner], hidden: [] }, 'partners/projects': { projects: [] }, 'tasks/list': { tasks: [] },
     'workspaces/list': { workspaces: [{ id: 'test', title: 'default-workspace', path: '/test' }] },
     'partners/chat': { ...snapshot, partner }, 'host/status': { state: 'ready' },
@@ -82,6 +94,7 @@ async function verify(width, height, theme, lang) {
   try {
     await page.goto('https://vora.test/index.html')
     await page.waitForSelector('#draft:enabled')
+    await page.locator('.vora-stage').waitFor({ state: 'detached' })
     await shot('partner')
     const result = { key, body: await measure('body') }
     if (motion) await page.evaluate(() => {
@@ -101,9 +114,14 @@ async function verify(width, height, theme, lang) {
       await $('.task-empty').waitFor()
     }
     await click('#settings')
+    await page.getByRole('menuitem', { name: /设置/ }).click()
     await shot('settings')
     result.dialog = await measure('[role=dialog]')
-    result.number = await measure('kbd')
+    await click('#general-shortcuts')
+    await shot('shortcuts')
+    result.number = await measure('#shortcut-collapse kbd')
+    await esc()
+    await $('#shortcut-collapse').waitFor({ state: 'detached' })
     await click('#language')
     await $('[role=option]').last().hover()
     result.menu = await measure('[role=option]')
@@ -132,6 +150,8 @@ async function verify(width, height, theme, lang) {
       assert.equal(result.hover.includes('transform'), theme === 'dark')
     }
     await click('#nav-dsh-content')
+    await shot('material')
+    await click('.org-social-views [value="parse"]')
     await $('#parse-input').waitFor()
     await page.mouse.move(4, 4)
     await shot('parse')

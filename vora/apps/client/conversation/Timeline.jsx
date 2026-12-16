@@ -6,6 +6,8 @@ import { Button, Dialog, Menu, Message } from '../../../packages/ui/index.jsx'
 import { PartnerAvatar } from '../../../packages/dsh-assistant/dsh/ui/avatars.js'
 import { displayRow, maskText } from '../../../packages/client-api/tool-details.mjs'
 import { buildTimeline } from '../../../packages/dsh-assistant/dsh/ui/timeline.js'
+import { useGeneral } from '../general/index.jsx'
+import { disclosures } from '../general/preferences.mjs'
 import { Feedback } from '../tools/Feedback.jsx'
 import { DecisionLine, HostNote, Images, MessageActions, PartnerSide, QuoteBlock, WorkingLamp, WorkItem } from './Cards.mjs'
 import { presented, projectFile, saveDeliverable } from './files.mjs'
@@ -33,8 +35,11 @@ function SentText({ text, lang }) {
 }
 
 function MarkdownText({ text, ...props }) {
+  const { openLink } = useGeneral()
   return <Markdown skipHtml remarkPlugins={[remarkGfm]} components={{
-    a: ({ href, children }) => <Deliverable {...props} path={href} label={children} />,
+    a: ({ href, children }) => openLink && /^https?:\/\//iu.test(href)
+      ? <Button variant="ghost" size="sm" className="pc-link" title={href} onClick={() => openLink(href, props.workspace?.id)}>{children}</Button>
+      : <Deliverable {...props} path={href} label={children} />,
     img: ({ src, alt }) => <Deliverable {...props} path={src} label={alt || props.t.image} />,
   }}>{text}</Markdown>
 }
@@ -62,6 +67,9 @@ function Attachment({ file, chatId, t, notify }) {
 
 export function Timeline({ chat, chatId, store, onQuote, onJump, onRetry, t, lang, notify, workspace, live }) {
   const items = useMemo(() => buildTimeline(chat.messages.map(displayRow)), [chat.messages])
+  const { preferences } = useGeneral()
+  const [overrides, setOverrides] = useState(() => new Map())
+  const { expanded, hidden } = disclosures(items, live, preferences, overrides)
   const name = chat.partner?.name ?? 'Agent'
   const avatar = chat.partner ? <PartnerAvatar partner={chat.partner} /> : null
   const props = { t, notify, workspace }
@@ -70,6 +78,7 @@ export function Timeline({ chat, chatId, store, onQuote, onJump, onRetry, t, lan
   return <>
     {items.map(item => {
       const { message, key } = item
+      if (hidden.has(key)) return null
       const content = message?.content
       switch (item.kind) {
         case 'user':
@@ -93,7 +102,9 @@ export function Timeline({ chat, chatId, store, onQuote, onJump, onRetry, t, lan
           </PartnerSide>
         case 'work':
           return <PartnerSide key={key}>
-            <WorkItem item={item} live={item === liveWork} streamingReasoning={item === liveWork && Boolean(chat.streaming?.reasoning)} partnerName={name} store={store} chatId={chatId} />
+            <WorkItem item={item} live={item === liveWork} transcript={preferences.transcript} codeView={preferences.codeView}
+              expanded={expanded.get(key).open} onExpanded={open => setOverrides(prev => new Map(prev).set(key, { current: expanded.get(key).current, open }))}
+              streamingReasoning={item === liveWork && Boolean(chat.streaming?.reasoning)} partnerName={name} store={store} chatId={chatId} />
             {presented(item.steps).map(path => <Deliverable {...props} key={path} path={path} label={path.split(/[\\/]/).at(-1)} />)}
           </PartnerSide>
         case 'approval':

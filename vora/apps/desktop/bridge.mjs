@@ -1,7 +1,7 @@
 /** Per-window operation routing. Only native selections grant new filesystem access. */
 import { basename, dirname, isAbsolute } from 'node:path'
 import { createProjectFiles } from '../../packages/runtime-adapter/project-files.mjs'
-import { createPreview, localAddress } from './preview.mjs'
+import { createPreview, localAddress, publicAddress } from './preview.mjs'
 import { ApiError } from '../../packages/client-api/index.mjs'
 import { failure, ownsFrame } from './security.mjs'
 
@@ -37,6 +37,37 @@ export function createBridge({ window, workspace, supervisor, choose, saveAs }) 
 
   async function dispatch(operation, payload, signal) {
     switch (operation) {
+      case 'desktop/openExternal': {
+        if (Object.keys(payload).length !== 1 || !publicAddress(payload.url)) reject('access-denied')
+        await (await import('electron')).shell.openExternal(new URL(payload.url).href)
+        return true
+      }
+      case 'desktop/choosePlugin': {
+        if (Object.keys(payload).length) reject('invalid-argument')
+        const { choosePlugin } = await import('./plugin-install.mjs')
+        return choosePlugin({ window, choose, supervisor, signal })
+      }
+      case 'desktop/codex/download':
+      case 'desktop/deepseek/usage':
+      case 'desktop/deepseek/top-up': {
+        if (Object.keys(payload).length) reject('invalid-argument')
+        const url = operation === 'desktop/codex/download' ? 'https://chatgpt.com/download'
+          : operation === 'desktop/deepseek/usage' ? 'https://platform.deepseek.com/usage' : 'https://platform.deepseek.com/top_up'
+        await (await import('electron')).shell.openExternal(url)
+        return true
+      }
+      case 'desktop/deepseek/authorize': {
+        if (Object.keys(payload).length) reject('invalid-argument')
+        const raw = await supervisor.request('preferences/deepseek/authorize', {}, signal)
+        if (!raw) return false
+        const url = new URL(raw)
+        if (url.origin !== 'https://platform.deepseek.com' || url.username || url.password || url.pathname !== '/dsh/authorize') reject('access-denied')
+        await (await import('electron')).shell.openExternal(url.href)
+        return true
+      }
+      case 'preferences/deepseek/authorize':
+      case 'plugins/inspect':
+      case 'plugins/install':
       case 'workspace/register':
       case 'workspace/checkPreview':
         return reject('access-denied')
@@ -85,7 +116,8 @@ export function createBridge({ window, workspace, supervisor, choose, saveAs }) 
             if (local) {
               const port = Number(local.port || (local.protocol === 'https:' ? 443 : 80))
               await supervisor.request('workspace/checkPreview', { workspaceId, port }, signal)
-            } else await lookup(workspaceId, signal)
+            } else if (workspaceId !== undefined) await lookup(workspaceId, signal)
+            else if (!publicAddress(url)) reject('access-denied')
           }
           return preview.request(operation, payload, signal)
         }

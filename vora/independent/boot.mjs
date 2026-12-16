@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import { beginExtensionStart } from './extension-policy.mjs'
 import { join, isAbsolute } from 'node:path'
 
 const installAnchor = join(import.meta.dirname, 'profile/package.json')
@@ -22,12 +23,19 @@ export async function start({ home, port = 0 }) {
   if (!fs.existsSync(file)) {
     fs.writeFileSync(file, JSON.stringify({ name: 'vora-desktop', private: true, dependencies: {}, dsh: manifest.dsh }), { flag: 'wx' })
   }
+  const { expected, finish } = beginExtensionStart(dir, manifest)
   const profile = boot.loadProfileDirectory('dsh', dir, installAnchor)
   if (profile.skippedBundles.length) throw Error('Cannot load bundles: ' + JSON.stringify(profile.skippedBundles))
   const active = profile.layers.map(layer => layer.packageName)
-  if (JSON.stringify(active) !== JSON.stringify(manifest.dsh.profile.bundles)) throw Error('Unexpected desktop bundles')
+  if (JSON.stringify(active) !== JSON.stringify(expected)) throw Error('Unexpected desktop bundles')
   const patch = join(dir, 'vora-listener.patch.yml')
   fs.writeFileSync(patch, JSON.stringify([{ id: 'webserver', config: { host: '127.0.0.1', port } }]))
-  return runProfile({ environment: boot.loadLayeredEnv('dsh', home), profile: 'desktop',
+  const app = await runProfile({ environment: boot.loadLayeredEnv('dsh', home), profile: 'desktop',
     resolvedProfile: { profile, installAnchor }, patchFiles: [patch], args: ['--no-open'] })
+  if (finish) {
+    await app.ctx.loader.await()
+    const { entries } = await app.ctx.get('pluginInventory').list()
+    finish(entries)
+  }
+  return app
 }

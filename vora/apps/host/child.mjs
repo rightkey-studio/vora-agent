@@ -54,7 +54,7 @@ process.once('message', async ({ type, nonce, protocol, runtime, home, testMode 
     stage = 'missing-service'
     const { entries } = await app.ctx.get('pluginInventory').list()
     for (const plugin of JSON.parse(readFileSync(join(runtime, 'profile/node_modules/@dsh-plugins/inventory.json'))).plugins) {
-      if (!entries.some(entry => entry.enabled && entry.moduleName === plugin && entry.fiberPhase === 'active')) throw Error(stage)
+      if (!entries.some(entry => entry.moduleName === plugin && (entry.enabled ? entry.fiberPhase === 'active' : entry.enabled === false && /^@dsh-plugins\/dsh-(call|content|news|workbench)$/.test(plugin)))) throw Error(stage)
     }
     service = await createService({ ctx: app.ctx, runtime, home, testMode, emit: event => reply({ type: 'event', event }) })
     if (closing) return
