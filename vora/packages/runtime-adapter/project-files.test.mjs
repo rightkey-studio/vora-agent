@@ -10,7 +10,7 @@ import { validate } from '../client-api/index.mjs'
 
 function fixture(t) {
   const dir = mkdtempDisposableSync(join(tmpdir(), 'vora-subtree-'))
-  const root = realpathSync(dir.path)
+  const root = realpathSync.native(dir.path)
   const project = join(root, 'project')
   const folder = join(project, '子目录')
   mkdirSync(folder, { recursive: true })

@@ -85,7 +85,17 @@ export function scheduling({ ctx, registry, home, conductor, dsh }) {
     try {
       const { events } = await handle.read(0, undefined, { signal })
       const index = events.findIndex(event => event.type === 'user/message' && event.data.id === receipt.messageId)
-      if (index < 0) throw failure('not-found')
+      if (index < 0) {
+        // A schedule receipt acknowledges the inbox flush. The turn may not have consumed that message yet.
+        const queued = events.some(({ type, data }) => type === 'agent/inbox/spliced' &&
+          data.inserted.some(message => message.id === receipt.messageId && message.source?.kind === 'schedule'))
+        const agent = queued && ctx.agents.get(id)
+        if (!agent) throw failure('not-found')
+        const pending = [...agent.inbox.nextTurn, ...agent.inbox.nextStep].some(message => message.id === receipt.messageId)
+        if (!pending && agent.status === 'idle' && !agent.session.snapshotEvents().some(event =>
+          event.type === 'user/message' && event.data.id === receipt.messageId)) throw failure('not-found')
+        return { status: 'pending', text: '', ...(chat && { chatId: chat.id }) }
+      }
       const outputs = []
       let status = 'running'
       for (let i = index + 1; i < events.length; i++) {

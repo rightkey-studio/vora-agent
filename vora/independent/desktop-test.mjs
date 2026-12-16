@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path'
 
 const installation = resolve(process.argv[2])
 const binary = join(installation, process.platform === 'darwin' ? 'Vora Agent.app/Contents/MacOS/Vora Agent' : 'Vora Agent.exe')
-const root = realpathSync(mkdtempSync(join(tmpdir(), 'vora-window-')))
+const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'vora-window-')))
 const data = join(root, 'data')
 mkdirSync(data)
 try {

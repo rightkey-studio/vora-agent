@@ -12,7 +12,7 @@ import { entry } from './security.mjs'
 
 test('only a native selection registers a project and file grants expire on its removal', async () => {
   using temp = mkdtempDisposableSync(join(tmpdir(), 'vora-selection-'))
-  const path = join(realpathSync(temp.path), 'project')
+  const path = join(realpathSync.native(temp.path), 'project')
   mkdirSync(path)
   writeFileSync(join(path, 'note.txt'), 'note')
   const senderFrame = { url: entry }
