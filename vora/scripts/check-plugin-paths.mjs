@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 import { homedir } from 'node:os'
 import { pathToFileURL } from 'node:url'
 const files = readdirSync(new URL('../packages', import.meta.url)).map(name => resolve(import.meta.dirname, '../packages', name, 'dsh/paths.js')).filter(existsSync)
-assert.equal(files.length, 10)
+assert.equal(files.length, 11)
 for (const file of files) {
   const script = `import { PLUGINS_ROOT } from ${JSON.stringify(pathToFileURL(file).href)}; console.log(PLUGINS_ROOT)`
   const env = { ...process.env }; delete env.DSH_PLUGINS_HOME
@@ -13,4 +13,4 @@ for (const file of files) {
   assert.equal(execFileSync(process.execPath, ['--input-type=module', '-e', script], { env: { ...env, DSH_PLUGINS_HOME: '/private/tmp/isolated-plugins' }, encoding: 'utf8' }).trim(), '/private/tmp/isolated-plugins')
   for (const invalid of ['', 'relative', '   ']) assert.notEqual(spawnSync(process.execPath, ['--input-type=module', '-e', script], { env: { ...env, DSH_PLUGINS_HOME: invalid } }).status, 0)
 }
-console.log('Plugin paths passed: ten data-owning packages, default root, explicit isolation, invalid path rejection; Agent Desktop owns its isolated snapshot root; the character renderer has no owned data root')
+console.log('Plugin paths passed: eleven data-owning packages, default root, explicit isolation, invalid path rejection; Agent Desktop owns its isolated snapshot root; the character renderer has no owned data root')
