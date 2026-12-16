@@ -1,5 +1,7 @@
 # Vora Agent 设计系统（DESIGN.md）
 
+**独立客户端的适用范围**　本文的视觉与交互规则继续适用。官方客户端的主题覆盖、插件内组件和 DSH 样式回退属于现行实现。新客户端按[设计系统职责](docs/Knowledge/architecture/independent-client.md#客户端设计系统)统一提供基础组件。切换条件见[迁移计划 M3](docs/Knowledge/development/independent-client-migration.md#m3-统一设计系统和独立应用外壳)。
+
 本文是仓库内所有插件 Web Client 的视觉与交互规则唯一正本。其他文档只引用本文，不另立规则；插件说明只记录本插件的偏差与登记例外。产品定位见[系统架构](docs/Knowledge/architecture/system-architecture.md)。
 
 **设计语言继承自 Vora**：颜色、玻璃、光、形状刻度、弹出动效、图标、报错与焦点规则取自 Vora 前端的 `DESIGN.md`（`vora-frontend` 仓库，继承时的提交为 `d80e5bf`）。本文只收这一层通用语言，不复制 Vora 网站自己的页面规格（首页、积分超市、画布节点、文档站等）。Vora 改了这一层的规则时，按两个提交之间的差异同步本文与 dsh-theme，不凭印象改；本项目有意偏离 Vora 的地方都写在对应条目里并说明理由。

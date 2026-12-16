@@ -2771,6 +2771,12 @@
 - 诊断：把 Desktop profile 复制到临时 `DSH_HOME` 下改名（Desktop 独占的 profile 拒绝 CLI 启动），用打包目录里的 `dsh/node_modules/@deepseek-ai/dsh/lib/bin.js --profile <名> --port <端口>` 启动，日志会列出每个未激活的条目；再看首页 HTML 的 `plugins/??` 预加载列表里有没有 `@dsh-plugins/*/client.js`。
 - 回归验证：2026-12-09 修复后临时 profile 下发全部 8 个预装插件客户端；`packages/boot/app-boot` 单元测试全部通过。
 
+### 独立 Host 的解析与目录选择验证（2026-12-17）
+
+- 在 DSH `0.2.2-rc.5` 上将预装包链接到 Profile 的 `node_modules`，原始上游标签源码可以解析八个包并恢复同一伙伴会话。发行包仍需验证实际安装路径和离线加载。
+- 浏览器测试的目录覆盖项还会注册 `ui-directory-picker-browse`。独立桌面 Host 直接配置 `dsh-host-directory-picker-native`，移除浏览器覆盖项后，原生目录能力仍可查询，官方 UI 加载项为零。
+- 移除官方静态服务后，测试 Host 用 `connection.authorizeIndex` 处理入口认证。经认证的伙伴发送和读取仍可用。详细范围见[隔离实验记录](independent-client-migration.md#隔离实验记录)。
+
 ## KB-278：未签名 macOS 构建的应用内更新卡在「正在准备重启」
 
 - 适用：Vora Agent 未签名（ad-hoc）macOS 安装包，electron-updater generic 渠道。

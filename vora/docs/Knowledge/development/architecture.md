@@ -1,5 +1,7 @@
 # DSH 插件实现架构与关键契约
 
+本文记录当前 DSH 集成。独立客户端的进程和接口设计见[目标架构](../architecture/independent-client.md)，交付条件见[迁移计划](independent-client-migration.md)。
+
 本文维护版本相关的实现边界，系统职责和数据所有权见[系统与产品架构](../architecture/system-architecture.md)。当前插件通过 DSH 原生 Agent、Session、工具、审批和生命周期扩展能力；伙伴系统重构后，Assistant 持有伙伴时间线，并可把 Codex app-server 等外部 Agent 作为执行引擎，见[伙伴系统规划](../../dsh-plugin/partners-plan.md)。声明式元数据、服务注册、实际会话可见性与实机验收分别判断。
 
 ## 1. 包与 Profile
