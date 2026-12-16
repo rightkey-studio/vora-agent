@@ -1,5 +1,8 @@
 # 项目文档
 
+- [独立客户端架构](Knowledge/architecture/independent-client.md)定义目标进程、界面、通信、插件与数据归属。
+- [迁移计划与验收记录](Knowledge/development/independent-client-migration.md)列出阶段依赖、工作量、验证场景和发行切换条件。
+
 - [Knowledge](Knowledge/README.md)：全局架构、工程规范与已验证的开发知识。
 - [dsh-plugin](dsh-plugin/README.md)：单插件说明、使用入口与验收边界。
 - [发行](distribution.md)：仓库结构、换品牌边界、版本、更新日志与更新发布。

@@ -1,5 +1,7 @@
 # 跟进 DeepSeek Harness 上游
 
+本文适用于当前分叉仓库。独立客户端的目标流程见[迁移计划 M7](Knowledge/development/independent-client-migration.md#m7-选择性升级与长期维护)。启用新流程前，现有同步任务继续按本文执行。
+
 Vora Agent 是 DeepSeek Harness（DSH）的分叉。上游文件保持原样，改动只出现在 `vora/` 和登记过的 `VORA-PATCH` 位置（[UPSTREAM_CHANGES.md](../UPSTREAM_CHANGES.md)），所以合并上游新版本时冲突只应出现在登记表列出的文件里。
 
 ## 跟哪些版本

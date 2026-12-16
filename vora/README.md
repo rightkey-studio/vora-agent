@@ -1,8 +1,12 @@
 # Vora Agent（Super DSH 插件体系）
 
-Vora Agent 是 Vora 的本地 Agent：以 DSH 为底座，用一组独立插件把 Vora 的账号、画布、素材库和创作能力带到用户电脑上。2026-12-05 起产品从「个人生活与工作助理」收口到这条主线，源码与安装命令中的 Super DSH、Vora、Vora 名称按[系统架构 §7](docs/Knowledge/architecture/system-architecture.md#7-重构顺序与迁移状态)逐步迁移。仓库包名为 `super-dsh`；插件使用 `@dsh-plugins/dsh-<用途>`，目录与设置页名称统一为全小写 `dsh-<用途>`。DSH 是唯一 Runtime，Assistant 提供个人助理基础层，交互层、控制层与产品层共享平台能力；独立插件不等于独立 Agent。系统职责、数据所有权和演进边界见[系统与产品架构](docs/Knowledge/architecture/system-architecture.md)。
+Vora Agent 是 Vora 的本地 Agent。它通过插件连接 Vora 账号、画布、素材库和创作服务，并使用本机文件和工具。DSH 提供插件宿主与默认执行引擎。Assistant 管理伙伴及任务。各插件共享平台能力。职责和数据所有权见[系统与产品架构](docs/Knowledge/architecture/system-architecture.md)。
 
-每个插件独立目录、独立安装；插件之间不互相 import，不建立共享实现包。跨插件协作通过明确的元数据、Cordis 服务、RPC 与业务契约，功能依赖须单独声明。
+仓库包名为 `super-dsh`。插件沿用 `@dsh-plugins/dsh-<用途>` 包名和小写的 `dsh-<用途>` 目录名。
+
+独立客户端的[目标架构](docs/Knowledge/architecture/independent-client.md)与[迁移计划](docs/Knowledge/development/independent-client-migration.md)单独维护。
+
+当前每个插件独立安装，插件之间不互相 import。跨插件协作通过明确的元数据、Cordis 服务、RPC 与业务契约，功能依赖须单独声明。
 
 ## 插件与文档
 

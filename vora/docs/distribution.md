@@ -1,5 +1,7 @@
 # Vora Agent 发行：仓库、品牌、版本与更新
 
+本文记录当前发行方式。独立客户端改造的安装包、运行时与旧数据切换条件见[迁移计划 M6](Knowledge/development/independent-client-migration.md#m6-用户数据迁移安装与发行切换)。
+
 本文是 Vora Agent 仓库结构、换品牌边界、版本号和更新发布的真源。合并上游的操作步骤见[跟进上游](upstream-sync.md)，每一处上游改动见 [UPSTREAM_CHANGES.md](../UPSTREAM_CHANGES.md)。
 
 ## 1. 不变量
