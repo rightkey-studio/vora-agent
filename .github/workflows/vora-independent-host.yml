@@ -65,7 +65,7 @@ jobs:
       - run: node --test vora/independent/profile/generate.test.mjs vora/independent/verify.test.mjs vora/independent/tests/verify-host.test.mjs
       - run: node vora/independent/tests/smoke.mjs "${{ env.VORA_RUNTIME }}"
 
-      - run: node --test vora/apps/desktop/desktop.test.mjs vora/apps/desktop/native-test.test.mjs vora/apps/host/protocol.test.mjs vora/packages/client-api/index.test.mjs vora/packages/runtime-adapter/index.test.mjs
+      - run: node --test vora/independent/client.test.mjs vora/packages/ui/index.test.mjs vora/apps/desktop/desktop.test.mjs vora/apps/desktop/native-test.test.mjs vora/apps/host/protocol.test.mjs vora/packages/client-api/index.test.mjs vora/packages/runtime-adapter/index.test.mjs
       - run: node vora/apps/host/service-smoke.mjs "${{ env.VORA_RUNTIME }}"
       - run: node vora/apps/host/integration.mjs "${{ env.VORA_RUNTIME }}"
       - run: node apps/desktop/node_modules/electron/install.js

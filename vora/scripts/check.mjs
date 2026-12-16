@@ -41,6 +41,8 @@ for (const file of ['package.json']) {
   const result = spawnSync(process.execPath, ['-e', 'JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"))', path], { stdio: 'inherit' })
   if (result.status !== 0) failed += 1
 }
+const { buildClient } = await import('../independent/client.mjs')
+await buildClient()
 if (failed > 0) {
   console.error(failed + ' file(s) failed checks')
   process.exit(1)

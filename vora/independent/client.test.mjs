@@ -1,0 +1,64 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { openState } from '../apps/host/state.mjs'
+import { createRegistry, arrange } from '../packages/plugin-sdk/index.mjs'
+import { migrateNavigation } from '../packages/client-api/navigation.mjs'
+import { checkSource } from './client.mjs'
+
+test('renderer rejects official UI, slots, theme fallbacks and replacement comboboxes', () => {
+  for (const sample of ['window.__ModuleLoader__', 'ctx.assistantApps.register', 'var(--dsh-fg)', 'var(--dsw-bg)',
+    '.dsh-tab', '[data-dsh-shell]', '<select />', 'role="combobox"', "import '@deepseek-ai/dsh-client-ui'"]) {
+    assert.throws(() => checkSource('apps/client/test.jsx', sample), /Legacy/)
+  }
+  for (const path of ['node_modules/@deepseek-ai/dsh-client-ui/index.js', 'packages/dsh-theme/dsh/client.js', '../packages/client/index.ts']) {
+    assert.throws(() => checkSource(path, ''), /Forbidden/)
+  }
+  checkSource('apps/client/main.jsx', '<Select />')
+})
+
+test('page removal and stale disposers cannot unregister a replacement or notify a former subscriber', () => {
+  const registry = createRegistry()
+  let calls = 0
+  const stop = registry.subscribe(() => calls++)
+  for (let n = 0; n < 10; n++) {
+    const remove = registry.register({ id: 'dsh-content' })
+    assert.throws(() => registry.register({ id: 'dsh-content' }))
+    remove()
+    const next = registry.register({ id: 'dsh-content' })
+    remove()
+    assert.equal(registry.getSnapshot().length, 1)
+    next()
+  }
+  stop()
+  registry.register({ id: 'partners' })
+  assert.equal(calls, 40)
+})
+
+test('legacy panel order and hidden pages survive restart without changing the Assistant file', () => {
+  using root = mkdtempDisposableSync(join(tmpdir(), 'vora-nav-'))
+  const dir = join(root.path, 'plugins', 'assistant')
+  mkdirSync(dir, { recursive: true })
+  const file = join(dir, 'navigation.json')
+  const apps = { order: ['panel:schedules', 'dsh-content', 'panel:plugins'], placement: { 'panel:plugins': 'more', 'dsh-content': 'hidden' } }
+  const json = JSON.stringify({ version: 3, collapsed: { dialogues: true }, apps })
+  writeFileSync(file, json)
+  const state = openState(root.path)
+  try {
+    const prefs = state.getNavigation()
+    assert.equal(prefs.collapsed.dialogues, true)
+    const pages = ['plugins', 'partners', 'dsh-content', 'schedules'].map(id => ({ id }))
+    assert.deepEqual(arrange(pages, prefs).map(p => [p.id, p.placement]),
+      [['schedules', 'top'], ['dsh-content', 'hidden'], ['plugins', 'more'], ['partners', 'top']])
+    prefs.apps.placement.plugins = 'top'
+    state.saveNavigation(prefs)
+    assert.equal(readFileSync(file, 'utf8'), json)
+  } finally { state.close() }
+  const next = openState(root.path)
+  try { assert.equal(next.getNavigation().apps.placement.plugins, 'top') } finally { next.close() }
+  assert.equal(migrateNavigation({ version: 2, collapsed: { partners: true, codex: true }, apps }).collapsed.partners, true)
+  assert.throws(() => migrateNavigation({ version: 3, collapsed: {}, apps: { ...apps, order: ['panel:a', 'a'] } }))
+  assert.throws(() => migrateNavigation({ version: 4, collapsed: {}, apps }))
+})

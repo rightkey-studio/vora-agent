@@ -1,0 +1,21 @@
+# Vora 共享控件
+
+应用入口从 [index.jsx](index.jsx) 导入 UIProvider 和所需组件。UIProvider 为整个窗口提供 Tooltip 和 Toast。调用 useToast() 返回的函数即可通知当前窗口。菜单及对话框通过 Radix Portal 挂到当前文档，继承根节点的主题、字体与动效。
+
+| 组件 | 使用约定 |
+| --- | --- |
+| Button、Input、Textarea | 接受 DOM 属性和 ref。Button 的 busy 状态保留焦点 |
+| Select | 传入 value、onValueChange、options 和 aria-label。每项包含 value、label 和可选 disabled |
+| Menu、Tooltip | 触发控件需要转发 ref。Menu 的 items 支持 id、label、icon、disabled、onSelect 和 separator |
+| Dialog | 接受 open、onOpenChange、title、description、trigger、children 和 footer。遮罩点击保留编辑内容 |
+| ScrollArea | ref 指向可滚动的视口。外层必须有可用高度 |
+| Composer | onChange 接收输入文字。header 放置项目选择器，leading 放置附件操作，children 放置模型与权限。sendId 为 stop 时显示停止图标 |
+| Message、ToolCard | 传入 role 或 title。业务组件负责生成正文与工具内容 |
+
+## 旧版视觉依据
+
+沿用 [Assistant 控件](../dsh-assistant/dsh/ui/controls.js)的 Radix 封装方式、[聊天样式](../dsh-assistant/dsh/ui/chat-styles.js)的输入框、消息尺寸与圆角。菜单沿用 Assistant 的指针和键盘悬停逻辑。[menu-highlight.mjs](menu-highlight.mjs)将时间参数改为 Vora 变量，并响应窗口的减少动效设置。保留[来源声明](../../NOTICE)和 [Apache 2.0 许可](../../independent/Apache-2.0.txt)。
+
+依据原版新对话、伙伴页、伴随面板、更多菜单和内容解析截图检查布局。工具栏高 52px，按钮直径 36px，边距 8px。输入框沿用原版的 56vh 展开高度和 560px 上限。通话入口由业务层按现有开放状态决定。Tooltip 沿用原版 400ms 延迟。
+
+从仓库根目录执行 `node --test vora/packages/ui/index.test.mjs`。组件测试检查输入法、换行、发送、焦点和下拉触发器。鼠标、窗口缩放、浮层位置和截图对照需要实机验收。

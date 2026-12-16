@@ -1,0 +1,280 @@
+/** Independent desktop shell. Product registrations own their page lifetime, never the global navigation. */
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { createRoot } from 'react-dom/client'
+import { createRegistry, arrange } from '../../packages/plugin-sdk/index.mjs'
+import { navigation } from '../../packages/client-api/navigation.mjs'
+import { Button, Menu, ScrollArea, Tooltip, UIProvider, useToast } from '../../packages/ui/index.jsx'
+import { attachMenuHighlight } from '../../packages/ui/menu-highlight.mjs'
+import { Icon } from '../../packages/icons/index.jsx'
+import avatar from '../../packages/dsh-theme/assets/brand/vora-agent-avatar.webp'
+import { Task } from './Task.jsx'
+import { Content } from './Content.jsx'
+import { Settings, NavigationEditor } from './Settings.jsx'
+import { strings } from './locale.mjs'
+import './shell.css'
+
+const registry = createRegistry()
+registry.register({ id: 'partners', icon: 'message', Page: Task })
+registry.register({ id: 'settings', icon: 'settings', Page: Settings })
+const content = { id: 'dsh-content', placement: 'more', icon: 'link', Page: Content }
+const narrow = matchMedia('(max-width: 880px)')
+const request = window.vora.request
+const storageKey = 'vora.shell.v1'
+const focus = id => requestAnimationFrame(() => document.getElementById(id)?.focus({ preventScroll: true }))
+
+function readPreferences() {
+  let data
+  try { data = JSON.parse(localStorage.getItem(storageKey)) }
+  catch { data = null }
+  return {
+    lang: data?.lang === 'en' ? 'en' : 'zh',
+    theme: data?.theme === 'light' ? 'light' : 'dark',
+    content: data?.content !== false,
+    collapsed: data?.collapsed === true,
+    reduced: data?.reduced === true,
+    wallpaperRevision: Number.isSafeInteger(data?.wallpaperRevision) ? data.wallpaperRevision : 0,
+  }
+}
+
+class Recover extends React.Component {
+  state = { failed: false }
+  static getDerivedStateFromError() { return { failed: true } }
+  render() {
+    const { t, children } = this.props
+    return this.state.failed ? <div role="alert" className="shell-recovery">
+      <p>{t.failed}</p><Button onClick={() => this.setState({ failed: false })}>{t.retry}</Button>
+    </div> : children
+  }
+}
+
+function Tool({ id, label, icon, action }) {
+  return <Tooltip label={label}><Button id={id} aria-label={label} variant="ghost" size="icon" onClick={action}>
+    <Icon name={icon} size={16} />
+  </Button></Tooltip>
+}
+
+function Group({ id, t, prefs, save, children }) {
+  const folded = prefs?.collapsed[id]
+  return <section className="side-group">
+    <Button className="side-group-toggle" variant="ghost" aria-expanded={!folded} disabled={!prefs}
+      onClick={() => save({ ...prefs, collapsed: { ...prefs.collapsed, [id]: !folded } })}>
+      {t[id]}<Icon name={folded ? 'chevronRight' : 'chevronDown'} size={14} />
+    </Button>
+    <div hidden={folded}>{children}</div>
+  </section>
+}
+
+function Sidebar({ t, pages, prefs, save, active, collapsed, visit, target, showSettings, toggle, setPortal, edit, setEdit }) {
+  const [rows, setRows] = useState({ partners: [], projects: [], dialogues: [] })
+  const [failed, setFailed] = useState(false)
+  const glide = useRef(null)
+  const notify = useToast()
+  const apps = pages.filter(page => !['partners','settings'].includes(page.id))
+  const more = apps.filter(page => page.placement === 'more')
+  useLayoutEffect(() => {
+    const layer = glide.current
+    if (layer) return attachMenuHighlight(layer.parentElement, layer)
+  }, [pages, edit])
+  useEffect(() => {
+    let version = 0
+    async function refresh() {
+      const current = ++version
+      try {
+        const [{ partners }, { tasks }, { workspaces }] = await Promise.all([
+          request('partners/list', {}), request('tasks/list', {}), request('workspaces/list', {}),
+        ])
+        if (current !== version) return
+        setRows({ partners, projects: workspaces, dialogues: tasks })
+        setFailed(false)
+      } catch { if (current === version) setFailed(true) }
+    }
+    void refresh()
+    const unsubscribe = window.vora.subscribe(event => {
+      if (event.type === 'host.status' && event.state === 'ready') void refresh()
+      if (event.type === 'chat-changed' && !['delta','stream'].includes(event.kind)) void refresh()
+    })
+    return () => { version++; unsubscribe() }
+  }, [])
+  async function project(item) {
+    try { target((await request('tasks/draft', { workingDir: item.path })).id) }
+    catch { notify(t.generalError) }
+  }
+  function row(id, label, icon, selected, action) {
+    const button = <Button id={id} variant="ghost" className="nav-row" aria-label={label}
+      aria-current={selected ? 'page' : undefined} data-menu-row="" onClick={action}>
+      <Icon name={icon} size={16} /><span>{label}</span>
+    </Button>
+    return collapsed ? <Tooltip key={id} label={label} side="right">{button}</Tooltip> : React.cloneElement(button, { key: id })
+  }
+  return <aside className="side-rail">
+    <div className="rail-top"><Tool id="collapse" icon="panelLeft" label={collapsed ? t.expand : t.collapse} action={toggle} /></div>
+    <ScrollArea className="rail-scroll">
+      <div id="task-create" ref={setPortal} />
+      {edit && prefs && !collapsed ? <NavigationEditor pages={apps} t={t} prefs={prefs} save={save} close={() => setEdit(false)} />
+        : <nav className="nav-rows" aria-label={t.navigation}>
+          <span ref={glide} className="vora-highlight" aria-hidden="true" />
+          {apps.filter(page => page.placement === 'top').map(page =>
+            row('nav-' + page.id, t[page.id], page.icon, active === page.id, () => visit(page.id)))}
+          <Menu side="right" align="start" tooltip={collapsed ? t.more : undefined}
+            trigger={<Button id="nav-more" variant="ghost" className="nav-row" data-menu-row="" aria-label={t.more}
+              aria-current={more.some(item => item.id === active) ? 'page' : undefined}>
+              <Icon name="more" size={16} /><span>{t.more}</span>
+            </Button>}
+            items={[...more.map(page => ({ id: 'nav-' + page.id, label: t[page.id], icon: page.icon, onSelect: () => visit(page.id) })),
+              ...(more.length ? [{ separator: true }] : []),
+              { label: t.navigation, icon: 'settings', disabled: !prefs || !apps.length,
+                onSelect: () => { setEdit(true) } }]} />
+        </nav>}
+      {failed && <span role="alert">{t.unable}</span>}
+      {collapsed ? row('nav-partners', t.partners, 'message', active === 'partners', () => visit('partners')) :
+        <>
+          <Group id="partners" {...{ t, prefs, save }}>
+            {rows.partners.map((item, index) =>
+              <Button key={item.id} id={index ? undefined : 'nav-partners'} variant="ghost" className="partner-row"
+                onClick={() => target(item.id)}>
+                <img src={item.avatar?.startsWith?.('data:image/') ? item.avatar : avatar} alt="" />
+                <span>{item.name}</span>
+              </Button>)}
+            {!rows.partners.length && row('nav-partners', t.chat, 'message', active === 'partners', () => visit('partners'))}
+          </Group>
+          <Group id="projects" {...{ t, prefs, save }}>
+            {rows.projects.map(item => row('project-' + item.id, item.title || item.path, 'folder', false, () => project(item)))}
+          </Group>
+          <Group id="dialogues" {...{ t, prefs, save }}>
+            {rows.dialogues.map(item => row('task-' + item.id, item.title || t.untitled, 'message',
+              active === 'partners' && localStorage.activeChat === item.id, () => target(item.id)))}
+            {!rows.dialogues.length && <p className="no-chats">{t.none}</p>}
+          </Group>
+        </>}
+    </ScrollArea>
+    <div className="rail-bottom">{row('settings', t.settings, 'settings', false, showSettings)}</div>
+  </aside>
+}
+
+function Shell() {
+  const [preferences, setPreferences] = useState(readPreferences)
+  const [portal, setPortal] = useState(null)
+  const [prefs, setPrefs] = useState(null)
+  const [navError, setNavError] = useState(false)
+  const [edit, setEdit] = useState(false)
+  const [settings, setSettings] = useState(false)
+  const [active, setActive] = useState('partners')
+  const [target, setTarget] = useState(null)
+  const [panel, setPanel] = useState(false)
+  const [back, setBack] = useState(false)
+  const [small, setSmall] = useState(narrow.matches)
+  const entries = useSyncExternalStore(registry.subscribe, registry.getSnapshot)
+  const pages = React.useMemo(() => arrange(entries, prefs), [entries, prefs])
+  const t = strings[preferences.lang]
+  const notify = useToast()
+  const collapsed = !edit && (preferences.collapsed || small)
+  const product = pages.find(page => page.id === content.id)
+  const inContent = product && active === content.id
+  const compact = Boolean(inContent && panel)
+  const openTask = useCallback(() => { setPanel(false); setActive('partners'); setBack(false) }, [])
+  function visit(id) { setActive(id); setPanel(false); setBack(false); setEdit(false) }
+  function targetChat(chatId) { setTarget({ chatId }); openTask() }
+  function update(patch) {
+    setPreferences(prev => ({ ...prev, ...patch }))
+    if (patch.content === false) openTask()
+  }
+  function expand() { setActive('partners'); setBack(true); setPanel(false); focus('draft') }
+  function closePanel() { setPanel(false); focus('panel-toggle') }
+  function showSettings() {
+    document.getElementById('settings')?.focus({ preventScroll: true })
+    setSettings(true)
+  }
+  async function load() {
+    try {
+      const value = await request('navigation/get', {})
+      if (!navigation(value)) throw Error('invalid-navigation')
+      setPrefs(value)
+      setNavError(false)
+    } catch { setNavError(true) }
+  }
+  async function save(next) {
+    try {
+      const result = await request('navigation/set', next)
+      if (!navigation(result)) throw Error('invalid-navigation')
+      setPrefs(result)
+      return true
+    } catch { notify(t.saveFailed); return false }
+  }
+  useLayoutEffect(() => {
+    const node = document.documentElement
+    node.lang = preferences.lang === 'zh' ? 'zh-CN' : 'en'
+    node.dataset.theme = preferences.theme
+    node.dataset.motion = preferences.reduced ? 'reduced' : 'system'
+    try { localStorage.setItem(storageKey, JSON.stringify(preferences)) }
+    catch { notify(t.saveFailed) }
+  }, [preferences])
+  useEffect(() => { if (preferences.content) return registry.register(content) }, [preferences.content])
+  useEffect(() => { void load() }, [])
+  useEffect(() => {
+    const resize = () => {
+      setSmall(narrow.matches)
+      if (narrow.matches && panel) expand()
+    }
+    narrow.addEventListener('change', resize)
+    return () => narrow.removeEventListener('change', resize)
+  }, [panel])
+  useEffect(() => {
+    let disconnected = false
+    return window.vora.subscribe(event => {
+      if (event.type === 'desktop.command' && event.command === 'settings') showSettings()
+      if (event.type === 'desktop.error') notify(t.generalError)
+      if (event.type === 'host.error') notify(t.unavailable)
+      if (event.type === 'host.status' && event.state === 'disconnected') { disconnected = true; notify(t.offline) }
+      if (event.type === 'host.status' && event.state === 'ready' && disconnected) {
+        disconnected = false
+        notify(t.restored)
+        void load()
+      }
+    })
+  }, [t, notify])
+  useEffect(() => {
+    function key(event) {
+      if (event.defaultPrevented || event.isComposing || settings ||
+          document.querySelector('[role=menu],[role=listbox],[role=dialog]')) return
+      if ((event.ctrlKey || event.metaKey) && event.code === 'KeyB') {
+        event.preventDefault()
+        update({ collapsed: !collapsed })
+      }
+      if (event.key !== 'Escape') return
+      if (edit) { setEdit(false); focus('nav-more') }
+      else if (panel) closePanel()
+      else if (back) { visit(content.id); focus('panel-toggle') }
+      else return
+      event.preventDefault()
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [settings, collapsed, panel, edit, back])
+  return <div className={'app-shell' + (collapsed ? ' is-collapsed' : '')}>
+    <Sidebar {...{ t, pages, prefs, save, active, collapsed, visit, showSettings, setPortal, edit, setEdit }}
+      target={targetChat} toggle={() => update({ collapsed: !collapsed })} />
+    <main className="app-stage" data-panel={compact}>
+      {product && <section className="content-page" hidden={!inContent}>
+        <header className="content-band"><h1>{t[product.id]}</h1><span>{t.parse}</span></header>
+        <Recover t={t}><product.Page lang={preferences.lang} visible={inContent} /></Recover>
+        {!compact && <Button id="panel-toggle" className="chat-pill" onClick={() => small ? expand() : setPanel(true)}>
+          <Icon name="message" size={16} />{t.chat}
+        </Button>}
+      </section>}
+      <div className="task-holder" hidden={Boolean(inContent && !compact)} data-compact={compact}>
+        {portal && <Recover t={t}><Task lang={preferences.lang} visible={!inContent || compact} compact={compact}
+          notify={notify} onOpen={openTask} target={target} collapsed={collapsed} /></Recover>}
+        {compact && <div className="panel-tools">
+          <Tool id="panel-expand" label={t.full} icon="expand" action={expand} />
+          <Tool id="panel-close" label={t.close} icon="close" action={closePanel} />
+        </div>}
+        {back && <Button id="content-back" className="back-link" size="sm" onClick={() => visit(content.id)}>
+          <Icon name="chevronLeft" size={14} />{t.back}</Button>}
+      </div>
+      {navError && <div role="alert" className="nav-failure">{t.unable}<Button onClick={load}>{t.retry}</Button></div>}
+    </main>
+    <Settings {...{ t, preferences, update, notify }} open={settings} setOpen={setSettings} />
+  </div>
+}
+
+createRoot(document.getElementById('root')).render(<UIProvider><Recover t={strings.zh}><Shell /></Recover></UIProvider>)

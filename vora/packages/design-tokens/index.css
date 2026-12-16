@@ -1,0 +1,157 @@
+@font-face {
+  font-family: "Google Sans Flex";
+  src: url("./fonts/GoogleSansFlex.woff2") format("woff2");
+  font-weight: 1 1000;
+  font-stretch: 25% 151%;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("./fonts/IBMPlexMono-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("./fonts/IBMPlexMono-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --vora-font: "Google Sans Flex", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --vora-font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --vora-shell: #f0f0f0;
+  --vora-stage: #fff;
+  --vora-canvas: #fff;
+  --vora-surface: #f9f9f9;
+  --vora-control: #f0f0f0;
+  --vora-overlay: #e8e8e8;
+  --vora-elevate: #fff;
+  --vora-line: #d9d9d9;
+  --vora-line-strong: #8d8d8d;
+  --vora-ink: #202020;
+  --vora-muted: #646464;
+  --vora-faint: #8d8d8d;
+  --vora-primary: #202020;
+  --vora-on-primary: #fff;
+  --vora-accent: #4b6581;
+  --vora-accent-text: #445b74;
+  --vora-accent-soft: #eef2f6;
+  --vora-error: #ce2c31;
+  --vora-success: #218358;
+  --vora-warning: #ab6400;
+  --vora-glow: #5d76ad;
+  --vora-glow-hot: #1f2c4c;
+  --vora-selected: color-mix(in srgb, var(--vora-ink) 9%, transparent);
+  --vora-edge-float: color-mix(in srgb, var(--vora-ink) 16%, transparent);
+  --vora-scrim: rgb(0 0 0 / 36%);
+  --vora-shadow: 0 8px 36px rgb(0 0 0 / 14%), 0 2px 6px rgb(0 0 0 / 7%);
+  --vora-glass-shell: var(--vora-shell);
+  --vora-glass-stage: var(--vora-stage);
+  --vora-glass-thin: rgb(255 255 255 / 42%);
+  --vora-glass-bar: rgb(255 255 255 / 50%);
+  --vora-glass-panel: color-mix(in srgb, var(--vora-elevate) 90%, transparent);
+  --vora-blur-panel: blur(40px) saturate(1.2);
+  --vora-blur-thin: blur(28px) saturate(1.6);
+  --vora-wallpaper: none;
+  --vora-wallpaper-opacity: 60%;
+  --vora-wallpaper-blur: 8px;
+  --vora-z-sheet: 3;
+  --vora-z-scrim: 60;
+  --vora-z-modal: 61;
+  --vora-z-float: 70;
+  --vora-duration-feedback: 150ms;
+  --vora-ease-enter: cubic-bezier(.16, 1, .3, 1);
+  --vora-pop-in: 200ms cubic-bezier(.25, 1, .5, 1);
+  --vora-pop-out: 130ms cubic-bezier(.4, 0, 1, 1);
+  --vora-panel-in: 240ms cubic-bezier(.25, 1, .5, 1);
+  --vora-panel-out: 180ms cubic-bezier(.4, 0, 1, 1);
+  --vora-motion-highlight: 180ms var(--vora-ease-enter);
+  --vora-motion-press: 160ms cubic-bezier(.23, 1, .32, 1);
+  --vora-motion-caret: 240ms cubic-bezier(.4, 0, .2, 1);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --vora-shell: #111;
+  --vora-stage: #191919;
+  --vora-canvas: #111;
+  --vora-surface: #191919;
+  --vora-control: #222;
+  --vora-overlay: #2a2a2a;
+  --vora-elevate: #222;
+  --vora-line: #3a3a3a;
+  --vora-line-strong: #6e6e6e;
+  --vora-ink: #eee;
+  --vora-muted: #b4b4b4;
+  --vora-faint: #6e6e6e;
+  --vora-primary: #eee;
+  --vora-on-primary: #111;
+  --vora-accent: #c3d0de;
+  --vora-accent-text: #bdcbdb;
+  --vora-accent-soft: #1d232b;
+  --vora-error: #ff9592;
+  --vora-success: #3dd68c;
+  --vora-warning: #ffca16;
+  --vora-glow: #c9d5f4;
+  --vora-glow-hot: #fff;
+  --vora-glass-thin: rgb(255 255 255 / 4.5%);
+  --vora-glass-bar: rgb(22 22 24 / 34%);
+  --vora-shadow: 0 10px 44px rgb(0 0 0 / 32%), 0 2px 8px rgb(0 0 0 / 22%);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: var(--vora-font);
+  font-stretch: 92%;
+  font-variation-settings: "ROND" 0;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--vora-ink);
+  background: var(--vora-shell);
+}
+button, input, textarea { font: inherit; font-variation-settings: inherit; color: inherit; }
+button { -webkit-app-region: no-drag; }
+h1, h2, h3 {
+  font-size: 16px;
+  font-weight: 600;
+  font-stretch: 100%;
+  font-variation-settings: "ROND" 40;
+  line-height: 1.35;
+}
+code, pre, kbd, .vora-mono { font-family: var(--vora-font-mono); }
+time, .vora-mono, .vora-number { font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 2px solid var(--vora-accent); outline-offset: 2px; }
+
+:root[data-wallpaper="true"] {
+  --vora-glass-shell: transparent;
+  --vora-glass-stage: color-mix(in srgb, var(--vora-stage) calc(var(--vora-wallpaper-opacity) / 2), transparent);
+}
+:root[data-wallpaper="true"] body::before {
+  content: "";
+  position: fixed;
+  inset: -80px;
+  background: var(--vora-wallpaper) center / cover;
+  filter: blur(var(--vora-wallpaper-blur));
+  opacity: calc(100% - var(--vora-wallpaper-opacity));
+  pointer-events: none;
+  z-index: -1;
+}
+@supports not (backdrop-filter: blur(1px)) {
+  :root:root { --vora-glass-panel: var(--vora-elevate); --vora-glass-thin: var(--vora-surface); --vora-glass-bar: var(--vora-stage); }
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  :root:root {
+    --vora-glass-shell: var(--vora-shell);
+    --vora-glass-stage: var(--vora-stage);
+    --vora-glass-panel: var(--vora-elevate);
+    --vora-glass-thin: var(--vora-surface);
+    --vora-glass-bar: var(--vora-stage);
+    --vora-blur-panel: none;
+    --vora-blur-thin: none;
+  }
+  :root[data-wallpaper] body::before { display: none; }
+}

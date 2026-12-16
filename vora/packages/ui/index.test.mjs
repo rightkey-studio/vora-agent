@@ -1,0 +1,63 @@
+/** Exercise the shared controls with no host globals, desktop IPC or browser launch. */
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { registerHooks } from 'node:module'
+import { readFileSync } from 'node:fs'
+import { transformSync } from 'esbuild'
+import { JSDOM } from 'jsdom'
+
+const dom = new JSDOM('<main></main>', { pretendToBeVisual: true })
+const { window } = dom
+for (const key of ['window', 'document', 'Node', 'HTMLFormElement', 'HTMLSelectElement', 'DocumentFragment', 'HTMLElement', 'CustomEvent', 'Event', 'MutationObserver', 'getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame']) {
+  globalThis[key] = window[key]
+}
+globalThis.IS_REACT_ACT_ENVIRONMENT = true
+registerHooks({
+  load(url, context, next) {
+    if (url.endsWith('.css')) return { format: 'module', shortCircuit: true, source: '' }
+    if (!url.endsWith('.jsx')) return next(url, context)
+    const source = transformSync(readFileSync(new URL(url), 'utf8'), { loader: 'jsx', format: 'esm' }).code
+    return { format: 'module', shortCircuit: true, source }
+  },
+})
+const { act, createElement: h } = await import('react')
+const { createRoot } = await import('react-dom/client')
+const { UIProvider, Composer, Button, Message, Select, ToolCard } = await import('./index.jsx')
+
+test('the composer preserves composition and modified Enter and submits ordinary Enter once', async () => {
+  const root = createRoot(document.querySelector('main'))
+  const drafts = []
+  let sends = 0
+  await act(() => root.render(h(UIProvider, null,
+    h(Composer, { id: 'draft', value: '你好', onChange: value => drafts.push(value), onSend: () => sends++ }),
+    h(Message, { role: 'user' }, '你好'), h(ToolCard, { title: '读取文件' }, '预览'))))
+  const field = document.getElementById('draft')
+  const key = options => field.dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, key: 'Enter', ...options }))
+  await act(() => {
+    field.value = '更新'
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+    key({ isComposing: true })
+    key({ shiftKey: true })
+  })
+  assert.deepEqual(drafts, ['更新'])
+  assert.equal(sends, 0)
+  await act(() => { key({}) })
+  assert.equal(sends, 1)
+  assert.equal(document.querySelector('article[data-role=user]').textContent, '你好')
+  assert.ok(document.querySelector('details > summary'))
+  await act(() => root.unmount())
+})
+
+test('a pending action retains focus and Select uses an accessible trigger', async () => {
+  const root = createRoot(document.querySelector('main'))
+  await act(() => root.render(h('div', null,
+    h(Button, { busy: true, onClick: assert.fail }, '保存'),
+    h(Select, { options: [{ value: 'a', label: '中文' }], value: 'a', 'aria-label': '语言' }))))
+  const button = document.querySelector('button')
+  button.focus()
+  button.click()
+  assert.equal(document.activeElement, button)
+  assert.equal(button.getAttribute('aria-busy'), 'true')
+  assert.equal(document.querySelector('[role=combobox]').getAttribute('aria-label'), '语言')
+  await act(() => root.unmount())
+})

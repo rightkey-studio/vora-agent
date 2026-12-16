@@ -170,7 +170,7 @@ export async function run({ window, tray, report, openLink, bridge, saveState, l
     await waitFor("!document.getElementById('draft').disabled")
     await run(`(() => {
       const input = document.getElementById('draft')
-      input.value = ${JSON.stringify(text)}
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(input, ${JSON.stringify(text)})
       input.dispatchEvent(new Event('input', {bubbles:true}))
       if (${send}) document.getElementById('send').click()
     })()`)

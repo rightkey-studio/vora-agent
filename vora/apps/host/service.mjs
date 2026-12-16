@@ -82,6 +82,8 @@ export async function createService({ ctx, home, runtime, emit = () => {}, testM
     }
     switch (operation) {
       case 'partners/status': return status(payload)
+      case 'navigation/get': return state.getNavigation()
+      case 'navigation/set': return state.saveNavigation(payload)
       case 'draft/get': return state.getDraft(chatId)
       case 'draft/save': return state.saveDraft(payload)
       case 'models/list': return { providers: ctx.llm.listProviders().map(({ id, name }) => ({ id, name })), current: ctx.agentDefaultModel.currentSelection() }

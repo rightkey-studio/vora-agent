@@ -1,4 +1,8 @@
 /** Validated request payloads and client-visible results. */
+type Navigation = {
+  collapsed: Record<'partners' | 'projects' | 'dialogues', boolean>
+  apps: { order: string[]; placement: Record<string, 'top' | 'more' | 'hidden'> }
+}
 type Empty = Record<string, never>
 type Chat = { chatId: string }
 type Queued = Chat & { inputId: string }
@@ -55,6 +59,8 @@ export interface Calls {
   'draft/get': [Chat, Draft]
   'draft/save': [Draft, Draft]
   'models/list': [Empty, { providers: { id: string; name: string }[]; current: unknown }]
+  'navigation/get': [Empty, Navigation]
+  'navigation/set': [Navigation, Navigation]
   'settings/list': [Empty, { settings: Detail[] }]
   'plugins/list': [Empty, { plugins: Detail[] }]
   'workspaces/list': [Empty, { workspaces: { id: string; title: string; path: string }[] }]

@@ -1,4 +1,6 @@
 /** Browser-safe operations shared by the renderer, desktop broker and Host. */
+import { navigation } from './navigation.mjs'
+
 const messages = {
   'unknown-outcome': '执行结果未知，请查询原请求',
   conflict: '记录已发生变化，请刷新后重试',
@@ -93,6 +95,8 @@ const validators = {
   'draft/get': shape(chat),
   'draft/save': shape({ ...chat, text, revision: count }),
   'models/list': empty,
+  'navigation/get': empty,
+  'navigation/set': navigation,
   'settings/list': empty,
   'plugins/list': empty,
   'workspaces/list': empty,

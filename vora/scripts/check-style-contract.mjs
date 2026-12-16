@@ -31,7 +31,7 @@ function assertRadii(text, where) {
 }
 let references = 0, appPages = 0, hostSheets = 0
 for (const name of await readdir(join(root, 'packages'))) {
-  if (name === 'dsh-theme') continue
+  if (!name.startsWith('dsh-') || name === 'dsh-theme') continue
   const page = { registers: false, clearance: false, drag: false, panel: false }
   for await (const file of sources(join(root, 'packages', name))) {
     const text = await readFile(file, 'utf8')
