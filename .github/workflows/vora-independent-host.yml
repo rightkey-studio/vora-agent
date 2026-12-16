@@ -1,0 +1,60 @@
+name: Vora independent Host
+on:
+  push:
+    branches: [codex/vora-independent-client]
+    paths:
+      - '.github/workflows/vora-independent-host.yml'
+      - 'vora/independent/**'
+      - 'vora/packages/**'
+      - 'vora/package*.json'
+      - 'vora/release.json'
+  pull_request:
+    paths:
+      - '.github/workflows/vora-independent-host.yml'
+      - 'vora/independent/**'
+      - 'vora/packages/**'
+      - 'vora/package*.json'
+      - 'vora/release.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  host:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: mac-arm64, runner: macos-15 }
+          - { target: win-x64, runner: windows-2025 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: vora/.node-version
+          cache: pnpm
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: vora/packages/dsh-content/resolver/go.mod
+          cache-dependency-path: vora/packages/dsh-content/resolver/go.sum
+      - run: npm ci --prefix vora
+      - name: Set isolated output paths
+        run: node -e "const p=require('node:path'),t=process.env.RUNNER_TEMP;require('node:fs').appendFileSync(process.env.GITHUB_ENV,'UPSTREAM='+p.join(t,'engine')+'\nVORA_RUNTIME='+p.join(t,'standalone')+'\n')"
+      - run: node vora/independent/export.mjs "${{ env.UPSTREAM }}"
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+        working-directory: ${{ env.UPSTREAM }}
+      - run: node --import tsx/esm native/system/scripts/build.ts --host-addon-only
+        working-directory: ${{ env.UPSTREAM }}
+      - run: node --import tsx/esm scripts/compile-referenced-projects.ts host-libraries
+        working-directory: ${{ env.UPSTREAM }}
+      - run: node vora/independent/host-entries.mjs "${{ env.UPSTREAM }}"
+      - run: node vora/independent/build.mjs "${{ env.UPSTREAM }}" "${{ env.VORA_RUNTIME }}" ${{ matrix.target }}
+      - run: node --test vora/independent/profile/generate.test.mjs vora/independent/verify.test.mjs vora/independent/tests/verify-host.test.mjs
+      - run: node vora/independent/tests/smoke.mjs "${{ env.VORA_RUNTIME }}"
