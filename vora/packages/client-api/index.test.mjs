@@ -22,6 +22,7 @@ const examples = {
   'partners/profile': { partnerId: 'p' }, 'partners/profile/update': { partnerId: 'p', expectedVersion: 1, name: '测试' },
   'partners/history/search': { partnerId: 'p', query: '关键词' }, 'partners/engines': {},
   'tasks/list': {}, 'tasks/draft': {}, 'tasks/rename': { sessionId: 's', title: '任务' }, 'tasks/delete': { sessionId: 's' },
+  'navigation/get': {}, 'navigation/set': { collapsed: { partners: false, projects: false, dialogues: false }, apps: { order: [], placement: {} } },
   'draft/get': chat, 'draft/save': { ...chat, text: '', revision: 0 }, 'models/list': {}, 'settings/list': {},
   'plugins/list': {}, 'workspaces/list': {}, 'dsh-vora/session/get': {}, 'dsh-content/social/status': {},
   'dsh-news/changes/version': {}, 'dsh-organizer/shell/get': {},

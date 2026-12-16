@@ -32,7 +32,9 @@
 
 文档须区分设计约束、当前源码事实和演进方向；注册能力不代表实机验收，聊天历史保留不代表长期记忆全链路已实现。根 README 只维护入口，产品决策写系统架构，技术细节写对应实现文档，技能引用真源而不复制架构。纯文档任务核验链接、Mermaid、术语、版本和事实边界，不因此启动服务、操作设备或修改业务代码。
 
-所有插件的 Web Client 禁止渲染系统原生 `<select>`，也禁止自行实现 Select 的键盘、焦点和浮层定位逻辑。每个插件必须在自己的包内维护基于 Radix UI、Base UI 等成熟无障碍 primitive 的 Select 包装与样式，不因 UI 复用引入跨插件 import；组件至少支持受控值、禁用态、键盘导航、Esc/点击外部关闭、正确的 `combobox`/`listbox` 语义、Portal 定位与 DSH 主题变量。`npm run check` 必须拒绝新增原生 Select 和手写 Select 交互内核。
+独立客户端的应用和页面统一使用 `packages/ui`、`packages/icons`、`packages/design-tokens` 和 `packages/plugin-sdk`。这些私有包由 Vora 构建工具一起编译。独立客户端禁止依赖官方客户端、插件私有界面、宿主样式和模块加载器。每个页面沿用原版 Vora Agent 视觉与交互。优先迁移已有自研实现。按[截图验收规则](docs/Knowledge/development/independent-client-migration.md#页面截图验收)保存证据。
+
+旧版插件的 Web Client 禁止渲染系统原生 `<select>`，也禁止自行实现 Select 的键盘、焦点和浮层定位逻辑。每个插件必须在自己的包内维护基于 Radix UI、Base UI 等成熟无障碍 primitive 的 Select 包装与样式，不因 UI 复用引入跨插件 import；组件至少支持受控值、禁用态、键盘导航、Esc/点击外部关闭、正确的 `combobox`/`listbox` 语义、Portal 定位与 DSH 主题变量。`npm run check` 必须拒绝新增原生 Select 和手写 Select 交互内核。
 
 Vora Agent 同时发布 macOS 与 Windows，所有插件和共用脚本必须遵循 [macOS 与 Windows 兼容规则](docs/Knowledge/standards/conventions.md#macos-与-windows-兼容)。改动涉及文件路径、链接、改名删除、子进程、解包、代理或窗口时，动手前先读该节；没有在 Windows 实机验证的，交付时明确说明。新发现的平台问题，诊断写进知识库，通用做法补进该节。
 

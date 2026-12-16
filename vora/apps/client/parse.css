@@ -1,0 +1,20 @@
+/* PasteBox layout and field feedback from dsh-content/dsh/parse-styles.js. */
+.org-parse-paste{position:relative;display:flex;align-items:center;gap:8px;min-height:48px;padding:6px 6px 6px 14px;border:1px solid var(--vora-line-strong);border-radius:16px;background:var(--vora-glass-stage);transition:border-color var(--vora-duration-feedback)}
+.org-parse-paste:focus-within{border-color:var(--vora-muted)}
+.org-parse-paste[data-invalid]{border-color:var(--vora-error)}
+.org-parse-paste[data-big]{min-height:56px}
+.org-parse-paste textarea{flex:1;min-width:0;height:22px;max-height:120px;padding:0;border:0;outline:0;resize:none;background:transparent;color:inherit;font:inherit;font-size:14px;line-height:22px}
+.org-parse-paste textarea::placeholder{color:var(--vora-muted)}
+.org-parse-chips{flex:none;display:flex;gap:4px}
+.org-parse-chip{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px 0 5px;border-radius:999px;background:var(--vora-control);font-size:12px;font-weight:500;white-space:nowrap;animation:org-parse-chip var(--vora-pop-in) both}
+@keyframes org-parse-chip{from{opacity:0;transform:scale(.9)}}
+.org-parse-go{flex:none;height:36px;padding:0 14px 0 16px}
+.org-parse-go kbd,.org-parse-modebar kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border-radius:4px;background:var(--vora-glass-bar);font:500 11px/1 inherit}
+/* A field-level problem is a bubble off the field's top-right edge (U-108): the field keeps its size. */
+.org-parse-field-error{position:absolute;right:12px;bottom:calc(100% + 8px);z-index:3;max-width:min(420px,90%);padding:6px 10px;border-radius:8px;background:var(--vora-primary);color:var(--vora-on-primary);font-size:12px;font-weight:500;transform-origin:bottom right;animation:org-parse-chip var(--vora-pop-in) both}
+.org-parse-field-error::after{content:'';position:absolute;right:24px;bottom:-4px;width:8px;height:8px;background:inherit;transform:rotate(45deg)}
+.org-parse-hero{min-height:100%;display:grid;place-items:center;padding:24px}
+.org-parse-hero-inner{width:min(640px,100%);display:grid;gap:14px;transform:translateY(-24px)}
+.org-parse-hero h2{margin:0 0 4px;font-size:20px;font-weight:600}
+.org-parse-platforms{display:flex;flex-wrap:wrap;gap:6px 14px;color:var(--vora-muted);font-size:12px}
+.org-parse-platforms span{display:inline-flex;align-items:center;gap:6px}

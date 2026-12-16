@@ -1,6 +1,7 @@
 // Drafts belong to the desktop client. Only the partner registry can confirm an input was accepted.
 import { createHash } from 'node:crypto'
-import { closeSync, lstatSync, openSync } from 'node:fs'
+import { migrateNavigation, navigation } from '../../packages/client-api/navigation.mjs'
+import { readFileSync, closeSync, lstatSync, openSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
@@ -26,6 +27,9 @@ export function openState(home) {
   const db = new DatabaseSync(file)
   try {
     db.exec(`
+      CREATE TABLE IF NOT EXISTS navigation (
+        id INTEGER PRIMARY KEY CHECK (id=1), prefs TEXT NOT NULL
+      ) STRICT;
       CREATE TABLE IF NOT EXISTS drafts (
         chat TEXT PRIMARY KEY, revision INTEGER NOT NULL, text TEXT NOT NULL
       ) STRICT;
@@ -42,7 +46,29 @@ export function openState(home) {
     const entry = db.prepare('SELECT text, revision FROM drafts WHERE chat=?').get(chatId)
     return { chatId, ...(entry ?? { revision: 0, text: '' }) }
   }
+  function saveNavigation(value) {
+    if (!navigation(value)) throw failure('invalid-argument')
+    db.prepare('INSERT OR REPLACE INTO navigation VALUES (1,?)').run(JSON.stringify(value))
+    return value
+  }
   return {
+    getNavigation() {
+      const row = db.prepare('SELECT prefs FROM navigation WHERE id=1').get()
+      if (row) {
+        const prefs = JSON.parse(row.prefs)
+        if (!navigation(prefs)) throw failure('request-failed')
+        return prefs
+      }
+      const path = join(home, 'plugins', 'assistant', 'navigation.json')
+      let legacy
+      try { legacy = JSON.parse(readFileSync(path, 'utf8')) }
+      catch (error) {
+        if (error.code !== 'ENOENT') throw failure('request-failed')
+        legacy = { version: 3, collapsed: {}, apps: { order: [], placement: {} } }
+      }
+      return saveNavigation(migrateNavigation(legacy))
+    },
+    saveNavigation,
     getDraft,
     saveDraft({ chatId, revision, text }) {
       if (!Number.isSafeInteger(revision) || revision < 0 || typeof text !== 'string' || text.length > 1_000_000) throw failure('invalid-argument')

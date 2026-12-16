@@ -1,0 +1,23 @@
+/** Shared Vora glyphs. Visible controls own accessible names and semantic color. */
+import React, { forwardRef } from 'react'
+import { HugeiconsIcon } from '@hugeicons/react'
+import {
+  Folder01Icon, PlusSignIcon, AlertCircleIcon, ArrowDown01Icon, ArrowDown02Icon, ArrowLeft01Icon,
+  ArrowRight01Icon, ArrowUp02Icon, Cancel01Icon, ArrowExpand01Icon, ArrowShrink01Icon, Attachment01Icon, Mic01Icon, Link01Icon,
+  Message01Icon, MoreHorizontalIcon, PanelLeftIcon, PanelRightIcon, ArrowReloadHorizontalIcon,
+  Search01Icon, Settings02Icon, StopIcon, Tick02Icon, Wrench01Icon,
+} from '@hugeicons/core-free-icons'
+
+const glyphs = {
+  folder: Folder01Icon, panelLeft: PanelLeftIcon, panelRight: PanelRightIcon, settings: Settings02Icon, message: Message01Icon,
+  link: Link01Icon, more: MoreHorizontalIcon, close: Cancel01Icon, expand: ArrowExpand01Icon, arrowUp: ArrowUp02Icon,
+  arrowDown: ArrowDown02Icon, chevronLeft: ArrowLeft01Icon, chevronRight: ArrowRight01Icon, chevronDown: ArrowDown01Icon,
+  check: Tick02Icon, alert: AlertCircleIcon, refresh: ArrowReloadHorizontalIcon, plus: PlusSignIcon, stop: StopIcon,
+  shrink: ArrowShrink01Icon, mic: Mic01Icon, attachment: Attachment01Icon, search: Search01Icon, tool: Wrench01Icon,
+}
+
+/** Use 20px alone, 16px alongside text, and 14px for carets and markers. */
+export const Icon = forwardRef(function Icon({ name, size = 20, emphasis, ...props }, ref) {
+  return <HugeiconsIcon ref={ref} aria-hidden="true" icon={glyphs[name]} size={size}
+    color="currentColor" absoluteStrokeWidth strokeWidth={emphasis ? 2 : 1.5} {...props} />
+})

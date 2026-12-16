@@ -25,3 +25,5 @@ node --test vora/apps/host/protocol.test.mjs
 node vora/apps/host/service-smoke.mjs RUNTIME
 node vora/apps/host/integration.mjs RUNTIME
 ```
+
+首次读取导航偏好时，Host 从当前独立数据目录的 `plugins/assistant/navigation.json` 读取版本 2 或 3。Host 把结果存入 `vora-client-v1.sqlite`，保留原文件。标识冲突、格式错误和未知版本会中止导入。旧版用户目录的复制与切换由迁移计划 M6 管理。

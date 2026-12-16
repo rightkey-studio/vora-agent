@@ -50,7 +50,7 @@ export function bounds(state, displays) {
 const types = new Map(Object.entries({
   html: 'text/html', css: 'text/css', mjs: 'text/javascript', js: 'text/javascript',
   png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', svg: 'image/svg+xml',
-  ico: 'image/x-icon', woff2: 'font/woff2', woff: 'font/woff',
+  ico: 'image/x-icon', ttf: 'font/ttf', woff2: 'font/woff2', woff: 'font/woff',
 }))
 const policy = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 

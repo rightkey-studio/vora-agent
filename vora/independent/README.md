@@ -59,3 +59,9 @@ node vora/independent/desktop-test.mjs WINDOW
 ```
 
 目录安装用于验证。测试程序使用临时数据和模拟模型，退出后删除测试数据。原生面板和定向菜单测试需要设置环境变量 `VORA_NATIVE_CI=1`。主进程、Host 和页面的职责分别见[桌面入口](../apps/desktop/README.md)、[Host 通信](../apps/host/README.md)和[任务页面](../apps/client/README.md)。
+
+## 独立页面验收
+
+`node vora/independent/visual.mjs vora/output/m3` 使用仓库 Web 测试依赖中的 Playwright 和无头 Chromium。可用 `VORA_CHROMIUM` 指定 Playwright 的浏览器文件。页面运行真实构建产物，浏览器内的固定响应只覆盖测试用的 Host 操作。脚本拦截外部请求，使用临时浏览器数据。
+
+每组窗口保存截图。运行结束后查看 `measurements.json` 和旧版 Vora 的相同页面。真实进程通信、授权、草稿落盘和重连由安装目录测试覆盖。

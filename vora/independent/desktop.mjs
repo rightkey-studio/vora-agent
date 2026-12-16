@@ -1,4 +1,5 @@
 /** Assemble a directory installation with a private data profile for dual-platform verification. */
+import { buildClient } from './client.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, cpSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
@@ -37,7 +38,8 @@ mkdirSync(app)
 const write = (file, value) => writeFileSync(join(app, file), JSON.stringify(value, null, 2) + '\n')
 write('package.json', { name: 'vora-agent-independent', productName: 'Vora Agent', version: release.version,
   private: true, type: 'module', main: 'apps/desktop/main.mjs' })
-for (const path of ['apps/client', 'apps/desktop', 'apps/host', 'packages/client-api', 'packages/runtime-adapter']) {
+await buildClient(join(app, 'apps/client'))
+for (const path of ['apps/desktop', 'apps/host', 'packages/client-api', 'packages/runtime-adapter']) {
   cpSync(join(root, path), join(app, path), { recursive: true, filter: file =>
     !/(?:\.test\.mjs|\.md|\.d\.mts|^service-smoke\.mjs$|^integration\.mjs$|^node_modules|\.m)$/.test(basename(file)) })
 }

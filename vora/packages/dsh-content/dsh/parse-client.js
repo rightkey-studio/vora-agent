@@ -1,3 +1,5 @@
+import { detectLinks } from './parse-links.js'
+export { detectLinks } from './parse-links.js'
 import * as React from 'react'
 import { Dialog, DropdownMenu } from 'radix-ui'
 import { HugeiconsIcon } from '@hugeicons/react'
@@ -20,19 +22,6 @@ const editable = target => target?.closest?.('input, textarea, [contenteditable=
 // A letter key moves like its arrow (U-081), read by physical key so layouts and Alt do not change it.
 const direction = event => event.metaKey || event.ctrlKey || event.altKey || event.shiftKey ? null
   : ({ ArrowLeft: -1, ArrowUp: -1, KeyA: -1, KeyW: -1, ArrowRight: 1, ArrowDown: 1, KeyD: 1, KeyS: 1 })[event.key.startsWith('Arrow') ? event.key : event.code] ?? null
-
-// The same hosts the service recognises; here they only name what the paste box holds before it is sent.
-const LINKS = [
-  ['tiktok', /https?:\/\/(?:[\w-]+\.)*tiktok\.com\/[^\s，。]*/giu],
-  ['douyin', /https?:\/\/(?:[\w-]+\.)*(?:douyin\.com|iesdouyin\.com)\/[^\s，。]*/giu],
-  ['xiaohongshu', /https?:\/\/(?:[\w-]+\.)*(?:xiaohongshu\.com|xhslink\.com)\/[^\s，。]*/giu],
-  ['bilibili', /https?:\/\/(?:[\w-]+\.)*(?:bilibili\.com|b23\.tv|bili2233\.cn)\/[^\s，。]*/giu],
-]
-export function detectLinks(text) {
-  const found = []
-  for (const [platform, pattern] of LINKS) for (const match of text.matchAll(pattern)) found.push({ platform, at: match.index, url: match[0] })
-  return found.sort((a, b) => a.at - b.at)
-}
 
 export function PlatformMark({ platform, size = 16 }) {
   return PLATFORM_MARKS[platform] ? h('img', { className: 'org-parse-mark', src: PLATFORM_MARKS[platform], alt: '', width: size, height: size, draggable: false }) : null
