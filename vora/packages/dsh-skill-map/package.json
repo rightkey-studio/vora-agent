@@ -35,7 +35,7 @@
             "label": "项目目录",
             "type": "text",
             "default": "~/github",
-            "description": "在这些目录的项目里找技能，多个用英文冒号分隔"
+            "description": "在这些目录的项目里找技能，多个用英文分号、冒号或换行分隔"
           },
           {
             "key": "ownOrgs",

@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { execFile } from 'node:child_process'
-import { AGENTS, LOCK, tilde } from './paths.js'
+import { AGENTS, LOCK, pathKey, samePath, tilde } from './paths.js'
 import { SCRIPT, frontmatter } from './scan.js'
 import { digest } from './updates.js'
 
@@ -17,14 +17,36 @@ const safe = (n) => { if (!/^[\p{L}\p{N}][\p{L}\p{N}_.-]*$/u.test(n)) throw new 
 const readLock = () => { try { return JSON.parse(fs.readFileSync(LOCK, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return { version: 3, skills: {} }; throw new Error('安装记录 .skill-lock.json 读不出来，先修好它'); } }
 function saveLock(lock) { fs.mkdirSync(path.dirname(LOCK), { recursive: true }); const t = LOCK + '.tmp'; fs.writeFileSync(t, JSON.stringify(lock, null, 2)); fs.renameSync(t, LOCK); }
 
+const WINDOWS = process.platform === 'win32'
+// Windows junctions require an absolute target and work without Developer Mode or elevation.
+function createLink(target, at) {
+  if (WINDOWS) fs.symlinkSync(path.resolve(path.dirname(at), target), at, 'junction')
+  else fs.symlinkSync(target, at)
+}
+function sameLinkTarget(baseDir, a, b) {
+  const left = path.resolve(baseDir, a).replace(/[\\/]+$/, '')
+  const right = path.resolve(baseDir, b).replace(/[\\/]+$/, '')
+  return WINDOWS ? left.toLowerCase() === right.toLowerCase() : left === right
+}
+function moveDir(from, to) {
+  try {
+    fs.renameSync(from, to)
+  } catch (error) {
+    if (error?.code !== 'EXDEV') throw error
+    fs.cpSync(from, to, { recursive: true, verbatimSymlinks: true })
+    fs.rmSync(from, { recursive: true, force: true })
+  }
+}
+
 // Other links that point straight at a location: moving it away would break them.
 function pointing(target) {
   const out = []
+  const expected = path.join(fs.realpathSync(path.dirname(target)), path.basename(target))
   for (const a of AGENTS) {
     const dir = a.dir; if (!fs.existsSync(dir)) continue
     for (const n of fs.readdirSync(dir)) {
-      const p = path.join(dir, n); if (p === target || !stat(p)?.isSymbolicLink()) continue
-      if (path.resolve(fs.realpathSync(dir), fs.readlinkSync(p)) === path.join(fs.realpathSync(path.dirname(target)), path.basename(target))) out.push({ agent: a.id, path: p })
+      const p = path.join(dir, n); if (samePath(p, target) || !stat(p)?.isSymbolicLink()) continue
+      if (samePath(path.resolve(fs.realpathSync(dir), fs.readlinkSync(p)), expected)) out.push({ agent: a.id, path: p })
     }
   }
   return out
@@ -38,9 +60,9 @@ export function makeTrash(data) {
   function take(places, title) {
     const list = [...new Set(places)].map((p) => ({ p, s: stat(p) })).filter((x) => x.s)
     if (!list.length) throw new Error('文件已经不在了，重新扫描试试')
-    const going = new Set(list.map((x) => x.p))
+    const going = new Set(list.map((x) => pathKey(x.p)))
     for (const { p } of list) {
-      const left = pointing(p).filter((d) => !going.has(d.path))
+      const left = pointing(p).filter((d) => !going.has(pathKey(d.path)))
       if (left.length) throw new Error(`${[...new Set(left.map((d) => agentName(d.agent)))].join('、')} 里的是指向这一份的链接，先移除那边，或者整个卸载`)
     }
     list.sort((a, b) => b.s.isSymbolicLink() - a.s.isSymbolicLink())
@@ -50,9 +72,9 @@ export function makeTrash(data) {
     const save = () => fs.writeFileSync(path.join(box, 'manifest.json'), JSON.stringify(entry, null, 2))
     list.forEach(({ p, s }, i) => {
       const name = path.basename(p), item = s.isSymbolicLink() ? { path: p, link: fs.readlinkSync(p) } : { path: p, stored: `${i}-${name}` }
-      if (item.stored && path.dirname(p) === root('agents') && Object.hasOwn(lock.skills || {}, name)) entry.lock[name] = lock.skills[name]
+      if (item.stored && samePath(path.dirname(p), root('agents')) && Object.hasOwn(lock.skills || {}, name)) entry.lock[name] = lock.skills[name]
       entry.items.push(item); save(); // Recorded before it moves, so an interrupted removal can still be restored.
-      if (item.link) fs.unlinkSync(p); else fs.renameSync(p, path.join(box, item.stored))
+      if (item.link) fs.unlinkSync(p); else moveDir(p, path.join(box, item.stored))
     })
     if (Object.keys(entry.lock).length) { for (const n of Object.keys(entry.lock)) delete lock.skills[n]; saveLock(lock); }
     return id
@@ -64,7 +86,7 @@ export function makeTrash(data) {
     const id = new Date().toISOString().replace(/\D/g, '').slice(0, 14) + '-' + randomUUID().slice(0, 8), box = path.join(dir, id)
     fs.mkdirSync(box, { recursive: true })
     fs.writeFileSync(path.join(box, 'manifest.json'), JSON.stringify({ id, at: new Date().toISOString(), title: `${name} 更新前的版本`, swap: name, items: [{ path: at, stored: name }], lock: old ? { [name]: old } : {} }, null, 2))
-    fs.renameSync(at, path.join(box, name))
+    moveDir(at, path.join(box, name))
     return id
   }
 
@@ -81,10 +103,10 @@ export function makeTrash(data) {
     // Going back to an old version: the current one goes to the trash first, the two swap.
     if (entry.swap && stat(entry.items[0].path)) swap(entry.items[0].path, entry.swap, readLock().skills?.[entry.swap])
     const back = entry.items.filter((i) => (i.stored ? fs.existsSync(path.join(dir, id, i.stored)) : true))
-    const taken = back.filter((i) => stat(i.path) && !(i.link && stat(i.path).isSymbolicLink() && fs.readlinkSync(i.path) === i.link))
+    const taken = back.filter((i) => stat(i.path) && !(i.link && stat(i.path).isSymbolicLink() && sameLinkTarget(path.dirname(i.path), fs.readlinkSync(i.path), i.link)))
     if (taken.length) throw new Error(`${tilde(taken[0].path)} 已经有同名的了，先把它移除再恢复`)
-    for (const i of back.filter((x) => x.stored)) { fs.mkdirSync(path.dirname(i.path), { recursive: true }); fs.renameSync(path.join(dir, id, i.stored), i.path); }
-    for (const i of back.filter((x) => x.link)) if (!stat(i.path)) { fs.mkdirSync(path.dirname(i.path), { recursive: true }); fs.symlinkSync(i.link, i.path); }
+    for (const i of back.filter((x) => x.stored)) { fs.mkdirSync(path.dirname(i.path), { recursive: true }); moveDir(path.join(dir, id, i.stored), i.path); }
+    for (const i of back.filter((x) => x.link)) if (!stat(i.path)) { fs.mkdirSync(path.dirname(i.path), { recursive: true }); createLink(i.link, i.path); }
     if (Object.keys(entry.lock).length) { const lock = readLock(); lock.skills = { ...lock.skills, ...entry.lock }; saveLock(lock); }
     fs.rmSync(path.join(dir, id), { recursive: true }); // Everything is back; only the manifest is left.
   }
@@ -98,7 +120,7 @@ export function link(real, agent, name) {
   if (!fs.existsSync(path.join(real, 'SKILL.md'))) throw new Error('原文件已经不在了，重新扫描试试')
   if (now) fs.unlinkSync(at); // A broken old link.
   fs.mkdirSync(dir, { recursive: true })
-  fs.symlinkSync(path.relative(fs.realpathSync(dir), real), at)
+  createLink(WINDOWS ? fs.realpathSync(real) : path.relative(fs.realpathSync(dir), real), at)
 }
 
 // Understood sources: owner/repo, owner/repo@skill, a GitHub link (with a folder), a website, or a whole `npx skills add` command.
@@ -122,7 +144,7 @@ export function parse(input) {
 
 const ENV = () => ({ ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_ASKPASS: '/usr/bin/true', GIT_LFS_SKIP_SMUDGE: '1', GIT_SSH_COMMAND: 'ssh -oBatchMode=yes -oConnectTimeout=10' })
 const git = (dir, args, input) => new Promise((ok, fail) => {
-  const c = execFile('git', ['-C', dir, '-c', 'core.symlinks=false', '-c', 'core.hooksPath=/dev/null', ...args], { encoding: 'utf8', maxBuffer: 2e8, timeout: 300000, env: ENV() }, (e, out, err) => (e ? fail(new Error(/not found|Authentication|could not read|Permission denied/i.test(err) ? '找不到这个仓库，或者没有权限' : '下载没完成，检查网络后重试')) : ok(out)))
+  const c = execFile('git', ['-C', dir, '-c', 'core.symlinks=false', '-c', 'core.autocrlf=false', '-c', 'core.hooksPath=/dev/null', ...args], { encoding: 'utf8', maxBuffer: 2e8, timeout: 300000, env: ENV(), windowsHide: true }, (e, out, err) => (e ? fail(new Error(/not found|Authentication|could not read|Permission denied/i.test(err) ? '找不到这个仓库，或者没有权限' : '下载没完成，检查网络后重试')) : ok(out)))
   if (input != null) c.stdin.end(input)
 })
 

@@ -6,7 +6,7 @@ import path from 'node:path'
 import { Worker } from 'node:worker_threads'
 import { OWNERS, PURPOSES, classify } from './classify.js'
 import { drop, install, link, makeTrash, probe } from './manage.js'
-import { AGENTS, DATA, LOCK, full, readSettings, tilde } from './paths.js'
+import { AGENTS, DATA, LOCK, full, pathKey, readSettings, samePath, tilde } from './paths.js'
 import { check, sum } from './updates.js'
 
 const MARKS = path.join(DATA, 'marks.json')
@@ -227,10 +227,10 @@ export class SkillMap {
 
   // A fresh install is upstream's latest: record it as current instead of checking online again.
   async fresh(paths, kind, extra) {
-    const data = await this.rescan(true), ups = read(UPDATES, null), at = new Map(data.skills.flatMap((s) => s.copies).map((c) => [full(c.path), c]))
+    const data = await this.rescan(true), ups = read(UPDATES, null), at = new Map(data.skills.flatMap((s) => s.copies).map((c) => [pathKey(full(c.path)), c]))
     if (ups) {
       for (const p of paths) {
-        const c = at.get(p)
+        const c = at.get(pathKey(p))
         if (c) ups.items[c.path] = { state: 'current', kind, missing: 0, hash: c.hash }
       }
       write(UPDATES, ups)
@@ -254,7 +254,7 @@ export class SkillMap {
   upgrade({ ids }) {
     return this.alone(async () => {
       const lock = read(LOCK, { skills: {} }).skills, home = AGENTS.find((a) => a.id === 'agents').dir
-      const list = this.pick(ids).flatMap((s) => s.copies).map((c) => full(c.path)).filter((p) => path.dirname(p) === home && Object.hasOwn(lock, path.basename(p)))
+      const list = this.pick(ids).flatMap((s) => s.copies).map((c) => full(c.path)).filter((p) => samePath(path.dirname(p), home) && Object.hasOwn(lock, path.basename(p)))
       if (!list.length) fail('没有安装记录，不能在这里更新')
       const bad = [], undo = []
       let n = 0, map = null

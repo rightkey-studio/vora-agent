@@ -41,16 +41,16 @@ function gitInfo(repos, dir) {
   }
   if (!repos.has(top)) {
     const run = (...args) => {
-      try { return execFileSync('git', ['-C', top, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1e8 }).trim() }
+      try { return execFileSync('git', ['-C', top, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1e8, windowsHide: true }).trim() }
       catch { return '' } // Not a usable repository: the skill is shown as untracked.
     }
     repos.set(top, {
       remote: run('remote', 'get-url', 'origin').replace(/^.*github\.com[:/]/, '').replace(/\.git$/, ''),
-      files: new Set(run('-c', 'core.quotepath=off', 'ls-files', '--', 'SKILL.md', '*/SKILL.md').split('\n')),
+      files: new Set(run('-c', 'core.quotepath=off', 'ls-files', '--', 'SKILL.md', '*/SKILL.md').split(/\r?\n/)),
     })
   }
   const repo = repos.get(top)
-  return { top: tilde(top), remote: repo.remote, tracked: repo.files.has(path.relative(top, path.join(dir, 'SKILL.md'))) }
+  return { top: tilde(top), remote: repo.remote, tracked: repo.files.has(path.relative(top, path.join(dir, 'SKILL.md')).replaceAll('\\', '/')) }
 }
 
 // A fingerprint of the whole folder, to tell whether two copies really are the same.
@@ -73,7 +73,7 @@ function fingerprint(dir) {
     const s = fs.statSync(f)
     bytes += s.size
     if (SCRIPT.test(f)) scripts++
-    hash.update(path.relative(dir, f) + '\0')
+    hash.update(path.relative(dir, f).replaceAll('\\', '/') + '\0')
     hash.update(s.size < 2e6 ? fs.readFileSync(f) : String(s.size))
   }
   return { hash: hash.digest('hex').slice(0, 10), files: files.length, bytes, scripts }
@@ -114,9 +114,13 @@ export function relate(list, textOf) {
       if (hub && s !== hub) s.parent = hub.id
     }
   }
+  const insidePath = (child, parent) => {
+    const c = child.replaceAll('\\', '/'), p = parent.replaceAll('\\', '/').replace(/\/+$/, '')
+    return process.platform === 'win32' ? c.toLowerCase().startsWith(p.toLowerCase() + '/') : c.startsWith(p + '/')
+  }
   for (const big of list) for (const s of list) {
     if (s === big || big.parent === s.id) continue
-    if (s.copies.some((c) => big.copies.some((b) => c.path.startsWith(b.path + '/')))) {
+    if (s.copies.some((c) => big.copies.some((b) => insidePath(c.path, b.path)))) {
       s.parent = big.id
       s.family = big.id
     }

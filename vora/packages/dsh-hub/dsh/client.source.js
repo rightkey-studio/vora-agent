@@ -59,6 +59,7 @@ import { UPDATES_CSS, UpdateNotice, UpdatesSection, WhatsNew } from './updates-c
       tab: 'Vora 插件',
       voice: '语音通话',
       voiceSwitch: '开启语音通话',
+      voiceNotReadyHint: '语音通话与角色互动暂未开放，敬请期待',
       updates: '更新日志',
       notifications: '通知',
       notificationsHint: '任务完成、伙伴消息时提醒你',
@@ -113,6 +114,7 @@ import { UPDATES_CSS, UpdateNotice, UpdatesSection, WhatsNew } from './updates-c
       tab: 'Vora plugins',
       voice: 'Voice calls',
       voiceSwitch: 'Turn on voice calls',
+      voiceNotReadyHint: 'Voice calls and character interaction are coming soon.',
       updates: 'Changelog',
       notifications: 'Notifications',
       notificationsHint: 'Alerts when a task finishes or a partner messages you',
@@ -1030,8 +1032,15 @@ import { UPDATES_CSS, UpdateNotice, UpdatesSection, WhatsNew } from './updates-c
             placedCards(hub, props.placement, props))
         }
 
-        function VoiceSection(props) {
-          return h(PlacedBlock, { placement: 'voice', heading: t('voice'), renderSlot: props.renderSlot, card: { title: t('voiceSwitch') } })
+        // 语音通话: locked across platforms while dsh-call awaits compatibility and optimization.
+        function VoiceSection() {
+          return h('div', { className: 'dshp-section' },
+            h('h2', { className: 'dshp-heading' }, t('voice')),
+            h('div', { className: 'dshp-pref-row', 'aria-disabled': 'true' },
+              h('div', null,
+                h('div', { className: 'dshp-pref-title' }, t('voiceSwitch'), h('span', { className: 'dshp-badge' }, t('notReady'))),
+                h('div', { className: 'dshp-pref-hint' }, t('voiceNotReadyHint'))),
+              h(HostSwitch, { checked: false, disabled: true, label: t('voiceSwitch'), onChange: function () {} })))
         }
 
         // 外观: the product theme follows the host's own rows. Its switch is the plugin's, so turning the theme off

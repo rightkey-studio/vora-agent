@@ -7,11 +7,29 @@
  * before the Host computes its resolution table, because a running Host cannot change where a package resolves.
  * Copies no newer than the installer are taken away, so a newer installer brings its own plugins back.
  */
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs'
+import { lstatSync, mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { PRODUCT_PREINSTALLED_BUNDLES } from './product-brand.ts'
 
 const VERSION = /^\d+\.\d+\.\d+$/u
+const WINDOWS_RETRYABLE = new Set(['EPERM', 'EBUSY', 'EACCES'])
+const SLEEP_BUFFER = new Int32Array(new SharedArrayBuffer(4))
+
+function renameWithRetry(from: string, to: string): void {
+  const attempts = process.platform === 'win32' ? 5 : 1
+  for (let attempt = 1; ; attempt++) {
+    try {
+      renameSync(from, to)
+      return
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code
+      if (attempt >= attempts || code === undefined || !WINDOWS_RETRYABLE.has(code)) throw error
+      Atomics.wait(SLEEP_BUFFER, 0, 0, attempt * 50)
+    }
+  }
+}
+
+const removeOptions = { recursive: true, force: true, maxRetries: 4, retryDelay: 100 } as const
 
 function compareVersions(left: string, right: string): number {
   const a = left.split('.').map(Number)
@@ -53,7 +71,8 @@ export function applyStagedPluginUpdate(profileDir: string, stagingDir: string, 
     return manifest?.name === bundle && typeof manifest.version === 'string' && VERSION.test(manifest.version) ? manifest.version : undefined
   }
   const moves: [from: string, to: string][] = []
-  const move = (from: string, to: string): void => { renameSync(from, to); moves.push([from, to]) }
+  const move = (from: string, to: string): void => { renameWithRetry(from, to); moves.push([from, to]) }
+  const present = (path: string): boolean => lstatSync(path, { throwIfNoEntry: false }) !== undefined
 
   const staged = join(stagingDir, 'staged')
   const update = readJson(join(staged, 'update.json'))
@@ -67,7 +86,7 @@ export function applyStagedPluginUpdate(profileDir: string, stagingDir: string, 
       mkdirSync(retired, { recursive: true })
       for (const bundle of bundles) {
         const installed = join(target, shortName(bundle))
-        if (existsSync(installed)) move(installed, join(retired, shortName(bundle)))
+        if (present(installed)) move(installed, join(retired, shortName(bundle)))
         move(join(staged, shortName(bundle)), installed)
       }
       outcome = { kind: 'applied', version }
@@ -78,20 +97,20 @@ export function applyStagedPluginUpdate(profileDir: string, stagingDir: string, 
         mkdirSync(retired, { recursive: true })
         for (const bundle of bundles) {
           const installed = join(target, shortName(bundle))
-          if (existsSync(installed)) move(installed, join(retired, shortName(bundle)))
+          if (present(installed)) move(installed, join(retired, shortName(bundle)))
         }
         outcome = { kind: 'reverted', version: held }
       }
     }
   } catch (error) {
     for (const [from, to] of moves.reverse()) {
-      try { renameSync(to, from) } catch (undo) { console.error('desktop: plugin update rollback failed', undo) }
+      try { renameWithRetry(to, from) } catch (undo) { console.error('desktop: plugin update rollback failed', undo) }
     }
     throw error
   } finally {
-    rmSync(retired, { recursive: true, force: true })
+    rmSync(retired, removeOptions)
   }
   // A staged set that was applied, is incomplete or is not newer than the installer is never used again.
-  rmSync(staged, { recursive: true, force: true })
+  rmSync(staged, removeOptions)
   return outcome
 }

@@ -9,7 +9,7 @@ import { HOME, LOCK, full } from './paths.js'
 
 const ENV = () => ({ ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_ASKPASS: '/usr/bin/true', GIT_NO_LAZY_FETCH: '1', GIT_OPTIONAL_LOCKS: '0', GIT_SSH_COMMAND: 'ssh -oBatchMode=yes -oConnectTimeout=10' })
 const git = (dir, ...args) => new Promise((ok, fail) => {
-  execFile('git', ['-C', dir, ...args], { encoding: 'utf8', maxBuffer: 2e8, timeout: 120000, env: ENV() }, (e, out, err) => (e ? fail(new Error(gitProblem(e, err))) : ok(out)))
+  execFile('git', ['-C', dir, ...args], { encoding: 'utf8', maxBuffer: 2e8, timeout: 120000, env: ENV(), windowsHide: true }, (e, out, err) => (e ? fail(new Error(gitProblem(e, err))) : ok(out)))
 })
 // What went wrong, in words a person can act on; git's own message stays out of the interface.
 function gitProblem(error, stderr) {
@@ -87,7 +87,7 @@ async function fromRepo(top, copies, cache) {
   const on = await quiet(git(dir, 'branch', '--show-current'))
   const clean = !(await git(dir, 'status', '--porcelain', '--untracked-files=no')).trim() && !Number(await quiet(git(dir, 'rev-list', '--count', base + '..HEAD')))
   return Promise.all(copies.map(async (c) => {
-    const sub = path.relative(dir, full(c.path)) || '.'
+    const sub = path.relative(dir, full(c.path)).replaceAll('\\', '/') || '.'
     const r = judge(await tree(dir, 'HEAD', sub), await tree(dir, base, sub), await tree(where, sha, sub))
     if (r.state === 'gone' && !(await tree(dir, base, sub)).size) r.state = 'ahead'; // Written here and not pushed yet.
     if (await quiet(git(dir, 'status', '--porcelain', '--', sub))) r.edited = true
@@ -144,7 +144,8 @@ export async function check(scan, cache, tick = () => {}) {
   try { lock = JSON.parse(fs.readFileSync(LOCK, 'utf8')).skills || {}; } catch { /* No install record. */ }
   const jobs = new Map(), put = (key, run, item) => { if (!jobs.has(key)) jobs.set(key, { run, items: [] }); jobs.get(key).items.push(item); }
   for (const copy of scan.skills.flatMap((s) => s.copies)) {
-    const name = path.basename(copy.path), entry = path.dirname(copy.path) === '~/.agents/skills' && Object.hasOwn(lock, name) ? lock[name] : null
+    const norm = copy.path.replaceAll('\\', '/'), name = path.posix.basename(norm)
+    const entry = path.posix.dirname(norm) === '~/.agents/skills' && Object.hasOwn(lock, name) ? lock[name] : null
     if (copy.git?.tracked) { if (copy.git.remote) put('repo ' + copy.git.top, (l) => fromRepo(copy.git.top, l.map((i) => i.copy), cache), { copy }); }
     else if (entry?.sourceType === 'github') put('git ' + entry.sourceUrl, (l) => fromGit(entry.sourceUrl, l, cache), { copy, entry })
     else if (entry?.sourceType === 'well-known') { const root = entry.sourceUrl.replace(/[^/]+\/SKILL\.md$/i, ''); put('site ' + root, (l) => fromSite(root, l), { copy, entry, name }); }

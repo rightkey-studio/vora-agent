@@ -8,10 +8,12 @@ import test from 'node:test'
 
 const HOME = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'skill-map-')))
 process.env.HOME = HOME
+process.env.USERPROFILE = HOME
 process.env.DSH_HOME = path.join(HOME, '.dsh')
 process.env.DSH_PLUGINS_HOME = path.join(HOME, '.dsh-plugins')
 const { install, link, makeTrash, parse } = await import('../packages/dsh-skill-map/dsh/manage.js')
-const { relate } = await import('../packages/dsh-skill-map/dsh/scan.js')
+const { full, splitProjectRoots, tilde } = await import('../packages/dsh-skill-map/dsh/paths.js')
+const { relate, scan } = await import('../packages/dsh-skill-map/dsh/scan.js')
 const { digest, judge, missing, sum } = await import('../packages/dsh-skill-map/dsh/updates.js')
 const { classify } = await import('../packages/dsh-skill-map/dsh/classify.js')
 const { SkillMap } = await import('../packages/dsh-skill-map/dsh/service.js')
@@ -241,4 +243,35 @@ test('RPC 拒绝不对的参数，报错不带系统原文', async () => {
   } finally {
     map.close()
   }
+})
+
+test('跨平台路径：项目目录分隔符保留盘符，tilde/full 往返且子目录 git 跟踪正确', async () => {
+  const { execFileSync } = await import('node:child_process')
+  assert.deepEqual(splitProjectRoots('~/github:~/work'), ['~/github', '~/work'])
+  assert.deepEqual(splitProjectRoots('E:\\work'), ['E:\\work'])
+  assert.deepEqual(splitProjectRoots('E:\\work;D:\\code'), ['E:\\work', 'D:\\code'])
+  assert.deepEqual(splitProjectRoots('E:\\work:D:\\code'), ['E:\\work', 'D:\\code'])
+  assert.deepEqual(splitProjectRoots('C:/a\nE:\\b'), ['C:/a', 'E:\\b'])
+  const sample = path.join(HOME, '.agents', 'skills', 'demo')
+  assert.equal(tilde(sample), '~/.agents/skills/demo')
+  assert.equal(full('~/.agents/skills/demo'), sample)
+  assert.equal(tilde(HOME), '~')
+  assert.equal(full('~'), HOME)
+
+  // Tracked skill inside a git repository subdirectory must be recognized even when OS path.sep is '\'.
+  const repo = path.join(HOME, 'win-git-proj', 'demo-repo')
+  const skillDir = path.join(repo, 'skills', 'nested-one')
+  make(skillDir, '---\nname: nested-one\n---\n')
+  const runGit = (...args) => execFileSync('git', ['-C', repo, ...args], { stdio: 'ignore' })
+  runGit('init', '-q')
+  runGit('config', 'user.email', 'test@example.com')
+  runGit('config', 'user.name', 'Test')
+  runGit('remote', 'add', 'origin', 'https://github.com/acme/demo-repo.git')
+  runGit('add', '.')
+  runGit('commit', '-q', '-m', 'init')
+  const scanned = scan(null, { projectRoots: [path.join(HOME, 'win-git-proj')] })
+  const found = scanned.skills.find((s) => s.name === 'nested-one')
+  assert.ok(found)
+  assert.equal(found.copies[0].git?.tracked, true)
+  assert.equal(found.source, 'acme/demo-repo')
 })

@@ -32,6 +32,17 @@ beforeEach(() => {
 })
 afterEach(() => { rmSync(root, { recursive: true, force: true }) })
 
+it('replaces a broken symlink or junction at an installed target', async () => {
+  const { symlinkSync } = await import('node:fs')
+  const brokenTarget = join(root, 'missing-target')
+  const broken = installed(PRODUCT_PREINSTALLED_BUNDLES[0])
+  mkdirSync(join(profile, 'node_modules', '@dsh-plugins'), { recursive: true })
+  symlinkSync(brokenTarget, broken, process.platform === 'win32' ? 'junction' : 'dir')
+  stage('0.1.3')
+  expect(applyStagedPluginUpdate(profile, staging, '0.1.2')).toEqual({ kind: 'applied', version: '0.1.3' })
+  expect(versionAt(PRODUCT_PREINSTALLED_BUNDLES[0])).toBe('0.1.3')
+})
+
 it('moves a complete staged set newer than the installer into the profile', () => {
   stage('0.1.3')
   expect(applyStagedPluginUpdate(profile, staging, '0.1.2')).toEqual({ kind: 'applied', version: '0.1.3' })

@@ -29,7 +29,7 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 )), __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: !0 }), mod);
 
-// packages/dsh-hub/dsh/client.source.js
+// vora/packages/dsh-hub/dsh/client.source.js
 var client_source_exports = {};
 __export(client_source_exports, {
   apply: () => apply,
@@ -37,7 +37,7 @@ __export(client_source_exports, {
 });
 module.exports = __toCommonJS(client_source_exports);
 
-// packages/dsh-hub/dsh/context-panel.js
+// vora/packages/dsh-hub/dsh/context-panel.js
 var import_react = require("react");
 function ContextPanel({ plugin, rpc, Select: Select2 }) {
   let [open, setOpen] = (0, import_react.useState)(!1), [context, setContext] = (0, import_react.useState)(null), [usage, setUsage] = (0, import_react.useState)(null), [error, setError] = (0, import_react.useState)(""), [view, setView] = (0, import_react.useState)("preview"), [date, setDate] = (0, import_react.useState)(""), [model, setModel] = (0, import_react.useState)(""), [callId, setCallId] = (0, import_react.useState)(""), [revision, reload] = (0, import_react.useState)(0);
@@ -92,16 +92,16 @@ function ContextPanel({ plugin, rpc, Select: Select2 }) {
   );
 }
 
-// node_modules/@radix-ui/react-visually-hidden/dist/index.mjs
+// vora/node_modules/@radix-ui/react-visually-hidden/dist/index.mjs
 var React4 = __toESM(require("react"), 1);
 
-// node_modules/@radix-ui/react-primitive/dist/index.mjs
+// vora/node_modules/@radix-ui/react-primitive/dist/index.mjs
 var React3 = __toESM(require("react"), 1), ReactDOM = __toESM(require("react-dom"), 1);
 
-// node_modules/@radix-ui/react-slot/dist/index.mjs
+// vora/node_modules/@radix-ui/react-slot/dist/index.mjs
 var React2 = __toESM(require("react"), 1);
 
-// node_modules/@radix-ui/react-compose-refs/dist/index.mjs
+// vora/node_modules/@radix-ui/react-compose-refs/dist/index.mjs
 var React = __toESM(require("react"), 1), __defProp2 = Object.defineProperty, __name = (target, value) => __defProp2(target, "name", { value, configurable: !0 });
 function setRef(ref, value) {
   if (typeof ref == "function")
@@ -130,7 +130,7 @@ function useComposedRefs(...refs) {
 }
 __name(useComposedRefs, "useComposedRefs");
 
-// node_modules/@radix-ui/react-slot/dist/index.mjs
+// vora/node_modules/@radix-ui/react-slot/dist/index.mjs
 var __defProp3 = Object.defineProperty, __name2 = (target, value) => __defProp3(target, "name", { value, configurable: !0 });
 // @__NO_SIDE_EFFECTS__
 function createSlot(ownerName) {
@@ -210,7 +210,7 @@ function isPromiseLike(value) {
 __name2(isPromiseLike, "isPromiseLike");
 var createSlotError = /* @__PURE__ */ __name2((ownerName) => "".concat(ownerName, " failed to slot onto its children. Expected a single React element child or `Slottable`."), "createSlotError"), createSlottableError = /* @__PURE__ */ __name2((ownerName) => "".concat(ownerName, " failed to slot onto its `Slottable`. Expected `Slottable` to receive a single React element child."), "createSlottableError"), use = React2[" use ".trim().toString()];
 
-// node_modules/@radix-ui/react-primitive/dist/index.mjs
+// vora/node_modules/@radix-ui/react-primitive/dist/index.mjs
 var import_jsx_runtime = require("react/jsx-runtime"), __defProp4 = Object.defineProperty, __name3 = (target, value) => __defProp4(target, "name", { value, configurable: !0 }), NODES = [
   "a",
   "button",
@@ -241,7 +241,7 @@ function dispatchDiscreteCustomEvent(target, event) {
 }
 __name3(dispatchDiscreteCustomEvent, "dispatchDiscreteCustomEvent");
 
-// node_modules/@radix-ui/react-visually-hidden/dist/index.mjs
+// vora/node_modules/@radix-ui/react-visually-hidden/dist/index.mjs
 var import_jsx_runtime2 = require("react/jsx-runtime"), __defProp5 = Object.defineProperty, __name4 = (target, value) => __defProp5(target, "name", { value, configurable: !0 }), VISUALLY_HIDDEN_STYLES = Object.freeze({
   // See: https://github.com/twbs/bootstrap/blob/main/scss/mixins/_visually-hidden.scss
   position: "absolute",
@@ -267,7 +267,7 @@ var import_jsx_runtime2 = require("react/jsx-runtime"), __defProp5 = Object.defi
   }, "VisuallyHidden")
 ), Root = VisuallyHidden;
 
-// node_modules/@radix-ui/react-context/dist/index.mjs
+// vora/node_modules/@radix-ui/react-context/dist/index.mjs
 var React5 = __toESM(require("react"), 1), import_jsx_runtime3 = require("react/jsx-runtime"), __defProp6 = Object.defineProperty, __name5 = (target, value) => __defProp6(target, "name", { value, configurable: !0 });
 // @__NO_SIDE_EFFECTS__
 function createContext2(rootComponentName, defaultContext) {
@@ -344,7 +344,7 @@ function composeContextScopes(...scopes) {
 }
 __name5(composeContextScopes, "composeContextScopes");
 
-// node_modules/@radix-ui/react-collection/dist/index.mjs
+// vora/node_modules/@radix-ui/react-collection/dist/index.mjs
 var React6 = __toESM(require("react"), 1);
 var import_jsx_runtime4 = require("react/jsx-runtime"), React22 = __toESM(require("react"), 1);
 var import_jsx_runtime5 = require("react/jsx-runtime"), __defProp7 = Object.defineProperty, __name6 = (target, value) => __defProp7(target, "name", { value, configurable: !0 });
@@ -716,7 +716,7 @@ function getChildListObserver(callback) {
 }
 __name6(getChildListObserver, "getChildListObserver");
 
-// node_modules/@radix-ui/primitive/dist/index.mjs
+// vora/node_modules/@radix-ui/primitive/dist/index.mjs
 var __defProp8 = Object.defineProperty, __name7 = (target, value) => __defProp8(target, "name", { value, configurable: !0 }), canUseDOM = !!(typeof window < "u" && window.document && window.document.createElement);
 function composeEventHandlers(originalEventHandler, ourEventHandler, { checkForDefaultPrevented = !0 } = {}) {
   return /* @__PURE__ */ __name7(function(event) {
@@ -759,20 +759,20 @@ function isFrame(element) {
 }
 __name7(isFrame, "isFrame");
 
-// node_modules/@radix-ui/react-use-controllable-state/dist/index.mjs
+// vora/node_modules/@radix-ui/react-use-controllable-state/dist/index.mjs
 var React9 = __toESM(require("react"), 1);
 
-// node_modules/@radix-ui/primitive/dist/internal/is-development.false.mjs
+// vora/node_modules/@radix-ui/primitive/dist/internal/is-development.false.mjs
 var IS_DEVELOPMENT = !1;
 
-// node_modules/@radix-ui/react-use-layout-effect/dist/index.mjs
+// vora/node_modules/@radix-ui/react-use-layout-effect/dist/index.mjs
 var React7 = __toESM(require("react"), 1), useLayoutEffect2 = globalThis?.document ? React7.useLayoutEffect : () => {
 };
 
-// node_modules/@radix-ui/react-use-controllable-state/dist/index.mjs
+// vora/node_modules/@radix-ui/react-use-controllable-state/dist/index.mjs
 var React23 = __toESM(require("react"), 1);
 
-// node_modules/@radix-ui/react-use-effect-event/dist/index.mjs
+// vora/node_modules/@radix-ui/react-use-effect-event/dist/index.mjs
 var React8 = __toESM(require("react"), 1), __defProp9 = Object.defineProperty, __name8 = (target, value) => __defProp9(target, "name", { value, configurable: !0 }), useReactEffectEvent = React8[" useEffectEvent ".trim().toString()], useReactInsertionEffect = React8[" useInsertionEffect ".trim().toString()];
 function useEffectEvent(callback) {
   if (typeof useReactEffectEvent == "function")
@@ -788,7 +788,7 @@ function useEffectEvent(callback) {
 }
 __name8(useEffectEvent, "useEffectEvent");
 
-// node_modules/@radix-ui/react-use-controllable-state/dist/index.mjs
+// vora/node_modules/@radix-ui/react-use-controllable-state/dist/index.mjs
 var __defProp10 = Object.defineProperty, __name9 = (target, value) => __defProp10(target, "name", { value, configurable: !0 }), useInsertionEffect = React9[" useInsertionEffect ".trim().toString()] || useLayoutEffect2;
 function useControllableState({
   prop,
@@ -880,7 +880,7 @@ function useControllableStateReducer(reducer, userArgs, initialArg, init) {
 }
 __name9(useControllableStateReducer, "useControllableStateReducer");
 
-// node_modules/@radix-ui/react-presence/dist/index.mjs
+// vora/node_modules/@radix-ui/react-presence/dist/index.mjs
 var React24 = __toESM(require("react"), 1);
 var React10 = __toESM(require("react"), 1), __defProp11 = Object.defineProperty, __name10 = (target, value) => __defProp11(target, "name", { value, configurable: !0 });
 function useStateMachine(initialState, machine) {
@@ -977,7 +977,7 @@ function getElementRef2(element) {
 }
 __name10(getElementRef2, "getElementRef");
 
-// node_modules/@radix-ui/react-id/dist/index.mjs
+// vora/node_modules/@radix-ui/react-id/dist/index.mjs
 var React11 = __toESM(require("react"), 1);
 var __defProp12 = Object.defineProperty, __name11 = (target, value) => __defProp12(target, "name", { value, configurable: !0 }), useReactId = React11[" useId ".trim().toString()] || (() => {
 }), count = 0;
@@ -989,7 +989,7 @@ function useId(deterministicId) {
 }
 __name11(useId, "useId");
 
-// node_modules/@radix-ui/react-direction/dist/index.mjs
+// vora/node_modules/@radix-ui/react-direction/dist/index.mjs
 var React12 = __toESM(require("react"), 1), import_jsx_runtime6 = require("react/jsx-runtime"), __defProp13 = Object.defineProperty, __name12 = (target, value) => __defProp13(target, "name", { value, configurable: !0 }), DirectionContext = React12.createContext(void 0);
 function useDirection(localDir) {
   let globalDir = React12.useContext(DirectionContext);
@@ -997,7 +997,7 @@ function useDirection(localDir) {
 }
 __name12(useDirection, "useDirection");
 
-// node_modules/@radix-ui/react-dialog/dist/index.mjs
+// vora/node_modules/@radix-ui/react-dialog/dist/index.mjs
 var dist_exports = {};
 __export(dist_exports, {
   Close: () => DialogClose,
@@ -1021,10 +1021,10 @@ __export(dist_exports, {
 });
 var React28 = __toESM(require("react"), 1);
 
-// node_modules/@radix-ui/react-dismissable-layer/dist/index.mjs
+// vora/node_modules/@radix-ui/react-dismissable-layer/dist/index.mjs
 var React14 = __toESM(require("react"), 1);
 
-// node_modules/@radix-ui/react-use-callback-ref/dist/index.mjs
+// vora/node_modules/@radix-ui/react-use-callback-ref/dist/index.mjs
 var React13 = __toESM(require("react"), 1), __defProp14 = Object.defineProperty, __name13 = (target, value) => __defProp14(target, "name", { value, configurable: !0 });
 function useCallbackRef(callback) {
   let callbackRef = React13.useRef(callback);
@@ -1034,7 +1034,7 @@ function useCallbackRef(callback) {
 }
 __name13(useCallbackRef, "useCallbackRef");
 
-// node_modules/@radix-ui/react-dismissable-layer/dist/index.mjs
+// vora/node_modules/@radix-ui/react-dismissable-layer/dist/index.mjs
 var import_jsx_runtime7 = require("react/jsx-runtime"), __defProp15 = Object.defineProperty, __name14 = (target, value) => __defProp15(target, "name", { value, configurable: !0 }), CONTEXT_UPDATE = "dismissableLayer.update", POINTER_DOWN_OUTSIDE = "dismissableLayer.pointerDownOutside", FOCUS_OUTSIDE = "dismissableLayer.focusOutside", originalBodyPointerEvents, DismissableLayerContext = React14.createContext({
   layers: /* @__PURE__ */ new Set(),
   layersWithOutsidePointerEventsDisabled: /* @__PURE__ */ new Set(),
@@ -1241,7 +1241,7 @@ function handleAndDispatchCustomEvent(name, handler, detail, { discrete }) {
 }
 __name14(handleAndDispatchCustomEvent, "handleAndDispatchCustomEvent");
 
-// node_modules/@radix-ui/react-focus-scope/dist/index.mjs
+// vora/node_modules/@radix-ui/react-focus-scope/dist/index.mjs
 var React15 = __toESM(require("react"), 1);
 var import_jsx_runtime8 = require("react/jsx-runtime"), __defProp16 = Object.defineProperty, __name15 = (target, value) => __defProp16(target, "name", { value, configurable: !0 }), AUTOFOCUS_ON_MOUNT = "focusScope.autoFocusOnMount", AUTOFOCUS_ON_UNMOUNT = "focusScope.autoFocusOnUnmount", EVENT_OPTIONS = { bubbles: !1, cancelable: !0 }, FocusScope = /* @__PURE__ */ React15.forwardRef(
   /* @__PURE__ */ __name15(function(props, forwardedRef) {
@@ -1386,7 +1386,7 @@ function removeLinks(items) {
 }
 __name15(removeLinks, "removeLinks");
 
-// node_modules/@radix-ui/react-portal/dist/index.mjs
+// vora/node_modules/@radix-ui/react-portal/dist/index.mjs
 var React16 = __toESM(require("react"), 1), ReactDOM2 = __toESM(require("react-dom"), 1);
 var import_jsx_runtime9 = require("react/jsx-runtime"), __defProp17 = Object.defineProperty, __name16 = (target, value) => __defProp17(target, "name", { value, configurable: !0 }), Portal = /* @__PURE__ */ React16.forwardRef(
   /* @__PURE__ */ __name16(function(props, forwardedRef) {
@@ -1397,7 +1397,7 @@ var import_jsx_runtime9 = require("react/jsx-runtime"), __defProp17 = Object.def
   }, "Portal")
 );
 
-// node_modules/@radix-ui/react-focus-guards/dist/index.mjs
+// vora/node_modules/@radix-ui/react-focus-guards/dist/index.mjs
 var React17 = __toESM(require("react"), 1), __defProp18 = Object.defineProperty, __name17 = (target, value) => __defProp18(target, "name", { value, configurable: !0 }), count2 = 0, guards = null;
 function FocusGuards(props) {
   return useFocusGuards(), props.children;
@@ -1419,7 +1419,7 @@ function createFocusGuard() {
 }
 __name17(createFocusGuard, "createFocusGuard");
 
-// node_modules/tslib/tslib.es6.mjs
+// vora/node_modules/tslib/tslib.es6.mjs
 var __assign = function() {
   return __assign = Object.assign || function(t) {
     for (var s, i = 1, n = arguments.length; i < n; i++) {
@@ -1443,21 +1443,21 @@ function __spreadArray(to, from, pack) {
   return to.concat(ar || Array.prototype.slice.call(from));
 }
 
-// node_modules/react-remove-scroll/dist/es2015/Combination.js
+// vora/node_modules/react-remove-scroll/dist/es2015/Combination.js
 var React27 = __toESM(require("react"));
 
-// node_modules/react-remove-scroll/dist/es2015/UI.js
+// vora/node_modules/react-remove-scroll/dist/es2015/UI.js
 var React20 = __toESM(require("react"));
 
-// node_modules/react-remove-scroll-bar/dist/es2015/constants.js
+// vora/node_modules/react-remove-scroll-bar/dist/es2015/constants.js
 var zeroRightClassName = "right-scroll-bar-position", fullWidthClassName = "width-before-scroll-bar", noScrollbarsClassName = "with-scroll-bars-hidden", removedBarSizeVariable = "--removed-body-scroll-bar-size";
 
-// node_modules/use-callback-ref/dist/es2015/assignRef.js
+// vora/node_modules/use-callback-ref/dist/es2015/assignRef.js
 function assignRef(ref, value) {
   return typeof ref == "function" ? ref(value) : ref && (ref.current = value), ref;
 }
 
-// node_modules/use-callback-ref/dist/es2015/useRef.js
+// vora/node_modules/use-callback-ref/dist/es2015/useRef.js
 var import_react2 = require("react");
 function useCallbackRef2(initialValue, callback) {
   var ref = (0, import_react2.useState)(function() {
@@ -1481,7 +1481,7 @@ function useCallbackRef2(initialValue, callback) {
   return ref.callback = callback, ref.facade;
 }
 
-// node_modules/use-callback-ref/dist/es2015/useMergeRef.js
+// vora/node_modules/use-callback-ref/dist/es2015/useMergeRef.js
 var React18 = __toESM(require("react"));
 var useIsomorphicLayoutEffect = typeof window < "u" ? React18.useLayoutEffect : React18.useEffect, currentValues = /* @__PURE__ */ new WeakMap();
 function useMergeRefs(refs, defaultValue) {
@@ -1504,7 +1504,7 @@ function useMergeRefs(refs, defaultValue) {
   }, [refs]), callbackRef;
 }
 
-// node_modules/use-sidecar/dist/es2015/medium.js
+// vora/node_modules/use-sidecar/dist/es2015/medium.js
 function ItoI(a) {
   return a;
 }
@@ -1569,7 +1569,7 @@ function createSidecarMedium(options2) {
   return medium.options = __assign({ async: !0, ssr: !1 }, options2), medium;
 }
 
-// node_modules/use-sidecar/dist/es2015/exports.js
+// vora/node_modules/use-sidecar/dist/es2015/exports.js
 var React19 = __toESM(require("react")), SideCar = function(_a) {
   var sideCar = _a.sideCar, rest = __rest(_a, ["sideCar"]);
   if (!sideCar)
@@ -1584,10 +1584,10 @@ function exportSidecar(medium, exported) {
   return medium.useMedium(exported), SideCar;
 }
 
-// node_modules/react-remove-scroll/dist/es2015/medium.js
+// vora/node_modules/react-remove-scroll/dist/es2015/medium.js
 var effectCar = createSidecarMedium();
 
-// node_modules/react-remove-scroll/dist/es2015/UI.js
+// vora/node_modules/react-remove-scroll/dist/es2015/UI.js
 var nothing = function() {
 }, RemoveScroll = React20.forwardRef(function(props, parentRef) {
   var ref = React20.useRef(null), _a = React20.useState({
@@ -1612,16 +1612,16 @@ RemoveScroll.classNames = {
   zeroRight: zeroRightClassName
 };
 
-// node_modules/react-remove-scroll/dist/es2015/SideEffect.js
+// vora/node_modules/react-remove-scroll/dist/es2015/SideEffect.js
 var React26 = __toESM(require("react"));
 
-// node_modules/react-remove-scroll-bar/dist/es2015/component.js
+// vora/node_modules/react-remove-scroll-bar/dist/es2015/component.js
 var React25 = __toESM(require("react"));
 
-// node_modules/react-style-singleton/dist/es2015/hook.js
+// vora/node_modules/react-style-singleton/dist/es2015/hook.js
 var React21 = __toESM(require("react"));
 
-// node_modules/get-nonce/dist/es2015/index.js
+// vora/node_modules/get-nonce/dist/es2015/index.js
 var currentNonce;
 var getNonce = function() {
   if (currentNonce)
@@ -1630,7 +1630,7 @@ var getNonce = function() {
     return __webpack_nonce__;
 };
 
-// node_modules/react-style-singleton/dist/es2015/singleton.js
+// vora/node_modules/react-style-singleton/dist/es2015/singleton.js
 function makeStyleTag() {
   if (!document)
     return null;
@@ -1658,7 +1658,7 @@ var stylesheetSingleton = function() {
   };
 };
 
-// node_modules/react-style-singleton/dist/es2015/hook.js
+// vora/node_modules/react-style-singleton/dist/es2015/hook.js
 var styleHookSingleton = function() {
   var sheet = stylesheetSingleton();
   return function(styles, isDynamic) {
@@ -1670,7 +1670,7 @@ var styleHookSingleton = function() {
   };
 };
 
-// node_modules/react-style-singleton/dist/es2015/component.js
+// vora/node_modules/react-style-singleton/dist/es2015/component.js
 var styleSingleton = function() {
   var useStyle = styleHookSingleton(), Sheet = function(_a) {
     var styles = _a.styles, dynamic = _a.dynamic;
@@ -1679,7 +1679,7 @@ var styleSingleton = function() {
   return Sheet;
 };
 
-// node_modules/react-remove-scroll-bar/dist/es2015/utils.js
+// vora/node_modules/react-remove-scroll-bar/dist/es2015/utils.js
 var zeroGap = {
   left: 0,
   top: 0,
@@ -1702,7 +1702,7 @@ var zeroGap = {
   };
 };
 
-// node_modules/react-remove-scroll-bar/dist/es2015/component.js
+// vora/node_modules/react-remove-scroll-bar/dist/es2015/component.js
 var Style = styleSingleton(), lockAttribute = "data-scroll-locked", getStyles = function(_a, allowRelative, gapMode, important) {
   var left = _a.left, top = _a.top, right = _a.right, gap = _a.gap;
   return gapMode === void 0 && (gapMode = "margin"), "\n  .".concat(noScrollbarsClassName, " {\n   overflow: hidden ").concat(important, ";\n   padding-right: ").concat(gap, "px ").concat(important, ";\n  }\n  body[").concat(lockAttribute, "] {\n    overflow: hidden ").concat(important, ";\n    overscroll-behavior: contain;\n    ").concat([
@@ -1729,7 +1729,7 @@ var Style = styleSingleton(), lockAttribute = "data-scroll-locked", getStyles = 
   return React25.createElement(Style, { styles: getStyles(gap, !noRelative, gapMode, noImportant ? "" : "!important") });
 };
 
-// node_modules/react-remove-scroll/dist/es2015/aggresiveCapture.js
+// vora/node_modules/react-remove-scroll/dist/es2015/aggresiveCapture.js
 var passiveSupported = !1;
 if (typeof window < "u")
   try {
@@ -1743,7 +1743,7 @@ if (typeof window < "u")
   }
 var options, nonPassive = passiveSupported ? { passive: !1 } : !1;
 
-// node_modules/react-remove-scroll/dist/es2015/handleScroll.js
+// vora/node_modules/react-remove-scroll/dist/es2015/handleScroll.js
 var alwaysContainsScroll = function(node) {
   return node.tagName === "TEXTAREA";
 }, elementCanBeScrolled = function(node, overflow) {
@@ -1809,7 +1809,7 @@ var alwaysContainsScroll = function(node) {
   return (isDeltaPositive && (noOverscroll && Math.abs(availableScroll) < 1 || !noOverscroll && delta > availableScroll) || !isDeltaPositive && (noOverscroll && Math.abs(availableScrollTop) < 1 || !noOverscroll && -delta > availableScrollTop)) && (shouldCancelScroll = !0), shouldCancelScroll;
 };
 
-// node_modules/react-remove-scroll/dist/es2015/SideEffect.js
+// vora/node_modules/react-remove-scroll/dist/es2015/SideEffect.js
 var getTouchXY = function(event) {
   return "changedTouches" in event ? [event.changedTouches[0].clientX, event.changedTouches[0].clientY] : [0, 0];
 }, getDeltaXY = function(event) {
@@ -1912,17 +1912,17 @@ function getOutermostShadowParent(node) {
   return shadowParent;
 }
 
-// node_modules/react-remove-scroll/dist/es2015/sidecar.js
+// vora/node_modules/react-remove-scroll/dist/es2015/sidecar.js
 var sidecar_default = exportSidecar(effectCar, RemoveScrollSideCar);
 
-// node_modules/react-remove-scroll/dist/es2015/Combination.js
+// vora/node_modules/react-remove-scroll/dist/es2015/Combination.js
 var ReactRemoveScroll = React27.forwardRef(function(props, ref) {
   return React27.createElement(RemoveScroll, __assign({}, props, { ref, sideCar: sidecar_default }));
 });
 ReactRemoveScroll.classNames = RemoveScroll.classNames;
 var Combination_default = ReactRemoveScroll;
 
-// node_modules/aria-hidden/dist/es2015/index.js
+// vora/node_modules/aria-hidden/dist/es2015/index.js
 var getDefaultParent = function(originalTarget) {
   if (typeof document > "u")
     return null;
@@ -1973,7 +1973,7 @@ var getDefaultParent = function(originalTarget) {
   };
 };
 
-// node_modules/@radix-ui/react-dialog/dist/index.mjs
+// vora/node_modules/@radix-ui/react-dialog/dist/index.mjs
 var import_jsx_runtime10 = require("react/jsx-runtime"), __defProp19 = Object.defineProperty, __name18 = (target, value) => __defProp19(target, "name", { value, configurable: !0 }), DIALOG_NAME = "Dialog", [createDialogContext, createDialogScope] = createContextScope(DIALOG_NAME), [DialogProvider, useDialogContext] = createDialogContext(DIALOG_NAME), Dialog = /* @__PURE__ */ __name18((props) => {
   let {
     __scopeDialog,
@@ -2167,7 +2167,7 @@ function getState(open) {
 }
 __name18(getState, "getState");
 
-// node_modules/@radix-ui/react-use-size/dist/index.mjs
+// vora/node_modules/@radix-ui/react-use-size/dist/index.mjs
 var React29 = __toESM(require("react"), 1);
 var __defProp20 = Object.defineProperty, __name19 = (target, value) => __defProp20(target, "name", { value, configurable: !0 });
 function useSize(element) {
@@ -2193,13 +2193,13 @@ function useSize(element) {
 }
 __name19(useSize, "useSize");
 
-// node_modules/@radix-ui/react-menu/dist/index.mjs
+// vora/node_modules/@radix-ui/react-menu/dist/index.mjs
 var React35 = __toESM(require("react"), 1);
 
-// node_modules/@radix-ui/react-popper/dist/index.mjs
+// vora/node_modules/@radix-ui/react-popper/dist/index.mjs
 var React32 = __toESM(require("react"), 1);
 
-// node_modules/@floating-ui/utils/dist/floating-ui.utils.mjs
+// vora/node_modules/@floating-ui/utils/dist/floating-ui.utils.mjs
 var sides = ["top", "right", "bottom", "left"];
 var min = Math.min, max = Math.max, round = Math.round, floor = Math.floor, createCoords = (v) => ({
   x: v,
@@ -2304,7 +2304,7 @@ function rectToClientRect(rect) {
   };
 }
 
-// node_modules/@floating-ui/core/dist/floating-ui.core.mjs
+// vora/node_modules/@floating-ui/core/dist/floating-ui.core.mjs
 function computeCoordsFromPlacement(_ref, placement, rtl) {
   let {
     reference,
@@ -2793,7 +2793,7 @@ var offset = function(options2) {
   };
 };
 
-// node_modules/@floating-ui/utils/dist/floating-ui.utils.dom.mjs
+// vora/node_modules/@floating-ui/utils/dist/floating-ui.utils.dom.mjs
 function hasWindow() {
   return typeof window < "u";
 }
@@ -2908,7 +2908,7 @@ function getFrameElement(win) {
   return win.parent && Object.getPrototypeOf(win.parent) ? win.frameElement : null;
 }
 
-// node_modules/@floating-ui/dom/dist/floating-ui.dom.mjs
+// vora/node_modules/@floating-ui/dom/dist/floating-ui.dom.mjs
 function getCssDimensions(element) {
   let css = getComputedStyle2(element), width = parseFloat(css.width) || 0, height = parseFloat(css.height) || 0, hasOffset = isHTMLElement(element), offsetWidth = hasOffset ? element.offsetWidth : width, offsetHeight = hasOffset ? element.offsetHeight : height, shouldFallback = round(width) !== offsetWidth || round(height) !== offsetHeight;
   return shouldFallback && (width = offsetWidth, height = offsetHeight), {
@@ -3271,7 +3271,7 @@ var limitShift2 = limitShift, computePosition2 = (reference, floating, options2)
   });
 };
 
-// node_modules/@floating-ui/react-dom/dist/floating-ui.react-dom.mjs
+// vora/node_modules/@floating-ui/react-dom/dist/floating-ui.react-dom.mjs
 var React30 = __toESM(require("react"), 1), import_react3 = require("react"), ReactDOM3 = __toESM(require("react-dom"), 1), isClient = typeof document < "u", noop = function() {
 }, index = isClient ? import_react3.useLayoutEffect : noop;
 function deepEqual(a, b) {
@@ -3489,7 +3489,7 @@ var arrow3 = (options2, deps) => {
   };
 };
 
-// node_modules/@radix-ui/react-arrow/dist/index.mjs
+// vora/node_modules/@radix-ui/react-arrow/dist/index.mjs
 var React31 = __toESM(require("react"), 1);
 var import_jsx_runtime11 = require("react/jsx-runtime"), __defProp21 = Object.defineProperty, __name20 = (target, value) => __defProp21(target, "name", { value, configurable: !0 }), Arrow = /* @__PURE__ */ React31.forwardRef(
   /* @__PURE__ */ __name20(function(props, forwardedRef) {
@@ -3509,7 +3509,7 @@ var import_jsx_runtime11 = require("react/jsx-runtime"), __defProp21 = Object.de
   }, "Arrow")
 ), Root2 = Arrow;
 
-// node_modules/@radix-ui/react-popper/dist/index.mjs
+// vora/node_modules/@radix-ui/react-popper/dist/index.mjs
 var import_jsx_runtime12 = require("react/jsx-runtime"), __defProp22 = Object.defineProperty, __name21 = (target, value) => __defProp22(target, "name", { value, configurable: !0 });
 var POPPER_NAME = "Popper", [createPopperContext, createPopperScope] = createContextScope(POPPER_NAME), [PopperProvider, usePopperContext] = createPopperContext(POPPER_NAME), Popper = /* @__PURE__ */ __name21((props) => {
   let { __scopePopper, children } = props, [anchor, setAnchor] = React32.useState(null), [placementState, setPlacementState] = React32.useState(void 0);
@@ -3749,10 +3749,10 @@ function getSideAndAlignFromPlacement(placement) {
 __name21(getSideAndAlignFromPlacement, "getSideAndAlignFromPlacement");
 var Root22 = Popper, Anchor = PopperAnchor, Content = PopperContent, Arrow3 = PopperArrow;
 
-// node_modules/@radix-ui/react-roving-focus/dist/index.mjs
+// vora/node_modules/@radix-ui/react-roving-focus/dist/index.mjs
 var React34 = __toESM(require("react"), 1);
 
-// node_modules/@radix-ui/react-use-is-hydrated/dist/index.mjs
+// vora/node_modules/@radix-ui/react-use-is-hydrated/dist/index.mjs
 var React210 = __toESM(require("react"), 1), React33 = __toESM(require("react"), 1), __defProp23 = Object.defineProperty, __name22 = (target, value) => __defProp23(target, "name", { value, configurable: !0 }), _isHydrated = !1;
 function useIsHydrated() {
   let [isHydrated, setIsHydrated] = React33.useState(_isHydrated);
@@ -3777,7 +3777,7 @@ function useIsHydratedModern() {
 __name22(useIsHydratedModern, "useIsHydratedModern");
 var useIsHydrated2 = typeof useReactSyncExternalStore == "function" ? useIsHydratedModern : useIsHydrated;
 
-// node_modules/@radix-ui/react-roving-focus/dist/index.mjs
+// vora/node_modules/@radix-ui/react-roving-focus/dist/index.mjs
 var import_jsx_runtime13 = require("react/jsx-runtime"), __defProp24 = Object.defineProperty, __name23 = (target, value) => __defProp24(target, "name", { value, configurable: !0 }), ENTRY_FOCUS = "rovingFocusGroup.onEntryFocus", EVENT_OPTIONS2 = { bubbles: !1, cancelable: !0 }, GROUP_NAME = "RovingFocusGroup", [Collection, useCollection, createCollectionScope] = createCollection(GROUP_NAME), [createRovingFocusGroupContext, createRovingFocusGroupScope] = createContextScope(
   GROUP_NAME,
   [createCollectionScope]
@@ -3951,7 +3951,7 @@ function wrapArray(array, startIndex) {
 __name23(wrapArray, "wrapArray");
 var Root3 = RovingFocusGroup, Item = RovingFocusGroupItem;
 
-// node_modules/@radix-ui/react-menu/dist/index.mjs
+// vora/node_modules/@radix-ui/react-menu/dist/index.mjs
 var import_jsx_runtime14 = require("react/jsx-runtime"), __defProp25 = Object.defineProperty, __name24 = (target, value) => __defProp25(target, "name", { value, configurable: !0 }), SELECTION_KEYS = ["Enter", " "], FIRST_KEYS = ["ArrowDown", "PageUp", "Home"], LAST_KEYS = ["ArrowUp", "PageDown", "End"], FIRST_LAST_KEYS = [...FIRST_KEYS, ...LAST_KEYS], SUB_OPEN_KEYS = {
   ltr: [...SELECTION_KEYS, "ArrowRight"],
   rtl: [...SELECTION_KEYS, "ArrowLeft"]
@@ -4520,7 +4520,7 @@ function whenMouse(handler) {
 __name24(whenMouse, "whenMouse");
 var Root32 = Menu, Anchor2 = MenuAnchor, Portal3 = MenuPortal, Content2 = MenuContent, Group = MenuGroup, Label = MenuLabel, Item2 = MenuItem, CheckboxItem = MenuCheckboxItem, RadioGroup = MenuRadioGroup, RadioItem = MenuRadioItem, ItemIndicator = MenuItemIndicator, Separator = MenuSeparator, Arrow22 = MenuArrow, Sub = MenuSub, SubTrigger = MenuSubTrigger, SubContent = MenuSubContent;
 
-// node_modules/@radix-ui/react-dropdown-menu/dist/index.mjs
+// vora/node_modules/@radix-ui/react-dropdown-menu/dist/index.mjs
 var dist_exports5 = {};
 __export(dist_exports5, {
   Arrow: () => Arrow23,
@@ -4719,7 +4719,7 @@ var import_jsx_runtime15 = require("react/jsx-runtime"), __defProp26 = Object.de
   );
 }, "DropdownMenuSubContent")), Root23 = DropdownMenu, Trigger = DropdownMenuTrigger, Portal22 = DropdownMenuPortal, Content22 = DropdownMenuContent, Group2 = DropdownMenuGroup, Label2 = DropdownMenuLabel, Item22 = DropdownMenuItem, CheckboxItem2 = DropdownMenuCheckboxItem, RadioGroup2 = DropdownMenuRadioGroup, RadioItem2 = DropdownMenuRadioItem, ItemIndicator2 = DropdownMenuItemIndicator, Separator2 = DropdownMenuSeparator, Arrow23 = DropdownMenuArrow, Sub2 = DropdownMenuSub, SubTrigger2 = DropdownMenuSubTrigger, SubContent2 = DropdownMenuSubContent;
 
-// node_modules/@radix-ui/react-use-previous/dist/index.mjs
+// vora/node_modules/@radix-ui/react-use-previous/dist/index.mjs
 var React37 = __toESM(require("react"), 1), __defProp27 = Object.defineProperty, __name26 = (target, value) => __defProp27(target, "name", { value, configurable: !0 });
 function usePrevious(value) {
   let ref = React37.useRef({ value, previous: value });
@@ -4727,14 +4727,14 @@ function usePrevious(value) {
 }
 __name26(usePrevious, "usePrevious");
 
-// node_modules/@radix-ui/number/dist/index.mjs
+// vora/node_modules/@radix-ui/number/dist/index.mjs
 var __defProp28 = Object.defineProperty, __name27 = (target, value) => __defProp28(target, "name", { value, configurable: !0 });
 function clamp2(value, [min2, max2]) {
   return Math.min(max2, Math.max(min2, value));
 }
 __name27(clamp2, "clamp");
 
-// node_modules/@radix-ui/react-select/dist/index.mjs
+// vora/node_modules/@radix-ui/react-select/dist/index.mjs
 var dist_exports7 = {};
 __export(dist_exports7, {
   Arrow: () => SelectArrow,
@@ -5571,7 +5571,7 @@ function wrapArray3(array, startIndex) {
 }
 __name28(wrapArray3, "wrapArray");
 
-// node_modules/@radix-ui/react-tooltip/dist/index.mjs
+// vora/node_modules/@radix-ui/react-tooltip/dist/index.mjs
 var dist_exports8 = {};
 __export(dist_exports8, {
   Arrow: () => Arrow24,
@@ -5900,10 +5900,10 @@ function getHullPresorted(points) {
 __name29(getHullPresorted, "getHullPresorted");
 var Provider = TooltipProvider, Root33 = Tooltip, Trigger2 = TooltipTrigger, Portal4 = TooltipPortal, Content23 = TooltipContent, Arrow24 = TooltipArrow;
 
-// packages/dsh-hub/dsh/client.source.js
+// vora/packages/dsh-hub/dsh/client.source.js
 var react = __toESM(require("react"), 1);
 
-// node_modules/@hugeicons/react/dist/esm/HugeiconsIcon.js
+// vora/node_modules/@hugeicons/react/dist/esm/HugeiconsIcon.js
 var import_react4 = require("react"), defaultAttributes = {
   xmlns: "http://www.w3.org/2000/svg",
   width: 24,
@@ -5946,48 +5946,48 @@ var import_react4 = require("react"), defaultAttributes = {
 });
 HugeiconsIcon.displayName = "HugeiconsIcon";
 
-// packages/dsh-hub/dsh/client.source.js
+// vora/packages/dsh-hub/dsh/client.source.js
 var import_dsh_client_ui_primitives = require("@deepseek-ai/dsh-client-ui-primitives");
 
-// node_modules/@hugeicons/core-free-icons/dist/esm/AiChipIcon.js
+// vora/node_modules/@hugeicons/core-free-icons/dist/esm/AiChipIcon.js
 var AiChipIcon = [
   ["path", { d: "M18.8284 18.8284C17.6569 20 15.7712 20 12 20C8.22876 20 6.34315 20 5.17157 18.8284C4 17.6569 4 15.7712 4 12C4 8.22876 4 6.34315 5.17157 5.17157C6.34315 4 8.22876 4 12 4C15.7712 4 17.6569 4 18.8284 5.17157C20 6.34315 20 8.22876 20 12C20 15.7712 20 17.6569 18.8284 18.8284Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
   ["path", { d: "M8 2V4M16 2V4M12 2V4M8 20V22M12 20V22M16 20V22M22 16H20M4 8H2M4 16H2M4 12H2M22 8H20M22 12H20", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }],
   ["path", { d: "M11.4802 7.86193C11.6587 7.37936 12.3413 7.37936 12.5198 7.86193L13.3202 10.0248C13.4325 10.3283 13.6717 10.5675 13.9752 10.6798L16.1381 11.4802C16.6206 11.6587 16.6206 12.3413 16.1381 12.5198L13.9752 13.3202C13.6717 13.4325 13.4325 13.6717 13.3202 13.9752L12.5198 16.1381C12.3413 16.6206 11.6587 16.6206 11.4802 16.1381L10.6798 13.9752C10.5675 13.6717 10.3283 13.4325 10.0248 13.3202L7.86193 12.5198C7.37936 12.3413 7.37936 11.6587 7.86193 11.4802L10.0248 10.6798C10.3283 10.5675 10.5675 10.3283 10.6798 10.0248L11.4802 7.86193Z", stroke: "currentColor", strokeWidth: "1.5", key: "2" }]
 ];
 
-// node_modules/@hugeicons/core-free-icons/dist/esm/ArrowDown01Icon.js
+// vora/node_modules/@hugeicons/core-free-icons/dist/esm/ArrowDown01Icon.js
 var ArrowDown01Icon = [
   ["path", { d: "M18 9.00005C18 9.00005 13.5811 15 12 15C10.4188 15 6 9 6 9", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
 ];
 
-// node_modules/@hugeicons/core-free-icons/dist/esm/Cancel01Icon.js
+// vora/node_modules/@hugeicons/core-free-icons/dist/esm/Cancel01Icon.js
 var Cancel01Icon = [
   ["path", { d: "M18 6L6.00081 17.9992M17.9992 18L6 6.00085", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
 ];
 
-// node_modules/@hugeicons/core-free-icons/dist/esm/HelpCircleIcon.js
+// vora/node_modules/@hugeicons/core-free-icons/dist/esm/HelpCircleIcon.js
 var HelpCircleIcon = [
   ["circle", { cx: "12", cy: "12", r: "10", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
   ["path", { d: "M9.5 9.5C9.5 8.11929 10.6193 7 12 7C13.3807 7 14.5 8.11929 14.5 9.5C14.5 10.3569 14.0689 11.1131 13.4117 11.5636C12.7283 12.0319 12 12.6716 12 13.5", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }],
   ["path", { d: "M12.125 16.75H12M12.25 16.75C12.25 16.8881 12.1381 17 12 17C11.8619 17 11.75 16.8881 11.75 16.75C11.75 16.6119 11.8619 16.5 12 16.5C12.1381 16.5 12.25 16.6119 12.25 16.75Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "2" }]
 ];
 
-// node_modules/@hugeicons/core-free-icons/dist/esm/HistoryIcon.js
+// vora/node_modules/@hugeicons/core-free-icons/dist/esm/HistoryIcon.js
 var HistoryIcon = [
   ["path", { d: "M4.43186 14.9656C5.65759 18.4791 9.00032 21 12.9318 21C17.9024 21 21.9318 16.9706 21.9318 12C21.9318 7.02944 17.9024 3 12.9318 3C9.23111 3 5.83124 5.6756 4.62227 8.5", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
   ["path", { d: "M12.9319 7V12L15.9319 14", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }],
   ["path", { d: "M8.43054 8.74363C8.43054 8.74363 4.74691 9.3026 4.1879 8.7436C3.62888 8.1846 4.18791 4.50098 4.18791 4.50098", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "2" }]
 ];
 
-// node_modules/@hugeicons/core-free-icons/dist/esm/Mic01Icon.js
+// vora/node_modules/@hugeicons/core-free-icons/dist/esm/Mic01Icon.js
 var Mic01Icon = [
   ["path", { d: "M17 7V11C17 13.7614 14.7614 16 12 16C9.23858 16 7 13.7614 7 11V7C7 4.23858 9.23858 2 12 2C14.7614 2 17 4.23858 17 7Z", stroke: "currentColor", strokeWidth: "1.5", key: "0" }],
   ["path", { d: "M17 7H14M17 11H14", stroke: "currentColor", strokeLinecap: "round", strokeWidth: "1.5", key: "1" }],
   ["path", { d: "M20 11C20 15.4183 16.4183 19 12 19M12 19C7.58172 19 4 15.4183 4 11M12 19V22M12 22H15M12 22H9", stroke: "currentColor", strokeLinecap: "round", strokeWidth: "1.5", key: "2" }]
 ];
 
-// node_modules/@hugeicons/core-free-icons/dist/esm/PaintBoardIcon.js
+// vora/node_modules/@hugeicons/core-free-icons/dist/esm/PaintBoardIcon.js
 var PaintBoardIcon = [
   ["path", { d: "M22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22C12.8417 22 14 22.1163 14 21C14 20.391 13.6832 19.9212 13.3686 19.4544C12.9082 18.7715 12.4523 18.0953 13 17C13.6667 15.6667 14.7778 15.6667 16.4815 15.6667C17.3334 15.6667 18.3334 15.6667 19.5 15.5C21.601 15.1999 22 13.9084 22 12Z", stroke: "currentColor", strokeWidth: "1.5", key: "0" }],
   ["circle", { cx: "9.5", cy: "8.5", r: "1.5", stroke: "currentColor", strokeWidth: "1.5", key: "1" }],
@@ -5995,24 +5995,24 @@ var PaintBoardIcon = [
   ["path", { d: "M7.125 15H7M7.25 15C7.25 15.1381 7.13807 15.25 7 15.25C6.86193 15.25 6.75 15.1381 6.75 15C6.75 14.8619 6.86193 14.75 7 14.75C7.13807 14.75 7.25 14.8619 7.25 15Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "3" }]
 ];
 
-// node_modules/@hugeicons/core-free-icons/dist/esm/PuzzleIcon.js
+// vora/node_modules/@hugeicons/core-free-icons/dist/esm/PuzzleIcon.js
 var PuzzleIcon = [
   ["path", { d: "M12.828 6.00096C12.9388 5.68791 12.999 5.35099 12.999 5C12.999 3.34315 11.6559 2 9.99904 2C8.34219 2 6.99904 3.34315 6.99904 5C6.99904 5.35099 7.05932 5.68791 7.17008 6.00096C4.88532 6.0093 3.66601 6.09039 2.87772 6.87868C2.08951 7.66689 2.00836 8.88603 2 11.1704C2.31251 11.06 2.64876 11 2.99904 11C4.6559 11 5.99904 12.3431 5.99904 14C5.99904 15.6569 4.6559 17 2.99904 17C2.64876 17 2.31251 16.94 2 16.8296C2.00836 19.114 2.08951 20.3331 2.87772 21.1213C3.66593 21.9095 4.88508 21.9907 7.16941 21.999C7.05908 21.6865 6.99904 21.3503 6.99904 21C6.99904 19.3431 8.34219 18 9.99904 18C11.6559 18 12.999 19.3431 12.999 21C12.999 21.3503 12.939 21.6865 12.8287 21.999C15.113 21.9907 16.3322 21.9095 17.1204 21.1213C17.9086 20.333 17.9897 19.1137 17.9981 16.829C18.3111 16.9397 18.648 17 18.999 17C20.6559 17 21.999 15.6569 21.999 14C21.999 12.3431 20.6559 11 18.999 11C18.648 11 18.3111 11.0603 17.9981 11.171C17.9897 8.88627 17.9086 7.66697 17.1204 6.87868C16.3321 6.09039 15.1128 6.0093 12.828 6.00096Z", stroke: "currentColor", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
 ];
 
-// node_modules/@hugeicons/core-free-icons/dist/esm/Settings02Icon.js
+// vora/node_modules/@hugeicons/core-free-icons/dist/esm/Settings02Icon.js
 var Settings02Icon = [
   ["path", { d: "M15.5 12C15.5 13.933 13.933 15.5 12 15.5C10.067 15.5 8.5 13.933 8.5 12C8.5 10.067 10.067 8.5 12 8.5C13.933 8.5 15.5 10.067 15.5 12Z", stroke: "currentColor", strokeWidth: "1.5", key: "0" }],
   ["path", { d: "M21.011 14.0965C21.5329 13.9558 21.7939 13.8854 21.8969 13.7508C22 13.6163 22 13.3998 22 12.9669V11.0332C22 10.6003 22 10.3838 21.8969 10.2493C21.7938 10.1147 21.5329 10.0443 21.011 9.90358C19.0606 9.37759 17.8399 7.33851 18.3433 5.40087C18.4817 4.86799 18.5509 4.60156 18.4848 4.44529C18.4187 4.28902 18.2291 4.18134 17.8497 3.96596L16.125 2.98673C15.7528 2.77539 15.5667 2.66972 15.3997 2.69222C15.2326 2.71472 15.0442 2.90273 14.6672 3.27873C13.208 4.73448 10.7936 4.73442 9.33434 3.27864C8.95743 2.90263 8.76898 2.71463 8.60193 2.69212C8.43489 2.66962 8.24877 2.77529 7.87653 2.98663L6.15184 3.96587C5.77253 4.18123 5.58287 4.28891 5.51678 4.44515C5.45068 4.6014 5.51987 4.86787 5.65825 5.4008C6.16137 7.3385 4.93972 9.37763 2.98902 9.9036C2.46712 10.0443 2.20617 10.1147 2.10308 10.2492C2 10.3838 2 10.6003 2 11.0332V12.9669C2 13.3998 2 13.6163 2.10308 13.7508C2.20615 13.8854 2.46711 13.9558 2.98902 14.0965C4.9394 14.6225 6.16008 16.6616 5.65672 18.5992C5.51829 19.1321 5.44907 19.3985 5.51516 19.5548C5.58126 19.7111 5.77092 19.8188 6.15025 20.0341L7.87495 21.0134C8.24721 21.2247 8.43334 21.3304 8.6004 21.3079C8.76746 21.2854 8.95588 21.0973 9.33271 20.7213C10.7927 19.2644 13.2088 19.2643 14.6689 20.7212C15.0457 21.0973 15.2341 21.2853 15.4012 21.3078C15.5682 21.3303 15.7544 21.2246 16.1266 21.0133L17.8513 20.034C18.2307 19.8187 18.4204 19.711 18.4864 19.5547C18.5525 19.3984 18.4833 19.132 18.3448 18.5991C17.8412 16.6616 19.0609 14.6226 21.011 14.0965Z", stroke: "currentColor", strokeLinecap: "round", strokeWidth: "1.5", key: "1" }]
 ];
 
-// node_modules/@hugeicons/core-free-icons/dist/esm/SparklesIcon.js
+// vora/node_modules/@hugeicons/core-free-icons/dist/esm/SparklesIcon.js
 var SparklesIcon = [
   ["path", { d: "M15 2L15.5387 4.39157C15.9957 6.42015 17.5798 8.00431 19.6084 8.46127L22 9L19.6084 9.53873C17.5798 9.99569 15.9957 11.5798 15.5387 13.6084L15 16L14.4613 13.6084C14.0043 11.5798 12.4202 9.99569 10.3916 9.53873L8 9L10.3916 8.46127C12.4201 8.00431 14.0043 6.42015 14.4613 4.39158L15 2Z", stroke: "currentColor", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
   ["path", { d: "M7 12L7.38481 13.7083C7.71121 15.1572 8.84275 16.2888 10.2917 16.6152L12 17L10.2917 17.3848C8.84275 17.7112 7.71121 18.8427 7.38481 20.2917L7 22L6.61519 20.2917C6.28879 18.8427 5.15725 17.7112 3.70827 17.3848L2 17L3.70827 16.6152C5.15725 16.2888 6.28879 15.1573 6.61519 13.7083L7 12Z", stroke: "currentColor", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }]
 ];
 
-// packages/dsh-hub/dsh/lifecycle.js
+// vora/packages/dsh-hub/dsh/lifecycle.js
 async function setPluginEnabled(name, enabled, request = fetch) {
   let managed = await request("/dsh-plugins/hub", {
     method: "POST",
@@ -6040,7 +6040,7 @@ async function setPluginEnabled(name, enabled, request = fetch) {
   return result;
 }
 
-// packages/dsh-hub/dsh/preview-audio.js
+// vora/packages/dsh-hub/dsh/preview-audio.js
 var PreviewAudio = class {
   constructor(onChange, { fetchAudio = (...args) => fetch(...args), createAudio = () => new Audio(), urls = URL } = {}) {
     Object.assign(this, { onChange, fetchAudio, createAudio, urls }), this.cache = /* @__PURE__ */ new Map(), this.current = null;
@@ -6079,7 +6079,7 @@ var PreviewAudio = class {
   }
 };
 
-// packages/dsh-hub/dsh/updates-client.js
+// vora/packages/dsh-hub/dsh/updates-client.js
 var import_react5 = require("react"), import_react_dom2 = require("react-dom");
 var ROUTE = "/dsh-plugins/hub/updates", GATE_BOOT_ID = "vora-gate-boot", GATE_OPEN_ATTRIBUTE = "data-vora-gate", CARD_ANCHOR = "[data-vora-account-above]", DISMISSED_KEY = "vora-agent.update-card.dismissed", STATE_POLL_MS = 60 * 1e3, UPDATES_CSS = [
   // One entry: the version and date, the summary, then each topic.
@@ -6494,7 +6494,7 @@ function UpdateNotice() {
   );
 }
 
-// packages/dsh-hub/dsh/client.source.js
+// vora/packages/dsh-hub/dsh/client.source.js
 var h3 = react.createElement, useEffect24 = react.useEffect, useState23 = react.useState, useRef22 = react.useRef, PLUGIN_GROUPS = [
   ["apps", "\u63D2\u4EF6\u5E94\u7528", function(plugin) {
     return plugin.layer === "product";
@@ -6531,6 +6531,7 @@ var SECTION_ICONS = {
   tab: "Vora \u63D2\u4EF6",
   voice: "\u8BED\u97F3\u901A\u8BDD",
   voiceSwitch: "\u5F00\u542F\u8BED\u97F3\u901A\u8BDD",
+  voiceNotReadyHint: "\u8BED\u97F3\u901A\u8BDD\u4E0E\u89D2\u8272\u4E92\u52A8\u6682\u672A\u5F00\u653E\uFF0C\u656C\u8BF7\u671F\u5F85",
   updates: "\u66F4\u65B0\u65E5\u5FD7",
   notifications: "\u901A\u77E5",
   notificationsHint: "\u4EFB\u52A1\u5B8C\u6210\u3001\u4F19\u4F34\u6D88\u606F\u65F6\u63D0\u9192\u4F60",
@@ -6584,6 +6585,7 @@ var SECTION_ICONS = {
   tab: "Vora plugins",
   voice: "Voice calls",
   voiceSwitch: "Turn on voice calls",
+  voiceNotReadyHint: "Voice calls and character interaction are coming soon.",
   updates: "Changelog",
   notifications: "Notifications",
   notificationsHint: "Alerts when a task finishes or a partner messages you",
@@ -7502,8 +7504,24 @@ function apply(ctx) {
         placedCards(hub, props.placement, props)
       );
     }
-    function VoiceSection(props) {
-      return h3(PlacedBlock, { placement: "voice", heading: t("voice"), renderSlot: props.renderSlot, card: { title: t("voiceSwitch") } });
+    function VoiceSection() {
+      return h3(
+        "div",
+        { className: "dshp-section" },
+        h3("h2", { className: "dshp-heading" }, t("voice")),
+        h3(
+          "div",
+          { className: "dshp-pref-row", "aria-disabled": "true" },
+          h3(
+            "div",
+            null,
+            h3("div", { className: "dshp-pref-title" }, t("voiceSwitch"), h3("span", { className: "dshp-badge" }, t("notReady"))),
+            h3("div", { className: "dshp-pref-hint" }, t("voiceNotReadyHint"))
+          ),
+          h3(import_dsh_client_ui_primitives.Switch, { checked: !1, disabled: !0, label: t("voiceSwitch"), onChange: function() {
+          } })
+        )
+      );
     }
     function AppearanceBlock(props) {
       return h3(
