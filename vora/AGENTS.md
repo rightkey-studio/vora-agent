@@ -34,6 +34,8 @@
 
 所有插件的 Web Client 禁止渲染系统原生 `<select>`，也禁止自行实现 Select 的键盘、焦点和浮层定位逻辑。每个插件必须在自己的包内维护基于 Radix UI、Base UI 等成熟无障碍 primitive 的 Select 包装与样式，不因 UI 复用引入跨插件 import；组件至少支持受控值、禁用态、键盘导航、Esc/点击外部关闭、正确的 `combobox`/`listbox` 语义、Portal 定位与 DSH 主题变量。`npm run check` 必须拒绝新增原生 Select 和手写 Select 交互内核。
 
+Vora Agent 同时发布 macOS 与 Windows，所有插件和共用脚本必须遵循 [macOS 与 Windows 兼容规则](docs/Knowledge/standards/conventions.md#macos-与-windows-兼容)。改动涉及文件路径、链接、改名删除、子进程、解包、代理或窗口时，动手前先读该节；没有在 Windows 实机验证的，交付时明确说明。新发现的平台问题，诊断写进知识库，通用做法补进该节。
+
 每个 DSH 插件任务完成前必须执行“学习审计”。发现已验证、可复用且无法直接从代码获得的新 API 契约、BUG 根因、失败方案或回归验证时，在同一任务更新 `docs/Knowledge/development/knowledge-base.md` 及相关架构/流程文档；开发 Agent 应在任务内主动判断验收报告、诊断结果和失败尝试中哪些结论值得沉淀，核验后直接更新对应真源；不自动归档或批量复制报告，没有新知识时不制造记录。调研只保留在 `references/research/`，正式文档必须独立表达已采纳的结论，不要求继续阅读调研；`output/` 与 `.playwright-cli/` 是本地产物。不得沉淀猜测、密钥、会话 ID、临时路径或一次性日志。
 
 新增或修改模型上下文必须遵循 [上下文模块开发规范](docs/Knowledge/standards/context-modules.md)。可编辑默认规则只在所属插件的 `prompts/rules.json` 登记，设置字段由构建生成；稳定 ID、显示分类、类型与注入 slot 分开。禁止按业务名称新增散落的拼接分支，禁止手改生成的 `contextRule` 字段；新增位置须提供发送适配器和对应预览。执行 `npm run build:clients`、`npm run check:context` 及相关完整检查，验证默认/覆盖、目标位置和失败边界。
