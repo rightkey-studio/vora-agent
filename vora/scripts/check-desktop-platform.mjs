@@ -4,6 +4,7 @@ import { chmodSync, lstatSync, mkdirSync, mkdtempSync, realpathSync, rmSync, sym
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { findCodex } from '../packages/dsh-assistant/core/codex/discovery.js'
+import { mergeNoProxy, parseWindowsProxyOverride, parseWindowsProxyServer, readWindowsSystemProxy, resolveCodexProxyEnv } from '../packages/dsh-assistant/core/codex/proxy.js'
 import { PresentationStore } from '../packages/dsh-call/dsh/presentation-store.js'
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'vora desktop ')))
@@ -73,6 +74,35 @@ try {
     program(path)
     assert.deepEqual(findCodex({ env, platform }), { found: true, path, source: 'path' })
   }
+
+  // Codex Windows system proxy forwarding: parses WinINet ProxyServer/ProxyOverride and preserves loopback bypass.
+  assert.deepEqual(parseWindowsProxyServer('127.0.0.1:10808'), { http: 'http://127.0.0.1:10808', https: 'http://127.0.0.1:10808', all: null })
+  assert.deepEqual(parseWindowsProxyServer('http=127.0.0.1:7890;https=127.0.0.1:7891;socks=127.0.0.1:7892'), { http: 'http://127.0.0.1:7890', https: 'http://127.0.0.1:7891', all: 'socks5://127.0.0.1:7892' })
+  assert.deepEqual(parseWindowsProxyServer('socks=127.0.0.1:1080'), { http: null, https: null, all: 'socks5://127.0.0.1:1080' })
+  assert.deepEqual(parseWindowsProxyOverride('localhost;*.corp.local;<local>;10.*'), ['localhost', '*.corp.local', '10.*'])
+  assert.equal(mergeNoProxy('example.com', ['localhost', '10.*']), 'example.com,localhost,10.*,127.0.0.1,::1')
+  assert.equal(readWindowsSystemProxy({ query: () => '    ProxyEnable    REG_DWORD    0x0\r\n    ProxyServer    REG_SZ    127.0.0.1:10808\r\n' }), null)
+  assert.deepEqual(readWindowsSystemProxy({ query: () => '    ProxyEnable    REG_DWORD    0x1\r\n    ProxyServer    REG_SZ    127.0.0.1:10808\r\n    ProxyOverride    REG_SZ    *.local;<local>\r\n' }), {
+    http: 'http://127.0.0.1:10808', https: 'http://127.0.0.1:10808', all: null, bypass: ['*.local'],
+  })
+  const forwarded = resolveCodexProxyEnv({ PATH: 'C:\\Windows' }, {
+    platform: 'win32',
+    readSystemProxy: () => ({ http: 'http://127.0.0.1:10808', https: 'http://127.0.0.1:10808', all: null, bypass: ['*.internal'] }),
+  })
+  assert.equal(forwarded.HTTP_PROXY, 'http://127.0.0.1:10808')
+  assert.equal(forwarded.HTTPS_PROXY, 'http://127.0.0.1:10808')
+  assert.equal(forwarded.NO_PROXY, '*.internal,127.0.0.1,localhost,::1')
+  const explicit = resolveCodexProxyEnv({ https_proxy: 'http://127.0.0.1:9999', no_proxy: 'example.com' }, {
+    platform: 'win32',
+    readSystemProxy: () => { throw new Error('must not query registry when proxy env is already set') },
+  })
+  assert.equal(explicit.https_proxy, 'http://127.0.0.1:9999')
+  assert.equal(explicit.no_proxy, 'example.com,127.0.0.1,localhost,::1')
+  const macEnv = { PATH: '/usr/bin' }
+  assert.equal(resolveCodexProxyEnv(macEnv, {
+    platform: 'darwin',
+    readSystemProxy: () => { throw new Error('must not query Windows registry on darwin') },
+  }), macEnv)
   console.log('Desktop plugin storage and Codex discovery passed on ' + process.platform)
 } finally {
   rmSync(root, { recursive: true, force: true })

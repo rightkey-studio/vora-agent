@@ -33,6 +33,7 @@ import { AppServerHost } from './app-server/host.js'
 import { Method, Notification, ServerRequest } from './app-server/protocol.js'
 import { createStdioTransport } from './app-server/stdio-transport.js'
 import { CODEX_CLIENT_INFO, codexSignIn } from './discovery.js'
+import { resolveCodexProxyEnv } from './proxy.js'
 import { emptyUserInputResponse, normalizeRequestUserInputQuestions, responseFromPartnerAnswer, toPartnerQuestions } from './request-user-input.js'
 import { PARTNER_MCP_SERVER, PartnerMcpBridge } from './partner-mcp.js'
 import { CodexTranslator, classifyCodexError } from './translator.js'
@@ -885,7 +886,7 @@ export class CodexEngine {
     // The partners' tools; the Codex process is given their token when it starts.
     this.tools = new PartnerMcpBridge({ logger })
     const programEnv = { ...env, ...this.tools.environment() }
-    this.host = new AppServerHost({ createTransport: createTransport ?? (() => createStdioTransport({ binaryPath, env: programEnv })), clientInfo: CODEX_CLIENT_INFO, logger })
+    this.host = new AppServerHost({ createTransport: createTransport ?? (() => createStdioTransport({ binaryPath, env: resolveCodexProxyEnv(programEnv) })), clientInfo: CODEX_CLIENT_INFO, logger })
     // Thread ID → its live handle.
     this.handles = new Map()
     this.models = null
