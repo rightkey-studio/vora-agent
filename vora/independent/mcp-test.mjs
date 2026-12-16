@@ -108,7 +108,7 @@ if (process.argv[2] === '--server') {
   await host(process.argv[3])
 } else {
   const runtime = realpathSync(process.argv[2])
-  const root = realpathSync(mkdtempSync(join(tmpdir(), 'vora-mcp-test-')))
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'vora-mcp-test-')))
   try {
     mkdirSync(join(root, 'home'))
     const result = spawnSync(process.execPath, [import.meta.filename, '--host', runtime], {

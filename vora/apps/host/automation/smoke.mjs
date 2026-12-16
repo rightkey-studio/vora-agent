@@ -140,7 +140,7 @@ if (mode) {
   } catch (error) { console.error(error) }
   finally { await app.shutdown.shutdown(code) }
 } else {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), 'vora-automation-')))
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'vora-automation-')))
   try {
     mkdirSync(join(root, 'home'))
     for (const stage of ['seed', 'resume', 'verify']) {

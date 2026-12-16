@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { createSupervisor } from '../../apps/host/supervisor.mjs'
 
 const runtime = realpathSync(process.argv[2])
-const root = realpathSync(mkdtempSync(join(tmpdir(), 'vora-project-')))
+const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'vora-project-')))
 const home = join(root, 'home')
 const win = process.platform === 'win32'
 for (const key of Object.keys(process.env)) {

@@ -143,7 +143,7 @@ if (stage) {
   } catch (error) { console.error(error) }
   finally { await app.shutdown.shutdown(code) }
 } else {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), 'vora-conversation-')))
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'vora-conversation-')))
   try {
     mkdirSync(join(root, 'home'))
     const stub = resolve(import.meta.dirname, '../../../scripts/codex-app-server-stub.mjs')
