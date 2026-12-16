@@ -19,7 +19,9 @@ async function verifyTerminal(ctx, request, root) {
   const target = { ...owner, terminalId }
   try {
     await assert.rejects(request('terminal/read', { ...target, workspaceId: randomUUID() }), { code: 'access-denied' })
-    const text = process.platform === 'win32' ? "Write-Output ('vora-' + 'ready')" : "printf '%s%s\\n' vora- ready"
+    // The isolated Windows environment omits ComSpec, so DSH launches cmd.exe.
+    // Only the executed command removes the caret from the output marker.
+    const text = process.platform === 'win32' ? 'echo vora-^ready' : "printf '%s%s\\n' vora- ready"
     await request('terminal/send', { ...target, text, submit: true }, signal)
     let view = await request('terminal/read', target, signal)
     while (!view.text.includes('vora-ready')) {
