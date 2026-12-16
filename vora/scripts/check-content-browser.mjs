@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import { createCipheriv, pbkdf2Sync, createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
+import { once } from 'node:events'
 import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { BINARY, BUNDLES, adoptPreviousStores, launchConnection, clearConnection, legacyCookies, storeDirectory, storeIdentifier, verifyBrowserBundle } from '../packages/dsh-content/dsh/social-browser.js'
+import { BINARY, BUNDLES, adoptPreviousStores, launchConnection, clearConnection, legacyCookies, storeDirectory, storeIdentifier, verifyBrowserBundle, verifyWindowsBrowser } from '../packages/dsh-content/dsh/social-browser.js'
 import { SocialLibrary } from '../packages/dsh-content/dsh/social-library.js'
 
 const root = await mkdtemp(join(tmpdir(), 'content-browser-'))
@@ -43,10 +44,18 @@ try {
 
   // A modified binary never starts.
   const tampered = join(root, 'tampered')
-  await cp(join(BUNDLES, 'darwin-' + process.arch), tampered, { recursive: true })
-  await writeFile(join(tampered, BINARY), Buffer.from('not the shipped binary'))
-  await assert.rejects(verifyBrowserBundle(tampered), /校验失败|签名/)
-  await verifyBrowserBundle(join(BUNDLES, 'darwin-' + process.arch))
+  await verifyWindowsBrowser()
+  const windows = join(tampered, 'binaries', 'win32-x64')
+  await cp(join(BUNDLES, 'win32-x64'), windows, { recursive: true })
+  await cp(join(BUNDLES, '..', 'SocialBrowser.cs'), join(tampered, 'SocialBrowser.cs'))
+  await writeFile(join(windows, 'WebView2Loader.dll'), 'corrupt')
+  await assert.rejects(verifyWindowsBrowser(windows), /校验失败/)
+  if (process.platform !== 'win32') {
+    await cp(join(BUNDLES, 'darwin-' + process.arch), tampered, { recursive: true })
+    await writeFile(join(tampered, BINARY), Buffer.from('not the shipped binary'))
+    await assert.rejects(verifyBrowserBundle(tampered), /校验失败|签名/)
+    await verifyBrowserBundle(join(BUNDLES, 'darwin-' + process.arch))
+  }
 
   // Clearing a platform removes its WebKit store first; if that fails it stays signed in and says so.
   const cleared = []
@@ -61,6 +70,33 @@ try {
   assert.equal((await library.dispatch('social/disconnect', { platform: 'douyin' })).find(row => row.platform === 'douyin').state, 'disconnected')
   assert.equal(existsSync(join(clearRoot, 'douyin')), false)
   await library.dispose()
+
+  if (process.platform === 'win32') {
+    const profile = join(root, '抖音 profile')
+    await mkdir(profile)
+    const context = await launchConnection({ platform: 'douyin', path: profile })
+    const page = context.pages()[0]
+    try {
+      assert.equal(await page.evaluate(async value => value + 1, 41), 42)
+      assert.equal(await page.evaluate(() => '中文🦊'), '中文🦊')
+      await assert.rejects(page.evaluate(() => { throw Error('page failure') }), /page failure/)
+      await assert.rejects(page.goto('http://127.0.0.1/'), /invalid url/)
+      await assert.rejects(page.goto('https://example.org/'), /invalid url/)
+      assert.equal(await page.setVisible(true), true)
+      const hidden = once(context, 'hidden', { signal: AbortSignal.timeout(10000) })
+      execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+        'if (!(Get-Process -Id ' + page.connection.child.pid + ').CloseMainWindow()) { throw "window not found" }'], { windowsHide: true })
+      await hidden
+      assert.equal(await page.evaluate(() => 42), 42, 'closing the login window keeps its WebView alive')
+      assert.equal(await page.setVisible(true), true)
+      assert.equal(await page.setVisible(false), true)
+      const pending = page.evaluate(() => new Promise(resolve => { window.finishRead = resolve }))
+      await page.evaluate(() => window.finishRead(7))
+      assert.equal(await pending, 7)
+    } finally { await context.close() }
+    assert.equal(page.isClosed(), true)
+    assert.ok(existsSync(join(profile, 'WebView2')))
+  }
 
   if (process.platform === 'darwin') {
     // A Chrome profile of the previous connector: cookies encrypted as Chrome does under Playwright's mock
@@ -106,7 +142,7 @@ try {
     await clearConnection('douyin', store)
     assert.equal(existsSync(storeDirectory(store)), false, 'clearing deletes the store')
   }
-  console.log('content connection window passed: stable stores, verified binary, clear-before-delete, Chrome cookie migration, page scripts and large ids, custom-scheme blocking, https-only loads, store removal and adoption of former stores')
+  console.log('content connection window checks passed on ' + process.platform)
 } finally {
-  await rm(root, { recursive: true, force: true })
+  await rm(root, { recursive: true, force: true, maxRetries: 10 })
 }

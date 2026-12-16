@@ -3,7 +3,7 @@ import { promisify } from 'node:util'
 import { readFile, writeFile, mkdir, mkdtemp, rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { BINARY, BUNDLES, SOURCE, WIRE_PROTOCOL, hash, verifyBrowserBundle } from '../dsh/social-browser.js'
+import { BINARY, BUNDLES, SOURCE, WIRE_PROTOCOL, hash, verifyBrowserBundle, verifyWindowsBrowser } from '../dsh/social-browser.js'
 
 const execute = promisify(execFile)
 
@@ -29,6 +29,8 @@ async function probe(binary) {
 }
 
 export async function buildBrowserBundles({ check = false } = {}) {
+  await verifyWindowsBrowser()
+  if (process.platform === 'win32') return
   for (const arch of ['arm64', 'x64']) {
     const directory = join(BUNDLES, 'darwin-' + arch)
     try { await verifyBrowserBundle(directory, { arch }); continue } catch (error) { if (check) throw error }

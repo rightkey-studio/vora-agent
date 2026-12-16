@@ -55,6 +55,8 @@ function ensureOwnedPrivateDirectory(path) {
   if (stat.isSymbolicLink()) throw new Error(`Assistant 目录不能是符号链接：${path}`)
   if (!stat.isDirectory()) throw new Error(`Assistant 路径不是目录：${path}`)
 
+  // Windows inherits the profile ACL and does not expose POSIX ownership or modes.
+  if (process.platform === 'win32') return
   if (typeof process.getuid !== 'function') {
     throw new Error(`当前平台无法验证 Assistant 目录所有者：${path}`)
   }

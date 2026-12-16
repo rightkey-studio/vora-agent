@@ -48,7 +48,10 @@ export class PresentationStore {
         handle = await open(temporary, 'wx', 0o600)
         await handle.writeFile(JSON.stringify(next) + '\n'); await handle.sync(); await handle.close(); handle = null
         await rename(temporary, this.file)
-        const dir = await open(directory, 'r'); try { await dir.sync() } finally { await dir.close() }
+        if (process.platform !== 'win32') {
+          const dir = await open(directory, 'r')
+          try { await dir.sync() } finally { await dir.close() }
+        }
         const persisted = JSON.parse(await readFile(this.file, 'utf8'))
         if (JSON.stringify(persisted) !== JSON.stringify(next)) throw Error('角色设置回读校验失败')
         this.value = next

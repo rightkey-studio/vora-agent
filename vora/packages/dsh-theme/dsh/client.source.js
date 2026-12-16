@@ -1,4 +1,5 @@
 import { BRAND_CSS, registerBrand } from './brand.js'
+import { WINDOWS_TITLEBAR_CSS } from './windows-titlebar.js'
 import { FONT_CSS } from './fonts.js'
 import { SCROLLBAR_CSS, trackScrolling } from './scrollbar.js'
 import { SHELL_CSS, STAGE_BAND } from './shell.js'
@@ -204,6 +205,7 @@ function styleElement(name, text) {
 export function apply(ctx) {
   ctx.effect(() => {
     const styles = [['vora', CONTRACT_CSS], ['fonts', FONT_CSS], ['shell', SHELL_CSS], ['scrollbar', SCROLLBAR_CSS], ['brand', BRAND_CSS]].map(([name, text]) => styleElement(name, text))
+    if (document.documentElement.hasAttribute('data-windows-titlebar')) styles.push(styleElement('windows-titlebar', WINDOWS_TITLEBAR_CSS))
     const removeTokens = ctx.theme.overrideTokens(THEME_SOURCE, themeTokens())
     const stopScrolling = trackScrolling()
     return () => { stopScrolling(); removeTokens(); styles.forEach(style => style.remove()) }

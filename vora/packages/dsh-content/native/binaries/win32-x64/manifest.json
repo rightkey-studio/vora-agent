@@ -1,0 +1,11 @@
+{
+  "protocol": "dsh-social-browser/1",
+  "arch": "x64",
+  "sdk": "1.0.3537.50",
+  "sourceHash": "2806c529e6b15b0fb2676ab0d7e78cc5174ded7b52f3dc00a1d875d94fe61ec2",
+  "files": {
+    "DSHContentBrowser.exe": "446ed4ce73be01a37ba0d23eebe579e84f47acd32d951224b3a957f1a1ea6686",
+    "Microsoft.Web.WebView2.Core.dll": "e6c517412c245c0f0d65fc494d4f7bf883eba3cfd7023c3f66cc1fe774ec0a22",
+    "WebView2Loader.dll": "2f965e10aed3b356a408978a0e6d74eb86e3e722dd008fa9ad39f68884479e85"
+  }
+}

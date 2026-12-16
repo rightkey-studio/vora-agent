@@ -3044,3 +3044,18 @@
 - 规则：判断一个引擎能不能接新对话，看它的 `fallback` 是否被自己的某个来源列出。草稿没人选过引擎和型号时，默认引擎列不出就改开到第一个列得出的引擎；先只问默认引擎，列不出才问其余引擎，不让每次打开首屏都等所有引擎的目录。
 - 边界：选了型号的对话不动；改型号会写一条提示行，草稿从此算正式任务，不再经过这条规则。伙伴的固定对话不走草稿，仍按伙伴自己的路由。
 - 回归验证：`partner-settings-contracts.mjs` 接入第二个脚本引擎，断言默认引擎列不出时同一份草稿移过去、都列不出留在默认、指定了引擎的照指定、选过型号的不动。
+
+## KB-310：Windows 插件初始化与 Codex 发现
+
+- Windows 下 `process.getuid` 缺失，目录执行 `chmod(0700)` 后仍可能读回 `0666`。启动时校验失败会让插件在注册 RPC 前退出，客户端 POST 可能收到静态资源处理器的 405。排查时先检查各插件初始化与带认证的 RPC 结果。
+- 保存设置时，Windows 同步临时文件再原子替换，避免对目录执行会返回 EPERM 的同步。macOS 保留目录同步。文件和目录仍需分别检查类型与链接。
+- Codex 的无 shell 传输不能直接启动 npm 的 `codex.cmd`，会收到 `spawn EINVAL`。Windows 桌面版在 `%LOCALAPPDATA%\OpenAI\Codex\bin` 下可同时存在多个版本，忽略暂存目录，优先选择修改时间最新的可执行文件。
+- 运行 `node vora/scripts/check-desktop-platform.mjs` 检查目录、登录状态和显示设置读写、链接拒绝与程序发现。在隔离的桌面配置下另验伙伴、模型目录、工作台及内容运营，区分未配置凭据的空模型目录和接口未注册。
+
+## KB-311：Windows 内容运营连接窗口验收
+
+`social/status` 成功只表示插件已注册。Windows x64 要用真实 WebView2 跑 `social/connect` 并确认二维码能解码，再检查打开窗口、隐藏、重启恢复和断开清理。WebView2 的 `ExecuteScriptAsync` 不会等待页面 Promise，应等待当前文档内的异步结果并允许取消请求并发执行。WebView2 在 FormClosing 之前处理 WM_CLOSE，改用子面板仍会释放控制器。控制器创建后再挂接关闭消息，隐藏窗口并保留网页。回归测试需实际关闭窗口后再执行页面脚本。窗口宿主关闭后，浏览器进程可能仍短暂占用资料文件。离线测试见 `scripts/check-content-browser.mjs`。
+
+## KB-312：Windows 桌面顶栏验收
+
+Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独立的 `data-windows-menu` 宿主。侧栏折叠按钮与品牌标记共用一行，隐藏整行会同时隐藏按钮。Electron 的页面截图不包含系统窗口按钮，验收时用 `navigator.windowControlsOverlay.getTitlebarAreaRect()` 核对最右侧可点击控件的位置。另验收起、展开侧栏和打开右栏后的布局。插件管理页会测量标题行再定位，测量副本和可见行需保留相同的左右内边距。

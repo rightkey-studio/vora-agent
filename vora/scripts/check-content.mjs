@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, rm, stat } from 'node:fs/promises'
+import { mkdtemp, rm, stat, lstat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { EventEmitter } from 'node:events'
@@ -75,7 +75,9 @@ try {
   await assert.rejects(social.dispatch('social/status', { cookie: 'never accepted' }), /参数/)
   await Promise.all([social.dispatch('social/connect', { platform: 'xiaohongshu' }), social.dispatch('social/connect', { platform: 'xiaohongshu' })])
   assert.equal(launches, 1)
-  assert.equal((await stat(join(root, 'xiaohongshu'))).mode & 0o777, 0o700)
+  const profile = await lstat(join(root, 'xiaohongshu'))
+  assert(profile.isDirectory())
+  if (process.platform !== 'win32') assert.equal(profile.mode & 0o777, 0o700)
   const statuses = await social.dispatch('social/verify', { platform: 'xiaohongshu' })
   assert.equal(statuses.find(row => row.platform === 'xiaohongshu').account.id, 'self-one')
   assert.equal((await social.dispatch('social/folders', { platform: 'xiaohongshu' })).items[0].id, 'own-folder')

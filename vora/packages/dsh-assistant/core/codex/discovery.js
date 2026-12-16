@@ -4,7 +4,7 @@
 // learns the sign-in state only from the app-server account interface
 // (partners-plan §3 rule 7, §5.2). Codex is never bundled.
 
-import { accessSync, constants, statSync } from 'node:fs'
+import { accessSync, constants, readdirSync, statSync } from 'node:fs'
 import { delimiter, isAbsolute, join } from 'node:path'
 import { AppServerHost } from './app-server/host.js'
 import { createStdioTransport } from './app-server/stdio-transport.js'
@@ -41,14 +41,43 @@ export function codexSignIn(path) {
 
 const shellWord = word => (/^[\w./-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`)
 
-function isExecutableFile(path) {
+function executableStat(path) {
   try {
-    if (!statSync(path).isFile()) return false
+    const stat = statSync(path)
+    if (!stat.isFile()) return null
     accessSync(path, constants.X_OK)
-    return true
+    return stat
   } catch {
-    return false
+    return null
   }
+}
+
+// Desktop keeps several builds. Ignore incomplete staging directories and prefer
+// the most recently installed native binary. A .cmd shim cannot run without a shell.
+function windowsPrograms(env, directories) {
+  const programs = []
+  if (env.LOCALAPPDATA && isAbsolute(env.LOCALAPPDATA)) {
+    const bin = join(env.LOCALAPPDATA, 'OpenAI', 'Codex', 'bin')
+    let entries = []
+    try { entries = readdirSync(bin, { withFileTypes: true }) } catch (error) {
+      if (!['ENOENT', 'ENOTDIR', 'EACCES', 'EPERM'].includes(error.code)) throw error
+    }
+    for (const entry of entries) {
+      if (!entry.isDirectory() || entry.name.startsWith('.')) continue
+      const path = join(bin, entry.name, 'codex.exe')
+      const stat = executableStat(path)
+      if (stat) programs.push({ path, modified: stat.mtimeMs })
+    }
+  }
+  const paths = programs.sort((a, b) => b.modified - a.modified).map(program => program.path)
+  const target = process.arch === 'arm64' ? 'aarch64-pc-windows-msvc' : 'x86_64-pc-windows-msvc'
+  for (const directory of directories) {
+    if (!isAbsolute(directory) || !executableStat(join(directory, 'codex.cmd'))) continue
+    const root = join(directory, 'node_modules', '@openai', 'codex')
+    paths.push(join(root, 'vendor', target, 'codex', 'codex.exe'),
+      join(root, 'node_modules', '@openai', 'codex-win32-' + process.arch, 'vendor', target, 'codex', 'codex.exe'))
+  }
+  return paths
 }
 
 /**
@@ -57,16 +86,19 @@ function isExecutableFile(path) {
  * @returns {{ found: true, path: string, source: 'path' | 'app' } | { found: false }}
  */
 export function findCodex({ env = process.env, appLocations = CODEX_APP_LOCATIONS, platform = process.platform } = {}) {
-  const names = platform === 'win32' ? ['codex.exe', 'codex.cmd'] : ['codex']
-  for (const directory of (env.PATH ?? '').split(delimiter)) {
+  const windows = platform === 'win32'
+  const directories = (env.PATH ?? (windows ? env.Path : '') ?? '').split(delimiter)
+  for (const directory of directories) {
     // A relative PATH entry would resolve against whatever the current directory happens to be.
     if (!directory || !isAbsolute(directory)) continue
-    for (const name of names) {
-      const path = join(directory, name)
-      if (isExecutableFile(path)) return { found: true, path, source: 'path' }
-    }
+    const path = join(directory, windows ? 'codex.exe' : 'codex')
+    if (executableStat(path)) return { found: true, path, source: 'path' }
   }
-  for (const path of appLocations) if (isExecutableFile(path)) return { found: true, path, source: 'app' }
+  const locations = windows && appLocations === CODEX_APP_LOCATIONS ? windowsPrograms(env, directories) : appLocations
+  for (const path of locations) {
+    if (windows && !/\.exe$/i.test(path)) continue
+    if (executableStat(path)) return { found: true, path, source: 'app' }
+  }
   return { found: false }
 }
 

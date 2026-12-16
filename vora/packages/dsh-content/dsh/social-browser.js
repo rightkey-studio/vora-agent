@@ -4,7 +4,7 @@ import { EventEmitter } from 'node:events'
 import { existsSync, mkdirSync, renameSync, rmdirSync } from 'node:fs'
 import { lstat, readFile, readdir, rm } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, isAbsolute } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { SocialError } from './social-platforms.js'
@@ -72,7 +72,22 @@ export async function verifyBrowserBundle(directory, { arch = process.arch } = {
   return file
 }
 
+/** Verify the packaged source and manifest alongside the three unpacked Windows executables. */
+export async function verifyWindowsBrowser(directory = join(BUNDLES, 'win32-x64')) {
+  const manifest = JSON.parse(await readFile(join(directory, 'manifest.json'), 'utf8'))
+  const source = await readFile(join(directory, '../../SocialBrowser.cs'))
+  if (manifest.protocol !== WIRE_PROTOCOL || manifest.arch !== 'x64' || manifest.sourceHash !== hash(source)) throw Error('内容运营连接窗口版本不匹配')
+  for (const name of ['DSHContentBrowser.exe', 'Microsoft.Web.WebView2.Core.dll', 'WebView2Loader.dll']) {
+    const path = join(directory, name)
+    if (!(await lstat(path)).isFile() || hash(await readFile(path)) !== manifest.files[name]) throw Error('内容运营连接窗口校验失败：' + name)
+  }
+  return join(directory, 'DSHContentBrowser.exe')
+}
+
 async function binary() {
+  if (process.platform === 'win32' && process.arch === 'x64') {
+    try { return await verifyWindowsBrowser() } catch { throw unavailable() }
+  }
   if (process.platform !== 'darwin' || !['arm64', 'x64'].includes(process.arch)) throw new SocialError('browser-unavailable', '当前系统暂不支持内容运营连接窗口')
   try { return await verifyBrowserBundle(join(BUNDLES, 'darwin-' + process.arch)) } catch { throw unavailable() }
 }
@@ -186,6 +201,8 @@ async function migrateLegacyProfile(connection, platform, profile) {
 
 /** Opens a platform's connection window and returns a context with its single page. */
 export async function launchConnection({ platform, path, store = storeIdentifier(platform) }) {
+  const windows = process.platform === 'win32'
+  if (windows && (!Object.hasOwn(TITLES, platform) || !isAbsolute(path) || !(await lstat(path)).isDirectory())) throw unavailable()
   const connection = await start()
   const context = new EventEmitter(), page = new Page(connection)
   connection.once('exit', () => context.emit('close'))
@@ -199,9 +216,20 @@ export async function launchConnection({ platform, path, store = storeIdentifier
     await new Promise(resolve => { const timer = setTimeout(() => { connection.child.kill('SIGKILL'); resolve() }, 3000); connection.once('exit', () => { clearTimeout(timer); resolve() }) })
   }
   try {
-    await connection.send('open', { store, title: TITLES[platform], userAgentSuffix: USER_AGENT_SUFFIX })
-    await migrateLegacyProfile(connection, platform, path)
-  } catch (error) { await context.close(); throw error instanceof SocialError ? error : unavailable() }
+    if (windows) {
+      const profile = join(path, 'WebView2')
+      try { mkdirSync(profile) } catch (error) { if (error.code !== 'EEXIST') throw error }
+      if (!(await lstat(profile)).isDirectory()) throw unavailable()
+      await connection.send('open', { profile, title: TITLES[platform] })
+    } else {
+      await connection.send('open', { store, title: TITLES[platform], userAgentSuffix: USER_AGENT_SUFFIX })
+      await migrateLegacyProfile(connection, platform, path)
+    }
+  } catch (error) {
+    await context.close()
+    if (windows && error.message === 'runtime-missing') throw new SocialError('browser-unavailable', '请安装或修复 Microsoft Edge WebView2 运行时后重试')
+    throw error instanceof SocialError ? error : unavailable()
+  }
   return context
 }
 

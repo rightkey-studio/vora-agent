@@ -327,6 +327,14 @@ export class SocialLibrary {
       await this.enqueue(platform, signal, () => this.confirmAccount(session, signal))
       return
     }
+    if (process.platform === 'win32') {
+      // A guest page can retain the expired image after its scan ticket is cancelled.
+      if (session.qrRequested) {
+        await session.page.goto(PLATFORMS[platform].home, { waitUntil: 'load', timeout: 30000 })
+        current()
+      }
+      session.qrRequested = true
+    }
     const image = await this.authPage.prepare(session, signal)
     current()
     this.invalidate(platform)
@@ -364,11 +372,17 @@ export class SocialLibrary {
       await this.sessions.get(platform)?.context.close()
       this.sessions.delete(platform)
       if (record.hasSavedSession) {
-        // The login lives in the connection window's WebKit store; the directory keeps only local state. The
-        // store goes first, so a failure leaves the platform signed in and reported as such.
+        // WebKit stores live outside this directory. WebView2 releases files here after its controller closes.
         try { await this.clearConnectionData(platform) }
         catch { throw new SocialError('clear-failed', '无法清除连接窗口中的登录资料，请稍后重试') }
-        ensureOwnedDirectory(this.root); ensureOwnedDirectory(join(this.root, platform)); await rm(join(this.root, platform), { recursive: true, force: true })
+        ensureOwnedDirectory(this.root)
+        const directory = ensureOwnedDirectory(join(this.root, platform))
+        try {
+          await rm(directory, { recursive: true, force: true, maxRetries: process.platform === 'win32' ? 10 : 0 })
+        } catch (error) {
+          if (process.platform !== 'win32') throw error
+          throw new SocialError('clear-failed', '无法清除连接窗口中的登录资料，请关闭其他内容运营窗口后重试')
+        }
       }
       Object.assign(record, { state: 'disconnected', hasSavedSession: false, account: null, confirmedAt: null, pause: null, message: '', error: null, storageError: null })
     })()

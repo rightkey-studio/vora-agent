@@ -5,7 +5,9 @@ import { ensureOwnedDirectory } from './config.js'
 import { SocialError } from './social-platforms.js'
 
 const FILE = 'dsh-auth-state.json'
-const privateFile = stat => stat.isFile() && stat.uid === process.getuid() && (stat.mode & 0o7777) === 0o600
+const windows = process.platform === 'win32'
+const ownedDirectory = stat => stat.isDirectory() && !stat.isSymbolicLink() && (windows || stat.uid === process.getuid())
+const privateFile = stat => stat.isFile() && (windows || (stat.uid === process.getuid() && (stat.mode & 0o7777) === 0o600))
 const empty = () => ({ version: 1, account: null, confirmedAt: null, pause: null })
 
 function validate(value) {
@@ -24,20 +26,23 @@ export function loadSessionState(root, platform) {
   try {
     try {
       const directory = lstatSync(root)
-      if (!directory.isDirectory() || directory.isSymbolicLink() || directory.uid !== process.getuid()) throw new Error('Unsafe root')
+      if (!ownedDirectory(directory)) throw new Error('Unsafe root')
     } catch (error) {
       if (error.code === 'ENOENT') return { hasSavedSession: false, value: empty() }
       throw error
     }
     try {
       const directory = lstatSync(join(root, platform))
-      if (!directory.isDirectory() || directory.isSymbolicLink() || directory.uid !== process.getuid()) throw new Error('Unsafe profile')
+      if (!ownedDirectory(directory)) throw new Error('Unsafe profile')
     } catch (error) {
       if (error.code === 'ENOENT') return { hasSavedSession: false, value: empty() }
       throw error
     }
     const path = join(root, platform, FILE)
-    try { descriptor = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW) }
+    try {
+      if (windows && !privateFile(lstatSync(path))) throw new Error('Unsafe state file')
+      descriptor = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW)
+    }
     catch (error) { if (error.code === 'ENOENT') return { hasSavedSession: true, value: empty() }; throw error }
     const stat = fstatSync(descriptor)
     if (!privateFile(stat) || stat.size > 16384) throw new Error('Unsafe state file')
@@ -61,8 +66,10 @@ export function saveSessionState(root, platform, value) {
     fsyncSync(descriptor)
     closeSync(descriptor); descriptor = undefined
     renameSync(temporary, target); temporary = undefined
-    descriptor = openSync(directory, constants.O_RDONLY)
-    fsyncSync(descriptor)
+    if (!windows) {
+      descriptor = openSync(directory, constants.O_RDONLY)
+      fsyncSync(descriptor)
+    }
   } catch {
     throw new SocialError('state-unavailable', '无法保存本机登录状态，读取已暂停，请检查专用资料目录')
   } finally {
