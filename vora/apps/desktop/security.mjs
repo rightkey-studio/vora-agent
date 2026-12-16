@@ -1,0 +1,85 @@
+/** Native navigation, IPC, and local resource policy. */
+import { isAbsolute, join, relative, sep } from 'node:path'
+import { readFile, realpath } from 'node:fs/promises'
+
+/** Only this top-level document owns desktop IPC. */
+export const entry = 'vora-ui://app/index.html'
+
+/**
+ * Accept delivered legacy open requests without changing the legacy protocol owner.
+ * @param {unknown} value OS-supplied argument.
+ * @returns {boolean} Whether the request may activate the application.
+ */
+export function isOpenLink(value) {
+  return typeof value === 'string' && /^(?:vora-agent|dsh):\/\/open\/?$/u.test(value)
+}
+
+/**
+ * @param {Electron.WebContents} owner Current primary content.
+ * @param {Electron.IpcMainInvokeEvent} event Incoming invocation.
+ * @returns {boolean} Whether the sender is the current, trusted main frame.
+ */
+export function ownsFrame(owner, event) {
+  return Boolean(owner && !owner.isDestroyed() && event.sender === owner && event.senderFrame &&
+    event.senderFrame === owner.mainFrame && event.senderFrame.url.split('#')[0] === entry)
+}
+
+/**
+ * @param {unknown} error Local request failure.
+ * @returns {{ok:false,code:string}} Safe client error without raw transport details.
+ */
+export function failure(error) {
+  const code = error?.code
+  return { ok: false, code: typeof code === 'string' && /^[a-z][a-z0-9-]{0,63}$/u.test(code) ? code : 'request-failed' }
+}
+
+/**
+ * Restore only a usable window on a connected display.
+ * @param {object} state Persisted normal bounds and maximized state.
+ * @param {Array<object>} displays Available work areas.
+ * @returns {object} Initial window bounds.
+ */
+export function bounds(state, displays) {
+  const { x, y, width, height } = state ?? {}
+  if ([x, y, width, height].every(Number.isSafeInteger) && width >= 640 && height >= 440 &&
+      displays.some(area => area.x <= x && area.y <= y && x + width <= area.x + area.width &&
+        y + height <= area.y + area.height)) return { x, y, width, height }
+  return { width: Math.min(1180, displays[0].width), height: Math.min(800, displays[0].height) }
+}
+
+const types = new Map(Object.entries({
+  html: 'text/html', css: 'text/css', mjs: 'text/javascript', js: 'text/javascript',
+  png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', svg: 'image/svg+xml',
+  ico: 'image/x-icon', woff2: 'font/woff2', woff: 'font/woff',
+}))
+const policy = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+
+/**
+ * Serve packaged client files and per-window media capabilities. All other paths fail closed.
+ * @param {string} directory Packaged client directory.
+ * @param {object} workspace Window file grants.
+ * @param {Request} request Custom-protocol request.
+ * @returns {Promise<Response>} Local content or a generic failure.
+ */
+export async function resource(directory, workspace, request) {
+  const url = new URL(request.url)
+  if (url.protocol !== 'vora-ui:' || url.host !== 'app' || url.username || url.password ||
+      request.method !== 'GET' || url.search) return new Response(null, { status: 403 })
+  try {
+    const media = /^\/media\/([a-f\d-]{36})$/iu.exec(url.pathname)
+    if (media) return await workspace.media(media[1], request.headers.get('range'))
+    const name = decodeURIComponent(url.pathname.slice(1))
+    const type = types.get(name.split('.').at(-1))
+    if (!type || (type === 'text/html' && name !== 'index.html') ||
+        !name.split('/').every(part => /^[\w-][\w.-]*$/u.test(part))) return new Response(null, { status: 404 })
+    const file = await realpath(join(directory, name))
+    const rel = relative(await realpath(directory), file)
+    if (rel === '..' || rel.startsWith('..' + sep) || isAbsolute(rel)) return new Response(null, { status: 403 })
+    return new Response(await readFile(file), { headers: {
+      'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': policy,
+      'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer',
+    } })
+  } catch (error) {
+    return new Response(null, { status: error?.code === 'INVALID_RANGE' ? 416 : 404 })
+  }
+}

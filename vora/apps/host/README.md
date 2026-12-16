@@ -1,0 +1,27 @@
+# Vora 桌面 Host 通信
+
+[桌面主进程](../desktop/README.md)通过 [supervisor.mjs](supervisor.mjs) 启动独立 Host。主进程向子进程授予一个私有进程通信通道。页面只能通过 preload 请求[客户端 API](../../packages/client-api/README.md)中的操作。Host 对每次业务请求再次校验名称和参数。
+
+```text
+window.vora -> main frame check -> supervisor -> child
+                                                  |
+                             Vora services <--- DSH Profile
+                                    |
+                             terminal + session
+```
+
+1. 子进程校验 [protocol.json](protocol.json)、目标平台、引擎提交及安装文件摘要。它使用独占 SQLite 事务持有数据目录。在同一目录中启动另一个 Host 会收到 `home-in-use`。
+2. [入口](child.mjs)检查预装插件状态。主进程收到匹配的启动标识和协议版本后发布就绪事件。每次重新启动产生新的实例标识。
+3. [业务服务](service.mjs)使用伙伴服务、DSH 控制器和经认证的回环请求。认证信息只存在于 Host 子进程。进程间错误只传递公开错误码。终端要求当前任务和工作区同时匹配。[文件授权](../../packages/runtime-adapter/README.md)归桌面窗口管理。
+4. [持久化模块](state.mjs)把草稿版本和发送请求摘要写入 `vora-client-v1.sqlite`。每次发送先登记会话与请求 ID。重复 ID 的内容须一致。结果未知时调用 `partners/status` 读取原消息或队列。恢复连接后重新读取快照。客户端禁止自动重发。
+5. 关闭期间拒绝新请求。子进程取消待完成的操作，关闭终端和状态库，然后关闭 Profile。异常断开时，主进程最多自动重启三次。明确的版本错误或文件校验失败会终止启动。
+
+## 验证
+
+在项目根目录把 RUNTIME 替换为[独立 Host](../../independent/README.md)的绝对路径。测试使用临时目录、固定响应模型和模拟账号。终端测试在本机新建临时工作区，执行输出固定文本的命令。
+
+```sh
+node --test vora/apps/host/protocol.test.mjs
+node vora/apps/host/service-smoke.mjs RUNTIME
+node vora/apps/host/integration.mjs RUNTIME
+```

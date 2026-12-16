@@ -152,6 +152,7 @@ fs.writeFileSync(file, JSON.stringify(manifest))
   const layers = new Set(['platform', 'foundation', 'interaction', 'control', 'product'])
   for (const directory of await readdir(new URL('../packages/', import.meta.url))) {
     const pkg = JSON.parse(await readFile(new URL('../packages/' + directory + '/package.json', import.meta.url)))
+    if (pkg.private && pkg.name === '@vora/' + directory && !pkg.dsh) continue
     assert.match(directory, /^dsh-[a-z0-9-]+$/)
     assert.equal(pkg.name, '@dsh-plugins/' + directory)
     assert.equal(pkg.dsh.meta.name, directory)

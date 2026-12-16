@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vora Agent</title>
+  <link rel="stylesheet" href="app.css">
+  <script type="module" src="app.mjs"></script>
+</head>
+<body>
+  <header><strong>Vora Agent</strong><span id="connection">正在连接</span><button id="refresh">刷新</button><button id="new">新建任务</button></header>
+  <main>
+    <section id="messages" aria-label="任务消息" role="log"></section>
+    <aside id="approval" hidden><span id="reason"></span><button id="reject">拒绝</button><button id="allow">允许</button></aside>
+    <p id="status" role="status"></p>
+    <form>
+      <textarea id="draft" rows="3" placeholder="输入任务内容" aria-label="任务内容" disabled></textarea>
+      <footer><button id="query" type="button" hidden>查询发送结果</button><span id="saved"></span><button id="stop" type="button">停止</button><button id="send" disabled>发送</button></footer>
+    </form>
+  </main>
+</body>
+</html>

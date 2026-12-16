@@ -5,6 +5,9 @@ on:
     paths:
       - '.github/workflows/vora-independent-host.yml'
       - 'vora/independent/**'
+      - 'vora/apps/host/**'
+      - 'vora/apps/client/**'
+      - 'vora/apps/desktop/**'
       - 'vora/packages/**'
       - 'vora/package*.json'
       - 'vora/release.json'
@@ -12,6 +15,9 @@ on:
     paths:
       - '.github/workflows/vora-independent-host.yml'
       - 'vora/independent/**'
+      - 'vora/apps/host/**'
+      - 'vora/apps/client/**'
+      - 'vora/apps/desktop/**'
       - 'vora/packages/**'
       - 'vora/package*.json'
       - 'vora/release.json'
@@ -46,7 +52,7 @@ jobs:
           cache-dependency-path: vora/packages/dsh-content/resolver/go.sum
       - run: npm ci --prefix vora
       - name: Set isolated output paths
-        run: node -e "const p=require('node:path'),t=process.env.RUNNER_TEMP;require('node:fs').appendFileSync(process.env.GITHUB_ENV,'UPSTREAM='+p.join(t,'engine')+'\nVORA_RUNTIME='+p.join(t,'standalone')+'\n')"
+        run: node -e "const p=require('node:path'),t=process.env.RUNNER_TEMP;require('node:fs').appendFileSync(process.env.GITHUB_ENV,'UPSTREAM='+p.join(t,'engine')+'\nVORA_RUNTIME='+p.join(t,'standalone')+'\nVORA_WINDOW='+p.join(t,'window')+'\n')"
       - run: node vora/independent/export.mjs "${{ env.UPSTREAM }}"
       - run: pnpm install --frozen-lockfile --ignore-scripts
         working-directory: ${{ env.UPSTREAM }}
@@ -58,3 +64,13 @@ jobs:
       - run: node vora/independent/build.mjs "${{ env.UPSTREAM }}" "${{ env.VORA_RUNTIME }}" ${{ matrix.target }}
       - run: node --test vora/independent/profile/generate.test.mjs vora/independent/verify.test.mjs vora/independent/tests/verify-host.test.mjs
       - run: node vora/independent/tests/smoke.mjs "${{ env.VORA_RUNTIME }}"
+
+      - run: node --test vora/apps/desktop/desktop.test.mjs vora/apps/desktop/native-test.test.mjs vora/apps/host/protocol.test.mjs vora/packages/client-api/index.test.mjs vora/packages/runtime-adapter/index.test.mjs
+      - run: node vora/apps/host/service-smoke.mjs "${{ env.VORA_RUNTIME }}"
+      - run: node vora/apps/host/integration.mjs "${{ env.VORA_RUNTIME }}"
+      - run: node apps/desktop/node_modules/electron/install.js
+        working-directory: ${{ env.UPSTREAM }}
+      - run: node vora/independent/desktop.mjs "${{ env.VORA_RUNTIME }}" "${{ env.UPSTREAM }}/apps/desktop/node_modules/electron/dist" "${{ env.VORA_WINDOW }}"
+      - run: node vora/independent/desktop-test.mjs "${{ env.VORA_WINDOW }}"
+        env:
+          VORA_NATIVE_CI: "1"

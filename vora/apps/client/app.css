@@ -1,0 +1,18 @@
+* { box-sizing: border-box }
+body { margin: 0; color: #242422; background: #fafaf8; font: 15px/1.6 system-ui, sans-serif; height: 100dvh; display: flex; flex-direction: column }
+header, footer, aside { display: flex; align-items: center; gap: 12px }
+header { padding: 14px 24px; border-bottom: 1px solid #ddd }
+header span, footer span, aside span { flex: 1; color: #60605d; font-size: 13px }
+main { width: min(820px, 96%); margin: auto; padding: 12px 16px 24px; display: flex; flex-direction: column; flex: 1; min-height: 0 }
+section { overflow: auto; flex: 1 }
+article { white-space: pre-wrap; padding: 12px; overflow-wrap: anywhere }
+article[data-role=user] { margin-left: auto; max-width: 75%; width: fit-content; background: #ebebe7; border-radius: 14px }
+button, textarea { font: inherit; color: inherit; border: 0; background: transparent }
+button { padding: 5px 14px; border-radius: 8px; cursor: pointer }
+button:hover { background: #e9e9e7 }
+#send, #allow { background: #252525; color: white }
+button:disabled { opacity: .45; cursor: default }
+form, aside { background: white; padding: 12px; border: 1px solid #d7d7d5; border-radius: 16px }
+[hidden] { display: none }
+textarea { resize: vertical; width: 100%; min-height: 66px; max-height: 30vh }
+#status { color: #825019; font-size: 14px }

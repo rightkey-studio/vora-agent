@@ -1,0 +1,229 @@
+/** Packaged Electron acceptance. Uses disposable grants and no operating-system protocol registration. */
+import assert from 'node:assert/strict'
+import { app, BrowserWindow, Menu } from 'electron'
+import { mkdirSync, mkdtempSync, truncateSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { entry } from './security.mjs'
+
+function wave() {
+  const buffer = Buffer.alloc(8044)
+  buffer.write('RIFF')
+  buffer.writeUInt32LE(buffer.length - 8, 4)
+  buffer.write('WAVEfmt ', 8)
+  buffer.writeUInt32LE(16, 16)
+  buffer.writeUInt16LE(1, 20)
+  buffer.writeUInt16LE(1, 22)
+  buffer.writeUInt32LE(8000, 24)
+  buffer.writeUInt32LE(16000, 28)
+  buffer.writeUInt16LE(2, 32)
+  buffer.writeUInt16LE(16, 34)
+  buffer.write('data', 36)
+  buffer.writeUInt32LE(8000, 40)
+  return buffer
+}
+
+/**
+ * @param {string} root Test directory.
+ * @returns {Function} Deterministic substitute for OS dialog selection.
+ */
+export function picker(root) {
+  const dir = mkdtempSync(join(root, 'files-'))
+  const project = join(dir, 'project')
+  const audio = join(dir, 'sample.wav')
+  const large = join(dir, 'large.bin')
+  mkdirSync(project)
+  writeFileSync(audio, wave())
+  writeFileSync(large, 'test')
+  truncateSync(large, 32 * 1024 * 1024)
+  return async (_window, options) => ({
+    canceled: false,
+    filePaths: options.properties.includes('openDirectory') ? [project] : [audio, large],
+  })
+}
+
+/**
+ * @param {object} context Primary window, native callbacks and result collector.
+ * @returns {Promise<void>} Resolves after the live renderer exercises the isolated broker.
+ */
+export async function run({ window, tray, report, openLink, bridge, saveState, loadState, testPid }) {
+  const contents = window.webContents
+  const run = code => contents.executeJavaScript(code, true)
+  const check = async (name, action) => {
+    report.phase = name
+    await action()
+    report.checks.push(name)
+  }
+  await check('ready', async () => {
+    assert.equal(contents.getURL(), entry)
+    assert(app.hasSingleInstanceLock())
+    assert.equal(await run(`new Promise(resolve => {
+      if (document.body.dataset.ready === 'yes') return resolve(true)
+      const observer = new MutationObserver(() => {
+        if (document.body.dataset.ready === 'yes') { observer.disconnect(); resolve(true) }
+      })
+      observer.observe(document.body, {attributes:true})
+    })`), true)
+    assert.equal(await run(`window.vora.request('host/status',{}).then(value => value.state)`), 'ready')
+  })
+  await check('sandbox', async () => {
+    assert.equal(await run(`typeof require === 'undefined' && typeof process === 'undefined' &&
+      Object.keys(window.vora).sort().join(',') === 'request,subscribe'`), true)
+    const outsider = await bridge.request({ sender: {}, senderFrame: contents.mainFrame }, 'host/status', {})
+    assert.equal(outsider.ok, false)
+    const child = await bridge.request({ sender: contents, senderFrame: { url: entry } }, 'host/status', {})
+    assert.equal(child.ok, false)
+    assert(await run(`window.vora.request('files/list',{projectId:'ungranted'}).then(() => false, () => true)`))
+    assert(await run(`window.vora.request('invalid/action',{}).then(() => false, () => true)`))
+  })
+  await check('window', async () => {
+    assert.equal(window.getTitle().length > 0, true)
+    assert(window.isMovable() && window.isResizable())
+    assert(!tray.isDestroyed())
+    window.close()
+    assert(!window.isVisible())
+    tray.emit('click')
+    assert(window.isVisible())
+    assert(!openLink('vora-agent://open?token=unexpected'))
+    window.hide()
+    assert(openLink('vora-agent://open'))
+    assert(window.isVisible())
+    saveState()
+    assert.equal(loadState().width, window.getNormalBounds().width)
+    const factor = contents.getZoomFactor()
+    contents.setZoomFactor(1.2)
+    assert(Math.abs(contents.getZoomFactor() - 1.2) < 0.01)
+    contents.setZoomFactor(factor)
+    const menu = Menu.getApplicationMenu()
+    assert(menu.getMenuItemById('settings').accelerator)
+    assert(menu.getMenuItemById('newChat').accelerator)
+  })
+  await check('file-grants', async () => {
+    await run(`(async () => {
+      window.testFiles = await window.vora.request('desktop/pickFiles',{})
+      window.testProject = await window.vora.request('desktop/pickDirectory',{})
+    })()`)
+    assert(await run(`testFiles.length === 2 && !testFiles.some(file => 'path' in file) &&
+      testFiles[1].size === 33554432 && Boolean(testProject.projectId)`))
+    const fake = await run(`window.vora.request('desktop/pickFiles',{path:'secret'}).then(() => false, () => true)`)
+    assert(fake)
+    const event = { sender: contents, senderFrame: contents.mainFrame }
+    assert.equal(bridge.drop(event, ['relative']).ok, false)
+  })
+  await check('media-range', async () => {
+    assert(await run(`(async () => {
+      const url = '/media/' + testFiles[0].fileId
+      const response = await fetch(url,{headers:{Range:'bytes=0-3'}})
+      return response.status === 206 && await response.text() === 'RIFF'
+    })()`))
+  })
+  await check('media-playback', async () => {
+    assert(await run(`(async () => {
+      const audio = new Audio('/media/' + testFiles[0].fileId)
+      audio.muted = true
+      await audio.play()
+      audio.pause()
+      return audio.duration > 0
+    })()`))
+  })
+  await check('transfer-cancel', async () => {
+    assert(await run(`(async () => {
+      const upload = window.vora.request('files/upload',{...testProject,fileId:testFiles[1].fileId,name:'stop.bin'},'cancel-me')
+        .then(() => false,error => error.message.includes('cancelled'))
+      const cancelled = await window.vora.request('desktop/cancel',{id:'cancel-me'})
+      return cancelled && await upload
+    })()`))
+  })
+  await check('transfer', async () => {
+    assert(await run(`(async () => {
+      const file = testFiles[1]
+      await window.vora.request('files/upload',{...testProject,fileId:file.fileId,name:'complete.bin'})
+      const saved = await window.vora.request('files/download',{...testProject,name:'complete.bin'})
+      const bytes = await window.vora.request('files/read',{fileId:saved.fileId,offset:0,length:4})
+      return saved.size === file.size && bytes[0] === 116
+    })()`))
+  })
+  await check('window-isolation', async () => {
+    const other = new BrowserWindow({
+      show: false,
+      webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false,
+        preload: join(import.meta.dirname, 'preload.cjs') },
+    })
+    try {
+      await other.loadURL('data:text/html,<title>Test</title>')
+      assert(await other.webContents.executeJavaScript(
+        "window.vora.request('host/status',{}).then(() => false, () => true)"))
+      const outside = { sender: other.webContents, senderFrame: other.webContents.mainFrame }
+      assert.equal(bridge.drop(outside, []).ok, false)
+    } finally {
+      other.destroy()
+    }
+  })
+  const waitFor = async expression => {
+    const deadline = Date.now() + 18000
+    while (Date.now() < deadline) {
+      if (await run(expression)) return
+      await new Promise(resolve => setTimeout(resolve, 100))
+    }
+    throw Object.assign(new Error('Desktop check timed out'), { code: 'timeout' })
+  }
+  const type = async (text, send) => {
+    await waitFor("!document.getElementById('draft').disabled")
+    await run(`(() => {
+      const input = document.getElementById('draft')
+      input.value = ${JSON.stringify(text)}
+      input.dispatchEvent(new Event('input', {bubbles:true}))
+      if (${send}) document.getElementById('send').click()
+    })()`)
+    await waitFor("!document.getElementById('draft').disabled && document.getElementById('saved').textContent === '草稿已保存'")
+  }
+  const assistants = "document.querySelectorAll('article[data-role=assistant]').length"
+  const approvalClosed = "document.getElementById('approval').hidden"
+  await check('task-send', async () => {
+    if (await run("document.querySelectorAll('article').length > 0")) {
+      await run("window.oldChat = localStorage.activeChat; document.getElementById('new').click()")
+      await waitFor('window.oldChat !== localStorage.activeChat')
+    }
+    await type('桌面发送', true)
+    await waitFor(assistants + ' >= 1')
+    await run(`window.firstSend = { chatId: localStorage.activeChat,
+      clientId: localStorage.getItem('lastSend:' + localStorage.activeChat), text:'桌面发送' }`)
+    assert(await run("window.vora.request('partners/send',firstSend).then(value => value.duplicate)"))
+  })
+  await check('task-approve', async () => {
+    await type('#审批', true)
+    await waitFor('!' + approvalClosed)
+    await run("document.getElementById('allow').click()")
+    await waitFor(approvalClosed + ' && ' + assistants + ' >= 2')
+  })
+  await check('task-interrupt', async () => {
+    await type('#审批', true)
+    await waitFor('!' + approvalClosed)
+    await run("document.getElementById('stop').click()")
+    await waitFor(approvalClosed)
+  })
+  await check('host-restart', async () => {
+    await type('#慢', true)
+    await type('桌面草稿', false)
+    await run(`window.offlineSeen = false; window.onlineAgain = false
+      void window.vora.subscribe(event => {
+        if (event.type !== 'host.status') return
+        if (event.state === 'disconnected') window.offlineSeen = true
+        if (window.offlineSeen && event.state === 'ready') window.onlineAgain = true
+      })`)
+    report.phase = 'terminate-host'
+    const pid = testPid()
+    assert(Number.isInteger(pid) && pid > 1 && pid !== process.pid)
+    process.kill(pid, 'SIGKILL')
+    await waitFor("window.onlineAgain && !document.getElementById('draft').disabled")
+    report.phase = 'verify-reconnected-task'
+    assert.notEqual(testPid(), pid)
+    assert(await run("localStorage.activeChat === firstSend.chatId && document.getElementById('draft').value === '桌面草稿'"))
+    assert(await run("window.vora.request('draft/get',{chatId:firstSend.chatId}).then(value => value.text === '桌面草稿')"))
+    assert(await run("window.vora.request('partners/send',firstSend).then(value => value.duplicate)"))
+    assert(await run("Array.from(document.querySelectorAll('article')).filter(el => el.textContent === '桌面发送').length === 1"))
+    await run("document.getElementById('query').click()")
+    await waitFor("document.getElementById('status').textContent.length > 0")
+  })
+  const { runNative } = await import('./native-test.mjs')
+  await runNative({ window, report })
+}

@@ -1,0 +1,12 @@
+# Vora 客户端操作
+
+[请求与结果类型](index.d.mts)描述渲染进程可以调用的业务操作。[校验器](index.mjs)拒绝未知操作、额外字段及无效参数。主进程和 Host 各自在接收端执行校验。窗口身份、项目归属及审批有效性由对应服务检查。具体业务插件返回的扩展字段由插件维护。
+
+```js
+const client = createClient(transport)
+const status = await client.request('partners/status', { chatId, clientId }, { signal, timeoutMs: 5000 })
+```
+
+transport 接收操作名、参数和包含 signal 的对象。默认期限为 30 秒。取消与超时会中止传输。已提交的操作可能已经生效。发送中断后用原 chatId 和 clientId 查询状态。收到 unknown-outcome 时禁止自动重发。事件游标包含 epoch 和 seq。收到 reset 时重新请求 partners/chat。
+
+在仓库根目录运行 `node --test vora/packages/client-api/index.test.mjs`。测试逐项验证模拟传输成功、非法输入、取消和超时。

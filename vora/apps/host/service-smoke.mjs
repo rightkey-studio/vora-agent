@@ -1,0 +1,135 @@
+// Exercise the independently built Host across a process restart, without a desktop or real account.
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { mkdtempSync, mkdirSync, realpathSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { createService } from './service.mjs'
+
+async function verifyTerminal(ctx, request, root) {
+  const path = join(root, 'workspace')
+  mkdirSync(path)
+  const workspace = await ctx.workspaceRegistry.create(path)
+  const { id: chatId } = await request('tasks/draft', { workingDir: workspace.path })
+  const owner = { chatId, workspaceId: workspace.id }
+  const signal = AbortSignal.timeout(12000)
+  const { terminalId } = await request('terminal/open', owner, signal)
+  const target = { ...owner, terminalId }
+  try {
+    await assert.rejects(request('terminal/read', { ...target, workspaceId: randomUUID() }), { code: 'access-denied' })
+    const text = process.platform === 'win32' ? "Write-Output ('vora-' + 'ready')" : "printf '%s%s\\n' vora- ready"
+    await request('terminal/send', { ...target, text, submit: true }, signal)
+    let view = await request('terminal/read', target, signal)
+    while (!view.text.includes('vora-ready')) {
+      if (view.state !== 'running') throw Error('Terminal ended before output: ' + view.state)
+      view = await request('terminal/read', { ...target, after: view.revision }, signal)
+    }
+  } finally {
+    await request('terminal/close', target)
+  }
+  await assert.rejects(request('terminal/read', target), { code: 'access-denied' })
+}
+
+async function verify(service, root, mode, ctx) {
+  const { request } = service
+  if (mode === 'terminal') return verifyTerminal(ctx, request, root)
+  const file = join(root, 'task.json')
+  if (mode === 'resume') {
+    const payload = JSON.parse(readFileSync(file, 'utf8'))
+    const { chatId, clientId, text } = payload
+    assert.equal((await request('partners/status', { chatId, clientId })).status, 'accepted')
+    assert((await request('partners/send', payload)).duplicate)
+    assert.equal((await request('draft/get', { chatId })).text, 'draft')
+    const snapshot = await request('partners/chat', { chatId })
+    assert.equal(snapshot.messages.filter(row => row.clientId === clientId).length, 1)
+    await assert.rejects(request('partners/send', { ...payload, text: text + '?' }), { code: 'conflict' })
+    const signal = AbortSignal.timeout(10000)
+    const before = snapshot.messages.filter(row => row.role === 'assistant').length
+    await request('partners/send', { chatId, clientId: randomUUID(), text: 'continue' }, signal)
+    let restored = await request('partners/chat', { chatId }, signal)
+    while (restored.messages.filter(row => row.role === 'assistant').length === before) {
+      await request('partners/events', { chatId, cursor: restored.cursor }, signal)
+      restored = await request('partners/chat', { chatId }, signal)
+    }
+    assert.equal(restored.messages.filter(row => row.role === 'assistant').length, before + 1)
+    return
+  }
+  for (const operation of ['models/list', 'plugins/list', 'workspaces/list', 'settings/list', 'dsh-vora/session/get',
+    'dsh-content/social/status', 'dsh-news/changes/version', 'dsh-organizer/shell/get', 'partners/list', 'tasks/list']) {
+    assert(await request(operation, {}), operation)
+  }
+  await assert.rejects(request('tasks/draft', { workingDir: root }), { code: 'access-denied' })
+  const { id: chatId } = await request('tasks/draft', {})
+  await assert.rejects(request('terminal/open', { chatId, workspaceId: 'unknown' }), { code: 'access-denied' })
+  const draft = { chatId, text: 'draft', revision: 0 }
+  assert.equal((await request('draft/save', draft)).revision, 1)
+  await assert.rejects(request('draft/save', draft), { code: 'conflict' })
+  const wait = async predicate => {
+    const signal = AbortSignal.timeout(10000)
+    for (;;) {
+      const snapshot = await request('partners/chat', { chatId }, signal)
+      if (predicate(snapshot)) return snapshot
+      await request('partners/events', { chatId, cursor: snapshot.cursor }, signal)
+    }
+  }
+  const message = text => ({ chatId, clientId: randomUUID(), text })
+  const payload = message('hello')
+  assert.equal((await request('partners/status', { chatId, clientId: payload.clientId })).status, 'unknown')
+  await assert.rejects(request('partners/send', payload, AbortSignal.abort()), { code: 'cancelled' })
+  assert.equal((await request('partners/send', payload)).duplicate, false)
+  await wait(chat => chat.messages.some(row => row.content.text === 'offline-ok'))
+  writeFileSync(file, JSON.stringify(payload))
+  for (const decision of ['allow', 'stop']) {
+    await request('partners/send', message('#审批'))
+    const chat = await wait(chat => chat.interactions.length === 1)
+    const answer = { chatId, interactionId: chat.interactions[0].id, answer: { decision: 'allow' } }
+    if (decision === 'allow') await request('partners/respond', answer)
+    else assert((await request('partners/interrupt', { chatId })).interrupted)
+    await wait(chat => !chat.interactions.length && !chat.task.running)
+    await assert.rejects(request('partners/respond', answer), { code: 'not-found' })
+  }
+}
+
+const runtime = realpathSync(process.argv[2])
+const mode = process.argv[3]
+if (mode) {
+  const root = process.cwd()
+  const home = join(root, 'home')
+  assert.equal(process.env.DSH_HOME, home)
+  const { start } = await import(pathToFileURL(join(runtime, 'boot.mjs')))
+  const app = await start({ home, port: 0 })
+  let code = 1
+  try {
+    const service = await createService({ ctx: app.ctx, home, runtime, testMode: true })
+    try { await verify(service, root, mode, app.ctx) } finally { await service.close() }
+    writeFileSync(join(root, mode + '.ok'), 'ok')
+    code = 0
+  } catch (error) { console.error(error) }
+  finally { await app.shutdown.shutdown(code) }
+} else {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'vora-service-')))
+  try {
+    mkdirSync(join(root, 'home'))
+    for (const stage of ['seed', 'resume', 'terminal']) {
+      const args = [process.execPath, import.meta.filename, runtime, stage]
+      // The real terminal installs the DSH sandbox and calls macOS ps during teardown.
+      // macOS rejects nested sandbox-exec and denies ps in the outer write-only fixture.
+      if (process.platform === 'darwin' && stage !== 'terminal') args.unshift('/usr/bin/sandbox-exec', '-D', 'ROOT=' + root,
+        '-p', '(version 1)(allow default)(deny file-write*)(allow file-write* (subpath (param "ROOT")) (literal "/dev/null"))')
+      const proc = spawnSync(args[0], args.slice(1), {
+        cwd: root, timeout: 45000, killSignal: 'SIGKILL', stdio: 'inherit',
+        env: { PATH: process.env.PATH, SHELL: process.platform === 'darwin' ? '/bin/bash' : undefined, SystemRoot: process.env.SystemRoot, HOME: root, USERPROFILE: root,
+          TMPDIR: root, TEMP: root, TMP: root, APPDATA: root, LOCALAPPDATA: root, CODEX_HOME: join(root, '.codex'),
+          DSH_HOME: join(root, 'home'), DSH_PLUGINS_HOME: join(root, 'plugins'), DSH_VORA_PROVIDER: 'mock' },
+      })
+      if (proc.error) throw proc.error
+      assert.equal(proc.status, 0)
+      assert.equal(readFileSync(join(root, stage + '.ok'), 'utf8'), 'ok')
+      console.log('service ' + stage + ' passed')
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true, maxRetries: 4, retryDelay: 80 })
+  }
+}
