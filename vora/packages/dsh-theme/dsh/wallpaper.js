@@ -13,6 +13,8 @@ const h = React.createElement
 // `--vora-stage`, so re-declaring it here carries the translucency into all of them without touching their rules.
 // Reduced transparency and forced colours drop the wallpaper and keep the solid shell.
 const { frame, rail } = STAGE_SELECTORS
+const sidebar = '[data-slot="sidebar"] > *'
+const scrollFade = '[data-sidebar-scrollport] + [aria-hidden="true"]'
 const STAGE_SHARE = 0.5
 const veiled = (color, percent) => `color-mix(in srgb, ${color} ${percent}%, transparent)`
 
@@ -26,8 +28,9 @@ export function wallpaperCss({ wallpaperVisibility, wallpaperBlur }) {
 .dsh-theme-wallpaper>i{position:absolute;inset:${-wallpaperBlur * 3}px;background:center/cover no-repeat;filter:blur(${wallpaperBlur}px);opacity:0;transition:opacity 150ms cubic-bezier(.4,0,.2,1)}
 .dsh-theme-wallpaper>i[data-ready]{opacity:1}
 .dsh-theme-wallpaper::after{content:"";position:absolute;inset:0;background:${veiled('var(--vora-shell)', veil)}}
-:root:root body ${frame},:root:root body ${rail}{background:transparent}
-@media (prefers-reduced-transparency: reduce), (forced-colors: active){.dsh-theme-wallpaper{display:none}:root:root body ${frame}{background:var(--dsw-alias-bg-base)}:root:root body ${rail}{background:var(--dsw-specific-sidebar-fill)}:root:root body,:root:root body[data-ds-dark-theme]{--vora-stage:initial}}
+:root:root body ${frame},:root:root body ${rail},:root:root body ${sidebar}{background:transparent}
+:root:root body ${scrollFade}{display:none}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active){.dsh-theme-wallpaper{display:none}:root:root body ${frame}{background:var(--dsw-alias-bg-base)}:root:root body ${rail},:root:root body ${sidebar}{background:var(--dsw-specific-sidebar-fill)}:root:root body ${scrollFade}{display:revert}:root:root body,:root:root body[data-ds-dark-theme]{--vora-stage:initial}}
 @media (prefers-reduced-motion: reduce){.dsh-theme-wallpaper>i{transition:none}}`
 }
 

@@ -170,6 +170,7 @@ for (const platform of ['web', 'darwin', 'win32']) {
   assert.equal(computed('[data-windows-menu]').display, platform === 'win32' ? 'none' : 'block')
   if (platform === 'win32') {
     assert.equal(computed('.frame').paddingTop, '0px')
+    assert.equal(computed('body').getPropertyValue('--vora-windows-caption-fill').trim(), 'transparent')
     assert.match(document.querySelector('[data-dsh-theme="windows-titlebar"]').textContent, /env\(titlebar-area-width/)
   }
   const layer = window.document.querySelector('body > .dsh-theme-wallpaper')
@@ -235,9 +236,11 @@ for (const platform of ['web', 'darwin', 'win32']) {
   assert.ok(css.includes(`--vora-stage:color-mix(in srgb, ${VORA_COLORS.light.stage} 20%, transparent)`))
   assert.ok(css.includes('background:color-mix(in srgb, var(--vora-shell) 40%, transparent)'))
   assert.match(css, /prefers-reduced-transparency: reduce\), \(forced-colors: active\)\{\.dsh-theme-wallpaper\{display:none\}/)
-  const shell = new JSDOM(`<html><head><style>${SHELL_CSS}${css}</style></head><body><div data-slot="root"><div class="frame"><div class="rail"><div data-slot="sidebar"></div></div></div></div></body></html>`)
+  const shell = new JSDOM(`<html><head><style>.sidebar-root{background:rgb(17,17,17)}.fade{display:block}${SHELL_CSS}${css}</style></head><body><div data-slot="root"><div class="frame"><div class="rail"><div data-slot="sidebar"><div class="sidebar-root"><div data-sidebar-scrollport></div><span aria-hidden="true" class="fade"></span></div></div></div></div></div></body></html>`)
   const background = selector => shell.window.getComputedStyle(shell.window.document.querySelector(selector)).backgroundColor
   assert.equal(background('.frame'), 'rgba(0, 0, 0, 0)'); assert.equal(background('.rail'), 'rgba(0, 0, 0, 0)')
+  assert.equal(background('.sidebar-root'), 'rgba(0, 0, 0, 0)', 'Windows/non-darwin SidebarRoot clears over wallpaper')
+  assert.equal(shell.window.getComputedStyle(shell.window.document.querySelector('.fade')).display, 'none', 'Windows sidebar bottom fade hides over wallpaper')
   shell.window.close()
 }
 
