@@ -1,0 +1,68 @@
+{
+  "id": "minimax_h3_i2v",
+  "name": "MiniMax-H3 INT4 图生视频",
+  "engine": "tela",
+  "kind": "video",
+  "default": true,
+  "defaults": {
+    "width": 768,
+    "height": 1344,
+    "frames": 97,
+    "shift": "7/3",
+    "audio": "generate",
+    "checkpoint": "minimax-h3-fl2va-int4.safetensors",
+    "text_encoder": "qwen3vl_32b_minimax_h3_int4.safetensors",
+    "lora": "pika_h3_flex_fl2va_v1_bf16.safetensors:1.0:branch",
+    "knots": "1,0.972973,0.923077,0.8,0.571429,0.333333,0"
+  },
+  "limits": {
+    "width": { "min": 512, "max": 1344, "multiple_of": 32 },
+    "height": { "min": 512, "max": 1344, "multiple_of": 32 },
+    "frames_choices": [97, 121],
+    "audio_choices": ["generate", "none"]
+  },
+  "required_models": [
+    {
+      "role": "checkpoint",
+      "category": "checkpoints",
+      "filename": "minimax-h3-fl2va-int4.safetensors",
+      "target_dir": "diffusion_models"
+    },
+    {
+      "role": "text_encoder",
+      "category": "text_encoders",
+      "filename": "qwen3vl_32b_minimax_h3_int4.safetensors",
+      "target_dir": "text_encoders"
+    },
+    {
+      "role": "video_vae",
+      "category": "vaes",
+      "filename": "minimax_h3_video_vae_int8_convrot.safetensors",
+      "target_dir": "vae"
+    },
+    {
+      "role": "audio_vae",
+      "category": "vaes",
+      "filename": "minimax_h3_audio_vae_fp32.safetensors",
+      "target_dir": "vae"
+    },
+    {
+      "role": "lora",
+      "category": "loras",
+      "filename": "pika_h3_flex_fl2va_v1_bf16.safetensors",
+      "target_dir": "loras"
+    }
+  ],
+  "vram": {
+    "min_free_mib": 11264,
+    "measured": {
+      "gpu": "NVIDIA GeForce RTX 4060 Ti 16GB",
+      "resolution": "768x1344",
+      "frames": 97,
+      "shift": "7/3",
+      "peak_used_mib": 15815,
+      "after_release_free_mib": 14106,
+      "elapsed_s": 201.3
+    }
+  }
+}

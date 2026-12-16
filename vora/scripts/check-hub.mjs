@@ -26,8 +26,11 @@ assert.throws(() => hub.applyConfigPatch(boundedNumberPlugin, { maxDevices: 17 }
 // No range is assumed: a number field must declare its own, and every package's number fields do, around their default.
 assert.throws(() => hub.applyConfigPatch({ id: 'p', schema: { fields: [{ key: 'n', type: 'number' }] } }, { n: 2 }, {}), /declares no range/)
 const { readdir } = await import('node:fs/promises')
+const ALLOWED_PLUGIN_STAGES = new Set(['beta'])
 for (const name of await readdir(new URL('../packages/', import.meta.url))) {
   const manifest = JSON.parse(await readFile(new URL(`../packages/${name}/package.json`, import.meta.url), 'utf8').catch(() => '{}'))
+  const stage = manifest.dsh?.meta?.stage
+  assert.ok(stage === undefined || ALLOWED_PLUGIN_STAGES.has(stage), `${name} declares unsupported dsh.meta.stage: ${stage}`)
   for (const field of manifest.dsh?.meta?.configSchema?.fields ?? []) {
     if (field.type !== 'number') continue
     assert.ok(Number.isSafeInteger(field.min) && Number.isSafeInteger(field.max) && field.min <= field.default && field.default <= field.max, `${name}.${field.key} declares a range holding its default`)
@@ -162,6 +165,7 @@ assert.match(clientBundle, /window\.__ModuleLoader__\.load/)
     plugin('grouped', { schema: { fields: [field('words', { type: 'textarea', default: '', group: '本地唤醒' })] }, panel: { group: '本地唤醒' } }),
     plugin('keyed', { schema: { fields: [field('apiKey', { type: 'secret' })] }, hasSecrets: { apiKey: false } }),
     plugin('prompts', { layer: 'product', schema: { contextRulesHidden: true, fields: [field('rule', { type: 'textarea', default: 'x', emptyUsesDefault: true, contextRule: 'rule' })] } }),
+    plugin('beta-demo', { layer: 'product', stage: 'beta', schema: null }),
     plugin('voice-demo', { placement: 'voice', panel: {}, schema: { fields: [field('greeting', { type: 'text', default: 'hi' })] } }),
     plugin('theme-demo', { placement: 'appearance', panel: {}, schema: { fields: [field('greeting', { type: 'text', default: 'hi' })] } }),
     plugin('vora', { placement: 'hidden', layer: 'platform' }),
@@ -381,6 +385,8 @@ assert.match(clientBundle, /window\.__ModuleLoader__\.load/)
     assert.equal(value(keyed, 'apiKey'), '', 'a stored secret leaves the field empty')
     const prompts = card('prompts')
     assert.equal(prompts.querySelector('button.dshp-card-toggle'), null, 'plugin-owned prompt rules leave nothing to configure here')
+    assert.equal(card('beta-demo').querySelector('.dshp-row-main .dshp-badge[data-stage="beta"]')?.textContent, 'Beta', 'a beta plugin shows the Beta badge beside its name')
+    assert.equal(card('demo').querySelector('[data-stage]'), null, 'a plugin without a stage shows no stage badge')
     assert.equal(card('voice-demo'), null, 'a plugin with a page of its own is not on the Plugins page')
     assert.equal(card('vora'), null, 'a hidden plugin is not in settings')
     assert.deepEqual([...document.querySelectorAll('.dshp-layer-heading')].map(node => node.textContent), ['插件应用', '扩展能力'])
@@ -421,6 +427,9 @@ assert.deepEqual(hub.settingsPanel({ group: '本地唤醒', extra: 1 }), { group
 assert.equal(hub.settingsPlacement(undefined), 'plugins')
 assert.equal(hub.settingsPlacement('voice'), 'voice')
 assert.equal(hub.settingsPlacement('sidebar'), 'plugins', 'an unknown placement falls back to the Plugins page')
+assert.equal(hub.pluginStage(undefined), null)
+assert.equal(hub.pluginStage('beta'), 'beta')
+assert.equal(hub.pluginStage('alpha'), null, 'unknown stages are ignored')
 // Every declared panel is registered under the same meta id the card dispatches on, and nothing else claims the slot.
 {
   const { readdir } = await import('node:fs/promises')

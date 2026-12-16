@@ -3091,3 +3091,22 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 依赖分离：凡只被 `scripts/build-clients.mjs` 打进 `dsh/client.js`、Host（`dsh/index.js`）运行期绝不导入的包（如 `@tailwindcss/oxide`、`@tailwindcss/node`、`tailwindcss`、`@base-ui/react`、`motion`、`react-router`、`react-day-picker`、`radix-ui`、`@hugeicons/*`）应声明在 `devDependencies` 而非 `dependencies`，避免把 Rust 原生二进制与巨量前端构建依赖打进桌面安装包（调整后须同步 `vora/package-lock.json`）。
 - 白名单：各插件 `package.json` 声明 `files` 白名单，只保留 Host 运行期文件、`dsh/client.js`、运行期素材（壁纸/规则/技能/变更日志）与许可证文本，排除已内联进 `client.js` 的字体原文件、`client.source.js`、`dsh/ui`、`client/` 等构建源码。
 - 回归验证：`apps/desktop/tests/runtime-file-policy.spec.ts` 覆盖 `win32-x64` / `darwin-arm64` / `darwin-x64` 裁剪；`scripts/check-upstream-changes.mjs`、`scripts/check-theme.mjs`、`scripts/check-hub.mjs` 与各插件 `npm pack --dry-run` 核对运行期文件闭包完整。
+
+## KB-317：Windows 本地 AIGC 引擎（ComfyUI / Tela）显存调度、轮询竞态与子进程回收
+
+- 适用：`packages/dsh-win-aigc/core`（Windows 11 x64 + RTX 4060 Ti 16 GB，ComfyUI 0.48.0，sfumato tela 0.5.21，uv 0.8.13）；2026-12-17 实机验证。
+- ComfyUI `/free` 异步释放与显存口径：`POST /free`（`unload_models=true, free_memory=true`）仅置队列标志并在 <1 ms 返回 HTTP 200，t+0.08 s 仍占用 9.4–10.5 GiB，至 t+0.53–0.78 s 才释放回基线；且 `/system_stats` 的 `vram_free` 比 `nvidia-smi` 高 1.2–1.6 GiB。切引擎释放后必须轮询 `nvidia-smi` 直至连续稳定，不能在 HTTP 200 返回后立即启动下一引擎。
+- ComfyUI 轮询完成态竞态：实机验收暴露了先查 `/history/{id}` 再查 `/queue` 的 TOCTOU 竞态——任务在两次 HTTP 请求间隙完成时，`/history` 尚未写入而 `/queue` 已出队，导致已成功任务被误判为 `job_interrupted`。必须严格先查 `/queue`、不在队列中再查 `/history/{id}`，并在空结果时做一次短暂复查。
+- Windows WDDM 热缓存与同引擎连续调度：Windows WDDM 下 `nvidia-smi --query-compute-apps` 的逐进程显存返回 `[N/A]`，ComfyUI 在 `cudaMallocAsync` 下 `torch_vram_total` 也仅显示 32 MiB，而完工后仍在显存中保留约 13–14 GiB 模型权重。单卡调度若只看 `nvidia-smi` 剩余显存，会误拦同一引擎的连续任务；需持久化 `(last_gpu_engine, last_gpu_workflow, last_gpu_after_free_mib)`，同引擎同工作流且剩余显存未剧烈下跌时复用热缓存不触发释放，切换引擎/工作流或显存不足时先释放其他引擎与自身陈旧缓存，再复核 `nvidia-smi`。
+- Tela 子进程与 FFmpeg 依赖：`tela render --preview off` 退出即归零显存，但 Windows 强杀父进程默认遗留子进程；必须绑定带 `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` 的 Win32 Job Object。Tela 输出的 MP4 为 H.264 `yuv420p` + AAC 32 kHz 且已 faststart（`moov` 在 `mdat` 前），但强依赖 FFmpeg（缺失时 `tela doctor --json` 报 `ok=false`，渲染立即退出码 1）。
+- 回归验证：`core/tests/` 22 项离线单测全通过（含 `/queue`→`/history` 延迟提交复查、热缓存复用、外部队列保护与 Win32 Job Object）；Windows 实机通过连续 3 轮「图 → 视频 → 图」（817.4 s、0 OOM、自动释放 ComfyUI 显存）及 ComfyUI 不可达、缺模型、真实 CUDA 占满显存 3 项故障注入验收。
+- 常驻 HTTP 与崩溃恢复（第 2 步，2026-12-17）：
+  - `BaseHTTPRequestHandler` 开启 `HTTP/1.1` keep-alive 后，对带请求体的 `POST` 在未读完请求体前提前返回 `400`/`401`/`413` 时，未消费的请求体字节会留在复用 TCP 缓冲里污染下一条请求（表现为 `501 Unsupported method`）；须记录 `_body_consumed`，凡存在未读 `Content-Length`/`Transfer-Encoding` 时必须设 `close_connection = True` 并返回 `Connection: close`。
+  - Windows 数据目录独占锁用 Win32 `CreateFileW(dwShareMode=0)`，双开立即以 `ERROR_SHARING_VIOLATION` 返回退出码 2，主进程被 `TerminateProcess` 强杀时内核即时释放句柄，重启无需清理陈旧锁文件。
+  - HTTP 脱敏正则剔除 Windows 盘符路径时须排除协议前缀（`(?<![A-Za-z0-9_])[A-Za-z]:(?:\\|/(?!/))`），避免误把 `http://127.0.0.1:8000` 中的 `p:/` 当盘符截断。
+  - 第 2 步回归：`core/tests/` 增至 35 项离线单测全通过（含 401/并发幂等、独占锁、stdin 关闭退出、Range 206/416、脱敏零路径泄露、v1→v2 备份升级、提交结果不明反查与三类崩溃恢复）；Windows 实机验过 ComfyUI 渲染中强杀重连入库（0 重复）、外部 ComfyUI 队列让行且不打断、Tela 占用 13.7 GiB 显存时强杀 1.5 s 内进程归零且显存恢复 14.1 GiB 并标「生成中断」。
+- 插件 Host 接入与开发版挂载（第 3 步，2026-12-17）：
+  - `dsh-webserver` 的 `prefix` 路由契约要求绝对路径**不带末尾斜杠**（`packages/host/webserver/src/index.ts`）；注册 `/dsh-win-aigc/media/` 会导致实机请求被宿主返回 404 `"Not Found"`，而绕过 `dsh-webserver` 直接挂 `node:http` 的单测不会暴露该缺陷。须注册 `/dsh-win-aigc/media` 并在检查脚本中断言 `!MEDIA_PATH.endsWith('/')`。
+  - Windows 开发版安装非预装扩展插件：`dsh plugin --profile desktop` 被 CLI 拒绝（由 Electron 独占管理）；须在运行中开发版的「插件 › 添加插件」输入 `link:<绝对路径>` 安装并点击「立即启用」，会在 `development/home/profiles/desktop` 写入 `dependencies`、`dsh.profile.bundles` 与 junction，跨 `pnpm start:desktop` 重启持久保留，无需修改预装名单或上游文件。
+  - `assistantMain.provideCapabilities` 的工具结果在 DSH 引擎（`dsh/partner-engine.js`）与 Codex MCP 桥接（`core/codex/partner-mcp.js`）两侧均固定序列化为纯文本 JSON，当前不支持直接返回图片块。
+  - 第 3 步回归：`core/tests/` 增至 36 项通过（含 `/v1/assets/{id}/reveal` 本机/远程测试），`check-win-aigc.mjs` 6/6、`check-hub.mjs`（含 `stage: "beta"` 门禁与徽标）、`check-plugin-paths.mjs`、`check-upstream-changes.mjs` 全通过；Windows 开发版实机验过 `link:` 安装重启持久、Hub Beta 角标与 5 项设置、经 Vora 主对话完成 4 张生图 → 中途重启无缝续跑零重复 → 图生视频入库（`ast_7e380ea7b95c`，4.46 s MP4）、同源媒体 200/Range 206/thumb、停用核心清零再启用工具恢复及退出零残留进程。
