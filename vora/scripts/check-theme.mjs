@@ -115,13 +115,16 @@ const { VoraHero } = await import('../packages/dsh-theme/dsh/brand.js')
     assert.match(name, /^--sdsh-[a-z-]+$/)
     for (const [, target] of value.matchAll(/var\((--[a-z0-9-]+)\)/g)) assert.ok(published.includes(target), `${name} reads unpublished ${target}`)
   }
-  for (const guard of [':root[data-platform="win32"] body{', '@supports not (backdrop-filter: blur(1px))', 'prefers-reduced-transparency: reduce', 'forced-colors: active', 'body[data-ds-dark-theme]{']) assert.ok(CONTRACT_CSS.includes(guard), guard)
+  for (const guard of ['@supports not (backdrop-filter: blur(1px))', 'prefers-reduced-transparency: reduce', 'forced-colors: active', 'body[data-ds-dark-theme]{']) assert.ok(CONTRACT_CSS.includes(guard), guard)
+  assert.ok(!CONTRACT_CSS.includes('data-platform="win32"'), 'Windows opaque window keeps glass tokens')
   for (const dark of [false, true]) for (const platform of ['darwin', 'win32']) {
     const dom = new JSDOM(`<html data-platform="${platform}"><head><style>${CONTRACT_CSS}</style></head><body ${dark ? 'data-ds-dark-theme' : ''}></body></html>`)
     const read = name => dom.window.getComputedStyle(dom.window.document.body).getPropertyValue(name).replace(/\s+/g, '')
     const mode = dark ? 'dark' : 'light'
     assert.equal(read('--vora-canvas'), VORA_COLORS[mode].canvas, `${platform} ${mode} canvas`)
-    assert.equal(read('--vora-glass-panel'), platform === 'win32' ? 'var(--vora-elevate)' : VORA_TOKENS[mode]['--vora-glass-panel'].replace(/\s+/g, ''), `${platform} ${mode} panel glass`)
+    for (const token of ['--vora-glass-thin', '--vora-glass-bar', '--vora-glass-panel']) {
+      assert.equal(read(token), VORA_TOKENS[mode][token].replace(/\s+/g, ''), `${platform} ${mode} ${token}`)
+    }
     dom.window.close()
   }
 }

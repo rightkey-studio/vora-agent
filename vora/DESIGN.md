@@ -219,7 +219,7 @@
 ### 5.4 降级（缺一不可）
 
 - `@supports not (backdrop-filter: blur(1px))`、`prefers-reduced-transparency: reduce`、`forced-colors: active`：改为实色、去掉模糊与光。
-- Windows（`[data-platform="win32"]`）：浮层与遮罩一律实色、不模糊；透明窗口上的 `backdrop-filter` 可能渲染成黑块。
+- Windows（`[data-platform="win32"]`）：本应用 Windows 窗口是非透明 `BrowserWindow`（实色 `backgroundColor` 加 DOM 内壁纸层，非 `transparent: true`），CSS `backdrop-filter` 正常合成、不出现黑块，因此保留与 macOS 一致的三档玻璃与遮罩模糊，不再按平台整窗降级为实色。
 - 玻璃不改变 DOM 结构、交互语义或焦点顺序。
 
 ### 5.5 壁纸
