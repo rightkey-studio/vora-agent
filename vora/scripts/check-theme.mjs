@@ -239,6 +239,8 @@ for (const platform of ['web', 'darwin', 'win32']) {
   assert.ok(css.includes(`--vora-stage:color-mix(in srgb, ${VORA_COLORS.light.stage} 20%, transparent)`))
   assert.ok(css.includes('background:color-mix(in srgb, var(--vora-shell) 40%, transparent)'))
   assert.match(css, /prefers-reduced-transparency: reduce\), \(forced-colors: active\)\{\.dsh-theme-wallpaper\{display:none\}/)
+  // The band's panel toggles get a bar-glass disc and an ink icon over the wallpaper, and only while glass is allowed.
+  assert.match(css, /prefers-reduced-transparency: no-preference\) and \(forced-colors: none\)\{:root:root body :is\(\[data-sidebar-toggle\],\[data-sidebar-right-expand\]\)\{[^}]*background:var\(--vora-glass-bar\);[^}]*color:var\(--vora-ink\)\}/)
   const shell = new JSDOM(`<html><head><style>.sidebar-root{background:rgb(17,17,17)}.fade{display:block}${SHELL_CSS}${css}</style></head><body><div data-slot="root"><div class="frame"><div class="rail"><div data-slot="sidebar"><div class="sidebar-root"><div data-sidebar-scrollport></div><span aria-hidden="true" class="fade"></span></div></div></div></div></div></body></html>`)
   const background = selector => shell.window.getComputedStyle(shell.window.document.querySelector(selector)).backgroundColor
   assert.equal(background('.frame'), 'rgba(0, 0, 0, 0)'); assert.equal(background('.rail'), 'rgba(0, 0, 0, 0)')
