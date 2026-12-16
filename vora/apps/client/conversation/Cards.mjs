@@ -1,5 +1,6 @@
 /** Vora conversation cards extracted from chat.js without its upstream Markdown and navigation imports. */
 import * as React from 'react'
+import { changedText } from '../general/preferences.mjs'
 import { Button, IconButton } from '../../../packages/dsh-assistant/dsh/ui/controls.js'
 import { engineName } from '../../../packages/dsh-assistant/dsh/ui/composer-tools.js'
 import { AlertIcon, ApprovedIcon, ChevronIcon, CloseIcon, DeleteIcon, EditIcon, FileIcon, QuestionIcon, QuoteIcon,
@@ -81,8 +82,9 @@ function PartnerSide({ avatar = null, className = '', children, ...row }) {
     h('div', { className: 'pc-side-body' }, children))
 }
 
-function ToolStep({ step, live }) {
-  const [open, setOpen] = useState(false)
+function ToolStep({ step, live, transcript, codeView }) {
+  const [open, setOpen] = useState(transcript === 'verbose')
+  const change = codeView && changedText(step)
   const state = toolState(step)
   const stateText = state === 'failed' ? '失败' : state === 'done' ? '完成' : live ? '进行中' : '未完成'
   const records = [step.use, step.result].filter(Boolean)
@@ -92,15 +94,21 @@ function ToolStep({ step, live }) {
     h('button', { type: 'button', className: 'pc-step-head', 'aria-expanded': open, 'aria-controls': detailId, onClick: () => setOpen(!open) },
       h(ToolIcon), h('span', { className: 'pc-step-name' }, toolName(step)), h('span', { className: 'pc-step-state' }, stateText), h(ChevronIcon, { className: 'pc-chevron' })),
     open ? h('div', { id: detailId, className: 'pc-step-detail' },
-      h('div', { className: 'pc-meta' }, [first.engine, records.map(row => '#' + row.seq).join(' → '),
+      codeView && h('div', { className: 'pc-meta' }, [first.engine, records.map(row => '#' + row.seq).join(' → '),
         first.createdAt && new Date(first.createdAt).toLocaleString()].filter(Boolean).join(' · ')),
+      change && h('details', { className: 'general-edit' }, h('summary', null, change.path),
+        h('pre', { className: 'pc-code general-before' }, clip(change.old)),
+        h('pre', { className: 'pc-code general-after' }, clip(change.next))),
       step.use ? h('pre', { className: 'pc-code', 'aria-label': '调用参数' }, clip(prettyArguments(step.use.content.arguments))) : null,
       step.result ? h('pre', { className: 'pc-code', 'data-error': step.result.content.isError ? 'true' : undefined, 'aria-label': '返回结果' }, clip(step.result.content.text || '（无输出）')) : null) : null)
 }
 
 // What the work produced (a generated image) stays in sight while its steps are folded.
-function WorkItem({ item, live, streamingReasoning, partnerName, store, chatId }) {
-  const [open, setOpen] = useState(false)
+function WorkItem({ item, live, streamingReasoning, partnerName, store, chatId,
+  expanded, onExpanded, transcript = 'detailed', codeView = true }) {
+  const [local, setLocal] = useState(false)
+  const open = expanded ?? local
+  const setOpen = onExpanded ?? setLocal
   const runningTool = live ? item.steps.findLast(step => step.kind === 'tool' && !step.result) : null
   const label = runningTool ? `正在使用 ${toolName(runningTool)}` : streamingReasoning ? '正在思考' : workSummary(item.steps)
   const bodyId = `pc-work-${item.key}`
@@ -111,7 +119,7 @@ function WorkItem({ item, live, streamingReasoning, partnerName, store, chatId }
       h(ChevronIcon, { className: 'pc-chevron' })),
     open ? h('ol', { id: bodyId, className: 'pc-work-body' },
       item.steps.map(step => step.kind === 'tool'
-        ? h(ToolStep, { key: step.key, step, live })
+        ? h(ToolStep, { key: step.key + ':' + transcript, step, live, transcript, codeView: codeView && !['standard', 'compact'].includes(transcript) })
         : h('li', { key: step.key, className: 'pc-step', 'data-kind': step.kind },
           h('div', { className: 'pc-step-head', 'data-static': 'true' }, h(ThinkingIcon), h('span', { className: 'pc-step-name' }, step.kind === 'plan' ? '计划' : '思考')),
           step.kind === 'plan' ? h('p', { className: 'pc-thought' }, step.message.content.text ?? '') : null)),

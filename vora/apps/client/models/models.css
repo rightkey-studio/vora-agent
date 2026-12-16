@@ -1,0 +1,17 @@
+.model-preferences { display:flex; flex-direction:column; min-width:0; gap:12px; font-size:14px }
+.model-preferences > h2 { margin:0; font-size:16px; font-weight:500; line-height:24px }
+.model-preferences > p { margin:0 0 12px; line-height:22px; color:var(--vora-faint) }
+.model-preferences > [role=alert] { display:flex; align-items:center; justify-content:space-between; color:var(--vora-error); gap:8px }
+.model-provider { padding:12px 14px; border:1px solid var(--vora-line-strong); border-radius:12px; min-width:0 }
+.model-provider > header { display:flex; align-items:center; gap:6px; min-width:0; font-weight:500 }
+.model-provider > header > span { overflow-wrap:anywhere }
+.model-provider > header > i { flex:none; width:8px; height:8px; border-radius:50%; background:var(--vora-error) }
+.model-provider > header > i[data-ready=true] { background:var(--vora-success) }
+.model-provider > header > button { margin-left:auto; flex:none; border:1px solid var(--vora-line-strong); background:transparent }
+.model-add.vora-button { min-height:44px; border:1px dashed var(--vora-line-strong); border-radius:12px; font-size:14px }
+.model-editor, .model-editor form { display:flex; gap:12px; flex-direction:column; min-width:0 }
+.model-provider > header + .model-editor { padding-top:12px }
+.model-editor label { display:flex; flex-direction:column; gap:6px; min-width:0; flex:1; font-size:13px }
+.model-editor .vora-input, .model-editor .vora-select { width:100%; min-width:0 }
+.model-editor div { display:flex; align-items:flex-end; justify-content:flex-end; gap:8px; flex-wrap:wrap }
+.model-editor small { color:var(--vora-muted); font-size:12px }

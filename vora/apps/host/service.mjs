@@ -1,5 +1,12 @@
+import { createAppearance } from './appearance/index.mjs'
+import { createPreferences } from './preferences.mjs'
+import { createExecution } from './execution/index.mjs'
+import { createPlugins } from './plugins/index.mjs'
 // Local Host service. Only validated operation names can select a partner method or a plugin RPC.
-import { randomUUID } from 'node:crypto'
+import { createNews } from './news/index.mjs'
+import { createContent } from './content/index.mjs'
+import { createWorkbench } from './workbench/index.mjs'
+import { pluginRpc } from './plugin-rpc.mjs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { ApiError, validate } from '../../packages/client-api/index.mjs'
@@ -12,37 +19,19 @@ import { failure, openState } from './state.mjs'
 
 const pluginReads = new Set(['dsh-vora/session/get', 'dsh-content/social/status', 'dsh-news/changes/version', 'dsh-organizer/shell/get'])
 
-// Exchange the launch token entirely inside the owner process. No index route or browser receives it.
-async function pluginRead(ctx, operation, signal) {
-  const origin = ctx.webServer.getOrigin()
-  if (!/^http:\/\/127\.0\.0\.1:[1-9]\d*$/.test(origin)) throw failure('access-denied')
-  const url = new URL(ctx.connection.authenticatedUrl(origin + '/'))
-  let cookie
-  ctx.connection.authorizeIndex({ method: 'GET', url: url.pathname + url.search, headers: { host: url.host } }, {
-    writeHead(status, headers) {
-      if (status === 303) cookie = headers?.['set-cookie']?.split(';')[0]
-    },
-    end() {},
-  })
-  if (!cookie) throw failure('access-denied')
-  const method = operation.slice(operation.indexOf('/') + 1)
-  const response = await fetch(origin + '/' + operation, {
-    method: 'POST', headers: { origin, cookie, 'content-type': 'application/json' }, redirect: 'error',
-    body: JSON.stringify({ type: 'client-request', rpcId: randomUUID(), method, payload: {} }),
-    signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
-  })
-  if (!response.ok) throw failure('request-failed')
-  const { result } = await response.json()
-  if (result?.ok !== true) throw failure('request-failed')
-  return result.value
-}
-
 /** Attach to one settled Profile. The caller owns the Profile and shuts it down after close(). */
 export async function createService({ ctx, home, runtime, emit = () => {}, testMode = false }) {
   const { createPartnerRpc, isPartnerEndpoint } = await import(pathToFileURL(join(runtime, 'profile/node_modules/@dsh-plugins/dsh-assistant/dsh/partner-rpc.js')))
   const partners = ctx.get('assistantPartners')
   if (!partners?.dsh) throw failure('request-failed')
   const { registry, conductor, dsh } = partners
+  const appearance = createAppearance({ ctx, home, runtime })
+  const preferences = createPreferences({ ctx, runtime })
+  const plugins = createPlugins({ctx, home, runtime})
+  const execution = createExecution({ctx, home, runtime})
+  const news = createNews({ctx, home, runtime})
+  const content = createContent({ ctx, home, runtime })
+  const workbench = createWorkbench({ctx, home, runtime})
   const rpc = createPartnerRpc(partners)
   const setModel = testMode ? await (await import('./offline-model.mjs')).installOfflineModel(ctx, runtime) : null
   const state = openState(home)
@@ -81,7 +70,19 @@ export async function createService({ ctx, home, runtime, emit = () => {}, testM
     const { chatId } = payload
     if (operation.startsWith('workspace/')) return projects.request(operation, payload, signal)
     if (operation.startsWith('terminal/')) return terminal.request(operation, payload, { signal })
-    if (pluginReads.has(operation)) return pluginRead(ctx, operation, signal)
+    if (operation.startsWith('account/session/')) {
+      const result = await pluginRpc(ctx, 'dsh-vora/' + operation.slice(8), payload, signal, 30000, { envelope: true })
+      return result.ok ? result : { ok: false, error: { code: result.error?.code, message: result.error?.message,
+        details: { field: result.error?.details?.field } } }
+    }
+    if (pluginReads.has(operation)) return pluginRpc(ctx, operation, payload, signal, 15000)
+    if (operation.startsWith('appearance/')) return appearance(operation, payload, signal)
+    if (operation.startsWith('preferences/')) return preferences(operation, payload, signal)
+    if (operation.startsWith('plugins/') && operation !== 'plugins/list') return plugins(operation, payload, signal)
+    if (operation.startsWith('execution/')) return execution(operation, payload, signal)
+    if (operation.startsWith('dsh-news/')) return news(operation, payload, signal)
+    if (operation.startsWith('content/')) return content(operation, payload, signal)
+    if (operation.startsWith('workbench/')) return workbench(operation, payload, signal)
     const owner = chatId ?? payload.sessionId
     if (owner) {
       const chat = conductor.chat(owner)

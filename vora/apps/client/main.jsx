@@ -1,4 +1,9 @@
+import { readAppearance, useAppearance } from './appearance/index.jsx'
+import { GeneralProvider, generalSettings } from './general/index.jsx'
 /** Independent desktop shell. Product registrations own their page lifetime, never the global navigation. */
+import { News } from './news/index.jsx'
+import { Workbench } from './workbench/index.jsx'
+import { AccountButton, Login } from './account/index.jsx'
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createRegistry, arrange } from '../../packages/plugin-sdk/index.mjs'
@@ -24,7 +29,9 @@ registry.register({ id: 'workspace', placement: 'more', icon: 'folder', Page: Wo
 registry.register({ id: 'progress', placement: 'more', icon: 'check', Page: Automation })
 registry.register({ id: 'jobs', placement: 'more', icon: 'tool', Page: Automation })
 registry.register({ id: 'mcp', placement: 'more', icon: 'link', Page: Mcp })
-const content = { id: 'dsh-content', placement: 'more', icon: 'link', Page: Content }
+const workbench = { id: 'dsh-workbench', placement: 'more', icon: 'folder', Page: Workbench, companion: true }
+const news = { id: 'dsh-news', placement: 'more', icon: 'schedule', Page: News, companion: true }
+const content = { companion: true, id: 'dsh-content', placement: 'more', icon: 'link', Page: Content }
 const narrow = matchMedia('(max-width: 880px)')
 const request = window.vora.request
 const storageKey = 'vora.shell.v1'
@@ -35,12 +42,11 @@ function readPreferences() {
   try { data = JSON.parse(localStorage.getItem(storageKey)) }
   catch { data = null }
   return {
+    ...generalSettings(data),
     lang: data?.lang === 'en' ? 'en' : 'zh',
-    theme: data?.theme === 'light' ? 'light' : 'dark',
+    ...readAppearance(data),
     content: data?.content !== false,
     collapsed: data?.collapsed === true,
-    reduced: data?.reduced === true,
-    wallpaperRevision: Number.isSafeInteger(data?.wallpaperRevision) ? data.wallpaperRevision : 0,
   }
 }
 
@@ -167,7 +173,7 @@ function Sidebar({ t, pages, prefs, save, active, collapsed, visit, target, mana
           </Group>
         </>}
     </ScrollArea>
-    <div className="rail-bottom">{row('settings', t.settings, 'settings', false, showSettings)}</div>
+    <div className="rail-bottom"><AccountButton {...{ collapsed, showSettings }} /></div>
   </aside>
 }
 
@@ -184,6 +190,7 @@ function Shell() {
     return () => window.removeEventListener('vora:roster-change', updateChat)
   }, [])
   const [preferences, setPreferences] = useState(readPreferences)
+  useAppearance(preferences)
   const [portal, setPortal] = useState(null)
   const [prefs, setPrefs] = useState(null)
   const [navError, setNavError] = useState(false)
@@ -199,8 +206,8 @@ function Shell() {
   const t = strings[preferences.lang]
   const notify = useToast()
   const collapsed = !edit && (preferences.collapsed || small)
-  const product = pages.find(page => page.id === content.id)
-  const inContent = product && active === content.id
+  const [mounted, setMounted] = useState([])
+  const inContent = pages.some(page => page.companion && page.id === active)
   const compact = Boolean(inContent && panel)
   const openTask = useCallback(() => { setPanel(false); setActive('partners'); setBack(false) }, [])
   const workspaceOpen = active === 'workspace'
@@ -219,6 +226,7 @@ function Shell() {
       setProjectId(workspaceId)
       setFull(false)
     }
+    if (pages.some(page => page.companion && page.id === id)) setMounted(ids => ids.includes(id) ? ids : [...ids, id])
     setActive(id); setPanel(false); setBack(false); setEdit(false)
   }
   function manage(next) { setTarget(next); openTask() }
@@ -237,7 +245,7 @@ function Shell() {
     setPreferences(prev => ({ ...prev, ...patch }))
     if (patch.content === false) openTask()
   }
-  function expand() { setActive('partners'); setBack(true); setPanel(false); focus('draft') }
+  function expand() { setActive('partners'); setBack(active); setPanel(false); focus('draft') }
   function closePanel() { setPanel(false); focus('panel-toggle') }
   function showSettings() {
     document.getElementById('settings')?.focus({ preventScroll: true })
@@ -262,12 +270,23 @@ function Shell() {
   useLayoutEffect(() => {
     const node = document.documentElement
     node.lang = preferences.lang === 'zh' ? 'zh-CN' : 'en'
-    node.dataset.theme = preferences.theme
-    node.dataset.motion = preferences.reduced ? 'reduced' : 'system'
     try { localStorage.setItem(storageKey, JSON.stringify(preferences)) }
     catch { notify(t.saveFailed) }
   }, [preferences])
-  useEffect(() => { if (preferences.content) return registry.register(content) }, [preferences.content])
+  const [enabled, setEnabled] = useState([])
+  async function refreshPlugins() {
+    try {
+      const { plugins } = await request('plugins/list', {})
+      setEnabled(plugins.filter(row => row.enabled && row.fiberPhase === 'active').map(row => row.moduleName))
+    } catch { notify(t.unavailable) }
+  }
+  useEffect(() => { void refreshPlugins() }, [])
+  useEffect(() => {
+    const products = [workbench, news, ...(preferences.content ? [content] : [])]
+      .filter(page => enabled.includes('@dsh-plugins/' + page.id))
+    const dispose = products.map(page => registry.register(page))
+    return () => dispose.forEach(remove => remove())
+  }, [preferences.content, enabled])
   useEffect(() => { void load() }, [])
   useEffect(() => {
     const resize = () => {
@@ -286,6 +305,7 @@ function Shell() {
       if (event.type === 'host.status' && event.state === 'disconnected') { disconnected = true; notify(t.offline) }
       if (event.type === 'host.status' && event.state === 'ready' && disconnected) {
         disconnected = false
+        void refreshPlugins()
         notify(t.restored)
         void load()
       }
@@ -295,34 +315,32 @@ function Shell() {
     function key(event) {
       if (event.defaultPrevented || event.isComposing || settings ||
           document.querySelector('[role=menu],[role=listbox],[role=dialog]')) return
-      if ((event.ctrlKey || event.metaKey) && event.code === 'KeyB') {
-        event.preventDefault()
-        update({ collapsed: !collapsed })
-      }
       if (event.key !== 'Escape') return
       if (edit) { setEdit(false); focus('nav-more') }
       else if (workspaceOpen) { openTask(); focus('open-workspace') }
       else if (panel) closePanel()
-      else if (back) { visit(content.id); focus('panel-toggle') }
+      else if (back) { visit(back); focus('panel-toggle') }
       else return
       event.preventDefault()
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [settings, collapsed, panel, edit, back, workspaceOpen])
-  return <div className={'app-shell' + (collapsed ? ' is-collapsed' : '')}>
+  return <GeneralProvider preferences={preferences} notify={notify} toggle={() => update({ collapsed: !collapsed })} showSettings={showSettings}>
+    <div className={'app-shell' + (collapsed ? ' is-collapsed' : '')}>
+    <Login />
     <Sidebar {...{ t, pages, prefs, save, active, collapsed, visit, manage, showSettings, setPortal, edit, setEdit }}
       target={targetChat} toggle={() => update({ collapsed: !collapsed })} />
     <main className="app-stage" data-panel={compact} data-split={split}>
       {other && <Recover key={active} t={t}><other.Page lang={preferences.lang} section={active === 'schedules' ? 'automation' : active} chatId={chatId}
         prepare={prepare} onOpenChat={targetChat} /></Recover>}
-      {product && <section className="content-page" hidden={!inContent}>
-        <header className="content-band"><h1>{t[product.id]}</h1><span>{t.parse}</span></header>
-        <Recover t={t}><product.Page lang={preferences.lang} visible={inContent} /></Recover>
-        {!compact && <Button id="panel-toggle" className="chat-pill" onClick={() => small ? expand() : setPanel(true)}>
-          <Icon name="message" size={16} />{t.chat}
-        </Button>}
-      </section>}
+      {pages.filter(page => page.companion && mounted.includes(page.id)).map(product =>
+        <section key={product.id} className="content-page" hidden={active !== product.id}>
+          <Recover t={t}><product.Page lang={preferences.lang} visible={active === product.id} notify={notify} onOpenChat={targetChat} /></Recover>
+          {active === product.id && !compact && <Button id="panel-toggle" className="chat-pill" onClick={() => small ? expand() : setPanel(true)}>
+            <Icon name="message" size={16} />{t.chat}
+          </Button>}
+        </section>)}
       <div className="task-holder" hidden={!taskVisible} data-compact={compact}>
         {portal && <Recover t={t}><Task lang={preferences.lang} visible={taskVisible} compact={compact}
           onWorkspace={workspace => visit('workspace', workspace?.id)}
@@ -331,8 +349,8 @@ function Shell() {
           <Tool id="panel-expand" label={t.full} icon="expand" action={expand} />
           <Tool id="panel-close" label={t.close} icon="close" action={closePanel} />
         </div>}
-        {back && <Button id="content-back" className="back-link" size="sm" onClick={() => visit(content.id)}>
-          <Icon name="chevronLeft" size={14} />{t.back}</Button>}
+        {back && <Button id="content-back" className="back-link" size="sm" onClick={() => visit(back)}>
+          <Icon name="chevronLeft" size={14} />{preferences.lang === 'zh' ? '返回' : 'Back to '}{t[back]}</Button>}
       </div>
       {workspaceMounted && <div className="workspace-panel" hidden={!workspaceOpen}>
         <Recover t={t}><Workspace lang={preferences.lang} visible={workspaceOpen} notify={notify}
@@ -344,8 +362,9 @@ function Shell() {
       </div>}
       {navError && <div role="alert" className="nav-failure">{t.unable}<Button onClick={load}>{t.retry}</Button></div>}
     </main>
-    <Settings {...{ t, preferences, update, notify }} open={settings} setOpen={setSettings} />
-  </div>
+    <Settings {...{ t, preferences, update, notify, refreshPlugins }} open={settings} setOpen={setSettings} />
+    </div>
+  </GeneralProvider>
 }
 
 createRoot(document.getElementById('root')).render(<UIProvider><Recover t={strings.zh}><Shell /></Recover></UIProvider>)

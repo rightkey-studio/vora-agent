@@ -1,0 +1,21 @@
+.pref-presets { margin-top:26px; min-width:0; container-type:inline-size }
+.pref-presets p, .pref-presets h3 { color:var(--vora-faint); font-size:13px; line-height:20px; margin:12px 0 8px }
+.pref-presets h3 { font-size:12px; font-weight:500 }
+.pref-presets ul { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:0; padding:0; list-style:none }
+.pref-presets li { display:flex; flex-direction:column; min-width:0; border-radius:12px; border:1px solid var(--vora-line-strong) }
+.pref-presets li[data-active=true] { background:var(--vora-overlay); border-color:var(--vora-muted) }
+.pref-presets button { font:inherit; color:inherit; background:none; border:none; padding:0; cursor:pointer; text-align:left }
+.pref-presets button:disabled { cursor:default }
+.pref-presets .pref-mode { display:flex; flex-direction:column; flex:1; gap:12px; border-radius:12px 12px 0 0; padding:14px 16px; font-size:13px; line-height:20px; color:var(--vora-muted) }
+.pref-mode:enabled:hover { background:var(--vora-selected) }
+.pref-mode > span { width:100%; overflow-wrap:anywhere }
+.pref-mode > span:first-child { display:flex; align-items:center; flex-wrap:wrap; gap:6px }
+.pref-mode strong { color:var(--vora-ink); font-size:15px; line-height:22px }
+.pref-mode b { padding:0 7px; font-size:11px; font-weight:500; border-radius:12px; border:1px solid var(--vora-line-strong) }
+.pref-presets [data-active=true] b { color:var(--vora-on-primary); background:var(--vora-primary); border-color:transparent }
+.pref-mode code { color:var(--vora-faint); font:11px var(--vora-font-mono); margin-left:auto }
+.pref-presets footer { display:flex; align-items:center; gap:16px; height:48px; padding:0 16px; border-top:1px solid var(--vora-line); font-size:12px; color:var(--vora-faint) }
+.pref-presets footer button:hover { color:var(--vora-ink) }
+.pref-presets footer button:last-child { margin-left:auto; display:flex }
+.pref-mode-source { white-space:pre-wrap; overflow-wrap:anywhere; overflow:auto; max-height:60vh; font:12px/1.5 var(--vora-font-mono) }
+@container (max-width:490px) { .pref-presets ul { grid-template-columns:minmax(0,1fr) } }

@@ -97,6 +97,19 @@ export async function run({ window, tray, root, report, openLink, bridge, saveSt
     assert(menu.getMenuItemById('settings').accelerator)
     assert(menu.getMenuItemById('newChat').accelerator)
   })
+  const waitFor = async expression => {
+    const deadline = Date.now() + 18000
+    while (Date.now() < deadline) {
+      if (await run(expression)) return
+      await new Promise(resolve => setTimeout(resolve, 100))
+    }
+    throw Object.assign(new Error('Desktop check timed out'), { code: 'timeout' })
+  }
+  await check('account-guest', async () => {
+    await waitFor("!!document.querySelector('.vora-stage-link[data-quiet]')")
+    await run("document.querySelector('.vora-stage-link[data-quiet]').click()")
+    await waitFor("!document.querySelector('.vora-stage')")
+  })
   await check('file-grants', async () => {
     await run(`(async () => {
       window.testFiles = await window.vora.request('desktop/pickFiles',{})
@@ -117,13 +130,16 @@ export async function run({ window, tray, root, report, openLink, bridge, saveSt
     })()`))
   })
   await check('media-playback', async () => {
-    assert(await run(`(async () => {
+    const playback = await run(`(async () => {
       const audio = new Audio('/media/' + testFiles[0].fileId)
       audio.muted = true
-      await audio.play()
+      try { await audio.play() }
+      catch (error) { return { failure: error.name, state: audio.readyState, code: audio.error?.code } }
       audio.pause()
       return audio.duration > 0
-    })()`))
+    })()`)
+    if (playback !== true) report.playback = playback
+    assert.equal(playback, true)
   })
   await check('transfer-cancel', async () => {
     assert(await run(`(async () => {
@@ -158,14 +174,6 @@ export async function run({ window, tray, root, report, openLink, bridge, saveSt
       other.destroy()
     }
   })
-  const waitFor = async expression => {
-    const deadline = Date.now() + 18000
-    while (Date.now() < deadline) {
-      if (await run(expression)) return
-      await new Promise(resolve => setTimeout(resolve, 100))
-    }
-    throw Object.assign(new Error('Desktop check timed out'), { code: 'timeout' })
-  }
   const type = async (text, send) => {
     await waitFor("!document.getElementById('draft').disabled")
     await run(`(() => {

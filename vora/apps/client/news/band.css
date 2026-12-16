@@ -1,0 +1,14 @@
+/* Vora Assistant product header, tab indicator and stage panel. */
+[data-vora-product] [data-vora-band]{box-sizing:border-box;flex:none;display:flex;align-items:center;height:var(--vora-band,50px);min-height:0;margin:0;padding-block:0;border:0;background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
+[data-vora-product] [data-vora-band] [data-vora-band-title]{flex:none;margin:0;color:var(--vora-ink);font-size:14px;font-weight:500;line-height:20px;white-space:nowrap}
+[data-vora-product] [data-vora-band] [data-vora-band-tabs]{position:relative;isolation:isolate;box-sizing:border-box;display:inline-flex;flex:none;align-items:center;gap:2px;height:var(--vora-band-control,28px);padding:2px;border:0;border-radius:var(--vora-radius-input,10px);background:color-mix(in srgb,var(--vora-ink) 6%,transparent)}
+[data-vora-product] [data-vora-band] [data-vora-band-tabs]::before{content:"";position:absolute;z-index:-1;top:0;bottom:0;left:0;width:var(--vora-band-track,100%);background:color-mix(in srgb,var(--vora-ink) 10%,transparent);clip-path:inset(2px calc(var(--vora-band-track,100%) - var(--vora-band-thumb-x,0px) - var(--vora-band-thumb-w,0px)) 2px var(--vora-band-thumb-x,0px) round var(--vora-radius-sm,8px));opacity:0;pointer-events:none}
+[data-vora-product] [data-vora-band] [data-vora-band-tabs][data-vora-band-current]::before{opacity:1}
+[data-vora-product] [data-vora-band] [data-vora-band-tabs][data-vora-band-current="sliding"]::before{transition:clip-path 260ms cubic-bezier(0.5,1,0.89,1)}
+[data-vora-product] [data-vora-band] [data-vora-band-tabs]>*{box-sizing:border-box;display:inline-flex;flex:none;align-items:center;justify-content:center;gap:6px;height:100%;margin:0;padding:0 12px;border:0;border-radius:var(--vora-radius-sm,8px);background:transparent;color:var(--vora-muted);font:inherit;font-size:13px;font-weight:500;line-height:1;white-space:nowrap;text-decoration:none;cursor:pointer;transition:color var(--vora-duration-feedback,150ms)}
+[data-vora-product] [data-vora-band] [data-vora-band-tabs]>:is([aria-selected="true"],[aria-current="page"],[aria-checked="true"]){color:var(--vora-ink)}
+[data-vora-product] [data-vora-band] [data-vora-band-tabs]>:hover:not([aria-selected="true"],[aria-current="page"],[aria-checked="true"],[data-disabled],[aria-disabled="true"]){background:color-mix(in srgb,var(--vora-ink) 6%,transparent);color:var(--vora-ink)}
+[data-vora-product] [data-vora-band] [data-vora-band-tabs]>:is([data-disabled],[aria-disabled="true"]){cursor:default;opacity:.4}
+@media(prefers-reduced-motion:reduce){[data-vora-product] [data-vora-band] [data-vora-band-tabs][data-vora-band-current]::before{transition:none}}
+[data-vora-product] [data-vora-stage-panel]{border-radius:var(--vora-radius-card,16px);background:var(--vora-stage);box-shadow:0 0 0 1px var(--vora-edge-inner,transparent)}
+:where([data-vora-product] [data-vora-stage-panel]){overflow:clip}

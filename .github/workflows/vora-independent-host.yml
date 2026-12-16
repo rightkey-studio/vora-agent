@@ -80,6 +80,24 @@ jobs:
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
       - run: node vora/independent/mcp-test.mjs "${{ env.VORA_RUNTIME }}"
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
+      - run: node --test vora/apps/client/appearance/appearance.test.mjs vora/apps/client/general/general.test.mjs vora/apps/client/models/models.test.mjs vora/apps/client/news/news.test.mjs vora/apps/client/plugins/plugins.test.mjs vora/apps/client/preferences/preferences.test.mjs vora/apps/client/workbench/workbench.test.mjs vora/apps/host/appearance/appearance.test.mjs vora/apps/host/content/content.test.mjs
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
+      - run: node vora/apps/host/plugins/policy-smoke.mjs "${{ env.VORA_RUNTIME }}"
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
+      - run: node vora/apps/host/content/smoke.mjs "${{ env.VORA_RUNTIME }}"
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
+      - run: node vora/apps/client/workbench/smoke.mjs "${{ env.VORA_RUNTIME }}"
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
+      - run: node vora/apps/host/news/smoke.mjs "${{ env.VORA_RUNTIME }}"
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
+      - run: node vora/apps/host/execution/smoke.mjs "${{ env.VORA_RUNTIME }}"
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
+      - run: node vora/independent/preferences-test.mjs "${{ env.VORA_RUNTIME }}"
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
+      - run: node vora/apps/host/plugins/smoke.mjs "${{ env.VORA_RUNTIME }}"
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
+      - run: node vora/apps/host/appearance/smoke.mjs "${{ env.VORA_RUNTIME }}"
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
       - id: electron
         run: node apps/desktop/node_modules/electron/install.js
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}

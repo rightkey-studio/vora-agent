@@ -1,0 +1,13 @@
+:root[data-wallpaper] body { isolation:isolate }
+.app-shell .task-page { --pc-content-font:var(--vora-conversation-size,14px) }
+.app-shell .task-page .pc-assistant { font-size:var(--vora-conversation-size,14px) }
+.preferences-body .vora-appearance { gap:0; container-type:inline-size }
+.appearance-row { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:16px 0; border-bottom:1px solid var(--vora-line); font-size:14px; line-height:22px }
+.appearance-row small { display:block; color:var(--vora-faint); font-size:12px; margin-top:4px }
+.appearance-row input { border:0; border-radius:10px; text-align:center; background:var(--vora-control); color:inherit; width:72px; height:36px; margin-right:8px; font:inherit }
+.appearance-row #theme { display:flex; flex-wrap:wrap; gap:1px; padding:2px; border-radius:10px; background:var(--vora-overlay) }
+.appearance-row #theme button { display:flex; align-items:center; justify-content:center; gap:6px; border:1px solid transparent; font:inherit; font-size:13px; color:var(--vora-muted); background:none; border-radius:8px; height:30px; min-width:102px; cursor:pointer }
+.appearance-row #theme button[data-state=checked] { background:var(--vora-stage); border-color:var(--vora-line); color:var(--vora-ink) }
+.vora-appearance .dshp-card { margin-top:16px }
+.vora-appearance .vora-theme-thumb { width:100% }
+@container (max-width:400px) { .appearance-row:first-of-type { flex-wrap:wrap } .appearance-row #theme button { min-width:auto } }

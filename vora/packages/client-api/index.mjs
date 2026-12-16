@@ -1,4 +1,10 @@
+import { appearanceOperations } from './appearance.mjs'
+import { pluginOperations } from './plugins.mjs'
+import { executionOperations } from './execution.mjs'
 /** Browser-safe operations shared by the renderer, desktop broker and Host. */
+import { contentOperations } from './content.mjs'
+import { workbenchOperations } from './workbench.mjs'
+import { newsOperations } from './news.mjs'
 import { operations as workspace } from './workspace.mjs'
 import { operations as automation } from './automation.mjs'
 import { navigation } from './navigation.mjs'
@@ -78,8 +84,42 @@ const queued = { ...chat, inputId: id }
 const model = { ...chat, provider: id, model: id }
 const owner = { ...chat, workspaceId: id }
 const terminal = { ...owner, terminalId: id }
+const providerName = value => id(value) && /^[a-z][a-z0-9-]{0,47}$/.test(value) && !Object.hasOwn(Object.prototype, value)
+const modelKey = value => text(value) && value.length <= 4096 && /^\S+$/.test(value)
+function providerURL(value) {
+  if (!id(value) || !URL.canParse(value)) return false
+  const url = new URL(value)
+  return url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash
+}
 const validators = {
-  ...workspace, ...automation,
+  ...workspace, ...automation, ...contentOperations, ...workbenchOperations, ...newsOperations, ...pluginOperations, ...appearanceOperations, ...executionOperations,
+  'preferences/plugins': empty,
+  'preferences/changes': empty,
+  'preferences/context/preview': empty,
+  'preferences/presets': empty,
+  'preferences/models': empty,
+  'preferences/deepseek/start': empty,
+  'preferences/deepseek/details': empty,
+  'preferences/deepseek/authorize': empty,
+  'preferences/deepseek/cancel': empty,
+  'preferences/deepseek/sign-out': empty,
+  'preferences/preset/read': shape({ id }),
+  'preferences/preset/default': shape({ id }),
+  'preferences/configure': shape({ plugin: v => v === 'assistant', revision: id, config: record }),
+  'preferences/context/usage': shape({}, { date: id, model: id }),
+  'preferences/key': shape({ key: value => value === null || modelKey(value) }),
+  'preferences/provider/add': shape({ name: providerName, url: providerURL, api: v => ['openai-completions', 'openai-responses', 'anthropic-messages'].includes(v), key: modelKey, models: v => list(id)(v) && v.length > 0 && new Set(v).size === v.length, revision: count }),
+  'preferences/provider/remove': shape({ name: providerName, revision: count }),
+  'preferences/model/select': shape({ provider: id, model: id }),
+  'partners/engines/codex/disconnect': empty,
+  'partners/engines/codex/own-config': shape({ enabled: booleanFlag }),
+  'account/session/get': empty,
+  'account/session/send-code': shape({ email: id }),
+  'account/session/sign-in': value => shape({ method: v => v === 'email', email: id, code: id })(value) || shape({ method: v => v === 'browser' }, { provider: id })(value),
+  'account/session/skip': empty,
+  'account/session/cancel': empty,
+  'account/session/reopen': empty,
+  'account/session/sign-out': empty,
   'tools/mcp': shape(chat),
   'feedback/get': shape({ ...chat, seq: positive }),
   'feedback/set': shape({ ...chat, seq: positive, version: value => value === null || id(value),
