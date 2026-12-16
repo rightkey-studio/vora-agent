@@ -15,7 +15,7 @@ import { join } from 'node:path'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { promisify } from 'node:util'
-import { compareVersions } from './changelog.js'
+import { compareVersions, parseEntry } from './changelog.js'
 import { versions } from './updates.js'
 
 const VERSION = /^\d+\.\d+\.\d+$/
@@ -26,6 +26,7 @@ const FIRST_CHECK_DELAY_MS = 15 * 1000
 const IDLE_TIMEOUT_MS = 30 * 1000
 const MAX_REDIRECTS = 5
 const MAX_FEED_BYTES = 1024 * 1024
+const MAX_CHANGELOG_CHARACTERS = 4096
 const run = promisify(execFile)
 
 /** plugins.json, checked field by field; anything else in the feed is refused. */
@@ -46,7 +47,13 @@ export function parseFeed(value) {
     if (url.protocol !== 'https:' && url.protocol !== 'http:') fail(`${plugin.name} must be downloaded over http(s)`)
     if (!SHA256.test(plugin.sha256 ?? '') || !Number.isSafeInteger(plugin.size) || plugin.size <= 0) fail(`${plugin.name} has no valid sha256 and size`)
   }
-  return { version, shell, required, plugins: plugins.map(({ name, url, sha256, size }) => ({ name, url, sha256, size })) }
+  // The new version's changelog entry, as its Markdown file; the running copy has no entry for a version it lacks.
+  let entry = null
+  if (value.changelog !== undefined) {
+    if (typeof value.changelog !== 'string' || value.changelog.length > MAX_CHANGELOG_CHARACTERS) fail('changelog must be the entry text')
+    try { entry = parseEntry(value.changelog, `${version}.md`) } catch (error) { fail(`changelog: ${error.message}`) }
+  }
+  return { version, shell, required, entry, plugins: plugins.map(({ name, url, sha256, size }) => ({ name, url, sha256, size })) }
 }
 
 function readStagedVersion(staging) {
@@ -134,7 +141,7 @@ export function createPluginUpdater({ environment = process.env, get = httpGet, 
   const staging = environment.VORA_AGENT_PLUGIN_STAGING?.trim() || null
   const enabled = shell !== null && feedUrl !== null && staging !== null
   // phase: off | idle | checking | latest | downloading | ready | installer | error
-  let state = { phase: enabled ? 'idle' : 'off', version: null, shell: null, required: false, received: 0, total: 0, error: '', checkedAt: null }
+  let state = { phase: enabled ? 'idle' : 'off', version: null, shell: null, required: false, entry: null, received: 0, total: 0, error: '', checkedAt: null }
   let running = null
   const set = patch => { state = { ...state, ...patch } }
 
@@ -177,7 +184,7 @@ export function createPluginUpdater({ environment = process.env, get = httpGet, 
     set({ phase: 'checking', error: '' })
     try {
       const feed = await fetchFeed()
-      set({ version: feed.version, shell: feed.shell, required: feed.required, checkedAt: new Date().toISOString() })
+      set({ version: feed.version, shell: feed.shell, required: feed.required, entry: feed.entry, checkedAt: new Date().toISOString() })
       if (compareVersions(feed.version, versions(environment).current) <= 0) return set({ phase: 'latest' })
       if (compareVersions(feed.shell, shell) > 0) return set({ phase: 'installer' })
       if (readStagedVersion(staging) !== feed.version) await stage(feed)

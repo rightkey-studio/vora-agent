@@ -52,7 +52,7 @@ Hub（`dsh-hub/dsh/plugin-updates.js`）在 Host 启动 15 秒后检查一次，
 1. 读 `plugins.json` 并逐字段校验；`version` 不大于当前版本就是「已是最新」。
 2. `shell` 大于外壳版本：不下载，状态为 `installer`。普通情况下由 Desktop 自己的安装包更新提示负责，未签名的 macOS 安装包点下载时打开该版本的发布页（`VORA-PATCH(manual-installer)`）；`required` 时 Hub 弹出关不掉的窗口，按钮打开 Desktop 的安装包更新（`dshDesktop.updates.open()`）。
 3. 否则先清掉上次崩溃或退出时留下的 `incoming-*`，再逐个下载到 `vora-updates/incoming-<随机>/`。下载走 `node:http(s)` 流，跟随发布资产的重定向，不允许从 https 降到 http，30 秒没有数据就放弃；不用 `fetch`（[KB-282](../Knowledge/development/knowledge-base.md#kb-282host-里用-fetch-下载大文件会让-host-崩溃)）。边下边算 SHA-256，大小或摘要不符就整体放弃并删除。用系统 `tar` 解开，核对包名和版本后写 `update.json`，再整体改名为 `vora-updates/staged/`。已经暂存了同一版本时不重复下载。
-4. 暂存好后右下角提示「Vora Agent x 已就绪」，可以稍后；`required` 时改为关不掉的窗口。「重启生效」调用 `dshDesktop.relaunch()`（`VORA-PATCH(plugin-updates)`），重启应用与 Host。
+4. 暂存好后在左下角账号行上方弹出更新卡片（版本号、新版本第一个主题、「详情」「重启生效」），浮在账号行之上，不挤占账号行；关掉只对这个版本生效。`required` 时改为关不掉的窗口。「重启生效」调用 `dshDesktop.relaunch()`（`VORA-PATCH(plugin-updates)`），重启应用与 Host。安装包更新（`dshDesktop.updates`）也走这张卡片：可下载时显示「下载安装包」，下载中显示进度，失败显示「重试」；上游设置入口旁的更新提示和「更新渠道」行不再显示（`VORA-PATCH(update-card)`）。`plugins.json` 带上新版本的更新日志条目（`changelog` 字段，Hub 用同一套规则校验），卡片的「详情」因此能在装上之前打开新版本的更新公告。
 
 **为什么在下次启动时才替换**：Host 启动时算一次模块解析表，运行中不能改一个包解析到的目录。所以 Desktop 主进程在拉起 Host 之前（`product-plugin-updates.ts`）把 `staged/` 里的每个插件改名进 profile 的 `node_modules/@dsh-plugins/<名>`，全部成功才算数，任何一步失败就把已经挪动的目录全部挪回。不重启也没关系，下次正常打开时同样生效。
 
@@ -66,7 +66,7 @@ Hub（`dsh-hub/dsh/plugin-updates.js`）在 Host 启动 15 秒后检查一次，
 
 - 发布前 `node vora/scripts/changelog.mjs check` 必须通过：当前产品版本有条目，格式正确，版本号比已有条目都大。打包与发布脚本都先跑它。
 - 条目随 `dsh-hub` 一起打包，热更新也会带来新的更新日志；GitHub 发布说明的正文也用当前版本这一条。
-- Hub 在插件数据目录的 `hub/updates.json` 记住上次展示过的版本。首次启动只记录、不弹；之后运行版本比记录新时，弹一次「Vora Agent 更新了」，列出期间的全部条目，关闭（叉号或 Esc，点遮罩不关）即记为已看。记录只前进不后退，损坏按首次启动处理。设置里「更新」一栏显示当前版本和全部条目。
+- Hub 在插件数据目录的 `hub/updates.json` 记住上次展示过的版本。首次启动只记录、不弹；之后运行版本比记录新时，弹一次「更新公告」：标题居中，右上角切换版本，默认显示最新一条未看的版本，底部「我知道了」，关闭（按钮或 Esc，点遮罩不关）即记为已看。记录只前进不后退，损坏按首次启动处理。设置里「更新日志」一栏显示当前版本、更新状态和全部条目。
 - 读写走 Host 路由 `/dsh-plugins/hub/updates`：GET 返回 `{current, shell, plugins, entries, unseen, update}`（`update` 是热更新状态），POST `{action:'seen', version}` 或 `{action:'check'}`，只接受可信来源。
 - 登录舞台（dsh-vora）盖住整个窗口时不弹：舞台在屏期间 `<html>` 带 `data-vora-gate`，首帧遮罩的 id 是 `vora-gate-boot`；Hub 等两者都消失才打开弹窗，否则模态会抢走登录按钮的指针和焦点。
 

@@ -17,7 +17,7 @@ import { inject } from '../src/client/index.ts'
 import type { DeveloperToolsRowInjected } from '../src/client/DeveloperToolsRow.tsx'
 import { HostReleasePrompt, type HostReleasePromptInjected } from '../src/client/HostReleasePrompt.tsx'
 import { CloseLabel, HeaderContent, TriggerContent } from '../src/client/chrome.tsx'
-import type { DesktopChannelRowInjected, DesktopChannelToastInjected } from '../src/client/DesktopChannelRow.tsx'
+import type { DesktopChannelToastInjected } from '../src/client/DesktopChannelRow.tsx'
 import type { DesktopChannelBridge } from '../src/types.ts'
 import { GeneralSection } from '../src/client/GeneralSection.tsx'
 import { SettingsDocumentAction } from '../src/client/SettingsDocumentAction.tsx'
@@ -213,7 +213,7 @@ describe('ui-settings-general apply', () => {
     expect(() => { c.ctx.locale.register(NS, 'en', {})() }).not.toThrow()
   })
 
-  it('removes the Desktop channel row and shell subscription when its plugin unloads', async ({ mock, start }) => {
+  it('registers no Desktop channel row and removes the shell subscription when its plugin unloads', async ({ mock, start }) => {
     const unsubscribe = vi.fn()
     const state = { channel: 'nightly', packagedChannel: 'nightly', changing: false } as const
     const save = vi.fn(async () => ({ kind: 'applied' as const, state }))
@@ -224,23 +224,13 @@ describe('ui-settings-general apply', () => {
       status: async () => ({ phase: 'idle' }), open, subscribe: () => () => {} } })
     onTestFinished(() => { vi.unstubAllGlobals() })
     const { c } = await client(mock, start)
-    // VORA-PATCH(settings-layout): the Hub's changelog page declares the slot the channel row joins.
+    // VORA-PATCH(update-card): the Hub's changelog page declares the slot, and no channel row joins it.
     c.ctx.slots.register({ name: 'settings.section', id: 'vora-updates', children: { 'settings.updates.item': { kind: 'list', scope: 'root' } } } as never, () => null)
-    const row = c.ctx.slots.entries('settings.updates.item').find(row => row.options.id === 'desktop-update-channel')! // VORA-PATCH(settings-layout)
-    expect(c.ctx.slots.entries('shell.overlay').some(entry => entry.options.id === 'desktop-channel-toast')).toBe(true)
-    const select = row.inject!().select as DesktopChannelRowInjected['select']
-    await select('stable')
-    expect(save).toHaveBeenCalledWith('stable')
+    expect(c.ctx.slots.entries('settings.updates.item').some(row => row.options.id === 'desktop-update-channel')).toBe(false)
     const toast = c.ctx.slots.entries('shell.overlay').find(entry => entry.options.id === 'desktop-channel-toast')!
-    const injected = toast.inject!()
-    const hooks = injected.hooks as DesktopChannelToastInjected['hooks']
-    const dismiss = injected.dismiss as DesktopChannelToastInjected['dismiss']
-    const openConfiguration = injected.openConfiguration as DesktopChannelToastInjected['openConfiguration']
+    const openConfiguration = toast.inject!().openConfiguration as DesktopChannelToastInjected['openConfiguration']
     openConfiguration()
     expect(open).toHaveBeenCalledOnce()
-    expect(hooks.channel.getSnapshot().notice?.outcome).toBe('applied')
-    dismiss(1)
-    expect(hooks.channel.getSnapshot().notice).toBeUndefined()
     await c.unload(SELF)
     await c.flush()
     expect(unsubscribe).toHaveBeenCalledOnce()
