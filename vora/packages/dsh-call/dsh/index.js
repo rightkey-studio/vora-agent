@@ -12,7 +12,10 @@ import { MossTrace } from './moss-trace.js'
 export const name = 'dsh-plugins-dsh-call'
 export const inject = ['connection', 'webServer', 'tools']
 
-export async function apply(ctx) {
+// 语音通话暂未开放（macOS 与 Windows 统一锁定）；attachCallRuntime 保留供离线测试与后续恢复使用。
+export async function apply() {}
+
+export async function startCallPlugin(ctx) {
   await migrateVoiceRoute()
   const { SESSION_FORMAT_VERSION } = await import('@deepseek-ai/dsh-session')
   const store = await new CallStore(join(ROOT, 'state.json'), { sessionFormatVersion: SESSION_FORMAT_VERSION }).load()

@@ -28,6 +28,142 @@ const MAX_REDIRECTS = 5
 const MAX_FEED_BYTES = 1024 * 1024
 const MAX_CHANGELOG_CHARACTERS = 4096
 const run = promisify(execFile)
+const TAR = process.platform === 'win32'
+  ? join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe')
+  : 'tar'
+const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1', '[::1]'])
+
+/** Parse Windows Registry Internet Settings `ProxyServer` for one scheme (`http` or `https`). */
+export function parseWindowsProxyServer(raw, scheme) {
+  const value = String(raw ?? '').trim()
+  if (!value) return null
+  if (!value.includes('=')) return /^[a-z][a-z0-9+.-]*:\/\//i.test(value) ? value : `http://${value}`
+  const entries = new Map()
+  for (const part of value.split(';')) {
+    const at = part.indexOf('=')
+    if (at <= 0) continue
+    entries.set(part.slice(0, at).trim().toLowerCase(), part.slice(at + 1).trim())
+  }
+  const picked = entries.get(scheme) || entries.get('http')
+  if (!picked) return null
+  return /^[a-z][a-z0-9+.-]*:\/\//i.test(picked) ? picked : `http://${picked}`
+}
+
+/** Whether `host` matches a NO_PROXY / Windows ProxyOverride pattern list. */
+export function proxyBypassed(host, patterns) {
+  const name = host.toLowerCase()
+  if (LOOPBACK.has(name)) return true
+  for (const raw of patterns) {
+    const rule = raw.trim().toLowerCase()
+    if (!rule) continue
+    if (rule === '*') return true
+    if (rule === '<local>') { if (!name.includes('.')) return true; continue }
+    const cleaned = rule.replace(/:\d+$/, '')
+    if (cleaned.startsWith('*.')) {
+      const suffix = cleaned.slice(1)
+      if (name === suffix.slice(1) || name.endsWith(suffix)) return true
+    } else if (cleaned.startsWith('.')) {
+      if (name === cleaned.slice(1) || name.endsWith(cleaned)) return true
+    } else if (name === cleaned || name.endsWith('.' + cleaned)) {
+      return true
+    }
+  }
+  return false
+}
+
+async function readWindowsSystemProxy(scheme) {
+  if (process.platform !== 'win32') return null
+  try {
+    const key = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings'
+    const { stdout } = await run('reg', ['query', key], { windowsHide: true, timeout: 3000 })
+    const enabled = /^\s*ProxyEnable\s+REG_DWORD\s+0x([0-9a-f]+)/im.exec(stdout)
+    if (!enabled || Number.parseInt(enabled[1], 16) === 0) return null
+    const server = /^\s*ProxyServer\s+REG_SZ\s+(.+)$/im.exec(stdout)?.[1]
+    const override = /^\s*ProxyOverride\s+REG_SZ\s+(.+)$/im.exec(stdout)?.[1] ?? ''
+    const url = parseWindowsProxyServer(server, scheme)
+    return url ? { url, bypass: override.split(';') } : null
+  } catch { return null }
+}
+
+async function resolveProxyFor(target, environment = process.env) {
+  if (LOOPBACK.has(target.hostname.toLowerCase())) return null
+  const scheme = target.protocol.slice(0, -1)
+  const envProxy = scheme === 'https'
+    ? (environment.HTTPS_PROXY || environment.https_proxy || environment.HTTP_PROXY || environment.http_proxy)
+    : (environment.HTTP_PROXY || environment.http_proxy)
+  if (envProxy?.trim()) {
+    const noProxy = (environment.NO_PROXY || environment.no_proxy || '').split(',')
+    if (proxyBypassed(target.hostname, noProxy)) return null
+    try {
+      const parsed = new URL(envProxy.trim())
+      return parsed.protocol === 'http:' ? parsed : null
+    } catch { return null }
+  }
+  const sys = await readWindowsSystemProxy(scheme)
+  if (!sys || proxyBypassed(target.hostname, sys.bypass)) return null
+  try {
+    const parsed = new URL(sys.url)
+    return parsed.protocol === 'http:' ? parsed : null
+  } catch { return null }
+}
+
+function proxyAuthHeader(proxy) {
+  if (!proxy.username && !proxy.password) return {}
+  const token = Buffer.from(`${decodeURIComponent(proxy.username)}:${decodeURIComponent(proxy.password)}`).toString('base64')
+  return { 'proxy-authorization': `Basic ${token}` }
+}
+
+function openRequest(target, proxy, timeout, onResponse, onError) {
+  const headers = { 'cache-control': 'no-cache' }
+  const attach = req => {
+    // The idle timeout covers the body too: a stalled download fails instead of holding the check forever.
+    req.setTimeout(timeout, () => req.destroy(Error(`${target.host}: no data for ${timeout} ms`)))
+    req.on('error', onError)
+    req.end()
+  }
+  if (!proxy) {
+    return attach((target.protocol === 'https:' ? httpsRequest : httpRequest)(target, { headers }, onResponse))
+  }
+  const proxyPort = Number(proxy.port) || 80
+  if (target.protocol === 'http:') {
+    return attach(httpRequest({
+      hostname: proxy.hostname,
+      port: proxyPort,
+      method: 'GET',
+      path: target.href,
+      headers: { host: target.host, ...headers, ...proxyAuthHeader(proxy) },
+    }, onResponse))
+  }
+  const authority = `${target.hostname}:${Number(target.port) || 443}`
+  const tunnel = httpRequest({
+    hostname: proxy.hostname,
+    port: proxyPort,
+    method: 'CONNECT',
+    path: authority,
+    headers: { host: authority, ...proxyAuthHeader(proxy) },
+  })
+  tunnel.setTimeout(timeout, () => tunnel.destroy(Error(`${proxy.host}: proxy connect timed out after ${timeout} ms`)))
+  tunnel.on('error', onError)
+  tunnel.on('connect', (response, socket, head) => {
+    tunnel.setTimeout(0)
+    if (response.statusCode !== 200) {
+      socket.destroy()
+      return onError(Error(`${proxy.host}: proxy CONNECT answered ${response.statusCode ?? 0}`))
+    }
+    if (head.length > 0) socket.unshift(head)
+    attach(httpsRequest({
+      hostname: target.hostname,
+      port: Number(target.port) || 443,
+      path: `${target.pathname}${target.search}`,
+      method: 'GET',
+      headers,
+      socket,
+      servername: target.hostname,
+      agent: false,
+    }, onResponse))
+  })
+  tunnel.end()
+}
 
 /** plugins.json, checked field by field; anything else in the feed is refused. */
 export function parseFeed(value) {
@@ -68,11 +204,12 @@ function readStagedVersion(staging) {
  * 200 response stream. Not fetch: undici in the Host's Node (24.21, undici 7.29) can fail an internal assertion when a
  * server closes the connection while a large body is paused for backpressure, and that exception kills the Host.
  */
-export function httpGet(url, { timeout = IDLE_TIMEOUT_MS, redirects = MAX_REDIRECTS } = {}) {
+export async function httpGet(url, { timeout = IDLE_TIMEOUT_MS, redirects = MAX_REDIRECTS, environment = process.env, proxy } = {}) {
+  const target = new URL(url)
+  if (target.protocol !== 'https:' && target.protocol !== 'http:') throw Error(`${target.href}: only http(s) is allowed`)
+  const resolvedProxy = proxy !== undefined ? proxy : await resolveProxyFor(target, environment)
   return new Promise((resolve, reject) => {
-    const target = new URL(url)
-    if (target.protocol !== 'https:' && target.protocol !== 'http:') return reject(Error(`${target.href}: only http(s) is allowed`))
-    const request = (target.protocol === 'https:' ? httpsRequest : httpRequest)(target, { headers: { 'cache-control': 'no-cache' } }, response => {
+    openRequest(target, resolvedProxy, timeout, response => {
       const status = response.statusCode ?? 0
       const location = response.headers.location
       if (status >= 300 && status < 400 && location) {
@@ -80,18 +217,14 @@ export function httpGet(url, { timeout = IDLE_TIMEOUT_MS, redirects = MAX_REDIRE
         const next = new URL(location, target)
         if (redirects === 0) return reject(Error(`${url}: too many redirects`))
         if (target.protocol === 'https:' && next.protocol !== 'https:') return reject(Error(`${url}: refusing a redirect away from https`))
-        return resolve(httpGet(next, { timeout, redirects: redirects - 1 }))
+        return resolve(httpGet(next, { timeout, redirects: redirects - 1, environment, proxy }))
       }
       if (status !== 200) {
         response.resume()
         return reject(Error(`${target.href} answered ${status}`))
       }
       resolve(response)
-    })
-    // The idle timeout covers the body too: a stalled download fails instead of holding the check forever.
-    request.setTimeout(timeout, () => request.destroy(Error(`${target.host}: no data for ${timeout} ms`)))
-    request.on('error', reject)
-    request.end()
+    }, reject)
   })
 }
 
@@ -124,10 +257,10 @@ async function download(plugin, file, get, onBytes) {
   if (hash.digest('hex') !== plugin.sha256) throw Error(`${plugin.name}: checksum does not match`)
 }
 
-/** npm tarballs hold one top directory, package/; the system tar (bsdtar on macOS, tar.exe on Windows) unpacks it. */
+/** npm tarballs hold one top directory, package/; the system tar (bsdtar on macOS, System32\tar.exe on Windows) unpacks it. */
 export async function extractTarball(file, directory) {
   mkdirSync(directory, { recursive: true })
-  await run('tar', ['-xzf', file, '-C', directory, '--strip-components=1'])
+  await run(TAR, ['-xzf', file, '-C', directory, '--strip-components=1'], { windowsHide: true })
 }
 
 const MESSAGES = {
@@ -159,23 +292,24 @@ export function createPluginUpdater({ environment = process.env, get = httpGet, 
     try {
       mkdirSync(staging, { recursive: true, mode: 0o700 })
       // A download cut short by a crash or quit leaves its incoming directory behind; one check runs at a time.
-      for (const entry of readdirSync(staging)) if (entry.startsWith('incoming-')) rmSync(join(staging, entry), { recursive: true, force: true })
+      const rmOpts = { recursive: true, force: true, maxRetries: 4, retryDelay: 100 }
+      for (const entry of readdirSync(staging)) if (entry.startsWith('incoming-')) rmSync(join(staging, entry), rmOpts)
       mkdirSync(incoming, { mode: 0o700 })
       for (const plugin of feed.plugins) {
         const short = BUNDLE.exec(plugin.name)[1]
         const tarball = join(incoming, `${short}.tgz`)
         await download(plugin, tarball, get, bytes => set({ received: state.received + bytes }))
         await extract(tarball, join(incoming, short))
-        rmSync(tarball, { force: true })
+        rmSync(tarball, { force: true, maxRetries: 4, retryDelay: 100 })
         const manifest = JSON.parse(readFileSync(join(incoming, short, 'package.json'), 'utf8'))
         if (manifest.name !== plugin.name || manifest.version !== feed.version) throw Error(`${plugin.name}: the tarball holds ${manifest.name}@${manifest.version}`)
       }
       writeFileSync(join(incoming, 'update.json'), JSON.stringify({ version: feed.version, plugins: feed.plugins.map(plugin => plugin.name) }) + '\n')
       // The swap at launch reads staged/ only once it is complete.
-      rmSync(join(staging, 'staged'), { recursive: true, force: true })
+      rmSync(join(staging, 'staged'), rmOpts)
       renameSync(incoming, join(staging, 'staged'))
     } catch (error) {
-      rmSync(incoming, { recursive: true, force: true })
+      rmSync(incoming, { recursive: true, force: true, maxRetries: 4, retryDelay: 100 })
       throw Object.assign(Error(MESSAGES.failed), { cause: error })
     }
   }

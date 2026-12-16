@@ -12,7 +12,9 @@ const { useEffect, useRef, useState } = React
 const ours = (c) => (c.update?.kind === 'cli' || c.update?.kind === 'site') && c.update.state === 'behind'
 // Skills this map can update itself, and whether the local copy may have been edited since install.
 export const upgradable = (list) => list.filter((s) => s.copies.some(ours)).map((s) => ({ s, risky: s.copies.some((c) => ours(c) && c.update.edited !== false) }))
-const shellQuote = (p) => p.replace(/[^\p{L}\p{N}_./~@:-]/gu, '\\$&')
+const shellQuote = (p) => (/^[A-Za-z]:[\\/]|\\/.test(p)
+  ? (/[\s"'`$&|;<>()]/.test(p) ? `"${p.replaceAll('"', '\\"')}"` : p)
+  : p.replace(/[^\p{L}\p{N}_./~@:-]/gu, '\\$&'))
 const date = (t) => new Date(t).toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })
 
 function CopyButton({ text, label }) {
@@ -49,7 +51,7 @@ function UpdateText({ copy, onUpgrade, busy }) {
   }
   const repo = /^[\w.-]+\/[\w.-]+$/.test(copy.git?.remote || '') && u.kind === 'repo' ? copy.git.remote : ''
   const link = repo && u.branch && u.state === 'behind'
-    ? `https://github.com/${repo}/commits/${u.branch}/${copy.path.slice(u.top.length + 1).split('/').map(encodeURIComponent).join('/')}` : ''
+    ? `https://github.com/${repo}/commits/${u.branch}/${copy.path.slice(u.top.length + 1).split(/[\\/]/).map(encodeURIComponent).join('/')}` : ''
   return h(React.Fragment, null,
     h('p', null, `上游${changes}`),
     u.pull

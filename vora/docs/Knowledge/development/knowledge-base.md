@@ -3068,3 +3068,10 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 排查方法：插件 Host 的 `console.error` 不进应用日志，Host 也不能写会话暂存目录；把调试输出写到插件自己的数据目录（`DSH_PLUGINS_HOME` 下）。在 Host 里 `await import('node:fs')` 失败，要用静态导入。
 - 附带现象：失败信封缺 `details.issues` 时（KB-021），Desktop 页面上只显示 `connection: invalid server-response failure`，看不到插件写的中文报错；无参调用若发 `undefined` 作 payload，页面上是 `invalid client-request message`，无参也要发 `{}`。
 - 回归验证：`scripts/check-skill-map.mjs` 断言通用目录里的副本算「Vora Agent 能用」、每个失败信封带 `issues: []`；2026-12-16 隔离实例（`DSH_HOME`、`DSH_PLUGINS_HOME`、`--user-data-dir` 都指向临时目录）实测「Vora Agent 能用」为 66，与通用目录数量一致。
+
+## KB-314：Windows 插件热更新代理、tar 解包与技能地图路径/链接契约
+
+- 适用：Windows x64 下的插件热更新（`dsh-hub/dsh/plugin-updates.js`、`apps/desktop/src/product-plugin-updates.ts`）与技能地图（`dsh-skill-map`）；2026-12-16 在 Windows 11 实机开发版与线上 `update-feed` 实测验证。
+- 热更新代理与解包：Host 内为规避 undici 背压崩溃改用原始 `node:http(s)`（KB-282），默认既不读取 `HTTPS_PROXY`/`HTTP_PROXY`，也不读取 Windows WinINet 系统代理，在依赖系统代理访问 GitHub Release 资产的环境里会超时或极慢；应在非回环请求时解析环境变量代理或注册表 `HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings`（`ProxyEnable`/`ProxyServer`/`ProxyOverride`），HTTPS 走 HTTP `CONNECT` 隧道并在建连后撤销隧道超时。解包 tarball 在 Windows 必须固定调用 `%SystemRoot%\System32\tar.exe`（内置 bsdtar），避免 `PATH` 中 Git/MSYS2 GNU `tar` 把盘符路径当作远程主机名。启动期 `applyStagedPluginUpdate` 的目录 `renameSync` 与 `rmSync` 需对 Windows 瞬时 `EPERM`/`EBUSY`/`EACCES` 做短重试，并用 `lstatSync` 识别悬空 junction。
+- 技能地图链接与路径：Windows 未开开发者模式时 `fs.symlinkSync` 建目录软链报 `EPERM`，须使用绝对目标的 `junction`；跨盘符进回收站/恢复时 `renameSync` 报 `EXDEV`，须回退到复制加删除。`git checkout` 须加 `-c core.autocrlf=false`，否则默认 `core.autocrlf=true` 会把检出文件转成 CRLF，导致 `updates.js` 本地 blob SHA-1 与上游 LF 树对象永久失配。`git ls-files`/`ls-tree`、父子嵌套判断与 `~/.agents/skills` 前缀比较须统一正斜杠；`projectRoots` 切分须保留盘符冒号；Windows 单测隔离 `os.homedir()` 必须同时设置 `USERPROFILE` 与 `HOME`。
+- 回归验证：`scripts/check-hub.mjs` 覆盖 Windows 代理表解析、`NO_PROXY`/`ProxyOverride` 与代理转发；`apps/desktop/tests/product-plugin-updates.spec.ts` 覆盖悬空 junction 替换；`scripts/check-skill-map.mjs` 在 `win32` 全量 17 项通过（含盘符分隔、`tilde`/`full` 往返与子目录 git 跟踪）；无代理环境变量实测走系统代理拉取并切换全部 8 个 0.1.7 正式 tarball，开发版桌面实机验过「技能地图」`~/` 路径与 Vora Agent junction 装卸。

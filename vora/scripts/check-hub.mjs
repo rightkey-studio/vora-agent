@@ -163,6 +163,7 @@ assert.match(clientBundle, /window\.__ModuleLoader__\.load/)
     plugin('keyed', { schema: { fields: [field('apiKey', { type: 'secret' })] }, hasSecrets: { apiKey: false } }),
     plugin('prompts', { layer: 'product', schema: { contextRulesHidden: true, fields: [field('rule', { type: 'textarea', default: 'x', emptyUsesDefault: true, contextRule: 'rule' })] } }),
     plugin('voice-demo', { placement: 'voice', panel: {}, schema: { fields: [field('greeting', { type: 'text', default: 'hi' })] } }),
+    plugin('theme-demo', { placement: 'appearance', panel: {}, schema: { fields: [field('greeting', { type: 'text', default: 'hi' })] } }),
     plugin('vora', { placement: 'hidden', layer: 'platform' }),
   ] }
   const posts = []
@@ -383,12 +384,17 @@ assert.match(clientBundle, /window\.__ModuleLoader__\.load/)
     assert.equal(card('voice-demo'), null, 'a plugin with a page of its own is not on the Plugins page')
     assert.equal(card('vora'), null, 'a hidden plugin is not in settings')
     assert.deepEqual([...document.querySelectorAll('.dshp-layer-heading')].map(node => node.textContent), ['插件应用', '扩展能力'])
-    // The voice page: the same card, always open, its panel through the page's own slot.
+    // The voice page is locked across platforms until dsh-call is ready.
     await React.act(async () => root.render(React.createElement(registered.get('settings.section:voice').component, { renderSlot }))); await settle()
-    const voice = card('voice-demo')
-    assert.ok(voice.querySelector('[aria-label="greeting"]'), 'a placed card shows its settings without expanding')
-    assert.equal(voice.querySelector('.dshp-card-header [aria-expanded]'), null, 'a placed card has no collapse chevron')
-    assert.equal(panels.findLast(item => item.opts.entryKey === 'voice-demo').key, 'dsh-plugins.panel.voice')
+    assert.equal(card('voice-demo'), null, 'locked voice page does not mount dsh-call settings')
+    assert.ok(document.body.textContent.includes('voiceSwitch') && document.body.textContent.includes('notReady') && document.body.textContent.includes('voiceNotReadyHint'))
+    assert.equal(document.querySelector('[role="switch"]').disabled, true)
+    // Placed pages (e.g. appearance): the same card, always open, its panel through the page's own slot.
+    await React.act(async () => root.render(React.createElement(registered.get('settings.appearance.item:vora-theme').component, { renderSlot }))); await settle()
+    const placed = card('theme-demo')
+    assert.ok(placed.querySelector('[aria-label="greeting"]'), 'a placed card shows its settings without expanding')
+    assert.equal(placed.querySelector('.dshp-card-header [aria-expanded]'), null, 'a placed card has no collapse chevron')
+    assert.equal(panels.findLast(item => item.opts.entryKey === 'theme-demo').key, 'dsh-plugins.panel.appearance')
     assert.equal(card('demo'), null)
   } finally {
     await React.act(async () => root.unmount()); dom.window.close()
@@ -513,7 +519,15 @@ assert.doesNotMatch(clientSource, /--sdsh-/, 'the Hub reads the Vora contract on
   const { createHash } = await import('node:crypto')
   const { execFileSync } = await import('node:child_process')
   const { createServer } = await import('node:http')
-  const { createPluginUpdater, httpGet, parseFeed } = await import('../packages/dsh-hub/dsh/plugin-updates.js')
+  const { createPluginUpdater, httpGet, parseFeed, parseWindowsProxyServer, proxyBypassed } = await import('../packages/dsh-hub/dsh/plugin-updates.js')
+  assert.equal(parseWindowsProxyServer('127.0.0.1:10808', 'https'), 'http://127.0.0.1:10808')
+  assert.equal(parseWindowsProxyServer('http=127.0.0.1:8080;https=127.0.0.1:8443', 'https'), 'http://127.0.0.1:8443')
+  assert.equal(parseWindowsProxyServer('http=127.0.0.1:8080', 'https'), 'http://127.0.0.1:8080')
+  assert.equal(parseWindowsProxyServer('', 'https'), null)
+  assert.equal(proxyBypassed('127.0.0.1', []), true)
+  assert.equal(proxyBypassed('github.com', ['*.github.com']), true)
+  assert.equal(proxyBypassed('objects.githubusercontent.com', ['localhost', '<local>', '*.internal']), false)
+  assert.equal(proxyBypassed('intranet', ['<local>']), true)
   const root = await mkdtemp(join(tmpdir(), 'hub-plugin-updates-'))
   // A real HTTP server: the updater's client is node:http, and release assets redirect to a CDN that may close the connection.
   let feed, downloads = 0, corrupt = false
@@ -569,6 +583,19 @@ assert.doesNotMatch(clientSource, /--sdsh-/, 'the Hub reads the Vora contract on
     await assert.rejects(httpGet('file:///etc/passwd'), /only http/)
     const stalled = await httpGet(`${origin}/stall`, { timeout: 100 })
     await assert.rejects((async () => { for await (const _ of stalled); })(), 'a stalled body times out')
+    // Proxied HTTP GET: verifies full-URI forwarding and Proxy-Authorization.
+    let seenProxy = null
+    const proxyServer = createServer((req, res) => {
+      seenProxy = { url: req.url, auth: req.headers['proxy-authorization'] ?? null }
+      res.writeHead(200, { 'content-type': 'text/plain' }).end('via-proxy')
+    })
+    await new Promise(resolve => proxyServer.listen(0, '127.0.0.1', resolve))
+    try {
+      const proxied = await httpGet('http://example.invalid/feed/plugins.json', { proxy: new URL(`http://u:p@127.0.0.1:${proxyServer.address().port}`) })
+      const chunks = []; for await (const c of proxied) chunks.push(c)
+      assert.equal(Buffer.concat(chunks).toString('utf8'), 'via-proxy')
+      assert.deepEqual(seenProxy, { url: 'http://example.invalid/feed/plugins.json', auth: 'Basic dTpw' })
+    } finally { proxyServer.closeAllConnections(); proxyServer.close() }
 
     await mkdir(join(staging, 'incoming-left-by-a-crash'), { recursive: true })
     const [first, concurrent] = await Promise.all([updater.check(), updater.check()])

@@ -29,15 +29,16 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 )), __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: !0 }), mod);
 
-// packages/dsh-call/dsh/client.source.js
+// vora/packages/dsh-call/dsh/client.source.js
 var client_source_exports2 = {};
 __export(client_source_exports2, {
   apply: () => apply2,
-  inject: () => inject2
+  inject: () => inject2,
+  mountCallClient: () => mountCallClient
 });
 module.exports = __toCommonJS(client_source_exports2);
 
-// packages/dsh-call/visual/follow-engine.js
+// vora/packages/dsh-call/visual/follow-engine.js
 var DIRECTIONS = [
   { id: "up-left", x: -2, y: -2, label: "\u5DE6\u4E0A" },
   { id: "up", x: 0, y: -2, label: "\u4E0A\u65B9" },
@@ -50,7 +51,7 @@ var DIRECTIONS = [
   { id: "down-right", x: 2, y: 2, label: "\u53F3\u4E0B" }
 ];
 
-// packages/dsh-call/visual/model-manifest.js
+// vora/packages/dsh-call/visual/model-manifest.js
 var ACTION_IDS = Object.freeze(["idle", "talk", "smile", "angry", "sad", "happy", "acknowledge", "question"]), object = (value) => value !== null && typeof value == "object" && !Array.isArray(value), text = (value) => typeof value == "string" && value.trim().length > 0 && value.length <= 128 && !/[\u0000-\u001f\u007f]/.test(value), resource = (value) => typeof value == "string" && value.length <= 256 && value.endsWith(".png") && !/[\\:%?#]/.test(value) && value.split("/").every((part) => part && !part.startsWith("."));
 function requireField(valid, field) {
   if (!valid) throw Error("\u89D2\u8272\u914D\u7F6E\u65E0\u6548\uFF1A".concat(field, "\u3002\u8BF7\u68C0\u67E5\u63D2\u4EF6\u8D44\u6E90\u540E\u91CD\u65B0\u52A0\u8F7D\u3002"));
@@ -92,7 +93,7 @@ function validateSprite(value) {
     requireField(!files.has(entry.file) || files.get(entry.file) === entry.sha256, "resource.hash"), files.set(entry.file, entry.sha256);
 }
 
-// packages/dsh-call/assets/sprites/eva/manifest.json
+// vora/packages/dsh-call/assets/sprites/eva/manifest.json
 var manifest_default = {
   version: 2,
   type: "sprite",
@@ -376,7 +377,7 @@ var manifest_default = {
   }
 };
 
-// packages/dsh-call/assets/sprites/eva-painted/manifest.json
+// vora/packages/dsh-call/assets/sprites/eva-painted/manifest.json
 var manifest_default2 = {
   version: 2,
   type: "sprite",
@@ -656,7 +657,7 @@ var manifest_default2 = {
   }
 };
 
-// packages/dsh-call/visual/skins.js
+// vora/packages/dsh-call/visual/skins.js
 var MANIFESTS = [manifest_default, manifest_default2];
 function skin(manifest) {
   validateModelManifest(manifest);
@@ -682,14 +683,14 @@ function skinManifest(entry, value) {
 }
 var skinOf = (id) => SKINS.find((entry) => entry.id === id) || SKINS[0];
 
-// packages/dsh-call/visual/preferences.js
+// vora/packages/dsh-call/visual/preferences.js
 var DEFAULT_VIEW = Object.freeze({ x: 0, y: 0, scale: 1, tracking: !0, motion: !0, theme: "light", action: "idle", model: DEFAULT_SKIN_ID });
 function normalizeView(value) {
   let v = value && typeof value == "object" ? value : {}, range = (key, min2, max2) => Number.isFinite(v[key]) ? Math.max(min2, Math.min(max2, v[key])) : DEFAULT_VIEW[key];
   return { x: range("x", -45, 45), y: range("y", -40, 40), scale: range("scale", 0.5, 1.8), tracking: v.tracking !== !1, motion: v.motion !== !1, theme: v.theme === "dark" ? "dark" : "light", action: ACTION_IDS.includes(v.action) ? v.action : "idle", model: skinOf(v.model).id };
 }
 
-// packages/dsh-call/dsh/presentation-remote.js
+// vora/packages/dsh-call/dsh/presentation-remote.js
 var KEYS = ["eva-immersive-view-v1", "dsh-call-position", "dsh-call-character-scale"], PresentationRemote = class {
   constructor(rpc, storage = localStorage) {
     this.rpc = rpc, this.storage = storage, this.clientId = crypto.randomUUID(), this.closed = !1, this.immersive = !1, this.value = { view: normalizeView(), appPosition: { x: 1, y: 0.83 }, appScale: 1, initialized: !1, revision: 0, companion: { phase: "app", characterEnabled: !0, reason: "" } }, this.listeners = /* @__PURE__ */ new Set(), this.openListeners = /* @__PURE__ */ new Set(), this.tail = Promise.resolve(), this.polling = !1, this.pendingWrites = 0, this.startup = this.initialize().catch((error) => this.update({ error: error.message })), this.timer = setInterval(() => this.refresh(), 1e3);
@@ -773,19 +774,19 @@ var KEYS = ["eva-immersive-view-v1", "dsh-call-position", "dsh-call-character-sc
   }
 };
 
-// packages/dsh-call/dsh/presentation-notice.js
+// vora/packages/dsh-call/dsh/presentation-notice.js
 var import_react5 = __toESM(require("react"), 1);
 
-// packages/dsh-call/dsh/message-bubble.js
+// vora/packages/dsh-call/dsh/message-bubble.js
 var import_react4 = __toESM(require("react"), 1);
 
-// node_modules/@radix-ui/react-primitive/dist/index.mjs
+// vora/node_modules/@radix-ui/react-primitive/dist/index.mjs
 var React3 = __toESM(require("react"), 1), ReactDOM = __toESM(require("react-dom"), 1);
 
-// node_modules/@radix-ui/react-slot/dist/index.mjs
+// vora/node_modules/@radix-ui/react-slot/dist/index.mjs
 var React2 = __toESM(require("react"), 1);
 
-// node_modules/@radix-ui/react-compose-refs/dist/index.mjs
+// vora/node_modules/@radix-ui/react-compose-refs/dist/index.mjs
 var React = __toESM(require("react"), 1), __defProp2 = Object.defineProperty, __name = (target, value) => __defProp2(target, "name", { value, configurable: !0 });
 function setRef(ref, value) {
   if (typeof ref == "function")
@@ -814,7 +815,7 @@ function useComposedRefs(...refs) {
 }
 __name(useComposedRefs, "useComposedRefs");
 
-// node_modules/@radix-ui/react-slot/dist/index.mjs
+// vora/node_modules/@radix-ui/react-slot/dist/index.mjs
 var __defProp3 = Object.defineProperty, __name2 = (target, value) => __defProp3(target, "name", { value, configurable: !0 });
 // @__NO_SIDE_EFFECTS__
 function createSlot(ownerName) {
@@ -894,7 +895,7 @@ function isPromiseLike(value) {
 __name2(isPromiseLike, "isPromiseLike");
 var createSlotError = /* @__PURE__ */ __name2((ownerName) => "".concat(ownerName, " failed to slot onto its children. Expected a single React element child or `Slottable`."), "createSlotError"), createSlottableError = /* @__PURE__ */ __name2((ownerName) => "".concat(ownerName, " failed to slot onto its `Slottable`. Expected `Slottable` to receive a single React element child."), "createSlottableError"), use = React2[" use ".trim().toString()];
 
-// node_modules/@radix-ui/react-primitive/dist/index.mjs
+// vora/node_modules/@radix-ui/react-primitive/dist/index.mjs
 var import_jsx_runtime = require("react/jsx-runtime"), __defProp4 = Object.defineProperty, __name3 = (target, value) => __defProp4(target, "name", { value, configurable: !0 }), NODES = [
   "a",
   "button",
@@ -925,7 +926,7 @@ function dispatchDiscreteCustomEvent(target, event) {
 }
 __name3(dispatchDiscreteCustomEvent, "dispatchDiscreteCustomEvent");
 
-// node_modules/@radix-ui/react-arrow/dist/index.mjs
+// vora/node_modules/@radix-ui/react-arrow/dist/index.mjs
 var React4 = __toESM(require("react"), 1);
 var import_jsx_runtime2 = require("react/jsx-runtime"), __defProp5 = Object.defineProperty, __name4 = (target, value) => __defProp5(target, "name", { value, configurable: !0 }), Arrow = /* @__PURE__ */ React4.forwardRef(
   /* @__PURE__ */ __name4(function(props, forwardedRef) {
@@ -945,10 +946,10 @@ var import_jsx_runtime2 = require("react/jsx-runtime"), __defProp5 = Object.defi
   }, "Arrow")
 ), Root = Arrow;
 
-// node_modules/@radix-ui/react-collection/dist/index.mjs
+// vora/node_modules/@radix-ui/react-collection/dist/index.mjs
 var React6 = __toESM(require("react"), 1);
 
-// node_modules/@radix-ui/react-context/dist/index.mjs
+// vora/node_modules/@radix-ui/react-context/dist/index.mjs
 var React5 = __toESM(require("react"), 1), import_jsx_runtime3 = require("react/jsx-runtime"), __defProp6 = Object.defineProperty, __name5 = (target, value) => __defProp6(target, "name", { value, configurable: !0 });
 // @__NO_SIDE_EFFECTS__
 function createContext2(rootComponentName, defaultContext) {
@@ -1025,7 +1026,7 @@ function composeContextScopes(...scopes) {
 }
 __name5(composeContextScopes, "composeContextScopes");
 
-// node_modules/@radix-ui/react-collection/dist/index.mjs
+// vora/node_modules/@radix-ui/react-collection/dist/index.mjs
 var import_jsx_runtime4 = require("react/jsx-runtime"), React22 = __toESM(require("react"), 1);
 var import_jsx_runtime5 = require("react/jsx-runtime"), __defProp7 = Object.defineProperty, __name6 = (target, value) => __defProp7(target, "name", { value, configurable: !0 });
 // @__NO_SIDE_EFFECTS__
@@ -1396,10 +1397,10 @@ function getChildListObserver(callback) {
 }
 __name6(getChildListObserver, "getChildListObserver");
 
-// node_modules/@radix-ui/react-dismissable-layer/dist/index.mjs
+// vora/node_modules/@radix-ui/react-dismissable-layer/dist/index.mjs
 var React8 = __toESM(require("react"), 1);
 
-// node_modules/@radix-ui/primitive/dist/index.mjs
+// vora/node_modules/@radix-ui/primitive/dist/index.mjs
 var __defProp8 = Object.defineProperty, __name7 = (target, value) => __defProp8(target, "name", { value, configurable: !0 }), canUseDOM = !!(typeof window < "u" && window.document && window.document.createElement);
 function composeEventHandlers(originalEventHandler, ourEventHandler, { checkForDefaultPrevented = !0 } = {}) {
   return /* @__PURE__ */ __name7(function(event) {
@@ -1442,7 +1443,7 @@ function isFrame(element) {
 }
 __name7(isFrame, "isFrame");
 
-// node_modules/@radix-ui/react-use-callback-ref/dist/index.mjs
+// vora/node_modules/@radix-ui/react-use-callback-ref/dist/index.mjs
 var React7 = __toESM(require("react"), 1), __defProp9 = Object.defineProperty, __name8 = (target, value) => __defProp9(target, "name", { value, configurable: !0 });
 function useCallbackRef(callback) {
   let callbackRef = React7.useRef(callback);
@@ -1452,7 +1453,7 @@ function useCallbackRef(callback) {
 }
 __name8(useCallbackRef, "useCallbackRef");
 
-// node_modules/@radix-ui/react-dismissable-layer/dist/index.mjs
+// vora/node_modules/@radix-ui/react-dismissable-layer/dist/index.mjs
 var import_jsx_runtime6 = require("react/jsx-runtime"), __defProp10 = Object.defineProperty, __name9 = (target, value) => __defProp10(target, "name", { value, configurable: !0 }), CONTEXT_UPDATE = "dismissableLayer.update", POINTER_DOWN_OUTSIDE = "dismissableLayer.pointerDownOutside", FOCUS_OUTSIDE = "dismissableLayer.focusOutside", originalBodyPointerEvents, DismissableLayerContext = React8.createContext({
   layers: /* @__PURE__ */ new Set(),
   layersWithOutsidePointerEventsDisabled: /* @__PURE__ */ new Set(),
@@ -1659,7 +1660,7 @@ function handleAndDispatchCustomEvent(name, handler, detail, { discrete }) {
 }
 __name9(handleAndDispatchCustomEvent, "handleAndDispatchCustomEvent");
 
-// node_modules/@radix-ui/react-focus-guards/dist/index.mjs
+// vora/node_modules/@radix-ui/react-focus-guards/dist/index.mjs
 var React9 = __toESM(require("react"), 1), __defProp11 = Object.defineProperty, __name10 = (target, value) => __defProp11(target, "name", { value, configurable: !0 }), count = 0, guards = null;
 function FocusGuards(props) {
   return useFocusGuards(), props.children;
@@ -1681,7 +1682,7 @@ function createFocusGuard() {
 }
 __name10(createFocusGuard, "createFocusGuard");
 
-// node_modules/@radix-ui/react-focus-scope/dist/index.mjs
+// vora/node_modules/@radix-ui/react-focus-scope/dist/index.mjs
 var React10 = __toESM(require("react"), 1);
 var import_jsx_runtime7 = require("react/jsx-runtime"), __defProp12 = Object.defineProperty, __name11 = (target, value) => __defProp12(target, "name", { value, configurable: !0 }), AUTOFOCUS_ON_MOUNT = "focusScope.autoFocusOnMount", AUTOFOCUS_ON_UNMOUNT = "focusScope.autoFocusOnUnmount", EVENT_OPTIONS = { bubbles: !1, cancelable: !0 }, FocusScope = /* @__PURE__ */ React10.forwardRef(
   /* @__PURE__ */ __name11(function(props, forwardedRef) {
@@ -1826,7 +1827,7 @@ function removeLinks(items) {
 }
 __name11(removeLinks, "removeLinks");
 
-// node_modules/@radix-ui/react-menu/dist/index.mjs
+// vora/node_modules/@radix-ui/react-menu/dist/index.mjs
 var dist_exports4 = {};
 __export(dist_exports4, {
   Anchor: () => Anchor2,
@@ -1865,7 +1866,7 @@ __export(dist_exports4, {
 });
 var React34 = __toESM(require("react"), 1);
 
-// node_modules/@radix-ui/react-direction/dist/index.mjs
+// vora/node_modules/@radix-ui/react-direction/dist/index.mjs
 var React11 = __toESM(require("react"), 1), import_jsx_runtime8 = require("react/jsx-runtime"), __defProp13 = Object.defineProperty, __name12 = (target, value) => __defProp13(target, "name", { value, configurable: !0 }), DirectionContext = React11.createContext(void 0);
 function useDirection(localDir) {
   let globalDir = React11.useContext(DirectionContext);
@@ -1873,14 +1874,14 @@ function useDirection(localDir) {
 }
 __name12(useDirection, "useDirection");
 
-// node_modules/@radix-ui/react-id/dist/index.mjs
+// vora/node_modules/@radix-ui/react-id/dist/index.mjs
 var React13 = __toESM(require("react"), 1);
 
-// node_modules/@radix-ui/react-use-layout-effect/dist/index.mjs
+// vora/node_modules/@radix-ui/react-use-layout-effect/dist/index.mjs
 var React12 = __toESM(require("react"), 1), useLayoutEffect2 = globalThis?.document ? React12.useLayoutEffect : () => {
 };
 
-// node_modules/@radix-ui/react-id/dist/index.mjs
+// vora/node_modules/@radix-ui/react-id/dist/index.mjs
 var __defProp14 = Object.defineProperty, __name13 = (target, value) => __defProp14(target, "name", { value, configurable: !0 }), useReactId = React13[" useId ".trim().toString()] || (() => {
 }), count2 = 0;
 function useId(deterministicId) {
@@ -1891,7 +1892,7 @@ function useId(deterministicId) {
 }
 __name13(useId, "useId");
 
-// node_modules/@radix-ui/react-popper/dist/index.mjs
+// vora/node_modules/@radix-ui/react-popper/dist/index.mjs
 var dist_exports = {};
 __export(dist_exports, {
   ALIGN_OPTIONS: () => ALIGN_OPTIONS,
@@ -1908,7 +1909,7 @@ __export(dist_exports, {
 });
 var React16 = __toESM(require("react"), 1);
 
-// node_modules/@floating-ui/utils/dist/floating-ui.utils.mjs
+// vora/node_modules/@floating-ui/utils/dist/floating-ui.utils.mjs
 var sides = ["top", "right", "bottom", "left"];
 var min = Math.min, max = Math.max, round = Math.round, floor = Math.floor, createCoords = (v) => ({
   x: v,
@@ -2013,7 +2014,7 @@ function rectToClientRect(rect) {
   };
 }
 
-// node_modules/@floating-ui/core/dist/floating-ui.core.mjs
+// vora/node_modules/@floating-ui/core/dist/floating-ui.core.mjs
 function computeCoordsFromPlacement(_ref, placement, rtl) {
   let {
     reference,
@@ -2502,7 +2503,7 @@ var offset = function(options2) {
   };
 };
 
-// node_modules/@floating-ui/utils/dist/floating-ui.utils.dom.mjs
+// vora/node_modules/@floating-ui/utils/dist/floating-ui.utils.dom.mjs
 function hasWindow() {
   return typeof window < "u";
 }
@@ -2617,7 +2618,7 @@ function getFrameElement(win) {
   return win.parent && Object.getPrototypeOf(win.parent) ? win.frameElement : null;
 }
 
-// node_modules/@floating-ui/dom/dist/floating-ui.dom.mjs
+// vora/node_modules/@floating-ui/dom/dist/floating-ui.dom.mjs
 function getCssDimensions(element) {
   let css = getComputedStyle2(element), width = parseFloat(css.width) || 0, height = parseFloat(css.height) || 0, hasOffset = isHTMLElement(element), offsetWidth = hasOffset ? element.offsetWidth : width, offsetHeight = hasOffset ? element.offsetHeight : height, shouldFallback = round(width) !== offsetWidth || round(height) !== offsetHeight;
   return shouldFallback && (width = offsetWidth, height = offsetHeight), {
@@ -2980,7 +2981,7 @@ var limitShift2 = limitShift, computePosition2 = (reference, floating, options2)
   });
 };
 
-// node_modules/@floating-ui/react-dom/dist/floating-ui.react-dom.mjs
+// vora/node_modules/@floating-ui/react-dom/dist/floating-ui.react-dom.mjs
 var React14 = __toESM(require("react"), 1), import_react = require("react"), ReactDOM2 = __toESM(require("react-dom"), 1), isClient = typeof document < "u", noop = function() {
 }, index = isClient ? import_react.useLayoutEffect : noop;
 function deepEqual(a, b) {
@@ -3198,7 +3199,7 @@ var arrow3 = (options2, deps) => {
   };
 };
 
-// node_modules/@radix-ui/react-use-size/dist/index.mjs
+// vora/node_modules/@radix-ui/react-use-size/dist/index.mjs
 var React15 = __toESM(require("react"), 1);
 var __defProp15 = Object.defineProperty, __name14 = (target, value) => __defProp15(target, "name", { value, configurable: !0 });
 function useSize(element) {
@@ -3224,7 +3225,7 @@ function useSize(element) {
 }
 __name14(useSize, "useSize");
 
-// node_modules/@radix-ui/react-popper/dist/index.mjs
+// vora/node_modules/@radix-ui/react-popper/dist/index.mjs
 var import_jsx_runtime9 = require("react/jsx-runtime"), __defProp16 = Object.defineProperty, __name15 = (target, value) => __defProp16(target, "name", { value, configurable: !0 }), SIDE_OPTIONS = ["top", "right", "bottom", "left"], ALIGN_OPTIONS = ["start", "center", "end"], POPPER_NAME = "Popper", [createPopperContext, createPopperScope] = createContextScope(POPPER_NAME), [PopperProvider, usePopperContext] = createPopperContext(POPPER_NAME), Popper = /* @__PURE__ */ __name15((props) => {
   let { __scopePopper, children } = props, [anchor, setAnchor] = React16.useState(null), [placementState, setPlacementState] = React16.useState(void 0);
   return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
@@ -3463,7 +3464,7 @@ function getSideAndAlignFromPlacement(placement) {
 __name15(getSideAndAlignFromPlacement, "getSideAndAlignFromPlacement");
 var Root2 = Popper, Anchor = PopperAnchor, Content = PopperContent, Arrow3 = PopperArrow;
 
-// node_modules/@radix-ui/react-portal/dist/index.mjs
+// vora/node_modules/@radix-ui/react-portal/dist/index.mjs
 var React17 = __toESM(require("react"), 1), ReactDOM3 = __toESM(require("react-dom"), 1);
 var import_jsx_runtime10 = require("react/jsx-runtime"), __defProp17 = Object.defineProperty, __name16 = (target, value) => __defProp17(target, "name", { value, configurable: !0 }), Portal = /* @__PURE__ */ React17.forwardRef(
   /* @__PURE__ */ __name16(function(props, forwardedRef) {
@@ -3474,7 +3475,7 @@ var import_jsx_runtime10 = require("react/jsx-runtime"), __defProp17 = Object.de
   }, "Portal")
 );
 
-// node_modules/@radix-ui/react-presence/dist/index.mjs
+// vora/node_modules/@radix-ui/react-presence/dist/index.mjs
 var dist_exports3 = {};
 __export(dist_exports3, {
   Presence: () => Presence,
@@ -3577,19 +3578,19 @@ function getElementRef2(element) {
 __name17(getElementRef2, "getElementRef");
 var Root3 = Presence;
 
-// node_modules/@radix-ui/react-roving-focus/dist/index.mjs
+// vora/node_modules/@radix-ui/react-roving-focus/dist/index.mjs
 var React26 = __toESM(require("react"), 1);
 
-// node_modules/@radix-ui/react-use-controllable-state/dist/index.mjs
+// vora/node_modules/@radix-ui/react-use-controllable-state/dist/index.mjs
 var React20 = __toESM(require("react"), 1);
 
-// node_modules/@radix-ui/primitive/dist/internal/is-development.false.mjs
+// vora/node_modules/@radix-ui/primitive/dist/internal/is-development.false.mjs
 var IS_DEVELOPMENT = !1;
 
-// node_modules/@radix-ui/react-use-controllable-state/dist/index.mjs
+// vora/node_modules/@radix-ui/react-use-controllable-state/dist/index.mjs
 var React24 = __toESM(require("react"), 1);
 
-// node_modules/@radix-ui/react-use-effect-event/dist/index.mjs
+// vora/node_modules/@radix-ui/react-use-effect-event/dist/index.mjs
 var React19 = __toESM(require("react"), 1), __defProp19 = Object.defineProperty, __name18 = (target, value) => __defProp19(target, "name", { value, configurable: !0 }), useReactEffectEvent = React19[" useEffectEvent ".trim().toString()], useReactInsertionEffect = React19[" useInsertionEffect ".trim().toString()];
 function useEffectEvent(callback) {
   if (typeof useReactEffectEvent == "function")
@@ -3605,7 +3606,7 @@ function useEffectEvent(callback) {
 }
 __name18(useEffectEvent, "useEffectEvent");
 
-// node_modules/@radix-ui/react-use-controllable-state/dist/index.mjs
+// vora/node_modules/@radix-ui/react-use-controllable-state/dist/index.mjs
 var __defProp20 = Object.defineProperty, __name19 = (target, value) => __defProp20(target, "name", { value, configurable: !0 }), useInsertionEffect = React20[" useInsertionEffect ".trim().toString()] || useLayoutEffect2;
 function useControllableState({
   prop,
@@ -3697,7 +3698,7 @@ function useControllableStateReducer(reducer, userArgs, initialArg, init) {
 }
 __name19(useControllableStateReducer, "useControllableStateReducer");
 
-// node_modules/@radix-ui/react-use-is-hydrated/dist/index.mjs
+// vora/node_modules/@radix-ui/react-use-is-hydrated/dist/index.mjs
 var React25 = __toESM(require("react"), 1), React21 = __toESM(require("react"), 1), __defProp21 = Object.defineProperty, __name20 = (target, value) => __defProp21(target, "name", { value, configurable: !0 }), _isHydrated = !1;
 function useIsHydrated() {
   let [isHydrated, setIsHydrated] = React21.useState(_isHydrated);
@@ -3722,7 +3723,7 @@ function useIsHydratedModern() {
 __name20(useIsHydratedModern, "useIsHydratedModern");
 var useIsHydrated2 = typeof useReactSyncExternalStore == "function" ? useIsHydratedModern : useIsHydrated;
 
-// node_modules/@radix-ui/react-roving-focus/dist/index.mjs
+// vora/node_modules/@radix-ui/react-roving-focus/dist/index.mjs
 var import_jsx_runtime11 = require("react/jsx-runtime"), __defProp22 = Object.defineProperty, __name21 = (target, value) => __defProp22(target, "name", { value, configurable: !0 }), ENTRY_FOCUS = "rovingFocusGroup.onEntryFocus", EVENT_OPTIONS2 = { bubbles: !1, cancelable: !0 }, GROUP_NAME = "RovingFocusGroup", [Collection, useCollection, createCollectionScope] = createCollection(GROUP_NAME), [createRovingFocusGroupContext, createRovingFocusGroupScope] = createContextScope(
   GROUP_NAME,
   [createCollectionScope]
@@ -3896,7 +3897,7 @@ function wrapArray(array, startIndex) {
 __name21(wrapArray, "wrapArray");
 var Root4 = RovingFocusGroup, Item = RovingFocusGroupItem;
 
-// node_modules/aria-hidden/dist/es2015/index.js
+// vora/node_modules/aria-hidden/dist/es2015/index.js
 var getDefaultParent = function(originalTarget) {
   if (typeof document > "u")
     return null;
@@ -3947,7 +3948,7 @@ var getDefaultParent = function(originalTarget) {
   };
 };
 
-// node_modules/tslib/tslib.es6.mjs
+// vora/node_modules/tslib/tslib.es6.mjs
 var __assign = function() {
   return __assign = Object.assign || function(t) {
     for (var s, i = 1, n = arguments.length; i < n; i++) {
@@ -3971,21 +3972,21 @@ function __spreadArray(to, from, pack) {
   return to.concat(ar || Array.prototype.slice.call(from));
 }
 
-// node_modules/react-remove-scroll/dist/es2015/Combination.js
+// vora/node_modules/react-remove-scroll/dist/es2015/Combination.js
 var React33 = __toESM(require("react"));
 
-// node_modules/react-remove-scroll/dist/es2015/UI.js
+// vora/node_modules/react-remove-scroll/dist/es2015/UI.js
 var React29 = __toESM(require("react"));
 
-// node_modules/react-remove-scroll-bar/dist/es2015/constants.js
+// vora/node_modules/react-remove-scroll-bar/dist/es2015/constants.js
 var zeroRightClassName = "right-scroll-bar-position", fullWidthClassName = "width-before-scroll-bar", noScrollbarsClassName = "with-scroll-bars-hidden", removedBarSizeVariable = "--removed-body-scroll-bar-size";
 
-// node_modules/use-callback-ref/dist/es2015/assignRef.js
+// vora/node_modules/use-callback-ref/dist/es2015/assignRef.js
 function assignRef(ref, value) {
   return typeof ref == "function" ? ref(value) : ref && (ref.current = value), ref;
 }
 
-// node_modules/use-callback-ref/dist/es2015/useRef.js
+// vora/node_modules/use-callback-ref/dist/es2015/useRef.js
 var import_react2 = require("react");
 function useCallbackRef2(initialValue, callback) {
   var ref = (0, import_react2.useState)(function() {
@@ -4009,7 +4010,7 @@ function useCallbackRef2(initialValue, callback) {
   return ref.callback = callback, ref.facade;
 }
 
-// node_modules/use-callback-ref/dist/es2015/useMergeRef.js
+// vora/node_modules/use-callback-ref/dist/es2015/useMergeRef.js
 var React27 = __toESM(require("react"));
 var useIsomorphicLayoutEffect = typeof window < "u" ? React27.useLayoutEffect : React27.useEffect, currentValues = /* @__PURE__ */ new WeakMap();
 function useMergeRefs(refs, defaultValue) {
@@ -4032,7 +4033,7 @@ function useMergeRefs(refs, defaultValue) {
   }, [refs]), callbackRef;
 }
 
-// node_modules/use-sidecar/dist/es2015/medium.js
+// vora/node_modules/use-sidecar/dist/es2015/medium.js
 function ItoI(a) {
   return a;
 }
@@ -4097,7 +4098,7 @@ function createSidecarMedium(options2) {
   return medium.options = __assign({ async: !0, ssr: !1 }, options2), medium;
 }
 
-// node_modules/use-sidecar/dist/es2015/exports.js
+// vora/node_modules/use-sidecar/dist/es2015/exports.js
 var React28 = __toESM(require("react")), SideCar = function(_a) {
   var sideCar = _a.sideCar, rest = __rest(_a, ["sideCar"]);
   if (!sideCar)
@@ -4112,10 +4113,10 @@ function exportSidecar(medium, exported) {
   return medium.useMedium(exported), SideCar;
 }
 
-// node_modules/react-remove-scroll/dist/es2015/medium.js
+// vora/node_modules/react-remove-scroll/dist/es2015/medium.js
 var effectCar = createSidecarMedium();
 
-// node_modules/react-remove-scroll/dist/es2015/UI.js
+// vora/node_modules/react-remove-scroll/dist/es2015/UI.js
 var nothing = function() {
 }, RemoveScroll = React29.forwardRef(function(props, parentRef) {
   var ref = React29.useRef(null), _a = React29.useState({
@@ -4140,16 +4141,16 @@ RemoveScroll.classNames = {
   zeroRight: zeroRightClassName
 };
 
-// node_modules/react-remove-scroll/dist/es2015/SideEffect.js
+// vora/node_modules/react-remove-scroll/dist/es2015/SideEffect.js
 var React32 = __toESM(require("react"));
 
-// node_modules/react-remove-scroll-bar/dist/es2015/component.js
+// vora/node_modules/react-remove-scroll-bar/dist/es2015/component.js
 var React31 = __toESM(require("react"));
 
-// node_modules/react-style-singleton/dist/es2015/hook.js
+// vora/node_modules/react-style-singleton/dist/es2015/hook.js
 var React30 = __toESM(require("react"));
 
-// node_modules/get-nonce/dist/es2015/index.js
+// vora/node_modules/get-nonce/dist/es2015/index.js
 var currentNonce;
 var getNonce = function() {
   if (currentNonce)
@@ -4158,7 +4159,7 @@ var getNonce = function() {
     return __webpack_nonce__;
 };
 
-// node_modules/react-style-singleton/dist/es2015/singleton.js
+// vora/node_modules/react-style-singleton/dist/es2015/singleton.js
 function makeStyleTag() {
   if (!document)
     return null;
@@ -4186,7 +4187,7 @@ var stylesheetSingleton = function() {
   };
 };
 
-// node_modules/react-style-singleton/dist/es2015/hook.js
+// vora/node_modules/react-style-singleton/dist/es2015/hook.js
 var styleHookSingleton = function() {
   var sheet = stylesheetSingleton();
   return function(styles, isDynamic) {
@@ -4198,7 +4199,7 @@ var styleHookSingleton = function() {
   };
 };
 
-// node_modules/react-style-singleton/dist/es2015/component.js
+// vora/node_modules/react-style-singleton/dist/es2015/component.js
 var styleSingleton = function() {
   var useStyle = styleHookSingleton(), Sheet = function(_a) {
     var styles = _a.styles, dynamic = _a.dynamic;
@@ -4207,7 +4208,7 @@ var styleSingleton = function() {
   return Sheet;
 };
 
-// node_modules/react-remove-scroll-bar/dist/es2015/utils.js
+// vora/node_modules/react-remove-scroll-bar/dist/es2015/utils.js
 var zeroGap = {
   left: 0,
   top: 0,
@@ -4230,7 +4231,7 @@ var zeroGap = {
   };
 };
 
-// node_modules/react-remove-scroll-bar/dist/es2015/component.js
+// vora/node_modules/react-remove-scroll-bar/dist/es2015/component.js
 var Style = styleSingleton(), lockAttribute = "data-scroll-locked", getStyles = function(_a, allowRelative, gapMode, important) {
   var left = _a.left, top = _a.top, right = _a.right, gap = _a.gap;
   return gapMode === void 0 && (gapMode = "margin"), "\n  .".concat(noScrollbarsClassName, " {\n   overflow: hidden ").concat(important, ";\n   padding-right: ").concat(gap, "px ").concat(important, ";\n  }\n  body[").concat(lockAttribute, "] {\n    overflow: hidden ").concat(important, ";\n    overscroll-behavior: contain;\n    ").concat([
@@ -4257,7 +4258,7 @@ var Style = styleSingleton(), lockAttribute = "data-scroll-locked", getStyles = 
   return React31.createElement(Style, { styles: getStyles(gap, !noRelative, gapMode, noImportant ? "" : "!important") });
 };
 
-// node_modules/react-remove-scroll/dist/es2015/aggresiveCapture.js
+// vora/node_modules/react-remove-scroll/dist/es2015/aggresiveCapture.js
 var passiveSupported = !1;
 if (typeof window < "u")
   try {
@@ -4271,7 +4272,7 @@ if (typeof window < "u")
   }
 var options, nonPassive = passiveSupported ? { passive: !1 } : !1;
 
-// node_modules/react-remove-scroll/dist/es2015/handleScroll.js
+// vora/node_modules/react-remove-scroll/dist/es2015/handleScroll.js
 var alwaysContainsScroll = function(node) {
   return node.tagName === "TEXTAREA";
 }, elementCanBeScrolled = function(node, overflow) {
@@ -4337,7 +4338,7 @@ var alwaysContainsScroll = function(node) {
   return (isDeltaPositive && (noOverscroll && Math.abs(availableScroll) < 1 || !noOverscroll && delta > availableScroll) || !isDeltaPositive && (noOverscroll && Math.abs(availableScrollTop) < 1 || !noOverscroll && -delta > availableScrollTop)) && (shouldCancelScroll = !0), shouldCancelScroll;
 };
 
-// node_modules/react-remove-scroll/dist/es2015/SideEffect.js
+// vora/node_modules/react-remove-scroll/dist/es2015/SideEffect.js
 var getTouchXY = function(event) {
   return "changedTouches" in event ? [event.changedTouches[0].clientX, event.changedTouches[0].clientY] : [0, 0];
 }, getDeltaXY = function(event) {
@@ -4440,17 +4441,17 @@ function getOutermostShadowParent(node) {
   return shadowParent;
 }
 
-// node_modules/react-remove-scroll/dist/es2015/sidecar.js
+// vora/node_modules/react-remove-scroll/dist/es2015/sidecar.js
 var sidecar_default = exportSidecar(effectCar, RemoveScrollSideCar);
 
-// node_modules/react-remove-scroll/dist/es2015/Combination.js
+// vora/node_modules/react-remove-scroll/dist/es2015/Combination.js
 var ReactRemoveScroll = React33.forwardRef(function(props, ref) {
   return React33.createElement(RemoveScroll, __assign({}, props, { ref, sideCar: sidecar_default }));
 });
 ReactRemoveScroll.classNames = RemoveScroll.classNames;
 var Combination_default = ReactRemoveScroll;
 
-// node_modules/@radix-ui/react-menu/dist/index.mjs
+// vora/node_modules/@radix-ui/react-menu/dist/index.mjs
 var import_jsx_runtime12 = require("react/jsx-runtime"), __defProp23 = Object.defineProperty, __name22 = (target, value) => __defProp23(target, "name", { value, configurable: !0 }), SELECTION_KEYS = ["Enter", " "], FIRST_KEYS = ["ArrowDown", "PageUp", "Home"], LAST_KEYS = ["ArrowUp", "PageDown", "End"], FIRST_LAST_KEYS = [...FIRST_KEYS, ...LAST_KEYS], SUB_OPEN_KEYS = {
   ltr: [...SELECTION_KEYS, "ArrowRight"],
   rtl: [...SELECTION_KEYS, "ArrowLeft"]
@@ -5019,17 +5020,17 @@ function whenMouse(handler) {
 __name22(whenMouse, "whenMouse");
 var Root32 = Menu, Anchor2 = MenuAnchor, Portal3 = MenuPortal, Content2 = MenuContent, Group = MenuGroup, Label = MenuLabel, Item2 = MenuItem, CheckboxItem = MenuCheckboxItem, RadioGroup = MenuRadioGroup, RadioItem = MenuRadioItem, ItemIndicator = MenuItemIndicator, Separator = MenuSeparator, Arrow22 = MenuArrow, Sub = MenuSub, SubTrigger = MenuSubTrigger, SubContent = MenuSubContent;
 
-// node_modules/radix-ui/dist/internal.mjs
+// vora/node_modules/radix-ui/dist/internal.mjs
 var Primitive2 = Primitive;
 Primitive2.dispatchDiscreteCustomEvent = dispatchDiscreteCustomEvent;
 Primitive2.Root = Primitive;
 
-// packages/dsh-call/dsh/safe-area.js
+// vora/packages/dsh-call/dsh/safe-area.js
 var import_react3 = require("react"), GAP = 8;
 var padding = { top: GAP, right: GAP, bottom: GAP, left: GAP }, listeners = /* @__PURE__ */ new Set();
 var subscribe2 = (listener) => (listeners.add(listener), () => listeners.delete(listener)), snapshot = () => padding, useCollisionPadding = () => (0, import_react3.useSyncExternalStore)(subscribe2, snapshot, snapshot);
 
-// packages/dsh-call/dsh/message-bubble.js
+// vora/packages/dsh-call/dsh/message-bubble.js
 var h = import_react4.default.createElement;
 function MessageBubble({ children, tone = "info", role = "status", tail = !1 }) {
   let collisionPadding = useCollisionPadding(), shown = (0, import_react4.useRef)(children), watch = (0, import_react4.useRef)(null), [clipped, setClipped] = (0, import_react4.useState)(!1), text2 = (0, import_react4.useCallback)((node) => {
@@ -5052,7 +5053,7 @@ function MessageBubble({ children, tone = "info", role = "status", tail = !1 }) 
   );
 }
 
-// packages/dsh-call/dsh/presentation-notice.js
+// vora/packages/dsh-call/dsh/presentation-notice.js
 var h2 = import_react5.default.createElement;
 function PresentationNotice({ display, recover, reload }) {
   let companion = display.companion || {}, busy = display.recovering || ["preparing", "starting"].includes(companion.phase), detail = display.recoveryError || companion.reason;
@@ -5071,7 +5072,7 @@ function PresentationNotice({ display, recover, reload }) {
   ) : null;
 }
 
-// packages/dsh-call/dsh/live-transcript.js
+// vora/packages/dsh-call/dsh/live-transcript.js
 var import_react6 = require("react"), LINGER_MS = 5e3, ONGOING = /* @__PURE__ */ new Set(["listening", "thinking", "answerStart"]);
 function useLiveTranscript(state) {
   let text2 = state.transcript || "", ongoing = ONGOING.has(state.activity), [expired, setExpired] = (0, import_react6.useState)(!1);
@@ -5082,7 +5083,7 @@ function useLiveTranscript(state) {
   }, [text2, ongoing]), expired ? "" : text2;
 }
 
-// packages/dsh-call/visual/client.source.js
+// vora/packages/dsh-call/visual/client.source.js
 var client_source_exports = {};
 __export(client_source_exports, {
   apply: () => apply,
@@ -5090,7 +5091,7 @@ __export(client_source_exports, {
 });
 var import_react11 = __toESM(require("react"), 1);
 
-// node_modules/@radix-ui/react-visually-hidden/dist/index.mjs
+// vora/node_modules/@radix-ui/react-visually-hidden/dist/index.mjs
 var React37 = __toESM(require("react"), 1);
 var import_jsx_runtime13 = require("react/jsx-runtime"), __defProp24 = Object.defineProperty, __name23 = (target, value) => __defProp24(target, "name", { value, configurable: !0 }), VISUALLY_HIDDEN_STYLES = Object.freeze({
   // See: https://github.com/twbs/bootstrap/blob/main/scss/mixins/_visually-hidden.scss
@@ -5117,7 +5118,7 @@ var import_jsx_runtime13 = require("react/jsx-runtime"), __defProp24 = Object.de
   }, "VisuallyHidden")
 ), Root5 = VisuallyHidden;
 
-// node_modules/@radix-ui/react-dialog/dist/index.mjs
+// vora/node_modules/@radix-ui/react-dialog/dist/index.mjs
 var dist_exports6 = {};
 __export(dist_exports6, {
   Close: () => DialogClose,
@@ -5333,7 +5334,7 @@ function getState(open) {
 }
 __name24(getState, "getState");
 
-// node_modules/@radix-ui/react-use-previous/dist/index.mjs
+// vora/node_modules/@radix-ui/react-use-previous/dist/index.mjs
 var React39 = __toESM(require("react"), 1), __defProp26 = Object.defineProperty, __name25 = (target, value) => __defProp26(target, "name", { value, configurable: !0 });
 function usePrevious(value) {
   let ref = React39.useRef({ value, previous: value });
@@ -5341,14 +5342,14 @@ function usePrevious(value) {
 }
 __name25(usePrevious, "usePrevious");
 
-// node_modules/@radix-ui/number/dist/index.mjs
+// vora/node_modules/@radix-ui/number/dist/index.mjs
 var __defProp27 = Object.defineProperty, __name26 = (target, value) => __defProp27(target, "name", { value, configurable: !0 });
 function clamp2(value, [min2, max2]) {
   return Math.min(max2, Math.max(min2, value));
 }
 __name26(clamp2, "clamp");
 
-// node_modules/@radix-ui/react-slider/dist/index.mjs
+// vora/node_modules/@radix-ui/react-slider/dist/index.mjs
 var dist_exports7 = {};
 __export(dist_exports7, {
   Range: () => SliderRange,
@@ -5871,7 +5872,7 @@ function isFunction2(value) {
 }
 __name27(isFunction2, "isFunction");
 
-// node_modules/@radix-ui/react-tooltip/dist/index.mjs
+// vora/node_modules/@radix-ui/react-tooltip/dist/index.mjs
 var dist_exports8 = {};
 __export(dist_exports8, {
   Arrow: () => Arrow23,
@@ -6200,23 +6201,23 @@ function getHullPresorted(points) {
 __name28(getHullPresorted, "getHullPresorted");
 var Provider = TooltipProvider, Root33 = Tooltip, Trigger = TooltipTrigger, Portal4 = TooltipPortal, Content22 = TooltipContent, Arrow23 = TooltipArrow;
 
-// node_modules/@hugeicons/core-free-icons/dist/esm/ArrowExpand01Icon.js
+// vora/node_modules/@hugeicons/core-free-icons/dist/esm/ArrowExpand01Icon.js
 var ArrowExpand01Icon = [
   ["path", { d: "M16.4999 3.26621C17.3443 3.25421 20.1408 2.67328 20.7337 3.26621C21.3266 3.85913 20.7457 6.65559 20.7337 7.5M20.5059 3.49097L13.5021 10.4961", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
   ["path", { d: "M3.26636 16.5001C3.25436 17.3445 2.67343 20.141 3.26636 20.7339C3.85928 21.3268 6.65574 20.7459 7.50015 20.7339M10.502 13.4976L3.49824 20.5027", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }]
 ];
 
-// node_modules/@hugeicons/core-free-icons/dist/esm/ArrowLeft01Icon.js
+// vora/node_modules/@hugeicons/core-free-icons/dist/esm/ArrowLeft01Icon.js
 var ArrowLeft01Icon = [
   ["path", { d: "M15 6C15 6 9.00001 10.4189 9 12C8.99999 13.5812 15 18 15 18", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
 ];
 
-// node_modules/@hugeicons/core-free-icons/dist/esm/ArrowRight01Icon.js
+// vora/node_modules/@hugeicons/core-free-icons/dist/esm/ArrowRight01Icon.js
 var ArrowRight01Icon = [
   ["path", { d: "M9.00005 6C9.00005 6 15 10.4189 15 12C15 13.5812 9 18 9 18", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
 ];
 
-// node_modules/@hugeicons/core-free-icons/dist/esm/AudioLinesIcon.js
+// vora/node_modules/@hugeicons/core-free-icons/dist/esm/AudioLinesIcon.js
 var AudioLinesIcon = [
   ["path", { d: "M4 9V15", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
   ["path", { d: "M8 3L8 21", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }],
@@ -6225,78 +6226,78 @@ var AudioLinesIcon = [
   ["path", { d: "M20 7L20 17", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "4" }]
 ];
 
-// node_modules/@hugeicons/core-free-icons/dist/esm/BubbleChatIcon.js
+// vora/node_modules/@hugeicons/core-free-icons/dist/esm/BubbleChatIcon.js
 var BubbleChatIcon = [
   ["path", { d: "M21.5 12C21.5 17.2467 17.2467 21.5 12 21.5C10.3719 21.5 8.8394 21.0904 7.5 20.3687C5.63177 19.362 4.37462 20.2979 3.26592 20.4658C3.09774 20.4913 2.93024 20.4302 2.80997 20.31C2.62741 20.1274 2.59266 19.8451 2.6935 19.6074C3.12865 18.5818 3.5282 16.6382 2.98341 15C2.6698 14.057 2.5 13.0483 2.5 12C2.5 6.75329 6.75329 2.5 12 2.5C17.2467 2.5 21.5 6.75329 21.5 12Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
   ["path", { d: "M12.1257 12H12.0007M8.125 12H8M16.125 12H16M12.2507 12C12.2507 12.1381 12.1388 12.25 12.0007 12.25C11.8627 12.25 11.7507 12.1381 11.7507 12C11.7507 11.8619 11.8627 11.75 12.0007 11.75C12.1388 11.75 12.2507 11.8619 12.2507 12ZM8.25 12C8.25 12.1381 8.13807 12.25 8 12.25C7.86193 12.25 7.75 12.1381 7.75 12C7.75 11.8619 7.86193 11.75 8 11.75C8.13807 11.75 8.25 11.8619 8.25 12ZM16.25 12C16.25 12.1381 16.1381 12.25 16 12.25C15.8619 12.25 15.75 12.1381 15.75 12C15.75 11.8619 15.8619 11.75 16 11.75C16.1381 11.75 16.25 11.8619 16.25 12Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }]
 ];
 
-// node_modules/@hugeicons/core-free-icons/dist/esm/CallEnd01Icon.js
+// vora/node_modules/@hugeicons/core-free-icons/dist/esm/CallEnd01Icon.js
 var CallEnd01Icon = [
   ["path", { d: "M4.91186 10.5413L7.55229 7.90088C8.09091 7.36227 8.27728 6.56642 8.05944 5.83652C7.8891 5.26577 7.69718 4.57964 7.56961 3.99292C7.45162 3.45027 6.97545 3 6.42012 3H4.91186C3.8012 3 2.88911 3.90384 3.01094 5.0078C3.93709 13.3996 10.6004 20.0629 18.9922 20.9891C20.0962 21.1109 21 20.1988 21 19.0881V17.5799C21 17.0246 20.5479 16.569 20.0015 16.4696C19.3988 16.36 18.7611 16.1804 18.2276 16.0103C17.4611 15.7659 16.6091 15.9377 16.0403 16.5065L13.4587 19.0881", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
   ["path", { d: "M20 4L14 10M20 10L14 4", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }]
 ];
 
-// node_modules/@hugeicons/core-free-icons/dist/esm/CallIcon.js
+// vora/node_modules/@hugeicons/core-free-icons/dist/esm/CallIcon.js
 var CallIcon = [
   ["path", { d: "M4.91186 10.5413L7.55229 7.90088C8.09091 7.36227 8.27728 6.56642 8.05944 5.83652C7.8891 5.26577 7.69718 4.57964 7.56961 3.99292C7.45162 3.45027 6.97545 3 6.42012 3H4.91186C3.8012 3 2.88911 3.90384 3.01094 5.0078C3.93709 13.3996 10.6004 20.0629 18.9922 20.9891C20.0962 21.1109 21 20.1988 21 19.0881V17.5799C21 17.0246 20.5479 16.569 20.0015 16.4696C19.3988 16.36 18.7611 16.1804 18.2276 16.0103C17.4611 15.7659 16.6091 15.9377 16.0403 16.5065L13.4587 19.0881", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
 ];
 
-// node_modules/@hugeicons/core-free-icons/dist/esm/Cancel01Icon.js
+// vora/node_modules/@hugeicons/core-free-icons/dist/esm/Cancel01Icon.js
 var Cancel01Icon = [
   ["path", { d: "M18 6L6.00081 17.9992M17.9992 18L6 6.00085", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
 ];
 
-// node_modules/@hugeicons/core-free-icons/dist/esm/DeepseekIcon.js
+// vora/node_modules/@hugeicons/core-free-icons/dist/esm/DeepseekIcon.js
 var DeepseekIcon = [
   ["path", { d: "M20.7251 6.16595C19.5974 6.16595 18.9538 6.95202 18.9538 6.95202C18.7384 5.92858 18.095 5.6278 17.3608 5.28691C16.8965 5.07135 16.702 4.59085 16.6387 4.2437C16.6146 4.11149 16.5055 4.00308 16.3711 4.00308C16.237 4.00308 16.1093 4.05921 16.0445 4.17662C15.9059 4.42748 15.6911 4.97621 15.672 5.98711C15.6435 7.48962 16.8825 8.64855 17.5056 9.04019C17.4415 9.41048 17.216 9.98242 17.1112 10.2221C16.7962 10.1096 15.9376 9.74732 15.2402 8.98763C14.2834 7.94536 13.5027 7.20684 12.4854 6.4845C11.4681 5.76216 12.1483 4.90154 12.5757 4.69688C13.003 4.49221 12.678 4.28196 11.6125 4.31808C10.7602 4.34697 9.54607 4.84808 9.04556 5.09502C8.53523 4.93292 7.47442 4.90065 7.00781 4.90478C2.42529 4.90478 1.0006 8.98014 1.0006 11.0006C1.0006 17.0868 5.87378 20.0006 9.37378 20.0006C13.3324 20.0006 14.7193 18.3865 14.7193 18.3865C14.8826 18.4882 15.4787 18.7032 16.5574 18.749C17.9058 18.8062 18.4082 18.4246 18.4464 18.1321C18.4845 17.8395 18.2683 17.7314 18.0775 17.6423C17.8867 17.5533 17.5878 17.3816 17.0217 17.1971C16.5689 17.0496 16.3652 16.889 16.3199 16.8272C19.0501 14.3553 19.5503 10.8921 19.473 9.4203C21.5848 9.33823 22.4164 7.93216 22.69 7.22092C22.9696 6.49381 23.1441 5.50412 22.8541 5.27981C22.6221 5.10036 22.4281 5.31649 22.3601 5.44699C21.9885 5.84344 21.7159 6.16595 20.7251 6.16595Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
   ["path", { d: "M11.9998 10.5684C11.9998 10.5684 12.8758 10.2982 13.6446 10.823C14.6861 11.5338 14.9998 12.4988 14.9998 12.4988", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }],
   ["path", { d: "M13.5 16.4987C13.5 16.4987 12.4587 15.9918 10.8957 13.9604C9.01763 11.5195 7.24873 8.88553 3.52945 9.7468C3.52945 9.7468 3.50015 14.9979 8.50002 16.4987", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "2" }]
 ];
 
-// node_modules/@hugeicons/core-free-icons/dist/esm/EarIcon.js
+// vora/node_modules/@hugeicons/core-free-icons/dist/esm/EarIcon.js
 var EarIcon = [
   ["path", { d: "M6.07692 18C6.07692 20.2091 7.226 22 9.30769 22C11.3894 22 13.0769 20.5 13.6154 18C13.8736 16.8013 14.4026 16.0767 15.2308 15.5C17.3846 14 19 11.6923 19 9C19 5.13401 15.866 2 12 2C8.13401 2 5 5.13401 5 9", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
   ["path", { d: "M9 15C10.385 15 11.5078 13.9926 11.5078 12.75C11.5078 11.5074 10.385 10.5 9 10.5C9 8.48311 9.46383 6 12.0094 6C13.7998 6 14.8496 7.37416 15 9.15", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }]
 ];
 
-// node_modules/@hugeicons/core-free-icons/dist/esm/FullScreenIcon.js
+// vora/node_modules/@hugeicons/core-free-icons/dist/esm/FullScreenIcon.js
 var FullScreenIcon = [
   ["path", { d: "M15.5 21C16.8956 21 17.5933 21 18.1611 20.8278C19.4395 20.44 20.44 19.4395 20.8278 18.1611C21 17.5933 21 16.8956 21 15.5M21 8.5C21 7.10444 21 6.40666 20.8278 5.83886C20.44 4.56046 19.4395 3.56004 18.1611 3.17224C17.5933 3 16.8956 3 15.5 3M8.5 21C7.10444 21 6.40666 21 5.83886 20.8278C4.56046 20.44 3.56004 19.4395 3.17224 18.1611C3 17.5933 3 16.8956 3 15.5M3 8.5C3 7.10444 3 6.40666 3.17224 5.83886C3.56004 4.56046 4.56046 3.56004 5.83886 3.17224C6.40666 3 7.10444 3 8.5 3", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
 ];
 
-// node_modules/@hugeicons/core-free-icons/dist/esm/Mic01Icon.js
+// vora/node_modules/@hugeicons/core-free-icons/dist/esm/Mic01Icon.js
 var Mic01Icon = [
   ["path", { d: "M17 7V11C17 13.7614 14.7614 16 12 16C9.23858 16 7 13.7614 7 11V7C7 4.23858 9.23858 2 12 2C14.7614 2 17 4.23858 17 7Z", stroke: "currentColor", strokeWidth: "1.5", key: "0" }],
   ["path", { d: "M17 7H14M17 11H14", stroke: "currentColor", strokeLinecap: "round", strokeWidth: "1.5", key: "1" }],
   ["path", { d: "M20 11C20 15.4183 16.4183 19 12 19M12 19C7.58172 19 4 15.4183 4 11M12 19V22M12 22H15M12 22H9", stroke: "currentColor", strokeLinecap: "round", strokeWidth: "1.5", key: "2" }]
 ];
 
-// node_modules/@hugeicons/core-free-icons/dist/esm/MicOff01Icon.js
+// vora/node_modules/@hugeicons/core-free-icons/dist/esm/MicOff01Icon.js
 var MicOff01Icon = [
   ["path", { d: "M2 2L22 22", stroke: "currentColor", strokeLinecap: "round", strokeWidth: "1.5", key: "0" }],
   ["path", { d: "M4 11C4 15.4183 7.58172 19 12 19M12 19C13.9545 19 15.7454 18.2991 17.1348 17.1348M12 19V22M12 22H15M12 22H9M20 11C20 12.6514 19.4996 14.1859 18.6422 15.4603", stroke: "currentColor", strokeLinecap: "round", strokeWidth: "1.5", key: "1" }],
   ["path", { d: "M17.0078 6.99599C17.0078 4.23457 14.7692 2.01599 12.0078 2.01599C10.139 2.01599 8.5379 2.98126 7.67981 4.49999M17.0078 6.99599L13.9798 7.00799M17.0078 6.99599V11.004M7.00781 6.99599V11.016C7.00781 13.7774 9.24639 16.016 12.0078 16.016C13.1432 16.016 14.1725 15.6256 15.0118 14.988M16.4465 13.26C16.8051 12.5705 17.0078 11.8469 17.0078 11.016V11.004M14.1829 11.004H17.0078", stroke: "currentColor", strokeLinecap: "round", strokeWidth: "1.5", key: "2" }]
 ];
 
-// node_modules/@hugeicons/core-free-icons/dist/esm/MinimizeScreenIcon.js
+// vora/node_modules/@hugeicons/core-free-icons/dist/esm/MinimizeScreenIcon.js
 var MinimizeScreenIcon = [
   ["path", { d: "M11.4333 16.0659L8.6912 15.9658C8.28365 15.951 7.96094 15.6163 7.96094 15.2084L7.96094 12.5936M13.4609 10.5659L8.41716 15.5843", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
   ["path", { d: "M22 7C22 8.8856 22 9.8284 21.4142 10.4142C20.8284 11 19.8856 11 18 11H17C15.1144 11 14.1716 11 13.5858 10.4142C13 9.8284 13 8.8856 13 7L13 6C13 4.1144 13 3.1716 13.5858 2.5858C14.1716 2 15.1144 2 17 2L18 2C19.8856 2 20.8284 2 21.4142 2.5858C22 3.1716 22 4.1144 22 6V7Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }],
   ["path", { d: "M22 15.5V13.5M10 22H14M2 10L2 14M10.5 2L8.5 2M21.9401 18.5C21.7861 19.5656 21.4865 20.321 20.9037 20.9038C20.321 21.4865 19.5656 21.7861 18.5 21.9401M5.5 21.9401C4.4344 21.7861 3.679 21.4865 3.0963 20.9037C2.5135 20.321 2.2139 19.5656 2.0599 18.5M2.0599 5.5C2.2139 4.4344 2.5135 3.679 3.0963 3.0963C3.679 2.5135 4.4344 2.2139 5.5 2.0599", stroke: "currentColor", strokeLinecap: "round", strokeWidth: "1.5", key: "2" }]
 ];
 
-// node_modules/@hugeicons/core-free-icons/dist/esm/Moon02Icon.js
+// vora/node_modules/@hugeicons/core-free-icons/dist/esm/Moon02Icon.js
 var Moon02Icon = [
   ["path", { d: "M21.5 14.0784C20.3003 14.7189 18.9301 15.0821 17.4751 15.0821C12.7491 15.0821 8.91792 11.2509 8.91792 6.52485C8.91792 5.06986 9.28105 3.69968 9.92163 2.5C5.66765 3.49698 2.5 7.31513 2.5 11.8731C2.5 17.1899 6.8101 21.5 12.1269 21.5C16.6849 21.5 20.503 18.3324 21.5 14.0784Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
 ];
 
-// node_modules/@hugeicons/core-free-icons/dist/esm/MoreHorizontalIcon.js
+// vora/node_modules/@hugeicons/core-free-icons/dist/esm/MoreHorizontalIcon.js
 var MoreHorizontalIcon = [
   ["path", { d: "M6.00449 12.5V12M18.0045 12.5V12M12.0045 12.5V12M7.00449 12.5C7.00449 11.9477 6.55677 11.5 6.00449 11.5C5.4522 11.5 5.00449 11.9477 5.00449 12.5C5.00449 13.0523 5.4522 13.5 6.00449 13.5C6.55677 13.5 7.00449 13.0523 7.00449 12.5ZM19.0045 12.5C19.0045 11.9477 18.5568 11.5 18.0045 11.5C17.4522 11.5 17.0045 11.9477 17.0045 12.5C17.0045 13.0523 17.4522 13.5 18.0045 13.5C18.5568 13.5 19.0045 13.0523 19.0045 12.5ZM13.0045 12.5C13.0045 11.9477 12.5568 11.5 12.0045 11.5C11.4522 11.5 11.0045 11.9477 11.0045 12.5C11.0045 13.0523 11.4522 13.5 12.0045 13.5C12.5568 13.5 13.0045 13.0523 13.0045 12.5Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
 ];
 
-// node_modules/@hugeicons/core-free-icons/dist/esm/PodcastIcon.js
+// vora/node_modules/@hugeicons/core-free-icons/dist/esm/PodcastIcon.js
 var PodcastIcon = [
   ["path", { d: "M4.51555 17C3.55827 15.5699 3 13.8501 3 12C3 7.02944 7.02944 3 12 3C16.9706 3 21 7.02944 21 12C21 13.8501 20.4417 15.5699 19.4845 17", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
   ["path", { d: "M9 11C9 9.34315 10.3431 8 12 8C13.6569 8 15 9.34315 15 11V13C15 14.6569 13.6569 16 12 16C10.3431 16 9 14.6569 9 13V11Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }],
@@ -6304,38 +6305,38 @@ var PodcastIcon = [
   ["path", { d: "M10 21L12 19L14 21H10Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "3" }]
 ];
 
-// node_modules/@hugeicons/core-free-icons/dist/esm/Refresh01Icon.js
+// vora/node_modules/@hugeicons/core-free-icons/dist/esm/Refresh01Icon.js
 var Refresh01Icon = [
   ["path", { d: "M20.4879 15C19.2524 18.4956 15.9187 21 12 21C7.02943 21 3 16.9706 3 12C3 7.02943 7.02943 3 12 3C15.7292 3 18.9286 5.26806 20.2941 8.5", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
   ["path", { d: "M15 9H18C19.4142 9 20.1213 9 20.5607 8.56066C21 8.12132 21 7.41421 21 6V3", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }]
 ];
 
-// node_modules/@hugeicons/core-free-icons/dist/esm/RefreshIcon.js
+// vora/node_modules/@hugeicons/core-free-icons/dist/esm/RefreshIcon.js
 var RefreshIcon = [
   ["path", { d: "M20.0092 2V5.13219C20.0092 5.42605 19.6418 5.55908 19.4537 5.33333C17.6226 3.2875 14.9617 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22C17.5228 22 22 17.5228 22 12", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
 ];
 
-// node_modules/@hugeicons/core-free-icons/dist/esm/Tick02Icon.js
+// vora/node_modules/@hugeicons/core-free-icons/dist/esm/Tick02Icon.js
 var Tick02Icon = [
   ["path", { d: "M5 14L8.5 17.5L19 6.5", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
 ];
 
-// node_modules/@hugeicons/core-free-icons/dist/esm/UserCircleIcon.js
+// vora/node_modules/@hugeicons/core-free-icons/dist/esm/UserCircleIcon.js
 var UserCircleIcon = [
   ["path", { d: "M15.5 10.5C15.5 8.567 13.933 7 12 7C10.067 7 8.5 8.567 8.5 10.5C8.5 12.433 10.067 14 12 14C13.933 14 15.5 12.433 15.5 10.5Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
   ["path", { d: "M22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22C17.5228 22 22 17.5228 22 12Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }],
   ["path", { d: "M18 20C18 16.6863 15.3137 14 12 14C8.68629 14 6 16.6863 6 20", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "2" }]
 ];
 
-// node_modules/@hugeicons/core-free-icons/dist/esm/VolumeMute01Icon.js
+// vora/node_modules/@hugeicons/core-free-icons/dist/esm/VolumeMute01Icon.js
 var VolumeMute01Icon = [
   ["path", { d: "M18 14.8135V9.18646C18 6.04126 18 4.46866 17.074 4.0773C16.1481 3.68593 15.0583 4.79793 12.8787 7.02192C11.7499 8.17365 11.1059 8.42869 9.5 8.42869C8.3879 8.42869 7.02749 8.28131 6.33706 9.33566C6 9.85038 6 10.5669 6 12C6 13.4331 6 14.1496 6.33706 14.6643C7.02749 15.7187 8.3879 15.5713 9.5 15.5713C11.106 15.5713 11.7499 15.8264 12.8787 16.9781C15.0583 19.2021 16.1481 20.3141 17.074 19.9227C18 19.5313 18 17.9587 18 14.8135Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
 ];
 
-// packages/dsh-call/visual/client.source.js
+// vora/packages/dsh-call/visual/client.source.js
 var import_react_dom2 = require("react-dom");
 
-// packages/dsh-call/dsh/tooltip.js
+// vora/packages/dsh-call/dsh/tooltip.js
 var import_react7 = __toESM(require("react"), 1);
 var h3 = import_react7.default.createElement, timing = { delayDuration: 150, skipDelayDuration: 500, disableHoverableContent: !0 }, Grouped = (0, import_react7.createContext)(!1), FloatSurface = (0, import_react7.createContext)(null);
 function useFloatClass(className) {
@@ -6360,7 +6361,7 @@ function Tip({ text: text2, off = !1, children }) {
   return grouped ? tip : h3(dist_exports8.Provider, timing, tip);
 }
 
-// packages/dsh-call/dsh/voice-phase.js
+// vora/packages/dsh-call/dsh/voice-phase.js
 function voicePhase(state) {
   return state.phase !== "active" ? "off" : state.attention !== "conversation" ? "standby" : state.activity === "answerStart" || state.activity === "answering" ? "speaking" : state.activity === "thinking" || state.activity === "llmOutput" ? "thinking" : "listening";
 }
@@ -6376,13 +6377,13 @@ function phaseLabel(state) {
 }
 var voiceLevel = (state) => state.phase === "active" && !state.micOff ? Math.min(1, (state.localLevel || 0) * 5) : 0, voiceBusy = (state) => !["idle", "active"].includes(state.phase) || state.attentionChanging === !0 || state.routeSwitching === !0 || state.connectionUnavailable === !0;
 
-// packages/dsh-call/visual/styles.js
+// vora/packages/dsh-call/visual/styles.js
 var CSS2 = "\n.eva-icon{display:block;width:20px;height:20px;flex:none}\n.eva-character-slot{position:relative;width:100%;height:100%;pointer-events:none}\n.eva-character-slot .eva-canvas{pointer-events:auto;clip-path:var(--eva-hit-region,inset(50%));cursor:grab}\n.eva-character-slot .eva-canvas:active{cursor:grabbing}\n.eva-floating-status{position:absolute;inset:0;z-index:1;display:flex;align-items:center;justify-content:center;pointer-events:none;font:12px/1.5 system-ui,sans-serif;color:var(--call-fg)}\n.eva-floating-status button{pointer-events:auto;border-radius:var(--sdsh-radius-action,var(--dsw-radius-sm,8px))!important;padding:8px 12px;background:var(--call-bg)}\n.eva-dialog-backdrop{position:fixed;inset:0;background:var(--dsw-alias-bg-layer-1,#f6f5f2);z-index:2147483040}\n.eva-dialog{position:fixed;inset:0;z-index:2147483050;outline:none;overflow:hidden;animation:eva-enter .24s ease both}\n.eva-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}\n\n.eva-experience,.eva-float{\n  --eva-fg:#34465c;--eva-muted:#5f7189;--eva-paper:#f8fafc;\n  --eva-surface:#ffffff;--eva-line:color-mix(in srgb,var(--eva-fg) 10%,transparent);--eva-wash:color-mix(in srgb,var(--eva-fg) 7%,transparent);--eva-wash-strong:color-mix(in srgb,var(--eva-fg) 12%,transparent);\n  --eva-glass:color-mix(in srgb,var(--eva-surface) 55%,transparent);--eva-glass-filter:blur(30px) saturate(1.6);--eva-danger:var(--dsw-alias-state-error,#b94050);\n  --eva-ease:cubic-bezier(.2,.8,.2,1);\n  color:var(--eva-fg);font:14px/1.5 'Avenir Next','PingFang SC','Microsoft YaHei',sans-serif;color-scheme:light;\n}\n:is(.eva-experience,.eva-float)[data-theme=dark]{\n  --eva-fg:#eeeae3;--eva-muted:#b6b1a8;--eva-paper:color-mix(in srgb,var(--eva-environment) 6%,#191b20);\n  --eva-surface:#26292f;--eva-line:color-mix(in srgb,var(--eva-fg) 9%,transparent);--eva-glass:color-mix(in srgb,var(--eva-surface) 45%,transparent);--eva-danger:#ff9a8f;color-scheme:dark;\n}\n/* What the scene floats into the page (menus, tips) and the dock inside it take the scene's colours. */\n.eva-float:is(.dsh-call-menu,.dsh-call-tip),.eva-dock.dsh-call-surface{--call-bg:var(--eva-surface);--call-fg:var(--eva-fg);--call-dim:var(--eva-muted);--call-line:var(--eva-line);--call-accent:var(--eva-accent);--call-danger:var(--eva-danger);--call-wash:var(--eva-wash);z-index:2147483100}\n.eva-experience{position:absolute;inset:0;--eva-chat-width:clamp(380px,32vw,460px);--eva-stage-reserve:0px;--eva-center:calc((100% - var(--eva-stage-reserve))/2);background:var(--eva-paper);isolation:isolate;overflow:hidden;transition:background .4s ease}\n.eva-experience[data-chat=true]{--eva-stage-reserve:calc(var(--eva-chat-width) + 40px)}\n.eva-experience *{box-sizing:border-box}\n.eva-experience button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}\n.eva-experience button:disabled{opacity:.4;cursor:not-allowed}\n.eva-experience :focus-visible{outline:none}\n\n/* The room: one light behind the character, in the colour its skin brings. */\n.eva-scene{position:absolute;inset:0;z-index:-2;pointer-events:none;background:radial-gradient(60% 55% at var(--eva-center) 46%,color-mix(in srgb,var(--eva-environment) 34%,transparent),transparent 70%);opacity:.9}\n.eva-experience[data-theme=dark] .eva-scene{opacity:.4}\n/* The room under the character holds the pedestal, two lines of caption and the dock; it grows with the window as the pedestal does. */\n.eva-stage-host{position:absolute;inset:0;padding:84px var(--eva-stage-reserve) calc(150px + 7.5dvh) 0;transition:padding .5s var(--eva-ease)}\n.eva-canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline:none}\n\n/* The pedestal: the light the character stands on shows who is speaking. It lies under her feet, behind the canvas. */\n.eva-pedestal{position:absolute;z-index:-1;left:var(--eva-foot-x,50%);top:var(--eva-foot-y,70%);width:calc(var(--eva-figure-width,280px)*1.15);aspect-ratio:5/1;transform:translate(-50%,-56%);pointer-events:none;opacity:0;transition:opacity .4s ease}\n.eva-experience[data-stage=ready] .eva-pedestal{opacity:1}\n.eva-pedestal i{position:absolute;inset:0;border-radius:50%}\n.eva-pedestal-disc{background:radial-gradient(closest-side,color-mix(in srgb,var(--eva-accent) 38%,transparent),color-mix(in srgb,var(--eva-accent) 12%,transparent) 58%,transparent);opacity:.45;transition:opacity .4s ease}\n.eva-pedestal-rim{background:radial-gradient(closest-side,transparent 90%,color-mix(in srgb,var(--eva-accent) 46%,transparent) 95%,transparent);opacity:.7}\n.eva-pedestal-shadow{inset:38% 34% 30%!important;background:radial-gradient(closest-side,#000,transparent);opacity:.22}\n/* A ripple is a soft band, not a drawn line. */\n.eva-pedestal-ring{background:radial-gradient(closest-side,transparent 82%,color-mix(in srgb,var(--eva-accent) 60%,transparent) 92%,transparent);opacity:0}\n.eva-experience[data-phase=off] .eva-pedestal-disc{opacity:.18}\n.eva-experience[data-phase=off] .eva-pedestal-rim{opacity:.3}\n.eva-experience[data-phase=listening] .eva-pedestal-disc{opacity:.7}\n.eva-experience[data-phase=listening] .eva-pedestal-ring-a{opacity:calc(.2 + var(--eva-level,0)*.7);transform:scale(calc(.58 + var(--eva-level,0)*.26));transition:transform .14s linear,opacity .14s linear}\n.eva-experience[data-phase=thinking] .eva-pedestal-disc{animation:eva-think 1.8s ease-in-out infinite}\n.eva-experience[data-phase=speaking] .eva-pedestal-disc{opacity:.85}\n.eva-experience[data-phase=speaking] .eva-pedestal-ring{animation:eva-ripple 2.4s cubic-bezier(.2,.6,.3,1) infinite}\n.eva-experience[data-phase=speaking] .eva-pedestal-ring-b{animation-delay:.8s}\n.eva-experience[data-phase=speaking] .eva-pedestal-ring-c{animation-delay:1.6s}\n@keyframes eva-think{50%{opacity:.2}}\n@keyframes eva-ripple{0%{opacity:.75;transform:scale(.4)}100%{opacity:0;transform:scale(1)}}\n\n.eva-corner{position:absolute;z-index:3;top:20px;display:flex;padding:4px;border:1px solid var(--eva-line);border-radius:999px;background:var(--eva-glass);-webkit-backdrop-filter:var(--eva-glass-filter);backdrop-filter:var(--eva-glass-filter)}\n.eva-corner-start{left:20px}.eva-corner-end{right:calc(20px + var(--eva-stage-reserve));transition:right .5s var(--eva-ease)}\n.eva-back{display:flex;align-items:center;gap:6px;height:40px;padding:0 16px 0 10px!important;border-radius:999px;font-size:13px!important;transition:background .16s}\n.eva-back:hover{background:var(--eva-wash)}.eva-back .eva-icon{width:18px;height:18px}\n.eva-button{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:50%;transition:background .16s,transform .12s}\n.eva-button:hover:not(:disabled){background:var(--eva-wash)}.eva-button:active:not(:disabled){transform:scale(.94)}\n\n.eva-caption{position:absolute;z-index:2;left:var(--eva-center);top:min(calc(var(--eva-foot-y,70%) + var(--eva-figure-width,280px)*.115 + 10px),calc(100% - 92px - 3.2em));transform:translateX(-50%);width:min(560px,calc(100% - var(--eva-stage-reserve) - 48px));max-height:3.2em;display:flex;flex-direction:column-reverse;overflow:hidden;text-align:center;font-size:17px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;pointer-events:none;-webkit-mask-image:linear-gradient(transparent,#000 1.1em);mask-image:linear-gradient(transparent,#000 1.1em);transition:left .5s var(--eva-ease),opacity .3s ease}\n.eva-caption[data-on=false]{opacity:0}\n.eva-caption-who{color:var(--eva-muted)}\n.eva-dock{position:absolute;z-index:4;left:var(--eva-center);bottom:max(28px,env(safe-area-inset-bottom));transform:translateX(-50%);transition:left .5s var(--eva-ease)}\n.eva-attribution{position:absolute;bottom:12px;left:20px;font-size:10px;color:var(--eva-muted);pointer-events:none}\n\n/* The chat: Vora's own conversation, drawn by Assistant, in a panel the scene makes room for. */\n.eva-chat-panel{position:absolute;z-index:3;top:20px;right:20px;bottom:20px;width:var(--eva-chat-width);display:flex;border:1px solid var(--eva-line);border-radius:20px;background:var(--eva-surface);overflow:hidden;transform-origin:100% 100%;animation:eva-chat-in .42s var(--eva-ease)}\n.eva-chat-panel[data-state=closed]{pointer-events:none;animation:eva-chat-out .18s cubic-bezier(.4,0,1,1) forwards}\n@keyframes eva-chat-in{from{opacity:0;transform:translateX(32px) scale(.96)}}\n@keyframes eva-chat-out{to{opacity:0;transform:translateX(32px) scale(.96)}}\n.eva-chat-missing{margin:auto;padding:24px;color:var(--eva-muted);font-size:13px;text-align:center}\n.eva-model-status{position:absolute;top:40%;left:var(--eva-center);transform:translate(-50%,-50%);padding:16px 22px;border:1px solid var(--eva-line);border-radius:var(--vora-radius-card,var(--dsw-radius-lg));background:var(--eva-surface);color:var(--eva-muted);max-width:300px;z-index:2;text-align:center}\n.eva-model-status button{display:block;margin:12px auto 0;border-radius:999px;background:var(--eva-wash);padding:7px 14px}\n.eva-toast{position:absolute;left:var(--eva-center);top:76px;transform:translateX(-50%);max-width:min(80%,520px);border:1px solid var(--eva-line);background:var(--eva-surface);color:var(--eva-danger);padding:10px 18px;border-radius:var(--vora-radius-card,var(--dsw-radius-lg));z-index:7;font-size:13px}\n.eva-toast button{color:inherit;text-decoration:underline;margin-left:12px}\n\n@keyframes eva-enter{from{opacity:0}to{opacity:1}}\n@media(max-width:820px){\n  .eva-experience[data-chat=true]{--eva-stage-reserve:0px}\n  .eva-chat-panel{left:12px;right:12px;top:auto;bottom:96px;width:auto;height:min(62dvh,560px)}\n  .eva-experience[data-chat=true] .eva-caption{opacity:0}\n}\n@media(max-width:600px){.eva-corner{top:12px}.eva-corner-start{left:12px}.eva-corner-end{right:12px}.eva-attribution{display:none}.eva-caption{font-size:15px}.eva-stage-host{padding-top:72px}}\n@media(max-height:500px){.eva-stage-host{padding-top:64px}.eva-attribution{display:none}}\n@media(prefers-reduced-motion:reduce){.eva-experience,.eva-experience *{animation-duration:.01s!important;animation-iteration-count:1!important;transition-duration:.01s!important}}\n@supports not (backdrop-filter:blur(1px)){.eva-experience,.eva-float{--eva-glass:var(--eva-surface)}}\n@media(prefers-reduced-transparency:reduce){.eva-experience,.eva-float{--eva-glass:var(--eva-surface);--eva-glass-filter:none}}\n@media(forced-colors:active){.eva-experience,.eva-float{--eva-paper:Canvas;--eva-fg:CanvasText;--eva-muted:CanvasText;--eva-accent:LinkText;--eva-line:ButtonText;--eva-surface:Canvas;--eva-glass:Canvas;--eva-glass-filter:none}.eva-scene,.eva-pedestal{display:none}}\n";
 
-// packages/dsh-call/visual/icons.js
+// vora/packages/dsh-call/visual/icons.js
 var import_react9 = __toESM(require("react"), 1);
 
-// node_modules/@hugeicons/react/dist/esm/HugeiconsIcon.js
+// vora/node_modules/@hugeicons/react/dist/esm/HugeiconsIcon.js
 var import_react8 = require("react"), defaultAttributes = {
   xmlns: "http://www.w3.org/2000/svg",
   width: 24,
@@ -6425,13 +6426,13 @@ var import_react8 = require("react"), defaultAttributes = {
 });
 HugeiconsIcon.displayName = "HugeiconsIcon";
 
-// packages/dsh-call/visual/icons.js
+// vora/packages/dsh-call/visual/icons.js
 var shapes = { back: ArrowLeft01Icon, immersive: FullScreenIcon, exit: MinimizeScreenIcon };
 function icon(name, props = {}) {
   return import_react9.default.createElement(HugeiconsIcon, { icon: shapes[name], size: 20, strokeWidth: 1.7, className: "eva-icon", "aria-hidden": !0, ...props });
 }
 
-// packages/dsh-call/visual/scene-theme.js
+// vora/packages/dsh-call/visual/scene-theme.js
 function sceneTheme(preset, theme) {
   let dark = theme === "dark", palette = preset.palette;
   return {
@@ -6444,7 +6445,7 @@ function sceneTheme(preset, theme) {
   };
 }
 
-// packages/dsh-call/visual/client.source.js
+// vora/packages/dsh-call/visual/client.source.js
 var inject = ["slots", "connection", "remote", "remote.session", "sessions", "callPresentation"], h4 = import_react11.default.createElement, BASE = "/dsh-call-visual/assets/", Button = import_react11.default.forwardRef(function({ name, label, onClick, active, disabled, className = "", children, ...props }, ref) {
   return h4(Tip, { text: label }, h4("button", { ref, type: "button", className: "eva-button " + className, "aria-label": label, "aria-pressed": active, onClick, disabled, ...props }, icon(name), children));
 });
@@ -6719,10 +6720,10 @@ function apply(ctx) {
   });
 }
 
-// packages/dsh-call/dsh/client.source.js
+// vora/packages/dsh-call/dsh/client.source.js
 var import_react20 = __toESM(require("react"), 1), import_react_dom3 = require("react-dom");
 
-// packages/dsh-call/dsh/voice-remote.js
+// vora/packages/dsh-call/dsh/voice-remote.js
 var VoiceRemote = class {
   constructor(rpc) {
     this.rpc = rpc, this.listeners = /* @__PURE__ */ new Set(), this.disposed = !1, this.run = null, this.pageReady = !1, this.bootstrapInstance = null, this.state = { phase: "idle", attention: "conversation", error: "", microphoneId: "", microphoneName: "", localLevel: 0, remoteLevel: 0, tasks: [], taskCounts: { active: 0, pendingNotification: 0 }, local: !0 }, this.ready = this.attach().catch((error) => this.update({ error: error.message, connectionUnavailable: !0 })), this.timer = setInterval(() => this.poll(), 250);
@@ -6840,10 +6841,10 @@ var VoiceRemote = class {
   }
 };
 
-// packages/dsh-call/dsh/capsule.js
+// vora/packages/dsh-call/dsh/capsule.js
 var import_react14 = __toESM(require("react"), 1);
 
-// packages/dsh-call/dsh/controls.js
+// vora/packages/dsh-call/dsh/controls.js
 var import_react12 = __toESM(require("react"), 1);
 var h5 = import_react12.default.createElement, icons = {
   voice: AudioLinesIcon,
@@ -6859,7 +6860,7 @@ var h5 = import_react12.default.createElement, icons = {
   ));
 });
 
-// packages/dsh-call/dsh/capsule.js
+// vora/packages/dsh-call/dsh/capsule.js
 var h6 = import_react14.default.createElement, MIN_SCALE = 0.5, MAX_SCALE = 2, icon2 = (value) => h6(HugeiconsIcon, { icon: value, size: 15, "aria-hidden": !0, className: "dsh-call-menu-icon" });
 function clampCharacterScale(value) {
   return Math.round(Math.max(MIN_SCALE, Math.min(MAX_SCALE, value)) * 100) / 100;
@@ -7103,14 +7104,14 @@ function Dock({ state, client, look, entries = [], chatOpen, onChat, chatId, ass
   ));
 }
 
-// packages/dsh-call/dsh/styles.js
+// vora/packages/dsh-call/dsh/styles.js
 var CSS3 = "\n:is(.dsh-call,.dsh-call-surface,.dsh-call-menu,.dsh-call-tip,.dsh-message-bubble){--call-bg:var(--dsw-alias-bg-layer-3,#f8fafc);--call-fg:var(--dsw-alias-label-primary,#283046);--call-dim:var(--dsw-alias-label-secondary,#687084);--call-line:var(--dsw-alias-border-l2,#dadde5);--call-accent:var(--dsw-alias-state-business-primary,#7479ac);--call-danger:var(--dsw-alias-state-error,#b94050);--call-wash:color-mix(in srgb,var(--call-fg) 9%,transparent);color:var(--call-fg);font:12px/1.5 system-ui,sans-serif}\n.dsh-call{position:fixed;z-index:2147483000;pointer-events:none;width:208px;height:280px;max-width:calc(100vw - 24px);overflow:visible}\n:is(.dsh-call,.dsh-call-surface) button{font:inherit;color:inherit;cursor:pointer;border:0;display:inline-flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:manipulation}:is(.dsh-call,.dsh-call-surface) button:disabled{opacity:.4;cursor:default}:is(.dsh-call,.dsh-call-surface,.dsh-call-menu) :focus-visible{outline:none}\n.dsh-call-character{position:absolute;top:calc(220px - var(--call-character-height,220px));left:50%;transform:translateX(-50%);width:var(--call-character-width,160px);height:var(--call-character-height,220px);pointer-events:none;touch-action:none;outline:none}.dsh-call-character-fallback{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:var(--call-fg);opacity:.65;font-size:18px;letter-spacing:.12em;pointer-events:auto;cursor:grab}.dsh-call-character-fallback:active{cursor:grabbing}\n\n.dsh-call-dock{position:absolute;top:212px;left:0;width:100%;height:60px;pointer-events:none}\n.dsh-call-controls{position:absolute;top:4px;left:50%;display:flex;align-items:center;gap:3px;padding:4px;color:var(--call-fg);transform:translateX(-50%);isolation:isolate;pointer-events:none}\n.dsh-call-controls:before{content:'';position:absolute;z-index:-1;top:0;left:50%;width:28px;height:6px;box-sizing:border-box;border-radius:999px;background:var(--call-bg);box-shadow:0 0 0 1px var(--call-line),0 1px 4px #0002;transform:translateX(-50%);transition:width .3s cubic-bezier(.22,.8,.32,1) .65s,height .3s cubic-bezier(.22,.8,.32,1) .65s,box-shadow .3s;pointer-events:auto}\n.dsh-call-controls .dsh-call-control{opacity:0;visibility:hidden;transition:opacity .1s ease .65s,visibility 0s .8s,background .16s,color .16s}\n.dsh-call-control{position:relative;flex:none;width:24px;height:24px;padding:0;border-radius:50%;background:transparent;transition:background .16s,color .16s}.dsh-call-control:hover:not(:disabled){background:var(--call-wash)}.dsh-call-control:active:not(:disabled){transform:scale(.94)}.dsh-call-control[aria-pressed=true]{background:color-mix(in srgb,var(--call-accent) 20%,transparent);color:var(--call-accent)}.dsh-call-end:hover:not(:disabled){background:color-mix(in srgb,var(--call-danger) 16%,transparent);color:var(--call-danger)}.dsh-call-control svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.dsh-call-control .eva-icon{width:14px;height:14px}\n.dsh-call:is(:hover,:has([data-menu=open])) .dsh-call-controls:before{width:100%;height:100%;box-shadow:0 0 0 1px var(--call-line),0 3px 12px #0002;transition-delay:0s}\n.dsh-call:is(:hover,:has([data-menu=open])) .dsh-call-controls .dsh-call-control{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .14s ease .12s,visibility 0s,background .16s,color .16s}\n.dsh-call-controls[data-single=true] svg{stroke-width:2.2}\n@media(hover:none){.dsh-call-controls:before{width:100%;height:100%}.dsh-call-controls .dsh-call-control{opacity:1;visibility:visible;pointer-events:auto}}\n.dsh-call-menu{position:relative;z-index:2147483003;box-sizing:border-box;min-width:212px;max-width:260px;padding:5px;border:1px solid var(--call-line);border-radius:12px;background:color-mix(in srgb,var(--call-bg) 90%,transparent);-webkit-backdrop-filter:blur(40px) saturate(1.2);backdrop-filter:blur(40px) saturate(1.2);box-shadow:0 8px 28px #0000002e;user-select:none;-webkit-user-select:none;transform-origin:var(--radix-menu-content-transform-origin);animation:dsh-call-pop-in .2s cubic-bezier(.2,.8,.2,1)}.dsh-call-menu[data-state=closed]{pointer-events:none;animation:dsh-call-pop-out .13s cubic-bezier(.4,0,1,1) forwards}\n.dsh-call-menu-highlight{position:absolute;top:0;left:5px;right:5px;height:0;border-radius:8px;background:var(--call-wash);opacity:0;pointer-events:none;transition:transform .14s ease-out,height .14s ease-out,opacity .1s}.dsh-call-menu-highlight[data-on=true]{opacity:1}\n.dsh-call-menu-row{position:relative;display:flex;align-items:center;gap:8px;height:30px;padding:0 8px;border-radius:8px;cursor:default;white-space:nowrap}.dsh-call-menu-row:has(.dsh-call-menu-look){height:40px}.dsh-call-menu-row[data-disabled]{opacity:.4}.dsh-call-menu-row[data-danger]{color:var(--call-danger)}\n.dsh-call-menu-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.dsh-call-menu-icon{flex:none;color:var(--call-dim)}:is(.dsh-call-menu-row[data-danger],.dsh-call-menu-mark) .dsh-call-menu-icon{color:inherit}.dsh-call-menu-mark{display:flex;color:var(--call-accent)}\n.dsh-call-menu-separator{height:1px;margin:5px 8px;background:var(--call-line)}.dsh-call-menu-look{flex:none;width:30px;height:30px;border-radius:8px;object-fit:cover;background:var(--call-wash)}\n.dsh-call-menu-devices{width:236px}.dsh-call-menu-skeleton{height:14px;margin:8px;border-radius:var(--vora-radius-xs,var(--dsw-radius-xs));background:var(--call-wash);animation:dsh-call-breathe 1.4s ease-in-out infinite}.dsh-call-menu-meter{height:3px;margin:6px 8px;border-radius:999px;background:var(--call-wash);overflow:hidden}.dsh-call-menu-meter span{display:block;height:100%;border-radius:inherit;background:var(--call-accent);transform-origin:0 50%;transition:transform .08s linear}\n.dsh-call-menu-note{margin:4px 8px;white-space:normal;color:var(--call-dim);font-size:11px}.dsh-call-menu-note[role=alert]{color:var(--call-danger)}\n.dsh-call-menu-scale .dsh-call-menu-name{flex:none}.dsh-call-menu-value{flex:none;width:34px;text-align:right;color:var(--call-dim);font-variant-numeric:tabular-nums}\n.dsh-call-slider{position:relative;flex:1;min-width:64px;display:flex;align-items:center;height:20px;touch-action:none}.dsh-call-slider-track{position:relative;flex:1;height:4px;border-radius:999px;background:var(--call-wash)}.dsh-call-slider-range{position:absolute;height:100%;border-radius:inherit;background:var(--call-fg)}.dsh-call-slider-thumb{display:block;width:12px;height:12px;border-radius:50%;background:var(--call-fg)}\n.dsh-call-rail{display:flex;align-items:center;gap:4px;height:52px;padding:6px;border:1px solid var(--call-line);border-radius:999px;background:color-mix(in srgb,var(--call-bg) 55%,transparent);-webkit-backdrop-filter:blur(30px) saturate(1.6);backdrop-filter:blur(30px) saturate(1.6);color:var(--call-fg);pointer-events:auto}\n.dsh-call-rail-button{position:relative;display:grid!important;place-items:center;flex:none;width:40px;height:40px;padding:0;border-radius:50%;background:transparent;transition:background .16s,color .16s,transform .12s}.dsh-call-rail-button:hover:not(:disabled){background:var(--call-wash)}.dsh-call-rail-button:active:not(:disabled){transform:scale(.94)}.dsh-call-rail-button[aria-pressed=true]{background:color-mix(in srgb,var(--call-fg) 13%,transparent)}.dsh-call-rail-button[data-off]{color:var(--call-danger)}\n.dsh-call-rail-button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;overflow:visible}\n.dsh-call-rail-well{clip-path:inset(0 round 3px);transform-box:fill-box}.dsh-call-rail-level{fill:var(--call-accent);stroke:none;transform-box:fill-box;transform-origin:50% 100%;transform:scaleY(var(--call-level,0));transition:transform .12s linear}\n.dsh-call-rail-slash{stroke-dasharray:26;stroke-dashoffset:26;transition:stroke-dashoffset .22s ease}.dsh-call-rail-button[data-off] .dsh-call-rail-slash{stroke-dashoffset:0}\n.dsh-call-rail-bar{transform-box:fill-box;transform-origin:50% 50%;transform:scaleY(.35);transition:transform .2s ease}.dsh-call-rail[data-phase=speaking] .dsh-call-rail-bar{animation:dsh-call-bar .9s ease-in-out infinite}.dsh-call-rail[data-phase=speaking] .dsh-call-rail-bar:nth-child(2){animation-delay:.15s}.dsh-call-rail[data-phase=speaking] .dsh-call-rail-bar:nth-child(3){animation-delay:.3s}.dsh-call-rail[data-phase=speaking] .dsh-call-rail-bar:nth-child(4){animation-delay:.45s}\n.dsh-call-rail-state{display:flex!important;gap:8px;min-width:92px;max-width:220px;height:40px;padding:0 14px 0 12px;border-radius:999px;background:transparent;font-size:13px;white-space:nowrap;transition:background .16s}.dsh-call-rail-state span{min-width:0;overflow:hidden;text-overflow:ellipsis}.dsh-call-rail-state:hover:not(:disabled){background:var(--call-wash)}\n.dsh-call-rail-dot{position:relative;flex:none;width:8px;height:8px;border-radius:50%;background:var(--call-dim);transition:background .3s}.dsh-call-rail:is([data-phase=listening],[data-phase=speaking]) .dsh-call-rail-dot{background:var(--call-accent)}.dsh-call-rail[data-phase=thinking] .dsh-call-rail-dot{background:transparent}.dsh-call-rail[data-phase=thinking] .dsh-call-rail-dot:before,.dsh-call-rail[data-phase=thinking] .dsh-call-rail-dot:after{content:'';position:absolute;inset:1px;border-radius:50%;background:var(--call-accent);animation:dsh-call-orbit 1.1s linear infinite}.dsh-call-rail[data-phase=thinking] .dsh-call-rail-dot:after{animation-delay:-.55s;opacity:.5}\n.dsh-call-rail-rule{flex:none;width:1px;height:16px;margin:0 6px;background:var(--call-line)}\n@keyframes dsh-call-bar{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}@keyframes dsh-call-orbit{from{transform:rotate(0) translateX(5px)}to{transform:rotate(360deg) translateX(5px)}}\n@keyframes dsh-call-breathe{50%{opacity:.45}}\n.dsh-call-dismiss{background:transparent;text-decoration:underline;margin-left:8px}\n.dsh-call-message-layer{position:absolute;top:calc(220px - var(--call-character-height,220px));left:0;width:100%;height:0;pointer-events:none}.dsh-message-anchor{position:absolute;inset:0}\n.dsh-message-bubble{box-sizing:border-box;width:max-content;max-width:min(300px,calc(100vw - 24px));padding:8px 12px;border:1px solid var(--call-line);border-radius:12px;background:color-mix(in srgb,var(--call-bg) 90%,transparent);-webkit-backdrop-filter:blur(40px) saturate(1.2);backdrop-filter:blur(40px) saturate(1.2);color:var(--call-fg);font:12px/1.5 system-ui,sans-serif;overflow-wrap:anywhere;white-space:pre-wrap;pointer-events:auto;transform-origin:var(--radix-popper-transform-origin);animation:dsh-call-pop-in .2s cubic-bezier(.2,.8,.2,1)}.dsh-message-bubble[data-state=closed]{pointer-events:none;animation:dsh-call-pop-out .13s cubic-bezier(.4,0,1,1) forwards}\n.dsh-message-text{display:flex;flex-direction:column;max-height:6em;overflow:hidden}.dsh-message-text[data-tail=true]{flex-direction:column-reverse;max-height:4.5em}.dsh-message-text[data-tail=true][data-clipped=true]{-webkit-mask-image:linear-gradient(transparent,#000 1.2em);mask-image:linear-gradient(transparent,#000 1.2em)}.dsh-message-text[data-tail=false][data-clipped=true]{-webkit-mask-image:linear-gradient(#000 calc(100% - 1.2em),transparent);mask-image:linear-gradient(#000 calc(100% - 1.2em),transparent)}\n.dsh-message-bubble-error{color:var(--call-danger)}.dsh-message-bubble button{border:0;background:none;color:inherit;text-decoration:underline;margin-left:12px;cursor:pointer}\n.dsh-call-tip{z-index:2147483002;max-width:220px;padding:5px 9px;border:1px solid var(--call-line);border-radius:8px;background:var(--call-bg);color:var(--call-fg);font:11px/1.4 system-ui,sans-serif;pointer-events:none;transform-origin:var(--radix-tooltip-content-transform-origin);animation:dsh-call-pop-in .14s cubic-bezier(.2,.8,.2,1)}.dsh-call-tip[data-state=closed]{animation:dsh-call-pop-out .13s cubic-bezier(.4,0,1,1) forwards}\n@keyframes dsh-call-pop-in{from{opacity:0;transform:scale(.9)}}@keyframes dsh-call-pop-out{to{opacity:0;transform:scale(.95)}}@media(prefers-reduced-motion:reduce){@keyframes dsh-call-pop-in{from{opacity:0}}@keyframes dsh-call-pop-out{to{opacity:0}}}\n@media(prefers-reduced-motion:reduce){.dsh-call-controls:before,.dsh-call-controls .dsh-call-control,.dsh-call-menu-highlight,.dsh-call-rail *{transition:none!important;animation:none!important}}@media(forced-colors:active){.dsh-call-controls:before{background:Canvas;border:1px solid ButtonText;box-shadow:none!important}.dsh-call-controls .dsh-call-control{color:ButtonText}.dsh-call-control[aria-pressed=true]{outline:1px solid Highlight}}\n";
 
-// packages/dsh-call/dsh/chat.js
+// vora/packages/dsh-call/dsh/chat.js
 var import_react16 = __toESM(require("react"), 1);
 var import_dsh_client_ui_primitives = require("@deepseek-ai/dsh-client-ui-primitives");
 
-// packages/dsh-call/dsh/transcript.js
+// vora/packages/dsh-call/dsh/transcript.js
 function sourcePlugin(source) {
   return source?.kind === "plugin" ? source.plugin : source?.kind?.startsWith("plugin:") ? source.kind.slice(7) : void 0;
 }
@@ -7225,7 +7226,7 @@ function createCallProjection() {
   };
 }
 
-// packages/dsh-call/dsh/chat.js
+// vora/packages/dsh-call/dsh/chat.js
 var h7 = import_react16.default.createElement, CHAT_CSS = "\n.dsh-call-record{color:var(--dsw-alias-label-primary);font-size:var(--dsh-content-font-size-secondary,13px);line-height:1.6;min-width:0}\n.dsh-call-record-title,.dsh-call-record-count,.dsh-call-record-preview,.dsh-call-record-time{color:var(--dsw-alias-label-tertiary,#757b86)}.dsh-call-record-title,.dsh-call-record-count{margin-right:8px}.dsh-call-record-count{white-space:nowrap;flex:none}.dsh-call-record-preview{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}\n.dsh-call-record-body{margin:6px 8px 6px 15px;padding-left:16px;border-left:2px solid var(--dsw-alias-border-l2,#e5e7eb)}.dsh-call-record-line{margin:12px 0;overflow-wrap:anywhere;white-space:pre-wrap}.dsh-call-record-speaker{font-weight:600;margin-right:8px}.dsh-call-record-time{font-size:11px}.dsh-call-record-text{margin:3px 0 0}.dsh-call-record-task{padding:8px 12px;border-radius:12px;background:var(--dsw-alias-bg-layer-2,#f4f5f7);white-space:pre-wrap;overflow-wrap:anywhere}.dsh-call-record-task small{display:block;color:var(--dsw-alias-label-tertiary,#757b86);margin-bottom:4px}.dsh-call-record-anchor{display:block;height:0;overflow:hidden}\n\n", phoneIcon = () => h7(HugeiconsIcon, { icon: CallIcon, size: 16, className: "dsh-call-record-phone", "aria-hidden": !0, focusable: !1 }), speaker = (role) => role === "user" ? "\u6211" : "\u8BED\u97F3\u52A9\u7406", clock = (time) => Number.isFinite(time) ? new Date(time).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" }) : "";
 function CallRecord({ node, expanded }) {
   let data = node.data, [open, setOpen] = (0, import_react16.useState)(() => data.members?.some((member) => expanded.has(member.key)) || !1);
@@ -7284,7 +7285,7 @@ function installCallChat(ctx) {
   }, CallChatPresentation));
 }
 
-// packages/dsh-call/dsh/visual-service.js
+// vora/packages/dsh-call/dsh/visual-service.js
 function visualSnapshot(state, playbackReceivedAt) {
   return Object.freeze({
     ...state,
@@ -7325,10 +7326,10 @@ function createCallVisualService(client, openMain, reportError = (error) => cons
   } };
 }
 
-// packages/dsh-call/dsh/wake-settings.js
+// vora/packages/dsh-call/dsh/wake-settings.js
 var import_react19 = __toESM(require("react"), 1);
 
-// packages/dsh-call/dsh/wake-config.js
+// vora/packages/dsh-call/dsh/wake-config.js
 function parseWakeWords(value = "") {
   if (typeof value != "string" || value.length > 500) throw new Error("\u5524\u9192\u8BCD\u987B\u4E3A\u4E0D\u8D85\u8FC7 500 \u5B57\u7684\u6587\u672C");
   let words = [...new Set(value.normalize("NFKC").split(/[\n;；]+/).map((word) => word.trim().replace(/\s+/g, " ")).filter(Boolean))];
@@ -7340,7 +7341,7 @@ function parseWakeWords(value = "") {
   return words;
 }
 
-// packages/dsh-call/dsh/wake-calibration-view.js
+// vora/packages/dsh-call/dsh/wake-calibration-view.js
 var import_react18 = __toESM(require("react"), 1), h8 = import_react18.default.createElement;
 function WakeCalibrationPanel({ client, state, ui, busy, ready, start }) {
   let [open, setOpen] = (0, import_react18.useState)(!1), [pending, setPending] = (0, import_react18.useState)(!1), [error, setError] = (0, import_react18.useState)(""), alive = (0, import_react18.useRef)(!1), ownedId = (0, import_react18.useRef)(null), prompt = (0, import_react18.useRef)(null), calibration = state.wakeCalibration, cancel = (id) => client.rpc("voice/wake-calibration-cancel", { id, surfaceId: client.surfaceId }).catch(() => {
@@ -7426,7 +7427,7 @@ function WakeCalibrationPanel({ client, state, ui, busy, ready, start }) {
   );
 }
 
-// packages/dsh-call/dsh/wake-settings.js
+// vora/packages/dsh-call/dsh/wake-settings.js
 var h9 = import_react19.default.createElement, decibels = (level) => level > 0 ? "".concat((20 * Math.log10(level)).toFixed(0), " dBFS") : "\u65E0\u4FE1\u53F7";
 function WakeTestDetails({ test, learned = !1, ui }) {
   let transcript = test?.transcription, isLearned = test?.learned ?? learned, status = test ? transcript?.status === "loading" ? "\u6B63\u5728\u52A0\u8F7D\u672C\u5730\u8F6C\u5199\u6A21\u578B\u2026" : transcript?.status === "finishing" ? "\u6B63\u5728\u8F6C\u5199\u6700\u540E\u4E00\u53E5\u2026" : transcript?.status === "error" ? transcript.error : transcript?.status === "stopped" ? "\u8F6C\u5199\u5DF2\u505C\u6B62\u3002" : transcript?.segments.length ? "" : transcript?.status === "finished" ? "\u6CA1\u6709\u68C0\u6D4B\u5230\u53EF\u8F6C\u5199\u7684\u8BED\u97F3\u3002" : "\u7B49\u5F85\u8BF4\u8BDD\uFF0C\u505C\u987F\u540E\u663E\u793A\u6587\u5B57\u3002" : "\u5F00\u59CB\u6D4B\u8BD5\u540E\u8BF4\u4E00\u53E5\u3001\u505C\u987F\u4E00\u4E0B\uFF0C\u8FD9\u91CC\u9010\u53E5\u663E\u793A\u8BC6\u522B\u6587\u5B57\u3002";
@@ -7545,9 +7546,11 @@ function WakePanel({ client, draft, dirty, save, ui }) {
 }
 var WAKE_SETTINGS_CSS = "\n.dsh-wake-panel{color:var(--dsw-alias-label-primary);font-size:13px;line-height:1.5;padding-bottom:8px}\n.dsh-wake-note{margin:0;padding:0 0 10px;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:1.5}\n.dsh-wake-alert{margin:8px 0 0;padding:8px 12px;border-radius:12px;background:color-mix(in srgb,var(--dsw-alias-state-error-primary,#c43c3c) 9%,transparent);color:var(--dsw-alias-state-error-primary,#c43c3c);font-size:12px}\n.dsh-wake-meter{width:120px}\n.dsh-wake-table{overflow-x:auto;padding-bottom:10px}.dsh-wake-panel table{width:100%;border-collapse:collapse;font-size:12px;text-align:left}.dsh-wake-panel th,.dsh-wake-panel td{padding:6px 8px;border-bottom:1px solid var(--dsw-alias-border-l1,#8884);vertical-align:top}.dsh-wake-panel th{color:var(--dsw-alias-label-tertiary);font-weight:500}.dsh-wake-details td:first-child,.dsh-wake-details td:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}.dsh-wake-details td:nth-child(2){overflow-wrap:anywhere}\n.dsh-wake-hits{margin:0;padding:0 0 10px 18px;font-size:12px;color:var(--dsw-alias-label-secondary)}\n.dsh-wake-actions{display:flex;gap:8px;flex-wrap:wrap}\n.dsh-wake-flow{display:flex;flex-direction:column;gap:8px;margin:0 0 12px;padding:12px;border:1px solid var(--dsw-alias-border-l1,#8884);border-radius:12px}\n.dsh-wake-flow p{margin:0;color:var(--dsw-alias-label-tertiary);font-size:12px}\n.dsh-calibration-steps{display:flex;gap:8px;list-style:none;padding:0;margin:0}.dsh-calibration-steps li{flex:1;min-width:0;border-bottom:2px solid var(--dsw-alias-border-l2,#8886);padding-bottom:6px;overflow-wrap:anywhere;font-size:12px}.dsh-calibration-steps li[aria-current]{border-color:var(--dsw-alias-state-business-primary,#3b76f6)}.dsh-calibration-steps span{display:block;color:var(--dsw-alias-label-tertiary)}\n/* The phrase only receives focus as each step starts and never draws a ring: Chromium marks it focus-visible on any key press. */\n.dsh-calibration-phrase{margin:0;font-size:18px;font-weight:600}.dsh-calibration-phrase:focus-visible{outline:none}.dsh-wake-flow progress{width:100%;accent-color:var(--dsw-alias-state-business-primary,#3b76f6)}\n";
 
-// packages/dsh-call/dsh/client.source.js
-var inject2 = ["slots", "connection", "sessions"], h10 = import_react20.default.createElement;
-function apply2(ctx) {
+// vora/packages/dsh-call/dsh/client.source.js
+var inject2 = [], h10 = import_react20.default.createElement;
+function apply2() {
+}
+function mountCallClient(ctx) {
   installCallChat(ctx);
   let rpc = async (endpoint, payload) => {
     let result = await ctx.connection.rpc.call("/dsh-call", endpoint, payload, AbortSignal.timeout(3e4));

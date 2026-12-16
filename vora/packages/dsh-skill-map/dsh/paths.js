@@ -31,8 +31,43 @@ export const AGENTS = [
 ]
 export const LOCK = join(HOME, '.agents/.skill-lock.json')
 
-export const full = (p) => p.replace(/^~(?=\/|$)/, HOME)
-export const tilde = (p) => (p === HOME || p.startsWith(HOME + '/') ? '~' + p.slice(HOME.length) : p)
+const HOME_NORM = HOME.replace(/[\\/]+$/, '')
+export const pathKey = (p) => {
+  const normalized = resolve(p).replace(/[\\/]+$/, '')
+  return process.platform === 'win32' ? normalized.toLowerCase() : normalized
+}
+export const samePath = (a, b) => pathKey(a) === pathKey(b)
+export const full = (p) => (/^~(?=[\\/]|$)/.test(p) ? join(HOME, p.slice(1)) : p)
+export function tilde(p) {
+  const same = (a, b) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b)
+  const trimmed = p.replace(/[\\/]+$/, '')
+  if (same(trimmed, HOME_NORM)) return '~'
+  if (p.length > HOME_NORM.length && same(p.slice(0, HOME_NORM.length), HOME_NORM) && (p[HOME_NORM.length] === '/' || p[HOME_NORM.length] === '\\')) {
+    return '~/' + p.slice(HOME_NORM.length + 1).replaceAll('\\', '/')
+  }
+  return p
+}
+
+/**
+ * Split configured project roots. Accepts `;`, newlines, and `:` while preserving
+ * Windows drive prefixes (`C:\...`, `E:/...`).
+ */
+export function splitProjectRoots(value) {
+  const out = []
+  for (const chunk of String(value ?? '').split(/[;\r\n]+/)) {
+    let start = 0
+    for (let i = 0; i < chunk.length; i++) {
+      if (chunk[i] !== ':') continue
+      const before = chunk.slice(start, i).trim()
+      const after = chunk[i + 1]
+      if (/^[A-Za-z]$/.test(before) && (after === '/' || after === '\\')) continue
+      out.push(chunk.slice(start, i).trim())
+      start = i + 1
+    }
+    out.push(chunk.slice(start).trim())
+  }
+  return out.filter(Boolean)
+}
 
 // The settings the Hub edits (package.json configSchema); empty values fall back to the declared defaults.
 const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
@@ -49,7 +84,7 @@ export function readSettings() {
   }
   const text = (key) => (typeof stored[key] === 'string' && stored[key].trim() ? stored[key] : DEFAULTS[key])
   return {
-    projectRoots: text('projectRoots').split(':').map((root) => root.trim()).filter(Boolean).map(full).filter((root) => isAbsolute(root)),
+    projectRoots: splitProjectRoots(text('projectRoots')).map(full).filter((root) => isAbsolute(root)),
     ownOrgs: text('ownOrgs').split(',').map((org) => org.trim().toLowerCase()).filter(Boolean),
   }
 }

@@ -15,9 +15,12 @@ import { CHAT_CSS, installCallChat } from './chat.js'
 import { createCallVisualService } from './visual-service.js'
 import { WakePanel, WAKE_SETTINGS_CSS } from './wake-settings.js'
 
-export const inject = ['slots', 'connection', 'sessions']
+export const inject = []
 const h = React.createElement
-export function apply(ctx) {
+// 语音通话暂未开放（macOS 与 Windows 统一锁定）；原界面装配保留在 mountCallClient 中待后续优化恢复。
+export function apply() {}
+
+export function mountCallClient(ctx) {
   installCallChat(ctx)
   const rpc = async (endpoint, payload) => {
     const result = await ctx.connection.rpc.call('/dsh-call', endpoint, payload, AbortSignal.timeout(30000))
