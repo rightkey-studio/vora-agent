@@ -34,7 +34,7 @@ jobs:
   check:
     name: Check
     # The plugin checks compile and run the macOS call companion (xcrun, darwin bundles).
-    runs-on: macos-15
+    runs-on: warp-macos-15-arm64-6x
     timeout-minutes: 60
     outputs:
       kind: ${{ steps.release.outputs.kind }}
@@ -86,8 +86,8 @@ jobs:
       # mac-x64 (macos-15-intel) is left out: the hosted Intel runner times out in packaging smoke tests.
       matrix:
         include:
-          - { target: mac-arm64, runner: macos-15 }
-          - { target: win-x64, runner: windows-latest }
+          - { target: mac-arm64, runner: warp-macos-15-arm64-6x }
+          - { target: win-x64, runner: warp-windows-latest-x64-8x }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 150
     steps:

@@ -107,6 +107,7 @@ function describePlugin(entry, config, profileDir) {
     package: moduleName,
     name: typeof meta.name === 'string' && meta.name !== '' ? meta.name : id,
     layer: ['platform', 'foundation', 'interaction', 'control', 'product'].includes(meta.layer) ? meta.layer : 'other',
+    stage: pluginStage(meta.stage),
     description: typeof meta.description === 'string' ? meta.description : '',
     version: typeof pkg.version === 'string' ? pkg.version : '',
     enabled: entry.enabled === true,
@@ -133,9 +134,14 @@ function settingsPanel(declaration) {
 // Where Vora Agent's settings show a plugin: its card on the Plugins page by default, or the page the
 // plugin's settings belong to. `hidden` keeps it out of settings altogether (the Vora connection, shelved plugins).
 const SETTINGS_PLACEMENTS = new Set(['plugins', 'appearance', 'personalization', 'voice', 'hidden'])
+const PLUGIN_STAGES = new Set(['beta'])
 
 function settingsPlacement(declaration) {
   return SETTINGS_PLACEMENTS.has(declaration) ? declaration : 'plugins'
+}
+
+function pluginStage(declaration) {
+  return PLUGIN_STAGES.has(declaration) ? declaration : null
 }
 
 function isManagedPlugin(id) {
@@ -359,4 +365,4 @@ export function apply(ctx, config = {}) {
   }
 }
 
-export const __test = { applyConfigPatch, discoverPlugins, isManagedPlugin, publicConfigValue, contextDefaults, settingsPanel, settingsPlacement }
+export const __test = { applyConfigPatch, discoverPlugins, isManagedPlugin, publicConfigValue, contextDefaults, settingsPanel, settingsPlacement, pluginStage }

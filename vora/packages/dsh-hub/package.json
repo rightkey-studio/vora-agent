@@ -5,6 +5,19 @@
   "type": "module",
   "private": true,
   "license": "MIT",
+  "files": [
+    "changelog/*.md",
+    "!changelog/README.md",
+    "cordis.patch.yml",
+    "dsh/changelog.js",
+    "dsh/client.js",
+    "dsh/index.js",
+    "dsh/lifecycle.js",
+    "dsh/paths.js",
+    "dsh/plugin-updates.js",
+    "dsh/settings.js",
+    "dsh/updates.js"
+  ],
   "exports": {
     ".": "./dsh/index.js",
     "./dsh": "./dsh/index.js",
@@ -34,7 +47,7 @@
       "dsh": ">=0.2.1-rc.3"
     }
   },
-  "dependencies": {
+  "devDependencies": {
     "@hugeicons/core-free-icons": "^4.2.2",
     "@hugeicons/react": "^1.1.9"
   },

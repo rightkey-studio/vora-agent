@@ -60,10 +60,16 @@ const clients = [
     source: resolve(root, 'packages/dsh-remote/dsh/client.source.js'),
     output: resolve(root, 'packages/dsh-remote/dsh/client.js'),
   },
+  {
+    id: '@dsh-plugins/dsh-win-aigc',
+    source: resolve(root, 'packages/dsh-win-aigc/dsh/client.source.js'),
+    output: resolve(root, 'packages/dsh-win-aigc/dsh/client.js'),
+  },
 ]
 
 export async function compile(client) {
   const result = await build({
+    absWorkingDir: root,
     entryPoints: [client.source],
     bundle: true,
     loader: client.id === '@dsh-plugins/dsh-content' ? { '.png': 'dataurl', '.svg': 'dataurl' } : client.id === '@dsh-plugins/dsh-theme' ? { '.woff2': 'dataurl', '.ttf': 'dataurl', '.webp': 'dataurl', '.svg': 'text' } : {},
