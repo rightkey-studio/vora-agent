@@ -165,3 +165,30 @@ it.each([
     expect(omitted === undefined).toBe(candidate === engine)
   }
 })
+
+// VORA-PATCH(plugin-platform-pruning)
+it.each([
+  ['win32', 'x64'],
+  ['darwin', 'arm64'],
+  ['darwin', 'x64'],
+] as const)('retains only the target platform native files for dsh-content (%s/%s)', (platform, arch) => {
+  const target = { platform, arch }
+  const targetKey = `${platform}-${arch}`
+  for (const candidate of ['darwin-arm64', 'darwin-x64', 'win32-x64']) {
+    const browserFile = candidate === 'win32-x64' ? 'DSHContentBrowser.exe' : 'DSHContentBrowser'
+    const parseFile = candidate === 'win32-x64' ? 'content-parse.exe' : 'content-parse'
+    expect(desktopRuntimeFileExclusion(`@dsh-plugins/dsh-content/native/binaries/${candidate}/${browserFile}`, target, targetKey) === undefined)
+      .toBe(candidate === targetKey)
+    expect(desktopRuntimeFileExclusion(`@dsh-plugins/dsh-content/native/content-parse/${candidate}/${parseFile}`, target, targetKey) === undefined)
+      .toBe(candidate === targetKey)
+  }
+  expect(desktopRuntimeFileExclusion('@dsh-plugins/dsh-content/native/content-parse/THIRD_PARTY_NOTICES.txt', target, targetKey))
+    .toBeUndefined()
+  expect(desktopRuntimeFileExclusion('@dsh-plugins/dsh-content/native/SocialBrowser.swift', target, targetKey) === undefined)
+    .toBe(platform === 'darwin')
+  expect(desktopRuntimeFileExclusion('@dsh-plugins/dsh-content/native/SocialBrowser.cs', target, targetKey) === undefined)
+    .toBe(platform === 'win32')
+  for (const script of ['build.js', 'build-windows.js', 'build-parse.js']) {
+    expect(desktopRuntimeFileExclusion(`@dsh-plugins/dsh-content/native/${script}`, target, targetKey)).toBeDefined()
+  }
+})

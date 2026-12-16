@@ -163,6 +163,14 @@ async function poke() {
   await act(async () => { window.dispatchEvent(new Event('focus')) })
   await settle(10)
 }
+// A write made elsewhere that this screen has not polled yet. The app polls `changes/version` every second, so
+// the poll is held (after in-flight refreshes settle) until the stale write has been tried; otherwise a poll that
+// lands between the two loads the latest version and the write is no longer stale.
+async function unseenElsewhere(write, run) {
+  const release = gate('changes/version')
+  await settle()
+  try { write(); await run() } finally { release(); await settle() }
+}
 const rowTitles = (scope = document) => all('.wb-row-title-text', scope).map(text)
 const listPanel = () => find('.wb-list-panel')
 const detail = () => document.querySelector('.wb-detail')
@@ -571,8 +579,10 @@ try {
   assert.equal(workbench.getProject({ projectId: releaseId }).project.targetDate, null)
   assert.ok(find('.wb-detail .wb-date-trigger[aria-label="目标日：未设置"]'))
   await click(find('.wb-detail .wb-linked-row', /前端：兼容/))
-  workbench.addChecklistItem({ itemId: frontend.id, expectedVersion: frontend.version, text: 'Vora 刚加的一步' }, actors.eva)
-  await click(find('.wb-detail button', '验收通过'))
+  await unseenElsewhere(
+    () => workbench.addChecklistItem({ itemId: frontend.id, expectedVersion: frontend.version, text: 'Vora 刚加的一步' }, actors.eva),
+    () => click(find('.wb-detail button', '验收通过')),
+  )
   assert.match(text(find('.wb-detail [role="alert"]')), /已被其他操作修改/)
   assert.equal(item(frontend.id).status, 'verify', 'a conflicting review writes nothing')
   assert.ok(find('.wb-detail .wb-step', /Vora 刚加的一步/), 'the conflict refreshed the panel')
@@ -606,8 +616,11 @@ try {
   assert.equal(document.activeElement, projectStatusTrigger(), 'focus stays on the status trigger')
   assert.deepEqual(await projectMoves(), ['已完成'], 'a reopened project with nothing open can be finished again')
   // Vora adds work the page has not seen yet: the finish is refused and the panel refreshes.
-  const late = workbench.createItem({ spaceId: vora.id, title: '官网补一张截图', projectId: siteId() }, actors.eva).item
-  await moveProject('已完成')
+  let late
+  await unseenElsewhere(
+    () => { late = workbench.createItem({ spaceId: vora.id, title: '官网补一张截图', projectId: siteId() }, actors.eva).item },
+    () => moveProject('已完成'),
+  )
   assert.match(text(find('.wb-detail [role="alert"]')), /还有 1 个未结束的工作项/)
   assert.equal(siteStatus(), 'active')
   assert.equal(projectStatusTrigger(), null, 'the refreshed panel drops the finish')
@@ -1022,14 +1035,6 @@ try {
     await typeInto(input, value)
     await act(async () => input.blur())
     await settle()
-  }
-  // A write made elsewhere that this screen has not polled yet. The app polls `changes/version` every second, so
-  // the poll is held (after in-flight refreshes settle) until the stale write has been tried; otherwise a poll that
-  // lands between the two loads the latest version and the write is no longer stale.
-  async function unseenElsewhere(write, run) {
-    const release = gate('changes/version')
-    await settle()
-    try { write(); await run() } finally { release(); await settle() }
   }
   const sheet = () => document.querySelector('.wb-customize')
   assert.ok(!WORKBENCH_CSS.includes('[data-state="open"] .wb-chevron'), 'an open dialog never flips the chevrons of the Selects inside it')

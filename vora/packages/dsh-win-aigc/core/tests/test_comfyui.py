@@ -1,0 +1,213 @@
+"""Unit tests for ComfyUIEngine using mocked HTTP transport (no real GPU required)."""
+
+from __future__ import annotations
+
+import io
+import json
+import pathlib
+from typing import Any
+
+import httpx
+import pytest
+from PIL import Image
+
+from win_aigc.engines.base import GenerateRequest, LoraItem
+from win_aigc.engines.comfyui import ComfyUIEngine
+from win_aigc.errors import CoreError
+from win_aigc.gpu import GpuInfo
+
+
+def _sample_png_bytes() -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 64), (40, 80, 120)).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+class FakeComfyBackend:
+    """In-memory ComfyUI HTTP API simulator for deterministic tests."""
+
+    def __init__(self, *, missing_unet: bool = False, external_queue: bool = False) -> None:
+        self.missing_unet = missing_unet
+        self.external_queue = external_queue
+        self.submitted_prompts: list[dict[str, Any]] = []
+        self.interrupts: list[dict[str, Any]] = []
+        self.queue_deletes: list[dict[str, Any]] = []
+        self.free_calls: int = 0
+        self.history: dict[str, Any] = {}
+        self.png_bytes = _sample_png_bytes()
+
+    def handler(self, request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == "/system_stats":
+            return httpx.Response(
+                200,
+                json={
+                    "system": {"comfyui_version": "0.48.0", "pytorch_version": "2.8.0+cu129"},
+                    "devices": [{"name": "RTX 4060 Ti", "vram_total": 16 * 1024**3, "vram_free": 14 * 1024**3}],
+                },
+            )
+        if path == "/queue" and request.method == "GET":
+            running = [[1, "ext-prompt-1", {}, {"other": True}, []]] if self.external_queue else []
+            return httpx.Response(200, json={"queue_running": running, "queue_pending": []})
+        if path == "/queue" and request.method == "POST":
+            self.queue_deletes.append(json.loads(request.content))
+            return httpx.Response(200)
+        if path == "/interrupt" and request.method == "POST":
+            self.interrupts.append(json.loads(request.content))
+            return httpx.Response(200)
+        if path == "/free" and request.method == "POST":
+            self.free_calls += 1
+            return httpx.Response(200)
+        if path.startswith("/object_info/"):
+            node = path.split("/object_info/", 1)[1]
+            unets = [] if self.missing_unet else ["krea2_turbo_fp8_scaled.safetensors", "z_image_turbo_bf16.safetensors"]
+            catalog: dict[str, Any] = {
+                "UNETLoader": {"input": {"required": {"unet_name": [unets]}}},
+                "CLIPLoader": {"input": {"required": {"clip_name": [["qwen3vl_4b_fp8_scaled.safetensors", "qwen_3_4b.safetensors"]]}}},
+                "VAELoader": {"input": {"required": {"vae_name": [["qwen_image_vae.safetensors", "ae.safetensors"]]}}},
+                "LoraLoaderModelOnly": {"input": {"required": {"lora_name": [["demo\\sample.safetensors"]]}}},
+                "ModelSamplingAuraFlow": {"input": {"required": {}}},
+                "CLIPTextEncode": {"input": {"required": {}}},
+                "ConditioningZeroOut": {"input": {"required": {}}},
+                "EmptyLatentImage": {"input": {"required": {}}},
+                "KSampler": {"input": {"required": {}}},
+                "VAEDecode": {"input": {"required": {}}},
+                "SaveImage": {"input": {"required": {}}},
+            }
+            if node in catalog:
+                return httpx.Response(200, json={node: catalog[node]})
+            return httpx.Response(200, json={})
+        if path == "/prompt" and request.method == "POST":
+            body = json.loads(request.content)
+            self.submitted_prompts.append(body)
+            pid = f"pid-{len(self.submitted_prompts)}"
+            self.history[pid] = {
+                "status": {"status_str": "success", "completed": True, "messages": []},
+                "outputs": {
+                    "25": {"images": [{"filename": "out.png", "subfolder": "", "type": "output"}]}
+                },
+            }
+            return httpx.Response(200, json={"prompt_id": pid})
+        if path.startswith("/history/"):
+            pid = path.split("/history/", 1)[1]
+            if pid in self.history:
+                return httpx.Response(200, json={pid: self.history[pid]})
+            return httpx.Response(200, json={})
+        if path == "/view":
+            return httpx.Response(200, content=self.png_bytes, headers={"Content-Type": "image/png"})
+        return httpx.Response(404)
+
+
+def test_comfyui_unreachable_gives_clear_chinese_error() -> None:
+    def _fail(_req: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("connection refused")
+
+    engine = ComfyUIEngine("http://127.0.0.1:19999", transport=httpx.MockTransport(_fail))
+    probe = engine.probe()
+    assert not probe.available
+    assert probe.reason_code == "comfyui_unreachable"
+    assert "无法连接 ComfyUI" in probe.message
+
+
+def test_comfyui_missing_model_reported_with_filename_and_folder(tmp_path: pathlib.Path) -> None:
+    backend = FakeComfyBackend(missing_unet=True)
+    engine = ComfyUIEngine("http://127.0.0.1:8000", transport=httpx.MockTransport(backend.handler))
+    res = engine.validate(GenerateRequest(kind="image", prompt="rainy street", output_dir=tmp_path))
+    assert not res.ok
+    assert isinstance(res.error, CoreError)
+    assert res.error.code == "model_missing"
+    assert "krea2_turbo_fp8_scaled.safetensors" in res.error.message
+    assert "models/diffusion_models" in res.error.message
+
+
+def test_comfyui_submit_poll_cancel_and_lora_normalization(tmp_path: pathlib.Path) -> None:
+    backend = FakeComfyBackend()
+    engine = ComfyUIEngine("http://127.0.0.1:8000", transport=httpx.MockTransport(backend.handler))
+    req = GenerateRequest(
+        kind="image",
+        prompt="雨夜街头的女孩",
+        output_dir=tmp_path,
+        seed=99,
+        loras=(LoraItem(name="demo/sample.safetensors", weight=0.7),),
+    )
+    ref = engine.submit(req)
+    assert ref.ref_id == "pid-1"
+    # LoRA name normalized to ComfyUI's reported slash convention
+    submitted_graph = backend.submitted_prompts[0]["prompt"]
+    assert submitted_graph["100"]["inputs"]["lora_name"] == "demo\\sample.safetensors"
+
+    poll = engine.poll(ref)
+    assert poll.status == "succeeded"
+    assert poll.output_path is not None and poll.output_path.is_file()
+
+    engine.cancel(ref)
+    assert backend.queue_deletes[-1] == {"delete": ["pid-1"]}
+    assert backend.interrupts[-1] == {"prompt_id": "pid-1"}
+
+
+def test_comfyui_respects_external_queue_on_release_and_submit(tmp_path: pathlib.Path) -> None:
+    backend = FakeComfyBackend(external_queue=True)
+    now = [0.0]
+    engine = ComfyUIEngine(
+        "http://127.0.0.1:8000",
+        transport=httpx.MockTransport(backend.handler),
+        sleep_fn=lambda s: now.__setitem__(0, now[0] + s),
+        clock_fn=lambda: now[0],
+        external_queue_wait_s=2.0,
+    )
+    rel = engine.release()
+    assert not rel.released
+    assert rel.reason_code == "comfyui_busy_external"
+    assert backend.free_calls == 0
+
+    with pytest.raises(CoreError) as exc_info:
+        engine.submit(GenerateRequest(kind="image", prompt="test", output_dir=tmp_path))
+    assert exc_info.value.code == "comfyui_busy_external"
+
+
+def test_comfyui_release_waits_for_nvidia_smi_confirmation() -> None:
+    backend = FakeComfyBackend()
+    snaps = iter(
+        [
+            GpuInfo("RTX 4060 Ti", "581.80", 16380, 13370, 2740),
+            GpuInfo("RTX 4060 Ti", "581.80", 16380, 10000, 6110),
+            GpuInfo("RTX 4060 Ti", "581.80", 16380, 2554, 13556),
+            GpuInfo("RTX 4060 Ti", "581.80", 16380, 2554, 13556),
+            GpuInfo("RTX 4060 Ti", "581.80", 16380, 2553, 13557),
+        ]
+    )
+    now = [0.0]
+    engine = ComfyUIEngine(
+        "http://127.0.0.1:8000",
+        transport=httpx.MockTransport(backend.handler),
+        gpu_query_fn=lambda: next(snaps),
+        sleep_fn=lambda s: now.__setitem__(0, now[0] + s),
+        clock_fn=lambda: now[0],
+    )
+    res = engine.release()
+    assert res.released
+    assert backend.free_calls == 1
+    assert res.free_mib == 13557
+
+
+def test_comfyui_poll_handles_delayed_history_commit_after_queue_pop(tmp_path: pathlib.Path) -> None:
+    backend = FakeComfyBackend()
+    history_reads = [0]
+
+    def delayed_handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.startswith("/history/"):
+            history_reads[0] += 1
+            if history_reads[0] == 1:
+                # Simulate queue already popped, history not committed until second read
+                return httpx.Response(200, json={})
+        return backend.handler(request)
+
+    engine = ComfyUIEngine(
+        "http://127.0.0.1:8000",
+        transport=httpx.MockTransport(delayed_handler),
+        sleep_fn=lambda _s: None,
+    )
+    ref = engine.submit(GenerateRequest(kind="image", prompt="race test", output_dir=tmp_path))
+    poll = engine.poll(ref)
+    assert poll.status == "succeeded"
+    assert history_reads[0] == 2

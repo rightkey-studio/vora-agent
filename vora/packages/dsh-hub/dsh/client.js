@@ -6523,6 +6523,7 @@ var SECTION_ICONS = {
   "agent-desktop": "\u684C\u9762\u63A7\u5236",
   "dsh-remote": "\u624B\u673A\u4E92\u8054",
   theme: "Vora \u4E3B\u9898",
+  "win-aigc": "\u672C\u5730\u751F\u6210",
   xiaohongshu: "\u5C0F\u7EA2\u4E66",
   douyin: "\u6296\u97F3"
 }, NS = "dsh-plugins", zh = {
@@ -6547,6 +6548,7 @@ var SECTION_ICONS = {
   phasePending: "\u7B49\u5F85\u4E2D",
   phaseLoading: "\u52A0\u8F7D\u4E2D",
   phaseUnloading: "\u5378\u8F7D\u4E2D",
+  stageBeta: "Beta",
   versionUnknown: "\u672A\u77E5\u7248\u672C",
   descriptionEmpty: "",
   toggleEnable: "\u542F\u7528",
@@ -6601,6 +6603,7 @@ var SECTION_ICONS = {
   phasePending: "Pending",
   phaseLoading: "Loading",
   phaseUnloading: "Unloading",
+  stageBeta: "Beta",
   versionUnknown: "unknown version",
   descriptionEmpty: "",
   toggleEnable: "Enable",
@@ -6991,6 +6994,9 @@ function apply(ctx) {
         query && matches.length === 0 ? h3("p", { className: "dshp-note", role: "status" }, props.t.noOptions) : null
       );
     }
+    function stageBadge(plugin, t2) {
+      return plugin.stage !== "beta" ? null : h3("span", { className: "dshp-badge", "data-stage": "beta" }, t2.stageBeta);
+    }
     function phaseBadge(plugin, t2) {
       return plugin.fiberPhase !== "failed" ? null : h3("span", { className: "dshp-badge dshp-badge-bad" }, t2.phaseFailed);
     }
@@ -7342,6 +7348,7 @@ function apply(ctx) {
           "div",
           { className: "dshp-row-main" },
           h3("span", { className: "dshp-row-name" }, displayName),
+          stageBadge(plugin, t2),
           phaseBadge(plugin, t2),
           unsaved ? h3("span", { className: "dshp-unsaved" }, t2.unsaved) : null,
           h3("span", { className: "dshp-card-status", role: "status" }, saving ? t2.saving : status.phase === "saved" ? t2.saved : "")

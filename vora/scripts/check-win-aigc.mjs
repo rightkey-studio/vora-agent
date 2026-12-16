@@ -1,0 +1,717 @@
+// Offline automated checks for @dsh-plugins/dsh-win-aigc:
+// uv 4-tier discovery + SHA-256 verified download + Windows proxy rules,
+// paths & safe assetsDir migration, real mock Python core lifecycle + stdin EOF exit + lock,
+// RPC whitelist & error envelope (details.issues), loopback same-origin media Range proxy,
+// 7 Agent tools (lossless JSON, zero path/token leak), and plugin disable/re-enable lifecycle.
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import fs from 'node:fs'
+import { createServer } from 'node:http'
+import os from 'node:os'
+import path from 'node:path'
+import test from 'node:test'
+
+const SCRATCH = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'win-aigc-check-')))
+process.env.HOME = SCRATCH
+process.env.USERPROFILE = SCRATCH
+process.env.DSH_HOME = path.join(SCRATCH, '.dsh')
+process.env.DSH_PLUGINS_HOME = path.join(SCRATCH, '.dsh-plugins')
+process.env.DSH_WIN_AIGC_ENGINE = 'mock'
+
+const { CoreProcess, MEDIA_PATH } = await import('../packages/dsh-win-aigc/dsh/core-process.js')
+const { migrateAssetsDir, readSettings } = await import('../packages/dsh-win-aigc/dsh/paths.js')
+const { createRpcHandler, RPC_CHANNEL } = await import('../packages/dsh-win-aigc/dsh/rpc.js')
+const { createAssistantTools } = await import('../packages/dsh-win-aigc/dsh/tools.js')
+const {
+  downloadUv,
+  parseWindowsProxyServer,
+  probeUv,
+  proxyBypassed,
+  resolveProxyFor,
+  resolveUv,
+} = await import('../packages/dsh-win-aigc/dsh/uv.js')
+const plugin = await import('../packages/dsh-win-aigc/dsh/index.js')
+
+const WIN_DRIVE_RE = /(?<![A-Za-z0-9_])[A-Za-z]:\\/u
+const TINY_PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC'
+
+// On macOS/Linux CI runners without uv installed, install a lightweight Node-based uv shim in scratch PATH
+// speaking the exact /v1/* protocol, ready handshake, exclusive lock, and stdin-EOF shutdown so every Host
+// contract still executes end-to-end. On Windows and any machine with uv installed, the real Python core runs.
+function installNodeShimUvIfMissing(scratchRoot) {
+  if (probeUv({ dataDir: path.join(scratchRoot, 'live-core-data') })) return null
+  const binDir = path.join(scratchRoot, 'shim-uv-bin')
+  fs.mkdirSync(binDir, { recursive: true })
+  const shimPath = path.join(binDir, process.platform === 'win32' ? 'uv.cmd' : 'uv')
+  const serverScript = path.join(binDir, 'mock-core-shim.mjs')
+  fs.writeFileSync(serverScript, `
+import fs from 'node:fs'
+import http from 'node:http'
+import path from 'node:path'
+
+const token = process.env.WIN_AIGC_TOKEN || ''
+const dataDir = process.env.WIN_AIGC_DATA_DIR
+const assetsDir = process.env.WIN_AIGC_ASSETS_DIR || path.join(dataDir, 'assets')
+const venvDir = process.env.UV_PROJECT_ENVIRONMENT || path.join(dataDir, 'runtime', 'venv')
+fs.mkdirSync(venvDir, { recursive: true })
+fs.mkdirSync(assetsDir, { recursive: true })
+const lockPath = path.join(dataDir, '.win-aigc.lock')
+try {
+  fs.openSync(lockPath, 'wx')
+} catch {
+  process.stdout.write(JSON.stringify({ type: 'busy', code: 'already_running', message: '本地生成已在另一个窗口运行' }) + '\\n')
+  process.exit(2)
+}
+const stateFile = path.join(dataDir, 'shim-state.json')
+const state = fs.existsSync(stateFile)
+  ? JSON.parse(fs.readFileSync(stateFile, 'utf8'))
+  : { paused: false, jobs: {}, assets: {}, batches: {}, requests: {}, seq: 0 }
+const save = () => fs.writeFileSync(stateFile, JSON.stringify(state))
+const MP4 = Buffer.from('00000018667479706d703432000000006d70343269736f6d000000086d6461740102030405060708090a0b0c0d0e0f10', 'hex')
+const WEBP = Buffer.from('524946461800000057454250565038200c0000003001009d012a010001000000', 'hex')
+const PNG = Buffer.from('${TINY_PNG_BASE64}', 'base64')
+
+function writeAssetFile(id, kind, bytes) {
+  const rel = id + (kind === 'video' ? '.mp4' : '.png')
+  const thumbRel = id + '.webp'
+  fs.mkdirSync(assetsDir, { recursive: true })
+  fs.writeFileSync(path.join(assetsDir, rel), bytes)
+  fs.writeFileSync(path.join(assetsDir, thumbRel), WEBP)
+  return { rel, thumbRel }
+}
+
+const server = http.createServer(async (req, res) => {
+  if (req.headers.authorization !== 'Bearer ' + token) {
+    res.writeHead(401, { 'content-type': 'application/json' }).end(JSON.stringify({ code: 'unauthorized', message: '未授权', details: {} }))
+    return
+  }
+  const url = new URL(req.url, 'http://127.0.0.1')
+  const chunks = []
+  for await (const c of req) chunks.push(c)
+  const rawBody = Buffer.concat(chunks)
+  const json = (code, obj) => res.writeHead(code, { 'content-type': 'application/json' }).end(JSON.stringify(obj))
+
+  if (url.pathname === '/v1/status') {
+    const all = Object.values(state.jobs)
+    const count = (s) => all.filter((j) => j.status === s).length
+    return json(200, {
+      api_version: 'v1', engine_mode: 'mock', paused: state.paused, gpu: null,
+      engines: { mock: { engine_id: 'mock', available: true, version: 'mock-1', address: 'in-process', reason_code: 'ok', message: '就绪', details: {} } },
+      queue: { paused: state.paused, active_job_id: null, queued: count('queued'), running: count('running'), succeeded: count('succeeded'), failed: count('failed'), canceled: count('canceled') },
+    })
+  }
+  if (url.pathname === '/v1/doctor' && req.method === 'POST') {
+    return json(200, { ok: true, checks: [], capabilities: { image: { available: true, reason_code: 'ok' }, video: { available: true, reason_code: 'ok' } } })
+  }
+  if (url.pathname === '/v1/options') {
+    return json(200, { api_version: 'v1', engines: { mock: { workflows: [{ id: 'mock_image', kind: 'image' }, { id: 'mock_video', kind: 'video' }], models: {}, loras: [] } }, workflows: [{ id: 'mock_image', kind: 'image' }, { id: 'mock_video', kind: 'video' }], models: {}, loras: [] })
+  }
+  if (url.pathname === '/v1/queue/pause' && req.method === 'POST') { state.paused = true; save(); return json(200, { paused: true }) }
+  if (url.pathname === '/v1/queue/resume' && req.method === 'POST') { state.paused = false; save(); return json(200, { paused: false }) }
+  if (url.pathname === '/v1/jobs' && req.method === 'POST') {
+    const body = JSON.parse(rawBody.toString('utf8'))
+    if (state.requests[body.request_id]) {
+      const batchId = state.requests[body.request_id]
+      return json(200, { batch_id: batchId, deduplicated: true, jobs: state.batches[batchId].map((id) => state.jobs[id]) })
+    }
+    const batchId = 'bat_' + (++state.seq)
+    state.requests[body.request_id] = batchId
+    const jobs = []
+    for (let i = 0; i < (body.count || 1); i++) {
+      const id = 'job_' + (++state.seq)
+      let assetId = null
+      let status = state.paused ? 'queued' : 'succeeded'
+      if (!state.paused) {
+        assetId = 'ast_' + (++state.seq)
+        const files = writeAssetFile(assetId, body.kind, body.kind === 'video' ? MP4 : PNG)
+        state.assets[assetId] = { id: assetId, job_id: id, kind: body.kind, origin: 'generated', sha256: assetId, width: 768, height: 1344, duration_ms: body.kind === 'video' ? 4000 : null, has_thumb: true, created_at: Date.now() / 1000, deleted_at: null, prompt: body.prompt, rel: files.rel, thumbRel: files.thumbRel }
+      }
+      state.jobs[id] = { id, request_id: body.request_id + ':' + i, batch_id: batchId, kind: body.kind, engine: 'mock', workflow_id: body.kind === 'video' ? 'mock_video' : 'mock_image', params: { prompt: body.prompt }, input_asset_id: body.input_asset_id || null, source: body.source || null, status, progress: status === 'succeeded' ? 100 : 0, engine_ref: null, asset_id: assetId, queue_reason: null, error_code: null, error_detail: null, created_at: Date.now() / 1000, started_at: null, finished_at: null, updated_at: Date.now() / 1000 }
+      jobs.push(state.jobs[id])
+    }
+    state.batches[batchId] = jobs.map((j) => j.id)
+    save()
+    return json(201, { batch_id: batchId, deduplicated: false, jobs })
+  }
+  if (url.pathname === '/v1/jobs' && req.method === 'GET') {
+    const batchId = url.searchParams.get('batch_id')
+    const jobs = Object.values(state.jobs).filter((j) => !batchId || j.batch_id === batchId)
+    return json(200, { jobs, server_time: Date.now() / 1000 })
+  }
+  const mJobCancel = /^\\/v1\\/jobs\\/([^/]+)\\/cancel$/.exec(url.pathname)
+  if (mJobCancel && req.method === 'POST') {
+    const j = state.jobs[mJobCancel[1]]
+    if (!j) return json(404, { code: 'job_not_found', message: '找不到任务', details: {} })
+    j.status = 'canceled'; save(); return json(200, { job: j })
+  }
+  const mJob = /^\\/v1\\/jobs\\/([^/]+)$/.exec(url.pathname)
+  if (mJob) {
+    const j = state.jobs[mJob[1]]
+    if (!j) return json(404, { code: 'job_not_found', message: '找不到任务', details: {} })
+    return json(200, { job: j })
+  }
+  if (url.pathname === '/v1/assets/import' && req.method === 'POST') {
+    const id = 'ast_' + (++state.seq)
+    const files = writeAssetFile(id, 'image', rawBody)
+    const asset = { id, job_id: null, kind: 'image', origin: 'imported', sha256: id, width: 1, height: 1, duration_ms: null, has_thumb: true, created_at: Date.now() / 1000, deleted_at: null, rel: files.rel, thumbRel: files.thumbRel }
+    state.assets[id] = asset; save()
+    const { rel: _r, thumbRel: _t, ...pub } = asset
+    return json(201, { asset: pub })
+  }
+  if (url.pathname === '/v1/assets' && req.method === 'GET') {
+    const q = (url.searchParams.get('q') || '').trim()
+    const items = Object.values(state.assets).filter((a) => !q || String(a.prompt || '').includes(q)).map(({ rel: _r, thumbRel: _t, ...pub }) => pub)
+    return json(200, { items, next_cursor: null })
+  }
+  const mMedia = /^\\/v1\\/assets\\/([^/]+)\\/(file|thumb)$/.exec(url.pathname)
+  if (mMedia) {
+    const a = state.assets[mMedia[1]]
+    if (!a) return json(404, { code: 'asset_not_found', message: '找不到成品', details: {} })
+    const fp = path.join(assetsDir, mMedia[2] === 'thumb' ? a.thumbRel : a.rel)
+    if (!fs.existsSync(fp)) return json(404, { code: 'asset_file_missing', message: '成品文件不存在', details: {} })
+    const buf = fs.readFileSync(fp)
+    const ct = mMedia[2] === 'thumb' ? 'image/webp' : a.kind === 'video' ? 'video/mp4' : 'image/png'
+    const range = req.headers.range
+    if (range) {
+      const m = /^bytes=(\\d+)-(\\d*)$/.exec(range)
+      const start = Number(m[1]), end = m[2] ? Math.min(Number(m[2]), buf.length - 1) : buf.length - 1
+      if (start >= buf.length || end < start) {
+        res.writeHead(416, { 'content-range': 'bytes */' + buf.length }).end()
+        return
+      }
+      const slice = buf.subarray(start, end + 1)
+      res.writeHead(206, { 'content-type': ct, 'content-length': slice.length, 'accept-ranges': 'bytes', 'content-range': 'bytes ' + start + '-' + end + '/' + buf.length, etag: '"' + a.sha256 + '"' })
+      return res.end(req.method === 'HEAD' ? undefined : slice)
+    }
+    res.writeHead(200, { 'content-type': ct, 'content-length': buf.length, 'accept-ranges': 'bytes', etag: '"' + a.sha256 + '"' })
+    return res.end(req.method === 'HEAD' ? undefined : buf)
+  }
+  return json(404, { code: 'not_found', message: '未找到接口', details: {} })
+})
+
+const cleanup = () => { try { fs.unlinkSync(lockPath) } catch {}; server.close(() => process.exit(0)) }
+process.stdin.resume()
+process.stdin.on('end', cleanup)
+process.on('SIGTERM', cleanup)
+server.listen(0, '127.0.0.1', () => {
+  const port = server.address().port
+  process.stdout.write(JSON.stringify({ type: 'ready', url: 'http://127.0.0.1:' + port, port, api_version: 'v1' }) + '\\n')
+})
+`)
+  if (process.platform === 'win32') {
+    fs.writeFileSync(shimPath, `@echo off\r\n"${process.execPath}" "${serverScript}"\r\n`)
+  } else {
+    fs.writeFileSync(shimPath, `#!/bin/sh\nexec "${process.execPath}" "${serverScript}"\n`, { mode: 0o755 })
+  }
+  process.env.PATH = `${binDir}${path.delimiter}${process.env.PATH ?? ''}`
+  return shimPath
+}
+
+installNodeShimUvIfMissing(SCRATCH)
+
+function assertLosslessJson(value, label) {
+  assert.deepEqual(value, JSON.parse(JSON.stringify(value)), `${label} must be lossless JSON (KB-020)`)
+}
+
+function assertNoLeak(value, { forbiddenPaths = [], token = '' } = {}) {
+  const serialized = typeof value === 'string' ? value : JSON.stringify(value)
+  for (const p of forbiddenPaths) {
+    assert.ok(!serialized.includes(p), `leaked local path ${p}`)
+    assert.ok(!serialized.includes(p.replaceAll('\\', '/')), `leaked normalized path ${p}`)
+  }
+  assert.equal(WIN_DRIVE_RE.test(serialized), false, `leaked Windows drive path in: ${serialized.slice(0, 300)}`)
+  if (token) assert.ok(!serialized.includes(token), 'leaked core bearer token')
+}
+
+function isProcessAlive(pid) {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+
+test.after(() => {
+  try { fs.rmSync(SCRATCH, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }) } catch {}
+})
+
+test('uv 四级探测顺序与 Windows 代理规则', async () => {
+  const fakeRoot = path.join(SCRATCH, 'uv-probe')
+  const pathDir = path.join(fakeRoot, 'path-bin')
+  const localAppData = path.join(fakeRoot, 'localappdata')
+  const userHome = path.join(fakeRoot, 'userhome')
+  const dataDir = path.join(fakeRoot, 'data')
+
+  const t1 = path.join(pathDir, 'uv.exe')
+  const t2 = path.join(localAppData, 'Programs', 'ComfyUI', 'resources', 'uv', 'win', 'uv.exe')
+  const t3a = path.join(userHome, '.local', 'bin', 'uv.exe')
+  const t3b = path.join(dataDir, 'runtime', 'bin', 'uv.exe')
+
+  const present = new Set([t1, t2, t3a, t3b].map((p) => path.resolve(p).toLowerCase()))
+  const exists = (p) => present.has(path.resolve(p).toLowerCase())
+  const env = { PATH: pathDir, LOCALAPPDATA: localAppData, USERPROFILE: userHome }
+
+  assert.equal(probeUv({ dataDir, env, platform: 'win32', exists }).source, 'path')
+  present.delete(path.resolve(t1).toLowerCase())
+  assert.equal(probeUv({ dataDir, env, platform: 'win32', exists }).source, 'comfyui')
+  present.delete(path.resolve(t2).toLowerCase())
+  assert.equal(probeUv({ dataDir, env, platform: 'win32', exists }).source, 'user-local')
+  present.delete(path.resolve(t3a).toLowerCase())
+  assert.equal(probeUv({ dataDir, env, platform: 'win32', exists }).source, 'runtime-cache')
+  present.delete(path.resolve(t3b).toLowerCase())
+  assert.equal(probeUv({ dataDir, env, platform: 'win32', exists }), null)
+
+  // Non-Windows without uv fails loud without downloading
+  await assert.rejects(
+    resolveUv({ dataDir, env: { PATH: '' }, platform: 'darwin', exists: () => false }),
+    (err) => err.code === 'uv_not_found',
+  )
+
+  // Proxy parsing & loopback bypass rules (KB-314)
+  assert.equal(parseWindowsProxyServer('127.0.0.1:10808', 'https'), 'http://127.0.0.1:10808')
+  assert.equal(parseWindowsProxyServer('http=127.0.0.1:8080;https=127.0.0.1:8443', 'https'), 'http://127.0.0.1:8443')
+  assert.equal(proxyBypassed('127.0.0.1', []), true)
+  assert.equal(proxyBypassed('localhost', []), true)
+  assert.equal(proxyBypassed('github.com', ['*.github.com']), true)
+  assert.equal(proxyBypassed('intranet', ['<local>']), true)
+  assert.equal(proxyBypassed('objects.githubusercontent.com', ['localhost', '<local>']), false)
+
+  const loopbackProxy = await resolveProxyFor(new URL('http://127.0.0.1:8000/status'), {
+    env: { HTTP_PROXY: 'http://127.0.0.1:10808', HTTPS_PROXY: 'http://127.0.0.1:10808' },
+    platform: 'win32',
+    readSystemProxy: async () => ({ url: 'http://127.0.0.1:10808', bypass: [] }),
+  })
+  assert.equal(loopbackProxy, null, 'loopback must never go through proxy')
+
+  const sysProxy = await resolveProxyFor(new URL('https://github.com/astral-sh/uv'), {
+    env: {},
+    platform: 'win32',
+    readSystemProxy: async () => ({ url: 'http://127.0.0.1:10808', bypass: ['<local>'] }),
+  })
+  assert.equal(sysProxy?.href, 'http://127.0.0.1:10808/')
+})
+
+test('uv 缺失时按 SHA-256 校验下载并拒绝篡改包', async () => {
+  const dlRoot = path.join(SCRATCH, 'uv-download')
+  const srcDir = path.join(dlRoot, 'src')
+  fs.mkdirSync(srcDir, { recursive: true })
+  fs.writeFileSync(path.join(srcDir, 'uv.exe'), 'FAKE-UV-BINARY-PAYLOAD')
+  const archiveFile = path.join(dlRoot, 'uv-test.tar.gz')
+  const tarBin = process.platform === 'win32'
+    ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe')
+    : 'tar'
+  execFileSync(tarBin, ['-czf', archiveFile, '-C', srcDir, 'uv.exe'], { windowsHide: true })
+  const archiveBytes = fs.readFileSync(archiveFile)
+  const goodSha = createHash('sha256').update(archiveBytes).digest('hex')
+
+  let corrupt = false
+  const server = createServer((req, res) => {
+    if (req.url === '/redirect') {
+      res.writeHead(302, { Location: '/uv.zip' }).end()
+      return
+    }
+    const body = Buffer.from(archiveBytes)
+    if (corrupt) body[body.length - 1] ^= 0xff
+    res.writeHead(200, { 'Content-Length': body.length }).end(body)
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const origin = `http://127.0.0.1:${server.address().port}`
+
+  try {
+    // Corrupt archive must be rejected before extraction and leave no uv.exe
+    corrupt = true
+    const badDataDir = path.join(dlRoot, 'data-bad')
+    await assert.rejects(
+      downloadUv({
+        dataDir: badDataDir,
+        platform: 'win32',
+        arch: 'x64',
+        url: `${origin}/redirect`,
+        sha256: goodSha,
+      }),
+      (err) => err.code === 'uv_checksum_mismatch',
+    )
+    assert.equal(fs.existsSync(path.join(badDataDir, 'runtime', 'bin', 'uv.exe')), false)
+
+    // Good archive succeeds, caches runtime/bin/uv.exe, and leaves no staging temp files
+    corrupt = false
+    const goodDataDir = path.join(dlRoot, 'data-good')
+    const result = await downloadUv({
+      dataDir: goodDataDir,
+      platform: 'win32',
+      arch: 'x64',
+      url: `${origin}/redirect`,
+      sha256: goodSha,
+    })
+    assert.equal(result.source, 'downloaded')
+    assert.equal(fs.readFileSync(result.path, 'utf8'), 'FAKE-UV-BINARY-PAYLOAD')
+    const binEntries = fs.readdirSync(path.join(goodDataDir, 'runtime', 'bin'))
+    assert.deepEqual(binEntries, ['uv.exe'], 'no leftover temp archives or staging folders')
+  } finally {
+    await new Promise((resolve) => server.close(resolve))
+  }
+})
+
+test('配置读取与成品目录安全迁移（拒绝非空/嵌套/软链）', () => {
+  const cfgRoot = path.join(SCRATCH, 'cfg-test')
+  fs.mkdirSync(cfgRoot, { recursive: true })
+  const defaults = readSettings({ pluginsRoot: cfgRoot })
+  assert.equal(defaults.comfyuiUrl, 'http://127.0.0.1:8000')
+  assert.equal(defaults.assetsDir, '')
+
+  const src = path.join(cfgRoot, 'assets-a')
+  const dst = path.join(cfgRoot, 'assets-b')
+  fs.mkdirSync(path.join(src, '2026', '12'), { recursive: true })
+  fs.writeFileSync(path.join(src, '2026', '12', 'sample.png'), 'png-bytes')
+
+  // Reject overlapping subdirectory
+  assert.throws(() => migrateAssetsDir(src, path.join(src, 'sub')), (err) => err.code === 'invalid_assets_dir')
+
+  // Reject non-empty target
+  const nonEmpty = path.join(cfgRoot, 'non-empty')
+  fs.mkdirSync(nonEmpty, { recursive: true })
+  fs.writeFileSync(path.join(nonEmpty, 'keep.txt'), 'keep')
+  assert.throws(() => migrateAssetsDir(src, nonEmpty), (err) => err.code === 'assets_dir_not_empty')
+  assert.ok(fs.existsSync(path.join(src, '2026', '12', 'sample.png')), 'source intact after refused migration')
+
+  // Valid migration moves files cleanly
+  const moved = migrateAssetsDir(src, dst)
+  assert.ok(moved.moved > 0)
+  assert.equal(fs.readFileSync(path.join(dst, '2026', '12', 'sample.png'), 'utf8'), 'png-bytes')
+})
+
+test('非 Windows 真实模式拒绝启动核心，不抛未捕获异常', async () => {
+  const macCore = new CoreProcess({
+    dataDir: path.join(SCRATCH, 'mac-core'),
+    platform: 'darwin',
+    env: { ...process.env, DSH_WIN_AIGC_ENGINE: 'real' },
+  })
+  assert.equal(macCore.isSupportedPlatform(), false)
+  macCore.startBackground()
+  assert.equal(macCore.child, null)
+  await assert.rejects(macCore.ensure(), (err) => err.code === 'unsupported_platform')
+  await macCore.dispose()
+})
+
+test('核心启停、双开锁、RPC 校验、媒体同源分段代理与 7 个 Agent 工具', async () => {
+  const dataDir = path.join(SCRATCH, 'live-core-data')
+  const core = new CoreProcess({ dataDir })
+  const rpc = createRpcHandler(core)
+  const tools = createAssistantTools(core)
+  const byName = new Map(tools.map((t) => [t.name, t]))
+
+  // Verify exact 7 tool names & no forbidden management tools
+  assert.deepEqual(
+    tools.map((t) => t.name).sort(),
+    [
+      'win_aigc_assets',
+      'win_aigc_cancel',
+      'win_aigc_generate_image',
+      'win_aigc_generate_video',
+      'win_aigc_jobs',
+      'win_aigc_options',
+      'win_aigc_status',
+    ],
+  )
+
+  let mediaServer = null
+  let childPid = null
+  let coreToken = ''
+  try {
+    const child = await core.ensure()
+    childPid = child.process.pid
+    coreToken = child.token
+    assert.ok(child.ready)
+    assert.ok(fs.existsSync(path.join(dataDir, 'runtime', 'venv')), 'venv must live under dataDir/runtime/venv')
+
+    const forbiddenPaths = [SCRATCH, dataDir]
+
+    // Second core against same dataDir fails fast with already_running
+    const secondCore = new CoreProcess({ dataDir })
+    await assert.rejects(secondCore.ensure(), (err) => err.code === 'already_running' && /另一个窗口/.test(err.message))
+    await secondCore.dispose()
+
+    // RPC: invalid inputs return structured Chinese errors with details.issues: [] (KB-021)
+    for (const [endpoint, payload] of [
+      ['status/get', { extra: 1 }],
+      ['unknown/op', {}],
+      ['jobs/submit', { request_id: 'r1', kind: 'image', prompt: 'x', count: 9 }],
+      ['jobs/submit', { request_id: 'r2', kind: 'video', prompt: 'x', count: 2, input_asset_id: 'ast_1234' }],
+      ['jobs/submit', { request_id: 'r3', kind: 'video', prompt: 'x' }],
+      ['jobs/submit', { request_id: 'r4', kind: 'image', prompt: 'x', loras: [{ name: '../evil.safetensors', weight: 1 }] }],
+      ['assets/import', { data: TINY_PNG_BASE64, media_type: 'application/octet-stream' }],
+      ['assets/get', { id: '../secret' }],
+      ['engines/release', { id: 'BAD/ENGINE' }],
+    ]) {
+      const res = await rpc(endpoint, payload)
+      assert.equal(res.ok, false, `${endpoint} should reject invalid payload`)
+      assert.deepEqual(res.error.details.issues, [], `${endpoint} must carry details.issues: []`)
+      assert.match(res.error.message, /[一-鿿]/u, `${endpoint} error message must be Chinese`)
+      assertNoLeak(res, { forbiddenPaths, token: coreToken })
+    }
+
+    // Aborted RPC returns aborted envelope with details.issues: []
+    const aborted = await rpc('status/get', {}, AbortSignal.abort())
+    assert.equal(aborted.ok, false)
+    assert.equal(aborted.error.code, 'aborted')
+    assert.deepEqual(aborted.error.details.issues, [])
+
+    // Tools E2E: status -> options -> image (2) -> jobs(wait) -> video (1) -> jobs(wait) -> assets -> cancel
+    const call = { signal: new AbortController().signal }
+    const status = await byName.get('win_aigc_status').execute({ full_check: true }, call)
+    assertLosslessJson(status, 'win_aigc_status')
+    assertNoLeak(status, { forbiddenPaths, token: coreToken })
+    assert.equal(status.ready_for_image, true)
+    assert.equal(status.ready_for_video, true)
+
+    const options = await byName.get('win_aigc_options').execute({}, call)
+    assertLosslessJson(options, 'win_aigc_options')
+    assertNoLeak(options, { forbiddenPaths, token: coreToken })
+    assert.ok(options.workflows.some((w) => w.id === 'mock_image'))
+
+    const imgSub = await byName.get('win_aigc_generate_image').execute({
+      prompt: '雨夜街头的女孩',
+      count: 2,
+      request_id: 'req-tool-img-1',
+    }, call)
+    assertLosslessJson(imgSub, 'win_aigc_generate_image')
+    assertNoLeak(imgSub, { forbiddenPaths, token: coreToken })
+    assert.equal(imgSub.jobs.length, 2)
+
+    // Duplicate request_id is idempotent
+    const imgSubDup = await byName.get('win_aigc_generate_image').execute({
+      prompt: '雨夜街头的女孩',
+      count: 2,
+      request_id: 'req-tool-img-1',
+    }, call)
+    assert.equal(imgSubDup.deduplicated, true)
+    assert.equal(imgSubDup.batch_id, imgSub.batch_id)
+
+    const imgWaited = await byName.get('win_aigc_jobs').execute({
+      batch_id: imgSub.batch_id,
+      wait_seconds: 10,
+    }, call)
+    assertLosslessJson(imgWaited, 'win_aigc_jobs(image)')
+    assertNoLeak(imgWaited, { forbiddenPaths, token: coreToken })
+    assert.equal(imgWaited.all_terminal, true)
+    assert.ok(imgWaited.jobs.every((j) => j.status === 'succeeded' && j.asset_id))
+    const firstImgAssetId = imgWaited.jobs[0].asset_id
+
+    const vidSub = await byName.get('win_aigc_generate_video').execute({
+      input_asset_id: firstImgAssetId,
+      prompt: '镜头缓慢推进，雨滴滑落',
+      frames: 97,
+    }, call)
+    assertLosslessJson(vidSub, 'win_aigc_generate_video')
+    assertNoLeak(vidSub, { forbiddenPaths, token: coreToken })
+    assert.ok(vidSub.job?.id)
+
+    const vidWaited = await byName.get('win_aigc_jobs').execute({
+      job_ids: [vidSub.job.id],
+      wait_seconds: 10,
+    }, call)
+    assertLosslessJson(vidWaited, 'win_aigc_jobs(video)')
+    assert.equal(vidWaited.all_terminal, true)
+    assert.equal(vidWaited.jobs[0].status, 'succeeded')
+    const vidAssetId = vidWaited.jobs[0].asset_id
+
+    const assets = await byName.get('win_aigc_assets').execute({ query: '雨夜街头' }, call)
+    assertLosslessJson(assets, 'win_aigc_assets')
+    assertNoLeak(assets, { forbiddenPaths, token: coreToken })
+    assert.equal(assets.items.length, 2)
+
+    // Pause queue -> submit -> cancel via win_aigc_cancel -> resume
+    assert.equal((await rpc('queue/pause', {})).ok, true)
+    const queuedSub = await byName.get('win_aigc_generate_image').execute({ prompt: '待取消任务', count: 1 }, call)
+    const canceled = await byName.get('win_aigc_cancel').execute({ job_id: queuedSub.jobs[0].id }, call)
+    assertLosslessJson(canceled, 'win_aigc_cancel')
+    assert.equal(canceled.job.status, 'canceled')
+    assert.equal((await rpc('queue/resume', {})).ok, true)
+
+    // RPC: import binary image, delete, restore, and media proxy Range/same-origin checks
+    const imported = await rpc('assets/import', { data: TINY_PNG_BASE64, media_type: 'image/png' })
+    assert.equal(imported.ok, true)
+    assertNoLeak(imported, { forbiddenPaths, token: coreToken })
+
+    // Spin up a loopback HTTP server wrapping core.mediaHandler
+    mediaServer = createServer()
+    await new Promise((resolve) => mediaServer.listen(0, '127.0.0.1', resolve))
+    const mediaPort = mediaServer.address().port
+    mediaServer.on('request', core.mediaHandler(mediaPort))
+    const mediaOrigin = `http://127.0.0.1:${mediaPort}`
+
+    // Cross-origin & wrong method & traversal must be refused
+    assert.equal(MEDIA_PATH.endsWith('/'), false, 'dsh-webserver prefix routes must have no trailing slash')
+    const badOrigin = await fetch(`${mediaOrigin}${MEDIA_PATH}/${vidAssetId}/file`, {
+      headers: { Origin: 'https://evil.example' },
+    })
+    assert.equal(badOrigin.status, 403)
+    const badFetchSite = await fetch(`${mediaOrigin}${MEDIA_PATH}/${vidAssetId}/file`, {
+      headers: { 'Sec-Fetch-Site': 'cross-site' },
+    })
+    assert.equal(badFetchSite.status, 403)
+    const badMethod = await fetch(`${mediaOrigin}${MEDIA_PATH}/${vidAssetId}/file`, { method: 'POST' })
+    assert.equal(badMethod.status, 405)
+    const badPath = await fetch(`${mediaOrigin}${MEDIA_PATH}/../etc/passwd`)
+    assert.equal(badPath.status, 404)
+
+    // Full GET, HEAD, Range 206, Range 416, and thumb
+    const fullRes = await fetch(`${mediaOrigin}${MEDIA_PATH}/${vidAssetId}/file`)
+    assert.equal(fullRes.status, 200)
+    assert.equal(fullRes.headers.get('content-type'), 'video/mp4')
+    assert.equal(fullRes.headers.get('accept-ranges'), 'bytes')
+    assert.equal(fullRes.headers.get('x-content-type-options'), 'nosniff')
+    assert.equal(fullRes.headers.get('cross-origin-resource-policy'), 'same-origin')
+    const fullBytes = Buffer.from(await fullRes.arrayBuffer())
+    assert.ok(fullBytes.length > 32)
+
+    const headRes = await fetch(`${mediaOrigin}${MEDIA_PATH}/${vidAssetId}/file`, { method: 'HEAD' })
+    assert.equal(headRes.status, 200)
+    assert.equal(Number(headRes.headers.get('content-length')), fullBytes.length)
+
+    const rangeRes = await fetch(`${mediaOrigin}${MEDIA_PATH}/${vidAssetId}/file`, {
+      headers: { Range: 'bytes=0-15' },
+    })
+    assert.equal(rangeRes.status, 206)
+    assert.equal(rangeRes.headers.get('content-range'), `bytes 0-15/${fullBytes.length}`)
+    assert.deepEqual(Buffer.from(await rangeRes.arrayBuffer()), fullBytes.subarray(0, 16))
+
+    const range416 = await fetch(`${mediaOrigin}${MEDIA_PATH}/${vidAssetId}/file`, {
+      headers: { Range: `bytes=${fullBytes.length + 100}-` },
+    })
+    assert.equal(range416.status, 416)
+
+    const thumbRes = await fetch(`${mediaOrigin}${MEDIA_PATH}/${vidAssetId}/thumb`)
+    assert.equal(thumbRes.status, 200)
+    assert.equal(thumbRes.headers.get('content-type'), 'image/webp')
+
+    // Changing assetsDir while queue has queued items must refuse and revert
+    assert.equal((await rpc('queue/pause', {})).ok, true)
+    const blockingJob = await byName.get('win_aigc_generate_image').execute({ prompt: '阻塞迁移', count: 1 }, call)
+    let revertedTo = null
+    await assert.rejects(
+      core.applySettingsChange(
+        { previous: { assetsDir: '' }, value: { assetsDir: path.join(SCRATCH, 'moved-assets') } },
+        { revertAssetsDir: (v) => { revertedTo = v } },
+      ),
+      (err) => err.code === 'queue_not_empty',
+    )
+    assert.equal(revertedTo, '')
+    await byName.get('win_aigc_cancel').execute({ job_id: blockingJob.jobs[0].id }, call)
+    assert.equal((await rpc('queue/resume', {})).ok, true)
+
+    // Changing assetsDir when queue is empty migrates files and keeps assets readable after core restart
+    const newAssetsDir = path.join(SCRATCH, 'migrated-assets')
+    const dynamicCore = new CoreProcess({
+      dataDir,
+      readConfig: () => ({
+        comfyuiUrl: 'http://127.0.0.1:8000',
+        comfyuiDir: '',
+        telaBin: '',
+        telaModelsDir: '',
+        assetsDir: newAssetsDir,
+        effectiveAssetsDir: newAssetsDir,
+      }),
+    })
+    // Point the running core's readConfig to return newAssetsDir after migration
+    core.readConfig = dynamicCore.readConfig
+    await core.applySettingsChange({ previous: { assetsDir: '' }, value: { assetsDir: newAssetsDir } })
+    const afterMigrate = await fetch(`${mediaOrigin}${MEDIA_PATH}/${vidAssetId}/file`)
+    assert.equal(afterMigrate.status, 200)
+    assert.deepEqual(Buffer.from(await afterMigrate.arrayBuffer()), fullBytes)
+  } finally {
+    if (mediaServer) await new Promise((resolve) => mediaServer.close(resolve))
+    await core.dispose()
+  }
+
+  // Verify no orphan Python core process remains after dispose()
+  if (childPid) {
+    assert.equal(isProcessAlive(childPid), false, `core process ${childPid} must exit cleanly on dispose()`)
+  }
+})
+
+test('插件停用再启用后 RPC、媒体路由与 7 个 Agent 工具干净重绑', async () => {
+  assert.equal(plugin.name, 'dsh-win-aigc')
+  assert.deepEqual(plugin.inject, ['connection', 'webServer'])
+
+  function mountCycle() {
+    const disposers = []
+    let registeredRpc = null
+    let registeredMedia = null
+    let registeredTools = null
+    let toolsDisposed = false
+    let mediaDisposed = false
+
+    const ctx = {
+      webServer: {
+        port: 39999,
+        register(spec) {
+          registeredMedia = spec
+          return () => { mediaDisposed = true }
+        },
+      },
+      connection: {
+        register(_scope, channel, handler, options) {
+          registeredRpc = { channel, handler, options }
+          return () => { registeredRpc = null }
+        },
+      },
+      effect(factory) {
+        const cleanup = factory()
+        if (typeof cleanup === 'function') disposers.push(cleanup)
+      },
+      inject(deps, callback) {
+        if (deps.includes('assistantMain')) {
+          const scope = {
+            assistantMain: {
+              provideCapabilities(owner, caps) {
+                assert.equal(owner, '本地生成')
+                registeredTools = caps.tools
+                return () => { toolsDisposed = true }
+              },
+            },
+            effect(factory) {
+              const cleanup = factory()
+              if (typeof cleanup === 'function') disposers.push(cleanup)
+            },
+          }
+          callback(scope)
+        }
+      },
+    }
+
+    const ret = plugin.apply(ctx)
+    assert.equal(ret, undefined, 'apply(ctx) must return undefined (KB-075)')
+    return {
+      registeredRpc,
+      registeredMedia,
+      registeredTools,
+      async dispose() {
+        for (const fn of disposers.reverse()) await fn()
+        assert.equal(mediaDisposed, true)
+        assert.equal(toolsDisposed, true)
+      },
+    }
+  }
+
+  // Mount #1 -> exercise RPC & tools -> disable
+  const first = mountCycle()
+  assert.equal(first.registeredRpc.channel, RPC_CHANNEL)
+  assert.equal(first.registeredRpc.options.authority, 'loopback')
+  assert.equal(first.registeredMedia.path, MEDIA_PATH)
+  assert.equal(first.registeredTools.length, 7)
+  const status1 = await first.registeredRpc.handler('status/get', {})
+  assert.equal(status1.ok, true)
+  await first.dispose()
+
+  // Mount #2 (re-enable) -> RPC & tools work again without lock conflict
+  const second = mountCycle()
+  assert.equal(second.registeredTools.length, 7)
+  const status2 = await second.registeredRpc.handler('status/get', {})
+  assert.equal(status2.ok, true)
+  const toolStatus = await second.registeredTools.find((t) => t.name === 'win_aigc_status').execute({}, { signal: new AbortController().signal })
+  assert.equal(toolStatus.ready_for_image, true)
+  await second.dispose()
+})
