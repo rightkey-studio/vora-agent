@@ -210,6 +210,8 @@ export const PARTNER_CHAT_CSS = `
 /* The composer is a capsule at rest and opens into the text over a toolbar (chat.js Composer). Its add and action buttons
    hold the bottom edge in both shapes, so opening grows the box upwards and only the field, the tray and the corners move. */
 .pc-composer{--pc-composer-row:52px;--pc-composer-key:36px;--pc-composer-edge:8px;position:relative;display:flex;flex-direction:column;border:1px solid var(--pc-line);border-radius:var(--pc-radius-composer);background:var(--pc-input);-webkit-backdrop-filter:var(--pc-input-filter);backdrop-filter:var(--pc-input-filter);transition:border-color var(--pc-fast) var(--pc-ease-out)}
+/* The card is glass, so its fills are ink washes that let it show through, not the solid overlay (DESIGN.md §2.4). */
+.pc-composer{--pc-hover:color-mix(in srgb,var(--pc-t1) 8%,transparent);--pc-press:color-mix(in srgb,var(--pc-t1) 12%,transparent)}
 .pc-composer[data-editing="true"]{border-color:var(--pc-line2)}
 .pc-composer>:is(.pc-composer-chip,.pc-thumbs){margin:10px 10px 0 12px;animation:pc-reveal var(--pc-base) var(--pc-ease-out)}
 .pc-composer-chip{display:flex;align-items:center;gap:6px;min-width:0;padding:2px 2px 2px 8px;border-radius:8px;background:var(--pc-inset);color:var(--pc-t2);font-size:12px}

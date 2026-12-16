@@ -410,6 +410,9 @@ try {
   // folder picker) reaches the same handler through the React tree; taking focus there would close the menu before
   // it selects, so focus stays where the press put it.
   const composerBox = $('.pc-composer')
+  // The composer is glass: its hover, press and soft keys are ink washes, never the solid overlay (DESIGN.md §2.4).
+  const { PARTNER_CHAT_CSS } = await import('../packages/dsh-assistant/dsh/ui/chat-styles.js')
+  assert.ok(PARTNER_CHAT_CSS.includes('.pc-composer{--pc-hover:color-mix(in srgb,var(--pc-t1) 8%,transparent);--pc-press:color-mix(in srgb,var(--pc-t1) 12%,transparent)}'))
   const pressOn = (target) => {
     let prevented = false
     composerBox[Object.keys(composerBox).find((key) => key.startsWith('__reactProps'))].onMouseDown({ currentTarget: composerBox, target, preventDefault: () => { prevented = true } })

@@ -15,6 +15,10 @@ const h = React.createElement
 const { frame, rail } = STAGE_SELECTORS
 const sidebar = '[data-slot="sidebar"] > *'
 const scrollFade = '[data-sidebar-scrollport] + [aria-hidden="true"]'
+// The band's two panel toggles sit straight on the wallpaper, where a bright patch swallows their muted icon: each gets a
+// disc of bar glass and an ink icon, no edge (DESIGN.md §5.5).
+const toggles = ':root:root body :is([data-sidebar-toggle],[data-sidebar-right-expand])'
+const wash = 'color-mix(in srgb, var(--vora-ink) 10%, transparent)'
 const STAGE_SHARE = 0.5
 const veiled = (color, percent) => `color-mix(in srgb, ${color} ${percent}%, transparent)`
 
@@ -31,6 +35,7 @@ export function wallpaperCss({ wallpaperVisibility, wallpaperBlur }) {
 :root:root body ${frame},:root:root body ${rail},:root:root body ${sidebar}{background:transparent}
 :root:root body ${scrollFade}{display:none}
 @media (prefers-reduced-transparency: reduce), (forced-colors: active){.dsh-theme-wallpaper{display:none}:root:root body ${frame}{background:var(--dsw-alias-bg-base)}:root:root body ${rail},:root:root body ${sidebar}{background:var(--dsw-specific-sidebar-fill)}:root:root body ${scrollFade}{display:revert}:root:root body,:root:root body[data-ds-dark-theme]{--vora-stage:initial}}
+@media (prefers-reduced-transparency: no-preference) and (forced-colors: none){${toggles}{border-radius:var(--vora-radius-full,9999px);background:var(--vora-glass-bar);-webkit-backdrop-filter:var(--vora-glass-bar-filter);backdrop-filter:var(--vora-glass-bar-filter);color:var(--vora-ink)}${toggles}:hover:not(:disabled){background:linear-gradient(${wash},${wash}),var(--vora-glass-bar)}}
 @media (prefers-reduced-motion: reduce){.dsh-theme-wallpaper>i{transition:none}}`
 }
 
