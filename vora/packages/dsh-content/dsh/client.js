@@ -1,4 +1,4 @@
-// Generated from packages\dsh-content\dsh\client.source.js by scripts/build-clients.mjs.
+// Generated from packages/dsh-content/dsh/client.source.js by scripts/build-clients.mjs.
 // Edit the source file, then run npm run build:clients.
 window.__ModuleLoader__.load({
   id: "@dsh-plugins/dsh-content",
