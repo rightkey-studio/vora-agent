@@ -3059,3 +3059,12 @@
 ## KB-312：Windows 桌面顶栏验收
 
 Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独立的 `data-windows-menu` 宿主。侧栏折叠按钮与品牌标记共用一行，隐藏整行会同时隐藏按钮。Electron 的页面截图不包含系统窗口按钮，验收时用 `navigator.windowControlsOverlay.getTitlebarAreaRect()` 核对最右侧可点击控件的位置。另验收起、展开侧栏和打开右栏后的布局。插件管理页会测量标题行再定位，测量副本和可见行需保留相同的左右内边距。
+
+## KB-313：插件拿到的技能注册表只看得到内置技能
+
+- 适用：Vora Agent Desktop 0.1.5（DSH Desktop 0.2.x）里由插件 `ctx.inject(['skills'])` 拿到的注册表；落在 dsh-skill-map。
+- 现象：`registry.snapshot({ cwd })` 无论传家目录、`/tmp` 还是不传，都只返回 `source: bundled` 的内置技能；`~/.agents/skills` 和 `$DSH_HOME/skills` 里的技能一个都没有，尽管 skill-filesystem 的默认根目录包含它们、插件自己用 `fs` 能读到。
+- 规则：插件要回答「Vora Agent 的全局层能用哪些技能」时，按 skill-filesystem 的默认根目录判断（`$DSH_HOME/skills`、`~/.agents/skills`），不问注册表。项目里的 `.agents/skills`、`.dsh/skills` 只在该项目的会话里生效。
+- 排查方法：插件 Host 的 `console.error` 不进应用日志，Host 也不能写会话暂存目录；把调试输出写到插件自己的数据目录（`DSH_PLUGINS_HOME` 下）。在 Host 里 `await import('node:fs')` 失败，要用静态导入。
+- 附带现象：失败信封缺 `details.issues` 时（KB-021），Desktop 页面上只显示 `connection: invalid server-response failure`，看不到插件写的中文报错；无参调用若发 `undefined` 作 payload，页面上是 `invalid client-request message`，无参也要发 `{}`。
+- 回归验证：`scripts/check-skill-map.mjs` 断言通用目录里的副本算「Vora Agent 能用」、每个失败信封带 `issues: []`；2026-12-16 隔离实例（`DSH_HOME`、`DSH_PLUGINS_HOME`、`--user-data-dir` 都指向临时目录）实测「Vora Agent 能用」为 66，与通用目录数量一致。

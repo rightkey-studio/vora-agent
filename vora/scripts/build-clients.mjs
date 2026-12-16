@@ -41,6 +41,11 @@ const clients = [
     dayPickerSelect: resolve(root, 'packages/dsh-workbench/dsh/ui/day-picker-select.js'),
   },
   {
+    id: '@dsh-plugins/dsh-skill-map',
+    source: resolve(root, 'packages/dsh-skill-map/dsh/client.source.js'),
+    output: resolve(root, 'packages/dsh-skill-map/dsh/client.js'),
+  },
+  {
     id: '@dsh-plugins/dsh-theme',
     source: resolve(root, 'packages/dsh-theme/dsh/client.source.js'),
     output: resolve(root, 'packages/dsh-theme/dsh/client.js'),
