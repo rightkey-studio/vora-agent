@@ -5,7 +5,25 @@
   "type": "module",
   "private": true,
   "license": "MIT",
-  "files": ["dsh", "native", "cordis.patch.yml", "README.md"],
+  "files": [
+    "README.md",
+    "cordis.patch.yml",
+    "dsh/client.js",
+    "dsh/config.js",
+    "dsh/index.js",
+    "dsh/parse-service.js",
+    "dsh/parse-state.js",
+    "dsh/paths.js",
+    "dsh/social-auth.js",
+    "dsh/social-browser.js",
+    "dsh/social-catalog.js",
+    "dsh/social-library.js",
+    "dsh/social-media.js",
+    "dsh/social-platforms.js",
+    "dsh/social-session-state.js",
+    "native",
+    "!native/build*.js"
+  ],
   "exports": {
     ".": "./dsh/index.js",
     "./dsh": "./dsh/index.js",
@@ -36,10 +54,12 @@
     }
   },
   "dependencies": {
+    "undici": "7.29.1"
+  },
+  "devDependencies": {
     "@hugeicons/core-free-icons": "^4.2.2",
     "@hugeicons/react": "^1.1.9",
-    "radix-ui": "^1.6.7",
-    "undici": "7.29.1"
+    "radix-ui": "^1.6.7"
   },
   "peerDependencies": {
     "react": "^18.2.0 || ^19.0.0",

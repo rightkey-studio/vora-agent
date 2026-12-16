@@ -5,6 +5,14 @@
   "type": "module",
   "private": true,
   "license": "MIT",
+  "files": [
+    "README.md",
+    "cordis.patch.yml",
+    "dsh",
+    "!dsh/client.source.js",
+    "!dsh/ui",
+    "skills"
+  ],
   "exports": {
     ".": "./dsh/index.js",
     "./dsh": "./dsh/index.js",
@@ -34,12 +42,10 @@
       "dsh": ">=0.2.1-rc.3"
     }
   },
-  "dependencies": {
+  "devDependencies": {
     "@hugeicons/core-free-icons": "^4.2.2",
     "@hugeicons/react": "^1.1.9",
-    "react-day-picker": "^9.14.0"
-  },
-  "devDependencies": {
+    "react-day-picker": "^9.14.0",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1"
   },
