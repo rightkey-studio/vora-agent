@@ -10,6 +10,7 @@ ${win} {
   --vora-band: 44px;
   --vora-caption-start: 0px;
   --vora-caption-end: max(0px, 100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 138px)));
+  --vora-windows-caption-fill: transparent;
 }
 :root[data-windows-titlebar][data-fullscreen] body { --vora-caption-end: 0px }
 ${win} [data-windows-menu] { display: none }
