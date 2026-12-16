@@ -57,7 +57,6 @@ export const UPDATES_CSS = [
   '@keyframes dshp-fade-in{from{opacity:0}}@keyframes dshp-fade-out{to{opacity:0}}',
   '@keyframes dshp-dialog-in{from{opacity:0;transform:translate(-50%,calc(-50% + 8px))}}@keyframes dshp-dialog-out{to{opacity:0;transform:translate(-50%,-50%) scale(.95)}}',
   '@media (prefers-reduced-motion:reduce){.dshp-whatsnew[data-state=open]{animation:dshp-fade-in 150ms linear}.dshp-whatsnew[data-state=closed]{animation:dshp-fade-out 130ms linear forwards}}',
-  '[data-platform=win32] .dshp-whatsnew-scrim{-webkit-backdrop-filter:none;backdrop-filter:none}',
   '.dshp-notice-text{margin:6px 0 0;font-size:13px;line-height:20px;color:var(--dshp-text-2)}',
   '.dshp-whatsnew-plain{padding:20px 20px 0}',
   // Settings › 更新日志.
@@ -79,7 +78,6 @@ export const UPDATES_CSS = [
   '.dshp-update-card-bar>span{display:block;height:100%;border-radius:inherit;background:var(--dshp-accent);transition:width var(--dshp-motion-base) var(--dshp-ease-move)}',
   '@keyframes dshp-card-in{from{opacity:0;transform:translateY(6px) scale(.98)}}',
   '@media (prefers-reduced-motion:reduce){.dshp-update-card{animation:dshp-fade-in 150ms linear}}',
-  '[data-platform=win32] .dshp-update-card{background:var(--vora-elevate,var(--dsw-alias-bg-layer-1,#fff));-webkit-backdrop-filter:none;backdrop-filter:none}',
 ].join('\n')
 
 export async function loadUpdates() {

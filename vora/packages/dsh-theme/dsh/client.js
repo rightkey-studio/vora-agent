@@ -677,7 +677,7 @@ var roles = (mode) => Object.fromEntries(Object.entries(VORA_COLORS[mode]).map((
   "--dsw-radius-composer": "var(--vora-radius-composer)",
   "--dsw-radius-xl": "var(--vora-radius-card)",
   "--dsw-radius-panel": "var(--vora-radius-card)"
-}, CONTRACT_CSS = "body{".concat(declarations(VORA_LIGHT), ";").concat(declarations(SDSH_BRIDGE), ";").concat(declarations(RADIUS_SCALE), "}\nbody[data-ds-dark-theme]{").concat(declarations(VORA_DARK), '}\n:root[data-platform="win32"] body{').concat(declarations(VORA_SOLID), "}\n@supports not (backdrop-filter: blur(1px)){:root body{").concat(declarations(VORA_SOLID), "}}\n@media (prefers-reduced-transparency: reduce), (forced-colors: active){:root body{").concat(declarations(VORA_SOLID), "}}");
+}, CONTRACT_CSS = "body{".concat(declarations(VORA_LIGHT), ";").concat(declarations(SDSH_BRIDGE), ";").concat(declarations(RADIUS_SCALE), "}\nbody[data-ds-dark-theme]{").concat(declarations(VORA_DARK), "}\n@supports not (backdrop-filter: blur(1px)){:root body{").concat(declarations(VORA_SOLID), "}}\n@media (prefers-reduced-transparency: reduce), (forced-colors: active){:root body{").concat(declarations(VORA_SOLID), "}}");
 function styleElement(name, text) {
   let style = document.createElement("style");
   return style.dataset.dshTheme = name, style.textContent = text, document.head.append(style), style;

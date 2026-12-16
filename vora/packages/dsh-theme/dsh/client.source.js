@@ -137,7 +137,7 @@ const VORA_DARK = {
   '--vora-raised-kbd': 'rgb(0 0 0 / 28%)',
   ...METAL.dark,
 }
-// Windows, engines without backdrop-filter, reduced transparency and forced colours: glass turns solid and unblurred.
+// Engines without backdrop-filter, reduced transparency and forced colours: glass turns solid and unblurred.
 const VORA_SOLID = {
   '--vora-glass-thin': 'var(--vora-surface)',
   '--vora-glass-thin-filter': 'none',
@@ -190,7 +190,6 @@ const RADIUS_SCALE = {
 }
 export const CONTRACT_CSS = `body{${declarations(VORA_LIGHT)};${declarations(SDSH_BRIDGE)};${declarations(RADIUS_SCALE)}}
 body[data-ds-dark-theme]{${declarations(VORA_DARK)}}
-:root[data-platform="win32"] body{${declarations(VORA_SOLID)}}
 @supports not (backdrop-filter: blur(1px)){:root body{${declarations(VORA_SOLID)}}}
 @media (prefers-reduced-transparency: reduce), (forced-colors: active){:root body{${declarations(VORA_SOLID)}}}`
 
