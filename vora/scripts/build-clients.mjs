@@ -64,6 +64,7 @@ const clients = [
 
 export async function compile(client) {
   const result = await build({
+    absWorkingDir: root,
     entryPoints: [client.source],
     bundle: true,
     loader: client.id === '@dsh-plugins/dsh-content' ? { '.png': 'dataurl', '.svg': 'dataurl' } : client.id === '@dsh-plugins/dsh-theme' ? { '.woff2': 'dataurl', '.ttf': 'dataurl', '.webp': 'dataurl', '.svg': 'text' } : {},

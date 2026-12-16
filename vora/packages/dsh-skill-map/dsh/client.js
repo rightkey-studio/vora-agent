@@ -29,7 +29,7 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 )), __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: !0 }), mod);
 
-// vora/packages/dsh-skill-map/dsh/client.source.js
+// packages/dsh-skill-map/dsh/client.source.js
 var client_source_exports = {};
 __export(client_source_exports, {
   apply: () => apply,
@@ -37,19 +37,19 @@ __export(client_source_exports, {
 });
 module.exports = __toCommonJS(client_source_exports);
 
-// vora/packages/dsh-skill-map/dsh/ui/app.js
+// packages/dsh-skill-map/dsh/ui/app.js
 var React45 = __toESM(require("react"), 1);
 
-// vora/node_modules/@radix-ui/react-visually-hidden/dist/index.mjs
+// node_modules/@radix-ui/react-visually-hidden/dist/index.mjs
 var React4 = __toESM(require("react"), 1);
 
-// vora/node_modules/@radix-ui/react-primitive/dist/index.mjs
+// node_modules/@radix-ui/react-primitive/dist/index.mjs
 var React3 = __toESM(require("react"), 1), ReactDOM = __toESM(require("react-dom"), 1);
 
-// vora/node_modules/@radix-ui/react-slot/dist/index.mjs
+// node_modules/@radix-ui/react-slot/dist/index.mjs
 var React2 = __toESM(require("react"), 1);
 
-// vora/node_modules/@radix-ui/react-compose-refs/dist/index.mjs
+// node_modules/@radix-ui/react-compose-refs/dist/index.mjs
 var React = __toESM(require("react"), 1), __defProp2 = Object.defineProperty, __name = (target, value) => __defProp2(target, "name", { value, configurable: !0 });
 function setRef(ref, value) {
   if (typeof ref == "function")
@@ -78,7 +78,7 @@ function useComposedRefs(...refs) {
 }
 __name(useComposedRefs, "useComposedRefs");
 
-// vora/node_modules/@radix-ui/react-slot/dist/index.mjs
+// node_modules/@radix-ui/react-slot/dist/index.mjs
 var __defProp3 = Object.defineProperty, __name2 = (target, value) => __defProp3(target, "name", { value, configurable: !0 });
 // @__NO_SIDE_EFFECTS__
 function createSlot(ownerName) {
@@ -158,7 +158,7 @@ function isPromiseLike(value) {
 __name2(isPromiseLike, "isPromiseLike");
 var createSlotError = /* @__PURE__ */ __name2((ownerName) => "".concat(ownerName, " failed to slot onto its children. Expected a single React element child or `Slottable`."), "createSlotError"), createSlottableError = /* @__PURE__ */ __name2((ownerName) => "".concat(ownerName, " failed to slot onto its `Slottable`. Expected `Slottable` to receive a single React element child."), "createSlottableError"), use = React2[" use ".trim().toString()];
 
-// vora/node_modules/@radix-ui/react-primitive/dist/index.mjs
+// node_modules/@radix-ui/react-primitive/dist/index.mjs
 var import_jsx_runtime = require("react/jsx-runtime"), __defProp4 = Object.defineProperty, __name3 = (target, value) => __defProp4(target, "name", { value, configurable: !0 }), NODES = [
   "a",
   "button",
@@ -189,7 +189,7 @@ function dispatchDiscreteCustomEvent(target, event) {
 }
 __name3(dispatchDiscreteCustomEvent, "dispatchDiscreteCustomEvent");
 
-// vora/node_modules/@radix-ui/react-visually-hidden/dist/index.mjs
+// node_modules/@radix-ui/react-visually-hidden/dist/index.mjs
 var import_jsx_runtime2 = require("react/jsx-runtime"), __defProp5 = Object.defineProperty, __name4 = (target, value) => __defProp5(target, "name", { value, configurable: !0 }), VISUALLY_HIDDEN_STYLES = Object.freeze({
   // See: https://github.com/twbs/bootstrap/blob/main/scss/mixins/_visually-hidden.scss
   position: "absolute",
@@ -215,7 +215,7 @@ var import_jsx_runtime2 = require("react/jsx-runtime"), __defProp5 = Object.defi
   }, "VisuallyHidden")
 ), Root = VisuallyHidden;
 
-// vora/node_modules/@radix-ui/react-context/dist/index.mjs
+// node_modules/@radix-ui/react-context/dist/index.mjs
 var React5 = __toESM(require("react"), 1), import_jsx_runtime3 = require("react/jsx-runtime"), __defProp6 = Object.defineProperty, __name5 = (target, value) => __defProp6(target, "name", { value, configurable: !0 });
 // @__NO_SIDE_EFFECTS__
 function createContext2(rootComponentName, defaultContext) {
@@ -292,7 +292,7 @@ function composeContextScopes(...scopes) {
 }
 __name5(composeContextScopes, "composeContextScopes");
 
-// vora/node_modules/@radix-ui/react-collection/dist/index.mjs
+// node_modules/@radix-ui/react-collection/dist/index.mjs
 var React6 = __toESM(require("react"), 1);
 var import_jsx_runtime4 = require("react/jsx-runtime"), React22 = __toESM(require("react"), 1);
 var import_jsx_runtime5 = require("react/jsx-runtime"), __defProp7 = Object.defineProperty, __name6 = (target, value) => __defProp7(target, "name", { value, configurable: !0 });
@@ -664,7 +664,7 @@ function getChildListObserver(callback) {
 }
 __name6(getChildListObserver, "getChildListObserver");
 
-// vora/node_modules/@radix-ui/primitive/dist/index.mjs
+// node_modules/@radix-ui/primitive/dist/index.mjs
 var __defProp8 = Object.defineProperty, __name7 = (target, value) => __defProp8(target, "name", { value, configurable: !0 }), canUseDOM = !!(typeof window < "u" && window.document && window.document.createElement);
 function composeEventHandlers(originalEventHandler, ourEventHandler, { checkForDefaultPrevented = !0 } = {}) {
   return /* @__PURE__ */ __name7(function(event) {
@@ -707,20 +707,20 @@ function isFrame(element) {
 }
 __name7(isFrame, "isFrame");
 
-// vora/node_modules/@radix-ui/react-use-controllable-state/dist/index.mjs
+// node_modules/@radix-ui/react-use-controllable-state/dist/index.mjs
 var React9 = __toESM(require("react"), 1);
 
-// vora/node_modules/@radix-ui/primitive/dist/internal/is-development.false.mjs
+// node_modules/@radix-ui/primitive/dist/internal/is-development.false.mjs
 var IS_DEVELOPMENT = !1;
 
-// vora/node_modules/@radix-ui/react-use-layout-effect/dist/index.mjs
+// node_modules/@radix-ui/react-use-layout-effect/dist/index.mjs
 var React7 = __toESM(require("react"), 1), useLayoutEffect2 = globalThis?.document ? React7.useLayoutEffect : () => {
 };
 
-// vora/node_modules/@radix-ui/react-use-controllable-state/dist/index.mjs
+// node_modules/@radix-ui/react-use-controllable-state/dist/index.mjs
 var React23 = __toESM(require("react"), 1);
 
-// vora/node_modules/@radix-ui/react-use-effect-event/dist/index.mjs
+// node_modules/@radix-ui/react-use-effect-event/dist/index.mjs
 var React8 = __toESM(require("react"), 1), __defProp9 = Object.defineProperty, __name8 = (target, value) => __defProp9(target, "name", { value, configurable: !0 }), useReactEffectEvent = React8[" useEffectEvent ".trim().toString()], useReactInsertionEffect = React8[" useInsertionEffect ".trim().toString()];
 function useEffectEvent(callback) {
   if (typeof useReactEffectEvent == "function")
@@ -736,7 +736,7 @@ function useEffectEvent(callback) {
 }
 __name8(useEffectEvent, "useEffectEvent");
 
-// vora/node_modules/@radix-ui/react-use-controllable-state/dist/index.mjs
+// node_modules/@radix-ui/react-use-controllable-state/dist/index.mjs
 var __defProp10 = Object.defineProperty, __name9 = (target, value) => __defProp10(target, "name", { value, configurable: !0 }), useInsertionEffect = React9[" useInsertionEffect ".trim().toString()] || useLayoutEffect2;
 function useControllableState({
   prop,
@@ -828,7 +828,7 @@ function useControllableStateReducer(reducer, userArgs, initialArg, init) {
 }
 __name9(useControllableStateReducer, "useControllableStateReducer");
 
-// vora/node_modules/@radix-ui/react-presence/dist/index.mjs
+// node_modules/@radix-ui/react-presence/dist/index.mjs
 var React24 = __toESM(require("react"), 1);
 var React10 = __toESM(require("react"), 1), __defProp11 = Object.defineProperty, __name10 = (target, value) => __defProp11(target, "name", { value, configurable: !0 });
 function useStateMachine(initialState, machine) {
@@ -925,7 +925,7 @@ function getElementRef2(element) {
 }
 __name10(getElementRef2, "getElementRef");
 
-// vora/node_modules/@radix-ui/react-id/dist/index.mjs
+// node_modules/@radix-ui/react-id/dist/index.mjs
 var React11 = __toESM(require("react"), 1);
 var __defProp12 = Object.defineProperty, __name11 = (target, value) => __defProp12(target, "name", { value, configurable: !0 }), useReactId = React11[" useId ".trim().toString()] || (() => {
 }), count = 0;
@@ -937,7 +937,7 @@ function useId(deterministicId) {
 }
 __name11(useId, "useId");
 
-// vora/node_modules/@radix-ui/react-direction/dist/index.mjs
+// node_modules/@radix-ui/react-direction/dist/index.mjs
 var React12 = __toESM(require("react"), 1), import_jsx_runtime6 = require("react/jsx-runtime"), __defProp13 = Object.defineProperty, __name12 = (target, value) => __defProp13(target, "name", { value, configurable: !0 }), DirectionContext = React12.createContext(void 0);
 function useDirection(localDir) {
   let globalDir = React12.useContext(DirectionContext);
@@ -945,7 +945,7 @@ function useDirection(localDir) {
 }
 __name12(useDirection, "useDirection");
 
-// vora/node_modules/@radix-ui/react-dialog/dist/index.mjs
+// node_modules/@radix-ui/react-dialog/dist/index.mjs
 var dist_exports = {};
 __export(dist_exports, {
   Close: () => DialogClose,
@@ -969,10 +969,10 @@ __export(dist_exports, {
 });
 var React28 = __toESM(require("react"), 1);
 
-// vora/node_modules/@radix-ui/react-dismissable-layer/dist/index.mjs
+// node_modules/@radix-ui/react-dismissable-layer/dist/index.mjs
 var React14 = __toESM(require("react"), 1);
 
-// vora/node_modules/@radix-ui/react-use-callback-ref/dist/index.mjs
+// node_modules/@radix-ui/react-use-callback-ref/dist/index.mjs
 var React13 = __toESM(require("react"), 1), __defProp14 = Object.defineProperty, __name13 = (target, value) => __defProp14(target, "name", { value, configurable: !0 });
 function useCallbackRef(callback) {
   let callbackRef = React13.useRef(callback);
@@ -982,7 +982,7 @@ function useCallbackRef(callback) {
 }
 __name13(useCallbackRef, "useCallbackRef");
 
-// vora/node_modules/@radix-ui/react-dismissable-layer/dist/index.mjs
+// node_modules/@radix-ui/react-dismissable-layer/dist/index.mjs
 var import_jsx_runtime7 = require("react/jsx-runtime"), __defProp15 = Object.defineProperty, __name14 = (target, value) => __defProp15(target, "name", { value, configurable: !0 }), CONTEXT_UPDATE = "dismissableLayer.update", POINTER_DOWN_OUTSIDE = "dismissableLayer.pointerDownOutside", FOCUS_OUTSIDE = "dismissableLayer.focusOutside", originalBodyPointerEvents, DismissableLayerContext = React14.createContext({
   layers: /* @__PURE__ */ new Set(),
   layersWithOutsidePointerEventsDisabled: /* @__PURE__ */ new Set(),
@@ -1189,7 +1189,7 @@ function handleAndDispatchCustomEvent(name, handler, detail, { discrete }) {
 }
 __name14(handleAndDispatchCustomEvent, "handleAndDispatchCustomEvent");
 
-// vora/node_modules/@radix-ui/react-focus-scope/dist/index.mjs
+// node_modules/@radix-ui/react-focus-scope/dist/index.mjs
 var React15 = __toESM(require("react"), 1);
 var import_jsx_runtime8 = require("react/jsx-runtime"), __defProp16 = Object.defineProperty, __name15 = (target, value) => __defProp16(target, "name", { value, configurable: !0 }), AUTOFOCUS_ON_MOUNT = "focusScope.autoFocusOnMount", AUTOFOCUS_ON_UNMOUNT = "focusScope.autoFocusOnUnmount", EVENT_OPTIONS = { bubbles: !1, cancelable: !0 }, FocusScope = /* @__PURE__ */ React15.forwardRef(
   /* @__PURE__ */ __name15(function(props, forwardedRef) {
@@ -1334,7 +1334,7 @@ function removeLinks(items) {
 }
 __name15(removeLinks, "removeLinks");
 
-// vora/node_modules/@radix-ui/react-portal/dist/index.mjs
+// node_modules/@radix-ui/react-portal/dist/index.mjs
 var React16 = __toESM(require("react"), 1), ReactDOM2 = __toESM(require("react-dom"), 1);
 var import_jsx_runtime9 = require("react/jsx-runtime"), __defProp17 = Object.defineProperty, __name16 = (target, value) => __defProp17(target, "name", { value, configurable: !0 }), Portal = /* @__PURE__ */ React16.forwardRef(
   /* @__PURE__ */ __name16(function(props, forwardedRef) {
@@ -1345,7 +1345,7 @@ var import_jsx_runtime9 = require("react/jsx-runtime"), __defProp17 = Object.def
   }, "Portal")
 );
 
-// vora/node_modules/@radix-ui/react-focus-guards/dist/index.mjs
+// node_modules/@radix-ui/react-focus-guards/dist/index.mjs
 var React17 = __toESM(require("react"), 1), __defProp18 = Object.defineProperty, __name17 = (target, value) => __defProp18(target, "name", { value, configurable: !0 }), count2 = 0, guards = null;
 function FocusGuards(props) {
   return useFocusGuards(), props.children;
@@ -1367,7 +1367,7 @@ function createFocusGuard() {
 }
 __name17(createFocusGuard, "createFocusGuard");
 
-// vora/node_modules/tslib/tslib.es6.mjs
+// node_modules/tslib/tslib.es6.mjs
 var __assign = function() {
   return __assign = Object.assign || function(t) {
     for (var s, i = 1, n = arguments.length; i < n; i++) {
@@ -1391,21 +1391,21 @@ function __spreadArray(to, from, pack) {
   return to.concat(ar || Array.prototype.slice.call(from));
 }
 
-// vora/node_modules/react-remove-scroll/dist/es2015/Combination.js
+// node_modules/react-remove-scroll/dist/es2015/Combination.js
 var React27 = __toESM(require("react"));
 
-// vora/node_modules/react-remove-scroll/dist/es2015/UI.js
+// node_modules/react-remove-scroll/dist/es2015/UI.js
 var React20 = __toESM(require("react"));
 
-// vora/node_modules/react-remove-scroll-bar/dist/es2015/constants.js
+// node_modules/react-remove-scroll-bar/dist/es2015/constants.js
 var zeroRightClassName = "right-scroll-bar-position", fullWidthClassName = "width-before-scroll-bar", noScrollbarsClassName = "with-scroll-bars-hidden", removedBarSizeVariable = "--removed-body-scroll-bar-size";
 
-// vora/node_modules/use-callback-ref/dist/es2015/assignRef.js
+// node_modules/use-callback-ref/dist/es2015/assignRef.js
 function assignRef(ref, value) {
   return typeof ref == "function" ? ref(value) : ref && (ref.current = value), ref;
 }
 
-// vora/node_modules/use-callback-ref/dist/es2015/useRef.js
+// node_modules/use-callback-ref/dist/es2015/useRef.js
 var import_react = require("react");
 function useCallbackRef2(initialValue, callback) {
   var ref = (0, import_react.useState)(function() {
@@ -1429,7 +1429,7 @@ function useCallbackRef2(initialValue, callback) {
   return ref.callback = callback, ref.facade;
 }
 
-// vora/node_modules/use-callback-ref/dist/es2015/useMergeRef.js
+// node_modules/use-callback-ref/dist/es2015/useMergeRef.js
 var React18 = __toESM(require("react"));
 var useIsomorphicLayoutEffect = typeof window < "u" ? React18.useLayoutEffect : React18.useEffect, currentValues = /* @__PURE__ */ new WeakMap();
 function useMergeRefs(refs, defaultValue) {
@@ -1452,7 +1452,7 @@ function useMergeRefs(refs, defaultValue) {
   }, [refs]), callbackRef;
 }
 
-// vora/node_modules/use-sidecar/dist/es2015/medium.js
+// node_modules/use-sidecar/dist/es2015/medium.js
 function ItoI(a) {
   return a;
 }
@@ -1517,7 +1517,7 @@ function createSidecarMedium(options2) {
   return medium.options = __assign({ async: !0, ssr: !1 }, options2), medium;
 }
 
-// vora/node_modules/use-sidecar/dist/es2015/exports.js
+// node_modules/use-sidecar/dist/es2015/exports.js
 var React19 = __toESM(require("react")), SideCar = function(_a) {
   var sideCar = _a.sideCar, rest = __rest(_a, ["sideCar"]);
   if (!sideCar)
@@ -1532,10 +1532,10 @@ function exportSidecar(medium, exported) {
   return medium.useMedium(exported), SideCar;
 }
 
-// vora/node_modules/react-remove-scroll/dist/es2015/medium.js
+// node_modules/react-remove-scroll/dist/es2015/medium.js
 var effectCar = createSidecarMedium();
 
-// vora/node_modules/react-remove-scroll/dist/es2015/UI.js
+// node_modules/react-remove-scroll/dist/es2015/UI.js
 var nothing = function() {
 }, RemoveScroll = React20.forwardRef(function(props, parentRef) {
   var ref = React20.useRef(null), _a = React20.useState({
@@ -1560,16 +1560,16 @@ RemoveScroll.classNames = {
   zeroRight: zeroRightClassName
 };
 
-// vora/node_modules/react-remove-scroll/dist/es2015/SideEffect.js
+// node_modules/react-remove-scroll/dist/es2015/SideEffect.js
 var React26 = __toESM(require("react"));
 
-// vora/node_modules/react-remove-scroll-bar/dist/es2015/component.js
+// node_modules/react-remove-scroll-bar/dist/es2015/component.js
 var React25 = __toESM(require("react"));
 
-// vora/node_modules/react-style-singleton/dist/es2015/hook.js
+// node_modules/react-style-singleton/dist/es2015/hook.js
 var React21 = __toESM(require("react"));
 
-// vora/node_modules/get-nonce/dist/es2015/index.js
+// node_modules/get-nonce/dist/es2015/index.js
 var currentNonce;
 var getNonce = function() {
   if (currentNonce)
@@ -1578,7 +1578,7 @@ var getNonce = function() {
     return __webpack_nonce__;
 };
 
-// vora/node_modules/react-style-singleton/dist/es2015/singleton.js
+// node_modules/react-style-singleton/dist/es2015/singleton.js
 function makeStyleTag() {
   if (!document)
     return null;
@@ -1606,7 +1606,7 @@ var stylesheetSingleton = function() {
   };
 };
 
-// vora/node_modules/react-style-singleton/dist/es2015/hook.js
+// node_modules/react-style-singleton/dist/es2015/hook.js
 var styleHookSingleton = function() {
   var sheet = stylesheetSingleton();
   return function(styles, isDynamic) {
@@ -1618,7 +1618,7 @@ var styleHookSingleton = function() {
   };
 };
 
-// vora/node_modules/react-style-singleton/dist/es2015/component.js
+// node_modules/react-style-singleton/dist/es2015/component.js
 var styleSingleton = function() {
   var useStyle = styleHookSingleton(), Sheet = function(_a) {
     var styles = _a.styles, dynamic = _a.dynamic;
@@ -1627,7 +1627,7 @@ var styleSingleton = function() {
   return Sheet;
 };
 
-// vora/node_modules/react-remove-scroll-bar/dist/es2015/utils.js
+// node_modules/react-remove-scroll-bar/dist/es2015/utils.js
 var zeroGap = {
   left: 0,
   top: 0,
@@ -1650,7 +1650,7 @@ var zeroGap = {
   };
 };
 
-// vora/node_modules/react-remove-scroll-bar/dist/es2015/component.js
+// node_modules/react-remove-scroll-bar/dist/es2015/component.js
 var Style = styleSingleton(), lockAttribute = "data-scroll-locked", getStyles = function(_a, allowRelative, gapMode, important) {
   var left = _a.left, top = _a.top, right = _a.right, gap = _a.gap;
   return gapMode === void 0 && (gapMode = "margin"), "\n  .".concat(noScrollbarsClassName, " {\n   overflow: hidden ").concat(important, ";\n   padding-right: ").concat(gap, "px ").concat(important, ";\n  }\n  body[").concat(lockAttribute, "] {\n    overflow: hidden ").concat(important, ";\n    overscroll-behavior: contain;\n    ").concat([
@@ -1677,7 +1677,7 @@ var Style = styleSingleton(), lockAttribute = "data-scroll-locked", getStyles = 
   return React25.createElement(Style, { styles: getStyles(gap, !noRelative, gapMode, noImportant ? "" : "!important") });
 };
 
-// vora/node_modules/react-remove-scroll/dist/es2015/aggresiveCapture.js
+// node_modules/react-remove-scroll/dist/es2015/aggresiveCapture.js
 var passiveSupported = !1;
 if (typeof window < "u")
   try {
@@ -1691,7 +1691,7 @@ if (typeof window < "u")
   }
 var options, nonPassive = passiveSupported ? { passive: !1 } : !1;
 
-// vora/node_modules/react-remove-scroll/dist/es2015/handleScroll.js
+// node_modules/react-remove-scroll/dist/es2015/handleScroll.js
 var alwaysContainsScroll = function(node) {
   return node.tagName === "TEXTAREA";
 }, elementCanBeScrolled = function(node, overflow) {
@@ -1757,7 +1757,7 @@ var alwaysContainsScroll = function(node) {
   return (isDeltaPositive && (noOverscroll && Math.abs(availableScroll) < 1 || !noOverscroll && delta > availableScroll) || !isDeltaPositive && (noOverscroll && Math.abs(availableScrollTop) < 1 || !noOverscroll && -delta > availableScrollTop)) && (shouldCancelScroll = !0), shouldCancelScroll;
 };
 
-// vora/node_modules/react-remove-scroll/dist/es2015/SideEffect.js
+// node_modules/react-remove-scroll/dist/es2015/SideEffect.js
 var getTouchXY = function(event) {
   return "changedTouches" in event ? [event.changedTouches[0].clientX, event.changedTouches[0].clientY] : [0, 0];
 }, getDeltaXY = function(event) {
@@ -1860,17 +1860,17 @@ function getOutermostShadowParent(node) {
   return shadowParent;
 }
 
-// vora/node_modules/react-remove-scroll/dist/es2015/sidecar.js
+// node_modules/react-remove-scroll/dist/es2015/sidecar.js
 var sidecar_default = exportSidecar(effectCar, RemoveScrollSideCar);
 
-// vora/node_modules/react-remove-scroll/dist/es2015/Combination.js
+// node_modules/react-remove-scroll/dist/es2015/Combination.js
 var ReactRemoveScroll = React27.forwardRef(function(props, ref) {
   return React27.createElement(RemoveScroll, __assign({}, props, { ref, sideCar: sidecar_default }));
 });
 ReactRemoveScroll.classNames = RemoveScroll.classNames;
 var Combination_default = ReactRemoveScroll;
 
-// vora/node_modules/aria-hidden/dist/es2015/index.js
+// node_modules/aria-hidden/dist/es2015/index.js
 var getDefaultParent = function(originalTarget) {
   if (typeof document > "u")
     return null;
@@ -1921,7 +1921,7 @@ var getDefaultParent = function(originalTarget) {
   };
 };
 
-// vora/node_modules/@radix-ui/react-dialog/dist/index.mjs
+// node_modules/@radix-ui/react-dialog/dist/index.mjs
 var import_jsx_runtime10 = require("react/jsx-runtime"), __defProp19 = Object.defineProperty, __name18 = (target, value) => __defProp19(target, "name", { value, configurable: !0 }), DIALOG_NAME = "Dialog", [createDialogContext, createDialogScope] = createContextScope(DIALOG_NAME), [DialogProvider, useDialogContext] = createDialogContext(DIALOG_NAME), Dialog = /* @__PURE__ */ __name18((props) => {
   let {
     __scopeDialog,
@@ -2115,7 +2115,7 @@ function getState(open) {
 }
 __name18(getState, "getState");
 
-// vora/node_modules/@radix-ui/react-use-size/dist/index.mjs
+// node_modules/@radix-ui/react-use-size/dist/index.mjs
 var React29 = __toESM(require("react"), 1);
 var __defProp20 = Object.defineProperty, __name19 = (target, value) => __defProp20(target, "name", { value, configurable: !0 });
 function useSize(element) {
@@ -2141,10 +2141,10 @@ function useSize(element) {
 }
 __name19(useSize, "useSize");
 
-// vora/node_modules/@radix-ui/react-popper/dist/index.mjs
+// node_modules/@radix-ui/react-popper/dist/index.mjs
 var React32 = __toESM(require("react"), 1);
 
-// vora/node_modules/@floating-ui/utils/dist/floating-ui.utils.mjs
+// node_modules/@floating-ui/utils/dist/floating-ui.utils.mjs
 var sides = ["top", "right", "bottom", "left"];
 var min = Math.min, max = Math.max, round = Math.round, floor = Math.floor, createCoords = (v) => ({
   x: v,
@@ -2249,7 +2249,7 @@ function rectToClientRect(rect2) {
   };
 }
 
-// vora/node_modules/@floating-ui/core/dist/floating-ui.core.mjs
+// node_modules/@floating-ui/core/dist/floating-ui.core.mjs
 function computeCoordsFromPlacement(_ref, placement, rtl) {
   let {
     reference,
@@ -2738,7 +2738,7 @@ var offset = function(options2) {
   };
 };
 
-// vora/node_modules/@floating-ui/utils/dist/floating-ui.utils.dom.mjs
+// node_modules/@floating-ui/utils/dist/floating-ui.utils.dom.mjs
 function hasWindow() {
   return typeof window < "u";
 }
@@ -2853,7 +2853,7 @@ function getFrameElement(win) {
   return win.parent && Object.getPrototypeOf(win.parent) ? win.frameElement : null;
 }
 
-// vora/node_modules/@floating-ui/dom/dist/floating-ui.dom.mjs
+// node_modules/@floating-ui/dom/dist/floating-ui.dom.mjs
 function getCssDimensions(element) {
   let css2 = getComputedStyle2(element), width2 = parseFloat(css2.width) || 0, height = parseFloat(css2.height) || 0, hasOffset = isHTMLElement(element), offsetWidth = hasOffset ? element.offsetWidth : width2, offsetHeight = hasOffset ? element.offsetHeight : height, shouldFallback = round(width2) !== offsetWidth || round(height) !== offsetHeight;
   return shouldFallback && (width2 = offsetWidth, height = offsetHeight), {
@@ -3216,7 +3216,7 @@ var limitShift2 = limitShift, computePosition2 = (reference, floating, options2)
   });
 };
 
-// vora/node_modules/@floating-ui/react-dom/dist/floating-ui.react-dom.mjs
+// node_modules/@floating-ui/react-dom/dist/floating-ui.react-dom.mjs
 var React30 = __toESM(require("react"), 1), import_react2 = require("react"), ReactDOM3 = __toESM(require("react-dom"), 1), isClient = typeof document < "u", noop = function() {
 }, index = isClient ? import_react2.useLayoutEffect : noop;
 function deepEqual(a, b) {
@@ -3434,7 +3434,7 @@ var arrow3 = (options2, deps) => {
   };
 };
 
-// vora/node_modules/@radix-ui/react-arrow/dist/index.mjs
+// node_modules/@radix-ui/react-arrow/dist/index.mjs
 var React31 = __toESM(require("react"), 1);
 var import_jsx_runtime11 = require("react/jsx-runtime"), __defProp21 = Object.defineProperty, __name20 = (target, value) => __defProp21(target, "name", { value, configurable: !0 }), Arrow = /* @__PURE__ */ React31.forwardRef(
   /* @__PURE__ */ __name20(function(props, forwardedRef) {
@@ -3454,7 +3454,7 @@ var import_jsx_runtime11 = require("react/jsx-runtime"), __defProp21 = Object.de
   }, "Arrow")
 ), Root2 = Arrow;
 
-// vora/node_modules/@radix-ui/react-popper/dist/index.mjs
+// node_modules/@radix-ui/react-popper/dist/index.mjs
 var import_jsx_runtime12 = require("react/jsx-runtime"), __defProp22 = Object.defineProperty, __name21 = (target, value) => __defProp22(target, "name", { value, configurable: !0 });
 var POPPER_NAME = "Popper", [createPopperContext, createPopperScope] = createContextScope(POPPER_NAME), [PopperProvider, usePopperContext] = createPopperContext(POPPER_NAME), Popper = /* @__PURE__ */ __name21((props) => {
   let { __scopePopper, children } = props, [anchor, setAnchor] = React32.useState(null), [placementState, setPlacementState] = React32.useState(void 0);
@@ -3694,10 +3694,10 @@ function getSideAndAlignFromPlacement(placement) {
 __name21(getSideAndAlignFromPlacement, "getSideAndAlignFromPlacement");
 var Root22 = Popper, Anchor = PopperAnchor, Content = PopperContent, Arrow3 = PopperArrow;
 
-// vora/node_modules/@radix-ui/react-roving-focus/dist/index.mjs
+// node_modules/@radix-ui/react-roving-focus/dist/index.mjs
 var React34 = __toESM(require("react"), 1);
 
-// vora/node_modules/@radix-ui/react-use-is-hydrated/dist/index.mjs
+// node_modules/@radix-ui/react-use-is-hydrated/dist/index.mjs
 var React210 = __toESM(require("react"), 1), React33 = __toESM(require("react"), 1), __defProp23 = Object.defineProperty, __name22 = (target, value) => __defProp23(target, "name", { value, configurable: !0 }), _isHydrated = !1;
 function useIsHydrated() {
   let [isHydrated, setIsHydrated] = React33.useState(_isHydrated);
@@ -3722,7 +3722,7 @@ function useIsHydratedModern() {
 __name22(useIsHydratedModern, "useIsHydratedModern");
 var useIsHydrated2 = typeof useReactSyncExternalStore == "function" ? useIsHydratedModern : useIsHydrated;
 
-// vora/node_modules/@radix-ui/react-roving-focus/dist/index.mjs
+// node_modules/@radix-ui/react-roving-focus/dist/index.mjs
 var import_jsx_runtime13 = require("react/jsx-runtime"), __defProp24 = Object.defineProperty, __name23 = (target, value) => __defProp24(target, "name", { value, configurable: !0 }), ENTRY_FOCUS = "rovingFocusGroup.onEntryFocus", EVENT_OPTIONS2 = { bubbles: !1, cancelable: !0 }, GROUP_NAME = "RovingFocusGroup", [Collection, useCollection, createCollectionScope] = createCollection(GROUP_NAME), [createRovingFocusGroupContext, createRovingFocusGroupScope] = createContextScope(
   GROUP_NAME,
   [createCollectionScope]
@@ -3896,7 +3896,7 @@ function wrapArray(array, startIndex) {
 __name23(wrapArray, "wrapArray");
 var Root3 = RovingFocusGroup, Item = RovingFocusGroupItem;
 
-// vora/node_modules/@radix-ui/react-use-previous/dist/index.mjs
+// node_modules/@radix-ui/react-use-previous/dist/index.mjs
 var React35 = __toESM(require("react"), 1), __defProp25 = Object.defineProperty, __name24 = (target, value) => __defProp25(target, "name", { value, configurable: !0 });
 function usePrevious(value) {
   let ref = React35.useRef({ value, previous: value });
@@ -3904,14 +3904,14 @@ function usePrevious(value) {
 }
 __name24(usePrevious, "usePrevious");
 
-// vora/node_modules/@radix-ui/number/dist/index.mjs
+// node_modules/@radix-ui/number/dist/index.mjs
 var __defProp26 = Object.defineProperty, __name25 = (target, value) => __defProp26(target, "name", { value, configurable: !0 });
 function clamp2(value, [min2, max2]) {
   return Math.min(max2, Math.max(min2, value));
 }
 __name25(clamp2, "clamp");
 
-// vora/node_modules/@radix-ui/react-popover/dist/index.mjs
+// node_modules/@radix-ui/react-popover/dist/index.mjs
 var dist_exports3 = {};
 __export(dist_exports3, {
   Anchor: () => Anchor2,
@@ -4134,7 +4134,7 @@ function getState2(open) {
 __name26(getState2, "getState");
 var Root23 = Popover, Anchor2 = PopoverAnchor, Trigger = PopoverTrigger, Portal3 = PopoverPortal, Content2 = PopoverContent, Close = PopoverClose, Arrow22 = PopoverArrow;
 
-// vora/node_modules/@radix-ui/react-select/dist/index.mjs
+// node_modules/@radix-ui/react-select/dist/index.mjs
 var dist_exports5 = {};
 __export(dist_exports5, {
   Arrow: () => SelectArrow,
@@ -4971,7 +4971,7 @@ function wrapArray2(array, startIndex) {
 }
 __name27(wrapArray2, "wrapArray");
 
-// vora/node_modules/@radix-ui/react-tabs/dist/index.mjs
+// node_modules/@radix-ui/react-tabs/dist/index.mjs
 var dist_exports6 = {};
 __export(dist_exports6, {
   Content: () => Content3,
@@ -5126,7 +5126,7 @@ function makeContentId(baseId, value) {
 __name28(makeContentId, "makeContentId");
 var Root24 = Tabs, List = TabsList, Trigger2 = TabsTrigger, Content3 = TabsContent;
 
-// vora/node_modules/@radix-ui/react-tooltip/dist/index.mjs
+// node_modules/@radix-ui/react-tooltip/dist/index.mjs
 var dist_exports8 = {};
 __export(dist_exports8, {
   Arrow: () => Arrow23,
@@ -5455,13 +5455,13 @@ function getHullPresorted(points) {
 __name29(getHullPresorted, "getHullPresorted");
 var Provider = TooltipProvider, Root32 = Tooltip, Trigger3 = TooltipTrigger, Portal4 = TooltipPortal, Content22 = TooltipContent, Arrow23 = TooltipArrow;
 
-// vora/packages/dsh-skill-map/dsh/ui/controls.js
+// packages/dsh-skill-map/dsh/ui/controls.js
 var React41 = __toESM(require("react"), 1);
 
-// vora/packages/dsh-skill-map/dsh/ui/icons.js
+// packages/dsh-skill-map/dsh/ui/icons.js
 var React40 = __toESM(require("react"), 1);
 
-// vora/node_modules/@hugeicons/react/dist/esm/HugeiconsIcon.js
+// node_modules/@hugeicons/react/dist/esm/HugeiconsIcon.js
 var import_react3 = require("react"), defaultAttributes = {
   xmlns: "http://www.w3.org/2000/svg",
   width: 24,
@@ -5504,42 +5504,42 @@ var import_react3 = require("react"), defaultAttributes = {
 });
 HugeiconsIcon.displayName = "HugeiconsIcon";
 
-// vora/node_modules/@hugeicons/core-free-icons/dist/esm/Add01Icon.js
+// node_modules/@hugeicons/core-free-icons/dist/esm/Add01Icon.js
 var Add01Icon = [
   ["path", { d: "M12.001 5.00003V19.002", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
   ["path", { d: "M19.002 12.002L4.99998 12.002", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }]
 ];
 
-// vora/node_modules/@hugeicons/core-free-icons/dist/esm/AlertCircleIcon.js
+// node_modules/@hugeicons/core-free-icons/dist/esm/AlertCircleIcon.js
 var AlertCircleIcon = [
   ["circle", { cx: "12", cy: "12", r: "10", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
   ["path", { d: "M12 8V12", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }],
   ["path", { d: "M12.125 15.75H12M12.25 15.75C12.25 15.8881 12.1381 16 12 16C11.8619 16 11.75 15.8881 11.75 15.75C11.75 15.6119 11.8619 15.5 12 15.5C12.1381 15.5 12.25 15.6119 12.25 15.75Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "2" }]
 ];
 
-// vora/node_modules/@hugeicons/core-free-icons/dist/esm/ArrowDown01Icon.js
+// node_modules/@hugeicons/core-free-icons/dist/esm/ArrowDown01Icon.js
 var ArrowDown01Icon = [
   ["path", { d: "M18 9.00005C18 9.00005 13.5811 15 12 15C10.4188 15 6 9 6 9", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
 ];
 
-// vora/node_modules/@hugeicons/core-free-icons/dist/esm/Cancel01Icon.js
+// node_modules/@hugeicons/core-free-icons/dist/esm/Cancel01Icon.js
 var Cancel01Icon = [
   ["path", { d: "M18 6L6.00081 17.9992M17.9992 18L6 6.00085", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
 ];
 
-// vora/node_modules/@hugeicons/core-free-icons/dist/esm/CloudDownloadIcon.js
+// node_modules/@hugeicons/core-free-icons/dist/esm/CloudDownloadIcon.js
 var CloudDownloadIcon = [
   ["path", { d: "M17.4776 9.01106C17.485 9.01102 17.4925 9.01101 17.5 9.01101C19.9853 9.01101 22 11.0294 22 13.5193C22 15.8398 20.25 17.7508 18 18M17.4776 9.01106C17.4924 8.84606 17.5 8.67896 17.5 8.51009C17.5 5.46695 15.0376 3 12 3C9.12324 3 6.76233 5.21267 6.52042 8.03192M17.4776 9.01106C17.3753 10.1476 16.9286 11.1846 16.2428 12.0165M6.52042 8.03192C3.98398 8.27373 2 10.4139 2 13.0183C2 15.4417 3.71776 17.4632 6 17.9273M6.52042 8.03192C6.67826 8.01687 6.83823 8.00917 7 8.00917C8.12582 8.00917 9.16474 8.38194 10.0005 9.01101", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
   ["path", { d: "M12 21L12 13M12 21C11.2998 21 9.99153 19.0057 9.5 18.5M12 21C12.7002 21 14.0085 19.0057 14.5 18.5", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }]
 ];
 
-// vora/node_modules/@hugeicons/core-free-icons/dist/esm/Copy01Icon.js
+// node_modules/@hugeicons/core-free-icons/dist/esm/Copy01Icon.js
 var Copy01Icon = [
   ["path", { d: "M9 15C9 12.1716 9 10.7574 9.87868 9.87868C10.7574 9 12.1716 9 15 9L16 9C18.8284 9 20.2426 9 21.1213 9.87868C22 10.7574 22 12.1716 22 15V16C22 18.8284 22 20.2426 21.1213 21.1213C20.2426 22 18.8284 22 16 22H15C12.1716 22 10.7574 22 9.87868 21.1213C9 20.2426 9 18.8284 9 16L9 15Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
   ["path", { d: "M16.9999 9C16.9975 6.04291 16.9528 4.51121 16.092 3.46243C15.9258 3.25989 15.7401 3.07418 15.5376 2.90796C14.4312 2 12.7875 2 9.5 2C6.21252 2 4.56878 2 3.46243 2.90796C3.25989 3.07417 3.07418 3.25989 2.90796 3.46243C2 4.56878 2 6.21252 2 9.5C2 12.7875 2 14.4312 2.90796 15.5376C3.07417 15.7401 3.25989 15.9258 3.46243 16.092C4.51121 16.9528 6.04291 16.9975 9 16.9999", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }]
 ];
 
-// vora/node_modules/@hugeicons/core-free-icons/dist/esm/FilterHorizontalIcon.js
+// node_modules/@hugeicons/core-free-icons/dist/esm/FilterHorizontalIcon.js
 var FilterHorizontalIcon = [
   ["path", { d: "M3 7H6", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
   ["path", { d: "M3 17H9", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }],
@@ -5549,12 +5549,12 @@ var FilterHorizontalIcon = [
   ["path", { d: "M12 17C12 16.0681 12 15.6022 12.1522 15.2346C12.3552 14.7446 12.7446 14.3552 13.2346 14.1522C13.6022 14 14.0681 14 15 14C15.9319 14 16.3978 14 16.7654 14.1522C17.2554 14.3552 17.6448 14.7446 17.8478 15.2346C18 15.6022 18 16.0681 18 17C18 17.9319 18 18.3978 17.8478 18.7654C17.6448 19.2554 17.2554 19.6448 16.7654 19.8478C16.3978 20 15.9319 20 15 20C14.0681 20 13.6022 20 13.2346 19.8478C12.7446 19.6448 12.3552 19.2554 12.1522 18.7654C12 18.3978 12 17.9319 12 17Z", stroke: "currentColor", strokeWidth: "1.5", key: "5" }]
 ];
 
-// vora/node_modules/@hugeicons/core-free-icons/dist/esm/FullScreenIcon.js
+// node_modules/@hugeicons/core-free-icons/dist/esm/FullScreenIcon.js
 var FullScreenIcon = [
   ["path", { d: "M15.5 21C16.8956 21 17.5933 21 18.1611 20.8278C19.4395 20.44 20.44 19.4395 20.8278 18.1611C21 17.5933 21 16.8956 21 15.5M21 8.5C21 7.10444 21 6.40666 20.8278 5.83886C20.44 4.56046 19.4395 3.56004 18.1611 3.17224C17.5933 3 16.8956 3 15.5 3M8.5 21C7.10444 21 6.40666 21 5.83886 20.8278C4.56046 20.44 3.56004 19.4395 3.17224 18.1611C3 17.5933 3 16.8956 3 15.5M3 8.5C3 7.10444 3 6.40666 3.17224 5.83886C3.56004 4.56046 4.56046 3.56004 5.83886 3.17224C6.40666 3 7.10444 3 8.5 3", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
 ];
 
-// vora/node_modules/@hugeicons/core-free-icons/dist/esm/Loading03Icon.js
+// node_modules/@hugeicons/core-free-icons/dist/esm/Loading03Icon.js
 var Loading03Icon = [
   ["path", { d: "M12 3V6", stroke: "currentColor", strokeLinecap: "round", strokeWidth: "1.5", key: "0" }],
   ["path", { d: "M12 18V21", stroke: "currentColor", strokeLinecap: "round", strokeWidth: "1.5", key: "1" }],
@@ -5566,41 +5566,41 @@ var Loading03Icon = [
   ["path", { d: "M7.75804 7.75804L5.63672 5.63672", stroke: "currentColor", strokeLinecap: "round", strokeWidth: "1.5", key: "7" }]
 ];
 
-// vora/node_modules/@hugeicons/core-free-icons/dist/esm/MapsIcon.js
+// node_modules/@hugeicons/core-free-icons/dist/esm/MapsIcon.js
 var MapsIcon = [
   ["path", { d: "M5.25345 4.19584L4.02558 4.90813C3.03739 5.48137 2.54329 5.768 2.27164 6.24483C2 6.72165 2 7.30233 2 8.46368V16.6283C2 18.1542 2 18.9172 2.34226 19.3418C2.57001 19.6244 2.88916 19.8143 3.242 19.8773C3.77226 19.9719 4.42148 19.5953 5.71987 18.8421C6.60156 18.3306 7.45011 17.7994 8.50487 17.9435C8.98466 18.009 9.44231 18.2366 10.3576 18.6917L14.1715 20.588C14.9964 20.9982 15.004 21 15.9214 21H18C19.8856 21 20.8284 21 21.4142 20.4013C22 19.8026 22 18.8389 22 16.9117V10.1715C22 8.24423 22 7.2806 21.4142 6.68188C20.8284 6.08316 19.8856 6.08316 18 6.08316H15.9214C15.004 6.08316 14.9964 6.08139 14.1715 5.6712L10.8399 4.01463C9.44884 3.32297 8.75332 2.97714 8.01238 3.00117C7.27143 3.02521 6.59877 3.41542 5.25345 4.19584Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
   ["path", { d: "M8 3L8 17.5", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }],
   ["path", { d: "M15 6.5L15 20.5", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "2" }]
 ];
 
-// vora/node_modules/@hugeicons/core-free-icons/dist/esm/MinusSignIcon.js
+// node_modules/@hugeicons/core-free-icons/dist/esm/MinusSignIcon.js
 var MinusSignIcon = [
   ["path", { d: "M20 12L4 12", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
 ];
 
-// vora/node_modules/@hugeicons/core-free-icons/dist/esm/PlusSignIcon.js
+// node_modules/@hugeicons/core-free-icons/dist/esm/PlusSignIcon.js
 var PlusSignIcon = [
   ["path", { d: "M12 4V20M20 12H4", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
 ];
 
-// vora/node_modules/@hugeicons/core-free-icons/dist/esm/Refresh01Icon.js
+// node_modules/@hugeicons/core-free-icons/dist/esm/Refresh01Icon.js
 var Refresh01Icon = [
   ["path", { d: "M20.4879 15C19.2524 18.4956 15.9187 21 12 21C7.02943 21 3 16.9706 3 12C3 7.02943 7.02943 3 12 3C15.7292 3 18.9286 5.26806 20.2941 8.5", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
   ["path", { d: "M15 9H18C19.4142 9 20.1213 9 20.5607 8.56066C21 8.12132 21 7.41421 21 6V3", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }]
 ];
 
-// vora/node_modules/@hugeicons/core-free-icons/dist/esm/Search01Icon.js
+// node_modules/@hugeicons/core-free-icons/dist/esm/Search01Icon.js
 var Search01Icon = [
   ["path", { d: "M17 17L21 21", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
   ["path", { d: "M19 11C19 6.58172 15.4183 3 11 3C6.58172 3 3 6.58172 3 11C3 15.4183 6.58172 19 11 19C15.4183 19 19 15.4183 19 11Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }]
 ];
 
-// vora/node_modules/@hugeicons/core-free-icons/dist/esm/Tick02Icon.js
+// node_modules/@hugeicons/core-free-icons/dist/esm/Tick02Icon.js
 var Tick02Icon = [
   ["path", { d: "M5 14L8.5 17.5L19 6.5", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }]
 ];
 
-// vora/packages/dsh-skill-map/dsh/ui/icons.js
+// packages/dsh-skill-map/dsh/ui/icons.js
 var h = React40.createElement;
 function icon(shape, size4) {
   return function(props) {
@@ -5609,7 +5609,7 @@ function icon(shape, size4) {
 }
 var AppIcon = icon(MapsIcon, 16), AddIcon = icon(Add01Icon, 16), RescanIcon = icon(Refresh01Icon, 16), UpdateIcon = icon(CloudDownloadIcon, 16), SearchIcon = icon(Search01Icon, 14), CloseIcon = icon(Cancel01Icon, 16), SmallCloseIcon = icon(Cancel01Icon, 14), CheckIcon = icon(Tick02Icon, 14), CopyIcon = icon(Copy01Icon, 14), ChevronDownIcon = icon(ArrowDown01Icon, 14), ZoomInIcon = icon(PlusSignIcon, 16), ZoomOutIcon = icon(MinusSignIcon, 16), FitIcon = icon(FullScreenIcon, 16), FilterIcon = icon(FilterHorizontalIcon, 16), SpinnerIcon = icon(Loading03Icon, 16), AlertIcon = icon(AlertCircleIcon, 16);
 
-// vora/packages/dsh-skill-map/dsh/ui/controls.js
+// packages/dsh-skill-map/dsh/ui/controls.js
 var h2 = React41.createElement, PortalContainer = React41.createContext(null), usePortalContainer = () => React41.useContext(PortalContainer), Button = React41.forwardRef(function({ variant = "secondary", size: size4 = "md", busy = !1, disabled = !1, className = "", children, onClick, ...props }, ref) {
   return h2(
     "button",
@@ -5677,7 +5677,7 @@ function Chip({ pressed, children, className = "", ...props }) {
   return h2("button", { type: "button", className: "skm-chip ".concat(className).trim(), "aria-pressed": pressed, ...props }, children);
 }
 
-// vora/packages/dsh-skill-map/dsh/ui/engine/core.js
+// packages/dsh-skill-map/dsh/ui/engine/core.js
 var A = {};
 function reset() {
   Object.assign(A, {
@@ -5778,7 +5778,7 @@ function planar(min2, max2) {
   };
 }
 
-// vora/packages/dsh-skill-map/dsh/ui/engine/layout.js
+// packages/dsh-skill-map/dsh/ui/engine/layout.js
 var DIRS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]], toXY = (q, r) => [Math.sqrt(3) * (q + r / 2), 1.5 * r];
 function nearCells(n) {
   let out = [];
@@ -5858,7 +5858,7 @@ function settle(tiles2, skills, key) {
   return { tiles: next, islands: islands2 };
 }
 
-// vora/packages/dsh-skill-map/dsh/ui/engine/views/hex.js
+// packages/dsh-skill-map/dsh/ui/engine/views/hex.js
 var p = planar(7, 110), tiles = /* @__PURE__ */ new Map(), sprites = /* @__PURE__ */ new Map(), islands = [], CORNERS = [...Array(6)].map((_, i) => [Math.sin(i * Math.PI / 3), -Math.cos(i * Math.PI / 3)]);
 function hex(x, y, r, round2, fresh = !0) {
   let g = A.g;
@@ -5968,7 +5968,7 @@ var stretch = () => Math.max(0.55, Math.min(1.7, (W() - 260) / (H() - 96))), hex
   }
 };
 
-// vora/packages/dsh-skill-map/dsh/ui/engine/views/mind.js
+// packages/dsh-skill-map/dsh/ui/engine/views/mind.js
 var p2 = planar(0.35, 2.4), nodes = /* @__PURE__ */ new Map(), opened = /* @__PURE__ */ new Map(), ROW = 29, box = [0, 0, 1, 1], auto = !1, order = [], width = (t, size4, w) => (A.g.font = "".concat(w, " ").concat(size4, "px ").concat(FONT), A.g.measureText(t).width), isOpen = (key) => opened.has(key) ? opened.get(key) : auto;
 function build(how) {
   let list = A.data.skills.filter(A.visible);
@@ -6113,7 +6113,7 @@ var rect = (n) => [n.kind === "root" ? n.x - n.w / 2 : n.dir > 0 ? n.x : n.x - n
   }
 };
 
-// vora/packages/dsh-skill-map/dsh/ui/engine/stage.js
+// packages/dsh-skill-map/dsh/ui/engine/stage.js
 var VIEWS = [hex_default, mind_default], summary = (s) => s.note || s.description || "\u8FD8\u6CA1\u6709\u8BF4\u660E", COLORS = { ink: "--skm-t1", ink2: "--skm-t2", ink3: "--skm-t3", mark: "--skm-warn", plate: "--skm-surface", onInk: "--skm-on-primary", shelf1: "--skm-shelf1", shelf2: "--skm-shelf2" };
 function readColors(probe) {
   let pixel = document.createElement("canvas").getContext("2d", { willReadFrequently: !0 }), out = {};
@@ -6304,10 +6304,10 @@ function mountStage(els, hooks) {
   };
 }
 
-// vora/packages/dsh-skill-map/dsh/ui/install.js
+// packages/dsh-skill-map/dsh/ui/install.js
 var React42 = __toESM(require("react"), 1);
 
-// vora/packages/dsh-skill-map/dsh/ui/model.js
+// packages/dsh-skill-map/dsh/ui/model.js
 var CHANNEL = "/dsh-skill-map", SkillMapRequestError = class extends Error {
   constructor(message, code) {
     super(message), this.name = "SkillMapRequestError", this.code = code;
@@ -6378,7 +6378,7 @@ function storePrefs(prefs) {
 }
 var called = (names) => names.length > 1 ? "".concat(names.length, " \u4E2A\u6280\u80FD") : names[0];
 
-// vora/packages/dsh-skill-map/dsh/ui/install.js
+// packages/dsh-skill-map/dsh/ui/install.js
 var h3 = React42.createElement, { useEffect: useEffect22, useRef: useRef21, useState: useState20 } = React42, when = (t) => {
   let d = new Date(t), today = d.toDateString() === (/* @__PURE__ */ new Date()).toDateString();
   return d.toLocaleString("zh-CN", today ? { hour: "2-digit", minute: "2-digit" } : { month: "long", day: "numeric" });
@@ -6549,7 +6549,7 @@ function InstallDialog({ open, onOpenChange, data, call, agents, onAgents, onDon
   );
 }
 
-// vora/packages/dsh-skill-map/dsh/ui/panel.js
+// packages/dsh-skill-map/dsh/ui/panel.js
 var React43 = __toESM(require("react"), 1);
 var h4 = React43.createElement, { useEffect: useEffect23, useRef: useRef22, useState: useState21 } = React43, ours = (c) => (c.update?.kind === "cli" || c.update?.kind === "site") && c.update.state === "behind", upgradable = (list) => list.filter((s) => s.copies.some(ours)).map((s) => ({ s, risky: s.copies.some((c) => ours(c) && c.update.edited !== !1) })), shellQuote = (p3) => /^[A-Za-z]:[\\/]|\\/.test(p3) ? /[\s"'`$&|;<>()]/.test(p3) ? '"'.concat(p3.replaceAll('"', '\\"'), '"') : p3 : p3.replace(/[^\p{L}\p{N}_./~@:-]/gu, "\\$&"), date = (t) => new Date(t).toLocaleDateString("zh-CN", { year: "numeric", month: "long", day: "numeric" });
 function CopyButton({ text, label }) {
@@ -6788,7 +6788,7 @@ function DetailPanel({ data, all, groupKey, sheet, busy, call, onClose, onSelect
   );
 }
 
-// vora/packages/dsh-skill-map/dsh/ui/toast.js
+// packages/dsh-skill-map/dsh/ui/toast.js
 var React44 = __toESM(require("react"), 1), h5 = React44.createElement, { useEffect: useEffect24, useMemo: useMemo10, useRef: useRef23, useState: useState22 } = React44;
 function useToast() {
   let [message, setMessage] = useState22(null);
@@ -6826,7 +6826,7 @@ function Toast({ toast }) {
   ) : null;
 }
 
-// vora/packages/dsh-skill-map/dsh/ui/app.js
+// packages/dsh-skill-map/dsh/ui/app.js
 var h6 = React45.createElement, { useEffect: useEffect25, useMemo: useMemo11, useRef: useRef24, useState: useState23 } = React45, VIEWS2 = [["hex", "\u8702\u5DE2"], ["mind", "\u601D\u7EF4\u5BFC\u56FE"]], GROUPS = [{ value: "purpose", label: "\u6309\u7528\u9014" }, { value: "owner", label: "\u6309\u5F52\u5C5E" }], SHEET_BELOW = 960, LEGEND_BELOW = 720, NO_FILTER = { state: "", agent: "", facet: "" };
 function Legend({ data, view, onToggle }) {
   let row = (kind, id, label) => {
@@ -7135,10 +7135,10 @@ function createSkillMapApp({ call }) {
   };
 }
 
-// vora/packages/dsh-skill-map/dsh/ui/styles.js
+// packages/dsh-skill-map/dsh/ui/styles.js
 var SKILL_MAP_CSS = '\n.dshp-skill-map{\n  --skm-t1:var(--vora-ink,var(--dsw-alias-label-primary,light-dark(#171c26,#f1f4f9)));\n  --skm-t2:var(--vora-muted,var(--dsw-alias-label-secondary,light-dark(#39465b,#c3ccdb)));\n  --skm-t3:var(--vora-faint,var(--dsw-alias-label-tertiary,light-dark(#586579,#aab7ca)));\n  --skm-line:var(--vora-line,var(--dsw-alias-border-l1,light-dark(#e0e5ec,#35404e)));\n  --skm-line2:var(--vora-line-strong,var(--dsw-alias-border-l2,light-dark(#b8c1cd,#56616f)));\n  --skm-hover:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover,light-dark(rgb(23 28 38 / 5%),rgb(241 244 249 / 6%))));\n  --skm-press:var(--dsw-alias-interactive-bg-active,light-dark(rgb(23 28 38 / 9%),rgb(241 244 249 / 10%)));\n  --skm-selected:var(--vora-selected,var(--dsw-alias-interactive-bg-active,rgba(127,127,127,.16)));\n  --skm-surface:var(--vora-surface,var(--dsw-alias-bg-layer-1,light-dark(#fff,#151c25)));\n  --skm-link:var(--vora-accent-text,var(--dsw-alias-link,light-dark(#245bdb,#8eafff)));\n  --skm-primary:var(--vora-primary,var(--dsw-alias-button-primary-fill,#171c26));\n  --skm-primary-hover:var(--vora-primary-hover,var(--dsw-alias-button-primary-hover,#39465b));\n  --skm-on-primary:var(--vora-on-primary,var(--dsw-alias-label-primary-inverted,#fff));\n  --skm-warn:var(--vora-warning,var(--dsw-alias-state-warn-primary,light-dark(#a15c00,#ffb300)));\n  --skm-error:var(--vora-error,var(--dsw-alias-state-error-primary,light-dark(#c2261b,#ff6b5e)));\n  --skm-shelf1:color-mix(in srgb,var(--skm-t1) 3%,transparent);\n  --skm-shelf2:color-mix(in srgb,var(--skm-t1) 5%,transparent);\n  --skm-radius-action:var(--vora-radius-button,var(--dsw-radius-sm,8px));\n  --skm-radius-input:var(--vora-radius-input,8px);--skm-radius-sm:var(--vora-radius-sm,8px);--skm-radius-card:var(--vora-radius-card,12px);\n  --skm-float:var(--vora-glass-panel,var(--dsw-specific-menu,var(--skm-surface)));\n  --skm-float-filter:var(--vora-glass-panel-filter,var(--dsw-menu-backdrop-filter,none));\n  --skm-float-shadow:var(--vora-glass-shadow,var(--dsw-elevation-panel,0 4px 16px rgb(0 0 0 / 15%)));\n  --skm-mono:ui-monospace,"SF Mono",Menlo,monospace;\n  --skm-layer-sheet:3;--skm-layer-scrim:60;--skm-layer-modal:61;--skm-layer-float:70;\n  --skm-instant:80ms;--skm-fast:150ms;--skm-base:200ms;\n  --skm-ease-out:cubic-bezier(.16,1,.3,1);--skm-ease-in:cubic-bezier(.4,0,1,1);--skm-ease-move:cubic-bezier(.4,0,.2,1);\n  container:skillmap/inline-size;\n  position:relative;display:block;box-sizing:border-box;width:100%;height:100%;min-width:0;min-height:0;overflow:clip;\n  background:transparent;color:var(--skm-t1);\n  font:400 13px/1.5 var(--dsw-font-family,-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",sans-serif)\n}\n.dshp-skill-map *,.dshp-skill-map *::before,.dshp-skill-map *::after{box-sizing:border-box}\n.dshp-skill-map:focus,.dshp-skill-map :focus,.dshp-skill-map:focus-visible,.dshp-skill-map :focus-visible{outline:none}\n:where(.dshp-skill-map) :where(button){font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}\n:where(.dshp-skill-map) :where(button:not(:disabled)){cursor:pointer}\n.dshp-skill-map [hidden]{display:none!important}\n\n.skm-frame{display:flex;flex-direction:column;height:100%;min-height:0}\n/* macOS Desktop puts the window controls over the top-left corner once the sidebar collapses. */\n.skm-bar{--skm-bar-gutter:20px;container:bar/inline-size;gap:12px;min-width:0;padding-inline:max(var(--skm-bar-gutter),var(--dsh-frame-leading-clearance,0px)) var(--skm-bar-gutter)}\n.skm-title{flex:none;margin:0;font-size:15px;font-weight:600;white-space:nowrap}\n.skm-spacer{flex:1;min-width:0}\n.skm-tools{display:flex;flex:none;gap:4px}\n.skm-bar .skm-icon-button{width:28px;height:28px}\n.skm-segment{display:inline-flex;flex:none;gap:2px;height:32px;padding:2px;border-radius:var(--skm-radius-input);background:color-mix(in srgb,var(--skm-t1) 6%,transparent)}\n.skm-segment-item{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;padding:0 12px;border:1px solid transparent;border-radius:var(--skm-radius-sm);background:transparent;color:var(--skm-t2);font-size:13px;font-weight:500;white-space:nowrap;transition:background-color var(--skm-base) var(--skm-ease-move),color var(--skm-fast) var(--skm-ease-out)}\n.skm-segment-item:hover{color:var(--skm-t1)}\n.skm-segment-item[data-state="active"]{background:color-mix(in srgb,var(--skm-t1) 10%,transparent);color:var(--skm-t1)}\n\n.skm-select-trigger{display:inline-flex;flex:none;align-items:center;gap:6px;height:32px;padding:0 10px 0 12px;border:1px solid transparent;border-radius:var(--skm-radius-action);background:transparent;color:var(--skm-t1);font-size:13px;font-weight:500;white-space:nowrap}\n.skm-select-trigger:hover,.skm-select-trigger[data-state="open"]{background:var(--skm-hover)}\n.skm-chevron{flex:none;color:var(--skm-t3);transition:transform var(--skm-base) var(--skm-ease-out)}\n[data-state="open"]>.skm-chevron,[aria-expanded="true"]>.skm-chevron{transform:rotate(180deg)}\n\n.skm-search{position:relative;display:flex;flex:0 1 240px;align-items:center;min-width:120px;height:32px;padding:0 8px 0 10px;border-radius:var(--skm-radius-input);background:color-mix(in srgb,var(--skm-t1) 6%,transparent)}\n.skm-search-icon{flex:none;color:var(--skm-t3)}\n.skm-search-input{flex:1;min-width:0;height:100%;margin:0 6px;padding:0;border:0;background:transparent;color:var(--skm-t1);font:inherit;outline:none}\n.skm-search-input::placeholder{color:var(--skm-t3)}\n.skm-search-input::-webkit-search-cancel-button{display:none}\n.skm-search-input:focus+.skm-search-key{display:none}\n.skm-kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;margin-left:6px;padding:0 4px;border-radius:4px;background:color-mix(in srgb,currentColor 14%,transparent);font:500 11px/1 var(--skm-mono)}\n.skm-search-key{margin-left:0;color:var(--skm-t3)}\n.skm-menu.skm-hits{width:min(360px,calc(100vw - 24px));max-width:min(360px,calc(100vw - 24px));max-height:420px}\n.skm-menu-item.skm-hit{flex-direction:column;align-items:flex-start;justify-content:center;gap:0;width:100%;min-height:44px;padding:6px 10px;border:0;background:transparent;text-align:left}\n.skm-hit:is(:hover,:focus){background:var(--skm-hover)}\n.skm-hit b{font-weight:600}\n.skm-hit small{max-width:100%;overflow:hidden;color:var(--skm-t2);font-size:12px;text-overflow:ellipsis;white-space:nowrap}\n.skm-hits-empty{margin:0;padding:10px;color:var(--skm-t3)}\n\n.skm-button{position:relative;display:inline-flex;flex:none;align-items:center;justify-content:center;height:32px;padding:0 24px;border:1px solid transparent;border-radius:var(--skm-radius-action);background:transparent;color:var(--skm-t1);font-size:13px;font-weight:500;line-height:1;white-space:nowrap;transition:background-color var(--skm-fast) var(--skm-ease-out),color var(--skm-fast) var(--skm-ease-out)}\n.skm-button-label{display:inline-flex;align-items:center;gap:6px}\n.skm-button[data-size="sm"]{height:28px;padding:0 12px}\n.skm-button[data-variant="primary"]{background:var(--skm-primary);color:var(--skm-on-primary)}\n.skm-button[data-variant="primary"]:hover:not(:disabled,[aria-busy="true"]){background:var(--skm-primary-hover)}\n.skm-button[data-variant="secondary"]{border-color:var(--skm-line2)}\n.skm-button[data-variant="quiet"]{color:var(--skm-t2)}\n.skm-button[data-variant="danger"]{border-color:var(--skm-line2);color:var(--skm-error)}\n.skm-button:is([data-variant="secondary"],[data-variant="quiet"],[data-variant="danger"]):hover:not(:disabled,[aria-busy="true"]){background:var(--skm-hover)}\n.skm-button:active:not(:disabled,[aria-busy="true"]){background-clip:padding-box}\n.skm-button:disabled{opacity:.4}\n.skm-button[aria-busy="true"]{cursor:progress}\n.skm-button[aria-busy="true"] .skm-button-label{opacity:0}\n.skm-button-spinner{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}\n.skm-spin{animation:skm-spin 1s linear infinite}\n@keyframes skm-spin{to{transform:rotate(360deg)}}\n.skm-icon-button{display:inline-flex;flex:none;align-items:center;justify-content:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--skm-t2);transition:background-color var(--skm-fast) var(--skm-ease-out),color var(--skm-fast) var(--skm-ease-out)}\n.skm-icon-button[data-size="sm"]{width:32px;height:32px}\n.skm-icon-button[data-size="xs"]{width:24px;height:24px}\n.skm-icon-button:hover:not(:disabled){background:var(--skm-hover);color:var(--skm-t1)}\n.skm-icon-button:active:not(:disabled){background:var(--skm-press)}\n.skm-icon-button:disabled{opacity:.4}\n.skm-icon-button[aria-busy="true"]{cursor:progress}\n.skm-tooltip{z-index:var(--skm-layer-float);display:flex;align-items:center;max-width:320px;padding:4px 8px;border-radius:var(--skm-radius-sm);background:var(--vora-ink,var(--dsw-alias-tooltip-bg,#171c26));color:var(--vora-canvas,#fff);font-size:12px;font-weight:500;line-height:1.5;animation:skm-fade-in var(--skm-fast) var(--skm-ease-out)}\n.skm-link{color:var(--skm-link);text-decoration:none}\n.skm-link:hover{text-decoration:underline;text-underline-offset:3px}\n\n.skm-menu{z-index:var(--skm-layer-float);min-width:max(8em,var(--radix-popover-trigger-width,0px));max-width:min(320px,calc(100vw - 24px));overflow:auto;padding:6px;border:0;border-radius:var(--skm-radius-card);background:var(--skm-float);-webkit-backdrop-filter:var(--skm-float-filter);backdrop-filter:var(--skm-float-filter);box-shadow:var(--skm-float-shadow);color:var(--skm-t1);font-size:13px;animation:skm-fade-in var(--skm-fast) var(--skm-ease-out)}\n.skm-menu[data-state="closed"]{animation:skm-fade-out var(--skm-instant) var(--skm-ease-in)}\n.skm-select-content{min-width:var(--radix-select-trigger-width);max-height:var(--radix-select-content-available-height)}\n.skm-menu-item{position:relative;display:flex;align-items:center;gap:8px;min-height:34px;padding:0 10px;border-radius:var(--skm-radius-input);outline:none;cursor:pointer;user-select:none}\n.skm-menu-item[data-highlighted]{background:var(--skm-hover)}\n.skm-menu-check{display:inline-flex;flex:none;width:14px;margin-left:auto;color:var(--skm-link)}\n@keyframes skm-fade-in{from{opacity:0;transform:translateY(-4px)}}\n@keyframes skm-fade-out{to{opacity:0}}\n@keyframes skm-fade{from{opacity:0}}\n\n.skm-stage{position:relative;flex:1;display:flex;flex-direction:column;min-height:0;min-width:0}\n.skm-body{position:relative;flex:1;display:flex;min-height:0;min-width:0}\n.skm-canvas-box{position:relative;flex:1;min-width:0;min-height:0;overflow:hidden}\n.skm-canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}\n.skm-canvas.is-over{cursor:pointer}\n.skm-canvas.is-dragging{cursor:grabbing}\n.skm-fly{pointer-events:none}\n.skm-probe{position:absolute;width:0;height:0;overflow:hidden;pointer-events:none}\n/* Not covered by reduced motion: the transition only signals a theme change to the canvas. */\n.dshp-skill-map .skm-probe-watch{color:var(--skm-t1);transition:color 1ms linear!important}\n.skm-names{position:absolute;inset:0;pointer-events:none}\n.skm-island{position:absolute;top:0;left:0;display:inline-flex;align-items:baseline;gap:6px;padding:2px 10px;border:0;border-radius:999px;background:var(--skm-float);-webkit-backdrop-filter:var(--skm-float-filter);backdrop-filter:var(--skm-float-filter);color:var(--skm-t1);font-size:13px;font-weight:600;white-space:nowrap;pointer-events:auto;transition:opacity var(--skm-base) var(--skm-ease-out)}\n.skm-island:hover{background:var(--skm-surface)}\n.skm-island span{color:var(--skm-t3);font-size:12px;font-weight:400}\n.skm-peek{position:absolute;top:0;left:0;z-index:2;width:max-content;max-width:280px;padding:8px 12px;border-radius:var(--skm-radius-card);background:var(--skm-float);-webkit-backdrop-filter:var(--skm-float-filter);backdrop-filter:var(--skm-float-filter);box-shadow:var(--skm-float-shadow);opacity:0;pointer-events:none;transition:opacity var(--skm-fast) var(--skm-ease-out)}\n.skm-peek.is-on{opacity:1}\n.skm-peek b{display:block;font-weight:600}\n.skm-peek p{display:-webkit-box;margin:2px 0 0;overflow:hidden;color:var(--skm-t2);font-size:12px;-webkit-box-orient:vertical;-webkit-line-clamp:3}\n.skm-wait{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--skm-t3);animation:skm-fade var(--skm-base) var(--skm-ease-out) 160ms both}\n.skm-load-error{position:absolute;top:50%;left:50%;display:flex;align-items:center;gap:8px;max-width:min(480px,calc(100% - 32px));padding:12px 16px;border-radius:var(--skm-radius-card);background:var(--skm-surface);color:var(--skm-error);transform:translate(-50%,-50%)}\n\n.skm-legend{position:absolute;top:16px;bottom:16px;left:16px;display:flex;flex-direction:column;width:208px;overflow:auto;padding:6px;border-radius:var(--skm-radius-card);background:var(--skm-surface);scrollbar-width:none}\n.skm-legend:not(:hover) .skm-legend-group{opacity:.92}\n.skm-legend-groups{display:flex;flex-direction:column;gap:6px}\n.skm-legend-group{display:flex;flex-direction:column}\n.skm-legend-group+.skm-legend-group{padding-top:6px;border-top:1px solid var(--skm-line)}\n.skm-legend-row{display:flex;align-items:center;gap:8px;min-height:30px;padding:0 10px;border:0;border-radius:var(--skm-radius-input);background:transparent;color:var(--skm-t2);text-align:left}\n.skm-legend-row:hover{background:var(--skm-hover);color:var(--skm-t1)}\n.skm-legend-row[aria-pressed="true"]{background:var(--skm-selected);color:var(--skm-t1);font-weight:500}\n.skm-legend-row[data-empty="true"]{opacity:.45}\n.skm-legend-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.skm-legend-count{flex:none;color:var(--skm-t3);font-size:12px;font-variant-numeric:tabular-nums}\n.skm-legend-popover{width:240px;max-height:min(480px,var(--radix-popover-content-available-height))}\n.skm-filter-button{position:absolute;top:12px;left:12px;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:0;border-radius:var(--skm-radius-action);background:var(--skm-surface);color:var(--skm-t1);font-size:13px;font-weight:500}\n.skm-filter-button span{color:var(--skm-t2)}\n.skm-zoom{position:absolute;right:16px;bottom:16px;display:flex;flex-direction:column;gap:2px;padding:4px;border-radius:999px;background:var(--skm-surface)}\n\n.skm-detail{flex:0 0 440px;display:flex;flex-direction:column;min-width:0;min-height:0;border-left:1px solid var(--skm-line);background:var(--skm-surface);outline:none}\n.skm-detail[data-sheet="true"]{position:absolute;inset:0 0 0 auto;z-index:var(--skm-layer-sheet);width:min(440px,100%);background:var(--skm-float);-webkit-backdrop-filter:var(--skm-float-filter);backdrop-filter:var(--skm-float-filter);box-shadow:var(--skm-float-shadow);animation:skm-sheet-in var(--skm-base) var(--skm-ease-out)}\n@keyframes skm-sheet-in{from{opacity:0;transform:translateX(8px)}}\n.skm-detail-head{flex:none;display:flex;align-items:center;gap:8px;height:52px;padding:0 12px 0 20px;border-bottom:1px solid var(--skm-line)}\n.skm-detail-title{flex:1;min-width:0;margin:0;overflow:hidden;font-size:16px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}\n.skm-detail-scroll{flex:1;display:flex;flex-direction:column;gap:20px;min-height:0;overflow:auto;padding:16px 20px 24px}\n.skm-detail-foot{padding-top:4px}\n.skm-section{display:flex;flex-direction:column;gap:8px;min-width:0}\n.skm-section-title{margin:0;color:var(--skm-t3);font-size:12px;font-weight:500}\n.skm-status{display:flex;flex-direction:column;gap:4px}\n.skm-status p,.skm-update p,.skm-section p{margin:0;overflow-wrap:anywhere}\n.skm-status:empty{display:none}\n.skm-bad{color:var(--skm-error)}\n.skm-chips{display:flex;flex-wrap:wrap;gap:6px}\n.skm-chip{display:inline-flex;align-items:center;gap:4px;height:28px;max-width:100%;padding:0 10px;border:1px solid var(--skm-line);border-radius:999px;background:transparent;color:var(--skm-t1);font-size:12.5px;white-space:nowrap;transition:background-color var(--skm-fast) var(--skm-ease-out)}\n.skm-chip:hover:not(:disabled){background:var(--skm-hover)}\n.skm-chip[aria-pressed="true"]{border-color:transparent;background:var(--skm-selected);font-weight:500}\n.skm-chip:disabled{opacity:.45}\n.skm-chip.is-off{color:var(--skm-t3)}\n.skm-chip-count{color:var(--skm-t3)}\n.skm-kind::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--skm-tone)}\n.skm-kind[aria-pressed="true"].is-guess{border-color:var(--skm-line2);border-style:dashed;background:transparent}\n.skm-tag{padding-right:6px}\n.skm-tag svg{color:var(--skm-t3)}\n.skm-newtag{width:88px;height:28px;padding:0 10px;border:1px dashed var(--skm-line2);border-radius:999px;background:transparent;color:var(--skm-t1);font:inherit;font-size:12.5px;outline:none}\n.skm-newtag:focus{border-style:solid}\n.skm-textarea{width:100%;min-height:56px;padding:8px 10px;border:1px solid var(--skm-line2);border-radius:var(--skm-radius-input);background:transparent;color:var(--skm-t1);font:inherit;resize:vertical;outline:none}\n.skm-textarea:focus{border-color:var(--skm-t2)}\n.skm-update{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:10px 12px;border-radius:var(--skm-radius-card);background:color-mix(in srgb,var(--skm-t1) 4%,transparent)}\n.skm-command{display:flex;align-items:center;gap:4px;width:100%;padding:4px 4px 4px 10px;border-radius:var(--skm-radius-input);background:color-mix(in srgb,var(--skm-t1) 6%,transparent)}\n.skm-command code{flex:1;min-width:0;overflow:hidden;font:12px var(--skm-mono);text-overflow:ellipsis;white-space:nowrap}\n.skm-copy{display:flex;align-items:flex-start;gap:8px}\n.skm-copy+.skm-copy{padding-top:8px;border-top:1px solid var(--skm-line)}\n.skm-copy-text{flex:1;min-width:0}\n.skm-copy-text p{color:var(--skm-t2);font-size:12px}\n.skm-copy-text em{margin-left:8px;color:var(--skm-warn);font-size:12px;font-style:normal}\n.skm-path{font-family:var(--skm-mono);overflow-wrap:anywhere}\n.skm-desc{color:var(--skm-t2)}\n.skm-disclosure{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;padding:0;border:0;background:transparent;color:var(--skm-t2);font-weight:500}\n.skm-disclosure:hover{color:var(--skm-t1)}\n.skm-text{max-height:420px;margin:0;overflow:auto;padding:12px;border-radius:var(--skm-radius-card);background:color-mix(in srgb,var(--skm-t1) 4%,transparent);font:12px/1.6 var(--skm-mono);white-space:pre-wrap;overflow-wrap:anywhere}\n\n.skm-overlay{position:absolute;inset:0;z-index:var(--skm-layer-scrim);background:var(--vora-scrim,var(--dsw-alias-bg-mask-1,light-dark(rgb(0 0 0 / 50%),rgb(0 0 0 / 70%))));-webkit-backdrop-filter:var(--vora-scrim-filter,var(--dsw-mask-blur,blur(4px)));backdrop-filter:var(--vora-scrim-filter,var(--dsw-mask-blur,blur(4px)));animation:skm-fade var(--skm-fast) var(--skm-ease-out)}\n.skm-overlay[data-state="closed"]{animation:skm-fade-out var(--skm-fast) var(--skm-ease-in)}\n.skm-dialog{position:absolute;top:50%;left:50%;z-index:var(--skm-layer-modal);display:flex;flex-direction:column;gap:16px;width:min(560px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;padding:20px;border:1px solid var(--vora-edge-float,var(--skm-line));border-radius:var(--skm-radius-card);background:var(--vora-elevate,var(--dsw-alias-bg-layer-1,light-dark(#fff,#151c25)));box-shadow:var(--skm-float-shadow);color:var(--skm-t1);transform:translate(-50%,-50%);outline:none;animation:skm-dialog-in 250ms var(--skm-ease-out)}\n.skm-dialog[data-state="closed"]{animation:skm-fade-out var(--skm-fast) var(--skm-ease-in)}\n@keyframes skm-dialog-in{from{opacity:0;transform:translate(-50%,calc(-50% + 8px)) scale(.96)}}\n.skm-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:-4px -8px -4px 0}\n.skm-dialog-title{margin:0;font-size:16px;font-weight:600;line-height:1.5}\n.skm-source{display:flex;gap:8px}\n.skm-input{flex:1;min-width:0;height:32px;padding:0 10px;border:1px solid var(--skm-line2);border-radius:var(--skm-radius-input);background:transparent;color:var(--skm-t1);font:inherit;outline:none}\n.skm-input:focus{border-color:var(--skm-t2)}\n.skm-found-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:28px;color:var(--skm-t2)}\n.skm-found{display:flex;flex-direction:column;max-height:300px;overflow:auto;margin:-4px -6px}\n.skm-found-item{display:grid;grid-template-columns:20px 1fr auto;column-gap:8px;align-items:center;padding:8px 6px;border:0;border-radius:var(--skm-radius-input);background:transparent;text-align:left}\n.skm-found-item:hover:not(:disabled){background:var(--skm-hover)}\n.skm-found-item:disabled{opacity:.55;cursor:default}\n.skm-found-item small{grid-column:2/4;display:-webkit-box;overflow:hidden;color:var(--skm-t2);font-size:12px;-webkit-box-orient:vertical;-webkit-line-clamp:2}\n.skm-found-item em{color:var(--skm-t3);font-size:12px;font-style:normal;white-space:nowrap}\n.skm-found-check{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border:1px solid var(--skm-line2);border-radius:4px;color:var(--skm-on-primary)}\n.skm-found-item[aria-pressed="true"] .skm-found-check{border-color:transparent;background:var(--skm-primary)}\n.skm-install-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}\n.skm-hint{margin:-8px 0 0;color:var(--skm-t3);font-size:12px}\n.skm-bin{display:flex;flex-direction:column}\n.skm-bin-row{display:flex;align-items:center;gap:12px;min-height:40px;border-top:1px solid var(--skm-line)}\n.skm-bin-row b{flex:1;min-width:0;overflow:hidden;font-weight:500;text-overflow:ellipsis;white-space:nowrap}\n.skm-bin-row small{color:var(--skm-t3)}\n\n.skm-toast{position:absolute;bottom:24px;left:50%;z-index:var(--skm-layer-float);display:flex;align-items:center;gap:12px;max-width:min(560px,calc(100% - 32px));min-height:40px;overflow:hidden;padding:8px 8px 8px 16px;border:1px solid var(--vora-edge-float,var(--skm-line));border-radius:var(--skm-radius-card);background:var(--skm-float);-webkit-backdrop-filter:var(--skm-float-filter);backdrop-filter:var(--skm-float-filter);box-shadow:var(--skm-float-shadow);transform:translateX(-50%);animation:skm-toast-in var(--skm-base) var(--skm-ease-out)}\n.skm-toast:not(:has(.skm-toast-action)){padding-right:16px}\n@keyframes skm-toast-in{from{opacity:0;transform:translate(-50%,8px)}}\n.skm-toast-text{min-width:0}\n.skm-toast-action{flex:none;height:28px;padding:0 12px;border:0;border-radius:var(--skm-radius-action);background:transparent;color:var(--skm-link);font-weight:500}\n.skm-toast-action:hover{background:var(--skm-hover)}\n.skm-toast-timer{position:absolute;left:0;bottom:0;width:100%;height:2px;background:color-mix(in srgb,var(--skm-t1) 24%,transparent);transform-origin:left;animation:skm-countdown linear forwards}\n.skm-toast[data-paused="true"] .skm-toast-timer{animation-play-state:paused}\n@keyframes skm-countdown{to{transform:scaleX(0)}}\n\n@container skillmap (max-width:640px){\n  .skm-bar{--skm-bar-gutter:16px;gap:8px}\n  .skm-search{flex-basis:160px}\n}\n@container bar (max-width:560px){\n  .skm-bar>.skm-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}\n}\n@container bar (max-width:440px){\n  .skm-search-key{display:none}\n  .skm-search{min-width:80px}\n}\n@media (pointer:coarse){\n  .skm-icon-button[data-size="xs"]{position:relative}\n  .skm-icon-button[data-size="xs"]::after{content:"";position:absolute;inset:-12px}\n}\n@media (prefers-reduced-motion:reduce){\n  .dshp-skill-map *,.dshp-skill-map *::before,.dshp-skill-map *::after{transition:none!important;animation:none!important}\n}\n';
 
-// vora/packages/dsh-skill-map/dsh/client.source.js
+// packages/dsh-skill-map/dsh/client.source.js
 var CSS_ID = "@dsh-plugins/dsh-skill-map/client.css";
 function ensureCss() {
   if (document.querySelector('style[data-plugin-css="'.concat(CSS_ID, '"]'))) return;
