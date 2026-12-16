@@ -47,13 +47,12 @@ git merge --no-ff <tag>
 
 ## 上游单元测试的基线
 
-上游的 Desktop 单元测试有一部分断言官方品牌，在本仓库按设计失败，门禁不运行它们。基于 `dsh-v0.2.2-rc.5`、删除原生欢迎窗之后，`pnpm exec vitest run apps/desktop/tests` 有 13 个文件、83 个用例失败，全部属于下面四类：
+上游的 Desktop 单元测试有一部分断言官方品牌，在本仓库按设计失败，门禁不运行它们。基于 `dsh-v0.2.2-rc.5`、删除原生欢迎窗之后，`pnpm exec vitest run apps/desktop/tests` 有 12 个文件、80 个用例失败，全部属于下面三类：
 
 | 原因 | 测试文件 |
 | --- | --- |
 | 产品名、安装包名与版权行 | `main-startup`、`tray`、`locale`、`quit-confirmation`、`background-notice`、`macos-signature`、`windows-update-publisher`、`installer-packaging`，以及 `fatal-recovery` 的快照 |
 | 不接 DeepSeek 的强制更新策略 | `desktop-package-environment`、`desktop-policy-environment`、`installer-packaging` |
-| 未签名构建也带更新源 | `desktop-channel-version` |
 | 包集合必须含预装插件 tarball | `prepare-package-set` |
 
 合并上游后重跑这组测试：失败落在表外的文件或原因，才说明合并带来了问题。

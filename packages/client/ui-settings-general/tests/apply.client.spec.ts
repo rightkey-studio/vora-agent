@@ -17,7 +17,6 @@ import { inject } from '../src/client/index.ts'
 import type { DeveloperToolsRowInjected } from '../src/client/DeveloperToolsRow.tsx'
 import { HostReleasePrompt, type HostReleasePromptInjected } from '../src/client/HostReleasePrompt.tsx'
 import { CloseLabel, HeaderContent, TriggerContent } from '../src/client/chrome.tsx'
-import type { DesktopChannelToastInjected } from '../src/client/DesktopChannelRow.tsx'
 import type { DesktopChannelBridge } from '../src/types.ts'
 import { GeneralSection } from '../src/client/GeneralSection.tsx'
 import { SettingsDocumentAction } from '../src/client/SettingsDocumentAction.tsx'
@@ -213,28 +212,20 @@ describe('ui-settings-general apply', () => {
     expect(() => { c.ctx.locale.register(NS, 'en', {})() }).not.toThrow()
   })
 
-  it('registers no Desktop channel row and removes the shell subscription when its plugin unloads', async ({ mock, start }) => {
-    const unsubscribe = vi.fn()
+  it('mounts no Desktop channel row or notice and never subscribes to the channel (VORA-PATCH(update-card))', async ({ mock, start }) => {
+    const subscribe = vi.fn(() => () => {})
     const state = { channel: 'nightly', packagedChannel: 'nightly', changing: false } as const
-    const save = vi.fn(async () => ({ kind: 'applied' as const, state }))
-    const channels: DesktopChannelBridge = { get: async () => state, set: save,
-      subscribe: () => unsubscribe }
-    const open = vi.fn(async () => {})
+    const get = vi.fn(async () => state)
+    const channels: DesktopChannelBridge = { get, set: vi.fn(async () => ({ kind: 'applied' as const, state })), subscribe }
     vi.stubGlobal('dshDesktop', { protocolVersion: 1, updates: { channels,
-      status: async () => ({ phase: 'idle' }), open, subscribe: () => () => {} } })
+      status: async () => ({ phase: 'idle' }), open: vi.fn(async () => {}), subscribe: () => () => {} } })
     onTestFinished(() => { vi.unstubAllGlobals() })
     const { c } = await client(mock, start)
-    // VORA-PATCH(update-card): the Hub's changelog page declares the slot, and no channel row joins it.
     c.ctx.slots.register({ name: 'settings.section', id: 'vora-updates', children: { 'settings.updates.item': { kind: 'list', scope: 'root' } } } as never, () => null)
     expect(c.ctx.slots.entries('settings.updates.item').some(row => row.options.id === 'desktop-update-channel')).toBe(false)
-    const toast = c.ctx.slots.entries('shell.overlay').find(entry => entry.options.id === 'desktop-channel-toast')!
-    const openConfiguration = toast.inject!().openConfiguration as DesktopChannelToastInjected['openConfiguration']
-    openConfiguration()
-    expect(open).toHaveBeenCalledOnce()
-    await c.unload(SELF)
-    await c.flush()
-    expect(unsubscribe).toHaveBeenCalledOnce()
     expect(c.ctx.slots.entries('shell.overlay').some(entry => entry.options.id === 'desktop-channel-toast')).toBe(false)
+    expect(get).not.toHaveBeenCalled()
+    expect(subscribe).not.toHaveBeenCalled()
   })
 
   it('the nav label thunk follows the active locale without re-registration', async ({ mock, start }) => {

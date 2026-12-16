@@ -22,7 +22,11 @@ it.each(['nightly', 'stable'] as const)('resolves every CI version mode independ
   }
 })
 
-it.each(['arm64', 'x64'] as const)('embeds stable in a prerelease macOS %s package and provider', (arch) => {
+// VORA-PATCH(update-feed): Vora Agent publishes one channel. Every build, signed or not, follows the product feed on
+// nightly whatever channel the environment asks for; an unsigned macOS build is marked so it opens the release page.
+const PRODUCT_FEED = [{ provider: 'generic', url: 'https://github.com/rightkey-studio/vora-agent/releases/download/update-feed/', channel: 'nightly' }]
+
+it.each(['arm64', 'x64'] as const)('embeds nightly and the product feed in a signed macOS %s package that asks for stable', (arch) => {
   const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }
   const version = `${desktopBuildVersionPrefix(manifest.version)}20261103.1`
   const config = createElectronBuilderConfig({
@@ -35,11 +39,19 @@ it.each(['arm64', 'x64'] as const)('embeds stable in a prerelease macOS %s packa
     DSH_DESKTOP_MACOS_TEAM_ID: 'TEAMID1234',
     APPLE_KEYCHAIN_PROFILE: 'channel-test',
   }, 'darwin', arch)
-  expect(config.extraMetadata).toMatchObject({ version, dshDesktopUpdateChannel: 'stable' })
-  expect(config.publish).toEqual([{ provider: 'generic', url: `https://download.deepseek.com/dsh-desk/feeds/mac-${arch}/`, channel: 'stable' }])
+  expect(config.extraMetadata).toMatchObject({ version, dshDesktopUpdateChannel: 'nightly', voraUnsigned: false })
+  expect(config.publish).toEqual(PRODUCT_FEED)
 })
 
-it('accepts a stable prerelease in an unsigned Windows x64 configuration', () => {
+it('keeps the product feed in an unsigned macOS package and marks it for the release page', () => {
+  const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }
+  const version = `${desktopBuildVersionPrefix(manifest.version)}20261103.1`
+  const config = createElectronBuilderConfig({ DSH_DESKTOP_APP_ID: 'com.example.channel-test', DSH_DESKTOP_BUILD_VERSION: version, DSH_DESKTOP_UNSIGNED: '1' }, 'darwin', 'arm64')
+  expect(config.extraMetadata).toMatchObject({ version, dshDesktopUpdateChannel: 'nightly', voraUnsigned: true })
+  expect(config.publish).toEqual(PRODUCT_FEED)
+})
+
+it('keeps the product feed in an unsigned Windows x64 configuration', () => {
   const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }
   const version = `${desktopBuildVersionPrefix(manifest.version)}20261103.1`
   const config = createElectronBuilderConfig({
@@ -50,6 +62,6 @@ it('accepts a stable prerelease in an unsigned Windows x64 configuration', () =>
     DSH_DESKTOP_MANDATORY_UPDATE_PROD_ORIGIN: 'https://policy.example.com',
     DSH_DESKTOP_UNSIGNED: '1',
   }, 'win32', 'x64')
-  expect(config.extraMetadata).toMatchObject({ version })
-  expect(config.publish).toBeNull()
+  expect(config.extraMetadata).toMatchObject({ version, dshDesktopUpdateChannel: 'nightly' })
+  expect(config.publish).toEqual(PRODUCT_FEED)
 })
