@@ -73,7 +73,7 @@ export async function compile(client) {
       setup(builder) {
         // DayPicker bundles all default components, including its unused native dropdown.
         // Keep even that default behind the package's own accessible Select contract.
-        builder.onResolve({ filter: /^\.\/Select\.js$/ }, args => args.importer.includes('/react-day-picker/dist/esm/components/') ? { path: client.dayPickerSelect } : undefined)
+        builder.onResolve({ filter: /^\.\/Select\.js$/ }, args => args.importer.replaceAll('\\', '/').includes('/react-day-picker/dist/esm/components/') ? { path: client.dayPickerSelect } : undefined)
       },
     }] : [],
     external: ['react', 'react/*', 'react-dom', 'react-dom/*', '@deepseek-ai/dsh-client-ui-primitives'],
@@ -87,7 +87,7 @@ export async function compile(client) {
     write: false,
   })
   const bundle = result.outputFiles[0].text
-  return `// Generated from ${client.source.slice(root.length + 1)} by scripts/build-clients.mjs.\n` +
+  return `// Generated from ${client.source.slice(root.length + 1).replaceAll('\\', '/')} by scripts/build-clients.mjs.\n` +
     `// Edit the source file, then run npm run build:clients.\n` +
     `window.__ModuleLoader__.load({\n` +
     `  id: ${JSON.stringify(client.id)},\n` +
