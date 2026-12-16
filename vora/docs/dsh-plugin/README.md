@@ -9,6 +9,7 @@
 | dsh-health | [首版使用与能力边界](../../packages/dsh-health/README.md)、[完整研发方案](health-plan.md) |
 | dsh-news | [资讯热点：采集、精选、事件与报告](news.md) |
 | dsh-content | [内容运营：收藏浏览与内容解析](content.md) |
+| dsh-win-aigc（未建包） | [本地生成：Windows 本机生图与图生视频，第一版方案](win-aigc-plan.md) |
 | dsh-skill-map | [技能地图：本机技能、关系与安装](skill-map.md) |
 | DSH Call | [语音架构与配置](dsh-call.md)、[能力边界](dsh-call-capabilities.md)、[交互预览](voice-ui-demo.md)、[云端线路改用 MOSS-Live 的重构方案](dsh-call-moss-plan.md) |
 | dsh-call 角色与窗口 | [沉浸视觉、像素精灵 与系统悬浮](dsh-call-visual.md) |
