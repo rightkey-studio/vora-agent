@@ -48,3 +48,14 @@ macOS 交叉构建 Windows 目录时，在 build.mjs 之前运行 `node vora/ind
 3. Node 构建使用上游四个混合包的 Host 配置。只复制 CLI 的 Profile 启动文件。保留协议、预设、Host 子路径和原生依赖。移除浏览器导出、前端模板及空的消息引用注册。消息引用交互归 M4。
 4. `runtime.json` 记录上游来源、依赖版本和许可证、平台、锁文件与文件摘要。构建失败时保留错误并停止。重新构建须使用新目录。
 5. [产物检查](verify.mjs)检查模块声明、入口、官方前端副本、原生文件和协议资源。[运行检查](tests/smoke.mjs)拒绝从运行时外部加载模块。两个进程使用同一临时数据目录并验证续聊。macOS 使用系统沙箱限制写入。Windows CI 使用一次性运行器和临时用户目录。
+
+## 桌面目录验证
+
+使用同一目标平台的 Electron 44.7.0。安装源位于前文 ENGINE 目录。先从 ENGINE 执行 `node apps/desktop/node_modules/electron/install.js`。然后返回仓库根目录。DIST 表示 ENGINE 下的 `apps/desktop/node_modules/electron/dist` 绝对路径。WINDOW 使用全新的独立目录。macOS 编译原生窗口自检需要 Node.js 开发头文件和系统编译工具。
+
+```sh
+node vora/independent/desktop.mjs RUNTIME DIST WINDOW
+node vora/independent/desktop-test.mjs WINDOW
+```
+
+目录安装用于验证。测试程序使用临时数据和模拟模型，退出后删除测试数据。原生面板和定向菜单测试需要设置环境变量 `VORA_NATIVE_CI=1`。主进程、Host 和页面的职责分别见[桌面入口](../apps/desktop/README.md)、[Host 通信](../apps/host/README.md)和[任务页面](../apps/client/README.md)。

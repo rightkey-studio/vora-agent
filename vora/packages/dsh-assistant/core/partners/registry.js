@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
-import { join } from 'node:path'
+import { isAbsolute, join } from 'node:path'
 import { PartnerDatabase } from './database.js'
 import { PartnerError } from './errors.js'
 import { DEFAULT_SOUL, PartnerHome, assertPartnerId } from './home.js'
@@ -458,7 +458,7 @@ export class PartnerRegistry {
   // A project task works in `workingDir`, a folder the host registered; a dialogue task in a directory of its own.
   createTask({ kind, title = '', workingDir = null, route }) {
     if (!TASK_KINDS.includes(kind)) throw new PartnerError('invalid-session', '任务种类无效')
-    if (kind === 'project' && (typeof workingDir !== 'string' || !workingDir.startsWith('/'))) throw new PartnerError('invalid-session', '工作目录必须是绝对路径')
+    if (kind === 'project' && (typeof workingDir !== 'string' || !isAbsolute(workingDir))) throw new PartnerError('invalid-session', '工作目录必须是绝对路径')
     if (kind === 'dialogue' && workingDir !== null) throw new PartnerError('invalid-session', '对话没有项目文件夹')
     const sessionId = this.generateId()
     const now = this.now()
