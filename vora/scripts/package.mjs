@@ -5,7 +5,7 @@
  * Usage: node vora/scripts/package.mjs <mac-arm64|mac-x64|win-x64|plugins> [--signed] [--dir]
  *
  * `plugins` packs only the preinstalled plugins, into vora/.build/artifacts/plugins/: a plugins-only release
- * (release.json `shell` older than `version`) has nothing else to build. An installer build leaves the same
+ * (release.json `installers` false) has nothing else to build. An installer build leaves the same
  * tarballs there too, because every release publishes the plugin set it ships.
  *
  * Unsigned is the default. --signed runs upstream's signed command, which needs the
@@ -21,7 +21,7 @@ import { parseArgs } from 'node:util'
 import { PRODUCT_APP_ID, PRODUCT_ARTIFACT_PREFIX } from '../../apps/desktop/src/product-brand.ts'
 import { PRODUCT_VERSION } from '../../apps/desktop/scripts/product-release.mjs'
 import { releaseEntry } from './changelog.mjs'
-import { PLUGIN_ARTIFACTS, checkPluginsOnly, productRelease } from './plugin-release.mjs'
+import { PLUGIN_ARTIFACTS, checkShell, productRelease } from './plugin-release.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const DESKTOP = join(ROOT, 'apps', 'desktop')
@@ -37,9 +37,10 @@ const run = (command, args) => execFileSync(command, args, { cwd: ROOT, stdio: '
 
 releaseEntry()
 const release = productRelease()
-if (target === 'plugins' && release.kind !== 'plugins') throw new Error(`package: release.json shell ${release.shell} equals version ${release.version}, so this release ships installers`)
-if (target !== 'plugins' && release.kind !== 'installer') throw new Error(`package: release.json shell ${release.shell} is older than version ${release.version}, so this release ships plugins only`)
-if (release.kind === 'plugins') checkPluginsOnly(release)
+if (target === 'plugins' && release.kind !== 'plugins') throw new Error(`package: release.json builds installers for ${release.version}`)
+if (target !== 'plugins' && release.kind !== 'installer') throw new Error(`package: release.json sets installers to false, so ${release.version} ships plugins only`)
+// The shell check reads earlier tags; installer jobs check out one commit, and CI's check job ran it already.
+if (target === 'plugins') checkShell(release)
 run(process.execPath, [join(ROOT, 'vora', 'scripts', 'pack-plugins.mjs')])
 const tarballs = join(ROOT, 'vora', '.build', 'plugin-tarballs')
 rmSync(PLUGIN_ARTIFACTS, { recursive: true, force: true })

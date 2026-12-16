@@ -59,4 +59,4 @@
 ### 更新的已知限制
 
 - **曾是私有仓库**：私有时发布附件不能匿名下载，已安装的应用请求渠道文件得到 404（2026-12-09 用 0.1.0 实测）。2026-12-10 公开后附件可匿名下载；macOS 应用内更新仍因未签名不可用（KB-278）。
-- **macOS 未签名**：ad-hoc 签名的指定要求（designated requirement）是旧应用自己的 cdhash，新版本不可能满足，Squirrel.Mac 不会接受。2026-12-09 用本地镜像实测 0.1.0 → 0.1.1：检测到新版本、点「新版本」后完整下载到 `~/Library/Caches/vora-agent-updater/pending/`，之后停在「正在准备重启…」，不报错也不重启。未签名的 Mac 用户只能下载新 DMG 覆盖安装（已验证可用，profile 与数据保留）；取得 Developer ID 签名后才能在 macOS 上自动更新。Windows 未签名可以更新，会有 SmartScreen 提示，尚未实测。
+- **macOS 未签名**：ad-hoc 签名的指定要求（designated requirement）是旧应用自己的 cdhash，新版本不可能满足，Squirrel.Mac 不会接受。2026-12-09 用本地镜像实测 0.1.0 → 0.1.1：检测到新版本、点「新版本」后完整下载到 `~/Library/Caches/vora-agent-updater/pending/`，之后停在「正在准备重启…」，不报错也不重启。未签名的 Mac 用户只能下载新 DMG 覆盖安装（已验证可用，profile 与数据保留）。0.1.8 起，未签名的 macOS 安装包点「下载更新」直接打开该版本的发布页，不再进入必定失败的应用内安装（`VORA-PATCH(manual-installer)`，打包时写入 `voraUnsigned`）；更早的安装包仍会卡住，只能手动下载 DMG。取得 Developer ID 签名后才能在 macOS 上自动更新。Windows 未签名可以更新，会有 SmartScreen 提示，尚未实测。

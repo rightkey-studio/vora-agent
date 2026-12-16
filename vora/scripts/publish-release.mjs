@@ -22,7 +22,7 @@
  *      publishes the draft as a pre-release;
  *   4. uploads the channel files and plugins.json to the rolling `update-feed` release that
  *      PRODUCT_UPDATE_FEED_URL names.
- * A plugins-only release (release.json `shell` older than `version`) stages the tarballs alone; the installer
+ * A plugins-only release (release.json `installers` false) stages the tarballs alone; the installer
  * channel files keep naming the installer it runs on.
  * Requires the gh CLI authenticated with contents: write.
  */
@@ -158,6 +158,8 @@ function finish() {
     + (release.kind === 'plugins'
       ? `插件更新：已安装 ${release.shell} 及以后版本的 Vora Agent 会自动下载，重启后生效；这一版没有新的安装包。\n\n`
       : `基于 DeepSeek Harness ${PRODUCT_UPSTREAM.tag}（commit ${PRODUCT_UPSTREAM.commit.slice(0, 7)}）。\n\n`
+        + (release.shell === release.version ? ''
+          : `已安装 ${release.shell} 及以后版本的 Vora Agent 会自动下载插件更新，重启后生效，不必重装安装包。\n\n`)
         + '安装包未签名：macOS 首次打开需在「系统设置 → 隐私与安全性」中允许；Windows 会出现 SmartScreen 提示。\n\n')
     + generated
   const notesPath = join(work, 'notes.md')

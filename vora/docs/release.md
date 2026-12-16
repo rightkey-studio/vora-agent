@@ -7,14 +7,18 @@
 - **本机只做开发**：迭代功能、修 bug、跑检查，用[开发版](Knowledge/development/development-playbook.md#vora-agent-开发版)直接从源码运行验证。本机不打包、不上传发布文件。2026-12-09 起本机经代理（Shadowrocket TUN）往 GitHub 上传时，持续约 10 秒以上的连接会被断开，几十 MB 的文件传不上去；在 CI 里打包和上传都在 GitHub 自己的网络里完成。
 - **CI 负责发版**：推送 `v<版本>` tag 触发工作流。检查跑在 macOS runner 上（插件检查要编译运行 macOS 原生组件）；安装包发布打 `mac-arm64` 与 `win-x64`（2026-12-15 起加回 Windows；`mac-x64` 在 `package.mjs` 里仍可用，恢复时在工作流的打包矩阵里加回），插件发布只打插件包。任何一个任务失败都不会发布。
 - **少发版**：功能攒够、本机验证过再发。仓库 2026-12-10 起公开，托管 runner 不计额度；之前私有时组织的 Free 套餐额度被 macOS 的 10 倍计时耗尽，发布任务直接被拒，改回私有会重现这个问题。
-- 安装包未签名（ad-hoc）。macOS 上的应用内更新不可用（[KB-278](Knowledge/development/knowledge-base.md#kb-278未签名-macos-构建的应用内更新卡在正在准备重启)）。用户升级安装包靠下载新 DMG 覆盖安装，profile 与数据保留。
+- 安装包未签名（ad-hoc）。macOS 上的应用内更新不可用（[KB-278](Knowledge/development/knowledge-base.md#kb-278未签名-macos-构建的应用内更新卡在正在准备重启)）：0.1.8 起的安装包点「下载更新」会打开该版本的发布页，用户下载新 DMG 覆盖安装，profile 与数据保留。所以要求 Mac 换安装包的代价很高，`shell` 只在外壳真有改动时才提高（见下节）。
 
 ## 两种发布
 
-`vora/release.json` 的 `shell` 决定发布哪一种，工作流按它选择打包任务：
+`vora/release.json` 里两个字段各管一件事，分开决定：
 
-- **安装包发布**：`shell` 等于 `version`。外壳、dsh 运行时、预装名单或插件依赖有任何变化都必须发这种。打包矩阵里的每个安装包目标和插件包一起发布。
-- **插件发布**：`shell` 小于 `version`，只改了插件代码。已安装 `shell` 及以后版本的用户会在后台下载，点「重启生效」或下次打开时换上。只打插件包；`package.mjs plugins` 会拒绝不符合条件的插件发布并说明原因（自 `v<shell>` 起 `vora/` 与 `.github/` 之外有改动，或插件依赖变了）。
+- `installers`：这一版打不打安装包。`true` 是**安装包发布**，打包矩阵里的每个安装包目标和插件包一起发布；`false` 是**插件发布**，只打插件包。
+- `shell`：这套插件最低要求的安装包版本。已安装 `shell` 及以后版本的用户会在后台下载插件，点「重启生效」或下次打开时换上；更旧的必须换安装包。
+
+`shell` 只在外壳真有改动时才提高到 `version`：外壳、dsh 运行时、预装名单或插件依赖变了（自 `v<上一版的 shell>` 起 `vora/` 与 `.github/` 之外有改动，或插件依赖变了）。提高时 `installers` 必须为 `true`。其他情况都保持上一版的 `shell`，即使要打安装包，例如只为补出某个平台的安装包：这样已安装的各平台用户仍然热更新，不会全部被要求换安装包（0.1.7 只为补 Windows 安装包提高了 `shell`，所有 Mac 用户因此收不到热更新）。
+
+`node vora/scripts/plugin-release.mjs check` 执行这两条规则并输出发布种类，CI 的检查任务也先跑它：`shell` 低于 `version` 但外壳有改动，或 `shell` 提高了却没有外壳改动，都会失败并说明原因。
 
 需要旧版本立刻停用（例如后端接口不再兼容）时，把 `release.json` 的 `required` 设为 `true`：旧安装包会被挡住，直到用户换上新版本。
 
@@ -45,7 +49,7 @@ DSH_RUNTIME_ROOT=$(realpath vora/runtime/node_modules/@deepseek-ai/dsh) npm run 
 
 ## 3. 定版本并推送 tag
 
-改 `vora/release.json` 的 `version`，安装包发布同时把 `shell` 改成同一个版本，插件发布保持 `shell` 不动（`upstream` 只由上游同步改写）；按 [changelog/README.md](../packages/dsh-hub/changelog/README.md) 新增 `vora/packages/dsh-hub/changelog/<版本>.md`。提交、打 tag 并推送；推送是对外动作，先向用户确认，用户明确要求发版时视为已确认：
+改 `vora/release.json` 的 `version`，按上节设 `installers`，只有外壳有改动时才把 `shell` 改成同一个版本，否则保持不动（`upstream` 只由上游同步改写）；先跑 `node vora/scripts/plugin-release.mjs check` 确认；按 [changelog/README.md](../packages/dsh-hub/changelog/README.md) 新增 `vora/packages/dsh-hub/changelog/<版本>.md`。提交、打 tag 并推送；推送是对外动作，先向用户确认，用户明确要求发版时视为已确认：
 
 ```sh
 node vora/scripts/changelog.mjs check
@@ -73,6 +77,8 @@ git tag -d v<版本> && git push origin :refs/tags/v<版本>
 gh release delete v<版本> -R rightkey-studio/vora-agent -y   # 检查通过后就有草稿；草稿要和新提交一起重建
 git tag v<版本> && git push origin v<版本>
 ```
+
+任务注解是 `The job was not acquired by Runner of type hosted` 时，是 GitHub 托管 runner 容量不足（2026-12-15 的 macOS arm64 排队 15 分钟后被取消），代码没问题：发布任务会跳过，直接 `gh run rerun <run-id>` 重跑整个运行，tag 不动。
 
 上传中途失败（连接被重置之类）时直接在 Actions 页面重跑失败的任务：`stage` 复用草稿，跳过已完整上传的文件，替换残缺的；`finish` 发现缺文件或大小不符就停在草稿，不会发布。
 

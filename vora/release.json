@@ -1,6 +1,7 @@
 {
   "version": "0.1.7",
   "shell": "0.1.7",
+  "installers": true,
   "required": false,
   "upstream": {
     "tag": "dsh-v0.2.2-rc.5",
