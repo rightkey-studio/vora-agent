@@ -65,3 +65,32 @@ node vora/independent/desktop-test.mjs WINDOW
 `node vora/independent/visual.mjs vora/output/m3` 使用仓库 Web 测试依赖中的 Playwright 和无头 Chromium。可用 `VORA_CHROMIUM` 指定 Playwright 的浏览器文件。页面运行真实构建产物，浏览器内的固定响应只覆盖测试用的 Host 操作。脚本拦截外部请求，使用临时浏览器数据。
 
 每组窗口保存截图。运行结束后查看 `measurements.json` 和旧版 Vora 的相同页面。真实进程通信、授权、草稿落盘和重连由安装目录测试覆盖。
+
+## M4 验证
+
+在仓库根目录运行。RUNTIME 指上文生成的独立运行时绝对路径。每个测试自行建立临时用户目录。
+
+```sh
+node vora/apps/client/conversation/host-smoke.mjs RUNTIME
+node vora/packages/runtime-adapter/project-smoke.mjs RUNTIME
+node vora/apps/host/automation/smoke.mjs RUNTIME
+node vora/independent/mcp-test.mjs RUNTIME
+node vora/independent/task-visual.mjs RUNTIME vora/output/m4
+```
+
+最后一条命令需要仓库根目录的 Playwright 依赖和无头 Chromium。可以通过 VORA_CHROMIUM 指定可执行文件。它使用真实 Host、固定模型和浏览器内的桌面接口替身。窗口权限与原生浏览器隔离使用 desktop-test.mjs 验证。
+
+### Windows 本机交接
+
+在 Windows x64 上检出 `codex/vora-independent-client`。记录 `git rev-parse HEAD`。按本页的原生构建步骤准备空目录 ENGINE、RUNTIME 和 WINDOW。把构建目标改为 `win-x64`。依照[双平台工作流](../../.github/workflows/vora-independent-host.yml)运行离线测试和桌面自检。
+
+由设备所有者授权少量模型调用后，在该用户的 PowerShell 中运行。把 RUNTIME 替换为实际路径。CREDENTIAL_FILE 指该设备 DeepSeek 登录使用的凭据文件绝对路径。测试程序只把路径写入隔离配置。凭据继续由提供方读取。禁止发送凭据文件、令牌、用户目录或完整日志。
+
+```powershell
+node vora/independent/provider-test.mjs RUNTIME codex
+node vora/independent/provider-test.mjs RUNTIME deepseek-account CREDENTIAL_FILE
+```
+
+1. Codex 使用本机 app-server 登录。测试要求模型返回固定短语。预期输出包含 `reply verified, approved tools 0`。
+2. DeepSeek 使用本机账号。程序只批准一次专用工具 vora_verify。模型须原样返回工具生成的随机值。预期输出包含 `reply verified, approved tools 1`。
+3. 仅回传提交号、系统版本、退出码和 CHECK 结果。只有 Codex 登录时可完成第一项。授权调用仍须取得第二项证据。Windows 发布前核对两项和原生自检。

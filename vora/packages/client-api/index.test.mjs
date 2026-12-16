@@ -1,4 +1,6 @@
 /** Every public operation crosses the same validation, deadline and cancellation boundaries. */
+import { examples as workspace } from './workspace.mjs'
+import { examples as automation } from './automation.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createClient, operations, validate } from './index.mjs'
@@ -8,17 +10,51 @@ const queued = { ...chat, inputId: 'input' }
 const model = { ...chat, provider: 'example', model: 'model' }
 const owner = { ...chat, workspaceId: 'project' }
 const terminal = { ...owner, terminalId: 'pty' }
+const partner = { partnerId: 'p' }
+const memoryEntry = { ...partner, filename: 'entry.md', expectedUpdatedAt: '2026-12-17T00:00:00Z' }
 const examples = {
+  ...workspace, ...automation,
+  'tools/mcp': chat, 'feedback/get': { ...chat, seq: 2 },
+  'feedback/set': { ...chat, seq: 2, rating: 'positive', version: null },
   'host/status': {}, 'partners/list': {}, 'partners/create': { name: '伙伴' }, 'partners/chat': chat,
   'partners/status': { ...chat, clientId: 'a' }, 'partners/send': { ...chat, clientId: 'a', text: '你好' },
   'partners/respond': { ...chat, interactionId: 'approval', answer: { decision: 'reject' } },
   'partners/events': { ...chat, cursor: { seq: 0, epoch: 'e' } },
+  'partners/file': { ...chat, id: 'a'.repeat(64) },
   'partners/attachment': { ...chat, id: 'a', mediaType: 'image/png' },
   'partners/interrupt': chat, 'partners/compact': chat, 'partners/queue/resume': chat,
   'partners/queue/remove': queued, 'partners/queue/edit': { ...queued, text: '补充' },
   'partners/queue/hold': queued, 'partners/queue/release': queued,
   'partners/model': chat, 'partners/model/describe': model, 'partners/model/set': model,
   'partners/permission/set': { ...chat, mode: 'ask' }, 'partners/projects': chat,
+  'partners/steer': { ...chat, clientId: 'a', text: '提醒' },
+  'partners/suggestion': chat,
+  'partners/skills': chat,
+  'partners/projects/files': chat,
+  'partners/projects/set': { ...partner, path: '/project', linked: true },
+  'partners/skills/set': { ...partner, name: 'test', enabled: true },
+  'partners/skills/remove': { ...partner, name: 'test' },
+  'partners/avatar/upload': { ...partner, expectedVersion: 1, data: 'Zm8=', mediaType: 'image/png' },
+  'partners/memory/update': { ...memoryEntry, body: '更新' },
+  'partners/memory/remove': memoryEntry,
+  'partners/memory/user': { ...partner, text: '昵称' },
+  'partners/model/favorite': { provider: 'vendor', model: 'model', engine: 'dsh', favorite: true },
+  'partners/auxiliary-model/set': { ...partner, provider: 'vendor', model: 'model' },
+  'partners/work-mode/set': { ...partner, preset: 'test' },
+  'partners/tools': partner,
+  'partners/avatar': partner,
+  'partners/memory': partner,
+  'partners/folder': partner,
+  'partners/folder/open': partner,
+  'partners/projects/pick': partner,
+  'partners/auxiliary-model': partner,
+  'partners/delete': partner,
+  'partners/memory/enabled': { ...partner, enabled: true },
+  'partners/pause': { ...partner, paused: true },
+  'partners/hide': { ...partner, hidden: true },
+  'partners/pin': { ...partner, pinned: true },
+  'partners/engines/codex/restore': {},
+  'partners/engines/codex/open-app': {},
   'partners/profile': { partnerId: 'p' }, 'partners/profile/update': { partnerId: 'p', expectedVersion: 1, name: '测试' },
   'partners/history/search': { partnerId: 'p', query: '关键词' }, 'partners/engines': {},
   'tasks/list': {}, 'tasks/draft': {}, 'tasks/rename': { sessionId: 's', title: '任务' }, 'tasks/delete': { sessionId: 's' },
@@ -54,4 +90,20 @@ for (const [op, input] of Object.entries(examples)) test(op + ' supports success
   await assert.rejects(result, { code: 'cancelled' })
   await assert.rejects(pending.request(op, input, { timeoutMs: 1 }), { code: 'timeout' })
   assert.deepEqual(signals.map(s => s.aborted), [true, true])
+})
+
+test('conversation input keeps stored references separate from raw attachment bytes', () => {
+  const file = { id: '0'.repeat(64), name: 'notes.txt' }
+  const image = { id: '1'.repeat(64), mediaType: 'image/png', name: 'a.png' }
+  const good = { ...queued, quote: { messageId: 'm' }, files: [file], images: [image] }
+  validate('partners/queue/edit', good)
+  for (const bad of [{ ...file, data: 'QQ==' }, { ...file, name: '../test.txt' }, { ...file, id: '../../secret' }]) {
+    assert.throws(() => validate('partners/queue/edit', { ...good, files: [bad] }), { code: 'invalid-argument' })
+  }
+  assert.throws(() => validate('partners/queue/edit', { ...good, images: Array(5).fill(image) }))
+  assert.throws(() => validate('partners/file', { ...chat, id: '../files' }))
+  assert.throws(() => validate('partners/memory/remove', { ...memoryEntry, filename: '../another.md' }))
+  const payload = { ...chat, interactionId: 'question', answer: { answers: [{ id: 'q', selected: ['Label'], custom: 'Notes' }] } }
+  validate('partners/respond', payload)
+  assert.throws(() => validate('partners/respond', { ...payload, answer: { answers: [{ id: 'q', custom: {} }] } }))
 })

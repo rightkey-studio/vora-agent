@@ -1,0 +1,125 @@
+/** Native project selection, attachment downloads and isolated preview lifecycle. */
+import assert from 'node:assert/strict'
+import { EventEmitter } from 'node:events'
+import { mkdirSync, mkdtempDisposableSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
+import { createWorkspace } from '../../packages/runtime-adapter/index.mjs'
+import { createBridge } from './bridge.mjs'
+import { createPreview, localAddress, publicAddress } from './preview.mjs'
+import { entry } from './security.mjs'
+
+test('only a native selection registers a project and file grants expire on its removal', async () => {
+  using temp = mkdtempDisposableSync(join(tmpdir(), 'vora-selection-'))
+  const path = join(realpathSync(temp.path), 'project')
+  mkdirSync(path)
+  writeFileSync(join(path, 'note.txt'), 'note')
+  const senderFrame = { url: entry }
+  const sender = { mainFrame: senderFrame, isDestroyed: () => false }
+  const workspace = createWorkspace()
+  let project
+  const bridge = createBridge({
+    window: { webContents: sender }, workspace,
+    choose: async () => ({ canceled: false, filePaths: [path] }),
+    saveAs: async (_owner, { defaultPath }) => ({ canceled: false, filePath: join(temp.path, defaultPath) }),
+    supervisor: {
+      async request(operation, payload) {
+        if (operation === 'workspace/register') {
+          assert.equal(payload.path, path)
+          project = { id: 'one', title: 'Project', path }
+          return project
+        }
+        if (operation === 'workspaces/list') return { workspaces: project ? [project] : [] }
+        if (operation === 'workspace/remove') { project = undefined; return { removed: true } }
+        assert.fail('unexpected operation')
+      },
+    },
+  })
+  const call = (op, payload = {}) => bridge.request({ sender, senderFrame }, op, payload)
+  try {
+    assert.equal((await call('workspace/register', { path })).code, 'access-denied')
+    assert.equal((await call('desktop/addProject', { path })).code, 'invalid-argument')
+    assert.equal((await call('desktop/addProject')).value.path, path)
+    const input = { workspaceId: 'one', path: 'note.txt' }
+    const { value: { fileId } } = await call('project-files/grant', input)
+    assert.deepEqual((await call('files/saveAs', { fileId })).value, { name: 'note.txt', size: 4 })
+    assert.equal(readFileSync(join(temp.path, 'note.txt'), 'utf8'), 'note')
+    assert.equal((await call('files/saveAs', { fileId })).code, 'transfer-failed')
+    await call('workspace/remove', { workspaceId: 'one' })
+    assert.equal((await call('project-files/preview', input)).code, 'access-denied')
+    assert.equal((await call('files/read', { fileId, offset: 0, length: 4 })).code, 'forbidden')
+  } finally { bridge.close(); workspace.close() }
+})
+
+test('guest policy denies local and authenticated URLs', () => {
+  for (const value of ['javascript:alert(1)', 'http://example.org', 'file:///tmp', 'vora-ui://app/index.html',
+    'https://127.0.0.1','https://[::1]','https://localhost','https://a.localhost.','https://example.org:9000',
+    'https://user:password@example.org','https://0x7f000001']) assert.equal(publicAddress(value), false)
+  assert(publicAddress('https://example.org/page'))
+  for (const input of ['http://127.0.0.1:3100', 'https://localhost', 'http://[::1]:8000']) assert(localAddress(input))
+  for (const input of ['http://127.1', 'http://0x7f000001', 'http://localhost@evil.example.org', 'http://a.localhost', 'file:///tmp']) assert(!localAddress(input))
+})
+
+test('native view uses a fresh in-memory partition and closes on navigation and cancellation', async () => {
+  const views = new Set()
+  const sessions = new Set()
+  let guest
+  let blocked, policy
+  const window = {
+    isDestroyed: () => false, webContents: { send() {} }, getContentSize: () => [1000,700],
+    contentView: { addChildView: item => views.add(item), removeChildView: item => views.delete(item) },
+  }
+  const electron = async () => ({
+    session: {
+      fromPartition(partition) {
+        assert(!partition.startsWith('persist:'))
+        assert(!sessions.has(partition))
+        sessions.add(partition)
+        return {
+          setPermissionRequestHandler() {}, setPermissionCheckHandler(check) { assert.equal(check(), false) },
+          setDevicePermissionHandler() {}, on() {},
+          webRequest: { onBeforeRequest(handler) { policy = handler; handler({ url: 'vora-ui://app/index.html' }, ({ cancel }) => { blocked = cancel }) } },
+        }
+      },
+    },
+    WebContentsView: class {
+      constructor({ webPreferences }) {
+        assert.equal(webPreferences.preload, undefined)
+        assert(webPreferences.sandbox && webPreferences.contextIsolation && !webPreferences.nodeIntegration)
+        this.webContents = Object.assign(new EventEmitter(), {
+          setWindowOpenHandler(handler) { assert.equal(handler().action, 'deny') },
+          async loadURL(url) { this.url = url },
+          isDestroyed() { return this.closed },
+          close() { this.closed = true },
+        })
+        guest = this.webContents
+      }
+      setBounds(rect) { this.rect = rect }
+    },
+  })
+  const preview = createPreview({ window, electron })
+  const signal = new AbortController().signal
+  const input = { id: 'one', url: 'https://example.org/', bounds: { x: 100, y: 80, width: 500, height: 400 } }
+  await preview.request('desktop/previewWeb', input, signal)
+  const old = guest
+  assert.equal(old.url, input.url)
+  assert(blocked)
+  await preview.request('desktop/previewWeb', { ...input, id: 'two' }, signal)
+  assert(old.closed)
+  assert.equal(views.size, 1)
+  await preview.request('desktop/previewClose', { id: 'one' }, signal)
+  assert.equal(views.size, 1)
+  await assert.rejects(preview.request('desktop/previewBounds', { id: 'two', bounds: { ...input.bounds, y: 0 } }, signal))
+  await preview.request('desktop/previewClose', { id: 'two' }, signal)
+  assert(guest.closed)
+  assert.equal(views.size, 0)
+  await preview.request('desktop/previewWeb', { ...input, url: 'http://127.0.0.1:9001/' }, signal)
+  for (const [url, expected] of [
+    ['http://127.0.0.1:9001/path', false], ['http://127.0.0.1:9002/', true], ['https://127.0.0.1:9001/', true],
+    ['https://example.org/', true], ['http://localhost:9001/', true],
+  ]) policy({ url }, ({ cancel }) => assert.equal(cancel, expected))
+  preview.close()
+  await assert.rejects(preview.request('desktop/previewWeb', input, AbortSignal.abort()))
+  assert.equal(views.size, 0)
+})

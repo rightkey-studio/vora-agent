@@ -1,0 +1,200 @@
+/** Keyless conversation acceptance, including the same controller used by the independent renderer. */
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { createChatStore } from '../../../packages/dsh-assistant/dsh/ui/chat-store.js'
+import { buildTimeline } from '../../../packages/dsh-assistant/dsh/ui/timeline.js'
+import { validate } from '../../../packages/client-api/index.mjs'
+import { presented, projectFile, saveDeliverable } from './files.mjs'
+import { taskSession, mergePage, readGrant } from './session.mjs'
+
+const row = (seq, role, content, toolUseId) => ({ id: 'm' + seq, seq, role, content, toolUseId })
+const snapshot = messages => ({
+  partner: { id: 'p', running: false }, messages, hasMore: false, queue: { inputs: [], paused: false },
+  interactions: [], streaming: { text: '', reasoning: '' }, cursor: { epoch: 'e', seq: 0 },
+})
+
+test('stored message updates replace tool output in place when replayed, decisions retain their order', async () => {
+  const user = row(1, 'user', { text: 'Please open the document' })
+  const use = row(2, 'tool_use', { name: 'open' }, 'tool')
+  const approval = row(3, 'approval', { outcome: 'rejected', toolName: 'open' })
+  const result = row(4, 'tool_result', { text: 'long output' }, 'tool')
+  const rewritten = row(4, 'tool_result', { text: 'summary' }, 'tool')
+  const assistant = row(5, 'assistant', { text: 'Reply' })
+  const messages = [user, use, approval, result, assistant]
+  const events = [...messages.slice(1), rewritten].map(message => ({ event: { type: 'message', message } }))
+  events.splice(3, 0, { event: { type: 'delta', block: 'text', text: 'Rep' } })
+  const page = new EventTarget()
+  let replayed
+  const done = new Promise(resolve => { replayed = resolve })
+  let count = 0
+  const store = createChatStore({
+    document: page, onActivity: replayed,
+    call(op, payload, signal) {
+      validate(op, payload)
+      if (op === 'partners/chat') return snapshot([user])
+      if (++count === 1) return { cursor: { epoch: 'e', seq: events.length }, events }
+      return new Promise(resolve => signal.addEventListener('abort', resolve, { once: true }))
+    },
+  })
+  const stop = store.watch('p')
+  try {
+    await done
+    assert.equal(store.get('p').streaming.text, '')
+    const expected = [user, use, approval, rewritten, assistant]
+    assert.deepEqual(store.get('p').messages, expected)
+    assert.deepEqual(mergePage(messages, [rewritten, assistant]), expected)
+    const timeline = buildTimeline(store.get('p').messages)
+    assert.deepEqual(timeline.map(item => item.kind), ['user', 'work', 'assistant'])
+    assert.equal(timeline[1].steps.length, 1)
+    assert.equal(timeline[1].steps[0].result.content.text, 'summary')
+    assert.deepEqual(timeline[1].decisions.map(item => item.message.id), ['m3'])
+  } finally { stop(); store.dispose() }
+})
+
+test('editing a queued message holds the input, preserves stored attachments and restores the earlier draft', async () => {
+  const calls = []
+  const store = createChatStore({ document: new EventTarget(), call(op, value) {
+    calls.push([op, validate(op, value)])
+    return { heldMs: 60000 }
+  } })
+  const content = {
+    text: 'queued', images: [{ id: 'a'.repeat(64), mediaType: 'image/png', name: 'img.png' }],
+    files: [{ id: 'b'.repeat(64), name: 'file.md' }], quote: { messageId: 'm1' },
+  }
+  try {
+    store.updateDraft('p', draft => ({ ...draft, text: 'not sent yet' }))
+    assert.equal(await store.startEdit('p', { id: 'i', content }), true)
+    assert.equal(await store.startEdit('p', { id: 'other', content }), false)
+    store.updateDraft('p', draft => ({ ...draft, text: 'edited' }))
+    assert.equal(await store.submit('p'), true)
+    assert.equal(store.draft('p').text, 'not sent yet')
+    assert.deepEqual(calls[1], ['partners/queue/edit', { chatId: 'p', inputId: 'i', ...content, text: 'edited' }])
+    await store.startEdit('p', { id: 'i', content })
+    store.cancelEdit('p')
+    await new Promise(resolve => setImmediate(resolve))
+    await store.removeQueued('p', 'i')
+    await store.resumeQueue('p')
+    assert.deepEqual(calls.map(([op]) => op.split('/').at(-1)), ['hold', 'edit', 'hold', 'release', 'remove', 'resume'])
+  } finally { store.dispose() }
+})
+
+test('deliverables stay inside the active project and release a cancelled save grant', async () => {
+  const workspace = { id: 'project', path: '/work/alpha' }
+  const file = { workspaceId: 'project', path: 'notes/a b.md' }
+  assert.deepEqual(projectFile(workspace, '/work/alpha/notes/a%20b.md#L2'), file)
+  assert.deepEqual(projectFile(workspace, './notes/a b.md'), file)
+  assert.deepEqual(projectFile({ ...workspace, path: 'C:/work' }, 'C:\\work\\notes\\a b.md'), file)
+  for (const path of ['../b', '%2e%2e/b', '/work/alpha-other/b', 'file:///tmp/test', 'javascript:run()', 'bad%xx', 'https://example.test/a']) {
+    assert.equal(projectFile(workspace, path), null)
+  }
+  const linked = [{ ...workspace, base: 'alpha/' }]
+  assert.deepEqual(projectFile(linked, 'alpha/notes/a%20b.md'), file)
+  assert.equal(projectFile(linked, 'beta/notes/a%20b.md'), null)
+  assert.equal(projectFile(linked, 'alpha/../beta/file'), null)
+  const use = { content: { name: 'present', arguments: JSON.stringify({ files: [{ path: file.path }, { path: file.path }] }) } }
+  assert.deepEqual(presented([{ use }, { use, result: { content: { isError: true } } }]), [])
+  assert.deepEqual(presented([{ use, result: { content: {} } }]), [file.path])
+  const calls = []
+  await saveDeliverable(async (operation, payload) => {
+    calls.push([operation, payload])
+    return operation === 'project-files/grant' ? { fileId: 'f' } : null
+  }, file)
+  assert.deepEqual(calls, [['project-files/grant', file], ['files/saveAs', { fileId: 'f' }], ['project-files/release', { fileId: 'f' }]])
+})
+
+test('file drops cross the bridge in bounded chunks and reject incomplete reads', async () => {
+  const file = { name: 'photo.png', fileId: 'f', size: 1024 * 1024 + 3 }
+  const reads = []
+  const output = await readGrant((operation, payload) => {
+    validate(operation, payload)
+    reads.push(payload.length)
+    return new Uint8Array(payload.length)
+  }, file)
+  assert.equal(output.type, 'image/png')
+  assert.deepEqual(reads, [1024 * 1024, 3])
+  await assert.rejects(readGrant(() => new Uint8Array(), file), /transfer-failed/)
+})
+
+test('switching from a project preserves only its own state; unknown outcomes survive restart and are queried before another send', async t => {
+  const page = new EventTarget()
+  const saved = new Map()
+  const actions = []
+  let status = 'unknown'
+  const storage = new Map()
+  function provide(key, value) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, key)
+    Object.defineProperty(globalThis, key, { configurable: true, value })
+    t.after(() => { if (previous) Object.defineProperty(globalThis, key, previous); else delete globalThis[key] })
+  }
+  provide('document', page)
+  provide('localStorage', {
+    getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key),
+  })
+  page.vora = { subscribe: () => () => {}, async request(op, value) {
+    validate(op, value)
+    const id = value.chatId
+    actions.push([op, value])
+    switch (op) {
+      case 'host/status': return { state: 'ready' }
+      case 'partners/projects': return { projects: [] }
+      case 'workspaces/list': return { workspaces: [] }
+      case 'tasks/draft': return { id: 'project' }
+      case 'draft/get': return saved.get(id) || { revision: 0, text: '' }
+      case 'draft/save': {
+        assert.equal(value.revision, saved.get(id)?.revision ?? 0)
+        const next = { revision: value.revision + 1, text: value.text }
+        saved.set(id, next)
+        return next
+      }
+      case 'partners/chat': return Object.freeze(snapshot([]))
+      case 'partners/status': return { status }
+      case 'partners/send': throw Object.assign(new Error(), { code: 'unknown-outcome' })
+      case 'partners/steer': return { duplicate: false }
+      case 'partners/compact': return { compacted: true }
+      case 'partners/respond': return {}
+      default: throw new Error('unexpected operation ' + op)
+    }
+  } }
+  provide('window', page)
+  let view
+  const start = async () => {
+    const session = taskSession(value => { view = value }, () => {}, () => true)
+    await new Promise(resolve => setImmediate(resolve))
+    return session
+  }
+  let session = await start()
+  t.after(() => session.dispose())
+  await session.save('project draft')
+  session.modify({ quote: { messageId: 'q' } })
+  await session.change('partner')
+  assert.equal(view.draft.quote, null)
+  await session.save('partner draft')
+  await session.change('project')
+  assert.equal(view.text, 'project draft')
+  assert.equal(view.draft.quote.messageId, 'q')
+  await session.send()
+  assert.equal(view.unknown, true)
+  await session.send()
+  session.dispose()
+  session = await start()
+  assert.equal(view.unknown, true)
+  assert.equal(view.text, 'project draft')
+  status = 'accepted'
+  await session.query()
+  assert.equal(view.text, '')
+  assert.equal(view.unknown, false)
+  assert.equal(actions.filter(([op]) => op === 'partners/send').length, 1)
+  assert.equal(saved.get('partner').text, 'partner draft')
+  status = 'unknown'
+  await session.query()
+  assert.equal(view.unknown, false, 'a removed queue entry must not lock the composer')
+  await session.save('steer')
+  await session.send(true)
+  assert.equal(actions.find(([op]) => op === 'partners/steer')[1].text, 'steer')
+  await session.save('/compact')
+  await session.compact(true)
+  assert.equal(view.text, '')
+  assert.equal(view.status, 'compacted')
+  await Promise.all(['allow', 'reject'].map(decision => session.respond({ id: 'i' }, { decision })))
+  assert.equal(actions.filter(([op]) => op === 'partners/respond').length, 1)
+})

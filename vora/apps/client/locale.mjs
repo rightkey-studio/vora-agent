@@ -1,6 +1,8 @@
 /** Application shell labels. The active product owns its page-specific text. */
 export const strings = {
   zh: {
+    schedules: '自动化任务', jobs: '后台作业', progress: '任务进度', workspace: '工作区', mcp: 'MCP 工具',
+    createPartner: '新建伙伴', manage: '伙伴设置', addProject: '添加文件夹', split: '分栏', fullPanel: '全屏', closePanel: '收起右侧边栏',
     dismiss: '关闭', partners: '伙伴', projects: '项目', dialogues: '对话', 'dsh-content': '内容运营', settings: '设置', more: '更多',
     collapse: '收起侧栏', expand: '展开侧栏', navigation: '自定义导航', chat: '对话', full: '打开完整对话',
     close: '关闭对话', back: '返回内容运营', parse: '解析', none: '还没有对话', untitled: '新任务',
@@ -13,6 +15,8 @@ export const strings = {
     offline: '连接中断，正在恢复。', restored: '已重新连接', unavailable: '连接失败，请重新启动应用。',
   },
   en: {
+    schedules: 'Automation', jobs: 'Background jobs', progress: 'Task progress', workspace: 'Workspace', mcp: 'MCP tools',
+    createPartner: 'New partner', manage: 'Partner settings', addProject: 'Add folder', split: 'Split view', fullPanel: 'Full screen', closePanel: 'Close sidebar',
     dismiss: 'Close', partners: 'Partners', projects: 'Projects', dialogues: 'Chats', 'dsh-content': 'Content', settings: 'Settings', more: 'More',
     collapse: 'Collapse sidebar', expand: 'Expand sidebar', navigation: 'Customize navigation', chat: 'Chat', full: 'Open full chat',
     close: 'Close chat', back: 'Back to content', parse: 'Parse', none: 'No chats yet', untitled: 'New task',

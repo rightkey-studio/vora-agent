@@ -1,10 +1,16 @@
 /** Browser-safe operations shared by the renderer, desktop broker and Host. */
+import { operations as workspace } from './workspace.mjs'
+import { operations as automation } from './automation.mjs'
 import { navigation } from './navigation.mjs'
 
 const messages = {
   'unknown-outcome': '执行结果未知，请查询原请求',
   conflict: '记录已发生变化，请刷新后重试',
   'access-denied': '当前操作未获授权',
+  'invalid-input': '请检查消息的长度和附件数量',
+  'invalid-attachment': '附件无法读取，请重新添加',
+  'partner-unavailable': '请恢复伙伴后重试',
+  'input-sent': '原消息已发送',
   'not-found': '未找到对应记录',
   'host-closed': '运行服务已关闭',
   'invalid-argument': '请求参数无效',
@@ -46,8 +52,15 @@ const name = value => id(value) && value.length <= 255 && !/[\\/:*?"<>|\x00-\x1f
 const engine = value => value === 'dsh' || value === 'codex'
 const data = value => typeof value === 'string' && value.length <= 32 * 1024 * 1024 && /^[A-Za-z0-9+/]*={0,2}$/u.test(value)
 const mediaType = value => ['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(value)
+const attachmentId = value => typeof value === 'string' && /^[0-9a-f]{64}$/u.test(value)
+const storedImage = shape({ id: attachmentId, mediaType }, { name })
+const storedFile = shape({ id: attachmentId, name })
+const newImage = shape({ data, mediaType }, { name })
+const newFile = shape({ data, name }, { mediaType: id })
 const content = {
-  text, images: list(shape({ data, mediaType }, { name })), files: list(shape({ data, name }, { mediaType: id })),
+  text: value => text(value) && value.length <= 100_000,
+  images: list(item => storedImage(item) || newImage(item), 4),
+  files: list(item => storedFile(item) || newFile(item), 10),
   quote: value => value === null || shape({ messageId: id })(value),
 }
 const message = (required, extra) => {
@@ -55,14 +68,23 @@ const message = (required, extra) => {
   return value => check(value) && Boolean(value.text?.trim() || value.images?.length || value.files?.length)
 }
 const approval = shape({ decision: value => value === 'allow' || value === 'reject' })
-const questions = shape({ answers: list(shape({ id }, { selected: list(text), text, other: text })) })
+const questions = shape({ answers: list(shape({ id }, { selected: list(text), custom: text })) })
 const empty = shape()
+const partner = { partnerId: id }
+const booleanFlag = value => typeof value === 'boolean'
+const memoryEntry = { ...partner, filename: name, expectedUpdatedAt: id }
 const chat = { chatId: id }
 const queued = { ...chat, inputId: id }
 const model = { ...chat, provider: id, model: id }
 const owner = { ...chat, workspaceId: id }
 const terminal = { ...owner, terminalId: id }
 const validators = {
+  ...workspace, ...automation,
+  'tools/mcp': shape(chat),
+  'feedback/get': shape({ ...chat, seq: positive }),
+  'feedback/set': shape({ ...chat, seq: positive, version: value => value === null || id(value),
+    rating: value => value === null || value === 'positive' || value === 'negative' },
+    { note: value => id(value) && value.length <= 500 }),
   'host/status': empty,
   'partners/list': empty,
   'partners/create': shape({ name: id }, { avatar: text }),
@@ -71,6 +93,7 @@ const validators = {
   'partners/send': message({ ...chat, clientId: id }, { timeZone: id }),
   'partners/respond': shape({ ...chat, interactionId: id, answer: value => approval(value) || questions(value) }),
   'partners/events': shape({ ...chat, cursor: shape({ epoch: id, seq: count }) }),
+  'partners/file': shape({ ...chat, id: attachmentId }),
   'partners/attachment': shape({ ...chat, id, mediaType }),
   'partners/interrupt': shape(chat),
   'partners/compact': shape(chat),
@@ -84,6 +107,34 @@ const validators = {
   'partners/model/set': shape(model, { engine, reasoningEffort: id }),
   'partners/permission/set': shape({ ...chat, mode: id }),
   'partners/projects': shape(chat),
+  'partners/steer': shape({ ...chat, clientId: id, text: value => content.text(value) && value.trim().length > 0 }),
+  'partners/suggestion': shape(chat),
+  'partners/skills': shape(chat),
+  'partners/projects/files': shape(chat),
+  'partners/projects/set': shape({ ...partner, path: id, linked: booleanFlag }),
+  'partners/skills/set': shape({ ...partner, name: id, enabled: booleanFlag }),
+  'partners/skills/remove': shape({ ...partner, name: id }),
+  'partners/avatar/upload': shape({ ...partner, expectedVersion: positive, data, mediaType }),
+  'partners/memory/update': shape(memoryEntry, { title: text, body: text }),
+  'partners/memory/remove': shape(memoryEntry),
+  'partners/memory/user': shape({ ...partner, text }),
+  'partners/model/favorite': shape({ engine, provider: id, model: id, favorite: booleanFlag }),
+  'partners/auxiliary-model/set': shape({ ...partner, provider: id, model: id }),
+  'partners/work-mode/set': shape({ ...partner, preset: id }),
+  'partners/tools': shape(partner),
+  'partners/avatar': shape(partner),
+  'partners/memory': shape(partner),
+  'partners/folder': shape(partner),
+  'partners/folder/open': shape(partner),
+  'partners/projects/pick': shape(partner),
+  'partners/auxiliary-model': shape(partner),
+  'partners/delete': shape(partner),
+  'partners/memory/enabled': shape({ ...partner, enabled: booleanFlag }),
+  'partners/pause': shape({ ...partner, paused: booleanFlag }),
+  'partners/hide': shape({ ...partner, hidden: booleanFlag }),
+  'partners/pin': shape({ ...partner, pinned: booleanFlag }),
+  'partners/engines/codex/restore': empty,
+  'partners/engines/codex/open-app': empty,
   'partners/profile': shape({ partnerId: id }),
   'partners/profile/update': shape({ partnerId: id, expectedVersion: positive }, { name: id, avatar: text, description: text, soul: text }),
   'partners/history/search': shape({ partnerId: id, query: id }),

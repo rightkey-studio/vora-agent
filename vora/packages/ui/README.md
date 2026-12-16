@@ -9,7 +9,7 @@
 | Menu、Tooltip | 触发控件需要转发 ref。Menu 的 items 支持 id、label、icon、disabled、onSelect 和 separator |
 | Dialog | 接受 open、onOpenChange、title、description、trigger、children 和 footer。遮罩点击保留编辑内容 |
 | ScrollArea | ref 指向可滚动的视口。外层必须有可用高度 |
-| Composer | onChange 接收输入文字。header 放置项目选择器，leading 放置附件操作，children 放置模型与权限。sendId 为 stop 时显示停止图标 |
+| Composer | onChange 接收输入文字。header 放置项目选择器，leading 放置附件操作，children 放置模型与权限。sendId 为 stop 时显示停止图标。可选 mainAction 用于伙伴空白输入框的通话按钮 |
 | Message、ToolCard | 传入 role 或 title。业务组件负责生成正文与工具内容 |
 
 ## 旧版视觉依据
@@ -19,3 +19,5 @@
 依据原版新对话、伙伴页、伴随面板、更多菜单和内容解析截图检查布局。工具栏高 52px，按钮直径 36px，边距 8px。输入框沿用原版的 56vh 展开高度和 560px 上限。通话入口由业务层按现有开放状态决定。Tooltip 沿用原版 400ms 延迟。
 
 从仓库根目录执行 `node --test vora/packages/ui/index.test.mjs`。组件测试检查输入法、换行、发送、焦点和下拉触发器。鼠标、窗口缩放、浮层位置和截图对照需要实机验收。
+
+Composer 接受可选的 InputComponent 和 chatId。任务页用这两个参数挂载原版 SuggestingInput，保留命令、技能和引用选择。输入法组合期间的 Enter 和 Shift+Enter 均保留在编辑器中。

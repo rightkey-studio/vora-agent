@@ -144,11 +144,19 @@ export const ScrollArea = forwardRef(function ScrollArea({ className, children, 
 
 /** Shared draft input, preserving composition and multiline keyboard input. */
 export const Composer = forwardRef(function Composer({
-  id, value, onChange, onSend, sendId, sendLabel = '发送', sendDisabled, placeholder, disabled,
-  header, leading, children, className, expandLabel = '展开输入框', shrinkLabel = '收起输入框', ...props
+  id, value, onChange, onSend, InputComponent, chatId, lang, onNotice, onMention, sendId, sendLabel = '发送', sendDisabled, placeholder, disabled,
+  header, leading, children, mainAction, className, expandLabel = '展开输入框', shrinkLabel = '收起输入框', ...props
 }, ref) {
   const [large, setLarge] = useState(false)
   const stop = sendId === 'stop'
+  const field = {
+    ...props, id, className: 'pc-input', rows: 1, disabled, placeholder, 'aria-label': placeholder, value,
+    onKeyDown(event) {
+      if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229 || stop) return
+      event.preventDefault()
+      if (!disabled && !sendDisabled) onSend()
+    },
+  }
   return <div className={classes('pc-composer', className)} data-large={large}>
     {header && <div className="pc-composer-head">{header}</div>}
     <Tooltip label={large ? shrinkLabel : expandLabel}>
@@ -156,23 +164,20 @@ export const Composer = forwardRef(function Composer({
         aria-expanded={large} onClick={() => setLarge(!large)}><Icon name={large ? 'shrink' : 'expand'} size={14} /></Button>
     </Tooltip>
     <div className="pc-composer-field">
-      <textarea ref={ref} id={id} className="pc-input" rows={1} disabled={disabled} placeholder={placeholder}
-        aria-label={placeholder} value={value} onInput={event => onChange(event.currentTarget.value)}
-        onChange={() => {}} onKeyDown={event => {
-          if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229 || stop) return
-          event.preventDefault()
-          if (!disabled && !sendDisabled) onSend()
-        }} {...props} />
+      {InputComponent && chatId
+        ? <InputComponent {...field} inputRef={ref} call={window.vora.request} chatId={chatId}
+            onText={onChange} onMention={onMention} readOnly={disabled} />
+        : <textarea ref={ref} {...field} onInput={event => onChange(event.currentTarget.value)} onChange={() => {}} />}
     </div>
     <div className="pc-composer-tools">
       {leading && <div className="pc-composer-add">{leading}</div>}
       {children}
-      <Tooltip label={sendLabel}>
+      {mainAction ?? <Tooltip label={sendLabel}>
         <Button id={sendId} className="pc-composer-main" size="icon" variant="primary"
           aria-label={sendLabel} disabled={disabled || sendDisabled} onClick={() => onSend()}>
           <Icon name={stop ? 'stop' : 'arrowUp'} size={18} />
         </Button>
-      </Tooltip>
+      </Tooltip>}
     </div>
   </div>
 })

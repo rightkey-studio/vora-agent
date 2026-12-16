@@ -138,6 +138,9 @@ export function createWorkspace() {
 
   return {
     grantFile: path => remember(files, path),
+    fileName: fileId => basename(check(files.get(fileId)).path),
+    revokeDirectory: projectId => directories.delete(projectId),
+    revokeFile: fileId => files.delete(fileId),
     grantDirectory: path => remember(directories, path),
     request, media,
     close() {

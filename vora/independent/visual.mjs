@@ -15,16 +15,22 @@ const errors = []
 function install({ theme, lang, wide }) {
   localStorage.setItem('vora.shell.v1', JSON.stringify({ theme, lang }))
   localStorage.setItem('activeChat', 'vora')
-  const partner = { id: 'vora', name: wide ? 'A long partner name · 很长的伙伴名称'.repeat(7) : 'Vora' }
+  const engine = { id: 'dsh', available: true }
+  const partner = { id: 'vora', kind: 'default', status: 'active', running: false, engine, name: wide ? 'A long partner name · 很长的伙伴名称'.repeat(7) : 'Vora' }
   let prefs = { apps: { order: [], placement: {} }, collapsed: { partners: false, projects: false, dialogues: false } }
-  let draft = { text: '', revision: 0 }
+  const task = { id: 'home', kind: 'dialogue', project: null, title: '', running: false, engine }
+  const snapshot = {
+    messages: [], hasMore: false, interactions: [], queue: { inputs: [], paused: false },
+    streaming: { text: '', reasoning: '' }, cursor: { epoch: 'visual', seq: 0 },
+  }
+  const drafts = new Map()
   const values = {
-    'partners/list': { partners: [partner] }, 'tasks/list': { tasks: [] },
+    'partners/list': { partners: [partner], hidden: [] }, 'partners/projects': { projects: [] }, 'tasks/list': { tasks: [] },
     'workspaces/list': { workspaces: [{ id: 'test', title: 'default-workspace', path: '/test' }] },
-    'partners/chat': { messages: [], interactions: [], partner }, 'host/status': { state: 'ready' },
-    'partners/model': { route: { engine: 'dsh', provider: 'deepseek', model: 'deepseek-flash' },
-      catalog: { sources: [{ id: 'deepseek', engine: 'dsh', models: [{ id: 'deepseek-flash', name: 'deepseek-flash' }] }] },
-      permissionModes: { current: 'ask', options: ['ask'] } },
+    'partners/chat': { ...snapshot, partner }, 'host/status': { state: 'ready' },
+    'partners/model': { engine: 'dsh', pending: false, picks: { favorites: [], recent: [] }, route: { engine: 'dsh', provider: 'deepseek', model: 'deepseek-flash' },
+      catalog: { failures: [], sources: [{ id: 'deepseek', name: 'DeepSeek', engine: 'dsh', models: [{ id: 'deepseek-flash', name: 'deepseek-flash' }] }] },
+      permissionModes: { current: 'ask', options: [{ id: 'ask', name: '请求批准' }, { id: 'full', name: '完全访问' }] } },
     'partners/model/describe': { efforts: [{ id: 'high', name: 'High' }], defaultEffort: 'high' },
   }
   const listeners = new Set()
@@ -33,10 +39,14 @@ function install({ theme, lang, wide }) {
     async request(op, payload) {
       if (op === 'navigation/get') return prefs
       if (op === 'navigation/set') return prefs = payload
-      if (op === 'tasks/draft') return { id: 'home' }
-      if (op === 'partners/chat' && payload.chatId === 'home') return { messages: [], interactions: [], task: { running: false } }
-      if (op === 'draft/get') return draft
-      if (op === 'draft/save') return draft = { text: payload.text, revision: draft.revision + 1 }
+      if (op === 'tasks/draft') return task
+      if (op === 'partners/chat' && payload.chatId === 'home') return { ...snapshot, task }
+      if (op === 'draft/get') return drafts.get(payload.chatId) ?? { chatId: payload.chatId, text: '', revision: 0 }
+      if (op === 'draft/save') {
+        const draft = { chatId: payload.chatId, text: payload.text, revision: payload.revision + 1 }
+        drafts.set(payload.chatId, draft)
+        return draft
+      }
       if (!(op in values)) throw Error(op)
       return values[op]
     },

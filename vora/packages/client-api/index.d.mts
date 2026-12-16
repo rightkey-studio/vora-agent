@@ -1,9 +1,14 @@
 /** Validated request payloads and client-visible results. */
+import type { WorkspaceCalls } from './workspace.mjs'
+import type { AutomationOperations } from './automation.mjs'
 type Navigation = {
   collapsed: Record<'partners' | 'projects' | 'dialogues', boolean>
   apps: { order: string[]; placement: Record<string, 'top' | 'more' | 'hidden'> }
 }
+type Feedback = { rating: 'positive' | 'negative'; note: string; version: string }
 type Empty = Record<string, never>
+type Partner = { partnerId: string }
+type MemoryEntry = Partner & { filename: string; expectedUpdatedAt: string }
 type Chat = { chatId: string }
 type Queued = Chat & { inputId: string }
 type Owner = Chat & { workspaceId: string }
@@ -16,17 +21,20 @@ type Model = Chat & { provider: string; model: string; engine?: Engine }
 type Media = 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif'
 type Message = {
   text?: string
-  images?: { mediaType: Media; data: string; name?: string }[]
-  files?: { name: string; data: string; mediaType?: string }[]
+  images?: ({ mediaType: Media; name?: string } & ({ data: string } | { id: string }))[]
+  files?: ({ name: string } & ({ data: string; mediaType?: string } | { id: string }))[]
   quote?: { messageId: string } | null
 }
-type Answer = { decision: 'allow' | 'reject' } | { answers: { id: string; selected?: string[]; text?: string; other?: string }[] }
+type Answer = { decision: 'allow' | 'reject' } | { answers: { id: string; selected?: string[]; custom?: string }[] }
 type Draft = Chat & { text: string; revision: number }
 type Task = { id: string; kind: 'dialogue' | 'project'; title: string; project: null | { name: string; path: string } }
 type Detail = Record<string, unknown>
 
 /** Operation to request and result tuple. Plugin-owned records retain their own fields. */
-export interface Calls {
+export interface Calls extends WorkspaceCalls, AutomationOperations {
+  'tools/mcp': [Chat, { servers: {name:string;state:string;count:number}[]; tools: string[] }]
+  'feedback/get': [Chat & { seq: number }, Feedback | null]
+  'feedback/set': [Chat & { seq: number; rating: Feedback['rating'] | null; note?: string; version: string | null }, Feedback | null]
   'host/status': [Empty, { state: string; protocol: number; capabilities: string[]; generation?: string }]
   'partners/list': [Empty, { partners: Detail[]; hidden: Detail[] }]
   'partners/create': [{ name: string; avatar?: string }, Detail]
@@ -35,6 +43,7 @@ export interface Calls {
   'partners/send': [Chat & Message & { clientId: string; timeZone?: string }, Detail]
   'partners/respond': [Chat & { interactionId: string; answer: Answer }, Empty]
   'partners/events': [Chat & { cursor: Cursor }, { reset: true } | { cursor: Cursor; events: Detail[] }]
+  'partners/file': [Chat & { id: string }, { data: string }],
   'partners/attachment': [Chat & { id: string; mediaType: Media }, { data: string }]
   'partners/interrupt': [Chat, unknown]
   'partners/compact': [Chat, { compacted: boolean }]
@@ -48,6 +57,34 @@ export interface Calls {
   'partners/model/set': [Model & { reasoningEffort?: string }, Detail]
   'partners/permission/set': [Chat & { mode: string }, Detail]
   'partners/projects': [Chat, { projects: Detail[] }]
+  'partners/steer': [Chat & { clientId: string; text: string }, Detail],
+  'partners/suggestion': [Chat, Detail],
+  'partners/skills': [Chat, Detail],
+  'partners/projects/files': [Chat, Detail],
+  'partners/projects/set': [Partner & { path: string; linked: boolean }, Detail],
+  'partners/skills/set': [Partner & { name: string; enabled: boolean }, Detail],
+  'partners/skills/remove': [Partner & { name: string }, Detail],
+  'partners/avatar/upload': [Partner & { expectedVersion: number; data: string; mediaType: Media }, Detail],
+  'partners/memory/update': [MemoryEntry & { title?: string; body?: string }, Detail],
+  'partners/memory/remove': [MemoryEntry, Detail],
+  'partners/memory/user': [Partner & { text: string }, Detail],
+  'partners/model/favorite': [Omit<Model, 'chatId'> & { engine: Engine; favorite: boolean }, Detail],
+  'partners/auxiliary-model/set': [Partner & { provider: string; model: string }, Detail],
+  'partners/work-mode/set': [Partner & { preset: string }, Detail],
+  'partners/tools': [Partner, Detail],
+  'partners/avatar': [Partner, Detail],
+  'partners/memory': [Partner, Detail],
+  'partners/folder': [Partner, Detail],
+  'partners/folder/open': [Partner, Detail],
+  'partners/projects/pick': [Partner, Detail],
+  'partners/auxiliary-model': [Partner, Detail],
+  'partners/delete': [Partner, Detail],
+  'partners/memory/enabled': [Partner & { enabled: boolean }, Detail],
+  'partners/pause': [Partner & { paused: boolean }, Detail],
+  'partners/hide': [Partner & { hidden: boolean }, Detail],
+  'partners/pin': [Partner & { pinned: boolean }, Detail],
+  'partners/engines/codex/restore': [Empty, Detail],
+  'partners/engines/codex/open-app': [Empty, Detail],
   'partners/profile': [{ partnerId: string }, Detail]
   'partners/profile/update': [{ partnerId: string; expectedVersion: number; name?: string; avatar?: string; description?: string; soul?: string }, Detail]
   'partners/history/search': [{ partnerId: string; query: string }, Detail]

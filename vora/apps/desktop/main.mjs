@@ -168,7 +168,8 @@ async function start() {
   window = createWindow()
   tray = installMenu({ icon, show, send })
   const test = testMode ? await import('./self-test.mjs') : undefined
-  bridge = createBridge({ window, workspace, supervisor, choose: test ? test.picker(root) : dialog.showOpenDialog })
+  bridge = createBridge({ window, workspace, supervisor, choose: test ? test.picker(root) : dialog.showOpenDialog,
+    saveAs: test ? async (_window, { defaultPath }) => ({ canceled: false, filePath: join(root, 'saved-' + defaultPath) }) : dialog.showSaveDialog })
   ipcMain.handle('vora:request', bridge.request)
   ipcMain.handle('vora:drop', bridge.drop)
   report.phase = 'page'

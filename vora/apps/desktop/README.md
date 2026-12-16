@@ -12,20 +12,29 @@ Vora Client -> preload.cjs -> bridge.mjs -> supervisor.mjs -> Host
 
 ## 页面接口
 
-`window.vora.request(operation, payload, id?)` 返回 Promise。失败时页面读取错误消息中的稳定代码。跨进程传输排除原始异常信息。可选的请求标识供 `desktop/cancel` 使用。业务去重使用业务请求自己的 `clientId`。
+`window.vora.request(operation, payload, id?)` 返回 Promise。失败时页面读取拒绝对象的 `code`。其 `message` 字段携带同一个稳定代码。跨进程传输排除原始异常信息。可选的请求标识供 `desktop/cancel` 使用。业务去重使用业务请求自己的 `clientId`。
 
 | 操作 | 参数 | 返回 |
 | --- | --- | --- |
 | `desktop/pickDirectory` | `{}` | `{projectId}` 或取消时的 `null` |
 | `desktop/pickFiles` | `{}` | `{fileId,name,size}` 数组，取消时为空 |
+| `desktop/addProject` | `{}` | 由系统选择器授权后登记的项目。取消时返回 `null` |
+| `files/saveAs` | `{fileId}` | 系统另存为对话框返回目标路径后，流式复制到新文件。取消时返回 `null`，同名文件保留 |
+| `project-files/*` | `{workspaceId,path}` 等 | 见[项目文件服务](../../packages/runtime-adapter/README.md) |
 | `desktop/cancel` | `{id}` | 是否找到待处理请求 |
 | `files/*` | [客户端 API](../../packages/client-api/index.mjs)规定的参数 | [窗口授权](../../packages/runtime-adapter/index.mjs)限定的结果 |
 
 `window.vora.subscribe(listener)` 返回取消订阅函数。主进程转发 Host 事件、菜单命令 `desktop.command` 和打开请求 `desktop.link`。原生拖放产生 `desktop.files` 或 `desktop.error`。页面通过 `/media/<fileId>` 读取授权媒体。授权在桌面退出时失效。
 
+## 工作区网页预览
+
+[网页预览](preview.mjs) 为每个新地址创建独立内存分区和 WebContentsView。主进程限制视图范围。客户网页无法取得 Vora 的 preload、Node 权限、设备权限、下载或弹窗。关闭预览时主进程移除视图并关闭对应网页。
+
+原版浏览器允许 HTTP(S)。独立客户端将公网地址限制为默认端口的 HTTPS 域名。用户明确输入 `localhost`、`127.0.0.1`、`[::1]` 时，浏览器允许指定的 HTTP(S) 地址。Host 排除自身监听端口。本机页面的请求和跳转必须保持原协议、主机和端口。
+
 ## 自检
 
-1. 从仓库根目录运行 `node --test vora/apps/desktop/desktop.test.mjs vora/apps/desktop/native-test.test.mjs`。
+1. 从仓库根目录运行 `node --test vora/apps/desktop/*.test.mjs`。
 2. macOS 在签名前编译测试专用模块。将下方的 `NODE_HEADERS` 指向 Node 的头文件目录，`APP` 指向已打包应用的 `Contents/Resources/app`。Windows 通过独立 Node 进程加载运行时自带的 Koffi。启动脚本须把 Node 可执行文件的绝对路径传入 `VORA_NODE_BINARY`。
 3. 使用 `VORA_NATIVE_CI=1 node vora/independent/desktop-test.mjs <安装目录>` 启动隔离验收。Windows 在启动前设置同名环境变量。
 4. 检查退出码和脚本输出。应用将已通过的检查与最后阶段写入测试目录中的 `desktop.json`。启动脚本读取报告后清理临时目录。应用自检超时为 90 秒，关闭流程最多额外等待 8 秒。
@@ -39,3 +48,7 @@ clang -fobjc-arc -bundle -undefined dynamic_lookup -framework AppKit -I "$NODE_H
 启用 `VORA_NATIVE_CI=1` 后，测试向本应用定向发送设置快捷键，检查渲染层收到命令。原生文件面板测试检查真实打开、取消和空结果。macOS 的系统面板在程序调用确认操作时抛出异常。成功选择文件的测试使用固定样本替代系统对话框返回值。真实用户确认选择文件仍需手动验证。
 
 2026-12-17 在 macOS arm64 的独立安装副本执行 17 项自检，全部通过。Windows 原生测试结果以 Windows 验收记录为准。
+
+工作区自检通过临时目录和本机回环服务器验证项目登记、文本编辑、外部变更、终端中断、网页隔离与释放、移除项目后的文件保留。固定样本提供选择目录的返回值。
+
+[语音自检](voice-test.mjs) 拦截麦克风请求，验证任务与伙伴的语音提示、输入焦点及草稿保存。测试要求麦克风调用次数为零。2026-12-17 的 macOS arm64 独立副本通过默认模式 22 项检查。

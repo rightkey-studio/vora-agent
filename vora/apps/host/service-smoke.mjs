@@ -38,6 +38,7 @@ async function verify(service, root, mode, ctx) {
   const { request } = service
   if (mode === 'terminal') return verifyTerminal(ctx, request, root)
   const file = join(root, 'task.json')
+  const effects = () => readFileSync(join(root, 'home', 'approval-test.log'), 'utf8').trim().split('\n')
   if (mode === 'resume') {
     const payload = JSON.parse(readFileSync(file, 'utf8'))
     const { chatId, clientId, text } = payload
@@ -45,9 +46,16 @@ async function verify(service, root, mode, ctx) {
     assert((await request('partners/send', payload)).duplicate)
     assert.equal((await request('draft/get', { chatId })).text, 'draft')
     const snapshot = await request('partners/chat', { chatId })
+    assert.equal(effects().length, 1)
+    assert.equal(snapshot.interactions.length, 0)
+    await assert.rejects(request('partners/respond', JSON.parse(readFileSync(join(root, 'closed.json'), 'utf8'))), { code: 'not-found' })
     assert.equal(snapshot.messages.filter(row => row.clientId === clientId).length, 1)
     await assert.rejects(request('partners/send', { ...payload, text: text + '?' }), { code: 'conflict' })
     const signal = AbortSignal.timeout(10000)
+    const target = { chatId, seq: snapshot.messages.find(row => row.role === 'assistant').seq }
+    const saved = await request('feedback/get', target)
+    assert.equal(saved.rating, 'positive')
+    assert.equal(await request('feedback/set', { ...target, rating: null, version: saved.version }), null)
     const before = snapshot.messages.filter(row => row.role === 'assistant').length
     await request('partners/send', { chatId, clientId: randomUUID(), text: 'continue' }, signal)
     let restored = await request('partners/chat', { chatId }, signal)
@@ -81,17 +89,45 @@ async function verify(service, root, mode, ctx) {
   assert.equal((await request('partners/status', { chatId, clientId: payload.clientId })).status, 'unknown')
   await assert.rejects(request('partners/send', payload, AbortSignal.abort()), { code: 'cancelled' })
   assert.equal((await request('partners/send', payload)).duplicate, false)
-  await wait(chat => chat.messages.some(row => row.content.text === 'offline-ok'))
+  const first = await wait(chat => !chat.task.running && chat.messages.some(row => row.content.text === 'offline-ok'))
+  const target = { chatId, seq: first.messages.find(row => row.role === 'assistant').seq }
+  assert.equal(await request('feedback/get', target), null)
+  const rate = { ...target, rating: 'positive', version: null }
+  const saved = await request('feedback/set', rate)
+  assert.deepEqual(await request('feedback/set', rate), saved)
+  await assert.rejects(request('feedback/set', { ...rate, rating: 'negative' }), { code: 'conflict' })
+  await assert.rejects(request('feedback/get', { chatId, seq: first.messages.find(row => row.role === 'user').seq }), { code: 'not-found' })
+  const { servers, tools } = await request('tools/mcp', { chatId })
+  assert(Array.isArray(servers) && Array.isArray(tools))
   writeFileSync(file, JSON.stringify(payload))
-  for (const decision of ['allow', 'stop']) {
-    await request('partners/send', message('#审批'))
+  for (const decision of ['allow', 'reject', 'stop', 'timeout']) {
+    await request('partners/send', message(decision === 'timeout' ? '#审批超时' : '#审批'))
     const chat = await wait(chat => chat.interactions.length === 1)
-    const answer = { chatId, interactionId: chat.interactions[0].id, answer: { decision: 'allow' } }
-    if (decision === 'allow') await request('partners/respond', answer)
-    else assert((await request('partners/interrupt', { chatId })).interrupted)
-    await wait(chat => !chat.interactions.length && !chat.task.running)
+    assert.equal(chat.interactions[0].kind, 'approval')
+    const answer = { chatId, interactionId: chat.interactions[0].id, answer: { decision: decision === 'reject' ? 'reject' : 'allow' } }
+    if (decision === 'allow' || decision === 'reject') await request('partners/respond', answer)
+    if (decision === 'stop') assert((await request('partners/interrupt', { chatId })).interrupted)
+    const settled = await wait(chat => !chat.interactions.length && !chat.task.running)
+    const final = settled.messages.findLast(row => row.role === 'approval')
+    assert.equal(final.content.outcome, decision === 'allow' ? 'allowed' : decision === 'reject' ? 'rejected' : 'cancelled')
     await assert.rejects(request('partners/respond', answer), { code: 'not-found' })
+    assert.equal(effects().length, 1, decision)
   }
+  await request('partners/send', message('#提问'))
+  const pending = await wait(chat => chat.interactions.length === 1)
+  assert.equal(pending.interactions[0].kind, 'question')
+  const answer = { chatId, interactionId: pending.interactions[0].id, answer: { answers: [{ id: 'color', selected: ['蓝色'] }] } }
+  await request('partners/respond', answer)
+  const replied = await wait(chat => !chat.interactions.length && !chat.task.running)
+  assert.deepEqual(replied.messages.findLast(row => row.role === 'ask_user').content.answer, answer.answer)
+  await assert.rejects(request('partners/respond', answer), { code: 'not-found' })
+  await request('partners/send', message('#审批'))
+  const closing = await wait(chat => chat.interactions.length === 1)
+  const late = { chatId, interactionId: closing.interactions[0].id, answer: { decision: 'allow' } }
+  writeFileSync(join(root, 'closed.json'), JSON.stringify(late))
+  await service.close()
+  await assert.rejects(request('partners/respond', late), { code: 'host-closed' })
+  assert.equal(effects().length, 1)
 }
 
 const runtime = realpathSync(process.argv[2])

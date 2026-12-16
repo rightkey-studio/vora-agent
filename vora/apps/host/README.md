@@ -27,3 +27,5 @@ node vora/apps/host/integration.mjs RUNTIME
 ```
 
 首次读取导航偏好时，Host 从当前独立数据目录的 `plugins/assistant/navigation.json` 读取版本 2 或 3。Host 把结果存入 `vora-client-v1.sqlite`，保留原文件。标识冲突、格式错误和未知版本会中止导入。旧版用户目录的复制与切换由迁移计划 M6 管理。
+
+[工具服务](tools.mjs)根据当前会话读取 MCP 工具。它用助手消息序号查找底层事件，再由 messageFeedback 保存评价。Codex 评价只保存在独立客户端数据库。写入请求携带已读版本。相同评价的重复提交返回现值。[自动化服务](automation/README.md)管理执行记录、调度与工作流。验证步骤见[独立运行时](../../independent/README.md)。

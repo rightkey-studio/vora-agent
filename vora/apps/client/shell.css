@@ -24,7 +24,7 @@ html, body, #root { height: 100%; overflow: clip }
   min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap
 }
 .side-rail .partner-row { min-height:48px; font-size:13px; font-weight:500 }
-.partner-row img { width:32px; height:32px; border-radius:50%; object-fit:cover }
+.partner-row .dshp-assistant-avatar { display:grid; place-items:center; flex:none; width:32px; height:32px; border-radius:50%; background:var(--vora-selected) }
 .side-group { margin-top:6px; display:grid; min-width:0; grid-template-columns:minmax(0,1fr) }
 .side-group .side-group-toggle { justify-content:start; font-size:11px; font-weight:600; gap:3px; width:fit-content; padding:0 8px }
 .side-group .side-group-toggle[aria-expanded]:not(:hover) { background:transparent; color:var(--vora-muted) }
@@ -82,3 +82,14 @@ html, body, #root { height: 100%; overflow: clip }
 @keyframes shell-in { from { opacity:0; transform:translateY(4px) } to { opacity:1; transform:translateY(0) } }
 :root[data-motion=reduced] .app-shell *, :root[data-motion=reduced] .app-shell { transition:none; animation:none }
 @media (prefers-reduced-motion:reduce) { .app-shell *, .app-shell { transition:none; animation:none } }
+.side-group, .partner-item, .workspace-panel { position:relative; min-width:0; min-height:0 }
+.side-group > .vora-button[data-size=icon], .partner-item > .vora-button[data-size=icon] { position:absolute; top:3px; right:6px; z-index:2 }
+.partner-item > .vora-button[data-size=icon] { top:10px }
+.partner-item:not(:hover,:focus-within) > .vora-button[data-size=icon] { opacity:0 }
+.partner-item .partner-row { padding-right:40px }
+.partner-item .partner-row[aria-current] { background:var(--vora-selected) }
+.workspace-panel .project-page { height:100% }
+.app-stage[data-split=true] { grid-template-columns:minmax(0,1fr) clamp(440px,50%,680px) }
+.feedback-options { display:flex; gap:8px; flex-wrap:wrap; border:none; padding:8px 0 }
+.feedback-options textarea { flex-basis:100%; min-height:96px; padding:10px }
+.mcp-body { margin:auto; max-width:800px; padding:24px; overflow-wrap:anywhere }

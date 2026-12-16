@@ -41,7 +41,7 @@ write('package.json', { name: 'vora-agent-independent', productName: 'Vora Agent
 await buildClient(join(app, 'apps/client'))
 for (const path of ['apps/desktop', 'apps/host', 'packages/client-api', 'packages/runtime-adapter']) {
   cpSync(join(root, path), join(app, path), { recursive: true, filter: file =>
-    !/(?:\.test\.mjs|\.md|\.d\.mts|^service-smoke\.mjs$|^integration\.mjs$|^node_modules|\.m)$/.test(basename(file)) })
+    !/(?:\.test\.mjs|\.md|\.d\.mts|^(?:.*-)?smoke\.mjs$|^integration\.mjs$|^node_modules|\.m)$/.test(basename(file)) })
 }
 const contract = JSON.parse(readFileSync(join(root, 'apps/host/protocol.json')))
 assert.equal(identity.upstream.commit, contract.engine)
