@@ -26,7 +26,9 @@ export function releaseEntry() {
 
 /** Release notes body: the title as a heading, then the entry's text. */
 export function releaseNotes(entry = releaseEntry()) {
-  return `### ${entry.title}\n\n${entry.body}\n`
+  if (entry.format === 1) return `### ${entry.title}\n\n${entry.body}\n`
+  return `${entry.summary}\n\n` + entry.sections
+    .map(section => `### ${section.emoji} ${section.title}\n\n${section.detail}（${section.authors.map(name => '@' + name).join(' ')}）\n`).join('\n')
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

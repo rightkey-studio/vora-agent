@@ -246,9 +246,11 @@ assert.match(clientBundle, /window\.__ModuleLoader__\.load/)
     document.documentElement.removeAttribute('data-vora-gate')
     await pause()
     const dialog = document.querySelector('.dshp-whatsnew')
-    assert.ok(dialog?.textContent.includes('新版本标题') && !dialog.textContent.includes('旧版本标题'), 'the dialog shows only the unseen entries')
-    assert.notEqual(document.activeElement, dialog.querySelector('.dshp-whatsnew-close'), 'opening does not focus the close button and its tooltip')
-    await React.act(async () => dialog.querySelector('.dshp-whatsnew-close').click())
+    assert.ok(dialog?.textContent.includes('更新公告') && dialog.textContent.includes('新版本标题') && !dialog.textContent.includes('旧版本标题'), 'the dialog opens on the newest unseen entry, one version at a time')
+    assert.ok(dialog.querySelector('.dshp-version-trigger'), 'a version switcher sits in the corner')
+    const confirm = [...dialog.querySelectorAll('button')].find(button => button.textContent === '我知道了')
+    assert.notEqual(document.activeElement, confirm, 'opening does not move focus')
+    await React.act(async () => confirm.click())
     await pause()
     assert.equal(document.querySelector('.dshp-whatsnew'), null)
     assert.deepEqual(updatesPosts, [{ action: 'seen', version: '0.1.2' }])
@@ -466,6 +468,16 @@ assert.doesNotMatch(clientSource, /--sdsh-/, 'the Hub reads the Vora contract on
     [entry('1.0.0', '2026-12-10', '24:00:00'), '1.0.0.md', /time/], [entry('1.0.0').replace('正文', ''), '1.0.0.md', /body/], [entry('1.0.0').replace('标题', '字'.repeat(41)), '1.0.0.md', /title/], ['正文', '1.0.0.md', /front matter/]]) {
     assert.throws(() => parseEntry(text, file), rule)
   }
+  // The sectioned format: a summary, then topics of an emoji and title, @authors and one detail.
+  const sectioned = body => `---\nversion: 1.0.0\ndate: 2026-12-10\ntime: 10:00:00\nsummary: 一句话摘要\n---\n${body}`
+  const parsed = parseEntry(sectioned('## 🔄 更新不再卡住\n@castlexu @ann\n第一行，\n第二行。\n\n## 🪟 Windows 版补齐\n@castlexu\n细节。'), '1.0.0.md')
+  assert.deepEqual([parsed.format, parsed.summary, parsed.sections.length], [2, '一句话摘要', 2])
+  assert.deepEqual(parsed.sections[0], { emoji: '🔄', title: '更新不再卡住', authors: ['castlexu', 'ann'], detail: '第一行，第二行。' })
+  for (const [body, rule] of [['正文', /start with a ## section/], ['## 没有表情\n@a\n细节', /heading/], ['## 🔄 标题\ncastlexu\n细节', /authors/],
+    ['## 🔄 标题\n@a', /detail/], ['## 🔄 标题\n@a\n- 列表', /without bullets/], [Array.from({ length: 6 }, () => '## 🔄 标题\n@a\n细节').join('\n'), /1–5 sections/]]) {
+    assert.throws(() => parseEntry(sectioned(body), '1.0.0.md'), rule)
+  }
+  assert.throws(() => parseEntry(sectioned('## 🔄 标题\n@a\n细节').replace('summary', 'type: fix\nsummary'), '1.0.0.md'), /instead of type/)
   readChangelog()
   const directory = await mkdtemp(join(tmpdir(), 'hub-changelog-'))
   try {
@@ -547,6 +559,11 @@ assert.doesNotMatch(clientSource, /--sdsh-/, 'the Hub reads the Vora contract on
       { plugins: [{ ...entry(names[0]), name: '@dsh-plugins/../x' }] }, { plugins: [{ ...entry(names[0]), url: 'file:///etc/passwd' }] }, { plugins: [{ ...entry(names[0]), sha256: 'x' }] }]) {
       assert.throws(() => parseFeed(feedOf(bad)), /plugins\.json/)
     }
+    // The feed carries the new version's changelog entry, so installed copies can show it before they have it.
+    const note = '---\nversion: 0.1.3\ndate: 2026-12-10\ntime: 10:00:00\nsummary: 摘要\n---\n## 🔄 标题\n@a\n细节'
+    assert.equal(parseFeed(feedOf({ changelog: note })).entry.sections[0].title, '标题')
+    assert.equal(parseFeed(feedOf({})).entry, null)
+    assert.throws(() => parseFeed(feedOf({ changelog: note.replace('0.1.3', '0.1.4') })), /changelog: 0\.1\.4\.md|changelog: .*file name/)
     await assert.rejects(httpGet(`${origin}/loop`), /too many redirects/)
     await assert.rejects(httpGet(`${origin}/missing`), /answered 404/)
     await assert.rejects(httpGet('file:///etc/passwd'), /only http/)
@@ -587,3 +604,18 @@ assert.doesNotMatch(clientSource, /--sdsh-/, 'the Hub reads the Vora contract on
 }
 
 console.log('hub checks passed')
+
+// The update card above the account seat (vora/docs/dsh-plugin/updates.md): a staged plugin set wins over the installer.
+{
+  const { updateCard } = await import('../packages/dsh-hub/dsh/updates-client.js')
+  const entry = { version: '0.1.8', format: 2, summary: 's', sections: [] }
+  const summary = update => ({ current: '0.1.7', update: { entry, received: 50, total: 100, ...update } })
+  assert.deepEqual(updateCard(summary({ phase: 'ready', version: '0.1.8' }), { phase: 'available', version: '0.1.9' }), { version: '0.1.8', entry, action: 'relaunch' })
+  assert.deepEqual(updateCard(summary({ phase: 'downloading', version: '0.1.8' }), null), { version: '0.1.8', entry, progress: 50 })
+  assert.deepEqual(updateCard(summary({ phase: 'installer', version: '0.1.8' }), null), { version: '0.1.8', entry, action: 'installer' })
+  assert.deepEqual(updateCard(summary({ phase: 'latest', version: '0.1.7' }), { phase: 'available', version: '0.1.8' }), { version: '0.1.8', entry, action: 'installer' })
+  assert.deepEqual(updateCard(summary({ phase: 'latest', version: '0.1.7' }), { phase: 'error', version: '0.1.8', failure: 'download' }).action, 'retry')
+  assert.equal(updateCard(summary({ phase: 'latest', version: '0.1.7' }), { phase: 'available', version: '0.1.7' }), null, 'an installer of the running version is not offered')
+  assert.equal(updateCard(summary({ phase: 'latest' }), { phase: 'idle' }), null)
+  assert.equal(updateCard(null, null), null)
+}

@@ -377,12 +377,16 @@ function AccountLauncher({ store, settings, wide, openSettings, settingsShortcut
           h('span', { className: 'vora-account-item-label' }, item.label),
           item.shortcut?.length > 0 && h(ShortcutKeys, { keys: item.shortcut }))))))
   if (!wide) return menu
-  return h('div', { ref: pill, className: 'vora-account', 'data-open': open ? '' : undefined },
-    menu,
-    h(Avatar, { account }),
-    h('span', { className: 'vora-account-name' }, name),
-    h('span', { className: 'vora-account-sub' }, sub),
-    account ? h(CreditsButton, { credits: state.session.credits, pill }) : null)
+  return h('div', { className: 'vora-account-seat' },
+    // dsh-hub puts its update card here, above the seat, so the seat keeps its full width (U-056). It sits outside the
+    // pill: the pill's backdrop filter would otherwise limit the card's glass to the pill's own area.
+    h('div', { className: 'vora-account-above', 'data-vora-account-above': '' }),
+    h('div', { ref: pill, className: 'vora-account', 'data-open': open ? '' : undefined },
+      menu,
+      h(Avatar, { account }),
+      h('span', { className: 'vora-account-name' }, name),
+      h('span', { className: 'vora-account-sub' }, sub),
+      account ? h(CreditsButton, { credits: state.session.credits, pill }) : null))
 }
 
 // Settings › 通用 opens with the Vora account, in the host's preference-row shape: who is signed in and what the

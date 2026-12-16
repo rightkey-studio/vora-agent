@@ -12,6 +12,13 @@ const VERSION = /^(\d+)\.(\d+)\.(\d+)$/
 const TYPES = new Set(['feature', 'improvement', 'fix'])
 const TITLE_LIMIT = 40
 const BODY_LIMIT = 400
+// The sectioned format (format 2): a summary and 1–5 topics, each an emoji, a short title, its authors and one detail.
+const SUMMARY_LIMIT = 40
+const SECTION_LIMIT = 5
+const SECTION_TITLE_LIMIT = 20
+const DETAIL_LIMIT = 120
+const HEADING = /^##\s+(\p{Extended_Pictographic}\uFE0F?(?:\u200D\p{Extended_Pictographic}\uFE0F?)*)\s+(\S.*)$/u
+const AUTHORS = /^@[\w.-]+(?:\s+@[\w.-]+)*$/u
 
 /** Compare two `x.y.z` versions; negative when `a` is older. */
 export function compareVersions(a, b) {
@@ -25,7 +32,44 @@ export function compareVersions(a, b) {
   return 0
 }
 
-/** Parse one entry; throws with the file name and the broken rule. */
+const length = text => [...text].length
+
+function parseSections(body, fileName) {
+  const fail = reason => { throw Error(`${fileName}: ${reason}`) }
+  const lines = body.split('\n').map(line => line.trim())
+  if (lines.find(Boolean) !== undefined && !lines.find(Boolean).startsWith('## ')) fail('the body must start with a ## section')
+  const sections = []
+  for (const line of lines) {
+    if (line.startsWith('## ')) {
+      const heading = HEADING.exec(line)
+      if (!heading) fail(`a section heading must be 「## <emoji> <title>」: ${line}`)
+      if (length(heading[2]) > SECTION_TITLE_LIMIT) fail(`a section title must be at most ${SECTION_TITLE_LIMIT} characters: ${heading[2]}`)
+      sections.push({ emoji: heading[1], title: heading[2].trim(), authors: null, detail: [] })
+    } else if (line) {
+      const section = sections.at(-1)
+      if (section.authors === null) {
+        if (!AUTHORS.test(line)) fail(`the line under 「${section.title}」 must name its authors as @name: ${line}`)
+        section.authors = line.split(/\s+/u).map(name => name.slice(1))
+      } else {
+        if (line.startsWith('- ')) fail(`「${section.title}」 is one detail paragraph, without bullets`)
+        section.detail.push(line)
+      }
+    }
+  }
+  if (sections.length === 0 || sections.length > SECTION_LIMIT) fail(`an entry has 1–${SECTION_LIMIT} sections`)
+  return sections.map(section => {
+    const detail = section.detail.join('')
+    if (section.authors === null) fail(`「${section.title}」 names no authors`)
+    if (!detail || length(detail) > DETAIL_LIMIT) fail(`the detail of 「${section.title}」 must be 1–${DETAIL_LIMIT} characters`)
+    return { emoji: section.emoji, title: section.title, authors: section.authors, detail }
+  })
+}
+
+/**
+ * Parse one entry; throws with the file name and the broken rule. A front matter with `summary` is the sectioned
+ * format (`format: 2`, with `sections`); without it, the earlier single-message format (`format: 1`, with `type`,
+ * `title` and `body`), which released entries keep.
+ */
 export function parseEntry(text, fileName) {
   const match = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text.replaceAll('\r\n', '\n'))
   if (!match) throw Error(`${fileName}: missing front matter`)
@@ -35,16 +79,21 @@ export function parseEntry(text, fileName) {
     if (!field) throw Error(`${fileName}: unreadable front matter line: ${line}`)
     fields[field[1]] = field[2].trim()
   }
-  const { version, date, time, type, title } = fields
+  const { version, date, time, type, title, summary } = fields
   const body = match[2].trim()
   if (!VERSION.test(version ?? '')) throw Error(`${fileName}: version must be x.y.z`)
   if (fileName !== `${version}.md`) throw Error(`${fileName}: file name must be ${version}.md`)
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date ?? '') || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) throw Error(`${fileName}: date must be YYYY-MM-DD`)
   if (!/^([01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(time ?? '')) throw Error(`${fileName}: time must be HH:MM:SS`)
+  if (summary !== undefined) {
+    if (type !== undefined || title !== undefined) throw Error(`${fileName}: a sectioned entry has summary instead of type and title`)
+    if (!summary || length(summary) > SUMMARY_LIMIT) throw Error(`${fileName}: summary must be 1–${SUMMARY_LIMIT} characters`)
+    return { version, date, time, format: 2, summary, sections: parseSections(body, fileName) }
+  }
   if (!TYPES.has(type)) throw Error(`${fileName}: type must be one of ${[...TYPES].join(', ')}`)
-  if (!title || [...title].length > TITLE_LIMIT) throw Error(`${fileName}: title must be 1–${TITLE_LIMIT} characters`)
-  if (!body || [...body].length > BODY_LIMIT) throw Error(`${fileName}: body must be 1–${BODY_LIMIT} characters`)
-  return { version, date, time, type, title, body }
+  if (!title || length(title) > TITLE_LIMIT) throw Error(`${fileName}: title must be 1–${TITLE_LIMIT} characters`)
+  if (!body || length(body) > BODY_LIMIT) throw Error(`${fileName}: body must be 1–${BODY_LIMIT} characters`)
+  return { version, date, time, format: 1, type, title, body }
 }
 
 /**

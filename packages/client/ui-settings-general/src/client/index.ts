@@ -36,7 +36,7 @@ import { SettingsRoot } from './SettingsRoot.tsx'
 import { DesktopUpdateBadge } from './DesktopUpdateIndicator.tsx'
 import type { DesktopUpdateBridge } from '../types.ts'
 import { DesktopChannelSource } from './desktop-channel-source.ts'
-import { DesktopChannelRow, DesktopChannelToast } from './DesktopChannelRow.tsx'
+import { DesktopChannelToast } from './DesktopChannelRow.tsx'
 import { DesktopUpdateSource } from './desktop-update-source.ts'
 import { CloseLabel, HeaderContent, TriggerContent } from './chrome.tsx'
 import { GeneralSection } from './GeneralSection.tsx'
@@ -107,11 +107,8 @@ export function apply(ctx: ClientContext): void {
   if (channelBridge !== undefined) {
     const channel = new DesktopChannelSource(channelBridge)
     ctx.effect(() => () => { channel.dispose() }, 'ui-settings-general: desktop channel')
-    // VORA-PATCH(settings-layout): the channel sits under the running version on the product's Updates page.
-    ctx.slots.inject('settings.updates.item', () => ctx.slots.register({
-      name: 'settings.updates.item', id: 'desktop-update-channel', order: 95, locale: NS,
-      inject: () => ({ hooks: { channel: channel.store }, select: (value: 'nightly' | 'stable') => channel.select(value) }),
-    }, DesktopChannelRow))
+    // VORA-PATCH(update-card): Vora Agent publishes one channel, so the channel choice is not shown; a switch to the
+    // other one would only stop installer updates.
     ctx.slots.inject('shell.overlay', () => ctx.slots.register({
       name: 'shell.overlay', id: 'desktop-channel-toast', locale: NS,
       inject: () => ({ hooks: { channel: channel.store },

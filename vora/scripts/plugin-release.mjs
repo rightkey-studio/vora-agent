@@ -115,7 +115,9 @@ export function pluginFeed(directory, urlOf) {
     return { name, url: urlOf(file), sha256: sha256(path), size: statSync(path).size }
   })
   if (files.length !== plugins.length) throw Error(`plugin feed: ${directory} holds tarballs of another version or plugin`)
-  return { version, shell, required, plugins }
+  // Installed copies show what the new version brings before they have it (dsh-hub reads it with parseEntry).
+  const changelog = readFileSync(join(ROOT, 'vora', 'packages', 'dsh-hub', 'changelog', `${version}.md`), 'utf8')
+  return { version, shell, required, changelog, plugins }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
