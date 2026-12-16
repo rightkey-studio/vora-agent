@@ -75,6 +75,33 @@
 - `<id>.*` 是该插件的私有配置段；Hub 按 configSchema 白名单校验后写入，**所有 `type: secret` 字段及 `apiKey` 永不下发浏览器**，只返回逐字段的已配置布尔值。空 secret 不回写覆盖；较长的 JSON 凭据可声明 `maxLength`，上限 20000。
 - 写路由仅回环 + 同源；文件写前拒符号链接。
 
+## macOS 与 Windows 兼容
+
+Vora Agent 同时发布 macOS 与 Windows，插件、共用脚本和检查默认两边都要能用。只支持一个平台的功能，在另一个平台上写明原因并停在可用的状态，不能让整个插件加载失败。带 KB 编号的规则来自实机问题，诊断过程见对应的[知识库](../development/knowledge-base.md)条目。
+
+**文件与路径**
+
+- 路径用 `node:path` 拼接和解析，不手写分隔符。比较路径前先解析为绝对路径并统一斜杠，Windows 上忽略大小写（KB-314）。
+- 一个设置项填多个路径时不能直接按冒号切分，盘符里有冒号；用分号或换行，兼容冒号时要保留盘符（KB-314）。
+- 目录改名和删除会因杀毒软件或其他程序短暂占用而报 `EPERM`、`EBUSY`、`EACCES`，Windows 上做次数有限的短重试，仍失败就报错（KB-314）。
+- 跨盘符改名报 `EXDEV`。原子替换的临时文件放在目标所在目录；确实要跨盘移动时，复制成功后再删除原文件（KB-314）。
+- 目录链接在 Windows 上用绝对目标的 `junction`，普通软链接需要开发者模式。判断链接是否存在用 `lstat`，才能识别指向已失效的链接（KB-314）。
+- 不用权限位和 `process.getuid` 判断目录是否私有，Windows 依靠用户目录的 ACL；类型和链接检查照做。不对目录执行 `fsync`（KB-310）。
+- 对文件内容算哈希或与 Git 对象比对时，先排除换行转换的影响：`git checkout` 加 `-c core.autocrlf=false`，JSON 按解析后的内容计算（KB-314）。
+
+**进程与网络**
+
+- `npm`、`codex` 这类 `.cmd` 脚本不能不经 shell 直接启动。优先找到真正的可执行文件；只有参数固定时才用 `shell: true`，用户输入不得进入 shell（KB-284、KB-310）。
+- 启动子进程设 `windowsHide: true`，否则会闪出控制台窗口。
+- 解包固定用 `%SystemRoot%\System32\tar.exe`，PATH 里可能先找到 Git 自带的 tar，它会把盘符当成远程主机（KB-284、KB-314）。
+- 下载外部资源要支持环境变量代理和 Windows 系统代理；访问本机回环地址不走代理（KB-314）。
+
+**界面与检查**
+
+- 顶栏避让 Windows 窗口按钮，材质降级由主题负责，见 [DESIGN.md](../../../DESIGN.md) §7.2 与 §5.4（KB-312）。
+- 检查脚本隔离用户目录时同时设置 `HOME` 和 `USERPROFILE`（KB-314）。
+- 改动涉及路径、链接、子进程、解包、代理或窗口时，要在 Windows 实机验证；条件不具备时，在交付说明里写明「Windows 未验证」，不能用 macOS 的结果代替。
+
 ## 新增一个插件的步骤
 
 1. `packages/dsh-<用途>/` 下建包（package.json + cordis.patch.yml + dsh/index.js + dsh/client.js）。
