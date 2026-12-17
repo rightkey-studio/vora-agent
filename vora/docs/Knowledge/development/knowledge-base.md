@@ -3131,3 +3131,10 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - `dsh-client-connection` 认证拆分：`dsh-v0.3.0-rc.3` 从 `ctx.connection` 移除 `authenticatedUrl` 与 `authorizeIndex`，认证逻辑迁至新服务 `authentication-token`。已将 `connection` 纳入 `upgrade/diff-contract.mjs` 的 Host 服务静态扫描清单，升级门禁（`compat-gate.mjs`）可在 4 秒内静态阻断此类移除。
 - Profile 与预设包结构变化：`dsh-v0.3.0-rc.3` 移除了 `@deepseek-ai/dsh-tool-cordis/host` 子路径（`cordis-inspect-providers` 并入 `cordis-host-runner`）、将 `agent-preset-registry` 移入 `base`、新增全局禁用项 `tool-session-control`、将预设包 `@deepseek-ai/dsh-tool-office` 更名为 `@deepseek-ai/dsh-tool-document`、`@deepseek-ai/dsh-tool-executor-ptc` 更名为 `@deepseek-ai/dsh-tool-registry-ptc`，并新增 `chat` 预设；`SESSION_FORMAT_VERSION` 维持 `4` 且 `0→1→2→3→4` 相邻迁移链完整。
 - 插件版本匹配细节：DSH 上游 `plugin-compatibility.ts` 对 `engines.dsh` 使用 `semver.satisfies(version, range, { includePrerelease: true })`；不传 `includePrerelease: true` 会将 `0.2.2-rc.5` 与 `0.3.0-rc.3` 均误判为不满足 `>=0.2.1-rc.3`。
+
+## KB-320：代理 fake-IP 模式下账号头像全部缺失
+
+- 适用：`vora/apps/host/account-avatars.mjs`；2026-12-18 在 macOS 开发版的真实账号上复现。
+- Clash、Surge、Shadowrocket 等代理的 fake-IP 模式会把所有域名解析到 `198.18.0.0/15`，同时返回一个内嵌同一 IPv4 地址的 IPv6 答复（如 `::ffff:0:c612:6fa`）；连接由代理再转到真实主机。`scutil --dns` 显示的 nameserver 是 `198.18.0.2` 时即为这种情况。
+- 头像下载为了防止被引向内网，要求每个解析结果都是公网地址。原来的拦截名单包含 `198.18.0.0/15`，而且内嵌 IPv4 的 IPv6 地址又不在 `2000::/3` 内，所以 Vora 和 DeepSeek 头像全部返回空，界面只显示首字母。
+- 现在放行 `198.18.0.0/15`；对 IPv4-mapped 和 IPv4-translated 的 IPv6 答复，取出其中的 IPv4 再按 IPv4 规则判断。其余私有、回环、链路本地和文档网段仍然拦截。
