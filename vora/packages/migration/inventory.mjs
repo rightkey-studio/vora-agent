@@ -486,17 +486,17 @@ export async function inspectEnvironment({
   const H = resolve(homeDir)
   const P = resolve(pluginsDir)
 
-  // Detect directory overlap between U, H, P (except when U or P is intentionally distinct).
+  // Detect exact or nested directory overlap between U, H, P (swapping a parent would destroy a nested child).
   const rootPairs = [
     ['U', U, 'H', H],
     ['U', U, 'P', P],
     ['H', H, 'P', P],
   ]
   for (const [aLabel, aPath, bLabel, bPath] of rootPairs) {
-    if (normalizeForCompare(aPath) === normalizeForCompare(bPath)) {
+    if (isPathInside(aPath, bPath) || isPathInside(bPath, aPath)) {
       blockingIssues.push({
         code: 'DIR_OVERLAP',
-        detail: `${aLabel} (${aPath}) and ${bLabel} (${bPath}) resolve to the same directory.`,
+        detail: `${aLabel} (${aPath}) and ${bLabel} (${bPath}) overlap or nest inside each other.`,
       })
     }
   }

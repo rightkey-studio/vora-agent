@@ -7,13 +7,12 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
-  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs'
 import { isAbsolute, join, resolve } from 'node:path'
 import { isPathInside, PREINSTALLED_PLUGINS } from './inventory.mjs'
-import { MigrationError, rmWithRetry, writeAtomicSync } from './lock.mjs'
+import { MigrationError, renameWithRetry, rmWithRetry, writeAtomicSync } from './lock.mjs'
 import { copyTreeWithManifest } from './snapshot.mjs'
 
 const DEFAULT_BASE_BUNDLES = Object.freeze([
@@ -459,7 +458,7 @@ function convertPlugins(stageP, { downloadsDir, warnings, migrated }) {
   const legacyInsp = join(stageP, 'inspiration')
   const contentDir = join(stageP, 'content')
   if (existsSync(legacyInsp) && !existsSync(contentDir)) {
-    renameSync(legacyInsp, contentDir)
+    renameWithRetry(legacyInsp, contentDir)
     migrated.push({ area: 'P/content', adoptedFromLegacyInspiration: true })
   }
   const ledgerPath = join(contentDir, 'parse-downloads.json')

@@ -8,7 +8,7 @@ import {
 } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { MigrationError, renameWithRetry, rmWithRetry, writeAtomicSync } from './lock.mjs'
-import { copyTreeWithManifest, hashDirectories, isSecretPath, verifySnapshot } from './snapshot.mjs'
+import { copyTreeWithManifest, hashDirectories, isSecretPath, resolveManifestPath, verifySnapshot } from './snapshot.mjs'
 
 function formatTimestamp(date = new Date()) {
   return date.toISOString().replaceAll(':', '-').replace(/\.\d{3}Z$/u, 'Z')
@@ -53,9 +53,11 @@ function exportDeltaFiles({ rootMap, backupDir, delta, timestamp }) {
   const exported = []
   for (const relPosix of [...delta.added, ...delta.modified]) {
     const [prefix, ...rest] = relPosix.split('/')
-    const src = join(rootMap[prefix], ...rest)
+    const base = rootMap[prefix]
+    if (!base) continue
+    const src = resolveManifestPath(base, rest.join('/'))
     if (!existsSync(src)) continue
-    const dest = join(deltaDir, ...relPosix.split('/'))
+    const dest = resolveManifestPath(deltaDir, relPosix)
     mkdirSync(dirname(dest), { recursive: true })
     copyFileSync(src, dest)
     if (process.platform !== 'win32' && isSecretPath(relPosix)) {

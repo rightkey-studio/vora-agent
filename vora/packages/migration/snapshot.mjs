@@ -12,6 +12,7 @@ import {
 } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { isPathInside } from './inventory.mjs'
 import { MigrationError, writeAtomicSync } from './lock.mjs'
 
 const SECRET_FILENAMES = new Set([
@@ -146,11 +147,11 @@ export function copyTreeWithManifest(srcRoot, destRoot, prefix, { skipTopLevel =
       }
 
       if (stat.isDirectory()) {
-        mkdirSync(destPath, { recursive: true })
+        mkdirSync(destPath, { recursive: true, ...(process.platform !== 'win32' ? { mode: 0o700 } : {}) })
+        walk([...relParts, name], depth + 1)
         if (process.platform !== 'win32') {
           try { chmodSync(destPath, stat.mode & 0o777) } catch { /* ignore */ }
         }
-        walk([...relParts, name], depth + 1)
       } else if (stat.isFile()) {
         copyFileSync(srcPath, destPath)
         let finalMode = stat.mode & 0o777
@@ -271,6 +272,27 @@ export function createSnapshot({ userDataDir, homeDir, pluginsDir, backupDir, in
 }
 
 /**
+ * Safely resolve a relative POSIX manifest path under `rootDir`, rejecting path traversal.
+ * @param {string} rootDir Containing root directory.
+ * @param {string} relPosix Relative POSIX path from a manifest.
+ * @returns {string} Resolved path verified to stay inside `rootDir`.
+ */
+export function resolveManifestPath(rootDir, relPosix) {
+  if (typeof relPosix !== 'string' || !relPosix || relPosix.includes('\0') || relPosix.startsWith('/')) {
+    throw new MigrationError('PATH_TRAVERSAL', `Invalid manifest path: ${String(relPosix)}`)
+  }
+  const parts = relPosix.split('/')
+  if (parts.some(p => p === '' || p === '.' || p === '..' || p.includes('\\') || p.includes(':'))) {
+    throw new MigrationError('PATH_TRAVERSAL', `Unsafe manifest path segment: ${relPosix}`)
+  }
+  const resolved = resolve(rootDir, ...parts)
+  if (!isPathInside(rootDir, resolved)) {
+    throw new MigrationError('PATH_TRAVERSAL', `Manifest path escapes root: ${relPosix}`)
+  }
+  return resolved
+}
+
+/**
  * Verify every file in a snapshot backup directory against its `snapshot-manifest.json`.
  * @param {string} backupDir Snapshot directory.
  * @returns {{ ok: boolean, checked: number, mismatches: Array<{ path: string, reason: string }>, manifest: object }}
@@ -291,7 +313,13 @@ export function verifySnapshot(backupDir) {
   const mismatches = []
   let checked = 0
   for (const [relPosix, expected] of Object.entries(manifest.files ?? {})) {
-    const full = join(B, ...relPosix.split('/'))
+    let full
+    try {
+      full = resolveManifestPath(B, relPosix)
+    } catch {
+      mismatches.push({ path: relPosix, reason: 'path-traversal' })
+      continue
+    }
     if (!existsSync(full)) {
       mismatches.push({ path: relPosix, reason: 'missing' })
       continue
