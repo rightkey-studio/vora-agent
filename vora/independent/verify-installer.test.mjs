@@ -1,0 +1,382 @@
+/** Unit and negative-fixture tests for brand, builder-config, and verify-installer. */
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import test from 'node:test'
+import { gzipSync } from 'node:zlib'
+import yaml from 'js-yaml'
+import release from '../release.json' with { type: 'json' }
+import {
+  PRODUCT_APP_ID,
+  PRODUCT_ARTIFACT_PREFIX,
+  PRODUCT_NAME,
+  PRODUCT_PREINSTALLED_BUNDLES,
+  PRODUCT_UPDATE_CHANNEL,
+  brandMessages,
+  productAttribution,
+} from './brand.mjs'
+import { createAppUpdateYml, createBuilderConfig, parseTarget, writeChecksumManifest } from './builder-config.mjs'
+import { generate, modules, preinstalled } from './profile/generate.mjs'
+import {
+  computeRuntimeDigest,
+  readAsarArchive,
+  verifyBlockmap,
+  verifyChannelMetadata,
+  verifyChecksumFiles,
+  verifyInstaller,
+} from './verify-installer.mjs'
+
+const ENGINE_VERSION = release.upstream.tag.slice('dsh-v'.length)
+
+function writeFile(filePath, content) {
+  mkdirSync(dirname(filePath), { recursive: true })
+  writeFileSync(filePath, typeof content === 'string' || Buffer.isBuffer(content) ? content : JSON.stringify(content, null, 2) + '\n')
+}
+
+/** Build a valid Electron ASAR buffer from a map of relative paths to Buffer/string contents. */
+function buildAsarBuffer(entries) {
+  const tree = { files: {} }
+  const chunks = []
+  let offset = 0
+  for (const [rel, raw] of Object.entries(entries)) {
+    const buf = Buffer.isBuffer(raw) ? raw : Buffer.from(raw, 'utf8')
+    const parts = rel.split('/')
+    let node = tree.files
+    for (let i = 0; i < parts.length - 1; i++) {
+      node[parts[i]] ??= { files: {} }
+      node = node[parts[i]].files
+    }
+    node[parts.at(-1)] = { size: buf.length, offset: String(offset) }
+    chunks.push(buf)
+    offset += buf.length
+  }
+  const headerJson = Buffer.from(JSON.stringify(tree), 'utf8')
+  const alignedJsonSize = (headerJson.length + 3) & ~3
+  const headerStringPickleSize = 4 + alignedJsonSize
+  const headerPickleSize = 4 + headerStringPickleSize
+  const header = Buffer.alloc(16 + alignedJsonSize)
+  header.writeUInt32LE(4, 0)
+  header.writeUInt32LE(headerPickleSize, 4)
+  header.writeUInt32LE(headerStringPickleSize, 8)
+  header.writeUInt32LE(headerJson.length, 12)
+  headerJson.copy(header, 16)
+  return Buffer.concat([header, ...chunks])
+}
+
+/** Create a complete synthetic runtime directory that passes `verify.mjs` and digest checks. */
+function createSyntheticRuntime(runtimeDir, target = 'mac-arm64') {
+  const mac = target !== 'win-x64'
+  const platformTuple = target === 'mac-arm64' ? 'darwin-arm64' : target === 'mac-x64' ? 'darwin-x64' : 'win32-x64'
+  const exe = mac ? '' : '.exe'
+  const profile = join(runtimeDir, 'profile')
+  generate(profile)
+  const profileManifestPath = join(profile, 'package.json')
+  const profileManifest = JSON.parse(readFileSync(profileManifestPath, 'utf8'))
+  profileManifest.dependencies['@deepseek-ai/dsh'] = ENGINE_VERSION
+  writeFile(profileManifestPath, profileManifest)
+
+  const cliDir = join(runtimeDir, 'node_modules', '@deepseek-ai', 'dsh')
+  writeFile(join(cliDir, 'package.json'), { name: '@deepseek-ai/dsh', version: ENGINE_VERSION, exports: { './profile-boot': './boot.js' } })
+  writeFile(join(cliDir, 'boot.js'), 'export {}\n')
+  for (const name of modules) {
+    writeFile(join(runtimeDir, 'node_modules', name, 'package.json'), { name, version: ENGINE_VERSION })
+  }
+  for (const name of preinstalled) {
+    const dir = join(profile, 'node_modules', name)
+    writeFile(join(dir, 'package.json'), {
+      name,
+      version: release.version,
+      main: './index.js',
+      dsh: { bundle: { patch: './cordis.patch.yml' } },
+    })
+    writeFile(join(dir, 'index.js'), 'export {}\n')
+    writeFile(join(dir, 'cordis.patch.yml'), '[]\n')
+  }
+
+  const office = `node_modules/@deepseek-ai/libreoffice-kit-${platformTuple}`
+  const pty = `node_modules/node-pty/prebuilds/${platformTuple}`
+  const requiredFiles = [
+    'LICENSE.dsh',
+    'LICENSE.system',
+    'boot.mjs',
+    'profile/node_modules/@dsh-plugins/dsh-call/prompts/rules.json',
+    'node_modules/@deepseek-ai/dsh-typert-protocol/lib/types/remote-info.js',
+    'node_modules/@deepseek-ai/dsh-api-workspace-controller/lib/typert.host.js',
+    `${pty}/${mac ? 'pty.node' : 'conpty.node'}`,
+    `${office}/prebuilds.json`,
+    `${office}/bin/dsoffice${exe}`,
+    `node_modules/@vscode/ripgrep-${platformTuple}/bin/rg${exe}`,
+    ...(mac ? [`${pty}/spawn-helper`, 'node_modules/@deepseek-ai/node-addon-system-darwin-arm64/bin/system.node'] : []),
+  ]
+  for (const rel of requiredFiles) {
+    const full = join(runtimeDir, rel)
+    writeFile(full, rel.endsWith('.json') ? '{}' : 'stub-binary-data')
+    if (mac && /\/(?:spawn-helper|dsoffice|rg)$/u.test(rel)) chmodSync(full, 0o755)
+  }
+  mkdirSync(join(runtimeDir, office, 'licenses'), { recursive: true })
+  writeFile(join(runtimeDir, office, 'licenses', 'LICENSE.txt'), 'MPL-2.0\n')
+
+  const sha256 = computeRuntimeDigest(runtimeDir)
+  writeFile(join(runtimeDir, 'runtime.json'), {
+    target,
+    upstream: release.upstream,
+    lock: '0'.repeat(64),
+    packages: {},
+    sha256,
+  })
+  return { sha256 }
+}
+
+/** Create a synthetic macOS `.app` or Windows unpacked installation directory. */
+function createSyntheticApp(t, { target = 'mac-arm64', useAsar = false, extraAppFiles = {} } = {}) {
+  const root = mkdtempSync(join(tmpdir(), 'vora-installer-test-'))
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 4, retryDelay: 100 }))
+  const mac = target !== 'win-x64'
+  const appRoot = mac ? join(root, `${PRODUCT_NAME}.app`) : join(root, 'win-unpacked')
+  const resourcesDir = mac ? join(appRoot, 'Contents', 'Resources') : join(appRoot, 'resources')
+
+  if (mac) {
+    writeFile(join(appRoot, 'Contents', 'Info.plist'), `<plist><dict><key>CFBundleName</key><string>${PRODUCT_NAME}</string></dict></plist>\n`)
+    const execPath = join(appRoot, 'Contents', 'MacOS', PRODUCT_NAME)
+    writeFile(execPath, '#!/bin/sh\nexit 0\n')
+    chmodSync(execPath, 0o755)
+  } else {
+    writeFile(join(appRoot, `${PRODUCT_NAME}.exe`), 'MZ-stub')
+  }
+
+  const runtimeDir = join(resourcesDir, 'runtime')
+  const { sha256 } = createSyntheticRuntime(runtimeDir, target)
+
+  const appFiles = {
+    'package.json': JSON.stringify({
+      name: 'vora-agent',
+      productName: PRODUCT_NAME,
+      version: release.version,
+      type: 'module',
+      main: 'apps/desktop/main.mjs',
+      voraUnsigned: true,
+    }, null, 2) + '\n',
+    'apps/desktop/main.mjs': 'export const ok = true\n',
+    'apps/host/protocol.json': JSON.stringify({
+      version: 1,
+      engine: release.upstream.commit,
+      digest: sha256,
+    }, null, 2) + '\n',
+    'apps/client/index.html': '<!doctype html><html><body><div id="root"></div></body></html>\n',
+    'apps/client/app.mjs': 'console.log("Vora Agent")\n',
+    'apps/client/NOTICE': 'Vora Agent NOTICE\n',
+    'apps/client/Apache-2.0.txt': 'Apache License 2.0\n',
+    'apps/client/Hugeicons-LICENSE.md': 'MIT\n',
+    'apps/client/assets/GoogleSansFlex-OFL.txt': 'OFL 1.1\n',
+    'apps/client/assets/IBMPlexMono-OFL.txt': 'OFL 1.1\n',
+    ...extraAppFiles,
+  }
+
+  if (useAsar) {
+    writeFile(join(resourcesDir, 'app.asar'), buildAsarBuffer(appFiles))
+  } else {
+    for (const [rel, content] of Object.entries(appFiles)) {
+      writeFile(join(resourcesDir, 'app', rel), content)
+    }
+  }
+
+  return { root, appRoot, resourcesDir, runtimeDir, sha256 }
+}
+
+test('brand.mjs exports product identity and substitutes upstream branding', () => {
+  assert.equal(PRODUCT_NAME, 'Vora Agent')
+  assert.equal(PRODUCT_APP_ID, 'studio.rightkey.vora-agent')
+  assert.equal(PRODUCT_PREINSTALLED_BUNDLES.length, 8)
+  assert.equal(Object.isFrozen(PRODUCT_PREINSTALLED_BUNDLES), true)
+  const replaced = brandMessages({ title: 'DeepSeek Harness Settings' })
+  assert.equal(replaced.title, 'Vora Agent Settings')
+  assert.match(productAttribution('en', '0.2.2-rc.5'), /DeepSeek Harness 0\.2\.2-rc\.5/)
+  assert.match(productAttribution('zh-CN', '0.2.2-rc.5'), /基于 DeepSeek Harness 0\.2\.2-rc\.5/)
+})
+
+test('builder-config.mjs builds macOS & Windows configs and checksum manifests', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'vora-builder-cfg-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+
+  assert.deepEqual(parseTarget('mac-arm64'), { target: 'mac-arm64', label: 'mac', os: 'darwin', arch: 'arm64' })
+  assert.throws(() => parseTarget('linux-x64'), /unsupported target/)
+
+  const macCfg = createBuilderConfig({
+    target: 'mac-arm64',
+    version: '0.1.8',
+    appDir: join(dir, 'app'),
+    runtimeDir: join(dir, 'runtime'),
+    outputDir: join(dir, 'out'),
+    signed: false,
+  })
+  assert.equal(macCfg.appId, PRODUCT_APP_ID)
+  assert.equal(macCfg.asar, true)
+  assert.equal(macCfg.extraMetadata.voraUnsigned, true)
+  assert.equal(macCfg.extraMetadata.dshDesktopUpdateChannel, PRODUCT_UPDATE_CHANNEL)
+  assert.equal(macCfg.mac.identity, '-')
+  assert.equal(macCfg.dmg.format, 'ULMO')
+  assert.equal(macCfg.extraResources[0].to, 'runtime')
+
+  const winCfg = createBuilderConfig({
+    target: 'win-x64',
+    version: '0.1.8',
+    appDir: join(dir, 'app'),
+    runtimeDir: join(dir, 'runtime'),
+    outputDir: join(dir, 'out'),
+    signed: false,
+  })
+  assert.equal(winCfg.nsis.differentialPackage, true)
+  assert.equal(winCfg.win.target[0].target, 'nsis')
+  assert.throws(() => createBuilderConfig({
+    target: 'mac-arm64',
+    version: '0.1.8',
+    appDir: join(dir, 'app'),
+    runtimeDir: join(dir, 'runtime'),
+    outputDir: join(dir, 'out'),
+    signed: true,
+    env: {},
+  }), /VORA_MACOS_SIGNING_IDENTITY/)
+
+  const yml = createAppUpdateYml()
+  assert.match(yml, /provider: generic/)
+  assert.match(yml, /channel: nightly/)
+
+  writeFile(join(dir, 'sample.bin'), 'artifact-bytes')
+  const manifest = writeChecksumManifest(dir, ['sample.bin'], { target: 'mac-arm64', version: '0.1.8', signed: false })
+  assert.equal(manifest.entries.length, 1)
+  assert.equal(verifyChecksumFiles(dir), 2)
+})
+
+test('verifyInstaller accepts valid unpacked macOS .app, packed ASAR .app, and Windows win-unpacked', t => {
+  const macDir = createSyntheticApp(t, { target: 'mac-arm64', useAsar: false })
+  const res1 = verifyInstaller(macDir.appRoot)
+  assert.equal(res1.ok, true)
+  assert.equal(res1.appMode, 'dir')
+  assert.equal(res1.plugins, 8)
+  assert.equal(res1.runtimeSha256, macDir.sha256)
+
+  const macAsar = createSyntheticApp(t, { target: 'mac-arm64', useAsar: true })
+  const res2 = verifyInstaller(macAsar.appRoot)
+  assert.equal(res2.ok, true)
+  assert.equal(res2.appMode, 'asar')
+
+  const winAsar = createSyntheticApp(t, { target: 'win-x64', useAsar: true })
+  const res3 = verifyInstaller(winAsar.appRoot)
+  assert.equal(res3.ok, true)
+  assert.equal(res3.kind, 'win-dir')
+  assert.equal(res3.target, 'win-x64')
+})
+
+test('verifyInstaller rejects official UI leaks in unpacked app/ and packed app.asar', t => {
+  for (const [label, extraAppFiles, useAsar, expected] of [
+    ['__ModuleLoader__ in JS', { 'apps/client/leak.mjs': 'window.__ModuleLoader__.load()' }, false, /Official UI reference/],
+    ['--dsw- CSS variable in ASAR', { 'apps/client/styles.css': ':root { --dsw-bg: #000; }' }, true, /Official UI reference/],
+    ['official client package path in ASAR', { 'node_modules/@deepseek-ai/dsh-client-ui-chat/index.js': 'export {}' }, true, /Official UI leak/],
+    ['legacy plugin client.js file', { 'apps/client/dsh/client.js': 'export {}' }, false, /Official UI leak/],
+  ]) {
+    const fx = createSyntheticApp(t, { target: 'mac-arm64', useAsar, extraAppFiles })
+    assert.throws(() => verifyInstaller(fx.appRoot), expected, `should reject ${label}`)
+  }
+})
+
+test('verifyInstaller rejects tampered runtime digest and protocol digest mismatch', t => {
+  const fx1 = createSyntheticApp(t, { target: 'mac-arm64', useAsar: true })
+  writeFile(join(fx1.runtimeDir, 'boot.mjs'), 'tampered-content')
+  assert.throws(() => verifyInstaller(fx1.appRoot), /Runtime SHA-256 digest mismatch/)
+
+  const fx2 = createSyntheticApp(t, {
+    target: 'mac-arm64',
+    useAsar: true,
+    extraAppFiles: {
+      'apps/host/protocol.json': JSON.stringify({ version: 1, engine: release.upstream.commit, digest: 'f'.repeat(64) }),
+    },
+  })
+  assert.throws(() => verifyInstaller(fx2.appRoot), /Protocol runtime digest mismatch/)
+})
+
+test('verifyInstaller rejects missing native binary, missing license, and platform pruning violations', t => {
+  const missingNative = createSyntheticApp(t, { target: 'mac-arm64', useAsar: true })
+  rmSync(join(missingNative.runtimeDir, 'node_modules', 'node-pty', 'prebuilds', 'darwin-arm64', 'pty.node'))
+  assert.throws(() => verifyInstaller(missingNative.appRoot), /ENOENT|pty\.node/)
+
+  const missingLicense = createSyntheticApp(t, {
+    target: 'mac-arm64',
+    useAsar: false,
+  })
+  rmSync(join(missingLicense.resourcesDir, 'app', 'apps', 'client', 'NOTICE'))
+  assert.throws(() => verifyInstaller(missingLicense.appRoot), /Missing required client license/)
+
+  const foreignPrebuild = createSyntheticApp(t, { target: 'mac-arm64', useAsar: true })
+  writeFile(join(foreignPrebuild.runtimeDir, 'node_modules', 'node-pty', 'prebuilds', 'win32-x64', 'conpty.node'), 'foreign')
+  const updatedSha = computeRuntimeDigest(foreignPrebuild.runtimeDir)
+  const runtimeJson = JSON.parse(readFileSync(join(foreignPrebuild.runtimeDir, 'runtime.json'), 'utf8'))
+  runtimeJson.sha256 = updatedSha
+  writeFile(join(foreignPrebuild.runtimeDir, 'runtime.json'), runtimeJson)
+  assert.throws(() => verifyInstaller(foreignPrebuild.appRoot), /Platform pruning violation/)
+
+  const unprunedScript = createSyntheticApp(t, { target: 'mac-arm64', useAsar: true })
+  writeFile(join(unprunedScript.runtimeDir, 'profile', 'node_modules', '@dsh-plugins', 'dsh-content', 'native', 'build-parse.js'), 'console.log(1)')
+  assert.throws(() => verifyInstaller(unprunedScript.appRoot), /Platform pruning violation/)
+})
+
+test('verifyInstaller rejects corrupt ASAR, corrupt ZIP archive, and corrupt blockmap', t => {
+  const corruptAsar = createSyntheticApp(t, { target: 'mac-arm64', useAsar: true })
+  writeFile(join(corruptAsar.resourcesDir, 'app.asar'), Buffer.from('not-an-asar-header'))
+  assert.throws(() => readAsarArchive(join(corruptAsar.resourcesDir, 'app.asar')), /Corrupt ASAR archive/)
+  assert.throws(() => verifyInstaller(corruptAsar.appRoot), /Corrupt ASAR archive/)
+
+  const tempDir = mkdtempSync(join(tmpdir(), 'vora-corrupt-'))
+  t.after(() => rmSync(tempDir, { recursive: true, force: true }))
+  const badZip = join(tempDir, 'bad.zip')
+  writeFile(badZip, 'definitely-not-a-zip-file')
+  assert.throws(() => verifyInstaller(badZip), /Corrupt archive/)
+
+  const badBlockmap = join(tempDir, 'bad.blockmap')
+  writeFile(badBlockmap, 'not-gzipped-blockmap-data')
+  assert.throws(() => verifyBlockmap(badBlockmap), /Corrupt blockmap/)
+})
+
+test('verifyInstaller validates artifacts directory with nightly-mac.yml, zip, blockmap, and checksums', t => {
+  const fx = createSyntheticApp(t, { target: 'mac-arm64', useAsar: true })
+  const outDir = mkdtempSync(join(tmpdir(), 'vora-artifacts-dir-'))
+  t.after(() => rmSync(outDir, { recursive: true, force: true }))
+
+  const zipName = `${PRODUCT_ARTIFACT_PREFIX}-${release.version}-mac-arm64-unsigned.zip`
+  const zipPath = join(outDir, zipName)
+  if (process.platform === 'darwin') {
+    execFileSync('ditto', ['-c', '-k', '--keepParent', fx.appRoot, zipPath], { windowsHide: true })
+  } else {
+    execFileSync('tar', ['-a', '-cf', zipPath, '-C', fx.root, `${PRODUCT_NAME}.app`], { windowsHide: true })
+  }
+  const blockmapName = `${zipName}.blockmap`
+  writeFile(join(outDir, blockmapName), gzipSync(Buffer.from(JSON.stringify({ version: '2', files: [{ name: 'file', offset: 0, sizes: [1], checksums: ['abc'] }] }))))
+
+  const zipBytes = readFileSync(zipPath)
+  const sha512 = createHash('sha512').update(zipBytes).digest('base64')
+  const ymlPath = join(outDir, 'nightly-mac.yml')
+  writeFile(ymlPath, yaml.dump({
+    version: release.version,
+    path: zipName,
+    sha512,
+    files: [{ url: zipName, sha512, size: statSync(zipPath).size }],
+  }))
+  writeChecksumManifest(outDir, [zipName, blockmapName, 'nightly-mac.yml'], {
+    target: 'mac-arm64',
+    version: release.version,
+    signed: false,
+  })
+
+  const result = verifyInstaller(outDir)
+  assert.equal(result.ok, true)
+  assert.equal(result.kind, 'artifacts-dir')
+  assert.equal(result.blockmaps, 1)
+  assert.equal(result.zipAudits.length, 1)
+  assert.equal(result.zipAudits[0].ok, true)
+
+  // Tamper the zip and verify channel YAML rejects it.
+  writeFile(zipPath, Buffer.concat([zipBytes, Buffer.from('tamper')]))
+  assert.throws(() => verifyChannelMetadata(ymlPath), /SHA-512 mismatch/)
+})

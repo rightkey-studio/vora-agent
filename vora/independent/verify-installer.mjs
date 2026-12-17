@@ -1,0 +1,575 @@
+#!/usr/bin/env node
+/**
+ * Offline verifier for packaged Vora Agent installers, archives, and unpacked app bundles.
+ *
+ * Inspects artifacts without executing any code from the target under test:
+ * - Zero official DSH UI packages, assets, module loaders, or CSS variables in `app/` or `app.asar`
+ * - Full runtime audit via `verify.mjs` plus deterministic SHA-256 digest verification against
+ *   both `runtime/runtime.json` and `app/apps/host/protocol.json`
+ * - Required native binaries, executable bits, licenses, and platform pruning
+ * - Update channel metadata (`nightly(-mac).yml`), blockmaps, and checksum manifests
+ * - Optional macOS signature verification and offline `desktop-test.mjs` boot smoke
+ *
+ * Usage:
+ *   node vora/independent/verify-installer.mjs <path> [--require-signed] [--run-boot-smoke]
+ */
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { parseArgs } from 'node:util'
+import { gunzipSync } from 'node:zlib'
+import yaml from 'js-yaml'
+import { PRODUCT_NAME } from './brand.mjs'
+import { verify as verifyRuntime } from './verify.mjs'
+
+const FORBIDDEN_APP_PATH = /(?:^|\/)(?:@deepseek-ai\/(?:dsh-client-(?!connection(?:\/|$)|file-upload(?:\/|$))[^/]+|dsh-web-app|dsh-host-frontend-static|dsh-cordis-client-runner)|(?:lib|dsh)\/client(?:\.browser)?\.js(?:\.map)?|boot-page\.module\.css|client\.browser\.js)(?:\/|$)/iu
+const FORBIDDEN_APP_CONTENT = /window\.__ModuleLoader__|__ModuleLoader__|window\.__DSH_BOOT__|@deepseek-ai\/dsh-client-(?!connection\b|file-upload\b)|--(?:dsw|dsh|sdsh)-|data-dsh-/u
+const TEXT_SCAN_EXT = /\.(?:[cm]?js|html?|css|json|ya?ml)$/iu
+const CLIENT_LICENSES = [
+  'apps/client/NOTICE',
+  'apps/client/Apache-2.0.txt',
+  'apps/client/Hugeicons-LICENSE.md',
+  'apps/client/assets/GoogleSansFlex-OFL.txt',
+  'apps/client/assets/IBMPlexMono-OFL.txt',
+]
+const TAR_BIN = process.platform === 'win32'
+  ? join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe')
+  : 'tar'
+
+function sha256Buffer(buffer) {
+  return createHash('sha256').update(buffer).digest('hex')
+}
+
+function sha256File(filePath) {
+  return sha256Buffer(readFileSync(filePath))
+}
+
+function sha512Base64File(filePath) {
+  return createHash('sha512').update(readFileSync(filePath)).digest('base64')
+}
+
+function inside(root, candidate) {
+  const rel = relative(root, candidate)
+  return !isAbsolute(rel) && rel !== '..' && !rel.startsWith('..' + sep)
+}
+
+/**
+ * Parse an Electron ASAR archive in read-only mode without loading or executing its contents.
+ * @param {string} asarPath Path to `app.asar`.
+ * @returns {{ files: Map<string, { size: number, unpacked: boolean, read: () => Buffer }> }}
+ */
+export function readAsarArchive(asarPath) {
+  const buffer = readFileSync(asarPath)
+  if (buffer.length < 16) {
+    throw new Error(`Corrupt ASAR archive (truncated header): ${asarPath}`)
+  }
+  const sizeFieldLength = buffer.readUInt32LE(0)
+  const headerPickleSize = buffer.readUInt32LE(4)
+  const headerStringPickleSize = buffer.readUInt32LE(8)
+  const headerStringLength = buffer.readUInt32LE(12)
+  const dataOffset = 8 + headerPickleSize
+  if (sizeFieldLength !== 4 || headerPickleSize < 8 || headerStringPickleSize < headerStringLength || dataOffset > buffer.length || 16 + headerStringLength > buffer.length) {
+    throw new Error(`Corrupt ASAR archive (invalid pickle bounds): ${asarPath}`)
+  }
+  let header
+  try {
+    header = JSON.parse(buffer.subarray(16, 16 + headerStringLength).toString('utf8'))
+  } catch (error) {
+    throw new Error(`Corrupt ASAR archive (invalid JSON header): ${asarPath}: ${error.message}`)
+  }
+  if (!header || typeof header !== 'object' || !header.files || typeof header.files !== 'object') {
+    throw new Error(`Corrupt ASAR archive (missing files tree): ${asarPath}`)
+  }
+
+  const files = new Map()
+  function walk(node, prefix) {
+    for (const [name, entry] of Object.entries(node)) {
+      if (name === '.' || name === '..' || name.includes('/') || name.includes('\\')) {
+        throw new Error(`Corrupt ASAR archive (invalid entry name "${name}"): ${asarPath}`)
+      }
+      const rel = prefix ? `${prefix}/${name}` : name
+      if (entry && typeof entry === 'object' && entry.files && typeof entry.files === 'object') {
+        walk(entry.files, rel)
+        continue
+      }
+      if (!entry || typeof entry !== 'object' || typeof entry.size !== 'number' || entry.size < 0) {
+        throw new Error(`Corrupt ASAR archive (invalid file entry "${rel}"): ${asarPath}`)
+      }
+      const unpacked = entry.unpacked === true
+      if (unpacked) {
+        files.set(rel, {
+          size: entry.size,
+          unpacked: true,
+          read: () => readFileSync(join(`${asarPath}.unpacked`, ...rel.split('/'))),
+        })
+        continue
+      }
+      const offset = Number(entry.offset)
+      if (!Number.isSafeInteger(offset) || offset < 0 || dataOffset + offset + entry.size > buffer.length) {
+        throw new Error(`Corrupt ASAR archive (entry "${rel}" exceeds archive bounds): ${asarPath}`)
+      }
+      files.set(rel, {
+        size: entry.size,
+        unpacked: false,
+        read: () => buffer.subarray(dataOffset + offset, dataOffset + offset + entry.size),
+      })
+    }
+  }
+  walk(header.files, '')
+  return { files }
+}
+
+/**
+ * Recompute the deterministic SHA-256 digest of a standalone runtime directory (matching `build.mjs`).
+ * @param {string} runtimeDir Runtime root directory.
+ * @returns {string} Hex SHA-256 digest.
+ */
+export function computeRuntimeDigest(runtimeDir) {
+  const root = realpathSync(runtimeDir)
+  const hash = createHash('sha256')
+  const entries = readdirSync(root, { recursive: true }).sort()
+  for (const rel of entries) {
+    const normalized = rel.split(sep).join('/')
+    if (normalized === 'runtime.json') continue
+    const file = join(root, rel)
+    const stat = lstatSync(file)
+    if (stat.isDirectory()) continue
+    assert.ok(stat.isFile(), `Unexpected non-file in runtime: ${file}`)
+    hash.update(normalized + '\0' + sha256File(file))
+  }
+  return hash.digest('hex')
+}
+
+/**
+ * Verify that platform-specific native directories contain no foreign platform binaries or build scripts.
+ * @param {string} runtimeDir Runtime root.
+ * @param {'mac-arm64' | 'mac-x64' | 'win-x64'} target Expected target.
+ */
+export function verifyPlatformPruning(runtimeDir, target) {
+  const expectedTuple = target === 'mac-arm64'
+    ? 'darwin-arm64'
+    : target === 'mac-x64'
+      ? 'darwin-x64'
+      : 'win32-x64'
+  const foreignTuples = ['darwin-arm64', 'darwin-x64', 'win32-x64', 'win32-arm64', 'linux-x64', 'linux-arm64']
+    .filter(tuple => tuple !== expectedTuple)
+
+  const ptyPrebuilds = join(runtimeDir, 'node_modules', 'node-pty', 'prebuilds')
+  if (existsSync(ptyPrebuilds)) {
+    for (const entry of readdirSync(ptyPrebuilds)) {
+      if (entry !== expectedTuple) {
+        throw new Error(`Platform pruning violation: unexpected node-pty prebuild "${entry}" for ${target}`)
+      }
+    }
+  }
+
+  for (const scope of [
+    join(runtimeDir, 'node_modules', '@deepseek-ai'),
+    join(runtimeDir, 'node_modules', '@vscode'),
+  ]) {
+    if (!existsSync(scope)) continue
+    for (const entry of readdirSync(scope)) {
+      for (const foreign of foreignTuples) {
+        if (entry.endsWith(`-${foreign}`)) {
+          throw new Error(`Platform pruning violation: foreign package "${entry}" in ${target}`)
+        }
+      }
+    }
+  }
+
+  const contentNative = join(runtimeDir, 'profile', 'node_modules', '@dsh-plugins', 'dsh-content', 'native')
+  if (existsSync(contentNative)) {
+    for (const rel of readdirSync(contentNative, { recursive: true })) {
+      const normalized = rel.split(sep).join('/')
+      if (normalized === 'build-parse.js' || normalized.endsWith('/build-parse.js')) {
+        throw new Error(`Platform pruning violation: unpruned build script "${normalized}" in dsh-content/native`)
+      }
+      for (const foreign of foreignTuples) {
+        if (normalized.includes(foreign)) {
+          throw new Error(`Platform pruning violation: foreign native artifact "${normalized}" in ${target}`)
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Load all entries from an unpacked `app/` directory or packed `app.asar`.
+ * @param {string} resourcesDir Path to `Contents/Resources` or `resources`.
+ * @returns {{ mode: 'asar' | 'dir', files: Map<string, { size: number, read: () => Buffer }> }}
+ */
+function loadAppPayload(resourcesDir) {
+  const asarPath = join(resourcesDir, 'app.asar')
+  const appDir = join(resourcesDir, 'app')
+  if (existsSync(asarPath) && statSync(asarPath).isFile()) {
+    return { mode: 'asar', files: readAsarArchive(asarPath).files }
+  }
+  if (existsSync(appDir) && statSync(appDir).isDirectory()) {
+    const root = realpathSync(appDir)
+    const files = new Map()
+    function visit(dir) {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const full = join(dir, entry.name)
+        if (entry.isSymbolicLink()) {
+          assert.ok(inside(root, realpathSync(full)), `External link in app: ${full}`)
+          continue
+        }
+        if (entry.isDirectory()) {
+          visit(full)
+          continue
+        }
+        assert.ok(entry.isFile(), `Unexpected file type in app: ${full}`)
+        const rel = relative(root, full).split(sep).join('/')
+        files.set(rel, {
+          size: statSync(full).size,
+          read: () => readFileSync(full),
+        })
+      }
+    }
+    visit(root)
+    return { mode: 'dir', files }
+  }
+  throw new Error(`Missing app payload (expected app.asar or app/ in ${resourcesDir})`)
+}
+
+/**
+ * Scan the packaged app payload for zero official DSH UI leakage, protocol digest match, and licenses.
+ * @param {string} resourcesDir Resources directory.
+ * @param {object} runtimeIdentity Parsed `runtime/runtime.json`.
+ * @returns {{ mode: 'asar' | 'dir', fileCount: number, version: string }}
+ */
+function verifyAppPayload(resourcesDir, runtimeIdentity) {
+  const { mode, files } = loadAppPayload(resourcesDir)
+  assert.ok(files.size > 0, `Empty app payload in ${resourcesDir}`)
+
+  for (const [rel, entry] of files) {
+    if (FORBIDDEN_APP_PATH.test(rel)) {
+      throw new Error(`Official UI leak in app payload path: ${rel}`)
+    }
+    if (TEXT_SCAN_EXT.test(rel)) {
+      const text = entry.read().toString('utf8')
+      if (FORBIDDEN_APP_CONTENT.test(text)) {
+        throw new Error(`Official UI reference in app payload file: ${rel}`)
+      }
+    }
+  }
+
+  const pkgEntry = files.get('package.json')
+  assert.ok(pkgEntry, 'Missing app package.json')
+  const pkg = JSON.parse(pkgEntry.read().toString('utf8'))
+  assert.equal(typeof pkg.main, 'string', 'Missing app package.json main entry')
+  assert.ok(files.has(pkg.main.replace(/^\.\//u, '')), `Missing main entry "${pkg.main}" in app payload`)
+
+  const protocolEntry = files.get('apps/host/protocol.json')
+  assert.ok(protocolEntry, 'Missing apps/host/protocol.json in app payload')
+  const protocol = JSON.parse(protocolEntry.read().toString('utf8'))
+  assert.equal(protocol.engine, runtimeIdentity.upstream.commit, 'Protocol engine commit mismatch with runtime.json')
+  assert.equal(protocol.digest, runtimeIdentity.sha256, 'Protocol runtime digest mismatch with runtime.json')
+
+  for (const license of CLIENT_LICENSES) {
+    const entry = files.get(license)
+    assert.ok(entry && entry.size > 0, `Missing required client license/notice: ${license}`)
+  }
+
+  return { mode, fileCount: files.size, version: String(pkg.version ?? '') }
+}
+
+/**
+ * Verify an unpacked macOS `.app` bundle or Windows application directory.
+ * @param {string} appRoot Path to `Vora Agent.app` or unpacked Windows app dir.
+ * @param {{ requireSigned?: boolean, skipDigestRecompute?: boolean }} [options]
+ */
+export function verifyAppBundle(appRoot, options = {}) {
+  const root = realpathSync(appRoot)
+  const isMac = root.endsWith('.app') || existsSync(join(root, 'Contents', 'Info.plist'))
+  const resourcesDir = isMac ? join(root, 'Contents', 'Resources') : join(root, 'resources')
+  const runtimeDir = join(resourcesDir, 'runtime')
+  assert.ok(existsSync(runtimeDir) && statSync(runtimeDir).isDirectory(), `Missing runtime directory: ${runtimeDir}`)
+
+  const runtimeJsonPath = join(runtimeDir, 'runtime.json')
+  assert.ok(existsSync(runtimeJsonPath), `Missing runtime.json: ${runtimeJsonPath}`)
+  const runtimeIdentity = JSON.parse(readFileSync(runtimeJsonPath, 'utf8'))
+
+  if (isMac) {
+    assert.ok(runtimeIdentity.target === 'mac-arm64' || runtimeIdentity.target === 'mac-x64',
+      `macOS bundle has incompatible runtime target: ${runtimeIdentity.target}`)
+    const plistPath = join(root, 'Contents', 'Info.plist')
+    assert.ok(existsSync(plistPath), `Missing macOS Info.plist: ${plistPath}`)
+    const plist = readFileSync(plistPath, 'utf8')
+    assert.ok(plist.includes(PRODUCT_NAME), `Info.plist missing product name "${PRODUCT_NAME}"`)
+    const executable = join(root, 'Contents', 'MacOS', PRODUCT_NAME)
+    const execStat = statSync(executable)
+    assert.ok(execStat.isFile() && execStat.size > 0, `Missing macOS executable: ${executable}`)
+    if (process.platform !== 'win32') {
+      assert.ok((execStat.mode & 0o111) !== 0, `macOS executable lacks +x mode: ${executable}`)
+    }
+  } else {
+    assert.equal(runtimeIdentity.target, 'win-x64', `Windows directory has incompatible runtime target: ${runtimeIdentity.target}`)
+    const exePath = join(root, `${PRODUCT_NAME}.exe`)
+    const exeStat = statSync(exePath)
+    assert.ok(exeStat.isFile() && exeStat.size > 0, `Missing Windows executable: ${exePath}`)
+  }
+
+  const runtimeAudit = verifyRuntime(runtimeDir)
+  verifyPlatformPruning(runtimeDir, runtimeIdentity.target)
+
+  let computedDigest = runtimeIdentity.sha256
+  if (!options.skipDigestRecompute) {
+    computedDigest = computeRuntimeDigest(runtimeDir)
+    assert.equal(computedDigest, runtimeIdentity.sha256,
+      `Runtime SHA-256 digest mismatch (tampered runtime): expected ${runtimeIdentity.sha256}, computed ${computedDigest}`)
+  }
+
+  const appAudit = verifyAppPayload(resourcesDir, runtimeIdentity)
+
+  let signatureVerified = false
+  if (isMac && options.requireSigned) {
+    if (process.platform !== 'darwin') {
+      throw new Error('macOS signature verification requires macOS (codesign)')
+    }
+    execFileSync('codesign', ['--verify', '--deep', '--strict', root], { stdio: 'pipe', windowsHide: true })
+    signatureVerified = true
+  }
+
+  return {
+    ok: true,
+    kind: isMac ? 'mac-app' : 'win-dir',
+    target: runtimeIdentity.target,
+    version: appAudit.version,
+    appMode: appAudit.mode,
+    appFiles: appAudit.fileCount,
+    runtimeFiles: runtimeAudit.files,
+    runtimePackages: runtimeAudit.packages,
+    plugins: runtimeAudit.plugins,
+    runtimeSha256: computedDigest,
+    signatureVerified,
+  }
+}
+
+/**
+ * Verify an electron-updater channel YAML file (`nightly-mac.yml` or `nightly.yml`) against artifacts on disk.
+ * @param {string} ymlPath Path to channel YAML file.
+ * @returns {{ version: string, files: string[] }}
+ */
+export function verifyChannelMetadata(ymlPath) {
+  const dir = resolve(ymlPath, '..')
+  let parsed
+  try {
+    parsed = yaml.load(readFileSync(ymlPath, 'utf8'), { schema: yaml.JSON_SCHEMA })
+  } catch (error) {
+    throw new Error(`Invalid update channel YAML ${ymlPath}: ${error.message}`)
+  }
+  assert.ok(parsed && typeof parsed === 'object' && !Array.isArray(parsed), `Invalid channel YAML root: ${ymlPath}`)
+  assert.equal(typeof parsed.version, 'string', `Missing version in ${ymlPath}`)
+  assert.equal(typeof parsed.path, 'string', `Missing path in ${ymlPath}`)
+  assert.equal(typeof parsed.sha512, 'string', `Missing sha512 in ${ymlPath}`)
+
+  const primaryPath = join(dir, parsed.path)
+  assert.ok(existsSync(primaryPath), `Channel YAML references missing primary file: ${parsed.path}`)
+  assert.equal(sha512Base64File(primaryPath), parsed.sha512, `SHA-512 mismatch for ${parsed.path}`)
+
+  const checked = new Set([parsed.path])
+  if (Array.isArray(parsed.files)) {
+    for (const item of parsed.files) {
+      assert.equal(typeof item?.url, 'string', `Invalid file entry in ${ymlPath}`)
+      const filePath = join(dir, item.url)
+      assert.ok(existsSync(filePath), `Channel YAML references missing file: ${item.url}`)
+      if (typeof item.size === 'number') {
+        assert.equal(statSync(filePath).size, item.size, `Byte size mismatch for ${item.url}`)
+      }
+      if (typeof item.sha512 === 'string') {
+        assert.equal(sha512Base64File(filePath), item.sha512, `SHA-512 mismatch for ${item.url}`)
+      }
+      checked.add(item.url)
+    }
+  }
+  return { version: parsed.version, files: [...checked] }
+}
+
+/**
+ * Verify a `.blockmap` file is a valid non-empty gzip JSON document.
+ * @param {string} blockmapPath Path to `.blockmap`.
+ */
+export function verifyBlockmap(blockmapPath) {
+  const raw = readFileSync(blockmapPath)
+  assert.ok(raw.length > 10, `Empty or truncated blockmap: ${blockmapPath}`)
+  let decoded
+  try {
+    decoded = JSON.parse(gunzipSync(raw).toString('utf8'))
+  } catch (error) {
+    throw new Error(`Corrupt blockmap ${blockmapPath}: ${error.message}`)
+  }
+  assert.ok(decoded && typeof decoded === 'object' && Array.isArray(decoded.files),
+    `Invalid blockmap structure: ${blockmapPath}`)
+}
+
+/**
+ * Verify `checksums.json` and/or `SHA256SUMS.txt` in an artifacts directory.
+ * @param {string} dir Artifacts directory.
+ * @returns {number} Number of checksum entries verified.
+ */
+export function verifyChecksumFiles(dir) {
+  let count = 0
+  const checksumsJson = join(dir, 'checksums.json')
+  if (existsSync(checksumsJson)) {
+    const doc = JSON.parse(readFileSync(checksumsJson, 'utf8'))
+    assert.ok(Array.isArray(doc.files) && doc.files.length > 0, `Empty checksums.json in ${dir}`)
+    for (const entry of doc.files) {
+      const target = join(dir, entry.file)
+      assert.ok(existsSync(target), `checksums.json references missing file: ${entry.file}`)
+      assert.equal(statSync(target).size, entry.size, `Size mismatch in checksums.json for ${entry.file}`)
+      assert.equal(sha256File(target), entry.sha256, `SHA-256 mismatch in checksums.json for ${entry.file}`)
+      if (entry.sha512) {
+        assert.equal(sha512Base64File(target), entry.sha512, `SHA-512 mismatch in checksums.json for ${entry.file}`)
+      }
+      count++
+    }
+  }
+  const sha256Sums = join(dir, 'SHA256SUMS.txt')
+  if (existsSync(sha256Sums)) {
+    const lines = readFileSync(sha256Sums, 'utf8').split(/\r?\n/u).filter(Boolean)
+    assert.ok(lines.length > 0, `Empty SHA256SUMS.txt in ${dir}`)
+    for (const line of lines) {
+      const match = /^([0-9a-f]{64})  (.+)$/u.exec(line)
+      assert.ok(match, `Malformed SHA256SUMS.txt line: ${line}`)
+      const [, expected, filename] = match
+      const target = join(dir, filename)
+      assert.ok(existsSync(target), `SHA256SUMS.txt references missing file: ${filename}`)
+      assert.equal(sha256File(target), expected, `SHA-256 mismatch in SHA256SUMS.txt for ${filename}`)
+      count++
+    }
+  }
+  return count
+}
+
+/**
+ * Extract a `.zip` archive into an isolated temp directory and verify the contained app bundle.
+ * @param {string} zipPath Path to `.zip` archive.
+ * @param {{ requireSigned?: boolean, skipDigestRecompute?: boolean }} [options]
+ */
+export function verifyZipArchive(zipPath, options = {}) {
+  const tempDir = mkdtempSync(join(tmpdir(), 'vora-verify-zip-'))
+  try {
+    try {
+      if (process.platform === 'darwin') {
+        execFileSync('ditto', ['-xk', zipPath, tempDir], { stdio: 'pipe', windowsHide: true })
+      } else {
+        execFileSync(TAR_BIN, ['-xf', zipPath, '-C', tempDir], { stdio: 'pipe', windowsHide: true })
+      }
+    } catch (error) {
+      throw new Error(`Corrupt archive ${zipPath}: ${error.message}`)
+    }
+    const entries = readdirSync(tempDir)
+    const appBundle = entries.find(name => name.endsWith('.app'))
+    const target = appBundle ? join(tempDir, appBundle) : tempDir
+    if (!appBundle && !existsSync(join(target, `${PRODUCT_NAME}.exe`))) {
+      throw new Error(`Corrupt archive ${zipPath}: contains neither .app bundle nor ${PRODUCT_NAME}.exe`)
+    }
+    const result = verifyAppBundle(target, options)
+    return { ...result, kind: 'zip-archive', archive: basename(zipPath) }
+  } finally {
+    rmSync(tempDir, { recursive: true, force: true, maxRetries: 4, retryDelay: 100 })
+  }
+}
+
+/**
+ * Verify a packaged Vora Agent output: an unpacked `.app`, Windows unpacked directory,
+ * `.zip` archive, or an artifacts output directory containing installers and metadata.
+ * @param {string} targetPath Path to verify.
+ * @param {{ requireSigned?: boolean, runBootSmoke?: boolean, skipDigestRecompute?: boolean }} [options]
+ */
+export function verifyInstaller(targetPath, options = {}) {
+  const resolved = resolve(targetPath)
+  assert.ok(existsSync(resolved), `Verification target does not exist: ${resolved}`)
+  const stat = statSync(resolved)
+
+  if (stat.isFile()) {
+    if (resolved.endsWith('.zip')) return verifyZipArchive(resolved, options)
+    if (resolved.endsWith('.asar')) {
+      const resourcesDir = resolve(resolved, '..')
+      const parent = resolve(resourcesDir, '..')
+      const appRoot = parent.endsWith('Contents') ? resolve(parent, '..') : parent
+      return verifyAppBundle(appRoot, options)
+    }
+    throw new Error(`Unsupported file target for verifyInstaller: ${resolved}`)
+  }
+
+  // Direct `.app` bundle or Windows unpacked directory
+  if (
+    resolved.endsWith('.app')
+    || existsSync(join(resolved, 'Contents', 'Info.plist'))
+    || existsSync(join(resolved, `${PRODUCT_NAME}.exe`))
+  ) {
+    const result = verifyAppBundle(resolved, options)
+    if (options.runBootSmoke) {
+      const installDir = resolved.endsWith('.app') ? resolve(resolved, '..') : resolved
+      execFileSync(process.execPath, [join(import.meta.dirname, 'desktop-test.mjs'), installDir], {
+        stdio: 'inherit',
+        windowsHide: true,
+      })
+      result.bootSmoke = true
+    }
+    return result
+  }
+
+  // Directory containing an unpacked `.app` (e.g. `desktop-10/` or `mac-arm64/`)
+  const nestedApp = join(resolved, `${PRODUCT_NAME}.app`)
+  if (existsSync(nestedApp) && statSync(nestedApp).isDirectory()) {
+    const result = verifyAppBundle(nestedApp, options)
+    if (options.runBootSmoke) {
+      execFileSync(process.execPath, [join(import.meta.dirname, 'desktop-test.mjs'), resolved], {
+        stdio: 'inherit',
+        windowsHide: true,
+      })
+      result.bootSmoke = true
+    }
+    return result
+  }
+
+  // Artifacts directory (contains nightly(-mac).yml, installers, blockmaps, checksums)
+  const files = readdirSync(resolved)
+  const channelFiles = files.filter(file => /^nightly(?:-mac)?\.yml$/u.test(file))
+  const blockmaps = files.filter(file => file.endsWith('.blockmap'))
+  const zips = files.filter(file => file.endsWith('.zip'))
+  assert.ok(channelFiles.length > 0 || existsSync(join(resolved, 'checksums.json')),
+    `Directory is neither an app bundle nor a release artifacts directory: ${resolved}`)
+
+  const channels = channelFiles.map(file => ({
+    file,
+    ...verifyChannelMetadata(join(resolved, file)),
+  }))
+  for (const bm of blockmaps) verifyBlockmap(join(resolved, bm))
+  const checksumCount = verifyChecksumFiles(resolved)
+  const zipAudits = zips.map(file => verifyZipArchive(join(resolved, file), options))
+
+  return {
+    ok: true,
+    kind: 'artifacts-dir',
+    directory: resolved,
+    channels,
+    blockmaps: blockmaps.length,
+    checksumCount,
+    zipAudits,
+  }
+}
+
+if (import.meta.main) {
+  const { values, positionals } = parseArgs({
+    options: {
+      'require-signed': { type: 'boolean', default: false },
+      'run-boot-smoke': { type: 'boolean', default: false },
+      'skip-digest-recompute': { type: 'boolean', default: false },
+    },
+    allowPositionals: true,
+  })
+  assert.ok(positionals[0], 'Usage: node vora/independent/verify-installer.mjs <path> [--require-signed] [--run-boot-smoke]')
+  const summary = verifyInstaller(positionals[0], {
+    requireSigned: values['require-signed'],
+    runBootSmoke: values['run-boot-smoke'],
+    skipDigestRecompute: values['skip-digest-recompute'],
+  })
+  console.log(JSON.stringify(summary, null, 2))
+}
