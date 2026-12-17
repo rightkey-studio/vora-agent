@@ -1,4 +1,5 @@
 import { createAppearance } from './appearance/index.mjs'
+import { createAccountAvatars } from './account-avatars.mjs'
 import { createPreferences } from './preferences.mjs'
 import { createExecution } from './execution/index.mjs'
 import { createPlugins } from './plugins/index.mjs'
@@ -26,6 +27,7 @@ export async function createService({ ctx, home, runtime, emit = () => {}, testM
   if (!partners?.dsh) throw failure('request-failed')
   const { registry, conductor, dsh } = partners
   const appearance = createAppearance({ ctx, home, runtime })
+  const avatars = createAccountAvatars({ runtime })
   const preferences = createPreferences({ ctx, runtime })
   const plugins = createPlugins({ctx, home, runtime})
   const execution = createExecution({ctx, home, runtime})
@@ -70,6 +72,7 @@ export async function createService({ ctx, home, runtime, emit = () => {}, testM
     const { chatId } = payload
     if (operation.startsWith('workspace/')) return projects.request(operation, payload, signal)
     if (operation.startsWith('terminal/')) return terminal.request(operation, payload, { signal })
+    if (operation === 'account/avatar') return avatars.read(payload.ticket, signal)
     if (operation.startsWith('account/session/')) {
       const result = await pluginRpc(ctx, 'dsh-vora/' + operation.slice(8), payload, signal, 30000, { envelope: true })
       return result.ok ? result : { ok: false, error: { code: result.error?.code, message: result.error?.message,
@@ -149,7 +152,7 @@ export async function createService({ ctx, home, runtime, emit = () => {}, testM
       if (lifetime.signal.aborted) throw new ApiError('host-closed')
       const combined = signal ? AbortSignal.any([signal, lifetime.signal]) : lifetime.signal
       if (combined.aborted) throw new ApiError('cancelled')
-      const work = execute(operation, payload, combined)
+      const work = execute(operation, payload, combined).then(result => avatars.present(operation, result))
       pending.add(work)
       try {
         const result = await work
@@ -165,6 +168,7 @@ export async function createService({ ctx, home, runtime, emit = () => {}, testM
     async close() {
       if (lifetime.signal.aborted) return
       lifetime.abort()
+      avatars.close()
       stopMcp()
       for (const unsubscribe of subscriptions.values()) unsubscribe()
       await Promise.allSettled([...pending])

@@ -1,19 +1,19 @@
 /* Vora's conversation column and dock from dsh-assistant/dsh/ui/chat-styles.js. */
 .task-page { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; height: 100%; --task-gutter: 24px; }
 .task-page[hidden], .task-page [hidden] { display: none; }
-.task-heading { display: flex; align-items: center; gap: 8px; height: 44px; flex: none; padding: 0 48px 0 20px; }
+.task-heading { display: flex; align-items: center; gap: 8px; height: var(--vora-band); flex: none; padding: 0 12px 0 20px; }
 .task-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; font-weight: 500; line-height: 20px; }
 .task-avatar { flex: none; width: 22px; height: 22px; object-fit: cover; border-radius: 50%; }
 .task-heading #connection { margin-left: auto; color: var(--vora-muted); font-size: 12px; }
-.task-heading #connection[data-connected=true] { visibility: hidden; }
+.task-heading #connection[data-connected=true] { visibility: hidden; width: 0; overflow: hidden; }
 .task-heading:has(#connection[data-connected=true]):not(:hover, :focus-within) #refresh { opacity: 0; }
-.task-page[data-compact=true] .task-heading { padding-right: 84px; }
+.task-page[data-compact=true] .task-heading { padding-right: 116px; }
 .task-new.vora-button { width: 100%; justify-content: flex-start; gap: 8px; color: var(--vora-ink); }
 .is-collapsed .task-new > span { display: none; }
 .is-collapsed .task-new.vora-button { justify-content: center; }
 .task-stage {
-  flex: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0; border-radius: 16px;
-  background: var(--vora-glass-stage); box-shadow: 0 0 0 1px var(--vora-line); overflow: hidden;
+  flex: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0; border-radius: 12px;
+  background: var(--vora-glass-stage); box-shadow: 0 0 0 1px var(--vora-edge-inner); overflow: hidden;
 }
 .task-page[data-compact=true] .task-stage { background: transparent; box-shadow: none; }
 .task-scroll { flex: 1; overflow-anchor: none; overscroll-behavior: contain; }
@@ -25,9 +25,14 @@
 .task-empty { margin: 20vh 0 0; color: var(--vora-muted); font-size: 14px; text-align: center; }
 .task-page[data-start=true] .task-scroll { display: none; }
 .task-page[data-start=true] .task-stage { overflow-y: auto; }
-.task-page[data-start=true] .task-dock { margin-block: auto; padding-block: 24px; max-width: calc(856px + 2 * var(--task-gutter)); }
+.task-page[data-start=true] .task-dock {
+  margin-block: auto; padding-block: 54px 24px;
+  max-width: min(100%, calc(86.5% + 2 * var(--task-gutter)), calc(1080px + 2 * var(--task-gutter)));
+}
+.task-dock .pc-composer { border-radius: 16px; border-color: color-mix(in srgb,var(--vora-ink) 10%,transparent); }
+.task-dock .pc-composer-head { margin-top: 12px; }
 .task-dock .vora-hero-start { left:var(--task-gutter); right:var(--task-gutter); top:calc(100% - 12px) }
-.task-dock .task-choice.vora-button { flex: 0 1 auto; min-width: 0; max-width: 180px; gap: 6px; padding: 0 6px; background: transparent; }
+.task-dock .task-choice.vora-button { flex: 0 1 auto; min-width: 0; max-width: 180px; gap: 6px; padding: 0 8px; font-weight: 400; background: transparent; }
 .task-dock .task-choice.vora-button:hover { background: var(--vora-overlay); }
 .task-page[data-compact=true] .pc-composer-tools { gap: 2px; }
 .task-page[data-compact=true] .task-choice.vora-button { padding: 0 3px; gap: 2px; }
@@ -35,11 +40,10 @@
 .task-dock .task-choice svg { flex: none; }
 .task-dock .pc-composer-main, .task-dock .pc-composer-add { flex: none; }
 .task-feedback { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12px; color: var(--vora-muted); }
-.task-feedback:has(#status:empty):has(#query[hidden]):has(#saved:empty) { display: none; }
-.task-feedback #saved { margin-left: auto; }
+.task-feedback:has(#status:empty):has(#query[hidden]) { display: none; }
 .task-feedback #status { overflow-wrap: anywhere; color: var(--vora-warning); }
 /* Endorsed horizontal mark and portrait from dsh-theme/dsh/brand.js. */
-.task-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 32px; user-select: none; }
+.task-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 32px; user-select: none; container-type: inline-size; }
 .task-brand .task-avatar { width: 42px; height: 42px; box-shadow: 0 0 0 1px var(--vora-edge-float); }
 .task-wordmark { position: relative; display: block; }
 .task-wordmark > img { display: block; width: auto; height: 36px; }
@@ -50,6 +54,12 @@
 .task-wordmark > span img { width: 12px; height: 12px; opacity: .6; }
 .task-wordmark > img + img { position: absolute; inset: 0; clip-path: inset(0 33% 0 0); }
 :root[data-theme=dark] .task-wordmark > img + img, :root[data-theme=dark] .task-wordmark > span img { filter: invert(1); }
+@container (max-width: 360px) {
+  .task-brand .task-avatar { width: 32px; height: 32px; }
+  .task-brand .task-wordmark > img { height: 28px; }
+  .task-brand .task-wordmark > span { font-size: 8px; line-height: 9px; }
+  .task-brand .task-wordmark > span img { width: 9px; height: 9px; }
+}
 
 .task-actions { display: flex; align-items: center; gap: 4px; }
 .task-page .pc-composer-tools .pc-select-trigger { min-width: 0; flex-shrink: 1; }

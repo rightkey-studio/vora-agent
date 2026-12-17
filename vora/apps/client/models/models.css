@@ -2,13 +2,19 @@
 .model-preferences > h2 { margin:0; font-size:16px; font-weight:500; line-height:24px }
 .model-preferences > p { margin:0 0 12px; line-height:22px; color:var(--vora-faint) }
 .model-preferences > [role=alert] { display:flex; align-items:center; justify-content:space-between; color:var(--vora-error); gap:8px }
-.model-provider { padding:12px 14px; border:1px solid var(--vora-line-strong); border-radius:12px; min-width:0 }
+.model-preferences { --model-border:color-mix(in srgb,var(--vora-ink) 20%,transparent) }
+.model-provider { padding:12px 14px; border:1px solid var(--model-border); border-radius:12px; min-width:0 }
 .model-provider > header { display:flex; align-items:center; gap:6px; min-width:0; font-weight:500 }
 .model-provider > header > span { overflow-wrap:anywhere }
 .model-provider > header > i { flex:none; width:8px; height:8px; border-radius:50%; background:var(--vora-error) }
 .model-provider > header > i[data-ready=true] { background:var(--vora-success) }
-.model-provider > header > button { margin-left:auto; flex:none; border:1px solid var(--vora-line-strong); background:transparent }
-.model-add.vora-button { min-height:44px; border:1px dashed var(--vora-line-strong); border-radius:12px; font-size:14px }
+.model-provider > header > .vora-button[data-variant=secondary] { margin-left:auto; flex:none; border:1px solid var(--model-border); border-radius:6px; font-weight:400; background:transparent }
+.model-provider > header > .vora-button[data-variant=secondary]:is(:hover,[aria-expanded=true]) { background:var(--vora-overlay) }
+.model-add.vora-button { min-height:44px; border:1px dashed var(--model-border); border-radius:12px; font-size:14px; font-weight:400; color:var(--vora-ink) }
+.model-preferences .vora-sources-list { border-radius:12px }
+.model-preferences .vora-source-name { line-height:1.4 }
+.model-preferences .vora-source-action { border-radius:10px }
+.vora-source-details .model-editor { margin-top:8px }
 .model-editor, .model-editor form { display:flex; gap:12px; flex-direction:column; min-width:0 }
 .model-provider > header + .model-editor { padding-top:12px }
 .model-editor label { display:flex; flex-direction:column; gap:6px; min-width:0; flex:1; font-size:13px }

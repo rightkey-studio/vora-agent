@@ -32,8 +32,20 @@ export function openInBrowser(url) {
   })
 }
 
-// One loopback listener for one sign-in: 127.0.0.1 on a port the system picks, answering only /callback, once, by
-// sending the browser on to Vora.
+// The independent desktop has no dsh:// handler. The response contains only the outcome of the exchange.
+function showCompletion(res, authorized) {
+  const [zh, en] = authorized
+    ? ['授权成功，请返回 Vora Agent。', 'Authorization complete. Return to Vora Agent.']
+    : ['授权未完成，请返回 Vora Agent 重试。', 'Authorization incomplete. Return to Vora Agent to try again.']
+  const style = 'body{color-scheme:light dark;background:Canvas;color:CanvasText;font:16px/1.6 system-ui;margin:18vh auto;padding:24px;max-width:32rem}h1{font-size:22px}p{margin:4px 0}'
+  const hash = createHash('sha256').update(style).digest('base64')
+  res.writeHead(200, {
+    'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer',
+    'Content-Security-Policy': `default-src 'none'; style-src 'sha256-${hash}'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`,
+  }).end(`<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Vora Agent</title><style>${style}</style><main><h1>Vora Agent</h1><p>${zh}</p><p lang="en">${en}</p></main></html>`)
+}
+
+// Each sign-in has its own loopback listener and accepts one callback.
 function listenOnce(signal) {
   return new Promise((resolve, reject) => {
     let settle
@@ -41,8 +53,7 @@ function listenOnce(signal) {
     const server = createServer((req, res) => {
       const url = new URL(req.url, 'http://127.0.0.1')
       if (req.method !== 'GET' || url.pathname !== '/callback') { res.writeHead(404).end(); return }
-      // The answer sends the browser back to Vora's own page (U-118): connected, or why not.
-      settle.done({ params: url.searchParams, reply: (location) => res.writeHead(303, { Location: location, 'Cache-Control': 'no-store' }).end() })
+      settle.done({ params: url.searchParams, res })
     })
     const close = () => { server.close(); server.closeAllConnections?.() }
     server.once('error', reject)
@@ -83,7 +94,7 @@ function writeMethods(file, origin, value) {
 }
 
 
-export function createVoraProvider({ origin, device, methodsFile = null, openUrl = openInBrowser, fetch = globalThis.fetch, now = Date.now }) {
+export function createVoraProvider({ origin, device, methodsFile = null, localCompletion = false, openUrl = openInBrowser, fetch = globalThis.fetch, now = Date.now }) {
   const resource = `${origin}/api/v1/vora/mcp`
   // { at, value }: `at` is when Vora last answered; a value kept from an earlier launch starts stale.
   let options = (() => { const value = readMethods(methodsFile, origin); return value ? { at: 0, value } : null })()
@@ -173,8 +184,13 @@ export function createVoraProvider({ origin, device, methodsFile = null, openUrl
         if (signal.aborted) throw signal.reason
         throw new SignInError('timeout', String(error?.message ?? error))
       }
-      const { params, reply } = callback
-      const back = (query) => { const to = new URL('/agents/authorize', origin); for (const [key, value] of Object.entries(query)) to.searchParams.set(key, value); reply(to.href) }
+      const { params, res } = callback
+      const back = (query) => {
+        if (localCompletion) return showCompletion(res, query.connected === '1')
+        const to = new URL('/agents/authorize', origin)
+        for (const [key, value] of Object.entries(query)) to.searchParams.set(key, value)
+        res.writeHead(303, { Location: to.href, 'Cache-Control': 'no-store' }).end()
+      }
       const ok = sameText(params.get('state') ?? '', state) && (params.get('iss') === null || params.get('iss') === origin) && params.get('code')
       if (!ok) {
         back({ error: params.get('error') === 'access_denied' ? 'access_denied' : 'invalid_request' })

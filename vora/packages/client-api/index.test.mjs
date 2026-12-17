@@ -40,6 +40,7 @@ const examples = {
   'preferences/model/select': { provider: 'sample', model: 'a' },
   'partners/engines/codex/disconnect': {},
   'partners/engines/codex/own-config': { enabled: false },
+  'account/avatar': { ticket: 'ad7e9eef-eb89-4b75-b455-1bf799576561' },
   'account/session/get': {},
   'account/session/send-code': { email: 'test@example.org' },
   'account/session/sign-in': { method: 'browser' },
@@ -103,6 +104,7 @@ const examples = {
 
 test('only explicit operations and fields cross IPC', () => {
   assert.deepEqual(Object.keys(examples).sort(), [...operations].sort())
+  assert.throws(() => validate('account/avatar', { ticket: 'https://example.org/picture' }), { code: 'invalid-argument' })
   for (const op of ['__proto__', 'constructor', 'raw/fetch']) assert.throws(() => validate(op, {}), { code: 'unsupported-operation' })
   assert.throws(() => validate('partners/respond', { ...examples['partners/respond'], answer: { decision: 'grant-all' } }))
   assert.throws(() => validate('partners/events', { ...chat, cursor: { seq: -1, epoch: 'x' } }))

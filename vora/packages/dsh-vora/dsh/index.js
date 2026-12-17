@@ -14,7 +14,10 @@ export const inject = ['connection', 'webServer']
 
 export function createProvider() {
   if (providerName() === 'mock') return mockProvider
-  return createVoraProvider({ origin: voraOrigin(), device: loadDevice(DEVICE_FILE), methodsFile: METHODS_FILE })
+  return createVoraProvider({
+    origin: voraOrigin(), device: loadDevice(DEVICE_FILE), methodsFile: METHODS_FILE,
+    localCompletion: process.env.VORA_LOCAL_AUTH_COMPLETION === '1',
+  })
 }
 
 // The second argument is Cordis' plugin config (none is declared); checks pass a provider through it.

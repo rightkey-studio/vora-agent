@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
+import sharp from 'sharp'
 import { accountClientPlugin } from '../account/build.mjs'
 import { checkSource } from '../../../independent/client.mjs'
 
@@ -14,9 +15,11 @@ test('Provider writes, browser attempt, account balances and local engine remain
       import { createRoot } from 'react-dom/client'
       import { UIProvider } from '../../../packages/ui/index.jsx'
       import { Models } from './index.jsx'
+      import { AccountButton, session } from '../account/index.jsx'
       const root = createRoot(document.getElementById('root'))
       window.unmount = () => root.unmount()
-      root.render(<UIProvider><Models lang="zh" notify={value => window.messages.push(value)} /></UIProvider>)
+      window.session = session
+      root.render(<UIProvider><AccountButton showSettings={() => {}} /><Models lang="zh" notify={value => window.messages.push(value)} /></UIProvider>)
     `, resolveDir: import.meta.dirname, loader: 'jsx' },
     plugins: [accountClientPlugin(checkSource)], write: false, bundle: true, outdir: 'out',
     platform: 'browser', format: 'iife', minify: true, loader: { '.ttf': 'file', '.woff2': 'file' },
@@ -30,6 +33,12 @@ test('Provider writes, browser attempt, account balances and local engine remain
   window.messages = []
   window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
   window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
+  const photo = await sharp({ create: { width: 3, height: 3, channels: 3, background: 'red' } }).png().toBuffer()
+  const source = 'data:image/png;base64,' + photo.toString('base64')
+  window.HTMLImageElement.prototype.decode = async function () {
+    assert.equal(this.src, source)
+    await sharp(Buffer.from(this.src.split(',')[1], 'base64')).raw().toBuffer()
+  }
   const entries = [{ name: 'deepseek-official', label: 'DeepSeek', managed: false, configured: false, models: [] }]
   let status = 'signed-out'
   let phase
@@ -45,6 +54,9 @@ test('Provider writes, browser attempt, account balances and local engine remain
   window.vora = { async request(operation, payload) {
     requests.push([operation, JSON.parse(JSON.stringify(payload))])
     switch (operation) {
+      case 'account/session/get': return { ok: true, value: { status: 'signed-in', account: { id: '1', name: 'Fixture', avatar: 'vora' } } }
+      case 'account/session/sign-out': return { ok: true, value: { status: 'signed-out' } }
+      case 'account/avatar': return source
       case 'preferences/models': return snapshot()
       case 'preferences/key': entries[0].configured = !!payload.key; return snapshot()
       case 'execution/models': return ['fixture-a', 'fixture-b']
@@ -57,7 +69,7 @@ test('Provider writes, browser attempt, account balances and local engine remain
       case 'desktop/deepseek/authorize':
       case 'desktop/deepseek/usage': return true
       case 'preferences/deepseek/cancel': phase = 'cancelled'; return snapshot()
-      case 'preferences/deepseek/details': return { profile: { name: 'Mock' }, balance: { wallets: [{ currency: 'CNY', balance: '10' }] }, links: true }
+      case 'preferences/deepseek/details': return { profile: { name: 'Mock', avatarUrl: 'deepseek' }, balance: { wallets: [{ currency: 'CNY', balance: '10' }] }, links: true }
       case 'preferences/deepseek/sign-out': status = 'signed-out'; phase = null; return snapshot()
       case 'partners/engines': return { codex }
       case 'partners/engines/codex/restore': codex = { state: 'connected', ownConfig: false }; return { codex }
@@ -82,6 +94,9 @@ test('Provider writes, browser attempt, account balances and local engine remain
   }
   const sent = op => requests.filter(([name]) => name === op)
   window.eval(script)
+  await window.session.refresh()
+  await until(() => find('.vora-account .vora-account-picture')?.src === source)
+  await until(() => find('.vora-sources .vora-account-picture')?.src === source)
   await click('编辑')
   find('[name=key]').value = 'synthetic-credential'
   await click('保存')
@@ -108,11 +123,18 @@ test('Provider writes, browser attempt, account balances and local engine remain
   status = 'credential-stored'
   phase = 'succeeded'
   await until(() => document.body.textContent.includes('10.00'))
+  await until(() => document.querySelectorAll('.vora-sources .vora-account-picture').length === 2)
+  assert.equal([...document.querySelectorAll('.model-provider > header')].some(item => item.textContent.includes('DeepSeek 账号')), false)
+  assert.ok(find('.vora-source-details .model-editor'))
+  assert.deepEqual([...new Set(sent('account/avatar').map(([, payload]) => payload.ticket))].sort(), ['deepseek', 'vora'])
   assert.ok(sent('execution/models').some(([, payload]) => payload.provider === 'deepseek-account'))
   await click('用量明细')
   assert.equal(sent('desktop/deepseek/usage').length, 1)
   await click('退出登录')
   await until(() => button('登录'))
+  assert.equal(document.querySelectorAll('.vora-sources .vora-account-picture').length, 1)
+  await window.session.signOut()
+  await until(() => !find('.vora-account-picture'))
   await click('恢复使用')
   find('.vora-source-switch [role=switch]').click()
   await until(() => codex.ownConfig)

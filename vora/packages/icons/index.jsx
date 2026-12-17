@@ -2,6 +2,7 @@
 import React, { forwardRef } from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
 import {
+  AddCircleIcon, AiChipIcon, BubbleChatIcon, FolderAddIcon, HistoryIcon, PaintBoardIcon, PuzzleIcon, SparklesIcon,
   Clock01Icon, Folder01Icon, PlusSignIcon, AlertCircleIcon, ArrowDown01Icon, ArrowDown02Icon, ArrowLeft01Icon,
   ArrowRight01Icon, ArrowUp02Icon, Cancel01Icon, ArrowExpand01Icon, ArrowShrink01Icon, Attachment01Icon, Mic01Icon, Link01Icon,
   Message01Icon, MoreHorizontalIcon, PanelLeftIcon, PanelRightIcon, ArrowReloadHorizontalIcon,
@@ -9,6 +10,8 @@ import {
 } from '@hugeicons/core-free-icons'
 
 const glyphs = {
+  addCircle: AddCircleIcon, aiChip: AiChipIcon, chat: BubbleChatIcon, folderAdd: FolderAddIcon, history: HistoryIcon,
+  paint: PaintBoardIcon, puzzle: PuzzleIcon, sparkles: SparklesIcon,
   schedule: Clock01Icon, folder: Folder01Icon, panelLeft: PanelLeftIcon, panelRight: PanelRightIcon, settings: Settings02Icon, message: Message01Icon,
   link: Link01Icon, more: MoreHorizontalIcon, close: Cancel01Icon, expand: ArrowExpand01Icon, arrowUp: ArrowUp02Icon,
   arrowDown: ArrowDown02Icon, chevronLeft: ArrowLeft01Icon, chevronRight: ArrowRight01Icon, chevronDown: ArrowDown01Icon,

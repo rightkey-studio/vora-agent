@@ -36,6 +36,12 @@ const GeneralContext = createContext({ preferences: generalSettings() })
 /** @returns {object} Live shell preferences used by the conversation. */
 export const useGeneral = () => useContext(GeneralContext)
 
+/** Format a stored key code for the shortcut editor and the sidebar. */
+export function shortcutLabel(chord) {
+  const mac = navigator.platform.includes('Mac')
+  return (mac ? '⌘' : 'Ctrl+') + chord.replace(/Key|Digit/u, '').replace('Shift+', mac ? '⇧' : 'Shift+')
+}
+
 /** @param {object} props Shell callbacks and persisted preferences. */
 export function GeneralProvider({ preferences, toggle, showSettings, notify, children }) {
   const [preview, setPreview] = useState(null)
@@ -81,7 +87,6 @@ export function General({ lang, preferences, update, notify }) {
   const [capture, listen] = useState('')
   const mac = navigator.platform.includes('Mac')
   const mod = mac ? '⌘' : 'Ctrl+'
-  const display = chord => mod + chord.replace(/Key|Digit/u, '').replace('Shift+', mac ? '⇧' : 'Shift+')
   const reserved = { newChat: mod + 'N', settings: mod + ',' }
   const menu = key => <Row label={t(key)} hint={t(key + 'Hint')}>
     <Select id={'general-' + key} aria-label={t(key)} value={preferences[key]}
@@ -122,7 +127,7 @@ export function General({ lang, preferences, update, notify }) {
             if (['Meta', 'Control', 'Shift', 'Alt'].includes(event.key)) return
             const chord = shortcutOf(event)
             if (chord) change(key, chord)
-          }}>{capture === key ? t('listening') : value ? <kbd>{display(value)}</kbd> : t('assign')}</Button>
+          }}>{capture === key ? t('listening') : value ? <kbd>{shortcutLabel(value)}</kbd> : t('assign')}</Button>
         {value && <Button size="sm" variant="ghost" onClick={() => change(key, '')}>{t('clear')}</Button>}
       </Row>)}
       {menu('sendKey')}

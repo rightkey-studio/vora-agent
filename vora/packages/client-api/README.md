@@ -11,6 +11,8 @@ transport 接收操作名、参数和包含 signal 的对象。默认期限为 3
 
 在仓库根目录运行 `node --test vora/packages/client-api/index.test.mjs`。测试逐项验证模拟传输成功、非法输入、取消和超时。
 
+Vora 账号的 `avatar` 和 DeepSeek 资料的 `avatarUrl` 保存 Host 当前签发的图片标识或 `null`。`account/avatar` 接受该标识，返回 PNG 数据地址或 `null`。账号退出、图片变更或 Host 关闭时，旧标识失效。
+
 `navigation/get` 读取当前数据目录的分组折叠、排序和显示位置。`navigation/set` 接受完整偏好。每个入口标识以小写字母开头，最多 64 个字符。位置为 `top`、`more` 或 `hidden`。旧版面板前缀仅用于迁移。
 
 [工作区参数](workspace.mjs)区分已登记目录、相对文件路径和短期文件授权。[自动化参数](automation.mjs)约束调度、作业和任务进度操作。反馈使用 chatId 和 seq 定位助手消息。MCP 查询只返回状态和工具名。服务端根据当前会话检查可见范围。

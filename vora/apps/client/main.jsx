@@ -12,6 +12,7 @@ import { Button, Menu, ScrollArea, Tooltip, UIProvider, useToast } from '../../p
 import { attachMenuHighlight } from '../../packages/ui/menu-highlight.mjs'
 import { Icon } from '../../packages/icons/index.jsx'
 import { AvatarCache, PartnerAvatar, createAvatarCache } from '../../packages/dsh-assistant/dsh/ui/avatars.js'
+import { plainText } from '../../packages/dsh-assistant/dsh/ui/timeline.js'
 import { Workspace } from './workspace/Workspace.jsx'
 import { Automation } from './automation/index.jsx'
 import { Mcp } from './tools/Mcp.jsx'
@@ -24,6 +25,7 @@ import './shell.css'
 const registry = createRegistry()
 registry.register({ id: 'partners', icon: 'message', Page: Task })
 registry.register({ id: 'settings', icon: 'settings', Page: Settings })
+registry.register({ id: 'plugins', icon: 'puzzle', Page: Settings })
 registry.register({ id: 'schedules', icon: 'schedule', Page: Automation })
 registry.register({ id: 'workspace', placement: 'more', icon: 'folder', Page: Workspace })
 registry.register({ id: 'progress', placement: 'more', icon: 'check', Page: Automation })
@@ -63,7 +65,7 @@ class Recover extends React.Component {
 
 function Tool({ id, label, icon, action }) {
   return <Tooltip label={label}><Button id={id} aria-label={label} variant="ghost" size="icon" onClick={action}>
-    <Icon name={icon} size={16} />
+    <Icon name={icon} size={16} absoluteStrokeWidth={false} />
   </Button></Tooltip>
 }
 
@@ -72,11 +74,29 @@ function Group({ id, t, prefs, save, children, action }) {
   return <section className="side-group">
     <Button className="side-group-toggle" variant="ghost" aria-expanded={!folded} disabled={!prefs}
       onClick={() => save({ ...prefs, collapsed: { ...prefs.collapsed, [id]: !folded } })}>
-      {t[id]}<Icon name={folded ? 'chevronRight' : 'chevronDown'} size={14} />
+      {t[id]}<Icon name="chevronDown" size={12} absoluteStrokeWidth={false} />
     </Button>
     {action}
     <div hidden={folded}>{children}</div>
   </section>
+}
+
+function PartnerLabel({ item, t }) {
+  const { preview, updatedAt } = item
+  const minutes = Math.floor((Date.now() - updatedAt) / 60000)
+  const date = new Date(updatedAt)
+  const time = item.status === 'paused' ? t.paused
+    : !Number.isFinite(updatedAt) || updatedAt <= 0 ? ''
+    : minutes < 1 ? t.justNow
+    : minutes < 60 ? minutes + t.ago[0]
+    : minutes < 1440 ? Math.floor(minutes / 60) + t.ago[1]
+    : minutes < 10080 ? Math.floor(minutes / 1440) + t.ago[2]
+    : (date.getMonth() + 1) + '/' + date.getDate()
+  const text = preview ? plainText(preview.text) || (preview.images ? t.image : '') : item.description
+  return <span className="partner-label">
+    <span><span>{item.name}</span><small>{time}</small></span>
+    {text && <small>{preview?.role === 'user' && t.sent}{text}</small>}
+  </span>
 }
 
 function Sidebar({ t, pages, prefs, save, active, collapsed, visit, target, manage, showSettings, toggle, setPortal, edit, setEdit }) {
@@ -125,7 +145,7 @@ function Sidebar({ t, pages, prefs, save, active, collapsed, visit, target, mana
   function row(id, label, icon, selected, action) {
     const button = <Button id={id} variant="ghost" className="nav-row" aria-label={label}
       aria-current={selected ? 'page' : undefined} data-menu-row="" onClick={action}>
-      <Icon name={icon} size={16} /><span>{label}</span>
+      <Icon name={icon} size={16} absoluteStrokeWidth={false} /><span>{label}</span>
     </Button>
     return collapsed ? <Tooltip key={id} label={label} side="right">{button}</Tooltip> : React.cloneElement(button, { key: id })
   }
@@ -141,7 +161,7 @@ function Sidebar({ t, pages, prefs, save, active, collapsed, visit, target, mana
           <Menu side="right" align="start" tooltip={collapsed ? t.more : undefined}
             trigger={<Button id="nav-more" variant="ghost" className="nav-row" data-menu-row="" aria-label={t.more}
               aria-current={more.some(item => item.id === active) ? 'page' : undefined}>
-              <Icon name="more" size={16} /><span>{t.more}</span>
+              <Icon name="more" size={16} absoluteStrokeWidth={false} /><span>{t.more}</span>
             </Button>}
             items={[...more.map(page => ({ id: 'nav-' + page.id, label: t[page.id], icon: page.icon, onSelect: () => visit(page.id) })),
               ...(more.length ? [{ separator: true }] : []),
@@ -157,16 +177,16 @@ function Sidebar({ t, pages, prefs, save, active, collapsed, visit, target, mana
               <Button aria-current={active === 'partners' && localStorage.activeChat === item.id ? 'page' : undefined} id={index ? undefined : 'nav-partners'} variant="ghost" className="partner-row"
                 onClick={() => target(item.id)}>
                 <AvatarCache.Provider value={avatars}><PartnerAvatar partner={item} /></AvatarCache.Provider>
-                <span>{item.name}</span>
+                <PartnerLabel item={item} t={t} />
               </Button>
               <Tool label={t.manage} icon="settings" action={() => manage({ managePartner: item.id })} />
               </div>)}
             {!rows.partners.length && row('nav-partners', t.chat, 'message', active === 'partners', () => visit('partners'))}
           </Group>
-          <Group id="projects" {...{ t, prefs, save }} action={<Tool id="add-project" label={t.addProject} icon="folder" action={addFolder} />}>
+          <Group id="projects" {...{ t, prefs, save }} action={<Tool id="add-project" label={t.addProject} icon="folderAdd" action={addFolder} />}>
             {rows.projects.map(item => row('project-' + item.id, item.title || item.path, 'folder', false, () => project(item)))}
           </Group>
-          <Group id="dialogues" {...{ t, prefs, save }}>
+          <Group id="dialogues" {...{ t, prefs, save }} action={<Tool id="add-chat" label={t.newChat} icon="plus" action={() => document.getElementById('new')?.click()} />}>
             {rows.dialogues.map(item => row('task-' + item.id, item.title || t.untitled, 'message',
               active === 'partners' && localStorage.activeChat === item.id, () => target(item.id)))}
             {!rows.dialogues.length && <p className="no-chats">{t.none}</p>}
@@ -196,6 +216,7 @@ function Shell() {
   const [navError, setNavError] = useState(false)
   const [edit, setEdit] = useState(false)
   const [settings, setSettings] = useState(false)
+  const [settingsTab, setSettingsTab] = useState('general')
   const [active, setActive] = useState('partners')
   const [target, setTarget] = useState(null)
   const [panel, setPanel] = useState(false)
@@ -221,6 +242,11 @@ function Shell() {
   const taskVisible = active === 'partners' || compact || split
   const other = pages.find(item => item.id === active && ['jobs','progress','schedules','mcp'].includes(item.id))
   function visit(id, workspaceId) {
+    if (id === 'plugins') {
+      setSettingsTab('plugins')
+      setSettings(true)
+      return
+    }
     if (id === 'workspace') {
       setWorkspaceMounted(true)
       setProjectId(workspaceId)
@@ -342,7 +368,8 @@ function Shell() {
           </Button>}
         </section>)}
       <div className="task-holder" hidden={!taskVisible} data-compact={compact}>
-        {portal && <Recover t={t}><Task lang={preferences.lang} visible={taskVisible} compact={compact}
+        {portal && <Recover t={t}><Task lang={preferences.lang} settingsOpen={settings}
+          openProviders={() => { setSettingsTab('providers'); setSettings(true) }} visible={taskVisible} compact={compact}
           onWorkspace={workspace => visit('workspace', workspace?.id)}
           notify={notify} onOpen={openTask} target={target} collapsed={collapsed} /></Recover>}
         {compact && <div className="panel-tools">
@@ -362,7 +389,8 @@ function Shell() {
       </div>}
       {navError && <div role="alert" className="nav-failure">{t.unable}<Button onClick={load}>{t.retry}</Button></div>}
     </main>
-    <Settings {...{ t, preferences, update, notify, refreshPlugins }} open={settings} setOpen={setSettings} />
+    <Settings {...{ t, preferences, update, notify, refreshPlugins }} open={settings} setOpen={setSettings}
+      tab={settingsTab} setTab={setSettingsTab} />
     </div>
   </GeneralProvider>
 }

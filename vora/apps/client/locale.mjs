@@ -1,6 +1,9 @@
 /** Application shell labels. The active product owns its page-specific text. */
 export const strings = {
   zh: {
+    openDocument: '打开配置文件', documentDenied: '无法安全打开配置文件，请检查文件是否为链接或可执行文件。',
+    documentFailed: '无法打开配置文件，请检查文件权限和系统文本编辑器。',
+    justNow: '刚刚', ago: [' 分钟', ' 小时', ' 天'], paused: '已暂停', sent: '你：', image: '[图片]',
     'dsh-workbench': '工作台', 'dsh-news': '资讯热点', schedules: '自动化任务', jobs: '后台作业', progress: '任务进度', workspace: '工作区', mcp: 'MCP 工具',
     createPartner: '新建伙伴', manage: '伙伴设置', addProject: '添加文件夹', split: '分栏', fullPanel: '全屏', closePanel: '收起右侧边栏',
     dismiss: '关闭', partners: '伙伴', projects: '项目', dialogues: '对话', 'dsh-content': '内容运营', settings: '设置', more: '更多',
@@ -16,6 +19,9 @@ export const strings = {
     offline: '连接中断，正在恢复。', restored: '已重新连接', unavailable: '连接失败，请重新启动应用。',
   },
   en: {
+    openDocument: 'Open configuration file', documentDenied: 'Check that the configuration file is a regular file without links or execute permissions.',
+    documentFailed: 'Could not open the configuration file. Check file permissions and the system text editor.',
+    justNow: 'Now', ago: ['m', 'h', 'd'], paused: 'Paused', sent: 'You: ', image: '[Image]',
     'dsh-workbench': 'Workbench', 'dsh-news': 'News', schedules: 'Automation', jobs: 'Background jobs', progress: 'Task progress', workspace: 'Workspace', mcp: 'MCP tools',
     createPartner: 'New partner', manage: 'Partner settings', addProject: 'Add folder', split: 'Split view', fullPanel: 'Full screen', closePanel: 'Close sidebar',
     dismiss: 'Close', partners: 'Partners', projects: 'Projects', dialogues: 'Chats', 'dsh-content': 'Content', settings: 'Settings', more: 'More',

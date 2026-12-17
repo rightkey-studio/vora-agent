@@ -101,7 +101,8 @@ export function createPreferences({ ctx, runtime }) {
           balance: balance?.status === 'ready' ? { wallets: balance.value, bonus: balance.bonusWallets } : 'failed' }
       }
       case 'preferences/deepseek/start': {
-        await account.startSignIn(metadata(), ctx.webServer.getOrigin(), 'desktop')
+        // The system browser must not activate the machine's legacy dsh:// handler.
+        await account.startSignIn(metadata(), ctx.webServer.getOrigin(), 'web')
         return models()
       }
       case 'preferences/deepseek/authorize': {

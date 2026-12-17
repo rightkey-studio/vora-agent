@@ -10,7 +10,7 @@ import React, { useRef, useState } from 'react'
 import { Button, Dialog, ScrollArea, Select, Tooltip } from '../../packages/ui/index.jsx'
 import { Icon } from '../../packages/icons/index.jsx'
 
-const sections = { general: 'settings', appearance: 'panelLeft', personal: 'tool', providers: 'link', voice: 'mic', plugins: 'folder', changes: 'schedule' }
+const sections = { general: 'settings', appearance: 'paint', personal: 'sparkles', providers: 'aiChip', voice: 'mic', plugins: 'puzzle', changes: 'history' }
 
 function Row({ label, children }) {
   return <div className="pref-row"><span>{label}</span><div>{children}</div></div>
@@ -22,14 +22,21 @@ function Toggle({ id, label, checked, set }) {
 }
 
 /** @param {object} props Controlled dialog, application preferences and callbacks. */
-export function Settings({ t, open, setOpen, preferences, update, notify, refreshPlugins }) {
+export function Settings({ t, open, setOpen, tab, setTab, preferences, update, notify, refreshPlugins }) {
   const { lang } = preferences
-  const [tab, setTab] = useState('general')
-  return <Dialog className="preferences" closeLabel={t.dismiss} title={t.settings} open={open} onOpenChange={setOpen}>
+  const [opening, setOpening] = useState(false)
+  async function openDocument() {
+    setOpening(true)
+    try { await window.vora.request('desktop/openSettingsDocument', {}) }
+    catch (error) { notify(error.code === 'access-denied' ? t.documentDenied : t.documentFailed) }
+    finally { setOpening(false) }
+  }
+  return <Dialog className="preferences" closeLabel={t.dismiss} title={t.settings} open={open} onOpenChange={setOpen}
+    headerAction={<Button id="open-settings-document" size="sm" busy={opening} onClick={openDocument}>{t.openDocument}</Button>}>
     <div className="preferences-body">
       <nav aria-label={t.settings}>{Object.entries(sections).map(([id, icon]) =>
         <Button key={id} id={id + '-tab'} variant="ghost" aria-pressed={tab === id} onClick={() => setTab(id)}>
-          <Icon name={icon} size={16} /><span>{t[id]}</span>
+          <Icon name={icon} size={16} absoluteStrokeWidth={false} /><span>{t[id]}</span>
         </Button>)}</nav>
       <ScrollArea className="pref-content">
         {tab === 'general' && <>

@@ -243,7 +243,7 @@ try {
       const authorize = new URL(url)
       const params = change(new URLSearchParams({ code: 'good-code', state: authorize.searchParams.get('state'), iss: vora.origin }))
       const response = await fetch(`${authorize.searchParams.get('redirect_uri')}?${params}`, { redirect: 'manual' })
-      return { authorize, status: response.status, location: response.headers.get('location') }
+      return { authorize, status: response.status, location: response.headers.get('location'), headers: response.headers, body: await response.text() }
     }
     const provider = (change) => createVoraProvider({ origin: vora.origin, device: { id: 'device-laptop-1', name: 'MacBook Pro' }, fetch: vora.fetch, openUrl: async (url) => { opened = answer(url, change) } })
     const result = await provider().signIn({ method: 'browser', provider: 'github' }, { signal: new AbortController().signal })
@@ -270,6 +270,31 @@ try {
     const failing = createVoraProvider({ origin: vora.origin, device: { id: 'device-laptop-1', name: 'x' }, fetch: async (url, init) => String(url).endsWith('/oauth/token') ? new Response('{}', { status: 500 }) : vora.fetch(url, init), openUrl: async (url) => { opened = answer(url) } })
     await assert.rejects(failing.signIn({ method: 'browser' }, { signal: new AbortController().signal }), { code: 'server' })
     assert.equal((await opened).location, `${vora.origin}/agents/authorize?error=unavailable`, 'a failed exchange is not reported as connected')
+
+    for (const [change, code] of [
+      [undefined, null],
+      [params => new URLSearchParams({ error: 'access_denied', state: params.get('state') }), 'cancelled'],
+      [params => { params.set('state', 'forged'); return params }, 'denied'],
+      [params => { params.set('code', 'invalid-code'); return params }, 'signed-out'],
+    ]) {
+      const local = createVoraProvider({
+        origin: vora.origin, device: { id: 'device-laptop-1', name: 'MacBook Pro' }, fetch: vora.fetch, localCompletion: true,
+        openUrl: async url => { opened = answer(url, change) },
+      })
+      const signIn = local.signIn({ method: 'browser' }, { signal: new AbortController().signal })
+      if (code) await assert.rejects(signIn, { code })
+      else assert.equal((await signIn).account.id, 'u-1')
+      const page = await opened
+      assert.equal(page.status, 200)
+      assert.equal(page.location, null)
+      assert.equal(page.headers.get('cache-control'), 'no-store')
+      assert.equal(page.headers.get('referrer-policy'), 'no-referrer')
+      assert.match(page.headers.get('content-security-policy'), /default-src 'none'/)
+      assert.match(page.body, code ? /授权未完成/ : /授权成功/)
+      assert.match(page.body, code ? /Authorization incomplete/ : /Authorization complete/)
+      assert.doesNotMatch(page.body, /href=|src=|<script|:\/\/|forged|good-code|invalid-code|device-laptop|MacBook|vmcp_/i)
+      assert.ok(!page.body.includes(page.authorize.searchParams.get('state')))
+    }
 
     { // 重新打开浏览器 opens the same authorize address again, and only while waiting.
       const urls = []

@@ -27,7 +27,7 @@ export function createSupervisor({ runtime, home, emit = () => {}, testMode = fa
     if (child) return Promise.reject(failure('host-closing'))
     clearTimeout(restart)
     mkdirSync(home, { recursive: true, mode: 0o700 })
-    const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1', DSH_HOME: home, DSH_PLUGINS_HOME: join(home, 'plugins') }
+    const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1', VORA_LOCAL_AUTH_COMPLETION: '1', DSH_HOME: home, DSH_PLUGINS_HOME: join(home, 'plugins') }
     for (const key of ['NODE_OPTIONS', 'NODE_PATH', 'VORA_DESKTOP_TEST', 'DSH_CLIENT_VERSION', 'DSH_PRIMARY_RUNTIME']) delete env[key]
     if (testMode) env.DSH_VORA_PROVIDER = 'mock'
     const worker = fork(join(import.meta.dirname, 'child.mjs'), [], {

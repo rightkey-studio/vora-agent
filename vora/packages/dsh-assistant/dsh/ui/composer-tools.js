@@ -164,7 +164,7 @@ function ModelPicker({ name, current, catalog, picks, pending, sessionEngine, bu
 // a switch carries over. `onSwitchRegistered` hears of a switch the user has
 // just registered for the next message (`{ engine, model }` by name), so the
 // composer can say so for a moment; while it waits, the model name stays accented.
-export function ModelControls({ call, chatId, onNotice, engineSwitch, modelChange, conversed, onSwitchRegistered, onOpenEngines }) {
+export function ModelControls({ unavailable, call, chatId, onNotice, engineSwitch, modelChange, conversed, onSwitchRegistered, onOpenEngines }) {
   const [state, setState] = useState({ phase: 'loading', chatId, view: null, catalog: null, picks: null, permissions: null })
   const [detail, setDetail] = useState(null)
   const [confirmingFull, setConfirmingFull] = useState(false)
@@ -205,7 +205,7 @@ export function ModelControls({ call, chatId, onNotice, engineSwitch, modelChang
     return () => { live = false }
   }, [chatId, engine, provider, modelId])
 
-  if (state.phase !== 'ready') return null
+  if (state.phase !== 'ready') return unavailable?.(state.phase) ?? null
   async function change(kind, payload) {
     setBusy(kind)
     try {
@@ -244,7 +244,7 @@ export function ModelControls({ call, chatId, onNotice, engineSwitch, modelChang
     }
   }
   const sources = state.catalog.sources.filter(source => source.models.length)
-  if (!sources.length) return null
+  if (!sources.length && !unavailable) return null
   function choose(item) {
     // Another engine than the one the session runs on rebuilds its context, so it is asked about,
     // unless the user chose not to be asked again (Cindy). A waiting switch does not count as asked.
@@ -258,7 +258,7 @@ export function ModelControls({ call, chatId, onNotice, engineSwitch, modelChang
   const defaultEffort = detail?.defaultEffort && detail.efforts.some(effort => effort.id === detail.defaultEffort) ? detail.defaultEffort : null
   const effortOptions = detail ? [...(defaultEffort ? [] : [{ value: DEFAULT_EFFORT, label: '默认' }]), ...detail.efforts.map(effort => ({ value: effort.id, label: effort.name, ...(effort.id === defaultEffort ? { note: '默认' } : {}) }))] : []
   return h(React.Fragment, null,
-    h(ModelPicker, {
+    !sources.length ? unavailable('empty') : h(ModelPicker, {
       name: modelName ?? '', current, catalog: state.catalog, picks: state.picks, busy: busy === 'model',
       pending: state.view.pending ? engine : null, sessionEngine: state.view.engine,
       onOpen: read,

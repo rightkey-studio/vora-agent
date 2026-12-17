@@ -1,7 +1,7 @@
-import { useGeneral } from './general/index.jsx'
+import { shortcutLabel, useGeneral } from './general/index.jsx'
 import { Examples } from './account/index.jsx'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { createPortal, flushSync } from 'react-dom'
+import { createPortal } from 'react-dom'
 import { Button, Composer, Menu, ScrollArea, Tooltip } from '../../packages/ui/index.jsx'
 import { Icon } from '../../packages/icons/index.jsx'
 import { AddPicker, ModelControls, SuggestingInput, commandOf } from '../../packages/dsh-assistant/dsh/ui/composer-tools.js'
@@ -22,7 +22,7 @@ const labels = {
   zh: {
     workspace: '打开工作区', finishDraft: '请先处理当前草稿', createPartner: '创建伙伴', manage: '伙伴设置', memory: '记忆', search: '历史检索', noMatches: '没有符合条件的消息',
     rename: '重命名', delete: '删除任务', deleteWarning: '这项操作将永久删除任务记录。', more: '更多操作',
-    engines: '模型来源', login: '打开登录', restore: '恢复使用', connected: '已连接', disconnected: '已断开',
+    configure: '设置模型', reload: '重新读取模型', engines: '模型来源', login: '打开登录', restore: '恢复使用', connected: '已连接', disconnected: '已断开',
     'signed-out': '请重新登录 Codex', missing: '找不到文件或消息，请检查项目和访问权限', unavailable: '暂时无法连接',
     missingCodex: '安装 ChatGPT 桌面版或 Codex 命令行工具后，请重新检查。', copied: '已复制', copyDownload: '复制下载地址',
     compact: '压缩上下文', compacted: '已完成上下文压缩', unchanged: '当前上下文无需压缩', paused: '伙伴已暂停', resume: '恢复',
@@ -34,7 +34,7 @@ const labels = {
     connecting: '正在连接', ready: '已连接', offline: '连接中断，正在恢复', refresh: '刷新', create: '新对话',
     placeholder: name => '给 ' + name + ' 发消息', empty: name => '和 ' + name + ' 说点什么吧',
     send: '发送', stop: '停止', reject: '拒绝', allow: '批准', confirm: '需要批准',
-    messages: '任务消息', query: '查询发送结果', saved: '草稿已保存', saving: '正在保存',
+    messages: '任务消息', query: '查询发送结果',
     unknown: '发送结果未知，请稍后再次查询', queued: '消息已排队', accepted: '消息已收到',
     failed: '操作未完成，请刷新任务并检查连接', conflict: '草稿已更改，请刷新后核对',
     dialogue: '对话', attach: '添加附件', remove: '移除', model: '选择模型', effort: '思考档位',
@@ -49,14 +49,14 @@ const labels = {
     missingCodex: 'Install the ChatGPT desktop app or Codex CLI and check again.', copied: 'Copied', copyDownload: 'Copy download link',
     compact: 'Compact context', compacted: 'Context compacted', unchanged: 'No compaction needed', paused: 'Partner paused', resume: 'Resume',
     older: 'Earlier messages', steer: 'Steer', queue: 'Queue message', edit: 'Editing a queued message', detached: 'No longer queued. Send as a new message.',
-    save: 'Save changes', retry: 'Retry', replying: 'Replying', open: 'Open file', reveal: 'Show in folder', download: 'Save as',
+    configure: 'Set up model', reload: 'Retry models', save: 'Save changes', retry: 'Retry', replying: 'Replying', open: 'Open file', reveal: 'Show in folder', download: 'Save as',
     image: 'Image', binary: 'Text preview unavailable.', registered: 'The next message will use',
     confirmChange: 'Confirm change', cancel: 'Cancel', expand: 'Expand input', shrink: 'Collapse input',
     fullWarning: 'Full access allows file changes and network commands without approval.', switchEngine: 'Switching engines creates a new session with recent messages and a summary.',
     connecting: 'Connecting', ready: 'Connected', offline: 'Reconnecting', refresh: 'Refresh', create: 'New chat',
     placeholder: name => 'Message ' + name, empty: name => 'Say something to ' + name,
     send: 'Send', stop: 'Stop', reject: 'Reject', allow: 'Allow', confirm: 'Allow this action?',
-    messages: 'Task messages', query: 'Check delivery', saved: 'Draft saved', saving: 'Saving',
+    messages: 'Task messages', query: 'Check delivery',
     unknown: 'Delivery unknown. Check again later.', queued: 'Message queued', accepted: 'Message received',
     failed: 'Check the connection and refresh this task.', conflict: 'Draft changed. Refresh and review it.',
     dialogue: 'Chat', attach: 'Add attachment', remove: 'Remove', model: 'Select model', effort: 'Reasoning effort',
@@ -78,16 +78,22 @@ function Brand() {
 function TaskMenu({ label, items, icon, disabled }) {
   return <Menu items={items} side="top" trigger={
     <Button size="sm" className="task-choice" variant="ghost" disabled={disabled || !items.length}>
-      {icon && <Icon name={icon} size={16} />}<span>{label}</span><Icon name="chevronDown" size={14} />
+      {icon && <Icon name={icon} size={16} absoluteStrokeWidth={false} />}<span>{label}</span><Icon name="chevronDown" size={12} absoluteStrokeWidth={false} />
     </Button>
   } />
 }
 
 /** Keep one editor and one Host subscription while the shell changes its placement. */
-export function Task({ lang, visible, compact, collapsed, onOpen, target, notify, onWorkspace }) {
+export function Task({ lang, openProviders, settingsOpen, visible, compact, collapsed, onOpen, target, notify, onWorkspace }) {
   const t = labels[lang]
   const { preferences } = useGeneral()
   const [view, render] = useState(initial)
+  const [modelsVersion, reloadModels] = React.useReducer(value => value + 1, 0)
+  const wasOpen = useRef(false)
+  useEffect(() => {
+    if (wasOpen.current && !settingsOpen) reloadModels()
+    wasOpen.current = settingsOpen
+  }, [settingsOpen])
   const [container, setContainer] = useState(null)
   const [dialog, setDialog] = useState(null)
   const [mention, setMention] = useState(null)
@@ -173,7 +179,8 @@ export function Task({ lang, visible, compact, collapsed, onOpen, target, notify
   }
   const newChat = <Tooltip label={collapsed ? t.create : null}>
     <Button id="new" className="task-new" variant="ghost" aria-label={t.create} disabled={disabled} onClick={() => run('change')}>
-      <Icon name="plus" size={16} /><span>{t.create}</span>
+      <Icon name="addCircle" size={16} absoluteStrokeWidth={false} /><span>{t.create}</span>
+      {!collapsed && <kbd aria-hidden="true">{shortcutLabel(preferences.shortcuts.newChat || 'KeyN')}</kbd>}
     </Button>
   </Tooltip>
   const nav = document.getElementById('task-create')
@@ -200,7 +207,7 @@ export function Task({ lang, visible, compact, collapsed, onOpen, target, notify
         </Tooltip>
         <Actions {...{ view, t, run, call, disabled, notify, dialog, setDialog, live }} />
         {!compact && onWorkspace && <Tooltip label={t.workspace}><Button id="open-workspace" size="icon" variant="ghost"
-          aria-label={t.workspace} disabled={!ready || Boolean(chat?.task?.project && !workspace)} onClick={() => onWorkspace(workspace, view.id)}><Icon name="panelRight" size={16} /></Button></Tooltip>}
+          aria-label={t.workspace} disabled={!ready || Boolean(chat?.task?.project && !workspace)} onClick={() => onWorkspace(workspace, view.id)}><Icon name="panelRight" size={16} absoluteStrokeWidth={false} /></Button></Tooltip>}
       </header>
       <div className="task-stage">
         <ScrollArea id="messages" ref={scroll} className="task-scroll" aria-label={t.messages} role="log"
@@ -255,7 +262,6 @@ export function Task({ lang, visible, compact, collapsed, onOpen, target, notify
           <div className="task-feedback">
             <span id="status" role="status">{t[view.status]}</span>
             <Button id="query" size="sm" variant="ghost" hidden={!view.query} disabled={disabled} onClick={() => run('query')}>{t.query}</Button>
-            <span id="saved" role="status">{t[view.saved]}</span>
           </div>
           <input hidden type="file" multiple ref={fileInput} onChange={event => {
             run('attach', [...event.target.files])
@@ -276,20 +282,24 @@ export function Task({ lang, visible, compact, collapsed, onOpen, target, notify
                 event.nativeEvent.isComposing || event.keyCode === 229 || event.currentTarget.getAttribute('aria-expanded') === 'true') return
               if (!event.ctrlKey && !event.metaKey) event.stopPropagation()
             }}
-            onChange={value => flushSync(() => commands.current.save(value))}
+            onChange={value => commands.current.save(value)}
             onPaste={event => { if (event.clipboardData.files.length) { event.preventDefault(); run('attach', [...event.clipboardData.files]) } }}
             mainAction={chat?.partner && !edit && empty && !live ? <VoiceButton call {...{ lang, notify, input }} /> : null}
             sendId={stop ? 'stop' : 'send'} sendLabel={stop ? t.stop : edit?.phase === 'editing' ? t.save : steerFirst ? t.steer : live ? t.queue : t.send}
             sendDisabled={!stop && (unknown || empty || (!edit && (paused || engineOff)))}
             onSend={send} expandLabel={t.expand} shrinkLabel={t.shrink}
-            header={starting && <TaskMenu label={chat?.task?.project?.name ?? t.dialogue} icon={chat?.task?.project ? "folder" : "message"} disabled={disabled} items={[
+            header={starting && <TaskMenu label={chat?.task?.project?.name ?? t.dialogue} icon={chat?.task?.project ? "folder" : "chat"} disabled={disabled} items={[
               { label: t.dialogue, onSelect: () => run('change') },
               ...(view.workspaces ?? []).map(item => ({ label: item.title || item.path, onSelect: () => run('change', { workingDir: item.path }) })),
             ]} />}
             leading={<AddPicker key={id} call={call} chatId={id} busy={locked} request={mention}
               onInsert={insert} onRemoveMention={target => insert('', target)} onClose={() => input.current?.focus()}
               onAttach={() => fileInput.current.click()} onNotice={notify} />}>
-            {chat && <ModelControls key={id} call={window.vora.request} chatId={id} onNotice={notify}
+            {chat && <ModelControls key={id + ':' + modelsVersion} call={window.vora.request}
+              unavailable={phase => <Button id="model-setup" size="sm" variant="ghost" className="task-choice"
+                disabled={phase === 'loading'} onClick={phase === 'error' ? reloadModels : openProviders}>
+                {phase === 'loading' ? t.connecting : phase === 'error' ? t.reload : t.configure}
+              </Button>} chatId={id} onNotice={notify}
               onOpenEngines={() => setDialog({ action: 'engines' })} conversed={chat.messages.some(row => row.role === 'user')}
               engineSwitch={chat.messages.findLast(row => row.role === 'agent_switch')?.id}
               modelChange={chat.messages.findLast(row => row.content?.kind === 'model-change')?.id}

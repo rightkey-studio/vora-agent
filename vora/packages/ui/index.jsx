@@ -108,7 +108,7 @@ export function Menu({ trigger, items, tooltip, side = 'bottom', align = 'start'
 }
 
 /** Modal surface. Outside clicks keep pending edits open. */
-export function Dialog({ open, onOpenChange, title, description, children, footer, trigger, className, closeLabel = '关闭' }) {
+export function Dialog({ open, onOpenChange, title, headerAction, description, children, footer, trigger, className, closeLabel = '关闭' }) {
   const focus = useRef(null)
   return <Modal.Root open={open} onOpenChange={onOpenChange}>
     {trigger && <Modal.Trigger asChild>{trigger}</Modal.Trigger>}
@@ -124,6 +124,7 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
           }
         }}>
         <header><Modal.Title>{title}</Modal.Title>
+          {headerAction}
           <Modal.Close asChild><Button size="icon" variant="ghost" aria-label={closeLabel}><Icon name="close" /></Button></Modal.Close>
         </header>
         {description && <Modal.Description>{description}</Modal.Description>}

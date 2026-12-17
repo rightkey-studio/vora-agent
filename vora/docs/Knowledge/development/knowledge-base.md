@@ -3116,3 +3116,9 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
   - Windows 开发版安装非预装扩展插件：`dsh plugin --profile desktop` 被 CLI 拒绝（由 Electron 独占管理）；须在运行中开发版的「插件 › 添加插件」输入 `link:<绝对路径>` 安装并点击「立即启用」，会在 `development/home/profiles/desktop` 写入 `dependencies`、`dsh.profile.bundles` 与 junction，跨 `pnpm start:desktop` 重启持久保留，无需修改预装名单或上游文件。
   - `assistantMain.provideCapabilities` 的工具结果在 DSH 引擎（`dsh/partner-engine.js`）与 Codex MCP 桥接（`core/codex/partner-mcp.js`）两侧均固定序列化为纯文本 JSON，当前不支持直接返回图片块。
   - 第 3 步回归：`core/tests/` 增至 36 项通过（含 `/v1/assets/{id}/reveal` 本机/远程测试），`check-win-aigc.mjs` 6/6、`check-hub.mjs`（含 `stage: "beta"` 门禁与徽标）、`check-plugin-paths.mjs`、`check-upstream-changes.mjs` 全通过；Windows 开发版实机验过 `link:` 安装重启持久、Hub Beta 角标与 5 项设置、经 Vora 主对话完成 4 张生图 → 中途重启无缝续跑零重复 → 图生视频入库（`ast_7e380ea7b95c`，4.46 s MP4）、同源媒体 200/Range 206/thumb、停用核心清零再启用工具恢复及退出零残留进程。
+
+## KB-318：桌面中文输入、授权返回与 Codex 启动验证
+
+- 输入框的同步刷新可能在 Base UI 读取合成文字前恢复旧草稿。直接设置 `textarea.value` 的用例会漏掉这个问题。[桌面自检](../../../apps/desktop/self-test.mjs)通过键盘事件输入英文，再用 `Input.imeSetComposition` 检查每个候选阶段，确认后回读 Host 草稿。
+- Vora 远端完成页会请求 `dsh://open`。系统可能唤起缺少运行目录的旧版开发进程。独立客户端使用本机结果页。DeepSeek 的 `login_source` 同时影响授权请求和完成地址。独立客户端使用 `web`，由主窗口处理授权状态。
+- Codex 会在初始化前检查显式指定的 `CODEX_HOME`。目录缺失时，应用只能观察到 app-server 关闭。隔离测试须先创建该目录，再验证初始化和账号状态。
