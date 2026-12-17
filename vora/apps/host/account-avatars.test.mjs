@@ -80,6 +80,19 @@ test('Only public HTTPS names are eligible, with every socket address validated'
   }
 })
 
+test('Fake-IP proxy answers in 198.18.0.0/15 still load, while mapped private addresses stay blocked', async () => {
+  for (const addresses of [['198.18.6.250'], ['198.18.6.250', '::ffff:0:c612:6fa'], ['198.19.255.1', '::ffff:198.19.255.1']]) {
+    const { avatars, calls, ticket } = fixture({ addresses })
+    assert.match(await avatars.read(ticket()), /^data:image\/png;base64,/u, addresses.join(','))
+    assert.equal(calls.length, 1)
+  }
+  for (const ip of ['::ffff:0:7f00:1', '::ffff:0:192.168.1.1', '::ffff:a00:1', '198.51.100.7']) {
+    const { avatars, calls, ticket } = fixture({ addresses: ['198.18.6.250', ip] })
+    assert.equal(await avatars.read(ticket()), null, ip)
+    assert.equal(calls.length, 0)
+  }
+})
+
 test('Redirects, unexpected media, malformed images and excessive payloads preserve the initial', async () => {
   const svg = Buffer.from('<svg/>')
   for (const options of [{ status: 302 }, { mime: 'text/html' }, { mime: 'image/svg+xml', chunks: [svg] },
