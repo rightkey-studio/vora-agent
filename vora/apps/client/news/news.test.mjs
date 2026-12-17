@@ -1,5 +1,6 @@
 /** Check the standalone Vora news build and the desktop-only operation list. */
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { build } from 'esbuild'
 import { resolve } from 'node:path'
@@ -22,6 +23,12 @@ test('news routes keep the original pages and scoped CSS without shell registrat
     assert(sources.has('packages/dsh-news/client/routes/' + file + '.tsx'), file)
   }
   assert(result.outputFiles.some(file => file.path.endsWith('.css') && file.text.includes('.vora-news-root')))
+  assert.equal(adaptTokens('sample', 'var(--dsw-alias-border-l1) var(--dsw-alias-border-l2)'), 'var(--vora-border-l1) var(--vora-border-l2)')
+  const tokensCss = readFileSync(new URL('../../../packages/design-tokens/index.css', import.meta.url), 'utf8')
+  assert.match(tokensCss, /--vora-border-l1:\s*#0000000f;/iu)
+  assert.match(tokensCss, /--vora-border-l2:\s*#0000001a;/iu)
+  assert.match(tokensCss, /--vora-border-l1:\s*#ffffff0f;/iu)
+  assert.match(tokensCss, /--vora-border-l2:\s*#ffffff1c;/iu)
   assert.throws(() => adaptTokens('sample', 'var(--dsw-unknown)'), /Unknown product token/)
 })
 
