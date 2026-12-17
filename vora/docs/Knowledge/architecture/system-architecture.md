@@ -332,6 +332,14 @@ DSH 提供 Cordis 插件宿主、默认执行引擎以及执行所需的通信�
 
 [独立客户端架构](independent-client.md)规定目标实现和接口。[迁移计划与验收记录](../development/independent-client-migration.md)维护实施顺序、工作量、验收证据和选择性更新条件。既有产品分层、交付档、账号与算力、角色和移动端规划继续按各自章节执行。
 
+### 业务功能改为 Vora 自带 App（2026-12-18 已决定）
+
+工作台、内容运营等给人操作的业务功能属于 Vora Agent 自带的 App，不再作为 DSH 插件运行。App 的界面、业务数据、存储和操作接口归 Vora。Agent 通过工具读写同一份业务数据。DSH 和 Codex 都只是运行 Agent 的引擎，App 不依赖其中任何一个。
+
+决定依据：业务界面面向人工操作，与引擎无关。业务代码寄生在 DSH 插件体系上，会被 DSH 升级影响。画布等后续重要界面需要和 Vora Web 共用代码，不受 Cordis 插件机制约束。
+
+DSH 插件机制只保留给引擎扩展，以及经 Vora 适配后上架 Vora 插件市场的社区扩展。资讯热点是附加功能，迁移或下线按产品决定处理。暂停中的 Windows 本地生成恢复开发时直接按 App 实现。实施在独立客户端发布切换之后进行，见[迁移计划 M8](../development/independent-client-migration.md#m8-业务插件改为-vora-自带-app)。
+
 ## 8. 文档与目录维护
 
 | 位置 | 应维护的内容 |
