@@ -57,8 +57,8 @@ function resolvePaths() {
     return { root, home, pluginsHome: join(home, 'plugins'), userData, isolateUserData: true }
   }
   if (independentHomeOverride) {
-    const home = process.env.DSH_HOME?.trim() ? resolve(process.env.DSH_HOME.trim()) : independentHomeOverride
-    const pluginsHome = process.env.DSH_PLUGINS_HOME?.trim() ? resolve(process.env.DSH_PLUGINS_HOME.trim()) : join(home, 'plugins')
+    const home = process.env.DSH_HOME?.trim() ? resolve(process.env.DSH_HOME.trim()) : join(independentHomeOverride, 'home')
+    const pluginsHome = process.env.DSH_PLUGINS_HOME?.trim() ? resolve(process.env.DSH_PLUGINS_HOME.trim()) : join(independentHomeOverride, 'plugins')
     const userData = join(independentHomeOverride, 'desktop')
     return { root: independentHomeOverride, home, pluginsHome, userData, isolateUserData: true }
   }
