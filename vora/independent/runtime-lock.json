@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "commit": "9c2670d3bce5275e0d1610272958121af87787bb"
+  },
+  "pnpmLockSha256": "c24a38565023f08480f3832a554a676ad7479d36c0868063c85ad66ba6d3e68a",
+  "profileSha256": "62acc78e2916fdc552dc046a73d691eaab9d905d5dc7ab5e4263fa8c1614277b",
+  "adapterVersion": "0.1.0",
+  "dataFormats": {
+    "session": {
+      "writerVersion": 4,
+      "minSupportedVersion": 0,
+      "latestReleasedVersion": 4,
+      "evidenceTag": "dsh-v0.2.0-rc.2"
+    },
+    "minimumProductVersion": "0.1.7",
+    "productionProductVersion": "0.1.8"
+  },
+  "platforms": {
+    "mac-arm64": {
+      "nativeModules": {
+        "node-pty": "1.2.0-beta.15",
+        "koffi": "3.1.1",
+        "sharp": "0.35.5",
+        "@deepseek-ai/libreoffice-kit": "0.2.3",
+        "@deepseek-ai/node-addon-system": "0.1.2",
+        "@vscode/ripgrep": "1.18.0",
+        "@roamhq/wrtc": "0.10.0",
+        "sherpa-onnx-node": "1.13.8",
+        "onnxruntime-node": "1.30.0"
+      }
+    },
+    "win-x64": {
+      "nativeModules": {
+        "node-pty": "1.2.0-beta.15",
+        "koffi": "3.1.1",
+        "sharp": "0.35.5",
+        "@deepseek-ai/libreoffice-kit": "0.2.3",
+        "@vscode/ripgrep": "1.18.0",
+        "@deepseek-ai/libreoffice-kit-win32-x64": "0.2.3",
+        "@img/sharp-win32-x64": "0.35.5",
+        "@koromix/koffi-win32-x64": "3.1.1",
+        "@vscode/ripgrep-win32-x64": "1.18.0",
+        "node-addon-require-builtin-win32-x64-msvc": "0.1.9"
+      }
+    }
+  },
+  "approval": {
+    "approvedAt": "2026-12-16T18:02:25Z",
+    "approvedBy": "vora-release-baseline",
+    "decisionId": "dec-dsh-v0.2.2-rc.5-baseline",
+    "upgradePath": "Direct upgrade from Vora 0.1.7 (minimum supported format) and 0.1.8 production data directories; session format v0..v4 read-compatible with writerVersion=4.",
+    "rollbackLimits": "Rollback to Vora 0.1.7/0.1.8 is supported while session writerVersion remains <= 4 and no new Vora SQLite schema migrations are applied."
+  },
+  "lockDigest": "e65209468a7080006a77b792c313ef9afa5b65df03e90cecfae2cf37ee4ada37"
+}

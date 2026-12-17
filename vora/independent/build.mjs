@@ -5,24 +5,55 @@ import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
-import { generate, modules, presets } from './profile/generate.mjs'
-import release from '../release.json' with { type: 'json' }
-import baseline from '../scripts/independent-client/release.json' with { type: 'json' }
+import { generate, presets } from './profile/generate.mjs'
+import { loadApprovedUpstream } from './upgrade/lock.mjs'
 
-const [input, output, target] = process.argv.slice(2)
-assert.ok(input && output && ['mac-arm64', 'win-x64'].includes(target), 'Usage: build.mjs <compiled upstream> <new runtime> mac-arm64|win-x64')
-const src = fs.realpathSync(input)
-const root = resolve(output)
-const platform = target === 'mac-arm64' ? 'darwin-arm64' : 'win32-x64'
+function parseArgs(argv) {
+  const positional = []
+  const opts = {
+    candidate: null,
+    candidateCommit: null,
+    engineVersion: null,
+    allowUnlockedModules: false,
+    profilePatch: null,
+  }
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]
+    if (arg === '--candidate') opts.candidate = argv[++i]
+    else if (arg === '--candidate-commit') opts.candidateCommit = argv[++i]
+    else if (arg === '--engine-version') opts.engineVersion = argv[++i]
+    else if (arg === '--allow-unlocked-modules') opts.allowUnlockedModules = true
+    else if (arg === '--profile-patch') opts.profilePatch = resolve(argv[++i])
+    else if (arg.startsWith('--')) throw new Error(`Unknown argument: ${arg}`)
+    else positional.push(arg)
+  }
+  const [input, output, target] = positional
+  assert.ok(
+    input && output && ['mac-arm64', 'win-x64'].includes(target),
+    'Usage: build.mjs <compiled upstream> <new runtime> mac-arm64|win-x64 [--candidate <tag>] [--candidate-commit <sha>] [--engine-version <ver>]',
+  )
+  return { input, output, target, ...opts }
+}
+
+const opts = parseArgs(process.argv.slice(2))
+const isCandidate = Boolean(opts.candidate || opts.candidateCommit || opts.engineVersion)
+const src = fs.realpathSync(opts.input)
+const root = resolve(opts.output)
+const platform = opts.target === 'mac-arm64' ? 'darwin-arm64' : 'win32-x64'
 const read = path => JSON.parse(fs.readFileSync(path, 'utf8'))
 const write = (file, value) => fs.writeFileSync(file, JSON.stringify(value, null, 2) + '\n')
 const digest = path => createHash('sha256').update(fs.readFileSync(path)).digest('hex')
 const lock = digest(join(src, 'pnpm-lock.yaml'))
-assert.equal(lock, baseline.revisions.production.locks['pnpm-lock.yaml'])
-for (const file of ['cordis.patch.yml', ...presets.map(name => 'presets/' + name + '.patch.yml')]) {
-  const path = 'packages/bundle/web-app/' + file
-  assert.equal(digest(join(src, path)), digest(resolve(import.meta.dirname, '../..', path)), path)
+
+const approved = loadApprovedUpstream()
+if (!isCandidate) {
+  assert.equal(lock, approved.pnpmLockSha256, 'pnpm-lock.yaml SHA-256 differs from runtime-lock.json')
+  for (const file of ['cordis.patch.yml', ...presets.map(name => 'presets/' + name + '.patch.yml')]) {
+    const path = 'packages/bundle/web-app/' + file
+    assert.equal(digest(join(src, path)), digest(resolve(import.meta.dirname, '../..', path)), path)
+  }
 }
+
 const workspace = new Map()
 for (const pattern of ['packages/*/*', 'vendor/*', 'apps/cli', 'native/system/packages/*']) {
   for (const path of fs.globSync(pattern + '/package.json', { cwd: src })) {
@@ -31,8 +62,11 @@ for (const pattern of ['packages/*/*', 'vendor/*', 'apps/cli', 'native/system/pa
   }
 }
 const cli = '@deepseek-ai/dsh'
-const engine = release.upstream.tag.slice('dsh-v'.length)
-assert.equal(read(join(workspace.get(cli), 'package.json')).version, engine)
+const cliVersion = read(join(workspace.get(cli), 'package.json')).version
+const engine = isCandidate
+  ? (opts.engineVersion ?? (opts.candidate ? opts.candidate.replace(/^dsh-v/, '') : cliVersion))
+  : approved.engineVersion
+assert.equal(cliVersion, engine, `CLI version (${cliVersion}) differs from expected engine version (${engine})`)
 const launcher = ['app-boot', 'official-bundles', 'home-paths', 'http-proxy', 'launch-environment', 'cmdline'].map(id => cli + '-' + id)
 const installed = new Map()
 const inventory = {}
@@ -69,7 +103,9 @@ function hostPackage(dir, dest, pkg) {
   }
   if (pkg.name === '@deepseek-ai/dsh-agent-preset') {
     const doc = join(dest, 'skills/dsh-doc/SKILL.md')
-    fs.writeFileSync(doc, fs.readFileSync(doc, 'utf8').replace(/^\| UI plugin template .*\n/m, ''))
+    if (fs.existsSync(doc)) {
+      fs.writeFileSync(doc, fs.readFileSync(doc, 'utf8').replace(/^\| UI plugin template .*\n/m, ''))
+    }
   }
   delete pkg.dsh?.client
   for (const key of Object.keys(pkg.exports ?? {})) {
@@ -81,9 +117,9 @@ function hostPackage(dir, dest, pkg) {
     if (seen.has(file)) return
     seen.add(file)
     assert.ok(file.startsWith(join(dir, 'lib/types') + sep), file)
-    const target = join(dest, relative(dir, file))
-    fs.mkdirSync(dirname(target), { recursive: true })
-    fs.copyFileSync(file, target)
+    const targetPath = join(dest, relative(dir, file))
+    fs.mkdirSync(dirname(targetPath), { recursive: true })
+    fs.copyFileSync(file, targetPath)
     const code = fs.readFileSync(file, 'utf8')
     for (const [, dep] of code.matchAll(/(?:from\s*|import\s*\(?\s*)['"](\.{1,2}\/[^'"]+\.js)['"]/g)) {
       copyExport(resolve(dirname(file), dep))
@@ -137,25 +173,38 @@ function install(name, from, owner) {
 }
 
 const profile = join(root, 'profile')
-generate(profile)
+const generated = isCandidate
+  ? generate(profile, {
+    upstreamSource: src,
+    engineVersion: engine,
+    allowUnlockedModules: opts.allowUnlockedModules,
+    profilePatch: opts.profilePatch ?? undefined,
+  })
+  : generate(profile)
 const file = join(profile, 'package.json')
 const manifest = read(file)
-for (const name of [cli, ...modules]) manifest.dependencies[name] = install(name, src, root)
+for (const name of [cli, ...generated.modules]) manifest.dependencies[name] = install(name, src, root)
 write(file, manifest)
 fs.copyFileSync(join(src, 'LICENSE'), join(root, 'LICENSE.dsh'))
 fs.copyFileSync(join(src, 'native/system/LICENSE'), join(root, 'LICENSE.system'))
 fs.copyFileSync(join(import.meta.dirname, 'boot.mjs'), join(root, 'boot.mjs'))
 fs.copyFileSync(join(import.meta.dirname, 'extension-policy.mjs'), join(root, 'extension-policy.mjs'))
-execFileSync(process.execPath, [join(import.meta.dirname, 'plugins/build.mjs'), root, target], { stdio: 'inherit' })
+execFileSync(process.execPath, [join(import.meta.dirname, 'plugins/build.mjs'), root, opts.target], { stdio: 'inherit' })
 const hash = createHash('sha256')
 const files = fs.readdirSync(root, { recursive: true }).sort()
 for (const path of files) {
-  const file = join(root, path)
-  if (fs.lstatSync(file).isDirectory()) continue
-  assert.ok(fs.lstatSync(file).isFile(), file)
-  hash.update(path.split(sep).join('/') + '\0' + digest(file))
+  const filePath = join(root, path)
+  if (fs.lstatSync(filePath).isDirectory()) continue
+  assert.ok(fs.lstatSync(filePath).isFile(), filePath)
+  hash.update(path.split(sep).join('/') + '\0' + digest(filePath))
 }
 const sha256 = hash.digest('hex')
-write(join(root, 'runtime.json'), { target, upstream: release.upstream, lock, packages: inventory, sha256 })
+const upstreamMeta = isCandidate
+  ? { tag: opts.candidate ?? `dsh-v${engine}`, commit: opts.candidateCommit ?? null }
+  : approved.upstream
+const runtimeManifest = isCandidate
+  ? { target: opts.target, mode: 'candidate', upstream: upstreamMeta, lock, packages: inventory, sha256 }
+  : { target: opts.target, upstream: upstreamMeta, lock, packages: inventory, sha256 }
+write(join(root, 'runtime.json'), runtimeManifest)
 console.log('Host SHA-256', sha256)
-console.log(target, installed.size, 'Host dependencies')
+console.log(opts.target, installed.size, 'Host dependencies')

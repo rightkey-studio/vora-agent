@@ -3,7 +3,7 @@ import { readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import yaml from 'js-yaml'
-import release from '../../release.json' with { type: 'json' }
+import { loadApprovedUpstream } from '../upgrade/lock.mjs'
 
 /** Installed in the profile in Host activation order. */
 export const preinstalled = [
@@ -20,18 +20,21 @@ export const preinstalled = [
 const base = '@deepseek-ai/dsh-base'
 const host = '@dsh-plugins/vora-host'
 const hostVersion = '1.0.0'
-const engineVersion = release.upstream.tag.replace(/^dsh-v/, '')
-const source = resolve(import.meta.dirname, '../../../packages/bundle')
+const defaultSource = resolve(import.meta.dirname, '../../../packages/bundle')
 const read = path => readFileSync(path, 'utf8').replaceAll('\r\n', '\n')
 const schema = yaml.DEFAULT_SCHEMA.extend(new yaml.Type('tag:yaml.org,2002:js', { kind: 'scalar' }))
 const parse = text => yaml.load(text, { schema })
 
 /** Patches are applied in this order after the Host services. */
 export const presets = ['standard', 'ptc', 'minimal', 'cordis']
-const patches = new Map([['cordis.patch.yml', read(join(import.meta.dirname, 'cordis.patch.yml'))]])
-for (const id of presets) {
-  const name = `presets/${id}.patch.yml`
-  patches.set(name, read(join(source, 'web-app', name)))
+
+function loadPatchSources(bundleSource = defaultSource, hostPatchPath = join(import.meta.dirname, 'cordis.patch.yml')) {
+  const patches = new Map([['cordis.patch.yml', read(hostPatchPath)]])
+  for (const id of presets) {
+    const name = `presets/${id}.patch.yml`
+    patches.set(name, read(join(bundleSource, 'web-app', name)))
+  }
+  return patches
 }
 
 function collect(value, names) {
@@ -60,15 +63,18 @@ function register(rows, ids) {
 /**
  * Check patch ownership before writing any runtime files.
  * @param {Map<string,string>} sources Host and preset patch contents.
+ * @param {object} [options]
+ * @param {string} [options.bundleSource] Directory containing `web-app/cordis.patch.yml`.
+ * @param {boolean} [options.allowDisabledDrift] Allow upstream disabled-tool diffs in candidate drills.
  * @returns {Set<string>} Required Host plugins.
  */
-export function inspect(sources) {
+export function inspect(sources, { bundleSource = defaultSource, allowDisabledDrift = false } = {}) {
   const names = new Set()
   const hostRows = parse(sources.get('cordis.patch.yml'))
   collect(hostRows, names)
   const disabled = rows => rows.filter(row => row.disabled === true).map(row => row.id).sort()
-  const reference = parse(read(join(source, 'web-app/cordis.patch.yml')))
-  if (!isDeepStrictEqual(disabled(hostRows), disabled(reference))) {
+  const reference = parse(read(join(bundleSource, 'web-app/cordis.patch.yml')))
+  if (!allowDisabledDrift && !isDeepStrictEqual(disabled(hostRows), disabled(reference))) {
     throw new Error('Review global tool ownership against upstream presets')
   }
   const globals = new Set()
@@ -86,20 +92,67 @@ export function inspect(sources) {
   return names
 }
 
-const dependencies = inspect(patches)
+const defaultPatches = loadPatchSources(defaultSource)
+const defaultDependencies = inspect(defaultPatches)
 
 /** Direct upstream roots for runtime assembly, including the base bundle. */
-export const modules = [base, ...Array.from(dependencies).sort()]
+export const modules = [base, ...Array.from(defaultDependencies).sort()]
+
+/**
+ * Resolve patches and Host modules for either the production repo or an isolated candidate tree.
+ * @param {object} [options]
+ * @param {string} [options.upstreamSource] Isolated upstream repo root containing `packages/bundle`.
+ * @param {boolean} [options.allowDisabledDrift] Allow upstream disabled-tool diffs in candidate drills.
+ * @returns {{bundleSource: string, patches: Map<string,string>, dependencies: Set<string>, modules: string[]}}
+ */
+export function resolveProfile({ upstreamSource, allowDisabledDrift = false, profilePatch } = {}) {
+  if (!upstreamSource && !profilePatch) {
+    return {
+      bundleSource: defaultSource,
+      patches: defaultPatches,
+      dependencies: defaultDependencies,
+      modules,
+    }
+  }
+  const bundleSource = upstreamSource ? join(resolve(upstreamSource), 'packages/bundle') : defaultSource
+  const patches = loadPatchSources(bundleSource, profilePatch ? resolve(profilePatch) : undefined)
+  const dependencies = inspect(patches, { bundleSource, allowDisabledDrift })
+  return {
+    bundleSource,
+    patches,
+    dependencies,
+    modules: [base, ...Array.from(dependencies).sort()],
+  }
+}
 
 /**
  * Write a new profile in a staging directory. Plugin installation belongs to the packager.
  * @param {string} profileDir Fresh profile root.
+ * @param {object} [options]
+ * @param {string} [options.upstreamSource] Isolated candidate upstream root.
+ * @param {string} [options.engineVersion] Explicit candidate engine version override.
+ * @param {boolean} [options.allowUnlockedModules] Skip strict `modules.json` equality check in candidate mode.
+ * @returns {{engineVersion: string, modules: string[]}}
  */
-export function generate(profileDir) {
-  const locked = JSON.parse(read(join(import.meta.dirname, 'modules.json')))
-  if (!isDeepStrictEqual(modules, locked)) throw new Error('Review Host dependencies in modules.json')
-  if (JSON.parse(read(join(source, 'base/package.json'))).version !== engineVersion) {
-    throw new Error('The base bundle version differs from release.json')
+export function generate(profileDir, {
+  upstreamSource,
+  engineVersion,
+  allowUnlockedModules = false,
+  profilePatch,
+} = {}) {
+  const approved = loadApprovedUpstream()
+  const isCandidate = Boolean(upstreamSource || engineVersion || profilePatch)
+  const resolved = resolveProfile({ upstreamSource, allowDisabledDrift: allowUnlockedModules, profilePatch })
+  if (!allowUnlockedModules) {
+    const locked = JSON.parse(read(join(import.meta.dirname, 'modules.json')))
+    if (!isDeepStrictEqual(resolved.modules, locked)) {
+      throw new Error('Review Host dependencies in modules.json')
+    }
+  }
+  const baseVersion = JSON.parse(read(join(resolved.bundleSource, 'base/package.json'))).version
+  const expectedEngine = engineVersion ?? (isCandidate ? baseVersion : approved.engineVersion)
+  if (baseVersion !== expectedEngine) {
+    throw new Error(`The base bundle version (${baseVersion}) differs from expected engine version (${expectedEngine})`)
   }
   const target = join(profileDir, 'node_modules', host)
   mkdirSync(join(target, 'presets'), { recursive: true })
@@ -110,21 +163,43 @@ export function generate(profileDir) {
     name: 'dsh-profile-vora', private: true,
     dependencies: {
       [host]: hostVersion,
-      ...Object.fromEntries(preinstalled.map(name => [name, release.version])),
+      ...Object.fromEntries(preinstalled.map(name => [name, approved.release.version])),
     },
     dsh: { profile: { bundles: [base, host, ...preinstalled] } },
   })
   manifest(target, {
     name: host, version: hostVersion, private: true,
-    dependencies: Object.fromEntries([...dependencies].sort().map(name => [name, engineVersion])),
-    dsh: { bundle: { patch: Array.from(patches.keys(), name => './' + name) } },
+    dependencies: Object.fromEntries([...resolved.dependencies].sort().map(name => [name, expectedEngine])),
+    dsh: { bundle: { patch: Array.from(resolved.patches.keys(), name => './' + name) } },
   })
-  for (const [name, text] of patches) write(join(target, name), text)
+  for (const [name, text] of resolved.patches) write(join(target, name), text)
+  return { engineVersion: expectedEngine, modules: resolved.modules }
 }
 
 if (import.meta.main) {
-  const arg = process.argv[2]
-  if (arg === '--modules') console.log(JSON.stringify(modules))
-  else if (arg) generate(resolve(arg))
-  else throw new Error('Usage: node generate.mjs <runtime/profile> | --modules')
+  const args = process.argv.slice(2)
+  let dest = null
+  let showModules = false
+  let upstreamSource
+  let engineVersion
+  let allowUnlockedModules = false
+  let profilePatch
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]
+    if (arg === '--modules') showModules = true
+    else if (arg === '--upstream-source') upstreamSource = resolve(args[++i])
+    else if (arg === '--engine-version') engineVersion = args[++i]
+    else if (arg === '--allow-unlocked-modules') allowUnlockedModules = true
+    else if (arg === '--profile-patch') profilePatch = resolve(args[++i])
+    else if (arg.startsWith('--')) throw new Error(`Unknown argument: ${arg}`)
+    else if (!dest) dest = resolve(arg)
+    else throw new Error(`Unexpected argument: ${arg}`)
+  }
+  if (showModules) {
+    console.log(JSON.stringify(resolveProfile({ upstreamSource, allowDisabledDrift: allowUnlockedModules, profilePatch }).modules))
+  } else if (dest) {
+    generate(dest, { upstreamSource, engineVersion, allowUnlockedModules, profilePatch })
+  } else {
+    throw new Error('Usage: node generate.mjs <runtime/profile> [--upstream-source <dir>] [--engine-version <ver>] | --modules')
+  }
 }

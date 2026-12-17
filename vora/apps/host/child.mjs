@@ -40,7 +40,10 @@ process.once('message', async ({ type, nonce, protocol, runtime, home, testMode 
     if (!target || manifest.target !== target || !/^[0-9a-f]{64}$/.test(manifest.sha256)) throw Error(stage)
     const contract = JSON.parse(readFileSync(new URL('./protocol.json', import.meta.url)))
     if (contract.protocol !== protocol) { reply({ type: 'failure', code: 'protocol-mismatch' }); return }
-    if (manifest.upstream.commit !== contract.engine || (contract.digest && contract.digest !== manifest.sha256)) throw Error(stage)
+    const allowedEngine = testMode && manifest.mode === 'candidate' && process.env.VORA_CANDIDATE_ENGINE === manifest.upstream.commit
+      ? manifest.upstream.commit
+      : contract.engine
+    if (manifest.upstream.commit !== allowedEngine || (contract.digest && contract.digest !== manifest.sha256)) throw Error(stage)
     stage = 'home-in-use'
     lock = new DatabaseSync(join(home, 'vora-host-lock.sqlite'))
     lock.exec('BEGIN EXCLUSIVE')
