@@ -58,7 +58,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: npm ci --prefix vora
       - name: Independent client & migration unit tests
-        run: node --test vora/packages/migration/migration.test.mjs vora/independent/verify-installer.test.mjs vora/apps/desktop/updater.test.mjs vora/apps/desktop/desktop.test.mjs
+        run: node --test vora/packages/migration/migration.test.mjs vora/independent/sign-runtime.test.mjs vora/independent/verify-installer.test.mjs vora/apps/desktop/updater.test.mjs vora/apps/desktop/desktop.test.mjs
       - name: M7 upgrade and gate unit tests
         run: node --test vora/independent/upgrade/eval.test.mjs vora/independent/upgrade/compat-gate.test.mjs vora/independent/upgrade/verify-candidate.test.mjs
       - name: Assemble and verify independent macOS bundle

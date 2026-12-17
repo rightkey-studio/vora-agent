@@ -1,12 +1,14 @@
 /**
  * Vora-owned electron-builder configuration for independent macOS and Windows installers.
  *
- * Packs `app/` into `app.asar` while keeping the verified `runtime/` tree in `extraResources`
- * so native addons and executables (`pty.node`, `conpty.node`, `spawn-helper`, `dsoffice`, `rg`,
- * `system.node`, `content-parse`, `DSHContentBrowser`) remain directly executable on disk.
+ * Packs `app/` into `app.asar` and copies the verified `runtime/` tree into Resources from `afterPack`
+ * (electron-builder drops `node_modules` from `extraResources`), so native addons and executables
+ * (`pty.node`, `conpty.node`, `spawn-helper`, `dsoffice`, `rg`, `system.node`, `content-parse`,
+ * `DSHContentBrowser`) remain directly executable on disk. macOS signing skips that tree: the Host checks
+ * the runtime digest at every start, so `sign-runtime.mjs` signs it before the digest is recorded.
  */
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import yaml from 'js-yaml'
 import {
@@ -24,7 +26,19 @@ import {
 const VORA_ROOT = resolve(import.meta.dirname, '..')
 const REPO_ROOT = resolve(VORA_ROOT, '..')
 const VERSION_PATTERN = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/u
-const MACOS_ENTITLEMENTS = join(import.meta.dirname, 'macos-entitlements.plist')
+/** Entitlements for the app executable and for runtime executables signed by `sign-runtime.mjs`. */
+export const MACOS_ENTITLEMENTS = join(import.meta.dirname, 'macos-entitlements.plist')
+/** electron-builder skips the runtime: `sign-runtime.mjs` signs it before its digest is recorded. */
+export const RUNTIME_SIGN_IGNORE = '/Contents/Resources/runtime/'
+
+/**
+ * Resolve the macOS signing identity: ad-hoc (`-`) for unsigned builds, otherwise the configured Developer ID.
+ * @param {{ signed?: boolean, env?: NodeJS.ProcessEnv }} [options]
+ * @returns {string | undefined} Identity, or undefined when a signed build has none configured.
+ */
+export function resolveMacIdentity({ signed = false, env = process.env } = {}) {
+  return signed ? (env.VORA_MACOS_SIGNING_IDENTITY || env.CSC_NAME || undefined) : '-'
+}
 
 /**
  * Parse a packaging target identifier into platform and CPU architecture.
@@ -102,6 +116,7 @@ export function writeAppUpdateYml(resourcesDir, options = {}) {
  *   runtimeDir: string,
  *   outputDir: string,
  *   electronDist?: string,
+ *   electronVersion?: string,
  *   signed?: boolean,
  *   skipNotarization?: boolean,
  *   commit?: string,
@@ -118,6 +133,7 @@ export function createBuilderConfig(options) {
     runtimeDir,
     outputDir,
     electronDist,
+    electronVersion,
     signed = false,
     skipNotarization = false,
     commit,
@@ -148,7 +164,6 @@ export function createBuilderConfig(options) {
   const trayIco = existsSync(voraTrayIco) ? voraTrayIco : (existsSync(fallbackTrayIco) ? fallbackTrayIco : null)
 
   const extraResources = [
-    { from: resolve(runtimeDir), to: 'runtime' },
     { from: iconPng, to: 'icon.png' },
     { from: noticeFile, to: 'NOTICE' },
     { from: apacheLicense, to: 'Apache-2.0.txt' },
@@ -157,7 +172,7 @@ export function createBuilderConfig(options) {
     extraResources.push({ from: trayIco, to: 'tray.ico' })
   }
 
-  const macIdentity = unsigned ? '-' : (env.VORA_MACOS_SIGNING_IDENTITY || env.CSC_NAME || undefined)
+  const macIdentity = resolveMacIdentity({ signed, env })
   if (parsed.os === 'darwin' && signed && !macIdentity) {
     throw new Error('builder-config: signed macOS build requires VORA_MACOS_SIGNING_IDENTITY or CSC_NAME')
   }
@@ -224,7 +239,7 @@ export function createBuilderConfig(options) {
       hardenedRuntime: true,
       entitlements: MACOS_ENTITLEMENTS,
       entitlementsInherit: MACOS_ENTITLEMENTS,
-      signIgnore: ['\\.pak$'],
+      signIgnore: ['\\.pak$', RUNTIME_SIGN_IGNORE],
       notarize: signed && !skipNotarization,
       target: [
         { target: 'dmg', arch: [parsed.arch] },
@@ -239,7 +254,7 @@ export function createBuilderConfig(options) {
     win: {
       icon: iconPng,
       forceCodeSigning: signed,
-      signingHashAlgorithms: ['sha256'],
+      signtoolOptions: { signingHashAlgorithms: ['sha256'] },
       target: [
         { target: 'nsis', arch: [parsed.arch] },
       ],
@@ -260,6 +275,7 @@ export function createBuilderConfig(options) {
     }],
     afterPack: async context => {
       const resourcesDir = context.packager.getResourcesDir(context.appOutDir)
+      cpSync(resolve(runtimeDir), join(resourcesDir, 'runtime'), { recursive: true, verbatimSymlinks: true })
       writeAppUpdateYml(resourcesDir, {
         url: feedUrl,
         channel: PRODUCT_UPDATE_CHANNEL,
@@ -269,6 +285,7 @@ export function createBuilderConfig(options) {
   }
 
   if (electronDist) config.electronDist = resolve(electronDist)
+  if (electronVersion) config.electronVersion = electronVersion
   return config
 }
 
