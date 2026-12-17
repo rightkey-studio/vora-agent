@@ -122,6 +122,57 @@ async function check({ request }, root, stage) {
   assert.equal(switched.messages.at(-1).engine, 'codex')
   assert.equal((await request('partners/compact', { chatId }, signal)).compacted, true)
   console.log('Codex model handoff and compact passed')
+
+  const repo = join(root, 'changes-repo')
+  mkdirSync(repo)
+  const runGit = args => {
+    const out = spawnSync('git', args, { cwd: repo, encoding: 'utf8' })
+    if (out.error) throw out.error
+    assert.equal(out.status, 0, out.stderr || out.stdout)
+  }
+  runGit(['init'])
+  runGit(['config', 'user.email', 'smoke@vora.test'])
+  runGit(['config', 'user.name', 'Vora Smoke'])
+  writeFileSync(join(repo, 'note.txt'), 'before\n')
+  runGit(['add', 'note.txt'])
+  runGit(['commit', '-m', 'init'])
+  const registered = await request('workspace/register', { path: repo })
+  const projectChat = await request('tasks/draft', { workingDir: repo })
+  const projectChatId = projectChat.id
+  await request('partners/send', { chatId: projectChatId, text: '#审批', clientId: randomUUID() }, signal)
+  let projectState
+  while (true) {
+    projectState = await request('partners/chat', { chatId: projectChatId }, signal)
+    if (projectState.interactions.some(row => row.kind === 'approval')) break
+    await request('partners/events', { chatId: projectChatId, cursor: projectState.cursor }, signal)
+  }
+  const diffSecret = 'smoke-secret-value-never-leak'
+  writeFileSync(join(repo, 'note.txt'), `before\nexternal-cmd-change\nAuthorization: Bearer ${diffSecret}\n`)
+  await request('partners/respond', {
+    chatId: projectChatId, interactionId: projectState.interactions[0].id, answer: { decision: 'reject' },
+  })
+  while (true) {
+    projectState = await request('partners/chat', { chatId: projectChatId }, signal)
+    const running = projectState.partner?.running ?? projectState.task?.running
+    if (!running && !projectState.queue.inputs.length) break
+    await request('partners/events', { chatId: projectChatId, cursor: projectState.cursor }, signal)
+  }
+  const summary = await request('workspace/changes', { chatId: projectChatId }, signal)
+  assert.equal(summary.turns.length, 1)
+  assert.equal(summary.turns[0].files[0].path, 'note.txt')
+  assert.equal(summary.turns[0].files[0].added, 2)
+  assert.ok(projectState.messages.some(row => row.seq === summary.turns[0].anchorSeq))
+  const fileDiff = await request('workspace/changes/diff', { chatId: projectChatId, seq: summary.turns[0].seq, index: 0 }, signal)
+  assert.equal(fileDiff.kind, 'text')
+  const diffText = fileDiff.hunks.flatMap(hunk => hunk.lines).join('\n')
+  assert.ok(diffText.includes('+external-cmd-change'))
+  assert.ok(diffText.includes('+Authorization: [redacted]'))
+  assert.ok(!diffText.includes(diffSecret))
+  await assert.rejects(request('workspace/changes/diff', { chatId: projectChatId, seq: summary.turns[0].seq, index: 9 }, signal), { code: 'not-found' })
+  await request('workspace/remove', { workspaceId: registered.id })
+  await assert.rejects(request('workspace/changes', { chatId: projectChatId }, signal), { code: 'access-denied' })
+  await assert.rejects(request('workspace/changes/diff', { chatId: projectChatId, seq: summary.turns[0].seq, index: 0 }, signal), { code: 'access-denied' })
+  console.log('Workspace snapshot changes and external command diff passed')
 }
 
 const runtime = realpathSync(process.argv[2])

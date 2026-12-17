@@ -14,6 +14,7 @@ import { ApiError, validate } from '../../packages/client-api/index.mjs'
 import { displayChat } from '../../packages/client-api/tool-details.mjs'
 import { createTools } from './tools.mjs'
 import { createProjects } from '../../packages/runtime-adapter/projects.mjs'
+import { createWorkspaceChanges } from '../../packages/runtime-adapter/index.mjs'
 import { createAutomation } from './automation/index.mjs'
 import { createTerminalService } from '../../packages/runtime-adapter/terminal.mjs'
 import { failure, openState } from './state.mjs'
@@ -53,6 +54,19 @@ export async function createService({ ctx, home, runtime, emit = () => {}, testM
   })
   const tools = createTools({ ctx, registry, conductor, state })
   const projects = createProjects({ ctx, runtime, terminal })
+  const workspaceChanges = createWorkspaceChanges({
+    ctx,
+    resolveSession(chatId) {
+      const chat = conductor.chat(chatId)
+      if (!chat.partnerId && registry.task(chatId).taskKind === 'project' && !workspaces().some(item => item.path === chat.workingDir)) {
+        throw failure('access-denied')
+      }
+      const sessionId = conductor.sessionIdOf(chatId)
+      const live = conductor.liveOf(chatId)
+      const agent = live?.handle ? dsh.agentOf(live.handle) : null
+      return { session: agent?.session ?? null, findMessage: clientId => registry.findMessage(sessionId, clientId) }
+    },
+  })
   const automation = createAutomation({ ctx, registry, conductor, dsh, home, runtime })
   const stopMcp = ctx.on('mcp-manager/status', () => emit({ type: 'mcp.changed' }))
   let deepseekRevision = 0
@@ -76,6 +90,9 @@ export async function createService({ ctx, home, runtime, emit = () => {}, testM
   }
   async function execute(operation, payload, signal) {
     const { chatId } = payload
+    if (operation === 'workspace/changes' || operation === 'workspace/changes/diff') {
+      return workspaceChanges.request(operation, payload, { signal })
+    }
     if (operation.startsWith('workspace/')) return projects.request(operation, payload, signal)
     if (operation.startsWith('terminal/')) return terminal.request(operation, payload, { signal })
     if (operation === 'account/avatar') return avatars.read(payload.ticket, signal)

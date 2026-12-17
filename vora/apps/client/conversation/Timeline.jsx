@@ -1,5 +1,5 @@
 /** Render the existing Vora timeline using safe Markdown and workspace-scoped file actions. */
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { Button, Dialog, Menu, Message } from '../../../packages/ui/index.jsx'
@@ -9,7 +9,7 @@ import { buildTimeline } from '../../../packages/dsh-assistant/dsh/ui/timeline.j
 import { useGeneral } from '../general/index.jsx'
 import { disclosures } from '../general/preferences.mjs'
 import { Feedback } from '../tools/Feedback.jsx'
-import { DecisionLine, HostNote, Images, MessageActions, PartnerSide, QuoteBlock, WorkingLamp, WorkItem } from './Cards.mjs'
+import { DecisionLine, HostNote, Images, MessageActions, PartnerSide, QuoteBlock, WorkingLamp, WorkItem, WorkspaceChangesCard } from './Cards.mjs'
 import { presented, projectFile, saveDeliverable } from './files.mjs'
 
 function Deliverable({ workspace, path, label, t, notify }) {
@@ -68,21 +68,61 @@ function Attachment({ file, chatId, t, notify }) {
 export function Timeline({ chat, chatId, store, onQuote, onJump, onRetry, t, lang, notify, workspace, live }) {
   const items = useMemo(() => buildTimeline(chat.messages.map(displayRow)), [chat.messages])
   const { preferences } = useGeneral()
+  const showCodeView = preferences.codeView && !['standard', 'compact'].includes(preferences.transcript)
+  const [workspaceTurns, setWorkspaceTurns] = useState([])
   const [overrides, setOverrides] = useState(() => new Map())
   const { expanded, hidden } = disclosures(items, live, preferences, overrides)
+  useEffect(() => {
+    if (!showCodeView || !chatId || typeof window === 'undefined' || !window.vora?.request) {
+      setWorkspaceTurns([])
+      return
+    }
+    let active = true
+    window.vora.request('workspace/changes', { chatId }).then(
+      result => { if (active) setWorkspaceTurns(Array.isArray(result?.turns) ? result.turns : []) },
+      () => { if (active) setWorkspaceTurns([]) },
+    )
+    return () => { active = false }
+  }, [showCodeView, chatId, live, chat.messages.length])
+  const { anchoredTurns, trailingTurns } = useMemo(() => {
+    const anchored = new Map()
+    if (!showCodeView || !workspaceTurns.length) return { anchoredTurns: anchored, trailingTurns: [] }
+    const visibleItems = items.filter(item => !hidden.has(item.key))
+    const firstSeq = visibleItems[0]?.seqs[0] ?? 0
+    const trailing = []
+    for (const summary of workspaceTurns) {
+      const target = summary.anchorSeq !== null
+        ? visibleItems.find(item => item.seqs.includes(summary.anchorSeq))
+        : null
+      if (target) {
+        const list = anchored.get(target.key) ?? []
+        list.push(summary)
+        anchored.set(target.key, list)
+      } else if (summary.anchorSeq === null || summary.anchorSeq >= firstSeq) {
+        trailing.push(summary)
+      }
+    }
+    return { anchoredTurns: anchored, trailingTurns: trailing }
+  }, [showCodeView, workspaceTurns, items, hidden])
   const name = chat.partner?.name ?? 'Agent'
   const avatar = chat.partner ? <PartnerAvatar partner={chat.partner} /> : null
   const props = { t, notify, workspace }
   const liveWork = live && items.at(-1)?.kind === 'work' && !chat.streaming?.text ? items.at(-1) : null
   const lastUser = chat.messages.findLast(row => row.role === 'user')
+  const renderChanges = list => list?.map(summary => <PartnerSide key={'changes:' + summary.seq}>
+    <WorkspaceChangesCard key={summary.seq + ':' + preferences.transcript} summary={summary} chatId={chatId} lang={lang}
+      defaultOpen={preferences.transcript === 'verbose'} />
+  </PartnerSide>)
   return <>
     {items.map(item => {
       const { message, key } = item
       if (hidden.has(key)) return null
       const content = message?.content
+      const changes = anchoredTurns.get(key)
+      let row
       switch (item.kind) {
         case 'user':
-          return <div key={key} id={'pc-message-' + message.id} className="pc-row" data-role="user" data-seq={message.seq}>
+          row = <div id={'pc-message-' + message.id} className="pc-row" data-role="user" data-seq={message.seq}>
             <Message role="user">
               {content.quote && <QuoteBlock quote={content.quote} partnerName={name} onJump={() => onJump(content.quote.messageId)} />}
               <Images store={store} chatId={chatId} images={content.images} />
@@ -91,8 +131,9 @@ export function Timeline({ chat, chatId, store, onQuote, onJump, onRetry, t, lan
             </Message>
             <MessageActions onQuote={() => onQuote(message)} />
           </div>
+          break
         case 'assistant':
-          return <PartnerSide key={key} avatar={avatar} className="pc-row" data-role="assistant" data-seq={message.seq} id={'pc-message-' + message.id}>
+          row = <PartnerSide avatar={avatar} className="pc-row" data-role="assistant" data-seq={message.seq} id={'pc-message-' + message.id}>
             {content.text && <Message role="assistant"><MarkdownText {...props} text={content.text} /></Message>}
             {content.interrupted && <div className="pc-meta">{t.interrupted}</div>}
             {content.text && <div className="task-actions">
@@ -100,24 +141,30 @@ export function Timeline({ chat, chatId, store, onQuote, onJump, onRetry, t, lan
               <Feedback lang={lang} chatId={chatId} seq={message.seq} />
             </div>}
           </PartnerSide>
+          break
         case 'work':
-          return <PartnerSide key={key}>
+          row = <PartnerSide>
             <WorkItem item={item} live={item === liveWork} transcript={preferences.transcript} codeView={preferences.codeView}
               expanded={expanded.get(key).open} onExpanded={open => setOverrides(prev => new Map(prev).set(key, { current: expanded.get(key).current, open }))}
               streamingReasoning={item === liveWork && Boolean(chat.streaming?.reasoning)} partnerName={name} store={store} chatId={chatId} />
             {presented(item.steps).map(path => <Deliverable {...props} key={path} path={path} label={path.split(/[\\/]/).at(-1)} />)}
           </PartnerSide>
+          break
         case 'approval':
         case 'question':
-          return <PartnerSide key={key}><DecisionLine item={item} partnerName={name} /></PartnerSide>
+          row = <PartnerSide><DecisionLine item={item} partnerName={name} /></PartnerSide>
+          break
         default:
-          return <React.Fragment key={key}>
+          row = <>
             <HostNote item={item} partnerName={name} />
             {!live && !chat.queue.inputs.length && item.kind === 'error' && content.kind === 'turn-failed' && item === items.at(-1) && lastUser &&
               <Button size="sm" onClick={() => onRetry(lastUser)}>{t.retry}</Button>}
-          </React.Fragment>
+          </>
+          break
       }
+      return <React.Fragment key={key}>{row}{renderChanges(changes)}</React.Fragment>
     })}
+    {renderChanges(trailingTurns)}
     {chat.streaming?.text && <PartnerSide avatar={avatar}>
       <Message role="stream"><MarkdownText {...props} text={chat.streaming.text} /></Message>
     </PartnerSide>}
