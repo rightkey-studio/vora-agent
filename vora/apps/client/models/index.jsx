@@ -2,10 +2,9 @@
 import React, { useCallback, useState, useSyncExternalStore } from 'react'
 import { DeepSeekRow, VoraRow, SourcesList } from 'vora-account:models'
 import { CodexSource } from 'vora-account:codex'
-import { session } from '../account/index.jsx'
+import { modelSession as account, session } from '../account/index.jsx'
 import { Button, Input, Select } from '../../../packages/ui/index.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
-import { modelAccount } from './account.mjs'
 import './models.css'
 
 const labels = {
@@ -105,16 +104,14 @@ function DeepSeekSource({ children, ...props }) {
 /** @returns {React.ReactElement} Model sources with credential writes delegated to the Host. */
 export function Models({ lang, notify }) {
   const t = labels[lang]
-  const [error, setError] = useState('')
-  const [account] = useState(() => modelAccount({ request, failed: code => setError(code || 'failed') }))
-  const { catalog, attempt } = useSyncExternalStore(account.subscribe, account.getSnapshot)
+  const { catalog, attempt, requestError: error } = useSyncExternalStore(account.subscribe, account.getSnapshot)
   const [editor, setEditor] = useState(null)
   const [saving, setSaving] = useState(false)
   const busy = saving || !!attempt
-  function edit(name) { setEditor(name); setError('') }
+  function edit(name) { setEditor(name); account.clearError() }
   async function save(method, payload) {
     setSaving(true)
-    setError('')
+    account.clearError()
     try {
       if (await account.update(method, payload)) {
         edit(null)

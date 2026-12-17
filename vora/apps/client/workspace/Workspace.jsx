@@ -40,7 +40,7 @@ function Start({ t, choose, add, create, project }) {
  * @param {object} props Locale, visibility, optional sidebar target and callbacks to open a project task and reload the sidebar.
  * @returns {React.ReactElement} Scoped project controls, files, terminal and web preview.
  */
-export function Workspace({ lang, visible = true, notify, onOpenTask, onProjectsChange, initialWorkspaceId }) {
+export function Workspace({ projectRef, pageRequest, lang, visible = true, notify, onOpenTask, onProjectsChange, initialWorkspaceId }) {
   const toast = useToast()
   notify ??= toast
   const t = labels[lang] ?? labels.zh
@@ -57,6 +57,9 @@ export function Workspace({ lang, visible = true, notify, onOpenTask, onProjects
   const version = useRef(0)
   const target = useRef(initialWorkspaceId)
   const project = list.find(item => item.id === selected)
+  useEffect(() => {
+    if (projectRef) projectRef.current = project?.id
+  }, [projectRef, project])
   const refresh = useCallback(() => setRevision(value => value + 1), [])
 
   const reload = useCallback(async preferred => {
@@ -109,6 +112,14 @@ export function Workspace({ lang, visible = true, notify, onOpenTask, onProjects
     target.current = initialWorkspaceId
     select(initialWorkspaceId)
   }, [visible, initialWorkspaceId])
+
+  useEffect(() => {
+    if (!pageRequest) return
+    if (pageRequest.action === 'refreshPage') {
+      void reload()
+      refresh()
+    } else setMode(pageRequest.action)
+  }, [pageRequest, reload, refresh])
 
   async function run(action) {
     if (busy) return

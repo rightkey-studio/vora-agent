@@ -7,6 +7,7 @@ import { JSDOM } from 'jsdom'
 import sharp from 'sharp'
 import { accountClientPlugin } from '../account/build.mjs'
 import { checkSource } from '../../../independent/client.mjs'
+import { modelAccount } from './account.mjs'
 
 test('Provider writes, browser attempt, account balances and local engine remain independent', async t => {
   const result = await build({
@@ -19,7 +20,8 @@ test('Provider writes, browser attempt, account balances and local engine remain
       const root = createRoot(document.getElementById('root'))
       window.unmount = () => root.unmount()
       window.session = session
-      root.render(<UIProvider><AccountButton showSettings={() => {}} /><Models lang="zh" notify={value => window.messages.push(value)} /></UIProvider>)
+      window.providers = open => root.render(<UIProvider><AccountButton showSettings={() => {}} />{open && <Models lang="zh" notify={value => window.messages.push(value)} />}</UIProvider>)
+      window.providers(true)
     `, resolveDir: import.meta.dirname, loader: 'jsx' },
     plugins: [accountClientPlugin(checkSource)], write: false, bundle: true, outdir: 'out',
     platform: 'browser', format: 'iife', minify: true, loader: { '.ttf': 'file', '.woff2': 'file' },
@@ -120,8 +122,13 @@ test('Provider writes, browser attempt, account balances and local engine remain
   await click('取消')
   await click('登录')
   assert.equal(sent('desktop/deepseek/authorize').length, 2)
+  window.providers(false)
+  await until(() => !find('.model-preferences'))
+  const polls = sent('preferences/models').length
   status = 'credential-stored'
   phase = 'succeeded'
+  await until(() => sent('preferences/models').length > polls)
+  window.providers(true)
   await until(() => document.body.textContent.includes('10.00'))
   await until(() => document.querySelectorAll('.vora-sources .vora-account-picture').length === 2)
   assert.equal([...document.querySelectorAll('.model-provider > header')].some(item => item.textContent.includes('DeepSeek 账号')), false)
@@ -141,4 +148,72 @@ test('Provider writes, browser attempt, account balances and local engine remain
   await click('断开')
   assert.equal(codex.state, 'disconnected')
   assert.equal(button('开通').getAttribute('aria-disabled'), 'true')
+})
+
+test('Closing settings during browser authorization keeps one handoff and refreshes the composer on completion', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const start = Promise.withResolvers()
+  const availability = []
+  const calls = []
+  let phase = 'waiting-browser'
+  const account = modelAccount({ request: async op => {
+    calls.push(op)
+    if (op === 'preferences/deepseek/start') return start.promise
+    if (op === 'desktop/deepseek/authorize') return true
+    if (op !== 'preferences/models') throw Error(op)
+    return { entries: [], attemptId: 'one', phase, waiting: phase !== 'succeeded',
+      status: phase === 'succeeded' ? 'credential-stored' : 'signed-out' }
+  } })
+  t.after(() => account.dispose())
+  account.onAvailability(() => availability.push(account.getSnapshot().status))
+  const close = account.subscribe(() => {})
+  const pending = account.signIn()
+  close()
+  const remount = account.refresh()
+  start.resolve({ entries: [], attemptId: 'one', waiting: true, phase: 'initializing', status: 'signed-out' })
+  await Promise.all([pending, remount])
+  for (const next of ['waiting-browser', 'waiting-browser', 'succeeded']) {
+    phase = next
+    t.mock.timers.tick(900)
+    await new Promise(resolve => setImmediate(resolve))
+  }
+  assert.equal(calls.filter(op => op === 'desktop/deepseek/authorize').length, 1)
+  assert.deepEqual(availability, ['signed-out', 'signed-in'])
+  assert.equal(account.getSnapshot().attempt, null)
+  t.mock.timers.tick(900)
+  assert.equal(calls.filter(op => op === 'preferences/models').length, 3)
+})
+
+test('A changed grant clears the previous picture immediately and expiry rejects late profile data', async t => {
+  let attemptId = 'one'
+  const delayed = Promise.withResolvers()
+  const account = modelAccount({ request: async op => {
+    if (op === 'preferences/models') return { entries: [], status: 'credential-stored', attemptId }
+    if (op === 'execution/models') return ['model']
+    if (op === 'preferences/deepseek/details') {
+      if (attemptId === 'three') return delayed.promise
+      return { profile: { name: 'same', id: attemptId, avatarUrl: attemptId }, balance: { value: attemptId } }
+    }
+    throw Error(op)
+  } })
+  t.after(() => account.dispose())
+  account.subscribe(() => {})
+  await account.refresh()
+  assert.equal(account.getSnapshot().profile.avatarUrl, 'one')
+  attemptId = 'two'
+  await account.refresh()
+  assert.equal(account.getSnapshot().profile.avatarUrl, 'two')
+  attemptId = 'three'
+  const inFlight = account.refresh()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(account.getSnapshot().profile, null)
+  assert.equal(account.getSnapshot().balance, null)
+  account.handle({ type: 'deepseek.signed-out' })
+  delayed.resolve({ profile: { name: 'same', id: 'three', avatarUrl: 'three' }, balance: { value: 'three' } })
+  await inFlight
+  const state = account.getSnapshot()
+  assert.equal(state.status, 'signed-out')
+  assert.equal(state.balance, null)
+  assert.equal(state.profile, null)
+  assert.deepEqual(state.catalog.entries, [])
 })

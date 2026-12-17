@@ -4,6 +4,8 @@
 
 [账号头像](account-avatars.mjs)只在 Host 内保存账号资料中的签名地址。Host 只请求使用默认端口的公网 HTTPS 域名，拒绝重定向。下载上限为 2 MiB，解码上限为 16777216 像素。Host 将 JPEG、PNG、WebP 和 GIF 转成最长边 192 像素的 PNG。读取失败时组件显示姓名首字母。
 
+窗口负责跟踪 DeepSeek 授权。切换设置页或关闭设置保留正在进行的授权。授权完成时，窗口刷新对话输入框的模型列表。DeepSeek 退出或凭据失效后，Host 立即撤销头像标识，并发送 `deepseek.signed-out`。窗口清除账号资料和余额。
+
 ```text
 window.vora -> main frame check -> supervisor -> child
                                                   |

@@ -1,0 +1,47 @@
+/* The search field and reset action stay in place as the shortcut list scrolls. */
+.vora-scrim:has(+ :is(.vora-shortcuts,.shortcut-confirm)) { z-index:var(--vora-z-modal) }
+.vora-dialog.vora-shortcuts {
+  width:min(480px,100vw - 32px); height:600px; max-height:calc(100dvh - 108px);
+  top:calc(50% + 30px); padding:0; border:0; border-radius:12px;
+  box-shadow:0 0 1px rgb(0 0 0 / 20%),0 0 4px rgb(0 0 0 / 2%),0 12px 32px rgb(0 0 0 / 8%);
+}
+.vora-shortcuts > header { margin:0; padding:20px 14px 0 24px; height:46px; flex:none }
+.vora-shortcuts > header h2 { font-weight:500; line-height:24px }
+.vora-shortcuts > header .vora-button { border-radius:50%; color:var(--vora-ink) }
+.vora-shortcuts > header svg { width:14px; height:14px }
+.vora-shortcuts > .vora-dialog-body { display:flex; flex-direction:column; flex:1; min-height:0; overflow:hidden }
+.shortcut-search {
+  flex:none; display:flex; align-items:center; gap:8px; height:36px; margin:14px 20px 10px; padding:0 6px 0 14px;
+  border:1px solid var(--vora-edge-inner); border-radius:10px; color:var(--vora-faint);
+  background:color-mix(in srgb,var(--vora-canvas),var(--vora-elevate) 25%);
+}
+.shortcut-search > svg { flex:none }
+.shortcut-search .vora-input { padding:0; border:none; font-size:13px; min-width:0; color:var(--vora-ink); outline:none }
+.shortcut-search .vora-input::placeholder { color:var(--vora-faint) }
+.shortcut-search .vora-input::-webkit-search-cancel-button { appearance:none }
+.shortcut-search:focus-within { border-color:var(--vora-line) }
+.shortcut-list { flex:1; overflow-y:auto; overscroll-behavior:contain; padding:0 16px 8px; scrollbar-width:thin }
+.shortcut-list ul { list-style:none; margin:0; padding:0 }
+.shortcut-list :is(h3,p) { margin:18px 8px 4px; font-weight:400; font-size:12px; color:var(--vora-muted) }
+.shortcut-list .shortcut-row {
+  width:100%; min-height:42px; display:flex; align-items:center; justify-content:space-between; padding:8px; gap:8px;
+  border:0; border-radius:8px; color:var(--vora-ink); font-size:13px; font-weight:400; line-height:18px; text-align:left;
+}
+.shortcut-row > span { min-width:0; overflow:hidden; text-overflow:ellipsis }
+.shortcut-row :is(kbd,.vora-select) {
+  display:inline-flex; flex:none; align-items:center; min-height:26px; font:inherit;
+  font-size:12px; white-space:nowrap; color:var(--vora-muted);
+}
+.shortcut-row.vora-button kbd, .shortcut-row .vora-select {
+  border:0; border-radius:9px; padding:0 12px; background:color-mix(in srgb,var(--vora-ink) 4%,transparent);
+}
+.shortcut-row.vora-button[aria-pressed=true] { background:var(--vora-overlay) }
+.shortcut-row.vora-button[aria-pressed=true] kbd { box-shadow:0 0 0 1px var(--vora-accent); color:var(--vora-ink) }
+.shortcut-edit:has([role=alert]) kbd { box-shadow:0 0 0 1px var(--vora-error) }
+.shortcut-tools { display:flex; align-items:center; gap:4px; padding:0 8px 8px; flex-wrap:wrap }
+.shortcut-tools small, .vora-shortcuts > footer small { margin-left:auto; color:var(--vora-muted); font-size:12px }
+.shortcut-tools small[role=alert] { color:var(--vora-error) }
+.vora-shortcuts > footer {
+  flex:none; justify-content:flex-start; height:53px; padding:0 24px 0 16px; margin:0; border-top:1px solid var(--vora-line);
+}
+.vora-shortcuts > footer .vora-button { padding:0 8px; font-size:12px; font-weight:400; border:0 }

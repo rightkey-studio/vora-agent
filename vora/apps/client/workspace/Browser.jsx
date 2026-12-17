@@ -52,7 +52,7 @@ export function Browser({ workspaceId, t, initialURL = '', idPrefix = 'preview' 
       setPage({ url: address.trim(), id: crypto.randomUUID() })
     }}>
       {[['back','chevronLeft'],['forward','chevronRight'],['reload','refresh']].map(([action, icon]) =>
-        <Button key={action} aria-label={t[action]} size="icon" variant="ghost" disabled={!page} onClick={() => navigate(action)}>
+        <Button key={action} id={idPrefix + '-' + action} aria-label={t[action]} size="icon" variant="ghost" disabled={!page} onClick={() => navigate(action)}>
           <Icon name={icon} size={16} />
         </Button>)}
       <Input id={idPrefix + '-url'} value={address} onChange={event => setAddress(event.target.value)} placeholder={t.address} aria-label={t.address} />

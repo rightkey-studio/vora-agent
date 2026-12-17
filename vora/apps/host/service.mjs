@@ -55,6 +55,12 @@ export async function createService({ ctx, home, runtime, emit = () => {}, testM
   const projects = createProjects({ ctx, runtime, terminal })
   const automation = createAutomation({ ctx, registry, conductor, dsh, home, runtime })
   const stopMcp = ctx.on('mcp-manager/status', () => emit({ type: 'mcp.changed' }))
+  let deepseekRevision = 0
+  const stopAccount = ctx.on('deepseek-account/signed-out', () => {
+    deepseekRevision++
+    avatars.signedOut()
+    emit({ type: 'deepseek.signed-out' })
+  })
   function watch(chatId) {
     if (subscriptions.has(chatId)) return
     const stop = conductor.subscribe(chatId, event => {
@@ -152,7 +158,11 @@ export async function createService({ ctx, home, runtime, emit = () => {}, testM
       if (lifetime.signal.aborted) throw new ApiError('host-closed')
       const combined = signal ? AbortSignal.any([signal, lifetime.signal]) : lifetime.signal
       if (combined.aborted) throw new ApiError('cancelled')
-      const work = execute(operation, payload, combined).then(result => avatars.present(operation, result))
+      const revision = deepseekRevision
+      const work = execute(operation, payload, combined).then(result => {
+        if (operation === 'preferences/deepseek/details' && revision !== deepseekRevision) throw failure('cancelled')
+        return avatars.present(operation, result)
+      })
       pending.add(work)
       try {
         const result = await work
@@ -169,6 +179,7 @@ export async function createService({ ctx, home, runtime, emit = () => {}, testM
       if (lifetime.signal.aborted) return
       lifetime.abort()
       avatars.close()
+      stopAccount()
       stopMcp()
       for (const unsubscribe of subscriptions.values()) unsubscribe()
       await Promise.allSettled([...pending])

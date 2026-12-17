@@ -143,3 +143,12 @@ test('removing a project during shell startup closes its pending terminal', asyn
   assert(closed)
   await terminals.close()
 })
+
+test('reveal can locate a registered project root but cannot launch a directory or reveal a parent', async t => {
+  const { project, opened, call } = fixture(t)
+  await call('reveal', '')
+  await assert.rejects(call('reveal', '..'), { code: 'access-denied' })
+  await assert.rejects(call('reveal', '子目录'), { code: 'access-denied' })
+  await assert.rejects(call('open', ''), { code: 'access-denied' })
+  assert.deepEqual(opened, [project])
+})

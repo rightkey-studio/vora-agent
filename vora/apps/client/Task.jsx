@@ -1,5 +1,6 @@
-import { shortcutLabel, useGeneral } from './general/index.jsx'
-import { Examples } from './account/index.jsx'
+import { useGeneral } from './general/index.jsx'
+import { nativeMenuShortcut, shortcutLabel } from './general/preferences.mjs'
+import { Examples, modelSession } from './account/index.jsx'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Button, Composer, Menu, ScrollArea, Tooltip } from '../../packages/ui/index.jsx'
@@ -21,7 +22,7 @@ import './task.css'
 const labels = {
   zh: {
     workspace: '打开工作区', finishDraft: '请先处理当前草稿', createPartner: '创建伙伴', manage: '伙伴设置', memory: '记忆', search: '历史检索', noMatches: '没有符合条件的消息',
-    rename: '重命名', delete: '删除任务', deleteWarning: '这项操作将永久删除任务记录。', more: '更多操作',
+    renameUnavailable: '请先打开已有的对话。', rename: '重命名', delete: '删除任务', deleteWarning: '这项操作将永久删除任务记录。', more: '更多操作',
     configure: '设置模型', reload: '重新读取模型', engines: '模型来源', login: '打开登录', restore: '恢复使用', connected: '已连接', disconnected: '已断开',
     'signed-out': '请重新登录 Codex', missing: '找不到文件或消息，请检查项目和访问权限', unavailable: '暂时无法连接',
     missingCodex: '安装 ChatGPT 桌面版或 Codex 命令行工具后，请重新检查。', copied: '已复制', copyDownload: '复制下载地址',
@@ -43,7 +44,7 @@ const labels = {
   },
   en: {
     workspace: 'Open workspace', finishDraft: 'Finish your current draft first', createPartner: 'Create partner', manage: 'Partner settings', memory: 'Memory', search: 'Search history', noMatches: 'No matching messages',
-    rename: 'Rename', delete: 'Delete task', deleteWarning: 'This permanently deletes task history.', more: 'More actions',
+    renameUnavailable: 'Open an existing chat first.', rename: 'Rename', delete: 'Delete task', deleteWarning: 'This permanently deletes task history.', more: 'More actions',
     engines: 'Model sources', login: 'Sign in', restore: 'Reconnect', connected: 'Connected', disconnected: 'Disconnected',
     'signed-out': 'Sign in to Codex again', missing: 'File or message unavailable. Check project access.', unavailable: 'Unavailable',
     missingCodex: 'Install the ChatGPT desktop app or Codex CLI and check again.', copied: 'Copied', copyDownload: 'Copy download link',
@@ -84,11 +85,12 @@ function TaskMenu({ label, items, icon, disabled }) {
 }
 
 /** Keep one editor and one Host subscription while the shell changes its placement. */
-export function Task({ lang, openProviders, settingsOpen, visible, compact, collapsed, onOpen, target, notify, onWorkspace }) {
+export function Task({ projectRef, lang, openProviders, settingsOpen, visible, compact, collapsed, onOpen, target, notify, onWorkspace }) {
   const t = labels[lang]
   const { preferences } = useGeneral()
   const [view, render] = useState(initial)
   const [modelsVersion, reloadModels] = React.useReducer(value => value + 1, 0)
+  useEffect(() => modelSession.onAvailability(reloadModels), [])
   const wasOpen = useRef(false)
   useEffect(() => {
     if (wasOpen.current && !settingsOpen) reloadModels()
@@ -120,6 +122,10 @@ export function Task({ lang, openProviders, settingsOpen, visible, compact, coll
   useEffect(() => {
     setDialog(null)
     if (target?.chatId) run('change', target.chatId)
+    if (target?.rename) {
+      if (chat?.task && (chat.messages.length || chat.task.project) && ready && !sending) setDialog({ action: 'rename' })
+      else notify(t.renameUnavailable)
+    }
     if (target?.createPartner) setDialog({ action: 'create' })
     if (target?.managePartner) setDialog({ action: 'manage', partnerId: target.managePartner, page: target.page })
   }, [target])
@@ -143,6 +149,9 @@ export function Task({ lang, openProviders, settingsOpen, visible, compact, coll
   const modify = patch => commands.current.modify(patch)
   const call = commands.current?.partnerRequest ?? window.vora.request
   const workspace = view.workspaces?.find(row => row.path === chat?.task?.project?.path)
+  useLayoutEffect(() => {
+    if (projectRef) projectRef.current = workspace?.id ?? view.linked?.id
+  }, [projectRef, workspace, view.linked])
   useLayoutEffect(() => {
     if (ready) document.body.dataset.ready = 'yes'
     if (visible && ready && !sending && !document.querySelector('[role="dialog"]')) input.current?.focus({ preventScroll: true })
@@ -180,7 +189,7 @@ export function Task({ lang, openProviders, settingsOpen, visible, compact, coll
   const newChat = <Tooltip label={collapsed ? t.create : null}>
     <Button id="new" className="task-new" variant="ghost" aria-label={t.create} disabled={disabled} onClick={() => run('change')}>
       <Icon name="addCircle" size={16} absoluteStrokeWidth={false} /><span>{t.create}</span>
-      {!collapsed && <kbd aria-hidden="true">{shortcutLabel(preferences.shortcuts.newChat || 'KeyN')}</kbd>}
+      {!collapsed && <kbd aria-hidden="true">{shortcutLabel(preferences.shortcuts.newChat || (nativeMenuShortcut('KeyN') && 'KeyN'))}</kbd>}
     </Button>
   </Tooltip>
   const nav = document.getElementById('task-create')
@@ -270,6 +279,7 @@ export function Task({ lang, openProviders, settingsOpen, visible, compact, coll
           <Composer id="draft" ref={input} value={text} disabled={locked} placeholder={t.placeholder(name)}
             chatId={id} lang={lang} InputComponent={SuggestingInput} onMention={target => setMention({ id: Date.now(), target })} onNotice={notify}
             onKeyDownCapture={event => {
+              if (event.altKey && event.key === 'Enter') { event.stopPropagation(); return }
               if (canSteer && preferences.sendKey === 'enter' && event.key === 'Enter' && !event.shiftKey &&
                 (event.metaKey || event.ctrlKey) && !event.nativeEvent.isComposing && event.keyCode !== 229 &&
                 event.currentTarget.getAttribute('aria-expanded') !== 'true') {
