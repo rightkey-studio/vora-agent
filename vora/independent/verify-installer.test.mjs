@@ -218,7 +218,9 @@ test('builder-config.mjs builds macOS & Windows configs and checksum manifests',
   assert.equal(macCfg.extraMetadata.dshDesktopUpdateChannel, PRODUCT_UPDATE_CHANNEL)
   assert.equal(macCfg.mac.identity, '-')
   assert.equal(macCfg.dmg.format, 'ULMO')
-  assert.equal(macCfg.extraResources[0].to, 'runtime')
+  assert.ok(macCfg.extraResources.every(entry => entry.to !== 'runtime'))
+  assert.equal(typeof macCfg.afterPack, 'function')
+  assert.ok(macCfg.mac.signIgnore.includes('/Contents/Resources/runtime/'))
 
   const winCfg = createBuilderConfig({
     target: 'win-x64',
@@ -273,6 +275,7 @@ test('verifyInstaller accepts valid unpacked macOS .app, packed ASAR .app, and W
 test('verifyInstaller rejects official UI leaks in unpacked app/ and packed app.asar', t => {
   for (const [label, extraAppFiles, useAsar, expected] of [
     ['__ModuleLoader__ in JS', { 'apps/client/leak.mjs': 'window.__ModuleLoader__.load()' }, false, /Official UI reference/],
+    ['detection pattern outside the migration inventory', { 'packages/migration/other.mjs': 'const pattern = /__ModuleLoader__/u' }, true, /Official UI reference/],
     ['--dsw- CSS variable in ASAR', { 'apps/client/styles.css': ':root { --dsw-bg: #000; }' }, true, /Official UI reference/],
     ['official client package path in ASAR', { 'node_modules/@deepseek-ai/dsh-client-ui-chat/index.js': 'export {}' }, true, /Official UI leak/],
     ['legacy plugin client.js file', { 'apps/client/dsh/client.js': 'export {}' }, false, /Official UI leak/],
@@ -280,6 +283,15 @@ test('verifyInstaller rejects official UI leaks in unpacked app/ and packed app.
     const fx = createSyntheticApp(t, { target: 'mac-arm64', useAsar, extraAppFiles })
     assert.throws(() => verifyInstaller(fx.appRoot), expected, `should reject ${label}`)
   }
+})
+
+test('verifyInstaller accepts official UI detection patterns in the migration inventory', t => {
+  const fx = createSyntheticApp(t, {
+    target: 'mac-arm64',
+    useAsar: true,
+    extraAppFiles: { 'packages/migration/inventory.mjs': 'export const officialUi = /@deepseek-ai\\/dsh-(?:client|ui)-|__ModuleLoader__/u' },
+  })
+  assert.equal(verifyInstaller(fx.appRoot).ok, true)
 })
 
 test('verifyInstaller rejects tampered runtime digest and protocol digest mismatch', t => {

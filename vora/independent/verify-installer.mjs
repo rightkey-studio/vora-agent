@@ -28,6 +28,11 @@ import { verify as verifyRuntime } from './verify.mjs'
 const FORBIDDEN_APP_PATH = /(?:^|\/)(?:@deepseek-ai\/(?:dsh-client-(?!connection(?:\/|$)|file-upload(?:\/|$))[^/]+|dsh-web-app|dsh-host-frontend-static|dsh-cordis-client-runner)|(?:lib|dsh)\/client(?:\.browser)?\.js(?:\.map)?|boot-page\.module\.css|client\.browser\.js)(?:\/|$)/iu
 const FORBIDDEN_APP_CONTENT = /window\.__ModuleLoader__|__ModuleLoader__|window\.__DSH_BOOT__|@deepseek-ai\/dsh-client-(?!connection\b|file-upload\b)|--(?:dsw|dsh|sdsh)-|data-dsh-/u
 const TEXT_SCAN_EXT = /\.(?:[cm]?js|html?|css|json|ya?ml)$/iu
+/**
+ * Payload files whose source holds official UI markers as detection patterns, not references: the migration
+ * inventory reports user plugins that ship an official UI and never loads them.
+ */
+const UI_DETECTOR_FILES = new Set(['packages/migration/inventory.mjs'])
 const CLIENT_LICENSES = [
   'apps/client/NOTICE',
   'apps/client/Apache-2.0.txt',
@@ -251,7 +256,7 @@ function verifyAppPayload(resourcesDir, runtimeIdentity) {
     }
     if (TEXT_SCAN_EXT.test(rel)) {
       const text = entry.read().toString('utf8')
-      if (FORBIDDEN_APP_CONTENT.test(text)) {
+      if (!UI_DETECTOR_FILES.has(rel) && FORBIDDEN_APP_CONTENT.test(text)) {
         throw new Error(`Official UI reference in app payload file: ${rel}`)
       }
     }

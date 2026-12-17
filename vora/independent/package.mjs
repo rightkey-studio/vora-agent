@@ -26,8 +26,9 @@ import {
   PRODUCT_UPDATE_CHANNEL,
   SUPPORTED_PACKAGE_TARGETS,
 } from './brand.mjs'
-import { createBuilderConfig, parseTarget, resolveUpdateFeedUrl, writeAppUpdateYml, writeChecksumManifest } from './builder-config.mjs'
+import { createBuilderConfig, MACOS_ENTITLEMENTS, parseTarget, resolveMacIdentity, resolveUpdateFeedUrl, writeAppUpdateYml, writeChecksumManifest } from './builder-config.mjs'
 import { buildClient } from './client.mjs'
+import { signRuntime } from './sign-runtime.mjs'
 import { verify } from './verify.mjs'
 
 const VORA_ROOT = resolve(import.meta.dirname, '..')
@@ -261,6 +262,23 @@ export function selectPublishedArtifacts(directory, version) {
 }
 
 /**
+ * Read the Electron version the build targets: the `version` file of an explicit Electron dist, otherwise the
+ * Electron package pinned by the exported upstream engine. The staged app declares no Electron dependency, so
+ * electron-builder cannot infer it.
+ * @param {string | undefined} electronDist Explicit Electron dist directory.
+ * @param {string} engineDir Exported upstream engine directory.
+ * @returns {string} Electron version.
+ */
+export function resolveElectronVersion(electronDist, engineDir) {
+  if (electronDist) return readFileSync(join(resolve(electronDist), 'version'), 'utf8').trim()
+  const manifest = join(engineDir, 'apps', 'desktop', 'node_modules', 'electron', 'package.json')
+  if (!existsSync(manifest)) {
+    throw new Error(`package: cannot determine the Electron version; pass --electron-dist or assemble the engine at ${engineDir}`)
+  }
+  return JSON.parse(readFileSync(manifest, 'utf8')).version
+}
+
+/**
  * Execute the independent packaging pipeline for one target.
  * @param {{
  *   target: string,
@@ -315,7 +333,21 @@ export async function packageTarget(options) {
   const finalOut = providedOutput ? resolve(providedOutput) : join(BUILD_ROOT, 'artifacts', target)
   mkdirSync(workDir, { recursive: true })
 
-  const runtimeDir = providedRuntime ? resolve(providedRuntime) : assembleRuntime(target, workDir)
+  const builtRuntime = providedRuntime ? resolve(providedRuntime) : assembleRuntime(target, workDir)
+  let runtimeDir = builtRuntime
+  if (parsed.os === 'darwin') {
+    const identity = resolveMacIdentity({ signed, env })
+    if (!identity) throw new Error('package: signed macOS build requires VORA_MACOS_SIGNING_IDENTITY or CSC_NAME')
+    const signedRuntime = signRuntime({
+      sourceDir: builtRuntime,
+      outputDir: join(workDir, 'runtime-signed'),
+      identity,
+      signed,
+      entitlements: MACOS_ENTITLEMENTS,
+    })
+    runtimeDir = signedRuntime.runtimeDir
+    console.log(`package: signed ${signedRuntime.signedFiles} runtime binaries and ${signedRuntime.signedBundles} bundles, runtime SHA-256 ${signedRuntime.sha256}`)
+  }
   const git = resolveGitMetadata()
   await stageAppDirectory({
     appDir,
@@ -336,6 +368,7 @@ export async function packageTarget(options) {
     runtimeDir,
     outputDir: builderOut,
     electronDist,
+    electronVersion: resolveElectronVersion(electronDist, join(workDir, 'engine')),
     signed,
     skipNotarization: env.VORA_MACOS_SKIP_NOTARIZATION === '1',
     commit: git.commit,
