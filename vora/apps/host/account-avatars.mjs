@@ -10,7 +10,7 @@ const maxBytes = 2 * 1024 * 1024
 const blocked = new BlockList()
 for (const cidr of [
   '0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16', '172.16.0.0/12',
-  '192.0.0.0/24', '192.0.2.0/24', '192.88.99.0/24', '192.168.0.0/16', '198.18.0.0/15',
+  '192.0.0.0/24', '192.0.2.0/24', '192.88.99.0/24', '192.168.0.0/16',
   '198.51.100.0/24', '203.0.113.0/24', '224.0.0.0/3',
   '2001::/23', '2001:db8::/32', '2002::/16', '3fff::/20',
 ]) {
@@ -20,10 +20,43 @@ for (const cidr of [
 const unicast = new BlockList()
 unicast.addSubnet('2000::', 3, 'ipv6')
 
+// 198.18.0.0/15 stays reachable: proxy apps in fake-IP mode (Clash, Surge, Shadowrocket) answer every lookup
+// from this benchmarking range and connect to the real host themselves, so blocking it hides every picture.
+
+/**
+ * Return the IPv4 address carried by an IPv4-mapped (`::ffff:a.b.c.d`) or IPv4-translated
+ * (`::ffff:0:a.b.c.d`) IPv6 address, which fake-IP resolvers return beside the IPv4 answer.
+ * @param {string} address IPv6 address.
+ * @returns {string | null} Embedded IPv4 address, or null for other IPv6 addresses.
+ */
+function embeddedIPv4(address) {
+  let text = address.toLowerCase()
+  const dotted = /(\d+\.\d+\.\d+\.\d+)$/u.exec(text)
+  if (dotted) {
+    const [a, b, c, d] = dotted[1].split('.').map(Number)
+    text = text.slice(0, -dotted[1].length) + ((a << 8) | b).toString(16) + ':' + ((c << 8) | d).toString(16)
+  }
+  const [head, tail = ''] = text.split('::')
+  const left = head ? head.split(':') : []
+  const right = text.includes('::') && tail ? tail.split(':') : []
+  const groups = text.includes('::')
+    ? [...left, ...Array(8 - left.length - right.length).fill('0'), ...right]
+    : left
+  if (groups.length !== 8) return null
+  const value = groups.map(group => Number.parseInt(group, 16))
+  const mapped = value.slice(0, 5).every(word => word === 0) && value[5] === 0xffff
+  const translated = value.slice(0, 4).every(word => word === 0) && value[4] === 0xffff && value[5] === 0
+  if (!mapped && !translated) return null
+  return [value[6] >> 8, value[6] & 0xff, value[7] >> 8, value[7] & 0xff].join('.')
+}
+
 function publicAddress({ address, family }) {
   if (family !== isIP(address)) return false
   if (family === 4) return !blocked.check(address)
-  return family === 6 && unicast.check(address, 'ipv6') && !blocked.check(address, 'ipv6')
+  if (family !== 6) return false
+  const ipv4 = embeddedIPv4(address)
+  if (ipv4) return !blocked.check(ipv4)
+  return unicast.check(address, 'ipv6') && !blocked.check(address, 'ipv6')
 }
 
 function pictureUrl(raw) {
