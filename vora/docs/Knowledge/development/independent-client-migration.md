@@ -43,7 +43,7 @@ M4 和 M5 共用 M2、M3 的接口。按本轮执行要求，M4 验收通过后�
 | M4 | 伙伴与任务 12–22，宿主用户功能 12–22 | 24–44 | macOS 通过，见 M4 验收记录 |
 | M5 | 登录与设置 10–18，业务产品 12–20 | 22–38 | 验证中 |
 | M6 | 安装更新 9–16，数据及双平台回归 12–22 | 21–38 | macOS 工程验证完成（待 Windows 实机/签名/更新源切换），见 M6 验收记录 |
-| M7 | 选择性更新与持续兼容测试 | 首次建设计入 M1、M6 | 待实施 |
+| M7 | 选择性更新与持续兼容测试 | 首次建设计入 M1、M6 | macOS 工程验证完成（待 Windows 实机与双平台签名升级演练），见 M7 验收记录 |
 | M8 | 业务插件改为 Vora 自带 App | M6 后评估 | 待实施 |
 
 合计约 **109–190 人日**。按熟悉项目、沿用 React 和 Electron 的工程师估算。原有五个非预装扩展全部迁移另计约 12–25 人日。新增 Windows 生成工具的工作量按 M5 设备及运行环境测试范围单列。证书、外部审批等等待时间单独记录。
@@ -327,6 +327,24 @@ macOS 已验证两个伙伴、普通任务和两个项目的记忆与目录隔�
 - 用一次仅涉及官方 UI 的更新演练跳过。用一次实际候选版本演练完整升级。单独发布 Vora 客户端时 DSH 锁定摘要保持不变。
 - 故意移除必要方法、改变关键事件、引入不兼容插件或缺失相邻数据转换器，检查均能拒绝发布。失败后生产版本与用户数据保持原状态。
 - 候选版本通过真实模型、审批、工具、任务中断、压缩恢复、模型切换、插件与双平台安装升级验证。持续集成使用与发行一致的运行时组合。
+
+### M7 验收记录
+
+2026-12-18，macOS arm64 工程与实测演练完成。**阶段状态为验证中**（Windows 实机与双平台签名安装包升级演练保留为发布前条件）。批准的生产运行时锁为 `vora/independent/runtime-lock.json`（`dsh-v0.2.2-rc.5` / `9c2670d3bce5275e0d1610272958121af87787bb`，`lockDigest: e65209468a7080006a77b792c313ef9afa5b65df03e90cecfae2cf37ee4ada37`）。
+
+| 范围 | 实测结果 |
+| --- | --- |
+| 运行时锁定、发现与晋升 | 新增 `vora/independent/runtime-lock.json`、`upstream-decisions.json` 与 `upgrade/{lock,discover,promote}.mjs`；`export.mjs`、`profile/generate.mjs`、`build.mjs`、`verify.mjs` 生产模式强制读取批准的精确锁并核对 `vora/release.json`，候选模式支持隔离导出、编译与校验且不改写生产锁；`eval.test.mjs` 7/7 通过 |
+| 9 维度契约比对与对抗门禁 | 新增 `upgrade/{diff-contract,compat-gate}.mjs` 覆盖 Host 服务方法、关键事件、默认配置、预设、权限、插件解析、Session 相邻迁移链与业务库格式、原生模块及依赖摘要；`compat-gate.test.mjs` 8/8 通过，故意移除必要方法、移除/破坏关键事件、引入不兼容插件、缺失相邻数据转换器（`4→5` / `3→4`）均拒绝发布且保持锁定文件与用户数据字节一致 |
+| 仅官方 UI 跳过与单独发布不变性 | 仅修改官方 UI 的提交经 `discover.mjs` 分类为 `official-ui-only` 并推荐 `skip`，`promote.mjs --decision skip` 记账后 `runtime-lock.json` 与 `release.json` 字节一致；将 `release.json` 产品版本从 `0.1.8` 升至 `0.1.9` 后 `lock.mjs --check` 通过且 `lockDigest` 保持 `e65209468a7080006a77b792c313ef9afa5b65df03e90cecfae2cf37ee4ada37` 不变 |
+| 真实候选 `dsh-v0.3.0-rc.3` 评估与延期 | `compat-gate.mjs --base dsh-v0.2.2-rc.5 --candidate dsh-v0.3.0-rc.3` 阻断（退出码 1），静态捕获 4 项破坏性变更（`connection.authenticatedUrl` 与 `connection.authorizeIndex` 迁出至 `authentication-token`、`cordis-inspect-providers` 导出移除、`agent-preset-registry` 迁入 `base`、预设包更名）；实机隔离编译并启动 `dsh-v0.3.0-rc.3` 额外暴露 `@deepseek-ai/cordis-plugin-include` 移除 `entryListSchema`（已将 `dsh-assistant` 适配为双版本兼容 `parseEntryYaml`/`entryListSchema`）；`promote.mjs --decision adopt` 拒绝未通过门禁的候选且不改写生产文件，已以 `defer` 登记至 `upstream-decisions.json` |
+| 生产基线、最低格式与真实模型回归 | 独立编译组装 `dsh-v0.2.2-rc.5` 运行时，`verify-candidate.mjs --mode production --full` 17/17 通过（覆盖 M1–M6 全部 Host、会话、审批、中断、压缩、工作区、自动化、MCP、插件、业务页与迁移）；`--mode min-format --suite m6-min-format` 1/1 通过（`0.1.7` 最低格式迁移与回退）；`provider-test.mjs` 通过本机 DeepSeek 账号完成真实模型发现（2 模型）、一次工具审批与随机标记回传（`approved tools 1`）；隔离副本执行 `promote.mjs --decision adopt` 完整通过并维持 `lock.mjs --check` 绿灯 |
+| 持续集成与工作流对齐 | `.github/workflows/vora-upstream-sync.yml` 由自动合并改为候选发现与 9 维度评估（最小权限 `contents: read` + `issues: write`，自动拉取候选 tag 并开/更新评估 Issue）；`vora-independent-host.yml`、`vora-upstream-gate.yml`、`vora-release.yml` 统一接入 `lock.mjs --check`、M7 单测、基线 `compat-gate` 与 `migration-smoke.mjs` |
+
+**尚未完成（保留为正式发布前条件）**
+
+- 通过条件要求的「用一次实际候选版本演练完整升级」尚未完成：唯一的真实候选 `dsh-v0.3.0-rc.3` 被门禁阻断并登记为 `defer`，隔离副本上的 `adopt` 演练针对的是现有基线。需在适配 4 项破坏性变更后，用该候选或后续 tag 完成编译、`verify-candidate.mjs --mode candidate --full` 与 `promote.mjs --decision adopt` 全流程。
+- Windows x64 实机上的候选运行时组装、双平台签名安装包覆盖升级与回退演练，以及 Windows 侧真实提供方（Codex / DeepSeek 账号）验证。
 
 ## M8 业务插件改为 Vora 自带 App
 

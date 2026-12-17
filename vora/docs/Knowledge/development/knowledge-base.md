@@ -3123,3 +3123,11 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 输入框的同步刷新可能在 Base UI 读取合成文字前恢复旧草稿。直接设置 `textarea.value` 的用例会漏掉这个问题。[桌面自检](../../../apps/desktop/self-test.mjs)通过键盘事件输入英文，再用 `Input.imeSetComposition` 检查每个候选阶段，确认后回读 Host 草稿。
 - Vora 远端完成页会请求 `dsh://open`。系统可能唤起缺少运行目录的旧版开发进程。独立客户端使用本机结果页。DeepSeek 的 `login_source` 同时影响授权请求和完成地址。独立客户端使用 `web`，由主窗口处理授权状态。
 - Codex 会在初始化前检查显式指定的 `CODEX_HOME`。目录缺失时，应用只能观察到 app-server 关闭。隔离测试须先创建该目录，再验证初始化和账号状态。
+
+## KB-319：DSH `0.3.0-rc.3` 候选升级实测暴露的契约变更与 M7 选择性升级门禁
+
+- 适用：`vora/independent/upgrade/*`、`vora/independent/profile/*`、`vora/packages/dsh-assistant/dsh/index.js`；2026-12-18 在 macOS arm64 对 `dsh-v0.2.2-rc.5` → `dsh-v0.3.0-rc.3` 实测验证。
+- `cordis-plugin-include` YAML API 变更：`dsh-v0.3.0-rc.3` 将 `vendor/include` 从 `js-yaml`（导出 `entryListSchema`）切换为 `yaml`（导出 `parseEntryYaml`）并移除了 `entryListSchema`，导致 `dsh-assistant/dsh/index.js` 在模块导入阶段直接报 `SyntaxError`。已改为按运行时导出优先调用 `parseEntryYaml`，旧版回退 `load(content, { schema: entryListSchema })`，同时兼容 0.2.x 与 0.3.x。
+- `dsh-client-connection` 认证拆分：`dsh-v0.3.0-rc.3` 从 `ctx.connection` 移除 `authenticatedUrl` 与 `authorizeIndex`，认证逻辑迁至新服务 `authentication-token`。已将 `connection` 纳入 `upgrade/diff-contract.mjs` 的 Host 服务静态扫描清单，升级门禁（`compat-gate.mjs`）可在 4 秒内静态阻断此类移除。
+- Profile 与预设包结构变化：`dsh-v0.3.0-rc.3` 移除了 `@deepseek-ai/dsh-tool-cordis/host` 子路径（`cordis-inspect-providers` 并入 `cordis-host-runner`）、将 `agent-preset-registry` 移入 `base`、新增全局禁用项 `tool-session-control`、将预设包 `@deepseek-ai/dsh-tool-office` 更名为 `@deepseek-ai/dsh-tool-document`、`@deepseek-ai/dsh-tool-executor-ptc` 更名为 `@deepseek-ai/dsh-tool-registry-ptc`，并新增 `chat` 预设；`SESSION_FORMAT_VERSION` 维持 `4` 且 `0→1→2→3→4` 相邻迁移链完整。
+- 插件版本匹配细节：DSH 上游 `plugin-compatibility.ts` 对 `engines.dsh` 使用 `semver.satisfies(version, range, { includePrerelease: true })`；不传 `includePrerelease: true` 会将 `0.2.2-rc.5` 与 `0.3.0-rc.3` 均误判为不满足 `>=0.2.1-rc.3`。
