@@ -60,6 +60,12 @@ function codexSource() {
     .replace("window.open(CHATGPT_DOWNLOAD, '_blank', 'noopener')", "call('desktop/codex/download', {})")
 }
 
+function avatar() {
+  const component = source('avatar')
+  return component.replace(between(component, '// The picture', 'export function Avatar'), "import { usePicture } from 'vora-account:picture'\n")
+    .replace('usePicture(account?.avatar ?? null)', 'usePicture(account)')
+}
+
 const aliases = {
   'bg-base': 'stage', 'bg-layer-1': 'surface', 'bg-layer-2': 'control', 'bg-layer-3': 'control',
   'border-l1': 'line', 'border-l2': 'line', 'border-l3': 'line-strong', 'button-primary-fill': 'primary',
@@ -72,9 +78,11 @@ const aliases = {
 export function accountClientPlugin(checkSource) {
   const namespace = 'vora-account'
   return { name: namespace, setup(build) {
+    build.onResolve({ namespace, filter: /^\.\/avatar\.js$/ }, () => ({ path: 'avatar', namespace }))
+    build.onResolve({ filter: /^vora-account:picture$/ }, () => ({ path: join(import.meta.dirname, 'picture.mjs') }))
     build.onResolve({ filter: /^vora-account:(entry|stage|styles|models|codex)$/ }, ({ path }) => ({ path: path.split(':')[1], namespace }))
     build.onLoad({ namespace, filter: /.*/ }, ({ path }) => {
-      const contents = path === 'entry' ? account() : path === 'models' ? modelSources() : path === 'codex' ? codexSource() : source(path)
+      const contents = path === 'entry' ? account() : path === 'models' ? modelSources() : path === 'avatar' ? avatar() : path === 'codex' ? codexSource() : source(path)
         .replaceAll('var(--dsh-composer-side-clearance,0px)', '0px')
         .replace(/--dsw-alias-([\w-]+)/gu, (key, name) => aliases[name] ? '--vora-' + aliases[name] : key)
       checkSource('apps/client/account/' + path + '.js', contents)

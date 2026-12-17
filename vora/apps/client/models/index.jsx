@@ -95,6 +95,13 @@ function ProviderForm({ t, catalog, entry, save, busy, close }) {
   </div>
 }
 
+const AccountModel = React.createContext(null)
+
+function DeepSeekSource({ children, ...props }) {
+  const { Row, form } = React.useContext(AccountModel)
+  return <Row {...props}>{children && <>{children}{form}</>}</Row>
+}
+
 /** @returns {React.ReactElement} Model sources with credential writes delegated to the Host. */
 export function Models({ lang, notify }) {
   const t = labels[lang]
@@ -124,6 +131,8 @@ export function Models({ lang, notify }) {
     }
   }, [notify, t])
   const entries = catalog?.entries ?? []
+  const accountProvider = entries.find(entry => entry.name === 'deepseek-account')
+  const accountModel = accountProvider && <ProviderForm {...{ t, catalog, save, busy }} entry={accountProvider} />
   return <section className="model-preferences">
     <h2>{t.title}</h2>
     <p>{t.help}</p>
@@ -131,7 +140,7 @@ export function Models({ lang, notify }) {
       {error === 'conflict' ? t.conflict : error === 'invalid-argument' ? t.invalid : t.error}
       <Button size="sm" disabled={busy} onClick={() => { edit(null); account.refresh() }}>{t.retry}</Button>
     </div>}
-    {entries.map(entry => {
+    {entries.filter(entry => entry !== accountProvider).map(entry => {
       const open = editor === entry.name
       return <div key={entry.name} className="model-provider">
         <header><span>{entry.label}</span>
@@ -149,7 +158,9 @@ export function Models({ lang, notify }) {
       <Icon name="plus" size={16} />{t.add}
     </Button>}
     <SourcesList renderSlot={(_, ui) => <>
-      <DeepSeekRow {...ui} account={account} />
+      <AccountModel.Provider value={{ Row: ui.SourceRow, form: accountModel }}>
+        <DeepSeekRow account={account} SourceRow={DeepSeekSource} />
+      </AccountModel.Provider>
       <CodexSource {...ui} call={call} />
       <VoraRow {...ui} session={session} />
     </>} />

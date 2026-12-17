@@ -115,11 +115,8 @@ test('file drops cross the bridge in bounded chunks and reject incomplete reads'
   await assert.rejects(readGrant(() => new Uint8Array(), file), /transfer-failed/)
 })
 
-test('switching from a project preserves only its own state; unknown outcomes survive restart and are queried before another send', async t => {
+function sessionPage(t) {
   const page = new EventTarget()
-  const saved = new Map()
-  const actions = []
-  let status = 'unknown'
   const storage = new Map()
   function provide(key, value) {
     const previous = Object.getOwnPropertyDescriptor(globalThis, key)
@@ -130,6 +127,15 @@ test('switching from a project preserves only its own state; unknown outcomes su
   provide('localStorage', {
     getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key),
   })
+  provide('window', page)
+  return page
+}
+
+test('switching from a project preserves only its own state; unknown outcomes survive restart and are queried before another send', async t => {
+  const page = sessionPage(t)
+  const saved = new Map()
+  const actions = []
+  let status = 'unknown'
   page.vora = { subscribe: () => () => {}, async request(op, value) {
     validate(op, value)
     const id = value.chatId
@@ -155,7 +161,6 @@ test('switching from a project preserves only its own state; unknown outcomes su
       default: throw new Error('unexpected operation ' + op)
     }
   } }
-  provide('window', page)
   let view
   const start = async () => {
     const session = taskSession(value => { view = value }, () => {}, () => true)
@@ -197,4 +202,69 @@ test('switching from a project preserves only its own state; unknown outcomes su
   assert.equal(view.status, 'compacted')
   await Promise.all(['allow', 'reject'].map(decision => session.respond({ id: 'i' }, { decision })))
   assert.equal(actions.filter(([op]) => op === 'partners/respond').length, 1)
+})
+
+test('rapid navigation waits for the final keystroke and ignores stale reads after a switch or reconnect', async t => {
+  const page = sessionPage(t)
+  const first = Promise.withResolvers()
+  const slow = Promise.withResolvers()
+  const lost = Promise.withResolvers()
+  const drafts = new Map([['new', { text: '旧', revision: 3 }]])
+  let firstHost = true
+  const tick = () => new Promise(resolve => setImmediate(resolve))
+  let emit
+  page.vora = {
+    subscribe(listener) { emit = listener; return () => {} },
+    async request(op, payload) {
+      const { chatId, text, revision } = payload
+      switch (op) {
+        case 'host/status': return { state: 'ready', generation: 'one' }
+        case 'tasks/draft': return { id: 'p' }
+        case 'partners/chat': return snapshot([])
+        case 'partners/projects': return { projects: [] }
+        case 'workspaces/list': return { workspaces: [] }
+        case 'draft/get': return chatId === 'slow' ? slow.promise : drafts.get(chatId) ?? { text: '', revision: 0 }
+        case 'draft/save': {
+          if (text === 'a') await first.promise
+          if (text === '恢复' && firstHost) return lost.promise
+          assert.equal(revision, drafts.get(chatId)?.revision ?? 0)
+          const next = { text, revision: revision + 1 }
+          drafts.set(chatId, next)
+          return next
+        }
+        default: throw new Error(op)
+      }
+    },
+  }
+  let view
+  const session = taskSession(value => { view = value }, () => {}, () => true)
+  t.after(session.dispose)
+  await tick()
+  const typing = session.save('a')
+  await tick()
+  const switching = session.change('slow')
+  const latest = session.save('abc')
+  first.resolve()
+  await Promise.all([typing, latest])
+  await tick()
+  assert.equal(drafts.get('p').text, 'abc')
+  await session.change('new')
+  slow.reject(new Error('no longer current'))
+  await switching
+  assert.equal(view.id, 'new')
+  assert.equal(view.text, '旧')
+  const writing = session.save('恢复')
+  await tick()
+  emit({ type: 'host.status', state: 'ready', generation: 'one' })
+  assert.equal(view.ready, true)
+  firstHost = false
+  emit({ type: 'host.status', state: 'disconnected', generation: 'one' })
+  emit({ type: 'host.status', state: 'ready', generation: 'two' })
+  await tick()
+  lost.resolve({ revision: 1 })
+  await writing
+  assert.equal(view.text, '恢复')
+  assert.deepEqual(drafts.get('new'), { text: '恢复', revision: 4 })
+  await session.change('p')
+  assert.equal(view.text, 'abc')
 })

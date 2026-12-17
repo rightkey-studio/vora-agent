@@ -10,6 +10,7 @@ const binary = join(installation, process.platform === 'darwin' ? 'Vora Agent.ap
 const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'vora-window-')))
 const data = join(root, 'data')
 mkdirSync(data)
+mkdirSync(join(root, 'codex'))
 try {
   const env = { VORA_NODE_BINARY: process.execPath, VORA_DESKTOP_TEST: data, HOME: root, USERPROFILE: root, CODEX_HOME: join(root, 'codex'),
     APPDATA: join(root, 'appdata'), LOCALAPPDATA: join(root, 'local'), TEMP: root, TMP: root, TMPDIR: root }

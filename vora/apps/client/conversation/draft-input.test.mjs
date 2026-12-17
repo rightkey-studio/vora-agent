@@ -1,0 +1,103 @@
+/** Drive the real Task, SuggestingInput and session controller against an isolated draft transport. */
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { setTimeout as delay } from 'node:timers/promises'
+import { build } from 'esbuild'
+import { JSDOM } from 'jsdom'
+import { accountClientPlugin } from '../account/build.mjs'
+import { checkSource } from '../../../independent/client.mjs'
+
+const result = await build({
+  stdin: { resolveDir: import.meta.dirname, loader: 'jsx', contents: `
+    import React from 'react'
+    import { createRoot } from 'react-dom/client'
+    import { Task } from '../Task.jsx'
+    import { UIProvider } from '../../../packages/ui/index.jsx'
+    const root = createRoot(document.getElementById('root'))
+    window.dispose = () => root.unmount()
+    root.render(<UIProvider><Task visible lang="zh" notify={() => {}} /></UIProvider>)
+  ` },
+  plugins: [accountClientPlugin(checkSource)], write: false, bundle: true, outdir: 'out',
+  platform: 'browser', format: 'iife', minify: true,
+  loader: { '.ttf': 'file', '.woff2': 'file', '.webp': 'file', '.svg': 'file' },
+})
+const script = result.outputFiles.find(file => file.path.endsWith('.js')).text
+
+async function until(check) {
+  for (let tries = 0; tries < 100; tries++) {
+    if (check()) return
+    await delay(10)
+  }
+  assert.fail('Timeout: ' + check)
+}
+
+for (const kind of ['task', 'partner']) test('typed and composing text survives a pending ' + kind + ' draft', async t => {
+  const { window } = new JSDOM('<div id="root"></div>', { url: 'https://fixture.invalid/', pretendToBeVisual: true, runScripts: 'outside-only' })
+  const { document } = window
+  t.after(() => { window.dispose?.(); window.close() })
+  window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
+  const drafts = []
+  let sends = 0
+  let conflict = false
+  const pending = Promise.withResolvers()
+  const subject = { id: kind, name: 'Vora', running: false, status: 'active' }
+  const chat = { [kind]: subject, messages: [], hasMore: false, queue: { inputs: [], paused: false },
+    interactions: [], streaming: { text: '', reasoning: '' }, cursor: { epoch: 'e', seq: 0 } }
+  window.vora = {
+    subscribe: () => () => {},
+    async request(method, payload) {
+      switch (method) {
+        case 'host/status': return { state: 'ready' }
+        case 'tasks/draft': return { id: kind }
+        case 'draft/get': return { revision: 0, text: '' }
+        case 'partners/chat': return chat
+        case 'partners/projects': return { projects: [] }
+        case 'workspaces/list': return { workspaces: [] }
+        case 'partners/model': return { catalog: { sources: [] }, permissionModes: { current: 'ask', options: [{ id: 'ask', name: '请求批准' }, { id: 'auto', name: '自动审核' }] }, picks: { favorites: [], recent: [] }, route: { engine: 'dsh' } }
+        case 'partners/send': sends++; return {}
+        case 'draft/save':
+          await pending.promise
+          if (conflict) throw Object.assign(new Error('conflict'), { code: 'conflict' })
+          drafts.push(payload.text)
+          return { revision: payload.revision + 1 }
+        default: throw Error(method)
+      }
+    },
+  }
+  window.eval(script)
+  const input = () => document.getElementById('draft')
+  await until(() => input() && !input().disabled)
+  await until(() => document.getElementById('model-setup')?.textContent === '设置模型')
+  assert.match(document.body.textContent, /请求批准/u)
+  const field = input()
+  field.focus()
+  function type(value, isComposing = false) {
+    Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set.call(field, value)
+    field.dispatchEvent(new window.InputEvent('input', { bubbles: true, inputType: isComposing ? 'insertCompositionText' : 'insertText', isComposing }))
+    assert.equal(input(), field)
+    assert.equal(field.value, value)
+  }
+  for (const text of ['a', 'ab', 'abc']) type(text)
+  await delay(10)
+  assert.equal(field.value, 'abc')
+  field.dispatchEvent(new window.CompositionEvent('compositionstart', { bubbles: true }))
+  await delay(10)
+  type('abcn', true)
+  type('abcni', true)
+  field.dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, key: 'Enter', isComposing: true, keyCode: 229 }))
+  type('abc你', true)
+  field.dispatchEvent(new window.CompositionEvent('compositionend', { bubbles: true, data: '你' }))
+  await delay(10)
+  assert.equal(field.value, 'abc你')
+  pending.resolve()
+  await until(() => drafts.at(-1) === 'abc你')
+  assert.deepEqual(drafts, ['abc', 'abc你'])
+  assert.equal(sends, 0)
+  assert.equal(document.activeElement, field)
+  assert.equal(field.value, 'abc你')
+  assert.equal(document.getElementById('status').textContent, '')
+  conflict = true
+  type('abc你好')
+  await until(() => document.getElementById('status').textContent.includes('草稿已更改'))
+  assert.equal(field.value, 'abc你好')
+})

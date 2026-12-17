@@ -1,7 +1,7 @@
 /** One editor serves the full page and side panel. Reads commit only in the current conversation. */
 import { createChatStore } from '../../../packages/dsh-assistant/dsh/ui/chat-store.js'
 
-export const initial = { connection: 'connecting', text: '', chat: null, ready: false, status: '', saved: '' }
+export const initial = { connection: 'connecting', text: '', chat: null, ready: false, status: '' }
 export function rosterChanged() { window.dispatchEvent(new Event('vora:roster-change')) }
 
 export function mergePage(messages, page) {
@@ -33,6 +33,8 @@ export function taskSession(render, onOpen, active) {
   let chatId = localStorage.getItem('activeChat')
   let revision = 0
   let generation = 0
+  let navigation = 0
+  let hostGeneration
   let serial = 0
   let disposed = false
   let writes = Promise.resolve()
@@ -63,20 +65,21 @@ export function taskSession(render, onOpen, active) {
       return Promise.resolve()
     }
     drafts.set(id, text)
-    update({ text, saved: 'saving' })
-    writes = writes.catch(() => {}).then(async () => {
-      if (!current(turn)) return
+    update({ text })
+    // Only the latest queued snapshot needs a write. An in-flight write still owns its revision.
+    const pending = writes.catch(() => {}).then(async () => {
+      if (!current(turn) || pending !== writes) return
       const result = await request('draft/save', { chatId: id, text, revision })
       if (!current(turn)) return
       revision = result.revision
-      if (drafts.get(id) === text) {
+      if (pending === writes) {
         drafts.delete(id)
         localStorage.removeItem('unsaved:' + id)
-        update({ saved: 'saved' })
       }
     })
-    writes.catch(error => { if (current(turn)) { update({ saved: '' }); report(error) } })
-    return writes
+    writes = pending
+    pending.catch(error => { if (current(turn) && pending === writes) report(error) })
+    return pending
   }
   async function refresh() {
     const read = ++serial
@@ -165,7 +168,11 @@ export function taskSession(render, onOpen, active) {
   }
   async function open(destination) {
     const turn = ++generation
-    update({ ready: false, status: '', sending: false, saved: '', loadingOlder: false, compacting: false })
+    update({ ready: false, status: '', sending: false, loadingOlder: false, compacting: false })
+    try { await load(destination, turn) }
+    catch (error) { if (current(turn)) throw error }
+  }
+  async function load(destination, turn) {
     const id = typeof destination === 'string' ? destination : (await request('tasks/draft', destination || {})).id
     if (!current(turn)) return
     const [draft, chat] = await Promise.all([request('draft/get', { chatId: id }), request('partners/chat', { chatId: id })])
@@ -185,6 +192,8 @@ export function taskSession(render, onOpen, active) {
   async function connect(state) {
     if (disposed) return
     if (state.state === 'ready') {
+      if (state.type === 'host.status' && view.connection === 'ready' && state.generation === hostGeneration) return
+      hostGeneration = state.generation
       update({ connection: 'ready' })
       try { await open(chatId) }
       catch (error) {
@@ -197,9 +206,16 @@ export function taskSession(render, onOpen, active) {
     }
   }
   async function change(destination) {
-    if (!view.ready || view.sending) return
-    await writes
-    if (disposed) return
+    if (view.connection !== 'ready' || view.sending) return
+    const turn = generation
+    const target = ++navigation
+    // The editor remains usable while Host commits the previous draft.
+    let pending
+    do {
+      pending = writes
+      await pending
+      if (!current(turn) || target !== navigation || view.sending) return
+    } while (pending !== writes)
     onOpen()
     try { await open(destination) }
     catch (error) { await open(chatId); throw error }
@@ -320,7 +336,11 @@ export function taskSession(render, onOpen, active) {
       else report(event)
     }
   })
-  const reload = () => request('host/status', {}).then(connect)
+  const reload = async () => {
+    const turn = generation
+    const state = await request('host/status', {})
+    if (current(turn)) await connect(state)
+  }
   void reload().catch(report)
   return {
     partnerRequest, save, send, reload, act, compact, retry, change, query, report, attach, refresh, modify, older, jump, respond,

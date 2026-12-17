@@ -1,0 +1,146 @@
+/** Keep expiring account picture URLs inside the Host. Only the two current pictures have readable tickets. */
+import { randomUUID } from 'node:crypto'
+import { lookup } from 'node:dns'
+import { get } from 'node:https'
+import { createRequire } from 'node:module'
+import { BlockList, isIP } from 'node:net'
+import { join } from 'node:path'
+
+const maxBytes = 2 * 1024 * 1024
+const blocked = new BlockList()
+for (const cidr of [
+  '0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16', '172.16.0.0/12',
+  '192.0.0.0/24', '192.0.2.0/24', '192.88.99.0/24', '192.168.0.0/16', '198.18.0.0/15',
+  '198.51.100.0/24', '203.0.113.0/24', '224.0.0.0/3',
+  '2001::/23', '2001:db8::/32', '2002::/16', '3fff::/20',
+]) {
+  const [address, prefix] = cidr.split('/')
+  blocked.addSubnet(address, Number(prefix), isIP(address) === 4 ? 'ipv4' : 'ipv6')
+}
+const unicast = new BlockList()
+unicast.addSubnet('2000::', 3, 'ipv6')
+
+function publicAddress({ address, family }) {
+  if (family !== isIP(address)) return false
+  if (family === 4) return !blocked.check(address)
+  return family === 6 && unicast.check(address, 'ipv6') && !blocked.check(address, 'ipv6')
+}
+
+function pictureUrl(raw) {
+  if (typeof raw !== 'string' || raw.length > 4096 || !URL.canParse(raw)) return null
+  const url = new URL(raw)
+  const host = url.hostname
+  if (url.protocol !== 'https:' || url.port || url.username || url.password || url.hash ||
+      !host.includes('.') || isIP(host) || /\.(?:internal|localhost|local|)$/i.test(host)) return null
+  return url
+}
+
+async function readImage(response, require) {
+  const mime = response.headers['content-type']?.split(';')[0].trim().toLowerCase()
+  if (response.statusCode !== 200 || !['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(mime)
+      || Number(response.headers['content-length']) > maxBytes) return null
+  const chunks = []
+  let length = 0
+  for await (const chunk of response) {
+    length += chunk.length
+    if (length > maxBytes) return null
+    chunks.push(chunk)
+  }
+  const bytes = Buffer.concat(chunks)
+  const signature = {
+    'image/jpeg': bytes.toString('hex', 0, 3) === 'ffd8ff',
+    'image/png': bytes.toString('hex', 0, 8) === '89504e470d0a1a0a',
+    'image/gif': /^GIF8[79]a$/.test(bytes.toString('latin1', 0, 6)),
+    'image/webp': bytes.toString('latin1', 0, 4) === 'RIFF' && bytes.toString('latin1', 8, 12) === 'WEBP',
+  }
+  if (!signature[mime]) return null
+  const png = await require('sharp')(bytes, { limitInputPixels: 16 * 1024 * 1024 })
+    .rotate().resize(192, 192, { fit: 'inside', withoutEnlargement: true }).png().toBuffer()
+  return 'data:image/png;base64,' + png.toString('base64')
+}
+
+/**
+ * @param {object} options Installed runtime and optional isolated transports.
+ * @returns {object} Profile-local picture tickets and a reader that returns null on unavailable pictures.
+ */
+export function createAccountAvatars({ runtime, request = get, resolve = lookup }) {
+  const require = createRequire(join(runtime, 'package.json'))
+  const pictures = new Map()
+  let closed = false
+
+  // Validate the actual socket lookup, including every address Node may race or retry.
+  function lookupPublic(hostname, options, done) {
+    resolve(hostname, { all: true }, (error, addresses) => {
+      if (error || !addresses.length || !addresses.every(publicAddress)) return done(Error('Unavailable avatar address'))
+      if (options.all) done(null, addresses)
+      else done(null, addresses[0].address, addresses[0].family)
+    })
+  }
+
+  async function load(entry) {
+    const signal = AbortSignal.any([entry.controller.signal, AbortSignal.timeout(8000)])
+    const response = await new Promise((accept, reject) => {
+      request(entry.url, { agent: false, lookup: lookupPublic, signal }, accept).once('error', reject)
+    })
+    try {
+      return await readImage(response, require)
+    } finally {
+      response.destroy()
+    }
+  }
+
+  function forget(key) {
+    pictures.get(key)?.controller.abort()
+    pictures.delete(key)
+  }
+
+  function register(key, owner, raw) {
+    const url = pictureUrl(raw)
+    const previous = pictures.get(key)
+    if (previous && previous.owner === owner && previous.url.href === url?.href) return previous.ticket
+    forget(key)
+    if (closed || !url) return null
+    const ticket = randomUUID()
+    pictures.set(key, { key, owner, url, ticket, controller: new AbortController() })
+    return ticket
+  }
+
+  function session(value) {
+    const { account, status } = value
+    if (status !== 'signed-in' && status !== 'signed-out') return value
+    const avatar = register('vora', account?.id, status === 'signed-in' && account?.avatar)
+    return account ? { ...value, account: { ...account, avatar } } : value
+  }
+
+  return {
+    present(operation, result) {
+      if (operation === 'dsh-vora/session/get') return session(result)
+      if (operation.startsWith('account/session/') && result.ok && result.value?.status) {
+        return { ...result, value: session(result.value) }
+      }
+      if (operation === 'preferences/deepseek/details') {
+        const { profile } = result
+        if (profile && typeof profile === 'object') {
+          const avatarUrl = register('deepseek', profile.contact ?? profile.name, profile.avatarUrl)
+          return { ...result, profile: { ...profile, avatarUrl } }
+        }
+      }
+      if (operation === 'preferences/deepseek/sign-out' ||
+          (operation === 'preferences/models' && !['signed-in', 'credential-stored'].includes(result.status))) forget('deepseek')
+      return result
+    },
+    async read(ticket, signal) {
+      const entry = [...pictures.values()].find(item => item.ticket === ticket)
+      if (!entry || signal?.aborted) return null
+      // The sidebar and settings share the transfer. Cancel it only on account change or Host close.
+      entry.image ??= load(entry).catch(() => null)
+      const image = await entry.image
+      if (!image && entry === pictures.get(entry.key)) forget(entry.key)
+      return signal?.aborted || entry.controller.signal.aborted ? null : image
+    },
+    close() {
+      closed = true
+      for (const key of pictures.keys()) forget(key)
+    },
+  }
+}

@@ -4,6 +4,8 @@
 
 [会话控制器](session.mjs) 用 Host 返回的会话 ID 保存文字草稿。成功发送后清除当前草稿。发送结果未知时记录原始请求 ID，重新连接后查询状态。切换会话保留未发送附件和引用。退出应用会释放这些临时附件和引用。已发送消息中的附件由对应伙伴或任务保存。用户在编辑排队消息期间继续使用原有的保留期限和续期机制。
 
+输入框沿用原版的中文输入法处理。输入法确认候选字时，回车键只确认候选字。自动保存成功时，输入框保持原位。保存失败或版本冲突时，输入框保留文字并显示错误。切换会话前，客户端等待 Host 保存最新文字。Host 重连后，客户端恢复当前会话尚未同步的文字。
+
 ## 自研代码复用与差异
 
 - 直接使用原版 SettingsDrawer、CreatePartnerDialog、PartnerAvatar、ModelControls、SuggestingInput、AddPicker、createChatStore 和 buildTimeline。设置、记忆、历史检索、队列和工具详情保留原组件的中文文案。英文界面下这些组件仍显示中文。
@@ -16,11 +18,11 @@
 从仓库根目录运行。第二条命令需要已构建的独立运行时。
 
 ```sh
-node --test vora/apps/client/conversation/conversation.test.mjs vora/packages/client-api/index.test.mjs
+node --test vora/apps/client/conversation/conversation.test.mjs vora/apps/client/conversation/draft-input.test.mjs vora/packages/client-api/index.test.mjs
 node vora/apps/client/conversation/host-smoke.mjs <runtime>
 ```
 
-[单元测试](conversation.test.mjs) 验证队列租期、草稿隔离、重复事件替换、文件路径与未知结果恢复。[Host 验证](host-smoke.mjs) 仅使用临时目录、离线 DSH 模型和脚本模拟的 Codex。验证包含两个伙伴、两个项目、普通对话、附件隔离、引用、记忆、排队编辑和移除。测试在 Codex 压缩后重启进程，继续原会话，再切回 DSH，检查交接摘要、插话去重和停止。真实提供方和桌面截图由迁移计划单独验收。
+[单元测试](conversation.test.mjs) 验证队列租期、草稿隔离、快速切换与重连、重复事件替换、文件路径与未知结果恢复。[输入测试](draft-input.test.mjs) 在 jsdom 中使用任务页和伙伴页的实际组件，验证连续键入、中文输入法事件和保存冲突。[Host 验证](host-smoke.mjs) 仅使用临时目录、离线 DSH 模型和脚本模拟的 Codex。验证包含两个伙伴、两个项目、普通对话、附件隔离、引用、记忆、排队编辑和移除。测试在 Codex 压缩后重启进程，继续原会话，再切回 DSH，检查交接摘要、插话去重和停止。真实提供方和桌面截图由迁移计划单独验收。
 
 ## 语音按钮
 

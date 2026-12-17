@@ -174,16 +174,56 @@ export async function run({ window, tray, root, report, openLink, bridge, saveSt
       other.destroy()
     }
   })
-  const type = async (text, send) => {
-    await waitFor("!document.getElementById('draft').disabled")
-    await run(`(() => {
-      const input = document.getElementById('draft')
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(input, ${JSON.stringify(text)})
-      input.dispatchEvent(new Event('input', {bubbles:true}))
-      if (${send}) document.getElementById('send').click()
-    })()`)
-    await waitFor("!document.getElementById('draft').disabled && document.getElementById('saved').textContent === '草稿已保存'")
+  const editor = "document.getElementById('draft')"
+  const focusDraft = async () => {
+    await waitFor(editor + ' && !' + editor + '.disabled')
+    window.focus()
+    contents.focus()
+    await run(editor + '.focus()')
+    assert(await run('document.activeElement === ' + editor))
   }
+  const stored = text => waitFor(`!${editor}.disabled && ${editor}.value === ${JSON.stringify(text)} &&
+    window.vora.request('draft/get',{chatId:localStorage.activeChat}).then(value => value.text === ${JSON.stringify(text)})`)
+  const type = async (text, send) => {
+    await focusDraft()
+    await run(editor + '.select()')
+    if (text) await contents.insertText(text)
+    else contents.delete()
+    await stored(text)
+    if (send) {
+      await run("document.getElementById('send').click()")
+      await stored('')
+    }
+  }
+  for (const target of ['new', 'nav-partners']) await check('keyboard-' + target, async () => {
+    await waitFor(`!!document.getElementById('${target}')`)
+    await run(`window.oldChat = localStorage.activeChat; document.getElementById('${target}').click()`)
+    if (target === 'nav-partners') await waitFor('window.oldChat !== localStorage.activeChat')
+    await focusDraft()
+    for (const keyCode of 'abc') {
+      contents.sendInputEvent({ type: 'keyDown', keyCode })
+      contents.sendInputEvent({ type: 'char', keyCode })
+      contents.sendInputEvent({ type: 'keyUp', keyCode })
+    }
+    await stored('abc')
+    contents.debugger.attach('1.3')
+    try {
+      for (const text of ['n', 'ni']) {
+        await contents.debugger.sendCommand('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length })
+        assert.equal(await run(editor + '.value'), 'abc' + text)
+      }
+      await contents.debugger.sendCommand('Input.insertText', { text: '你' })
+    } finally {
+      contents.debugger.detach()
+    }
+    await stored('abc你')
+    assert(await run('document.activeElement === ' + editor))
+    await run(editor + '.select()')
+    contents.delete()
+    await stored('')
+  })
+  await run("window.oldChat = localStorage.activeChat; document.getElementById('new').click()")
+  await waitFor('window.oldChat !== localStorage.activeChat')
   const assistants = "document.querySelectorAll('article[data-role=assistant]').length"
   const approvalClosed = "document.getElementById('approval').hidden"
   await check('task-send', async () => {
@@ -231,6 +271,16 @@ export async function run({ window, tray, root, report, openLink, bridge, saveSt
     assert(await run("Array.from(document.querySelectorAll('article')).filter(el => el.textContent === '桌面发送').length === 1"))
     await run("document.getElementById('query').click()")
     await waitFor("document.getElementById('status').textContent.length > 0")
+  })
+  await check('renderer-restart', async () => {
+    const pid = testPid()
+    const loaded = new Promise(resolve => contents.once('did-finish-load', resolve))
+    contents.forcefullyCrashRenderer()
+    await loaded
+    await waitFor(editor + ' && !' + editor + '.disabled')
+    assert.equal(testPid(), pid)
+    await stored('桌面草稿')
+    assert.equal(await run("document.querySelectorAll('article[data-role=user]').length > 0"), true)
   })
   const { runWorkspace } = await import('./workspace-test.mjs')
   await runWorkspace({ window, run, check, waitFor, root })

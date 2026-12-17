@@ -15,6 +15,7 @@ await buildClient(dist)
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'vora-task-check-')))
 const path = join(root, 'hx-project-b')
 mkdirSync(path)
+mkdirSync(join(root, '.codex'))
 writeFileSync(join(path, 'README.md'), '# Vora')
 for (const key of Object.keys(process.env)) if (/KEY|TOKEN|PASSWORD|SECRET|^DSH_/i.test(key)) delete process.env[key]
 Object.assign(process.env, { HOME: root, USERPROFILE: root, CODEX_HOME: join(root, '.codex') })

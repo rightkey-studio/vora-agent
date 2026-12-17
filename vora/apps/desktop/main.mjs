@@ -5,6 +5,7 @@ import { homedir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
 import { createSupervisor } from '../host/supervisor.mjs'
 import { createWorkspace } from '../../packages/runtime-adapter/index.mjs'
+import { openSettingsDocument } from './settings-document.mjs'
 import { createBridge } from './bridge.mjs'
 import { installMenu, messages } from './menu.mjs'
 import { bounds, entry, failure, isOpenLink, resource } from './security.mjs'
@@ -134,6 +135,10 @@ function createWindow() {
   const primary = new BrowserWindow({
     ...bounds(state, screen.getAllDisplays().map(display => display.workArea)),
     minWidth: 640, minHeight: 440, title: 'Vora Agent', icon, show: false,
+    ...(process.platform === 'darwin' && {
+      titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 16, y: 18 },
+      vibrancy: 'sidebar', visualEffectState: 'active', backgroundColor: '#00000000',
+    }),
     webPreferences: {
       session: partition, preload: join(import.meta.dirname, 'preload.cjs'), webSecurity: true,
       sandbox: true, nodeIntegration: false, contextIsolation: true, webviewTag: false,
@@ -150,8 +155,19 @@ function createWindow() {
   contents.on('will-attach-webview', event => event.preventDefault())
   contents.on('will-navigate', event => event.preventDefault())
   contents.on('will-redirect', event => event.preventDefault())
-  contents.on('render-process-gone', () => {
-    if (!stopping) startupFailure(new Error('Renderer exited'))
+  let recovered = false
+  contents.on('render-process-gone', (_event, { reason, exitCode }) => {
+    if (stopping) return
+    try {
+      writeFileSync(join(userData, 'renderer-exit.json'), JSON.stringify({
+        time: new Date().toISOString(), reason, exitCode, recovered,
+      }), { mode: 0o600 })
+    } catch (error) {
+      console.warn('Renderer diagnostic unavailable', error.code)
+    }
+    if (recovered) return startupFailure(new Error('Renderer exited'))
+    recovered = true
+    void primary.loadURL(entry).catch(startupFailure)
   })
   primary.on('close', event => {
     if (finished) return
@@ -173,7 +189,9 @@ async function start() {
   window = createWindow()
   tray = installMenu({ icon, show, send })
   const test = testMode ? await import('./self-test.mjs') : undefined
-  bridge = createBridge({ window, workspace, supervisor, choose: test ? test.picker(root) : dialog.showOpenDialog,
+  bridge = createBridge({ window, workspace, supervisor, show,
+    openSettings: signal => openSettingsDocument(home, signal),
+    choose: test ? test.picker(root) : dialog.showOpenDialog,
     saveAs: test ? async (_window, { defaultPath }) => ({ canceled: false, filePath: join(root, 'saved-' + defaultPath) }) : dialog.showSaveDialog })
   ipcMain.handle('vora:request', bridge.request)
   ipcMain.handle('vora:drop', bridge.drop)

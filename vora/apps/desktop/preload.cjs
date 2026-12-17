@@ -2,6 +2,11 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron')
 
 if (process.isMainFrame) {
+  if (process.platform === 'darwin') {
+    window.addEventListener('DOMContentLoaded', () => {
+      document.documentElement.setAttribute('data-mac-desktop', '')
+    }, { once: true })
+  }
   const listeners = new Set()
   function publish(value) {
     for (const listener of listeners) listener(value)

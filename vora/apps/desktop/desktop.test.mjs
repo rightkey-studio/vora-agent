@@ -14,6 +14,7 @@ function fixture() {
   const grantFile = path => ({ fileId: 'file', name: 'file', size: path.length })
   const bridge = createBridge({
     window: { webContents: sender },
+    openSettings: async () => ({ opened: true }),
     choose: async () => ({ canceled: true }),
     workspace: { grantFile },
     supervisor: {
@@ -95,4 +96,59 @@ test('A native selection grants range reads and revocation closes the media URL'
   bridge.close()
   workspace.close()
   assert.equal((await read()).status, 403)
+})
+
+test('browser completion shows the initiating window once, never on a routine account refresh', async () => {
+  const { authorizationReturn } = await import('./authorization.mjs')
+  let shown = 0
+  const receive = authorizationReturn(() => shown++)
+  const session = { ok: true, value: { status: 'signed-in' } }
+  const complete = { status: 'credential-stored', attemptId: 'one', waiting: false }
+  receive('account/session/get', {}, session)
+  receive('preferences/models', {}, complete)
+  assert.equal(shown, 0)
+  receive('account/session/sign-in', { method: 'browser' }, { ok: true, value: { waiting: 'browser' } })
+  receive('account/session/get', {}, session)
+  receive('account/session/get', {}, session)
+  assert.equal(shown, 1)
+  receive('preferences/deepseek/start', {}, { attemptId: 'one', waiting: true })
+  receive('preferences/models', {}, { ...complete, attemptId: 'different' })
+  assert.equal(shown, 1)
+  receive('preferences/models', {}, complete)
+  receive('preferences/models', {}, complete)
+  assert.equal(shown, 2)
+  receive('account/session/sign-in', { method: 'browser' }, { ok: true, value: { waiting: 'browser' } })
+  receive('account/session/cancel', {}, {})
+  receive('account/session/get', {}, session)
+  receive('preferences/deepseek/start', {}, { attemptId: 'one', waiting: true })
+  receive('preferences/deepseek/cancel', {}, {})
+  receive('preferences/models', {}, complete)
+  assert.equal(shown, 2)
+})
+
+test('only the desktop selects the settings file', async () => {
+  const { bridge, event } = fixture()
+  assert.deepEqual(await bridge.request(event, 'desktop/openSettingsDocument', {}), { ok: true, value: { opened: true } })
+  assert.deepEqual(await bridge.request(event, 'desktop/openSettingsDocument', { path: '/tmp/file' }),
+    { ok: false, code: 'invalid-argument' })
+  bridge.close()
+})
+
+test('a DeepSeek attempt completes in the browser without activating the legacy desktop', async () => {
+  const { createPreferences } = await import('../host/preferences.mjs')
+  let source
+  const ctx = {
+    agentPresets: {}, assistantPartners: { conductor: { defaultRoute: {} } },
+    settings: { describe: () => [{ ns: 'llm-pi-ai', value: { providers: {} } }] },
+    webServer: { getOrigin: () => 'http://127.0.0.1:1234' },
+    credentials: { describe: () => ({ configured: false }) },
+    deepseekAccount: {
+      startSignIn: (_client, _origin, loginSource) => { source = loginSource },
+      getState: () => ({ attempt: { id: 'one', phase: 'waiting-browser' } }),
+    },
+    agentDefaultModel: { currentSelection: () => null }, llm: { listProviders: () => [] },
+  }
+  const result = await createPreferences({ ctx })('preferences/deepseek/start', {})
+  assert.equal(source, 'web')
+  assert.equal(result.waiting, true)
 })

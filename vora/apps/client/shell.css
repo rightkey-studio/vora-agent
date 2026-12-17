@@ -1,17 +1,34 @@
 /* Sidebar geometry and highlight follow Assistant's app-nav and Hub's settings rail. */
 html, body, #root { height: 100%; overflow: clip }
+body { -webkit-font-smoothing:antialiased; --vora-band:50px; --vora-edge-inner:color-mix(in srgb,var(--vora-ink) 6%,transparent) }
 [hidden] { display:none !important }
 .app-shell { display:grid; height:100%; grid-template-columns:280px minmax(0,1fr); background:var(--vora-glass-shell); transition:grid-template-columns var(--vora-panel-in) }
 .app-shell.is-collapsed { grid-template-columns:56px minmax(0,1fr) }
-.side-rail { display:flex; flex-direction:column; gap:5px; min-width:0; min-height:0; padding:10px 8px 8px }
-.rail-top { position:absolute; z-index:2; right:16px; top:8px }
-.app-shell:has(.content-page:not([hidden])) .rail-top { position:static; align-self:flex-end }
-.task-page .task-heading { padding-right:52px }
-.task-page[data-compact=true] .task-heading { padding-right:116px }
-.side-rail .task-new { background:var(--vora-glass-thin); box-shadow:var(--vora-shadow) }
-.side-rail .task-new > svg { border:1px solid currentColor; border-radius:50%; padding:2px }
+.side-rail { display:flex; flex-direction:column; gap:5px; min-width:0; min-height:0; padding:10px 8px }
+.rail-top { position:absolute; z-index:2; left:288px; top:11px }
+.is-collapsed .rail-top { left:64px }
+:root:not([data-mac-desktop]) .task-heading { padding-left:44px }
+:root:not([data-mac-desktop]) .app-shell:has(.task-holder[hidden], .task-holder[data-compact=true]) .rail-top { position:static; align-self:flex-end }
+:root[data-mac-desktop] .side-rail { padding-top:0; gap:0 }
+:root[data-mac-desktop] .rail-top { position:relative; inset:auto; height:var(--vora-band); flex:none; padding:11px 0 0 88px }
+:root[data-mac-desktop] :is(.rail-top,.task-heading,.content-band) { -webkit-app-region:drag }
+:root[data-mac-desktop] :is(button,input,textarea,select,a,[role=button],.vora-scrim,.vora-dialog) { -webkit-app-region:no-drag }
+:root[data-mac-desktop] .is-collapsed .task-heading { padding-left:80px }
+:root[data-mac-desktop] .is-collapsed:has(.task-holder[hidden],.task-holder[data-compact=true]) .app-stage { padding-top:var(--vora-band) }
+.side-rail .task-new.vora-button {
+  font-weight:500; background:linear-gradient(180deg,#fff,#f6f6f6);
+  box-shadow:0 0 0 1px rgb(0 0 0 / 7%),0 1px 1px rgb(0 0 0 / 5%),0 3px 8px -2px rgb(0 0 0 / 12%),inset 0 1px 0 rgb(255 255 255 / 95%),inset 0 -1px 0 rgb(0 0 0 / 3%);
+}
+:root[data-theme=dark] .side-rail .task-new {
+  background:linear-gradient(180deg,#2b2b2c,#222223);
+  box-shadow:0 0 0 1px rgb(255 255 255 / 7%),0 1px 1px rgb(0 0 0 / 45%),0 4px 10px -3px rgb(0 0 0 / 60%),inset 0 1px 0 rgb(255 255 255 / 7%);
+}
+.side-rail .task-new:hover:not(:disabled) { filter:brightness(1.08) }
+.task-new kbd { display:inline-flex; align-items:center; height:20px; margin-left:auto; padding:0 5px; border-radius:4px; background:rgb(0 0 0 / 6%); color:var(--vora-faint); font:inherit; font-size:11px; letter-spacing:.1em }
+:root[data-theme=dark] .task-new kbd { background:rgb(0 0 0 / 28%) }
 .rail-scroll { flex:1 }
-.rail-scroll .vora-scroll-view > div { padding-right:6px }
+.rail-scroll .vora-scroll-view > div { padding-right:8px }
+.is-collapsed .rail-scroll .vora-scroll-view > div { padding-right:0 }
 #task-create { margin-bottom:4px }
 .nav-rows { position:relative; display:flex; flex-direction:column; gap:4px; min-width:0; width:100% }
 .side-rail .nav-row, .side-rail .partner-row, .side-rail .task-new {
@@ -20,17 +37,29 @@ html, body, #root { height: 100%; overflow: clip }
   font-weight:400; line-height:20px; text-align:left; white-space:nowrap;
 }
 .side-rail .nav-row > svg { flex:none; color:var(--vora-muted) }
+.side-rail #nav-more:not([aria-current],:hover) { color:var(--vora-muted) }
 .side-rail .nav-row[aria-current], .preferences-body nav button[aria-pressed=true] { background:var(--vora-selected); color:var(--vora-ink); font-weight:500 }
 .side-rail .nav-row > span, .partner-row > span, .pref-row > span, .content-band h1, .nav-editor-row > span, .preferences-body nav span {
   min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap
 }
-.side-rail .partner-row { min-height:48px; font-size:13px; font-weight:500 }
-.partner-row .dshp-assistant-avatar { display:grid; place-items:center; flex:none; width:32px; height:32px; border-radius:50%; background:var(--vora-selected) }
-.side-group { margin-top:6px; display:grid; min-width:0; grid-template-columns:minmax(0,1fr) }
-.side-group .side-group-toggle { justify-content:start; font-size:11px; font-weight:600; gap:3px; width:fit-content; padding:0 8px }
-.side-group .side-group-toggle[aria-expanded]:not(:hover) { background:transparent; color:var(--vora-muted) }
-.no-chats { font-size:12px; color:var(--vora-muted); padding:0 8px; margin:6px 0 }
-.rail-bottom .nav-row { height:40px; border:1px solid var(--vora-edge-float); border-radius:16px; background:var(--vora-glass-thin) }
+.side-rail .partner-row { min-height:48px; padding:6px 8px; font-size:13px; font-weight:500 }
+.partner-item + .partner-item { margin-top:4px }
+.partner-label { flex:1 }
+.partner-label > span { display:flex; gap:6px; align-items:center }
+.partner-label > span > span { min-width:0; flex:1; text-overflow:ellipsis; overflow:hidden }
+.partner-label small { font-size:11px; font-weight:400; line-height:16px; color:var(--vora-muted) }
+.partner-label > small { display:block; font-size:12px; line-height:18px; text-overflow:ellipsis; overflow:hidden }
+.partner-row .dshp-assistant-avatar { display:grid; place-items:center; flex:none; width:32px; height:32px; border-radius:12px; background:var(--vora-control) }
+.partner-row .dshp-assistant-avatar img { border-radius:inherit }
+.side-group { margin-top:4px; display:grid; min-width:0; grid-template-columns:minmax(0,1fr) }
+.side-group + .side-group { margin-top:8px }
+.side-group .side-group-toggle { justify-content:start; font-size:11px; font-weight:600; letter-spacing:.02em; gap:4px; width:fit-content; padding:0 8px; min-height:28px; margin-bottom:2px }
+.side-group .side-group-toggle svg { transition:transform var(--vora-motion-caret) }
+.side-group .side-group-toggle[aria-expanded=false] svg { transform:rotate(-90deg) }
+.side-group .side-group-toggle[aria-expanded]:not(:hover) { background:transparent; color:var(--vora-faint) }
+.side-group .nav-row { font-size:13px; padding:0 8px; gap:8px }
+.no-chats { font-size:12px; color:var(--vora-faint); padding:0 8px; margin:6px 0 }
+.rail-bottom .vora-account { border-radius:14px; box-shadow:inset 0 0 0 1px var(--vora-edge-rail, var(--vora-line)) }
 .is-collapsed .nav-row, .is-collapsed .task-new { display:grid; place-items:center; width:36px; height:36px; border-radius:50%; padding:0 }
 .is-collapsed .nav-row > span, .is-collapsed .task-new > span, .is-collapsed .task-new kbd { display:none }
 .nav-editor { display:grid; padding:10px; border:1px solid var(--vora-line); border-radius:16px; background:var(--vora-surface); gap:8px }
@@ -61,11 +90,16 @@ html, body, #root { height: 100%; overflow: clip }
 .back-link { position:absolute; right:90px; top:8px }
 .nav-failure, .shell-recovery { display:flex; align-items:center; justify-content:center; gap:12px; flex-wrap:wrap }
 .nav-failure { position:absolute; inset:44px auto auto 16px; background:var(--vora-elevate); border-radius:12px; padding:10px }
-.vora-dialog.preferences { display:flex; flex-direction:column; width:min(800px,calc(100vw - 40px)); height:min(760px,calc(100vh - 48px)); max-width:none; padding:18px 24px }
+.vora-dialog.preferences { display:flex; flex-direction:column; width:min(800px,calc(100vw - 40px)); height:min(760px,calc(100vh - 48px)); max-width:none; padding:18px 24px 18px 12px; border-radius:14px; border-color:var(--vora-edge-inner) }
+.vora-dialog.preferences > header { margin:0 -10px 5px 12px }
+.vora-dialog.preferences > header h2 { font-weight:500 }
+.preferences #open-settings-document { margin-left:auto; min-height:26px; padding:0 10px; font-size:12px; font-weight:400; background:transparent; border-radius:6px }
+.preferences #open-settings-document:hover { background:var(--vora-overlay) }
 .preferences .vora-dialog-body { flex:1 }
 .preferences-body { height:100%; display:grid; grid-template-columns:164px minmax(0,1fr); gap:36px }
-.preferences-body nav { display:flex; flex-direction:column; gap:4px; overflow:auto }
-.preferences-body nav button { justify-content:flex-start; min-height:40px; border-radius:10px; font-size:14px; gap:8px }
+.preferences-body nav { display:flex; flex-direction:column; gap:4px; overflow:auto; padding-top:12px }
+.preferences-body nav button { justify-content:flex-start; min-height:40px; border-radius:10px; font-size:14px; font-weight:400; gap:8px; color:var(--vora-ink) }
+.preferences-body nav button[aria-pressed=true] { background:color-mix(in srgb,var(--vora-ink) 17%,transparent); font-weight:400 }
 .pref-row { display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:72px; font-size:14px; border-bottom:1px solid var(--vora-line) }
 .pref-row > div { display:flex; gap:6px; align-items:center; flex-wrap:wrap; justify-content:flex-end }
 .pref-row .pref-switch { width:34px; min-height:20px; padding:2px; border-radius:99px; background:var(--vora-muted); border:0; justify-content:flex-start }
@@ -84,10 +118,13 @@ html, body, #root { height: 100%; overflow: clip }
 :root[data-motion=reduced] .app-shell *, :root[data-motion=reduced] .app-shell { transition:none; animation:none }
 @media (prefers-reduced-motion:reduce) { .app-shell *, .app-shell { transition:none; animation:none } }
 .side-group, .partner-item, .workspace-panel { position:relative; min-width:0; min-height:0 }
-.side-group > .vora-button[data-size=icon], .partner-item > .vora-button[data-size=icon] { position:absolute; top:3px; right:6px; z-index:2 }
-.partner-item > .vora-button[data-size=icon] { top:10px }
+.side-group > .vora-button[data-size=icon], .partner-item > .vora-button[data-size=icon] { position:absolute; top:2px; right:4px; z-index:2; min-height:24px; height:24px; width:24px }
+.side-group > .vora-button[data-size=icon]:not(:hover) { color:var(--vora-faint) }
+.side-group > .vora-button[data-size=icon] svg { width:14px; height:14px }
+.partner-item > .vora-button[data-size=icon] { top:12px }
 .partner-item:not(:hover,:focus-within) > .vora-button[data-size=icon] { opacity:0 }
-.partner-item .partner-row { padding-right:40px }
+.partner-item:is(:hover,:focus-within) .partner-row { padding-right:36px }
+.partner-item:is(:hover,:focus-within) .partner-label > span > small { display:none }
 .partner-item .partner-row[aria-current] { background:var(--vora-selected) }
 .workspace-panel .project-page { height:100% }
 .app-stage[data-split=true] { grid-template-columns:minmax(0,1fr) clamp(440px,50%,680px) }

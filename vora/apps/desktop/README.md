@@ -10,12 +10,19 @@ Vora Client -> preload.cjs -> bridge.mjs -> supervisor.mjs -> Host
 
 应用菜单提供新建对话、设置、缩放、关闭与退出。关闭窗口后，用户可通过托盘和应用菜单恢复窗口。退出时主进程中断请求并等待 Host 关闭。系统安装器负责产品协议注册。桌面进程接受已送达的 `vora-agent://open` 与旧 `dsh://open`。两种链接均允许末尾斜线。
 
+## 登录返回与页面恢复
+
+Vora 在本机回环地址显示授权结果。DeepSeek 使用浏览器完成页。主进程根据本窗口的授权请求和后续账号状态恢复窗口焦点。普通账号刷新、取消和退出保持当前焦点。详见[授权完成处理](authorization.mjs)。
+
+每次启动允许主窗口从渲染进程异常退出中自动恢复一次。主进程复用现有 Host 并重新加载本地入口。页面从 Host 恢复已保存文字。尚未保存的文字和临时附件可能丢失。再次发生异常时应用提示错误并关闭。桌面数据目录的 `renderer-exit.json` 只保留最近一次退出时间、原因、退出码和此前是否已自动恢复。
+
 ## 页面接口
 
 `window.vora.request(operation, payload, id?)` 返回 Promise。失败时页面读取拒绝对象的 `code`。其 `message` 字段携带同一个稳定代码。跨进程传输排除原始异常信息。可选的请求标识供 `desktop/cancel` 使用。业务去重使用业务请求自己的 `clientId`。
 
 | 操作 | 参数 | 返回 |
 | --- | --- | --- |
+| `desktop/openSettingsDocument` | `{}` | 系统文本编辑器接受请求后返回 `{opened:true}` |
 | `desktop/pickDirectory` | `{}` | `{projectId}` 或取消时的 `null` |
 | `desktop/pickFiles` | `{}` | `{fileId,name,size}` 数组，取消时为空 |
 | `desktop/addProject` | `{}` | 由系统选择器授权后登记的项目。取消时返回 `null` |
@@ -47,8 +54,8 @@ clang -fobjc-arc -bundle -undefined dynamic_lookup -framework AppKit -I "$NODE_H
 
 启用 `VORA_NATIVE_CI=1` 后，测试向本应用定向发送设置快捷键，检查渲染层收到命令。原生文件面板测试检查真实打开、取消和空结果。macOS 的系统面板在程序调用确认操作时抛出异常。成功选择文件的测试使用固定样本替代系统对话框返回值。真实用户确认选择文件仍需手动验证。
 
-2026-12-17 在 macOS arm64 的独立安装副本执行 17 项自检，全部通过。Windows 原生测试结果以 Windows 验收记录为准。
+2026-12-17 在 macOS arm64 的独立安装副本执行 28 项自检，全部通过。键盘测试逐次检查新对话和伙伴页的合成文字、提交结果、焦点和已保存草稿。恢复测试分别中断 Host 与渲染进程。Windows 原生测试结果以 Windows 验收记录为准。
 
 工作区自检通过临时目录和本机回环服务器验证项目登记、文本编辑、外部变更、终端中断、网页隔离与释放、移除项目后的文件保留。固定样本提供选择目录的返回值。
 
-[语音自检](voice-test.mjs) 拦截麦克风请求，验证任务与伙伴的语音提示、输入焦点及草稿保存。测试要求麦克风调用次数为零。2026-12-17 的 macOS arm64 独立副本通过默认模式 22 项检查。
+[语音自检](voice-test.mjs) 拦截麦克风请求，验证任务与伙伴的语音提示、输入焦点及草稿保存。测试要求麦克风调用次数为零。

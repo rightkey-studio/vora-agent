@@ -2,6 +2,8 @@
 
 [桌面主进程](../desktop/README.md)通过 [supervisor.mjs](supervisor.mjs) 启动独立 Host。主进程向子进程授予一个私有进程通信通道。页面只能通过 preload 请求[客户端 API](../../packages/client-api/README.md)中的操作。Host 对每次业务请求再次校验名称和参数。
 
+[账号头像](account-avatars.mjs)只在 Host 内保存账号资料中的签名地址。Host 只请求使用默认端口的公网 HTTPS 域名，拒绝重定向。下载上限为 2 MiB，解码上限为 16777216 像素。Host 将 JPEG、PNG、WebP 和 GIF 转成最长边 192 像素的 PNG。读取失败时组件显示姓名首字母。
+
 ```text
 window.vora -> main frame check -> supervisor -> child
                                                   |

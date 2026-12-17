@@ -1,4 +1,5 @@
 /** Per-window operation routing. Only native selections grant new filesystem access. */
+import { authorizationReturn } from './authorization.mjs'
 import { basename, dirname, isAbsolute } from 'node:path'
 import { createProjectFiles } from '../../packages/runtime-adapter/project-files.mjs'
 import { createPreview, localAddress, publicAddress } from './preview.mjs'
@@ -17,7 +18,8 @@ function identifier(id) {
  * @param {object} services Primary window, local grants, supervisor and native dialog.
  * @returns {object} IPC handlers and synchronous cancellation for window teardown.
  */
-export function createBridge({ window, workspace, supervisor, choose, saveAs }) {
+export function createBridge({ window, workspace, supervisor, choose, saveAs, show, openSettings }) {
+  const authorized = authorizationReturn(show)
   const pending = new Map()
   let closed = false
   const preview = createPreview({ window })
@@ -37,6 +39,9 @@ export function createBridge({ window, workspace, supervisor, choose, saveAs }) 
 
   async function dispatch(operation, payload, signal) {
     switch (operation) {
+      case 'desktop/openSettingsDocument':
+        if (Object.keys(payload).length) reject('invalid-argument')
+        return openSettings(signal)
       case 'desktop/openExternal': {
         if (Object.keys(payload).length !== 1 || !publicAddress(payload.url)) reject('access-denied')
         await (await import('electron')).shell.openExternal(new URL(payload.url).href)
@@ -138,7 +143,9 @@ export function createBridge({ window, workspace, supervisor, choose, saveAs }) 
       const controller = new AbortController()
       pending.set(key, controller)
       try {
-        return { ok: true, value: await dispatch(operation, payload, controller.signal) }
+        const value = await dispatch(operation, payload, controller.signal)
+        if (!closed && !controller.signal.aborted) authorized(operation, payload, value)
+        return { ok: true, value }
       } catch (error) {
         return failure(error)
       } finally {
