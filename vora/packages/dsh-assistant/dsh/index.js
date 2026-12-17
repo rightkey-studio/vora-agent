@@ -19,7 +19,12 @@ import { ProductCapabilities } from '../core/engine/products.js'
 import { createAssistantMain, evaLiveAgent } from './main-partner.js'
 import { assistantContext, mainUsage } from './context.js'
 import { load } from 'js-yaml'
-import { entryListSchema } from '@deepseek-ai/cordis-plugin-include'
+import * as cordisInclude from '@deepseek-ai/cordis-plugin-include'
+
+function parsePresetDocument(content) {
+  if (typeof cordisInclude.parseEntryYaml === 'function') return cordisInclude.parseEntryYaml(content)
+  return load(content, { schema: cordisInclude.entryListSchema })
+}
 
 import { ASSISTANT_ROOT, cachedAssistantSettings, ensureAssistantHome } from './config.js'
 
@@ -268,12 +273,12 @@ export async function provisionAssistantPreset(agentPresets, retain = () => {}) 
   if (typeof agentPresets.register === 'function') {
     const existing = (await agentPresets.list()).find(row => row.id === ASSISTANT_PRESET)
     if (existing) {
-      const rows = load((await agentPresets.readDocument(ASSISTANT_PRESET)).content, { schema: entryListSchema })
+      const rows = parsePresetDocument((await agentPresets.readDocument(ASSISTANT_PRESET)).content)
       if (!rows.some(row => row.id === 'assistant-identity' && row.name === AGENT_PLUGIN)) throw Error('Assistant preset id is occupied by an unmanaged preset')
       if (existing.broken) throw Error('Assistant preset is broken: ' + existing.broken)
       return ASSISTANT_PRESET
     }
-    const rows = load((await agentPresets.readDocument('standard')).content, { schema: entryListSchema })
+    const rows = parsePresetDocument((await agentPresets.readDocument('standard')).content)
     if (!Array.isArray(rows) || rows.filter(row => row.id === 'persona' && row.name === '@deepseek-ai/dsh-persona').length !== 1) throw Error('Standard preset must contain exactly one persona')
     const plugins = rows.map(row => row.id === 'persona' ? { id: 'assistant-identity', name: AGENT_PLUGIN } : row)
     plugins.push({ id: 'assistant-time-context', name: TIME_CONTEXT_PLUGIN, config: { refreshIntervalMs: 0 } })
