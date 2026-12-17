@@ -3,7 +3,7 @@ import { existsSync, lstatSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { SQLITE_SPECS } from './inventory.mjs'
-import { isSecretPath, sha256File } from './snapshot.mjs'
+import { isSecretPath, resolveManifestPath, sha256File } from './snapshot.mjs'
 
 // Paths intentionally created, modified, or cleared during staged conversion.
 const CONVERTED_PATH_PATTERNS = [
@@ -186,7 +186,14 @@ export function verifyMigration({ targetDirs, backupDir } = {}) {
       const [prefix, ...rest] = relPosix.split('/')
       const base = rootMap[prefix]
       if (!base) continue
-      const targetPath = join(base, ...rest)
+      let targetPath
+      try {
+        targetPath = resolveManifestPath(base, rest.join('/'))
+      } catch {
+        mismatchCount += 1
+        errors.push(`Unsafe manifest path escapes target root: ${relPosix}`)
+        continue
+      }
       if (!existsSync(targetPath)) {
         mismatchCount += 1
         errors.push(`Missing preserved file after conversion: ${relPosix}`)

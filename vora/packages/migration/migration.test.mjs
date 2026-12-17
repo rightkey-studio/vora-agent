@@ -13,6 +13,7 @@ import {
   verifyMigration,
   verifySnapshot,
 } from './index.mjs'
+import { rmWithRetry } from './lock.mjs'
 import { verifyAssistantIntegrity } from './verify.mjs'
 import { PartnerDatabase } from '../dsh-assistant/core/partners/database.js'
 import { WorkbenchStore } from '../dsh-workbench/dsh/model/store.js'
@@ -24,7 +25,7 @@ async function withTempWorkspace(fn) {
   try {
     return await fn(root)
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 4, retryDelay: 60 })
+    rmWithRetry(root, { recursive: true, force: true })
   }
 }
 
@@ -612,6 +613,66 @@ describe('M6-A User Data Migration Engine', () => {
       const check = verifyAssistantIntegrity(dbPath)
       assert.equal(check.ok, false)
       assert.ok(check.errors.some(e => e.includes('missing session')))
+    })
+  })
+
+  it('rejects nested directory overlap (U inside H or P inside H)', async () => {
+    await withTempWorkspace(async root => {
+      const H = join(root, 'H')
+      const U = join(H, 'nested-U')
+      const P = join(root, 'P')
+      mkdirSync(U, { recursive: true })
+      mkdirSync(P, { recursive: true })
+
+      await assert.rejects(
+        runMigration({ userDataDir: U, homeDir: H, pluginsDir: P, stateDir: join(root, 'state') }),
+        err => err instanceof MigrationError && err.code === 'DIR_OVERLAP',
+      )
+    })
+  })
+
+  it('copies read-only source directories without EACCES and cleans up sibling displaced dirs', async () => {
+    if (process.platform === 'win32') return
+    await withTempWorkspace(async root => {
+      const { U, H, P, downloads, stateDir } = seedFixture(root)
+      const roDir = join(H, 'storages', 'readonly-dir')
+      mkdirSync(roDir, { recursive: true })
+      writeFileSync(join(roDir, 'locked.txt'), 'immutable\n')
+      chmodSync(roDir, 0o500)
+      try {
+        const res = await runMigration({ userDataDir: U, homeDir: H, pluginsDir: P, stateDir, downloadsDir: downloads })
+        assert.equal(res.ok, true)
+        assert.equal(res.status, 'committed')
+        assert.equal(readFileSync(join(H, 'storages', 'readonly-dir', 'locked.txt'), 'utf8'), 'immutable\n')
+        // Verify sibling displaced dirs were cleaned up after commit.
+        for (const displaced of Object.values(res.journal.displacedDirs ?? {})) {
+          assert.equal(existsSync(displaced), false)
+        }
+      } finally {
+        // Ensure temp workspace cleanup succeeds even on read-only dirs.
+        for (const p of [join(H, 'storages', 'readonly-dir'), join(stateDir, 'backup', 'H', 'storages', 'readonly-dir')]) {
+          if (existsSync(p)) chmodSync(p, 0o700)
+        }
+      }
+    })
+  })
+
+  it('rejects path traversal entries in snapshot-manifest.json during verifySnapshot and verifyMigration', async () => {
+    await withTempWorkspace(async root => {
+      const { U, H, P, downloads, stateDir } = seedFixture(root)
+      const res = await runMigration({ userDataDir: U, homeDir: H, pluginsDir: P, stateDir, downloadsDir: downloads })
+      const manifestPath = join(res.backupDir, 'snapshot-manifest.json')
+      const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+      manifest.files['H/../../escape.txt'] = { sha256: '0'.repeat(64), size: 1, mode: 0o600 }
+      writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n')
+
+      const snapCheck = verifySnapshot(res.backupDir)
+      assert.equal(snapCheck.ok, false)
+      assert.ok(snapCheck.mismatches.some(m => m.reason === 'path-traversal'))
+
+      const migCheck = verifyMigration({ targetDirs: { userDataDir: U, homeDir: H, pluginsDir: P }, backupDir: res.backupDir })
+      assert.equal(migCheck.ok, false)
+      assert.ok(migCheck.errors.some(e => e.includes('escapes target root')))
     })
   })
 })

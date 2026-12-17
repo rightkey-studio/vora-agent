@@ -1,6 +1,7 @@
 /** Exclusive lockfile and active-process / pending-operation guard for user data migration. */
 import { randomUUID } from 'node:crypto'
 import {
+  chmodSync,
   closeSync,
   existsSync,
   lstatSync,
@@ -66,13 +67,35 @@ export function renameWithRetry(src, dest) {
   retryFsSync(() => renameSync(src, dest))
 }
 
+function makeTreeWritable(targetPath) {
+  if (process.platform === 'win32' || !existsSync(targetPath)) return
+  let stat
+  try { stat = lstatSync(targetPath) } catch { return }
+  if (stat.isSymbolicLink()) return
+  if (stat.isDirectory()) {
+    try { chmodSync(targetPath, 0o700) } catch { /* ignore */ }
+    let entries
+    try { entries = readdirSync(targetPath) } catch { return }
+    for (const name of entries) makeTreeWritable(join(targetPath, name))
+  }
+}
+
 /**
- * Remove path with Windows transient retry.
+ * Remove path with Windows transient retry and POSIX read-only directory handling.
  * @param {string} target Path to remove.
  * @param {object} [options] fs.rmSync options.
  */
 export function rmWithRetry(target, options = { recursive: true, force: true }) {
-  retryFsSync(() => rmSync(target, options))
+  try {
+    retryFsSync(() => rmSync(target, options))
+  } catch (error) {
+    if (process.platform !== 'win32' && (error?.code === 'EACCES' || error?.code === 'EPERM' || error?.code === 'ENOTEMPTY')) {
+      makeTreeWritable(target)
+      retryFsSync(() => rmSync(target, options))
+      return
+    }
+    throw error
+  }
 }
 
 /**

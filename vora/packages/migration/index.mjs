@@ -133,7 +133,6 @@ export async function runMigration(options = {}) {
   const journalPath = join(stateDir, JOURNAL_FILE)
   const backupDir = resolve(options.backupDir || join(stateDir, 'backup'))
   const stageDir = join(stateDir, 'stage')
-  const displacedRoot = join(stateDir, 'cutover-old')
 
   mkdirSync(stateDir, { recursive: true, ...(process.platform !== 'win32' ? { mode: 0o700 } : {}) })
 
@@ -308,15 +307,16 @@ export async function runMigration(options = {}) {
     }
 
     // Step 6: Atomic cutover per directory with per-step journal checkpoints.
+    // Displaced directories live beside each liveDir on the same volume so rename never hits EXDEV.
     if (journal.state !== 'cutover') {
       journal = saveJournal(journalPath, {
         ...journal,
         state: 'cutover',
         cutoverSteps: journal.cutoverSteps ?? { U: 'pending', H: 'pending', P: 'pending' },
+        displacedDirs: journal.displacedDirs ?? {},
       })
     }
 
-    mkdirSync(displacedRoot, { recursive: true, ...(process.platform !== 'win32' ? { mode: 0o700 } : {}) })
     const swapPlan = [
       ['U', U],
       ['H', H],
@@ -328,12 +328,13 @@ export async function runMigration(options = {}) {
       for (const [prefix, liveDir] of swapPlan) {
         if (journal.cutoverSteps[prefix] === 'done') continue
         const stagedSrc = join(journal.stageDir, prefix)
-        const displacedDir = join(displacedRoot, prefix)
+        const displacedDir = `${liveDir}.migrate-old-${process.pid}`
         performDirectorySwap(prefix, liveDir, stagedSrc, displacedDir)
         swappedThisRun.push({ prefix, liveDir, displacedDir })
         journal = saveJournal(journalPath, {
           ...journal,
           cutoverSteps: { ...journal.cutoverSteps, [prefix]: 'done' },
+          displacedDirs: { ...(journal.displacedDirs ?? {}), [prefix]: displacedDir },
         })
         if (options.onAfterStep) await options.onAfterStep(`cutover:${prefix}`, journal)
       }
@@ -364,6 +365,7 @@ export async function runMigration(options = {}) {
     }
 
     const postCutoverManifest = hashDirectories({ userDataDir: U, homeDir: H, pluginsDir: P })
+    const displacedToClean = Object.values(journal.displacedDirs ?? {})
     journal = saveJournal(journalPath, {
       ...journal,
       state: 'committed',
@@ -372,9 +374,11 @@ export async function runMigration(options = {}) {
       counts: liveVerification.counts,
     })
 
-    // Cleanup temporary stage and displaced directories (keep backupDir for rollback!).
+    // Cleanup temporary stage and sibling displaced directories (keep backupDir for rollback!).
     if (existsSync(journal.stageDir)) rmWithRetry(journal.stageDir, { recursive: true, force: true })
-    if (existsSync(displacedRoot)) rmWithRetry(displacedRoot, { recursive: true, force: true })
+    for (const displacedDir of displacedToClean) {
+      if (existsSync(displacedDir)) rmWithRetry(displacedDir, { recursive: true, force: true })
+    }
 
     if (options.onAfterStep) await options.onAfterStep('committed', journal)
 
