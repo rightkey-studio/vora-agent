@@ -5,14 +5,17 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { JSDOM } from 'jsdom'
+import { build } from 'esbuild'
 import React from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { PartnerRegistry } from '../../../packages/dsh-assistant/core/partners/registry.js'
 import { eventRows } from '../../../packages/dsh-assistant/dsh/session-events.js'
 import { buildTimeline } from '../../../packages/dsh-assistant/dsh/ui/timeline.js'
+import { ApiError } from '../../../packages/client-api/index.mjs'
 import { displayChat, maskText } from '../../../packages/client-api/tool-details.mjs'
-import { WorkItem } from './Cards.mjs'
+import { createWorkspaceChanges } from '../../../packages/runtime-adapter/index.mjs'
+import { WorkItem, WorkspaceChangesCard } from './Cards.mjs'
 
 const secret = 'test-value-never-render'
 const original = 'Original terminal output'
@@ -116,4 +119,220 @@ test('live events and approval reasons are masked without altering raw rows, cur
     '-----BEGIN PRIVATE KEY-----\n' + secret + '\n-----END PRIVATE KEY-----',
   ]) assert(!maskText(raw).includes(secret), raw)
   assert.equal(maskText('count = 123, usage: 42 tokens'), 'count = 123, usage: 42 tokens')
+})
+
+test('workspace-changes adapter enforces authorization, redacts diff secrets and bounds oversized hunks', async () => {
+  let authorized = true
+  const session = {
+    id: 'native-1',
+    snapshotEvents: () => [
+      { seq: 1, type: 'turn/start', data: { turn: 1 } },
+      { seq: 2, type: 'user/message', data: { id: 'u1' } },
+      { seq: 3, type: 'assistant/message', data: { message: { id: 'a1', content: [{ type: 'text', text: 'done' }] } } },
+      { seq: 4, type: 'workspace/changes', data: { turn: 1 } },
+      { seq: 5, type: 'workspace/changes', data: { turn: 1 } },
+    ],
+  }
+  const summary5 = {
+    turn: 1, cwd: '/private/host/path', snapshot: { before: 'aaa', after: 'bbb' },
+    files: [
+      { path: 'app.js', display: 'app.js', added: 4, deleted: 1 },
+      { path: 'bin.dat', display: 'bin.dat', added: 0, deleted: 0, binary: true },
+      { path: 'huge.log', display: 'huge.log', added: 0, deleted: 0, oversized: true },
+    ],
+    total: 3, added: 4, deleted: 1,
+  }
+  const service = {
+    summary: (id, seq) => (id === 'native-1' && seq === 5 ? summary5 : undefined),
+    async diff(id, seq, index) {
+      if (id !== 'native-1' || seq !== 5) return undefined
+      if (index === 0) {
+        return {
+          kind: 'text', path: 'app.js', display: 'app.js', before: true, after: true, coarse: false,
+          hunks: [{
+            oldStart: 1, oldLines: 1, newStart: 1, newLines: 6,
+            lines: [
+              '-const old = 1',
+              '+Authorization: Bearer ' + secret,
+              '+-----BEGIN PRIVATE KEY-----',
+              '+' + secret + '-pem-body',
+              '+-----END PRIVATE KEY-----',
+              '+const longLine = "' + 'x'.repeat(2500) + '"',
+            ],
+          }],
+        }
+      }
+      if (index === 1) return { kind: 'binary', path: 'bin.dat', display: 'bin.dat' }
+      if (index === 2) return { kind: 'oversized', path: 'huge.log', display: 'huge.log' }
+      return undefined
+    },
+  }
+  const messages = new Map([['u1', { seq: 10 }], ['native-1:3:text', { seq: 11 }]])
+  const adapter = createWorkspaceChanges({
+    ctx: { get: key => (key === 'workspaceChanges' ? service : undefined) },
+    resolveSession(chatId) {
+      if (!authorized || chatId !== 'chat-1') throw new ApiError('access-denied')
+      return { session, findMessage: id => messages.get(id) ?? null }
+    },
+  })
+
+  const listed = await adapter.request('workspace/changes', { chatId: 'chat-1' })
+  assert.equal(listed.turns.length, 1)
+  assert.equal(listed.turns[0].seq, 5)
+  assert.equal(listed.turns[0].anchorSeq, 11)
+  assert.equal('cwd' in listed.turns[0], false)
+  assert.equal('snapshot' in listed.turns[0], false)
+
+  const diff = await adapter.request('workspace/changes/diff', { chatId: 'chat-1', seq: 5, index: 0 })
+  assert.equal(diff.kind, 'text')
+  assert.equal(diff.truncated, true)
+  const joined = diff.hunks[0].lines.join('\n')
+  assert(!joined.includes(secret))
+  assert(joined.includes('+Authorization: [redacted]'))
+  assert(joined.includes('+[redacted]'))
+  assert(diff.hunks[0].lines.at(-1).endsWith('…'))
+
+  assert.deepEqual(await adapter.request('workspace/changes/diff', { chatId: 'chat-1', seq: 5, index: 1 }), { kind: 'binary', path: 'bin.dat', display: 'bin.dat' })
+  assert.deepEqual(await adapter.request('workspace/changes/diff', { chatId: 'chat-1', seq: 5, index: 2 }), { kind: 'oversized', path: 'huge.log', display: 'huge.log' })
+  await assert.rejects(adapter.request('workspace/changes/diff', { chatId: 'chat-1', seq: 4, index: 0 }), { code: 'not-found' })
+  await assert.rejects(adapter.request('workspace/changes/diff', { chatId: 'chat-1', seq: 5, index: 9 }), { code: 'not-found' })
+
+  authorized = false
+  await assert.rejects(adapter.request('workspace/changes', { chatId: 'chat-1' }), { code: 'access-denied' })
+  await assert.rejects(adapter.request('workspace/changes/diff', { chatId: 'chat-1', seq: 5, index: 0 }), { code: 'access-denied' })
+})
+
+test('WorkspaceChangesCard renders per-turn snapshot files and loads per-file diffs on demand', async () => {
+  const dom = new JSDOM('<main></main>')
+  const { window: oldWindow, document: oldDocument } = globalThis
+  Object.assign(globalThis, { window: dom.window, document: dom.window.document })
+  const main = document.querySelector('main')
+  const view = createRoot(main)
+  const requests = []
+  const summary = {
+    turn: 2, seq: 9, anchorSeq: 4, total: 2, added: 3, deleted: 1,
+    files: [
+      { path: 'src/app.js', display: 'src/app.js', added: 3, deleted: 1 },
+      { path: 'logo.png', display: 'logo.png', added: 0, deleted: 0, binary: true },
+    ],
+  }
+  const loadDiff = async (seq, index) => {
+    requests.push([seq, index])
+    if (index === 0) {
+      return {
+        kind: 'text', path: 'src/app.js', display: 'src/app.js', before: true, after: true, coarse: false,
+        hunks: [{ oldStart: 1, oldLines: 1, newStart: 1, newLines: 2, lines: ['-old()', '+next()', '+extra()'] }],
+      }
+    }
+    return { kind: 'binary', path: 'logo.png', display: 'logo.png' }
+  }
+  try {
+    flushSync(() => view.render(React.createElement(WorkspaceChangesCard, { summary, chatId: 'c1', lang: 'en', loadDiff })))
+    assert.match(main.textContent, /Workspace changes · 2 files \(\+3 \/ -1\)/)
+    assert.equal(main.querySelectorAll('[data-kind="workspace-file"]').length, 0)
+    flushSync(() => main.querySelector('.pc-work-head').click())
+    const rows = main.querySelectorAll('[data-kind="workspace-file"] .pc-step-head')
+    assert.equal(rows.length, 2)
+    flushSync(() => rows[0].click())
+    await new Promise(resolve => setTimeout(resolve, 20))
+    assert.deepEqual(requests, [[9, 0]])
+    assert.match(main.textContent, /@@ -1,1 \+1,2 @@/)
+    assert.equal(main.querySelector('.general-before')?.textContent.trim(), '-old()')
+    assert.equal(main.querySelector('.general-after')?.textContent.trim(), '+next()')
+    flushSync(() => rows[1].click())
+    await new Promise(resolve => setTimeout(resolve, 20))
+    assert.match(main.textContent, /Binary file; text diff unavailable/)
+  } finally {
+    flushSync(() => view.unmount())
+    dom.window.close()
+    Object.assign(globalThis, { window: oldWindow, document: oldDocument })
+  }
+})
+
+test('Timeline displays workspace snapshot changes only when codeView is active in detailed or verbose mode', async () => {
+  const built = await build({
+    stdin: {
+      resolveDir: import.meta.dirname,
+      loader: 'jsx',
+      contents: `
+        import React from 'react'
+        import { createRoot } from 'react-dom/client'
+        import { flushSync } from 'react-dom'
+        import { UIProvider } from '../../../packages/ui/index.jsx'
+        import { GeneralProvider, generalSettings } from '../general/index.jsx'
+        import { Timeline } from './Timeline.jsx'
+        const root = createRoot(document.getElementById('root'))
+        const chat = {
+          partner: { id: 'p1', name: 'Alpha' },
+          messages: [
+            { id: 'u1', seq: 1, role: 'user', content: { text: 'run build' } },
+            { id: 'a1', seq: 2, role: 'assistant', content: { text: 'done' } },
+          ],
+          queue: { inputs: [], paused: false },
+          interactions: [],
+          streaming: { text: '', reasoning: '' },
+        }
+        const t = { open: 'Open', reveal: 'Reveal', download: 'Download', missing: 'Missing', image: 'Image', cancel: 'Cancel', interrupted: 'Interrupted', retry: 'Retry', replying: 'Replying' }
+        window.renderMode = patch => {
+          const preferences = { lang: 'en', ...generalSettings(patch) }
+          flushSync(() => root.render(
+            <UIProvider>
+              <GeneralProvider notify={() => {}} preferences={preferences} update={() => {}}>
+                <Timeline chat={chat} chatId="chat-1" store={{}} onQuote={() => {}} onJump={() => {}} onRetry={() => {}} t={t} lang="en" notify={() => {}} live={false} />
+              </GeneralProvider>
+            </UIProvider>
+          ))
+        }
+        window.dispose = () => root.unmount()
+      `,
+    },
+    bundle: true, write: false, format: 'iife', outdir: 'test',
+    loader: { '.css': 'empty', '.woff2': 'empty', '.ttf': 'empty' },
+  })
+  const dom = new JSDOM('<div id="root"></div>', { runScripts: 'outside-only', url: 'https://vora.test/' })
+  const calls = []
+  dom.window.vora = {
+    async request(op, payload) {
+      calls.push([op, payload])
+      if (op === 'workspace/changes') {
+        return {
+          turns: [{
+            turn: 1, seq: 7, anchorSeq: 2, total: 1, added: 2, deleted: 0,
+            files: [{ path: 'generated.txt', display: 'generated.txt', added: 2, deleted: 0 }],
+          }],
+        }
+      }
+      if (op === 'workspace/changes/diff') {
+        return {
+          kind: 'text', path: 'generated.txt', display: 'generated.txt', before: false, after: true, coarse: false,
+          hunks: [{ oldStart: 1, oldLines: 0, newStart: 1, newLines: 2, lines: ['+from-external-cmd', '+line-2'] }],
+        }
+      }
+      return null
+    },
+  }
+  try {
+    dom.window.eval(built.outputFiles[0].text)
+    dom.window.renderMode({ codeView: false, transcript: 'detailed' })
+    await new Promise(resolve => setTimeout(resolve, 10))
+    assert.equal(calls.filter(([op]) => op === 'workspace/changes').length, 0)
+    assert.equal(dom.window.document.querySelector('[data-kind="workspace-changes"]'), null)
+
+    dom.window.renderMode({ codeView: true, transcript: 'standard' })
+    await new Promise(resolve => setTimeout(resolve, 10))
+    assert.equal(calls.filter(([op]) => op === 'workspace/changes').length, 0)
+
+    dom.window.renderMode({ codeView: true, transcript: 'verbose' })
+    await new Promise(resolve => setTimeout(resolve, 20))
+    assert.equal(calls.filter(([op]) => op === 'workspace/changes').length, 1)
+    const card = dom.window.document.querySelector('[data-kind="workspace-changes"]')
+    assert(card, 'expected workspace-changes card in verbose codeView mode')
+    assert.match(card.textContent, /generated\.txt/)
+    card.querySelector('[data-kind="workspace-file"] .pc-step-head').click()
+    await new Promise(resolve => setTimeout(resolve, 20))
+    assert.match(card.textContent, /\+from-external-cmd/)
+  } finally {
+    dom.window.dispose?.()
+    dom.window.close()
+  }
 })

@@ -8,7 +8,7 @@ import { AlertIcon, ApprovedIcon, ChevronIcon, CloseIcon, DeleteIcon, EditIcon, 
 import { plainText, toolName, toolState, workSummary } from '../../../packages/dsh-assistant/dsh/ui/timeline.js'
 
 const h = React.createElement
-const { useEffect, useState } = React
+const { useEffect, useRef, useState } = React
 
 const DETAIL_MAX_LENGTH = 4000
 const REBUILD_REASONS = {
@@ -252,4 +252,102 @@ function QueuePanel({ chat, store, chatId, edit }) {
         h(IconButton, { label: '删除这条消息', 'aria-disabled': fixed ? 'true' : undefined, onClick: () => { if (!fixed) store.removeQueued(chatId, input.id) } }, h(DeleteIcon)))
     })))
 }
-export { DecisionLine, Files, HostNote, Images, MessageActions, PartnerSide, QuestionCard, QueuePanel, QuoteBlock, StoredImage, WorkingLamp, WorkItem }
+function DiffHunks({ diff, label }) {
+  const nodes = []
+  for (let i = 0; i < diff.hunks.length; i++) {
+    const hunk = diff.hunks[i]
+    nodes.push(h('span', { key: `h-${i}`, className: 'pc-meta' }, `@@ -${hunk.oldStart},${hunk.oldLines} +${hunk.newStart},${hunk.newLines} @@\n`))
+    for (let j = 0; j < hunk.lines.length; j++) {
+      const line = hunk.lines[j]
+      const className = line.startsWith('+') ? 'general-after' : line.startsWith('-') ? 'general-before' : undefined
+      nodes.push(h('span', { key: `l-${i}-${j}`, className }, `${line}\n`))
+    }
+  }
+  return h('pre', { className: 'pc-code', 'aria-label': label }, nodes)
+}
+
+function WorkspaceChangedFileRow({ file, index, seq, chatId, lang, loadDiff }) {
+  const [open, setOpen] = useState(false)
+  const [state, setState] = useState({ status: 'idle', diff: null })
+  const requestId = useRef(0)
+  const en = lang === 'en'
+  const detailId = `pc-change-${seq}-${index}`
+  const badge = file.binary ? (en ? 'binary' : '二进制')
+    : file.oversized ? (en ? 'too large' : '文件过大')
+      : `+${file.added} -${file.deleted}`
+
+  useEffect(() => () => { requestId.current++ }, [])
+
+  function toggle() {
+    const next = !open
+    setOpen(next)
+    if (!next || state.status === 'loading' || state.status === 'loaded') return
+    const current = ++requestId.current
+    setState({ status: 'loading', diff: null })
+    const loader = loadDiff ?? ((s, i) => window.vora.request('workspace/changes/diff', { chatId, seq: s, index: i }))
+    Promise.resolve(loader(seq, index)).then(
+      diff => { if (requestId.current === current) setState({ status: 'loaded', diff }) },
+      () => { if (requestId.current === current) setState({ status: 'error', diff: null }) },
+    )
+  }
+
+  let detail = null
+  if (open) {
+    if (state.status === 'loading') {
+      detail = h('div', { className: 'pc-meta' }, en ? 'Loading diff…' : '正在加载差异…')
+    } else if (state.status === 'error' || !state.diff) {
+      detail = h('div', { className: 'pc-code', 'data-error': 'true' }, en ? 'Diff unavailable' : '差异暂不可用')
+    } else if (state.diff.kind === 'binary') {
+      detail = h('div', { className: 'pc-meta' }, en ? 'Binary file; text diff unavailable' : '二进制文件，无法显示文本差异')
+    } else if (state.diff.kind === 'oversized') {
+      detail = h('div', { className: 'pc-meta' }, en ? 'File exceeds size limit; diff unavailable' : '文件超过大小限制，无法显示差异')
+    } else {
+      const notes = [
+        !state.diff.before && state.diff.after ? (en ? 'Added' : '新增文件') : null,
+        state.diff.before && !state.diff.after ? (en ? 'Deleted' : '已删除') : null,
+        state.diff.coarse ? (en ? 'Coarse diff' : '粗略对比') : null,
+        state.diff.truncated ? (en ? 'Truncated' : '内容已截断') : null,
+      ].filter(Boolean)
+      detail = h(React.Fragment, null,
+        notes.length ? h('div', { className: 'pc-meta' }, notes.join(' · ')) : null,
+        state.diff.hunks?.length
+          ? h(DiffHunks, { diff: state.diff, label: file.display })
+          : h('div', { className: 'pc-meta' }, en ? 'No text changes' : '无文本变化'))
+    }
+  }
+
+  return h('li', { className: 'pc-step', 'data-kind': 'workspace-file', 'data-file-index': index },
+    h('button', { type: 'button', className: 'pc-step-head', 'aria-expanded': open, 'aria-controls': detailId, onClick: toggle },
+      h(FileIcon),
+      h('span', { className: 'pc-step-name', title: file.path }, file.display),
+      h('span', { className: 'pc-step-state' }, badge),
+      h(ChevronIcon, { className: 'pc-chevron' })),
+    open ? h('div', { id: detailId, className: 'pc-step-detail' }, detail) : null)
+}
+
+function WorkspaceChangesCard({ summary, chatId, lang = 'zh', defaultOpen = false, loadDiff = null }) {
+  const [open, setOpen] = useState(defaultOpen)
+  if (!summary?.files?.length) return null
+  const en = lang === 'en'
+  const bodyId = `pc-changes-${summary.seq}`
+  const label = en
+    ? `Workspace changes · ${summary.total} ${summary.total === 1 ? 'file' : 'files'} (+${summary.added} / -${summary.deleted})`
+    : `工作区变更 · ${summary.total} 个文件 (+${summary.added} / -${summary.deleted})`
+  return h('div', { className: 'pc-work', 'data-kind': 'workspace-changes', 'data-turn': summary.turn, 'data-seq': summary.seq },
+    h('button', { type: 'button', className: 'pc-work-head', 'aria-expanded': open, 'aria-controls': bodyId, onClick: () => setOpen(!open) },
+      h(FileIcon),
+      h('span', { className: 'pc-work-label' }, label),
+      h(ChevronIcon, { className: 'pc-chevron' })),
+    open ? h('ol', { id: bodyId, className: 'pc-work-body' },
+      summary.total > summary.files.length
+        ? h('li', { className: 'pc-meta' }, en
+          ? `Showing ${summary.files.length} of ${summary.total} changed files`
+          : `仅显示前 ${summary.files.length} / ${summary.total} 个变更文件`)
+        : null,
+      summary.files.map((file, index) => h(WorkspaceChangedFileRow, {
+        key: `${summary.seq}:${index}:${file.path}`,
+        file, index, seq: summary.seq, chatId, lang, loadDiff,
+      }))) : null)
+}
+
+export { DecisionLine, Files, HostNote, Images, MessageActions, PartnerSide, QuestionCard, QueuePanel, QuoteBlock, StoredImage, WorkingLamp, WorkItem, WorkspaceChangesCard }

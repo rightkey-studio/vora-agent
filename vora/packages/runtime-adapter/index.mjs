@@ -6,6 +6,7 @@ import { basename, extname, isAbsolute, join } from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { ApiError, validate } from '../client-api/index.mjs'
+import { maskText } from '../client-api/tool-details.mjs'
 
 const mediaTypes = new Map(Object.entries({
   '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime',
@@ -147,6 +148,188 @@ export function createWorkspace() {
       lifetime.abort()
       files.clear()
       directories.clear()
+    },
+  }
+}
+
+const MAX_SUMMARY_TURNS = 64
+const MAX_SUMMARY_FILES = 200
+const MAX_DIFF_HUNKS = 120
+const MAX_DIFF_LINES = 800
+const MAX_DIFF_CHARS = 64_000
+const MAX_DIFF_LINE_CHARS = 2_000
+const PEM_BEGIN = /-----BEGIN [A-Z0-9 ]{0,64}PRIVATE KEY-----/u
+const PEM_END = /-----END [A-Z0-9 ]{0,64}PRIVATE KEY-----/u
+
+function anchorForTurn(sessionId, events, findMessage) {
+  for (let i = events.length - 1; i >= 0; i--) {
+    const event = events[i]
+    const ids = []
+    if (event.type === 'assistant/message') {
+      const blocks = event.data?.message?.content ?? []
+      for (let j = blocks.length - 1; j >= 0; j--) {
+        if (blocks[j]?.type === 'tool-call' && blocks[j].id) ids.push(`${sessionId}:${event.seq}:call:${blocks[j].id}`)
+      }
+      ids.push(`${sessionId}:${event.seq}:text`, `${sessionId}:${event.seq}:thinking`)
+    } else if (event.type === 'tool/result') {
+      ids.push(`${sessionId}:${event.seq}`)
+    } else if (event.type === 'user/message' && typeof event.data?.id === 'string') {
+      ids.push(event.data.id)
+    }
+    let best = null
+    for (const clientId of ids) {
+      const row = findMessage(clientId)
+      if (row && (best === null || row.seq > best)) best = row.seq
+    }
+    if (best !== null) return best
+  }
+  return null
+}
+
+function redactDiffHunks(rawHunks) {
+  const hunks = []
+  let totalLines = 0
+  let totalChars = 0
+  let truncated = false
+  let inKeyBefore = false
+  let inKeyAfter = false
+
+  function redactBody(prefix, body) {
+    const isBefore = prefix === '-' || prefix === ' ' || prefix === ''
+    const isAfter = prefix === '+' || prefix === ' ' || prefix === ''
+    const inKey = (isBefore && inKeyBefore) || (isAfter && inKeyAfter)
+    if (PEM_BEGIN.test(body)) {
+      if (!PEM_END.test(body)) {
+        if (isBefore) inKeyBefore = true
+        if (isAfter) inKeyAfter = true
+      }
+      return maskText(body)
+    }
+    if (inKey) {
+      if (PEM_END.test(body)) {
+        if (isBefore) inKeyBefore = false
+        if (isAfter) inKeyAfter = false
+      }
+      return '[redacted]'
+    }
+    return maskText(body)
+  }
+
+  for (const hunk of rawHunks ?? []) {
+    if (hunks.length >= MAX_DIFF_HUNKS || totalLines >= MAX_DIFF_LINES || totalChars >= MAX_DIFF_CHARS) {
+      truncated = true
+      break
+    }
+    const lines = []
+    for (const rawLine of hunk.lines ?? []) {
+      if (totalLines >= MAX_DIFF_LINES || totalChars >= MAX_DIFF_CHARS) {
+        truncated = true
+        break
+      }
+      const line = typeof rawLine === 'string' ? rawLine : String(rawLine ?? '')
+      const prefix = /^[+\- ]/u.test(line) ? line[0] : ''
+      const body = prefix ? line.slice(1) : line
+      let safe = prefix + redactBody(prefix, body)
+      if (safe.length > MAX_DIFF_LINE_CHARS) {
+        safe = safe.slice(0, MAX_DIFF_LINE_CHARS) + '…'
+        truncated = true
+      }
+      if (totalChars + safe.length > MAX_DIFF_CHARS && lines.length > 0) {
+        truncated = true
+        break
+      }
+      lines.push(safe)
+      totalLines++
+      totalChars += safe.length
+    }
+    if (lines.length > 0 || (hunk.lines ?? []).length === 0) {
+      hunks.push({
+        oldStart: hunk.oldStart, oldLines: hunk.oldLines,
+        newStart: hunk.newStart, newLines: hunk.newLines, lines,
+      })
+    }
+    if (truncated) break
+  }
+  return { hunks, truncated }
+}
+
+/**
+ * Expose read-only per-turn workspace change summaries and bounded, redacted file diffs.
+ * @param {object} options Host context and session/workspace authorization resolver.
+ * @returns {object} Request handler for `workspace/changes` and `workspace/changes/diff`.
+ */
+export function createWorkspaceChanges({ ctx, resolveSession }) {
+  return {
+    async request(operation, payload, { signal } = {}) {
+      validate(operation, payload)
+      signal?.throwIfAborted()
+      const owner = resolveSession(payload.chatId)
+      const service = ctx.get('workspaceChanges')
+      if (operation === 'workspace/changes') {
+        if (!owner?.session || !service) return { turns: [] }
+        const events = owner.session.snapshotEvents()
+        const turnEvents = new Map()
+        const latestByTurn = new Map()
+        let currentTurn = null
+        for (const event of events) {
+          if (event.type === 'turn/start' && Number.isSafeInteger(event.data?.turn)) {
+            currentTurn = event.data.turn
+            turnEvents.set(currentTurn, [])
+          } else if (event.type === 'workspace/changes' && Number.isSafeInteger(event.data?.turn)) {
+            latestByTurn.set(event.data.turn, event.seq)
+          } else if (currentTurn !== null && (event.type === 'assistant/message' || event.type === 'tool/result' || event.type === 'user/message')) {
+            turnEvents.get(currentTurn).push(event)
+          }
+        }
+        const turns = []
+        for (const [turn, seq] of latestByTurn) {
+          const summary = service.summary(owner.session.id, seq)
+          if (!summary || !summary.files?.length) continue
+          const anchorSeq = owner.findMessage ? anchorForTurn(owner.session.id, turnEvents.get(turn) ?? [], owner.findMessage) : null
+          turns.push({
+            turn: summary.turn,
+            seq,
+            anchorSeq,
+            files: summary.files.slice(0, MAX_SUMMARY_FILES).map(file => ({
+              path: maskText(file.path),
+              display: maskText(file.display),
+              added: file.added,
+              deleted: file.deleted,
+              ...(file.binary ? { binary: true } : {}),
+              ...(file.oversized ? { oversized: true } : {}),
+            })),
+            total: summary.total,
+            added: summary.added,
+            deleted: summary.deleted,
+          })
+        }
+        return { turns: turns.length > MAX_SUMMARY_TURNS ? turns.slice(-MAX_SUMMARY_TURNS) : turns }
+      }
+      if (operation === 'workspace/changes/diff') {
+        if (!owner?.session || !service) throw new ApiError('not-found')
+        const summary = service.summary(owner.session.id, payload.seq)
+        if (!summary || payload.index >= (summary.files?.length ?? 0)) throw new ApiError('not-found')
+        const diff = await service.diff(owner.session.id, payload.seq, payload.index, signal ?? new AbortController().signal)
+        if (signal?.aborted) throw new ApiError('cancelled')
+        const current = resolveSession(payload.chatId)
+        if (!current?.session || current.session.id !== owner.session.id) throw new ApiError('access-denied')
+        if (!diff) throw new ApiError('not-found')
+        const path = maskText(diff.path)
+        const display = maskText(diff.display)
+        if (diff.kind === 'binary' || diff.kind === 'oversized') return { kind: diff.kind, path, display }
+        const { hunks, truncated } = redactDiffHunks(diff.hunks)
+        return {
+          kind: 'text',
+          path,
+          display,
+          before: Boolean(diff.before),
+          after: Boolean(diff.after),
+          hunks,
+          coarse: Boolean(diff.coarse),
+          ...(truncated ? { truncated: true } : {}),
+        }
+      }
+      throw new ApiError('unsupported-operation')
     },
   }
 }
