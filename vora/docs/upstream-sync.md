@@ -1,21 +1,40 @@
 # 跟进 DeepSeek Harness 上游
 
-本文适用于当前分叉仓库。独立客户端的目标流程见[迁移计划 M7](Knowledge/development/independent-client-migration.md#m7-选择性升级与长期维护)。启用新流程前，现有同步任务继续按本文执行。
+本文描述 Vora Agent 的 DeepSeek Harness（DSH）**选择性升级与候选评估流程**（M7）。独立客户端生产构建只读取 [runtime-lock.json](../independent/runtime-lock.json) 中批准的精确上游版本，不再自动合并上游提交；所有采纳、延期和跳过决策统一登记在 [upstream-decisions.json](../independent/upstream-decisions.json)。
 
-Vora Agent 是 DeepSeek Harness（DSH）的分叉。上游文件保持原样，改动只出现在 `vora/` 和登记过的 `VORA-PATCH` 位置（[UPSTREAM_CHANGES.md](../UPSTREAM_CHANGES.md)），所以合并上游新版本时冲突只应出现在登记表列出的文件里。
+Vora Agent 仓库仍是 DeepSeek Harness（DSH）的分叉：上游文件保持原样，改动只出现在 `vora/` 和登记过的 `VORA-PATCH` 位置（[UPSTREAM_CHANGES.md](../UPSTREAM_CHANGES.md)，M6 后仅保留 3 条仓库级登记）。
 
 ## 跟哪些版本
 
-只跟 rc 和正式版 tag（`dsh-v<主>.<次>.<修订>` 与 `-rc.<n>`），不跟 alpha、beta 和 main 上的提交。`vora/release.json` 的 `upstream` 记录当前基于的 tag 与 commit，`node vora/scripts/upstream-next-tag.mjs` 打印下一个应合并的 tag（已是最新时 `tag=` 为空）。
+只评估 rc 和正式版 tag（`dsh-v<主>.<次>.<修订>` 与 `-rc.<n>`），不跟 alpha、beta 和 main 上的提交。`vora/independent/runtime-lock.json` 记录批准的生产基线 tag、commit、`pnpm-lock.yaml` 摘要、Profile 摘要、数据格式范围、原生模块版本与 `lockDigest`（并与 `vora/release.json` 的 `upstream` 保持一致）。单独发布 Vora 客户端版本时，DSH 锁定摘要 `lockDigest` 保持不变。
 
-## 自动流程
+## 自动候选评估流程（不自动合并）
 
-1. [vora-upstream-sync](../../.github/workflows/vora-upstream-sync.yml) 每天检查一次，也可手动指定 tag 运行。有新 tag 时在 `sync/<tag>` 分支上合并，更新 `vora/release.json`，开 PR。
-2. 合并有冲突时不开 PR，改开一个 issue 列出冲突文件，按下面的「手动合并」处理。
-3. [vora-upstream-gate](../../.github/workflows/vora-upstream-gate.yml) 在 PR 上检查：改动登记完整、主进程类型检查通过、插件检查通过、macOS 应用能带着预装插件组装出来。
-4. PR 用 merge commit 合并，不要 squash：下次同步需要上游提交作为父提交，否则会重复冲突。
+1. [vora-upstream-sync](../../.github/workflows/vora-upstream-sync.yml) 每天检查一次，也可手动指定 tag 运行。工作流校验 `runtime-lock.json` 后运行 `discover.mjs` 发现新 tag，拉取候选 tag 后执行：
+   - 变更分类：区分仅涉及官方 UI/文档/快照的 `official-ui-only`（推荐 `skip`）与影响 Host 运行时的候选；
+   - 9 维度契约比对（`diff-contract.mjs`）与阻断门禁（`compat-gate.mjs`）：检查 Host 服务方法、关键事件、默认配置、预设、权限、插件解析、Session 相邻数据迁移链与业务库格式、原生模块及依赖摘要；
+   - 创建或更新评估 Issue，给出结论与手工执行命令。工作流不具备写入代码权限，绝不自动合并或修改 `runtime-lock.json` / `release.json`。
+2. 跳过或延期候选版本（不改写生产锁与 `release.json`）：
+   ```bash
+   node vora/independent/upgrade/promote.mjs --decision skip|defer --tag <tag> --commit <sha> --category <cat> --reason "<原因>" --upgrade-path "<路径>" --rollback-limits "<回退限制>"
+   ```
+3. 候选升级演练与晋升：
+   ```bash
+   node vora/independent/export.mjs <engine-dir> --candidate <tag>
+   # 在 <engine-dir> 完成 pnpm install、native/system 与 host-libraries 编译后：
+   node vora/independent/host-entries.mjs <engine-dir>
+   node vora/independent/build.mjs <engine-dir> <runtime-dir> mac-arm64 --candidate <tag> --candidate-commit <sha>
+   node vora/independent/upgrade/verify-candidate.mjs <runtime-dir> --mode candidate --candidate-version <ver> --full --report candidate-regression.json
+   node vora/independent/upgrade/promote.mjs --decision adopt --tag <tag> --commit <sha> --reason "<原因>" --upgrade-path "<路径>" --rollback-limits "<回退限制>" --gate-report compat-gate.json --regression-report candidate-regression.json
+   ```
+   任一门禁或回归未通过时，`promote.mjs` 拒绝晋升，生产锁定文件与用户数据保持原状态。
+4. [vora-upstream-gate](../../.github/workflows/vora-upstream-gate.yml)、[vora-independent-host](../../.github/workflows/vora-independent-host.yml) 与 [vora-release](../../.github/workflows/vora-release.yml) 均执行 `lock.mjs --check`，确保 CI 与发布使用完全一致的批准运行时组合。
 
-## 手动合并
+## 仓库同步
+
+独立客户端用 `export.mjs` 按 `runtime-lock.json` 的精确 tag 导出上游源码，产品构建不依赖把上游合并进本仓库。M6 已还原旧版 Desktop、官方 Client 与 `preinstall` 补丁，[UPSTREAM_CHANGES.md](../UPSTREAM_CHANGES.md) 只剩 `agents-entry`、`hooks-scope`、`upstream-automation` 三条仓库级登记。仓库迁移另行安排。
+
+需要让本仓库跟上某个已采纳的 tag 时，手动合并：
 
 ```bash
 git remote add upstream https://github.com/deepseek-ai/deepseek-harness.git
@@ -25,49 +44,17 @@ git switch -c sync/<tag>
 git merge --no-ff <tag>
 ```
 
-逐个解决冲突，原则是：
+上游改动全部保留，再按登记表放回三条仓库级改动。冲突落在登记表以外的文件，说明有未登记的改动，先查清来源再处理。解决后运行 `node vora/scripts/check-upstream-changes.mjs`，推送分支并开 PR，用 merge commit 合并，不要 squash。
 
-- 上游的改动全部保留，再把登记表里对应 id 的改动重新放回去，标记和登记不变。
-- 冲突落在登记表以外的文件，说明有未登记的改动，先查清来源再处理。
-- 图标与安装器图片（登记 id `icons`）取我们的版本，再运行 `node vora/scripts/render-brand-assets.mjs` 重新生成。
-- 上游改了预装、版本、打包配置相关的接口时，优先调整 `product-brand.ts` 等我们自己的文件去适配，不扩大对上游文件的改动。
-- 原生欢迎窗（登记 id `native-welcome`）已整体删除，见下一节。
+## 采纳前的真机验收
 
-### 原生欢迎窗
-
-上游 Desktop 在既没登录 DeepSeek、也没配 API Key 时先开一个原生欢迎窗，不进工作区。Vora Agent 不要它：启动直接进工作区，工作区里的 Vora 登录舞台是唯一入口。合并时按冲突类型处理：
-
-- 上游改了已删除的欢迎窗文件（`welcome-window.ts`、`welcome-api.ts`、`preload-welcome.ts`、`src/client/`、`renderer/welcome.*`、`welcome-*` 测试）：git 报 modify/delete 冲突，保持删除（`git rm`）。只有 `welcome-backend.ts` 和 `welcome-host.spec.ts` 保留，照常合并上游。
-- `main.ts`：上游加回或改动 `welcomeWindow`、`showWelcome`、`needsWelcome` 相关逻辑时，不接这部分。`openInitialWindow` 应用语言和主题后直接 `enterWorkspace()`；账号监听只负责打开浏览器登录、登录失败时聚焦窗口，DeepSeek 退出登录或会话失效都不开别的窗口。
-- `locale.ts`：上游新增或改动 `welcome*` 文案时不接。上游往欢迎文案附近插入新文案，冲突会落在每种语言的同一位置，保留新文案、去掉 `welcome*` 即可。
-- `tsdown.config.ts`：外壳对话框读的 `lib/welcome/design-platform.css` 改为构建时直接拷贝。上游往原来的 vite 欢迎页构建里加了新的共享资源时，要改成同样的拷贝。目录名 `lib/welcome` 保持不变，主进程和更新打包脚本都按这个路径找样式。
-- 上游以后如果给原生欢迎窗加新功能，例如新的登录方式，先判断 Vora 登录舞台是否需要对应能力，不把欢迎窗加回来。
-
-`apps/desktop/package.json` 里的 `vite` 开发依赖只给原来的欢迎页构建用，现在已经用不到。为了不让锁文件和上游分叉，这个依赖保留不删。
-
-解决后更新 `vora/release.json` 的 `upstream`，运行 `node vora/scripts/check-upstream-changes.mjs`，推送分支并开 PR。
-
-## 上游单元测试的基线
-
-上游的 Desktop 单元测试有一部分断言官方品牌，在本仓库按设计失败，门禁不运行它们。基于 `dsh-v0.2.2-rc.5`、删除原生欢迎窗之后，`pnpm exec vitest run apps/desktop/tests` 有 12 个文件、80 个用例失败，全部属于下面三类：
-
-| 原因 | 测试文件 |
-| --- | --- |
-| 产品名、安装包名与版权行 | `main-startup`、`tray`、`locale`、`quit-confirmation`、`background-notice`、`macos-signature`、`windows-update-publisher`、`installer-packaging`，以及 `fatal-recovery` 的快照 |
-| 不接 DeepSeek 的强制更新策略 | `desktop-package-environment`、`desktop-policy-environment`、`installer-packaging` |
-| 包集合必须含预装插件 tarball | `prepare-package-set` |
-
-合并上游后重跑这组测试：失败落在表外的文件或原因，才说明合并带来了问题。
-
-## 合并前的真机验收
-
-门禁通过只说明能构建。合并前在 macOS 上用 `node vora/scripts/package.mjs mac-arm64` 打出安装包，安装后核对：
+门禁和候选回归通过后、执行 `promote.mjs --decision adopt` 前，在 macOS 上用 `node vora/scripts/package.mjs mac-arm64` 基于候选运行时打出安装包，安装后核对：
 
 - Dock、菜单、关于窗口显示 Vora Agent 与图标，关于窗口有「基于 DeepSeek Harness <版本> 构建」一行，版本号是产品版本。
 - 数据在 `~/.vora-agent` 与 `~/Library/Application Support/Vora Agent`，不碰官方 DSH 的 `~/.dsh`。
-- 新 profile 启用全部预装插件，登录舞台、主题、伙伴、语音和各产品入口能打开。
+- 已有数据目录升级后旧会话能继续，预装插件、登录舞台、主题、伙伴、语音和各产品入口能打开。
 - 「检查更新」请求的是 Vora Agent 自己的更新源。
 
 ## 发布
 
-合并并通过验收后按[发布手册](release.md)发版。
+采纳并通过验收后按[发布手册](release.md)发版。
