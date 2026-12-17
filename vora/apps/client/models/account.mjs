@@ -1,85 +1,122 @@
-/** The browser handoff belongs to the desktop. Only attempt state and sanitized account details reach the renderer. */
-let openedAttempt
+/** A window owns sign-in polling. Closing the provider page only detaches its view. */
+const emptyDetails = { profile: null, balance: null, links: null }
+const initial = { status: 'unavailable', attempt: null, ...emptyDetails, catalog: null, error: null, requestError: null }
 
 /**
- * @param {object} options Desktop request function and a localized failure callback.
- * @returns {object} A source row store shared with the provider configuration controls.
+ * @param {object} options Desktop request function.
+ * @returns {object} A window-scoped store for the provider page and composer availability.
  */
-export function modelAccount({ request, failed }) {
-  let state = { status: 'unavailable', attempt: null, profile: null, balance: null, links: null, catalog: null, error: null }
+export function modelAccount({ request }) {
+  let state = initial
   const listeners = new Set()
-  let timer
+  const availability = new Set()
+  let timer, openedAttempt, writing
   let generation = 0
   const emit = next => {
+    const previous = state.status
     state = { ...state, ...next }
     for (const listener of listeners) listener()
+    if (previous !== state.status && state.status !== 'unavailable') {
+      for (const listener of availability) listener()
+    }
   }
 
-  async function update(operation = 'models', payload = {}) {
+  async function sync(operation, payload) {
     const id = ++generation
     clearTimeout(timer)
     try {
       const catalog = await request('preferences/' + operation, payload)
       if (id !== generation) return
-      const signedIn = catalog.status === 'credential-stored' || catalog.status === 'signed-in'
+      const signedIn = !catalog.waiting && ['credential-stored', 'signed-in'].includes(catalog.status)
       const error = ['expired', 'failed'].includes(catalog.phase) ? catalog.phase : null
       const attempt = catalog.waiting ? { phase: catalog.phase } : null
-      emit({ catalog, status: signedIn ? 'signed-in' : 'signed-out', error, attempt,
-        ...(!signedIn && { profile: null, balance: null, links: null }) })
+      const changed = state.catalog?.attemptId !== catalog.attemptId
+      emit({ catalog, status: signedIn ? 'signed-in' : 'signed-out', error, attempt, requestError: null,
+        ...((!signedIn || changed) && emptyDetails) })
       if (catalog.waiting) {
         const attemptId = catalog.attemptId ?? 'pending'
         if (catalog.phase === 'waiting-browser' && openedAttempt !== attemptId) {
           openedAttempt = attemptId
-          await request('desktop/deepseek/authorize', {})
+          try { await request('desktop/deepseek/authorize', {}) }
+          catch (failure) {
+            if (openedAttempt === attemptId) openedAttempt = null
+            throw failure
+          }
+          if (generation !== id) return
         }
-        if (generation === id) timer = setTimeout(() => refresh(), 900)
+        timer = setTimeout(refresh, 900)
       } else {
         openedAttempt = null
+        if (!listeners.size) return catalog
         const providers = []
         if (catalog.configured) providers.push('deepseek-official')
         if (signedIn) providers.push('deepseek-account')
-        if (providers.length) {
-          const entries = [...catalog.entries]
-          await Promise.all(providers.map(async provider => {
-            const models = await request('execution/models', { provider }).catch(() => [])
-            if (!models.length) return
-            const index = entries.findIndex(entry => entry.name === provider)
-            if (index < 0) entries.push({ name: provider, label: 'DeepSeek 账号', managed: false, configured: true, models })
-            else entries[index] = { ...entries[index], models }
-          }))
-          if (id !== generation) return
-          emit({ catalog: { ...catalog, entries } })
-        }
-        if (signedIn && !state.balance) {
-          const details = await request('preferences/deepseek/details', {}).catch(() => ({ profile: 'failed', balance: 'failed' }))
-          if (generation === id) emit({ profile: details.profile, balance: details.balance, links: Boolean(details.links) })
-        }
+        const entries = [...catalog.entries]
+        const models = providers.map(async provider => {
+          const models = await request('execution/models', { provider }).catch(() => [])
+          if (!models.length) return
+          const index = entries.findIndex(entry => entry.name === provider)
+          if (index < 0) entries.push({ name: provider, label: 'DeepSeek 账号', managed: false, configured: true, models })
+          else entries[index] = { ...entries[index], models }
+        })
+        const readDetails = signedIn && (operation === 'models' || changed || !state.balance || state.balance === 'failed')
+        const details = readDetails && request('preferences/deepseek/details', {})
+          .catch(() => ({ profile: 'failed', balance: 'failed' }))
+          .then(value => {
+            if (generation === id) emit({ profile: value.profile, balance: value.balance, links: Boolean(value.links) })
+          })
+        await Promise.all(models)
+        if (generation === id && providers.length) emit({ catalog: { ...catalog, entries } })
+        await details
       }
       return catalog
     } catch (error) {
-      if (generation === id) {
-        emit({ error: 'failed' })
-        failed(error.code)
-      }
+      if (generation === id) emit({ error: 'failed', requestError: error.code || 'failed' })
     }
   }
-  function refresh() { return update() }
+
+  // A remount must not replace an in-flight authorization request with a stale catalog read.
+  function refresh() { return writing ?? sync('models', {}) }
+  function update(operation, payload = {}) {
+    const work = sync(operation, payload).finally(() => { if (writing === work) writing = null })
+    writing = work
+    return work
+  }
+  function reset() {
+    generation++
+    clearTimeout(timer)
+    writing = null
+    openedAttempt = null
+  }
   return {
     subscribe(listener) {
       listeners.add(listener)
-      return () => {
-        listeners.delete(listener)
-        if (!listeners.size) {
-          generation++
-          clearTimeout(timer)
-        }
-      }
+      return () => listeners.delete(listener)
     },
+    onAvailability(listener) {
+      availability.add(listener)
+      return () => availability.delete(listener)
+    },
+    handle(event) {
+      if (event.type === 'deepseek.signed-out') {
+        reset()
+        const catalog = state.catalog && { ...state.catalog, status: 'signed-out', phase: null, waiting: false, attemptId: null,
+          entries: state.catalog.entries.filter(entry => entry.name !== 'deepseek-account') }
+        emit({ ...initial, status: 'signed-out', catalog })
+      }
+      if (event.type === 'host.status' && event.state === 'disconnected') {
+        reset()
+        emit(initial)
+      }
+      if (event.type === 'host.status' && event.state === 'ready' && listeners.size) void refresh()
+    },
+    dispose() { reset(); state = initial },
     getSnapshot: () => state,
+    clearError() { if (state.requestError) emit({ requestError: null }) },
     refresh, update,
     signIn: () => update('deepseek/start'),
     cancel: () => update('deepseek/cancel'),
     signOut: () => update('deepseek/sign-out'),
-    open: action => request('desktop/deepseek/' + action, {}).catch(() => failed()),
+    open: action => request('desktop/deepseek/' + action, {}).catch(() => emit({ requestError: 'failed' })),
   }
 }

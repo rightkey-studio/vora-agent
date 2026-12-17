@@ -16,6 +16,7 @@ import { plainText } from '../../packages/dsh-assistant/dsh/ui/timeline.js'
 import { Workspace } from './workspace/Workspace.jsx'
 import { Automation } from './automation/index.jsx'
 import { Mcp } from './tools/Mcp.jsx'
+import { ChatSearch } from './conversation/ChatSearch.jsx'
 import { Task } from './Task.jsx'
 import { Content } from './Content.jsx'
 import { Settings, NavigationEditor } from './Settings.jsx'
@@ -99,7 +100,7 @@ function PartnerLabel({ item, t }) {
   </span>
 }
 
-function Sidebar({ t, pages, prefs, save, active, collapsed, visit, target, manage, showSettings, toggle, setPortal, edit, setEdit }) {
+function Sidebar({ t, search, setSearch, addFolder, pages, prefs, save, active, collapsed, visit, target, manage, showSettings, toggle, setPortal, edit, setEdit }) {
   const [avatars] = useState(() => createAvatarCache(partnerId => window.vora.request('partners/avatar', { partnerId })))
   const [rows, setRows] = useState({ partners: [], projects: [], dialogues: [] })
   const [failed, setFailed] = useState(false)
@@ -132,12 +133,6 @@ function Sidebar({ t, pages, prefs, save, active, collapsed, visit, target, mana
     window.addEventListener('vora:roster-change', refresh)
     return () => { version++; unsubscribe(); window.removeEventListener('vora:roster-change', refresh) }
   }, [])
-  async function addFolder() {
-    try {
-      const item = await request('desktop/addProject', {})
-      if (item?.id) { rosterChanged(); visit('workspace', item.id) }
-    } catch { notify(t.generalError) }
-  }
   async function project(item) {
     try { target((await request('tasks/draft', { workingDir: item.path })).id) }
     catch { notify(t.generalError) }
@@ -193,6 +188,7 @@ function Sidebar({ t, pages, prefs, save, active, collapsed, visit, target, mana
           </Group>
         </>}
     </ScrollArea>
+    {search && <ChatSearch {...{ rows, t, failed, target }} close={() => setSearch(false)} />}
     <div className="rail-bottom"><AccountButton {...{ collapsed, showSettings }} /></div>
   </aside>
 }
@@ -201,6 +197,10 @@ function rosterChanged() { window.dispatchEvent(new Event('vora:roster-change'))
 
 function Shell() {
   const [projectId, setProjectId] = useState()
+  const [search, setSearch] = useState(false)
+  const [workspacePage, setWorkspacePage] = useState(null)
+  const chatProject = useRef()
+  const workspaceProject = useRef()
   const [full, setFull] = useState(false)
   const [workspaceMounted, setWorkspaceMounted] = useState(false)
   const [chatId, setChatId] = useState(localStorage.activeChat)
@@ -273,6 +273,57 @@ function Shell() {
   }
   function expand() { setActive('partners'); setBack(active); setPanel(false); focus('draft') }
   function closePanel() { setPanel(false); focus('panel-toggle') }
+  async function addFolder() {
+    try {
+      const item = await request('desktop/addProject', {})
+      if (item?.id) { rosterChanged(); visit('workspace', item.id) }
+    } catch { notify(t.generalError) }
+  }
+  function command(action) {
+    switch (action) {
+      case 'collapse': return update({ collapsed: !collapsed })
+      case 'newChat': return document.getElementById('new')?.click()
+      case 'settings': return showSettings()
+      case 'focus':
+        if (!taskVisible) openTask()
+        return focus('draft')
+      case 'addWorkspace': return void addFolder()
+      case 'search': return setSearch(true)
+      case 'rename': return manage({ rename: true })
+      case 'openLocal': {
+        const workspaceId = workspaceOpen ? workspaceProject.current : chatProject.current
+        if (!workspaceId) return notify(t.chooseProject)
+        return void request('project-files/reveal', { workspaceId, path: '' }).catch(() => notify(t.generalError))
+      }
+      case 'toggleRight':
+        if (workspaceOpen) return openTask()
+        if (inContent) return panel ? closePanel() : small ? expand() : setPanel(true)
+        return visit('workspace', chatProject.current)
+      case 'split':
+      case 'fullscreen':
+        if (!canSplit) return notify(t.needsSpace)
+        if (!workspaceOpen) visit('workspace', chatProject.current)
+        return setFull(action === 'fullscreen' && (!workspaceOpen || !full))
+      case 'files':
+      case 'browser':
+      case 'terminal':
+        if (!workspaceOpen) visit('workspace', chatProject.current)
+        return setWorkspacePage({ action })
+      case 'closePage':
+        if (workspaceOpen) return openTask()
+        if (panel) return closePanel()
+        if (back) return visit(back)
+        return false
+      case 'refreshPage': {
+        const reload = document.getElementById('preview-reload')
+        if (workspaceOpen && reload && !reload.disabled && reload.getClientRects().length) return reload.click()
+        if (workspaceOpen) return setWorkspacePage({ action })
+        if (taskVisible) return document.getElementById('refresh')?.click()
+        return notify(t.panelRequired)
+      }
+      default: return false
+    }
+  }
   function showSettings() {
     document.getElementById('settings')?.focus({ preventScroll: true })
     setSettings(true)
@@ -352,10 +403,10 @@ function Shell() {
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [settings, collapsed, panel, edit, back, workspaceOpen])
-  return <GeneralProvider preferences={preferences} notify={notify} toggle={() => update({ collapsed: !collapsed })} showSettings={showSettings}>
+  return <GeneralProvider {...{ preferences, notify, update }} onCommand={command}>
     <div className={'app-shell' + (collapsed ? ' is-collapsed' : '')}>
     <Login />
-    <Sidebar {...{ t, pages, prefs, save, active, collapsed, visit, manage, showSettings, setPortal, edit, setEdit }}
+    <Sidebar {...{ t, search, setSearch, addFolder, pages, prefs, save, active, collapsed, visit, manage, showSettings, setPortal, edit, setEdit }}
       target={targetChat} toggle={() => update({ collapsed: !collapsed })} />
     <main className="app-stage" data-panel={compact} data-split={split}>
       {other && <Recover key={active} t={t}><other.Page lang={preferences.lang} section={active === 'schedules' ? 'automation' : active} chatId={chatId}
@@ -368,7 +419,7 @@ function Shell() {
           </Button>}
         </section>)}
       <div className="task-holder" hidden={!taskVisible} data-compact={compact}>
-        {portal && <Recover t={t}><Task lang={preferences.lang} settingsOpen={settings}
+        {portal && <Recover t={t}><Task projectRef={chatProject} lang={preferences.lang} settingsOpen={settings}
           openProviders={() => { setSettingsTab('providers'); setSettings(true) }} visible={taskVisible} compact={compact}
           onWorkspace={workspace => visit('workspace', workspace?.id)}
           notify={notify} onOpen={openTask} target={target} collapsed={collapsed} /></Recover>}
@@ -381,7 +432,7 @@ function Shell() {
       </div>
       {workspaceMounted && <div className="workspace-panel" hidden={!workspaceOpen}>
         <Recover t={t}><Workspace lang={preferences.lang} visible={workspaceOpen} notify={notify}
-          initialWorkspaceId={projectId} onOpenTask={targetChat} onProjectsChange={rosterChanged} /></Recover>
+          initialWorkspaceId={projectId} projectRef={workspaceProject} pageRequest={workspacePage} onOpenTask={targetChat} onProjectsChange={rosterChanged} /></Recover>
         <div className="panel-tools">
           {canSplit && <Tool id="workspace-expand" label={split ? t.fullPanel : t.split} icon={split ? 'expand' : 'shrink'} action={() => setFull(!full)} />}
           <Tool id="workspace-close" label={t.closePanel} icon="close" action={openTask} />

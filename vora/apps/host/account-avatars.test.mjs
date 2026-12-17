@@ -105,3 +105,17 @@ test('Signing out cancels the picture in flight and invalidates its ticket', asy
   assert.equal(await pending, null)
   assert.equal(await avatars.read(current), null)
 })
+
+test('DeepSeek account changes and credential expiry revoke tickets even for identical profile names', async () => {
+  const { avatars } = fixture()
+  const ticket = id => avatars.present('preferences/deepseek/details', {
+    profile: { id, name: 'same', avatarUrl: signed },
+  }).profile.avatarUrl
+  const first = ticket('one')
+  const second = ticket('two')
+  assert.notEqual(first, second)
+  assert.equal(await avatars.read(first), null)
+  avatars.signedOut()
+  assert.equal(await avatars.read(second), null)
+  avatars.close()
+})

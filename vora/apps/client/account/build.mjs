@@ -45,6 +45,7 @@ function modelSources() {
     between(model, 'import { createElement', 'export function registerModelSources')
       .replace("import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'", "import { Tooltip } from '../../ui/index.jsx'")
       .replace("import { formatWallet } from './deepseek-account.js'", '')
+      .replace('account: { name: profile?.name', 'account: { id: profile?.id || profile?.contact || profile?.avatarUrl, name: profile?.name')
       .replace("const open = url => window.open(url, '_blank', 'noopener')", 'const open = account.open')
       .replace('open(state.links.usageUrl)', "open('usage')")
       .replace('open(state.links.topUpUrl)', "open('top-up')"),

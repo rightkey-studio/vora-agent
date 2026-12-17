@@ -9,6 +9,7 @@ if (process.isMainFrame) {
   }
   const listeners = new Set()
   function publish(value) {
+    if (value.type === 'desktop.command' && document.querySelector('.vora-shortcuts')) return
     for (const listener of listeners) listener(value)
   }
   ipcRenderer.on('vora:event', (_event, value) => publish(value))

@@ -1,6 +1,8 @@
 /** Application shell labels. The active product owns its page-specific text. */
 export const strings = {
   zh: {
+    searchChats: '搜索会话', searchHint: '搜索名称、项目或最近的消息', noChatsFound: '没有找到匹配的会话',
+    chooseProject: '请先选择工作区。', needsSpace: '请扩大窗口后再使用分栏。', panelRequired: '请先打开工作区。',
     openDocument: '打开配置文件', documentDenied: '无法安全打开配置文件，请检查文件是否为链接或可执行文件。',
     documentFailed: '无法打开配置文件，请检查文件权限和系统文本编辑器。',
     justNow: '刚刚', ago: [' 分钟', ' 小时', ' 天'], paused: '已暂停', sent: '你：', image: '[图片]',
@@ -19,6 +21,8 @@ export const strings = {
     offline: '连接中断，正在恢复。', restored: '已重新连接', unavailable: '连接失败，请重新启动应用。',
   },
   en: {
+    searchChats: 'Search chats', searchHint: 'Search by name, project or latest message', noChatsFound: 'No matching chats',
+    chooseProject: 'Choose a workspace first.', needsSpace: 'Widen the window to split the view.', panelRequired: 'Open a workspace first.',
     openDocument: 'Open configuration file', documentDenied: 'Check that the configuration file is a regular file without links or execute permissions.',
     documentFailed: 'Could not open the configuration file. Check file permissions and the system text editor.',
     justNow: 'Now', ago: ['m', 'h', 'd'], paused: 'Paused', sent: 'You: ', image: '[Image]',

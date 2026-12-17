@@ -4,18 +4,78 @@ import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
-import { changedText, disclosures, generalSettings, shortcutOf } from './preferences.mjs'
+import { available, changedText, disclosures, generalSettings, shortcutLabel, shortcutOf, shortcuts } from './preferences.mjs'
 
 test('preferences restore after serialization and reject conflicting shortcuts and unknown values', () => {
   const prefs = generalSettings({
     transcript: 'verbose', links: 'browser', codeView: false, sendKey: 'modEnter', foldedReplies: 'final',
     shortcuts: { collapse: 'Shift+KeyB', newChat: 'Shift+KeyB', focus: 'KeyQ' },
   })
-  assert.deepEqual(prefs.shortcuts, { collapse: 'Shift+KeyB', newChat: '', settings: '', focus: '' })
+  assert.deepEqual(prefs.shortcuts, { ...shortcuts, collapse: 'Shift+KeyB', newChat: '', toggleRight: '', focus: '' })
   assert.deepEqual(generalSettings(JSON.parse(JSON.stringify(prefs))), prefs)
   assert.deepEqual(generalSettings({ transcript: 'missing', shortcuts: 'no' }), generalSettings())
-  assert.equal(shortcutOf({ code: 'KeyB', ctrlKey: true, isComposing: true }), '')
-  assert.equal(shortcutOf({ code: 'KeyB', metaKey: true, keyCode: 229 }), '')
+  const legacy = { collapse: 'KeyB', newChat: '', settings: '', focus: '' }
+  assert.deepEqual(generalSettings({ shortcuts: legacy }).shortcuts, shortcuts)
+  const migrated = generalSettings({ shortcuts: { ...legacy, collapse: '', focus: 'Shift+KeyO', settings: 'KeyD' } })
+  assert.deepEqual(migrated.shortcuts, { ...shortcuts, collapse: '', focus: 'Shift+KeyO', openLocal: '', settings: 'KeyD' })
+  assert.deepEqual(generalSettings(migrated), migrated)
+})
+
+test('native and preview commands follow each platform and keep native menu ownership', async t => {
+  let platform, userAgent
+  t.mock.getter(navigator, 'platform', () => platform)
+  t.mock.getter(navigator, 'userAgent', () => userAgent)
+  for (platform of ['MacIntel', 'Win32']) {
+    for (const desktop of [true, false]) {
+      userAgent = desktop ? 'Chrome/140 Electron/37' : 'Chrome/140'
+      const prefs = await import('./preferences.mjs?' + platform + desktop)
+      const { shortcuts: defaults } = prefs
+      assert.equal(defaults.newChat, desktop ? 'KeyN' : 'Alt+KeyN')
+      assert.equal(defaults.collapse, desktop ? 'KeyB' : 'Alt+KeyB')
+      assert.equal(defaults.toggleRight, desktop ? 'Alt+KeyB' : 'Shift+KeyB')
+      assert.equal(defaults.refreshPage, desktop ? 'KeyR' : platform === 'Win32' ? 'Alt+KeyR' : undefined)
+      assert.equal(prefs.nativeMenuShortcut('KeyN'), desktop)
+      assert.equal(prefs.nativeMenuShortcut('Comma'), desktop)
+      assert.equal(prefs.nativeMenuShortcut('KeyW'), false)
+      assert.equal(prefs.available('KeyN', 'focus'), false)
+      assert.equal(prefs.available('KeyW', 'focus'), false)
+      assert.equal(prefs.available('Comma', 'focus'), false)
+      assert.deepEqual(prefs.generalSettings({ shortcuts: defaults }).shortcuts, defaults)
+      assert.equal('fork' in defaults || 'archive' in defaults, false)
+      const used = new Set()
+      for (const [action, chord] of Object.entries(defaults)) {
+        if (!chord) continue
+        assert(prefs.available(chord, action), action)
+        assert(!used.has(chord), action)
+        used.add(chord)
+        const code = chord.split('+').at(-1)
+        const metaKey = platform === 'MacIntel' && code !== 'Backquote'
+        const event = { code, ctrlKey: !metaKey, metaKey, shiftKey: chord.includes('Shift+'), altKey: chord.includes('Alt+') }
+        assert.equal(prefs.shortcutOf(event), chord)
+      }
+    }
+  }
+})
+
+test('shortcuts ignore IME, repeated keys, system editing and AltGr input', () => {
+  const key = { code: 'KeyN', metaKey: true, altKey: true, key: 'Dead' }
+  assert.equal(shortcutOf(key, true), 'Alt+KeyN')
+  assert.equal(shortcutOf({ ...key, code: 'KeyE' }, true), '')
+  for (const guard of [{ isComposing: true }, { keyCode: 229 }, { ctrlKey: true }, { repeat: true }]) {
+    assert.equal(shortcutOf({ ...key, ...guard }, true), '')
+  }
+  assert.equal(shortcutOf({ code: 'KeyK', ctrlKey: true, altKey: true, getModifierState: key => key === 'AltGraph' }, false), '')
+  assert.equal(shortcutOf({ code: 'KeyK', metaKey: true }, false), '')
+  assert.equal(shortcutOf({ code: 'KeyK', ctrlKey: true }, true), '')
+  assert.equal(shortcutOf({ code: 'KeyK' }, false), '')
+  for (const code of ['KeyC', 'KeyV', 'KeyX', 'KeyA', 'KeyZ', 'Shift+KeyZ', 'Digit0', 'Enter', 'Shift+Enter', 'Escape']) {
+    assert.equal(available(code), false, code)
+  }
+  assert.equal(shortcutLabel('Alt+KeyN', true), '⌥ ⌘ N')
+  assert.equal(shortcutLabel('Shift+KeyO', true), '⇧ ⌘ O')
+  assert.equal(shortcutLabel('Alt+Comma', false), 'Ctrl + Alt + ,')
+  assert.equal(shortcutLabel('Slash', false), 'Ctrl + /')
+  assert.equal(shortcutLabel('', true), '')
 })
 
 test('only folded work hides earlier replies and next-input mode folds at a new user message', () => {
@@ -42,7 +102,6 @@ test('the general page saves toggles and keyboard changes, preserving the disabl
       import { flushSync } from 'react-dom'
       import { General, GeneralProvider, generalSettings, useGeneral } from './index.jsx'
       const root = createRoot(document.getElementById('root'))
-      const props = {toggle: () => window.toggles++, notify: () => {}, showSettings: () => {}}
       function Open() {
         const {openLink} = useGeneral()
         return <button id="open" onClick={() => openLink('https://example.org/')}>open</button>
@@ -50,8 +109,9 @@ test('the general page saves toggles and keyboard changes, preserving the disabl
       function Page() {
         const [preferences, set] = React.useState({lang:'zh', ...generalSettings({links: 'browser'})})
         window.saved = preferences
-        return <GeneralProvider {...props} preferences={preferences}>
-          <General {...props} lang="zh" preferences={preferences} update={patch => set({...preferences,...patch})} />
+        const update = patch => set({...preferences,...patch})
+        return <GeneralProvider notify={() => {}} preferences={preferences} update={update} onCommand={action => { if (action === 'collapse') window.toggles++ }}>
+          <General lang="zh" preferences={preferences} update={update} />
           <Open />
         </GeneralProvider>
       }
@@ -68,23 +128,25 @@ test('the general page saves toggles and keyboard changes, preserving the disabl
   window.vora = { request: async (method, payload) => calls.push([method, payload.url]) }
   window.eval(built.outputFiles.find(file => file.path.endsWith('.js')).text)
   const find = id => window.document.getElementById(id)
-  const press = (element, code, shiftKey = false) => element.dispatchEvent(new window.KeyboardEvent('keydown', {
-    key: code.slice(-1), code, ctrlKey: true, shiftKey, bubbles: true, cancelable: true,
-  }))
+  const press = (element, code, modifiers) => {
+    for (const type of ['keydown', 'keyup']) element.dispatchEvent(new window.KeyboardEvent(type, {
+      key: code.slice(-1), code, ctrlKey: true, ...modifiers, bubbles: true, cancelable: true,
+    }))
+  }
   assert(window.document.querySelector('[aria-label="通知"]').disabled)
   find('general-codeView').click()
   await delay(10)
   assert.equal(window.saved.codeView, false)
   find('open').click()
   assert.deepEqual(calls, [['desktop/openExternal', 'https://example.org/']])
-  press(window, 'KeyB')
+  press(window, 'KeyB', { altKey: true })
   assert.equal(window.toggles, 1)
   find('general-shortcuts').click()
   await delay(20)
   find('shortcut-collapse').click()
   await delay(10)
-  press(find('shortcut-collapse'), 'KeyB', true)
+  press(find('shortcut-collapse'), 'KeyD', { shiftKey: true })
   await delay(10)
-  assert.equal(window.saved.shortcuts.collapse, 'Shift+KeyB')
+  assert.equal(window.saved.shortcuts.collapse, 'Shift+KeyD')
   assert.equal(window.toggles, 1)
 })

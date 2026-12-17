@@ -50,6 +50,8 @@ Vora 在本机回环地址显示授权结果。DeepSeek 使用浏览器完成页
 clang -fobjc-arc -bundle -undefined dynamic_lookup -framework AppKit -I "$NODE_HEADERS" vora/apps/desktop/native-test.m -o "$APP/apps/desktop/native-test.node"
 ```
 
+快捷键速查面板打开期间，预加载脚本会拦截应用菜单的新建对话和设置命令。自检使用原生按键打开面板，并验证命令不会穿过面板。
+
 默认自检覆盖页面、主进程、托盘、权限、窗口移动、媒体范围请求与播放、传输取消、窗口隔离、任务发送、审批、停止、Host 崩溃恢复和重复请求。测试以 `vora-agent://open` 参数再次启动同一应用，验证主窗口响应单实例回调。安装器注册、系统协议派发和真实鼠标拖放仍需独立验收。
 
 启用 `VORA_NATIVE_CI=1` 后，测试向本应用定向发送设置快捷键，检查渲染层收到命令。原生文件面板测试检查真实打开、取消和空结果。macOS 的系统面板在程序调用确认操作时抛出异常。成功选择文件的测试使用固定样本替代系统对话框返回值。真实用户确认选择文件仍需手动验证。

@@ -85,7 +85,8 @@ export function createProjectFiles({ workspace, lookup, shell }) {
     }
     if (typeof workspaceId !== 'string' || !workspaceId) deny()
     const root = await lookup(workspaceId, signal)
-    const directory = operation === 'project-files/tree' || operation === 'project-files/watch'
+    const directory = operation === 'project-files/tree' || operation === 'project-files/watch' ||
+      (operation === 'project-files/reveal' && name === '')
     const entry = await resolveEntry(root, name, directory)
     const check = async () => {
       const current = await resolveEntry(root, name, directory)

@@ -121,7 +121,7 @@ export function createAccountAvatars({ runtime, request = get, resolve = lookup 
       if (operation === 'preferences/deepseek/details') {
         const { profile } = result
         if (profile && typeof profile === 'object') {
-          const avatarUrl = register('deepseek', profile.contact ?? profile.name, profile.avatarUrl)
+          const avatarUrl = register('deepseek', profile.id || profile.contact || profile.name, profile.avatarUrl)
           return { ...result, profile: { ...profile, avatarUrl } }
         }
       }
@@ -129,6 +129,7 @@ export function createAccountAvatars({ runtime, request = get, resolve = lookup 
           (operation === 'preferences/models' && !['signed-in', 'credential-stored'].includes(result.status))) forget('deepseek')
       return result
     },
+    signedOut() { forget('deepseek') },
     async read(ticket, signal) {
       const entry = [...pictures.values()].find(item => item.ticket === ticket)
       if (!entry || signal?.aborted) return null

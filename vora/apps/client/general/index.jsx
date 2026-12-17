@@ -1,12 +1,13 @@
 /** User preferences for Vora's task view, keyboard actions and isolated browser. */
-import React, { createContext, useContext, useEffect, useState } from 'react'
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { Button, Dialog, Select } from '../../../packages/ui/index.jsx'
 import { Browser } from '../workspace/Browser.jsx'
 import { labels } from '../workspace/labels.mjs'
-import { available, generalSettings, options, shortcutOf, shortcuts } from './preferences.mjs'
+import { generalSettings, nativeMenuShortcut, options, shortcutOf, shortcuts } from './preferences.mjs'
+import { Shortcuts } from './Shortcuts.jsx'
 import './style.css'
 
-export { generalSettings }
+export { generalSettings, shortcutLabel } from './preferences.mjs'
 const dictionary = {
   transcript: ['工作步骤展示', 'Work details'], transcriptHint: ['选择希望看到多少工具调用细节', 'Choose how much detail to show for tool calls'],
   detailed: ['详细', 'Detailed'], compact: ['简洁', 'Compact'], standard: ['标准', 'Standard'], verbose: ['完全展开', 'Verbose'],
@@ -23,11 +24,7 @@ const dictionary = {
   queue: ['排队发送', 'Queue'], steer: ['插话', 'Steer'],
   notifications: ['通知', 'Notifications'], soon: ['暂未开放', 'Coming soon'],
   alerts: ['任务完成、伙伴消息时提醒你', 'Alerts when a task finishes or a partner messages you'],
-  collapse: ['切换侧边栏', 'Toggle sidebar'], settings: ['设置', 'Settings'], newChat: ['新对话', 'New chat'],
-  focus: ['聚焦输入框', 'Focus composer'], sendKey: ['发送消息', 'Send message'], sendKeyHint: ['按 Shift + Enter 换行', 'Press Shift + Enter for a new line'],
-  enter: ['Enter', 'Enter'], assign: ['添加快捷键', 'Add shortcut'], reset: ['恢复默认', 'Reset defaults'],
-  conflict: ['该组合已被使用，请换一个快捷键', 'This shortcut is taken. Try another.'],
-  clear: ['清除', 'Clear'], close: ['关闭', 'Close'], listening: ['请按下组合键', 'Press a shortcut'],
+  close: ['关闭', 'Close'],
   browserError: ['无法打开此网页，请检查地址', 'Could not open this web address'],
 }
 const translate = lang => key => dictionary[key][lang === 'en' ? 1 : 0]
@@ -36,43 +33,50 @@ const GeneralContext = createContext({ preferences: generalSettings() })
 /** @returns {object} Live shell preferences used by the conversation. */
 export const useGeneral = () => useContext(GeneralContext)
 
-/** Format a stored key code for the shortcut editor and the sidebar. */
-export function shortcutLabel(chord) {
-  const mac = navigator.platform.includes('Mac')
-  return (mac ? '⌘' : 'Ctrl+') + chord.replace(/Key|Digit/u, '').replace('Shift+', mac ? '⇧' : 'Shift+')
-}
-
 /** @param {object} props Shell callbacks and persisted preferences. */
-export function GeneralProvider({ preferences, toggle, showSettings, notify, children }) {
+export function GeneralProvider({ preferences, update, onCommand, notify, children }) {
+  const [reference, showReference] = useState(false)
+  const composing = useRef(false)
   const [preview, setPreview] = useState(null)
   const t = translate(preferences.lang)
   useEffect(() => {
+    function start() { composing.current = true }
+    function end() { composing.current = false }
     function key(event) {
-      if (event.defaultPrevented || document.querySelector('[role=menu],[role=listbox],[role=dialog]')) return
+      if (reference || event.defaultPrevented || composing.current || event.getModifierState?.('AltGraph')) return
       const chord = shortcutOf(event)
-      if (!chord) return
+      if (!chord || nativeMenuShortcut(chord)) return
       const action = Object.keys(shortcuts).find(key => preferences.shortcuts[key] === chord)
-      if (!action) return
+      if (!action || document.querySelector('[role=menu],[role=listbox]')) return
+      if (document.querySelector(action === 'shortcuts' ? '[role=dialog]:not(.preferences)' : '[role=dialog]')) return
+      if (action === 'shortcuts') showReference(true)
+      else if (onCommand(action) === false) return
       event.preventDefault()
-      if (action === 'collapse') toggle()
-      if (action === 'settings') showSettings()
-      if (action === 'newChat') document.getElementById('new')?.click()
-      if (action === 'focus') document.getElementById('draft')?.focus()
+      event.stopPropagation()
     }
-    window.addEventListener('keydown', key)
-    return () => window.removeEventListener('keydown', key)
-  }, [preferences.shortcuts, toggle, showSettings])
+    window.addEventListener('compositionstart', start, true)
+    window.addEventListener('compositionend', end, true)
+    window.addEventListener('blur', end)
+    window.addEventListener('keydown', key, true)
+    return () => {
+      window.removeEventListener('compositionstart', start, true)
+      window.removeEventListener('compositionend', end, true)
+      window.removeEventListener('blur', end)
+      window.removeEventListener('keydown', key, true)
+    }
+  }, [preferences.shortcuts, onCommand, reference])
   function openLink(url, workspaceId) {
     if (preferences.links === 'browser') {
       window.vora.request('desktop/openExternal', { url }).catch(() => notify(t('browserError')))
     } else setPreview({ url, workspaceId })
   }
-  return <GeneralContext.Provider value={{ preferences, openLink }}>
+  return <GeneralContext.Provider value={{ preferences, openLink, showShortcuts: () => showReference(true) }}>
     {children}
     <Dialog className="general-browser" title={t('sidebar')} closeLabel={t('close')}
       open={!!preview} onOpenChange={open => { if (!open) setPreview(null) }}>
       {preview && <Browser initialURL={preview.url} idPrefix="link-preview" workspaceId={preview.workspaceId} t={labels[preferences.lang]} />}
     </Dialog>
+    <Shortcuts open={reference} onOpenChange={showReference} {...{ preferences, update, composing }} />
   </GeneralContext.Provider>
 }
 
@@ -81,26 +85,14 @@ function Row({ label, hint, children }) {
 }
 
 /** @param {object} props Controlled shell settings. Changes persist through the shell's preference writer. */
-export function General({ lang, preferences, update, notify }) {
+export function General({ lang, preferences, update }) {
   const t = translate(lang)
-  const [editing, setEditing] = useState(false)
-  const [capture, listen] = useState('')
-  const mac = navigator.platform.includes('Mac')
-  const mod = mac ? '⌘' : 'Ctrl+'
-  const reserved = { newChat: mod + 'N', settings: mod + ',' }
+  const { showShortcuts } = useGeneral()
   const menu = key => <Row label={t(key)} hint={t(key + 'Hint')}>
     <Select id={'general-' + key} aria-label={t(key)} value={preferences[key]}
-      options={options[key].map(value => ({ value, label: value === 'modEnter' ? mod + 'Enter' : t(value) }))}
+      options={options[key].map(value => ({ value, label: t(value) }))}
       onValueChange={value => update({ [key]: value })} />
   </Row>
-  function change(key, chord) {
-    if (chord && (!available(chord) || Object.entries(preferences.shortcuts).some(([other, value]) => other !== key && value === chord))) {
-      notify(t('conflict'))
-      return
-    }
-    update({ shortcuts: { ...preferences.shortcuts, [key]: chord } })
-    listen('')
-  }
   return <>
     {menu('transcript')}
     {menu('collapseSteps')}
@@ -110,27 +102,12 @@ export function General({ lang, preferences, update, notify }) {
         aria-checked={preferences.codeView} onClick={() => update({ codeView: !preferences.codeView })}><span /></Button>
     </Row>
     <Row label={t('shortcuts')} hint={t('shortcutHint')}>
-      <Button id="general-shortcuts" onClick={() => setEditing(true)}>{t('edit')}</Button>
+      <Button id="general-shortcuts" onClick={showShortcuts}>{t('edit')}</Button>
     </Row>
     {menu('links')}
     {menu('busyAction')}
     <Row label={<>{t('notifications')} <small className="general-badge">{t('soon')}</small></>} hint={t('alerts')}>
       <Button role="switch" aria-label={t('notifications')} aria-checked={false} className="pref-switch" disabled><span /></Button>
     </Row>
-    <Dialog title={t('shortcuts')} closeLabel={t('close')} open={editing} onOpenChange={open => { setEditing(open); listen('') }}
-      footer={<Button onClick={() => { update({ shortcuts: { ...shortcuts }, sendKey: 'enter' }); listen('') }}>{t('reset')}</Button>}>
-      {Object.entries(preferences.shortcuts).map(([key, value]) => <Row key={key} label={t(key)} hint={reserved[key]}>
-        <Button id={'shortcut-' + key} aria-pressed={capture === key} onClick={() => listen(capture === key ? '' : key)}
-          onBlur={() => listen('')} onKeyDown={event => {
-            if (capture !== key || event.isComposing || event.keyCode === 229 || ['Tab', 'Escape'].includes(event.key)) return
-            event.preventDefault()
-            if (['Meta', 'Control', 'Shift', 'Alt'].includes(event.key)) return
-            const chord = shortcutOf(event)
-            if (chord) change(key, chord)
-          }}>{capture === key ? t('listening') : value ? <kbd>{shortcutLabel(value)}</kbd> : t('assign')}</Button>
-        {value && <Button size="sm" variant="ghost" onClick={() => change(key, '')}>{t('clear')}</Button>}
-      </Row>)}
-      {menu('sendKey')}
-    </Dialog>
   </>
 }

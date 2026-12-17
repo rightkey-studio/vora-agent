@@ -110,6 +110,20 @@ export async function run({ window, tray, root, report, openLink, bridge, saveSt
     await run("document.querySelector('.vora-stage-link[data-quiet]').click()")
     await waitFor("!document.querySelector('.vora-stage')")
   })
+  await check('keyboard-reference', async () => {
+    await waitFor("!!document.getElementById('draft')")
+    window.focus()
+    contents.focus()
+    const modifiers = [process.platform === 'darwin' ? 'meta' : 'control']
+    for (const type of ['keyDown', 'keyUp']) contents.sendInputEvent({ type, keyCode: '/', modifiers })
+    await waitFor("document.activeElement.id === 'shortcuts-search'")
+    report.phase = 'keyboard-menu'
+    await run("window.offCommand = window.vora.subscribe(e => { if (e.type === 'desktop.command') window.escapedCommand = true }); true")
+    Menu.getApplicationMenu().getMenuItemById('newChat').click()
+    for (const type of ['keyDown', 'keyUp']) contents.sendInputEvent({ type, keyCode: 'Escape' })
+    await waitFor("!document.querySelector('.vora-shortcuts')")
+    assert(await run("window.offCommand(); !window.escapedCommand"))
+  })
   await check('file-grants', async () => {
     await run(`(async () => {
       window.testFiles = await window.vora.request('desktop/pickFiles',{})

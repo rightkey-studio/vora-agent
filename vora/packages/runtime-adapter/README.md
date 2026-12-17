@@ -22,7 +22,7 @@ Host 通过 [createTerminalService](terminal.mjs) 调用 DSH terminalController.
 | `project-files/tree`、`project-files/watch` | 列出指定目录，等待一次变更通知。原生监控不可用时定期刷新。 |
 | `project-files/preview`、`project-files/save` | 预览授权媒体或最多 1 MiB 的 UTF-8 文本。保存前核对旧版本、项目授权与写入权限。通过同目录临时文件和重命名发布。 |
 | `project-files/grant`、`project-files/release` | 创建或释放单个项目文件的窗口授权。移除项目会撤销关联授权。 |
-| `project-files/open`、`project-files/reveal` | 请求系统应用打开允许的媒体与文档，或在文件管理器中定位文件。 |
+| `project-files/open`、`project-files/reveal` | 请求系统应用打开允许的媒体与文档，或在文件管理器中定位文件。仅 `reveal` 接受空路径来定位已登记的项目根目录。 |
 
 [项目服务](projects.mjs) 通过 workspaceRegistry 创建和移除登记。Git 操作仅作用于已登记的仓库根目录。它复用运行时预装的自研分支操作。移除项目时，服务关闭对应终端并拒绝正在启动的终端。
 
