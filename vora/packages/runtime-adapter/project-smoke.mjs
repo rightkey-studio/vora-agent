@@ -48,14 +48,30 @@ try {
   const { terminalId } = await request('terminal/open', task)
   const target = { ...task, terminalId }
   await request('terminal/resize', { ...target, cols: 92, rows: 26 })
-  const signal = AbortSignal.timeout(15000)
-  const send = (text, submit = true) => request('terminal/send', { ...target, text, submit }, signal)
-  async function observe(marker) {
-    let screen = await request('terminal/read', target, signal)
-    while (!screen.text.includes(marker)) {
-      assert.equal(screen.state, 'running')
-      screen = await request('terminal/read', { ...target, after: screen.revision }, signal)
+  const send = (text, submit = true, timeout = 15000) =>
+    request('terminal/send', { ...target, text, submit }, AbortSignal.timeout(timeout))
+  async function observe(label, match = text => text.includes(label), timeout = 15000) {
+    const signal = AbortSignal.timeout(timeout)
+    let screen
+    try {
+      screen = await request('terminal/read', target, signal)
+      while (!match(screen.text)) {
+        assert.equal(screen.state, 'running')
+        screen = await request('terminal/read', { ...target, after: screen.revision }, signal)
+      }
+      return screen
+    } catch (error) {
+      const tail = screen?.text?.slice(-600) ?? '<no screen>'
+      error.message += ` [marker=${JSON.stringify(label)}, state=${screen?.state ?? 'none'}, revision=${screen?.revision ?? 'none'}, tail=${JSON.stringify(tail)}]`
+      throw error
     }
+  }
+  function hasPromptAfter(text, marker) {
+    const index = text.lastIndexOf(marker)
+    if (index < 0) return false
+    const lines = text.slice(index + marker.length).split(/\r?\n/u).map(line => line.trim()).filter(Boolean)
+    const last = lines.at(-1)
+    return Boolean(last && (win ? last.endsWith('>') : /[$#%]$/u.test(last)))
   }
   if (!win) {
     await send('stty size')
@@ -64,6 +80,13 @@ try {
   await send(win ? 'echo vora-^started & ping -n 45 127.0.0.1 > nul' : "printf '%s%s\\n' vora- started; sleep 45")
   await observe('vora-started')
   await send('\x03', false)
+  try {
+    await observe('prompt after interrupt', text => hasPromptAfter(text, 'vora-started'), 5000)
+  } catch {
+    // On Windows ConPTY, an early Ctrl-C can race with child startup; retry once before failing.
+    await send('\x03', false)
+    await observe('prompt after interrupt retry', text => hasPromptAfter(text, 'vora-started'), 10000)
+  }
   await send(win ? 'echo vora-^stopped' : "printf '%s%s\\n' vora- stopped")
   await observe('vora-stopped')
   assert.equal((await request('workspace/remove', owner)).removed, true)

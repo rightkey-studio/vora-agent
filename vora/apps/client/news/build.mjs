@@ -7,7 +7,7 @@ const root = resolve(import.meta.dirname, '../../..')
 const client = join(root, 'packages/dsh-news/client')
 const aliases = {
   'alias-bg-base': 'stage', 'alias-bg-layer-1': 'surface', 'alias-bg-layer-2': 'control', 'alias-bg-mask-1': 'scrim',
-  'alias-bg-skeleton': 'control', 'alias-border-l1': 'line', 'alias-border-l2': 'line-strong',
+  'alias-bg-skeleton': 'control', 'alias-border-l1': 'border-l1', 'alias-border-l2': 'border-l2',
   'alias-button-primary-fill': 'primary', 'alias-button-primary-hover': 'primary-hover',
   'alias-interactive-bg-active': 'selected', 'alias-interactive-bg-hover': 'selected',
   'alias-label-primary': 'ink', 'alias-label-primary-inverted': 'on-primary', 'alias-label-secondary': 'muted',

@@ -20,6 +20,7 @@ export function Terminal({ project, visible, t, notify }) {
   const live = useRef(true)
   const active = useRef(null)
   const tail = useRef(true)
+  const busy = useRef(false)
 
   useEffect(() => {
     live.current = true
@@ -118,15 +119,20 @@ export function Terminal({ project, visible, t, notify }) {
   }
 
   async function send(interrupt) {
-    if (!interrupt && (sending || !command.trim())) return
-    if (!interrupt) setSending(true)
+    if (!terminal || busy.current || (!interrupt && !command.trim())) return
+    busy.current = true
+    setSending(true)
     try {
       await request('terminal/send', { ...terminal, text: interrupt ? '\x03' : command, submit: !interrupt })
+      if (!live.current) return
       if (!interrupt) setCommand('')
       tail.current = true
-      input.current?.focus()
-    } catch (error) { notify(message(t, error)) }
-    finally { if (!interrupt) setSending(false) }
+      requestAnimationFrame(() => input.current?.focus())
+    } catch (error) { if (live.current) notify(message(t, error)) }
+    finally {
+      busy.current = false
+      if (live.current) setSending(false)
+    }
   }
 
   const ended = screen && screen.state !== 'running'
@@ -137,7 +143,7 @@ export function Terminal({ project, visible, t, notify }) {
           <span className="project-name">{project.path}</span>
           {screen?.truncated && <span>{t.truncated}</span>}
           {ended && <span>{t.ended}</span>}
-          <Tooltip label={t.interrupt}><Button id="terminal-interrupt" variant="ghost" size="icon" disabled={ended || failure}
+          <Tooltip label={t.interrupt}><Button id="terminal-interrupt" variant="ghost" size="icon" disabled={ended || failure || sending}
             onClick={() => send(true)} aria-label={t.interrupt}><Icon name="stop" size={16} /></Button></Tooltip>
           <Tooltip label={t.end}><Button id="terminal-close" variant="ghost" size="icon" onClick={close} aria-label={t.end}>
             <Icon name="close" size={16} /></Button></Tooltip>
@@ -155,7 +161,7 @@ export function Terminal({ project, visible, t, notify }) {
                   void send(true)
                 }
               }} onChange={event => setCommand(event.target.value)} />
-            <Button type="submit" id="terminal-run" variant="primary" disabled={!command.trim() || ended} busy={sending}>{t.run}</Button>
+            <Button type="submit" id="terminal-run" variant="primary" disabled={!command.trim() || ended || sending} busy={sending}>{t.run}</Button>
           </form>}
       </>}
   </section>

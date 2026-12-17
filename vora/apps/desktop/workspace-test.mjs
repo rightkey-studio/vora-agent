@@ -51,6 +51,24 @@ export async function runWorkspace({ window, run, check, waitFor, root }) {
     await waitFor(`document.querySelector('.workspace-file[data-path="moved.txt"]') && !document.querySelector('.workspace-file[data-path="note.txt"]')`)
   })
   await check('workspace-terminal', async () => {
+    const promptPattern = process.platform === 'win32' ? '>' : '[$#%]'
+    const promptReady = marker => `(() => {
+      const text = document.getElementById('terminal-screen')?.textContent ?? ''
+      const index = text.lastIndexOf(${JSON.stringify(marker)})
+      if (index < 0) return false
+      const lines = text.slice(index + ${marker.length}).split(/\\r?\\n/u).map(line => line.trim()).filter(Boolean)
+      const last = lines.at(-1)
+      return Boolean(last && /${promptPattern}$/u.test(last))
+    })()`
+    async function observeScreen(label, expression, timeout = 18000) {
+      const deadline = Date.now() + timeout
+      while (Date.now() < deadline) {
+        if (await run(expression)) return
+        await new Promise(resolve => setTimeout(resolve, 100))
+      }
+      const tail = await run("(document.getElementById('terminal-screen')?.textContent ?? '').slice(-600)")
+      throw Object.assign(new Error(`Terminal check timed out [marker=${JSON.stringify(label)}, tail=${JSON.stringify(tail)}]`), { code: 'timeout' })
+    }
     await click('#workspace-terminal')
     await click('#terminal-open')
     await waitFor("!!document.getElementById('terminal-command')")
@@ -58,12 +76,19 @@ export async function runWorkspace({ window, run, check, waitFor, root }) {
     await fill('#terminal-command', `node -e "console.log('vora-'+'started');setInterval(()=>{},30000)"`)
     await click('#terminal-run')
     await click('#workspace-files')
-    await waitFor("document.getElementById('terminal-screen').textContent.includes('vora-started')")
+    await observeScreen('vora-started', "document.getElementById('terminal-screen')?.textContent.includes('vora-started')")
     await click('#workspace-terminal')
     await click('#terminal-interrupt')
+    try {
+      await observeScreen('prompt after interrupt', promptReady('vora-started'), 5000)
+    } catch {
+      await click('#terminal-interrupt')
+      await observeScreen('prompt after interrupt retry', promptReady('vora-started'), 10000)
+    }
+    await waitFor("!document.getElementById('terminal-command')?.disabled")
     await fill('#terminal-command', `node -e "console.log('vora-'+'stopped')"`)
     await click('#terminal-run')
-    await waitFor("document.getElementById('terminal-screen').textContent.includes('vora-stopped')")
+    await observeScreen('vora-stopped', "document.getElementById('terminal-screen')?.textContent.includes('vora-stopped')")
     await click('#terminal-close')
     await waitFor("!!document.getElementById('terminal-open')")
   })

@@ -31,6 +31,8 @@
   --vora-elevate: #fff;
   --vora-line: #d9d9d9;
   --vora-line-strong: #8d8d8d;
+  --vora-border-l1: #0000000f;
+  --vora-border-l2: #0000001a;
   --vora-ink: #202020;
   --vora-muted: #646464;
   --vora-faint: #8d8d8d;
@@ -83,6 +85,8 @@
   --vora-elevate: #222;
   --vora-line: #3a3a3a;
   --vora-line-strong: #6e6e6e;
+  --vora-border-l1: #ffffff0f;
+  --vora-border-l2: #ffffff1c;
   --vora-ink: #eee;
   --vora-muted: #b4b4b4;
   --vora-faint: #6e6e6e;
