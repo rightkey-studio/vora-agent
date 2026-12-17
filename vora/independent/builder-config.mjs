@@ -193,6 +193,7 @@ export function createBuilderConfig(options) {
       'NOTICE',
       'Apache-2.0.txt',
       'build-manifest.json',
+      'independent/brand.mjs',
       'apps/desktop/**/*',
       'apps/host/**/*',
       'apps/client/**/*',

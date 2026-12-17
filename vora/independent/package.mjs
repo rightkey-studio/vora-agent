@@ -15,6 +15,7 @@ import { execFileSync } from 'node:child_process'
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { basename, join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import release from '../release.json' with { type: 'json' }
 import {
@@ -180,6 +181,8 @@ export async function stageAppDirectory({ appDir, runtimeDir, version, signed = 
   copyFileSync(join(VORA_ROOT, 'brand', 'icon-1024.png'), join(resolvedApp, 'icon.png'))
   copyFileSync(join(VORA_ROOT, 'NOTICE'), join(resolvedApp, 'NOTICE'))
   copyFileSync(join(import.meta.dirname, 'Apache-2.0.txt'), join(resolvedApp, 'Apache-2.0.txt'))
+  mkdirSync(join(resolvedApp, 'independent'), { recursive: true })
+  copyFileSync(join(import.meta.dirname, 'brand.mjs'), join(resolvedApp, 'independent', 'brand.mjs'))
 
   const manifest = {
     name: PRODUCT_PACKAGE_NAME,
@@ -235,7 +238,7 @@ async function loadElectronBuilder() {
     try {
       const req = createRequire(anchor)
       const resolved = req.resolve('electron-builder')
-      return await import(resolved)
+      return await import(pathToFileURL(resolved).href)
     } catch {
       // Try next workspace manifest.
     }
@@ -353,8 +356,9 @@ export async function packageTarget(options) {
   })
 
   if (dir) {
+    const macDir = parsed.arch === 'arm64' ? 'mac-arm64' : 'mac'
     const unpackedDir = parsed.os === 'darwin'
-      ? join(builderOut, `mac-${parsed.arch}`, `${PRODUCT_NAME}.app`)
+      ? join(builderOut, macDir, `${PRODUCT_NAME}.app`)
       : join(builderOut, 'win-unpacked')
     const resourcesDir = parsed.os === 'darwin'
       ? join(unpackedDir, 'Contents', 'Resources')

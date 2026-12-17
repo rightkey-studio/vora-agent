@@ -330,3 +330,73 @@ test('plugin-updates stages, defers under active lock, applies atomically, rolls
   assert.equal(reverted.version, '0.1.9')
   assert.equal(existsSync(join(profileDir, 'node_modules', '@dsh-plugins', 'dsh-hub')), false)
 })
+
+test('updater enforces protocol/filename security, post-verify lock re-check, and zero npm deps', async t => {
+  const stagingDir = makeTempDir(t, 'vora-updater-sec-')
+  assert.throws(() => createDesktopUpdater({
+    currentVersion: '0.1.8',
+    stagingDir,
+    feedUrl: 'file:///tmp/evil/',
+  }), /must use http\(s\)/)
+
+  // Reject https feed -> http artifact downgrade
+  const payload = Buffer.from('downgrade-payload')
+  const downgradeYml = makeChannelYaml('0.2.0', 'http://insecure.example.com/vora.zip', payload)
+  const downgradeUpdater = createDesktopUpdater({
+    currentVersion: '0.1.8',
+    manifest: { voraUnsigned: false },
+    platform: 'win32',
+    stagingDir,
+    feedUrl: 'https://updates.example.com/',
+    fetchStream: async () => Readable.from([Buffer.from(downgradeYml)]),
+  })
+  await downgradeUpdater.checkForUpdates()
+  const dg = await downgradeUpdater.downloadUpdate()
+  assert.equal(dg.phase, 'error')
+  assert.equal(dg.errorCode, 'INSECURE_DOWNGRADE')
+
+  // TOCTOU lock check after async verifySignature
+  const lock = createUpdateLock()
+  const yml = makeChannelYaml('0.2.0', 'vora-agent-0.2.0-win-x64.exe', payload)
+  let releaseMidVerify = null
+  let applyCalled = false
+  const raceUpdater = createDesktopUpdater({
+    currentVersion: '0.1.8',
+    manifest: { voraUnsigned: false },
+    platform: 'win32',
+    stagingDir,
+    feedUrl: 'https://updates.example.com/',
+    lock,
+    fetchStream: async url => Readable.from([Buffer.from(url.endsWith('.yml') ? yml : payload)]),
+    verifySignature: async () => {
+      if (releaseMidVerify === null && existsSync(join(stagingDir, 'staged', 'manifest.json'))) {
+        releaseMidVerify = lock.acquire('task', 'started-during-verify')
+      }
+      return true
+    },
+    applyInstall: async () => { applyCalled = true },
+  })
+  await raceUpdater.checkForUpdates()
+  await raceUpdater.downloadUpdate()
+  const deferred = await raceUpdater.installUpdate()
+  assert.equal(deferred.ok, false)
+  assert.equal(deferred.status, 'deferred')
+  assert.equal(applyCalled, false)
+  releaseMidVerify?.()
+
+  // recover() cleans orphaned staged-next-* and unsafe manifest.file
+  mkdirSync(join(stagingDir, 'staged-next-orphan'), { recursive: true })
+  writeFile(join(stagingDir, 'staged', 'manifest.json'), { version: '0.2.0', file: '../escape.exe', sha512: 'abc' })
+  const rec = await raceUpdater.recover()
+  assert.equal(rec.cleanedPartials, 1)
+  assert.equal(rec.purgedCorrupt, true)
+  assert.equal(existsSync(join(stagingDir, 'staged-next-orphan')), false)
+
+  // Verify updater.mjs and plugin-updates.mjs have zero external npm imports
+  for (const file of ['updater.mjs', 'plugin-updates.mjs']) {
+    const src = readFileSync(new URL(`./${file}`, import.meta.url), 'utf8')
+    for (const [, spec] of src.matchAll(/^\s*import\s+.*?\s+from\s+['"]([^'"]+)['"]/gmu)) {
+      assert.ok(spec.startsWith('node:') || spec.startsWith('.'), `${file} must not import npm package "${spec}"`)
+    }
+  }
+})

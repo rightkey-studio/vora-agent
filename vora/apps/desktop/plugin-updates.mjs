@@ -231,10 +231,10 @@ export function applyStagedPluginUpdate(profileDir, stagingDir, shellVersion, op
         }
         move(join(staged, short), installed)
       }
+      writeJsonAtomic(join(retired, 'backup.json'), backupMeta)
       const backupDir = join(stagingDir, 'backup')
       rmSync(backupDir, REMOVE_OPTIONS)
       renameWithRetry(retired, backupDir)
-      writeJsonAtomic(join(backupDir, 'backup.json'), backupMeta)
       outcome = { kind: 'applied', version }
     } else {
       const held = versionOf(join(target, 'dsh-hub'), '@dsh-plugins/dsh-hub')

@@ -1,7 +1,7 @@
 /**
  * Independent Vora Agent desktop auto-updater.
  *
- * Provides:
+ * Zero-npm-dependency module suitable for running directly inside packaged `app.asar`:
  * - Unsigned macOS redirect to the GitHub release page (KB-278)
  * - Active-task update lock that refuses cutover while tasks, approvals, or uploads are active
  * - Atomic download staging with SHA-512 / SHA-256 and optional signature verification
@@ -15,7 +15,6 @@ import { request as httpsRequest } from 'node:https'
 import { basename, join } from 'node:path'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
-import yaml from 'js-yaml'
 import {
   PRODUCT_RELEASES_URL,
   PRODUCT_UPDATE_CHANNEL,
@@ -46,38 +45,156 @@ export function manualInstallerPage(manifest, platform, version) {
 }
 
 /**
+ * Validate and normalize an update feed URL to http(s) with a trailing slash.
+ * @param {string} raw
+ * @returns {string}
+ */
+export function normalizeFeedUrl(raw) {
+  if (typeof raw !== 'string' || !raw.trim()) {
+    throw new Error('updater: feed URL must be a non-empty string')
+  }
+  const trimmed = raw.trim()
+  const parsed = new URL(trimmed)
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    throw new Error(`updater: feed URL must use http(s): ${trimmed}`)
+  }
+  return trimmed.endsWith('/') ? trimmed : trimmed + '/'
+}
+
+/**
  * Resolve the active update feed URL, honoring the test override environment variable.
  * @param {NodeJS.ProcessEnv} [env]
  * @returns {string}
  */
 export function resolveFeedUrl(env = process.env) {
-  const raw = env[PRODUCT_UPDATE_FEED_OVERRIDE_ENV]?.trim() || PRODUCT_UPDATE_FEED_URL
-  const parsed = new URL(raw)
-  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-    throw new Error(`updater: feed URL must use http(s): ${raw}`)
+  return normalizeFeedUrl(env[PRODUCT_UPDATE_FEED_OVERRIDE_ENV]?.trim() || PRODUCT_UPDATE_FEED_URL)
+}
+
+function isSafeFilename(name) {
+  return typeof name === 'string'
+    && name.length > 0
+    && name !== '.'
+    && name !== '..'
+    && name === basename(name)
+    && !name.includes('/')
+    && !name.includes('\\')
+}
+
+function parseYamlScalar(raw) {
+  const trimmed = raw.trim()
+  if (trimmed === '') return ''
+  if (trimmed.startsWith("'") || trimmed.startsWith('"')) {
+    const quote = trimmed[0]
+    if (trimmed.length < 2 || !trimmed.endsWith(quote)) {
+      throw new Error(`unterminated quoted scalar: ${trimmed}`)
+    }
+    const inner = trimmed.slice(1, -1)
+    return quote === "'" ? inner.replaceAll("''", "'") : inner.replace(/\\(["\\])/gu, '$1')
   }
-  return raw.endsWith('/') ? raw : raw + '/'
+  if (/^[\[{]/u.test(trimmed)) {
+    throw new Error(`unsupported flow collection in channel YAML: ${trimmed}`)
+  }
+  const unquoted = trimmed.replace(/\s+#.*$/u, '').trim()
+  if (/^\d+$/u.test(unquoted)) return Number(unquoted)
+  if (unquoted === 'true') return true
+  if (unquoted === 'false') return false
+  if (unquoted === 'null' || unquoted === '~') return null
+  return unquoted
 }
 
 /**
- * Parse and validate an electron-updater channel YAML (`nightly-mac.yml` or `nightly.yml`).
+ * Parse and validate an electron-updater channel YAML (`nightly-mac.yml` or `nightly.yml`) without external dependencies.
  * @param {string} text Raw YAML text.
  * @returns {{ version: string, url: string, sha512: string, size: number | null, sha256: string | null, signature: string | null }}
  */
 export function parseChannelManifest(text) {
-  let doc
-  try {
-    doc = yaml.load(text, { schema: yaml.JSON_SCHEMA })
-  } catch (error) {
-    throw new Error(`updater: malformed channel YAML: ${error.message}`)
+  if (typeof text !== 'string' || !text.trim()) {
+    throw new Error('updater: malformed channel YAML: empty document')
   }
-  if (!doc || typeof doc !== 'object' || Array.isArray(doc)) {
-    throw new Error('updater: channel YAML must be a mapping')
+  const doc = { files: [] }
+  let inFiles = false
+  let currentFile = null
+  let blockTarget = null // { obj, key, minIndent, chunks, folded }
+
+  const flushBlock = () => {
+    if (!blockTarget) return
+    blockTarget.obj[blockTarget.key] = blockTarget.folded
+      ? blockTarget.chunks.join(' ').trim()
+      : blockTarget.chunks.join('\n').trim()
+    blockTarget = null
   }
+
+  const assignField = (obj, key, rest, fieldIndent) => {
+    const trimmedRest = rest.trim()
+    if (trimmedRest === '>' || trimmedRest === '>-' || trimmedRest === '|' || trimmedRest === '|-') {
+      blockTarget = { obj, key, minIndent: fieldIndent + 1, chunks: [], folded: trimmedRest.startsWith('>') }
+      return
+    }
+    try {
+      obj[key] = parseYamlScalar(rest)
+    } catch (error) {
+      throw new Error(`updater: malformed channel YAML: ${error.message}`)
+    }
+  }
+
+  for (const rawLine of text.split(/\r?\n/u)) {
+    if (!rawLine.trim() || /^\s*#/u.test(rawLine)) continue
+    const indent = rawLine.length - rawLine.trimStart().length
+    const trimmed = rawLine.trim()
+
+    if (blockTarget) {
+      if (indent >= blockTarget.minIndent) {
+        blockTarget.chunks.push(trimmed)
+        continue
+      }
+      flushBlock()
+    }
+
+    if (indent === 0) {
+      inFiles = false
+      currentFile = null
+      const match = /^([A-Za-z0-9_-]+)\s*:\s*(.*)$/u.exec(trimmed)
+      if (!match) throw new Error(`updater: malformed channel YAML line: ${trimmed}`)
+      const [, key, rest] = match
+      if (key === 'files') {
+        if (rest.trim() !== '') throw new Error(`updater: malformed channel YAML files header: ${trimmed}`)
+        inFiles = true
+      } else {
+        assignField(doc, key, rest, 0)
+      }
+      continue
+    }
+
+    if (!inFiles) {
+      if (!/^(?:-\s+)?[A-Za-z0-9_-]+\s*:/u.test(trimmed)) {
+        throw new Error(`updater: malformed channel YAML line: ${trimmed}`)
+      }
+      continue
+    }
+
+    if (trimmed.startsWith('-')) {
+      currentFile = {}
+      doc.files.push(currentFile)
+      const afterDash = trimmed.slice(1).trim()
+      if (afterDash) {
+        const match = /^([A-Za-z0-9_-]+)\s*:\s*(.*)$/u.exec(afterDash)
+        if (!match) throw new Error(`updater: malformed channel YAML file item: ${trimmed}`)
+        assignField(currentFile, match[1], match[2], indent + 2)
+      }
+      continue
+    }
+
+    if (!currentFile) throw new Error(`updater: malformed channel YAML list entry: ${trimmed}`)
+    const match = /^([A-Za-z0-9_-]+)\s*:\s*(.*)$/u.exec(trimmed)
+    if (!match) throw new Error(`updater: malformed channel YAML field: ${trimmed}`)
+    assignField(currentFile, match[1], match[2], indent)
+  }
+  flushBlock()
+
   if (typeof doc.version !== 'string' || !VERSION.test(doc.version)) {
     throw new Error(`updater: invalid version in channel YAML: ${String(doc.version)}`)
   }
-  const primaryFile = Array.isArray(doc.files) && doc.files.length > 0 ? doc.files[0] : null
+  const primaryFile = doc.files.length > 0 ? doc.files[0] : null
   const url = typeof primaryFile?.url === 'string' ? primaryFile.url : (typeof doc.path === 'string' ? doc.path : '')
   const sha512 = typeof primaryFile?.sha512 === 'string' ? primaryFile.sha512 : (typeof doc.sha512 === 'string' ? doc.sha512 : '')
   const size = typeof primaryFile?.size === 'number' && Number.isSafeInteger(primaryFile.size) && primaryFile.size > 0
@@ -249,9 +366,8 @@ export function createDesktopUpdater(options) {
     throw new Error('updater: stagingDir is required')
   }
 
-  const resolvedFeed = options.feedUrl
-    ? (options.feedUrl.endsWith('/') ? options.feedUrl : options.feedUrl + '/')
-    : resolveFeedUrl(env)
+  const resolvedFeed = options.feedUrl !== undefined ? normalizeFeedUrl(options.feedUrl) : resolveFeedUrl(env)
+  const feedOrigin = new URL(resolvedFeed)
   const journalPath = join(stagingDir, 'update-journal.json')
   const stagedDir = join(stagingDir, 'staged')
   const stagedManifestPath = join(stagedDir, 'manifest.json')
@@ -280,11 +396,11 @@ export function createDesktopUpdater(options) {
     })
   }
 
-  function cleanOrphanedPartials() {
+  function cleanOrphanedTempEntries() {
     if (!existsSync(stagingDir)) return 0
     let removed = 0
     for (const entry of readdirSync(stagingDir)) {
-      if (entry.startsWith('incoming-') && entry.endsWith('.part')) {
+      if ((entry.startsWith('incoming-') && entry.endsWith('.part')) || entry.startsWith('staged-next-')) {
         rmSync(join(stagingDir, entry), REMOVE_OPTIONS)
         removed++
       }
@@ -297,7 +413,7 @@ export function createDesktopUpdater(options) {
    */
   async function recover() {
     mkdirSync(stagingDir, { recursive: true, mode: 0o700 })
-    const cleanedPartials = cleanOrphanedPartials()
+    const cleanedPartials = cleanOrphanedTempEntries()
     let rolledBack = false
     let purgedCorrupt = false
 
@@ -313,15 +429,14 @@ export function createDesktopUpdater(options) {
     }
 
     const stagedMeta = readJsonSafe(stagedManifestPath)
-    if (stagedMeta?.file) {
-      const candidate = join(stagedDir, stagedMeta.file)
-      const check = verifyFileDigests(candidate, stagedMeta)
-      if (!check.ok) {
+    if (stagedMeta?.file !== undefined) {
+      if (!isSafeFilename(stagedMeta.file)) {
         rmSync(stagedDir, REMOVE_OPTIONS)
         purgedCorrupt = true
       } else {
-        const sigOk = await verifySignature(candidate, stagedMeta)
-        if (!sigOk) {
+        const candidate = join(stagedDir, stagedMeta.file)
+        const check = verifyFileDigests(candidate, stagedMeta)
+        if (!check.ok || !(await verifySignature(candidate, stagedMeta))) {
           rmSync(stagedDir, REMOVE_OPTIONS)
           purgedCorrupt = true
         }
@@ -333,7 +448,7 @@ export function createDesktopUpdater(options) {
 
   async function checkForUpdates() {
     mkdirSync(stagingDir, { recursive: true, mode: 0o700 })
-    cleanOrphanedPartials()
+    cleanOrphanedTempEntries()
     updateState({ phase: 'checking', error: '', errorCode: null })
     const channelFile = platform === 'darwin' ? `${channel}-mac.yml` : `${channel}.yml`
     try {
@@ -366,9 +481,24 @@ export function createDesktopUpdater(options) {
     }
 
     mkdirSync(stagingDir, { recursive: true, mode: 0o700 })
-    cleanOrphanedPartials()
+    cleanOrphanedTempEntries()
 
-    const filename = basename(new URL(availableMeta.url, resolvedFeed).pathname)
+    const downloadTarget = new URL(availableMeta.url, resolvedFeed)
+    if (downloadTarget.protocol !== 'https:' && downloadTarget.protocol !== 'http:') {
+      updateState({ phase: 'error', error: `updater: unsupported artifact protocol ${downloadTarget.protocol}`, errorCode: 'INVALID_ARTIFACT_URL' })
+      return snapshot()
+    }
+    if (feedOrigin.protocol === 'https:' && downloadTarget.protocol !== 'https:') {
+      updateState({ phase: 'error', error: 'updater: refusing https feed -> http artifact downgrade', errorCode: 'INSECURE_DOWNGRADE' })
+      return snapshot()
+    }
+
+    const filename = basename(downloadTarget.pathname)
+    if (!isSafeFilename(filename)) {
+      updateState({ phase: 'error', error: `updater: unsafe artifact filename "${filename}"`, errorCode: 'INVALID_ARTIFACT_NAME' })
+      return snapshot()
+    }
+
     const existingMeta = readJsonSafe(stagedManifestPath)
     if (existingMeta?.version === availableMeta.version && existingMeta?.file === filename) {
       const existingPath = join(stagedDir, filename)
@@ -377,7 +507,6 @@ export function createDesktopUpdater(options) {
         updateState({ phase: 'verified', stagedFile: existingPath, received: check.size, total: check.size, error: '', errorCode: null })
         return snapshot()
       }
-      // Recover automatically from a corrupted staged file on disk.
       rmSync(stagedDir, REMOVE_OPTIONS)
     }
 
@@ -389,8 +518,7 @@ export function createDesktopUpdater(options) {
     let received = 0
 
     try {
-      const downloadUrl = new URL(availableMeta.url, resolvedFeed).href
-      const stream = await fetchStream(downloadUrl)
+      const stream = await fetchStream(downloadTarget.href)
       const meter = new Transform({
         transform(chunk, _enc, done) {
           received += chunk.length
@@ -481,8 +609,9 @@ export function createDesktopUpdater(options) {
     }
 
     const stagedMeta = readJsonSafe(stagedManifestPath)
-    if (!stagedMeta?.file) {
-      updateState({ phase: 'error', error: 'No verified staged update is ready', errorCode: 'NO_STAGED_UPDATE' })
+    if (!stagedMeta?.file || !isSafeFilename(stagedMeta.file)) {
+      if (stagedMeta?.file) rmSync(stagedDir, REMOVE_OPTIONS)
+      updateState({ phase: 'error', stagedFile: null, error: 'No verified staged update is ready', errorCode: 'NO_STAGED_UPDATE' })
       return { ok: false, status: 'error', reason: 'no-staged-update' }
     }
 
@@ -498,6 +627,13 @@ export function createDesktopUpdater(options) {
       rmSync(stagedDir, REMOVE_OPTIONS)
       updateState({ phase: 'error', stagedFile: null, error: 'Staged artifact signature invalid', errorCode: 'SIGNATURE_INVALID' })
       return { ok: false, status: 'error', reason: 'signature-invalid' }
+    }
+
+    // Re-check lock after async signature verification to close the TOCTOU window.
+    if (lock.isLocked()) {
+      const active = lock.listActive()
+      updateState({ phase: 'deferred', error: 'Update deferred while active operations are running', errorCode: 'ACTIVE_OPERATIONS' })
+      return { ok: false, status: 'deferred', reason: 'active-operations', active }
     }
 
     if (typeof applyInstall !== 'function') {
