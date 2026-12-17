@@ -82,6 +82,11 @@ export async function verifyProducts({ page, host, click, wait, shot, esc }) {
       const route = path => page.locator('.vora-news-page a[href="/' + path + '"]').first().click()
       for (const path of ['all', 'hot', 'daily', 'topics', 'starred', 'admin/sources']) {
         await route(path)
+        if (path === 'topics') {
+          const size = selector => page.locator('.vora-news-root ' + selector).first().evaluate(el => getComputedStyle(el).fontSize)
+          assert.equal(await size('h1.text-ink'), '24px')
+          assert.equal(await size('h2[id^="topics-"]'), '15px')
+        }
         await shot('news-' + path.replace('/', '-'))
       }
       await route('admin/sources/new')
