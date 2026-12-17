@@ -12,3 +12,10 @@
 @media(prefers-reduced-motion:reduce){[data-vora-product] [data-vora-band] [data-vora-band-tabs][data-vora-band-current]::before{transition:none}}
 [data-vora-product] [data-vora-stage-panel]{border-radius:var(--vora-radius-card,16px);background:var(--vora-stage);box-shadow:0 0 0 1px var(--vora-edge-inner,transparent)}
 :where([data-vora-product] [data-vora-stage-panel]){overflow:clip}
+
+/* Let the news page's own CSS layers size its headings and form text. */
+.vora-news-root :is(h1,h2,h3,input,textarea) {
+  font-size:revert-layer;
+  line-height:revert-layer;
+  font-weight:revert-layer;
+}
