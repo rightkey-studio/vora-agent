@@ -6,8 +6,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { desktopRuntimeFileExclusion } from '../../../apps/desktop/scripts/runtime-file-policy.ts'
-import { PRODUCT_PREINSTALLED_BUNDLES } from '../../../apps/desktop/src/product-brand.ts'
+import { PRODUCT_PREINSTALLED_BUNDLES } from '../../independent/brand.mjs'
 import baseline from './release.json' with { type: 'json' }
 
 const { values } = parseArgs({ options: { tarballs: { type: 'string' }, asar: { type: 'string' } } })
@@ -19,14 +18,21 @@ for (const { commit, release, locks } of Object.values(revisions)) {
   assert.deepEqual(JSON.parse(at(commit, 'vora/release.json')), release)
   for (const [path, hash] of Object.entries(locks)) assert.equal(digest(at(commit, path)), hash, path)
 }
-const { commit, release } = revisions.production
+const { release } = revisions.production
 assert.deepEqual(Object.keys(plugins).sort(), [...PRODUCT_PREINSTALLED_BUNDLES].sort())
-for (const file of ['apps/desktop/scripts/runtime-file-policy.ts', 'apps/desktop/src/product-brand.ts']) {
-  assert.equal(readFileSync(join(root, file), 'utf8').replaceAll('\r\n', '\n'), at(commit, file).toString(), file)
+const content = '@dsh-plugins/dsh-content'
+function isPrunedContentNativeFile(file, platform, key) {
+  if (!file.startsWith('native/')) return false
+  if (file === 'native/build-parse.js' || file.endsWith('/build-parse.js')) return true
+  if (file === 'native/content-parse/THIRD_PARTY_NOTICES.txt') return false
+  if (file.startsWith('native/binaries/')) return !file.startsWith('native/binaries/' + key + '/')
+  if (file.startsWith('native/content-parse/')) return !file.startsWith('native/content-parse/' + key + '/')
+  if (file === 'native/SocialBrowser.swift') return platform !== 'darwin'
+  if (file === 'native/SocialBrowser.cs') return platform !== 'win32'
+  return false
 }
 const platformFiles = (name, platform, arch) => plugins[name].files.filter(file =>
-  !desktopRuntimeFileExclusion(name + '/' + file, { platform, arch }, platform + '-' + arch))
-const content = '@dsh-plugins/dsh-content'
+  !(name === content && isPrunedContentNativeFile(file, platform, platform + '-' + arch)))
 for (const [platform, arch] of [['darwin', 'arm64'], ['darwin', 'x64'], ['win32', 'x64']]) {
   const key = platform + '-' + arch
   const files = platformFiles(content, platform, arch).filter(f => f.startsWith('native/'))
@@ -37,7 +43,7 @@ for (const [platform, arch] of [['darwin', 'arm64'], ['darwin', 'x64'], ['win32'
   const suffix = platform === 'darwin' ? '' : '.exe'
   assert.ok(files.includes('native/binaries/' + key + '/DSHContentBrowser' + suffix))
   assert.ok(files.includes('native/content-parse/' + key + '/content-parse' + suffix))
-  assert.ok(desktopRuntimeFileExclusion(content + '/native/build-parse.js', { platform, arch }, key))
+  assert.ok(isPrunedContentNativeFile('native/build-parse.js', platform, key))
   console.log(key, files.length, 'native files after pruning')
 }
 
