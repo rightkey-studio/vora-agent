@@ -380,3 +380,54 @@ test('verifyInstaller validates artifacts directory with nightly-mac.yml, zip, b
   writeFile(zipPath, Buffer.concat([zipBytes, Buffer.from('tamper')]))
   assert.throws(() => verifyChannelMetadata(ymlPath), /SHA-512 mismatch/)
 })
+
+test('stageAppDirectory and builder-config include migration modules and brand.mjs without test files', async t => {
+  const { stageAppDirectory } = await import('./package.mjs')
+  const { pathToFileURL } = await import('node:url')
+  const { existsSync } = await import('node:fs')
+  const fx = createSyntheticApp(t, { target: 'mac-arm64', useAsar: false })
+  const stagedApp = join(fx.root, 'staged-app')
+  await stageAppDirectory({
+    appDir: stagedApp,
+    runtimeDir: fx.runtimeDir,
+    version: release.version,
+    signed: false,
+  })
+
+  for (const rel of [
+    'independent/brand.mjs',
+    'packages/migration/index.mjs',
+    'packages/migration/lock.mjs',
+    'packages/migration/inventory.mjs',
+    'packages/migration/snapshot.mjs',
+    'packages/migration/convert.mjs',
+    'packages/migration/verify.mjs',
+    'packages/migration/rollback.mjs',
+    'apps/desktop/main.mjs',
+    'apps/desktop/updater.mjs',
+    'apps/desktop/plugin-updates.mjs',
+  ]) {
+    assert.ok(existsSync(join(stagedApp, rel)), `staged app must include ${rel}`)
+  }
+  assert.equal(existsSync(join(stagedApp, 'packages/migration/migration.test.mjs')), false, 'staged app must exclude *.test.mjs')
+  assert.equal(existsSync(join(stagedApp, 'apps/desktop/updater.test.mjs')), false, 'staged app must exclude updater.test.mjs')
+
+  // Verify staged modules import cleanly with zero ERR_MODULE_NOT_FOUND.
+  const migrationMod = await import(pathToFileURL(join(stagedApp, 'packages/migration/index.mjs')).href)
+  assert.equal(typeof migrationMod.runMigration, 'function')
+  const updaterMod = await import(pathToFileURL(join(stagedApp, 'apps/desktop/updater.mjs')).href)
+  assert.equal(typeof updaterMod.createDesktopUpdater, 'function')
+  const pluginUpdatesMod = await import(pathToFileURL(join(stagedApp, 'apps/desktop/plugin-updates.mjs')).href)
+  assert.equal(typeof pluginUpdatesMod.applyStagedPluginUpdate, 'function')
+
+  const cfg = createBuilderConfig({
+    target: 'mac-arm64',
+    version: release.version,
+    appDir: stagedApp,
+    runtimeDir: fx.runtimeDir,
+    outputDir: join(fx.root, 'out'),
+    signed: false,
+  })
+  assert.ok(cfg.files.includes('packages/migration/**/*'), 'builder-config files must include packages/migration/**/*')
+  assert.ok(cfg.files.includes('independent/brand.mjs'), 'builder-config files must include independent/brand.mjs')
+})

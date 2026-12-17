@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Pack the preinstalled plugins into vora/.build/plugin-tarballs, the extra input
- * directory apps/desktop/scripts/prepare-package-set.ts reads (VORA-PATCH preinstall).
+ * Pack the preinstalled plugins into vora/.build/plugin-tarballs for the independent packager
+ * and plugin hot-update releases.
  *
  * Usage: node vora/scripts/pack-plugins.mjs [--from <plugins directory>]
  * The default source is vora/packages, the migrated plugin workspace; each bundle @dsh-plugins/<name> lives in <name>/.
@@ -14,7 +14,7 @@ import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { PRODUCT_PREINSTALLED_BUNDLES as bundles } from '../../apps/desktop/src/product-brand.ts'
+import { PRODUCT_PREINSTALLED_BUNDLES as bundles } from '../independent/brand.mjs'
 import { productRelease } from './plugin-release.mjs'
 import { verifyWindowsBrowser } from '../packages/dsh-content/dsh/social-browser.js'
 import { buildParseBinaries } from '../packages/dsh-content/native/build-parse.js'

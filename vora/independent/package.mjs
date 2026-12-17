@@ -162,7 +162,7 @@ export async function stageAppDirectory({ appDir, runtimeDir, version, signed = 
   mkdirSync(resolvedApp, { recursive: true })
 
   await buildClient(join(resolvedApp, 'apps', 'client'))
-  for (const rel of ['apps/desktop', 'apps/host', 'packages/client-api', 'packages/runtime-adapter']) {
+  for (const rel of ['apps/desktop', 'apps/host', 'packages/client-api', 'packages/runtime-adapter', 'packages/migration']) {
     cpSync(join(VORA_ROOT, rel), join(resolvedApp, rel), {
       recursive: true,
       filter: file => !EXCLUDED_APP_BASENAME.test(basename(file)),

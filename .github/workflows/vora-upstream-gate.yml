@@ -1,6 +1,6 @@
 # Checks every PR (upstream syncs included) can still be the next Vora Agent:
-# the upstream change registry holds, the Desktop shell type-checks, the plugins
-# pass their checks, and a macOS app assembles with the preinstalled plugins.
+# the upstream change registry holds, the plugins pass their checks, and the
+# independent client unit tests and macOS installer bundle assemble and verify.
 name: Vora · Gate
 
 on:
@@ -39,11 +39,20 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version-file: vora/.node-version
           cache: pnpm
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: vora/packages/dsh-content/resolver/go.mod
+          cache-dependency-path: vora/packages/dsh-content/resolver/go.sum
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec tsc -p tsconfig.host.json
-      - run: node vora/scripts/package.mjs mac-arm64 --dir
+      - run: npm ci --prefix vora
+      - name: Independent client & migration unit tests
+        run: node --test vora/packages/migration/migration.test.mjs vora/independent/verify-installer.test.mjs vora/apps/desktop/updater.test.mjs vora/apps/desktop/desktop.test.mjs
+      - name: Assemble and verify independent macOS bundle
+        run: node vora/scripts/package.mjs mac-arm64 --dir

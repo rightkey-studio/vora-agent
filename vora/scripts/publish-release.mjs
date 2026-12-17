@@ -32,10 +32,13 @@ import { createRequire } from 'node:module'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { PRODUCT_UPDATE_FEED_URL } from '../../apps/desktop/src/product-brand.ts'
-import { PRODUCT_UPSTREAM, PRODUCT_VERSION } from '../../apps/desktop/scripts/product-release.mjs'
+import { PRODUCT_UPDATE_FEED_URL } from '../independent/brand.mjs'
+import releaseManifest from '../release.json' with { type: 'json' }
 import { releaseNotes } from './changelog.mjs'
 import { pluginFeed, productRelease } from './plugin-release.mjs'
+
+const PRODUCT_VERSION = releaseManifest.version
+const PRODUCT_UPSTREAM = releaseManifest.upstream
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const ARTIFACTS = join(ROOT, 'vora', '.build', 'artifacts')
@@ -107,7 +110,7 @@ function stage(names) {
 }
 
 function finish() {
-  const yaml = createRequire(join(ROOT, 'apps', 'desktop', 'package.json'))('js-yaml')
+  const yaml = createRequire(join(ROOT, 'vora', 'package.json'))('js-yaml')
   const release = productRelease()
   const draft = draftRelease()
   const uploaded = new Map(draft.assets.filter(asset => asset.state === 'uploaded').map(asset => [asset.name, asset.size]))
