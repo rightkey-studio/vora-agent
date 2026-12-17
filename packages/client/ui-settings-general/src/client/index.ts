@@ -35,10 +35,12 @@ import { createSettingsShellStore } from './shell-store.ts'
 import { SettingsRoot } from './SettingsRoot.tsx'
 import { DesktopUpdateBadge } from './DesktopUpdateIndicator.tsx'
 import type { DesktopUpdateBridge } from '../types.ts'
+import { DesktopChannelSource } from './desktop-channel-source.ts'
+import { DesktopChannelRow, DesktopChannelToast } from './DesktopChannelRow.tsx'
 import { DesktopUpdateSource } from './desktop-update-source.ts'
 import { CloseLabel, HeaderContent, TriggerContent } from './chrome.tsx'
 import { GeneralSection } from './GeneralSection.tsx'
-import { AppearanceSection, PersonalizationSection } from './ProductSections.tsx' // VORA-PATCH(settings-layout)
+import { CurrentVersionRow } from './CurrentVersionRow.tsx'
 import { DeveloperToolsRow, type DeveloperToolsRowInjected } from './DeveloperToolsRow.tsx'
 import { SettingsDocumentAction } from './SettingsDocumentAction.tsx'
 import type { SettingsDocumentActionInjected } from './SettingsDocumentAction.tsx'
@@ -95,14 +97,29 @@ export function apply(ctx: ClientContext): void {
       },
     }),
   }, DeveloperToolsRow))
-  // VORA-PATCH(settings-layout): the running version shows on the product's Updates page (dsh-hub).
+  // Version information follows the core preferences.
+  ctx.slots.inject('settings.general.item', () => ctx.slots.register({
+    name: 'settings.general.item', id: 'current-version', order: 100, locale: NS,
+  }, CurrentVersionRow))
   ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'ui-settings-general: dictionaries')
   const connection = ctx.get('connection') as ConnectionHandle
   const carrier = (globalThis as typeof globalThis & { dshDesktop?: { protocolVersion: number; updates?: DesktopUpdateBridge } }).dshDesktop
   const desktopUpdate = new DesktopUpdateSource(carrier?.protocolVersion === 1 ? carrier.updates : undefined)
   ctx.effect(() => () => { desktopUpdate.dispose() }, 'ui-settings-general: desktop update carrier')
-  // VORA-PATCH(update-card): Vora Agent publishes one channel and every build follows it (VORA-PATCH(update-feed)), so
-  // the channel row and its notices are not mounted: there is no choice to show and nothing for a notice to open.
+  const channelBridge = carrier?.protocolVersion === 1 ? carrier.updates?.channels : undefined
+  if (channelBridge !== undefined) {
+    const channel = new DesktopChannelSource(channelBridge)
+    ctx.effect(() => () => { channel.dispose() }, 'ui-settings-general: desktop channel')
+    ctx.slots.inject('settings.general.item', () => ctx.slots.register({
+      name: 'settings.general.item', id: 'desktop-update-channel', order: 95, locale: NS,
+      inject: () => ({ hooks: { channel: channel.store }, select: (value: 'nightly' | 'stable') => channel.select(value) }),
+    }, DesktopChannelRow))
+    ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+      name: 'shell.overlay', id: 'desktop-channel-toast', locale: NS,
+      inject: () => ({ hooks: { channel: channel.store },
+        dismiss: (sequence: number) => { channel.dismissNotice(sequence) }, openConfiguration: () => { desktopUpdate.open() } }),
+    }, DesktopChannelToast))
+  }
 
   ctx.slots.inject('sidebar.toggle.badge', () => ctx.slots.register({
     name: 'sidebar.toggle.badge', locale: NS,
@@ -254,24 +271,6 @@ export function apply(ctx: ClientContext): void {
     locale: NS,
     children: { 'settings.general.item': { kind: 'list', scope: 'root' } },
   }, GeneralSection))
-  // VORA-PATCH(settings-layout): Appearance and Personalization follow General; their rows and
-  // blocks come from the features that own them (ui-theme, ui-agent-preset, Vora plugins).
-  ctx.slots.inject('settings.section', () => ctx.slots.register({
-    name: 'settings.section',
-    id: 'appearance',
-    order: 1,
-    label: () => t('appearance.nav'),
-    locale: NS,
-    children: { 'settings.appearance.item': { kind: 'list', scope: 'root' } },
-  }, AppearanceSection))
-  ctx.slots.inject('settings.section', () => ctx.slots.register({
-    name: 'settings.section',
-    id: 'personalization',
-    order: 2,
-    label: () => t('personalization.nav'),
-    locale: NS,
-    children: { 'settings.personalization.item': { kind: 'list', scope: 'root' } },
-  }, PersonalizationSection))
   // The page's module system applies no plugin update from another Host release; this dialog offers the reload.
   const releasePromptInjected = (): HostReleasePromptInjected => ({
     dismissRelease: () => { ctx.modules.entries.dismissRelease() },

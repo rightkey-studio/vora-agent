@@ -14,7 +14,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { PRODUCT_PREINSTALLED_BUNDLES } from '../../apps/desktop/src/product-brand.ts'
+import { PRODUCT_PREINSTALLED_BUNDLES } from '../independent/brand.mjs'
 import { compareVersions } from '../packages/dsh-hub/dsh/changelog.js'
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -22,6 +22,14 @@ export const PLUGIN_ARTIFACTS = join(ROOT, 'vora', '.build', 'artifacts', 'plugi
 const VERSION = /^\d+\.\d+\.\d+$/u
 // A hot update brings plugin code only: its dependencies keep resolving to the installer's copies.
 const DEPENDENCY_FIELDS = ['dependencies', 'optionalDependencies', 'peerDependencies']
+const SHELL_PATHS = [
+  'vora/apps/desktop',
+  'vora/apps/host',
+  'vora/independent',
+  'vora/packages/client-api',
+  'vora/packages/runtime-adapter',
+  'vora/packages/migration',
+]
 
 /**
  * A release.json document, checked. `installers` defaults to `shell === version`, which is how release.json
@@ -67,9 +75,13 @@ function shellChange(shell) {
   const tag = `v${shell}`
   try { git('rev-parse', '--verify', '--quiet', `refs/tags/${tag}^{commit}`) }
   catch { return `the installer tag ${tag} does not exist` }
-  // .github only drives CI; nothing under it ships in the installer.
-  const outside = git('diff', '--name-only', tag, 'HEAD', '--', '.', ':(exclude)vora', ':(exclude).github').trim()
-  if (outside !== '') return `files outside vora/ and .github/ changed since ${tag}, so this needs a new shell:\n${outside}`
+  const shellDiff = git('diff', '--name-only', tag, 'HEAD', '--', ...SHELL_PATHS).trim()
+  if (shellDiff !== '') return `independent shell/runtime files changed since ${tag}, so this needs a new shell:\n${shellDiff}`
+  const previousRelease = JSON.parse(git('show', `${tag}:vora/release.json`))
+  const currentRelease = JSON.parse(readFileSync(join(ROOT, 'vora', 'release.json'), 'utf8'))
+  if (previousRelease?.upstream?.commit !== currentRelease?.upstream?.commit) {
+    return `vora/release.json upstream commit changed since ${tag}, so this needs a new shell`
+  }
   for (const name of PRODUCT_PREINSTALLED_BUNDLES) {
     const path = `${pluginDirectory(name)}/package.json`
     const before = JSON.parse(git('show', `${tag}:${path}`))

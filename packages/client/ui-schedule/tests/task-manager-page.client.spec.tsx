@@ -1901,7 +1901,7 @@ describe('Mock detail metrics shared with the task list', () => {
     const tab = rule('filterTab')
     expect(tab).toMatch(/height:\s*28px;/)
     expect(tab).toMatch(/padding:\s*0 10px;/)
-    expect(tab).toMatch(/border-radius:\s*999px;/) // VORA-PATCH(radius-scale): the chip is a full-round capsule
+    expect(tab).toMatch(/border-radius:\s*14px;/)
     expect(tab).toMatch(/font-size:\s*14px;/)
     // The selected chip keeps the chip's own weight; only the fill marks it.
     expect(rule('filterTabActive')).not.toMatch(/font-weight/)

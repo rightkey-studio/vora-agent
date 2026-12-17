@@ -83,7 +83,6 @@ function createProductApi(): DshDesktopProductApi {
         return () => { ipcRenderer.off(DESKTOP_IPC.updatesPresentation, handle) }
       },
     },
-    relaunch: () => ipcRenderer.invoke(DESKTOP_IPC.relaunch) as Promise<void>, // VORA-PATCH(plugin-updates)
   }
 }
 
@@ -91,6 +90,14 @@ if (location.protocol === `${SCHEME}:` && location.hostname === 'app') {
   contextBridge.exposeInMainWorld('dshOnboarding', {
     hasApiKey: () => ipcRenderer.invoke(DESKTOP_IPC.onboardingApiKey) as Promise<boolean>,
     setActive: (active: boolean) => { ipcRenderer.send(DESKTOP_IPC.onboardingActive, active) },
+  })
+  ipcRenderer.on(DESKTOP_IPC.enterWorkspace, () => {
+    const body = document.body
+    const previous = body.getAttribute('tabindex')
+    body.tabIndex = -1
+    body.focus({ preventScroll: true })
+    if (previous === null) body.removeAttribute('tabindex')
+    else body.setAttribute('tabindex', previous)
   })
   syncWindowsAppearance()
   if (process.platform === 'win32') installMandatoryUpdateOverlay()

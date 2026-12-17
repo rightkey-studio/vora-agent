@@ -1,11 +1,10 @@
 /**
- * Appearance preference row registered into the General section item slot:
- * title + a three-way segmented choice.
+ * Appearance preference row registered into the General section item slot
+ * (figma 501:30012 'Frame 2117131228'): title + three preference cubes.
  * Registered by this package — the theme feature owns its own settings
  * surface. Selection follows the persisted preference, never the resolved
  * active theme.
  */
-import type { CSSProperties } from 'react'
 import clsx from 'clsx'
 import {
   IconDarkOutlineMedium, IconFollowsystemOutlineMedium, IconLightOutlineMedium,
@@ -28,7 +27,7 @@ export type AppearanceRowComponentProps =
   PropsRuntime<'settings.general.item'> & PropsStore<ReturnType<typeof createAppearanceRowStore>>
   & PropsLocale<'settings.theme'> & AppearanceRowInjected
 
-/** Segment order and icons: Light, Dark, System. */
+/** Cube order and icons (figma 501:30015-30017: Light, Dark, System). */
 const CUBES: readonly { id: ThemePreference; labelKey: ThemeKey; Icon: typeof IconLightOutlineMedium }[] = [
   { id: 'light', labelKey: 'appearance.light', Icon: IconLightOutlineMedium },
   { id: 'dark', labelKey: 'appearance.dark', Icon: IconDarkOutlineMedium },
@@ -42,27 +41,19 @@ const CUBES: readonly { id: ThemePreference; labelKey: ThemeKey; Icon: typeof Ic
  */
 export function AppearanceRow({ t, setTheme, useStore }: AppearanceRowComponentProps) {
   const preference = useStore(s => s.preference)
-  const selected = CUBES.findIndex(cube => cube.id === preference)
-  // VORA-PATCH(appearance-segments): one settings row, title beside a three-way segmented choice instead of three large cubes.
   return (
     <div className={css.group}>
       <div className={css.title}>{t('appearance.title')}</div>
-      <div
-        role="group"
-        aria-label={t('appearance.title')}
-        className={css.segments}
-        style={{ '--appearance-index': String(Math.max(selected, 0)) } as CSSProperties}
-      >
-        {selected >= 0 ? <span aria-hidden="true" className={css.indicator} /> : null}
+      <div className={css.cubeRow}>
         {CUBES.map(({ id, labelKey, Icon }) => (
           <button
             key={id}
             type="button"
-            className={clsx(css.segment, preference === id && css.selected)}
+            className={clsx(css.themeCube, preference === id && css.selected)}
             aria-pressed={preference === id}
             onClick={() => { setTheme(id) }}
           >
-            <Icon size={14} />
+            <Icon />
             {t(labelKey)}
           </button>
         ))}

@@ -1,11 +1,10 @@
-/* Appearance row: title beside the segmented choice, pad 16/0, hairline
- * separator; the section column strips it when last. */
+/* Appearance row (figma 'Frame 2117131228': title + cube row, column gap 8,
+ * pad 16/0, hairline separator; the section column strips it when last). */
 
 .group {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  flex-direction: column;
+  gap: 8px;
   padding: 16px 0;
   border-bottom: 0.5px solid var(--dsw-alias-border-l2);
 }
@@ -17,69 +16,53 @@
   color: var(--dsw-alias-label-primary);
 }
 
-/* VORA-PATCH(appearance-segments): the choice is the host segmented look (translucent track, one raised indicator
- * that slides under the selected segment), sized to the widest label so the indicator is placed arithmetically. */
-.segments {
-  position: relative;
-  display: inline-grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  gap: 2px;
-  padding: 3px;
-  border-radius: var(--dsw-radius-md);
-  background: var(--dsw-alias-interactive-bg-hover);
+.cubeRow {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
-.indicator {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: calc((100% - 6px - 4px) / 3);
-  height: calc(100% - 6px);
-  border-radius: var(--dsw-radius-sm);
-  background: var(--dsw-alias-bg-layer-1);
-  box-shadow: var(--dsw-elevation-soft);
-  transform: translateX(calc(var(--appearance-index) * (100% + 2px)));
-  transition: transform 160ms ease;
-  pointer-events: none;
-}
-
-.segment {
+/* Appearance cube (figma '.Selector Cube' 276x82, pad 20/32, centered
+ * icon-over-label column, gap 4); flexed down from the figma width so all
+ * three sit on one row in the 800 panel, wrapping when narrower. */
+.themeCube {
   box-sizing: border-box;
-  position: relative;
-  z-index: 1;
-  display: inline-flex;
+  flex: 1 1 180px;
+  display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  height: 28px;
-  min-height: 0;
-  padding: 0 14px;
-  border: 0;
-  border-radius: var(--dsw-radius-sm);
+  gap: 4px;
+  padding: 20px 32px;
+  border: 0.5px solid var(--dsw-alias-border-l4);
+  border-radius: var(--dsw-radius-xl);
   background: transparent;
   font: inherit;
-  font-size: 13px;
-  line-height: 20px;
-  white-space: nowrap;
-  color: var(--dsw-alias-label-secondary);
-  cursor: pointer;
-  transition: color 120ms ease;
-}
-
-.selected {
+  font-size: 14px;
+  line-height: 22px;
   color: var(--dsw-alias-label-primary);
+  cursor: pointer;
 }
 
 @media (hover: hover) {
-  .segment:hover {
-    color: var(--dsw-alias-label-primary);
+  .themeCube:hover:not(.selected) {
+    background: var(--dsw-alias-interactive-bg-hover);
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .indicator,
-  .segment {
-    transition: none;
+/* Selected cube: platform fill + the selected border. */
+.selected {
+  background: var(--dsw-alias-bg-module-platform);
+  border-color: var(--dsw-alias-border-selected);
+}
+
+/* Narrow settings panel: all three cubes share one row instead of wrapping to
+   two. The equal basis and the tighter horizontal padding keep a four-glyph
+   label ("跟随系统") on one line at a 390px viewport. */
+@media (max-width: 767px) {
+  :global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .themeCube {
+    flex: 1 1 0;
+    padding: 12px 6px;
   }
 }

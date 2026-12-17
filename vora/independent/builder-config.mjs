@@ -199,6 +199,7 @@ export function createBuilderConfig(options) {
       'apps/client/**/*',
       'packages/client-api/**/*',
       'packages/runtime-adapter/**/*',
+      'packages/migration/**/*',
       '!**/*.test.mjs',
       '!**/*-smoke.mjs',
       '!**/smoke.mjs',

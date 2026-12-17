@@ -10,8 +10,8 @@ const failure = code => Object.assign(new Error(code), { code })
 const uncertain = operation => /\/(send|steer|create|save|respond|interrupt|compact|set|execute|write|remove|delete|submit|resume)$/.test(operation)
 
 /** Own the child lifetime independently of window reloads and renderer requests. */
-export function createSupervisor({ runtime, home, emit = () => {}, testMode = false }) {
-  if (!isAbsolute(runtime) || !isAbsolute(home)) throw failure('invalid-home')
+export function createSupervisor({ runtime, home, pluginsHome = join(home, 'plugins'), extraEnv = {}, emit = () => {}, testMode = false }) {
+  if (!isAbsolute(runtime) || !isAbsolute(home) || !isAbsolute(pluginsHome)) throw failure('invalid-home')
   let state = 'stopped'
   let child, ready, stopped, generation, restart
   let capabilities = []
@@ -27,7 +27,7 @@ export function createSupervisor({ runtime, home, emit = () => {}, testMode = fa
     if (child) return Promise.reject(failure('host-closing'))
     clearTimeout(restart)
     mkdirSync(home, { recursive: true, mode: 0o700 })
-    const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1', VORA_LOCAL_AUTH_COMPLETION: '1', DSH_HOME: home, DSH_PLUGINS_HOME: join(home, 'plugins') }
+    const env = { ...process.env, ...extraEnv, ELECTRON_RUN_AS_NODE: '1', VORA_LOCAL_AUTH_COMPLETION: '1', DSH_HOME: home, DSH_PLUGINS_HOME: pluginsHome }
     for (const key of ['NODE_OPTIONS', 'NODE_PATH', 'VORA_DESKTOP_TEST', 'DSH_CLIENT_VERSION', 'DSH_PRIMARY_RUNTIME']) delete env[key]
     if (testMode) env.DSH_VORA_PROVIDER = 'mock'
     const worker = fork(join(import.meta.dirname, 'child.mjs'), [], {

@@ -154,7 +154,7 @@
   min-height: 222px;
   padding: 48.5px 32.5px 64.5px;
   border: 0;
-  border-radius: var(--dsw-radius-panel); /* VORA-PATCH(radius-scale): cards share the panel step */
+  border-radius: 32px;
   background: var(--dsw-alias-onboarding-card-fill);
   box-shadow: 8px 8px 24px color-mix(in srgb, var(--dsw-alias-onboarding-accent) 8%, transparent),
     4px 4px 12px color-mix(in srgb, var(--dsw-alias-onboarding-accent) 4%, transparent);
@@ -254,7 +254,7 @@
 .confirmation { padding: 22px 24px 0; color: var(--dsw-alias-label-primary); }
 .confirmationHeading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
 .confirmation h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 500; }
-.confirmationClose { display: flex; align-items: center; justify-content: center; flex: none; width: 28px; height: 28px; border: 0; border-radius: 50%; corner-shape: round; /* VORA-PATCH(radius-scale): a round button is a circle */ background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; }
+.confirmationClose { display: flex; align-items: center; justify-content: center; flex: none; width: 28px; height: 28px; border: 0; border-radius: 28px; background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; }
 @media (hover: hover) {
   .confirmationClose:hover { background: var(--dsw-alias-interactive-bg-hover); }
 }
@@ -338,7 +338,7 @@
   width: 24px;
   height: 24px;
   border: 2px solid var(--dsw-alias-onboarding-checkbox-border);
-  border-radius: var(--dsw-radius-xs); /* VORA-PATCH(radius-scale): checkboxes take the xs step */
+  border-radius: 6px;
   background: transparent;
   color: var(--dsw-alias-label-primary-foreground);
   pointer-events: none;

@@ -2,43 +2,82 @@
 import { app, BrowserWindow, dialog, ipcMain, protocol, screen, session, shell } from 'electron'
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { isAbsolute, join, resolve } from 'node:path'
+import { dirname, isAbsolute, join, resolve } from 'node:path'
+import {
+  PRODUCT_APP_ID,
+  PRODUCT_FEED_URL_ENV,
+  PRODUCT_HOME_DIRECTORY,
+  PRODUCT_PLUGIN_STAGING_DIRECTORY,
+  PRODUCT_PLUGIN_STAGING_ENV,
+  PRODUCT_PROFILE_NAME,
+  PRODUCT_SHELL_VERSION_ENV,
+} from '../../independent/brand.mjs'
 import { createSupervisor } from '../host/supervisor.mjs'
+import { runMigration } from '../../packages/migration/index.mjs'
 import { createWorkspace } from '../../packages/runtime-adapter/index.mjs'
 import { openSettingsDocument } from './settings-document.mjs'
 import { createBridge } from './bridge.mjs'
 import { installMenu, messages } from './menu.mjs'
+import { applyStagedPluginUpdate } from './plugin-updates.mjs'
 import { bounds, entry, failure, isOpenLink, resource } from './security.mjs'
+import { createDesktopUpdater, createUpdateLock, resolveFeedUrl } from './updater.mjs'
 
 const testDirectory = process.env.VORA_DESKTOP_TEST
 const testMode = testDirectory !== undefined
+const independentHomeOverride = !testMode && process.env.VORA_INDEPENDENT_HOME?.trim()
+  ? resolve(process.env.VORA_INDEPENDENT_HOME.trim())
+  : undefined
 const report = { ok: false, phase: 'initializing', checks: [] }
+const appRoot = resolve(import.meta.dirname, '../..')
 const client = resolve(import.meta.dirname, '../client')
 const icon = resolve(import.meta.dirname, '../../icon.png')
 const runtime = join(process.resourcesPath, 'runtime')
-let window, supervisor, workspace, bridge, tray, timeout
+const appManifest = (() => {
+  try { return JSON.parse(readFileSync(join(appRoot, 'package.json'), 'utf8')) }
+  catch { return {} }
+})()
+const shellVersion = typeof appManifest.version === 'string' && /^\d+\.\d+\.\d+$/u.test(appManifest.version)
+  ? appManifest.version
+  : '0.0.0'
+let window, supervisor, workspace, bridge, tray, timeout, updater
+const updateLock = createUpdateLock()
 let stopping = false
 let finished = false
 let linkPending = process.argv.some(isOpenLink)
 
-function dataRoot() {
-  if (!testMode) return join(homedir(), '.vora-agent-independent')
-  if (!isAbsolute(testDirectory)) throw Error('Invalid desktop test directory')
-  const root = realpathSync(testDirectory)
-  const marker = join(root, '.vora-desktop-test')
-  if (!readdirSync(root).length) writeFileSync(marker, 'isolated\n', { flag: 'wx' })
-  if (readFileSync(marker, 'utf8') !== 'isolated\n') throw Error('Desktop test requires an isolated directory')
-  return root
+function resolvePaths() {
+  if (testMode) {
+    if (!isAbsolute(testDirectory)) throw Error('Invalid desktop test directory')
+    const root = realpathSync(testDirectory)
+    const marker = join(root, '.vora-desktop-test')
+    if (!readdirSync(root).length) writeFileSync(marker, 'isolated\n', { flag: 'wx' })
+    if (readFileSync(marker, 'utf8') !== 'isolated\n') throw Error('Desktop test requires an isolated directory')
+    const home = join(root, 'home')
+    const userData = join(root, 'desktop')
+    return { root, home, pluginsHome: join(home, 'plugins'), userData, isolateUserData: true }
+  }
+  if (independentHomeOverride) {
+    const home = process.env.DSH_HOME?.trim() ? resolve(process.env.DSH_HOME.trim()) : independentHomeOverride
+    const pluginsHome = process.env.DSH_PLUGINS_HOME?.trim() ? resolve(process.env.DSH_PLUGINS_HOME.trim()) : join(home, 'plugins')
+    const userData = join(independentHomeOverride, 'desktop')
+    return { root: independentHomeOverride, home, pluginsHome, userData, isolateUserData: true }
+  }
+  const home = process.env.DSH_HOME?.trim() ? resolve(process.env.DSH_HOME.trim()) : join(homedir(), PRODUCT_HOME_DIRECTORY)
+  const pluginsHome = process.env.DSH_PLUGINS_HOME?.trim() ? resolve(process.env.DSH_PLUGINS_HOME.trim()) : join(homedir(), '.dsh-plugins')
+  const userData = app.getPath('userData')
+  return { root: home, home, pluginsHome, userData, isolateUserData: false }
 }
 
-const root = dataRoot()
-const home = testMode ? join(root, 'home') : root
-const userData = join(root, 'desktop')
+const { root, home, pluginsHome, userData, isolateUserData } = resolvePaths()
 const stateFile = join(userData, 'window.json')
+const pluginStagingDir = join(home, PRODUCT_PLUGIN_STAGING_DIRECTORY)
+const managedProfileDir = join(home, 'profiles', PRODUCT_PROFILE_NAME)
 mkdirSync(userData, { recursive: true, mode: 0o700 })
-app.setPath('userData', userData)
-app.setPath('sessionData', userData)
-if (process.platform === 'win32') app.setAppUserModelId('studio.rightkey.vora-agent')
+if (isolateUserData) {
+  app.setPath('userData', userData)
+  app.setPath('sessionData', userData)
+}
+if (process.platform === 'win32') app.setAppUserModelId(PRODUCT_APP_ID)
 app.enableSandbox()
 protocol.registerSchemesAsPrivileged([{ scheme: 'vora-ui', privileges: {
   standard: true, secure: true, supportFetchAPI: true, stream: true,
@@ -97,6 +136,7 @@ function exit(code) {
 async function shutdown(code) {
   if (finished || stopping) return
   stopping = true
+  const releaseShutdown = updateLock.acquire('shutdown', 'app-exit')
   try {
     bridge?.close()
     await workspace?.close()
@@ -106,8 +146,10 @@ async function shutdown(code) {
       await window.webContents.session.flushStorageData()
     }
     if (code === 0 && testMode) report.phase = 'closed'
+    releaseShutdown()
     exit(code)
   } catch (error) {
+    releaseShutdown()
     if (testMode) {
       report.error = failure(error).code
       exit(1)
@@ -120,8 +162,68 @@ async function shutdown(code) {
 
 function startupFailure(error) {
   report.error = failure(error).code
-  if (!testMode) dialog.showErrorBox('Vora Agent', messages().failed)
+  if (!testMode) {
+    const detail = typeof error?.startupMessage === 'string' && error.startupMessage
+      ? error.startupMessage
+      : messages().failed
+    dialog.showErrorBox('Vora Agent', detail)
+  }
   void shutdown(1)
+}
+
+function hasPendingMigrationJournal() {
+  const journalPath = join(dirname(home), '.vora-migration', 'migration-journal.json')
+  if (!existsSync(journalPath)) return false
+  try {
+    const journal = JSON.parse(readFileSync(journalPath, 'utf8'))
+    return Boolean(journal && journal.state !== 'committed' && journal.state !== 'rolled-back')
+  } catch {
+    return true
+  }
+}
+
+function needsStartupMigration() {
+  if (hasPendingMigrationJournal()) return true
+  if (existsSync(managedProfileDir)) return false
+  return existsSync(join(home, 'profiles', 'desktop'))
+    || existsSync(join(home, 'sessions'))
+    || existsSync(join(pluginsHome, 'assistant'))
+}
+
+async function runStartupMigration() {
+  if (!needsStartupMigration()) return
+  const release = updateLock.acquire('migration', 'startup')
+  try {
+    await runMigration({
+      userDataDir: userData,
+      homeDir: home,
+      pluginsDir: pluginsHome,
+      runtimeDir: runtime,
+    })
+  } catch (error) {
+    const code = typeof error?.code === 'string' ? error.code : 'MIGRATION_ERROR'
+    const message = typeof error?.message === 'string' && error.message ? error.message : 'Unknown migration error'
+    const stateDir = join(dirname(home), '.vora-migration')
+    error.startupMessage = `${messages().failed}\n\n[${code}] ${message}\nMigration state: ${stateDir}`
+    throw error
+  } finally {
+    release()
+  }
+}
+
+async function prepareUpdates() {
+  updater = createDesktopUpdater({
+    currentVersion: shellVersion,
+    manifest: appManifest,
+    stagingDir: join(userData, 'desktop-updates'),
+    lock: updateLock,
+  })
+  await updater.recover()
+  try {
+    applyStagedPluginUpdate(managedProfileDir, pluginStagingDir, shellVersion, { lock: updateLock })
+  } catch (error) {
+    console.error('desktop: staged plugin update failed', error)
+  }
 }
 
 function createWindow() {
@@ -179,9 +281,23 @@ function createWindow() {
 }
 
 async function start() {
+  if (!testMode) {
+    report.phase = 'migration'
+    await runStartupMigration()
+    if (stopping) return
+    report.phase = 'updates'
+    await prepareUpdates()
+    if (stopping) return
+  }
   report.phase = 'host'
   mkdirSync(home, { recursive: true, mode: 0o700 })
-  supervisor = createSupervisor({ runtime, home, emit: send, testMode })
+  mkdirSync(pluginsHome, { recursive: true, mode: 0o700 })
+  const extraEnv = {
+    [PRODUCT_SHELL_VERSION_ENV]: shellVersion,
+    [PRODUCT_FEED_URL_ENV]: resolveFeedUrl(),
+    [PRODUCT_PLUGIN_STAGING_ENV]: pluginStagingDir,
+  }
+  supervisor = createSupervisor({ runtime, home, pluginsHome, extraEnv, emit: send, testMode })
   await supervisor.start()
   if (stopping) return
   report.phase = 'window'

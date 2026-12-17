@@ -42,7 +42,7 @@ M4 和 M5 共用 M2、M3 的接口。按本轮执行要求，M4 验收通过后�
 | M3 | 设计系统、应用外壳和页面生命周期 | 12–20 | 通过，见 M3 验收记录 |
 | M4 | 伙伴与任务 12–22，宿主用户功能 12–22 | 24–44 | macOS 通过，见 M4 验收记录 |
 | M5 | 登录与设置 10–18，业务产品 12–20 | 22–38 | 验证中 |
-| M6 | 安装更新 9–16，数据及双平台回归 12–22 | 21–38 | 待实施 |
+| M6 | 安装更新 9–16，数据及双平台回归 12–22 | 21–38 | macOS 工程验证完成（待 Windows 实机/签名/更新源切换），见 M6 验收记录 |
 | M7 | 选择性更新与持续兼容测试 | 首次建设计入 M1、M6 | 待实施 |
 | M8 | 业务插件改为 Vora 自带 App | M6 后评估 | 待实施 |
 
@@ -294,6 +294,24 @@ macOS 已验证两个伙伴、普通任务和两个项目的记忆与目录隔�
 - M0 各类样本的对象数量、附件摘要和关联完整。旧会话能继续，新任务可保存。连续执行两次迁移没有重复对象。模拟进程中断、磁盘不足和损坏样本后可安全恢复或停止。
 - 回退时关闭新 Host。新数据仍兼容时按已验证路径恢复旧程序。不可逆写入发生后，单独保全新增数据，告知用户受影响范围并取得恢复确认，再恢复匹配的程序和快照。恢复后重新验证关键任务。
 - 发布责任人记录支持版本、平台、签名、校验摘要、升级路径、已知限制和恢复结果。所有阻断项关闭后切换用户更新源的发布内容。
+
+### M6 验收记录
+
+2026-12-18，macOS arm64 工程与离线验证完成。**阶段状态为验证中**（M5 真实账号现场验收与 Windows 实机/签名/更新源切换保留为发布前条件）。运行时上游基线沿用 `dsh-v0.2.2-rc.5`（`9c2670d3bce5275e0d1610272958121af87787bb`），独立运行时校验摘要 `7f0040bd9f1dc528c73d2f8d75ce03bc35142988d6e4f1cc346ae31f53cf0d2b`。
+
+| 范围 | 实测结果 |
+| --- | --- |
+| 数据迁移引擎（M6-A） | `node --test vora/packages/migration/migration.test.mjs` 14/14 项通过：覆盖 0.1.7 与 0.1.8 样本迁移、两次幂等零重复、损坏 SQLite/JSON 拒绝、模拟 `ENOSPC`（<2.2×）、排他锁与活动 Host/挂起操作拦截、`P/inspiration`+`P/content` 冲突拦截、自定义 Profile 不兼容 UI 扩展标记、中段崩溃恢复、无新写入原子回退与有新写入增量导出确认、引用完整性校验、嵌套目录重叠拒绝、只读目录复制与路径穿越拒绝 |
+| 真实运行时迁移冒烟 | `node vora/independent/tests/migration-smoke.mjs` 使用隔离的 macOS arm64 独立运行时通过：完成迁移提交（`committed`）、二次运行幂等（`already-committed`）、真实独立 Host 续聊并保存新任务（`messagesAfterContinue: 2`、`workbenchSpaces: 1`）、有 post-cutover 写入时回退需二次确认并导出 delta 后恢复 22 个文件 |
+| 独立打包、离线校验与更新器（M6-B） | `node --test vora/independent/verify-installer.test.mjs vora/apps/desktop/updater.test.mjs vora/apps/desktop/desktop.test.mjs` 25/25 项通过：覆盖品牌常量、macOS/Windows `electron-builder` 配置、`stageAppDirectory` 包含 `packages/migration/*.mjs` 与 `independent/brand.mjs` 且排除 `*.test.mjs` 并零 `ERR_MODULE_NOT_FOUND` 动态导入、ASAR/目录/ZIP/blockmap/channel YAML 校验与官方 UI 泄漏拒绝、未签名 macOS 跳发布页、SHA-512/SHA-256/签名校验、活动任务更新锁、中断与损坏恢复、插件原子热更新与回退 |
+| 离线 macOS 应用包校验 | `node vora/independent/verify-installer.mjs` 校验本机组装的 macOS arm64 `Vora Agent.app` 通过：89 个应用文件零官方 UI 泄漏，27,867 个运行时文件（518 个包、8 个预装插件）与 `runtime.json` 摘要一致 |
+| 桌面接入、发布脚本与上游补丁核销（M6-C） | `vora/apps/desktop/main.mjs` 默认数据路径切换至 `~/.vora-agent`、`~/.dsh-plugins` 与系统 `userData`（保留 `DSH_HOME`/`DSH_PLUGINS_HOME`/`VORA_INDEPENDENT_HOME`/`VORA_DESKTOP_TEST` 隔离覆盖），启动前接入自动迁移、更新器恢复与插件热更新切换；`vora/scripts/{package,pack-plugins,plugin-release,publish-release}.mjs` 及 `.github/workflows/vora-{release,upstream-gate}.yml` 切换至独立打包与校验路径；核销还原 22 条旧版 Desktop/官方 Client/`preinstall` 上游补丁，`node vora/scripts/check-upstream-changes.mjs` 通过（仅保留 `agents-entry`、`hooks-scope`、`upstream-automation` 3 条仓库级登记）；`check-vora.mjs`、`check-assistant.mjs`、`changelog.mjs check`、`plugin-release.mjs check` 全通过 |
+
+**尚未完成（保留为正式发布与更新源切换前条件）**
+
+- Windows x64 真实安装包（NSIS）的本机全新安装、覆盖升级、离线启动、数据迁移、回退及 SmartScreen/签名验证尚未在 Windows 实机执行。
+- macOS Developer ID 签名与公证（`--signed`）及 `codesign --verify --deep --strict` 尚未在签名环境演练（当前为 ad-hoc 未签名构建，`signatureVerified: false`）。
+- 生产 `update-feed` 更新源尚未切换；需待 M5 真实账号现场验收、双平台签名安装包演练与全部阻断项关闭后再执行更新源切换。
 
 ## M7 选择性升级与长期维护
 

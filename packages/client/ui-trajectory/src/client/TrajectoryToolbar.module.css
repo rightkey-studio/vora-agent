@@ -121,8 +121,7 @@
   flex: none;
   width: 20px;
   height: 10px;
-  border-radius: 999px; /* VORA-PATCH(radius-scale): a capsule is a full round, not half its height */
-  corner-shape: round;
+  border-radius: 5px;
   background: var(--dsw-alias-border-l2);
   transition: background-color 120ms var(--ds-ease-in-out);
 }

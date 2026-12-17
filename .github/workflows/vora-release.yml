@@ -108,7 +108,7 @@ jobs:
       - run: npm ci --prefix vora
       # The default shell: PowerShell on Windows, as upstream packages there. Git Bash puts GNU tar
       # first on PATH, which reads the drive letter in D:\… as a remote host.
-      - name: Package
+      - name: Package and verify installer
         run: node vora/scripts/package.mjs ${{ matrix.target }} ${{ inputs.signing == 'signed' && '--signed' || '' }}
       # Every target packs the same plugin set; mac-arm64 stages the one copy that is published.
       - name: Stage on the draft release
@@ -117,13 +117,13 @@ jobs:
         run: node vora/scripts/publish-release.mjs stage ${{ matrix.target }} ${{ matrix.target == 'mac-arm64' && 'plugins' || '' }}
         env:
           GH_TOKEN: ${{ github.token }}
-      - name: Upload packaging logs
+      - name: Upload packaging diagnostics
         if: failure()
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: packaging-logs-${{ matrix.target }}
-          path: apps/desktop/.desktop-build/packaging-runs/
+          path: vora/.build/independent/${{ matrix.target }}/
           retention-days: 7
 
   plugins:
@@ -144,6 +144,7 @@ jobs:
         with:
           go-version-file: vora/packages/dsh-content/resolver/go.mod
           cache-dependency-path: vora/packages/dsh-content/resolver/go.sum
+      - run: npm ci --prefix vora
       - run: node vora/scripts/package.mjs plugins
       - name: Stage on the draft release
         if: startsWith(github.ref, 'refs/tags/v') || inputs.publish
@@ -162,12 +163,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 1
-      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version-file: vora/.node-version
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile --filter @deepseek-ai/dsh-desktop
+      - run: npm ci --prefix vora
       - run: node vora/scripts/publish-release.mjs finish
         env:
           GH_TOKEN: ${{ github.token }}

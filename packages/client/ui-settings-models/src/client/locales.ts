@@ -2,9 +2,9 @@
 
 /** English strings (the key-set source of truth for this pair). */
 export const en = {
-  nav: 'Model providers',
+  nav: 'Models',
   deepSeekAccount: 'DeepSeek Account',
-  title: 'Model providers',
+  title: 'Models',
   intro: 'Enter your API keys to use models from the following providers.',
   edit: 'Edit',
   editProvider: 'Edit {provider}',
@@ -182,9 +182,9 @@ export type ModelsKey = keyof typeof en
 
 /** Chinese strings (same keys as {@link en}). */
 export const zh: { [Key in keyof typeof en]: string } = {
-  nav: '模型供应商', // VORA-PATCH(settings-layout): Vora Agent names the page by what it lists
+  nav: '模型',
   deepSeekAccount: 'DeepSeek 账号',
-  title: '模型供应商',
+  title: '模型',
   intro: '填入各提供商的 API 密钥即可使用其模型。',
   edit: '编辑',
   editProvider: '编辑 {provider}',
@@ -359,9 +359,9 @@ export const zh: { [Key in keyof typeof en]: string } = {
 
 /** Japanese copy, checked against the English keys. */
 export const ja = {
-  'nav': 'モデルプロバイダー',
+  'nav': 'モデル',
   'deepSeekAccount': 'DeepSeekアカウント',
-  'title': 'モデルプロバイダー',
+  'title': 'モデル',
   'intro': '以下のプロバイダーのモデルを使用するには、APIキーを入力してください。',
   'edit': '編集',
   'editProvider': '{provider}を編集',
@@ -536,9 +536,9 @@ export const ja = {
 
 /** Spanish dictionary, checked against the English keys. */
 export const es = {
-  nav: 'Proveedores de modelos',
+  nav: 'Modelos',
   deepSeekAccount: 'Cuenta DeepSeek',
-  title: 'Proveedores de modelos',
+  title: 'Modelos',
   intro: 'Ingrese sus claves API para usar modelos de los siguientes proveedores.',
   edit: 'Editar',
   editProvider: 'Editar {provider}',
@@ -713,9 +713,9 @@ export const es = {
 
 /** French dictionary, checked against the English keys. */
 export const fr = {
-  nav: 'Fournisseurs de modèles',
+  nav: 'Modèles',
   deepSeekAccount: 'Compte DeepSeek',
-  title: 'Fournisseurs de modèles',
+  title: 'Modèles',
   intro: 'Entrez vos clés API pour utiliser les modèles des fournisseurs suivants.',
   edit: 'Modifier',
   editProvider: 'Modifier {provider}',
@@ -890,9 +890,9 @@ export const fr = {
 
 /** German dictionary, checked against the English keys. */
 export const de = {
-  nav: 'Modellanbieter',
+  nav: 'Modelle',
   deepSeekAccount: 'DeepSeek-Konto',
-  title: 'Modellanbieter',
+  title: 'Modelle',
   intro: 'Geben Sie Ihre API-Schlüssel ein, um Modelle der folgenden Anbieter zu verwenden.',
   edit: 'Bearbeiten',
   editProvider: 'Bearbeiten Sie {provider}',
@@ -1067,9 +1067,9 @@ export const de = {
 
 /** Russian dictionary, checked against the English keys. */
 export const ru = {
-  nav: 'Поставщики моделей',
+  nav: 'Модели',
   deepSeekAccount: 'DeepSeek Аккаунт',
-  title: 'Поставщики моделей',
+  title: 'Модели',
   intro: 'Введите ключи API, чтобы использовать модели следующих поставщиков.',
   edit: 'Редактировать',
   editProvider: 'Редактировать {provider}',
@@ -1244,9 +1244,9 @@ export const ru = {
 
 /** Portuguese dictionary, checked against the English keys. */
 export const pt = {
-  nav: 'Provedores de modelos',
+  nav: 'Modelos',
   deepSeekAccount: 'DeepSeek Conta',
-  title: 'Provedores de modelos',
+  title: 'Modelos',
   intro: 'Insira suas chaves API para usar modelos dos seguintes fornecedores.',
   edit: 'Editar',
   editProvider: 'Editar {provider}',

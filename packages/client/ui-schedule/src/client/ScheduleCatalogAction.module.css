@@ -16,8 +16,7 @@
   height: 28px;
   padding: 0;
   border: 0;
-  border-radius: 50%; /* VORA-PATCH(radius-scale): a round button is a circle */
-  corner-shape: round;
+  border-radius: 28px;
   background: transparent;
   color: var(--dsw-alias-label-tertiary);
   cursor: pointer;
@@ -187,7 +186,7 @@
   height: 20px;
   padding: 0;
   border: 0;
-  border-radius: var(--dsw-radius-sm); /* VORA-PATCH(radius-scale): icon buttons sit on the scale */
+  border-radius: 6px;
   background: none;
   color: var(--dsw-alias-label-secondary);
   cursor: pointer;

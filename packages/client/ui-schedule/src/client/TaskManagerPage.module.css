@@ -167,8 +167,7 @@
   height: 28px;
   padding: 0 10px;
   border: 0;
-  border-radius: 999px; /* VORA-PATCH(radius-scale): a capsule is a full round, not half its height */
-  corner-shape: round;
+  border-radius: 14px;
   background: transparent;
   color: var(--dsw-alias-label-tertiary);
   font: inherit;
@@ -890,7 +889,7 @@
   min-width: 0;
   min-height: 32px;
   padding: 0 8px;
-  border-radius: var(--dsw-radius-md); /* VORA-PATCH(radius-scale): value controls are buttons on the scale, not capsules */
+  border-radius: 18px;
   transition: background 0.15s;
 }
 
@@ -937,7 +936,7 @@
   width: 100%;
   padding: 6px 8px;
   border: 0.5px solid var(--dsw-alias-border-l2);
-  border-radius: var(--dsw-radius-input); /* VORA-PATCH(radius-scale): text fields take the input step of the theme scale */
+  border-radius: 7px;
   outline: none;
   background: var(--dsw-alias-bg-base);
   color: var(--dsw-alias-label-primary);
@@ -964,7 +963,7 @@
   padding: 5px 8px;
   margin-right: 0;
   border: none;
-  border-radius: var(--dsw-radius-input); /* VORA-PATCH(radius-scale): text fields take the input step of the theme scale */
+  border-radius: 18px;
   background: transparent;
   color: var(--dsw-alias-label-primary);
   font: inherit;
@@ -993,7 +992,7 @@
   justify-content: center;
   min-width: 72px;
   height: 36px;
-  border-radius: var(--dsw-radius-md); /* VORA-PATCH(radius-scale): value controls are buttons on the scale, not capsules */
+  border-radius: 18px;
   background: var(--dsw-alias-bg-module-platform);
 }
 
