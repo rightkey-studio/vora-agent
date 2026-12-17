@@ -338,7 +338,7 @@ DSH 提供 Cordis 插件宿主、默认执行引擎以及执行所需的通信�
 
 决定依据：业务界面面向人工操作，与引擎无关。业务代码寄生在 DSH 插件体系上，会被 DSH 升级影响。画布等后续重要界面需要和 Vora Web 共用代码，不受 Cordis 插件机制约束。
 
-DSH 插件机制只保留给引擎扩展，以及经 Vora 适配后上架 Vora 插件市场的社区扩展。资讯热点是附加功能，迁移或下线按产品决定处理。暂停中的 Windows 本地生成恢复开发时直接按 App 实现。实施在独立客户端发布切换之后进行，见[迁移计划 M8](../development/independent-client-migration.md#m8-业务插件改为-vora-自带-app)。
+DSH 插件机制只保留给引擎扩展，以及经 Vora 适配后上架 Vora 插件市场的社区扩展。资讯热点于 2026-12-18 封存：保留代码，从预装插件下线，不再作为官方插件支持。暂停中的 Windows 本地生成恢复开发时直接按 App 实现。实施在独立客户端发布切换之后进行，见[迁移计划 M8](../development/independent-client-migration.md#m8-业务插件改为-vora-自带-app)。
 
 ## 8. 文档与目录维护
 
