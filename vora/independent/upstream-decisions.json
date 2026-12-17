@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "decisionId": "dec-dsh-v0.2.2-rc.5-baseline",
+      "tag": "dsh-v0.2.2-rc.5",
+      "commit": "9c2670d3bce5275e0d1610272958121af87787bb",
+      "evaluatedAt": "2026-12-16T18:02:25Z",
+      "decision": "adopt",
+      "category": "host-runtime",
+      "reason": "Approved production DSH runtime baseline matching Vora 0.1.8 release and M1-M6 independent client verification.",
+      "diffSummary": {
+        "baseTag": "dsh-v0.2.2-rc.5",
+        "baseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+        "changedFiles": 0,
+        "categories": [
+          "host-runtime"
+        ]
+      },
+      "upgradePath": "Direct upgrade from Vora 0.1.7 (minimum supported format) and 0.1.8 production data directories; session format v0..v4 read-compatible with writerVersion=4.",
+      "rollbackLimits": "Rollback to Vora 0.1.7/0.1.8 is supported while session writerVersion remains <= 4 and no new Vora SQLite schema migrations are applied.",
+      "evidence": {
+        "releaseManifest": "vora/scripts/independent-client/release.json",
+        "lockDigest": "e65209468a7080006a77b792c313ef9afa5b65df03e90cecfae2cf37ee4ada37",
+        "pnpmLockSha256": "c24a38565023f08480f3832a554a676ad7479d36c0868063c85ad66ba6d3e68a"
+      }
+    },
+    {
+      "decisionId": "dec-dsh-v0.3.0-rc.3-defer-20261217222914",
+      "tag": "dsh-v0.3.0-rc.3",
+      "commit": "181d6850adc0aee018af2e4d66def7f42f23e3be",
+      "evaluatedAt": "2026-12-17T22:29:14.111Z",
+      "decision": "defer",
+      "category": "host-runtime",
+      "reason": "Deferred after 9-dimension compat-gate and live mac-arm64 candidate drill: 4 blocking breaks (connection.authenticatedUrl & connection.authorizeIndex moved to authentication-token; cordis-inspect-providers export removed; agent-preset-registry moved to base; preset packages renamed). dsh-assistant cordis-plugin-include parseEntryYaml compatibility already added.",
+      "diffSummary": null,
+      "upgradePath": "Adapt Vora Host auth to authentication-token, update profile/cordis.patch.yml & modules.json, re-run compat-gate + verify-candidate --full",
+      "rollbackLimits": "Session format remains v4; rollback to dsh-v0.2.2-rc.5 installer supported if no v0.3-only SQLite session persistence writes occur",
+      "evidence": {
+        "gateReport": null,
+        "regressionReport": null
+      }
+    }
+  ]
+}

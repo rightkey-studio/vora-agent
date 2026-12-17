@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/vora-independent-host.yml'
       - 'vora/independent/**'
+      - 'vora/independent/runtime-lock.json'
+      - 'vora/independent/upgrade/**'
       - 'vora/apps/host/**'
       - 'vora/apps/client/**'
       - 'vora/apps/desktop/**'
@@ -15,6 +17,8 @@ on:
     paths:
       - '.github/workflows/vora-independent-host.yml'
       - 'vora/independent/**'
+      - 'vora/independent/runtime-lock.json'
+      - 'vora/independent/upgrade/**'
       - 'vora/apps/host/**'
       - 'vora/apps/client/**'
       - 'vora/apps/desktop/**'
@@ -51,6 +55,12 @@ jobs:
           go-version-file: vora/packages/dsh-content/resolver/go.mod
           cache-dependency-path: vora/packages/dsh-content/resolver/go.sum
       - run: npm ci --prefix vora
+      - name: Verify runtime lock and baseline compatibility
+        run: |
+          node vora/independent/upgrade/lock.mjs --check
+          node -e "const { execFileSync } = require('node:child_process'); const lock = require('./vora/independent/runtime-lock.json'); execFileSync(process.execPath, ['vora/independent/upgrade/compat-gate.mjs', '--base', lock.upstream.tag, '--candidate', lock.upstream.tag, '--json'], { stdio: 'inherit' })"
+      - name: M7 upgrade and gate unit tests
+        run: node --test vora/independent/upgrade/eval.test.mjs vora/independent/upgrade/compat-gate.test.mjs vora/independent/upgrade/verify-candidate.test.mjs
       - name: Set isolated output paths
         run: node -e "const p=require('node:path'),t=process.env.RUNNER_TEMP;require('node:fs').appendFileSync(process.env.GITHUB_ENV,'UPSTREAM='+p.join(t,'engine')+'\nVORA_RUNTIME='+p.join(t,'standalone')+'\nVORA_WINDOW='+p.join(t,'window')+'\n')"
       - run: node vora/independent/export.mjs "${{ env.UPSTREAM }}"
@@ -97,6 +107,9 @@ jobs:
       - run: node vora/apps/host/plugins/smoke.mjs "${{ env.VORA_RUNTIME }}"
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
       - run: node vora/apps/host/appearance/smoke.mjs "${{ env.VORA_RUNTIME }}"
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
+      - name: M6 migration smoke
+        run: node vora/independent/tests/migration-smoke.mjs "${{ env.VORA_RUNTIME }}"
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
       - id: electron
         run: node apps/desktop/node_modules/electron/install.js

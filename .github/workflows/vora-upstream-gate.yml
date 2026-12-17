@@ -17,7 +17,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: vora/.node-version
       - run: node vora/scripts/check-upstream-changes.mjs
+      - name: Verify runtime lock
+        run: node vora/independent/upgrade/lock.mjs --check
 
   plugins:
     # The suite includes macOS-only checks (Call companion, Agent Desktop) and runs against the
@@ -54,5 +59,7 @@ jobs:
       - run: npm ci --prefix vora
       - name: Independent client & migration unit tests
         run: node --test vora/packages/migration/migration.test.mjs vora/independent/verify-installer.test.mjs vora/apps/desktop/updater.test.mjs vora/apps/desktop/desktop.test.mjs
+      - name: M7 upgrade and gate unit tests
+        run: node --test vora/independent/upgrade/eval.test.mjs vora/independent/upgrade/compat-gate.test.mjs vora/independent/upgrade/verify-candidate.test.mjs
       - name: Assemble and verify independent macOS bundle
         run: node vora/scripts/package.mjs mac-arm64 --dir

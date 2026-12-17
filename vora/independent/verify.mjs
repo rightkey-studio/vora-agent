@@ -3,11 +3,10 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path'
 import semver from 'semver'
-import release from '../release.json' with { type: 'json' }
 import { preinstalled } from './profile/generate.mjs'
-import modules from './profile/modules.json' with { type: 'json' }
+import lockedModules from './profile/modules.json' with { type: 'json' }
+import { loadApprovedUpstream } from './upgrade/lock.mjs'
 
-const version = release.upstream.tag.replace(/^dsh-v/, '')
 const transport = new Set(['@deepseek-ai/dsh-client-connection', '@deepseek-ai/dsh-client-file-upload'])
 const frontend = new Set(['react', 'react-dom', '@deepseek-ai/dsh-host-frontend-static',
   '@deepseek-ai/dsh-web-app', '@deepseek-ai/dsh-host-directory-picker-auto', '@deepseek-ai/dsh-cordis-client-runner'])
@@ -43,7 +42,7 @@ function scanResource(path, file) {
   }
 }
 
-function inventory(root) {
+function inventory(root, expectedVersion) {
   const packages = new Map()
   let files = 0
   function visit(dir) {
@@ -67,7 +66,7 @@ function inventory(root) {
         const installed = parent === 'node_modules' || (parent.startsWith('@') && basename(dirname(dirname(dir))) === 'node_modules')
         if (installed || dir === join(root, 'profile') || dir === root) packages.set(dir, pkg)
         if (installed) checkName(parent.startsWith('@') ? parent + '/' + basename(dir) : basename(dir), path)
-        if (isEngine(pkg.name ?? '')) assert.equal(pkg.version, version, 'Engine version: ' + path)
+        if (isEngine(pkg.name ?? '')) assert.equal(pkg.version, expectedVersion, 'Engine version: ' + path)
       }
     }
   }
@@ -116,18 +115,31 @@ function checkDependencies(root, packages, dir, pkg) {
 /**
  * Verify package resolution, UI exclusion and release identity in a standalone runtime.
  * @param {string} directory Runtime root.
+ * @param {object} [options]
+ * @param {string} [options.engineVersion] Expected candidate DSH engine version (e.g. `0.3.0-rc.3`).
+ * @param {{tag: string, commit?: string|null}} [options.expectedUpstream] Expected candidate upstream metadata.
+ * @param {string[]} [options.modules] Expected root engine modules; defaults to locked production modules.
  * @returns {{files:number, packages:number, engine:string, plugins:number}} Checked inventory counts.
  */
-export function verify(directory) {
+export function verify(directory, options = {}) {
+  const approved = loadApprovedUpstream()
+  const isCandidate = Boolean(options.engineVersion || options.expectedUpstream)
+  const expectedVersion = (options.engineVersion ?? options.expectedUpstream?.tag?.replace(/^dsh-v/, '')) || approved.engineVersion
   const root = realpathSync(directory)
-  const { packages, files } = inventory(root)
+  const { packages, files } = inventory(root, expectedVersion)
   const profile = join(root, 'profile')
   const host = '@dsh-plugins/vora-host'
   const manifest = packages.get(profile)
-  assert.deepEqual(manifest?.dsh?.profile?.bundles, [modules[0], host, ...preinstalled], 'Profile bundles')
+  const hostPkg = packages.get(join(profile, 'node_modules', host))
+  const expectedModules = options.modules ?? (
+    isCandidate && hostPkg?.dependencies
+      ? ['@deepseek-ai/dsh-base', ...Object.keys(hostPkg.dependencies).sort()]
+      : lockedModules
+  )
+  assert.deepEqual(manifest?.dsh?.profile?.bundles, [expectedModules[0], host, ...preinstalled], 'Profile bundles')
   assert(statSync(join(profile, 'cordis.yml')).isFile(), 'Missing profile root')
-  assert.equal(manifest.dependencies[cli], version, 'Missing pinned DSH launcher')
-  for (const name of [cli, ...modules]) {
+  assert.equal(manifest.dependencies[cli], expectedVersion, 'Missing pinned DSH launcher')
+  for (const name of [cli, ...expectedModules]) {
     const pkg = resolvePackage(root, packages, root, name)
     assert.equal(pkg.name, name, 'Engine module identity: ' + name)
   }
@@ -135,8 +147,8 @@ export function verify(directory) {
     const dir = join(profile, 'node_modules', name)
     const pkg = packages.get(dir)
     assert.equal(pkg?.name, name, 'Missing profile plugin: ' + name)
-    assert.equal(pkg.version, name === host ? '1.0.0' : release.version, 'Plugin version: ' + name)
-    if (pkg.engines?.dsh) assert(semver.satisfies(version, pkg.engines.dsh, { includePrerelease: true }), 'Plugin engine: ' + name)
+    assert.equal(pkg.version, name === host ? '1.0.0' : approved.release.version, 'Plugin version: ' + name)
+    if (pkg.engines?.dsh) assert(semver.satisfies(expectedVersion, pkg.engines.dsh, { includePrerelease: true }), 'Plugin engine: ' + name)
     const patches = pkg.dsh?.bundle?.patch
     for (const file of Array.isArray(patches) ? patches : [patches]) {
       const path = join(dir, file)
@@ -156,7 +168,16 @@ export function verify(directory) {
   }
   if (existsSync(join(root, 'runtime.json'))) {
     const identity = read(join(root, 'runtime.json'))
-    assert.deepEqual(identity.upstream, release.upstream)
+    if (isCandidate) {
+      if (options.expectedUpstream) {
+        assert.equal(identity.upstream?.tag, options.expectedUpstream.tag)
+        if (options.expectedUpstream.commit) assert.equal(identity.upstream?.commit, options.expectedUpstream.commit)
+      } else {
+        assert.equal(identity.upstream?.tag, `dsh-v${expectedVersion}`)
+      }
+    } else {
+      assert.deepEqual(identity.upstream, approved.upstream)
+    }
     assert(['mac-arm64', 'win-x64'].includes(identity.target))
     const mac = identity.target === 'mac-arm64'
     const target = mac ? 'darwin-arm64' : 'win32-x64'
@@ -179,10 +200,27 @@ export function verify(directory) {
     }
     assert(statSync(join(root, office, 'licenses')).isDirectory())
   }
-  return { files, packages: packages.size, engine: version, plugins: preinstalled.length }
+  return { files, packages: packages.size, engine: expectedVersion, plugins: preinstalled.length }
 }
 
 if (import.meta.main) {
-  assert(process.argv[2], 'Usage: node vora/independent/verify.mjs <runtime>')
-  console.log(JSON.stringify(verify(process.argv[2])))
+  const args = process.argv.slice(2)
+  let runtimeDir = null
+  let engineVersion
+  let candidateTag
+  let candidateCommit
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]
+    if (arg === '--engine-version' || arg === '--candidate-version') engineVersion = args[++i]
+    else if (arg === '--candidate') candidateTag = args[++i]
+    else if (arg === '--candidate-commit') candidateCommit = args[++i]
+    else if (arg.startsWith('--')) throw new Error(`Unknown argument: ${arg}`)
+    else if (!runtimeDir) runtimeDir = arg
+    else throw new Error(`Unexpected argument: ${arg}`)
+  }
+  assert(runtimeDir, 'Usage: node vora/independent/verify.mjs <runtime> [--engine-version <ver>] [--candidate <tag>]')
+  const options = {}
+  if (engineVersion) options.engineVersion = engineVersion
+  if (candidateTag) options.expectedUpstream = { tag: candidateTag, commit: candidateCommit }
+  console.log(JSON.stringify(verify(runtimeDir, options)))
 }
