@@ -42,7 +42,7 @@ const TIME_CONTEXT_ROW = Object.freeze([
   '    refreshIntervalMs: 0',
 ])
 const NAVIGATION_VERSION = 3
-const APP_ID_PATTERN = /^[a-z][a-z0-9-]{0,63}$/
+const NAVIGATION_ID_PATTERN = /^(?:panel:)?[a-z][a-z0-9-]{0,63}$/
 const MAX_NAVIGATION_APPS = 100
 const APP_PLACEMENTS = Object.freeze(['top', 'more'])
 // The sidebar's foldable groups. A file written before a group existed leaves it out: it starts expanded.
@@ -79,14 +79,14 @@ function migrateNavigationState(value) {
 function validateAppNavigation(apps) {
   if (!isPlainObject(apps) || Object.keys(apps).sort().join() !== 'order,placement') throw new Error('apps must contain exactly order and placement')
   const { order, placement } = apps
-  if (!Array.isArray(order) || order.length > MAX_NAVIGATION_APPS || order.some(id => typeof id !== 'string' || !APP_ID_PATTERN.test(id))) {
-    throw new Error('apps.order must list at most ' + MAX_NAVIGATION_APPS + ' product ids')
+  if (!Array.isArray(order) || order.length > MAX_NAVIGATION_APPS || order.some(id => typeof id !== 'string' || !NAVIGATION_ID_PATTERN.test(id))) {
+    throw new Error('apps.order must list at most ' + MAX_NAVIGATION_APPS + ' navigation entry ids')
   }
-  if (new Set(order).size !== order.length) throw new Error('apps.order must not repeat a product')
+  if (new Set(order).size !== order.length) throw new Error('apps.order must not repeat a navigation entry')
   if (!isPlainObject(placement)) throw new Error('apps.placement must be an object')
   const entries = Object.entries(placement)
-  if (entries.length > MAX_NAVIGATION_APPS || entries.some(([id, where]) => !APP_ID_PATTERN.test(id) || !APP_PLACEMENTS.includes(where))) {
-    throw new Error('apps.placement must map product ids to ' + APP_PLACEMENTS.join(' or '))
+  if (entries.length > MAX_NAVIGATION_APPS || entries.some(([id, where]) => !NAVIGATION_ID_PATTERN.test(id) || !APP_PLACEMENTS.includes(where))) {
+    throw new Error('apps.placement must map navigation entry ids to ' + APP_PLACEMENTS.join(' or '))
   }
   return { order: [...order], placement: Object.fromEntries(entries) }
 }

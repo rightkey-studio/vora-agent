@@ -2667,6 +2667,7 @@
 - 规则：
   - 用 order 很小（-1000）的最外层注册一个返回 `null` 的组件，盖掉官方按钮和别的插件包的层；这个组件挂载本身就说明此页允许新建会话，由它把 `uiWorkspace.startSession` 交给自己的「新对话」行，卸载时收回。不要自己判断权限，也不要在没有这个 HOC 的旧宿主上无条件显示「新对话」。
   - 官方面板列表用锚点选择器隐藏：`nav:has(+ * [data-slot="sidebar.workspaces"])`；空出来的「新会话」行用 `:has(> [data-slot="sidebar.session.action"]:empty)` 收起。面板条目从 `slots.entriesOfSlot('sidebar.panellist')` 读出，和产品行合成一张列表，共用排序、「更多」和「自定义导航」。
+  - 客户端给官方面板的导航 ID 加上 `panel:` 前缀。取消勾选时，客户端将面板 ID 写入 `apps.placement`。拖动排序时，客户端将面板 ID 写入 `apps.order`。Host 只校验产品 ID 时会拒绝这两种操作。回归测试覆盖保存、重新读取和分组显示。
   - 有意不搬的：官方「更多」里的「浏览更多插件」「创建你的插件」。「插件」本身是一行面板，从那里进。
   - 新会话按钮拿掉后，官方品牌行（`logoRow`，60px，为品牌名和下面的按钮留的高度）加上滚动区自带的 4px + 8px，字标到第一行导航会空出约 40px。dsh-theme 用 `:has(> * > * > * > [data-slot="sidebar.brand.mark"]:not([data-sidebar-toggle] *))` 把品牌行收到 44px（折叠按钮里那份标识排除在外），导航行自身不再加上边距。
 - 回归验证：`scripts/check-assistant.mjs` 断言多出 `sidebar.session.action` 的注册、order 为负。2026-12-07 Desktop 0.2.2-rc.5 实测：顶部是 Vora 长字标，「新对话」、插件、自动化任务、工作台、内容运营、资讯热点、更多同一套样式，官方新会话按钮和面板列表都不再出现，深浅两种主题都看过。

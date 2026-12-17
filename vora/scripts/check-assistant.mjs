@@ -183,12 +183,30 @@ async function checkStatePersistence() {
     const preferences = new HiEvaPreferences({ navigationFile: path })
     assert.deepEqual(await preferences.setNavigation({ collapsed: { partners: false, projects: true }, apps: moved }), { collapsed: { partners: false, projects: true, dialogues: false }, apps: moved })
     assert.deepEqual(await preferences.navigation(), { collapsed: { partners: false, projects: true, dialogues: false }, apps: moved })
+    const entries = [
+      { id: 'panel:plugins', placement: 'top' },
+      { id: 'panel:schedules', placement: 'top' },
+      { id: 'dsh-news', placement: 'more' },
+    ]
+    const ids = entries.map(entry => entry.id)
+    const placement = Object.fromEntries(ids.map(id => [id, 'more']))
+    for (const order of [ids, [...ids].reverse()]) {
+      const apps = customizedNavigation(empty, entries, { order, placement })
+      await preferences.setNavigation({ collapsed: initial.collapsed, apps })
+      const saved = await preferences.navigation()
+      assert.deepEqual(saved.apps, apps)
+      const groups = splitEntries(entries, saved.apps)
+      assert.deepEqual(groups.top, [])
+      assert.deepEqual(groups.more.map(entry => entry.id), order)
+    }
     const before = await readFile(path, 'utf8')
     for (const [state, field] of [
       [{ collapsed: { partners: 'yes' }, apps: empty }, /collapsed/],
       [{ collapsed: { partners: true, apps: false }, apps: empty }, /collapsed/],
       [{ collapsed: { partners: true, codex: true }, apps: empty }, /collapsed/],
       [{ collapsed: { partners: true, projects: 'no' }, apps: empty }, /collapsed/],
+      [{ collapsed: {}, apps: { order: ['panel:'], placement: {} } }, /apps\.order/],
+      [{ collapsed: {}, apps: { order: [], placement: { 'other:plugins': 'more' } } }, /apps\.placement/],
       [{ collapsed: { partners: true }, apps: { order: ['Not An Id'], placement: {} } }, /apps\.order/],
       [{ collapsed: { partners: true }, apps: { order: ['dsh-news', 'dsh-news'], placement: {} } }, /apps\.order/],
       [{ collapsed: { partners: true }, apps: { order: [], placement: { 'dsh-news': 'side' } } }, /apps\.placement/],
