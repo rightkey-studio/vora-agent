@@ -18,6 +18,12 @@ test('the plugin broker rejects path injection and arbitrary RPC selection', () 
   assert(!pluginOperations['plugins/inspect']({ path: '../local' }))
   assert(!pluginOperations['plugins/install']({ path: '/local', digest: 'forged' }))
   assert(!pluginOperations['plugins/remove']({ name: '@dsh-plugins/../../other' }))
+  assert(!pluginOperations['plugins/remove']({ name: 'include:office-kit' }))
+  assert(pluginOperations['plugins/toggle']({ name: 'include:office-kit', enabled: false }))
+  assert(pluginOperations['plugins/toggle']({ name: 'include:session.log_1', enabled: true }))
+  for (const bad of ['include:', 'include:../agent', 'include:a..b', 'include:a/b', 'include:UPPER', 'other:office-kit', '@deepseek-ai/dsh-agent']) {
+    assert(!pluginOperations['plugins/toggle']({ name: bad, enabled: false }), bad)
+  }
   assert(!pluginOperations['plugins/context']({ channel: '/arbitrary', method: 'context/usage', payload: {} }))
   assert(!pluginOperations['plugins/config']({ ...pluginExamples['plugins/config'], config: JSON.parse('{"__proto__":"x"}') }))
 })
@@ -93,4 +99,116 @@ test('the original Hub form saves a revision, switches tabs and explains legacy 
   find('#plugins-vora').click()
   ;(await waitFor(() => find('#plugins-install'))).click()
   await waitFor(() => find('[role=alert]')?.textContent.includes('旧版客户端界面'))
+})
+
+test('built-in catalog groups failed, preset, and global entries with search, details, and toggle actions', async t => {
+  const output = await build({
+    stdin: { resolveDir: import.meta.dirname, loader: 'jsx', contents: `
+      import React from 'react'
+      import {createRoot} from 'react-dom/client'
+      import {Plugins} from './index.jsx'
+      const root = createRoot(document.getElementById('root'))
+      root.render(<Plugins lang="zh" />)
+      window.dispose = () => root.unmount()
+    ` },
+    loader: { '.ttf': 'file', '.woff2': 'file' }, plugins: [preferencesClientPlugin(checkSource), pluginsClientPlugin(checkSource)],
+    write: false, format: 'iife', bundle: true, platform: 'browser', outdir: 'out', minify: true,
+  })
+  for (const file of output.outputFiles) {
+    if (file.path.endsWith('.js') || file.path.endsWith('.css')) {
+      assert.doesNotMatch(file.text, /__ModuleLoader__|--(?:dsw|dsh|sdsh)-/)
+    }
+  }
+  const script = output.outputFiles.find(file => file.path.endsWith('.js')).text
+  const { window } = new JSDOM('<div id="root"></div>', { url: 'https://plugins.invalid', pretendToBeVisual: true, runScripts: 'outside-only' })
+  t.after(() => { window.dispose?.(); window.close() })
+  const builtins = [
+    {
+      entryId: 'include:broken-tool', moduleName: '@deepseek-ai/dsh-broken-tool', name: 'dsh-broken-tool',
+      enabled: true, active: false, fiberPhase: 'failed', diagnostic: 'boom on startup',
+      meta: { title: { zh: '故障工具', en: 'Broken tool' }, description: { zh: '启动失败示例', en: 'Failed example' } },
+      manageable: true, readOnlyReason: null,
+    },
+    {
+      entryId: 'include:office-kit', moduleName: '@deepseek-ai/dsh-office-kit', name: 'dsh-office-kit',
+      enabled: true, active: true, fiberPhase: 'active',
+      meta: { title: { zh: '办公套件', en: 'Office kit' }, description: { zh: '文档处理工具', en: 'Office helpers' } },
+      manageable: true, readOnlyReason: null,
+    },
+    {
+      entryId: 'include:agent', moduleName: '@deepseek-ai/dsh-agent', name: 'dsh-agent',
+      enabled: true, active: true, fiberPhase: 'active',
+      meta: { title: { zh: '核心代理', en: 'Core agent' }, error: 'invalid manifest' },
+      manageable: false, readOnlyReason: 'core-required',
+    },
+    {
+      entryId: 'include:tool-bash', moduleName: '@deepseek-ai/dsh-tool-bash', name: 'dsh-tool-bash',
+      enabled: false, active: false, fiberPhase: null,
+      meta: { title: { zh: '命令行工具', en: 'Bash tool' } },
+      manageable: true, readOnlyReason: null,
+    },
+  ]
+  const agentPresets = [
+    {
+      id: 'standard', isDefault: true,
+      rows: [
+        { entryId: 'tool-bash', moduleName: '@deepseek-ai/dsh-tool-bash', enabled: true, fiberPhase: 'active', meta: { title: { zh: '命令行工具', en: 'Bash tool' } } },
+      ],
+    },
+    {
+      id: 'ptc', isDefault: false,
+      rows: [
+        { entryId: 'ptc-exec', moduleName: '@deepseek-ai/dsh-ptc-exec', enabled: 'conditional', condition: 'ctx.mode !== "ptc"', fiberPhase: null, meta: { title: { zh: 'PTC 执行器', en: 'PTC runner' } } },
+      ],
+    },
+  ]
+  const calls = []
+  window.vora = {
+    async request(operation, payload) {
+      calls.push([operation, structuredClone(payload)])
+      if (operation === 'plugins/catalog') return { plugins: [], extensions: [], builtins: structuredClone(builtins), agentPresets: structuredClone(agentPresets) }
+      if (operation === 'plugins/toggle') {
+        const target = builtins.find(row => row.entryId === payload.name)
+        assert(target)
+        target.enabled = payload.enabled
+        return { name: payload.name, restart: true }
+      }
+      assert.fail(operation)
+    },
+  }
+  const find = selector => window.document.querySelector(selector)
+  async function waitFor(fn) {
+    const deadline = Date.now() + 4000
+    while (Date.now() < deadline) {
+      if (fn()) return fn()
+      await delay(20)
+    }
+    assert.fail(window.document.body.textContent.slice(-500))
+  }
+  window.eval(script)
+  ;(await waitFor(() => find('#plugins-builtins'))).click()
+  await waitFor(() => find('[data-plugin-scope="failed"]') && find('[data-plugin-scope="preset"]') && find('[data-plugin-scope="global"]'))
+  assert(find('[data-plugin-scope="failed"]').textContent.includes('故障工具'))
+  assert(find('[data-plugin-scope="preset"]').textContent.includes('命令行工具'))
+  // Global group is folded by default when presets exist; opening it shows global entries.
+  find('[data-plugin-scope="global"] .builtin-group-toggle').click()
+  const officeCard = await waitFor(() => find('[data-plugin-entry="include:office-kit"] .builtin-card-toggle'))
+  officeCard.click()
+  const toggleBtn = await waitFor(() => find('[data-plugin-entry="include:office-kit"] .builtin-actions button'))
+  toggleBtn.click()
+  await waitFor(() => calls.some(([op, payload]) => op === 'plugins/toggle' && payload.name === 'include:office-kit' && payload.enabled === false))
+  await waitFor(() => find('[data-plugin-entry="include:office-kit"] .builtin-restart-note')?.textContent.includes('重新打开'))
+  // Read-only core entry has no toggle button and displays read-only + metadata error notices.
+  find('[data-plugin-entry="include:agent"] .builtin-card-toggle').click()
+  await waitFor(() => find('[data-plugin-entry="include:agent"] .builtin-readonly-note'))
+  assert.equal(find('[data-plugin-entry="include:agent"] .builtin-actions'), null)
+  assert(find('[data-plugin-entry="include:agent"] [data-package-meta-error]').textContent.includes('invalid manifest'))
+  // Searching across presets surfaces jump link to ptc preset.
+  const search = find('.builtin-search-input')
+  const setValue = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
+  setValue.call(search, 'PTC')
+  search.dispatchEvent(new window.Event('input', { bubbles: true }))
+  const jump = await waitFor(() => find('.builtin-jump'))
+  jump.click()
+  await waitFor(() => find('[data-plugin-scope="preset"][data-preset-id="ptc"]') && find('[data-plugin-scope="preset"]').textContent.includes('PTC 执行器'))
 })

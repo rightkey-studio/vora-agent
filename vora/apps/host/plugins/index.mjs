@@ -9,6 +9,20 @@ import { pluginRpc } from '../plugin-rpc.mjs'
 import { pluginOperations } from '../../../packages/client-api/plugins.mjs'
 
 const optional = new Set(['dsh-call', 'dsh-content', 'dsh-news', 'dsh-workbench'].map(id => '@dsh-plugins/' + id))
+const lockedBuiltinModules = new Set([
+  '@deepseek-ai/dsh-agent',
+  '@deepseek-ai/dsh-agent-preset-registry',
+  '@deepseek-ai/dsh-api-session-controller',
+  '@deepseek-ai/dsh-api-settings-controller',
+  '@deepseek-ai/dsh-api-workspace-controller',
+  '@deepseek-ai/dsh-credentials',
+  '@deepseek-ai/dsh-session',
+])
+const isLockedBuiltin = moduleName =>
+  lockedBuiltinModules.has(moduleName) ||
+  moduleName.startsWith('@deepseek-ai/dsh-sandbox') ||
+  moduleName.startsWith('@deepseek-ai/dsh-guard')
+const shortName = moduleName => (moduleName.includes('/') ? moduleName.split('/')[1] : moduleName)
 const read = file => JSON.parse(readFileSync(file, 'utf8'))
 const requireChange = change => {
   if (!['applied', 'restart-required'].includes(change.application)) throw failure('request-failed')
@@ -33,18 +47,54 @@ export function createPlugins({ ctx, home, runtime }) {
   const policy = () => import(pathToFileURL(join(runtime, 'extension-policy.mjs')))
   let busy = false
   const manager = () => ctx.get('pluginManager')
-  const inventory = async () => (await ctx.get('pluginInventory').list()).entries
+  const inventorySnapshot = () => ctx.get('pluginInventory').list()
+  const inventory = async () => (await inventorySnapshot()).entries
   const selected = (profile, name) => profile.dsh.profile.bundles.includes(name)
 
   async function catalog(signal) {
-    const [{ plugins }, entries, rows] = await Promise.all([hub(ctx, signal), inventory(), manager().listPlugins()])
+    const [{ plugins }, snapshot, rows] = await Promise.all([hub(ctx, signal), inventorySnapshot(), manager().listPlugins()])
+    const entries = snapshot.entries ?? []
+    const rowsByEntry = new Map(rows.map(row => [row.entryId, row]))
     const profile = read(file)
     const extensions = (profile.voraApproved ?? []).map(({ name, version, state }) => ({
       name, version, issue: ['activation-failed','startup-interrupted'].includes(state) ? state : null, enabled: selected(profile, name),
       active: entries.some(row => row.moduleName === name && row.fiberPhase === 'active'),
     }))
-    const builtins = entries.filter(row => row.moduleName.startsWith('@deepseek-ai/'))
-      .map(row => ({ name: row.moduleName.split('/')[1], enabled: row.enabled, active: row.fiberPhase === 'active' }))
+    const builtins = entries
+      .filter(entry => !entry.moduleName.startsWith('@dsh-plugins/'))
+      .map(entry => {
+        const managed = rowsByEntry.get(entry.entryId)
+        const isBuiltinModule = entry.moduleName.startsWith('@deepseek-ai/')
+        const readOnlyReason = managed?.readOnlyReason
+          ?? (isBuiltinModule && isLockedBuiltin(entry.moduleName) ? 'core-required' : null)
+          ?? (!isBuiltinModule || !managed?.patchId ? 'unaddressable' : null)
+        return {
+          entryId: entry.entryId,
+          moduleName: entry.moduleName,
+          name: shortName(entry.moduleName),
+          enabled: entry.enabled,
+          active: entry.fiberPhase === 'active',
+          fiberPhase: entry.fiberPhase ?? null,
+          ...(entry.diagnostic === undefined ? {} : { diagnostic: entry.diagnostic }),
+          ...(entry.meta === undefined ? {} : { meta: entry.meta }),
+          manageable: readOnlyReason === null && Boolean(managed?.patchId) && isBuiltinModule,
+          readOnlyReason,
+        }
+      })
+    const agentPresets = (snapshot.agentPresets ?? []).map(preset => ({
+      id: preset.id,
+      ...(preset.name === undefined ? {} : { name: preset.name }),
+      isDefault: Boolean(preset.isDefault),
+      ...(preset.broken === undefined ? {} : { broken: preset.broken }),
+      rows: (preset.rows ?? []).map(row => ({
+        entryId: row.entryId ?? null,
+        moduleName: row.moduleName,
+        enabled: row.enabled,
+        ...(row.condition === undefined ? {} : { condition: row.condition }),
+        fiberPhase: row.fiberPhase ?? null,
+        ...(row.meta === undefined ? {} : { meta: row.meta }),
+      })),
+    }))
     return {
       plugins: plugins.map(plugin => {
         const installed = extensions.find(row => row.name === plugin.package)
@@ -52,7 +102,7 @@ export function createPlugins({ ctx, home, runtime }) {
         return { ...plugin, manageable: optional.has(plugin.package) || Boolean(installed),
           active: plugin.fiberPhase === 'active', enabled: installed?.enabled ?? entry?.enabled ?? plugin.enabled }
       }),
-      extensions, builtins,
+      extensions, builtins, agentPresets,
     }
   }
 
@@ -120,6 +170,14 @@ export function createPlugins({ ctx, home, runtime }) {
         verifiedLayers(dir, manifest)
         return { name, restart }
       } catch (error) { write(file, profile); throw error }
+    }
+    if (name.startsWith('include:')) {
+      const row = (await manager().listPlugins()).find(item => item.entryId === name)
+      if (!row) throw failure('not-found')
+      if (!row.moduleName.startsWith('@deepseek-ai/') || !row.patchId || row.readOnlyReason || isLockedBuiltin(row.moduleName)) {
+        throw failure('access-denied')
+      }
+      return { name: row.entryId, restart: requireChange(await manager().setPluginEnabled(row.entryId, enabled)) }
     }
     if (!optional.has(name)) throw failure('access-denied')
     const rows = (await manager().listPlugins()).filter(row => row.moduleName === name)

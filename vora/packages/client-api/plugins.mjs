@@ -1,6 +1,8 @@
 /** Only the main process supplies paths and approval digests. */
 const text = value => typeof value === 'string' && value.length > 0 && value.length <= 4096 && !value.includes('\0')
 const name = value => text(value) && /^@dsh-plugins\/[a-z][a-z0-9-]{0,100}$/u.test(value)
+const builtinEntry = value => text(value) && /^include:[a-z0-9][a-z0-9._-]{0,100}$/u.test(value) && !value.includes('..')
+const toggleTarget = value => name(value) || builtinEntry(value)
 const field = key => /^[a-zA-Z][\w-]{0,100}$/u.test(key) && !['constructor','prototype'].includes(key)
 const hash = value => text(value) && /^[a-f0-9]{64}$/u.test(value)
 const record = value => value != null && typeof value === 'object' && [Object.prototype, null].includes(Object.getPrototypeOf(value))
@@ -15,7 +17,7 @@ const digest = 'a'.repeat(64)
 
 export const pluginOperations = Object.freeze({
   'plugins/catalog': shape({}),
-  'plugins/toggle': shape({ name, enabled: value => typeof value === 'boolean' }),
+  'plugins/toggle': shape({ name: toggleTarget, enabled: value => typeof value === 'boolean' }),
   'plugins/remove': shape({ name }),
   'plugins/inspect': shape({ path: directory }),
   'plugins/install': shape({ path: directory, digest: hash }),
