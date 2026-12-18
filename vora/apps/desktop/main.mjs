@@ -1,5 +1,6 @@
 /** Vora Desktop. The primary main frame owns a single Host supervisor and workspace. */
-import { app, BrowserWindow, dialog, ipcMain, protocol, screen, session, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, protocol, screen, session, shell } from 'electron'
+import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
@@ -10,7 +11,6 @@ import {
   PRODUCT_UPDATE_FEED_OVERRIDE_ENV,
 } from '../../independent/brand.mjs'
 import { createSupervisor } from '../host/supervisor.mjs'
-import { runMigration } from '../../packages/migration/index.mjs'
 import { createWorkspace } from '../../packages/runtime-adapter/index.mjs'
 import { openSettingsDocument } from './settings-document.mjs'
 import { createBridge } from './bridge.mjs'
@@ -76,6 +76,61 @@ const swapFiles = {
   logPath: join(updateDir, 'update.log'),
 }
 const managedProfileDir = join(home, 'profiles', PRODUCT_PROFILE_NAME)
+
+function hasPendingMigrationJournal() {
+  const journalPath = join(dirname(home), '.vora-migration', 'migration-journal.json')
+  if (!existsSync(journalPath)) return false
+  try {
+    const journal = JSON.parse(readFileSync(journalPath, 'utf8'))
+    return Boolean(journal && journal.state !== 'committed' && journal.state !== 'rolled-back')
+  } catch {
+    return true
+  }
+}
+
+function needsStartupMigration() {
+  if (hasPendingMigrationJournal()) return true
+  if (existsSync(managedProfileDir)) return false
+  return existsSync(join(home, 'profiles', 'desktop'))
+    || existsSync(join(home, 'sessions'))
+    || existsSync(join(pluginsHome, 'assistant'))
+}
+
+/**
+ * Run user-data migration synchronously in an ELECTRON_RUN_AS_NODE child BEFORE
+ * `requestSingleInstanceLock()` and `app.whenReady()`. On Windows, Chromium opens
+ * exclusive handles inside `userData` once Electron starts its browser/GPU processes,
+ * which makes both snapshot copies and cutover directory renames fail with EBUSY/EPERM.
+ */
+function runPreReadyMigration() {
+  if (testMode || !needsStartupMigration()) return null
+  const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1' }
+  for (const key of ['NODE_OPTIONS', 'NODE_PATH', 'VORA_DESKTOP_TEST', 'DSH_CLIENT_VERSION', 'DSH_PRIMARY_RUNTIME']) {
+    delete env[key]
+  }
+  const migrationCli = join(appRoot, 'packages', 'migration', 'index.mjs')
+  const result = spawnSync(
+    process.execPath,
+    [migrationCli, 'migrate', '--user-data', userData, '--home', home, '--plugins', pluginsHome, '--runtime', runtime],
+    { env, encoding: 'utf8', windowsHide: true },
+  )
+  if (!result.error && result.status === 0) return null
+  let code = 'MIGRATION_ERROR'
+  let message = result.error?.message || result.stderr?.trim() || `Migration process exited with status ${result.status ?? result.signal}`
+  const stderr = result.stderr?.trim()
+  if (stderr) {
+    try {
+      const parsed = JSON.parse(stderr)
+      if (typeof parsed?.code === 'string' && parsed.code) code = parsed.code
+      if (typeof parsed?.message === 'string' && parsed.message) message = parsed.message
+    } catch {
+      // Keep raw stderr message when the worker failed before writing structured JSON.
+    }
+  }
+  return Object.assign(new Error(message), { code, stateDir: join(dirname(home), '.vora-migration') })
+}
+
+const startupMigrationError = runPreReadyMigration()
 mkdirSync(userData, { recursive: true, mode: 0o700 })
 if (isolateUserData) {
   app.setPath('userData', userData)
@@ -176,44 +231,12 @@ function startupFailure(error) {
   void shutdown(1)
 }
 
-function hasPendingMigrationJournal() {
-  const journalPath = join(dirname(home), '.vora-migration', 'migration-journal.json')
-  if (!existsSync(journalPath)) return false
-  try {
-    const journal = JSON.parse(readFileSync(journalPath, 'utf8'))
-    return Boolean(journal && journal.state !== 'committed' && journal.state !== 'rolled-back')
-  } catch {
-    return true
-  }
-}
-
-function needsStartupMigration() {
-  if (hasPendingMigrationJournal()) return true
-  if (existsSync(managedProfileDir)) return false
-  return existsSync(join(home, 'profiles', 'desktop'))
-    || existsSync(join(home, 'sessions'))
-    || existsSync(join(pluginsHome, 'assistant'))
-}
-
-async function runStartupMigration() {
-  if (!needsStartupMigration()) return
-  const release = updateLock.acquire('migration', 'startup')
-  try {
-    await runMigration({
-      userDataDir: userData,
-      homeDir: home,
-      pluginsDir: pluginsHome,
-      runtimeDir: runtime,
-    })
-  } catch (error) {
-    const code = typeof error?.code === 'string' ? error.code : 'MIGRATION_ERROR'
-    const message = typeof error?.message === 'string' && error.message ? error.message : 'Unknown migration error'
-    const stateDir = join(dirname(home), '.vora-migration')
-    error.startupMessage = `${messages().failed}\n\n[${code}] ${message}\nMigration state: ${stateDir}`
-    throw error
-  } finally {
-    release()
-  }
+function checkStartupMigration() {
+  if (!startupMigrationError) return
+  const code = typeof startupMigrationError.code === 'string' ? startupMigrationError.code : 'MIGRATION_ERROR'
+  const message = startupMigrationError.message || 'Unknown migration error'
+  startupMigrationError.startupMessage = `${messages().failed}\n\n[${code}] ${message}\nMigration state: ${startupMigrationError.stateDir}`
+  throw startupMigrationError
 }
 
 /** Work a restart would cut off: a running task or partner turn (approvals wait inside one), migration or exit. */
@@ -262,6 +285,13 @@ async function prepareUpdates() {
   return updates.installPending()
 }
 
+const WINDOWS_TITLEBAR_HEIGHT = 44
+const windowsOverlay = dark => ({
+  height: WINDOWS_TITLEBAR_HEIGHT,
+  color: '#00000000',
+  symbolColor: dark ? '#f9fafb' : '#0f1115',
+})
+
 function createWindow() {
   const state = loadState()
   const partition = session.fromPartition('persist:vora-ui')
@@ -270,6 +300,7 @@ function createWindow() {
   partition.setDevicePermissionHandler(() => false)
   partition.on('will-download', event => event.preventDefault())
   partition.protocol.handle('vora-ui', request => resource(client, workspace, request, supervisor))
+  const winDark = nativeTheme.shouldUseDarkColors
   const primary = new BrowserWindow({
     ...bounds(state, screen.getAllDisplays().map(display => display.workArea)),
     minWidth: 640, minHeight: 440, title: 'Vora Agent', icon, show: false,
@@ -277,12 +308,23 @@ function createWindow() {
       titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 16, y: 18 },
       vibrancy: 'sidebar', visualEffectState: 'active', backgroundColor: '#00000000',
     }),
+    ...(process.platform === 'win32' && {
+      titleBarStyle: 'hidden',
+      titleBarOverlay: windowsOverlay(winDark),
+      backgroundColor: winDark ? '#18181b' : '#f4f4f5',
+      autoHideMenuBar: true,
+    }),
     webPreferences: {
       session: partition, preload: join(import.meta.dirname, 'preload.cjs'), webSecurity: true,
       sandbox: true, nodeIntegration: false, contextIsolation: true, webviewTag: false,
       devTools: false, navigateOnDragDrop: false,
     },
   })
+  if (process.platform === 'win32') {
+    primary.setMenuBarVisibility(false)
+    primary.on('enter-full-screen', () => send({ type: 'desktop.fullscreen', fullscreen: true }))
+    primary.on('leave-full-screen', () => send({ type: 'desktop.fullscreen', fullscreen: false }))
+  }
   const contents = primary.webContents
   contents.setWindowOpenHandler(({ url }) => {
     if (['https://vora.rightkey.studio/legal/terms', 'https://vora.rightkey.studio/legal/privacy'].includes(url)) {
@@ -319,7 +361,7 @@ function createWindow() {
 async function start() {
   if (!testMode) {
     report.phase = 'migration'
-    await runStartupMigration()
+    checkStartupMigration()
     if (stopping) return
     report.phase = 'updates'
     if (await prepareUpdates()) return exit(0)
@@ -342,6 +384,14 @@ async function start() {
     saveAs: test ? async (_window, { defaultPath }) => ({ canceled: false, filePath: join(root, 'saved-' + defaultPath) }) : dialog.showSaveDialog })
   ipcMain.handle('vora:request', bridge.request)
   ipcMain.handle('vora:drop', bridge.drop)
+  if (process.platform === 'win32') {
+    ipcMain.on('vora:win-theme', (event, dark) => {
+      if (!window || window.isDestroyed() || event.senderFrame !== window.webContents.mainFrame) return
+      if (typeof dark !== 'boolean') return
+      window.setTitleBarOverlay(windowsOverlay(dark))
+      window.setBackgroundColor(dark ? '#18181b' : '#f4f4f5')
+    })
+  }
   report.phase = 'page'
   await window.loadURL(entry)
   show()

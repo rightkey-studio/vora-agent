@@ -310,7 +310,42 @@ test('promote.mjs guardrails reject failed/missing gates, commit mismatch, and m
   assert.equal(nextLedger.decisions.at(-1).commit, candidateCommit)
 })
 
+function hasGitRef(ref) {
+  try {
+    execFileSync('git', ['rev-parse', '--verify', `${ref}^{commit}`], { cwd: REPO_ROOT, stdio: 'ignore' })
+    return true
+  } catch {
+    return false
+  }
+}
+
+test('export.mjs --candidate exports pinned upstream commit into isolated dir without touching lock/release', t => {
+  const temp = mkdtempDisposableSync(join(tmpdir(), 'vora-export-cand-'))
+  t.after(() => temp.remove())
+  const dest = join(temp.path, 'dsh-candidate')
+  const lock = readRuntimeLock()
+  const lockBefore = readFileSync(DEFAULT_LOCK_PATH)
+  const releaseBefore = readFileSync(DEFAULT_RELEASE_PATH)
+
+  const out = execFileSync(process.execPath, [
+    join(REPO_ROOT, 'vora/independent/export.mjs'),
+    dest,
+    '--candidate',
+    lock.upstream.commit,
+  ], { cwd: REPO_ROOT, encoding: 'utf8' })
+
+  assert.match(out, new RegExp(`DSH candidate \\S+ ${lock.upstream.commit}`))
+  const basePkg = JSON.parse(readFileSync(join(dest, 'packages/bundle/base/package.json'), 'utf8'))
+  assert.equal(basePkg.version, lock.upstream.tag.replace(/^dsh-v/u, ''))
+  assert.deepEqual(readFileSync(DEFAULT_LOCK_PATH), lockBefore)
+  assert.deepEqual(readFileSync(DEFAULT_RELEASE_PATH), releaseBefore)
+})
+
 test('export.mjs --candidate exports non-ancestor tag into isolated dir without touching lock/release', t => {
+  if (!hasGitRef('dsh-v0.3.0-rc.3')) {
+    t.skip('upstream tag dsh-v0.3.0-rc.3 is not fetched in this clone')
+    return
+  }
   const temp = mkdtempDisposableSync(join(tmpdir(), 'vora-export-cand-'))
   t.after(() => temp.remove())
   const dest = join(temp.path, 'dsh-candidate')

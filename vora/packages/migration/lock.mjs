@@ -68,12 +68,18 @@ export function renameWithRetry(src, dest) {
 }
 
 function makeTreeWritable(targetPath) {
-  if (process.platform === 'win32' || !existsSync(targetPath)) return
+  if (!existsSync(targetPath)) return
   let stat
   try { stat = lstatSync(targetPath) } catch { return }
   if (stat.isSymbolicLink()) return
+  if (stat.isFile()) {
+    try { chmodSync(targetPath, 0o600) } catch { /* ignore */ }
+    return
+  }
   if (stat.isDirectory()) {
-    try { chmodSync(targetPath, 0o700) } catch { /* ignore */ }
+    if (process.platform !== 'win32') {
+      try { chmodSync(targetPath, 0o700) } catch { /* ignore */ }
+    }
     let entries
     try { entries = readdirSync(targetPath) } catch { return }
     for (const name of entries) makeTreeWritable(join(targetPath, name))
@@ -81,7 +87,9 @@ function makeTreeWritable(targetPath) {
 }
 
 /**
- * Remove path with Windows transient retry and POSIX read-only directory handling.
+ * Remove path with Windows transient retry and read-only file/directory handling.
+ * On Windows, files copied with FILE_ATTRIBUTE_READONLY (such as 0o444 attachment blobs)
+ * fail fs.rmSync with EPERM until chmodSync clears the read-only attribute.
  * @param {string} target Path to remove.
  * @param {object} [options] fs.rmSync options.
  */
@@ -89,7 +97,7 @@ export function rmWithRetry(target, options = { recursive: true, force: true }) 
   try {
     retryFsSync(() => rmSync(target, options))
   } catch (error) {
-    if (process.platform !== 'win32' && (error?.code === 'EACCES' || error?.code === 'EPERM' || error?.code === 'ENOTEMPTY')) {
+    if (error?.code === 'EACCES' || error?.code === 'EPERM' || error?.code === 'ENOTEMPTY') {
       makeTreeWritable(target)
       retryFsSync(() => rmSync(target, options))
       return

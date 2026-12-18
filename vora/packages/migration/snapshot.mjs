@@ -29,6 +29,7 @@ const TRANSIENT_USERDATA_DIRS = new Set([
   'Cache',
   'Code Cache',
   'GPUCache',
+  'GPUPersistentCache',
   'DawnCache',
   'DawnGraphiteCache',
   'DawnWebGPUCache',

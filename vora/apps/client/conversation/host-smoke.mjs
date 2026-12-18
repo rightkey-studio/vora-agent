@@ -212,9 +212,15 @@ if (stage) {
       const proc = spawnSync(args[0], args.slice(1), {
         cwd: root, timeout: 45000, killSignal: 'SIGKILL', stdio: 'inherit',
         env: {
-            PATH: [root, '/usr/bin', '/bin'].join(delimiter), VORA_NODE: process.execPath, VORA_STUB: stub,
-            CODEX_STUB_LOG: join(root, 'stub.log'), CODEX_STUB_MODE: 'ready',
-            SystemRoot: process.env.SystemRoot, HOME: root, USERPROFILE: root,
+          PATH: process.platform === 'win32'
+            ? [root, process.env.PATH].filter(Boolean).join(delimiter)
+            : [root, '/usr/bin', '/bin'].join(delimiter),
+          ...(process.platform === 'win32'
+            ? { PATHEXT: process.env.PATHEXT, ComSpec: process.env.ComSpec, WINDIR: process.env.WINDIR }
+            : {}),
+          VORA_NODE: process.execPath, VORA_STUB: stub,
+          CODEX_STUB_LOG: join(root, 'stub.log'), CODEX_STUB_MODE: 'ready',
+          SystemRoot: process.env.SystemRoot, HOME: root, USERPROFILE: root,
           TMPDIR: root, TEMP: root, TMP: root, APPDATA: root, LOCALAPPDATA: root, CODEX_HOME: join(root, '.codex'),
           DSH_HOME: join(root, 'home'), DSH_PLUGINS_HOME: join(root, 'plugins'), DSH_VORA_PROVIDER: 'mock' },
       })

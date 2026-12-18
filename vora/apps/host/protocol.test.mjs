@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { fork } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { verifyRuntime } from './runtime-check.mjs'
+import { verifyRuntime, verifyRuntimeAsync } from './runtime-check.mjs'
 import { openState } from './state.mjs'
 
 for (const [title, message] of [
@@ -33,10 +34,20 @@ for (const [title, message] of [
   })
 }
 
-test('Reject runtime whose files do not match the recorded digest', () => {
+test('Reject runtime whose files do not match the recorded digest', async () => {
   using root = mkdtempDisposableSync(join(tmpdir(), 'vora-runtime-'))
-  writeFileSync(join(root.path, 'boot.mjs'), 'export const invalid = true')
+  mkdirSync(join(root.path, 'nested'))
+  writeFileSync(join(root.path, 'boot.mjs'), 'export const valid = true')
+  writeFileSync(join(root.path, 'nested', 'mod.mjs'), 'export const x = 1')
+  const fileHash = text => createHash('sha256').update(text).digest('hex')
+  const expected = createHash('sha256')
+    .update('boot.mjs\0' + fileHash('export const valid = true'))
+    .update('nested/mod.mjs\0' + fileHash('export const x = 1'))
+    .digest('hex')
+  assert.doesNotThrow(() => verifyRuntime(root.path, expected))
+  await verifyRuntimeAsync(root.path, expected)
   assert.throws(() => verifyRuntime(root.path, '0'.repeat(64)), /runtime-digest/)
+  await assert.rejects(() => verifyRuntimeAsync(root.path, '0'.repeat(64)), /runtime-digest/)
 })
 
 test('A failed send remains reserved through a restart and cannot change content', () => {

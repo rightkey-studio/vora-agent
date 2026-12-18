@@ -682,4 +682,43 @@ describe('M6-A User Data Migration Engine', () => {
       assert.ok(migCheck.errors.some(e => e.includes('escapes target root')))
     })
   })
+
+  it('skips Chromium GPUPersistentCache transient directories during snapshot and migration', async () => {
+    await withTempWorkspace(async root => {
+      const { U, H, P, downloads, stateDir } = seedFixture(root)
+      const cacheDir = join(U, 'GPUPersistentCache', 'DawnGraphiteCache', 'SLOT')
+      mkdirSync(cacheDir, { recursive: true })
+      writeFileSync(join(cacheDir, 'cache.db'), 'transient-gpu-cache')
+
+      const res = await runMigration({ userDataDir: U, homeDir: H, pluginsDir: P, stateDir, downloadsDir: downloads })
+      assert.equal(res.ok, true)
+      assert.equal(res.status, 'committed')
+      assert.equal(existsSync(join(res.backupDir, 'U', 'GPUPersistentCache')), false)
+      assert.equal(existsSync(join(U, 'GPUPersistentCache')), false)
+    })
+  })
+
+  it('cleans up stage and displaced directories containing 0o444 read-only attachment files on all platforms', async () => {
+    await withTempWorkspace(async root => {
+      const { U, H, P, downloads, stateDir } = seedFixture(root)
+      const blobDir = join(H, 'attachments', 'v1', 'objects', 'aa')
+      const blobPath = join(blobDir, 'aa112233')
+      mkdirSync(blobDir, { recursive: true })
+      writeFileSync(blobPath, 'immutable-attachment')
+      chmodSync(blobPath, 0o444)
+
+      const res = await runMigration({ userDataDir: U, homeDir: H, pluginsDir: P, stateDir, downloadsDir: downloads })
+      assert.equal(res.ok, true)
+      assert.equal(res.status, 'committed')
+      assert.equal(readFileSync(blobPath, 'utf8'), 'immutable-attachment')
+      assert.equal(existsSync(res.journal.stageDir), false)
+      for (const displaced of Object.values(res.journal.displacedDirs ?? {})) {
+        assert.equal(existsSync(displaced), false)
+      }
+      // Clear read-only on migrated/backup copies so temp workspace teardown succeeds on Windows.
+      for (const p of [blobPath, join(res.backupDir, 'H', 'attachments', 'v1', 'objects', 'aa', 'aa112233')]) {
+        if (existsSync(p)) chmodSync(p, 0o600)
+      }
+    })
+  })
 })

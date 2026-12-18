@@ -7,8 +7,21 @@ if (process.isMainFrame) {
       document.documentElement.setAttribute('data-mac-desktop', '')
     }, { once: true })
   }
+  if (process.platform === 'win32') {
+    window.addEventListener('DOMContentLoaded', () => {
+      const root = document.documentElement
+      root.setAttribute('data-windows-titlebar', '')
+      const syncTheme = () => ipcRenderer.send('vora:win-theme', root.dataset.theme !== 'light')
+      syncTheme()
+      new MutationObserver(syncTheme).observe(root, { attributes: true, attributeFilter: ['data-theme'] })
+    }, { once: true })
+  }
   const listeners = new Set()
   function publish(value) {
+    if (value.type === 'desktop.fullscreen') {
+      document.documentElement.toggleAttribute('data-fullscreen', value.fullscreen === true)
+      return
+    }
     if (value.type === 'desktop.command' && document.querySelector('.vora-shortcuts')) return
     for (const listener of listeners) listener(value)
   }

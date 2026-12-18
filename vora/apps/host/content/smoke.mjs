@@ -5,10 +5,16 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { createSupervisor } from '../supervisor.mjs'
 import { appMedia } from '../../desktop/app-media.mjs'
+import { buildParseBinaries } from '../../../packages/app-content/native/build-parse.mjs'
+import { PARSE_BUNDLES, PARSE_TARGET, verifyParseBundle } from '../../../packages/app-content/parse-service.mjs'
 
 const runtime = realpathSync(process.argv[2])
 const nativeDir = process.env.VORA_CONTENT_NATIVE_DIR?.trim()
   || [join(runtime, '..', 'apps', 'content', 'native'), join(runtime, '..', 'content-native')].find(dir => existsSync(dir))
+if (!nativeDir) {
+  try { await verifyParseBundle(join(PARSE_BUNDLES, PARSE_TARGET)) }
+  catch { await buildParseBinaries({ targets: [PARSE_TARGET] }) }
+}
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'vora-content-host-')))
 const home = join(root, 'home')
 for (const key of Object.keys(process.env)) if (!/^(PATH|SYSTEMROOT|WINDIR|PATHEXT|COMSPEC)$/iu.test(key)) delete process.env[key]
@@ -34,5 +40,5 @@ try {
   console.log('content: isolated session, native records, workbench and media route passed')
 } finally {
   await host.stop()
-  rmSync(root, { recursive: true, force: true })
+  rmSync(root, { recursive: true, force: true, maxRetries: 5 })
 }

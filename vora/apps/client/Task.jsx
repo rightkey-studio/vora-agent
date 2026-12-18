@@ -21,7 +21,7 @@ import './task.css'
 
 const labels = {
   zh: {
-    workspace: '打开工作区', finishDraft: '请先处理当前草稿', createPartner: '创建伙伴', manage: '伙伴设置', memory: '记忆', search: '历史检索', noMatches: '没有符合条件的消息',
+    workspace: '打开工作区', closeWorkspace: '收起工作区', finishDraft: '请先处理当前草稿', createPartner: '创建伙伴', manage: '伙伴设置', memory: '记忆', search: '历史检索', noMatches: '没有符合条件的消息',
     renameUnavailable: '请先打开已有的对话。', rename: '重命名', delete: '删除任务', deleteWarning: '这项操作将永久删除任务记录。', more: '更多操作',
     configure: '设置模型', reload: '重新读取模型', engines: '模型来源', login: '打开登录', restore: '恢复使用', connected: '已连接', disconnected: '已断开',
     'signed-out': '请重新登录 Codex', missing: '找不到文件或消息，请检查项目和访问权限', unavailable: '暂时无法连接',
@@ -43,7 +43,7 @@ const labels = {
     tool: '工具', notice: '任务状态已更新', tooLarge: '附件过大，请选择较小的文件',
   },
   en: {
-    workspace: 'Open workspace', finishDraft: 'Finish your current draft first', createPartner: 'Create partner', manage: 'Partner settings', memory: 'Memory', search: 'Search history', noMatches: 'No matching messages',
+    workspace: 'Open workspace', closeWorkspace: 'Close workspace', finishDraft: 'Finish your current draft first', createPartner: 'Create partner', manage: 'Partner settings', memory: 'Memory', search: 'Search history', noMatches: 'No matching messages',
     renameUnavailable: 'Open an existing chat first.', rename: 'Rename', delete: 'Delete task', deleteWarning: 'This permanently deletes task history.', more: 'More actions',
     engines: 'Model sources', login: 'Sign in', restore: 'Reconnect', connected: 'Connected', disconnected: 'Disconnected',
     'signed-out': 'Sign in to Codex again', missing: 'File or message unavailable. Check project access.', unavailable: 'Unavailable',
@@ -85,7 +85,7 @@ function TaskMenu({ label, items, icon, disabled }) {
 }
 
 /** Keep one editor and one Host subscription while the shell changes its placement. */
-export function Task({ projectRef, lang, openProviders, settingsOpen, visible, compact, collapsed, onOpen, target, notify, onWorkspace }) {
+export function Task({ projectRef, lang, openProviders, settingsOpen, visible, compact, collapsed, workspaceOpen, onOpen, target, notify, onWorkspace }) {
   const t = labels[lang]
   const { preferences } = useGeneral()
   const [view, render] = useState(initial)
@@ -215,8 +215,10 @@ export function Task({ projectRef, lang, openProviders, settingsOpen, visible, c
           </Button>
         </Tooltip>
         <Actions {...{ view, t, run, call, disabled, notify, dialog, setDialog, live }} />
-        {!compact && onWorkspace && <Tooltip label={t.workspace}><Button id="open-workspace" size="icon" variant="ghost"
-          aria-label={t.workspace} disabled={!ready || Boolean(chat?.task?.project && !workspace)} onClick={() => onWorkspace(workspace, view.id)}><Icon name="panelRight" size={16} absoluteStrokeWidth={false} /></Button></Tooltip>}
+        {!compact && onWorkspace && <Tooltip label={workspaceOpen ? t.closeWorkspace : t.workspace}><Button id="open-workspace" size="icon" variant="ghost"
+          aria-label={workspaceOpen ? t.closeWorkspace : t.workspace} aria-pressed={Boolean(workspaceOpen)}
+          disabled={!ready || (!workspaceOpen && Boolean(chat?.task?.project && !workspace))}
+          onClick={() => onWorkspace(workspace, view.id)}><Icon name="panelRight" size={16} absoluteStrokeWidth={false} /></Button></Tooltip>}
       </header>
       <div className="task-stage">
         <ScrollArea id="messages" ref={scroll} className="task-scroll" aria-label={t.messages} role="log"
