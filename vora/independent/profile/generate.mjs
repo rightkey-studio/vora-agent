@@ -12,9 +12,6 @@ export const preinstalled = [
   '@dsh-plugins/dsh-assistant',
   '@dsh-plugins/dsh-call',
   '@dsh-plugins/dsh-vora',
-  '@dsh-plugins/dsh-content',
-  '@dsh-plugins/dsh-news',
-  '@dsh-plugins/dsh-workbench',
 ]
 
 const base = '@deepseek-ai/dsh-base'

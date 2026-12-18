@@ -50,9 +50,6 @@ const PREINSTALLED_PLUGINS = [
   '@dsh-plugins/dsh-assistant',
   '@dsh-plugins/dsh-call',
   '@dsh-plugins/dsh-vora',
-  '@dsh-plugins/dsh-content',
-  '@dsh-plugins/dsh-news',
-  '@dsh-plugins/dsh-workbench',
 ]
 
 const NATIVE_MODULES = [
@@ -335,10 +332,10 @@ function extractVoraSqliteSchemas(voraRoot) {
     schemaVersion: readVersion('packages/dsh-assistant/core/partners/schema.js', /export\s+const\s+SCHEMA_VERSION\s*=\s*(\d+)/u),
   }
   schemas.workbench = {
-    file: 'vora/packages/dsh-workbench/dsh/model/schema.js',
-    schemaVersion: readVersion('packages/dsh-workbench/dsh/model/schema.js', /export\s+const\s+SCHEMA_VERSION\s*=\s*(\d+)/u),
+    file: 'vora/packages/app-workbench/model/schema.js',
+    schemaVersion: readVersion('packages/app-workbench/model/schema.js', /export\s+const\s+SCHEMA_VERSION\s*=\s*(\d+)/u),
   }
-  // News computes SCHEMA_VERSION from MIGRATIONS.at(-1)[0]
+  // News is archived; keep schema read for legacy migration compatibility.
   const newsStorePath = join(voraRoot, 'packages/dsh-news/dsh/store.js')
   let newsVersion = null
   if (existsSync(newsStorePath)) {
@@ -351,9 +348,9 @@ function extractVoraSqliteSchemas(voraRoot) {
     schemaVersion: newsVersion,
   }
   schemas.content = {
-    file: 'vora/packages/dsh-content/dsh/social-session-state.js',
-    sessionStateVersion: readVersion('packages/dsh-content/dsh/social-session-state.js', /version\s*:\s*(\d+)/u),
-    serviceVersion: readVersion('packages/dsh-content/dsh/index.js', /service\.version\s*!==\s*(\d+)/u),
+    file: 'vora/packages/app-content/social-session-state.mjs',
+    sessionStateVersion: readVersion('packages/app-content/social-session-state.mjs', /version\s*:\s*(\d+)/u),
+    serviceVersion: readVersion('packages/app-content/index.mjs', /version\s*!==\s*(\d+)/u),
   }
   return schemas
 }

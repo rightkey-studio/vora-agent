@@ -4,7 +4,6 @@ import { executionOperations } from './execution.mjs'
 /** Browser-safe operations shared by the renderer, desktop broker and Host. */
 import { contentOperations } from './content.mjs'
 import { workbenchOperations } from './workbench.mjs'
-import { newsOperations } from './news.mjs'
 import { operations as workspace } from './workspace.mjs'
 import { operations as automation } from './automation.mjs'
 import { navigation } from './navigation.mjs'
@@ -92,7 +91,7 @@ function providerURL(value) {
   return url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash
 }
 const validators = {
-  ...workspace, ...automation, ...contentOperations, ...workbenchOperations, ...newsOperations, ...pluginOperations, ...appearanceOperations, ...executionOperations,
+  ...workspace, ...automation, ...contentOperations, ...workbenchOperations, ...pluginOperations, ...appearanceOperations, ...executionOperations,
   'preferences/plugins': empty,
   'preferences/changes': empty,
   'preferences/context/preview': empty,
@@ -193,9 +192,6 @@ const validators = {
   'plugins/list': empty,
   'workspaces/list': empty,
   'dsh-vora/session/get': empty,
-  'dsh-content/social/status': empty,
-  'dsh-news/changes/version': empty,
-  'dsh-organizer/shell/get': empty,
   'files/list': shape({ projectId: id }),
   'files/upload': shape({ projectId: id, fileId: id, name }),
   'files/download': shape({ projectId: id, name }),

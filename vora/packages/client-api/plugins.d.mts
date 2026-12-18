@@ -41,7 +41,7 @@ export interface PluginCalls {
   'plugins/remove': [{ name: string }, Change]
   'plugins/toggle': [{ name: string; enabled: boolean }, Change]
   'plugins/config': [{ plugin: string; revision: string; config: Record<string, string | number | boolean | null> }, { plugins: PluginInfo[] }]
-  'plugins/context': [{ channel: '/dsh-news' | '/dsh-call' | '/dsh-assistant'; method: 'context/preview' | 'context/usage'; payload: { date?: string; model?: string; callId?: string } }, Record<string, unknown>]
+  'plugins/context': [{ channel: '/dsh-call' | '/dsh-assistant'; method: 'context/preview' | 'context/usage'; payload: { date?: string; model?: string; callId?: string } }, Record<string, unknown>]
 }
 export const pluginOperations: Record<keyof PluginCalls, (payload: unknown) => boolean>
 export const pluginExamples: { [K in keyof PluginCalls]: PluginCalls[K][0] }

@@ -1,7 +1,7 @@
 /** Check the staged plugin files and Node resolution independently of Host startup. */
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync } from 'node:fs'
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
@@ -13,8 +13,6 @@ const json = path => JSON.parse(readFileSync(path))
 const probe = `
   import assert from 'node:assert/strict'
   import { createRequire } from 'node:module'
-  import { join } from 'node:path'
-  const root = join(process.cwd(), 'node_modules')
   const { plugins } = createRequire(import.meta.url)('./node_modules/@dsh-plugins/inventory.json')
   for (const name of plugins) {
     const entry = await import(name)
@@ -24,13 +22,10 @@ const probe = `
       assert.equal(await entry.apply(), undefined)
     }
   }
-  const local = path => createRequire(join(root, '@dsh-plugins', path, 'package.json'))('undici/package.json').version
-  assert.equal(local('dsh-news'), '8.11.2')
-  assert.equal(local('node_modules/cheerio'), '7.29.1')
 `
 
 for (const [platform, target] of [['mac-arm64', 'darwin-arm64'], ['win-x64', 'win32-x64']]) {
-  test('stages only the ' + platform + ' Host plugins and resolves both undici versions', t => {
+  test('stages only the ' + platform + ' Host plugins cleanly', t => {
     if (process.platform === 'win32' && platform === 'mac-arm64') return t.skip('macOS file modes and signatures require the Mac build')
     const runtime = mkdtempSync(join(tmpdir(), 'vora-plugin-test-'))
     t.after(() => rmSync(runtime, { recursive: true, force: true, maxRetries: 5 }))
@@ -39,6 +34,7 @@ for (const [platform, target] of [['mac-arm64', 'darwin-arm64'], ['win-x64', 'wi
     const scope = join(profile, 'node_modules/@dsh-plugins')
     const inventory = json(join(scope, 'inventory.json'))
     assert.deepEqual(inventory.plugins, preinstalled)
+    assert.equal(inventory.plugins.length, 5)
     assert.equal(inventory.target, target)
     for (const name of preinstalled) {
       const dir = join(profile, 'node_modules', name)
@@ -48,10 +44,9 @@ for (const [platform, target] of [['mac-arm64', 'darwin-arm64'], ['win-x64', 'wi
       assert.equal(manifest.exports['./client'], undefined)
       assert.ok(!existsSync(join(dir, 'dsh/client.js')))
     }
-    const native = join(scope, 'dsh-content/native')
-    for (const key of ['binaries', 'content-parse']) {
-      assert.deepEqual(readdirSync(join(native, key)).filter(f => f !== 'THIRD_PARTY_NOTICES.txt'), [target])
-    }
+    assert.ok(!existsSync(join(scope, 'dsh-content')))
+    assert.ok(!existsSync(join(scope, 'dsh-news')))
+    assert.ok(!existsSync(join(scope, 'dsh-workbench')))
     assert.ok(!existsSync(join(scope, 'node_modules/@deepseek-ai')))
     const run = () => execFileSync(process.execPath, ['--no-global-search-paths', '--input-type=module', '-e', probe], {
       cwd: profile, stdio: 'pipe',
@@ -64,7 +59,5 @@ for (const [platform, target] of [['mac-arm64', 'darwin-arm64'], ['win-x64', 'wi
       cpSync(join(modules, name), join(runtime, 'node_modules', name), { recursive: true })
     }
     run()
-    renameSync(join(scope, 'node_modules/cheerio'), join(runtime, 'missing'))
-    assert.throws(run, /ERR_MODULE_NOT_FOUND.*cheerio/su)
   })
 }

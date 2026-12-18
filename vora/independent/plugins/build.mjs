@@ -4,9 +4,6 @@ import { createHash } from 'node:crypto'
 import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, matchesGlob, resolve } from 'node:path'
 import { preinstalled } from '../profile/generate.mjs'
-import { buildParseBinaries } from '../../packages/dsh-content/native/build-parse.js'
-import { verifyBrowserBundle, verifyWindowsBrowser } from '../../packages/dsh-content/dsh/social-browser.js'
-import { verifyParseBundle } from '../../packages/dsh-content/dsh/parse-service.js'
 import release from '../../release.json' with { type: 'json' }
 
 const vora = resolve(import.meta.dirname, '../..')
@@ -23,8 +20,7 @@ const lock = readFileSync(join(vora, 'package-lock.json'))
 const packages = JSON.parse(lock).packages
 const dependencies = new Map()
 
-// npm hoists shared dependencies. Keep the same relative layout under the scope
-// so dsh-news can resolve undici 8 while cheerio and dsh-content resolve 7.
+// npm hoists shared dependencies. Keep the same relative layout under the scope.
 function collect(key, manifest) {
   assert.deepEqual(manifest.dependencies ?? {}, packages[key].dependencies ?? {}, key)
   for (const dep of Object.keys(manifest.dependencies ?? {})) {
@@ -88,25 +84,6 @@ function copyHostFiles(source, destination, files) {
   visit('')
 }
 
-async function nativeFiles(source, destination) {
-  const native = join(destination, 'native')
-  const browser = join(native, 'binaries', target)
-  const parse = join(native, 'content-parse')
-  const mac = target === 'darwin-arm64'
-  const code = mac ? 'SocialBrowser.swift' : 'SocialBrowser.cs'
-  copyTree(join(source, 'native/binaries', target), browser)
-  copyFileSync(join(source, 'native', code), join(native, code))
-  if (mac) await verifyBrowserBundle(browser, { arch: 'arm64' })
-  else {
-    await verifyWindowsBrowser(browser)
-    for (const file of ['LICENSE.txt', 'NOTICE.txt']) assert.ok(lstatSync(join(browser, file)).size)
-  }
-  await buildParseBinaries({ targets: [target], output: parse })
-  const executable = await verifyParseBundle(join(parse, target), target)
-  if (mac) assert.ok(lstatSync(executable).mode & 0o111)
-  assert.ok(lstatSync(join(parse, 'THIRD_PARTY_NOTICES.txt')).size)
-}
-
 mkdirSync(scope, { recursive: true })
 for (const name of preinstalled) {
   const id = basename(name)
@@ -125,7 +102,6 @@ for (const name of preinstalled) {
   } else {
     collect('packages/' + id, manifest)
     copyHostFiles(source, destination, manifest.files)
-    if (id === 'dsh-content') await nativeFiles(source, destination)
   }
   manifest.version = release.version
   delete manifest.dsh.client

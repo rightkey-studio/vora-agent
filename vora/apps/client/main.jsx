@@ -1,7 +1,6 @@
 import { readAppearance, useAppearance } from './appearance/index.jsx'
 import { GeneralProvider, generalSettings } from './general/index.jsx'
 /** Independent desktop shell. Product registrations own their page lifetime, never the global navigation. */
-import { News } from './news/index.jsx'
 import { Workbench } from './workbench/index.jsx'
 import { AccountButton, Login } from './account/index.jsx'
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
@@ -33,7 +32,6 @@ registry.register({ id: 'progress', placement: 'more', icon: 'check', Page: Auto
 registry.register({ id: 'jobs', placement: 'more', icon: 'tool', Page: Automation })
 registry.register({ id: 'mcp', placement: 'more', icon: 'link', Page: Mcp })
 const workbench = { id: 'dsh-workbench', placement: 'more', icon: 'folder', Page: Workbench, companion: true }
-const news = { id: 'dsh-news', placement: 'more', icon: 'schedule', Page: News, companion: true }
 const content = { companion: true, id: 'dsh-content', placement: 'more', icon: 'link', Page: Content }
 const narrow = matchMedia('(max-width: 880px)')
 const request = window.vora.request
@@ -359,11 +357,10 @@ function Shell() {
   }
   useEffect(() => { void refreshPlugins() }, [])
   useEffect(() => {
-    const products = [workbench, news, ...(preferences.content ? [content] : [])]
-      .filter(page => enabled.includes('@dsh-plugins/' + page.id))
+    const products = [workbench, ...(preferences.content ? [content] : [])]
     const dispose = products.map(page => registry.register(page))
     return () => dispose.forEach(remove => remove())
-  }, [preferences.content, enabled])
+  }, [preferences.content])
   useEffect(() => { void load() }, [])
   useEffect(() => {
     const resize = () => {

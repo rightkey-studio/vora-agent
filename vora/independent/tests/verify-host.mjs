@@ -165,15 +165,6 @@ async function exercise(ctx, mode, root, call) {
   if (previous) assert.deepEqual(identity(), previous)
   else registry.db.run('UPDATE sessions SET route_json = ? WHERE id = ?', JSON.stringify(fixture), partner.canonicalSessionId)
 
-  await call('dsh-content', 'social/status')
-  await call('dsh-news', 'changes/version')
-  const shell = await call('dsh-organizer', 'shell/get')
-  if (previous) assert(shell.spaces.some(space => space.key === 'MIG'))
-  else {
-    const { space } = await call('dsh-organizer', 'spaces/create', { key: 'MIG', name: '迁移测试' })
-    const { item } = ctx.get('workbenchCapture').submit({ spaceId: space.id, contentBlocks: [{ type: 'text', text: '检查离线恢复' }] })
-    assert.equal(item.spaceId, space.id)
-  }
   const account = await call('dsh-vora', 'session/get')
   assert.equal(account.status, 'signed-out')
   assert.equal(account.provider, 'mock')

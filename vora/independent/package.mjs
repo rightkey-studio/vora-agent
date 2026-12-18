@@ -12,12 +12,17 @@
  */
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { basename, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import release from '../release.json' with { type: 'json' }
+import { buildParseBinaries } from '../packages/app-content/native/build-parse.mjs'
+import { verifyParseBundle } from '../packages/app-content/parse-service.mjs'
+import { verifyBrowserBundle, verifyWindowsBrowser } from '../packages/app-content/social-browser.mjs'
+import { checkAppBoundary } from './check-app-boundary.mjs'
 import {
   PRODUCT_APP_ID,
   PRODUCT_ARTIFACT_PREFIX,
@@ -37,6 +42,8 @@ const BUILD_ROOT = join(VORA_ROOT, '.build')
 const PLUGIN_ARTIFACTS = join(BUILD_ROOT, 'artifacts', 'plugins')
 const VERSION_PATTERN = /^\d+\.\d+\.\d+$/u
 const EXCLUDED_APP_BASENAME = /(?:\.test\.mjs|\.md|\.d\.mts|^(?:.*-)?smoke\.mjs$|^integration\.mjs$|^node_modules$|\.m$)/u
+const isExcludedAppFile = name => name !== 'SKILL.md' && EXCLUDED_APP_BASENAME.test(name)
+const CONTENT_NATIVE_TARGETS = { 'mac-arm64': 'darwin-arm64', 'mac-x64': 'darwin-x64', 'win-x64': 'win32-x64' }
 
 function runProcess(command, args, { cwd = REPO_ROOT, shell = false } = {}) {
   execFileSync(command, args, {
@@ -154,6 +161,7 @@ export function assembleRuntime(target, workDir) {
  * @returns {Promise<{ runtimeIdentity: object, manifestPath: string }>}
  */
 export async function stageAppDirectory({ appDir, runtimeDir, version, signed = false, commit, dirty = false }) {
+  checkAppBoundary()
   const resolvedRuntime = resolve(runtimeDir)
   const resolvedApp = resolve(appDir)
   const identity = JSON.parse(readFileSync(join(resolvedRuntime, 'runtime.json'), 'utf8'))
@@ -166,9 +174,25 @@ export async function stageAppDirectory({ appDir, runtimeDir, version, signed = 
   for (const rel of ['apps/desktop', 'apps/host', 'packages/client-api', 'packages/runtime-adapter', 'packages/migration']) {
     cpSync(join(VORA_ROOT, rel), join(resolvedApp, rel), {
       recursive: true,
-      filter: file => !EXCLUDED_APP_BASENAME.test(basename(file)),
+      filter: file => !isExcludedAppFile(basename(file)),
     })
   }
+  const workbenchSrc = join(VORA_ROOT, 'packages', 'app-workbench')
+  cpSync(workbenchSrc, join(resolvedApp, 'packages', 'app-workbench'), {
+    recursive: true,
+    filter: file => file === workbenchSrc || (basename(file) !== 'ui' && !isExcludedAppFile(basename(file))),
+  })
+  const contentSrc = join(VORA_ROOT, 'packages', 'app-content')
+  const excludedContentDirs = new Set(['native', 'resolver', 'ui'])
+  cpSync(contentSrc, join(resolvedApp, 'packages', 'app-content'), {
+    recursive: true,
+    filter: file => {
+      if (file === contentSrc) return true
+      const name = basename(file)
+      if (excludedContentDirs.has(name) && resolve(file, '..') === contentSrc) return false
+      return !isExcludedAppFile(name)
+    },
+  })
 
   const contractPath = join(VORA_ROOT, 'apps', 'host', 'protocol.json')
   const contract = JSON.parse(readFileSync(contractPath, 'utf8'))
@@ -279,6 +303,53 @@ export function resolveElectronVersion(electronDist, engineDir) {
 }
 
 /**
+ * Stage, build, and (on macOS) pre-sign Content App native binaries outside `runtime/`.
+ * Signing happens before `afterPack`, with `--options runtime` on macOS, and refreshes
+ * each `manifest.json` `binaryHash` so `verifyBrowserBundle` and `verifyParseBundle` pass.
+ */
+export async function stageContentNative({ target, outputDir, signed = false, identity = '-' }) {
+  const tuple = CONTENT_NATIVE_TARGETS[target]
+  if (!tuple) throw new Error(`package: unsupported content native target "${target}"`)
+  const source = join(VORA_ROOT, 'packages', 'app-content', 'native')
+  const dest = resolve(outputDir)
+  rmSync(dest, { recursive: true, force: true, maxRetries: 4, retryDelay: 100 })
+  mkdirSync(dest, { recursive: true })
+
+  const mac = tuple.startsWith('darwin-')
+  const arch = tuple.split('-')[1]
+  const browser = join(dest, 'binaries', tuple)
+  const parse = join(dest, 'content-parse')
+  const code = mac ? 'SocialBrowser.swift' : 'SocialBrowser.cs'
+  cpSync(join(source, 'binaries', tuple), browser, { recursive: true })
+  copyFileSync(join(source, code), join(dest, code))
+
+  await buildParseBinaries({ targets: [tuple], output: parse })
+
+  if (mac) {
+    const signBinary = (binaryPath, manifestPath) => {
+      const args = ['--force', '--sign', identity, '--options', 'runtime']
+      if (signed) args.push('--timestamp', '--entitlements', MACOS_ENTITLEMENTS)
+      args.push(binaryPath)
+      execFileSync('codesign', args, { stdio: 'inherit' })
+      const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+      manifest.binaryHash = createHash('sha256').update(readFileSync(binaryPath)).digest('hex')
+      writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8')
+    }
+    signBinary(join(browser, 'DSHContentBrowser'), join(browser, 'manifest.json'))
+    signBinary(join(parse, tuple, 'content-parse'), join(parse, tuple, 'manifest.json'))
+    await verifyBrowserBundle(browser, { arch })
+  } else {
+    await verifyWindowsBrowser(browser)
+    for (const file of ['LICENSE.txt', 'NOTICE.txt']) assert.ok(lstatSync(join(browser, file)).size)
+  }
+
+  const executable = await verifyParseBundle(join(parse, tuple), tuple)
+  if (mac) assert.ok(lstatSync(executable).mode & 0o111)
+  assert.ok(lstatSync(join(parse, 'THIRD_PARTY_NOTICES.txt')).size)
+  return dest
+}
+
+/**
  * Execute the independent packaging pipeline for one target.
  * @param {{
  *   target: string,
@@ -335,19 +406,26 @@ export async function packageTarget(options) {
 
   const builtRuntime = providedRuntime ? resolve(providedRuntime) : assembleRuntime(target, workDir)
   let runtimeDir = builtRuntime
+  let macIdentity = '-'
   if (parsed.os === 'darwin') {
-    const identity = resolveMacIdentity({ signed, env })
-    if (!identity) throw new Error('package: signed macOS build requires VORA_MACOS_SIGNING_IDENTITY or CSC_NAME')
+    macIdentity = resolveMacIdentity({ signed, env })
+    if (!macIdentity) throw new Error('package: signed macOS build requires VORA_MACOS_SIGNING_IDENTITY or CSC_NAME')
     const signedRuntime = signRuntime({
       sourceDir: builtRuntime,
       outputDir: join(workDir, 'runtime-signed'),
-      identity,
+      identity: macIdentity,
       signed,
       entitlements: MACOS_ENTITLEMENTS,
     })
     runtimeDir = signedRuntime.runtimeDir
     console.log(`package: signed ${signedRuntime.signedFiles} runtime binaries and ${signedRuntime.signedBundles} bundles, runtime SHA-256 ${signedRuntime.sha256}`)
   }
+  const contentNativeDir = await stageContentNative({
+    target,
+    outputDir: join(workDir, 'content-native'),
+    signed,
+    identity: macIdentity,
+  })
   const git = resolveGitMetadata()
   await stageAppDirectory({
     appDir,
@@ -366,6 +444,7 @@ export async function packageTarget(options) {
     version: rel.version,
     appDir,
     runtimeDir,
+    contentNativeDir,
     outputDir: builderOut,
     electronDist,
     electronVersion: resolveElectronVersion(electronDist, join(workDir, 'engine')),

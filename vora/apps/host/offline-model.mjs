@@ -25,8 +25,6 @@ export async function installOfflineModel(ctx, runtime) {
       const mcp = input === '#MCP'
       const fixture = [
         ['#工作台', ['organizer_get_item', { itemId: 'DEMO-1' }]],
-        ['#资讯检索', ['news_search', { query: 'OpenAI' }]],
-        ['#资讯采集', ['news_collect', { sourceId: 'fixture' }]],
       ].find(([tag]) => input.includes(tag))?.[1]
       const action = fixture || question || mcp || input.includes('#审批')
       if (action) {
