@@ -20879,7 +20879,7 @@ function ModelPicker({ name, current, catalog, picks, pending, sessionEngine, bu
     )
   );
 }
-function ModelControls({ call, chatId, onNotice, engineSwitch, modelChange, conversed, onSwitchRegistered, onOpenEngines }) {
+function ModelControls({ unavailable, call, chatId, onNotice, engineSwitch, modelChange, conversed, onSwitchRegistered, onOpenEngines }) {
   let [state2, setState] = useState42({ phase: "loading", chatId, view: null, catalog: null, picks: null, permissions: null }), [detail, setDetail] = useState42(null), [confirmingFull, setConfirmingFull] = useState42(!1), [busy, setBusy] = useState42(""), [asking, setAsking] = useState42(null), asked = useRef56(null);
   asking && (asked.current = asking);
   let read = useCallback27(() => {
@@ -20906,7 +20906,7 @@ function ModelControls({ call, chatId, onNotice, engineSwitch, modelChange, conv
     }), () => {
       live = !1;
     };
-  }, [chatId, engine, provider, modelId]), state2.phase !== "ready") return null;
+  }, [chatId, engine, provider, modelId]), state2.phase !== "ready") return unavailable?.(state2.phase) ?? null;
   async function change(kind, payload) {
     setBusy(kind);
     try {
@@ -20940,7 +20940,8 @@ function ModelControls({ call, chatId, onNotice, engineSwitch, modelChange, conv
       onNotice("".concat(on ? "\u6536\u85CF" : "\u53D6\u6D88\u6536\u85CF", "\u5931\u8D25\uFF1A").concat(failureText(error2)));
     }
   }
-  if (!state2.catalog.sources.filter((source) => source.models.length).length) return null;
+  let sources = state2.catalog.sources.filter((source) => source.models.length);
+  if (!sources.length && !unavailable) return null;
   function choose(item) {
     if (item.engine !== state2.view.engine && !confirmSkipped(ENGINE_SWITCH_CONFIRM)) {
       setAsking(item);
@@ -20952,7 +20953,7 @@ function ModelControls({ call, chatId, onNotice, engineSwitch, modelChange, conv
   return h5(
     React133.Fragment,
     null,
-    h5(ModelPicker, {
+    sources.length ? h5(ModelPicker, {
       name: modelName ?? "",
       current,
       catalog: state2.catalog,
@@ -20964,7 +20965,7 @@ function ModelControls({ call, chatId, onNotice, engineSwitch, modelChange, conv
       onChoose: choose,
       onFavorite: favorite,
       onOpenEngines
-    }),
+    }) : unavailable("empty"),
     detail?.efforts.length ? h5(PartnerSelect, {
       label: "\u601D\u8003\u6863\u4F4D",
       variant: "bar",

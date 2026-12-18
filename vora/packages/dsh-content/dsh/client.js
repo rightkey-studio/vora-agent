@@ -6020,6 +6020,19 @@ var ParseStore = class {
   }
 };
 
+// packages/dsh-content/dsh/parse-links.js
+var LINKS = [
+  ["tiktok", /https?:\/\/(?:[\w-]+\.)*tiktok\.com\/[^\s，。]*/giu],
+  ["douyin", /https?:\/\/(?:[\w-]+\.)*(?:douyin\.com|iesdouyin\.com)\/[^\s，。]*/giu],
+  ["xiaohongshu", /https?:\/\/(?:[\w-]+\.)*(?:xiaohongshu\.com|xhslink\.com)\/[^\s，。]*/giu],
+  ["bilibili", /https?:\/\/(?:[\w-]+\.)*(?:bilibili\.com|b23\.tv|bili2233\.cn)\/[^\s，。]*/giu]
+];
+function detectLinks(text) {
+  let found = [];
+  for (let [platform2, pattern] of LINKS) for (let match of text.matchAll(pattern)) found.push({ platform: platform2, at: match.index, url: match[0] });
+  return found.sort((a, b) => a.at - b.at);
+}
+
 // packages/dsh-content/dsh/parse-client.js
 var React42 = __toESM(require("react"), 1);
 
@@ -6134,17 +6147,7 @@ function Hint({ label, keys, side = "top", children }) {
 }
 
 // packages/dsh-content/dsh/parse-client.js
-var h3 = React42.createElement, { useEffect: useEffect24, useLayoutEffect: useLayoutEffect5, useRef: useRef23, useState: useState22 } = React42, icon2 = (value, size4 = 16) => h3(HugeiconsIcon, { icon: value, size: size4, strokeWidth: 1.5, "aria-hidden": !0 }), PARSE_PLATFORMS = { douyin: "\u6296\u97F3", xiaohongshu: "\u5C0F\u7EA2\u4E66", bilibili: "\u54D4\u54E9\u54D4\u54E9", tiktok: "TikTok" }, KINDS = { video: "\u89C6\u9891", images: "\u56FE\u6587", live: "\u542B\u5B9E\u51B5" }, APPLE = /mac|iphone|ipad/i.test(window.navigator?.userAgentData?.platform || window.navigator?.platform || ""), REVEAL = APPLE ? "\u5728\u8BBF\u8FBE\u4E2D\u663E\u793A" : "\u5728\u6587\u4EF6\u5939\u4E2D\u663E\u793A", compact = (value) => new Intl.NumberFormat("zh-CN", { notation: "compact", maximumFractionDigits: 1 }).format(value), reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === !0, editable = (target) => target?.closest?.('input, textarea, [contenteditable="true"], [role="menu"], [role="dialog"]'), direction = (event) => event.metaKey || event.ctrlKey || event.altKey || event.shiftKey ? null : { ArrowLeft: -1, ArrowUp: -1, KeyA: -1, KeyW: -1, ArrowRight: 1, ArrowDown: 1, KeyD: 1, KeyS: 1 }[event.key.startsWith("Arrow") ? event.key : event.code] ?? null, LINKS = [
-  ["tiktok", /https?:\/\/(?:[\w-]+\.)*tiktok\.com\/[^\s，。]*/giu],
-  ["douyin", /https?:\/\/(?:[\w-]+\.)*(?:douyin\.com|iesdouyin\.com)\/[^\s，。]*/giu],
-  ["xiaohongshu", /https?:\/\/(?:[\w-]+\.)*(?:xiaohongshu\.com|xhslink\.com)\/[^\s，。]*/giu],
-  ["bilibili", /https?:\/\/(?:[\w-]+\.)*(?:bilibili\.com|b23\.tv|bili2233\.cn)\/[^\s，。]*/giu]
-];
-function detectLinks(text) {
-  let found = [];
-  for (let [platform2, pattern] of LINKS) for (let match of text.matchAll(pattern)) found.push({ platform: platform2, at: match.index, url: match[0] });
-  return found.sort((a, b) => a.at - b.at);
-}
+var h3 = React42.createElement, { useEffect: useEffect24, useLayoutEffect: useLayoutEffect5, useRef: useRef23, useState: useState22 } = React42, icon2 = (value, size4 = 16) => h3(HugeiconsIcon, { icon: value, size: size4, strokeWidth: 1.5, "aria-hidden": !0 }), PARSE_PLATFORMS = { douyin: "\u6296\u97F3", xiaohongshu: "\u5C0F\u7EA2\u4E66", bilibili: "\u54D4\u54E9\u54D4\u54E9", tiktok: "TikTok" }, KINDS = { video: "\u89C6\u9891", images: "\u56FE\u6587", live: "\u542B\u5B9E\u51B5" }, APPLE = /mac|iphone|ipad/i.test(window.navigator?.userAgentData?.platform || window.navigator?.platform || ""), REVEAL = APPLE ? "\u5728\u8BBF\u8FBE\u4E2D\u663E\u793A" : "\u5728\u6587\u4EF6\u5939\u4E2D\u663E\u793A", compact = (value) => new Intl.NumberFormat("zh-CN", { notation: "compact", maximumFractionDigits: 1 }).format(value), reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === !0, editable = (target) => target?.closest?.('input, textarea, [contenteditable="true"], [role="menu"], [role="dialog"]'), direction = (event) => event.metaKey || event.ctrlKey || event.altKey || event.shiftKey ? null : { ArrowLeft: -1, ArrowUp: -1, KeyA: -1, KeyW: -1, ArrowRight: 1, ArrowDown: 1, KeyD: 1, KeyS: 1 }[event.key.startsWith("Arrow") ? event.key : event.code] ?? null;
 function PlatformMark({ platform: platform2, size: size4 = 16 }) {
   return PLATFORM_MARKS[platform2] ? h3("img", { className: "org-parse-mark", src: PLATFORM_MARKS[platform2], alt: "", width: size4, height: size4, draggable: !1 }) : null;
 }
