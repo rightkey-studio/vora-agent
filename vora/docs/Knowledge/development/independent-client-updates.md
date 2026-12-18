@@ -9,7 +9,7 @@
 ## 现状
 
 - **线上 0.1.8（旧架构）有两层更新。** 一层是整包，走 electron-updater 的 generic 渠道；另一层是预装插件的热更新，由 `dsh-hub` 后台下载 `plugins.json`，桌面端启动时换上。外壳、界面、DSH 运行时和插件依赖有变化时，只能发整包。
-- **独立客户端的整包更新器还没接通。** `apps/desktop/updater.mjs` 实现了下载、SHA-512/256 校验、任务进行中时推迟、日志记录和中断恢复，但 `main.mjs` 只调用了 `recover()`：没有检查和下载的时机，没有界面入口，也没有传入真正替换应用的 `applyInstall`。因此独立客户端目前不能自己完成整包更新。
+- **独立客户端的整包更新器还没接通。** `apps/desktop/updater.mjs` 实现了下载、SHA-512/256 校验、任务进行中时推迟、日志记录和中断恢复；macOS 替换流程已接入 `main.mjs`（实施第 1 步）。但还没有检查和下载的时机，也没有界面入口，未签名的 Mac 版仍停在「打开发布页」，因此独立客户端目前还不能自己完成整包更新。
 - **未签名的 macOS 版做不到应用内更新。** Squirrel.Mac 校验签名不通过（KB-278），现在的做法是打开 GitHub 发布页，让用户自己下载。
 - **M8 之后，热更新只覆盖很小一部分。** 界面、Vora Host、工作台和内容运营都在 `app.asar` 与 `Resources/apps` 里，插件热更新管不到。它只剩 5 个 DSH 插件，合计约 3.5 MB。
 - **M8 安装包的体积（mac-arm64，未签名）。**
@@ -98,16 +98,19 @@
 
 ### macOS 替换流程
 
-Desktop 在退出前启动一个独立的替换脚本，然后自己退出。脚本按以下步骤执行：
+实现在 `apps/desktop/mac-install.mjs`。
 
-1. 等待旧进程全部退出，最多 30 秒，超时则放弃本次更新。
-2. 用 `ditto -x -k` 解压到同一个卷上的临时目录，校验其中 `Info.plist` 的版本号和 bundle ID。
-3. 把旧 `.app` 改名为 `Vora Agent.app.previous`，放在原目录。同一个卷上的改名是原子操作，旧版本因此始终保留着。
-4. 把新 `.app` 移进原位置，清除 `com.apple.quarantine` 属性。
-5. 打开新版本。新版本启动成功后写一个健康标记，脚本在 60 秒内看到这个标记，才删除 `.previous`。
-6. 任何一步失败，或者 60 秒内没有健康标记，就把 `.previous` 改回原名并打开旧版本，同时记下失败原因，下次启动时提示。
+Desktop 先在运行中把校验过的 zip 用 `ditto -x -k` 解压到 App 旁边的 `.vora-agent-update-<版本>/`（与 App 同一个卷），核对其中只有一个同名 `.app`，且 `Info.plist` 的版本号和 bundle ID 与清单一致。解压失败不影响正在用的 App；同一版本已解压好时直接复用。随后 Desktop 启动一个独立的 `/bin/sh` 替换脚本，然后自己退出。脚本按以下步骤执行：
 
-替换日志写在 `userData/desktop-updates/update.log`，复用 `updater.mjs` 现有的日志和 `recover()`：启动时如果发现上次停在「替换中」，按第 6 步处理。
+1. 等待旧进程和 App 内所有子进程退出，最多 30 秒；超时则放弃本次更新，App 原样不动。
+2. 把旧 `.app` 改名为 `Vora Agent.app.previous`，放在原目录。同一个卷上的改名是原子操作。
+3. 把新 `.app` 移进原位置，清除 `com.apple.quarantine` 属性。
+4. 打开新版本。新版本打开主窗口后写健康标记 `healthy.json`，脚本在 60 秒内看到对应版本号，才删除 `.previous`。
+5. 新版本移不进来、打不开、启动 3 秒后已没有进程，或者 60 秒内没有健康标记，就结束新版本的进程，把 `.previous` 改回原名并打开旧版本。
+
+脚本只接受 App 旁边 `.vora-agent-update-*` 目录里的同名 `.app`，JS 和脚本各校验一次，避免误删其他目录。结果写在 `userData/desktop-updates/swap-result.json`（`installed`、`rolled-back` 或 `abandoned`），过程写在同目录的 `update.log`。下次启动时，`updater.mjs` 的 `recover()` 用当前版本号判断是否装上：没装上就记下原因并累加连续失败次数，装上则清零。脚本在新版本移入后被结束时，新版本首次健康启动会自己删除 `.previous`。
+
+步骤 2 与 3 之间约几毫秒内原位置没有 App：这时断电，用户需要重新安装。macOS 没有可在脚本里调用的原子交换命令，这个窗口无法消除。
 
 ### Windows 替换流程
 
@@ -144,6 +147,7 @@ Windows 本轮暂缓，这里只定方向。整包为 NSIS 安装程序，退出
 ## 实施步骤与验收
 
 1. **替换流程。** 写 macOS 替换脚本和 `applyInstall`、`rollbackInstall`，接入 `main.mjs`。验收：用隔离的 `/Applications` 副本，实测正常替换、解压失败、移动失败、新版本启动崩溃、替换中途断电（直接结束进程）五种情况，每种都以新版本或旧版本可正常启动结束。
+   - **已完成（2026-12-18）。** `apps/desktop/mac-install.test.mjs` 用假 App 覆盖：正常替换；压缩包损坏、版本号或 bundle ID 不符、多出文件；新版本移不进来；新版本立即退出；新版本无响应；旧进程不退出；脚本在新版本移入后被结束；脚本拒绝暂存目录以外的路径。`independent/tests/mac-swap-e2e.mjs` 用本机 M8 未签名包（`package.mjs mac-arm64 --dir`）在隔离的 Applications 目录和数据目录里，经 `open` 启动并先给新包加上隔离属性：正常替换从脚本开始到新版本报告健康 10 秒；新版本无法启动时 13 秒内回退并重新打开旧版本。两种情况都以隔离属性已清除、目录里只剩一个 App 结束。干净 Mac 上的验证仍归第 4 步。
 2. **检查与提示。** 接入检查时机、侧边栏提示、「重启更新」和任务进行中的推迟提示，以及强制更新页。验收：以没用过 Vora 的人的视角走一遍完整更新，截图存档。
 3. **清单与发版。** 生成 JSON 清单，用 `minimumVersion` 替代 `shell` 和 `required`，删除插件热更新代码和对应的检查脚本。验收：`check-release-rules.mjs` 拒绝缺失或倒退的 `minimumVersion`。
 4. **未签名实测。** 在一台没装过 Vora 的 Mac 上，从 0.1.8 升级到第一个独立客户端版本，再自动更新到下一个版本。验收：全程无需手动下载安装包，或者明确记录哪一步不可行、退路是什么。

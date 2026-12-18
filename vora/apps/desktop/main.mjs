@@ -17,6 +17,7 @@ import { runMigration } from '../../packages/migration/index.mjs'
 import { createWorkspace } from '../../packages/runtime-adapter/index.mjs'
 import { openSettingsDocument } from './settings-document.mjs'
 import { createBridge } from './bridge.mjs'
+import { cleanStagedBundles, macAppBundle, macInstallBlocker, markLaunchHealthy, prepareMacInstall, readSwapResult, startMacSwap } from './mac-install.mjs'
 import { installMenu, messages } from './menu.mjs'
 import { applyStagedPluginUpdate } from './plugin-updates.mjs'
 import { bounds, entry, failure, isOpenLink, resource } from './security.mjs'
@@ -71,6 +72,13 @@ function resolvePaths() {
 const { root, home, pluginsHome, userData, isolateUserData } = resolvePaths()
 const stateFile = join(userData, 'window.json')
 const pluginStagingDir = join(home, PRODUCT_PLUGIN_STAGING_DIRECTORY)
+const updateDir = join(userData, 'desktop-updates')
+const macApp = process.platform === 'darwin' && app.isPackaged ? macAppBundle(process.execPath) : undefined
+const swapFiles = {
+  healthPath: join(updateDir, 'healthy.json'),
+  resultPath: join(updateDir, 'swap-result.json'),
+  logPath: join(updateDir, 'update.log'),
+}
 const managedProfileDir = join(home, 'profiles', PRODUCT_PROFILE_NAME)
 mkdirSync(userData, { recursive: true, mode: 0o700 })
 if (isolateUserData) {
@@ -215,10 +223,21 @@ async function prepareUpdates() {
   updater = createDesktopUpdater({
     currentVersion: shellVersion,
     manifest: appManifest,
-    stagingDir: join(userData, 'desktop-updates'),
+    stagingDir: updateDir,
     lock: updateLock,
+    ...(macApp && {
+      applyInstall: async ({ filePath, version }) => {
+        const blocker = macInstallBlocker(macApp)
+        if (blocker) throw new Error(`desktop: cannot replace ${macApp} in place (${blocker})`)
+        const stagedApp = await prepareMacInstall({ zipPath: filePath, appPath: macApp, version, bundleId: PRODUCT_APP_ID })
+        startMacSwap({ appPath: macApp, stagedApp, version, ...swapFiles })
+      },
+      rollbackInstall: () => { cleanStagedBundles(macApp) },
+      installOutcome: () => readSwapResult(swapFiles.resultPath),
+    }),
   })
-  await updater.recover()
+  const recovered = await updater.recover()
+  if (recovered.installFailed) console.warn('desktop: update did not install', recovered.installFailed)
   try {
     applyStagedPluginUpdate(managedProfileDir, pluginStagingDir, shellVersion, { lock: updateLock })
   } catch (error) {
@@ -314,6 +333,13 @@ async function start() {
   report.phase = 'page'
   await window.loadURL(entry)
   show()
+  if (macApp && !testMode) {
+    try {
+      markLaunchHealthy({ appPath: macApp, version: shellVersion, ...swapFiles })
+    } catch (error) {
+      console.error('desktop: launch health marker failed', error)
+    }
+  }
   if (linkPending) {
     linkPending = false
     openLink('vora-agent://open')
