@@ -1,9 +1,9 @@
 /** Reuse the published Vora library and parser without the plugin shell. */
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { adaptTokens } from '../news/build.mjs'
+import { adaptTokens } from '../product/build.mjs'
 
-const base = 'packages/dsh-content/dsh/'
+const base = 'packages/app-content/ui/'
 const directory = resolve(import.meta.dirname, '../../..', base)
 
 function replace(source, before, after) {

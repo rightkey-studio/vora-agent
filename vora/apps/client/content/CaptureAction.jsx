@@ -22,8 +22,9 @@ export function CaptureAction({ platform, id, blocked }) {
         setSpaces(null)
         setStatus(done)
       } else {
-        const result = await window.vora.request('dsh-organizer/shell/get', {})
-        if (result.spaces.length) setSpaces(result.spaces)
+        const result = await window.vora.request('workbench/shell/get', {})
+        if (!result?.ok) throw Object.assign(Error(result?.error?.message || failed), { details: result?.error?.details })
+        if (result.value.spaces.length) setSpaces(result.value.spaces)
         else setStatus(empty)
       }
     } catch (error) {

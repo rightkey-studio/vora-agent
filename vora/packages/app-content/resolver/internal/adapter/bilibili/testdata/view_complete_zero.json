@@ -1,0 +1,29 @@
+{
+  "code": 0,
+  "data": {
+    "bvid": "BV1ziEr6eErG",
+    "title": "sanitized title",
+    "desc": "sanitized body",
+    "duration": 920,
+    "pic": "https://i0.hdslb.com/bfs/archive/cover.jpg",
+    "pubdate": 1710000000,
+    "owner": {
+      "mid": 42,
+      "name": "sanitized author",
+      "face": "https://i0.hdslb.com/bfs/face/avatar.jpg"
+    },
+    "stat": {
+      "view": 0,
+      "like": 0,
+      "reply": 0,
+      "share": 0,
+      "favorite": 0,
+      "coin": 0,
+      "danmaku": 0
+    },
+    "pages": [
+      {"cid": 111, "page": 1},
+      {"cid": 222, "page": 2}
+    ]
+  }
+}

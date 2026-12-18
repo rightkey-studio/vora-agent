@@ -4,16 +4,16 @@
 
 ```text
 Content.jsx
-  ├─ SocialLibraryView / ParseStore → content/* → 本机插件 → 解析器
-  ├─ CaptureAction → social/capture → workbenchCapture → 工作台
-  └─ 图片与视频 → vora-ui://app/dsh-content/… → content/media/* → 本机媒体
+  ├─ SocialLibraryView / ParseStore → content/* → app-content → 解析器
+  ├─ CaptureAction → social/capture → workbenchCapture → app-workbench
+  └─ 图片与视频 → vora-ui://app/dsh-content/… → content/media/* → 进程内媒体流
 ```
 
 [构建转换](../../client/content/build.mjs)复用 Vora 已发布的素材库、解析页面、下载进度、预览和样式。构建器提取静态样式，并通过共享的 adaptTokens 转换旧变量。独立页面使用 Vora 顶栏和桌面请求接口。构建器检查源码定位点，插件升级改变定位点时会中止构建。
 
 作品详情新增“转入工作台”。用户选择空间后，[CaptureAction](../../client/content/CaptureAction.jsx) 提交平台、作品和空间标识。素材库读取已缓存的作品，使用原有的账号和作品标识生成幂等键。工作台负责写入及重复投递处理。
 
-[请求清单](../../../packages/client-api/content.mjs)限制平台、查询范围、记录标识和文件索引。[Host](index.mjs) 从解析记录读取下载文件名。插件负责写入下载目录和检查下载记录。客户端只能按媒体凭据或记录索引请求预览。桌面端转发单段 Range 请求，取消读取时关闭媒体请求。Host 清理空闲超过 30 秒的媒体流。
+[请求清单](../../../packages/client-api/content.mjs)限制平台、查询范围、记录标识和文件索引。[Host](index.mjs) 直接实例化 [app-content](../../../packages/app-content/index.mjs)，从解析记录读取下载文件名，并通过进程内 `openMedia` 转发媒体流，不经过 Cordis 或回环 HTTP。客户端只能按媒体凭据或记录索引请求预览。桌面端转发单段 Range 请求，取消读取时关闭媒体请求。Host 清理空闲超过 30 秒的媒体流。
 
 ## 验证
 

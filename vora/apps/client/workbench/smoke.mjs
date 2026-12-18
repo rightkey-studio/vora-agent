@@ -1,49 +1,43 @@
-/** Render the actual workbench page, call the plugin's Assistant tools, then reopen the same isolated SQLite store. */
+/** Render the actual workbench page, call the built-in App's Assistant tools, then reopen the same isolated SQLite store. */
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
 import { randomUUID } from 'node:crypto'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { pathToFileURL } from 'node:url'
 import { createSupervisor } from '../../host/supervisor.mjs'
+import {
+  createWorkbenchApp,
+  ensureWorkbenchRoot,
+  resolveWorkbenchPaths,
+  Workbench,
+  WorkbenchStore,
+} from '../../../packages/app-workbench/index.mjs'
 import { workbenchOperations } from '../../../packages/client-api/workbench.mjs'
 import { mount } from './ui-test.mjs'
 
 const runtime = process.argv[2] && realpathSync(process.argv[2])
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'vora-workbench-')))
 const home = join(root, 'home')
+const pluginsRoot = join(home, 'plugins')
 mkdirSync(home)
 for (const key of Object.keys(process.env)) if (!/^(PATH|SYSTEMROOT|WINDIR|PATHEXT|COMSPEC)$/iu.test(key)) delete process.env[key]
 Object.assign(process.env, { HOME: root, USERPROFILE: root, APPDATA: root, LOCALAPPDATA: root, TMPDIR: root, TMP: root,
-  TEMP: root, CODEX_HOME: join(root, 'codex'), DSH_HOME: home, DSH_PLUGINS_HOME: join(home, 'plugins') })
-const base = runtime ? join(runtime, 'profile/node_modules/@dsh-plugins/dsh-workbench/dsh') : resolve(import.meta.dirname, '../../../packages/dsh-workbench/dsh')
-const load = name => import(pathToFileURL(join(base, name + '.js')))
-const { Workbench } = await load('model/workbench')
-const { WorkbenchStore } = await load('model/store')
-const { WORKBENCH_DB, ensureWorkbenchRoot } = await load('model/location')
-const { createAssistantTools } = await load('tools')
-const { WorkbenchCoordinator } = await load('coordinator')
-const { createRpcHandler, WorkbenchRpc } = await load('rpc')
+  TEMP: root, CODEX_HOME: join(root, 'codex'), DSH_HOME: home, DSH_PLUGINS_HOME: pluginsRoot })
+const { db: WORKBENCH_DB } = resolveWorkbenchPaths(pluginsRoot)
 const host = runtime && createSupervisor({ runtime, home, testMode: true })
-let store, coordinator, page, tools, rpc, model
+let app, page, tools, model
 async function open() {
   if (host) await host.start()
-  else ensureWorkbenchRoot()
-  store = new WorkbenchStore(WORKBENCH_DB)
-  model = new Workbench(store)
-  tools = new Map(createAssistantTools(model).map(tool => [tool.name, tool]))
-  if (!host) {
-    coordinator = new WorkbenchCoordinator({ agents: { list: () => [] }, get: () => undefined }, model)
-    rpc = createRpcHandler(new WorkbenchRpc(model, coordinator))
-  }
+  app = createWorkbenchApp({ pluginsRoot })
+  model = app.workbench
+  tools = new Map(app.capabilities.tools.map(tool => [tool.name, tool]))
 }
 async function close() {
   page?.close()
   page = undefined
-  await coordinator?.close()
-  store?.close()
-  coordinator = store = undefined
+  await app?.close()
+  app = model = tools = undefined
   if (host) await host.stop()
 }
 async function agent(operation, args, authorized = true) {
@@ -58,7 +52,7 @@ async function request(operation, payload = {}, id = randomUUID()) {
   const controller = new AbortController()
   pending.set(id, controller)
   try {
-    return await (host ? host.request(operation, payload, controller.signal) : rpc(operation.slice('workbench/'.length), payload, controller.signal))
+    return await (host ? host.request(operation, payload, controller.signal) : app.dispatch(operation.slice('workbench/'.length), payload, controller.signal))
   } finally { pending.delete(id) }
 }
 async function verifyPartnerRead() {
@@ -81,7 +75,7 @@ async function verifyPartnerRead() {
   throw Error('Partner tool read timed out')
 }
 try {
-  ensureWorkbenchRoot()
+  ensureWorkbenchRoot(pluginsRoot)
   const initial = new WorkbenchStore(WORKBENCH_DB)
   try {
     new Workbench(initial, { now: () => Date.now() - 90 * 86400000 }).ensureCurrentCycle()
@@ -144,7 +138,7 @@ try {
   assert.equal(reopened.item.checklist[0].done, true)
   assert(reopened.activity.length >= 3)
   assert.equal((await agent('get_item', { itemId: item.id })).item.version, reopened.item.version)
-  console.log('Workbench UI, authorized tools, conflict, review and restart passed', runtime ? 'with packaged Host' : 'with source plugin')
+  console.log('Workbench UI, authorized tools, conflict, review and restart passed', runtime ? 'with packaged Host' : 'with built-in App')
 } finally {
   await close()
   rmSync(root, { recursive: true, force: true, maxRetries: 5 })
