@@ -4,7 +4,6 @@ import type { ExecutionCalls } from './execution.mjs'
 /** Validated request payloads and client-visible results. */
 import type { ContentCalls } from './content.mjs'
 import type { WorkbenchCalls } from './workbench.mjs'
-import type { NewsOperations } from './news.mjs'
 import type { WorkspaceCalls } from './workspace.mjs'
 import type { AutomationOperations } from './automation.mjs'
 type Navigation = {
@@ -37,7 +36,7 @@ type Task = { id: string; kind: 'dialogue' | 'project'; title: string; project: 
 type Detail = Record<string, unknown>
 
 /** Operation to request and result tuple. Plugin-owned records retain their own fields. */
-export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCalls, WorkbenchCalls, NewsOperations, ExecutionCalls, PluginCalls, AppearanceCalls {
+export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCalls, WorkbenchCalls, ExecutionCalls, PluginCalls, AppearanceCalls {
   'preferences/plugins': [Empty, Detail]
   'preferences/changes': [Empty, Detail[]]
   'preferences/context/preview': [Empty, Detail]
@@ -136,9 +135,6 @@ export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCall
   'plugins/list': [Empty, { plugins: Detail[] }]
   'workspaces/list': [Empty, { workspaces: { id: string; title: string; path: string }[] }]
   'dsh-vora/session/get': [Empty, Detail]
-  'dsh-content/social/status': [Empty, Detail]
-  'dsh-news/changes/version': [Empty, Detail]
-  'dsh-organizer/shell/get': [Empty, Detail]
   'files/list': [Project, string[]]
   'files/upload': [Project & { fileId: string; name: string }, { name: string; size: number }]
   'files/download': [Project & { name: string }, FileGrant]

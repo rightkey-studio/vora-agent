@@ -394,11 +394,9 @@ test('real-repo sanity: dsh-v0.2.2-rc.5 vs dsh-v0.3.0-rc.3 produces full 9-dimen
     assert.equal(Object.keys(diff.dimensions).length, 9)
 
     // Verify known ground-truth facts across all 9 dimensions
+    // M8 deleted apps/host/plugin-rpc.mjs, eliminating the connection.authenticatedUrl / authorizeIndex blockers
     assert.equal(diff.dimensions.hostServices.missingServices.length, 0)
-    assert.deepEqual(
-      diff.dimensions.hostServices.missingMethods.map(m => `${m.service}.${m.method}`).sort(),
-      ['connection.authenticatedUrl', 'connection.authorizeIndex'],
-    )
+    assert.deepEqual(diff.dimensions.hostServices.missingMethods, [])
     assert.equal(diff.dimensions.events.missingSessionEvents.length, 0)
     assert.equal(diff.dimensions.events.missingHostEvents.length, 0)
     assert.ok(diff.dimensions.presets.addedPresets.includes('chat'))
@@ -411,10 +409,10 @@ test('real-repo sanity: dsh-v0.2.2-rc.5 vs dsh-v0.3.0-rc.3 produces full 9-dimen
       diff.dimensions.dependencyDigests.candidate.pnpmLockSha256,
     )
 
-    // Gate must block unadapted profile & removed connection auth methods on dsh-v0.3.0-rc.3
+    // Gate must block unadapted profile on dsh-v0.3.0-rc.3 (without any HOST_METHOD_MISSING)
     const gate = evaluateCompatibility(diff)
     assert.equal(gate.passed, false)
-    assert.ok(gate.violations.some(v => v.code === 'HOST_METHOD_MISSING'))
+    assert.equal(gate.violations.some(v => v.code === 'HOST_METHOD_MISSING'), false)
     assert.ok(gate.violations.some(v => v.code === 'PROFILE_EXPORT_MISSING'))
     assert.ok(gate.violations.some(v => v.code === 'PROFILE_DUPLICATE_BASE_INSERT'))
     assert.ok(gate.warnings.some(w => w.code === 'NEW_UPSTREAM_PRESETS'))

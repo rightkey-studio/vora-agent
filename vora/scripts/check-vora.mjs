@@ -600,6 +600,9 @@ try {
     assert.doesNotMatch(source, /\.inert\b/, 'the live gate never writes inert (KB-262)')
   }
 
+  const { checkAppBoundary } = await import('../independent/check-app-boundary.mjs')
+  checkAppBoundary()
+
   console.log('dsh-vora checks passed')
 } finally {
   rmSync(home, { recursive: true, force: true })

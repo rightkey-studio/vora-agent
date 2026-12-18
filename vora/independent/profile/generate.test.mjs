@@ -13,7 +13,7 @@ test('Independent profile resolves only the reviewed bundles and pinned preset f
   const root = JSON.parse(read(join(temp.path, 'package.json')))
   const host = join(temp.path, 'node_modules/@dsh-plugins/vora-host')
   const manifest = JSON.parse(read(join(host, 'package.json')))
-  assert.equal(preinstalled.length, 8)
+  assert.equal(preinstalled.length, 5)
   assert.deepEqual(root.dsh.profile.bundles, ['@deepseek-ai/dsh-base', '@dsh-plugins/vora-host', ...preinstalled])
   assert.deepEqual(modules, ['@deepseek-ai/dsh-base', ...Object.keys(manifest.dependencies)])
   assert.deepEqual(presets, ['standard', 'ptc', 'minimal', 'cordis'])

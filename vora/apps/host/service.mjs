@@ -3,11 +3,10 @@ import { createAccountAvatars } from './account-avatars.mjs'
 import { createPreferences } from './preferences.mjs'
 import { createExecution } from './execution/index.mjs'
 import { createPlugins } from './plugins/index.mjs'
-// Local Host service. Only validated operation names can select a partner method or a plugin RPC.
-import { createNews } from './news/index.mjs'
+// Local Host service. Only validated operation names can select a partner method or a Vora App.
+import { createAppCapabilities } from './app-capabilities.mjs'
 import { createContent } from './content/index.mjs'
 import { createWorkbench } from './workbench/index.mjs'
-import { pluginRpc } from './plugin-rpc.mjs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { ApiError, validate } from '../../packages/client-api/index.mjs'
@@ -18,8 +17,6 @@ import { createWorkspaceChanges } from '../../packages/runtime-adapter/index.mjs
 import { createAutomation } from './automation/index.mjs'
 import { createTerminalService } from '../../packages/runtime-adapter/terminal.mjs'
 import { failure, openState } from './state.mjs'
-
-const pluginReads = new Set(['dsh-vora/session/get', 'dsh-content/social/status', 'dsh-news/changes/version', 'dsh-organizer/shell/get'])
 
 /** Attach to one settled Profile. The caller owns the Profile and shuts it down after close(). */
 export async function createService({ ctx, home, runtime, emit = () => {}, testMode = false }) {
@@ -32,9 +29,10 @@ export async function createService({ ctx, home, runtime, emit = () => {}, testM
   const preferences = createPreferences({ ctx, runtime })
   const plugins = createPlugins({ctx, home, runtime})
   const execution = createExecution({ctx, home, runtime})
-  const news = createNews({ctx, home, runtime})
-  const content = createContent({ ctx, home, runtime })
-  const workbench = createWorkbench({ctx, home, runtime})
+  const capabilities = createAppCapabilities(partners)
+  const pluginsRoot = process.env.DSH_PLUGINS_HOME
+  const workbench = createWorkbench({ pluginsRoot, capabilities })
+  const content = createContent({ pluginsRoot, workbenchCapture: workbench.capture })
   const rpc = createPartnerRpc(partners)
   const setModel = testMode ? await (await import('./offline-model.mjs')).installOfflineModel(ctx, runtime) : null
   const state = openState(home)
@@ -96,17 +94,22 @@ export async function createService({ ctx, home, runtime, emit = () => {}, testM
     if (operation.startsWith('workspace/')) return projects.request(operation, payload, signal)
     if (operation.startsWith('terminal/')) return terminal.request(operation, payload, { signal })
     if (operation === 'account/avatar') return avatars.read(payload.ticket, signal)
-    if (operation.startsWith('account/session/')) {
-      const result = await pluginRpc(ctx, 'dsh-vora/' + operation.slice(8), payload, signal, 30000, { envelope: true })
+    if (operation.startsWith('account/session/') || operation === 'dsh-vora/session/get') {
+      const account = ctx.get('voraAccount')
+      if (!account?.dispatch) throw failure('request-failed')
+      const method = operation === 'dsh-vora/session/get' ? 'session/get' : operation.slice('account/'.length)
+      const result = await account.dispatch(method, payload, signal)
+      if (operation === 'dsh-vora/session/get') {
+        if (result?.ok !== true) throw failure('request-failed')
+        return result.value
+      }
       return result.ok ? result : { ok: false, error: { code: result.error?.code, message: result.error?.message,
         details: { field: result.error?.details?.field } } }
     }
-    if (pluginReads.has(operation)) return pluginRpc(ctx, operation, payload, signal, 15000)
     if (operation.startsWith('appearance/')) return appearance(operation, payload, signal)
     if (operation.startsWith('preferences/')) return preferences(operation, payload, signal)
     if (operation.startsWith('plugins/') && operation !== 'plugins/list') return plugins(operation, payload, signal)
     if (operation.startsWith('execution/')) return execution(operation, payload, signal)
-    if (operation.startsWith('dsh-news/')) return news(operation, payload, signal)
     if (operation.startsWith('content/')) return content(operation, payload, signal)
     if (operation.startsWith('workbench/')) return workbench(operation, payload, signal)
     const owner = chatId ?? payload.sessionId
@@ -200,8 +203,12 @@ export async function createService({ ctx, home, runtime, emit = () => {}, testM
       stopMcp()
       for (const unsubscribe of subscriptions.values()) unsubscribe()
       await Promise.allSettled([...pending])
-      try { await automation.close() } finally {
-        try { await terminal.close() } finally { state.close() }
+      try { await content.close() } finally {
+        try { await workbench.close() } finally {
+          try { await automation.close() } finally {
+            try { await terminal.close() } finally { state.close() }
+          }
+        }
       }
     },
   }

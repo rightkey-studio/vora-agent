@@ -189,7 +189,7 @@ function createSyntheticApp(t, { target = 'mac-arm64', useAsar = false, extraApp
 test('brand.mjs exports product identity and substitutes upstream branding', () => {
   assert.equal(PRODUCT_NAME, 'Vora Agent')
   assert.equal(PRODUCT_APP_ID, 'studio.rightkey.vora-agent')
-  assert.equal(PRODUCT_PREINSTALLED_BUNDLES.length, 8)
+  assert.equal(PRODUCT_PREINSTALLED_BUNDLES.length, 5)
   assert.equal(Object.isFrozen(PRODUCT_PREINSTALLED_BUNDLES), true)
   const replaced = brandMessages({ title: 'DeepSeek Harness Settings' })
   assert.equal(replaced.title, 'Vora Agent Settings')
@@ -257,7 +257,7 @@ test('verifyInstaller accepts valid unpacked macOS .app, packed ASAR .app, and W
   const res1 = verifyInstaller(macDir.appRoot)
   assert.equal(res1.ok, true)
   assert.equal(res1.appMode, 'dir')
-  assert.equal(res1.plugins, 8)
+  assert.equal(res1.plugins, 5)
   assert.equal(res1.runtimeSha256, macDir.sha256)
 
   const macAsar = createSyntheticApp(t, { target: 'mac-arm64', useAsar: true })
@@ -330,7 +330,7 @@ test('verifyInstaller rejects missing native binary, missing license, and platfo
   assert.throws(() => verifyInstaller(foreignPrebuild.appRoot), /Platform pruning violation/)
 
   const unprunedScript = createSyntheticApp(t, { target: 'mac-arm64', useAsar: true })
-  writeFile(join(unprunedScript.runtimeDir, 'profile', 'node_modules', '@dsh-plugins', 'dsh-content', 'native', 'build-parse.js'), 'console.log(1)')
+  writeFile(join(unprunedScript.resourcesDir, 'apps', 'content', 'native', 'build-parse.mjs'), 'console.log(1)')
   assert.throws(() => verifyInstaller(unprunedScript.appRoot), /Platform pruning violation/)
 })
 

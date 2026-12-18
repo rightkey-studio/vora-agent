@@ -123,8 +123,8 @@ test('selectSteps separates min-format default from full matrix and appends opt-
 
   const full = selectSteps(parseArgs(['/tmp/rt', '--mode', 'candidate', '--full', '--with-provider']))
   assert.deepEqual(full.suitesSelected, [...CORE_SUITE_ORDER, 'provider'])
-  assert.equal(full.steps.length, 19)
-  assert.equal(full.steps.filter(s => s.suite === 'm5').length, 8)
+  assert.equal(full.steps.length, 18)
+  assert.equal(full.steps.filter(s => s.suite === 'm5').length, 7)
   assert.equal(full.steps.filter(s => s.suite === 'provider').length, 2)
 })
 

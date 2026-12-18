@@ -67,7 +67,7 @@ async function verify(service, root, mode, ctx) {
     return
   }
   for (const operation of ['models/list', 'plugins/list', 'workspaces/list', 'settings/list', 'dsh-vora/session/get',
-    'dsh-content/social/status', 'dsh-news/changes/version', 'dsh-organizer/shell/get', 'partners/list', 'tasks/list']) {
+    'content/social/status', 'workbench/shell/get', 'partners/list', 'tasks/list']) {
     assert(await request(operation, {}), operation)
   }
   await assert.rejects(request('tasks/draft', { workingDir: root }), { code: 'access-denied' })

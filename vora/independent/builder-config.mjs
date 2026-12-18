@@ -30,6 +30,8 @@ const VERSION_PATTERN = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/u
 export const MACOS_ENTITLEMENTS = join(import.meta.dirname, 'macos-entitlements.plist')
 /** electron-builder skips the runtime: `sign-runtime.mjs` signs it before its digest is recorded. */
 export const RUNTIME_SIGN_IGNORE = '/Contents/Resources/runtime/'
+/** electron-builder skips content native binaries: `package.mjs` signs them and updates their manifest binaryHash. */
+export const CONTENT_NATIVE_SIGN_IGNORE = '/Contents/Resources/apps/content/native/'
 
 /**
  * Resolve the macOS signing identity: ad-hoc (`-`) for unsigned builds, otherwise the configured Developer ID.
@@ -131,6 +133,7 @@ export function createBuilderConfig(options) {
     version,
     appDir,
     runtimeDir,
+    contentNativeDir,
     outputDir,
     electronDist,
     electronVersion,
@@ -215,6 +218,8 @@ export function createBuilderConfig(options) {
       'packages/client-api/**/*',
       'packages/runtime-adapter/**/*',
       'packages/migration/**/*',
+      'packages/app-workbench/**/*',
+      'packages/app-content/**/*',
       '!**/*.test.mjs',
       '!**/*-smoke.mjs',
       '!**/smoke.mjs',
@@ -239,7 +244,7 @@ export function createBuilderConfig(options) {
       hardenedRuntime: true,
       entitlements: MACOS_ENTITLEMENTS,
       entitlementsInherit: MACOS_ENTITLEMENTS,
-      signIgnore: ['\\.pak$', RUNTIME_SIGN_IGNORE],
+      signIgnore: ['\\.pak$', RUNTIME_SIGN_IGNORE, CONTENT_NATIVE_SIGN_IGNORE],
       notarize: signed && !skipNotarization,
       target: [
         { target: 'dmg', arch: [parsed.arch] },
@@ -276,6 +281,9 @@ export function createBuilderConfig(options) {
     afterPack: async context => {
       const resourcesDir = context.packager.getResourcesDir(context.appOutDir)
       cpSync(resolve(runtimeDir), join(resourcesDir, 'runtime'), { recursive: true, verbatimSymlinks: true })
+      if (contentNativeDir) {
+        cpSync(resolve(contentNativeDir), join(resourcesDir, 'apps', 'content', 'native'), { recursive: true, verbatimSymlinks: true })
+      }
       writeAppUpdateYml(resourcesDir, {
         url: feedUrl,
         channel: PRODUCT_UPDATE_CHANNEL,

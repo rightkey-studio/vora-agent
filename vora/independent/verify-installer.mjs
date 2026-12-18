@@ -153,7 +153,7 @@ export function computeRuntimeDigest(runtimeDir) {
  * @param {string} runtimeDir Runtime root.
  * @param {'mac-arm64' | 'mac-x64' | 'win-x64'} target Expected target.
  */
-export function verifyPlatformPruning(runtimeDir, target) {
+export function verifyPlatformPruning(runtimeDir, target, resourcesDir = dirname(runtimeDir)) {
   const expectedTuple = target === 'mac-arm64'
     ? 'darwin-arm64'
     : target === 'mac-x64'
@@ -185,12 +185,15 @@ export function verifyPlatformPruning(runtimeDir, target) {
     }
   }
 
-  const contentNative = join(runtimeDir, 'profile', 'node_modules', '@dsh-plugins', 'dsh-content', 'native')
-  if (existsSync(contentNative)) {
+  for (const [label, contentNative] of [
+    ['apps/content/native', join(resourcesDir, 'apps', 'content', 'native')],
+    ['dsh-content/native', join(runtimeDir, 'profile', 'node_modules', '@dsh-plugins', 'dsh-content', 'native')],
+  ]) {
+    if (!existsSync(contentNative)) continue
     for (const rel of readdirSync(contentNative, { recursive: true })) {
       const normalized = rel.split(sep).join('/')
-      if (normalized === 'build-parse.js' || normalized.endsWith('/build-parse.js')) {
-        throw new Error(`Platform pruning violation: unpruned build script "${normalized}" in dsh-content/native`)
+      if (/(?:^|\/)build(?:-parse)?\.m?js$/u.test(normalized)) {
+        throw new Error(`Platform pruning violation: unpruned build script "${normalized}" in ${label}`)
       }
       for (const foreign of foreignTuples) {
         if (normalized.includes(foreign)) {
@@ -319,7 +322,7 @@ export function verifyAppBundle(appRoot, options = {}) {
   }
 
   const runtimeAudit = verifyRuntime(runtimeDir)
-  verifyPlatformPruning(runtimeDir, runtimeIdentity.target)
+  verifyPlatformPruning(runtimeDir, runtimeIdentity.target, resourcesDir)
 
   let computedDigest = runtimeIdentity.sha256
   if (!options.skipDigestRecompute) {
