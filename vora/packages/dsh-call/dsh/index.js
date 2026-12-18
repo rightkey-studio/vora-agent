@@ -78,7 +78,7 @@ export function attachCallRuntime(ctx, { store, settings = readSettings, visual,
   ctx.effect(() => ctx.webServer.register({ kind: 'exact', path: '/dsh-call/validate-settings', handler: settingsValidator(ctx.webServer.port, undefined, req => ctx.connection.requestRejection(req) === undefined) }))
   ctx.effect(() => () => host.close())
 
-  ctx.connection.register({ effect: ctx.effect.bind(ctx), webServer: ctx.get('webServer') }, '/dsh-call', async (endpoint, payload) => {
+  const dispatch = async (endpoint, payload) => {
     try {
       if (!payload || typeof payload !== 'object' || Array.isArray(payload) || JSON.stringify(payload).length > 262144) throw new Error('通话请求格式错误')
       if (endpoint.startsWith('visual/')) { if (!visual) throw new Error('角色模块尚未就绪'); return await visual.handle(endpoint, payload) }
@@ -98,6 +98,8 @@ export function attachCallRuntime(ctx, { store, settings = readSettings, visual,
     } catch (error) {
       return { ok: false, error: { code: 'command-error', message: error.message || '通话操作失败', details: {} } }
     }
-  }, { authority: 'loopback' })
+  }
+  ctx.provide?.('callContext', { dispatch })
+  ctx.connection.register({ effect: ctx.effect.bind(ctx), webServer: ctx.get('webServer') }, '/dsh-call', dispatch, { authority: 'loopback' })
   return { host }
 }

@@ -26,7 +26,9 @@ export function apply(ctx, config) {
   const session = new VoraSession({ file: SESSION_FILE, guestFile: GUEST_FILE, provider })
   // Ask Vora which ways in it offers while the Host starts, so the first page does not wait on it.
   Promise.resolve(provider.options?.()).catch(() => {})
-  ctx.connection.register(ctx, RPC_CHANNEL, createRpcHandler(session))
+  const handler = createRpcHandler(session)
+  ctx.provide?.('voraAccount', { dispatch: handler })
+  ctx.connection.register(ctx, RPC_CHANNEL, handler)
   // Every page starts on the entry stage, signed in or not: the stage is the splash too, and only the live half knows
   // when the session is read. Desktop collects the table once per Host and runs it after its own Loading page.
   ctx.on('webserver/index-inject', (table) => { table.push(...gateBootRows()) })

@@ -3,7 +3,6 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { failure } from './state.mjs'
 import { hub } from './hub.mjs'
-import { pluginRpc } from './plugin-rpc.mjs'
 
 const ref = 'DEEPSEEK_API_KEY'
 const metadata = () => ({ locale: 'zh-CN', version: process.env.DSH_CLIENT_VERSION, timezoneOffsetSeconds: -new Date().getTimezoneOffset() * 60 })
@@ -44,8 +43,11 @@ export function createPreferences({ ctx, runtime }) {
       case 'preferences/plugins': return hub(ctx, signal)
       case 'preferences/configure': return hub(ctx, signal, { action: 'save-config', ...payload })
       case 'preferences/context/preview':
-      case 'preferences/context/usage':
-        return pluginRpc(ctx, 'dsh-assistant/' + operation.slice('preferences/'.length), payload, signal, 30000, { envelope: true })
+      case 'preferences/context/usage': {
+        const context = ctx.get('assistantContext')
+        if (!context?.dispatch) throw failure('request-failed')
+        return context.dispatch(operation.slice('preferences/'.length), payload, signal)
+      }
       case 'preferences/changes': {
         const url = pathToFileURL(join(runtime, 'profile/node_modules/@dsh-plugins/dsh-hub/dsh/changelog.js'))
         return (await import(url)).readChangelog()

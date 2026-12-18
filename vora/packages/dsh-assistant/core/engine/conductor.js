@@ -628,6 +628,48 @@ export class PartnerConductor {
     return this.engine(route.engine).completeText({ route, ...request })
   }
 
+  // Vora's active model route across any attached engine (DSH or Codex), read
+  // without opening her session or checking whether she is paused.
+  mainModelRoute() {
+    const partner = this.registry.getDefault()
+    if (!partner) throw new PartnerError('not-found', '还没有默认伙伴 Vora')
+    const session = partner.canonicalSessionId ? this.registry.session(partner.canonicalSessionId) : { partnerId: partner.id }
+    const route = this.nextRoute(session)
+    const engine = this.engine(route.engine)
+    if (route.model) {
+      return {
+        engine: route.engine,
+        ...(route.provider ? { provider: route.provider } : {}),
+        model: route.model,
+        ...(route.reasoningEffort ? { reasoningEffort: route.reasoningEffort } : {}),
+      }
+    }
+    const fallback = engine.defaultModel?.() ?? engine.auxiliaryDefault
+    if (!fallback?.model) throw new PartnerError('model-unavailable', 'Vora 还没有可用的模型')
+    return {
+      engine: route.engine,
+      ...(fallback.provider ? { provider: fallback.provider } : {}),
+      model: fallback.model,
+    }
+  }
+
+  // One reply on Vora's active model across whichever engine runs her (DSH or Codex),
+  // with no tools, history, or session: for built-in Vora Apps.
+  async completeMainText({ system, prompt, maxTokens = 1200, temperature, signal }) {
+    const route = this.mainModelRoute()
+    const engine = this.engine(route.engine)
+    const text = await engine.completeText({
+      route,
+      system,
+      prompt,
+      maxTokens,
+      ...(temperature === undefined ? {} : { temperature }),
+      signal,
+    })
+    const model = route.provider ? `${route.provider}/${route.model}` : `${route.engine}/${route.model}`
+    return { text, model }
+  }
+
   pendingInteractions(chatId) {
     return [...(this.liveOf(chatId)?.interactions.values() ?? [])]
   }

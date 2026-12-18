@@ -255,7 +255,7 @@ export async function apply(ctx, config = {}) {
   codex.find()
   ctx.effect(() => () => codex.close(), 'codex.close()')
   // `dsh` is the attached DSH engine, or null while it is off.
-  ctx.provide('assistantPartners', { registry, conductor, feed, settings, suggestions, engines, get dsh() { return conductor.engines.get(DSH_ENGINE_ID) ?? null } })
+  ctx.provide('assistantPartners', { registry, conductor, products: config.products, feed, settings, suggestions, engines, get dsh() { return conductor.engines.get(DSH_ENGINE_ID) ?? null } })
   // Voice speaks as Vora and hands her its tasks (dsh-call); it closes before the conductor does.
   const voice = new VoicePort({ registry, conductor })
   ctx.effect(() => () => voice.close(), 'assistantVoice.close()')

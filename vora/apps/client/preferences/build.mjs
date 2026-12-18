@@ -1,7 +1,7 @@
 /** Build only the Vora Hub controls and entry renderer. The old shell registration and network clients stay out. */
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { adaptTokens } from '../news/build.mjs'
+import { adaptTokens } from '../product/build.mjs'
 
 const base = 'packages/dsh-hub/dsh/'
 const directory = resolve(import.meta.dirname, '../../..', base)

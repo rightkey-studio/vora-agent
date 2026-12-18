@@ -610,9 +610,14 @@ export class DshEngine {
     return this.llmModule
   }
 
+  defaultModel() {
+    const selection = this.ctx.agentDefaultModel?.currentSelection?.()
+    return selection?.provider && selection?.model ? { provider: selection.provider, model: selection.model } : null
+  }
+
   // A model without a no-reasoning effort still reasons, and its reasoning
   // shares the output budget: the request then gets the model's own budget.
-  async completeText({ route, system, prompt, maxTokens, signal }) {
+  async completeText({ route, system, prompt, maxTokens, temperature, signal }) {
     const options = this.agentOptions(route)
     const info = await this.ctx.llm.resolveModelInfo(options.provider, options.model, signal)
     const efforts = info.reasoning?.efforts?.map(effort => effort.id) ?? []
@@ -621,6 +626,7 @@ export class DshEngine {
     const { BlockAssembler, createUserMessage } = await this.llmLibrary()
     const call = await this.ctx.llm.prepareCall({
       provider: options.provider, model: options.model, ...(quiet ? { reasoningEffort: quiet } : {}),
+      ...(temperature === undefined ? {} : { temperature }),
       maxTokens: reasoning ? Math.max(maxTokens, info.defaultMaxTokens ?? 0) : maxTokens,
     }, signal)
     const assembler = new BlockAssembler()
