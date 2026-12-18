@@ -13,7 +13,8 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px; --vora-edge-inner:c
 :root[data-mac-desktop] .rail-top { position:relative; inset:auto; height:var(--vora-band); flex:none; padding:11px 0 0 88px }
 :root[data-mac-desktop] :is(.rail-top,.task-heading,.content-band) { -webkit-app-region:drag }
 :root[data-mac-desktop] :is(button,input,textarea,select,a,[role=button],.vora-scrim,.vora-dialog) { -webkit-app-region:no-drag }
-:root[data-mac-desktop] .is-collapsed .task-heading { padding-left:80px }
+/* The collapse button overhangs the 56px rail; Electron applies app regions in DOM order, so the later drag heading must start after it. */
+:root[data-mac-desktop] .is-collapsed .task-heading { margin-left:62px; padding-left:18px }
 :root[data-mac-desktop] .is-collapsed:has(.task-holder[hidden],.task-holder[data-compact=true]) .app-stage { padding-top:var(--vora-band) }
 /* Windows frameless titlebar: shared 44px drag band with dynamic caption button inset (DESIGN.md §7.2). */
 :root[data-windows-titlebar] body {
