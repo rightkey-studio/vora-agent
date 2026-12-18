@@ -3138,3 +3138,10 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - Clash、Surge、Shadowrocket 等代理的 fake-IP 模式会把所有域名解析到 `198.18.0.0/15`，同时返回一个内嵌同一 IPv4 地址的 IPv6 答复（如 `::ffff:0:c612:6fa`）；连接由代理再转到真实主机。`scutil --dns` 显示的 nameserver 是 `198.18.0.2` 时即为这种情况。
 - 头像下载为了防止被引向内网，要求每个解析结果都是公网地址。原来的拦截名单包含 `198.18.0.0/15`，而且内嵌 IPv4 的 IPv6 地址又不在 `2000::/3` 内，所以 Vora 和 DeepSeek 头像全部返回空，界面只显示首字母。
 - 现在放行 `198.18.0.0/15`；对 IPv4-mapped 和 IPv4-translated 的 IPv6 答复，取出其中的 IPv4 再按 IPv4 规则判断。其余私有、回环、链路本地和文档网段仍然拦截。
+
+## KB-321：M8 自带 App 原生二进制预签名与 `SKILL.md` 打包保留约束
+
+- 适用：`vora/independent/package.mjs`、`vora/independent/builder-config.mjs`、`vora/packages/app-content`、`vora/packages/app-workbench`；2026-12-18 在 macOS arm64 真实打包与隔离启动验证。
+- 内容运营原生二进制预签名与摘要同步：将 `DSHContentBrowser` 与 `content-parse` 迁出 `Resources/runtime` 放至 `Contents/Resources/apps/content/native/` 后，必须在 `afterPack` 拷贝前对二者执行 `codesign --force --sign <identity> --options runtime`（即使 ad-hoc `-` 也必须带 `--options runtime`，否则 `verifyBrowserBundle` 与 macOS 运行时检查失败），签名完成后立即重算并回写各自 `manifest.json` 的 `binaryHash`，同时将 `'/Contents/Resources/apps/content/native/'` 加入 `mac.signIgnore`，防止 `electron-builder` 二次改写二进制导致运行期哈希校验失败。
+- `stageAppDirectory()` 与 `SKILL.md`：`EXCLUDED_APP_BASENAME` 默认按 `\.md` 排除文档文件，若不对 `SKILL.md` 例外放行，`packages/app-workbench/skills/organizer/SKILL.md` 会在打包阶段被静默裁剪，导致主助手在打包应用中缺失工作台技能。须在复制过滤器中显式放行 `SKILL.md`，并在打包验收中核对 `app.asar` 内存在该文件。
+

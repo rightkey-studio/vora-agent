@@ -51,7 +51,7 @@ M4 和 M5 共用 M2、M3 的接口。按本轮执行要求，M4 验收通过后�
 | M5 | 登录与设置 10–18，业务产品 12–20 | 22–38 | 验证中 |
 | M6 | 安装更新 9–16，数据及双平台回归 12–22 | 21–38 | macOS 工程验证完成（待 Windows 实机/签名/更新源切换），见 M6 验收记录 |
 | M7 | 选择性更新与持续兼容测试 | 首次建设计入 M1、M6 | macOS 工程验证完成（待 Windows 实机与双平台签名升级演练），见 M7 验收记录 |
-| M8 | 业务插件改为 Vora 自带 App | M6 后评估 | 待实施 |
+| M8 | 业务插件改为 Vora 自带 App | M6 后评估 | macOS 通过，见 M8 验收记录 |
 
 合计约 **109–190 人日**。按熟悉项目、沿用 React 和 Electron 的工程师估算。原有五个非预装扩展全部迁移另计约 12–25 人日。新增 Windows 生成工具的工作量按 M5 设备及运行环境测试范围单列。证书、外部审批等等待时间单独记录。
 
@@ -373,6 +373,20 @@ macOS 已验证两个伙伴、普通任务和两个项目的记忆与目录隔�
 - 分别使用 DSH 和 Codex 运行 Vora 时，页面操作和 Agent 工具调用得到相同的存储结果与回执。切换引擎后没有功能显示暂不可用。
 - 升级到迁移后的版本和回退到迁移前的版本，原数据库、文件和对象 ID 保持一致。
 - 使用 M7 的候选运行时升级 DSH 时，App 代码不需要修改。
+
+### M8 验收记录
+
+2026-12-18，macOS arm64 完成验收（Node `26.9.0`；提交 `bb1863b9e3`、`5e2c4c2db8`、`6db1b5f74a`）。**阶段状态为 macOS 通过**（Windows 实机与双平台签名公证按 2026-12-18 负责人决策暂缓，保留为发布前条件）。运行时上游锁维持 `dsh-v0.2.2-rc.5`（`9c2670d3bce5275e0d1610272958121af87787bb`，`lockDigest: e65209468a7080006a77b792c313ef9afa5b65df03e90cecfae2cf37ee4ada37`），预装 Cordis 插件缩减为 5 个（`dsh-hub`、`dsh-theme`、`dsh-assistant`、`dsh-call`、`dsh-vora`），本机打包的独立运行时 SHA-256 为 `dc65c9ca2d3c49263d97691d262d64b37fa1fc8e795fe00027b81a46a7245352`。
+
+| 范围 | 实测结果 |
+| --- | --- |
+| 自带 App 与导入边界门禁 | 工作台（`vora/packages/app-workbench`）与内容运营（`vora/packages/app-content`）迁为 Vora Host 直接启动的自带 App，删除 `vora/apps/host/plugin-rpc.mjs`（全仓代码零引用），账号/Hub/偏好/插件管理改走同进程服务；`check-app-boundary.mjs` 扫描 2 个 App 目录共 71 个文件通过，`check-app-boundary.test.mjs` 5/5 通过（覆盖静态导入、重导出、动态 `import()`、CJS `require`/`createRequire`、`package.json` 依赖与 `ctx.connection`/`ctx.inject` 故意违规样本），已接入 `stageAppDirectory()` 与 `check-vora.mjs` |
+| DSH 与 Codex 引擎一致性 | `vora/apps/host/workbench/engine-parity.test.mjs`、`app-workbench/workbench.test.mjs`、`client/workbench/workbench.test.mjs`（9/9）、`app-content/app-content.test.mjs` 与 `host/content/content.test.mjs`（9/9）全通过；在 DSH 与 Codex 引擎及原地切换（`dsh → codex → dsh`）下，页面 RPC、单次模型调用（`completeMainText`）、`organizer_*` Agent 工具、`workbenchCapture` v2 桥接与本地媒体流产生一致的 SQLite 记录、对象 ID 与回执，无「暂不可用」回退；`createHttpsMediaFetch` 替代 `undici` 且放行代理 fake-IP 网段 |
+| 0.1.8 与 `0314ceda72` 升级与回退 | 隔离临时目录实测（未触碰 `~/.vora-agent`）：0.1.8 → M8 5 插件清单迁移提交（`committed`，`verification.ok: true`）后，`P/workbench/workbench.sqlite`（`0x44535742`、v5）、`P/content/douyin/dsh-auth-state.json`（`0o600`）、`P/content/parse-downloads.json` 与 `P/news/news.sqlite`（SHA-256 一致）完好保留，M8 自带 App 读出原空间与对象 ID，回退后旧版 `WorkbenchStore` 完整读回；`0314ceda72` 基线经 M8 写入新空间与捕获条目后，旧版 `WorkbenchStore` 可直接重开读取全部原有与新增 ID |
+| 上游候选兼容性与门禁 | `compat-gate.mjs --base dsh-v0.2.2-rc.5 --candidate dsh-v0.3.0-rc.3 --json` 确认 `hostServices.missingServices` 与 `hostServices.missingMethods` 均为空，原阻断 `connection.authenticatedUrl` 与 `connection.authorizeIndex` 已消除（仅余 2 项 `defaultConfig` 适配项），App 代码无需随候选运行时修改；`lock.mjs --check`、`check-vora.mjs`、`check-assistant.mjs`、`check-upstream-changes.mjs`（3 条登记）全通过 |
+| macOS 真实打包、签名与隔离启动 | `node vora/scripts/package.mjs mac-arm64 --dir` 完整重建通过（5 个插件 tarball）；`Contents/Resources/apps/content/native/` 下 `DSHContentBrowser` 与 `content-parse` 经 `codesign --verify --strict`（`adhoc,runtime`）且 `manifest.json` `binaryHash` 与磁盘一致；`app.asar` 内确认包含 `packages/app-workbench/skills/organizer/SKILL.md`；通过 `ELECTRON_RUN_AS_NODE=1` 在隔离 `VORA_INDEPENDENT_HOME` 启动打包后的 Host，通过 `runtime-check.mjs` 摘要校验并实测 7 项实时 RPC（`workbench/shell/get`、`workbench/spaces/create`、`content/social/status`、`content/parse/records`、`account/session/get`、`preferences/plugins`、`plugins/catalog`）全通过；实机运行时冒烟 `verify-host.mjs`、`service-smoke.mjs`、`content/smoke.mjs` 全通过；单测汇总 `sign-runtime`/`verify-installer`/`desktop`/`updater`/`migration` 44/44、`eval`/`compat-gate`/`verify-candidate` 全通过、M8 App 与适配套件 237/237 通过 |
+
+**资讯热点封存说明**：`vora/packages/dsh-news/` 代码保留在仓库中，已从预装插件与客户端入口移除；已安装用户的 `P/news/news.sqlite` 与 `P/config.json["dsh-news"]` 在迁移与回退中保持原样（静默保留，不阻塞迁移）。`dsh-news` 本身不向 DSH `ctx.schedule` 注册定时任务，但原内建轮询与 `news_*` 助手工具不再激活——若用户曾自建调用 `news_search`/`news_collect`/`news_report` 的自动化任务（`Automation`），升级后该任务将找不到对应工具，需在发布说明中提示用户。
 
 ## 隔离实验记录
 
