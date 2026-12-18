@@ -6,7 +6,7 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-const plugins = ['assistant', 'call', 'content', 'hub', 'news', 'theme', 'vora', 'workbench'].map(id => '@dsh-plugins/dsh-' + id)
+const plugins = ['assistant', 'call', 'hub', 'theme', 'vora'].map(id => '@dsh-plugins/dsh-' + id)
 const expectedModel = { provider: 'deepseek-official', model: 'deepseek-flash' }
 const fixture = { engine: 'dsh', preset: 'standard', provider: 'hx-stub', model: 'hx-stub-model' }
 

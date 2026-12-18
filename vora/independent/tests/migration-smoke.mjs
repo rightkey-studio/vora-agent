@@ -21,6 +21,7 @@ import { PartnerDatabase } from '../../packages/dsh-assistant/core/partners/data
 import { WorkbenchStore } from '../../packages/dsh-workbench/dsh/model/store.js'
 import { Workbench } from '../../packages/dsh-workbench/dsh/model/workbench.js'
 import { NewsStore } from '../../packages/dsh-news/dsh/store.js'
+import { createWorkbenchApp } from '../../packages/app-workbench/index.mjs'
 
 const FIXTURE_ROUTE = { engine: 'dsh', preset: 'standard', provider: 'hx-mig-stub', model: 'hx-mig-model' }
 
@@ -215,7 +216,13 @@ async function runHostChild(runtime, partnerId, canonicalSessionId) {
     }
 
     // 1. Verify migrated workbench space is intact.
-    const shell = await rpc('dsh-organizer', 'shell/get')
+    const workbench = createWorkbenchApp({ pluginsRoot: process.env.DSH_PLUGINS_HOME })
+    let shell
+    try {
+      const result = await workbench.dispatch('shell/get', {}, AbortSignal.timeout(15000))
+      assert.equal(result?.ok, true, 'workbench shell/get failed: ' + JSON.stringify(result?.error))
+      shell = result.value
+    } finally { await workbench.close() }
     assert.ok(shell.spaces.some(s => s.key === 'M0S'), 'migrated workbench space M0S not found')
 
     // 2. Verify migrated partner & session exist, then continue the old session.

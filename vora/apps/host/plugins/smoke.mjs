@@ -88,16 +88,16 @@ async function exercise(ctx) {
     } else assert.equal(plugin.config.quantity, 4)
     await request('toggle', { name, enabled: false })
     assert.equal((await extension()).enabled, false)
-    if (stage === 'active') await request('toggle', { name: '@dsh-plugins/dsh-workbench', enabled: false })
+    if (stage === 'active') await request('toggle', { name: '@dsh-plugins/dsh-call', enabled: false })
   } else if (stage === 'disabled') {
     assert.equal((await extension()).active, false)
-    assert.equal((await catalog()).plugins.find(row => row.id === 'dsh-workbench').enabled, false)
-    await request('toggle', { name: '@dsh-plugins/dsh-workbench', enabled: true })
+    assert.equal((await catalog()).plugins.find(row => row.id === 'dsh-call').enabled, false)
+    await request('toggle', { name: '@dsh-plugins/dsh-call', enabled: true })
     await request('toggle', { name, enabled: true })
   } else if (stage === 'remove') {
     await request('remove', { name })
     assert.equal(await extension(), undefined)
-    assert.equal((await catalog()).plugins.find(row => row.id === 'dsh-workbench').active, true)
+    assert.equal((await catalog()).plugins.find(row => row.id === 'dsh-call').active, true)
     await install(1)
   } else if (stage === 'reinstalled') {
     assert.equal((await local()).config.quantity, 4)

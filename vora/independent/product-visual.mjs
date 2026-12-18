@@ -80,13 +80,13 @@ export async function verifyProducts({ page, host, click, wait, shot, esc }) {
     await shot(tab)
   }
   await click('#plugins-tab')
-  await wait('#dshp-plugin-dsh-workbench')
+  await wait('#dshp-plugin-dsh-call')
   await shot('plugins')
   await click('#plugins-builtins')
   await wait('#agent-loop-maxParallelToolCalls')
   await shot('builtins')
   await esc()
-  for (const name of ['workbench','content','news']) {
+  for (const name of ['workbench','content']) {
     await click('#nav-more')
     await click('#nav-dsh-' + name)
     await page.waitForTimeout(650)
@@ -100,27 +100,6 @@ export async function verifyProducts({ page, host, click, wait, shot, esc }) {
     if (name === 'content') {
       await text('解析')
       await shot('parse')
-    }
-    if (name === 'news') {
-      const route = path => page.locator('.vora-news-page a[href="/' + path + '"]').first().click()
-      for (const path of ['all', 'hot', 'daily', 'topics', 'starred', 'admin/sources']) {
-        await route(path)
-        if (path === 'topics') {
-          const size = selector => page.locator('.vora-news-root ' + selector).first().evaluate(el => getComputedStyle(el).fontSize)
-          assert.equal(await size('h1.text-ink'), '24px')
-          assert.equal(await size('h2[id^="topics-"]'), '15px')
-        }
-        await shot('news-' + path.replace('/', '-'))
-      }
-      await route('admin/sources/new')
-      await shot('news-admin-sources-new')
-      await route('admin/sources')
-      await page.locator('.vora-news-page a[href^="/admin/sources/"]:not([href$="/new"])').first().click()
-      await shot('news-admin-detail')
-      for (const path of ['content', 'import', 'reports', 'runs', 'models', 'prompts', 'selectbench', 'audit']) {
-        await route('admin/' + path)
-        await shot('news-admin-' + path)
-      }
     }
   }
 }
