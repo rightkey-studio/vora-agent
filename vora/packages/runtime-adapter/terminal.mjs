@@ -35,7 +35,12 @@ export function createTerminalService({ ownerFor }) {
       active.throwIfAborted()
       if (removing.has(workspaceId)) throw new ApiError('access-denied')
       if (operation === 'terminal/open') {
-        const policy = agent.ctx.get('sandboxPolicy').resolve({ session: agent.session })
+        const resolved = agent.ctx.get('sandboxPolicy').resolve({ session: agent.session })
+        // In DSH dsh-v0.2.2-rc.5, sandbox-windows-acl/runner calls SetConsoleCtrlHandler(NULL, TRUE)
+        // before CreateProcessAsUserW, so confined Windows shells and child commands inherit IGNORE_CTRL_C
+        // and silently drop ConPTY Ctrl-C (\x03). Run the interactive user terminal unconfined on Windows
+        // (matching DSH's own user terminal model) while keeping Agent tool calls sandboxed.
+        const policy = process.platform === 'win32' ? { ...resolved, mode: 'danger-full-access' } : resolved
         const handle = await ctx.get('terminalController').openForAgent(agent, {
           title: 'Vora', cols: 100, rows: 30, preferredShells: [], cwd: workspace.path, policy,
         }, active)

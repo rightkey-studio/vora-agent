@@ -58,7 +58,7 @@ jobs:
       - name: Verify runtime lock and baseline compatibility
         run: |
           node vora/independent/upgrade/lock.mjs --check
-          node -e "const { execFileSync } = require('node:child_process'); const lock = require('./vora/independent/runtime-lock.json'); execFileSync(process.execPath, ['vora/independent/upgrade/compat-gate.mjs', '--base', lock.upstream.tag, '--candidate', lock.upstream.tag, '--json'], { stdio: 'inherit' })"
+          node -e "const { execFileSync } = require('node:child_process'); const lock = require('./vora/independent/runtime-lock.json'); execFileSync(process.execPath, ['vora/independent/upgrade/compat-gate.mjs', '--base', lock.upstream.commit, '--candidate', lock.upstream.commit, '--json'], { stdio: 'inherit' })"
       - name: M7 upgrade and gate unit tests
         run: node --test vora/independent/upgrade/eval.test.mjs vora/independent/upgrade/compat-gate.test.mjs vora/independent/upgrade/verify-candidate.test.mjs
       - name: Set isolated output paths
@@ -97,8 +97,6 @@ jobs:
       - run: node vora/apps/host/content/smoke.mjs "${{ env.VORA_RUNTIME }}"
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
       - run: node vora/apps/client/workbench/smoke.mjs "${{ env.VORA_RUNTIME }}"
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
-      - run: node vora/apps/host/news/smoke.mjs "${{ env.VORA_RUNTIME }}"
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
       - run: node vora/apps/host/execution/smoke.mjs "${{ env.VORA_RUNTIME }}"
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}

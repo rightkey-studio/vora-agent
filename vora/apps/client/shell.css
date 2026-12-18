@@ -7,14 +7,37 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px; --vora-edge-inner:c
 .side-rail { display:flex; flex-direction:column; gap:5px; min-width:0; min-height:0; padding:10px 8px }
 .rail-top { position:absolute; z-index:2; left:288px; top:11px }
 .is-collapsed .rail-top { left:64px }
-:root:not([data-mac-desktop]) .task-heading { padding-left:44px }
-:root:not([data-mac-desktop]) .app-shell:has(.task-holder[hidden], .task-holder[data-compact=true]) .rail-top { position:static; align-self:flex-end }
+:root:not([data-mac-desktop], [data-windows-titlebar]) .task-heading { padding-left:44px }
+:root:not([data-mac-desktop], [data-windows-titlebar]) .app-shell:has(.task-holder[hidden], .task-holder[data-compact=true]) .rail-top { position:static; align-self:flex-end }
 :root[data-mac-desktop] .side-rail { padding-top:0; gap:0 }
 :root[data-mac-desktop] .rail-top { position:relative; inset:auto; height:var(--vora-band); flex:none; padding:11px 0 0 88px }
 :root[data-mac-desktop] :is(.rail-top,.task-heading,.content-band) { -webkit-app-region:drag }
 :root[data-mac-desktop] :is(button,input,textarea,select,a,[role=button],.vora-scrim,.vora-dialog) { -webkit-app-region:no-drag }
 :root[data-mac-desktop] .is-collapsed .task-heading { padding-left:80px }
 :root[data-mac-desktop] .is-collapsed:has(.task-holder[hidden],.task-holder[data-compact=true]) .app-stage { padding-top:var(--vora-band) }
+/* Windows frameless titlebar: shared 44px drag band with dynamic caption button inset (DESIGN.md §7.2). */
+:root[data-windows-titlebar] body {
+  --vora-band:44px;
+  --vora-win-caption:max(0px,100vw - env(titlebar-area-x,0px) - env(titlebar-area-width,calc(100vw - 138px)));
+}
+:root[data-windows-titlebar][data-fullscreen] body { --vora-win-caption:0px }
+:root[data-windows-titlebar] .side-rail { padding-top:0; gap:0 }
+:root[data-windows-titlebar] .rail-top {
+  position:relative; inset:auto; height:var(--vora-band); flex:none;
+  display:flex; align-items:center; padding:0 4px;
+}
+:root[data-windows-titlebar] :is(.rail-top,.task-heading,.content-band,[data-window-drag]) { -webkit-app-region:drag }
+:root[data-windows-titlebar] :is(button,input,textarea,select,a,[role=button],[role=tab],.vora-scrim,.vora-dialog) { -webkit-app-region:no-drag }
+:root[data-windows-titlebar] .app-stage[data-panel=true] .content-page,
+:root[data-windows-titlebar] .app-stage[data-split=true] .task-holder { --vora-win-caption:0px }
+:root[data-windows-titlebar] .task-heading { padding-right:calc(12px + var(--vora-win-caption)) }
+:root[data-windows-titlebar] .task-page[data-compact=true] .task-heading { padding-right:calc(116px + var(--vora-win-caption)) }
+:root[data-windows-titlebar] .content-page [data-vora-band],
+:root[data-windows-titlebar] .content-band { min-width:0; padding-right:calc(20px + var(--vora-win-caption)) }
+:root[data-windows-titlebar] .project-page .content-band { padding-right:calc(80px + var(--vora-win-caption)) }
+:root[data-windows-titlebar] .panel-tools { right:calc(46px + var(--vora-win-caption)) }
+:root[data-windows-titlebar] .workspace-panel .panel-tools { right:calc(8px + var(--vora-win-caption)) }
+:root[data-windows-titlebar] .back-link { right:calc(90px + var(--vora-win-caption)) }
 .side-rail .task-new.vora-button {
   font-weight:500; background:linear-gradient(180deg,#fff,#f6f6f6);
   box-shadow:0 0 0 1px rgb(0 0 0 / 7%),0 1px 1px rgb(0 0 0 / 5%),0 3px 8px -2px rgb(0 0 0 / 12%),inset 0 1px 0 rgb(255 255 255 / 95%),inset 0 -1px 0 rgb(0 0 0 / 3%);
@@ -69,7 +92,7 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px; --vora-edge-inner:c
 .app-stage { display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr); gap:8px; min-height:0; position:relative; padding:0 8px 8px 0 }
 .app-stage[data-panel=true] { grid-template-columns:minmax(0,1fr) clamp(336px,35%,480px) }
 .content-page, .task-holder { position:relative; min-height:0; min-width:0; animation:shell-in var(--vora-panel-in) both }
-.content-page { display:grid; grid-template-rows:44px minmax(0,1fr); container-type:inline-size }
+.content-page { display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:44px minmax(0,1fr); container-type:inline-size }
 .task-holder > .task-page { height:100% }
 .content-band, .panel-tools { display:flex; align-items:center; gap:8px; height:44px }
 .content-band { padding:0 20px; gap:14px }

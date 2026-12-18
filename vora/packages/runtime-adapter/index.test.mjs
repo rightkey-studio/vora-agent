@@ -64,7 +64,7 @@ test('terminal frames stay bound to the authorized workspace and live agent', as
     close() { closed = true },
   }
   const ctx = { get: () => ({ openForAgent: async (_, spec) => {
-    assert.equal(spec.policy.mode, 'workspace-write')
+    assert.equal(spec.policy.mode, process.platform === 'win32' ? 'danger-full-access' : 'workspace-write')
     return handle
   } }) }
   const service = createTerminalService({ ownerFor: () => ({ ctx, agent, workspace: { path: tmpdir() } }) })

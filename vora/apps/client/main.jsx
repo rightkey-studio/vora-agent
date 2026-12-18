@@ -424,7 +424,8 @@ function Shell() {
       <div className="task-holder" hidden={!taskVisible} data-compact={compact}>
         {portal && <Recover t={t}><Task projectRef={chatProject} lang={preferences.lang} settingsOpen={settings}
           openProviders={() => { setSettingsTab('providers'); setSettings(true) }} visible={taskVisible} compact={compact}
-          onWorkspace={workspace => visit('workspace', workspace?.id)}
+          workspaceOpen={workspaceOpen}
+          onWorkspace={workspace => workspaceOpen ? openTask() : visit('workspace', workspace?.id)}
           notify={notify} onOpen={openTask} target={target} collapsed={collapsed} /></Recover>}
         {compact && <div className="panel-tools">
           <Tool id="panel-expand" label={t.full} icon="expand" action={expand} />

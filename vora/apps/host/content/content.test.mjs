@@ -28,19 +28,31 @@ test('Built-in Content App serves library, link parser, in-process media, downlo
   const env = { DSH_HOME: root, DSH_PLUGINS_HOME: root, HOME: root, USERPROFILE: root }
   const before = { ...process.env }
   Object.assign(process.env, env)
+  let browser
+  let parser
+  let content
+  let contentApp
+  let workbenchApp
   t.after(async () => {
-    for (const key of Object.keys(env)) {
-      if (Object.hasOwn(before, key)) process.env[key] = before[key]
-      else delete process.env[key]
+    try {
+      browser?.dispose()
+      parser?.dispose()
+      await content?.close()
+      await Promise.all([contentApp?.close(), workbenchApp?.close()])
+    } finally {
+      for (const key of Object.keys(env)) {
+        if (Object.hasOwn(before, key)) process.env[key] = before[key]
+        else delete process.env[key]
+      }
+      delete globalThis.window
+      await rm(root, { recursive: true, force: true, maxRetries: 5 })
     }
-    delete globalThis.window
-    await rm(root, { recursive: true, force: true })
   })
   const { createContentApp, SocialLibrary, ParseService, detectLinks } = await import('../../../packages/app-content/index.mjs')
   const { SocialBrowserState } = await import('../../../packages/app-content/social-state.mjs')
   const { ParseStore, mediaUrl } = await import('../../../packages/app-content/parse-state.mjs')
   const { createWorkbenchApp } = await import('../../../packages/app-workbench/index.mjs')
-  const workbenchApp = createWorkbenchApp({ pluginsRoot: root })
+  workbenchApp = createWorkbenchApp({ pluginsRoot: root })
   const { space } = workbenchApp.workbench.createSpace({ key: 'DEMO', name: '演练空间' }, { kind: 'human', ref: 'ui' })
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1cAAAAASUVORK5CYII=', 'base64')
   const work = { aweme_id: '123', desc: '作品', author: { nickname: '作者' }, video: {
@@ -95,20 +107,14 @@ test('Built-in Content App serves library, link parser, in-process media, downlo
       'content-type': 'video/mp4', ...(range ? { 'content-range': 'bytes 1-2/4' } : {}),
     } })
   }
-  const contentApp = createContentApp({
+  contentApp = createContentApp({
     library,
     parse,
     workbenchCapture: workbenchApp.capture,
   })
-  const content = createContent({ app: contentApp })
-  const browser = new SocialBrowserState(call, () => {})
-  const parser = new ParseStore(call, () => {})
-  t.after(async () => {
-    browser.dispose()
-    parser.dispose()
-    await content.close()
-    await Promise.all([contentApp.close(), workbenchApp.close()])
-  })
+  content = createContent({ app: contentApp })
+  browser = new SocialBrowserState(call, () => {})
+  parser = new ParseStore(call, () => {})
   const supervisor = { request: content }
   globalThis.window = { vora: { request: (op, payload) => supervisor.request(op, payload) } }
   const media = (path, headers) => appMedia(new Request('vora-ui://app' + path, { headers }), supervisor)

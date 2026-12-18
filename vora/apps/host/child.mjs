@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { ApiError, operations, validate } from '../../packages/client-api/index.mjs'
-import { verifyRuntime } from './runtime-check.mjs'
+import { verifyRuntimeAsync } from './runtime-check.mjs'
 import { createService } from './service.mjs'
 
 const active = new Map()
@@ -48,7 +48,7 @@ process.once('message', async ({ type, nonce, protocol, runtime, home, testMode 
     lock = new DatabaseSync(join(home, 'vora-host-lock.sqlite'))
     lock.exec('BEGIN EXCLUSIVE')
     stage = 'runtime-integrity'
-    verifyRuntime(runtime, manifest.sha256)
+    await verifyRuntimeAsync(runtime, manifest.sha256)
     stage = 'host-startup'
     mkdirSync(process.env.DSH_PLUGINS_HOME, { recursive: true })
     const { start } = await import(pathToFileURL(join(runtime, 'boot.mjs')))
