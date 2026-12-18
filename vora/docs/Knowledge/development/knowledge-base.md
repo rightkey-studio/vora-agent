@@ -3145,3 +3145,10 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 内容运营原生二进制预签名与摘要同步：将 `DSHContentBrowser` 与 `content-parse` 迁出 `Resources/runtime` 放至 `Contents/Resources/apps/content/native/` 后，必须在 `afterPack` 拷贝前对二者执行 `codesign --force --sign <identity> --options runtime`（即使 ad-hoc `-` 也必须带 `--options runtime`，否则 `verifyBrowserBundle` 与 macOS 运行时检查失败），签名完成后立即重算并回写各自 `manifest.json` 的 `binaryHash`，同时将 `'/Contents/Resources/apps/content/native/'` 加入 `mac.signIgnore`，防止 `electron-builder` 二次改写二进制导致运行期哈希校验失败。
 - `stageAppDirectory()` 与 `SKILL.md`：`EXCLUDED_APP_BASENAME` 默认按 `\.md` 排除文档文件，若不对 `SKILL.md` 例外放行，`packages/app-workbench/skills/organizer/SKILL.md` 会在打包阶段被静默裁剪，导致主助手在打包应用中缺失工作台技能。须在复制过滤器中显式放行 `SKILL.md`，并在打包验收中核对 `app.asar` 内存在该文件。
 
+
+## KB-322：整包更新实机测试副本必须换 bundle ID，重新打开的新版本拿不到启动时的环境变量
+
+- 适用：`vora/apps/desktop/mac-install.mjs` 的替换脚本、`update-service.mjs` 的实机走查；2026-12-18 在 macOS arm64 用 M8 包换入新代码验证。
+- 替换脚本用 `/usr/bin/open "<App 路径>"` 打开新版本。同一 bundle ID 的 App 已在运行时（本机正式版或开发版），LaunchServices 会唤起那个进程，不打开刚换进来的 App，脚本等不到健康标记，60 秒后回退。测试副本要改 `Info.plist` 的 `CFBundleIdentifier`，并同步改 `app.asar` 里 `independent/brand.mjs` 的 `PRODUCT_APP_ID`，否则 `prepareMacInstall` 的 bundle ID 核对不过。
+- 经 `open` 启动的进程不继承调用方的环境变量，`VORA_INDEPENDENT_HOME` 和 `VORA_AGENT_UPDATE_FEED_URL` 都会丢失，换进来的新版本会读写默认数据目录。只有直接执行 `Contents/MacOS/Vora Agent` 才能带上这两个变量；这样启动的副本又不在「应用程序」文件夹里，`macInstallBlocker` 判为 `not-in-applications`，只能走到「下载安装包」。完整的「重启更新」走查要在没有其他 Vora Agent 运行的机器或账号上进行。
+- 改测试副本的 `app.asar` 后，要把 `Info.plist` 里 `ElectronAsarIntegrity` → `Resources/app.asar` → `hash` 改成新 asar 头部字符串（`@electron/asar` 的 `getRawHeader(path).headerString`）的 SHA-256，再 ad-hoc 重签整个 App，否则 Electron 启动时拒绝加载。
