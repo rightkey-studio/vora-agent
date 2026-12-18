@@ -1,10 +1,12 @@
-// Main @dsh-plugins/dsh-win-aigc Web Client coordinator:
+// Main page coordinator of the built-in 本地生成 App:
 // Top band (title + filter tabs + search + trash toggle + environment status capsule),
 // single-view gallery with live job placeholder cards, bottom floating composer,
-// asset viewer with undoable trash, first-run checklist, and macOS unsupported-platform view.
+// asset viewer with undoable trash, first-run checklist, engine settings, and the macOS introduction.
 import * as React from 'react'
 import { Tabs, Tooltip } from 'radix-ui'
-import { ChecklistView, UnsupportedPlatformView } from './checklist.js'
+import { ChecklistView } from './checklist.js'
+import { PlatformIntroView } from './intro.js'
+import { SettingsDialog } from './settings.js'
 import { Composer } from './composer.js'
 import { Button, IconButton, PanelAlert, PortalContainer, Toast, useToast } from './controls.js'
 import { EnvCapsule } from './env-capsule.js'
@@ -48,7 +50,7 @@ export function createWinAigcApp({ call }) {
   return function WinAigcApp({ active = true }) {
     const [root, setRoot] = useState(null)
     const [booted, setBooted] = useState(false)
-    const [unsupportedMessage, setUnsupportedMessage] = useState('')
+    const [unsupported, setUnsupported] = useState(false)
     const [status, setStatus] = useState(null)
     const [doctor, setDoctor] = useState(null)
     const [options, setOptions] = useState(null)
@@ -85,6 +87,7 @@ export function createWinAigcApp({ call }) {
     const [viewerActing, setViewerActing] = useState('')
 
     const toast = useToast()
+    const [settingsOpen, setSettingsOpen] = useState(false)
     const promptRef = useRef(null)
     const searchRef = useRef(null)
     const viewerOpenerRef = useRef(null)
@@ -188,7 +191,7 @@ export function createWinAigcApp({ call }) {
       } catch (err) {
         if (isAbort(err)) return null
         if (err.code === 'unsupported_platform') {
-          setUnsupportedMessage(err.message || '本地生成需要 Windows 系统与 NVIDIA 显卡')
+          setUnsupported(true)
           return null
         }
         setDoctorError(err)
@@ -210,8 +213,8 @@ export function createWinAigcApp({ call }) {
     }, [runDoctorCheck])
 
     const doctorBlocked = Boolean(doctor && !doctor.ok) || (booted && !doctor && Boolean(doctorError))
-    const showChecklist = !unsupportedMessage && (doctorBlocked || manualChecklist)
-    const galleryReady = booted && !unsupportedMessage && !doctorBlocked
+    const showChecklist = !unsupported && (doctorBlocked || manualChecklist)
+    const galleryReady = booted && !unsupported && !doctorBlocked
 
     // Load assets whenever ready or when filter/search/trash changes.
     useEffect(() => {
@@ -284,7 +287,7 @@ export function createWinAigcApp({ call }) {
         }
       } catch (err) {
         if (!isAbort(err) && err.code === 'unsupported_platform') {
-          setUnsupportedMessage(err.message)
+          setUnsupported(true)
         }
       }
     }, [galleryReady, call, loadAssets, kindFilter, debouncedQuery, isTrash])
@@ -673,7 +676,7 @@ export function createWinAigcApp({ call }) {
 
     return h('main', {
       ref: setRoot,
-      className: 'dshp-win-aigc',
+      className: 'vora-win-aigc',
       tabIndex: -1,
       'data-app-autofocus': true,
       'aria-label': '本地生成',
@@ -729,6 +732,7 @@ export function createWinAigcApp({ call }) {
                   onReleaseEngine: handleReleaseEngine,
                   onRunDoctor: () => void runDoctorCheck(undefined, { autoEnter: false }),
                   onShowChecklist: () => setManualChecklist(true),
+                  onOpenSettings: () => setSettingsOpen(true),
                 })))
             : h('span', { className: 'wa-spacer' })),
 
@@ -737,14 +741,15 @@ export function createWinAigcApp({ call }) {
             ? h('div', { className: 'wa-center-view', 'aria-busy': true },
               h('div', { className: 'wa-empty' },
                 h('p', { className: 'wa-empty-text' }, '正在连接本地生成环境')))
-            : unsupportedMessage
-              ? h(UnsupportedPlatformView, { message: unsupportedMessage })
+            : unsupported
+              ? h(PlatformIntroView)
               : showChecklist
                 ? h(ChecklistView, {
                   doctor,
                   checking: checkingDoctor,
                   error: doctorError,
                   onRecheck: () => void runDoctorCheck(),
+                  onOpenSettings: () => setSettingsOpen(true),
                   canEnterGallery: Boolean(doctor?.ok),
                   onEnterGallery: () => setManualChecklist(false),
                 })
@@ -822,6 +827,16 @@ export function createWinAigcApp({ call }) {
               onJumpToAssetId: handleJumpToAssetId,
             })
             : null,
+
+          h(SettingsDialog, {
+            open: settingsOpen,
+            onOpenChange: setSettingsOpen,
+            call,
+            onSaved: () => {
+              toast.show('设置已保存')
+              void runDoctorCheck(undefined, { autoEnter: false })
+            },
+          }),
 
           h(Toast, { toast }))))))
   }

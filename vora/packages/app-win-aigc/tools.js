@@ -1,4 +1,4 @@
-// Seven Agent tools for Vora's main task (`assistantMain.provideCapabilities('本地生成', { tools })`).
+// Seven Agent tools the App provides to Vora's main task through the engine-neutral App capabilities.
 // Intentionally excludes VRAM release, asset deletion, and settings mutation (reserved for the UI).
 // Every return value is canonical lossless JSON (KB-020 / KB-075) and never leaks paths or tokens.
 import { randomUUID } from 'node:crypto'

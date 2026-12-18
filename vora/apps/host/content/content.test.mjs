@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { contentOperations, contentExamples } from '../../../packages/client-api/content.mjs'
 import { call } from '../../client/content/request.mjs'
-import { contentMedia } from '../../desktop/content-media.mjs'
+import { appMedia } from '../../desktop/app-media.mjs'
 import { createContent } from './index.mjs'
 
 test('Content requests reject arbitrary URLs, paths, commands and export names', () => {
@@ -111,7 +111,7 @@ test('Built-in Content App serves library, link parser, in-process media, downlo
   })
   const supervisor = { request: content }
   globalThis.window = { vora: { request: (op, payload) => supervisor.request(op, payload) } }
-  const media = (path, headers) => contentMedia(new Request('vora-ui://app' + path, { headers }), supervisor)
+  const media = (path, headers) => appMedia(new Request('vora-ui://app' + path, { headers }), supervisor)
   const status = async predicate => {
     for (let n = 0; n < 80; n++) {
       await browser.pollAuth(new AbortController().signal)

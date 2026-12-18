@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { createSupervisor } from '../supervisor.mjs'
-import { contentMedia } from '../../desktop/content-media.mjs'
+import { appMedia } from '../../desktop/app-media.mjs'
 
 const runtime = realpathSync(process.argv[2])
 const nativeDir = process.env.VORA_CONTENT_NATIVE_DIR?.trim()
@@ -30,7 +30,7 @@ try {
   assert.equal(shell.ok, true)
   assert.ok(Array.isArray(shell.value.spaces))
   const missing = new Request('vora-ui://app/dsh-content/media/' + 'a'.repeat(64))
-  assert.equal((await contentMedia(missing, host)).status, 404)
+  assert.equal((await appMedia(missing, host)).status, 404)
   console.log('content: isolated session, native records, workbench and media route passed')
 } finally {
   await host.stop()

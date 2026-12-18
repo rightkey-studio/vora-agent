@@ -1,7 +1,8 @@
-// Automated jsdom verification for @dsh-plugins/dsh-win-aigc compiled client bundle (`dsh/client.js`).
-// Loads the real ModuleLoader factory (KB-112) and exercises:
-// - lifecycle registration & clean teardown (styles, timers, app registry)
-// - macOS unsupported_platform view
+// Automated jsdom verification for the built-in 本地生成 page (`packages/app-win-aigc/ui`), bundled through the
+// independent client's esbuild plugin and source guard, sharing this process's React. Exercises:
+// - mount and clean teardown
+// - macOS introduction (requirements, features, upcoming) instead of the gallery
+// - engine settings dialog: load, field-level error, save and recheck
 // - first-run blocked environment checklist -> recheck -> auto-enter main gallery
 // - partial readiness warning (ComfyUI ready, Tela blocked)
 // - image generation with More Params (LoRA/steps/seed), live placeholder card, queue_reason, cancel & failed retry
@@ -12,9 +13,13 @@
 // - layered Escape handling & zero native <select> elements
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { readFile } from 'node:fs/promises'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { runInNewContext } from 'node:vm'
+import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
+import { winAigcClientPlugin } from '../apps/client/win-aigc/build.mjs'
+import { checkSource } from '../independent/client.mjs'
 
 const dom = new JSDOM('<!doctype html><html><body><div id="app"></div></body></html>', {
   url: 'http://127.0.0.1:3092/',
@@ -60,18 +65,38 @@ console.error = (...args) => {
   if (!/not wrapped in act/.test(text)) consoleErrors.push(text)
 }
 
-let registration
-window.__ModuleLoader__ = { load(value) { registration = value } }
+const bundled = await build({
+  absWorkingDir: resolve(import.meta.dirname, '..'),
+  stdin: {
+    contents: "export { createWinAigcApp } from 'vora-win-aigc:app'\nexport { createCall } from 'vora-win-aigc:model'\nimport 'vora-win-aigc:style'\n",
+    resolveDir: import.meta.dirname,
+  },
+  bundle: true, format: 'cjs', platform: 'browser', write: false, outdir: 'out',
+  external: ['react', 'react-dom', 'react/jsx-runtime'],
+  plugins: [winAigcClientPlugin(checkSource)],
+})
+const pageCss = bundled.outputFiles.find((file) => file.path.endsWith('.css')).text
+const pageCode = bundled.outputFiles.find((file) => file.path.endsWith('.js')).text
+assert.match(pageCss, /\.vora-win-aigc \{/)
+assert.doesNotMatch(pageCss, /--(?:dsw|dsh|sdsh)-/, 'the page reads only Vora tokens')
+{
+  // A Vora variable read without a fallback must exist in the independent client, or the rule silently drops.
+  const defined = new Set(['packages/design-tokens/index.css', 'apps/client/shell.css']
+    .flatMap((file) => [...readFileSync(new URL('../' + file, import.meta.url), 'utf8').matchAll(/(--vora-[\w-]+)\s*:/g)].map((m) => m[1])))
+  const bare = [...new Set([...pageCss.matchAll(/var\((--vora-[\w-]+)\)/g)].map((m) => m[1]))].filter((name) => !defined.has(name))
+  assert.deepEqual(bare, [], 'Vora variables without a fallback must be defined by the client')
+}
+assert.doesNotMatch(pageCode, /__ModuleLoader__|assistantApps\b|dsh-win-aigc/)
+const pageModule = { exports: {} }
 const context = {
   console, document, window, AbortController, AbortSignal, crypto, Intl, URL, Blob, btoa, atob,
   setTimeout, clearTimeout, setInterval, clearInterval, queueMicrotask,
   ResizeObserver, requestAnimationFrame, cancelAnimationFrame, performance, TextEncoder, TextDecoder,
+  require, module: pageModule, exports: pageModule.exports,
 }
 for (const key of browserGlobals) context[key] = globalThis[key]
-const clientCode = await readFile(new URL('../packages/dsh-win-aigc/dsh/client.js', import.meta.url), 'utf8')
-runInNewContext(clientCode, context)
-assert.equal(registration.id, '@dsh-plugins/dsh-win-aigc')
-const client = registration.factory(require)
+runInNewContext(pageCode, context)
+const { createWinAigcApp, createCall } = pageModule.exports
 
 const tick = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms))
 async function settle(rounds = 5, ms = 0) {
@@ -124,6 +149,7 @@ function makeFakeBackend() {
   const now = Math.floor(Date.now() / 1000)
   const state = {
     unsupportedPlatform: false,
+    settings: { comfyuiUrl: 'http://127.0.0.1:8000', comfyuiDir: '', telaBin: '', telaModelsDir: '', assetsDir: '' },
     doctorOk: true,
     videoAvailable: true,
     paused: false,
@@ -262,8 +288,7 @@ function makeFakeBackend() {
   }
 
   const rpc = {
-    async call(channel, endpoint, payload, signal) {
-      assert.equal(channel, '/dsh-win-aigc')
+    async call(endpoint, payload, signal) {
       assert.ok(payload !== undefined && typeof payload === 'object', `${endpoint} payload must be plain object (KB-313)`)
       state.calls.push({ endpoint, payload: structuredClone(payload), aborted: Boolean(signal?.aborted) })
       if (signal?.aborted) return { ok: false, error: { code: 'aborted', message: 'aborted', details: { domainCode: 'aborted', issues: [] } } }
@@ -542,6 +567,14 @@ function makeFakeBackend() {
           asset.deleted_at = null
           return { ok: true, value: { asset } }
         }
+        case 'settings/get':
+          return { ok: true, value: { values: { ...state.settings }, defaultAssetsDir: 'C:\\Vora\\win-aigc\\assets' } }
+        case 'settings/update':
+          if (!/^https?:\/\//.test(payload.values.comfyuiUrl)) {
+            return { ok: false, error: { code: 'invalid_params', message: '请填写以 http:// 开头的 ComfyUI 地址', details: { domainCode: 'invalid_params', issues: [], field: 'comfyuiUrl' } } }
+          }
+          state.settings = { ...payload.values }
+          return { ok: true, value: { values: { ...state.settings }, defaultAssetsDir: 'C:\\Vora\\win-aigc\\assets' } }
         case 'assets/reveal':
           return { ok: true, value: { ok: true, asset_id: payload.id } }
         default:
@@ -555,54 +588,36 @@ function makeFakeBackend() {
 const root = createRoot(document.getElementById('app'))
 
 async function mountWithBackend(backend) {
-  let app = null
-  const cleanups = []
+  const style = document.createElement('style')
+  style.textContent = pageCss
+  document.head.appendChild(style)
+  const Page = createWinAigcApp({ call: createCall((endpoint, payload, signal) => backend.rpc.call(endpoint, payload, signal)) })
   await act(async () => {
-    client.apply({
-      inject(names, run) {
-        assert.deepEqual([...names], ['assistantApps', 'connection'])
-        run({
-          connection: { rpc: backend.rpc },
-          assistantApps: {
-            register(descriptor) {
-              app = descriptor
-              return () => { app = null }
-            },
-          },
-          effect(fn) {
-            const dispose = fn()
-            if (typeof dispose === 'function') cleanups.push(dispose)
-          },
-        })
-      },
-    })
-  })
-  assert.ok(app)
-  assert.equal(app.id, 'dsh-win-aigc')
-  assert.equal(app.label, '本地生成')
-  assert.equal(app.companionConversation, true)
-  assert.ok(document.querySelector('style[data-plugin-css="@dsh-plugins/dsh-win-aigc/client.css"]'))
-
-  await act(async () => {
-    root.render(h('section', { 'data-assistant-app-active': 'true', key: Math.random() }, h(app.component, { active: true })))
+    root.render(h('section', { key: Math.random() }, h(Page, { active: true })))
   })
   await settle(6)
 
   return async () => {
     await act(async () => { root.render(null) })
     await settle(2)
-    for (const fn of cleanups) fn()
-    assert.equal(app, null, 'unregister must clear app')
-    assert.equal(document.querySelector('style[data-plugin-css="@dsh-plugins/dsh-win-aigc/client.css"]'), null, 'style must be removed on dispose')
+    style.remove()
   }
 }
 
-// 1. macOS unsupported platform view
+// 1. macOS introduction
 {
   const backend = makeFakeBackend()
   backend.state.unsupportedPlatform = true
   const unmount = await mountWithBackend(backend)
-  assert.match(textOf(document.body), /本地生成需要 Windows 系统与 NVIDIA 显卡/)
+  const intro = find('.wa-intro')
+  assert.equal(textOf(find('h2', '本地生成', intro)), '本地生成')
+  assert.match(textOf(intro), /macOS 暂不支持本地运行/)
+  assert.match(textOf(intro), /远程控制/)
+  assert.deepEqual(all('.wa-intro-req dt', intro).map(textOf), ['系统', '显卡', '图片引擎', '视频引擎'])
+  assert.deepEqual(all('.wa-intro-grid', intro)[0].querySelectorAll('.wa-intro-card-title').length, 6)
+  assert.deepEqual(all('.wa-intro-grid', intro)[1].querySelectorAll('.wa-intro-card-title').length, 3)
+  assert.doesNotMatch(textOf(intro), /·|——/, 'introduction copy uses no dot or dash separators')
+  assert.equal(document.querySelector('.wa-tabs'), null, 'gallery filters must not render on unsupported platform')
   assert.equal(document.querySelector('.wa-composer'), null, 'composer must not render on unsupported platform')
   assert.equal(document.querySelector('.wa-checklist'), null, 'checklist must not render on unsupported platform')
   await unmount()
@@ -725,18 +740,18 @@ async function mountWithBackend(backend) {
   const videoEl = document.querySelector('.wa-viewer video')
   assert.ok(videoEl, 'video viewer mounts <video>')
   assert.equal(videoEl.hasAttribute('controls'), false, 'must NOT expose native browser video controls (DESIGN.md §6)')
-  assert.match(videoEl.getAttribute('src'), /\/dsh-win-aigc\/media\/ast_vid_1\/file/)
+  assert.match(videoEl.getAttribute('src'), /\/win-aigc\/media\/ast_vid_1\/file/)
 
   // Layered Escape: closes viewer and calls preventDefault()
   const escViewer = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
-  await act(async () => { document.querySelector('main.dshp-win-aigc').dispatchEvent(escViewer) })
+  await act(async () => { document.querySelector('main.vora-win-aigc').dispatchEvent(escViewer) })
   await settle()
   assert.equal(escViewer.defaultPrevented, true, 'Escape closing viewer prevents host close')
   assert.equal(document.querySelector('.wa-viewer'), null)
 
   // Second Escape when nothing is open must NOT claim event
   const escIdle = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
-  await act(async () => { document.querySelector('main.dshp-win-aigc').dispatchEvent(escIdle) })
+  await act(async () => { document.querySelector('main.vora-win-aigc').dispatchEvent(escIdle) })
   assert.equal(escIdle.defaultPrevented, false, 'Escape with no open layer passes through to Host')
 
   // Delete image -> Undo Toast restores it
@@ -826,8 +841,35 @@ async function mountWithBackend(backend) {
   await unmount()
 }
 
+// Engine settings: opened from the checklist, field error stays on its field, saving reruns the environment check.
+{
+  const backend = makeFakeBackend()
+  backend.state.doctorOk = false
+  const unmount = await mountWithBackend(backend)
+  await click(find('.wa-checklist button', /引擎设置/))
+  const dialog = find('.wa-dialog')
+  assert.equal(textOf(find('.wa-dialog-title', undefined, dialog)), '引擎设置')
+  const url = dialog.querySelector('#wa-setting-comfyuiUrl')
+  assert.equal(url.value, 'http://127.0.0.1:8000')
+  assert.match(dialog.querySelector('#wa-setting-assetsDir').placeholder, /^默认：C:\\Vora/)
+  await typeInto(url, '127.0.0.1:8188')
+  await click(find('button', '保存', dialog))
+  assert.equal(url.getAttribute('aria-invalid'), 'true')
+  assert.match(textOf(find('#wa-setting-comfyuiUrl-error')), /ComfyUI 地址/)
+  assert.ok(document.querySelector('.wa-dialog'), 'dialog stays open on a field error')
+  await typeInto(url, 'http://127.0.0.1:8188')
+  await typeInto(dialog.querySelector('#wa-setting-telaBin'), 'D:\\Tela\\tela.exe')
+  const doctorRuns = backend.state.calls.filter((call) => call.endpoint === 'doctor/run').length
+  await click(find('button', '保存', dialog))
+  assert.equal(document.querySelector('.wa-dialog'), null, 'dialog closes after saving')
+  assert.deepEqual(backend.state.settings, { comfyuiUrl: 'http://127.0.0.1:8188', comfyuiDir: '', telaBin: 'D:\\Tela\\tela.exe', telaModelsDir: '', assetsDir: '' })
+  assert.ok(backend.state.calls.filter((call) => call.endpoint === 'doctor/run').length > doctorRuns, 'saving reruns the environment check')
+  assert.match(textOf(document.body), /设置已保存/)
+  await unmount()
+}
+
 console.error = originalError
 assert.deepEqual(consoleErrors, [], `unexpected console errors: ${consoleErrors.join('; ')}`)
 await act(async () => { root.unmount() })
 dom.window.close()
-console.log('win-aigc client checks passed: lifecycle, macOS view, checklist->gallery, partial readiness, image+LoRA submit/cancel/retry, video import+submit, filters/search/pagination, custom VideoPlayer viewer/rerun/delete-undo/trash, env capsule pause/release, layered Esc')
+console.log('win-aigc client checks passed: mount/teardown, macOS introduction, engine settings, checklist->gallery, partial readiness, image+LoRA submit/cancel/retry, video import+submit, filters/search/pagination, custom VideoPlayer viewer/rerun/delete-undo/trash, env capsule pause/release, layered Esc')

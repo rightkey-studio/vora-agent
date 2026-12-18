@@ -1,5 +1,5 @@
 /** Native navigation, IPC, and local resource policy. */
-import { contentMedia } from './content-media.mjs'
+import { appMedia, mediaNamespace } from './app-media.mjs'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import { readFile, realpath } from 'node:fs/promises'
 
@@ -68,10 +68,10 @@ export async function resource(directory, workspace, request, supervisor) {
   if (url.protocol !== 'vora-ui:' || url.host !== 'app' || url.username || url.password ||
       request.method !== 'GET' || url.search) return new Response(null, { status: 403 })
   try {
-    if (supervisor && /^\/dsh-content\/(?:media|parse-media)\//.test(url.pathname)) {
+    if (supervisor && mediaNamespace(url.pathname)) {
       const origin = request.headers.get('origin')
       if (origin && origin !== 'vora-ui://app') return new Response(null, { status: 403 })
-      return await contentMedia(request, supervisor)
+      return await appMedia(request, supervisor)
     }
     const media = /^\/media\/([a-f\d-]{36})$/iu.exec(url.pathname)
     if (media) return await workspace.media(media[1], request.headers.get('range'))

@@ -1,7 +1,7 @@
-// First-run environment checklist view (blocked state) and macOS unsupported-platform view.
+// First-run environment checklist view (blocked state).
 import * as React from 'react'
 import { Button, PanelAlert } from './controls.js'
-import { AlertIcon, CheckCircleIcon, RefreshIconGlyph, WarningIcon } from './icons.js'
+import { AlertIcon, CheckCircleIcon, RefreshIconGlyph, SettingsIcon, WarningIcon } from './icons.js'
 
 const h = React.createElement
 
@@ -11,18 +11,12 @@ const STATUS_META = {
   blocked: { label: '未就绪', Icon: AlertIcon },
 }
 
-export function UnsupportedPlatformView({ message }) {
-  return h('div', { className: 'wa-center-view' },
-    h('div', { className: 'wa-empty' },
-      h('h2', { className: 'wa-empty-title' }, message || '本地生成需要 Windows 系统与 NVIDIA 显卡'),
-      h('p', { className: 'wa-empty-text' }, '当前设备不支持本地生成，请在装有 12 GB 及以上显存 NVIDIA 显卡的 Windows 电脑上使用。')))
-}
-
 export function ChecklistView({
   doctor,
   checking,
   error,
   onRecheck,
+  onOpenSettings,
   canEnterGallery = false,
   onEnterGallery,
 }) {
@@ -34,25 +28,22 @@ export function ChecklistView({
       h('div', { className: 'wa-checklist-head' },
         h('div', null,
           h('h2', { className: 'wa-checklist-title' }, '环境检查清单'),
-          h('p', { className: 'wa-checklist-sub' },
-            blockedCount > 0
-              ? `还有 ${blockedCount} 项未就绪，补齐后点击重新检测即可开始使用`
-              : '图片与视频引擎均已就绪')),
+          checks.length
+            ? h('p', { className: 'wa-checklist-sub' },
+              blockedCount > 0
+                ? `还有 ${blockedCount} 项未就绪，补齐后点击重新检测即可开始使用`
+                : '图片与视频引擎均已就绪')
+            : null),
         h('div', { className: 'wa-env-actions' },
           canEnterGallery
             ? h(Button, { variant: 'secondary', size: 'md', onClick: onEnterGallery }, '返回画廊')
             : null,
+          h(Button, { variant: 'secondary', size: 'md', onClick: onOpenSettings }, h(SettingsIcon, { size: 15 }), '引擎设置'),
           h(Button, { variant: 'primary', size: 'md', busy: checking, onClick: onRecheck },
             h(RefreshIconGlyph, { size: 15 }), '重新检测'))),
 
       error
-        ? h(PanelAlert, {
-          message: error.message || '环境检测失败',
-          detail: '请确认本地生成核心运行正常，并在设置中核对 ComfyUI 与 Tela 路径。',
-          actionLabel: '重试',
-          onAction: onRecheck,
-          busy: checking,
-        })
+        ? h(PanelAlert, { message: error.message || '环境检测失败' })
         : null,
 
       checks.length

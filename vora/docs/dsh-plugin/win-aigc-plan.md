@@ -1,6 +1,6 @@
-# 本地生成（dsh-win-aigc）：第一版方案
+# 本地生成（app-win-aigc）：第一版方案
 
-状态：2026-12-16 定稿，尚未建包。包名 `@dsh-plugins/dsh-win-aigc`，导航名「本地生成」，不另起产品名。
+状态：2026-12-16 定稿。第 1 到 4 步先按 DSH 插件 `@dsh-plugins/dsh-win-aigc` 完成，2026-12-18 改为 Vora 内置 App `@vora/app-win-aigc`（见[第 15 节](#15-改为内置-app)）。导航名「本地生成」，不另起产品名。下文第 1 到 13 节是插件阶段的方案和实测记录，其中的插件写法以第 15 节为准。
 
 它是 Windows 电脑上的本地 AIGC 驱动：上面接 Agent 和页面，下面接 ComfyUI、Tela 和显卡。在装有 NVIDIA 显卡的 Windows 电脑上，用本机的 ComfyUI 和 Tela 生图、图生视频。用户可以在页面上操作，也可以让 Agent 操作。第一版给自己和团队内部用，标记 Beta，源码随本仓库公开。
 
@@ -89,7 +89,7 @@ packages/dsh-win-aigc/
     tests/
 ```
 
-运行数据不放在仓库和插件目录里，插件更新或重装不会碰到它：
+运行数据不放在仓库和插件目录里，插件更新或重装不会碰到它（改为 App 后目录不变）：
 
 ```text
 %USERPROFILE%\.dsh-plugins\win-aigc\     跟随 DSH_PLUGINS_HOME
@@ -238,7 +238,7 @@ stateDiagram-v2
 
 ### 6.3 页面与 Host
 
-页面走官方 Connection RPC，通道 `/dsh-win-aigc`，`authority: 'loopback'`。缩略图和视频由 Host 的 `/dsh-win-aigc/media/` 路由转发，只接受本机同源的 GET 请求，支持分段读取。核心的令牌和端口不传给页面。
+插件阶段：页面走官方 Connection RPC，通道 `/dsh-win-aigc`，`authority: 'loopback'`。缩略图和视频由 Host 的 `/dsh-win-aigc/media/` 路由转发，只接受本机同源的 GET 请求，支持分段读取。核心的令牌和端口不传给页面。改为 App 后的通信见第 15 节。
 
 ## 7. 页面
 
@@ -380,19 +380,39 @@ win-aigc video --asset <asset_id> --prompt "..."
 核心（第 1、2 步）只需要仓库、`uv` 和本机引擎，不需要构建 Vora Agent：
 
 ```sh
-uv run --project vora/packages/dsh-win-aigc/core win-aigc doctor
+uv run --project vora/packages/app-win-aigc/core win-aigc doctor
 ```
 
 第 3 步开始按[开发手册](../Knowledge/development/development-playbook.md#vora-agent-开发版)从源码运行 Vora Agent。改 Host 要重启应用，改页面要重新构建再刷新。
 
-- `DSH_WIN_AIGC_ENGINE=mock` 强制使用假引擎，Mac 上也能打开完整页面。这个变量只用于开发，不出现在设置里。
+- `WIN_AIGC_ENGINE=mock` 强制使用假引擎，Mac 上也能打开完整页面。这个变量只用于开发，不出现在设置里。
 - `core/tests/` 只用 `mock` 引擎和假的 ComfyUI 服务，不需要显卡。真实引擎的检查单独做成命令，在 Windows 上手动跑。
-- 新插件还要登记到 `scripts/build-clients.mjs`、`scripts/check-suites.json`，并新增 `scripts/check-win-aigc.mjs`，覆盖核心启停、参数校验、媒体路由和工具。
+- `scripts/check-win-aigc.mjs` 覆盖核心启停、参数校验、媒体路径、设置和工具，`scripts/check-win-aigc-client.mjs` 覆盖页面；两者都在 `scripts/check-suites.json` 的 `check` 里。
 
 ## 14. 以后的扩展
 
-**远程使用**：另一台电脑也装本插件，选择这台 Windows 作为执行环境，发送同一套接口请求。成品和队列仍只在 Windows 上，不做双向同步。Windows 端默认不对外开放，需要在本机逐台授权，可随时撤销。第一版只为它保留两件事：接口只用编号，提交带 `request_id`。不提前写设备、授权和中转的代码。
+**远程使用**：另一台电脑（包括 Mac）的 Vora Agent，选择这台 Windows 作为执行环境，发送同一套接口请求。成品和队列仍只在 Windows 上，不做双向同步。Windows 端默认不对外开放，需要在本机逐台授权，可随时撤销。第一版只为它保留两件事：接口只用编号，提交带 `request_id`。不提前写设备、授权和中转的代码。
 
-**灵感树插件**：输出提示词列表，由 Agent 或用户点「去生成」提交。如果要做按钮直达，由 dsh-win-aigc 提供一个窄服务，只接受提示词、参数和 `source`；没装 dsh-win-aigc 时灵感树照常可用。
+**灵感树插件**：输出提示词列表，由 Agent 或用户点「去生成」提交。如果要做按钮直达，由本地生成提供一个窄服务，只接受提示词、参数和 `source`；本地生成不可用时灵感树照常可用。
 
 **自动安装**：等接入流程和版本稳定后，再做固定版本、可续传、带校验的安装器。
+
+## 15. 改为内置 App
+
+2026-12-18，独立客户端按 M8 把业务功能做成内置 App：App 不引用 Cordis 和 DSH，由 [App 边界检查](../../independent/check-app-boundary.mjs) 把关。本地生成随之改写，Python 核心不变，只换 Node 一侧的接法。
+
+| 部分 | 插件阶段 | App |
+| --- | --- | --- |
+| 包 | `packages/dsh-win-aigc`，`dsh/index.js` 注册 RPC、媒体路由和工具 | `packages/app-win-aigc`，`createWinAigcApp({ pluginsRoot, capabilities })` 返回 `dispatch`、`openMedia`、工具和 `close` |
+| 页面通信 | Connection RPC `/dsh-win-aigc` | `window.vora.request('win-aigc/<操作>')`，操作清单在 [client-api](../../packages/client-api/win-aigc.mjs)，Host 适配在 [apps/host/win-aigc](../../apps/host/win-aigc/index.mjs) |
+| 媒体 | Host 回环端口 `/dsh-win-aigc/media/` | `vora-ui://app/win-aigc/media/<编号>/(file\|thumb)[/deleted]`，桌面主进程经 `win-aigc/media/open\|read\|close` 分块读取，与内容运营共用 [apps/host/media.mjs](../../apps/host/media.mjs) |
+| 页面构建 | `dsh/client.source.js` 编译成 `client.js` | 独立客户端用 [esbuild 插件](../../apps/client/win-aigc/build.mjs) 打包 `ui/`，经源码检查；导航放在「更多」，所有平台都注册 |
+| 设置 | Hub 的插件设置，存在 `config.json` | 页面内的「引擎设置」弹窗，存在 `win-aigc/settings.json`；首次打开导入一次旧插件设置 |
+| macOS | 页面只显示一句不支持 | 介绍页：运行要求、已有功能和即将推出（一键安装、模型下载、远程控制）；不启动核心，不提供 Agent 工具 |
+| 核心启动 | 插件加载时在后台拉起 | 核心在本机跑过一次后，开机后台拉起并恢复队列；第一次由页面或 Agent 工具按需拉起，避免没装引擎的 Windows 用户在启动时下载 uv 和 Python |
+| 打包 | 扩展，不进安装包 | 进安装包，`core/` 解包到 `app.asar.unpacked`，`ui/` 和 `core/tests` 不分发 |
+| 开发变量 | `DSH_WIN_AIGC_ENGINE` | `WIN_AIGC_ENGINE` |
+
+第 9 节「扩展、不预装」和「Hub 显示 Beta」不再适用：本地生成随安装包分发，macOS 上用介绍页代替。旧的 Windows 开发版启动脚本 `scripts/start-dev-desktop.ps1` 只服务于 DSH 桌面版，已删除。
+
+验证：`check-win-aigc.mjs` 用真实 Python 核心加 mock 引擎跑通设置、App 打开与关闭、桌面媒体路径；`check-win-aigc-client.mjs` 在 jsdom 里跑打包后的页面，覆盖 macOS 介绍页和引擎设置。真实 ComfyUI、Tela 和显卡尚未在 App 形态下于 Windows 实机验收。

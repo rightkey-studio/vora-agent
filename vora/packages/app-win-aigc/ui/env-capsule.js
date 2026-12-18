@@ -2,7 +2,7 @@
 import * as React from 'react'
 import { Popover } from 'radix-ui'
 import { Button, ToggleSwitch, usePortalContainer } from './controls.js'
-import { RefreshIconGlyph, VramRing } from './icons.js'
+import { RefreshIconGlyph, SettingsIcon, VramRing } from './icons.js'
 import { engineLabel, formatGb, statusBadgeInfo } from './model.js'
 
 const h = React.createElement
@@ -17,6 +17,7 @@ export function EnvCapsule({
   onReleaseEngine,
   onRunDoctor,
   onShowChecklist,
+  onOpenSettings,
 }) {
   const container = usePortalContainer()
   const [open, setOpen] = React.useState(false)
@@ -114,5 +115,13 @@ export function EnvCapsule({
             onShowChecklist?.()
             setOpen(false)
           },
-        }, h(RefreshIconGlyph, { size: 14 }), '环境检查')))))
+        }, h(RefreshIconGlyph, { size: 14 }), '环境检查'),
+        h(Button, {
+          variant: 'quiet',
+          size: 'sm',
+          onClick: () => {
+            setOpen(false)
+            onOpenSettings?.()
+          },
+        }, h(SettingsIcon, { size: 14 }), '引擎设置')))))
 }

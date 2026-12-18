@@ -135,7 +135,7 @@ function proxyAuthHeader(proxy) {
 }
 
 function openRequest(target, proxy, timeout, onResponse, onError) {
-  const headers = { 'cache-control': 'no-cache', 'user-agent': 'dsh-win-aigc/0.1' }
+  const headers = { 'cache-control': 'no-cache', 'user-agent': 'vora-win-aigc/0.1' }
   const attach = (req) => {
     req.setTimeout(timeout, () => req.destroy(new Error(`${target.host}: no data for ${timeout} ms`)))
     req.on('error', onError)

@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-`@dsh-plugins/dsh-win-aigc` does not bundle any AI models, LoRA weights, ComfyUI, Tela, FFmpeg, or Python virtual environments. Users install local inference engines and model weights separately and are responsible for complying with their respective licenses.
+`@vora/app-win-aigc` does not bundle any AI models, LoRA weights, ComfyUI, Tela, FFmpeg, or Python virtual environments. Users install local inference engines and model weights separately and are responsible for complying with their respective licenses.
 
 ## Runtime Tooling (Downloaded on Demand)
 

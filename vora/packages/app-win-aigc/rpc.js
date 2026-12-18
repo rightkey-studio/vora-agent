@@ -1,9 +1,6 @@
-// Loopback Connection RPC channel `/dsh-win-aigc`.
-// Strictly validates every endpoint and parameter before forwarding to the Python core;
-// every failure envelope carries `details.issues: []` (KB-021 / KB-313).
+// Page operations of the 本地生成 App. Strictly validates every endpoint and parameter before
+// forwarding to the Python core; every failure envelope carries `details.issues: []` (KB-021 / KB-313).
 import { WinAigcError, isPlainObject, sanitizeDetails, sanitizeText } from './errors.js'
-
-export const RPC_CHANNEL = '/dsh-win-aigc'
 
 const SAFE_ID_RE = /^[A-Za-z0-9_-]{1,128}$/u
 const ENGINE_ID_RE = /^[a-z0-9_-]{1,32}$/u
@@ -145,9 +142,23 @@ function buildQuery(params) {
   return text ? `?${text}` : ''
 }
 
-export function createRpcHandler(core) {
+/**
+ * @param {object} core The running `CoreProcess`.
+ * @param {{ get(): object, update(values: object): Promise<object> }} settings App-owned engine settings.
+ * @returns {(endpoint: string, raw: unknown, signal?: AbortSignal) => Promise<{ ok: boolean }>} Envelope dispatcher.
+ */
+export function createRpcHandler(core, settings) {
   async function dispatch(endpoint, raw, signal) {
     switch (endpoint) {
+      case 'settings/get':
+        checkFields(raw, endpoint, [])
+        return settings.get()
+
+      case 'settings/update': {
+        const p = checkFields(raw, endpoint, ['values'])
+        return settings.update(p.values)
+      }
+
       case 'status/get':
         checkFields(raw, endpoint, [])
         return core.callJson('/v1/status', { signal })

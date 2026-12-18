@@ -3162,3 +3162,12 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 适用：`vora/package.json` 的 `workspaces: ["packages/*"]`、`scripts/build-context-modules.mjs`（`npm run build:clients` 的第一步）、CI 的 `npm ci --prefix vora`；2026-12-18 在 macOS arm64 验证。
 - `build-context-modules.mjs` 逐个读取 `packages/<名>/package.json`，有一个目录缺这个文件，`build:clients` 就以 `ENOENT` 中止，后面的插件浏览器包一个都不重建。`packages/migration` 曾因此让 `build:clients` 无法运行，已提交的 `dsh-assistant`、`dsh-content` 浏览器包随之和源码脱节，直到补上 `package.json` 才被重建出来。
 - 新增或重命名 `packages/` 下的目录时，同时写一个私有 `package.json`（`name: @vora/<名>`、`private: true`、`type: module`，照 `@vora/ui`、`@vora/runtime-adapter`），再运行 `npm install --package-lock-only --ignore-scripts --offline` 让 `package-lock.json` 收录它。`app-content`、`app-workbench` 曾漏收，提交的锁文件和工作区不一致；同步后检查 `git diff package-lock.json` 只多出新包的链接条目。
+
+## KB-324：插件改为内置 App 时的媒体地址、源码检查和页面测试
+
+- 适用：`packages/app-win-aigc`、`apps/desktop/app-media.mjs`、`independent/client.mjs` 的 `checkSource`；2026-12-18 在 macOS arm64 用 mock 引擎验证，Windows 实机未验收。
+- 页面的图片和视频走 `vora-ui://app/<前缀>/…`。桌面主进程拒绝带查询串的请求，插件阶段的 `?include_deleted=1` 到了 App 里会直接失败。要把这类开关写进路径（本地生成改成末尾的 `/deleted`），并在 client-api 的媒体路径正则里同步登记。新 App 的媒体只要在 `app-media.mjs` 的前缀表加一行，用 `apps/host/media.mjs` 的 `createMediaStreams(app, 命名空间)` 提供 `open/read/close`，不必另写分块逻辑。
+- `checkSource` 按字面匹配源码，注释也算：`controls.js` 的注释里写了 `<select>`，页面构建因此被拒。同样会被拒的还有 `--dsw-` 回退值、`dshp-` 类名、`assistantApps` 和 `__ModuleLoader__`。插件页面迁成 App 时，先把这几类字样全部清掉再构建。
+- 插件阶段的 jsdom 测试通过 `__ModuleLoader__` 加载编译产物。改为 App 后，用 esbuild 加 App 的客户端插件打成 `cjs`，把 `react`、`react-dom` 设为 external，再用 `runInNewContext` 注入测试进程自己的 `require`。这样页面和测试共用同一个 React 实例，原来基于 `act` 的交互用例几乎不用改。
+- 独立客户端只有 `packages/design-tokens/index.css` 和 `apps/client/shell.css` 定义的 `--vora-*`。圆角刻度 `--vora-radius-*`、`--vora-primary-hover`、`--vora-glass-*`、`--vora-scrim-filter` 等只有旧的 `dsh-theme` 插件定义过。插件样式原本靠 `var(--vora-x, var(--dsw-y, 字面值))` 兜底；删掉 `--dsw-` 时如果把字面值也一起删了，圆角会变成 0，主按钮悬停时背景透明、按钮消失。jsdom 测试发现不了这类问题，要在真实构建里截图。迁移时在别名处保留字面回退（圆角按 DESIGN.md §4，模糊和阴影映射到 `--vora-blur-*`、`--vora-shadow`）。`check-win-aigc-client.mjs` 会拒绝没有回退、客户端又没定义的变量。
+- `content-page` 的网格第一行是 44 px 的标题带。自带页头的 App 页面要像 `.vora-workbench-page` 那样占满 `grid-row:1/-1`，否则页面被压进标题行，只剩 44 px 高，看起来一片空白。

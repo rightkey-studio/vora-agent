@@ -1,4 +1,4 @@
-// Domain errors, path redaction, and lossless-JSON normalization for dsh-win-aigc Host.
+// Domain errors, path redaction, and lossless-JSON normalization for the 本地生成 App.
 
 const WIN_ABS_PATH_RE = /(?<![A-Za-z0-9_])[A-Za-z]:(?:\\|\/(?!\/))[^\s"'<>|;；,，）)\]]*/gu
 const UNC_PATH_RE = /\\\\[^\s"'<>|;；,，）)\]]+/gu

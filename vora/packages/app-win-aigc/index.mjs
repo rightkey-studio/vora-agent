@@ -1,0 +1,91 @@
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { CoreProcess } from './core-process.js'
+import {
+  SETTING_DEFAULTS,
+  SETTING_KEYS,
+  adoptPluginSettings,
+  normalizeSettings,
+  readStoredSettings,
+  resolveDataDir,
+  validateSettings,
+  writeSettings,
+} from './paths.js'
+import { createRpcHandler } from './rpc.js'
+import { createAssistantTools } from './tools.js'
+
+export { CoreProcess, MEDIA_PATH_RE } from './core-process.js'
+export { createRpcHandler } from './rpc.js'
+export { createAssistantTools } from './tools.js'
+export { WinAigcError } from './errors.js'
+
+const OWNER = '本地生成'
+
+/**
+ * Start the built-in 本地生成 App: the Python generation core on Windows (or in mock mode),
+ * its page operations, asset media and Agent tools. Contains zero Cordis or DSH dependencies.
+ * Data lives in `<pluginsRoot>/win-aigc/` (settings, queue database, runtime, default assets).
+ * @param {object} options
+ * @param {string} [options.pluginsRoot] Shared plugins/app data root; defaults to `DSH_PLUGINS_HOME`.
+ * @param {object | null} [options.capabilities] Engine-neutral Vora App capabilities (`provideCapabilities`).
+ * @param {NodeJS.ProcessEnv} [options.env] Environment passed to the core (`WIN_AIGC_ENGINE=mock` for development).
+ * @param {NodeJS.Platform} [options.platform] Platform override for tests.
+ * @param {object} [options.core] Pre-created core for tests.
+ * @returns {{ dataDir: string, core: CoreProcess, dispatch: Function, openMedia: Function, capabilities: object, close: () => Promise<void> }}
+ */
+export function createWinAigcApp({ pluginsRoot, capabilities = null, env = process.env, platform = process.platform, core: providedCore } = {}) {
+  const { pluginsRoot: root, dataDir } = resolveDataDir(pluginsRoot)
+  adoptPluginSettings({ pluginsRoot: root, dataDir })
+  const core = providedCore ?? new CoreProcess({ dataDir, env, platform })
+  let settingsQueue = Promise.resolve()
+
+  function present(stored) {
+    return {
+      values: Object.fromEntries(SETTING_KEYS.map((key) => [key, stored[key] || (key === 'comfyuiUrl' ? SETTING_DEFAULTS.comfyuiUrl : '')])),
+      defaultAssetsDir: normalizeSettings({}, { dataDir }).effectiveAssetsDir,
+    }
+  }
+
+  const settings = {
+    get: () => present(readStoredSettings(dataDir)),
+    update(raw) {
+      const run = async () => {
+        const value = validateSettings(raw)
+        const previous = readStoredSettings(dataDir)
+        writeSettings(dataDir, value)
+        await core.applySettingsChange({ previous, value }, {
+          revertAssetsDir: (assetsDir) => writeSettings(dataDir, { ...value, assetsDir }),
+        })
+        return present(readStoredSettings(dataDir))
+      }
+      const result = settingsQueue.then(run, run)
+      settingsQueue = result.catch(() => {})
+      return result
+    },
+  }
+
+  const dispatch = createRpcHandler(core, settings)
+  // Tools are offered only where the core can run; on macOS every call would fail.
+  const tools = core.isSupportedPlatform() ? createAssistantTools(core) : []
+  const withdrawCapabilities = tools.length && typeof capabilities?.provideCapabilities === 'function'
+    ? capabilities.provideCapabilities(OWNER, { tools })
+    : null
+  // Resume queued jobs at launch only once the core has run here; a first start (uv download and
+  // Python environment) waits until the page or an Agent tool asks for it.
+  if (existsSync(join(dataDir, 'runtime', 'venv'))) core.startBackground()
+
+  let closed = false
+  return {
+    dataDir,
+    core,
+    dispatch,
+    openMedia: (path, options) => core.openMedia(path, options),
+    capabilities: { owner: OWNER, tools },
+    async close() {
+      if (closed) return
+      closed = true
+      withdrawCapabilities?.()
+      await core.dispose()
+    },
+  }
+}

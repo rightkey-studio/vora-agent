@@ -131,4 +131,4 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px; --vora-edge-inner:c
 .feedback-options { display:flex; gap:8px; flex-wrap:wrap; border:none; padding:8px 0 }
 .feedback-options textarea { flex-basis:100%; min-height:96px; padding:10px }
 .mcp-body { margin:auto; max-width:800px; padding:24px; overflow-wrap:anywhere }
-.content-page > .vora-workbench-page { grid-row:1/-1 }
+.content-page > .vora-workbench-page, .content-page > .vora-win-aigc-page { grid-row:1/-1 }
