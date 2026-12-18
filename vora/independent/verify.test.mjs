@@ -49,7 +49,7 @@ test('Aliased transitive packages, required peers and absent optional modules re
   write(join(dir, 'node_modules/formatter/package.json'), { name: '@sample/format', version: '1.1.0' })
   assert.throws(() => verify(root), /Missing dependency required/)
   write(join(root, 'node_modules/required/package.json'), { name: 'required', version: '2.1.0' })
-  assert.equal(verify(root).plugins, 8)
+  assert.equal(verify(root).plugins, preinstalled.length)
 })
 
 for (const [title, file, value, error] of [
