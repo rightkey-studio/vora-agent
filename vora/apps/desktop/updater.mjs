@@ -341,6 +341,7 @@ function verifyFileDigests(filePath, expected) {
  *   verifySignature?: (filePath: string, info: object) => Promise<boolean> | boolean,
  *   applyInstall?: (payload: { filePath: string, version: string, manifest: object }) => Promise<void> | void,
  *   rollbackInstall?: (payload: { previousVersion: string, failedVersion: string, reason: string }) => Promise<void> | void,
+ *   installOutcome?: () => { reason: string } | undefined,
  *   env?: NodeJS.ProcessEnv,
  * }} options
  */
@@ -356,6 +357,7 @@ export function createDesktopUpdater(options) {
     verifySignature = async () => true,
     applyInstall,
     rollbackInstall = async () => {},
+    installOutcome = () => undefined,
     env = process.env,
   } = options
 
@@ -390,7 +392,9 @@ export function createDesktopUpdater(options) {
   }
 
   function writeJournal(entry) {
+    const failures = readJsonSafe(journalPath)?.failures
     writeJsonAtomic(journalPath, {
+      ...(Number.isSafeInteger(failures) && { failures }),
       ...entry,
       updatedAt: new Date().toISOString(),
     })
@@ -409,16 +413,31 @@ export function createDesktopUpdater(options) {
   }
 
   /**
-   * Recover from interrupted downloads, corrupt staged files, or a mid-cutover crash on startup.
+   * Recover from interrupted downloads, corrupt staged files, or a mid-cutover crash on startup,
+   * and settle an install handed off before the last exit: the running version shows whether it took.
+   * `failures` counts consecutive installs that did not take; an installed update resets it.
    */
   async function recover() {
     mkdirSync(stagingDir, { recursive: true, mode: 0o700 })
     const cleanedPartials = cleanOrphanedTempEntries()
     let rolledBack = false
     let purgedCorrupt = false
+    let installed = null
+    let installFailed = null
 
     const journal = readJsonSafe(journalPath)
-    if (journal?.state === 'applying') {
+    if (journal?.state === 'applied') {
+      if (compareVersions(currentVersion, journal.version) >= 0) {
+        rmSync(stagedDir, REMOVE_OPTIONS)
+        writeJsonAtomic(journalPath, { state: 'installed', version: journal.version, updatedAt: new Date().toISOString() })
+        installed = journal.version
+      } else {
+        const reason = installOutcome()?.reason || 'not-installed'
+        const failures = (Number.isSafeInteger(journal.failures) ? journal.failures : 0) + 1
+        writeJsonAtomic(journalPath, { state: 'install-failed', version: journal.version, reason, failures, updatedAt: new Date().toISOString() })
+        installFailed = { version: journal.version, reason, failures }
+      }
+    } else if (journal?.state === 'applying') {
       await rollbackInstall({
         previousVersion: currentVersion,
         failedVersion: journal.version ?? 'unknown',
@@ -443,7 +462,7 @@ export function createDesktopUpdater(options) {
       }
     }
 
-    return { cleanedPartials, rolledBack, purgedCorrupt }
+    return { cleanedPartials, rolledBack, purgedCorrupt, installed, installFailed }
   }
 
   async function checkForUpdates() {
@@ -653,7 +672,8 @@ export function createDesktopUpdater(options) {
         failedVersion: stagedMeta.version,
         reason: error.message,
       })
-      writeJournal({ state: 'rolled-back', version: stagedMeta.version, reason: error.message })
+      const failures = readJsonSafe(journalPath)?.failures
+      writeJournal({ state: 'rolled-back', version: stagedMeta.version, reason: error.message, failures: (Number.isSafeInteger(failures) ? failures : 0) + 1 })
       updateState({ phase: 'rolled-back', error: error.message, errorCode: 'INSTALL_ROLLED_BACK' })
       return { ok: false, status: 'rolled-back', version: stagedMeta.version, error: error.message }
     }
