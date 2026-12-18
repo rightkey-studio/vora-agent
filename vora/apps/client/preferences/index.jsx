@@ -6,6 +6,7 @@ import { PluginCard, zh, en, SETTINGS_CSS } from 'vora-preferences:controls'
 import { ChangelogList, compareVersions, UPDATES_CSS } from 'vora-preferences:changes'
 import { version } from '../../../release.json'
 import { Button, Dialog } from '../../../packages/ui/index.jsx'
+import { UpdateStatus } from '../updates/index.jsx'
 import './preferences.css'
 
 const labels = {
@@ -142,15 +143,15 @@ export function Personalization({ lang, notify }) {
   </div>
 }
 
-/** @returns {React.ReactElement} Published release notes through the running Vora release. */
-export function Changes({ lang }) {
+/** @returns {React.ReactElement} The update state and published release notes through the running Vora release. */
+export function Changes({ lang, notify }) {
   const t = labels[lang]
   const state = useSummary('changes')
   const entries = state.value?.filter(entry => compareVersions(entry.version, version) <= 0)
   return <div className="dshp-section">
     <style>{SETTINGS_CSS + UPDATES_CSS}</style>
     <h2 className="dshp-heading">{t.changes}</h2>
-    <div className="dshp-update"><div className="dshp-update-state" aria-live="polite">{t.version} <strong>{version}</strong></div></div>
+    <UpdateStatus lang={lang} label={t.version} notify={notify} />
     <Status state={state} t={t} />
     <div className="dshp-update-items" />
     {entries && <section aria-label={t.changes}><ChangelogList entries={entries} /></section>}

@@ -11,6 +11,7 @@ import {
   PRODUCT_PLUGIN_STAGING_ENV,
   PRODUCT_PROFILE_NAME,
   PRODUCT_SHELL_VERSION_ENV,
+  PRODUCT_UPDATE_FEED_OVERRIDE_ENV,
 } from '../../independent/brand.mjs'
 import { createSupervisor } from '../host/supervisor.mjs'
 import { runMigration } from '../../packages/migration/index.mjs'
@@ -21,6 +22,7 @@ import { cleanStagedBundles, macAppBundle, macInstallBlocker, markLaunchHealthy,
 import { installMenu, messages } from './menu.mjs'
 import { applyStagedPluginUpdate } from './plugin-updates.mjs'
 import { bounds, entry, failure, isOpenLink, resource } from './security.mjs'
+import { createUpdateService } from './update-service.mjs'
 import { createDesktopUpdater, createUpdateLock, resolveFeedUrl } from './updater.mjs'
 
 const testDirectory = process.env.VORA_DESKTOP_TEST
@@ -40,7 +42,7 @@ const appManifest = (() => {
 const shellVersion = typeof appManifest.version === 'string' && /^\d+\.\d+\.\d+$/u.test(appManifest.version)
   ? appManifest.version
   : '0.0.0'
-let window, supervisor, workspace, bridge, tray, timeout, updater
+let window, supervisor, workspace, bridge, tray, timeout, updates
 const updateLock = createUpdateLock()
 let stopping = false
 let finished = false
@@ -146,6 +148,7 @@ async function shutdown(code) {
   stopping = true
   const releaseShutdown = updateLock.acquire('shutdown', 'app-exit')
   try {
+    updates?.dispose()
     bridge?.close()
     await workspace?.close()
     await supervisor?.stop()
@@ -219,12 +222,30 @@ async function runStartupMigration() {
   }
 }
 
+/** Work a restart would cut off: a running task or partner turn (approvals wait inside one), migration or exit. */
+async function busy() {
+  if (updateLock.isLocked()) return true
+  if (!supervisor) return false
+  try {
+    const [{ partners }, { tasks }] = await Promise.all([
+      supervisor.request('partners/list', {}), supervisor.request('tasks/list', {}),
+    ])
+    return [...partners, ...tasks].some(item => item.running)
+  } catch (error) {
+    console.warn('desktop: running work unknown, update not held back', error)
+    return false
+  }
+}
+
+/** @returns {Promise<boolean>} True when an update downloaded earlier was handed off and the app must exit. */
 async function prepareUpdates() {
-  updater = createDesktopUpdater({
+  const updater = createDesktopUpdater({
     currentVersion: shellVersion,
     manifest: appManifest,
     stagingDir: updateDir,
     lock: updateLock,
+    installBlocker: () => macApp ? macInstallBlocker(macApp) : 'unsupported',
+    onChange: state => updates?.changed(state),
     ...(macApp && {
       applyInstall: async ({ filePath, version }) => {
         const blocker = macInstallBlocker(macApp)
@@ -236,13 +257,21 @@ async function prepareUpdates() {
       installOutcome: () => readSwapResult(swapFiles.resultPath),
     }),
   })
+  updates = createUpdateService({
+    updater, busy,
+    quit: () => shutdown(0),
+    openExternal: url => shell.openExternal(url),
+    emit: update => send({ type: 'desktop.update', update }),
+  })
   const recovered = await updater.recover()
   if (recovered.installFailed) console.warn('desktop: update did not install', recovered.installFailed)
+  if (await updates.installPending()) return true
   try {
     applyStagedPluginUpdate(managedProfileDir, pluginStagingDir, shellVersion, { lock: updateLock })
   } catch (error) {
     console.error('desktop: staged plugin update failed', error)
   }
+  return false
 }
 
 function createWindow() {
@@ -305,7 +334,7 @@ async function start() {
     await runStartupMigration()
     if (stopping) return
     report.phase = 'updates'
-    await prepareUpdates()
+    if (await prepareUpdates()) return exit(0)
     if (stopping) return
   }
   report.phase = 'host'
@@ -324,7 +353,7 @@ async function start() {
   window = createWindow()
   tray = installMenu({ icon, show, send })
   const test = testMode ? await import('./self-test.mjs') : undefined
-  bridge = createBridge({ window, workspace, supervisor, show,
+  bridge = createBridge({ window, workspace, supervisor, show, updates,
     openSettings: signal => openSettingsDocument(home, signal),
     choose: test ? test.picker(root) : dialog.showOpenDialog,
     saveAs: test ? async (_window, { defaultPath }) => ({ canceled: false, filePath: join(root, 'saved-' + defaultPath) }) : dialog.showSaveDialog })
@@ -340,6 +369,7 @@ async function start() {
       console.error('desktop: launch health marker failed', error)
     }
   }
+  if (app.isPackaged || process.env[PRODUCT_UPDATE_FEED_OVERRIDE_ENV]?.trim()) updates?.start()
   if (linkPending) {
     linkPending = false
     openLink('vora-agent://open')

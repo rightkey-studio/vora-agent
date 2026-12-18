@@ -2,7 +2,8 @@
  * Independent Vora Agent desktop auto-updater.
  *
  * Zero-npm-dependency module suitable for running directly inside packaged `app.asar`:
- * - Unsigned macOS redirect to the GitHub release page (KB-278)
+ * - Manual installer download when this copy cannot replace itself (unsigned macOS KB-278, location, repeated failures)
+ * - `minimumVersion` from the feed, remembered across launches, marks the running version as no longer usable
  * - Active-task update lock that refuses cutover while tasks, approvals, or uploads are active
  * - Atomic download staging with SHA-512 / SHA-256 and optional signature verification
  * - Interrupted-download and corrupt-file recovery
@@ -41,7 +42,7 @@ const MAX_REDIRECTS = 5
 export function manualInstallerPage(manifest, platform, version) {
   if (platform !== 'darwin') return undefined
   if (manifest === null || typeof manifest !== 'object' || manifest.voraUnsigned !== true) return undefined
-  return `${PRODUCT_RELEASES_URL}v${encodeURIComponent(version)}`
+  return releasePage(version)
 }
 
 /**
@@ -105,7 +106,7 @@ function parseYamlScalar(raw) {
 /**
  * Parse and validate an electron-updater channel YAML (`nightly-mac.yml` or `nightly.yml`) without external dependencies.
  * @param {string} text Raw YAML text.
- * @returns {{ version: string, url: string, sha512: string, size: number | null, sha256: string | null, signature: string | null }}
+ * @returns {{ version: string, minimumVersion: string | null, url: string, sha512: string, size: number | null, sha256: string | null, signature: string | null }}
  */
 export function parseChannelManifest(text) {
   if (typeof text !== 'string' || !text.trim()) {
@@ -209,7 +210,11 @@ export function parseChannelManifest(text) {
 
   if (!url) throw new Error('updater: channel YAML missing artifact url/path')
   if (!sha512) throw new Error('updater: channel YAML missing sha512 digest')
-  return { version: doc.version, url, sha512, size, sha256, signature }
+  const minimumVersion = doc.minimumVersion ?? null
+  if (minimumVersion !== null && (typeof minimumVersion !== 'string' || !VERSION.test(minimumVersion) || compareVersions(minimumVersion, doc.version) > 0)) {
+    throw new Error(`updater: invalid minimumVersion in channel YAML: ${String(minimumVersion)}`)
+  }
+  return { version: doc.version, minimumVersion, url, sha512, size, sha256, signature }
 }
 
 /**
@@ -328,6 +333,18 @@ function verifyFileDigests(filePath, expected) {
 }
 
 /**
+ * Release page that serves the installer for a version, for every case the running copy cannot replace itself.
+ * @param {string} version
+ * @returns {string}
+ */
+export function releasePage(version) {
+  return `${PRODUCT_RELEASES_URL}v${encodeURIComponent(version)}`
+}
+
+/** Consecutive installs that did not take before updates fall back to the installer download. */
+export const MAX_INSTALL_FAILURES = 3
+
+/**
  * Create the independent desktop auto-updater controller.
  * @param {{
  *   currentVersion: string,
@@ -341,9 +358,12 @@ function verifyFileDigests(filePath, expected) {
  *   verifySignature?: (filePath: string, info: object) => Promise<boolean> | boolean,
  *   applyInstall?: (payload: { filePath: string, version: string, manifest: object }) => Promise<void> | void,
  *   rollbackInstall?: (payload: { previousVersion: string, failedVersion: string, reason: string }) => Promise<void> | void,
- *   installOutcome?: () => { reason: string } | undefined,
+ *   installOutcome?: () => { state?: string, reason: string } | undefined,
+ *   installBlocker?: () => string | undefined,
+ *   onChange?: (state: object) => void,
  *   env?: NodeJS.ProcessEnv,
- * }} options
+ * }} options `installBlocker` names why this copy cannot replace itself (for example `not-in-applications`);
+ *   updates then stop at `manual-required` with the release page. `onChange` sees every state change.
  */
 export function createDesktopUpdater(options) {
   const {
@@ -358,6 +378,8 @@ export function createDesktopUpdater(options) {
     applyInstall,
     rollbackInstall = async () => {},
     installOutcome = () => undefined,
+    installBlocker = () => undefined,
+    onChange = () => {},
     env = process.env,
   } = options
 
@@ -371,14 +393,22 @@ export function createDesktopUpdater(options) {
   const resolvedFeed = options.feedUrl !== undefined ? normalizeFeedUrl(options.feedUrl) : resolveFeedUrl(env)
   const feedOrigin = new URL(resolvedFeed)
   const journalPath = join(stagingDir, 'update-journal.json')
+  const feedPath = join(stagingDir, 'feed.json')
   const stagedDir = join(stagingDir, 'staged')
   const stagedManifestPath = join(stagedDir, 'manifest.json')
+
+  const required = minimumVersion => minimumVersion !== null && compareVersions(currentVersion, minimumVersion) < 0
+  const lastFeed = readJsonSafe(feedPath)
+  const knownMinimum = typeof lastFeed?.minimumVersion === 'string' && VERSION.test(lastFeed.minimumVersion) ? lastFeed.minimumVersion : null
 
   let state = {
     phase: 'idle',
     currentVersion,
     availableVersion: null,
+    minimumVersion: knownMinimum,
+    required: required(knownMinimum),
     manualUrl: null,
+    manualReason: null,
     received: 0,
     total: 0,
     stagedFile: null,
@@ -389,6 +419,7 @@ export function createDesktopUpdater(options) {
 
   const updateState = patch => {
     state = { ...state, ...patch }
+    onChange(state)
   }
 
   function writeJournal(entry) {
@@ -412,10 +443,26 @@ export function createDesktopUpdater(options) {
     return removed
   }
 
+  /** Why this copy must take the installer instead of replacing itself, or undefined. */
+  function manualReason() {
+    if (manualInstallerPage(manifest, platform, currentVersion)) return 'unsigned'
+    const journal = readJsonSafe(journalPath)
+    if (journal?.state === 'install-failed' || journal?.state === 'rolled-back') {
+      if (journal.rolledBack === true || (Number.isSafeInteger(journal.failures) && journal.failures >= MAX_INSTALL_FAILURES)) return 'install-failed'
+    }
+    return installBlocker()
+  }
+
+  function readStaged() {
+    const meta = readJsonSafe(stagedManifestPath)
+    return meta?.file !== undefined && isSafeFilename(meta.file) && typeof meta.version === 'string' ? meta : null
+  }
+
   /**
    * Recover from interrupted downloads, corrupt staged files, or a mid-cutover crash on startup,
    * and settle an install handed off before the last exit: the running version shows whether it took.
-   * `failures` counts consecutive installs that did not take; an installed update resets it.
+   * `failures` counts consecutive installs that did not take; an installed update, from here or from the
+   * installer, resets it. `rolledBack` records that the swap had to restore the previous copy.
    */
   async function recover() {
     mkdirSync(stagingDir, { recursive: true, mode: 0o700 })
@@ -426,15 +473,21 @@ export function createDesktopUpdater(options) {
     let installFailed = null
 
     const journal = readJsonSafe(journalPath)
-    if (journal?.state === 'applied') {
-      if (compareVersions(currentVersion, journal.version) >= 0) {
+    const reached = typeof journal?.version === 'string' && compareVersions(currentVersion, journal.version) >= 0
+    if (journal?.state === 'applied' || ((journal?.state === 'install-failed' || journal?.state === 'rolled-back') && reached)) {
+      if (reached) {
         rmSync(stagedDir, REMOVE_OPTIONS)
         writeJsonAtomic(journalPath, { state: 'installed', version: journal.version, updatedAt: new Date().toISOString() })
         installed = journal.version
       } else {
-        const reason = installOutcome()?.reason || 'not-installed'
+        const outcome = installOutcome()
+        const reason = outcome?.reason || 'not-installed'
         const failures = (Number.isSafeInteger(journal.failures) ? journal.failures : 0) + 1
-        writeJsonAtomic(journalPath, { state: 'install-failed', version: journal.version, reason, failures, updatedAt: new Date().toISOString() })
+        writeJsonAtomic(journalPath, {
+          state: 'install-failed', version: journal.version, reason, failures,
+          ...(outcome?.state === 'rolled-back' && { rolledBack: true }),
+          updatedAt: new Date().toISOString(),
+        })
         installFailed = { version: journal.version, reason, failures }
       }
     } else if (journal?.state === 'applying') {
@@ -465,44 +518,78 @@ export function createDesktopUpdater(options) {
     return { cleanedPartials, rolledBack, purgedCorrupt, installed, installFailed }
   }
 
+  /**
+   * Read and validate the channel manifest without changing state.
+   * @returns {Promise<ReturnType<typeof parseChannelManifest>>}
+   */
+  async function readFeed() {
+    const channelFile = platform === 'darwin' ? `${channel}-mac.yml` : `${channel}.yml`
+    const stream = await fetchStream(new URL(channelFile, resolvedFeed).href)
+    return parseChannelManifest(await readStreamText(stream))
+  }
+
+  /**
+   * Check the feed. Remembers its `minimumVersion` for the next launch, drops a staged update the feed no longer
+   * offers, and reports a staged copy of the offered version as `verified` without downloading it again.
+   */
   async function checkForUpdates() {
     mkdirSync(stagingDir, { recursive: true, mode: 0o700 })
     cleanOrphanedTempEntries()
     updateState({ phase: 'checking', error: '', errorCode: null })
-    const channelFile = platform === 'darwin' ? `${channel}-mac.yml` : `${channel}.yml`
+    let meta
     try {
-      const stream = await fetchStream(new URL(channelFile, resolvedFeed).href)
-      const meta = parseChannelManifest(await readStreamText(stream))
-      availableMeta = meta
-      if (compareVersions(meta.version, currentVersion) <= 0) {
-        updateState({ phase: 'up-to-date', availableVersion: meta.version, manualUrl: null })
-        return snapshot()
-      }
-      const manualUrl = manualInstallerPage(manifest, platform, meta.version)
-      if (manualUrl) {
-        updateState({ phase: 'manual-required', availableVersion: meta.version, manualUrl })
-        return snapshot()
-      }
-      updateState({ phase: 'available', availableVersion: meta.version, manualUrl: null, total: meta.size ?? 0 })
-      return snapshot()
+      meta = await readFeed()
     } catch (error) {
       updateState({ phase: 'error', error: error.message, errorCode: 'CHECK_FAILED' })
       return snapshot()
     }
+    availableMeta = meta
+    writeJsonAtomic(feedPath, { version: meta.version, minimumVersion: meta.minimumVersion, checkedAt: new Date().toISOString() })
+    const feedState = { availableVersion: meta.version, minimumVersion: meta.minimumVersion, required: required(meta.minimumVersion) }
+
+    const staged = readStaged()
+    if (staged && staged.version !== meta.version) {
+      rmSync(stagedDir, REMOVE_OPTIONS)
+      if (readJsonSafe(journalPath)?.state === 'staged') writeJournal({ state: 'withdrawn', version: staged.version })
+    }
+    if (compareVersions(meta.version, currentVersion) <= 0) {
+      updateState({ ...feedState, phase: 'up-to-date', manualUrl: null, manualReason: null, stagedFile: null })
+      return snapshot()
+    }
+    const reason = manualReason()
+    if (reason) {
+      updateState({ ...feedState, phase: 'manual-required', manualUrl: releasePage(meta.version), manualReason: reason })
+      return snapshot()
+    }
+    if (staged?.version === meta.version) {
+      const stagedPath = join(stagedDir, staged.file)
+      if (verifyFileDigests(stagedPath, staged).ok) {
+        updateState({ ...feedState, phase: 'verified', manualUrl: null, manualReason: null, stagedFile: stagedPath, received: staged.size, total: staged.size })
+        return snapshot()
+      }
+    }
+    updateState({ ...feedState, phase: 'available', manualUrl: null, manualReason: null, received: 0, total: meta.size ?? 0 })
+    return snapshot()
   }
 
-  async function downloadUpdate() {
-    if (!availableMeta) throw new Error('updater: call checkForUpdates() before downloadUpdate()')
-    const manualUrl = manualInstallerPage(manifest, platform, availableMeta.version)
-    if (manualUrl) {
-      updateState({ phase: 'manual-required', manualUrl })
+  /**
+   * Download and verify the version the last check found. Aborting `signal` stops the download and leaves
+   * nothing staged.
+   * @param {{ signal?: AbortSignal }} [options]
+   */
+  async function downloadUpdate({ signal } = {}) {
+    const meta = availableMeta
+    if (!meta) throw new Error('updater: call checkForUpdates() before downloadUpdate()')
+    const reason = manualReason()
+    if (reason) {
+      updateState({ phase: 'manual-required', manualUrl: releasePage(meta.version), manualReason: reason })
       return snapshot()
     }
 
     mkdirSync(stagingDir, { recursive: true, mode: 0o700 })
     cleanOrphanedTempEntries()
 
-    const downloadTarget = new URL(availableMeta.url, resolvedFeed)
+    const downloadTarget = new URL(meta.url, resolvedFeed)
     if (downloadTarget.protocol !== 'https:' && downloadTarget.protocol !== 'http:') {
       updateState({ phase: 'error', error: `updater: unsupported artifact protocol ${downloadTarget.protocol}`, errorCode: 'INVALID_ARTIFACT_URL' })
       return snapshot()
@@ -519,10 +606,10 @@ export function createDesktopUpdater(options) {
     }
 
     const existingMeta = readJsonSafe(stagedManifestPath)
-    if (existingMeta?.version === availableMeta.version && existingMeta?.file === filename) {
+    if (existingMeta?.version === meta.version && existingMeta?.file === filename) {
       const existingPath = join(stagedDir, filename)
-      const check = verifyFileDigests(existingPath, availableMeta)
-      if (check.ok && await verifySignature(existingPath, availableMeta)) {
+      const check = verifyFileDigests(existingPath, meta)
+      if (check.ok && await verifySignature(existingPath, meta)) {
         updateState({ phase: 'verified', stagedFile: existingPath, received: check.size, total: check.size, error: '', errorCode: null })
         return snapshot()
       }
@@ -530,7 +617,7 @@ export function createDesktopUpdater(options) {
     }
 
     const partPath = join(stagingDir, `incoming-${randomUUID()}.part`)
-    updateState({ phase: 'downloading', received: 0, total: availableMeta.size ?? 0, error: '', errorCode: null })
+    updateState({ phase: 'downloading', received: 0, total: meta.size ?? 0, error: '', errorCode: null })
 
     const sha512Hash = createHash('sha512')
     const sha256Hash = createHash('sha256')
@@ -541,7 +628,7 @@ export function createDesktopUpdater(options) {
       const meter = new Transform({
         transform(chunk, _enc, done) {
           received += chunk.length
-          if (availableMeta.size !== null && received > availableMeta.size) {
+          if (meta.size !== null && received > meta.size) {
             return done(Object.assign(new Error('updater: download exceeded expected size'), { code: 'DOWNLOAD_OVERSIZED' }))
           }
           sha512Hash.update(chunk)
@@ -550,22 +637,22 @@ export function createDesktopUpdater(options) {
           done(null, chunk)
         },
       })
-      await pipeline(stream, meter, createWriteStream(partPath, { mode: 0o600 }))
+      await pipeline(stream, meter, createWriteStream(partPath, { mode: 0o600 }), ...(signal ? [{ signal }] : []))
     } catch (error) {
       rmSync(partPath, REMOVE_OPTIONS)
       updateState({
         phase: 'error',
         error: error.message,
-        errorCode: error.code === 'DOWNLOAD_OVERSIZED' ? 'DOWNLOAD_OVERSIZED' : 'DOWNLOAD_INTERRUPTED',
+        errorCode: signal?.aborted ? 'DOWNLOAD_ABORTED' : error.code === 'DOWNLOAD_OVERSIZED' ? 'DOWNLOAD_OVERSIZED' : 'DOWNLOAD_INTERRUPTED',
       })
       return snapshot()
     }
 
-    if (availableMeta.size !== null && received !== availableMeta.size) {
+    if (meta.size !== null && received !== meta.size) {
       rmSync(partPath, REMOVE_OPTIONS)
       updateState({
         phase: 'error',
-        error: `updater: interrupted download (${received} of ${availableMeta.size} bytes)`,
+        error: `updater: interrupted download (${received} of ${meta.size} bytes)`,
         errorCode: 'DOWNLOAD_INTERRUPTED',
       })
       return snapshot()
@@ -573,7 +660,7 @@ export function createDesktopUpdater(options) {
 
     const actual512 = sha512Hash.digest('base64')
     const actual256 = sha256Hash.digest('hex')
-    if (actual512 !== availableMeta.sha512 || (availableMeta.sha256 && actual256 !== availableMeta.sha256)) {
+    if (actual512 !== meta.sha512 || (meta.sha256 && actual256 !== meta.sha256)) {
       rmSync(partPath, REMOVE_OPTIONS)
       updateState({
         phase: 'error',
@@ -585,7 +672,7 @@ export function createDesktopUpdater(options) {
 
     let signatureOk = false
     try {
-      signatureOk = Boolean(await verifySignature(partPath, { ...availableMeta, sha256: actual256 }))
+      signatureOk = Boolean(await verifySignature(partPath, { ...meta, sha256: actual256 }))
     } catch {
       signatureOk = false
     }
@@ -604,20 +691,31 @@ export function createDesktopUpdater(options) {
     const stagedArtifact = join(nextStagedDir, filename)
     renameWithRetry(partPath, stagedArtifact)
     writeJsonAtomic(join(nextStagedDir, 'manifest.json'), {
-      version: availableMeta.version,
+      version: meta.version,
       file: filename,
       size: received,
       sha512: actual512,
       sha256: actual256,
-      signature: availableMeta.signature,
+      signature: meta.signature,
     })
     rmSync(stagedDir, REMOVE_OPTIONS)
     renameWithRetry(nextStagedDir, stagedDir)
 
     const finalPath = join(stagedDir, filename)
-    writeJournal({ state: 'staged', version: availableMeta.version, file: filename, sha512: actual512, sha256: actual256 })
+    writeJournal({ state: 'staged', version: meta.version, file: filename, sha512: actual512, sha256: actual256 })
     updateState({ phase: 'verified', stagedFile: finalPath, received, total: received, error: '', errorCode: null })
     return snapshot()
+  }
+
+  /**
+   * The version downloaded during an earlier run and never tried, which the next launch installs before opening.
+   * @returns {string | null}
+   */
+  function pendingInstall() {
+    const staged = readStaged()
+    if (!staged || compareVersions(staged.version, currentVersion) <= 0) return null
+    if (readJsonSafe(journalPath)?.state !== 'staged' || manualReason()) return null
+    return staged.version
   }
 
   async function installUpdate() {
@@ -691,8 +789,10 @@ export function createDesktopUpdater(options) {
     lock,
     snapshot,
     recover,
+    readFeed,
     checkForUpdates,
     downloadUpdate,
+    pendingInstall,
     installUpdate,
   }
 }

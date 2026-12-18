@@ -51,7 +51,7 @@ export function Settings({ t, open, setOpen, tab, setTab, preferences, update, n
         {tab === 'appearance' && <Appearance {...{ lang, preferences, update, notify }} />}
         {tab === 'personal' && <Personalization {...{ lang, notify }} />}
         {tab === 'providers' && <Models {...{ lang, notify }} />}
-        {tab === 'changes' && <Changes lang={lang} />}
+        {tab === 'changes' && <Changes {...{ lang, notify }} />}
         {tab === 'voice' && <><h3>{t.voice}</h3><Row label={t.voiceSoon}>
           <Button role="switch" className="pref-switch" disabled aria-label={t.voice} aria-checked={false}><span /></Button>
         </Row></>}

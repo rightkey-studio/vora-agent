@@ -28,10 +28,18 @@ Vora 在本机回环地址显示授权结果。DeepSeek 使用浏览器完成页
 | `desktop/addProject` | `{}` | 由系统选择器授权后登记的项目。取消时返回 `null` |
 | `files/saveAs` | `{fileId}` | 系统另存为对话框返回目标路径后，流式复制到新文件。取消时返回 `null`，同名文件保留 |
 | `project-files/*` | `{workspaceId,path}` 等 | 见[项目文件服务](../../packages/runtime-adapter/README.md) |
+| `desktop/update/status` | `{}` | 整包更新的当前视图，测试模式下为 `null` |
+| `desktop/update/check` | `{}` | 立即检查并在后台下载，返回新视图 |
+| `desktop/update/install` | `{}` | 没有任务在运行时交给替换脚本并退出；有任务时返回 `deferred: true` 的视图 |
+| `desktop/update/installer` | `{}` | 用系统浏览器打开该版本的发布页 |
 | `desktop/cancel` | `{id}` | 是否找到待处理请求 |
 | `files/*` | [客户端 API](../../packages/client-api/index.mjs)规定的参数 | [窗口授权](../../packages/runtime-adapter/index.mjs)限定的结果 |
 
-`window.vora.subscribe(listener)` 返回取消订阅函数。主进程转发 Host 事件、菜单命令 `desktop.command` 和打开请求 `desktop.link`。原生拖放产生 `desktop.files` 或 `desktop.error`。页面通过 `/media/<fileId>` 读取授权媒体。授权在桌面退出时失效。
+`window.vora.subscribe(listener)` 返回取消订阅函数。主进程转发 Host 事件、菜单命令 `desktop.command`、打开请求 `desktop.link` 和更新视图 `desktop.update`。原生拖放产生 `desktop.files` 或 `desktop.error`。页面通过 `/media/<fileId>` 读取授权媒体。授权在桌面退出时失效。
+
+## 整包更新
+
+[更新调度](update-service.mjs)在窗口打开 10 秒后检查一次，之后每 6 小时一次；上次已知当前版本低于 `minimumVersion` 时立即检查。发现新版本就在后台下载，下载中出现更新的版本时中断并改下新版。上次运行下载好、还没装过的版本，下次启动在打开窗口前装上；装过没成功的不再在启动时重试，等用户点「重启更新」。伙伴或任务的 `running` 为真时不重启，视图带 `deferred`，任务结束后提示自动消失。规则与界面见[独立客户端更新机制方案](../../docs/Knowledge/development/independent-client-updates.md)。
 
 ## 工作区网页预览
 
