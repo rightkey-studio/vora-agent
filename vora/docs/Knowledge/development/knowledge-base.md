@@ -3152,3 +3152,9 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 替换脚本用 `/usr/bin/open "<App 路径>"` 打开新版本。同一 bundle ID 的 App 已在运行时（本机正式版或开发版），LaunchServices 会唤起那个进程，不打开刚换进来的 App，脚本等不到健康标记，60 秒后回退。测试副本要改 `Info.plist` 的 `CFBundleIdentifier`，并同步改 `app.asar` 里 `independent/brand.mjs` 的 `PRODUCT_APP_ID`，否则 `prepareMacInstall` 的 bundle ID 核对不过。
 - 经 `open` 启动的进程不继承调用方的环境变量，`VORA_INDEPENDENT_HOME` 和 `VORA_AGENT_UPDATE_FEED_URL` 都会丢失，换进来的新版本会读写默认数据目录。只有直接执行 `Contents/MacOS/Vora Agent` 才能带上这两个变量；这样启动的副本又不在「应用程序」文件夹里，`macInstallBlocker` 判为 `not-in-applications`，只能走到「下载安装包」。完整的「重启更新」走查要在没有其他 Vora Agent 运行的机器或账号上进行。
 - 改测试副本的 `app.asar` 后，要把 `Info.plist` 里 `ElectronAsarIntegrity` → `Resources/app.asar` → `hash` 改成新 asar 头部字符串（`@electron/asar` 的 `getRawHeader(path).headerString`）的 SHA-256，再 ad-hoc 重签整个 App，否则 Electron 启动时拒绝加载。
+
+## KB-323：`packages/` 下每个目录都要有 `package.json`，加包后同步锁文件
+
+- 适用：`vora/package.json` 的 `workspaces: ["packages/*"]`、`scripts/build-context-modules.mjs`（`npm run build:clients` 的第一步）、CI 的 `npm ci --prefix vora`；2026-12-18 在 macOS arm64 验证。
+- `build-context-modules.mjs` 逐个读取 `packages/<名>/package.json`，有一个目录缺这个文件，`build:clients` 就以 `ENOENT` 中止，后面的插件浏览器包一个都不重建。`packages/migration` 曾因此让 `build:clients` 无法运行，已提交的 `dsh-assistant`、`dsh-content` 浏览器包随之和源码脱节，直到补上 `package.json` 才被重建出来。
+- 新增或重命名 `packages/` 下的目录时，同时写一个私有 `package.json`（`name: @vora/<名>`、`private: true`、`type: module`，照 `@vora/ui`、`@vora/runtime-adapter`），再运行 `npm install --package-lock-only --ignore-scripts --offline` 让 `package-lock.json` 收录它。`app-content`、`app-workbench` 曾漏收，提交的锁文件和工作区不一致；同步后检查 `git diff package-lock.json` 只多出新包的链接条目。
