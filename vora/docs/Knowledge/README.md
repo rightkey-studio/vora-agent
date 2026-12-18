@@ -1,6 +1,6 @@
 # Knowledge：架构、规范与开发知识
 
-独立客户端改造入口包括[目标架构](architecture/independent-client.md)与[迁移计划及验收记录](development/independent-client-migration.md)。
+独立客户端改造入口包括[目标架构](architecture/independent-client.md)、[迁移计划及验收记录](development/independent-client-migration.md)与[更新机制方案](development/independent-client-updates.md)。
 
 这里维护已确定的架构、工程规范和经过验证的开发知识。探索过程保存在仓库根目录的 `references/research/`，不作为当前实现的补充规范；单插件说明见 [dsh-plugin](../dsh-plugin/README.md)。
 
