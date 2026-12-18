@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile, readdir } from 'node:fs/promises'
 import { join, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { loadThemeAssets } from './theme-source.mjs'
 
 loadThemeAssets()
@@ -9,15 +10,16 @@ const { SDSH_BRIDGE_TOKENS, VORA_TOKENS } = await import('../packages/dsh-theme/
 // DESIGN.md §0: the Vora look belongs to dsh-theme. Plugins only read --vora-* tokens (or the --sdsh-* names bridged to
 // them until each plugin migrates) and must name the official DSH fallback, so disabling the theme restores the official
 // look; theme-owned decisions never appear in plugin code.
-const root = new URL('..', import.meta.url).pathname
+const root = fileURLToPath(new URL('..', import.meta.url))
 const published = new Set([...Object.keys(VORA_TOKENS.light), ...Object.keys(SDSH_BRIDGE_TOKENS)])
 const skipped = /\/(node_modules|assets|dist|runtime|local-voice|fixtures)\//
 async function* sources(dir) {
   for (const entry of await readdir(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name)
-    if (skipped.test(path + '/')) continue
+    const norm = path.replaceAll('\\', '/')
+    if (skipped.test(norm + '/')) continue
     if (entry.isDirectory()) yield* sources(path)
-    else if (/\.(js|mjs|css|tsx|ts)$/.test(entry.name) && !path.endsWith('/dsh/client.js') && !path.endsWith('/dsh/client.source.js.map')) yield path
+    else if (/\.(js|mjs|css|tsx|ts)$/.test(entry.name) && !norm.endsWith('/dsh/client.js') && !norm.endsWith('/dsh/client.source.js.map')) yield path
   }
 }
 // DESIGN.md §4: radii come from one scale, shared with the official UI through dsh-theme. A literal radius is a scale
@@ -67,7 +69,7 @@ for (const name of await readdir(join(root, 'packages'))) {
 async function* sheets(dir) {
   for (const entry of await readdir(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name)
-    if (/\/(node_modules|lib|dist|tests)\//.test(path + '/')) continue
+    if (/\/(node_modules|lib|dist|tests)\//.test(path.replaceAll('\\', '/') + '/')) continue
     if (entry.isDirectory()) yield* sheets(path)
     else if (entry.name.endsWith('.css')) yield path
   }
