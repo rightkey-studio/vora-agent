@@ -46,6 +46,8 @@ const labels = {
     downloadFailed: '下载没有完成',
     installing: '正在重启…',
     unsupported: '当前版本已停止支持，更新后才能继续使用',
+    requiredDownloading: (version, progress) => `当前版本已停止支持，正在下载 ${version} · ${progress}%`,
+    requiredOffline: '当前版本已停止支持，暂时连不上更新服务',
     requiredTitle: '需要更新 Vora Agent',
     requiredReady: version => `${version} 已下载好，重启后继续使用。`,
     requiredManual: version => `当前版本已停止支持，请下载 ${version} 的安装包，装好后继续使用。`,
@@ -80,6 +82,8 @@ const labels = {
     downloadFailed: 'Download did not finish',
     installing: 'Restarting…',
     unsupported: 'This version is no longer supported. Update to keep using Vora Agent.',
+    requiredDownloading: (version, progress) => `This version is no longer supported. Downloading ${version} · ${progress}%`,
+    requiredOffline: 'This version is no longer supported. The update service cannot be reached.',
     requiredTitle: 'Update Vora Agent',
     requiredReady: version => `${version} is downloaded. Restart to continue.`,
     requiredManual: version => `This version is no longer supported. Install ${version} to continue.`,
@@ -221,7 +225,8 @@ export function RequiredBanner({ lang, notify }) {
   const t = labels[lang]
   const update = useUpdate()
   if (!update?.required || update.blocking) return null
-  const line = update.phase === 'downloading' ? t.downloading(update.version, update.progress)
+  const line = update.phase === 'downloading' ? t.requiredDownloading(update.version, update.progress)
+    : update.phase === 'error' ? (update.error === 'CHECK_FAILED' ? t.requiredOffline : t.requiredFailed)
     : update.deferred ? t.deferred : t.unsupported
   return <div role="alert" className="update-required">
     <Icon name="alert" size={16} absoluteStrokeWidth={false} /><span>{line}</span>
@@ -234,7 +239,7 @@ export function RequiredPage({ lang, notify }) {
   const t = labels[lang]
   const update = useUpdate()
   if (!update?.blocking) return null
-  const text = update.phase === 'downloading' ? t.downloading(update.version, update.progress)
+  const text = update.phase === 'downloading' ? t.requiredDownloading(update.version, update.progress)
     : update.phase === 'ready' ? (update.deferred ? t.deferred : t.requiredReady(update.version))
     : update.phase === 'manual' ? t.requiredManual(update.version)
     : update.phase === 'error' ? t.requiredFailed
@@ -243,7 +248,7 @@ export function RequiredPage({ lang, notify }) {
   return <Dialog open dismissible={false} className="update-page" title={t.requiredTitle}
     footer={kind && kind !== 'check' || update.phase === 'error' ? <ActionButton {...{ update, t, notify }} /> : null}>
     <p className="update-page-text" aria-live="polite">{text}</p>
-    {update.phase === 'downloading' && <div className="dshp-update-card-bar" role="progressbar" aria-valuenow={update.progress}
+    {update.phase === 'downloading' && <div className="update-page-bar" role="progressbar" aria-valuenow={update.progress}
       aria-valuemin={0} aria-valuemax={100}><span style={{ width: update.progress + '%' }} /></div>}
   </Dialog>
 }
