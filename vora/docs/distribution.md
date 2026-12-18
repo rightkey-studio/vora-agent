@@ -41,8 +41,8 @@
 
 ## 4. 版本
 
-- 产品版本在 `vora/release.json` 的 `version`，从 `0.1.0` 开始，用于安装包、`app.getVersion()` 和更新渠道文件。
-- `shell` 是这一版插件集要求的最低安装包版本：等于 `version` 时发安装包，小于时只发插件；`required` 标记旧版本必须停用。预装插件打包时都盖上产品版本号。
+- 产品版本在 `vora/release.json` 的 `version`，从 `0.1.0` 开始，用于安装包、`app.getVersion()` 和更新清单。
+- `minimumVersion` 是还能继续使用的最旧版本，规则见[更新与更新日志](dsh-plugin/updates.md#1-版本)。预装插件打包时都盖上产品版本号。
 - `release.json` 的 `upstream` 记录所基于的上游 tag 与 commit，只由上游同步改写。`app.asar/dsh` 里的运行时和外壳 `package.json` 保持上游版本号；上游的「构建版本必须延伸 dsh 版本」校验对产品版本放行。
 - 只跟上游的 rc 与正式版 tag。
 
@@ -53,10 +53,9 @@
 ## 6. 打包与发布
 
 - `node vora/scripts/package.mjs <mac-arm64|mac-x64|win-x64>` 调上游的打包命令，默认未签名；`--signed` 走上游签名流程，需要证书，目前不申请。
-- 发版只走 GitHub Actions：推送 `v<版本>` tag 后，`vora-release.yml` 先在 macOS runner 上跑检查，再按 `release.json` 打三个平台的安装包或只打插件包，每个打包任务直接把自己的文件传到草稿 release（`publish-release.mjs stage`），最后由 `publish-release.mjs finish` 核对文件、合并更新源并转为预发布版本。不经过 workflow artifact：一个安装包就占满私有仓库的 artifact 存储配额。本机只做开发和验证，不打包上传，步骤见[发布手册](release.md)。
-- 更新源是 electron-updater 的 generic 渠道，地址 `https://github.com/rightkey-studio/vora-agent/releases/download/update-feed/`：滚动的 `update-feed` 发布里放 `nightly-mac.yml`（两种 Mac 架构合并）和 `nightly.yml`，条目用绝对地址指向对应版本发布里的文件。选 generic 而不是 electron-updater 的 GitHub provider，是为了不依赖 GitHub API 的「最新版本」语义和速率限制，渠道文件也能整体换到别的存储。
+- 发版只走 GitHub Actions：推送 `v<版本>` tag 后，`vora-release.yml` 先在 macOS runner 上跑检查，再打全部安装包目标，每个打包任务直接把自己的文件传到草稿 release（`publish-release.mjs stage`），最后由 `publish-release.mjs finish` 核对文件、改写更新清单与渠道文件并转为预发布版本。不经过 workflow artifact：一个安装包就占满私有仓库的 artifact 存储配额。本机只做开发和验证，不打包上传，步骤见[发布手册](release.md)。
+- 更新源地址 `https://github.com/rightkey-studio/vora-agent/releases/download/update-feed/`。滚动的 `update-feed` 发布里，每个平台和架构一份 JSON 清单 `manifest-<平台>-<架构>.json`（`version`、`minimumVersion`、`releasedAt`、整包更新用的 `package` 和手动安装用的 `installer`，各带地址、SHA-256 和大小），由独立客户端的 `apps/desktop/updater.mjs` 读取；字段与校验在 `apps/desktop/update-manifest.mjs`。同一处还放 electron-updater 的 `nightly-mac.yml`（两种 Mac 架构合并）和 `nightly.yml`，只给 0.1.8 及以前的安装包升级到独立客户端用。条目都用绝对地址指向对应版本发布里的文件。不依赖 GitHub API 的「最新版本」语义和速率限制，更新源也能整体换到别的存储。
 - 所有构建都带更新源，包括未签名构建。`VORA_AGENT_UPDATE_FEED_URL` 只用于对本地镜像验证更新。
-- 同一个 `update-feed` 发布里还有插件热更新的 `plugins.json`：只改插件代码的版本不出安装包，已安装的应用在后台下载并在重启后换上。设计见[更新与更新日志](dsh-plugin/updates.md)。
 
 ### 更新的已知限制
 

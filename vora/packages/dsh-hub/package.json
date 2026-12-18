@@ -14,7 +14,6 @@
     "dsh/index.js",
     "dsh/lifecycle.js",
     "dsh/paths.js",
-    "dsh/plugin-updates.js",
     "dsh/settings.js",
     "dsh/updates.js"
   ],

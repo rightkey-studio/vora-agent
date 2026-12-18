@@ -7,7 +7,8 @@
  * - Full runtime audit via `verify.mjs` plus deterministic SHA-256 digest verification against
  *   both `runtime/runtime.json` and `app/apps/host/protocol.json`
  * - Required native binaries, executable bits, licenses, and platform pruning
- * - Update channel metadata (`nightly(-mac).yml`), blockmaps, and checksum manifests
+ * - The update manifest (`manifest-<platform>-<arch>.json`), legacy update channel metadata (`nightly(-mac).yml`),
+ *   blockmaps, and checksum manifests
  * - Optional macOS signature verification and offline `desktop-test.mjs` boot smoke
  *
  * Usage:
@@ -22,6 +23,7 @@ import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { parseArgs } from 'node:util'
 import { gunzipSync } from 'node:zlib'
 import yaml from 'js-yaml'
+import { parseUpdateManifest } from '../apps/desktop/update-manifest.mjs'
 import { PRODUCT_NAME } from './brand.mjs'
 import { verify as verifyRuntime } from './verify.mjs'
 
@@ -398,6 +400,26 @@ export function verifyChannelMetadata(ymlPath) {
 }
 
 /**
+ * Verify an update manifest written by the packager against the files beside it, which it names by file name.
+ * @param {string} manifestPath Path to `manifest-<platform>-<arch>.json`.
+ * @returns {{ version: string, minimumVersion: string, files: string[] }}
+ */
+export function verifyUpdateManifest(manifestPath) {
+  const dir = resolve(manifestPath, '..')
+  const manifest = parseUpdateManifest(readFileSync(manifestPath, 'utf8'))
+  const files = new Set()
+  for (const [field, entry] of [['package', manifest.package], ['installer', manifest.installer]]) {
+    assert.equal(basename(entry.url), entry.url, `${field}.url in ${manifestPath} must name a file beside it`)
+    const filePath = join(dir, entry.url)
+    assert.ok(existsSync(filePath), `Update manifest references missing file: ${entry.url}`)
+    assert.equal(statSync(filePath).size, entry.size, `Byte size mismatch for ${entry.url}`)
+    assert.equal(sha256File(filePath), entry.sha256, `SHA-256 mismatch for ${entry.url}`)
+    files.add(entry.url)
+  }
+  return { version: manifest.version, minimumVersion: manifest.minimumVersion, files: [...files] }
+}
+
+/**
  * Verify a `.blockmap` file is a valid non-empty gzip JSON document.
  * @param {string} blockmapPath Path to `.blockmap`.
  */
@@ -537,14 +559,17 @@ export function verifyInstaller(targetPath, options = {}) {
     return result
   }
 
-  // Artifacts directory (contains nightly(-mac).yml, installers, blockmaps, checksums)
+  // Artifacts directory (contains the update manifest, nightly(-mac).yml, installers, blockmaps, checksums)
   const files = readdirSync(resolved)
+  const manifestFiles = files.filter(file => /^manifest-[a-z0-9]+-[a-z0-9]+\.json$/u.test(file))
   const channelFiles = files.filter(file => /^nightly(?:-mac)?\.yml$/u.test(file))
   const blockmaps = files.filter(file => file.endsWith('.blockmap'))
   const zips = files.filter(file => file.endsWith('.zip'))
   assert.ok(channelFiles.length > 0 || existsSync(join(resolved, 'checksums.json')),
     `Directory is neither an app bundle nor a release artifacts directory: ${resolved}`)
 
+  if (channelFiles.length > 0) assert.equal(manifestFiles.length, 1, `Expected one update manifest in ${resolved}, found ${manifestFiles.length}`)
+  const manifests = manifestFiles.map(file => ({ file, ...verifyUpdateManifest(join(resolved, file)) }))
   const channels = channelFiles.map(file => ({
     file,
     ...verifyChannelMetadata(join(resolved, file)),
@@ -557,6 +582,7 @@ export function verifyInstaller(targetPath, options = {}) {
     ok: true,
     kind: 'artifacts-dir',
     directory: resolved,
+    manifests,
     channels,
     blockmaps: blockmaps.length,
     checksumCount,

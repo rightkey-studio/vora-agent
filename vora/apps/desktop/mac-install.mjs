@@ -12,7 +12,7 @@ import { accessSync, constants, existsSync, mkdirSync, readdirSync, readFileSync
 import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { promisify } from 'node:util'
-import { renameWithRetry } from './plugin-updates.mjs'
+import { renameWithRetry } from './rename.mjs'
 
 const run = promisify(execFile)
 const STAGED_PREFIX = '.vora-agent-update-'

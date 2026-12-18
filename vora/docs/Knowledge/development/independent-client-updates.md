@@ -1,6 +1,6 @@
 # 独立客户端更新机制方案
 
-**状态**　负责人已决定（2026-12-18），实施中：第 1、2 步完成。实施完成后，结论并入[系统架构](../architecture/system-architecture.md)和[更新与更新日志](../../dsh-plugin/updates.md)，本文改写为实现文档。
+**状态**　负责人已决定（2026-12-18），实施中：第 1–3 步完成。实施完成后，结论并入[系统架构](../architecture/system-architecture.md)和[更新与更新日志](../../dsh-plugin/updates.md)，本文改写为实现文档。
 
 ## 结论
 
@@ -8,8 +8,8 @@
 
 ## 现状
 
-- **线上 0.1.8（旧架构）有两层更新。** 一层是整包，走 electron-updater 的 generic 渠道；另一层是预装插件的热更新，由 `dsh-hub` 后台下载 `plugins.json`，桌面端启动时换上。外壳、界面、DSH 运行时和插件依赖有变化时，只能发整包。
-- **独立客户端的整包更新已接通，未签名 Mac 版除外。** `apps/desktop/updater.mjs` 负责下载、校验和中断恢复，`mac-install.mjs` 负责替换（第 1 步），`update-service.mjs` 负责检查时机、后台下载、推迟和启动时安装，界面在 `apps/client/updates/`（第 2 步）。清单仍是 electron-updater 的 YAML，临时多读一个 `minimumVersion` 字段，第 3 步换成 JSON。未签名的 Mac 版仍停在「打开发布页」，第 4 步实测后再放开。
+- **线上 0.1.8（旧架构）有两层更新。** 一层是整包，走 electron-updater 的 generic 渠道；另一层是预装插件的热更新，由 `dsh-hub` 后台下载 `plugins.json`，桌面端启动时换上。外壳、界面、DSH 运行时和插件依赖有变化时，只能发整包。仓库里的插件热更新代码已在第 3 步删除，发布脚本不再写 `plugins.json`，只继续写 electron-updater 的渠道文件，让 0.1.8 能升级上来。
+- **独立客户端的整包更新已接通，未签名 Mac 版除外。** `apps/desktop/updater.mjs` 负责下载、校验和中断恢复，`mac-install.mjs` 负责替换（第 1 步），`update-service.mjs` 负责检查时机、后台下载、推迟和启动时安装，界面在 `apps/client/updates/`（第 2 步）。清单是每个平台和架构一份的 JSON（`update-manifest.mjs`，第 3 步）。未签名的 Mac 版仍停在「打开发布页」，第 4 步实测后再放开。
 - **未签名的 macOS 版做不到应用内更新。** Squirrel.Mac 校验签名不通过（KB-278），现在的做法是打开 GitHub 发布页，让用户自己下载。
 - **M8 之后，热更新只覆盖很小一部分。** 界面、Vora Host、工作台和内容运营都在 `app.asar` 与 `Resources/apps` 里，插件热更新管不到。它只剩 5 个 DSH 插件，合计约 3.5 MB。
 - **M8 安装包的体积（mac-arm64，未签名）。**
@@ -48,7 +48,7 @@
 | 应用 | Electron、DSH 运行时、5 个预装插件、Vora 界面与 Host、自带 App、原生二进制 | 整包替换 | 重启后 |
 | 内容 | 更新日志、远端开关、服务地址 | 运行时拉取 | 下次读取时 |
 
-插件热更新退役：`plugins.json`、`dsh-hub/dsh/plugin-updates.js`、`apps/desktop/plugin-updates.mjs` 和 `release.json` 里的 `shell`、`installers` 字段在独立客户端发布时一并删除。从插件市场安装的社区扩展不属于本方案，由插件市场单独管理版本。
+插件热更新退役：`plugins.json`、`dsh-hub/dsh/plugin-updates.js`、`apps/desktop/plugin-updates.mjs` 和 `release.json` 里的 `shell`、`installers`、`required` 字段已在第 3 步删除。从插件市场安装的社区扩展不属于本方案，由插件市场单独管理版本。
 
 ### 用户体验
 
@@ -160,4 +160,12 @@ Windows 本轮暂缓，这里只定方向。整包为 NSIS 安装程序，退出
    - **走查中修正。** 强制更新页的进度条借用 dsh-hub 的样式，变量只在设置页里有定义，进度条画不出来，改为用 Vora 设计令牌的 `.update-page-bar`。提示条和更新页在下载中只写「正在下载 0.1.9 · 10%」，看不出为什么必须更新，改为先说当前版本已停止支持；离线时提示条写「更新后才能继续使用」，但窗口其实能用，改为「暂时连不上更新服务」。
    - **未覆盖。** 测试副本没有 0.1.9 的更新日志条目，更新公告弹窗只由单元测试覆盖；没有登录，任务进行中推迟重启也只由单元测试覆盖。
 3. **清单与发版。** 生成 JSON 清单，用 `minimumVersion` 替代 `shell` 和 `required`，删除插件热更新代码和对应的检查脚本。验收：`check-release-rules.mjs` 拒绝缺失或倒退的 `minimumVersion`。
+   - **已完成（2026-12-18）。** 实现中定下的细节：
+     - 清单名为 `manifest-<platform>-<arch>.json`，字段与校验在 `apps/desktop/update-manifest.mjs`，`updater.mjs` 和发布脚本共用。下载只校验大小和 SHA-256，不再算 SHA-512。
+     - 打包（`independent/package.mjs`）为每个目标写一份清单，文件按文件名引用：Mac 的 `package` 是 zip、`installer` 是 dmg，Windows 两者都是 NSIS 安装程序；`verify-installer.mjs` 核对大小和 SHA-256。发布（`publish-release.mjs finish`）把地址改成版本 release 的绝对地址、写入发布时刻，传到 `update-feed`；每个目标必须同时暂存清单和渠道文件。
+     - `release.json` 只剩 `version`、`minimumVersion`、`upstream`，规则在 `scripts/release-rules.mjs`（取代 `plugin-release.mjs`）。「倒退」以上一个 `v*` tag 的 `release.json` 为准，那时还没有这个字段的不设下限；提高时要在这一版更新日志头部写 `minimumVersionReason`，由 changelog 解析器读取，并写进发布说明。首个值定为 `0.1.7`，即迁移支持的最低版本。
+     - 删除 `pack-plugins.mjs` 和打包的 `plugins` 目标：预装插件由运行时构建器直接从工作区源码复制，tarball 只给热更新用。CI 去掉「只发插件」和 Package plugins 任务。
+     - Hub 的更新路由只剩更新日志与已读记录；旧版插件界面的更新卡片只接安装包更新。
+   - **已验证。** `check-release-rules.mjs` 覆盖缺失、格式不对、高于 `version`、低于上一版、提高未写原因、`release.json` 里残留旧字段；`updater.test.mjs`、`update-service.test.mjs` 改用 JSON 清单；`verify-installer.test.mjs` 覆盖缺少清单、清单与文件 SHA-256 不符；`check-hub.mjs` 覆盖精简后的更新路由与更新卡片。
+   - **未覆盖。** 发布脚本没有在 CI 外跑过，第一次真实发版时核对 `update-feed` 上的清单。方案里「推进 `update-feed` 前用上一个正式版实际跑一遍下载、替换、启动、回退」和清单签名都还没做，留到第 4 步之后。
 4. **未签名实测。** 在一台没装过 Vora 的 Mac 上，从 0.1.8 升级到第一个独立客户端版本，再自动更新到下一个版本。验收：全程无需手动下载安装包，或者明确记录哪一步不可行、退路是什么。

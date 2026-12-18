@@ -1,11 +1,11 @@
 // Vora Agent's updates in the browser (vora/docs/dsh-plugin/updates.md):
 // - the 更新公告 dialog: one version's summary and its topics (emoji and title, @authors, detail), with a version
-//   switcher; it opens once after the running version moved past the last one shown, and from the update card;
-// - the update card above the account seat: a new version, what it brings, and the one step it needs;
-// - Settings › 更新日志: the running version, the update state and every entry.
-// Plugin updates come from the Host route /dsh-plugins/hub/updates (./updates.js, ./plugin-updates.js); installer
-// updates from the Desktop bridge (dshDesktop.updates), whose own indicator Vora Agent does not show.
-import { Fragment, createElement as h, useCallback, useEffect, useState } from 'react'
+//   switcher; it opens once after the running version moved past the last one shown;
+// - the update card above the account seat: a new version and the one step it needs;
+// - Settings › 更新日志: the running version and every entry.
+// The changelog comes from the Host route /dsh-plugins/hub/updates (./updates.js); updates from the Desktop
+// bridge (dshDesktop.updates), whose own indicator Vora Agent does not show. Plugins ship only inside the app.
+import { createElement as h, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Dialog, DropdownMenu, Tooltip } from 'radix-ui'
 import { HugeiconsIcon } from '@hugeicons/react'
@@ -20,8 +20,6 @@ const GATE_OPEN_ATTRIBUTE = 'data-vora-gate'
 const CARD_ANCHOR = '[data-vora-account-above]'
 // A dismissed card stays away for that version only.
 const DISMISSED_KEY = 'vora-agent.update-card.dismissed'
-// The Host checks the feed itself; the page only re-reads its state.
-const STATE_POLL_MS = 60 * 1000
 
 export const UPDATES_CSS = [
   // One entry: the version and date, the summary, then each topic.
@@ -91,11 +89,6 @@ function markSeen(version) {
   return fetch(ROUTE, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'seen', version }) })
 }
 
-function requestCheck() {
-  return fetch(ROUTE, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'check' }) })
-    .then(response => response.json()).then(body => body.update)
-}
-
 /** Negative when `a` is the older `x.y.z`; anything unparsable sorts first. */
 export function compareVersions(a, b) {
   const parse = value => (/^\d+\.\d+\.\d+$/.test(value ?? '') ? value.split('.').map(Number) : [-1, -1, -1])
@@ -105,27 +98,20 @@ export function compareVersions(a, b) {
   return 0
 }
 
-// The Desktop's own bridge; absent outside the Desktop, where plugin updates are off anyway.
+// The Desktop's own bridge; absent outside the Desktop.
 const desktop = () => globalThis.dshDesktop
-const relaunch = () => desktop()?.relaunch?.()
 const openInstallerUpdate = () => desktop()?.updates?.open?.()
 const installerBridge = () => (desktop()?.protocolVersion === 1 ? desktop().updates : undefined)
 
-/** The Host's summary, re-read every minute so a finished download shows without a reload. */
+/** The Host's version and changelog summary. */
 function useUpdates() {
   const [state, setState] = useState({ summary: null, error: '' })
   useEffect(() => {
     let live = true
-    const read = () => loadUpdates().then(summary => { if (live) setState({ summary, error: '' }) }, error => { if (live) setState(now => ({ ...now, error: error.message })) })
-    read()
-    const timer = setInterval(read, STATE_POLL_MS)
-    return () => { live = false; clearInterval(timer) }
+    loadUpdates().then(summary => { if (live) setState({ summary, error: '' }) }, error => { if (live) setState(now => ({ ...now, error: error.message })) })
+    return () => { live = false }
   }, [])
-  const check = useCallback(() => {
-    setState(now => now.summary ? { ...now, summary: { ...now.summary, update: { ...now.summary.update, phase: 'checking' } } } : now)
-    return requestCheck().then(update => setState(now => ({ ...now, summary: { ...now.summary, update } })), error => setState(now => ({ ...now, error: error.message })))
-  }, [])
-  return { ...state, check }
+  return state
 }
 
 /** The Desktop's installer update, as its bridge presents it: `{ phase, version?, percent?, failure? }`. */
@@ -142,39 +128,15 @@ function useInstallerUpdate() {
   return state
 }
 
-function percent(update) {
-  return update.total > 0 ? Math.min(99, Math.floor(update.received / update.total * 100)) : 0
-}
-
-/** What the plugin update is doing, in one line, and the one action it calls for. */
-function describe(update) {
-  switch (update.phase) {
-    case 'checking': return { text: '正在检查更新…' }
-    case 'latest': return { text: '已是最新版本', action: 'check' }
-    case 'downloading': return { text: `正在下载 ${update.version} · ${percent(update)}%` }
-    case 'ready': return { text: `${update.version} 已下载，重启后生效`, action: 'relaunch' }
-    case 'installer': return { text: `${update.version} 需要新的安装包`, action: 'installer' }
-    case 'error': return { text: update.error, tone: 'warn', action: 'check' }
-    default: return { text: '', action: 'check' }
-  }
-}
-
 /**
- * The update card's content, or null. A downloaded or downloading plugin set comes first: it reaches every installed
- * copy without a new installer. Otherwise a newer installer from the Desktop, which is not offered for a version the
- * running plugin set already has.
- * @returns {{ version: string, entry: object | null, action?: string, progress?: number, note?: string } | null}
+ * The update card's content, or null: a newer version from the Desktop than the running one.
+ * @returns {{ version: string, action?: string, progress?: number, note?: string } | null}
  */
 export function updateCard(summary, installer) {
-  const update = summary?.update
   const current = summary?.current
-  const entryFor = version => (update?.entry?.version === version ? update.entry : null)
-  if (update?.phase === 'ready') return { version: update.version, entry: entryFor(update.version), action: 'relaunch' }
-  if (update?.phase === 'downloading') return { version: update.version, entry: entryFor(update.version), progress: percent(update) }
-  if (update?.phase === 'installer') return { version: update.version, entry: entryFor(update.version), action: 'installer' }
   const version = installer?.version
   if (!version || !current || compareVersions(version, current) <= 0) return null
-  const base = { version, entry: entryFor(version) }
+  const base = { version }
   switch (installer.phase) {
     case 'available': return { ...base, action: 'installer' }
     case 'downloading': case 'verifying': return { ...base, progress: Math.max(0, Math.min(100, Math.round(installer.percent ?? 0))) }
@@ -187,16 +149,14 @@ export function updateCard(summary, installer) {
 
 // Labels are standard actions of at most four characters (U-165).
 const ACTIONS = {
-  check: { label: '检查更新', variant: 'ghost', run: null },
-  relaunch: { label: '重启生效', variant: 'primary', run: relaunch },
   installer: { label: '下载安装包', variant: 'primary', run: openInstallerUpdate },
   install: { label: '安装更新', variant: 'primary', run: openInstallerUpdate },
   retry: { label: '重试', variant: 'primary', run: openInstallerUpdate },
 }
 
-function UpdateAction({ action, check }) {
+function UpdateAction({ action }) {
   const { label, variant, run } = ACTIONS[action]
-  return h('button', { type: 'button', className: `dshp-btn dshp-btn-sm dshp-btn-${variant}`, onClick: () => { void (run ?? check)?.() } }, label)
+  return h('button', { type: 'button', className: `dshp-btn dshp-btn-sm dshp-btn-${variant}`, onClick: () => { void run() } }, label)
 }
 
 // The earlier format's entries are plain text: paragraphs, and bullets written as「- 」lines.
@@ -272,18 +232,14 @@ function Announcement({ entries, initial, onClose, actions }) {
         h('div', { className: 'dshp-whatsnew-foot' }, actions))))
 }
 
-/** Settings › 更新日志: the running version, the update state and every changelog entry up to it, newest first. */
+/** Settings › 更新日志: the running version and every changelog entry up to it, newest first. */
 export function UpdatesSection({ renderSlot }) {
-  const { summary, error, check } = useUpdates()
-  const update = summary?.update
-  const line = update && update.phase !== 'off' ? describe(update) : null
+  const { summary, error } = useUpdates()
   return h('div', { className: 'dshp-section' },
     h('h2', { className: 'dshp-heading' }, '更新日志'),
     error ? h('p', { className: 'dshp-alert', role: 'alert' }, error) : null,
     summary ? h('div', { className: 'dshp-update' },
-      h('div', { className: 'dshp-update-state', 'aria-live': 'polite' }, '当前版本', h('strong', null, summary.current),
-        line?.text ? h('span', { 'data-tone': line.tone }, line.text) : null),
-      line?.action ? h('div', { className: 'dshp-update-actions' }, h(UpdateAction, { action: line.action, check })) : null) : null,
+      h('div', { className: 'dshp-update-state' }, '当前版本', h('strong', null, summary.current))) : null,
     h('div', { className: 'dshp-update-items' }, renderSlot('settings.updates.item', {})),
     summary ? h('section', { 'aria-label': '更新日志' }, h(ChangelogList, { entries: summary.entries })) : null)
 }
@@ -336,39 +292,20 @@ function readDismissed() {
   try { return localStorage.getItem(DISMISSED_KEY) } catch { return null }
 }
 
-/**
- * The update card above the account seat, and the window that blocks a version marked required. Its 详情 opens the
- * new version's 更新公告 with the same step in the footer.
- */
+/** The update card above the account seat. */
 export function UpdateNotice() {
   const { summary } = useUpdates()
   const installer = useInstallerUpdate()
   const anchor = useCardAnchor()
   const gateClear = useGateClear()
   const [dismissed, setDismissed] = useState(readDismissed)
-  const [details, setDetails] = useState(false)
-  const update = summary?.update
   if (!gateClear) return null
-  if (update?.required && (update.phase === 'ready' || update.phase === 'installer')) {
-    const installerNeeded = update.phase === 'installer'
-    return h(Dialog.Root, { open: true },
-      h(Dialog.Portal, null,
-        h(Dialog.Overlay, { className: 'dshp-whatsnew-scrim' }),
-        h(Dialog.Content, { className: 'dshp-whatsnew dshp-whatsnew-plain', 'aria-describedby': undefined, onEscapeKeyDown: event => event.preventDefault(), onPointerDownOutside: event => event.preventDefault() },
-          h(Dialog.Title, { className: 'dshp-whatsnew-title' }, installerNeeded ? '需要更新 Vora Agent' : '重启以完成更新'),
-          h('p', { className: 'dshp-notice-text' }, installerNeeded
-            ? `当前版本已停止支持，请下载 ${update.version} 的安装包，装好后继续使用。`
-            : `${update.version} 已下载好，这一版必须重启后才能继续使用。`),
-          h('div', { className: 'dshp-whatsnew-foot' }, h(UpdateAction, { action: installerNeeded ? 'installer' : 'relaunch' })))))
-  }
   const card = updateCard(summary, installer)
   if (!card || dismissed === card.version) return null
   const dismiss = () => {
     setDismissed(card.version)
     try { localStorage.setItem(DISMISSED_KEY, card.version) } catch (error) { console.error('[dsh-hub] update card:', error) }
   }
-  const first = card.entry?.format === 2 ? card.entry.sections[0] : null
-  const title = first ? `${first.emoji} ${first.title}` : (card.entry?.title ?? `Vora Agent ${card.version}`)
   const view = h('section', { className: 'dshp-update-card', role: 'status', 'aria-label': `新版本 ${card.version}` },
     h('div', { className: 'dshp-update-card-head' },
       h('span', null, card.progress === undefined ? `新版本 ${card.version}` : `正在下载 ${card.version} · ${card.progress}%`),
@@ -378,16 +315,10 @@ export function UpdateNotice() {
             h('button', { type: 'button', className: 'dshp-update-card-close', 'aria-label': '暂不更新', onClick: dismiss },
               h(HugeiconsIcon, { icon: Cancel01Icon, size: 14, strokeWidth: 1.5, 'aria-hidden': true }))),
           h(Tooltip.Portal, null, h(Tooltip.Content, { className: 'dshp-tooltip', side: 'top', sideOffset: 6 }, '暂不更新'))))),
-    h('p', { className: 'dshp-update-card-title' }, title),
+    h('p', { className: 'dshp-update-card-title' }, `Vora Agent ${card.version}`),
     card.note ? h('p', { className: 'dshp-update-card-note' }, card.note) : null,
     card.progress !== undefined
       ? h('div', { className: 'dshp-update-card-bar', role: 'progressbar', 'aria-valuenow': card.progress, 'aria-valuemin': 0, 'aria-valuemax': 100 }, h('span', { style: { width: `${card.progress}%` } }))
-      : h('div', { className: 'dshp-update-card-actions' },
-          card.entry ? h('button', { type: 'button', className: 'dshp-btn dshp-btn-sm dshp-btn-ghost', onClick: () => setDetails(true) }, '详情') : null,
-          card.action ? h(UpdateAction, { action: card.action }) : null))
-  return h(Fragment, null,
-    anchor ? createPortal(view, anchor) : null,
-    details && card.entry ? h(Announcement, { entries: [card.entry], initial: card.version, onClose: () => setDetails(false),
-      actions: [h(Dialog.Close, { key: 'later', className: 'dshp-btn dshp-btn-sm dshp-btn-ghost' }, '稍后'),
-        card.action ? h(UpdateAction, { key: 'act', action: card.action }) : null] }) : null)
+      : h('div', { className: 'dshp-update-card-actions' }, card.action ? h(UpdateAction, { action: card.action }) : null))
+  return anchor ? createPortal(view, anchor) : null
 }

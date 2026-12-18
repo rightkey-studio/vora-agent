@@ -35,7 +35,7 @@ pnpm start:desktop                                            # 外壳没改：�
 - 预装插件从 `vora/packages` 直接链接进开发版（`VORA-PATCH(dev-plugins)`）。改了插件的 Web Client，执行 `npm run build:clients --prefix vora`，再在窗口里按 ⌘R 刷新；改了插件的 Host 代码（`dsh/index.js` 等），退出开发版后重新 `pnpm start:desktop`；改了外壳，退出后 `pnpm dev:desktop`。
 - 开发版的数据在 `apps/desktop/.desktop-build/development/` 的 `home` 与 `electron-user-data`，和正式安装的 `~/.vora-agent` 分开。删掉这两个目录就是全新安装的状态。窗口标题是「DSH 本地构建」。
 - 调试端口：主进程 9229，渲染进程 9222（Chrome DevTools Protocol），Host 9230，可用 `apps/desktop/scripts/dev.ts` 里的环境变量改。
-- 只有安装包本身的行为（打包、首次安装、插件热更新的替换）需要 CI 出的包来验证，见[发布手册](../../release.md)。
+- 只有安装包本身的行为（打包、首次安装、整包更新的替换）需要 CI 出的包来验证，见[发布手册](../../release.md)。
 
 ## Desktop 迁移与回退
 

@@ -49,8 +49,8 @@ async function writeNotices(output, targets) {
 }
 
 // Builds the resolver for each target into `output` (the plugin's native/content-parse by default). A target whose
-// manifest already matches the sources is kept. The binaries are build output: they are not committed, and the plugin
-// tarball gets all three from pack-plugins.
+// manifest already matches the sources is kept. The binaries are build output: they are not committed, and the
+// independent packager builds the one its target needs.
 export async function buildParseBinaries({ targets = Object.keys(PARSE_TARGETS), output = PARSE_BUNDLES } = {}) {
   const source = await sourceHash()
   await writeNotices(output, targets)

@@ -10,7 +10,6 @@ import { dirname, join } from 'node:path'
 import { createRequire } from 'node:module'
 import { createSettingsStore } from './settings.js'
 import { registerUpdatesRoute } from './updates.js'
-import { createPluginUpdater } from './plugin-updates.js'
 
 export const name = 'dsh-hub'
 export const inject = []
@@ -380,9 +379,7 @@ export function apply(ctx, config = {}) {
         console.error('[dsh-hub] hub route skipped: ' + error)
       }
       try {
-        const updater = createPluginUpdater()
-        registerUpdatesRoute(scope, { isTrustedRequest, readBody, updater })
-        scope.effect(() => { updater.start(); return () => updater.stop() })
+        registerUpdatesRoute(scope, { isTrustedRequest, readBody })
       } catch (error) {
         console.error('[dsh-hub] updates route skipped: ' + error)
       }

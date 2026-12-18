@@ -25,6 +25,7 @@ import {
   readAsarArchive,
   verifyBlockmap,
   verifyChannelMetadata,
+  verifyUpdateManifest,
   verifyChecksumFiles,
   verifyInstaller,
 } from './verify-installer.mjs'
@@ -351,7 +352,8 @@ test('verifyInstaller rejects corrupt ASAR, corrupt ZIP archive, and corrupt blo
   assert.throws(() => verifyBlockmap(badBlockmap), /Corrupt blockmap/)
 })
 
-test('verifyInstaller validates artifacts directory with nightly-mac.yml, zip, blockmap, and checksums', t => {
+test('verifyInstaller validates artifacts directory with the update manifest, nightly-mac.yml, zip, dmg, blockmap, and checksums', async t => {
+  const { targetUpdateManifest } = await import('./package.mjs')
   const fx = createSyntheticApp(t, { target: 'mac-arm64', useAsar: true })
   const outDir = mkdtempSync(join(tmpdir(), 'vora-artifacts-dir-'))
   t.after(() => rmSync(outDir, { recursive: true, force: true }))
@@ -375,18 +377,30 @@ test('verifyInstaller validates artifacts directory with nightly-mac.yml, zip, b
     sha512,
     files: [{ url: zipName, sha512, size: statSync(zipPath).size }],
   }))
-  writeChecksumManifest(outDir, [zipName, blockmapName, 'nightly-mac.yml'], {
+  const dmgName = `${PRODUCT_ARTIFACT_PREFIX}-${release.version}-mac-arm64-unsigned.dmg`
+  writeFile(join(outDir, dmgName), 'synthetic-dmg-bytes')
+  const checksums = writeChecksumManifest(outDir, [zipName, dmgName, blockmapName, 'nightly-mac.yml'], {
     target: 'mac-arm64',
     version: release.version,
     signed: false,
   })
+  assert.throws(() => verifyInstaller(outDir), /Expected one update manifest/)
+  const update = targetUpdateManifest(parseTarget('mac-arm64'), release, checksums.entries)
+  assert.equal(update.name, 'manifest-darwin-arm64.json')
+  assert.deepEqual([update.manifest.package.url, update.manifest.installer.url], [zipName, dmgName])
+  writeFile(join(outDir, update.name), JSON.stringify(update.manifest))
 
   const result = verifyInstaller(outDir)
   assert.equal(result.ok, true)
   assert.equal(result.kind, 'artifacts-dir')
+  assert.deepEqual(result.manifests, [{ file: update.name, version: release.version, minimumVersion: release.minimumVersion, files: [zipName, dmgName] }])
   assert.equal(result.blockmaps, 1)
   assert.equal(result.zipAudits.length, 1)
   assert.equal(result.zipAudits[0].ok, true)
+
+  // A same-size change to the installer fails the manifest's SHA-256.
+  writeFile(join(outDir, dmgName), 'synthetic-dmg-BYTES')
+  assert.throws(() => verifyUpdateManifest(join(outDir, update.name)), /SHA-256 mismatch/)
 
   // Tamper the zip and verify channel YAML rejects it.
   writeFile(zipPath, Buffer.concat([zipBytes, Buffer.from('tamper')]))
@@ -417,7 +431,8 @@ test('stageAppDirectory and builder-config include migration modules and brand.m
     'packages/migration/rollback.mjs',
     'apps/desktop/main.mjs',
     'apps/desktop/updater.mjs',
-    'apps/desktop/plugin-updates.mjs',
+    'apps/desktop/update-manifest.mjs',
+    'apps/desktop/rename.mjs',
   ]) {
     assert.ok(existsSync(join(stagedApp, rel)), `staged app must include ${rel}`)
   }
@@ -429,8 +444,6 @@ test('stageAppDirectory and builder-config include migration modules and brand.m
   assert.equal(typeof migrationMod.runMigration, 'function')
   const updaterMod = await import(pathToFileURL(join(stagedApp, 'apps/desktop/updater.mjs')).href)
   assert.equal(typeof updaterMod.createDesktopUpdater, 'function')
-  const pluginUpdatesMod = await import(pathToFileURL(join(stagedApp, 'apps/desktop/plugin-updates.mjs')).href)
-  assert.equal(typeof pluginUpdatesMod.applyStagedPluginUpdate, 'function')
 
   const cfg = createBuilderConfig({
     target: 'mac-arm64',

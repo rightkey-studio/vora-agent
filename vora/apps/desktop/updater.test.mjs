@@ -1,23 +1,17 @@
-/** Unit tests for independent desktop auto-updater and standalone plugin updates. */
+/** Unit tests for the independent desktop updater and its update manifest. */
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { Readable } from 'node:stream'
 import test from 'node:test'
-import yaml from 'js-yaml'
-import { PRODUCT_PREINSTALLED_BUNDLES, PRODUCT_RELEASES_URL } from '../../independent/brand.mjs'
-import {
-  applyStagedPluginUpdate,
-  rollbackPluginUpdate,
-  stagePluginUpdate,
-} from './plugin-updates.mjs'
+import { PRODUCT_RELEASES_URL } from '../../independent/brand.mjs'
+import { parseUpdateManifest, updateManifestName } from './update-manifest.mjs'
 import {
   createDesktopUpdater,
   createUpdateLock,
   manualInstallerPage,
-  parseChannelManifest,
 } from './updater.mjs'
 
 function writeFile(filePath, content) {
@@ -31,29 +25,13 @@ function makeTempDir(t, prefix) {
   return dir
 }
 
-function makeBundleSources(root, version, extraText = '') {
-  const sources = {}
-  for (const bundle of PRODUCT_PREINSTALLED_BUNDLES) {
-    const short = bundle.slice('@dsh-plugins/'.length)
-    const dir = join(root, `src-${version}`, short)
-    writeFile(join(dir, 'package.json'), { name: bundle, version, main: './index.js' })
-    writeFile(join(dir, 'index.js'), `export const version = ${JSON.stringify(version + extraText)}\n`)
-    sources[bundle] = dir
+function makeManifest(version, artifact, payload, { overrideSha256, overrideSize, minimumVersion = '0.1.7' } = {}) {
+  const file = {
+    url: artifact,
+    sha256: overrideSha256 ?? createHash('sha256').update(payload).digest('hex'),
+    size: overrideSize ?? payload.length,
   }
-  return sources
-}
-
-function makeChannelYaml(version, artifactName, payload, { overrideSha512, overrideSha256, overrideSize } = {}) {
-  const sha512 = overrideSha512 ?? createHash('sha512').update(payload).digest('base64')
-  const sha256 = overrideSha256 ?? createHash('sha256').update(payload).digest('hex')
-  const size = overrideSize ?? payload.length
-  return yaml.dump({
-    version,
-    path: artifactName,
-    sha512,
-    sha256,
-    files: [{ url: artifactName, sha512, sha256, size }],
-  })
+  return JSON.stringify({ version, minimumVersion, releasedAt: '2026-12-18T08:00:00.000Z', package: file, installer: file })
 }
 
 test('manualInstallerPage redirects only unsigned macOS builds', () => {
@@ -63,29 +41,41 @@ test('manualInstallerPage redirects only unsigned macOS builds', () => {
   assert.equal(manualInstallerPage(null, 'darwin', '0.2.0'), undefined)
 })
 
-test('parseChannelManifest validates required fields and rejects malformed YAML', () => {
+test('update manifests are named per platform and architecture and validated field by field', () => {
+  assert.equal(updateManifestName('darwin', 'arm64'), 'manifest-darwin-arm64.json')
+  assert.equal(updateManifestName('win32', 'x64'), 'manifest-win32-x64.json')
+  assert.throws(() => updateManifestName('linux', 'x64'), /no manifest for linux-x64/)
   const payload = Buffer.from('installer-payload-bytes')
-  const parsed = parseChannelManifest(makeChannelYaml('0.2.0', 'vora-agent-0.2.0-mac-arm64.zip', payload))
-  assert.equal(parsed.version, '0.2.0')
-  assert.equal(parsed.url, 'vora-agent-0.2.0-mac-arm64.zip')
-  assert.equal(parsed.size, payload.length)
-  assert.throws(() => parseChannelManifest('not: [valid'), /malformed channel YAML/)
-  assert.throws(() => parseChannelManifest(yaml.dump({ version: 'bad', path: 'x.zip', sha512: 'abc' })), /invalid version/)
+  const text = makeManifest('0.2.0', 'vora-agent-0.2.0-mac-arm64.zip', payload)
+  const parsed = parseUpdateManifest(text)
+  assert.deepEqual([parsed.version, parsed.minimumVersion, parsed.package.url, parsed.package.size], ['0.2.0', '0.1.7', 'vora-agent-0.2.0-mac-arm64.zip', payload.length])
+  const doc = JSON.parse(text)
+  const broken = patch => JSON.stringify({ ...doc, ...patch })
+  assert.throws(() => parseUpdateManifest('not json'), /not JSON/)
+  assert.throws(() => parseUpdateManifest('[]'), /not a JSON object/)
+  assert.throws(() => parseUpdateManifest(broken({ version: 'bad' })), /invalid version/)
+  assert.throws(() => parseUpdateManifest(broken({ minimumVersion: undefined })), /invalid minimumVersion/)
+  assert.throws(() => parseUpdateManifest(broken({ minimumVersion: '0.3.0' })), /invalid minimumVersion/)
+  assert.throws(() => parseUpdateManifest(broken({ releasedAt: 'yesterday' })), /invalid releasedAt/)
+  assert.throws(() => parseUpdateManifest(broken({ package: { ...doc.package, sha256: 'ABC' } })), /package\.sha256/)
+  assert.throws(() => parseUpdateManifest(broken({ installer: { ...doc.installer, size: 0 } })), /installer\.size/)
+  assert.throws(() => parseUpdateManifest(broken({ installer: undefined })), /installer must be an object/)
 })
 
 test('unsigned macOS updater stops at manual-required with GitHub release URL', async t => {
   const stagingDir = makeTempDir(t, 'vora-updater-unsigned-')
   const payload = Buffer.from('dmg-bytes')
-  const yml = makeChannelYaml('0.2.0', 'vora-agent-0.2.0-mac-arm64-unsigned.zip', payload)
+  const feed = makeManifest('0.2.0', 'vora-agent-0.2.0-mac-arm64-unsigned.zip', payload)
   const updater = createDesktopUpdater({
     currentVersion: '0.1.8',
     manifest: { voraUnsigned: true },
     platform: 'darwin',
+    arch: 'arm64',
     stagingDir,
     feedUrl: 'https://updates.example.com/',
     fetchStream: async url => {
-      assert.ok(url.endsWith('/nightly-mac.yml'))
-      return Readable.from([Buffer.from(yml)])
+      assert.equal(url, 'https://updates.example.com/manifest-darwin-arm64.json')
+      return Readable.from([Buffer.from(feed)])
     },
   })
   const state = await updater.checkForUpdates()
@@ -93,11 +83,11 @@ test('unsigned macOS updater stops at manual-required with GitHub release URL', 
   assert.equal(state.manualUrl, `${PRODUCT_RELEASES_URL}v0.2.0`)
 })
 
-test('updater verifies SHA-512/SHA-256 + signature, enforces active-task lock, and applies cleanly', async t => {
+test('updater verifies size, SHA-256 and signature, enforces active-task lock, and applies cleanly', async t => {
   const stagingDir = makeTempDir(t, 'vora-updater-ok-')
   const payload = Buffer.from('signed-windows-installer-payload-0.2.0')
   const artifact = 'vora-agent-0.2.0-win-x64.exe'
-  const yml = makeChannelYaml('0.2.0', artifact, payload)
+  const feed = makeManifest('0.2.0', artifact, payload)
   const lock = createUpdateLock()
   let appliedPayload = null
 
@@ -105,11 +95,12 @@ test('updater verifies SHA-512/SHA-256 + signature, enforces active-task lock, a
     currentVersion: '0.1.8',
     manifest: { voraUnsigned: false },
     platform: 'win32',
+    arch: 'x64',
     stagingDir,
     feedUrl: 'https://updates.example.com/',
     lock,
     fetchStream: async url => {
-      if (url.endsWith('/nightly.yml')) return Readable.from([Buffer.from(yml)])
+      if (url.endsWith('/manifest-win32-x64.json')) return Readable.from([Buffer.from(feed)])
       if (url.endsWith('/' + artifact)) return Readable.from([payload.subarray(0, 12), payload.subarray(12)])
       throw new Error(`unexpected URL ${url}`)
     },
@@ -151,7 +142,7 @@ test('updater recovers cleanly from interrupted, truncated, oversized, corrupt, 
   const stagingDir = makeTempDir(t, 'vora-updater-errors-')
   const payload = Buffer.from('0123456789abcdef'.repeat(4))
   const artifact = 'vora-agent-0.2.0-mac-arm64.zip'
-  const yml = makeChannelYaml('0.2.0', artifact, payload)
+  const feed = makeManifest('0.2.0', artifact, payload)
   let mode = 'interrupt'
   let sigValid = true
 
@@ -159,10 +150,11 @@ test('updater recovers cleanly from interrupted, truncated, oversized, corrupt, 
     currentVersion: '0.1.8',
     manifest: { voraUnsigned: false },
     platform: 'darwin',
+    arch: 'arm64',
     stagingDir,
     feedUrl: 'https://updates.example.com/',
     fetchStream: async url => {
-      if (url.endsWith('/nightly-mac.yml')) return Readable.from([Buffer.from(yml)])
+      if (url.endsWith('/manifest-darwin-arm64.json')) return Readable.from([Buffer.from(feed)])
       if (mode === 'interrupt') {
         return new Readable({
           read() {
@@ -228,16 +220,17 @@ test('updater rolls back failed installation and recovers from mid-cutover crash
   const stagingDir = makeTempDir(t, 'vora-updater-rollback-')
   const payload = Buffer.from('valid-payload-for-rollback')
   const artifact = 'vora-agent-0.2.0-win-x64.exe'
-  const yml = makeChannelYaml('0.2.0', artifact, payload)
+  const feed = makeManifest('0.2.0', artifact, payload)
   const rollbacks = []
 
   const updater = createDesktopUpdater({
     currentVersion: '0.1.8',
     manifest: { voraUnsigned: false },
     platform: 'win32',
+    arch: 'x64',
     stagingDir,
     feedUrl: 'https://updates.example.com/',
-    fetchStream: async url => Readable.from([Buffer.from(url.endsWith('.yml') ? yml : payload)]),
+    fetchStream: async url => Readable.from([Buffer.from(url.endsWith('.json') ? feed : payload)]),
     applyInstall: async () => { throw new Error('installer exited with code 1603') },
     rollbackInstall: async info => { rollbacks.push(info) },
   })
@@ -264,73 +257,6 @@ test('updater rolls back failed installation and recovers from mid-cutover crash
   assert.equal(rollbacks[1].reason, 'interrupted-cutover')
 })
 
-test('plugin-updates stages, defers under active lock, applies atomically, rolls back, and cleans stale copies', t => {
-  const root = makeTempDir(t, 'vora-plugin-updates-')
-  const profileDir = join(root, 'profile')
-  const stagingDir = join(root, 'vora-updates')
-  mkdirSync(profileDir, { recursive: true })
-  writeFile(join(profileDir, 'package.json'), { name: 'dsh-profile-vora', dependencies: {} })
-
-  // Stage v0.1.9 over shell v0.1.8
-  const sources19 = makeBundleSources(root, '0.1.9')
-  writeFile(join(stagingDir, 'incoming-abandoned', 'junk.txt'), 'orphan')
-  const staged = stagePluginUpdate(stagingDir, { version: '0.1.9', sources: sources19 })
-  assert.equal(staged.version, '0.1.9')
-  assert.equal(existsSync(join(stagingDir, 'incoming-abandoned')), false)
-
-  // Active lock defers swap and keeps staged/ intact
-  const lock = createUpdateLock()
-  const releaseApproval = lock.acquire('approval', 'tool-write')
-  const deferred = applyStagedPluginUpdate(profileDir, stagingDir, '0.1.8', { lock })
-  assert.equal(deferred.kind, 'deferred')
-  assert.equal(existsSync(join(stagingDir, 'staged')), true)
-  releaseApproval()
-
-  // Apply v0.1.9
-  const applied = applyStagedPluginUpdate(profileDir, stagingDir, '0.1.8', { lock })
-  assert.equal(applied.kind, 'applied')
-  assert.equal(applied.version, '0.1.9')
-  const hubPkg = JSON.parse(readFileSync(join(profileDir, 'node_modules', '@dsh-plugins', 'dsh-hub', 'package.json'), 'utf8'))
-  assert.equal(hubPkg.version, '0.1.9')
-
-  // Stage v0.1.10, tamper one file -> rejected without disturbing v0.1.9
-  const sources110 = makeBundleSources(root, '0.1.10')
-  stagePluginUpdate(stagingDir, { version: '0.1.10', sources: sources110 })
-  writeFile(join(stagingDir, 'staged', 'dsh-hub', 'index.js'), 'tampered!')
-  const rejected = applyStagedPluginUpdate(profileDir, stagingDir, '0.1.8')
-  assert.equal(rejected.kind, 'rejected')
-  assert.match(rejected.reason, /checksum mismatch/)
-  assert.equal(JSON.parse(readFileSync(join(profileDir, 'node_modules', '@dsh-plugins', 'dsh-hub', 'package.json'), 'utf8')).version, '0.1.9')
-
-  // Stage valid v0.1.10, simulate mid-swap rename error -> atomic rollback leaves v0.1.9 intact
-  stagePluginUpdate(stagingDir, { version: '0.1.10', sources: sources110 })
-  let moveCount = 0
-  assert.throws(() => applyStagedPluginUpdate(profileDir, stagingDir, '0.1.8', {
-    renameFn(from, to) {
-      moveCount++
-      if (moveCount === 5) throw Object.assign(new Error('simulated swap failure'), { code: 'EIO' })
-      renameSync(from, to)
-    },
-  }), /simulated swap failure/)
-  assert.equal(JSON.parse(readFileSync(join(profileDir, 'node_modules', '@dsh-plugins', 'dsh-hub', 'package.json'), 'utf8')).version, '0.1.9')
-
-  // Apply v0.1.10 cleanly, then explicitly roll back to v0.1.9
-  stagePluginUpdate(stagingDir, { version: '0.1.10', sources: sources110 })
-  assert.equal(applyStagedPluginUpdate(profileDir, stagingDir, '0.1.8').kind, 'applied')
-  assert.equal(JSON.parse(readFileSync(join(profileDir, 'node_modules', '@dsh-plugins', 'dsh-hub', 'package.json'), 'utf8')).version, '0.1.10')
-
-  const rolled = rollbackPluginUpdate(profileDir, stagingDir)
-  assert.equal(rolled.kind, 'rolled-back')
-  assert.equal(rolled.restoredVersion, '0.1.9')
-  assert.equal(JSON.parse(readFileSync(join(profileDir, 'node_modules', '@dsh-plugins', 'dsh-hub', 'package.json'), 'utf8')).version, '0.1.9')
-
-  // Newer installer shell (0.1.9) removes stale plugin copies <= shellVersion
-  const reverted = applyStagedPluginUpdate(profileDir, stagingDir, '0.1.9')
-  assert.equal(reverted.kind, 'reverted')
-  assert.equal(reverted.version, '0.1.9')
-  assert.equal(existsSync(join(profileDir, 'node_modules', '@dsh-plugins', 'dsh-hub')), false)
-})
-
 test('updater enforces protocol/filename security, post-verify lock re-check, and zero npm deps', async t => {
   const stagingDir = makeTempDir(t, 'vora-updater-sec-')
   assert.throws(() => createDesktopUpdater({
@@ -341,14 +267,15 @@ test('updater enforces protocol/filename security, post-verify lock re-check, an
 
   // Reject https feed -> http artifact downgrade
   const payload = Buffer.from('downgrade-payload')
-  const downgradeYml = makeChannelYaml('0.2.0', 'http://insecure.example.com/vora.zip', payload)
+  const downgradeFeed = makeManifest('0.2.0', 'http://insecure.example.com/vora.zip', payload)
   const downgradeUpdater = createDesktopUpdater({
     currentVersion: '0.1.8',
     manifest: { voraUnsigned: false },
     platform: 'win32',
+    arch: 'x64',
     stagingDir,
     feedUrl: 'https://updates.example.com/',
-    fetchStream: async () => Readable.from([Buffer.from(downgradeYml)]),
+    fetchStream: async () => Readable.from([Buffer.from(downgradeFeed)]),
   })
   await downgradeUpdater.checkForUpdates()
   const dg = await downgradeUpdater.downloadUpdate()
@@ -357,17 +284,18 @@ test('updater enforces protocol/filename security, post-verify lock re-check, an
 
   // TOCTOU lock check after async verifySignature
   const lock = createUpdateLock()
-  const yml = makeChannelYaml('0.2.0', 'vora-agent-0.2.0-win-x64.exe', payload)
+  const feed = makeManifest('0.2.0', 'vora-agent-0.2.0-win-x64.exe', payload)
   let releaseMidVerify = null
   let applyCalled = false
   const raceUpdater = createDesktopUpdater({
     currentVersion: '0.1.8',
     manifest: { voraUnsigned: false },
     platform: 'win32',
+    arch: 'x64',
     stagingDir,
     feedUrl: 'https://updates.example.com/',
     lock,
-    fetchStream: async url => Readable.from([Buffer.from(url.endsWith('.yml') ? yml : payload)]),
+    fetchStream: async url => Readable.from([Buffer.from(url.endsWith('.json') ? feed : payload)]),
     verifySignature: async () => {
       if (releaseMidVerify === null && existsSync(join(stagingDir, 'staged', 'manifest.json'))) {
         releaseMidVerify = lock.acquire('task', 'started-during-verify')
@@ -386,14 +314,14 @@ test('updater enforces protocol/filename security, post-verify lock re-check, an
 
   // recover() cleans orphaned staged-next-* and unsafe manifest.file
   mkdirSync(join(stagingDir, 'staged-next-orphan'), { recursive: true })
-  writeFile(join(stagingDir, 'staged', 'manifest.json'), { version: '0.2.0', file: '../escape.exe', sha512: 'abc' })
+  writeFile(join(stagingDir, 'staged', 'manifest.json'), { version: '0.2.0', file: '../escape.exe', sha256: 'abc' })
   const rec = await raceUpdater.recover()
   assert.equal(rec.cleanedPartials, 1)
   assert.equal(rec.purgedCorrupt, true)
   assert.equal(existsSync(join(stagingDir, 'staged-next-orphan')), false)
 
-  // Verify updater.mjs and plugin-updates.mjs have zero external npm imports
-  for (const file of ['updater.mjs', 'plugin-updates.mjs']) {
+  // The updater and the modules it loads run inside the packaged app: no npm imports
+  for (const file of ['updater.mjs', 'update-manifest.mjs', 'rename.mjs']) {
     const src = readFileSync(new URL(`./${file}`, import.meta.url), 'utf8')
     for (const [, spec] of src.matchAll(/^\s*import\s+.*?\s+from\s+['"]([^'"]+)['"]/gmu)) {
       assert.ok(spec.startsWith('node:') || spec.startsWith('.'), `${file} must not import npm package "${spec}"`)

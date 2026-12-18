@@ -117,7 +117,7 @@ RPC 保留 `/dsh-content` 及 `{ok,value}` / `{ok:false,error}` 响应。客户�
 - **解析器**：Vora Pick 的 Go 实现（各平台适配器与测试）在 `packages/dsh-content/resolver/`，编译成无窗口的本机程序 `content-parse`：只监听 `127.0.0.1` 的随机端口，凭 Host 启动时生成的一次性令牌访问，就绪后打印一行 `ready`；同一数据目录只允许一个实例（文件锁，占用时退出码 2）；标准输入关闭即退出。去掉了 Margin 激活码与试用、原生窗口、菜单、遥测与 Vora Pick 品牌。
 - **Host**：`dsh/parse-service.js` 按需拉起解析器并在它退出后下次请求时重启；Client 通过 `/dsh-content` 通道的 `parse/*` 端点调用，媒体经 `/dsh-content/parse-media/{记录}/{媒体}/{版本}` 前缀路由转发（只接受同源回环请求，支持 Range）。Client 不直连解析器。
 - **界面**：按 [DESIGN.md](../../DESIGN.md) 在本插件内重做，不搬 Vora Pick 的网页；作品查看器、筛选、搜索、菜单与 Toast 复用素材视图已有的组件，视频用插件自己的播放器 `dsh/video-stage.js`（素材查看器同用）。进行中的记录走绕边光；主题尚未实现 `data-vora-orbit` 挂载前，光由本插件按 DESIGN.md §8.2 自绘。
-- **构建与分发**：二进制是构建产物，不入库（`.gitignore`）。`npm run build:clients` 只编译本机平台，`pack-plugins` 为 macOS arm64、x64 和 Windows x64 三个平台编译进暂存的插件包，每个平台目录带 `manifest.json`（源码哈希与二进制 SHA-256，Host 启动前校验），并按 `go list -deps` 生成 `THIRD_PARTY_NOTICES.txt`。安装包里插件位于 `app.asar`，可执行文件不能从中启动，所以 electron-builder 把 `@dsh-plugins/*/native/**` 解包到 `app.asar.unpacked`，Host 运行时改写路径（`VORA-PATCH(plugin-native)`）。发版 CI 的检查、打包与插件任务都装 Go（版本取 `resolver/go.mod`），检查任务另跑 `go vet` 与 `go test`。
+- **构建与分发**：二进制是构建产物，不入库（`.gitignore`）。`npm run build:clients` 只编译本机平台，独立打包（`independent/package.mjs`）只编译目标平台，每个平台目录带 `manifest.json`（源码哈希与二进制 SHA-256，Host 启动前校验），并按 `go list -deps` 生成 `THIRD_PARTY_NOTICES.txt`。安装包里插件位于 `app.asar`，可执行文件不能从中启动，所以 electron-builder 把 `@dsh-plugins/*/native/**` 解包到 `app.asar.unpacked`，Host 运行时改写路径（`VORA-PATCH(plugin-native)`）。发版 CI 的检查与打包任务都装 Go（版本取 `resolver/go.mod`），检查任务另跑 `go vet` 与 `go test`。
 
 ## v2 页面行为
 
