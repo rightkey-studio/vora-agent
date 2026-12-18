@@ -1,5 +1,5 @@
 /** Adapt desktop RPC results to the library's request function. */
-import { detectLinks } from '../../../packages/dsh-content/dsh/parse-links.js'
+import { detectLinks } from '../../../packages/app-content/parse-links.mjs'
 
 /** @returns {Promise<unknown>} Plugin value or a localized business error. */
 export async function call(endpoint, payload = {}, signal) {

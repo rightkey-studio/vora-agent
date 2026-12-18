@@ -2,8 +2,8 @@
 import React, { useRef } from 'react'
 import { createWorkbenchApp } from 'vora-workbench:app'
 import { createCall } from 'vora-workbench:sync'
-import { useBand } from '../news/Band.jsx'
-import { watchChanges } from '../news/watch.mjs'
+import { useBand } from '../product/Band.jsx'
+import { watchChanges } from '../product/watch.mjs'
 import 'vora-workbench:style'
 
 const call = createCall({
@@ -21,7 +21,7 @@ const call = createCall({
     } catch (error) {
       if (signal?.aborted || error.code === 'cancelled') throw new DOMException('已取消', 'AbortError')
       if (['timeout', 'unknown-outcome'].includes(error.code)) throw new Error('操作结果待确认，请刷新工作台后检查')
-      throw new Error('无法连接工作台，请检查插件状态后重试')
+      throw new Error('无法连接工作台，请稍后重试')
     } finally { signal?.removeEventListener('abort', cancel) }
   },
 })

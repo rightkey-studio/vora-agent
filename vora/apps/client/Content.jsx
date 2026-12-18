@@ -1,7 +1,7 @@
 /** Keep the content store mounted through navigation to preserve drafts and progress. */
 import React, { useRef, useState } from 'react'
-import { SocialLibraryView } from '../../packages/dsh-content/dsh/social-client.js'
-import { useBand } from './news/Band.jsx'
+import { SocialLibraryView } from '../../packages/app-content/ui/social-client.js'
+import { useBand } from './product/Band.jsx'
 import { call } from './content/request.mjs'
 import 'vora-content:styles'
 import './parse.css'

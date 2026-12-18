@@ -1,11 +1,11 @@
-/** Compile only Vora's existing workbench views. Registration and transport belong to the independent shell. */
+/** Compile only Vora's built-in workbench views. Registration and transport belong to the independent shell. */
 import { readFile } from 'node:fs/promises'
 import { dirname, join, relative, resolve, sep } from 'node:path'
-import { WORKBENCH_CSS } from '../../../packages/dsh-workbench/dsh/ui/styles.js'
-import { adaptTokens } from '../news/build.mjs'
+import { WORKBENCH_CSS } from '../../../packages/app-workbench/ui/styles.js'
+import { adaptTokens } from '../product/build.mjs'
 
 const root = resolve(import.meta.dirname, '../../..')
-const ui = join(root, 'packages/dsh-workbench/dsh/ui')
+const ui = join(root, 'packages/app-workbench/ui')
 const namespace = 'vora-workbench'
 
 /**

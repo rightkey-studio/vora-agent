@@ -1,0 +1,12 @@
+{
+  "name": "@vora/app-content",
+  "version": "1.0.0",
+  "description": "Vora built-in Content App: social library browsing, link parsing, media streaming, and native helpers.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "exports": {
+    ".": "./index.mjs",
+    "./package.json": "./package.json"
+  }
+}

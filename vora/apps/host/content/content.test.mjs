@@ -1,10 +1,9 @@
 /** No provider, browser, login, user directory or remote download participates in this run. */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createServer } from 'node:http'
 import { setTimeout as delay } from 'node:timers/promises'
 import { contentOperations, contentExamples } from '../../../packages/client-api/content.mjs'
 import { call } from '../../client/content/request.mjs'
@@ -24,8 +23,8 @@ test('Content requests reject arbitrary URLs, paths, commands and export names',
   assert(!contentOperations['content/social/works']({ platform: 'douyin', scope: 'folder' }))
 })
 
-test('Local library, link parser, media stream, downloads and workbench share the Vora operations', async t => {
-  const root = await mkdtemp(join(tmpdir(), 'vora-content-test-'))
+test('Built-in Content App serves library, link parser, in-process media, downloads and workbench capture without loopback HTTP', async t => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'vora-content-test-')))
   const env = { DSH_HOME: root, DSH_PLUGINS_HOME: root, HOME: root, USERPROFILE: root }
   const before = { ...process.env }
   Object.assign(process.env, env)
@@ -37,21 +36,12 @@ test('Local library, link parser, media stream, downloads and workbench share th
     delete globalThis.window
     await rm(root, { recursive: true, force: true })
   })
-  const { SocialLibrary } = await import('../../../packages/dsh-content/dsh/social-library.js')
-  const { SocialBrowserState } = await import('../../../packages/dsh-content/dsh/social-state.js')
-  const { ParseService } = await import('../../../packages/dsh-content/dsh/parse-service.js')
-  const { ParseStore, mediaUrl } = await import('../../../packages/dsh-content/dsh/parse-state.js')
-  const { detectLinks } = await import('../../../packages/dsh-content/dsh/parse-links.js')
-  const { bindWorkbench, createContentRpcHandler } = await import('../../../packages/dsh-content/dsh/index.js')
-  const { WorkbenchStore } = await import('../../../packages/dsh-workbench/dsh/model/store.js')
-  const { Workbench } = await import('../../../packages/dsh-workbench/dsh/model/workbench.js')
-  const { WorkbenchCoordinator } = await import('../../../packages/dsh-workbench/dsh/coordinator.js')
-  const { WorkbenchRpc, createRpcHandler } = await import('../../../packages/dsh-workbench/dsh/rpc.js')
-  const store = new WorkbenchStore(':memory:')
-  const model = new Workbench(store)
-  const coordinator = new WorkbenchCoordinator({ agents: { list: () => [] }, get: () => undefined }, model)
-  const workbench = createRpcHandler(new WorkbenchRpc(model, coordinator))
-  const { space } = model.createSpace({ key: 'DEMO', name: '演练空间' }, { kind: 'human', ref: 'ui' })
+  const { createContentApp, SocialLibrary, ParseService, detectLinks } = await import('../../../packages/app-content/index.mjs')
+  const { SocialBrowserState } = await import('../../../packages/app-content/social-state.mjs')
+  const { ParseStore, mediaUrl } = await import('../../../packages/app-content/parse-state.mjs')
+  const { createWorkbenchApp } = await import('../../../packages/app-workbench/index.mjs')
+  const workbenchApp = createWorkbenchApp({ pluginsRoot: root })
+  const { space } = workbenchApp.workbench.createSpace({ key: 'DEMO', name: '演练空间' }, { kind: 'human', ref: 'ui' })
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1cAAAAASUVORK5CYII=', 'base64')
   const work = { aweme_id: '123', desc: '作品', author: { nickname: '作者' }, video: {
     cover: { url_list: ['https://p3.douyinpic.com/example.png'] }, play_addr: { url_list: ['https://v.douyinvod.com/example.mp4'] },
@@ -66,17 +56,16 @@ test('Local library, link parser, media stream, downloads and workbench share th
     },
   }
   let loggedIn = false
+  let fetchCount = 0
   const library = new SocialLibrary({
     root, pollInterval: 10, requestInterval: 0, clearConnectionData: async () => {},
     launch: async () => ({ pages: () => [page], on() {}, close: async () => {} }),
     authPage: { visibility: async () => true, inspect: async () => ({ loggedIn }), prepare: async () => ({ bytes: png }) },
-    mediaFetch: async () => new Response(png, { headers: { 'content-type': 'image/png' } }),
+    mediaFetch: async () => {
+      fetchCount++
+      return new Response(png, { headers: { 'content-type': 'image/png' } })
+    },
   })
-  let disposeCapture
-  bindWorkbench({ inject: (_, start) => start({
-    workbenchCapture: { version: 2, submit: payload => coordinator.capture(payload) },
-    effect: register => { disposeCapture = register() },
-  }) }, library)
   const downloads = join(root, 'downloads')
   let revealed
   const parse = new ParseService({ root, downloads, reveal: file => { revealed = file } })
@@ -106,36 +95,21 @@ test('Local library, link parser, media stream, downloads and workbench share th
       'content-type': 'video/mp4', ...(range ? { 'content-range': 'bytes 1-2/4' } : {}),
     } })
   }
-  const rpc = createContentRpcHandler(library, parse)
-  const server = createServer(async (req, res) => {
-    if (req.headers.cookie !== 'session=fixture') return res.writeHead(403).end()
-    if (req.method === 'GET') {
-      const service = req.url.startsWith('/dsh-content/parse-media/') ? parse : library
-      return service.mediaHandler(server.address().port)(req, res)
-    }
-    let body = ''
-    for await (const chunk of req) body += chunk
-    const { method, payload } = JSON.parse(body)
-    assert.equal(req.url, '/dsh-content/' + method)
-    res.end(JSON.stringify({ result: await rpc(method, payload, new AbortController().signal) }))
+  const contentApp = createContentApp({
+    library,
+    parse,
+    workbenchCapture: workbenchApp.capture,
   })
+  const content = createContent({ app: contentApp })
   const browser = new SocialBrowserState(call, () => {})
   const parser = new ParseStore(call, () => {})
   t.after(async () => {
     browser.dispose()
     parser.dispose()
-    disposeCapture()
-    await Promise.all([library.dispose(), parse.dispose(), coordinator.close()])
-    store.close()
-    server.closeAllConnections()
-    server.close()
+    await content.close()
+    await Promise.all([contentApp.close(), workbenchApp.close()])
   })
-  await new Promise((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve))
-  const ctx = {
-    webServer: { getOrigin: () => 'http://127.0.0.1:' + server.address().port },
-    connection: { authenticatedUrl: url => url, authorizeIndex: (_, res) => res.writeHead(303, { 'set-cookie': 'session=fixture; HttpOnly' }) },
-  }
-  const supervisor = { request: createContent({ ctx }) }
+  const supervisor = { request: content }
   globalThis.window = { vora: { request: (op, payload) => supervisor.request(op, payload) } }
   const media = (path, headers) => contentMedia(new Request('vora-ui://app' + path, { headers }), supervisor)
   const status = async predicate => {
@@ -163,10 +137,11 @@ test('Local library, link parser, media stream, downloads and workbench share th
     assert.equal(items[0].id, work.aweme_id)
     assert.deepEqual(Buffer.from(await (await media(items[0].cover)).arrayBuffer()), png)
   }
+  assert.equal(fetchCount, 1, 'second cover read hits in-process MediaImageCache')
   const payload = { platform: 'douyin', id: work.aweme_id, spaceId: space.id }
   const first = await call('social/capture', payload)
   assert.equal((await call('social/capture', payload)).item.id, first.item.id)
-  const result = await workbench('space/get', { spaceId: space.id }, new AbortController().signal)
+  const result = await workbenchApp.dispatch('space/get', { spaceId: space.id }, new AbortController().signal)
   assert.deepEqual(result.value.items.map(item => item.id), [first.item.id])
   await browser.control('disconnect')
   assert.equal(browser.source.status.state, 'disconnected')
