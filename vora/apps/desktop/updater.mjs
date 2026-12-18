@@ -5,7 +5,8 @@
  * - Manual installer download when this copy cannot replace itself (unsigned macOS KB-278, location, repeated failures)
  * - `minimumVersion` from the feed, remembered across launches, marks the running version as no longer usable
  * - Active-task update lock that refuses cutover while tasks, approvals, or uploads are active
- * - Atomic download staging with SHA-512 / SHA-256 and optional signature verification
+ * - Reads the per-platform, per-architecture JSON manifest (./update-manifest.mjs)
+ * - Atomic download staging with size, SHA-256 and optional signature verification
  * - Interrupted-download and corrupt-file recovery
  * - Journaled cutover and safe rollback when installation fails
  */
@@ -18,14 +19,13 @@ import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import {
   PRODUCT_RELEASES_URL,
-  PRODUCT_UPDATE_CHANNEL,
   PRODUCT_UPDATE_FEED_OVERRIDE_ENV,
   PRODUCT_UPDATE_FEED_URL,
 } from '../../independent/brand.mjs'
-import { compareVersions, renameWithRetry } from './plugin-updates.mjs'
+import { renameWithRetry } from './rename.mjs'
+import { compareVersions, parseUpdateManifest, updateManifestName } from './update-manifest.mjs'
 
 const VERSION = /^\d+\.\d+\.\d+$/u
-const SHA256_HEX = /^[0-9a-f]{64}$/u
 const REMOVE_OPTIONS = Object.freeze({ recursive: true, force: true, maxRetries: 4, retryDelay: 100 })
 const MAX_MANIFEST_BYTES = 256 * 1024
 const DEFAULT_TIMEOUT_MS = 30_000
@@ -79,142 +79,6 @@ function isSafeFilename(name) {
     && name === basename(name)
     && !name.includes('/')
     && !name.includes('\\')
-}
-
-function parseYamlScalar(raw) {
-  const trimmed = raw.trim()
-  if (trimmed === '') return ''
-  if (trimmed.startsWith("'") || trimmed.startsWith('"')) {
-    const quote = trimmed[0]
-    if (trimmed.length < 2 || !trimmed.endsWith(quote)) {
-      throw new Error(`unterminated quoted scalar: ${trimmed}`)
-    }
-    const inner = trimmed.slice(1, -1)
-    return quote === "'" ? inner.replaceAll("''", "'") : inner.replace(/\\(["\\])/gu, '$1')
-  }
-  if (/^[\[{]/u.test(trimmed)) {
-    throw new Error(`unsupported flow collection in channel YAML: ${trimmed}`)
-  }
-  const unquoted = trimmed.replace(/\s+#.*$/u, '').trim()
-  if (/^\d+$/u.test(unquoted)) return Number(unquoted)
-  if (unquoted === 'true') return true
-  if (unquoted === 'false') return false
-  if (unquoted === 'null' || unquoted === '~') return null
-  return unquoted
-}
-
-/**
- * Parse and validate an electron-updater channel YAML (`nightly-mac.yml` or `nightly.yml`) without external dependencies.
- * @param {string} text Raw YAML text.
- * @returns {{ version: string, minimumVersion: string | null, url: string, sha512: string, size: number | null, sha256: string | null, signature: string | null }}
- */
-export function parseChannelManifest(text) {
-  if (typeof text !== 'string' || !text.trim()) {
-    throw new Error('updater: malformed channel YAML: empty document')
-  }
-  const doc = { files: [] }
-  let inFiles = false
-  let currentFile = null
-  let blockTarget = null // { obj, key, minIndent, chunks, folded }
-
-  const flushBlock = () => {
-    if (!blockTarget) return
-    blockTarget.obj[blockTarget.key] = blockTarget.folded
-      ? blockTarget.chunks.join(' ').trim()
-      : blockTarget.chunks.join('\n').trim()
-    blockTarget = null
-  }
-
-  const assignField = (obj, key, rest, fieldIndent) => {
-    const trimmedRest = rest.trim()
-    if (trimmedRest === '>' || trimmedRest === '>-' || trimmedRest === '|' || trimmedRest === '|-') {
-      blockTarget = { obj, key, minIndent: fieldIndent + 1, chunks: [], folded: trimmedRest.startsWith('>') }
-      return
-    }
-    try {
-      obj[key] = parseYamlScalar(rest)
-    } catch (error) {
-      throw new Error(`updater: malformed channel YAML: ${error.message}`)
-    }
-  }
-
-  for (const rawLine of text.split(/\r?\n/u)) {
-    if (!rawLine.trim() || /^\s*#/u.test(rawLine)) continue
-    const indent = rawLine.length - rawLine.trimStart().length
-    const trimmed = rawLine.trim()
-
-    if (blockTarget) {
-      if (indent >= blockTarget.minIndent) {
-        blockTarget.chunks.push(trimmed)
-        continue
-      }
-      flushBlock()
-    }
-
-    if (indent === 0) {
-      inFiles = false
-      currentFile = null
-      const match = /^([A-Za-z0-9_-]+)\s*:\s*(.*)$/u.exec(trimmed)
-      if (!match) throw new Error(`updater: malformed channel YAML line: ${trimmed}`)
-      const [, key, rest] = match
-      if (key === 'files') {
-        if (rest.trim() !== '') throw new Error(`updater: malformed channel YAML files header: ${trimmed}`)
-        inFiles = true
-      } else {
-        assignField(doc, key, rest, 0)
-      }
-      continue
-    }
-
-    if (!inFiles) {
-      if (!/^(?:-\s+)?[A-Za-z0-9_-]+\s*:/u.test(trimmed)) {
-        throw new Error(`updater: malformed channel YAML line: ${trimmed}`)
-      }
-      continue
-    }
-
-    if (trimmed.startsWith('-')) {
-      currentFile = {}
-      doc.files.push(currentFile)
-      const afterDash = trimmed.slice(1).trim()
-      if (afterDash) {
-        const match = /^([A-Za-z0-9_-]+)\s*:\s*(.*)$/u.exec(afterDash)
-        if (!match) throw new Error(`updater: malformed channel YAML file item: ${trimmed}`)
-        assignField(currentFile, match[1], match[2], indent + 2)
-      }
-      continue
-    }
-
-    if (!currentFile) throw new Error(`updater: malformed channel YAML list entry: ${trimmed}`)
-    const match = /^([A-Za-z0-9_-]+)\s*:\s*(.*)$/u.exec(trimmed)
-    if (!match) throw new Error(`updater: malformed channel YAML field: ${trimmed}`)
-    assignField(currentFile, match[1], match[2], indent)
-  }
-  flushBlock()
-
-  if (typeof doc.version !== 'string' || !VERSION.test(doc.version)) {
-    throw new Error(`updater: invalid version in channel YAML: ${String(doc.version)}`)
-  }
-  const primaryFile = doc.files.length > 0 ? doc.files[0] : null
-  const url = typeof primaryFile?.url === 'string' ? primaryFile.url : (typeof doc.path === 'string' ? doc.path : '')
-  const sha512 = typeof primaryFile?.sha512 === 'string' ? primaryFile.sha512 : (typeof doc.sha512 === 'string' ? doc.sha512 : '')
-  const size = typeof primaryFile?.size === 'number' && Number.isSafeInteger(primaryFile.size) && primaryFile.size > 0
-    ? primaryFile.size
-    : null
-  const sha256 = typeof primaryFile?.sha256 === 'string' && SHA256_HEX.test(primaryFile.sha256)
-    ? primaryFile.sha256
-    : (typeof doc.sha256 === 'string' && SHA256_HEX.test(doc.sha256) ? doc.sha256 : null)
-  const signature = typeof primaryFile?.signature === 'string'
-    ? primaryFile.signature
-    : (typeof doc.signature === 'string' ? doc.signature : null)
-
-  if (!url) throw new Error('updater: channel YAML missing artifact url/path')
-  if (!sha512) throw new Error('updater: channel YAML missing sha512 digest')
-  const minimumVersion = doc.minimumVersion ?? null
-  if (minimumVersion !== null && (typeof minimumVersion !== 'string' || !VERSION.test(minimumVersion) || compareVersions(minimumVersion, doc.version) > 0)) {
-    throw new Error(`updater: invalid minimumVersion in channel YAML: ${String(minimumVersion)}`)
-  }
-  return { version: doc.version, minimumVersion, url, sha512, size, sha256, signature }
 }
 
 /**
@@ -292,7 +156,7 @@ async function readStreamText(stream, maxBytes = MAX_MANIFEST_BYTES) {
     total += buf.length
     if (total > maxBytes) {
       stream.destroy?.()
-      throw new Error('updater: channel manifest exceeds size limit')
+      throw new Error('updater: update manifest exceeds size limit')
     }
     chunks.push(buf)
   }
@@ -320,15 +184,8 @@ function verifyFileDigests(filePath, expected) {
   if (expected.size !== null && expected.size !== undefined && stat.size !== expected.size) {
     return { ok: false, reason: `size mismatch (${stat.size} !== ${expected.size})` }
   }
-  const bytes = readFileSync(filePath)
-  if (expected.sha512) {
-    const actual512 = createHash('sha512').update(bytes).digest('base64')
-    if (actual512 !== expected.sha512) return { ok: false, reason: 'sha512 mismatch' }
-  }
-  if (expected.sha256) {
-    const actual256 = createHash('sha256').update(bytes).digest('hex')
-    if (actual256 !== expected.sha256) return { ok: false, reason: 'sha256 mismatch' }
-  }
+  const actual256 = createHash('sha256').update(readFileSync(filePath)).digest('hex')
+  if (actual256 !== expected.sha256) return { ok: false, reason: 'sha256 mismatch' }
   return { ok: true, size: stat.size }
 }
 
@@ -350,9 +207,9 @@ export const MAX_INSTALL_FAILURES = 3
  *   currentVersion: string,
  *   manifest?: Record<string, unknown>,
  *   platform?: NodeJS.Platform,
+ *   arch?: string,
  *   stagingDir: string,
  *   feedUrl?: string,
- *   channel?: string,
  *   lock?: ReturnType<typeof createUpdateLock>,
  *   fetchStream?: (url: string) => Promise<AsyncIterable<Buffer>>,
  *   verifySignature?: (filePath: string, info: object) => Promise<boolean> | boolean,
@@ -370,8 +227,8 @@ export function createDesktopUpdater(options) {
     currentVersion,
     manifest = {},
     platform = process.platform,
+    arch = process.arch,
     stagingDir,
-    channel = PRODUCT_UPDATE_CHANNEL,
     lock = createUpdateLock(),
     fetchStream = defaultFetchStream,
     verifySignature = async () => true,
@@ -519,13 +376,12 @@ export function createDesktopUpdater(options) {
   }
 
   /**
-   * Read and validate the channel manifest without changing state.
-   * @returns {Promise<ReturnType<typeof parseChannelManifest>>}
+   * Read and validate this platform and architecture's update manifest without changing state.
+   * @returns {Promise<ReturnType<typeof parseUpdateManifest>>}
    */
   async function readFeed() {
-    const channelFile = platform === 'darwin' ? `${channel}-mac.yml` : `${channel}.yml`
-    const stream = await fetchStream(new URL(channelFile, resolvedFeed).href)
-    return parseChannelManifest(await readStreamText(stream))
+    const stream = await fetchStream(new URL(updateManifestName(platform, arch), resolvedFeed).href)
+    return parseUpdateManifest(await readStreamText(stream))
   }
 
   /**
@@ -568,7 +424,7 @@ export function createDesktopUpdater(options) {
         return snapshot()
       }
     }
-    updateState({ ...feedState, phase: 'available', manualUrl: null, manualReason: null, received: 0, total: meta.size ?? 0 })
+    updateState({ ...feedState, phase: 'available', manualUrl: null, manualReason: null, received: 0, total: meta.package.size })
     return snapshot()
   }
 
@@ -578,8 +434,8 @@ export function createDesktopUpdater(options) {
    * @param {{ signal?: AbortSignal }} [options]
    */
   async function downloadUpdate({ signal } = {}) {
-    const meta = availableMeta
-    if (!meta) throw new Error('updater: call checkForUpdates() before downloadUpdate()')
+    if (!availableMeta) throw new Error('updater: call checkForUpdates() before downloadUpdate()')
+    const meta = { version: availableMeta.version, ...availableMeta.package }
     const reason = manualReason()
     if (reason) {
       updateState({ phase: 'manual-required', manualUrl: releasePage(meta.version), manualReason: reason })
@@ -617,9 +473,8 @@ export function createDesktopUpdater(options) {
     }
 
     const partPath = join(stagingDir, `incoming-${randomUUID()}.part`)
-    updateState({ phase: 'downloading', received: 0, total: meta.size ?? 0, error: '', errorCode: null })
+    updateState({ phase: 'downloading', received: 0, total: meta.size, error: '', errorCode: null })
 
-    const sha512Hash = createHash('sha512')
     const sha256Hash = createHash('sha256')
     let received = 0
 
@@ -628,10 +483,9 @@ export function createDesktopUpdater(options) {
       const meter = new Transform({
         transform(chunk, _enc, done) {
           received += chunk.length
-          if (meta.size !== null && received > meta.size) {
+          if (received > meta.size) {
             return done(Object.assign(new Error('updater: download exceeded expected size'), { code: 'DOWNLOAD_OVERSIZED' }))
           }
-          sha512Hash.update(chunk)
           sha256Hash.update(chunk)
           updateState({ received })
           done(null, chunk)
@@ -648,7 +502,7 @@ export function createDesktopUpdater(options) {
       return snapshot()
     }
 
-    if (meta.size !== null && received !== meta.size) {
+    if (received !== meta.size) {
       rmSync(partPath, REMOVE_OPTIONS)
       updateState({
         phase: 'error',
@@ -658,9 +512,8 @@ export function createDesktopUpdater(options) {
       return snapshot()
     }
 
-    const actual512 = sha512Hash.digest('base64')
     const actual256 = sha256Hash.digest('hex')
-    if (actual512 !== meta.sha512 || (meta.sha256 && actual256 !== meta.sha256)) {
+    if (actual256 !== meta.sha256) {
       rmSync(partPath, REMOVE_OPTIONS)
       updateState({
         phase: 'error',
@@ -672,7 +525,7 @@ export function createDesktopUpdater(options) {
 
     let signatureOk = false
     try {
-      signatureOk = Boolean(await verifySignature(partPath, { ...meta, sha256: actual256 }))
+      signatureOk = Boolean(await verifySignature(partPath, meta))
     } catch {
       signatureOk = false
     }
@@ -694,15 +547,13 @@ export function createDesktopUpdater(options) {
       version: meta.version,
       file: filename,
       size: received,
-      sha512: actual512,
       sha256: actual256,
-      signature: meta.signature,
     })
     rmSync(stagedDir, REMOVE_OPTIONS)
     renameWithRetry(nextStagedDir, stagedDir)
 
     const finalPath = join(stagedDir, filename)
-    writeJournal({ state: 'staged', version: meta.version, file: filename, sha512: actual512, sha256: actual256 })
+    writeJournal({ state: 'staged', version: meta.version, file: filename, sha256: actual256 })
     updateState({ phase: 'verified', stagedFile: finalPath, received, total: received, error: '', errorCode: null })
     return snapshot()
   }

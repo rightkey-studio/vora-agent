@@ -6081,7 +6081,7 @@ var PreviewAudio = class {
 
 // packages/dsh-hub/dsh/updates-client.js
 var import_react5 = require("react"), import_react_dom2 = require("react-dom");
-var ROUTE = "/dsh-plugins/hub/updates", GATE_BOOT_ID = "vora-gate-boot", GATE_OPEN_ATTRIBUTE = "data-vora-gate", CARD_ANCHOR = "[data-vora-account-above]", DISMISSED_KEY = "vora-agent.update-card.dismissed", STATE_POLL_MS = 60 * 1e3, UPDATES_CSS = [
+var ROUTE = "/dsh-plugins/hub/updates", GATE_BOOT_ID = "vora-gate-boot", GATE_OPEN_ATTRIBUTE = "data-vora-gate", CARD_ANCHOR = "[data-vora-account-above]", DISMISSED_KEY = "vora-agent.update-card.dismissed", UPDATES_CSS = [
   // One entry: the version and date, the summary, then each topic.
   ".dshp-log{display:flex;flex-direction:column;margin:0;padding:0;list-style:none}",
   ".dshp-log-entry{display:flex;flex-direction:column;padding:16px 0}",
@@ -6145,31 +6145,24 @@ async function loadUpdates() {
 function markSeen(version) {
   return fetch(ROUTE, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "seen", version }) });
 }
-function requestCheck() {
-  return fetch(ROUTE, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "check" }) }).then((response) => response.json()).then((body) => body.update);
-}
 function compareVersions(a, b) {
   let parse2 = (value) => /^\d+\.\d+\.\d+$/.test(value ?? "") ? value.split(".").map(Number) : [-1, -1, -1], left = parse2(a), right = parse2(b);
   for (let index2 = 0; index2 < 3; index2++) if (left[index2] !== right[index2]) return left[index2] - right[index2];
   return 0;
 }
-var desktop = () => globalThis.dshDesktop, relaunch = () => desktop()?.relaunch?.(), openInstallerUpdate = () => desktop()?.updates?.open?.(), installerBridge = () => desktop()?.protocolVersion === 1 ? desktop().updates : void 0;
+var desktop = () => globalThis.dshDesktop, openInstallerUpdate = () => desktop()?.updates?.open?.(), installerBridge = () => desktop()?.protocolVersion === 1 ? desktop().updates : void 0;
 function useUpdates() {
   let [state, setState] = (0, import_react5.useState)({ summary: null, error: "" });
-  (0, import_react5.useEffect)(() => {
-    let live = !0, read = () => loadUpdates().then((summary) => {
+  return (0, import_react5.useEffect)(() => {
+    let live = !0;
+    return loadUpdates().then((summary) => {
       live && setState({ summary, error: "" });
     }, (error) => {
       live && setState((now) => ({ ...now, error: error.message }));
-    });
-    read();
-    let timer = setInterval(read, STATE_POLL_MS);
-    return () => {
-      live = !1, clearInterval(timer);
+    }), () => {
+      live = !1;
     };
-  }, []);
-  let check = (0, import_react5.useCallback)(() => (setState((now) => now.summary ? { ...now, summary: { ...now.summary, update: { ...now.summary.update, phase: "checking" } } } : now), requestCheck().then((update) => setState((now) => ({ ...now, summary: { ...now.summary, update } })), (error) => setState((now) => ({ ...now, error: error.message })))), []);
-  return { ...state, check };
+  }, []), state;
 }
 function useInstallerUpdate() {
   let [state, setState] = (0, import_react5.useState)(null);
@@ -6188,35 +6181,10 @@ function useInstallerUpdate() {
     };
   }, []), state;
 }
-function percent(update) {
-  return update.total > 0 ? Math.min(99, Math.floor(update.received / update.total * 100)) : 0;
-}
-function describe(update) {
-  switch (update.phase) {
-    case "checking":
-      return { text: "\u6B63\u5728\u68C0\u67E5\u66F4\u65B0\u2026" };
-    case "latest":
-      return { text: "\u5DF2\u662F\u6700\u65B0\u7248\u672C", action: "check" };
-    case "downloading":
-      return { text: "\u6B63\u5728\u4E0B\u8F7D ".concat(update.version, " \xB7 ").concat(percent(update), "%") };
-    case "ready":
-      return { text: "".concat(update.version, " \u5DF2\u4E0B\u8F7D\uFF0C\u91CD\u542F\u540E\u751F\u6548"), action: "relaunch" };
-    case "installer":
-      return { text: "".concat(update.version, " \u9700\u8981\u65B0\u7684\u5B89\u88C5\u5305"), action: "installer" };
-    case "error":
-      return { text: update.error, tone: "warn", action: "check" };
-    default:
-      return { text: "", action: "check" };
-  }
-}
 function updateCard(summary, installer) {
-  let update = summary?.update, current = summary?.current, entryFor = (version2) => update?.entry?.version === version2 ? update.entry : null;
-  if (update?.phase === "ready") return { version: update.version, entry: entryFor(update.version), action: "relaunch" };
-  if (update?.phase === "downloading") return { version: update.version, entry: entryFor(update.version), progress: percent(update) };
-  if (update?.phase === "installer") return { version: update.version, entry: entryFor(update.version), action: "installer" };
-  let version = installer?.version;
+  let current = summary?.current, version = installer?.version;
   if (!version || !current || compareVersions(version, current) <= 0) return null;
-  let base = { version, entry: entryFor(version) };
+  let base = { version };
   switch (installer.phase) {
     case "available":
       return { ...base, action: "installer" };
@@ -6234,16 +6202,14 @@ function updateCard(summary, installer) {
   }
 }
 var ACTIONS = {
-  check: { label: "\u68C0\u67E5\u66F4\u65B0", variant: "ghost", run: null },
-  relaunch: { label: "\u91CD\u542F\u751F\u6548", variant: "primary", run: relaunch },
   installer: { label: "\u4E0B\u8F7D\u5B89\u88C5\u5305", variant: "primary", run: openInstallerUpdate },
   install: { label: "\u5B89\u88C5\u66F4\u65B0", variant: "primary", run: openInstallerUpdate },
   retry: { label: "\u91CD\u8BD5", variant: "primary", run: openInstallerUpdate }
 };
-function UpdateAction({ action, check }) {
+function UpdateAction({ action }) {
   let { label, variant, run } = ACTIONS[action];
   return (0, import_react5.createElement)("button", { type: "button", className: "dshp-btn dshp-btn-sm dshp-btn-".concat(variant), onClick: () => {
-    (run ?? check)?.();
+    run();
   } }, label);
 }
 function Body({ text }) {
@@ -6347,7 +6313,7 @@ function Announcement({ entries, initial, onClose, actions }) {
   );
 }
 function UpdatesSection({ renderSlot }) {
-  let { summary, error, check } = useUpdates(), update = summary?.update, line = update && update.phase !== "off" ? describe(update) : null;
+  let { summary, error } = useUpdates();
   return (0, import_react5.createElement)(
     "div",
     { className: "dshp-section" },
@@ -6356,14 +6322,7 @@ function UpdatesSection({ renderSlot }) {
     summary ? (0, import_react5.createElement)(
       "div",
       { className: "dshp-update" },
-      (0, import_react5.createElement)(
-        "div",
-        { className: "dshp-update-state", "aria-live": "polite" },
-        "\u5F53\u524D\u7248\u672C",
-        (0, import_react5.createElement)("strong", null, summary.current),
-        line?.text ? (0, import_react5.createElement)("span", { "data-tone": line.tone }, line.text) : null
-      ),
-      line?.action ? (0, import_react5.createElement)("div", { className: "dshp-update-actions" }, (0, import_react5.createElement)(UpdateAction, { action: line.action, check })) : null
+      (0, import_react5.createElement)("div", { className: "dshp-update-state" }, "\u5F53\u524D\u7248\u672C", (0, import_react5.createElement)("strong", null, summary.current))
     ) : null,
     (0, import_react5.createElement)("div", { className: "dshp-update-items" }, renderSlot("settings.updates.item", {})),
     summary ? (0, import_react5.createElement)("section", { "aria-label": "\u66F4\u65B0\u65E5\u5FD7" }, (0, import_react5.createElement)(ChangelogList, { entries: summary.entries })) : null
@@ -6411,27 +6370,8 @@ function readDismissed() {
   }
 }
 function UpdateNotice() {
-  let { summary } = useUpdates(), installer = useInstallerUpdate(), anchor = useCardAnchor(), gateClear = useGateClear(), [dismissed, setDismissed] = (0, import_react5.useState)(readDismissed), [details, setDetails] = (0, import_react5.useState)(!1), update = summary?.update;
+  let { summary } = useUpdates(), installer = useInstallerUpdate(), anchor = useCardAnchor(), gateClear = useGateClear(), [dismissed, setDismissed] = (0, import_react5.useState)(readDismissed);
   if (!gateClear) return null;
-  if (update?.required && (update.phase === "ready" || update.phase === "installer")) {
-    let installerNeeded = update.phase === "installer";
-    return (0, import_react5.createElement)(
-      dist_exports.Root,
-      { open: !0 },
-      (0, import_react5.createElement)(
-        dist_exports.Portal,
-        null,
-        (0, import_react5.createElement)(dist_exports.Overlay, { className: "dshp-whatsnew-scrim" }),
-        (0, import_react5.createElement)(
-          dist_exports.Content,
-          { className: "dshp-whatsnew dshp-whatsnew-plain", "aria-describedby": void 0, onEscapeKeyDown: (event) => event.preventDefault(), onPointerDownOutside: (event) => event.preventDefault() },
-          (0, import_react5.createElement)(dist_exports.Title, { className: "dshp-whatsnew-title" }, installerNeeded ? "\u9700\u8981\u66F4\u65B0 Vora Agent" : "\u91CD\u542F\u4EE5\u5B8C\u6210\u66F4\u65B0"),
-          (0, import_react5.createElement)("p", { className: "dshp-notice-text" }, installerNeeded ? "\u5F53\u524D\u7248\u672C\u5DF2\u505C\u6B62\u652F\u6301\uFF0C\u8BF7\u4E0B\u8F7D ".concat(update.version, " \u7684\u5B89\u88C5\u5305\uFF0C\u88C5\u597D\u540E\u7EE7\u7EED\u4F7F\u7528\u3002") : "".concat(update.version, " \u5DF2\u4E0B\u8F7D\u597D\uFF0C\u8FD9\u4E00\u7248\u5FC5\u987B\u91CD\u542F\u540E\u624D\u80FD\u7EE7\u7EED\u4F7F\u7528\u3002")),
-          (0, import_react5.createElement)("div", { className: "dshp-whatsnew-foot" }, (0, import_react5.createElement)(UpdateAction, { action: installerNeeded ? "installer" : "relaunch" }))
-        )
-      )
-    );
-  }
   let card = updateCard(summary, installer);
   if (!card || dismissed === card.version) return null;
   let dismiss = () => {
@@ -6441,7 +6381,7 @@ function UpdateNotice() {
     } catch (error) {
       console.error("[dsh-hub] update card:", error);
     }
-  }, first = card.entry?.format === 2 ? card.entry.sections[0] : null, title = first ? "".concat(first.emoji, " ").concat(first.title) : card.entry?.title ?? "Vora Agent ".concat(card.version), view = (0, import_react5.createElement)(
+  }, view = (0, import_react5.createElement)(
     "section",
     { className: "dshp-update-card", role: "status", "aria-label": "\u65B0\u7248\u672C ".concat(card.version) },
     (0, import_react5.createElement)(
@@ -6467,29 +6407,11 @@ function UpdateNotice() {
         )
       )
     ),
-    (0, import_react5.createElement)("p", { className: "dshp-update-card-title" }, title),
+    (0, import_react5.createElement)("p", { className: "dshp-update-card-title" }, "Vora Agent ".concat(card.version)),
     card.note ? (0, import_react5.createElement)("p", { className: "dshp-update-card-note" }, card.note) : null,
-    card.progress !== void 0 ? (0, import_react5.createElement)("div", { className: "dshp-update-card-bar", role: "progressbar", "aria-valuenow": card.progress, "aria-valuemin": 0, "aria-valuemax": 100 }, (0, import_react5.createElement)("span", { style: { width: "".concat(card.progress, "%") } })) : (0, import_react5.createElement)(
-      "div",
-      { className: "dshp-update-card-actions" },
-      card.entry ? (0, import_react5.createElement)("button", { type: "button", className: "dshp-btn dshp-btn-sm dshp-btn-ghost", onClick: () => setDetails(!0) }, "\u8BE6\u60C5") : null,
-      card.action ? (0, import_react5.createElement)(UpdateAction, { action: card.action }) : null
-    )
+    card.progress !== void 0 ? (0, import_react5.createElement)("div", { className: "dshp-update-card-bar", role: "progressbar", "aria-valuenow": card.progress, "aria-valuemin": 0, "aria-valuemax": 100 }, (0, import_react5.createElement)("span", { style: { width: "".concat(card.progress, "%") } })) : (0, import_react5.createElement)("div", { className: "dshp-update-card-actions" }, card.action ? (0, import_react5.createElement)(UpdateAction, { action: card.action }) : null)
   );
-  return (0, import_react5.createElement)(
-    import_react5.Fragment,
-    null,
-    anchor ? (0, import_react_dom2.createPortal)(view, anchor) : null,
-    details && card.entry ? (0, import_react5.createElement)(Announcement, {
-      entries: [card.entry],
-      initial: card.version,
-      onClose: () => setDetails(!1),
-      actions: [
-        (0, import_react5.createElement)(dist_exports.Close, { key: "later", className: "dshp-btn dshp-btn-sm dshp-btn-ghost" }, "\u7A0D\u540E"),
-        card.action ? (0, import_react5.createElement)(UpdateAction, { key: "act", action: card.action }) : null
-      ]
-    }) : null
-  );
+  return anchor ? (0, import_react_dom2.createPortal)(view, anchor) : null;
 }
 
 // packages/dsh-hub/dsh/client.source.js

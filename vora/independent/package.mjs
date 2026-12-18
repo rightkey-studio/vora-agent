@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
- * Build an independent Vora Agent installer or plugin bundle without upstream desktop scripts.
+ * Build an independent Vora Agent installer without upstream desktop scripts.
  *
  * Usage:
- *   node vora/independent/package.mjs <mac-arm64|mac-x64|win-x64|plugins> [--signed] [--dir]
- *     [--runtime <path>] [--electron-dist <path>] [--output <path>] [--skip-verify] [--skip-plugins]
+ *   node vora/independent/package.mjs <mac-arm64|mac-x64|win-x64> [--signed] [--dir]
+ *     [--runtime <path>] [--electron-dist <path>] [--output <path>] [--skip-verify]
  *
- * Artifacts land in:
- *   vora/.build/artifacts/plugins/
- *   vora/.build/artifacts/<target>/
+ * Artifacts land in vora/.build/artifacts/<target>/: the installer, the whole-app update package, the update
+ * manifest (manifest-<platform>-<arch>.json, file names relative until publish-release.mjs finish), the legacy
+ * electron-updater channel file for 0.1.8 and earlier, and checksums.
  */
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -29,18 +29,18 @@ import {
   PRODUCT_NAME,
   PRODUCT_PACKAGE_NAME,
   PRODUCT_UPDATE_CHANNEL,
-  SUPPORTED_PACKAGE_TARGETS,
+  SUPPORTED_INSTALLER_TARGETS,
 } from './brand.mjs'
 import { createBuilderConfig, MACOS_ENTITLEMENTS, parseTarget, resolveMacIdentity, resolveUpdateFeedUrl, writeAppUpdateYml, writeChecksumManifest } from './builder-config.mjs'
 import { buildClient } from './client.mjs'
 import { signRuntime } from './sign-runtime.mjs'
 import { verify } from './verify.mjs'
+import { parseRelease } from '../scripts/release-rules.mjs'
+import { updateManifestName } from '../apps/desktop/update-manifest.mjs'
 
 const VORA_ROOT = resolve(import.meta.dirname, '..')
 const REPO_ROOT = resolve(VORA_ROOT, '..')
 const BUILD_ROOT = join(VORA_ROOT, '.build')
-const PLUGIN_ARTIFACTS = join(BUILD_ROOT, 'artifacts', 'plugins')
-const VERSION_PATTERN = /^\d+\.\d+\.\d+$/u
 const EXCLUDED_APP_BASENAME = /(?:\.test\.mjs|\.md|\.d\.mts|^(?:.*-)?smoke\.mjs$|^integration\.mjs$|^node_modules$|\.m$)/u
 const isExcludedAppFile = name => name !== 'SKILL.md' && EXCLUDED_APP_BASENAME.test(name)
 const CONTENT_NATIVE_TARGETS = { 'mac-arm64': 'darwin-arm64', 'mac-x64': 'darwin-x64', 'win-x64': 'win32-x64' }
@@ -77,42 +77,15 @@ function resolveGitMetadata() {
 /**
  * Validate `vora/release.json` fields and changelog presence.
  * @param {object} [doc] Parsed release.json.
- * @returns {{ version: string, shell: string, required: boolean, installers: boolean, kind: 'installer' | 'plugins', upstream: { tag: string, commit: string } }}
+ * @returns {{ version: string, minimumVersion: string, upstream: { tag: string, commit: string } }}
  */
 export function validateRelease(doc = release) {
-  const { version, shell, required = false, installers = shell === version, upstream } = doc ?? {}
-  if (!VERSION_PATTERN.test(version ?? '') || !VERSION_PATTERN.test(shell ?? '')) {
-    throw new Error('package: release.json version and shell must be x.y.z')
-  }
-  if (typeof required !== 'boolean' || typeof installers !== 'boolean') {
-    throw new Error('package: release.json required and installers must be booleans')
-  }
+  const { version, minimumVersion, upstream } = parseRelease(doc)
   const changelogPath = join(VORA_ROOT, 'packages', 'dsh-hub', 'changelog', `${version}.md`)
   if (!existsSync(changelogPath)) {
     throw new Error(`package: missing changelog entry ${changelogPath}`)
   }
-  return {
-    version,
-    shell,
-    required,
-    installers,
-    kind: installers ? 'installer' : 'plugins',
-    upstream,
-  }
-}
-
-/**
- * Pack the preinstalled plugin tarballs into `vora/.build/artifacts/plugins/`.
- * @returns {string[]} Copied plugin tarball filenames.
- */
-export function packPreinstalledPlugins() {
-  runProcess(process.execPath, [join(VORA_ROOT, 'scripts', 'pack-plugins.mjs')])
-  const tarballsDir = join(BUILD_ROOT, 'plugin-tarballs')
-  rmSync(PLUGIN_ARTIFACTS, { recursive: true, force: true, maxRetries: 4, retryDelay: 100 })
-  mkdirSync(PLUGIN_ARTIFACTS, { recursive: true })
-  const files = readdirSync(tarballsDir).filter(file => file.endsWith('.tgz')).sort()
-  for (const file of files) copyFileSync(join(tarballsDir, file), join(PLUGIN_ARTIFACTS, file))
-  return files
+  return { version, minimumVersion, upstream }
 }
 
 /**
@@ -277,6 +250,29 @@ async function loadElectronBuilder() {
  * @param {string} version Product version.
  * @returns {string[]} Published filenames.
  */
+/**
+ * The update manifest of one packaged target, naming its files by file name; publish-release.mjs finish turns
+ * them into release asset URLs and sets the release moment.
+ * @param {{ os: 'darwin' | 'win32', arch: string }} parsed The parsed target.
+ * @param {{ version: string, minimumVersion: string }} rel release.json.
+ * @param {Array<{ file: string, sha256: string, size: number }>} entries Checksums of the published files.
+ * @returns {{ name: string, manifest: object }}
+ */
+export function targetUpdateManifest(parsed, rel, entries) {
+  const one = extension => {
+    const matches = entries.filter(entry => entry.file.endsWith(extension))
+    if (matches.length !== 1) throw new Error(`package: expected one ${extension} for ${parsed.os}-${parsed.arch}, found ${matches.length}`)
+    const [{ file, sha256, size }] = matches
+    return { url: file, sha256, size }
+  }
+  const pack = parsed.os === 'darwin' ? one('.zip') : one('.exe')
+  const installer = parsed.os === 'darwin' ? one('.dmg') : pack
+  return {
+    name: updateManifestName(parsed.os, parsed.arch),
+    manifest: { version: rel.version, minimumVersion: rel.minimumVersion, releasedAt: new Date().toISOString(), package: pack, installer },
+  }
+}
+
 export function selectPublishedArtifacts(directory, version) {
   return readdirSync(directory)
     .filter(file =>
@@ -359,7 +355,6 @@ export async function stageContentNative({ target, outputDir, signed = false, id
  *   electronDist?: string,
  *   outputDir?: string,
  *   skipVerify?: boolean,
- *   skipPlugins?: boolean,
  *   env?: NodeJS.ProcessEnv,
  * }} options
  */
@@ -372,30 +367,14 @@ export async function packageTarget(options) {
     electronDist,
     outputDir: providedOutput,
     skipVerify = false,
-    skipPlugins = false,
     env = process.env,
   } = options
 
-  if (!SUPPORTED_PACKAGE_TARGETS.includes(target)) {
-    throw new Error(`package: target must be one of ${SUPPORTED_PACKAGE_TARGETS.join(', ')}`)
+  if (!SUPPORTED_INSTALLER_TARGETS.includes(target)) {
+    throw new Error(`package: target must be one of ${SUPPORTED_INSTALLER_TARGETS.join(', ')}`)
   }
 
   const rel = validateRelease()
-  if (target === 'plugins' && rel.kind !== 'plugins') {
-    throw new Error(`package: release.json builds installers for ${rel.version}`)
-  }
-  if (target !== 'plugins' && !dir && rel.kind !== 'installer') {
-    throw new Error(`package: release.json sets installers to false, so ${rel.version} ships plugins only`)
-  }
-
-  if (!skipPlugins) {
-    const tarballs = packPreinstalledPlugins()
-    if (target === 'plugins') {
-      return { target, version: rel.version, outputDir: PLUGIN_ARTIFACTS, artifacts: tarballs }
-    }
-  } else if (target === 'plugins') {
-    throw new Error('package: --skip-plugins cannot be used with the plugins target')
-  }
 
   const parsed = parseTarget(target)
   const workDir = join(BUILD_ROOT, 'independent', target)
@@ -497,6 +476,8 @@ export async function packageTarget(options) {
     version: rel.version,
     signed,
   })
+  const update = targetUpdateManifest(parsed, rel, checksums.entries)
+  writeFileSync(join(finalOut, update.name), JSON.stringify(update.manifest, null, 2) + '\n')
 
   if (!skipVerify) {
     const { verifyInstaller } = await import('./verify-installer.mjs')
@@ -508,7 +489,7 @@ export async function packageTarget(options) {
     version: rel.version,
     outputDir: finalOut,
     dir: false,
-    artifacts: [...published, 'SHA256SUMS.txt', 'checksums.json'],
+    artifacts: [...published, update.name, 'SHA256SUMS.txt', 'checksums.json'],
     checksums: checksums.entries,
   }
 }
@@ -522,7 +503,6 @@ if (import.meta.main) {
       'electron-dist': { type: 'string' },
       output: { type: 'string' },
       'skip-verify': { type: 'boolean', default: false },
-      'skip-plugins': { type: 'boolean', default: false },
     },
     allowPositionals: true,
   })
@@ -535,7 +515,6 @@ if (import.meta.main) {
     electronDist: values['electron-dist'],
     outputDir: values.output,
     skipVerify: values['skip-verify'],
-    skipPlugins: values['skip-plugins'],
   })
   console.log(`package: ${result.target} ${result.version} -> ${result.outputDir}`)
   for (const file of result.artifacts) console.log(`  ${join(result.outputDir, file)}`)

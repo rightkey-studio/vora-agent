@@ -6,10 +6,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import test from 'node:test'
-import yaml from 'js-yaml'
 import { PRODUCT_RELEASES_URL } from '../../independent/brand.mjs'
 import { createUpdateService, FIRST_CHECK_DELAY_MS, updateView } from './update-service.mjs'
-import { createDesktopUpdater, MAX_INSTALL_FAILURES, parseChannelManifest } from './updater.mjs'
+import { parseUpdateManifest } from './update-manifest.mjs'
+import { createDesktopUpdater, MAX_INSTALL_FAILURES } from './updater.mjs'
 
 function tempDir(t) {
   const dir = mkdtempSync(join(tmpdir(), 'vora-update-service-'))
@@ -17,11 +17,11 @@ function tempDir(t) {
   return dir
 }
 
-function release(version, extra = {}) {
+function release(version, { minimumVersion = '0.1.0' } = {}) {
   const payload = Buffer.from(`vora-agent ${version} payload `.repeat(64))
   const artifact = `vora-agent-${version}-mac-arm64-update.zip`
-  const sha512 = createHash('sha512').update(payload).digest('base64')
-  return { version, payload, artifact, yaml: yaml.dump({ version, ...extra, path: artifact, sha512, files: [{ url: artifact, sha512, size: payload.length }] }) }
+  const file = { url: artifact, sha256: createHash('sha256').update(payload).digest('hex'), size: payload.length }
+  return { version, payload, artifact, text: JSON.stringify({ version, minimumVersion, releasedAt: '2026-12-18T08:00:00.000Z', package: file, installer: file }) }
 }
 
 /** A feed whose offered release the test swaps; downloads can be held open to model a slow network. */
@@ -35,7 +35,7 @@ function feed(initial) {
       return () => { state.hold = null; resume() }
     },
     async fetchStream(url) {
-      if (url.endsWith('/nightly-mac.yml')) return Readable.from([Buffer.from(state.current.yaml)])
+      if (url.endsWith('/manifest-darwin-arm64.json')) return Readable.from([Buffer.from(state.current.text)])
       const item = [...state.releases.values()].find(entry => url.endsWith('/' + entry.artifact))
       if (!item) throw new Error('unexpected ' + url)
       // Like a socket, the stream can be destroyed while it waits for more bytes.
@@ -51,7 +51,7 @@ function feed(initial) {
 
 function updater(t, source, options = {}) {
   return createDesktopUpdater({
-    currentVersion: '0.1.9', platform: 'darwin', manifest: { voraUnsigned: false },
+    currentVersion: '0.1.9', platform: 'darwin', arch: 'arm64', manifest: { voraUnsigned: false },
     stagingDir: options.stagingDir ?? tempDir(t), feedUrl: 'https://updates.example.com/',
     fetchStream: source.fetchStream, applyInstall: async () => {}, ...options,
   })
@@ -68,11 +68,11 @@ function manualTimers() {
   }
 }
 
-test('the feed may name a minimumVersion no newer than its version', () => {
-  assert.equal(parseChannelManifest(release('0.2.0', { minimumVersion: '0.1.9' }).yaml).minimumVersion, '0.1.9')
-  assert.equal(parseChannelManifest(release('0.2.0').yaml).minimumVersion, null)
-  assert.throws(() => parseChannelManifest(release('0.2.0', { minimumVersion: '0.3.0' }).yaml), /invalid minimumVersion/)
-  assert.throws(() => parseChannelManifest(release('0.2.0', { minimumVersion: 'soon' }).yaml), /invalid minimumVersion/)
+test('the feed names a minimumVersion no newer than its version', () => {
+  assert.equal(parseUpdateManifest(release('0.2.0', { minimumVersion: '0.1.9' }).text).minimumVersion, '0.1.9')
+  assert.throws(() => parseUpdateManifest(release('0.2.0', { minimumVersion: undefined }).text.replace('"minimumVersion":"0.1.0",', '')), /invalid minimumVersion/)
+  assert.throws(() => parseUpdateManifest(release('0.2.0', { minimumVersion: '0.3.0' }).text), /invalid minimumVersion/)
+  assert.throws(() => parseUpdateManifest(release('0.2.0', { minimumVersion: 'soon' }).text), /invalid minimumVersion/)
 })
 
 test('a minimumVersion above the running version is remembered, and blocks the next launch only while the feed is reachable', async t => {
@@ -231,14 +231,14 @@ test('aborting a real HTTP download that stalls mid-body settles at once and sta
   const { existsSync } = await import('node:fs')
   const item = release('0.2.0')
   const server = createServer((request, response) => {
-    if (request.url.endsWith('/nightly-mac.yml')) return response.end(item.yaml)
+    if (request.url.endsWith('/manifest-darwin-arm64.json')) return response.end(item.text)
     response.writeHead(200, { 'content-length': item.payload.length })
     response.write(item.payload.subarray(0, 16))
   })
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
   t.after(() => { server.closeAllConnections(); server.close() })
   const stagingDir = tempDir(t)
-  const instance = createDesktopUpdater({ currentVersion: '0.1.9', platform: 'darwin', manifest: {}, stagingDir,
+  const instance = createDesktopUpdater({ currentVersion: '0.1.9', platform: 'darwin', arch: 'arm64', manifest: {}, stagingDir,
     feedUrl: `http://127.0.0.1:${server.address().port}/`, applyInstall: async () => {} })
   await instance.checkForUpdates()
   const controller = new AbortController()

@@ -33,12 +33,15 @@ export const PRODUCT_HOME_DIRECTORY = '.vora-agent'
 /** Managed independent profile directory name under `<home>/profiles/`. */
 export const PRODUCT_PROFILE_NAME = 'vora-desktop'
 
-/** Update channel name used in nightly(-mac).yml and app-update.yml. */
+/**
+ * Channel name of the electron-updater files (nightly(-mac).yml, app-update.yml) that 0.1.8 and earlier read to find
+ * a new installer; the independent client reads the JSON manifests (apps/desktop/update-manifest.mjs) instead.
+ */
 export const PRODUCT_UPDATE_CHANNEL = 'nightly'
 
 /**
- * Generic electron-updater feed: a rolling GitHub release whose channel files point at
- * the versioned release assets. Anonymous downloads require a public repository.
+ * The update feed: a rolling GitHub release holding the update manifests and the legacy channel files, which
+ * point at the versioned release assets. Anonymous downloads require a public repository.
  */
 export const PRODUCT_UPDATE_FEED_URL = 'https://github.com/rightkey-studio/vora-agent/releases/download/update-feed/'
 
@@ -48,26 +51,11 @@ export const PRODUCT_RELEASES_URL = 'https://github.com/rightkey-studio/vora-age
 /** Test-only override of the packaged feed, for exercising updates against a local mirror. */
 export const PRODUCT_UPDATE_FEED_OVERRIDE_ENV = 'VORA_AGENT_UPDATE_FEED_URL'
 
-/** Environment variable through which the Host learns the installed shell's product version. */
-export const PRODUCT_SHELL_VERSION_ENV = 'VORA_AGENT_SHELL_VERSION'
-
-/** Environment variable through which the Host learns the update feed in effect, where the Hub reads plugins.json. */
-export const PRODUCT_FEED_URL_ENV = 'VORA_AGENT_FEED_URL'
-
-/** Environment variable naming where the Hub stages a downloaded plugin update for the next launch to apply. */
-export const PRODUCT_PLUGIN_STAGING_ENV = 'VORA_AGENT_PLUGIN_STAGING'
-
-/** Directory under the Harness home where plugin updates are staged; on the profile's volume so swaps are renames. */
-export const PRODUCT_PLUGIN_STAGING_DIRECTORY = 'vora-updates'
-
 /** Vora Agent runs no mandatory-update policy service. */
 export const PRODUCT_MANDATORY_UPDATE_POLICY = false
 
 /** Supported installer targets. */
 export const SUPPORTED_INSTALLER_TARGETS = Object.freeze(['mac-arm64', 'mac-x64', 'win-x64'])
-
-/** Supported packaging CLI targets. */
-export const SUPPORTED_PACKAGE_TARGETS = Object.freeze([...SUPPORTED_INSTALLER_TARGETS, 'plugins'])
 
 /** Preinstalled plugin bundles in Host activation order. */
 export const PRODUCT_PREINSTALLED_BUNDLES = Object.freeze([

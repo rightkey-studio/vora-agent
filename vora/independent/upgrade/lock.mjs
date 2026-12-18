@@ -260,7 +260,7 @@ export function verifyReleaseLockConsistency(lockData, releaseData) {
 }
 
 /**
- * Verify that bumping Vora-only client release fields (`version`, `shell`, `installers`, `required`)
+ * Verify that bumping Vora-only client release fields (`version`, `minimumVersion`)
  * leaves the runtime `lockDigest` invariant.
  * @param {object} lockData Parsed runtime-lock.json.
  * @param {object} beforeRelease Release manifest before Vora-only bump.

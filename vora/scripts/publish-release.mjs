@@ -8,22 +8,19 @@
  * them between jobs as workflow artifacts, whose storage quota a single installer already fills.
  * - draft: opens the draft release v<version>. Run it once, before any stage: drafts are not unique by tag,
  *   so parallel jobs that each created one would publish into different drafts.
- * - stage: uploads artifact directories (a target such as mac-arm64, or plugins) to the draft. Each file is
- *   uploaded on its own with retries (large uploads to GitHub can be reset mid-way); a file already there at
- *   its full size is skipped and a partial one replaced, so a failed stage is rerun as it is. A target's
- *   update channel files are uploaded under `<target>.<file>` for finish to merge.
- * - finish: reads the staged channel files and plugin tarballs back from the draft, checks that every file
- *   they name was uploaded at its full size, and then
- *   1. rewrites the channel files so each entry points at the release's assets by absolute URL and merges
- *      the two macOS architectures into one nightly-mac.yml (electron-updater picks the file whose name
- *      matches the running architecture);
- *   2. writes plugins.json, the plugin set's feed (vora/docs/dsh-plugin/updates.md);
- *   3. sets the notes (the version's changelog entry first), removes the staged channel files and
- *      publishes the draft as a pre-release;
- *   4. uploads the channel files and plugins.json to the rolling `update-feed` release that
- *      PRODUCT_UPDATE_FEED_URL names.
- * A plugins-only release (release.json `installers` false) stages the tarballs alone; the installer
- * channel files keep naming the installer it runs on.
+ * - stage: uploads installer target directories (such as mac-arm64) to the draft. Each file is uploaded on its
+ *   own with retries (large uploads to GitHub can be reset mid-way); a file already there at its full size is
+ *   skipped and a partial one replaced, so a failed stage is rerun as it is. A target's feed files (its update
+ *   manifest and legacy channel files) are uploaded under `<target>.<file>` for finish to rewrite.
+ * - finish: reads the staged feed files back from the draft, checks that every file they name was uploaded at
+ *   its full size, and then
+ *   1. rewrites each update manifest (manifest-<platform>-<arch>.json, read by apps/desktop/updater.mjs) so its
+ *      files point at the release's assets by absolute URL, and stamps the release moment;
+ *   2. rewrites the legacy channel files the same way and merges the two macOS architectures into one
+ *      nightly-mac.yml: copies at 0.1.8 and earlier find new versions only through electron-updater;
+ *   3. sets the notes (the version's changelog entry first), removes the staged feed files and publishes the
+ *      draft as a pre-release;
+ *   4. uploads the feed files to the rolling `update-feed` release that PRODUCT_UPDATE_FEED_URL names.
  * Requires the gh CLI authenticated with contents: write.
  */
 import { execFileSync } from 'node:child_process'
@@ -33,12 +30,12 @@ import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { PRODUCT_UPDATE_FEED_URL } from '../independent/brand.mjs'
-import releaseManifest from '../release.json' with { type: 'json' }
+import { parseUpdateManifest } from '../apps/desktop/update-manifest.mjs'
 import { releaseNotes } from './changelog.mjs'
-import { pluginFeed, productRelease } from './plugin-release.mjs'
+import { checkedRelease } from './release-rules.mjs'
 
-const PRODUCT_VERSION = releaseManifest.version
-const PRODUCT_UPSTREAM = releaseManifest.upstream
+const release = checkedRelease()
+const PRODUCT_VERSION = release.version
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const ARTIFACTS = join(ROOT, 'vora', '.build', 'artifacts')
@@ -54,7 +51,7 @@ const repo = values.repo ?? feedMatch[1]
 const tag = `v${PRODUCT_VERSION}`
 const gh = (...args) => execFileSync('gh', args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] })
 const assetUrl = (file) => `https://github.com/${repo}/releases/download/${tag}/${encodeURIComponent(file)}`
-const CHANNEL = /^(?<target>[^.]+)\.(?<file>[^/]+\.yml)$/u
+const FEED_FILE = /^(?<target>[^.]+)\.(?<file>nightly(?:-mac)?\.yml|manifest-[a-z0-9]+-[a-z0-9]+\.json)$/u
 
 const listReleases = () => JSON.parse(gh('api', `repos/${repo}/releases?per_page=100`))
 /** The one draft of this version; finish and stage refuse to guess between several. */
@@ -91,7 +88,7 @@ function openDraft() {
 }
 
 function stage(names) {
-  if (names.length === 0) throw new Error('publish: stage needs the artifact directories to upload, such as mac-arm64 or plugins')
+  if (names.length === 0) throw new Error('publish: stage needs the installer target directories to upload, such as mac-arm64')
   draftRelease()
   const channels = join(ROOT, 'vora', '.build', 'staged-channels')
   rmSync(channels, { recursive: true, force: true })
@@ -101,7 +98,7 @@ function stage(names) {
     if (!existsSync(directory)) throw new Error(`publish: ${directory} is missing; run package.mjs ${name} first`)
     for (const file of readdirSync(directory)) {
       const path = join(directory, file)
-      if (!file.endsWith('.yml')) { upload(tag, path, { resume: true }); continue }
+      if (!FEED_FILE.test(`${name}.${file}`)) { upload(tag, path, { resume: true }); continue }
       const staged = join(channels, `${name}.${file}`)
       writeFileSync(staged, readFileSync(path))
       upload(tag, staged, { resume: false })
@@ -111,31 +108,45 @@ function stage(names) {
 
 function finish() {
   const yaml = createRequire(join(ROOT, 'vora', 'package.json'))('js-yaml')
-  const release = productRelease()
   const draft = draftRelease()
   const uploaded = new Map(draft.assets.filter(asset => asset.state === 'uploaded').map(asset => [asset.name, asset.size]))
   const work = join(ROOT, 'vora', '.build', 'release')
   rmSync(work, { recursive: true, force: true })
-  const plugins = join(work, 'plugins')
-  mkdirSync(plugins, { recursive: true })
   const download = (pattern, directory) => gh('release', 'download', tag, '--repo', repo, '--pattern', pattern, '--dir', directory, '--clobber')
-  if (![...uploaded.keys()].some(name => name.endsWith('.tgz'))) throw new Error(`publish: the draft of ${tag} holds no plugin tarballs; stage plugins first`)
-  download('*.tgz', plugins)
-  const staged = draft.assets.map(asset => asset.name).filter(name => CHANNEL.test(name))
-  if (release.kind === 'installer' && staged.length === 0) throw new Error(`publish: the draft of ${tag} holds no update channel files; stage the installer targets first`)
-  if (release.kind === 'plugins' && staged.length > 0) throw new Error(`publish: ${tag} is a plugins-only release, but installer channel files were staged: ${staged.join(', ')}`)
+  const staged = draft.assets.map(asset => asset.name).filter(name => FEED_FILE.test(name))
+  const targets = new Set(staged.map(name => FEED_FILE.exec(name).groups.target))
+  if (targets.size === 0) throw new Error(`publish: the draft of ${tag} holds no update feed files; stage the installer targets first`)
+  for (const target of targets) {
+    const kinds = staged.filter(name => name.startsWith(`${target}.`)).map(name => FEED_FILE.exec(name).groups.file)
+    if (!kinds.some(file => file.endsWith('.json')) || !kinds.some(file => file.endsWith('.yml'))) {
+      throw new Error(`publish: ${target} staged ${kinds.join(', ')}; it needs its update manifest and its channel file`)
+    }
+  }
   const channels = join(work, 'channels')
   mkdirSync(channels, { recursive: true })
   for (const name of staged) download(name, channels)
+  const held = (source, file, size) => {
+    if (uploaded.get(file) !== size) throw new Error(`publish: ${source} names ${file}, which the draft does not hold at ${size} bytes`)
+  }
 
+  const releasedAt = new Date().toISOString()
+  const manifests = new Map()
   const feeds = new Map()
   for (const name of staged) {
-    const { target, file } = CHANNEL.exec(name).groups
-    const info = yaml.load(readFileSync(join(channels, name), 'utf8'))
-    if (info.version !== PRODUCT_VERSION) throw new Error(`publish: ${target}/${file} describes ${info.version}, not ${PRODUCT_VERSION}`)
-    for (const entry of info.files) {
-      if (uploaded.get(entry.url) !== entry.size) throw new Error(`publish: ${target}/${file} names ${entry.url}, which the draft does not hold at ${entry.size} bytes`)
+    const { target, file } = FEED_FILE.exec(name).groups
+    const text = readFileSync(join(channels, name), 'utf8')
+    if (file.endsWith('.json')) {
+      const manifest = parseUpdateManifest(text)
+      if (manifest.version !== PRODUCT_VERSION) throw new Error(`publish: ${target}/${file} describes ${manifest.version}, not ${PRODUCT_VERSION}`)
+      if (manifest.minimumVersion !== release.minimumVersion) throw new Error(`publish: ${target}/${file} sets minimumVersion ${manifest.minimumVersion}, not release.json's ${release.minimumVersion}`)
+      if (manifests.has(file)) throw new Error(`publish: two targets staged ${file}`)
+      const absolute = entry => { held(`${target}/${file}`, entry.url, entry.size); return { ...entry, url: assetUrl(entry.url) } }
+      manifests.set(file, { ...manifest, releasedAt, package: absolute(manifest.package), installer: absolute(manifest.installer) })
+      continue
     }
+    const info = yaml.load(text)
+    if (info.version !== PRODUCT_VERSION) throw new Error(`publish: ${target}/${file} describes ${info.version}, not ${PRODUCT_VERSION}`)
+    for (const entry of info.files) held(`${target}/${file}`, entry.url, entry.size)
     const files = info.files.map(entry => ({ ...entry, url: assetUrl(entry.url) }))
     const merged = feeds.get(file)
     feeds.set(file, merged === undefined
@@ -149,27 +160,29 @@ function finish() {
     writeFileSync(path, yaml.dump(info, { lineWidth: -1, noRefs: true }))
     return path
   })
-  const pluginFeedPath = join(feedDirectory, 'plugins.json')
-  writeFileSync(pluginFeedPath, JSON.stringify(pluginFeed(plugins, assetUrl), null, 2) + '\n')
-  feedFiles.push(pluginFeedPath)
+  for (const [file, manifest] of manifests) {
+    const text = JSON.stringify(manifest, null, 2) + '\n'
+    parseUpdateManifest(text)
+    const path = join(feedDirectory, file)
+    writeFileSync(path, text)
+    feedFiles.push(path)
+  }
 
   const previous = gh('release', 'list', '--repo', repo, '--limit', '100', '--exclude-drafts', '--json', 'tagName', '--jq', '.[].tagName')
     .split('\n').filter(name => /^v\d/u.test(name) && name !== tag)[0]
   const generated = values['dry-run'] ? '' : JSON.parse(gh('api', `repos/${repo}/releases/generate-notes`, '-f', `tag_name=${tag}`,
     ...(previous === undefined ? [] : ['-f', `previous_tag_name=${previous}`]))).body
   const notes = `${releaseNotes()}\n`
-    + (release.kind === 'plugins'
-      ? `插件更新：已安装 ${release.shell} 及以后版本的 Vora Agent 会自动下载，重启后生效；这一版没有新的安装包。\n\n`
-      : `基于 DeepSeek Harness ${PRODUCT_UPSTREAM.tag}（commit ${PRODUCT_UPSTREAM.commit.slice(0, 7)}）。\n\n`
-        + (release.shell === release.version ? ''
-          : `已安装 ${release.shell} 及以后版本的 Vora Agent 会自动下载插件更新，重启后生效，不必重装安装包。\n\n`)
-        + '安装包未签名：macOS 首次打开需在「系统设置 → 隐私与安全性」中允许；Windows 会出现 SmartScreen 提示。\n\n')
+    + `基于 DeepSeek Harness ${release.upstream.tag}（commit ${release.upstream.commit.slice(0, 7)}）。\n\n`
+    + (release.minimumVersionReason === undefined ? ''
+      : `${release.minimumVersion} 以前的版本已停止支持，打开后会先更新：${release.minimumVersionReason}\n\n`)
+    + '安装包未签名：macOS 首次打开需在「系统设置 → 隐私与安全性」中允许；Windows 会出现 SmartScreen 提示。\n\n'
     + generated
   const notesPath = join(work, 'notes.md')
   writeFileSync(notesPath, notes)
 
   const published = draft.assets.length - staged.length
-  console.log(`publish: ${tag} (${release.kind}) to ${repo}\n  assets: ${published}\n  feed: ${feedFiles.map(file => basename(file)).join(', ')}`)
+  console.log(`publish: ${tag} (minimumVersion ${release.minimumVersion}) to ${repo}\n  assets: ${published}\n  feed: ${feedFiles.map(file => basename(file)).join(', ')}`)
   if (values['dry-run']) return
   for (const name of staged) gh('release', 'delete-asset', tag, name, '--repo', repo, '--yes')
   gh('release', 'edit', tag, '--repo', repo, '--notes-file', notesPath, '--draft=false', '--prerelease')

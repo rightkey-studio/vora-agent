@@ -175,7 +175,7 @@ assert.match(clientBundle, /window\.__ModuleLoader__\.load/)
   // the revision; count 9 stands for any value the host refuses.
   // The changelog route (./updates.js) answers from a fixture; its own rules are checked on the Host above.
   const changelogEntry = (version, title, body) => ({ version, date: '2026-12-09', time: '12:00:00', type: 'fix', title, body })
-  const updates = { current: '0.1.2', shell: '0.1.2', plugins: '0.1.2', entries: [changelogEntry('0.1.2', '新版本标题', '一句话\n- 分点甲'), changelogEntry('0.1.1', '旧版本标题', '旧的')] }
+  const updates = { current: '0.1.2', entries: [changelogEntry('0.1.2', '新版本标题', '一句话\n- 分点甲'), changelogEntry('0.1.1', '旧版本标题', '旧的')] }
   updates.unseen = updates.entries.slice(0, 1)
   const updatesPosts = []
   const fetch = async (path, init) => {
@@ -476,7 +476,7 @@ assert.doesNotMatch(clientSource, /--sdsh-/, 'the Hub reads the Vora contract on
   const { tmpdir } = await import('node:os')
   const { join } = await import('node:path')
   const { parseEntry, readChangelog } = await import('../packages/dsh-hub/dsh/changelog.js')
-  const { updatesSummary, markSeen, versions } = await import('../packages/dsh-hub/dsh/updates.js')
+  const { updatesSummary, markSeen } = await import('../packages/dsh-hub/dsh/updates.js')
   const entry = (version, date = '2026-12-10', time = '10:00:00', extra = '') => `---\nversion: ${version}\ndate: ${date}\ntime: ${time}\ntype: fix\ntitle: 标题\n${extra}---\n正文`
   assert.equal(parseEntry(entry('1.0.0').replaceAll('\n', '\r\n'), '1.0.0.md').title, '标题')
   for (const [text, file, rule] of [[entry('1.0.0'), '1.0.1.md', /file name/], [entry('1.0'), '1.0.md', /x\.y\.z/], [entry('1.0.0').replace('fix', 'bug'), '1.0.0.md', /type/],
@@ -502,156 +502,34 @@ assert.doesNotMatch(clientSource, /--sdsh-/, 'the Hub reads the Vora contract on
     await writeFile(join(directory, '1.0.1.md'), entry('1.0.1', '2026-12-11'))
     await writeFile(join(directory, '1.0.2.md'), entry('1.0.2', '2026-12-12'))
     const stateFile = join(directory, 'state', 'updates.json')
-    const environment = { VORA_AGENT_SHELL_VERSION: '1.0.1' }
-    assert.equal(versions({ VORA_AGENT_SHELL_VERSION: 'junk' }).shell, null)
-    const first = updatesSummary({ environment, stateFile, changelogDir: directory })
+    const running = { current: '1.0.1' }
+    const first = updatesSummary({ ...running, stateFile, changelogDir: directory })
     assert.deepEqual([first.current, first.entries.map(item => item.version), first.unseen], ['1.0.1', ['1.0.1', '1.0.0'], []], 'a first launch shows nothing and hides entries above the running version')
     await writeFile(stateFile, JSON.stringify({ seen: '1.0.0' }))
-    assert.deepEqual(updatesSummary({ environment, stateFile, changelogDir: directory }).unseen.map(item => item.version), ['1.0.1'])
-    markSeen('1.0.1', { environment, stateFile })
-    markSeen('1.0.0', { environment, stateFile })
-    assert.deepEqual(updatesSummary({ environment, stateFile, changelogDir: directory }).unseen, [], 'the record never moves backwards')
-    assert.throws(() => markSeen('1.0.2', { environment, stateFile }), /newer/)
-    assert.throws(() => markSeen('x', { environment, stateFile }), /invalid/)
+    assert.deepEqual(updatesSummary({ ...running, stateFile, changelogDir: directory }).unseen.map(item => item.version), ['1.0.1'])
+    markSeen('1.0.1', { ...running, stateFile })
+    markSeen('1.0.0', { ...running, stateFile })
+    assert.deepEqual(updatesSummary({ ...running, stateFile, changelogDir: directory }).unseen, [], 'the record never moves backwards')
+    assert.throws(() => markSeen('1.0.2', { ...running, stateFile }), /newer/)
+    assert.throws(() => markSeen('x', { ...running, stateFile }), /invalid/)
     await writeFile(stateFile, '{corrupt')
-    assert.deepEqual(updatesSummary({ environment, stateFile, changelogDir: directory }).unseen, [], 'a corrupt record counts as a first launch')
+    assert.deepEqual(updatesSummary({ ...running, stateFile, changelogDir: directory }).unseen, [], 'a corrupt record counts as a first launch')
   } finally {
     await rm(directory, { recursive: true, force: true })
   }
 }
 
-// Plugin hot updates (vora/docs/dsh-plugin/updates.md): feed checks, download verification and staging.
-{
-  const { mkdtemp, mkdir, writeFile, readFile, readdir, rm } = await import('node:fs/promises')
-  const { tmpdir } = await import('node:os')
-  const { join } = await import('node:path')
-  const { createHash } = await import('node:crypto')
-  const { execFileSync } = await import('node:child_process')
-  const { createServer } = await import('node:http')
-  const { createPluginUpdater, httpGet, parseFeed, parseWindowsProxyServer, proxyBypassed } = await import('../packages/dsh-hub/dsh/plugin-updates.js')
-  assert.equal(parseWindowsProxyServer('127.0.0.1:10808', 'https'), 'http://127.0.0.1:10808')
-  assert.equal(parseWindowsProxyServer('http=127.0.0.1:8080;https=127.0.0.1:8443', 'https'), 'http://127.0.0.1:8443')
-  assert.equal(parseWindowsProxyServer('http=127.0.0.1:8080', 'https'), 'http://127.0.0.1:8080')
-  assert.equal(parseWindowsProxyServer('', 'https'), null)
-  assert.equal(proxyBypassed('127.0.0.1', []), true)
-  assert.equal(proxyBypassed('github.com', ['*.github.com']), true)
-  assert.equal(proxyBypassed('objects.githubusercontent.com', ['localhost', '<local>', '*.internal']), false)
-  assert.equal(proxyBypassed('intranet', ['<local>']), true)
-  const root = await mkdtemp(join(tmpdir(), 'hub-plugin-updates-'))
-  // A real HTTP server: the updater's client is node:http, and release assets redirect to a CDN that may close the connection.
-  let feed, downloads = 0, corrupt = false
-  const tarballs = new Map()
-  const server = createServer((request, response) => {
-    const path = new URL(request.url, 'http://feed.test').pathname
-    if (path === '/plugins.json') return response.writeHead(200, { 'content-type': 'application/json', connection: 'close' }).end(JSON.stringify(feed))
-    if (path.startsWith('/release/')) return response.writeHead(302, { location: '/cdn/' + path.slice('/release/'.length) }).end()
-    if (path === '/loop') return response.writeHead(302, { location: '/loop' }).end()
-    if (path === '/stall') { response.writeHead(200); response.write('x'); return }
-    const bytes = tarballs.get(path.slice('/cdn/'.length))
-    if (bytes === undefined) return response.writeHead(404).end()
-    downloads++
-    const body = Buffer.from(bytes)
-    if (corrupt) body[body.length - 1] ^= 1
-    response.writeHead(200, { 'content-length': body.length, connection: 'close' })
-    response.write(body.subarray(0, 10))
-    setTimeout(() => response.end(body.subarray(10)), 5)
-  })
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
-  const origin = `http://127.0.0.1:${server.address().port}`
-  try {
-    const names = ['@dsh-plugins/dsh-hub', '@dsh-plugins/dsh-theme']
-    for (const name of names) {
-      const source = join(root, 'source', name.split('/')[1], 'package')
-      await mkdir(source, { recursive: true })
-      await writeFile(join(source, 'package.json'), JSON.stringify({ name, version: '0.1.3' }))
-      const file = join(root, name.split('/')[1] + '.tgz')
-      execFileSync('tar', ['-czf', file, '-C', join(source, '..'), 'package'])
-      tarballs.set(name.split('/')[1] + '.tgz', await readFile(file))
-    }
-    const bytesOf = name => tarballs.get(name.split('/')[1] + '.tgz')
-    const entry = name => ({ name, url: `${origin}/release/${name.split('/')[1]}.tgz`, sha256: createHash('sha256').update(bytesOf(name)).digest('hex'), size: bytesOf(name).length })
-    const feedOf = patch => ({ version: '0.1.3', shell: '0.1.2', required: false, plugins: names.map(entry), ...patch })
-    feed = feedOf({})
-    const staging = join(root, 'staging')
-    const environment = { VORA_AGENT_SHELL_VERSION: '0.1.2', VORA_AGENT_FEED_URL: origin, VORA_AGENT_PLUGIN_STAGING: staging }
-    const quiet = { error() {} }
-    const updater = createPluginUpdater({ environment, log: quiet })
-
-    assert.equal(createPluginUpdater({ environment: {}, log: quiet }).snapshot().phase, 'off', 'off outside the Desktop')
-    for (const bad of [{ version: '1' }, { shell: '0.2.0' }, { required: 'no' }, { plugins: [] }, { plugins: [entry(names[0]), entry(names[0])] },
-      { plugins: [{ ...entry(names[0]), name: '@dsh-plugins/../x' }] }, { plugins: [{ ...entry(names[0]), url: 'file:///etc/passwd' }] }, { plugins: [{ ...entry(names[0]), sha256: 'x' }] }]) {
-      assert.throws(() => parseFeed(feedOf(bad)), /plugins\.json/)
-    }
-    // The feed carries the new version's changelog entry, so installed copies can show it before they have it.
-    const note = '---\nversion: 0.1.3\ndate: 2026-12-10\ntime: 10:00:00\nsummary: 摘要\n---\n## 🔄 标题\n@a\n细节'
-    assert.equal(parseFeed(feedOf({ changelog: note })).entry.sections[0].title, '标题')
-    assert.equal(parseFeed(feedOf({})).entry, null)
-    assert.throws(() => parseFeed(feedOf({ changelog: note.replace('0.1.3', '0.1.4') })), /changelog: 0\.1\.4\.md|changelog: .*file name/)
-    await assert.rejects(httpGet(`${origin}/loop`), /too many redirects/)
-    await assert.rejects(httpGet(`${origin}/missing`), /answered 404/)
-    await assert.rejects(httpGet('file:///etc/passwd'), /only http/)
-    const stalled = await httpGet(`${origin}/stall`, { timeout: 100 })
-    await assert.rejects((async () => { for await (const _ of stalled); })(), 'a stalled body times out')
-    // Proxied HTTP GET: verifies full-URI forwarding and Proxy-Authorization.
-    let seenProxy = null
-    const proxyServer = createServer((req, res) => {
-      seenProxy = { url: req.url, auth: req.headers['proxy-authorization'] ?? null }
-      res.writeHead(200, { 'content-type': 'text/plain' }).end('via-proxy')
-    })
-    await new Promise(resolve => proxyServer.listen(0, '127.0.0.1', resolve))
-    try {
-      const proxied = await httpGet('http://example.invalid/feed/plugins.json', { proxy: new URL(`http://u:p@127.0.0.1:${proxyServer.address().port}`) })
-      const chunks = []; for await (const c of proxied) chunks.push(c)
-      assert.equal(Buffer.concat(chunks).toString('utf8'), 'via-proxy')
-      assert.deepEqual(seenProxy, { url: 'http://example.invalid/feed/plugins.json', auth: 'Basic dTpw' })
-    } finally { proxyServer.closeAllConnections(); proxyServer.close() }
-
-    await mkdir(join(staging, 'incoming-left-by-a-crash'), { recursive: true })
-    const [first, concurrent] = await Promise.all([updater.check(), updater.check()])
-    assert.equal(first.phase, 'ready', first.error)
-    assert.deepEqual(concurrent, first, 'a check during a check shares it')
-    assert.equal(downloads, 2)
-    assert.deepEqual((await readdir(staging)).sort(), ['staged'], 'nothing but the staged set is left, crash leftovers included')
-    assert.deepEqual(JSON.parse(await readFile(join(staging, 'staged', 'update.json'), 'utf8')), { version: '0.1.3', plugins: names })
-    assert.equal(JSON.parse(await readFile(join(staging, 'staged', 'dsh-theme', 'package.json'), 'utf8')).version, '0.1.3')
-    assert.equal((await updater.check()).phase, 'ready')
-    assert.equal(downloads, 2, 'a staged version is not downloaded again')
-
-    feed = feedOf({ version: '0.1.4', shell: '0.1.4', required: true })
-    assert.deepEqual([(await updater.check()).phase, updater.snapshot().required], ['installer', true], 'a newer installer is announced, not downloaded')
-    feed = feedOf({ version: '0.1.2' })
-    assert.equal((await updater.check()).phase, 'latest')
-
-    await rm(join(staging, 'staged'), { recursive: true })
-    feed = feedOf({}); corrupt = true
-    const failed = await updater.check()
-    assert.deepEqual([failed.phase, failed.error], ['error', '更新下载失败，稍后会再试'])
-    assert.deepEqual(await readdir(staging), [], 'a failed download leaves nothing staged')
-    corrupt = false
-    feed = feedOf({ plugins: [{ ...entry(names[0]), size: entry(names[0]).size - 1 }, entry(names[1])] })
-    assert.equal((await updater.check()).phase, 'error', 'a size the feed did not announce is refused')
-    const offline = createPluginUpdater({ environment: { ...environment, VORA_AGENT_FEED_URL: 'http://127.0.0.1:1' }, log: quiet })
-    assert.equal((await offline.check()).error, '暂时连不上更新服务器，稍后会再试')
-  } finally {
-    server.closeAllConnections()
-    server.close()
-    await rm(root, { recursive: true, force: true })
-  }
-}
-
 console.log('hub checks passed')
 
-// The update card above the account seat (vora/docs/dsh-plugin/updates.md): a staged plugin set wins over the installer.
+// The update card above the account seat (vora/docs/dsh-plugin/updates.md): a newer version from the Desktop.
 {
   const { updateCard } = await import('../packages/dsh-hub/dsh/updates-client.js')
-  const entry = { version: '0.1.8', format: 2, summary: 's', sections: [] }
-  const summary = update => ({ current: '0.1.7', update: { entry, received: 50, total: 100, ...update } })
-  assert.deepEqual(updateCard(summary({ phase: 'ready', version: '0.1.8' }), { phase: 'available', version: '0.1.9' }), { version: '0.1.8', entry, action: 'relaunch' })
-  assert.deepEqual(updateCard(summary({ phase: 'downloading', version: '0.1.8' }), null), { version: '0.1.8', entry, progress: 50 })
-  assert.deepEqual(updateCard(summary({ phase: 'installer', version: '0.1.8' }), null), { version: '0.1.8', entry, action: 'installer' })
-  assert.deepEqual(updateCard(summary({ phase: 'latest', version: '0.1.7' }), { phase: 'available', version: '0.1.8' }), { version: '0.1.8', entry, action: 'installer' })
-  assert.deepEqual(updateCard(summary({ phase: 'latest', version: '0.1.7' }), { phase: 'error', version: '0.1.8', failure: 'download' }).action, 'retry')
-  assert.equal(updateCard(summary({ phase: 'latest', version: '0.1.7' }), { phase: 'available', version: '0.1.7' }), null, 'an installer of the running version is not offered')
-  assert.equal(updateCard(summary({ phase: 'latest' }), { phase: 'idle' }), null)
+  const summary = { current: '0.1.7' }
+  assert.deepEqual(updateCard(summary, { phase: 'available', version: '0.1.8' }), { version: '0.1.8', action: 'installer' })
+  assert.deepEqual(updateCard(summary, { phase: 'downloading', version: '0.1.8', percent: 49.6 }), { version: '0.1.8', progress: 50 })
+  assert.deepEqual(updateCard(summary, { phase: 'ready', version: '0.1.8' }), { version: '0.1.8', action: 'install' })
+  assert.equal(updateCard(summary, { phase: 'error', version: '0.1.8', failure: 'download' }).action, 'retry')
+  assert.equal(updateCard(summary, { phase: 'available', version: '0.1.7' }), null, 'an installer of the running version is not offered')
+  assert.equal(updateCard(summary, { phase: 'idle' }), null)
   assert.equal(updateCard(null, null), null)
 }

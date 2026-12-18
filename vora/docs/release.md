@@ -1,26 +1,19 @@
 # 发布 Vora Agent 新版本
 
-本文是发版的执行手册：本机定版本并推送 tag，GitHub Actions（`.github/workflows/vora-release.yml`）检查、打包并发布为 GitHub 预发布版本，推进更新源，最后装到本机验收。版本号、更新源和安装包命名的设计见[发行](distribution.md)，插件热更新与更新日志见[更新与更新日志](dsh-plugin/updates.md)，合并上游后的验收项见[跟进上游](upstream-sync.md#合并前的真机验收)。脚本或工作流的行为与本文不一致时以它们为准，并在同一次改动里更新本文。
+本文是发版的执行手册：本机定版本并推送 tag，GitHub Actions（`.github/workflows/vora-release.yml`）检查、打包并发布为 GitHub 预发布版本，推进更新源，最后装到本机验收。版本号、更新源和安装包命名的设计见[发行](distribution.md)，版本规则与更新日志见[更新与更新日志](dsh-plugin/updates.md)，合并上游后的验收项见[跟进上游](upstream-sync.md#合并前的真机验收)。脚本或工作流的行为与本文不一致时以它们为准，并在同一次改动里更新本文。
 
 ## 分工
 
 - **本机只做开发**：迭代功能、修 bug、跑检查，用[开发版](Knowledge/development/development-playbook.md#vora-agent-开发版)直接从源码运行验证。本机不打包、不上传发布文件。2026-12-09 起本机经代理（Shadowrocket TUN）往 GitHub 上传时，持续约 10 秒以上的连接会被断开，几十 MB 的文件传不上去；在 CI 里打包和上传都在 GitHub 自己的网络里完成。
-- **CI 负责发版**：推送 `v<版本>` tag 触发工作流。检查跑在 macOS runner 上（插件检查要编译运行 macOS 原生组件）；安装包发布打 `mac-arm64` 与 `win-x64`（2026-12-15 起加回 Windows；`mac-x64` 在 `package.mjs` 里仍可用，恢复时在工作流的打包矩阵里加回），插件发布只打插件包。任何一个任务失败都不会发布。
+- **CI 负责发版**：推送 `v<版本>` tag 触发工作流。检查跑在 macOS runner 上（插件检查要编译运行 macOS 原生组件）；每次发版都打 `mac-arm64` 与 `win-x64`（2026-12-15 起加回 Windows；`mac-x64` 在 `package.mjs` 里仍可用，恢复时在工作流的打包矩阵里加回）。任何一个任务失败都不会发布。
 - **少发版**：功能攒够、本机验证过再发。仓库 2026-12-10 起公开，托管 runner 不计额度；之前私有时组织的 Free 套餐额度被 macOS 的 10 倍计时耗尽，发布任务直接被拒，改回私有会重现这个问题。
-- 安装包未签名（ad-hoc）。macOS 上的应用内更新不可用（[KB-278](Knowledge/development/knowledge-base.md#kb-278未签名-macos-构建的应用内更新卡在正在准备重启)）：0.1.8 起的安装包点「下载更新」会打开该版本的发布页，用户下载新 DMG 覆盖安装，profile 与数据保留。所以要求 Mac 换安装包的代价很高，`shell` 只在外壳真有改动时才提高（见下节）。
+- 安装包未签名（ad-hoc）。0.1.8 及以前的 macOS 安装包不能在应用内更新（[KB-278](Knowledge/development/knowledge-base.md#kb-278未签名-macos-构建的应用内更新卡在正在准备重启)）：点「下载更新」会打开该版本的发布页，用户下载新 DMG 覆盖安装，profile 与数据保留。独立客户端自己替换整个应用，未签名 Mac 版能否自动更新由[更新方案](Knowledge/development/independent-client-updates.md)第 4 步实测。
 
-## 两种发布
+## 版本与最低可用版本
 
-`vora/release.json` 里两个字段各管一件事，分开决定：
+`vora/release.json` 只有三个字段：`version`、`minimumVersion` 和 `upstream`（只由上游同步改写）。每次发版都打全部安装包目标，不再区分插件发布和安装包发布。
 
-- `installers`：这一版打不打安装包。`true` 是**安装包发布**，打包矩阵里的每个安装包目标和插件包一起发布；`false` 是**插件发布**，只打插件包。
-- `shell`：这套插件最低要求的安装包版本。已安装 `shell` 及以后版本的用户会在后台下载插件，点「重启生效」或下次打开时换上；更旧的必须换安装包。
-
-`shell` 只在外壳真有改动时才提高到 `version`：外壳、dsh 运行时、预装名单或插件依赖变了（自 `v<上一版的 shell>` 起 `vora/` 与 `.github/` 之外有改动，或插件依赖变了）。提高时 `installers` 必须为 `true`。其他情况都保持上一版的 `shell`，即使要打安装包，例如只为补出某个平台的安装包：这样已安装的各平台用户仍然热更新，不会全部被要求换安装包（0.1.7 只为补 Windows 安装包提高了 `shell`，所有 Mac 用户因此收不到热更新）。
-
-`node vora/scripts/plugin-release.mjs check` 执行这两条规则并输出发布种类，CI 的检查任务也先跑它：`shell` 低于 `version` 但外壳有改动，或 `shell` 提高了却没有外壳改动，都会失败并说明原因。
-
-需要旧版本立刻停用（例如后端接口不再兼容）时，把 `release.json` 的 `required` 设为 `true`：旧安装包会被挡住，直到用户换上新版本。
+`minimumVersion` 是还能继续使用的最旧版本，低于它的安装副本打开后先更新。默认沿用上一版的值；只在后端接口不再兼容、需要立即修补的安全问题或旧版本会损坏数据时提高，并在这一版更新日志的头部写一行 `minimumVersionReason: <原因>`，原因会写进 GitHub 发布说明。`node vora/scripts/release-rules.mjs check` 执行这些规则，CI 的检查任务也先跑它：缺失、格式不对、高于 `version`、低于上一个 `v*` tag 的值，或提高了却没写原因，都会失败并说明原因。
 
 ## 1. 前置条件
 
@@ -49,7 +42,7 @@ DSH_RUNTIME_ROOT=$(realpath vora/runtime/node_modules/@deepseek-ai/dsh) npm run 
 
 ## 3. 定版本并推送 tag
 
-改 `vora/release.json` 的 `version`，按上节设 `installers`，只有外壳有改动时才把 `shell` 改成同一个版本，否则保持不动（`upstream` 只由上游同步改写）；先跑 `node vora/scripts/plugin-release.mjs check` 确认；按 [changelog/README.md](../packages/dsh-hub/changelog/README.md) 新增 `vora/packages/dsh-hub/changelog/<版本>.md`。提交、打 tag 并推送；推送是对外动作，先向用户确认，用户明确要求发版时视为已确认：
+改 `vora/release.json` 的 `version`，`minimumVersion` 按上节保持或提高（`upstream` 只由上游同步改写）；先跑 `node vora/scripts/release-rules.mjs check` 确认；按 [changelog/README.md](../packages/dsh-hub/changelog/README.md) 新增 `vora/packages/dsh-hub/changelog/<版本>.md`。提交、打 tag 并推送；推送是对外动作，先向用户确认，用户明确要求发版时视为已确认：
 
 ```sh
 node vora/scripts/changelog.mjs check
@@ -68,7 +61,7 @@ gh run watch <run-id> -R rightkey-studio/vora-agent --exit-status
 gh run view <run-id> -R rightkey-studio/vora-agent --log-failed   # 失败时看出错的步骤
 ```
 
-检查约 5 分钟，mac-arm64 打包约 25 分钟（Intel 的 mac-x64 约 40 分钟）；每个打包任务打完就把自己的文件传到检查任务开好的草稿 release，发布任务只核对、合并更新源并转正。打包失败时看任务日志里的 `Package` 步骤，必要时下载 `packaging-logs-<目标>` 产物（artifact 存储配额满时这一步会失败，不影响结果），看每一步的 `events.jsonl`：`ASAR integrity verification failed` 按 KB-274 对比 ASAR 与 `dsh/desktop-runtime.json` 的 `files`；插件静默不加载、界面只有官方外观按 [KB-277](Knowledge/development/knowledge-base.md#kb-277desktop-预装插件要进运行时解析表否则静默不加载) 诊断。
+检查约 5 分钟，mac-arm64 打包约 25 分钟（Intel 的 mac-x64 约 40 分钟）；每个打包任务打完就把自己的文件传到检查任务开好的草稿 release，发布任务只核对、改写更新清单与渠道文件并转正。打包失败时看任务日志里的 `Package` 步骤，必要时下载 `packaging-logs-<目标>` 产物（artifact 存储配额满时这一步会失败，不影响结果），看每一步的 `events.jsonl`：`ASAR integrity verification failed` 按 KB-274 对比 ASAR 与 `dsh/desktop-runtime.json` 的 `files`；插件静默不加载、界面只有官方外观按 [KB-277](Knowledge/development/knowledge-base.md#kb-277desktop-预装插件要进运行时解析表否则静默不加载) 诊断。
 
 修复要提交成新的提交，版本号不变，再把 tag 移到新提交（改远端 tag 同样先向用户确认）：
 
@@ -100,7 +93,7 @@ open -a "/Applications/Vora Agent.app"
 - **已有数据**：本机 `~/.vora-agent` 的 profile 照常打开，会话与设置都在，设置「更新」里的当前版本是新版本。
 - **全新目录**：按 [KB-279](Knowledge/development/knowledge-base.md#kb-279desktop-原生欢迎窗会挡住-vora-登录舞台) 的方法，`HOME` 与 `--user-data-dir` 都指向空的临时目录启动安装版，首屏是 Vora 登录舞台，全部预装插件都已加载。
 
-**插件发布**：已装 `shell` 版本安装包的 Vora Agent 会在启动 15 秒后自己发现新版本；在设置「更新」里点「检查更新」可以立刻检查。确认出现「已就绪」，点「重启生效」后当前版本变成新版本，各插件照常加载，并弹出一次「Vora Agent 更新了」。要在发布前验证插件包，可以用本地镜像：用 `gh release download` 把插件包和 `plugins.json` 下到一个目录，把 `plugins.json` 里的地址改成镜像地址，用 `python3 -m http.server` 托管，再以 `VORA_AGENT_UPDATE_FEED_URL=http://127.0.0.1:<端口>/` 启动安装版。
+**应用内更新**：已装上一个独立客户端版本的 Vora Agent 会在窗口打开 10 秒后自己发现新版本并在后台下载，侧栏出现「新版本已就绪」，点「重启更新」后整个应用换成新版本，并弹出一次更新公告。要在推进更新源前验证，可以用本地镜像：用 `gh release download` 把更新包、安装包和本平台的 `manifest-<平台>-<架构>.json` 下到一个目录，把清单里的地址改成镜像地址，用 `python3 -m http.server` 托管，再以 `VORA_AGENT_UPDATE_FEED_URL=http://127.0.0.1:<端口>/` 启动安装版。
 
 再按[合并前的真机验收](upstream-sync.md#合并前的真机验收)逐项核对本次改动涉及的部分。验收发现问题时，修复后发下一个版本；已经发布的版本号不复用。
 
@@ -108,21 +101,21 @@ open -a "/Applications/Vora Agent.app"
 
 ```sh
 gh release view v<版本> -R rightkey-studio/vora-agent --json isPrerelease,assets -q '.isPrerelease, (.assets[].name)'
-gh release download update-feed -R rightkey-studio/vora-agent -p plugins.json -O - | head -4      # version 是新版本
-gh release download update-feed -R rightkey-studio/vora-agent -p nightly-mac.yml -O - | head -3   # 安装包发布：version 是新版本
-gh release download update-feed -R rightkey-studio/vora-agent -p nightly.yml -O - | head -3       # 安装包发布：Windows 的也是新版本
-git status -sb                                                                                    # 仍是 "## main...origin/main"
+gh release download update-feed -R rightkey-studio/vora-agent -p manifest-darwin-arm64.json -O - | head -3   # version 是新版本
+gh release download update-feed -R rightkey-studio/vora-agent -p manifest-win32-x64.json -O - | head -3      # Windows 的也是新版本
+gh release download update-feed -R rightkey-studio/vora-agent -p nightly-mac.yml -O - | head -3              # 给 0.1.8 及以前的旧版本
+git status -sb                                                                                               # 仍是 "## main...origin/main"
 ```
 
-版本 release 是预发布，有 8 个插件包；安装包发布另有每个目标的安装包、更新压缩包和 blockmap。`update-feed` 的 `plugins.json` 指向新版本，安装包发布的 `nightly-mac.yml` 与 Windows 的 `nightly.yml` 也是新版本。
+版本 release 是预发布，有每个目标的安装包、更新压缩包、blockmap 和校验和。`update-feed` 里每个平台和架构一份 `manifest-<平台>-<架构>.json`，都指向新版本；`nightly-mac.yml` 与 `nightly.yml` 也是新版本，只给 0.1.8 及以前的安装包用。
 
 ## 本机打包
 
-`node vora/scripts/package.mjs <mac-arm64|plugins>` 在本机仍然可用，只用于排查打包问题，或在 CI 之前确认插件发布的条件（`plugins` 几十秒）。本机打出的文件不上传：发布只走 CI，保证发布的产物来自 tag 指向的提交和干净的构建环境。
+`node vora/scripts/package.mjs mac-arm64` 在本机仍然可用，只用于排查打包问题。本机打出的文件不上传：发布只走 CI，保证发布的产物来自 tag 指向的提交和干净的构建环境。
 
 ## 已知缺口
 
-- **应用内更新不可用**：见「分工」。签名由用户决定。
-- **插件热更新已在线上实测**（2026-12-14，0.1.3 → 0.1.4）：每次插件发布仍要整包重下全部插件，约 72 MB，其中 `dsh-call` 约 53 MB；按内容摘要跳过没变的插件是待做的优化。仓库是公开的，提交前确认没有密钥、本机路径、内部地址和不能公开的参考资料。
-- **第一个能热更新的版本必须是安装包**：启动时替换和「重启生效」都在外壳里，0.1.2 及以前的安装包不会应用插件更新。
+- **未签名 Mac 版的应用内更新未实测**：见「分工」。签名由用户决定。仓库是公开的，提交前确认没有密钥、本机路径、内部地址和不能公开的参考资料。
+- **发布前没有自动的升级演练**：更新方案要求推进 `update-feed` 前用上一个正式版实际跑一遍「下载、替换、启动、回退」，发布脚本还没做；目前靠第 5 步的人工验收。
+- **清单没有签名**：清单靠 HTTPS 和 GitHub 发布防篡改，未签名期间计划用内置公钥校验清单签名，尚未实现。
 - **不发 Intel Mac**：三个目标都在 CI 上打成过（`win-x64` 首次是 2026-12-10 的 0.1.3），但托管的 Intel runner 慢，`mac-x64` 的打包冒烟测试会在 LibreOffice 单次转换的 60 秒上限、或 `prepare:dsh` 处超时，0.1.3 因此卡在草稿。恢复 `mac-x64` 前先解决这个超时。任何目标失败，整个版本都不发布。

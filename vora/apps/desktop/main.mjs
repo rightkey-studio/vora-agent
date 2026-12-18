@@ -5,12 +5,8 @@ import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import {
   PRODUCT_APP_ID,
-  PRODUCT_FEED_URL_ENV,
   PRODUCT_HOME_DIRECTORY,
-  PRODUCT_PLUGIN_STAGING_DIRECTORY,
-  PRODUCT_PLUGIN_STAGING_ENV,
   PRODUCT_PROFILE_NAME,
-  PRODUCT_SHELL_VERSION_ENV,
   PRODUCT_UPDATE_FEED_OVERRIDE_ENV,
 } from '../../independent/brand.mjs'
 import { createSupervisor } from '../host/supervisor.mjs'
@@ -20,10 +16,9 @@ import { openSettingsDocument } from './settings-document.mjs'
 import { createBridge } from './bridge.mjs'
 import { cleanStagedBundles, macAppBundle, macInstallBlocker, markLaunchHealthy, prepareMacInstall, readSwapResult, startMacSwap } from './mac-install.mjs'
 import { installMenu, messages } from './menu.mjs'
-import { applyStagedPluginUpdate } from './plugin-updates.mjs'
 import { bounds, entry, failure, isOpenLink, resource } from './security.mjs'
 import { createUpdateService } from './update-service.mjs'
-import { createDesktopUpdater, createUpdateLock, resolveFeedUrl } from './updater.mjs'
+import { createDesktopUpdater, createUpdateLock } from './updater.mjs'
 
 const testDirectory = process.env.VORA_DESKTOP_TEST
 const testMode = testDirectory !== undefined
@@ -73,7 +68,6 @@ function resolvePaths() {
 
 const { root, home, pluginsHome, userData, isolateUserData } = resolvePaths()
 const stateFile = join(userData, 'window.json')
-const pluginStagingDir = join(home, PRODUCT_PLUGIN_STAGING_DIRECTORY)
 const updateDir = join(userData, 'desktop-updates')
 const macApp = process.platform === 'darwin' && app.isPackaged ? macAppBundle(process.execPath) : undefined
 const swapFiles = {
@@ -265,13 +259,7 @@ async function prepareUpdates() {
   })
   const recovered = await updater.recover()
   if (recovered.installFailed) console.warn('desktop: update did not install', recovered.installFailed)
-  if (await updates.installPending()) return true
-  try {
-    applyStagedPluginUpdate(managedProfileDir, pluginStagingDir, shellVersion, { lock: updateLock })
-  } catch (error) {
-    console.error('desktop: staged plugin update failed', error)
-  }
-  return false
+  return updates.installPending()
 }
 
 function createWindow() {
@@ -340,12 +328,7 @@ async function start() {
   report.phase = 'host'
   mkdirSync(home, { recursive: true, mode: 0o700 })
   mkdirSync(pluginsHome, { recursive: true, mode: 0o700 })
-  const extraEnv = {
-    [PRODUCT_SHELL_VERSION_ENV]: shellVersion,
-    [PRODUCT_FEED_URL_ENV]: resolveFeedUrl(),
-    [PRODUCT_PLUGIN_STAGING_ENV]: pluginStagingDir,
-  }
-  supervisor = createSupervisor({ runtime, home, pluginsHome, extraEnv, emit: send, testMode })
+  supervisor = createSupervisor({ runtime, home, pluginsHome, emit: send, testMode })
   await supervisor.start()
   if (stopping) return
   report.phase = 'window'

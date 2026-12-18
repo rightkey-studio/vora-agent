@@ -68,19 +68,22 @@ function parseSections(body, fileName) {
 /**
  * Parse one entry; throws with the file name and the broken rule. A front matter with `summary` is the sectioned
  * format (`format: 2`, with `sections`); without it, the earlier single-message format (`format: 1`, with `type`,
- * `title` and `body`), which released entries keep.
+ * `title` and `body`), which released entries keep. Either format may carry `minimumVersionReason`: why this release
+ * raises release.json's `minimumVersion` (vora/scripts/release-rules.mjs).
  */
 export function parseEntry(text, fileName) {
   const match = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text.replaceAll('\r\n', '\n'))
   if (!match) throw Error(`${fileName}: missing front matter`)
   const fields = {}
   for (const line of match[1].split('\n')) {
-    const field = /^([a-z]+):\s*(.*)$/.exec(line)
+    const field = /^([a-zA-Z]+):\s*(.*)$/.exec(line)
     if (!field) throw Error(`${fileName}: unreadable front matter line: ${line}`)
     fields[field[1]] = field[2].trim()
   }
-  const { version, date, time, type, title, summary } = fields
+  const { version, date, time, type, title, summary, minimumVersionReason } = fields
   const body = match[2].trim()
+  if (minimumVersionReason === '') throw Error(`${fileName}: minimumVersionReason must not be empty`)
+  const reason = minimumVersionReason === undefined ? {} : { minimumVersionReason }
   if (!VERSION.test(version ?? '')) throw Error(`${fileName}: version must be x.y.z`)
   if (fileName !== `${version}.md`) throw Error(`${fileName}: file name must be ${version}.md`)
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date ?? '') || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) throw Error(`${fileName}: date must be YYYY-MM-DD`)
@@ -88,12 +91,12 @@ export function parseEntry(text, fileName) {
   if (summary !== undefined) {
     if (type !== undefined || title !== undefined) throw Error(`${fileName}: a sectioned entry has summary instead of type and title`)
     if (!summary || length(summary) > SUMMARY_LIMIT) throw Error(`${fileName}: summary must be 1–${SUMMARY_LIMIT} characters`)
-    return { version, date, time, format: 2, summary, sections: parseSections(body, fileName) }
+    return { version, date, time, format: 2, summary, sections: parseSections(body, fileName), ...reason }
   }
   if (!TYPES.has(type)) throw Error(`${fileName}: type must be one of ${[...TYPES].join(', ')}`)
   if (!title || length(title) > TITLE_LIMIT) throw Error(`${fileName}: title must be 1–${TITLE_LIMIT} characters`)
   if (!body || length(body) > BODY_LIMIT) throw Error(`${fileName}: body must be 1–${BODY_LIMIT} characters`)
-  return { version, date, time, format: 1, type, title, body }
+  return { version, date, time, format: 1, type, title, body, ...reason }
 }
 
 /**

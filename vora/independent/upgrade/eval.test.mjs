@@ -88,7 +88,7 @@ test('Vora-only client release bump leaves lockDigest unchanged and consistent',
   const afterRelease = {
     ...beforeRelease,
     version: '0.1.9',
-    shell: '0.1.9',
+    minimumVersion: '0.1.8',
   }
   const invariance = verifyVoraOnlyReleaseInvariance(lock, beforeRelease, afterRelease)
   assert.equal(invariance.invariant, true, invariance.errors.join('; '))

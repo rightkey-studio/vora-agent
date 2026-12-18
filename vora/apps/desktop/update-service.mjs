@@ -2,7 +2,7 @@
  * When the desktop checks, downloads and installs whole-app updates, and the one update state the window shows.
  * Rules: vora/docs/Knowledge/development/independent-client-updates.md#用户体验.
  */
-import { compareVersions } from './plugin-updates.mjs'
+import { compareVersions } from './update-manifest.mjs'
 import { releasePage } from './updater.mjs'
 
 export const FIRST_CHECK_DELAY_MS = 10_000

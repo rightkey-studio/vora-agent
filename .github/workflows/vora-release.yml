@@ -2,9 +2,8 @@
 # `publish`, ends in a GitHub pre-release and an advanced update feed; a manual run without it only
 # checks that every target packages. Packaged files go from each job straight to the draft release
 # (publish-release.mjs): an installer alone fills the storage quota of workflow artifacts.
-#   installer release (installers: true):  checks, then every installer target, then publish
-#   plugins release   (installers: false): checks, then the plugin tarballs alone, then publish
-# Either way plugins.json names release.json's `shell`, so installed copies at that shell hot-update.
+# Every release runs the checks, then every installer target, then publish, which writes one update manifest
+# per platform and architecture with release.json's `minimumVersion`.
 # Unsigned by default; `signing: signed` needs the signing secrets described in apps/desktop/packaging.
 name: Vora · Release
 
@@ -36,12 +35,10 @@ jobs:
     # The plugin checks compile and run the macOS call companion (xcrun, darwin bundles).
     runs-on: warp-macos-15-arm64-6x
     timeout-minutes: 60
-    outputs:
-      kind: ${{ steps.release.outputs.kind }}
     steps:
       - uses: actions/checkout@v4
         with:
-          # The plugins-only guard diffs against the tag of the installer it ships on.
+          # The minimumVersion rule reads release.json at the previous release's tag.
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
@@ -51,16 +48,13 @@ jobs:
         with:
           go-version-file: vora/packages/dsh-content/resolver/go.mod
           cache-dependency-path: vora/packages/dsh-content/resolver/go.sum
-      - name: Read vora/release.json
-        id: release
+      - name: Check vora/release.json
         run: |
           version=$(node -p "require('./vora/release.json').version")
           if [[ "$GITHUB_REF" == refs/tags/v* && "v$version" != "$GITHUB_REF_NAME" ]]; then
             echo "::error::tag $GITHUB_REF_NAME does not match vora/release.json version $version"; exit 1
           fi
-          # Validates release.json and refuses a shell raised with nothing that needs it.
-          kind=$(node vora/scripts/plugin-release.mjs check)
-          echo "kind=$kind" >> "$GITHUB_OUTPUT"
+          node vora/scripts/release-rules.mjs check
       - run: node vora/scripts/changelog.mjs check
       - run: node vora/scripts/check-upstream-changes.mjs
       - name: Verify runtime lock
@@ -82,7 +76,6 @@ jobs:
   package:
     name: Package ${{ matrix.target }}
     needs: check
-    if: needs.check.outputs.kind == 'installer'
     strategy:
       fail-fast: false
       # mac-x64 (macos-15-intel) is left out: the hosted Intel runner times out in packaging smoke tests.
@@ -112,11 +105,10 @@ jobs:
       # first on PATH, which reads the drive letter in D:\… as a remote host.
       - name: Package and verify installer
         run: node vora/scripts/package.mjs ${{ matrix.target }} ${{ inputs.signing == 'signed' && '--signed' || '' }}
-      # Every target packs the same plugin set; mac-arm64 stages the one copy that is published.
       - name: Stage on the draft release
         if: startsWith(github.ref, 'refs/tags/v') || inputs.publish
         shell: bash
-        run: node vora/scripts/publish-release.mjs stage ${{ matrix.target }} ${{ matrix.target == 'mac-arm64' && 'plugins' || '' }}
+        run: node vora/scripts/publish-release.mjs stage ${{ matrix.target }}
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Upload packaging diagnostics
@@ -128,37 +120,11 @@ jobs:
           path: vora/.build/independent/${{ matrix.target }}/
           retention-days: 7
 
-  plugins:
-    name: Package plugins
-    needs: check
-    if: needs.check.outputs.kind == 'plugins'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: vora/.node-version
-      # The content resolver (dsh-content's parse binary) is built from source for every target.
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: vora/packages/dsh-content/resolver/go.mod
-          cache-dependency-path: vora/packages/dsh-content/resolver/go.sum
-      - run: npm ci --prefix vora
-      - run: node vora/scripts/package.mjs plugins
-      - name: Stage on the draft release
-        if: startsWith(github.ref, 'refs/tags/v') || inputs.publish
-        run: node vora/scripts/publish-release.mjs stage plugins
-        env:
-          GH_TOKEN: ${{ github.token }}
-
   publish:
     name: Publish pre-release
-    needs: [check, package, plugins]
-    # Exactly one of package / plugins runs; the other is skipped. A job cancelled on its own (a hosted
-    # runner never acquired) leaves the run uncancelled, so it is excluded here alongside failures.
+    needs: [check, package]
+    # A job cancelled on its own (a hosted runner never acquired) leaves the run uncancelled, so it is
+    # excluded here alongside failures.
     if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && (startsWith(github.ref, 'refs/tags/v') || inputs.publish) }}
     runs-on: ubuntu-latest
     steps:
