@@ -121,6 +121,42 @@ export function assembleRuntime(target, workDir) {
 }
 
 /**
+ * Copy the Desktop, Host, shared packages and built-in Vora App sources into an Electron `app/` directory,
+ * leaving out tests, docs, app UIs and native sources that are staged separately.
+ * @param {string} appDir Target `app/` directory.
+ */
+export function copyAppSources(appDir) {
+  for (const rel of ['apps/desktop', 'apps/host', 'packages/client-api', 'packages/runtime-adapter', 'packages/migration']) {
+    cpSync(join(VORA_ROOT, rel), join(appDir, rel), {
+      recursive: true,
+      filter: file => !isExcludedAppFile(basename(file)),
+    })
+  }
+  const workbenchSrc = join(VORA_ROOT, 'packages', 'app-workbench')
+  cpSync(workbenchSrc, join(appDir, 'packages', 'app-workbench'), {
+    recursive: true,
+    filter: file => file === workbenchSrc || (basename(file) !== 'ui' && !isExcludedAppFile(basename(file))),
+  })
+  const winAigcSrc = join(VORA_ROOT, 'packages', 'app-win-aigc')
+  const excludedWinAigcDirs = new Set(['ui', 'tests', '__pycache__', '.venv', '.pytest_cache'])
+  cpSync(winAigcSrc, join(appDir, 'packages', 'app-win-aigc'), {
+    recursive: true,
+    filter: file => file === winAigcSrc || (!excludedWinAigcDirs.has(basename(file)) && !isExcludedAppFile(basename(file))),
+  })
+  const contentSrc = join(VORA_ROOT, 'packages', 'app-content')
+  const excludedContentDirs = new Set(['native', 'resolver', 'ui'])
+  cpSync(contentSrc, join(appDir, 'packages', 'app-content'), {
+    recursive: true,
+    filter: file => {
+      if (file === contentSrc) return true
+      const name = basename(file)
+      if (excludedContentDirs.has(name) && resolve(file, '..') === contentSrc) return false
+      return !isExcludedAppFile(name)
+    },
+  })
+}
+
+/**
  * Stage the independent Electron `app/` directory with compiled Vora Client, Host, Desktop main,
  * protocol digest, licenses, and build manifest.
  * @param {{
@@ -144,34 +180,7 @@ export async function stageAppDirectory({ appDir, runtimeDir, version, signed = 
   mkdirSync(resolvedApp, { recursive: true })
 
   await buildClient(join(resolvedApp, 'apps', 'client'))
-  for (const rel of ['apps/desktop', 'apps/host', 'packages/client-api', 'packages/runtime-adapter', 'packages/migration']) {
-    cpSync(join(VORA_ROOT, rel), join(resolvedApp, rel), {
-      recursive: true,
-      filter: file => !isExcludedAppFile(basename(file)),
-    })
-  }
-  const workbenchSrc = join(VORA_ROOT, 'packages', 'app-workbench')
-  cpSync(workbenchSrc, join(resolvedApp, 'packages', 'app-workbench'), {
-    recursive: true,
-    filter: file => file === workbenchSrc || (basename(file) !== 'ui' && !isExcludedAppFile(basename(file))),
-  })
-  const winAigcSrc = join(VORA_ROOT, 'packages', 'app-win-aigc')
-  const excludedWinAigcDirs = new Set(['ui', 'tests', '__pycache__', '.venv', '.pytest_cache'])
-  cpSync(winAigcSrc, join(resolvedApp, 'packages', 'app-win-aigc'), {
-    recursive: true,
-    filter: file => file === winAigcSrc || (!excludedWinAigcDirs.has(basename(file)) && !isExcludedAppFile(basename(file))),
-  })
-  const contentSrc = join(VORA_ROOT, 'packages', 'app-content')
-  const excludedContentDirs = new Set(['native', 'resolver', 'ui'])
-  cpSync(contentSrc, join(resolvedApp, 'packages', 'app-content'), {
-    recursive: true,
-    filter: file => {
-      if (file === contentSrc) return true
-      const name = basename(file)
-      if (excludedContentDirs.has(name) && resolve(file, '..') === contentSrc) return false
-      return !isExcludedAppFile(name)
-    },
-  })
+  copyAppSources(resolvedApp)
 
   const contractPath = join(VORA_ROOT, 'apps', 'host', 'protocol.json')
   const contract = JSON.parse(readFileSync(contractPath, 'utf8'))

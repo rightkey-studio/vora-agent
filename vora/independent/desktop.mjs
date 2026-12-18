@@ -3,8 +3,9 @@ import { buildClient } from './client.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, cpSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { basename, dirname, join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { verify } from './verify.mjs'
+import { copyAppSources } from './package.mjs'
 import release from '../release.json' with { type: 'json' }
 
 const root = resolve(import.meta.dirname, '..')
@@ -39,10 +40,7 @@ const write = (file, value) => writeFileSync(join(app, file), JSON.stringify(val
 write('package.json', { name: 'vora-agent-independent', productName: 'Vora Agent', version: release.version,
   private: true, type: 'module', main: 'apps/desktop/main.mjs' })
 await buildClient(join(app, 'apps/client'))
-for (const path of ['apps/desktop', 'apps/host', 'packages/client-api', 'packages/runtime-adapter', 'packages/migration']) {
-  cpSync(join(root, path), join(app, path), { recursive: true, filter: file =>
-    !/(?:\.test\.mjs|\.md|\.d\.mts|^(?:.*-)?smoke\.mjs$|^integration\.mjs$|^node_modules|\.m)$/.test(basename(file)) })
-}
+copyAppSources(app)
 mkdirSync(join(app, 'independent'), { recursive: true })
 copyFileSync(join(import.meta.dirname, 'brand.mjs'), join(app, 'independent/brand.mjs'))
 const contract = JSON.parse(readFileSync(join(root, 'apps/host/protocol.json')))
