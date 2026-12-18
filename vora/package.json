@@ -11,6 +11,7 @@
   },
   "scripts": {
     "build:clients": "node scripts/build-clients.mjs",
+    "dev:mac": "node scripts/dev-mac.mjs",
     "check": "node scripts/run-checks.mjs check",
     "setup:call-local": "node scripts/setup-call-local.mjs",
     "check:health": "node scripts/run-checks.mjs check:health",

@@ -221,6 +221,7 @@ async function shutdown(code) {
 }
 
 function startupFailure(error) {
+  console.error('desktop: startup failed', error)
   report.error = failure(error).code
   if (!testMode) {
     const detail = typeof error?.startupMessage === 'string' && error.startupMessage

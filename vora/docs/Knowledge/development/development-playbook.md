@@ -24,18 +24,17 @@
 
 ## Vora Agent 开发版
 
-本机迭代从源码运行未打包的 Vora Agent，改动不用打包，也不用等 CI。命令都在仓库根目录执行：
+本机迭代从当前源码打出未签名的独立客户端并直接启动，不用等 CI。在仓库根目录执行：
 
 ```sh
-npm ci --prefix vora && npm run build:clients --prefix vora   # 第一次，或插件依赖变了
-pnpm install && pnpm dev:desktop                              # 第一次，或改了 vora/ 以外的外壳代码：先构建再启动
-pnpm start:desktop                                            # 外壳没改：跳过构建直接启动
+npm ci --prefix vora            # 第一次，或依赖变了
+npm run dev:mac --prefix vora   # 重打并启动；加 -- --full 强制重建 runtime
 ```
 
-- 预装插件从 `vora/packages` 直接链接进开发版（`VORA-PATCH(dev-plugins)`）。改了插件的 Web Client，执行 `npm run build:clients --prefix vora`，再在窗口里按 ⌘R 刷新；改了插件的 Host 代码（`dsh/index.js` 等），退出开发版后重新 `pnpm start:desktop`；改了外壳，退出后 `pnpm dev:desktop`。
-- 开发版的数据在 `apps/desktop/.desktop-build/development/` 的 `home` 与 `electron-user-data`，和正式安装的 `~/.vora-agent` 分开。删掉这两个目录就是全新安装的状态。窗口标题是「DSH 本地构建」。
-- 调试端口：主进程 9229，渲染进程 9222（Chrome DevTools Protocol），Host 9230，可用 `apps/desktop/scripts/dev.ts` 里的环境变量改。
-- 只有安装包本身的行为（打包、首次安装、整包更新的替换）需要 CI 出的包来验证，见[发布手册](../../release.md)。
+- `.build/independent/mac-arm64/runtime` 的上游提交与 `release.json` 一致时直接复用，只重打 Vora 的 app 层；runtime 缺失或上游提交变了才从上游完整重建，耗时明显更长。每次改完代码都需要退出开发版后重新执行，开发版仍在运行时命令拒绝打包。
+- 产物是 `.build/independent/mac-arm64/unsigned-out/mac-arm64/Vora Agent.app`，跳过安装包检查。数据在 `~/.vora-agent-dev-test`（可用 `VORA_DEV_HOME` 改），与正式安装的 `~/.vora-agent` 分开，启动输出追加到该目录的 `launch.log`。删掉这个目录就是全新安装的状态。
+- 弹出「启动失败」时看 `launch.log` 里的 `desktop: startup failed`。Host 子进程的输出不进日志，`host-startup` 需要用应用自带的 Electron（`ELECTRON_RUN_AS_NODE=1`）直接调用 `Contents/Resources/runtime/boot.mjs` 的 `start({ home })` 看具体错误。预装插件增删后，旧数据目录的 `home/profiles/vora-desktop/package.json` 仍记着旧的层级，扩展策略以 `Extension rejected`（`reason: 'bundles'`）拒绝启动；它没有用户自装插件时，移走该文件即可按当前 runtime 重新生成，其余数据不受影响。
+- 只有签名、公证、首次安装和整包更新的替换需要 CI 出的包来验证，见[发布手册](../../release.md)。
 
 ## Desktop 迁移与回退
 
