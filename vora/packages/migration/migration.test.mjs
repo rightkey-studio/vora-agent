@@ -13,7 +13,7 @@ import {
   verifyMigration,
   verifySnapshot,
 } from './index.mjs'
-import { rmWithRetry } from './lock.mjs'
+import { detectPendingOperations, rmWithRetry } from './lock.mjs'
 import { verifyAssistantIntegrity } from './verify.mjs'
 import { PartnerDatabase } from '../dsh-assistant/core/partners/database.js'
 import { WorkbenchStore } from '../dsh-workbench/dsh/model/store.js'
@@ -407,6 +407,13 @@ describe('M6-A User Data Migration Engine', () => {
         }),
         err => err instanceof MigrationError && err.code === 'HOST_ACTIVE',
       )
+
+      // 0.1.x operation history is diagnostics, not pending work
+      const settled = { runId: 'r', operation: { id: 'o', reason: 'plugin', target: 'include:dsh-plugins-dsh-call', stage: 'enable', phase: 'settled', application: 'applied' } }
+      mkdirSync(join(U, 'plugin-operations'), { recursive: true })
+      writeFileSync(join(U, 'plugin-operations', 'operations.jsonl'), JSON.stringify(settled) + '\n')
+      writeFileSync(join(U, 'plugin-operations', 'operations.previous.jsonl'), JSON.stringify(settled) + '\n')
+      assert.deepEqual(detectPendingOperations({ userDataDir: U, homeDir: H }), [])
 
       // Pending U/plugin-operations guard
       writeJson(join(U, 'plugin-operations', 'op-1.json'), { status: 'in-progress' })

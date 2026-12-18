@@ -15,7 +15,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { hostname } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 
 const RETRYABLE_FS_CODES = new Set(['EPERM', 'EBUSY', 'EACCES'])
 const DEFAULT_STALE_MS = 30 * 60 * 1000
@@ -169,6 +169,8 @@ export function detectActiveHost({ userDataDir, homeDir } = {}) {
   return { active: activeMarkers.length > 0, markers: activeMarkers }
 }
 
+const PLUGIN_OPERATION_HISTORY = new Set(['operations.jsonl', 'operations.previous.jsonl'])
+
 function listNonEmptyEntries(dirPath) {
   if (!dirPath || !existsSync(dirPath)) return []
   try {
@@ -189,7 +191,8 @@ function listNonEmptyEntries(dirPath) {
 export function detectPendingOperations({ userDataDir, homeDir } = {}) {
   const pending = []
   const pluginOpsDir = userDataDir ? join(userDataDir, 'plugin-operations') : null
-  const pluginOpsEntries = listNonEmptyEntries(pluginOpsDir)
+  // 0.1.x Desktop keeps a diagnostic history of settled operations in these two files; it is not a work queue.
+  const pluginOpsEntries = listNonEmptyEntries(pluginOpsDir).filter(entryPath => !PLUGIN_OPERATION_HISTORY.has(basename(entryPath)))
   if (pluginOpsEntries.length > 0) {
     const activeEntries = pluginOpsEntries.filter(entryPath => {
       try {
