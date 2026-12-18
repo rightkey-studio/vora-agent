@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { BUNDLES, WIRE_PROTOCOL, hash } from '../dsh/social-browser.js'
+import { BUNDLES, WIRE_PROTOCOL, hash } from '../social-browser.mjs'
 
 const version = '1.0.3537.50'
 const digest = '5ea526bbd728adda0da4d31219267e96460494a427e4894c4e09d9f320f4b9aa'
