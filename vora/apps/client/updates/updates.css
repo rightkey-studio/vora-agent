@@ -6,6 +6,7 @@
 .update-required > svg { flex:none }
 .update-page { width:min(420px, calc(100vw - 32px)) }
 .update-page-text { margin:0; font-size:13px; line-height:20px; color:var(--vora-muted) }
-.update-page .dshp-update-card-bar { margin-top:12px }
+.update-page-bar { height:3px; margin-top:12px; overflow:hidden; border-radius:999px; background:var(--vora-line) }
+.update-page-bar > span { display:block; height:100%; border-radius:inherit; background:var(--vora-accent); transition:width var(--vora-duration-feedback) ease }
 .update-whats-new { width:min(560px, calc(100vw - 32px)) }
 .update-whats-new .dshp-section { padding:0 }
