@@ -1,0 +1,16 @@
+{
+  "name": "@vora/app-win-aigc",
+  "version": "0.1.0",
+  "description": "Vora built-in 本地生成 App: Windows ComfyUI and Tela generation core, page operations, asset media and Agent tools.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "exports": {
+    ".": "./index.mjs",
+    "./package.json": "./package.json"
+  },
+  "devDependencies": {
+    "@hugeicons/core-free-icons": "^4.2.2",
+    "@hugeicons/react": "^1.1.9"
+  }
+}

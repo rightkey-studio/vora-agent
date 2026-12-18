@@ -155,6 +155,12 @@ export async function stageAppDirectory({ appDir, runtimeDir, version, signed = 
     recursive: true,
     filter: file => file === workbenchSrc || (basename(file) !== 'ui' && !isExcludedAppFile(basename(file))),
   })
+  const winAigcSrc = join(VORA_ROOT, 'packages', 'app-win-aigc')
+  const excludedWinAigcDirs = new Set(['ui', 'tests', '__pycache__', '.venv', '.pytest_cache'])
+  cpSync(winAigcSrc, join(resolvedApp, 'packages', 'app-win-aigc'), {
+    recursive: true,
+    filter: file => file === winAigcSrc || (!excludedWinAigcDirs.has(basename(file)) && !isExcludedAppFile(basename(file))),
+  })
   const contentSrc = join(VORA_ROOT, 'packages', 'app-content')
   const excludedContentDirs = new Set(['native', 'resolver', 'ui'])
   cpSync(contentSrc, join(resolvedApp, 'packages', 'app-content'), {

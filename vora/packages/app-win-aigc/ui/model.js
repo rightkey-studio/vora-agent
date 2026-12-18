@@ -1,7 +1,6 @@
 // Client data model, RPC wrapper, media URLs, validation, and row layout helpers.
 
-export const RPC_CHANNEL = '/dsh-win-aigc'
-export const MEDIA_BASE = '/dsh-win-aigc/media'
+export const MEDIA_BASE = '/win-aigc/media'
 export const MAX_IMPORT_BYTES = 50 * 1024 * 1024
 export const ALLOWED_IMPORT_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/bmp'])
 
@@ -13,11 +12,16 @@ export const SIZE_PRESETS = [
   { key: '1152x896', width: 1152, height: 896, label: '4:3 横图', detail: '1152×896' },
 ]
 
-export function createCall(rpc) {
+/**
+ * @param {(endpoint: string, payload: object, signal?: AbortSignal) => Promise<{ ok: boolean }>} request
+ *   Transport returning the App envelope for one page operation.
+ * @returns {(endpoint: string, payload?: object, signal?: AbortSignal) => Promise<unknown>} Unwrapped call.
+ */
+export function createCall(request) {
   return async function call(endpoint, payload = {}, signal) {
     // Pass `{}` for empty payloads (KB-313: never pass undefined across RPC).
     const body = payload === undefined || payload === null ? {} : payload
-    const result = await rpc.call(RPC_CHANNEL, endpoint, body, signal)
+    const result = await request(endpoint, body, signal)
     if (result?.ok === true) return result.value
     const err = new Error(result?.error?.message || '本地生成请求失败，请稍后重试')
     err.code = result?.error?.details?.domainCode || result?.error?.code || 'win_aigc_error'
@@ -38,8 +42,7 @@ export function generateRequestId(prefix = 'ui') {
 }
 
 export function mediaUrl(assetId, kind = 'thumb', { includeDeleted = false } = {}) {
-  const suffix = includeDeleted ? '?include_deleted=1' : ''
-  return `${MEDIA_BASE}/${encodeURIComponent(assetId)}/${kind}${suffix}`
+  return `${MEDIA_BASE}/${encodeURIComponent(assetId)}/${kind}${includeDeleted ? '/deleted' : ''}`
 }
 
 export function assetRatio(item) {

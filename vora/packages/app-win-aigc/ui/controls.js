@@ -66,7 +66,7 @@ export const IconButton = React.forwardRef(function IconButton(
         keys ? h('kbd', { className: 'wa-kbd' }, keys) : null)))
 })
 
-// Accessible Select over radix-ui Select (never native <select>, DESIGN.md §6.3, KB-187).
+// Accessible Select over radix-ui Select (never the native selector, DESIGN.md §6.3, KB-187).
 export function WinAigcSelect({
   label,
   value,

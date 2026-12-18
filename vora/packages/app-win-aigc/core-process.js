@@ -1,23 +1,22 @@
-// Host-side lifecycle manager for the win-aigc Python core child process,
-// loopback HTTP client (direct node:http, bypassing any proxy), and same-origin media proxy.
+// Lifecycle manager for the 本地生成 Python core child process, its loopback HTTP client
+// (direct node:http, bypassing any proxy), and asset media streams for the Vora Host.
 import { randomBytes } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { request as httpRequest } from 'node:http'
 import { join } from 'node:path'
-import { pipeline } from 'node:stream/promises'
+import { Readable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
 import { WinAigcError, sanitizeText } from './errors.js'
-import { DATA_DIR, ensureOwnedDirectory, migrateAssetsDir, normalizeSettings, readSettings, samePath } from './paths.js'
+import { ensureOwnedDirectory, migrateAssetsDir, normalizeSettings, readSettings, samePath } from './paths.js'
 import { resolveUv } from './uv.js'
 
-export const MEDIA_PATH = '/dsh-win-aigc/media'
-export const CORE_DIR = fileURLToPath(new URL('../core', import.meta.url))
+/** Page media paths: `/win-aigc/media/<asset id>/<file|thumb>`, with `/deleted` for assets in the trash. */
+export const MEDIA_PATH_RE = /^\/win-aigc\/media\/([A-Za-z0-9_-]{4,64})\/(file|thumb)(\/deleted)?$/u
+export const CORE_DIR = fileURLToPath(new URL('./core', import.meta.url))
   .replace(/([\\/])app\.asar(?=[\\/])/u, '$1app.asar.unpacked')
 
-const ASSET_ID_RE = /^[A-Za-z0-9_-]{4,64}$/u
 const RANGE_RE = /^bytes=(?:\d{1,15}-\d{0,15}|-\d{1,15})$/u
-const LOOPBACK_REMOTE = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1'])
 const CORE_UNAVAILABLE_MSG = '本地生成核心未能启动，请检查运行环境后重试'
 const ALREADY_RUNNING_MSG = '本地生成已在另一个窗口运行'
 
@@ -74,7 +73,7 @@ async function readStreamBuffer(stream, maxBytes = 16 * 1024 * 1024) {
 
 export class CoreProcess {
   constructor({
-    dataDir = DATA_DIR,
+    dataDir,
     coreDir = CORE_DIR,
     readConfig = () => readSettings({ dataDir }),
     resolveUvFn = resolveUv,
@@ -100,7 +99,7 @@ export class CoreProcess {
   }
 
   engineMode() {
-    return String(this.env.DSH_WIN_AIGC_ENGINE ?? '').trim().toLowerCase() === 'mock' ? 'mock' : 'real'
+    return String(this.env.WIN_AIGC_ENGINE ?? '').trim().toLowerCase() === 'mock' ? 'mock' : 'real'
   }
 
   isSupportedPlatform() {
@@ -114,19 +113,19 @@ export class CoreProcess {
   }
 
   /**
-   * Kick off core startup asynchronously on plugin load (Windows or mock mode)
+   * Kick off core startup asynchronously when the App opens (Windows or mock mode)
    * so queued/interrupted jobs resume immediately after Vora Agent restarts.
-   * Failures never block plugin load.
+   * Failures never block the Vora Host.
    */
   startBackground() {
     if (this.disposed || !this.isSupportedPlatform()) return
     void this.ensure().catch((error) => {
-      this.log.warn('[dsh-win-aigc] background core start skipped:', error?.message ?? error)
+      this.log.warn('[win-aigc] background core start skipped:', error?.message ?? error)
     })
   }
 
   ensure() {
-    if (this.disposed) return Promise.reject(new WinAigcError('unavailable', '本地生成插件已停用'))
+    if (this.disposed) return Promise.reject(new WinAigcError('unavailable', '本地生成已关闭'))
     if (!this.isSupportedPlatform()) {
       return Promise.reject(new WinAigcError('unsupported_platform', '本地生成需要 Windows 系统与 NVIDIA 显卡'))
     }
@@ -138,7 +137,7 @@ export class CoreProcess {
   async start() {
     this.assertSupportedPlatform()
     if (this.stopping) await this.stopping
-    if (this.disposed) throw new WinAigcError('unavailable', '本地生成插件已停用')
+    if (this.disposed) throw new WinAigcError('unavailable', '本地生成已关闭')
 
     ensureOwnedDirectory(this.dataDir)
     const runtimeDir = ensureOwnedDirectory(join(this.dataDir, 'runtime'))
@@ -146,7 +145,7 @@ export class CoreProcess {
     const settings = this.readConfig()
 
     const uvInfo = await this.resolveUvFn({ dataDir: this.dataDir, env: this.env, platform: this.platform })
-    if (this.disposed) throw new WinAigcError('unavailable', '本地生成插件已停用')
+    if (this.disposed) throw new WinAigcError('unavailable', '本地生成已关闭')
 
     const token = randomBytes(32).toString('hex')
     const childEnv = {
@@ -156,7 +155,7 @@ export class CoreProcess {
       WIN_AIGC_TOKEN: token,
       WIN_AIGC_DATA_DIR: this.dataDir,
       WIN_AIGC_COMFY_URL: settings.comfyuiUrl,
-      DSH_WIN_AIGC_ENGINE: this.engineMode(),
+      WIN_AIGC_ENGINE: this.engineMode(),
     }
     if (settings.assetsDir) childEnv.WIN_AIGC_ASSETS_DIR = settings.assetsDir
     else delete childEnv.WIN_AIGC_ASSETS_DIR
@@ -189,7 +188,7 @@ export class CoreProcess {
     proc.stdin.on('error', () => {})
     proc.stderr.on('data', (bytes) => {
       for (const line of String(bytes).trim().split(/\r?\n/u)) {
-        if (line) this.log.warn('[dsh-win-aigc] core:', sanitizeText(line))
+        if (line) this.log.warn('[win-aigc] core:', sanitizeText(line))
       }
     })
 
@@ -299,9 +298,9 @@ export class CoreProcess {
   }
 
   /**
-   * Handle settings changes from Hub's pluginSettings store.
+   * Apply a saved settings change.
    * - Changing `assetsDir` requires an empty queue, stops core, safely migrates files,
-   *   and reverts via `revertAssetsDir` if blocked or migration fails.
+   *   and restores the previous directory via `revertAssetsDir` if blocked or migration fails.
    * - Changing engine settings gracefully restarts the running core.
    */
   applySettingsChange({ previous = {}, value = {} }, { revertAssetsDir } = {}) {
@@ -396,90 +395,30 @@ export class CoreProcess {
   }
 
   /**
-   * Same-origin loopback media proxy for `/dsh-win-aigc/media/<asset_id>/<file|thumb>`.
-   * Never exposes core token or port to the browser; forwards Range/206/416/ETag and HEAD.
+   * Open one asset's file or thumbnail for the Vora Host media stream. The core token and port
+   * never leave this process; Range requests pass through so videos can seek.
+   * @param {string} path A page media path matching `MEDIA_PATH_RE`.
+   * @param {{ range?: string, signal: AbortSignal }} options
+   * @returns {Promise<{ status: number, headers?: object, body?: ReadableStream, cancel?: () => void }>}
    */
-  mediaHandler(port) {
-    return async (req, res) => {
-      const origins = [`http://127.0.0.1:${port}`, `http://localhost:${port}`]
-      const remote = req.socket?.remoteAddress ?? ''
-      const host = req.headers?.host ?? ''
-      const origin = req.headers?.origin
-      const fetchSite = req.headers?.['sec-fetch-site']
-      const allowed =
-        LOOPBACK_REMOTE.has(remote) &&
-        origins.includes('http://' + host) &&
-        (!origin || origins.includes(origin)) &&
-        (!fetchSite || fetchSite === 'same-origin' || fetchSite === 'none')
-      if (!allowed) {
-        res.writeHead(403).end()
-        return
-      }
-      if (req.method !== 'GET' && req.method !== 'HEAD') {
-        res.writeHead(405, { Allow: 'GET, HEAD' }).end()
-        return
-      }
-
-      const parsedUrl = new URL(req.url, origins[0])
-      if (!parsedUrl.pathname.startsWith(MEDIA_PATH + '/')) {
-        res.writeHead(404).end()
-        return
-      }
-      const subPath = parsedUrl.pathname.slice(MEDIA_PATH.length)
-      const match = /^\/([A-Za-z0-9_-]{4,64})\/(file|thumb)$/u.exec(subPath)
-      const range = req.headers?.range
-      if (!match || !ASSET_ID_RE.test(match[1]) || (range !== undefined && !RANGE_RE.test(range))) {
-        res.writeHead(404).end()
-        return
-      }
-      const includeDeleted = parsedUrl.searchParams.get('include_deleted')
-      const suffix = includeDeleted === '1' || includeDeleted === 'true' ? '?include_deleted=1' : ''
-      const upstreamPath = `/v1/assets/${encodeURIComponent(match[1])}/${match[2]}${suffix}`
-
-      const controller = new AbortController()
-      const onClose = () => {
-        if (!res.writableFinished) controller.abort()
-      }
-      res.on('close', onClose)
-      try {
-        const upstream = await this.requestRaw(upstreamPath, {
-          method: req.method,
-          headers: range ? { Range: range } : {},
-          signal: controller.signal,
-        })
-        const status = upstream.statusCode ?? 502
-        const outHeaders = {
-          'Cache-Control': 'private, no-cache',
-          'X-Content-Type-Options': 'nosniff',
-          'Cross-Origin-Resource-Policy': 'same-origin',
-          'Referrer-Policy': 'no-referrer',
-        }
-        for (const key of ['content-type', 'content-length', 'content-range', 'accept-ranges', 'last-modified', 'etag']) {
-          if (upstream.headers[key] !== undefined) outHeaders[key] = upstream.headers[key]
-        }
-        if (status !== 200 && status !== 206) {
-          upstream.resume()
-          const mapped = status === 404 ? 404 : status === 416 ? 416 : 502
-          const errHeaders = mapped === 416 && outHeaders['content-range']
-            ? { 'Content-Range': outHeaders['content-range'] }
-            : {}
-          res.writeHead(mapped, errHeaders).end()
-          return
-        }
-        res.writeHead(status, outHeaders)
-        if (req.method === 'HEAD') {
-          upstream.resume()
-          res.end()
-          return
-        }
-        await pipeline(upstream, res)
-      } catch {
-        if (!res.headersSent) res.writeHead(502).end()
-        else res.destroy()
-      } finally {
-        res.off('close', onClose)
-      }
+  async openMedia(path, { range, signal }) {
+    const match = MEDIA_PATH_RE.exec(path)
+    if (!match || (range !== undefined && !RANGE_RE.test(range))) return { status: 404 }
+    const [, assetId, kind, deleted] = match
+    const upstream = await this.requestRaw(
+      `/v1/assets/${encodeURIComponent(assetId)}/${kind}${deleted ? '?include_deleted=1' : ''}`,
+      { headers: range ? { Range: range } : {}, signal },
+    )
+    const status = upstream.statusCode ?? 502
+    if (status !== 200 && status !== 206) {
+      upstream.resume()
+      return { status: status === 404 || status === 416 ? status : 502 }
     }
+    const headers = {}
+    for (const key of ['content-type', 'content-length', 'content-range', 'accept-ranges']) {
+      if (upstream.headers[key] !== undefined) headers[key] = String(upstream.headers[key])
+    }
+    return { status, headers, body: Readable.toWeb(upstream), cancel: () => upstream.destroy() }
   }
 
   async dispose() {

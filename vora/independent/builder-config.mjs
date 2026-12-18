@@ -192,6 +192,8 @@ export function createBuilderConfig(options) {
       output: resolve(outputDir),
     },
     asar: true,
+    // uv runs the 本地生成 Python core from real files: core-process.js resolves `app.asar.unpacked`.
+    asarUnpack: ['packages/app-win-aigc/core/**/*'],
     electronFuses: { runAsNode: true },
     extraMetadata: {
       name: PRODUCT_PACKAGE_NAME,
@@ -220,6 +222,7 @@ export function createBuilderConfig(options) {
       'packages/migration/**/*',
       'packages/app-workbench/**/*',
       'packages/app-content/**/*',
+      'packages/app-win-aigc/**/*',
       '!**/*.test.mjs',
       '!**/*-smoke.mjs',
       '!**/smoke.mjs',

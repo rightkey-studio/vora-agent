@@ -5,6 +5,7 @@ import { pluginsClientPlugin } from '../apps/client/plugins/build.mjs'
 import { contentClientPlugin } from '../apps/client/content/build.mjs'
 import { accountClientPlugin } from '../apps/client/account/build.mjs'
 import { workbenchClientPlugin } from '../apps/client/workbench/build.mjs'
+import { winAigcClientPlugin } from '../apps/client/win-aigc/build.mjs'
 import { build } from 'esbuild'
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -31,7 +32,7 @@ export function checkSource(file, source) {
  */
 export async function buildClient(directory) {
   const result = await build({
-    plugins: [appearanceClientPlugin, preferencesClientPlugin, pluginsClientPlugin, contentClientPlugin, accountClientPlugin, workbenchClientPlugin].map(plugin => plugin(checkSource)),
+    plugins: [appearanceClientPlugin, preferencesClientPlugin, pluginsClientPlugin, contentClientPlugin, accountClientPlugin, workbenchClientPlugin, winAigcClientPlugin].map(plugin => plugin(checkSource)),
     absWorkingDir: root, entryPoints: { app: 'apps/client/main.jsx' }, outdir: directory ?? 'output/client',
     outExtension: { '.js': '.mjs' }, format: 'esm', bundle: true, platform: 'browser',
     jsx: 'automatic', target: 'chrome140', minify: true, metafile: true, write: false,
@@ -42,7 +43,7 @@ export async function buildClient(directory) {
   checkSource('index.html', readFileSync(html, 'utf8'))
   for (const path of Object.keys(result.metafile.inputs)) {
     // Each virtual source is checked by its loader after adaptation.
-    if (/^vora-(appearance|preferences|plugins|account|content|workbench):/.test(path)) continue
+    if (/^vora-(appearance|preferences|plugins|account|content|workbench|win-aigc):/.test(path)) continue
     checkSource(path, /\.(?:[cm]?jsx?|css)$/.test(path) && !path.includes('node_modules/') ? readFileSync(join(root, path), 'utf8') : '')
   }
   if (!directory) return

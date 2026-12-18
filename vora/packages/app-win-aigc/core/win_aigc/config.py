@@ -111,7 +111,7 @@ class CoreConfig:
             pathlib.Path(raw_tela_models).expanduser().resolve() if raw_tela_models else None
         )
 
-        raw_mode = (engine_mode or os.environ.get("DSH_WIN_AIGC_ENGINE") or "real").strip().lower()
+        raw_mode = (engine_mode or os.environ.get("WIN_AIGC_ENGINE") or "real").strip().lower()
         resolved_mode = "mock" if raw_mode == "mock" else "real"
 
         return cls(

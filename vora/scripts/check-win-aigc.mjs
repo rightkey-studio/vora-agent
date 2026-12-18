@@ -1,8 +1,8 @@
-// Offline automated checks for @dsh-plugins/dsh-win-aigc:
+// Offline automated checks for the built-in Vora App @vora/app-win-aigc:
 // uv 4-tier discovery + SHA-256 verified download + Windows proxy rules,
-// paths & safe assetsDir migration, real mock Python core lifecycle + stdin EOF exit + lock,
-// RPC whitelist & error envelope (details.issues), loopback same-origin media Range proxy,
-// 7 Agent tools (lossless JSON, zero path/token leak), and plugin disable/re-enable lifecycle.
+// settings with one-time legacy plugin import and safe assetsDir migration,
+// real mock Python core lifecycle + lock, request validation, desktop media paths,
+// 7 Agent tools, and App open/close/reopen lifecycle.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -17,12 +17,22 @@ process.env.HOME = SCRATCH
 process.env.USERPROFILE = SCRATCH
 process.env.DSH_HOME = path.join(SCRATCH, '.dsh')
 process.env.DSH_PLUGINS_HOME = path.join(SCRATCH, '.dsh-plugins')
-process.env.DSH_WIN_AIGC_ENGINE = 'mock'
+process.env.WIN_AIGC_ENGINE = 'mock'
 
-const { CoreProcess, MEDIA_PATH } = await import('../packages/dsh-win-aigc/dsh/core-process.js')
-const { migrateAssetsDir, readSettings } = await import('../packages/dsh-win-aigc/dsh/paths.js')
-const { createRpcHandler, RPC_CHANNEL } = await import('../packages/dsh-win-aigc/dsh/rpc.js')
-const { createAssistantTools } = await import('../packages/dsh-win-aigc/dsh/tools.js')
+const { CoreProcess } = await import('../packages/app-win-aigc/core-process.js')
+const {
+  adoptPluginSettings,
+  migrateAssetsDir,
+  readSettings,
+  readStoredSettings,
+  validateSettings,
+  writeSettings,
+} = await import('../packages/app-win-aigc/paths.js')
+const { createRpcHandler } = await import('../packages/app-win-aigc/rpc.js')
+const { createAssistantTools } = await import('../packages/app-win-aigc/tools.js')
+const { createWinAigcApp } = await import('../packages/app-win-aigc/index.mjs')
+const { createWinAigc } = await import('../apps/host/win-aigc/index.mjs')
+const { appMedia } = await import('../apps/desktop/app-media.mjs')
 const {
   downloadUv,
   parseWindowsProxyServer,
@@ -30,8 +40,7 @@ const {
   proxyBypassed,
   resolveProxyFor,
   resolveUv,
-} = await import('../packages/dsh-win-aigc/dsh/uv.js')
-const plugin = await import('../packages/dsh-win-aigc/dsh/index.js')
+} = await import('../packages/app-win-aigc/uv.js')
 
 const WIN_DRIVE_RE = /(?<![A-Za-z0-9_])[A-Za-z]:\\/u
 const TINY_PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC'
@@ -354,12 +363,41 @@ test('uv 缺失时按 SHA-256 校验下载并拒绝篡改包', async () => {
   }
 })
 
-test('配置读取与成品目录安全迁移（拒绝非空/嵌套/软链）', () => {
+test('设置读写、校验、沿用旧插件设置与成品目录安全迁移（拒绝非空/嵌套/软链）', () => {
   const cfgRoot = path.join(SCRATCH, 'cfg-test')
+  const cfgData = path.join(cfgRoot, 'win-aigc')
   fs.mkdirSync(cfgRoot, { recursive: true })
-  const defaults = readSettings({ pluginsRoot: cfgRoot })
+  const defaults = readSettings({ dataDir: cfgData })
   assert.equal(defaults.comfyuiUrl, 'http://127.0.0.1:8000')
   assert.equal(defaults.assetsDir, '')
+  assert.equal(defaults.effectiveAssetsDir, path.join(cfgData, 'assets'))
+
+  // The earlier plugin's settings are adopted once; later plugin changes no longer apply.
+  const legacyTela = path.join(cfgRoot, 'Tela', 'tela.exe')
+  fs.writeFileSync(path.join(cfgRoot, 'config.json'), JSON.stringify({ 'win-aigc': { comfyuiUrl: 'http://127.0.0.1:8188', telaBin: legacyTela, other: 'x' } }))
+  adoptPluginSettings({ pluginsRoot: cfgRoot, dataDir: cfgData })
+  assert.deepEqual(readStoredSettings(cfgData), { comfyuiUrl: 'http://127.0.0.1:8188', comfyuiDir: '', telaBin: legacyTela, telaModelsDir: '', assetsDir: '' })
+  fs.writeFileSync(path.join(cfgRoot, 'config.json'), JSON.stringify({ 'win-aigc': { comfyuiUrl: 'http://127.0.0.1:9999' } }))
+  adoptPluginSettings({ pluginsRoot: cfgRoot, dataDir: cfgData })
+  assert.equal(readSettings({ dataDir: cfgData }).comfyuiUrl, 'http://127.0.0.1:8188')
+
+  // Validation names the field; the default URL is stored as empty so a future default change applies.
+  const valid = { comfyuiUrl: 'http://127.0.0.1:8000', comfyuiDir: '~/ComfyUI', telaBin: '', telaModelsDir: '', assetsDir: '' }
+  assert.equal(validateSettings(valid).comfyuiUrl, '')
+  for (const [values, field] of [
+    [{ ...valid, comfyuiUrl: '127.0.0.1:8000' }, 'comfyuiUrl'],
+    [{ ...valid, comfyuiUrl: 'file:///etc/passwd' }, 'comfyuiUrl'],
+    [{ ...valid, comfyuiUrl: 'http://user:pass@127.0.0.1:8000' }, 'comfyuiUrl'],
+    [{ ...valid, telaBin: 'relative\\tela.exe' }, 'telaBin'],
+    [{ ...valid, assetsDir: 'x\u0000y' }, 'assetsDir'],
+    [{ ...valid, unknown: '' }, 'unknown'],
+    [{ ...valid, comfyuiDir: 42 }, 'comfyuiDir'],
+  ]) {
+    assert.throws(() => validateSettings(values), (err) => err.code === 'invalid_params' && err.details.field === field, field)
+  }
+  writeSettings(cfgData, validateSettings(valid))
+  assert.equal(readSettings({ dataDir: cfgData }).comfyuiDir, path.join(os.homedir(), 'ComfyUI'))
+  assert.deepEqual(fs.readdirSync(cfgData).filter((name) => name.endsWith('.tmp')), [], 'atomic write leaves no staging file')
 
   const src = path.join(cfgRoot, 'assets-a')
   const dst = path.join(cfgRoot, 'assets-b')
@@ -386,7 +424,7 @@ test('非 Windows 真实模式拒绝启动核心，不抛未捕获异常', async
   const macCore = new CoreProcess({
     dataDir: path.join(SCRATCH, 'mac-core'),
     platform: 'darwin',
-    env: { ...process.env, DSH_WIN_AIGC_ENGINE: 'real' },
+    env: { ...process.env, WIN_AIGC_ENGINE: 'real' },
   })
   assert.equal(macCore.isSupportedPlatform(), false)
   macCore.startBackground()
@@ -398,8 +436,12 @@ test('非 Windows 真实模式拒绝启动核心，不抛未捕获异常', async
 test('核心启停、双开锁、RPC 校验、媒体同源分段代理与 7 个 Agent 工具', async () => {
   const dataDir = path.join(SCRATCH, 'live-core-data')
   const core = new CoreProcess({ dataDir })
-  const rpc = createRpcHandler(core)
+  const rpc = createRpcHandler(core, { get: () => ({}), update: async () => ({}) })
   const tools = createAssistantTools(core)
+  // Media crosses the same path as the packaged client: desktop route -> Host streams -> App core.
+  const host = createWinAigc({ app: { dispatch: rpc, openMedia: (mediaPath, options) => core.openMedia(mediaPath, options) } })
+  const supervisor = { request: (operation, payload, signal) => host(operation, payload, signal ?? new AbortController().signal) }
+  const media = (mediaPath, headers = {}) => appMedia(new Request('vora-ui://app' + mediaPath, { headers }), supervisor)
   const byName = new Map(tools.map((t) => [t.name, t]))
 
   // Verify exact 7 tool names & no forbidden management tools
@@ -416,7 +458,6 @@ test('核心启停、双开锁、RPC 校验、媒体同源分段代理与 7 个 
     ],
   )
 
-  let mediaServer = null
   let childPid = null
   let coreToken = ''
   try {
@@ -535,30 +576,14 @@ test('核心启停、双开锁、RPC 校验、媒体同源分段代理与 7 个 
     assert.equal(imported.ok, true)
     assertNoLeak(imported, { forbiddenPaths, token: coreToken })
 
-    // Spin up a loopback HTTP server wrapping core.mediaHandler
-    mediaServer = createServer()
-    await new Promise((resolve) => mediaServer.listen(0, '127.0.0.1', resolve))
-    const mediaPort = mediaServer.address().port
-    mediaServer.on('request', core.mediaHandler(mediaPort))
-    const mediaOrigin = `http://127.0.0.1:${mediaPort}`
+    // Unknown paths and malformed ranges never reach the core
+    assert.equal((await media(`/win-aigc/media/../etc/passwd`)).status, 403)
+    assert.equal((await media(`/win-aigc/media/${vidAssetId}/original`)).status, 403)
+    assert.equal((await media(`/win-aigc/media/${vidAssetId}/file`, { Range: 'bytes=abc' })).status, 403)
+    assert.equal((await media(`/win-aigc/media/ast_missing_1/file`)).status, 404)
 
-    // Cross-origin & wrong method & traversal must be refused
-    assert.equal(MEDIA_PATH.endsWith('/'), false, 'dsh-webserver prefix routes must have no trailing slash')
-    const badOrigin = await fetch(`${mediaOrigin}${MEDIA_PATH}/${vidAssetId}/file`, {
-      headers: { Origin: 'https://evil.example' },
-    })
-    assert.equal(badOrigin.status, 403)
-    const badFetchSite = await fetch(`${mediaOrigin}${MEDIA_PATH}/${vidAssetId}/file`, {
-      headers: { 'Sec-Fetch-Site': 'cross-site' },
-    })
-    assert.equal(badFetchSite.status, 403)
-    const badMethod = await fetch(`${mediaOrigin}${MEDIA_PATH}/${vidAssetId}/file`, { method: 'POST' })
-    assert.equal(badMethod.status, 405)
-    const badPath = await fetch(`${mediaOrigin}${MEDIA_PATH}/../etc/passwd`)
-    assert.equal(badPath.status, 404)
-
-    // Full GET, HEAD, Range 206, Range 416, and thumb
-    const fullRes = await fetch(`${mediaOrigin}${MEDIA_PATH}/${vidAssetId}/file`)
+    // Full GET, Range 206, Range 416, thumb, and trashed-asset path
+    const fullRes = await media(`/win-aigc/media/${vidAssetId}/file`)
     assert.equal(fullRes.status, 200)
     assert.equal(fullRes.headers.get('content-type'), 'video/mp4')
     assert.equal(fullRes.headers.get('accept-ranges'), 'bytes')
@@ -566,26 +591,25 @@ test('核心启停、双开锁、RPC 校验、媒体同源分段代理与 7 个 
     assert.equal(fullRes.headers.get('cross-origin-resource-policy'), 'same-origin')
     const fullBytes = Buffer.from(await fullRes.arrayBuffer())
     assert.ok(fullBytes.length > 32)
+    assert.equal(Number(fullRes.headers.get('content-length')), fullBytes.length)
 
-    const headRes = await fetch(`${mediaOrigin}${MEDIA_PATH}/${vidAssetId}/file`, { method: 'HEAD' })
-    assert.equal(headRes.status, 200)
-    assert.equal(Number(headRes.headers.get('content-length')), fullBytes.length)
-
-    const rangeRes = await fetch(`${mediaOrigin}${MEDIA_PATH}/${vidAssetId}/file`, {
-      headers: { Range: 'bytes=0-15' },
-    })
+    const rangeRes = await media(`/win-aigc/media/${vidAssetId}/file`, { Range: 'bytes=0-15' })
     assert.equal(rangeRes.status, 206)
     assert.equal(rangeRes.headers.get('content-range'), `bytes 0-15/${fullBytes.length}`)
     assert.deepEqual(Buffer.from(await rangeRes.arrayBuffer()), fullBytes.subarray(0, 16))
 
-    const range416 = await fetch(`${mediaOrigin}${MEDIA_PATH}/${vidAssetId}/file`, {
-      headers: { Range: `bytes=${fullBytes.length + 100}-` },
-    })
+    const range416 = await media(`/win-aigc/media/${vidAssetId}/file`, { Range: `bytes=${fullBytes.length + 100}-` })
     assert.equal(range416.status, 416)
 
-    const thumbRes = await fetch(`${mediaOrigin}${MEDIA_PATH}/${vidAssetId}/thumb`)
+    const thumbRes = await media(`/win-aigc/media/${vidAssetId}/thumb`)
     assert.equal(thumbRes.status, 200)
     assert.equal(thumbRes.headers.get('content-type'), 'image/webp')
+
+    // An aborted response releases its Host stream instead of holding the core connection.
+    const leaving = new AbortController()
+    const abortedRes = await appMedia(new Request(`vora-ui://app/win-aigc/media/${vidAssetId}/file`, { signal: leaving.signal }), supervisor)
+    leaving.abort()
+    await abortedRes.body.cancel().catch(() => {})
 
     // Changing assetsDir while queue has queued items must refuse and revert
     assert.equal((await rpc('queue/pause', {})).ok, true)
@@ -618,11 +642,11 @@ test('核心启停、双开锁、RPC 校验、媒体同源分段代理与 7 个 
     // Point the running core's readConfig to return newAssetsDir after migration
     core.readConfig = dynamicCore.readConfig
     await core.applySettingsChange({ previous: { assetsDir: '' }, value: { assetsDir: newAssetsDir } })
-    const afterMigrate = await fetch(`${mediaOrigin}${MEDIA_PATH}/${vidAssetId}/file`)
+    const afterMigrate = await media(`/win-aigc/media/${vidAssetId}/file`)
     assert.equal(afterMigrate.status, 200)
     assert.deepEqual(Buffer.from(await afterMigrate.arrayBuffer()), fullBytes)
   } finally {
-    if (mediaServer) await new Promise((resolve) => mediaServer.close(resolve))
+    await host.close()
     await core.dispose()
   }
 
@@ -632,86 +656,66 @@ test('核心启停、双开锁、RPC 校验、媒体同源分段代理与 7 个 
   }
 })
 
-test('插件停用再启用后 RPC、媒体路由与 7 个 Agent 工具干净重绑', async () => {
-  assert.equal(plugin.name, 'dsh-win-aigc')
-  assert.deepEqual(plugin.inject, ['connection', 'webServer'])
+test('App 打开、保存设置、关闭再打开：工具登记与撤回、设置持久、无双开冲突', async () => {
+  const pluginsRoot = path.join(SCRATCH, 'app-lifecycle')
+  fs.mkdirSync(pluginsRoot, { recursive: true })
 
-  function mountCycle() {
-    const disposers = []
-    let registeredRpc = null
-    let registeredMedia = null
-    let registeredTools = null
-    let toolsDisposed = false
-    let mediaDisposed = false
-
-    const ctx = {
-      webServer: {
-        port: 39999,
-        register(spec) {
-          registeredMedia = spec
-          return () => { mediaDisposed = true }
+  function open() {
+    const provided = { owner: null, tools: null, withdrawn: false }
+    const app = createWinAigcApp({
+      pluginsRoot,
+      capabilities: {
+        provideCapabilities(owner, caps) {
+          provided.owner = owner
+          provided.tools = caps.tools
+          return () => { provided.withdrawn = true }
         },
       },
-      connection: {
-        register(_scope, channel, handler, options) {
-          registeredRpc = { channel, handler, options }
-          return () => { registeredRpc = null }
-        },
-      },
-      effect(factory) {
-        const cleanup = factory()
-        if (typeof cleanup === 'function') disposers.push(cleanup)
-      },
-      inject(deps, callback) {
-        if (deps.includes('assistantMain')) {
-          const scope = {
-            assistantMain: {
-              provideCapabilities(owner, caps) {
-                assert.equal(owner, '本地生成')
-                registeredTools = caps.tools
-                return () => { toolsDisposed = true }
-              },
-            },
-            effect(factory) {
-              const cleanup = factory()
-              if (typeof cleanup === 'function') disposers.push(cleanup)
-            },
-          }
-          callback(scope)
-        }
-      },
-    }
-
-    const ret = plugin.apply(ctx)
-    assert.equal(ret, undefined, 'apply(ctx) must return undefined (KB-075)')
-    return {
-      registeredRpc,
-      registeredMedia,
-      registeredTools,
-      async dispose() {
-        for (const fn of disposers.reverse()) await fn()
-        assert.equal(mediaDisposed, true)
-        assert.equal(toolsDisposed, true)
-      },
-    }
+    })
+    return { app, provided }
   }
 
-  // Mount #1 -> exercise RPC & tools -> disable
-  const first = mountCycle()
-  assert.equal(first.registeredRpc.channel, RPC_CHANNEL)
-  assert.equal(first.registeredRpc.options.authority, 'loopback')
-  assert.equal(first.registeredMedia.path, MEDIA_PATH)
-  assert.equal(first.registeredTools.length, 7)
-  const status1 = await first.registeredRpc.handler('status/get', {})
-  assert.equal(status1.ok, true)
-  await first.dispose()
+  // macOS without mock: no Agent tools, no core start, the page reports the platform.
+  const mac = createWinAigcApp({
+    pluginsRoot: path.join(SCRATCH, 'app-mac'),
+    platform: 'darwin',
+    env: { ...process.env, WIN_AIGC_ENGINE: 'real' },
+    capabilities: { provideCapabilities() { throw new Error('macOS must not offer 本地生成 tools') } },
+  })
+  assert.equal(mac.capabilities.tools.length, 0)
+  const macStatus = await mac.dispatch('status/get', {})
+  assert.equal(macStatus.error.code, 'unsupported_platform')
+  await mac.close()
 
-  // Mount #2 (re-enable) -> RPC & tools work again without lock conflict
-  const second = mountCycle()
-  assert.equal(second.registeredTools.length, 7)
-  const status2 = await second.registeredRpc.handler('status/get', {})
+  // Open #1 -> first launch does not start the core until a page operation asks for it
+  const first = open()
+  assert.equal(first.app.core.child, null, 'a first launch leaves the core stopped')
+  assert.equal(first.provided.owner, '本地生成')
+  assert.equal(first.provided.tools.length, 7)
+  assert.equal(first.app.dataDir, path.join(pluginsRoot, 'win-aigc'))
+  const status1 = await first.app.dispatch('status/get', {})
+  assert.equal(status1.ok, true)
+  const settings1 = await first.app.dispatch('settings/get', {})
+  assert.equal(settings1.value.values.comfyuiUrl, 'http://127.0.0.1:8000')
+  assert.equal(settings1.value.defaultAssetsDir, path.join(pluginsRoot, 'win-aigc', 'assets'))
+  const rejected = await first.app.dispatch('settings/update', { values: { comfyuiUrl: 'localhost:8000' } })
+  assert.equal(rejected.ok, false)
+  assert.equal(rejected.error.details.field, 'comfyuiUrl')
+  const telaModels = path.join(pluginsRoot, 'models')
+  const saved = await first.app.dispatch('settings/update', { values: { comfyuiUrl: 'http://127.0.0.1:8188', telaModelsDir: telaModels } })
+  assert.equal(saved.ok, true)
+  assert.equal(saved.value.values.comfyuiUrl, 'http://127.0.0.1:8188')
+  assert.equal(first.app.core.child?.settings.telaModelsDir, telaModels, 'an engine change restarts the running core with the new value')
+  await first.app.close()
+  assert.equal(first.provided.withdrawn, true)
+
+  // Open #2 -> the core has run here before, so it resumes at launch; settings persist, no lock conflict
+  const second = open()
+  assert.ok(second.app.core.starting || second.app.core.child, 'a later launch resumes the core in the background')
+  assert.equal((await second.app.dispatch('settings/get', {})).value.values.telaModelsDir, telaModels)
+  const status2 = await second.app.dispatch('status/get', {})
   assert.equal(status2.ok, true)
-  const toolStatus = await second.registeredTools.find((t) => t.name === 'win_aigc_status').execute({}, { signal: new AbortController().signal })
+  const toolStatus = await second.provided.tools.find((t) => t.name === 'win_aigc_status').execute({}, { signal: new AbortController().signal })
   assert.equal(toolStatus.ready_for_image, true)
-  await second.dispose()
+  await second.app.close()
 })

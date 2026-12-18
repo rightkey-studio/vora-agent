@@ -4,6 +4,7 @@ import { executionOperations } from './execution.mjs'
 /** Browser-safe operations shared by the renderer, desktop broker and Host. */
 import { contentOperations } from './content.mjs'
 import { workbenchOperations } from './workbench.mjs'
+import { winAigcOperations } from './win-aigc.mjs'
 import { operations as workspace } from './workspace.mjs'
 import { operations as automation } from './automation.mjs'
 import { navigation } from './navigation.mjs'
@@ -91,7 +92,7 @@ function providerURL(value) {
   return url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash
 }
 const validators = {
-  ...workspace, ...automation, ...contentOperations, ...workbenchOperations, ...pluginOperations, ...appearanceOperations, ...executionOperations,
+  ...workspace, ...automation, ...contentOperations, ...workbenchOperations, ...winAigcOperations, ...pluginOperations, ...appearanceOperations, ...executionOperations,
   'preferences/plugins': empty,
   'preferences/changes': empty,
   'preferences/context/preview': empty,

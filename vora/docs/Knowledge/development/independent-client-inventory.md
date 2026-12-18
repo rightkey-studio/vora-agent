@@ -86,6 +86,6 @@ E01–E06 均按安装情况保留。各包负责兼容性验收。使用独立 
 | E03 | [dsh-skill-map](../../../packages/dsh-skill-map/) · dsh-skill-map | 技能关系与管理 → 技能扩展页 | 本机多个 Agent 的技能目录、安装信息 | 扫描测试目录，检查关系和异常，安装、更新并卸载测试技能。 |
 | E04 | [dsh-remote](../../../packages/dsh-remote/) · dsh-remote | 连接手机 → 配对管理 | 官方侧栏、移动端 Web 服务、配对凭据 | 生成二维码，完成配对并撤销，验证旧凭据失效。移动端开发另行立项。 |
 | E05 | [dsh-agent-desktop](../../../packages/dsh-agent-desktop/) · agent-desktop | macOS 桌面控制 → 授权工具 | macOS 系统权限、桌面操作服务 | 拒绝授权后显示原因，在隔离环境授权并撤销。 |
-| E06 | [dsh-win-aigc](../../../packages/dsh-win-aigc/) · win-aigc | Host 工具和资源设置 → 生成任务与资源设置 | Windows、NVIDIA、uv、Python、ComfyUI、Tela、assistantMain、assetsDir、队列与媒体代理 | 验证七项工具注册、设备缺失提示、任务取消、资源迁移失败回退和媒体读取。当前客户端 apply 为空。 |
+| E06 | [app-win-aigc](../../../packages/app-win-aigc/) · win-aigc | Host 工具和资源设置 → 内置 App「本地生成」与页面内引擎设置 | Windows、NVIDIA、uv、Python、ComfyUI、Tela、Agent 工具、assetsDir、队列与媒体读取 | 2026-12-18 改为内置 App。`check-win-aigc` 覆盖七项工具注册、旧插件设置导入、资源迁移失败回退和桌面媒体读取，`check-win-aigc-client` 覆盖页面。真实引擎待 Windows 实机验收。 |
 
 本次拟下线的已发布入口为零。第三方 DSH 专用 UI 的通用兼容环境按计划独立立项。本机桌面 Profile 清单仅含两项 DSH 基础包和八个预装包。自定义依赖为零。M5 对其他用户的 Profile 执行兼容检查。逐个登记功能、配置、替代入口及兼容测试。出现无法迁移的已发布能力时，保留旧版恢复路径，登记产品决定、用户说明与数据处理方式。

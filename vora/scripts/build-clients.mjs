@@ -60,11 +60,6 @@ const clients = [
     source: resolve(root, 'packages/dsh-remote/dsh/client.source.js'),
     output: resolve(root, 'packages/dsh-remote/dsh/client.js'),
   },
-  {
-    id: '@dsh-plugins/dsh-win-aigc',
-    source: resolve(root, 'packages/dsh-win-aigc/dsh/client.source.js'),
-    output: resolve(root, 'packages/dsh-win-aigc/dsh/client.js'),
-  },
 ]
 
 export async function compile(client) {

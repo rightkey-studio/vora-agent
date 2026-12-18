@@ -94,7 +94,7 @@ flowchart LR
 | `dsh-remote` | 交互层 | 内置核心 | Vora Agent 移动端与电脑端之间的连接插件，只负责打通客户端；中转服务交给 Vora 生态的微服务（§4.1）。打磨不够，首发不带，打磨后再预装 |
 | `dsh-vora`（Vora 连接，新） | Vora 接入层 | 内置核心 | 已建包：登录门槛与账户入口，目前是模拟登录（[Vora 连接](../../dsh-plugin/vora.md)）；见 §2 |
 | AIGC 创作（新） | 产品层 | 内置核心 | 尚未建包 |
-| `dsh-win-aigc`（本地生成，新） | 产品层 | 扩展（Beta） | 尚未建包；在 Windows 本机用 ComfyUI、Tela 生图和图生视频，成品只存本机。灵感树和生图技巧不在其内，分别单独成插件和 skill（2026-12-16 决定），见[第一版方案](../../dsh-plugin/win-aigc-plan.md) |
+| `app-win-aigc`（本地生成，新） | 产品层 | 内置 App | 2026-12-18 由插件改为内置 App，macOS 显示介绍页（[第 15 节](../../dsh-plugin/win-aigc-plan.md#15-改为内置-app)）；在 Windows 本机用 ComfyUI、Tela 生图和图生视频，成品只存本机。灵感树和生图技巧不在其内，分别单独成插件和 skill（2026-12-16 决定），见[第一版方案](../../dsh-plugin/win-aigc-plan.md) |
 | 管理员（新） | 产品层 | 管理员 | 尚未建包；现有 `vora-collect`、`vora-curation` 技能是它的前身 |
 
 首发预装名单（2026-12-06 决定）：Hub、主题、Assistant、Call、Vora 连接、内容运营、资讯、工作台。内置核心里的 Remote 暂不随首发预装，AIGC 创作要等建包后再加入；内容解析随内容运营交付。不在名单上的扩展插件只是不预装：Hub 插件列表照常显示，用户自己装上后正常出现在导航里。雪藏档另按上表处理，不在插件目录展示。

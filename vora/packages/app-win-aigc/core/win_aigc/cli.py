@@ -58,7 +58,7 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--engine-mode",
         choices=["real", "mock"],
-        help="覆盖引擎模式（默认读取 DSH_WIN_AIGC_ENGINE，否则 real）",
+        help="覆盖引擎模式（默认读取 WIN_AIGC_ENGINE，否则 real）",
     )
     parser.add_argument("--json", action="store_true", dest="as_json", help="以 JSON 格式输出结果")
 

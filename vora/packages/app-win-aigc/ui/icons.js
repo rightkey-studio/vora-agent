@@ -3,6 +3,17 @@ import * as React from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
 import {
   Add01Icon,
+  AiBrain01Icon,
+  AiImageIcon,
+  AiVideoIcon,
+  Album01Icon,
+  ChipIcon,
+  ComputerPhoneSyncIcon,
+  Download04Icon,
+  InformationCircleIcon,
+  InstallingUpdates01Icon,
+  Settings02Icon,
+  StethoscopeIcon,
   Alert02Icon,
   AlertCircleIcon,
   ArrowDown01Icon,
@@ -89,3 +100,14 @@ export function VramRing({ ratio = 0, tone = 'ok', size = 16 }) {
     transform: 'rotate(-90 8 8)',
   }))
 }
+export const SettingsIcon = icon(Settings02Icon, 16)
+export const InfoIcon = icon(InformationCircleIcon, 16)
+export const DoctorIcon = icon(StethoscopeIcon, 20)
+export const TextToImageIcon = icon(AiImageIcon, 20)
+export const ImageToVideoIcon = icon(AiVideoIcon, 20)
+export const VramIcon = icon(ChipIcon, 20)
+export const LibraryIcon = icon(Album01Icon, 20)
+export const AgentIcon = icon(AiBrain01Icon, 20)
+export const InstallIcon = icon(InstallingUpdates01Icon, 20)
+export const ModelDownloadIcon = icon(Download04Icon, 20)
+export const RemoteIcon = icon(ComputerPhoneSyncIcon, 20)
