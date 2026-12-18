@@ -98,6 +98,12 @@ Vora Agent 同时发布 macOS 与 Windows，插件、共用脚本和检查默认
 - 解包固定用 `%SystemRoot%\System32\tar.exe`，PATH 里可能先找到 Git 自带的 tar，它会把盘符当成远程主机（KB-284、KB-314）。
 - 下载外部资源要支持环境变量代理和 Windows 系统代理；访问本机回环地址不走代理（KB-314）。
 
+**窗口外壳**
+
+- 侧栏、会话头、工作区面板和菜单的 React 代码两个平台共用，改一处即可。平台差异集中在三处：`apps/client/shell.css` 里 `:root[data-mac-desktop]` 与 `:root[data-windows-titlebar]` 两组标题栏样式，`apps/desktop/main.mjs` 的窗口选项（macOS 红绿灯与半透明，Windows 无边框标题栏与 `titleBarOverlay`），`apps/desktop/preload.cjs` 给根元素加的平台标记。
+- 改动碰到窗口顶部那一行时（加按钮、挪位置、侧栏折叠前后的布局、拖拽区），两组样式都要检查并同步。只改了一边的，交付时说明另一边是否受影响。
+- 拖拽区按 DOM 顺序叠加，后出现的 `drag` 元素会盖回前面按钮的 `no-drag`。按钮伸出自己的容器、压在别的拖拽区上时，真实鼠标点击会被当成拖窗口吞掉，而无障碍接口的自动点击照样生效、测不出来；这类改动在两个平台都用真实鼠标点一遍。
+
 **界面与检查**
 
 - 顶栏避让 Windows 窗口按钮，材质降级由主题负责，见 [DESIGN.md](../../../DESIGN.md) §7.2 与 §5.4（KB-312）。
