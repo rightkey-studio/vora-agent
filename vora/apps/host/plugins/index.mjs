@@ -5,10 +5,9 @@ import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { hub } from '../hub.mjs'
 import { failure } from '../state.mjs'
-import { pluginRpc } from '../plugin-rpc.mjs'
 import { pluginOperations } from '../../../packages/client-api/plugins.mjs'
 
-const optional = new Set(['dsh-call', 'dsh-content', 'dsh-news', 'dsh-workbench'].map(id => '@dsh-plugins/' + id))
+const optional = new Set(['@dsh-plugins/dsh-call'])
 const lockedBuiltinModules = new Set([
   '@deepseek-ai/dsh-agent',
   '@deepseek-ai/dsh-agent-preset-registry',
@@ -189,7 +188,17 @@ export function createPlugins({ ctx, home, runtime }) {
     if (!Object.hasOwn(pluginOperations, operation)) throw failure('unsupported-operation')
     if (!pluginOperations[operation](payload)) throw failure('invalid-argument')
     if (signal.aborted) throw failure('cancelled')
-    if (operation === 'plugins/context') return pluginRpc(ctx, payload.channel.slice(1) + '/' + payload.method, payload.payload, signal)
+    if (operation === 'plugins/context') {
+      const provider = payload.channel === '/dsh-assistant'
+        ? ctx.get('assistantContext')
+        : payload.channel === '/dsh-call'
+          ? ctx.get('callContext')
+          : null
+      if (!provider?.dispatch) throw failure('request-failed')
+      const result = await provider.dispatch(payload.method, payload.payload, signal)
+      if (result?.ok !== true) throw failure('request-failed')
+      return result.value
+    }
     if (operation === 'plugins/catalog') return catalog(signal)
     if (operation === 'plugins/inspect') {
       const { snapshot } = await policy()

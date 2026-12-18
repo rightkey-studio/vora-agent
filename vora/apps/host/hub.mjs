@@ -1,5 +1,4 @@
 /** Vora Hub owns plugin discovery, configuration revisions, validation and secret omission. */
-import { pluginAccess } from './plugin-rpc.mjs'
 import { failure } from './state.mjs'
 
 /**
@@ -9,12 +8,19 @@ import { failure } from './state.mjs'
  * @returns {Promise<object>} Public plugin metadata and configuration.
  */
 export async function hub(ctx, signal, body) {
-  const { origin, cookie } = pluginAccess(ctx)
-  const response = await fetch(origin + '/dsh-plugins/hub', {
-    method: body ? 'POST' : 'GET', redirect: 'error',
-    headers: { origin, cookie, 'content-type': 'application/json' },
-    body: body && JSON.stringify(body), signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]),
-  })
-  if (!response.ok) throw failure(response.status === 400 ? 'conflict' : 'request-failed')
-  return response.json()
+  if (signal?.aborted) throw failure('cancelled')
+  const service = ctx.get?.('voraHub')
+  if (!service) throw failure('request-failed')
+  if (!body) {
+    try {
+      return await service.list()
+    } catch {
+      throw failure('request-failed')
+    }
+  }
+  try {
+    return await service.saveConfig(body)
+  } catch {
+    throw failure('conflict')
+  }
 }

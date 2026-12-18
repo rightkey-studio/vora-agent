@@ -439,10 +439,9 @@ export async function apply(ctx, config = {}) {
   }
   const mainSession = () => evaLiveAgent(ctx.get('assistantPartners'))?.session ?? null
   ctx.inject(['tools', 'skills', 'webServer', 'sessions'], scope => registerMaintenance(scope, { root: ASSISTANT_ROOT, home, main, mainAgent: () => evaLiveAgent(ctx.get('assistantPartners')) }))
-  ctx.connection.register(ctx, RPC_CHANNEL,
-    createAssistantRpcHandler({ preferences: new HiEvaPreferences(), partners, mainSession }),
-    { authority: 'loopback' },
-  )
+  const rpcHandler = createAssistantRpcHandler({ preferences: new HiEvaPreferences(), partners, mainSession })
+  ctx.provide?.('assistantContext', { dispatch: rpcHandler })
+  ctx.connection.register(ctx, RPC_CHANNEL, rpcHandler, { authority: 'loopback' })
 }
 
 export const __test = {

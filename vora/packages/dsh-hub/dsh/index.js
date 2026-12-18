@@ -345,8 +345,33 @@ async function readBody(req, maxBytes) {
   return Buffer.concat(chunks).toString('utf8')
 }
 
+async function listHubPlugins(ctx) {
+  const config = readConfig()
+  return { plugins: await discoverPlugins(ctx, config) }
+}
+
+async function saveHubConfig(ctx, body) {
+  const config = readConfig()
+  const plugins = await discoverPlugins(ctx, config)
+  const plugin = plugins.find((row) => row.id === body?.plugin)
+  if (!plugin) throw new Error('unknown plugin: ' + String(body?.plugin ?? ''))
+  if (body?.action !== 'save-config') throw new Error('unknown action: ' + String(body?.action ?? ''))
+  if (!plugin.enabled) throw new Error(plugin.id + ' is disabled; enable it first')
+  settingsStore.update(plugin.id, body.revision, current => {
+    const document = { [plugin.id]: current }
+    applyConfigPatch(plugin, body.config ?? {}, document)
+    return document[plugin.id]
+  })
+  Object.assign(config, readConfig())
+  return { ok: true, plugins: await discoverPlugins(ctx, config) }
+}
+
 export function apply(ctx, config = {}) {
   ctx.provide('pluginSettings', settingsStore)
+  ctx.provide('voraHub', {
+    list: () => listHubPlugins(ctx),
+    saveConfig: (body) => saveHubConfig(ctx, body),
+  })
   if (typeof ctx.inject === 'function') {
     ctx.inject(['webServer'], (scope) => {
       try {
