@@ -7,7 +7,7 @@ import test from 'node:test'
 import { createBridge } from './bridge.mjs'
 import { entry, bounds, failure, isOpenLink, resource } from './security.mjs'
 
-function fixture() {
+function fixture(services = {}) {
   const frame = { url: entry }
   const sender = { mainFrame: frame, isDestroyed: () => false }
   const event = { sender, senderFrame: frame }
@@ -22,6 +22,7 @@ function fixture() {
         signal.addEventListener('abort', () => reject(Object.assign(new Error('sensitive path'), { code: 'cancelled' })))
       }),
     },
+    ...services,
   })
   return { bridge, event }
 }
@@ -151,4 +152,26 @@ test('a DeepSeek attempt completes in the browser without activating the legacy 
   const result = await createPreferences({ ctx })('preferences/deepseek/start', {})
   assert.equal(source, 'web')
   assert.equal(result.waiting, true)
+})
+
+test('the page reads and drives updates only through the fixed desktop update operations', async () => {
+  const calls = []
+  const updates = {
+    view: () => ({ phase: 'ready' }),
+    check: async () => { calls.push('check'); return { phase: 'checking' } },
+    install: async () => { calls.push('install'); return { phase: 'installing' } },
+    openInstaller: async () => { calls.push('installer'); return true },
+  }
+  const { bridge, event } = fixture({ updates })
+  assert.deepEqual(await bridge.request(event, 'desktop/update/status', {}), { ok: true, value: { phase: 'ready' } })
+  assert.deepEqual(await bridge.request(event, 'desktop/update/check', {}), { ok: true, value: { phase: 'checking' } })
+  assert.deepEqual(await bridge.request(event, 'desktop/update/install', {}), { ok: true, value: { phase: 'installing' } })
+  assert.deepEqual(await bridge.request(event, 'desktop/update/installer', {}), { ok: true, value: true })
+  assert.deepEqual(await bridge.request(event, 'desktop/update/installer', { url: 'https://example.com' }), { ok: false, code: 'invalid-argument' })
+  assert.deepEqual(await bridge.request(event, 'desktop/update/dispose', {}), { ok: false, code: 'unknown-operation' })
+  assert.deepEqual(calls, ['check', 'install', 'installer'])
+  bridge.close()
+  const plain = fixture()
+  assert.deepEqual(await plain.bridge.request(plain.event, 'desktop/update/status', {}), { ok: true, value: null })
+  plain.bridge.close()
 })

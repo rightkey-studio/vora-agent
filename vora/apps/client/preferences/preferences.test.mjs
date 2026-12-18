@@ -37,7 +37,7 @@ test('Hub settings save changes, read diagnostics, select a preset and show publ
   const assistant = { id: 'assistant', enabled: true, revision: 'r1', schema, config: {}, contextRpc: '/dsh-assistant' }
   const calls = []
   const roster = active => ({ presets: ['standard', 'ptc', 'minimal', 'cordis'].map(id => ({ id, isDefault: active === id })) })
-  window.vora = { async request(operation, payload) {
+  window.vora = { subscribe: () => () => {}, async request(operation, payload) {
     calls.push([operation, payload])
     switch (operation) {
       case 'preferences/plugins': return { plugins: [assistant] }
@@ -47,6 +47,9 @@ test('Hub settings save changes, read diagnostics, select a preset and show publ
       case 'preferences/presets': return roster('standard')
       case 'preferences/preset/default': return roster(payload.id)
       case 'preferences/preset/read': return { content: 'plugin: example' }
+      case 'desktop/update/status': return { phase: 'ready', current: version, version: '999.0.0', required: false, blocking: false,
+        progress: 0, manualReason: null, deferred: true, error: null }
+      case 'desktop/update/install': return null
       case 'preferences/changes': return [
         { version: '999.0.0', date: '2030-01-01', title: 'future', body: '' },
         { version, date: '2026-12-10', format: 2, summary: '摘要', sections: [{ title: '主题', detail: '内容', authors: ['author'] }] },
@@ -83,6 +86,9 @@ test('Hub settings save changes, read diagnostics, select a preset and show publ
   window.changes()
   await until('.dshp-log-entry')
   assert.equal(find('.dshp-update strong').textContent, version)
+  assert.equal((await until('.dshp-update-state span[data-tone=warn]')).textContent, '有任务正在进行，完成后再重启')
+  find('.dshp-update-actions button').click()
+  assert.equal(JSON.stringify(calls.at(-1)), '["desktop/update/install",{}]')
   assert.equal(document.querySelectorAll('.dshp-log-entry').length, 2)
   assert.equal(find('.dshp-log-authors').textContent, '@author')
   assert.equal(find('.dshp-log-body li').textContent, '功能')

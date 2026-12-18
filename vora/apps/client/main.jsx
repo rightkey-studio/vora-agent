@@ -19,6 +19,7 @@ import { ChatSearch } from './conversation/ChatSearch.jsx'
 import { Task } from './Task.jsx'
 import { Content } from './Content.jsx'
 import { Settings, NavigationEditor } from './Settings.jsx'
+import { RequiredBanner, RequiredPage, UpdateCard, WhatsNew } from './updates/index.jsx'
 import { strings } from './locale.mjs'
 import './shell.css'
 
@@ -98,7 +99,7 @@ function PartnerLabel({ item, t }) {
   </span>
 }
 
-function Sidebar({ t, search, setSearch, addFolder, pages, prefs, save, active, collapsed, visit, target, manage, showSettings, toggle, setPortal, edit, setEdit }) {
+function Sidebar({ t, lang, search, setSearch, addFolder, pages, prefs, save, active, collapsed, visit, target, manage, showSettings, toggle, setPortal, edit, setEdit }) {
   const [avatars] = useState(() => createAvatarCache(partnerId => window.vora.request('partners/avatar', { partnerId })))
   const [rows, setRows] = useState({ partners: [], projects: [], dialogues: [] })
   const [failed, setFailed] = useState(false)
@@ -187,7 +188,10 @@ function Sidebar({ t, search, setSearch, addFolder, pages, prefs, save, active, 
         </>}
     </ScrollArea>
     {search && <ChatSearch {...{ rows, t, failed, target }} close={() => setSearch(false)} />}
-    <div className="rail-bottom"><AccountButton {...{ collapsed, showSettings }} /></div>
+    <div className="rail-bottom">
+      <UpdateCard lang={lang} collapsed={collapsed} notify={notify} />
+      <AccountButton {...{ collapsed, showSettings }} />
+    </div>
   </aside>
 }
 
@@ -404,7 +408,7 @@ function Shell() {
     <div className={'app-shell' + (collapsed ? ' is-collapsed' : '')}>
     <Login />
     <Sidebar {...{ t, search, setSearch, addFolder, pages, prefs, save, active, collapsed, visit, manage, showSettings, setPortal, edit, setEdit }}
-      target={targetChat} toggle={() => update({ collapsed: !collapsed })} />
+      lang={preferences.lang} target={targetChat} toggle={() => update({ collapsed: !collapsed })} />
     <main className="app-stage" data-panel={compact} data-split={split}>
       {other && <Recover key={active} t={t}><other.Page lang={preferences.lang} section={active === 'schedules' ? 'automation' : active} chatId={chatId}
         prepare={prepare} onOpenChat={targetChat} /></Recover>}
@@ -436,9 +440,12 @@ function Shell() {
         </div>
       </div>}
       {navError && <div role="alert" className="nav-failure">{t.unable}<Button onClick={load}>{t.retry}</Button></div>}
+      <RequiredBanner lang={preferences.lang} notify={notify} />
     </main>
     <Settings {...{ t, preferences, update, notify, refreshPlugins }} open={settings} setOpen={setSettings}
       tab={settingsTab} setTab={setSettingsTab} />
+    <RequiredPage lang={preferences.lang} notify={notify} />
+    <WhatsNew lang={preferences.lang} />
     </div>
   </GeneralProvider>
 }
