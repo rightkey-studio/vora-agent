@@ -3,11 +3,11 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { adoptLegacyTriage } from '../packages/dsh-workbench/dsh/model/migrations.js'
-import { WorkbenchStore } from '../packages/dsh-workbench/dsh/model/store.js'
-import { APPLICATION_ID, resolutionsTable, SCHEMA_VERSION, WORK_ITEM_INDEXES, workItemsTable } from '../packages/dsh-workbench/dsh/model/schema.js'
-import { WorkbenchError } from '../packages/dsh-workbench/dsh/model/validate.js'
-import { Workbench } from '../packages/dsh-workbench/dsh/model/workbench.js'
+import { adoptLegacyTriage } from '../packages/app-workbench/model/migrations.js'
+import { WorkbenchStore } from '../packages/app-workbench/model/store.js'
+import { APPLICATION_ID, resolutionsTable, SCHEMA_VERSION, WORK_ITEM_INDEXES, workItemsTable } from '../packages/app-workbench/model/schema.js'
+import { WorkbenchError } from '../packages/app-workbench/model/validate.js'
+import { Workbench } from '../packages/app-workbench/model/workbench.js'
 
 const clock = { now: Date.UTC(2026, 9, 28, 2, 0) }
 const changes = []

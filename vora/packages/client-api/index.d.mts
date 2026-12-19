@@ -5,6 +5,7 @@ import type { ExecutionCalls } from './execution.mjs'
 import type { ContentCalls } from './content.mjs'
 import type { WorkbenchCalls } from './workbench.mjs'
 import type { WinAigcCalls } from './win-aigc.mjs'
+import type { SkillMapCalls } from './skill-map.mjs'
 import type { WorkspaceCalls } from './workspace.mjs'
 import type { AutomationOperations } from './automation.mjs'
 type Navigation = {
@@ -37,7 +38,7 @@ type Task = { id: string; kind: 'dialogue' | 'project'; title: string; project: 
 type Detail = Record<string, unknown>
 
 /** Operation to request and result tuple. Plugin-owned records retain their own fields. */
-export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCalls, WorkbenchCalls, WinAigcCalls, ExecutionCalls, PluginCalls, AppearanceCalls {
+export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCalls, WorkbenchCalls, WinAigcCalls, SkillMapCalls, ExecutionCalls, PluginCalls, AppearanceCalls {
   'preferences/plugins': [Empty, Detail]
   'preferences/changes': [Empty, Detail[]]
   'preferences/context/preview': [Empty, Detail]
@@ -123,6 +124,9 @@ export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCall
   'partners/profile/update': [{ partnerId: string; expectedVersion: number; name?: string; avatar?: string; description?: string; soul?: string }, Detail]
   'partners/history/search': [{ partnerId: string; query: string }, Detail]
   'partners/engines': [Empty, Detail]
+  'partners/engines/antigravity': [Empty, Detail]
+  'partners/engines/antigravity/start': [{ task: 'install' | 'update' | 'login' }, Detail]
+  'partners/engines/antigravity/cancel': [Empty, Detail]
   'tasks/list': [Empty, Detail]
   'tasks/draft': [{ workingDir?: string | null; engine?: Engine }, Task]
   'tasks/rename': [{ sessionId: string; title: string }, Task]

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
 import { requireDSH } from './dsh-runtime.mjs'
-import * as desktopPlugin from '../packages/dsh-agent-desktop/dsh/index.js'
 const { Context } = await import(pathToFileURL(requireDSH.resolve('@deepseek-ai/cordis')))
 const connectionPlugin = await import(pathToFileURL(requireDSH.resolve('@deepseek-ai/dsh-client-connection')))
 const ctx = new Context(), routes = new Map()
@@ -28,15 +27,5 @@ try {
   }
   await fiber.dispose(); assert.ok(!routes.has('/fixture'))
   const second = mount(); await second.await(); await ctx.fiber.await(); assert.ok(routes.has('/fixture')); await second.dispose(); assert.ok(!routes.has('/fixture'))
-  const tools = new Map()
-  ctx.provide('tools', { register(tool) { tools.set(tool.name, tool); return () => tools.delete(tool.name) } })
-  ctx.provide('skills', { register() { return () => {} } })
-  const desktop = ctx.plugin(desktopPlugin); await desktop.await(); await ctx.fiber.await()
-  assert.ok(routes.has('/dsh-agent-desktop-permissions'), 'real Connection accepts the Agent Desktop channel')
-  assert.equal(tools.size, 4)
-  let denied
-  await routes.get('/dsh-agent-desktop-permissions').handler({ headers: { host: 'localhost:3081', origin: 'https://evil.invalid', cookie }, url: '/dsh-agent-desktop-permissions/request', method: 'POST' }, { writeHead(code) { denied = code; return this }, end() {} })
-  assert.equal(denied, 403, 'a foreign origin cannot request local OS permissions')
-  await desktop.dispose(); assert.ok(!routes.has('/dsh-agent-desktop-permissions')); assert.equal(tools.size, 0)
   console.log('real RC.2 Connection without patches passed: plugin-scoped registration through the owner Context, Origin/auth fences, disposal and remount')
 } finally { await ctx.fiber.dispose() }

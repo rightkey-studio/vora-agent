@@ -7,9 +7,9 @@ import { join } from 'node:path'
 import { DatabaseSync, StatementSync } from 'node:sqlite'
 import { pathToFileURL } from 'node:url'
 import { isMainThread, Worker, workerData } from 'node:worker_threads'
-import { WORK_ITEM_INDEXES, workItemsTable } from '../packages/dsh-workbench/dsh/model/schema.js'
-import { WorkbenchStore } from '../packages/dsh-workbench/dsh/model/store.js'
-import { Workbench } from '../packages/dsh-workbench/dsh/model/workbench.js'
+import { WORK_ITEM_INDEXES, workItemsTable } from '../packages/app-workbench/model/schema.js'
+import { WorkbenchStore } from '../packages/app-workbench/model/store.js'
+import { Workbench } from '../packages/app-workbench/model/workbench.js'
 
 const ui = { kind: 'human', ref: 'ui' }
 const workbench = (path, now) => new Workbench(new WorkbenchStore(path, { now: () => now }), { now: () => now, timeZone: 'Asia/Shanghai' })
@@ -42,9 +42,9 @@ const listing = (directory) => readdirSync(directory).toSorted()
 try {
   // --- location: under DSH_PLUGINS_HOME, never the old organizer directory ----
   const home = join(root, 'plugins')
-  const script = `import { WORKBENCH_DB, ensureWorkbenchRoot } from ${JSON.stringify(pathToFileURL(join(import.meta.dirname, '../packages/dsh-workbench/dsh/model/location.js')).href)}
-import { WorkbenchStore } from ${JSON.stringify(pathToFileURL(join(import.meta.dirname, '../packages/dsh-workbench/dsh/model/store.js')).href)}
-ensureWorkbenchRoot(); new WorkbenchStore(WORKBENCH_DB).close(); console.log(WORKBENCH_DB)`
+  const script = `import { resolveWorkbenchPaths, ensureWorkbenchRoot } from ${JSON.stringify(pathToFileURL(join(import.meta.dirname, '../packages/app-workbench/model/location.js')).href)}
+import { WorkbenchStore } from ${JSON.stringify(pathToFileURL(join(import.meta.dirname, '../packages/app-workbench/model/store.js')).href)}
+ensureWorkbenchRoot(); const { db } = resolveWorkbenchPaths(); new WorkbenchStore(db).close(); console.log(db)`
   execFileSync(process.execPath, ['-e', 'require("node:fs").mkdirSync(process.argv[1] + "/organizer", { recursive: true, mode: 0o700 })', home])
   const legacy = join(home, 'organizer', 'organizer.sqlite')
   const old = new DatabaseSync(legacy)

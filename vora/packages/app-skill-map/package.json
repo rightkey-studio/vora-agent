@@ -1,0 +1,16 @@
+{
+  "name": "@vora/app-skill-map",
+  "version": "0.1.0",
+  "description": "Vora 内置技能地图 App：扫描本机各 Agent 的技能、关系与问题，并在页面内安装、卸载、更新与管理。",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "exports": {
+    ".": "./index.mjs",
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@hugeicons/core-free-icons": "^4.2.2",
+    "@hugeicons/react": "^1.1.9"
+  }
+}

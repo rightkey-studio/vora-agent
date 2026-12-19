@@ -5,6 +5,7 @@ import { executionOperations } from './execution.mjs'
 import { contentOperations } from './content.mjs'
 import { workbenchOperations } from './workbench.mjs'
 import { winAigcOperations } from './win-aigc.mjs'
+import { skillMapOperations } from './skill-map.mjs'
 import { operations as workspace } from './workspace.mjs'
 import { operations as automation } from './automation.mjs'
 import { navigation } from './navigation.mjs'
@@ -92,7 +93,7 @@ function providerURL(value) {
   return url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash
 }
 const validators = {
-  ...workspace, ...automation, ...contentOperations, ...workbenchOperations, ...winAigcOperations, ...pluginOperations, ...appearanceOperations, ...executionOperations,
+  ...workspace, ...automation, ...contentOperations, ...workbenchOperations, ...winAigcOperations, ...skillMapOperations, ...pluginOperations, ...appearanceOperations, ...executionOperations,
   'preferences/plugins': empty,
   'preferences/changes': empty,
   'preferences/context/preview': empty,
@@ -180,6 +181,9 @@ const validators = {
   'partners/profile/update': shape({ partnerId: id, expectedVersion: positive }, { name: id, avatar: text, description: text, soul: text }),
   'partners/history/search': shape({ partnerId: id, query: id }),
   'partners/engines': empty,
+  'partners/engines/antigravity': empty,
+  'partners/engines/antigravity/start': shape({ task: value => value === 'install' || value === 'update' || value === 'login' }),
+  'partners/engines/antigravity/cancel': empty,
   'tasks/list': empty,
   'tasks/draft': shape({}, { workingDir: value => value === null || (text(value) && value.length > 0 && !value.includes('\0')), engine }),
   'tasks/rename': shape({ sessionId: id, title: id }),

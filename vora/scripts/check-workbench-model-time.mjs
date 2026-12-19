@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import { WorkbenchStore } from '../packages/dsh-workbench/dsh/model/store.js'
-import { WorkbenchError } from '../packages/dsh-workbench/dsh/model/validate.js'
-import { Workbench } from '../packages/dsh-workbench/dsh/model/workbench.js'
-import { addDays, weekdayOnOrAfter, weekdayOnOrBefore, workDate } from '../packages/dsh-workbench/dsh/model/work-date.js'
+import { WorkbenchStore } from '../packages/app-workbench/model/store.js'
+import { WorkbenchError } from '../packages/app-workbench/model/validate.js'
+import { Workbench } from '../packages/app-workbench/model/workbench.js'
+import { addDays, weekdayOnOrAfter, weekdayOnOrBefore, workDate } from '../packages/app-workbench/model/work-date.js'
 
 const shanghai = { dayStartsAt: '04:00', timeZone: 'Asia/Shanghai' }
 // Shanghai is UTC+8 all year: local hh:mm on day d is Date.UTC(d, hh - 8, mm).

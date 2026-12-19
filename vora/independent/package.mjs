@@ -143,6 +143,11 @@ export function copyAppSources(appDir) {
     recursive: true,
     filter: file => file === winAigcSrc || (!excludedWinAigcDirs.has(basename(file)) && !isExcludedAppFile(basename(file))),
   })
+  const skillMapSrc = join(VORA_ROOT, 'packages', 'app-skill-map')
+  cpSync(skillMapSrc, join(appDir, 'packages', 'app-skill-map'), {
+    recursive: true,
+    filter: file => file === skillMapSrc || (basename(file) !== 'ui' && !isExcludedAppFile(basename(file))),
+  })
   const contentSrc = join(VORA_ROOT, 'packages', 'app-content')
   const excludedContentDirs = new Set(['native', 'resolver', 'ui'])
   cpSync(contentSrc, join(appDir, 'packages', 'app-content'), {

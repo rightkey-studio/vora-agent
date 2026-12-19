@@ -1,4 +1,4 @@
-/** Parse the five optional packages without importing their code. Exercise the same guard used by the packaged boot entry. */
+/** Parse the three archived optional packages without importing their code. Exercise the same guard used by the packaged boot entry. */
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempDisposableSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -9,7 +9,7 @@ const root = realpathSync.native(process.argv[2])
 const { beginExtensionStart, snapshot, verifiedLayers } = await import(pathToFileURL(join(root, 'extension-policy.mjs')))
 const manifest = JSON.parse(readFileSync(join(root, 'profile/package.json')))
 const packages = resolve(import.meta.dirname, '../../../packages')
-for (const name of ['dsh-health','dsh-remote','dsh-agent-desktop','dsh-skill-map']) {
+for (const name of ['dsh-health','dsh-remote']) {
   assert.throws(() => snapshot(join(packages, name), manifest), { reason: 'ui' }, name)
 }
 const { approval } = snapshot(join(packages, 'dsh-home'), manifest)

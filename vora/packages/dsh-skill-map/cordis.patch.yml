@@ -1,4 +1,0 @@
-# dsh bundle layer: mount the 技能地图 Host and its browser client.
-- insert:
-    - id: dsh-skill-map
-      name: '@dsh-plugins/dsh-skill-map'

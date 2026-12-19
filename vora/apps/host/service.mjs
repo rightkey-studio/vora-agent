@@ -8,6 +8,7 @@ import { createAppCapabilities } from './app-capabilities.mjs'
 import { createContent } from './content/index.mjs'
 import { createWorkbench } from './workbench/index.mjs'
 import { createWinAigc } from './win-aigc/index.mjs'
+import { createSkillMap } from './skill-map/index.mjs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { ApiError, validate } from '../../packages/client-api/index.mjs'
@@ -35,6 +36,7 @@ export async function createService({ ctx, home, runtime, emit = () => {}, testM
   const workbench = createWorkbench({ pluginsRoot, capabilities })
   const content = createContent({ pluginsRoot, workbenchCapture: workbench.capture })
   const winAigc = createWinAigc({ pluginsRoot, capabilities })
+  const skillMap = createSkillMap({ pluginsRoot, capabilities })
   const rpc = createPartnerRpc(partners)
   const setModel = testMode ? await (await import('./offline-model.mjs')).installOfflineModel(ctx, runtime) : null
   const state = openState(home)
@@ -115,6 +117,7 @@ export async function createService({ ctx, home, runtime, emit = () => {}, testM
     if (operation.startsWith('content/')) return content(operation, payload, signal)
     if (operation.startsWith('workbench/')) return workbench(operation, payload, signal)
     if (operation.startsWith('win-aigc/')) return winAigc(operation, payload, signal)
+    if (operation.startsWith('skill-map/')) return skillMap(operation, payload, signal)
     const owner = chatId ?? payload.sessionId
     if (owner) {
       const chat = conductor.chat(owner)
@@ -206,7 +209,7 @@ export async function createService({ ctx, home, runtime, emit = () => {}, testM
       stopMcp()
       for (const unsubscribe of subscriptions.values()) unsubscribe()
       await Promise.allSettled([...pending])
-      try { await Promise.all([content.close(), winAigc.close()]) } finally {
+      try { await Promise.all([content.close(), winAigc.close(), Promise.resolve().then(() => skillMap.close())]) } finally {
         try { await workbench.close() } finally {
           try { await automation.close() } finally {
             try { await terminal.close() } finally { state.close() }

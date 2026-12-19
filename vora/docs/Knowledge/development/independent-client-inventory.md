@@ -79,13 +79,13 @@ M3 的显示和交互由 `apps/client` 与 `packages/ui` 负责。M4 的 Host �
 
 E01–E06 均按安装情况保留。各包负责兼容性验收。使用独立 Profile 核对已有安装、权限和迁移前后的数据。涉及客户端注册时由 `packages/plugin-sdk` 负责接入。工作量估算需计入新增的 E06。
 
-| 编号 | 责任包及原插件 ID | 旧入口 → 目标入口 | 依赖和数据 | 测试场景 |
+| 编号 | 责任包及原插件 ID | 旧入口 → 目标入口 | 依赖和数据 | 状态与说明 |
 | --- | --- | --- | --- | --- |
-| E01 | [dsh-health](../../../packages/dsh-health/) · dsh-health | 健身饮食 → 扩展页面 | 训练和饮食记录 | 添加记录，按日期查看，重启后核对记录数量。 |
-| E02 | [dsh-home](../../../packages/dsh-home/) · home | Home Assistant 工具 → 任务工具 | 服务地址、授权、实体状态 | 用测试服务读取实体并处理授权失效。 |
-| E03 | [dsh-skill-map](../../../packages/dsh-skill-map/) · dsh-skill-map | 技能关系与管理 → 技能扩展页 | 本机多个 Agent 的技能目录、安装信息 | 扫描测试目录，检查关系和异常，安装、更新并卸载测试技能。 |
-| E04 | [dsh-remote](../../../packages/dsh-remote/) · dsh-remote | 连接手机 → 配对管理 | 官方侧栏、移动端 Web 服务、配对凭据 | 生成二维码，完成配对并撤销，验证旧凭据失效。移动端开发另行立项。 |
-| E05 | [dsh-agent-desktop](../../../packages/dsh-agent-desktop/) · agent-desktop | macOS 桌面控制 → 授权工具 | macOS 系统权限、桌面操作服务 | 拒绝授权后显示原因，在隔离环境授权并撤销。 |
+| E01 | [dsh-health](../../../packages/dsh-health/) · dsh-health | 健身饮食 → 暂封存 | 训练和饮食记录 | 2026-12-19 暂时封存，保留源码与数据目录。 |
+| E02 | [dsh-home](../../../packages/dsh-home/) · home | Home Assistant 工具 → 暂封存 | 服务地址、授权、实体状态 | 2026-12-19 暂时封存，保留源码与数据目录。 |
+| E03 | [app-skill-map](../../../packages/app-skill-map/) · dsh-skill-map | 技能关系与管理 → 内置 App「技能地图」与页面内设置 | 本机多个 Agent 的技能目录、安装信息、自有 `settings.json` | 2026-12-19 改为内置 App。`check-skill-map` 覆盖扫描、关系、归类、装卸回收站、旧插件设置导入、Host 适配器与只读伙伴工具，`check-skill-map-client` 覆盖独立客户端构建。 |
+| E04 | [dsh-remote](../../../packages/dsh-remote/) · dsh-remote | 连接手机 → 暂封存 | 移动端 Web 服务、配对凭据 | 2026-12-19 暂时封存，保留源码与数据目录。 |
+| E05 | ~~dsh-agent-desktop~~ | macOS 桌面控制 → 已移除 | — | 2026-12-19 已从仓库移除。 |
 | E06 | [app-win-aigc](../../../packages/app-win-aigc/) · win-aigc | Host 工具和资源设置 → 内置 App「本地生成」与页面内引擎设置 | Windows、NVIDIA、uv、Python、ComfyUI、Tela、Agent 工具、assetsDir、队列与媒体读取 | 2026-12-18 改为内置 App。`check-win-aigc` 覆盖七项工具注册、旧插件设置导入、资源迁移失败回退和桌面媒体读取，`check-win-aigc-client` 覆盖页面。真实引擎待 Windows 实机验收。 |
 
 本次拟下线的已发布入口为零。第三方 DSH 专用 UI 的通用兼容环境按计划独立立项。本机桌面 Profile 清单仅含两项 DSH 基础包和八个预装包。自定义依赖为零。M5 对其他用户的 Profile 执行兼容检查。逐个登记功能、配置、替代入口及兼容测试。出现无法迁移的已发布能力时，保留旧版恢复路径，登记产品决定、用户说明与数据处理方式。

@@ -5,6 +5,7 @@ import { executionExamples } from './execution.mjs'
 import { contentExamples } from './content.mjs'
 import { workbenchExamples } from './workbench.mjs'
 import { winAigcExamples } from './win-aigc.mjs'
+import { skillMapExamples } from './skill-map.mjs'
 import { examples as workspace } from './workspace.mjs'
 import { examples as automation } from './automation.mjs'
 import assert from 'node:assert/strict'
@@ -19,7 +20,7 @@ const terminal = { ...owner, terminalId: 'pty' }
 const partner = { partnerId: 'p' }
 const memoryEntry = { ...partner, filename: 'entry.md', expectedUpdatedAt: '2026-12-17T00:00:00Z' }
 const examples = {
-  ...workspace, ...automation, ...contentExamples, ...workbenchExamples, ...winAigcExamples, ...pluginExamples, ...appearanceExamples, ...executionExamples,
+  ...workspace, ...automation, ...contentExamples, ...workbenchExamples, ...winAigcExamples, ...skillMapExamples, ...pluginExamples, ...appearanceExamples, ...executionExamples,
   'preferences/plugins': {},
   'preferences/changes': {},
   'preferences/context/preview': {},
@@ -91,6 +92,7 @@ const examples = {
   'partners/engines/codex/open-app': {},
   'partners/profile': { partnerId: 'p' }, 'partners/profile/update': { partnerId: 'p', expectedVersion: 1, name: '测试' },
   'partners/history/search': { partnerId: 'p', query: '关键词' }, 'partners/engines': {},
+  'partners/engines/antigravity': {}, 'partners/engines/antigravity/start': { task: 'install' }, 'partners/engines/antigravity/cancel': {},
   'tasks/list': {}, 'tasks/draft': {}, 'tasks/rename': { sessionId: 's', title: '任务' }, 'tasks/delete': { sessionId: 's' },
   'navigation/get': {}, 'navigation/set': { collapsed: { partners: false, projects: false, dialogues: false }, apps: { order: [], placement: {} } },
   'draft/get': chat, 'draft/save': { ...chat, text: '', revision: 0 }, 'models/list': {}, 'settings/list': {},
@@ -104,6 +106,7 @@ const examples = {
 test('only explicit operations and fields cross IPC', () => {
   assert.deepEqual(Object.keys(examples).sort(), [...operations].sort())
   assert.throws(() => validate('account/avatar', { ticket: 'https://example.org/picture' }), { code: 'invalid-argument' })
+  assert.throws(() => validate('partners/engines/antigravity/start', { task: 'uninstall' }), { code: 'invalid-argument' })
   for (const op of ['__proto__', 'constructor', 'raw/fetch']) assert.throws(() => validate(op, {}), { code: 'unsupported-operation' })
   assert.throws(() => validate('partners/respond', { ...examples['partners/respond'], answer: { decision: 'grant-all' } }))
   assert.throws(() => validate('partners/events', { ...chat, cursor: { seq: -1, epoch: 'x' } }))
