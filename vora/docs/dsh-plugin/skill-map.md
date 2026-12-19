@@ -1,8 +1,8 @@
-# 技能地图插件
+# 技能地图 App
 
-`@dsh-plugins/dsh-skill-map` 回答三件事：这台电脑上各 Agent 装了哪些技能，它们彼此什么关系，哪里有问题（副本内容不一致、来源不明、有更新、上游已移除、缺文件）。安装、卸载和更新也在这里完成。它是扩展插件，不随首发预装，用户在 Hub 里自己装。产品职责与交付档以[系统架构](../Knowledge/architecture/system-architecture.md)为准。
+`@vora/app-skill-map` 是 Vora Agent 内置 App，回答三件事：这台电脑上各 Agent 装了哪些技能，它们彼此什么关系，哪里有问题（副本内容不一致、来源不明、有更新、上游已移除、缺文件）。安装、卸载、更新与设置都在页面内完成。产品职责与交付档以[系统架构](../Knowledge/architecture/system-architecture.md)为准。
 
-本插件由独立项目 skill-map 迁入，迁入后插件版是唯一实现，独立版退役（2026-12-16 用户定）。独立版的数据目录 `~/.skill-map` 当天整个移到了 `~/.dsh-plugins/skill-map`，格式相同，插件直接沿用；代码里不留兼容旧位置的逻辑。
+本模块由独立项目 skill-map 迁入（2026-12-16 独立版退役），2026-12-19 迁为独立客户端的内置 App（`packages/app-skill-map`），通过 `window.vora.request('skill-map/...')` 与 Host 进程内直连，不依赖 Cordis 或旧版插件槽位。数据目录沿用 `~/.dsh-plugins/skill-map`，首次启动时自动从 `<pluginsRoot>/config.json` 的 `dsh-skill-map` 节导入一次设置到 `~/.dsh-plugins/skill-map/settings.json`。
 
 ## 扫描范围
 
@@ -25,11 +25,11 @@
 
 ## 伙伴工具
 
-通过 `assistantMain.provideCapabilities('技能地图', …)` 给主任务两个只读工具：`skill_map_search` 按关键词或「只看有问题的」查技能，返回装在哪些 Agent、Vora Agent 能不能用和问题列表；`skill_map_get` 读一个技能的副本、更新结果和关系。
+通过引擎无关的 `capabilities.provideCapabilities('技能地图', …)` 给主任务两个只读工具：`skill_map_search` 按关键词或「只看有问题的」查技能，返回装在哪些 Agent、Vora Agent 能不能用和问题列表；`skill_map_get` 读一个技能的副本、更新结果和关系。
 
 ## 界面
 
-- 顶栏：标题、视图分段（蜂巢、思维导图）、分组方式（按用途、按归属）、搜索（`/`）、安装（`N`）、重新扫描、检查更新。明暗跟主题，插件不放切换。
+- 顶栏：标题、视图分段（蜂巢、思维导图）、分组方式（按用途、按归属）、搜索（`/`）、安装（`N`）、重新扫描、检查更新、设置。明暗跟主题，页面不放切换。
 - 只保留蜂巢和思维导图两个视图（2026-12-16 用户定：独立版的神经元、书架、流向用下来不如这两个，不迁）。蜂巢一个技能一块地，同组成岛，位置稳定，适合打标记；思维导图按组、系列、技能展开。
 - 左侧筛选列表三组叠加（状态、另一种分组、装在哪个 Agent），数字是点下去会剩多少；内容宽度不足 720px 时收进左上角的「筛选」按钮。右下角是缩放（`+`、`-`、`0`）。
 - 详情面板 440px，内容宽度不足 960px 时以覆盖层出现。多选（Command 或 Shift 点击、点岛名）可以批量装到 Agent、改用途归属、加标签、更新和卸载。
@@ -37,5 +37,6 @@
 
 ## 验收
 
-- `node scripts/check-skill-map.mjs`：在临时 HOME 里验证扫描、关系、归类、更新判断、安装卸载与回收站、RPC 参数校验和伙伴工具。
+- `node scripts/check-skill-map.mjs`：在临时 HOME 里验证扫描、关系、归类、更新判断、安装卸载与回收站、RPC 参数校验、旧设置导入、页面内设置更新、Host 适配器与伙伴工具。
+- `node scripts/check-skill-map-client.mjs`：验证独立客户端 esbuild 编译、`checkSource` 守卫与 `--vora-*` 样式约束。
 - 界面按 DESIGN.md §13 在运行中的应用里实测。

@@ -32,7 +32,15 @@ else {
 
 async function host() {
   const { startPartnerHost, callChunks, textChunks, flat, clockReadings, dateIn, STUB_PROVIDER, STUB_MODEL } = await import('./partner-host.mjs')
-  const workbench = await import('../packages/dsh-workbench/dsh/index.js')
+  const { createWorkbenchApp } = await import('../packages/app-workbench/index.mjs')
+  const workbench = {
+    name: 'app-workbench-bridge',
+    inject: ['assistantMain'],
+    apply(scope) {
+      const app = createWorkbenchApp({ pluginsRoot: process.env.DSH_PLUGINS_HOME, capabilities: scope.assistantMain })
+      scope.effect(() => () => app.close())
+    },
+  }
   const { createPartnerRpc } = await import('../packages/dsh-assistant/dsh/partner-rpc.js')
   const { createAssistantRpcHandler, HiEvaPreferences } = await import('../packages/dsh-assistant/dsh/index.js')
   const { evaLiveAgent } = await import('../packages/dsh-assistant/dsh/main-partner.js')

@@ -13,17 +13,18 @@ Vora Agent 是 Vora 的本地 Agent。它通过插件连接 Vora 账号、画布
 | 包 | 职责 | 详细说明 |
 | --- | --- | --- |
 | `packages/dsh-assistant` | 个人助理基础层：专属 Home、Assistant Preset、人格与用户资料、稳定主会话 | [Assistant](docs/dsh-plugin/assistant.md) |
-| `packages/dsh-workbench` | 产品层：空间、项目、工作项与子步骤，全局周期，由主会话写入、界面确认 | [工作台](docs/dsh-plugin/workbench.md) |
-| `packages/dsh-content` | 产品层：抖音收藏浏览、媒体预览及投递到工作台（小红书暂未开放） | [内容运营](docs/dsh-plugin/content.md) |
-| `packages/dsh-news` | 产品层：公开信源采集、AI 精选、事件聚合与报告 | [资讯热点](docs/dsh-plugin/news.md) |
-| `packages/dsh-skill-map` | 产品层（扩展）：本机各 Agent 的技能、关系与问题，安装、卸载和更新 | [技能地图](docs/dsh-plugin/skill-map.md) |
-| `packages/dsh-call` | 交互层：语音、像素精灵、主会话聊天及 macOS 系统悬浮 | [DSH Call](docs/dsh-plugin/dsh-call.md)、[角色与窗口](docs/dsh-plugin/dsh-call-visual.md)、[资源与许可](packages/dsh-call/THIRD_PARTY_NOTICES.md) |
-| `packages/dsh-home` | 控制层：米家等家庭设备的 Home Assistant 操作、状态核验与环境恢复 | [家庭控制](packages/dsh-home/README.md)、[安装与恢复](packages/dsh-home/SETUP.md) |
-| `packages/dsh-agent-desktop` | 控制层：直接复用 agent-desktop，以无障碍树与语义动作控制 macOS 应用 | [应用控制](packages/dsh-agent-desktop/README.md) |
+| `packages/app-workbench` | 产品层（内置 App）：空间、项目、工作项与子步骤，全局周期，由主会话写入、界面确认 | [工作台](docs/dsh-plugin/workbench.md) |
+| `packages/app-content` | 产品层（内置 App）：抖音收藏浏览、内容解析、媒体预览及投递到工作台 | [内容运营](docs/dsh-plugin/content.md) |
+| `packages/app-win-aigc` | 产品层（内置 App）：Windows 本地生图与图生视频（ComfyUI、Tela） | [本地生成](docs/dsh-plugin/win-aigc-plan.md) |
+| `packages/app-skill-map` | 产品层（内置 App）：本机各 Agent 的技能、关系与问题，安装、卸载和更新 | [技能地图](docs/dsh-plugin/skill-map.md) |
+| `packages/dsh-news` | 产品层（已封存）：公开信源采集、AI 精选、事件聚合与报告 | [资讯热点](docs/dsh-plugin/news.md) |
+| `packages/dsh-health` | 产品层（已封存）：健身饮食记录 | [健身饮食](docs/dsh-plugin/health-plan.md) |
+| `packages/dsh-call` | 交互层：语音、像素精灵、主会话聊天及 macOS 系统悬浮（当前维持关闭） | [DSH Call](docs/dsh-plugin/dsh-call.md)、[角色与窗口](docs/dsh-plugin/dsh-call-visual.md)、[资源与许可](packages/dsh-call/THIRD_PARTY_NOTICES.md) |
+| `packages/dsh-home` | 控制层（已封存）：米家等家庭设备的 Home Assistant 操作、状态核验与环境恢复 | [家庭控制](packages/dsh-home/README.md)、[安装与恢复](packages/dsh-home/SETUP.md) |
 | `packages/dsh-hub` | DSH 平台底座扩展：统一插件发现、启停与配置管理 | [Hub](docs/dsh-plugin/hub.md) |
 | `packages/dsh-theme` | DSH 平台底座扩展：Vora 主题与品牌位，默认暗色，停用即恢复官方外观（[DESIGN.md](DESIGN.md)） | [主题](docs/dsh-plugin/theme.md) |
 | `packages/dsh-vora` | Vora 接入层：启动与登录的入口舞台（可暂不登录）、侧栏底部账户入口、`voraAccount` 服务 | [Vora 连接](docs/dsh-plugin/vora.md) |
-| `packages/dsh-remote` | 交互层：配对设备和受控远程接入既有 DSH Web | [Remote](docs/dsh-plugin/dsh-remote.md) |
+| `packages/dsh-remote` | 交互层（已封存）：配对设备和受控远程接入 | [Remote](docs/dsh-plugin/dsh-remote.md) |
 
 工作台与内容运营已经独立成包，左侧主导航以「新对话」开头，下面是官方面板和各产品，健身饮食与[资讯热点](docs/dsh-plugin/news.md)也从这里进入，不常用的收进「更多」。[Vora 连接](docs/dsh-plugin/vora.md)已建包；内容解析正在并入[内容运营](docs/dsh-plugin/content.md#内容解析)，AIGC 创作与管理员插件尚未建包；产品以 Vora 账号为主、可以暂不登录，Agent Desktop 已雪藏；哪些插件预装、哪些作为扩展，以及 Vora 登录与模型算力的设计见[插件分层与交付](docs/Knowledge/architecture/system-architecture.md#1-插件分层与交付)与[产品边界与操作契约](docs/Knowledge/architecture/system-architecture.md#5-产品边界与操作契约)。
 
@@ -39,7 +40,6 @@ dsh plugin --profile web add ./packages/dsh-assistant
 dsh plugin --profile web add ./packages/dsh-workbench
 dsh plugin --profile web add ./packages/dsh-content
 dsh plugin --profile web add ./packages/dsh-news
-dsh plugin --profile web add ./packages/dsh-skill-map
 dsh plugin --profile web add ./packages/dsh-remote
 dsh plugin --profile web add ./packages/dsh-call
 dsh plugin --profile web add ./packages/dsh-home

@@ -4,25 +4,19 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import process from 'node:process'
 import { buildCompanionBundles } from '../packages/dsh-call/companion/build.js'
-import { buildBrowserBundles } from '../packages/dsh-content/native/build.js'
-import { PARSE_TARGETS, buildParseBinaries } from '../packages/dsh-content/native/build-parse.js'
+import { buildBrowserBundles } from '../packages/app-content/native/build.mjs'
+import { PARSE_TARGETS, buildParseBinaries } from '../packages/app-content/native/build-parse.mjs'
 import { buildContextModules } from './build-context-modules.mjs'
 
 const root = resolve(import.meta.dirname, '..')
 const clients = [
   { id: '@dsh-plugins/dsh-assistant', source: resolve(root, 'packages/dsh-assistant/dsh/client.source.js'), output: resolve(root, 'packages/dsh-assistant/dsh/client.js') },
-  { id: '@dsh-plugins/dsh-agent-desktop', source: resolve(root, 'packages/dsh-agent-desktop/dsh/client.source.js'), output: resolve(root, 'packages/dsh-agent-desktop/dsh/client.js') },
   { id: '@dsh-plugins/dsh-news', source: resolve(root, 'packages/dsh-news/dsh/client.source.js'), output: resolve(root, 'packages/dsh-news/dsh/client.js') },
   {
     id: '@dsh-plugins/dsh-health',
     source: resolve(root, 'packages/dsh-health/dsh/client.source.js'),
     output: resolve(root, 'packages/dsh-health/dsh/client.js'),
     dayPickerSelect: resolve(root, 'packages/dsh-health/dsh/day-picker-select.js'),
-  },
-  {
-    id: '@dsh-plugins/dsh-content',
-    source: resolve(root, 'packages/dsh-content/dsh/client.source.js'),
-    output: resolve(root, 'packages/dsh-content/dsh/client.js'),
   },
   {
     id: '@dsh-plugins/dsh-call',
@@ -33,17 +27,6 @@ const clients = [
     id: '@dsh-plugins/dsh-hub',
     source: resolve(root, 'packages/dsh-hub/dsh/client.source.js'),
     output: resolve(root, 'packages/dsh-hub/dsh/client.js'),
-  },
-  {
-    id: '@dsh-plugins/dsh-workbench',
-    source: resolve(root, 'packages/dsh-workbench/dsh/client.source.js'),
-    output: resolve(root, 'packages/dsh-workbench/dsh/client.js'),
-    dayPickerSelect: resolve(root, 'packages/dsh-workbench/dsh/ui/day-picker-select.js'),
-  },
-  {
-    id: '@dsh-plugins/dsh-skill-map',
-    source: resolve(root, 'packages/dsh-skill-map/dsh/client.source.js'),
-    output: resolve(root, 'packages/dsh-skill-map/dsh/client.js'),
   },
   {
     id: '@dsh-plugins/dsh-theme',
@@ -67,7 +50,7 @@ export async function compile(client) {
     absWorkingDir: root,
     entryPoints: [client.source],
     bundle: true,
-    loader: client.id === '@dsh-plugins/dsh-content' ? { '.png': 'dataurl', '.svg': 'dataurl' } : client.id === '@dsh-plugins/dsh-theme' ? { '.woff2': 'dataurl', '.ttf': 'dataurl', '.webp': 'dataurl', '.svg': 'text' } : {},
+    loader: client.id === '@dsh-plugins/dsh-theme' ? { '.woff2': 'dataurl', '.ttf': 'dataurl', '.webp': 'dataurl', '.svg': 'text' } : {},
     jsx: 'automatic',
     plugins: client.id === '@dsh-plugins/dsh-news' ? [{name:'news-upstream-css',setup(builder){builder.onLoad({filter:/app\.css$/},async()=>({contents:'export default '+JSON.stringify(await newsCss()),loader:'js'}))}}] : client.dayPickerSelect ? [{
       name: 'day-picker-select',

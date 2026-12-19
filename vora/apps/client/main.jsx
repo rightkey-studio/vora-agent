@@ -3,6 +3,7 @@ import { GeneralProvider, generalSettings } from './general/index.jsx'
 /** Independent desktop shell. Product registrations own their page lifetime, never the global navigation. */
 import { Workbench } from './workbench/index.jsx'
 import { WinAigc } from './win-aigc/index.jsx'
+import { SkillMap } from './skill-map/index.jsx'
 import { AccountButton, Login } from './account/index.jsx'
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -36,6 +37,7 @@ registry.register({ id: 'mcp', placement: 'more', icon: 'link', Page: Mcp })
 const workbench = { id: 'dsh-workbench', placement: 'more', icon: 'folder', Page: Workbench, companion: true }
 const content = { companion: true, id: 'dsh-content', placement: 'more', icon: 'link', Page: Content }
 const winAigc = { companion: true, id: 'win-aigc', placement: 'more', icon: 'sparkles', Page: WinAigc }
+const skillMap = { companion: true, id: 'dsh-skill-map', placement: 'more', icon: 'maps', Page: SkillMap }
 const narrow = matchMedia('(max-width: 880px)')
 const request = window.vora.request
 const storageKey = 'vora.shell.v1'
@@ -363,7 +365,7 @@ function Shell() {
   }
   useEffect(() => { void refreshPlugins() }, [])
   useEffect(() => {
-    const products = [workbench, ...(preferences.content ? [content] : []), winAigc]
+    const products = [workbench, ...(preferences.content ? [content] : []), winAigc, skillMap]
     const dispose = products.map(page => registry.register(page))
     return () => dispose.forEach(remove => remove())
   }, [preferences.content])

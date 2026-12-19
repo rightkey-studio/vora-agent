@@ -193,7 +193,13 @@ export function createBuilderConfig(options) {
     },
     asar: true,
     // uv runs the 本地生成 Python core from real files: core-process.js resolves `app.asar.unpacked`.
-    asarUnpack: ['packages/app-win-aigc/core/**/*'],
+    // worker_threads loads the 技能地图 scan worker from real files too.
+    asarUnpack: [
+      'packages/app-win-aigc/core/**/*',
+      'packages/app-skill-map/scan-worker.js',
+      'packages/app-skill-map/scan.js',
+      'packages/app-skill-map/paths.js',
+    ],
     electronFuses: { runAsNode: true },
     extraMetadata: {
       name: PRODUCT_PACKAGE_NAME,
@@ -223,6 +229,7 @@ export function createBuilderConfig(options) {
       'packages/app-workbench/**/*',
       'packages/app-content/**/*',
       'packages/app-win-aigc/**/*',
+      'packages/app-skill-map/**/*',
       '!**/*.test.mjs',
       '!**/*-smoke.mjs',
       '!**/smoke.mjs',

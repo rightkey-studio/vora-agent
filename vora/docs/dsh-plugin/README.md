@@ -10,7 +10,7 @@
 | dsh-news | [资讯热点：采集、精选、事件与报告](news.md) |
 | dsh-content | [内容运营：收藏浏览与内容解析](content.md) |
 | app-win-aigc（内置 App） | [本地生成：Windows 本机生图与图生视频，第一版方案](win-aigc-plan.md) |
-| dsh-skill-map | [技能地图：本机技能、关系与安装](skill-map.md) |
+| app-skill-map | [技能地图：本机技能、关系与安装](skill-map.md) |
 | DSH Call | [语音架构与配置](dsh-call.md)、[能力边界](dsh-call-capabilities.md)、[交互预览](voice-ui-demo.md)、[云端线路改用 MOSS-Live 的重构方案](dsh-call-moss-plan.md) |
 | dsh-call 角色与窗口 | [沉浸视觉、像素精灵 与系统悬浮](dsh-call-visual.md) |
 | Home | [家庭控制](../../packages/dsh-home/README.md)、[安装与恢复](../../packages/dsh-home/SETUP.md) |

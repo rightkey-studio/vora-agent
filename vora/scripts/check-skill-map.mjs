@@ -11,15 +11,17 @@ process.env.HOME = HOME
 process.env.USERPROFILE = HOME
 process.env.DSH_HOME = path.join(HOME, '.dsh')
 process.env.DSH_PLUGINS_HOME = path.join(HOME, '.dsh-plugins')
-const { install, link, makeTrash, parse } = await import('../packages/dsh-skill-map/dsh/manage.js')
-const { full, splitProjectRoots, tilde } = await import('../packages/dsh-skill-map/dsh/paths.js')
-const { relate, scan } = await import('../packages/dsh-skill-map/dsh/scan.js')
-const { digest, judge, missing, sum } = await import('../packages/dsh-skill-map/dsh/updates.js')
-const { classify } = await import('../packages/dsh-skill-map/dsh/classify.js')
-const { SkillMap } = await import('../packages/dsh-skill-map/dsh/service.js')
-const { createRpcHandler } = await import('../packages/dsh-skill-map/dsh/rpc.js')
-const { createAssistantTools } = await import('../packages/dsh-skill-map/dsh/tools.js')
-const { layout, settle } = await import('../packages/dsh-skill-map/dsh/ui/engine/layout.js')
+const { install, link, makeTrash, parse } = await import('../packages/app-skill-map/manage.js')
+const { full, splitProjectRoots, tilde } = await import('../packages/app-skill-map/paths.js')
+const { relate, scan } = await import('../packages/app-skill-map/scan.js')
+const { digest, judge, missing, sum } = await import('../packages/app-skill-map/updates.js')
+const { classify } = await import('../packages/app-skill-map/classify.js')
+const { SkillMap } = await import('../packages/app-skill-map/service.js')
+const { createRpcHandler } = await import('../packages/app-skill-map/rpc.js')
+const { createAssistantTools } = await import('../packages/app-skill-map/tools.js')
+const { createSkillMapApp } = await import('../packages/app-skill-map/index.mjs')
+const { createSkillMap } = await import('../apps/host/skill-map/index.mjs')
+const { layout, settle } = await import('../packages/app-skill-map/ui/engine/layout.js')
 
 const DATA = path.join(HOME, 'data'), trash = makeTrash(DATA), LOCK = path.join(HOME, '.agents/.skill-lock.json')
 const at = (agent, n) => path.join(HOME, agent === 'vora' ? '.dsh/skills' : `.${agent}/skills`, n)
@@ -274,4 +276,59 @@ test('跨平台路径：项目目录分隔符保留盘符，tilde/full 往返且
   assert.ok(found)
   assert.equal(found.copies[0].git?.tracked, true)
   assert.equal(found.source, 'acme/demo-repo')
+})
+
+test('内置 App：首次导入旧插件设置、应用内更新设置、注册与撤回伙伴能力', async () => {
+  const pluginsRoot = path.join(HOME, 'app-plugins-root')
+  fs.mkdirSync(pluginsRoot, { recursive: true })
+  fs.writeFileSync(path.join(pluginsRoot, 'config.json'), JSON.stringify({
+    'dsh-skill-map': { projectRoots: '~/github:~/extra', ownOrgs: 'my-org, other-org' },
+  }))
+
+  let withdrawn = false
+  let registeredOwner = ''
+  let registeredToolNames = []
+  const capabilities = {
+    provideCapabilities(owner, { tools }) {
+      registeredOwner = owner
+      registeredToolNames = tools.map((t) => t.name)
+      return () => { withdrawn = true }
+    },
+  }
+
+  const host = createSkillMap({ pluginsRoot, capabilities })
+  try {
+    assert.equal(registeredOwner, '技能地图')
+    assert.deepEqual(registeredToolNames, ['skill_map_search', 'skill_map_get'])
+    assert.equal(host.app.dataDir, path.join(pluginsRoot, 'skill-map'))
+
+    const s1 = await host('skill-map/settings/get', {})
+    assert.equal(s1.ok, true)
+    assert.deepEqual(s1.value.values, { projectRoots: '~/github:~/extra', ownOrgs: 'my-org, other-org' })
+
+    // Modifying legacy config.json later must not overwrite App-owned settings.json.
+    fs.writeFileSync(path.join(pluginsRoot, 'config.json'), JSON.stringify({ 'dsh-skill-map': { ownOrgs: 'ignored' } }))
+    const s2 = await host('skill-map/settings/update', { values: { projectRoots: '~/github', ownOrgs: 'acme' } })
+    assert.equal(s2.ok, true)
+    assert.deepEqual(s2.value.values, { projectRoots: '~/github', ownOrgs: 'acme' })
+    assert.ok(Array.isArray(s2.value.map.skills))
+
+    const bad = await host('skill-map/settings/update', { values: { projectRoots: 'relative/path', ownOrgs: '' } })
+    assert.equal(bad.ok, false)
+    assert.match(bad.error.message, /完整路径/)
+
+    await assert.rejects(host('skill-map/unknown', {}), { code: 'invalid-argument' })
+  } finally {
+    host.close()
+  }
+  assert.equal(withdrawn, true)
+
+  const app2 = createSkillMapApp({ pluginsRoot })
+  try {
+    const res = await app2.dispatch('settings/get', {})
+    assert.equal(res.ok, true)
+    assert.deepEqual(res.value.values, { projectRoots: '~/github', ownOrgs: 'acme' })
+  } finally {
+    app2.close()
+  }
 })

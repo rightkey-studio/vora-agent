@@ -19,7 +19,6 @@
     "setup:call-diagnostics": "node scripts/setup-call-diagnostics.mjs",
     "check:upgrade": "node scripts/run-checks.mjs check:upgrade",
     "check:news": "node scripts/run-checks.mjs check:news",
-    "check:agent-desktop": "node scripts/run-checks.mjs check:agent-desktop",
     "setup:call-companion": "node scripts/setup-call-companion.mjs",
     "check:call-companion": "node scripts/run-checks.mjs check:call-companion"
   },

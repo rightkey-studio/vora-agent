@@ -35,17 +35,15 @@
 | Vora 已适配页面 | 八个预装包的 Host 代码随运行时发布。页面在独立客户端构建时注册。工作台、内容运营、资讯和通话支持启停。Hub、助手、主题和账户组件由应用管理。 |
 | 旧版客户端扩展 | 安装前检查客户端导出、页面资源和官方界面依赖。旧版页面需要迁移到 Vora 的客户端注册接口。用户不能通过安装本地包动态加载页面代码。 |
 
-五个非预装源码包均为 `0.1.0`，声明 `engines.dsh >=0.2.1-rc.3`。下表记录清单和文件检查结果。检查过程没有运行这些扩展。数据路径相对于 `DSH_PLUGINS_HOME`。旧版数据保留在原目录，独立测试使用隔离目录。恢复旧功能时，可在原安装中使用原 Profile，或在数据迁移验收后安装相应兼容包。
+三个尚未迁移的扩展包（`dsh-health`、`dsh-home`、`dsh-remote`）已于 2026-12-19 暂时封存（连同早先封存的 `dsh-news` 一并保留源码与既有数据目录，不预装、暂不迁移）；原雪藏包 `dsh-agent-desktop` 及已迁成内置 App 的旧壳 `dsh-workbench`、`dsh-content` 已从仓库移除。
 
-| 编号与包 | 可用功能与限制 | 数据保留与恢复 |
+| 编号与包 | 当前状态 | 数据保留与恢复 |
 | --- | --- | --- |
-| E01 [dsh-health](../../../packages/dsh-health/) | 包含旧版客户端。训练和饮食页面暂不可用。 | 保留 `health/health.sqlite`。兼容页面需要继续读取原数据库。 |
-| E02 [dsh-home](../../../packages/dsh-home/) | 通过纯 Host 静态检查。提供 Home Assistant 工具和 Hub 配置。设备连接与授权需要单独验证。 | 保留 `config.json` 的 home 配置和 `home/` 目录。恢复后检查服务地址及凭据。 |
-| E03 [dsh-skill-map](../../../packages/dsh-skill-map/) | 包含旧版客户端。关系图和该扩展的技能安装功能暂不可用。 | 保留 `skill-map/` 和各 Agent 技能目录。恢复后重新扫描。 |
-| E04 [dsh-remote](../../../packages/dsh-remote/) | 依赖官方侧栏。手机配对和远程会话暂不可用。 | 保留 `dsh-remote/mobile/` 的身份数据库。恢复后检查配对和撤销状态。 |
-| E05 [dsh-agent-desktop](../../../packages/dsh-agent-desktop/) | 依赖旧版插槽和连接服务。macOS 桌面控制扩展暂不可用。 | 保留 `agent-desktop/`。恢复后检查系统权限。 |
+| E01 [dsh-health](../../../packages/dsh-health/) | 已封存。包含旧版客户端，训练和饮食页面暂不可用。 | 保留 `health/health.sqlite`。后续迁移为内置 App 或兼容页面时读取原数据库。 |
+| E02 [dsh-home](../../../packages/dsh-home/) | 已封存。仍可通过纯 Host 静态检查，提供 Home Assistant 工具和 Hub 配置。 | 保留 `config.json` 的 home 配置和 `home/` 目录。 |
+| E04 [dsh-remote](../../../packages/dsh-remote/) | 已封存。依赖官方侧栏，手机配对和远程会话暂不可用。 | 保留 `dsh-remote/mobile/` 的身份数据库。 |
 
-原 E06 本地生成已改为内置 App [app-win-aigc](../../../packages/app-win-aigc/)，不再作为扩展安装。App 首次打开时导入旧插件的 `win-aigc` 设置，并沿用原数据目录。
+原 E03 技能地图已改为内置 App [app-skill-map](../../../packages/app-skill-map/)，原 E06 本地生成已改为内置 App [app-win-aigc](../../../packages/app-win-aigc/)，均不再作为扩展安装。两者首次启动时分别导入旧插件设置，并沿用原数据目录。原 E05 `dsh-agent-desktop` 已移除。
 
 ## 验证
 

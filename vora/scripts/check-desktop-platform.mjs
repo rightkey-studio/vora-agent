@@ -12,9 +12,9 @@ process.env.DSH_PLUGINS_HOME = join(root, 'plugins')
 const windows = process.platform === 'win32'
 try {
   const { ensureAssistantHome } = await import('../packages/dsh-assistant/dsh/config.js')
-  const { ensureWorkbenchRoot } = await import('../packages/dsh-workbench/dsh/model/location.js')
-  const { ensureContentRoot, ensureOwnedDirectory } = await import('../packages/dsh-content/dsh/config.js')
-  const { loadSessionState, saveSessionState } = await import('../packages/dsh-content/dsh/social-session-state.js')
+  const { ensureWorkbenchRoot } = await import('../packages/app-workbench/model/location.js')
+  const { ensureContentRoot, ensureOwnedDirectory } = await import('../packages/app-content/config.mjs')
+  const { loadSessionState, saveSessionState } = await import('../packages/app-content/social-session-state.mjs')
   const { readHomeConfig } = await import('../packages/dsh-home/dsh/home.js')
   const linked = join(root, 'linked')
   mkdirSync(linked)
