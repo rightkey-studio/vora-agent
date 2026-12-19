@@ -31,7 +31,7 @@ export async function createService({ ctx, home, runtime, emit = () => {}, testM
   const account = createAccount({ pluginsRoot: process.env.DSH_PLUGINS_HOME })
   const avatars = createAccountAvatars({ runtime })
   const preferences = createPreferences({ ctx, runtime, partners })
-  const plugins = createPlugins({ctx, home, runtime})
+  const plugins = createPlugins({ ctx, home, runtime, partners })
   const execution = createExecution({ctx, home, runtime})
   const capabilities = createAppCapabilities(partners)
   const pluginsRoot = process.env.DSH_PLUGINS_HOME

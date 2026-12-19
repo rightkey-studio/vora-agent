@@ -6,9 +6,7 @@ import yaml from 'js-yaml'
 import { loadApprovedUpstream } from '../upgrade/lock.mjs'
 
 /** Installed in the profile in Host activation order. */
-export const preinstalled = [
-  '@dsh-plugins/dsh-hub',
-]
+export const preinstalled = []
 
 const base = '@deepseek-ai/dsh-base'
 const host = '@dsh-plugins/vora-host'

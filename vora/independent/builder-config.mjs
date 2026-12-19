@@ -233,6 +233,8 @@ export function createBuilderConfig(options) {
       'packages/app-content/**/*',
       'packages/app-win-aigc/**/*',
       'packages/app-skill-map/**/*',
+      'packages/dsh-hub/dsh/changelog.js',
+      'packages/dsh-hub/changelog/**/*',
       '!**/*.test.mjs',
       '!**/*-smoke.mjs',
       '!**/smoke.mjs',

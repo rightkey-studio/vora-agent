@@ -44,9 +44,7 @@ const FORBIDDEN_FRONTEND_PACKAGES = new Set([
 
 const PINNED_PRESETS = ['standard', 'ptc', 'minimal', 'cordis']
 
-const PREINSTALLED_PLUGINS = [
-  '@dsh-plugins/dsh-hub',
-]
+const PREINSTALLED_PLUGINS = []
 
 const NATIVE_MODULES = [
   'node-pty',

@@ -39,7 +39,7 @@ function write(file, profile) {
  * @param {object} host Running independent Host and user profile.
  * @returns {Function} Local plugin requests. The child holds the exclusive lock for this home.
  */
-export function createPlugins({ ctx, home, runtime }) {
+export function createPlugins({ ctx, home, runtime, partners }) {
   const dir = join(home, 'profiles/vora-desktop')
   const file = join(dir, 'package.json')
   const manifest = read(join(runtime, 'profile/package.json'))
@@ -190,14 +190,15 @@ export function createPlugins({ ctx, home, runtime }) {
     if (signal.aborted) throw failure('cancelled')
     if (operation === 'plugins/context') {
       const provider = payload.channel === '/dsh-assistant'
-        ? ctx.get('assistantContext')
+        ? (partners?.context ?? ctx.get('assistantContext'))
         : payload.channel === '/dsh-call'
           ? ctx.get('callContext')
           : null
       if (!provider?.dispatch) throw failure('request-failed')
       const result = await provider.dispatch(payload.method, payload.payload, signal)
-      if (result?.ok !== true) throw failure('request-failed')
-      return result.value
+      if (result?.ok === true) return result.value
+      if (result && typeof result === 'object' && !('ok' in result)) return result
+      throw failure('request-failed')
     }
     if (operation === 'plugins/catalog') return catalog(signal)
     if (operation === 'plugins/inspect') {

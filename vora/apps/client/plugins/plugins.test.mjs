@@ -88,6 +88,7 @@ test('the original Hub form saves a revision, switches tabs and explains legacy 
     assert.fail(window.document.body.textContent.slice(-400))
   }
   window.eval(script)
+  ;(await waitFor(() => find('#plugins-vora'))).click()
   ;(await waitFor(() => find('.dshp-card-toggle'))).click()
   ;(await waitFor(() => find('.dshp-card-body [role=switch]'))).click()
   await waitFor(() => plugin.config.publish)

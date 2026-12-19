@@ -1,6 +1,5 @@
 /** Independent desktop adapters for Vora settings and the engine model catalog. */
-import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { readChangelog } from '../../packages/dsh-hub/dsh/changelog.js'
 import { failure } from './state.mjs'
 import { hub } from './hub.mjs'
 
@@ -48,10 +47,7 @@ export function createPreferences({ ctx, runtime, partners }) {
         if (!context?.dispatch) throw failure('request-failed')
         return context.dispatch(operation.slice('preferences/'.length), payload, signal)
       }
-      case 'preferences/changes': {
-        const url = pathToFileURL(join(runtime, 'profile/node_modules/@dsh-plugins/dsh-hub/dsh/changelog.js'))
-        return (await import(url)).readChangelog()
-      }
+      case 'preferences/changes': return readChangelog()
       case 'preferences/presets': return presets.remoteExportList()
       case 'preferences/preset/read': return presets.readDocument(id)
       case 'preferences/preset/default': {
