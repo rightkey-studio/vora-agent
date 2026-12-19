@@ -1,0 +1,12 @@
+{
+  "name": "@vora/account",
+  "version": "0.1.0",
+  "description": "Vora 账号登录、令牌持久化与访客会话模块（零 DSH 依赖）。",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "exports": {
+    ".": "./index.mjs",
+    "./package.json": "./package.json"
+  }
+}

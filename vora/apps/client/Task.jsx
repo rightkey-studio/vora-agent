@@ -14,9 +14,9 @@ import { Actions } from './conversation/Actions.jsx'
 import { VoiceButton } from './conversation/VoiceButton.jsx'
 import { Timeline } from './conversation/Timeline.jsx'
 import './conversation/conversation.css'
-import avatar from '../../packages/dsh-theme/assets/brand/vora-agent-avatar.webp'
-import wordmark from '../../packages/dsh-theme/assets/brand/vora-agent-wordmark.svg'
-import whale from '../../packages/dsh-theme/assets/brand/deepseek-mark.svg'
+import avatar from '../../packages/theme/assets/brand/vora-agent-avatar.webp'
+import wordmark from '../../packages/theme/assets/brand/vora-agent-wordmark.svg'
+import whale from '../../packages/theme/assets/brand/deepseek-mark.svg'
 import './task.css'
 
 const labels = {

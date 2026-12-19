@@ -1,4 +1,5 @@
 import { createAppearance } from './appearance/index.mjs'
+import { createAccount } from '../../packages/account/index.mjs'
 import { createAccountAvatars } from './account-avatars.mjs'
 import { createPreferences } from './preferences.mjs'
 import { createExecution } from './execution/index.mjs'
@@ -26,7 +27,8 @@ export async function createService({ ctx, home, runtime, emit = () => {}, testM
   const partners = ctx.get('assistantPartners')
   if (!partners?.dsh) throw failure('request-failed')
   const { registry, conductor, dsh } = partners
-  const appearance = createAppearance({ ctx, home, runtime })
+  const appearance = createAppearance({ home })
+  const account = createAccount({ pluginsRoot: process.env.DSH_PLUGINS_HOME })
   const avatars = createAccountAvatars({ runtime })
   const preferences = createPreferences({ ctx, runtime })
   const plugins = createPlugins({ctx, home, runtime})
@@ -99,8 +101,6 @@ export async function createService({ ctx, home, runtime, emit = () => {}, testM
     if (operation.startsWith('terminal/')) return terminal.request(operation, payload, { signal })
     if (operation === 'account/avatar') return avatars.read(payload.ticket, signal)
     if (operation.startsWith('account/session/') || operation === 'dsh-vora/session/get') {
-      const account = ctx.get('voraAccount')
-      if (!account?.dispatch) throw failure('request-failed')
       const method = operation === 'dsh-vora/session/get' ? 'session/get' : operation.slice('account/'.length)
       const result = await account.dispatch(method, payload, signal)
       if (operation === 'dsh-vora/session/get') {

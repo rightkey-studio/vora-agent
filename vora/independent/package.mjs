@@ -126,7 +126,7 @@ export function assembleRuntime(target, workDir) {
  * @param {string} appDir Target `app/` directory.
  */
 export function copyAppSources(appDir) {
-  for (const rel of ['apps/desktop', 'apps/host', 'packages/client-api', 'packages/runtime-adapter', 'packages/migration']) {
+  for (const rel of ['apps/desktop', 'apps/host', 'packages/account', 'packages/theme', 'packages/client-api', 'packages/runtime-adapter', 'packages/migration']) {
     cpSync(join(VORA_ROOT, rel), join(appDir, rel), {
       recursive: true,
       filter: file => !isExcludedAppFile(basename(file)),

@@ -60,7 +60,7 @@ for (const [title, file, value, error] of [
   ['missing dependency', 'node_modules/x/package.json', { dependencies: { semver: '*' } }, /Missing dependency semver/],
   ['missing entry', 'node_modules/@deepseek-ai/dsh-base/package.json', { name: '@deepseek-ai/dsh-base', version: engine, main: './missing.js' }, /Missing package entry/],
   ['wrong engine', 'node_modules/@deepseek-ai/dsh-base/package.json', { name: '@deepseek-ai/dsh-base', version: '1.0.0' }, /Engine version/],
-  ['wrong plugin', 'profile/node_modules/@dsh-plugins/dsh-call/package.json', { name: '@dsh-plugins/dsh-call', version: '0.0.1' }, /Plugin version/],
+  ['wrong plugin', 'profile/node_modules/@dsh-plugins/dsh-hub/package.json', { name: '@dsh-plugins/dsh-hub', version: '0.0.1' }, /Plugin version/],
 ]) {
   test('Reject ' + title, t => {
     const root = fixture(t)

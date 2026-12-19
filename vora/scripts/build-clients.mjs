@@ -29,16 +29,6 @@ const clients = [
     output: resolve(root, 'packages/dsh-hub/dsh/client.js'),
   },
   {
-    id: '@dsh-plugins/dsh-theme',
-    source: resolve(root, 'packages/dsh-theme/dsh/client.source.js'),
-    output: resolve(root, 'packages/dsh-theme/dsh/client.js'),
-  },
-  {
-    id: '@dsh-plugins/dsh-vora',
-    source: resolve(root, 'packages/dsh-vora/dsh/client.source.js'),
-    output: resolve(root, 'packages/dsh-vora/dsh/client.js'),
-  },
-  {
     id: '@dsh-plugins/dsh-remote',
     source: resolve(root, 'packages/dsh-remote/dsh/client.source.js'),
     output: resolve(root, 'packages/dsh-remote/dsh/client.js'),

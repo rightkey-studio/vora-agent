@@ -3,16 +3,14 @@ import { Fragment, createElement as h, useCallback, useEffect, useLayoutEffect, 
 import { createPortal } from 'react-dom'
 import { Cancel01Icon, ComputerIcon, Globe02Icon, Login03Icon, Logout03Icon, Settings02Icon, Tick02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { Button, ShortcutKeys, Tooltip as ShellTooltip } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Tooltip as ShellTooltip } from '../ui/index.jsx'
 import { CreditIris } from './credit-iris.js'
 import { GATE_BOOT_ID, GATE_LAYER, GATE_LIVE_FLAG, GATE_OPEN_ATTRIBUTE } from './contract.js'
 import { MENU_ROW, attachMenuHighlight } from './menu-highlight.js'
 import { Avatar } from './avatar.js'
 import { createDeepSeekAccount } from './deepseek-account.js'
 import { MODEL_WAY_GLYPHS, registerHeroStart } from './hero-start.js'
-import { registerOnboarding } from './model-onboarding.js'
 import { createModelReadiness } from './model-readiness.js'
-import { registerModelSources } from './model-sources.js'
 import { createCall, createSessionStore } from './session-store.js'
 import { BOOT_MIN_MS, BOOT_TITLE, BRAND_INNER, STAGE_CSS } from './stage.js'
 import { STYLES } from './styles.js'
@@ -416,89 +414,4 @@ function ensureStyles() {
   style.textContent = (STAGE_CSS + STYLES).replaceAll('__GATE_LAYER__', String(GATE_LAYER))
   document.head.append(style)
   return () => style.remove()
-}
-
-export function apply(ctx) {
-  const call = createCall(ctx.connection.rpc)
-  const store = createSessionStore(call)
-  ctx.effect(ensureStyles, 'dsh-vora: styles')
-  ctx.effect(() => {
-    const refresh = () => { if (document.visibilityState === 'visible') { store.refresh() } }
-    window.addEventListener('focus', refresh)
-    document.addEventListener('visibilitychange', refresh)
-    return () => { window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh) }
-  }, 'dsh-vora: refresh on return')
-  store.refresh()
-  const GateOverlay = () => h(Gate, { store })
-  const settings = createSettingsOpener()
-  const Launcher = (props) => h(AccountLauncher, { store, settings, ...props })
-  ctx.slots.inject('shell.overlay', () => ctx.slots.register({ name: 'shell.overlay', id: 'dsh-vora-gate', order: 10000, label: 'Vora 登录' }, GateOverlay))
-  // A single slot shows its lowest priority (KB-261): below DeepSeek's account menu at 0.
-  ctx.slots.inject('settings.launcher', () => ctx.slots.register({ name: 'settings.launcher', priority: LAUNCHER_PRIORITY }, Launcher))
-  ctx.slots.inject('settings.general.item', () => ctx.slots.register({ name: 'settings.general.item', id: 'vora-account', order: -30 }, () => h(AccountRow, { store })))
-  // Other plugins gate what needs a Vora account on this, and call requireSignIn() when a guest reaches it.
-  ctx.provide('voraAccount', Object.freeze({
-    subscribe: store.subscribe,
-    getSnapshot: () => store.getSnapshot().session,
-    requireSignIn() {
-      if (signedIn(store.getSnapshot())) return true
-      store.requestSignIn()
-      return false
-    },
-  }))
-  registerModelAccess(ctx, settings, store)
-}
-
-// The launcher is the one seat the settings shell hands `openSettings` to; the rest of the client opens a section
-// through this, and other plugins through the `voraSettings` service.
-function createSettingsOpener() {
-  let open = null
-  return {
-    bind(next) { open = next; return () => { if (open === next) open = null } },
-    open(section) { open?.(section) },
-  }
-}
-
-// The three ways to a model: an API key on the providers list, the DeepSeek account, the local Codex.
-function registerModelAccess(ctx, settings, session) {
-  const readiness = createModelReadiness()
-  const account = createDeepSeekAccount()
-  registerOnboarding(ctx, readiness)
-  ctx.provide('voraSettings', Object.freeze({ open: settings.open }))
-  ctx.inject(['remote', 'remote.account', 'accountUi', 'locale'], (sub) => {
-    sub.effect(() => account.connect({ remote: sub.remote, accountUi: sub.accountUi, locale: () => sub.locale.getSnapshot().active }), 'dsh-vora: deepseek account')
-  })
-  // Signing in changes which models exist; the readiness count follows the account, not only the provider events.
-  ctx.effect(() => {
-    let signedIn = account.getSnapshot().status === 'signed-in'
-    return account.subscribe(() => {
-      const next = account.getSnapshot().status === 'signed-in'
-      if (next !== signedIn) { signedIn = next; readiness.load() }
-    })
-  }, 'dsh-vora: readiness follows the deepseek account')
-  registerModelSources(ctx, { account, session })
-  const openModels = () => settings.open('models')
-  // dsh-assistant's tasks, when it runs: 用本机 Codex opens the new conversation with its task on Codex, which shows the
-  // composer or the way to connect Codex. Without it the way opens Settings · Models.
-  let tasks = null
-  ctx.inject(['assistantTasks'], (sub) => {
-    sub.effect(() => {
-      tasks = sub.assistantTasks
-      return () => { tasks = null }
-    }, 'dsh-vora: new tasks')
-  })
-  const codexWay = () => {
-    if (tasks === null) return openModels()
-    tasks.startNew({ engine: 'codex' }).catch(openModels)
-  }
-  function useWays() {
-    const deepseek = useSyncExternalStore(account.subscribe, account.getSnapshot)
-    return [
-      { id: 'api-key', glyph: MODEL_WAY_GLYPHS.apiKey, label: '填写 API Key', run: openModels },
-      deepseek.status === 'unavailable' ? null
-        : { id: 'deepseek', glyph: MODEL_WAY_GLYPHS.deepseek, label: deepseek.attempt ? '等待浏览器授权…' : 'DeepSeek 账号登录', busy: deepseek.attempt !== null, run: account.signIn },
-      { id: 'codex', glyph: MODEL_WAY_GLYPHS.codex, label: '用本机 Codex', run: codexWay },
-    ].filter(Boolean)
-  }
-  ctx.inject(['sessions'], sub => registerHeroStart(sub, { readiness, useWays }))
 }

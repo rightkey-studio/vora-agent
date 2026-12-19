@@ -7,7 +7,7 @@ import { hub } from '../hub.mjs'
 import { failure } from '../state.mjs'
 import { pluginOperations } from '../../../packages/client-api/plugins.mjs'
 
-const optional = new Set(['@dsh-plugins/dsh-call'])
+const optional = new Set()
 const lockedBuiltinModules = new Set([
   '@deepseek-ai/dsh-agent',
   '@deepseek-ai/dsh-agent-preset-registry',

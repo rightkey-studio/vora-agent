@@ -1,9 +1,9 @@
 /** Only files created in the managed directory may be read or removed by a renderer. */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { copyFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, linkSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 import { appearanceExamples, appearanceOperations } from '../../../packages/client-api/appearance.mjs'
 import { createAppearance } from './index.mjs'
 
@@ -14,12 +14,8 @@ test('Wallpaper operations refuse paths, links, replaced content and invalid ima
   }
   const root = mkdtempSync(join(tmpdir(), 'vora-wallpaper-test-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
-  const dir = join(root, 'profile/node_modules/@dsh-plugins/dsh-theme/dsh')
-  mkdirSync(dir, { recursive: true })
-  writeFileSync(join(dir, 'package.json'), '{"type":"module"}')
-  for (const file of ['appearance.js', 'wallpapers.js']) copyFileSync(resolve(import.meta.dirname, '../../../packages/dsh-theme/dsh', file), join(dir, file))
   const home = join(root, 'home')
-  const invoke = createAppearance({ home, runtime: root })
+  const invoke = createAppearance({ home })
   const id = 'b'.repeat(32)
   const bytes = Buffer.from('iVBORw0KGgo=', 'base64')
   await assert.rejects(invoke('appearance/read', { id: '../outside' }), { code: 'invalid-argument' })

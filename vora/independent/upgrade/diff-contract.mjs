@@ -46,10 +46,7 @@ const PINNED_PRESETS = ['standard', 'ptc', 'minimal', 'cordis']
 
 const PREINSTALLED_PLUGINS = [
   '@dsh-plugins/dsh-hub',
-  '@dsh-plugins/dsh-theme',
   '@dsh-plugins/dsh-assistant',
-  '@dsh-plugins/dsh-call',
-  '@dsh-plugins/dsh-vora',
 ]
 
 const NATIVE_MODULES = [
