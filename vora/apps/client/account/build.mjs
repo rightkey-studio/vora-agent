@@ -54,15 +54,15 @@ function modelSources() {
 }
 
 function codexSource() {
-  const file = join(dir, '../dsh-assistant/dsh/ui/codex-source.js')
+  const file = join(dir, '../partners/ui/codex-source.js')
   return readFileSync(file, 'utf8')
-    .replace("from './avatars.js'", "from '../dsh-assistant/dsh/ui/avatars.js'")
+    .replace("from './avatars.js'", "from '../partners/ui/avatars.js'")
     .replace("window.open(CHATGPT_DOWNLOAD, '_blank', 'noopener')", "call('desktop/codex/download', {})")
 }
 
 function antigravitySource() {
-  return readFileSync(join(dir, '../dsh-assistant/dsh/ui/antigravity-source.js'), 'utf8')
-    .replace("from './avatars.js'", "from '../dsh-assistant/dsh/ui/avatars.js'")
+  return readFileSync(join(dir, '../partners/ui/antigravity-source.js'), 'utf8')
+    .replace("from './avatars.js'", "from '../partners/ui/avatars.js'")
     .replace("from './codex-source.js'", "from 'vora-account:codex'")
 }
 

@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { EVA_PORTRAIT, GALLERY, avatarTone } from '../../core/partners/avatar-gallery.js'
+import { EVA_PORTRAIT, GALLERY, avatarTone } from '../core/partners/avatar-gallery.js'
 
 const h = React.createElement
 

@@ -1,5 +1,5 @@
 /** One editor serves the full page and side panel. Reads commit only in the current conversation. */
-import { createChatStore } from '../../../packages/dsh-assistant/dsh/ui/chat-store.js'
+import { createChatStore } from '../../../packages/partners/ui/chat-store.js'
 
 export const initial = { connection: 'connecting', text: '', chat: null, ready: false, status: '' }
 export function rosterChanged() { window.dispatchEvent(new Event('vora:roster-change')) }

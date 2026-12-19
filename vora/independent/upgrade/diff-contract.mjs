@@ -46,7 +46,6 @@ const PINNED_PRESETS = ['standard', 'ptc', 'minimal', 'cordis']
 
 const PREINSTALLED_PLUGINS = [
   '@dsh-plugins/dsh-hub',
-  '@dsh-plugins/dsh-assistant',
 ]
 
 const NATIVE_MODULES = [
@@ -205,8 +204,8 @@ function listJsFiles(dir) {
  * @param {{ voraRoot?: string }} [options]
  */
 export function extractVoraDependencies({ voraRoot = DEFAULT_VORA_ROOT } = {}) {
-  const partnerEnginePath = join(voraRoot, 'packages/dsh-assistant/dsh/partner-engine.js')
-  const sessionEventsPath = join(voraRoot, 'packages/dsh-assistant/dsh/session-events.js')
+  const partnerEnginePath = join(voraRoot, 'packages/runtime-adapter/dsh-engine.mjs')
+  const sessionEventsPath = join(voraRoot, 'packages/partners/session-events.js')
   const runtimeAdapterPath = join(voraRoot, 'packages/runtime-adapter/index.mjs')
   const hostAppDir = join(voraRoot, 'apps/host')
   const voraProfilePatchPath = join(voraRoot, 'independent/profile/cordis.patch.yml')
@@ -231,15 +230,15 @@ export function extractVoraDependencies({ voraRoot = DEFAULT_VORA_ROOT } = {}) {
     for (const match of ifaceBlock[1].matchAll(/(\w+)\s*:\s*\[([^\]]*)\]/gu)) {
       const serviceName = match[1]
       const methods = [...match[2].matchAll(/['"]([^'"]+)['"]/gu)].map(m => m[1])
-      addService(serviceName, methods, 'vora/packages/dsh-assistant/dsh/partner-engine.js')
+      addService(serviceName, methods, 'vora/packages/runtime-adapter/dsh-engine.mjs')
     }
   }
   // Additional direct service calls in partner-engine.js
   if (partnerEngineSrc.includes("get('permissionPresets')")) {
-    addService('permissionPresets', ['names', 'resolve', 'set'], 'vora/packages/dsh-assistant/dsh/partner-engine.js')
+    addService('permissionPresets', ['names', 'resolve', 'set'], 'vora/packages/runtime-adapter/dsh-engine.mjs')
   }
   if (partnerEngineSrc.includes("get('skills')")) {
-    addService('skills', ['registerProvider', 'list'], 'vora/packages/dsh-assistant/dsh/partner-engine.js')
+    addService('skills', ['registerProvider', 'list'], 'vora/packages/runtime-adapter/dsh-engine.mjs')
   }
 
   // Extract workspaceChanges from runtime-adapter/index.mjs
@@ -325,8 +324,8 @@ function extractVoraSqliteSchemas(voraRoot) {
   }
 
   schemas.assistant = {
-    file: 'vora/packages/dsh-assistant/core/partners/schema.js',
-    schemaVersion: readVersion('packages/dsh-assistant/core/partners/schema.js', /export\s+const\s+SCHEMA_VERSION\s*=\s*(\d+)/u),
+    file: 'vora/packages/partners/core/partners/schema.js',
+    schemaVersion: readVersion('packages/partners/core/partners/schema.js', /export\s+const\s+SCHEMA_VERSION\s*=\s*(\d+)/u),
   }
   schemas.workbench = {
     file: 'vora/packages/app-workbench/model/schema.js',

@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from 'react'
 import { Button, Dialog, Input, Menu, Tooltip } from '../../../packages/ui/index.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
-import { CreatePartnerDialog, SettingsDrawer } from '../../../packages/dsh-assistant/dsh/ui/settings.js'
+import { CreatePartnerDialog, SettingsDrawer } from '../../../packages/partners/ui/settings.js'
 import { rosterChanged } from './session.mjs'
 
 function EngineRecovery({ t, notify, close }) {

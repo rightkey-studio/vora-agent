@@ -9,7 +9,7 @@ import { preferencesClientPlugin } from './build.mjs'
 import { checkSource } from '../../../independent/client.mjs'
 
 const require = createRequire(import.meta.url)
-const schema = require('../../../packages/dsh-assistant/package.json').dsh.meta.configSchema
+const schema = require('../../../packages/partners/package.json').dsh.meta.configSchema
 const { version } = require('../../../release.json')
 
 test('Hub settings save changes, read diagnostics, select a preset and show published entries', async t => {

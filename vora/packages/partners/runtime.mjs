@@ -1,0 +1,296 @@
+/** Engine-neutral Vora Partners runtime (zero Cordis or DSH dependencies). */
+import { spawn } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { probeAntigravity, startAgyInstall, startAgyLogin, startAgyUpdate } from './core/antigravity/cli.js'
+import { CodexConnection } from './core/codex/connection.js'
+import { CODEX_APP_LOCATIONS, codexApp, codexLoginCommand, findCodex } from './core/codex/discovery.js'
+import { CODEX_ENGINE_ID, CODEX_SOURCE, CodexEngine } from './core/codex/engine.js'
+import { PartnerConductor } from './core/engine/conductor.js'
+import { PartnerFeed } from './core/engine/feed.js'
+import { ModelPicks } from './core/engine/model-picks.js'
+import { ProductCapabilities } from './core/engine/products.js'
+import { PartnerSettings } from './core/engine/settings.js'
+import { PartnerSuggestions } from './core/engine/suggestion.js'
+import { VoicePort } from './core/engine/voice-port.js'
+import { PartnerError } from './core/partners/errors.js'
+import { PartnerRegistry } from './core/partners/registry.js'
+import { ASSISTANT_ROOT, cachedAssistantSettings } from './config.js'
+import { assistantSlot, readAssistantRules } from './context.js'
+
+export const DEFAULT_PARTNER_NAME = 'Vora'
+export const DEFAULT_ENGINE_ID = 'dsh'
+
+const MODEL_PICKS_FILE = 'model-picks.json'
+const CODEX_CONNECTION_FILE = 'codex-connection.json'
+
+export function partnerRules(settings = cachedAssistantSettings(), rows = readAssistantRules()) {
+  return {
+    partnerPersona: assistantSlot(settings, 'partner.persona', rows),
+    partnerMemory: assistantSlot(settings, 'partner.memory', rows),
+    mainRules: assistantSlot(settings, 'main.rules', rows),
+  }
+}
+
+export const DEFAULT_PARTNER_SOUL = readFileSync(new URL('./vora-soul.md', import.meta.url), 'utf8')
+
+const RETIRED_NAME = 'Eva'
+const RETIRED_SOUL_OPENING = '你叫 Eva，女性，是 Boss 的长期生活与工作助手：名字取自《新世纪福音战士》，紫色 🟣 是你的标记。'
+const SOUL_OPENING = DEFAULT_PARTNER_SOUL.slice(0, DEFAULT_PARTNER_SOUL.indexOf('。') + 1)
+
+function renameRetiredDefault(registry, partner) {
+  const changes = {}
+  const soul = registry.home(partner.id).readSoul()
+  if (partner.name === RETIRED_NAME) changes.name = DEFAULT_PARTNER_NAME
+  if (soul.startsWith(RETIRED_SOUL_OPENING)) changes.soul = SOUL_OPENING + soul.slice(RETIRED_SOUL_OPENING.length)
+  if (!Object.keys(changes).length) return partner
+  try {
+    return registry.update(partner.id, changes)
+  } catch (error) {
+    if (error.code !== 'duplicate-name') throw error
+    return changes.soul ? registry.update(partner.id, { soul: changes.soul }) : partner
+  }
+}
+
+export function ensureDefaultPartner(registry) {
+  const existing = registry.getDefault()
+  if (existing) return renameRetiredDefault(registry, existing)
+  try {
+    return registry.create({ name: DEFAULT_PARTNER_NAME, kind: 'default', soul: DEFAULT_PARTNER_SOUL })
+  } catch (error) {
+    if (error.code === 'duplicate-name' || error.code === 'default-exists') return registry.getDefault()
+    throw error
+  }
+}
+
+export const CODEX_MISSING_MESSAGE = '没找到 Codex。安装 ChatGPT 桌面版或 Codex 命令行工具后再试'
+const CODEX_INSTALL_ACTION = '安装 ChatGPT 桌面版或 Codex 命令行工具后再打开'
+export const CODEX_DISCONNECTED_MESSAGE = 'Codex 已断开。在伙伴设置的「引擎」里恢复后再用'
+const CODEX_RESTORE_ACTION = '在伙伴设置的「引擎」里恢复'
+
+function codexAccess({ conductor, connection, logger, shrinkImage, searchPath = true, appLocations = CODEX_APP_LOCATIONS, env = {} }) {
+  const environment = { ...process.env, ...env }
+  let engine = null
+  const locate = () => findCodex({ env: searchPath ? environment : { ...environment, PATH: '' }, appLocations })
+  const find = () => {
+    if (engine || conductor.closed || connection.disconnected) return
+    const located = locate()
+    if (!located.found) return
+    engine = new CodexEngine({
+      binaryPath: located.path,
+      env: environment,
+      logger,
+      shrinkImage,
+      ownConfig: () => connection.ownConfig,
+    })
+    conductor.attachEngine(engine)
+  }
+  const detach = async () => {
+    if (!engine) return
+    const leaving = engine
+    engine = null
+    await conductor.detachEngine(CODEX_ENGINE_ID)
+    await leaving.shutdown()
+  }
+  const program = () => {
+    const path = engine?.binaryPath ?? (locate().path || null)
+    return path ? { path, app: codexApp(path)?.name ?? null, loginCommand: codexLoginCommand(path) } : null
+  }
+  return {
+    find,
+    unavailable: () => (connection.disconnected ? CODEX_DISCONNECTED_MESSAGE : CODEX_MISSING_MESSAGE),
+    absent() {
+      if (connection.disconnected) return [{ engine: CODEX_ENGINE_ID, id: CODEX_SOURCE.id, name: CODEX_SOURCE.name, code: 'disconnected', message: CODEX_DISCONNECTED_MESSAGE, action: CODEX_RESTORE_ACTION }]
+      find()
+      return engine ? [] : [{ engine: CODEX_ENGINE_ID, id: CODEX_SOURCE.id, name: CODEX_SOURCE.name, code: 'missing', message: CODEX_MISSING_MESSAGE, action: CODEX_INSTALL_ACTION }]
+    },
+    async status() {
+      if (connection.disconnected) return { state: 'disconnected', program: program(), account: null }
+      find()
+      if (!engine) return { state: 'missing', program: null, account: null }
+      try {
+        const { account, requiresOpenaiAuth } = await engine.account()
+        if (!account && requiresOpenaiAuth !== false) return { state: 'signed-out', program: program(), account: null }
+        const usage = account?.type === 'chatgpt' ? await engine.usage() : null
+        return { state: 'connected', program: program(), account: account ? { type: account.type, email: account.email ?? null, plan: account.planType ?? null } : null, usage }
+      } catch (error) {
+        return { state: 'unavailable', program: program(), account: null, message: `Codex 没有响应：${error?.message ?? String(error)}` }
+      }
+    },
+    async disconnect() {
+      connection.disconnected = true
+      await detach()
+    },
+    restore() {
+      connection.disconnected = false
+      find()
+    },
+    ownConfig: () => connection.ownConfig,
+    setOwnConfig(enabled) {
+      connection.ownConfig = enabled
+      engine?.ownConfigChanged()
+    },
+    openApp() {
+      const app = codexApp(program()?.path)
+      if (!app || process.platform !== 'darwin' || !existsSync(app.bundle)) throw new PartnerError('app-unavailable', '这个 Codex 不是桌面版自带的，用登录命令登录')
+      spawn('open', [app.bundle], { detached: true, stdio: 'ignore' }).unref()
+    },
+    close: detach,
+  }
+}
+
+const TASK_STATES = Object.freeze({ install: 'installing', update: 'updating', login: 'signing-in' })
+const TASK_NEEDS = Object.freeze({ install: 'missing', update: 'outdated', login: 'signed-out' })
+const TASK_REFUSED = Object.freeze({ install: 'Antigravity CLI 已经装好', update: '现在不需要更新', login: '现在不能登录' })
+
+export function antigravityAccess({ env = {}, locations, appLocations, install = startAgyInstall } = {}) {
+  const environment = { ...process.env, ...env }
+  const probe = () => probeAntigravity({ env: environment, locations, appLocations })
+  let task = null
+  let failure = null
+  return {
+    async status() {
+      const state = await probe()
+      if (task) return { ...state, state: TASK_STATES[task.kind], step: task.step, failure: null }
+      return { ...state, failure }
+    },
+    async start(kind) {
+      if (!Object.hasOwn(TASK_STATES, kind)) throw new PartnerError('invalid-argument', `unknown Antigravity task ${kind}`)
+      if (task) return this.status()
+      const state = await probe()
+      if (state.state !== TASK_NEEDS[kind] || (kind === 'install' && !state.installable)) throw new PartnerError('antigravity-task-refused', TASK_REFUSED[kind])
+      failure = null
+      const entry = { kind, step: null }
+      const running = kind === 'install' ? install({ env: environment, onStep: step => { entry.step = step } })
+        : kind === 'update' ? startAgyUpdate(state.path, { env: environment })
+          : startAgyLogin(state.path, { env: environment })
+      entry.cancel = running.cancel
+      task = entry
+      running.done.then(result => {
+        if (task !== entry) return
+        task = null
+        failure = result.ok || !result.message ? null : { kind, message: result.message }
+      })
+      return this.status()
+    },
+    async cancel() {
+      const running = task
+      task = null
+      running?.cancel()
+      return this.status()
+    },
+    close() {
+      const running = task
+      task = null
+      running?.cancel()
+    },
+  }
+}
+
+function partnerEngines({ registry, conductor, codex, antigravity }) {
+  const using = engineId => registry.list({ includeHidden: true })
+    .filter(partner => partner.canonicalSessionId && conductor.routeFor(registry.session(partner.canonicalSessionId)).engine === engineId)
+    .map(partner => partner.name)
+  async function dsh() {
+    const engine = conductor.engines.get(DEFAULT_ENGINE_ID)
+    if (!engine) return { state: 'unavailable', message: conductor.unavailable(DEFAULT_ENGINE_ID), partners: using(DEFAULT_ENGINE_ID) }
+    const catalog = await engine.catalog()
+    return { state: 'connected', sources: catalog.sources.length, models: catalog.sources.reduce((sum, source) => sum + source.models.length, 0), partners: using(DEFAULT_ENGINE_ID) }
+  }
+  return {
+    async status() {
+      const [dshStatus, codexStatus] = await Promise.all([dsh(), codex.status()])
+      return { dsh: dshStatus, codex: { ...codexStatus, ownConfig: codex.ownConfig(), partners: using(CODEX_ENGINE_ID) } }
+    },
+    setCodexOwnConfig(enabled) { codex.setOwnConfig(enabled); return this.status() },
+    async disconnectCodex() { await codex.disconnect(); return this.status() },
+    restoreCodex() { codex.restore(); return this.status() },
+    openCodexApp() { codex.openApp(); return {} },
+    antigravityStatus: () => antigravity.status(),
+    startAntigravityTask: task => antigravity.start(task),
+    cancelAntigravityTask: () => antigravity.cancel(),
+  }
+}
+
+const noopLogger = { debug() {}, info() {}, warn() {}, error() {} }
+
+/**
+ * Create the engine-neutral Vora Partners runtime.
+ * Any execution engine (DSH, Codex, Antigravity) attaches via `conductor.attachEngine(...)`.
+ */
+export function createPartnersRuntime({
+  root = ASSISTANT_ROOT,
+  products = new ProductCapabilities(),
+  defaultRoute = { engine: DEFAULT_ENGINE_ID, preset: 'standard' },
+  dshEngine = null,
+  dshUnavailable = () => 'DSH 引擎不可用',
+  projects = { list: () => [], async pick() { throw new PartnerError('picker-unavailable', '无法打开文件夹选择框') } },
+  fitImage = image => image,
+  shrinkImage = image => image,
+  codex: codexOptions = {},
+  antigravity: antigravityOptions = {},
+  logger = noopLogger,
+} = {}) {
+  const registry = new PartnerRegistry(root)
+  ensureDefaultPartner(registry)
+  let codex = null
+  const conductor = new PartnerConductor({
+    registry,
+    unavailable: id => (id === DEFAULT_ENGINE_ID ? dshUnavailable() : id === CODEX_ENGINE_ID ? codex.unavailable() : null),
+    defaultRoute,
+    rules: () => partnerRules(),
+    report: (error, context) => logger.warn?.('%s: %o', context, error),
+    products,
+    projects,
+  })
+  if (dshEngine) conductor.attachEngine(dshEngine)
+  codex = codexAccess({
+    conductor,
+    connection: new CodexConnection(join(registry.root, CODEX_CONNECTION_FILE)),
+    logger,
+    shrinkImage,
+    ...codexOptions,
+  })
+  const antigravity = antigravityAccess(antigravityOptions)
+  const engines = partnerEngines({ registry, conductor, codex, antigravity })
+  const feed = new PartnerFeed(conductor)
+  const settings = new PartnerSettings({
+    registry,
+    conductor,
+    picks: new ModelPicks(join(registry.root, MODEL_PICKS_FILE)),
+    absentEngines: () => [
+      ...(conductor.engines.has(DEFAULT_ENGINE_ID) ? [] : [{ engine: DEFAULT_ENGINE_ID, id: DEFAULT_ENGINE_ID, name: 'DSH', code: 'unavailable', message: dshUnavailable() }]),
+      ...codex.absent(),
+    ],
+    fitImage,
+  })
+  const suggestions = new PartnerSuggestions({ conductor, enabled: () => cachedAssistantSettings().thinkingSuggestions })
+  const voice = new VoicePort({ registry, conductor })
+  codex.find()
+
+  let closed = false
+  async function close() {
+    if (closed) return
+    closed = true
+    voice.close()
+    antigravity.close()
+    await codex.close()
+    if (conductor.engines.has(DEFAULT_ENGINE_ID)) await conductor.detachEngine(DEFAULT_ENGINE_ID)
+    feed.close()
+    await conductor.close()
+    registry.close()
+  }
+
+  return {
+    registry,
+    conductor,
+    products,
+    feed,
+    settings,
+    suggestions,
+    engines,
+    voice,
+    get dsh() { return conductor.engines.get(DEFAULT_ENGINE_ID) ?? null },
+    close,
+  }
+}

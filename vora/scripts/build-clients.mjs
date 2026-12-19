@@ -10,7 +10,6 @@ import { buildContextModules } from './build-context-modules.mjs'
 
 const root = resolve(import.meta.dirname, '..')
 const clients = [
-  { id: '@dsh-plugins/dsh-assistant', source: resolve(root, 'packages/dsh-assistant/dsh/client.source.js'), output: resolve(root, 'packages/dsh-assistant/dsh/client.js') },
   { id: '@dsh-plugins/dsh-news', source: resolve(root, 'packages/dsh-news/dsh/client.source.js'), output: resolve(root, 'packages/dsh-news/dsh/client.js') },
   {
     id: '@dsh-plugins/dsh-health',

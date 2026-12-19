@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { createService } from '../../host/service.mjs'
-import { buildTimeline } from '../../../packages/dsh-assistant/dsh/ui/timeline.js'
+import { buildTimeline } from '../../../packages/partners/ui/timeline.js'
 
 async function prepare(request, root) {
   const create = name => request('partners/create', { name })

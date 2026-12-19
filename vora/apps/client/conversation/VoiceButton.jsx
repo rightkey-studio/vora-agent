@@ -1,7 +1,7 @@
 /** Match the released Assistant composer's notice-only voice actions. */
 import React from 'react'
-import { IconButton } from '../../../packages/dsh-assistant/dsh/ui/controls.js'
-import { MicIcon, VoiceCallIcon } from '../../../packages/dsh-assistant/dsh/ui/icons.js'
+import { IconButton } from '../../../packages/partners/ui/controls.js'
+import { MicIcon, VoiceCallIcon } from '../../../packages/partners/ui/icons.js'
 
 const labels = {
   zh: { input: '语音输入', call: '语音通话', inputNotice: '语音输入还在接入中', callNotice: '语音通话还在接入中' },

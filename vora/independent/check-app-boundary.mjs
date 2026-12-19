@@ -144,7 +144,7 @@ function walkDir(dir, rootForDisplay, violations, state) {
  */
 export function checkAppBoundary({ voraRoot = VORA_ROOT, dirs } = {}) {
   const packagesDir = join(voraRoot, 'packages')
-  const coreNeutral = new Set(['account', 'theme'])
+  const coreNeutral = new Set(['account', 'theme', 'partners'])
   const targets = dirs ?? (existsSync(packagesDir)
     ? readdirSync(packagesDir, { withFileTypes: true })
         .filter(entry => entry.isDirectory() && (entry.name.startsWith('app-') || coreNeutral.has(entry.name)))
