@@ -1,4 +1,4 @@
-import { PartnerError } from '../core/partners/errors.js'
+import { PartnerError } from './core/partners/errors.js'
 
 // The chat's Connection RPC endpoints. Everything the browser shows comes from
 // the partner store and the conductor; live events reach it by long polling

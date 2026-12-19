@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { dirname } from 'node:path'
-import { EngineError } from '../core/engine/interface.js'
-import { PERMISSION_ASK, PERMISSION_AUTO, PERMISSION_FULL, permissionOf } from '../core/engine/permissions.js'
-import { codedToolMessage } from '../core/engine/tools.js'
-import { eventRows, userMessageKind } from './session-events.js'
+import { EngineError } from '../partners/core/engine/interface.js'
+import { PERMISSION_ASK, PERMISSION_AUTO, PERMISSION_FULL, permissionOf } from '../partners/core/engine/permissions.js'
+import { codedToolMessage } from '../partners/core/engine/tools.js'
+import { eventRows, userMessageKind } from '../partners/session-events.js'
 
 // The DSH engine: one partner session is one DSH Agent created or resumed by
 // this plugin through `ctx.agents`, composed in its unpublished setup with the

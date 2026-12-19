@@ -3,15 +3,15 @@ import assert from 'node:assert/strict'
 import { chmodSync, lstatSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
-import { findCodex } from '../packages/dsh-assistant/core/codex/discovery.js'
-import { mergeNoProxy, parseWindowsProxyOverride, parseWindowsProxyServer, readWindowsSystemProxy, resolveCodexProxyEnv } from '../packages/dsh-assistant/core/codex/proxy.js'
+import { findCodex } from '../packages/partners/core/codex/discovery.js'
+import { mergeNoProxy, parseWindowsProxyOverride, parseWindowsProxyServer, readWindowsSystemProxy, resolveCodexProxyEnv } from '../packages/partners/core/codex/proxy.js'
 import { PresentationStore } from '../packages/dsh-call/dsh/presentation-store.js'
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'vora desktop ')))
 process.env.DSH_PLUGINS_HOME = join(root, 'plugins')
 const windows = process.platform === 'win32'
 try {
-  const { ensureAssistantHome } = await import('../packages/dsh-assistant/dsh/config.js')
+  const { ensureAssistantHome } = await import('../packages/partners/config.js')
   const { ensureWorkbenchRoot } = await import('../packages/app-workbench/model/location.js')
   const { ensureContentRoot, ensureOwnedDirectory } = await import('../packages/app-content/config.mjs')
   const { loadSessionState, saveSessionState } = await import('../packages/app-content/social-session-state.mjs')

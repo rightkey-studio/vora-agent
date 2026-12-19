@@ -8,7 +8,6 @@ import { loadApprovedUpstream } from '../upgrade/lock.mjs'
 /** Installed in the profile in Host activation order. */
 export const preinstalled = [
   '@dsh-plugins/dsh-hub',
-  '@dsh-plugins/dsh-assistant',
 ]
 
 const base = '@deepseek-ai/dsh-base'

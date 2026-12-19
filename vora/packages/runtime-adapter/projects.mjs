@@ -1,7 +1,7 @@
 /** Registry and branch operations share DSH's persisted project identities. */
 import { isAbsolute, join } from 'node:path'
 import { lstat, realpath } from 'node:fs/promises'
-import { pathToFileURL } from 'node:url'
+import { readBranches, switchBranch } from '../partners/git-branch.js'
 import { ApiError, validate } from '../client-api/index.mjs'
 
 /**
@@ -38,7 +38,6 @@ export function createProjects({ ctx, runtime, terminal }) {
         if (operation === 'workspace/branches') return { repository: false }
         throw new ApiError('access-denied')
       }
-      const { readBranches, switchBranch } = await import(pathToFileURL(join(runtime, 'profile/node_modules/@dsh-plugins/dsh-assistant/dsh/git-branch.js')))
       signal?.throwIfAborted()
       if (!registry.list().some(item => item.id === project.id && item.path === project.path)) throw new ApiError('access-denied')
       if (operation === 'workspace/branches') return readBranches(project.path)

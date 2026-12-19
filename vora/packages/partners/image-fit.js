@@ -1,7 +1,7 @@
-import { CODEX_IMAGE_EDGE } from '../core/codex/engine.js'
-import { EngineError } from '../core/engine/interface.js'
-import { AVATAR_MAX_BYTES } from '../core/partners/avatars.js'
-import { PartnerError } from '../core/partners/errors.js'
+import { CODEX_IMAGE_EDGE } from './core/codex/engine.js'
+import { EngineError } from './core/engine/interface.js'
+import { AVATAR_MAX_BYTES } from './core/partners/avatars.js'
+import { PartnerError } from './core/partners/errors.js'
 
 // Pictures made smaller by DSH's attachment store, as the version it would
 // send a model (its own encoder): an avatar needs no more than a 1024-pixel

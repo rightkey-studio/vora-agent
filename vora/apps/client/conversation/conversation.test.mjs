@@ -1,8 +1,8 @@
 /** Keyless conversation acceptance, including the same controller used by the independent renderer. */
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createChatStore } from '../../../packages/dsh-assistant/dsh/ui/chat-store.js'
-import { buildTimeline } from '../../../packages/dsh-assistant/dsh/ui/timeline.js'
+import { createChatStore } from '../../../packages/partners/ui/chat-store.js'
+import { buildTimeline } from '../../../packages/partners/ui/timeline.js'
 import { validate } from '../../../packages/client-api/index.mjs'
 import { presented, projectFile, saveDeliverable } from './files.mjs'
 import { taskSession, mergePage, readGrant } from './session.mjs'

@@ -132,6 +132,11 @@ export function copyAppSources(appDir) {
       filter: file => !isExcludedAppFile(basename(file)),
     })
   }
+  const partnersSrc = join(VORA_ROOT, 'packages', 'partners')
+  cpSync(partnersSrc, join(appDir, 'packages', 'partners'), {
+    recursive: true,
+    filter: file => file === partnersSrc || (basename(file) !== 'ui' && !isExcludedAppFile(basename(file))),
+  })
   const workbenchSrc = join(VORA_ROOT, 'packages', 'app-workbench')
   cpSync(workbenchSrc, join(appDir, 'packages', 'app-workbench'), {
     recursive: true,

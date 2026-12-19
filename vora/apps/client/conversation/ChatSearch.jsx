@@ -2,7 +2,7 @@
 import React, { useLayoutEffect, useRef, useState } from 'react'
 import { Button, Dialog, Input } from '../../../packages/ui/index.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
-import { plainText } from '../../../packages/dsh-assistant/dsh/ui/timeline.js'
+import { plainText } from '../../../packages/partners/ui/timeline.js'
 
 /** @param {object} props Current sidebar rows, localized labels and navigation actions. */
 export function ChatSearch({ rows, t, target, close, failed }) {

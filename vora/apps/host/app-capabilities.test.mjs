@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createAppCapabilities } from './app-capabilities.mjs'
 import { hub } from './hub.mjs'
-import { PartnerConductor } from '../../packages/dsh-assistant/core/engine/conductor.js'
-import { ProductCapabilities } from '../../packages/dsh-assistant/core/engine/products.js'
+import { PartnerConductor } from '../../packages/partners/core/engine/conductor.js'
+import { ProductCapabilities } from '../../packages/partners/core/engine/products.js'
 
 function fakeEngine(id, { reply, auxiliaryDefault, defaultModel }) {
   const calls = []

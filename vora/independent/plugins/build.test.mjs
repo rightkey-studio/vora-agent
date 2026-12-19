@@ -48,12 +48,6 @@ for (const [platform, target] of [['mac-arm64', 'darwin-arm64'], ['win-x64', 'wi
       cwd: profile, stdio: 'pipe',
       env: { HOME: runtime, USERPROFILE: runtime, DSH_HOME: join(runtime, 'dsh'), DSH_PLUGINS_HOME: join(runtime, 'plugins'), SystemRoot: process.env.SystemRoot },
     })
-    assert.throws(run, /ERR_MODULE_NOT_FOUND.*@deepseek-ai\/cordis-plugin-include/su)
-    // Test-only Host peer fixture. The independent runtime provides its own pinned Cordis.
-    for (const name of ['@deepseek-ai/cordis-plugin-include', '@deepseek-ai/cordis-plugin-loader', '@deepseek-ai/cordis',
-      '@deepseek-ai/schemastery', '@deepseek-ai/cosmokit', '@standard-schema/spec', 'js-yaml', 'argparse']) {
-      cpSync(join(modules, name), join(runtime, 'node_modules', name), { recursive: true })
-    }
     run()
   })
 }

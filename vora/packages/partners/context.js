@@ -2,9 +2,9 @@ import { PLUGINS_ROOT } from './paths.js'
 import { join } from 'node:path'
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import manifest from '../package.json' with { type: 'json' }
+import manifest from './package.json' with { type: 'json' }
 
-const source = new URL('../prompts/rules.json', import.meta.url)
+const source = new URL('./prompts/rules.json', import.meta.url)
 // The user's main assistant is Vora: `main.rules` reach her canonical session
 // only; partner slots reach every partner's DSH engine session
 // (context-modules.md). Her SOUL is her own, edited in her partner settings.

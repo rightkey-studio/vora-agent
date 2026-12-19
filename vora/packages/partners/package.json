@@ -1,44 +1,19 @@
 {
-  "name": "@dsh-plugins/dsh-assistant",
+  "name": "@vora/partners",
   "version": "0.1.0",
-  "description": "Vora 伙伴系统：Vora 与各位伙伴各有资料、性格、独立记忆和一条主任务，时间线与聊天界面由插件持有。",
+  "description": "Vora 伙伴核心：伙伴资料、独立记忆、消息时间线、任务调度与多引擎适配（零 DSH 依赖）。",
   "type": "module",
   "private": true,
   "license": "MIT",
-  "files": [
-    "BeautifulUI-LICENSE.md",
-    "Hugeicons-LICENSE.md",
-    "cordis.patch.yml",
-    "core",
-    "dsh",
-    "!dsh/client.source.js",
-    "!dsh/ui",
-    "prompts",
-    "skills"
-  ],
   "exports": {
-    ".": "./dsh/index.js",
-    "./dsh": "./dsh/index.js",
-    "./agent": "./dsh/agent.js",
-    "./client": "./dsh/client.js",
+    ".": "./index.mjs",
     "./package.json": "./package.json"
   },
-  "engines": {
-    "dsh": ">=0.2.1-rc.3"
-  },
   "dsh": {
-    "bundle": {
-      "patch": "./cordis.patch.yml"
-    },
-    "client": {
-      "inject": [],
-      "platform": "web",
-      "immediately": true
-    },
     "meta": {
       "id": "assistant",
-      "name": "dsh-assistant",
-      "description": "个人助理：Vora 的主任务是你的主助理，Vora 伙伴各有资料、性格、独立记忆与聊天。",
+      "name": "partners",
+      "description": "伙伴：Vora 的主任务是你的主助理，Vora 伙伴各有资料、性格、独立记忆与聊天。",
       "configSchema": {
         "fields": [
           {
@@ -109,9 +84,6 @@
       "contextSchemaVersion": 1,
       "layer": "foundation",
       "settingsPlacement": "personalization"
-    },
-    "engines": {
-      "dsh": ">=0.2.1-rc.3"
     }
   },
   "dependencies": {
@@ -123,14 +95,5 @@
     "@hugeicons/react": "^1.1.9",
     "motion": "^12.43.0",
     "radix-ui": "^1.6.7"
-  },
-  "peerDependencies": {
-    "@deepseek-ai/cordis-plugin-include": "^1.0.9",
-    "@deepseek-ai/dsh": ">=0.2.1-rc.3"
-  },
-  "peerDependenciesMeta": {
-    "@deepseek-ai/dsh": {
-      "optional": true
-    }
   }
 }

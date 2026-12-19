@@ -1,11 +1,11 @@
 /** Vora conversation cards extracted from chat.js without its upstream Markdown and navigation imports. */
 import * as React from 'react'
 import { changedText } from '../general/preferences.mjs'
-import { Button, IconButton } from '../../../packages/dsh-assistant/dsh/ui/controls.js'
-import { engineName } from '../../../packages/dsh-assistant/dsh/ui/composer-tools.js'
+import { Button, IconButton } from '../../../packages/partners/ui/controls.js'
+import { engineName } from '../../../packages/partners/ui/composer-tools.js'
 import { AlertIcon, ApprovedIcon, ChevronIcon, CloseIcon, DeleteIcon, EditIcon, FileIcon, QuestionIcon, QuoteIcon,
-  RebuiltIcon, RejectedIcon, ThinkingIcon, ToolIcon, VoiceCallIcon } from '../../../packages/dsh-assistant/dsh/ui/icons.js'
-import { plainText, toolName, toolState, workSummary } from '../../../packages/dsh-assistant/dsh/ui/timeline.js'
+  RebuiltIcon, RejectedIcon, ThinkingIcon, ToolIcon, VoiceCallIcon } from '../../../packages/partners/ui/icons.js'
+import { plainText, toolName, toolState, workSummary } from '../../../packages/partners/ui/timeline.js'
 
 const h = React.createElement
 const { useEffect, useRef, useState } = React

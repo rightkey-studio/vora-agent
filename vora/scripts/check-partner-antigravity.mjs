@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { AGY_MINIMUM_VERSION, agyInstallCommand, agyInstallLocations, findAgy, installStep, parseUsage, probeAntigravity, startAgyInstall, startAgyLogin, startAgyUpdate, versionAtLeast } from '../packages/dsh-assistant/core/antigravity/cli.js'
+import { AGY_MINIMUM_VERSION, agyInstallCommand, agyInstallLocations, findAgy, installStep, parseUsage, probeAntigravity, startAgyInstall, startAgyLogin, startAgyUpdate, versionAtLeast } from '../packages/partners/core/antigravity/cli.js'
 
 // The lookup and state of the local Antigravity CLI, driven against a scripted `agy`; the real one is never started.
 // Each fake answers `--version`, `login --status`, `usage --json` and `login` as the AGY_FAKE_* variables say and
@@ -168,7 +168,7 @@ cp "${pathProgram}" "$HOME/.local/bin/agy"
 
   // The runtime's access: one task at a time, started only from the state it fixes, shown as running until it ends,
   // its failure kept for the row.
-  const { antigravityAccess } = await import('../packages/dsh-assistant/dsh/partner-runtime.js')
+  const { antigravityAccess } = await import('../packages/partners/runtime.mjs')
   const access = antigravityAccess({ env: { PATH: [pathBin, systemPath].join(delimiter), AGY_FAKE_VERSION: '1.5.31', AGY_FAKE_STATUS: '1', AGY_FAKE_LOGIN_SLEEP: '1' }, locations: [], appLocations: [] })
   assert.equal((await access.status()).state, 'signed-out')
   resetLog()

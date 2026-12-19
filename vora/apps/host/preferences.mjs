@@ -13,12 +13,12 @@ const pending = new Set(['initializing', 'waiting-browser', 'exchanging', 'commi
  * @param {object} owner Live desktop Profile and install root.
  * @returns {Function} Operation dispatcher for the validated preferences namespace.
  */
-export function createPreferences({ ctx, runtime }) {
+export function createPreferences({ ctx, runtime, partners }) {
   const describe = ns => ctx.settings.describe({ redactSecrets: true }).find(row => row.ns === ns)
   const account = ctx.deepseekAccount
   const presets = ctx.agentPresets
-  const conductor = ctx.assistantPartners.conductor
-  conductor.defaultRoute.preset = presets.defaultId
+  const conductor = partners?.conductor ?? ctx.assistantPartners?.conductor
+  if (conductor) conductor.defaultRoute.preset = presets.defaultId
   async function models() {
     const { value, revision } = describe('llm-pi-ai')
     const entries = await Promise.all(Object.entries(value.providers).map(async ([name, profile]) => ({
@@ -44,7 +44,7 @@ export function createPreferences({ ctx, runtime }) {
       case 'preferences/configure': return hub(ctx, signal, { action: 'save-config', ...payload })
       case 'preferences/context/preview':
       case 'preferences/context/usage': {
-        const context = ctx.get('assistantContext')
+        const context = partners?.context ?? ctx.get('assistantContext')
         if (!context?.dispatch) throw failure('request-failed')
         return context.dispatch(operation.slice('preferences/'.length), payload, signal)
       }

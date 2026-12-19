@@ -15,6 +15,8 @@ import { pathToFileURL } from 'node:url'
 import { ApiError, validate } from '../../packages/client-api/index.mjs'
 import { displayChat } from '../../packages/client-api/tool-details.mjs'
 import { createTools } from './tools.mjs'
+import { createPartnerRpc, isPartnerEndpoint } from '../../packages/partners/index.mjs'
+import { createPartnersHost } from '../../packages/runtime-adapter/partners-host.mjs'
 import { createProjects } from '../../packages/runtime-adapter/projects.mjs'
 import { createWorkspaceChanges } from '../../packages/runtime-adapter/index.mjs'
 import { createAutomation } from './automation/index.mjs'
@@ -23,14 +25,12 @@ import { failure, openState } from './state.mjs'
 
 /** Attach to one settled Profile. The caller owns the Profile and shuts it down after close(). */
 export async function createService({ ctx, home, runtime, emit = () => {}, testMode = false }) {
-  const { createPartnerRpc, isPartnerEndpoint } = await import(pathToFileURL(join(runtime, 'profile/node_modules/@dsh-plugins/dsh-assistant/dsh/partner-rpc.js')))
-  const partners = ctx.get('assistantPartners')
-  if (!partners?.dsh) throw failure('request-failed')
+  const partners = createPartnersHost({ ctx })
   const { registry, conductor, dsh } = partners
   const appearance = createAppearance({ home })
   const account = createAccount({ pluginsRoot: process.env.DSH_PLUGINS_HOME })
   const avatars = createAccountAvatars({ runtime })
-  const preferences = createPreferences({ ctx, runtime })
+  const preferences = createPreferences({ ctx, runtime, partners })
   const plugins = createPlugins({ctx, home, runtime})
   const execution = createExecution({ctx, home, runtime})
   const capabilities = createAppCapabilities(partners)
@@ -212,7 +212,9 @@ export async function createService({ ctx, home, runtime, emit = () => {}, testM
       try { await Promise.all([content.close(), winAigc.close(), Promise.resolve().then(() => skillMap.close())]) } finally {
         try { await workbench.close() } finally {
           try { await automation.close() } finally {
-            try { await terminal.close() } finally { state.close() }
+            try { await terminal.close() } finally {
+              try { await partners.close() } finally { state.close() }
+            }
           }
         }
       }

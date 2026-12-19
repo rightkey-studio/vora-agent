@@ -7,8 +7,8 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { createAppCapabilities } from '../app-capabilities.mjs'
 import { createWorkbench } from './index.mjs'
-import { PartnerConductor } from '../../../packages/dsh-assistant/core/engine/conductor.js'
-import { ProductCapabilities } from '../../../packages/dsh-assistant/core/engine/products.js'
+import { PartnerConductor } from '../../../packages/partners/core/engine/conductor.js'
+import { ProductCapabilities } from '../../../packages/partners/core/engine/products.js'
 
 function makeFakeEngine(id, { auxiliaryDefault, defaultModel } = {}) {
   const calls = []
