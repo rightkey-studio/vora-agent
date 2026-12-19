@@ -45,7 +45,7 @@ var require_use_sync_external_store_shim_development = __commonJS({
         return x === y && (x !== 0 || 1 / x === 1 / y) || x !== x && y !== y;
       }
       function useSyncExternalStore$2(subscribe3, getSnapshot) {
-        didWarnOld18Alpha || React137.startTransition === void 0 || (didWarnOld18Alpha = !0, console.error(
+        didWarnOld18Alpha || React138.startTransition === void 0 || (didWarnOld18Alpha = !0, console.error(
           "You are using an outdated, pre-release alpha of React 18 that does not support useSyncExternalStore. The use-sync-external-store shim will not work correctly. Upgrade to a newer pre-release."
         ));
         var value = getSnapshot();
@@ -55,7 +55,7 @@ var require_use_sync_external_store_shim_development = __commonJS({
             "The result of getSnapshot should be cached to avoid an infinite loop"
           ), didWarnUncachedGetSnapshot = !0);
         }
-        cachedValue = useState47({
+        cachedValue = useState48({
           inst: { value, getSnapshot }
         });
         var inst = cachedValue[0].inst, forceUpdate = cachedValue[1];
@@ -64,7 +64,7 @@ var require_use_sync_external_store_shim_development = __commonJS({
             inst.value = value, inst.getSnapshot = getSnapshot, checkIfSnapshotChanged(inst) && forceUpdate({ inst });
           },
           [subscribe3, value, getSnapshot]
-        ), useEffect47(
+        ), useEffect48(
           function() {
             return checkIfSnapshotChanged(inst) && forceUpdate({ inst }), subscribe3(function() {
               checkIfSnapshotChanged(inst) && forceUpdate({ inst });
@@ -87,8 +87,8 @@ var require_use_sync_external_store_shim_development = __commonJS({
         return getSnapshot();
       }
       typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ < "u" && typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart == "function" && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart(Error());
-      var React137 = require("react"), objectIs = typeof Object.is == "function" ? Object.is : is, useState47 = React137.useState, useEffect47 = React137.useEffect, useLayoutEffect10 = React137.useLayoutEffect, useDebugValue2 = React137.useDebugValue, didWarnOld18Alpha = !1, didWarnUncachedGetSnapshot = !1, shim = typeof window > "u" || typeof window.document > "u" || typeof window.document.createElement > "u" ? useSyncExternalStore$1 : useSyncExternalStore$2;
-      exports.useSyncExternalStore = React137.useSyncExternalStore !== void 0 ? React137.useSyncExternalStore : shim, typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ < "u" && typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStop == "function" && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStop(Error());
+      var React138 = require("react"), objectIs = typeof Object.is == "function" ? Object.is : is, useState48 = React138.useState, useEffect48 = React138.useEffect, useLayoutEffect10 = React138.useLayoutEffect, useDebugValue2 = React138.useDebugValue, didWarnOld18Alpha = !1, didWarnUncachedGetSnapshot = !1, shim = typeof window > "u" || typeof window.document > "u" || typeof window.document.createElement > "u" ? useSyncExternalStore$1 : useSyncExternalStore$2;
+      exports.useSyncExternalStore = React138.useSyncExternalStore !== void 0 ? React138.useSyncExternalStore : shim, typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ < "u" && typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStop == "function" && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStop(Error());
     })();
   }
 });
@@ -110,7 +110,7 @@ var require_with_selector_development = __commonJS({
         return x === y && (x !== 0 || 1 / x === 1 / y) || x !== x && y !== y;
       }
       typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ < "u" && typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart == "function" && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart(Error());
-      var React137 = require("react"), shim = require_shim(), objectIs = typeof Object.is == "function" ? Object.is : is, useSyncExternalStore4 = shim.useSyncExternalStore, useRef60 = React137.useRef, useEffect47 = React137.useEffect, useMemo35 = React137.useMemo, useDebugValue2 = React137.useDebugValue;
+      var React138 = require("react"), shim = require_shim(), objectIs = typeof Object.is == "function" ? Object.is : is, useSyncExternalStore4 = shim.useSyncExternalStore, useRef60 = React138.useRef, useEffect48 = React138.useEffect, useMemo35 = React138.useMemo, useDebugValue2 = React138.useDebugValue;
       exports.useSyncExternalStoreWithSelector = function(subscribe3, getSnapshot, getServerSnapshot, selector, isEqual) {
         var instRef = useRef60(null);
         if (instRef.current === null) {
@@ -146,7 +146,7 @@ var require_with_selector_development = __commonJS({
           [getSnapshot, getServerSnapshot, selector, isEqual]
         );
         var value = useSyncExternalStore4(subscribe3, instRef[0], instRef[1]);
-        return useEffect47(
+        return useEffect48(
           function() {
             inst.hasValue = !0, inst.value = value;
           },
@@ -492,6 +492,10 @@ function Placeholder() {
 var OPENAI_MARK = "M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364l2.0201-1.1638a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6099-1.4997Z";
 function CodexMark() {
   return h("svg", { width: 16, height: 16, viewBox: "0 0 24 24", fill: "currentColor", "aria-hidden": !0 }, h("path", { d: OPENAI_MARK }));
+}
+var ANTIGRAVITY_MARK = "M21.751 22.607c1.34 1.005 3.35.335 1.508-1.508C17.73 15.74 18.904 1 12.037 1 5.17 1 6.342 15.74.815 21.1c-2.01 2.009.167 2.511 1.507 1.506 5.192-3.517 4.857-9.714 9.715-9.714 4.857 0 4.522 6.197 9.714 9.715z";
+function AntigravityMark() {
+  return h("svg", { width: 16, height: 16, viewBox: "0 0 24 24", fill: "currentColor", "aria-hidden": !0 }, h("path", { d: ANTIGRAVITY_MARK }));
 }
 function createAvatarCache(load) {
   let pending = /* @__PURE__ */ new Map(), urls = /* @__PURE__ */ new Map(), keyOf = (partner) => "".concat(partner.id, ":").concat(partner.avatar);
@@ -15233,11 +15237,11 @@ var correctElements = (parent, targets) => targets.map((target) => {
   return walk(root), outside;
 };
 function applyAttributeToOthers2(uncorrectedAvoidElements, body, ariaHidden, inert, {
-  mark: mark2 = !0
+  mark: mark3 = !0
 }) {
   let controlAttribute = null;
   inert ? controlAttribute = "inert" : ariaHidden && (controlAttribute = "aria-hidden");
-  let counterMap2 = null, uncontrolledElementsSet = null, avoidElements = correctElements(body, uncorrectedAvoidElements), markerTargets = mark2 ? collectOutsideElements(body, buildKeepSet(avoidElements), new Set(avoidElements)) : [], hiddenElements = [], markedElements = [];
+  let counterMap2 = null, uncontrolledElementsSet = null, avoidElements = correctElements(body, uncorrectedAvoidElements), markerTargets = mark3 ? collectOutsideElements(body, buildKeepSet(avoidElements), new Set(avoidElements)) : [], hiddenElements = [], markedElements = [];
   if (controlAttribute) {
     let map = counters[controlAttribute], currentUncontrolledElementsSet = getUncontrolledElementsSet(controlAttribute);
     uncontrolledElementsSet = currentUncontrolledElementsSet, counterMap2 = map;
@@ -15247,14 +15251,14 @@ function applyAttributeToOthers2(uncorrectedAvoidElements, body, ariaHidden, ine
       map.set(node, counterValue), hiddenElements.push(node), counterValue === 1 && alreadyHidden && currentUncontrolledElementsSet.add(node), alreadyHidden || node.setAttribute(controlAttribute, controlAttribute === "inert" ? "" : "true");
     });
   }
-  return mark2 && markerTargets.forEach((node) => {
+  return mark3 && markerTargets.forEach((node) => {
     let markerValue = (markerCounterMap.get(node) || 0) + 1;
     markerCounterMap.set(node, markerValue), markedElements.push(node), markerValue === 1 && node.setAttribute(markerName, "");
   }), lockCount2 += 1, () => {
     counterMap2 && hiddenElements.forEach((element) => {
       let counterValue = (counterMap2.get(element) || 0) - 1;
       counterMap2.set(element, counterValue), counterValue || (!uncontrolledElementsSet?.has(element) && controlAttribute && element.removeAttribute(controlAttribute), uncontrolledElementsSet?.delete(element));
-    }), mark2 && markedElements.forEach((element) => {
+    }), mark3 && markedElements.forEach((element) => {
       let markerValue = (markerCounterMap.get(element) || 0) - 1;
       markerCounterMap.set(element, markerValue), markerValue || element.removeAttribute(markerName);
     }), lockCount2 -= 1, lockCount2 || (counters.inert = /* @__PURE__ */ new WeakMap(), counters["aria-hidden"] = /* @__PURE__ */ new WeakMap(), uncontrolledElementsSets.inert = /* @__PURE__ */ new WeakSet(), uncontrolledElementsSets["aria-hidden"] = /* @__PURE__ */ new WeakSet(), markerCounterMap = /* @__PURE__ */ new WeakMap());
@@ -15264,10 +15268,10 @@ function markOthers(avoidElements, options2 = {}) {
   let {
     ariaHidden = !1,
     inert = !1,
-    mark: mark2 = !0
+    mark: mark3 = !0
   } = options2, body = ownerDocument(avoidElements[0]).body;
   return applyAttributeToOthers2(avoidElements, body, ariaHidden, inert, {
-    mark: mark2
+    mark: mark3
   });
 }
 
@@ -22983,6 +22987,65 @@ function CodexSource({ call, SourceRow, Meter, SwitchRow }) {
   return h8(SourceRow, { key: codex.state, mark, name: "\u672C\u673A Codex", sub, status: STATUS[codex.state], action, initiallyOpen: codex.state === "connected" }, details);
 }
 
+// packages/dsh-assistant/dsh/ui/antigravity-source.js
+var React137 = __toESM(require("react"), 1);
+var h9 = React137.createElement, NAME2 = "\u672C\u673A Antigravity", STATUS2 = Object.freeze({
+  connected: ["\u5DF2\u8FDE\u63A5", "ok"],
+  "signed-out": ["\u8981\u767B\u5F55", "warn"],
+  "signing-in": ["\u767B\u5F55\u4E2D", "off"],
+  outdated: ["\u8981\u66F4\u65B0", "warn"],
+  updating: ["\u66F4\u65B0\u4E2D", "off"],
+  missing: ["\u672A\u5B89\u88C5", "off"],
+  installing: ["\u5B89\u88C5\u4E2D", "off"],
+  unavailable: ["\u6CA1\u6709\u54CD\u5E94", "warn"]
+}), RUNNING = /* @__PURE__ */ new Set(["installing", "updating", "signing-in"]), TASK_POLL_MS = 1e3, mark2 = h9(AntigravityMark);
+function useAntigravity(call) {
+  let [state2, setState] = React137.useState(null), [error2, setError] = React137.useState(""), load = React137.useCallback(() => call("partners/engines/antigravity", {}).then((value) => {
+    setState(value), setError("");
+  }, (failure) => setError(failure?.message ?? String(failure))), [call]);
+  return React137.useEffect(() => (load(), window.addEventListener("focus", load), () => window.removeEventListener("focus", load)), [load]), React137.useEffect(() => {
+    if (!RUNNING.has(state2?.state)) return;
+    let timer = window.setInterval(load, TASK_POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [state2?.state, load]), { state: state2, error: error2, setState, load };
+}
+function AntigravitySource({ call, SourceRow, Meter }) {
+  let { state: state2, error: error2, setState, load } = useAntigravity(call), [busy, setBusy] = React137.useState(!1), [copied, setCopied] = React137.useState("");
+  if (state2 === null) return h9(SourceRow, { key: "loading", mark: mark2, name: NAME2, sub: error2 ? "\u8BFB\u53D6\u5931\u8D25\uFF1A".concat(error2) : "\u6B63\u5728\u67E5\u627E\u2026", status: error2 ? ["\u8BFB\u53D6\u5931\u8D25", "warn"] : ["\u67E5\u627E\u4E2D", "off"], action: { label: "\u91CD\u65B0\u68C0\u67E5", run: load } });
+  async function request(endpoint, payload, kind) {
+    setBusy(!0);
+    try {
+      setState(await call(endpoint, payload));
+    } catch (failure) {
+      setState({ ...state2, failure: { kind, message: failure?.message ?? String(failure) } });
+    } finally {
+      setBusy(!1);
+    }
+  }
+  let start = (task) => request("partners/engines/antigravity/start", { task }, task), flash = (result) => {
+    setCopied(result), window.setTimeout(() => setCopied(""), 1500);
+  }, copy = () => navigator.clipboard.writeText(state2.command).then(() => flash("copied"), () => flash("failed")), failed = (kind) => state2.failure?.kind === kind ? state2.failure.message : null, cancel = { label: "\u53D6\u6D88", busy, run: () => request("partners/engines/antigravity/cancel", {}, null) }, action = {
+    connected: null,
+    "signed-out": { label: "\u767B\u5F55", primary: !0, busy, run: () => start("login") },
+    "signing-in": cancel,
+    outdated: { label: "\u66F4\u65B0", primary: !0, busy, run: () => start("update") },
+    updating: cancel,
+    missing: state2.installable ? { label: "\u5B89\u88C5", primary: !0, busy, hint: "\u4ECE Google \u5B98\u65B9\u4E0B\u8F7D\u5B89\u88C5", run: () => start("install") } : { label: { copied: "\u5DF2\u590D\u5236", failed: "\u590D\u5236\u5931\u8D25" }[copied] ?? "\u590D\u5236\u5B89\u88C5\u547D\u4EE4", primary: !0, hint: state2.command, run: copy },
+    installing: cancel,
+    unavailable: { label: "\u91CD\u65B0\u68C0\u67E5", run: load }
+  }[state2.state], sub = {
+    connected: "agy ".concat(state2.version),
+    "signed-out": failed("login") ?? "\u7528 Google \u8D26\u53F7\u767B\u5F55\uFF0C\u4F7F\u7528\u81EA\u5DF1\u7684\u5957\u9910\u989D\u5EA6",
+    "signing-in": "\u5728\u6253\u5F00\u7684\u6D4F\u89C8\u5668\u91CC\u5B8C\u6210\u767B\u5F55",
+    outdated: failed("update") ? "\u66F4\u65B0\u5931\u8D25\uFF1A".concat(failed("update")) : "\u5F53\u524D ".concat(state2.version, "\uFF0C\u9700\u8981 ").concat(state2.minimum, " \u4EE5\u4E0A"),
+    updating: "\u6B63\u5728\u66F4\u65B0\u2026",
+    missing: failed("install") ? "\u5B89\u88C5\u5931\u8D25\uFF1A".concat(failed("install")) : state2.installable ? state2.app ? "\u684C\u9762\u7248\u4E0D\u542B\u547D\u4EE4\u884C\u5DE5\u5177\uFF0C\u9700\u5355\u72EC\u5B89\u88C5" : "\u5B89\u88C5 Antigravity \u547D\u4EE4\u884C\u5DE5\u5177" : "\u5728 PowerShell \u91CC\u8FD0\u884C\u5B89\u88C5\u547D\u4EE4",
+    installing: "".concat(state2.step ?? "\u51C6\u5907\u4E2D", "\u2026"),
+    unavailable: state2.message
+  }[state2.state], details = state2.state === "connected" && state2.usage?.length ? state2.usage.map((meter, index2) => h9(Meter, { key: index2, label: meter.label, usedPercent: meter.usedPercent, note: resetText(meter.resetsAt) })) : null;
+  return h9(SourceRow, { key: state2.state, mark: mark2, name: NAME2, sub, status: STATUS2[state2.state], action, initiallyOpen: state2.state === "connected" }, details);
+}
+
 // packages/dsh-assistant/dsh/client.source.js
 var CHANNEL = "/dsh-assistant", PARTNER_PANEL = "assistant-partner", CSS_ID = "@dsh-plugins/dsh-assistant/client.css", state = {
   partners: [],
@@ -23319,35 +23382,35 @@ var assistantIconShapes = {
     ["circle", { cx: "5", cy: "19", r: "2", stroke: "currentColor", strokeWidth: "1.5", key: "4" }]
   ]
 };
-function hugeicon(h9, shape) {
-  return h9(
+function hugeicon(h10, shape) {
+  return h10(
     "svg",
     { viewBox: "0 0 24 24", width: 24, height: 24, fill: "none", "aria-hidden": !0 },
     ...shape.map(function(part) {
-      return h9(part[0], part[1]);
+      return h10(part[0], part[1]);
     })
   );
 }
-function chevronIcon(h9) {
-  return hugeicon(h9, assistantIconShapes.ArrowDown01Icon);
+function chevronIcon(h10) {
+  return hugeicon(h10, assistantIconShapes.ArrowDown01Icon);
 }
-function companionChatIcon(h9) {
-  return hugeicon(h9, assistantIconShapes.Chat01Icon);
+function companionChatIcon(h10) {
+  return hugeicon(h10, assistantIconShapes.Chat01Icon);
 }
-function companionExpandIcon(h9) {
-  return hugeicon(h9, assistantIconShapes.FullScreenIcon);
+function companionExpandIcon(h10) {
+  return hugeicon(h10, assistantIconShapes.FullScreenIcon);
 }
-function companionCloseIcon(h9) {
-  return hugeicon(h9, assistantIconShapes.Cancel01Icon);
+function companionCloseIcon(h10) {
+  return hugeicon(h10, assistantIconShapes.Cancel01Icon);
 }
-function organizerDefaultIcon(h9) {
-  return hugeicon(h9, assistantIconShapes.NotebookIcon);
+function organizerDefaultIcon(h10) {
+  return hugeicon(h10, assistantIconShapes.NotebookIcon);
 }
-function branchIcon(h9) {
-  return hugeicon(h9, assistantIconShapes.GitBranchIcon);
+function branchIcon(h10) {
+  return hugeicon(h10, assistantIconShapes.GitBranchIcon);
 }
-function plusIcon(h9) {
-  return hugeicon(h9, assistantIconShapes.PlusSignIcon);
+function plusIcon(h10) {
+  return hugeicon(h10, assistantIconShapes.PlusSignIcon);
 }
 function formatRelativeTime(value, now2) {
   if (!Number.isFinite(value) || value <= 0) return "";
@@ -23485,7 +23548,7 @@ function apply(ctx) {
       return scope.slots.register({ name: "sidebar.session.action", id: "dsh-assistant-new-chat", order: -1e3 }, NewSessionSeat);
     });
   }), ctx.inject(["connection", "workspaces", "slots", "layout"], (scope) => {
-    var connection = scope.connection, workspaces = scope.workspaces, h9 = react.createElement, useEffect47 = react.useEffect, useLayoutEffect10 = react.useLayoutEffect, useRef60 = react.useRef, useState47 = react.useState, useSyncExternalStore4 = react.useSyncExternalStore;
+    var connection = scope.connection, workspaces = scope.workspaces, h10 = react.createElement, useEffect48 = react.useEffect, useLayoutEffect10 = react.useLayoutEffect, useRef60 = react.useRef, useState48 = react.useState, useSyncExternalStore4 = react.useSyncExternalStore;
     ensureCss();
     function call(endpoint, payload, signal) {
       return connection.rpc.call(CHANNEL, endpoint, payload, signal).then(function(result) {
@@ -23616,36 +23679,36 @@ function apply(ctx) {
       function toggle() {
         startHeight.current = body.current.offsetHeight, setGroupCollapsed(props.id, expanded);
       }
-      return useEffect47(function() {
+      return useEffect48(function() {
         props.reveal == null || expanded || (startHeight.current = body.current.offsetHeight, setGroupCollapsed(props.id, !1));
-      }, [props.reveal]), h9(
+      }, [props.reveal]), h10(
         "section",
         { className: "dshp-assistant-group", "data-dshp-assistant-group": props.id, "data-expanded": String(expanded), "aria-label": props.title },
-        h9(
+        h10(
           "div",
           { className: "dshp-assistant-group-head" },
-          h9("button", { type: "button", className: "dshp-assistant-group-toggle", "aria-expanded": expanded, "aria-controls": bodyId, onClick: toggle }, h9("span", null, props.title), chevronIcon(h9)),
+          h10("button", { type: "button", className: "dshp-assistant-group-toggle", "aria-expanded": expanded, "aria-controls": bodyId, onClick: toggle }, h10("span", null, props.title), chevronIcon(h10)),
           props.action ?? null
         ),
         props.notice,
-        h9(
+        h10(
           "div",
           { ref: body, id: bodyId, className: "dshp-assistant-group-body" },
-          h9(
+          h10(
             "div",
             { className: "dshp-assistant-group-swap" },
-            h9("div", { className: "dshp-assistant-group-expanded" }, props.expandedView),
-            h9("div", { className: "dshp-assistant-group-collapsed" }, props.renderCollapsed(toggle))
+            h10("div", { className: "dshp-assistant-group-expanded" }, props.expandedView),
+            h10("div", { className: "dshp-assistant-group-collapsed" }, props.renderCollapsed(toggle))
           )
         )
       );
     }
     function withTooltip(label, child, disabled2) {
-      return h9(primitives.Tooltip, { label, delayMs: 500, disabled: disabled2 === !0 }, child);
+      return h10(primitives.Tooltip, { label, delayMs: 500, disabled: disabled2 === !0 }, child);
     }
     function PartnerRow(props) {
       var partner = props.partner;
-      return h9(
+      return h10(
         "button",
         {
           type: "button",
@@ -23658,22 +23721,22 @@ function apply(ctx) {
             openPartner(partner);
           }
         },
-        h9(PartnerAvatar, { partner }),
-        h9(
+        h10(PartnerAvatar, { partner }),
+        h10(
           "span",
           { className: "dshp-assistant-partner-main" },
-          h9(
+          h10(
             "span",
             { className: "dshp-assistant-partner-line" },
-            h9("span", { className: "dshp-assistant-partner-name" }, partner.name),
-            partner.running ? h9("span", { className: "dshp-assistant-loading-grid dshp-assistant-partner-time", role: "img", "aria-label": "\u6B63\u5728\u56DE\u590D" }, Array.from({ length: 9 }, function(_, index2) {
-              return h9("i", { key: index2 });
-            })) : h9("span", { className: "dshp-assistant-partner-time" }, partner.status === "paused" ? "\u5DF2\u6682\u505C" : formatRelativeTime(partner.updatedAt, Date.now()))
+            h10("span", { className: "dshp-assistant-partner-name" }, partner.name),
+            partner.running ? h10("span", { className: "dshp-assistant-loading-grid dshp-assistant-partner-time", role: "img", "aria-label": "\u6B63\u5728\u56DE\u590D" }, Array.from({ length: 9 }, function(_, index2) {
+              return h10("i", { key: index2 });
+            })) : h10("span", { className: "dshp-assistant-partner-time" }, partner.status === "paused" ? "\u5DF2\u6682\u505C" : formatRelativeTime(partner.updatedAt, Date.now()))
           ),
-          h9(
+          h10(
             "span",
             { className: "dshp-assistant-partner-line" },
-            h9("span", { className: "dshp-assistant-partner-preview" }, partnerPreview(partner))
+            h10("span", { className: "dshp-assistant-partner-preview" }, partnerPreview(partner))
           )
         )
       );
@@ -23681,7 +23744,7 @@ function apply(ctx) {
     var AVATAR_SLOT = 36, AVATAR_GAP = 8;
     function PartnerAvatarButton(props) {
       var partner = props.partner;
-      return withTooltip(partner.name, h9(
+      return withTooltip(partner.name, h10(
         "button",
         {
           type: "button",
@@ -23694,11 +23757,11 @@ function apply(ctx) {
             openPartner(partner);
           }
         },
-        h9(PartnerAvatar, { partner })
+        h10(PartnerAvatar, { partner })
       ));
     }
     function PartnerAvatarRow(props) {
-      var row = useRef60(null), _slots = useState47(props.partners.length), slots = _slots[0], setSlots = _slots[1];
+      var row = useRef60(null), _slots = useState48(props.partners.length), slots = _slots[0], setSlots = _slots[1];
       useLayoutEffect10(function() {
         var element = row.current;
         function measure() {
@@ -23711,13 +23774,13 @@ function apply(ctx) {
         };
       }, []);
       var overflow = props.partners.length > slots, visible = overflow ? props.partners.slice(0, slots - 1) : props.partners;
-      return h9(
+      return h10(
         "div",
         { ref: row, className: "dshp-assistant-avatar-row" },
         visible.map(function(partner) {
-          return h9(react.Fragment, { key: partner.id }, h9(PartnerAvatarButton, { partner, active: props.isActive(partner) }));
+          return h10(react.Fragment, { key: partner.id }, h10(PartnerAvatarButton, { partner, active: props.isActive(partner) }));
         }),
-        overflow ? withTooltip("\u5C55\u5F00\u5168\u90E8\u4F19\u4F34", h9("button", {
+        overflow ? withTooltip("\u5C55\u5F00\u5168\u90E8\u4F19\u4F34", h10("button", {
           type: "button",
           className: "dshp-assistant-avatar-more",
           "aria-label": "\u8FD8\u6709 " + String(props.partners.length - visible.length) + " \u4E2A\u4F19\u4F34\uFF0C\u5C55\u5F00\u5168\u90E8",
@@ -23726,11 +23789,11 @@ function apply(ctx) {
       );
     }
     function HiddenPartners(props) {
-      var _open = useState47(!1), open2 = _open[0] || props.partners.some(props.isActive), setOpen = _open[1];
-      return props.partners.length === 0 ? null : h9(
+      var _open = useState48(!1), open2 = _open[0] || props.partners.some(props.isActive), setOpen = _open[1];
+      return props.partners.length === 0 ? null : h10(
         react.Fragment,
         null,
-        h9("button", {
+        h10("button", {
           type: "button",
           className: "dshp-assistant-hidden-toggle",
           "aria-expanded": open2,
@@ -23738,36 +23801,36 @@ function apply(ctx) {
           onClick: function() {
             setOpen(!open2);
           }
-        }, h9("span", null, "\u5DF2\u9690\u85CF"), h9("span", { className: "dshp-assistant-hidden-count" }, String(props.partners.length)), chevronIcon(h9)),
-        open2 ? h9("div", { id: "dshp-assistant-hidden-partners", className: "dshp-assistant-partner-list" }, props.partners.map(function(partner) {
-          return h9(PartnerRow, { key: partner.id, partner, active: props.isActive(partner) });
+        }, h10("span", null, "\u5DF2\u9690\u85CF"), h10("span", { className: "dshp-assistant-hidden-count" }, String(props.partners.length)), chevronIcon(h10)),
+        open2 ? h10("div", { id: "dshp-assistant-hidden-partners", className: "dshp-assistant-partner-list" }, props.partners.map(function(partner) {
+          return h10(PartnerRow, { key: partner.id, partner, active: props.isActive(partner) });
         })) : null
       );
     }
     function PartnerGroup(props) {
       var error2 = props.assistant.error || props.assistant.navigationError || props.assistant.partnersError;
-      return h9(NavGroup, {
+      return h10(NavGroup, {
         id: "partners",
         title: "\u4F19\u4F34",
         collapsed: props.assistant.navigation.collapsed.partners,
-        notice: error2 ? h9("div", { className: "dshp-assistant-error", role: "alert" }, error2) : null,
-        action: withTooltip("\u65B0\u5EFA\u4F19\u4F34", h9("button", { type: "button", className: "dshp-assistant-group-action", "aria-label": "\u65B0\u5EFA\u4F19\u4F34", onClick: createPartner }, plusIcon(h9))),
-        expandedView: h9(
+        notice: error2 ? h10("div", { className: "dshp-assistant-error", role: "alert" }, error2) : null,
+        action: withTooltip("\u65B0\u5EFA\u4F19\u4F34", h10("button", { type: "button", className: "dshp-assistant-group-action", "aria-label": "\u65B0\u5EFA\u4F19\u4F34", onClick: createPartner }, plusIcon(h10))),
+        expandedView: h10(
           "div",
           { className: "dshp-assistant-partner-list" },
-          props.partners.length === 0 && props.assistant.partnersPhase === "ready" ? h9("p", { className: "dshp-assistant-partner-empty" }, "\u8FD8\u6CA1\u6709\u4F19\u4F34") : props.partners.map(function(partner) {
-            return h9(PartnerRow, { key: partner.id, partner, active: props.isActive(partner) });
+          props.partners.length === 0 && props.assistant.partnersPhase === "ready" ? h10("p", { className: "dshp-assistant-partner-empty" }, "\u8FD8\u6CA1\u6709\u4F19\u4F34") : props.partners.map(function(partner) {
+            return h10(PartnerRow, { key: partner.id, partner, active: props.isActive(partner) });
           }),
-          h9(HiddenPartners, { partners: props.assistant.hiddenPartners, isActive: props.isActive })
+          h10(HiddenPartners, { partners: props.assistant.hiddenPartners, isActive: props.isActive })
         ),
         renderCollapsed: function(expand) {
-          return h9(PartnerAvatarRow, { partners: props.partners, isActive: props.isActive, onExpand: expand });
+          return h10(PartnerAvatarRow, { partners: props.partners, isActive: props.isActive, onExpand: expand });
         }
       });
     }
     function TaskRow(props) {
       var task = props.task;
-      return h9(
+      return h10(
         "button",
         {
           type: "button",
@@ -23780,10 +23843,10 @@ function apply(ctx) {
             openTask(task.id);
           }
         },
-        h9("span", { className: "dshp-assistant-task-title" }, task.title || UNTITLED_TASK),
-        task.running ? h9("span", { className: "dshp-assistant-loading-grid dshp-assistant-task-time", role: "img", "aria-label": "\u6B63\u5728\u56DE\u590D" }, Array.from({ length: 9 }, function(_, index2) {
-          return h9("i", { key: index2 });
-        })) : h9("span", { className: "dshp-assistant-task-time" }, formatRelativeTime(task.updatedAt, Date.now()))
+        h10("span", { className: "dshp-assistant-task-title" }, task.title || UNTITLED_TASK),
+        task.running ? h10("span", { className: "dshp-assistant-loading-grid dshp-assistant-task-time", role: "img", "aria-label": "\u6B63\u5728\u56DE\u590D" }, Array.from({ length: 9 }, function(_, index2) {
+          return h10("i", { key: index2 });
+        })) : h10("span", { className: "dshp-assistant-task-time" }, formatRelativeTime(task.updatedAt, Date.now()))
       );
     }
     function useProjects() {
@@ -23818,32 +23881,32 @@ function apply(ctx) {
     }
     function ProjectRow(props) {
       var project = props.project, host = useSyncExternalStore4(hostNav.subscribe, hostNav.getSnapshot, hostNav.getSnapshot), label = projectLabel(project), listId = "dshp-assistant-project-" + project.path.replace(/[^A-Za-z0-9_-]/g, "_");
-      return h9(
+      return h10(
         "div",
         { className: "dshp-assistant-project", "data-dshp-assistant-project": project.path },
-        h9(
+        h10(
           "div",
           { className: "dshp-assistant-project-head" },
-          h9("button", {
+          h10("button", {
             type: "button",
             className: "dshp-assistant-project-toggle",
             "aria-expanded": props.tasks.length === 0 ? void 0 : !props.folded,
             "aria-controls": props.tasks.length === 0 ? void 0 : listId,
             onClick: props.onToggle
-          }, h9(HugeiconsIcon, { icon: Folder01Icon, size: 16, "aria-hidden": !0 }), h9("span", { className: "dshp-assistant-project-name" }, label)),
-          host.startSession === null ? null : withTooltip("\u5728 " + label + " \u91CC\u65B0\u5EFA\u4EFB\u52A1", h9("button", { type: "button", className: "dshp-assistant-group-action dshp-assistant-project-add", "aria-label": "\u5728 " + label + " \u91CC\u65B0\u5EFA\u4EFB\u52A1", onClick: function() {
+          }, h10(HugeiconsIcon, { icon: Folder01Icon, size: 16, "aria-hidden": !0 }), h10("span", { className: "dshp-assistant-project-name" }, label)),
+          host.startSession === null ? null : withTooltip("\u5728 " + label + " \u91CC\u65B0\u5EFA\u4EFB\u52A1", h10("button", { type: "button", className: "dshp-assistant-group-action dshp-assistant-project-add", "aria-label": "\u5728 " + label + " \u91CC\u65B0\u5EFA\u4EFB\u52A1", onClick: function() {
             startTask({ workingDir: project.path });
-          } }, plusIcon(h9)))
+          } }, plusIcon(h10)))
         ),
-        props.folded || props.tasks.length === 0 ? null : h9("div", { id: listId, className: "dshp-assistant-task-list" }, props.tasks.map(function(task) {
-          return h9(TaskRow, { key: task.id, task, nested: !0, active: props.isActive(task.id) });
+        props.folded || props.tasks.length === 0 ? null : h10("div", { id: listId, className: "dshp-assistant-task-list" }, props.tasks.map(function(task) {
+          return h10(TaskRow, { key: task.id, task, nested: !0, active: props.isActive(task.id) });
         }))
       );
     }
     function ProjectsGroup(props) {
-      var assistant = props.assistant, projects = useProjects(), _folded = useState47(function() {
+      var assistant = props.assistant, projects = useProjects(), _folded = useState48(function() {
         return /* @__PURE__ */ new Set();
-      }), folded = _folded[0], setFolded = _folded[1], _failure = useState47(""), failure = _failure[0], setFailure = _failure[1], host = useSyncExternalStore4(hostNav.subscribe, hostNav.getSnapshot, hostNav.getSnapshot), tasks = assistant.tasks.filter(function(task) {
+      }), folded = _folded[0], setFolded = _folded[1], _failure = useState48(""), failure = _failure[0], setFailure = _failure[1], host = useSyncExternalStore4(hostNav.subscribe, hostNav.getSnapshot, hostNav.getSnapshot), tasks = assistant.tasks.filter(function(task) {
         return task.kind === "project" && task.project;
       }), known = new Set(projects.map(function(project) {
         return project.path;
@@ -23868,24 +23931,24 @@ function apply(ctx) {
       var error2 = failure || assistant.tasksError, rows = projects.concat(gone), opened = tasks.find(function(task) {
         return task.id === assistant.activeTaskId;
       }) ?? null, openedPath = opened === null ? null : opened.project.path;
-      return useEffect47(function() {
+      return useEffect48(function() {
         openedPath !== null && setFolded(function(current) {
           if (!current.has(openedPath)) return current;
           var next = new Set(current);
           return next.delete(openedPath), next;
         });
-      }, [assistant.activeTaskId, openedPath]), h9(NavGroup, {
+      }, [assistant.activeTaskId, openedPath]), h10(NavGroup, {
         id: "projects",
         title: "\u9879\u76EE",
         collapsed: assistant.navigation.collapsed.projects,
         reveal: opened === null ? null : opened.id,
-        notice: error2 ? h9("div", { className: "dshp-assistant-error", role: "alert" }, error2) : null,
-        action: host.pickDirectory && host.startSession !== null ? withTooltip("\u6DFB\u52A0\u6587\u4EF6\u5939", h9("button", { type: "button", className: "dshp-assistant-group-action", "aria-label": "\u6DFB\u52A0\u6587\u4EF6\u5939", onClick: add }, h9(HugeiconsIcon, { icon: FolderAddIcon, size: 14, "aria-hidden": !0 }))) : null,
-        expandedView: h9(
+        notice: error2 ? h10("div", { className: "dshp-assistant-error", role: "alert" }, error2) : null,
+        action: host.pickDirectory && host.startSession !== null ? withTooltip("\u6DFB\u52A0\u6587\u4EF6\u5939", h10("button", { type: "button", className: "dshp-assistant-group-action", "aria-label": "\u6DFB\u52A0\u6587\u4EF6\u5939", onClick: add }, h10(HugeiconsIcon, { icon: FolderAddIcon, size: 14, "aria-hidden": !0 }))) : null,
+        expandedView: h10(
           "div",
           { className: "dshp-assistant-task-list" },
-          rows.length === 0 ? h9("p", { className: "dshp-assistant-partner-empty" }, "\u8FD8\u6CA1\u6709\u9879\u76EE") : rows.map(function(project) {
-            return h9(ProjectRow, {
+          rows.length === 0 ? h10("p", { className: "dshp-assistant-partner-empty" }, "\u8FD8\u6CA1\u6709\u9879\u76EE") : rows.map(function(project) {
+            return h10(ProjectRow, {
               key: project.path,
               project,
               tasks: tasks.filter(function(task) {
@@ -23908,7 +23971,7 @@ function apply(ctx) {
       var assistant = props.assistant, host = useSyncExternalStore4(hostNav.subscribe, hostNav.getSnapshot, hostNav.getSnapshot), dialogues = assistant.tasks.filter(function(task) {
         return task.kind === "dialogue";
       });
-      return dialogues.length === 0 && assistant.tasksPhase === "loading" ? null : h9(NavGroup, {
+      return dialogues.length === 0 && assistant.tasksPhase === "loading" ? null : h10(NavGroup, {
         id: "dialogues",
         title: "\u5BF9\u8BDD",
         collapsed: assistant.navigation.collapsed.dialogues,
@@ -23916,14 +23979,14 @@ function apply(ctx) {
           return task.id === assistant.activeTaskId;
         }) ? assistant.activeTaskId : null,
         notice: null,
-        action: host.startSession === null ? null : withTooltip("\u65B0\u5BF9\u8BDD", h9("button", { type: "button", className: "dshp-assistant-group-action", "aria-label": "\u65B0\u5BF9\u8BDD", onClick: function() {
+        action: host.startSession === null ? null : withTooltip("\u65B0\u5BF9\u8BDD", h10("button", { type: "button", className: "dshp-assistant-group-action", "aria-label": "\u65B0\u5BF9\u8BDD", onClick: function() {
           startTask({ workingDir: null });
-        } }, plusIcon(h9))),
-        expandedView: h9(
+        } }, plusIcon(h10))),
+        expandedView: h10(
           "div",
           { className: "dshp-assistant-task-list" },
-          dialogues.length === 0 ? h9("p", { className: "dshp-assistant-partner-empty" }, "\u8FD8\u6CA1\u6709\u5BF9\u8BDD") : dialogues.map(function(task) {
-            return h9(TaskRow, { key: task.id, task, active: props.isActive(task.id) });
+          dialogues.length === 0 ? h10("p", { className: "dshp-assistant-partner-empty" }, "\u8FD8\u6CA1\u6709\u5BF9\u8BDD") : dialogues.map(function(task) {
+            return h10(TaskRow, { key: task.id, task, active: props.isActive(task.id) });
           })
         ),
         renderCollapsed: function() {
@@ -23932,20 +23995,20 @@ function apply(ctx) {
       });
     }
     function RailNavigation(props) {
-      return h9(
+      return h10(
         "nav",
         { className: "dshp-assistant-rail", "aria-label": "\u5BFC\u822A" },
-        h9(AppRail, { entries: navEntries(props.apps, props.host), saved: props.saved, activeId: navActiveId(props.apps, props.host), onOpen: openNavEntry, onNewChat: props.host.startSession === null ? null : function() {
+        h10(AppRail, { entries: navEntries(props.apps, props.host), saved: props.saved, activeId: navActiveId(props.apps, props.host), onOpen: openNavEntry, onNewChat: props.host.startSession === null ? null : function() {
           startTask(null);
         }, defaultIcon: organizerDefaultIcon, withTooltip }),
-        props.eva ? h9("span", { className: "dshp-assistant-rail-divider", "aria-hidden": !0 }) : null,
-        props.eva ? h9(PartnerAvatarButton, { partner: props.eva, active: props.evaActive }) : null
+        props.eva ? h10("span", { className: "dshp-assistant-rail-divider", "aria-hidden": !0 }) : null,
+        props.eva ? h10(PartnerAvatarButton, { partner: props.eva, active: props.evaActive }) : null
       );
     }
     function AssistantNavigation(props) {
       var assistant = useSyncExternalStore4(subscribe2, snapshot, snapshot), apps = useSyncExternalStore4(assistantApps.subscribe, assistantApps.getSnapshot, assistantApps.getSnapshot), host = useSyncExternalStore4(hostNav.subscribe, hostNav.getSnapshot, hostNav.getSnapshot), shortcutRows = useSyncExternalStore4(host.shortcuts?.subscribe ?? noShortcuts.subscribe, host.shortcuts?.getSnapshot ?? noShortcuts.getSnapshot), newChatKeys = shortcutRows.find(function(row) {
         return row.id === "session.new";
-      })?.keys, _customizing = useState47(!1), customizing = _customizing[0] && props.wide, setCustomizing = _customizing[1], partners = assistant.partners, eva = evaOf(partners), savedApps = assistant.navigation.apps, entries = navEntries(apps, host), products = entries.length === 0 && host.startSession === null ? null : customizing ? h9(NavCustomize, {
+      })?.keys, _customizing = useState48(!1), customizing = _customizing[0] && props.wide, setCustomizing = _customizing[1], partners = assistant.partners, eva = evaOf(partners), savedApps = assistant.navigation.apps, entries = navEntries(apps, host), products = entries.length === 0 && host.startSession === null ? null : customizing ? h10(NavCustomize, {
         entries,
         saved: savedApps,
         defaultIcon: organizerDefaultIcon,
@@ -23955,31 +24018,31 @@ function apply(ctx) {
         onSave: function(next) {
           setCustomizing(!1), setAppNavigation(next);
         }
-      }) : h9(AppRows, { entries, saved: savedApps, activeId: navActiveId(apps, host), onOpen: openNavEntry, onNewChat: host.startSession === null ? null : function() {
+      }) : h10(AppRows, { entries, saved: savedApps, activeId: navActiveId(apps, host), onOpen: openNavEntry, onNewChat: host.startSession === null ? null : function() {
         startTask(null);
       }, newChatKeys, defaultIcon: organizerDefaultIcon, onCustomize: function() {
         setCustomizing(!0);
-      } }), navigation = props.wide ? h9(
+      } }), navigation = props.wide ? h10(
         react.Fragment,
         null,
         products,
-        h9(PartnerGroup, { partners, assistant, isActive: isPartnerActive }),
-        h9(ProjectsGroup, { assistant, isActive: isTaskActive }),
-        h9(DialoguesGroup, { assistant, isActive: isTaskActive })
-      ) : h9(RailNavigation, { eva, apps, host, saved: savedApps, evaActive: eva !== null && isPartnerActive(eva) });
+        h10(PartnerGroup, { partners, assistant, isActive: isPartnerActive }),
+        h10(ProjectsGroup, { assistant, isActive: isTaskActive }),
+        h10(DialoguesGroup, { assistant, isActive: isTaskActive })
+      ) : h10(RailNavigation, { eva, apps, host, saved: savedApps, evaActive: eva !== null && isPartnerActive(eva) });
       function isPartnerActive(partner) {
         return assistant.partnerPanelOpen && apps.activeId === null && assistant.activeTaskId === null && assistant.activePartnerId === partner.id;
       }
       function isTaskActive(sessionId) {
         return assistant.partnerPanelOpen && apps.activeId === null && assistant.activeTaskId === sessionId;
       }
-      return h9(AvatarCache.Provider, { value: avatarCache }, h9(
+      return h10(AvatarCache.Provider, { value: avatarCache }, h10(
         "div",
         { className: "dshp-assistant-browser", "data-dshp-assistant-browser": !0, "data-wide": props.wide ? "true" : "false" },
-        h9(
+        h10(
           "div",
           { className: "dshp-assistant-nav", "data-wide": props.wide ? "true" : "false" },
-          h9("div", { className: "dshp-assistant-nav-chrome" }, navigation)
+          h10("div", { className: "dshp-assistant-nav-chrome" }, navigation)
         )
       ));
     }
@@ -24013,7 +24076,7 @@ function apply(ctx) {
       };
     }
     function AppStage(props) {
-      var apps = props.apps, eva = props.eva, hostRef = useRef60(null), companionLauncherRef = useRef60(null), companionRef = useRef60(null), previousCompanionExpandedRef = useRef60(!1), companionExpandedState = useState47(!1), companionExpanded = companionExpandedState[0], floatSlotsState = useState47({}), floatSlots = floatSlotsState[0], floatSlotRefs = useRef60(/* @__PURE__ */ new Map());
+      var apps = props.apps, eva = props.eva, hostRef = useRef60(null), companionLauncherRef = useRef60(null), companionRef = useRef60(null), previousCompanionExpandedRef = useRef60(!1), companionExpandedState = useState48(!1), companionExpanded = companionExpandedState[0], floatSlotsState = useState48({}), floatSlots = floatSlotsState[0], floatSlotRefs = useRef60(/* @__PURE__ */ new Map());
       function floatSlotRef(id3) {
         return floatSlotRefs.current.has(id3) || floatSlotRefs.current.set(id3, function(node) {
           floatSlotsState[1](function(current) {
@@ -24028,21 +24091,21 @@ function apply(ctx) {
         return eva ? chatStore.get(eva.id) : null;
       }
       var evaChat2 = useSyncExternalStore4(chatStore.subscribe, readEvaChat, readEvaChat), evaRunning = evaChat2?.running === !0;
-      useEffect47(function() {
+      useEffect48(function() {
         if (offersCompanion)
           return chatStore.watch(eva.id);
-      }, [offersCompanion, eva?.id]), useEffect47(function() {
+      }, [offersCompanion, eva?.id]), useEffect48(function() {
         companionExpandedState[1](!1);
-      }, [apps.activeId]), useEffect47(function() {
+      }, [apps.activeId]), useEffect48(function() {
         return hostRef.current === null ? void 0 : trackBandTabs(hostRef.current);
-      }, []), useEffect47(function() {
+      }, []), useEffect48(function() {
         function onKeyDown(event) {
           event.key !== "Escape" || event.defaultPrevented || event.target instanceof Element && event.target.closest('[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"]') || (showCompanion ? companionExpandedState[1](!1) : assistantApps.close());
         }
         return window.addEventListener("keydown", onKeyDown), function() {
           window.removeEventListener("keydown", onKeyDown);
         };
-      }, [showCompanion]), useEffect47(function() {
+      }, [showCompanion]), useEffect48(function() {
         var frame2 = requestAnimationFrame(function() {
           var surface = hostRef.current?.querySelector('[data-assistant-app-active="true"]'), target = surface?.querySelector('[data-app-autofocus],input,textarea,select,button,[tabindex]:not([tabindex="-1"])');
           target?.focus();
@@ -24050,7 +24113,7 @@ function apply(ctx) {
         return function() {
           cancelAnimationFrame(frame2);
         };
-      }, [apps.activeId]), useEffect47(function() {
+      }, [apps.activeId]), useEffect48(function() {
         if (!offersCompanion) {
           previousCompanionExpandedRef.current = !1;
           return;
@@ -24070,10 +24133,10 @@ function apply(ctx) {
           document.querySelector(".dshp-partner-panel .pc-input")?.focus();
         });
       }
-      var companionControls = showCompanion ? h9(
+      var companionControls = showCompanion ? h10(
         "div",
         { className: "dshp-assistant-companion-controls", role: "toolbar", "aria-label": "\u5C0F\u7A97\u64CD\u4F5C" },
-        h9(Hint, { label: "\u5168\u5C4F" }, h9(
+        h10(Hint, { label: "\u5168\u5C4F" }, h10(
           "button",
           {
             type: "button",
@@ -24081,9 +24144,9 @@ function apply(ctx) {
             "aria-label": "\u5168\u5C4F\u6253\u5F00\u4E0E " + eva.name + " \u7684\u5BF9\u8BDD",
             onClick: openEvaChat
           },
-          companionExpandIcon(h9)
+          companionExpandIcon(h10)
         )),
-        h9(Hint, { label: "\u6536\u8D77" }, h9(
+        h10(Hint, { label: "\u6536\u8D77" }, h10(
           "button",
           {
             type: "button",
@@ -24093,10 +24156,10 @@ function apply(ctx) {
               companionExpandedState[1](!1);
             }
           },
-          companionCloseIcon(h9)
+          companionCloseIcon(h10)
         ))
       ) : null;
-      return h9(
+      return h10(
         "div",
         {
           ref: hostRef,
@@ -24104,22 +24167,22 @@ function apply(ctx) {
           "data-dshp-assistant-app-host": !0,
           "data-assistant-app-open": "true"
         },
-        showCompanion ? h9(
+        showCompanion ? h10(
           "div",
           { ref: companionRef, className: "dshp-assistant-conversation", "data-dshp-assistant-conversation-companion": "true" },
-          h9(PartnerChat, { store: chatStore, chatId: eva.id, partner: eva, settings: props.settings }),
+          h10(PartnerChat, { store: chatStore, chatId: eva.id, partner: eva, settings: props.settings }),
           companionControls
         ) : null,
         // The open companion covers the corner, so the whole rail steps aside while it is up.
-        h9(
+        h10(
           "div",
           { className: "dshp-assistant-float-rail", hidden: showCompanion || void 0 },
           apps.entries.filter(function(entry) {
             return entry.component !== null;
           }).map(function(entry) {
-            return h9("div", { key: entry.id, ref: floatSlotRef(entry.id), className: "dshp-assistant-float-slot", hidden: apps.activeId !== entry.id || void 0 });
+            return h10("div", { key: entry.id, ref: floatSlotRef(entry.id), className: "dshp-assistant-float-slot", hidden: apps.activeId !== entry.id || void 0 });
           }),
-          offersCompanion ? h9(
+          offersCompanion ? h10(
             "button",
             {
               ref: companionLauncherRef,
@@ -24131,17 +24194,17 @@ function apply(ctx) {
                 companionExpandedState[1](!0);
               }
             },
-            evaRunning ? h9("span", { className: "dshp-assistant-loading-grid", "aria-hidden": !0 }, Array.from({ length: 9 }, function(_, index2) {
-              return h9("i", { key: index2, style: { animationDelay: (index2 % 3 + Math.abs(Math.floor(index2 / 3) - 1)) * 90 + "ms" } });
-            })) : companionChatIcon(h9),
-            h9("span", { className: "dshp-assistant-companion-launcher-label", role: "status" }, evaRunning ? "\u5904\u7406\u4E2D" : "\u5BF9\u8BDD")
+            evaRunning ? h10("span", { className: "dshp-assistant-loading-grid", "aria-hidden": !0 }, Array.from({ length: 9 }, function(_, index2) {
+              return h10("i", { key: index2, style: { animationDelay: (index2 % 3 + Math.abs(Math.floor(index2 / 3) - 1)) * 90 + "ms" } });
+            })) : companionChatIcon(h10),
+            h10("span", { className: "dshp-assistant-companion-launcher-label", role: "status" }, evaRunning ? "\u5904\u7406\u4E2D" : "\u5BF9\u8BDD")
           ) : null
         ),
         apps.entries.filter(function(entry) {
           return entry.component !== null;
         }).map(function(entry) {
           var selected = apps.activeId === entry.id;
-          return h9(
+          return h10(
             "section",
             {
               key: entry.id,
@@ -24153,14 +24216,14 @@ function apply(ctx) {
               "data-dshp-ui-effect": "glass",
               "aria-label": entry.label
             },
-            h9(entry.component, { active: selected, close: assistantApps.close, floatSlot: floatSlots[entry.id] || null })
+            h10(entry.component, { active: selected, close: assistantApps.close, floatSlot: floatSlots[entry.id] || null })
           );
         })
       );
     }
     function BranchChip(props) {
-      var path = props.path, _repo = useState47(null), repo = _repo[0], setRepo = _repo[1], _open = useState47(!1), open2 = _open[0], setOpen = _open[1], _busy = useState47(!1), busy = _busy[0], setBusy = _busy[1], _error = useState47(null), error2 = _error[0], setError = _error[1], _card = useState47(!1), card = _card[0], setCard = _card[1], seat = useRef60(null);
-      if (useEffect47(function() {
+      var path = props.path, _repo = useState48(null), repo = _repo[0], setRepo = _repo[1], _open = useState48(!1), open2 = _open[0], setOpen = _open[1], _busy = useState48(!1), busy = _busy[0], setBusy = _busy[1], _error = useState48(null), error2 = _error[0], setError = _error[1], _card = useState48(!1), card = _card[0], setCard = _card[1], seat = useRef60(null);
+      if (useEffect48(function() {
         if (!card) return;
         function onKey(event) {
           event.key === "Escape" && setCard(!1);
@@ -24171,7 +24234,7 @@ function apply(ctx) {
         return document.addEventListener("keydown", onKey), document.addEventListener("pointerdown", onPointer), function() {
           document.removeEventListener("keydown", onKey), document.removeEventListener("pointerdown", onPointer);
         };
-      }, [card]), useEffect47(function() {
+      }, [card]), useEffect48(function() {
         var live = !0;
         function read() {
           call("git/branches", { path }).then(function(value) {
@@ -24202,11 +24265,11 @@ function apply(ctx) {
           setBusy(!1);
         });
       }
-      return h9(
+      return h10(
         react.Fragment,
         null,
-        h9("span", { className: "dshp-hero-divider", "aria-hidden": !0 }),
-        h9(
+        h10("span", { className: "dshp-hero-divider", "aria-hidden": !0 }),
+        h10(
           "span",
           {
             ref: seat,
@@ -24216,7 +24279,7 @@ function apply(ctx) {
               error2 && !open2 && setCard(!0);
             }
           },
-          h9(primitives.Menu, {
+          h10(primitives.Menu, {
             open: open2,
             onClose: function() {
               setOpen(!1);
@@ -24228,7 +24291,7 @@ function apply(ctx) {
             onSelect: choose,
             align: "start",
             portal: !0,
-            anchor: h9(
+            anchor: h10(
               "button",
               {
                 type: "button",
@@ -24244,17 +24307,17 @@ function apply(ctx) {
                   setError(null), setCard(!1), setOpen(!open2);
                 }
               },
-              branchIcon(h9),
-              h9("span", { className: "dshp-hero-chip-label" }, label),
-              chevronIcon(h9)
+              branchIcon(h10),
+              h10("span", { className: "dshp-hero-chip-label" }, label),
+              chevronIcon(h10)
             )
           }),
-          error2 ? h9("span", { className: "dshp-hero-error-dot", "aria-hidden": !0 }, "!") : null,
-          error2 ? h9(
+          error2 ? h10("span", { className: "dshp-hero-error-dot", "aria-hidden": !0 }, "!") : null,
+          error2 ? h10(
             "span",
             { id: "dshp-hero-branch-error", role: "alert", className: "dshp-hero-error-card", "data-open": card ? "true" : "false" },
-            h9("strong", null, error2.title),
-            h9("span", null, error2.reason)
+            h10("strong", null, error2.title),
+            h10("span", null, error2.reason)
           ) : null
         )
       );
@@ -24315,26 +24378,26 @@ function apply(ctx) {
       }
     };
     function EvaChat() {
-      var assistant = useSyncExternalStore4(subscribe2, snapshot, snapshot), _container = useState47(null), eva = evaOf(assistant.partners.concat(assistant.hiddenPartners));
-      return h9(
+      var assistant = useSyncExternalStore4(subscribe2, snapshot, snapshot), _container = useState48(null), eva = evaOf(assistant.partners.concat(assistant.hiddenPartners));
+      return h10(
         AvatarCache.Provider,
         { value: avatarCache },
-        h9(
+        h10(
           PortalContainer.Provider,
           { value: _container[0] },
-          h9(
+          h10(
             TooltipProvider2,
             null,
-            h9(
+            h10(
               "div",
               { ref: _container[1], className: "dshp-partner-panel" },
-              eva ? h9(PartnerChat, { store: chatStore, chatId: eva.id, partner: eva, settings: partnerSettings }) : h9(
+              eva ? h10(PartnerChat, { store: chatStore, chatId: eva.id, partner: eva, settings: partnerSettings }) : h10(
                 "section",
                 { className: "dshp-partner-chat", "aria-label": "Vora" },
-                h9(
+                h10(
                   "div",
                   { className: "pc-empty-page" },
-                  h9("p", { className: "pc-empty" }, assistant.partnersPhase === "ready" ? "\u8FD8\u6CA1\u6709 Vora" : "\u6B63\u5728\u8BFB\u53D6\u4F19\u4F34\u2026")
+                  h10("p", { className: "pc-empty" }, assistant.partnersPhase === "ready" ? "\u8FD8\u6CA1\u6709 Vora" : "\u6B63\u5728\u8BFB\u53D6\u4F19\u4F34\u2026")
                 )
               )
             )
@@ -24348,8 +24411,8 @@ function apply(ctx) {
       };
     });
     function PartnerPanel() {
-      var assistant = useSyncExternalStore4(subscribe2, snapshot, snapshot), apps = useSyncExternalStore4(assistantApps.subscribe, assistantApps.getSnapshot, assistantApps.getSnapshot), _container = useState47(null), container = _container[0], setContainer = _container[1];
-      useEffect47(function() {
+      var assistant = useSyncExternalStore4(subscribe2, snapshot, snapshot), apps = useSyncExternalStore4(assistantApps.subscribe, assistantApps.getSnapshot, assistantApps.getSnapshot), _container = useState48(null), container = _container[0], setContainer = _container[1];
+      useEffect48(function() {
         return emit({ partnerPanelOpen: !0 }), function() {
           emit({ partnerPanelOpen: !1 }), assistantApps.close({ restoreFocus: !1 });
         };
@@ -24357,45 +24420,45 @@ function apply(ctx) {
       var known = assistant.partners.concat(assistant.hiddenPartners), partner = known.find(function(row) {
         return row.id === assistant.activePartnerId;
       }) ?? null;
-      useEffect47(function() {
+      useEffect48(function() {
         partner === null && assistant.partners.length > 0 && emit({ activePartnerId: assistant.partners[0].id });
       }, [partner, assistant.partners]);
       var settings = partnerSettings, task = assistant.tasks.find(function(row) {
         return row.id === assistant.activeTaskId;
       }) ?? null;
-      useEffect47(function() {
+      useEffect48(function() {
         assistant.activeTaskId !== null && task === null && assistant.tasksPhase === "ready" && leaveTask();
       }, [assistant.activeTaskId, task, assistant.tasksPhase]);
       var activeApp = apps.entries.find(function(entry) {
         return entry.id === apps.activeId;
-      }), body = activeApp !== void 0 ? h9(
+      }), body = activeApp !== void 0 ? h10(
         "div",
         { className: "dshp-app-frame" },
-        h9(AppStage, { apps, eva: evaOf(assistant.partners.concat(assistant.hiddenPartners)), settings })
-      ) : task !== null ? h9(PartnerChat, { key: task.id, store: chatStore, chatId: task.id, task, settings: taskSettings }) : assistant.activePartnerId === null ? h9(
+        h10(AppStage, { apps, eva: evaOf(assistant.partners.concat(assistant.hiddenPartners)), settings })
+      ) : task !== null ? h10(PartnerChat, { key: task.id, store: chatStore, chatId: task.id, task, settings: taskSettings }) : assistant.activePartnerId === null ? h10(
         "section",
         { className: "dshp-partner-chat", "aria-label": "Vora" },
-        h9(
+        h10(
           "div",
           { className: "pc-empty-page" },
-          h9("p", { className: "pc-empty" }, assistant.partnersPhase === "ready" ? "\u8FD8\u6CA1\u6709\u4F19\u4F34" : "\u6B63\u5728\u8BFB\u53D6\u4F19\u4F34\u2026"),
-          assistant.partnersPhase === "ready" ? h9("button", { type: "button", className: "pc-button", "data-variant": "primary", onClick: createPartner }, "\u65B0\u5EFA\u4F19\u4F34") : null
+          h10("p", { className: "pc-empty" }, assistant.partnersPhase === "ready" ? "\u8FD8\u6CA1\u6709\u4F19\u4F34" : "\u6B63\u5728\u8BFB\u53D6\u4F19\u4F34\u2026"),
+          assistant.partnersPhase === "ready" ? h10("button", { type: "button", className: "pc-button", "data-variant": "primary", onClick: createPartner }, "\u65B0\u5EFA\u4F19\u4F34") : null
         )
-      ) : h9(PartnerChat, { key: assistant.activePartnerId, store: chatStore, chatId: assistant.activePartnerId, partner, settings });
-      return h9(
+      ) : h10(PartnerChat, { key: assistant.activePartnerId, store: chatStore, chatId: assistant.activePartnerId, partner, settings });
+      return h10(
         AvatarCache.Provider,
         { value: avatarCache },
-        h9(
+        h10(
           PortalContainer.Provider,
           { value: container },
-          h9(
+          h10(
             TooltipProvider2,
             null,
-            h9(
+            h10(
               "div",
               { ref: setContainer, className: "dshp-partner-panel", "data-vora-stage-frame": "" },
               body,
-              h9(CreatePartnerDialog, {
+              h10(CreatePartnerDialog, {
                 open: assistant.creatingPartner,
                 onOpenChange: function(open2) {
                   emit({ creatingPartner: open2 });
@@ -24416,27 +24479,27 @@ function apply(ctx) {
     function FolderPicker(props) {
       var current = props.projects.find(function(project) {
         return project.path === props.path;
-      }), label = props.path === null ? "\u5BF9\u8BDD" : current ? projectLabel(current) : "\u9009\u62E9\u9879\u76EE", trigger = h9(
+      }), label = props.path === null ? "\u5BF9\u8BDD" : current ? projectLabel(current) : "\u9009\u62E9\u9879\u76EE", trigger = h10(
         "button",
         { type: "button", className: "dshp-hero-chip", "aria-label": "\u5728\u54EA\u91CC\u5DE5\u4F5C\uFF1A" + label },
-        h9(HugeiconsIcon, { icon: props.path === null ? BubbleChatIcon : Folder01Icon, size: 16, "aria-hidden": !0 }),
-        h9("span", { className: "dshp-hero-chip-label" }, label),
-        chevronIcon(h9)
+        h10(HugeiconsIcon, { icon: props.path === null ? BubbleChatIcon : Folder01Icon, size: 16, "aria-hidden": !0 }),
+        h10("span", { className: "dshp-hero-chip-label" }, label),
+        chevronIcon(h10)
       ), folder = function(path) {
         return path === props.path ? "\u5F53\u524D" : void 0;
       };
-      return h9(ActionMenu, {
+      return h10(ActionMenu, {
         label: "\u5728\u54EA\u91CC\u5DE5\u4F5C",
         side: "bottom",
         align: "start",
         trigger,
-        items: [{ id: DIALOGUE, label: "\u5BF9\u8BDD", note: folder(null), icon: h9(HugeiconsIcon, { icon: BubbleChatIcon, size: 16, "aria-hidden": !0 }), onSelect: function() {
+        items: [{ id: DIALOGUE, label: "\u5BF9\u8BDD", note: folder(null), icon: h10(HugeiconsIcon, { icon: BubbleChatIcon, size: 16, "aria-hidden": !0 }), onSelect: function() {
           props.onChange(null);
         } }].concat(props.projects.map(function(project) {
-          return { id: project.path, label: projectLabel(project), note: folder(project.path), icon: h9(HugeiconsIcon, { icon: Folder01Icon, size: 16, "aria-hidden": !0 }), onSelect: function() {
+          return { id: project.path, label: projectLabel(project), note: folder(project.path), icon: h10(HugeiconsIcon, { icon: Folder01Icon, size: 16, "aria-hidden": !0 }), onSelect: function() {
             props.onChange(project.path);
           } };
-        })).concat(props.onAdd ? [{ id: ADD_FOLDER, label: "\u6DFB\u52A0\u6587\u4EF6\u5939\u2026", icon: h9(HugeiconsIcon, { icon: FolderAddIcon, size: 16, "aria-hidden": !0 }), onSelect: props.onAdd }] : [])
+        })).concat(props.onAdd ? [{ id: ADD_FOLDER, label: "\u6DFB\u52A0\u6587\u4EF6\u5939\u2026", icon: h10(HugeiconsIcon, { icon: FolderAddIcon, size: 16, "aria-hidden": !0 }), onSelect: props.onAdd }] : [])
       });
     }
     var heroDrafts = /* @__PURE__ */ new Map();
@@ -24444,12 +24507,12 @@ function apply(ctx) {
       return (path ?? "") + "\n" + (engine ?? "");
     }
     function HeroTask(props) {
-      var host = useSyncExternalStore4(hostNav.subscribe, hostNav.getSnapshot, hostNav.getSnapshot), projects = useProjects(), chosen = useState47(props.target.workingDir), path = chosen[0] !== null && !projects.some(function(project) {
+      var host = useSyncExternalStore4(hostNav.subscribe, hostNav.getSnapshot, hostNav.getSnapshot), projects = useProjects(), chosen = useState48(props.target.workingDir), path = chosen[0] !== null && !projects.some(function(project) {
         return project.path === chosen[0];
-      }) ? null : chosen[0], engine = props.target.engine, draft = useState47(function() {
+      }) ? null : chosen[0], engine = props.target.engine, draft = useState48(function() {
         return heroDrafts.get(heroDraftKey(path, engine)) ?? null;
-      }), failure = useState47(""), layer = useState47(null);
-      useEffect47(function() {
+      }), failure = useState48(""), layer = useState48(null);
+      useEffect48(function() {
         var live = !0, key = heroDraftKey(path, engine), cached = heroDrafts.get(key);
         cached && draft[1](cached);
         var payload = Object.assign(path === null ? {} : { workingDir: path }, engine === null ? {} : { engine });
@@ -24491,38 +24554,38 @@ function apply(ctx) {
           }
         );
       }
-      var head = h9(
+      var head = h10(
         react.Fragment,
         null,
-        h9(FolderPicker, { projects, path, onChange: chosen[1], onAdd: host.pickDirectory ? add : null }),
-        path === null ? null : h9(BranchChip, { key: path, path })
+        h10(FolderPicker, { projects, path, onChange: chosen[1], onAdd: host.pickDirectory ? add : null }),
+        path === null ? null : h10(BranchChip, { key: path, path })
       ), current = draft[0], body = null;
-      return current?.error ? body = h9(
+      return current?.error ? body = h10(
         "div",
         { className: "pc-composer dshp-hero-task-offline", role: "status" },
-        h9("span", null, "\u6CA1\u80FD\u51C6\u5907\u65B0\u4EFB\u52A1\uFF1A" + current.error),
-        h9(Button, { variant: "secondary", onClick: openModels }, "\u67E5\u770B\u6A21\u578B")
-      ) : current?.task && (body = h9(DraftComposer, {
+        h10("span", null, "\u6CA1\u80FD\u51C6\u5907\u65B0\u4EFB\u52A1\uFF1A" + current.error),
+        h10(Button, { variant: "secondary", onClick: openModels }, "\u67E5\u770B\u6A21\u578B")
+      ) : current?.task && (body = h10(DraftComposer, {
         key: current.task.id,
         store: chatStore,
         chatId: current.task.id,
         settings: { call, openModels },
         onSend: sent,
         head
-      })), h9(
+      })), h10(
         PortalContainer.Provider,
         { value: layer[0] },
-        h9(
+        h10(
           "div",
           { className: "dshp-partner-panel dshp-hero-task" },
-          failure[0] ? h9("div", { className: "pc-error", role: "alert" }, h9("span", null, failure[0])) : null,
+          failure[0] ? h10("div", { className: "pc-error", role: "alert" }, h10("span", null, failure[0])) : null,
           body
         ),
-        (0, import_react_dom4.createPortal)(h9("div", { ref: layer[1], className: "dshp-partner-panel dshp-hero-layer" }), document.body)
+        (0, import_react_dom4.createPortal)(h10("div", { ref: layer[1], className: "dshp-partner-panel dshp-hero-layer" }), document.body)
       );
     }
     function HeroHome() {
-      var assistant = useSyncExternalStore4(subscribe2, snapshot, snapshot), anchor = useRef60(null), seat = useState47(null);
+      var assistant = useSyncExternalStore4(subscribe2, snapshot, snapshot), anchor = useRef60(null), seat = useState48(null);
       useLayoutEffect10(function() {
         var content = anchor.current?.closest("[data-conversation-content]");
         if (!content) return;
@@ -24545,18 +24608,20 @@ function apply(ctx) {
           return stack.setAttribute("data-dshp-home", "task"), function() {
             stack.removeAttribute("data-dshp-home");
           };
-      }, [stack]), h9(
+      }, [stack]), h10(
         react.Fragment,
         null,
-        h9("span", { ref: anchor, hidden: !0 }),
-        stack ? (0, import_react_dom4.createPortal)(h9(HeroTask, { key: assistant.newTask.request, target: assistant.newTask }), stack) : null
+        h10("span", { ref: anchor, hidden: !0 }),
+        stack ? (0, import_react_dom4.createPortal)(h10(HeroTask, { key: assistant.newTask.request, target: assistant.newTask }), stack) : null
       );
     }
     scope.slots.inject("conversation.hero.options", function* () {
       yield scope.slots.register({ name: "conversation.hero.options", id: "assistant-new-task", label: "\u65B0\u4EFB\u52A1" }, HeroHome);
     }), scope.slots.inject("vora.models.sources", function* () {
       yield scope.slots.register({ name: "vora.models.sources", id: "local-codex", order: 20, label: "\u672C\u673A Codex" }, function(props) {
-        return h9(CodexSource, Object.assign({}, props, { call }));
+        return h10(CodexSource, Object.assign({}, props, { call }));
+      }), yield scope.slots.register({ name: "vora.models.sources", id: "local-antigravity", order: 25, label: "\u672C\u673A Antigravity" }, function(props) {
+        return h10(AntigravitySource, Object.assign({}, props, { call }));
       });
     }), scope.slots.inject("main", function* () {
       yield scope.slots.register({ name: "main", key: PARTNER_PANEL, label: "Vora \u4F19\u4F34" }, PartnerPanel);

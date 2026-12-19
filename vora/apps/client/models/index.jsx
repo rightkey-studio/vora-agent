@@ -2,6 +2,7 @@
 import React, { useCallback, useState, useSyncExternalStore } from 'react'
 import { DeepSeekRow, VoraRow, SourcesList } from 'vora-account:models'
 import { CodexSource } from 'vora-account:codex'
+import { AntigravitySource } from 'vora-account:antigravity'
 import { modelSession as account, session } from '../account/index.jsx'
 import { Button, Input, Select } from '../../../packages/ui/index.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
@@ -159,6 +160,7 @@ export function Models({ lang, notify }) {
         <DeepSeekRow account={account} SourceRow={DeepSeekSource} />
       </AccountModel.Provider>
       <CodexSource {...ui} call={call} />
+      <AntigravitySource {...ui} call={call} />
       <VoraRow {...ui} session={session} />
     </>} />
   </section>

@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { probeAntigravity, startAgyInstall, startAgyLogin, startAgyUpdate } from '../core/antigravity/cli.js'
 import { CodexConnection } from '../core/codex/connection.js'
 import { CODEX_APP_LOCATIONS, codexApp, codexLoginCommand, findCodex } from '../core/codex/discovery.js'
 import { CODEX_ENGINE_ID, CODEX_SOURCE, CodexEngine } from '../core/codex/engine.js'
@@ -183,9 +184,63 @@ function codexAccess(ctx, conductor, connection, { searchPath = true, appLocatio
   }
 }
 
+// The user's own Antigravity CLI as Settings · Models shows it (partners-plan §5.2). Read when the page asks, never in
+// the background. Installing (the official script), updating (`agy update`) and signing in (`agy login`, which opens
+// the browser itself) each start only from the user's click, one at a time; while one runs the row shows it in place of
+// the probed state. `options.env` adds variables to what `agy` gets; `locations` and `appLocations` replace where it is
+// looked for, and `install` replaces startAgyInstall, for checks.
+const TASK_STATES = Object.freeze({ install: 'installing', update: 'updating', login: 'signing-in' })
+const TASK_NEEDS = Object.freeze({ install: 'missing', update: 'outdated', login: 'signed-out' })
+const TASK_REFUSED = Object.freeze({ install: 'Antigravity CLI 已经装好', update: '现在不需要更新', login: '现在不能登录' })
+
+export function antigravityAccess({ env = {}, locations, appLocations, install = startAgyInstall } = {}) {
+  const environment = { ...process.env, ...env }
+  const probe = () => probeAntigravity({ env: environment, locations, appLocations })
+  let task = null
+  // Why the last task failed, shown until the next one starts.
+  let failure = null
+  return {
+    async status() {
+      const state = await probe()
+      if (task) return { ...state, state: TASK_STATES[task.kind], step: task.step, failure: null }
+      return { ...state, failure }
+    },
+    async start(kind) {
+      if (!Object.hasOwn(TASK_STATES, kind)) throw new PartnerError('invalid-argument', `unknown Antigravity task ${kind}`)
+      if (task) return this.status()
+      const state = await probe()
+      if (state.state !== TASK_NEEDS[kind] || (kind === 'install' && !state.installable)) throw new PartnerError('antigravity-task-refused', TASK_REFUSED[kind])
+      failure = null
+      const entry = { kind, step: null }
+      const running = kind === 'install' ? install({ env: environment, onStep: step => { entry.step = step } })
+        : kind === 'update' ? startAgyUpdate(state.path, { env: environment })
+          : startAgyLogin(state.path, { env: environment })
+      entry.cancel = running.cancel
+      task = entry
+      running.done.then(result => {
+        if (task !== entry) return
+        task = null
+        failure = result.ok || !result.message ? null : { kind, message: result.message }
+      })
+      return this.status()
+    },
+    async cancel() {
+      const running = task
+      task = null
+      running?.cancel()
+      return this.status()
+    },
+    close() {
+      const running = task
+      task = null
+      running?.cancel()
+    },
+  }
+}
+
 // Each engine's connection as Settings · Models shows it, with the partners
 // whose session runs on it. DSH's sources are DSH's own settings.
-function partnerEngines({ registry, conductor, codex }) {
+function partnerEngines({ registry, conductor, codex, antigravity }) {
   const using = engineId => registry.list({ includeHidden: true })
     .filter(partner => partner.canonicalSessionId && conductor.routeFor(registry.session(partner.canonicalSessionId)).engine === engineId)
     .map(partner => partner.name)
@@ -204,6 +259,10 @@ function partnerEngines({ registry, conductor, codex }) {
     async disconnectCodex() { await codex.disconnect(); return this.status() },
     restoreCodex() { codex.restore(); return this.status() },
     openCodexApp() { codex.openApp(); return {} },
+    // Antigravity is read apart: its row asks on its own, so reading Codex never starts `agy`.
+    antigravityStatus: () => antigravity.status(),
+    startAntigravityTask: task => antigravity.start(task),
+    cancelAntigravityTask: () => antigravity.cancel(),
   }
 }
 
@@ -232,7 +291,9 @@ export async function apply(ctx, config = {}) {
     },
   })
   codex = codexAccess(ctx, conductor, new CodexConnection(join(registry.root, CODEX_CONNECTION_FILE)), config.codex)
-  const engines = partnerEngines({ registry, conductor, codex })
+  const antigravity = antigravityAccess(config.antigravity)
+  ctx.effect(() => () => antigravity.close(), 'antigravity.close()')
+  const engines = partnerEngines({ registry, conductor, codex, antigravity })
   const feed = new PartnerFeed(conductor)
   const settings = new PartnerSettings({
     registry, conductor, picks: new ModelPicks(join(registry.root, MODEL_PICKS_FILE)),
