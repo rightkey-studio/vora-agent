@@ -22,6 +22,13 @@ export function CodexMark() {
   return h('svg', { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': true }, h('path', { d: OPENAI_MARK }))
 }
 
+// The local Antigravity wears Google Antigravity's arch, one colour like the other source marks.
+const ANTIGRAVITY_MARK = 'M21.751 22.607c1.34 1.005 3.35.335 1.508-1.508C17.73 15.74 18.904 1 12.037 1 5.17 1 6.342 15.74.815 21.1c-2.01 2.009.167 2.511 1.507 1.506 5.192-3.517 4.857-9.714 9.715-9.714 4.857 0 4.522 6.197 9.714 9.715z'
+
+export function AntigravityMark() {
+  return h('svg', { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': true }, h('path', { d: ANTIGRAVITY_MARK }))
+}
+
 // Uploaded avatars are read from the Host once per page and value; `load`
 // returns a data URL. A view keeps the placeholder until it arrives; `loaded`
 // gives a view mounted later (each reply in a chat) the image on its first paint.

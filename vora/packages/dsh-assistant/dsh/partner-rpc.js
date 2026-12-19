@@ -13,7 +13,7 @@ const TASK_ENDPOINTS = ['tasks/list', 'tasks/draft', 'tasks/rename', 'tasks/dele
 const SETTINGS_ENDPOINTS = ['partners/create', 'partners/profile', 'partners/profile/update', 'partners/avatar', 'partners/avatar/upload', 'partners/memory', 'partners/memory/update', 'partners/memory/remove', 'partners/memory/enabled', 'partners/memory/user',
   'partners/model', 'partners/model/describe', 'partners/model/set', 'partners/model/favorite', 'partners/permission/set', 'partners/work-mode/set', 'partners/auxiliary-model', 'partners/auxiliary-model/set', 'partners/tools', 'partners/skills', 'partners/skills/set', 'partners/skills/remove', 'partners/projects', 'partners/projects/set', 'partners/projects/pick', 'partners/projects/files',
   'partners/history/search', 'partners/folder', 'partners/folder/open',
-  'partners/engines', 'partners/engines/codex/disconnect', 'partners/engines/codex/restore', 'partners/engines/codex/open-app', 'partners/engines/codex/own-config',
+  'partners/engines', 'partners/engines/codex/disconnect', 'partners/engines/codex/restore', 'partners/engines/codex/open-app', 'partners/engines/codex/own-config', 'partners/engines/antigravity', 'partners/engines/antigravity/start', 'partners/engines/antigravity/cancel',
   'partners/pause', 'partners/hide', 'partners/pin', 'partners/delete']
 const ENDPOINTS = new Set([...CHAT_ENDPOINTS, ...TASK_ENDPOINTS, ...SETTINGS_ENDPOINTS])
 // A task's title is taken from the user's first words until it has one.
@@ -239,6 +239,12 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     'partners/engines/codex/disconnect': payload => { fields('partners/engines/codex/disconnect', payload, []); return engines.disconnectCodex() },
     'partners/engines/codex/restore': payload => { fields('partners/engines/codex/restore', payload, []); return engines.restoreCodex() },
     'partners/engines/codex/open-app': payload => { fields('partners/engines/codex/open-app', payload, []); return engines.openCodexApp() },
+    'partners/engines/antigravity': payload => { fields('partners/engines/antigravity', payload, []); return engines.antigravityStatus() },
+    'partners/engines/antigravity/start': payload => {
+      const { task } = fields('partners/engines/antigravity/start', payload, ['task'])
+      return engines.startAntigravityTask(text(task, 'task '))
+    },
+    'partners/engines/antigravity/cancel': payload => { fields('partners/engines/antigravity/cancel', payload, []); return engines.cancelAntigravityTask() },
     'partners/engines/codex/own-config': payload => {
       const { enabled } = fields('partners/engines/codex/own-config', payload, ['enabled'])
       return engines.setCodexOwnConfig(flag(enabled, 'enabled '))

@@ -66,3 +66,7 @@ Thumbs.db
 
 # Prepared local speech resources (installed per machine)
 /packages/dsh-call/local-voice/runtime/
+
+# External source clones for reference only (see references/README.md); kept local, never committed.
+/references/t3code/
+/references/orca/

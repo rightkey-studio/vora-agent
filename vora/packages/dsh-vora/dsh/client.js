@@ -5751,7 +5751,7 @@ function createModelReadiness() {
 // packages/dsh-vora/dsh/model-sources.js
 var import_react10 = require("react");
 var import_dsh_client_ui_primitives = require("@deepseek-ai/dsh-client-ui-primitives");
-var SOURCES_SLOT = "vora.models.sources", SOURCE_ORDER = { deepseek: 10, codex: 20, vora: 30 }, icon2 = (glyph, size4 = 16) => (0, import_react10.createElement)(HugeiconsIcon, { icon: glyph, size: size4, strokeWidth: 1.5, absoluteStrokeWidth: !0, "aria-hidden": !0 });
+var SOURCES_SLOT = "vora.models.sources", SOURCE_ORDER = { deepseek: 10, codex: 20, antigravity: 25, vora: 30 }, icon2 = (glyph, size4 = 16) => (0, import_react10.createElement)(HugeiconsIcon, { icon: glyph, size: size4, strokeWidth: 1.5, absoluteStrokeWidth: !0, "aria-hidden": !0 });
 function SourceRow({ mark, name, sub, status, action, children, initiallyOpen = !1 }) {
   let [open, setOpen] = (0, import_react10.useState)(initiallyOpen), detailsId = (0, import_react10.useId)(), [text, tone] = status, expandable = children != null && children !== !1, head = [
     (0, import_react10.createElement)("span", { key: "mark", className: "vora-source-mark", "aria-hidden": !0 }, mark),

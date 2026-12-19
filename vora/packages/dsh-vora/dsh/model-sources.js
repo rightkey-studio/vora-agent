@@ -13,7 +13,7 @@ import { formatWallet } from './deepseek-account.js'
 // plugin that owns a source adds its row with the shell handed down as `SourceRow`; plugins never import each other.
 
 export const SOURCES_SLOT = 'vora.models.sources'
-export const SOURCE_ORDER = { deepseek: 10, codex: 20, vora: 30 }
+export const SOURCE_ORDER = { deepseek: 10, codex: 20, antigravity: 25, vora: 30 }
 
 const icon = (glyph, size = 16) => h(HugeiconsIcon, { icon: glyph, size, strokeWidth: 1.5, absoluteStrokeWidth: true, 'aria-hidden': true })
 

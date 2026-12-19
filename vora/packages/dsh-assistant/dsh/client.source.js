@@ -14,6 +14,7 @@ import { DraftComposer, PartnerChat, UNTITLED_TASK } from './ui/chat.js'
 import { Button, Hint, PortalContainer, TooltipProvider } from './ui/controls.js'
 import { CreatePartnerDialog } from './ui/settings.js'
 import { CodexSource } from './ui/codex-source.js'
+import { AntigravitySource } from './ui/antigravity-source.js'
 import { APP_NAV_CSS, ActionMenu, AppRail, AppRows, EMPTY_APP_NAVIGATION, NavCustomize } from './ui/app-nav.js'
 import { plainText } from './ui/timeline.js'
 
@@ -1852,10 +1853,13 @@ function apply(ctx) {
       yield scope.slots.register({ name: 'conversation.hero.options', id: 'assistant-new-task', label: '新任务' }, HeroHome)
     })
 
-    // The local Codex is a model source: its row sits in Settings → Models, in the list dsh-vora declares there.
+    // The local Codex and Antigravity are model sources: their rows sit in Settings → Models, in the list dsh-vora declares there.
     scope.slots.inject('vora.models.sources', function* () {
       yield scope.slots.register({ name: 'vora.models.sources', id: 'local-codex', order: 20, label: '本机 Codex' }, function (props) {
         return h(CodexSource, Object.assign({}, props, { call: call }))
+      })
+      yield scope.slots.register({ name: 'vora.models.sources', id: 'local-antigravity', order: 25, label: '本机 Antigravity' }, function (props) {
+        return h(AntigravitySource, Object.assign({}, props, { call: call }))
       })
     })
 
