@@ -1,5 +1,5 @@
 /** Theme settings retain the Hub's revision and store only raster content in its managed directory. */
-import { DEFAULT_APPEARANCE, UPLOAD_MAX_BYTES, UPLOAD_MAX_COUNT, UPLOAD_TYPES, resolveAppearance } from '../../../packages/dsh-theme/dsh/appearance.js'
+import { DEFAULT_APPEARANCE, UPLOAD_MAX_BYTES, UPLOAD_MAX_COUNT, UPLOAD_TYPES, resolveAppearance } from '../../../packages/theme/appearance.js'
 
 const request = (method, payload = {}) => window.vora.request('appearance/' + method, payload)
 const images = new Map()

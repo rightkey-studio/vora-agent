@@ -60,10 +60,7 @@ export const SUPPORTED_INSTALLER_TARGETS = Object.freeze(['mac-arm64', 'mac-x64'
 /** Preinstalled plugin bundles in Host activation order. */
 export const PRODUCT_PREINSTALLED_BUNDLES = Object.freeze([
   '@dsh-plugins/dsh-hub',
-  '@dsh-plugins/dsh-theme',
   '@dsh-plugins/dsh-assistant',
-  '@dsh-plugins/dsh-call',
-  '@dsh-plugins/dsh-vora',
 ])
 
 /**

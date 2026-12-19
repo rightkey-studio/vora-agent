@@ -5,7 +5,7 @@ import { ComputerIcon, Moon02Icon, Sun03Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { art, PANEL_CSS, WallpaperGallery } from 'vora-appearance:gallery'
 import { PANEL_UI, SETTINGS_CSS, Switch } from 'vora-preferences:controls'
-import { DEFAULT_APPEARANCE, PRESETS } from '../../../packages/dsh-theme/dsh/appearance.js'
+import { DEFAULT_APPEARANCE, PRESETS } from '../../../packages/theme/appearance.js'
 import { change, loadAppearance, remove, snapshot, subscribe, upload } from './store.mjs'
 import './appearance.css'
 

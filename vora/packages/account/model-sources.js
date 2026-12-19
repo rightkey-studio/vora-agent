@@ -2,7 +2,7 @@ import { createElement as h, useEffect, useId, useState, useSyncExternalStore } 
 import { Switch } from 'radix-ui'
 import { ArrowDown01Icon, UserCircleIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Tooltip } from '../ui/index.jsx'
 import { Avatar } from './avatar.js'
 import { formatWallet } from './deepseek-account.js'
 
@@ -116,15 +116,4 @@ function SourcesList({ renderSlot }) {
   return h('section', { className: 'vora-sources', 'aria-labelledby': 'vora-sources-title' },
     h('h3', { id: 'vora-sources-title', className: 'vora-sources-title' }, '账号与本机引擎'),
     h('div', { className: 'vora-sources-list' }, renderSlot(SOURCES_SLOT, SHELL)))
-}
-
-export function registerModelSources(ctx, { account, session }) {
-  ctx.slots.inject('settings.models.footer', () => ctx.slots.register({
-    name: 'settings.models.footer', id: 'vora-model-sources', label: '账号与本机引擎',
-    children: { [SOURCES_SLOT]: { kind: 'list', scope: 'root' } },
-  }, SourcesList))
-  ctx.slots.inject(SOURCES_SLOT, function* () {
-    yield ctx.slots.register({ name: SOURCES_SLOT, id: 'deepseek-account', order: SOURCE_ORDER.deepseek, label: 'DeepSeek 账号' }, props => h(DeepSeekRow, { ...props, account }))
-    yield ctx.slots.register({ name: SOURCES_SLOT, id: 'vora-credits', order: SOURCE_ORDER.vora, label: 'Vora 积分' }, props => h(VoraRow, { ...props, session }))
-  })
 }

@@ -1,11 +1,17 @@
-/** Access only verified raster files created by the theme's content-addressed wallpaper store. */
+/** Access only verified raster files created by the theme's content-addressed wallpaper store and self-owned theme settings. */
 import { createHash } from 'node:crypto'
 import { constants, closeSync, fstatSync, lstatSync, openSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { appearanceOperations } from '../../../packages/client-api/appearance.mjs'
+import {
+  UPLOAD_MAX_BYTES,
+  UPLOAD_TYPES,
+  createThemeSettingsStore,
+  createWallpaperStore,
+  findPreset,
+  sniffImage,
+} from '../../../packages/theme/index.mjs'
 import { failure } from '../state.mjs'
-import { hub } from '../hub.mjs'
 
 function checkDirectory(path) {
   const stat = lstatSync(path, { throwIfNoEntry: false })
@@ -13,17 +19,16 @@ function checkDirectory(path) {
 }
 
 /**
- * @param {object} options Verified runtime, account-independent Host context and profile home.
- * @returns {Function} Dispatcher using private Hub revisions for appearance writes.
+ * @param {{ home: string }} options Profile home directory.
+ * @returns {Function} Direct in-process appearance dispatcher (zero Cordis/Hub coupling).
  */
-export function createAppearance({ ctx, home, runtime }) {
+export function createAppearance({ home }) {
   const plugins = join(home, 'plugins')
   const theme = join(plugins, 'theme')
   const directory = join(theme, 'wallpapers')
-  const load = name => import(pathToFileURL(join(runtime, 'profile/node_modules/@dsh-plugins/dsh-theme/dsh', name + '.js')))
+  const settings = createThemeSettingsStore(plugins)
   return async (operation, payload, signal = new AbortController().signal) => {
     if (!Object.hasOwn(appearanceOperations, operation) || !appearanceOperations[operation](payload)) throw failure('invalid-argument')
-    const [{ createWallpaperStore, sniffImage }, { UPLOAD_TYPES, UPLOAD_MAX_BYTES, findPreset }] = await Promise.all([load('wallpapers'), load('appearance')])
     signal.throwIfAborted()
     const secure = () => { for (const path of [plugins, theme, directory]) checkDirectory(path) }
     secure()
@@ -62,10 +67,7 @@ export function createAppearance({ ctx, home, runtime }) {
         const selected = payload.config?.wallpaper
         if (selected?.startsWith('preset:') && !findPreset(selected.slice(7))) throw failure('invalid-argument')
         if (selected?.startsWith('custom:')) read(selected.slice(7))
-        const body = payload.config ? { action: 'save-config', plugin: 'theme', ...payload } : undefined
-        const result = await hub(ctx, signal, body)
-        const plugin = result.plugins.find(item => item.id === 'theme')
-        if (!plugin) throw failure('not-found')
+        const plugin = payload.config ? settings.write(payload) : settings.read()
         secure()
         return { plugin, uploads: store.list() }
       }

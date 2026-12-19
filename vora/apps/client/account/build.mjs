@@ -2,11 +2,11 @@
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
-const dir = resolve(import.meta.dirname, '../../../packages/dsh-vora/dsh')
+const dir = resolve(import.meta.dirname, '../../../packages/account')
 const source = file => readFileSync(join(dir, file + '.js'), 'utf8')
 function between(text, from, to) {
   const start = text.indexOf(from)
-  const end = text.indexOf(to, start + 1)
+  const end = to === null ? text.length : text.indexOf(to, start + 1)
   if (start < 0 || end < 0) throw Error('Vora account component changed at ' + from)
   return text.slice(start, end)
 }
@@ -16,12 +16,12 @@ function account() {
   const hero = source('hero-start')
   return [
     between(client, 'import { Checkbox', 'import { Button'),
-    "import { Button, Tooltip as ShellTooltip } from '../../ui/index.jsx'",
+    "import { Button, Tooltip as ShellTooltip } from '../ui/index.jsx'",
     between(client, 'import { CreditIris', 'import { createDeepSeekAccount'),
     "import { createCall, createSessionStore } from './session-store.js'",
     "import { BOOT_MIN_MS, BOOT_TITLE, BRAND_INNER, STAGE_CSS } from 'vora-account:stage'",
     "import { STYLES } from 'vora-account:styles'",
-    between(client, 'const LEGAL', 'export function apply(ctx)')
+    between(client, 'const LEGAL', null)
       .replace('  useEffect(() => settings.bind(openSettings), [settings, openSettings])', '')
       .replace("const trigger = h('button', {", "const trigger = h('button', { id: 'settings',")
       .replace("onClick: store.requestSignIn", "onClick: () => { close(); store.requestSignIn() }")
@@ -42,8 +42,7 @@ function modelSources() {
   const wallet = account.indexOf('export function formatWallet')
   if (wallet < 0) throw Error('DeepSeek wallet formatter changed')
   return [
-    between(model, 'import { createElement', 'export function registerModelSources')
-      .replace("import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'", "import { Tooltip } from '../../ui/index.jsx'")
+    between(model, 'import { createElement', null)
       .replace("import { formatWallet } from './deepseek-account.js'", '')
       .replace('account: { name: profile?.name', 'account: { id: profile?.id || profile?.contact || profile?.avatarUrl, name: profile?.name')
       .replace("const open = url => window.open(url, '_blank', 'noopener')", 'const open = account.open')
@@ -55,15 +54,15 @@ function modelSources() {
 }
 
 function codexSource() {
-  const file = join(dir, '../../dsh-assistant/dsh/ui/codex-source.js')
+  const file = join(dir, '../dsh-assistant/dsh/ui/codex-source.js')
   return readFileSync(file, 'utf8')
-    .replace("from './avatars.js'", "from '../../dsh-assistant/dsh/ui/avatars.js'")
+    .replace("from './avatars.js'", "from '../dsh-assistant/dsh/ui/avatars.js'")
     .replace("window.open(CHATGPT_DOWNLOAD, '_blank', 'noopener')", "call('desktop/codex/download', {})")
 }
 
 function antigravitySource() {
-  return readFileSync(join(dir, '../../dsh-assistant/dsh/ui/antigravity-source.js'), 'utf8')
-    .replace("from './avatars.js'", "from '../../dsh-assistant/dsh/ui/avatars.js'")
+  return readFileSync(join(dir, '../dsh-assistant/dsh/ui/antigravity-source.js'), 'utf8')
+    .replace("from './avatars.js'", "from '../dsh-assistant/dsh/ui/avatars.js'")
     .replace("from './codex-source.js'", "from 'vora-account:codex'")
 }
 

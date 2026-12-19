@@ -56,14 +56,6 @@ function copyTree(source, destination) {
   })
 }
 
-// Select only the paused entry. Re-enabling voice requires a new native dependency review.
-function pausedEntry(source) {
-  const text = readFileSync(join(source, 'dsh/index.js'), 'utf8').replaceAll('\r\n', '\n')
-  const declarations = text.match(/^export const name = 'dsh-plugins-dsh-call'\nexport const inject = \['connection', 'webServer', 'tools'\]$/mu)
-  assert.ok(declarations && /^export async function apply\(\) \{\}$/mu.test(text), 'Review changed call entry')
-  return declarations[0] + '\nexport async function apply() {}\n'
-}
-
 function copyHostFiles(source, destination, files) {
   const includes = files.filter(pattern => !pattern.startsWith('!'))
   const excludes = ['dsh/client.js', 'native', 'node_modules', ...files.filter(p => p.startsWith('!')).map(p => p.slice(1))]
@@ -92,17 +84,8 @@ for (const name of preinstalled) {
   const manifest = json(join(source, 'package.json'))
   assert.equal(manifest.name, name)
   mkdirSync(destination)
-  if (id === 'dsh-call') {
-    mkdirSync(join(destination, 'dsh'))
-    writeFileSync(join(destination, 'dsh/index.js'), pausedEntry(source))
-    copyFileSync(join(source, 'cordis.patch.yml'), join(destination, 'cordis.patch.yml'))
-    mkdirSync(join(destination, 'prompts'))
-    copyFileSync(join(source, 'prompts/rules.json'), join(destination, 'prompts/rules.json'))
-    delete manifest.dependencies
-  } else {
-    collect('packages/' + id, manifest)
-    copyHostFiles(source, destination, manifest.files)
-  }
+  collect('packages/' + id, manifest)
+  copyHostFiles(source, destination, manifest.files)
   manifest.version = release.version
   delete manifest.dsh.client
   delete manifest.exports['./client']

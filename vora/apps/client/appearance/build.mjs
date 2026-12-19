@@ -1,9 +1,9 @@
 /** Compile the Vora wallpaper picker and its packaged art without shell styles or transport. */
 import { readFileSync } from 'node:fs'
 import { resolve, join } from 'node:path'
-import { PRESETS } from '../../../packages/dsh-theme/dsh/appearance.js'
+import { PRESETS } from '../../../packages/theme/appearance.js'
 
-const directory = resolve(import.meta.dirname, '../../../packages/dsh-theme/dsh')
+const directory = resolve(import.meta.dirname, '../../../packages/theme')
 
 /** @returns {object} Gallery source with Vora tokens and local asset imports. */
 export function appearanceClientPlugin(checkSource) {
@@ -16,8 +16,8 @@ export function appearanceClientPlugin(checkSource) {
       const gallery = source.match(/function WallpaperGallery\([\s\S]+?\n\}/u)?.[0]
       if (!css || !gallery) throw Error('Vora wallpaper gallery changed')
       const assets = PRESETS.map(({ id }, i) =>
-        `import full${i} from '../assets/wallpapers/${id}.webp'
-         import thumb${i} from '../assets/wallpapers/${id}.thumb.webp'`)
+        `import full${i} from './assets/wallpapers/${id}.webp'
+         import thumb${i} from './assets/wallpapers/${id}.thumb.webp'`)
       const contents = [
         "import { createElement as h, useRef } from 'react'",
         ...assets,

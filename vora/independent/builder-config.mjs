@@ -223,6 +223,8 @@ export function createBuilderConfig(options) {
       'apps/desktop/**/*',
       'apps/host/**/*',
       'apps/client/**/*',
+      'packages/account/**/*',
+      'packages/theme/**/*',
       'packages/client-api/**/*',
       'packages/runtime-adapter/**/*',
       'packages/migration/**/*',

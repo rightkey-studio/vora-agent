@@ -17,10 +17,6 @@ const probe = `
   for (const name of plugins) {
     const entry = await import(name)
     assert.equal(typeof entry.apply, 'function')
-    if (name.endsWith('/dsh-call')) {
-      assert.deepEqual(entry.inject, ['connection', 'webServer', 'tools'])
-      assert.equal(await entry.apply(), undefined)
-    }
   }
 `
 
@@ -34,7 +30,7 @@ for (const [platform, target] of [['mac-arm64', 'darwin-arm64'], ['win-x64', 'wi
     const scope = join(profile, 'node_modules/@dsh-plugins')
     const inventory = json(join(scope, 'inventory.json'))
     assert.deepEqual(inventory.plugins, preinstalled)
-    assert.equal(inventory.plugins.length, 5)
+    assert.equal(inventory.plugins.length, preinstalled.length)
     assert.equal(inventory.target, target)
     for (const name of preinstalled) {
       const dir = join(profile, 'node_modules', name)

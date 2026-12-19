@@ -1,0 +1,12 @@
+{
+  "name": "@vora/theme",
+  "version": "0.1.0",
+  "description": "Vora 外观配置、壁纸库与品牌视觉资源（零 DSH 依赖）。",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "exports": {
+    ".": "./index.mjs",
+    "./package.json": "./package.json"
+  }
+}

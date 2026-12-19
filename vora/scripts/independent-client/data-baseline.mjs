@@ -50,8 +50,8 @@ async function exercise() {
   // Node's permission model blocks fsync even on private files. These fixtures check bytes after close, not power loss.
   fs.fsyncSync = () => {}
   syncBuiltinESMExports()
-  const { VoraSession } = await import('../../packages/dsh-vora/dsh/session.js')
-  const { mockProvider } = await import('../../packages/dsh-vora/dsh/mock-provider.js')
+  const { VoraSession } = await import('../../packages/account/session.js')
+  const { mockProvider } = await import('../../packages/account/mock-provider.js')
   const { WorkbenchStore } = await import('../../packages/app-workbench/model/store.js')
   const { Workbench } = await import('../../packages/app-workbench/model/workbench.js')
   const { NewsStore } = await import('../../packages/dsh-news/dsh/store.js')
