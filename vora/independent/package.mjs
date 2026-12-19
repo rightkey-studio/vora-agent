@@ -153,6 +153,10 @@ export function copyAppSources(appDir) {
     recursive: true,
     filter: file => file === skillMapSrc || (basename(file) !== 'ui' && !isExcludedAppFile(basename(file))),
   })
+  // Release changelog entries & parser used by preferences/changes.
+  mkdirSync(join(appDir, 'packages', 'dsh-hub', 'dsh'), { recursive: true })
+  copyFileSync(join(VORA_ROOT, 'packages', 'dsh-hub', 'dsh', 'changelog.js'), join(appDir, 'packages', 'dsh-hub', 'dsh', 'changelog.js'))
+  cpSync(join(VORA_ROOT, 'packages', 'dsh-hub', 'changelog'), join(appDir, 'packages', 'dsh-hub', 'changelog'), { recursive: true })
   const contentSrc = join(VORA_ROOT, 'packages', 'app-content')
   const excludedContentDirs = new Set(['native', 'resolver', 'ui'])
   cpSync(contentSrc, join(appDir, 'packages', 'app-content'), {

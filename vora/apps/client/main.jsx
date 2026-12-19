@@ -365,10 +365,10 @@ function Shell() {
   }
   useEffect(() => { void refreshPlugins() }, [])
   useEffect(() => {
-    const products = [workbench, ...(preferences.content ? [content] : []), winAigc, skillMap]
+    const products = [workbench, content, winAigc, skillMap]
     const dispose = products.map(page => registry.register(page))
     return () => dispose.forEach(remove => remove())
-  }, [preferences.content])
+  }, [])
   useEffect(() => { void load() }, [])
   useEffect(() => {
     const resize = () => {

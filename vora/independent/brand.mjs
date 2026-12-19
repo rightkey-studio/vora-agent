@@ -58,9 +58,7 @@ export const PRODUCT_MANDATORY_UPDATE_POLICY = false
 export const SUPPORTED_INSTALLER_TARGETS = Object.freeze(['mac-arm64', 'mac-x64', 'win-x64'])
 
 /** Preinstalled plugin bundles in Host activation order. */
-export const PRODUCT_PREINSTALLED_BUNDLES = Object.freeze([
-  '@dsh-plugins/dsh-hub',
-])
+export const PRODUCT_PREINSTALLED_BUNDLES = Object.freeze([])
 
 /**
  * Install-script decisions for preinstalled plugin dependencies.

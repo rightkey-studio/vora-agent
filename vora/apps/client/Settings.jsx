@@ -60,8 +60,6 @@ export function Settings({ t, open, setOpen, tab, setTab, preferences, update, n
           <Plugins {...{ lang, notify }} onChange={refreshPlugins}>
             <ExecutionSettings {...{ lang, notify }} section="plugins" />
           </Plugins>
-          <Row label={t.contentToggle}><Toggle id="content-toggle" label={t.contentToggle}
-          checked={preferences.content} set={content => update({ content })} /></Row>
         </>}
       </ScrollArea>
     </div>

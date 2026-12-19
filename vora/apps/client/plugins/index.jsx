@@ -466,7 +466,7 @@ function BuiltinCatalog({ catalog, lang, t, busy, restartPending, onToggleBuilti
 /** @param {object} props Shared locale and shell refresh callback. */
 export function Plugins({ lang, notify, onChange, children }) {
   const t = lang === 'en' ? titles.en : titles.zh
-  const [builtins, showBuiltins] = useState(false)
+  const [builtins, showBuiltins] = useState(true)
   const [catalog, display] = useState()
   const [busy, setBusy] = useState(false)
   const [error, report] = useState('')
@@ -531,13 +531,14 @@ export function Plugins({ lang, notify, onChange, children }) {
   const rpc = (channel, method, payload) => request('context', { channel, method, payload }).catch(() => { throw Error(t.failed) })
   const toggle = (name, enabled) => change(() => request('toggle', { name, enabled }))
   const placed = catalog?.plugins.filter(plugin => plugin.placement === 'plugins') ?? []
+  const hasExtensions = placed.length > 0 || (catalog?.extensions?.length ?? 0) > 0
   return <div className="vora-plugins dshp-section">
     <style>{SETTINGS_CSS}</style>
     <div className="plugin-toolbar">
-      <Button size="sm" id="plugins-vora" variant="ghost" aria-pressed={!builtins} onClick={() => showBuiltins(false)}>{t.vora}</Button>
+      {hasExtensions && <Button size="sm" id="plugins-vora" variant="ghost" aria-pressed={!builtins} onClick={() => showBuiltins(false)}>{t.installed}</Button>}
       <Button size="sm" id="plugins-builtins" variant="ghost" aria-pressed={builtins} onClick={() => showBuiltins(true)}>{t.engine}</Button>
-      {!builtins && <Button id="plugins-install" size="sm" disabled={busy}
-        onClick={() => change(() => window.vora.request('desktop/choosePlugin', {})).catch(() => {})}>{t.install}</Button>}
+      <Button id="plugins-install" size="sm" disabled={busy}
+        onClick={() => change(() => window.vora.request('desktop/choosePlugin', {})).catch(() => {})}>{t.install}</Button>
     </div>
     {error && <div role="alert" className="dshp-alert">{error} <Button size="sm" onClick={reload}>{t.retry}</Button></div>}
     {!catalog && !error && <p role="status">{t.loading}</p>}
