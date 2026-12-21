@@ -7,5 +7,8 @@
 | id | 文件 | 改了什么，为什么 |
 | --- | --- | --- |
 | hooks-scope | `lefthook.yml` | 提交钩子的 oxlint 自动修复与空白检查不作用于 `vora/`：插件工作区有自己的规则与 `npm run check`，上游的 `--fix` 会悄悄改写迁入的插件脚本 |
-| agents-entry | `AGENTS.md`（`CLAUDE.md` 是它的软链接） | 开头一段把 Agent 引到 `vora/AGENTS.md` 与本登记表；上游的说明保持原样 |
+| agents-entry | `AGENTS.md`（`CLAUDE.md` 是它的软链接） | 开头一段把 Agent 引到 `vora/AGENTS.md` 与本登记表 |
+| vora-ui | `AGENTS.md`、`packages/client/AGENTS.md`、`.agents/skills/dsh-code-review/SKILL.md`、`.agents/skills/dsh-pre-push-checks/SKILL.md`、`.agents/skills/dsh-official-plugin-artwork/SKILL.md`、`docs/ui-radius.md`、`docs/ui-radius.zh.md`、`docs/ui-design-review-cases.md`、`docs/ui-design-review-cases.zh.md`、`docs/cookbook/reviewing-ui-design.md`、`docs/cookbook/reviewing-ui-design.zh.md` | Vora 界面的开发、评审和验收统一遵循 [DESIGN.md](DESIGN.md) |
+| vora-ui-pairs | （无标记）`docs/ui-radius.i18n.yaml`、`docs/ui-design-review-cases.i18n.yaml`、`docs/cookbook/reviewing-ui-design.i18n.yaml` | 同步中英文文档的配对记录 |
+| upstream-ui-skill | （无标记）`.agents/skills/dsh-client-ui-ux/SKILL.md`、`.agents/skills/dsh-client-ui-ux/references/alignment.md`、`.agents/skills/dsh-client-ui-ux/references/icons.md`、`.agents/skills/dsh-client-ui-ux/references/spacing.md` | 删除上游界面设计技能及附录，合并上游时保留删除状态 |
 | upstream-automation | （无标记）`.github/dependabot.yml`（删除） | 依赖升级只随上游版本进入；Dependabot 会让我们的依赖偏离上游锁文件。上游工作流文件保留，在仓库设置里停用（见 `vora-disable-upstream-workflows.yml`） |
