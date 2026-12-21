@@ -1,9 +1,10 @@
 import * as React from 'react'
 import { Autocomplete } from '@base-ui/react/autocomplete'
 import { Combobox } from '@base-ui/react/combobox'
-import { Confirm, Hint, PartnerSelect, PortalContainer, confirmSkipped } from './controls.js'
+import { ClippedText, Confirm, Hint, PartnerSelect, PortalContainer, confirmSkipped } from './controls.js'
 import { AttachmentIcon, CheckIcon, ChevronIcon, CloseIcon, FileIcon, FolderAddIcon, FolderIcon, PlusIcon, SearchIcon, StarIcon } from './icons.js'
 import { MENU_ROW, attachMenuHighlight } from './menu-highlight.js'
+import { modelNote } from './model-notes.js'
 
 const h = React.createElement
 
@@ -49,8 +50,9 @@ const VIEWS = Object.freeze([{ id: 'recent', label: '最近' }, { id: 'favorites
 const sourceView = source => `source:${routeKey(source.engine, source.id, '')}`
 const PICKER_EMPTY = { recent: '还没有选过模型', favorites: '点模型右侧的星标收藏', search: '没有匹配的模型' }
 
+// `description` is what the search reads: the engine's sentence and its Chinese, so either finds the model.
 function modelItem(source, row, note) {
-  return { key: routeKey(source.engine, source.id, row.id), kind: 'model', engine: source.engine, provider: source.id, model: row.id, name: row.name, sourceName: source.name, description: row.description ?? '', note }
+  return { key: routeKey(source.engine, source.id, row.id), kind: 'model', engine: source.engine, provider: source.id, model: row.id, name: row.name, sourceName: source.name, description: `${row.description ?? ''} ${modelNote(row.description)}`, note }
 }
 
 function absentItem(failure) {
@@ -69,7 +71,7 @@ function viewGroups({ view, query, sources, failures, picks }) {
   if (view === 'favorites') return [{ value: 'favorites', label: '收藏', items: picked(picks.favorites) }]
   const listed = view === ALL_VIEW ? sources : sources.filter(source => sourceView(source) === view)
   return [
-    ...listed.map(source => ({ value: sourceView(source), label: source.name, items: source.models.map(row => modelItem(source, row, row.description)) })),
+    ...listed.map(source => ({ value: sourceView(source), label: source.name, items: source.models.map(row => modelItem(source, row, modelNote(row.description))) })),
     ...(view === ALL_VIEW ? failures.map(failure => ({ value: `absent:${failure.engine}:${failure.id}`, label: failure.name, items: [absentItem(failure)] })) : []),
   ]
 }
@@ -79,7 +81,7 @@ const pickerGroups = options => viewGroups(options).filter(group => group.items.
 
 // The model panel of the composer's toolbar, as Cindy's unified selector: a
 // search over every source, a rail of views (recent, starred, all, each
-// source) and two-line rows naming each model and its source or description.
+// source) and two-line rows naming each model and, on one line, its source or what it is for.
 // The thinking effort is the toolbar's own control, so the rows leave it out.
 // The trigger shows the model alone; the panel opens above the whole
 // composer, with the current model highlighted.
@@ -175,7 +177,7 @@ function ModelPicker({ name, current, catalog, picks, pending, sessionEngine, bu
                         onClick: event => { event.stopPropagation(); onFavorite(item, !favorite) },
                       }, h(StarIcon))) : null),
                     h(Combobox.ItemIndicator, { className: 'pc-model-check' }, h(CheckIcon)),
-                    item.note ? h('span', { className: 'pc-model-note' }, item.note) : null)
+                    item.note ? h(ClippedText, { className: 'pc-model-note', text: item.note }) : null)
                 }))))))))))
 }
 

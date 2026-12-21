@@ -66,6 +66,7 @@ export function createThemeSettingsStore(pluginsRoot) {
     }
     return {
       id: 'theme',
+      enabled: true,
       config: { ...DEFAULT_APPEARANCE, ...config },
       revision: revisionOf(config),
     }
@@ -80,6 +81,7 @@ export function createThemeSettingsStore(pluginsRoot) {
     saveRaw(next)
     return {
       id: 'theme',
+      enabled: true,
       config: { ...DEFAULT_APPEARANCE, ...next },
       revision: revisionOf(next),
     }

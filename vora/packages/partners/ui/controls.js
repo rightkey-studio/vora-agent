@@ -18,6 +18,16 @@ export function Hint({ label, children }) {
     h(Tooltip.Portal, { container }, h(Tooltip.Content, { className: 'pc-tooltip', side: 'top', sideOffset: 6, collisionPadding: 8 }, label)))
 }
 
+// One line of text that ends in an ellipsis when it does not fit; only then does hovering show all of it.
+export function ClippedText({ className, text }) {
+  const container = React.useContext(PortalContainer)
+  const node = React.useRef(null)
+  const [open, setOpen] = React.useState(false)
+  return h(Tooltip.Root, { open, onOpenChange: next => setOpen(next && node.current.scrollWidth > node.current.clientWidth) },
+    h(Tooltip.Trigger, { asChild: true }, h('span', { ref: node, className }, text)),
+    h(Tooltip.Portal, { container }, h(Tooltip.Content, { className: 'pc-tooltip', side: 'top', sideOffset: 6, collisionPadding: 8 }, text)))
+}
+
 // A button whose only content is an icon: its name is the tooltip and the accessible name.
 export const IconButton = React.forwardRef(function IconButton({ label, className = '', variant = 'quiet', children, ...props }, ref) {
   return h(Hint, { label },
