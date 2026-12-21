@@ -342,7 +342,7 @@ export class PartnerSettings {
   // a task.
   projects(chatId) {
     const chat = this.conductor.chat(chatId)
-    if (!chat.partnerId) return [{ ...this.taskFolder(chat), linked: true, registered: true, fixed: true, base: './' }]
+    if (!chat.partnerId) return this.taskFolders(chat)
     const linked = this.registry.home(chatId).workbench.projects()
     const registered = this.conductor.projects.list()
     const known = new Set(registered.map(project => project.path))
@@ -354,9 +354,20 @@ export class PartnerSettings {
   }
 
   // Where a task works, named as the user knows it.
-  taskFolder(chat) {
-    const name = this.registry.task(chat.id).taskKind === 'dialogue' ? '对话' : this.projectName(chat.workingDir)
-    return { name, path: chat.workingDir }
+  taskFolders(chat) {
+    const task = this.registry.task(chat.id)
+    if (task.taskKind === 'dialogue') {
+      return [{ name: '对话', path: chat.workingDir, linked: true, registered: true, fixed: true, base: './' }]
+    }
+    const project = this.registry.project(task.projectId)
+    return project.folders.map((folder, index) => ({
+      name: this.projectName(folder),
+      path: folder,
+      linked: true,
+      registered: true,
+      fixed: true,
+      base: index === 0 ? './' : (/[\\/]$/.test(folder) ? folder : `${folder}/`),
+    }))
   }
 
   // A project as the host registered it, else its folder's name.

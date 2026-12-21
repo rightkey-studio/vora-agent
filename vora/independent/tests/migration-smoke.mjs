@@ -254,7 +254,8 @@ async function runHostChild(runtime, partnerId, canonicalSessionId) {
     assert.ok(JSON.stringify(chat.messages[1]).includes('migrated-session-continued-ok'))
 
     // 3. Create, run, and save a new task in the migrated independent Host.
-    const newTask = registry.createTask({ kind: 'project', workingDir: workspace, route: FIXTURE_ROUTE })
+    const migratedProject = registry.createProject({ name: 'migrated', folders: [workspace] })
+    const newTask = registry.createTask({ kind: 'project', projectId: migratedProject.id, route: FIXTURE_ROUTE })
     assert.ok(newTask.id)
     const { promise: taskDone, resolve: resolveTask } = Promise.withResolvers()
     const stopTask = conductor.subscribe(newTask.id, event => { if (event.type === 'turn-end') resolveTask(event) })

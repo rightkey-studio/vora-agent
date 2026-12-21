@@ -27,7 +27,11 @@ export function scheduling({ ctx, registry, home, conductor, dsh }) {
       if (session.engine === 'dsh' && session.engineSessionId) chats.push({ id: partner.id, title: partner.name, engineId: session.engineSessionId })
     }
     for (const task of registry.tasks()) {
-      if (task.engine !== 'dsh' || !task.engineSessionId || (task.workingDir && !allowed.has(task.workingDir))) continue
+      if (task.engine !== 'dsh' || !task.engineSessionId) continue
+      if (task.taskKind === 'project') {
+        const proj = task.projectId ? registry.project(task.projectId) : null
+        if (!proj || proj.archivedAt !== null) continue
+      }
       chats.push({ id: task.id, title: task.title, engineId: task.engineSessionId })
     }
     return chats

@@ -123,6 +123,25 @@ function replace(file, profile) {
 }
 
 /**
+ * Reconcile the persisted profile's bundle list with the packaged base layers.
+ * Retired built-in bundles from earlier releases are dropped so the persisted
+ * profile follows the packaged base, while approved user extensions stay in place.
+ * @param {string} dir Locked local desktop profile.
+ * @param {object} manifest Packaged profile.
+ */
+export function reconcileBaseLayers(dir, manifest) {
+  const file = join(dir, 'package.json')
+  const profile = json(file)
+  const base = manifest.dsh.profile.bundles
+  const approved = new Set((profile.voraApproved ?? []).map(item => item.name))
+  const layers = Array.isArray(profile.dsh?.profile?.bundles) ? profile.dsh.profile.bundles : []
+  const next = [...new Set([...base, ...layers.filter(name => !base.includes(name) && approved.has(name))])]
+  if (next.length === layers.length && next.every((name, index) => name === layers[index])) return
+  profile.dsh = { ...manifest.dsh, profile: { ...manifest.dsh.profile, bundles: next } }
+  replace(file, profile)
+}
+
+/**
  * @param {string} dir Locked local desktop profile.
  * @param {object} manifest Packaged profile.
  * @returns {object} Verified layers and a completion callback for new activations only.

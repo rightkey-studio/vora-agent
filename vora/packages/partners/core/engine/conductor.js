@@ -7,7 +7,7 @@ import { PERMISSION_ASK, PERMISSION_MODES } from './permissions.js'
 import { buildHandoff } from './handoff.js'
 import { assertEngine } from './interface.js'
 import { ProductCapabilities } from './products.js'
-import { composePartnerPrompt, partnerPromptParts } from './prompt.js'
+import { composePartnerPrompt, composeProjectPrompt, partnerPromptParts } from './prompt.js'
 import { inputTimeZone } from './time-zone.js'
 import { partnerTools } from './tools.js'
 import { LEAD_NOTES, voiceCallContent, voiceCallLead } from './voice-call.js'
@@ -106,8 +106,11 @@ export class PartnerConductor {
    */
   chat(chatId) {
     if (this.registry.isTask(chatId)) {
+      const task = this.registry.task(chatId)
       return {
-        id: chatId, partnerId: null, sessionId: chatId, status: 'active', workingDir: this.registry.taskWorkingDir(chatId),
+        id: chatId, partnerId: null, sessionId: chatId, projectId: task.projectId, status: 'active',
+        workingDir: this.registry.taskWorkingDir(chatId),
+        writableRoots: this.registry.taskWritableRoots(chatId),
         filesDir: join(this.registry.taskRoot(chatId), TASK_ENGINE_FILES), attachments: () => this.registry.taskAttachments(chatId),
       }
     }
@@ -115,7 +118,8 @@ export class PartnerConductor {
     const home = this.registry.home(chatId)
     const workingDir = (partner.canonicalSessionId ? this.registry.session(partner.canonicalSessionId).workingDir : null) ?? home.workspace
     return {
-      id: chatId, partnerId: chatId, sessionId: partner.canonicalSessionId, status: partner.status, workingDir,
+      id: chatId, partnerId: chatId, sessionId: partner.canonicalSessionId, projectId: null, status: partner.status, workingDir,
+      writableRoots: [],
       filesDir: join(workingDir, PARTNER_ENGINE_FILES), attachments: () => home.attachments,
     }
   }
@@ -207,8 +211,10 @@ export class PartnerConductor {
       await this.replaceNative(state, 'migration')
     } else {
       const route = this.routeFor(session)
-      state.handle = await this.engine(route.engine).start(this.spec(state, session, route))
-      this.registry.setEngineHandle(session.id, { engine: route.engine, engineSessionId: state.handle.id, route })
+      const spec = this.spec(state, session, route)
+      state.handle = await this.engine(route.engine).start(spec)
+      const workspace = state.partnerId ? undefined : { cwd: spec.workingDir, roots: spec.writableRoots }
+      this.registry.setEngineHandle(session.id, { engine: route.engine, engineSessionId: state.handle.id, route, workspace })
     }
     this.live.set(session.id, state)
     return state
@@ -246,6 +252,7 @@ export class PartnerConductor {
       // A task is named from its first words only once they are sent; its engine session is named before that.
       title: session.title || UNTITLED_TASK,
       workingDir: chat.workingDir,
+      writableRoots: chat.writableRoots,
       filesDir: chat.filesDir,
       route,
       currentRoute: () => this.routeOf(state),
@@ -316,9 +323,11 @@ export class PartnerConductor {
     const previous = state.handle
     state.handle = null
     if (previous) await previous.close()
-    const handle = await this.engine(route.engine).start(this.spec(state, session, route))
+    const spec = this.spec(state, session, route)
+    const handle = await this.engine(route.engine).start(spec)
     state.handle = handle
-    this.registry.replaceEngineHandle(state.sessionId, { engine: route.engine, engineSessionId: handle.id, route })
+    const workspace = state.partnerId ? undefined : { cwd: spec.workingDir, roots: spec.writableRoots }
+    this.registry.replaceEngineHandle(state.sessionId, { engine: route.engine, engineSessionId: handle.id, route, workspace })
     const handoff = buildHandoff(this.registry.messages(state.sessionId), { reason, subject: state.partnerId ? 'partner' : 'task' })
     // Another engine means another model answers from now on, and the row says which (U-035).
     const answering = reason === 'engine-switch' ? { modelName: this.chosenName(state.chatId, route) ?? await this.modelName(route) } : {}
@@ -411,7 +420,12 @@ export class PartnerConductor {
     this.assertSendable(chatId)
     const zone = inputTimeZone(timeZone)
     const sessionId = this.sessionOf(chatId)
-    this.engine(this.nextRoute(this.registry.session(sessionId)).engine)
+    const route = this.nextRoute(this.registry.session(sessionId))
+    const engine = this.engine(route.engine)
+    if (!route.model) {
+      const catalog = await engine.catalog()
+      if (!catalog.fallback) throw new PartnerError('model-unavailable', '还没有可用的模型：先在输入框下方选一个模型，或到设置 · 模型供应商添加')
+    }
     const content = this.inputContent(chatId, sessionId, { text, images, files, quote, voice })
     const { duplicate } = this.registry.enqueueInput(sessionId, { clientId, content, timeZone: zone })
     if (!duplicate) {
@@ -578,7 +592,12 @@ export class PartnerConductor {
   // The model-facing identity of a partner session, as its next request will
   // receive it; a task has none (no persona, memory or rules).
   prompt(partnerId, sessionId = this.sessionIdOf(partnerId)) {
-    if (!partnerId) return {}
+    if (!partnerId) {
+      if (!sessionId || !this.registry.isTask(sessionId)) return {}
+      const task = this.registry.task(sessionId)
+      if (task.taskKind !== 'project' || !task.projectId) return {}
+      return { project: composeProjectPrompt(this.registry.project(task.projectId)) }
+    }
     return composePartnerPrompt(partnerPromptParts(this.registry, partnerId, this.projects.list(), sessionId), this.rules())
   }
 
@@ -741,9 +760,14 @@ export class PartnerConductor {
     if (this.closed || state.busy || state.rebuilding || !state.handle || state.handle.running || this.isPaused(state)) return
     const { paused, inputs: [input] } = this.registry.queue(state.sessionId)
     if (paused || !input || this.isHeld(state.sessionId, input.id)) return
-    const target = this.pendingSwitch(this.registry.session(state.sessionId))
+    const session = this.registry.session(state.sessionId)
+    const target = this.pendingSwitch(session)
     if (target) {
       this.switchEngine(state, target)
+      return
+    }
+    if (this.workspaceChanged(session, this.chat(state.chatId))) {
+      this.rebuildWorkspace(state)
       return
     }
     const handle = state.handle
@@ -754,6 +778,28 @@ export class PartnerConductor {
       return
     }
     this.stageAttachments(state, handle, input).then(staged => this.dispatch(state, handle, input, staged), error => this.deliveryFailed(state, input, error))
+  }
+
+  workspaceChanged(session, chat) {
+    if (session.partnerId || !session.workspace) return false
+    const desired = { cwd: chat.workingDir, roots: chat.writableRoots }
+    return JSON.stringify(session.workspace) !== JSON.stringify(desired)
+  }
+
+  rebuildWorkspace(state) {
+    state.busy = true
+    const from = this.routeOf(state)
+    state.rebuilding = this.replaceNative(state, 'project-folders', from).catch(error => {
+      if (this.live.get(state.sessionId) === state) this.live.delete(state.sessionId)
+      state.token = null
+      this.report(error, '更新项目文件夹上下文失败')
+      this.appendEvent(state, from, { clientId: `workspace-failed:${randomUUID()}`, role: 'error', content: { kind: 'rebuild-failed', reason: 'project-folders', message: error?.message ?? String(error) } })
+      this.emit(state.chatId, { type: 'queue', queue: this.setPaused(state.sessionId, true, QUEUE_HOLDS.deliveryFailed) })
+    }).finally(() => {
+      state.rebuilding = null
+      state.busy = false
+      this.pump(state)
+    })
   }
 
   // The engine switch the user chose, made as the next input is about to go:

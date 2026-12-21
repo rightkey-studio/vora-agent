@@ -4,8 +4,12 @@ import { linkSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { DshEngine } from './dsh-engine.mjs'
 import { createWorkspace } from './index.mjs'
 import { createTerminalService } from './terminal.mjs'
+import { PartnerConductor } from '../partners/core/engine/conductor.js'
+import { composeProjectPrompt } from '../partners/core/engine/prompt.js'
+import { PartnerRegistry } from '../partners/core/partners/registry.js'
 
 test('window grants bound transfers, range reads and cleanup', async t => {
   const root = mkdtempSync(join(tmpdir(), 'vora-files-'))
@@ -81,4 +85,107 @@ test('terminal frames stay bound to the authorized workspace and live agent', as
   await service.request('terminal/close', input)
   assert.ok(closed)
   await service.close()
+})
+
+test('DshEngine.catalog returns fallback only when its provider lists the selected model', async () => {
+  let listed = []
+  const engine = new DshEngine({
+    llm: {
+      listProviders: () => [{ id: 'deepseek-official', name: 'DeepSeek' }],
+      listModels: async () => listed,
+    },
+    agentDefaultModel: {
+      currentSelection: () => ({ provider: 'deepseek-official', model: 'deepseek-v4-flash' }),
+    },
+  })
+
+  const empty = await engine.catalog()
+  assert.equal(empty.fallback, null)
+  assert.deepEqual(empty.sources, [{ id: 'deepseek-official', name: 'DeepSeek', models: [] }])
+
+  listed = [{ id: 'deepseek-v4-flash', name: 'DeepSeek-V4-Flash' }]
+  const ready = await engine.catalog()
+  assert.deepEqual(ready.fallback, { provider: 'deepseek-official', model: 'deepseek-v4-flash' })
+})
+
+test('Conductor.send rejects with model-unavailable and leaves queue empty when engine has no fallback', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'vora-conductor-no-model-'))
+  const registry = new PartnerRegistry(root)
+  t.after(() => {
+    registry.close()
+    rmSync(root, { recursive: true, force: true, maxRetries: 5 })
+  })
+  const task = registry.createTask({ kind: 'dialogue', title: 'No model', route: { engine: 'dsh' } })
+  const emptyEngine = {
+    id: 'dsh',
+    capabilities: { steer: true, imageInput: true, nativeCompaction: false, nativeSubagents: false, mcp: false },
+    start: async () => { throw new Error('unexpected start') },
+    resume: async () => { throw new Error('unexpected resume') },
+    catalog: async () => ({ sources: [], fallback: null, failures: [] }),
+    describeModel: async () => ({ efforts: [] }),
+    workModes: async () => [],
+    permissionModes: async () => [],
+    sharedSkills: async () => [],
+    completeText: async () => '',
+  }
+  const conductor = new PartnerConductor({ registry, engines: [emptyEngine], defaultRoute: { engine: 'dsh' } })
+  t.after(() => conductor.close())
+
+  await assert.rejects(
+    conductor.send(task.id, { text: '你好' }),
+    error => error.code === 'model-unavailable',
+  )
+  assert.deepEqual(conductor.queue(task.id).inputs, [])
+})
+
+test('DshEngine wiring registers vora:project-folders prompt section and writableRoots', async t => {
+  const folderA = mkdtempSync(join(tmpdir(), 'eng-a-'))
+  const folderB = mkdtempSync(join(tmpdir(), 'eng-b-'))
+  t.after(() => {
+    rmSync(folderA, { recursive: true, force: true })
+    rmSync(folderB, { recursive: true, force: true })
+  })
+  const projectPrompt = composeProjectPrompt({ name: 'Dual', folders: [folderA, folderB] })
+  const sections = []
+  const granted = []
+  const fakeAgentCtx = {
+    get(key) {
+      if (key === 'systemPrompt') return { getSectionOrder: () => 10, section: s => sections.push(s) }
+      if (key === 'sandboxPolicy') return { registerWritableRoot: (session, dir) => { granted.push({ session, dir }); return () => {} } }
+      return null
+    },
+    on() { return () => {} },
+  }
+  const fakeCtx = {
+    agentPresets: { resolve: async () => ({ id: 'base' }), mount: async () => {} },
+    agents: {
+      create: async ({ sessionId, setup }) => {
+        const agent = { id: sessionId, session: { id: sessionId }, status: 'idle' }
+        await setup(fakeAgentCtx, agent)
+        return { agent, dispose: async () => {} }
+      },
+    },
+    agentDefaultModel: { currentSelection: () => ({ provider: 'p', model: 'm' }) },
+    sessionController: { rename: async () => {} },
+    on: () => () => {},
+    get: () => null,
+  }
+  const dsh = new DshEngine(fakeCtx)
+  dsh.mountClock = async () => {}
+  const handle = await dsh.start({
+    partnerId: null,
+    sessionId: 's1',
+    title: 'Dual',
+    workingDir: folderA,
+    writableRoots: [folderB],
+    route: { engine: 'dsh' },
+    currentRoute: () => ({ engine: 'dsh' }),
+    prompt: () => ({ project: projectPrompt }),
+    onEvent: () => {},
+  })
+  await handle.close()
+  assert.equal(sections.length, 1)
+  assert.equal(sections[0].name, 'vora:project-folders')
+  assert.equal(sections[0].text(), projectPrompt)
+  assert.deepEqual(granted.map(g => g.dir), [folderB])
 })

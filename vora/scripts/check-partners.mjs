@@ -428,21 +428,23 @@ try {
   older.exec('DROP TABLE tasks; PRAGMA user_version = 1'); older.close()
   const migrated = new PartnerRegistry(olderRoot)
   const migratedDb = new DatabaseSync(join(olderRoot, DATABASE_FILE))
-  assert.equal(migratedDb.prepare('PRAGMA user_version').get().user_version, 3)
+  assert.equal(migratedDb.prepare('PRAGMA user_version').get().user_version, 4)
   assert.ok(migratedDb.prepare("SELECT name FROM sqlite_master WHERE name = 'tasks'").get())
+  assert.ok(migratedDb.prepare("SELECT name FROM sqlite_master WHERE name = 'projects'").get())
   assert.equal(migratedDb.prepare("SELECT name FROM sqlite_master WHERE name = 'direct_sessions'").get(), undefined)
   migratedDb.close()
   assert.equal(migrated.get(kept.id).name, 'hx-test-kept')
   assert.equal(migrated.messages(kept.canonicalSessionId).at(-1).content.text, '还在')
-  migrated.createTask({ kind: 'project', workingDir: olderRoot, route: { engine: 'codex' } })
+  const migratedProject = migrated.createProject({ name: 'hx-migrated', folders: [olderRoot] })
+  migrated.createTask({ kind: 'project', projectId: migratedProject.id, route: { engine: 'codex' } })
   migrated.close()
 
-  // A version 2 file: its Codex sessions become project tasks with their files, and a partner whose configured
-  // model is on another engine than its session runs on gets that switch waiting for its next message
-  // (partners-plan §5.3); a partner already on its configured engine gets none.
+  // A version 2 file: migrates through v3 -> v4; old project tasks become ordinary dialogues with workspace_json recorded.
   const v2Root = join(workRoot, 'version-2')
   const v2 = new PartnerRegistry(v2Root, { now: () => (tick += 1) })
-  const codexSession = v2.createTask({ kind: 'project', workingDir: '/tmp/project-v2', title: 'hx-旧 Codex 会话', route: { engine: 'codex' } })
+  const v2Project = v2.createProject({ name: 'v2-proj', folders: ['/tmp/project-v2'] })
+  const codexSession = v2.createTask({ kind: 'project', projectId: v2Project.id, title: 'hx-旧 Codex 会话', route: { engine: 'codex' } })
+  v2.setEngineHandle(codexSession.id, { engine: 'codex', engineSessionId: 'thread-v2', route: { engine: 'codex' } })
   v2.appendMessage(codexSession.id, { role: 'user', content: { text: '旧消息' }, source: 'user' })
   v2.taskAttachments(codexSession.id)
   writeFileSync(join(v2.taskRoot(codexSession.id), 'hx-file'), 'kept')
@@ -454,10 +456,13 @@ try {
   renameSync(join(v2Root, 'tasks'), join(v2Root, 'direct'))
   const v2Db = new DatabaseSync(join(v2Root, DATABASE_FILE))
   v2Db.exec(`CREATE TABLE direct_sessions (session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE, created_at INTEGER NOT NULL);
-    INSERT INTO direct_sessions SELECT session_id, created_at FROM tasks; DROP TABLE tasks; PRAGMA user_version = 2`)
+    INSERT INTO direct_sessions SELECT session_id, created_at FROM tasks;
+    UPDATE sessions SET working_dir = '/tmp/project-v2', workspace_json = NULL WHERE id = '${codexSession.id}';
+    DROP TABLE tasks; DROP TABLE projects; PRAGMA user_version = 2`)
   v2Db.close()
   const upgraded = new PartnerRegistry(v2Root, { now: () => (tick += 1) })
-  assert.deepEqual(upgraded.tasks().map(task => [task.id, task.taskKind, task.title, task.workingDir]), [[codexSession.id, 'project', 'hx-旧 Codex 会话', '/tmp/project-v2']])
+  assert.deepEqual(upgraded.tasks().map(task => [task.id, task.taskKind, task.title, task.workingDir]), [[codexSession.id, 'dialogue', 'hx-旧 Codex 会话', null]])
+  assert.deepEqual(upgraded.task(codexSession.id).workspace, { cwd: '/tmp/project-v2', roots: [] })
   assert.equal(readFileSync(join(upgraded.taskRoot(codexSession.id), 'hx-file'), 'utf8'), 'kept', 'a Codex session keeps its files')
   assert.ok(!existsSync(join(v2Root, 'direct')))
   assert.deepEqual(upgraded.session(moved.canonicalSessionId).pendingSwitch, { engine: 'codex', model: 'gpt-hx' })
@@ -468,37 +473,40 @@ try {
   assert.equal(upgraded.session(moved.canonicalSessionId).pendingSwitch, null)
   upgraded.close()
 
-  // Tasks: sessions with no partner, in a project folder or a dialogue directory of the plugin's own, their files
+  // Tasks: sessions with no partner, in a project or a dialogue directory of the plugin's own, their files
   // beside the partners and gone with them.
   const taskRegistry = new PartnerRegistry(join(workRoot, 'tasks'), { now: () => Date.UTC(2026, 11, 10, 23, 30) + (tick += 1) })
-  rejects(() => taskRegistry.createTask({ kind: 'project', workingDir: 'relative/path', route: { engine: 'codex' } }), 'invalid-session')
-  rejects(() => taskRegistry.createTask({ kind: 'dialogue', workingDir: '/tmp/project-a', route: { engine: 'dsh' } }), 'invalid-session')
+  const projA = taskRegistry.createProject({ name: 'Project A', folders: ['/tmp/project-a'] })
+  const projB = taskRegistry.createProject({ name: 'Project B', folders: ['/tmp/project-b'] })
+  const projC = taskRegistry.createProject({ name: 'Project C', folders: ['/tmp/project-c'] })
+  rejects(() => taskRegistry.createTask({ kind: 'project', projectId: null, route: { engine: 'codex' } }), 'invalid-session')
+  rejects(() => taskRegistry.createTask({ kind: 'dialogue', projectId: projA.id, route: { engine: 'dsh' } }), 'invalid-session')
   rejects(() => taskRegistry.createTask({ kind: 'chat', route: { engine: 'dsh' } }), 'invalid-session')
-  const projectA = taskRegistry.createTask({ kind: 'project', workingDir: '/tmp/project-a', title: '  修   登录页  ', route: { engine: 'codex' } })
-  const projectB = taskRegistry.createTask({ kind: 'project', workingDir: '/tmp/project-b', route: { engine: 'dsh' } })
+  const projectA = taskRegistry.createTask({ kind: 'project', projectId: projA.id, title: '  修   登录页  ', route: { engine: 'codex' } })
+  const projectB = taskRegistry.createTask({ kind: 'project', projectId: projB.id, route: { engine: 'dsh' } })
   const dialogue = taskRegistry.createTask({ kind: 'dialogue', route: { engine: 'dsh' } })
   assert.equal(projectA.title, '修 登录页')
   assert.equal(projectA.partnerId, null)
   assert.equal(projectA.taskKind, 'project')
-  assert.equal(projectA.workingDir, '/tmp/project-a')
+  assert.equal(projectA.projectId, projA.id)
   assert.deepEqual(projectA.route, { engine: 'codex' })
   assert.equal(dialogue.taskKind, 'dialogue')
-  assert.equal(dialogue.workingDir, null)
+  assert.equal(dialogue.projectId, null)
   assert.ok(taskRegistry.isTask(projectA.id))
   assert.equal(taskRegistry.list().length, 0, 'a task is no partner')
-  // Before its first message a task is the new conversation's draft of its folder: not listed, found again.
+  // Before its first message a task is the new conversation's draft of its project: not listed, found again.
   assert.deepEqual(taskRegistry.tasks(), [], 'drafts are not listed')
-  assert.equal(taskRegistry.taskDraft({ kind: 'project', workingDir: '/tmp/project-a' }).id, projectA.id)
-  assert.equal(taskRegistry.taskDraft({ kind: 'project', workingDir: '/tmp/project-c' }), null)
+  assert.equal(taskRegistry.taskDraft({ kind: 'project', projectId: projA.id }).id, projectA.id)
+  assert.equal(taskRegistry.taskDraft({ kind: 'project', projectId: projC.id }), null)
   assert.equal(taskRegistry.taskDraft({ kind: 'dialogue' }).id, dialogue.id)
   taskRegistry.appendMessage(projectA.id, { role: 'user', content: { text: '先看看' }, source: 'user' })
-  assert.equal(taskRegistry.taskDraft({ kind: 'project', workingDir: '/tmp/project-a' }), null, 'a task written to is no draft')
+  assert.equal(taskRegistry.taskDraft({ kind: 'project', projectId: projA.id }), null, 'a task written to is no draft')
   taskRegistry.appendMessage(projectB.id, { role: 'user', content: { text: '也看看' }, source: 'user' })
   taskRegistry.appendMessage(dialogue.id, { role: 'user', content: { text: '聊聊' }, source: 'user' })
   taskRegistry.appendMessage(projectA.id, { role: 'user', content: { text: '再看看' }, source: 'user' })
   assert.deepEqual(taskRegistry.tasks().map(task => task.id), [projectA.id, dialogue.id, projectB.id], 'newest activity first')
   assert.equal(taskRegistry.renameTask(projectB.id, 'x'.repeat(120)).title.length, 80)
-  // A project task works in its project; a dialogue in a private directory of its own, under its UTC creation day.
+  // A project task works in its project's primary folder; a dialogue in a private directory of its own, under its UTC creation day.
   assert.equal(taskRegistry.taskWorkingDir(projectA.id), '/tmp/project-a')
   const dialogueDir = taskRegistry.taskWorkingDir(dialogue.id)
   assert.equal(dialogueDir, join(workRoot, 'tasks', 'dialogues', '2026-12-10', dialogue.id))

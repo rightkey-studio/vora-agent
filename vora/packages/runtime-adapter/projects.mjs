@@ -26,9 +26,6 @@ export function createProjects({ ctx, runtime, terminal }) {
         if (payload.port === Number(origin.port || (origin.protocol === 'https:' ? 443 : 80))) throw new ApiError('access-denied')
         return {}
       }
-      if (operation === 'workspace/remove') {
-        return { removed: await terminal.closeWorkspace(project.id, () => registry.delete(project.id)) }
-      }
       // Avoid switching an enclosing repository when the authorized project is a subdirectory.
       if (await realpath(project.path) !== project.path) throw new ApiError('access-denied')
       const git = await lstat(join(project.path, '.git')).catch(error => {

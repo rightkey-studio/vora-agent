@@ -52,7 +52,8 @@ async function exercise(ctx, request) {
   }
   const engine = dsh ? 'dsh' : 'codex'
   const workspace = await ctx.workspaceRegistry.create(project)
-  const { id: chatId } = await request('tasks/draft', { engine, workingDir: workspace.path })
+  const createdProject = await request('projects/create', { name: 'provider-test', folders: [workspace.path] })
+  const { id: chatId } = await request('tasks/draft', { engine, projectId: createdProject.id })
   const info = await request('partners/model', { chatId })
   const models = info.catalog.sources.find(row => row.id === provider)?.models ?? []
   console.log('CHECK', provider, models.length, 'models')

@@ -31,7 +31,7 @@ export function createSupervisor({ runtime, home, pluginsHome = join(home, 'plug
     for (const key of ['NODE_OPTIONS', 'NODE_PATH', 'VORA_DESKTOP_TEST', 'DSH_CLIENT_VERSION', 'DSH_PRIMARY_RUNTIME']) delete env[key]
     if (testMode) env.DSH_VORA_PROVIDER = 'mock'
     const worker = fork(join(import.meta.dirname, 'child.mjs'), [], {
-      cwd: home, env, execArgv: ['--no-global-search-paths'], stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+      cwd: home, env, execArgv: ['--no-global-search-paths'], stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
       serialization: 'advanced', windowsHide: true,
     })
     child = worker

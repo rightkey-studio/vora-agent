@@ -1,6 +1,6 @@
 // "DSHP"; identifies the partner database so a foreign SQLite file is never adopted.
 export const APPLICATION_ID = 0x44534850
-export const SCHEMA_VERSION = 3
+export const SCHEMA_VERSION = 4
 
 export const PARTNER_KINDS = Object.freeze(['default', 'custom'])
 export const PARTNER_STATUSES = Object.freeze(['active', 'paused', 'error', 'archived', 'deleting'])
@@ -21,7 +21,46 @@ export const TASK_KINDS = Object.freeze(['project', 'dialogue'])
 // task works in a folder the host registered (its session's working_dir); a
 // dialogue task has none and works in an empty directory the plugin makes
 // for it, derived from its ID, so working_dir stays null.
+const PROJECTS = String.raw`
+CREATE TABLE projects (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 80),
+  folders_json TEXT NOT NULL DEFAULT '[]' ${JSON_ARRAY('folders_json')},
+  pinned_at INTEGER,
+  archived_at INTEGER,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+`
+
 const TASKS = String.raw`
+CREATE TABLE tasks (
+  session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind IN (${list(TASK_KINDS)})),
+  project_id TEXT REFERENCES projects(id),
+  archived_at INTEGER,
+  created_at INTEGER NOT NULL
+);
+`
+
+const PROJECTS_AND_ARCHIVE = String.raw`
+${PROJECTS}
+ALTER TABLE tasks ADD COLUMN project_id TEXT REFERENCES projects(id);
+ALTER TABLE tasks ADD COLUMN archived_at INTEGER;
+ALTER TABLE sessions ADD COLUMN workspace_json TEXT ${OPTIONAL_JSON_OBJECT('workspace_json')};
+UPDATE sessions SET workspace_json = json_object('cwd', working_dir, 'roots', json('[]'))
+  WHERE engine_session_id IS NOT NULL AND working_dir IS NOT NULL
+    AND id IN (SELECT session_id FROM tasks WHERE kind = 'project');
+UPDATE sessions SET working_dir = NULL
+  WHERE id IN (SELECT session_id FROM tasks WHERE kind = 'project');
+UPDATE tasks SET kind = 'dialogue' WHERE kind = 'project';
+`
+
+// Version 2 had direct sessions: Codex in a project. Each becomes a project
+// task on the route it had. A partner's engine switch waiting for the next
+// input was its profile's primary route on another engine than the canonical
+// session runs; from version 3 a session holds its own waiting switch.
+const TASKS_V3 = String.raw`
 CREATE TABLE tasks (
   session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
   kind TEXT NOT NULL CHECK (kind IN (${list(TASK_KINDS)})),
@@ -29,12 +68,8 @@ CREATE TABLE tasks (
 );
 `
 
-// Version 2 had direct sessions: Codex in a project. Each becomes a project
-// task on the route it had. A partner's engine switch waiting for the next
-// input was its profile's primary route on another engine than the canonical
-// session runs; from version 3 a session holds its own waiting switch.
 const TASKS_FROM_DIRECT_SESSIONS = String.raw`
-${TASKS}
+${TASKS_V3}
 INSERT INTO tasks (session_id, kind, created_at) SELECT session_id, 'project', created_at FROM direct_sessions;
 DROP TABLE direct_sessions;
 UPDATE sessions SET pending_switch_json = (
@@ -58,7 +93,7 @@ CREATE TABLE direct_sessions (
 
 // What an older database runs to reach each version, in order; a version is
 // reached inside one transaction, so a database is never left between two.
-export const MIGRATIONS = Object.freeze({ 2: DIRECT_SESSIONS, 3: TASKS_FROM_DIRECT_SESSIONS })
+export const MIGRATIONS = Object.freeze({ 2: DIRECT_SESSIONS, 3: TASKS_FROM_DIRECT_SESSIONS, 4: PROJECTS_AND_ARCHIVE })
 
 // sessions.queue_json holds the inputs waiting for the engine, oldest first; the
 // queue belongs to the product session, not to an engine, so it survives Host
@@ -76,6 +111,7 @@ CREATE TABLE sessions (
   engine_session_id TEXT,
   route_json TEXT ${OPTIONAL_JSON_OBJECT('route_json')},
   pending_switch_json TEXT ${OPTIONAL_JSON_OBJECT('pending_switch_json')},
+  workspace_json TEXT ${OPTIONAL_JSON_OBJECT('workspace_json')},
   queue_json TEXT NOT NULL DEFAULT '[]' ${JSON_ARRAY('queue_json')},
   queue_paused INTEGER NOT NULL DEFAULT 0 CHECK (queue_paused IN (0, 1)),
   created_at INTEGER NOT NULL,
@@ -166,4 +202,5 @@ END;
 
 CREATE TRIGGER partner_canonical_unlinked AFTER DELETE ON partner_session_links WHEN OLD.role = 'canonical'
 BEGIN UPDATE partner_profiles SET canonical_session_id = NULL WHERE id = OLD.partner_id AND canonical_session_id = OLD.session_id; END;
+${PROJECTS}
 ${TASKS}`

@@ -31,7 +31,6 @@ test('only a native selection registers a project and file grants expire on its 
           return project
         }
         if (operation === 'workspaces/list') return { workspaces: project ? [project] : [] }
-        if (operation === 'workspace/remove') { project = undefined; return { removed: true } }
         assert.fail('unexpected operation')
       },
     },
@@ -52,9 +51,6 @@ test('only a native selection registers a project and file grants expire on its 
     assert.deepEqual((await call('files/saveAs', { fileId })).value, { name: 'note.txt', size: 4 })
     assert.equal(readFileSync(join(temp.path, 'note.txt'), 'utf8'), 'note')
     assert.equal((await call('files/saveAs', { fileId })).code, 'transfer-failed')
-    await call('workspace/remove', { workspaceId: 'one' })
-    assert.equal((await call('project-files/preview', input)).code, 'access-denied')
-    assert.equal((await call('files/read', { fileId, offset: 0, length: 4 })).code, 'forbidden')
   } finally { bridge.close(); workspace.close() }
 })
 
