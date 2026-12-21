@@ -40,3 +40,15 @@ test('Wallpaper operations refuse paths, links, replaced content and invalid ima
   symlinkSync(root, join(home, 'plugins/theme'), 'junction')
   await assert.rejects(invoke('appearance/upload', { base64: bytes.toString('base64') }), { code: 'access-denied' })
 })
+
+test('The built-in theme reads and saves as enabled, so the client applies the wallpaper', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'vora-theme-state-test-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const invoke = createAppearance({ home: join(root, 'home') })
+  mkdirSync(join(root, 'home/plugins'), { recursive: true })
+  const read = await invoke('appearance/state', {})
+  assert.equal(read.plugin.enabled, true)
+  const saved = await invoke('appearance/configure', { revision: read.plugin.revision, config: { wallpaper: 'preset:street', wallpaperBlur: 8, wallpaperVisibility: 40 } })
+  assert.equal(saved.plugin.enabled, true)
+  assert.equal(saved.plugin.config.wallpaper, 'preset:street')
+})
