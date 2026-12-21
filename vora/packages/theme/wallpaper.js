@@ -47,7 +47,7 @@ export const PANEL_CSS = `
 .dsh-theme-tile[aria-checked=true]{color:var(--vora-ink)}
 .dsh-theme-thumb{display:grid;place-items:center;aspect-ratio:16/10;border-radius:var(--vora-radius-sm);background:var(--vora-control) center/cover no-repeat;box-shadow:inset 0 0 0 1px var(--vora-edge-inner);color:var(--vora-faint);transition:box-shadow var(--vora-duration-feedback)}
 .dsh-theme-tile:hover .dsh-theme-thumb{box-shadow:inset 0 0 0 1px var(--vora-edge-rail)}
-.dsh-theme-tile[aria-checked=true] .dsh-theme-thumb{box-shadow:0 0 0 2px var(--vora-surface),0 0 0 3.5px var(--vora-ink)}
+.dsh-theme-tile[aria-checked=true] .dsh-theme-tile-label::before{content:"";display:inline-block;width:9px;height:5px;margin:0 6px 3px 1px;border:solid currentColor;border-width:0 0 1.5px 1.5px;transform:rotate(-45deg)}
 .dsh-theme-tile-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dsh-theme-actions{display:flex;align-items:center;gap:8px}
 .dsh-theme-error{margin:0 0 10px;color:var(--vora-error);font-size:12px;line-height:1.5}

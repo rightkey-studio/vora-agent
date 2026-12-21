@@ -39,7 +39,6 @@
   border: .5px solid var(--vora-line);
   color: var(--vora-muted);
 }
-.va-search:focus-within { border-color: var(--vora-focus); }
 .va-search .vora-input { flex: 1; background: transparent; outline: none; box-shadow: none; padding: 0; border: 0; font: inherit; height: 100%; }
 .va-empty { display: flex; align-items: center; flex-direction: column; padding: 48px 20px; text-align: center; color: var(--vora-muted); }
 .va-empty h2 { font: 600 var(--vora-body)/1.5 var(--vora-font); color: var(--vora-ink); margin-bottom: 8px; }

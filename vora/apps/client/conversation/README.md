@@ -9,6 +9,7 @@
 ## 自研代码复用与差异
 
 - 直接使用原版 SettingsDrawer、CreatePartnerDialog、PartnerAvatar、ModelControls、SuggestingInput、AddPicker、createChatStore 和 buildTimeline。设置、记忆、历史检索、队列和工具详情保留原组件的中文文案。英文界面下这些组件仍显示中文。
+- 模型按钮和下拉列表共用 [ModelLogo](../../../packages/partners/ui/icons.js)。优先按模型 ID 和显示名称识别厂商，最后匹配来源 ID，避免把同一来源的不同模型都标成同一厂商。窄栏中多个选择器共用一行，与添加、语音和发送按钮分开。
 - [Cards.mjs](Cards.mjs) 和 [conversation.css](conversation.css) 提取自 Vora Assistant 的 chat.js、chat-styles.js、settings-styles.js。颜色、字号和浮层改为读取独立客户端变量。审批和提问沿用原时间线位置。工具卡保留调用参数、执行结果和计划。思考步骤只显示状态。已知的 `turn-failed` 错误码经 [turn-failure.mjs](turn-failure.mjs) 展示为带恢复动作（换个模型、去设置、去登录）的引导卡片，同时弱化保留原始报错细节。
 - 使用 react-markdown 和 remark-gfm 渲染 Markdown。只允许打开当前任务项目和伙伴已关联项目中的文件。下载操作调用系统保存对话框。外部链接仅显示文字。消息内文本附件预览最多读取开头约 64 KiB 的文字。二进制附件显示文件名和提示。
 - 右上角增加工作区入口和任务操作菜单。伴随面板保留原有返回操作。运行期间输入新消息可排队。纯文字消息还可选择插话。缺少 Codex 时可复制安装地址，安装后重新检查。语音按钮沿用原版接入提示。
@@ -22,7 +23,7 @@ node --test vora/apps/client/conversation/conversation.test.mjs vora/apps/client
 node vora/apps/client/conversation/host-smoke.mjs <runtime>
 ```
 
-[单元测试](conversation.test.mjs) 验证队列租期、草稿隔离、快速切换与重连、重复事件替换、文件路径与未知结果恢复。[输入测试](draft-input.test.mjs) 在 jsdom 中使用任务页和伙伴页的实际组件，验证连续键入、中文输入法事件和保存冲突。[Host 验证](host-smoke.mjs) 仅使用临时目录、离线 DSH 模型和脚本模拟的 Codex。验证包含两个伙伴、两个项目、普通对话、附件隔离、引用、记忆、排队编辑和移除。测试在 Codex 压缩后重启进程，继续原会话，再切回 DSH，检查交接摘要、插话去重和停止。真实提供方和桌面截图由迁移计划单独验收。
+[单元测试](conversation.test.mjs) 验证队列租期、草稿隔离、快速切换与重连、重复事件替换、文件路径与未知结果恢复。[输入测试](draft-input.test.mjs) 在 jsdom 中使用任务页和伙伴页的实际组件（不在项目里的任务不显示审批方式，伙伴显示），验证连续键入、中文输入法事件和保存冲突。[Host 验证](host-smoke.mjs) 仅使用临时目录、离线 DSH 模型和脚本模拟的 Codex。验证包含两个伙伴、两个项目、普通对话、附件隔离、引用、记忆、排队编辑和移除。测试在 Codex 压缩后重启进程，继续原会话，再切回 DSH，检查交接摘要、插话去重和停止。真实提供方和桌面截图由迁移计划单独验收。
 
 ## 语音按钮
 

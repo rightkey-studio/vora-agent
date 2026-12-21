@@ -12,7 +12,7 @@ const labels = {
 export function VoiceButton({ lang, notify, input, call = false }) {
   const t = labels[lang] ?? labels.zh
   return <IconButton id={call ? 'voice-call' : 'voice-input'} label={call ? t.call : t.input}
-    variant={call ? 'primary' : 'soft'} className="pc-voice-button" onClick={() => {
+    variant={call ? 'primary' : 'quiet'} className="pc-voice-button" onClick={() => {
       notify(call ? t.callNotice : t.inputNotice)
       input.current?.focus({ preventScroll: true })
     }}>

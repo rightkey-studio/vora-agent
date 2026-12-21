@@ -113,7 +113,7 @@ test('the settings dialog survives search, recording, conflicts, confirmation an
   await click('shortcut-focus')
   key('shortcut-focus', 'KeyB')
   key('shortcut-focus', 'KeyB', {}, 'keyup')
-  await until(() => find('.shortcut-edit [role=alert]')?.textContent.includes('左侧栏'))
+  await until(() => find('.shortcut-edit [role=alert]')?.textContent.includes('折叠导航'))
   assert.equal(window.saved.shortcuts.focus, '')
   key('shortcut-focus', 'Escape')
   await until(() => id('shortcut-focus').getAttribute('aria-pressed') === 'false')

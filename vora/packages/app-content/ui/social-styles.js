@@ -1,7 +1,6 @@
 export const SOCIAL_CSS = `
 .org-social{position:relative;height:100%;min-height:0;min-width:0;display:flex;flex-direction:column;outline:none;container-type:inline-size;container-name:page}
 .org-social button,.org-social-dialog button,.org-social-menu button{font:inherit;color:inherit;cursor:pointer}
-/* No focus rings (U-034): only the search field marks focus, by turning its own border muted. */
 .org-social:focus,.org-social :focus,.org-social:focus-visible,.org-social :focus-visible,.org-social-dialog:focus,.org-social-dialog :focus,.org-social-dialog:focus-visible,.org-social-dialog :focus-visible,.org-social-menu :focus,.org-social-menu :focus-visible{outline:none}
 
 .org-social-top{--org-top-gutter:20px;gap:12px;padding-inline:max(var(--org-top-gutter),var(--dsh-frame-leading-clearance,0px)) var(--org-top-gutter);container-type:inline-size;container-name:bar;position:relative;z-index:2}
@@ -43,7 +42,6 @@ export const SOCIAL_CSS = `
 .org-social-search[data-open=false] .org-social-search-trigger{display:inline-flex;align-items:center;width:auto;gap:6px;padding:0 4px 0 6px;border-radius:var(--org-radius-pill)}
 .org-social-search-trigger .org-social-search-key{margin:0}
 .org-social-search input::placeholder{color:var(--org-text-tertiary)}
-.org-social-search[data-open=true]:focus-within{border-color:var(--org-text-secondary)}
 .org-social-search input::-webkit-search-cancel-button{display:none}
 .org-social-search .org-social-search-clear{width:24px;height:24px;margin-right:3px}
 .org-social-search-key{flex:none;display:inline-grid;place-items:center;height:20px;min-width:20px;margin-right:6px;padding:0 6px;border:1px solid var(--org-border-control);border-radius:var(--org-radius-pill);color:var(--org-text-tertiary);font:500 11px/1 var(--dsw-font-family,-apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif);white-space:nowrap}
@@ -62,7 +60,7 @@ export const SOCIAL_CSS = `
 .org-social-strip{flex:none;display:flex;align-items:center;gap:8px;height:52px;padding:0 20px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--org-border);-webkit-mask-image:linear-gradient(to right,transparent,#000 20px,#000 calc(100% - 48px),transparent);mask-image:linear-gradient(to right,transparent,#000 20px,#000 calc(100% - 48px),transparent)}
 .org-social-strip::-webkit-scrollbar{display:none}
 .org-social-chip{position:relative;flex:none;display:inline-flex;align-items:center;gap:6px;max-width:220px;height:32px;padding:0 12px;border:1px solid var(--org-border-control);border-radius:var(--org-radius-pill);background:transparent;white-space:nowrap;font-size:13px;font-weight:500;transition:background-color var(--org-instant),border-color var(--org-instant)}
-.org-social-chip:hover:not([data-disabled]){background:var(--org-hover)}
+.org-social-chip:hover:not([data-disabled],[data-state=active]){background:var(--org-hover)}
 .org-social-chip[data-disabled]{cursor:default;opacity:.4}
 .org-social-chip[data-state=active]{background:var(--org-selected);color:var(--org-text);font-weight:500}
 .org-social-chip-name{min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -83,7 +81,7 @@ export const SOCIAL_CSS = `
 .org-social-avatar{display:grid;place-items:center;background:rgb(255 255 255 / 22%);font-size:11px;font-weight:600}
 .org-social-card-open:hover .org-social-cover{transform:translateY(-2px);box-shadow:0 6px 18px rgb(0 0 0 / 18%)}
 .org-social-card-open:hover .org-social-hover-author{opacity:1;transform:none}
-.org-social-card-open[aria-current=true] .org-social-cover{box-shadow:0 0 0 2px var(--org-border-control)}
+.org-social-card-open[aria-current=true]{background:var(--org-panel-soft)}
 .org-social-card-title{display:block;margin:8px 2px 0;font-size:14px;font-weight:500;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .org-social-skeleton{display:flex;flex-direction:column;gap:8px}
 .org-social-skeleton::before{content:'';aspect-ratio:3 / 4;border-radius:var(--org-radius-surface);background:var(--org-skeleton)}

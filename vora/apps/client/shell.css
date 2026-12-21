@@ -2,34 +2,46 @@
 html, body, #root { height: 100%; overflow: clip }
 body { -webkit-font-smoothing:antialiased; --vora-band:50px }
 [hidden] { display:none !important }
-.app-shell { display:grid; height:100%; grid-template-columns:280px minmax(0,1fr); background:var(--vora-glass-shell); transition:grid-template-columns var(--vora-panel-in) }
-.app-shell.is-collapsed { grid-template-columns:56px minmax(0,1fr) }
+.app-shell {
+  /* Settings and body portals keep the root palette. */
+  --vora-surface:var(--vora-page-surface);
+  --vora-control:var(--vora-page-control);
+  --vora-overlay:var(--vora-page-overlay);
+  --vora-line:var(--vora-page-line);
+  --vora-line-strong:var(--vora-page-line-strong);
+  --vora-raised:var(--vora-page-raised);
+  --vora-raised-shadow:var(--vora-page-raised-shadow);
+  --nav-button-end:36px; position:relative; display:grid; height:100%; grid-template-columns:var(--nav-width,280px) minmax(0,1fr); background:var(--vora-glass-shell); transition:grid-template-columns var(--vora-panel-in)
+}
+/* Folded, the navigation is gone altogether; only its button stays, at the left of the top band. */
+.app-shell.is-collapsed { grid-template-columns:0 minmax(0,1fr) }
+.app-shell[data-resizing] { transition:none }
+.is-collapsed .side-rail { visibility:hidden; padding-inline:0; overflow:hidden }
+.is-collapsed .app-stage { padding-left:8px }
 .side-rail { user-select:none; -webkit-user-select:none; display:flex; flex-direction:column; gap:5px; min-width:0; min-height:0; padding:10px 8px }
-.rail-top { position:absolute; z-index:2; left:288px; top:11px }
-.is-collapsed .rail-top { left:64px }
+.rail-top { position:absolute; z-index:3; left:calc(var(--nav-width,280px) + 8px); top:11px }
+.is-collapsed .rail-top { left:8px }
 :root:not([data-mac-desktop], [data-windows-titlebar]) .task-heading { padding-left:44px }
-:root:not([data-mac-desktop], [data-windows-titlebar]) .app-shell:has(.task-holder[hidden], .task-holder[data-compact=true]) .rail-top { position:static; align-self:flex-end }
-:root[data-mac-desktop] .side-rail { padding-top:0; gap:0 }
-:root[data-mac-desktop] .rail-top { position:relative; inset:auto; height:var(--vora-band); flex:none; padding:11px 0 0 88px }
+:root:not([data-mac-desktop], [data-windows-titlebar]) .app-shell:has(.task-holder[hidden], .task-holder[data-compact=true]) .app-stage:not([data-banded]) { padding-top:var(--vora-band) }
+:root[data-mac-desktop] .side-rail { padding-top:var(--vora-band); gap:0 }
+:root[data-mac-desktop] .app-shell { --nav-button-end:116px }
+:root[data-mac-desktop][data-fullscreen] .app-shell { --nav-button-end:36px }
+:root[data-mac-desktop] .rail-top, :root[data-mac-desktop] .is-collapsed .rail-top { left:calc(var(--nav-button-end) - 28px) }
 :root[data-mac-desktop] :is(.rail-top,.task-heading,.content-band) { -webkit-app-region:drag }
 :root[data-mac-desktop] :is(button,input,textarea,select,a,[role=button],.vora-scrim,.vora-dialog) { -webkit-app-region:no-drag }
-/* The collapse button overhangs the 56px rail; Electron applies app regions in DOM order, so the later drag heading must start after it. */
-:root[data-mac-desktop] .is-collapsed .task-heading { margin-left:62px; padding-left:18px }
-:root[data-mac-desktop][data-fullscreen] .rail-top { padding-left:8px }
-:root[data-mac-desktop][data-fullscreen] .is-collapsed .task-heading { margin-left:0; padding-left:20px }
-:root[data-mac-desktop] .is-collapsed:has(.task-holder[hidden],.task-holder[data-compact=true]) .app-stage:not([data-banded]) { padding-top:var(--vora-band) }
-:root[data-mac-desktop] .is-collapsed .app-stage[data-banded] > .content-page > .content-band { padding-left:98px }
+/* The navigation button sits over the stage once the rail is gone; Electron applies app regions in DOM order, so the later drag heading must start after it. */
+:root:is([data-mac-desktop],[data-windows-titlebar]) .is-collapsed .task-heading { margin-left:calc(var(--nav-button-end) - 6px); padding-left:18px }
+:root:is([data-mac-desktop],[data-windows-titlebar]) .is-collapsed:has(.task-holder[hidden],.task-holder[data-compact=true]) .app-stage:not([data-banded]) { padding-top:var(--vora-band) }
+:root:is([data-mac-desktop],[data-windows-titlebar]) .is-collapsed .app-stage[data-banded] > .content-page > .content-band { padding-left:calc(var(--nav-button-end) + 30px) }
 /* Windows frameless titlebar: shared 44px drag band with dynamic caption button inset (DESIGN.md §7.2). */
 :root[data-windows-titlebar] body {
   --vora-band:44px;
   --vora-win-caption:max(0px,100vw - env(titlebar-area-x,0px) - env(titlebar-area-width,calc(100vw - 138px)));
 }
 :root[data-windows-titlebar][data-fullscreen] body { --vora-win-caption:0px }
-:root[data-windows-titlebar] .side-rail { padding-top:0; gap:0 }
-:root[data-windows-titlebar] .rail-top {
-  position:relative; inset:auto; height:var(--vora-band); flex:none;
-  display:flex; align-items:center; padding:0 4px;
-}
+:root[data-windows-titlebar] .side-rail { padding-top:var(--vora-band); gap:0 }
+:root[data-windows-titlebar] .app-shell { --nav-button-end:40px }
+:root[data-windows-titlebar] .rail-top, :root[data-windows-titlebar] .is-collapsed .rail-top { left:12px; top:8px }
 :root[data-windows-titlebar] :is(.rail-top,.task-heading,.content-band,[data-window-drag]) { -webkit-app-region:drag }
 :root[data-windows-titlebar] :is(button,input,textarea,select,a,[role=button],[role=tab],.vora-scrim,.vora-dialog) { -webkit-app-region:no-drag }
 :root[data-windows-titlebar] .app-stage[data-panel=true] .content-page,
@@ -52,7 +64,6 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
 .task-new kbd { margin-left:auto; background:color-mix(in srgb,var(--vora-ink) 5%,transparent) }
 .rail-scroll { flex:1 }
 .rail-scroll .vora-scroll-view > div { padding-right:8px }
-.is-collapsed .rail-scroll .vora-scroll-view > div { padding-right:0 }
 #task-create { margin-bottom:4px }
 .nav-rows { position:relative; display:flex; flex-direction:column; gap:4px; min-width:0; width:100% }
 .side-rail .nav-row, .side-rail .partner-row, .side-rail .task-new {
@@ -89,17 +100,22 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
 .side-group .nav-row { padding:0 10px; gap:10px }
 .no-chats { font-size:var(--vora-caption); color:var(--vora-muted); padding:0 8px; margin:6px 0 }
 .rail-bottom .vora-account { border-radius:var(--vora-radius-full); box-shadow:inset 0 0 0 1px var(--vora-edge-rail, var(--vora-line)) }
-.is-collapsed .nav-row, .is-collapsed .task-new { display:grid; place-items:center; justify-content:center; width:36px; min-width:36px; height:36px; margin-inline:auto; border-radius:50%; padding:0 }
-.is-collapsed .side-rail { padding-inline:0; align-items:center }
-.is-collapsed .nav-rows, .is-collapsed .side-group, .is-collapsed .project-chats { gap:4px; padding:0; align-items:center }
-.is-collapsed .side-group { display:grid; justify-items:center }
-.is-collapsed .nav-row > span, .is-collapsed .task-new > span, .is-collapsed .task-new kbd { display:none }
 .nav-editor { display:grid; padding:10px; border:1px solid var(--vora-line); border-radius:var(--vora-radius-card); background:var(--vora-surface); gap:8px }
 .nav-editor header, .nav-editor-row { display:flex; align-items:center; justify-content:space-between; gap:6px; min-width:0 }
 .nav-editor-row { cursor:grab }
 .nav-editor-row .vora-select { min-width:0; max-width:112px }
 .app-stage { display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr); gap:8px; min-height:0; position:relative; padding:0 8px 8px 0 }
 .app-stage[data-panel=true] { grid-template-columns:minmax(0,1fr) clamp(336px,35%,480px) }
+/* Outside the compact chat panel the stage always has the split view's three tracks, in lengths, so opening, closing, maximizing and restoring the workspace ease between widths (DESIGN.md §8.1). */
+.app-stage:not([data-panel=true]) { gap:0; grid-template-columns:100% 0 minmax(0,1fr); transition:grid-template-columns var(--vora-panel-out) }
+.app-stage[data-full] { grid-template-columns:0px 0 minmax(0,1fr) }
+.app-stage:is([data-split=true],[data-full]) { transition-duration:240ms; transition-timing-function:cubic-bezier(.25,1,.5,1) }
+.app-stage[data-resizing] { transition:none }
+.workspace-panel { grid-column:3; overflow:hidden; animation:vora-fade var(--vora-panel-in) both }
+/* Both panes keep their narrowest split width while their track eases, so they are uncovered instead of reflowing from nothing. */
+.workspace-panel > .content-page { min-width:340px }
+.app-stage[data-split=true] .task-holder { overflow:hidden }
+.app-stage[data-split=true] .task-holder > .task-page { min-width:420px }
 .content-page, .task-holder { position:relative; min-height:0; min-width:0; animation:shell-in var(--vora-panel-in) both }
 .content-page { display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:var(--vora-band) minmax(0,1fr); container-type:inline-size }
 .task-holder > .task-page { height:100% }
@@ -175,11 +191,27 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
 .chat-item > .vora-button[data-size=icon]:hover { color:var(--vora-ink) }
 .chat-item:not(:hover,:focus-within) > .vora-button[data-size=icon]:not([data-state=open]) { opacity:0 }
 .chat-item:is(:hover,:focus-within) > .nav-row { padding-right:32px }
-.rail-divider { display:block; width:20px; height:.5px; margin:8px auto; background:var(--vora-edge-inner) }
-.is-collapsed .rail-partner > span { display:grid; flex:none; width:28px; height:28px }
 .project-pin-dot { width:5px; height:5px; border-radius:50%; background:var(--vora-muted); flex:none }
 .workspace-panel .project-page { height:100% }
-.app-stage[data-split=true] { grid-template-columns:minmax(0,1fr) clamp(440px,50%,680px) }
+.app-stage[data-split=true] { grid-template-columns:clamp(420px,var(--chat-width,50%),100% - 340px) 0 minmax(0,1fr) }
+.app-stage[data-split=true]::before {
+  content:""; position:absolute; inset:var(--vora-band) 8px 0 0; border-radius:var(--vora-radius-card);
+  background:var(--vora-glass-stage); box-shadow:0 0 0 1px var(--vora-edge-inner); pointer-events:none;
+}
+.app-stage[data-split=true] :is(.task-stage,.project-page .project-stage) { border:0; box-shadow:none; background:transparent }
+.app-stage[data-split=true] .task-stage { border-radius:var(--vora-radius-card) 0 0 var(--vora-radius-card) }
+.app-stage[data-split=true] .project-page .project-stage { border-radius:0 var(--vora-radius-card) var(--vora-radius-card) 0 }
+.workspace-panel .panel-tools { right:4px }
+.rail-divider, .workspace-divider {
+  width:9px; margin-left:-4px; position:relative; z-index:2; cursor:col-resize; touch-action:none;
+  -webkit-app-region:no-drag; user-select:none; outline:none;
+}
+/* The rail has no line of its own (§7): its handle shows only while pointed at or dragged. */
+.rail-divider { position:absolute; inset:var(--vora-band) auto 8px calc(var(--nav-width,280px) - 4px); margin:0 }
+.rail-divider:is(:hover,:focus-visible,:active)::after { content:""; position:absolute; inset:8px 3px; border-radius:2px; background:var(--vora-muted) }
+.workspace-divider::after { content:""; position:absolute; inset:8px 4px 0; background:var(--vora-line) }
+.workspace-divider:is(:hover,:focus-visible,:active)::after { background:var(--vora-muted); inset-inline:3px; border-radius:2px }
+:root:is([data-mac-desktop],[data-windows-titlebar]) .is-collapsed .app-stage[data-split=false] .project-page .content-band { margin-left:calc(var(--nav-button-end) - 6px); padding-left:14px }
 .feedback-anchor { display:inline-flex }
 .feedback-note { display:grid; justify-items:end; gap:8px; width:280px; padding:12px }
 .feedback-note textarea { width:100%; min-height:72px; padding:8px 10px; font-size:var(--vora-text); line-height:1.5 }

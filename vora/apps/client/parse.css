@@ -1,4 +1,8 @@
 .content-page > .dshp-content { position:relative; grid-row:1/-1 }
 .content-dock-slot { position:absolute; inset:auto 108px 12px auto; z-index:3 }
+:root[data-wallpaper=true] .content-dock-slot .org-dock {
+  --org-dock-surface:var(--vora-glass-panel);
+  --org-dock-filter:var(--vora-glass-panel-filter)
+}
 .content-capture { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-bottom:10px }
 .content-capture button { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }

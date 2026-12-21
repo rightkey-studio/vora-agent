@@ -18,7 +18,6 @@
 .shortcut-search .vora-input { padding:0; border:none; font-size:var(--vora-text); min-width:0; color:var(--vora-ink); outline:none }
 .shortcut-search .vora-input::placeholder { color:var(--vora-faint) }
 .shortcut-search .vora-input::-webkit-search-cancel-button { appearance:none }
-.shortcut-search:focus-within { border-color:var(--vora-line) }
 .shortcut-list { flex:1; overflow-y:auto; overscroll-behavior:contain; padding:0 16px 8px; scrollbar-width:thin }
 .shortcut-list ul { list-style:none; margin:0; padding:0 }
 .shortcut-list :is(h3,p) { margin:18px 8px 4px; font-weight:600; font-size:var(--vora-micro); letter-spacing:.02em; color:var(--vora-muted) }

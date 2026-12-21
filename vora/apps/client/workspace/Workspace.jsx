@@ -1,213 +1,224 @@
-/** Independent project panel. The shell keeps this component mounted across page switches. */
-import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { Button, Dialog, Menu, Select, Tooltip, useToast } from '../../../packages/ui/index.jsx'
+/** Conversation-owned tabs. Only closing a tab releases its editor, terminal or guest. */
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Button, Dialog, Input, Tooltip } from '../../../packages/ui/index.jsx'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { Folder01Icon, Globe02Icon, TerminalIcon, Wrench01Icon } from '@hugeicons/core-free-icons'
 import { Icon } from '../../../packages/icons/index.jsx'
-import { Browser } from './Browser.jsx'
+import { Browser, webAddress } from './Browser.jsx'
 import { Files } from './Files.jsx'
 import { Jobs } from './Jobs.jsx'
 import { Terminal } from './Terminal.jsx'
-import { labels, message } from './labels.mjs'
+import { labels } from './labels.mjs'
 import './workspace.css'
 
-const request = window.vora.request
-const baseModes = ['files', 'terminal', 'browser']
-const glyphs = { files: Folder01Icon, terminal: TerminalIcon, browser: Globe02Icon, jobs: Wrench01Icon }
-function Glyph({ name, size = 16 }) {
-  return <HugeiconsIcon icon={glyphs[name]} size={size} aria-hidden="true" data-glyph={name} />
+const tools = {
+  files: { Panel: Files, icon: Folder01Icon, project: true },
+  terminal: { Panel: Terminal, icon: TerminalIcon },
+  browser: { Panel: Browser, icon: Globe02Icon },
+  jobs: { Panel: Jobs, icon: Wrench01Icon, available: data => Boolean(data?.jobs?.length || data?.history?.length) },
 }
 
-/**
- * @param {object} props Locale, visibility, optional sidebar target and callbacks to open a project task and reload the sidebar.
- * @returns {React.ReactElement} Scoped project controls, files, terminal and web preview.
- */
-export function Workspace({ projectRef, pageRequest, lang, chatId, visible = true, notify, onOpenTask, onProjectsChange, initialWorkspaceId }) {
-  const toast = useToast()
-  notify ??= toast
-  const t = labels[lang] ?? labels.zh
-  const [list, setList] = useState([])
-  const [selected, setSelected] = useState(initialWorkspaceId)
-  const [mode, setMode] = useState(() => baseModes.includes(localStorage.workspaceMode) ? localStorage.workspaceMode : 'files')
-  useEffect(() => { localStorage.workspaceMode = mode }, [mode])
-  const [revision, setRevision] = useState(0)
-  const [branches, setBranches] = useState(null)
-  const [jobsState, setJobsState] = useState({ supported: false, data: null })
-  const [failed, setFailed] = useState(false)
-  const [loading, setLoading] = useState(true)
-  const [dirty, setDirty] = useState(false)
-  const [dialog, setDialog] = useState(null)
-  const [busy, setBusy] = useState(false)
-  const version = useRef(0)
-  const jobsVersion = useRef(0)
-  const target = useRef(initialWorkspaceId)
-  const project = list.find(item => item.id === selected)
-  useEffect(() => {
-    if (projectRef) projectRef.current = project?.id
-  }, [projectRef, project])
-  const refresh = useCallback(() => setRevision(value => value + 1), [])
+function Glyph({ type }) {
+  return type === 'start' ? <Icon name="plus" size={16} /> :
+    <HugeiconsIcon icon={tools[type].icon} size={16} aria-hidden="true" />
+}
 
+function Start({ t, open, data, project, visible }) {
+  const [value, setValue] = useState('')
+  const input = useRef(null)
+  useEffect(() => { if (visible) input.current?.focus() }, [visible])
+  return <div className="tab-start">
+    <form onSubmit={event => {
+      event.preventDefault()
+      if (value.trim()) open('browser', webAddress(value))
+    }}>
+      <Icon name="search" size={16} />
+      <Input ref={input} value={value} onChange={e => setValue(e.target.value)} aria-label={t.address} placeholder={t.address} />
+      {value.trim() && <Button size="icon" variant="ghost" type="submit" aria-label={t.go}><Icon name="chevronRight" size={16} /></Button>}
+    </form>
+    {Object.entries(tools).map(([type, tool]) => tool.available && !tool.available(data) ? null :
+      <Button key={type} variant="ghost" id={visible ? 'workspace-' + type : undefined} disabled={tool.project && !project} onClick={() => open(type)}>
+        <Glyph type={type} />{t[type]}
+      </Button>)}
+    {!project && <p>{t.needsProject}</p>}
+  </div>
+}
+
+function makeTab(type, number, url) {
+  return { type, number, url, id: crypto.randomUUID() }
+}
+
+function Tabs({ visible, project, projectId, chatId, lang, notify, pageRequest, consume, collapse, setEdits }) {
+  const t = labels[lang]
+  const [tabs, setTabs] = useState(() => [makeTab('start')])
+  const [active, activate] = useState(tabs[0].id)
+  // The tab that open() just made: { id, added }. `added` (the strip grew) lasts for the tab's entrance; the page keeps its
+  // entrance until another tab is shown, because swapping animations on a visible page would replay one.
+  const [fresh, setFresh] = useState(null)
+  useEffect(() => { setFresh(value => value && value.id !== active ? null : value) }, [active])
+  const [dialog, setDialog] = useState(null)
+  const [revision, setRevision] = useState(0)
+  const [data, setData] = useState(null)
+  const ticket = useRef(0)
+  const rail = useRef(null)
+  const moving = useRef(null)
+  const dirty = tabs.some(tab => tab.dirty)
+  useLayoutEffect(() => {
+    if (!dirty) return
+    const key = Symbol()
+    setEdits(prev => new Map(prev).set(key, project.id))
+    return () => setEdits(prev => {
+      const next = new Map(prev)
+      next.delete(key)
+      return next
+    })
+  }, [dirty, project?.id, setEdits])
+  const current = tabs.find(tab => tab.id === active)
+  const refresh = () => setRevision(value => value + 1)
   const refreshJobs = useCallback(async () => {
-    const token = ++jobsVersion.current
-    if (!chatId) {
-      setJobsState({ supported: false, data: null })
-      return
-    }
+    const token = ++ticket.current
     try {
-      const data = await request('automation/progress', { chatId })
-      if (token === jobsVersion.current) setJobsState({ supported: true, data })
+      const result = await window.vora.request('automation/progress', { chatId })
+      if (token === ticket.current) setData(result)
     } catch {
-      if (token === jobsVersion.current) setJobsState({ supported: false, data: null })
+      if (token === ticket.current) setData(null)
     }
   }, [chatId])
-
   useEffect(() => {
-    if (!visible) return
-    void refreshJobs()
-    return () => { jobsVersion.current++ }
-  }, [visible, refreshJobs])
+    if (visible && current.type === 'start' && chatId) void refreshJobs()
+    return () => { ticket.current++ }
+  }, [visible, current.type, chatId, refreshJobs])
 
-  useEffect(() => {
-    if (mode === 'jobs' && !jobsState.supported) setMode('files')
-  }, [mode, jobsState.supported])
-
-  const reload = useCallback(async preferred => {
-    const token = ++version.current
-    try {
-      const { workspaces } = await request('workspaces/list')
-      if (token !== version.current) return
-      setList(workspaces)
-      setSelected(id => workspaces.some(item => item.id === (preferred ?? id)) ? (preferred ?? id) : workspaces[0]?.id)
-      setFailed(false)
-    } catch { if (token === version.current) setFailed(true) }
-    finally { if (token === version.current) setLoading(false) }
-  }, [])
-
-  useEffect(() => {
-    if (!visible) return
-    void reload()
-    const stop = window.vora.subscribe(event => {
-      if (event.type === 'host.status' && event.state === 'ready') void reload()
-    })
-    return () => { stop(); version.current++ }
-  }, [visible, reload])
-
-  useEffect(() => {
-    if (!visible || !selected) return
-    let live = true
-    setBranches(null)
-    request('workspace/branches', { workspaceId: selected }).then(result => {
-      if (live) setBranches(result)
-    }, error => { if (live) notify(message(t, error)) })
-    return () => { live = false }
-  }, [visible, selected, revision, t, notify])
-
-  function guard(action) {
-    if (dirty) setDialog({ id: 'discard', title: t.discard, hint: t.discardHint, action })
+  function title(tab) {
+    return tab.title || (tab.type === 'terminal' ? t.terminal + ' ' + tab.number : t[tab.type])
+  }
+  function patch(id, fields) {
+    setTabs(list => list.map(tab => tab.id === id ? { ...tab, ...fields } : tab))
+  }
+  function open(type, url) {
+    if (tools[type]?.project && !project) return notify(t.needsProject)
+    const number = 1 + Math.max(0, ...tabs.filter(tab => tab.type === type).map(tab => tab.number))
+    const tab = makeTab(type, number, url)
+    const replaces = current.type === 'start' && type !== 'start'
+    setTabs(replaces ? tabs.map(item => item === current ? tab : item) : [...tabs, tab])
+    setFresh({ id: tab.id, added: !replaces })
+    activate(tab.id)
+  }
+  function guard(tab, action) {
+    if (tab.dirty) setDialog({ tab, action })
     else action()
   }
-
-  function select(id) {
-    if (id === selected) return
-    guard(() => {
-      setSelected(id)
-      setMode('files')
-      setDirty(false)
+  function close(tab) {
+    if (tab.saving) return
+    guard(tab, () => {
+      if (tabs.length === 1) {
+        const start = makeTab('start')
+        setTabs([start])
+        activate(start.id)
+        collapse()
+        return
+      }
+      const index = tabs.indexOf(tab)
+      setTabs(list => list.filter(item => item.id !== tab.id))
+      if (tab === current) activate((tabs[index + 1] ?? tabs[index - 1]).id)
     })
   }
+  useLayoutEffect(() => {
+    if (!visible || !pageRequest) return
+    consume(null)
+    const { action } = pageRequest
+    if (action === 'refreshPage') refresh()
+    else if (action === 'closePage') close(current)
+    else open(action)
+  }, [visible, pageRequest])
+  useLayoutEffect(() => {
+    if (!visible) return
+    const tab = rail.current.querySelector('[aria-selected=true]').parentElement
+    const reveal = () => tab.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    const observer = new ResizeObserver(reveal)
+    observer.observe(rail.current)
+    reveal()
+    return () => observer.disconnect()
+  }, [visible, active, current.title])
 
-  useEffect(() => {
-    if (!visible || !initialWorkspaceId || target.current === initialWorkspaceId) return
-    target.current = initialWorkspaceId
-    select(initialWorkspaceId)
-  }, [visible, initialWorkspaceId])
-
-  useEffect(() => {
-    if (!pageRequest) return
-    if (pageRequest.action === 'refreshPage') {
-      void reload()
-      refresh()
-    } else setMode(pageRequest.action)
-  }, [pageRequest, reload, refresh])
-
-  async function run(action) {
-    if (busy) return
-    setBusy(true)
-    try { await action() }
-    catch (error) { notify(error.code === 'conflict' ? t.branchConflict : message(t, error)) }
-    finally { setBusy(false) }
+  function move(from, to) {
+    if (from === to || from < 0 || to < 0) return
+    const list = [...tabs]
+    list.splice(to, 0, ...list.splice(from, 1))
+    setTabs(list)
   }
-
-  async function add() {
-    const item = await request('desktop/addProject')
-    if (!item) return
-    await reload()
-    onProjectsChange?.()
-    select(item.id)
-  }
-
-  async function create() {
-    const projectId = project?.projectIds?.[0]
-    if (!projectId) return
-    const { id } = await request('tasks/draft', { projectId })
-    onOpenTask(id)
-  }
-
-  function switchBranch(branch) {
-    if (branch === branches?.current) return
-    setDialog({ id: 'change', title: t.change, hint: t.changeHint, detail: branch, action: async () => {
-      await request('workspace/switch', { workspaceId: selected, branch })
-      refresh()
-    } })
-  }
-
-  const active = visible && !dialog
-  const modes = jobsState.supported ? [...baseModes, 'jobs'] : baseModes
-  const runningJobs = jobsState.data?.jobs?.filter(row => row.status === 'running').length ?? 0
-  useEffect(() => {
-    if (failed && project) notify(t.error)
-  }, [failed, project, notify, t])
   return <section hidden={!visible} className="content-page project-page">
     <header className="content-band">
-      <div className="project-tabs">
-        {modes.map(key => <Button key={key} size="sm" variant="ghost" id={'workspace-' + key}
-          aria-pressed={mode === key} onClick={() => setMode(key)}>
-          <Glyph name={key} />{t[key]}
-          {key === 'jobs' && runningJobs > 0 && <span className="jobs-badge">{runningJobs}</span>}
-        </Button>)}
-        <Menu trigger={<Button size="icon" variant="ghost" id="workspace-more" aria-label={t.more}><Icon name="plus" size={16} /></Button>}
-          items={[{ label: t.add, onSelect: () => run(add) },
-            ...(project?.projectIds?.length && onOpenTask ? [{ id: 'workspace-task', label: t.task, onSelect: () => run(create) }] : [])]} />
+      <div className="project-tabs" ref={rail} role="tablist" aria-label={t.tabs}
+        onWheel={e => { if (!e.deltaX) rail.current.scrollLeft += e.deltaY }}>
+        {tabs.map((tab, index) => <div className="workspace-tab" key={tab.id} data-type={tab.type} data-new={fresh?.added && fresh.id === tab.id ? '' : undefined}
+          onAnimationEnd={e => { if (e.target === e.currentTarget) setFresh(value => value && { ...value, added: false }) }}
+          draggable onDragStart={e => {
+            moving.current = tab.id
+            e.dataTransfer.effectAllowed = 'move'
+            e.dataTransfer.setData('text/plain', title(tab))
+          }} onDragEnd={() => { moving.current = null }}
+          onDragOver={e => { if (moving.current) e.preventDefault() }}
+          onDrop={e => {
+            e.preventDefault()
+            move(tabs.findIndex(item => item.id === moving.current), index)
+            moving.current = null
+          }}>
+          <Button role="tab" id={'tab-' + tab.id} aria-selected={tab === current} aria-controls={'page-' + tab.id}
+            variant="ghost" tabIndex={tab === current ? 0 : -1} title={tab.type === 'terminal' ? (project?.path ?? '~') : title(tab)} onClick={() => activate(tab.id)}
+            onKeyDown={event => {
+              if (event.key === 'Delete') return close(tab)
+              const count = tabs.length
+              const next = { ArrowLeft: (index + count - 1) % count, ArrowRight: (index + 1) % count, Home: 0, End: count - 1 }[event.key]
+              if (next === undefined) return
+              event.preventDefault()
+              if (event.shiftKey) move(index, next)
+              else {
+                activate(tabs[next].id)
+                document.getElementById('tab-' + tabs[next].id)?.focus()
+              }
+            }}>
+            <Glyph type={tab.type} /><span>{title(tab)}</span>
+          </Button>
+          <Button className="tab-close" variant="ghost" size="icon" aria-label={t.close + ' ' + title(tab)}
+            disabled={tab.saving} onClick={() => close(tab)}>
+            {tab.dirty && <span className="tab-dirty" aria-label={t.unsaved} />}<Icon name="close" size={13} />
+          </Button>
+        </div>)}
       </div>
+      <Tooltip label={t.start}><Button size="icon" variant="ghost" id={visible ? 'workspace-more' : undefined}
+        aria-label={t.start} onClick={() => open('start')}><Icon name="plus" size={16} /></Button></Tooltip>
     </header>
     <div className="share-stage project-stage">
-      {mode !== 'jobs' && <div className="project-line project-picker">
-        {project && <Select id="workspace-project" value={selected} onValueChange={select} aria-label={t.select}
-          options={list.map(item => ({ value: item.id, label: item.title || item.path }))} />}
-        <Tooltip label={t.add}><Button id="workspace-add" variant="ghost" size="icon" busy={busy} onClick={() => run(add)} aria-label={t.add}>
-          <Icon name="plus" size={16} /></Button></Tooltip>
-        {branches?.repository && branches.branches.length > 0 &&
-          <Select id="workspace-branches" value={branches.current ?? ''} placeholder={branches.commit ?? t.branches}
-            disabled={busy || dirty} aria-label={t.branches} onValueChange={switchBranch}
-            options={branches.branches.map(branch => ({ value: branch, label: branch }))} />}
-        <div className="project-spacer" />
-        {project && onOpenTask && <Button id="workspace-task" variant="ghost" size="sm" busy={busy}
-          disabled={!project.projectIds?.length} onClick={() => run(create)}>{t.task}</Button>}
-      </div>}
-      {mode === 'jobs' ? <Jobs {...{ chatId, t, lang, notify }} visible={visible && mode === 'jobs'} data={jobsState.data} onRefresh={refreshJobs} /> :
-        failed && !project ? <div className="workspace-empty" role="alert">{t.error}<Button onClick={() => reload()}>{t.retry}</Button></div> :
-        !project ? <div className="workspace-empty">{loading ? t.loading : <Button variant="primary" busy={busy} onClick={() => run(add)}>{t.add}</Button>}</div> :
-          <React.Fragment key={selected}>
-            <Files {...{ project, t, notify, revision, refresh, dirty, setDirty, guard }} visible={visible && mode === 'files'} />
-            <Terminal {...{ project, t, notify }} visible={visible && mode === 'terminal'} />
-            {active && mode === 'browser' && <Browser workspaceId={selected} t={t} />}
-          </React.Fragment>}
+      {tabs.map(tab => {
+        const shown = visible && tab === current
+        const Panel = tools[tab.type]?.Panel ?? Start
+        return <div role="tabpanel" id={'page-' + tab.id} key={tab.id} aria-labelledby={'tab-' + tab.id} hidden={!shown}
+          data-new={fresh?.id === tab.id ? '' : undefined}>
+          <Panel {...{ project, projectId, chatId, t, lang, notify, open, data, revision, refresh }} visible={shown} onRefresh={refreshJobs}
+            workspaceId={project?.id} initialURL={tab.url} dirty={tab.dirty} guard={action => guard(tab, action)}
+            setDirty={dirty => patch(tab.id, { dirty })} onSaving={saving => patch(tab.id, { saving })}
+            onTitle={title => patch(tab.id, { title })} />
+        </div>
+      })}
     </div>
-    {dialog && <Dialog open title={dialog.title} description={dialog.hint} closeLabel={t.close} onOpenChange={open => { if (!open) setDialog(null) }}
-      footer={<><Button onClick={() => setDialog(null)}>{t.cancel}</Button>
-        <Button id={'workspace-' + dialog.id + '-confirm'} variant={dialog.id === 'change' ? 'primary' : 'danger'} busy={busy}
-          onClick={() => { setDialog(null); void run(dialog.action) }}>{dialog.title}</Button></>}>
-      {dialog.detail}
-    </Dialog>}
+    {dialog && visible && <Dialog open title={t.discard} description={t.discardHint} closeLabel={t.close}
+      onOpenChange={value => { if (!value) setDialog(null) }} footer={<>
+        <Button onClick={() => setDialog(null)}>{t.cancel}</Button>
+        <Button variant="danger" id="workspace-discard-confirm" onClick={() => { setDialog(null); dialog.action() }}>{t.discard}</Button>
+      </>}>{title(dialog.tab)}</Dialog>}
   </section>
+}
+
+/** @param {object} props Active conversation, project and shell commands.
+ * @returns {React.ReactElement} Only visited conversations retain mounted tools.
+ */
+export function Workspace({ context, visible, ...props }) {
+  const scope = JSON.stringify([context.chatId, context.projectId, context.project?.id])
+  const [visited, setVisited] = useState(new Map())
+  useLayoutEffect(() => {
+    if (visible && context.chatId) setVisited(prev => prev.get(scope) === context ? prev : new Map(prev).set(scope, context))
+  }, [visible, scope, context])
+  return <>{[...visited].map(([key, owner]) =>
+    <Tabs key={key} {...props} {...owner} visible={visible && key === scope} />)}</>
 }

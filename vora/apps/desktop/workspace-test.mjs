@@ -31,6 +31,14 @@ export async function runWorkspace({ window, run, check, waitFor, root }) {
     assert(await run("window.vora.request('workspace/register',{path:'/'}).then(() => false, e => e.code === 'access-denied' && e.message === e.code)"))
     assert(await run("window.vora.request('files/list',{projectId:'absent'}).then(() => false, e => e.code === 'forbidden')"))
     await click('#add-project')
+    await click('.project-add-folder')
+    await click('.project-dialog [data-variant=primary]')
+    const previous = await run("localStorage.activeChat")
+    await click('.project-head-actions button:last-child')
+    await waitFor('localStorage.activeChat !== ' + JSON.stringify(previous))
+    await waitFor("!!document.querySelector('.task-page[data-task] .pc-composer')")
+    await click('#open-workspace')
+    await waitFor("document.querySelector('#workspace-files') && !document.querySelector('.project-page:not([hidden]) .tab-start p')")
     await click('#workspace-files')
     await waitFor(`!!document.querySelector('.workspace-file[data-path="note.txt"]')`)
     assert(await run("window.vora.request('workspace/branches',{workspaceId:'absent'}).then(() => false, e => e.code === 'access-denied')"))
@@ -51,46 +59,35 @@ export async function runWorkspace({ window, run, check, waitFor, root }) {
     await waitFor(`document.querySelector('.workspace-file[data-path="moved.txt"]') && !document.querySelector('.workspace-file[data-path="note.txt"]')`)
   })
   await check('workspace-terminal', async () => {
-    const promptPattern = process.platform === 'win32' ? '>' : '[$#%]'
-    const promptReady = marker => `(() => {
-      const text = document.getElementById('terminal-screen')?.textContent ?? ''
-      const index = text.lastIndexOf(${JSON.stringify(marker)})
-      if (index < 0) return false
-      const lines = text.slice(index + ${marker.length}).split(/\\r?\\n/u).map(line => line.trim()).filter(Boolean)
-      const last = lines.at(-1)
-      return Boolean(last && /${promptPattern}$/u.test(last))
-    })()`
-    async function observeScreen(label, expression, timeout = 18000) {
-      const deadline = Date.now() + timeout
-      while (Date.now() < deadline) {
-        if (await run(expression)) return
-        await new Promise(resolve => setTimeout(resolve, 100))
-      }
-      const tail = await run("(document.getElementById('terminal-screen')?.textContent ?? '').slice(-600)")
-      throw Object.assign(new Error(`Terminal check timed out [marker=${JSON.stringify(label)}, tail=${JSON.stringify(tail)}]`), { code: 'timeout' })
+    const input = '#terminal-screen .xterm-helper-textarea'
+    const ready = () => waitFor(`document.activeElement.matches('${input}')`)
+    const output = marker => waitFor(`document.querySelector('#terminal-screen .xterm-rows')?.textContent.includes(${JSON.stringify(marker)})`)
+    async function key(key, code, keyCode, ctrlKey = false) {
+      const init = { key, code, keyCode, which: keyCode, ctrlKey, bubbles: true, cancelable: true }
+      await run(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', ${JSON.stringify(init)}))`)
     }
-    await click('#workspace-terminal')
-    await click('#terminal-open')
-    await waitFor("!!document.getElementById('terminal-command')")
-    // The marker is only contiguous in the actual command output, never in the echo.
-    await fill('#terminal-command', `node -e "console.log('vora-'+'started');setInterval(()=>{},30000)"`)
-    await click('#terminal-run')
-    await click('#workspace-files')
-    await observeScreen('vora-started', "document.getElementById('terminal-screen')?.textContent.includes('vora-started')")
-    await click('#workspace-terminal')
-    await click('#terminal-interrupt')
-    try {
-      await observeScreen('prompt after interrupt', promptReady('vora-started'), 5000)
-    } catch {
-      await click('#terminal-interrupt')
-      await observeScreen('prompt after interrupt retry', promptReady('vora-started'), 10000)
+    async function command(text) {
+      await run(`(() => {
+        const clipboardData = new DataTransfer()
+        clipboardData.setData('text/plain', ${JSON.stringify(text)})
+        document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true }))
+      })()`)
+      await key('Enter', 'Enter', 13)
     }
-    await waitFor("!document.getElementById('terminal-command')?.disabled")
-    await fill('#terminal-command', `node -e "console.log('vora-'+'stopped')"`)
-    await click('#terminal-run')
-    await observeScreen('vora-stopped', "document.getElementById('terminal-screen')?.textContent.includes('vora-stopped')")
-    await click('#terminal-close')
-    await waitFor("!!document.getElementById('terminal-open')")
+    await click('#workspace-more')
+    await click('#workspace-terminal')
+    await ready()
+    await command(`node -e "console.log('vora-'+require('path').basename(process.cwd()));setInterval(()=>{},30000)"`)
+    await output('vora-project')
+    await click('.project-page:not([hidden]) [data-type=files] [role=tab]')
+    await click('.project-page:not([hidden]) [data-type=terminal] [role=tab]')
+    await ready()
+    await output('vora-project')
+    await key('c', 'KeyC', 67, true)
+    await command(`node -p "12*345"`)
+    await output('4140')
+    await click('.project-page:not([hidden]) [data-type=terminal] .tab-close')
+    await waitFor("!document.querySelector('.terminal-screen')")
   })
   await check('workspace-preview', async () => {
     const server = createServer((_request, response) => {
@@ -101,6 +98,7 @@ export async function runWorkspace({ window, run, check, waitFor, root }) {
     await once(server, 'listening')
     try {
       const address = 'http://127.0.0.1:' + server.address().port + '/'
+      await click('#workspace-more')
       await click('#workspace-browser')
       await fill('#preview-url', address)
       const signal = AbortSignal.timeout(12000)
@@ -112,9 +110,30 @@ export async function runWorkspace({ window, run, check, waitFor, root }) {
       assert(guest && webContents.getAllWebContents().includes(guest))
       assert.notEqual(guest.session, window.webContents.session)
       assert(await guest.executeJavaScript("!window.vora && !window.require && !window.process && document.getElementById('fixture').textContent === 'Local project'"))
-      const closed = once(guest, 'destroyed', { signal })
+      const attached = () => window.contentView.children.some(view => view.webContents === guest)
+      await waitFor("!document.getElementById('preview-reload')?.disabled")
+      assert(attached())
+      await guest.executeJavaScript("document.getElementById('fixture').textContent = 'Retained'")
+      await click('#workspace-more')
+      await click('#workspace-browser')
+      await fill('#preview-url', address)
+      const second = once(app, 'web-contents-created', { signal })
+      await click('#preview-go')
+      const [, other] = await second
+      await waitFor("document.getElementById('preview-reload')?.disabled === false")
+      assert(!attached() && !guest.isDestroyed())
+      assert.notEqual(other.session, guest.session)
+      await click('#workspace-close')
       await click('#open-workspace')
+      await click('.project-page:not([hidden]) [data-type=browser] [role=tab]')
+      await waitFor("document.getElementById('preview-reload')?.disabled === false")
+      assert(attached())
+      assert.equal(await guest.executeJavaScript("document.getElementById('fixture').textContent"), 'Retained')
+      const closed = once(guest, 'destroyed', { signal })
+      await click('.project-page:not([hidden]) .workspace-tab:has([aria-selected=true]) .tab-close')
       await closed
+      await click('.project-page:not([hidden]) .workspace-tab:has([aria-selected=true]) .tab-close')
+      await click('#workspace-close')
       assert(guest.isDestroyed())
     } finally {
       server.closeAllConnections()

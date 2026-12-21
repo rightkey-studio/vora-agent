@@ -11,7 +11,7 @@ projectId + name            -> files/download -> fileId
 
 files/* 服务处理授权目录根层的普通文件。上传使用流式复制，完成后通过硬链接发布新文件。目标卷需要支持硬链接。重名、链接或非法文件名会使操作失败。下载返回文件授权。files/read 每次最多读取 1 MiB。media 支持单个字节范围、后缀和完整请求。范围无效时返回 416。
 
-Host 通过 [createTerminalService](terminal.mjs) 调用 DSH terminalController.openForAgent。ownerFor 逐次核对任务、工作区和 Agent。POSIX 终端沿用该会话的沙箱策略；Windows 交互终端以 `danger-full-access` 启动以避开上游 `dsh-v0.2.2-rc.5` 的 `sandbox-windows-acl` 继承 `IGNORE_CTRL_C` 导致 ConPTY Ctrl-C 失效的问题（Agent 工具调用仍受沙箱约束）。terminal/read 返回最新屏幕，最多 500 行和 256 KiB。传入 after 可等待 revision 更新。取消等待保留终端。terminal/close 和服务关闭负责释放终端。
+用户在工作区手动打开的标签使用[桌面终端](../../apps/desktop/README.md#工作区终端)。Host 通过 [createTerminalService](terminal.mjs) 调用 DSH terminalController.openForAgent。ownerFor 逐次核对任务、工作区和 Agent。POSIX 终端沿用该会话的沙箱策略；Windows 交互终端以 `danger-full-access` 启动以避开上游 `dsh-v0.2.2-rc.5` 的 `sandbox-windows-acl` 继承 `IGNORE_CTRL_C` 导致 ConPTY Ctrl-C 失效的问题（Agent 工具调用仍受沙箱约束）。terminal/read 返回最新屏幕，最多 500 行和 256 KiB。传入 after 可等待 revision 更新。取消等待保留终端。terminal/close 和服务关闭负责释放终端。
 
 ## 项目文件与终端
 

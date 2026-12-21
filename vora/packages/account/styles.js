@@ -15,12 +15,9 @@ export const STYLES = `
 /* With a 40% wide image, -66.667% puts it just left of the line and 166.667% just right of it. */
 @keyframes vora-wire-flow{0%{background-position:-66.667% 0}70%,100%{background-position:166.667% 0}}
 @media (prefers-reduced-motion:reduce){.vora-stage-wire-line i{background-position:50% 0;animation:none}}
-/* The one text field of a sign-in view (DESIGN.md §6.8): surface, 10px, a 1px line-strong edge that only turns muted
-   on focus and error on a refusal; the error is a bubble out of the top-right corner, never a line under the field. */
 .vora-field{position:relative;width:100%}
 .vora-field-input{box-sizing:border-box;width:100%;height:40px;padding:0 14px;border:1px solid var(--vora-line-strong,var(--dsw-alias-border-l3));border-radius:var(--vora-radius-input,10px);background:var(--vora-surface,var(--dsw-alias-bg-layer-1));color:var(--vora-ink,var(--dsw-alias-label-primary));font:inherit;font-size:14px;outline:none;transition:border-color var(--vora-duration-feedback,150ms)}
 .vora-field-input::placeholder{color:var(--vora-faint,var(--dsw-alias-label-tertiary))}
-.vora-field-input:focus{border-color:var(--vora-muted,var(--dsw-alias-label-secondary))}
 .vora-field-input[aria-invalid="true"]{border-color:var(--vora-error,var(--dsw-alias-state-error-primary))}
 .vora-field-input[data-code]{font-variant-numeric:tabular-nums;letter-spacing:.3em;text-align:center}
 .vora-field-input[data-code]::placeholder{letter-spacing:normal}

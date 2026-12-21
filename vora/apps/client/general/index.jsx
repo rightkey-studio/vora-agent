@@ -44,6 +44,7 @@ export function GeneralProvider({ preferences, update, onCommand, notify, childr
     function end() { composing.current = false }
     function key(event) {
       if (reference || event.defaultPrevented || composing.current || event.getModifierState?.('AltGraph')) return
+      if (event.target.closest?.('.project-terminal') && event.ctrlKey && event.code !== 'Backquote') return
       const chord = shortcutOf(event)
       if (!chord || nativeMenuShortcut(chord)) return
       const action = Object.keys(shortcuts).find(key => preferences.shortcuts[key] === chord)

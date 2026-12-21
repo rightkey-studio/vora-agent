@@ -8,8 +8,6 @@
 .task-heading #connection[data-connected=true] { visibility: hidden; width: 0; overflow: hidden; }
 .task-page[data-compact=true] .task-heading { padding-right: 116px; }
 .task-new.vora-button { width: 100%; justify-content: flex-start; gap: 10px; color: var(--vora-ink); }
-.is-collapsed .task-new > span { display: none; }
-.is-collapsed .task-new.vora-button { justify-content: center; }
 .task-stage {
   flex: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0; border-radius: var(--vora-radius-card);
   background: var(--vora-glass-stage); box-shadow: 0 0 0 1px var(--vora-edge-inner); overflow: hidden;
@@ -23,17 +21,30 @@
 .task-dock { position: relative; flex: none; gap: 8px; padding-top: 0; padding-bottom: 16px; }
 .task-empty { margin: 20vh 0 0; color: var(--vora-muted); font-size: var(--vora-body); text-align: center; }
 .task-page[data-start=true] .task-scroll { display: none; }
-.task-page[data-start=true] .task-stage { overflow-y: auto; }
-.task-page[data-start=true] .task-dock {
-  margin-block: auto; padding-block: 54px 24px;
-  max-width: min(100%, calc(86.5% + 2 * var(--task-gutter)), calc(1080px + 2 * var(--task-gutter)));
+/* The hero keeps the stage's centre whatever stands above the composer, so nothing typed or chosen moves it. */
+.task-page[data-start=true] .task-stage { position: relative; }
+.task-page[data-start=true] .task-dock { margin-top: auto; }
+.task-hero { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px var(--task-gutter) 120px; pointer-events: none; }
+.task-hero > * { pointer-events: auto; }
+.task-hero .task-brand { width: 100%; justify-content: center; }
+.task-dock .vora-hero-start { top: auto; bottom: calc(100% + 16px); left: var(--task-gutter); right: var(--task-gutter); }
+@media (max-height: 760px) { .task-dock .vora-hero-start { display: none; } }
+/* The tray is a strip behind the composer's top edge: the composer keeps its own shape in both modes. */
+.task-entry { position: relative; }
+.task-entry[data-tray=true]::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: calc(40px + var(--vora-radius-composer)); border: 1px solid var(--vora-edge-float); border-bottom: 0;
+  border-radius: var(--vora-radius-composer) var(--vora-radius-composer) 0 0; pointer-events: none; animation: vora-fade var(--vora-panel-in);
 }
-.task-dock .pc-composer { border-radius: var(--vora-radius-composer); border-color: var(--vora-edge-float); }
-.task-dock .pc-composer:has(.pc-input:focus) { border-color: var(--vora-focus); }
-.task-dock .pc-composer-head { margin-top: 12px; }
-.task-dock .vora-hero-start { left:var(--task-gutter); right:var(--task-gutter); top:calc(100% - 12px) }
-.task-dock .task-choice.vora-button { flex: 0 1 auto; min-width: 0; max-width: 180px; gap: 6px; min-height: 32px; padding: 0 8px; font-weight: 500; background: transparent; }
-.task-dock .task-choice.vora-button:hover { background: var(--vora-overlay); }
+.task-tray { display: flex; align-items: center; height: 40px; padding: 0 8px; animation: vora-fade var(--vora-panel-in); }
+/* Both tray triggers are one control: 28px in a 40px strip, so their corners are the composer's less the 6px around them. */
+.task-tray :is(.task-choice.vora-button, .draft-branch) { min-height: 28px; height: 28px; padding: 0 8px; border: 0; border-radius: calc(var(--vora-radius-composer) - 6px); background: transparent; color: var(--vora-muted); }
+.task-tray :is(.task-choice.vora-button, .draft-branch):is(:hover, [data-state=open]) { background: var(--vora-overlay); color: var(--vora-ink); }
+.task-dock .pc-composer { container-type: inline-size; border-radius: var(--vora-radius-composer); border-color: var(--vora-edge-float); }
+.branch-divider { flex:none; height:14px; width:1px; margin:0 4px; background:var(--vora-edge-float) }
+.task-tray .draft-branch { min-width:0; max-width:50%; flex:0 1 auto }
+.draft-branch > span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.draft-branch > svg { flex:none }
+.task-dock .task-choice.vora-button { flex: 0 1 auto; min-width: 0; max-width: 180px; gap: 6px; font-weight: 500; }
 .task-page[data-compact=true] .pc-composer-tools { gap: 2px; }
 .task-page[data-compact=true] .task-choice.vora-button { padding: 0 3px; gap: 2px; }
 .task-dock .task-choice span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -62,8 +73,20 @@
 }
 
 .task-actions { display: flex; align-items: center; gap: 4px; }
-.task-page .pc-composer-tools .pc-select-trigger { min-width: 0; flex-shrink: 1; }
-.task-page .pc-composer-add > .pc-icon-button { width: 36px; height: 36px; border-radius: 50%; background: var(--vora-selected); }
+.task-page .pc-model-controls { display: flex; flex: 1; align-items: center; min-width: 0; gap: inherit; }
+.task-page .pc-model-controls > :first-child { margin-right: auto; }
+@container (width < 490px) {
+  .pc-model-controls .pc-select-trigger[data-variant="bar"] { gap: 2px; padding-inline: 3px; }
+}
+@container (width < 420px) {
+  .pc-composer-tools:has(.pc-select-trigger ~ .pc-select-trigger) { flex-wrap: wrap; height: auto; padding-block: 4px 8px; }
+  .pc-model-controls:has(.pc-select-trigger ~ .pc-select-trigger) { order: -1; flex-basis: 100%; justify-content: space-between; }
+}
+@container (width < 310px) {
+  .pc-model-controls .pc-select-trigger[data-variant="bar"] { padding-inline: 0; }
+  .pc-model-controls .pc-select-trigger > .pc-chevron { display: none; }
+}
+.task-page .pc-composer-tools .pc-icon-button { width: 36px; height: 36px; border-radius: 50%; }
 .task-page .pc-composer-tools .pc-composer-main { flex: none; }
 .task-page .pc-user-text, .task-page .pc-assistant { overflow-wrap: anywhere; }
 .task-page .pc-assistant { white-space: normal; }
@@ -79,9 +102,7 @@
 .task-page .pc-composer-chip { display: flex; gap: 8px; justify-content: space-between; }
 .task-page .pc-composer-chip > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .task-file-preview { max-height: 52vh; white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; }
-.task-page .pc-composer-tools .pc-voice-button { width: 36px; height: 36px; border-radius: 50%; }
 .pc-thumb-open { display: block; padding: 0; border: 0; border-radius: 8px; background: none; cursor: zoom-in; }
-.pc-thumb-open:focus-visible { outline: 1px solid var(--vora-focus); outline-offset: 2px; }
 .vora-dialog.image-preview { width: auto; max-width: min(960px, 100vw - 48px); }
 .image-preview .vora-dialog-body { display: grid; place-items: center; min-height: 0; }
 .image-preview img { max-width: 100%; max-height: min(70dvh, 720px); border-radius: var(--vora-radius-button); object-fit: contain; }

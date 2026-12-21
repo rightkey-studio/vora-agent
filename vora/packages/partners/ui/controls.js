@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { AlertDialog, Checkbox, Select, Switch, Tooltip } from 'radix-ui'
+import { MENU_ROW, attachMenuHighlight } from '../../ui/menu-highlight.mjs'
 import { CheckIcon, ChevronIcon } from './icons.js'
 
 const h = React.createElement
@@ -49,7 +50,8 @@ export function TooltipProvider({ children }) {
 }
 
 // The package's Select over Radix (DESIGN §6.3): `groups` are labelled lists
-// of `{ value, label, note?, disabled?, hint? }`; a disabled option is shown,
+// of `{ value, label, note?, description?, icon?, disabled?, hint? }`; an icon leads its option and, for the chosen
+// one, the trigger; a disabled option is shown,
 // not chosen, and a hint is one that says what to do, its note on a line of its own. Radix values cannot be empty, so callers name
 // a "no choice" option with a value of their own. A busy Select stays focusable
 // and only refuses to open (KB-168). `display` words the chosen option on the
@@ -58,24 +60,24 @@ export function TooltipProvider({ children }) {
 export function PartnerSelect({ label, value, groups, onValueChange, busy = false, placeholder = '请选择', id, display = option => option.label, variant, tone }) {
   const container = React.useContext(PortalContainer)
   const [open, setOpen] = React.useState(false)
-  const trigger = React.useRef(null)
-  const [lift, setLift] = React.useState(6)
   const current = groups.flatMap(group => group.options).find(option => option.value === value)
-  return h(Select.Root, { value, onValueChange, open, onOpenChange: next => {
-    // A toolbar select opens above the whole composer, not over its input row.
-    const box = variant === 'bar' ? trigger.current?.closest('.pc-composer') : null
-    if (next && box) setLift(trigger.current.getBoundingClientRect().top - box.getBoundingClientRect().top + 8)
-    setOpen(next && !busy)
-  } },
-    h(Select.Trigger, { ref: trigger, id, className: 'pc-select-trigger', 'data-variant': variant, 'data-tone': tone, 'aria-label': label, 'aria-busy': busy ? 'true' : undefined, 'aria-disabled': busy ? 'true' : undefined },
+  const detach = React.useRef(null)
+  const viewport = React.useCallback(node => {
+    detach.current?.()
+    detach.current = node ? attachMenuHighlight(node, node.querySelector(':scope > .pc-glide')) : null
+  }, [])
+  return h(Select.Root, { value, onValueChange, open, onOpenChange: next => setOpen(next && !busy) },
+    h(Select.Trigger, { id, className: 'pc-select-trigger', 'data-variant': variant, 'data-tone': tone, 'aria-label': label, 'aria-busy': busy ? 'true' : undefined, 'aria-disabled': busy ? 'true' : undefined },
+      current?.icon ? h(current.icon) : null,
       h('span', { className: 'pc-select-value' }, h(Select.Value, { placeholder }, current ? display(current) : null)),
       h(Select.Icon, { asChild: true }, h(ChevronIcon, { className: 'pc-chevron' }))),
     h(Select.Portal, { container },
-      h(Select.Content, { className: 'pc-menu pc-select-content', position: 'popper', side: variant === 'bar' ? 'top' : 'bottom', align: 'end', sideOffset: variant === 'bar' ? lift : 6, collisionPadding: 12 },
-        h(Select.Viewport, null, groups.map((group, index) => h(Select.Group, { key: group.label ?? index },
+      h(Select.Content, { className: 'pc-menu pc-select-content', position: 'popper', side: variant === 'bar' ? 'top' : 'bottom', align: 'end', sideOffset: variant === 'bar' ? 8 : 6, collisionPadding: 12 },
+        h(Select.Viewport, { ref: viewport }, h('span', { className: 'pc-glide', 'aria-hidden': 'true' }), groups.map((group, index) => h(Select.Group, { key: group.label ?? index },
           index > 0 ? h(Select.Separator, { className: 'pc-menu-separator' }) : null,
           group.label ? h(Select.Label, { className: 'pc-menu-label' }, group.label) : null,
-          group.options.map(option => h(Select.Item, { key: option.value, value: option.value, disabled: option.disabled, className: 'pc-menu-item', 'data-kind': option.hint ? 'hint' : option.description ? 'described' : undefined },
+          group.options.map(option => h(Select.Item, { key: option.value, value: option.value, disabled: option.disabled, className: 'pc-menu-item', [MENU_ROW]: '', 'data-kind': option.hint ? 'hint' : option.description ? 'described' : undefined },
+            option.icon ? h(option.icon, { className: 'pc-menu-icon' }) : null,
             h('span', { className: 'pc-menu-text' }, h(Select.ItemText, null, option.label), option.note || option.description ? h('span', { className: 'pc-menu-note' }, option.note ?? option.description) : null),
             h(Select.ItemIndicator, { className: 'pc-menu-check' }, h(CheckIcon))))))))))
 }

@@ -17,6 +17,7 @@ function readColors(probe) {
     pixel.clearRect(0, 0, 1, 1); pixel.fillStyle = getComputedStyle(probe).color; pixel.fillRect(0, 0, 1, 1)
     const [r, g, b, a] = pixel.getImageData(0, 0, 1, 1).data
     out[key] = `rgba(${r},${g},${b},${(a / 255).toFixed(3)})`
+    if (key === 'plate') out.translucentPlate = a < 255
     if (key === 'ink') out.night = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.5
   }
   return out
@@ -178,8 +179,7 @@ export function mountStage(els, hooks) {
     wake()
   })
   resized.observe(box)
-  // The theme can change while the page is open, by whatever means it uses: a watcher whose colour follows the ink
-  // token transitions for a moment, and its transitionend says the colours changed.
+  // The wallpaper slider can change the node fill without changing the ink.
   const watch = Object.assign(document.createElement('span'), { className: 'skm-probe skm-probe-watch' })
   watch.setAttribute('aria-hidden', 'true')
   probe.after(watch)

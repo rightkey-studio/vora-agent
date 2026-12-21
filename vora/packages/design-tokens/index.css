@@ -40,7 +40,6 @@
   --vora-primary: var(--vora-default-ink);
   --vora-primary-hover: #000;
   --vora-on-primary: #fff;
-  --vora-focus: #646464;
   --vora-frame: #111;
   --vora-on-media: #fff;
   --vora-accent: var(--vora-primary);
@@ -66,7 +65,14 @@
   --vora-glass-shadow: 0 8px 28px rgb(0 0 0 / 12%);
   --vora-glass-shell: var(--vora-shell);
   --vora-glass-stage: var(--vora-stage);
-  --vora-composer-solid: light-dark(var(--vora-canvas), var(--vora-surface));
+  --vora-page-surface: var(--vora-surface);
+  --vora-page-control: var(--vora-control);
+  --vora-page-overlay: var(--vora-overlay);
+  --vora-page-line: var(--vora-line);
+  --vora-page-line-strong: var(--vora-line-strong);
+  --vora-page-raised: var(--vora-raised);
+  --vora-page-raised-shadow: var(--vora-raised-shadow);
+  --vora-composer-solid: var(--vora-shell);
   --vora-composer: var(--vora-composer-solid);
   --vora-glass-thin: rgb(255 255 255 / 42%);
   --vora-glass-bar: rgb(255 255 255 / 50%);
@@ -111,6 +117,7 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
   --vora-canvas: #0a0a0a;
+  --vora-shell: #111115;
   --vora-surface: #181818;
   --vora-control: #202020;
   --vora-overlay: #262626;
@@ -123,9 +130,8 @@
   --vora-muted: #aaa;
   --vora-primary-hover: #fff;
   --vora-on-primary: #111;
-  --vora-focus: #d4d4d4;
-  --vora-raised: #1d1d1d;
-  --vora-raised-shadow: inset 0 1px #383838, inset 0 0 0 1px #2a2a2a, 0 1px 3px rgb(0 0 0 / 30%);
+  --vora-raised: #15151a;
+  --vora-raised-shadow: inset 0 1px #313136, inset 0 0 0 1px #232329, 0 1px 3px rgb(0 0 0 / 30%);
   --vora-error: #ff9592;
   --vora-success: #3dd68c;
   --vora-warning: #ffca16;
@@ -148,6 +154,7 @@
 }
 
 :root[data-custom-background] {
+  --vora-shell: var(--vora-surface);
   --vora-surface: light-dark(color-mix(in srgb, var(--vora-canvas), var(--vora-ink) 3%), color-mix(in srgb, var(--vora-canvas), var(--vora-ink) 6%));
   --vora-control: color-mix(in srgb, var(--vora-canvas), var(--vora-ink) 9%);
   --vora-overlay: color-mix(in srgb, var(--vora-canvas), var(--vora-ink) 13%);
@@ -159,11 +166,9 @@
   --vora-faint: color-mix(in srgb, var(--vora-ink) 54%, var(--vora-canvas));
   --vora-line: color-mix(in srgb, var(--vora-ink) 16%, var(--vora-canvas));
   --vora-line-strong: var(--vora-faint);
-  --vora-focus: var(--vora-muted);
 }
 :root[data-custom-accent] {
   --vora-primary-hover: color-mix(in srgb, var(--vora-primary) 90%, var(--vora-hover-target));
-  --vora-focus: var(--vora-primary);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -190,11 +195,13 @@ h1, h2, h3 {
 }
 code, pre, kbd, .vora-mono { font-family: var(--vora-font-mono); }
 time, .vora-mono, .vora-number { font-variant-numeric: tabular-nums; }
-button:focus-visible, a:focus-visible, input[type=color]:focus-visible {
-  outline: 1px solid var(--vora-focus);
-  outline-offset: -2px;
+/* U-034: keyboard navigation uses a wash. Text fields keep their resting edge. */
+@media (forced-colors: none) {
+  :focus { outline: none; }
+  :where(button, a, [role="slider"], input[type="color"]):focus-visible {
+    background-image: linear-gradient(var(--vora-hover), var(--vora-hover));
+  }
 }
-:where(input, textarea):focus { outline: none; border-color: var(--vora-focus); }
 ::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
 ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
 ::-webkit-scrollbar-track { margin-block: var(--vora-scrollbar-inset, 12px); }
@@ -208,6 +215,19 @@ h1, h2, h3 { text-wrap: balance; }
   --vora-glass-shell: transparent;
   --vora-composer: var(--vora-glass-thin);
   --vora-glass-stage: color-mix(in srgb, var(--vora-stage) calc(var(--vora-wallpaper-opacity) / 2), transparent);
+}
+@supports (backdrop-filter: blur(1px)) {
+  @media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
+    :root[data-wallpaper="true"] {
+      --vora-page-surface: color-mix(in srgb, var(--vora-surface) var(--vora-wallpaper-opacity), var(--vora-hover));
+      --vora-page-control: color-mix(in srgb, var(--vora-control) var(--vora-wallpaper-opacity), color-mix(in srgb, var(--vora-ink) 9%, transparent));
+      --vora-page-overlay: var(--vora-hover);
+      --vora-page-line: var(--vora-edge-card);
+      --vora-page-line-strong: color-mix(in srgb, var(--vora-ink) 24%, transparent);
+      --vora-page-raised: color-mix(in srgb, var(--vora-raised) var(--vora-wallpaper-opacity), color-mix(in srgb, var(--vora-ink) 12%, transparent));
+      --vora-page-raised-shadow: inset 0 0 0 1px var(--vora-edge-rail), 0 1px 3px var(--vora-edge-float);
+    }
+  }
 }
 :root[data-wallpaper="true"] body::before {
   content: "";

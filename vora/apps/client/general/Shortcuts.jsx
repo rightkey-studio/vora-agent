@@ -10,7 +10,7 @@ const labels = {
   find: ['搜索快捷键', 'Search shortcuts'], clear: ['清空搜索', 'Clear search'],
   empty: ['没有匹配的快捷键', 'No matching shortcuts'], app: ['应用操作', 'Application'],
   shortcuts: ['快捷键速查', 'Shortcut reference'], newChat: ['新会话', 'New session'],
-  collapse: ['展开 / 收起左侧栏', 'Toggle left sidebar'], search: ['搜索会话', 'Search sessions'],
+  collapse: ['展开 / 折叠导航', 'Toggle navigation'], search: ['搜索会话', 'Search sessions'],
   addWorkspace: ['添加工作区', 'Add workspace'], rename: ['重命名会话', 'Rename session'],
   settings: ['打开设置', 'Open settings'], openLocal: ['在本地打开', 'Open locally'],
   toggleRight: ['展开 / 收起右侧栏', 'Toggle right sidebar'], split: ['切换分栏', 'Toggle split view'],

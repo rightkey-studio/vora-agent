@@ -1,5 +1,5 @@
 /** Vora desktop primitives, adapted from Assistant controls and composer. */
-import React, { createContext, forwardRef, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import React, { createContext, forwardRef, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ContextMenu as Context, Dialog as Modal, DropdownMenu as Dropdown, ScrollArea as Scroll, Select as Choice, Toast as Notice, Tooltip as Hint } from 'radix-ui'
 import { Icon } from '../icons/index.jsx'
 import { attachMenuHighlight } from './menu-highlight.mjs'
@@ -179,9 +179,36 @@ export const ScrollArea = forwardRef(function ScrollArea({ className, children, 
 })
 
 /** Shared draft input, preserving composition and multiline keyboard input. */
+/**
+ * One choice among a few short options (DESIGN.md §6.4): arrow keys and WASD move and choose.
+ * @param {object} props `options` are `{ value, label }`; `label` names the group.
+ * @returns {React.ReactElement} A radio group with a sliding thumb under the chosen option.
+ */
+export function Segmented({ options, value, onValueChange, label, disabled, className }) {
+  const track = useRef(null)
+  useLayoutEffect(() => {
+    const chosen = track.current.querySelector('[aria-checked="true"]')
+    track.current.style.setProperty('--segment-left', (chosen?.offsetLeft ?? 0) + 'px')
+    track.current.style.setProperty('--segment-width', (chosen?.offsetWidth ?? 0) + 'px')
+  }, [value, options])
+  function onKeyDown(event) {
+    const step = { ArrowRight: 1, ArrowDown: 1, d: 1, s: 1, ArrowLeft: -1, ArrowUp: -1, a: -1, w: -1 }[event.key]
+    if (!step || event.metaKey || event.ctrlKey || event.altKey) return
+    event.preventDefault()
+    const next = options[(options.findIndex(item => item.value === value) + step + options.length) % options.length]
+    onValueChange(next.value)
+    track.current.querySelector(`[data-value="${CSS.escape(next.value)}"]`)?.focus()
+  }
+  return <div ref={track} role="radiogroup" aria-label={label} className={classes('vora-segmented', className)} onKeyDown={onKeyDown}>
+    <span className="vora-segmented-thumb" aria-hidden="true" />
+    {options.map(item => <button key={item.value} type="button" role="radio" data-value={item.value} aria-checked={item.value === value}
+      tabIndex={item.value === value ? 0 : -1} disabled={disabled} onClick={() => { if (item.value !== value) onValueChange(item.value) }}>{item.label}</button>)}
+  </div>
+}
+
 export const Composer = forwardRef(function Composer({
   id, value, onChange, onSend, InputComponent, chatId, lang, onNotice, onMention, sendId, sendLabel = '发送', sendDisabled, placeholder, disabled,
-  header, leading, children, mainAction, className, expandLabel = '展开输入框', shrinkLabel = '收起输入框', ...props
+  leading, children, mainAction, className, expandLabel = '展开输入框', shrinkLabel = '收起输入框', ...props
 }, ref) {
   const [large, setLarge] = useState(false)
   const stop = sendId === 'stop'
@@ -194,7 +221,6 @@ export const Composer = forwardRef(function Composer({
     },
   }
   return <div className={classes('pc-composer', className)} data-large={large}>
-    {header && <div className="pc-composer-head">{header}</div>}
     <Tooltip label={large ? shrinkLabel : expandLabel}>
       <Button size="icon" variant="ghost" className="pc-composer-size" aria-label={large ? shrinkLabel : expandLabel}
         aria-expanded={large} onClick={() => setLarge(!large)}><Icon name={large ? 'shrink' : 'expand'} size={14} /></Button>

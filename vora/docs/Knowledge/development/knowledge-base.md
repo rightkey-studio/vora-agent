@@ -3212,8 +3212,36 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - `Button` 的纯图标自动提示和 `Menu`、`Dialog` 的提示只在 `UIProvider` 内启用；单元测试里直接渲染组件时没有 `TooltipProvider`，无条件包 `Tooltip` 会抛错。
 - `client.source.js` 的样式写在单行 JS 字符串里，插入换行会让 esbuild 报 `Unterminated string literal`；改后运行 `npm run build:clients` 生成 `client.js`。
 - `Dialog` 有 `footer` 时默认不渲染右上角关闭按钮；底部没有取消类按钮的弹窗要显式传 `closeButton`。
-- 输入框的弹层用 `composerAnchor()`（`packages/partners/ui/composer-tools.js`）锚到 `.pc-composer` 上沿；Radix `Select` 没有自定义锚点，工具栏下拉在打开时按触发器到输入框上沿的距离设置 `sideOffset`。
+- 输入框里随打字出现的建议（`/` 命令与技能）用 `composerAnchor()`（`packages/partners/ui/composer-tools.js`）锚到 `.pc-composer` 上沿，不盖住正在打的字。工具栏按钮的菜单（添加、模型、审批方式）锚在各自按钮上、向上 8px 弹出（2026-12-21 用户纠正：菜单和按钮之间隔着整块输入区，看上去像错位）。
 - 带入场动画的玻璃弹层在动画期间 `backdrop-filter` 不生效，截图要等动画结束（约 1.5 秒）再截，否则会误判为背后文字透出。
 - `independent/profile/generate.test.mjs` 的「reviewed bundles」用例在提交这批改动时失败（期望 5 个 bundle，实际 0 个）；该用例和它读取的文件不在界面改动范围内，原因未查，待单独处理。
 - 复核配色令牌时，用同一窗口尺寸比较清理前后的浅色、深色和一套自定义前景与背景。只看默认主题发现不了自定义弱文字丢失的情况。空会话的推荐项会随机变化，比较时只排除推荐项区域。
 - 在隐藏的 Electron 测试窗口里连续截取设置页与会话时，关闭弹窗后可能仍停留在动画帧。测试窗口调用 `webContents.setBackgroundThrottling(false)`，等弹窗卸载后再用 `capturePage`。此设置只用于测试。
+
+## KB-330：验证工作区网页在切换标签后保留状态
+
+- 适用范围为独立桌面端的 [网页预览](../../../apps/desktop/preview.mjs) 与 [工作区验收](../../../apps/desktop/workspace-test.mjs)。在 macOS arm64、Electron 44.7.0 验证。
+- 隐藏 React 面板无法遮住单独挂载的 `WebContentsView`。从窗口移除原生视图并保留它的引用，再挂回同一个视图，可以保留网页脚本和 DOM 状态。关闭标签才调用 `webContents.close()`。切换时，旧标签延迟到达的隐藏请求只能移除它自己的视图。
+- 验收时在本机测试页改写 DOM，再打开第二个独立网页，折叠并恢复工作区，回到第一个标签。检查挂载对象、分区隔离和改写内容，最后检查关闭该标签后原页面触发 `destroyed`。只核对 URL 发现不了网页被重载。
+
+## KB-331：验证工作区终端的交互和目录
+
+- 在 macOS arm64、Electron 44.7.0 验证。项目提示符可能自带目录名，键盘输入也会回显。检查目录时让子进程把前缀与实际工作目录拼接后输出，断言只会出现在运行结果里的连续文本。中断长命令后再运行一次计算并检查结果，看到 `^C` 不能确认前台程序已退出。
+- [工作区界面测试](../../../independent/workspace-visual.mjs)使用临时主目录和项目，检查光标编辑、补全、Vim 进出备用屏幕、切换终端后未提交的输入和退出重开。[桌面自检](../../../apps/desktop/workspace-test.mjs)另走真实的主窗口 IPC，检查粘贴、项目目录与中断。隔离目录不会加载用户的 Shell 配置，用户配置相关的启动警告需要单独核对。
+
+## KB-332：在 Base UI Combobox 面板旁展开二级菜单
+
+- 适用范围为输入框工具栏的模型面板（[composer-tools.js](../../../packages/partners/ui/composer-tools.js) 的 `ModelPicker`）。在 macOS arm64 开发版实机验证，Windows 未验证。
+- 二级菜单渲染成 `Combobox.Positioner` 里、`Combobox.Popup` 的兄弟节点，按行相对 Positioner 的位置绝对定位。放进 Popup 会被面板的 `overflow` 裁掉，嵌在带 `backdrop-filter` 的面板里模糊也会失效；另开一个 Portal 则点它会被 Combobox 当成点到外面而关掉面板。兄弟节点仍在 Positioner 内，点击和键盘聚焦都不会关闭面板。
+- 菜单项在 `pointerdown` 时阻止默认行为，指针操作期间焦点留在搜索框，方向键继续在列表里移动；键盘用户按 → 才把焦点移进菜单，← 或 Esc 回到搜索框并停止冒泡，面板保持打开。
+- 新对话页的品牌区绝对定位在面板正中，不参与输入坞的布局；示例提示和项目托盘的出现与消失都不会让它移动。把它放进文档流时，输入第一个字（示例提示消失）品牌就会跳一下。
+
+## KB-333：会话菜单接入统一动效与导航整体折叠
+
+- 适用范围为独立客户端的会话输入框菜单（[conversation.css](../../../apps/client/conversation/conversation.css) 的 `.pc-menu`）和窗口外壳（[shell.css](../../../apps/client/shell.css)）。在 macOS arm64 开发版实机验证，Windows 未验证。
+- 悬停滑块只有 [menu-highlight.mjs](../../../packages/ui/menu-highlight.mjs) 一份实现。伙伴组件原先另有一份只差时长令牌的副本（80ms），是会话菜单滑动发涩的原因之一；另外两个原因是行间没有间距、行高不一时滑块高度瞬间跳变。新增成列菜单时给行加 `data-menu-row`、容器里放一个 `.pc-glide` 或 `.vora-highlight`，不让行自己用 `:hover` 换底色。
+- Base UI 的弹层在关闭时先加 `data-closed` 并等 CSS 动画播完再卸载，`pop-out` 写在 `[data-closed]` 上即可；Radix Select 的内容关闭时立即卸载，收回动效播不出来。
+- 展开行（悬停才显示说明）的高度不做过渡：滑块脚本在设置 `data-menu-active` 之后才量行高，同一帧里旧行收起、新行展开，滑块落点正确。给高度加过渡会让滑块量到中间值。
+- macOS 下折叠按钮原来放在导航栏里、靠 88px 左内边距避开红绿灯；窄栏对子元素居中时这个超宽容器被整体左移，按钮落到绿灯上。现在按钮是外壳的直接子元素，位置由 `--nav-button-end` 决定，标题栏和内容顶带用同一个变量让开它。
+- 主面板的网格在紧凑对话面板之外始终是三列，且第一列只用长度（`100%`、`clamp(…)`、`0px`）：`grid-template-columns` 只有在列数相同、对应列都是长度时才会插值，`minmax(0,1fr)` 与长度之间只会瞬间切换。拖动分隔条时给容器加 `data-resizing` 关掉过渡，否则宽度会追着指针走。
+- 元素从 `hidden` 变回显示时 CSS 动画会重播；在一个正显示的元素上换 `animation-name` 也会重播。新标签页的入场标记因此保留到切走为止，不在动画结束时摘掉。

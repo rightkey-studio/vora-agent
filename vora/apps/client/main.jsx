@@ -15,6 +15,8 @@ import { attachMenuHighlight } from '../../packages/ui/menu-highlight.mjs'
 import { Icon } from '../../packages/icons/index.jsx'
 import { AvatarCache, PartnerAvatar, createAvatarCache } from '../../packages/partners/ui/avatars.js'
 import { plainText } from '../../packages/partners/ui/timeline.js'
+import { Splitter } from './workspace/Splitter.jsx'
+import { RailDivider } from './RailDivider.jsx'
 import { Workspace } from './workspace/Workspace.jsx'
 import { Automation } from './automation/index.jsx'
 import { ChatSearch } from './conversation/ChatSearch.jsx'
@@ -100,7 +102,7 @@ function PartnerLabel({ item, t }) {
   </span>
 }
 
-function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, collapsed, visit, target, manage, showSettings, toggle, setPortal, edit, setEdit }) {
+function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidden, visit, target, manage, showSettings, setPortal, edit, setEdit }) {
   const [avatars] = useState(() => createAvatarCache(partnerId => window.vora.request('partners/avatar', { partnerId })))
   const [rows, setRows] = useState({ partners: [], projects: [], dialogues: [] })
   const [failed, setFailed] = useState(false)
@@ -202,23 +204,21 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, colla
       aria-current={selected ? 'page' : undefined} data-menu-row="" onClick={action}>
       <Icon name={icon} size={16} absoluteStrokeWidth={false} /><span>{label}</span>
     </Button>
-    if (collapsed) return <Tooltip key={id} label={label} side="right">{button}</Tooltip>
     if (!menu) return React.cloneElement(button, { key: id })
     return <div key={id} className="chat-item">
       <ContextMenu items={menu}>{button}</ContextMenu>
       <Menu align="end" items={menu} trigger={<Button size="icon" variant="ghost" aria-label={t.more}><Icon name="more" size={14} /></Button>} />
     </div>
   }
-  return <aside className="side-rail">
-    <div className="rail-top"><Tool id="collapse" icon="panelLeft" label={collapsed ? t.expand : t.collapse} action={toggle} /></div>
+  return <aside className="side-rail" inert={hidden ? '' : undefined}>
     <ScrollArea className="rail-scroll">
       <div id="task-create" ref={setPortal} />
-      {edit && prefs && !collapsed ? <NavigationEditor pages={apps} t={t} prefs={prefs} save={save} close={() => setEdit(false)} />
+      {edit && prefs ? <NavigationEditor pages={apps} t={t} prefs={prefs} save={save} close={() => setEdit(false)} />
         : <nav className="nav-rows" aria-label={t.navigation}>
           <span ref={glide} className="vora-highlight" aria-hidden="true" />
           {apps.filter(page => page.placement === 'top' && page.id !== 'plugins').map(page =>
             row('nav-' + page.id, t[page.id], page.icon, active === page.id, () => visit(page.id)))}
-          <Menu side="right" align="start" tooltip={collapsed ? t.more : undefined}
+          <Menu side="right" align="start"
             trigger={<Button id="nav-more" variant="ghost" className="nav-row" data-menu-row="" aria-label={t.more}
               aria-current={more.some(item => item.id === active) ? 'page' : undefined}>
               <Icon name="more" size={16} absoluteStrokeWidth={false} /><span>{t.more}</span>
@@ -229,68 +229,57 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, colla
                 onSelect: () => { setEdit(true) } }]} />
         </nav>}
       {failed && <span role="alert">{t.unable}</span>}
-      {collapsed ? <>
-          <span className="rail-divider" aria-hidden="true" />
-          {rows.partners[0] ? <Tooltip label={rows.partners[0].name} side="right">
-            <Button id="nav-partners" variant="ghost" className="nav-row rail-partner" aria-label={rows.partners[0].name}
-              aria-current={active === 'partners' && localStorage.activeChat === rows.partners[0].id ? 'page' : undefined} onClick={() => target(rows.partners[0].id)}>
-              <AvatarCache.Provider value={avatars}><PartnerAvatar partner={rows.partners[0]} /></AvatarCache.Provider>
-            </Button>
-          </Tooltip> : row('nav-partners', t.partners, 'message', active === 'partners', () => visit('partners'))}
-        </> :
-        <>
-          <Group id="partners" {...{ t, prefs, save }} action={<Tool id="add-partner" label={t.createPartner} icon="plus" action={() => manage({ createPartner: true })} />}>
-            {rows.partners.map((item, index) =>
-              <div key={item.id} className="partner-item">
-              <Button aria-current={active === 'partners' && localStorage.activeChat === item.id ? 'page' : undefined} id={index ? undefined : 'nav-partners'} variant="ghost" className="partner-row"
-                onClick={() => target(item.id)}>
-                <AvatarCache.Provider value={avatars}><PartnerAvatar partner={item} /></AvatarCache.Provider>
-                <PartnerLabel item={item} t={t} />
+      <Group id="partners" {...{ t, prefs, save }} action={<Tool id="add-partner" label={t.createPartner} icon="plus" action={() => manage({ createPartner: true })} />}>
+        {rows.partners.map((item, index) =>
+          <div key={item.id} className="partner-item">
+          <Button aria-current={active === 'partners' && localStorage.activeChat === item.id ? 'page' : undefined} id={index ? undefined : 'nav-partners'} variant="ghost" className="partner-row"
+            onClick={() => target(item.id)}>
+            <AvatarCache.Provider value={avatars}><PartnerAvatar partner={item} /></AvatarCache.Provider>
+            <PartnerLabel item={item} t={t} />
+          </Button>
+          <Tool label={t.manage} icon="settings" action={() => manage({ managePartner: item.id })} />
+          </div>)}
+        {!rows.partners.length && row('nav-partners', t.chat, 'message', active === 'partners', () => visit('partners'))}
+      </Group>
+      <Group id="projects" {...{ t, prefs, save }} action={<Tool id="add-project" label={t.addProject} icon="plus" action={() => setProjectDialog({ mode: 'create' })} />}>
+        {rows.projects.map(item => {
+          const folded = isProjectCollapsed(item.id)
+          const projectTasks = rows.dialogues.filter(task => task.project?.id === item.id)
+          return <div key={item.id} className="project-item">
+            <div className="project-head">
+              <ContextMenu items={projectMenu(item, projectTasks.length)}>
+              <Button id={'project-' + item.id} variant="ghost" className="nav-row" aria-expanded={!folded}
+                data-menu-row="" onClick={() => toggleProject(item.id)}>
+                <Icon name="folder" size={16} absoluteStrokeWidth={false} />
+                <span>{item.name}</span>
+                {item.pinned && <span className="project-pin-dot" aria-hidden="true" />}
+                <Icon name="chevronDown" size={12} className="project-chevron" />
               </Button>
-              <Tool label={t.manage} icon="settings" action={() => manage({ managePartner: item.id })} />
-              </div>)}
-            {!rows.partners.length && row('nav-partners', t.chat, 'message', active === 'partners', () => visit('partners'))}
-          </Group>
-          <Group id="projects" {...{ t, prefs, save }} action={<Tool id="add-project" label={t.addProject} icon="plus" action={() => setProjectDialog({ mode: 'create' })} />}>
-            {rows.projects.map(item => {
-              const folded = isProjectCollapsed(item.id)
-              const projectTasks = rows.dialogues.filter(task => task.project?.id === item.id)
-              return <div key={item.id} className="project-item">
-                <div className="project-head">
-                  <ContextMenu items={projectMenu(item, projectTasks.length)}>
-                  <Button id={'project-' + item.id} variant="ghost" className="nav-row" aria-expanded={!folded}
-                    data-menu-row="" onClick={() => toggleProject(item.id)}>
-                    <Icon name="folder" size={16} absoluteStrokeWidth={false} />
-                    <span>{item.name}</span>
-                    {item.pinned && <span className="project-pin-dot" aria-hidden="true" />}
-                    <Icon name="chevronDown" size={12} className="project-chevron" />
+              </ContextMenu>
+              <div className="project-head-actions">
+                <Menu align="end" trigger={
+                  <Button size="icon" variant="ghost" aria-label={t.projectMenu}><Icon name="more" size={14} /></Button>
+                } items={projectMenu(item, projectTasks.length)} />
+                <Tooltip label={t.newProjectChat}>
+                  <Button size="icon" variant="ghost" aria-label={t.newProjectChat} onClick={() => openProjectDraft(item.id)}>
+                    <Icon name="plus" size={14} />
                   </Button>
-                  </ContextMenu>
-                  <div className="project-head-actions">
-                    <Menu align="end" trigger={
-                      <Button size="icon" variant="ghost" aria-label={t.projectMenu}><Icon name="more" size={14} /></Button>
-                    } items={projectMenu(item, projectTasks.length)} />
-                    <Tooltip label={t.newProjectChat}>
-                      <Button size="icon" variant="ghost" aria-label={t.newProjectChat} onClick={() => openProjectDraft(item.id)}>
-                        <Icon name="plus" size={14} />
-                      </Button>
-                    </Tooltip>
-                  </div>
-                </div>
-                {!folded && projectTasks.length > 0 && <div className="project-chats">
-                  {projectTasks.map(task => row('task-' + task.id, task.title || t.untitled, 'message',
-                    active === 'partners' && localStorage.activeChat === task.id, () => target(task.id), taskMenu(task)))}
-                </div>}
+                </Tooltip>
               </div>
-            })}
-            {!rows.projects.length && <p className="no-chats">{t.noProjects}</p>}
-          </Group>
-          <Group id="dialogues" {...{ t, prefs, save }}>
-            {standaloneDialogues.map(item => row('task-' + item.id, item.title || t.untitled, 'message',
-              active === 'partners' && localStorage.activeChat === item.id, () => target(item.id), taskMenu(item)))}
-            {!standaloneDialogues.length && <p className="no-chats">{t.none}</p>}
-          </Group>
-        </>}
+            </div>
+            {!folded && projectTasks.length > 0 && <div className="project-chats">
+              {projectTasks.map(task => row('task-' + task.id, task.title || t.untitled, 'message',
+                active === 'partners' && localStorage.activeChat === task.id, () => target(task.id), taskMenu(task)))}
+            </div>}
+          </div>
+        })}
+        {!rows.projects.length && <p className="no-chats">{t.noProjects}</p>}
+      </Group>
+      <Group id="dialogues" {...{ t, prefs, save }}>
+        {standaloneDialogues.map(item => row('task-' + item.id, item.title || t.untitled, 'message',
+          active === 'partners' && localStorage.activeChat === item.id, () => target(item.id), taskMenu(item)))}
+        {!standaloneDialogues.length && <p className="no-chats">{t.none}</p>}
+      </Group>
     </ScrollArea>
     {search && <ChatSearch {...{ rows, t, failed, target }} close={() => setSearch(false)} />}
     {projectDialog && <ProjectDialog mode={projectDialog.mode} project={projectDialog.project} lang={lang} notify={notify}
@@ -313,8 +302,8 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, colla
         onKeyDown={event => { if (event.key === 'Enter' && taskDialog.title.trim() && !event.nativeEvent.isComposing) void changeTask('rename', taskDialog.task, taskDialog.title.trim()) }} />}
     </Dialog>}
     <div className="rail-bottom">
-      <UpdateCard lang={lang} collapsed={collapsed} notify={notify} />
-      <AccountButton {...{ collapsed, showSettings }} />
+      <UpdateCard lang={lang} notify={notify} />
+      <AccountButton showSettings={showSettings} />
     </div>
   </aside>
 }
@@ -322,11 +311,10 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, colla
 function rosterChanged() { window.dispatchEvent(new Event('vora:roster-change')) }
 
 function Shell() {
-  const [projectId, setProjectId] = useState()
+  const [context, setContext] = useState({})
+  const [edits, setEdits] = useState(new Map())
   const [search, setSearch] = useState(false)
   const [workspacePage, setWorkspacePage] = useState(null)
-  const chatProject = useRef()
-  const workspaceProject = useRef()
   const [full, setFull] = useState(false)
   const [workspaceMounted, setWorkspaceMounted] = useState(false)
   const [chatId, setChatId] = useState(localStorage.activeChat)
@@ -367,7 +355,7 @@ function Shell() {
   const split = workspaceOpen && !full && canSplit
   const taskVisible = active === 'partners' || compact || split
   const other = pages.find(item => item.id === active && item.id === 'schedules')
-  function visit(id, workspaceId) {
+  function visit(id) {
     if (id === 'plugins') {
       setSettingsTab('plugins')
       setSettings(true)
@@ -375,7 +363,6 @@ function Shell() {
     }
     if (id === 'workspace') {
       setWorkspaceMounted(true)
-      setProjectId(workspaceId)
       setFull(false)
     }
     if (pages.some(page => page.companion && page.id === id)) setMounted(ids => ids.includes(id) ? ids : [...ids, id])
@@ -401,26 +388,26 @@ function Shell() {
       case 'search': return setSearch(true)
       case 'rename': return manage({ rename: true })
       case 'openLocal': {
-        const workspaceId = workspaceOpen ? workspaceProject.current : chatProject.current
+        const workspaceId = context.project?.id
         if (!workspaceId) return notify(t.chooseProject)
         return void request('project-files/reveal', { workspaceId, path: '' }).catch(() => notify(t.generalError))
       }
       case 'toggleRight':
         if (workspaceOpen) return openTask()
         if (inContent) return panel ? closePanel() : small ? expand() : setPanel(true)
-        return visit('workspace', chatProject.current)
+        return visit('workspace')
       case 'split':
       case 'fullscreen':
         if (!canSplit) return notify(t.needsSpace)
-        if (!workspaceOpen) visit('workspace', chatProject.current)
+        if (!workspaceOpen) visit('workspace')
         return setFull(action === 'fullscreen' && (!workspaceOpen || !full))
       case 'files':
       case 'browser':
       case 'terminal':
-        if (!workspaceOpen) visit('workspace', chatProject.current)
+        if (!workspaceOpen) visit('workspace')
         return setWorkspacePage({ action })
       case 'closePage':
-        if (workspaceOpen) return openTask()
+        if (workspaceOpen) return setWorkspacePage({ action })
         if (panel) return closePanel()
         if (back) return visit(back)
         return false
@@ -501,9 +488,9 @@ function Shell() {
     function key(event) {
       if (event.defaultPrevented || event.isComposing || settings ||
           document.querySelector('[role=menu],[role=listbox],[role=dialog]')) return
-      if (event.key !== 'Escape') return
+      if (event.key !== 'Escape' || event.target.closest?.('.project-terminal')) return
       if (edit) { setEdit(false); focus('nav-more') }
-      else if (workspaceOpen) { openTask(); focus('open-workspace') }
+      else if (workspaceOpen) { openTask(); requestAnimationFrame(() => focus('open-workspace')) }
       else if (panel) closePanel()
       else if (back) { visit(back); focus('panel-toggle') }
       else return
@@ -515,9 +502,11 @@ function Shell() {
   return <GeneralProvider {...{ preferences, notify, update }} onCommand={command}>
     <div className={'app-shell' + (collapsed ? ' is-collapsed' : '')}>
     <Login />
-    <Sidebar {...{ t, search, setSearch, pages, prefs, save, active, collapsed, visit, manage, showSettings, setPortal, edit, setEdit }}
-      lang={preferences.lang} target={targetChat} toggle={() => update({ collapsed: !collapsed })} />
-    <main className="app-stage" data-panel={compact} data-split={split} data-banded={Boolean(other) || undefined}>
+    <div className="rail-top"><Tool id="collapse" icon="panelLeft" label={collapsed ? t.expand : t.collapse} action={() => update({ collapsed: !collapsed })} /></div>
+    <Sidebar {...{ t, search, setSearch, pages, prefs, save, active, visit, manage, showSettings, setPortal, edit, setEdit }}
+      lang={preferences.lang} target={targetChat} hidden={collapsed} />
+    {!collapsed && <RailDivider lang={preferences.lang} />}
+    <main className="app-stage" data-panel={compact} data-split={split} data-full={(workspaceOpen && !split) || undefined} data-banded={Boolean(other) || workspaceOpen || undefined}>
       {other && <section className="content-page" data-compact-side={compact || undefined}>
         <header className="content-band"><h1>{t[other.id]}</h1></header>
         <div className="share-stage"><Recover key={active} t={t}><other.Page lang={preferences.lang} chatId={chatId} onOpenChat={targetChat} /></Recover></div>
@@ -530,11 +519,11 @@ function Shell() {
           </Button>}
         </section>)}
       <div className="task-holder" hidden={!taskVisible} data-compact={compact}>
-        {portal && <Recover t={t}><Task projectRef={chatProject} lang={preferences.lang} settingsOpen={settings}
+        {portal && <Recover t={t}><Task onContext={setContext} edits={edits} lang={preferences.lang} settingsOpen={settings}
           openProviders={() => { setSettingsTab('providers'); setSettings(true) }} visible={taskVisible} compact={compact}
           workspaceOpen={workspaceOpen}
-          onWorkspace={workspace => workspaceOpen ? openTask() : visit('workspace', workspace?.id)}
-          notify={notify} onOpen={openTask} target={target} collapsed={collapsed} /></Recover>}
+          onWorkspace={() => visit('workspace')}
+          notify={notify} onOpen={openTask} target={target} /></Recover>}
         {compact && <div className="panel-tools">
           <Tool id="panel-expand" label={t.full} icon="expand" action={expand} />
           <Tool id="panel-close" label={t.close} icon="close" action={closePanel} />
@@ -542,11 +531,13 @@ function Shell() {
         {back && <Button id="content-back" className="back-link" size="sm" onClick={() => visit(back)}>
           <Icon name="chevronLeft" size={14} />{preferences.lang === 'zh' ? '返回' : 'Back to '}{t[back]}</Button>}
       </div>
+      {split && <Splitter lang={preferences.lang} />}
       {workspaceMounted && <div className="workspace-panel" hidden={!workspaceOpen}>
-        <Recover t={t}><Workspace lang={preferences.lang} chatId={chatId} visible={workspaceOpen} notify={notify}
-          initialWorkspaceId={projectId} projectRef={workspaceProject} pageRequest={workspacePage} onOpenTask={targetChat} onProjectsChange={rosterChanged} /></Recover>
+        <Recover t={t}><Workspace lang={preferences.lang} context={context} visible={workspaceOpen} notify={notify}
+          pageRequest={workspacePage} setEdits={setEdits} consume={setWorkspacePage} collapse={openTask} /></Recover>
         <div className="panel-tools">
-          {canSplit && <Tool id="workspace-expand" label={split ? t.fullPanel : t.split} icon={split ? 'expand' : 'shrink'} action={() => setFull(!full)} />}
+          {canSplit && <Tool id="workspace-expand" label={split ? t.fullPanel : t.split} icon={split ? 'maximizePanel' : 'restorePanel'} action={() => setFull(!full)} />}
+          <Tool id="workspace-close" label={t.closePanel} icon="panelRight" action={openTask} />
         </div>
       </div>}
       {navError && <div role="alert" className="nav-failure">{t.unable}<Button onClick={load}>{t.retry}</Button></div>}

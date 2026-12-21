@@ -3,13 +3,14 @@ import { nativeMenuShortcut, shortcutLabel } from './general/preferences.mjs'
 import { Examples, modelSession } from './account/index.jsx'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Button, Composer, Dialog, Menu, ScrollArea, Tooltip } from '../../packages/ui/index.jsx'
+import { Button, Composer, Dialog, Menu, ScrollArea, Segmented, Tooltip } from '../../packages/ui/index.jsx'
 import { Icon } from '../../packages/icons/index.jsx'
 import { AddPicker, ModelControls, SuggestingInput, commandOf } from '../../packages/partners/ui/composer-tools.js'
 import { AvatarCache, PartnerAvatar, createAvatarCache } from '../../packages/partners/ui/avatars.js'
 import { PortalContainer, TooltipProvider } from '../../packages/partners/ui/controls.js'
 import { taskSession, initial } from './conversation/session.mjs'
 import { Files, PartnerSide, QuestionCard, QueuePanel, StoredImage, WorkingLamp } from './conversation/Cards.mjs'
+import { Branch } from './conversation/Branch.jsx'
 import { Actions } from './conversation/Actions.jsx'
 import { VoiceButton } from './conversation/VoiceButton.jsx'
 import { Timeline } from './conversation/Timeline.jsx'
@@ -21,7 +22,7 @@ import './task.css'
 
 const labels = {
   zh: {
-    workspace: '打开工作区', closeWorkspace: '收起工作区', finishDraft: '请先处理当前草稿', manage: '伙伴设置',
+    workspace: '打开工作区', finishDraft: '请先处理当前草稿', manage: '伙伴设置',
     renameUnavailable: '请先打开已有的对话。', rename: '重命名', archive: '归档', delete: '删除任务', deleteWarning: '这项操作将永久删除任务记录。', more: '更多操作',
     configure: '设置模型', reload: '重新读取模型',
     copied: '已复制', preview: '预览', closePreview: '关闭', turnFailed: '这一轮没有完成', missing: '找不到文件或消息，请检查项目和访问权限', unavailable: '暂时无法连接',
@@ -37,12 +38,12 @@ const labels = {
     messages: '任务消息',
     unknown: '发送结果未知，请稍后重试', queued: '消息已排队',
     failed: '操作未完成，请检查连接后重试', conflict: '草稿已更改，请核对后重试',
-    dialogue: '对话', attach: '添加附件', remove: '移除', model: '选择模型', effort: '思考档位',
+    dialogue: '对话', project: '项目', mode: '工作方式', newProject: '新建项目…', attach: '添加附件', remove: '移除', model: '选择模型', effort: '思考档位',
     ask: '请求批准', auto: '帮我批准', full: '完全访问', work: '工作过程', interrupted: '已停止',
     tool: '工具', notice: '任务状态已更新', tooLarge: '附件过大，请选择较小的文件',
   },
   en: {
-    workspace: 'Open workspace', closeWorkspace: 'Close workspace', finishDraft: 'Finish your current draft first', manage: 'Partner settings',
+    workspace: 'Open workspace', finishDraft: 'Finish your current draft first', manage: 'Partner settings',
     renameUnavailable: 'Open an existing chat first.', rename: 'Rename', archive: 'Archive', delete: 'Delete task', deleteWarning: 'This permanently deletes task history.', more: 'More actions',
     copied: 'Copied', preview: 'Preview', closePreview: 'Close', turnFailed: 'This turn did not finish', missing: 'File or message unavailable. Check project access.', unavailable: 'Unavailable',
     compacted: 'Context compacted', unchanged: 'No compaction needed', paused: 'Partner paused', resume: 'Resume',
@@ -57,7 +58,7 @@ const labels = {
     messages: 'Task messages',
     unknown: 'Delivery unknown. Try again later.', queued: 'Message queued',
     failed: 'Check the connection and try again.', conflict: 'Draft changed. Review and try again.',
-    dialogue: 'Chat', attach: 'Add attachment', remove: 'Remove', model: 'Select model', effort: 'Reasoning effort',
+    dialogue: 'Chat', project: 'Project', mode: 'Work in', newProject: 'New project…', attach: 'Add attachment', remove: 'Remove', model: 'Select model', effort: 'Reasoning effort',
     ask: 'Ask first', auto: 'Auto review', full: 'Full access', work: 'Work details', interrupted: 'Stopped',
     tool: 'Tool', notice: 'Task updated', tooLarge: 'Choose a smaller file.',
   },
@@ -82,7 +83,7 @@ function TaskMenu({ label, items, icon, disabled }) {
 }
 
 /** Keep one editor and one Host subscription while the shell changes its placement. */
-export function Task({ projectRef, lang, openProviders, settingsOpen, visible, compact, collapsed, workspaceOpen, onOpen, target, notify, onWorkspace }) {
+export function Task({ onContext, edits, lang, openProviders, settingsOpen, visible, compact, workspaceOpen, onOpen, target, notify, onWorkspace }) {
   const t = labels[lang]
   const { preferences } = useGeneral()
   const [view, render] = useState(initial)
@@ -158,8 +159,8 @@ export function Task({ projectRef, lang, openProviders, settingsOpen, visible, c
     return found ? [{ ...found, base: index === 0 ? './' : (/[\\/]$/.test(folder.path) ? folder.path : folder.path + '/') }] : []
   })
   useLayoutEffect(() => {
-    if (projectRef) projectRef.current = workspace?.id ?? view.linked?.id
-  }, [projectRef, workspace, view.linked])
+    if (ready) onContext?.({ chatId: id, project: workspace && { ...workspace, projectId: chat.task.project.id }, projectId: chat?.task?.project?.id })
+  }, [onContext, ready, id, workspace, chat?.task?.project?.id])
   useLayoutEffect(() => {
     if (ready) document.body.dataset.ready = 'yes'
     if (visible && ready && !sending && !document.querySelector('[role="dialog"]')) input.current?.focus({ preventScroll: true })
@@ -186,6 +187,25 @@ export function Task({ projectRef, lang, openProviders, settingsOpen, visible, c
       input.current?.setSelectionRange(at + inserted.length, at + inserted.length)
     })
   }
+  const draftProject = chat?.task?.project
+  useEffect(() => {
+    if (starting && draftProject) localStorage.setItem('draftProject', draftProject.id)
+  }, [starting, draftProject?.id])
+  const createProject = () => window.dispatchEvent(new Event('vora:create-project'))
+  // Project mode opens where the last new conversation worked; with no project yet, it starts by making one.
+  function startInProject() {
+    const projects = view.projects ?? []
+    const last = projects.find(item => item.id === localStorage.getItem('draftProject')) ?? projects[0]
+    if (last) startIn({ projectId: last.id })
+    else createProject()
+  }
+  // What is typed so far follows the choice of where to work; a change that does not happen puts it back.
+  function startIn(destination) {
+    const session = commands.current
+    const typed = edit ? '' : text
+    if (typed) session.save('')
+    void session.change(destination).catch(session.report).then(() => { if (typed) session.save(typed) })
+  }
   const canSteer = live && !stop && !edit && !quote && !files.length && !images.length
   const steerFirst = canSteer && preferences.busyAction === 'steer'
   function send(alternate = false) {
@@ -194,12 +214,10 @@ export function Task({ projectRef, lang, openProviders, settingsOpen, visible, c
     if (!edit && !files.length && !images.length && !quote && commandOf(text)) return run('compact', true)
     run('send', canSteer && steerFirst !== alternate)
   }
-  const newChat = <Tooltip label={collapsed ? t.create : null}>
-    <Button id="new" className="task-new" variant="ghost" aria-label={t.create} disabled={disabled} onClick={() => run('change')}>
-      <Icon name="addCircle" size={16} absoluteStrokeWidth={false} /><span>{t.create}</span>
-      {!collapsed && <kbd aria-hidden="true">{shortcutLabel(preferences.shortcuts.newChat || (nativeMenuShortcut('KeyN') && 'KeyN'))}</kbd>}
-    </Button>
-  </Tooltip>
+  const newChat = <Button id="new" className="task-new" variant="ghost" aria-label={t.create} disabled={disabled} onClick={() => run('change')}>
+    <Icon name="addCircle" size={16} absoluteStrokeWidth={false} /><span>{t.create}</span>
+    <kbd aria-hidden="true">{shortcutLabel(preferences.shortcuts.newChat || (nativeMenuShortcut('KeyN') && 'KeyN'))}</kbd>
+  </Button>
   const nav = document.getElementById('task-create')
   return <AvatarCache.Provider value={avatars}>
     {nav && createPortal(newChat, nav)}
@@ -218,10 +236,8 @@ export function Task({ projectRef, lang, openProviders, settingsOpen, visible, c
         {!nav && newChat}
         <span id="connection" data-connected={ready}>{t[view.connection]}</span>
         <Actions {...{ view, t, run, call, disabled, notify, dialog, setDialog, live }} />
-        {!compact && onWorkspace && <Tooltip label={workspaceOpen ? t.closeWorkspace : t.workspace}><Button id="open-workspace" size="icon" variant="ghost"
-          aria-label={workspaceOpen ? t.closeWorkspace : t.workspace} aria-pressed={Boolean(workspaceOpen)}
-          disabled={!ready || (!workspaceOpen && Boolean(primaryFolder && !workspace))}
-          onClick={() => onWorkspace(workspace, view.id)}><Icon name="panelRight" size={16} absoluteStrokeWidth={false} /></Button></Tooltip>}
+        {!compact && !workspaceOpen && onWorkspace && <Tooltip label={t.workspace}><Button id="open-workspace" size="icon" variant="ghost"
+          aria-label={t.workspace} disabled={!ready || Boolean(primaryFolder && !workspace)} onClick={onWorkspace}><Icon name="panelRight" size={16} absoluteStrokeWidth={false} /></Button></Tooltip>}
       </header>
       <div className="task-stage">
         <ScrollArea id="messages" ref={scroll} className="task-scroll" aria-label={t.messages} role="log"
@@ -260,8 +276,13 @@ export function Task({ projectRef, lang, openProviders, settingsOpen, visible, c
               <PartnerSide key={row.id}><QuestionCard interaction={row} onAnswer={answer => commands.current.respond(row, answer)} /></PartnerSide>)}
           </div>
         </ScrollArea>
+        {starting && <div className="task-hero">
+          <Brand />
+          <Segmented label={t.mode} disabled={disabled} value={draftProject ? 'project' : 'dialogue'}
+            options={[{ value: 'dialogue', label: t.dialogue }, { value: 'project', label: t.project }]}
+            onValueChange={mode => mode === 'dialogue' ? startIn() : startInProject()} />
+        </div>}
         <div className="task-column task-dock">
-          {starting && <Brand />}
           {chat && <QueuePanel chat={chat} store={store} chatId={id} edit={edit} />}
           {view.notice && <div className="pc-error" role="alert">{view.notice}<Button size="sm" onClick={() => store.dismissNotice(id)}>{t.cancel}</Button></div>}
           {engineOff && <div className="pc-error" role="status">{subject.engine.message}<Button size="sm" onClick={openProviders}>{t.configure}</Button></div>}
@@ -290,6 +311,20 @@ export function Task({ projectRef, lang, openProviders, settingsOpen, visible, c
             run('attach', [...event.target.files])
             event.target.value = ''
           }} />
+          {starting && !compact && !locked && empty && <Examples fill={prompt => {
+            commands.current.save(prompt)
+            input.current?.focus()
+          }} />}
+          <div className="task-entry" data-tray={Boolean(starting && draftProject)}>
+          {starting && draftProject && <div className="task-tray">
+            <TaskMenu label={draftProject.name} icon="folder" disabled={disabled} items={[
+              ...(view.projects ?? []).map(item => ({ label: item.name, onSelect: () => startIn({ projectId: item.id }) })),
+              { separator: true },
+              { label: t.newProject, onSelect: createProject },
+            ]} />
+            {workspace && <Branch key={workspace.id} {...{ workspace, lang, disabled, notify }}
+              dirty={edits && [...edits.values()].includes(workspace.id)} />}
+          </div>}
           <Composer id="draft" ref={input} value={text} disabled={locked} placeholder={t.placeholder(name)}
             chatId={id} lang={lang} InputComponent={SuggestingInput} onMention={target => setMention({ id: Date.now(), target })} onNotice={notify}
             onKeyDownCapture={event => {
@@ -312,10 +347,6 @@ export function Task({ projectRef, lang, openProviders, settingsOpen, visible, c
             sendId={stop ? 'stop' : 'send'} sendLabel={stop ? t.stop : edit?.phase === 'editing' ? t.save : steerFirst ? t.steer : live ? t.queue : t.send}
             sendDisabled={!stop && (unknown || empty || (!edit && (paused || engineOff || modelMissing)))}
             onSend={send} expandLabel={t.expand} shrinkLabel={t.shrink}
-            header={starting && <TaskMenu label={chat?.task?.project?.name ?? t.dialogue} icon={chat?.task?.project ? "folder" : "chat"} disabled={disabled} items={[
-              { label: t.dialogue, onSelect: () => run('change') },
-              ...(view.projects ?? []).map(item => ({ label: item.name, onSelect: () => run('change', { projectId: item.id }) })),
-            ]} />}
             leading={<AddPicker key={id} call={call} chatId={id} busy={locked} request={mention}
               onInsert={insert} onRemoveMention={target => insert('', target)} onClose={() => input.current?.focus()}
               onAttach={() => fileInput.current.click()} onNotice={notify} />}>
@@ -323,7 +354,7 @@ export function Task({ projectRef, lang, openProviders, settingsOpen, visible, c
               unavailable={phase => <Button id="model-setup" size="sm" variant="ghost" className="task-choice"
                 disabled={phase === 'loading'} onClick={phase === 'error' ? reloadModels : openProviders}>
                 {phase === 'loading' ? t.connecting : phase === 'error' ? t.reload : t.configure}
-              </Button>} chatId={id} onNotice={notify}
+              </Button>} chatId={id} permission={Boolean(chat.partner || chat.task?.project)} onNotice={notify}
               onOpenEngines={openProviders} onSetup={openProviders}
               onModelReady={ready => setModelMissing(!ready)} pickRequest={pickRequest}
               conversed={chat.messages.some(row => row.role === 'user')}
@@ -333,10 +364,7 @@ export function Task({ projectRef, lang, openProviders, settingsOpen, visible, c
             {canSteer && <Button id="steer" size="sm" disabled={locked || paused || engineOff || modelMissing} onClick={() => send(true)}>{steerFirst ? t.queue : t.steer}</Button>}
             <VoiceButton {...{ lang, notify, input }} />
           </Composer>
-          {starting && !compact && !locked && empty && <Examples fill={prompt => {
-            commands.current.save(prompt)
-            input.current?.focus()
-          }} />}
+          </div>
         </div>
       </div>
     </section>

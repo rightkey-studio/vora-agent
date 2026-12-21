@@ -78,7 +78,14 @@ export default {
       const [x, y, w, h] = rect(n), c = n.kind === 'root' ? null : tone(n.name), sk = A.byId.get(n.id), st = sk && A.st.get(n.id), lit = sk ? installed(sk) : n.kind === 'group', lift = st?.lift || 0; g.globalAlpha = n.a
       if (n.kind === 'root' || n.kind === 'group') { g.fillStyle = c ? c.lit : C.ink; g.beginPath(); g.roundRect(x, y, w, h, n.kind === 'root' ? 14 : 10); g.fill(); }
       else {
-        g.fillStyle = C.plate; g.beginPath(); g.roundRect(x, y, w, h, 8); g.fill(); // Covers the lines that pass behind.
+        g.beginPath(); g.roundRect(x, y, w, h, 8)
+        // Keep crossing links out of the label while letting the wallpaper through.
+        if (C.translucentPlate) {
+          g.globalCompositeOperation = 'destination-out'
+          g.fillStyle = C.ink; g.fill()
+          g.globalCompositeOperation = 'source-over'
+        }
+        g.fillStyle = C.plate; g.fill()
         if (n.kind === 'family' || lift > .02) { g.globalAlpha = n.a * (n.kind === 'family' ? 1 : lift); g.fillStyle = lift > .02 ? c.landEdge : c.shore; g.fill(); g.globalAlpha = n.a; }
         if (n.kind === 'family') { g.strokeStyle = c.land; g.lineWidth = 1; g.stroke(); }
         if (sk) { const dx = n.dir > 0 ? x + 8 : x + w - 8; if (n.kind === 'leaf') { g.fillStyle = lit ? c.lit : c.land; g.beginPath(); g.arc(dx, n.y, 3.6, 0, 7); g.fill(); } if (sk.variants > 1) { g.fillStyle = C.mark; g.beginPath(); g.arc(n.dir > 0 ? x + w - 1 : x + 1, y + 3, 2.6, 0, 7); g.fill(); } }

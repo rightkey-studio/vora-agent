@@ -287,7 +287,7 @@ async function prepareUpdates() {
 }
 
 const WINDOWS_TITLEBAR_HEIGHT = 44
-const windowsBackground = dark => dark ? '#181818' : '#f9f9f9'
+const windowsBackground = dark => dark ? '#111115' : '#f9f9f9'
 const windowsOverlay = dark => ({
   height: WINDOWS_TITLEBAR_HEIGHT,
   color: '#00000000',
@@ -341,6 +341,7 @@ function createWindow() {
   let recovered = false
   contents.on('render-process-gone', (_event, { reason, exitCode }) => {
     if (stopping) return
+    bridge?.resetTerminals()
     try {
       writeFileSync(join(userData, 'renderer-exit.json'), JSON.stringify({
         time: new Date().toISOString(), reason, exitCode, recovered,
@@ -381,7 +382,7 @@ async function start() {
   window = createWindow()
   tray = installMenu({ icon, show, send })
   const test = testMode ? await import('./self-test.mjs') : undefined
-  bridge = createBridge({ window, workspace, supervisor, show, updates,
+  bridge = createBridge({ window, workspace, supervisor, runtime, show, updates,
     openSettings: signal => openSettingsDocument(home, signal),
     choose: test ? test.picker(root) : dialog.showOpenDialog,
     saveAs: test ? async (_window, { defaultPath }) => ({ canceled: false, filePath: join(root, 'saved-' + defaultPath) }) : dialog.showSaveDialog })
