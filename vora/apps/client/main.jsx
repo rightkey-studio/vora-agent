@@ -6,6 +6,7 @@ import { WinAigc } from './win-aigc/index.jsx'
 import { SkillMap } from './skill-map/index.jsx'
 import { AccountButton, Login } from './account/index.jsx'
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { createRegistry, arrange } from '../../packages/plugin-sdk/index.mjs'
 import { navigation } from '../../packages/client-api/navigation.mjs'
@@ -559,4 +560,6 @@ function Shell() {
   </GeneralProvider>
 }
 
-createRoot(document.getElementById('root')).render(<UIProvider><Recover t={strings.zh}><Shell /></Recover></UIProvider>)
+// Resolve saved colors in the render-blocking entry before the first frame.
+const root = createRoot(document.getElementById('root'))
+flushSync(() => root.render(<UIProvider><Recover t={strings.zh}><Shell /></Recover></UIProvider>))

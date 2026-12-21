@@ -3215,3 +3215,5 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 输入框的弹层用 `composerAnchor()`（`packages/partners/ui/composer-tools.js`）锚到 `.pc-composer` 上沿；Radix `Select` 没有自定义锚点，工具栏下拉在打开时按触发器到输入框上沿的距离设置 `sideOffset`。
 - 带入场动画的玻璃弹层在动画期间 `backdrop-filter` 不生效，截图要等动画结束（约 1.5 秒）再截，否则会误判为背后文字透出。
 - `independent/profile/generate.test.mjs` 的「reviewed bundles」用例在提交这批改动时失败（期望 5 个 bundle，实际 0 个）；该用例和它读取的文件不在界面改动范围内，原因未查，待单独处理。
+- 复核配色令牌时，用同一窗口尺寸比较清理前后的浅色、深色和一套自定义前景与背景。只看默认主题发现不了自定义弱文字丢失的情况。空会话的推荐项会随机变化，比较时只排除推荐项区域。
+- 在隐藏的 Electron 测试窗口里连续截取设置页与会话时，关闭弹窗后可能仍停留在动画帧。测试窗口调用 `webContents.setBackgroundThrottling(false)`，等弹窗卸载后再用 `capturePage`。此设置只用于测试。

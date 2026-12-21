@@ -1,13 +1,34 @@
 :root[data-wallpaper] body { isolation:isolate }
-.app-shell .task-page { --pc-content-font:var(--vora-conversation-size) }
-.app-shell .task-page .pc-assistant { font-size:var(--vora-conversation-size) }
 .preferences-body .vora-appearance { gap:0; container-type:inline-size }
-.appearance-row { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:16px 0; border-bottom:1px solid var(--vora-edge-inner); font-size:13px; line-height:1.5 }
-.appearance-row small { display:block; color:var(--vora-muted); font-size:12px; margin-top:4px }
+.appearance-row { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:16px 0; border-bottom:1px solid var(--vora-edge-inner); font-size:var(--vora-text); line-height:1.5 }
+.appearance-row small { display:block; color:var(--vora-muted); font-size:var(--vora-caption); margin-top:4px }
 .appearance-row input { border:1px solid var(--vora-line); border-radius:var(--vora-radius-input); text-align:center; background:transparent; color:inherit; width:72px; height:32px; margin-right:8px; font:inherit }
 .appearance-row #theme { display:flex; flex-wrap:wrap; gap:1px; padding:2px; border-radius:var(--vora-radius-button); background:var(--vora-overlay) }
-.appearance-row #theme button { display:flex; align-items:center; justify-content:center; gap:6px; border:1px solid transparent; font:inherit; font-size:13px; font-weight:500; color:var(--vora-muted); background:none; border-radius:var(--vora-radius-input); height:28px; min-width:102px; cursor:pointer }
+.appearance-row #theme button { display:flex; align-items:center; justify-content:center; gap:6px; border:1px solid transparent; font:inherit; font-size:var(--vora-text); font-weight:500; color:var(--vora-muted); background:none; border-radius:var(--vora-radius-input); height:28px; min-width:102px; cursor:pointer }
 .appearance-row #theme button[data-state=checked] { background:var(--vora-stage); border-color:var(--vora-line); color:var(--vora-ink) }
 .vora-appearance .dshp-card { margin-top:16px }
 .vora-appearance .vora-theme-thumb { width:100% }
 @container (max-width:400px) { .appearance-row:first-of-type { flex-wrap:wrap } .appearance-row #theme button { min-width:auto } }
+.appearance-row input:focus, .appearance-swatch:focus-within { border-color:var(--vora-focus) }
+.appearance-palette { padding:16px 0; display:grid; gap:12px; border-bottom:1px solid var(--vora-edge-inner) }
+.appearance-palette header { display:flex; align-items:center; justify-content:space-between; gap:8px }
+.appearance-palette h3 { font-size:var(--vora-text); font-weight:500; margin:0 }
+.appearance-reset { background:none; border:0; border-radius:6px; padding:4px; color:var(--vora-muted); font-size:var(--vora-caption); cursor:pointer }
+.appearance-reset:hover:enabled { background:var(--vora-hover); color:var(--vora-ink) }
+.appearance-reset:disabled { opacity:.5; cursor:default }
+.appearance-color { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:10px }
+.appearance-swatch { display:flex; align-items:center; gap:8px; border:1px solid var(--vora-line); border-radius:var(--vora-radius-sm); padding:0 8px; height:32px }
+.appearance-swatch input { background:none; border:0; padding:0; min-width:0 }
+.appearance-swatch input[type=text] { width:8ch; font:var(--vora-caption) var(--vora-font-mono) }
+.appearance-swatch input[type=color] { width:20px; height:20px; cursor:pointer; border-radius:50% }
+.appearance-swatch input::-webkit-color-swatch-wrapper { padding:0 }
+.appearance-swatch input::-webkit-color-swatch { border-radius:50%; border:1px solid var(--vora-edge-rail) }
+.appearance-color small { grid-column:1/-1; color:var(--vora-error) }
+.appearance-palette p { margin:0; color:var(--vora-warning); font-size:var(--vora-caption) }
+/* Keep the recovery controls legible even when the selected text and canvas coincide. */
+.appearance-palette[data-low=true] { --vora-ink:light-dark(#111,#eee); --vora-muted:var(--vora-ink); --vora-line:var(--vora-ink); color:var(--vora-ink); background:light-dark(white,#202020); padding-inline:8px }
+@container (max-width:340px) {
+  .appearance-color { grid-template-columns:1fr auto }
+  .appearance-color label { grid-column:1/-1 }
+  .appearance-swatch { justify-self:start }
+}

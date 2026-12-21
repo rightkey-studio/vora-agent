@@ -1,6 +1,6 @@
 .general-row.pref-row { min-height: 52px; }
 .general-row.pref-row > span { white-space: normal; padding-block: 0; }
-.general-row small { display: block; margin-top: 4px; color: var(--vora-muted); font-size: 12px; line-height: 1.5; }
+.general-row small { display: block; margin-top: 4px; color: var(--vora-muted); font-size: var(--vora-caption); line-height: 1.5; }
 .general-row small.general-badge { display: inline; padding: 2px 6px; background: var(--vora-control); border-radius: var(--vora-radius-xs); }
 .general-row .vora-select, .general-row .vora-button:not(.pref-switch) { min-height: 32px; }
 .vora-dialog.general-browser { inset: 12px 12px 12px auto; translate: none; width: min(720px, 72vw); max-height: none; animation: vora-fade var(--vora-panel-in); }

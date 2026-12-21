@@ -6,7 +6,22 @@ import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
 import { preferencesClientPlugin } from '../preferences/build.mjs'
 import { appearanceClientPlugin } from './build.mjs'
+import { contrast, readPalettes } from './palette.mjs'
+import { adaptTextSizes } from '../product/build.mjs'
 import { checkSource } from '../../../independent/client.mjs'
+
+test('Saved colors admit only RGB hex overrides for known roles and modes', () => {
+  assert.deepEqual(readPalettes({ light: { accent: 'ffffff', background: 'url(file:foo)', invalid: '#fedcba' },
+    dark: { foreground: ' #eeeEEE ', background: 123, accent: '#bead80' } }),
+  { light: { accent: '#FFFFFF' }, dark: { accent: '#BEAD80' } })
+  assert.equal(contrast('#000000', '#FFFFFF'), 21)
+  assert.equal(contrast('#808080', '#808080'), 1)
+})
+
+test('Embedded style sizes follow the common size without scaling dimensions or display type', () => {
+  assert.equal(adaptTextSizes('font:400 13px/1.5 sans-serif;width:13px;font-size:12px;font-size:24px'),
+    'font:400 var(--vora-text)/1.5 sans-serif;width:13px;font-size:var(--vora-caption);font-size:24px')
+})
 
 test('The gallery keeps nine built-in images, selection, opacity, font size and the system theme', async t => {
   const output = await build({
@@ -15,7 +30,7 @@ test('The gallery keeps nine built-in images, selection, opacity, font size and 
       import { createRoot } from 'react-dom/client'
       import { Appearance, useAppearance, readAppearance } from './index.jsx'
       function Shell() {
-        const [preferences, set] = useState(readAppearance({ theme: 'system', fontSize: 500 }))
+        const [preferences, set] = useState(readAppearance({ theme: 'system', fontSize: 17, textSize: 500 }))
         useAppearance(preferences)
         return <Appearance lang="zh" preferences={preferences} notify={error => { throw Error(error) }} update={next => set(prev => ({ ...prev, ...next }))} />
       }
@@ -83,16 +98,46 @@ test('The gallery keeps nine built-in images, selection, opacity, font size and 
   assert.equal(root.dataset.theme, 'dark')
   media.matches = false
   media.dispatchEvent(new window.Event('change'))
-  assert.equal(root.dataset.theme, 'light')
+  await until(() => root.dataset.theme === 'light')
   find('#theme [value=dark]').click()
   await until(() => root.dataset.theme === 'dark')
   find('#motion-toggle').click()
   await until(() => root.dataset.motion === 'reduced')
-  assert.equal(find('#conversation-font').value, '14')
-  find('#conversation-font').focus()
-  input('#conversation-font', '18')
-  find('#conversation-font').blur()
-  await until(() => root.style.getPropertyValue('--vora-conversation-size') === '18px')
+  const style = key => root.style.getPropertyValue('--vora-' + key)
+  assert.equal(find('#text-size').value, '13')
+  assert.equal(style('conversation-size'), '17px')
+  const resize = value => {
+    find('#text-size').focus()
+    input('#text-size', value)
+    find('#text-size').blur()
+  }
+  resize('23')
+  await until(() => find('#text-size').value === '13')
+  resize('18')
+  await until(() => style('text') === '18px')
+  assert.equal(style('conversation-size'), '19px')
+  input('#hex-accent', 'fe9124')
+  await until(() => style('primary') === '#FE9124')
+  assert.equal(style('on-primary'), '#000')
+  input('#hex-background', '#123456')
+  await until(() => style('canvas') === '#123456')
+  input('#hex-foreground', '#123457')
+  await until(() => find('.appearance-palette [role=status]'))
+  input('#hex-foreground', 'invalid')
+  await until(() => find('#hex-foreground').getAttribute('aria-invalid') === 'true')
+  assert.equal(style('ink'), '#123457')
+  find('[aria-label="重置前景色"]').click()
+  await until(() => !style('ink'))
+  find('#theme [value=light]').click()
+  await until(() => !style('primary') && !style('canvas'))
+  input('#hex-accent', '#123456')
+  await until(() => style('on-primary') === '#fff')
+  find('#theme [value=dark]').click()
+  await until(() => style('primary') === '#FE9124')
+  assert.equal(style('canvas'), '#123456')
+  find('.appearance-palette header button').click()
+  await until(() => !style('primary') && !root.hasAttribute('data-custom-background'))
+  assert.equal(style('canvas'), '')
   find('.vora-theme-tile').dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, key: 'ArrowRight' }))
   await until(() => root.dataset.wallpaper === 'true')
   assert.equal(plugin.config.wallpaper, 'preset:cutout')

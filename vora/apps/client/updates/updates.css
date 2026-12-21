@@ -1,11 +1,11 @@
 .rail-bottom { display:grid; gap:8px }
 .update-card .update-card-close { width:22px; height:22px; min-height:22px; margin:-2px -4px -2px 0; border-radius:var(--vora-radius-sm) }
 .update-card .dshp-update-card-actions .vora-button { width:100%; min-width:0 }
-.update-required { position:absolute; z-index:5; top:8px; left:50%; translate:-50% 0; max-width:calc(100% - 32px); box-shadow:var(--vora-shadow); display:flex; align-items:center; gap:8px; min-width:0; padding:8px 8px 8px 12px; border:1px solid var(--vora-line); border-radius:12px; background:var(--vora-surface); color:var(--vora-warning); font-size:13px }
+.update-required { position:absolute; z-index:5; top:8px; left:50%; translate:-50% 0; max-width:calc(100% - 32px); box-shadow:var(--vora-shadow); display:flex; align-items:center; gap:8px; min-width:0; padding:8px 8px 8px 12px; border:1px solid var(--vora-line); border-radius:12px; background:var(--vora-surface); color:var(--vora-warning); font-size:var(--vora-text) }
 .update-required > span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--vora-ink) }
 .update-required > svg { flex:none }
 .update-page { width:min(420px, calc(100vw - 32px)) }
-.update-page-text { margin:0; font-size:13px; line-height:1.5; color:var(--vora-muted) }
+.update-page-text { margin:0; font-size:var(--vora-text); line-height:1.5; color:var(--vora-muted) }
 .update-page-bar { height:3px; margin-top:12px; overflow:hidden; border-radius:999px; background:color-mix(in srgb,var(--vora-ink) 10%,transparent) }
 .update-page-bar > span { display:block; height:100%; border-radius:inherit; background:var(--vora-ink); transition:width var(--vora-duration-feedback) ease }
 .update-whats-new { width:min(560px, calc(100vw - 32px)) }

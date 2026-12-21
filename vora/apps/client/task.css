@@ -2,9 +2,9 @@
 .task-page { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; height: 100%; --task-gutter: 24px; }
 .task-page[hidden], .task-page [hidden] { display: none; }
 .task-heading { display: flex; align-items: center; gap: 8px; height: var(--vora-band); flex: none; padding: 0 12px 0 20px; }
-.task-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; font-weight: 500; line-height: 1.5; }
+.task-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--vora-text); font-weight: 500; line-height: 1.5; }
 .task-avatar { flex: none; width: 22px; height: 22px; object-fit: cover; border-radius: 50%; }
-.task-heading #connection { margin-left: auto; color: var(--vora-muted); font-size: 12px; }
+.task-heading #connection { margin-left: auto; color: var(--vora-muted); font-size: var(--vora-caption); }
 .task-heading #connection[data-connected=true] { visibility: hidden; width: 0; overflow: hidden; }
 .task-page[data-compact=true] .task-heading { padding-right: 116px; }
 .task-new.vora-button { width: 100%; justify-content: flex-start; gap: 10px; color: var(--vora-ink); }
@@ -21,7 +21,7 @@
   max-width: calc(748px + 2 * var(--task-gutter)); margin: 0 auto; padding: 24px var(--task-gutter);
 }
 .task-dock { position: relative; flex: none; gap: 8px; padding-top: 0; padding-bottom: 16px; }
-.task-empty { margin: 20vh 0 0; color: var(--vora-muted); font-size: 14px; text-align: center; }
+.task-empty { margin: 20vh 0 0; color: var(--vora-muted); font-size: var(--vora-body); text-align: center; }
 .task-page[data-start=true] .task-scroll { display: none; }
 .task-page[data-start=true] .task-stage { overflow-y: auto; }
 .task-page[data-start=true] .task-dock {
@@ -29,6 +29,7 @@
   max-width: min(100%, calc(86.5% + 2 * var(--task-gutter)), calc(1080px + 2 * var(--task-gutter)));
 }
 .task-dock .pc-composer { border-radius: var(--vora-radius-composer); border-color: var(--vora-edge-float); }
+.task-dock .pc-composer:has(.pc-input:focus) { border-color: var(--vora-focus); }
 .task-dock .pc-composer-head { margin-top: 12px; }
 .task-dock .vora-hero-start { left:var(--task-gutter); right:var(--task-gutter); top:calc(100% - 12px) }
 .task-dock .task-choice.vora-button { flex: 0 1 auto; min-width: 0; max-width: 180px; gap: 6px; min-height: 32px; padding: 0 8px; font-weight: 500; background: transparent; }
@@ -38,7 +39,7 @@
 .task-dock .task-choice span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .task-dock .task-choice svg { flex: none; }
 .task-dock .pc-composer-main, .task-dock .pc-composer-add { flex: none; }
-.task-feedback { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12px; color: var(--vora-muted); }
+.task-feedback { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: var(--vora-caption); color: var(--vora-muted); }
 .task-feedback:has(#status:empty) { display: none; }
 .task-feedback #status { overflow-wrap: anywhere; color: var(--vora-warning); }
 /* Endorsed horizontal mark and portrait from dsh-theme/dsh/brand.js. */
@@ -48,7 +49,7 @@
 .task-wordmark > img { display: block; width: auto; height: 36px; }
 .task-wordmark > span {
   position: absolute; left: 67.6%; bottom: calc(55.7% + 2px); display: flex; align-items: center;
-  gap: 3px; color: var(--vora-muted); font-size: 11px; font-weight: 500; line-height: 1.2; letter-spacing: .01em; white-space: nowrap;
+  gap: 3px; color: var(--vora-muted); font-size: var(--vora-micro); font-weight: 500; line-height: 1.2; letter-spacing: .01em; white-space: nowrap;
 }
 .task-wordmark > span img { width: 12px; height: 12px; opacity: .6; }
 .task-wordmark > img + img { position: absolute; inset: 0; clip-path: inset(0 33% 0 0); }
@@ -56,7 +57,7 @@
 @container (max-width: 360px) {
   .task-brand .task-avatar { width: 32px; height: 32px; }
   .task-brand .task-wordmark > img { height: 28px; }
-  .task-brand .task-wordmark > span { font-size: 11px; line-height: 1.2; }
+  .task-brand .task-wordmark > span { font-size: var(--vora-micro); line-height: 1.2; }
   .task-brand .task-wordmark > span img { width: 9px; height: 9px; }
 }
 

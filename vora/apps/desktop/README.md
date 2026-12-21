@@ -1,5 +1,7 @@
 # Vora Desktop
 
+Windows 原生窗口底色和标题栏符号使用当前明暗模式的默认 shell 与 ink。页面加载后由主窗口通知主进程切换模式。自定义配色保留在客户端。
+
 Electron 从 `resources/app/apps/desktop/main.mjs` 启动。客户端目录为 `resources/app/apps/client`。主进程读取 `resources/app/icon.png` 和 `resources/runtime`。普通验证模式使用 `~/.vora-agent-independent`。测试模式要求 `VORA_DESKTOP_TEST` 指向空目录的绝对路径。复测可以使用同一个带有测试标记的目录。
 
 ```text

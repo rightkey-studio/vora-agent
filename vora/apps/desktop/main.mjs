@@ -287,10 +287,11 @@ async function prepareUpdates() {
 }
 
 const WINDOWS_TITLEBAR_HEIGHT = 44
+const windowsBackground = dark => dark ? '#181818' : '#f9f9f9'
 const windowsOverlay = dark => ({
   height: WINDOWS_TITLEBAR_HEIGHT,
   color: '#00000000',
-  symbolColor: dark ? '#f9fafb' : '#0f1115',
+  symbolColor: dark ? '#eeeeee' : '#111111',
 })
 
 function createWindow() {
@@ -312,7 +313,7 @@ function createWindow() {
     ...(process.platform === 'win32' && {
       titleBarStyle: 'hidden',
       titleBarOverlay: windowsOverlay(winDark),
-      backgroundColor: winDark ? '#18181b' : '#f4f4f5',
+      backgroundColor: windowsBackground(winDark),
       autoHideMenuBar: true,
     }),
     webPreferences: {
@@ -391,7 +392,7 @@ async function start() {
       if (!window || window.isDestroyed() || event.senderFrame !== window.webContents.mainFrame) return
       if (typeof dark !== 'boolean') return
       window.setTitleBarOverlay(windowsOverlay(dark))
-      window.setBackgroundColor(dark ? '#18181b' : '#f4f4f5')
+      window.setBackgroundColor(windowsBackground(dark))
     })
   }
   report.phase = 'page'
