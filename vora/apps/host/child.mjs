@@ -78,6 +78,7 @@ process.once('message', async ({ type, nonce, protocol, runtime, home, testMode 
     })
     reply({ type: 'ready', protocol: 1, capabilities: operations.filter(op => !op.startsWith('files/')) })
   } catch (error) {
+    console.error('vora host: startup failed at', stage, error)
     reply({ type: 'failure', code: stage })
   }
 })

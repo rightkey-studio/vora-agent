@@ -41,8 +41,9 @@ import { updateManifestName } from '../apps/desktop/update-manifest.mjs'
 const VORA_ROOT = resolve(import.meta.dirname, '..')
 const REPO_ROOT = resolve(VORA_ROOT, '..')
 const BUILD_ROOT = join(VORA_ROOT, '.build')
-const EXCLUDED_APP_BASENAME = /(?:\.test\.mjs|\.md|\.d\.mts|^(?:.*-)?smoke\.mjs$|^integration\.mjs$|^node_modules$|\.m$)/u
-const isExcludedAppFile = name => name !== 'SKILL.md' && EXCLUDED_APP_BASENAME.test(name)
+// Only exclude README markdown; runtime code reads non-README markdown such as partner soul seeds.
+const EXCLUDED_APP_BASENAME = /(?:\.test\.mjs|^README(?:\.[A-Za-z-]+)?\.md$|\.d\.mts|^(?:.*-)?smoke\.mjs$|^integration\.mjs$|^node_modules$|\.m$)/u
+const isExcludedAppFile = name => EXCLUDED_APP_BASENAME.test(name)
 const CONTENT_NATIVE_TARGETS = { 'mac-arm64': 'darwin-arm64', 'mac-x64': 'darwin-x64', 'win-x64': 'win32-x64' }
 
 function runProcess(command, args, { cwd = REPO_ROOT, shell = false } = {}) {

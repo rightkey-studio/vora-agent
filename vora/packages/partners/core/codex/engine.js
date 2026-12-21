@@ -74,7 +74,12 @@ const policyOf = params => Object.fromEntries(POLICY_KEYS.filter(key => params[k
 // user's own `sandbox_workspace_write` settings, which a thread's does, so a
 // turn names its policy only while its thread cannot be loaded again with it.
 const SANDBOX_POLICIES = Object.freeze({ 'workspace-write': Object.freeze({ type: 'workspaceWrite' }), 'danger-full-access': Object.freeze({ type: 'dangerFullAccess' }) })
-const turnPolicy = ({ sandbox, ...policy }) => ({ ...policy, sandboxPolicy: SANDBOX_POLICIES[sandbox] })
+const turnPolicy = ({ sandbox, ...policy }, writableRoots = []) => ({
+  ...policy,
+  sandboxPolicy: sandbox === 'workspace-write' && writableRoots.length > 0
+    ? { type: 'workspaceWrite', writableRoots: [...writableRoots] }
+    : SANDBOX_POLICIES[sandbox],
+})
 // A partner draws when asked, whatever the user's own Codex turns off for
 // their own threads (`[features] image_generation = false` in config.toml);
 // the image comes back as a tool result the chat shows (translator.js).
@@ -125,7 +130,7 @@ const EXITED_MESSAGE = 'Codex 进程意外退出，这一轮没有完成。再�
 
 /** The partner's identity as Codex developer instructions: persona, memory, then the main assistant's rules. */
 export function codexInstructions(prompt) {
-  return [prompt.persona, prompt.memory, prompt.mainRules].filter(Boolean).join('\n\n')
+  return [prompt.persona, prompt.memory, prompt.mainRules, prompt.project].filter(Boolean).join('\n\n')
 }
 
 // A resumed thread keeps its earlier developer items, and native resume
@@ -470,7 +475,7 @@ class CodexEngineHandle {
       clientUserMessageId: input.clientId,
       input: items,
       ...route,
-      ...(samePolicy(policy, this.policy) ? {} : turnPolicy(policy)),
+      ...(samePolicy(policy, this.policy) ? {} : turnPolicy(policy, this.spec.writableRoots ?? [])),
     }, { timeoutMs: this.timeouts.turn })
     // The handoff went with an accepted turn; priming it again is ignored.
     if (this.context === context) this.context = null
@@ -900,7 +905,8 @@ export class CodexEngine {
   async threadParams(spec, extra, route) {
     const instructions = codexInstructions(spec.prompt())
     const [skills, isolation, { model }, policy] = await Promise.all([this.skillsConfig(spec), this.isolationConfig(spec), this.runningRoute(spec.route), this.policy(spec.currentRoute())])
-    const config = { ...CODEX_THREAD_FEATURES, ...isolation, ...(skills ? { 'skills.config': skills } : {}), ...route?.threadConfig() }
+    const writableRoots = spec.writableRoots?.length ? { 'sandbox_workspace_write.writable_roots': [...spec.writableRoots] } : {}
+    const config = { ...CODEX_THREAD_FEATURES, ...isolation, ...writableRoots, ...(skills ? { 'skills.config': skills } : {}), ...route?.threadConfig() }
     return {
       ...extra, cwd: spec.workingDir, ...policy,
       ...(model ? { model } : {}),

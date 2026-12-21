@@ -58,6 +58,7 @@ const MEMORY_SECTION = 'assistant:partner-memory'
 const MAIN_RULES_SECTION = 'assistant:task-rules'
 const MAIN_RULES_ORDER = 30
 const PERSONA_PREFIX_SECTION = 'deployment:persona-prefix'
+const PROJECT_FOLDERS_SECTION = 'vora:project-folders'
 const CONTEXT_WINDOW_EXCEEDED = 'CONTEXT_WINDOW_EXCEEDED'
 const SKILL_PROVIDER = '@dsh-plugins/dsh-assistant/partner-skills'
 // The clock of every partner step (interface.js): DSH's own time-context
@@ -184,6 +185,7 @@ class DshEngineHandle {
     // identity, memory, partner tools or skills, and the workspace instruction
     // files stay (partners-plan §4.3). Everything below is the same for both.
     if (this.spec.partnerId) this.composePartner(agentCtx)
+    else this.composeTaskProject(agentCtx, agent)
     // The model of every step is the partner's current choice: a model picked
     // after the session was composed answers the next step. DSH lines with a
     // recorded selection (`agent.model`, Desktop 0.2) fix it before the step
@@ -226,6 +228,20 @@ class DshEngineHandle {
       if (decision.kind !== 'enter') return decision
       return { ...decision, messages: decision.messages.filter(message => !isGlobalMemory(message)) }
     }, { prepend: true })
+  }
+
+  composeTaskProject(agentCtx, agent) {
+    const prompts = agentCtx.get('systemPrompt') ?? agentCtx.systemPrompt
+    if (prompts) {
+      const baseOrder = prompts.getSectionOrder('DEPLOYMENT_PERSONA_PREFIX')
+      prompts.section({ name: PROJECT_FOLDERS_SECTION, order: baseOrder + 2, text: () => this.spec.prompt().project || '' })
+    }
+    const sandboxPolicy = agentCtx.get('sandboxPolicy')
+    if (sandboxPolicy && Array.isArray(this.spec.writableRoots)) {
+      for (const dir of this.spec.writableRoots) {
+        try { sandboxPolicy.registerWritableRoot(agent.session, dir) } catch { /* Missing or invalid directory should not crash session composition. */ }
+      }
+    }
   }
 
   // The partner's skills enter this Agent's own skill layer, which outranks
@@ -588,8 +604,9 @@ export class DshEngine {
         failures.push({ id: provider.id, name: provider.name, message: error?.message ?? String(error) })
       }
     }
-    const fallback = agentDefaultModel.currentSelection()
-    return { sources, fallback: fallback?.provider && fallback?.model ? { provider: fallback.provider, model: fallback.model } : null, failures }
+    const selection = agentDefaultModel.currentSelection()
+    const usable = Boolean(selection?.provider && selection?.model && sources.find(source => source.id === selection.provider)?.models.some(model => model.id === selection.model))
+    return { sources, fallback: usable ? { provider: selection.provider, model: selection.model } : null, failures }
   }
 
   async describeModel(route) {

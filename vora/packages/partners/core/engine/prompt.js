@@ -57,3 +57,17 @@ export function composePartnerPrompt(parts, rules) {
   ]
   return { persona: persona.filter(Boolean).join('\n\n'), memory: memory.filter(Boolean).join('\n\n'), mainRules: parts.mainTask ? rules.mainRules : '' }
 }
+
+/**
+ * Composes the model-facing folder list for a project task.
+ * @param {{ name: string, folders: string[] }} project
+ * @returns {string}
+ */
+export function composeProjectPrompt(project) {
+  const safeName = project.name.replace(/"/g, '&quot;')
+  if (!project.folders.length) {
+    return `<project name="${safeName}">\n本会话属于项目「${project.name}」，目前没有关联任何文件夹。\n</project>`
+  }
+  const lines = project.folders.map((folder, index) => (index === 0 ? `- 主文件夹（当前工作目录）：${folder}` : `- ${folder}`))
+  return `<project name="${safeName}">\n本会话属于项目「${project.name}」。你可以读写以下文件夹：\n${lines.join('\n')}\n</project>`
+}

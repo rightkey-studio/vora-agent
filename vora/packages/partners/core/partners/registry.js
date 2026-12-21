@@ -18,7 +18,11 @@ export const TASKS_DIRECTORY = 'tasks'
 const DIRECT_DIRECTORY = 'direct'
 // The working directories of dialogue tasks, by the UTC day each was created (Cindy's dialogues/<date>/<id>/).
 export const DIALOGUES_DIRECTORY = 'dialogues'
+// Private working directories for empty projects (no user folders attached).
+export const PROJECTS_DIRECTORY = 'projects'
 const TITLE_MAX_LENGTH = 80
+const PROJECT_NAME_MAX_LENGTH = 80
+const PROJECT_MAX_FOLDERS = 16
 const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const DESCRIPTION_MAX_LENGTH = 500
 // Display-only states; `deleting` is reserved for the deletion protocol.
@@ -45,6 +49,42 @@ function optionalText(value, label, max) {
 function taskTitle(value) {
   if (typeof value !== 'string') throw new PartnerError('invalid-session', '标题必须是文字')
   return [...value.replace(/\s+/g, ' ').trim()].slice(0, TITLE_MAX_LENGTH).join('')
+}
+
+function projectName(value) {
+  if (typeof value !== 'string') throw new PartnerError('invalid-project', '项目名称必须是文字')
+  const name = value.replace(/\s+/g, ' ').trim()
+  if (!name) throw new PartnerError('invalid-project', '项目名称不能为空')
+  if ([...name].length > PROJECT_NAME_MAX_LENGTH) throw new PartnerError('invalid-project', `项目名称不能超过 ${PROJECT_NAME_MAX_LENGTH} 个字`)
+  return name
+}
+
+function projectFolders(value) {
+  if (!Array.isArray(value)) throw new PartnerError('invalid-project', '文件夹列表必须是数组')
+  if (value.length > PROJECT_MAX_FOLDERS) throw new PartnerError('invalid-project', `一个项目最多关联 ${PROJECT_MAX_FOLDERS} 个文件夹`)
+  const seen = new Set()
+  const out = []
+  for (const folder of value) {
+    if (typeof folder !== 'string' || !folder || folder.includes('\0') || !isAbsolute(folder)) {
+      throw new PartnerError('invalid-project', '文件夹路径必须是有效的绝对路径')
+    }
+    if (seen.has(folder)) continue
+    seen.add(folder)
+    out.push(folder)
+  }
+  return out
+}
+
+function toProject(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    folders: JSON.parse(row.folders_json),
+    pinnedAt: row.pinned_at,
+    archivedAt: row.archived_at,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }
 }
 
 function toPartner(row) {
@@ -305,11 +345,19 @@ export class PartnerRegistry {
   }
 
   // Records the engine's native handle for a product session; the session ID never changes.
-  setEngineHandle(sessionId, { engine, engineSessionId, route }) {
+  setEngineHandle(sessionId, { engine, engineSessionId, route, workspace }) {
     if (typeof engine !== 'string' || !engine) throw new PartnerError('invalid-engine', '引擎无效')
     const routeJson = route === undefined ? null : plainObject(route, '路由')
+    const workspaceJson = workspace === undefined ? null : workspace === null ? null : plainObject(workspace, '工作区')
     try {
-      const result = this.db.run('UPDATE sessions SET engine = ?, engine_session_id = ?, route_json = COALESCE(?, route_json), pending_switch_json = NULL, updated_at = ? WHERE id = ?', engine, engineSessionId ?? null, routeJson, this.now(), sessionId)
+      const result = this.db.run(
+        workspace === undefined
+          ? 'UPDATE sessions SET engine = ?, engine_session_id = ?, route_json = COALESCE(?, route_json), pending_switch_json = NULL, updated_at = ? WHERE id = ?'
+          : 'UPDATE sessions SET engine = ?, engine_session_id = ?, route_json = COALESCE(?, route_json), workspace_json = ?, pending_switch_json = NULL, updated_at = ? WHERE id = ?',
+        ...(workspace === undefined
+          ? [engine, engineSessionId ?? null, routeJson, this.now(), sessionId]
+          : [engine, engineSessionId ?? null, routeJson, workspaceJson, this.now(), sessionId]),
+      )
       if (result.changes !== 1) throw new PartnerError('not-found', '会话不存在')
     } catch (error) { throw this.translate(error) }
     return this.session(sessionId)
@@ -327,14 +375,22 @@ export class PartnerRegistry {
   // native session is kept as a `history` session of the same partner, so every
   // native session the partner ever used can still be traced; the product
   // session ID and its timeline stay.
-  replaceEngineHandle(sessionId, { engine, engineSessionId, route }) {
+  replaceEngineHandle(sessionId, { engine, engineSessionId, route, workspace }) {
     if (typeof engine !== 'string' || !engine || typeof engineSessionId !== 'string' || !engineSessionId) throw new PartnerError('invalid-engine', '引擎无效')
     const routeJson = route === undefined ? null : plainObject(route, '路由')
+    const workspaceJson = workspace === undefined ? null : workspace === null ? null : plainObject(workspace, '工作区')
     try {
       return this.db.transaction(() => {
         const current = this.ownedSession(sessionId)
         const now = this.now()
-        this.db.run('UPDATE sessions SET engine = ?, engine_session_id = ?, route_json = COALESCE(?, route_json), pending_switch_json = NULL, updated_at = ? WHERE id = ?', engine, engineSessionId, routeJson, now, sessionId)
+        this.db.run(
+          workspace === undefined
+            ? 'UPDATE sessions SET engine = ?, engine_session_id = ?, route_json = COALESCE(?, route_json), pending_switch_json = NULL, updated_at = ? WHERE id = ?'
+            : 'UPDATE sessions SET engine = ?, engine_session_id = ?, route_json = COALESCE(?, route_json), workspace_json = ?, pending_switch_json = NULL, updated_at = ? WHERE id = ?',
+          ...(workspace === undefined
+            ? [engine, engineSessionId, routeJson, now, sessionId]
+            : [engine, engineSessionId, routeJson, workspaceJson, now, sessionId]),
+        )
         if (!current.engineSessionId || !current.partnerId) return { historySessionId: null }
         const historySessionId = randomUUID()
         this.db.run(`INSERT INTO sessions (id, title, working_dir, engine, engine_session_id, route_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -421,14 +477,18 @@ export class PartnerRegistry {
   }
 
   session(sessionId) {
-    const row = this.db.one(`SELECT s.*, l.partner_id, l.role, l.profile_version, l.route_key, l.archived_at, t.kind AS task_kind
+    const row = this.db.one(`SELECT s.*, l.partner_id, l.role, l.profile_version, l.route_key, l.archived_at,
+      t.kind AS task_kind, t.project_id AS task_project_id, t.archived_at AS task_archived_at
       FROM sessions s LEFT JOIN partner_session_links l ON l.session_id = s.id LEFT JOIN tasks t ON t.session_id = s.id WHERE s.id = ?`, sessionId)
     if (!row) throw new PartnerError('not-found', '会话不存在')
     return {
       id: row.id, title: row.title, workingDir: row.working_dir, engine: row.engine, engineSessionId: row.engine_session_id,
       route: row.route_json === null ? null : JSON.parse(row.route_json),
       pendingSwitch: row.pending_switch_json === null ? null : JSON.parse(row.pending_switch_json),
-      partnerId: row.partner_id, taskKind: row.task_kind, role: row.role, profileVersion: row.profile_version, routeKey: row.route_key, archivedAt: row.archived_at,
+      workspace: row.workspace_json === null ? null : JSON.parse(row.workspace_json),
+      partnerId: row.partner_id, taskKind: row.task_kind, projectId: row.task_project_id ?? null,
+      role: row.role, profileVersion: row.profile_version, routeKey: row.route_key,
+      archivedAt: row.task_kind ? row.task_archived_at : row.archived_at,
       createdAt: row.created_at, updatedAt: row.updated_at,
     }
   }
@@ -449,23 +509,86 @@ export class PartnerRegistry {
     if (result.changes === 0) throw new PartnerError('not-found', '会话不存在')
   }
 
+  // ── projects: named collections of 0..16 folders owning project tasks ──
+
+  projects({ archived = false } = {}) {
+    const clause = archived === 'all' ? '' : archived ? 'WHERE archived_at IS NOT NULL' : 'WHERE archived_at IS NULL'
+    return this.db.all(`SELECT * FROM projects ${clause} ORDER BY created_at DESC, id`).map(toProject)
+  }
+
+  project(projectId) {
+    if (typeof projectId !== 'string' || !projectId) throw new PartnerError('not-found', '项目不存在')
+    const row = this.db.one('SELECT * FROM projects WHERE id = ?', projectId)
+    if (!row) throw new PartnerError('not-found', '项目不存在')
+    return toProject(row)
+  }
+
+  createProject({ name, folders = [] }) {
+    const cleanName = projectName(name)
+    const cleanFolders = projectFolders(folders)
+    const id = this.generateId()
+    const now = this.now()
+    try {
+      this.db.run(
+        'INSERT INTO projects (id, name, folders_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+        id, cleanName, JSON.stringify(cleanFolders), now, now,
+      )
+    } catch (error) { throw this.translate(error) }
+    return this.project(id)
+  }
+
+  updateProject(projectId, changes = {}) {
+    const current = this.project(projectId)
+    const nextName = changes.name === undefined ? current.name : projectName(changes.name)
+    const nextFolders = changes.folders === undefined ? current.folders : projectFolders(changes.folders)
+    const now = this.now()
+    const nextPinnedAt = changes.pinned === undefined ? current.pinnedAt : (changes.pinned ? (current.pinnedAt ?? now) : null)
+    const nextArchivedAt = changes.archived === undefined ? current.archivedAt : (changes.archived ? (current.archivedAt ?? now) : null)
+    try {
+      this.db.run(
+        'UPDATE projects SET name = ?, folders_json = ?, pinned_at = ?, archived_at = ?, updated_at = ? WHERE id = ?',
+        nextName, JSON.stringify(nextFolders), nextPinnedAt, nextArchivedAt, now, projectId,
+      )
+    } catch (error) { throw this.translate(error) }
+    return this.project(projectId)
+  }
+
+  // Permanently removes the project, its tasks, and Vora's own private directory
+  // for empty projects. Never touches any user folder listed in `folders`.
+  deleteProject(projectId) {
+    this.project(projectId)
+    const taskRows = this.db.all('SELECT session_id FROM tasks WHERE project_id = ?', projectId)
+    for (const row of taskRows) this.deleteTask(row.session_id)
+    this.db.transaction(() => this.db.run('DELETE FROM projects WHERE id = ?', projectId))
+    const privateDir = this.projectRoot(projectId)
+    rmSync(privateDir, { recursive: true, force: true })
+  }
+
+  projectRoot(projectId) {
+    if (!SESSION_ID.test(projectId)) throw new PartnerError('not-found', '项目不存在')
+    return join(this.root, PROJECTS_DIRECTORY, projectId)
+  }
+
   // ── tasks: no partner, the user's own work with an engine ──
 
   isTask(sessionId) {
     return typeof sessionId === 'string' && Boolean(this.db.one('SELECT 1 FROM tasks WHERE session_id = ?', sessionId))
   }
 
-  // A project task works in `workingDir`, a folder the host registered; a dialogue task in a directory of its own.
-  createTask({ kind, title = '', workingDir = null, route }) {
+  // A project task belongs to a project (working_dir stays null); a dialogue task has none and works in a directory of its own.
+  createTask({ kind, title = '', projectId = null, route }) {
     if (!TASK_KINDS.includes(kind)) throw new PartnerError('invalid-session', '任务种类无效')
-    if (kind === 'project' && (typeof workingDir !== 'string' || !isAbsolute(workingDir))) throw new PartnerError('invalid-session', '工作目录必须是绝对路径')
-    if (kind === 'dialogue' && workingDir !== null) throw new PartnerError('invalid-session', '对话没有项目文件夹')
+    if (kind === 'project') {
+      if (typeof projectId !== 'string' || !projectId) throw new PartnerError('invalid-session', '项目任务必须指定项目')
+      this.project(projectId)
+    }
+    if (kind === 'dialogue' && projectId !== null) throw new PartnerError('invalid-session', '对话不能属于项目')
     const sessionId = this.generateId()
     const now = this.now()
     try {
       this.db.transaction(() => {
-        this.db.run('INSERT INTO sessions (id, title, working_dir, route_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)', sessionId, taskTitle(title), workingDir, plainObject(route, '路由'), now, now)
-        this.db.run('INSERT INTO tasks (session_id, kind, created_at) VALUES (?, ?, ?)', sessionId, kind, now)
+        this.db.run('INSERT INTO sessions (id, title, working_dir, route_json, created_at, updated_at) VALUES (?, ?, NULL, ?, ?, ?)', sessionId, taskTitle(title), plainObject(route, '路由'), now, now)
+        this.db.run('INSERT INTO tasks (session_id, kind, project_id, created_at) VALUES (?, ?, ?, ?)', sessionId, kind, projectId, now)
       })
     } catch (error) { throw this.translate(error) }
     return this.task(sessionId)
@@ -478,17 +601,24 @@ export class PartnerRegistry {
 
   // Newest activity first, as the sidebar lists them. A task the user has not written to yet is the new
   // conversation's draft (taskDraft), not a task: it is listed from its first message on.
-  tasks() {
-    return this.db.all(`SELECT t.session_id FROM tasks t JOIN sessions s ON s.id = t.session_id
-      WHERE EXISTS (SELECT 1 FROM messages m WHERE m.session_id = t.session_id) ORDER BY s.updated_at DESC, s.id`).map(row => this.session(row.session_id))
+  tasks({ archived = false } = {}) {
+    const filter = archived
+      ? 't.archived_at IS NOT NULL AND (t.project_id IS NULL OR p.archived_at IS NULL)'
+      : 't.archived_at IS NULL AND (t.project_id IS NULL OR p.archived_at IS NULL)'
+    return this.db.all(`SELECT t.session_id FROM tasks t
+      JOIN sessions s ON s.id = t.session_id
+      LEFT JOIN projects p ON p.id = t.project_id
+      WHERE ${filter} AND EXISTS (SELECT 1 FROM messages m WHERE m.session_id = t.session_id)
+      ORDER BY s.updated_at DESC, s.id`).map(row => this.session(row.session_id))
   }
 
-  // The new conversation's draft of a kind (in `workingDir` for a project): the newest such task nothing has been
+  // The new conversation's draft of a kind (in `projectId` for a project): the newest such task nothing has been
   // written to, so coming back to the new conversation finds the same draft instead of piling up empty tasks.
-  taskDraft({ kind, workingDir = null }) {
+  taskDraft({ kind, projectId = null }) {
     const row = this.db.one(`SELECT t.session_id FROM tasks t JOIN sessions s ON s.id = t.session_id
-      WHERE t.kind = ? AND s.working_dir IS ? AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.session_id = t.session_id)
-      ORDER BY s.created_at DESC, s.id LIMIT 1`, kind, workingDir)
+      WHERE t.kind = ? AND t.project_id IS ? AND t.archived_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.session_id = t.session_id)
+      ORDER BY s.created_at DESC, s.id LIMIT 1`, kind, projectId)
     return row ? this.session(row.session_id) : null
   }
 
@@ -498,8 +628,14 @@ export class PartnerRegistry {
     return this.task(sessionId)
   }
 
+  setTaskArchived(sessionId, archived) {
+    this.task(sessionId)
+    this.db.run('UPDATE tasks SET archived_at = ? WHERE session_id = ?', archived ? this.now() : null, sessionId)
+    return this.task(sessionId)
+  }
+
   // The rows go first, in one transaction; files left behind by a failed removal are only bytes. A dialogue's
-  // directory is the plugin's and goes with it; a project folder is the user's and stays.
+  // directory is the plugin's and goes with it; user project folders are never touched.
   deleteTask(sessionId) {
     const task = this.task(sessionId)
     const dialogue = task.taskKind === 'dialogue' ? this.dialogueRoot(task) : null
@@ -508,13 +644,26 @@ export class PartnerRegistry {
     if (dialogue) rmSync(dialogue, { recursive: true, force: true })
   }
 
-  // Where a task's engine works: its project, or its dialogue directory, made private on first use.
+  // Where a task's engine works: its project's primary folder (or Vora private dir if empty), or its dialogue directory.
   taskWorkingDir(sessionId) {
     const task = this.task(sessionId)
-    if (task.taskKind === 'project') return task.workingDir
+    if (task.taskKind === 'project') {
+      const project = this.project(task.projectId)
+      if (project.folders.length > 0) return project.folders[0]
+      const dir = this.projectRoot(project.id)
+      mkdirSync(dir, { recursive: true, mode: 0o700 })
+      return dir
+    }
     const dir = this.dialogueRoot(task)
     mkdirSync(dir, { recursive: true, mode: 0o700 })
     return dir
+  }
+
+  taskWritableRoots(sessionId) {
+    const task = this.task(sessionId)
+    if (task.taskKind !== 'project') return []
+    const project = this.project(task.projectId)
+    return project.folders.slice(1)
   }
 
   dialogueRoot(task) {

@@ -12,7 +12,8 @@ async function verifyTerminal(ctx, request, root) {
   const path = join(root, 'workspace')
   mkdirSync(path)
   const workspace = await ctx.workspaceRegistry.create(path)
-  const { id: chatId } = await request('tasks/draft', { workingDir: workspace.path })
+  const proj = await request('projects/create', { name: 'smoke-ws', folders: [workspace.path] })
+  const { id: chatId } = await request('tasks/draft', { projectId: proj.id })
   const owner = { chatId, workspaceId: workspace.id }
   const signal = AbortSignal.timeout(12000)
   const { terminalId } = await request('terminal/open', owner, signal)
@@ -70,7 +71,8 @@ async function verify(service, root, mode, ctx) {
     'content/social/status', 'workbench/shell/get', 'partners/list', 'tasks/list']) {
     assert(await request(operation, {}), operation)
   }
-  await assert.rejects(request('tasks/draft', { workingDir: root }), { code: 'access-denied' })
+  await assert.rejects(request('projects/create', { name: 'unreg', folders: [root] }), { code: 'access-denied' })
+  await assert.rejects(request('tasks/draft', { projectId: 'missing' }), { code: 'not-found' })
   const { id: chatId } = await request('tasks/draft', {})
   await assert.rejects(request('terminal/open', { chatId, workspaceId: 'unknown' }), { code: 'access-denied' })
   const draft = { chatId, text: 'draft', revision: 0 }

@@ -1,5 +1,5 @@
 import fs from 'node:fs'
-import { beginExtensionStart } from './extension-policy.mjs'
+import { beginExtensionStart, reconcileBaseLayers } from './extension-policy.mjs'
 import { join, isAbsolute } from 'node:path'
 
 const installAnchor = join(import.meta.dirname, 'profile/package.json')
@@ -23,6 +23,7 @@ export async function start({ home, port = 0 }) {
   if (!fs.existsSync(file)) {
     fs.writeFileSync(file, JSON.stringify({ name: 'vora-desktop', private: true, dependencies: {}, dsh: manifest.dsh }), { flag: 'wx' })
   }
+  reconcileBaseLayers(dir, manifest)
   const { expected, finish } = beginExtensionStart(dir, manifest)
   const profile = boot.loadProfileDirectory('dsh', dir, installAnchor)
   if (profile.skippedBundles.length) throw Error('Cannot load bundles: ' + JSON.stringify(profile.skippedBundles))

@@ -28,6 +28,7 @@ export const HANDOFF_REASONS = Object.freeze({
   compact: '用户压缩了上下文',
   'preset-change': '用户更换了工作方式',
   'engine-switch': '用户更换了执行引擎',
+  'project-folders': '项目文件夹已更改',
   migration: '对话迁入了伙伴系统',
 })
 

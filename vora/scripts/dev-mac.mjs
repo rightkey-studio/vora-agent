@@ -35,10 +35,17 @@ try {
 const runtimeCommit = existsSync(join(runtime, 'runtime.json'))
   ? JSON.parse(readFileSync(join(runtime, 'runtime.json'), 'utf8')).upstream?.commit
   : undefined
-const reuse = !values.full && runtimeCommit === release.upstream.commit
+const BOOT_FILES = ['boot.mjs', 'extension-policy.mjs']
+const bootFilesCurrent = BOOT_FILES.every(name => {
+  const packaged = join(runtime, name)
+  return existsSync(packaged) && readFileSync(packaged).equals(readFileSync(join(vora, 'independent', name)))
+})
+const reuse = !values.full && runtimeCommit === release.upstream.commit && bootFilesCurrent
 console.log(reuse
   ? `dev:mac: reusing runtime ${runtimeCommit.slice(0, 10)}, repackaging the app layer`
-  : `dev:mac: rebuilding the runtime for upstream ${release.upstream.commit.slice(0, 10)} (slow)`)
+  : !values.full && runtimeCommit === release.upstream.commit && !bootFilesCurrent
+    ? 'dev:mac: runtime boot files changed, rebuilding the runtime (slow)'
+    : `dev:mac: rebuilding the runtime for upstream ${release.upstream.commit.slice(0, 10)} (slow)`)
 
 const args = [join(import.meta.dirname, 'package.mjs'), 'mac-arm64', '--dir', '--skip-verify']
 if (reuse) args.push('--runtime', runtime)

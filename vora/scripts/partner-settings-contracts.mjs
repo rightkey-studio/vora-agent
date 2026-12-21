@@ -381,16 +381,18 @@ export async function checkSettingsContracts() {
     engine.catalog = unlisted
     assert.deepEqual([(await rpc('tasks/draft', {})).id, (await rpc('tasks/draft', {})).engine.id], [draft.id, other.id], 'the same draft moves to the engine that can answer')
     assert.equal((await rpc('partners/model', { chatId: draft.id })).catalog.fallback.model, 'hx-model-a')
+    const proj0 = await rpc('projects/create', { name: registered[0].name, folders: [registered[0].path] })
+    const proj1 = await rpc('projects/create', { name: registered[1].name, folders: [registered[1].path] })
     other.catalog = async () => { throw Error('hx down') }
-    assert.equal((await rpc('tasks/draft', { workingDir: registered[0].path })).engine.id, engine.id, 'with no engine able to answer the draft stays on the default')
+    assert.equal((await rpc('tasks/draft', { projectId: proj0.id })).engine.id, engine.id, 'with no engine able to answer the draft stays on the default')
     other.catalog = listing.other
-    assert.equal((await rpc('tasks/draft', { workingDir: registered[0].path, engine: engine.id })).engine.id, engine.id, 'an engine asked for is kept')
-    assert.equal((await rpc('tasks/draft', { workingDir: registered[0].path })).engine.id, other.id)
+    assert.equal((await rpc('tasks/draft', { projectId: proj0.id, engine: engine.id })).engine.id, engine.id, 'an engine asked for is kept')
+    assert.equal((await rpc('tasks/draft', { projectId: proj0.id })).engine.id, other.id)
     await rpc('partners/model/set', { chatId: draft.id, engine: other.id, provider: 'hx-source', model: 'hx-model-a' })
     engine.catalog = listing.default
     other.catalog = unlisted
     assert.equal((await rpc('tasks/draft', {})).engine.id, other.id, 'a draft whose model was chosen stays where it was chosen')
-    assert.equal((await rpc('tasks/draft', { workingDir: registered[1].path })).engine.id, engine.id)
+    assert.equal((await rpc('tasks/draft', { projectId: proj1.id })).engine.id, engine.id)
     other.catalog = listing.other
   } finally {
     await runtime.close()

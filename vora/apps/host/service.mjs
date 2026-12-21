@@ -46,13 +46,19 @@ export async function createService({ ctx, home, runtime, emit = () => {}, testM
   const pending = new Set()
   const lifetime = new AbortController()
   const workspaces = () => ctx.get('workspaceRegistry').list()
+  const taskFolders = chatId => {
+    if (!registry.isTask(chatId)) return []
+    const task = registry.task(chatId)
+    if (task.taskKind !== 'project' || !task.projectId) return []
+    return registry.project(task.projectId).folders
+  }
   const terminal = createTerminalService({
     async ownerFor({ chatId, workspaceId }) {
       const workspace = workspaces().find(item => item.id === workspaceId)
-      if (!workspace || !registry.isTask(chatId) || registry.task(chatId).workingDir !== workspace.path) throw failure('access-denied')
+      if (!workspace || !taskFolders(chatId).includes(workspace.path)) throw failure('access-denied')
       const session = await conductor.writable(chatId)
       const agent = dsh.agentOf(session.handle)
-      if (!agent || !workspaces().some(item => item.id === workspace.id && item.path === workspace.path) || registry.task(chatId).workingDir !== workspace.path) throw failure('access-denied')
+      if (!agent || !workspaces().some(item => item.id === workspace.id && item.path === workspace.path) || !taskFolders(chatId).includes(workspace.path)) throw failure('access-denied')
       return { ctx, agent, workspace }
     },
   })
@@ -61,16 +67,34 @@ export async function createService({ ctx, home, runtime, emit = () => {}, testM
   const workspaceChanges = createWorkspaceChanges({
     ctx,
     resolveSession(chatId) {
-      const chat = conductor.chat(chatId)
-      if (!chat.partnerId && registry.task(chatId).taskKind === 'project' && !workspaces().some(item => item.path === chat.workingDir)) {
-        throw failure('access-denied')
-      }
+      conductor.chat(chatId)
       const sessionId = conductor.sessionIdOf(chatId)
       const live = conductor.liveOf(chatId)
       const agent = live?.handle ? dsh.agentOf(live.handle) : null
       return { session: agent?.session ?? null, findMessage: clientId => registry.findMessage(sessionId, clientId) }
     },
   })
+  // Remove workspace registrations no longer referenced by any project (active or archived)
+  // or any partner's linked workbench. Only registry rows are removed; user folders are untouched.
+  async function reconcileWorkspaces() {
+    const wsRegistry = ctx.get('workspaceRegistry')
+    if (!wsRegistry) return
+    const keep = new Set()
+    for (const proj of registry.projects({ archived: 'all' })) {
+      for (const folder of proj.folders) keep.add(folder)
+    }
+    for (const partner of registry.list({ includeHidden: true })) {
+      try {
+        for (const item of registry.home(partner.id).workbench.projects()) keep.add(item.path)
+      } catch { /* Damaged partner workbench must not block startup reconcile. */ }
+    }
+    for (const item of wsRegistry.list()) {
+      if (!keep.has(item.path)) {
+        await terminal.closeWorkspace(item.id, () => wsRegistry.delete(item.id)).catch(() => {})
+      }
+    }
+  }
+  await reconcileWorkspaces()
   const automation = createAutomation({ ctx, registry, conductor, dsh, home, runtime })
   const stopMcp = ctx.on('mcp-manager/status', () => emit({ type: 'mcp.changed' }))
   let deepseekRevision = 0
@@ -119,12 +143,7 @@ export async function createService({ ctx, home, runtime, emit = () => {}, testM
     if (operation.startsWith('win-aigc/')) return winAigc(operation, payload, signal)
     if (operation.startsWith('skill-map/')) return skillMap(operation, payload, signal)
     const owner = chatId ?? payload.sessionId
-    if (owner) {
-      const chat = conductor.chat(owner)
-      if (!chat.partnerId && registry.task(owner).taskKind === 'project' && !workspaces().some(item => item.path === chat.workingDir)) {
-        throw failure('access-denied')
-      }
-    }
+    if (owner) conductor.chat(owner)
     if (operation.startsWith('tools/') || operation.startsWith('feedback/')) return tools(operation, payload, signal)
     if (operation.startsWith('automation/')) return automation.request(operation, payload, { signal })
     switch (operation) {
@@ -135,16 +154,37 @@ export async function createService({ ctx, home, runtime, emit = () => {}, testM
       case 'draft/get': return state.getDraft(chatId)
       case 'draft/save': return state.saveDraft(payload)
       case 'models/list': return { providers: ctx.llm.listProviders().map(({ id, name }) => ({ id, name })), current: ctx.agentDefaultModel.currentSelection() }
-      case 'workspaces/list': return { workspaces: workspaces().map(({ id, title, path }) => ({ id, title, path })) }
+      case 'workspaces/list': {
+        const activeProjects = registry.projects({ archived: false })
+        return {
+          workspaces: workspaces().map(({ id, title, path }) => ({
+            id, title, path,
+            projectIds: activeProjects.filter(proj => proj.folders.includes(path)).map(proj => proj.id),
+          })),
+        }
+      }
       case 'settings/list': return { settings: ctx.settings.describe({ redactSecrets: true }).map(({ ns, revision, applies }) => ({ ns, revision, applies })) }
       case 'plugins/list': {
         const { entries } = await ctx.get('pluginInventory').list()
         return { plugins: entries.filter(entry => entry.moduleName.startsWith('@dsh-plugins/'))
           .map(({ moduleName, enabled, fiberPhase }) => ({ moduleName, enabled, fiberPhase })) }
       }
-      case 'tasks/draft':
-        if (payload.workingDir && !workspaces().some(item => item.path === payload.workingDir)) throw failure('access-denied')
-        break
+      case 'projects/update': {
+        const result = await rpc(operation, payload, signal)
+        if (payload.folders !== undefined) await reconcileWorkspaces()
+        return result
+      }
+      case 'projects/delete': {
+        const taskRows = registry.db.all('SELECT session_id FROM tasks WHERE project_id = ?', payload.projectId)
+        const result = await rpc(operation, payload, signal)
+        for (const row of taskRows) {
+          state.forget(row.session_id)
+          subscriptions.get(row.session_id)?.()
+          subscriptions.delete(row.session_id)
+        }
+        await reconcileWorkspaces()
+        return result
+      }
       case 'tasks/delete': {
         const result = await rpc(operation, payload, signal)
         state.forget(payload.sessionId)

@@ -9,13 +9,14 @@ import { PartnerError } from './core/partners/errors.js'
 // delete tasks.
 const PAGE_SIZE = 200
 const CHAT_ENDPOINTS = ['partners/list', 'partners/chat', 'partners/events', 'partners/send', 'partners/interrupt', 'partners/queue/hold', 'partners/queue/release', 'partners/queue/edit', 'partners/queue/remove', 'partners/queue/resume', 'partners/respond', 'partners/attachment', 'partners/suggestion', 'partners/compact']
-const TASK_ENDPOINTS = ['tasks/list', 'tasks/draft', 'tasks/rename', 'tasks/delete']
+const TASK_ENDPOINTS = ['tasks/list', 'tasks/draft', 'tasks/rename', 'tasks/archive', 'tasks/delete']
+const PROJECT_ENDPOINTS = ['projects/list', 'projects/create', 'projects/update', 'projects/delete']
 const SETTINGS_ENDPOINTS = ['partners/create', 'partners/profile', 'partners/profile/update', 'partners/avatar', 'partners/avatar/upload', 'partners/memory', 'partners/memory/update', 'partners/memory/remove', 'partners/memory/enabled', 'partners/memory/user',
   'partners/model', 'partners/model/describe', 'partners/model/set', 'partners/model/favorite', 'partners/permission/set', 'partners/work-mode/set', 'partners/auxiliary-model', 'partners/auxiliary-model/set', 'partners/tools', 'partners/skills', 'partners/skills/set', 'partners/skills/remove', 'partners/projects', 'partners/projects/set', 'partners/projects/pick', 'partners/projects/files',
   'partners/history/search', 'partners/folder', 'partners/folder/open',
   'partners/engines', 'partners/engines/codex/disconnect', 'partners/engines/codex/restore', 'partners/engines/codex/open-app', 'partners/engines/codex/own-config', 'partners/engines/antigravity', 'partners/engines/antigravity/start', 'partners/engines/antigravity/cancel',
   'partners/pause', 'partners/hide', 'partners/pin', 'partners/delete']
-const ENDPOINTS = new Set([...CHAT_ENDPOINTS, ...TASK_ENDPOINTS, ...SETTINGS_ENDPOINTS])
+const ENDPOINTS = new Set([...CHAT_ENDPOINTS, ...TASK_ENDPOINTS, ...PROJECT_ENDPOINTS, ...SETTINGS_ENDPOINTS])
 // A task's title is taken from the user's first words until it has one.
 const AUTO_TITLE_LENGTH = 40
 
@@ -66,10 +67,52 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
 
   // A task as the sidebar and the chat show it: a dialogue has no project.
   function taskSummary(session) {
+    let project = null
+    if (session.taskKind === 'project' && session.projectId) {
+      const proj = registry.project(session.projectId)
+      project = {
+        id: proj.id,
+        name: proj.name,
+        folders: proj.folders.map(path => ({ path, name: settings.projectName(path) })),
+      }
+    }
     return {
-      id: session.id, kind: session.taskKind, title: session.title, project: session.taskKind === 'project' ? { name: settings.projectName(session.workingDir), path: session.workingDir } : null,
+      id: session.id, kind: session.taskKind, title: session.title, project,
+      archived: session.archivedAt !== null,
       running: conductor.activity(session.id).running, engine: conductor.engineStatus(session.id),
       updatedAt: session.updatedAt, preview: preview(registry.lastConversationMessage(session.id)),
+    }
+  }
+
+  function projectSummary(project) {
+    const registered = conductor.projects.list()
+    const byPath = new Map(registered.map(item => [item.path, item]))
+    const rows = registry.db.all(`SELECT s.updated_at FROM tasks t JOIN sessions s ON s.id = t.session_id
+      WHERE t.project_id = ? AND t.archived_at IS NULL AND EXISTS (SELECT 1 FROM messages m WHERE m.session_id = t.session_id)`, project.id)
+    const lastActivity = rows.reduce((max, row) => Math.max(max, row.updated_at), project.updatedAt)
+    return {
+      id: project.id,
+      name: project.name,
+      folders: project.folders.map(path => ({
+        path,
+        name: byPath.get(path)?.name ?? settings.projectName(path),
+        workspaceId: byPath.get(path)?.id ?? null,
+      })),
+      pinned: project.pinnedAt !== null,
+      archived: project.archivedAt !== null,
+      createdAt: project.createdAt,
+      updatedAt: project.updatedAt,
+      lastActivity,
+    }
+  }
+
+  function assertFoldersRegistered(folders) {
+    if (!Array.isArray(folders)) throw new PartnerError('bad-request', 'folders 必须是数组')
+    const registered = new Set(conductor.projects.list().map(item => item.path))
+    for (const folder of folders) {
+      if (typeof folder !== 'string' || !folder || !registered.has(folder)) {
+        throw new PartnerError('access-denied', '文件夹尚未授权或已失效，请重新添加')
+      }
     }
   }
 
@@ -151,23 +194,62 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     'partners/compact': payload => conductor.compact(chatOf('partners/compact', payload).chatId),
     // The thinking suggestion for the chat's last completed turn, generated on the first ask.
     'partners/suggestion': payload => suggestions.suggest(chatOf('partners/suggestion', payload).chatId),
-    'tasks/list': payload => {
-      fields('tasks/list', payload, [])
-      return { tasks: registry.tasks().map(taskSummary) }
+    'projects/list': payload => {
+      const { archived = false } = fields('projects/list', payload, [], ['archived'])
+      if (typeof archived !== 'boolean') throw new PartnerError('bad-request', 'archived 必须是布尔值')
+      const rows = registry.projects({ archived })
+      const summaries = rows.map(row => ({ raw: row, view: projectSummary(row) }))
+      summaries.sort((a, b) => {
+        if (a.view.pinned !== b.view.pinned) return a.view.pinned ? -1 : 1
+        if (a.view.pinned && b.view.pinned) return (a.raw.pinnedAt ?? 0) - (b.raw.pinnedAt ?? 0)
+        return b.view.lastActivity - a.view.lastActivity
+      })
+      return { projects: summaries.map(item => item.view) }
     },
-    // The new conversation's draft: a dialogue, or a task in one of the host's registered projects; the one already
+    'projects/create': payload => {
+      const { name, folders = [] } = fields('projects/create', payload, ['name'], ['folders'])
+      assertFoldersRegistered(folders)
+      return projectSummary(registry.createProject({ name: text(name, '项目名称'), folders }))
+    },
+    'projects/update': payload => {
+      const { projectId, name, folders, pinned, archived } = fields('projects/update', payload, ['projectId'], ['name', 'folders', 'pinned', 'archived'])
+      text(projectId, 'projectId ')
+      if (folders !== undefined) assertFoldersRegistered(folders)
+      return projectSummary(registry.updateProject(projectId, {
+        ...(name === undefined ? {} : { name: text(name, '项目名称') }),
+        ...(folders === undefined ? {} : { folders }),
+        ...(pinned === undefined ? {} : { pinned: flag(pinned, 'pinned ') }),
+        ...(archived === undefined ? {} : { archived: flag(archived, 'archived ') }),
+      }))
+    },
+    'projects/delete': async payload => {
+      const { projectId } = fields('projects/delete', payload, ['projectId'])
+      text(projectId, 'projectId ')
+      registry.project(projectId)
+      const taskRows = registry.db.all('SELECT session_id FROM tasks WHERE project_id = ?', projectId)
+      for (const row of taskRows) await conductor.release(row.session_id)
+      registry.deleteProject(projectId)
+      return {}
+    },
+    'tasks/list': payload => {
+      const { archived = false } = fields('tasks/list', payload, [], ['archived'])
+      if (typeof archived !== 'boolean') throw new PartnerError('bad-request', 'archived 必须是布尔值')
+      return { tasks: registry.tasks({ archived }).map(taskSummary) }
+    },
+    // The new conversation's draft: a dialogue, or a task in one of the user's projects; the one already
     // there, else a new task on the default engine. It is listed once the user writes to it. `engine` moves the draft
     // to that engine's default model, as choosing one of its models in the picker would. A draft nobody chose a model
     // or an engine for moves off an engine that cannot route its default model, to the first one that can.
     'tasks/draft': async payload => {
-      const { workingDir = null, engine } = fields('tasks/draft', payload, [], ['workingDir', 'engine'])
-      if (workingDir !== null) {
-        text(workingDir, '工作目录')
-        if (!conductor.projects.list().some(project => project.path === workingDir)) throw new PartnerError('not-found', '这个项目没有登记')
+      const { projectId = null, engine } = fields('tasks/draft', payload, [], ['projectId', 'engine'])
+      if (projectId !== null) {
+        text(projectId, 'projectId ')
+        const proj = registry.project(projectId)
+        if (proj.archivedAt !== null) throw new PartnerError('not-found', '项目已归档')
       }
-      const kind = workingDir === null ? 'dialogue' : 'project'
+      const kind = projectId === null ? 'dialogue' : 'project'
       const { engine: defaultEngine, preset } = conductor.defaultRoute
-      const draft = registry.taskDraft({ kind, workingDir }) ?? registry.createTask({ kind, workingDir, route: { engine: defaultEngine, ...(preset ? { preset } : {}) } })
+      const draft = registry.taskDraft({ kind, projectId }) ?? registry.createTask({ kind, projectId, route: { engine: defaultEngine, ...(preset ? { preset } : {}) } })
       const target = engine !== undefined ? text(engine, 'engine ') : draft.route.model ? draft.route.engine : await settings.startEngine(draft.route.engine)
       if (target !== draft.route.engine) await conductor.changeRoute(draft.id, { engine: target })
       return taskSummary(registry.task(draft.id))
@@ -175,6 +257,10 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     'tasks/rename': payload => {
       const { sessionId, title } = taskOf('tasks/rename', payload, ['title'])
       return taskSummary(registry.renameTask(text(sessionId, 'sessionId '), optionalText(title, '标题')))
+    },
+    'tasks/archive': payload => {
+      const { sessionId, archived } = taskOf('tasks/archive', payload, ['archived'])
+      return taskSummary(registry.setTaskArchived(text(sessionId, 'sessionId '), flag(archived, 'archived ')))
     },
     // Its live engine session ends first; each engine keeps its own copy of the native session.
     'tasks/delete': async payload => {

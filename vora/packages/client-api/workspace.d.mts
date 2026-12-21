@@ -32,7 +32,6 @@ type WorkspaceFileDiff =
 export interface WorkspaceCalls {
   'workspace/register': [{ path: string }, { id: string; path: string; title: string }]
   'workspace/checkPreview': [Project & { port: number }, Record<string, never>]
-  'workspace/remove': [Project, { removed: boolean }]
   'workspace/branches': [Project, Branches]
   'workspace/switch': [Project & { branch: string }, Branches]
   'workspace/changes': [{ chatId: string }, { turns: WorkspaceChangesTurn[] }]

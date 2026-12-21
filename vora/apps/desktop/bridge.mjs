@@ -85,12 +85,6 @@ export function createBridge({ window, workspace, supervisor, choose, saveAs, sh
       case 'workspace/register':
       case 'workspace/checkPreview':
         return reject('access-denied')
-      case 'workspace/remove': {
-        const result = await supervisor.request(operation, payload, signal)
-        projectFiles.revoke(payload.workspaceId)
-        preview.close()
-        return result
-      }
       case 'files/saveAs': {
         if (typeof payload.fileId !== 'string' || Object.keys(payload).length !== 1) reject('invalid-argument')
         const defaultPath = workspace.fileName(payload.fileId)

@@ -37,11 +37,13 @@ try {
   await host.start()
   const project = await request('workspace/register', { path: first })
   const other = await request('workspace/register', { path: second })
+  const projA = await request('projects/create', { name: 'first', folders: [first] })
+  const projB = await request('projects/create', { name: 'second', folders: [second] })
   const owner = { workspaceId: project.id }
   assert.equal((await request('workspace/branches', owner)).current, 'main')
   assert.equal((await request('workspace/switch', { ...owner, branch: 'review' })).current, 'review')
   assert.equal((await request('workspace/branches', { workspaceId: other.id })).repository, false)
-  const { id: chatId } = await request('tasks/draft', { workingDir: first, engine: 'dsh' })
+  const { id: chatId } = await request('tasks/draft', { projectId: projA.id, engine: 'dsh' })
   const task = { ...owner, chatId }
   await request('draft/save', { chatId, text: 'first project', revision: 0 })
   await assert.rejects(request('terminal/open', { chatId, workspaceId: other.id }), { code: 'access-denied' })
@@ -89,15 +91,17 @@ try {
   }
   await send(win ? 'echo vora-^stopped' : "printf '%s%s\\n' vora- stopped")
   await observe('vora-stopped')
-  assert.equal((await request('workspace/remove', owner)).removed, true)
+  await request('projects/update', { projectId: projA.id, folders: [] })
   await assert.rejects(request('terminal/read', target), { code: 'access-denied' })
   assert.equal(readFileSync(join(first, 'note.txt'), 'utf8'), 'one')
   await request('workspace/register', { path: first })
+  await request('projects/update', { projectId: projA.id, folders: [first] })
   assert.equal((await request('draft/get', { chatId })).text, 'first project')
   await host.stop()
   await host.start()
   const { workspaces } = await request('workspaces/list')
   assert.equal(workspaces.filter(row => row.path === first || row.path === second).length, 2)
+  void projB
   assert.equal((await request('draft/get', { chatId })).text, 'first project')
   console.log('Project identity, local branches, terminal resize, interrupt, removal and recovery passed')
 } finally {

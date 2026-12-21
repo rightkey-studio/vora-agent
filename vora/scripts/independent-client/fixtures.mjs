@@ -39,7 +39,7 @@ function snapshot(registry) {
   assert.deepEqual(sessions.map(s => s.id), [partner.canonicalSessionId])
   const tasks = registry.tasks().sort((a, b) => a.taskKind.localeCompare(b.taskKind))
   assert.deepEqual(tasks.map(t => t.taskKind), ['dialogue', 'project'])
-  assert.equal(tasks[1].workingDir, project)
+  assert.equal(registry.taskWorkingDir(tasks[1].id), project)
   const chats = [...sessions, ...tasks].map(session => {
     const { id, engineSessionId, engine, partnerId, taskKind } = session
     assert.equal(engine, 'codex')
@@ -103,7 +103,8 @@ async function check() {
     await turn(conductor, partner.id, '记录图片说明。')
     const dialogue = registry.createTask({ kind: 'dialogue', route })
     await turn(conductor, dialogue.id, '明天有哪些安排？')
-    const task = registry.createTask({ kind: 'project', workingDir: project, route })
+    const createdProject = registry.createProject({ name: '样本项目', folders: [project] })
+    const task = registry.createTask({ kind: 'project', projectId: createdProject.id, route })
     await turn(conductor, task.id, '请查看项目说明。', { files: [{ name: '说明.md', data: note.toString('base64') }] })
     assert.equal((await conductor.compact(task.id)).compacted, true)
     return snapshot(registry)

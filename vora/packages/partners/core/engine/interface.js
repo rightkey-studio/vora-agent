@@ -188,7 +188,8 @@
 /**
  * The models an engine can route to right now, grouped by the source that
  * serves them. Advisory: it says what can be offered, not that a request will
- * succeed. `fallback` is what a route naming no model uses.
+ * succeed. `fallback` is what a route naming no model uses, or `null` when
+ * the engine has no usable default now.
  * @typedef {object} EngineCatalog
  * @property {{ id: string, name: string, models: { id: string, name: string, description?: string }[] }[]} sources
  * @property {{ provider: string, model: string } | null} fallback
