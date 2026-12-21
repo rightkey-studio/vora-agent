@@ -69,7 +69,9 @@ for (const kind of ['task', 'partner']) test('typed and composing text survives 
   const input = () => document.getElementById('draft')
   await until(() => input() && !input().disabled)
   await until(() => document.getElementById('model-setup')?.textContent === '设置模型')
-  assert.match(document.body.textContent, /请求批准/u)
+  // A conversation outside any project asks first and offers no other mode.
+  if (kind === 'partner') assert.match(document.body.textContent, /请求批准/u)
+  else assert.doesNotMatch(document.body.textContent, /请求批准/u)
   const field = input()
   field.focus()
   function type(value, isComposing = false) {

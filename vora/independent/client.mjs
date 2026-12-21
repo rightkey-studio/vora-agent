@@ -52,6 +52,9 @@ export async function buildClient(directory) {
   copyFileSync(html, join(directory, 'index.html'))
   for (const file of result.outputFiles) writeFileSync(file.path, file.contents)
   copyFileSync(join(root, 'NOTICE'), join(directory, 'NOTICE'))
+  for (const name of ['xterm', 'addon-fit']) {
+    copyFileSync(join(root, 'node_modules/@xterm', name, 'LICENSE'), join(directory, name + '-LICENSE.txt'))
+  }
   copyFileSync(join(root, 'packages/icons/Hugeicons-LICENSE.md'), join(directory, 'Hugeicons-LICENSE.md'))
   copyFileSync(join(root, 'independent/Apache-2.0.txt'), join(directory, 'Apache-2.0.txt'))
   for (const name of ['GoogleSansFlex-OFL.txt', 'IBMPlexMono-OFL.txt']) {

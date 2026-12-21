@@ -3,7 +3,7 @@
 .pref-presets h3 { font-size:var(--vora-text); font-weight:600; color:var(--vora-ink) }
 .pref-presets ul { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:0; padding:0; list-style:none }
 .pref-presets li { display:flex; flex-direction:column; min-width:0; border-radius:var(--vora-radius-card); border:1px solid var(--vora-edge-card) }
-.pref-presets li[data-active=true] { background:var(--vora-overlay); border-color:var(--vora-muted) }
+.pref-presets li[data-active=true] { background:var(--vora-overlay) }
 .pref-presets button { font:inherit; color:inherit; background:none; border:none; padding:0; cursor:pointer; text-align:left }
 .pref-presets button:disabled { cursor:default }
 .pref-presets .pref-mode { display:flex; flex-direction:column; flex:1; gap:12px; border-radius:var(--vora-radius-card) var(--vora-radius-card) 0 0; padding:16px; font-size:var(--vora-text); line-height:1.5; color:var(--vora-muted) }

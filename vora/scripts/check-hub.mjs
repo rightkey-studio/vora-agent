@@ -460,13 +460,11 @@ for (const bad of [{ key: 'route', in: ['missing'] }, { key: 'nope', in: ['local
 const packageJson = JSON.parse(await readFile(new URL('../packages/dsh-hub/package.json', import.meta.url), 'utf8'))
 assert.equal(packageJson.dsh.meta.name, 'dsh-hub')
 
-// Settings styles (DESIGN.md §6.2–§6.3, U-034): no focus rings, a text field marks focus only with its own 1px border,
-// and the select panel is edgeless thick glass.
+// U-034 keeps text field edges stable and the select popover edgeless.
 const clientSource = await readFile(new URL('../packages/dsh-hub/dsh/client.source.js', import.meta.url), 'utf8')
 const focusRules = [...clientSource.matchAll(/([^{}'\n]*:focus(?:-visible|-within)?[^{}'\n]*)\{([^}]*)\}/g)]
 assert.deepEqual(focusRules.filter(([, , body]) => /(?:^|;)\s*outline:\s*(?!none)/.test(body) || /box-shadow/.test(body)).map(([, selector]) => selector.trim()), [], 'no focus ring or glow')
-// DESIGN.md §6.2: focus only swaps the 1px border for muted, one neutral step darker; the accent is not a focus colour.
-assert.ok(focusRules.some(([, selector, body]) => /\.dshp-input:focus\b/.test(selector) && body.trim() === 'border-color:var(--dshp-text-2)'), 'a text field darkens its border to muted on focus')
+assert.deepEqual(focusRules.filter(([, , body]) => /(?:^|;)\s*border(?:-[\w-]+)?\s*:/.test(body)).map(([, selector]) => selector.trim()), [], 'focus does not change field borders')
 assert.match(clientSource, /\.dshp-select-popover\{[^}]*border:0;[^}]*background:var\(--dshp-float-surface\)/)
 assert.doesNotMatch(clientSource, /--sdsh-/, 'the Hub reads the Vora contract only')
 

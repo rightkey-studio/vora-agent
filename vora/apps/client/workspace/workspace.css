@@ -1,21 +1,41 @@
-/* Vora workspace tools share a right-hand panel and full-size layout. */
-.project-page .content-band { padding-right:120px }
-.project-page .content-band h1 { display:flex; align-items:center; gap:6px }
-.project-tabs { display:flex; align-items:center; min-width:0; gap:2px; overflow-x:auto; scrollbar-width:none }
+/* The scrollable strip leaves the new-tab and window controls in place. */
+.project-page .content-band { padding:0 80px 0 10px; gap:5px; min-width:0 }
 .project-page .project-stage { background:var(--vora-glass-stage); border:1px solid var(--vora-edge-inner); border-radius:var(--vora-radius-card); overflow:hidden }
-.project-page [data-glyph=files] { color:var(--vora-muted) }
-.project-page :is([data-glyph=terminal], [data-glyph=browser], [data-glyph=jobs]) { color:var(--vora-muted) }
-.project-page [data-glyph=more] { color:var(--vora-muted) }
-.project-tabs .vora-button { border-radius:var(--vora-radius-sm); color:var(--vora-muted) }
-.project-tabs .vora-button[aria-pressed=true] { color:var(--vora-ink); background:var(--vora-selected) }
+.project-stage > [role=tabpanel] { flex:1; min-height:0; min-width:0; display:flex; flex-direction:column; overflow:auto }
+.project-tabs {
+  display:flex; min-width:0; align-items:center; gap:3px; overflow-x:auto; scrollbar-width:none;
+  -webkit-app-region:no-drag; user-select:none; overscroll-behavior-x:contain;
+}
+.workspace-tab { display:flex; align-items:center; flex:none; max-width:min(190px,100%); min-width:0; border-radius:9px; padding-right:4px; gap:1px }
+/* A tab added to the strip grows into place and pushes the new-tab button along; its page rises in. Switching tabs only fades. */
+.workspace-tab[data-new] { overflow:hidden; animation:tab-in var(--vora-panel-in) }
+@keyframes tab-in { from { max-width:0; padding-right:0; opacity:0 } }
+.project-stage > [role=tabpanel] { animation:vora-fade var(--vora-duration-feedback) }
+.project-stage > [role=tabpanel][data-new] { animation:shell-in var(--vora-panel-in) }
+.workspace-tab:hover { background:var(--vora-overlay) }
+.workspace-tab:has([aria-selected=true]) { background:var(--vora-selected) }
+.workspace-tab .vora-button[role=tab] { min-width:0; flex:1; padding:0 3px 0 9px; gap:7px; min-height:30px; font-weight:400; background:transparent }
+.workspace-tab [role=tab] > svg { flex:none }
+.workspace-tab [role=tab] > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.workspace-tab [role=tab][aria-selected=true] { color:var(--vora-ink); font-weight:500 }
+.workspace-tab .vora-button.tab-close { flex:none; width:19px; height:19px; min-height:19px; border-radius:5px }
+.workspace-tab:not(:hover,:focus-within,:has([aria-selected=true])) .tab-close svg, .tab-close:has(.tab-dirty):not(:hover,:focus-visible) svg { opacity:0 }
+.tab-dirty { position:absolute; width:6px; height:6px; border-radius:50%; background:currentColor }
+.tab-close:is(:hover,:focus-visible) .tab-dirty { display:none }
+.project-page #workspace-more { border-radius:50%; background:var(--vora-control); flex:none; height:24px; width:24px; min-height:24px }
+.tab-start { display:flex; flex-direction:column; margin:clamp(24px,6vh,64px) auto 20px; width:min(460px,100% - 48px); gap:4px }
+.tab-start form { display:flex; align-items:center; gap:10px; border:1px solid var(--vora-edge-float); border-radius:22px; padding:0 10px 0 15px; min-height:42px; margin-bottom:16px; color:var(--vora-muted); background:var(--vora-glass-thin) }
+.tab-start form:focus-within { border-color:var(--vora-line-strong) }
+.tab-start form .vora-input { min-width:0; flex:1; padding:0; background:transparent; border:0; outline:none; box-shadow:none }
+.tab-start > .vora-button { justify-content:flex-start; gap:12px; padding:0 16px; min-height:36px; font-weight:400 }
+.tab-start > p { margin:10px 16px; color:var(--vora-muted); font-size:var(--vora-caption) }
 .project-stage, .project-document, .project-tree, .project-terminal, .workspace-browser, .workspace-jobs {
   min-width:0; min-height:0; display:flex; flex-direction:column; overflow:hidden;
 }
 .project-stage { font-size:var(--vora-text) }
 .project-line { flex:none; display:flex; align-items:center; gap:8px; padding:6px 12px; min-height:42px; color:var(--vora-muted) }
 .project-picker { border-bottom:1px solid var(--vora-line); gap:4px }
-.project-line .vora-select { max-width:34%; min-height:32px }
-.project-line .vora-select > span, .project-name, .workspace-file > span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.project-name, .workspace-file > span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
 .project-name, .project-spacer { min-width:0; flex:1 }
 .workspace-files, .project-terminal, .workspace-browser, .workspace-guest, .workspace-jobs { flex:1; min-height:0; min-width:0 }
 .jobs-scroll { flex:1; min-height:0 }
@@ -27,7 +47,6 @@
 .job-meta small { font-size:var(--vora-caption); color:var(--vora-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .job-actions { flex:none; display:flex; align-items:center; gap:6px }
 .job-output { margin:0; max-height:60vh; overflow:auto; padding:12px; border-radius:8px; background:var(--vora-surface); font:var(--vora-caption)/1.5 var(--vora-font-mono); white-space:pre-wrap; overflow-wrap:anywhere }
-.jobs-badge { display:inline-flex; align-items:center; justify-content:center; min-width:16px; height:16px; padding:0 5px; border-radius:999px; background:var(--vora-control); color:var(--vora-muted); font-size:var(--vora-micro); font-weight:600; line-height:1 }
 .workspace-files { display:grid; grid-template-columns:clamp(174px,26%,280px) minmax(0,1fr); grid-template-rows:minmax(0,1fr) }
 .project-tree { border-right:1px solid var(--vora-line) }
 .project-tree .vora-scroll { min-height:0; flex:1; padding:0 6px 10px }
@@ -42,29 +61,30 @@
 .workspace-note { margin:8px; color:var(--vora-muted) }
 .project-media > * { max-width:100%; max-height:100%; object-fit:contain }
 .project-document .project-line[role=status] { color:var(--vora-warning); flex-wrap:wrap }
-#workspace-editor, #terminal-screen, #terminal-command { font:var(--vora-text)/20px var(--vora-font-mono); tab-size:4; color:var(--vora-ink) }
-#workspace-editor, #terminal-screen {
+.project-document .workspace-editor { font:var(--vora-text)/20px var(--vora-font-mono); tab-size:4; color:var(--vora-ink) }
+.project-document .workspace-editor {
   flex:1; min-height:0; width:100%; overflow:auto; margin:0; padding:12px 16px; white-space:pre;
   border:none; border-top:1px solid var(--vora-line); border-radius:0; resize:none; user-select:text;
 }
-#terminal-screen { white-space:pre-wrap; overflow-wrap:anywhere }
-.project-terminal form { padding:12px 16px }
-.project-terminal .vora-input { color:var(--vora-ink) }
-.workspace-browser .project-line { padding-block:10px }
+.project-terminal { position:relative; padding:12px 8px 10px 14px; color:var(--vora-ink); font-size:var(--vora-text) }
+.terminal-screen { flex:1; min-height:0; min-width:0; overflow:hidden }
+.terminal-screen .xterm { height:100%; outline:none }
+.terminal-screen .xterm-viewport { background:transparent }
+.terminal-loading { position:absolute; inset:12px 14px auto; color:var(--vora-muted) }
+.project-terminal .project-line { padding:8px 4px 0; justify-content:space-between }
+.workspace-browser .project-line { padding:8px 10px }
+.workspace-browser .vora-input { flex:1; min-width:0; border-radius:18px }
 .workspace-guest { padding:0 }
-@container (max-width:620px) {
+@container (max-width:470px) {
   .workspace-files { grid-template-columns:minmax(0,1fr) }
   .workspace-files[data-selected=true] .project-tree, .workspace-files[data-selected=false] .workspace-empty { display:none }
   .project-page .content-band { gap:6px; padding-inline-start:8px }
   .project-picker { padding-inline:6px }
-  .project-line .vora-select { max-width:28%; padding-inline:6px }
   .project-line { gap:4px }
   .project-tree { border-right:0 }
 }
 @container (max-width:390px) {
-  .project-tabs [data-glyph] { display:none }
-  .project-tabs .vora-button { padding-inline:6px }
-  .project-line .vora-select { max-width:24% }
+  .workspace-tab { max-width:min(150px,100%) }
 }
 .workspace-video { display:grid; grid-template-rows:minmax(0,1fr) auto; gap:8px; min-height:0; max-height:100% }
 .workspace-video video { min-height:0; max-width:100%; max-height:100%; justify-self:center; border-radius:var(--vora-radius-button); cursor:pointer }
@@ -74,4 +94,3 @@
 .workspace-video-track::before, .workspace-video-track > span { content:""; position:absolute; left:0; top:6px; height:4px; border-radius:var(--vora-radius-full) }
 .workspace-video-track::before { right:0; background:color-mix(in srgb,var(--vora-ink) 10%,transparent) }
 .workspace-video-track > span { background:var(--vora-ink) }
-.workspace-video-track:focus-visible { outline:1px solid var(--vora-focus); outline-offset:2px }

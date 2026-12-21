@@ -1,7 +1,9 @@
 /** Per-window operation routing. Only native selections grant new filesystem access. */
 import { authorizationReturn } from './authorization.mjs'
+import { homedir } from 'node:os'
 import { basename, dirname, isAbsolute } from 'node:path'
 import { createProjectFiles } from '../../packages/runtime-adapter/project-files.mjs'
+import { createUserTerminals } from './user-terminal.mjs'
 import { createPreview, localAddress, publicAddress } from './preview.mjs'
 import { ApiError } from '../../packages/client-api/index.mjs'
 import { failure, ownsFrame } from './security.mjs'
@@ -18,11 +20,12 @@ function identifier(id) {
  * @param {object} services Primary window, local grants, supervisor and native dialog.
  * @returns {object} IPC handlers and synchronous cancellation for window teardown.
  */
-export function createBridge({ window, workspace, supervisor, choose, saveAs, show, openSettings, updates }) {
+export function createBridge({ window, workspace, supervisor, runtime, choose, saveAs, show, openSettings, updates }) {
   const authorized = authorizationReturn(show)
   const pending = new Map()
   let closed = false
   const preview = createPreview({ window })
+  const terminals = createUserTerminals({ runtime, supervisor })
   async function lookup(workspaceId, signal) {
     const { workspaces } = await supervisor.request('workspaces/list', {}, signal)
     const project = workspaces.find(item => item.id === workspaceId)
@@ -39,6 +42,13 @@ export function createBridge({ window, workspace, supervisor, choose, saveAs, sh
 
   async function dispatch(operation, payload, signal) {
     switch (operation) {
+      case 'projects/delete':
+      case 'projects/update': {
+        const result = await supervisor.request(operation, payload, signal)
+        if (operation === 'projects/delete' || payload.archived) terminals.close(payload.projectId)
+        else if (payload.folders) terminals.close(payload.projectId, result.folders[0]?.path ?? homedir())
+        return result
+      }
       case 'desktop/openSettingsDocument':
         if (Object.keys(payload).length) reject('invalid-argument')
         return openSettings(signal)
@@ -117,6 +127,7 @@ export function createBridge({ window, workspace, supervisor, choose, saveAs, sh
         return true
       default:
         if (operation.startsWith('project-files/')) return projectFiles.request(operation, payload, signal)
+        if (operation.startsWith('desktop/terminal/')) return terminals.request(operation, payload, signal)
         if (operation.startsWith('desktop/preview')) {
           if (operation === 'desktop/previewWeb') {
             const { workspaceId, url } = payload
@@ -163,8 +174,10 @@ export function createBridge({ window, workspace, supervisor, choose, saveAs, sh
         return failure(error)
       }
     },
+    resetTerminals: () => terminals.close(),
     close() {
       closed = true
+      terminals.close()
       preview.close()
       projectFiles.revoke()
       for (const controller of pending.values()) controller.abort()

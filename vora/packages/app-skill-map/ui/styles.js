@@ -110,15 +110,19 @@ export const SKILL_MAP_CSS = `
 @keyframes skm-fade{from{opacity:0}}
 
 .skm-stage{position:relative;flex:1;display:flex;flex-direction:column;min-height:0;min-width:0}
-.skm-body{position:relative;flex:1;display:flex;min-height:0;min-width:0}
-.skm-canvas-box{position:relative;flex:1;min-width:0;min-height:0;overflow:hidden}
+.skm-body{--skm-detail-width:440px;position:relative;flex:1;display:flex;min-height:0;min-width:0}
+.skm-canvas-box{--skm-legend-width:208px;position:relative;flex:1;min-width:0;min-height:0;overflow:hidden}
 .skm-canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
 .skm-canvas.is-over{cursor:pointer}
 .skm-canvas.is-dragging{cursor:grabbing}
 .skm-fly{pointer-events:none}
 .skm-probe{position:absolute;width:0;height:0;overflow:hidden;pointer-events:none}
 /* Not covered by reduced motion: the transition only signals a theme change to the canvas. */
-.vora-skill-map .skm-probe-watch{color:var(--skm-t1);transition:color 1ms linear!important}
+.vora-skill-map .skm-probe-watch{color:var(--skm-t1);background:var(--skm-surface);transition:color 1ms linear,background-color 1ms linear!important}
+/* Reveal the wallpaper without drawing map labels through the legend or detail sheet. */
+:root[data-wallpaper=true] .skm-canvas-box:has(>.skm-legend)>:is(.skm-canvas,.skm-names){clip-path:inset(0 0 0 calc(16px + var(--skm-legend-width)))}
+:root[data-wallpaper=true] .skm-body[data-sheet=true]>.skm-canvas-box{clip-path:inset(0 min(100%,var(--skm-detail-width)) 0 0)}
+:root[data-wallpaper=true] :is(.skm-zoom,.skm-filter-button){backdrop-filter:var(--vora-glass-thin-filter,none)}
 .skm-names{position:absolute;inset:0;pointer-events:none}
 .skm-island{position:absolute;top:0;left:0;display:inline-flex;align-items:baseline;gap:6px;padding:2px 10px;border:0;border-radius:999px;background:var(--skm-float);-webkit-backdrop-filter:var(--skm-float-filter);backdrop-filter:var(--skm-float-filter);color:var(--skm-t1);font-size:13px;font-weight:600;white-space:nowrap;pointer-events:auto;transition:opacity var(--skm-base) var(--skm-ease-out)}
 .skm-island:hover{background:var(--skm-surface)}
@@ -130,7 +134,7 @@ export const SKILL_MAP_CSS = `
 .skm-wait{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--skm-t3);animation:skm-fade var(--skm-base) var(--skm-ease-out) 160ms both}
 .skm-load-error{position:absolute;top:50%;left:50%;display:flex;align-items:center;gap:8px;max-width:min(480px,calc(100% - 32px));padding:12px 16px;border-radius:var(--skm-radius-card);background:var(--skm-surface);color:var(--skm-error);transform:translate(-50%,-50%)}
 
-.skm-legend{position:absolute;top:16px;bottom:16px;left:16px;display:flex;flex-direction:column;width:208px;overflow:auto;padding:6px;border-radius:var(--skm-radius-card);background:var(--skm-surface);scrollbar-width:none}
+.skm-legend{position:absolute;top:16px;bottom:16px;left:16px;display:flex;flex-direction:column;width:var(--skm-legend-width);overflow:auto;padding:6px;border-radius:var(--skm-radius-card);background:var(--skm-surface);scrollbar-width:none}
 .skm-legend:not(:hover) .skm-legend-group{opacity:.92}
 .skm-legend-groups{display:flex;flex-direction:column;gap:6px}
 .skm-legend-group{display:flex;flex-direction:column}
@@ -146,8 +150,8 @@ export const SKILL_MAP_CSS = `
 .skm-filter-button span{color:var(--skm-t2)}
 .skm-zoom{position:absolute;right:16px;bottom:16px;display:flex;flex-direction:column;gap:2px;padding:4px;border-radius:999px;background:var(--skm-surface)}
 
-.skm-detail{flex:0 0 440px;display:flex;flex-direction:column;min-width:0;min-height:0;border-left:1px solid var(--skm-line);background:var(--skm-surface);outline:none}
-.skm-detail[data-sheet="true"]{position:absolute;inset:0 0 0 auto;z-index:var(--skm-layer-sheet);width:min(440px,100%);background:var(--skm-float);-webkit-backdrop-filter:var(--skm-float-filter);backdrop-filter:var(--skm-float-filter);box-shadow:var(--skm-float-shadow);animation:skm-sheet-in var(--skm-base) var(--skm-ease-out)}
+.skm-detail{flex:0 0 var(--skm-detail-width);display:flex;flex-direction:column;min-width:0;min-height:0;border-left:1px solid var(--skm-line);background:var(--skm-surface);outline:none}
+.skm-detail[data-sheet="true"]{position:absolute;inset:0 0 0 auto;z-index:var(--skm-layer-sheet);width:min(var(--skm-detail-width),100%);background:var(--skm-float);-webkit-backdrop-filter:var(--skm-float-filter);backdrop-filter:var(--skm-float-filter);box-shadow:var(--skm-float-shadow);animation:skm-sheet-in var(--skm-base) var(--skm-ease-out)}
 @keyframes skm-sheet-in{from{opacity:0;transform:translateX(8px)}}
 .skm-detail-head{flex:none;display:flex;align-items:center;gap:8px;height:52px;padding:0 12px 0 20px;border-bottom:1px solid var(--skm-line)}
 .skm-detail-title{flex:1;min-width:0;margin:0;overflow:hidden;font-size:16px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
@@ -171,9 +175,7 @@ export const SKILL_MAP_CSS = `
 .skm-tag{padding-right:6px}
 .skm-tag svg{color:var(--skm-t3)}
 .skm-newtag{width:88px;height:28px;padding:0 10px;border:1px dashed var(--skm-line2);border-radius:999px;background:transparent;color:var(--skm-t1);font:inherit;font-size:12.5px;outline:none}
-.skm-newtag:focus{border-style:solid}
 .skm-textarea{width:100%;min-height:56px;padding:8px 10px;border:1px solid var(--skm-line2);border-radius:var(--skm-radius-input);background:transparent;color:var(--skm-t1);font:inherit;resize:vertical;outline:none}
-.skm-textarea:focus{border-color:var(--skm-t2)}
 .skm-update{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:10px 12px;border-radius:var(--skm-radius-card);background:color-mix(in srgb,var(--skm-t1) 4%,transparent)}
 .skm-command{display:flex;align-items:center;gap:4px;width:100%;padding:4px 4px 4px 10px;border-radius:var(--skm-radius-input);background:color-mix(in srgb,var(--skm-t1) 6%,transparent)}
 .skm-command code{flex:1;min-width:0;overflow:hidden;font:12px var(--skm-mono);text-overflow:ellipsis;white-space:nowrap}
@@ -199,7 +201,6 @@ export const SKILL_MAP_CSS = `
 .skm-dialog-title{margin:0;font-size:16px;font-weight:600;line-height:1.5}
 .skm-source{display:flex;gap:8px}
 .skm-input{flex:1;min-width:0;height:32px;padding:0 10px;border:1px solid var(--skm-line2);border-radius:var(--skm-radius-input);background:transparent;color:var(--skm-t1);font:inherit;outline:none}
-.skm-input:focus{border-color:var(--skm-t2)}
 .skm-found-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:28px;color:var(--skm-t2)}
 .skm-found{display:flex;flex-direction:column;max-height:300px;overflow:auto;margin:-4px -6px}
 .skm-found-item{display:grid;grid-template-columns:20px 1fr auto;column-gap:8px;align-items:center;padding:8px 6px;border:0;border-radius:var(--skm-radius-input);background:transparent;text-align:left}

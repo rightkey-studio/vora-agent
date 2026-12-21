@@ -10,6 +10,8 @@ import {
 } from '@hugeicons/core-free-icons'
 
 const glyphs = {
+  maximizePanel: [['path', { d: 'M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6', key: 'corners' }]],
+  restorePanel: [['path', { d: 'M3 9h6V3m6 0v6h6M3 15h6v6m6 0v-6h6', key: 'corners' }]],
   addCircle: AddCircleIcon, aiChip: AiChipIcon, chat: BubbleChatIcon, folderAdd: FolderAddIcon, history: HistoryIcon, maps: MapsIcon,
   paint: PaintBoardIcon, puzzle: PuzzleIcon, sparkles: SparklesIcon,
   schedule: Clock01Icon, folder: Folder01Icon, panelLeft: PanelLeftIcon, panelRight: PanelRightIcon, settings: Settings02Icon, message: Message01Icon,

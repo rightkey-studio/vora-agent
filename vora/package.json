@@ -27,11 +27,15 @@
   ],
   "devDependencies": {
     "@deepseek-ai/dsh-client-ui-slots": "0.1.5-rc.2",
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/xterm": "6.0.0",
     "esbuild": "^0.28.2",
     "jsdom": "^29.1.1",
     "radix-ui": "^1.6.7",
     "react": "18.3.1",
     "react-dom": "18.3.1",
+    "react-markdown": "10.1.0",
+    "remark-gfm": "4.0.1",
     "sharp": "^0.34.5"
   }
 }

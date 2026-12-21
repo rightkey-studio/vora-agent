@@ -14,7 +14,6 @@ export const PARSE_CSS = `
 .org-parse{position:relative}
 .org-parse-col{width:min(880px,100%);margin:0 auto;padding:8px 0 96px}
 .org-parse-paste{position:relative;display:flex;align-items:center;gap:8px;min-height:48px;padding:6px 6px 6px 14px;border:1px solid var(--org-border-control);border-radius:var(--vora-radius-composer,16px);background:var(--org-panel);transition:border-color var(--org-fast)}
-.org-parse-paste:focus-within{border-color:var(--org-text-secondary)}
 .org-parse-paste[data-invalid]{border-color:var(--org-danger)}
 .org-parse-paste[data-big]{min-height:56px}
 .org-parse-paste textarea{flex:1;min-width:0;height:22px;max-height:120px;padding:0;border:0;outline:0;resize:none;background:transparent;color:inherit;font:inherit;font-size:14px;line-height:22px}
@@ -108,7 +107,6 @@ export const PARSE_CSS = `
 .org-parse-unsaved::after{content:'!';width:22px;height:22px;display:grid;place-items:center;border-radius:50%;background:var(--org-warning);color:#111;font-size:12px;font-weight:700}
 .org-parse-cellcheck{position:absolute;top:6px;left:6px;width:20px;height:20px;display:grid;place-items:center;border:1.5px solid rgb(255 255 255 / 85%);border-radius:50%;background:rgb(0 0 0 / 25%);color:transparent}
 .org-parse-cell[aria-checked=true] .org-parse-cellcheck{border-color:#fff;background:#fff;color:#111}
-.org-parse-cell[aria-checked=true] .org-parse-thumb{box-shadow:inset 0 0 0 2px var(--org-text)}
 .org-parse-actions{display:flex;align-items:center;gap:8px;margin-top:14px}
 
 /* 页面级模式条 (U-053): top centre, solid inverted fill. */

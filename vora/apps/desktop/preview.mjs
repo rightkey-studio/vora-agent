@@ -27,42 +27,60 @@ export function localAddress(input) {
 
 /**
  * @param {object} services BrowserWindow and lazy Electron loader, injected for policy tests.
- * @returns {object} A single guest with explicit, owner-scoped cleanup.
+ * @returns {object} Isolated guests with one visible view per window.
  */
 export function createPreview({ window, electron = () => import('electron') }) {
-  let current
+  const guests = new Map()
+  let attached
   let generation = 0
 
-  function close() {
-    generation++
-    if (!current) return
-    const { view } = current
-    current = null
+  function detach(view) {
+    if (attached !== view) return
     if (!window.isDestroyed()) window.contentView.removeChildView(view)
+    attached = undefined
+  }
+
+  function release(id) {
+    const view = guests.get(id)
+    if (!view) return
+    guests.delete(id)
+    detach(view)
     if (!view.webContents.isDestroyed()) view.webContents.close({ waitForBeforeUnload: false })
   }
 
+  function close() {
+    generation++
+    for (const id of guests.keys()) release(id)
+  }
+
   function place(view, bounds) {
+    if (bounds === null) return detach(view)
     const { x, y, width, height } = bounds ?? {}
     const [w, h] = window.getContentSize()
     if (![x,y,width,height].every(n => Number.isSafeInteger(n) && n >= 0) ||
       x + width > w + 1 || y + height > h + 1 || y < 44) reject()
     view.setBounds({ x, y, width, height })
+    if (attached !== view) {
+      if (attached) detach(attached)
+      window.contentView.addChildView(view)
+      attached = view
+    }
   }
 
   async function request(operation, payload, signal) {
+    const current = guests.get(payload.id)
     if (operation === 'desktop/previewClose') {
-      if (payload.id === current?.id) close()
+      release(payload.id)
       return {}
     }
     if (operation === 'desktop/previewBounds') {
-      if (!current || payload.id !== current.id) reject()
-      place(current.view, payload.bounds)
+      if (!current) reject()
+      place(current, payload.bounds)
       return {}
     }
     if (operation === 'desktop/previewNavigate') {
-      if (!current || payload.id !== current.id) reject()
-      const contents = current.view.webContents
+      if (!current) reject()
+      const contents = current.webContents
       const history = contents.navigationHistory
       if (payload.action === 'back' && history.canGoBack()) history.goBack()
       else if (payload.action === 'forward' && history.canGoForward()) history.goForward()
@@ -73,10 +91,9 @@ export function createPreview({ window, electron = () => import('electron') }) {
     const allowed = url => local ? localAddress(url)?.origin === local.origin : publicAddress(url)
     if (operation !== 'desktop/previewWeb' || !allowed(payload.url) ||
       typeof payload.id !== 'string' || !/^[\w-]{1,128}$/u.test(payload.id)) reject()
-    close()
     const version = generation
     const { WebContentsView, session } = await electron()
-    if (generation !== version || signal.aborted || window.isDestroyed()) reject()
+    if (generation !== version || guests.has(payload.id) || signal.aborted || window.isDestroyed()) reject()
     const profile = session.fromPartition('vora-preview-' + randomUUID(), { cache: false })
     profile.setPermissionRequestHandler((_contents, _permission, respond) => respond(false))
     profile.setPermissionCheckHandler(() => false)
@@ -88,9 +105,9 @@ export function createPreview({ window, electron = () => import('electron') }) {
       webSecurity: true, webviewTag: false, plugins: false, navigateOnDragDrop: false,
       devTools: false, disableDialogs: true, allowRunningInsecureContent: false,
     } })
-    current = { view, id: payload.id }
+    guests.set(payload.id, view)
     const contents = view.webContents
-    const abort = () => { if (version === generation) close() }
+    const abort = () => { if (guests.get(payload.id) === view) release(payload.id) }
     try {
       signal.addEventListener('abort', abort, { once: true })
       contents.setWindowOpenHandler(() => ({ action: 'deny' }))
@@ -99,9 +116,11 @@ export function createPreview({ window, electron = () => import('electron') }) {
         contents.on(name, (event, url) => { if (!allowed(url)) event.preventDefault() })
       }
       contents.on('did-navigate', (_event, url) => {
-        if (version === generation && allowed(url)) window.webContents.send('vora:event', { type: 'preview.url', id: payload.id, url })
+        if (guests.get(payload.id) === view && allowed(url)) window.webContents.send('vora:event', { type: 'preview.url', id: payload.id, url })
       })
-      window.contentView.addChildView(view)
+      contents.on('page-title-updated', (_event, title) => {
+        if (guests.get(payload.id) === view) window.webContents.send('vora:event', { type: 'preview.title', id: payload.id, title: title.slice(0, 200) })
+      })
       place(view, payload.bounds)
       await contents.loadURL(payload.url)
       signal.throwIfAborted()

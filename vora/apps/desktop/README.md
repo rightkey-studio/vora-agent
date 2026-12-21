@@ -30,6 +30,9 @@ Vora 在本机回环地址显示授权结果。DeepSeek 使用浏览器完成页
 | `desktop/addProject` | `{}` | 由系统选择器授权后登记的项目。取消时返回 `null` |
 | `files/saveAs` | `{fileId}` | 系统另存为对话框返回目标路径后，流式复制到新文件。取消时返回 `null`，同名文件保留 |
 | `project-files/*` | `{workspaceId,path}` 等 | 见[项目文件服务](../../packages/runtime-adapter/README.md) |
+| `desktop/terminal/open` | `{projectId,cols,rows}` | 返回当前窗口的终端 ID。无项目时传 `null` |
+| `desktop/terminal/read` | `{id}` | 等待输出或退出，返回 `{data,ended}` |
+| `desktop/terminal/write`、`resize`、`close` | `{id,data}`、`{id,cols,rows}`、`{id}` | 写入键盘数据、调整行列、关闭终端 |
 | `desktop/update/status` | `{}` | 整包更新的当前视图，测试模式下为 `null` |
 | `desktop/update/check` | `{}` | 立即检查并在后台下载，返回新视图 |
 | `desktop/update/install` | `{}` | 没有任务在运行时交给替换脚本并退出；有任务时返回 `deferred: true` 的视图 |
@@ -43,9 +46,15 @@ Vora 在本机回环地址显示授权结果。DeepSeek 使用浏览器完成页
 
 [更新调度](update-service.mjs)在窗口打开 10 秒后检查一次，之后每 6 小时一次；上次已知当前版本低于 `minimumVersion` 时立即检查。发现新版本就在后台下载，下载中出现更新的版本时中断并改下新版。上次运行下载好、还没装过的版本，下次启动在打开窗口前装上；装过没成功的不再在启动时重试，等用户点「重启更新」。伙伴或任务的 `running` 为真时不重启，视图带 `deferred`，任务结束后提示自动消失。规则与界面见[独立客户端更新机制方案](../../docs/Knowledge/development/independent-client-updates.md)。
 
+## 工作区终端
+
+[本机终端](user-terminal.mjs)只接受受信任的主窗口页面请求。主进程从已登记项目读取首个目录，没有项目或目录时采用系统主目录。页面不能指定启动路径和程序。桌面端使用运行时附带的 node-pty 启动用户登录 Shell，Windows 使用 PowerShell。命令拥有当前系统用户权限。Agent 工具继续使用独立的 DSH 终端和权限策略。
+
+xterm.js 解析完上一批数据再请求下一批。积压达到 262144 个 UTF-16 码元时暂停读取 PTY，取走数据后恢复。关闭标签或窗口、渲染进程退出、项目归档或删除、主目录更换都会释放对应终端。
+
 ## 工作区网页预览
 
-[网页预览](preview.mjs) 为每个新地址创建独立内存分区和 WebContentsView。主进程限制视图范围。客户网页无法取得 Vora 的 preload、Node 权限、设备权限、下载或弹窗。关闭预览时主进程移除视图并关闭对应网页。
+[网页预览](preview.mjs) 为每个新地址创建独立内存分区和 WebContentsView。主进程限制视图范围。客户网页无法取得 Vora 的 preload、Node 权限、设备权限、下载或弹窗。每个网页由独立 ID 持有。窗口只挂载可见标签的视图，切换标签、弹出对话框或收起工作区时移除视图并保留网页。关闭标签释放对应网页，窗口关闭时释放所有网页。
 
 原版浏览器允许 HTTP(S)。独立客户端将公网地址限制为默认端口的 HTTPS 域名。用户明确输入 `localhost`、`127.0.0.1`、`[::1]` 时，浏览器允许指定的 HTTP(S) 地址。Host 排除自身监听端口。本机页面的请求和跳转必须保持原协议、主机和端口。
 

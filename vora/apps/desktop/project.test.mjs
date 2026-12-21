@@ -63,7 +63,7 @@ test('guest policy denies local and authenticated URLs', () => {
   for (const input of ['http://127.1', 'http://0x7f000001', 'http://localhost@evil.example.org', 'http://a.localhost', 'file:///tmp']) assert(!localAddress(input))
 })
 
-test('native view uses a fresh in-memory partition and closes on navigation and cancellation', async () => {
+test('isolated guests keep their own pages while only the active view is attached', async () => {
   const views = new Set()
   const sessions = new Set()
   let guest
@@ -108,9 +108,19 @@ test('native view uses a fresh in-memory partition and closes on navigation and 
   assert.equal(old.url, input.url)
   assert(blocked)
   await preview.request('desktop/previewWeb', { ...input, id: 'two' }, signal)
-  assert(old.closed)
+  assert(!old.closed)
+  assert.equal(views.size, 1)
+  await preview.request('desktop/previewBounds', { id: 'two', bounds: null }, signal)
+  assert.equal(views.size, 0)
+  await preview.request('desktop/previewBounds', input, signal)
+  assert.equal([...views][0].webContents, old)
+  await preview.request('desktop/previewBounds', { ...input, id: 'two' }, signal)
+  await preview.request('desktop/previewBounds', { id: 'one', bounds: null }, signal)
+  assert.equal([...views][0].webContents, guest)
+  await assert.rejects(preview.request('desktop/previewWeb', input, signal))
   assert.equal(views.size, 1)
   await preview.request('desktop/previewClose', { id: 'one' }, signal)
+  assert(old.closed)
   assert.equal(views.size, 1)
   await assert.rejects(preview.request('desktop/previewBounds', { id: 'two', bounds: { ...input.bounds, y: 0 } }, signal))
   await preview.request('desktop/previewClose', { id: 'two' }, signal)

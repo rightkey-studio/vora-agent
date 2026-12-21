@@ -312,11 +312,22 @@ export async function checkSettingsClient() {
     // AC7: the composer's toolbar chooses the model and its effort from the engine's routes only (no native
     // select), and the timeline says who answers from then on; the drawer keeps only the work mode.
     await closeDrawer()
-    // The model panel: a search over every source, a rail of views, rows without the effort (the toolbar has its own); a star and a choice are kept for every partner.
+    // The model panel: a search over every source, a rail of views, rows that open a model's efforts beside them; a star and a choice are kept for every partner.
     const modelTrigger = () => $('.pc-composer .pc-model-trigger[role="combobox"]')
     const openModels = async () => {
       await click(modelTrigger())
       await until(() => $('.pc-model-panel [role="listbox"]'), 'the model panel')
+    }
+    // The efforts of the model shown open beside its row; choosing one closes the panel.
+    const chooseEffort = async option => {
+      await openModels()
+      const row = $('.pc-model-panel [role="option"][data-selected]')
+      await act(async () => { row.dispatchEvent(new dom.window.PointerEvent('pointerover', { bubbles: true })) })
+      await until(() => $('.pc-model-efforts'), 'the efforts beside the row')
+      const options = $$('.pc-model-efforts [role="menuitemradio"]').map(element => element.textContent)
+      await click(byText('.pc-model-efforts [role="menuitemradio"]', option))
+      await until(() => !$('.pc-model-panel'), 'the panel closed by the effort')
+      return options
     }
     const rows = () => $$('.pc-model-panel [role="option"]').map(row => [row.querySelector('.pc-model-title').textContent, row.querySelector('.pc-model-note')?.textContent ?? ''])
     const view = async label => {
@@ -325,13 +336,14 @@ export async function checkSettingsClient() {
     }
     await until(modelTrigger, 'the model trigger in the toolbar')
     assert.equal(modelTrigger().textContent, '桩模型甲', 'the trigger shows the model alone, the fallback before any choice')
-    assert.ok(!$('.pc-composer [aria-label="思考档位"]'), 'a model without efforts offers no effort')
+    assert.equal(modelTrigger().getAttribute('aria-label'), '模型：桩模型甲', 'a model without efforts names no effort')
     noNativeSelect()
     await openModels()
     assert.equal(document.activeElement, $('.pc-model-panel input[aria-label="搜索模型"]'), 'the search takes the focus')
     assert.deepEqual($$('.pc-model-view').map(button => button.textContent), ['最近', '收藏', '全部', '桩来源'])
     assert.deepEqual(rows(), [['桩模型甲', ''], ['桩模型乙', '']])
-    assert.equal($('.pc-model-panel').textContent.includes('低'), false, 'the rows name no effort')
+    assert.equal($('.pc-model-panel').textContent.includes('低'), false, 'the rows of other models name no effort')
+    assert.deepEqual($$('.pc-model-panel [role="option"]').map(row => Boolean(row.querySelector('.pc-model-more'))), [false, true], 'only a model with efforts opens them')
     assert.equal($('.pc-model-panel [role="option"][data-selected]').textContent, '桩模型甲', 'the current model is marked')
     await view('最近')
     assert.equal($('.pc-model-panel .pc-suggest-empty').textContent, '还没有选过模型')
@@ -350,8 +362,8 @@ export async function checkSettingsClient() {
     await until(() => !$('.pc-model-panel'), 'the panel closed')
     await until(() => byText('.pc-divider', '之后由 桩模型乙 回答'), 'the model change noted in the timeline')
     assert.equal(registry.session(partner.canonicalSessionId).route.reasoningEffort, undefined, 'a chosen model takes its default effort')
-    await until(() => $('.pc-composer [role="combobox"][aria-label="思考档位"]'), 'the effort Select of a model with efforts')
-    assert.equal($('.pc-composer [aria-label="思考档位"]').textContent, '低', 'the effort shows the model default, by its value alone')
+    await until(() => modelTrigger().textContent === '桩模型乙低', 'the trigger shows the model default effort after the name')
+    assert.equal(modelTrigger().getAttribute('aria-label'), '模型：桩模型乙，思考档位：低')
     await openModels()
     await view('最近')
     assert.deepEqual(rows().map(row => row[0]), ['桩模型乙'])
@@ -359,14 +371,14 @@ export async function checkSettingsClient() {
     assert.deepEqual(rows().map(row => row[0]), ['桩模型乙'])
     await key($('.pc-model-panel input'), 'Escape')
     await until(() => !$('.pc-model-panel'), 'Esc closes the panel')
-    assert.deepEqual(await choose('思考档位', '高'), ['低默认', '高'], 'the model default is marked among the efforts')
+    assert.deepEqual(await chooseEffort('高'), ['低默认', '高'], 'the model default is marked among the efforts')
     await until(() => registry.session(partner.canonicalSessionId).route?.reasoningEffort === 'high', 'the effort saved')
     await until(() => byText('.pc-divider', '之后由 桩模型乙 回答（思考档位 高）'), 'the effort change noted')
-    assert.equal($('.pc-composer [aria-label="思考档位"]').textContent, '高')
+    assert.equal(modelTrigger().textContent, '桩模型乙高')
     assert.equal(registry.messages(partner.canonicalSessionId).filter(row => row.content.kind === 'model-change').length, 2, 'one note per change')
-    await choose('思考档位', '高')
+    await chooseEffort('高')
     assert.equal(registry.messages(partner.canonicalSessionId).filter(row => row.content.kind === 'model-change').length, 2, 'choosing the current effort again notes nothing')
-    await choose('思考档位', '低默认')
+    await chooseEffort('低默认')
     await until(() => registry.messages(partner.canonicalSessionId).filter(row => row.content.kind === 'model-change').length === 3, 'back to the default noted')
     assert.equal(registry.session(partner.canonicalSessionId).route.reasoningEffort, undefined, 'the default is chosen by naming no effort')
     // The permission mode: full access is asked about every time it is entered and taken only on a yes; any other
@@ -394,11 +406,11 @@ export async function checkSettingsClient() {
     await rpc('partners/model/set', { chatId: partner.id, provider: 'hx-source', model: 'hx-model-a' })
     await until(() => modelTrigger().textContent === '桩模型甲', 'the toolbar following a model chosen elsewhere')
     await rpc('partners/model/set', { chatId: partner.id, provider: 'hx-source', model: 'hx-model-b' })
-    await until(() => modelTrigger().textContent === '桩模型乙' && $('.pc-composer [role="combobox"][aria-label="思考档位"]'), 'and back')
-    await choose('思考档位', '高')
+    await until(() => modelTrigger().textContent === '桩模型乙低', 'and back')
+    await chooseEffort('高')
     await until(() => registry.session(partner.canonicalSessionId).route?.reasoningEffort === 'high', 'the effort saved')
     assert.equal(registry.session(partner.canonicalSessionId).route.model, 'hx-model-b', 'an effort change starts from the model shown')
-    await choose('思考档位', '低默认')
+    await chooseEffort('低默认')
     await until(() => registry.session(partner.canonicalSessionId).route.reasoningEffort === undefined, 'the default again')
     noNativeSelect()
 

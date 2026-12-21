@@ -48,8 +48,6 @@
   transition: border-color var(--vora-duration-feedback);
 }
 textarea.vora-input { min-height: 56px; resize: vertical; }
-.vora-input:hover { border-color: var(--vora-line-strong); }
-.vora-input:focus { outline: none; border-color: var(--vora-focus); }
 .vora-input[aria-invalid="true"] { border-color: var(--vora-error); }
 .vora-input::placeholder, .pc-input::placeholder { color: var(--vora-faint); }
 .vora-select { justify-content: space-between; min-height: 32px; padding: 0 12px; min-width: 0; }
@@ -215,6 +213,20 @@ textarea.vora-input { min-height: 56px; resize: vertical; }
   line-height: 1;
 }
 
+.vora-segmented { position: relative; display: inline-flex; flex: none; height: 32px; padding: 3px; border-radius: var(--vora-radius-input); background: var(--vora-hover); }
+.vora-segmented-thumb {
+  position: absolute; top: 3px; left: 0; width: var(--segment-width, 0); height: 26px; border-radius: var(--vora-radius-sm);
+  background: var(--vora-selected); transform: translateX(var(--segment-left, 0)); transition: transform 320ms cubic-bezier(.3, 1.3, .5, 1), width 320ms cubic-bezier(.3, 1.3, .5, 1);
+}
+.vora-segmented > button {
+  position: relative; height: 26px; padding: 0 12px; border: 0; border-radius: var(--vora-radius-sm); background: transparent;
+  color: var(--vora-muted); font-size: var(--vora-text); font-weight: 500; white-space: nowrap; transition: color var(--vora-duration-feedback);
+}
+.vora-segmented > button:is(:hover, [aria-checked="true"]):not(:disabled) { color: var(--vora-ink); }
+.vora-segmented > button:disabled { opacity: .4; }
+:root[data-motion="reduced"] .vora-segmented-thumb { transition: none; }
+@media (prefers-reduced-motion: reduce) { .vora-segmented-thumb { transition: none; } }
+
 /* Existing Assistant input and timeline geometry, with the shared Vora palette. */
 .pc-composer {
   position: relative;
@@ -237,7 +249,6 @@ textarea.vora-input { min-height: 56px; resize: vertical; }
   backdrop-filter: var(--vora-glass-thin-filter);
   pointer-events: none;
 }
-.pc-composer-head { margin: 8px 44px 0 8px; display: flex; align-items: center; }
 .pc-composer-field { display: flex; flex-direction: column; min-height: 0; padding: 14px 44px 4px 16px; transition: min-height var(--vora-panel-in); }
 .pc-composer[data-large="true"] .pc-composer-field { min-height: min(56vh, 560px); }
 .pc-composer[data-large="true"] .pc-input { flex: 1; max-height: none; }
@@ -256,8 +267,9 @@ textarea.vora-input { min-height: 56px; resize: vertical; }
   overflow-y: auto;
   outline: none;
 }
-.pc-composer-tools { display: flex; height: 52px; align-items: center; justify-content: flex-end; gap: 6px; padding: 0 8px; }
+.pc-composer-tools { display: flex; height: 52px; align-items: center; gap: 6px; padding: 0 8px; }
 .pc-composer-add { margin-right: auto; }
+.pc-composer-add:has(+ .pc-model-controls) { margin-right: 0; }
 .pc-composer-tools .vora-button[data-size="icon"] { width: 36px; height: 36px; border-radius: 50%; }
 .pc-composer-tools .vora-button[data-variant="ghost"] { background: var(--vora-selected); }
 .pc-user, .pc-assistant {

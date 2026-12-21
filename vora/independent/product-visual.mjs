@@ -17,8 +17,9 @@ export async function verifyProducts({ page, host, click, wait, shot, esc }) {
   const press = chord => page.keyboard.press(mod + '+' + chord)
   await press('Slash')
   await wait('#shortcuts-search')
-  await page.locator('#shortcuts-search').fill('侧栏')
+  await page.locator('#shortcuts-search').fill('导航')
   await wait('#shortcut-collapse')
+  await shot('shortcut-search')
   await esc()
   await gone('.vora-shortcuts')
   await press('Alt+KeyB')
@@ -33,7 +34,7 @@ export async function verifyProducts({ page, host, click, wait, shot, esc }) {
   await press('Alt+KeyN')
   await wait('.vora-hero-task')
   await press('Alt+KeyP')
-  await wait('#workspace-files[aria-pressed=true]')
+  await wait('#workspace-files')
   await press('Alt+KeyW')
   await page.locator('#workspace-files').waitFor({ state: 'hidden' })
   const examples = page.locator('.vora-hero-task')
@@ -80,7 +81,7 @@ export async function verifyProducts({ page, host, click, wait, shot, esc }) {
     await shot(tab)
   }
   await click('#plugins-tab')
-  await wait('#dshp-plugin-dsh-call')
+  await wait('#plugins-install:enabled')
   await shot('plugins')
   await click('#plugins-builtins')
   await wait('#agent-loop-maxParallelToolCalls')
@@ -102,4 +103,39 @@ export async function verifyProducts({ page, host, click, wait, shot, esc }) {
       await shot('parse')
     }
   }
+  await click('#nav-more')
+  await click('#nav-dsh-skill-map')
+  await gone('#nav-dsh-skill-map')
+  await wait('.skm-legend')
+  await click('#nav-more')
+  await text('自定义导航')
+  await wait('.nav-editor')
+  await click('#settings')
+  await click('[data-item=settings]')
+  await click('#appearance-tab')
+  if (!await page.locator('.vora-theme-tile').count()) await click('.vora-appearance .dshp-card-header [role=switch]')
+  await page.locator('.vora-theme-tile').nth(1).click()
+  await wait('html[data-wallpaper=true]')
+  const opacity = page.locator('[aria-label="背景不透明度"]')
+  for (const [key, percent] of [['End', '100%'], ['Home', '0%']]) {
+    await opacity.press(key)
+    await page.waitForFunction(value => document.documentElement.style.getPropertyValue('--vora-wallpaper-opacity') === value, percent)
+    await shot('wallpaper-settings-' + key)
+    // Resolve color-mix and rgb through the same pixel, independent of CSS serialization.
+    const fills = await page.evaluate(() => {
+      const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+      return ['.skm-legend', '.skm-zoom', '.nav-editor', '#new', '.preferences'].map(selector => {
+        ctx.clearRect(0, 0, 1, 1)
+        ctx.fillStyle = getComputedStyle(document.querySelector(selector)).backgroundColor
+        ctx.fillRect(0, 0, 1, 1)
+        return [selector, ctx.getImageData(0, 0, 1, 1).data[3]]
+      })
+    })
+    for (const [selector, alpha] of fills) {
+      if (percent === '100%' || selector === '.preferences') assert.equal(alpha, 255, selector)
+      else assert(alpha > 0 && alpha < 64, selector)
+    }
+  }
+  await esc()
+  await shot('wallpaper-map')
 }

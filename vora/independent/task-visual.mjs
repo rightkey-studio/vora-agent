@@ -4,7 +4,9 @@ import { createRequire } from 'node:module'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { createUserTerminals } from '../apps/desktop/user-terminal.mjs'
 import { createSupervisor } from '../apps/host/supervisor.mjs'
+import { createWorkspace } from '../packages/runtime-adapter/index.mjs'
 import { createProjectFiles } from '../packages/runtime-adapter/project-files.mjs'
 import { buildClient } from './client.mjs'
 
@@ -17,7 +19,7 @@ const path = join(root, 'hx-project-b')
 mkdirSync(path)
 mkdirSync(join(root, '.codex'))
 writeFileSync(join(path, 'README.md'), '# Vora')
-for (const key of Object.keys(process.env)) if (/KEY|TOKEN|PASSWORD|SECRET|^DSH_/i.test(key)) delete process.env[key]
+for (const key of Object.keys(process.env)) if (/KEY|TOKEN|PASSWORD|SECRET|^GIT_CONFIG_|^DSH_/i.test(key)) delete process.env[key]
 Object.assign(process.env, { HOME: root, USERPROFILE: root, CODEX_HOME: join(root, '.codex') })
 let page, browser
 const runtime = realpathSync(process.argv[2])
@@ -26,12 +28,14 @@ const host = createSupervisor({ runtime, home: join(root, 'home'), testMode: tru
     .catch(() => { /* page may be navigating or closing */ })
 } })
 const errors = []
+const workspace = createWorkspace()
+const terminals = createUserTerminals({ runtime, supervisor: host })
 try {
   await host.start()
   const project = await host.request('workspace/register', { path })
   await host.request('partners/create', { name: 'hx-test-甲' })
   await host.request('partners/create', { name: 'hx-test-乙' })
-  const files = createProjectFiles({ lookup: async id => { assert.equal(id, project.id); return path } })
+  const files = createProjectFiles({ workspace, lookup: async id => { assert.equal(id, project.id); return path } })
   browser = await chromium.launch({ headless: true, executablePath: process.env.VORA_CHROMIUM })
   page = await browser.newPage({ viewport: { width: 1280, height: 800 }, locale: 'zh-CN', colorScheme: 'dark' })
   page.setDefaultTimeout(5500)
@@ -49,6 +53,7 @@ try {
     const controller = new AbortController()
     if (id) calls.set(id, controller)
     try {
+      if (operation.startsWith('desktop/terminal/')) return await terminals.request(operation, payload, controller.signal)
       if (operation.startsWith('project-files/')) return await files.request(operation, payload, controller.signal)
       if (operation === 'workspace/register' || operation === 'workspace/checkPreview') throw Error('Forbidden')
       const result = await host.request(operation, payload, controller.signal)
@@ -78,14 +83,27 @@ try {
     console.log('checked', name)
   }
   const esc = async () => { await page.keyboard.press('Escape'); await page.waitForTimeout(280) }
-  if (process.argv[4] === 'products') {
+  if (process.argv[4] === 'workspace') {
+    const { verifyWorkspace } = await import('./workspace-visual.mjs')
+    await verifyWorkspace({ page, host, click, wait, shot, path })
+  } else if (process.argv[4] === 'products') {
     const { verifyProducts } = await import('./product-visual.mjs')
     await verifyProducts({ page, host, click, wait, shot, esc })
   } else {
     await page.getByText('暂不登录', { exact: true }).click()
     await page.locator('.vora-stage').waitFor({ state: 'detached' })
     await wait('#draft:enabled')
+    // U-034 applies to the frame around the whole composer as well as the editable field.
+    const composerEdge = () => page.locator('.pc-composer').evaluate(el =>
+      [el, el.querySelector('#draft')].map(node => {
+        const css = getComputedStyle(node)
+        return [css.border, css.outline, css.boxShadow]
+      }))
+    await page.locator('#draft').blur()
+    const restingEdge = await composerEdge()
+    await click('#draft')
     await shot('desktop')
+    assert.deepEqual(await composerEdge(), restingEdge, 'focusing the composer preserves its edges')
     await click('#nav-schedules')
     await wait('#automation-create')
     await shot('automation')
@@ -97,14 +115,7 @@ try {
     await wait('#open-workspace')
     await click('#open-workspace')
     await wait('#workspace-files')
-    await shot('files')
-    await click('#workspace-files')
-    await wait('.workspace-file')
-    await shot('workspace')
-    await click('#workspace-terminal')
-    await click('#terminal-open')
-    await wait('#terminal-command')
-    await shot('terminal')
+    await shot('new-tab')
     await click('#workspace-browser')
     await shot('browser')
     await click('#workspace-close')
@@ -188,6 +199,8 @@ try {
   throw error
 } finally {
   await browser?.close()
+  terminals.close()
+  await workspace.close()
   await host.stop()
   rmSync(root, { recursive: true, force: true, maxRetries: 4 })
 }

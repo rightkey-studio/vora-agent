@@ -187,7 +187,7 @@ span.wb-num{font-size:12px}
 .wb-project-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:12px}
 .wb-project-card{display:flex;flex-direction:column;gap:8px;min-width:0;padding:12px 16px;border:1px solid var(--wb-line);border-radius:var(--wb-radius-card);background:var(--wb-surface);text-align:left;transition:border-color var(--wb-fast) var(--wb-ease-out),box-shadow var(--wb-fast) var(--wb-ease-out)}
 .wb-project-card:hover{border-color:var(--wb-line2)}
-.wb-project-card[aria-pressed="true"]{border-color:var(--wb-line2);box-shadow:inset 0 0 0 1px var(--wb-line2)}
+.wb-project-card[aria-pressed="true"]{background:var(--wb-selected)}
 .wb-project-title{overflow:hidden;font-size:14px;font-weight:500;text-overflow:ellipsis;white-space:nowrap}
 .wb-project-status{display:flex;align-items:center;gap:6px;min-width:0;color:var(--wb-t2);font-size:12px;white-space:nowrap}
 .wb-project-status .wb-faint{margin-left:4px}
@@ -242,8 +242,6 @@ span.wb-num{font-size:12px}
 .wb-input-key{max-width:160px;font-family:var(--wb-mono);letter-spacing:.04em}
 .wb-textarea{min-height:72px;padding:8px 14px;border-radius:var(--wb-radius-input);line-height:1.5;resize:vertical}
 .wb-input::placeholder,.wb-textarea::placeholder{color:var(--wb-t3)}
-/* A text field marks focus only by turning its own 1px border muted (DESIGN.md §6.2, U-034). */
-.dshp-workbench .wb-input:focus,.dshp-workbench .wb-textarea:focus{border-color:var(--wb-t2)}
 .dshp-workbench .wb-input[aria-invalid="true"]{border-color:var(--wb-error)}
 @keyframes wb-fade-out{to{opacity:0}}
 

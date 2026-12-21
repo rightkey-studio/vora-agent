@@ -182,7 +182,6 @@ import { UPDATES_CSS, UpdateNotice, UpdatesSection, WhatsNew } from './updates-c
       '.dshp-alert{margin:0;padding:8px 12px;border-radius:var(--dshp-radius-inner);background:color-mix(in srgb,var(--dshp-danger) 9%,transparent);color:var(--dshp-danger);font-size:12px;line-height:1.5;overflow-wrap:anywhere}',
       // Card: the header row carries identity, the form actions and the enable switch; it sticks while the form scrolls.
       '.dshp-card{border:1px solid var(--dshp-border);background:transparent;border-radius:var(--dshp-radius-card);transition:border-color var(--dshp-motion-fast)}',
-      '.dshp-card[data-open=true]{border-color:var(--dshp-border-strong)}',
       '.dshp-card-header{display:flex;align-items:center;flex-wrap:wrap;column-gap:12px;row-gap:8px;min-height:48px;padding:8px 16px;box-sizing:border-box;border-radius:inherit}',
       '.dshp-card[data-open=true] .dshp-card-header{position:sticky;top:0;z-index:2;background:var(--dshp-ground);border-radius:var(--dshp-radius-card) var(--dshp-radius-card) 0 0}',
       '.dshp-card-lead{flex:1 1 220px;min-width:0;display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;min-height:32px}.dshp-card-lead[data-clickable=true]{cursor:pointer}',
@@ -225,7 +224,7 @@ import { UPDATES_CSS, UpdateNotice, UpdatesSection, WhatsNew } from './updates-c
       '.dshp-input::placeholder,.dshp-textarea::placeholder{color:var(--dshp-text-3)}',
       // Number fields show no browser spinner (U-001); the value is typed and checked against the declared range.
       '.dshp-input[type=number]{-moz-appearance:textfield;appearance:textfield}.dshp-input[type=number]::-webkit-inner-spin-button,.dshp-input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}',
-      '.dshp-input,.dshp-textarea{transition:border-color var(--dshp-motion-fast)}.dshp-input:focus,.dshp-textarea:focus{border-color:var(--dshp-text-2)}',
+      '.dshp-input,.dshp-textarea{transition:border-color var(--dshp-motion-fast)}',
       '.dshp-input[aria-invalid=true],.dshp-textarea[aria-invalid=true]{border-color:var(--dshp-danger)}',
       '.dshp-range{display:flex;align-items:center;gap:12px}.dshp-range input{flex:1;min-width:0;accent-color:var(--dshp-accent)}.dshp-range output{min-width:56px;text-align:right;font-size:12px;color:var(--dshp-text-2);font-variant-numeric:tabular-nums}',
       // Groups are disclosure rows on the card, not boxes sunk into it (U-101): transparent, set off by the row line.
@@ -255,8 +254,7 @@ import { UPDATES_CSS, UpdateNotice, UpdatesSection, WhatsNew } from './updates-c
       '.dshp-btn-primary{--dshp-btn-face:var(--dshp-primary-fill);color:var(--dshp-on-primary)}',
       '.dshp-btn-primary:hover:not(:disabled){--dshp-btn-face:var(--dshp-primary-hover)}.dshp-btn-primary:active:not(:disabled){--dshp-btn-face:var(--dshp-primary-pressed)}',
       '.dshp-btn-danger{--dshp-btn-line:var(--dshp-border-strong);color:var(--dshp-danger)}.dshp-btn-danger:hover:not(:disabled){--dshp-btn-face:color-mix(in srgb,var(--dshp-danger) 10%,transparent)}',
-      '.dshp-btn[aria-pressed=true]{--dshp-btn-face:var(--dshp-hover);--dshp-btn-line:var(--dshp-border-strong);color:var(--dshp-text)}',
-      // No focus rings (DESIGN.md §6.2, U-034): only a text field marks focus, with its own 1px border.
+      '.dshp-btn[aria-pressed=true]{--dshp-btn-face:var(--dshp-hover);color:var(--dshp-text)}',
       '.dshp-section :focus,.dshp-select-popover :focus,.dshp-section :focus-visible,.dshp-select-popover :focus-visible{outline:none}',
       // Panels contributed through dsh-plugins.panel
       '.dshp-panel-section{display:flex;flex-direction:column;padding:12px 0 0}.dshp-panel-section-head{padding-bottom:2px}.dshp-panel-section+.dshp-panel-section,.dshp-field+.dshp-panel-section{border-top:1px solid color-mix(in srgb,var(--dshp-border) 72%,transparent)}',

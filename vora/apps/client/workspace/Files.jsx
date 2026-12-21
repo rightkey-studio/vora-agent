@@ -108,7 +108,7 @@ function Video({ src, onError, path, t }) {
 }
 
 /** @param {object} props Project identity, localized labels and the shell's unsaved-change guard. */
-export function Files({ project, visible, t, notify, revision, refresh, dirty, setDirty, guard }) {
+export function Files({ project, visible, t, notify, revision, refresh, dirty, setDirty, guard, onTitle, onSaving }) {
   const workspaceId = project.id
   const [path, setPath] = useState('')
   const [doc, setDoc] = useState(null)
@@ -132,6 +132,7 @@ export function Files({ project, visible, t, notify, revision, refresh, dirty, s
     if (saving) return
     guard(() => {
       setPath(next)
+      onTitle(next.split('/').at(-1))
       setChanged('')
       setDoc(null)
       setError(null)
@@ -169,6 +170,7 @@ export function Files({ project, visible, t, notify, revision, refresh, dirty, s
 
   async function save() {
     if (!dirty || saving || !doc) return
+    onSaving(true)
     setSaving(true)
     try {
       const updated = await request('project-files/save', { workspaceId, path, text, revision: doc.revision })
@@ -181,7 +183,7 @@ export function Files({ project, visible, t, notify, revision, refresh, dirty, s
     } catch (error) {
       if (error.code === 'conflict') setChanged('changed')
       notify(message(t, error))
-    } finally { setSaving(false) }
+    } finally { setSaving(false); onSaving(false) }
   }
 
   async function external(action) {
@@ -194,7 +196,7 @@ export function Files({ project, visible, t, notify, revision, refresh, dirty, s
     <aside className="project-tree">
       <div className="project-line">
         <span className="project-name" title={project.path}>{project.title || project.path}</span>
-        <Tooltip label={t.refresh}><Button id="workspace-refresh" variant="ghost" size="icon" onClick={refresh} aria-label={t.refresh}>
+        <Tooltip label={t.refresh}><Button id={visible ? 'workspace-refresh' : undefined} variant="ghost" size="icon" onClick={refresh} aria-label={t.refresh}>
           <Icon name="refresh" size={16} /></Button></Tooltip>
       </div>
       <ScrollArea>
@@ -207,8 +209,8 @@ export function Files({ project, visible, t, notify, revision, refresh, dirty, s
           <Button size="icon" variant="ghost" aria-label={t.close} disabled={saving} onClick={() => select('')}><Icon name="close" size={16} /></Button>
           <span className="project-name" title={path}>{path}</span>
           {dirty && <Tooltip label={t.unsaved}><span role="img" aria-label={t.unsaved}>●</span></Tooltip>}
-          {doc?.kind === 'text' && <Button size="sm" id="workspace-save" disabled={!dirty} busy={saving} onClick={save}>{t.save}</Button>}
-          <Menu trigger={<Button variant="ghost" size="icon" id="workspace-actions" aria-label={t.files}><Icon name="more" size={16} /></Button>}
+          {doc?.kind === 'text' && <Button size="sm" id={visible ? 'workspace-save' : undefined} disabled={!dirty} busy={saving} onClick={save}>{t.save}</Button>}
+          <Menu trigger={<Button variant="ghost" size="icon" id={visible ? 'workspace-actions' : undefined} aria-label={t.files}><Icon name="more" size={16} /></Button>}
             align="end" items={[
               { id: 'workspace-reload', label: t.reload, onSelect: () => select(path) },
               { id: 'workspace-reveal', label: t.reveal, onSelect: () => external('reveal') },
@@ -218,7 +220,7 @@ export function Files({ project, visible, t, notify, revision, refresh, dirty, s
         {changed && <div className="project-line" role="status">{t[changed]} <Button size="sm" onClick={() => select(path)}>{t.reload}</Button></div>}
         {error ? <div className="workspace-empty" role="alert">{message(t, error)}</div> :
           !doc ? <div className="workspace-empty">{t.loading}</div> :
-          doc.kind === 'text' ? <Textarea id="workspace-editor" aria-label={path} spellCheck={false} readOnly={saving} value={text}
+          doc.kind === 'text' ? <Textarea className="workspace-editor" id={visible ? 'workspace-editor' : undefined} aria-label={path} spellCheck={false} readOnly={saving} value={text}
             onKeyDown={event => {
               if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') { event.preventDefault(); void save() }
             }} onChange={event => {

@@ -85,7 +85,7 @@ export const WIN_AIGC_CSS = `
   background:color-mix(in srgb,var(--wa-t1) 4%,transparent);
   transition:border-color var(--wa-fast),background-color var(--wa-fast);
 }
-.wa-search:focus-within{border-color:var(--wa-t2);background:var(--wa-surface)}
+.wa-search:focus-within{background:var(--wa-surface)}
 .wa-search-icon{position:absolute;left:9px;color:var(--wa-t3);pointer-events:none;display:inline-flex}
 .wa-search-input{
   width:100%;height:100%;padding:0 24px 0 28px;border:0;background:transparent;
@@ -498,7 +498,6 @@ export const WIN_AIGC_CSS = `
   background:transparent;color:var(--wa-t1);font:inherit;font-size:13px;
   transition:border-color var(--wa-fast);
 }
-.wa-input:focus{border-color:var(--wa-t2)}
 .wa-input[aria-invalid="true"]{border-color:var(--wa-error)}
 .wa-input::placeholder{color:var(--wa-t3)}
 .wa-input::-webkit-outer-spin-button,.wa-input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
@@ -517,7 +516,7 @@ export const WIN_AIGC_CSS = `
   border-radius:var(--wa-radius-sm);overflow:hidden;background:var(--wa-control);
 }
 .wa-picker-item:hover{border-color:var(--wa-line2)}
-.wa-picker-item[aria-pressed="true"]{border-color:var(--wa-t1);box-shadow:inset 0 0 0 1px var(--wa-t1)}
+.wa-picker-item[aria-pressed="true"]::after{content:"✓";position:absolute;right:4px;bottom:4px;width:18px;line-height:18px;text-align:center;border-radius:50%;background:var(--wa-primary);color:var(--wa-on-primary)}
 
 .wa-params-dot{
   width:6px;height:6px;border-radius:50%;background:var(--wa-accent);flex:none;
