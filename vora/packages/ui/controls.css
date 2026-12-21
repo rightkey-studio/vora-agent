@@ -11,7 +11,7 @@
   border-radius: var(--vora-radius-button);
   background: transparent;
   color: var(--vora-ink);
-  font-size: 13px;
+  font-size: var(--vora-text);
   font-weight: 500;
   line-height: 1.5;
   white-space: nowrap;
@@ -22,7 +22,7 @@
 .vora-button[data-variant="secondary"] { background: var(--vora-glass-thin); border-color: var(--vora-edge-float); }
 .vora-button[data-variant="ghost"] { color: var(--vora-muted); }
 .vora-button:is(:hover,[data-state="open"]):not(:disabled,[aria-disabled="true"]),
-.vora-select:is(:hover,[data-state="open"]):not(:disabled) { background: var(--vora-overlay); color: var(--vora-ink); }
+.vora-select:is(:hover,[data-state="open"]):not(:disabled) { background: var(--vora-hover); color: var(--vora-ink); }
 .vora-button[data-variant="primary"] { background: var(--vora-primary); color: var(--vora-on-primary); }
 .vora-button[data-variant="primary"]:hover:not(:disabled,[aria-disabled="true"]) {
   background: var(--vora-primary-hover);
@@ -44,7 +44,7 @@
   background: transparent;
   border: 1px solid var(--vora-line);
   border-radius: var(--vora-radius-input);
-  font-size: 13px;
+  font-size: var(--vora-text);
   transition: border-color var(--vora-duration-feedback);
 }
 textarea.vora-input { min-height: 56px; resize: vertical; }
@@ -85,7 +85,7 @@ textarea.vora-input { min-height: 56px; resize: vertical; }
   padding: 0;
   overflow: hidden;
 }
-.vora-highlight { pointer-events: none; position: absolute; inset: 0 auto auto 0; opacity: 0; border-radius: var(--vora-radius-button); background: var(--vora-overlay); }
+.vora-highlight { pointer-events: none; position: absolute; inset: 0 auto auto 0; opacity: 0; border-radius: var(--vora-radius-button); background: var(--vora-hover); }
 .vora-item {
   position: relative;
   display: flex;
@@ -94,7 +94,7 @@ textarea.vora-input { min-height: 56px; resize: vertical; }
   min-height: 32px;
   padding: 0 8px;
   border-radius: var(--vora-radius-button);
-  font-size: 13px;
+  font-size: var(--vora-text);
   font-weight: 400;
   line-height: 1.5;
   outline: none;
@@ -107,14 +107,14 @@ textarea.vora-input { min-height: 56px; resize: vertical; }
 .vora-item[data-danger] { color: var(--vora-error); }
 .vora-options .vora-item { justify-content: space-between; }
 .vora-separator { height: 1px; margin: 4px; background: var(--vora-edge-inner); }
-.vora-menu-label { padding: 4px 8px; color: var(--vora-muted); font-size: 12px; }
+.vora-menu-label { padding: 4px 8px; color: var(--vora-muted); font-size: var(--vora-caption); }
 .vora-tooltip {
   max-width: min(320px, 100vw - 24px);
   padding: 4px 8px;
   border-radius: var(--vora-radius-sm);
   background: var(--vora-primary);
   color: var(--vora-on-primary);
-  font-size: 12px;
+  font-size: var(--vora-caption);
   font-weight: 500;
   transform-origin: var(--radix-tooltip-content-transform-origin);
 }
@@ -141,8 +141,8 @@ textarea.vora-input { min-height: 56px; resize: vertical; }
 .vora-dialog header, .vora-dialog footer { display: flex; align-items: center; gap: 8px; }
 .vora-dialog > header { justify-content: space-between; margin-bottom: 12px; }
 .vora-dialog > footer { justify-content: flex-end; margin-top: 16px; }
-.vora-dialog h2 { margin: 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
-.vora-dialog h3 { font-size: 13px; font-weight: 600; }
+.vora-dialog h2 { margin: 0; font-size: var(--vora-title); font-weight: 600; overflow-wrap: anywhere; }
+.vora-dialog h3 { font-size: var(--vora-text); font-weight: 600; }
 .vora-dialog-body { min-height: 0; overflow: auto; overflow-wrap: anywhere; }
 .vora-toast-stack {
   position: fixed;
@@ -210,7 +210,7 @@ textarea.vora-input { min-height: 56px; resize: vertical; }
   background: color-mix(in srgb, var(--vora-ink) 9%, transparent);
   color: var(--vora-muted);
   font-family: var(--vora-font);
-  font-size: 11px;
+  font-size: var(--vora-micro);
   font-weight: 500;
   line-height: 1;
 }
@@ -232,7 +232,7 @@ textarea.vora-input { min-height: 56px; resize: vertical; }
   inset: 0;
   z-index: -1;
   border-radius: inherit;
-  background: var(--vora-glass-thin);
+  background: var(--vora-composer);
   -webkit-backdrop-filter: var(--vora-glass-thin-filter);
   backdrop-filter: var(--vora-glass-thin-filter);
   pointer-events: none;
@@ -250,7 +250,7 @@ textarea.vora-input { min-height: 56px; resize: vertical; }
   padding: 0;
   border: 0;
   background: transparent;
-  font-size: 14px;
+  font-size: var(--vora-conversation-size);
   line-height: 1.7;
   resize: none;
   overflow-y: auto;
@@ -270,7 +270,7 @@ textarea.vora-input { min-height: 56px; resize: vertical; }
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
-.pc-user { display: flex; flex-direction: column; gap: 8px; margin-left: auto; max-width: min(524px, 82%); padding: 12px; background: var(--vora-control); }
+.pc-user { display: flex; flex-direction: column; gap: 8px; margin-left: auto; max-width: min(524px, 82%); padding: 12px; background: var(--vora-surface); }
 .pc-assistant { padding: 0; }
 .pc-assistant :is(pre,table), .pc-tool pre { max-width: 100%; overflow-x: auto; }
 .pc-tool summary { display: flex; align-items: center; gap: 8px; cursor: pointer; color: var(--vora-muted); }

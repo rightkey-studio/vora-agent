@@ -5,7 +5,7 @@
   width: 100%;
   height: 100%;
   color: var(--vora-ink);
-  font: 400 13px/1.5 var(--vora-font);
+  font: 400 var(--vora-text)/1.5 var(--vora-font);
   overflow-wrap: anywhere;
   container-type: inline-size;
 }
@@ -21,9 +21,9 @@
 }
 .va-manager .va-heading { justify-content: flex-end; padding-top: 20px; margin-bottom: 16px; }
 .va-heading h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
-.va-manager h2, .va-manager h3 { font: 600 16px/1.35 var(--vora-font); margin: 0; }
+.va-manager h2, .va-manager h3 { font: 600 var(--vora-title)/1.35 var(--vora-font); margin: 0; }
 .va-new { display: inline-flex; }
-.va-new .vora-button[data-size="sm"] { height: 32px; padding: 0 12px; border-radius: 12px 0 0 12px; font-size: 13px; }
+.va-new .vora-button[data-size="sm"] { height: 32px; padding: 0 12px; border-radius: 12px 0 0 12px; font-size: var(--vora-text); }
 .va-new .vora-button[data-size="sm"]:last-child { width: 32px; padding: 0; border-radius: 0 12px 12px 0; border-left: .5px solid var(--vora-line-strong); }
 .va-tabs { display: flex; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 14px; }
 .va-tabs .vora-button { height: 28px; padding: 0 10px; color: var(--vora-muted); border-radius: 999px; font: inherit; }
@@ -42,7 +42,7 @@
 .va-search:focus-within { border-color: var(--vora-focus); }
 .va-search .vora-input { flex: 1; background: transparent; outline: none; box-shadow: none; padding: 0; border: 0; font: inherit; height: 100%; }
 .va-empty { display: flex; align-items: center; flex-direction: column; padding: 48px 20px; text-align: center; color: var(--vora-muted); }
-.va-empty h2 { font: 600 14px/1.5 var(--vora-font); color: var(--vora-ink); margin-bottom: 8px; }
+.va-empty h2 { font: 600 var(--vora-body)/1.5 var(--vora-font); color: var(--vora-ink); margin-bottom: 8px; }
 .va-empty .vora-button { margin-top: 16px; font: inherit; background: transparent; border: .5px solid var(--vora-line); }
 .va-clock { color: var(--vora-faint); margin-bottom: 12px; }
 .va-row {
@@ -59,7 +59,7 @@
 }
 .va-row:hover, .va-empty .vora-button:hover { background: var(--vora-selected); }
 .va-row strong { font-weight: 500; }
-.va-row span, .va-entry small { display: block; color: var(--vora-muted); font-size: 13px; }
+.va-row span, .va-entry small { display: block; color: var(--vora-muted); font-size: var(--vora-text); }
 .va-manager aside { width: min(440px, 46%); padding: 28px 24px; border-left: .5px solid var(--vora-line); overflow: auto; animation: vora-automation-in var(--vora-panel-in); }
 @keyframes vora-automation-in { from { opacity: 0; transform: translateX(8px); } }
 .va-form, .va-form fieldset { display: grid; min-width: 0; gap: 20px; }
@@ -75,11 +75,11 @@
 .va-manager p { white-space: pre-wrap; margin: 0; }
 .va-manager summary { cursor: pointer; }
 .va-manager li[data-current="true"] { font-weight: 600; color: var(--vora-ink); }
-.va-output { max-height: 50vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.6 var(--vora-font-mono); }
+.va-output { max-height: 50vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: var(--vora-text)/1.6 var(--vora-font-mono); }
 .va-manager [role="alert"] { color: var(--vora-error); padding: 12px; }
 @container (max-width: 720px) {
   .va-content { padding-inline: 20px; }
   .va-layout[data-panel="true"] .va-scroll { display: none; }
   .va-manager aside { width: 100%; border: 0; }
 }
-.va-clear-list { max-height: 200px; margin: 8px 0 0; padding: 0 0 0 16px; overflow: auto; color: var(--vora-muted); font-size: 13px; }
+.va-clear-list { max-height: 200px; margin: 8px 0 0; padding: 0 0 0 16px; overflow: auto; color: var(--vora-muted); font-size: var(--vora-text); }

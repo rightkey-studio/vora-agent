@@ -1,4 +1,5 @@
 /** Compile the built-in 本地生成 page. Registration and transport belong to the independent shell. */
+import { adaptTextSizes } from '../product/build.mjs'
 import { readFile } from 'node:fs/promises'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { WIN_AIGC_CSS } from '../../../packages/app-win-aigc/ui/styles.js'
@@ -27,7 +28,7 @@ export function winAigcClientPlugin(checkSource) {
       build.onLoad({ namespace, filter: /.*/ }, async ({ path }) => {
         const file = relative(root, path).split(sep).join('/')
         const style = path === join(ui, 'styles.js')
-        const contents = style ? WIN_AIGC_CSS : await readFile(path, 'utf8')
+        const contents = style ? adaptTextSizes(WIN_AIGC_CSS) : await readFile(path, 'utf8')
         checkSource(file, contents)
         return { loader: style ? 'css' : 'js', contents, resolveDir: ui }
       })

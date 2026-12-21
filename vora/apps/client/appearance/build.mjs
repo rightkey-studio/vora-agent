@@ -1,4 +1,5 @@
 /** Compile the Vora wallpaper picker and its packaged art without shell styles or transport. */
+import { adaptTextSizes } from '../product/build.mjs'
 import { readFileSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { PRESETS } from '../../../packages/theme/appearance.js'
@@ -22,7 +23,7 @@ export function appearanceClientPlugin(checkSource) {
         "import { createElement as h, useRef } from 'react'",
         ...assets,
         'export const art = {' + PRESETS.map(({ id }, i) => JSON.stringify(id) + ': {full:full' + i + ',thumb:thumb' + i + '}').join(',') + '}',
-        css, 'export ' + gallery,
+        adaptTextSizes(css), 'export ' + gallery,
       ].join('\n').replaceAll('dsh-theme-', 'vora-theme-')
         .replace('value, options, onChange', "value, options, onChange, label = '壁纸', none = '无'")
         .replace("'aria-label': '壁纸'", "'aria-label': label").replace("option.url ? null : '无'", 'option.url ? null : none')

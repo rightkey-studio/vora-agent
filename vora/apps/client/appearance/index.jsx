@@ -7,18 +7,23 @@ import { art, PANEL_CSS, WallpaperGallery } from 'vora-appearance:gallery'
 import { PANEL_UI, SETTINGS_CSS, Switch } from 'vora-preferences:controls'
 import { DEFAULT_APPEARANCE, PRESETS } from '../../../packages/theme/appearance.js'
 import { change, loadAppearance, remove, snapshot, subscribe, upload } from './store.mjs'
+import { applyPalette, contrast, defaults, hex, readPalettes } from './palette.mjs'
 import './appearance.css'
 
 const labels = {
   zh: {
-    theme: '外观', light: '浅色', dark: '深色', system: '跟随系统', font: '字号大小', help: '仅影响会话内容的字号',
+    theme: '外观', light: '浅色', dark: '深色', system: '跟随系统', font: '通用文本大小', help: '适用于界面和会话，默认 13 px',
+    palette: '配色', background: '背景色', foreground: '前景色', accent: '强调色', picker: '选择', restore: '重置',
+    warning: '前景色和背景色对比度较低，文字可能难以辨认。', invalid: '请输入六位十六进制颜色，例如 #181818',
     title: 'Vora 主题', hint: '关闭后隐藏壁纸，保留当前设置', reset: '恢复默认', wallpaper: '壁纸',
     tip: '支持 PNG、JPEG 和 WebP，每张不超过 20 MB。图片仅保存在本机。', upload: '上传壁纸', remove: '删除此壁纸',
     confirm: '确认删除', none: '无', opacity: '背景不透明度', blur: '壁纸模糊', reduced: '减少动态效果',
     error: '壁纸读取或保存失败，请检查图片格式和可用空间。', retry: '重新读取',
   },
   en: {
-    theme: 'Appearance', light: 'Light', dark: 'Dark', system: 'System', font: 'Font size', help: 'Conversation content only',
+    theme: 'Appearance', light: 'Light', dark: 'Dark', system: 'System', font: 'Text size', help: 'Interface and conversation text, 13 px by default',
+    palette: 'Colors', background: 'Background', foreground: 'Foreground', accent: 'Accent', picker: 'Choose ', restore: 'Reset ',
+    warning: 'Low contrast between text and background may make reading difficult.', invalid: 'Enter a six-digit hex color, such as #181818',
     title: 'Vora theme', hint: 'Turn off to hide the wallpaper and keep your settings.', reset: 'Restore defaults', wallpaper: 'Wallpaper',
     tip: 'PNG, JPEG or WebP, up to 20 MB each. Stored on this device only.', upload: 'Upload wallpaper', remove: 'Delete wallpaper',
     confirm: 'Confirm deletion', none: 'None', opacity: 'Background opacity', blur: 'Wallpaper blur', reduced: 'Reduce motion',
@@ -28,14 +33,26 @@ const labels = {
 }
 const modes = { light: Sun03Icon, dark: Moon02Icon, system: ComputerIcon }
 const { Row, Section, Range, Button } = PANEL_UI
-const fontSize = value => Number.isInteger(value) && value >= 10 && value <= 22 ? value : 14
+const validSize = value => Number.isInteger(value) && value >= 12 && value <= 18
+const scheme = matchMedia('(prefers-color-scheme: dark)')
+const watchScheme = notify => {
+  scheme.addEventListener('change', notify)
+  return () => scheme.removeEventListener('change', notify)
+}
+function useMode(theme) {
+  const system = useSyncExternalStore(watchScheme, () => scheme.matches ? 'dark' : 'light')
+  return theme === 'system' ? system : theme
+}
 
 /** @returns {object} Shell-only preferences. Wallpaper content and settings belong to the theme plugin. */
 export function readAppearance(data) {
   return {
     theme: Object.hasOwn(modes, data?.theme) ? data.theme : 'dark',
     reduced: data?.reduced === true,
-    fontSize: fontSize(data?.fontSize),
+    textSize: validSize(data?.textSize) ? data.textSize : 13,
+    // Keep a previous conversation-only choice until the user sets a common size.
+    fontSize: Number.isInteger(data?.fontSize) && data.fontSize >= 10 && data.fontSize <= 22 ? data.fontSize : undefined,
+    palettes: readPalettes(data?.palettes),
     themeEnabled: data?.themeEnabled !== false,
     wallpaperRevision: Number.isSafeInteger(data?.wallpaperRevision) ? data.wallpaperRevision : 0,
   }
@@ -43,7 +60,8 @@ export function readAppearance(data) {
 
 /** Apply shell choices independently of the lifetime of the settings dialog. */
 export function useAppearance(preferences) {
-  const { theme, reduced, wallpaperRevision, themeEnabled, fontSize: size } = readAppearance(preferences)
+  const { theme, reduced, wallpaperRevision, themeEnabled, textSize, fontSize, palettes } = preferences
+  const mode = useMode(theme)
   const { config, uploads, enabled } = useSyncExternalStore(subscribe, snapshot)
   useEffect(() => {
     void loadAppearance(wallpaperRevision)
@@ -53,14 +71,12 @@ export function useAppearance(preferences) {
   }, [wallpaperRevision])
   useLayoutEffect(() => {
     const root = document.documentElement
-    const scheme = matchMedia('(prefers-color-scheme: dark)')
-    const apply = () => { root.dataset.theme = theme === 'system' ? (scheme.matches ? 'dark' : 'light') : theme }
-    apply()
+    root.dataset.theme = mode
     root.dataset.motion = reduced ? 'reduced' : 'system'
-    root.style.setProperty('--vora-conversation-size', size + 'px')
-    scheme.addEventListener('change', apply)
-    return () => scheme.removeEventListener('change', apply)
-  }, [theme, reduced, size])
+    root.style.setProperty('--vora-text', textSize + 'px')
+    root.style.setProperty('--vora-conversation-size', (fontSize ?? textSize + 1) + 'px')
+    applyPalette(root, palettes[mode])
+  }, [mode, reduced, textSize, fontSize, palettes])
   useLayoutEffect(() => {
     const root = document.documentElement
     const [kind, id] = config.wallpaper.split(':')
@@ -81,22 +97,63 @@ function FontSize({ t, size, update }) {
   const [draft, setDraft] = useState(null)
   const settle = () => {
     const value = Number(draft)
-    if (draft !== null && fontSize(value) === value) update({ fontSize: value })
+    if (draft !== null && validSize(value)) update({ textSize: value, fontSize: undefined })
     setDraft(null)
   }
   return <label className="appearance-row"><span>{t.font}<small>{t.help}</small></span>
-    <span><input type="number" min={10} max={22} step={1} id="conversation-font" value={draft ?? size}
+    <span><input type="number" min={12} max={18} step={1} id="text-size" aria-label={t.font} value={draft ?? size}
       onChange={event => setDraft(event.target.value)} onBlur={settle}
       onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur() }} /> px</span>
   </label>
 }
 
-/** @returns {React.ReactElement} Theme, conversation font, wallpaper and motion controls. */
+function ColorRow({ t, role, value, custom, changeColor }) {
+  const [draft, setDraft] = useState(null)
+  const invalid = draft !== null && !hex(draft)
+  const label = t[role]
+  return <div className="appearance-color">
+    <label htmlFor={'hex-' + role}>{label}</label>
+    <div className="appearance-swatch">
+      <input type="color" aria-label={t.picker + label} value={value} onChange={event => changeColor(hex(event.target.value))} />
+      <input type="text" id={'hex-' + role} value={draft ?? value} spellCheck={false} autoComplete="off"
+        aria-invalid={invalid} aria-describedby={invalid ? 'invalid-' + role : undefined}
+        onChange={event => {
+          const input = event.target.value
+          setDraft(input)
+          const color = hex(input)
+          if (color) changeColor(color)
+        }}
+        onBlur={() => setDraft(null)}
+        onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur() }} />
+    </div>
+    <button type="button" className="appearance-reset" aria-label={t.restore + label} disabled={!custom}
+      onClick={() => changeColor()}>{t.restore}</button>
+    {invalid && <small id={'invalid-' + role}>{t.invalid}</small>}
+  </div>
+}
+
+function Palette({ t, mode, palettes, update }) {
+  const custom = palettes[mode]
+  const values = { ...defaults[mode], ...custom }
+  const save = colors => update({ palettes: readPalettes({ ...palettes, [mode]: colors }) })
+  const low = contrast(values.background, values.foreground) < 4.5
+  return <section className="appearance-palette" aria-labelledby="palette-title" data-low={low}>
+    <header><h3 id="palette-title">{t.palette} · {t[mode]}</h3>
+      <button type="button" className="appearance-reset" disabled={!Object.keys(custom).length}
+        onClick={() => save({})}>{t.reset}</button></header>
+    {Object.keys(values).map(role => <ColorRow key={role} t={t} role={role} value={values[role]} custom={custom[role]}
+      changeColor={color => save({ ...custom, [role]: color })} />)}
+    {low && <p role="status">{t.warning}</p>}
+  </section>
+}
+
+/** @returns {React.ReactElement} Theme, colors, text size, wallpaper and motion controls. */
 export function Appearance({ lang, preferences, update, notify }) {
   const t = labels[lang]
   const file = useRef(null)
   const { config, uploads, ready, error, busy, enabled } = useSyncExternalStore(subscribe, snapshot)
-  const { theme, fontSize: size, themeEnabled, reduced } = readAppearance(preferences)
+  const { theme, textSize, palettes, themeEnabled, reduced } = preferences
+  const mode = useMode(theme)
   const [confirm, setConfirm] = useState('')
   const custom = config.wallpaper.startsWith('custom:') && config.wallpaper.slice(7)
   const off = config.wallpaper === 'none'
@@ -119,7 +176,8 @@ export function Appearance({ lang, preferences, update, notify }) {
         </RadioGroup.Item>)}
       </RadioGroup.Root>
     </div>
-    <FontSize t={t} size={size} update={update} />
+    <FontSize t={t} size={textSize} update={update} />
+    <Palette key={mode} {...{ t, mode, palettes, update }} />
     {error && <div role="alert" className="dshp-alert">{t.error} <Button onClick={() => loadAppearance()}>{t.retry}</Button></div>}
     <div className="dshp-card" data-open={themeEnabled}>
       <div className="dshp-card-header">

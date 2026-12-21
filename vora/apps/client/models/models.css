@@ -1,5 +1,5 @@
-.model-preferences { display:flex; flex-direction:column; min-width:0; gap:12px; font-size:13px }
-.model-preferences > h2 { margin:0; font-size:16px; font-weight:600; line-height:1.35 }
+.model-preferences { display:flex; flex-direction:column; min-width:0; gap:12px; font-size:var(--vora-text) }
+.model-preferences > h2 { margin:0; font-size:var(--vora-title); font-weight:600; line-height:1.35 }
 .model-preferences > p { margin:0 0 12px; line-height:1.5; color:var(--vora-muted) }
 .model-preferences > [role=alert] { display:flex; align-items:center; justify-content:space-between; color:var(--vora-error); gap:8px }
 .model-preferences { --model-border:color-mix(in srgb,var(--vora-ink) 20%,transparent) }
@@ -10,15 +10,15 @@
 .model-provider > header > i[data-ready=true] { background:var(--vora-success) }
 .model-provider > header > .vora-button[data-variant=secondary] { margin-left:auto; flex:none; border:1px solid var(--model-border); border-radius:var(--vora-radius-sm); font-weight:500; background:transparent }
 .model-provider > header > .vora-button[data-variant=secondary]:is(:hover,[aria-expanded=true]) { background:var(--vora-overlay) }
-.model-add.vora-button { min-height:44px; border:1px dashed var(--model-border); border-radius:var(--vora-radius-card); font-size:13px; font-weight:500; color:var(--vora-ink) }
+.model-add.vora-button { min-height:44px; border:1px dashed var(--model-border); border-radius:var(--vora-radius-card); font-size:var(--vora-text); font-weight:500; color:var(--vora-ink) }
 .model-preferences .vora-sources-list { border-radius:var(--vora-radius-card) }
 .model-preferences .vora-source-name { line-height:1.4 }
 .model-preferences .vora-source-action { border-radius:var(--vora-radius-sm) }
 .vora-source-details .model-editor { margin-top:8px }
 .model-editor, .model-editor form { display:flex; gap:12px; flex-direction:column; min-width:0 }
 .model-provider > header + .model-editor { padding-top:12px }
-.model-editor label { display:flex; flex-direction:column; gap:8px; min-width:0; flex:1; font-size:13px; font-weight:600 }
+.model-editor label { display:flex; flex-direction:column; gap:8px; min-width:0; flex:1; font-size:var(--vora-text); font-weight:600 }
 .model-editor label > :not(span) { font-weight:400 }
 .model-editor .vora-input, .model-editor .vora-select { width:100%; min-width:0 }
 .model-editor div { display:flex; align-items:flex-end; justify-content:flex-end; gap:8px; flex-wrap:wrap }
-.model-editor small { color:var(--vora-muted); font-size:12px }
+.model-editor small { color:var(--vora-muted); font-size:var(--vora-caption) }

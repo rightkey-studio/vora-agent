@@ -1,4 +1,5 @@
 /** Compile the Vora login, launcher and task examples without their old shell registration. */
+import { adaptTextSizes } from '../product/build.mjs'
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
@@ -88,7 +89,7 @@ export function accountClientPlugin(checkSource) {
     build.onResolve({ filter: /^vora-account:picture$/ }, () => ({ path: join(import.meta.dirname, 'picture.mjs') }))
     build.onResolve({ filter: /^vora-account:(entry|stage|styles|models|codex|antigravity)$/ }, ({ path }) => ({ path: path.split(':')[1], namespace }))
     build.onLoad({ namespace, filter: /.*/ }, ({ path }) => {
-      const contents = path === 'entry' ? account() : path === 'models' ? modelSources() : path === 'avatar' ? avatar() : path === 'codex' ? codexSource() : path === 'antigravity' ? antigravitySource() : source(path)
+      const contents = path === 'entry' ? account() : path === 'models' ? modelSources() : path === 'avatar' ? avatar() : path === 'codex' ? codexSource() : path === 'antigravity' ? antigravitySource() : adaptTextSizes(source(path))
         .replaceAll('var(--dsh-composer-side-clearance,0px)', '0px')
         .replace(/--dsw-alias-([\w-]+)/gu, (key, name) => aliases[name] ? '--vora-' + aliases[name] : key)
       checkSource('apps/client/account/' + path + '.js', contents)

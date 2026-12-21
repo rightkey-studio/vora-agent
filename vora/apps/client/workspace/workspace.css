@@ -11,7 +11,7 @@
 .project-stage, .project-document, .project-tree, .project-terminal, .workspace-browser, .workspace-jobs {
   min-width:0; min-height:0; display:flex; flex-direction:column; overflow:hidden;
 }
-.project-stage { font-size:13px }
+.project-stage { font-size:var(--vora-text) }
 .project-line { flex:none; display:flex; align-items:center; gap:8px; padding:6px 12px; min-height:42px; color:var(--vora-muted) }
 .project-picker { border-bottom:1px solid var(--vora-line); gap:4px }
 .project-line .vora-select { max-width:34%; min-height:32px }
@@ -20,14 +20,14 @@
 .workspace-files, .project-terminal, .workspace-browser, .workspace-guest, .workspace-jobs { flex:1; min-height:0; min-width:0 }
 .jobs-scroll { flex:1; min-height:0 }
 .jobs-list { display:flex; flex-direction:column; gap:6px; padding:12px }
-.jobs-heading { margin:10px 0 4px; font-size:11px; font-weight:600; letter-spacing:.02em; color:var(--vora-muted) }
+.jobs-heading { margin:10px 0 4px; font-size:var(--vora-micro); font-weight:600; letter-spacing:.02em; color:var(--vora-muted) }
 .job-row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 12px; border:1px solid var(--vora-edge-card); border-radius:var(--vora-radius-button) }
 .job-meta { min-width:0; display:flex; flex-direction:column; gap:2px }
-.job-meta strong { font-size:13px; font-weight:500; color:var(--vora-ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-.job-meta small { font-size:12px; color:var(--vora-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.job-meta strong { font-size:var(--vora-text); font-weight:500; color:var(--vora-ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.job-meta small { font-size:var(--vora-caption); color:var(--vora-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .job-actions { flex:none; display:flex; align-items:center; gap:6px }
-.job-output { margin:0; max-height:60vh; overflow:auto; padding:12px; border-radius:8px; background:var(--vora-surface); font:12px/1.5 var(--vora-font-mono); white-space:pre-wrap; overflow-wrap:anywhere }
-.jobs-badge { display:inline-flex; align-items:center; justify-content:center; min-width:16px; height:16px; padding:0 5px; border-radius:999px; background:var(--vora-control); color:var(--vora-muted); font-size:11px; font-weight:600; line-height:1 }
+.job-output { margin:0; max-height:60vh; overflow:auto; padding:12px; border-radius:8px; background:var(--vora-surface); font:var(--vora-caption)/1.5 var(--vora-font-mono); white-space:pre-wrap; overflow-wrap:anywhere }
+.jobs-badge { display:inline-flex; align-items:center; justify-content:center; min-width:16px; height:16px; padding:0 5px; border-radius:999px; background:var(--vora-control); color:var(--vora-muted); font-size:var(--vora-micro); font-weight:600; line-height:1 }
 .workspace-files { display:grid; grid-template-columns:clamp(174px,26%,280px) minmax(0,1fr); grid-template-rows:minmax(0,1fr) }
 .project-tree { border-right:1px solid var(--vora-line) }
 .project-tree .vora-scroll { min-height:0; flex:1; padding:0 6px 10px }
@@ -42,7 +42,7 @@
 .workspace-note { margin:8px; color:var(--vora-muted) }
 .project-media > * { max-width:100%; max-height:100%; object-fit:contain }
 .project-document .project-line[role=status] { color:var(--vora-warning); flex-wrap:wrap }
-#workspace-editor, #terminal-screen, #terminal-command { font:13px/20px var(--vora-font-mono); tab-size:4; color:var(--vora-ink) }
+#workspace-editor, #terminal-screen, #terminal-command { font:var(--vora-text)/20px var(--vora-font-mono); tab-size:4; color:var(--vora-ink) }
 #workspace-editor, #terminal-screen {
   flex:1; min-height:0; width:100%; overflow:auto; margin:0; padding:12px 16px; white-space:pre;
   border:none; border-top:1px solid var(--vora-line); border-radius:0; resize:none; user-select:text;
@@ -69,7 +69,7 @@
 .workspace-video { display:grid; grid-template-rows:minmax(0,1fr) auto; gap:8px; min-height:0; max-height:100% }
 .workspace-video video { min-height:0; max-width:100%; max-height:100%; justify-self:center; border-radius:var(--vora-radius-button); cursor:pointer }
 .workspace-video-bar { display:flex; align-items:center; gap:8px; color:var(--vora-muted) }
-.workspace-video-bar small { flex:none; font-size:12px; font-variant-numeric:tabular-nums }
+.workspace-video-bar small { flex:none; font-size:var(--vora-caption); font-variant-numeric:tabular-nums }
 .workspace-video-track { position:relative; flex:1; height:16px; cursor:pointer; border-radius:var(--vora-radius-xs) }
 .workspace-video-track::before, .workspace-video-track > span { content:""; position:absolute; left:0; top:6px; height:4px; border-radius:var(--vora-radius-full) }
 .workspace-video-track::before { right:0; background:color-mix(in srgb,var(--vora-ink) 10%,transparent) }
