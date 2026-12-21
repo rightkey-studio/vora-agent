@@ -1,8 +1,8 @@
-.general-row.pref-row { min-height: 77px; }
-.general-row.pref-row > span { white-space: normal; padding-block: 12px; }
-.general-row small { display: block; margin-top: 6px; color: var(--vora-faint); font-size: 12px; line-height: 18px; }
-.general-row small.general-badge { display: inline; padding: 2px 6px; background: var(--vora-control); border-radius: 6px; }
-.general-row .vora-select, .general-row .vora-button:not(.pref-switch) { min-height: 36px; }
+.general-row.pref-row { min-height: 52px; }
+.general-row.pref-row > span { white-space: normal; padding-block: 0; }
+.general-row small { display: block; margin-top: 4px; color: var(--vora-muted); font-size: 12px; line-height: 1.5; }
+.general-row small.general-badge { display: inline; padding: 2px 6px; background: var(--vora-control); border-radius: var(--vora-radius-xs); }
+.general-row .vora-select, .general-row .vora-button:not(.pref-switch) { min-height: 32px; }
 .vora-dialog.general-browser { inset: 12px 12px 12px auto; translate: none; width: min(720px, 72vw); max-height: none; animation: vora-fade var(--vora-panel-in); }
 .general-browser .vora-dialog-body { display: flex; flex: 1; }
 .pc-step-detail .general-before { color: var(--vora-error); }

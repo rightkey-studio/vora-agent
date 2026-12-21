@@ -113,7 +113,7 @@ export async function runWorkspace({ window, run, check, waitFor, root }) {
       assert.notEqual(guest.session, window.webContents.session)
       assert(await guest.executeJavaScript("!window.vora && !window.require && !window.process && document.getElementById('fixture').textContent === 'Local project'"))
       const closed = once(guest, 'destroyed', { signal })
-      await click('#workspace-close')
+      await click('#open-workspace')
       await closed
       assert(guest.isDestroyed())
     } finally {
@@ -121,14 +121,14 @@ export async function runWorkspace({ window, run, check, waitFor, root }) {
       server.close()
     }
   })
-  await check('workspace-remove', async () => {
-    await click('#open-workspace')
-    await click('#workspace-files')
-    await run(`document.getElementById('workspace-more').dispatchEvent(new PointerEvent('pointerdown',{button:0,pointerType:'mouse',bubbles:true}))`)
-    await click('#workspace-remove')
-    await click('#workspace-remove-confirm')
+  await check('workspace-project-reconcile', async () => {
+    const listed = await run(`window.vora.request('projects/list', {})`)
+    for (const proj of listed.projects) {
+      if (proj.folders.some(f => f.path === folder)) {
+        await run(`window.vora.request('projects/delete', { projectId: ${JSON.stringify(proj.id)} })`)
+      }
+    }
     await waitFor(`window.vora.request('workspaces/list').then(({workspaces}) => !workspaces.some(row => row.path === ${JSON.stringify(folder)}))`)
     assert.equal(readFileSync(join(folder, 'moved.txt'), 'utf8'), 'external')
-    await click('#workspace-close')
   })
 }

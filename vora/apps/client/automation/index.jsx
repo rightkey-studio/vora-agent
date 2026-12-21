@@ -1,10 +1,9 @@
-/** Independent task manager. The desktop selects the schedule, progress or jobs page. */
+/** Independent scheduled automation manager. */
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Button, Input, Menu, Dialog, useToast } from '../../../packages/ui/index.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { labels } from './labels.mjs'
 import { Editor } from './Editor.jsx'
-import { Execution } from './Execution.jsx'
 import './automation.css'
 
 function EmptyClock() {
@@ -71,12 +70,19 @@ function Manager({ t, chatId, lang, request, onOpenChat, catalog, act, busy }) {
   const [selection, setSelection] = useState(null)
   const [confirm, setConfirm] = useState(null)
   const [editing, setEditing] = useState(null)
-  const close = () => { setSelection(null); setEditing(null) }
+  const [leaving, setLeaving] = useState(null)
+  const dirty = useRef(false)
+  const leave = next => {
+    if (editing && dirty.current) return setLeaving(() => next)
+    dirty.current = false
+    next()
+  }
+  const close = () => leave(() => { setSelection(null); setEditing(null) })
   const selected = catalog.items.find(item => item.id === selection)
   const rows = catalog.items.filter(row => (filter === 'all' || row.status === filter) &&
     (row.title + ' ' + row.prompt).toLowerCase().includes(query.trim().toLowerCase()))
   const ended = catalog.items.filter(row => row.status === 'ended')
-  const showEditor = item => { setEditing({ item }); setSelection(null) }
+  const showEditor = item => leave(() => { setEditing({ item }); setSelection(null) })
   const manual = () => showEditor(null)
   const newChat = () => act(async () => {
     if (!onOpenChat) return manual()
@@ -90,6 +96,7 @@ function Manager({ t, chatId, lang, request, onOpenChat, catalog, act, busy }) {
   })
   const change = (name, data) => act(async () => {
     const result = await request('automation/' + name, data)
+    dirty.current = false
     setEditing(null)
     setSelection(result.id)
     setFilter(result.status)
@@ -97,7 +104,7 @@ function Manager({ t, chatId, lang, request, onOpenChat, catalog, act, busy }) {
   })
   const prefs = editing?.item
   return <div className="va-layout" data-panel={Boolean(selected || editing)} onKeyDown={event => {
-    if (event.key === 'Escape' && !event.defaultPrevented && !confirm) close()
+    if (event.key === 'Escape' && !event.defaultPrevented && !event.nativeEvent.isComposing && !confirm && !leaving) close()
   }}>
     <div className="va-scroll"><div className="va-content">
       <header className="va-heading"><h1>{t.automation}</h1><div className="va-new">
@@ -109,15 +116,15 @@ function Manager({ t, chatId, lang, request, onOpenChat, catalog, act, busy }) {
         <Button variant="ghost" key={value} aria-pressed={filter === value} onClick={() => setFilter(value)}>{t[value]}</Button>)}</div>
       <div className="va-search"><Icon name="search" size={15} /><Input type="search" placeholder={t.search} aria-label={t.search} value={query} onChange={e => setQuery(e.target.value)} />
         {ended.length > 0 && <Menu trigger={<Button size="icon" variant="ghost" aria-label={t.more}><Icon name="more" /></Button>}
-          items={[{ label: t.clearEnded, danger: true, onSelect: () => setConfirm({ rows: ended, title: t.confirmClear }) }]} />}</div>
+          items={[{ label: t.clearEnded, danger: true, onSelect: () => setConfirm({ rows: ended, title: t.confirmClear, all: true, done: 0 }) }]} />}</div>
       {!rows.length && <div className="va-empty" role="status"><EmptyClock /><h2>{query ? t.noMatches : t['empty' + filter]}</h2>
         <Button id="automation-create" onClick={manual}>{t.add}</Button></div>}
       {rows.map(item => <button className="va-row" key={item.id} aria-pressed={item.id === selection}
-        onClick={() => { setSelection(item.id); setEditing(null) }}>
+        onClick={() => leave(() => { setSelection(item.id); setEditing(null) })}>
         <strong>{item.title}</strong><span>{t[item.status]} · {t[item.kind]} {item.timeZone}
           {item.status === 'active' && ' · ' + new Date(item.scheduledAt).toLocaleString(lang)}</span></button>)}
     </div></div>
-    {editing && <aside><Editor key={prefs?.id ?? 'new'} t={t} item={prefs} lang={lang} close={close} catalog={catalog} busy={busy}
+    {editing && <aside><Editor key={prefs?.id ?? 'new'} t={t} item={prefs} lang={lang} close={close} catalog={catalog} busy={busy} touch={() => { dirty.current = true }}
       submit={patch => prefs ? change('edit', { ...version(prefs), patch }) : change('create', patch)} /></aside>}
     {selected && <aside><div className="va-form">
       <header><h2>{selected.title}</h2><Button variant="ghost" size="icon" aria-label={t.close} onClick={close}><Icon name="close" /></Button></header>
@@ -136,15 +143,30 @@ function Manager({ t, chatId, lang, request, onOpenChat, catalog, act, busy }) {
     <Dialog open={Boolean(confirm)} onOpenChange={open => { if (!open) setConfirm(null) }} title={confirm?.title ?? t.confirm} closeLabel={t.close}
       footer={<><Button onClick={() => setConfirm(null)}>{t.cancel}</Button>
         <Button variant="danger" busy={busy} onClick={() => act(async () => {
-          for (const item of confirm.rows) await request('automation/delete', version(item))
+          let done = 0
+          try {
+            for (const item of confirm.rows) { await request('automation/delete', version(item)); done++ }
+          } catch (error) {
+            // Keep only the rows that still exist, so a retry never resubmits a deleted task.
+            setConfirm({ ...confirm, rows: confirm.rows.slice(done), done: (confirm.done ?? 0) + done })
+            throw error
+          }
           setConfirm(null)
-          close()
-        })}>{t.delete}</Button></>} />
+          dirty.current = false
+          setSelection(null)
+          setEditing(null)
+        })}>{confirm?.all ? t.deleteAll.replace('{n}', confirm.rows.length) : t.delete}</Button></>}>
+      {confirm?.done > 0 && <p role="status">{t.clearPartial.replace('{done}', confirm.done).replace('{left}', confirm.rows.length)}</p>}
+      {confirm?.all && <><p>{t.clearScope}</p><ul className="va-clear-list">{confirm.rows.map(item => <li key={item.id}>{item.title}</li>)}</ul></>}
+    </Dialog>
+    <Dialog open={Boolean(leaving)} onOpenChange={open => { if (!open) setLeaving(null) }} title={t.leaveTitle} closeLabel={t.keepEditing}
+      footer={<><Button onClick={() => setLeaving(null)}>{t.keepEditing}</Button>
+        <Button variant="danger" onClick={() => { const next = leaving; dirty.current = false; setLeaving(null); next() }}>{t.discard}</Button></>} />
   </div>
 }
 
-/** The shell may pass its active chat. Standalone pages offer all eligible chats. */
-export function Automation({ lang = 'zh', request = window.vora.request, chatId, onOpenChat, section = 'automation' }) {
+/** The shell may pass its active chat. */
+export function Automation({ lang = 'zh', request = window.vora.request, chatId, onOpenChat }) {
   const [catalog, setCatalog] = useState(null)
   const [failure, setFailure] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -174,9 +196,9 @@ export function Automation({ lang = 'zh', request = window.vora.request, chatId,
     catch (error) { toast(error.code === 'conflict' ? t.conflict : error.code === 'invalid-argument' ? t.invalid : t.error) }
     finally { await refresh(); lock.current = false; setBusy(false) }
   }
-  const props = { lang, t, request, chatId, onOpenChat, catalog, act, busy, section }
-  return <section className="va-manager" id={'automation-' + section}>
+  const props = { lang, t, request, chatId, onOpenChat, catalog, act, busy }
+  return <section className="va-manager" id="automation-schedules">
     {failure && <div role="alert">{t.error}<Button onClick={refresh}>{t.retry}</Button></div>}
-    {catalog ? ['automation', 'schedules'].includes(section) ? <Manager {...props} /> : <Execution key={section} {...props} /> : !failure && t.loading}
+    {catalog ? <Manager {...props} /> : !failure && t.loading}
   </section>
 }

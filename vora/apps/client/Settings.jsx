@@ -4,13 +4,14 @@ import { Personalization, Changes } from './preferences/index.jsx'
 import { Plugins } from './plugins/index.jsx'
 import { Models } from './models/index.jsx'
 import { ExecutionSettings } from './execution/index.jsx'
+import { ArchivedSettings } from './projects/ArchivedSettings.jsx'
 /** Shell-owned preferences, using the Hub category rail and setting rows. */
 import { AccountSettings } from './account/index.jsx'
 import React, { useRef, useState } from 'react'
 import { Button, Dialog, ScrollArea, Select, Tooltip } from '../../packages/ui/index.jsx'
 import { Icon } from '../../packages/icons/index.jsx'
 
-const sections = { general: 'settings', appearance: 'paint', personal: 'sparkles', providers: 'aiChip', voice: 'mic', plugins: 'puzzle', changes: 'history' }
+const sections = { general: 'settings', appearance: 'paint', personal: 'sparkles', providers: 'aiChip', voice: 'mic', archived: 'folder', changes: 'history', plugins: 'puzzle' }
 
 function Row({ label, children }) {
   return <div className="pref-row"><span>{label}</span><div>{children}</div></div>
@@ -51,6 +52,7 @@ export function Settings({ t, open, setOpen, tab, setTab, preferences, update, n
         {tab === 'appearance' && <Appearance {...{ lang, preferences, update, notify }} />}
         {tab === 'personal' && <Personalization {...{ lang, notify }} />}
         {tab === 'providers' && <Models {...{ lang, notify }} />}
+        {tab === 'archived' && <ArchivedSettings {...{ lang, notify }} />}
         {tab === 'changes' && <Changes {...{ lang, notify }} />}
         {tab === 'voice' && <><h3>{t.voice}</h3><Row label={t.voiceSoon}>
           <Button role="switch" className="pref-switch" disabled aria-label={t.voice} aria-checked={false}><span /></Button>

@@ -285,7 +285,7 @@ export function WhatsNew({ lang }) {
   return <Dialog open onOpenChange={open => { if (!open) close() }} className="update-whats-new" title={t.whatsNew} closeLabel={t.gotIt}
     headerAction={entries.length > 1 ? <Select aria-label={t.version} value={entry.version} onValueChange={setVersion}
       options={entries.map(item => ({ value: item.version, label: item.version }))} /> : null}
-    footer={<Button size="sm" onClick={close}>{t.gotIt}</Button>}>
+    closeButton footer={<Button size="sm" onClick={close}>{t.gotIt}</Button>}>
     <style>{STYLES}</style>
     <div className="dshp-section"><ChangelogList entries={[entry]} /></div>
   </Dialog>

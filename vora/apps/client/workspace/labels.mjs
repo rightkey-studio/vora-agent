@@ -1,6 +1,6 @@
 /** Workspace labels and safe recovery messages. */
 const zh = {
-  start: '开始', more: '更多工具', homeFiles: '工作区文件', homeTerminal: '新建终端', homeBrowser: '浏览器',
+  play: '播放', pause: '暂停', seek: '播放进度', start: '开始', more: '更多工具', homeFiles: '工作区文件', homeTerminal: '新建终端', homeBrowser: '浏览器',
   browse: '浏览会话工作区的文件', execute: '在会话工作区运行命令', web: '浏览网页', back: '后退', forward: '前进',
   workspace: '项目', add: '添加文件夹…', remove: '移除项目', removeHint: '终端将关闭。文件和对话记录将保留。', cancel: '取消', close: '关闭', select: '选择项目',
   task: '新对话', branches: '本地分支', change: '切换分支', changeHint: '切换分支会更新项目文件。', failed: '操作失败，请刷新后重试', denied: '无权访问，请重新选择项目',
@@ -10,9 +10,15 @@ const zh = {
   terminal: '终端', run: '运行', command: '输入命令', interrupt: '中断命令', end: '关闭终端', ended: '终端已退出', launch: '启动终端', truncated: '仅显示最近输出',
   browser: '浏览器', address: '输入 HTTPS 或本机 HTTP(S) 地址', go: '打开', browserFailed: '无法预览此网页，请检查网址或网络连接。', stop: '关闭预览',
   loading: '正在加载…', retry: '重试', error: '请检查项目和服务连接后重试', changes: '已更新', branchConflict: '切换失败，请检查本地修改和分支状态',
+  jobs: '后台作业', homeJobs: '后台作业', jobsDesc: '查看和管理当前对话的后台作业', jobsEmpty: '当前对话暂无后台作业',
+  jobsRunning: count => `后台作业 · ${count} 个运行中`, jobsHistory: '历史记录', jobOutput: '查看输出', jobStop: '停止',
+  jobTruncated: '早期输出已清理', jobStatus: {
+    running: '运行中', completed: '已完成', failed: '执行失败', killed: '已停止',
+    interrupted: '已中断', aborted: '已中断', cancelled: '已取消', stopping: '正在停止',
+  },
 }
 const en = {
-  start: 'Start', more: 'More tools', homeFiles: 'Workspace files', homeTerminal: 'New terminal', homeBrowser: 'Browser',
+  play: 'Play', pause: 'Pause', seek: 'Playback position', start: 'Start', more: 'More tools', homeFiles: 'Workspace files', homeTerminal: 'New terminal', homeBrowser: 'Browser',
   browse: 'Browse files in the session workspace', execute: 'Run commands in the session workspace', web: 'Browse the web', back: 'Back', forward: 'Forward',
   workspace: 'Projects', add: 'Add folder…', remove: 'Remove project', removeHint: 'Terminals will close. Files and conversations will remain.', cancel: 'Cancel', close: 'Close', select: 'Select a project',
   task: 'New chat', branches: 'Local branches', change: 'Switch branch', changeHint: 'Switching branches updates project files.', failed: 'Refresh and try again', denied: 'Access denied. Select the project again.',
@@ -22,6 +28,12 @@ const en = {
   terminal: 'Terminal', run: 'Run', command: 'Enter a command', interrupt: 'Interrupt command', end: 'Close terminal', ended: 'Terminal exited', launch: 'Start terminal', truncated: 'Showing recent output only',
   browser: 'Browser', address: 'Enter an HTTPS or local HTTP(S) address', go: 'Open', browserFailed: 'Check the address and network connection.', stop: 'Close preview',
   loading: 'Loading…', retry: 'Retry', error: 'Check the project and service connection, then retry', changes: 'Updated', branchConflict: 'Check local changes and branches before switching.',
+  jobs: 'Background jobs', homeJobs: 'Background jobs', jobsDesc: 'Inspect and stop background jobs in this chat', jobsEmpty: 'No background jobs in this chat',
+  jobsRunning: count => `Background jobs · ${count} running`, jobsHistory: 'History', jobOutput: 'View output', jobStop: 'Stop',
+  jobTruncated: 'Earlier output was removed', jobStatus: {
+    running: 'Running', completed: 'Completed', failed: 'Failed', killed: 'Stopped',
+    interrupted: 'Interrupted', aborted: 'Aborted', cancelled: 'Cancelled', stopping: 'Stopping',
+  },
 }
 export const labels = { zh, en }
 

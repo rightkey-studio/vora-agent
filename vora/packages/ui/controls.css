@@ -4,11 +4,11 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-height: 34px;
+  gap: 8px;
+  min-height: 36px;
   padding: 0 12px;
   border: 1px solid transparent;
-  border-radius: 12px;
+  border-radius: var(--vora-radius-button);
   background: transparent;
   color: var(--vora-ink);
   font-size: 13px;
@@ -17,41 +17,48 @@
   white-space: nowrap;
   transition: background-color var(--vora-duration-feedback), color var(--vora-duration-feedback), scale var(--vora-motion-press);
 }
-.vora-button[data-size="sm"] { min-height: 28px; padding: 0 10px; }
+.vora-button[data-size="sm"] { min-height: 28px; padding: 0 8px; border-radius: var(--vora-radius-sm); }
 .vora-button[data-size="icon"] { min-height: 28px; width: 28px; height: 28px; padding: 0; border-radius: 8px; }
 .vora-button[data-variant="secondary"] { background: var(--vora-glass-thin); border-color: var(--vora-edge-float); }
 .vora-button[data-variant="ghost"] { color: var(--vora-muted); }
-.vora-button:is(:hover,[aria-expanded="true"]):not(:disabled,[aria-disabled="true"]),
-.vora-select:is(:hover,[aria-expanded="true"]):not(:disabled) { background: var(--vora-overlay); color: var(--vora-ink); }
+.vora-button:is(:hover,[data-state="open"]):not(:disabled,[aria-disabled="true"]),
+.vora-select:is(:hover,[data-state="open"]):not(:disabled) { background: var(--vora-overlay); color: var(--vora-ink); }
 .vora-button[data-variant="primary"] { background: var(--vora-primary); color: var(--vora-on-primary); }
 .vora-button[data-variant="primary"]:hover:not(:disabled,[aria-disabled="true"]) {
-  background: color-mix(in srgb, var(--vora-primary) 90%, var(--vora-on-primary));
+  background: var(--vora-primary-hover);
   color: var(--vora-on-primary);
 }
 .vora-button[data-variant="danger"] { border-color: var(--vora-line-strong); color: var(--vora-error); }
-.vora-button:is(:disabled,[aria-disabled="true"]), .vora-select:disabled { opacity: .4; }
+.vora-button:is(:disabled,[aria-disabled="true"]):not([aria-busy="true"]), .vora-select:disabled { opacity: .4; }
+.vora-button[aria-busy="true"] { color: transparent; cursor: progress; }
+.vora-button[aria-busy="true"] > :not(.vora-spinner) { visibility: hidden; }
+.vora-spinner { position: absolute; inset: 0; width: 14px; height: 14px; margin: auto; border: 1.5px solid var(--vora-muted); border-top-color: transparent; border-radius: 50%; animation: vora-spin .7s linear infinite; }
+.vora-button[data-variant="primary"] > .vora-spinner { border-color: var(--vora-on-primary); border-top-color: transparent; }
+.vora-button[data-variant="secondary"] { -webkit-backdrop-filter: var(--vora-glass-thin-filter); backdrop-filter: var(--vora-glass-thin-filter); }
 .vora-button:active:not(:disabled,[aria-disabled="true"]), .vora-select:active:not(:disabled) { scale: .97; }
 .vora-input {
   width: 100%;
   min-width: 0;
-  min-height: 34px;
-  padding: 6px 10px;
+  min-height: 40px;
+  padding: 6px 12px;
   background: transparent;
-  border: 1px solid var(--vora-line-strong);
-  border-radius: 10px;
+  border: 1px solid var(--vora-line);
+  border-radius: var(--vora-radius-input);
+  font-size: 13px;
   transition: border-color var(--vora-duration-feedback);
 }
 textarea.vora-input { min-height: 56px; resize: vertical; }
-.vora-input:focus { outline: none; border-color: var(--vora-muted); }
+.vora-input:hover { border-color: var(--vora-line-strong); }
+.vora-input:focus { outline: none; border-color: var(--vora-focus); }
 .vora-input[aria-invalid="true"] { border-color: var(--vora-error); }
 .vora-input::placeholder, .pc-input::placeholder { color: var(--vora-faint); }
-.vora-select { justify-content: space-between; padding: 0 8px 0 12px; min-width: 0; }
+.vora-select { justify-content: space-between; min-height: 32px; padding: 0 12px; min-width: 0; }
 .vora-select > span { overflow: hidden; text-overflow: ellipsis; }
 .vora-chevron { flex: none; transition: transform var(--vora-motion-caret); }
 .vora-select[aria-expanded="true"] .vora-chevron { transform: rotate(180deg); }
 
 .vora-pop, .vora-toast-stack { z-index: var(--vora-z-float); }
-.vora-menu, .vora-toast {
+.vora-menu, .vora-toast, .feedback-note {
   border-radius: 16px;
   background: var(--vora-glass-panel);
   backdrop-filter: var(--vora-blur-panel);
@@ -59,33 +66,34 @@ textarea.vora-input { min-height: 56px; resize: vertical; }
 }
 .vora-menu, .vora-options-list {
   position: relative;
-  padding: 6px;
+  padding: 4px;
   overflow: auto;
   scrollbar-width: none;
 }
 .vora-menu {
-  min-width: min(180px, 100vw - 24px);
-  max-width: min(320px, 100vw - 24px);
-  max-height: var(--radix-dropdown-menu-content-available-height);
+  min-width: min(160px, 100vw - 24px);
+  max-width: min(280px, 100vw - 24px);
+  max-height: min(360px, 60dvh, var(--radix-dropdown-menu-content-available-height));
   transform-origin: var(--radix-dropdown-menu-content-transform-origin);
   outline: none;
 }
+.vora-context { max-height: min(360px, 60dvh, var(--radix-context-menu-content-available-height)); transform-origin: var(--radix-context-menu-content-transform-origin); }
 .vora-options {
-  min-width: var(--radix-select-trigger-width);
-  max-height: var(--radix-select-content-available-height);
+  min-width: max(160px, var(--radix-select-trigger-width));
+  max-height: min(360px, 60dvh, var(--radix-select-content-available-height));
   transform-origin: var(--radix-select-content-transform-origin);
   padding: 0;
   overflow: hidden;
 }
-.vora-highlight { pointer-events: none; position: absolute; inset: 0 auto auto 0; opacity: 0; border-radius: 10px; background: var(--vora-overlay); }
+.vora-highlight { pointer-events: none; position: absolute; inset: 0 auto auto 0; opacity: 0; border-radius: var(--vora-radius-button); background: var(--vora-overlay); }
 .vora-item {
   position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 34px;
-  padding: 6px 10px;
-  border-radius: 10px;
+  min-height: 32px;
+  padding: 0 8px;
+  border-radius: var(--vora-radius-button);
   font-size: 13px;
   font-weight: 400;
   line-height: 1.5;
@@ -93,25 +101,25 @@ textarea.vora-input { min-height: 56px; resize: vertical; }
   cursor: default;
   overflow-wrap: anywhere;
 }
-.vora-item + .vora-item { margin-top: 4px; }
+.vora-item + .vora-item { margin-top: 2px; }
 .vora-item > svg { color: var(--vora-muted); flex: none; }
-.vora-item[data-menu-active], .vora-item[data-state="checked"] { font-weight: 500; }
-.vora-item[data-state="checked"]:not([data-menu-active]) { background: var(--vora-selected); }
 .vora-item[data-disabled] { opacity: .45; }
 .vora-item[data-danger] { color: var(--vora-error); }
 .vora-options .vora-item { justify-content: space-between; }
-.vora-separator { height: 1px; margin: 4px; background: var(--vora-line); }
+.vora-separator { height: 1px; margin: 4px; background: var(--vora-edge-inner); }
+.vora-menu-label { padding: 4px 8px; color: var(--vora-muted); font-size: 12px; }
 .vora-tooltip {
   max-width: min(320px, 100vw - 24px);
   padding: 4px 8px;
-  border-radius: 8px;
+  border-radius: var(--vora-radius-sm);
   background: var(--vora-primary);
   color: var(--vora-on-primary);
   font-size: 12px;
   font-weight: 500;
   transform-origin: var(--radix-tooltip-content-transform-origin);
 }
-.vora-tooltip svg { fill: var(--vora-primary); }
+.vora-tooltip { display: inline-flex; align-items: center; gap: 8px; line-height: 1.5; }
+.vora-tooltip kbd { background: color-mix(in srgb, var(--vora-on-primary) 16%, transparent); color: inherit; }
 .vora-scrim { position: fixed; inset: 0; background: var(--vora-scrim); z-index: var(--vora-z-scrim); animation: vora-fade var(--vora-pop-in); }
 .vora-dialog {
   position: fixed;
@@ -126,14 +134,15 @@ textarea.vora-input { min-height: 56px; resize: vertical; }
   border: 1px solid var(--vora-edge-float);
   box-shadow: var(--vora-shadow);
   padding: 20px;
-  border-radius: 16px;
+  border-radius: var(--vora-radius-card);
   outline: none;
   animation: vora-rise var(--vora-panel-in);
 }
 .vora-dialog header, .vora-dialog footer { display: flex; align-items: center; gap: 8px; }
 .vora-dialog > header { justify-content: space-between; margin-bottom: 12px; }
 .vora-dialog > footer { justify-content: flex-end; margin-top: 16px; }
-.vora-dialog h2 { margin: 0; overflow-wrap: anywhere; }
+.vora-dialog h2 { margin: 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.vora-dialog h3 { font-size: 13px; font-weight: 600; }
 .vora-dialog-body { min-height: 0; overflow: auto; overflow-wrap: anywhere; }
 .vora-toast-stack {
   position: fixed;
@@ -147,25 +156,86 @@ textarea.vora-input { min-height: 56px; resize: vertical; }
   list-style: none;
 }
 .vora-toast { position: relative; overflow: hidden; padding: 12px 18px; animation: vora-rise var(--vora-panel-in); }
-.vora-toast::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: var(--vora-accent); transform-origin: left; animation: vora-countdown 4s linear forwards; }
+.vora-toast::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: color-mix(in srgb, var(--vora-ink) 60%, transparent); transform-origin: left; animation: vora-countdown 4s linear forwards; }
 .vora-toast:hover::after { animation-play-state: paused; }
 .vora-scroll { position: relative; overflow: hidden; min-width: 0; min-height: 0; }
 .vora-scroll-view { width: 100%; height: 100%; }
 .vora-scroll-view > div { display: block !important; }
-.vora-track { display: flex; padding: 16px 2px; width: 8px; }
-.vora-thumb { flex: 1; border-radius: 999px; background: var(--vora-edge-float); }
+.vora-track { display: flex; padding: 12px 3px; width: 10px; }
+.vora-thumb { flex: 1; border-radius: 999px; background: color-mix(in srgb, var(--vora-ink) 16%, transparent); }
 .vora-thumb:hover { background: color-mix(in srgb, var(--vora-ink) 30%, transparent); }
+
+/* One switch and one keycap for the whole app (DESIGN.md §6.5, §6.6). */
+:root :is(.vora-switch, .pref-switch, .pc-toggle) {
+  position: relative;
+  flex: none;
+  width: 28px;
+  min-width: 28px;
+  height: 16px;
+  min-height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--vora-radius-full);
+  background: color-mix(in srgb, var(--vora-ink) 18%, transparent);
+  transition: background-color var(--vora-duration-feedback);
+}
+:root :is(.vora-switch, .pref-switch, .pc-toggle)::before { content: ""; position: absolute; inset: -6px; }
+:root :is(.vora-switch, .pref-switch, .pc-toggle) > :is(span, i) {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  margin: 0;
+  border-radius: var(--vora-radius-full);
+  background: var(--vora-elevate);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 25%);
+  transform: none;
+  translate: 0;
+  transition: translate var(--vora-duration-feedback) var(--vora-ease-enter);
+}
+:root :is(.vora-switch, .pref-switch, .pc-toggle):is([aria-checked="true"], [data-state="checked"], [aria-pressed="true"]) { background: var(--vora-primary); }
+:root :is(.vora-switch, .pref-switch, .pc-toggle):is([aria-checked="true"], [data-state="checked"], [aria-pressed="true"]) > :is(span, i) { translate: 12px 0; background: var(--vora-on-primary); }
+:root :is(.vora-switch, .pref-switch, .pc-toggle):is(:disabled, [aria-disabled="true"]) { opacity: .4; }
+:root :is(.vora-switch, .pref-switch, .pc-toggle):not([aria-checked="true"], [data-state="checked"]):hover { background: color-mix(in srgb, var(--vora-ink) 18%, transparent); }
+:root :is(.vora-switch, .pref-switch, .pc-toggle):is([aria-checked="true"], [data-state="checked"]):hover { background: var(--vora-primary); }
+.vora-keys { display: inline-flex; flex: none; gap: 4px; }
+.vora-kbd, kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: var(--vora-radius-xs);
+  background: color-mix(in srgb, var(--vora-ink) 9%, transparent);
+  color: var(--vora-muted);
+  font-family: var(--vora-font);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+}
 
 /* Existing Assistant input and timeline geometry, with the shared Vora palette. */
 .pc-composer {
   position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   min-width: 0;
-  border: 1px solid var(--vora-line);
-  border-radius: 20px;
+  border: 1px solid var(--vora-edge-float);
+  border-radius: var(--vora-radius-composer);
+}
+/* The glass sits on a layer of its own, so panels opened from the composer still blur what is behind them. */
+.pc-composer::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
   background: var(--vora-glass-thin);
-  backdrop-filter: var(--vora-blur-thin);
+  -webkit-backdrop-filter: var(--vora-glass-thin-filter);
+  backdrop-filter: var(--vora-glass-thin-filter);
+  pointer-events: none;
 }
 .pc-composer-head { margin: 8px 44px 0 8px; display: flex; align-items: center; }
 .pc-composer-field { display: flex; flex-direction: column; min-height: 0; padding: 14px 44px 4px 16px; transition: min-height var(--vora-panel-in); }
@@ -181,7 +251,7 @@ textarea.vora-input { min-height: 56px; resize: vertical; }
   border: 0;
   background: transparent;
   font-size: 14px;
-  line-height: 1.6;
+  line-height: 1.7;
   resize: none;
   overflow-y: auto;
   outline: none;
@@ -194,14 +264,14 @@ textarea.vora-input { min-height: 56px; resize: vertical; }
   width: fit-content;
   min-width: 0;
   max-width: 100%;
-  border-radius: 16px;
-  font-size: 14px;
-  line-height: 1.6;
+  border-radius: var(--vora-radius-card);
+  font-size: var(--vora-conversation-size);
+  line-height: 1.7;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
-.pc-user { display: flex; flex-direction: column; gap: 8px; margin-left: auto; max-width: min(524px, 82%); padding: 16px; background: var(--vora-control); }
-.pc-assistant { padding: 10px 16px; border: 1px solid var(--vora-line); background: var(--vora-surface); }
+.pc-user { display: flex; flex-direction: column; gap: 8px; margin-left: auto; max-width: min(524px, 82%); padding: 12px; background: var(--vora-control); }
+.pc-assistant { padding: 0; }
 .pc-assistant :is(pre,table), .pc-tool pre { max-width: 100%; overflow-x: auto; }
 .pc-tool summary { display: flex; align-items: center; gap: 8px; cursor: pointer; color: var(--vora-muted); }
 .pc-tool summary svg:last-child { margin-left: auto; }
@@ -213,6 +283,7 @@ textarea.vora-input { min-height: 56px; resize: vertical; }
 @keyframes vora-pop-out { to { transform: scale(.95); opacity: 0; } }
 @keyframes vora-rise { from { transform: translateY(8px); opacity: 0; } }
 @keyframes vora-countdown { to { transform: scaleX(0); } }
+@keyframes vora-spin { to { rotate: 360deg; } }
 .vora-pop { animation: vora-pop-in var(--vora-pop-in); }
 :is(.vora-pop, .vora-dialog, .vora-toast)[data-state="closed"] { pointer-events: none; animation: vora-pop-out var(--vora-pop-out) forwards; }
 .vora-scrim[data-state="closed"] { animation: vora-unfade var(--vora-pop-out) forwards; }
@@ -225,4 +296,5 @@ textarea.vora-input { min-height: 56px; resize: vertical; }
   :is(.vora-pop, .vora-dialog, .vora-toast, .vora-scrim)[data-state="closed"] { animation-name: vora-unfade; animation-duration: 100ms; }
   :is(.vora-chevron, .vora-button, .vora-select, .pc-composer-field) { transition-property: color, background-color; scale: 1 !important; }
   .vora-toast::after { animation: none; }
+  .vora-spinner { animation-duration: 2s; }
 }

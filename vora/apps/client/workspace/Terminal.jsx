@@ -31,9 +31,11 @@ export function Terminal({ project, visible, t, notify }) {
   }, [])
 
   async function open() {
+    const projectId = project?.projectIds?.[0]
+    if (!projectId) return
     setOpening(true)
     try {
-      const { id: chatId } = await request('tasks/draft', { workingDir: project.path, engine: 'dsh' })
+      const { id: chatId } = await request('tasks/draft', { projectId, engine: 'dsh' })
       if (!live.current) return
       const owner = { chatId, workspaceId: project.id }
       const { terminalId } = await request('terminal/open', owner)

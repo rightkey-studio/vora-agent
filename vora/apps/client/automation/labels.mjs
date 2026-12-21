@@ -33,7 +33,10 @@ const pairs = {
   interrupted: ['已中断', 'Interrupted'], aborted: ['已中断', 'Aborted'], cancelled: ['已取消', 'Cancelled'],
   output: ['查看输出', 'View output'], truncated: ['早期输出已清理', 'Earlier output was removed'], history: ['历史记录', 'History'],
   next: ['下次运行', 'Next run'], retry: ['重试', 'Retry'], resumed: ['已创建后续流程', 'Resumed in a new run'],
-  more: ['更多', 'More'], clearEnded: ['清理已结束的任务', 'Clear ended automations'], confirmClear: ['确认清理已结束的任务？', 'Clear ended automations?'],
+  more: ['更多', 'More'], clearEnded: ['清理已结束的任务', 'Clear ended automations'], confirmClear: ['删除全部已结束的任务？', 'Delete all ended automations?'],
+  deleteAll: ['删除全部 {n} 项', 'Delete all {n}'], clearScope: ['包括当前搜索结果之外的任务：', 'Includes automations outside the current search:'],
+  clearPartial: ['已删除 {done} 项，剩余 {left} 项未删除。', 'Deleted {done}; {left} left.'],
+  leaveTitle: ['放弃未保存的修改？', 'Discard unsaved changes?'], keepEditing: ['继续编辑', 'Keep editing'], discard: ['放弃修改', 'Discard changes'],
 }
 
 /** @returns {object} Labels scoped to the current desktop language. */

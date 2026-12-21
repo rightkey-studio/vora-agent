@@ -11,6 +11,7 @@ import { disclosures } from '../general/preferences.mjs'
 import { Feedback } from '../tools/Feedback.jsx'
 import { DecisionLine, HostNote, Images, MessageActions, PartnerSide, QuoteBlock, WorkingLamp, WorkItem, WorkspaceChangesCard } from './Cards.mjs'
 import { presented, projectFile, saveDeliverable } from './files.mjs'
+import { turnFailure } from './turn-failure.mjs'
 
 function Deliverable({ workspace, path, label, t, notify }) {
   const file = projectFile(workspace, path)
@@ -65,7 +66,7 @@ function Attachment({ file, chatId, t, notify }) {
   </>
 }
 
-export function Timeline({ chat, chatId, store, onQuote, onJump, onRetry, t, lang, notify, workspace, live }) {
+export function Timeline({ chat, chatId, store, onQuote, onJump, onRetry, onFailureAction, t, lang, notify, workspace, live }) {
   const items = useMemo(() => buildTimeline(chat.messages.map(displayRow)), [chat.messages])
   const { preferences } = useGeneral()
   const showCodeView = preferences.codeView && !['standard', 'compact'].includes(preferences.transcript)
@@ -114,7 +115,7 @@ export function Timeline({ chat, chatId, store, onQuote, onJump, onRetry, t, lan
       defaultOpen={preferences.transcript === 'verbose'} />
   </PartnerSide>)
   return <>
-    {items.map(item => {
+    {items.map((item, index) => {
       const { message, key } = item
       if (hidden.has(key)) return null
       const content = message?.content
@@ -137,7 +138,7 @@ export function Timeline({ chat, chatId, store, onQuote, onJump, onRetry, t, lan
             {content.text && <Message role="assistant"><MarkdownText {...props} text={content.text} /></Message>}
             {content.interrupted && <div className="pc-meta">{t.interrupted}</div>}
             {content.text && <div className="task-actions">
-              <MessageActions onQuote={() => onQuote(message)} />
+              <MessageActions onQuote={() => onQuote(message)} onCopy={() => { void navigator.clipboard.writeText(content.text).then(() => notify(t.copied), () => notify(t.failed)) }} />
               <Feedback lang={lang} chatId={chatId} seq={message.seq} />
             </div>}
           </PartnerSide>
@@ -155,11 +156,17 @@ export function Timeline({ chat, chatId, store, onQuote, onJump, onRetry, t, lan
           row = <PartnerSide><DecisionLine item={item} partnerName={name} /></PartnerSide>
           break
         default:
-          row = <>
-            <HostNote item={item} partnerName={name} />
-            {!live && !chat.queue.inputs.length && item.kind === 'error' && content.kind === 'turn-failed' && item === items.at(-1) && lastUser &&
-              <Button size="sm" onClick={() => onRetry(lastUser)}>{t.retry}</Button>}
-          </>
+          if (item.kind === 'error' && content.kind === 'turn-failed') {
+            const next = items[index + 1]
+            const repeated = next?.kind === 'error' && next.message.content.kind === 'turn-failed' && next.message.content.code === content.code
+            const title = turnFailure(content, message.engine)?.title ?? t.turnFailed
+            const last = !live && !chat.queue.inputs.length && item === items.at(-1) && lastUser
+            row = repeated
+              ? <div className="pc-divider" role="separator" data-seq={message.seq} aria-label={title}><span>{title}</span></div>
+              : <PartnerSide><HostNote item={item} partnerName={name} onFailureAction={onFailureAction}
+                onRetry={last ? () => onRetry(lastUser) : undefined}
+                onCopy={text => { void navigator.clipboard.writeText(text).then(() => notify(t.copied), () => notify(t.failed)) }} /></PartnerSide>
+          } else row = <HostNote item={item} partnerName={name} onFailureAction={onFailureAction} />
           break
       }
       return <React.Fragment key={key}>{row}{renderChanges(changes)}</React.Fragment>

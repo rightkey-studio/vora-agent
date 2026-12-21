@@ -9,18 +9,18 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, useSy
 import { createRoot } from 'react-dom/client'
 import { createRegistry, arrange } from '../../packages/plugin-sdk/index.mjs'
 import { navigation } from '../../packages/client-api/navigation.mjs'
-import { Button, Menu, ScrollArea, Tooltip, UIProvider, useToast } from '../../packages/ui/index.jsx'
+import { Button, ContextMenu, Dialog, Input, Menu, ScrollArea, Tooltip, UIProvider, useToast } from '../../packages/ui/index.jsx'
 import { attachMenuHighlight } from '../../packages/ui/menu-highlight.mjs'
 import { Icon } from '../../packages/icons/index.jsx'
 import { AvatarCache, PartnerAvatar, createAvatarCache } from '../../packages/partners/ui/avatars.js'
 import { plainText } from '../../packages/partners/ui/timeline.js'
 import { Workspace } from './workspace/Workspace.jsx'
 import { Automation } from './automation/index.jsx'
-import { Mcp } from './tools/Mcp.jsx'
 import { ChatSearch } from './conversation/ChatSearch.jsx'
 import { Task } from './Task.jsx'
 import { Content } from './Content.jsx'
 import { Settings, NavigationEditor } from './Settings.jsx'
+import { ProjectDialog } from './projects/ProjectDialog.jsx'
 import { RequiredBanner, RequiredPage, UpdateCard, WhatsNew } from './updates/index.jsx'
 import { strings } from './locale.mjs'
 import './shell.css'
@@ -30,10 +30,6 @@ registry.register({ id: 'partners', icon: 'message', Page: Task })
 registry.register({ id: 'settings', icon: 'settings', Page: Settings })
 registry.register({ id: 'plugins', icon: 'puzzle', Page: Settings })
 registry.register({ id: 'schedules', icon: 'schedule', Page: Automation })
-registry.register({ id: 'workspace', placement: 'more', icon: 'folder', Page: Workspace })
-registry.register({ id: 'progress', placement: 'more', icon: 'check', Page: Automation })
-registry.register({ id: 'jobs', placement: 'more', icon: 'tool', Page: Automation })
-registry.register({ id: 'mcp', placement: 'more', icon: 'link', Page: Mcp })
 const workbench = { id: 'dsh-workbench', placement: 'more', icon: 'folder', Page: Workbench, companion: true }
 const content = { companion: true, id: 'dsh-content', placement: 'more', icon: 'link', Page: Content }
 const winAigc = { companion: true, id: 'win-aigc', placement: 'more', icon: 'sparkles', Page: WinAigc }
@@ -103,10 +99,14 @@ function PartnerLabel({ item, t }) {
   </span>
 }
 
-function Sidebar({ t, lang, search, setSearch, addFolder, pages, prefs, save, active, collapsed, visit, target, manage, showSettings, toggle, setPortal, edit, setEdit }) {
+function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, collapsed, visit, target, manage, showSettings, toggle, setPortal, edit, setEdit }) {
   const [avatars] = useState(() => createAvatarCache(partnerId => window.vora.request('partners/avatar', { partnerId })))
   const [rows, setRows] = useState({ partners: [], projects: [], dialogues: [] })
   const [failed, setFailed] = useState(false)
+  const [projectDialog, setProjectDialog] = useState(null)
+  const [deleteConfirm, setDeleteConfirm] = useState(null)
+  const [taskDialog, setTaskDialog] = useState(null)
+  const [collapsedProjects, setCollapsedProjects] = useState({})
   const glide = useRef(null)
   const notify = useToast()
   const apps = pages.filter(page => !['partners','settings'].includes(page.id))
@@ -120,11 +120,11 @@ function Sidebar({ t, lang, search, setSearch, addFolder, pages, prefs, save, ac
     async function refresh() {
       const current = ++version
       try {
-        const [{ partners }, { tasks }, { workspaces }] = await Promise.all([
-          request('partners/list', {}), request('tasks/list', {}), request('workspaces/list', {}),
+        const [{ partners }, { tasks }, { projects }] = await Promise.all([
+          request('partners/list', {}), request('tasks/list', {}), request('projects/list', {}),
         ])
         if (current !== version) return
-        setRows({ partners, projects: workspaces, dialogues: tasks })
+        setRows({ partners, projects, dialogues: tasks })
         setFailed(false)
       } catch { if (current === version) setFailed(true) }
     }
@@ -134,18 +134,79 @@ function Sidebar({ t, lang, search, setSearch, addFolder, pages, prefs, save, ac
       if (event.type === 'chat-changed' && !['delta','stream'].includes(event.kind)) void refresh()
     })
     window.addEventListener('vora:roster-change', refresh)
-    return () => { version++; unsubscribe(); window.removeEventListener('vora:roster-change', refresh) }
+    const openCreate = () => setProjectDialog({ mode: 'create' })
+    window.addEventListener('vora:create-project', openCreate)
+    return () => { version++; unsubscribe(); window.removeEventListener('vora:roster-change', refresh); window.removeEventListener('vora:create-project', openCreate) }
   }, [])
-  async function project(item) {
-    try { target((await request('tasks/draft', { workingDir: item.path })).id) }
+  function isProjectCollapsed(projectId) {
+    if (Object.hasOwn(collapsedProjects, projectId)) return collapsedProjects[projectId]
+    return localStorage.getItem('projectCollapsed:' + projectId) === '1'
+  }
+  function toggleProject(projectId) {
+    const next = !isProjectCollapsed(projectId)
+    localStorage.setItem('projectCollapsed:' + projectId, next ? '1' : '0')
+    setCollapsedProjects(prev => ({ ...prev, [projectId]: next }))
+  }
+  async function openProjectDraft(projectId) {
+    try { target((await request('tasks/draft', { projectId })).id) }
     catch { notify(t.generalError) }
   }
-  function row(id, label, icon, selected, action) {
+  async function updateProject(projectId, patch) {
+    try {
+      await request('projects/update', { projectId, ...patch })
+      rosterChanged()
+      if (patch.archived) {
+        const activeTask = rows.dialogues.find(task => task.id === localStorage.activeChat)
+        if (activeTask?.project?.id === projectId) document.getElementById('new')?.click()
+      }
+    } catch { notify(t.generalError) }
+  }
+  async function confirmDeleteProject() {
+    if (!deleteConfirm) return
+    const item = deleteConfirm
+    setDeleteConfirm(null)
+    try {
+      const activeTask = rows.dialogues.find(task => task.id === localStorage.activeChat)
+      await request('projects/delete', { projectId: item.id })
+      rosterChanged()
+      if (activeTask?.project?.id === item.id) document.getElementById('new')?.click()
+    } catch { notify(t.generalError) }
+  }
+  async function changeTask(action, task, title) {
+    try {
+      await request('tasks/' + action, { sessionId: task.id, ...(action === 'rename' && { title }), ...(action === 'archive' && { archived: true }) })
+      if (action === 'delete') for (const prefix of ['pending:', 'unsaved:', 'lastSend:']) localStorage.removeItem(prefix + task.id)
+      setTaskDialog(null)
+      rosterChanged()
+      if (action !== 'rename' && localStorage.activeChat === task.id) document.getElementById('new')?.click()
+    } catch { notify(t.generalError) }
+  }
+  const taskMenu = task => [
+    { label: t.renameTask, onSelect: () => setTaskDialog({ action: 'rename', task, title: task.title ?? '' }) },
+    { label: t.archiveTask, onSelect: () => changeTask('archive', task) },
+    { separator: true },
+    { label: t.deleteTask, danger: true, onSelect: () => setTaskDialog({ action: 'delete', task }) },
+  ]
+  const projectMenu = (item, count) => [
+    { label: item.pinned ? t.unpinProject : t.pinProject, onSelect: () => updateProject(item.id, { pinned: !item.pinned }) },
+    { label: t.copyProjectName, onSelect: () => navigator.clipboard.writeText(item.name).then(() => notify(t.copied), () => notify(t.generalError)) },
+    { label: t.projectSettings, onSelect: () => setProjectDialog({ mode: 'edit', project: item }) },
+    { label: t.archiveProject, onSelect: () => updateProject(item.id, { archived: true }) },
+    { separator: true },
+    { label: t.deleteProject, danger: true, onSelect: () => setDeleteConfirm({ ...item, taskCount: count }) },
+  ]
+  const standaloneDialogues = rows.dialogues.filter(item => !item.project)
+  function row(id, label, icon, selected, action, menu) {
     const button = <Button id={id} variant="ghost" className="nav-row" aria-label={label}
       aria-current={selected ? 'page' : undefined} data-menu-row="" onClick={action}>
       <Icon name={icon} size={16} absoluteStrokeWidth={false} /><span>{label}</span>
     </Button>
-    return collapsed ? <Tooltip key={id} label={label} side="right">{button}</Tooltip> : React.cloneElement(button, { key: id })
+    if (collapsed) return <Tooltip key={id} label={label} side="right">{button}</Tooltip>
+    if (!menu) return React.cloneElement(button, { key: id })
+    return <div key={id} className="chat-item">
+      <ContextMenu items={menu}>{button}</ContextMenu>
+      <Menu align="end" items={menu} trigger={<Button size="icon" variant="ghost" aria-label={t.more}><Icon name="more" size={14} /></Button>} />
+    </div>
   }
   return <aside className="side-rail">
     <div className="rail-top"><Tool id="collapse" icon="panelLeft" label={collapsed ? t.expand : t.collapse} action={toggle} /></div>
@@ -154,7 +215,7 @@ function Sidebar({ t, lang, search, setSearch, addFolder, pages, prefs, save, ac
       {edit && prefs && !collapsed ? <NavigationEditor pages={apps} t={t} prefs={prefs} save={save} close={() => setEdit(false)} />
         : <nav className="nav-rows" aria-label={t.navigation}>
           <span ref={glide} className="vora-highlight" aria-hidden="true" />
-          {apps.filter(page => page.placement === 'top').map(page =>
+          {apps.filter(page => page.placement === 'top' && page.id !== 'plugins').map(page =>
             row('nav-' + page.id, t[page.id], page.icon, active === page.id, () => visit(page.id)))}
           <Menu side="right" align="start" tooltip={collapsed ? t.more : undefined}
             trigger={<Button id="nav-more" variant="ghost" className="nav-row" data-menu-row="" aria-label={t.more}
@@ -167,7 +228,15 @@ function Sidebar({ t, lang, search, setSearch, addFolder, pages, prefs, save, ac
                 onSelect: () => { setEdit(true) } }]} />
         </nav>}
       {failed && <span role="alert">{t.unable}</span>}
-      {collapsed ? row('nav-partners', t.partners, 'message', active === 'partners', () => visit('partners')) :
+      {collapsed ? <>
+          <span className="rail-divider" aria-hidden="true" />
+          {rows.partners[0] ? <Tooltip label={rows.partners[0].name} side="right">
+            <Button id="nav-partners" variant="ghost" className="nav-row rail-partner" aria-label={rows.partners[0].name}
+              aria-current={active === 'partners' && localStorage.activeChat === rows.partners[0].id ? 'page' : undefined} onClick={() => target(rows.partners[0].id)}>
+              <AvatarCache.Provider value={avatars}><PartnerAvatar partner={rows.partners[0]} /></AvatarCache.Provider>
+            </Button>
+          </Tooltip> : row('nav-partners', t.partners, 'message', active === 'partners', () => visit('partners'))}
+        </> :
         <>
           <Group id="partners" {...{ t, prefs, save }} action={<Tool id="add-partner" label={t.createPartner} icon="plus" action={() => manage({ createPartner: true })} />}>
             {rows.partners.map((item, index) =>
@@ -181,17 +250,67 @@ function Sidebar({ t, lang, search, setSearch, addFolder, pages, prefs, save, ac
               </div>)}
             {!rows.partners.length && row('nav-partners', t.chat, 'message', active === 'partners', () => visit('partners'))}
           </Group>
-          <Group id="projects" {...{ t, prefs, save }} action={<Tool id="add-project" label={t.addProject} icon="folderAdd" action={addFolder} />}>
-            {rows.projects.map(item => row('project-' + item.id, item.title || item.path, 'folder', false, () => project(item)))}
+          <Group id="projects" {...{ t, prefs, save }} action={<Tool id="add-project" label={t.addProject} icon="plus" action={() => setProjectDialog({ mode: 'create' })} />}>
+            {rows.projects.map(item => {
+              const folded = isProjectCollapsed(item.id)
+              const projectTasks = rows.dialogues.filter(task => task.project?.id === item.id)
+              return <div key={item.id} className="project-item">
+                <div className="project-head">
+                  <ContextMenu items={projectMenu(item, projectTasks.length)}>
+                  <Button id={'project-' + item.id} variant="ghost" className="nav-row" aria-expanded={!folded}
+                    data-menu-row="" onClick={() => toggleProject(item.id)}>
+                    <Icon name="folder" size={16} absoluteStrokeWidth={false} />
+                    <span>{item.name}</span>
+                    {item.pinned && <span className="project-pin-dot" aria-hidden="true" />}
+                    <Icon name="chevronDown" size={12} className="project-chevron" />
+                  </Button>
+                  </ContextMenu>
+                  <div className="project-head-actions">
+                    <Menu align="end" trigger={
+                      <Button size="icon" variant="ghost" aria-label={t.projectMenu}><Icon name="more" size={14} /></Button>
+                    } items={projectMenu(item, projectTasks.length)} />
+                    <Tooltip label={t.newProjectChat}>
+                      <Button size="icon" variant="ghost" aria-label={t.newProjectChat} onClick={() => openProjectDraft(item.id)}>
+                        <Icon name="plus" size={14} />
+                      </Button>
+                    </Tooltip>
+                  </div>
+                </div>
+                {!folded && projectTasks.length > 0 && <div className="project-chats">
+                  {projectTasks.map(task => row('task-' + task.id, task.title || t.untitled, 'message',
+                    active === 'partners' && localStorage.activeChat === task.id, () => target(task.id), taskMenu(task)))}
+                </div>}
+              </div>
+            })}
+            {!rows.projects.length && <p className="no-chats">{t.noProjects}</p>}
           </Group>
-          <Group id="dialogues" {...{ t, prefs, save }} action={<Tool id="add-chat" label={t.newChat} icon="plus" action={() => document.getElementById('new')?.click()} />}>
-            {rows.dialogues.map(item => row('task-' + item.id, item.title || t.untitled, 'message',
-              active === 'partners' && localStorage.activeChat === item.id, () => target(item.id)))}
-            {!rows.dialogues.length && <p className="no-chats">{t.none}</p>}
+          <Group id="dialogues" {...{ t, prefs, save }}>
+            {standaloneDialogues.map(item => row('task-' + item.id, item.title || t.untitled, 'message',
+              active === 'partners' && localStorage.activeChat === item.id, () => target(item.id), taskMenu(item)))}
+            {!standaloneDialogues.length && <p className="no-chats">{t.none}</p>}
           </Group>
         </>}
     </ScrollArea>
     {search && <ChatSearch {...{ rows, t, failed, target }} close={() => setSearch(false)} />}
+    {projectDialog && <ProjectDialog mode={projectDialog.mode} project={projectDialog.project} lang={lang} notify={notify}
+      close={() => setProjectDialog(null)} onSaved={() => rosterChanged()} />}
+    {deleteConfirm && <Dialog open onOpenChange={open => { if (!open) setDeleteConfirm(null) }}
+      title={t.deleteProject} description={t.deleteProjectWarning(deleteConfirm.name, deleteConfirm.taskCount)} closeLabel={t.cancel}
+      footer={<>
+        <Button onClick={() => setDeleteConfirm(null)}>{t.cancel}</Button>
+        <Button variant="danger" onClick={confirmDeleteProject}>{t.deleteProject}</Button>
+      </>} />}
+    {taskDialog && <Dialog open onOpenChange={open => { if (!open) setTaskDialog(null) }} closeLabel={t.cancel}
+      title={taskDialog.action === 'rename' ? t.renameTask : t.deleteTask} description={taskDialog.action === 'delete' ? t.deleteTaskWarning : undefined}
+      footer={<>
+        <Button onClick={() => setTaskDialog(null)}>{t.cancel}</Button>
+        <Button variant={taskDialog.action === 'delete' ? 'danger' : 'primary'} disabled={taskDialog.action === 'rename' && !taskDialog.title.trim()}
+          onClick={() => changeTask(taskDialog.action, taskDialog.task, taskDialog.title?.trim())}>{taskDialog.action === 'rename' ? t.renameTask : t.deleteTask}</Button>
+      </>}>
+      {taskDialog.action === 'rename' && <Input autoFocus value={taskDialog.title} maxLength={80} aria-label={t.renameTask}
+        onChange={event => setTaskDialog({ ...taskDialog, title: event.target.value })}
+        onKeyDown={event => { if (event.key === 'Enter' && taskDialog.title.trim() && !event.nativeEvent.isComposing) void changeTask('rename', taskDialog.task, taskDialog.title.trim()) }} />}
+    </Dialog>}
     <div className="rail-bottom">
       <UpdateCard lang={lang} collapsed={collapsed} notify={notify} />
       <AccountButton {...{ collapsed, showSettings }} />
@@ -246,7 +365,7 @@ function Shell() {
   }, [])
   const split = workspaceOpen && !full && canSplit
   const taskVisible = active === 'partners' || compact || split
-  const other = pages.find(item => item.id === active && ['jobs','progress','schedules','mcp'].includes(item.id))
+  const other = pages.find(item => item.id === active && item.id === 'schedules')
   function visit(id, workspaceId) {
     if (id === 'plugins') {
       setSettingsTab('plugins')
@@ -262,16 +381,6 @@ function Shell() {
     setActive(id); setPanel(false); setBack(false); setEdit(false)
   }
   function manage(next) { setTarget(next); openTask() }
-  function prepare(text) {
-    openTask()
-    requestAnimationFrame(() => {
-      const draft = document.getElementById('draft')
-      if (!draft || draft.disabled) return notify(t.generalError)
-      draft.focus()
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(draft, draft.value + text)
-      draft.dispatchEvent(new Event('input', { bubbles: true }))
-    })
-  }
   function targetChat(chatId) { setTarget({ chatId }); openTask() }
   function update(patch) {
     setPreferences(prev => ({ ...prev, ...patch }))
@@ -279,12 +388,6 @@ function Shell() {
   }
   function expand() { setActive('partners'); setBack(active); setPanel(false); focus('draft') }
   function closePanel() { setPanel(false); focus('panel-toggle') }
-  async function addFolder() {
-    try {
-      const item = await request('desktop/addProject', {})
-      if (item?.id) { rosterChanged(); visit('workspace', item.id) }
-    } catch { notify(t.generalError) }
-  }
   function command(action) {
     switch (action) {
       case 'collapse': return update({ collapsed: !collapsed })
@@ -293,7 +396,7 @@ function Shell() {
       case 'focus':
         if (!taskVisible) openTask()
         return focus('draft')
-      case 'addWorkspace': return void addFolder()
+      case 'addWorkspace': return window.dispatchEvent(new Event('vora:create-project'))
       case 'search': return setSearch(true)
       case 'rename': return manage({ rename: true })
       case 'openLocal': {
@@ -324,7 +427,7 @@ function Shell() {
         const reload = document.getElementById('preview-reload')
         if (workspaceOpen && reload && !reload.disabled && reload.getClientRects().length) return reload.click()
         if (workspaceOpen) return setWorkspacePage({ action })
-        if (taskVisible) return document.getElementById('refresh')?.click()
+        if (taskVisible) return window.dispatchEvent(new Event('vora:task-reload'))
         return notify(t.panelRequired)
       }
       default: return false
@@ -411,11 +514,13 @@ function Shell() {
   return <GeneralProvider {...{ preferences, notify, update }} onCommand={command}>
     <div className={'app-shell' + (collapsed ? ' is-collapsed' : '')}>
     <Login />
-    <Sidebar {...{ t, search, setSearch, addFolder, pages, prefs, save, active, collapsed, visit, manage, showSettings, setPortal, edit, setEdit }}
+    <Sidebar {...{ t, search, setSearch, pages, prefs, save, active, collapsed, visit, manage, showSettings, setPortal, edit, setEdit }}
       lang={preferences.lang} target={targetChat} toggle={() => update({ collapsed: !collapsed })} />
-    <main className="app-stage" data-panel={compact} data-split={split}>
-      {other && <Recover key={active} t={t}><other.Page lang={preferences.lang} section={active === 'schedules' ? 'automation' : active} chatId={chatId}
-        prepare={prepare} onOpenChat={targetChat} /></Recover>}
+    <main className="app-stage" data-panel={compact} data-split={split} data-banded={Boolean(other) || undefined}>
+      {other && <section className="content-page" data-compact-side={compact || undefined}>
+        <header className="content-band"><h1>{t[other.id]}</h1></header>
+        <div className="share-stage"><Recover key={active} t={t}><other.Page lang={preferences.lang} chatId={chatId} onOpenChat={targetChat} /></Recover></div>
+      </section>}
       {pages.filter(page => page.companion && mounted.includes(page.id)).map(product =>
         <section key={product.id} className="content-page" hidden={active !== product.id}>
           <Recover t={t}><product.Page lang={preferences.lang} visible={active === product.id} notify={notify} onOpenChat={targetChat} /></Recover>
@@ -437,11 +542,10 @@ function Shell() {
           <Icon name="chevronLeft" size={14} />{preferences.lang === 'zh' ? '返回' : 'Back to '}{t[back]}</Button>}
       </div>
       {workspaceMounted && <div className="workspace-panel" hidden={!workspaceOpen}>
-        <Recover t={t}><Workspace lang={preferences.lang} visible={workspaceOpen} notify={notify}
+        <Recover t={t}><Workspace lang={preferences.lang} chatId={chatId} visible={workspaceOpen} notify={notify}
           initialWorkspaceId={projectId} projectRef={workspaceProject} pageRequest={workspacePage} onOpenTask={targetChat} onProjectsChange={rosterChanged} /></Recover>
         <div className="panel-tools">
           {canSplit && <Tool id="workspace-expand" label={split ? t.fullPanel : t.split} icon={split ? 'expand' : 'shrink'} action={() => setFull(!full)} />}
-          <Tool id="workspace-close" label={t.closePanel} icon="close" action={openTask} />
         </div>
       </div>}
       {navError && <div role="alert" className="nav-failure">{t.unable}<Button onClick={load}>{t.retry}</Button></div>}

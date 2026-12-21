@@ -165,7 +165,7 @@ export function Shortcuts({ open, onOpenChange, preferences, update, composing }
       <ul>{matches.map(row)}</ul>
     </section>
   })
-  return <Dialog className="vora-shortcuts" title={t('title')} closeLabel={t('close')} open={open}
+  return <Dialog className="vora-shortcuts" title={t('title')} closeLabel={t('close')} closeButton open={open}
     onOpenChange={next => { record(''); setQuery(''); setConfirm(false); onOpenChange(next) }}
     footer={<>
       <Button id="shortcuts-reset" variant="ghost" disabled={!changed} onClick={() => { record(''); setConfirm(true) }}>

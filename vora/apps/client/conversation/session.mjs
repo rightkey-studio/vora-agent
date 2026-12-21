@@ -135,15 +135,18 @@ export function taskSession(render, onOpen, active) {
       await save('')
     }
     if (!current(turn)) return
-    update({ unknown: pending && status === 'unknown', status })
+    update({ unknown: pending && status === 'unknown', status: status === 'accepted' ? '' : status })
     await refresh()
   }
   async function workspaces() {
     const turn = generation
     const id = chatId
-    const { workspaces } = await request('workspaces/list', {})
+    const [{ workspaces }, { projects: projectList }] = await Promise.all([
+      request('workspaces/list', {}),
+      request('projects/list', {}),
+    ])
     if (!current(turn)) return
-    update({ workspaces, linked: [] })
+    update({ workspaces, projects: projectList, linked: [] })
     if (!view.chat.partner) return
     const { projects } = await request('partners/projects', { chatId: id })
     if (!current(turn)) return
@@ -184,7 +187,7 @@ export function taskSession(render, onOpen, active) {
     writes = Promise.resolve()
     const unsaved = drafts.get(id) ?? localStorage.getItem('unsaved:' + id)
     const unknown = Boolean(localStorage.getItem('pending:' + id))
-    update({ chat, id, linked: [], text: unsaved ?? draft.text, ready: true, unknown, query: Boolean(localStorage.getItem('lastSend:' + id)) })
+    update({ chat, id, linked: [], text: unsaved ?? draft.text, ready: true, unknown })
     if (unsaved !== null) save(unsaved)
     void workspaces().catch(report)
     if (unknown) await query()
@@ -238,21 +241,20 @@ export function taskSession(render, onOpen, active) {
       if (!current(turn)) return
       localStorage.setItem('lastSend:' + id, clientId)
       localStorage.setItem('pending:' + id, clientId)
-      update({ query: true })
-      const result = await request(steer ? 'partners/steer' : 'partners/send', { chatId: id, clientId, text: view.text,
+      await request(steer ? 'partners/steer' : 'partners/send', { chatId: id, clientId, text: view.text,
         ...(files.length ? { files: files.map(withoutMeta) } : {}),
         ...(images.length ? { images: images.map(withoutMeta) } : {}),
         ...(quote ? { quote: { messageId: quote.messageId } } : {}) })
       if (!current(turn)) return
       localStorage.removeItem('pending:' + id)
       clearExtras()
-      update({ status: result?.duplicate ? 'accepted' : '' })
+      update({ status: '' })
       await save('')
       await refresh()
       rosterChanged()
     } catch (error) {
       if (current(turn)) {
-        if (['invalid-argument', 'access-denied', 'unsupported-operation', 'not-found', 'invalid-input', 'invalid-attachment', 'partner-unavailable'].includes(error.code)) localStorage.removeItem('pending:' + id)
+        if (['invalid-argument', 'access-denied', 'unsupported-operation', 'not-found', 'invalid-input', 'invalid-attachment', 'partner-unavailable', 'model-unavailable'].includes(error.code)) localStorage.removeItem('pending:' + id)
         if (localStorage.getItem('pending:' + id)) update({ unknown: true, status: 'unknown' })
         else report(error)
       }

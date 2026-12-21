@@ -3,7 +3,7 @@ import { nativeMenuShortcut, shortcutLabel } from './general/preferences.mjs'
 import { Examples, modelSession } from './account/index.jsx'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Button, Composer, Menu, ScrollArea, Tooltip } from '../../packages/ui/index.jsx'
+import { Button, Composer, Dialog, Menu, ScrollArea, Tooltip } from '../../packages/ui/index.jsx'
 import { Icon } from '../../packages/icons/index.jsx'
 import { AddPicker, ModelControls, SuggestingInput, commandOf } from '../../packages/partners/ui/composer-tools.js'
 import { AvatarCache, PartnerAvatar, createAvatarCache } from '../../packages/partners/ui/avatars.js'
@@ -21,45 +21,42 @@ import './task.css'
 
 const labels = {
   zh: {
-    workspace: '打开工作区', closeWorkspace: '收起工作区', finishDraft: '请先处理当前草稿', createPartner: '创建伙伴', manage: '伙伴设置', memory: '记忆', search: '历史检索', noMatches: '没有符合条件的消息',
-    renameUnavailable: '请先打开已有的对话。', rename: '重命名', delete: '删除任务', deleteWarning: '这项操作将永久删除任务记录。', more: '更多操作',
-    configure: '设置模型', reload: '重新读取模型', engines: '模型来源', login: '打开登录', restore: '恢复使用', connected: '已连接', disconnected: '已断开',
-    'signed-out': '请重新登录 Codex', missing: '找不到文件或消息，请检查项目和访问权限', unavailable: '暂时无法连接',
-    missingCodex: '安装 ChatGPT 桌面版或 Codex 命令行工具后，请重新检查。', copied: '已复制', copyDownload: '复制下载地址',
-    compact: '压缩上下文', compacted: '已完成上下文压缩', unchanged: '当前上下文无需压缩', paused: '伙伴已暂停', resume: '恢复',
+    workspace: '打开工作区', closeWorkspace: '收起工作区', finishDraft: '请先处理当前草稿', manage: '伙伴设置',
+    renameUnavailable: '请先打开已有的对话。', rename: '重命名', archive: '归档', delete: '删除任务', deleteWarning: '这项操作将永久删除任务记录。', more: '更多操作',
+    configure: '设置模型', reload: '重新读取模型',
+    copied: '已复制', preview: '预览', closePreview: '关闭', turnFailed: '这一轮没有完成', missing: '找不到文件或消息，请检查项目和访问权限', unavailable: '暂时无法连接',
+    compacted: '已完成上下文压缩', unchanged: '当前上下文无需压缩', paused: '伙伴已暂停', resume: '恢复',
     older: '更早的消息', steer: '插话', queue: '排队发送', edit: '正在编辑队列中的消息', detached: '原消息已离开队列，可作为新消息发送',
     save: '保存更改', retry: '重新发送', replying: '正在回复', open: '打开文件', reveal: '显示所在位置', download: '另存为',
     image: '图片', binary: '此文件不支持文字预览。', registered: '下一条消息将使用',
     confirmChange: '确认更改', cancel: '取消', expand: '放大输入框', shrink: '缩小输入框',
     fullWarning: '完全访问可修改任意文件并联网执行命令，后续操作将无需审批。', switchEngine: '切换引擎会创建新会话，仅带入最近的对话及摘要。',
-    connecting: '正在连接', ready: '已连接', offline: '连接中断，正在恢复', refresh: '刷新', create: '新对话',
+    connecting: '正在连接', ready: '已连接', offline: '连接中断，正在恢复', create: '新对话',
     placeholder: name => '给 ' + name + ' 发消息', empty: name => '和 ' + name + ' 说点什么吧',
     send: '发送', stop: '停止', reject: '拒绝', allow: '批准', confirm: '需要批准',
-    messages: '任务消息', query: '查询发送结果',
-    unknown: '发送结果未知，请稍后再次查询', queued: '消息已排队', accepted: '消息已收到',
-    failed: '操作未完成，请刷新任务并检查连接', conflict: '草稿已更改，请刷新后核对',
+    messages: '任务消息',
+    unknown: '发送结果未知，请稍后重试', queued: '消息已排队',
+    failed: '操作未完成，请检查连接后重试', conflict: '草稿已更改，请核对后重试',
     dialogue: '对话', attach: '添加附件', remove: '移除', model: '选择模型', effort: '思考档位',
     ask: '请求批准', auto: '帮我批准', full: '完全访问', work: '工作过程', interrupted: '已停止',
     tool: '工具', notice: '任务状态已更新', tooLarge: '附件过大，请选择较小的文件',
   },
   en: {
-    workspace: 'Open workspace', closeWorkspace: 'Close workspace', finishDraft: 'Finish your current draft first', createPartner: 'Create partner', manage: 'Partner settings', memory: 'Memory', search: 'Search history', noMatches: 'No matching messages',
-    renameUnavailable: 'Open an existing chat first.', rename: 'Rename', delete: 'Delete task', deleteWarning: 'This permanently deletes task history.', more: 'More actions',
-    engines: 'Model sources', login: 'Sign in', restore: 'Reconnect', connected: 'Connected', disconnected: 'Disconnected',
-    'signed-out': 'Sign in to Codex again', missing: 'File or message unavailable. Check project access.', unavailable: 'Unavailable',
-    missingCodex: 'Install the ChatGPT desktop app or Codex CLI and check again.', copied: 'Copied', copyDownload: 'Copy download link',
-    compact: 'Compact context', compacted: 'Context compacted', unchanged: 'No compaction needed', paused: 'Partner paused', resume: 'Resume',
+    workspace: 'Open workspace', closeWorkspace: 'Close workspace', finishDraft: 'Finish your current draft first', manage: 'Partner settings',
+    renameUnavailable: 'Open an existing chat first.', rename: 'Rename', archive: 'Archive', delete: 'Delete task', deleteWarning: 'This permanently deletes task history.', more: 'More actions',
+    copied: 'Copied', preview: 'Preview', closePreview: 'Close', turnFailed: 'This turn did not finish', missing: 'File or message unavailable. Check project access.', unavailable: 'Unavailable',
+    compacted: 'Context compacted', unchanged: 'No compaction needed', paused: 'Partner paused', resume: 'Resume',
     older: 'Earlier messages', steer: 'Steer', queue: 'Queue message', edit: 'Editing a queued message', detached: 'No longer queued. Send as a new message.',
     configure: 'Set up model', reload: 'Retry models', save: 'Save changes', retry: 'Retry', replying: 'Replying', open: 'Open file', reveal: 'Show in folder', download: 'Save as',
     image: 'Image', binary: 'Text preview unavailable.', registered: 'The next message will use',
     confirmChange: 'Confirm change', cancel: 'Cancel', expand: 'Expand input', shrink: 'Collapse input',
     fullWarning: 'Full access allows file changes and network commands without approval.', switchEngine: 'Switching engines creates a new session with recent messages and a summary.',
-    connecting: 'Connecting', ready: 'Connected', offline: 'Reconnecting', refresh: 'Refresh', create: 'New chat',
+    connecting: 'Connecting', ready: 'Connected', offline: 'Reconnecting', create: 'New chat',
     placeholder: name => 'Message ' + name, empty: name => 'Say something to ' + name,
     send: 'Send', stop: 'Stop', reject: 'Reject', allow: 'Allow', confirm: 'Allow this action?',
-    messages: 'Task messages', query: 'Check delivery',
-    unknown: 'Delivery unknown. Check again later.', queued: 'Message queued', accepted: 'Message received',
-    failed: 'Check the connection and refresh this task.', conflict: 'Draft changed. Refresh and review it.',
+    messages: 'Task messages',
+    unknown: 'Delivery unknown. Try again later.', queued: 'Message queued',
+    failed: 'Check the connection and try again.', conflict: 'Draft changed. Review and try again.',
     dialogue: 'Chat', attach: 'Add attachment', remove: 'Remove', model: 'Select model', effort: 'Reasoning effort',
     ask: 'Ask first', auto: 'Auto review', full: 'Full access', work: 'Work details', interrupted: 'Stopped',
     tool: 'Tool', notice: 'Task updated', tooLarge: 'Choose a smaller file.',
@@ -90,6 +87,8 @@ export function Task({ projectRef, lang, openProviders, settingsOpen, visible, c
   const { preferences } = useGeneral()
   const [view, render] = useState(initial)
   const [modelsVersion, reloadModels] = React.useReducer(value => value + 1, 0)
+  const [modelMissing, setModelMissing] = useState(false)
+  const [pickRequest, requestModelPick] = React.useReducer(value => value + 1, 0)
   useEffect(() => modelSession.onAvailability(reloadModels), [])
   const wasOpen = useRef(false)
   useEffect(() => {
@@ -98,6 +97,7 @@ export function Task({ projectRef, lang, openProviders, settingsOpen, visible, c
   }, [settingsOpen])
   const [container, setContainer] = useState(null)
   const [dialog, setDialog] = useState(null)
+  const [preview, setPreview] = useState(null)
   const [mention, setMention] = useState(null)
   const [avatars] = useState(() => createAvatarCache(partnerId => window.vora.request('partners/avatar', { partnerId })))
   const input = useRef(null)
@@ -113,7 +113,9 @@ export function Task({ projectRef, lang, openProviders, settingsOpen, visible, c
   useEffect(() => {
     const session = taskSession(render, () => open.current?.(), () => active.current)
     commands.current = session
-    return session.dispose
+    const onReload = () => void session.reload().catch(session.report)
+    window.addEventListener('vora:task-reload', onReload)
+    return () => { window.removeEventListener('vora:task-reload', onReload); session.dispose() }
   }, [])
   const run = (name, ...args) => {
     const session = commands.current
@@ -130,6 +132,7 @@ export function Task({ projectRef, lang, openProviders, settingsOpen, visible, c
     if (target?.managePartner) setDialog({ action: 'manage', partnerId: target.managePartner, page: target.page })
   }, [target])
   const { chat, ready, sending, unknown, store, id } = view
+  useEffect(() => { setModelMissing(false) }, [id])
   const { files = [], images = [], quote, edit } = view.draft ?? {}
   const text = edit ? view.draft.text : view.text
   const interaction = chat?.interactions.find(row => row.kind === 'approval')
@@ -148,7 +151,12 @@ export function Task({ projectRef, lang, openProviders, settingsOpen, visible, c
   const answer = decision => run('respond', interaction, { decision })
   const modify = patch => commands.current.modify(patch)
   const call = commands.current?.partnerRequest ?? window.vora.request
-  const workspace = view.workspaces?.find(row => row.path === chat?.task?.project?.path)
+  const primaryFolder = chat?.task?.project?.folders?.[0]?.path
+  const workspace = view.workspaces?.find(row => row.path === primaryFolder)
+  const projectWorkspaces = chat?.task?.project?.folders?.flatMap((folder, index) => {
+    const found = view.workspaces?.find(row => row.path === folder.path)
+    return found ? [{ ...found, base: index === 0 ? './' : (/[\\/]$/.test(folder.path) ? folder.path : folder.path + '/') }] : []
+  })
   useLayoutEffect(() => {
     if (projectRef) projectRef.current = workspace?.id ?? view.linked?.id
   }, [projectRef, workspace, view.linked])
@@ -209,15 +217,10 @@ export function Task({ projectRef, lang, openProviders, settingsOpen, visible, c
         </>}
         {!nav && newChat}
         <span id="connection" data-connected={ready}>{t[view.connection]}</span>
-        <Tooltip label={t.refresh}>
-          <Button id="refresh" size="icon" variant="ghost" aria-label={t.refresh} disabled={sending} onClick={() => run('reload')}>
-            <Icon name="refresh" size={16} />
-          </Button>
-        </Tooltip>
         <Actions {...{ view, t, run, call, disabled, notify, dialog, setDialog, live }} />
         {!compact && onWorkspace && <Tooltip label={workspaceOpen ? t.closeWorkspace : t.workspace}><Button id="open-workspace" size="icon" variant="ghost"
           aria-label={workspaceOpen ? t.closeWorkspace : t.workspace} aria-pressed={Boolean(workspaceOpen)}
-          disabled={!ready || (!workspaceOpen && Boolean(chat?.task?.project && !workspace))}
+          disabled={!ready || (!workspaceOpen && Boolean(primaryFolder && !workspace))}
           onClick={() => onWorkspace(workspace, view.id)}><Icon name="panelRight" size={16} absoluteStrokeWidth={false} /></Button></Tooltip>}
       </header>
       <div className="task-stage">
@@ -232,13 +235,16 @@ export function Task({ projectRef, lang, openProviders, settingsOpen, visible, c
               run('older')
             }}>{t.older}</Button>}
             {chat && !chat.messages.length && !starting && !live && <p className="task-empty">{t.empty(name)}</p>}
-            {chat && <Timeline key={id} {...{ chat, t, lang, store, notify, live }} workspace={workspace ?? view.linked} chatId={id}
+            {chat && <Timeline key={id} {...{ chat, t, lang, store, notify, live }} workspace={projectWorkspaces?.length > 1 ? projectWorkspaces : (workspace ?? view.linked)} chatId={id}
               onJump={key => run('jump', key)} onQuote={message => {
                 if (locked) return
                 const { text, images, files } = message.content
                 modify({ quote: { messageId: message.id, role: message.role, text: text?.slice(0, 120) ?? '', images: images?.length, files: files?.length } })
                 input.current?.focus()
-              }} onRetry={message => run('retry', message)} />}
+              }} onRetry={message => run('retry', message)} onFailureAction={action => {
+                if (action === 'switch-model') requestModelPick()
+                else if (action === 'setup' || action === 'engines') openProviders()
+              }} />}
             {interaction ? <PartnerSide>
               <section id="approval" className="pc-card" aria-label={t.confirm}>
                 <h3 className="pc-card-title">{t.confirm}</h3>
@@ -258,7 +264,7 @@ export function Task({ projectRef, lang, openProviders, settingsOpen, visible, c
           {starting && <Brand />}
           {chat && <QueuePanel chat={chat} store={store} chatId={id} edit={edit} />}
           {view.notice && <div className="pc-error" role="alert">{view.notice}<Button size="sm" onClick={() => store.dismissNotice(id)}>{t.cancel}</Button></div>}
-          {engineOff && <div className="pc-error" role="status">{subject.engine.message}<Button size="sm" onClick={() => setDialog({ action: 'engines' })}>{t.engines}</Button></div>}
+          {engineOff && <div className="pc-error" role="status">{subject.engine.message}<Button size="sm" onClick={openProviders}>{t.configure}</Button></div>}
           {paused && <div className="pc-composer-chip">{t.paused}<Button size="sm" onClick={() => store.resumePartner(id).then(() => run('refresh'))}>{t.resume}</Button></div>}
           {edit && <div className="pc-composer-chip"><span>{edit.phase === 'detached' ? t.detached : t.edit}</span>
             <Button size="sm" disabled={disabled} onClick={() => store.cancelEdit(id)}>{t.cancel}</Button></div>}
@@ -266,13 +272,19 @@ export function Task({ projectRef, lang, openProviders, settingsOpen, visible, c
             <Button size="sm" disabled={locked} onClick={() => modify({ quote: null })}>{t.remove}</Button></div>}
           <Files files={files} busy={locked} onRemove={item => modify({ files: files.filter(file => file !== item) })} />
           {images.length > 0 && <div className="pc-thumbs">{images.map(item =>
-            <Button key={item.key} aria-label={t.remove + ' ' + item.name} disabled={locked} onClick={() => modify({ images: images.filter(image => image !== item) })}>
-              {item.kind === 'stored' ? <StoredImage store={store} chatId={id} image={item} /> :
-                <img className="pc-thumb" alt={item.name} src={'data:' + item.mediaType + ';base64,' + item.data} />}<Icon name="close" size={14} />
-            </Button>)}</div>}
+            <span key={item.key} className="pc-thumb-slot">
+              <button type="button" className="pc-thumb-open" aria-label={t.preview + ' ' + item.name}
+                onClick={event => { const src = event.currentTarget.querySelector('img')?.src; if (src) setPreview({ src, name: item.name }) }}>
+                {item.kind === 'stored' ? <StoredImage store={store} chatId={id} image={item} /> :
+                  <img className="pc-thumb" alt={item.name} src={'data:' + item.mediaType + ';base64,' + item.data} />}
+              </button>
+              <Tooltip label={t.remove}><Button size="icon" className="pc-thumb-remove" aria-label={t.remove + ' ' + item.name} disabled={locked}
+                onClick={() => modify({ images: images.filter(image => image !== item) })}><Icon name="close" size={12} /></Button></Tooltip>
+            </span>)}</div>}
+          {preview && <Dialog open className="image-preview" title={preview.name || t.image} closeLabel={t.closePreview}
+            onOpenChange={open => { if (!open) setPreview(null) }}><img alt={preview.name} src={preview.src} /></Dialog>}
           <div className="task-feedback">
             <span id="status" role="status">{t[view.status]}</span>
-            <Button id="query" size="sm" variant="ghost" hidden={!view.query} disabled={disabled} onClick={() => run('query')}>{t.query}</Button>
           </div>
           <input hidden type="file" multiple ref={fileInput} onChange={event => {
             run('attach', [...event.target.files])
@@ -287,7 +299,7 @@ export function Task({ projectRef, lang, openProviders, settingsOpen, visible, c
                 event.currentTarget.getAttribute('aria-expanded') !== 'true') {
                 event.stopPropagation()
                 event.preventDefault()
-                if (!locked && !paused && !engineOff) send(true)
+                if (!locked && !paused && !engineOff && !modelMissing) send(true)
                 return
               }
               if (preferences.sendKey !== 'modEnter' || event.key !== 'Enter' || event.shiftKey ||
@@ -298,11 +310,11 @@ export function Task({ projectRef, lang, openProviders, settingsOpen, visible, c
             onPaste={event => { if (event.clipboardData.files.length) { event.preventDefault(); run('attach', [...event.clipboardData.files]) } }}
             mainAction={chat?.partner && !edit && empty && !live ? <VoiceButton call {...{ lang, notify, input }} /> : null}
             sendId={stop ? 'stop' : 'send'} sendLabel={stop ? t.stop : edit?.phase === 'editing' ? t.save : steerFirst ? t.steer : live ? t.queue : t.send}
-            sendDisabled={!stop && (unknown || empty || (!edit && (paused || engineOff)))}
+            sendDisabled={!stop && (unknown || empty || (!edit && (paused || engineOff || modelMissing)))}
             onSend={send} expandLabel={t.expand} shrinkLabel={t.shrink}
             header={starting && <TaskMenu label={chat?.task?.project?.name ?? t.dialogue} icon={chat?.task?.project ? "folder" : "chat"} disabled={disabled} items={[
               { label: t.dialogue, onSelect: () => run('change') },
-              ...(view.workspaces ?? []).map(item => ({ label: item.title || item.path, onSelect: () => run('change', { workingDir: item.path }) })),
+              ...(view.projects ?? []).map(item => ({ label: item.name, onSelect: () => run('change', { projectId: item.id }) })),
             ]} />}
             leading={<AddPicker key={id} call={call} chatId={id} busy={locked} request={mention}
               onInsert={insert} onRemoveMention={target => insert('', target)} onClose={() => input.current?.focus()}
@@ -312,11 +324,13 @@ export function Task({ projectRef, lang, openProviders, settingsOpen, visible, c
                 disabled={phase === 'loading'} onClick={phase === 'error' ? reloadModels : openProviders}>
                 {phase === 'loading' ? t.connecting : phase === 'error' ? t.reload : t.configure}
               </Button>} chatId={id} onNotice={notify}
-              onOpenEngines={() => setDialog({ action: 'engines' })} conversed={chat.messages.some(row => row.role === 'user')}
+              onOpenEngines={openProviders} onSetup={openProviders}
+              onModelReady={ready => setModelMissing(!ready)} pickRequest={pickRequest}
+              conversed={chat.messages.some(row => row.role === 'user')}
               engineSwitch={chat.messages.findLast(row => row.role === 'agent_switch')?.id}
               modelChange={chat.messages.findLast(row => row.content?.kind === 'model-change')?.id}
               onSwitchRegistered={({ engine, model }) => notify(t.registered + ' ' + engine + ' · ' + model)} />}
-            {canSteer && <Button id="steer" size="sm" disabled={locked || paused || engineOff} onClick={() => send(true)}>{steerFirst ? t.queue : t.steer}</Button>}
+            {canSteer && <Button id="steer" size="sm" disabled={locked || paused || engineOff || modelMissing} onClick={() => send(true)}>{steerFirst ? t.queue : t.steer}</Button>}
             <VoiceButton {...{ lang, notify, input }} />
           </Composer>
           {starting && !compact && !locked && empty && <Examples fill={prompt => {

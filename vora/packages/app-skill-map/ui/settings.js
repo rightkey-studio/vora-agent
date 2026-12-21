@@ -58,6 +58,8 @@ export function SettingsDialog({ open, onOpenChange, call, onSaved }) {
       h(Dialog.Content, {
         className: 'skm-dialog',
         'aria-describedby': undefined,
+        onPointerDownOutside: (e) => e.preventDefault(),
+        onInteractOutside: (e) => e.preventDefault(),
         onOpenAutoFocus: (event) => {
           const field = event.currentTarget.querySelector('input:not(:disabled)')
           if (field) { event.preventDefault(); field.focus() }

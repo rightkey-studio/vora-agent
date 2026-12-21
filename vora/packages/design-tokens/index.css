@@ -37,26 +37,51 @@
   --vora-muted: #646464;
   --vora-faint: #8d8d8d;
   --vora-primary: #202020;
+  --vora-primary-hover: #111;
   --vora-on-primary: #fff;
+  --vora-focus: #646464;
+  --vora-frame: #111;
+  --vora-on-media: #fff;
   --vora-accent: #4b6581;
   --vora-accent-text: #445b74;
   --vora-accent-soft: #eef2f6;
+  --vora-on-accent: #fff;
   --vora-error: #ce2c31;
   --vora-success: #218358;
   --vora-warning: #ab6400;
+  --vora-error-soft: #feebec;
+  --vora-success-soft: #e6f6eb;
+  --vora-warning-soft: #fff7c2;
   --vora-glow: #5d76ad;
   --vora-glow-hot: #1f2c4c;
   --vora-selected: color-mix(in srgb, var(--vora-ink) 9%, transparent);
-  --vora-edge-float: color-mix(in srgb, var(--vora-ink) 16%, transparent);
+  --vora-edge-rail: rgb(0 0 0 / 10%);
+  --vora-edge-float: rgb(0 0 0 / 8%);
+  --vora-edge-card: rgb(0 0 0 / 8%);
+  --vora-edge-inner: rgb(0 0 0 / 6%);
   --vora-scrim: rgb(0 0 0 / 36%);
   --vora-shadow: 0 8px 36px rgb(0 0 0 / 14%), 0 2px 6px rgb(0 0 0 / 7%);
+  --vora-glass-shadow: 0 8px 28px rgb(0 0 0 / 12%);
   --vora-glass-shell: var(--vora-shell);
   --vora-glass-stage: var(--vora-stage);
   --vora-glass-thin: rgb(255 255 255 / 42%);
   --vora-glass-bar: rgb(255 255 255 / 50%);
-  --vora-glass-panel: color-mix(in srgb, var(--vora-elevate) 90%, transparent);
-  --vora-blur-panel: blur(40px) saturate(1.2);
-  --vora-blur-thin: blur(28px) saturate(1.6);
+  --vora-glass-panel: color-mix(in srgb, var(--vora-elevate) 55%, transparent);
+  --vora-glass-panel-filter: blur(32px) saturate(180%) brightness(1.08);
+  --vora-glass-thin-filter: blur(28px) saturate(1.6);
+  --vora-glass-bar-filter: blur(28px) saturate(1.6) brightness(1.05);
+  --vora-blur-panel: var(--vora-glass-panel-filter);
+  --vora-blur-thin: var(--vora-glass-thin-filter);
+  --vora-scrim-filter: blur(4px);
+  --vora-radius-xs: 4px;
+  --vora-radius-sm: 8px;
+  --vora-radius-input: 10px;
+  --vora-radius-button: 12px;
+  --vora-radius-card: 16px;
+  --vora-radius-composer: 20px;
+  --vora-radius-full: 9999px;
+  --vora-font-sans: var(--vora-font);
+  --vora-conversation-size: 16px;
   --vora-wallpaper: none;
   --vora-wallpaper-opacity: 60%;
   --vora-wallpaper-blur: 8px;
@@ -91,13 +116,27 @@
   --vora-muted: #b4b4b4;
   --vora-faint: #6e6e6e;
   --vora-primary: #eee;
+  --vora-primary-hover: #fff;
   --vora-on-primary: #111;
+  --vora-focus: #d4d4d4;
   --vora-accent: #c3d0de;
   --vora-accent-text: #bdcbdb;
   --vora-accent-soft: #1d232b;
+  --vora-on-accent: #111;
   --vora-error: #ff9592;
   --vora-success: #3dd68c;
   --vora-warning: #ffca16;
+  --vora-error-soft: #3b1219;
+  --vora-success-soft: #132d21;
+  --vora-warning-soft: #302008;
+  --vora-edge-rail: rgb(255 255 255 / 11%);
+  --vora-edge-float: rgb(255 255 255 / 8%);
+  --vora-edge-card: rgb(255 255 255 / 9%);
+  --vora-edge-inner: rgb(255 255 255 / 6%);
+  --vora-glass-panel: color-mix(in srgb, var(--vora-elevate) 45%, transparent);
+  --vora-glass-panel-filter: blur(32px) saturate(180%) brightness(.55);
+  --vora-glass-bar-filter: blur(28px) saturate(1.6) brightness(.8);
+  --vora-glass-shadow: 0 8px 28px rgb(0 0 0 / 40%);
   --vora-glow: #c9d5f4;
   --vora-glow-hot: #fff;
   --vora-glass-thin: rgb(255 255 255 / 4.5%);
@@ -116,6 +155,7 @@ body {
   line-height: 1.5;
   color: var(--vora-ink);
   background: var(--vora-shell);
+  -webkit-font-smoothing: antialiased;
 }
 button, input, textarea { font: inherit; font-variation-settings: inherit; color: inherit; }
 button { -webkit-app-region: no-drag; }
@@ -128,7 +168,15 @@ h1, h2, h3 {
 }
 code, pre, kbd, .vora-mono { font-family: var(--vora-font-mono); }
 time, .vora-mono, .vora-number { font-variant-numeric: tabular-nums; }
-:focus-visible { outline: 2px solid var(--vora-accent); outline-offset: 2px; }
+:focus, :focus-visible { outline: none; }
+::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-track { margin-block: var(--vora-scrollbar-inset, 12px); }
+::-webkit-scrollbar-button { display: none; }
+::-webkit-scrollbar-thumb { min-height: 32px; border: 3px solid transparent; border-radius: 999px; background: color-mix(in srgb, var(--vora-ink) 16%, transparent) padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--vora-ink) 30%, transparent); }
+::selection { background: color-mix(in srgb, var(--vora-ink) 18%, transparent); }
+h1, h2, h3 { text-wrap: balance; }
 
 :root[data-wallpaper="true"] {
   --vora-glass-shell: transparent;
@@ -154,8 +202,10 @@ time, .vora-mono, .vora-number { font-variant-numeric: tabular-nums; }
     --vora-glass-panel: var(--vora-elevate);
     --vora-glass-thin: var(--vora-surface);
     --vora-glass-bar: var(--vora-stage);
-    --vora-blur-panel: none;
-    --vora-blur-thin: none;
+    --vora-glass-panel-filter: none;
+    --vora-glass-thin-filter: none;
+    --vora-glass-bar-filter: none;
+    --vora-scrim-filter: none;
   }
   :root[data-wallpaper] body::before { display: none; }
 }

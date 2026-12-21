@@ -3183,3 +3183,35 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
   2. Electron 44 新增顶层目录 `U/GPUPersistentCache`（内含 `DawnGraphiteCache\...\cache.db`），补入 `inventory.mjs` 与 `snapshot.mjs` 的 `TRANSIENT_USERDATA_DIRS`。
   3. DSH 内容寻址附件（`H/attachments/v1/objects/...`）在 Windows 上带 `FILE_ATTRIBUTE_READONLY`（`0o444`），`copyFileSync` 保留只读位导致提交后 `rmWithRetry(stageDir)` 与清理 `*.migrate-old-*` 报 `EPERM`；`lock.mjs` 的 `makeTreeWritable()` 与 `rmWithRetry()` 原跳过 `win32` 且不处理文件，改为全平台递归对文件执行 `chmodSync(..., 0o600)` 清除只读属性后再删。实机 0.1.8 真实目录（2,699 文件）迁移至 `committed` 并成功清理临时目录，桌面窗口正常打开。
 - Windows 独立客户端无边框标题栏与分栏溢出（`main.mjs`、`preload.cjs`、`shell.css`）：Electron `BrowserWindow` 在 Windows 上若只按 macOS 设 `titleBarStyle: 'hiddenInset'` 且不隐藏菜单栏，会同时露出白色原生标题栏与白色 `文件/Edit/View/Window` 菜单栏。Windows 改用 `titleBarStyle: 'hidden'` + 透明 `titleBarOverlay`（`height: 44`、`color: '#00000000'`，通过 `vora:win-theme` IPC 随 `data-theme` 同步 `symbolColor` 与窗口底色）+ `autoHideMenuBar: true` 与 `setMenuBarVisibility(false)`（不传 `Menu.setApplicationMenu(null)`，保留菜单快捷键），并在 `shell.css` 通过 `:root[data-windows-titlebar]` 与 `--vora-win-caption`（优先 `env(titlebar-area-x/width)`、兜底 `138px`、全屏清零）避让右上角控制按钮。注意 `.content-page` 必须显式设 `grid-template-columns: minmax(0, 1fr)` 且 `.content-band` 设 `min-width: 0`，否则给 `.project-page .content-band` 叠加 `--vora-win-caption` 右侧留白会把 `.workspace-guest` 撑宽超出窗口右界，触发 `preview.mjs` 的 `place()` 越界拒绝（`workspace-preview` 失败）。实机 `desktop-test.mjs`（29/29）与真机截图均验证通过。
+
+## KB-326：无密钥时 DSH 仍上报默认模型 `deepseek-official` 与回合错误客户端分类
+
+- 适用：`vora/packages/runtime-adapter/dsh-engine.mjs`、`vora/packages/partners/core/engine/conductor.js`、`vora/packages/partners/ui/composer-tools.js`、`vora/apps/client/conversation/turn-failure.mjs`；2026-12-19 在 macOS arm64 单测与 jsdom 验证。
+- 上游 DSH 在未配置 `DEEPSEEK_API_KEY` 时，`agentDefaultModel.currentSelection()` 仍会返回 `deepseek-official / deepseek-v4-flash`，但 `llm.listModels('deepseek-official')` 返回空数组。`DshEngine.catalog()` 必须只在对应 provider 的模型列表实际包含所选模型时才返回 `fallback`，否则返回 `fallback: null`。
+- 当会话路由未显式指定模型且目标引擎 `catalog().fallback` 为 `null` 时，`PartnerConductor.send()` 在入队前直接拒绝 `model-unavailable`（同步在 `packages/client-api/index.mjs` 与 `apps/client/conversation/session.mjs` 登记），同时输入框通过 `ModelControls` 的 `onModelReady` 禁用发送，避免消息进入时间线后才报 `MISSING_CREDENTIAL`。
+- 已知的 `turn-failed` 错误码（如 Codex 的 `codex-usage-limit-exceeded`、DSH 的 `QUOTA`/`ACCOUNT_QUOTA`/`RATE_LIMIT`/`MISSING_CREDENTIAL`/`ACCOUNT_SIGN_IN_REQUIRED` 等）在客户端 `turn-failure.mjs` 统一分类为友好提示与一键恢复动作（换个模型、去设置、去登录），并在卡片底部弱化保留原始报错（含恢复时间等细节）。
+
+## KB-327：独立包 `copyAppSources` 只排除 README Markdown，Host 子进程 stderr 透传到日志
+
+- 适用：`vora/independent/package.mjs`、`vora/apps/host/supervisor.mjs`；2026-12-19 在 macOS arm64 `dev:mac` 实机验证。
+- `copyAppSources()` 原先用 `EXCLUDED_APP_BASENAME` 排除了除 `SKILL.md` 外的全部 `.md` 文件，`packages/partners` 拆分迁入 `app.asar` 后导致运行时读取的 `packages/partners/core/partners/default-soul.md` 与 `vora-soul.md` 缺失，Host 子进程在 import 阶段即以 `ENOENT` 退出并表现为 `host-closed`「启动失败」。改为仅排除 `^README(?:\.[A-Za-z-]+)?\.md$`，保留运行时读取的非 README Markdown。
+- `supervisor.mjs` 原以 `stdio: ['ignore', 'ignore', 'ignore', 'ipc']` 启动 `child.mjs`，导致子进程启动崩盘的堆栈不会写入 `~/.vora-agent-dev-test/launch.log`；改为 `['ignore', 'ignore', 'inherit', 'ipc']` 后，开发脚本日志可直接看到 Host 子进程报错，Finder 启动时 stderr 仍被系统丢弃，不影响正式包行为。
+- 持久化的 `profiles/vora-desktop/package.json` 在 `boot.mjs` 启动时经 `reconcileBaseLayers()` 与随包基础层对齐（剔除已退役的内置插件、保留已批准的用户扩展），避免升级到精简基础层的新版时因旧 profile 触发 `Extension rejected { reason: 'bundles' }`；`dev-mac.mjs` 仅在复制进 runtime 的 `boot.mjs` 与 `extension-policy.mjs` 字节一致时才复用已有 runtime。
+
+## KB-328：多文件夹项目与两引擎额外可写目录契约
+
+- 适用：`vora/packages/partners/core/partners/schema.js`（v4）、`registry.js`、`conductor.js`、`vora/packages/runtime-adapter/dsh-engine.mjs`、`vora/packages/partners/core/codex/engine.js`、`vora/apps/host/service.mjs`；2026-12-19 在 macOS arm64 单测与本机 Codex JSON Schema 核验。
+- **DSH 额外可写目录**：`ctx.sandboxPolicy.registerWritableRoot(agent.session, dir)` 授予的目录权限仅在当前运行时有效，会话恢复（`resume`）时不会自动持久化；因此必须在 `DshEngineHandle.compose()` 中注册（`start` 与 `resume` 均走 `compose`）。Windows 下仅文件工具遵守额外目录授权，子进程沙箱不生效。
+- **Codex 额外可写目录**：经本机 `/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex app-server generate-json-schema` 核验，线程配置使用 `config['sandbox_workspace_write.writable_roots']: string[]`（见 `ConfigReadResponse.json`），回合级 `TurnStartParams.sandboxPolicy` 在 `type: 'workspaceWrite'` 下使用 `writableRoots: string[]`（见 `TurnStartParams.json`）。
+- **下一条消息生效与安全边界**：`sessions.workspace_json` 记录当前原生会话创建时的 `{ cwd, roots }` 快照；项目文件夹修改后不中断正在运行的回合，`PartnerConductor.pump()` 在派发下一条消息前比对期望工作区与快照，不一致时以 `reason: 'project-folders'` 重建原生会话并携带交接摘要。删除项目与删除任务只删除数据库记录及 Vora 私有目录（`taskRoot`、`dialogueRoot`、`projectRoot`），绝不删除任何用户文件夹。
+
+## KB-329：界面取值对齐 vora-frontend 时的共享层做法与实机截图注意
+
+- 适用：`vora/packages/design-tokens/index.css`、`vora/packages/ui/`、`vora/apps/client/`、`vora/packages/dsh-hub/dsh/client.source.js`；2026-12-21 在 macOS arm64 `dev:mac` 实机验证，Windows 未实机验证。
+- 取值以 vora-frontend 的 `DESIGN.md` 与 `src/index.css` 为准，先在 `design-tokens` 补令牌，再让各包的别名（`--pc-*`、`--dshp-*`）指向令牌；开关、键帽、菜单项这类跨包控件只在 `packages/ui/controls.css` 写一份规则。
+- `Button` 的纯图标自动提示和 `Menu`、`Dialog` 的提示只在 `UIProvider` 内启用；单元测试里直接渲染组件时没有 `TooltipProvider`，无条件包 `Tooltip` 会抛错。
+- `client.source.js` 的样式写在单行 JS 字符串里，插入换行会让 esbuild 报 `Unterminated string literal`；改后运行 `npm run build:clients` 生成 `client.js`。
+- `Dialog` 有 `footer` 时默认不渲染右上角关闭按钮；底部没有取消类按钮的弹窗要显式传 `closeButton`。
+- 输入框的弹层用 `composerAnchor()`（`packages/partners/ui/composer-tools.js`）锚到 `.pc-composer` 上沿；Radix `Select` 没有自定义锚点，工具栏下拉在打开时按触发器到输入框上沿的距离设置 `sideOffset`。
+- 带入场动画的玻璃弹层在动画期间 `backdrop-filter` 不生效，截图要等动画结束（约 1.5 秒）再截，否则会误判为背后文字透出。
+- `independent/profile/generate.test.mjs` 的「reviewed bundles」用例在提交这批改动时失败（期望 5 个 bundle，实际 0 个）；该用例和它读取的文件不在界面改动范围内，原因未查，待单独处理。

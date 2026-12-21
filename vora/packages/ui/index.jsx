@@ -1,6 +1,6 @@
 /** Vora desktop primitives, adapted from Assistant controls and composer. */
 import React, { createContext, forwardRef, useCallback, useContext, useEffect, useRef, useState } from 'react'
-import { Dialog as Modal, DropdownMenu as Dropdown, ScrollArea as Scroll, Select as Choice, Toast as Notice, Tooltip as Hint } from 'radix-ui'
+import { ContextMenu as Context, Dialog as Modal, DropdownMenu as Dropdown, ScrollArea as Scroll, Select as Choice, Toast as Notice, Tooltip as Hint } from 'radix-ui'
 import { Icon } from '../icons/index.jsx'
 import { attachMenuHighlight } from './menu-highlight.mjs'
 import '../design-tokens/index.css'
@@ -13,7 +13,7 @@ const Notify = createContext(null)
 export function UIProvider({ children }) {
   const [notice, setNotice] = useState(null)
   const show = useCallback(message => setNotice({ message }), [])
-  return <Hint.Provider delayDuration={400} skipDelayDuration={200}>
+  return <Hint.Provider delayDuration={150} skipDelayDuration={500}>
     <Notice.Provider duration={4000}>
       <Notify.Provider value={show}>{children}</Notify.Provider>
       <Toast open={Boolean(notice)} onOpenChange={open => { if (!open) setNotice(null) }}>{notice?.message}</Toast>
@@ -34,10 +34,14 @@ export function Toast({ children, ...props }) {
 
 /** Button preserving the focused element during pending work. */
 export const Button = forwardRef(function Button({ variant = 'secondary', size = 'md', className, children, busy, onClick, ...props }, ref) {
+  const provided = useContext(Notify)
   const blocked = busy || props['aria-disabled'] === 'true' || props['aria-disabled'] === true
-  return <button type="button" ref={ref} className={classes('vora-button', className)}
+  const node = <button type="button" ref={ref} className={classes('vora-button', className)}
     data-variant={variant} data-size={size} {...props} aria-busy={busy || undefined}
-    aria-disabled={blocked || undefined} onClick={blocked ? event => event.preventDefault() : onClick}>{children}</button>
+    aria-disabled={blocked || undefined} onClick={blocked ? event => event.preventDefault() : onClick}>{children}{busy && <span className="vora-spinner" aria-hidden="true" />}</button>
+  // An icon-only button always explains itself; one already inside a Tooltip or menu trigger carries data-state.
+  return provided && size === 'icon' && props['aria-label'] && props['data-state'] === undefined && !props.disabled
+    ? <Tooltip label={props['aria-label']}>{node}</Tooltip> : node
 })
 
 /** Single-line field with standard DOM value and focus handling. */
@@ -50,13 +54,18 @@ export const Textarea = forwardRef(function Textarea({ className, ...props }, re
   return <textarea ref={ref} className={classes('vora-input', className)} {...props} />
 })
 
-/** The trigger must accept a ref. Its accessible name remains available without hover. */
-export function Tooltip({ label, children, side = 'top' }) {
+/** Keycaps for one shortcut, e.g. `['⌘', 'N']`. */
+export function Keys({ keys }) {
+  return <span className="vora-keys" aria-hidden="true">{keys.map((key, index) => <kbd key={index}>{key}</kbd>)}</span>
+}
+
+/** The trigger must accept a ref. Its accessible name remains available without hover. `keys` adds the shortcut's keycaps. */
+export function Tooltip({ label, children, side = 'top', keys }) {
   if (!label) return children
   return <Hint.Root>
     <Hint.Trigger asChild>{children}</Hint.Trigger>
     <Hint.Portal><Hint.Content className="vora-pop vora-tooltip" side={side} sideOffset={6} collisionPadding={8}>
-      {label}<Hint.Arrow width={10} height={5} />
+      {label}{keys && <Keys keys={keys} />}
     </Hint.Content></Hint.Portal>
   </Hint.Root>
 }
@@ -88,10 +97,31 @@ export function Select({ options, value, onValueChange, placeholder, disabled, c
   </Choice.Root>
 }
 
+/** Right-click menu on `children`, drawn like `Menu`; give a row and its "more" button the same items. */
+export function ContextMenu({ items, children }) {
+  if (!items?.length) return children
+  return <Context.Root>
+    <Context.Trigger asChild>{children}</Context.Trigger>
+    <Context.Portal>
+      <Context.Content className="vora-pop vora-menu vora-context" collisionPadding={12}>
+        <Highlight />
+        {items.map((item, index) => item.separator
+          ? <Context.Separator key={index} className="vora-separator" />
+          : <Context.Item key={item.id ?? index} className="vora-item" data-menu-row=""
+            disabled={item.disabled} onSelect={item.onSelect} data-danger={item.danger || undefined}>
+            {typeof item.icon === 'string' ? <Icon name={item.icon} size={16} /> : item.icon}
+            <span>{item.label}</span>
+          </Context.Item>)}
+      </Context.Content>
+    </Context.Portal>
+  </Context.Root>
+}
+
 /** Anchored action menu with optional separators and a named trigger. */
 export function Menu({ trigger, items, tooltip, side = 'bottom', align = 'start', onOpenChange, open, className }) {
+  const provided = useContext(Notify)
   return <Dropdown.Root open={open} onOpenChange={onOpenChange}>
-    <Tooltip label={tooltip}><Dropdown.Trigger asChild>{trigger}</Dropdown.Trigger></Tooltip>
+    <Tooltip label={tooltip ?? (provided && trigger?.props?.size === 'icon' ? trigger.props['aria-label'] : null)}><Dropdown.Trigger asChild>{trigger}</Dropdown.Trigger></Tooltip>
     <Dropdown.Portal>
       <Dropdown.Content className={classes('vora-pop vora-menu', className)} side={side} align={align} sideOffset={6} collisionPadding={12}>
         <Highlight />
@@ -107,8 +137,12 @@ export function Menu({ trigger, items, tooltip, side = 'bottom', align = 'start'
   </Dropdown.Root>
 }
 
-/** Modal surface. Outside clicks keep pending edits open; `dismissible={false}` also drops the close button and Escape. */
-export function Dialog({ open, onOpenChange, title, headerAction, description, children, footer, trigger, className, closeLabel = '关闭', dismissible = true }) {
+/**
+ * Modal surface. Outside clicks keep pending edits open; `dismissible={false}` also drops the close button and Escape.
+ * A footer normally carries its own cancel, so the header cross shows only without one; pass `closeButton` when the footer has no way out.
+ */
+export function Dialog({ open, onOpenChange, title, headerAction, description, children, footer, trigger, className, closeLabel = '关闭', dismissible = true, closeButton = !footer }) {
+  const provided = useContext(Notify)
   const focus = useRef(null)
   return <Modal.Root open={open} onOpenChange={onOpenChange}>
     {trigger && <Modal.Trigger asChild>{trigger}</Modal.Trigger>}
@@ -126,7 +160,7 @@ export function Dialog({ open, onOpenChange, title, headerAction, description, c
         }}>
         <header><Modal.Title>{title}</Modal.Title>
           {headerAction}
-          {dismissible && <Modal.Close asChild><Button size="icon" variant="ghost" aria-label={closeLabel}><Icon name="close" /></Button></Modal.Close>}
+          {dismissible && closeButton && <Tooltip label={provided ? closeLabel : null} keys={['Esc']}><Modal.Close asChild><Button size="icon" variant="ghost" aria-label={closeLabel}><Icon name="close" /></Button></Modal.Close></Tooltip>}
         </header>
         {description && <Modal.Description>{description}</Modal.Description>}
         <div className="vora-dialog-body">{children}</div>

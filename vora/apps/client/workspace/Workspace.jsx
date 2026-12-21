@@ -2,65 +2,74 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Button, Dialog, Menu, Select, Tooltip, useToast } from '../../../packages/ui/index.jsx'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { Compass01Icon, Folder01Icon, Globe02Icon, TerminalIcon, Grid2X2PlusIcon } from '@hugeicons/core-free-icons'
+import { Folder01Icon, Globe02Icon, TerminalIcon, Wrench01Icon } from '@hugeicons/core-free-icons'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { Browser } from './Browser.jsx'
 import { Files } from './Files.jsx'
+import { Jobs } from './Jobs.jsx'
 import { Terminal } from './Terminal.jsx'
 import { labels, message } from './labels.mjs'
 import './workspace.css'
 
 const request = window.vora.request
-const modes = ['files', 'terminal', 'browser']
-const glyphs = { start: Compass01Icon, files: Folder01Icon, terminal: TerminalIcon, browser: Globe02Icon, more: Grid2X2PlusIcon }
+const baseModes = ['files', 'terminal', 'browser']
+const glyphs = { files: Folder01Icon, terminal: TerminalIcon, browser: Globe02Icon, jobs: Wrench01Icon }
 function Glyph({ name, size = 16 }) {
   return <HugeiconsIcon icon={glyphs[name]} size={size} aria-hidden="true" data-glyph={name} />
-}
-
-function Start({ t, choose, add, create, project }) {
-  return <div className="workspace-start">
-    <div>
-      <Glyph name="start" size={48} />
-      {[
-        ['files', t.homeFiles, t.browse],
-        ['terminal', t.homeTerminal, t.execute],
-        ['browser', t.homeBrowser, t.web],
-      ].map(([key, title, description]) =>
-        <Button key={key} variant="ghost" id={'workspace-' + key} onClick={() => choose(key)}>
-          <Glyph name={key} size={20} /><span>{title}<small>{description}</small></span>
-        </Button>)}
-      <Menu trigger={<Button variant="ghost" id="workspace-more"><Glyph name="more" size={20} />{t.more}</Button>}
-        items={[{ id: 'workspace-add', label: t.add, onSelect: add },
-          ...(project && create ? [{ id: 'workspace-task', label: t.task, onSelect: create }] : [])]} />
-    </div>
-  </div>
 }
 
 /**
  * @param {object} props Locale, visibility, optional sidebar target and callbacks to open a project task and reload the sidebar.
  * @returns {React.ReactElement} Scoped project controls, files, terminal and web preview.
  */
-export function Workspace({ projectRef, pageRequest, lang, visible = true, notify, onOpenTask, onProjectsChange, initialWorkspaceId }) {
+export function Workspace({ projectRef, pageRequest, lang, chatId, visible = true, notify, onOpenTask, onProjectsChange, initialWorkspaceId }) {
   const toast = useToast()
   notify ??= toast
   const t = labels[lang] ?? labels.zh
   const [list, setList] = useState([])
   const [selected, setSelected] = useState(initialWorkspaceId)
-  const [mode, setMode] = useState('start')
+  const [mode, setMode] = useState(() => baseModes.includes(localStorage.workspaceMode) ? localStorage.workspaceMode : 'files')
+  useEffect(() => { localStorage.workspaceMode = mode }, [mode])
   const [revision, setRevision] = useState(0)
   const [branches, setBranches] = useState(null)
+  const [jobsState, setJobsState] = useState({ supported: false, data: null })
   const [failed, setFailed] = useState(false)
   const [loading, setLoading] = useState(true)
   const [dirty, setDirty] = useState(false)
   const [dialog, setDialog] = useState(null)
   const [busy, setBusy] = useState(false)
   const version = useRef(0)
+  const jobsVersion = useRef(0)
   const target = useRef(initialWorkspaceId)
   const project = list.find(item => item.id === selected)
   useEffect(() => {
     if (projectRef) projectRef.current = project?.id
   }, [projectRef, project])
   const refresh = useCallback(() => setRevision(value => value + 1), [])
+
+  const refreshJobs = useCallback(async () => {
+    const token = ++jobsVersion.current
+    if (!chatId) {
+      setJobsState({ supported: false, data: null })
+      return
+    }
+    try {
+      const data = await request('automation/progress', { chatId })
+      if (token === jobsVersion.current) setJobsState({ supported: true, data })
+    } catch {
+      if (token === jobsVersion.current) setJobsState({ supported: false, data: null })
+    }
+  }, [chatId])
+
+  useEffect(() => {
+    if (!visible) return
+    void refreshJobs()
+    return () => { jobsVersion.current++ }
+  }, [visible, refreshJobs])
+
+  useEffect(() => {
+    if (mode === 'jobs' && !jobsState.supported) setMode('files')
+  }, [mode, jobsState.supported])
 
   const reload = useCallback(async preferred => {
     const token = ++version.current
@@ -137,15 +146,10 @@ export function Workspace({ projectRef, pageRequest, lang, visible = true, notif
     select(item.id)
   }
 
-  async function remove() {
-    await request('workspace/remove', { workspaceId: selected })
-    setDirty(false)
-    await reload()
-    onProjectsChange?.()
-  }
-
   async function create() {
-    const { id } = await request('tasks/draft', { workingDir: project.path })
+    const projectId = project?.projectIds?.[0]
+    if (!projectId) return
+    const { id } = await request('tasks/draft', { projectId })
     onOpenTask(id)
   }
 
@@ -157,24 +161,27 @@ export function Workspace({ projectRef, pageRequest, lang, visible = true, notif
     } })
   }
 
-  const name = project?.title || project?.path
   const active = visible && !dialog
+  const modes = jobsState.supported ? [...baseModes, 'jobs'] : baseModes
+  const runningJobs = jobsState.data?.jobs?.filter(row => row.status === 'running').length ?? 0
   useEffect(() => {
     if (failed && project) notify(t.error)
   }, [failed, project, notify, t])
   return <section hidden={!visible} className="content-page project-page">
     <header className="content-band">
-      {mode === 'start' ? <h1><Glyph name="start" />{t.start}</h1> : <div className="project-tabs">
+      <div className="project-tabs">
         {modes.map(key => <Button key={key} size="sm" variant="ghost" id={'workspace-' + key}
-          aria-pressed={mode === key} onClick={() => setMode(key)}><Glyph name={key} />{t[key]}</Button>)}
-        <Tooltip label={t.start}><Button size="icon" variant="ghost" aria-label={t.start} onClick={() => setMode('start')}>
-          <Icon name="plus" size={16} />
-        </Button></Tooltip>
-      </div>}
+          aria-pressed={mode === key} onClick={() => setMode(key)}>
+          <Glyph name={key} />{t[key]}
+          {key === 'jobs' && runningJobs > 0 && <span className="jobs-badge">{runningJobs}</span>}
+        </Button>)}
+        <Menu trigger={<Button size="icon" variant="ghost" id="workspace-more" aria-label={t.more}><Icon name="plus" size={16} /></Button>}
+          items={[{ label: t.add, onSelect: () => run(add) },
+            ...(project?.projectIds?.length && onOpenTask ? [{ id: 'workspace-task', label: t.task, onSelect: () => run(create) }] : [])]} />
+      </div>
     </header>
-    {mode === 'start' && <Start t={t} choose={setMode} project={project} add={() => run(add)} create={onOpenTask && (() => run(create))} />}
-    <div hidden={mode === 'start'} className="share-stage project-stage">
-      {mode !== 'start' && <div className="project-line project-picker">
+    <div className="share-stage project-stage">
+      {mode !== 'jobs' && <div className="project-line project-picker">
         {project && <Select id="workspace-project" value={selected} onValueChange={select} aria-label={t.select}
           options={list.map(item => ({ value: item.id, label: item.title || item.path }))} />}
         <Tooltip label={t.add}><Button id="workspace-add" variant="ghost" size="icon" busy={busy} onClick={() => run(add)} aria-label={t.add}>
@@ -184,13 +191,11 @@ export function Workspace({ projectRef, pageRequest, lang, visible = true, notif
             disabled={busy || dirty} aria-label={t.branches} onValueChange={switchBranch}
             options={branches.branches.map(branch => ({ value: branch, label: branch }))} />}
         <div className="project-spacer" />
-        {project && onOpenTask && <Button id="workspace-task" variant="ghost" size="sm" busy={busy} onClick={() => run(create)}>{t.task}</Button>}
-        {project && <Menu align="end" trigger={<Button id="workspace-more" variant="ghost" size="icon" aria-label={t.workspace}><Icon name="more" size={16} /></Button>}
-          items={[{ id: 'workspace-remove', label: t.remove, onSelect: () => setDialog({
-            id: 'remove', title: t.remove, hint: (dirty ? t.discardHint + ' ' : '') + t.removeHint, detail: name, action: remove,
-          }) }]} />}
+        {project && onOpenTask && <Button id="workspace-task" variant="ghost" size="sm" busy={busy}
+          disabled={!project.projectIds?.length} onClick={() => run(create)}>{t.task}</Button>}
       </div>}
-      {failed && !project ? <div className="workspace-empty" role="alert">{t.error}<Button onClick={() => reload()}>{t.retry}</Button></div> :
+      {mode === 'jobs' ? <Jobs {...{ chatId, t, lang, notify }} visible={visible && mode === 'jobs'} data={jobsState.data} onRefresh={refreshJobs} /> :
+        failed && !project ? <div className="workspace-empty" role="alert">{t.error}<Button onClick={() => reload()}>{t.retry}</Button></div> :
         !project ? <div className="workspace-empty">{loading ? t.loading : <Button variant="primary" busy={busy} onClick={() => run(add)}>{t.add}</Button>}</div> :
           <React.Fragment key={selected}>
             <Files {...{ project, t, notify, revision, refresh, dirty, setDirty, guard }} visible={visible && mode === 'files'} />

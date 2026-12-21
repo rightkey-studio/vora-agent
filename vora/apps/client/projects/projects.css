@@ -1,0 +1,29 @@
+.project-dialog { width: min(480px, calc(100vw - 32px)); }
+.project-dialog-body { display: grid; gap: 16px; }
+.project-field { display: grid; gap: 8px; font-size: 13px; color: var(--vora-ink); }
+.project-field > span { font-size: 13px; font-weight: 600; color: var(--vora-ink); }
+.project-folder-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 240px; overflow: auto; }
+.project-folder-row {
+  display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+  border-radius: 10px; border: 1px solid var(--vora-line); background: var(--vora-surface);
+}
+.project-folder-row > svg { flex: none; color: var(--vora-muted); }
+.project-folder-meta { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.project-folder-meta strong { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-folder-meta small { font-size: 12px; color: var(--vora-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-primary-tag {
+  flex: none; padding: 2px 8px; border-radius: 99px; font-size: 11px;
+  background: var(--vora-selected); color: var(--vora-ink);
+}
+.project-add-folder.vora-button {
+  width: 100%; justify-content: center; gap: 6px;
+  border: 1px dashed var(--vora-line-strong, var(--vora-line)); border-radius: 10px;
+}
+.project-dialog-hint { margin: 4px 0 0; font-size: 12px; color: var(--vora-muted); }
+
+.archived-settings h4 { margin: 16px 0 4px; font-size: 11px; font-weight: 600; letter-spacing: .02em; color: var(--vora-muted); }
+.archived-empty { margin: 8px 0; font-size: 13px; color: var(--vora-muted); }
+.archived-row { min-height: 56px; }
+.archived-meta { display: grid; gap: 2px; min-width: 0; }
+.archived-meta strong { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.archived-meta small { font-size: 12px; color: var(--vora-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

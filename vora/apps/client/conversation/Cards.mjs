@@ -3,7 +3,8 @@ import * as React from 'react'
 import { changedText } from '../general/preferences.mjs'
 import { Button, IconButton } from '../../../packages/partners/ui/controls.js'
 import { engineName } from '../../../packages/partners/ui/composer-tools.js'
-import { AlertIcon, ApprovedIcon, ChevronIcon, CloseIcon, DeleteIcon, EditIcon, FileIcon, QuestionIcon, QuoteIcon,
+import { turnFailure } from './turn-failure.mjs'
+import { AlertIcon, ApprovedIcon, ChevronIcon, CloseIcon, CopyIcon, DeleteIcon, EditIcon, FileIcon, QuestionIcon, QuoteIcon,
   RebuiltIcon, RejectedIcon, ThinkingIcon, ToolIcon, VoiceCallIcon } from '../../../packages/partners/ui/icons.js'
 import { plainText, toolName, toolState, workSummary } from '../../../packages/partners/ui/timeline.js'
 
@@ -12,7 +13,7 @@ const { useEffect, useRef, useState } = React
 
 const DETAIL_MAX_LENGTH = 4000
 const REBUILD_REASONS = {
-  restart: '重启伙伴', compact: '上下文压缩', 'preset-change': '更换工作方式', 'context-overflow': '上下文已满', 'compaction-failed': '压缩失败',
+  restart: '重启伙伴', compact: '上下文压缩', 'preset-change': '更换工作方式', 'project-folders': '项目文件夹已更改', 'context-overflow': '上下文已满', 'compaction-failed': '压缩失败',
   migration: '迁入伙伴系统', 'native-session-recovery': '原会话已丢失',
 }
 const APPROVAL_OUTCOMES = { allowed: '已批准', rejected: '已拒绝', cancelled: '审批已取消' }
@@ -68,8 +69,9 @@ function QuoteBlock({ quote, partnerName, onJump }) {
     h('span', { className: 'pc-quote-text' }, text))
 }
 
-function MessageActions({ onQuote }) {
+function MessageActions({ onQuote, onCopy }) {
   return h('div', { className: 'pc-message-actions' },
+    onCopy ? h(IconButton, { label: '复制', onClick: onCopy }, h(CopyIcon)) : null,
     h(IconButton, { label: '引用回复', onClick: onQuote }, h(QuoteIcon)))
 }
 
@@ -149,12 +151,29 @@ function DecisionLine({ item, partnerName, nested = false }) {
     h(QuestionIcon), h('span', null, content.outcome === 'answered' ? `已回答：${text}` : text))
 }
 
-function HostNote({ item, partnerName }) {
+// A failed turn shows what happened and what to do; the provider's raw text is only copied on request.
+function HostNote({ item, partnerName, onFailureAction, onRetry, onCopy }) {
   const { content } = item.message
   if (item.kind === 'error') {
+    const classified = content.kind === 'turn-failed' ? turnFailure(content, item.message.engine) : null
+    if (classified) {
+      return h('div', { className: 'pc-error pc-error-guided', role: 'note', 'data-seq': item.message.seq, 'data-kind': classified.kind },
+        h(AlertIcon),
+        h('div', { className: 'pc-error-body' },
+          h('div', { className: 'pc-error-title' }, classified.title),
+          classified.hint ? h('div', { className: 'pc-error-hint' }, classified.hint) : null),
+        content.message && onCopy ? h(IconButton, { label: '复制错误信息', onClick: () => onCopy(content.message) }, h(CopyIcon)) : null,
+        onRetry ? h(Button, { className: 'pc-error-action', onClick: onRetry }, '重试') : null,
+        onFailureAction ? h(Button, { className: 'pc-error-action', onClick: () => onFailureAction(classified.action.id) }, classified.action.label) : null)
+    }
+    if (content.kind === 'turn-failed') {
+      return h('div', { className: 'pc-error', role: 'note', 'data-seq': item.message.seq }, h(AlertIcon), h('span', null, '这一轮没有完成'),
+        content.message && onCopy ? h(IconButton, { label: '复制错误信息', onClick: () => onCopy(content.message) }, h(CopyIcon)) : null,
+        onRetry ? h(Button, { className: 'pc-error-action', onClick: onRetry }, '重试') : null)
+    }
     const text = content.kind === 'send-failed' ? `消息未能发出：${content.message}`
       : content.kind === 'switch-failed' ? `没能换到 ${engineName(content.engine)}，消息还在排队：${content.message}`
-        : `这一轮出错：${content.message || content.code || '未知错误'}`
+        : `出错了：${content.message || content.code || '未知错误'}`
     return h('div', { className: 'pc-error', role: 'note', 'data-seq': item.message.seq }, h(AlertIcon), h('span', null, text))
   }
   if (item.kind === 'switch') return h(SwitchDivider, { item })

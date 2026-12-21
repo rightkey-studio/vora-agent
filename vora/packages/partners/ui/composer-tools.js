@@ -6,6 +6,28 @@ import { AttachmentIcon, CheckIcon, ChevronIcon, CloseIcon, FileIcon, FolderAddI
 import { MENU_ROW, attachMenuHighlight } from './menu-highlight.js'
 
 const h = React.createElement
+
+/**
+ * Anchor for panels opened from the composer: the composer's top edge, the trigger's own left and width,
+ * so no panel covers the input row.
+ * @param {() => Element | null} element Reads the trigger.
+ * @returns {() => object | null} Anchor getter for a Positioner.
+ */
+export function composerAnchor(element) {
+  return () => {
+    const trigger = element()
+    const box = trigger?.closest('.pc-composer')
+    if (!box) return trigger ?? null
+    return {
+      contextElement: trigger,
+      getBoundingClientRect() {
+        const own = trigger.getBoundingClientRect()
+        const outer = box.getBoundingClientRect()
+        return new DOMRect(own.left, outer.top, own.width, outer.height)
+      },
+    }
+  }
+}
 const { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } = React
 
 const DEFAULT_EFFORT = 'default'
@@ -61,7 +83,7 @@ const pickerGroups = options => viewGroups(options).filter(group => group.items.
 // The thinking effort is the toolbar's own control, so the rows leave it out.
 // The trigger shows the model alone; the panel opens above the whole
 // composer, with the current model highlighted.
-function ModelPicker({ name, current, catalog, picks, pending, sessionEngine, busy, onOpen, onChoose, onFavorite, onOpenEngines }) {
+function ModelPicker({ name, current, catalog, picks, pending, sessionEngine, busy, tone, pickRequest, onOpen, onChoose, onFavorite, onOpenEngines }) {
   const container = useContext(PortalContainer)
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -69,6 +91,7 @@ function ModelPicker({ name, current, catalog, picks, pending, sessionEngine, bu
   const trigger = useRef(null)
   const input = useRef(null)
   const detach = useRef(null)
+  const lastPick = useRef(pickRequest)
   // Focus given back on closing keeps the ring only for a panel the keyboard opened (U-034), even when Esc closes it.
   const openedBy = useRef('keyboard')
   const giveBackFocus = useCallback(() => {
@@ -91,6 +114,15 @@ function ModelPicker({ name, current, catalog, picks, pending, sessionEngine, bu
     if (!next) setQuery('')
   }
 
+  useEffect(() => {
+    if (pickRequest === lastPick.current) return
+    lastPick.current = pickRequest
+    if (!busy) {
+      openedBy.current = 'pointer'
+      change(true)
+    }
+  }, [pickRequest])
+
   return h(Combobox.Root, {
     items: groups, filteredItems: groups, filter: null, open, onOpenChange: change, value: selected, inputValue: query,
     onInputValueChange: (value, details) => { if (details?.reason === 'input-change') setQuery(value) },
@@ -104,7 +136,7 @@ function ModelPicker({ name, current, catalog, picks, pending, sessionEngine, bu
     isItemEqualToValue: (item, value) => item.key === value?.key, itemToStringLabel: item => item?.name ?? '', itemToStringValue: item => item?.key ?? '',
   },
   h(Combobox.Trigger, {
-    ref: trigger, className: 'pc-select-trigger pc-model-trigger', 'data-variant': 'bar', 'data-pending': pending ? 'true' : undefined,
+    ref: trigger, className: 'pc-select-trigger pc-model-trigger', 'data-variant': 'bar', 'data-tone': tone, 'data-pending': pending ? 'true' : undefined,
     onPointerDown: () => { openedBy.current = 'pointer' }, onKeyDown: () => { openedBy.current = 'keyboard' },
     'aria-label': `模型：${name}`, 'aria-busy': busy ? 'true' : undefined, 'aria-disabled': busy ? 'true' : undefined,
   },
@@ -130,7 +162,8 @@ function ModelPicker({ name, current, catalog, picks, pending, sessionEngine, bu
             h(Combobox.List, null, (group, index) => h(React.Fragment, { key: group.value },
               index > 0 ? h(Combobox.Separator, { className: 'pc-menu-separator' }) : null,
               h(Combobox.Group, { items: group.items, className: 'pc-suggest-group' },
-                group.label ? h(Combobox.GroupLabel, { className: 'pc-suggest-label' }, group.label) : null,
+                // A chosen source already names its only group on the rail.
+                group.label && (search || view === ALL_VIEW || groups.length > 1) ? h(Combobox.GroupLabel, { className: 'pc-suggest-label' }, group.label) : null,
                 h(Combobox.Collection, null, item => {
                   const favorite = item.kind === 'model' && picks.favorites.some(row => routeKey(row.engine, row.provider, row.model) === item.key)
                   return h(Combobox.Item, { key: item.key, value: item, className: 'pc-model-row', [MENU_ROW]: '', 'data-kind': item.kind },
@@ -164,12 +197,13 @@ function ModelPicker({ name, current, catalog, picks, pending, sessionEngine, bu
 // a switch carries over. `onSwitchRegistered` hears of a switch the user has
 // just registered for the next message (`{ engine, model }` by name), so the
 // composer can say so for a moment; while it waits, the model name stays accented.
-export function ModelControls({ unavailable, call, chatId, onNotice, engineSwitch, modelChange, conversed, onSwitchRegistered, onOpenEngines }) {
+export function ModelControls({ unavailable, call, chatId, onNotice, engineSwitch, modelChange, conversed, onSwitchRegistered, onOpenEngines, onModelReady, pickRequest, onSetup }) {
   const [state, setState] = useState({ phase: 'loading', chatId, view: null, catalog: null, picks: null, permissions: null })
   const [detail, setDetail] = useState(null)
   const [confirmingFull, setConfirmingFull] = useState(false)
   const [busy, setBusy] = useState('')
   const [asking, setAsking] = useState(null)
+  const lastPick = useRef(pickRequest)
   // The dialog keeps its words while it closes.
   const asked = useRef(null)
   if (asking) asked.current = asking
@@ -204,6 +238,14 @@ export function ModelControls({ unavailable, call, chatId, onNotice, engineSwitc
     call('partners/model/describe', { chatId, engine, provider, model: modelId }).then(value => { if (live) setDetail(value) }, () => {})
     return () => { live = false }
   }, [chatId, engine, provider, modelId])
+  useEffect(() => {
+    onModelReady?.(!(state.phase === 'ready' && !modelId))
+  }, [state.phase, modelId])
+  useEffect(() => {
+    if (pickRequest === lastPick.current) return
+    lastPick.current = pickRequest
+    if (state.phase === 'ready' && !state.catalog.sources.some(source => source.models.length)) onSetup?.()
+  }, [pickRequest])
 
   if (state.phase !== 'ready') return unavailable?.(state.phase) ?? null
   async function change(kind, payload) {
@@ -259,7 +301,8 @@ export function ModelControls({ unavailable, call, chatId, onNotice, engineSwitc
   const effortOptions = detail ? [...(defaultEffort ? [] : [{ value: DEFAULT_EFFORT, label: '默认' }]), ...detail.efforts.map(effort => ({ value: effort.id, label: effort.name, ...(effort.id === defaultEffort ? { note: '默认' } : {}) }))] : []
   return h(React.Fragment, null,
     !sources.length ? unavailable('empty') : h(ModelPicker, {
-      name: modelName ?? '', current, catalog: state.catalog, picks: state.picks, busy: busy === 'model',
+      name: modelName || '选择模型', current, catalog: state.catalog, picks: state.picks, busy: busy === 'model',
+      tone: modelId ? undefined : 'caution', pickRequest,
       pending: state.view.pending ? engine : null, sessionEngine: state.view.engine,
       onOpen: read,
       onChoose: choose, onFavorite: favorite, onOpenEngines,
@@ -517,16 +560,18 @@ export function AddPicker({ call, chatId, busy, request, onInsert, onRemoveMenti
     }
   }
 
+  const addTrigger = React.useRef(null)
   return h(Autocomplete.Root, {
     items: groups, mode: 'none', open, onOpenChange: change, value: query, autoHighlight: 'always', itemToStringValue: item => item.insert ?? item.label,
     onValueChange: (value, details) => { if (details?.reason === 'input-change') setQuery(value) },
   },
   h(Hint, { label: '添加' },
     h(Autocomplete.Trigger, {
+      ref: addTrigger,
       className: 'pc-icon-button pc-composer-add', 'data-variant': 'soft', 'aria-label': '添加', 'aria-disabled': busy ? 'true' : undefined,
     }, h(PlusIcon))),
   h(Autocomplete.Portal, { container },
-    h(Autocomplete.Positioner, { className: 'pc-suggest-positioner', side: 'top', align: 'start', sideOffset: 8, collisionPadding: 12 },
+    h(Autocomplete.Positioner, { className: 'pc-suggest-positioner', anchor: composerAnchor(() => addTrigger.current), side: 'top', align: 'start', sideOffset: 8, collisionPadding: 12 },
       h(SuggestPanel, {
         label: '添加',
         groups,
@@ -619,6 +664,6 @@ export function SuggestingInput({ call, chatId, value, onText, inputRef, onKeyDo
     },
   }),
   h(Autocomplete.Portal, { container },
-    h(Autocomplete.Positioner, { className: 'pc-suggest-positioner', side: 'top', align: 'start', sideOffset: 8, collisionPadding: 12 },
+    h(Autocomplete.Positioner, { className: 'pc-suggest-positioner', anchor: composerAnchor(() => inputRef.current), side: 'top', align: 'start', sideOffset: 8, collisionPadding: 12 },
       h(SuggestPanel, { label: '命令与技能', groups, empty, keyboardSource: inputRef.current, onChoose: choose }))))
 }

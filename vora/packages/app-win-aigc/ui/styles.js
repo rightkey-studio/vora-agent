@@ -19,9 +19,9 @@ export const WIN_AIGC_CSS = `
   --wa-primary:var(--vora-primary);
   --wa-primary-hover:var(--vora-primary-hover,color-mix(in srgb,var(--vora-primary) 86%,var(--vora-on-primary)));
   --wa-on-primary:var(--vora-on-primary);
-  --wa-accent:var(--vora-accent);
-  --wa-on-accent:var(--vora-on-accent,#ffffff);
-  --wa-accent-soft:var(--vora-accent-soft,color-mix(in srgb,var(--wa-accent) 14%,transparent));
+  --wa-accent:var(--vora-primary);
+  --wa-on-accent:var(--vora-on-primary,#ffffff);
+  --wa-accent-soft:color-mix(in srgb,var(--vora-ink) 10%,transparent);
   --wa-link:var(--vora-accent-text);
   --wa-error:var(--vora-error);
   --wa-error-soft:var(--vora-error-soft,color-mix(in srgb,var(--wa-error) 12%,transparent));
@@ -448,19 +448,19 @@ export const WIN_AIGC_CSS = `
 
 /* Switch (DESIGN.md §6.5) */
 .wa-switch{
-  position:relative;flex:none;width:36px;height:20px;padding:0;border:0;
-  border-radius:var(--wa-radius-full);background:var(--wa-line2);
+  position:relative;flex:none;width:28px;height:16px;padding:0;border:0;
+  border-radius:var(--wa-radius-full);background:color-mix(in srgb,var(--vora-ink) 18%,transparent);
   transition:background-color var(--wa-fast);
 }
 .wa-switch::after{content:"";position:absolute;inset:-4px 0}
 .wa-switch[data-state="checked"]{background:var(--wa-accent)}
 .wa-switch:disabled{opacity:.4;cursor:default}
 .wa-switch-thumb{
-  display:block;width:16px;height:16px;border-radius:50%;
-  background:var(--wa-on-accent);box-shadow:0 1px 2px rgb(0 0 0 / 28%);
+  display:block;width:12px;height:12px;border-radius:50%;
+  background:var(--vora-elevate);box-shadow:0 1px 2px rgb(0 0 0 / 28%);
   transform:translateX(2px);transition:transform 180ms var(--wa-ease-enter);
 }
-.wa-switch-thumb[data-state="checked"]{transform:translateX(18px)}
+.wa-switch-thumb[data-state="checked"]{transform:translateX(14px);background:var(--vora-on-primary)}
 
 /* Popover sections: Env capsule, More params, Asset picker */
 .wa-popover-panel{padding:14px;display:flex;flex-direction:column;gap:12px}

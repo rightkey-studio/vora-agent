@@ -47,11 +47,11 @@
 .vora-plugins .builtin-tag { display:inline-flex; align-items:center; padding:1px 7px; border-radius:999px; font-size:11px; line-height:16px; font-weight:500; background:var(--vora-control); color:var(--vora-muted); }
 .vora-plugins .builtin-tag[data-tone=failed] { background:color-mix(in srgb, var(--vora-error) 14%, transparent); color:var(--vora-error); }
 .vora-plugins .builtin-tag[data-tone=conditional] { background:color-mix(in srgb, var(--vora-warning) 16%, transparent); color:var(--vora-warning); }
-.vora-plugins .builtin-tag[data-tone=preset] { background:var(--vora-accent-soft); color:var(--vora-accent-text); }
+.vora-plugins .builtin-tag[data-tone=preset] { background:transparent; box-shadow:inset 0 0 0 1px var(--vora-edge-card); color:var(--vora-muted); }
 
 .vora-plugins .builtin-phase-dot { width:7px; height:7px; border-radius:50%; background:var(--vora-faint); flex:none; }
 .vora-plugins .builtin-phase-dot[data-phase=loading],
-.vora-plugins .builtin-phase-dot[data-phase=unloading] { background:var(--vora-accent); }
+.vora-plugins .builtin-phase-dot[data-phase=unloading] { background:var(--vora-muted); }
 
 .vora-plugins .builtin-card-details { border-top:1px solid var(--vora-line); padding:10px 13px 12px; background:var(--vora-surface); display:flex; flex-direction:column; gap:8px; }
 .vora-plugins .builtin-entry-value { display:block; overflow-wrap:anywhere; font-family:var(--vora-font-mono); font-size:12px; line-height:18px; color:var(--vora-ink); }
@@ -65,4 +65,4 @@
 .vora-plugins .builtin-restart-note { margin:0; font-size:12px; line-height:17px; color:var(--vora-warning); }
 .vora-plugins .builtin-broken-note { margin:0; padding:7px 10px; border-radius:8px; background:color-mix(in srgb, var(--vora-error) 10%, transparent); color:var(--vora-error); font-size:12px; line-height:17px; overflow-wrap:anywhere; white-space:pre-line; }
 .vora-plugins .builtin-hint { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 8px; margin:0; font-size:12px; line-height:18px; color:var(--vora-muted); }
-.vora-plugins .builtin-jump { border:0; padding:0; background:transparent; color:var(--vora-accent-text); font:inherit; font-size:12px; cursor:pointer; text-decoration:underline; }
+.vora-plugins .builtin-jump { border:0; padding:0; background:transparent; color:var(--vora-ink); font:inherit; font-size:12px; cursor:pointer; text-decoration:underline; text-decoration-color:var(--vora-line-strong); }
