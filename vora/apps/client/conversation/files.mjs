@@ -5,9 +5,13 @@ export function projectFile(workspace, raw) {
     const normalized = raw.replaceAll('\\', '/')
     const owners = workspace.filter(item => (item.base && normalized.startsWith(item.base)) ||
       normalized.startsWith(item.path.replaceAll('\\', '/') + '/'))
+    if (owners.length === 0) {
+      const primary = workspace.find(item => item.base === './')
+      return primary ? projectFile(primary, raw) : null
+    }
     if (owners.length !== 1) return null
     const [owner] = owners
-    return projectFile(owner, normalized.startsWith(owner.base) ? normalized.slice(owner.base.length) : normalized)
+    return projectFile(owner, owner.base && normalized.startsWith(owner.base) ? normalized.slice(owner.base.length) : normalized)
   }
   if (!workspace?.path) return null
   const root = workspace.path.replaceAll('\\', '/').replace(/\/$/, '')

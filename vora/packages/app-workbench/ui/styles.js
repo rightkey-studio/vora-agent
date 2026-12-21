@@ -12,11 +12,11 @@ export const WORKBENCH_CSS = `
   --wb-press:var(--dsw-alias-interactive-bg-active,light-dark(rgb(23 28 38 / 9%),rgb(241 244 249 / 10%)));
   --wb-surface:var(--vora-surface,var(--dsw-alias-bg-layer-1,light-dark(#fff,#151c25)));
   --wb-inset:var(--vora-control,var(--dsw-alias-bg-layer-2,light-dark(#f7f8fa,#1c2633)));
-  --wb-accent:var(--vora-accent,var(--dsw-alias-state-business-primary,#3b76f6));
-  --wb-on-accent:var(--vora-on-accent,#fff);
+  --wb-accent:var(--vora-primary,var(--dsw-alias-state-business-primary,#3b76f6));
+  --wb-on-accent:var(--vora-on-primary,#fff);
   --wb-link:var(--vora-accent-text,var(--dsw-alias-link,light-dark(#245bdb,#8eafff)));
   /* The progress track under the meter's accent fill (DESIGN.md §2.3). */
-  --wb-accent-soft:var(--vora-accent-soft,color-mix(in srgb,var(--wb-accent) 14%,transparent));
+  --wb-accent-soft:color-mix(in srgb,var(--vora-ink) 10%,transparent);
   /* Selected rows and the active tab: neutral, a step deeper than hover; filter chips sit on ink 6% (DESIGN.md §2.3). */
   --wb-selected:var(--vora-selected,var(--dsw-alias-interactive-bg-active,rgba(127,127,127,.16)));
   --wb-filter:color-mix(in srgb,var(--wb-t1) 6%,transparent);
@@ -249,11 +249,11 @@ span.wb-num{font-size:12px}
 
 .wb-visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .wb-tags{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
-.wb-switch{position:relative;flex:none;width:36px;height:20px;padding:0;border:0;border-radius:10px;background:var(--wb-line2);transition:background-color var(--wb-fast) var(--wb-ease-out)}
+.wb-switch{position:relative;flex:none;width:28px;height:16px;padding:0;border:0;border-radius:10px;background:color-mix(in srgb,var(--vora-ink) 18%,transparent);transition:background-color var(--wb-fast) var(--wb-ease-out)}
 .wb-switch[data-state="checked"]{background:var(--wb-accent)}
 .wb-switch:disabled{opacity:.4;cursor:default}
-.wb-switch-thumb{display:block;width:16px;height:16px;border-radius:50%;background:var(--wb-on-accent);box-shadow:0 1px 2px rgb(0 0 0 / 30%);transform:translateX(2px);transition:transform var(--wb-base) var(--wb-ease-out)}
-.wb-switch-thumb[data-state="checked"]{transform:translateX(18px)}
+.wb-switch-thumb{display:block;width:12px;height:12px;border-radius:50%;background:var(--vora-elevate);box-shadow:0 1px 2px rgb(0 0 0 / 30%);transform:translateX(2px);transition:transform var(--wb-base) var(--wb-ease-out)}
+.wb-switch-thumb[data-state="checked"]{transform:translateX(14px);background:var(--vora-on-primary)}
 /* The customize dialog is the one wide modal: a fixed frame whose panes scroll. */
 .wb-dialog.wb-customize{display:flex;flex-direction:column;width:min(920px,calc(100% - 32px));height:min(640px,calc(100% - 32px));padding:0;overflow:hidden}
 .wb-customize-frame{display:flex;flex-direction:column;min-height:0;height:100%}

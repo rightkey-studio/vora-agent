@@ -144,6 +144,7 @@ test('switching from a project preserves only its own state; unknown outcomes su
       case 'host/status': return { state: 'ready' }
       case 'partners/projects': return { projects: [] }
       case 'workspaces/list': return { workspaces: [] }
+      case 'projects/list': return { projects: [] }
       case 'tasks/draft': return { id: 'project' }
       case 'draft/get': return saved.get(id) || { revision: 0, text: '' }
       case 'draft/save': {
@@ -223,6 +224,7 @@ test('rapid navigation waits for the final keystroke and ignores stale reads aft
         case 'partners/chat': return snapshot([])
         case 'partners/projects': return { projects: [] }
         case 'workspaces/list': return { workspaces: [] }
+      case 'projects/list': return { projects: [] }
         case 'draft/get': return chatId === 'slow' ? slow.promise : drafts.get(chatId) ?? { text: '', revision: 0 }
         case 'draft/save': {
           if (text === 'a') await first.promise

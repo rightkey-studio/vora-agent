@@ -15,16 +15,18 @@ async function prepare(request, root) {
   const second = await create('Beta')
   const ordinary = await request('tasks/draft', {})
   const paths = ['a', 'b'].map(name => join(root, name))
-  for (const path of paths) {
+  const projects = []
+  for (const [i, path] of paths.entries()) {
     mkdirSync(path)
     await request('workspace/register', { path })
+    projects.push(await request('projects/create', { name: 'proj-' + i, folders: [path] }))
   }
   const pair = [first.id, second.id]
   for (const [i, partnerId] of pair.entries()) {
     await request('partners/memory/user', { partnerId, text: 'user-' + i })
     await request('partners/projects/set', { partnerId, path: paths[i], linked: true })
-    const project = await request('tasks/draft', { workingDir: paths[i] })
-    assert.equal(project.project.path, paths[i])
+    const project = await request('tasks/draft', { projectId: projects[i].id })
+    assert.equal(project.project.folders[0].path, paths[i])
     assert.notEqual(project.id, ordinary.id)
   }
   for (const [i, partnerId] of pair.entries()) {
@@ -136,8 +138,9 @@ async function check({ request }, root, stage) {
   writeFileSync(join(repo, 'note.txt'), 'before\n')
   runGit(['add', 'note.txt'])
   runGit(['commit', '-m', 'init'])
-  const registered = await request('workspace/register', { path: repo })
-  const projectChat = await request('tasks/draft', { workingDir: repo })
+  await request('workspace/register', { path: repo })
+  const smokeProject = await request('projects/create', { name: 'smoke-repo', folders: [repo] })
+  const projectChat = await request('tasks/draft', { projectId: smokeProject.id })
   const projectChatId = projectChat.id
   await request('partners/send', { chatId: projectChatId, text: '#审批', clientId: randomUUID() }, signal)
   let projectState
@@ -169,9 +172,9 @@ async function check({ request }, root, stage) {
   assert.ok(diffText.includes('+Authorization: [redacted]'))
   assert.ok(!diffText.includes(diffSecret))
   await assert.rejects(request('workspace/changes/diff', { chatId: projectChatId, seq: summary.turns[0].seq, index: 9 }, signal), { code: 'not-found' })
-  await request('workspace/remove', { workspaceId: registered.id })
-  await assert.rejects(request('workspace/changes', { chatId: projectChatId }, signal), { code: 'access-denied' })
-  await assert.rejects(request('workspace/changes/diff', { chatId: projectChatId, seq: summary.turns[0].seq, index: 0 }, signal), { code: 'access-denied' })
+  await request('projects/delete', { projectId: smokeProject.id })
+  await assert.rejects(request('workspace/changes', { chatId: projectChatId }, signal), { code: 'not-found' })
+  await assert.rejects(request('workspace/changes/diff', { chatId: projectChatId, seq: summary.turns[0].seq, index: 0 }, signal), { code: 'not-found' })
   console.log('Workspace snapshot changes and external command diff passed')
 }
 

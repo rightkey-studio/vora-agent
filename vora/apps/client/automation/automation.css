@@ -5,8 +5,7 @@
   width: 100%;
   height: 100%;
   color: var(--vora-ink);
-  background: var(--vora-glass-stage);
-  font: 400 14px/1.6 var(--vora-font);
+  font: 400 13px/1.5 var(--vora-font);
   overflow-wrap: anywhere;
   container-type: inline-size;
 }
@@ -20,9 +19,9 @@
   flex-wrap: wrap;
   gap: 12px;
 }
-.va-heading { padding-top: 28px; margin-bottom: 24px; }
-.va-heading h1 { font: 500 20px/28px var(--vora-font); margin: 0; }
-.va-manager h2, .va-manager h3 { font: 500 16px/24px var(--vora-font); margin: 0; }
+.va-manager .va-heading { justify-content: flex-end; padding-top: 20px; margin-bottom: 16px; }
+.va-heading h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
+.va-manager h2, .va-manager h3 { font: 600 16px/1.35 var(--vora-font); margin: 0; }
 .va-new { display: inline-flex; }
 .va-new .vora-button[data-size="sm"] { height: 32px; padding: 0 12px; border-radius: 12px 0 0 12px; font-size: 13px; }
 .va-new .vora-button[data-size="sm"]:last-child { width: 32px; padding: 0; border-radius: 0 12px 12px 0; border-left: .5px solid var(--vora-line-strong); }
@@ -36,21 +35,21 @@
   height: 36px;
   padding: 0 10px;
   margin-bottom: 16px;
-  border-radius: 10px;
+  border-radius: var(--vora-radius-input);
   border: .5px solid var(--vora-line);
   color: var(--vora-muted);
 }
-.va-search:focus-within { border-color: var(--vora-accent); }
+.va-search:focus-within { border-color: var(--vora-focus); }
 .va-search .vora-input { flex: 1; background: transparent; outline: none; box-shadow: none; padding: 0; border: 0; font: inherit; height: 100%; }
 .va-empty { display: flex; align-items: center; flex-direction: column; padding: 48px 20px; text-align: center; color: var(--vora-muted); }
-.va-empty h2 { font: inherit; margin-bottom: 8px; }
+.va-empty h2 { font: 600 14px/1.5 var(--vora-font); color: var(--vora-ink); margin-bottom: 8px; }
 .va-empty .vora-button { margin-top: 16px; font: inherit; background: transparent; border: .5px solid var(--vora-line); }
 .va-clock { color: var(--vora-faint); margin-bottom: 12px; }
 .va-row {
   width: 100%;
   padding: 12px 16px;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--vora-radius-card);
   text-align: start;
   background: transparent;
   color: inherit;
@@ -75,7 +74,7 @@
 .va-entry > :first-child { min-width: 0; flex: 1 1 180px; }
 .va-manager p { white-space: pre-wrap; margin: 0; }
 .va-manager summary { cursor: pointer; }
-.va-manager li[data-current="true"] { font-weight: 600; color: var(--vora-accent-text); }
+.va-manager li[data-current="true"] { font-weight: 600; color: var(--vora-ink); }
 .va-output { max-height: 50vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.6 var(--vora-font-mono); }
 .va-manager [role="alert"] { color: var(--vora-error); padding: 12px; }
 @container (max-width: 720px) {
@@ -83,3 +82,4 @@
   .va-layout[data-panel="true"] .va-scroll { display: none; }
   .va-manager aside { width: 100%; border: 0; }
 }
+.va-clear-list { max-height: 200px; margin: 8px 0 0; padding: 0 0 0 16px; overflow: auto; color: var(--vora-muted); font-size: 13px; }

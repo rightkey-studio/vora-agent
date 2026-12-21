@@ -11,8 +11,8 @@ export const CSS = `
  --org-skeleton:var(--dsw-alias-bg-skeleton,light-dark(rgb(0 0 0 / 4%),rgb(255 255 255 / 8%)));
  --org-hover:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover,light-dark(rgb(43 33 24 / 6%),rgb(255 255 255 / 8%))));
  --org-active:var(--dsw-alias-interactive-bg-active,light-dark(rgb(43 33 24 / 10%),rgb(255 255 255 / 14%)));
- --org-accent:var(--vora-accent,var(--dsw-alias-state-business-primary,light-dark(#e76312,#fd8449)));
- --org-on-accent:var(--vora-on-accent,#fff);
+ --org-accent:var(--vora-primary,var(--dsw-alias-state-business-primary,light-dark(#e76312,#fd8449)));
+ --org-on-accent:var(--vora-on-primary,#fff);
  --org-selected:var(--vora-selected,var(--dsw-alias-interactive-bg-active,rgba(127,127,127,.16)));
  --org-link:var(--vora-accent-text,var(--dsw-alias-link,light-dark(#b74d0d,#fd8449)));
  --org-danger:var(--vora-error,var(--dsw-alias-state-error-primary,light-dark(#ec1313,#f25a5a)));

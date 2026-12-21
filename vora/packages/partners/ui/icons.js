@@ -2,7 +2,7 @@ import * as React from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
 import {
   AlertCircleIcon, ArrowDown01Icon, ArrowExpand01Icon, ArrowLeft01Icon, ArrowReloadHorizontalIcon, ArrowRight01Icon, ArrowShrink01Icon, ArrowUp02Icon,
-  AudioWave01Icon, Cancel01Icon, CancelCircleIcon, Attachment01Icon, CheckmarkCircle02Icon, Delete02Icon, File01Icon, Folder01Icon, FolderAddIcon as FolderAddShape, Idea01Icon, MoreHorizontalIcon, Search01Icon, StarIcon as StarShape, MessageQuestionIcon, Mic01Icon,
+  AudioWave01Icon, Cancel01Icon, CancelCircleIcon, Attachment01Icon, CheckmarkCircle02Icon, Copy01Icon, Delete02Icon, File01Icon, Folder01Icon, FolderAddIcon as FolderAddShape, Idea01Icon, MoreHorizontalIcon, Search01Icon, StarIcon as StarShape, MessageQuestionIcon, Mic01Icon,
   PencilEdit02Icon, PlusSignIcon, QuoteDownIcon, Settings02Icon, Tick02Icon, Upload04Icon, Wrench01Icon,
 } from '@hugeicons/core-free-icons'
 
@@ -23,6 +23,7 @@ export const ExpandIcon = icon(ArrowExpand01Icon, 14)
 export const ShrinkIcon = icon(ArrowShrink01Icon, 14)
 export const CloseIcon = icon(Cancel01Icon, 14)
 export const QuoteIcon = icon(QuoteDownIcon, 14)
+export const CopyIcon = icon(Copy01Icon, 14)
 export const EditIcon = icon(PencilEdit02Icon, 14)
 export const DeleteIcon = icon(Delete02Icon, 14)
 export const ChevronIcon = icon(ArrowDown01Icon, 14)

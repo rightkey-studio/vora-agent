@@ -117,7 +117,6 @@ const configSegment = name => (/^[A-Za-z0-9_-]+$/.test(name) ? name : `"${name.r
 const QUIET_EFFORTS = Object.freeze(['none', 'minimal'])
 // Cindy's auxiliary thread: nothing to approve, nothing to write, no native Goal loop.
 export const CODEX_AUXILIARY_POLICY = Object.freeze({ approvalPolicy: 'never', sandbox: 'read-only', config: Object.freeze({ 'features.goals': false }) })
-const EFFORT_NAMES = Object.freeze({ none: '不思考', minimal: '最少', low: '低', medium: '中', high: '高', xhigh: '超高' })
 const INSTRUCTIONS_MARKER = '<!-- teammate-runtime-context:'
 const MISSING_MESSAGE = 'Codex 里已经找不到这段对话。伙伴会按聊天记录接上一段新对话，这条消息需要再发一次。'
 
@@ -1066,7 +1065,7 @@ export class CodexEngine {
     const model = models.find(row => row.model === route.model)
     if (!model) return { efforts: [] }
     return {
-      efforts: (model.supportedReasoningEfforts ?? []).map(effort => ({ id: effort.reasoningEffort, name: EFFORT_NAMES[effort.reasoningEffort] ?? effort.reasoningEffort, ...(effort.description ? { description: effort.description } : {}) })),
+      efforts: (model.supportedReasoningEfforts ?? []).map(effort => ({ id: effort.reasoningEffort, name: effort.reasoningEffort, ...(effort.description ? { description: effort.description } : {}) })),
       ...(model.defaultReasoningEffort ? { defaultEffort: model.defaultReasoningEffort } : {}),
     }
   }

@@ -2,7 +2,7 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { PluginCard, SETTINGS_CSS, zh, en } from 'vora-preferences:controls'
 import { PLUGIN_GROUPS } from 'vora-plugins:groups'
-import { Button, Dialog, Select } from '../../../packages/ui/index.jsx'
+import { Button, Dialog, Select, Tooltip } from '../../../packages/ui/index.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 import './plugins.css'
 
@@ -320,7 +320,7 @@ function BuiltinCatalog({ catalog, lang, t, busy, restartPending, onToggleBuilti
         ariaLabel={aria}
         trailing={<>
           {entry.enabled && ['pending', 'loading', 'unloading'].includes(phase) && (
-            <span className="builtin-phase-dot" data-phase={phase} title={phaseLabel(phase, t)} aria-label={phaseLabel(phase, t)} />
+            <Tooltip label={phaseLabel(phase, t)}><span className="builtin-phase-dot" role="img" data-phase={phase} aria-label={phaseLabel(phase, t)} /></Tooltip>
           )}
           <StateTag kind={kind} label={stateText} />
         </>}

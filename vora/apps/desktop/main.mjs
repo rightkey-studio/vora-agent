@@ -321,8 +321,9 @@ function createWindow() {
       devTools: false, navigateOnDragDrop: false,
     },
   })
-  if (process.platform === 'win32') {
-    primary.setMenuBarVisibility(false)
+  if (process.platform === 'win32') primary.setMenuBarVisibility(false)
+  // macOS hides the traffic lights in full screen, so the renderer drops their clearance.
+  if (process.platform === 'win32' || process.platform === 'darwin') {
     primary.on('enter-full-screen', () => send({ type: 'desktop.fullscreen', fullscreen: true }))
     primary.on('leave-full-screen', () => send({ type: 'desktop.fullscreen', fullscreen: false }))
   }

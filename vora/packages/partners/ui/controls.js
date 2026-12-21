@@ -48,13 +48,20 @@ export function TooltipProvider({ children }) {
 export function PartnerSelect({ label, value, groups, onValueChange, busy = false, placeholder = '请选择', id, display = option => option.label, variant, tone }) {
   const container = React.useContext(PortalContainer)
   const [open, setOpen] = React.useState(false)
+  const trigger = React.useRef(null)
+  const [lift, setLift] = React.useState(6)
   const current = groups.flatMap(group => group.options).find(option => option.value === value)
-  return h(Select.Root, { value, onValueChange, open, onOpenChange: next => setOpen(next && !busy) },
-    h(Select.Trigger, { id, className: 'pc-select-trigger', 'data-variant': variant, 'data-tone': tone, 'aria-label': label, 'aria-busy': busy ? 'true' : undefined, 'aria-disabled': busy ? 'true' : undefined },
+  return h(Select.Root, { value, onValueChange, open, onOpenChange: next => {
+    // A toolbar select opens above the whole composer, not over its input row.
+    const box = variant === 'bar' ? trigger.current?.closest('.pc-composer') : null
+    if (next && box) setLift(trigger.current.getBoundingClientRect().top - box.getBoundingClientRect().top + 8)
+    setOpen(next && !busy)
+  } },
+    h(Select.Trigger, { ref: trigger, id, className: 'pc-select-trigger', 'data-variant': variant, 'data-tone': tone, 'aria-label': label, 'aria-busy': busy ? 'true' : undefined, 'aria-disabled': busy ? 'true' : undefined },
       h('span', { className: 'pc-select-value' }, h(Select.Value, { placeholder }, current ? display(current) : null)),
       h(Select.Icon, { asChild: true }, h(ChevronIcon, { className: 'pc-chevron' }))),
     h(Select.Portal, { container },
-      h(Select.Content, { className: 'pc-menu pc-select-content', position: 'popper', side: variant === 'bar' ? 'top' : 'bottom', align: 'end', sideOffset: 6, collisionPadding: 12 },
+      h(Select.Content, { className: 'pc-menu pc-select-content', position: 'popper', side: variant === 'bar' ? 'top' : 'bottom', align: 'end', sideOffset: variant === 'bar' ? lift : 6, collisionPadding: 12 },
         h(Select.Viewport, null, groups.map((group, index) => h(Select.Group, { key: group.label ?? index },
           index > 0 ? h(Select.Separator, { className: 'pc-menu-separator' }) : null,
           group.label ? h(Select.Label, { className: 'pc-menu-label' }, group.label) : null,

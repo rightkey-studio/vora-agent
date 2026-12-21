@@ -71,7 +71,40 @@ function Media({ doc, path, t }) {
   const props = { src: url, onError: () => setFailed(true) }
   if (doc.kind === 'image') return <img {...props} alt={path} />
   if (doc.kind === 'audio') return <audio {...props} controls aria-label={path} />
-  return <video {...props} controls aria-label={path} />
+  return <Video {...props} path={path} t={t} />
+}
+
+const clock = seconds => Number.isFinite(seconds) ? Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0') : '0:00'
+
+/** Video preview with the app's own controls: click or Space toggles, the bar seeks. */
+function Video({ src, onError, path, t }) {
+  const video = useRef(null)
+  const [state, setState] = useState({ playing: false, at: 0, length: 0 })
+  const sync = () => setState({ playing: !video.current.paused, at: video.current.currentTime, length: video.current.duration })
+  const toggle = () => { void (video.current.paused ? video.current.play() : video.current.pause()) }
+  const seek = event => {
+    const bar = event.currentTarget.getBoundingClientRect()
+    video.current.currentTime = Math.min(1, Math.max(0, (event.clientX - bar.left) / bar.width)) * (video.current.duration || 0)
+  }
+  const step = event => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    event.preventDefault()
+    video.current.currentTime += event.key === 'ArrowLeft' ? -5 : 5
+  }
+  return <div className="workspace-video">
+    <video ref={video} src={src} onError={onError} aria-label={path} playsInline preload="metadata" onClick={toggle}
+      onPlay={sync} onPause={sync} onTimeUpdate={sync} onLoadedMetadata={sync} />
+    <div className="workspace-video-bar">
+      <Tooltip label={state.playing ? t.pause : t.play}><Button size="icon" variant="ghost" aria-label={state.playing ? t.pause : t.play} onClick={toggle}>
+        <Icon name={state.playing ? 'pause' : 'play'} size={16} /></Button></Tooltip>
+      <div className="workspace-video-track" role="slider" tabIndex={0} aria-label={t.seek} aria-valuemin={0}
+        aria-valuemax={Math.round(state.length || 0)} aria-valuenow={Math.round(state.at)} aria-valuetext={clock(state.at)}
+        onPointerDown={seek} onKeyDown={step}>
+        <span style={{ width: (state.length ? state.at / state.length * 100 : 0) + '%' }} />
+      </div>
+      <small>{clock(state.at)} / {clock(state.length)}</small>
+    </div>
+  </div>
 }
 
 /** @param {object} props Project identity, localized labels and the shell's unsaved-change guard. */
@@ -173,7 +206,7 @@ export function Files({ project, visible, t, notify, revision, refresh, dirty, s
         <div className="project-line">
           <Button size="icon" variant="ghost" aria-label={t.close} disabled={saving} onClick={() => select('')}><Icon name="close" size={16} /></Button>
           <span className="project-name" title={path}>{path}</span>
-          {dirty && <span title={t.unsaved} aria-label={t.unsaved}>●</span>}
+          {dirty && <Tooltip label={t.unsaved}><span role="img" aria-label={t.unsaved}>●</span></Tooltip>}
           {doc?.kind === 'text' && <Button size="sm" id="workspace-save" disabled={!dirty} busy={saving} onClick={save}>{t.save}</Button>}
           <Menu trigger={<Button variant="ghost" size="icon" id="workspace-actions" aria-label={t.files}><Icon name="more" size={16} /></Button>}
             align="end" items={[

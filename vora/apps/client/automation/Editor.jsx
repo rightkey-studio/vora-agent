@@ -19,7 +19,7 @@ function timing(kind, data, weekdays) {
 }
 
 /** Edit only changed fields. Unchanged rules keep their pending occurrence and reserved chat. */
-export function Editor({ item, catalog, t, lang, close, submit, busy }) {
+export function Editor({ item, catalog, t, lang, close, submit, busy, touch }) {
   const [kind, setKind] = useState(item?.kind ?? 'at')
   const [days, setDays] = useState(item?.weekdays ?? [1])
   const [target, setTarget] = useState(item?.target.chatId ?? item?.target.kind ?? 'new_once')
@@ -36,7 +36,7 @@ export function Editor({ item, catalog, t, lang, close, submit, busy }) {
     if (target !== 'native' && JSON.stringify(destination) !== JSON.stringify(item?.target)) patch.target = destination
     submit(patch)
   }
-  return <form className="va-form" onSubmit={save}>
+  return <form className="va-form" onSubmit={save} onInput={touch} onChange={touch}>
     <header><h2>{item ? t.edit : t.add}</h2><Button variant="ghost" size="icon" aria-label={t.close} onClick={close}><Icon name="close" /></Button></header>
     <label>{t.name}<Input id="automation-title" name="title" required autoFocus maxLength={512} defaultValue={item?.title} /></label>
     <label>{t.prompt}<Textarea id="automation-prompt" name="prompt" rows={5} required maxLength={65536} defaultValue={item?.prompt} /></label>

@@ -85,7 +85,7 @@ export const STYLES = `
 .vora-account>.vora-account-avatar{grid-row:1/3;width:28px;height:28px;font-size:13px}
 @keyframes vora-avatar-wait{from{opacity:.55}to{opacity:1}}
 .vora-account-name{grid-column:2;grid-row:1;overflow:hidden;font-size:14px;font-weight:600;line-height:18px;text-overflow:ellipsis;white-space:nowrap}
-.vora-account-sub{grid-column:2;grid-row:2;overflow:hidden;color:var(--vora-muted,var(--dsw-alias-label-secondary));font-size:10px;line-height:13px;text-overflow:ellipsis;white-space:nowrap}
+.vora-account-sub{grid-column:2;grid-row:2;overflow:hidden;color:var(--vora-muted,var(--dsw-alias-label-secondary));font-size:12px;line-height:1.5;text-overflow:ellipsis;white-space:nowrap}
 .vora-account>.vora-account-credits{pointer-events:auto}
 .vora-account-credits{grid-column:3;grid-row:1/3;display:grid;place-items:center;box-sizing:border-box;width:28px;height:28px;min-height:28px;padding:0;border:0;border-radius:50%;corner-shape:round;background:transparent;cursor:pointer;transition:background-color var(--vora-duration-feedback,150ms)}
 .vora-account-credits:is(:hover,[data-state="open"]){background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover))}
@@ -99,10 +99,10 @@ export const STYLES = `
 .vora-credit-iris{flex:none}
 .vora-credit-iris-rim{stroke:rgb(0 0 0 / 35%)}
 /* Its menu is every menu's glass panel with the one gliding hover (U-044, U-103), the same as the sidebar's 更多. */
-.vora-account-menu{--pc-instant:180ms;--pc-ease-out:cubic-bezier(.16,1,.3,1);--pc-ease-in:cubic-bezier(.4,0,1,1);position:relative;z-index:70;box-sizing:border-box;display:flex;flex-direction:column;gap:4px;min-width:200px;padding:6px;border:1px solid var(--vora-edge-float,var(--dsw-alias-border-l1));border-radius:var(--vora-radius-card,16px);background:var(--vora-glass-panel,var(--dsw-alias-bg-layer-3));-webkit-backdrop-filter:var(--vora-glass-panel-filter,none);backdrop-filter:var(--vora-glass-panel-filter,none);box-shadow:var(--vora-glass-shadow,none);color:var(--vora-ink,var(--dsw-alias-label-primary));font-size:13px;transform-origin:var(--radix-dropdown-menu-content-transform-origin);animation:vora-pop-in var(--vora-pop-in,200ms ease-out)}
+.vora-account-menu{--pc-instant:180ms;--pc-ease-out:cubic-bezier(.16,1,.3,1);--pc-ease-in:cubic-bezier(.4,0,1,1);position:relative;z-index:70;box-sizing:border-box;display:flex;flex-direction:column;gap:2px;min-width:200px;padding:4px;border:1px solid var(--vora-edge-float,var(--dsw-alias-border-l1));border-radius:var(--vora-radius-card,16px);background:var(--vora-glass-panel,var(--dsw-alias-bg-layer-3));-webkit-backdrop-filter:var(--vora-glass-panel-filter,none);backdrop-filter:var(--vora-glass-panel-filter,none);box-shadow:var(--vora-glass-shadow,none);color:var(--vora-ink,var(--dsw-alias-label-primary));font-size:13px;transform-origin:var(--radix-dropdown-menu-content-transform-origin);animation:vora-pop-in var(--vora-pop-in,200ms ease-out)}
 .vora-account-menu[data-state="closed"]{animation:vora-pop-out var(--vora-pop-out,130ms ease-in) forwards;pointer-events:none}
 .vora-account-glide{position:absolute;left:0;top:0;z-index:0;border-radius:var(--vora-radius-input,10px);background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover));opacity:0;pointer-events:none}
-.vora-account-item{position:relative;z-index:1;box-sizing:border-box;display:flex;align-items:center;gap:8px;height:34px;padding:0 10px;border-radius:var(--vora-radius-input,10px);white-space:nowrap;cursor:pointer;outline:none}
+.vora-account-item{position:relative;z-index:1;box-sizing:border-box;display:flex;align-items:center;gap:8px;height:32px;padding:0 8px;border-radius:var(--vora-radius-button,12px);font-size:13px;line-height:1.5;white-space:nowrap;cursor:pointer;outline:none}
 .vora-account-item svg{flex:none;color:var(--vora-muted,var(--dsw-alias-label-secondary))}
 .vora-account-item-label{flex:1;min-width:0}
 .vora-account-item[data-disabled]{color:var(--vora-muted,var(--dsw-alias-label-secondary));cursor:default}
@@ -163,20 +163,16 @@ button.vora-source-toggle:hover{background:var(--vora-overlay,var(--dsw-alias-in
 .vora-source-fact-dots{height:0;border-bottom:1px dotted var(--vora-line,var(--dsw-alias-border-l1))}
 .vora-source-fact-value{font-variant-numeric:tabular-nums}
 .vora-source-links{display:flex;gap:4px;margin-left:-8px}
-.vora-source-link{height:26px;min-height:26px;padding:0 8px;border:0;border-radius:var(--vora-radius-input,10px);background:transparent;color:var(--vora-accent-text,var(--dsw-alias-link));font:inherit;font-size:12px;cursor:pointer}
+.vora-source-link{height:26px;min-height:26px;padding:0 8px;border:0;border-radius:var(--vora-radius-input,10px);background:transparent;color:var(--vora-ink,var(--dsw-alias-link));text-decoration:underline;text-decoration-color:var(--vora-line-strong);font:inherit;font-size:12px;cursor:pointer}
 .vora-source-link:hover{background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover))}
 .vora-source-meter{display:flex;flex-direction:column;gap:5px}
 .vora-source-meter-head{display:flex;justify-content:space-between;gap:12px;color:var(--vora-muted,var(--dsw-alias-label-secondary));font-variant-numeric:tabular-nums}
-.vora-source-meter-track{height:6px;border-radius:var(--vora-radius-full,9999px);background:var(--vora-accent-soft,var(--dsw-alias-bg-layer-2));overflow:hidden}
-.vora-source-meter-fill{display:block;height:100%;border-radius:inherit;background:var(--vora-accent,var(--dsw-alias-state-business-primary))}
+.vora-source-meter-track{height:6px;border-radius:var(--vora-radius-full,9999px);background:color-mix(in srgb,var(--vora-ink) 10%,transparent);overflow:hidden}
+.vora-source-meter-fill{display:block;height:100%;border-radius:inherit;background:var(--vora-ink)}
 .vora-source-switch{display:flex;align-items:center;gap:12px;margin-top:2px}
 .vora-source-switch-text{display:flex;flex:1;flex-direction:column;min-width:0;font-size:13px}
 .vora-source-switch-note{color:var(--vora-faint,var(--dsw-alias-label-tertiary));font-size:12px}
-.vora-switch{position:relative;flex:none;width:32px;height:18px;min-height:18px;padding:0;border:1px solid var(--vora-line-strong,var(--dsw-alias-border-l2));border-radius:var(--vora-radius-full,9999px);background:var(--vora-control,var(--dsw-alias-bg-layer-2));cursor:pointer;transition:background-color var(--vora-duration-feedback,150ms)}
-.vora-switch[data-state="checked"]{border-color:transparent;background:var(--vora-accent,var(--dsw-alias-state-business-primary))}
 .vora-switch[aria-busy]{cursor:progress;opacity:.6}
-.vora-switch-thumb{position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--vora-faint,var(--dsw-alias-label-tertiary));transition:transform var(--vora-duration-feedback,150ms)}
-.vora-switch[data-state="checked"] .vora-switch-thumb{transform:translateX(14px);background:var(--vora-on-accent,var(--dsw-alias-label-primary-inverted))}
 .vora-sources :focus,.vora-sources :focus-visible{outline:none}
 @keyframes vora-pop-in{from{opacity:0;transform:scale(.9)}}
 @keyframes vora-pop-out{to{opacity:0;transform:scale(.95)}}
