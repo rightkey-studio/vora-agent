@@ -76,6 +76,16 @@ function stripComments(source) {
   return out
 }
 
+/**
+ * List the literal module specifiers a JavaScript or TypeScript source refers to, ignoring comments.
+ * @param {string} source
+ * @returns {Array<{ rule: 'static-import' | 'dynamic-import' | 'cjs-require', specifier: string }>}
+ */
+export function moduleSpecifiers(source) {
+  const code = stripComments(source)
+  return IMPORT_PATTERNS.flatMap(({ rule, re }) => [...code.matchAll(re)].map(match => ({ rule, specifier: match[1] })))
+}
+
 function isForbiddenSpecifier(specifier) {
   return FORBIDDEN_PACKAGE_RE.test(specifier) || FORBIDDEN_RELATIVE_RE.test(specifier)
 }
@@ -102,14 +112,8 @@ function checkSourceFile(filePath, rootForDisplay, violations) {
   const code = stripComments(raw)
   const rel = relative(rootForDisplay, filePath).replaceAll('\\', '/')
 
-  for (const { rule, re } of IMPORT_PATTERNS) {
-    re.lastIndex = 0
-    for (const match of code.matchAll(re)) {
-      const specifier = match[1]
-      if (isForbiddenSpecifier(specifier)) {
-        violations.push({ file: rel, rule, detail: specifier })
-      }
-    }
+  for (const { rule, specifier } of moduleSpecifiers(raw)) {
+    if (isForbiddenSpecifier(specifier)) violations.push({ file: rel, rule, detail: specifier })
   }
 
   FORBIDDEN_CORDIS_CALL_RE.lastIndex = 0

@@ -3256,6 +3256,9 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 规则类字段在 `package.json` 里没有默认值，发布的文本在 `packages/partners/prompts/rules.json`。设置页要显示并能恢复默认，Host 必须把它填进字段默认值。
 - 规则：把插件改成进程内模块时，同一次改动里逐个核对原 `ctx.get('<服务名>')`、RPC 通道和检查脚本。`ctx.get` 取不到服务时返回空，不会报错；没有一并迁移的检查会全部失败，从而失去提醒作用。
 - Host 新增跨包引用时，要同时加进[暂存清单](../../../independent/package.mjs)和[打包清单](../../../independent/builder-config.mjs)。漏掉任意一份，源码检查和运行时冒烟仍会通过，但打包后的应用启动即报 `host-closed`。`verify-installer.test.mjs` 从桌面与 Host 入口沿引用核对两份清单。
+- `app.asar` 里的模块解析不到 `Resources/runtime/node_modules`。它们导入的第三方包由 `package.mjs` 按各包的 `dependencies` 连同传递依赖放进 `app/node_modules`，再由打包清单里单独的一项带入；electron-builder 会忽略主清单里的根 `node_modules`。只给页面用的库放 `devDependencies`，否则会随安装包发布。伙伴核心直接导入 `js-yaml` 时漏了这一步，安装包离开仓库即报 `ERR_MODULE_NOT_FOUND` 和 `host-closed`。
+- 开发版 `.app` 位于 `vora/.build/` 下，会沿上级目录找到 `vora/node_modules`，因此能启动不代表包是完整的。[安装包校验](../../../independent/verify-installer.mjs)从各进程入口沿导入核对包内文件，不受上级目录影响；新增按路径启动的进程或 Worker 时，把入口加进其中的 `PROCESS_ENTRIES`。启动验收要把 `.app` 复制到仓库以外，并用全新的 `VORA_INDEPENDENT_HOME`。
+- `dev:mac` 带 `--skip-verify`，不会执行这项校验。改动打包内容后，用不带该参数的 `node vora/scripts/package.mjs mac-arm64 --dir` 验证。`packages/account` 和 `packages/theme` 的页面源码曾被整包带入，其中的 `--dsw-*` 样式变量让正式打包停在官方界面检查；现在由 `package.mjs` 的 `CLIENT_SOURCES` 排除。
 - 回归验证：`node --test vora/apps/host/app-capabilities.test.mjs vora/packages/migration/migration.test.mjs`，以及 `apps/host/plugins/smoke.mjs`、`independent/preferences-test.mjs`。
 
 ## KB-335：主窗口拒绝全部网页权限时，复制按钮也会失效
@@ -3277,7 +3280,28 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 打包输出放在 `/private/tmp` 时 electron-builder 会拒绝，临时验证包应放在 `vora/.build` 下的独立目录。
 - 回归验证：`check-partner-queue.mjs`、`check-partner-codex-engine.mjs`、`check-partner-engine.mjs`、`check-voice-port.mjs`、`node --test vora/apps/client/conversation/*.test.mjs`，以及对打包运行时执行的 `vora/apps/client/conversation/host-smoke.mjs`。
 
-## KB-337：上游出厂默认模型不代表用户的选择，账号头像不能只信响应类型
+## KB-337：提示气泡会吃掉第一次 Esc
+
+- 适用范围为所有使用公用 Tooltip 的 Radix 面板。在 macOS arm64 打包应用里用原生按键验证，Windows 未验证。
+- 症状：指针停在快捷键速查的关闭按钮上时按 Esc，面板不关，要再按一次。自检停在 `keyboard-menu`，是否出现取决于鼠标位置。
+- 根因：Radix 只把 Esc 交给最上面的浮层，而 `Tooltip.Content` 会把自己登记为一层。气泡可见时，第一次 Esc 只关掉气泡。
+- 规则：提示统一用 [tip.mjs](../../../packages/ui/tip.mjs)，不直接用 Radix 的 `Tooltip.Content`。它只借用 Radix 的触发与定位，不登记浮层；收到 Esc 时自己消失，不拦截事件。
+- 按键注入另有环境因素：窗口不在前台时，Chromium 会丢弃 `sendInputEvent` 的按键。自检用 `Emulation.setFocusEmulationEnabled` 固定焦点；渲染进程重启后要重新设置。
+- 全新目录没有默认模型时发送按钮不可用。自动化发送前先选模型，不要归因于焦点或选择器。
+- 没有消息的新对话不在 `tasks/list` 里。判断“当前对话是否属于某个项目”要用当前对话的 `projectId`，查任务列表会漏掉草稿对话；删除或归档项目后曾因此停在已不存在的对话里。
+- 回归验证：`node --test vora/packages/ui/index.test.mjs`，以及打包应用的 `independent/desktop-test.mjs`。
+
+## KB-338：淡出中的登录舞台仍算弹窗，焦点会丢在 `body`
+
+- 适用范围为[账号舞台](../../../packages/account/client.source.js)及其下面的界面。在 macOS arm64 打包应用验证，Windows 未验证。
+- 症状：启动后焦点在 `body`，直接打字没有反应；自检偶尔停在 `workspace-terminal`，终端已显示提示符却没有焦点。
+- 根因：舞台淡出的 240 毫秒内仍是 `role=dialog`，还在拦截按键与焦点。输入框和终端只在自己就绪时聚焦一次，看到有弹窗就跳过，舞台离开后没有人补上。
+- 失败方案：延长等待时间。焦点已经丢了，等多久都不会回来。
+- 规则：带退场动画的遮挡层从开始退场起就要去掉弹窗角色并设为 `inert`。被它挡住的界面用 [useGateClear](../../../apps/client/gate.mjs) 得知它已离开，再补上聚焦或打开自己的弹窗。
+- 复现方法：把 `vora-stage-out` 临时改为 3000 毫秒，偶发失败会变成必现。偶发的焦点问题先记录 `focusin`、`focusout` 与弹窗出现和离开的时间，再调整动画时长验证。
+- 回归验证：打包应用自检的 `renderer-restart` 检查输入框重新获得焦点，`workspace-terminal` 检查终端焦点。
+
+## KB-339：上游出厂默认模型不代表用户的选择，账号头像不能只信响应类型
 
 - 适用范围为[默认模型](../../dsh-plugin/assistant.md#默认模型)和[头像下载](../../../apps/host/account-avatars.mjs)。规则由下列检查覆盖，Windows 未验证。
 - 上游基础配置写死 `deepseek-official / deepseek-flash`，用户登录 DeepSeek 账号后也不会改。设置页直接显示 `agentDefaultModel.currentSelection()` 时，没登录的用户会看到一个报错的“默认模型”，而新任务实际已经落到其他引擎。KB-326 只挡住了发送，没有解决显示。

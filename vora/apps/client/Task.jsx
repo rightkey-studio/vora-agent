@@ -1,4 +1,5 @@
 import { useGeneral } from './general/index.jsx'
+import { useGateClear } from './gate.mjs'
 import { nativeMenuShortcut, shortcutLabel } from './general/preferences.mjs'
 import { Examples, modelSession } from './account/index.jsx'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -165,10 +166,11 @@ export function Task({ onContext, edits, lang, openProviders, settingsOpen, visi
   useLayoutEffect(() => {
     if (ready) onContext?.({ chatId: id, project: workspace && { ...workspace, projectId: chat.task.project.id }, projectId: chat?.task?.project?.id })
   }, [onContext, ready, id, workspace, chat?.task?.project?.id])
+  const uncovered = useGateClear()
   useLayoutEffect(() => {
     if (ready) document.body.dataset.ready = 'yes'
-    if (visible && ready && !sending && !document.querySelector('[role="dialog"]')) input.current?.focus({ preventScroll: true })
-  }, [visible, compact, ready, sending, id, edit?.phase])
+    if (visible && ready && uncovered && !sending && !document.querySelector('[role="dialog"]')) input.current?.focus({ preventScroll: true })
+  }, [visible, compact, ready, uncovered, sending, id, edit?.phase])
   useLayoutEffect(() => { pinned.current = true; before.current = null; setMention(null) }, [id])
   useLayoutEffect(() => {
     const node = scroll.current

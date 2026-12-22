@@ -3,6 +3,7 @@ import React, { createContext, forwardRef, useCallback, useContext, useEffect, u
 import { ContextMenu as Context, Dialog as Modal, DropdownMenu as Dropdown, ScrollArea as Scroll, Select as Choice, Toast as Notice, Tooltip as Hint } from 'radix-ui'
 import { Icon } from '../icons/index.jsx'
 import { attachMenuHighlight } from './menu-highlight.mjs'
+import { Tip } from './tip.mjs'
 import '../design-tokens/index.css'
 import './controls.css'
 
@@ -62,12 +63,7 @@ export function Keys({ keys }) {
 /** The trigger must accept a ref. Its accessible name remains available without hover. `keys` adds the shortcut's keycaps. */
 export function Tooltip({ label, children, side = 'top', keys }) {
   if (!label) return children
-  return <Hint.Root>
-    <Hint.Trigger asChild>{children}</Hint.Trigger>
-    <Hint.Portal><Hint.Content className="vora-pop vora-tooltip" side={side} sideOffset={6} collisionPadding={8}>
-      {label}{keys && <Keys keys={keys} />}
-    </Hint.Content></Hint.Portal>
-  </Hint.Root>
+  return <Tip className="vora-pop vora-tooltip" side={side} label={<>{label}{keys && <Keys keys={keys} />}</>}>{children}</Tip>
 }
 
 function Highlight() {

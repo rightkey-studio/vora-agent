@@ -246,6 +246,8 @@ export function createBuilderConfig(options) {
       '!**/*.tsbuildinfo',
       '!**/*.m',
       '!**/node_modules/**',
+      // electron-builder ignores a root node_modules in the list above; package.mjs stages exactly what the app needs.
+      { from: 'node_modules', to: 'node_modules', filter: ['**/*', '!**/*.map'] },
     ],
     extraResources,
     mac: {

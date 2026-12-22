@@ -28,6 +28,8 @@ import {
   verifyUpdateManifest,
   verifyChecksumFiles,
   verifyInstaller,
+  verifyModuleImports,
+  verifyNoOfficialUi,
 } from './verify-installer.mjs'
 
 const ENGINE_VERSION = release.upstream.tag.slice('dsh-v'.length)
@@ -161,6 +163,11 @@ function createSyntheticApp(t, { target = 'mac-arm64', useAsar = false, extraApp
       voraUnsigned: true,
     }, null, 2) + '\n',
     'apps/desktop/main.mjs': 'export const ok = true\n',
+    'apps/desktop/preload.cjs': "require('electron')\n",
+    'apps/host/child.mjs': 'export const ok = true\n',
+    'packages/app-skill-map/package.json': '{ "type": "module" }\n',
+    'packages/app-skill-map/scan-worker.js': 'export const ok = true\n',
+    'packages/migration/index.mjs': 'export const ok = true\n',
     'apps/host/protocol.json': JSON.stringify({
       version: 1,
       engine: release.upstream.commit,
@@ -284,6 +291,37 @@ test('verifyInstaller rejects official UI leaks in unpacked app/ and packed app.
     const fx = createSyntheticApp(t, { target: 'mac-arm64', useAsar, extraAppFiles })
     assert.throws(() => verifyInstaller(fx.appRoot), expected, `should reject ${label}`)
   }
+})
+
+test('verifyInstaller rejects app modules whose imports the package cannot resolve', t => {
+  const dependency = {
+    'node_modules/dep/package.json': JSON.stringify({ name: 'dep', exports: { '.': { import: './index.mjs', require: './index.cjs' }, './sub': './sub.mjs' } }),
+    'node_modules/dep/index.mjs': "export * from 'nested'\n",
+    'node_modules/dep/index.cjs': "require('./lib/loader')\n",
+    'node_modules/dep/lib/loader.js': "require('fs')\n",
+    'node_modules/dep/sub.mjs': 'export {}\n',
+    'node_modules/dep/node_modules/nested/package.json': JSON.stringify({ name: 'nested', main: 'lib/main' }),
+    'node_modules/dep/node_modules/nested/lib/main.js': 'module.exports = 1\n',
+  }
+  const child = (source, extra = dependency) => createSyntheticApp(t, { useAsar: true, extraAppFiles: { 'apps/host/child.mjs': source, ...extra } })
+  const accepted = child("import dep from 'dep'\nimport 'dep/sub'\nimport 'node:fs'\n// import 'commented'\nconst load = () => import('dep')\n")
+  assert.equal(verifyInstaller(accepted.appRoot).appModules, 8)
+
+  const without = name => Object.fromEntries(Object.entries(dependency).filter(([rel]) => !rel.startsWith(name)))
+  for (const [label, fx, expected] of [
+    ['a package only a parent directory provides', child("import yaml from 'js-yaml'\n"), /apps\/host\/child\.mjs -> js-yaml/],
+    ['a dynamic import', child("await import('absent')\n"), /child\.mjs -> absent/],
+    ['a require that neither the app nor the runtime provides', child("require('absent')\n"), /child\.mjs -> absent/],
+    ['an unexported subpath', child("import 'dep/private'\n"), /child\.mjs -> dep\/private/],
+    ['a missing entry file', child("import 'dep'\n", without('node_modules/dep/index.mjs')), /child\.mjs -> dep$/mu],
+    ['a missing transitive package', child("import 'dep'\n", without('node_modules/dep/node_modules')), /dep\/index\.mjs -> nested/],
+    ['a missing relative module', child("import './gone.mjs'\n"), /child\.mjs -> \.\/gone\.mjs/],
+    ['electron in the Host process', child("import 'electron'\n"), /child\.mjs -> electron/],
+  ]) assert.throws(() => verifyInstaller(fx.appRoot), expected, `should reject ${label}`)
+
+  const missingEntry = createSyntheticApp(t, { useAsar: false })
+  rmSync(join(missingEntry.resourcesDir, 'app', 'packages', 'app-skill-map', 'scan-worker.js'))
+  assert.throws(() => verifyInstaller(missingEntry.appRoot), /process entry packages\/app-skill-map\/scan-worker\.js/)
 })
 
 test('verifyInstaller accepts official UI detection patterns in the migration inventory', t => {
@@ -410,8 +448,8 @@ test('verifyInstaller validates artifacts directory with the update manifest, ni
 test('stageAppDirectory and builder-config include migration modules and brand.mjs without test files', async t => {
   const { stageAppDirectory } = await import('./package.mjs')
   const { pathToFileURL } = await import('node:url')
-  const { existsSync, readFileSync } = await import('node:fs')
-  const { matchesGlob, posix } = await import('node:path')
+  const { existsSync, readdirSync } = await import('node:fs')
+  const { matchesGlob, sep } = await import('node:path')
   const fx = createSyntheticApp(t, { target: 'mac-arm64', useAsar: false })
   const stagedApp = join(fx.root, 'staged-app')
   await stageAppDirectory({
@@ -457,18 +495,22 @@ test('stageAppDirectory and builder-config include migration modules and brand.m
   assert.ok(cfg.files.includes('packages/migration/**/*'), 'builder-config files must include packages/migration/**/*')
   assert.ok(cfg.files.includes('independent/brand.mjs'), 'builder-config files must include independent/brand.mjs')
 
-  // Follow relative imports from both process entries. Bare packages come from the runtime.
-  const packed = rel => cfg.files.some(glob => !glob.startsWith('!') && matchesGlob(rel, glob)) &&
-    !cfg.files.some(glob => glob.startsWith('!') && matchesGlob(rel, glob.slice(1)))
-  const missing = []
-  const visited = new Set(['apps/desktop/main.mjs', 'apps/host/child.mjs'])
-  for (const rel of visited) {
-    if (!existsSync(join(stagedApp, rel)) || !packed(rel)) { missing.push(rel); continue }
-    if (!/\.m?js$/u.test(rel)) continue
-    for (const [, specifier] of readFileSync(join(stagedApp, rel), 'utf8').matchAll(/\b(?:from|import)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/gu)) {
-      visited.add(posix.join(posix.dirname(rel), specifier))
-    }
-  }
-  assert.ok(visited.size > 50)
-  assert.deepEqual(missing, [], 'the packaged app contains every module it imports')
+  // Emulate the packed file list, then follow imports from every process entry.
+  const patterns = cfg.files.filter(entry => typeof entry === 'string')
+  const copied = cfg.files.filter(entry => typeof entry === 'object')
+  const packed = rel => copied.some(({ from }) => rel.startsWith(`${from}/`)) ||
+    (patterns.some(glob => !glob.startsWith('!') && matchesGlob(rel, glob)) &&
+      !patterns.some(glob => glob.startsWith('!') && matchesGlob(rel, glob.slice(1))))
+  const files = new Map(readdirSync(stagedApp, { recursive: true })
+    .map(file => file.split(sep).join('/'))
+    .filter(rel => packed(rel) && statSync(join(stagedApp, rel)).isFile())
+    .map(rel => [rel, { read: () => readFileSync(join(stagedApp, rel)) }]))
+  verifyNoOfficialUi(files)
+  writeFile(join(fx.runtimeDir, 'node_modules', 'sharp', 'package.json'), { name: 'sharp' })
+  assert.ok(verifyModuleImports(files, fx.runtimeDir) > 50)
+  assert.deepEqual(readdirSync(join(stagedApp, 'node_modules')).sort(), ['argparse', 'js-yaml'],
+    'only packages the Desktop and Host processes load are staged')
+
+  for (const rel of files.keys()) if (rel.startsWith('node_modules/')) files.delete(rel)
+  assert.throws(() => verifyModuleImports(files, fx.runtimeDir), /packages\/partners\/core\/partners\/memory\.js -> js-yaml/)
 })

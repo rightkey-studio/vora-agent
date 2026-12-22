@@ -44,8 +44,9 @@ function StageBrand() {
 // text field, so Tab has nowhere to go (U-034): left alone it would carry focus out of the page into the browser's UI.
 // Esc closes a stage that can be closed (`onEscape`); it is read here because a click on the stage's empty area leaves
 // focus on <body>, outside the stage, where the guard below swallows every key before any later listener.
-function useKeepInside(ref, onEscape) {
+function useKeepInside(ref, active, onEscape) {
   useEffect(() => {
+    if (!active) return undefined
     const outside = (event) => !ref.current?.contains(event.target)
     const holdFocus = (event) => { if (outside(event)) { event.stopImmediatePropagation(); ref.current?.querySelector('input, button')?.focus({ preventScroll: true }) } }
     const holdKey = (event) => {
@@ -56,7 +57,7 @@ function useKeepInside(ref, onEscape) {
     const guards = [['focusin', holdFocus], ['keydown', holdKey], ['keyup', holdKey]]
     for (const [type, listener] of guards) window.addEventListener(type, listener, true)
     return () => { for (const [type, listener] of guards) window.removeEventListener(type, listener, true) }
-  }, [ref, onEscape])
+  }, [ref, active, onEscape])
 }
 
 function PrimaryButton({ label, busy, onClick, quiet = false }) {
@@ -251,7 +252,7 @@ function Dismiss({ store }) {
 function Stage({ store, state, entering, closing, onClosed }) {
   const ref = useRef(null)
   const dismissible = state.prompting && !closing
-  useKeepInside(ref, dismissible ? store.dismissSignIn : null)
+  useKeepInside(ref, !closing, dismissible ? store.dismissSignIn : null)
   usePollWhileWaiting(store, Boolean(state.session?.waiting))
   const { current, leaving, swapped, settle } = useViewSwap(state)
   const [agreed, setAgreed] = useState(consent.read)
@@ -265,9 +266,8 @@ function Stage({ store, state, entering, closing, onClosed }) {
   return h('div', {
     ref,
     className: 'vora-stage',
-    role: 'dialog',
-    'aria-modal': 'true',
-    'aria-labelledby': 'vora-stage-title',
+    // While it fades out, the window under it already takes the pointer, the keys and the focus.
+    ...(closing ? { inert: '' } : { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'vora-stage-title' }),
     'data-entering': entering ? '' : undefined,
     'data-closing': closing ? '' : undefined,
     onAnimationEnd: (event) => { if (closing && event.target === ref.current) onClosed() },

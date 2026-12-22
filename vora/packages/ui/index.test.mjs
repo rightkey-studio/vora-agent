@@ -8,10 +8,11 @@ import { JSDOM } from 'jsdom'
 
 const dom = new JSDOM('<main></main>', { pretendToBeVisual: true })
 const { window } = dom
-for (const key of ['window', 'document', 'Node', 'HTMLFormElement', 'HTMLSelectElement', 'DocumentFragment', 'HTMLElement', 'CustomEvent', 'Event', 'MutationObserver', 'getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame']) {
+for (const key of ['window', 'document', 'Node', 'NodeFilter', 'HTMLFormElement', 'HTMLInputElement', 'HTMLSelectElement', 'DocumentFragment', 'Element', 'HTMLElement', 'CustomEvent', 'Event', 'MutationObserver', 'getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame']) {
   globalThis[key] = window[key]
 }
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
+globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
 registerHooks({
   load(url, context, next) {
     if (url.endsWith('.css')) return { format: 'module', shortCircuit: true, source: '' }
@@ -22,7 +23,7 @@ registerHooks({
 })
 const { act, createElement: h } = await import('react')
 const { createRoot } = await import('react-dom/client')
-const { UIProvider, Composer, Button, Message, Select, ToolCard } = await import('./index.jsx')
+const { UIProvider, Composer, Button, Dialog, Message, Select, ToolCard } = await import('./index.jsx')
 
 test('the composer preserves composition and modified Enter and submits ordinary Enter once', async () => {
   const root = createRoot(document.querySelector('main'))
@@ -59,5 +60,21 @@ test('a pending action retains focus and Select uses an accessible trigger', asy
   assert.equal(document.activeElement, button)
   assert.equal(button.getAttribute('aria-busy'), 'true')
   assert.equal(document.querySelector('[role=combobox]').getAttribute('aria-label'), '语言')
+  await act(() => root.unmount())
+})
+
+test('Escape closes the dialog while a tooltip inside it is visible', async () => {
+  const root = createRoot(document.querySelector('main'))
+  const changes = []
+  await act(() => root.render(h(UIProvider, null,
+    h(Dialog, { open: true, title: '快捷键', closeLabel: '关闭快捷键', onOpenChange: open => changes.push(open) }, '内容'))))
+  const close = document.querySelector('[aria-label=关闭快捷键]')
+  await act(() => close.focus())
+  const tooltip = document.querySelector('[role=tooltip]')
+  assert.match(tooltip.textContent, /关闭快捷键Esc/)
+  assert.equal(close.getAttribute('aria-describedby'), tooltip.id)
+  await act(() => { close.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })) })
+  assert.deepEqual(changes, [false])
+  assert.equal(document.querySelector('[role=tooltip]'), null)
   await act(() => root.unmount())
 })
