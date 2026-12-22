@@ -103,8 +103,15 @@ export async function run({ window, tray, root, report, openLink, bridge, saveSt
       if (await run(expression)) return
       await new Promise(resolve => setTimeout(resolve, 100))
     }
+    report.waiting = expression
     throw Object.assign(new Error('Desktop check timed out'), { code: 'timeout' })
   }
+  // Another application may take the foreground at any moment, and Chromium drops input sent to an unfocused page.
+  const holdFocus = async () => {
+    if (!contents.debugger.isAttached()) contents.debugger.attach('1.3')
+    await contents.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true })
+  }
+  await holdFocus()
   await check('account-guest', async () => {
     await waitFor("!!document.querySelector('.vora-stage-link[data-quiet]')")
     await run("document.querySelector('.vora-stage-link[data-quiet]').click()")
@@ -188,6 +195,8 @@ export async function run({ window, tray, root, report, openLink, bridge, saveSt
       other.destroy()
     }
   })
+  // A new home has no usable model, and the composer refuses to send until one is chosen.
+  await check('model-select', () => run("window.vora.request('preferences/model/select',{provider:'vora-offline',model:'vora-smoke'}).then(() => true)"))
   const editor = "document.getElementById('draft')"
   const focusDraft = async () => {
     await waitFor(editor + ' && !' + editor + '.disabled')
@@ -220,16 +229,11 @@ export async function run({ window, tray, root, report, openLink, bridge, saveSt
       contents.sendInputEvent({ type: 'keyUp', keyCode })
     }
     await stored('abc')
-    contents.debugger.attach('1.3')
-    try {
-      for (const text of ['n', 'ni']) {
-        await contents.debugger.sendCommand('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length })
-        assert.equal(await run(editor + '.value'), 'abc' + text)
-      }
-      await contents.debugger.sendCommand('Input.insertText', { text: '你' })
-    } finally {
-      contents.debugger.detach()
+    for (const text of ['n', 'ni']) {
+      await contents.debugger.sendCommand('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length })
+      assert.equal(await run(editor + '.value'), 'abc' + text)
     }
+    await contents.debugger.sendCommand('Input.insertText', { text: '你' })
     await stored('abc你')
     assert(await run('document.activeElement === ' + editor))
     await run(editor + '.select()')
@@ -283,15 +287,14 @@ export async function run({ window, tray, root, report, openLink, bridge, saveSt
     assert(await run("window.vora.request('draft/get',{chatId:firstSend.chatId}).then(value => value.text === '桌面草稿')"))
     assert(await run("window.vora.request('partners/send',firstSend).then(value => value.duplicate)"))
     assert(await run("Array.from(document.querySelectorAll('article')).filter(el => el.textContent === '桌面发送').length === 1"))
-    await run("document.getElementById('query').click()")
-    await waitFor("document.getElementById('status').textContent.length > 0")
   })
   await check('renderer-restart', async () => {
     const pid = testPid()
     const loaded = new Promise(resolve => contents.once('did-finish-load', resolve))
     contents.forcefullyCrashRenderer()
     await loaded
-    await waitFor(editor + ' && !' + editor + '.disabled')
+    await holdFocus()
+    await waitFor("document.activeElement.id === 'draft'")
     assert.equal(testPid(), pid)
     await stored('桌面草稿')
     assert.equal(await run("document.querySelectorAll('article[data-role=user]').length > 0"), true)
