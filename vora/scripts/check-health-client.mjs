@@ -1,4 +1,4 @@
-import { assistantAppsFixture } from './assistant-apps-fixture.mjs'
+import { watchChanges } from '../apps/client/product/watch.mjs'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -81,7 +81,7 @@ assert.equal(client.calendarRange('2199-12').to, '2199-12-31')
 assert.deepEqual(client.calendarRange('2028-02'), { from: '2028-01-30', to: '2028-03-11' })
 assert.equal(client.lunarLabel(new Date(2026, 8, 25)), '十五')
 assert.equal(client.lunarLabel(new Date(2026, 8, 11)), '八月')
-const assistantApps = await assistantAppsFixture(window)
+const assistantApps = { watchChanges }
 const summary = { plannedSets: 6, completedSets: 3 }
 const nutrition = { known: { protein_g: '25', carbohydrate_g: '60' }, covered: { protein_g: 1, carbohydrate_g: 2 }, unknownItems: 0, targets: { protein_g: { value: '50' }, carbohydrate_g: { value: '100' } } }
 const settle = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })

@@ -9,7 +9,7 @@ import { NO_CODEX } from './partner-host.mjs'
 
 // Partners on the real DSH engine: an official Web Host boots in a private
 // DSH_HOME/DSH_PLUGINS_HOME, a model stub records every request, and the
-// partner runtime of dsh-assistant drives real Agents. Phases run in their
+// partner runtime drives real Agents. Phases run in their
 // own processes so the second boot is a genuine Host restart.
 const script = fileURLToPath(import.meta.url)
 const [phase, root] = process.argv.slice(2)
@@ -17,7 +17,7 @@ const GLOBAL_MARKER = 'hx-global-memory-marker'
 
 if (!phase) {
   // Global memory is recognised by its source: the workspace instruction files.
-  const { isGlobalMemory } = await import('../packages/dsh-assistant/dsh/partner-engine.js')
+  const { isGlobalMemory } = await import('../packages/runtime-adapter/dsh-engine.mjs')
   assert.equal(isGlobalMemory({ source: { kind: 'agent-instructions', form: 'instructions' } }), true)
   for (const source of [{ kind: 'user' }, { kind: 'plugin', plugin: '@deepseek-ai/dsh-system-prompt' }, { kind: 'plugin:@dsh-plugins/dsh-assistant/handoff' }, { kind: 'skill-catalog' }]) assert.equal(isGlobalMemory({ source }), false, JSON.stringify(source))
   await checkCloseReleasesAgent()
@@ -51,7 +51,7 @@ if (!phase) {
 // that fails (a subscriber, a listener teardown) does not skip the others, and
 // a request arriving after close is answered at once.
 async function checkCloseReleasesAgent() {
-  const { DshEngine } = await import('../packages/dsh-assistant/dsh/partner-engine.js')
+  const { DshEngine } = await import('../packages/runtime-adapter/dsh-engine.mjs')
   const responders = {}
   const agentCtx = { systemPrompt: { getSectionOrder: () => 0, section() {} }, tools: { register() {}, guard() {} }, get: () => undefined, on: (name, handler) => { responders[name] = handler }, plugin: () => Promise.resolve() }
   let disposed = 0
@@ -91,7 +91,7 @@ async function checkCloseReleasesAgent() {
 // Host that cannot provide the plugin fails the session with a stable code,
 // and the next session imports again.
 async function checkClockComposition() {
-  const { DshEngine } = await import('../packages/dsh-assistant/dsh/partner-engine.js')
+  const { DshEngine } = await import('../packages/runtime-adapter/dsh-engine.mjs')
   const plugin = { name: 'hx-clock', apply() {} }
   let imports = 0
   let installed = false
@@ -181,9 +181,9 @@ async function runPhase(phase, root) {
       api = scope
     },
   })
-  const partnerRuntime = await import('../packages/dsh-assistant/dsh/partner-runtime.js')
-  await ctx.plugin(partnerRuntime, { root: join(process.env.DSH_PLUGINS_HOME, 'assistant'), codex: NO_CODEX })
-  const { registry, conductor } = ctx.get('assistantPartners')
+  const { createPartnersHost } = await import('../packages/runtime-adapter/partners-host.mjs')
+  const partners = createPartnersHost({ ctx, root: join(process.env.DSH_PLUGINS_HOME, 'assistant'), codex: NO_CODEX })
+  const { registry, conductor } = partners
   // Partners use the stub through their route; the Host default model stays untouched.
   const route = { engine: 'dsh', preset: 'standard', provider: 'hx-stub', model: 'hx-stub-model' }
 
@@ -261,7 +261,7 @@ async function runPhase(phase, root) {
       // The thinking suggestion on the real Host: once the turn has settled, one
       // request on the partner's model, its own system prompt and one user
       // message, no tools, the short budget, and nothing written to the timeline.
-      const { suggestions } = ctx.get('assistantPartners')
+      const { suggestions } = partners
       // DSH's default auxiliary model is DeepSeek's own; the check points the partner at the stub instead.
       assert.deepEqual(conductor.auxiliaryRoute(a.id), { engine: 'dsh', provider: 'deepseek-official', model: 'deepseek-v4-flash', chosen: false })
       registry.update(a.id, { capabilities: capabilities => ({ ...capabilities, auxiliary: { engine: 'dsh', provider: 'hx-stub', model: 'hx-stub-model' } }) })

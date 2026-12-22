@@ -3,23 +3,20 @@ import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-// Vora 连接: the Host session, its RPC surface, the Vora provider against a fake Vora, the first-frame gate and the
-// Client store, without a DSH Host.
+// Vora 连接: the Host session, its RPC surface, the Vora provider against a fake Vora and the Client store,
+// without a DSH Host.
 const home = mkdtempSync(join(tmpdir(), 'dsh-vora-check-'))
 process.env.DSH_PLUGINS_HOME = home
-const { VoraSession } = await import('../packages/dsh-vora/dsh/session.js')
-const { createRpcHandler } = await import('../packages/dsh-vora/dsh/rpc.js')
-const { mockProvider } = await import('../packages/dsh-vora/dsh/mock-provider.js')
-const { SignInError } = await import('../packages/dsh-vora/dsh/errors.js')
-const { CLIENT_ID, createVoraProvider } = await import('../packages/dsh-vora/dsh/vora-provider.js')
-const { DEFAULT_ORIGIN, providerName, voraOrigin } = await import('../packages/dsh-vora/dsh/config.js')
-const { deviceName, loadDevice } = await import('../packages/dsh-vora/dsh/device.js')
-const { SESSION_FILE } = await import('../packages/dsh-vora/dsh/paths.js')
-const { GATE_BOOT_ID, GATE_LAYER, GATE_LIVE_FLAG, RPC_CHANNEL } = await import('../packages/dsh-vora/dsh/contract.js')
-const { gateBootRows } = await import('../packages/dsh-vora/dsh/gate-boot.js')
-const { BOOT_HTML, BOOT_TITLE, BRAND_INNER, STAGE_CSS } = await import('../packages/dsh-vora/dsh/stage.js')
-const host = await import('../packages/dsh-vora/dsh/index.js')
-const { RequestError, createCall, createSessionStore } = await import('../packages/dsh-vora/dsh/session-store.js')
+const { VoraSession } = await import('../packages/account/session.js')
+const { createRpcHandler } = await import('../packages/account/rpc.js')
+const { mockProvider } = await import('../packages/account/mock-provider.js')
+const { SignInError } = await import('../packages/account/errors.js')
+const { CLIENT_ID, createVoraProvider } = await import('../packages/account/vora-provider.js')
+const { DEFAULT_ORIGIN, providerName, voraOrigin } = await import('../packages/account/config.js')
+const { deviceName, loadDevice } = await import('../packages/account/device.js')
+const { SESSION_FILE } = await import('../packages/account/paths.js')
+const { RPC_CHANNEL } = await import('../packages/account/contract.js')
+const { RequestError, createCall, createSessionStore } = await import('../packages/account/session-store.js')
 
 const deferred = () => { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b }); return { promise, resolve, reject } }
 const quietly = async (run) => { const error = console.error; console.error = () => {}; try { return await run() } finally { console.error = error } }
@@ -393,47 +390,6 @@ try {
     assert.equal((await quietly(() => handle('session/get', {}, aborted))).ok, false)
   }
 
-  { // Host wiring: the channel, and the entry stage's first frame on every page, signed in or not (it is the splash).
-    const listeners = {}, channels = {}
-    host.apply({ connection: { register(_ctx, channel, handler) { channels[channel] = handler } }, on(event, listener) { listeners[event] = listener } }, { provider: mockProvider })
-    assert.deepEqual(Object.keys(channels), [RPC_CHANNEL])
-    const render = () => { const table = []; listeners['webserver/index-inject'](table, {}); return table }
-    assert.deepEqual(render(), gateBootRows())
-    await channels[RPC_CHANNEL]('session/sign-in', EMAIL)
-    assert.deepEqual(render(), gateBootRows(), 'a signed-in page starts on the stage too')
-    await channels[RPC_CHANNEL]('session/sign-out', {})
-    const html = gateBootRows().find(row => row.kind === 'html').html
-    assert.match(html, new RegExp(`id="${GATE_BOOT_ID}"`))
-    assert.doesNotMatch(gateBootRows().map(row => row.text ?? row.html).join(''), /inert/, 'the gate never writes inert (KB-262)')
-    process.env.DSH_VORA_PROVIDER = 'mock'
-    assert.equal(host.createProvider(), mockProvider)
-    delete process.env.DSH_VORA_PROVIDER
-    assert.equal(host.createProvider().id, 'vora', 'the real Vora sign-in is the default')
-  }
-
-  { // The first frame is the live stage's own markup and CSS, so the handover does not move: same classes, same text.
-    const [style, cover] = gateBootRows()
-    assert.equal(style.text, STAGE_CSS.replaceAll('__GATE_LAYER__', String(GATE_LAYER)))
-    assert.doesNotMatch(style.text, /__GATE_LAYER__/)
-    assert.ok(cover.html.includes(BOOT_HTML) && cover.html.includes(BOOT_TITLE))
-    const source = readFileSync(new URL('../packages/dsh-vora/dsh/client.source.js', import.meta.url), 'utf8')
-    // The brand block is shared markup: the live stage pours BRAND_INNER into the same wrapper, every other class it writes.
-    assert.ok(BOOT_HTML.includes(`<div class="vora-stage-brand">${BRAND_INNER}</div>`) && source.includes('__html: BRAND_INNER'))
-    for (const name of BOOT_HTML.replace(BRAND_INNER, '').match(/vora-stage-[a-z]+/g)) assert.ok(source.includes(`'${name}'`), `the live stage renders ${name}`)
-    for (const row of gateBootRows()) assert.ok(!/<\/script|<\/style/i.test(row.text ?? row.html), `${row.kind} row must not close its element early`)
-  }
-
-  { // The boot script leaves the cover to a live gate that mounted before it ran (Desktop runs the rows late).
-    const script = gateBootRows().find(row => row.kind === 'script').text
-    const run = (live) => {
-      let removed = false
-      const window = live ? { [GATE_LIVE_FLAG]: true } : {}
-      new Function('window', 'document', script)(window, { getElementById: id => id === GATE_BOOT_ID ? { remove: () => { removed = true } } : null })
-      return removed
-    }
-    assert.equal(run(true), true); assert.equal(run(false), false)
-  }
-
   { // Client store: one user request at a time, reads never overtake it, errors in words with their field.
     const replies = []
     const call = (endpoint, payload) => { const reply = deferred(); replies.push({ endpoint, payload, reply }); return reply.promise }
@@ -507,7 +463,7 @@ try {
   }
 
   { // Model readiness: the official Models page's rule over the same remotes (KB-263).
-    const { accountModelsListed, anyUsable, joinProviders, keyRefs, createModelReadiness } = await import('../packages/dsh-vora/dsh/model-readiness.js')
+    const { accountModelsListed, anyUsable, joinProviders, keyRefs, createModelReadiness } = await import('../packages/account/model-readiness.js')
     const declared = [
       { provider: 'deepseek-official', settingsNs: 'llm-deepseek', settingsPath: [] },
       { provider: 'openai', settingsNs: 'llm-pi-ai', settingsPath: ['providers', 'openai'] },
@@ -569,41 +525,17 @@ try {
     assert.equal(racing.getSnapshot().status, 'missing', 'the latest read wins and the stale one is dropped')
   }
 
-  { // Onboarding: the official DeepSeek steps are shadowed by id, not removed, and nothing waits for a service first.
-    const source = readFileSync(new URL('../packages/dsh-vora/dsh/model-onboarding.js', import.meta.url), 'utf8')
-    assert.match(source, /const STEPS = \[\{ id: 'welcome-notice', order: -100 \}, \{ id: 'deepseek-official', order: 0 \}\]/)
-    assert.match(source, /const STEP_PRIORITY = -1/)
-    const registration = source.slice(source.indexOf('export function registerOnboarding'))
-    assert.ok(registration.indexOf("ctx.slots.inject('settings.onboarding'") < registration.indexOf('ctx.inject('), 'both steps register before the remotes are injected')
-    assert.match(source, /const SETTINGS_SERVICES = \['configForms', 'settingsScope'\]/, 'the readiness source binds on DSH 0.2 (Desktop) and Web DSH 0.1.5 alike')
-    assert.doesNotMatch(source, /\.inert\b|welcomeNoticeVersion/, 'the replacement neither blocks the shell nor writes the official acknowledgement')
-    assert.match(source, /const DESKTOP_ONBOARDING = \{ name: 'shell\.overlay', id: 'desktop-onboarding', priority: -1 \}/,
-      'Desktop\'s DeepSeek introduction is shadowed by its overlay id below the official priority')
-    assert.ok(registration.indexOf("ctx.slots.inject('shell.overlay'") < registration.indexOf('ctx.inject('), 'the introduction is shadowed before any remote is injected')
-  }
-
   { // The DeepSeek account row: a wallet reads as its currency and two decimals; no wallet is no figure.
-    const { formatWallet } = await import('../packages/dsh-vora/dsh/deepseek-account.js')
+    const { formatWallet } = await import('../packages/account/deepseek-account.js')
     assert.equal(formatWallet([{ currency: 'CNY', balance: '12.5' }, { currency: 'USD', balance: 3 }]), '¥ 12.50 · $ 3.00')
     assert.equal(formatWallet([]), null)
     assert.equal(formatWallet(undefined), null)
   }
 
-  { // Manifest: a platform plugin with a client that boots before the shell renders.
-    const manifest = JSON.parse(readFileSync(new URL('../packages/dsh-vora/package.json', import.meta.url), 'utf8'))
-    assert.equal(manifest.dsh.meta.id, 'vora'); assert.equal(manifest.dsh.meta.layer, 'platform')
-    assert.equal(manifest.dsh.client.immediately, true)
-    const source = readFileSync(new URL('../packages/dsh-vora/dsh/client.source.js', import.meta.url), 'utf8')
-    assert.match(source, /name: 'shell\.overlay'/); assert.match(source, /name: 'settings\.launcher', priority: LAUNCHER_PRIORITY/)
-    assert.doesNotMatch(source, /sidebar\.footer\.action/, 'the account lives in the launcher seat, not beside DeepSeek\'s menu')
-    assert.match(source, /ctx\.provide\('voraAccount'/)
-    assert.doesNotMatch(source, /\.inert\b/, 'the live gate never writes inert (KB-262)')
-  }
-
   const { checkAppBoundary } = await import('../independent/check-app-boundary.mjs')
   checkAppBoundary()
 
-  console.log('dsh-vora checks passed')
+  console.log('Vora account checks passed')
 } finally {
   rmSync(home, { recursive: true, force: true })
 }

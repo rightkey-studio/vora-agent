@@ -1,4 +1,4 @@
-import { partnerTools } from '../packages/dsh-assistant/core/engine/tools.js'
+import { partnerTools } from '../packages/partners/core/engine/tools.js'
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -50,7 +50,7 @@ export async function checkSettingsContracts() {
     assert.deepEqual((await rpc('partners/list', {})).partners.map(row => row.name), ['Vora', 'hx-test-新'])
     const id = created.id
     const home = registry.home(id).root
-    assert.equal(fs.readFileSync(join(home, 'SOUL.md'), 'utf8'), fs.readFileSync(new URL('../packages/dsh-assistant/core/partners/default-soul.md', import.meta.url), 'utf8'))
+    assert.equal(fs.readFileSync(join(home, 'SOUL.md'), 'utf8'), fs.readFileSync(new URL('../packages/partners/core/partners/default-soul.md', import.meta.url), 'utf8'))
 
     // Profile edits name the version they were made against; each change is one version more.
     let profile = await rpc('partners/profile', { partnerId: id })
@@ -293,7 +293,7 @@ export async function checkSettingsContracts() {
     assert.deepEqual([conductor.queue(id).paused, conductor.queue(id).inputs.map(row => row.clientId)], [true, ['hx-c3']])
     assert.equal(registry.messages(canonicalId).at(-1).content.reason, 'compact')
     assert.deepEqual(await rpc('partners/compact', { chatId: fresh.id }), { compacted: false })
-    const { isPartnerEndpoint } = await import('../packages/dsh-assistant/dsh/partner-rpc.js')
+    const { isPartnerEndpoint } = await import('../packages/partners/partner-rpc.js')
     assert.deepEqual([isPartnerEndpoint('partners/compact'), isPartnerEndpoint('partners/restart')], [true, false], 'compaction replaced the restart')
 
     // Pause, hide, pin, delete.

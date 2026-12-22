@@ -5,19 +5,13 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createCheckEnvironment } from './isolated-environment.mjs'
 
-// The contracts other plugins hold with the Assistant once Vora is a partner
-// (partners-plan §9, A-110): assistantMain resolves Vora's canonical session;
-// every step of hers and of other partners carries the clock the Main had, in
-// the zone of the browser the input was typed in (the chat, the companion);
-// product tools run only in a running turn of Vora's canonical session, a turn
-// the product page's companion opens included; the Main's rules (main.rules)
-// reach Vora's canonical session only and none of them is about voice (A-123);
-// other plugins take her model and run maintenance only through her; the
-// retired Main's sessions are hidden and refuse turns. A real Web Host with a
-// model stub; the maintenance executor and the workbench plugin are the
-// shipped modules (health and news share the same check and are covered by
-// their own checks with a stand-in assistantMain). Call's delegation is not
-// part of the first period (A-123).
+// What Vora's main task holds for the built-in Apps (apps/host/app-capabilities.mjs):
+// every step of hers and of other partners carries the clock, in the zone of
+// the browser the input was typed in; an App's tools run only in a running turn
+// of Vora's canonical session, a turn sent from an App page included; the main
+// rules (main.rules) reach Vora's canonical session only and none of them is
+// about voice (A-123); Apps take her model without opening her session. A real
+// Web Host with a model stub and the shipped workbench App.
 const script = fileURLToPath(import.meta.url)
 
 if (process.argv[2] === 'host') await host()
@@ -26,34 +20,22 @@ else {
   try {
     const child = spawnSync(process.execPath, [script, 'host'], { stdio: 'inherit', env: process.env, timeout: 300_000 })
     assert.equal(child.status, 0, 'host phase failed')
-    console.log('partner main passed: assistantMain resolves Vora\'s canonical session and its DSH Agent with SOUL and USER.md, refuses while Vora is paused, follows a rebuild with a new Agent and generation; the handoff in her first turn, each delivered input one message event; one clock reading on every step of Vora and another partner, in the browser zone the companion sends (invalid zones refused) and in the Host zone with the ask-to-clarify policy for an input without one; workbench tools only for a running turn of Vora\'s canonical session (the companion\'s turn included), refused for other partners, a project session and an idle Vora; main.rules in Vora\'s requests only, none about voice, user rewrites on the next request; her model route while paused; the context preview of her session with the clock as read-only runtime context and her last reading; the retired endpoints gone and the retired Main hidden and refusing turns; maintenance for her main task only')
+    console.log('partner main passed: Vora\'s canonical session runs on a DSH Agent and a rebuild gives her a new one, tools following; the handoff in her first turn, each delivered input one message event; one clock reading on every step of Vora and another partner, in the browser zone the App page sends (invalid zones refused) and in the Host zone with the ask-to-clarify policy for an input without one; workbench tools only for a running turn of Vora\'s canonical session, refused for other partners, a project session and an idle Vora; main.rules in Vora\'s requests only, none about voice, user rewrites on the next request; her model route while paused; the context preview of her session with the clock as read-only runtime context and her last reading, and its usage')
   } finally { isolation.remove() }
 }
 
 async function host() {
   const { startPartnerHost, callChunks, textChunks, flat, clockReadings, dateIn, STUB_PROVIDER, STUB_MODEL } = await import('./partner-host.mjs')
   const { createWorkbenchApp } = await import('../packages/app-workbench/index.mjs')
-  const workbench = {
-    name: 'app-workbench-bridge',
-    inject: ['assistantMain'],
-    apply(scope) {
-      const app = createWorkbenchApp({ pluginsRoot: process.env.DSH_PLUGINS_HOME, capabilities: scope.assistantMain })
-      scope.effect(() => () => app.close())
-    },
-  }
-  const { createPartnerRpc } = await import('../packages/dsh-assistant/dsh/partner-rpc.js')
-  const { createAssistantRpcHandler, HiEvaPreferences } = await import('../packages/dsh-assistant/dsh/index.js')
-  const { evaLiveAgent } = await import('../packages/dsh-assistant/dsh/main-partner.js')
-  const { registerMaintenance } = await import('../packages/dsh-assistant/dsh/maintenance.js')
-  const { readAssistantRules } = await import('../packages/dsh-assistant/dsh/context.js')
-  const retiredAgent = await import('../packages/dsh-assistant/dsh/agent.js')
+  const { createPartnerRpc } = await import('../packages/partners/partner-rpc.js')
+  const { readAssistantRules } = await import('../packages/partners/context.js')
   const root = join(process.env.DSH_HOME, '..')
   const project = join(root, 'project')
   fs.mkdirSync(project, { recursive: true })
-  const runtime = await startPartnerHost({ workingDirectory: root, plugins: [workbench] })
-  const { ctx, registry, conductor, scripts, steps, requests } = runtime
+  const runtime = await startPartnerHost({ workingDirectory: root })
+  const { ctx, registry, conductor, scripts, steps, requests, capabilities } = runtime
+  const workbench = createWorkbenchApp({ pluginsRoot: process.env.DSH_PLUGINS_HOME, capabilities })
   try {
-    const main = ctx.get('assistantMain')
     const eva = registry.getDefault()
     assert.equal(eva.name, 'Vora', 'the runtime gives a store without one its default partner')
     const evaHome = registry.home(eva.id)
@@ -63,14 +45,9 @@ async function host() {
     registry.appendMessage(eva.canonicalSessionId, { role: 'assistant', content: { text: 'hx-迁移前的回答' }, source: 'dsh' })
     const other = registry.create({ name: 'hx-test-其他伙伴' })
 
-    const binding = await main.resolveExisting()
-    assert.equal(binding.canonicalSessionId, eva.canonicalSessionId)
-    assert.equal(binding.partnerId, eva.id)
-    assert.equal(binding.agent, ctx.agents.get(binding.sessionId), 'the binding names the DSH Agent that runs Vora\'s canonical session')
-    assert.equal(registry.session(eva.canonicalSessionId).engineSessionId, binding.sessionId)
-    assert.equal(binding.generation, 1)
-    assert.equal(binding.persona, evaHome.readSoul().trim())
-    assert.equal(binding.userProfile, 'hx-用户资料：喜欢猫。')
+    await conductor.open(eva.id)
+    const evaAgent = () => ctx.agents.get(registry.session(eva.canonicalSessionId).engineSessionId)
+    const binding = { agent: evaAgent(), sessionId: evaAgent().id }
     const handoff = registry.pendingHandoff(eva.canonicalSessionId).content.handoff
 
     // Vora's first turn carries the handoff her first native session owed. An
@@ -117,7 +94,7 @@ async function host() {
       await assert.rejects(Promise.resolve().then(() => definition.execute(args, exec(projectAgent))), /正在进行的这一轮/, `${name} is refused for a project session`)
     }
     // A product that arrives while her Agent runs joins it in place, and leaves it when withdrawn.
-    const withdrawLate = main.provideCapabilities('hx-晚到的产品', { tools: [{ name: 'hx_late_tool', description: '晚到的工具', parameters: { type: 'object', properties: {}, additionalProperties: false }, execute: () => ({ ok: true }) }] })
+    const withdrawLate = capabilities.provideCapabilities('hx-晚到的产品', { tools: [{ name: 'hx_late_tool', description: '晚到的工具', parameters: { type: 'object', properties: {}, additionalProperties: false }, execute: () => ({ ok: true }) }] })
     assert.ok(ctx.tools.get('hx_late_tool', binding.agent), 'a late product tool is mounted on Vora\'s live Agent')
     assert.equal(ctx.tools.get('hx_late_tool', otherAgent), undefined)
     withdrawLate()
@@ -132,8 +109,7 @@ async function host() {
     assert.deepEqual(results.map(row => row.content.isError), [false], 'Vora\'s running turn uses the workbench tools')
 
     // The product page's companion is Vora's chat: it sends through the partner RPC, and the turn it opens uses the product tools.
-    const partners = ctx.get('assistantPartners')
-    const partnerRpc = createPartnerRpc(partners)
+    const partnerRpc = createPartnerRpc(runtime.partners)
     scripts.set('Vora', [() => callChunks('hx-eva-2', 'organizer_list_definitions', {}), () => textChunks('hx-小窗里看完了')])
     const companionTurn = runtime.nextEvent(eva.id, event => event.type === 'turn-end')
     await partnerRpc('partners/send', { chatId: eva.id, clientId: 'hx-companion-1', text: 'hx-小窗：看看工作台', timeZone: 'America/New_York' })
@@ -168,45 +144,30 @@ async function host() {
     fs.rmSync(join(process.env.DSH_PLUGINS_HOME, 'config.json'))
 
     // Her model for plugins that follow it, read without opening her session; the page's context preview reads her open session.
-    assert.deepEqual(main.modelRoute(), { provider: STUB_PROVIDER, model: STUB_MODEL })
-    const assistantRpc = createAssistantRpcHandler({ preferences: new HiEvaPreferences({ navigationFile: join(root, 'navigation.json') }), partners: () => partnerRpc, mainSession: () => evaLiveAgent(partners)?.session ?? null })
-    const preview = (await assistantRpc('context/preview', {})).value
+    assert.deepEqual(capabilities.resolveMainModel(), { engine: 'dsh', provider: STUB_PROVIDER, model: STUB_MODEL })
+    const preview = await runtime.partners.context.dispatch('context/preview')
     assert.ok(preview.sent.blocks.find(block => block.id === 'system').text.includes(mainRules[1].text), 'the preview shows what Vora\'s last request was sent')
     assert.equal(preview.preview.blocks.find(block => block.key === 'recordDestination').target, 'DSH 伙伴引擎 · Vora 主任务')
     const clockPreview = preview.preview.blocks.find(block => block.id === 'timeContext')
     assert.deepEqual([clockPreview.type, clockPreview.slot, clockPreview.editable, clockPreview.key], ['runtime', 'partner.time', false, undefined], 'the clock is shown as read-only runtime context, with no setting behind it')
     assert.equal(preview.sent.blocks.find(block => block.id === 'timeContext').text, clockReadings(steps.findLast(step => step.agentId === binding.sessionId).messages)[0], 'the preview shows the reading of her last step')
-    assert.ok((await assistantRpc('context/usage', {})).value.requests > 0)
-    for (const endpoint of ['status', 'main/resolve', 'main/history']) assert.equal((await assistantRpc(endpoint, {})).error.code, 'bad-request', `${endpoint} is gone`)
+    assert.ok((await runtime.partners.context.dispatch('context/usage')).requests > 0)
 
-    // The maintenance executor serves Vora's main task only; its jobs belong to her canonical session.
-    let maintenanceTool
-    await new Promise((resolve, reject) => ctx.inject(['tools', 'skills', 'webServer', 'sessions'], scope => registerMaintenance(scope, { root: join(root, 'maintenance-root'), home: join(root, 'maintenance-home'), main, mainAgent: () => evaLiveAgent(partners) }).then(() => { maintenanceTool = ctx.tools.get('plugin_maintenance', binding.agent); resolve() }, reject)))
-    const evaNow = (await main.resolveExisting()).agent
-    assert.deepEqual(await maintenanceTool.execute({ action: 'status' }, { agent: evaNow, signal: new AbortController().signal }), { jobs: [] })
-    await assert.rejects(maintenanceTool.execute({ action: 'status' }, { agent: otherAgent, signal: new AbortController().signal }), /Vora 的主任务/)
-
-    // A session of the retired Main's preset refuses every turn with the way to Vora.
-    const sections = []
-    retiredAgent.apply({ effect: register => register(), systemPrompt: { section: value => sections.push(value) } })
-    assert.deepEqual(retiredAgent.inject, ['systemPrompt'])
-    assert.throws(() => sections[0].text({}), error => error.message === retiredAgent.RETIRED_MAIN_MESSAGE && /Vora/.test(error.message))
-
-    // A rebuild gives Vora a new Agent: the binding, the generation and the tools follow it.
+    // A rebuild gives Vora a new Agent: the tools follow it.
     await conductor.rebuild(eva.id, { reason: 'compact' })
-    const rebuilt = await main.resolveExisting()
-    assert.notEqual(rebuilt.sessionId, binding.sessionId)
-    assert.equal(rebuilt.generation, 2)
+    const rebuilt = { agent: evaAgent() }
+    assert.notEqual(rebuilt.agent.id, binding.sessionId)
     for (const name of TOOLS) assert.ok(ctx.tools.get(name, rebuilt.agent), `${name} follows Vora to her new Agent`)
 
-    // A paused Vora takes no work from other plugins; plugins that only follow her model keep it.
+    // A paused Vora takes no input; Apps that only follow her model keep it.
     registry.setStatus(eva.id, 'paused')
-    await assert.rejects(main.resolveExisting(), error => error.code === 'partner-unavailable')
-    assert.deepEqual(main.modelRoute(), { provider: STUB_PROVIDER, model: STUB_MODEL })
+    await assert.rejects(conductor.send(eva.id, { text: 'hx-暂停时' }), error => error.code === 'partner-unavailable')
+    assert.deepEqual(capabilities.resolveMainModel(), { engine: 'dsh', provider: STUB_PROVIDER, model: STUB_MODEL })
     registry.setStatus(eva.id, 'active')
   } catch (error) {
     console.error('partner main host phase failed:', error)
     process.exitCode = 1
   }
+  await workbench.close()
   await runtime.stop()
 }

@@ -233,7 +233,7 @@ test('M7 adversarial #1: removing a required Host service or method rejects and 
     missingMethodDiff.dimensions.hostServices.missingMethods.push({
       service: 'llm',
       method: 'prepareCall',
-      sources: ['vora/packages/dsh-assistant/dsh/partner-engine.js'],
+      sources: ['vora/packages/runtime-adapter/dsh-engine.mjs'],
     })
     const resMethod = runCompatGate({ contractDiff: missingMethodDiff })
     assert.equal(resMethod.passed, false)

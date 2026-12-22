@@ -1,20 +1,12 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { join } from 'node:path'
-import { JSDOM } from 'jsdom'
 import { createCheckEnvironment } from './isolated-environment.mjs'
-import { installDom } from './partner-settings-client.mjs'
 import { scriptedEngine } from './partner-scripted-engine.mjs'
 
-const NO_SHORTCUTS = Object.freeze([])
-
 // The thinking suggestion: which turns get one, what the model is asked, how
-// failures and late answers are dropped, and the composer that shows it, on
-// the real partner store, conductor, RPC and generated client bundle over a
-// scripted engine.
+// failures and late answers are dropped, on the real partner store, conductor
+// and RPC over a scripted engine.
 const isolation = createCheckEnvironment('check-partner-suggestion')
-const require = createRequire(import.meta.url)
 const settle = (ms = 0) => new Promise(resolve => setTimeout(resolve, ms))
 async function until(predicate, label, ms = 5000) {
   const started = Date.now()
@@ -25,15 +17,15 @@ async function until(predicate, label, ms = 5000) {
 }
 
 try {
-  const { PartnerRegistry } = await import('../packages/dsh-assistant/core/partners/registry.js')
-  const { PartnerConductor } = await import('../packages/dsh-assistant/core/engine/conductor.js')
-  const { PartnerFeed } = await import('../packages/dsh-assistant/core/engine/feed.js')
-  const { PartnerSettings } = await import('../packages/dsh-assistant/core/engine/settings.js')
-  const { ModelPicks } = await import('../packages/dsh-assistant/core/engine/model-picks.js')
-  const { EngineError } = await import('../packages/dsh-assistant/core/engine/interface.js')
-  const { PartnerSuggestions, normalizeSuggestion, suggestionContext, suggestionPrompt, SUGGESTION_MAX_TOKENS } = await import('../packages/dsh-assistant/core/engine/suggestion.js')
-  const { createPartnerRpc } = await import('../packages/dsh-assistant/dsh/partner-rpc.js')
-  const { resolveAssistantSettings } = await import('../packages/dsh-assistant/dsh/config.js')
+  const { PartnerRegistry } = await import('../packages/partners/core/partners/registry.js')
+  const { PartnerConductor } = await import('../packages/partners/core/engine/conductor.js')
+  const { PartnerFeed } = await import('../packages/partners/core/engine/feed.js')
+  const { PartnerSettings } = await import('../packages/partners/core/engine/settings.js')
+  const { ModelPicks } = await import('../packages/partners/core/engine/model-picks.js')
+  const { EngineError } = await import('../packages/partners/core/engine/interface.js')
+  const { PartnerSuggestions, normalizeSuggestion, suggestionContext, suggestionPrompt, SUGGESTION_MAX_TOKENS } = await import('../packages/partners/core/engine/suggestion.js')
+  const { createPartnerRpc } = await import('../packages/partners/partner-rpc.js')
+  const { resolveAssistantSettings } = await import('../packages/partners/config.js')
 
   // The switch is on unless the user turns it off, and only a boolean turns it.
   assert.equal(resolveAssistantSettings({}).thinkingSuggestions, true)
@@ -234,120 +226,8 @@ try {
   engine.reply = async () => '把这个改动的测试也补上'
   await turnOf()
 
-  // The composer, as the user meets it.
-  const dom = new JSDOM('<!doctype html><html><body><div id="app"></div></body></html>', { url: 'http://127.0.0.1:19431/', pretendToBeVisual: true })
-  installDom(dom)
-  const React = require('react')
-  const { createRoot } = require('react-dom/client')
-  const h = React.createElement
-  const act = async action => { await action(); await settle(10) }
-  const calls = []
-  const connection = {
-    rpc: {
-      async call(_channel, endpoint, payload, signal) {
-        calls.push(endpoint)
-        if (!endpoint.startsWith('partners/')) {
-          const values = { 'navigation/get': { collapsed: { partners: false, apps: false } } }
-          return { ok: true, value: values[endpoint] ?? {} }
-        }
-        try { return { ok: true, value: await rpc(endpoint, structuredClone(payload), signal) } } catch (error) { return { ok: false, error: { code: error.code ?? 'error', message: error.message, details: {} } } }
-      },
-    },
-  }
-  const registrations = []
-  const disposers = []
-  const scope = {
-    connection,
-    sessions: { list: { getSnapshot: () => ({ ids: [], byId: {}, current: null }), subscribe: () => () => {} }, refresh: async () => {} },
-    workspaces: { list: { getSnapshot: () => ({ items: [], phase: 'ready' }), subscribe: () => () => {} } },
-    layout: { beginNavigation: () => new AbortController().signal, selectPanel() {} },
-    shortcuts: { catalog: { subscribe: () => () => {}, getSnapshot: () => NO_SHORTCUTS } },
-    locale: { bind: () => key => key },
-    remote: { session: {}, agentPresets: {} },
-    slots: {
-      entries: () => [],
-      subscribe: () => () => {},
-      inject(name, install) { if (name === 'main') [...install()] },
-      register(options, component) { registrations.push({ options, component }); return () => {} },
-    },
-    get: () => undefined,
-    effect(register) { disposers.push(register()) },
-  }
-  let definition
-  dom.window.__ModuleLoader__ = { load(value) { definition = value } }
-  new Function('window', readFileSync(new URL('../packages/dsh-assistant/dsh/client.js', import.meta.url), 'utf8'))(dom.window)
-  const primitives = { MarkdownText: props => h('div', null, props.text), Tooltip: props => props.children, Menu: () => null, Modal: () => null, Toast: () => null }
-  definition.factory(name => (name === '@deepseek-ai/dsh-client-ui-primitives' ? primitives : require(name))).apply({ provide() {}, inject(_names, activate) { activate(scope) } })
-  const panel = registrations.find(entry => entry.options.name === 'main' && entry.options.key === 'assistant-partner')
-  const $ = selector => document.querySelector(selector)
-  const root = createRoot(document.getElementById('app'))
-  try {
-    await act(async () => root.render(h(panel.component)))
-    await until(() => $('.pc-suggestion'), 'the suggestion of the finished turn')
-    const input = $('.pc-input')
-    const shown = () => $('.pc-suggestion-text')?.textContent ?? null
-    assert.equal(shown(), '把这个改动的测试也补上')
-    assert.equal(input.value, '', 'the suggestion is not part of the draft')
-    assert.equal(input.getAttribute('placeholder'), '', 'it stands where the placeholder was')
-    assert.equal($('.pc-suggestion-key').textContent, 'Tab')
-    assert.equal($('.pc-suggestion-key').getAttribute('aria-label'), 'Tab 填入建议：把这个改动的测试也补上', 'the name starts with the key it shows')
-    assert.equal($('.pc-composer-main').dataset.mode, 'call', 'the main button stays the voice call')
-    assert.equal(calls.filter(name => name === 'partners/suggestion').length, 1)
-    // The text sits over the toolbar at all times: nothing folds when focus leaves for a menu.
-    await until(() => $('.pc-composer-tools .pc-model-trigger[role="combobox"]'), 'the toolbar without focus')
-    assert.equal($('.pc-composer').hasAttribute('data-open'), false)
-    assert.equal($('.pc-composer [inert]'), null, 'no part of the composer is made inert')
-
-    const type = text => act(async () => {
-      input.focus()
-      Object.getOwnPropertyDescriptor(dom.window.HTMLTextAreaElement.prototype, 'value').set.call(input, text)
-      input.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
-    })
-    const key = (name, init = {}) => act(async () => { input.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...init })) })
-
-    // Typing hides it, emptying the draft shows it again; a modified Tab is not taking it.
-    await type('自己写')
-    assert.equal(shown(), null, 'typing hides the suggestion')
-    await type('')
-    assert.equal(shown(), '把这个改动的测试也补上', 'an emptied draft shows it again')
-    await key('Tab', { shiftKey: true })
-    await key('Tab', { isComposing: true })
-    assert.equal(input.value, '', 'Shift+Tab and an IME composition leave it')
-    assert.equal(calls.filter(name => name === 'partners/suggestion').length, 1, 'showing again asks nothing')
-
-    // Tab takes it into the draft and uses it up.
-    await key('Tab')
-    assert.equal(input.value, '把这个改动的测试也补上')
-    assert.equal(shown(), null)
-    await type('')
-    await settle(600)
-    assert.equal(shown(), null, 'a taken suggestion does not come back')
-
-    // The next turn: Enter on the empty composer sends the suggestion as it is.
-    await act(async () => { await turnOf() })
-    await until(() => shown() === '把这个改动的测试也补上', 'the next suggestion')
-    const sentBefore = engine.handles.at(-1).sent.length
-    await key('Enter')
-    await until(() => engine.handles.at(-1).sent.length === sentBefore + 1, 'the suggestion sent')
-    assert.equal(engine.handles.at(-1).sent.at(-1).text, '把这个改动的测试也补上')
-    assert.equal(input.value, '')
-    assert.equal(shown(), null, 'a running turn shows none')
-
-    // The key itself takes it too, and focus goes to the field.
-    engine.handles.at(-1).emit({ type: 'message', clientId: 'hx-a-last', role: 'assistant', content: { text: '好的' } })
-    engine.handles.at(-1).finish()
-    await until(() => shown(), 'the suggestion after the sent one')
-    await act(async () => $('.pc-suggestion-key').click())
-    assert.equal(input.value, '把这个改动的测试也补上')
-    assert.equal(document.activeElement, input)
-  } finally {
-    await act(async () => root.unmount())
-    for (const dispose of disposers) dispose?.()
-    dom.window.close()
-  }
-
   feed.close()
   await conductor.close()
   registry.close()
-  console.log('partner suggestion passed: on by default with a boolean switch, the last three exchanges cut as Cindy cuts them and quoted as data, one-line answers, the engine default auxiliary model until the partner chooses a listed one (a profile version that leaves the chain alone, unlisted ones shown unavailable), one request per completed turn shared by every ask, none after a stopped, failed, refused or running turn, a waiting decision, a queued input, a paused partner or the switch off, a late answer dropped, one retry for busy, timed-out or empty answers only, and the composer showing it where the placeholder is without touching the draft, hidden while typing, taken by Tab or its key, sent by Enter')
+  console.log('partner suggestion passed: on by default with a boolean switch, the last three exchanges cut as Cindy cuts them and quoted as data, one-line answers, the engine default auxiliary model until the partner chooses a listed one (a profile version that leaves the chain alone, unlisted ones shown unavailable), one request per completed turn shared by every ask, none after a stopped, failed, refused or running turn, a waiting decision, a queued input, a paused partner or the switch off, a late answer dropped, one retry for busy, timed-out or empty answers only')
 } finally { isolation.remove() }

@@ -13,10 +13,10 @@ const readJSON = async file => JSON.parse(await readFile(file, 'utf8'))
 const json = (file, value) => writeFile(file, JSON.stringify(value, null, 2) + '\n')
 try {
   for (const name of ['assistant', 'dsh-call']) {
-    const directory = join(root, name), source = new URL('../packages/' + (name === 'assistant' ? 'dsh-assistant' : name) + '/', import.meta.url)
+    const directory = join(root, name), source = new URL('../packages/' + (name === 'assistant' ? 'partners' : name) + '/', import.meta.url)
     await mkdir(join(directory, 'prompts'), { recursive: true }); await mkdir(join(directory, 'dsh'))
-    const files = name === 'assistant' ? ['context', 'config', 'paths'] : ['paths', 'prompt-rules', 'voice-settings', 'wake-config']
-    for (const file of ['package.json', 'prompts/rules.json', ...files.map(f => 'dsh/' + f + '.js')]) await copyFile(new URL(file, source), join(directory, file))
+    const files = name === 'assistant' ? ['context', 'config', 'paths', 'session-events'] : ['dsh/paths', 'dsh/prompt-rules', 'dsh/voice-settings', 'dsh/wake-config']
+    for (const file of ['package.json', 'prompts/rules.json', ...files.map(f => f + '.js')]) await copyFile(new URL(file, source), join(directory, file))
     const rulesFile = join(directory, 'prompts/rules.json'), rules = await readJSON(rulesFile)
     rules.push({ key: 'testNewContext', type: 'rule', label: '新模块样本', slot: name === 'assistant' ? 'main.rules' : 'voice.persona', maxLength: 80, text: '仅用于隔离验证的新增上下文。', ...(name === 'dsh-call' ? { enabledBy: 'inheritUserProfile' } : {}) })
     await json(rulesFile, rules)
@@ -35,8 +35,8 @@ try {
   const mainPackage = await readJSON(join(root, 'assistant/package.json')), mainRows = await readJSON(join(root, 'assistant/prompts/rules.json'))
   const { resolveVoiceSettings, voiceFields } = await load(join(root, 'dsh-call/dsh/voice-settings.js'))
   const { voiceRules } = await load(join(root, 'dsh-call/dsh/prompt-rules.js'))
-  const { resolveAssistantSettings } = await load(join(root, 'assistant/dsh/config.js'))
-  const { assistantContext, assistantSlot, readAssistantRules } = await load(join(root, 'assistant/dsh/context.js'))
+  const { resolveAssistantSettings } = await load(join(root, 'assistant/config.js'))
+  const { assistantContext, assistantSlot, readAssistantRules } = await load(join(root, 'assistant/context.js'))
   const defaults = resolveVoiceSettings({}), binding = { persona: '原人格', userProfile: '原资料' }
   const compose = settings => composeMossContext({ name: 'Vora', aliases: [], persona: binding.persona, userProfile: binding.userProfile, customInstructions: '', rules: voiceRules(settings).filter(row => row.slot === 'voice.persona' && (!row.enabledBy || settings[row.enabledBy] === true)), tools: [] })
   const call = compose(defaults)
@@ -66,7 +66,7 @@ try {
   await json(mainFile, mainRows.filter(row => row.key !== 'partnerPersona'))
   assert.deepEqual(readAssistantRules(), active, 'partial structural edits cannot stop the running Main')
   assert.throws(() => assistantContext(mainConfig), /规则文件无效/, 'preview must expose rejected edits')
-  const cold = await import(pathToFileURL(join(root, 'assistant/dsh/context.js')).href + '?cold')
+  const cold = await import(pathToFileURL(join(root, 'assistant/context.js')).href + '?cold')
   assert.throws(() => cold.readAssistantRules(), /规则文件无效/, 'a cold generation cannot invent a valid baseline')
   await writeFile(mainFile, '{unfinished')
   assert.deepEqual(readAssistantRules(), active, 'incomplete JSON cannot replace the active generation')

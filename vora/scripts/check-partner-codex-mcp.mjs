@@ -66,11 +66,11 @@ let engine = null
 let registry = null
 const clients = []
 try {
-  const { PartnerRegistry } = await import('../packages/dsh-assistant/core/partners/registry.js')
-  const { PartnerConductor } = await import('../packages/dsh-assistant/core/engine/conductor.js')
-  const { partnerTools } = await import('../packages/dsh-assistant/core/engine/tools.js')
-  const { CodexEngine, CODEX_ENGINE_ID } = await import('../packages/dsh-assistant/core/codex/engine.js')
-  const { PartnerMcpBridge, PARTNER_MCP_SERVER, PARTNER_MCP_TOKEN_ENV } = await import('../packages/dsh-assistant/core/codex/partner-mcp.js')
+  const { PartnerRegistry } = await import('../packages/partners/core/partners/registry.js')
+  const { PartnerConductor } = await import('../packages/partners/core/engine/conductor.js')
+  const { partnerTools } = await import('../packages/partners/core/engine/tools.js')
+  const { CodexEngine, CODEX_ENGINE_ID } = await import('../packages/partners/core/codex/engine.js')
+  const { PartnerMcpBridge, PARTNER_MCP_SERVER, PARTNER_MCP_TOKEN_ENV } = await import('../packages/partners/core/codex/partner-mcp.js')
 
   engine = new CodexEngine({ binaryPath: program, env: { ...process.env, CODEX_STUB_MODE: 'ready', CODEX_STUB_LOG: log } })
   assert.equal(engine.tools.server, null, 'constructing the engine listens on nothing')

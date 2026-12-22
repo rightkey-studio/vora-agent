@@ -23,10 +23,10 @@ const tree = root => (fs.existsSync(root) ? fs.readdirSync(root, { recursive: tr
 // What a fresh install shows: run in its own process, so the plugin's
 // configuration module reads this environment's files.
 async function inspect() {
-  const { PartnerRegistry } = await import('../packages/dsh-assistant/core/partners/registry.js')
-  const { ASSISTANT_ROOT } = await import('../packages/dsh-assistant/dsh/config.js')
-  const { readAssistantRules } = await import('../packages/dsh-assistant/dsh/context.js')
-  const { DEFAULT_PARTNER_SOUL, ensureDefaultPartner, partnerRules } = await import('../packages/dsh-assistant/dsh/partner-runtime.js')
+  const { PartnerRegistry } = await import('../packages/partners/core/partners/registry.js')
+  const { ASSISTANT_ROOT } = await import('../packages/partners/config.js')
+  const { readAssistantRules } = await import('../packages/partners/context.js')
+  const { DEFAULT_PARTNER_SOUL, ensureDefaultPartner, partnerRules } = await import('../packages/partners/runtime.mjs')
   const registry = new PartnerRegistry(ASSISTANT_ROOT)
   try {
     const eva = ensureDefaultPartner(registry)
@@ -124,8 +124,8 @@ if (process.argv[2] === 'inspect') {
     assert.ok(fs.existsSync(join(restored.displaced, 'plugins/assistant/partners.db')), 'the fresh store is kept aside, not deleted')
     // The default partner from before the rename: still called Eva with the SOUL she was given, she becomes Vora with
     // the new opening and the rest of her SOUL kept; a name or SOUL the user wrote stays theirs.
-    const { PartnerRegistry } = await import('../packages/dsh-assistant/core/partners/registry.js')
-    const { DEFAULT_PARTNER_SOUL, ensureDefaultPartner } = await import('../packages/dsh-assistant/dsh/partner-runtime.js')
+    const { PartnerRegistry } = await import('../packages/partners/core/partners/registry.js')
+    const { DEFAULT_PARTNER_SOUL, ensureDefaultPartner } = await import('../packages/partners/runtime.mjs')
     const retiredOpening = '你叫 Eva，女性，是 Boss 的长期生活与工作助手：名字取自《新世纪福音战士》，紫色 🟣 是你的标记。'
     const opening = DEFAULT_PARTNER_SOUL.slice(0, DEFAULT_PARTNER_SOUL.indexOf('。') + 1)
     const renamed = (soul, name = 'Eva', others = []) => {

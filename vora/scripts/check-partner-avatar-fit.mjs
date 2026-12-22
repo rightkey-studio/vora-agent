@@ -22,14 +22,14 @@ else {
 async function host() {
   const { startPartnerHost } = await import('./partner-host.mjs')
   const { requireDSH } = await import('./dsh-runtime.mjs')
-  const { createPartnerRpc } = await import('../packages/dsh-assistant/dsh/partner-rpc.js')
-  const { partnerTools } = await import('../packages/dsh-assistant/core/engine/tools.js')
-  const { AVATAR_MAX_BYTES, AVATAR_SOURCE_MAX_BYTES, avatarMediaType } = await import('../packages/dsh-assistant/core/partners/avatars.js')
+  const { createPartnerRpc } = await import('../packages/partners/partner-rpc.js')
+  const { partnerTools } = await import('../packages/partners/core/engine/tools.js')
+  const { AVATAR_MAX_BYTES, AVATAR_SOURCE_MAX_BYTES, avatarMediaType } = await import('../packages/partners/core/partners/avatars.js')
   const sharp = (await import(requireDSH.resolve('sharp'))).default
   const runtime = await startPartnerHost()
   try {
     const { registry, settings } = runtime
-    const rpc = createPartnerRpc(runtime.ctx.get('assistantPartners'), { retiredSessionIds: () => [] })
+    const rpc = createPartnerRpc(runtime.partners, { retiredSessionIds: () => [] })
     // Noise does not compress, so a modest raster is already megabytes as PNG.
     const noise = async side => (await sharp(Buffer.from(Array.from({ length: side * side * 3 }, () => Math.floor(Math.random() * 256))), { raw: { width: side, height: side, channels: 3 } }).png().toBuffer())
     const large = await noise(1100)
@@ -71,8 +71,8 @@ async function host() {
     // The same store shrinks a large picture for Codex (B-003): this line by
     // the pixel budget of Cindy's long edge, Desktop by the edge itself
     // (check-desktop-image-fit).
-    const { shrinkForCodex } = await import('../packages/dsh-assistant/dsh/image-fit.js')
-    const { CODEX_IMAGE_EDGE } = await import('../packages/dsh-assistant/core/codex/engine.js')
+    const { shrinkForCodex } = await import('../packages/partners/image-fit.js')
+    const { CODEX_IMAGE_EDGE } = await import('../packages/partners/core/codex/engine.js')
     const big = await sharp(Buffer.from(Array.from({ length: 2400 * 1600 * 3 }, () => Math.floor(Math.random() * 256))), { raw: { width: 2400, height: 1600, channels: 3 } }).png().toBuffer()
     const forCodex = await sharp(Buffer.from((await shrinkForCodex(runtime.ctx.get('attachments'), { mediaType: 'image/png', data: big.toString('base64') })).data, 'base64')).metadata()
     assert.ok(forCodex.width * forCodex.height <= CODEX_IMAGE_EDGE * CODEX_IMAGE_EDGE && forCodex.width < 2400, `a picture for Codex within the budget of Cindy's long edge (${forCodex.width}×${forCodex.height})`)

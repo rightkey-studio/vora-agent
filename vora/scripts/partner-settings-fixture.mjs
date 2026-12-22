@@ -76,12 +76,12 @@ export function scriptedEngine() {
 
 // The partner runtime on a scripted engine, with the settings and the RPC the browser uses.
 export async function settingsRuntime(root) {
-  const { PartnerRegistry } = await import('../packages/dsh-assistant/core/partners/registry.js')
-  const { PartnerConductor } = await import('../packages/dsh-assistant/core/engine/conductor.js')
-  const { PartnerFeed } = await import('../packages/dsh-assistant/core/engine/feed.js')
-  const { PartnerSettings } = await import('../packages/dsh-assistant/core/engine/settings.js')
-  const { ModelPicks } = await import('../packages/dsh-assistant/core/engine/model-picks.js')
-  const { createPartnerRpc } = await import('../packages/dsh-assistant/dsh/partner-rpc.js')
+  const { PartnerRegistry } = await import('../packages/partners/core/partners/registry.js')
+  const { PartnerConductor } = await import('../packages/partners/core/engine/conductor.js')
+  const { PartnerFeed } = await import('../packages/partners/core/engine/feed.js')
+  const { PartnerSettings } = await import('../packages/partners/core/engine/settings.js')
+  const { ModelPicks } = await import('../packages/partners/core/engine/model-picks.js')
+  const { createPartnerRpc } = await import('../packages/partners/partner-rpc.js')
   const registry = new PartnerRegistry(root)
   const engine = scriptedEngine()
   // The host's registered projects; a check may add one to the live list and take it away again.
