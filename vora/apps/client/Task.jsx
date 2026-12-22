@@ -27,7 +27,7 @@ const labels = {
     configure: '设置模型', reload: '重新读取模型',
     copied: '已复制', preview: '预览', closePreview: '关闭', turnFailed: '这一轮没有完成', missing: '找不到文件或消息，请检查项目和访问权限', unavailable: '暂时无法连接',
     compacted: '已完成上下文压缩', unchanged: '当前上下文无需压缩', paused: '伙伴已暂停', resume: '恢复',
-    older: '更早的消息', steer: '插话', queue: '排队发送', edit: '正在编辑队列中的消息', detached: '原消息已离开队列，可作为新消息发送',
+    older: '更早的消息', steer: '插话', unread: '等待读取', queue: '排队发送', edit: '正在编辑队列中的消息', detached: '原消息已离开队列，可作为新消息发送',
     save: '保存更改', retry: '重新发送', replying: '正在回复', open: '打开文件', reveal: '显示所在位置', download: '另存为',
     image: '图片', binary: '此文件不支持文字预览。', registered: '下一条消息将使用',
     confirmChange: '确认更改', cancel: '取消', expand: '放大输入框', shrink: '缩小输入框',
@@ -47,7 +47,7 @@ const labels = {
     renameUnavailable: 'Open an existing chat first.', rename: 'Rename', archive: 'Archive', delete: 'Delete task', deleteWarning: 'This permanently deletes task history.', more: 'More actions',
     copied: 'Copied', preview: 'Preview', closePreview: 'Close', turnFailed: 'This turn did not finish', missing: 'File or message unavailable. Check project access.', unavailable: 'Unavailable',
     compacted: 'Context compacted', unchanged: 'No compaction needed', paused: 'Partner paused', resume: 'Resume',
-    older: 'Earlier messages', steer: 'Steer', queue: 'Queue message', edit: 'Editing a queued message', detached: 'No longer queued. Send as a new message.',
+    older: 'Earlier messages', steer: 'Steer', unread: 'Waiting to be read', queue: 'Queue message', edit: 'Editing a queued message', detached: 'No longer queued. Send as a new message.',
     configure: 'Set up model', reload: 'Retry models', save: 'Save changes', retry: 'Retry', replying: 'Replying', open: 'Open file', reveal: 'Show in folder', download: 'Save as',
     image: 'Image', binary: 'Text preview unavailable.', registered: 'The next message will use',
     confirmChange: 'Confirm change', cancel: 'Cancel', expand: 'Expand input', shrink: 'Collapse input',
@@ -206,7 +206,7 @@ export function Task({ onContext, edits, lang, openProviders, settingsOpen, visi
     if (typed) session.save('')
     void session.change(destination).catch(session.report).then(() => { if (typed) session.save(typed) })
   }
-  const canSteer = live && !stop && !edit && !quote && !files.length && !images.length
+  const canSteer = live && !stop && !edit && chat.queue.steerable
   const steerFirst = canSteer && preferences.busyAction === 'steer'
   function send(alternate = false) {
     if (stop) return act('partners/interrupt')
@@ -283,7 +283,7 @@ export function Task({ onContext, edits, lang, openProviders, settingsOpen, visi
             onValueChange={mode => mode === 'dialogue' ? startIn() : startInProject()} />
         </div>}
         <div className="task-column task-dock">
-          {chat && <QueuePanel chat={chat} store={store} chatId={id} edit={edit} />}
+          {chat && <QueuePanel {...{ chat, store, edit, live }} chatId={id} />}
           {view.notice && <div className="pc-error" role="alert">{view.notice}<Button size="sm" onClick={() => store.dismissNotice(id)}>{t.cancel}</Button></div>}
           {engineOff && <div className="pc-error" role="status">{subject.engine.message}<Button size="sm" onClick={openProviders}>{t.configure}</Button></div>}
           {paused && <div className="pc-composer-chip">{t.paused}<Button size="sm" onClick={() => store.resumePartner(id).then(() => run('refresh'))}>{t.resume}</Button></div>}

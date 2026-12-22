@@ -130,6 +130,11 @@ const complete = (turn, status, error = null) => {
   if (active === turn) active = null
   notify('turn/completed', { threadId: turn.threadId, turn: { id: turn.turnId, status, items: [], error } })
 }
+const userMessage = (turn, params) => {
+  const value = { type: 'userMessage', id: `user-${params.clientUserMessageId}`, clientId: params.clientUserMessageId ?? null, content: params.input }
+  item('started', turn, value)
+  item('completed', turn, value)
+}
 const usage = (turn, input, cached, output) => notify('thread/tokenUsage/updated', { threadId: turn.threadId, turnId: turn.turnId, tokenUsage: { last: { totalTokens: input + output, inputTokens: input, cachedInputTokens: cached, outputTokens: output, reasoningOutputTokens: 0 }, total: { totalTokens: 0, inputTokens: 0, cachedInputTokens: 0, outputTokens: 0, reasoningOutputTokens: 0 } } })
 const reply = (turn, itemId, text) => {
   delta(turn, itemId, text.slice(0, 3))
@@ -207,11 +212,23 @@ const TURN_SCRIPTS = {
   },
   // Waits for a steer and answers with what it said.
   async steer(turn) {
-    turn.onSteer = text => {
+    turn.onSteer = (text, read) => {
+      read()
       reply(turn, 'msg-s', `插话：${text}`)
       complete(turn, 'completed')
     }
   },
+  // Drops the reply it is writing to read a steer, and begins another.
+  async 'steer-cut'(turn) {
+    delta(turn, 'msg-cut', '写到一半')
+    turn.onSteer = (text, read) => {
+      read()
+      reply(turn, 'msg-anew', `重写：${text}`)
+      complete(turn, 'completed')
+    }
+  },
+  // Accepts a steer and never reads it: only a stop ends the turn.
+  async 'steer-unread'() {},
   async plain(turn, text) {
     reply(turn, `msg-${turn.turnId}`, `收到：${text}`)
     usage(turn, 10, 0, 2)
@@ -294,6 +311,7 @@ function startTurn(id, params) {
   active = turn
   send({ id, result: { turn: { id: turn.turnId, status: 'inProgress', items: [], error: null } } })
   notify('turn/started', { threadId: turn.threadId, turn: { id: turn.turnId, status: 'inProgress', items: [], error: null } })
+  userMessage(turn, params)
   const script = TURN_SCRIPTS[tag] ?? TURN_SCRIPTS.plain
   void script(turn, words)
 }
@@ -375,7 +393,8 @@ rl.on('line', line => {
     if (!active || active.turnId !== params.expectedTurnId) send({ id, error: { code: -32600, message: `expected active turn id ${params.expectedTurnId} but found ${active?.turnId ?? 'none'}` } })
     else {
       send({ id, result: { turnId: active.turnId } })
-      active.onSteer?.(params.input.map(entry => entry.text).join(''))
+      // Codex records the message when it reads it, which is before the model answers it.
+      active.onSteer?.(params.input.map(entry => entry.text).join(''), () => userMessage(active, params))
     }
   } else if (method === 'turn/interrupt') {
     const orphan = orphans.get(params.turnId)

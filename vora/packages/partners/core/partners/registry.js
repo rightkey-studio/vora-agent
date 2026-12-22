@@ -815,6 +815,19 @@ export class PartnerRegistry {
     })
   }
 
+  // Moves one queued input, wherever it waits, into the timeline as a message
+  // the running turn read; it keeps its id there, like a dispatched one. Null
+  // when no such input waits.
+  takeSteered(sessionId, clientId, { engine = null } = {}) {
+    return this.db.transaction(() => {
+      const { inputs } = this.queue(sessionId)
+      const input = inputs.find(row => row.clientId === clientId)
+      if (!input) return null
+      this.db.run('UPDATE sessions SET queue_json = ?, updated_at = ? WHERE id = ?', JSON.stringify(inputs.filter(row => row !== input)), this.now(), sessionId)
+      return this.appendMessage(sessionId, { id: input.id, clientId, role: 'user', content: { ...input.content, steer: true }, source: 'user', engine })
+    })
+  }
+
   // Replaces the content of an input that is still queued; one already
   // dispatched is part of the timeline and cannot change.
   updateInput(sessionId, inputId, content) {

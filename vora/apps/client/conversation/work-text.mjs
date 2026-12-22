@@ -146,8 +146,10 @@ export function turnEdges(items, live, hidden) {
   for (const item of items) {
     if (hidden.has(item.key)) continue
     if (item.kind === 'user') {
-      if (reply) last.add(reply)
       started = false
+      // A steered message joins the turn under way; what was said before it is not the turn's last word.
+      if (item.message.content.steer) continue
+      if (reply) last.add(reply)
       reply = null
       continue
     }

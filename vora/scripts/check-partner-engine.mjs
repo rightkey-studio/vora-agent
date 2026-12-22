@@ -357,6 +357,40 @@ async function runPhase(phase, root) {
       assert.equal(timeline(a.id).filter(row => row.role === 'assistant').at(-1).content.text, '看到插话：yes')
       assert.ok(timeline(a.id).some(row => row.role === 'user' && row.content.steer && row.content.text === 'hx-插话：顺便说一句'))
 
+      // A steered input the turn never read goes on from the queue once: next after a failed turn, held after a stop.
+      const received = text => nativeEvents(a.id).filter(event => event.type === 'user/message' && flat(event.data) === text).length
+      let fail
+      const failing = new Promise((_resolve, reject) => { fail = reject })
+      failing.catch(() => {})
+      scripts.set('hx-test-甲', [() => failing, () => textChunks('接着答')])
+      const failedAt = requestsOf('hx-test-甲').length
+      let outcomes = []
+      const stopOutcomes = conductor.subscribe(a.id, event => { if (event.type === 'turn-end') outcomes.push(event.outcome) })
+      await conductor.send(a.id, { text: 'hx-会失败' })
+      await waitFor(() => requestsOf('hx-test-甲').length > failedAt, 'request to fail')
+      await conductor.steer(a.id, { text: 'hx-失败时没读到' })
+      assert.equal(conductor.queue(a.id).inputs[0].steering, true)
+      assert.equal(received('hx-失败时没读到'), 0)
+      fail(Error('hx: model gone'))
+      await waitFor(() => outcomes.length === 2, 'the unread input as a turn of its own')
+      assert.deepEqual(outcomes, ['error', 'completed'])
+      assert.equal(received('hx-失败时没读到'), 1, 'the model gets it once')
+      assert.equal(timeline(a.id).filter(row => row.content.text === 'hx-失败时没读到').length, 1)
+      outcomes = []
+      scripts.set('hx-test-甲', [record => new Promise((resolve, reject) => record.signal.addEventListener('abort', () => reject(record.signal.reason), { once: true }))])
+      const stoppedAt = requestsOf('hx-test-甲').length
+      await conductor.send(a.id, { text: 'hx-插话后停止' })
+      await waitFor(() => requestsOf('hx-test-甲').length > stoppedAt, 'request to stop after a steer')
+      await conductor.steer(a.id, { text: 'hx-停止时没读到' })
+      await conductor.interrupt(a.id)
+      await waitFor(() => outcomes.length === 1, 'the stopped turn')
+      await new Promise(resolve => setTimeout(resolve, 200))
+      assert.deepEqual([outcomes, conductor.queue(a.id).paused, conductor.queue(a.id).inputs.map(input => [input.content.text, input.steering]), received('hx-停止时没读到')], [['interrupted'], true, [['hx-停止时没读到', undefined]], 0])
+      await conductor.resumeQueue(a.id)
+      await waitFor(() => outcomes.length === 2, 'the resumed input')
+      assert.equal(received('hx-停止时没读到'), 1)
+      stopOutcomes()
+
       // AC7 interrupt: the turn stops, the queue holds the next input until resumed.
       scripts.set('hx-test-甲', [record => new Promise((resolve, reject) => record.signal.addEventListener('abort', () => reject(record.signal.reason), { once: true }))])
       const stopped = nextEvent(a.id, event => event.type === 'turn-end')

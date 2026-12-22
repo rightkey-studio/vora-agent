@@ -17,6 +17,7 @@ function icon(shape, size) {
 }
 
 export const SendIcon = icon(ArrowUp02Icon, 18)
+export const SteerIcon = icon(ArrowUp02Icon, 14)
 export const PlusIcon = icon(PlusSignIcon, 18)
 export const MicIcon = icon(Mic01Icon, 18)
 export const VoiceCallIcon = icon(AudioWave01Icon, 18)

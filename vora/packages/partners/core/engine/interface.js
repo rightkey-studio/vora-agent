@@ -159,6 +159,7 @@
  *   { type: 'delta', block: 'text' | 'reasoning', text: string } |
  *   { type: 'interaction', interaction: { id: string, kind: 'approval', toolName: string, reason?: string, toolUseId?: string } | { id: string, kind: 'question', questions: InteractionQuestion[] } } |
  *   { type: 'interaction-settled', id: string, kind: 'approval' | 'question', outcome: string, answer?: object } |
+ *   { type: 'steered', clientId: string } |
  *   { type: 'turn-end', outcome: 'completed' | 'interrupted' | 'error' | 'rejected', error?: { code: string, message: string }, fault?: 'context-overflow' | 'compaction-failed' | 'native-session-recovery' } |
  *   { type: 'status', running: boolean }
  * )} EngineEvent
@@ -173,7 +174,10 @@
  * @property {(files: { data: Buffer, name?: string }[]) => Promise<unknown[]>} [stageFiles] - prepares a turn's other files byte for byte, for the model to read with its tools; an engine without it cannot take files.
  * @property {(input: EngineInput) => void} send - starts a turn; only while idle.
  * @property {(context: string) => void} prime - queues model-facing context (a handoff) for the next turn, whoever opens it; priming the same context again is ignored.
- * @property {(input: EngineInput) => void} steer - joins the running turn.
+ * @property {(input: EngineInput) => Promise<void>} steer - hands an input to the running turn, which reads it before its
+ *   next model request; resolves once the engine holds it, throws `EngineError('steer-refused')` in words for the user when it
+ *   does not. A `steered` event says the model reads it. An input not reported by the turn's end was not read, and the engine
+ *   has let go of it: it may be handed over again.
  * @property {() => void} interrupt - stops the running turn (or a compaction in progress); pending interactions end as `cancelled`.
  * @property {() => Promise<{ compacted: boolean }>} [compact] - with `nativeCompaction`: the engine summarizes the older history of this native session in place, between turns; `compacted` is false when there was nothing to compact.
  * @property {(interactionId: string, answer: InteractionAnswer) => void} respond

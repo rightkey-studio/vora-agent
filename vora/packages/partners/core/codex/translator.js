@@ -261,15 +261,19 @@ export class CodexTranslator {
     this.message(reply.clientId, 'assistant', { text: reply.text, ...(usage ? { usage } : {}), ...(reply.interrupted ? { interrupted: true } : {}) })
   }
 
-  /**
-   * The turn ended: what is held is written. A reply cut off by the stop is
-   * kept as far as it was written, marked interrupted, as the DSH engine does.
-   */
+  // A reply cut off is kept as far as it was written. One the stop cut off is marked interrupted, as the DSH engine does.
+  cutReply({ interrupted }) {
+    const { partial } = this
+    this.partial = null
+    if (!partial?.text) return
+    this.flushReply()
+    this.reply = { clientId: this.key(partial.itemId), text: finalizeCodexCitationText(partial.text), interrupted }
+    this.flushReply()
+  }
+
+  /** The turn ended: what is held is written, a reply the stop cut off included. */
   finish({ interrupted = false } = {}) {
-    if (interrupted && this.partial?.text) {
-      this.flushReply()
-      this.reply = { clientId: this.key(this.partial.itemId), text: finalizeCodexCitationText(this.partial.text), interrupted: true }
-    }
+    if (interrupted) this.cutReply({ interrupted: true })
     this.flushReply()
     this.begin()
   }
@@ -314,6 +318,11 @@ export class CodexTranslator {
     const completed = method === Notification.ItemCompleted
     // Anything that begins after a reply means the reply is final.
     if (method === Notification.ItemStarted) this.flushReply()
+    if (item.type === 'userMessage') {
+      // Codex drops the reply it is writing to read a steered message, and begins another.
+      if (completed) this.cutReply({ interrupted: false })
+      return
+    }
     if (item.type === 'agentMessage') {
       if (!completed) return
       this.flushReply()

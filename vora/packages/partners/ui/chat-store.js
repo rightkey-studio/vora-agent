@@ -266,6 +266,13 @@ export function createChatStore({ call, onActivity = () => {}, document: page = 
     return act(chatId, 'partners/queue/remove', { inputId })
   }
 
+  // An input that left the queue while the click was on its way went to the agent as asked, or was deleted elsewhere.
+  function steerQueued(chatId, inputId) {
+    return call('partners/queue/steer', { chatId, inputId }).catch(error => {
+      if (!LEFT_QUEUE.has(error?.code)) patch(chatId, { notice: error.message || String(error) })
+    })
+  }
+
   // A closing page cannot finish its edits; the inputs go on instead of waiting out their holds.
   function releaseHolds() {
     for (const [chatId, value] of drafts) {
@@ -407,6 +414,7 @@ export function createChatStore({ call, onActivity = () => {}, document: page = 
     startEdit,
     cancelEdit,
     removeQueued,
+    steerQueued,
     act,
     interrupt: chatId => act(chatId, 'partners/interrupt', {}),
     // A command clears the draft at once, like a send; its failure is the chat's notice.

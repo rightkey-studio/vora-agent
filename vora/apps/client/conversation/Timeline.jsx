@@ -121,6 +121,12 @@ export function Timeline({ chat, chatId, store, onQuote, onJump, onRetry, onFail
     <WorkspaceChangesCard key={summary.seq + ':' + preferences.transcript} summary={summary} chatId={chatId} lang={lang}
       defaultOpen={preferences.transcript === 'verbose'} />
   </PartnerSide>)
+  const sent = content => <Message role="user">
+    {content.quote && <QuoteBlock quote={content.quote} partnerName={name} onJump={() => onJump(content.quote.messageId)} />}
+    <Images store={store} chatId={chatId} images={content.images} />
+    {content.files?.map((file, index) => <Attachment key={index} file={file} chatId={chatId} t={t} notify={notify} />)}
+    {content.text && <div className="pc-user-text"><SentText text={content.text} lang={lang} /></div>}
+  </Message>
   return <>
     {items.map((item, index) => {
       const { message, key } = item
@@ -131,12 +137,7 @@ export function Timeline({ chat, chatId, store, onQuote, onJump, onRetry, onFail
       switch (item.kind) {
         case 'user':
           row = <div id={'pc-message-' + message.id} className="pc-row" data-role="user" data-seq={message.seq}>
-            <Message role="user">
-              {content.quote && <QuoteBlock quote={content.quote} partnerName={name} onJump={() => onJump(content.quote.messageId)} />}
-              <Images store={store} chatId={chatId} images={content.images} />
-              {content.files?.map((file, index) => <Attachment key={index} file={file} chatId={chatId} t={t} notify={notify} />)}
-              {content.text && <div className="pc-user-text"><SentText text={content.text} lang={lang} /></div>}
-            </Message>
+            {sent(content)}
             <MessageActions lang={lang} at={message.createdAt} onQuote={() => onQuote(message)} onCopy={() => copyText(content.text ?? '')} />
           </div>
           break
@@ -184,5 +185,9 @@ export function Timeline({ chat, chatId, store, onQuote, onJump, onRetry, onFail
     {live && !chat.streaming?.text && !liveWork && !chat.interactions.length && <PartnerSide avatar={liveFace}>
       <div className="pc-pending" role="status"><Doing verb={chat.streaming?.reasoning ? workCopy[lang].thinking : t.replying} busy /></div>
     </PartnerSide>}
+    {chat.queue.inputs.filter(input => input.steering).map(input => <div key={input.id} className="pc-row" data-role="user" data-unread="true">
+      {sent(input.content)}
+      <div className="pc-meta pc-unread" role="status">{t.unread}</div>
+    </div>)}
   </>
 }

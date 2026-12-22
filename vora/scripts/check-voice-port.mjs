@@ -98,6 +98,7 @@ try {
   voice.recordCall({ id: 's1:user:5', lines: [{ role: 'user', text: '我周三请假' }, { role: 'assistant', text: '好，记住了。' }] })
   await conductor.steer(eva.id, { text: '周报里把请假也写上', clientId: 'typed-3' })
   assert.match(handle().steered.at(-1).text, /用户：我周三请假\n你：好，记住了。\n\n周报里把请假也写上$/, 'a steered input carries the call too')
+  handle().read()
   reply('周报写好了。')
   handle().finish('completed')
   await settle()

@@ -196,6 +196,7 @@ const isMissingRollout = (error, threadId) => error?.code === -32600 && error.me
 const text = value => ({ type: 'text', text: value, text_elements: [] })
 
 const CANCELLED = Symbol('cancelled')
+const TURN_OVER = '这一轮已经结束'
 
 // ── skills (Cindy's slash palette and skill selection) ──────────────────────
 
@@ -434,7 +435,8 @@ class CodexEngineHandle {
 
   newTurn(kind, input = null) {
     // `inputs` are the words the conductor handed in: the one that opened the turn and those steered in.
-    const turn = { id: null, kind, key: randomUUID(), inputs: input ? [input.text] : [], interruptRequested: false, steers: [], error: null, compacted: false }
+    // `unread` holds, by client id, the inputs handed to the turn that Codex has not recorded as read.
+    const turn = { id: null, kind, key: randomUUID(), inputs: input ? [input.text] : [], interruptRequested: false, steers: [], unread: new Map(), error: null, compacted: false }
     turn.done = new Promise(resolve => { turn.settle = resolve })
     this.turn = turn
     return turn
@@ -539,7 +541,7 @@ class CodexEngineHandle {
       this.requestInterrupt(turn)
       return
     }
-    for (const input of turn.steers.splice(0)) this.deliverSteer(turn, input)
+    for (const steer of turn.steers.splice(0)) this.deliverSteer(turn, steer.input).then(steer.resolve, steer.reject)
   }
 
   // Whom an event is for (Cindy's orphan-turn quarantine; a failed turn/start
@@ -591,17 +593,15 @@ class CodexEngineHandle {
     this.context = context
   }
 
-  // Joins the running turn once it has its id. A steer that Codex refuses (the
-  // turn ended meanwhile) is reported in the timeline instead of lost silently.
-  steer(input) {
+  // Joins the running turn once it has its id. Codex accepts an input for the
+  // turn, then records it as a user message item before the model request that
+  // carries it.
+  async steer(input) {
     const turn = this.turn
-    if (!turn || turn.kind === 'compaction') {
-      this.steerFailed(input, turn ? '正在压缩上下文，插话没有送达' : '这一轮已经结束，插话没有送达')
-      return
-    }
-    turn.inputs.push(input.text)
-    if (turn.id) this.deliverSteer(turn, input)
-    else turn.steers.push(input)
+    if (!turn || turn.interruptRequested) throw new EngineError('steer-refused', TURN_OVER)
+    if (turn.kind === 'compaction') throw new EngineError('steer-refused', '正在压缩上下文')
+    if (turn.id) return this.deliverSteer(turn, input)
+    return new Promise((resolve, reject) => { turn.steers.push({ input, resolve, reject }) })
   }
 
   async nativeTools() {
@@ -617,13 +617,30 @@ class CodexEngineHandle {
     return { id: `${this.id}:${turn.key}`, inputs: turn.inputs.map(text => ({ text, grants: { userTask: true, todo: true } })) }
   }
 
-  deliverSteer(turn, input) {
-    this.host.request(Method.TurnSteer, { threadId: this.id, expectedTurnId: turn.id, clientUserMessageId: input.clientId, input: [text(input.text)] }, { timeoutMs: this.timeouts.control })
-      .catch(error => this.steerFailed(input, error?.message ?? String(error)))
+  async deliverSteer(turn, input) {
+    // Before the request: Codex may report the message read ahead of its answer.
+    const handed = { text: input.text, accepted: false }
+    turn.unread.set(input.clientId, handed)
+    try {
+      await this.host.request(Method.TurnSteer, {
+        threadId: this.id, expectedTurnId: turn.id, clientUserMessageId: input.clientId,
+        input: [...withFiles([text(input.text)], input.staged?.files ?? []), ...(input.staged?.images ?? [])],
+      }, { timeoutMs: this.timeouts.control })
+      handed.accepted = true
+    } catch (error) {
+      if (!turn.unread.delete(input.clientId)) return
+      this.engine.logger.warn('Codex refused a steered input', { turnId: turn.id, message: error?.message })
+      throw new EngineError('steer-refused', 'Codex 没有接收，这一轮可能刚好结束', { cause: error })
+    }
   }
 
-  steerFailed(input, message) {
-    this.emit({ type: 'message', clientId: `steer-failed:${input.clientId}`, role: 'error', content: { kind: 'send-failed', clientId: input.clientId, message } })
+  // Reported for every message Codex records, whatever became of the request
+  // that handed it over: one whose answer timed out was still read.
+  steerRead(turn, clientId) {
+    const handed = turn.unread.get(clientId)
+    turn.unread.delete(clientId)
+    if (handed) turn.inputs.push(handed.text)
+    this.emit({ type: 'steered', clientId })
   }
 
   interrupt() {
@@ -692,6 +709,7 @@ class CodexEngineHandle {
       default:
         if (isCompaction(method, params)) this.compacted()
         this.translator.notify(method, params)
+        if (method === Notification.ItemCompleted && params.item?.type === 'userMessage' && params.item.clientId) this.steerRead(turn, params.item.clientId)
     }
   }
 
@@ -732,7 +750,9 @@ class CodexEngineHandle {
       return
     }
     this.translator.finish({ interrupted: outcome === 'interrupted' })
-    for (const input of turn.steers.splice(0)) this.steerFailed(input, '这一轮已经结束，插话没有送达')
+    // Codex completes a turn only after the inputs it accepted were read, also a version that does not name them.
+    if (outcome === 'completed') for (const [clientId, { accepted }] of turn.unread) if (accepted) this.steerRead(turn, clientId)
+    for (const steer of turn.steers.splice(0)) steer.reject(new EngineError('steer-refused', TURN_OVER))
     this.turn = null
     this.cancelInteractions()
     this.emit({ type: 'turn-end', outcome, ...(error ? { error } : {}), ...(fault ? { fault } : {}) })

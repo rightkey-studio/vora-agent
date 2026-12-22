@@ -153,6 +153,7 @@ export class PartnerConductor {
     for (const state of states) {
       this.live.delete(state.sessionId)
       state.token = null
+      this.endSteering(state)
     }
     const closing = Promise.allSettled(states.map(state => state.handle?.close())).finally(() => this.detaching.delete(closing))
     this.detaching.add(closing)
@@ -194,7 +195,7 @@ export class PartnerConductor {
     const session = this.registry.session(this.sessionOf(chatId))
     const existing = this.live.get(session.id)
     if (existing) return existing
-    const state = { chatId, partnerId: session.partnerId, sessionId: session.id, handle: null, token: null, busy: false, rebuilding: null, interactions: new Map(), failureStreak: 0, completedSeq: null }
+    const state = { chatId, partnerId: session.partnerId, sessionId: session.id, handle: null, token: null, busy: false, rebuilding: null, interactions: new Map(), steering: new Map(), steers: Promise.resolve(), failureStreak: 0, completedSeq: null }
     const target = this.pendingSwitch(session)
     if (session.engineSessionId && target && !this.engines.has(session.engine)) {
       // The engine the session ran on is gone, and the user chose another: it opens there now.
@@ -429,9 +430,9 @@ export class PartnerConductor {
     const content = this.inputContent(chatId, sessionId, { text, images, files, quote, voice })
     const { duplicate } = this.registry.enqueueInput(sessionId, { clientId, content, timeZone: zone })
     if (!duplicate) {
-      let queue = this.registry.queue(sessionId)
-      if (queue.paused && queue.inputs.length === 1 && !this.liveOf(chatId)?.busy) queue = this.setPaused(sessionId, false)
-      this.emit(chatId, { type: 'queue', queue })
+      const { paused, inputs } = this.registry.queue(sessionId)
+      if (paused && inputs.length === 1 && !this.liveOf(chatId)?.busy) this.setPaused(sessionId, false)
+      this.emit(chatId, { type: 'queue', queue: this.queue(chatId) })
     }
     this.pump(await this.open(chatId))
     return { clientId, duplicate }
@@ -441,15 +442,22 @@ export class PartnerConductor {
   setPaused(sessionId, paused, reason = null) {
     if (paused && reason) this.holdReasons.set(sessionId, reason)
     if (!paused) this.holdReasons.delete(sessionId)
-    return this.registry.setQueuePaused(sessionId, paused)
+    this.registry.setQueuePaused(sessionId, paused)
+  }
+
+  // Holds or resumes the queue of a chat and tells its clients.
+  setQueueHold(chatId, sessionId, paused, reason) {
+    this.setPaused(sessionId, paused, reason)
+    this.emit(chatId, { type: 'queue', queue: this.queue(chatId) })
   }
 
   // Changes an input that still waits in the queue and ends its edit hold.
   editQueued(chatId, inputId, { text, images, files, quote }) {
     const sessionId = this.sessionIdOf(chatId)
+    if (this.isSteering(sessionId, inputId)) throw new PartnerError('input-sent', '这条消息已经发出')
     const input = this.registry.updateInput(sessionId, inputId, this.inputContent(chatId, sessionId, { text, images, files, quote }))
     if (!input) throw this.leftQueue(sessionId, inputId)
-    this.emit(chatId, { type: 'queue', queue: this.registry.queue(sessionId) })
+    this.emit(chatId, { type: 'queue', queue: this.queue(chatId) })
     this.unhold(sessionId, inputId)
     return input
   }
@@ -460,6 +468,7 @@ export class PartnerConductor {
   // input's deletion, or when the editor stops renewing.
   holdQueued(chatId, inputId) {
     const sessionId = this.sessionIdOf(chatId)
+    if (this.isSteering(sessionId, inputId)) throw new PartnerError('input-sent', '这条消息已经发出')
     if (!this.registry.queue(sessionId).inputs.some(input => input.id === inputId)) throw this.leftQueue(sessionId, inputId)
     let held = this.holds.get(sessionId)
     if (!held) this.holds.set(sessionId, held = new Map())
@@ -502,20 +511,87 @@ export class PartnerConductor {
     return { running: Boolean(state && (state.busy || state.rebuilding || state.handle?.running)) }
   }
 
-  // Steering joins the running turn; with nothing running it is an ordinary send.
-  async steer(chatId, { text, voice, timeZone, clientId = randomUUID() }) {
+  // A new input for the running turn: queued like any other, then steered. One
+  // the turn does not take stays queued and goes after it; with no turn to
+  // take it, it is an ordinary send.
+  async steer(chatId, { text, images, files, quote, timeZone, clientId = randomUUID() }) {
     const zone = inputTimeZone(timeZone)
     const state = await this.writable(chatId)
-    const content = this.inputContent(chatId, state.sessionId, { text, voice })
-    const route = this.routeOf(state)
-    if (!state.busy || state.rebuilding || !this.engine(route.engine).capabilities.steer) return this.send(chatId, { text, voice, timeZone: zone, clientId })
-    if (this.registry.findMessage(state.sessionId, clientId)) return { clientId, duplicate: true }
-    // Read before the user row is written: the lead is what was said since the row before it.
-    const lead = this.voiceLead(state.sessionId)
-    const message = this.registry.appendMessage(state.sessionId, { clientId, role: 'user', content: { ...content, steer: true }, source: 'user', engine: route.engine })
-    state.handle.steer({ clientId, text: lead + modelText(content), ...(zone ? { timeZone: zone } : {}) })
-    this.emit(chatId, { type: 'message', message })
-    return { clientId, duplicate: false }
+    if (!this.canSteer(state)) return this.send(chatId, { text, images, files, quote, timeZone: zone, clientId })
+    const content = this.inputContent(chatId, state.sessionId, { text, images, files, quote })
+    const { input, duplicate } = this.registry.enqueueInput(state.sessionId, { clientId, content, timeZone: zone })
+    if (duplicate) return { clientId, duplicate }
+    await this.steerQueued(chatId, input.id).catch(error => this.report(error, '插话没有送达'))
+    return { clientId, duplicate }
+  }
+
+  canSteer(state) {
+    return Boolean(state && !state.rebuilding && state.handle?.running && this.engine(this.routeOf(state).engine).capabilities.steer)
+  }
+
+  isSteering(sessionId, inputId) {
+    return this.live.get(sessionId)?.steering.has(inputId) ?? false
+  }
+
+  // Hands a waiting input to the running turn. It stays in the queue, marked,
+  // until the engine reports that the model reads it (`steered`), and enters
+  // the timeline only then, after what the model said before it. So an input
+  // the turn never reads (refused, stopped, failed, a Host restart) is still
+  // in its place and goes on like any other: none is lost or sent twice.
+  // Inputs reach the engine in the order they were steered. A voice task keeps
+  // its own turn, whose reply is its conclusion (voice-port.js).
+  async steerQueued(chatId, inputId) {
+    this.assertSendable(chatId)
+    const sessionId = this.sessionIdOf(chatId)
+    const input = this.registry.queue(sessionId).inputs.find(row => row.id === inputId)
+    if (!input) throw this.leftQueue(sessionId, inputId)
+    const state = this.live.get(sessionId)
+    if (this.isSteering(sessionId, inputId)) return { steering: true }
+    if (this.isHeld(sessionId, inputId)) throw new PartnerError('input-held', '这条消息正在编辑，保存后才能插话')
+    if (input.content.voice || !this.canSteer(state)) throw new PartnerError('steer-unavailable', '现在不能插话，这条消息会按顺序发送')
+    const mark = {}
+    state.steering.set(inputId, mark)
+    this.emit(chatId, { type: 'queue', queue: this.queue(chatId) })
+    const delivery = state.steers.then(() => this.deliverSteer(state, input, mark))
+    state.steers = delivery.catch(() => {})
+    return delivery
+  }
+
+  async deliverSteer(state, input, mark) {
+    const { handle } = state
+    // The turn may end while attachments are staged or the engine answers; the input then goes on from the queue.
+    const waits = () => state.handle === handle && state.steering.get(input.id) === mark
+    if (!waits()) return { steering: false }
+    try {
+      const { images, files } = input.content
+      const staged = images?.length || files?.length ? await this.stageAttachments(state, handle, input) : null
+      if (!waits()) return { steering: false }
+      // What was said in a call leads the first input after it, not each one that waits to be read.
+      const lead = state.steering.keys().next().value === input.id ? this.voiceLead(state.sessionId) : ''
+      await handle.steer({ clientId: input.clientId, text: lead + modelText(input.content), ...(staged ? { staged } : {}), ...(input.timeZone ? { timeZone: input.timeZone } : {}) })
+      return { steering: waits() }
+    } catch (error) {
+      if (!waits()) return { steering: false }
+      state.steering.delete(input.id)
+      this.emit(state.chatId, { type: 'queue', queue: this.queue(state.chatId) })
+      throw new PartnerError('steer-refused', `插话没有送达，消息还在队列里：${error?.message ?? error}`)
+    }
+  }
+
+  // The model reads a steered input from here on.
+  steerRead(state, route, clientId) {
+    const message = this.registry.takeSteered(state.sessionId, clientId, { engine: route.engine })
+    if (!message) return
+    state.steering.delete(message.id)
+    this.emit(state.chatId, { type: 'message', message })
+    this.emit(state.chatId, { type: 'queue', queue: this.queue(state.chatId) })
+  }
+
+  // The turn is over: what it did not read waits in the queue like any other input.
+  endSteering(state) {
+    if (state.steering.size === 0) return
+    state.steering.clear()
+    this.emit(state.chatId, { type: 'queue', queue: this.queue(state.chatId) })
   }
 
   routeOf(state) { return this.routeFor(this.registry.session(state.sessionId)) }
@@ -528,7 +604,7 @@ export class PartnerConductor {
   async interrupt(chatId, { holdQueue = true } = {}) {
     const state = this.liveOf(chatId)
     if (!state?.handle || !(state.busy || state.handle.running)) return { interrupted: false }
-    if (holdQueue) this.emit(chatId, { type: 'queue', queue: this.setPaused(state.sessionId, true, QUEUE_HOLDS.stopped) })
+    if (holdQueue) this.setQueueHold(chatId, state.sessionId, true, QUEUE_HOLDS.stopped)
     state.handle.interrupt()
     return { interrupted: true }
   }
@@ -567,24 +643,33 @@ export class PartnerConductor {
     }
   }
 
-  // The inputs waiting for the chat's session, and why they wait when the queue holds.
+  // The inputs waiting for the chat's session, why they wait when the queue
+  // holds, and whether the engine it runs on takes inputs into a running turn
+  // (`steerable`). An input handed to the running turn and not read yet is
+  // marked `steering`.
   queue(chatId) {
     const sessionId = this.sessionIdOf(chatId)
-    const queue = this.registry.queue(sessionId)
-    return { ...queue, reason: queue.paused ? this.holdReasons.get(sessionId) ?? null : null }
+    const { paused, inputs } = this.registry.queue(sessionId)
+    const { engine } = this.routeFor(this.registry.session(sessionId))
+    return {
+      paused, inputs: inputs.map(input => (this.isSteering(sessionId, input.id) ? { ...input, steering: true } : input)),
+      reason: paused ? this.holdReasons.get(sessionId) ?? null : null,
+      steerable: this.engines.get(engine)?.capabilities.steer ?? false,
+    }
   }
 
   removeQueued(chatId, inputId) {
     const sessionId = this.sessionIdOf(chatId)
+    if (this.isSteering(sessionId, inputId)) return { removed: false }
     const removed = this.registry.removeInput(sessionId, inputId)
-    if (removed) this.emit(chatId, { type: 'queue', queue: this.registry.queue(sessionId) })
+    if (removed) this.emit(chatId, { type: 'queue', queue: this.queue(chatId) })
     this.unhold(sessionId, inputId)
     return { removed }
   }
 
   async resumeQueue(chatId) {
     const state = await this.writable(chatId)
-    this.emit(chatId, { type: 'queue', queue: this.setPaused(state.sessionId, false) })
+    this.setQueueHold(chatId, state.sessionId, false)
     this.pump(state)
     return this.queue(state.chatId)
   }
@@ -708,7 +793,7 @@ export class PartnerConductor {
   async rebuild(chatId, { reason, route }) {
     const state = await this.open(chatId)
     if (state.rebuilding) await state.rebuilding
-    this.emit(chatId, { type: 'queue', queue: this.setPaused(state.sessionId, true, QUEUE_HOLDS.rebuild) })
+    this.setQueueHold(chatId, state.sessionId, true, QUEUE_HOLDS.rebuild)
     if (state.busy || state.handle?.running) {
       state.handle.interrupt()
       await state.handle.whenIdle()
@@ -794,7 +879,7 @@ export class PartnerConductor {
       state.token = null
       this.report(error, '更新项目文件夹上下文失败')
       this.appendEvent(state, from, { clientId: `workspace-failed:${randomUUID()}`, role: 'error', content: { kind: 'rebuild-failed', reason: 'project-folders', message: error?.message ?? String(error) } })
-      this.emit(state.chatId, { type: 'queue', queue: this.setPaused(state.sessionId, true, QUEUE_HOLDS.deliveryFailed) })
+      this.setQueueHold(state.chatId, state.sessionId, true, QUEUE_HOLDS.deliveryFailed)
     }).finally(() => {
       state.rebuilding = null
       state.busy = false
@@ -815,7 +900,7 @@ export class PartnerConductor {
       state.token = null
       this.report(error, '切换引擎失败')
       this.appendEvent(state, from, { clientId: `switch-failed:${randomUUID()}`, role: 'error', content: { kind: 'switch-failed', engine: route.engine, message: error?.message ?? String(error) } })
-      this.emit(state.chatId, { type: 'queue', queue: this.setPaused(state.sessionId, true, QUEUE_HOLDS.deliveryFailed) })
+      this.setQueueHold(state.chatId, state.sessionId, true, QUEUE_HOLDS.deliveryFailed)
     }).finally(() => {
       state.rebuilding = null
       state.busy = false
@@ -867,7 +952,7 @@ export class PartnerConductor {
       return
     }
     this.emit(state.chatId, { type: 'message', message: dispatched.message })
-    this.emit(state.chatId, { type: 'queue', queue: this.registry.queue(state.sessionId) })
+    this.emit(state.chatId, { type: 'queue', queue: this.queue(state.chatId) })
   }
 
   // Nothing was handed over: the input is still first in the queue. The queue
@@ -876,7 +961,7 @@ export class PartnerConductor {
     state.busy = false
     this.report(error, '投递输入失败')
     this.appendEvent(state, this.routeOf(state), { clientId: `send-failed:${randomUUID()}`, role: 'error', content: { kind: 'send-failed', clientId: input?.clientId ?? null, message: error?.message ?? String(error) } })
-    this.emit(state.chatId, { type: 'queue', queue: this.setPaused(state.sessionId, true, QUEUE_HOLDS.deliveryFailed) })
+    this.setQueueHold(state.chatId, state.sessionId, true, QUEUE_HOLDS.deliveryFailed)
   }
 
   // An engine's row with the images it produced stored in the chat's own
@@ -949,6 +1034,9 @@ export class PartnerConductor {
         this.emit(state.chatId, event)
         return
       }
+      case 'steered':
+        this.steerRead(state, route, event.clientId)
+        return
       case 'turn-end':
         this.endTurn(state, route, event)
         return
@@ -967,11 +1055,12 @@ export class PartnerConductor {
 
   endTurn(state, route, event) {
     state.busy = false
+    this.endSteering(state)
     state.completedSeq = event.outcome === 'completed' && !event.fault ? this.latestSeq(state.sessionId) : null
     if (event.outcome === 'error') {
       this.appendEvent(state, route, { clientId: `turn-error:${state.handle.id}:${randomUUID()}`, role: 'error', content: { kind: 'turn-failed', code: event.error?.code ?? 'unknown', message: event.error?.message ?? '', fault: event.fault ?? null } })
       state.failureStreak += 1
-      if (state.failureStreak >= FAILURE_STREAK_LIMIT) this.emit(state.chatId, { type: 'queue', queue: this.setPaused(state.sessionId, true, QUEUE_HOLDS.consecutiveErrors) })
+      if (state.failureStreak >= FAILURE_STREAK_LIMIT) this.setQueueHold(state.chatId, state.sessionId, true, QUEUE_HOLDS.consecutiveErrors)
     } else {
       state.failureStreak = 0
       if (event.outcome === 'interrupted') this.appendEvent(state, route, { clientId: `turn-interrupted:${state.handle.id}:${randomUUID()}`, role: 'notice', content: { kind: 'interrupted' } })

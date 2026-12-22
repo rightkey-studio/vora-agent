@@ -5,7 +5,7 @@ import { Button, Hint, IconButton } from '../../../packages/partners/ui/controls
 import { engineName } from '../../../packages/partners/ui/composer-tools.js'
 import { turnFailure } from './turn-failure.mjs'
 import { AlertIcon, ApprovedIcon, CloseIcon, CopyIcon, DeleteIcon, EditIcon, FileIcon, ForwardIcon, QuestionIcon, QuoteIcon,
-  RebuiltIcon, RejectedIcon } from '../../../packages/partners/ui/icons.js'
+  RebuiltIcon, RejectedIcon, SteerIcon } from '../../../packages/partners/ui/icons.js'
 import { plainText, toolState } from '../../../packages/partners/ui/timeline.js'
 import { activity, ageText, describeTool, durationText, exploreText, fileName, groupSteps, toolArguments, toolKind, workCopy, workLabel } from './work-text.mjs'
 
@@ -321,8 +321,10 @@ function QuestionCard({ interaction, onAnswer }) {
 
 // One edit at a time: while a draft edits (or is about to edit) an input,
 // the other inputs cannot be edited; the edited one cannot be deleted while its edit is on its way.
-function QueuePanel({ chat, store, chatId, edit }) {
-  const { inputs, paused } = chat.queue
+// While the agent works, an input can be handed to it ahead of the others; from then on it shows in the timeline.
+function QueuePanel({ chat, store, chatId, edit, live }) {
+  const { paused, steerable } = chat.queue
+  const inputs = chat.queue.inputs.filter(input => !input.steering)
   if (inputs.length === 0) return null
   const editingId = edit && ['holding', 'editing', 'saving'].includes(edit.phase) ? edit.inputId : null
   return h('section', { className: 'pc-queue', 'aria-label': '等待发送' },
@@ -335,6 +337,8 @@ function QueuePanel({ chat, store, chatId, edit }) {
       return h('li', { key: input.id, className: 'pc-queue-item', 'data-editing': input.id === editingId ? 'true' : undefined },
         h(Images, { store, chatId, images: input.content.images }),
         h('span', { className: 'pc-queue-text' }, input.content.text || [input.content.images?.length ? `${input.content.images.length} 张图片` : '', input.content.files?.length ? `${input.content.files.length} 个文件` : ''].filter(Boolean).join('，')),
+        live && steerable && !paused && !input.content.voice && input.id !== editingId
+          ? h(IconButton, { label: '插话', onClick: () => store.steerQueued(chatId, input.id) }, h(SteerIcon)) : null,
         h(IconButton, { label: '编辑这条消息', 'aria-disabled': locked ? 'true' : undefined, onClick: () => { if (!locked) store.startEdit(chatId, input) } }, h(EditIcon)),
         h(IconButton, { label: '删除这条消息', 'aria-disabled': fixed ? 'true' : undefined, onClick: () => { if (!fixed) store.removeQueued(chatId, input.id) } }, h(DeleteIcon)))
     })))

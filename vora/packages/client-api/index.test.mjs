@@ -59,7 +59,7 @@ const examples = {
   'partners/attachment': { ...chat, id: 'a', mediaType: 'image/png' },
   'partners/interrupt': chat, 'partners/compact': chat, 'partners/queue/resume': chat,
   'partners/queue/remove': queued, 'partners/queue/edit': { ...queued, text: '补充' },
-  'partners/queue/hold': queued, 'partners/queue/release': queued,
+  'partners/queue/hold': queued, 'partners/queue/release': queued, 'partners/queue/steer': queued,
   'partners/model': chat, 'partners/model/describe': model, 'partners/model/set': model,
   'partners/permission/set': { ...chat, mode: 'ask' }, 'partners/projects': chat,
   'partners/steer': { ...chat, clientId: 'a', text: '提醒' },

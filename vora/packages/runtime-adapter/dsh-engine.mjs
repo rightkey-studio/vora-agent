@@ -167,6 +167,9 @@ class DshEngineHandle {
     this.closed = false
     this.closing = null
     this.primed = null
+    // Inputs handed to the running turn that no step has taken yet, by client id.
+    this.unread = new Set()
+    this.interrupting = false
   }
 
   get agent() { return this.agentHandle.agent }
@@ -396,7 +399,11 @@ class DshEngineHandle {
         if (chunk.type === 'text-delta') this.emit({ type: 'delta', block: 'text', text: chunk.text })
         if (chunk.type === 'reasoning-delta') this.emit({ type: 'delta', block: 'reasoning', text: chunk.text })
       }),
-      ctx.on('agent/status', ({ agent, status }) => { if (agent.id === nativeId) this.emit({ type: 'status', running: status === 'running' }) }),
+      ctx.on('agent/status', ({ agent, status }) => {
+        if (agent.id !== nativeId) return
+        if (status !== 'running') this.withdrawUnread()
+        this.emit({ type: 'status', running: status === 'running' })
+      }),
     )
   }
 
@@ -404,7 +411,10 @@ class DshEngineHandle {
     // The conductor writes the user's own input when it delivers it; what
     // other plugins hand this Agent directly (assistantMain.resolveExisting)
     // comes from here, mapped like any DSH Session (session-events.js).
-    if (event.type === 'user/message' && isPartnerInput(event.data.source)) return
+    if (event.type === 'user/message' && isPartnerInput(event.data.source)) {
+      if (this.unread.delete(event.data.id)) this.emit({ type: 'steered', clientId: event.data.id })
+      return
+    }
     for (const row of eventRows(event, this.id, this.context)) {
       const { attachments: _attachments, messageId: _messageId, ...message } = row
       this.emit({ type: 'message', ...message })
@@ -487,10 +497,28 @@ class DshEngineHandle {
     this.primed = context
   }
 
-  steer(input) {
+  // DSH takes a steered message at the next step of the turn and records it
+  // as the user's message there. A turn being stopped has no next step, and a
+  // message sent to it would open a turn of its own.
+  async steer(input) {
+    if (!this.running || this.interrupting) throw new EngineError('steer-refused', '这一轮已经结束')
     this.syncModel()
     this.syncPermission()
-    this.agent.steer(this.userMessage(input))
+    this.unread.add(input.clientId)
+    try { this.agent.steer(this.userMessage(input, input.staged)) } catch (error) {
+      this.unread.delete(input.clientId)
+      throw error
+    }
+  }
+
+  // A turn that failed leaves its unread messages in the Agent's inbox, where
+  // the next turn would take them; the conductor has them queued. Done once
+  // the Agent is idle: the Session refuses a write while it reports the turn's end.
+  withdrawUnread() {
+    this.interrupting = false
+    if (this.closed) return
+    for (const id of this.unread) this.agent.inbox.remove(id)
+    this.unread.clear()
   }
 
   // DSH's own /compact on this session, the command every work mode composes
@@ -510,6 +538,7 @@ class DshEngineHandle {
   }
 
   interrupt() {
+    this.interrupting = this.running
     this.agent.cancel({ kind: 'user' })
     raiseFailures(this.cancelInteractions(), 'DSH 会话停止时取消待答项出错')
   }
