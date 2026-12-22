@@ -71,11 +71,11 @@ async function host() {
     // The same store shrinks a large picture for Codex (B-003): this line by
     // the pixel budget of Cindy's long edge, Desktop by the edge itself
     // (check-desktop-image-fit).
-    const { shrinkForCodex } = await import('../packages/partners/image-fit.js')
-    const { CODEX_IMAGE_EDGE } = await import('../packages/partners/core/codex/engine.js')
+    const { shrinkForEngine } = await import('../packages/partners/image-fit.js')
+    const { IMAGE_EDGE } = await import('../packages/partners/core/engine/turn-input.js')
     const big = await sharp(Buffer.from(Array.from({ length: 2400 * 1600 * 3 }, () => Math.floor(Math.random() * 256))), { raw: { width: 2400, height: 1600, channels: 3 } }).png().toBuffer()
-    const forCodex = await sharp(Buffer.from((await shrinkForCodex(runtime.ctx.get('attachments'), { mediaType: 'image/png', data: big.toString('base64') })).data, 'base64')).metadata()
-    assert.ok(forCodex.width * forCodex.height <= CODEX_IMAGE_EDGE * CODEX_IMAGE_EDGE && forCodex.width < 2400, `a picture for Codex within the budget of Cindy's long edge (${forCodex.width}×${forCodex.height})`)
+    const forCodex = await sharp(Buffer.from((await shrinkForEngine(runtime.ctx.get('attachments'), { mediaType: 'image/png', data: big.toString('base64') })).data, 'base64')).metadata()
+    assert.ok(forCodex.width * forCodex.height <= IMAGE_EDGE * IMAGE_EDGE && forCodex.width < 2400, `a picture for Codex within the budget of Cindy's long edge (${forCodex.width}×${forCodex.height})`)
   } finally {
     await runtime.stop()
   }

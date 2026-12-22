@@ -66,9 +66,9 @@ try {
   assert.match(agyInstallCommand('win32'), /install\.ps1/)
 
   // Versions: three numbers anywhere in the output; anything unreadable is never "new enough".
-  assert.equal(versionAtLeast('agy 1.5.22', AGY_MINIMUM_VERSION), true)
+  assert.equal(versionAtLeast('agy 1.6.1', AGY_MINIMUM_VERSION), true)
   assert.equal(versionAtLeast('1.10.0', AGY_MINIMUM_VERSION), true, 'compared as numbers, not text')
-  assert.equal(versionAtLeast('1.5.21', AGY_MINIMUM_VERSION), false)
+  assert.equal(versionAtLeast('1.6.0', AGY_MINIMUM_VERSION), false)
   assert.equal(versionAtLeast('dev build', AGY_MINIMUM_VERSION), false)
 
   // Usage: one meter per readable bucket, used share clamped, the epoch reset of an unused window dropped.
@@ -97,23 +97,23 @@ try {
   assert.match(broken.message, /broken install/)
   assert.deepEqual(calls(), ['--version'])
   resetLog()
-  assert.deepEqual(await probe({ AGY_FAKE_VERSION: 'agy 1.5.21' }), { state: 'outdated', path: pathProgram, version: '1.5.21', minimum: AGY_MINIMUM_VERSION, command: 'agy update' })
+  assert.deepEqual(await probe({ AGY_FAKE_VERSION: 'agy 1.6.0' }), { state: 'outdated', path: pathProgram, version: '1.6.0', minimum: AGY_MINIMUM_VERSION, command: 'agy update' })
   assert.deepEqual(calls(), ['--version'])
 
   // Signed out: the documented status command answers 1, and usage is never asked for.
   resetLog()
-  assert.deepEqual(await probe({ AGY_FAKE_VERSION: '1.5.31', AGY_FAKE_STATUS: '1' }), { state: 'signed-out', path: pathProgram, version: '1.5.31' })
+  assert.deepEqual(await probe({ AGY_FAKE_VERSION: '1.6.2', AGY_FAKE_STATUS: '1' }), { state: 'signed-out', path: pathProgram, version: '1.6.2' })
   assert.deepEqual(calls(), ['--version', 'login --status'])
-  const odd = await probe({ AGY_FAKE_VERSION: '1.5.31', AGY_FAKE_STATUS: '4' })
+  const odd = await probe({ AGY_FAKE_VERSION: '1.6.2', AGY_FAKE_STATUS: '4' })
   assert.equal(odd.state, 'unavailable', 'any other answer is not read as signed out')
 
   // Connected: the quota comes from `agy usage --json`; a failed read keeps the connection and shows no meters.
   resetLog()
-  const connected = await probe({ AGY_FAKE_VERSION: '1.5.31', AGY_FAKE_USAGE: USAGE })
+  const connected = await probe({ AGY_FAKE_VERSION: '1.6.2', AGY_FAKE_USAGE: USAGE })
   assert.equal(connected.state, 'connected')
   assert.equal(connected.usage.length, 3)
   assert.deepEqual(calls(), ['--version', 'login --status', 'usage --json'])
-  assert.deepEqual(await probe({ AGY_FAKE_VERSION: '1.5.31' }), { state: 'connected', path: pathProgram, version: '1.5.31', usage: null })
+  assert.deepEqual(await probe({ AGY_FAKE_VERSION: '1.6.2' }), { state: 'connected', path: pathProgram, version: '1.6.2', usage: null })
 
   // Sign-in: `agy login` runs once, reports Google's refusal in its own words, and stops when cancelled.
   const ok = startAgyLogin(pathProgram, { env: env({ AGY_FAKE_LOGIN: 'ok' }) })
@@ -169,7 +169,7 @@ cp "${pathProgram}" "$HOME/.local/bin/agy"
   // The runtime's access: one task at a time, started only from the state it fixes, shown as running until it ends,
   // its failure kept for the row.
   const { antigravityAccess } = await import('../packages/partners/runtime.mjs')
-  const access = antigravityAccess({ env: { PATH: [pathBin, systemPath].join(delimiter), AGY_FAKE_VERSION: '1.5.31', AGY_FAKE_STATUS: '1', AGY_FAKE_LOGIN_SLEEP: '1' }, locations: [], appLocations: [] })
+  const access = antigravityAccess({ env: { PATH: [pathBin, systemPath].join(delimiter), AGY_FAKE_VERSION: '1.6.2', AGY_FAKE_STATUS: '1', AGY_FAKE_LOGIN_SLEEP: '1' }, locations: [], appLocations: [] })
   assert.equal((await access.status()).state, 'signed-out')
   resetLog()
   assert.equal((await access.start('login')).state, 'signing-in')
@@ -183,8 +183,8 @@ cp "${pathProgram}" "$HOME/.local/bin/agy"
   assert.equal((await access.cancel()).state, 'signed-out')
   await assert.rejects(access.start('install'), { code: 'antigravity-task-refused' })
   await assert.rejects(access.start('uninstall'), { code: 'invalid-argument' })
-  await assert.rejects(antigravityAccess({ env: { PATH: pathBin, AGY_FAKE_VERSION: '1.5.31' }, locations: [], appLocations: [] }).start('login'), { code: 'antigravity-task-refused' })
-  access.close()
+  await assert.rejects(antigravityAccess({ env: { PATH: pathBin, AGY_FAKE_VERSION: '1.6.2' }, locations: [], appLocations: [] }).start('login'), { code: 'antigravity-task-refused' })
+  await access.close()
 
   let finishInstall
   const installs = []

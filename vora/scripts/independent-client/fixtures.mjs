@@ -67,10 +67,10 @@ async function check() {
   const { PartnerRegistry } = await import('../../packages/partners/core/partners/registry.js')
   const { PartnerConductor } = await import('../../packages/partners/core/engine/conductor.js')
   const { CodexEngine, CODEX_ENGINE_ID } = await import('../../packages/partners/core/codex/engine.js')
-  const { createStdioTransport } = await import('../../packages/partners/core/codex/app-server/stdio-transport.js')
+  const { createStdioTransport } = await import('../../packages/partners/core/engine/stdio-transport.js')
   const route = { engine: CODEX_ENGINE_ID, provider: 'codex', model: 'gpt-5.5-codex' }
   mkdirSync(project)
-  // The transport passes app-server as argv[1]. Node can run that file directly on both platforms.
+  // app-server is argv[1]. Node can run that file directly on both platforms.
   const stub = new URL('../codex-app-server-stub.mjs', import.meta.url)
   writeFileSync(join(root, 'app-server'), 'import(' + JSON.stringify(stub.href) + ')\n')
   const log = join(root, 'stub.log')
@@ -79,7 +79,7 @@ async function check() {
     const registry = new PartnerRegistry(join(plugins, 'assistant'))
     const engine = new CodexEngine({
       createTransport: () => createStdioTransport({
-        binaryPath: process.execPath, cwd: root,
+        binaryPath: process.execPath, args: ['app-server'], cwd: root,
         env: { HOME: root, USERPROFILE: root, CODEX_STUB_LOG: log, CODEX_STUB_MODE: 'ready' },
       }),
     })

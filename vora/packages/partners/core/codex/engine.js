@@ -22,20 +22,19 @@
 // Cindy offers no manual compaction for Codex and leaves it to Codex's
 // automatic one, which works here unchanged.
 
-import { createHash, randomUUID } from 'node:crypto'
-import { lstat, mkdir, rename, rm, writeFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { EngineError } from '../engine/interface.js'
 import { PERMISSION_ASK, PERMISSION_AUTO, PERMISSION_FULL, permissionOf } from '../engine/permissions.js'
+import { PARTNER_MCP_SERVER, PartnerMcpBridge } from '../engine/partner-mcp.js'
+import { createStdioTransport } from '../engine/stdio-transport.js'
+import { clockText, fitTurnImages, parseLeadingSlash, partnerInstructions, referencedFilesText, replacedInstructions, writeTurnFiles } from '../engine/turn-input.js'
 import { silentLogger } from './app-server/client.js'
 import { AppServerHost } from './app-server/host.js'
 import { Method, Notification, ServerRequest } from './app-server/protocol.js'
-import { createStdioTransport } from './app-server/stdio-transport.js'
 import { CODEX_CLIENT_INFO, codexSignIn } from './discovery.js'
 import { resolveCodexProxyEnv } from './proxy.js'
 import { emptyUserInputResponse, normalizeRequestUserInputQuestions, responseFromPartnerAnswer, toPartnerQuestions } from './request-user-input.js'
-import { PARTNER_MCP_SERVER, PartnerMcpBridge } from './partner-mcp.js'
 import { CodexTranslator, classifyCodexError } from './translator.js'
 
 export const CODEX_ENGINE_ID = 'codex'
@@ -88,12 +87,6 @@ export const CODEX_THREAD_FEATURES = Object.freeze({ 'features.image_generation'
 // Request time limits: opening a thread, opening a turn, the small requests
 // about a running thread, and the model and skill listings.
 export const CODEX_TIMEOUTS = Object.freeze({ thread: 60_000, turn: 30_000, control: 10_000, catalog: 20_000 })
-const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif'])
-// Cindy's last-mile shrink (image-resizer.ts): a still picture over this many
-// bytes reaches the model with its long edge at most CODEX_IMAGE_EDGE pixels;
-// the timeline keeps the original.
-export const CODEX_IMAGE_SHRINK_BYTES = 500_000
-export const CODEX_IMAGE_EDGE = 1568
 
 // What a partner thread leaves out of the user's own Codex setup unless the
 // user keeps it (the Settings · Models switch, KB-251): hooks and plugins run the
@@ -117,7 +110,6 @@ const configSegment = name => (/^[A-Za-z0-9_-]+$/.test(name) ? name : `"${name.r
 const QUIET_EFFORTS = Object.freeze(['none', 'minimal'])
 // Cindy's auxiliary thread: nothing to approve, nothing to write, no native Goal loop.
 export const CODEX_AUXILIARY_POLICY = Object.freeze({ approvalPolicy: 'never', sandbox: 'read-only', config: Object.freeze({ 'features.goals': false }) })
-const INSTRUCTIONS_MARKER = '<!-- teammate-runtime-context:'
 const MISSING_MESSAGE = 'ChatGPT 里已经找不到这段对话。伙伴会按聊天记录接上一段新对话，这条消息需要再发一次。'
 
 // Nobody signed in to the Codex at `binaryPath`: no source, and how to sign in there.
@@ -127,52 +119,11 @@ export function codexSignedOut(binaryPath) {
 }
 const EXITED_MESSAGE = 'ChatGPT 进程意外退出，这一轮没有完成。再发一条消息会重新连上同一段对话。'
 
-/** The partner's identity as Codex developer instructions: persona, memory, then the main assistant's rules. */
-export function codexInstructions(prompt) {
-  return [prompt.persona, prompt.memory, prompt.mainRules, prompt.project].filter(Boolean).join('\n\n')
-}
-
 // A resumed thread keeps its earlier developer items, and native resume
 // settings do not replace them; changed instructions are appended as an item
 // that says it replaces what came before (Cindy's teammate runtime item).
 export function instructionsItem(instructions) {
-  const marker = `${INSTRUCTIONS_MARKER}${createHash('sha256').update(instructions).digest('hex')} -->`
-  return {
-    type: 'message', role: 'developer',
-    content: [{ type: 'input_text', text: `${marker}\nCurrent teammate runtime instructions replace earlier host-provided teammate operating instructions and capability snapshots. Conversation history remains intact.\n\n${instructions}` }],
-  }
-}
-
-// The clock of a turn (interface.js): the time when the turn opens, in the
-// zone of the device the input was written on, else the host's, said so.
-export function clockText(timeZone, now = new Date()) {
-  const zone = timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
-  const reading = new Intl.DateTimeFormat('zh-CN', { timeZone: zone, dateStyle: 'full', timeStyle: 'short', hourCycle: 'h23' }).format(now)
-  const note = timeZone ? '' : '（这是电脑所在时区；用户设备的时区未知，涉及日期时先向用户确认）'
-  return `<current-time time-zone="${zone}">${reading}${note}</current-time>`
-}
-
-// ── files (Cindy's referenced paths) ───────────────────────────────────────
-
-// A turn's files are written in the session's files directory (`spec.filesDir`),
-// each under the head of its content hash and its own name, so the model reads
-// it by a name that says what it is.
-const FILE_HASH_LENGTH = 16
-const FILES_MENTIONED_HEADER = '# Files mentioned by the user:'
-const USER_REQUEST_HEADER = '## My request for Codex:'
-
-// A file name as one path segment: separators, control characters and a
-// leading dot (a hidden file, `..`) go.
-function fileNameOf(name) {
-  const cleaned = String(name ?? '').replace(/[\u0000-\u001f\u007f/\\:]/g, '_').replace(/^\.+/, '').trim()
-  return cleaned || 'file'
-}
-
-/** Cindy's text for a turn with files: each file by name and path, then the user's words. */
-export function referencedFilesText(files, request) {
-  const lines = [FILES_MENTIONED_HEADER, '', ...files.flatMap(file => [`## ${file.name}: ${file.path}`, '']).slice(0, -1)]
-  if (request) lines.push('', USER_REQUEST_HEADER, request)
-  return lines.join('\n')
+  return { type: 'message', role: 'developer', content: [{ type: 'input_text', text: replacedInstructions(instructions) }] }
 }
 
 // The user's words with the turn's files: Cindy folds the words into the text
@@ -180,15 +131,7 @@ export function referencedFilesText(files, request) {
 function withFiles(words, files) {
   if (files.length === 0) return words
   const request = words.filter(item => item.type === 'text').map(item => item.text).join('\n')
-  return [...words.filter(item => item.type !== 'text'), text(referencedFilesText(files, request))]
-}
-
-// A directory the partner's own Codex can write in is checked, not trusted:
-// a link planted there must not carry the user's files elsewhere.
-async function ownDirectory(path) {
-  await mkdir(path, { recursive: true, mode: 0o700 })
-  const stat = await lstat(path)
-  if (!stat.isDirectory() || stat.isSymbolicLink()) throw new EngineError('invalid-file', '文件无法发送：伙伴工作目录里的附件位置不是普通目录')
+  return [...words.filter(item => item.type !== 'text'), text(referencedFilesText(files, request, 'Codex'))]
 }
 
 const isMissingRollout = (error, threadId) => error?.code === -32600 && error.message === `codex app-server thread/resume error -32600: no rollout found for thread id ${threadId}`
@@ -227,11 +170,6 @@ function skillDescription(skill) {
 function selectInvocableSkill(skills, name) {
   const matching = skills.filter(skill => skill.enabled && skill.name.toLowerCase() === name.toLowerCase())
   return matching.find(skill => skill.scope !== 'system' && skill.scope !== 'admin') ?? matching[0]
-}
-
-function parseLeadingSlash(value) {
-  const match = /^\/([^\s/]+)(?:\s+([\s\S]*))?$/.exec(value)
-  return match ? { name: match[1], rest: match[2] ?? '' } : null
 }
 
 const skillsOf = params => params.config?.['skills.config'] ?? null
@@ -361,7 +299,7 @@ class CodexEngineHandle {
   }
 
   async deliverInstructions() {
-    const instructions = codexInstructions(this.spec.prompt())
+    const instructions = partnerInstructions(this.spec.prompt())
     if (instructions === this.delivered) return
     if (!instructions) {
       this.delivered = instructions
@@ -398,39 +336,13 @@ class CodexEngineHandle {
   // Images go in as data URLs, so nothing is written next to the partner's
   // files; a large still one is shrunk first where the host can (B-003).
   async stageImages(images) {
-    for (const image of images) {
-      if (!IMAGE_TYPES.has(image.mediaType) || typeof image.data !== 'string' || !image.data) throw new EngineError('invalid-image', `图片无法发送：ChatGPT 不接受 ${image.mediaType} 格式`)
-    }
-    const { shrinkImage } = this.engine
-    const large = image => image.mediaType !== 'image/gif' && Buffer.byteLength(image.data, 'base64') > CODEX_IMAGE_SHRINK_BYTES
-    const sent = await Promise.all(images.map(image => (shrinkImage && large(image) ? shrinkImage(image) : image)))
+    const sent = await fitTurnImages(images, { shrinkImage: this.engine.shrinkImage, engineName: CODEX_SOURCE.name })
     return sent.map(image => ({ type: 'image', url: `data:${image.mediaType};base64,${image.data}` }))
   }
 
-  // Other files are written byte for byte into the session's files directory, where
-  // Codex reads them with its tools; the turn names each one (Cindy's
-  // referenced paths). A rename puts each in place, so a link planted at its
-  // name is replaced, not written through.
-  async stageFiles(files) {
-    const root = this.spec.filesDir
-    await ownDirectory(root)
-    const staged = []
-    for (const file of files) {
-      const name = fileNameOf(file.name)
-      const directory = join(root, createHash('sha256').update(file.data).digest('hex').slice(0, FILE_HASH_LENGTH))
-      await ownDirectory(directory)
-      const path = join(directory, name)
-      const temp = join(directory, `.${randomUUID()}.tmp`)
-      try {
-        await writeFile(temp, file.data, { flag: 'wx', mode: 0o600 })
-        await rename(temp, path)
-      } catch (error) {
-        await rm(temp, { force: true })
-        throw new EngineError('invalid-file', `文件无法发送：${error.message}`, { cause: error })
-      }
-      staged.push({ name, path })
-    }
-    return staged
+  // Codex reads the other files with its tools; the turn names each one (Cindy's referenced paths).
+  stageFiles(files) {
+    return writeTurnFiles(this.spec.filesDir, files)
   }
 
   newTurn(kind, input = null) {
@@ -894,7 +806,7 @@ export class CodexEngine {
    * @param {import('./app-server/client.js').Logger} [options.logger]
    * @param {Partial<typeof CODEX_TIMEOUTS>} [options.timeouts] - in milliseconds, instead of CODEX_TIMEOUTS.
    * @param {((image: { mediaType: string, data: string }) => Promise<{ mediaType: string, data: string }>) | null} [options.shrinkImage] -
-   *   re-encodes a picture with its long edge at most CODEX_IMAGE_EDGE pixels; throws `invalid-image` for bytes
+   *   re-encodes a picture with its long edge within the host's limit; throws `invalid-image` for bytes
    *   that are no picture. Without it pictures go as they are.
    * @param {() => boolean} [options.ownConfig] - whether partner threads keep the user's own Codex setup
    *   (CODEX_ISOLATED_THREAD_CONFIG); read whenever a thread is opened. Call `ownConfigChanged` when it changes.
@@ -913,7 +825,7 @@ export class CodexEngine {
     // The partners' tools; the Codex process is given their token when it starts.
     this.tools = new PartnerMcpBridge({ logger })
     const programEnv = { ...env, ...this.tools.environment() }
-    this.host = new AppServerHost({ createTransport: createTransport ?? (() => createStdioTransport({ binaryPath, env: resolveCodexProxyEnv(programEnv) })), clientInfo: CODEX_CLIENT_INFO, logger })
+    this.host = new AppServerHost({ createTransport: createTransport ?? (() => createStdioTransport({ binaryPath, args: ['app-server'], env: resolveCodexProxyEnv(programEnv) })), clientInfo: CODEX_CLIENT_INFO, logger })
     // Thread ID → its live handle.
     this.handles = new Map()
     this.models = null
@@ -925,7 +837,7 @@ export class CodexEngine {
 
   // The thread's settings; `route` mounts the partner's tools.
   async threadParams(spec, extra, route) {
-    const instructions = codexInstructions(spec.prompt())
+    const instructions = partnerInstructions(spec.prompt())
     const [skills, isolation, { model }, policy] = await Promise.all([this.skillsConfig(spec), this.isolationConfig(spec), this.runningRoute(spec.route), this.policy(spec.currentRoute())])
     const writableRoots = spec.writableRoots?.length ? { 'sandbox_workspace_write.writable_roots': [...spec.writableRoots] } : {}
     const config = { ...CODEX_THREAD_FEATURES, ...isolation, ...writableRoots, ...(skills ? { 'skills.config': skills } : {}), ...route?.threadConfig() }

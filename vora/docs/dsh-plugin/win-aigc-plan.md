@@ -371,7 +371,7 @@ win-aigc video --asset <asset_id> --prompt "..."
 | Windows 开发版装上扩展插件的步骤 | 技能地图已在 Windows 开发版实测可用，但装法没有写进文档；开发版启动脚本只链接预装名单 | **经运行中开发版的「插件 › 添加插件」以 `link:<绝对路径>` 安装并立即启用**。CLI 命令 `dsh plugin --profile desktop` 会被拒绝（desktop profile 由 Electron 应用独占管理）；通过界面传入 `link:<仓库绝对路径>\vora\packages\dsh-win-aigc` 会写入 `development/home/profiles/desktop/package.json`（`dependencies` + `dsh.profile.bundles`）并在该 profile 下建立指向源码的 junction，跨 `pnpm start:desktop` 重启持久保留，无需改动预装名单或上游文件。 |
 | 只开了系统代理、没设环境变量时，`uv` 能否下载依赖 | 不能时由 Host 把代理传给它 | **可以**。在清除 `HTTP_PROXY`/`HTTPS_PROXY` 环境变量、仅开启 Windows 系统代理（`127.0.0.1:10808`）下实测 `uv 0.8.13`，其自动读取系统代理并走 CONNECT 隧道拉取 PyPI 元数据，Host 无需手工注入注册表代理。 |
 | Windows 上结束核心时子进程是否一起退出 | 避免残留的 Tela 进程占着显存 | **默认不会，使用 Win32 Job Object 后立即一起退出**。实测直接强杀父进程（`TerminateProcess`）会遗留子进程；将子进程加入带 `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` 标志的 Job Object 后，父进程被强杀或调用 `TerminateJobObject` 时 `tela.exe` 在 <0.5 s 内退出，显存即刻归零。 |
-| Agent 工具的结果能否带图片 | 决定 Agent 能不能自己看图挑选，第一版默认由用户挑 | **当前不能**。DSH 底层 `ToolOutputDefinition.render()` 虽支持返回含 `ImageBlock` 的 `ContentBlock[]`，但 Vora Agent 的 `assistantMain.provideCapabilities` 在 DSH 引擎（`dsh/partner-engine.js`）与 Codex 引擎（`core/codex/partner-mcp.js`）两侧均固定将工具返回值序列化为单个 `text` 块。第一版保持由用户在页面看图挑选并用 `asset_id` 指示 Agent 生成视频；后续如需支持，须扩展 `ProductTool` 输出契约。 |
+| Agent 工具的结果能否带图片 | 决定 Agent 能不能自己看图挑选，第一版默认由用户挑 | **当前不能**。DSH 底层 `ToolOutputDefinition.render()` 虽支持返回含 `ImageBlock` 的 `ContentBlock[]`，但 Vora Agent 的 `assistantMain.provideCapabilities` 在 DSH 引擎（`dsh/partner-engine.js`）与 Codex 引擎（`core/engine/partner-mcp.js`）两侧均固定将工具返回值序列化为单个 `text` 块。第一版保持由用户在页面看图挑选并用 `asset_id` 指示 Agent 生成视频；后续如需支持，须扩展 `ProductTool` 输出契约。 |
 
 视频封面直接用首帧图的缩略图，不为此引入 FFmpeg。
 

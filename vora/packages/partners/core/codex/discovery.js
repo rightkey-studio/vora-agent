@@ -7,7 +7,7 @@
 import { accessSync, constants, readdirSync, statSync } from 'node:fs'
 import { delimiter, isAbsolute, join } from 'node:path'
 import { AppServerHost } from './app-server/host.js'
-import { createStdioTransport } from './app-server/stdio-transport.js'
+import { createStdioTransport } from '../engine/stdio-transport.js'
 import { resolveCodexProxyEnv } from './proxy.js'
 
 // Where the desktop apps that ship Codex keep it, searched after PATH in this order.
@@ -116,7 +116,7 @@ export function findCodex({ env = process.env, appLocations = CODEX_APP_LOCATION
 export async function probeCodex({ env = process.env, appLocations, platform, timeoutMs = PROBE_TIMEOUT_MS, cwd } = {}) {
   const located = findCodex({ env, appLocations, platform })
   if (!located.found) return { state: 'missing' }
-  const host = new AppServerHost({ createTransport: () => createStdioTransport({ binaryPath: located.path, env: resolveCodexProxyEnv(env), cwd }), clientInfo: CODEX_CLIENT_INFO })
+  const host = new AppServerHost({ createTransport: () => createStdioTransport({ binaryPath: located.path, args: ['app-server'], env: resolveCodexProxyEnv(env), cwd }), clientInfo: CODEX_CLIENT_INFO })
   const deadline = Date.now() + timeoutMs
   const remaining = () => Math.max(1, deadline - Date.now())
   try {

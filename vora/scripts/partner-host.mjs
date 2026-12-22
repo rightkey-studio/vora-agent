@@ -12,7 +12,7 @@ import { assertIsolatedEnvironment } from './isolated-environment.mjs'
 // services the partner runtime does not see, as on a DSH without them (Cordis
 // isolation, as a Loader entry's `isolate` does it). `codex` says where the runtime looks for Codex: nowhere by
 // default, so no check meets the user's own Codex; a check of the Codex
-// engine names the scripted app-server (codex-app-server-stub.mjs).
+// engine names the scripted app-server (codex-app-server-stub.mjs). `antigravity` does the same for `agy`.
 
 export const STUB_PROVIDER = 'hx-stub'
 export const STUB_MODEL = 'hx-stub-model'
@@ -25,8 +25,9 @@ export const dateIn = (timeZone, when = Date.now()) => new Intl.DateTimeFormat('
 export const callChunks = (id, name, args) => [{ type: 'block-start', index: 0, blockType: 'tool-call' }, { type: 'tool-call-delta', index: 0, id, name, argumentsDelta: JSON.stringify(args) }, { type: 'block-end', index: 0, block: { type: 'tool-call', id, name, arguments: JSON.stringify(args) } }, { type: 'finish', reason: { kind: 'tool-calls' } }]
 
 export const NO_CODEX = Object.freeze({ searchPath: false, appLocations: [] })
+export const NO_ANTIGRAVITY = Object.freeze({ env: { PATH: '' }, locations: [], appLocations: [] })
 
-export async function startPartnerHost({ workingDirectory, plugins = [], withhold = [], codex = NO_CODEX } = {}) {
+export async function startPartnerHost({ workingDirectory, plugins = [], withhold = [], codex = NO_CODEX, antigravity = NO_ANTIGRAVITY } = {}) {
   const { dshHome, pluginsHome } = assertIsolatedEnvironment()
   const { requireDSH, runtimeRoot } = await import('./dsh-runtime.mjs')
   const load = name => import(pathToFileURL(requireDSH.resolve(name)))
@@ -79,7 +80,7 @@ export async function startPartnerHost({ workingDirectory, plugins = [], withhol
   const { createPartnersHost } = await import('../packages/runtime-adapter/partners-host.mjs')
   const { createAppCapabilities } = await import('../apps/host/app-capabilities.mjs')
   const scope = withhold.reduce((parent, service) => parent.isolate(service, `hx-withheld:${service}`), ctx)
-  const partners = createPartnersHost({ ctx: scope, root: join(pluginsHome, 'assistant'), codex })
+  const partners = createPartnersHost({ ctx: scope, root: join(pluginsHome, 'assistant'), codex, antigravity })
   const capabilities = createAppCapabilities(partners)
   for (const plugin of plugins) await ctx.plugin(plugin)
   return {

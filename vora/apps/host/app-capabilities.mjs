@@ -3,7 +3,7 @@
  *
  * Bridges Vora Apps (which must never import Cordis or DSH services) to Vora's
  * main assistant tools/skills registry and single-shot model completion across
- * whichever engine runs Vora (DSH or Codex).
+ * whichever engine runs Vora.
  */
 
 /**

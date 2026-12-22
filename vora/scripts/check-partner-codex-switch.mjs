@@ -49,6 +49,8 @@ function stubLog(path, { keep = false } = {}) {
   }
 }
 
+// Antigravity is not installed in this check either; its own check covers how it is listed.
+const codexFailures = model => model.catalog.failures.filter(failure => failure.engine === 'codex')
 const alive = pid => { try { process.kill(pid, 0); return true } catch (error) { return error.code !== 'ESRCH' } }
 const until = async (condition, what, timeoutMs = 10_000) => {
   const deadline = Date.now() + timeoutMs
@@ -78,7 +80,8 @@ async function engineAlone() {
   const program = stubProgram(isolation.root)
   const { PartnerRegistry } = await import('../packages/partners/core/partners/registry.js')
   const { PartnerConductor, PARTNER_ENGINE_FILES } = await import('../packages/partners/core/engine/conductor.js')
-  const { CodexEngine, CODEX_ENGINE_ID, referencedFilesText } = await import('../packages/partners/core/codex/engine.js')
+  const { CodexEngine, CODEX_ENGINE_ID } = await import('../packages/partners/core/codex/engine.js')
+  const { referencedFilesText } = await import('../packages/partners/core/engine/turn-input.js')
   const { codexApp, codexLoginCommand, codexSignIn } = await import('../packages/partners/core/codex/discovery.js')
   const env = { ...process.env, CODEX_STUB_MODE: 'ready', CODEX_STUB_LOG: join(isolation.root, 'stub.log'), CODEX_STUB_COMPACT: compactMode }
   const engine = new CodexEngine({ binaryPath: program, env, timeouts: { turn: 800, control: 800 } })
@@ -144,8 +147,8 @@ async function engineAlone() {
     const staged = join(workspace, PARTNER_ENGINE_FILES, createHash('sha256').update(bytes).digest('hex').slice(0, 16), '_hx 笔记.txt')
     assert.deepEqual(readFileSync(staged), bytes, 'the file byte for byte, its name one path segment')
     const fileTurn = log.requests('turn/start').at(-1)
-    assert.deepEqual(fileTurn.params.input.slice(1), [{ type: 'text', text: referencedFilesText([{ name: '_hx 笔记.txt', path: staged }], '看看这个 [plain]'), text_elements: [] }])
-    assert.equal(referencedFilesText([{ name: 'a.txt', path: '/w/a.txt' }], '读一下'), '# Files mentioned by the user:\n\n## a.txt: /w/a.txt\n\n## My request for Codex:\n读一下')
+    assert.deepEqual(fileTurn.params.input.slice(1), [{ type: 'text', text: referencedFilesText([{ name: '_hx 笔记.txt', path: staged }], '看看这个 [plain]', 'Codex'), text_elements: [] }])
+    assert.equal(referencedFilesText([{ name: 'a.txt', path: '/w/a.txt' }], '读一下', 'Codex'), '# Files mentioned by the user:\n\n## a.txt: /w/a.txt\n\n## My request for Codex:\n读一下')
     assert.equal(rows().filter(row => row.role === 'user').at(-1).content.text, '看看这个 [plain]', 'the timeline keeps the user\'s words')
 
     // A link planted where files go is refused; nothing is written through it.
@@ -220,7 +223,7 @@ async function host(root) {
     assert.equal(model.route.engine, 'dsh')
     assert.deepEqual([model.engine, model.pending], ['dsh', false])
     assert.ok(model.catalog.sources.some(source => source.engine === 'dsh' && source.id === 'hx-stub'), 'the DSH sources, by engine')
-    assert.deepEqual(model.catalog.failures, [{ engine: 'codex', id: 'codex', name: 'ChatGPT', code: 'missing', message: CODEX_MISSING_MESSAGE, action: '安装 ChatGPT 桌面版或 Codex 命令行工具后再打开' }])
+    assert.deepEqual(codexFailures(model), [{ engine: 'codex', id: 'codex', name: 'ChatGPT', code: 'missing', message: CODEX_MISSING_MESSAGE, action: '安装 ChatGPT 桌面版或 Codex 命令行工具后再打开' }])
     await assert.rejects(rpc('partners/model/set', { chatId: partner.id, engine: 'codex', provider: 'codex', model: 'gpt-5.5-codex' }), error => error.code === 'engine-unavailable' && error.message === CODEX_MISSING_MESSAGE)
     await turnOf('hx 第一句，在 DSH 上')
     assert.equal(rows().at(-1).engine, 'dsh')
@@ -229,7 +232,7 @@ async function host(root) {
     // Installed meanwhile: found on the next read of the model list.
     stubProgram(bin)
     model = await rpc('partners/model', { chatId: partner.id })
-    assert.deepEqual(model.catalog.failures, [])
+    assert.deepEqual(codexFailures(model), [])
     assert.deepEqual(model.catalog.sources.find(source => source.engine === 'codex'), { engine: 'codex', id: 'codex', name: 'ChatGPT', models: [{ id: 'gpt-5.5-codex', name: 'GPT-5.5 Codex', description: '默认模型' }, { id: 'gpt-5.5-mini', name: 'GPT-5.5 Mini', description: '更快' }, { id: 'gpt-5.4', name: 'gpt-5.4', description: '上一代' }] })
     assert.deepEqual((await rpc('partners/model/describe', { chatId: partner.id, engine: 'codex', provider: 'codex', model: 'gpt-5.5-codex' })).efforts.map(row => row.id), ['low', 'medium', 'high'])
 
@@ -360,7 +363,7 @@ async function host(root) {
     for (const pid of codexProcesses) await until(() => !alive(pid), `Codex ${pid} to stop on disconnect`)
     model = await rpc('partners/model', { chatId: partner.id })
     assert.equal(model.catalog.sources.some(source => source.engine === 'codex'), false, 'no Codex model while disconnected')
-    assert.deepEqual(model.catalog.failures, [{ engine: 'codex', id: 'codex', name: 'ChatGPT', code: 'disconnected', message: CODEX_DISCONNECTED_MESSAGE, action: '在设置的「模型供应商」里恢复' }])
+    assert.deepEqual(codexFailures(model), [{ engine: 'codex', id: 'codex', name: 'ChatGPT', code: 'disconnected', message: CODEX_DISCONNECTED_MESSAGE, action: '在设置的「模型供应商」里恢复' }])
     await assert.rejects(rpc('partners/model/set', { chatId: eva.id, engine: 'codex', provider: 'codex', model: 'gpt-5.5-codex' }), error => error.code === 'engine-unavailable' && error.message === CODEX_DISCONNECTED_MESSAGE)
     await assert.rejects(rpc('partners/send', { chatId: partner.id, clientId: 'hx-disconnected', text: 'hx 断开后的一句' }), error => error.code === 'engine-unavailable' && error.message === CODEX_DISCONNECTED_MESSAGE, 'the partner on Codex says why it cannot answer')
     assert.equal(log.spawned().length, codexProcesses.length, 'nothing of Codex started while disconnected')

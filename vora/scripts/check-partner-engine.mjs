@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { createCheckEnvironment } from './isolated-environment.mjs'
-import { NO_CODEX } from './partner-host.mjs'
+import { NO_ANTIGRAVITY, NO_CODEX } from './partner-host.mjs'
 
 // Partners on the real DSH engine: an official Web Host boots in a private
 // DSH_HOME/DSH_PLUGINS_HOME, a model stub records every request, and the
@@ -182,7 +182,7 @@ async function runPhase(phase, root) {
     },
   })
   const { createPartnersHost } = await import('../packages/runtime-adapter/partners-host.mjs')
-  const partners = createPartnersHost({ ctx, root: join(process.env.DSH_PLUGINS_HOME, 'assistant'), codex: NO_CODEX })
+  const partners = createPartnersHost({ ctx, root: join(process.env.DSH_PLUGINS_HOME, 'assistant'), codex: NO_CODEX, antigravity: NO_ANTIGRAVITY })
   const { registry, conductor } = partners
   // Partners use the stub through their route; the Host default model stays untouched.
   const route = { engine: 'dsh', preset: 'standard', provider: 'hx-stub', model: 'hx-stub-model' }
