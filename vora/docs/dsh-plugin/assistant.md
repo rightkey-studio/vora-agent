@@ -1,5 +1,7 @@
 # 个人助理（Assistant）插件：伙伴、Vora 与实现边界
 
+> 本文写于 `dsh-assistant` 插件时期，该包已拆为 [`packages/partners`](../../packages/partners) 与 [`packages/runtime-adapter`](../../packages/runtime-adapter)，由 Vora Host 直接创建。文中的 Cordis 服务、RPC 通道与 Preset 路径不再适用。
+
 Assistant 是[系统架构](../Knowledge/architecture/system-architecture.md)中的个人助理基础层。本文维护其当前实现、身份隔离与验证边界；系统分层和跨产品策略以系统架构为准，伙伴系统的设计以[伙伴系统规划](partners-plan.md)为准。
 
 用户的主助理是默认伙伴 Vora 的主任务（`canonical` 会话）：时间线在插件自己的消息库里，DSH Session 只是她的引擎句柄。伙伴系统之前的 Assistant Main 已经退役，旧 Vora 的会话、记忆与配置不迁移：切换时整份备份，之后是一位全新初始化的 Vora（A-126，见「旧数据备份与全新 Vora」）。

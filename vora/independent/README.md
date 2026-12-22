@@ -1,6 +1,6 @@
 # Vora 独立 Host
 
-[迁移计划 M1](../docs/Knowledge/development/independent-client-migration.md#m1-独立-host-与可发行的运行时)对应的构建和运行检查。使用 [release.json](../release.json)指定的上游提交、仓库约定的 Node.js 与 pnpm 版本、[内容解析器](../packages/dsh-content/resolver/go.mod)指定的 Go 版本和 Vora 工作区依赖。构建需要 Git 完整历史及 tar。安装和编译依赖需要本机缓存或网络。Host 测试使用固定响应模型和模拟账号。
+[迁移计划 M1](../docs/Knowledge/development/independent-client-migration.md#m1-独立-host-与可发行的运行时)对应的构建和运行检查。使用 [release.json](../release.json)指定的上游提交、仓库约定的 Node.js 与 pnpm 版本、[内容解析器](../packages/app-content/resolver/go.mod)指定的 Go 版本和 Vora 工作区依赖。构建需要 Git 完整历史及 tar。安装和编译依赖需要本机缓存或网络。Host 测试使用固定响应模型和模拟账号。
 
 ## 构建与验证
 
@@ -43,7 +43,7 @@ macOS 交叉构建 Windows 目录时，在 build.mjs 之前运行 `node vora/ind
 
 ## 运行约束
 
-1. [Profile](profile/README.md)声明基础包、Vora Host 和[八个预装插件](plugins/README.md)。安装清单是上游解析依赖的起点。Host 在独立的 `profiles/vora-desktop` 目录写入根配置。旧版 Profile 保留原样。
+1. [Profile](profile/README.md)声明基础包和 Vora Host，目前不预装插件（[构建方式](plugins/README.md)）。安装清单是上游解析依赖的起点。Host 在独立的 `profiles/vora-desktop` 目录写入根配置。旧版 Profile 保留原样。
 2. [启动入口](boot.mjs)的 `start({ home, port })` 每个进程调用一次。home 必须是独立的绝对路径。默认端口为零，系统分配回环端口。生产入口没有客户端页面。测试在验证页面缺失后注册临时认证入口。
 3. Node 构建使用上游四个混合包的 Host 配置。只复制 CLI 的 Profile 启动文件。保留协议、预设、Host 子路径和原生依赖。移除浏览器导出、前端模板及空的消息引用注册。消息引用交互归 M4。
 4. `runtime.json` 记录上游来源、依赖版本和许可证、平台、锁文件与文件摘要。构建失败时保留错误并停止。重新构建须使用新目录。
