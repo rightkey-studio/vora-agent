@@ -3279,3 +3279,24 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 桌面端跨进程只传错误码，渲染进程拿到的 `message` 就是错误码。界面要展示的新错误码须登记到 [client-api](../../../packages/client-api/index.mjs)，再由会话控制器转成文字。
 - 打包输出放在 `/private/tmp` 时 electron-builder 会拒绝，临时验证包应放在 `vora/.build` 下的独立目录。
 - 回归验证：`check-partner-queue.mjs`、`check-partner-codex-engine.mjs`、`check-partner-engine.mjs`、`check-voice-port.mjs`，以及 `node --test vora/apps/client/conversation/*.test.mjs`。
+
+## KB-337：提示气泡会吃掉第一次 Esc
+
+- 适用范围为所有使用公用 Tooltip 的 Radix 面板。在 macOS arm64 打包应用里用原生按键验证，Windows 未验证。
+- 症状：指针停在快捷键速查的关闭按钮上时按 Esc，面板不关，要再按一次。自检停在 `keyboard-menu`，是否出现取决于鼠标位置。
+- 根因：Radix 只把 Esc 交给最上面的浮层，而 `Tooltip.Content` 会把自己登记为一层。气泡可见时，第一次 Esc 只关掉气泡。
+- 规则：提示统一用 [tip.mjs](../../../packages/ui/tip.mjs)，不直接用 Radix 的 `Tooltip.Content`。它只借用 Radix 的触发与定位，不登记浮层；收到 Esc 时自己消失，不拦截事件。
+- 按键注入另有环境因素：窗口不在前台时，Chromium 会丢弃 `sendInputEvent` 的按键。自检用 `Emulation.setFocusEmulationEnabled` 固定焦点；渲染进程重启后要重新设置。
+- 全新目录没有默认模型时发送按钮不可用。自动化发送前先选模型，不要归因于焦点或选择器。
+- 没有消息的新对话不在 `tasks/list` 里。判断“当前对话是否属于某个项目”要用当前对话的 `projectId`，查任务列表会漏掉草稿对话；删除或归档项目后曾因此停在已不存在的对话里。
+- 回归验证：`node --test vora/packages/ui/index.test.mjs`，以及打包应用的 `independent/desktop-test.mjs`。
+
+## KB-338：淡出中的登录舞台仍算弹窗，焦点会丢在 `body`
+
+- 适用范围为[账号舞台](../../../packages/account/client.source.js)及其下面的界面。在 macOS arm64 打包应用验证，Windows 未验证。
+- 症状：启动后焦点在 `body`，直接打字没有反应；自检偶尔停在 `workspace-terminal`，终端已显示提示符却没有焦点。
+- 根因：舞台淡出的 240 毫秒内仍是 `role=dialog`，还在拦截按键与焦点。输入框和终端只在自己就绪时聚焦一次，看到有弹窗就跳过，舞台离开后没有人补上。
+- 失败方案：延长等待时间。焦点已经丢了，等多久都不会回来。
+- 规则：带退场动画的遮挡层从开始退场起就要去掉弹窗角色并设为 `inert`。被它挡住的界面用 [useGateClear](../../../apps/client/gate.mjs) 得知它已离开，再补上聚焦或打开自己的弹窗。
+- 复现方法：把 `vora-stage-out` 临时改为 3000 毫秒，偶发失败会变成必现。偶发的焦点问题先记录 `focusin`、`focusout` 与弹窗出现和离开的时间，再调整动画时长验证。
+- 回归验证：打包应用自检的 `renderer-restart` 检查输入框重新获得焦点，`workspace-terminal` 检查终端焦点。
