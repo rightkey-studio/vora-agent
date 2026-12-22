@@ -74,10 +74,20 @@ async function check({ request }, root, stage) {
     const steer = { chatId, text: 'steering', clientId: randomUUID() }
     assert.equal((await request('partners/steer', steer)).duplicate, false)
     assert.equal((await request('partners/steer', steer)).duplicate, true)
+    // The slow reply is still being written, so the model has not read the steered input: it waits in the queue,
+    // a stop leaves it there, and resuming the queue sends it once.
+    const waiting = state => state.queue.inputs.map(input => [input.clientId, input.content.text, input.steering ?? false])
+    const arrived = state => state.messages.filter(row => row.content.text === 'steering').map(row => row.clientId)
+    const steered = await chat()
+    assert.deepEqual([waiting(steered), arrived(steered)], [[[steer.clientId, 'steering', true]], []])
     assert.ok((await request('partners/interrupt', { chatId })).interrupted)
     const stopped = await until(state => !state.partner.running)
-    assert.equal(stopped.messages.filter(row => row.content.steer && row.content.text === 'steering').length, 1)
-    console.log('Codex session restored; handoff back to DSH, steering, replay and interruption passed')
+    assert.deepEqual([stopped.queue.paused, waiting(stopped), arrived(stopped)], [true, [[steer.clientId, 'steering', false]], []])
+    await request('partners/queue/resume', { chatId })
+    const resumed = await until(state => idle(state) && arrived(state).length > 0)
+    assert.deepEqual([resumed.queue.paused, arrived(resumed)], [false, [steer.clientId]])
+    assert.equal(resumed.messages.at(-1).content.text, 'offline-ok')
+    console.log('Codex session restored; handoff back to DSH, steering, replay, interruption and queue resume passed')
     return
   }
   await send('secret-phrase')
