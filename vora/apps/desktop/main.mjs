@@ -297,8 +297,10 @@ const windowsOverlay = dark => ({
 function createWindow() {
   const state = loadState()
   const partition = session.fromPartition('persist:vora-ui')
-  partition.setPermissionRequestHandler((_owner, _permission, callback) => callback(false))
-  partition.setPermissionCheckHandler(() => false)
+  // The copy buttons write to the clipboard. Reading it, and everything else, stays refused.
+  const permitted = permission => permission === 'clipboard-sanitized-write'
+  partition.setPermissionRequestHandler((_owner, permission, callback) => callback(permitted(permission)))
+  partition.setPermissionCheckHandler((_owner, permission) => permitted(permission))
   partition.setDevicePermissionHandler(() => false)
   partition.on('will-download', event => event.preventDefault())
   partition.protocol.handle('vora-ui', request => resource(client, workspace, request, supervisor))

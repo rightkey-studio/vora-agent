@@ -3257,3 +3257,10 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 规则：把插件改成进程内模块时，同一次改动里逐个核对原 `ctx.get('<服务名>')`、RPC 通道和检查脚本。`ctx.get` 取不到服务时返回空，不会报错；没有一并迁移的检查会全部失败，从而失去提醒作用。
 - Host 新增跨包引用时，要同时加进[暂存清单](../../../independent/package.mjs)和[打包清单](../../../independent/builder-config.mjs)。漏掉任意一份，源码检查和运行时冒烟仍会通过，但打包后的应用启动即报 `host-closed`。`verify-installer.test.mjs` 从桌面与 Host 入口沿引用核对两份清单。
 - 回归验证：`node --test vora/apps/host/app-capabilities.test.mjs vora/packages/migration/migration.test.mjs`，以及 `apps/host/plugins/smoke.mjs`、`independent/preferences-test.mjs`。
+
+## KB-335：主窗口拒绝全部网页权限时，复制按钮也会失效
+
+- 适用范围为独立客户端的[主窗口](../../../apps/desktop/main.mjs)。在 macOS arm64 的打包应用里查询权限状态得到，Windows 未验证。
+- Electron 把 `navigator.clipboard.writeText` 归入 `clipboard-sanitized-write` 权限。请求处理和检查处理都返回 `false` 时，`clipboard-write` 状态为 `denied`，复制只会提示失败。
+- 规则：主窗口只放行 `clipboard-sanitized-write`，读取剪贴板、麦克风、通知等保持拒绝。网页预览使用另一个分区，仍全部拒绝。
+- 用调试协议检查复制时，窗口不在前台会得到 `Document is not focused`，这不代表权限问题。先查 `navigator.permissions.query`，不要为测试覆盖用户的剪贴板。
