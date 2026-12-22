@@ -3255,4 +3255,5 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 插件密钥字段由 `type: 'secret'` 声明。Host 返回配置前按这个类型去掉原值，只给出是否已填写。
 - 规则类字段在 `package.json` 里没有默认值，发布的文本在 `packages/partners/prompts/rules.json`。设置页要显示并能恢复默认，Host 必须把它填进字段默认值。
 - 规则：把插件改成进程内模块时，同一次改动里逐个核对原 `ctx.get('<服务名>')`、RPC 通道和检查脚本。`ctx.get` 取不到服务时返回空，不会报错；没有一并迁移的检查会全部失败，从而失去提醒作用。
+- Host 新增跨包引用时，要同时加进[暂存清单](../../../independent/package.mjs)和[打包清单](../../../independent/builder-config.mjs)。漏掉任意一份，源码检查和运行时冒烟仍会通过，但打包后的应用启动即报 `host-closed`。`verify-installer.test.mjs` 从桌面与 Host 入口沿引用核对两份清单。
 - 回归验证：`node --test vora/apps/host/app-capabilities.test.mjs vora/packages/migration/migration.test.mjs`，以及 `apps/host/plugins/smoke.mjs`、`independent/preferences-test.mjs`。
