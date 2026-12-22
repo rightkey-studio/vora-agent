@@ -16,6 +16,8 @@ import {
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { pathToFileURL } from 'node:url'
+import { SCHEMA_VERSION as WORKBENCH_SCHEMA_VERSION } from '../app-workbench/model/schema.js'
+import { SCHEMA_VERSION as PARTNERS_SCHEMA_VERSION } from '../partners/core/partners/schema.js'
 
 export const DISK_SPACE_MULTIPLIER = 2.2
 
@@ -37,7 +39,7 @@ export const SQLITE_SPECS = Object.freeze({
   workbench: {
     relPath: join('workbench', 'workbench.sqlite'),
     applicationId: 0x44535742,
-    maxUserVersion: 5,
+    maxUserVersion: WORKBENCH_SCHEMA_VERSION,
   },
   news: {
     relPath: join('news', 'news.sqlite'),
@@ -47,7 +49,7 @@ export const SQLITE_SPECS = Object.freeze({
   assistant: {
     relPath: join('assistant', 'partners.db'),
     applicationId: 0x44534850,
-    maxUserVersion: 3,
+    maxUserVersion: PARTNERS_SCHEMA_VERSION,
   },
 })
 
