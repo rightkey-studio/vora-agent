@@ -46,8 +46,8 @@ jobs:
       # The content resolver (dsh-content's parse binary) is built from source for every target.
       - uses: actions/setup-go@v5
         with:
-          go-version-file: vora/packages/dsh-content/resolver/go.mod
-          cache-dependency-path: vora/packages/dsh-content/resolver/go.sum
+          go-version-file: vora/packages/app-content/resolver/go.mod
+          cache-dependency-path: vora/packages/app-content/resolver/go.sum
       - name: Check vora/release.json
         run: |
           version=$(node -p "require('./vora/release.json').version")
@@ -63,7 +63,7 @@ jobs:
       - name: Client bundles are committed
         run: npm run build:clients --prefix vora && git diff --exit-code
       - name: Content resolver tests
-        working-directory: vora/packages/dsh-content/resolver
+        working-directory: vora/packages/app-content/resolver
         run: go vet ./... && go test ./...
       - name: Plugin checks
         run: DSH_RUNTIME_ROOT=$(realpath vora/runtime/node_modules/@deepseek-ai/dsh) npm run check --prefix vora
@@ -97,8 +97,8 @@ jobs:
       # The content resolver (dsh-content's parse binary) is built from source for every target.
       - uses: actions/setup-go@v5
         with:
-          go-version-file: vora/packages/dsh-content/resolver/go.mod
-          cache-dependency-path: vora/packages/dsh-content/resolver/go.sum
+          go-version-file: vora/packages/app-content/resolver/go.mod
+          cache-dependency-path: vora/packages/app-content/resolver/go.sum
       - run: pnpm install --frozen-lockfile
       - run: npm ci --prefix vora
       # The default shell: PowerShell on Windows, as upstream packages there. Git Bash puts GNU tar
