@@ -410,7 +410,8 @@ test('verifyInstaller validates artifacts directory with the update manifest, ni
 test('stageAppDirectory and builder-config include migration modules and brand.mjs without test files', async t => {
   const { stageAppDirectory } = await import('./package.mjs')
   const { pathToFileURL } = await import('node:url')
-  const { existsSync } = await import('node:fs')
+  const { existsSync, readFileSync } = await import('node:fs')
+  const { matchesGlob, posix } = await import('node:path')
   const fx = createSyntheticApp(t, { target: 'mac-arm64', useAsar: false })
   const stagedApp = join(fx.root, 'staged-app')
   await stageAppDirectory({
@@ -455,4 +456,19 @@ test('stageAppDirectory and builder-config include migration modules and brand.m
   })
   assert.ok(cfg.files.includes('packages/migration/**/*'), 'builder-config files must include packages/migration/**/*')
   assert.ok(cfg.files.includes('independent/brand.mjs'), 'builder-config files must include independent/brand.mjs')
+
+  // Follow relative imports from both process entries. Bare packages come from the runtime.
+  const packed = rel => cfg.files.some(glob => !glob.startsWith('!') && matchesGlob(rel, glob)) &&
+    !cfg.files.some(glob => glob.startsWith('!') && matchesGlob(rel, glob.slice(1)))
+  const missing = []
+  const visited = new Set(['apps/desktop/main.mjs', 'apps/host/child.mjs'])
+  for (const rel of visited) {
+    if (!existsSync(join(stagedApp, rel)) || !packed(rel)) { missing.push(rel); continue }
+    if (!/\.m?js$/u.test(rel)) continue
+    for (const [, specifier] of readFileSync(join(stagedApp, rel), 'utf8').matchAll(/\b(?:from|import)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/gu)) {
+      visited.add(posix.join(posix.dirname(rel), specifier))
+    }
+  }
+  assert.ok(visited.size > 50)
+  assert.deepEqual(missing, [], 'the packaged app contains every module it imports')
 })
