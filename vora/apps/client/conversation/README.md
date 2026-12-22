@@ -23,7 +23,7 @@ node --test vora/apps/client/conversation/conversation.test.mjs vora/apps/client
 node vora/apps/client/conversation/host-smoke.mjs <runtime>
 ```
 
-[单元测试](conversation.test.mjs) 验证队列租期、草稿隔离、快速切换与重连、重复事件替换、文件路径与未知结果恢复。[输入测试](draft-input.test.mjs) 在 jsdom 中使用任务页和伙伴页的实际组件（不在项目里的任务不显示审批方式，伙伴显示），验证连续键入、中文输入法事件和保存冲突。[Host 验证](host-smoke.mjs) 仅使用临时目录、离线 DSH 模型和脚本模拟的 Codex。验证包含两个伙伴、两个项目、普通对话、附件隔离、引用、记忆、排队编辑和移除。测试在 Codex 压缩后重启进程，继续原会话，再切回 DSH，检查交接摘要、插话去重和停止。真实提供方和桌面截图由迁移计划单独验收。
+[单元测试](conversation.test.mjs) 验证队列租期、草稿隔离、快速切换与重连、重复事件替换、文件路径与未知结果恢复。[输入测试](draft-input.test.mjs) 在 jsdom 中使用任务页和伙伴页的实际组件（不在项目里的任务不显示审批方式，伙伴显示），验证连续键入、中文输入法事件和保存冲突。[Host 验证](host-smoke.mjs) 仅使用临时目录、离线 DSH 模型和脚本模拟的 Codex。验证包含两个伙伴、两个项目、普通对话、附件隔离、引用、记忆、排队编辑和移除。测试在 Codex 压缩后重启进程，继续原会话，再切回 DSH，检查交接摘要、插话去重和停止，以及停止时未读的插话留在队列里、恢复后只发送一次。真实提供方和桌面截图由迁移计划单独验收。
 
 ## 语音按钮
 
