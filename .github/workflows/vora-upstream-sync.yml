@@ -50,7 +50,8 @@ jobs:
           BASE_TAG: ${{ steps.discover.outputs.base_tag }}
           CANDIDATE_TAG: ${{ steps.discover.outputs.latest_tag }}
         run: |
-          git fetch --no-tags "$UPSTREAM_URL" "refs/tags/${CANDIDATE_TAG}:refs/tags/${CANDIDATE_TAG}"
+          # origin carries no dsh-* tags; the diff needs both ends from upstream.
+          git fetch --no-tags "$UPSTREAM_URL" "refs/tags/${BASE_TAG}:refs/tags/${BASE_TAG}" "refs/tags/${CANDIDATE_TAG}:refs/tags/${CANDIDATE_TAG}"
           node vora/independent/upgrade/discover.mjs --local --candidate "$CANDIDATE_TAG" --json > "$RUNNER_TEMP/discover.json"
           node vora/independent/upgrade/diff-contract.mjs --base "$BASE_TAG" --candidate "$CANDIDATE_TAG" --json > "$RUNNER_TEMP/diff-contract.json"
           set +e

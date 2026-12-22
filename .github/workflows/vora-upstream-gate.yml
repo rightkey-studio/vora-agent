@@ -25,7 +25,7 @@ jobs:
         run: node vora/independent/upgrade/lock.mjs --check
 
   plugins:
-    # The suite includes macOS-only checks (Call companion, Agent Desktop) and runs against the
+    # The suite includes macOS-only checks (Call companion) and runs against the
     # official Web DSH that vora/runtime pins, installed fresh so no local patch leaks in.
     runs-on: macos-15
     steps:
@@ -53,8 +53,8 @@ jobs:
           cache: pnpm
       - uses: actions/setup-go@v5
         with:
-          go-version-file: vora/packages/dsh-content/resolver/go.mod
-          cache-dependency-path: vora/packages/dsh-content/resolver/go.sum
+          go-version-file: vora/packages/app-content/resolver/go.mod
+          cache-dependency-path: vora/packages/app-content/resolver/go.sum
       - run: pnpm install --frozen-lockfile
       - run: npm ci --prefix vora
       - name: Independent client & migration unit tests
