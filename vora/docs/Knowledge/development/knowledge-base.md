@@ -3275,4 +3275,4 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 语音委托独占一轮（KB-255），不能插话，也不显示按钮。
 - 桌面端跨进程只传错误码，渲染进程拿到的 `message` 就是错误码。界面要展示的新错误码须登记到 [client-api](../../../packages/client-api/index.mjs)，再由会话控制器转成文字。
 - 打包输出放在 `/private/tmp` 时 electron-builder 会拒绝，临时验证包应放在 `vora/.build` 下的独立目录。
-- 回归验证：`check-partner-queue.mjs`、`check-partner-codex-engine.mjs`、`check-partner-engine.mjs`、`check-voice-port.mjs`，以及 `node --test vora/apps/client/conversation/*.test.mjs`。
+- 回归验证：`check-partner-queue.mjs`、`check-partner-codex-engine.mjs`、`check-partner-engine.mjs`、`check-voice-port.mjs`、`node --test vora/apps/client/conversation/*.test.mjs`，以及对打包运行时执行的 `vora/apps/client/conversation/host-smoke.mjs`。
