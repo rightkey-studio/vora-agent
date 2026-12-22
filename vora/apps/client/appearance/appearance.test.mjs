@@ -28,6 +28,7 @@ test('The gallery keeps nine built-in images, selection, opacity, font size and 
     stdin: { resolveDir: import.meta.dirname, loader: 'jsx', contents: `
       import React, { useState } from 'react'
       import { createRoot } from 'react-dom/client'
+      import { UIProvider } from '../../../packages/ui/index.jsx'
       import { Appearance, useAppearance, readAppearance } from './index.jsx'
       function Shell() {
         const [preferences, set] = useState(readAppearance({ theme: 'system', fontSize: 17, textSize: 500 }))
@@ -36,7 +37,7 @@ test('The gallery keeps nine built-in images, selection, opacity, font size and 
       }
       const root = createRoot(document.getElementById('root'))
       window.closePage = () => root.unmount()
-      root.render(<Shell />)
+      root.render(<UIProvider><Shell /></UIProvider>)
     ` },
     write: false, bundle: true, platform: 'browser', format: 'iife', minify: true, outdir: 'out',
     loader: { '.webp': 'file', '.woff2': 'file', '.ttf': 'file' },
@@ -99,21 +100,20 @@ test('The gallery keeps nine built-in images, selection, opacity, font size and 
   media.matches = false
   media.dispatchEvent(new window.Event('change'))
   await until(() => root.dataset.theme === 'light')
-  find('#theme [value=dark]').click()
+  find('#theme [data-value=dark]').click()
   await until(() => root.dataset.theme === 'dark')
   find('#motion-toggle').click()
   await until(() => root.dataset.motion === 'reduced')
   const style = key => root.style.getPropertyValue('--vora-' + key)
-  assert.equal(find('#text-size').value, '13')
+  assert.match(find('#text-size').textContent, /^13 px/)
   assert.equal(style('conversation-size'), '17px')
-  const resize = value => {
-    find('#text-size').focus()
-    input('#text-size', value)
-    find('#text-size').blur()
-  }
-  resize('23')
-  await until(() => find('#text-size').value === '13')
-  resize('18')
+  assert.equal(find('#palette-reset'), null)
+  window.Element.prototype.scrollIntoView = () => {}
+  find('#text-size').dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, key: 'ArrowDown' }))
+  await until(() => document.querySelectorAll('[role=option]').length === 7)
+  const largest = [...document.querySelectorAll('[role=option]')].at(-1)
+  largest.focus()
+  largest.dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, key: 'Enter' }))
   await until(() => style('text') === '18px')
   assert.equal(style('conversation-size'), '19px')
   input('#hex-accent', 'fe9124')
@@ -127,15 +127,15 @@ test('The gallery keeps nine built-in images, selection, opacity, font size and 
   await until(() => find('#hex-foreground').getAttribute('aria-invalid') === 'true')
   assert.equal(style('ink'), '#123457')
   find('[aria-label="重置前景色"]').click()
-  await until(() => !style('ink'))
-  find('#theme [value=light]').click()
+  await until(() => !style('ink') && !find('[aria-label="重置前景色"]'))
+  find('#theme [data-value=light]').click()
   await until(() => !style('primary') && !style('canvas'))
   input('#hex-accent', '#123456')
   await until(() => style('on-primary') === '#fff')
-  find('#theme [value=dark]').click()
+  find('#theme [data-value=dark]').click()
   await until(() => style('primary') === '#FE9124')
   assert.equal(style('canvas'), '#123456')
-  find('.appearance-palette header button').click()
+  find('#palette-reset').click()
   await until(() => !style('primary') && !root.hasAttribute('data-custom-background'))
   assert.equal(style('canvas'), '')
   find('.vora-theme-tile').dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, key: 'ArrowRight' }))
@@ -150,7 +150,7 @@ test('The gallery keeps nine built-in images, selection, opacity, font size and 
   file.dispatchEvent(new window.Event('change', { bubbles: true }))
   await until(() => plugin.config.wallpaper === 'custom:' + id)
   const action = label => [...document.querySelectorAll('button')].find(node => node.textContent === label)
-  action('删除此壁纸').click()
+  action('删除壁纸').click()
   await until(() => action('确认删除'))
   assert.equal(uploads.length, 1)
   action('确认删除').click()

@@ -46,9 +46,10 @@ test('the original Hub form saves a revision, switches tabs and explains legacy 
     stdin: { resolveDir: import.meta.dirname, loader: 'jsx', contents: `
       import React from 'react'
       import {createRoot} from 'react-dom/client'
+      import {UIProvider} from '../../../packages/ui/index.jsx'
       import {Plugins} from './index.jsx'
       const root = createRoot(document.getElementById('root'))
-      root.render(<Plugins lang="zh" />)
+      root.render(<UIProvider><Plugins lang="zh"><p id="run-settings" /></Plugins></UIProvider>)
       window.dispose = () => root.unmount()
     ` },
     loader: { '.ttf': 'file', '.woff2': 'file' }, plugins: [preferencesClientPlugin(checkSource), pluginsClientPlugin(checkSource)],
@@ -88,16 +89,17 @@ test('the original Hub form saves a revision, switches tabs and explains legacy 
     assert.fail(window.document.body.textContent.slice(-400))
   }
   window.eval(script)
-  ;(await waitFor(() => find('#plugins-vora'))).click()
+  await waitFor(() => find('#run-settings'))
+  assert.equal(find('#plugins-install'), null)
+  ;(await waitFor(() => find('#plugins-view [data-value=local]'))).click()
   ;(await waitFor(() => find('.dshp-card-toggle'))).click()
   ;(await waitFor(() => find('.dshp-card-body [role=switch]'))).click()
   await waitFor(() => plugin.config.publish)
   assert.deepEqual(calls.find(([op]) => op === 'plugins/config')[1], { plugin: plugin.id, revision: 'c'.repeat(64), config: { publish: true } })
   find('.dshp-card-header [role=switch]').click()
   await waitFor(() => window.document.body.textContent.includes('重新打开'))
-  find('#plugins-builtins').click()
+  find('#plugins-view [data-value=components]').click()
   await waitFor(() => window.document.body.textContent.includes('example-host'))
-  find('#plugins-vora').click()
   ;(await waitFor(() => find('#plugins-install'))).click()
   await waitFor(() => find('[role=alert]')?.textContent.includes('旧版客户端界面'))
 })
@@ -107,9 +109,10 @@ test('built-in catalog groups failed, preset, and global entries with search, de
     stdin: { resolveDir: import.meta.dirname, loader: 'jsx', contents: `
       import React from 'react'
       import {createRoot} from 'react-dom/client'
+      import {UIProvider} from '../../../packages/ui/index.jsx'
       import {Plugins} from './index.jsx'
       const root = createRoot(document.getElementById('root'))
-      root.render(<Plugins lang="zh" />)
+      root.render(<UIProvider><Plugins lang="zh"><p id="run-settings" /></Plugins></UIProvider>)
       window.dispose = () => root.unmount()
     ` },
     loader: { '.ttf': 'file', '.woff2': 'file' }, plugins: [preferencesClientPlugin(checkSource), pluginsClientPlugin(checkSource)],
@@ -187,25 +190,28 @@ test('built-in catalog groups failed, preset, and global entries with search, de
     assert.fail(window.document.body.textContent.slice(-500))
   }
   window.eval(script)
-  ;(await waitFor(() => find('#plugins-builtins'))).click()
+  ;(await waitFor(() => find('#plugins-view [data-value=components]'))).click()
   await waitFor(() => find('[data-plugin-scope="failed"]') && find('[data-plugin-scope="preset"]') && find('[data-plugin-scope="global"]'))
   assert(find('[data-plugin-scope="failed"]').textContent.includes('故障工具'))
   assert(find('[data-plugin-scope="preset"]').textContent.includes('命令行工具'))
   // Global group is folded by default when presets exist; opening it shows global entries.
   find('[data-plugin-scope="global"] .builtin-group-toggle').click()
-  const officeCard = await waitFor(() => find('[data-plugin-entry="include:office-kit"] .builtin-card-toggle'))
-  officeCard.click()
-  const toggleBtn = await waitFor(() => find('[data-plugin-entry="include:office-kit"] .builtin-actions button'))
-  toggleBtn.click()
+  const office = '[data-plugin-entry="include:office-kit"]'
+  ;(await waitFor(() => find(office + ' [role=switch]'))).click()
   await waitFor(() => calls.some(([op, payload]) => op === 'plugins/toggle' && payload.name === 'include:office-kit' && payload.enabled === false))
-  await waitFor(() => find('[data-plugin-entry="include:office-kit"] .builtin-restart-note')?.textContent.includes('重新打开'))
-  // Read-only core entry has no toggle button and displays read-only + metadata error notices.
-  find('[data-plugin-entry="include:agent"] .builtin-card-toggle').click()
-  await waitFor(() => find('[data-plugin-entry="include:agent"] .builtin-readonly-note'))
-  assert.equal(find('[data-plugin-entry="include:agent"] .builtin-actions'), null)
-  assert(find('[data-plugin-entry="include:agent"] [data-package-meta-error]').textContent.includes('invalid manifest'))
+  await waitFor(() => find(office + ' .setting-status')?.textContent.includes('重启后生效'))
+  assert.equal(find(office + ' .setting-item-details'), null)
+  // A read-only core entry keeps its switch in place, disabled, and explains itself in the details.
+  const core = '[data-plugin-entry="include:agent"]'
+  assert.equal(find(core + ' [role=switch]').getAttribute('aria-disabled'), 'true')
+  const toggles = calls.filter(([op]) => op === 'plugins/toggle').length
+  find(core + ' [role=switch]').click()
+  find(core + ' .setting-item-head').click()
+  await waitFor(() => find(core + ' .setting-item-details'))
+  assert(find(core + ' [data-package-meta-error]').textContent.includes('invalid manifest'))
+  assert.equal(calls.filter(([op]) => op === 'plugins/toggle').length, toggles)
   // Searching across presets surfaces jump link to ptc preset.
-  const search = find('.builtin-search-input')
+  const search = find('.builtin-search input')
   const setValue = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
   setValue.call(search, 'PTC')
   search.dispatchEvent(new window.Event('input', { bubbles: true }))

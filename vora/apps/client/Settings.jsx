@@ -9,18 +9,10 @@ import { ArchivedSettings } from './projects/ArchivedSettings.jsx'
 import { AccountSettings } from './account/index.jsx'
 import React, { useRef, useState } from 'react'
 import { Button, Dialog, ScrollArea, Select, Tooltip } from '../../packages/ui/index.jsx'
+import { SettingRow, Switch } from '../../packages/ui/settings.jsx'
 import { Icon } from '../../packages/icons/index.jsx'
 
 const sections = { general: 'settings', appearance: 'paint', personal: 'sparkles', providers: 'aiChip', voice: 'mic', archived: 'folder', changes: 'history', plugins: 'puzzle' }
-
-function Row({ label, children }) {
-  return <div className="pref-row"><span>{label}</span><div>{children}</div></div>
-}
-
-function Toggle({ id, label, checked, set }) {
-  return <Button id={id} role="switch" aria-label={label} aria-checked={checked}
-    className="pref-switch" onClick={() => set(!checked)}><span /></Button>
-}
 
 /** @param {object} props Controlled dialog, application preferences and callbacks. */
 export function Settings({ t, open, setOpen, tab, setTab, preferences, update, notify, refreshPlugins }) {
@@ -43,9 +35,9 @@ export function Settings({ t, open, setOpen, tab, setTab, preferences, update, n
         {tab === 'general' && <>
           <AccountSettings close={() => setOpen(false)} />
           <ExecutionSettings {...{ lang, notify }} section="permission" />
-          <Row label={t.language}><Select id="language" aria-label={t.language} value={preferences.lang}
+          <SettingRow label={t.language}><Select id="language" aria-label={t.language} value={preferences.lang}
             options={[{ value: 'zh', label: '中文' }, { value: 'en', label: 'English' }]}
-            onValueChange={lang => update({ lang })} /></Row>
+            onValueChange={lang => update({ lang })} /></SettingRow>
           <General {...{ lang, preferences, update, notify }} />
           <ExecutionSettings {...{ lang, notify }} section="log" />
         </>}
@@ -54,15 +46,12 @@ export function Settings({ t, open, setOpen, tab, setTab, preferences, update, n
         {tab === 'providers' && <Models {...{ lang, notify }} />}
         {tab === 'archived' && <ArchivedSettings {...{ lang, notify }} />}
         {tab === 'changes' && <Changes {...{ lang, notify }} />}
-        {tab === 'voice' && <><h3>{t.voice}</h3><Row label={t.voiceSoon}>
-          <Button role="switch" className="pref-switch" disabled aria-label={t.voice} aria-checked={false}><span /></Button>
-        </Row></>}
-        {tab === 'plugins' && <>
-          <h3>{t.plugins}</h3>
-          <Plugins {...{ lang, notify }} onChange={refreshPlugins}>
-            <ExecutionSettings {...{ lang, notify }} section="plugins" />
-          </Plugins>
-        </>}
+        {tab === 'voice' && <SettingRow label={t.voice} hint={t.voiceHint}>
+          <Switch label={t.voice} checked={false} disabled reason={t.soon} />
+        </SettingRow>}
+        {tab === 'plugins' && <Plugins {...{ lang, notify }} onChange={refreshPlugins}>
+          <ExecutionSettings {...{ lang, notify }} section="plugins" />
+        </Plugins>}
       </ScrollArea>
     </div>
   </Dialog>

@@ -5,13 +5,27 @@
 | 组件 | 使用约定 |
 | --- | --- |
 | Button、Input、Textarea | 接受 DOM 属性和 ref。Button 的 busy 状态保留焦点 |
-| Select | 传入 value、onValueChange、options 和 aria-label。每项包含 value、label 和可选 disabled |
+| Select | 传入 value、onValueChange、options 和 aria-label。每项包含 value、label 和可选 disabled；分组写成 `{ label, options }` |
 | Menu、Tooltip | 触发控件需要转发 ref。Menu 的 items 支持 id、label、icon、disabled、onSelect 和 separator |
 | Dialog | 接受 open、onOpenChange、title、description、trigger、children 和 footer。可选的 headerAction 在标题与关闭按钮之间显示操作。遮罩点击保留编辑内容。`dismissible={false}` 去掉关闭按钮并忽略 Esc，用于必须完成的步骤 |
 | ScrollArea | ref 指向可滚动的视口。外层必须有可用高度 |
 | Segmented | 接受 options（`{ value, label }`）、value、onValueChange 和 label。`radiogroup` 语义，方向键与 WASD 移动并选中，选中块在选项之间滑动（DESIGN §6.4） |
 | Composer | onChange 接收输入文字。leading 放置附件操作，children 放置模型与权限。sendId 为 stop 时显示停止图标。可选 mainAction 用于伙伴空白输入框的通话按钮 |
 | Message、ToolCard | 传入 role 或 title。业务组件负责生成正文与工具内容 |
+
+## 设置表单
+
+设置页一律用 [settings.jsx](settings.jsx) 的部件，规则见 [DESIGN §6.7](../../DESIGN.md#67-设置页)。
+
+| 部件 | 使用约定 |
+| --- | --- |
+| SettingGroup | title、hint 和标题行右侧的 action。没有外框 |
+| SettingRow | label、hint、error，右侧放一个控件。reset 传函数时，控件左侧出现撤销按钮，没改过就不传 |
+| Switch | label、checked、onChange。未开放的功能同时传 disabled 和 reason，悬停显示原因 |
+| NumberField、TextField | 离开字段或按回车才调用 onCommit。TextField 自带一行，validate 返回错误文字时保留草稿 |
+| Slider | value、min、max、step、unit，右侧显示当前值 |
+| SettingItem | 同类对象的一行：mark、name、sub、status（`[文字, ok｜off｜warn｜error]`）、action。传 children 才能展开 |
+| SettingAlert | 整块内容读取或保存失败时使用，可带一个操作 |
 
 ## 旧版视觉依据
 
@@ -21,6 +35,6 @@
 
 输入框聚焦时保留原有边界和阴影。会话输入区的外框由共享控件统一绘制，见 [U-034](../../DESIGN.md#62-输入)。
 
-从仓库根目录执行 `node --test vora/packages/ui/index.test.mjs`。组件测试检查输入法、换行、发送、焦点和下拉触发器。鼠标、窗口缩放、浮层位置和截图对照需要实机验收。
+从仓库根目录执行 `node --test vora/packages/ui/*.test.mjs`。组件测试检查输入法、换行、发送、焦点和下拉触发器。鼠标、窗口缩放、浮层位置和截图对照需要实机验收。
 
 Composer 接受可选的 InputComponent 和 chatId。任务页用这两个参数挂载原版 SuggestingInput，保留命令、技能和引用选择。输入法组合期间的 Enter 和 Shift+Enter 均保留在编辑器中。

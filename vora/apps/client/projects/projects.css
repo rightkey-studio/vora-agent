@@ -20,10 +20,3 @@
   border: 1px dashed var(--vora-line-strong, var(--vora-line)); border-radius: 10px;
 }
 .project-dialog-hint { margin: 4px 0 0; font-size: var(--vora-caption); color: var(--vora-muted); }
-
-.archived-settings h4 { margin: 16px 0 4px; font-size: var(--vora-micro); font-weight: 600; letter-spacing: .02em; color: var(--vora-muted); }
-.archived-empty { margin: 8px 0; font-size: var(--vora-text); color: var(--vora-muted); }
-.archived-row { min-height: 56px; }
-.archived-meta { display: grid; gap: 2px; min-width: 0; }
-.archived-meta strong { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.archived-meta small { font-size: var(--vora-caption); color: var(--vora-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

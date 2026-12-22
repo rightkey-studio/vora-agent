@@ -1,21 +1,12 @@
-.pref-presets { margin-top:26px; min-width:0; container-type:inline-size }
-.pref-presets p, .pref-presets h3 { color:var(--vora-muted); font-size:var(--vora-text); line-height:1.5; margin:12px 0 8px }
-.pref-presets h3 { font-size:var(--vora-text); font-weight:600; color:var(--vora-ink) }
-.pref-presets ul { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:0; padding:0; list-style:none }
-.pref-presets li { display:flex; flex-direction:column; min-width:0; border-radius:var(--vora-radius-card); border:1px solid var(--vora-edge-card) }
-.pref-presets li[data-active=true] { background:var(--vora-overlay) }
-.pref-presets button { font:inherit; color:inherit; background:none; border:none; padding:0; cursor:pointer; text-align:left }
-.pref-presets button:disabled { cursor:default }
-.pref-presets .pref-mode { display:flex; flex-direction:column; flex:1; gap:12px; border-radius:var(--vora-radius-card) var(--vora-radius-card) 0 0; padding:16px; font-size:var(--vora-text); line-height:1.5; color:var(--vora-muted) }
-.pref-mode:enabled:hover { background:var(--vora-selected) }
-.pref-mode > span { width:100%; overflow-wrap:anywhere }
-.pref-mode > span:first-child { display:flex; align-items:center; flex-wrap:wrap; gap:6px }
-.pref-mode strong { color:var(--vora-ink); font-size:var(--vora-body); font-weight:600; line-height:1.5 }
-.pref-mode b { padding:0 8px; font-size:var(--vora-micro); font-weight:500; border-radius:var(--vora-radius-full); border:1px solid var(--vora-edge-card) }
-.pref-presets [data-active=true] b { color:var(--vora-on-primary); background:var(--vora-primary); border-color:transparent }
-.pref-mode code { color:var(--vora-faint); font:var(--vora-micro) var(--vora-font-mono); margin-left:auto }
-.pref-presets footer { display:flex; align-items:center; gap:16px; height:48px; padding:0 16px; border-top:1px solid var(--vora-edge-inner); font-size:var(--vora-caption); color:var(--vora-muted) }
-.pref-presets footer button:hover { color:var(--vora-ink) }
-.pref-presets footer button:last-child { margin-left:auto; display:flex }
+/* The Hub form keeps its own field parts; its page follows the settings rows. */
+.pref-hub { max-width:none; gap:0 }
+.pref-hub .dshp-card .dshp-row-name { font-weight:600 }
+.pref-hub .dshp-card { border-bottom:0 }
+.pref-hub .dshp-card-body { padding-bottom:0 }
+.pref-hub .dshp-textarea { border-color:var(--vora-line) }
+.pref-hub .dshp-textarea:is(:hover,:focus) { border-color:var(--vora-line-strong) }
+.pref-hub .dshp-update { padding:12px 0; border-bottom:1px solid var(--vora-edge-inner) }
+.pref-hub .dshp-update-actions .vora-button { min-height:32px; padding:0 12px; border-radius:var(--vora-radius-button) }
+.pref-preset-text { margin:0; color:var(--vora-muted); line-height:1.5; overflow-wrap:anywhere }
+.pref-preset-text[data-tone=error] { color:var(--vora-error) }
 .pref-mode-source { white-space:pre-wrap; overflow-wrap:anywhere; overflow:auto; max-height:60vh; font:var(--vora-caption)/1.5 var(--vora-font-mono) }
-@container (max-width:490px) { .pref-presets ul { grid-template-columns:minmax(0,1fr) } }

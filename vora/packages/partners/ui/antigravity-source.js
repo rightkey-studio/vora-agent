@@ -60,13 +60,13 @@ export function AntigravitySource({ call, SourceRow, Meter }) {
   const cancel = { label: '取消', busy, run: () => request('partners/engines/antigravity/cancel', {}, null) }
   const action = {
     connected: null,
-    'signed-out': { label: '登录', primary: true, busy, run: () => start('login') },
+    'signed-out': { label: '登录', busy, run: () => start('login') },
     'signing-in': cancel,
-    outdated: { label: '更新', primary: true, busy, run: () => start('update') },
+    outdated: { label: '更新', busy, run: () => start('update') },
     updating: cancel,
     missing: state.installable
-      ? { label: '安装', primary: true, busy, hint: '从 Google 官方下载安装', run: () => start('install') }
-      : { label: ({ copied: '已复制', failed: '复制失败' })[copied] ?? '复制安装命令', primary: true, hint: state.command, run: copy },
+      ? { label: '安装', busy, hint: '从 Google 官方下载安装', run: () => start('install') }
+      : { label: ({ copied: '已复制', failed: '复制失败' })[copied] ?? '复制安装命令', hint: state.command, run: copy },
     installing: cancel,
     unavailable: { label: '重新检查', run: load },
   }[state.state]
@@ -85,5 +85,5 @@ export function AntigravitySource({ call, SourceRow, Meter }) {
   const details = state.state === 'connected' && state.usage?.length
     ? state.usage.map((meter, index) => h(Meter, { key: index, label: meter.label, usedPercent: meter.usedPercent, note: resetText(meter.resetsAt) }))
     : null
-  return h(SourceRow, { key: state.state, mark, name: NAME, sub, status: STATUS[state.state], action, initiallyOpen: state.state === 'connected' }, details)
+  return h(SourceRow, { key: state.state, mark, name: NAME, sub, status: STATUS[state.state], action }, details)
 }

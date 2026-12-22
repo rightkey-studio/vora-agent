@@ -4,7 +4,9 @@ import { failure } from '../state.mjs'
 
 const legacy = 'web-search-deepseek'
 const selection = 'subagent-model-selection-settings'
-const credentialsRef = document => document.value.apiKeyEnv || 'DEEPSEEK_API_KEY'
+// The key entered on the model page; a Profile may point web search at another one.
+const modelKey = 'DEEPSEEK_API_KEY'
+const credentialsRef = document => document.value.apiKeyEnv || modelKey
 const keysOf = document => Object.keys(executionFields[document.ns])
 const project = (data, keys) => Object.fromEntries(keys.filter(key => Object.hasOwn(data, key)).map(key => [key, data[key]]))
 
@@ -35,7 +37,8 @@ export function createExecution({ ctx }) {
       writable: ctx.settings.writable, sections,
       permissions: docs.permission ? permissions().defaultOptions.map(row => ({ value: row.value, label: row.name ?? row.value })) : [],
       search: available?.search.map(row => row.id) ?? [], fetch: available?.fetch.map(row => row.id) ?? [],
-      credential: { configured: Boolean(key?.configured), writable: Boolean(key?.writable) },
+      credential: { configured: Boolean(key?.configured), writable: Boolean(key?.writable),
+        shared: !docs[legacy] || credentialsRef(docs[legacy]) === modelKey },
       providers: providers(), maxTimeoutMs: (docs['pwsh-sandbox'] ?? docs['bash-sandbox'])?.value.maxTimeoutMs,
       billingLocked: ['search', 'fetch'].filter(id => api?.[id + 'BaseURL'] || api?.[id + 'ApiKeyEnv']),
     }

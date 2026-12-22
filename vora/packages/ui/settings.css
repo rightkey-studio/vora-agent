@@ -1,0 +1,83 @@
+/* Settings form parts (DESIGN.md §6.7). Rows are flat; only a hairline sets them apart. */
+.setting-row, .setting-item-row { display: flex; align-items: center; gap: 16px; min-height: 60px; padding: 12px 0; font-size: var(--vora-text); line-height: 1.5; }
+.setting-row, .setting-item { border-bottom: 1px solid var(--vora-edge-inner); }
+.setting-text { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.setting-text > span { color: var(--vora-ink); font-weight: 400; }
+.setting-text small, .setting-group > header small { color: var(--vora-muted); font-size: var(--vora-caption); font-weight: 400; line-height: 1.5; }
+.setting-text small[data-tone="error"] { color: var(--vora-error); }
+.setting-badge { margin-left: 8px; padding: 2px 6px; border-radius: var(--vora-radius-xs); background: var(--vora-control); color: var(--vora-muted); font-size: var(--vora-micro); font-style: normal; white-space: nowrap; }
+.setting-control { display: flex; flex: none; align-items: center; justify-content: flex-end; gap: 8px; max-width: 60%; min-width: 0; }
+.setting-control .vora-select { max-width: 260px; }
+/* The value of a borderless select ends on the same right edge as switches and buttons. */
+.setting-control > .vora-select:last-child, .setting-group-action > .vora-select:last-child { margin-right: -12px; }
+.setting-control > .vora-button:not([data-size="icon"]) { min-height: 32px; }
+
+.setting-group:not(:first-child) { margin-top: 28px; }
+.setting-group > header { display: flex; align-items: center; gap: 16px; min-height: 32px; padding-bottom: 4px; }
+.setting-group:first-child > header { min-height: 60px; }
+.setting-group > header > div:first-child { flex: 1; min-width: 0; }
+.setting-group h3 { margin: 0; color: var(--vora-ink); font-size: var(--vora-text); font-weight: 600; line-height: 1.5; }
+.setting-group > header small { display: block; margin-top: 2px; }
+.setting-group-action { display: flex; flex: none; align-items: center; gap: 8px; }
+.setting-group-action .vora-button { min-height: 32px; border-radius: var(--vora-radius-button); padding: 0 12px; }
+
+.setting-number { display: inline-flex; align-items: center; gap: 6px; width: 128px; height: 32px; padding: 0 12px; border: 1px solid var(--vora-line); border-radius: var(--vora-radius-input); transition: border-color var(--vora-duration-feedback); }
+.setting-number:hover { border-color: var(--vora-line-strong); }
+.setting-number[data-invalid] { border-color: var(--vora-error); }
+.setting-number input { flex: 1; width: 0; min-width: 0; padding: 0; border: 0; outline: none; background: transparent; color: inherit; font: inherit; font-variant-numeric: tabular-nums; }
+.setting-number > span { color: var(--vora-muted); font-size: var(--vora-caption); }
+.setting-number:has(input:disabled) { opacity: .4; }
+
+.setting-slider { display: flex; align-items: center; gap: 12px; width: 240px; }
+.setting-slider output { width: 40px; color: var(--vora-muted); font-size: var(--vora-caption); font-variant-numeric: tabular-nums; text-align: right; }
+.setting-slider input { flex: 1; min-width: 0; height: 20px; margin: 0; appearance: none; background: transparent; cursor: pointer; outline: none; }
+.setting-slider input::-webkit-slider-runnable-track { height: 4px; border-radius: var(--vora-radius-full); background: linear-gradient(var(--vora-ink), var(--vora-ink)) 0 / calc(var(--fill) * 100%) 100% no-repeat color-mix(in srgb, var(--vora-ink) 14%, transparent); }
+.setting-slider input::-webkit-slider-thumb { width: 14px; height: 14px; margin-top: -5px; appearance: none; border: 0; border-radius: var(--vora-radius-full); background: var(--vora-ink); box-shadow: 0 0 0 0 var(--vora-hover); transition: box-shadow var(--vora-duration-feedback); }
+.setting-slider input:is(:hover, :active)::-webkit-slider-thumb { box-shadow: 0 0 0 6px var(--vora-selected); }
+
+/* The whole row opens the details; the action stays above that hit area. */
+.setting-item-row { position: relative; }
+.setting-item-row[data-expandable]::before { content: ""; position: absolute; inset: 4px -8px; border-radius: var(--vora-radius-input); transition: background-color var(--vora-duration-feedback); }
+.setting-item-row[data-expandable]:has(.setting-item-head:hover)::before { background: var(--vora-hover); }
+.setting-item-row > * { position: relative; }
+.setting-item-row > .setting-item-head { position: static; display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+button.setting-item-head { cursor: pointer; outline: none; }
+button.setting-item-head::after { content: ""; position: absolute; inset: 0 -8px; }
+.setting-item-head > * { position: relative; }
+.setting-item-head :is(.setting-item-name > span, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Opening a row shows its line in full, so the details never repeat it. */
+.setting-item[data-open] .setting-item-head small { white-space: normal; }
+.setting-item-name { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.setting-item-mark { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: var(--vora-radius-sm); background: var(--vora-hover); color: var(--vora-ink); }
+.setting-item-row > .setting-status { pointer-events: none; }
+.setting-status { display: inline-flex; flex: none; align-items: center; gap: 6px; color: var(--vora-muted); font-size: var(--vora-caption); white-space: nowrap; }
+.setting-status i { width: 7px; height: 7px; border-radius: 50%; background: var(--vora-faint); }
+.setting-status[data-tone="ok"] i { background: var(--vora-success); }
+.setting-status[data-tone="warn"] i { background: var(--vora-warning); }
+.setting-status[data-tone="error"] i { background: var(--vora-error); }
+.setting-item-chevron { flex: none; color: var(--vora-muted); transition: transform var(--vora-motion-caret); }
+.setting-item[data-open] .setting-item-chevron { transform: rotate(180deg); }
+.setting-item-action { display: flex; flex: none; justify-content: flex-end; gap: 8px; }
+.setting-item-action .vora-button { min-height: 32px; min-width: 84px; }
+.setting-item-details { display: flex; flex-direction: column; gap: 8px; padding: 0 0 16px; font-size: var(--vora-caption); }
+.setting-item-details[data-marked] { padding-left: 44px; }
+.setting-item-details .setting-row { min-height: 48px; padding: 8px 0; border-bottom: 0; }
+
+.setting-alert { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; padding: 8px 8px 8px 12px; border-radius: var(--vora-radius-input); background: var(--vora-error-soft); color: var(--vora-error); font-size: var(--vora-caption); line-height: 1.5; }
+.setting-alert > span { flex: 1; min-width: 0; padding: 4px 0; overflow-wrap: anywhere; }
+.setting-empty { margin: 0; padding: 12px 0; color: var(--vora-muted); font-size: var(--vora-text); line-height: 1.5; }
+
+@container settings (max-width: 420px) {
+  .setting-row:has(> .setting-control) { flex-wrap: wrap; gap: 8px 16px; }
+  .setting-text { flex-basis: 180px; }
+  .setting-control { max-width: 100%; margin-left: auto; }
+  /* A name keeps its full width; its state and action share the next line. */
+  .setting-item-row:has(> .setting-status + .setting-item-action) { flex-wrap: wrap; gap: 8px 16px; }
+  .setting-item-row:has(> .setting-status + .setting-item-action) > .setting-item-head { flex-basis: 100%; }
+  .setting-item-row > .setting-status:not(:last-child) { margin-right: auto; }
+  .setting-item-row:has(.setting-item-mark) > .setting-status:not(:last-child) { margin-left: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .setting-item-chevron { transition: none; } }
+.setting-control > .vora-input { width: 240px; min-height: 32px; padding-block: 4px; }
+.vora-input:hover:not(:disabled, [aria-invalid="true"]) { border-color: var(--vora-line-strong); }
+.vora-switch[aria-busy="true"] { cursor: progress; opacity: .6; }

@@ -47,10 +47,11 @@ test('Provider writes, browser attempt, account balances and local engine remain
   let revision = 1
   let serial = 0
   let codex = { state: 'disconnected' }
+  let current = { provider: 'deepseek-official', model: 'fixture-a' }
   const requests = []
   const snapshot = () => ({
     entries: structuredClone(entries), revision, status, configured: entries[0].configured,
-    current: { provider: entries[0].name, model: 'fixture-a' },
+    current: structuredClone(current),
     attemptId: String(serial), phase, waiting: phase === 'waiting-browser',
   })
   window.vora = { async request(operation, payload) {
@@ -62,6 +63,7 @@ test('Provider writes, browser attempt, account balances and local engine remain
       case 'preferences/models': return snapshot()
       case 'preferences/key': entries[0].configured = !!payload.key; return snapshot()
       case 'execution/models': return ['fixture-a', 'fixture-b']
+      case 'preferences/model/select': current = payload; return snapshot()
       case 'preferences/provider/add':
         entries.push({ name: payload.name, label: payload.name, models: payload.models, configured: true, managed: true })
         revision++
@@ -98,23 +100,48 @@ test('Provider writes, browser attempt, account balances and local engine remain
   window.eval(script)
   await window.session.refresh()
   await until(() => find('.vora-account .vora-account-picture')?.src === source)
-  await until(() => find('.vora-sources .vora-account-picture')?.src === source)
-  await click('编辑')
-  find('[name=key]').value = 'synthetic-credential'
-  await click('保存')
+  await until(() => find('[data-sources=accounts] .vora-account-picture')?.src === source)
+  assert.deepEqual([...document.querySelectorAll('[data-sources]')].map(group => group.dataset.sources), ['accounts', 'keys', 'engines'])
+  assert.match(find('.setting-text small[data-tone=error]').textContent, /DeepSeek 未配置密钥/)
+  const type = (selector, value) => {
+    const node = find(selector)
+    node.focus()
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(node, value)
+    node.dispatchEvent(new window.Event('input', { bubbles: true }))
+  }
+  await click('填写')
+  type('#deepseek-key', 'synthetic-credential')
+  assert.equal(sent('preferences/key').length, 0)
+  find('#deepseek-key').blur()
+  await until(() => !find('#deepseek-key') && find('[data-provider=deepseek-official]').textContent.includes('已配置'))
   assert.equal(sent('preferences/key')[0][1].key, 'synthetic-credential')
   assert.equal(document.body.textContent.includes('synthetic-credential'), false)
   assert.deepEqual(sent('execution/models')[0][1], { provider: 'deepseek-official' })
-  await click('添加模型提供商')
+  await until(() => !find('#default-model').disabled)
+  window.Element.prototype.scrollIntoView = () => {}
+  find('#default-model').dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, key: 'ArrowDown' }))
+  const other = await until(() => [...document.querySelectorAll('[role=option]')].find(option => option.textContent === 'fixture-b'))
+  other.focus()
+  other.dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, key: 'Enter' }))
+  await until(() => find('#default-model').textContent === 'fixture-b')
+  assert.deepEqual(sent('preferences/model/select')[0][1], { provider: 'deepseek-official', model: 'fixture-b' })
+  await click('添加')
+  await until(() => find('#add-provider'))
+  find('#add-provider').requestSubmit()
+  await until(() => document.querySelectorAll('#add-provider [aria-invalid=true]').length === 4)
+  assert.equal(sent('preferences/provider/add').length, 0)
   for (const [name, value] of Object.entries({ name: 'example', url: 'https://api.example.test/v1', key: 'fixture', models: 'a,b' })) {
-    find('[name=' + name + ']').value = value
+    type('#add-provider [name=' + name + ']', value)
   }
-  await click('保存')
+  find('#add-provider').requestSubmit()
+  await until(() => !find('#add-provider') && find('[data-provider=example]'))
   assert.deepEqual(sent('preferences/provider/add')[0][1], { name: 'example', url: 'https://api.example.test/v1', key: 'fixture', api: 'openai-completions', models: ['a','b'], revision: 1 })
-  document.querySelectorAll('.model-provider header button')[1].click()
-  await click('移除')
+  await until(() => !find('[data-provider=example] .setting-item-action button').disabled)
+  find('[data-provider=example] .setting-item-action button').click()
+  const confirm = await until(() => find('[role=dialog] [data-variant=danger]'))
   assert.equal(sent('preferences/provider/remove').length, 0)
-  await click('确认移除')
+  confirm.click()
+  await until(() => !find('[data-provider=example]'))
   assert.deepEqual(sent('preferences/provider/remove')[0][1], { name: 'example', revision: 2 })
   await click('登录')
   await until(() => sent('preferences/models').length > 1)
@@ -130,20 +157,21 @@ test('Provider writes, browser attempt, account balances and local engine remain
   await until(() => sent('preferences/models').length > polls)
   window.providers(true)
   await until(() => document.body.textContent.includes('10.00'))
-  await until(() => document.querySelectorAll('.vora-sources .vora-account-picture').length === 2)
-  assert.equal([...document.querySelectorAll('.model-provider > header')].some(item => item.textContent.includes('DeepSeek 账号')), false)
-  assert.ok(find('.vora-source-details .model-editor'))
+  await until(() => document.querySelectorAll('[data-sources=accounts] .vora-account-picture').length === 2)
+  assert.equal(document.querySelectorAll('[data-sources=keys] .setting-item').length, 1)
   assert.deepEqual([...new Set(sent('account/avatar').map(([, payload]) => payload.ticket))].sort(), ['deepseek', 'vora'])
   assert.ok(sent('execution/models').some(([, payload]) => payload.provider === 'deepseek-account'))
+  find('[data-sources=accounts] .setting-item-head').click()
   await click('用量明细')
   assert.equal(sent('desktop/deepseek/usage').length, 1)
   await click('退出登录')
   await until(() => button('登录'))
-  assert.equal(document.querySelectorAll('.vora-sources .vora-account-picture').length, 1)
+  assert.equal(document.querySelectorAll('[data-sources=accounts] .vora-account-picture').length, 1)
   await window.session.signOut()
   await until(() => !find('.vora-account-picture'))
   await click('恢复使用')
-  find('.vora-source-switch [role=switch]').click()
+  ;(await until(() => find('[data-sources=engines] button.setting-item-head'))).click()
+  ;(await until(() => find('[data-sources=engines] [role=switch]'))).click()
   await until(() => codex.ownConfig)
   await click('断开')
   assert.equal(codex.state, 'disconnected')

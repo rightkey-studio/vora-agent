@@ -17,11 +17,12 @@ test('Hub settings save changes, read diagnostics, select a preset and show publ
     stdin: { contents: `
       import React from 'react'
       import { createRoot } from 'react-dom/client'
+      import { UIProvider } from '../../../packages/ui/index.jsx'
       import { Personalization, Changes } from './index.jsx'
       const root = createRoot(document.getElementById('root'))
       window.closePage = () => root.unmount()
-      window.changes = () => root.render(<Changes lang="zh" />)
-      root.render(<Personalization lang="zh" notify={message => window.messages.push(message)} />)
+      window.changes = () => root.render(<UIProvider><Changes lang="zh" /></UIProvider>)
+      root.render(<UIProvider><Personalization lang="zh" notify={message => window.messages.push(message)} /></UIProvider>)
     `, resolveDir: import.meta.dirname, loader: 'jsx' },
     plugins: [preferencesClientPlugin(checkSource)], write: false, bundle: true, outdir: 'out',
     platform: 'browser', format: 'iife', minify: true, loader: { '.ttf': 'file', '.woff2': 'file' },
@@ -69,19 +70,24 @@ test('Hub settings save changes, read diagnostics, select a preset and show publ
   window.eval(script)
   const thinking = await until('button[aria-label="思考建议"]')
   assert.equal(thinking.getAttribute('aria-checked'), 'true')
-  assert.ok(find('button[aria-label*="Vora 主任务与伙伴"]').disabled)
+  const button = text => [...document.querySelectorAll('button')].find(node => node.textContent === text)
+  assert.equal(document.querySelectorAll('.dshp-card-header [role=switch]').length, 0)
+  assert.equal(button('恢复默认'), undefined)
   thinking.click()
   await until('button[aria-label="思考建议"][aria-checked=false]')
   await delay(30)
+  assert.ok(button('恢复默认'))
   assert.deepEqual(JSON.parse(JSON.stringify(calls.find(([op]) => op === 'preferences/configure')[1])),
     { plugin: 'assistant', revision: 'r1', config: { thinkingSuggestions: false } })
   const context = [...document.querySelectorAll('summary')].find(node => node.textContent.includes('上下文'))
   context.click()
   await delay(80)
   for (const name of ['preview', 'usage']) assert(calls.some(([op]) => op === 'preferences/context/' + name))
-  find('[data-preset=ptc] .pref-mode').click()
+  find('[data-preset=ptc] .setting-item-action button').click()
   await until('[data-preset=ptc][data-active=true]')
-  find('[data-preset=ptc] footer button:last-child').click()
+  assert.equal(find('[data-preset=ptc] .setting-item-action'), null)
+  find('[data-preset=ptc] .setting-item-head').click()
+  ;(await until('[data-preset=ptc] .setting-item-details button')).click()
   assert.equal((await until('.pref-mode-source')).textContent, 'plugin: example')
   window.changes()
   await until('.dshp-log-entry')

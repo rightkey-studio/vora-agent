@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { Button, Dialog } from '../../../packages/ui/index.jsx'
+import { SettingGroup, SettingRow } from '../../../packages/ui/settings.jsx'
 import { rosterChanged } from '../conversation/session.mjs'
 import './projects.css'
 
 const copy = {
   zh: {
-    heading: '已归档',
     projects: '项目',
     chats: '会话',
     emptyProjects: '没有已归档的项目',
@@ -22,7 +22,6 @@ const copy = {
     loading: '正在加载',
   },
   en: {
-    heading: 'Archived',
     projects: 'Projects',
     chats: 'Chats',
     emptyProjects: 'No archived projects',
@@ -96,43 +95,23 @@ export function ArchivedSettings({ lang, notify }) {
     })
   }
 
-  return <div className="archived-settings">
-    <h3>{t.heading}</h3>
-    {loading ? <p className="archived-empty">{t.loading}</p> : <>
-      <section className="archived-section">
-        <h4>{t.projects}</h4>
-        {!projects.length ? <p className="archived-empty">{t.emptyProjects}</p> : projects.map(item => (
-          <div key={item.id} className="pref-row archived-row">
-            <span className="archived-meta">
-              <strong>{item.name}</strong>
-              {item.folders.length > 0 && <small>{item.folders.map(f => f.name).join(' · ')}</small>}
-            </span>
-            <div>
-              <Button size="sm" variant="ghost" disabled={busy}
-                onClick={() => run(() => window.vora.request('projects/update', { projectId: item.id, archived: false }))}>{t.restore}</Button>
-              <Button size="sm" variant="ghost" disabled={busy}
-                onClick={() => setConfirm({ kind: 'project', id: item.id, name: item.name })}>{t.delete}</Button>
-            </div>
-          </div>
-        ))}
-      </section>
-      <section className="archived-section">
-        <h4>{t.chats}</h4>
-        {!tasks.length ? <p className="archived-empty">{t.emptyChats}</p> : tasks.map(item => (
-          <div key={item.id} className="pref-row archived-row">
-            <span className="archived-meta">
-              <strong>{item.title || t.untitled}</strong>
-              {item.project && <small>{item.project.name}</small>}
-            </span>
-            <div>
-              <Button size="sm" variant="ghost" disabled={busy}
-                onClick={() => run(() => window.vora.request('tasks/archive', { sessionId: item.id, archived: false }))}>{t.restore}</Button>
-              <Button size="sm" variant="ghost" disabled={busy}
-                onClick={() => setConfirm({ kind: 'task', id: item.id, name: item.title || t.untitled })}>{t.delete}</Button>
-            </div>
-          </div>
-        ))}
-      </section>
+  const row = (kind, item, name, hint, restore) => <SettingRow key={item.id} label={name} hint={hint}>
+    <Button variant="ghost" disabled={busy} onClick={() => setConfirm({ kind, id: item.id, name })}>{t.delete}</Button>
+    <Button disabled={busy} onClick={() => run(restore)}>{t.restore}</Button>
+  </SettingRow>
+
+  return <>
+    {loading ? <p className="setting-empty" role="status">{t.loading}</p> : <>
+      <SettingGroup title={t.projects}>
+        {!projects.length ? <p className="setting-empty">{t.emptyProjects}</p> : projects.map(item =>
+          row('project', item, item.name, item.folders.map(folder => folder.name).join(lang === 'en' ? ', ' : '、'),
+            () => window.vora.request('projects/update', { projectId: item.id, archived: false })))}
+      </SettingGroup>
+      <SettingGroup title={t.chats}>
+        {!tasks.length ? <p className="setting-empty">{t.emptyChats}</p> : tasks.map(item =>
+          row('task', item, item.title || t.untitled, item.project?.name,
+            () => window.vora.request('tasks/archive', { sessionId: item.id, archived: false })))}
+      </SettingGroup>
     </>}
     {confirm && <Dialog open onOpenChange={open => { if (!open) setConfirm(null) }}
       title={confirm.kind === 'project' ? t.deleteProjectTitle : t.deleteChatTitle}
@@ -142,5 +121,5 @@ export function ArchivedSettings({ lang, notify }) {
         <Button onClick={() => setConfirm(null)}>{t.cancel}</Button>
         <Button variant="danger" disabled={busy} onClick={confirmDelete}>{t.delete}</Button>
       </>} />}
-  </div>
+  </>
 }
