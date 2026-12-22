@@ -1,12 +1,13 @@
 /** Vora conversation cards extracted from chat.js without its upstream Markdown and navigation imports. */
 import * as React from 'react'
 import { changedText } from '../general/preferences.mjs'
-import { Button, IconButton } from '../../../packages/partners/ui/controls.js'
+import { Button, Hint, IconButton } from '../../../packages/partners/ui/controls.js'
 import { engineName } from '../../../packages/partners/ui/composer-tools.js'
 import { turnFailure } from './turn-failure.mjs'
-import { AlertIcon, ApprovedIcon, ChevronIcon, CloseIcon, CopyIcon, DeleteIcon, EditIcon, FileIcon, QuestionIcon, QuoteIcon,
-  RebuiltIcon, RejectedIcon, ThinkingIcon, ToolIcon, VoiceCallIcon } from '../../../packages/partners/ui/icons.js'
-import { plainText, toolName, toolState, workSummary } from '../../../packages/partners/ui/timeline.js'
+import { AlertIcon, ApprovedIcon, CloseIcon, CopyIcon, DeleteIcon, EditIcon, FileIcon, ForwardIcon, QuestionIcon, QuoteIcon,
+  RebuiltIcon, RejectedIcon } from '../../../packages/partners/ui/icons.js'
+import { plainText, toolState } from '../../../packages/partners/ui/timeline.js'
+import { activity, ageText, describeTool, durationText, exploreText, fileName, groupSteps, toolArguments, toolKind, workCopy, workLabel } from './work-text.mjs'
 
 const h = React.createElement
 const { useEffect, useRef, useState } = React
@@ -69,64 +70,131 @@ function QuoteBlock({ quote, partnerName, onJump }) {
     h('span', { className: 'pc-quote-text' }, text))
 }
 
-function MessageActions({ onQuote, onCopy }) {
+// The row under a message. A reply shows it at the end of its turn; a sent message shows it on hover (DESIGN.md §7.7).
+function MessageActions({ onQuote, onCopy, at, lang = 'zh', children }) {
   return h('div', { className: 'pc-message-actions' },
-    onCopy ? h(IconButton, { label: '复制', onClick: onCopy }, h(CopyIcon)) : null,
-    h(IconButton, { label: '引用回复', onClick: onQuote }, h(QuoteIcon)))
+    h(IconButton, { label: workCopy[lang].copy, onClick: onCopy }, h(CopyIcon)),
+    h(IconButton, { label: workCopy[lang].quote, onClick: onQuote }, h(QuoteIcon)),
+    children,
+    at ? h(Hint, { label: new Date(at).toLocaleString(lang === 'en' ? 'en' : 'zh-CN') },
+      h('time', { className: 'pc-message-time', dateTime: new Date(at).toISOString() }, ageText(at, lang))) : null)
 }
 
 // The replying side of the timeline, in Cindy's shape for a partner chat:
-// its face beside what it says, and its work, decisions and cards in the same
-// column without the face again. `avatar` is given where it speaks.
+// its face beside the first thing in a turn, and everything after it in the
+// same column without the face again. `avatar` is given only for that first row.
 function PartnerSide({ avatar = null, className = '', children, ...row }) {
   return h('div', { ...row, className: `pc-side ${className}`.trim() },
     avatar ?? h('span', { className: 'pc-side-gap', 'aria-hidden': true }),
     h('div', { className: 'pc-side-body' }, children))
 }
 
-function ToolStep({ step, live, transcript, codeView }) {
+// A line that opens what is under it: text first, then an arrow that turns down.
+function DisclosureHead({ open, controls, onToggle, className, children }) {
+  return h('button', { type: 'button', className, 'aria-expanded': open, 'aria-controls': controls, onClick: onToggle },
+    children, h(ForwardIcon, { className: 'pc-disclose' }))
+}
+
+// `busy` sweeps light across the words while the thing they name is going on.
+function Doing({ verb, target, busy = false }) {
+  return h('span', { className: 'pc-doing', 'data-busy': busy ? 'true' : undefined },
+    h('span', { className: 'pc-doing-verb' }, verb), target ? ` ${target}` : null)
+}
+
+function ToolStep({ step, live, transcript, codeView, lang }) {
+  const t = workCopy[lang]
   const [open, setOpen] = useState(transcript === 'verbose')
   const change = codeView && changedText(step)
-  const state = toolState(step)
-  const stateText = state === 'failed' ? '失败' : state === 'done' ? '完成' : live ? '进行中' : '未完成'
+  const state = toolState(step) === 'running' && !live ? 'unfinished' : toolState(step)
   const records = [step.use, step.result].filter(Boolean)
   const first = records[0]
   const detailId = `pc-tool-${step.key}`
-  return h('li', { className: 'pc-step', 'data-kind': 'tool', 'data-state': state === 'running' && !live ? 'unfinished' : state },
-    h('button', { type: 'button', className: 'pc-step-head', 'aria-expanded': open, 'aria-controls': detailId, onClick: () => setOpen(!open) },
-      h(ToolIcon), h('span', { className: 'pc-step-name' }, toolName(step)), h('span', { className: 'pc-step-state' }, stateText), h(ChevronIcon, { className: 'pc-chevron' })),
+  const args = toolArguments(step)
+  const command = toolKind(step) === 'run' && typeof args.command === 'string' ? args.command : null
+  const folder = fileName(args.workdir ?? args.cwd)
+  return h('li', { className: 'pc-step', 'data-kind': 'tool', 'data-state': state },
+    h(DisclosureHead, { className: 'pc-step-head', open, controls: detailId, onToggle: () => setOpen(!open) },
+      h(Doing, { ...describeTool(step, state === 'running', lang), busy: state === 'running' }),
+      state === 'failed' || state === 'unfinished' ? h('span', { className: 'pc-step-state' }, t[state]) : null),
     open ? h('div', { id: detailId, className: 'pc-step-detail' },
+      h('div', { className: 'pc-call' },
+        change ? h(React.Fragment, null,
+          h('div', { className: 'pc-call-path' }, change.path),
+          h('pre', { className: 'pc-code general-before' }, clip(change.old)),
+          h('pre', { className: 'pc-code general-after' }, clip(change.next)))
+          : command !== null ? h('pre', { className: 'pc-code', 'aria-label': t.command },
+            h('span', { className: 'pc-call-prompt' }, `${folder && folder + ' '}$ `), clip(command))
+            : step.use ? h('pre', { className: 'pc-code', 'aria-label': t.args }, clip(prettyArguments(step.use.content.arguments))) : null,
+        step.result ? h('pre', { className: 'pc-code', 'data-error': step.result.content.isError ? 'true' : undefined, 'aria-label': t.output },
+          clip(step.result.content.text || t.none)) : null),
       codeView && h('div', { className: 'pc-meta' }, [first.engine, records.map(row => '#' + row.seq).join(' → '),
-        first.createdAt && new Date(first.createdAt).toLocaleString()].filter(Boolean).join(' · ')),
-      change && h('details', { className: 'general-edit' }, h('summary', null, change.path),
-        h('pre', { className: 'pc-code general-before' }, clip(change.old)),
-        h('pre', { className: 'pc-code general-after' }, clip(change.next))),
-      step.use ? h('pre', { className: 'pc-code', 'aria-label': '调用参数' }, clip(prettyArguments(step.use.content.arguments))) : null,
-      step.result ? h('pre', { className: 'pc-code', 'data-error': step.result.content.isError ? 'true' : undefined, 'aria-label': '返回结果' }, clip(step.result.content.text || '（无输出）')) : null) : null)
+        first.createdAt && new Date(first.createdAt).toLocaleString()].filter(Boolean).join(' · '))) : null)
 }
 
+function ExploreStep({ steps, ...props }) {
+  const [open, setOpen] = useState(props.transcript === 'verbose')
+  const busy = props.live && steps.some(step => toolState(step) === 'running')
+  const bodyId = `pc-explore-${steps[0].key}`
+  return h('li', { className: 'pc-step', 'data-kind': 'explore' },
+    h(DisclosureHead, { className: 'pc-step-head', open, controls: bodyId, onToggle: () => setOpen(!open) },
+      h(Doing, { verb: exploreText(steps, busy, props.lang), busy })),
+    open ? h('ol', { id: bodyId, className: 'pc-work-body' }, steps.map(step => h(ToolStep, { key: step.key, step, ...props }))) : null)
+}
+
+function ThoughtStep({ step, startedAt, transcript, lang }) {
+  const [open, setOpen] = useState(transcript === 'verbose')
+  const words = step.message.content.text ?? ''
+  const label = step.kind === 'plan' ? workCopy[lang].plan : workLabel([step], startedAt, lang)
+  const bodyId = `pc-thought-${step.key}`
+  return h('li', { className: 'pc-step', 'data-kind': step.kind },
+    words ? h(DisclosureHead, { className: 'pc-step-head', open, controls: bodyId, onToggle: () => setOpen(!open) }, h(Doing, { verb: label }))
+      : h('div', { className: 'pc-step-head', 'data-static': 'true' }, h(Doing, { verb: label })),
+    words && open ? h('p', { id: bodyId, className: 'pc-thought' }, words) : null)
+}
+
+// Seconds since `startedAt`, counted while the work is live.
+function Elapsed({ startedAt, lang }) {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [])
+  return Number.isFinite(startedAt) ? h('span', { className: 'pc-elapsed' }, durationText(now - startedAt, lang)) : null
+}
+
+// The work between two messages: one line saying how long it took, the steps indented under it.
+// While it runs, the closed line says what is happening now and the open list ends with it.
 // What the work produced (a generated image) stays in sight while its steps are folded.
+// `startOf` gives the time of the row stored before a message, when its step began.
 function WorkItem({ item, live, streamingReasoning, partnerName, store, chatId,
-  expanded, onExpanded, transcript = 'detailed', codeView = true }) {
+  expanded, onExpanded, transcript = 'detailed', codeView = true, lang = 'zh', startOf = () => NaN }) {
   const [local, setLocal] = useState(false)
   const open = expanded ?? local
   const setOpen = onExpanded ?? setLocal
-  const runningTool = live ? item.steps.findLast(step => step.kind === 'tool' && !step.result) : null
-  const label = runningTool ? `正在使用 ${toolName(runningTool)}` : streamingReasoning ? '正在思考' : workSummary(item.steps)
+  const { steps } = item
+  const opening = steps[0]
+  const startedAt = startOf(opening.message ?? opening.use ?? opening.result)
+  const now = live ? activity(steps, streamingReasoning, lang) : null
+  const running = steps.some(step => step.kind === 'tool' && !step.result)
   const bodyId = `pc-work-${item.key}`
+  const trace = { live, transcript, lang, codeView: codeView && !['standard', 'compact'].includes(transcript) }
+  // A single thought opens straight to its words instead of to another line that opens.
+  const thought = !live && steps.length === 1 && opening.kind === 'thinking' ? opening.message.content.text : null
   return h('div', { className: 'pc-work', 'data-seqs': item.seqs.join(' '), 'data-live': live ? 'true' : undefined },
-    h('button', { type: 'button', className: 'pc-work-head', 'aria-expanded': open, 'aria-controls': bodyId, onClick: () => setOpen(!open) },
-      live ? h(WorkingLamp, { label: '工作中' }) : item.steps.some(step => step.kind === 'tool') ? h(ToolIcon) : h(ThinkingIcon),
-      h('span', { className: 'pc-work-label' }, label),
-      h(ChevronIcon, { className: 'pc-chevron' })),
-    open ? h('ol', { id: bodyId, className: 'pc-work-body' },
-      item.steps.map(step => step.kind === 'tool'
-        ? h(ToolStep, { key: step.key + ':' + transcript, step, live, transcript, codeView: codeView && !['standard', 'compact'].includes(transcript) })
-        : h('li', { key: step.key, className: 'pc-step', 'data-kind': step.kind },
-          h('div', { className: 'pc-step-head', 'data-static': 'true' }, h(ThinkingIcon), h('span', { className: 'pc-step-name' }, step.kind === 'plan' ? '计划' : '思考')),
-          step.kind === 'plan' ? h('p', { className: 'pc-thought' }, step.message.content.text ?? '') : null)),
-      streamingReasoning ? h('li', { className: 'pc-step', 'data-kind': 'thinking' }, '正在思考') : null) : null,
-    h(Images, { store, chatId, images: item.steps.flatMap(step => step.result?.content.images ?? []), produced: true }),
+    h(DisclosureHead, { className: 'pc-work-head', open, controls: bodyId, onToggle: () => setOpen(!open) },
+      !live ? h(Doing, { verb: workLabel(steps, startedAt, lang) })
+        : open ? h(Doing, { verb: workCopy[lang].working }) : h(Doing, { ...now, busy: true }),
+      live ? h(Elapsed, { startedAt, lang }) : null),
+    !open ? null : thought ? h('p', { id: bodyId, className: 'pc-thought' }, thought) : h('ol', { id: bodyId, className: 'pc-work-body' },
+      groupSteps(steps).map(step => {
+        const key = step.key + ':' + transcript
+        if (step.kind === 'explore') return h(ExploreStep, { key, steps: step.steps, ...trace })
+        if (step.kind === 'tool') return h(ToolStep, { key, step, ...trace })
+        return h(ThoughtStep, { key, step, startedAt: startOf(step.message), transcript, lang })
+      }),
+      live && !running ? h('li', { className: 'pc-step', 'data-kind': 'now' },
+        h('div', { className: 'pc-step-head', 'data-static': 'true' }, h(Doing, { ...now, busy: true }))) : null),
+    h(Images, { store, chatId, images: steps.flatMap(step => step.result?.content.images ?? []), produced: true }),
     item.decisions.map(decision => h(DecisionLine, { key: decision.key, item: decision, partnerName, nested: true })))
 }
 
@@ -336,11 +404,9 @@ function WorkspaceChangedFileRow({ file, index, seq, chatId, lang, loadDiff }) {
   }
 
   return h('li', { className: 'pc-step', 'data-kind': 'workspace-file', 'data-file-index': index },
-    h('button', { type: 'button', className: 'pc-step-head', 'aria-expanded': open, 'aria-controls': detailId, onClick: toggle },
-      h(FileIcon),
-      h('span', { className: 'pc-step-name', title: file.path }, file.display),
-      h('span', { className: 'pc-step-state' }, badge),
-      h(ChevronIcon, { className: 'pc-chevron' })),
+    h(DisclosureHead, { className: 'pc-step-head', open, controls: detailId, onToggle: toggle },
+      h('span', { className: 'pc-doing', title: file.path }, file.display),
+      h('span', { className: 'pc-step-state' }, badge)),
     open ? h('div', { id: detailId, className: 'pc-step-detail' }, detail) : null)
 }
 
@@ -353,10 +419,8 @@ function WorkspaceChangesCard({ summary, chatId, lang = 'zh', defaultOpen = fals
     ? `Workspace changes · ${summary.total} ${summary.total === 1 ? 'file' : 'files'} (+${summary.added} / -${summary.deleted})`
     : `工作区变更 · ${summary.total} 个文件 (+${summary.added} / -${summary.deleted})`
   return h('div', { className: 'pc-work', 'data-kind': 'workspace-changes', 'data-turn': summary.turn, 'data-seq': summary.seq },
-    h('button', { type: 'button', className: 'pc-work-head', 'aria-expanded': open, 'aria-controls': bodyId, onClick: () => setOpen(!open) },
-      h(FileIcon),
-      h('span', { className: 'pc-work-label' }, label),
-      h(ChevronIcon, { className: 'pc-chevron' })),
+    h(DisclosureHead, { className: 'pc-work-head', open, controls: bodyId, onToggle: () => setOpen(!open) },
+      h(Doing, { verb: label })),
     open ? h('ol', { id: bodyId, className: 'pc-work-body' },
       summary.total > summary.files.length
         ? h('li', { className: 'pc-meta' }, en
@@ -369,4 +433,4 @@ function WorkspaceChangesCard({ summary, chatId, lang = 'zh', defaultOpen = fals
       }))) : null)
 }
 
-export { DecisionLine, Files, HostNote, Images, MessageActions, PartnerSide, QuestionCard, QueuePanel, QuoteBlock, StoredImage, WorkingLamp, WorkItem, WorkspaceChangesCard }
+export { DecisionLine, Doing, Files, HostNote, Images, MessageActions, PartnerSide, QuestionCard, QueuePanel, QuoteBlock, StoredImage, WorkingLamp, WorkItem, WorkspaceChangesCard }

@@ -51,23 +51,29 @@
 .pc-older{align-self:center}
 
 .pc-row{position:relative;display:flex;flex-direction:column;gap:4px;min-width:0}
-.pc-row[data-role="user"]{align-items:flex-end}
+.pc-row[data-role="user"]{align-items:flex-end;margin-bottom:-12px}
 /* One 16px inset on every side: the text box is trimmed to cap height and baseline, so the line's leading adds nothing above or below. */
 .pc-user-text{font-size:var(--pc-content-font);line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;text-box:trim-both cap alphabetic}
 /* The partner's column: its face (or the same width left empty) and what belongs to it. */
 .pc-side{display:flex;flex-direction:row;align-items:flex-start;gap:10px;min-width:0}
-.pc-side>.dshp-assistant-avatar{width:28px;height:28px;margin-top:2px}
+.pc-side>.dshp-assistant-avatar{width:28px;height:28px}
+/* The face centres on the first line beside it: 24px of reply text, or a 28px work line. */
+.pc-side[data-role="assistant"]>.dshp-assistant-avatar{margin-top:-2px}
 .pc-side-gap{flex:none;width:28px}
 .task-page[data-task] .pc-side-gap{display:none}
 .pc-side-body{display:flex;flex:1;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
 .pc-side-body>:is(.pc-card,.pc-work){align-self:stretch}
-.pc-side-body>.pc-pending{min-height:32px}
+.pc-side-body>.pc-pending{min-height:28px}
 .pc-assistant :is(pre,table){max-width:100%;overflow-x:auto}
 .pc-assistant img{max-width:100%}
 .pc-row[data-flash="true"] :is(.pc-user,.pc-assistant){box-shadow:0 0 0 2px var(--pc-line2)}
 .pc-meta{color:var(--pc-t3);font-size:var(--vora-caption)}
-.pc-message-actions{display:flex;gap:2px;opacity:0;transition:opacity var(--pc-fast) var(--pc-ease-out)}
-.pc-row:is(:hover,:focus-within) .pc-message-actions{opacity:1}
+.pc-message-actions{display:flex;align-items:center;gap:2px;margin-left:-7px;color:var(--pc-t2)}
+.pc-message-time{padding-inline:6px;color:var(--pc-meta);font-size:var(--vora-caption);white-space:nowrap}
+/* Under a sent message the row waits for the pointer; its height is always kept, so nothing moves when it shows. */
+.pc-row[data-role="user"] .pc-message-actions{margin:0 -7px 0 0;opacity:0;transition:opacity var(--pc-fast) var(--pc-ease-out)}
+.pc-row[data-role="user"] .pc-message-time{order:-1}
+.pc-row[data-role="user"]:is(:hover,:focus-within) .pc-message-actions{opacity:1}
 
 .pc-quote{display:flex;flex-direction:column;gap:2px;min-width:0;padding:0 0 0 8px;border:0;border-left:2px solid var(--pc-line2);background:transparent;color:var(--pc-t2);text-align:left}
 .pc-quote:hover{border-left-color:var(--pc-line2)}
@@ -83,22 +89,33 @@
 .pc-thumb-slot{position:relative;display:block}
 .pc-icon-button.pc-thumb-remove{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border:1px solid var(--pc-line);background:var(--pc-surface)}
 
-.pc-work{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0}
-.pc-work-head{display:inline-flex;align-items:center;gap:6px;max-width:100%;height:28px;padding:0 8px;border:0;border-radius:var(--vora-radius-sm,8px);background:transparent;color:var(--pc-t2);font-size:var(--vora-caption);font-weight:500;transition:background-color var(--pc-fast) var(--pc-ease-out),color var(--pc-fast) var(--pc-ease-out)}
-.pc-work-head:hover{background:var(--pc-hover);color:var(--pc-t1)}
-.pc-work-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc-work{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
+/* Work has no ground of its own: a quiet line of text, and each level under it 12px further in. */
+.pc-work-head,.pc-step-head{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:28px;padding:0;border:0;background:transparent;color:var(--pc-t2);font-size:var(--vora-text);line-height:1.5;text-align:left;transition:color var(--pc-fast) var(--pc-ease-out)}
+button:is(.pc-work-head,.pc-step-head):hover{color:var(--pc-t1)}
+.pc-doing{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc-doing-verb{font-weight:500}
+.pc-elapsed{flex:none;color:var(--pc-meta);font-variant-numeric:tabular-nums}
+.pc-disclose{flex:none;transition:transform var(--pc-base) var(--pc-ease-out)}
+[aria-expanded="true"]>.pc-disclose{transform:rotate(90deg)}
+/* A band of ink passes over the words of whatever is going on (DESIGN.md §8.2). */
+.pc-doing[data-busy="true"]{background:linear-gradient(90deg,var(--pc-t2) 40%,var(--pc-t1) 50%,var(--pc-t2) 60%) 100% 0/250% 100%;background-clip:text;-webkit-background-clip:text;color:transparent;animation:pc-sweep 2s linear infinite}
 .pc-chevron{flex:none;transition:transform var(--pc-base) var(--pc-ease-out)}
 [aria-expanded="true"]>.pc-chevron{transform:rotate(180deg)}
-.pc-work-body{display:flex;flex-direction:column;gap:4px;width:100%;min-width:0;margin:0;padding:6px 12px;border-radius:var(--pc-radius-card);background:var(--pc-inset);list-style:none;animation:pc-reveal var(--pc-base) var(--pc-ease-out)}
+.pc-work-body{display:flex;flex-direction:column;width:100%;min-width:0;margin:0;padding:0 0 0 12px;list-style:none;animation:pc-reveal var(--pc-base) var(--pc-ease-out)}
 .pc-step{min-width:0}
-.pc-step-head{display:flex;align-items:center;gap:6px;width:100%;min-height:28px;padding:0;border:0;background:transparent;color:var(--pc-t2);font-size:var(--vora-caption);text-align:left}
 .pc-step-head[data-static="true"]{cursor:default}
-.pc-step-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--pc-mono)}
-.pc-step[data-kind="thinking"] .pc-step-name{font-family:inherit}
-.pc-step-state{margin-left:auto;color:var(--pc-t3);white-space:nowrap}
+.pc-step-state{flex:none;color:var(--pc-meta);font-size:var(--vora-caption);font-variant-numeric:tabular-nums;white-space:nowrap}
 .pc-step[data-state="failed"] .pc-step-state{color:var(--pc-error)}
-.pc-step-detail{display:flex;flex-direction:column;gap:6px;padding:2px 0 8px}
-.pc-thought{margin:0 0 6px;color:var(--pc-t2);font-size:var(--vora-caption);line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.pc-step-detail{display:flex;flex-direction:column;gap:6px;padding:4px 0 8px;animation:pc-reveal var(--pc-base) var(--pc-ease-out)}
+/* A call and what came back, in one frame: the command or arguments on top, the output under a hairline. */
+.pc-call{min-width:0;overflow:hidden;border:1px solid var(--pc-line);border-radius:var(--vora-radius-sm,8px)}
+.pc-call>.pc-code{border-radius:0;background:transparent}
+.pc-call>*+*{border-top:1px solid var(--pc-line)}
+.pc-call>.pc-code:first-child{color:var(--pc-t1)}
+.pc-call-path{padding:8px 10px;font:var(--vora-caption)/1.5 var(--pc-mono);overflow-wrap:anywhere}
+.pc-call-prompt{color:var(--pc-meta)}
+.pc-thought{margin:4px 0 8px;padding-left:12px;border-left:1px solid var(--pc-line2);color:var(--pc-t2);font-size:var(--vora-text);line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere;animation:pc-reveal var(--pc-base) var(--pc-ease-out)}
 .pc-code{max-height:240px;margin:0;padding:8px 10px;overflow:auto;border-radius:8px;background:var(--pc-surface);color:var(--pc-t2);font:var(--vora-caption)/1.5 var(--pc-mono);white-space:pre-wrap;overflow-wrap:anywhere}
 .pc-code[data-error="true"]{color:var(--pc-error)}
 
@@ -259,6 +276,7 @@
 
 @keyframes pc-pixel{0%,100%{opacity:.15}18%,42%{opacity:1}62%{opacity:.15}}
 @keyframes pc-reveal{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@keyframes pc-sweep{to{background-position:0 0}}
 @keyframes pc-fade{from{opacity:0}to{opacity:1}}
 @keyframes pc-leave{to{opacity:0}}
 
@@ -430,8 +448,10 @@
 @keyframes pc-page-in{from{opacity:0;transform:translateX(8px)}to{opacity:1;transform:none}}
 @keyframes pc-fade-out{to{opacity:0}}
 
-@media (pointer:coarse){.pc-message-actions{opacity:1}}
+@media (pointer:coarse){.pc-row[data-role="user"] .pc-message-actions{opacity:1}}
 @media (prefers-reduced-motion:reduce){.task-page *{animation:none!important;transition:none!important}.pc-lamp i{opacity:.6}}
+:root[data-motion="reduced"] .pc-doing[data-busy="true"]{background:none;color:inherit}
+@media (prefers-reduced-motion:reduce),(forced-colors:active){.pc-doing[data-busy="true"]{background:none;color:inherit}}
 @media (forced-colors:active){.pc-lamp{color:ButtonText}.pc-user,.pc-card,.pc-composer,.pc-queue,.pc-drawer,.pc-dialog,.pc-menu{border:1px solid CanvasText}.pc-toggle[data-state="checked"]{background:Highlight}}
 :where(.task-page) .dshp-assistant-avatar{display:inline-flex;flex:none;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--pc-inset);color:var(--pc-t2)}
 .dshp-assistant-avatar img{width:100%;height:100%;border-radius:50%;object-fit:cover}

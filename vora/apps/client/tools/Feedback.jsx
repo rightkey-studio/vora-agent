@@ -35,10 +35,10 @@ export function Feedback({ lang, chatId, seq }) {
   }
   return <Popover.Root open={open} onOpenChange={setOpen}>
     <Tooltip label={t.positive}><Button className="message-feedback" aria-label={t.positive} aria-pressed={rating === 'positive'}
-      size="icon" variant="ghost" onClick={() => rate('positive')}><Icon name="thumbUp" size={14} /></Button></Tooltip>
+      size="icon" variant="ghost" onClick={() => rate('positive')}><Icon name="thumbUp" size={14} absoluteStrokeWidth={false} /></Button></Tooltip>
     <Popover.Anchor asChild><span className="feedback-anchor">
       <Tooltip label={t.negative}><Button className="message-feedback" aria-label={t.negative} aria-pressed={rating === 'negative'}
-        size="icon" variant="ghost" onClick={() => rate('negative')}><Icon name="thumbDown" size={14} /></Button></Tooltip>
+        size="icon" variant="ghost" onClick={() => rate('negative')}><Icon name="thumbDown" size={14} absoluteStrokeWidth={false} /></Button></Tooltip>
     </span></Popover.Anchor>
     <Popover.Portal>
       <Popover.Content className="vora-pop feedback-note" side="top" align="start" sideOffset={6} collisionPadding={12}>

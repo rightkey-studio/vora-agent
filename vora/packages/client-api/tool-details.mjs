@@ -46,6 +46,7 @@ export function displayRow(row) {
     for (const key of ['name', 'arguments', 'text']) if (Object.hasOwn(content, key)) content[key] = maskValue(content[key])
     return { ...row, content }
   }
+  if (row.role === 'thinking' && typeof row.content.text === 'string') return { ...row, content: { ...row.content, text: maskText(row.content.text) } }
   if (row.role === 'approval' || row.role === 'error') return { ...row, content: maskValue(row.content) }
   return row
 }

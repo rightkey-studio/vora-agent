@@ -99,6 +99,7 @@ test('stored tool records restore once, with original output, per-call errors an
 
 test('live events and approval reasons are masked without altering raw rows, cursors or nonsecret values', () => {
   const reason = 'Authorization: Bearer ' + secret
+  assert.equal(displayChat({ messages: [{ role: 'thinking', content: { text: reason } }] }).messages[0].content.text, 'Authorization: [redacted]')
   const interaction = { kind: 'approval', id: 'request', reason }
   const message = { role: 'tool_use', toolUseId: 'a', content: { name: 'read', arguments: { api_key: secret, lines: 7 } } }
   const page = { cursor: { epoch: 'e', seq: 2 }, events: [
