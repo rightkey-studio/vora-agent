@@ -7,6 +7,7 @@ import { CodexConnection } from './core/codex/connection.js'
 import { CODEX_APP_LOCATIONS, codexApp, codexLoginCommand, findCodex } from './core/codex/discovery.js'
 import { CODEX_ENGINE_ID, CODEX_SOURCE, CodexEngine } from './core/codex/engine.js'
 import { PartnerConductor } from './core/engine/conductor.js'
+import { DefaultModelChoice } from './core/engine/default-model.js'
 import { PartnerFeed } from './core/engine/feed.js'
 import { ModelPicks } from './core/engine/model-picks.js'
 import { ProductCapabilities } from './core/engine/products.js'
@@ -22,6 +23,7 @@ export const DEFAULT_PARTNER_NAME = 'Vora'
 export const DEFAULT_ENGINE_ID = 'dsh'
 
 const MODEL_PICKS_FILE = 'model-picks.json'
+const DEFAULT_MODEL_FILE = 'default-model.json'
 const CODEX_CONNECTION_FILE = 'codex-connection.json'
 
 export function partnerRules(settings = cachedAssistantSettings(), rows = readAssistantRules()) {
@@ -63,12 +65,12 @@ export function ensureDefaultPartner(registry) {
   }
 }
 
-export const CODEX_MISSING_MESSAGE = '没找到 Codex。安装 ChatGPT 桌面版或 Codex 命令行工具后再试'
+export const CODEX_MISSING_MESSAGE = '没找到 ChatGPT。安装 ChatGPT 桌面版或 Codex 命令行工具后再试'
 const CODEX_INSTALL_ACTION = '安装 ChatGPT 桌面版或 Codex 命令行工具后再打开'
-export const CODEX_DISCONNECTED_MESSAGE = 'Codex 已断开。在伙伴设置的「引擎」里恢复后再用'
-const CODEX_RESTORE_ACTION = '在伙伴设置的「引擎」里恢复'
+export const CODEX_DISCONNECTED_MESSAGE = 'ChatGPT 已断开。在设置的「模型供应商」里恢复后再用'
+const CODEX_RESTORE_ACTION = '在设置的「模型供应商」里恢复'
 
-function codexAccess({ conductor, connection, logger, shrinkImage, searchPath = true, appLocations = CODEX_APP_LOCATIONS, env = {} }) {
+function codexAccess({ conductor, connection, defaultChoice, logger, shrinkImage, searchPath = true, appLocations = CODEX_APP_LOCATIONS, env = {} }) {
   const environment = { ...process.env, ...env }
   let engine = null
   const locate = () => findCodex({ env: searchPath ? environment : { ...environment, PATH: '' }, appLocations })
@@ -82,6 +84,10 @@ function codexAccess({ conductor, connection, logger, shrinkImage, searchPath = 
       logger,
       shrinkImage,
       ownConfig: () => connection.ownConfig,
+      preferredModel: () => {
+        const chosen = defaultChoice.read()
+        return chosen?.engine === CODEX_ENGINE_ID ? chosen.model : null
+      },
     })
     conductor.attachEngine(engine)
   }
@@ -114,7 +120,7 @@ function codexAccess({ conductor, connection, logger, shrinkImage, searchPath = 
         const usage = account?.type === 'chatgpt' ? await engine.usage() : null
         return { state: 'connected', program: program(), account: account ? { type: account.type, email: account.email ?? null, plan: account.planType ?? null } : null, usage }
       } catch (error) {
-        return { state: 'unavailable', program: program(), account: null, message: `Codex 没有响应：${error?.message ?? String(error)}` }
+        return { state: 'unavailable', program: program(), account: null, message: `ChatGPT 没有响应：${error?.message ?? String(error)}` }
       }
     },
     async disconnect() {
@@ -233,6 +239,7 @@ export function createPartnersRuntime({
 } = {}) {
   const registry = new PartnerRegistry(root)
   ensureDefaultPartner(registry)
+  const defaultChoice = new DefaultModelChoice(join(registry.root, DEFAULT_MODEL_FILE))
   let codex = null
   const conductor = new PartnerConductor({
     registry,
@@ -247,6 +254,7 @@ export function createPartnersRuntime({
   codex = codexAccess({
     conductor,
     connection: new CodexConnection(join(registry.root, CODEX_CONNECTION_FILE)),
+    defaultChoice,
     logger,
     shrinkImage,
     ...codexOptions,
@@ -258,6 +266,7 @@ export function createPartnersRuntime({
     registry,
     conductor,
     picks: new ModelPicks(join(registry.root, MODEL_PICKS_FILE)),
+    defaultChoice,
     absentEngines: () => [
       ...(conductor.engines.has(DEFAULT_ENGINE_ID) ? [] : [{ engine: DEFAULT_ENGINE_ID, id: DEFAULT_ENGINE_ID, name: 'DSH', code: 'unavailable', message: dshUnavailable() }]),
       ...codex.absent(),

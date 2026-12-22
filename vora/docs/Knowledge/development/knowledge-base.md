@@ -3276,3 +3276,12 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 桌面端跨进程只传错误码，渲染进程拿到的 `message` 就是错误码。界面要展示的新错误码须登记到 [client-api](../../../packages/client-api/index.mjs)，再由会话控制器转成文字。
 - 打包输出放在 `/private/tmp` 时 electron-builder 会拒绝，临时验证包应放在 `vora/.build` 下的独立目录。
 - 回归验证：`check-partner-queue.mjs`、`check-partner-codex-engine.mjs`、`check-partner-engine.mjs`、`check-voice-port.mjs`，以及 `node --test vora/apps/client/conversation/*.test.mjs`。
+
+## KB-337：上游出厂默认模型不代表用户的选择，账号头像不能只信响应类型
+
+- 适用范围为[默认模型](../../dsh-plugin/assistant.md#默认模型)和[头像下载](../../../apps/host/account-avatars.mjs)。规则由下列检查覆盖，Windows 未验证。
+- 上游基础配置写死 `deepseek-official / deepseek-flash`，用户登录 DeepSeek 账号后也不会改。设置页直接显示 `agentDefaultModel.currentSelection()` 时，没登录的用户会看到一个报错的“默认模型”，而新任务实际已经落到其他引擎。KB-326 只挡住了发送，没有解决显示。
+- 规则：用户的选择单独保存；界面和新任务都读同一个解析结果，再把结果写回引擎。不要把引擎当前值当成用户选过的值。判断草稿该不该跟随默认模型，要看包含待切换的下一条路由；只看会话当前路由时，旧的待切换会一直留着，手动选的跨引擎模型也可能被覆盖。
+- 对象存储常用 `binary/octet-stream` 或不带类型返回用户上传的图片。头像下载对这类响应按文件签名判断，明确声明为其他类型的仍拒绝。2026-12-22 用真实 DeepSeek 账号核对：同一账号修改前没有头像，修改后正常显示。
+- 头像读不到时界面只有占位，原因写进 Host 日志（`[account-avatars]`），不含带签名的地址。没有这行日志说明账号没有返回头像。
+- 回归验证：`check-partner-settings.mjs`、`independent/preferences-test.mjs`，以及 `node --test vora/apps/client/models/models.test.mjs vora/apps/host/account-avatars.test.mjs`。

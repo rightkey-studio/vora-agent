@@ -55,6 +55,47 @@ test('stored message updates replace tool output in place when replayed, decisio
   } finally { stop(); store.dispose() }
 })
 
+test('an empty new conversation asks for its draft again to follow the default model, a written one does not', async t => {
+  const page = sessionPage(t)
+  const drafts = []
+  const chats = {
+    empty: { task: { id: 'empty', project: null }, messages: [] },
+    project: { task: { id: 'project', project: { id: 'w' } }, messages: [] },
+    written: { task: { id: 'written', project: null }, messages: [row(1, 'user', { text: 'hi' })] },
+    partner: { messages: [] },
+  }
+  page.vora = { subscribe: () => () => {}, async request(op, value) {
+    validate(op, value)
+    switch (op) {
+      case 'host/status': return { state: 'ready' }
+      case 'partners/projects': return { projects: [] }
+      case 'workspaces/list': return { workspaces: [] }
+      case 'projects/list': return { projects: [] }
+      case 'tasks/draft': drafts.push(value); return { id: value.projectId ? 'project' : 'empty' }
+      case 'draft/get': return { revision: 0, text: '' }
+      case 'partners/chat': return { ...snapshot([]), ...chats[value.chatId] }
+      default: throw new Error('unexpected operation ' + op)
+    }
+  } }
+  let view
+  const session = taskSession(value => { view = value }, () => {}, () => true)
+  t.after(() => session.dispose())
+  await new Promise(resolve => setImmediate(resolve))
+  const asked = async id => {
+    await session.change(id)
+    drafts.length = 0
+    await session.followDefault()
+    return [...drafts]
+  }
+  assert.deepEqual(await asked('empty'), [{}])
+  assert.deepEqual(await asked('project'), [{ projectId: 'w' }])
+  assert.deepEqual(await asked('written'), [])
+  assert.deepEqual(await asked('partner'), [])
+  const { opened } = view
+  await session.change('partner')
+  assert.equal(view.opened, opened + 1, 'opening the same conversation again reads its model anew')
+})
+
 test('editing a queued message holds the input, preserves stored attachments and restores the earlier draft', async () => {
   const calls = []
   const store = createChatStore({ document: new EventTarget(), call(op, value) {

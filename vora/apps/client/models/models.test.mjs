@@ -47,11 +47,21 @@ test('Provider writes, browser attempt, account balances and local engine remain
   let revision = 1
   let serial = 0
   let codex = { state: 'disconnected' }
-  let current = { provider: 'deepseek-official', model: 'fixture-a' }
+  let chosen = null
+  const official = model => ({ engine: 'dsh', provider: 'deepseek-official', model })
+  // As the Host resolves it: the choice while listed, else the first listed model.
+  function defaultModel() {
+    const sources = []
+    if (entries[0].configured) sources.push({ engine: 'dsh', id: 'deepseek-official', name: 'DeepSeek', models: [{ id: 'fixture-a', name: 'Fixture A' }, { id: 'fixture-b', name: 'Fixture B' }] })
+    if (codex.state === 'connected') sources.push({ engine: 'codex', id: 'codex', name: 'ChatGPT', models: [{ id: 'gpt', name: 'GPT' }] })
+    const all = sources.flatMap(source => source.models.map(model => ({ engine: source.engine, provider: source.id, model: model.id })))
+    const current = all.find(row => chosen && row.provider === chosen.provider && row.model === chosen.model) ?? all[0] ?? null
+    return structuredClone({ chosen, current, sources })
+  }
   const requests = []
   const snapshot = () => ({
     entries: structuredClone(entries), revision, status, configured: entries[0].configured,
-    current: structuredClone(current),
+    chosen: structuredClone(chosen),
     attemptId: String(serial), phase, waiting: phase === 'waiting-browser',
   })
   window.vora = { async request(operation, payload) {
@@ -62,8 +72,8 @@ test('Provider writes, browser attempt, account balances and local engine remain
       case 'account/avatar': return source
       case 'preferences/models': return snapshot()
       case 'preferences/key': entries[0].configured = !!payload.key; return snapshot()
-      case 'execution/models': return ['fixture-a', 'fixture-b']
-      case 'preferences/model/select': current = payload; return snapshot()
+      case 'preferences/default-model': return defaultModel()
+      case 'preferences/model/select': chosen = payload; return snapshot()
       case 'preferences/provider/add':
         entries.push({ name: payload.name, label: payload.name, models: payload.models, configured: true, managed: true })
         revision++
@@ -102,7 +112,10 @@ test('Provider writes, browser attempt, account balances and local engine remain
   await until(() => find('.vora-account .vora-account-picture')?.src === source)
   await until(() => find('[data-sources=accounts] .vora-account-picture')?.src === source)
   assert.deepEqual([...document.querySelectorAll('[data-sources]')].map(group => group.dataset.sources), ['accounts', 'keys', 'engines'])
-  assert.match(find('.setting-text small[data-tone=error]').textContent, /DeepSeek 未配置密钥/)
+  // Nothing chosen and nothing usable: no model is shown, so none looks like a broken choice.
+  await until(() => find('#default-model')?.textContent === '暂无可用模型')
+  assert.equal(find('#default-model').disabled, true)
+  assert.equal(find('.setting-text small[data-tone=error]'), null)
   const type = (selector, value) => {
     const node = find(selector)
     node.focus()
@@ -116,15 +129,14 @@ test('Provider writes, browser attempt, account balances and local engine remain
   await until(() => !find('#deepseek-key') && find('[data-provider=deepseek-official]').textContent.includes('已配置'))
   assert.equal(sent('preferences/key')[0][1].key, 'synthetic-credential')
   assert.equal(document.body.textContent.includes('synthetic-credential'), false)
-  assert.deepEqual(sent('execution/models')[0][1], { provider: 'deepseek-official' })
-  await until(() => !find('#default-model').disabled)
+  await until(() => !find('#default-model').disabled && find('#default-model').textContent === 'Fixture A')
   window.Element.prototype.scrollIntoView = () => {}
   find('#default-model').dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, key: 'ArrowDown' }))
-  const other = await until(() => [...document.querySelectorAll('[role=option]')].find(option => option.textContent === 'fixture-b'))
+  const other = await until(() => [...document.querySelectorAll('[role=option]')].find(option => option.textContent === 'Fixture B'))
   other.focus()
   other.dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, key: 'Enter' }))
-  await until(() => find('#default-model').textContent === 'fixture-b')
-  assert.deepEqual(sent('preferences/model/select')[0][1], { provider: 'deepseek-official', model: 'fixture-b' })
+  await until(() => find('#default-model').textContent === 'Fixture B')
+  assert.deepEqual(sent('preferences/model/select')[0][1], official('fixture-b'))
   await click('添加')
   await until(() => find('#add-provider'))
   find('#add-provider').requestSubmit()
@@ -160,20 +172,27 @@ test('Provider writes, browser attempt, account balances and local engine remain
   await until(() => document.querySelectorAll('[data-sources=accounts] .vora-account-picture').length === 2)
   assert.equal(document.querySelectorAll('[data-sources=keys] .setting-item').length, 1)
   assert.deepEqual([...new Set(sent('account/avatar').map(([, payload]) => payload.ticket))].sort(), ['deepseek', 'vora'])
-  assert.ok(sent('execution/models').some(([, payload]) => payload.provider === 'deepseek-account'))
   find('[data-sources=accounts] .setting-item-head').click()
   await click('用量明细')
   assert.equal(sent('desktop/deepseek/usage').length, 1)
   await click('退出登录')
   await until(() => button('登录'))
   assert.equal(document.querySelectorAll('[data-sources=accounts] .vora-account-picture').length, 1)
+  // Removing the key leaves the choice in place and says what new tasks take meanwhile.
+  find('[data-provider=deepseek-official] .setting-item-action button').click()
+  ;(await until(() => find('[role=dialog] [data-variant=danger]'))).click()
+  const defaultError = () => find('.model-preferences > .setting-row small[data-tone=error]')?.textContent
+  await until(() => defaultError() === 'DeepSeek 现在不可用，请换一个模型')
+  assert.equal(find('#default-model').textContent, 'fixture-b')
   await window.session.signOut()
   await until(() => !find('.vora-account-picture'))
   await click('恢复使用')
+  await until(() => defaultError() === 'DeepSeek 现在不可用，新任务先用 GPT')
   ;(await until(() => find('[data-sources=engines] button.setting-item-head'))).click()
   ;(await until(() => find('[data-sources=engines] [role=switch]'))).click()
   await until(() => codex.ownConfig)
   await click('断开')
+  await until(() => defaultError() === 'DeepSeek 现在不可用，请换一个模型')
   assert.equal(codex.state, 'disconnected')
   assert.equal(button('开通').getAttribute('aria-disabled'), 'true')
 })
@@ -217,7 +236,6 @@ test('A changed grant clears the previous picture immediately and expiry rejects
   const delayed = Promise.withResolvers()
   const account = modelAccount({ request: async op => {
     if (op === 'preferences/models') return { entries: [], status: 'credential-stored', attemptId }
-    if (op === 'execution/models') return ['model']
     if (op === 'preferences/deepseek/details') {
       if (attemptId === 'three') return delayed.promise
       return { profile: { name: 'same', id: attemptId, avatarUrl: attemptId }, balance: { value: attemptId } }

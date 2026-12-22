@@ -13,6 +13,8 @@ const CHATGPT_DOWNLOAD = 'https://chatgpt.com/download'
 const STATUS = Object.freeze({ connected: ['已连接', 'ok'], 'signed-out': ['要重新登录', 'warn'], disconnected: ['已断开', 'off'], missing: ['未安装', 'off'], unavailable: ['没有响应', 'warn'] })
 
 const mark = h(CodexMark)
+// Codex ships inside ChatGPT, whose account and plan it uses; the command-line tool and its setup keep the name Codex.
+const NAME = 'ChatGPT'
 
 const accountText = account => [account.type === 'apiKey' ? 'API Key' : PLAN_NAMES[account.plan] ?? 'ChatGPT', account.email].filter(Boolean).join('，')
 
@@ -52,7 +54,7 @@ export function CodexSource({ call, SourceRow, Meter, SwitchRow }) {
   const { codex, error, setCodex, load } = useEngines(call)
   const [busy, setBusy] = React.useState('')
   const [copied, setCopied] = React.useState(false)
-  if (codex === null) return h(SourceRow, { key: 'loading', mark, name: '本机 Codex', sub: error ? `读取失败：${error}` : '正在查找…', status: error ? ['读取失败', 'warn'] : ['查找中', 'off'], action: { label: '重新检查', run: load } })
+  if (codex === null) return h(SourceRow, { key: 'loading', mark, name: NAME, sub: error ? `读取失败：${error}` : '正在查找…', status: error ? ['读取失败', 'warn'] : ['查找中', 'off'], action: { label: '重新检查', run: load } })
   async function run(kind, endpoint, payload = {}) {
     setBusy(kind)
     try {
@@ -76,7 +78,7 @@ export function CodexSource({ call, SourceRow, Meter, SwitchRow }) {
   const sub = {
     connected: codex.account ? accountText(codex.account) : '不需要 OpenAI 登录',
     'signed-out': codex.program?.app ? `在 ${codex.program.app} 里登录后回到这里会自动接上` : '在终端运行登录命令，登录后回到这里会自动接上',
-    disconnected: 'Codex 自己的登录和对话历史都还在',
+    disconnected: 'ChatGPT 自己的登录和对话历史都还在',
     missing: '装好 ChatGPT 桌面版或 Codex 命令行工具后回到这里',
     unavailable: codex.message,
   }[codex.state]
@@ -90,5 +92,5 @@ export function CodexSource({ call, SourceRow, Meter, SwitchRow }) {
       onCheckedChange: enabled => run('own-config', 'partners/engines/codex/own-config', { enabled }),
     }),
   ] : null
-  return h(SourceRow, { key: codex.state, mark, name: '本机 Codex', sub, status: STATUS[codex.state], action }, details)
+  return h(SourceRow, { key: codex.state, mark, name: NAME, sub, status: STATUS[codex.state], action }, details)
 }

@@ -27,14 +27,26 @@ export function createPreferences({ ctx, runtime, partners }) {
     })))
     const { configured, source } = await ctx.credentials.describe(ref)
     const { status, attempt } = await account.getState()
-    const current = ctx.agentDefaultModel.currentSelection()
     const builtin = 'deepseek-official'
     if (ctx.llm.listProviders().some(item => item.id === builtin)) entries.unshift({
-      name: builtin, label: 'DeepSeek', managed: false, configured,
-      models: current?.provider === builtin ? [current.model] : [],
+      name: builtin, label: 'DeepSeek', managed: false, configured, models: [],
     })
-    return { attemptId: attempt?.id, revision, entries, configured, source, status, current,
-      phase: attempt?.phase, waiting: pending.has(attempt?.phase) }
+    const waiting = pending.has(attempt?.phase)
+    // A source that just became usable may be the one new and open conversations without a model of their own take.
+    if (partners && !waiting && (configured || status !== 'signed-out')) await partners.settings.defaultModel()
+    return { attemptId: attempt?.id, revision, entries, configured, source, status, chosen: partners?.settings.defaultChoice.read() ?? null,
+      phase: attempt?.phase, waiting }
+  }
+  // What the default model can be and is: the model lists of every engine, the user's choice and the one new tasks take.
+  async function defaultModel() {
+    const { chosen, current } = await partners.settings.defaultModel()
+    const { sources } = await partners.settings.catalog()
+    return { chosen, current, sources: sources.filter(source => source.models.length)
+      .map(({ engine, id, name, models }) => ({ engine, id, name, models: models.map(model => ({ id: model.id, name: model.name })) })) }
+  }
+  const isDefault = name => {
+    const chosen = partners.settings.defaultChoice.read()
+    return chosen?.engine === partners.dsh?.id && chosen?.provider === name
   }
   return async function preferences(operation, payload, signal) {
     const { id, name, revision } = payload
@@ -58,6 +70,7 @@ export function createPreferences({ ctx, runtime, partners }) {
         return presets.remoteExportList()
       }
       case 'preferences/models': return models()
+      case 'preferences/default-model': return defaultModel()
       case 'preferences/key':
         if (payload.key) await ctx.credentials.set(ref, payload.key)
         else await ctx.credentials.unset(ref)
@@ -69,7 +82,7 @@ export function createPreferences({ ctx, runtime, partners }) {
         const providers = { ...row.user?.providers }
         const key = providerKey(name)
         if (operation.endsWith('/remove')) {
-          if (providers[name]?.apiKeyEnv !== key || ctx.agentDefaultModel.currentSelection()?.provider === name) throw failure('access-denied')
+          if (providers[name]?.apiKeyEnv !== key || isDefault(name)) throw failure('access-denied')
           delete providers[name]
           await ctx.settings.replace(row.ns, { ...row.user, providers }, revision)
           await ctx.credentials.unset(key)
@@ -86,10 +99,8 @@ export function createPreferences({ ctx, runtime, partners }) {
         return models()
       }
       case 'preferences/model/select': {
-        const { provider, model } = payload
-        if (!ctx.llm.listProviders().some(item => item.id === provider)) throw failure('invalid-argument')
-        await ctx.llm.resolveModelInfo(provider, model)
-        await ctx.agentDefaultModel.saveSelection({ provider, model })
+        try { await partners.settings.chooseDefaultModel(payload) }
+        catch (error) { throw error?.code === 'invalid-route' ? failure('invalid-argument') : error }
         return models()
       }
       case 'preferences/deepseek/details': {

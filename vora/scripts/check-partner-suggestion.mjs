@@ -22,6 +22,7 @@ try {
   const { PartnerFeed } = await import('../packages/partners/core/engine/feed.js')
   const { PartnerSettings } = await import('../packages/partners/core/engine/settings.js')
   const { ModelPicks } = await import('../packages/partners/core/engine/model-picks.js')
+  const { DefaultModelChoice } = await import('../packages/partners/core/engine/default-model.js')
   const { EngineError } = await import('../packages/partners/core/engine/interface.js')
   const { PartnerSuggestions, normalizeSuggestion, suggestionContext, suggestionPrompt, SUGGESTION_MAX_TOKENS } = await import('../packages/partners/core/engine/suggestion.js')
   const { createPartnerRpc } = await import('../packages/partners/partner-rpc.js')
@@ -66,7 +67,7 @@ try {
   let enabled = true
   const delays = []
   const suggestions = new PartnerSuggestions({ conductor, enabled: () => enabled, delay: async ms => { delays.push(ms) } })
-  const settings = new PartnerSettings({ registry, conductor, picks: new ModelPicks(join(registry.root, 'model-picks.json')) })
+  const settings = new PartnerSettings({ registry, conductor, picks: new ModelPicks(join(registry.root, 'model-picks.json')), defaultChoice: new DefaultModelChoice(join(registry.root, 'default-model.json')) })
   const rpc = createPartnerRpc({ registry, conductor, feed, settings, suggestions })
 
   const partner = registry.create({ name: 'hx-test-建议' })

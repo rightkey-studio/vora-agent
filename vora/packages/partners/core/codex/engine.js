@@ -54,7 +54,7 @@ const CODEX_NATIVE_TOOLS = Object.freeze([
 const toolNames = tools => tools.map(tool => tool.name).sort().join('\n')
 
 // The one source of Codex models: the user's own Codex sign-in.
-export const CODEX_SOURCE = Object.freeze({ id: 'codex', name: 'Codex' })
+export const CODEX_SOURCE = Object.freeze({ id: 'codex', name: 'ChatGPT' })
 
 // What each permission mode is to Codex (Cindy's mapPermissionToCodex). `ask`,
 // Cindy's default (spec T-7): Codex asks before stepping outside the sandbox,
@@ -118,14 +118,14 @@ const QUIET_EFFORTS = Object.freeze(['none', 'minimal'])
 // Cindy's auxiliary thread: nothing to approve, nothing to write, no native Goal loop.
 export const CODEX_AUXILIARY_POLICY = Object.freeze({ approvalPolicy: 'never', sandbox: 'read-only', config: Object.freeze({ 'features.goals': false }) })
 const INSTRUCTIONS_MARKER = '<!-- teammate-runtime-context:'
-const MISSING_MESSAGE = 'Codex 里已经找不到这段对话。伙伴会按聊天记录接上一段新对话，这条消息需要再发一次。'
+const MISSING_MESSAGE = 'ChatGPT 里已经找不到这段对话。伙伴会按聊天记录接上一段新对话，这条消息需要再发一次。'
 
 // Nobody signed in to the Codex at `binaryPath`: no source, and how to sign in there.
 export function codexSignedOut(binaryPath) {
   const signIn = codexSignIn(binaryPath)
-  return { ...CODEX_SOURCE, code: 'signed-out', message: `Codex 还没有登录。${signIn} 后再试`, action: `${signIn} 后再打开` }
+  return { ...CODEX_SOURCE, code: 'signed-out', message: `ChatGPT 还没有登录。${signIn} 后再试`, action: `${signIn} 后再打开` }
 }
-const EXITED_MESSAGE = 'Codex 进程意外退出，这一轮没有完成。再发一条消息会重新连上同一段对话。'
+const EXITED_MESSAGE = 'ChatGPT 进程意外退出，这一轮没有完成。再发一条消息会重新连上同一段对话。'
 
 /** The partner's identity as Codex developer instructions: persona, memory, then the main assistant's rules. */
 export function codexInstructions(prompt) {
@@ -347,7 +347,7 @@ class CodexEngineHandle {
     } catch (error) {
       this.unsubscribe?.()
       this.unsubscribe = null
-      if (isMissingRollout(error, this.id)) throw new EngineError('native-missing', 'Codex 对话已不存在', { cause: error })
+      if (isMissingRollout(error, this.id)) throw new EngineError('native-missing', 'ChatGPT 对话已不存在', { cause: error })
       throw error
     }
     this.loaded = true
@@ -399,7 +399,7 @@ class CodexEngineHandle {
   // files; a large still one is shrunk first where the host can (B-003).
   async stageImages(images) {
     for (const image of images) {
-      if (!IMAGE_TYPES.has(image.mediaType) || typeof image.data !== 'string' || !image.data) throw new EngineError('invalid-image', `图片无法发送：Codex 不接受 ${image.mediaType} 格式`)
+      if (!IMAGE_TYPES.has(image.mediaType) || typeof image.data !== 'string' || !image.data) throw new EngineError('invalid-image', `图片无法发送：ChatGPT 不接受 ${image.mediaType} 格式`)
     }
     const { shrinkImage } = this.engine
     const large = image => image.mediaType !== 'image/gif' && Buffer.byteLength(image.data, 'base64') > CODEX_IMAGE_SHRINK_BYTES
@@ -443,8 +443,8 @@ class CodexEngineHandle {
   }
 
   send(input) {
-    if (this.closed) throw new EngineError('engine-closed', 'Codex 会话已关闭')
-    if (this.turn) throw new EngineError('engine-busy', 'Codex 会话正在运行')
+    if (this.closed) throw new EngineError('engine-closed', 'ChatGPT 会话已关闭')
+    if (this.turn) throw new EngineError('engine-busy', 'ChatGPT 会话正在运行')
     const turn = this.newTurn('turn', input)
     this.translator.begin()
     this.emit({ type: 'status', running: true })
@@ -496,7 +496,7 @@ class CodexEngineHandle {
   // turn has nothing to compact. A compaction Codex does not start in time
   // fails, and one that starts after that is an orphan.
   async compact() {
-    if (this.closed) throw new EngineError('engine-closed', 'Codex 会话已关闭')
+    if (this.closed) throw new EngineError('engine-closed', 'ChatGPT 会话已关闭')
     if (this.turn) throw new EngineError('compaction-busy', '伙伴正在回答或已在压缩，稍后再试')
     if (!this.history) return { compacted: false }
     const turn = this.newTurn('compaction')
@@ -506,7 +506,7 @@ class CodexEngineHandle {
       if (this.stoppedBeforeStart(turn)) return this.compaction(turn)
       await this.host.request(Method.ThreadCompactStart, { threadId: this.id }, { timeoutMs: this.timeouts.control })
       if (this.turn === turn && !turn.id) {
-        deadline = setTimeout(() => { if (!turn.id) this.endTurn(turn, 'error', { code: 'codex-compaction-not-started', message: 'Codex 没有开始压缩' }) }, this.timeouts.turn)
+        deadline = setTimeout(() => { if (!turn.id) this.endTurn(turn, 'error', { code: 'codex-compaction-not-started', message: 'ChatGPT 没有开始压缩' }) }, this.timeouts.turn)
         deadline.unref?.()
       }
     } catch (error) {
@@ -630,7 +630,7 @@ class CodexEngineHandle {
     } catch (error) {
       if (!turn.unread.delete(input.clientId)) return
       this.engine.logger.warn('Codex refused a steered input', { turnId: turn.id, message: error?.message })
-      throw new EngineError('steer-refused', 'Codex 没有接收，这一轮可能刚好结束', { cause: error })
+      throw new EngineError('steer-refused', 'ChatGPT 没有接收，这一轮可能刚好结束', { cause: error })
     }
   }
 
@@ -868,7 +868,7 @@ class CodexEngineHandle {
     this.loaded = false
     this.route?.close()
     if (failures.length === 1) throw failures[0]
-    if (failures.length > 1) throw new AggregateError(failures, 'Codex 会话关闭时出错')
+    if (failures.length > 1) throw new AggregateError(failures, 'ChatGPT 会话关闭时出错')
   }
 }
 
@@ -898,8 +898,10 @@ export class CodexEngine {
    *   that are no picture. Without it pictures go as they are.
    * @param {() => boolean} [options.ownConfig] - whether partner threads keep the user's own Codex setup
    *   (CODEX_ISOLATED_THREAD_CONFIG); read whenever a thread is opened. Call `ownConfigChanged` when it changes.
+   * @param {() => string | null} [options.preferredModel] - the model the user chose for new tasks when it is one of
+   *   Codex's; while Codex lists it, it takes the place of Codex's own default.
    */
-  constructor({ binaryPath, env = process.env, createTransport, logger = silentLogger, timeouts, shrinkImage = null, ownConfig = () => true } = {}) {
+  constructor({ binaryPath, env = process.env, createTransport, logger = silentLogger, timeouts, shrinkImage = null, ownConfig = () => true, preferredModel = () => null } = {}) {
     if (!createTransport && !binaryPath) throw new TypeError('CodexEngine needs the Codex program')
     this.binaryPath = binaryPath ?? null
     this.logger = logger
@@ -907,6 +909,7 @@ export class CodexEngine {
     this.timeouts = Object.freeze({ ...CODEX_TIMEOUTS, ...timeouts })
     this.shrinkImage = shrinkImage
     this.ownConfig = ownConfig
+    this.preferredModel = preferredModel
     // The partners' tools; the Codex process is given their token when it starts.
     this.tools = new PartnerMcpBridge({ logger })
     const programEnv = { ...env, ...this.tools.environment() }
@@ -1014,7 +1017,7 @@ export class CodexEngine {
   }
 
   async resume(spec, nativeId) {
-    if (this.handles.has(nativeId)) throw new EngineError('native-in-use', 'Codex 对话已被其他会话打开')
+    if (this.handles.has(nativeId)) throw new EngineError('native-in-use', 'ChatGPT 对话已被其他会话打开')
     const handle = new CodexEngineHandle(this, spec, nativeId, { delivered: null, history: true })
     this.handles.set(nativeId, handle)
     try {
@@ -1034,12 +1037,17 @@ export class CodexEngine {
     return models
   }
 
+  defaultOf(models) {
+    const preferred = this.preferredModel()
+    return models.find(model => model.model === preferred) ?? defaultModel(models)
+  }
+
   // What a thread and its turns run on, always named: the route's model, else the listing's default that the composer
   // shows; the route's effort, else that model's default. Left out, Codex takes its config.toml defaults, which may be
   // a model the signed-in account cannot use (a ChatGPT plan refuses API-only slugs) and differ from what is shown.
   async runningRoute(route) {
     const models = this.models ?? await this.listModels()
-    const model = route.model ?? defaultModel(models)?.model ?? null
+    const model = route.model ?? this.defaultOf(models)?.model ?? null
     const effort = route.reasoningEffort ?? models.find(row => row.model === model)?.defaultReasoningEffort ?? null
     return { ...(model ? { model } : {}), ...(effort ? { effort } : {}) }
   }
@@ -1069,14 +1077,14 @@ export class CodexEngine {
       const { account, requiresOpenaiAuth } = await this.host.readAccount({ timeoutMs: this.timeouts.catalog })
       if (!account && requiresOpenaiAuth !== false) return { sources: [], fallback: null, failures: [this.signedOut] }
       const models = await this.listModels()
-      const fallback = defaultModel(models)
+      const fallback = this.defaultOf(models)
       return {
         sources: [{ ...CODEX_SOURCE, models: models.map(model => ({ id: model.model, name: model.displayName || model.model, ...(model.description ? { description: model.description } : {}) })) }],
         fallback: fallback ? { provider: CODEX_SOURCE.id, model: fallback.model } : null,
         failures: [],
       }
     } catch (error) {
-      return { sources: [], fallback: null, failures: [{ ...CODEX_SOURCE, code: 'unavailable', message: `Codex 没有响应：${error?.message ?? String(error)}` }] }
+      return { sources: [], fallback: null, failures: [{ ...CODEX_SOURCE, code: 'unavailable', message: `ChatGPT 没有响应：${error?.message ?? String(error)}` }] }
     }
   }
 
@@ -1160,13 +1168,13 @@ export class CodexEngine {
       turnStart = this.host.request(Method.TurnStart, { threadId: thread.id, input: [text(prompt)], ...(effort ? { effort } : {}) }, { timeoutMs: this.timeouts.turn })
       await within(turnStart)
       const result = await within(outcome)
-      if (result.exited) throw new EngineError('codex-exited', 'Codex 进程意外退出')
+      if (result.exited) throw new EngineError('codex-exited', 'ChatGPT 进程意外退出')
       if (result.error) {
         const { code, message } = classifyCodexError(result.error)
         throw new EngineError(code, message)
       }
       const reply = result.text.trim()
-      if (!reply) throw new EngineError('empty-response', 'Codex 没有返回内容')
+      if (!reply) throw new EngineError('empty-response', 'ChatGPT 没有返回内容')
       return reply
     } finally {
       signal.removeEventListener('abort', onAbort)

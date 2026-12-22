@@ -26,7 +26,7 @@ macOS 窗口使用顶部 50 像素放置系统窗口按钮和侧栏开关。用�
 
 [通用偏好](general/README.md)负责工作步骤、快捷键和网页链接。繁忙时可选排队或插话。默认发送键为回车时，Ctrl 或 ⌘ 加回车执行另一种操作。带附件或引用的消息只能排队。
 
-[个性化](preferences/index.jsx)保留助手规则、上下文预览和预设。[供应商](models/index.jsx)展示 Vora、DeepSeek、Codex 和 Antigravity 状态。用户可以在 DeepSeek 账号详情中查看余额、选择默认模型。DeepSeek 的 API 密钥单独配置。模型凭据交给 Host 的凭据服务保存。界面读取配置状态和来源。登录授权地址仅由桌面进程打开。
+[个性化](preferences/index.jsx)保留助手规则、上下文预览和预设。[供应商](models/index.jsx)展示 Vora、DeepSeek、ChatGPT 和 Antigravity 状态。默认模型可以选任一引擎列出的模型，规则见[默认模型](../../docs/dsh-plugin/assistant.md#默认模型)。用户可以在 DeepSeek 账号详情中查看余额。DeepSeek 的 API 密钥单独配置。模型凭据交给 Host 的凭据服务保存。界面读取配置状态和来源。登录授权地址仅由桌面进程打开。
 
 DeepSeek 授权由[窗口内的账号服务](models/account.mjs)跟踪。关闭设置后仍会检查授权结果并更新对话的模型列表。重新打开设置时读取账号资料。退出或凭据失效会清除头像和余额。
 

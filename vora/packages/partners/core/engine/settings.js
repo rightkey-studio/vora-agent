@@ -22,13 +22,15 @@ export class PartnerSettings {
    *   the engines the host knows but cannot run now, each as a catalog failure with the reason in
    *   words for the user; the host may look for them again first.
    * @param {import('./model-picks.js').ModelPicks} options.picks - the starred and recently chosen models, shared by every partner.
+   * @param {import('./default-model.js').DefaultModelChoice} options.defaultChoice - the model the user chose for new tasks.
    * @param {((image: { mediaType: string, data: string }) => Promise<{ mediaType: string, data: string }>) | null} [options.fitImage] -
    *   re-encodes a picture smaller for the host; without it a picture over the avatar limit is refused.
    */
-  constructor({ registry, conductor, picks, absentEngines = () => [], fitImage = null }) {
+  constructor({ registry, conductor, picks, defaultChoice, absentEngines = () => [], fitImage = null }) {
     this.registry = registry
     this.conductor = conductor
     this.picks = picks
+    this.defaultChoice = defaultChoice
     this.absentEngines = absentEngines
     this.fitImage = fitImage
     conductor.attachSettings(this)
@@ -170,21 +172,56 @@ export class PartnerSettings {
     }
   }
 
-  // The engine a conversation that chose no model starts on: `engineId` while
-  // one of its sources lists its default model, else the first engine whose
-  // does; `engineId` when none does. The host names a default model whether
-  // or not anyone signed in to its provider, and a composer that opens on it
-  // refuses the first message. The other engines are asked only when needed.
-  async startEngine(engineId) {
-    const ready = async engine => {
-      const { sources, fallback } = await this.listing(engine)
-      return Boolean(fallback && sources.find(row => row.id === fallback.provider)?.models.some(row => row.id === fallback.model))
+  // The model new tasks take: the one the user chose while its source lists it, else the first an engine can run now,
+  // the default engine asked first and the others only when needed. An engine's own default comes before the rest of its
+  // list. `current` is null when no engine has a model. The engine is told, so a session that names no model runs on
+  // the same one.
+  async defaultModel() {
+    const chosen = this.defaultChoice.read()
+    const { engines, defaultRoute } = this.conductor
+    const first = [chosen?.engine, defaultRoute.engine]
+    const order = [...new Set([...first, ...engines.keys()])].filter(id => engines.has(id))
+    let current = null
+    for (const id of order) {
+      const { sources, fallback } = await this.listing(engines.get(id))
+      const listed = route => Boolean(route && sources.find(row => row.id === route.provider)?.models.some(row => row.id === route.model))
+      const source = sources.find(row => row.models.length)
+      const route = chosen?.engine === id && listed(chosen) ? chosen
+        : listed(fallback) ? fallback
+          : source ? { provider: source.id, model: source.models[0].id } : null
+      if (!route) continue
+      current = { engine: id, provider: route.provider, model: route.model }
+      if (fallback?.provider !== current.provider || fallback?.model !== current.model) await this.adoptDefault(current)
+      break
     }
-    const engines = [...this.conductor.engines.values()]
-    const named = engines.find(engine => engine.id === engineId)
-    if (named && await ready(named)) return engineId
-    for (const engine of engines) if (engine !== named && await ready(engine)) return engine.id
-    return engineId
+    return { chosen, current }
+  }
+
+  // Failing to store it leaves the engine on its previous default; the task still starts and says what it runs on.
+  async adoptDefault({ engine, provider, model }) {
+    try { await this.conductor.engine(engine).setDefaultModel?.({ provider, model }) } catch (error) { this.conductor.report(error, '保存默认模型失败') }
+  }
+
+  // Only a model its engine lists now can be chosen.
+  async chooseDefaultModel({ engine, provider, model }) {
+    const { sources } = await this.conductor.engine(engine).catalog()
+    if (!sources.find(row => row.id === provider)?.models.some(row => row.id === model)) throw new PartnerError('invalid-route', '这个模型当前不可用')
+    this.defaultChoice.write({ engine, provider, model })
+    return this.defaultModel()
+  }
+
+  // The route a new conversation nobody chose a model for starts on; it names no model, so it follows the default
+  // until the user chooses one. The default engine when none can run one.
+  async startRoute(chatId) {
+    const { current } = await this.defaultModel()
+    return this.baseRoute(chatId, current?.engine ?? this.conductor.defaultRoute.engine)
+  }
+
+  // A draft moved to one engine takes the model it starts on by name, so it no longer follows the default model.
+  async engineRoute(chatId, engineId) {
+    const { sources, fallback } = await this.listing(this.conductor.engine(engineId))
+    const listed = fallback && sources.find(row => row.id === fallback.provider)?.models.some(row => row.id === fallback.model)
+    return { ...this.baseRoute(chatId, engineId), ...(listed ? { provider: fallback.provider, model: fallback.model } : {}) }
   }
 
   // The engine a model is chosen on: the one named, else that of the route the next input goes to.

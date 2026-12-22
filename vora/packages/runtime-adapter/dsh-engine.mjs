@@ -661,6 +661,11 @@ export class DshEngine {
     return selection?.provider && selection?.model ? { provider: selection.provider, model: selection.model } : null
   }
 
+  // DSH features that name no model read this selection, so it follows the model new tasks take (KB-337).
+  async setDefaultModel({ provider, model }) {
+    await this.ctx.agentDefaultModel.saveSelection({ provider, model })
+  }
+
   // A model without a no-reasoning effort still reasons, and its reasoning
   // shares the output budget: the request then gets the model's own budget.
   async completeText({ route, system, prompt, maxTokens, temperature, signal }) {

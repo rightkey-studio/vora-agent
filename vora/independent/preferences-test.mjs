@@ -29,17 +29,17 @@ async function verify({ request }, root, mode, ctx) {
     assert(added.entries.find(item => item.name === name)?.configured)
     assert(!JSON.stringify(added).includes(fixture))
     await assert.rejects(call('provider/remove', { name, revision: initial.revision }), { code: 'conflict' })
-    await call('model/select', { provider: name, model: 'example-model' })
+    await call('model/select', { engine: 'dsh', provider: name, model: 'example-model' })
     await assert.rejects(call('provider/remove', { name, revision: added.revision }), { code: 'access-denied' })
   } else if (mode === 'resume') {
-    assert.equal(initial.current.provider, name)
-    await call('model/select', { provider: 'deepseek-official', model: 'deepseek-flash' })
+    assert.equal(initial.chosen.provider, name)
+    await call('model/select', { engine: 'dsh', provider: 'deepseek-official', model: 'deepseek-flash' })
     await call('provider/remove', { name, revision: initial.revision })
     await call('key', { key: null })
     await call('preset/default', { id: 'standard' })
   } else {
     assert(!initial.entries.some(item => item.name === name))
-    assert.equal(initial.current.provider, 'deepseek-official')
+    assert.equal(initial.chosen.provider, 'deepseek-official')
   }
 }
 const runtime = realpathSync(process.argv[2])
