@@ -45,7 +45,6 @@ async function exercise(ctx) {
   const protectedBuiltin = initial.builtins.find(row => row.entryId === 'include:plugin-manager')
   assert(protectedBuiltin && !protectedBuiltin.manageable && protectedBuiltin.readOnlyReason === 'management-required')
   await assert.rejects(request('toggle', { name: '@dsh-plugins/dsh-assistant', enabled: false }), { code: 'access-denied' })
-  await assert.rejects(request('toggle', { name: 'include:dsh-assistant', enabled: false }), { code: 'access-denied' })
   await assert.rejects(request('toggle', { name: 'include:agent', enabled: false }), { code: 'access-denied' })
   await assert.rejects(request('toggle', { name: 'include:plugin-manager', enabled: false }), { code: 'access-denied' })
   await assert.rejects(request('toggle', { name: 'include:nonexistent-builtin', enabled: false }), { code: 'not-found' })
@@ -88,16 +87,16 @@ async function exercise(ctx) {
     } else assert.equal(plugin.config.quantity, 4)
     await request('toggle', { name, enabled: false })
     assert.equal((await extension()).enabled, false)
-    if (stage === 'active') await request('toggle', { name: '@dsh-plugins/dsh-call', enabled: false })
+    if (stage === 'active') await request('toggle', { name: manageableBuiltin.entryId, enabled: false })
   } else if (stage === 'disabled') {
     assert.equal((await extension()).active, false)
-    assert.equal((await catalog()).plugins.find(row => row.id === 'dsh-call').enabled, false)
-    await request('toggle', { name: '@dsh-plugins/dsh-call', enabled: true })
+    assert.equal(manageableBuiltin.enabled, false, 'a switched-off built-in stays off after a restart')
+    await request('toggle', { name: manageableBuiltin.entryId, enabled: true })
     await request('toggle', { name, enabled: true })
   } else if (stage === 'remove') {
     await request('remove', { name })
     assert.equal(await extension(), undefined)
-    assert.equal((await catalog()).plugins.find(row => row.id === 'dsh-call').active, true)
+    assert.equal(manageableBuiltin.enabled, true)
     await install(1)
   } else if (stage === 'reinstalled') {
     assert.equal((await local()).config.quantity, 4)

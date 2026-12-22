@@ -20,9 +20,9 @@ const projectOf = workspace => ({ id: workspace.id, name: workspace.title || wor
 
 /**
  * Create the in-process Vora Partners runtime and attach DSH as one execution engine.
- * @param {{ ctx: object, root?: string }} options
+ * @param {{ ctx: object, root?: string, codex?: object }} options `codex` narrows where Codex is looked for.
  */
-export function createPartnersHost({ ctx, root } = {}) {
+export function createPartnersHost({ ctx, root, codex } = {}) {
   const missing = missingDshInterfaces(service => ctx.get(service))
   let dshEngine = null
   if (missing.length) {
@@ -57,13 +57,14 @@ export function createPartnersHost({ ctx, root } = {}) {
     },
     fitImage: image => fitAvatar(ctx.get('attachments'), image),
     shrinkImage: image => shrinkForCodex(ctx.get('attachments'), image),
+    codex,
     logger,
   })
 
   const context = {
     async dispatch(endpoint, payload = {}) {
       const main = partners.registry.getDefault()
-      const live = main?.canonicalSessionId ? partners.conductor.liveOf(main.canonicalSessionId) : null
+      const live = main ? partners.conductor.liveOf(main.id) : null
       const agent = live?.handle ? partners.dsh?.agentOf(live.handle) : null
       const session = agent?.session ?? null
       if (endpoint === 'context/preview') return assistantContext(cachedAssistantSettings(), session)
