@@ -3256,6 +3256,9 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 规则类字段在 `package.json` 里没有默认值，发布的文本在 `packages/partners/prompts/rules.json`。设置页要显示并能恢复默认，Host 必须把它填进字段默认值。
 - 规则：把插件改成进程内模块时，同一次改动里逐个核对原 `ctx.get('<服务名>')`、RPC 通道和检查脚本。`ctx.get` 取不到服务时返回空，不会报错；没有一并迁移的检查会全部失败，从而失去提醒作用。
 - Host 新增跨包引用时，要同时加进[暂存清单](../../../independent/package.mjs)和[打包清单](../../../independent/builder-config.mjs)。漏掉任意一份，源码检查和运行时冒烟仍会通过，但打包后的应用启动即报 `host-closed`。`verify-installer.test.mjs` 从桌面与 Host 入口沿引用核对两份清单。
+- `app.asar` 里的模块解析不到 `Resources/runtime/node_modules`。它们导入的第三方包由 `package.mjs` 按各包的 `dependencies` 连同传递依赖放进 `app/node_modules`，再由打包清单里单独的一项带入；electron-builder 会忽略主清单里的根 `node_modules`。只给页面用的库放 `devDependencies`，否则会随安装包发布。伙伴核心直接导入 `js-yaml` 时漏了这一步，安装包离开仓库即报 `ERR_MODULE_NOT_FOUND` 和 `host-closed`。
+- 开发版 `.app` 位于 `vora/.build/` 下，会沿上级目录找到 `vora/node_modules`，因此能启动不代表包是完整的。[安装包校验](../../../independent/verify-installer.mjs)从各进程入口沿导入核对包内文件，不受上级目录影响；新增按路径启动的进程或 Worker 时，把入口加进其中的 `PROCESS_ENTRIES`。启动验收要把 `.app` 复制到仓库以外，并用全新的 `VORA_INDEPENDENT_HOME`。
+- `dev:mac` 带 `--skip-verify`，不会执行这项校验。改动打包内容后，用不带该参数的 `node vora/scripts/package.mjs mac-arm64 --dir` 验证。`packages/account` 和 `packages/theme` 的页面源码曾被整包带入，其中的 `--dsw-*` 样式变量让正式打包停在官方界面检查；现在由 `package.mjs` 的 `CLIENT_SOURCES` 排除。
 - 回归验证：`node --test vora/apps/host/app-capabilities.test.mjs vora/packages/migration/migration.test.mjs`，以及 `apps/host/plugins/smoke.mjs`、`independent/preferences-test.mjs`。
 
 ## KB-335：主窗口拒绝全部网页权限时，复制按钮也会失效

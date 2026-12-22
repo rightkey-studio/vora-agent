@@ -4,6 +4,7 @@
  *
  * Inspects artifacts without executing any code from the target under test:
  * - Zero official DSH UI packages, assets, module loaders, or CSS variables in `app/` or `app.asar`
+ * - Every module reachable from the app's process entries resolves its imports inside the package
  * - Full runtime audit via `verify.mjs` plus deterministic SHA-256 digest verification against
  *   both `runtime/runtime.json` and `app/apps/host/protocol.json`
  * - Required native binaries, executable bits, licenses, and platform pruning
@@ -18,13 +19,15 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs'
+import { isBuiltin } from 'node:module'
 import { tmpdir } from 'node:os'
-import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path'
 import { parseArgs } from 'node:util'
 import { gunzipSync } from 'node:zlib'
 import yaml from 'js-yaml'
 import { parseUpdateManifest } from '../apps/desktop/update-manifest.mjs'
 import { PRODUCT_NAME } from './brand.mjs'
+import { moduleSpecifiers } from './check-app-boundary.mjs'
 import { verify as verifyRuntime } from './verify.mjs'
 
 const FORBIDDEN_APP_PATH = /(?:^|\/)(?:@deepseek-ai\/(?:dsh-client-(?!connection(?:\/|$)|file-upload(?:\/|$))[^/]+|dsh-web-app|dsh-host-frontend-static|dsh-cordis-client-runner)|(?:lib|dsh)\/client(?:\.browser)?\.js(?:\.map)?|boot-page\.module\.css|client\.browser\.js)(?:\/|$)/iu
@@ -41,6 +44,14 @@ const CLIENT_LICENSES = [
   'apps/client/Hugeicons-LICENSE.md',
   'apps/client/assets/GoogleSansFlex-OFL.txt',
   'apps/client/assets/IBMPlexMono-OFL.txt',
+]
+/** Modules that Electron, `fork`, `spawn`, or `new Worker` loads by path, so no import statement leads to them. */
+const PROCESS_ENTRIES = [
+  'apps/desktop/main.mjs',
+  'apps/desktop/preload.cjs',
+  'apps/host/child.mjs',
+  'packages/app-skill-map/scan-worker.js',
+  'packages/migration/index.mjs',
 ]
 const TAR_BIN = process.platform === 'win32'
   ? join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe')
@@ -246,15 +257,10 @@ function loadAppPayload(resourcesDir) {
 }
 
 /**
- * Scan the packaged app payload for zero official DSH UI leakage, protocol digest match, and licenses.
- * @param {string} resourcesDir Resources directory.
- * @param {object} runtimeIdentity Parsed `runtime/runtime.json`.
- * @returns {{ mode: 'asar' | 'dir', fileCount: number, version: string }}
+ * Reject official DSH UI packages, module loaders, and CSS variables in the app payload.
+ * @param {Map<string, { read: () => Buffer }>} files App payload keyed by POSIX path.
  */
-function verifyAppPayload(resourcesDir, runtimeIdentity) {
-  const { mode, files } = loadAppPayload(resourcesDir)
-  assert.ok(files.size > 0, `Empty app payload in ${resourcesDir}`)
-
+export function verifyNoOfficialUi(files) {
   for (const [rel, entry] of files) {
     if (FORBIDDEN_APP_PATH.test(rel)) {
       throw new Error(`Official UI leak in app payload path: ${rel}`)
@@ -266,6 +272,89 @@ function verifyAppPayload(resourcesDir, runtimeIdentity) {
       }
     }
   }
+}
+
+function exportTarget(target, conditions) {
+  if (!target || typeof target === 'string') return target
+  for (const [key, value] of Object.entries(target)) {
+    if (key !== 'default' && !conditions.includes(key)) continue
+    const found = exportTarget(value, conditions)
+    if (found) return found
+  }
+}
+
+/** Find a package's file for a bare specifier in the payload. `exports` subpath patterns are not supported. */
+function resolvePackage(files, importer, specifier, conditions) {
+  const [, name, subpath = ''] = /^((?:@[^/]+\/)?[^/]+)(\/.*)?$/u.exec(specifier)
+  for (let dir = posix.dirname(importer); ; dir = posix.dirname(dir)) {
+    const root = posix.join(dir, 'node_modules', name)
+    const manifest = files.get(`${root}/package.json`)
+    if (manifest) {
+      const { exports, main = 'index.js' } = JSON.parse(manifest.read().toString('utf8'))
+      if (exports === undefined) return posix.join(root, subpath || main)
+      const bySubpath = typeof exports === 'object' && Object.keys(exports).every(key => key.startsWith('.'))
+      const target = exportTarget(bySubpath ? exports[`.${subpath}`] : subpath ? undefined : exports, conditions)
+      return target && posix.join(root, target)
+    }
+    if (dir === '.') return
+  }
+}
+
+function isCommonJs(files, rel) {
+  if (!rel.endsWith('.js')) return rel.endsWith('.cjs')
+  for (let dir = posix.dirname(rel); ; dir = posix.dirname(dir)) {
+    const manifest = files.get(posix.join(dir, 'package.json'))
+    if (manifest) return JSON.parse(manifest.read().toString('utf8')).type !== 'module'
+    if (dir === '.') return true
+  }
+}
+
+/**
+ * Follow literal imports from every process entry and require each one to resolve inside the packaged app. The
+ * payload is checked by path, so a package that only a parent directory of the build output provides is reported.
+ * ES modules call `require` through `createRequire`, usually anchored at the runtime, so there a bare name may
+ * also come from `runtime/node_modules`, and a relative path has no statically known base and is skipped.
+ * @param {Map<string, { read: () => Buffer }>} files App payload keyed by POSIX path.
+ * @param {string} runtimeDir Packaged runtime directory.
+ * @returns {number} Number of modules checked.
+ */
+export function verifyModuleImports(files, runtimeDir) {
+  const missing = PROCESS_ENTRIES.filter(entry => !files.has(entry)).map(entry => `process entry ${entry}`)
+  const reachable = new Set(PROCESS_ENTRIES.filter(entry => files.has(entry)))
+  for (const importer of reachable) {
+    if (!/\.[cm]?js$/u.test(importer)) continue
+    const commonJs = isCommonJs(files, importer)
+    for (const { rule, specifier } of moduleSpecifiers(files.get(importer).read().toString('utf8'))) {
+      if (isBuiltin(specifier) || (specifier === 'electron' && importer.startsWith('apps/desktop/'))) continue
+      const required = rule === 'cjs-require'
+      const local = /^\.{1,2}\//u.test(specifier)
+      if (required && !commonJs) {
+        if (local || existsSync(join(runtimeDir, 'node_modules', specifier, 'package.json'))) continue
+      }
+      const target = local
+        ? posix.join(posix.dirname(importer), specifier)
+        : resolvePackage(files, importer, specifier, ['node', required ? 'require' : 'import'])
+      const candidates = !target ? [] : local && !required ? [target] : [target, `${target}.js`, `${target}.json`, `${target}/index.js`]
+      const found = candidates.find(candidate => files.has(candidate))
+      if (found) reachable.add(found)
+      else missing.push(`${importer} -> ${specifier}`)
+    }
+  }
+  if (missing.length > 0) throw new Error(`Unresolvable modules in app payload:\n${missing.map(item => `  - ${item}`).join('\n')}`)
+  return reachable.size
+}
+
+/**
+ * Scan the packaged app payload for zero official DSH UI leakage, protocol digest match, and licenses.
+ * @param {string} resourcesDir Resources directory.
+ * @param {object} runtimeIdentity Parsed `runtime/runtime.json`.
+ * @returns {{ mode: 'asar' | 'dir', fileCount: number, moduleCount: number, version: string }}
+ */
+function verifyAppPayload(resourcesDir, runtimeIdentity) {
+  const { mode, files } = loadAppPayload(resourcesDir)
+  assert.ok(files.size > 0, `Empty app payload in ${resourcesDir}`)
+
+  verifyNoOfficialUi(files)
 
   const pkgEntry = files.get('package.json')
   assert.ok(pkgEntry, 'Missing app package.json')
@@ -284,7 +373,9 @@ function verifyAppPayload(resourcesDir, runtimeIdentity) {
     assert.ok(entry && entry.size > 0, `Missing required client license/notice: ${license}`)
   }
 
-  return { mode, fileCount: files.size, version: String(pkg.version ?? '') }
+  const moduleCount = verifyModuleImports(files, join(resourcesDir, 'runtime'))
+
+  return { mode, fileCount: files.size, moduleCount, version: String(pkg.version ?? '') }
 }
 
 /**
@@ -351,6 +442,7 @@ export function verifyAppBundle(appRoot, options = {}) {
     version: appAudit.version,
     appMode: appAudit.mode,
     appFiles: appAudit.fileCount,
+    appModules: appAudit.moduleCount,
     runtimeFiles: runtimeAudit.files,
     runtimePackages: runtimeAudit.packages,
     plugins: runtimeAudit.plugins,
