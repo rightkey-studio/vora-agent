@@ -43,7 +43,7 @@
 | `--vora-radius-*` | §4 圆角刻度 | `--dsw-radius-*` 中最接近的一档 |
 | `--vora-pop-in` / `-pop-out` / `-panel-in` / `-panel-out` 及 `--vora-duration-*` | §8 动效 | 官方动效时长，无缩放 |
 
-`npm run check` 中的 `check-style-contract.mjs` 拒绝未发布的令牌、缺少官方回退的引用，以及插件里出现的主题专属取值；迁移期间桥接的 `--sdsh-*` 旧名按同样规则检查。
+这些规则目前没有自动检查，评审时人工核对。
 
 ## 1. 设计原则
 
@@ -173,7 +173,7 @@
 | `composer` | 20px | 会话输入框（新对话、项目对话与伙伴聊天共用），只此一处 |
 | `full` | 9999px | 标签、筛选块、开关轨道、底部浮动工具条；头像与纯图标圆钮为圆形 |
 
-**宿主用同一套刻度**（2026-12-11 用户定）：官方界面的 `--dsw-radius-*` 由 dsh-theme 映射到本表，xs、sm、md、lg 本来就是 4、8、12、16；xl（20）和 panel（28）映射到卡片的 16px，所以设置弹窗、对话框与官方卡片都是 16px；官方文本输入框读补丁新增的 `--dsw-radius-input`（10px），会话输入框读 `--dsw-radius-composer`（20px）。官方样式里写死的半径改成令牌（登记为 `radius-scale`，见 [UPSTREAM_CHANGES](UPSTREAM_CHANGES.md)）。胶囊写 `9999px`（或 999px），不按半高写成 14px、18px。`check-style-contract.mjs` 拒绝插件和官方样式表里刻度外的半径（4px 以下的细线与小标记除外）。
+**宿主用同一套刻度**（2026-12-11 用户定）：官方界面的 `--dsw-radius-*` 由 dsh-theme 映射到本表，xs、sm、md、lg 本来就是 4、8、12、16；xl（20）和 panel（28）映射到卡片的 16px，所以设置弹窗、对话框与官方卡片都是 16px；官方文本输入框读补丁新增的 `--dsw-radius-input`（10px），会话输入框读 `--dsw-radius-composer`（20px）。官方样式里写死的半径改成令牌（登记为 `radius-scale`，见 [UPSTREAM_CHANGES](UPSTREAM_CHANGES.md)）。胶囊写 `9999px`（或 999px），不按半高写成 14px、18px。4px 以下的细线与小标记不受刻度约束。
 
 禁止其他值。官方界面在支持时把所有圆角画成超椭圆（`corner-shape: superellipse(1.5)`，主题不改），胶囊、圆钮和圆点因此要显式写 `corner-shape: round` 才是正圆。按钮不做胶囊（这是从 SuperDSH 改来的：Vora 的按钮是 12px 圆角矩形）；胶囊只给单行、成组、浮动的短控件（U-061）。胶囊里的圆形按钮必须是正圆，显式写最小宽高（U-052）。
 
@@ -450,7 +450,7 @@ Windows 桌面版共用一条 44px 顶栏。左上角是侧栏折叠按钮，下
 2. **顶栏就是窗口顶带**（2026-12-09 用户定：合并成一行、不要实底横条，照 Vora 网站顶栏；同日纠正：三个产品顶栏各是一套，不允许）：Assistant 不另写产品名，产品自己的顶栏就是面板上方的顶带（§7.1），透明无底、无下边线，内容在窗口按钮的中线上居中；顶栏以下的主体是 stage 面板。顶栏左内边距 20px（窄于 640px 时 16px），从左依次是产品名（和伙伴聊天顶带同一位置、同为 14px / 500），然后是同级视图页签，需要上下文时接面包屑切换器（§7.4），右侧是工具，控件高 28px。**视图页签在所有产品里是同一个分段控件**（§6.4 的外观，放在顶带里取 28px 轨道、24px 选项、13px / 500 文字），选中块在页签之间滑动；产品不画自己的页签样式，也不把视图页签做成纯文字或胶囊链接。不是同级视图的入口（如资讯热点的「运行管理」）是右侧的工具按钮，不进页签。实现上，产品给顶栏、标题、页签容器和主体分别标 `data-vora-band`、`data-vora-band-title`、`data-vora-band-tabs`、`data-vora-stage-panel`，外观和选中块的滑动由 Assistant 统一给出，尺寸读主题令牌 `--vora-band`、`--vora-band-control`（[KB-294](docs/Knowledge/development/knowledge-base.md)）。主体容器用新的类名，不复用产品里已有的卡片类名（KB-294）。
 3. **禁止双左侧栏**：插件内不渲染与宿主侧栏平行的全高左侧栏，一级视图与管理入口收进顶栏。
 4. **主任务伴随小窗**：右下角触发器为 36px 高的胶囊，不遮挡页面底部内容。
-5. **避让窗口 chrome**：macOS Desktop 收起侧栏后，红绿灯与官方侧栏按钮浮在主面板左上角，框架此时发布 `--dsh-frame-leading-clearance`（160px，原生全屏 84px）。顶栏左内边距写 `max(<本栏边距>, var(--dsh-frame-leading-clearance, 0px))`，并声明 `data-window-drag`，成为窗口拖拽行。没有顶栏的窄布局在滚动容器外以 `--dsh-frame-top-clearance` 留出顶带。`check-style-contract.mjs` 拒绝缺少避让或拖拽行的产品页。
+5. **避让窗口 chrome**：macOS Desktop 收起侧栏后，红绿灯与官方侧栏按钮浮在主面板左上角，框架此时发布 `--dsh-frame-leading-clearance`（160px，原生全屏 84px）。顶栏左内边距写 `max(<本栏边距>, var(--dsh-frame-leading-clearance, 0px))`，并声明 `data-window-drag`，成为窗口拖拽行。没有顶栏的窄布局在滚动容器外以 `--dsh-frame-top-clearance` 留出顶带。
 6. **顶栏窄档**：顶栏自身声明 `container: bar / inline-size`，按扣掉避让后的真实宽度收起；不足 440px 时隐藏标题（保留给读屏）与面包屑斜杠。
 
 ### 7.3 产品页骨架：视图 + 列表 + 详情

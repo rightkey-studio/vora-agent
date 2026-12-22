@@ -1,20 +1,19 @@
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
-import { assistantAppsFixture } from './assistant-apps-fixture.mjs'
+import { watchChanges } from '../apps/client/product/watch.mjs'
 
 const dom = new JSDOM('', { pretendToBeVisual: true })
-globalThis.document = dom.window.document
-const window = dom.window
+const window = globalThis.window = dom.window
+globalThis.document = window.document
 const scheduled = new Map()
 let timerId = 0, visibility = 'visible'
 window.setTimeout = fn => { scheduled.set(++timerId, fn); return timerId }
 window.clearTimeout = id => scheduled.delete(id)
 Object.defineProperty(document, 'visibilityState', { get: () => visibility })
-const apps = await assistantAppsFixture(window)
 const settle = () => new Promise(resolve => setImmediate(resolve))
 const tick = async () => { const tasks = [...scheduled.values()]; scheduled.clear(); tasks.forEach(fn => fn()); await settle() }
 let version = 0, rendered = [], probes = 0, failures = 0, failRefresh = false, failProbe = false, duringRefresh = null
-const stop = apps.watchChanges({
+const stop = watchChanges({
   readVersion: async () => { probes++; if (failProbe) throw new Error('offline'); return version },
   refresh: async (signal, { initial }) => {
     if (failRefresh) throw new Error('read failed after version probe')
@@ -57,7 +56,7 @@ assert.equal(rendered.at(-1).version, 4, 'visibility recovery refreshes immediat
 stop()
 assert.equal(scheduled.size, 0)
 let resolveVersion, signal, staleRefreshes = 0
-const stopPending = apps.watchChanges({
+const stopPending = watchChanges({
   readVersion: current => { signal = current; return new Promise(resolve => { resolveVersion = resolve }) },
   refresh: async () => { staleRefreshes++ },
 })

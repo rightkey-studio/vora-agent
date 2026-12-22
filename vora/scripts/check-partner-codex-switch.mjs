@@ -76,10 +76,10 @@ async function engineAlone() {
   const log = stubLog(join(isolation.root, 'stub.log'))
   const compactMode = join(isolation.root, 'compact-mode')
   const program = stubProgram(isolation.root)
-  const { PartnerRegistry } = await import('../packages/dsh-assistant/core/partners/registry.js')
-  const { PartnerConductor, PARTNER_ENGINE_FILES } = await import('../packages/dsh-assistant/core/engine/conductor.js')
-  const { CodexEngine, CODEX_ENGINE_ID, referencedFilesText } = await import('../packages/dsh-assistant/core/codex/engine.js')
-  const { codexApp, codexLoginCommand, codexSignIn } = await import('../packages/dsh-assistant/core/codex/discovery.js')
+  const { PartnerRegistry } = await import('../packages/partners/core/partners/registry.js')
+  const { PartnerConductor, PARTNER_ENGINE_FILES } = await import('../packages/partners/core/engine/conductor.js')
+  const { CodexEngine, CODEX_ENGINE_ID, referencedFilesText } = await import('../packages/partners/core/codex/engine.js')
+  const { codexApp, codexLoginCommand, codexSignIn } = await import('../packages/partners/core/codex/discovery.js')
   const env = { ...process.env, CODEX_STUB_MODE: 'ready', CODEX_STUB_LOG: join(isolation.root, 'stub.log'), CODEX_STUB_COMPACT: compactMode }
   const engine = new CodexEngine({ binaryPath: program, env, timeouts: { turn: 800, control: 800 } })
   const registry = new PartnerRegistry(join(isolation.pluginsHome, 'assistant'))
@@ -186,8 +186,8 @@ async function engineAlone() {
 
 async function host(root) {
   const { startPartnerHost } = await import('./partner-host.mjs')
-  const { createPartnerRpc } = await import('../packages/dsh-assistant/dsh/partner-rpc.js')
-  const { CODEX_DISCONNECTED_MESSAGE, CODEX_MISSING_MESSAGE } = await import('../packages/dsh-assistant/dsh/partner-runtime.js')
+  const { createPartnerRpc } = await import('../packages/partners/partner-rpc.js')
+  const { CODEX_DISCONNECTED_MESSAGE, CODEX_MISSING_MESSAGE } = await import('../packages/partners/runtime.mjs')
   const bin = join(root, 'codex-bin')
   mkdirSync(bin)
   const log = stubLog(join(root, 'stub.log'))
@@ -328,13 +328,11 @@ async function host(root) {
     // DSH keeps the handoff in its own history; it is not given again.
     for (const record of requests.slice(later)) assert.equal(record.input.split(back.content.handoff.slice(0, 40)).length - 1, 1, 'the handoff goes once')
 
-    // Vora stays on DSH; on another engine her product contracts say so and models fall back to DSH's.
+    // Vora starts on DSH; the built-in Apps take whichever engine and model she is on.
     const eva = registry.getDefault()
-    const main = ctx.get('assistantMain')
     assert.equal(conductor.routeFor(registry.session(eva.canonicalSessionId)).engine, 'dsh', 'Vora starts on DSH')
     await rpc('partners/model/set', { chatId: eva.id, engine: 'codex', provider: 'codex', model: 'gpt-5.5-mini' })
-    await assert.rejects(main.resolveExisting(), error => error.code === 'engine-unavailable' && /不是 DSH 模型/.test(error.message))
-    assert.equal(main.modelRoute().provider, 'hx-stub', 'a plugin calling a model the way Vora does gets DSH\'s')
+    assert.deepEqual(runtime.capabilities.resolveMainModel(), { engine: 'codex', provider: 'codex', model: 'gpt-5.5-mini' })
     assert.ok(log.spawned().length > 0, 'Codex ran')
 
     // The Settings · Models row: where Codex comes from and who is signed in; disconnecting keeps Codex's own sign-in,

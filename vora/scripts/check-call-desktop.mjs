@@ -48,7 +48,7 @@ try {
  const running = await waitRunning()
  assert.equal(running.systemAvailable, true)
  const { AssistantMainCoordinator } = await import(pathToFileURL(join(repository, 'packages/dsh-assistant/dsh/index.js')))
- const { ASSISTANT_HOME } = await import(pathToFileURL(join(repository, 'packages/dsh-assistant/dsh/config.js')))
+ const { ASSISTANT_HOME } = await import(pathToFileURL(join(repository, 'packages/partners/config.js')))
  const coordinator = new AssistantMainCoordinator({ agents: application.ctx.agents, sessionController: application.ctx.sessionController, workspaceController: application.ctx.workspaceController, agentPresets: application.ctx.agentPresets, home: ASSISTANT_HOME })
  const main = await coordinator.resolve(), agent = application.ctx.agents.get(main.sessionId)
  const showAssistant = application.ctx.tools.get('dsh_call_show_assistant', agent)

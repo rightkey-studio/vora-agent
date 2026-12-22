@@ -23,9 +23,9 @@ try {
   const { ctx } = application
   const requireDSH = createRequire(join(desktopRuntime(app, fixture), 'node_modules/@deepseek-ai/dsh/package.json'))
   const sharp = (await import(pathToFileURL(requireDSH.resolve('sharp')))).default
-  const { AVATAR_MAX_BYTES } = await import('../packages/dsh-assistant/core/partners/avatars.js')
-  const { CODEX_IMAGE_EDGE } = await import('../packages/dsh-assistant/core/codex/engine.js')
-  const { shrinkForCodex } = await import('../packages/dsh-assistant/dsh/image-fit.js')
+  const { AVATAR_MAX_BYTES } = await import('../packages/partners/core/partners/avatars.js')
+  const { CODEX_IMAGE_EDGE } = await import('../packages/partners/core/codex/engine.js')
+  const { shrinkForCodex } = await import('../packages/partners/image-fit.js')
   // Noise does not compress, so a modest raster is already megabytes as PNG.
   const noise = async (width, height) => (await sharp(Buffer.from(Array.from({ length: width * height * 3 }, () => Math.floor(Math.random() * 256))), { raw: { width, height, channels: 3 } }).png().toBuffer())
   const large = await noise(2000, 1200)

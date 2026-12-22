@@ -39,13 +39,13 @@ let conductor = null
 let engine = null
 let registry = null
 try {
-  const { PartnerRegistry } = await import('../packages/dsh-assistant/core/partners/registry.js')
-  const { PartnerConductor } = await import('../packages/dsh-assistant/core/engine/conductor.js')
-  const { assertEngine } = await import('../packages/dsh-assistant/core/engine/interface.js')
-  const { withSkill } = await import('../packages/dsh-assistant/core/engine/capabilities.js')
-  const { CodexEngine, CODEX_ENGINE_ID, CODEX_IMAGE_SHRINK_BYTES, CODEX_ISOLATED_THREAD_CONFIG, CODEX_THREAD_POLICIES, instructionsItem } = await import('../packages/dsh-assistant/core/codex/engine.js')
-  const { eventRows } = await import('../packages/dsh-assistant/dsh/session-events.js')
-  const { buildTimeline } = await import('../packages/dsh-assistant/dsh/ui/timeline.js')
+  const { PartnerRegistry } = await import('../packages/partners/core/partners/registry.js')
+  const { PartnerConductor } = await import('../packages/partners/core/engine/conductor.js')
+  const { assertEngine } = await import('../packages/partners/core/engine/interface.js')
+  const { withSkill } = await import('../packages/partners/core/engine/capabilities.js')
+  const { CodexEngine, CODEX_ENGINE_ID, CODEX_IMAGE_SHRINK_BYTES, CODEX_ISOLATED_THREAD_CONFIG, CODEX_THREAD_POLICIES, instructionsItem } = await import('../packages/partners/core/codex/engine.js')
+  const { eventRows } = await import('../packages/partners/session-events.js')
+  const { buildTimeline } = await import('../packages/partners/ui/timeline.js')
 
   const forget = join(isolation.root, 'forget')
   // Short turn and control limits, so a turn/start or turn/interrupt Codex never answers fails within the check.
@@ -498,7 +498,7 @@ try {
   const catalog = await engine.catalog()
   assert.deepEqual(catalog.sources.map(source => [source.id, source.models.map(model => model.id)]), [['codex', ['gpt-5.5-codex', 'gpt-5.5-mini', 'gpt-5.4']]])
   assert.deepEqual(catalog.fallback, { provider: 'codex', model: 'gpt-5.5-codex' })
-  assert.deepEqual(await engine.describeModel(route), { efforts: [{ id: 'low', name: '低' }, { id: 'medium', name: '中' }, { id: 'high', name: '高' }], defaultEffort: 'medium' })
+  assert.deepEqual(await engine.describeModel(route), { efforts: [{ id: 'low', name: 'low' }, { id: 'medium', name: 'medium' }, { id: 'high', name: 'high' }], defaultEffort: 'medium' })
   // A route that names no model or effort runs on what the composer shows, never on Codex's config.toml defaults.
   assert.deepEqual(await engine.runningRoute({ engine: CODEX_ENGINE_ID }), { model: 'gpt-5.5-codex', effort: 'medium' })
   assert.deepEqual(await engine.runningRoute({ engine: CODEX_ENGINE_ID, provider: 'codex', model: 'gpt-5.5-codex', reasoningEffort: 'high' }), { model: 'gpt-5.5-codex', effort: 'high' })

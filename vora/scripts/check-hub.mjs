@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { __test as hub } from '../packages/dsh-hub/dsh/index.js'
 
 const plugin = {
-  id: 'agent-desktop',
+  id: 'dsh-health',
   schema: {
     fields: [
       { key: 'prompt', type: 'textarea', maxLength: 20, emptyUsesDefault: true },
@@ -11,10 +11,10 @@ const plugin = {
   },
 }
 
-const config = { 'agent-desktop': { prompt: 'old prompt', untouched: 'keep me' } }
+const config = { 'dsh-health': { prompt: 'old prompt', untouched: 'keep me' } }
 hub.applyConfigPatch(plugin, { prompt: 'line one\nline two' }, config)
-assert.equal(config['agent-desktop'].prompt, 'line one\nline two')
-assert.equal(config['agent-desktop'].untouched, 'keep me')
+assert.equal(config['dsh-health'].prompt, 'line one\nline two')
+assert.equal(config['dsh-health'].untouched, 'keep me')
 
 const boundedNumberPlugin = { id: 'dsh-remote', schema: { fields: [{ key: 'maxDevices', type: 'number', min: 1, max: 16 }] } }
 const boundedNumberConfig = {}
@@ -38,8 +38,8 @@ for (const name of await readdir(new URL('../packages/', import.meta.url))) {
 }
 
 hub.applyConfigPatch(plugin, { prompt: '  \n  ' }, config)
-assert.equal('prompt' in config['agent-desktop'], false)
-assert.equal(config['agent-desktop'].untouched, 'keep me')
+assert.equal('prompt' in config['dsh-health'], false)
+assert.equal(config['dsh-health'].untouched, 'keep me')
 
 assert.throws(
   () => hub.applyConfigPatch(plugin, { prompt: 'x'.repeat(21) }, config),
@@ -57,14 +57,14 @@ assert.equal(hub.publicConfigValue(promptField, { prompt: 'custom' }), 'custom')
 assert.equal(hub.publicConfigValue(promptField, { prompt: null }), 'built-in')
 assert.equal(hub.isManagedPlugin('hub'), false)
 assert.equal(hub.isManagedPlugin('assistant'), true)
-assert.equal(hub.isManagedPlugin('agent-desktop'), true)
+assert.equal(hub.isManagedPlugin('dsh-health'), true)
 
 // 回归：DSH 0.1.2 起 pluginInventory.list() 是异步 Remote；漏 await 会在
 // Promise 上读 entries 静默得到空列表，而不是报错。
 const fakeInventory = {
   list: async () => ({
     entries: [
-      { entryId: 'include:dsh-agent-desktop', moduleName: '@dsh-plugins/dsh-agent-desktop', enabled: true, fiberPhase: 'active' },
+      { entryId: 'include:dsh-health', moduleName: '@dsh-plugins/dsh-health', enabled: true, fiberPhase: 'active' },
       { entryId: 'include:dsh-hub', moduleName: '@dsh-plugins/dsh-hub', enabled: true, fiberPhase: 'active' },
       { entryId: 'include:market', moduleName: 'dshmarket', enabled: true, fiberPhase: 'active' },
       { entryId: 'include:gone', moduleName: '@dsh-plugins/not-installed', enabled: true, fiberPhase: null },
@@ -73,38 +73,38 @@ const fakeInventory = {
 }
 const fakeCtx = { get: (name) => (name === 'pluginInventory' ? fakeInventory : undefined) }
 const discovered = await hub.discoverPlugins(fakeCtx, {})
-assert.deepEqual(discovered.map((row) => row.id), ['agent-desktop'])
-assert.equal(discovered[0].package, '@dsh-plugins/dsh-agent-desktop')
+assert.deepEqual(discovered.map((row) => row.id), ['dsh-health'])
+assert.equal(discovered[0].package, '@dsh-plugins/dsh-health')
 assert.equal(discovered[0].fiberPhase, 'active')
 assert.equal(discovered[0].enabled, true)
 assert.deepEqual(await hub.discoverPlugins({ get: () => undefined }, {}), [])
 
 // A stale private switch must never override the Loader in either direction.
-assert.equal((await hub.discoverPlugins(fakeCtx, { plugins: { 'agent-desktop': { enabled: false } } }))[0].enabled, true)
+assert.equal((await hub.discoverPlugins(fakeCtx, { plugins: { 'dsh-health': { enabled: false } } }))[0].enabled, true)
 const disabledCtx = { get: () => ({ list: async () => ({ entries: [
-  { entryId: 'include:dsh-agent-desktop', moduleName: '@dsh-plugins/dsh-agent-desktop', enabled: false, fiberPhase: null },
+  { entryId: 'include:dsh-health', moduleName: '@dsh-plugins/dsh-health', enabled: false, fiberPhase: null },
 ] }) }) }
 assert.equal((await hub.discoverPlugins(disabledCtx, {}))[0].enabled, false)
 
 const { setPluginEnabled } = await import('../packages/dsh-hub/dsh/lifecycle.js')
 for (const enabled of [false, true]) {
-  const result = await setPluginEnabled('@dsh-plugins/dsh-agent-desktop', enabled, async (path, init) => {
+  const result = await setPluginEnabled('@dsh-plugins/dsh-health', enabled, async (path, init) => {
     if (path === '/dsh-plugins/hub') return { status: 501 }
     assert.equal(path, '/dsh-market/toggle')
-    assert.deepEqual(JSON.parse(init.body), { name: '@dsh-plugins/dsh-agent-desktop', enabled })
+    assert.deepEqual(JSON.parse(init.body), { name: '@dsh-plugins/dsh-health', enabled })
     return { ok: true, json: async () => ({ ok: true, refresh: true, patchWrite: { ok: true } }) }
   })
   assert.equal(result.refresh, true)
 }
 for (const enabled of [false, true]) {
-  const result = await setPluginEnabled('@dsh-plugins/dsh-agent-desktop', enabled, async (path, init) => {
+  const result = await setPluginEnabled('@dsh-plugins/dsh-health', enabled, async (path, init) => {
     assert.equal(path, '/dsh-plugins/hub')
-    assert.deepEqual(JSON.parse(init.body), { action: 'toggle', name: '@dsh-plugins/dsh-agent-desktop', enabled })
+    assert.deepEqual(JSON.parse(init.body), { action: 'toggle', name: '@dsh-plugins/dsh-health', enabled })
     return { ok: true, json: async () => ({ ok: true, management: { application: 'applied' } }) }
   })
   assert.equal(result.management.application, 'applied')
 }
-await assert.rejects(setPluginEnabled('@dsh-plugins/dsh-agent-desktop', true, async () => ({ ok: true, json: async () => ({ ok: true, management: { application: 'restart-required' } }) })), /请重启 DSH/)
+await assert.rejects(setPluginEnabled('@dsh-plugins/dsh-health', true, async () => ({ ok: true, json: async () => ({ ok: true, management: { application: 'restart-required' } }) })), /请重启 DSH/)
 for (const [response, message] of [
   [{ status: 404 }, /插件市场不可用/],
   [{ ok: false, json: async () => ({ error: 'untrusted origin' }) }, /untrusted origin/],
@@ -112,9 +112,9 @@ for (const [response, message] of [
   [{ ok: true, json: async () => ({ ok: true, patchWrite: { ok: false, reason: 'read only' } }) }, /read only/],
   [{ ok: true, json: async () => ({ ok: true, restart: true }) }, /请重启 DSH/],
 ]) {
-  await assert.rejects(setPluginEnabled('@dsh-plugins/dsh-agent-desktop', true, async path => path === '/dsh-plugins/hub' ? { status: 501 } : response), message)
+  await assert.rejects(setPluginEnabled('@dsh-plugins/dsh-health', true, async path => path === '/dsh-plugins/hub' ? { status: 501 } : response), message)
 }
-await assert.rejects(setPluginEnabled('@dsh-plugins/dsh-agent-desktop', true, async () => { throw new Error('offline') }), /offline/)
+await assert.rejects(setPluginEnabled('@dsh-plugins/dsh-health', true, async () => { throw new Error('offline') }), /offline/)
 
 const secretFields = ['mossApiKey']
 const secretConfig = { ...Object.fromEntries(secretFields.map((key) => [key, `sensitive-${key}`])), webSearchApiKey: 'retired-search-secret', enableWebSearch: true }

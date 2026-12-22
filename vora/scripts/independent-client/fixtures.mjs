@@ -64,10 +64,10 @@ function snapshot(registry) {
 
 async function check() {
   Object.assign(process.env, { HOME: root, USERPROFILE: root, CODEX_HOME: join(root, 'codex') })
-  const { PartnerRegistry } = await import('../../packages/dsh-assistant/core/partners/registry.js')
-  const { PartnerConductor } = await import('../../packages/dsh-assistant/core/engine/conductor.js')
-  const { CodexEngine, CODEX_ENGINE_ID } = await import('../../packages/dsh-assistant/core/codex/engine.js')
-  const { createStdioTransport } = await import('../../packages/dsh-assistant/core/codex/app-server/stdio-transport.js')
+  const { PartnerRegistry } = await import('../../packages/partners/core/partners/registry.js')
+  const { PartnerConductor } = await import('../../packages/partners/core/engine/conductor.js')
+  const { CodexEngine, CODEX_ENGINE_ID } = await import('../../packages/partners/core/codex/engine.js')
+  const { createStdioTransport } = await import('../../packages/partners/core/codex/app-server/stdio-transport.js')
   const route = { engine: CODEX_ENGINE_ID, provider: 'codex', model: 'gpt-5.5-codex' }
   mkdirSync(project)
   // The transport passes app-server as argv[1]. Node can run that file directly on both platforms.

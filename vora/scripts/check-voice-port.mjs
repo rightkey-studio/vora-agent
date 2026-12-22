@@ -18,10 +18,10 @@ async function until(predicate, label) {
 const outcome = promise => promise.then(value => ({ value }), error => ({ error: error.message }))
 
 try {
-  const { PartnerRegistry } = await import('../packages/dsh-assistant/core/partners/registry.js')
-  const { PartnerConductor } = await import('../packages/dsh-assistant/core/engine/conductor.js')
-  const { VoicePort, conclusion, VOICE_RESULT_MAX_LENGTH } = await import('../packages/dsh-assistant/core/engine/voice-port.js')
-  const { buildHandoff } = await import('../packages/dsh-assistant/core/engine/handoff.js')
+  const { PartnerRegistry } = await import('../packages/partners/core/partners/registry.js')
+  const { PartnerConductor } = await import('../packages/partners/core/engine/conductor.js')
+  const { VoicePort, conclusion, VOICE_RESULT_MAX_LENGTH } = await import('../packages/partners/core/engine/voice-port.js')
+  const { buildHandoff } = await import('../packages/partners/core/engine/handoff.js')
   const engine = scriptedEngine({ steer: true })
   const registry = new PartnerRegistry(join(isolation.pluginsHome, 'assistant'))
   const conductor = new PartnerConductor({ registry, engines: [engine], defaultRoute: { engine: engine.id }, rules: () => ({ partnerPersona: '', partnerMemory: '' }), report: () => {} })

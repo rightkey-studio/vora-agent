@@ -5,6 +5,7 @@ import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { SCHEMA_VERSION } from '../packages/partners/core/partners/schema.js'
 import { assertIsolatedEnvironment, createCheckEnvironment } from './isolated-environment.mjs'
 
 // Isolation guards, judged against a fake home that has real-looking roots.
@@ -69,9 +70,9 @@ try {
 } finally { rmSync(fakeHome, { recursive: true, force: true }) }
 
 const isolation = createCheckEnvironment('check-partners')
-const { PartnerRegistry, DATABASE_FILE } = await import('../packages/dsh-assistant/core/partners/registry.js')
-const { DEFAULT_SOUL, PartnerHome } = await import('../packages/dsh-assistant/core/partners/home.js')
-const { partnerNameKey } = await import('../packages/dsh-assistant/core/partners/names.js')
+const { PartnerRegistry, DATABASE_FILE } = await import('../packages/partners/core/partners/registry.js')
+const { DEFAULT_SOUL, PartnerHome } = await import('../packages/partners/core/partners/home.js')
+const { partnerNameKey } = await import('../packages/partners/core/partners/names.js')
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const workRoot = isolation.pluginsHome
@@ -83,7 +84,7 @@ const mode = path => statSync(path).mode & 0o777
 // Opens one registry per process at the same instant: every process imports
 // first, reports ready, and opens only when all of them are told to go.
 async function openConcurrently(root, parties) {
-  const registryUrl = new URL('../packages/dsh-assistant/core/partners/registry.js', import.meta.url).href
+  const registryUrl = new URL('../packages/partners/core/partners/registry.js', import.meta.url).href
   const source = `const { PartnerRegistry } = await import(${JSON.stringify(registryUrl)})
 process.stdout.write('ready\\n')
 process.stdin.once('data', () => {
@@ -122,7 +123,7 @@ try {
   // Tables and columns from §4.1 (no group tables in this period).
   const db = new DatabaseSync(join(root, DATABASE_FILE))
   const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all().map(row => row.name)
-  assert.deepEqual(tables, ['messages', 'partner_profile_versions', 'partner_profiles', 'partner_session_links', 'sessions', 'tasks'])
+  assert.deepEqual(tables, ['messages', 'partner_profile_versions', 'partner_profiles', 'partner_session_links', 'projects', 'sessions', 'tasks'])
   const required = {
     partner_profiles: ['id', 'display_name', 'description', 'avatar', 'status', 'hidden_at', 'pinned_at', 'attention_reason', 'current_version', 'canonical_session_id'],
     partner_profile_versions: ['partner_id', 'version', 'identity_source', 'capabilities_json'],
@@ -413,9 +414,9 @@ try {
   const newerRoot = join(workRoot, 'newer')
   new PartnerRegistry(newerRoot).close()
   const newer = new DatabaseSync(join(newerRoot, DATABASE_FILE))
-  newer.exec('PRAGMA user_version = 4'); newer.close()
+  newer.exec(`PRAGMA user_version = ${SCHEMA_VERSION + 1}`); newer.close()
   const newerBytes = readFileSync(join(newerRoot, DATABASE_FILE))
-  assert.throws(() => new PartnerRegistry(newerRoot), /版本 4 高于当前支持版本 3/)
+  assert.throws(() => new PartnerRegistry(newerRoot), new RegExp(`版本 ${SCHEMA_VERSION + 1} 高于当前支持版本 ${SCHEMA_VERSION}`))
   assert.deepEqual(readFileSync(join(newerRoot, DATABASE_FILE)), newerBytes)
 
   // A version 1 file (before Codex sessions) gains the tasks on open and keeps its partners and timeline.
@@ -425,10 +426,10 @@ try {
   seeded.appendMessage(kept.canonicalSessionId, { role: 'user', content: { text: '还在' }, source: 'user' })
   seeded.close()
   const older = new DatabaseSync(join(olderRoot, DATABASE_FILE))
-  older.exec('DROP TABLE tasks; PRAGMA user_version = 1'); older.close()
+  older.exec('DROP TABLE tasks; DROP TABLE projects; ALTER TABLE sessions DROP COLUMN workspace_json; PRAGMA user_version = 1'); older.close()
   const migrated = new PartnerRegistry(olderRoot)
   const migratedDb = new DatabaseSync(join(olderRoot, DATABASE_FILE))
-  assert.equal(migratedDb.prepare('PRAGMA user_version').get().user_version, 4)
+  assert.equal(migratedDb.prepare('PRAGMA user_version').get().user_version, SCHEMA_VERSION)
   assert.ok(migratedDb.prepare("SELECT name FROM sqlite_master WHERE name = 'tasks'").get())
   assert.ok(migratedDb.prepare("SELECT name FROM sqlite_master WHERE name = 'projects'").get())
   assert.equal(migratedDb.prepare("SELECT name FROM sqlite_master WHERE name = 'direct_sessions'").get(), undefined)
@@ -457,7 +458,8 @@ try {
   const v2Db = new DatabaseSync(join(v2Root, DATABASE_FILE))
   v2Db.exec(`CREATE TABLE direct_sessions (session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE, created_at INTEGER NOT NULL);
     INSERT INTO direct_sessions SELECT session_id, created_at FROM tasks;
-    UPDATE sessions SET working_dir = '/tmp/project-v2', workspace_json = NULL WHERE id = '${codexSession.id}';
+    UPDATE sessions SET working_dir = '/tmp/project-v2' WHERE id = '${codexSession.id}';
+    ALTER TABLE sessions DROP COLUMN workspace_json;
     DROP TABLE tasks; DROP TABLE projects; PRAGMA user_version = 2`)
   v2Db.close()
   const upgraded = new PartnerRegistry(v2Root, { now: () => (tick += 1) })
@@ -530,7 +532,7 @@ try {
   taskRegistry.close()
 
   // The data and memory modules depend on Node built-ins and js-yaml only, never DSH or Cordis.
-  const moduleRoot = new URL('../packages/dsh-assistant/core/partners/', import.meta.url)
+  const moduleRoot = new URL('../packages/partners/core/partners/', import.meta.url)
   for (const file of readdirSync(moduleRoot).filter(name => name.endsWith('.js'))) {
     const source = readFileSync(new URL(file, moduleRoot), 'utf8')
     for (const [, specifier] of source.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)) {

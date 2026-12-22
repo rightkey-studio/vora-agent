@@ -7,11 +7,10 @@ import { assertIsolatedEnvironment } from './isolated-environment.mjs'
 // with a model stub instead of any provider: no request leaves the machine.
 // The stub records every request with the partner named in its system prompt
 // and answers from per-partner scripts, else with an echo. The partner
-// runtime of dsh-assistant and its assistantMain service are mounted the way
-// the plugin mounts them. `withhold` names Host services the partner runtime
-// does not see, as on a DSH without them (Cordis isolation, as a Loader entry's
-// `isolate` does it); a plugin under `withheldScope(ctx, service)` can provide
-// one there again. `codex` says where the runtime looks for Codex: nowhere by
+// runtime is attached the way the Vora Host attaches it (apps/host/service.mjs),
+// with `capabilities` as the built-in Apps get it. `withhold` names Host
+// services the partner runtime does not see, as on a DSH without them (Cordis
+// isolation, as a Loader entry's `isolate` does it). `codex` says where the runtime looks for Codex: nowhere by
 // default, so no check meets the user's own Codex; a check of the Codex
 // engine names the scripted app-server (codex-app-server-stub.mjs).
 
@@ -24,8 +23,6 @@ export const clockReadings = messages => messages.filter(message => message.sour
 // The calendar date of `when` in `timeZone`, as a reading prints it.
 export const dateIn = (timeZone, when = Date.now()) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(when)
 export const callChunks = (id, name, args) => [{ type: 'block-start', index: 0, blockType: 'tool-call' }, { type: 'tool-call-delta', index: 0, id, name, argumentsDelta: JSON.stringify(args) }, { type: 'block-end', index: 0, block: { type: 'tool-call', id, name, arguments: JSON.stringify(args) } }, { type: 'finish', reason: { kind: 'tool-calls' } }]
-
-export const withheldScope = (ctx, service) => ctx.isolate(service, `hx-withheld:${service}`)
 
 export const NO_CODEX = Object.freeze({ searchPath: false, appLocations: [] })
 
@@ -79,17 +76,14 @@ export async function startPartnerHost({ workingDirectory, plugins = [], withhol
     else if (event.type === 'user/message' && entering.has(session.id)) steps[entering.get(session.id)].messages.push(event.data)
     else if (!['system/message', 'agent/inbox/spliced'].includes(event.type)) entering.delete(session.id)
   })
-  const partnerRuntime = await import('../packages/dsh-assistant/dsh/partner-runtime.js')
-  const { createAssistantMain } = await import('../packages/dsh-assistant/dsh/main-partner.js')
-  const { ProductCapabilities } = await import('../packages/dsh-assistant/core/engine/products.js')
-  // As the Assistant plugin does: one registry of what products give Vora, shared by the runtime and assistantMain.
-  const products = new ProductCapabilities()
-  await withhold.reduce(withheldScope, ctx).plugin(partnerRuntime, { root: join(pluginsHome, 'assistant'), codex, products })
-  ctx.provide('assistantMain', createAssistantMain(ctx, products))
+  const { createPartnersHost } = await import('../packages/runtime-adapter/partners-host.mjs')
+  const { createAppCapabilities } = await import('../apps/host/app-capabilities.mjs')
+  const scope = withhold.reduce((parent, service) => parent.isolate(service, `hx-withheld:${service}`), ctx)
+  const partners = createPartnersHost({ ctx: scope, root: join(pluginsHome, 'assistant'), codex })
+  const capabilities = createAppCapabilities(partners)
   for (const plugin of plugins) await ctx.plugin(plugin)
-  const partners = ctx.get('assistantPartners')
   return {
-    app, ctx, requests, steps, scripts, ...partners,
+    app, ctx, requests, steps, scripts, partners, capabilities, ...partners,
     nextEvent(partnerId, match, ms = 30_000) {
       return new Promise((resolve, reject) => {
         const timer = setTimeout(() => { stop(); reject(Error('timed out waiting for a partner event')) }, ms)
@@ -104,6 +98,9 @@ export async function startPartnerHost({ workingDirectory, plugins = [], withhol
       }
     },
     // Ends the Host process the way DSH shuts down, with the given exit code.
-    stop(code = process.exitCode ?? 0) { return app.shutdown.shutdown(code) },
+    async stop(code = process.exitCode ?? 0) {
+      await partners.close()
+      return app.shutdown.shutdown(code)
+    },
   }
 }

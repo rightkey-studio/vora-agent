@@ -4,22 +4,23 @@ import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { JSDOM } from 'jsdom'
-import { GALLERY } from '../packages/dsh-assistant/core/partners/avatar-gallery.js'
+import { GALLERY } from '../packages/partners/core/partners/avatar-gallery.js'
 import { createCheckEnvironment } from './isolated-environment.mjs'
 import { PNG, settingsRuntime, settle, until } from './partner-settings-fixture.mjs'
-
-const NO_SHORTCUTS = Object.freeze([])
 
 const require = createRequire(import.meta.url)
 const GROUPS = ['资料', '性格', '记忆', '关联项目', '工作方式', '能力', '历史检索', '高级']
 const MANAGE = ['在侧栏隐藏', '置顶']
 
-// The settings as the user meets them: the generated client bundle mounted
-// in jsdom over the partner RPC on a scripted engine.
+// The settings as the user meets them: the create dialog, the settings drawer
+// and the Codex row of Settings · Models that apps/client mounts, in jsdom over
+// the partner RPC on a scripted engine. A small page stands in for the
+// conversation page (apps/client/conversation/Actions.jsx): it opens the dialog
+// and the drawer and takes the same callbacks.
 export async function checkSettingsClient() {
   const isolation = createCheckEnvironment('check-partner-settings-client')
   const runtime = await settingsRuntime(join(isolation.pluginsHome, 'assistant'))
-  const { registry, conductor, engine, engines, rpc, registered, picks } = runtime
+  const { registry, conductor, engine, engines, rpc, registered } = runtime
   const dom = new JSDOM('<!doctype html><html><body><div id="app"></div></body></html>', { url: 'http://127.0.0.1:19431/', pretendToBeVisual: true })
   installDom(dom)
   const React = require('react')
@@ -27,43 +28,29 @@ export async function checkSettingsClient() {
   const h = React.createElement
   const act = async action => { await action(); await settle(10) }
   const calls = []
-  const connection = {
-    rpc: {
-      async call(_channel, endpoint, payload, signal) {
-        calls.push({ endpoint, payload })
-        if (!endpoint.startsWith('partners/')) {
-          const values = { 'navigation/get': { collapsed: { partners: false }, apps: { order: [], placement: {} } } }
-          return { ok: true, value: values[endpoint] ?? {} }
-        }
-        try { return { ok: true, value: await rpc(endpoint, structuredClone(payload), signal) } } catch (error) { return { ok: false, error: { code: error.code ?? 'error', message: error.message, details: {} } } }
-      },
-    },
+  const call = async (endpoint, payload) => {
+    calls.push({ endpoint, payload })
+    return rpc(endpoint, structuredClone(payload), new AbortController().signal)
   }
-  const registrations = []
-  const disposers = []
-  const scope = {
-    connection,
-    sessions: { list: { getSnapshot: () => ({ ids: [], byId: {}, current: null }), subscribe: () => () => {} }, refresh: async () => {} },
-    workspaces: { list: { getSnapshot: () => ({ items: [], phase: 'ready' }), subscribe: () => () => {} } },
-    layout: { beginNavigation: () => new AbortController().signal, selectPanel() {} },
-    shortcuts: { catalog: { subscribe: () => () => {}, getSnapshot: () => NO_SHORTCUTS } },
-    locale: { bind: () => key => key },
-    remote: { session: {}, agentPresets: {} },
-    slots: {
-      entries: () => [],
-      subscribe: () => () => {},
-      inject(name, install) { if (name === 'main' || name === 'vora.models.sources') [...install()] },
-      register(options, component) { registrations.push({ options, component }); return () => {} },
-    },
-    get: () => undefined,
-    effect(register) { disposers.push(register()) },
+  const { CreatePartnerDialog, SettingsDrawer } = await import('../packages/partners/ui/settings.js')
+  const { CodexSource } = await import('../packages/partners/ui/codex-source.js')
+  const { AvatarCache, PartnerAvatar, createAvatarCache } = await import('../packages/partners/ui/avatars.js')
+  const { TooltipProvider } = await import('../packages/partners/ui/controls.js')
+  const avatars = createAvatarCache(partnerId => call('partners/avatar', { partnerId }))
+  function Page() {
+    const [partnerId, setPartnerId] = React.useState(null)
+    const [profile, setProfile] = React.useState(null)
+    const [dialog, setDialog] = React.useState(null)
+    const [running, setRunning] = React.useState(false)
+    React.useEffect(() => partnerId ? conductor.subscribe(partnerId, () => setRunning(conductor.activity(partnerId).running)) : undefined, [partnerId])
+    const close = open => { if (!open) setDialog(null) }
+    return h(AvatarCache.Provider, { value: avatars }, h(TooltipProvider, null, h('main', { className: 'page', 'data-partner': partnerId ?? undefined, 'data-running': running },
+      h('button', { type: 'button', className: 'page-create', onClick: () => setDialog('create') }, '新建伙伴'),
+      partnerId ? h('button', { type: 'button', className: 'page-settings', onClick: () => setDialog('manage') }, '伙伴设置') : null,
+      profile ? h(PartnerAvatar, { partner: profile }) : null,
+      h(CreatePartnerDialog, { open: dialog === 'create', onOpenChange: close, call, onCreated: partner => { setPartnerId(partner.id); setProfile(partner) } }),
+      partnerId ? h(SettingsDrawer, { open: dialog === 'manage', onOpenChange: close, partnerId, call, activity: { running, queued: 0 }, onProfile: setProfile, onDeleted: () => { setDialog(null); setProfile(null); setPartnerId(eva.id) } }) : null)))
   }
-  let definition
-  dom.window.__ModuleLoader__ = { load(value) { definition = value } }
-  new Function('window', fs.readFileSync(new URL('../packages/dsh-assistant/dsh/client.js', import.meta.url), 'utf8'))(dom.window)
-  const primitives = { MarkdownText: props => h('div', null, props.text), Tooltip: props => props.children, Menu: () => null, Modal: () => null, Toast: () => null }
-  definition.factory(name => (name === '@deepseek-ai/dsh-client-ui-primitives' ? primitives : require(name))).apply({ provide() {}, inject(_names, activate) { activate(scope) } })
-  const panel = registrations.find(entry => entry.options.name === 'main' && entry.options.key === 'assistant-partner')
 
   const $ = selector => document.querySelector(selector)
   const $$ = selector => [...document.querySelectorAll(selector)]
@@ -118,10 +105,9 @@ export async function checkSettingsClient() {
   registry.setHidden(eva.id, true)
   const root = createRoot(document.getElementById('app'))
   try {
-    // AC2: with nothing visible, the panel offers a new partner; a held name is refused with the reason, a free one opens its chat.
-    await act(async () => root.render(h(panel.component)))
-    await until(() => byText('.pc-empty-page button', '新建伙伴'), 'the empty panel')
-    await click(byText('.pc-empty-page button', '新建伙伴'))
+    // AC2: a held name is refused with the reason, a free one is created and handed to the page.
+    await act(async () => root.render(h(Page)))
+    await click($('.page-create'))
     await until(() => $('.pc-dialog input'), 'the new partner dialog')
     // Cindy's create dialog: the gallery with one face chosen at random.
     const offered = $$('.pc-dialog [role="radio"]')
@@ -137,24 +123,22 @@ export async function checkSettingsClient() {
     assert.equal(registry.list({ includeHidden: true }).length, 1, 'nothing was created')
     await type($('.pc-dialog input'), 'hx-test-界面')
     await key($('.pc-dialog input'), 'Enter')
-    await until(() => $('.dshp-partner-chat[data-partner]') && !$('.pc-dialog'), 'the new chat')
+    await until(() => $('.page[data-partner]') && !$('.pc-dialog'), 'the new partner on the page')
     const partner = registry.list().find(row => row.name === 'hx-test-界面')
-    assert.equal($('.dshp-partner-chat').dataset.partner, partner.id)
-    assert.equal($('.pc-title').textContent, 'hx-test-界面')
+    assert.equal($('.page').dataset.partner, partner.id)
     assert.match(partner.avatar, /^gallery:[a-z-]+$/, 'the chosen face is saved with the partner')
     assert.equal(partner.version, 1, 'creating is one profile version')
     const home = registry.home(partner.id).root
 
     // AC3: Cindy's groups in her order, the management rows on the home page, no pause.
-    await click($('.pc-bar [aria-label="伙伴设置"]'))
+    await click($('.page-settings'))
     await until(() => $$('.pc-group-name').length, 'the settings drawer')
     assert.deepEqual($$('.pc-group-name').map(element => element.textContent), GROUPS, 'the partner\'s groups')
     assert.deepEqual($$('.pc-manage .pc-setting-label > span:first-child').map(element => element.textContent), [...MANAGE, '永久删除'])
     assert.ok(!$('[role="switch"][aria-label="暂停"]'), 'pausing is not offered')
     assert.equal($('.pc-drawer').getAttribute('role'), 'dialog')
 
-    // The local Codex is a row of Settings · Models (dsh-vora's list), mounted here in a stand-in for that list's row shell.
-    const source = registrations.find(entry => entry.options.name === 'vora.models.sources' && entry.options.id === 'local-codex')
+    // The local Codex is a row of Settings · Models (apps/client/account), mounted here in a stand-in for that list's row shell.
     const shell = {
       SourceRow: ({ name, sub, status, action, children }) => h('section', { className: 'src', 'aria-label': name, 'data-tone': status[1] },
         h('span', { className: 'src-sub' }, sub), h('span', { className: 'src-status' }, status[0]),
@@ -165,7 +149,7 @@ export async function checkSettingsClient() {
     const sourceHost = document.createElement('div')
     document.body.append(sourceHost)
     const sourceRoot = createRoot(sourceHost)
-    await act(async () => sourceRoot.render(h(source.component, shell)))
+    await act(async () => sourceRoot.render(h(CodexSource, { call, ...shell })))
     const row = () => sourceHost.querySelector('.src')
     const status = () => row()?.querySelector('.src-status').textContent
     const action = () => row().querySelector('.src-action')
@@ -208,7 +192,7 @@ export async function checkSettingsClient() {
     sourceHost.remove()
     engines.codex = { state: 'connected', program: { path: '/usr/local/bin/codex', app: null, loginCommand: '/usr/local/bin/codex login' }, account: { type: 'chatgpt', email: 'hx@example.invalid', plan: 'plus' }, partners: [] }
 
-    // AC3: a gallery face and an upload; the upload lands in the partner home and shows in the chat.
+    // AC3: a gallery face and an upload; the upload lands in the partner home and shows on the page.
     await openGroup('资料')
     const faces = $$('.pc-gallery [role="radio"]')
     assert.equal(faces.length, GALLERY.length + 1, 'the default look and every gallery face')
@@ -236,14 +220,14 @@ export async function checkSettingsClient() {
     const previous = registry.get(partner.id).avatar
     await click(faces[target])
     await until(() => registry.get(partner.id).avatar !== previous && registry.get(partner.id).avatar.startsWith('gallery:'), 'the gallery face saved')
-    await until(() => $('.pc-bar .dshp-assistant-avatar')?.dataset.tone === 'gallery', 'the chat shows the face')
+    await until(() => $('.page > .dshp-assistant-avatar')?.dataset.tone === 'gallery', 'the page shows the face')
     const picker = $('.pc-avatar-picker input[type="file"]')
     const file = new dom.window.File([Buffer.from(PNG, 'base64')], 'face.png', { type: 'image/png' })
     Object.defineProperty(picker, 'files', { value: [file], configurable: true })
     await act(async () => picker.dispatchEvent(new dom.window.Event('change', { bubbles: true })))
     await until(() => registry.get(partner.id).avatar.startsWith('upload:'), 'the upload saved')
     assert.deepEqual(fs.readdirSync(join(home, 'avatars')), [registry.get(partner.id).avatar.slice('upload:'.length)])
-    await until(() => $('.pc-bar .dshp-assistant-avatar img')?.src.startsWith('data:image/png;base64,'), 'the chat shows the upload')
+    await until(() => $('.page > .dshp-assistant-avatar img')?.src.startsWith('data:image/png;base64,'), 'the page shows the upload')
     const nameField = byText('.pc-field', /^名字/).querySelector('input')
     await type(nameField, 'vora')
     await blur(nameField)
@@ -309,142 +293,7 @@ export async function checkSettingsClient() {
     await click($('[role="switch"][aria-label="开启记忆"]'))
     await until(() => registry.capabilities(partner.id).memory?.enabled === true, 'memory back on')
 
-    // AC7: the composer's toolbar chooses the model and its effort from the engine's routes only (no native
-    // select), and the timeline says who answers from then on; the drawer keeps only the work mode.
-    await closeDrawer()
-    // The model panel: a search over every source, a rail of views, rows that open a model's efforts beside them; a star and a choice are kept for every partner.
-    const modelTrigger = () => $('.pc-composer .pc-model-trigger[role="combobox"]')
-    const openModels = async () => {
-      await click(modelTrigger())
-      await until(() => $('.pc-model-panel [role="listbox"]'), 'the model panel')
-    }
-    // The efforts of the model shown open beside its row; choosing one closes the panel.
-    const chooseEffort = async option => {
-      await openModels()
-      const row = $('.pc-model-panel [role="option"][data-selected]')
-      await act(async () => { row.dispatchEvent(new dom.window.PointerEvent('pointerover', { bubbles: true })) })
-      await until(() => $('.pc-model-efforts'), 'the efforts beside the row')
-      const options = $$('.pc-model-efforts [role="menuitemradio"]').map(element => element.textContent)
-      await click(byText('.pc-model-efforts [role="menuitemradio"]', option))
-      await until(() => !$('.pc-model-panel'), 'the panel closed by the effort')
-      return options
-    }
-    const rows = () => $$('.pc-model-panel [role="option"]').map(row => [row.querySelector('.pc-model-title').textContent, row.querySelector('.pc-model-note')?.textContent ?? ''])
-    const view = async label => {
-      await click(byText('.pc-model-view', label))
-      await until(() => byText('.pc-model-view', label).getAttribute('aria-pressed') === 'true', `the ${label} view`)
-    }
-    await until(modelTrigger, 'the model trigger in the toolbar')
-    assert.equal(modelTrigger().textContent, '桩模型甲', 'the trigger shows the model alone, the fallback before any choice')
-    assert.equal(modelTrigger().getAttribute('aria-label'), '模型：桩模型甲', 'a model without efforts names no effort')
-    noNativeSelect()
-    await openModels()
-    assert.equal(document.activeElement, $('.pc-model-panel input[aria-label="搜索模型"]'), 'the search takes the focus')
-    assert.deepEqual($$('.pc-model-view').map(button => button.textContent), ['最近', '收藏', '全部', '桩来源'])
-    assert.deepEqual(rows(), [['桩模型甲', ''], ['桩模型乙', '']])
-    assert.equal($('.pc-model-panel').textContent.includes('低'), false, 'the rows of other models name no effort')
-    assert.deepEqual($$('.pc-model-panel [role="option"]').map(row => Boolean(row.querySelector('.pc-model-more'))), [false, true], 'only a model with efforts opens them')
-    assert.equal($('.pc-model-panel [role="option"][data-selected]').textContent, '桩模型甲', 'the current model is marked')
-    await view('最近')
-    assert.equal($('.pc-model-panel .pc-suggest-empty').textContent, '还没有选过模型')
-    await view('收藏')
-    assert.equal($('.pc-model-panel .pc-suggest-empty').textContent, '点模型右侧的星标收藏')
-    await view('全部')
-    await type($('.pc-model-panel input[aria-label="搜索模型"]'), '乙')
-    await until(() => rows().length === 1, 'the search narrows the rows')
-    assert.deepEqual(rows(), [['桩模型乙', '桩来源']], "a search names each row's source")
-    assert.ok($$('.pc-model-view').every(button => button.getAttribute('aria-pressed') === 'false'), 'a search is not one view')
-    await click($('.pc-model-panel [aria-label="收藏 桩模型乙"]'))
-    await until(() => $('.pc-model-panel [aria-label="取消收藏 桩模型乙"]')?.getAttribute('aria-pressed') === 'true', 'the star kept')
-    assert.ok($('.pc-model-panel'), 'starring leaves the panel open')
-    await click(byText('.pc-model-panel [role="option"]', /^桩模型乙/))
-    await until(() => registry.session(partner.canonicalSessionId).route?.model === 'hx-model-b', 'the model saved')
-    await until(() => !$('.pc-model-panel'), 'the panel closed')
-    await until(() => byText('.pc-divider', '之后由 桩模型乙 回答'), 'the model change noted in the timeline')
-    assert.equal(registry.session(partner.canonicalSessionId).route.reasoningEffort, undefined, 'a chosen model takes its default effort')
-    await until(() => modelTrigger().textContent === '桩模型乙低', 'the trigger shows the model default effort after the name')
-    assert.equal(modelTrigger().getAttribute('aria-label'), '模型：桩模型乙，思考档位：低')
-    await openModels()
-    await view('最近')
-    assert.deepEqual(rows().map(row => row[0]), ['桩模型乙'])
-    await view('收藏')
-    assert.deepEqual(rows().map(row => row[0]), ['桩模型乙'])
-    await key($('.pc-model-panel input'), 'Escape')
-    await until(() => !$('.pc-model-panel'), 'Esc closes the panel')
-    assert.deepEqual(await chooseEffort('高'), ['低默认', '高'], 'the model default is marked among the efforts')
-    await until(() => registry.session(partner.canonicalSessionId).route?.reasoningEffort === 'high', 'the effort saved')
-    await until(() => byText('.pc-divider', '之后由 桩模型乙 回答（思考档位 高）'), 'the effort change noted')
-    assert.equal(modelTrigger().textContent, '桩模型乙高')
-    assert.equal(registry.messages(partner.canonicalSessionId).filter(row => row.content.kind === 'model-change').length, 2, 'one note per change')
-    await chooseEffort('高')
-    assert.equal(registry.messages(partner.canonicalSessionId).filter(row => row.content.kind === 'model-change').length, 2, 'choosing the current effort again notes nothing')
-    await chooseEffort('低默认')
-    await until(() => registry.messages(partner.canonicalSessionId).filter(row => row.content.kind === 'model-change').length === 3, 'back to the default noted')
-    assert.equal(registry.session(partner.canonicalSessionId).route.reasoningEffort, undefined, 'the default is chosen by naming no effort')
-    // The permission mode: full access is asked about every time it is entered and taken only on a yes; any other
-    // mode is taken at once. The toolbar shows the mode, full access in the warning tone, and the timeline notes it.
-    const permission = () => $('.pc-composer [role="combobox"][aria-label="审批方式"]')
-    const routePermission = () => registry.session(partner.canonicalSessionId).route?.permission
-    assert.equal(permission().textContent, '请求批准')
-    assert.deepEqual(await choose('审批方式', '完全访问可改任意文件、联网执行命令，不再询问'), ['请求批准工作区内可读写，越界的操作先问你', '完全访问可改任意文件、联网执行命令，不再询问'], 'each mode says what it allows; one the engine does not offer is not listed')
-    await until(() => byText('.pc-dialog-title', '开启完全访问？'), 'the full access confirmation')
-    assert.equal(routePermission(), undefined, 'nothing changes before the answer')
-    await click(byText('.pc-dialog button', '先不开'))
-    await until(() => !$('.pc-dialog'), 'the declined confirmation')
-    assert.deepEqual([routePermission(), permission().textContent, permission().dataset.tone], [undefined, '请求批准', undefined], 'declined, the mode stays')
-    await choose('审批方式', '完全访问可改任意文件、联网执行命令，不再询问')
-    await until(() => byText('.pc-dialog-title', '开启完全访问？'), 'asked again')
-    await click(byText('.pc-dialog button', '开启'))
-    await until(() => routePermission() === 'full' && !$('.pc-dialog'), 'full access taken')
-    await until(() => byText('.pc-divider', '审批方式改为「完全访问」'), 'the permission change noted')
-    assert.deepEqual([permission().textContent, permission().dataset.tone], ['完全访问', 'caution'])
-    await choose('审批方式', '请求批准工作区内可读写，越界的操作先问你')
-    await until(() => routePermission() === undefined && permission().textContent === '请求批准', 'back to asking without a confirmation')
-    assert.equal($('.pc-dialog'), null)
-    noNativeSelect()
-    // A model the partner chooses itself (self_profile_update) shows in the toolbar, and a later effort change keeps it.
-    await rpc('partners/model/set', { chatId: partner.id, provider: 'hx-source', model: 'hx-model-a' })
-    await until(() => modelTrigger().textContent === '桩模型甲', 'the toolbar following a model chosen elsewhere')
-    await rpc('partners/model/set', { chatId: partner.id, provider: 'hx-source', model: 'hx-model-b' })
-    await until(() => modelTrigger().textContent === '桩模型乙低', 'and back')
-    await chooseEffort('高')
-    await until(() => registry.session(partner.canonicalSessionId).route?.reasoningEffort === 'high', 'the effort saved')
-    assert.equal(registry.session(partner.canonicalSessionId).route.model, 'hx-model-b', 'an effort change starts from the model shown')
-    await chooseEffort('低默认')
-    await until(() => registry.session(partner.canonicalSessionId).route.reasoningEffort === undefined, 'the default again')
-    noNativeSelect()
-
-    // `/` at the start of a word lists the skills a `/name` loads; Enter puts the chosen one in place of the word.
-    const input = $('.pc-composer textarea')
-    // A bare `/` lists the commands and the skills in two labelled groups, commands first.
-    await type(input, '/')
-    await until(() => $$('.pc-suggest [role="group"]').length === 2, 'the two groups')
-    assert.deepEqual($$('.pc-suggest [role="group"]').map(group => [group.querySelector('.pc-suggest-label').textContent, [...group.querySelectorAll('[role="option"] .pc-menu-text > span:first-child')].map(name => name.textContent)]),
-      [['命令', ['/compact']], ['技能', ['/hx-shared-skill']]])
-    assert.equal($$('.pc-suggest .pc-menu-separator').length, 1, 'a line between the groups')
-    assert.equal($('.pc-suggest').getAttribute('aria-label'), '命令与技能')
-    await type(input, 'hx 用 /hx')
-    await until(() => byText('[role="option"]', /\/hx-shared-skill/), 'the skill suggestion')
-    assert.equal(input.getAttribute('aria-expanded'), 'true')
-    await key(input, 'Enter')
-    await until(() => input.value === 'hx 用 /hx-shared-skill ', 'the skill inserted')
-    assert.equal(engine.handles.length, 0, 'picking a suggestion sends nothing')
-    // Esc closes the list and keeps the words; without a list, Esc leaves the draft alone too.
-    await type(input, 'hx /')
-    await until(() => $('[role="option"]'), 'the list again')
-    await key(input, 'Escape')
-    await until(() => input.getAttribute('aria-expanded') !== 'true', 'the list closed')
-    assert.equal(input.value, 'hx /')
-    await key(input, 'Escape')
-    assert.equal(input.value, 'hx /', 'Esc never clears the draft')
-    // Without a list, Home and End stay the textarea's own: Base UI's input would jump over the whole message.
-    await type(input, 'hx 第一行\nhx 第二行')
-    input.setSelectionRange(input.value.length, input.value.length)
-    await key(input, 'Home')
-    assert.equal(input.selectionStart, input.value.length, 'Home is left to the textarea')
-    await type(input, '')
-    await click($('.pc-bar [aria-label="伙伴设置"]'))
-    await until(() => $$('.pc-group-name').length, 'the settings drawer again')
+    // AC7: the drawer keeps only the work mode and the auxiliary model; the model itself is chosen in the composer.
     await openGroup('工作方式')
     await until(() => $('[role="combobox"][aria-label="工作方式"]'), 'the work mode Select')
     // The auxiliary model sits beside it: the engine default shown, another listed model chosen in place.
@@ -468,7 +317,7 @@ export async function checkSettingsClient() {
     assert.equal(calls.filter(call => call.endpoint === 'partners/work-mode/set').length, 0)
     // While a turn runs, the notice says the change stops it, as a restart would.
     await conductor.send(partner.id, { text: 'hx-换方式时在跑', clientId: 'hx-ui-1b' })
-    await until(() => $('.pc-composer [aria-label="停止这一轮"]'), 'the running turn in the chat')
+    await until(() => $('.page').dataset.running === 'true', 'the running turn on the page')
     await choose('工作方式', '桩方式')
     await until(() => $('[role="alertdialog"]'), 'the risk notice again')
     assert.match($('[role="alertdialog"]').textContent, /正在进行的这一轮会停止。/)
@@ -478,12 +327,9 @@ export async function checkSettingsClient() {
     assert.notEqual(registry.session(partner.canonicalSessionId).engineSessionId, before.engineSessionId)
     assert.equal(registry.get(partner.id).canonicalSessionId, before.id)
 
-    // The divider lands in the timeline behind the drawer.
-    await closeDrawer()
-    await until(() => byText('.pc-divider', /已重建上下文：更换工作方式/), 'the divider')
+    assert.ok(registry.messages(partner.canonicalSessionId).some(row => row.role === 'agent_switch' && row.engineSessionId !== before.engineSessionId), 'the change is noted in the timeline')
 
     // AC4: the switches of 能力 and 关联项目 write the profile and workbench.json.
-    await click($('.pc-bar [aria-label="伙伴设置"]'))
     await openGroup('能力')
     await until(() => $('[role="switch"][aria-label="hx-shared-skill"]'), 'the skill switches')
     // The tools by source: each group folded to a count, opened into one line per tool.
@@ -520,96 +366,14 @@ export async function checkSettingsClient() {
     await click($('[role="switch"][aria-label="hx-项目甲"]'))
     await until(() => JSON.parse(fs.readFileSync(join(home, 'workbench.json'), 'utf8')).directories.some(row => row.path === registered[0].path), 'the project linked')
 
-    // The files and folders `@` and the + can refer to.
-    fs.mkdirSync(join(registered[0].path, 'docs'), { recursive: true })
-    fs.writeFileSync(join(registered[0].path, 'docs', 'hx-guide.md'), 'hx\n')
-    fs.mkdirSync(join(registered[0].path, 'node_modules', 'hx-dep'), { recursive: true })
-    fs.writeFileSync(join(registered[1].path, 'hx-unlinked.md'), 'hx\n')
-    fs.symlinkSync(registered[1].path, join(registered[0].path, 'hx-link'))
     await click($('.pc-drawer-head [aria-label="关闭设置"]'))
-    const composer = $('.pc-composer textarea')
-    const field = () => $('.pc-suggest-field')
-    const panelGroups = () => $$('.pc-suggest [role="group"]').map(group => [group.querySelector('.pc-suggest-label')?.textContent ?? null, [...group.querySelectorAll('[role="option"] .pc-menu-text > span:first-child')].map(name => name.textContent)])
-    const rootGroups = [['添加', ['添加文件、图片或视频…']], ['目录', ['hx-项目甲', '添加目录…']]]
-    // An `@` typed as a word opens the + panel itself, as Cindy's, its search
-    // field taking the keys: with nothing typed, 添加 (files from this computer)
-    // and 目录 (the linked projects, each a reference, and adding another).
-    await type(composer, '看看 @')
-    await until(() => field() && document.activeElement === field() && JSON.stringify(panelGroups()) === JSON.stringify(rootGroups), 'the panel opened by @, its field focused')
-    assert.ok($('.pc-suggest > .pc-glide'), 'one highlight layer glides over the rows')
-    // Searching lists the files of the linked projects only, a match on the name first.
-    await type(field(), 'd')
-    await until(() => byText('[role="option"]', 'README.md'), 'the project files')
-    assert.deepEqual($$('[role="option"]').map(element => element.textContent), ['docs/', 'README.md', 'docs/hx-guide.md'], 'links, dependencies and unlinked projects are left out')
-    await type(field(), 'guide')
-    await until(() => $$('[role="option"]').length === 1, 'the filtered files')
-    await key(field(), 'Enter')
-    await until(() => composer.value === '看看 @hx-项目甲/docs/hx-guide.md ' && !$('.pc-suggest'), 'the @ replaced by the reference')
-    // Closed without a choice, the @ stays as written.
-    await type(composer, '看看 ')
-    await type(composer, '看看 @')
-    await until(() => field(), 'the panel again')
-    await key(field(), 'Escape')
-    await until(() => !$('.pc-suggest'), 'the panel closed')
-    assert.equal(composer.value, '看看 @')
-    // The + opens the very same panel; its choice goes at the end of the draft.
-    await type(composer, '看这个')
-    await composer.blur()
-    await click($('.pc-composer [aria-label="添加"]'))
-    await until(() => field() && JSON.stringify(panelGroups()) === JSON.stringify(rootGroups), 'the + panel')
-    await type(field(), 'guide')
-    await until(() => byText('[role="option"]', 'docs/hx-guide.md'), 'the search result')
-    await key(field(), 'Enter')
-    await until(() => composer.value === '看这个 @hx-项目甲/docs/hx-guide.md ' && !$('.pc-suggest'), 'the reference written at the end')
-    // 添加目录… asks the host's folder chooser: the folder is registered and linked, and listed at once; the @ goes.
-    fs.mkdirSync(join(isolation.root, 'hx-新目录'), { recursive: true })
-    picks.push({ id: 'w-c', name: 'hx-新目录', path: join(isolation.root, 'hx-新目录') })
-    await type(composer, '看这个 ')
-    await type(composer, '看这个 @')
-    await until(() => byText('[role="option"]', /添加目录/), 'the add directory row')
-    await click(byText('[role="option"]', /添加目录/))
-    await until(() => registry.home(partner.id).workbench.projects().some(project => project.name === 'hx-新目录'), 'the picked folder linked')
-    assert.equal(composer.value, '看这个 ', 'an action takes its @ away')
-    await type(composer, '看这个 @')
-    await until(() => JSON.stringify(panelGroups()[1]) === JSON.stringify(['目录', ['hx-项目甲', 'hx-新目录', '添加目录…']]), 'the new directory listed')
-    // A cancelled chooser changes nothing; a directory row's × unlinks it.
-    await click(byText('[role="option"]', /添加目录/))
-    await type(composer, '看这个 @')
-    await until(() => panelGroups().length === 2, 'the panel again')
-    await click($('[aria-label="移除目录 hx-新目录"]'))
-    await until(() => !registry.home(partner.id).workbench.projects().some(project => project.name === 'hx-新目录'), 'the directory unlinked')
-    await key(field(), 'Escape')
-    await type(composer, '看这个 ')
-    // 添加文件、图片或视频… opens this computer's chooser for any file: a document becomes a file of the message.
-    const filePicker = $('.pc-composer input[type=file]')
-    assert.equal(filePicker.hasAttribute('accept'), false, 'any file can be chosen')
-    let chooserOpened = 0
-    filePicker.click = () => { chooserOpened += 1 }
-    await type(composer, '看这个 @')
-    await until(() => byText('[role="option"]', /添加文件/), 'the attach row')
-    await click(byText('[role="option"]', /添加文件/))
-    assert.equal(chooserOpened, 1, 'the chooser opened')
-    Object.defineProperty(filePicker, 'files', { value: [new dom.window.File(['hx 文档内容'], 'hx-说明.md', { type: 'text/markdown' })], configurable: true })
-    await act(async () => { filePicker.dispatchEvent(new dom.window.Event('change', { bubbles: true })) })
-    await until(() => byText('.pc-composer .pc-file-name', 'hx-说明.md'), 'the file in the draft')
-    await type(composer, '帮我看看这份说明')
-    const filesBefore = engine.handles.at(-1)?.sent.length ?? 0
-    await key(composer, 'Enter')
-    await until(() => registry.messages(partner.canonicalSessionId).some(row => row.role === 'user' && row.content.files?.[0]?.name === 'hx-说明.md'), 'the file stored with the message')
-    const sent = registry.messages(partner.canonicalSessionId).findLast(row => row.role === 'user')
-    assert.equal(registry.home(partner.id).attachments.readFile(sent.content.files[0]).toString(), 'hx 文档内容', 'the bytes are kept verbatim in the partner home')
-    await until(() => (engine.handles.at(-1)?.sent.length ?? 0) > filesBefore, 'the turn handed over')
-    assert.deepEqual(engine.handles.at(-1).sent.at(-1).staged.files.map(file => Buffer.from(file.data).toString()), ['hx 文档内容'], 'the file is staged with the engine')
-    await until(() => byText('.pc-user .pc-file-name', 'hx-说明.md'), 'the file shown in the timeline')
-    engine.handles.at(-1).finish()
-    await type(composer, '')
-    await click($('.pc-bar [aria-label="伙伴设置"]'))
+    await click($('.page-settings'))
 
     // D-052: no pause entry; a partner left paused gets a resume row on the home page.
     await until(() => $('.pc-manage'), 'the management area')
     await act(async () => { await rpc('partners/pause', { partnerId: partner.id, paused: true }) })
     await click($('.pc-drawer-head [aria-label="关闭设置"]'))
-    await click($('.pc-bar [aria-label="伙伴设置"]'))
+    await click($('.page-settings'))
     await until(() => byText('.pc-manage button', '恢复'), 'the resume row')
     await click(byText('.pc-manage button', '恢复'))
     await until(() => registry.get(partner.id).status === 'active' && !byText('.pc-manage button', '恢复'), 'resumed')
@@ -619,39 +383,6 @@ export async function checkSettingsClient() {
     await click($('[role="switch"][aria-label="置顶"]'))
     await until(() => registry.get(partner.id).pinnedAt !== null && registry.get(partner.id).hiddenAt === null, 'pinned and shown')
 
-    // Context compaction is the chat's /compact, no longer a settings row:
-    // the / list offers it first as 上下文压缩; while a turn runs it is refused
-    // with a notice and the draft is cleared; between turns (this engine has no
-    // compaction of its own) the context is rebuilt and the timeline says so.
-    await click($('.pc-drawer-head [aria-label="关闭设置"]'))
-    const handles = engine.handles.length
-    const running = engine.handles.at(-1)
-    await conductor.send(partner.id, { text: 'hx-压缩前在跑', clientId: 'hx-ui-2' })
-    await until(() => running.running, 'a running turn')
-    await type(composer, '/comp')
-    await until(() => $$('[role="option"]').length === 1, 'the command in the / list')
-    assert.equal($('[role="option"]').textContent, '/compact上下文压缩')
-    await key(composer, 'Enter')
-    assert.equal(composer.value, '/compact ', 'Enter picks the command')
-    await type(composer, '看 /compact')
-    await until(() => $('.pc-suggest-empty, [role="option"]'), 'the list for a later word')
-    assert.equal($$('[role="option"]').some(element => element.textContent.startsWith('/compact')), false, 'a command is offered only at the start of the draft')
-    await type(composer, '/compact ')
-    await key(composer, 'Enter')
-    await until(() => byText('.pc-error[role="alert"]', /这一轮还没结束，结束后再压缩/), 'the refusal while a turn runs')
-    assert.equal(composer.value, '', 'running a command clears the draft')
-    assert.equal(engine.handles.length, handles, 'a refused compaction leaves the session alone')
-    running.finish()
-    await until(() => !running.running && $('.pc-composer-main')?.dataset.mode === 'call', 'the turn over')
-    await type(composer, '/compact')
-    await key(composer, 'Enter')
-    await key(composer, 'Enter')
-    await until(() => engine.handles.length === handles + 1, 'the rebuilt context')
-    await until(() => byText('.pc-divider', /已重建上下文：上下文压缩/), 'the divider')
-    assert.equal(calls.filter(call => call.endpoint === 'partners/send' && /\/compact/.test(call.payload.text ?? '')).length, 0, 'the command is never sent as a message')
-    await click($('.pc-bar [aria-label="伙伴设置"]'))
-    await until(() => $('.pc-manage'), 'the management area again')
-
     // AC3: deleting says what goes in Cindy's words; Vora can be hidden and shown again, never deleted.
     registry.setHidden(eva.id, false)
     await click(byText('.pc-setting-row button', '删除'))
@@ -660,8 +391,8 @@ export async function checkSettingsClient() {
     await click(byText('[role="alertdialog"] button', '永久删除'))
     await until(() => !fs.existsSync(home), 'the partner home removed')
     assert.throws(() => registry.get(partner.id), /不存在/)
-    await until(() => $('.dshp-partner-chat')?.dataset.partner === eva.id && !$('.pc-drawer'), 'the panel moves on to Vora')
-    await click($('.pc-bar [aria-label="伙伴设置"]'))
+    await until(() => $('.page')?.dataset.partner === eva.id && !$('.pc-drawer'), 'the page moves on to Vora')
+    await click($('.page-settings'))
     await until(() => $('.pc-manage'), 'Vora\'s management area')
     assert.deepEqual($$('.pc-manage .pc-setting-label > span:first-child').map(element => element.textContent), MANAGE, 'Vora cannot be deleted')
     await click($('[role="switch"][aria-label="在侧栏隐藏"]'))
@@ -670,7 +401,6 @@ export async function checkSettingsClient() {
     await until(() => registry.get(eva.id).hiddenAt === null, 'Vora shown again')
   } finally {
     await act(async () => root.unmount())
-    for (const dispose of disposers) dispose?.()
     await runtime.close()
     isolation.remove()
   }

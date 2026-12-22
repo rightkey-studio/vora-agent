@@ -12,14 +12,14 @@ import { createCheckEnvironment } from './isolated-environment.mjs'
 // check-partner-engine.mjs.
 const isolation = createCheckEnvironment('check-partner-core')
 const repository = fileURLToPath(new URL('..', import.meta.url))
-const pkg = join(repository, 'packages/dsh-assistant')
+const pkg = join(repository, 'packages/partners')
 try {
-  const { PartnerRegistry } = await import('../packages/dsh-assistant/core/partners/registry.js')
-  const { buildHandoff, HANDOFF_BUDGET } = await import('../packages/dsh-assistant/core/engine/handoff.js')
-  const { codedToolMessage, partnerTools } = await import('../packages/dsh-assistant/core/engine/tools.js')
-  const { composePartnerPrompt, partnerPromptParts } = await import('../packages/dsh-assistant/core/engine/prompt.js')
-  const { assertEngine } = await import('../packages/dsh-assistant/core/engine/interface.js')
-  const { PartnerConductor } = await import('../packages/dsh-assistant/core/engine/conductor.js')
+  const { PartnerRegistry } = await import('../packages/partners/core/partners/registry.js')
+  const { buildHandoff, HANDOFF_BUDGET } = await import('../packages/partners/core/engine/handoff.js')
+  const { codedToolMessage, partnerTools } = await import('../packages/partners/core/engine/tools.js')
+  const { composePartnerPrompt, partnerPromptParts } = await import('../packages/partners/core/engine/prompt.js')
+  const { assertEngine } = await import('../packages/partners/core/engine/interface.js')
+  const { PartnerConductor } = await import('../packages/partners/core/engine/conductor.js')
 
   // Handoff: an over-budget history fits the budget, the newest turn is word
   // for word, older turns become one line each, and no model is involved.
@@ -188,7 +188,7 @@ try {
   registry.db.run('DELETE FROM partner_session_links WHERE partner_id = ? AND role = ?', c.id, 'canonical')
   assert.equal(registry.get(c.id).canonicalSessionId, null)
   registry.close()
-  const registryUrl = new URL('../packages/dsh-assistant/core/partners/registry.js', import.meta.url).href
+  const registryUrl = new URL('../packages/partners/core/partners/registry.js', import.meta.url).href
   const root = join(isolation.pluginsHome, 'assistant')
   const source = `const { PartnerRegistry } = await import(${JSON.stringify(registryUrl)})
 const registry = new PartnerRegistry(${JSON.stringify(root)})
@@ -238,7 +238,7 @@ process.stdin.once('data', () => {
       }
     },
     async resume() { throw Error('a migrated session has no native session to resume') },
-    catalog: async () => ({ sources: [], fallback: null, failures: [] }),
+    catalog: async () => ({ sources: [], fallback: { provider: 'hx-source', model: 'hx-model' }, failures: [] }),
     describeModel: async () => ({ efforts: [] }),
     workModes: async () => [],
     permissionModes: async () => ['ask'],
@@ -265,10 +265,10 @@ process.stdin.once('data', () => {
   await conductor.close()
   conductorRegistry.close()
 
-  // Boundary: outside dsh/ (the DSH adapter) no file of the package calls ctx.agents, DSH session events,
+  // Boundary: apart from the two readers of a DSH session log no file of the package calls ctx.agents, DSH session events,
   // approval or question services; core/ imports no DSH or Cordis package; the engine contract names no DSH type.
   const files = directory => readdirSync(directory, { recursive: true }).filter(name => name.endsWith('.js')).map(name => join(directory, name))
-  const outsideAdapter = files(pkg).filter(file => !relative(pkg, file).startsWith('dsh/') && !relative(pkg, file).startsWith('node_modules/'))
+  const outsideAdapter = files(pkg).filter(file => !['context.js', 'session-events.js'].includes(relative(pkg, file)) && !relative(pkg, file).startsWith('node_modules/'))
   assert.ok(outsideAdapter.length > 10, 'core files were found')
   const dshCalls = /\bctx\.agents\b|\.agents\.(?:create|resume|get)\(|sessionController|snapshotEvents|session\/event|agent\/(?:pre-step|status|assistant-stream)|approval\/request|user-questions\/request|\buserApproval\b|\buserQuestions\b|\.approval\.request|['"](?:user|assistant)\/message['"]|tool\/result/
   for (const file of outsideAdapter) assert.doesNotMatch(readFileSync(file, 'utf8'), dshCalls, relative(pkg, file))

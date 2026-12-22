@@ -1,5 +1,5 @@
-import { partnerTools } from '../packages/dsh-assistant/core/engine/tools.js'
-import { EVA_PORTRAIT, galleryFace } from '../packages/dsh-assistant/core/partners/avatar-gallery.js'
+import { partnerTools } from '../packages/partners/core/engine/tools.js'
+import { EVA_PORTRAIT, galleryFace } from '../packages/partners/core/partners/avatar-gallery.js'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'

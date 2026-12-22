@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import { JSDOM, VirtualConsole } from 'jsdom'
-import { assistantAppsFixture } from './assistant-apps-fixture.mjs'
+import { watchChanges } from '../apps/client/product/watch.mjs'
 import { NewsStore, json } from '../packages/dsh-news/dsh/store.js'
 import { NewsEngine } from '../packages/dsh-news/dsh/engine.js'
 import { NewsDomain } from '../packages/dsh-news/dsh/domain.js'
@@ -106,8 +106,7 @@ store.saveAnalysis(
   },
 )
 store.run('UPDATE articles SET visible_after=? WHERE id=?', Date.now() - 1, id)
-const apps = await assistantAppsFixture(window),
-  root = createRoot(document.getElementById('app')),
+const root = createRoot(document.getElementById('app')),
   disposers = [],
   requests = []
 let registration
@@ -122,7 +121,7 @@ const call = async (_channel, endpoint, payload) => {
 const scope = {
   connection: { rpc: { call } },
   assistantApps: {
-    ...apps,
+    watchChanges,
     register(app) {
       registration = app
       return () => {}

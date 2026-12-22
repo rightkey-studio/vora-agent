@@ -19,8 +19,8 @@ async function until(predicate, label) {
 }
 
 try {
-  const { PartnerRegistry } = await import('../packages/dsh-assistant/core/partners/registry.js')
-  const { PartnerConductor } = await import('../packages/dsh-assistant/core/engine/conductor.js')
+  const { PartnerRegistry } = await import('../packages/partners/core/partners/registry.js')
+  const { PartnerConductor } = await import('../packages/partners/core/engine/conductor.js')
   const root = join(isolation.pluginsHome, 'assistant')
   const engine = scriptedEngine()
   const boot = () => {
