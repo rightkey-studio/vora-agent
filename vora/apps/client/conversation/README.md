@@ -10,7 +10,7 @@
 
 - 直接使用原版 SettingsDrawer、CreatePartnerDialog、PartnerAvatar、ModelControls、SuggestingInput、AddPicker、createChatStore 和 buildTimeline。设置、记忆、历史检索、队列和工具详情保留原组件的中文文案。英文界面下这些组件仍显示中文。
 - 模型按钮和下拉列表共用 [ModelLogo](../../../packages/partners/ui/icons.js)。优先按模型 ID 和显示名称识别厂商，最后匹配来源 ID，避免把同一来源的不同模型都标成同一厂商。窄栏中多个选择器共用一行，与添加、语音和发送按钮分开。
-- [Cards.mjs](Cards.mjs) 和 [conversation.css](conversation.css) 提取自 Vora Assistant 的 chat.js、chat-styles.js、settings-styles.js。颜色、字号和浮层改为读取独立客户端变量。审批和提问沿用原时间线位置。工具卡保留调用参数、执行结果和计划。思考步骤只显示状态。已知的 `turn-failed` 错误码经 [turn-failure.mjs](turn-failure.mjs) 展示为带恢复动作（换个模型、去设置、去登录）的引导卡片，同时弱化保留原始报错细节。
+- [Cards.mjs](Cards.mjs) 和 [conversation.css](conversation.css) 提取自 Vora Assistant 的 chat.js、chat-styles.js、settings-styles.js。颜色、字号和浮层改为读取独立客户端变量。审批和提问沿用原时间线位置。消息、工作过程和操作按钮的样式按 [DESIGN.md §7.7](../../../DESIGN.md)，文字、合并规则和耗时由 [work-text.mjs](work-text.mjs) 生成。耗时取该步骤最后一条记录与它前一条记录的时间差。工具步骤保留调用参数、执行结果和计划，思考步骤可以展开原文。已知的 `turn-failed` 错误码经 [turn-failure.mjs](turn-failure.mjs) 展示为带恢复动作（换个模型、去设置、去登录）的引导卡片，同时弱化保留原始报错细节。
 - 使用 react-markdown 和 remark-gfm 渲染 Markdown。只允许打开当前任务项目和伙伴已关联项目中的文件。下载操作调用系统保存对话框。外部链接仅显示文字。消息内文本附件预览最多读取开头约 64 KiB 的文字。二进制附件显示文件名和提示。
 - 右上角增加工作区入口和任务操作菜单。伴随面板保留原有返回操作。运行期间输入新消息可排队。纯文字消息还可选择插话。缺少 Codex 时可复制安装地址，安装后重新检查。语音按钮沿用原版接入提示。
 
@@ -33,8 +33,8 @@ node vora/apps/client/conversation/host-smoke.mjs <runtime>
 
 ## H11 工具详情与敏感值
 
-展开工作过程，再选择工具。卡片沿用原版的成功、失败和未完成状态。未知工具直接显示原始工具名称。详情增加引擎、消息序号和时间，方便核对调用及返回顺序。
+展开工作过程，再选择工具。失败和未完成的步骤在行尾注明。未知工具直接显示原始工具名称。详情增加引擎、消息序号和时间，方便核对调用及返回顺序。
 
-[显示规则](../../../packages/client-api/tool-details.mjs)处理 Host 即将返回的工具行、错误、审批理由和实时事件。客户端在生成卡片前也应用这些规则。工具详情识别结构化凭据字段、常见密钥和令牌、认证头、地址密码、私钥及部分命令参数。匹配的值显示为 `[redacted]`。已发送的用户消息在页面上默认遮盖匹配值，用户可以按消息切换显示。原始数据库和模型输入保留原文。自定义格式、未标记的短字符串和附件内容可能包含无法识别的敏感值。
+[显示规则](../../../packages/client-api/tool-details.mjs)处理 Host 即将返回的工具行、思考、错误、审批理由和实时事件。客户端在生成卡片前也应用这些规则。工具详情识别结构化凭据字段、常见密钥和令牌、认证头、地址密码、私钥及部分命令参数。匹配的值显示为 `[redacted]`。已发送的用户消息在页面上默认遮盖匹配值，用户可以按消息切换显示。原始数据库和模型输入保留原文。自定义格式、未标记的短字符串和附件内容可能包含无法识别的敏感值。
 
 从根目录执行 `node --test vora/apps/client/conversation/tool-details.test.mjs`。[测试](tool-details.test.mjs)将模拟 DSH 事件通过现有的 `eventRows` 写入临时伙伴数据库。关闭并重新打开数据库后，测试在 jsdom 中展开实际工具卡片，检查成功、失败、未知工具、敏感值遮盖和结果重写去重。实时事件另行检查游标与原始数据保持不变。

@@ -72,7 +72,6 @@
   .task-brand .task-wordmark > span img { width: 9px; height: 9px; }
 }
 
-.task-actions { display: flex; align-items: center; gap: 4px; }
 .task-page .pc-model-controls { display: flex; flex: 1; align-items: center; min-width: 0; gap: inherit; }
 .task-page .pc-model-controls > :first-child { margin-right: auto; }
 @container (width < 490px) {
@@ -94,7 +93,8 @@
 .task-page .pc-assistant > :last-child { margin-bottom: 0; }
 .task-page .pc-assistant :is(table,pre) { display: block; overflow: auto; }
 .task-page .pc-assistant :is(td,th) { border-bottom: 1px solid var(--vora-line); padding: 4px 8px; }
-.task-page .pc-assistant code { font-family: var(--vora-font-mono); }
+.task-page .pc-assistant code { font-family: var(--vora-font-mono); font-size: var(--vora-text); }
+.task-page .pc-assistant :not(pre) > code { padding: 2px 4px; border-radius: var(--vora-radius-xs); background: var(--vora-control); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .task-page .pc-assistant .pc-link { max-width: 100%; color: var(--vora-ink); text-decoration: underline; text-decoration-color: var(--vora-line-strong); text-underline-offset: 3px; white-space: normal; }
 .task-page .pc-question { max-height: 48vh; overflow-y: auto; }
 .task-page #approval code { display: block; font-family: var(--vora-font-mono); }

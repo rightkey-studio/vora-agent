@@ -9,9 +9,10 @@ import { buildTimeline } from '../../../packages/partners/ui/timeline.js'
 import { useGeneral } from '../general/index.jsx'
 import { disclosures } from '../general/preferences.mjs'
 import { Feedback } from '../tools/Feedback.jsx'
-import { DecisionLine, HostNote, Images, MessageActions, PartnerSide, QuoteBlock, WorkingLamp, WorkItem, WorkspaceChangesCard } from './Cards.mjs'
+import { DecisionLine, Doing, HostNote, Images, MessageActions, PartnerSide, QuoteBlock, WorkItem, WorkspaceChangesCard } from './Cards.mjs'
 import { presented, projectFile, saveDeliverable } from './files.mjs'
 import { turnFailure } from './turn-failure.mjs'
+import { turnEdges, workCopy } from './work-text.mjs'
 
 function Deliverable({ workspace, path, label, t, notify }) {
   const file = projectFile(workspace, path)
@@ -107,6 +108,12 @@ export function Timeline({ chat, chatId, store, onQuote, onJump, onRetry, onFail
   }, [showCodeView, workspaceTurns, items, hidden])
   const name = chat.partner?.name ?? 'Agent'
   const avatar = chat.partner ? <PartnerAvatar partner={chat.partner} /> : null
+  const turns = turnEdges(items, live, hidden)
+  const faceOf = item => turns.first.has(item.key) ? avatar : null
+  const liveFace = turns.open ? null : avatar
+  const previous = useMemo(() => new Map(chat.messages.map((row, index) => [row.id, chat.messages[index - 1]?.createdAt])), [chat.messages])
+  const startOf = message => previous.get(message.id) ?? message.createdAt ?? NaN
+  const copyText = text => { void navigator.clipboard.writeText(text).then(() => notify(t.copied), () => notify(t.failed)) }
   const props = { t, notify, workspace }
   const liveWork = live && items.at(-1)?.kind === 'work' && !chat.streaming?.text ? items.at(-1) : null
   const lastUser = chat.messages.findLast(row => row.role === 'user')
@@ -130,22 +137,21 @@ export function Timeline({ chat, chatId, store, onQuote, onJump, onRetry, onFail
               {content.files?.map((file, index) => <Attachment key={index} file={file} chatId={chatId} t={t} notify={notify} />)}
               {content.text && <div className="pc-user-text"><SentText text={content.text} lang={lang} /></div>}
             </Message>
-            <MessageActions onQuote={() => onQuote(message)} />
+            <MessageActions lang={lang} at={message.createdAt} onQuote={() => onQuote(message)} onCopy={() => copyText(content.text ?? '')} />
           </div>
           break
         case 'assistant':
-          row = <PartnerSide avatar={avatar} className="pc-row" data-role="assistant" data-seq={message.seq} id={'pc-message-' + message.id}>
+          row = <PartnerSide avatar={faceOf(item)} className="pc-row" data-role="assistant" data-seq={message.seq} id={'pc-message-' + message.id}>
             {content.text && <Message role="assistant"><MarkdownText {...props} text={content.text} /></Message>}
             {content.interrupted && <div className="pc-meta">{t.interrupted}</div>}
-            {content.text && <div className="task-actions">
-              <MessageActions onQuote={() => onQuote(message)} onCopy={() => { void navigator.clipboard.writeText(content.text).then(() => notify(t.copied), () => notify(t.failed)) }} />
+            {turns.last.has(key) && <MessageActions lang={lang} at={message.createdAt} onQuote={() => onQuote(message)} onCopy={() => copyText(content.text)}>
               <Feedback lang={lang} chatId={chatId} seq={message.seq} />
-            </div>}
+            </MessageActions>}
           </PartnerSide>
           break
         case 'work':
-          row = <PartnerSide>
-            <WorkItem item={item} live={item === liveWork} transcript={preferences.transcript} codeView={preferences.codeView}
+          row = <PartnerSide avatar={faceOf(item)}>
+            <WorkItem item={item} live={item === liveWork} lang={lang} startOf={startOf} transcript={preferences.transcript} codeView={preferences.codeView}
               expanded={expanded.get(key).open} onExpanded={open => setOverrides(prev => new Map(prev).set(key, { current: expanded.get(key).current, open }))}
               streamingReasoning={item === liveWork && Boolean(chat.streaming?.reasoning)} partnerName={name} store={store} chatId={chatId} />
             {presented(item.steps).map(path => <Deliverable {...props} key={path} path={path} label={path.split(/[\\/]/).at(-1)} />)}
@@ -153,7 +159,7 @@ export function Timeline({ chat, chatId, store, onQuote, onJump, onRetry, onFail
           break
         case 'approval':
         case 'question':
-          row = <PartnerSide><DecisionLine item={item} partnerName={name} /></PartnerSide>
+          row = <PartnerSide avatar={faceOf(item)}><DecisionLine item={item} partnerName={name} /></PartnerSide>
           break
         default:
           if (item.kind === 'error' && content.kind === 'turn-failed') {
@@ -165,18 +171,18 @@ export function Timeline({ chat, chatId, store, onQuote, onJump, onRetry, onFail
               ? <div className="pc-divider" role="separator" data-seq={message.seq} aria-label={title}><span>{title}</span></div>
               : <PartnerSide><HostNote item={item} partnerName={name} onFailureAction={onFailureAction}
                 onRetry={last ? () => onRetry(lastUser) : undefined}
-                onCopy={text => { void navigator.clipboard.writeText(text).then(() => notify(t.copied), () => notify(t.failed)) }} /></PartnerSide>
+                onCopy={copyText} /></PartnerSide>
           } else row = <HostNote item={item} partnerName={name} onFailureAction={onFailureAction} />
           break
       }
       return <React.Fragment key={key}>{row}{renderChanges(changes)}</React.Fragment>
     })}
     {renderChanges(trailingTurns)}
-    {chat.streaming?.text && <PartnerSide avatar={avatar}>
+    {chat.streaming?.text && <PartnerSide avatar={liveFace} className="pc-row" data-role="assistant">
       <Message role="stream"><MarkdownText {...props} text={chat.streaming.text} /></Message>
     </PartnerSide>}
-    {live && !chat.streaming?.text && !liveWork && !chat.interactions.length && <PartnerSide avatar={avatar}>
-      <div className="pc-pending"><WorkingLamp label={t.replying} />{t.replying}</div>
+    {live && !chat.streaming?.text && !liveWork && !chat.interactions.length && <PartnerSide avatar={liveFace}>
+      <div className="pc-pending" role="status"><Doing verb={chat.streaming?.reasoning ? workCopy[lang].thinking : t.replying} busy /></div>
     </PartnerSide>}
   </>
 }
