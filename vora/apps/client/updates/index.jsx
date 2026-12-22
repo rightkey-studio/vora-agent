@@ -10,15 +10,13 @@ import { SETTINGS_CSS } from 'vora-preferences:controls'
 import { version as running } from '../../../release.json'
 import { Button, Dialog, Select, Tooltip } from '../../../packages/ui/index.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
+import { useGateClear } from '../gate.mjs'
 import './updates.css'
 
 // The Hub stylesheets define their colour variables on these classes, so every surface here carries one of them.
 const STYLES = SETTINGS_CSS + UPDATES_CSS
 const DISMISSED_KEY = 'vora-agent.update-card.dismissed'
 const SEEN_KEY = 'vora-agent.whats-new.seen'
-// The login stage covers the window; a dialog opened under it would take its pointer and focus (dsh-vora contract.js).
-const GATE_BOOT_ID = 'vora-gate-boot'
-const GATE_OPEN_ATTRIBUTE = 'data-vora-gate'
 
 const labels = {
   zh: {
@@ -135,19 +133,6 @@ function readStorage(key) {
 
 function writeStorage(key, value) {
   try { localStorage.setItem(key, value) } catch (error) { console.error('[updates] storage:', error) }
-}
-
-function useGateClear() {
-  const clear = () => document.getElementById(GATE_BOOT_ID) === null && !document.documentElement.hasAttribute(GATE_OPEN_ATTRIBUTE)
-  const [isClear, setClear] = useState(clear)
-  useEffect(() => {
-    const observer = new MutationObserver(() => setClear(clear()))
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: [GATE_OPEN_ATTRIBUTE] })
-    observer.observe(document.body, { childList: true })
-    setClear(clear())
-    return () => observer.disconnect()
-  }, [])
-  return isClear
 }
 
 /** The one action an update view calls for, or null while the desktop is busy with it. */
