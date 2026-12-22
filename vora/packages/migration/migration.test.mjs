@@ -15,9 +15,9 @@ import {
 } from './index.mjs'
 import { detectPendingOperations, rmWithRetry } from './lock.mjs'
 import { verifyAssistantIntegrity } from './verify.mjs'
-import { PartnerDatabase } from '../dsh-assistant/core/partners/database.js'
-import { WorkbenchStore } from '../dsh-workbench/dsh/model/store.js'
-import { Workbench } from '../dsh-workbench/dsh/model/workbench.js'
+import { PartnerDatabase } from '../partners/core/partners/database.js'
+import { WorkbenchStore } from '../app-workbench/model/store.js'
+import { Workbench } from '../app-workbench/model/workbench.js'
 import { NewsStore } from '../dsh-news/dsh/store.js'
 
 async function withTempWorkspace(fn) {

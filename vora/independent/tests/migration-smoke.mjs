@@ -22,6 +22,8 @@ import { WorkbenchStore } from '../../packages/app-workbench/model/store.js'
 import { Workbench } from '../../packages/app-workbench/model/workbench.js'
 import { NewsStore } from '../../packages/dsh-news/dsh/store.js'
 import { createWorkbenchApp } from '../../packages/app-workbench/index.mjs'
+import { createPartnerRpc } from '../../packages/partners/index.mjs'
+import { createPartnersHost } from '../../packages/runtime-adapter/partners-host.mjs'
 
 const FIXTURE_ROUTE = { engine: 'dsh', preset: 'standard', provider: 'hx-mig-stub', model: 'hx-mig-model' }
 
@@ -167,7 +169,7 @@ async function runHostChild(runtime, partnerId, canonicalSessionId) {
     const ctx = app.ctx
     await ctx.loader.await()
 
-    // Install offline stub LLM adapter & owner admission probe.
+    // Install offline stub LLM adapter.
     const anchor = join(runtime, 'node_modules', '@deepseek-ai', 'dsh', 'package.json')
     const { LlmAdapter } = await import(pathToFileURL(createRequire(anchor).resolve('@deepseek-ai/dsh-llm')).href)
     class OfflineAdapter extends LlmAdapter {
@@ -182,38 +184,14 @@ async function runHostChild(runtime, partnerId, canonicalSessionId) {
     }
     await ctx.plugin({
       name: 'vora-migration-smoke-probe',
-      inject: ['connection', 'webServer', 'llm'],
+      inject: ['llm'],
       apply(scope) {
         scope.llm.registerAdapter([FIXTURE_ROUTE.provider], new OfflineAdapter())
-        scope.effect(() => scope.webServer.register({
-          name: 'migration-probe-admission',
-          kind: 'exact',
-          path: '/',
-          handler(req, res) {
-            if (scope.connection.authorizeIndex(req, res)) { res.writeHead(204); res.end() }
-          },
-        }), 'admit migration smoke')
       },
     })
 
-    const origin = ctx.webServer.getOrigin()
-    const admission = await fetch(ctx.connection.authenticatedUrl(origin + '/'), { redirect: 'manual' })
-    assert.equal(admission.status, 303)
-    const cookie = admission.headers.get('set-cookie')?.split(';')[0]
-    assert(cookie, 'missing owner cookie')
-
-    async function rpc(channel, method, payload = {}) {
-      const res = await fetch(`${origin}/${channel}/${method}`, {
-        method: 'POST',
-        headers: { origin, cookie, 'content-type': 'application/json' },
-        body: JSON.stringify({ type: 'client-request', rpcId: randomUUID(), method, payload }),
-        signal: AbortSignal.timeout(15000),
-      })
-      assert.equal(res.status, 200, `${channel}/${method}`)
-      const body = await res.json()
-      assert.equal(body.result?.ok, true, `${channel}/${method} failed: ${JSON.stringify(body.result?.error)}`)
-      return body.result.value
-    }
+    const partners = createPartnersHost({ ctx })
+    const rpc = createPartnerRpc(partners)
 
     // 1. Verify migrated workbench space is intact.
     const workbench = createWorkbenchApp({ pluginsRoot: process.env.DSH_PLUGINS_HOME })
@@ -226,7 +204,7 @@ async function runHostChild(runtime, partnerId, canonicalSessionId) {
     assert.ok(shell.spaces.some(s => s.key === 'M0S'), 'migrated workbench space M0S not found')
 
     // 2. Verify migrated partner & session exist, then continue the old session.
-    const { registry, conductor } = ctx.get('assistantPartners')
+    const { registry, conductor } = partners
     const partner = registry.get(partnerId)
     assert.equal(partner.id, partnerId)
     assert.equal(partner.canonicalSessionId, canonicalSessionId)
@@ -235,7 +213,7 @@ async function runHostChild(runtime, partnerId, canonicalSessionId) {
     const stop = conductor.subscribe(partnerId, event => { if (event.type === 'turn-end') done(event) })
     const timer = setTimeout(() => done({ outcome: 'timeout' }), 30000)
     try {
-      await rpc('dsh-assistant', 'partners/send', { chatId: partnerId, clientId: randomUUID(), text: 'continue after migration' })
+      await rpc('partners/send', { chatId: partnerId, clientId: randomUUID(), text: 'continue after migration' })
       const turnEnd = await promise
       assert.equal(turnEnd.outcome, 'completed', JSON.stringify({ turnEnd, messages: registry.messages(canonicalSessionId) }))
     } finally {
@@ -249,7 +227,7 @@ async function runHostChild(runtime, partnerId, canonicalSessionId) {
     await agent.whenIdle()
     await ctx.sessions.flush(agent.session)
 
-    const chat = await rpc('dsh-assistant', 'partners/chat', { chatId: partnerId })
+    const chat = await rpc('partners/chat', { chatId: partnerId })
     assert.equal(chat.messages.length, 2)
     assert.ok(JSON.stringify(chat.messages[1]).includes('migrated-session-continued-ok'))
 
@@ -261,7 +239,7 @@ async function runHostChild(runtime, partnerId, canonicalSessionId) {
     const stopTask = conductor.subscribe(newTask.id, event => { if (event.type === 'turn-end') resolveTask(event) })
     const taskTimer = setTimeout(() => resolveTask({ outcome: 'timeout' }), 30000)
     try {
-      await rpc('dsh-assistant', 'partners/send', { chatId: newTask.id, clientId: randomUUID(), text: 'save new task after migration' })
+      await rpc('partners/send', { chatId: newTask.id, clientId: randomUUID(), text: 'save new task after migration' })
       assert.equal((await taskDone).outcome, 'completed')
     } finally {
       clearTimeout(taskTimer)
@@ -273,7 +251,7 @@ async function runHostChild(runtime, partnerId, canonicalSessionId) {
       await taskAgent.whenIdle()
       await ctx.sessions.flush(taskAgent.session)
     }
-    const tasksList = await rpc('dsh-assistant', 'tasks/list')
+    const tasksList = await rpc('tasks/list', {})
     assert.ok(tasksList.tasks.some(t => t.id === newTask.id), 'new task was not saved')
 
     writeFileSync(join(root, 'host-smoke-report.json'), JSON.stringify({
