@@ -51,6 +51,10 @@ export function modelAccount({ request }) {
         const providers = []
         if (catalog.configured) providers.push('deepseek-official')
         if (signedIn) providers.push('deepseek-account')
+        // A provider from the configuration file may leave its models to the engine.
+        for (const entry of catalog.entries) {
+          if (entry.name !== 'deepseek-official' && entry.configured !== false && !entry.models.length) providers.push(entry.name)
+        }
         const entries = [...catalog.entries]
         const models = providers.map(async provider => {
           const models = await request('execution/models', { provider }).catch(() => [])

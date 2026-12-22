@@ -76,8 +76,12 @@ function Highlight() {
   return <span ref={layer} aria-hidden="true" className="vora-highlight" />
 }
 
-/** Select using the existing Assistant popper geometry and Radix input handling. */
+/** Select using the existing Assistant popper geometry and Radix input handling. An option may be a group: `{ label, options }`. */
 export function Select({ options, value, onValueChange, placeholder, disabled, className, side = 'bottom', align = 'end', ...props }) {
+  const choice = item => <Choice.Item className="vora-item" data-menu-row="" key={item.value} value={item.value} disabled={item.disabled}>
+    <Choice.ItemText>{item.label}</Choice.ItemText>
+    <Choice.ItemIndicator><Icon name="check" size={14} /></Choice.ItemIndicator>
+  </Choice.Item>
   return <Choice.Root value={value} onValueChange={onValueChange} disabled={disabled}>
     <Choice.Trigger className={classes('vora-select', className)} {...props}>
       <span><Choice.Value placeholder={placeholder} /></span>
@@ -87,10 +91,9 @@ export function Select({ options, value, onValueChange, placeholder, disabled, c
       <Choice.Content className="vora-pop vora-menu vora-options" position="popper" side={side} align={align} sideOffset={6} collisionPadding={12}>
         <Choice.Viewport className="vora-options-list">
           <Highlight />
-          {options.map(item => <Choice.Item className="vora-item" data-menu-row="" key={item.value} value={item.value} disabled={item.disabled}>
-            <Choice.ItemText>{item.label}</Choice.ItemText>
-            <Choice.ItemIndicator><Icon name="check" size={14} /></Choice.ItemIndicator>
-          </Choice.Item>)}
+          {options.map((item, index) => item.options ? <Choice.Group key={'group-' + index}>
+            <Choice.Label className="vora-menu-label">{item.label}</Choice.Label>{item.options.map(choice)}
+          </Choice.Group> : choice(item))}
         </Choice.Viewport>
       </Choice.Content>
     </Choice.Portal>
@@ -184,7 +187,7 @@ export const ScrollArea = forwardRef(function ScrollArea({ className, children, 
  * @param {object} props `options` are `{ value, label }`; `label` names the group.
  * @returns {React.ReactElement} A radio group with a sliding thumb under the chosen option.
  */
-export function Segmented({ options, value, onValueChange, label, disabled, className }) {
+export function Segmented({ options, value, onValueChange, label, disabled, className, id }) {
   const track = useRef(null)
   useLayoutEffect(() => {
     const chosen = track.current.querySelector('[aria-checked="true"]')
@@ -199,7 +202,7 @@ export function Segmented({ options, value, onValueChange, label, disabled, clas
     onValueChange(next.value)
     track.current.querySelector(`[data-value="${CSS.escape(next.value)}"]`)?.focus()
   }
-  return <div ref={track} role="radiogroup" aria-label={label} className={classes('vora-segmented', className)} onKeyDown={onKeyDown}>
+  return <div ref={track} id={id} role="radiogroup" aria-label={label} className={classes('vora-segmented', className)} onKeyDown={onKeyDown}>
     <span className="vora-segmented-thumb" aria-hidden="true" />
     {options.map(item => <button key={item.value} type="button" role="radio" data-value={item.value} aria-checked={item.value === value}
       tabIndex={item.value === value ? 0 : -1} disabled={disabled} onClick={() => { if (item.value !== value) onValueChange(item.value) }}>{item.label}</button>)}

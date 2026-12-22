@@ -10,7 +10,7 @@ const { outputFiles } = await build({
     import React from 'react'
     import { createRoot } from 'react-dom/client'
     import { GeneralProvider, General, generalSettings } from './index.jsx'
-    import { Dialog } from '../../../packages/ui/index.jsx'
+    import { Dialog, UIProvider } from '../../../packages/ui/index.jsx'
     const root = createRoot(document.getElementById('root'))
     const onCommand = action => { window.commands.push(action); return action !== 'closePage' }
     function Page() {
@@ -27,7 +27,7 @@ const { outputFiles } = await build({
       </GeneralProvider>
     }
     window.dispose = () => root.unmount()
-    root.render(<Page />)
+    root.render(<UIProvider><Page /></UIProvider>)
   ` },
   bundle: true, write: false, format: 'iife', outdir: 'test', minify: true,
   loader: { '.ttf': 'file', '.woff2': 'file' },
@@ -92,6 +92,8 @@ test('global dispatch consumes only handled commands and leaves composition and 
   assert.deepEqual(window.commands, ['fullscreen', 'closePage'])
   assert.equal(key('compose', 'Slash'), false)
   await until(() => id('shortcuts-search'))
+  // The close button's tooltip leaves once focus has settled in the search field.
+  await until(() => window.document.activeElement === id('shortcuts-search') && !window.document.querySelector('[role=tooltip]'))
   assert.equal(key('shortcuts-search', 'KeyB'), true)
   key('shortcuts-search', 'Escape')
   await until(() => !id('shortcuts-search'))

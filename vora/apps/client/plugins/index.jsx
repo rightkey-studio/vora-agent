@@ -1,16 +1,17 @@
-/** Vora Hub plugin cards with local installation and a grouped engine inventory. */
+/** Engine run settings, the grouped component inventory and locally installed plugins. */
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { PluginCard, SETTINGS_CSS, zh, en } from 'vora-preferences:controls'
 import { PLUGIN_GROUPS } from 'vora-plugins:groups'
-import { Button, Dialog, Select, Tooltip } from '../../../packages/ui/index.jsx'
+import { Button, Dialog, Input, Segmented, Select } from '../../../packages/ui/index.jsx'
+import { SettingAlert, SettingGroup, SettingItem, SettingRow, Switch } from '../../../packages/ui/settings.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 import './plugins.css'
 
 const request = (method, payload = {}) => window.vora.request('plugins/' + method, payload)
 const titles = {
   zh: {
-    vora: 'Vora 插件', engine: 'DSH 内置', install: '安装本地插件', installed: '本地插件', remove: '卸载',
-    enabled: '已启用', disabled: '已停用', enable: '启用', disable: '停用', cancel: '取消',
+    view: '引擎组件视图', run: '运行设置', engine: '组件', install: '安装本地插件', installed: '本地插件', remove: '卸载',
+    enabled: '已启用', disabled: '已停用', enable: '启用', disable: '停用', toggle: '启停', cancel: '取消',
     applied: '插件状态已更新', restart: '设置已保存。请退出并重新打开 Vora Agent 使更改生效。',
     keep: '卸载会移除插件代码，已保存的配置和数据会保留。', retry: '重新加载',
     failed: '操作未完成，请重新加载并检查插件状态。', conflict: '插件或设置已发生变化，请重新加载后再修改。',
@@ -20,16 +21,16 @@ const titles = {
     manifest: '无法安装。请选择带有有效清单和入口的插件目录。', 'unsafe-files': '插件包含链接、超限文件或不支持的文件。',
     'activation-failed': '插件启动失败，已停用。请检查兼容性或重新安装。',
     'startup-interrupted': '上次启动过程中断，已停用新插件。可重新启用或卸载。',
-    apps: '插件应用', extensions: '扩展能力', inactive: '未运行', search: '搜索内置插件', loading: '正在读取插件…',
-    empty: '暂无内置插件。', emptySearch: '没有匹配的插件。',
-    failedTitle: '启动失败的插件', failedSubtitle: '以下内置插件在当前运行中启动失败',
-    presetTitle: '会话插件', presetSubtitle: '由 Agent 预设按会话组成',
+    apps: '插件应用', extensions: '扩展能力', inactive: '未运行', search: '搜索组件', loading: '正在读取组件…',
+    empty: '暂无组件', emptySearch: '没有匹配的组件',
+    failedTitle: '启动失败', failedSubtitle: '本次运行中没有启动成功的组件',
+    presetTitle: '会话组件', presetSubtitle: '由 Agent 预设决定，每个会话各自加载',
     switcherLabel: '选择要查看的 Agent 预设',
     presetOptionDefault: '{name}（默认）', presetOptionBroken: '{name}（加载失败）',
-    globalTitle: '全局插件', globalSubtitle: '系统与所有会话共用',
+    globalTitle: '全局组件', globalSubtitle: '所有会话共用，停用后重启生效',
     presetProvidedDetail: '全局已停用，由 Agent 预设按会话提供', enabledIn: '启用于',
     matchesInOtherPresets: '其他预设中还有 {count} 个匹配：',
-    conditionalTag: '条件启用', presetEnabledTag: '预设中启用', failedTag: '启动失败',
+    restartTag: '重启后生效', conditionalTag: '条件启用', presetEnabledTag: '由预设启用', failedTag: '启动失败',
     moduleLabel: '完整名称', fromPreset: '来自', condition: '禁用条件',
     configuration: '配置状态', runtime: '运行状态', diagnostic: '错误信息',
     metadataError: '包元信息错误：{error}',
@@ -39,8 +40,8 @@ const titles = {
     readonly_unaddressable: '该条目不由 Profile 补丁管理，为只读状态。',
   },
   en: {
-    vora: 'Vora plugins', engine: 'Built into DSH', install: 'Install local plugin', installed: 'Local plugins', remove: 'Uninstall',
-    enabled: 'Enabled', disabled: 'Disabled', enable: 'Enable', disable: 'Disable', cancel: 'Cancel',
+    view: 'Engine components view', run: 'Run settings', engine: 'Components', install: 'Install local plugin', installed: 'Local plugins', remove: 'Uninstall',
+    enabled: 'Enabled', disabled: 'Disabled', enable: 'Enable', disable: 'Disable', toggle: 'Toggle ', cancel: 'Cancel',
     applied: 'Plugin state updated', restart: 'Saved. Quit and reopen Vora Agent to apply the change.',
     keep: 'Uninstalling removes the code and keeps the saved settings and data.', retry: 'Reload',
     failed: 'The operation did not complete. Reload to check the plugin state.', conflict: 'The plugin or settings changed. Reload before editing.',
@@ -50,16 +51,16 @@ const titles = {
     manifest: 'Select a plugin directory with a valid manifest and entry point.', 'unsafe-files': 'The package contains links, large files or unsupported files.',
     'activation-failed': 'Startup failed. The plugin is disabled. Check compatibility or reinstall it.',
     'startup-interrupted': 'Startup was interrupted. The new plugin was disabled. Enable it again or uninstall it.',
-    apps: 'Plugin apps', extensions: 'Extensions', inactive: 'Inactive', search: 'Search built-in plugins', loading: 'Loading plugins…',
-    empty: 'No built-in plugins are available.', emptySearch: 'No matching plugins.',
-    failedTitle: 'Failed plugins', failedSubtitle: 'Built-in plugins that failed to start in this run',
-    presetTitle: 'Session plugins', presetSubtitle: 'Composed per session by agent presets',
+    apps: 'Plugin apps', extensions: 'Extensions', inactive: 'Inactive', search: 'Search components', loading: 'Loading components…',
+    empty: 'No components', emptySearch: 'No matching components',
+    failedTitle: 'Failed to start', failedSubtitle: 'Components that did not start in this run',
+    presetTitle: 'Session components', presetSubtitle: 'Composed per session by agent presets',
     switcherLabel: 'Choose the agent preset to inspect',
     presetOptionDefault: '{name} (default)', presetOptionBroken: '{name} (failed to load)',
-    globalTitle: 'Global plugins', globalSubtitle: 'Shared by the system and every session',
+    globalTitle: 'Global components', globalSubtitle: 'Shared by every session. Changes apply after a restart',
     presetProvidedDetail: 'Disabled globally; agent presets provide it per session', enabledIn: 'Enabled in',
     matchesInOtherPresets: '{count} more matches in other presets:',
-    conditionalTag: 'Conditional', presetEnabledTag: 'Via presets', failedTag: 'Failed',
+    restartTag: 'Restart to apply', conditionalTag: 'Conditional', presetEnabledTag: 'Via presets', failedTag: 'Failed',
     moduleLabel: 'Module', fromPreset: 'From', condition: 'Disabled when',
     configuration: 'Configuration', runtime: 'Status', diagnostic: 'Error',
     metadataError: 'Package metadata error: {error}',
@@ -134,59 +135,27 @@ function readOnlyNote(reason, t) {
   return ''
 }
 
-function StateTag({ kind, label }) {
-  if (kind === 'enabled') return null
-  return <span className="builtin-tag" data-tone={kind}>{label}</span>
+/** One component: its name and what it does, a state only when it needs saying, and its details in place. */
+function ComponentRow({ rowKey, moduleName, title, description, metadataError, entryId, status, action, ariaLabel, expanded, onToggle, children }) {
+  return <SettingItem name={title} sub={description} status={status} action={action} label={ariaLabel}
+    open={expanded === rowKey} onOpenChange={() => onToggle(rowKey)}
+    data-plugin-entry={entryId ?? undefined} data-plugin-module={moduleName || undefined}>
+    {metadataError && <p className="builtin-note" data-tone="error" role="status" data-package-meta-error="">{metadataError}</p>}
+    {children}
+  </SettingItem>
 }
 
-function BuiltinCard({
-  rowKey, moduleName, title, description, metadataError, entryId, trailing, ariaLabel, failed, expanded, onToggle, children,
-}) {
-  const open = expanded === rowKey
-  const detailId = 'builtin-details-' + encodeURIComponent(rowKey)
-  const descriptionId = useId()
-  return (
-    <li
-      className="builtin-card"
-      data-plugin-entry={entryId ?? undefined}
-      data-plugin-module={moduleName || undefined}
-      data-failed={failed ? 'true' : undefined}
-      data-open={open ? 'true' : undefined}
-    >
-      <button
-        type="button"
-        className="builtin-card-toggle"
-        aria-expanded={open}
-        aria-controls={detailId}
-        aria-label={ariaLabel}
-        aria-describedby={description ? descriptionId : undefined}
-        onClick={() => onToggle(rowKey)}
-      >
-        <span className="builtin-card-main">
-          <strong className="builtin-card-title" title={moduleName || title}>{title}</strong>
-          <span className="builtin-card-trailing">
-            {trailing}
-            <Icon name="chevronDown" size={14} className="builtin-chevron" />
-          </span>
-        </span>
-        {description && <span className="builtin-card-desc" id={descriptionId}>{description}</span>}
-        {idAddsToTitle(entryId, title) && (
-          <span className="builtin-card-meta">
-            <code className="builtin-card-id" title={entryId}>{entrySubtitle(entryId)}</code>
-          </span>
-        )}
-      </button>
-      {metadataError && <p className="builtin-broken-note" role="status" data-package-meta-error="">{metadataError}</p>}
-      {open && <div className="builtin-card-details" id={detailId}>{children}</div>}
-    </li>
-  )
+function FoldTitle({ open, controls, count, onClick, children }) {
+  return <button type="button" className="builtin-group-toggle" aria-expanded={open} aria-controls={controls} onClick={onClick}>
+    <Icon name="chevronDown" size={14} className="builtin-chevron" />{children}<span className="builtin-group-count">{count}</span>
+  </button>
 }
 
 function CardFacts({ moduleName, moduleLabel, entryId, facts }) {
   return <>
-    {entryId && <code className="builtin-entry-value" data-loader-entry="">{entryId}</code>}
     <dl className="builtin-details">
-      {moduleName && <div><dt>{moduleLabel}</dt><dd>{moduleName}</dd></div>}
+      {entryId && <div><dt>ID</dt><dd><code data-loader-entry="">{entryId}</code></dd></div>}
+      {moduleName && <div><dt>{moduleLabel}</dt><dd><code>{moduleName}</code></dd></div>}
       {facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
     </dl>
   </>
@@ -197,7 +166,6 @@ function BuiltinCatalog({ catalog, lang, t, busy, restartPending, onToggleBuilti
   const [filter, setFilter] = useState('')
   const [expanded, setExpanded] = useState(null)
   const [chosenPreset, setChosenPreset] = useState(null)
-  const [failedOpen, setFailedOpen] = useState(true)
   const [presetOpen, setPresetOpen] = useState(null)
   const [globalOpen, setGlobalOpen] = useState(null)
 
@@ -236,7 +204,6 @@ function BuiltinCatalog({ catalog, lang, t, busy, restartPending, onToggleBuilti
   const otherMatchCount = otherPresetMatches
     .reduce((total, preset) => total + (preset.rows ?? []).filter(row => matchesQuery(row, normalizedQuery, lang)).length, 0)
 
-  const failedEffectiveOpen = searching || failedOpen
   const presetEffectiveOpen = searching || (presetOpen ?? true)
   const globalEffectiveOpen = searching || (globalOpen ?? (presets.length === 0))
   const nothingMatches = searching && filteredFailed.length === 0 && filteredRegular.length === 0
@@ -250,10 +217,10 @@ function BuiltinCatalog({ catalog, lang, t, busy, restartPending, onToggleBuilti
     const failed = row.fiberPhase === 'failed'
     const stateText = failed ? t.failedTag
       : row.enabled === true ? t.enabled : row.enabled === false ? t.disabled : t.conditionalTag
-    const kind = failed ? 'failed' : row.enabled === true ? 'enabled' : row.enabled === false ? 'disabled' : 'conditional'
+    const status = failed ? [stateText, 'error'] : row.enabled === true ? null : [stateText, row.enabled === false ? 'off' : 'warn']
     const aria = idAddsToTitle(row.entryId, title) ? `${title}, ${row.entryId}, ${stateText}` : `${title}, ${stateText}`
     return (
-      <BuiltinCard
+      <ComponentRow
         key={key}
         rowKey={key}
         moduleName={row.moduleName}
@@ -261,11 +228,10 @@ function BuiltinCatalog({ catalog, lang, t, busy, restartPending, onToggleBuilti
         description={description}
         metadataError={row.meta?.error ? t.metadataError.replace('{error}', row.meta.error) : undefined}
         entryId={row.entryId ?? null}
-        failed={failed}
         expanded={expanded}
         onToggle={toggleRow}
         ariaLabel={aria}
-        trailing={<StateTag kind={kind} label={stateText} />}
+        status={status}
       >
         <CardFacts
           moduleName={row.moduleName}
@@ -278,7 +244,7 @@ function BuiltinCatalog({ catalog, lang, t, busy, restartPending, onToggleBuilti
             ...(row.condition ? [[t.condition, <code key="cond">{row.condition}</code>]] : []),
           ]}
         />
-      </BuiltinCard>
+      </ComponentRow>
     )
   }
 
@@ -290,7 +256,6 @@ function BuiltinCatalog({ catalog, lang, t, busy, restartPending, onToggleBuilti
     const failed = entry.fiberPhase === 'failed'
     const stateText = failed ? t.failedTag
       : providers ? t.presetEnabledTag : (entry.enabled ? t.enabled : t.disabled)
-    const kind = failed ? 'failed' : providers ? 'preset' : entry.enabled ? 'enabled' : 'disabled'
     const aria = idAddsToTitle(entryId, title) ? `${title}, ${entryId}, ${stateText}` : `${title}, ${stateText}`
     const needsRestart = Boolean(entryId && restartPending.has(entryId)) || (!failed && entry.enabled !== Boolean(entry.active))
     const phase = entry.fiberPhase ?? (entry.active ? 'active' : null)
@@ -305,8 +270,11 @@ function BuiltinCatalog({ catalog, lang, t, busy, restartPending, onToggleBuilti
           ...(entry.diagnostic ? [[t.diagnostic, entry.diagnostic]] : []),
         ]
     const roNote = readOnlyNote(entry.readOnlyReason, t)
+    const moving = entry.enabled && ['pending', 'loading', 'unloading'].includes(phase)
+    const status = failed ? [stateText, 'error'] : needsRestart ? [t.restartTag, 'warn'] : moving ? [phaseLabel(phase, t), 'off'] : providers ? [stateText, 'off'] : null
+    const manageable = Boolean(entry.manageable && entryId)
     return (
-      <BuiltinCard
+      <ComponentRow
         key={key}
         rowKey={key}
         moduleName={moduleName}
@@ -314,150 +282,64 @@ function BuiltinCatalog({ catalog, lang, t, busy, restartPending, onToggleBuilti
         description={description}
         metadataError={entry.meta?.error ? t.metadataError.replace('{error}', entry.meta.error) : undefined}
         entryId={entryId}
-        failed={failed}
         expanded={expanded}
         onToggle={toggleRow}
         ariaLabel={aria}
-        trailing={<>
-          {entry.enabled && ['pending', 'loading', 'unloading'].includes(phase) && (
-            <Tooltip label={phaseLabel(phase, t)}><span className="builtin-phase-dot" role="img" data-phase={phase} aria-label={phaseLabel(phase, t)} /></Tooltip>
-          )}
-          <StateTag kind={kind} label={stateText} />
-        </>}
+        status={status}
+        action={<Switch label={t.toggle + title} checked={entry.enabled} busy={busy} disabled={!manageable}
+          reason={manageable ? undefined : roNote || t.readonly_unaddressable} onChange={enabled => onToggleBuiltin(entryId, enabled)} />}
       >
         <CardFacts moduleName={moduleName} moduleLabel={t.moduleLabel} entryId={entryId} facts={facts} />
-        {entry.manageable && entryId ? (
-          <div className="builtin-actions">
-            <Button
-              size="sm"
-              variant={entry.enabled ? 'secondary' : 'primary'}
-              disabled={busy}
-              onClick={() => onToggleBuiltin(entryId, !entry.enabled)}
-            >
-              {entry.enabled ? t.disable : t.enable}
-            </Button>
-          </div>
-        ) : (roNote && <p className="builtin-readonly-note">{roNote}</p>)}
-        {needsRestart && <p role="status" className="builtin-restart-note">{t.restart}</p>}
-      </BuiltinCard>
+        {needsRestart && <p role="status" className="builtin-note" data-tone="warn">{t.restart}</p>}
+      </ComponentRow>
     )
   }
 
   return (
     <div className="builtin-catalog">
       <label className="builtin-search">
-        <Icon name="search" size={14} className="builtin-search-icon" />
-        <input
-          type="search"
-          className="dshp-input builtin-search-input"
-          aria-label={t.search}
-          placeholder={t.search}
-          value={filter}
-          onChange={event => setFilter(event.target.value)}
-        />
+        <Icon name="search" size={16} />
+        <Input type="search" aria-label={t.search} placeholder={t.search} value={filter} onChange={event => setFilter(event.target.value)} />
       </label>
 
-      {entries.length === 0 && presets.length === 0 && <p className="builtin-empty">{t.empty}</p>}
-      {nothingMatches && <p className="builtin-empty">{t.emptySearch}</p>}
+      {entries.length === 0 && presets.length === 0 && <p className="setting-empty">{t.empty}</p>}
+      {nothingMatches && <p className="setting-empty">{t.emptySearch}</p>}
 
-      {failedEntries.length > 0 && (!searching || filteredFailed.length > 0) && (
-        <section className="builtin-group" data-plugin-scope="failed">
-          <div className="builtin-group-head">
-            <button
-              type="button"
-              className="builtin-group-toggle"
-              aria-expanded={failedEffectiveOpen}
-              aria-controls={`${sectionId}-failed`}
-              onClick={() => setFailedOpen(!failedEffectiveOpen)}
-            >
-              <Icon name="chevronDown" size={14} className="builtin-chevron" />
-              <span className="builtin-group-title">{t.failedTitle}</span>
-              <span className="builtin-group-count">{filteredFailed.length}</span>
-            </button>
-          </div>
-          <p className="builtin-group-sub">{t.failedSubtitle}</p>
-          {failedEffectiveOpen && filteredFailed.length > 0 && (
-            <ul className="builtin-cards" id={`${sectionId}-failed`}>
-              {filteredFailed.map((entry, index) => renderGlobalRow(entry, index))}
-            </ul>
-          )}
-        </section>
+      {filteredFailed.length > 0 && (
+        <SettingGroup title={t.failedTitle} hint={t.failedSubtitle} data-plugin-scope="failed">
+          {filteredFailed.map((entry, index) => renderGlobalRow(entry, index))}
+        </SettingGroup>
       )}
 
-      {selected && (
-        <section className="builtin-group" data-plugin-scope="preset" data-preset-id={selected.id}>
-          <div className="builtin-group-head">
-            <button
-              type="button"
-              className="builtin-group-toggle"
-              aria-expanded={presetEffectiveOpen}
-              aria-controls={`${sectionId}-preset`}
-              onClick={() => setPresetOpen(!presetEffectiveOpen)}
-            >
-              <Icon name="chevronDown" size={14} className="builtin-chevron" />
-              <span className="builtin-group-title">{t.presetTitle}</span>
-              <span className="builtin-group-count">{selectedRows.length}</span>
-            </button>
-            <div className="builtin-group-end">
-              <Select
-                className="builtin-switcher"
-                aria-label={t.switcherLabel}
-                value={selected.id}
-                onValueChange={setChosenPreset}
-                options={presets.map(preset => ({ value: preset.id, label: presetLabel(preset, t, lang) }))}
-              />
-            </div>
-          </div>
-          <p className="builtin-group-sub">{t.presetSubtitle}</p>
-          {presetEffectiveOpen && (
-            <div className="builtin-group-body" id={`${sectionId}-preset`}>
-              {selected.broken && <p className="builtin-broken-note" role="alert">{selected.broken}</p>}
-              {selectedRows.length > 0 && (
-                <ul className="builtin-cards">
-                  {selectedRows.map((row, index) => renderPresetRow(selected, row, index))}
-                </ul>
-              )}
-              {otherMatchCount > 0 && (
-                <p className="builtin-hint">
-                  {t.matchesInOtherPresets.replace('{count}', String(otherMatchCount))}
-                  {otherPresetMatches.map(preset => (
-                    <button key={preset.id} type="button" className="builtin-jump" onClick={() => setChosenPreset(preset.id)}>
-                      {presetDisplayName(preset, lang)}
-                    </button>
-                  ))}
-                </p>
-              )}
-            </div>
-          )}
-        </section>
-      )}
-
-      {regularEntries.length > 0 && (
-        <section className="builtin-group" data-plugin-scope="global">
-          <div className="builtin-group-head">
-            <button
-              type="button"
-              className="builtin-group-toggle"
-              aria-expanded={globalEffectiveOpen}
-              aria-controls={`${sectionId}-global`}
-              onClick={() => setGlobalOpen(!globalEffectiveOpen)}
-            >
-              <Icon name="chevronDown" size={14} className="builtin-chevron" />
-              <span className="builtin-group-title">{t.globalTitle}</span>
-              <span className="builtin-group-count">{filteredRegular.length}</span>
-            </button>
-          </div>
-          <p className="builtin-group-sub">{t.globalSubtitle}</p>
-          {globalEffectiveOpen && filteredRegular.length > 0 && (
-            <ul className="builtin-cards" id={`${sectionId}-global`}>
-              {filteredRegular.map((entry, index) => renderGlobalRow(
-                entry,
-                index,
-                entry.enabled ? undefined : enabledIn.get(entry.moduleName),
+      {selected && !nothingMatches && (
+        <SettingGroup data-plugin-scope="preset" data-preset-id={selected.id} hint={t.presetSubtitle}
+          title={<FoldTitle open={presetEffectiveOpen} controls={`${sectionId}-preset`} count={selectedRows.length}
+            onClick={() => setPresetOpen(!presetEffectiveOpen)}>{t.presetTitle}</FoldTitle>}
+          action={<Select aria-label={t.switcherLabel} value={selected.id} onValueChange={setChosenPreset}
+            options={presets.map(preset => ({ value: preset.id, label: presetLabel(preset, t, lang) }))} />}>
+          {presetEffectiveOpen && <div id={`${sectionId}-preset`}>
+            {selected.broken && <SettingAlert>{selected.broken}</SettingAlert>}
+            {selectedRows.map((row, index) => renderPresetRow(selected, row, index))}
+            {otherMatchCount > 0 && <p className="setting-empty">
+              {t.matchesInOtherPresets.replace('{count}', String(otherMatchCount))}
+              {otherPresetMatches.map(preset => (
+                <Button key={preset.id} size="sm" variant="ghost" className="builtin-jump" onClick={() => setChosenPreset(preset.id)}>
+                  {presetDisplayName(preset, lang)}
+                </Button>
               ))}
-            </ul>
-          )}
-        </section>
+            </p>}
+          </div>}
+        </SettingGroup>
+      )}
+
+      {(searching ? filteredRegular : regularEntries).length > 0 && (
+        <SettingGroup data-plugin-scope="global" hint={t.globalSubtitle}
+          title={<FoldTitle open={globalEffectiveOpen} controls={`${sectionId}-global`} count={filteredRegular.length}
+            onClick={() => setGlobalOpen(!globalEffectiveOpen)}>{t.globalTitle}</FoldTitle>}>
+          {globalEffectiveOpen && <div id={`${sectionId}-global`}>
+            {filteredRegular.map((entry, index) => renderGlobalRow(entry, index, entry.enabled ? undefined : enabledIn.get(entry.moduleName)))}
+          </div>}
+        </SettingGroup>
       )}
     </div>
   )
@@ -466,7 +348,7 @@ function BuiltinCatalog({ catalog, lang, t, busy, restartPending, onToggleBuilti
 /** @param {object} props Shared locale and shell refresh callback. */
 export function Plugins({ lang, notify, onChange, children }) {
   const t = lang === 'en' ? titles.en : titles.zh
-  const [builtins, showBuiltins] = useState(true)
+  const [view, setView] = useState('run')
   const [catalog, display] = useState()
   const [busy, setBusy] = useState(false)
   const [error, report] = useState('')
@@ -532,48 +414,45 @@ export function Plugins({ lang, notify, onChange, children }) {
   const toggle = (name, enabled) => change(() => request('toggle', { name, enabled }))
   const placed = catalog?.plugins.filter(plugin => plugin.placement === 'plugins') ?? []
   const hasExtensions = placed.length > 0 || (catalog?.extensions?.length ?? 0) > 0
-  return <div className="vora-plugins dshp-section">
+  const loading = !catalog && !error && <p role="status" className="setting-empty">{t.loading}</p>
+  const views = [{ value: 'run', label: t.run }, { value: 'components', label: t.engine }, ...(hasExtensions ? [{ value: 'local', label: t.installed }] : [])]
+  return <div className="vora-plugins">
     <style>{SETTINGS_CSS}</style>
     <div className="plugin-toolbar">
-      {hasExtensions && <Button size="sm" id="plugins-vora" variant="ghost" aria-pressed={!builtins} onClick={() => showBuiltins(false)}>{t.installed}</Button>}
-      <Button size="sm" id="plugins-builtins" variant="ghost" aria-pressed={builtins} onClick={() => showBuiltins(true)}>{t.engine}</Button>
-      <Button id="plugins-install" size="sm" disabled={busy}
-        onClick={() => change(() => window.vora.request('desktop/choosePlugin', {})).catch(() => {})}>{t.install}</Button>
+      <Segmented id="plugins-view" label={t.view} value={view} options={views} onValueChange={setView} />
+      {view !== 'run' && <Button id="plugins-install" disabled={busy}
+        onClick={() => change(() => window.vora.request('desktop/choosePlugin', {})).catch(() => {})}>{t.install}</Button>}
     </div>
-    {error && <div role="alert" className="dshp-alert">{error} <Button size="sm" onClick={reload}>{t.retry}</Button></div>}
-    {!catalog && !error && <p role="status">{t.loading}</p>}
-    {catalog && (builtins ? <>
-      {children}
-      <BuiltinCatalog
-        catalog={catalog}
-        lang={lang}
-        t={t}
-        busy={busy}
-        restartPending={restartPending}
-        onToggleBuiltin={(entryId, enabled) => toggle(entryId, enabled).catch(() => {})}
-      />
-    </> : <div className="dshp-panel">
+    {error && view !== 'run' && <SettingAlert action={<Button size="sm" variant="ghost" onClick={reload}>{t.retry}</Button>}>{error}</SettingAlert>}
+    {view === 'run' && children}
+    {view === 'components' && (loading || catalog && <BuiltinCatalog
+      catalog={catalog}
+      lang={lang}
+      t={t}
+      busy={busy}
+      restartPending={restartPending}
+      onToggleBuiltin={(entryId, enabled) => toggle(entryId, enabled).catch(() => {})}
+    />)}
+    {view === 'local' && catalog && <div className="dshp-section">
       {PLUGIN_GROUPS.map(([id, , belongs]) => {
         const rows = placed.filter(belongs)
-        return rows.length ? <section key={id} className="dshp-layer" aria-label={t[id]}>
-          <h3 className="dshp-layer-heading">{t[id]}</h3>
+        return rows.length > 0 && <SettingGroup key={id} title={t[id]}>
           {rows.map(plugin => <React.Fragment key={plugin.id}>
             <PluginCard plugin={plugin} busy={busy || !plugin.manageable} t={lang === 'en' ? en : zh} rpc={rpc} renderSlot={() => null}
               onToggle={(_id, enabled) => toggle(plugin.package, enabled)} onSave={save} />
-            {plugin.active !== plugin.enabled && <span role="status" className="dshp-note">{t.restart}</span>}
+            {plugin.active !== plugin.enabled && <p role="status" className="builtin-note" data-tone="warn">{t.restart}</p>}
           </React.Fragment>)}
-        </section> : null
+        </SettingGroup>
       })}
-      {catalog.extensions.length > 0 && <section className="dshp-layer">
-        <h3 className="dshp-layer-heading">{t.installed}</h3>
-        {catalog.extensions.map(row => <div className="plugin-line" key={row.name}>
-          <span>{row.name} · {row.version}<br/>{row.issue ? t[row.issue] : row.active !== row.enabled ? t.restart : row.enabled ? t.enabled : t.disabled}</span>
-          {!placed.some(plugin => plugin.package === row.name) && <Button size="sm" disabled={busy}
-            onClick={() => toggle(row.name, !row.enabled).catch(() => {})}>{row.enabled ? t.disable : t.enable}</Button>}
-          <Button size="sm" variant="ghost" disabled={busy || row.enabled || row.active} onClick={() => setRemove(row.name)}>{t.remove}</Button>
-        </div>)}
-      </section>}
-    </div>)}
+      {catalog.extensions.length > 0 && <SettingGroup title={t.installed}>
+        {catalog.extensions.map(row => <SettingRow key={row.name} label={row.name} hint={row.version} error={row.issue && t[row.issue]}>
+          {!row.issue && row.active !== row.enabled && <span className="setting-status" data-tone="warn"><i aria-hidden="true" />{t.restartTag}</span>}
+          <Button variant="ghost" disabled={busy || row.enabled || row.active} onClick={() => setRemove(row.name)}>{t.remove}</Button>
+          {!placed.some(plugin => plugin.package === row.name) && <Switch label={t.toggle + row.name} checked={row.enabled} busy={busy}
+            onChange={enabled => toggle(row.name, enabled).catch(() => {})} />}
+        </SettingRow>)}
+      </SettingGroup>}
+    </div>}
     <Dialog open={!!remove} onOpenChange={open => { if (!open) setRemove() }} title={t.remove + ' ' + (remove ?? '')}
       description={t.keep} closeLabel={t.cancel} footer={<>
         <Button onClick={() => setRemove()}>{t.cancel}</Button>

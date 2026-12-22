@@ -9,14 +9,14 @@ Vora Agent 的设置导航依次为：通用、外观、个性化、模型供应
 | 页 | 内容 | 注册方 |
 | --- | --- | --- |
 | 通用 | Vora 账号（登录、退出、积分）、语言、开发者工具、通知（「暂未开放」占位） | dsh-vora 账号行；Hub 通知行；其余上游 |
-| 外观 | 主题模式（与标题同一行的浅色、深色、跟随系统三段选择，上游补丁 `appearance-segments`）、字体（上游 ui-theme）；「Vora 主题」卡片：开关即 dsh-theme 启停，关闭回到 DSH 官方外观，下面是壁纸与背景 | Hub |
+| 外观 | 主题模式（与标题同一行的浅色、深色、跟随系统三段选择，上游补丁 `appearance-segments`）、字体（上游 ui-theme）；壁纸与背景。主题始终开启，没有开关 | Hub |
 | 个性化 | 个人助理（dsh-assistant 的主任务与伙伴规则）、Agent 预设（上游） | Hub、上游 |
 | 模型供应商 | 上游模型页，含 Vora 账号与本地引擎；DeepSeek 登录也在这里，不再有单独的「账号与余额」页 | 上游、dsh-vora |
 | 语音通话 | dsh-call 卡片 | Hub（id `voice`，order 12） |
 | 插件 | 页签「Vora 插件」（插件应用：layer 为 product；扩展能力：其余）与「DSH 内置」（上游清单） | Hub 页签 id `vora` |
 | 更新日志 | 当前版本、更新渠道（上游行，经 `settings.updates.item`）、全部更新日志 | Hub（id `vora-updates`，order 100） |
 
-插件用 `dsh.meta.settingsPlacement` 声明卡片的位置：`plugins`（默认）、`appearance`、`personalization`、`voice`，或 `hidden`（不进设置：dsh-vora 是 Vora 连接本身，不能关；桌面控制暂时雪藏）。放在插件页之外的卡片始终展开、没有折叠箭头。各页导航图标由 Hub 以 Hugeicons 统一注册。
+插件用 `dsh.meta.settingsPlacement` 声明卡片的位置：`plugins`（默认）、`appearance`、`personalization`、`voice`，或 `hidden`（不进设置：dsh-vora 是 Vora 连接本身，不能关；桌面控制暂时雪藏）。放在插件页之外的卡片始终展开，没有折叠箭头，也没有启停开关。各页导航图标由 Hub 以 Hugeicons 统一注册。
 
 Hub 是[系统架构](../Knowledge/architecture/system-architecture.md)中的 DSH 平台底座扩展。`dsh.meta` 是本项目的发现/配置扩展，不是 DSH 核心官方通用 API，也不是产品业务契约或 Agent 工具授权目录。
 

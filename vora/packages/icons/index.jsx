@@ -6,7 +6,7 @@ import {
   Clock01Icon, Folder01Icon, PlusSignIcon, AlertCircleIcon, ArrowDown01Icon, ArrowDown02Icon, ArrowLeft01Icon,
   ArrowRight01Icon, ArrowUp02Icon, Cancel01Icon, ArrowExpand01Icon, ArrowShrink01Icon, Attachment01Icon, Mic01Icon, Link01Icon,
   Message01Icon, MoreHorizontalIcon, PanelLeftIcon, PanelRightIcon, ArrowReloadHorizontalIcon,
-  PauseIcon, PlayIcon, Search01Icon, Settings02Icon, StopIcon, ThumbsDownIcon, ThumbsUpIcon, Tick02Icon, Wrench01Icon,
+  PauseIcon, PlayIcon, Search01Icon, Settings02Icon, StopIcon, ThumbsDownIcon, ThumbsUpIcon, Tick02Icon, ArrowTurnBackwardIcon, Wrench01Icon,
 } from '@hugeicons/core-free-icons'
 
 const glyphs = {
@@ -17,7 +17,7 @@ const glyphs = {
   schedule: Clock01Icon, folder: Folder01Icon, panelLeft: PanelLeftIcon, panelRight: PanelRightIcon, settings: Settings02Icon, message: Message01Icon,
   link: Link01Icon, more: MoreHorizontalIcon, close: Cancel01Icon, expand: ArrowExpand01Icon, arrowUp: ArrowUp02Icon,
   arrowDown: ArrowDown02Icon, chevronLeft: ArrowLeft01Icon, chevronRight: ArrowRight01Icon, chevronDown: ArrowDown01Icon,
-  check: Tick02Icon, alert: AlertCircleIcon, refresh: ArrowReloadHorizontalIcon, plus: PlusSignIcon, stop: StopIcon,
+  check: Tick02Icon, alert: AlertCircleIcon, refresh: ArrowReloadHorizontalIcon, undo: ArrowTurnBackwardIcon, plus: PlusSignIcon, stop: StopIcon,
   play: PlayIcon, pause: PauseIcon, thumbUp: ThumbsUpIcon, thumbDown: ThumbsDownIcon,
   shrink: ArrowShrink01Icon, mic: Mic01Icon, attachment: Attachment01Icon, search: Search01Icon, tool: Wrench01Icon,
 }

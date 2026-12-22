@@ -1,6 +1,7 @@
 /** User preferences for Vora's task view, keyboard actions and isolated browser. */
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { Button, Dialog, Select } from '../../../packages/ui/index.jsx'
+import { SettingRow as Row, Switch } from '../../../packages/ui/settings.jsx'
 import { Browser } from '../workspace/Browser.jsx'
 import { labels } from '../workspace/labels.mjs'
 import { generalSettings, nativeMenuShortcut, options, shortcutOf, shortcuts } from './preferences.mjs'
@@ -81,10 +82,6 @@ export function GeneralProvider({ preferences, update, onCommand, notify, childr
   </GeneralContext.Provider>
 }
 
-function Row({ label, hint, children }) {
-  return <div className="pref-row general-row"><span>{label}{hint && <small>{hint}</small>}</span><div>{children}</div></div>
-}
-
 /** @param {object} props Controlled shell settings. Changes persist through the shell's preference writer. */
 export function General({ lang, preferences, update }) {
   const t = translate(lang)
@@ -99,16 +96,15 @@ export function General({ lang, preferences, update }) {
     {menu('collapseSteps')}
     {menu('foldedReplies')}
     <Row label={t('codeView')} hint={t('codeHint')}>
-      <Button id="general-codeView" className="pref-switch" role="switch" aria-label={t('codeView')}
-        aria-checked={preferences.codeView} onClick={() => update({ codeView: !preferences.codeView })}><span /></Button>
+      <Switch id="general-codeView" label={t('codeView')} checked={preferences.codeView} onChange={codeView => update({ codeView })} />
     </Row>
     <Row label={t('shortcuts')} hint={t('shortcutHint')}>
       <Button id="general-shortcuts" onClick={showShortcuts}>{t('edit')}</Button>
     </Row>
     {menu('links')}
     {menu('busyAction')}
-    <Row label={<>{t('notifications')} <small className="general-badge">{t('soon')}</small></>} hint={t('alerts')}>
-      <Button role="switch" aria-label={t('notifications')} aria-checked={false} className="pref-switch" disabled><span /></Button>
+    <Row label={t('notifications')} hint={t('alerts')}>
+      <Switch label={t('notifications')} checked={false} disabled reason={t('soon')} />
     </Row>
   </>
 }

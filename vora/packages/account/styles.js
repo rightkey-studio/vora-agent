@@ -70,7 +70,7 @@ export const STYLES = `
 .vora-account>.vora-account-trigger{position:absolute;inset:0;width:auto;height:auto;padding:0;border:0;border-radius:inherit;background:transparent;cursor:pointer}
 .vora-account-trigger{box-sizing:border-box;display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--vora-ink,var(--dsw-alias-label-primary));font:inherit;cursor:pointer;transition:background-color var(--vora-duration-feedback,150ms)}
 .vora-account-trigger:not([data-wide]):is(:hover,[data-state="open"]){background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover))}
-.vora-settings-account{display:flex;align-items:center;gap:12px;padding:16px 0;border-bottom:.5px solid var(--dsw-alias-border-l2)}
+.vora-settings-account{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--vora-edge-inner,var(--dsw-alias-border-l2))}
 .vora-settings-account>.vora-account-avatar{width:40px;height:40px;font-size:16px}
 .vora-settings-account-text{flex:1;min-width:0}
 .vora-settings-account-name{overflow:hidden;font-size:14px;line-height:20px;text-overflow:ellipsis;white-space:nowrap}
@@ -125,36 +125,11 @@ export const STYLES = `
 .vora-hero-foot-action{display:inline-flex;align-items:center;gap:4px;height:24px;min-height:24px;padding:0 8px;border:0;border-radius:var(--vora-radius-full,9999px);background:transparent;color:var(--vora-faint,var(--dsw-alias-label-tertiary));font:inherit;font-size:12px;cursor:pointer}
 .vora-hero-foot-action:hover{background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover));color:var(--vora-muted,var(--dsw-alias-label-secondary))}
 .vora-hero-start :focus,.vora-hero-start :focus-visible{outline:none}
-/* Settings → Models, after the providers list (model-sources.js): one list of the sources that need no API key. */
-.vora-sources{display:flex;flex-direction:column;gap:8px;margin-top:24px}
-.vora-sources-title{margin:0;color:var(--vora-faint,var(--dsw-alias-label-tertiary));font-size:12px;font-weight:500}
-.vora-sources-list{display:flex;flex-direction:column;border:1px solid var(--vora-line,var(--dsw-alias-border-l1));border-radius:var(--vora-radius-card,16px);overflow:hidden}
-.vora-source+.vora-source{border-top:1px solid var(--vora-line,var(--dsw-alias-border-l1))}
-.vora-source-row{display:flex;align-items:center;gap:12px;padding:10px 14px 10px 10px}
-.vora-source-toggle{display:flex;flex:1;align-items:center;gap:12px;min-width:0;padding:4px;border:0;border-radius:var(--vora-radius-input,10px);background:transparent;color:inherit;font:inherit;text-align:left}
-button.vora-source-toggle{cursor:pointer;transition:background-color var(--vora-duration-feedback,150ms)}
-button.vora-source-toggle:hover{background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover))}
-.vora-source-mark{display:grid;flex:none;place-items:center;width:32px;height:32px;border-radius:var(--vora-radius-sm,8px);background:var(--vora-control,var(--dsw-alias-bg-layer-2));color:var(--vora-ink,var(--dsw-alias-label-primary))}
+/* Settings → Models: the marks and details of the sources that need no API key (model-sources.js). */
 .vora-source-glyph{font-size:14px;font-weight:700}
 /* An account picture is the whole mark: a round photo (U-139), not a picture inside the square tile. */
-.vora-source-mark:has(>.vora-account-avatar){background:none}
-.vora-source-mark>.vora-account-avatar{width:100%;height:100%}
-.vora-source-name{display:flex;flex:1;flex-direction:column;min-width:0}
-.vora-source-title{font-size:14px;font-weight:500}
-.vora-source-sub{overflow:hidden;color:var(--vora-muted,var(--dsw-alias-label-secondary));font-size:12px;text-overflow:ellipsis;white-space:nowrap}
-.vora-source-status{display:inline-flex;flex:none;align-items:center;gap:6px;color:var(--vora-muted,var(--dsw-alias-label-secondary));font-size:12px;white-space:nowrap}
-.vora-source-status i{width:7px;height:7px;border-radius:50%;background:var(--vora-faint,var(--dsw-alias-label-tertiary))}
-.vora-source-status[data-tone="ok"] i{background:var(--vora-success,var(--dsw-alias-state-success-primary))}
-.vora-source-status[data-tone="warn"] i{background:var(--vora-warning,var(--dsw-alias-state-warning-primary))}
-.vora-source-chevron{display:grid;flex:none;color:var(--vora-faint,var(--dsw-alias-label-tertiary));transition:transform var(--vora-duration-feedback,150ms)}
-.vora-source[data-open] .vora-source-chevron{transform:rotate(180deg)}
-.vora-source-action{flex:none;height:30px;min-height:30px;padding:0 12px;border:1px solid var(--vora-line,var(--dsw-alias-border-l1));border-radius:var(--vora-radius-button,12px);background:var(--vora-control,var(--dsw-alias-bg-layer-2));color:var(--vora-ink,var(--dsw-alias-label-primary));font:inherit;font-size:13px;white-space:nowrap;cursor:pointer;transition:background-color var(--vora-duration-feedback,150ms)}
-.vora-source-action:hover{background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover))}
-.vora-source-action[data-variant="primary"]{border-color:transparent;background:var(--vora-primary,var(--dsw-alias-button-primary-fill));color:var(--vora-on-primary,var(--dsw-alias-label-primary-inverted))}
-.vora-source-action[data-variant="primary"]:hover{background:var(--vora-primary-hover,var(--dsw-alias-button-primary-fill-hover))}
-.vora-source-action[aria-disabled]{opacity:.45;cursor:default}
-.vora-source-action[aria-busy]{cursor:progress}
-.vora-source-details{display:flex;flex-direction:column;gap:8px;padding:0 18px 14px 62px;font-size:12px}
+.setting-item-mark:has(>.vora-account-avatar){background:none}
+.setting-item-mark>.vora-account-avatar{width:100%;height:100%}
 .vora-source-fact{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px}
 .vora-source-fact-label{color:var(--vora-muted,var(--dsw-alias-label-secondary))}
 .vora-source-fact-dots{height:0;border-bottom:1px dotted var(--vora-line,var(--dsw-alias-border-l1))}
@@ -166,11 +141,6 @@ button.vora-source-toggle:hover{background:var(--vora-overlay,var(--dsw-alias-in
 .vora-source-meter-head{display:flex;justify-content:space-between;gap:12px;color:var(--vora-muted,var(--dsw-alias-label-secondary));font-variant-numeric:tabular-nums}
 .vora-source-meter-track{height:6px;border-radius:var(--vora-radius-full,9999px);background:color-mix(in srgb,var(--vora-ink) 10%,transparent);overflow:hidden}
 .vora-source-meter-fill{display:block;height:100%;border-radius:inherit;background:var(--vora-ink)}
-.vora-source-switch{display:flex;align-items:center;gap:12px;margin-top:2px}
-.vora-source-switch-text{display:flex;flex:1;flex-direction:column;min-width:0;font-size:13px}
-.vora-source-switch-note{color:var(--vora-faint,var(--dsw-alias-label-tertiary));font-size:12px}
-.vora-switch[aria-busy]{cursor:progress;opacity:.6}
-.vora-sources :focus,.vora-sources :focus-visible{outline:none}
 @keyframes vora-pop-in{from{opacity:0;transform:scale(.9)}}
 @keyframes vora-pop-out{to{opacity:0;transform:scale(.95)}}
 @media (prefers-reduced-motion:reduce){.vora-field-bubble,.vora-stage-bubble,.vora-account-menu,.vora-credits-panel{animation-name:vora-fade-in}:is(.vora-account-menu,.vora-credits-panel)[data-state="closed"]{animation-name:vora-fade-out}.vora-gate-primary{transition:none}.vora-account-avatar[data-waiting]{animation:none}}

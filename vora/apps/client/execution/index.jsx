@@ -1,229 +1,238 @@
-/** Vora-owned controls for the active Profile's execution settings. */
-import React, { useEffect, useState } from 'react'
-import { Button, Input, Select } from '../../../packages/ui/index.jsx'
-import { ApiError } from '../../../packages/client-api/index.mjs'
+/** Vora-owned controls for the active Profile's execution settings. Every change is saved as it is made. */
+import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { Button, Select } from '../../../packages/ui/index.jsx'
+import { NumberField, SettingAlert, SettingGroup, SettingRow, Switch, TextField } from '../../../packages/ui/settings.jsx'
 
 const request = (method, data = {}) => window.vora.request('execution/' + method, data)
 const option = (value, label = value) => ({ value, label })
 const text = {
   permission: ['权限', 'Permissions'],
-  permissionHint: ['选择原生会话的默认权限。伙伴和任务沿用各自的审批模式。', 'Default for new native sessions. Partners and tasks use their own approval modes.'],
+  permissionHint: ['原生会话的默认权限，伙伴和任务沿用各自的审批模式', 'Default for new native sessions. Partners and tasks use their own approval modes'],
   'read-only': ['只读', 'Read only'], 'workspace-write': ['工作区内修改', 'Workspace write'],
   'danger-full-access': ['完全访问', 'Full access'],
-  log: ['在使用官方模型 API 时上传 Session Log', 'Upload session logs when using the official model API'],
-  logHint: ['帮助改进 DeepSeek 模型与产品。下次符合条件的请求生效。', 'Help improve DeepSeek. Applies to the next eligible request.'],
+  log: ['上传会话日志', 'Upload session logs'],
+  logHint: ['使用 DeepSeek 官方 API 时上传，帮助改进模型与产品', 'Sent when using the official DeepSeek API, to help improve its models and products'],
   loop: ['Agent 循环', 'Agent loop'], parallel: ['并行工具调用数', 'Parallel tool calls'],
-  parallelHint: ['限制同一步内的并行调用。从下一次工具派发起生效。', 'Maximum per step, applied on the next tool dispatch.'],
+  parallelHint: ['Agent 每一步最多同时调用的工具数', 'How many tools the agent may call at once in a step'],
   child: ['子智能体', 'Subagents'],
-  depth: ['最大递归深度', 'Maximum depth'], depthHint: ['设置为 0 可停用子智能体。下一次委派生效。', 'Set to 0 to disable delegation. Applies on the next delegation.'],
-  capacity: ['最多同时运行的子智能体数量', 'Maximum active subagents'],
-  capacityHint: ['调整后续委派的容量，已运行的任务继续执行。', 'Controls admission of new subagents. Active tasks continue.'],
-  selection: ['允许选择子智能体模型', 'Allow subagent model selection'],
-  selectionHint: ['适用于新会话。关闭后保留已选模型。', 'Applies to new sessions. Switching off keeps saved choices.'],
-  provider: ['模型供应商', 'Model provider'], models: ['选择模型', 'Choose a model'], load: ['加载模型', 'Load models'],
-  required: ['请至少选择一个模型', 'Choose at least one model'],
-  remove: ['移除', 'Remove'], web: ['网页搜索与获取', 'Web search and fetch'],
-  search: ['网页搜索提供方', 'Search provider'], fetch: ['网页获取提供方', 'Fetch provider'],
-  auto: ['自动选择', 'Automatic'], account: ['已登录账号', 'Signed-in account'], 'api-key': ['API Key', 'API key'],
+  depth: ['最大递归深度', 'Maximum depth'], depthHint: ['设为 0 停用子智能体', 'Set to 0 to disable subagents'],
+  capacity: ['最多同时运行数', 'Maximum active subagents'],
+  selection: ['允许 Agent 选择模型', 'Let the agent choose models'],
+  selectionHint: ['开启后，新会话可从下列模型中为子智能体挑选', 'New sessions may pick a model for each subagent from the list below'],
+  models: ['可选模型', 'Available models'], add: ['添加模型', 'Add model'], loadingModels: ['正在读取…', 'Loading…'],
+  modelsFailed: ['读取模型失败', 'Could not load models'], none: ['没有可添加的模型', 'No more models to add'], retry: ['重试', 'Retry'],
+  required: ['添加一个模型后生效', 'Takes effect once a model is added'],
+  remove: ['移除', 'Remove '], web: ['网页搜索与获取', 'Web search and fetch'],
+  search: ['搜索方式', 'Search provider'], fetch: ['获取方式', 'Fetch provider'],
+  auto: ['自动选择', 'Automatic'], account: ['已登录账号', 'Signed-in account'], 'api-key': ['API 密钥', 'API key'],
   'deepseek-search-api': ['DeepSeek Search API', 'DeepSeek Search API'],
   'deepseek-fetch-api': ['DeepSeek Fetch API', 'DeepSeek Fetch API'],
   'deepseek-official': ['DeepSeek 服务端搜索', 'DeepSeek server search'], http: ['本机直接获取', 'Direct HTTP'],
-  next: ['下次请求生效', 'Applies to the next request'],
   count: ['每次搜索结果数', 'Results per search'], maxUses: ['单次请求最多搜索次数', 'Maximum searches per request'],
   searchBilling: ['搜索计费方式', 'Search billing'], fetchBilling: ['获取计费方式', 'Fetch billing'],
-  locked: ['配置文件指定了服务或凭据，计费方式由该配置决定。', 'The profile controls the endpoint or credential and overrides billing.'],
-  configured: ['已配置密钥', 'Key configured'], empty: ['未配置密钥', 'No key configured'],
-  shell: ['Shell', 'Shell'], timeoutMs: ['命令超时（毫秒）', 'Command timeout (ms)'],
-  maxOutputBytes: ['单流输出上限（字节）', 'Output limit per stream (bytes)'],
-  timeoutHint: ['下次执行命令生效。超时上限为', 'Applies to the next command. Maximum timeout'],
-  spill: ['超出部分转存到临时文件。下次执行命令生效。', 'Excess output goes to a temporary file. Applies on the next command.'],
-  saved: ['设置已保存', 'Settings saved'], save: ['保存', 'Save'], reset: ['恢复默认', 'Reset'],
-  reload: ['重新加载', 'Reload'], loading: ['正在读取设置…', 'Loading settings…'],
-  failed: ['无法保存设置，请检查输入并重试', 'Could not save settings. Check the values and try again.'],
-  conflict: ['配置已变更。请重新加载后再编辑。', 'Settings changed. Reload before editing.'],
-  unavailable: ['无法读取设置', 'Settings unavailable'], readonly: ['配置只读', 'Read-only settings'],
+  locked: ['已由配置文件指定', 'Set by the configuration file'],
+  base: ['服务端搜索地址', 'Server search URL'], baseHint: ['请求会带上密钥，只填可信地址', 'Requests carry your key. Only use an endpoint you trust'],
+  baseInvalid: ['请输入 http 或 https 地址，不带参数', 'Enter an http or https address without parameters'],
+  searchKey: ['服务端搜索密钥', 'Server search key'], configured: ['已配置，输入新密钥可替换', 'Configured. Enter a new key to replace it'], empty: ['未配置', 'Not configured'],
+  shell: ['命令执行', 'Shell commands'], timeoutMs: ['命令超时', 'Command timeout'], maxOutputBytes: ['单流输出上限', 'Output limit per stream'],
+  seconds: ['秒', 's'], ms: ['毫秒', 'ms'], bytes: ['字节', 'bytes'], items: ['条', ''], times: ['次', ''], units: ['个', ''], levels: ['层', ''],
+  spill: ['超出部分转存到临时文件', 'Excess output goes to a temporary file'],
+  reset: ['恢复默认', 'Restore defaults'], reload: ['重新加载', 'Reload'],
+  failed: ['没有保存成功，已恢复为原来的值', 'Not saved. The previous value is back'],
+  conflict: ['配置已在别处更改，已读取最新内容，请重新修改', 'Settings changed elsewhere. The latest values are loaded, so edit again'],
+  unavailable: ['读取设置失败', 'Settings unavailable'], readonly: ['当前配置只读，无法修改', 'These settings are read-only'],
+}
+const providerNames = { 'deepseek-official': ['DeepSeek', 'DeepSeek'], 'deepseek-account': ['DeepSeek 账号', 'DeepSeek account'] }
+const names = { maxParallelToolCalls: 'parallel', maxDepth: 'depth', maxActiveSubagents: 'capacity' }
+const isEndpoint = value => {
+  if (!URL.canParse(value)) return false
+  const url = new URL(value)
+  return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password && !url.search && !url.hash
 }
 
-function Row({ label, hint, children }) {
-  return <div className="pref-row"><span style={{ whiteSpace: 'normal', paddingBlock: 12 }}>{label}
-    {hint && <small style={{ display: 'block', marginTop: 6, color: 'var(--vora-faint)', fontSize: 12, lineHeight: '18px' }}>{hint}</small>}
-  </span><div>{children}</div></div>
-}
-
-function Toggle({ id, label, value, change, disabled }) {
-  return <Button id={id} role="switch" className="pref-switch" aria-label={label} aria-checked={value}
-    disabled={disabled} onClick={() => change(!value)}><span /></Button>
-}
-
-/** One revision per editor. Unrelated saves must not rebase an existing draft. */
-function Editor({ ns, document, save, t, disabled, children }) {
-  const [draft, setDraft] = useState(null)
-  const base = draft?.document ?? document
-  const patch = draft?.patch ?? {}
-  const edit = (field, value) => setDraft({ document: base, patch: { ...patch, [field]: value } })
-  const get = key => Object.hasOwn(patch, key) ? patch[key] ?? base.base[key] : base.value[key]
-  const number = (field, label, hint, min = 1, max) => <Row label={label} hint={hint}>
-    <Input id={ns + '-' + field} aria-label={label} type="number" min={min} max={max} step="1" disabled={disabled}
-      style={{ width: 112 }} value={patch[field] === null ? '' : get(field) ?? ''} placeholder={String(base.base[field] ?? '')}
-      onChange={event => edit(field, event.target.value === '' ? null : event.target.valueAsNumber)} />
-  </Row>
-  const reset = Object.fromEntries([...new Set([...base.overridden, ...Object.keys(patch)])].map(key => [key, null]))
-  return <form onSubmit={async event => {
-    event.preventDefault()
-    if (draft && await save(ns, base.revision, patch)) setDraft(null)
-  }}>
-    {children({ get, edit, number })}
-    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, paddingBlock: 10 }}>
-      <Button size="sm" variant="ghost" disabled={disabled || !Object.keys(reset).length}
-        onClick={() => setDraft({ document: base, patch: reset })}>{t('reset')}</Button>
-      <Button size="sm" id={ns + '-save'} type="submit" disabled={disabled || !draft}>{t('save')}</Button>
-    </div>
-  </form>
-}
-
-function Models({ t, disabled, get, edit, providers, notify }) {
-  const [provider, choose] = useState(providers[0] ?? '')
-  const [models, setModels] = useState([])
-  const [busy, setBusy] = useState(false)
-  const selected = get('allowedModels')
+/** The Host refuses an enabled selection without a model, so the switch and the first model are stored together. */
+function SubagentModels({ t, name, value, providers, disabled, save }) {
+  const [pending, setPending] = useState(false)
+  const [found, setFound] = useState(null)
+  const [failed, setFailed] = useState(false)
+  const selected = value.allowedModels ?? []
+  const on = value.enabled || pending
+  const load = useCallback(async () => {
+    setFailed(false)
+    const lists = await Promise.all(providers.map(provider => request('models', { provider }).then(models => ({ provider, models }), () => null)))
+    setFound(lists.filter(Boolean))
+    setFailed(lists.length > 0 && lists.every(list => list === null))
+  }, [providers.join()])
+  useEffect(() => { if (on) void load() }, [on, load])
   const key = row => JSON.stringify([row.provider, row.model])
-  const remaining = models.filter(model => !selected.some(row => row.provider === provider && row.model === model))
+  const taken = new Set(selected.map(key))
+  const groups = (found ?? []).map(({ provider, models }) => ({
+    label: name(provider), options: models.map(model => option(key({ provider, model }), model)).filter(item => !taken.has(item.value)),
+  })).filter(group => group.options.length)
+  function toggle(next) {
+    setPending(next && !selected.length)
+    if (selected.length || !next) save({ enabled: next })
+  }
+  function remove(row) {
+    const allowedModels = selected.filter(item => key(item) !== key(row))
+    if (!allowedModels.length) setPending(true)
+    save(allowedModels.length ? { allowedModels } : { allowedModels, enabled: false })
+  }
   return <>
-    <Row label={t('selection')} hint={t('selectionHint')}>
-      <Toggle id="execution-model-selection" label={t('selection')} value={get('enabled')} change={v => edit('enabled', v)} disabled={disabled} />
-    </Row>
-    <Row label={t('provider')}>
-      <Select aria-label={t('provider')} value={provider} disabled={disabled || busy || !providers.length}
-        options={providers.map(id => option(id))} onValueChange={id => { choose(id); setModels([]) }} />
-      <Button size="sm" busy={busy} disabled={!provider || disabled} onClick={async () => {
-        setBusy(true)
-        try { setModels(await request('models', { provider })) }
-        catch (error) { notify(t('unavailable')) }
-        finally { setBusy(false) }
-      }}>{t('load')}</Button>
-    </Row>
-    {!!remaining.length && <Row label={t('models')}>
-      <Select aria-label={t('models')} value="" placeholder={t('models')} options={remaining.map(id => option(id))}
-        disabled={disabled} onValueChange={model => edit('allowedModels', [...selected, { provider, model }])} />
-    </Row>}
-    {selected.map(row => <Row key={key(row)} label={row.model} hint={row.provider}>
-      <Button disabled={disabled} onClick={() => edit('allowedModels', selected.filter(item => key(item) !== key(row)))}>{t('remove')}</Button>
-    </Row>)}
-    {get('enabled') && !selected.length && <p role="alert">{t('required')}</p>}
+    <SettingRow label={t('selection')} hint={t('selectionHint')}>
+      <Switch id="execution-model-selection" label={t('selection')} checked={on} disabled={disabled} onChange={toggle} />
+    </SettingRow>
+    {on && <>
+      <SettingRow label={t('models')} hint={!selected.length && t('required')} error={failed && t('modelsFailed')}>
+        {failed ? <Button onClick={load}>{t('retry')}</Button>
+          : <Select id="execution-subagent-model" aria-label={t('add')} value="" options={groups} disabled={disabled || !groups.length}
+            placeholder={t(!found ? 'loadingModels' : groups.length ? 'add' : 'none')}
+            onValueChange={id => {
+              const [provider, model] = JSON.parse(id)
+              setPending(false)
+              save({ enabled: true, allowedModels: [...selected, { provider, model }] })
+            }} />}
+      </SettingRow>
+      {selected.map(row => <SettingRow key={key(row)} label={row.model} hint={name(row.provider)}>
+        <Button variant="ghost" disabled={disabled} aria-label={t('remove') + row.model} onClick={() => remove(row)}>{t('remove').trim()}</Button>
+      </SettingRow>)}
+    </>}
   </>
 }
 
 /**
- * @param {object} props The shell places permission and upload in General, and execution editors under Plugins.
+ * @param {object} props The shell places permission and upload in General, and the run settings under engine components.
  * @returns {React.ReactNode} Settings for loaded Profile services only.
  */
-export function ExecutionSettings({ lang, notify, section = 'all' }) {
-  const t = key => text[key]?.[lang === 'en' ? 1 : 0] ?? key
+export function ExecutionSettings({ lang, section }) {
+  const at = lang === 'en' ? 1 : 0
+  const t = key => text[key]?.[at] ?? key
+  const provider = id => providerNames[id]?.[at] ?? id
   const [data, set] = useState(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [secret, setSecret] = useState('')
-  const [revision, reload] = useState(0)
+  const [error, setError] = useState(null)
+  const latest = useRef(null)
+  const queue = useRef(Promise.resolve())
+  const alive = useRef(false)
+  function accept(value) {
+    latest.current = value
+    if (alive.current) set(value)
+  }
+  const load = () => request('get').then(value => { accept(value); return true }, () => { if (alive.current) setError({ code: 'unavailable' }) })
   useEffect(() => {
-    let active = true
-    request('get').then(value => { if (active) set(value) }, () => { if (active) setError('unavailable') })
-    return () => { active = false }
-  }, [revision])
-  async function write(method, args) {
-    setBusy(true)
-    setError('')
-    try {
-      const accepted = await request(method, args)
-      set(accepted)
-      notify(t('saved'))
-      return true
-    } catch (failure) {
-      setError(failure?.code === 'conflict' ? 'conflict' : 'failed')
-      notify(lang === 'en' ? t(failure?.code === 'conflict' ? 'conflict' : 'failed') : new ApiError(failure?.code).message)
-      return false
-    } finally { setBusy(false) }
+    alive.current = true
+    void load()
+    return () => { alive.current = false }
+  }, [])
+  // Changes run one after another, each on the revision the previous one left behind.
+  function write(ns, send) {
+    const run = queue.current.then(async () => {
+      try {
+        accept(await send(latest.current.sections[ns].revision, latest.current.sections[ns]))
+        if (alive.current) setError(null)
+      } catch (failure) {
+        const code = failure?.code === 'conflict' ? 'conflict' : 'failed'
+        if (code === 'conflict') await load()
+        else set(value => value && { ...value })
+        if (alive.current) setError({ ns, code })
+      }
+    })
+    queue.current = run
+    return run
   }
-  const save = (ns, revision, patch) => write('save', { ns, revision, patch })
-  const warning = error && <Row label={<span role="alert">{t(error)}</span>}>
-    <Button disabled={busy} onClick={() => { set(null); setError(''); setSecret(''); reload(value => value + 1) }}>{t('reload')}</Button>
-  </Row>
-  if (!data) return warning || <Row label={t('loading')} />
-  const disabled = busy || !data.writable
+  // Read when its turn comes, so a save still on its way is restored too.
+  const restore = ns => write(ns, (revision, { overridden }) => request('save', { ns, revision, patch: Object.fromEntries(overridden.map(key => [key, null])) }))
+  const save = (ns, patch) => write(ns, revision => request('save', { ns, revision, patch }))
+  if (!data) {
+    if (error) return <SettingAlert action={<Button size="sm" variant="ghost" onClick={() => { setError(null); void load() }}>{t('reload')}</Button>}>{t('unavailable')}</SettingAlert>
+    return section === 'plugins' ? null : <SettingRow aria-busy="true" label={t(section)} hint={t(section + 'Hint')} />
+  }
   const { sections } = data
-  const permission = sections.permission
-  const log = sections['session-log-deepseek']
-  const legacy = sections['web-search-deepseek']
-  const shell = sections['pwsh-sandbox'] ? 'pwsh-sandbox' : 'bash-sandbox'
-  const show = id => section === 'all' || section === id
-  const editor = (ns, children) => sections[ns] && <Editor ns={ns} document={sections[ns]} disabled={disabled} save={save} t={t}>
-    {children}
-  </Editor>
-  const menu = (id, label, value, choices, set, hint, locked = false) => <Row label={t(label)} hint={hint}>
-    <Select id={'execution-' + id} aria-label={t(label)} disabled={disabled || locked} value={value}
-      options={choices.map(item => option(item, t(item)))} onValueChange={set} />
-  </Row>
-  async function storeSecret(key) {
-    if (await write('credential', { revision: legacy.revision, key })) setSecret('')
-  }
-  return <>
-    {warning}
-    {!data.writable && <p>{t('readonly')}</p>}
-    {show('permission') && permission && <Row label={t('permission')} hint={t('permissionHint')}>
+  const disabled = !data.writable
+  const problem = ns => error?.ns === ns && t(error.code)
+  if (section === 'permission') {
+    const permission = sections.permission
+    return permission && <SettingRow label={t('permission')} hint={t('permissionHint')} error={problem('permission')}>
       <Select id="execution-permission" aria-label={t('permission')} disabled={disabled} value={permission.value.defaultPreset}
         options={data.permissions.map(({ value, label }) => option(value, text[value] ? t(value) : label))}
-        onValueChange={defaultPreset => save('permission', permission.revision, { defaultPreset })} />
-    </Row>}
-    {show('log') && log && <Row label={t('log')} hint={t('logHint')}>
-      <Toggle id="execution-log" label={t('log')} value={log.value.enabled} disabled={disabled}
-        change={enabled => save('session-log-deepseek', log.revision, { enabled })} />
-    </Row>}
-    {show('plugins') && <>
-      {sections['agent-loop'] && <h3>{t('loop')}</h3>}
-      {editor('agent-loop', ({ number }) => number('maxParallelToolCalls', t('parallel'), t('parallelHint')))}
-      {(sections.subagent || sections['subagent-model-selection-settings']) && <h3>{t('child')}</h3>}
-      {editor('subagent', ({ number }) => <>
-        {number('maxDepth', t('depth'), t('depthHint'), 0)}
-        {number('maxActiveSubagents', t('capacity'), t('capacityHint'))}
-      </>)}
-      {editor('subagent-model-selection-settings', fields => <Models {...fields} t={t} disabled={disabled} providers={data.providers} notify={notify} />)}
-      {sections.web && <h3>{t('web')}</h3>}
-      {editor('web', ({ get, edit }) => <>
-        {['search', 'fetch'].map(id => {
-          const key = id + 'Provider'
-          const selected = get(key) ?? 'auto'
-          const options = [...new Set([...(sections.web.base[key] === undefined ? ['auto'] : []), ...data[id], selected])]
-          return <React.Fragment key={id}>{menu(id, id, selected, options,
-            value => edit(key, value === 'auto' ? null : value), t('next'))}</React.Fragment>
-        })}
-      </>)}
-      {editor('web-deepseek-api', ({ get, edit, number }) => <>
-        {number('count', t('count'), '1–50', 1, 50)}
-        {['search', 'fetch'].map(id => {
-          const field = id + 'Billing'
-          const locked = data.billingLocked.includes(id)
-          return <React.Fragment key={field}>{menu(field, field, get(field), ['auto', 'account', 'api-key'],
-            value => edit(field, value), t(locked ? 'locked' : 'next'), locked)}</React.Fragment>
-        })}
-      </>)}
-      {legacy && <h4>{t('deepseek-official')}</h4>}
-      {editor('web-search-deepseek', ({ get, edit, number }) => <>
-        {number('maxUses', t('maxUses'), t('next'))}
-        <Row label="Base URL" hint={lang === 'en' ? 'Only use an endpoint you trust with your key.' : '请填写可信地址。服务会向该地址发送请求凭据。'}>
-          <Input id="execution-search-base" aria-label="Base URL" type="url" value={get('baseURL') ?? ''}
-            disabled={disabled} onChange={event => edit('baseURL', event.target.value || null)} />
-        </Row>
-      </>)}
-      {legacy && <Row label={t('api-key')} hint={t(data.credential.configured ? 'configured' : 'empty')}>
-        <Input type="password" autoComplete="new-password" id="execution-search-key" aria-label={t('api-key')}
-          value={secret} onChange={event => setSecret(event.target.value)} disabled={disabled || !data.credential.writable} />
-        <Button size="sm" disabled={disabled || !secret.trim() || !data.credential.writable} onClick={() => storeSecret(secret)}>{t('save')}</Button>
-        {data.credential.configured && <Button size="sm" disabled={disabled || !data.credential.writable} onClick={() => storeSecret(null)}>{t('remove')}</Button>}
-      </Row>}
-      {sections[shell] && <h3>{t('shell')}</h3>}
-      {editor(shell, ({ number }) => <>
-        {number('timeoutMs', t('timeoutMs'), t('timeoutHint') + ' ' + data.maxTimeoutMs + ' ms')}
-        {number('maxOutputBytes', t('maxOutputBytes'), t('spill'))}
-      </>)}
-    </>}
+        onValueChange={defaultPreset => save('permission', { defaultPreset })} />
+    </SettingRow>
+  }
+  if (section === 'log') {
+    const log = sections['session-log-deepseek']
+    return log && <SettingRow label={t('log')} hint={t('logHint')} error={problem('session-log-deepseek')}>
+      <Switch id="execution-log" label={t('log')} checked={log.value.enabled} disabled={disabled}
+        onChange={enabled => save('session-log-deepseek', { enabled })} />
+    </SettingRow>
+  }
+  const number = (ns, field, { min = 1, max, unit, hint, scale = 1 } = {}) => sections[ns] && <SettingRow label={t(names[field] ?? field)} hint={hint && t(hint)}>
+    <NumberField id={ns + '-' + field} label={t(names[field] ?? field)} value={sections[ns].value[field] / scale} min={min} max={max} unit={unit && t(unit)}
+      disabled={disabled} onCommit={value => save(ns, { [field]: value * scale })} />
+  </SettingRow>
+  const menu = (id, label, value, choices, onChange, hint, locked = false) => <SettingRow label={t(label)} hint={hint}>
+    <Select id={'execution-' + id} aria-label={t(label)} disabled={disabled || locked} value={value}
+      options={choices.map(item => option(item, t(item)))} onValueChange={onChange} />
+  </SettingRow>
+  const group = (title, namespaces, children) => {
+    const present = namespaces.filter(ns => sections[ns])
+    if (!present.length) return null
+    const changed = present.filter(ns => sections[ns].overridden.length)
+    const failed = present.find(ns => problem(ns))
+    return <SettingGroup title={t(title)} data-execution={title} action={changed.length > 0 && !disabled && <Button variant="ghost" onClick={() => {
+      for (const ns of changed) void restore(ns)
+    }}>{t('reset')}</Button>}>
+      {failed && <SettingAlert>{problem(failed)}</SettingAlert>}
+      {children}
+    </SettingGroup>
+  }
+  const shell = sections['pwsh-sandbox'] ? 'pwsh-sandbox' : 'bash-sandbox'
+  const selection = sections['subagent-model-selection-settings']
+  const legacy = sections['web-search-deepseek']
+  const api = sections['web-deepseek-api']
+  const chosen = id => sections.web?.value[id + 'Provider'] ?? 'auto'
+  // Hide what the chosen provider never reads; an automatic choice may use any of them.
+  const uses = (id, name) => ['auto', name].includes(chosen(id))
+  const timeout = sections[shell]?.value.timeoutMs
+  const whole = timeout % 1000 === 0
+  return <>
+    {disabled && <p className="setting-empty">{t('readonly')}</p>}
+    {group('loop', ['agent-loop'], number('agent-loop', 'maxParallelToolCalls', { hint: 'parallelHint', unit: 'units' }))}
+    {group('child', ['subagent', 'subagent-model-selection-settings'], <>
+      {number('subagent', 'maxDepth', { min: 0, hint: 'depthHint', unit: 'levels' })}
+      {number('subagent', 'maxActiveSubagents', { unit: 'units' })}
+      {selection && <SubagentModels t={t} name={provider} value={selection.value} providers={data.providers} disabled={disabled}
+        save={patch => save('subagent-model-selection-settings', patch)} />}
+    </>)}
+    {group('web', ['web', 'web-deepseek-api', 'web-search-deepseek'], <>
+      {['search', 'fetch'].map(id => {
+        const field = id + 'Provider'
+        const selected = chosen(id)
+        const choices = [...new Set([...(sections.web?.base[field] === undefined ? ['auto'] : []), ...data[id], selected])]
+        const locked = data.billingLocked.includes(id)
+        return <React.Fragment key={id}>
+          {sections.web && menu(id, id, selected, choices, value => save('web', { [field]: value === 'auto' ? null : value }))}
+          {api && uses(id, `deepseek-${id}-api`) && <>
+            {id === 'search' && number('web-deepseek-api', 'count', { max: 50, unit: 'items' })}
+            {menu(id + 'Billing', id + 'Billing', api.value[id + 'Billing'], ['auto', 'account', 'api-key'],
+              value => save('web-deepseek-api', { [id + 'Billing']: value }), locked && t('locked'), locked)}
+          </>}
+          {id === 'search' && legacy && uses('search', 'deepseek-official') && <>
+            {number('web-search-deepseek', 'maxUses', { unit: 'times' })}
+            <TextField id="execution-search-base" label={t('base')} hint={t('baseHint')} type="url" value={legacy.value.baseURL} disabled={disabled}
+              placeholder={legacy.base.baseURL} validate={value => value && !isEndpoint(value) ? t('baseInvalid') : ''}
+              onCommit={value => save('web-search-deepseek', { baseURL: value || null })} />
+            {!data.credential.shared && <TextField id="execution-search-key" type="password" label={t('searchKey')}
+              hint={t(data.credential.configured ? 'configured' : 'empty')} disabled={disabled || !data.credential.writable}
+              onCommit={key => key && write('web-search-deepseek', revision => request('credential', { revision, key }))}>
+              {data.credential.configured && <Button variant="ghost" disabled={disabled || !data.credential.writable}
+                onClick={() => write('web-search-deepseek', revision => request('credential', { revision, key: null }))}>{t('remove').trim()}</Button>}
+            </TextField>}
+          </>}
+        </React.Fragment>
+      })}
+    </>)}
+    {group('shell', [shell], <>
+      {number(shell, 'timeoutMs', { scale: whole ? 1000 : 1, unit: whole ? 'seconds' : 'ms', max: data.maxTimeoutMs && Math.floor(data.maxTimeoutMs / (whole ? 1000 : 1)) })}
+      {number(shell, 'maxOutputBytes', { unit: 'bytes', hint: 'spill' })}
+    </>)}
   </>
 }

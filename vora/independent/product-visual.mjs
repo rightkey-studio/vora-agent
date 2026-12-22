@@ -81,10 +81,11 @@ export async function verifyProducts({ page, host, click, wait, shot, esc }) {
     await shot(tab)
   }
   await click('#plugins-tab')
-  await wait('#plugins-install:enabled')
-  await shot('plugins')
-  await click('#plugins-builtins')
   await wait('#agent-loop-maxParallelToolCalls')
+  await shot('plugins')
+  await click('#plugins-view [data-value=components]')
+  await wait('#plugins-install:enabled')
+  await wait('.builtin-group-toggle')
   await shot('builtins')
   await esc()
   for (const name of ['workbench','content']) {
@@ -113,7 +114,7 @@ export async function verifyProducts({ page, host, click, wait, shot, esc }) {
   await click('#settings')
   await click('[data-item=settings]')
   await click('#appearance-tab')
-  if (!await page.locator('.vora-theme-tile').count()) await click('.vora-appearance .dshp-card-header [role=switch]')
+  await wait('.vora-theme-tile')
   await page.locator('.vora-theme-tile').nth(1).click()
   await wait('html[data-wallpaper=true]')
   const opacity = page.locator('[aria-label="背景不透明度"]')

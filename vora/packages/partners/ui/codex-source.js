@@ -8,13 +8,13 @@ import { CodexMark } from './avatars.js'
 
 const h = React.createElement
 
-const PLAN_NAMES = Object.freeze({ free: 'ChatGPT Free', go: 'ChatGPT Go', plus: 'ChatGPT Plus', pro: 'ChatGPT Pro', team: 'ChatGPT Team', business: 'ChatGPT Business', enterprise: 'ChatGPT Enterprise', edu: 'ChatGPT Edu' })
+const PLAN_NAMES = Object.freeze({ free: 'ChatGPT Free', go: 'ChatGPT Go', plus: 'ChatGPT Plus', pro: 'ChatGPT Pro', prolite: 'ChatGPT Pro Lite', team: 'ChatGPT Team', business: 'ChatGPT Business', enterprise: 'ChatGPT Enterprise', edu: 'ChatGPT Edu' })
 const CHATGPT_DOWNLOAD = 'https://chatgpt.com/download'
 const STATUS = Object.freeze({ connected: ['已连接', 'ok'], 'signed-out': ['要重新登录', 'warn'], disconnected: ['已断开', 'off'], missing: ['未安装', 'off'], unavailable: ['没有响应', 'warn'] })
 
 const mark = h(CodexMark)
 
-const accountText = account => [account.type === 'apiKey' ? 'API Key' : PLAN_NAMES[account.plan] ?? account.plan, account.email].filter(Boolean).join('，')
+const accountText = account => [account.type === 'apiKey' ? 'API Key' : PLAN_NAMES[account.plan] ?? 'ChatGPT', account.email].filter(Boolean).join('，')
 
 // Codex reports each window by length: five hours and a week on paid plans, thirty days on Free.
 export function windowLabel(minutes) {
@@ -67,9 +67,9 @@ export function CodexSource({ call, SourceRow, Meter, SwitchRow }) {
   const action = {
     connected: { label: '断开', busy: busy === 'disconnect', run: () => run('disconnect', 'partners/engines/codex/disconnect') },
     'signed-out': codex.program?.app
-      ? { label: `打开 ${codex.program.app}`, primary: true, busy: busy === 'open', run: () => run('open', 'partners/engines/codex/open-app') }
+      ? { label: `打开 ${codex.program.app}`, busy: busy === 'open', run: () => run('open', 'partners/engines/codex/open-app') }
       : { label: copied ? '已复制' : '复制登录命令', run: copyLogin },
-    disconnected: { label: '恢复使用', primary: true, busy: busy === 'restore', run: () => run('restore', 'partners/engines/codex/restore') },
+    disconnected: { label: '恢复使用', busy: busy === 'restore', run: () => run('restore', 'partners/engines/codex/restore') },
     missing: { label: '下载 ChatGPT', run: () => window.open(CHATGPT_DOWNLOAD, '_blank', 'noopener') },
     unavailable: { label: '重新检查', run: load },
   }[codex.state]
@@ -90,6 +90,5 @@ export function CodexSource({ call, SourceRow, Meter, SwitchRow }) {
       onCheckedChange: enabled => run('own-config', 'partners/engines/codex/own-config', { enabled }),
     }),
   ] : null
-  // Keyed by state: a row that comes up connected opens, whatever state it first showed.
-  return h(SourceRow, { key: codex.state, mark, name: '本机 Codex', sub, status: STATUS[codex.state], action, initiallyOpen: codex.state === 'connected' }, details)
+  return h(SourceRow, { key: codex.state, mark, name: '本机 Codex', sub, status: STATUS[codex.state], action }, details)
 }

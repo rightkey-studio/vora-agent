@@ -79,7 +79,7 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
 .side-group .nav-row:not([aria-current],:hover) { color:var(--vora-muted) }
 .side-rail :is(.nav-row,.partner-row)[aria-current] { font-weight:500 }
 .side-rail .nav-row[aria-current], .preferences-body nav button[aria-pressed=true] { background:var(--vora-selected); color:var(--vora-ink) }
-.side-rail .nav-row > span, .partner-row > span, .pref-row > span, .content-band h1, .nav-editor-row > span, .preferences-body nav span {
+.side-rail .nav-row > span, .partner-row > span, .content-band h1, .nav-editor-row > span, .preferences-body nav span {
   min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap
 }
 .side-rail .partner-row { min-height:max(48px, 3em + 12px); padding:6px 8px; border-radius:var(--vora-radius-input) }
@@ -145,12 +145,11 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
 .preferences #open-settings-document { margin-left:auto; min-height:28px; padding:0 8px; font-size:var(--vora-text); font-weight:500; color:var(--vora-muted); background:transparent; border-radius:var(--vora-radius-sm) }
 .preferences #open-settings-document:hover { background:var(--vora-overlay) }
 .preferences .vora-dialog-body { flex:1 }
-.preferences-body { height:100%; display:grid; grid-template-columns:164px minmax(0,1fr); gap:36px }
+.preferences-body { height:100%; display:grid; grid-template-columns:164px minmax(0,1fr); gap:24px }
 .preferences-body nav { display:flex; flex-direction:column; gap:4px; overflow:auto; padding-top:12px }
 .preferences-body nav button { justify-content:flex-start; min-height:36px; border-radius:var(--vora-radius-input); font-size:var(--vora-text); font-weight:500; gap:10px; color:var(--vora-ink) }
-.pref-row { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:52px; padding:16px 0; font-size:var(--vora-text); line-height:1.5; border-bottom:1px solid var(--vora-edge-inner) }
-.pref-row small, .pref-row .pref-note { color:var(--vora-muted); font-size:var(--vora-caption) }
-.pref-row > div { display:flex; gap:6px; align-items:center; flex-wrap:wrap; justify-content:flex-end }
+/* The inset leaves room for the hover fill of a row, which reaches past its text. */
+.pref-content .vora-scroll-view > div { padding:0 12px 20px; container:settings / inline-size }
 @container (max-width:520px) {
   .org-parse-hero { padding:20px 12px 72px }
   .org-parse-hero-inner { padding-top:56px }

@@ -100,6 +100,7 @@ test('the general page saves toggles and keyboard changes, preserving the disabl
       import React from 'react'
       import { createRoot } from 'react-dom/client'
       import { flushSync } from 'react-dom'
+      import { UIProvider } from '../../../packages/ui/index.jsx'
       import { General, GeneralProvider, generalSettings, useGeneral } from './index.jsx'
       const root = createRoot(document.getElementById('root'))
       function Open() {
@@ -116,7 +117,7 @@ test('the general page saves toggles and keyboard changes, preserving the disabl
         </GeneralProvider>
       }
       window.dispose = () => root.unmount()
-      flushSync(() => root.render(<Page />))
+      flushSync(() => root.render(<UIProvider><Page /></UIProvider>))
     ` }, bundle: true, write: false, format: 'iife', outdir: 'test', minify: true,
     loader: { '.ttf': 'file', '.woff2': 'file' },
   })
@@ -133,7 +134,11 @@ test('the general page saves toggles and keyboard changes, preserving the disabl
       key: code.slice(-1), code, ctrlKey: true, ...modifiers, bubbles: true, cancelable: true,
     }))
   }
-  assert(window.document.querySelector('[aria-label="通知"]').disabled)
+  const notifications = window.document.querySelector('[role=switch][aria-label="通知"]')
+  assert.equal(notifications.getAttribute('aria-disabled'), 'true')
+  notifications.click()
+  await delay(10)
+  assert.equal(notifications.getAttribute('aria-checked'), 'false')
   find('general-codeView').click()
   await delay(10)
   assert.equal(window.saved.codeView, false)

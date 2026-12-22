@@ -6566,10 +6566,11 @@ var SECTION_ICONS = {
   ".dshp-layer{display:flex;flex-direction:column;gap:8px;margin-top:6px}.dshp-layer-heading{margin:0;padding:0 2px;font-size:12px;font-weight:600;color:var(--dshp-text-3);letter-spacing:.02em}",
   ".dshp-empty,.dshp-note{color:var(--dshp-text-3);margin:0;font-size:12px;line-height:1.5}.dshp-empty{font-size:13px}",
   ".dshp-alert{margin:0;padding:8px 12px;border-radius:var(--dshp-radius-inner);background:color-mix(in srgb,var(--dshp-danger) 9%,transparent);color:var(--dshp-danger);font-size:12px;line-height:1.5;overflow-wrap:anywhere}",
-  // Card: the header row carries identity, the form actions and the enable switch; it sticks while the form scrolls.
-  ".dshp-card{border:1px solid var(--dshp-border);background:transparent;border-radius:var(--dshp-radius-card);transition:border-color var(--dshp-motion-fast)}",
-  ".dshp-card-header{display:flex;align-items:center;flex-wrap:wrap;column-gap:12px;row-gap:8px;min-height:48px;padding:8px 16px;box-sizing:border-box;border-radius:inherit}",
-  ".dshp-card[data-open=true] .dshp-card-header{position:sticky;top:0;z-index:2;background:var(--dshp-ground);border-radius:var(--dshp-radius-card) var(--dshp-radius-card) 0 0}",
+  // One plugin is one flat row that opens its form in place, never a box (DESIGN.md §6.7). The header row carries
+  // identity, the form actions and the enable switch; it sticks while the form scrolls.
+  ".dshp-card{border-bottom:1px solid var(--vora-edge-inner,var(--dshp-border))}",
+  ".dshp-card-header{display:flex;align-items:center;flex-wrap:wrap;column-gap:12px;row-gap:8px;min-height:60px;padding:8px 0;box-sizing:border-box}",
+  ".dshp-card[data-open=true] .dshp-card-header{position:sticky;top:0;z-index:2;background:var(--dshp-ground)}",
   ".dshp-card-lead{flex:1 1 220px;min-width:0;display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;min-height:32px}.dshp-card-lead[data-clickable=true]{cursor:pointer}",
   ".dshp-row-main{min-width:0;display:flex;align-items:center;gap:8px}",
   ".dshp-card-trail{display:flex;align-items:center;gap:12px;flex:none;margin-left:auto}",
@@ -6582,20 +6583,20 @@ var SECTION_ICONS = {
   ".dshp-pref-hint{margin-top:4px;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px}",
   ".dshp-pref-row[aria-disabled=true] .dshp-pref-title,.dshp-pref-row[aria-disabled=true] .dshp-pref-hint{opacity:.55}",
   ".dshp-appearance{padding:16px 0}",
-  ".dshp-row-name{font-size:14px;font-weight:600;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+  ".dshp-row-name{font-size:13px;font-weight:400;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
   ".dshp-badge{white-space:nowrap;background:var(--dshp-hover);color:var(--dshp-text-2);border-radius:var(--dshp-radius-pill);padding:1px 8px;font-size:11px;font-weight:500;line-height:17px;flex:none}",
   ".dshp-badge-bad{background:color-mix(in srgb,var(--dshp-danger) 14%,transparent);color:var(--dshp-danger)}",
   '.dshp-unsaved{display:inline-flex;align-items:center;gap:5px;flex:none;color:var(--dshp-text-2);font-size:11px;font-weight:500;line-height:17px}.dshp-unsaved::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--dshp-accent)}',
   ".dshp-chevron{flex:none;transition:transform var(--dshp-motion-base) var(--dshp-ease-move)}.dshp-card[data-open=true] .dshp-chevron{transform:rotate(180deg)}",
   ".dshp-card-status{color:var(--dshp-text-3);font-size:12px;line-height:1.5;white-space:nowrap}.dshp-card-status:empty{display:none}",
-  ".dshp-card-alert{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 16px 8px}",
-  ".dshp-card-body{border-top:1px solid var(--dshp-border);margin:0 16px;padding:4px 0 12px}",
+  ".dshp-card-alert{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px}",
+  ".dshp-card-body{padding:0 0 12px}",
   // Fields
   ".dshp-field{display:flex;flex-direction:column;gap:6px;padding:10px 0}",
-  ".dshp-field[data-inline=true]{flex-direction:row;align-items:center;justify-content:space-between;gap:6px 16px;min-height:44px;padding:6px 0;flex-wrap:wrap}",
-  ".dshp-field+.dshp-field{border-top:1px solid color-mix(in srgb,var(--dshp-border) 72%,transparent)}",
+  ".dshp-field[data-inline=true]{flex-direction:row;align-items:center;justify-content:space-between;gap:6px 16px;min-height:52px;padding:8px 0;flex-wrap:wrap}",
+  ".dshp-field+.dshp-field{border-top:1px solid var(--vora-edge-inner,var(--dshp-border))}",
   ".dshp-field-head{display:flex;align-items:center;justify-content:space-between;gap:8px}",
-  ".dshp-field-label{display:flex;align-items:center;gap:4px;color:var(--dshp-text);font-size:13px;font-weight:500;line-height:1.5}",
+  ".dshp-field-label{display:flex;align-items:center;gap:4px;color:var(--dshp-text);font-size:13px;font-weight:400;line-height:1.5}",
   ".dshp-help{appearance:none;display:inline-grid;place-items:center;width:20px;height:20px;padding:0;border:0;border-radius:50%;background:none;color:var(--dshp-text-3);cursor:help;flex:none}.dshp-help:hover,.dshp-help[data-state=delayed-open],.dshp-help[data-state=instant-open]{color:var(--dshp-text)}",
   // Matches the official tooltip bubble; it portals above the settings overlay.
   ".dshp-tooltip{z-index:1002;box-sizing:border-box;max-width:min(320px,calc(100vw - 24px));padding:6px 10px;border-radius:var(--dshp-radius-sm);background:var(--dshp-tooltip-bg);color:var(--dshp-tooltip-text);font-size:12px;font-weight:500;line-height:18px;white-space:pre-line;box-shadow:var(--dshp-shadow-menu)}",
@@ -6614,11 +6615,11 @@ var SECTION_ICONS = {
   ".dshp-input[aria-invalid=true],.dshp-textarea[aria-invalid=true]{border-color:var(--dshp-danger)}",
   ".dshp-range{display:flex;align-items:center;gap:12px}.dshp-range input{flex:1;min-width:0;accent-color:var(--dshp-accent)}.dshp-range output{min-width:56px;text-align:right;font-size:12px;color:var(--dshp-text-2);font-variant-numeric:tabular-nums}",
   // Groups are disclosure rows on the card, not boxes sunk into it (U-101): transparent, set off by the row line.
-  ".dshp-config-group{border-top:1px solid var(--dshp-border)}",
+  ".dshp-config-group{border-top:1px solid var(--vora-edge-inner,var(--dshp-border))}",
   // The disclosure marker is our own chevron, not the browser's triangle (U-001).
   ".dshp-config-group summary{display:flex;align-items:center;gap:8px;list-style:none;cursor:pointer;font-size:13px;font-weight:600;padding:14px 0;color:var(--dshp-text);user-select:none;border-radius:var(--dshp-radius-inner)}.dshp-config-group summary::-webkit-details-marker{display:none}",
   '.dshp-config-group summary::before{content:"";flex:none;width:5px;height:5px;margin:0 2px;border-right:1.5px solid var(--dshp-text-3);border-bottom:1.5px solid var(--dshp-text-3);transform:rotate(-45deg);transition:transform var(--dshp-motion-base) var(--dshp-ease-move)}.dshp-config-group[open]>summary::before{transform:rotate(45deg)}',
-  ".dshp-config-group[open]>summary{border-bottom:1px solid var(--dshp-border)}",
+  ".dshp-config-group[open]>summary{border-bottom:1px solid var(--dshp-border);border-radius:0}",
   // Switch
   ".dshp-switch{appearance:none;font:inherit;cursor:pointer;border:none;background:none;padding:0;position:relative;width:28px;height:16px;border-radius:var(--dshp-radius-pill);flex:none}",
   ".dshp-switch-track{position:absolute;inset:0;border-radius:var(--dshp-radius-pill);background:color-mix(in srgb,var(--vora-ink) 18%,transparent);transition:background var(--dshp-motion-fast)}",
@@ -6665,7 +6666,7 @@ var SECTION_ICONS = {
   ".dshp-select-option-label{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
   ".dshp-select-check{width:16px;flex:none;text-align:center;color:var(--dshp-text)}",
   ".dshp-select-scroll{display:flex;height:24px;align-items:center;justify-content:center;color:var(--dshp-text-3)}",
-  "@media (prefers-reduced-motion:reduce){.dshp-card,.dshp-chevron,.dshp-config-group summary::before,.dshp-switch-track,.dshp-switch-knob,.dshp-select-chevron,.dshp-btn,.dshp-btn::before,.dshp-input,.dshp-textarea,.dshp-select-trigger{transition:none}.dshp-btn:active:not(:disabled)::before{inset:0}}"
+  "@media (prefers-reduced-motion:reduce){.dshp-chevron,.dshp-config-group summary::before,.dshp-switch-track,.dshp-switch-knob,.dshp-select-chevron,.dshp-btn,.dshp-btn::before,.dshp-input,.dshp-textarea,.dshp-select-trigger{transition:none}.dshp-btn:active:not(:disabled)::before{inset:0}}"
 ].join("\n"), cssTagId = "@dsh-plugins/dsh-hub/settings.css";
 function ensureCss() {
   if (document.querySelector('style[data-plugin-css="' + cssTagId + '"]') === null) {
@@ -7199,7 +7200,7 @@ function apply(ctx) {
           "div",
           { className: "dshp-field-head" },
           labelNode,
-          h3(PanelButton, { variant: "quiet", size: "sm", disabled: sameValue(draft[key], defaultFieldValue(field)), onClick: function() {
+          sameValue(draft[key], defaultFieldValue(field)) ? null : h3(PanelButton, { variant: "quiet", size: "sm", onClick: function() {
             setField(key, defaultFieldValue(field));
           } }, t2.restoreFieldDefault)
         )), h3(
@@ -7277,13 +7278,14 @@ function apply(ctx) {
       ), trail = h3(
         "div",
         { className: "dshp-card-trail" },
-        hasForm && open ? h3(PanelButton, { variant: confirmState[0] ? "primary" : "ghost", disabled: atDefaults && !confirmState[0], onClick: restoreDefaults }, confirmState[0] ? t2.confirmRestoreDefaults : t2.restoreDefaults) : null,
+        hasForm && open && (!atDefaults || confirmState[0]) ? h3(PanelButton, { variant: confirmState[0] ? "primary" : "quiet", onClick: restoreDefaults }, confirmState[0] ? t2.confirmRestoreDefaults : t2.restoreDefaults) : null,
         standalone ? null : configurable ? h3(
           "button",
           { type: "button", "aria-expanded": open, "aria-label": displayName + "\uFF1A" + (open ? t2.close : t2.open), className: "dshp-card-toggle", onClick: toggleOpen },
           h3(HugeiconsIcon, { icon: ArrowDown01Icon, size: 16, className: "dshp-chevron", strokeWidth: 1.5, "aria-hidden": !0 })
         ) : h3("span", { className: "dshp-card-toggle", "aria-hidden": !0 }),
-        h3(Switch, {
+        // A plugin that is a whole settings page has no switch: it is always on.
+        standalone ? null : h3(Switch, {
           checked: plugin.enabled,
           disabled: busy,
           label: displayName + "\uFF1A" + (plugin.enabled ? t2.toggleDisable : t2.toggleEnable),

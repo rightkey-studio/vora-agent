@@ -50,7 +50,7 @@ function modelSources() {
       .replace('open(state.links.usageUrl)', "open('usage')")
       .replace('open(state.links.topUpUrl)', "open('top-up')"),
     account.slice(wallet),
-    'export { DeepSeekRow, VoraRow, SourcesList }',
+    'export { DeepSeekRow, VoraRow }',
   ].join('\n')
 }
 
