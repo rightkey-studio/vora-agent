@@ -15,7 +15,6 @@ async function verify({ request }, root, mode, ctx) {
   assert(initial.entries.some(item => item.name === 'deepseek-official'))
   assert.equal(initial.configured, mode === 'resume')
   assert.equal(ctx.agentPresets.defaultId, mode === 'resume' ? 'ptc' : 'standard')
-  assert.equal(ctx.assistantPartners.conductor.defaultRoute.preset, ctx.agentPresets.defaultId)
   const name = 'sample-vora'
   if (mode === 'seed') {
     assert((await call('changes')).length)

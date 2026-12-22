@@ -43,9 +43,8 @@ export function createPreferences({ ctx, runtime, partners }) {
       case 'preferences/configure': return hub(ctx, signal, { action: 'save-config', ...payload })
       case 'preferences/context/preview':
       case 'preferences/context/usage': {
-        const context = partners?.context ?? ctx.get('assistantContext')
-        if (!context?.dispatch) throw failure('request-failed')
-        return context.dispatch(operation.slice('preferences/'.length), payload, signal)
+        if (!partners?.context) throw failure('request-failed')
+        return { ok: true, value: await partners.context.dispatch(operation.slice('preferences/'.length), payload) }
       }
       case 'preferences/changes': return readChangelog()
       case 'preferences/presets': return presets.remoteExportList()

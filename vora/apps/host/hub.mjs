@@ -1,9 +1,12 @@
 /** In-process Vora configuration & local-extension catalog (zero DSH-Hub plugin coupling). */
 import { createHash, randomUUID } from 'node:crypto'
-import { closeSync, existsSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { closeSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
+import { applyConfigPatch } from '../../packages/dsh-hub/dsh/config-patch.js'
 import { failure } from './state.mjs'
+import { readAssistantRules } from '../../packages/partners/context.js'
 import partnersManifest from '../../packages/partners/package.json' with { type: 'json' }
 
 const digest = value => createHash('sha256').update(JSON.stringify(value ?? {})).digest('hex')
@@ -57,17 +60,26 @@ function updateSection(file, section, revision, change) {
   }
 }
 
+/** The rule fields declare no default of their own; the shipped text lives in the partners rules file. */
+function partnersMeta() {
+  const meta = partnersManifest.dsh.meta
+  const shipped = new Map(readAssistantRules().map(rule => [rule.key, rule.text]))
+  const fields = meta.configSchema.fields.map(field => field.contextRule ? { ...field, default: shipped.get(field.contextRule) } : field)
+  return { ...meta, configSchema: { ...meta.configSchema, fields } }
+}
+
 function buildPluginView(meta, pkgName, enabled, fiberPhase, raw) {
   const fields = meta.configSchema?.fields ?? []
   const config = {}
   const hasSecrets = {}
   for (const field of fields) {
     const val = raw[field.key]
-    if (field.secret) {
+    if (field.type === 'secret' || field.key === 'apiKey') {
       hasSecrets[field.key] = typeof val === 'string' && val.length > 0
       config[field.key] = ''
     } else {
-      config[field.key] = val !== undefined ? val : field.default
+      const blank = field.emptyUsesDefault === true && typeof val === 'string' && !val.trim()
+      config[field.key] = val === undefined || blank ? field.default : val
     }
   }
   const hasKey = Object.values(hasSecrets).some(Boolean)
@@ -93,18 +105,18 @@ async function listLocal(ctx) {
   const file = resolveConfigFile()
   const doc = readDocument(file)
   const plugins = [
-    buildPluginView(partnersManifest.dsh.meta, '@vora/partners', true, 'active', doc.assistant ?? {}),
+    buildPluginView(partnersMeta(), '@vora/partners', true, 'active', doc.assistant ?? {}),
   ]
   const inv = ctx?.get?.('pluginInventory')
-  if (inv?.list) {
+  const profileDir = ctx?.get?.('profileContext')?.dir
+  if (inv?.list && profileDir) {
+    const installed = createRequire(join(profileDir, 'package.json'))
     const { entries = [] } = await inv.list()
     for (const entry of entries) {
       if (!entry.moduleName?.startsWith('@dsh-plugins/')) continue
       if (entry.moduleName === '@dsh-plugins/vora-host') continue
-      const pkgPath = entry.packagePath
-      if (!pkgPath || !existsSync(pkgPath)) continue
       try {
-        const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'))
+        const pkg = JSON.parse(readFileSync(installed.resolve(entry.moduleName + '/package.json'), 'utf8'))
         const meta = pkg.dsh?.meta
         if (!meta?.id) continue
         plugins.push(buildPluginView(meta, entry.moduleName, Boolean(entry.enabled), entry.fiberPhase ?? null, doc[meta.id] ?? {}))
@@ -119,16 +131,10 @@ async function saveLocal(ctx, body) {
   const { plugins } = await listLocal(ctx)
   const target = plugins.find(row => row.id === body.plugin)
   if (!target) throw Error('unknown plugin')
-  const fields = target.schema?.fields ?? []
   updateSection(file, target.id, body.revision, current => {
-    const next = { ...current }
-    for (const [key, value] of Object.entries(body.config ?? {})) {
-      const field = fields.find(f => f.key === key)
-      if (!field) continue
-      if (field.secret && (value === '' || value === undefined || value === null)) continue
-      next[key] = value
-    }
-    return next
+    const next = { [target.id]: current }
+    applyConfigPatch(target, body.config ?? {}, next)
+    return next[target.id]
   })
   return listLocal(ctx)
 }

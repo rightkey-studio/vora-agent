@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdtempSync, mkdirSync, realpathSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { pathToFileURL } from 'node:url'
 import { createService } from '../service.mjs'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -103,9 +104,11 @@ async function verify({ request }, root, mode, ctx) {
   assert(p.tasks.some(row => row.id === taskId))
   assert.equal(p.goal.phase, 'paused')
   assert(p.workflows.some(row => row.id === slowFlow.runId && row.status === 'killed'))
-  const { registry, conductor, dsh } = ctx.get('assistantPartners')
-  const agent = dsh.agentOf((await conductor.writable(chatId)).handle)
-  assert.equal(agent.id, registry.session(conductor.sessionIdOf(chatId)).engineSessionId)
+  const store = new DatabaseSync(join(root, 'plugins', 'assistant', 'partners.db'), { readOnly: true })
+  const { engine_session_id: engineSessionId } = store.prepare('SELECT engine_session_id FROM sessions WHERE id = ?').get(chatId)
+  store.close()
+  const agent = ctx.agents.get(engineSessionId)
+  assert(agent, 'the chat runs on the stored engine session')
   assert.equal(agent.session.snapshotEvents().filter(e => e.type === 'user/message' && e.data.id === delivered.records[0].messageId).length, 1)
   const item = (await catalog()).items.find(row => row.id === id)
   assert.equal(item.title, 'updated')

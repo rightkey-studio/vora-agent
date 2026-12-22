@@ -11,6 +11,7 @@
     "cordis.patch.yml",
     "dsh/changelog.js",
     "dsh/client.js",
+    "dsh/config-patch.js",
     "dsh/index.js",
     "dsh/lifecycle.js",
     "dsh/paths.js",
