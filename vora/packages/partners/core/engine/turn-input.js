@@ -1,8 +1,8 @@
 // What an engine that runs an official program (Codex, Antigravity) makes of a
-// partner's identity and of one turn's input. The runtime-instructions item,
-// the referenced paths and the leading slash follow Cindy's CodexAgent
-// (Apache-2.0, Copyright 2026 XD Inc.; see NOTICE), modified: ported from
-// TypeScript to JavaScript and shared between the engines.
+// partner's identity and of one turn's input. Modified from Cindy's CodexAgent
+// (Apache-2.0, Copyright 2026 XD Inc.; see NOTICE): the runtime-instructions
+// item, the referenced paths and the leading slash are ported from TypeScript
+// to JavaScript and shared between the engines.
 
 import { createHash, randomUUID } from 'node:crypto'
 import { lstat, mkdir, rename, rm, writeFile } from 'node:fs/promises'
