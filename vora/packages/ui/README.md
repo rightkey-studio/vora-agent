@@ -6,7 +6,7 @@
 | --- | --- |
 | Button、Input、Textarea | 接受 DOM 属性和 ref。Button 的 busy 状态保留焦点 |
 | Select | 传入 value、onValueChange、options 和 aria-label。每项包含 value、label 和可选 disabled |
-| Menu、Tooltip | 触发控件需要转发 ref。Menu 的 items 支持 id、label、icon、disabled、onSelect 和 separator |
+| Menu、Tooltip | 触发控件需要转发 ref。Menu 的 items 支持 id、label、icon、disabled、onSelect 和 separator。提示气泡由 [tip.mjs](tip.mjs) 绘制，不占用 Radix 的浮层栈，Esc 会穿过它关闭下面的面板 |
 | Dialog | 接受 open、onOpenChange、title、description、trigger、children 和 footer。可选的 headerAction 在标题与关闭按钮之间显示操作。遮罩点击保留编辑内容。`dismissible={false}` 去掉关闭按钮并忽略 Esc，用于必须完成的步骤 |
 | ScrollArea | ref 指向可滚动的视口。外层必须有可用高度 |
 | Segmented | 接受 options（`{ value, label }`）、value、onValueChange 和 label。`radiogroup` 语义，方向键与 WASD 移动并选中，选中块在选项之间滑动（DESIGN §6.4） |

@@ -114,7 +114,7 @@ textarea.vora-input { min-height: 56px; resize: vertical; }
   color: var(--vora-on-primary);
   font-size: var(--vora-caption);
   font-weight: 500;
-  transform-origin: var(--radix-tooltip-content-transform-origin);
+  transform-origin: var(--radix-popper-transform-origin);
 }
 .vora-tooltip { display: inline-flex; align-items: center; gap: 8px; line-height: 1.5; }
 .vora-tooltip kbd { background: color-mix(in srgb, var(--vora-on-primary) 16%, transparent); color: inherit; }
