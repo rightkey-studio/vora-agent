@@ -102,7 +102,8 @@ function PartnerLabel({ item, t }) {
   </span>
 }
 
-function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidden, visit, target, manage, showSettings, setPortal, edit, setEdit }) {
+// `openProject` is the project of the open chat, which `rows` does not know while that chat is still an empty draft.
+function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidden, visit, target, openProject, manage, showSettings, setPortal, edit, setEdit }) {
   const [avatars] = useState(() => createAvatarCache(partnerId => window.vora.request('partners/avatar', { partnerId })))
   const [rows, setRows] = useState({ partners: [], projects: [], dialogues: [] })
   const [failed, setFailed] = useState(false)
@@ -158,10 +159,7 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
     try {
       await request('projects/update', { projectId, ...patch })
       rosterChanged()
-      if (patch.archived) {
-        const activeTask = rows.dialogues.find(task => task.id === localStorage.activeChat)
-        if (activeTask?.project?.id === projectId) document.getElementById('new')?.click()
-      }
+      if (patch.archived && openProject === projectId) document.getElementById('new')?.click()
     } catch { notify(t.generalError) }
   }
   async function confirmDeleteProject() {
@@ -169,10 +167,9 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
     const item = deleteConfirm
     setDeleteConfirm(null)
     try {
-      const activeTask = rows.dialogues.find(task => task.id === localStorage.activeChat)
       await request('projects/delete', { projectId: item.id })
       rosterChanged()
-      if (activeTask?.project?.id === item.id) document.getElementById('new')?.click()
+      if (openProject === item.id) document.getElementById('new')?.click()
     } catch { notify(t.generalError) }
   }
   async function changeTask(action, task, title) {
@@ -504,7 +501,7 @@ function Shell() {
     <Login />
     <div className="rail-top"><Tool id="collapse" icon="panelLeft" label={collapsed ? t.expand : t.collapse} action={() => update({ collapsed: !collapsed })} /></div>
     <Sidebar {...{ t, search, setSearch, pages, prefs, save, active, visit, manage, showSettings, setPortal, edit, setEdit }}
-      lang={preferences.lang} target={targetChat} hidden={collapsed} />
+      lang={preferences.lang} target={targetChat} openProject={context.projectId} hidden={collapsed} />
     {!collapsed && <RailDivider lang={preferences.lang} />}
     <main className="app-stage" data-panel={compact} data-split={split} data-full={(workspaceOpen && !split) || undefined} data-banded={Boolean(other) || workspaceOpen || undefined}>
       {other && <section className="content-page" data-compact-side={compact || undefined}>
