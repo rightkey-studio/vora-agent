@@ -74,6 +74,8 @@
 .pc-row[data-role="user"] .pc-message-actions{margin:0 -7px 0 0;opacity:0;transition:opacity var(--pc-fast) var(--pc-ease-out)}
 .pc-row[data-role="user"] .pc-message-time{order:-1}
 .pc-row[data-role="user"]:is(:hover,:focus-within) .pc-message-actions{opacity:1}
+/* As high as the row it turns into once the agent reads the message. */
+.pc-unread{display:flex;align-items:center;min-height:28px}
 
 .pc-quote{display:flex;flex-direction:column;gap:2px;min-width:0;padding:0 0 0 8px;border:0;border-left:2px solid var(--pc-line2);background:transparent;color:var(--pc-t2);text-align:left}
 .pc-quote:hover{border-left-color:var(--pc-line2)}

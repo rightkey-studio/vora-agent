@@ -1,9 +1,13 @@
 /** Keyless conversation acceptance, including the same controller used by the independent renderer. */
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import React from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { Provider as TooltipProvider } from '@radix-ui/react-tooltip'
 import { createChatStore } from '../../../packages/partners/ui/chat-store.js'
 import { buildTimeline } from '../../../packages/partners/ui/timeline.js'
-import { validate } from '../../../packages/client-api/index.mjs'
+import { ApiError, validate } from '../../../packages/client-api/index.mjs'
+import { QueuePanel } from './Cards.mjs'
 import { presented, projectFile, saveDeliverable } from './files.mjs'
 import { taskSession, mergePage, readGrant } from './session.mjs'
 
@@ -75,6 +79,38 @@ test('editing a queued message holds the input, preserves stored attachments and
     await store.removeQueued('p', 'i')
     await store.resumeQueue('p')
     assert.deepEqual(calls.map(([op]) => op.split('/').at(-1)), ['hold', 'edit', 'hold', 'release', 'remove', 'resume'])
+  } finally { store.dispose() }
+})
+
+test('a waiting message can be steered only into a turn that takes it, and its click never fails for having been sent', async () => {
+  const input = { id: 'i', content: { text: 'now' } }
+  const buttons = (queue, props) => [...renderToStaticMarkup(React.createElement(TooltipProvider, null, React.createElement(QueuePanel, {
+    chat: { queue: { paused: false, steerable: true, inputs: [input], ...queue } }, store: {}, chatId: 'p', edit: null, live: true, ...props,
+  }))).matchAll(/aria-label="([^"]+)"/g)].map(match => match[1]).slice(1)
+  assert.deepEqual(buttons({}), ['插话', '编辑这条消息', '删除这条消息'])
+  const waits = ['编辑这条消息', '删除这条消息']
+  assert.deepEqual(buttons({}, { live: false }), waits)
+  assert.deepEqual(buttons({ steerable: false }), waits)
+  assert.deepEqual(buttons({ paused: true }), waits)
+  assert.deepEqual(buttons({}, { edit: { inputId: 'i', phase: 'editing' } }), waits)
+  assert.deepEqual(buttons({ inputs: [{ ...input, steering: true }] }), [], 'a message on its way shows in the timeline')
+
+  let refusal = null
+  const calls = []
+  const store = createChatStore({ document: new EventTarget(), async call(op, value) {
+    calls.push([op, value])
+    if (refusal) throw new ApiError(refusal)
+    return { steering: true }
+  } })
+  try {
+    await store.steerQueued('p', 'i')
+    assert.deepEqual(calls, [['partners/queue/steer', { chatId: 'p', inputId: 'i' }]])
+    refusal = 'input-sent'
+    await store.steerQueued('p', 'i')
+    assert.equal(store.get('p').notice, '')
+    refusal = 'steer-refused'
+    await store.steerQueued('p', 'i')
+    assert.equal(store.get('p').notice, '插话没有送达，消息还在队列里')
   } finally { store.dispose() }
 })
 

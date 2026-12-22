@@ -3264,3 +3264,15 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - Electron 把 `navigator.clipboard.writeText` 归入 `clipboard-sanitized-write` 权限。请求处理和检查处理都返回 `false` 时，`clipboard-write` 状态为 `denied`，复制只会提示失败。
 - 规则：主窗口只放行 `clipboard-sanitized-write`，读取剪贴板、麦克风、通知等保持拒绝。网页预览使用另一个分区，仍全部拒绝。
 - 用调试协议检查复制时，窗口不在前台会得到 `Document is not focused`，这不代表权限问题。先查 `navigator.permissions.query`，不要为测试覆盖用户的剪贴板。
+
+## KB-336：插话被引擎接收不等于被模型读到，读到之前消息必须留在队列里
+
+- 适用范围为伙伴协调层（[conductor.js](../../../packages/partners/core/engine/conductor.js)）及 DSH、Codex 两个引擎。在 macOS arm64 打包应用里用真实 Codex 0.179.0 和接本机模型桩的 DSH 验证，Windows 未验证。
+- 规则：点「插话」只给排队消息加内存标记。引擎发 `steered` 后，协调层才在一个事务里把它移出队列并写入时间线。一轮因完成、失败、停止或断线结束时清掉标记，未读的消息仍在原来的位置，不丢也不重发。
+- DSH 的已读信号是 `session/event` 的 `user/message`，`data.id` 就是消息 ID。未读的消息留在 Agent 的 Inbox 里，必须在 `agent/status` 转为空闲、协调层派发下一条之前用 `agent.inbox.remove` 撤回，否则它会被下一轮再带走一次。
+- Codex 的 `turn/steer` 要带 `expectedTurnId` 和 `clientUserMessageId`；已读信号是 `item/completed` 的 `userMessage`，其 `clientId` 等于后者。只看 `turn/steer` 的应答会把还没读到的消息当成已送达。
+- Codex 读插话很快：正在等待的命令会提前让出；正在写的回复直接作废并重新生成，旧回复不会再有 `item/completed`。[translator.js](../../../packages/partners/core/codex/translator.js) 收到 `userMessage` 时先把已写出的部分落成一行。漏掉这一步时，插话会排到半截回复上方，新旧两段文字还会连在一起。DSH 则写完当前回复才读插话。
+- 语音委托独占一轮（KB-255），不能插话，也不显示按钮。
+- 桌面端跨进程只传错误码，渲染进程拿到的 `message` 就是错误码。界面要展示的新错误码须登记到 [client-api](../../../packages/client-api/index.mjs)，再由会话控制器转成文字。
+- 打包输出放在 `/private/tmp` 时 electron-builder 会拒绝，临时验证包应放在 `vora/.build` 下的独立目录。
+- 回归验证：`check-partner-queue.mjs`、`check-partner-codex-engine.mjs`、`check-partner-engine.mjs`、`check-voice-port.mjs`，以及 `node --test vora/apps/client/conversation/*.test.mjs`。

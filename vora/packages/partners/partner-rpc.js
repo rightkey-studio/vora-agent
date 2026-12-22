@@ -8,7 +8,7 @@ import { PartnerError } from './core/partners/errors.js'
 // profile, memory and roster by `partnerId`; `tasks/*` list, start, rename and
 // delete tasks.
 const PAGE_SIZE = 200
-const CHAT_ENDPOINTS = ['partners/list', 'partners/chat', 'partners/events', 'partners/send', 'partners/interrupt', 'partners/queue/hold', 'partners/queue/release', 'partners/queue/edit', 'partners/queue/remove', 'partners/queue/resume', 'partners/respond', 'partners/attachment', 'partners/suggestion', 'partners/compact']
+const CHAT_ENDPOINTS = ['partners/list', 'partners/chat', 'partners/events', 'partners/send', 'partners/interrupt', 'partners/queue/hold', 'partners/queue/release', 'partners/queue/edit', 'partners/queue/remove', 'partners/queue/resume', 'partners/queue/steer', 'partners/respond', 'partners/attachment', 'partners/suggestion', 'partners/compact']
 const TASK_ENDPOINTS = ['tasks/list', 'tasks/draft', 'tasks/rename', 'tasks/archive', 'tasks/delete']
 const PROJECT_ENDPOINTS = ['projects/list', 'projects/create', 'projects/update', 'projects/delete']
 const SETTINGS_ENDPOINTS = ['partners/create', 'partners/profile', 'partners/profile/update', 'partners/avatar', 'partners/avatar/upload', 'partners/memory', 'partners/memory/update', 'partners/memory/remove', 'partners/memory/enabled', 'partners/memory/user',
@@ -149,7 +149,7 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       const live = feed.watch(chatId)
       const sessionId = conductor.sessionIdOf(chatId)
       return {
-        ...subject, ...registry.messagePage(sessionId, { limit: PAGE_SIZE }), queue: registry.queue(sessionId),
+        ...subject, ...registry.messagePage(sessionId, { limit: PAGE_SIZE }), queue: conductor.queue(chatId),
         interactions: conductor.pendingInteractions(chatId), ...live,
       }
     },
@@ -180,6 +180,10 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     'partners/queue/remove': payload => {
       const { chatId, inputId } = chatOf('partners/queue/remove', payload, ['inputId'])
       return conductor.removeQueued(chatId, text(inputId, 'inputId '))
+    },
+    'partners/queue/steer': payload => {
+      const { chatId, inputId } = chatOf('partners/queue/steer', payload, ['inputId'])
+      return conductor.steerQueued(chatId, text(inputId, 'inputId '))
     },
     'partners/queue/resume': payload => conductor.resumeQueue(chatOf('partners/queue/resume', payload).chatId),
     'partners/respond': payload => {

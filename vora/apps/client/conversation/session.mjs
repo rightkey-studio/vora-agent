@@ -1,5 +1,6 @@
 /** One editor serves the full page and side panel. Reads commit only in the current conversation. */
 import { createChatStore } from '../../../packages/partners/ui/chat-store.js'
+import { ApiError } from '../../../packages/client-api/index.mjs'
 
 export const initial = { connection: 'connecting', text: '', chat: null, ready: false, status: '' }
 export function rosterChanged() { window.dispatchEvent(new Event('vora:roster-change')) }
@@ -44,7 +45,8 @@ export function taskSession(render, onOpen, active) {
   let dropTurn = null
   const store = createChatStore({
     async call(op, payload) {
-      const value = await request(op, payload)
+      // The desktop broker passes an error's code alone; the store shows its words.
+      const value = await request(op, payload).catch(error => { throw new ApiError(error.code) })
       if (op.startsWith('partners/queue/') && chatId === payload.chatId && !disposed) scheduleRefresh()
       return value
     },
@@ -231,7 +233,6 @@ export function taskSession(render, onOpen, active) {
     if (!view.ready || view.sending || view.unknown) return
     if (edit) return store.submit(chatId)
     if (!view.text.trim() && !images.length && !files.length) return
-    if (steer && (files.length || images.length || quote)) return
     const turn = generation
     const id = chatId
     const clientId = crypto.randomUUID()

@@ -55,3 +55,11 @@ test('a turn starts with one face and ends with one row of actions, held back wh
   assert.deepEqual([...turnEdges(items, false, new Set(['work:m2'])).first], ['m3', 'm7'])
   assert.equal(turnEdges(items.slice(0, 1), true, new Set()).open, false)
 })
+
+test('a steered message does not end the turn: only the turn\'s last reply takes the actions', () => {
+  const said = [row(1, 'user', { text: 'a' }), row(2, 'assistant', { text: 'half' }), row(3, 'user', { text: 'b', steer: true })]
+  const answered = buildTimeline([...said, row(4, 'assistant', { text: 'whole' })])
+  assert.deepEqual([...turnEdges(answered, true, new Set()).last], [])
+  assert.deepEqual([...turnEdges(answered, false, new Set()).last], ['m4'])
+  assert.deepEqual([...turnEdges(buildTimeline(said), false, new Set()).last], ['m2'], 'a turn stopped before it answers again')
+})

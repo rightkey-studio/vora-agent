@@ -269,6 +269,35 @@ try {
   await until(steerEnded, 'the steered turn')
   assert.deepEqual(requests('turn/steer').at(-1).params, { threadId: rebuiltThread, expectedTurnId: `turn-${requests('turn/start').length}`, clientUserMessageId: 'hx-steer', input: [{ type: 'text', text: '加一句', text_elements: [] }] })
   assert.deepEqual(rows().slice(-2).map(row => [row.role, row.content.text]), [['user', '加一句'], ['assistant', '插话：加一句']])
+  assert.deepEqual([rows().at(-2).clientId, rows().at(-2).content.steer], ['hx-steer', true])
+
+  // A reply Codex drops to read the steered input stays as far as it was written, before that input.
+  const cutEnded = await send('[steer-cut] 写长文')
+  const streamed = []
+  const stopStream = conductor.subscribe(partner.id, event => { if (event.type === 'delta' || event.type === 'message') streamed.push(event.type === 'delta' ? event.text : event.message.role) })
+  await until(() => streamed.includes('写到一半'), 'the reply being written')
+  await conductor.steer(partner.id, { text: '换个题目', clientId: 'hx-cut' })
+  await until(cutEnded, 'the turn that began its reply again')
+  stopStream()
+  assert.deepEqual(rows().slice(-3).map(row => [row.role, row.content.text, row.content.interrupted === true]), [['assistant', '写到一半', false], ['user', '换个题目', false], ['assistant', '重写：换个题目', false]])
+  assert.deepEqual(streamed.slice(streamed.indexOf('写到一半') + 1).slice(0, 2), ['assistant', 'user'], 'the row closes the stream before the new reply begins')
+
+  // An image goes with a steered input; one the turn accepted but never read waits in the queue after a stop.
+  const unreadEnded = await send('[steer-unread] 不看插话')
+  await until(() => requests('turn/start').at(-1).params.input.at(-1).text === '[steer-unread] 不看插话' && conductor.activity(partner.id).running, 'the turn that reads no steer')
+  const steeredPixel = Buffer.from('89504e470d0a1a0a', 'hex').toString('base64')
+  await conductor.steer(partner.id, { text: '看这张', clientId: 'hx-unread', images: [{ mediaType: 'image/png', data: steeredPixel }] })
+  assert.deepEqual(requests('turn/steer').at(-1).params.input, [{ type: 'text', text: '看这张', text_elements: [] }, { type: 'image', url: `data:image/png;base64,${steeredPixel}` }])
+  const [unread] = conductor.queue(partner.id).inputs
+  assert.deepEqual([unread.clientId, unread.steering], ['hx-unread', true])
+  await conductor.interrupt(partner.id)
+  await until(unreadEnded, 'the stopped turn')
+  const kept = conductor.queue(partner.id)
+  assert.deepEqual([kept.paused, kept.inputs.map(input => [input.clientId, input.steering])], [true, [['hx-unread', undefined]]])
+  assert.ok(!rows().some(row => row.clientId === 'hx-unread'))
+  conductor.removeQueued(partner.id, unread.id)
+  // With no turn to join, the engine refuses.
+  await assert.rejects(engine.handles.get(rebuiltThread).steer({ clientId: 'hx-none', text: '没有一轮在跑' }), { code: 'steer-refused' })
 
   // Images go in as data URLs; a type Codex does not take is refused before anything is sent.
   const pixel = Buffer.from('89504e470d0a1a0a', 'hex').toString('base64')
@@ -605,7 +634,7 @@ try {
   await engine.shutdown()
   engine = null
   for (const pid of spawned()) assert.equal(alive(pid), false, `stub ${pid} has exited`)
-  console.log('partner codex engine passed: the partner identity in thread/start, own and switched-off skills in the thread config, /name as a skill input, a skill refresh reloading the thread, the user’s own Codex setup left out on request (plugins, hooks, memories, each MCP server but the partner’s) with the open thread reloaded, the slash palette, orphans of an unanswered turn/start and a deaf stop quarantined, one turn of thinking, commentary, an approved command, an answered question, MCP, file and plan steps with usage as DSH-shaped rows folded the same way, generated images stored with the partner (inline bytes, a saved file, a spent quota, bytes that are no image), a retried error ignored, failed turns with redacted messages, an overflow rebuilt in a new thread with the handoff once, changed instructions re-delivered once and again after a compaction that predates them, stops keeping partial replies and cancelling approvals, a stop before Codex has the turn, steer, image input with large still pictures shrunk by the host, an exited process resumed on a new one, a thread lost meanwhile rebuilt from the timeline, native-missing and native-in-use, the catalog, the auxiliary model answering once in a read-only thread of its own with reasoning off where it can be, interrupted after its reply, on a time limit or under an exited process, empty and failed replies failing, and no process left')
+  console.log('partner codex engine passed: the partner identity in thread/start, own and switched-off skills in the thread config, /name as a skill input, a skill refresh reloading the thread, the user’s own Codex setup left out on request (plugins, hooks, memories, each MCP server but the partner’s) with the open thread reloaded, the slash palette, orphans of an unanswered turn/start and a deaf stop quarantined, one turn of thinking, commentary, an approved command, an answered question, MCP, file and plan steps with usage as DSH-shaped rows folded the same way, generated images stored with the partner (inline bytes, a saved file, a spent quota, bytes that are no image), a retried error ignored, failed turns with redacted messages, an overflow rebuilt in a new thread with the handoff once, changed instructions re-delivered once and again after a compaction that predates them, stops keeping partial replies and cancelling approvals, a stop before Codex has the turn, steer (read, cutting off a reply, with an image, left unread by a stop), image input with large still pictures shrunk by the host, an exited process resumed on a new one, a thread lost meanwhile rebuilt from the timeline, native-missing and native-in-use, the catalog, the auxiliary model answering once in a read-only thread of its own with reasoning off where it can be, interrupted after its reply, on a time limit or under an exited process, empty and failed replies failing, and no process left')
 } finally {
   await conductor?.close().catch(() => {})
   await engine?.shutdown().catch(() => {})

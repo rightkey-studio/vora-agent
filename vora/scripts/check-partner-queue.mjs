@@ -96,6 +96,89 @@ try {
   handleOf(d).finish()
   assert.deepEqual([sent(d), waiting(d)], [['d1', 'd2', 'd4'], []], 'the deleted input is never sent')
 
+  // Steering a queued input into the running turn: only that one goes, ahead of
+  // the others. It waits in the queue, marked, until the model reads it, and is a message of the timeline from then on.
+  const steering = partner => conductor.queue(partner.id).inputs.filter(input => input.steering).map(input => input.clientId)
+  const queued = (partner, clientId) => conductor.queue(partner.id).inputs.find(input => input.clientId === clientId).id
+  const users = partner => registry.messages(partner.canonicalSessionId).filter(row => row.role === 'user').map(row => [row.clientId, row.content.steer === true])
+  const steers = scriptedEngine({ steer: true })
+  steers.id = 'hx-steering'
+  conductor.attachEngine(steers)
+  const steerable = name => registry.create({ name, capabilities: { models: [{ engine: steers.id, provider: 'hx-source', model: 'hx-model-a' }] } })
+  const live = partner => steers.handles.find(handle => handle.spec.partnerId === partner.id)
+  assert.equal(conductor.queue(d.id).steerable, false)
+  const s = steerable('hx-test-插话')
+  for (const id of ['s1', 's2', 's3', 's4']) await send(s, id)
+  assert.equal(conductor.queue(s.id).steerable, true)
+  const s3 = queued(s, 's3')
+  assert.deepEqual(await conductor.steerQueued(s.id, s3), { steering: true })
+  assert.deepEqual([live(s).steered.map(input => input.clientId), waiting(s), steering(s), users(s)], [['s3'], ['s2', 's3', 's4'], ['s3'], [['s1', false]]])
+  assert.deepEqual(await conductor.steerQueued(s.id, s3), { steering: true }, 'a second click sends nothing again')
+  assert.equal(live(s).steered.length, 1)
+  assert.throws(() => conductor.holdQueued(s.id, s3), { code: 'input-sent' })
+  assert.throws(() => conductor.editQueued(s.id, s3, { text: '改' }), { code: 'input-sent' })
+  assert.deepEqual(conductor.removeQueued(s.id, s3), { removed: false }, 'an input on its way is neither edited nor deleted')
+  live(s).emit({ type: 'message', clientId: 'hx-said', role: 'assistant', content: { text: '先说这句' } })
+  live(s).read()
+  assert.deepEqual([waiting(s), steering(s), users(s)], [['s2', 's4'], [], [['s1', false], ['s3', true]]])
+  assert.deepEqual([registry.messages(s.canonicalSessionId).at(-1).id, registry.messages(s.canonicalSessionId).at(-2).content.text], [s3, '先说这句'], 'it stands after what the model said before reading it')
+  live(s).finish()
+  assert.deepEqual([live(s).sent.map(input => input.clientId), waiting(s)], [['s1', 's2'], ['s4']], 'the others keep their order and a read input is not sent again')
+  await assert.rejects(conductor.steerQueued(s.id, s3), { code: 'input-sent' })
+  live(s).finish(); live(s).finish()
+
+  // A turn that ends before it reads the input: completed, it goes next as usual; stopped, it stays and the queue holds.
+  await send(s, 's5')
+  await conductor.steer(s.id, { text: 's6', clientId: 's6' })
+  assert.deepEqual([waiting(s), steering(s)], [['s6'], ['s6']], 'an input steered from the composer takes the same way')
+  assert.deepEqual(await conductor.steer(s.id, { text: 's6', clientId: 's6' }), { clientId: 's6', duplicate: true })
+  live(s).finish()
+  assert.deepEqual([live(s).sent.at(-1).clientId, waiting(s), users(s).at(-1)], ['s6', [], ['s6', false]])
+  await conductor.steer(s.id, { text: 's7', clientId: 's7' })
+  await conductor.interrupt(s.id)
+  await settle()
+  assert.deepEqual([waiting(s), steering(s), conductor.queue(s.id).paused, live(s).sent.at(-1).clientId], [['s7'], [], true, 's6'], 'a stop loses no steered input')
+  await assert.rejects(conductor.steerQueued(s.id, queued(s, 's7')), { code: 'steer-unavailable' })
+  await conductor.resumeQueue(s.id)
+  assert.equal(live(s).sent.at(-1).clientId, 's7')
+
+  // Refused by the engine: back in its place, with the reason. Several at once, one with an image, arrive in the order they were steered.
+  for (const id of ['s8', 's9']) await send(s, id)
+  live(s).refusal = Error('正在压缩上下文')
+  await assert.rejects(conductor.steerQueued(s.id, queued(s, 's8')), error => error.code === 'steer-refused' && error.message.includes('正在压缩上下文'))
+  assert.deepEqual([waiting(s), steering(s)], [['s8', 's9'], []])
+  live(s).refusal = null
+  await conductor.send(s.id, { text: 's10', clientId: 's10', images: [{ mediaType: 'image/png', data: PNG }] })
+  await Promise.all([conductor.steerQueued(s.id, queued(s, 's10')), conductor.steerQueued(s.id, queued(s, 's8'))])
+  assert.deepEqual(live(s).steered.slice(-2).map(input => [input.clientId, input.staged?.images.length ?? 0]), [['s10', 1], ['s8', 0]])
+  // One being edited is not steered.
+  conductor.holdQueued(s.id, queued(s, 's9'))
+  await assert.rejects(conductor.steerQueued(s.id, queued(s, 's9')), { code: 'input-held' })
+  conductor.releaseQueued(s.id, queued(s, 's9'))
+  // The turn ends while an image is still being staged: the input goes on as the next turn, not into a finished one.
+  live(s).read()
+  await conductor.send(s.id, { text: 's11', clientId: 's11', images: [{ mediaType: 'image/png', data: PNG }] })
+  conductor.removeQueued(s.id, queued(s, 's9'))
+  const stage = Promise.withResolvers()
+  const { stage: staging } = steers
+  steers.stage = images => stage.promise.then(() => staging(images))
+  const late = conductor.steerQueued(s.id, queued(s, 's11'))
+  await settle()
+  live(s).finish()
+  stage.resolve()
+  assert.deepEqual(await late, { steering: false })
+  await until(() => live(s).sent.at(-1).clientId === 's11', 'the input whose turn ended first')
+  assert.ok(!live(s).steered.some(input => input.clientId === 's11'))
+  assert.deepEqual(users(s).filter(([id]) => id === 's11'), [['s11', false]])
+  live(s).finish()
+  // An engine that takes no input into a running turn: it queues.
+  handleOf(d).finish()
+  await send(d, 'd5')
+  await conductor.steer(d.id, { text: 'd6', clientId: 'd6' })
+  assert.deepEqual(waiting(d), ['d6'])
+  await assert.rejects(conductor.steerQueued(d.id, queued(d, 'd6')), { code: 'steer-unavailable' })
+  handleOf(d).finish(); handleOf(d).finish()
+
   // A Host restart: inputs that were still waiting are kept, go nowhere by
   // themselves (nor when the session opens or another input arrives), and an
   // explicit resume sends them in order (KB-090). A queue that was empty is not held.
@@ -118,5 +201,5 @@ try {
   assert.deepEqual(restarted.sent.map(input => input.clientId), ['f2', 'f3', 'f4'])
   await conductor.close()
   registry.close()
-  console.log('partner queue passed: a failed turn lets exactly the next input go, three failures in a row hold the queue (a success resets the count, a resumed queue that fails again holds again), a withdrawn input is never sent and a stop holds what waits, a queued input edited with an image and another deleted before continuing, and a Host restart keeping waiting inputs held until an explicit resume')
+  console.log('partner queue passed: a failed turn lets exactly the next input go, three failures in a row hold the queue (a success resets the count, a resumed queue that fails again holds again), a withdrawn input is never sent and a stop holds what waits, a queued input edited with an image and another deleted before continuing, a queued input steered into the running turn (read once and in order, refused, stopped, outrun by the turn’s end, being edited, with an image, on an engine that cannot), and a Host restart keeping waiting inputs held until an explicit resume')
 } finally { isolation.remove() }

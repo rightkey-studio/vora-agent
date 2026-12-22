@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto'
 
 // An engine whose turns the check drives by hand. A turn runs from send()
 // until finish(); interrupt() ends it as stopped. With `steer`, input steered
-// into a running turn is kept in `steered`.
+// into a running turn is kept in `steered`; read() has the model read what it
+// has not yet, and `refusal`, when set, is what the engine refuses it with.
 export function scriptedEngine({ steer = false } = {}) {
   const handles = []
   const engine = {
@@ -13,7 +14,7 @@ export function scriptedEngine({ steer = false } = {}) {
     stageFiles: async files => files.map(file => ({ stagedFile: file.name ?? '', bytes: file.data.length })),
     async start(spec) {
       const handle = {
-        id: randomUUID(), running: false, sent: [], steered: [], primed: [], answers: [], interrupts: 0,
+        id: randomUUID(), running: false, sent: [], steered: [], unread: [], refusal: null, primed: [], answers: [], interrupts: 0,
         stageImages: images => engine.stage(images),
         stageFiles: files => engine.stageFiles(files),
         prime(context) { handle.primed.push(context) },
@@ -22,10 +23,16 @@ export function scriptedEngine({ steer = false } = {}) {
           handle.running = true
           spec.onEvent({ type: 'status', running: true })
         },
-        steer(input) { handle.steered.push(input) },
+        async steer(input) {
+          if (handle.refusal) throw handle.refusal
+          handle.steered.push(input)
+          handle.unread.push(input.clientId)
+        },
+        read() { for (const clientId of handle.unread.splice(0)) spec.onEvent({ type: 'steered', clientId }) },
         emit: event => spec.onEvent(event),
         finish(outcome = 'completed') {
           handle.running = false
+          handle.unread = []
           spec.onEvent({ type: 'turn-end', outcome })
           spec.onEvent({ type: 'status', running: false })
         },
