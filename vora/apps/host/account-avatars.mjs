@@ -68,25 +68,29 @@ function pictureUrl(raw) {
   return url
 }
 
+// Object storage serves uploads without a type of their own as one of these; the bytes then say what they are.
+const untyped = [undefined, 'application/octet-stream', 'binary/octet-stream']
+
+/** @throws {Error} Why the response is no usable picture, in words that carry nothing of its address or body. */
 async function readImage(response, require) {
   const mime = response.headers['content-type']?.split(';')[0].trim().toLowerCase()
-  if (response.statusCode !== 200 || !['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(mime)
-      || Number(response.headers['content-length']) > maxBytes) return null
+  if (response.statusCode !== 200) throw Error('HTTP ' + response.statusCode)
+  if (Number(response.headers['content-length']) > maxBytes) throw Error('too large')
   const chunks = []
   let length = 0
   for await (const chunk of response) {
     length += chunk.length
-    if (length > maxBytes) return null
+    if (length > maxBytes) throw Error('too large')
     chunks.push(chunk)
   }
   const bytes = Buffer.concat(chunks)
-  const signature = {
+  const signatures = {
     'image/jpeg': bytes.toString('hex', 0, 3) === 'ffd8ff',
     'image/png': bytes.toString('hex', 0, 8) === '89504e470d0a1a0a',
     'image/gif': /^GIF8[79]a$/.test(bytes.toString('latin1', 0, 6)),
     'image/webp': bytes.toString('latin1', 0, 4) === 'RIFF' && bytes.toString('latin1', 8, 12) === 'WEBP',
   }
-  if (!signature[mime]) return null
+  if (!(untyped.includes(mime) ? Object.values(signatures).includes(true) : signatures[mime] === true)) throw Error('unsupported content ' + mime)
   const png = await require('sharp')(bytes, { limitInputPixels: 16 * 1024 * 1024 })
     .rotate().resize(192, 192, { fit: 'inside', withoutEnlargement: true }).png().toBuffer()
   return 'data:image/png;base64,' + png.toString('base64')
@@ -96,10 +100,12 @@ async function readImage(response, require) {
  * @param {object} options Installed runtime and optional isolated transports.
  * @returns {object} Profile-local picture tickets and a reader that returns null on unavailable pictures.
  */
-export function createAccountAvatars({ runtime, request = get, resolve = lookup }) {
+export function createAccountAvatars({ runtime, request = get, resolve = lookup, log = console.warn }) {
   const require = createRequire(join(runtime, 'package.json'))
   const pictures = new Map()
   let closed = false
+  // The page only sees that there is no picture; the reason goes to the Host log, without the signed address.
+  const report = (key, error) => log('[account-avatars] %s picture unavailable: %s', key, typeof error.code === 'string' ? error.code : error.message)
 
   // Validate the actual socket lookup, including every address Node may race or retry.
   function lookupPublic(hostname, options, done) {
@@ -129,6 +135,7 @@ export function createAccountAvatars({ runtime, request = get, resolve = lookup 
 
   function register(key, owner, raw) {
     const url = pictureUrl(raw)
+    if (raw && !url) report(key, Error('address refused'))
     const previous = pictures.get(key)
     if (previous && previous.owner === owner && previous.url.href === url?.href) return previous.ticket
     forget(key)
@@ -167,7 +174,10 @@ export function createAccountAvatars({ runtime, request = get, resolve = lookup 
       const entry = [...pictures.values()].find(item => item.ticket === ticket)
       if (!entry || signal?.aborted) return null
       // The sidebar and settings share the transfer. Cancel it only on account change or Host close.
-      entry.image ??= load(entry).catch(() => null)
+      entry.image ??= load(entry).catch(error => {
+        if (!entry.controller.signal.aborted) report(entry.key, error)
+        return null
+      })
       const image = await entry.image
       if (!image && entry === pictures.get(entry.key)) forget(entry.key)
       return signal?.aborted || entry.controller.signal.aborted ? null : image

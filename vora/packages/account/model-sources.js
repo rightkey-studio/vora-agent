@@ -1,5 +1,5 @@
 import { createElement as h, useEffect, useState, useSyncExternalStore } from 'react'
-import { UserCircleIcon } from '@hugeicons/core-free-icons'
+import { DeepseekIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { Avatar } from './avatar.js'
 import { formatWallet } from './deepseek-account.js'
@@ -7,7 +7,8 @@ import { formatWallet } from './deepseek-account.js'
 // The rows of Settings → Models for sources that need no key. The page hands down the row shell (`SourceRow`: mark,
 // name, sub, status, action and details opened in place), so every source on the page looks the same.
 
-const icon = (glyph, size = 16) => h(HugeiconsIcon, { icon: glyph, size, strokeWidth: 1.5, absoluteStrokeWidth: true, 'aria-hidden': true })
+// An account without a picture, or one that cannot be read, wears its provider's mark: a letter says nothing here.
+const deepseekMark = h(HugeiconsIcon, { icon: DeepseekIcon, size: 16, strokeWidth: 1.5, 'aria-hidden': true })
 
 export function Fact({ label, value }) {
   return h('div', { className: 'vora-source-fact' },
@@ -45,7 +46,7 @@ function DeepSeekRow({ account, SourceRow: Row }) {
   const open = url => window.open(url, '_blank', 'noopener')
   return h(Row, {
     key: state.status, name: 'DeepSeek 账号', status, action,
-    mark: signedIn ? h(Avatar, { account: { name: profile?.name ?? profile?.contact ?? 'D', avatar: profile?.avatarUrl ?? null } }) : icon(UserCircleIcon),
+    mark: signedIn ? h(Avatar, { account: { name: profile?.name ?? profile?.contact ?? 'D', avatar: profile?.avatarUrl ?? null }, fallback: deepseekMark }) : deepseekMark,
     sub: signedIn ? [profile?.name ?? profile?.contact, `余额 ${balance}`].filter(Boolean).join('，') : '在浏览器里登录，用自己账号的额度',
   }, signedIn ? [
     h(Fact, { key: 'balance', label: '充值余额', value: balance }),
