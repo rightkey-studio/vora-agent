@@ -5,8 +5,8 @@ import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { request as httpRequest } from 'node:http'
 import { join } from 'node:path'
-import { Readable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
+import { toWebStream } from '../runtime-adapter/web-stream.mjs'
 import { WinAigcError, sanitizeText } from './errors.js'
 import { ensureOwnedDirectory, migrateAssetsDir, normalizeSettings, readSettings, samePath } from './paths.js'
 import { resolveUv } from './uv.js'
@@ -396,10 +396,11 @@ export class CoreProcess {
 
   /**
    * Open one asset's file or thumbnail for the Vora Host media stream. The core token and port
-   * never leave this process; Range requests pass through so videos can seek.
+   * never leave this process; Range requests pass through so videos can seek. Cancelling `body`
+   * closes the core connection.
    * @param {string} path A page media path matching `MEDIA_PATH_RE`.
    * @param {{ range?: string, signal: AbortSignal }} options
-   * @returns {Promise<{ status: number, headers?: object, body?: ReadableStream, cancel?: () => void }>}
+   * @returns {Promise<{ status: number, headers?: object, body?: ReadableStream }>}
    */
   async openMedia(path, { range, signal }) {
     const match = MEDIA_PATH_RE.exec(path)
@@ -418,7 +419,7 @@ export class CoreProcess {
     for (const key of ['content-type', 'content-length', 'content-range', 'accept-ranges']) {
       if (upstream.headers[key] !== undefined) headers[key] = String(upstream.headers[key])
     }
-    return { status, headers, body: Readable.toWeb(upstream), cancel: () => upstream.destroy() }
+    return { status, headers, body: toWebStream(upstream) }
   }
 
   async dispose() {

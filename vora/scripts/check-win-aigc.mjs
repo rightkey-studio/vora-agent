@@ -11,6 +11,7 @@ import { createServer } from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
+import { setTimeout as delay } from 'node:timers/promises'
 
 const SCRATCH = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'win-aigc-check-')))
 process.env.HOME = SCRATCH
@@ -431,6 +432,54 @@ test('非 Windows 真实模式拒绝启动核心，不抛未捕获异常', async
   assert.equal(macCore.child, null)
   await assert.rejects(macCore.ensure(), (err) => err.code === 'unsupported_platform')
   await macCore.dispose()
+})
+
+test('读取途中拖动进度或关闭窗口：释放核心连接，不抛未捕获异常', async () => {
+  const bytes = Buffer.alloc(1024 * 1024, 42)
+  const sockets = new Set()
+  const server = createServer((_req, res) => {
+    res.writeHead(200, { 'content-type': 'video/mp4', 'content-length': bytes.length })
+    res.end(bytes)
+  })
+  server.on('connection', (socket) => {
+    sockets.add(socket)
+    socket.on('error', () => {}).once('close', () => sockets.delete(socket))
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const core = new CoreProcess({ dataDir: path.join(SCRATCH, 'seek-core') })
+  core.ensure = async () => ({ url: `http://127.0.0.1:${server.address().port}`, token: 'test' })
+  const host = createWinAigc({ app: { openMedia: (mediaPath, options) => core.openMedia(mediaPath, options) } })
+  const open = () => host('win-aigc/media/open', { path: '/win-aigc/media/ast_1234/file' })
+  const read = (streamId, signal) => host('win-aigc/media/read', { streamId }, signal)
+  try {
+    // The test runner fails this test on any exception thrown from a stream event.
+    for (const leave of ['abort', 'close', 'closeAll']) {
+      for (let round = 0; round < 10; round++) {
+        const { streamId } = await open()
+        assert.equal((await read(streamId)).done, false)
+        // Let the response refill its buffer, so the next read has data queued when the page leaves.
+        await delay(3)
+        const seeking = new AbortController()
+        const pending = read(streamId, seeking.signal).catch((error) => error)
+        if (leave === 'abort') seeking.abort()
+        else if (leave === 'close') await host('win-aigc/media/close', { streamId })
+        else await host.close()
+        await pending
+        await delay(1)
+      }
+    }
+    for (let wait = 0; sockets.size && wait < 200; wait++) await delay(10)
+    assert.equal(sockets.size, 0, 'every abandoned response closes its core connection')
+
+    const { streamId } = await open()
+    const chunks = []
+    for (let chunk; !(chunk = await read(streamId)).done;) chunks.push(Buffer.from(chunk.data, 'base64'))
+    assert.ok(Buffer.concat(chunks).equals(bytes), 'an uninterrupted read is complete')
+  } finally {
+    await host.close()
+    server.closeAllConnections()
+    server.close()
+  }
 })
 
 test('核心启停、双开锁、RPC 校验、媒体同源分段代理与 7 个 Agent 工具', async () => {
