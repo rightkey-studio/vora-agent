@@ -90,10 +90,14 @@ export function Task({ onContext, edits, lang, openProviders, settingsOpen, visi
   const [modelsVersion, reloadModels] = React.useReducer(value => value + 1, 0)
   const [modelMissing, setModelMissing] = useState(false)
   const [pickRequest, requestModelPick] = React.useReducer(value => value + 1, 0)
-  useEffect(() => modelSession.onAvailability(reloadModels), [])
+  const refreshModels = useRef(() => {
+    const session = commands.current
+    void Promise.resolve(session?.followDefault()).catch(error => session.report(error)).then(reloadModels)
+  }).current
+  useEffect(() => modelSession.onAvailability(refreshModels), [])
   const wasOpen = useRef(false)
   useEffect(() => {
-    if (wasOpen.current && !settingsOpen) reloadModels()
+    if (wasOpen.current && !settingsOpen) refreshModels()
     wasOpen.current = settingsOpen
   }, [settingsOpen])
   const [container, setContainer] = useState(null)
@@ -350,7 +354,7 @@ export function Task({ onContext, edits, lang, openProviders, settingsOpen, visi
             leading={<AddPicker key={id} call={call} chatId={id} busy={locked} request={mention}
               onInsert={insert} onRemoveMention={target => insert('', target)} onClose={() => input.current?.focus()}
               onAttach={() => fileInput.current.click()} onNotice={notify} />}>
-            {chat && <ModelControls key={id + ':' + modelsVersion} call={window.vora.request}
+            {chat && <ModelControls key={[id, view.opened, modelsVersion].join(':')} call={window.vora.request}
               unavailable={phase => <Button id="model-setup" size="sm" variant="ghost" className="task-choice"
                 disabled={phase === 'loading'} onClick={phase === 'error' ? reloadModels : openProviders}>
                 {phase === 'loading' ? t.connecting : phase === 'error' ? t.reload : t.configure}

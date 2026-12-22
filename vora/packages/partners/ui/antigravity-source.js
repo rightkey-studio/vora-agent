@@ -5,13 +5,14 @@ import { resetText } from './codex-source.js'
 // The local Antigravity CLI as a row of Settings → Models, beside the local Codex (the row shell comes down as owner
 // props). The desktop app ships no CLI, so the row installs `agy` with Google's own script on the user's click (on
 // Windows it copies the PowerShell command instead), updates it, signs in through `agy login`, which opens the browser
-// itself, and shows the plan's quota once signed in. It never reads Antigravity's credentials.
+// itself, and shows the plan's quota once signed in. No engine runs tasks on it yet, so the row says so instead of
+// 「已连接」, and has nothing to disconnect. It never reads Antigravity's credentials.
 
 const h = React.createElement
 
-const NAME = '本机 Antigravity'
+const NAME = 'Antigravity'
 const STATUS = Object.freeze({
-  connected: ['已连接', 'ok'], 'signed-out': ['要登录', 'warn'], 'signing-in': ['登录中', 'off'], outdated: ['要更新', 'warn'],
+  connected: ['已登录', 'off'], 'signed-out': ['要登录', 'warn'], 'signing-in': ['登录中', 'off'], outdated: ['要更新', 'warn'],
   updating: ['更新中', 'off'], missing: ['未安装', 'off'], installing: ['安装中', 'off'], unavailable: ['没有响应', 'warn'],
 })
 // Polled only while a task the user started runs, to show its step and notice it finishing without a window focus.
@@ -71,14 +72,14 @@ export function AntigravitySource({ call, SourceRow, Meter }) {
     unavailable: { label: '重新检查', run: load },
   }[state.state]
   const sub = {
-    connected: `agy ${state.version}`,
-    'signed-out': failed('login') ?? '用 Google 账号登录，使用自己的套餐额度',
+    connected: `暂不能用于任务，agy ${state.version}`,
+    'signed-out': failed('login') ?? '暂不能用于任务，登录后可查看额度',
     'signing-in': '在打开的浏览器里完成登录',
     outdated: failed('update') ? `更新失败：${failed('update')}` : `当前 ${state.version}，需要 ${state.minimum} 以上`,
     updating: '正在更新…',
     missing: failed('install') ? `安装失败：${failed('install')}`
       : !state.installable ? '在 PowerShell 里运行安装命令'
-        : state.app ? '桌面版不含命令行工具，需单独安装' : '安装 Antigravity 命令行工具',
+        : state.app ? '桌面版不含命令行工具，需单独安装' : '暂不能用于任务，安装后可查看额度',
     installing: `${state.step ?? '准备中'}…`,
     unavailable: state.message,
   }[state.state]

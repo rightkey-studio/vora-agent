@@ -48,29 +48,18 @@ export function modelAccount({ request }) {
       } else {
         openedAttempt = null
         if (!listeners.size) return catalog
-        const providers = []
-        if (catalog.configured) providers.push('deepseek-official')
-        if (signedIn) providers.push('deepseek-account')
         // A provider from the configuration file may leave its models to the engine.
-        for (const entry of catalog.entries) {
-          if (entry.name !== 'deepseek-official' && entry.configured !== false && !entry.models.length) providers.push(entry.name)
-        }
-        const entries = [...catalog.entries]
-        const models = providers.map(async provider => {
-          const models = await request('execution/models', { provider }).catch(() => [])
-          if (!models.length) return
-          const index = entries.findIndex(entry => entry.name === provider)
-          if (index < 0) entries.push({ name: provider, label: 'DeepSeek 账号', managed: false, configured: true, models })
-          else entries[index] = { ...entries[index], models }
-        })
+        const unlisted = catalog.entries.filter(entry => entry.name !== 'deepseek-official' && entry.configured !== false && !entry.models.length)
+        const listed = Promise.all(catalog.entries.map(async entry => unlisted.includes(entry)
+          ? { ...entry, models: await request('execution/models', { provider: entry.name }).catch(() => []) } : entry))
         const readDetails = signedIn && (operation === 'models' || changed || !state.balance || state.balance === 'failed')
         const details = readDetails && request('preferences/deepseek/details', {})
           .catch(() => ({ profile: 'failed', balance: 'failed' }))
           .then(value => {
             if (generation === id) emit({ profile: value.profile, balance: value.balance, links: Boolean(value.links) })
           })
-        await Promise.all(models)
-        if (generation === id && providers.length) emit({ catalog: { ...catalog, entries } })
+        const entries = await listed
+        if (generation === id && unlisted.length) emit({ catalog: { ...catalog, entries } })
         await details
       }
       return catalog
@@ -104,8 +93,7 @@ export function modelAccount({ request }) {
     handle(event) {
       if (event.type === 'deepseek.signed-out') {
         reset()
-        const catalog = state.catalog && { ...state.catalog, status: 'signed-out', phase: null, waiting: false, attemptId: null,
-          entries: state.catalog.entries.filter(entry => entry.name !== 'deepseek-account') }
+        const catalog = state.catalog && { ...state.catalog, status: 'signed-out', phase: null, waiting: false, attemptId: null }
         emit({ ...initial, status: 'signed-out', catalog })
       }
       if (event.type === 'host.status' && event.state === 'disconnected') {

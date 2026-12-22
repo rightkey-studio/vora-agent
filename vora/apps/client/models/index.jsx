@@ -2,7 +2,7 @@
  * Where models come from, one kind per group: the default model, accounts signed in on this page, API keys, and engines
  * installed on this machine with their own sign-in.
  */
-import React, { useCallback, useRef, useState, useSyncExternalStore } from 'react'
+import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { DeepSeekRow, Meter, VoraRow } from 'vora-account:models'
 import { CodexSource } from 'vora-account:codex'
 import { AntigravitySource } from 'vora-account:antigravity'
@@ -16,10 +16,11 @@ import './models.css'
 const labels = {
   zh: {
     model: '默认模型', modelHint: '新任务默认使用', modelFrom: name => `新任务默认使用，来自${/^[a-z]/iu.test(name) ? ' ' : ''}${name}`, choose: '选择模型', noModel: '暂无可用模型',
-    modelBlocked: name => `${name} 未配置密钥，填写后或换一个模型才能使用`,
-    accounts: '账号', accountsHint: '登录后即可使用，不需要密钥',
-    keys: 'API 密钥', keysHint: '按提供商填写，费用由提供商收取', add: '添加',
-    engines: '本机引擎', enginesHint: '使用本机已安装并登录的工具，额度来自它们自己的套餐',
+    thisModel: '这个模型', modelAway: (name, now) => `${name}${/[a-z0-9]$/iu.test(name) ? ' ' : ''}现在不可用，${now ? `新任务先用 ${now}` : '请换一个模型'}`, modelFailed: '没有读到可用的模型',
+    accounts: '账号', accountsHint: '登录后即可使用，由内置的 DSH 引擎运行',
+    keys: 'API 密钥', keysHint: '费用由提供商收取，由内置的 DSH 引擎运行', add: '添加',
+    engines: '本机应用', enginesHint: '使用本机已安装并登录的应用，额度来自它们自己的套餐',
+    sources: { 'deepseek-account': 'DeepSeek 账号', codex: 'ChatGPT' },
     key: 'API 密钥', replace: '输入新密钥可替换', official: '官方 API', fill: '填写', remove: '移除',
     environment: '密钥来自环境变量，请在环境变量中修改', file: '由配置文件管理', modelList: '模型', count: n => `${n} 个模型`,
     configured: '已配置', missing: '未配置', cancel: '取消', retry: '重新读取',
@@ -31,10 +32,11 @@ const labels = {
   },
   en: {
     model: 'Default model', modelHint: 'Used by new tasks', modelFrom: name => `Used by new tasks, from ${name}`, choose: 'Choose a model', noModel: 'No models available',
-    modelBlocked: name => `${name} has no key. Add one or choose another model`,
-    accounts: 'Accounts', accountsHint: 'Ready after signing in, without a key',
-    keys: 'API keys', keysHint: 'One per provider, billed by that provider', add: 'Add',
-    engines: 'Local engines', enginesHint: 'Tools installed and signed in on this computer, using their own plans',
+    thisModel: 'This model', modelAway: (name, now) => now ? `${name} is unavailable. New tasks use ${now} for now` : `${name} is unavailable. Choose another model`, modelFailed: 'The available models could not be read',
+    accounts: 'Accounts', accountsHint: 'Ready after signing in, run by the built-in DSH engine',
+    keys: 'API keys', keysHint: 'Billed by each provider, run by the built-in DSH engine', add: 'Add',
+    engines: 'Local apps', enginesHint: 'Apps installed and signed in on this computer, using their own plans',
+    sources: { 'deepseek-account': 'DeepSeek account', codex: 'ChatGPT' },
     key: 'API key', replace: 'Enter a new key to replace it', official: 'Official API', fill: 'Add key', remove: 'Remove',
     environment: 'The key comes from an environment variable. Change it there', file: 'Managed by the configuration file', modelList: 'Models', count: n => n === 1 ? '1 model' : `${n} models`,
     configured: 'Configured', missing: 'Not configured', cancel: 'Cancel', retry: 'Reload',
@@ -59,24 +61,52 @@ const isEndpoint = value => {
   return url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash
 }
 
-function DefaultModel({ t, catalog, busy, save }) {
-  const { current } = catalog
-  const id = (provider, model) => JSON.stringify([provider, model])
-  const usable = catalog.entries.filter(entry => entry.configured !== false)
-  const groups = usable.filter(entry => entry.models.length)
-    .map(entry => ({ label: entry.label, options: entry.models.map(model => ({ value: id(entry.name, model), label: model })) }))
-  const value = current ? id(current.provider, current.model) : ''
-  const source = current && catalog.entries.find(entry => entry.name === current.provider)
-  // The stored choice stays visible even when its source no longer lists it.
-  if (current && !groups.some(group => group.options.some(option => option.value === value))) {
-    groups.unshift({ label: source?.label ?? current.provider, options: [{ value, label: current.model }] })
-  }
-  return <SettingRow label={t.model} hint={source ? t.modelFrom(source.label) : t.modelHint} error={source?.configured === false && t.modelBlocked(source.label)}>
-    <Select id="default-model" aria-label={t.model} value={value} options={groups} disabled={busy || !groups.length}
-      placeholder={groups.length ? t.choose : t.noModel}
+const modelKey = ({ engine, provider, model }) => JSON.stringify([engine, provider, model])
+
+/**
+ * The default model as the Host resolves it: every listed model, the user's choice and the one new tasks take.
+ * @param {string | null} version Changes whenever a source on this page may have gained or lost its models.
+ */
+function useDefaultModel(version) {
+  const [state, setState] = useState({ view: null, failed: false })
+  const latest = useRef(0)
+  const load = useCallback(async () => {
+    const id = ++latest.current
+    try {
+      const view = await request('preferences/default-model', {})
+      if (id === latest.current) setState({ view, failed: false })
+    } catch {
+      // The Host may be restarting or a source not answering; the row says so and the next focus reads again.
+      if (id === latest.current) setState(({ view }) => ({ view, failed: true }))
+    }
+  }, [])
+  useEffect(() => { if (version !== null) void load() }, [version, load])
+  useEffect(() => {
+    window.addEventListener('focus', load)
+    return () => { latest.current++; window.removeEventListener('focus', load) }
+  }, [load])
+  return { ...state, load }
+}
+
+function DefaultModel({ t, view, failed, entries, busy, save }) {
+  const { chosen = null, current = null, sources = [] } = view ?? {}
+  const label = (id, name) => t.sources[id] ?? entries.find(entry => entry.name === id)?.label ?? name ?? id
+  const sourceOf = route => sources.find(source => source.engine === route.engine && source.id === route.provider)
+  const modelOf = route => sourceOf(route)?.models.find(model => model.id === route.model)
+  const groups = sources.map(source => ({ label: label(source.id, source.name),
+    options: source.models.map(model => ({ value: modelKey({ engine: source.engine, provider: source.id, model: model.id }), label: model.name })) }))
+  const shown = chosen ?? current
+  const away = chosen !== null && !modelOf(chosen)
+  // The user's choice stays visible while its source cannot run it.
+  if (away) groups.unshift({ label: label(chosen.provider), options: [{ value: modelKey(chosen), label: chosen.model }] })
+  const error = failed ? t.modelFailed
+    : away && t.modelAway(sourceOf(chosen) ? t.thisModel : label(chosen.provider), current && modelOf(current)?.name)
+  return <SettingRow label={t.model} hint={shown ? t.modelFrom(label(shown.provider, sourceOf(shown)?.name)) : t.modelHint} error={error}>
+    <Select id="default-model" aria-label={t.model} value={shown ? modelKey(shown) : ''} options={groups} disabled={busy || !groups.length}
+      placeholder={groups.length || !view ? t.choose : t.noModel}
       onValueChange={choice => {
-        const [provider, model] = JSON.parse(choice)
-        if (choice !== value) void save('model/select', { provider, model })
+        const [engine, provider, model] = JSON.parse(choice)
+        if (!shown || choice !== modelKey(shown)) void save('model/select', { engine, provider, model })
       }} />
   </SettingRow>
 }
@@ -87,7 +117,7 @@ function KeyRow({ t, entry, catalog, busy, save, askRemove }) {
   const [open, setOpen] = useState(false)
   const official = entry.name === builtin
   const fixed = official && catalog.source === 'environment'
-  const inUse = !official && catalog.current?.provider === entry.name
+  const inUse = !official && catalog.chosen?.engine === 'dsh' && catalog.chosen.provider === entry.name
   const action = official && !entry.configured
     ? { label: t.fill, run: () => setOpen(true) }
     : official || entry.managed
@@ -156,6 +186,9 @@ export function Models({ lang, notify }) {
   const [removing, setRemoving] = useState(null)
   const [saving, setSaving] = useState(false)
   const busy = saving || !!attempt
+  // Sign-in polling repeats the same catalog; only a change of what can run asks the engines again.
+  const version = catalog && !catalog.waiting ? JSON.stringify([catalog.revision, catalog.configured, catalog.status, catalog.chosen]) : null
+  const { view: defaults, failed, load: reloadDefaults } = useDefaultModel(version)
   async function save(method, payload) {
     setSaving(true)
     account.clearError()
@@ -163,24 +196,27 @@ export function Models({ lang, notify }) {
     finally { setSaving(false) }
   }
   const call = useCallback(async (operation, payload) => {
-    try { return await request(operation, payload) }
-    catch (failure) {
+    try {
+      const value = await request(operation, payload)
+      if (operation === 'partners/engines/codex/disconnect' || operation === 'partners/engines/codex/restore') void reloadDefaults()
+      return value
+    } catch (failure) {
       if (operation === 'partners/engines') throw Error(t.engine)
       notify(t.engine)
       return null
     }
-  }, [notify, t])
+  }, [notify, t, reloadDefaults])
   function remove() {
     const { name } = removing
     setRemoving(null)
     void (name === builtin ? save('key', { key: null }) : save('provider/remove', { name, revision: catalog.revision }))
   }
-  const keys = catalog?.entries.filter(entry => entry.name !== 'deepseek-account') ?? []
+  const keys = catalog?.entries ?? []
   return <div className="model-preferences">
     {error && !adding && <SettingAlert action={<Button size="sm" variant="ghost" disabled={busy} onClick={() => { account.clearError(); account.refresh() }}>{t.retry}</Button>}>
       {message(t, error)}
     </SettingAlert>}
-    {catalog && <DefaultModel {...{ t, catalog, busy, save }} />}
+    {catalog && <DefaultModel {...{ t, view: defaults, failed, busy, save }} entries={keys} />}
     <SettingGroup title={t.accounts} hint={t.accountsHint} data-sources="accounts">
       <DeepSeekRow account={account} {...parts} />
       <VoraRow session={session} {...parts} />

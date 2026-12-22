@@ -13,7 +13,7 @@ test('turnFailure classifies quota, rate-limit, credential and sign-in codes by 
   const codexQuota = turnFailure({ kind: 'turn-failed', code: 'codex-usage-limit-exceeded', message: 'limit' }, 'codex')
   assert.deepEqual(codexQuota, {
     kind: 'quota',
-    title: 'Codex 额度已用完',
+    title: 'ChatGPT 额度已用完',
     hint: '',
     action: { id: 'switch-model', label: '换个模型' },
   })
@@ -45,7 +45,7 @@ test('turnFailure classifies quota, rate-limit, credential and sign-in codes by 
 
   const codexSignIn = turnFailure({ kind: 'turn-failed', code: 'ACCOUNT_TOKEN_INVALID' }, 'codex')
   assert.equal(codexSignIn?.kind, 'sign-in')
-  assert.equal(codexSignIn?.title, 'Codex 登录已失效')
+  assert.equal(codexSignIn?.title, 'ChatGPT 登录已失效')
   assert.deepEqual(codexSignIn?.action, { id: 'engines', label: '去登录' })
 
   const agyQuota = turnFailure({ kind: 'turn-failed', code: 'QUOTA' }, 'antigravity')
@@ -82,7 +82,7 @@ test('HostNote renders the quota title, the recovery time and the switch-model b
     root.render(React.createElement(HostNote, { item, partnerName: 'Vora', onFailureAction: id => actions.push(id) }))
   })
 
-  assert.match(container.textContent, /Codex 额度已用完/)
+  assert.match(container.textContent, /ChatGPT 额度已用完/)
   assert.match(container.textContent, /12 月 22 日 16:27 恢复/)
   assert.ok(!container.textContent.includes('usage limit'), 'keeps the raw provider text out of the card')
   const button = container.querySelector('button')

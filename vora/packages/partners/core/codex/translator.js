@@ -102,7 +102,7 @@ const kebab = tag => tag.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)
  * @returns {{ code: string, message: string, fault?: 'context-overflow' }}
  */
 export function classifyCodexError(error) {
-  const message = redactSecrets(error?.message || 'Codex 本轮出错')
+  const message = redactSecrets(error?.message || 'ChatGPT 本轮出错')
   const tag = codexErrorInfoTag(error?.codexErrorInfo)
   const overflow = tag === 'contextWindowExceeded' || CONTEXT_OVERFLOW_RE.test(message)
   return { code: tag && tag !== 'other' ? `codex-${kebab(tag)}` : 'codex-error', message, ...(overflow ? { fault: 'context-overflow' } : {}) }

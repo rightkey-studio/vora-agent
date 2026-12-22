@@ -242,8 +242,8 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     },
     // The new conversation's draft: a dialogue, or a task in one of the user's projects; the one already
     // there, else a new task on the default engine. It is listed once the user writes to it. `engine` moves the draft
-    // to that engine's default model, as choosing one of its models in the picker would. A draft nobody chose a model
-    // or an engine for moves off an engine that cannot route its default model, to the first one that can.
+    // to that engine's default model, as choosing one of its models in the picker would, and it stays there. A draft
+    // nobody chose a model or an engine for follows the default model.
     'tasks/draft': async payload => {
       const { projectId = null, engine } = fields('tasks/draft', payload, [], ['projectId', 'engine'])
       if (projectId !== null) {
@@ -254,8 +254,10 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       const kind = projectId === null ? 'dialogue' : 'project'
       const { engine: defaultEngine, preset } = conductor.defaultRoute
       const draft = registry.taskDraft({ kind, projectId }) ?? registry.createTask({ kind, projectId, route: { engine: defaultEngine, ...(preset ? { preset } : {}) } })
-      const target = engine !== undefined ? text(engine, 'engine ') : draft.route.model ? draft.route.engine : await settings.startEngine(draft.route.engine)
-      if (target !== draft.route.engine) await conductor.changeRoute(draft.id, { engine: target })
+      // An opened draft holds a move to another engine as its pending switch, so the route it goes to is what counts.
+      const { route: current } = settings.routeView(draft.id)
+      const route = engine !== undefined ? await settings.engineRoute(draft.id, text(engine, 'engine ')) : current.model ? current : await settings.startRoute(draft.id)
+      if (['engine', 'provider', 'model'].some(key => route[key] !== current[key])) await conductor.changeRoute(draft.id, route, { running: true })
       return taskSummary(registry.task(draft.id))
     },
     'tasks/rename': payload => {

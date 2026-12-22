@@ -230,6 +230,7 @@
  * @property {() => Promise<string[]>} permissionModes - the permission modes (permissions.js) the engine can run a session with now; always with `ask`.
  * @property {(options: { workingDir: string, route: EngineRoute }) => Promise<{ name: string, description: string, userInvocable: boolean }[]>} sharedSkills - skills a session on `route` sees unless the partner switches them off; `userInvocable` says whether a `/name` in the user's input loads it.
  * @property {{ provider: string, model: string } | null} auxiliaryDefault - the model of short host-generated text for a partner that chose none.
+ * @property {(model: { provider: string, model: string }) => Promise<void>} [setDefaultModel] - the model of a route that names none, from now on; an engine without it reads the user's choice itself.
  * @property {(request: { route: EngineRoute, system: string, prompt: string, maxTokens: number, signal: AbortSignal }) => Promise<string>} completeText - one reply to `prompt` on `route`'s model, with reasoning off where the model allows it, no tools and no session; throws `EngineError('empty-response')` when the model says nothing.
  */
 

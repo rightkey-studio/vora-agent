@@ -370,8 +370,8 @@ export async function checkSettingsContracts() {
     assert.equal(registry.db.one('SELECT COUNT(*) AS n FROM partner_profile_versions WHERE partner_id = ?', id).n, 0)
     assert.equal(registry.db.one(`SELECT COUNT(*) AS n FROM sessions WHERE engine_session_id IN (${nativeIds.map(() => '?').join(',')})`, ...nativeIds).n, 0, 'the store forgets the native sessions; the engine keeps them')
 
-    // A new conversation starts on an engine that can route its default model: the default engine while one of its
-    // sources lists that model, else the first engine whose does. A draft somebody chose an engine or a model for stays.
+    // A new conversation starts on the default model: the user's choice while it is listed, else the default engine's
+    // own default or first model, else the first engine that has one. A draft somebody chose an engine or a model for stays.
     const other = Object.assign(scriptedEngine(), { id: 'hx-other' })
     conductor.attachEngine(other)
     const listing = { default: engine.catalog, other: other.catalog }
@@ -394,6 +394,46 @@ export async function checkSettingsContracts() {
     assert.equal((await rpc('tasks/draft', {})).engine.id, other.id, 'a draft whose model was chosen stays where it was chosen')
     assert.equal((await rpc('tasks/draft', { projectId: proj1.id })).engine.id, engine.id)
     other.catalog = listing.other
+    // The host's own default may be a model nobody can use yet; the engine then takes the first one it lists.
+    const { settings } = runtime
+    const adopted = []
+    const bare = await engine.catalog()
+    engine.catalog = async () => ({ ...bare, fallback: null })
+    engine.setDefaultModel = async model => { adopted.push(model) }
+    const onDefault = { engine: engine.id, provider: 'hx-source', model: 'hx-model-a' }
+    assert.deepEqual(await settings.defaultModel(), { chosen: null, current: onDefault })
+    assert.deepEqual(adopted, [{ provider: 'hx-source', model: 'hx-model-a' }], 'the engine runs routes without a model on the same one')
+    engine.setDefaultModel = async () => { throw Error('hx read-only profile') }
+    assert.deepEqual((await settings.defaultModel()).current, onDefault, 'a default that cannot be stored does not stop a new task')
+    delete engine.setDefaultModel
+    engine.catalog = listing.default
+    // The user's choice wins on any engine, and is kept while its engine cannot run it.
+    const onOther = { engine: other.id, provider: 'hx-source', model: 'hx-model-b' }
+    await assert.rejects(settings.chooseDefaultModel({ ...onOther, model: 'hx-missing' }), { code: 'invalid-route' })
+    assert.deepEqual((await settings.chooseDefaultModel(onOther)).current, onOther)
+    assert.equal((await rpc('tasks/draft', { projectId: proj1.id })).engine.id, other.id, 'an untouched draft follows the choice')
+    other.catalog = async () => { throw Error('hx down') }
+    assert.deepEqual(await settings.defaultModel(), { chosen: onOther, current: onDefault })
+    assert.equal((await rpc('tasks/draft', { projectId: proj1.id })).engine.id, engine.id)
+    other.catalog = listing.other
+    assert.deepEqual((await settings.defaultModel()).current, onOther)
+    engine.catalog = other.catalog = async () => ({ sources: [], fallback: null, failures: [] })
+    assert.deepEqual(await settings.defaultModel(), { chosen: onOther, current: null })
+    engine.catalog = listing.default
+    other.catalog = listing.other
+    // A draft opened before holds a move to another engine as its pending switch: one nobody chose a model for is
+    // dropped when the default returns, and a model the user chose there is kept.
+    const proj2 = await rpc('projects/create', { name: 'hx-opened', folders: [registered[1].path] })
+    const opened = (await rpc('tasks/draft', { projectId: proj2.id, engine: engine.id })).id
+    registry.setEngineHandle(opened, { engine: engine.id, engineSessionId: 'hx-native', route: { engine: engine.id } })
+    registry.setPendingSwitch(opened, { engine: other.id })
+    const shown = async () => { await rpc('tasks/draft', { projectId: proj2.id }); return (await rpc('partners/model', { chatId: opened })).route }
+    await settings.chooseDefaultModel(onDefault)
+    assert.equal((await shown()).engine, engine.id, 'an opened draft follows the default back')
+    await rpc('partners/model/set', { chatId: opened, engine: other.id, provider: 'hx-source', model: 'hx-model-a' })
+    assert.deepEqual([(await shown()).engine, (await shown()).model], [other.id, 'hx-model-a'], 'a model chosen on the other engine is kept')
+    fs.writeFileSync(join(registry.root, 'default-model.json'), '{ not json')
+    assert.equal((await settings.defaultModel()).chosen, null, 'a damaged file reads as no choice')
   } finally {
     await runtime.close()
     isolation.remove()

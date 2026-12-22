@@ -132,7 +132,7 @@ async function engineAlone() {
 
     // A compaction Codex accepts but never starts fails within the turn limit.
     writeFileSync(compactMode, 'silent')
-    await assert.rejects(conductor.compact(partner.id), error => error.code === 'compaction-failed' && error.message.includes('Codex 没有开始压缩'))
+    await assert.rejects(conductor.compact(partner.id), error => error.code === 'compaction-failed' && error.message.includes('ChatGPT 没有开始压缩'))
     writeFileSync(compactMode, 'ok')
     assert.equal((await turnOf('再来 [plain]')).outcome, 'completed')
 
@@ -166,7 +166,7 @@ async function engineAlone() {
     // Signed out: no models, and how to sign in to the Codex that was found, by its full path:
     // the one a desktop app ships is not on the terminal's PATH.
     const signedOut = new CodexEngine({ binaryPath: program, env: { ...env, CODEX_STUB_MODE: 'signed-out' } })
-    assert.deepEqual(await signedOut.catalog(), { sources: [], fallback: null, failures: [{ id: 'codex', name: 'Codex', code: 'signed-out', message: `Codex 还没有登录。在终端运行 ${program} login 后再试`, action: `在终端运行 ${program} login 后再打开` }] })
+    assert.deepEqual(await signedOut.catalog(), { sources: [], fallback: null, failures: [{ id: 'codex', name: 'ChatGPT', code: 'signed-out', message: `ChatGPT 还没有登录。在终端运行 ${program} login 后再试`, action: `在终端运行 ${program} login 后再打开` }] })
     assert.deepEqual(await signedOut.account(), { account: null, requiresOpenaiAuth: true }, 'the Settings · Models row reads nobody signed in')
     assert.deepEqual(codexApp('/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex'), { name: 'ChatGPT', bundle: '/Applications/ChatGPT.app' })
     assert.equal(codexApp('/usr/local/bin/codex'), null)
@@ -220,7 +220,7 @@ async function host(root) {
     assert.equal(model.route.engine, 'dsh')
     assert.deepEqual([model.engine, model.pending], ['dsh', false])
     assert.ok(model.catalog.sources.some(source => source.engine === 'dsh' && source.id === 'hx-stub'), 'the DSH sources, by engine')
-    assert.deepEqual(model.catalog.failures, [{ engine: 'codex', id: 'codex', name: 'Codex', code: 'missing', message: CODEX_MISSING_MESSAGE, action: '安装 ChatGPT 桌面版或 Codex 命令行工具后再打开' }])
+    assert.deepEqual(model.catalog.failures, [{ engine: 'codex', id: 'codex', name: 'ChatGPT', code: 'missing', message: CODEX_MISSING_MESSAGE, action: '安装 ChatGPT 桌面版或 Codex 命令行工具后再打开' }])
     await assert.rejects(rpc('partners/model/set', { chatId: partner.id, engine: 'codex', provider: 'codex', model: 'gpt-5.5-codex' }), error => error.code === 'engine-unavailable' && error.message === CODEX_MISSING_MESSAGE)
     await turnOf('hx 第一句，在 DSH 上')
     assert.equal(rows().at(-1).engine, 'dsh')
@@ -230,7 +230,7 @@ async function host(root) {
     stubProgram(bin)
     model = await rpc('partners/model', { chatId: partner.id })
     assert.deepEqual(model.catalog.failures, [])
-    assert.deepEqual(model.catalog.sources.find(source => source.engine === 'codex'), { engine: 'codex', id: 'codex', name: 'Codex', models: [{ id: 'gpt-5.5-codex', name: 'GPT-5.5 Codex', description: '默认模型' }, { id: 'gpt-5.5-mini', name: 'GPT-5.5 Mini', description: '更快' }, { id: 'gpt-5.4', name: 'gpt-5.4', description: '上一代' }] })
+    assert.deepEqual(model.catalog.sources.find(source => source.engine === 'codex'), { engine: 'codex', id: 'codex', name: 'ChatGPT', models: [{ id: 'gpt-5.5-codex', name: 'GPT-5.5 Codex', description: '默认模型' }, { id: 'gpt-5.5-mini', name: 'GPT-5.5 Mini', description: '更快' }, { id: 'gpt-5.4', name: 'gpt-5.4', description: '上一代' }] })
     assert.deepEqual((await rpc('partners/model/describe', { chatId: partner.id, engine: 'codex', provider: 'codex', model: 'gpt-5.5-codex' })).efforts.map(row => row.id), ['low', 'medium', 'high'])
 
     // A DSH work mode other than the default, which choosing back and forth must keep.
@@ -360,7 +360,7 @@ async function host(root) {
     for (const pid of codexProcesses) await until(() => !alive(pid), `Codex ${pid} to stop on disconnect`)
     model = await rpc('partners/model', { chatId: partner.id })
     assert.equal(model.catalog.sources.some(source => source.engine === 'codex'), false, 'no Codex model while disconnected')
-    assert.deepEqual(model.catalog.failures, [{ engine: 'codex', id: 'codex', name: 'Codex', code: 'disconnected', message: CODEX_DISCONNECTED_MESSAGE, action: '在伙伴设置的「引擎」里恢复' }])
+    assert.deepEqual(model.catalog.failures, [{ engine: 'codex', id: 'codex', name: 'ChatGPT', code: 'disconnected', message: CODEX_DISCONNECTED_MESSAGE, action: '在设置的「模型供应商」里恢复' }])
     await assert.rejects(rpc('partners/model/set', { chatId: eva.id, engine: 'codex', provider: 'codex', model: 'gpt-5.5-codex' }), error => error.code === 'engine-unavailable' && error.message === CODEX_DISCONNECTED_MESSAGE)
     await assert.rejects(rpc('partners/send', { chatId: partner.id, clientId: 'hx-disconnected', text: 'hx 断开后的一句' }), error => error.code === 'engine-unavailable' && error.message === CODEX_DISCONNECTED_MESSAGE, 'the partner on Codex says why it cannot answer')
     assert.equal(log.spawned().length, codexProcesses.length, 'nothing of Codex started while disconnected')

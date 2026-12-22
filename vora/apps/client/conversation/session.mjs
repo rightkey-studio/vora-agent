@@ -2,7 +2,7 @@
 import { createChatStore } from '../../../packages/partners/ui/chat-store.js'
 import { ApiError } from '../../../packages/client-api/index.mjs'
 
-export const initial = { connection: 'connecting', text: '', chat: null, ready: false, status: '' }
+export const initial = { connection: 'connecting', text: '', chat: null, ready: false, status: '', opened: 0 }
 export function rosterChanged() { window.dispatchEvent(new Event('vora:roster-change')) }
 
 export function mergePage(messages, page) {
@@ -189,10 +189,16 @@ export function taskSession(render, onOpen, active) {
     writes = Promise.resolve()
     const unsaved = drafts.get(id) ?? localStorage.getItem('unsaved:' + id)
     const unknown = Boolean(localStorage.getItem('pending:' + id))
-    update({ chat, id, linked: [], text: unsaved ?? draft.text, ready: true, unknown })
+    update({ chat, id, linked: [], text: unsaved ?? draft.text, ready: true, unknown, opened: view.opened + 1 })
     if (unsaved !== null) save(unsaved)
     void workspaces().catch(report)
     if (unknown) await query()
+  }
+  // An empty new conversation nobody chose a model for follows the default model, which the settings may just have
+  // changed; asking for the draft again moves it. Opening it again reads its model anew (`opened`).
+  async function followDefault() {
+    const { chat, ready } = view
+    if (ready && chat.task && !chat.messages.length) await request('tasks/draft', chat.task.project ? { projectId: chat.task.project.id } : {})
   }
   async function connect(state) {
     if (disposed) return
@@ -346,7 +352,7 @@ export function taskSession(render, onOpen, active) {
   }
   void reload().catch(report)
   return {
-    partnerRequest, save, send, reload, act, compact, retry, change, query, report, attach, refresh, modify, older, jump, respond,
+    partnerRequest, save, send, reload, followDefault, act, compact, retry, change, query, report, attach, refresh, modify, older, jump, respond,
     beginDrop() { dropTurn = generation },
     dispose() { disposed = true; unsubscribe(); clearTimeout(queuedRefresh); store.dispose() },
   }
