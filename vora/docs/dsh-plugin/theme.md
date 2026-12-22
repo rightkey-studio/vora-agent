@@ -1,5 +1,7 @@
 # Vora 主题（packages/dsh-theme）
 
+> 本文描述官方 Web 界面里的主题插件 `dsh-theme`，该包已移除。外观配置现在由 [`packages/theme`](../../packages/theme) 提供，规则以 [DESIGN.md](../../DESIGN.md) 为准。本文保留作设计记录。
+
 dsh-theme 属于 DSH 平台底座扩展，是 Vora 外观的唯一运行入口：把官方界面换成 Vora 的颜色，发布插件读取的 `--vora-*` 契约，并把从未选过外观的用户默认设为暗色。停用插件即撤销全部覆盖，恢复官方视觉。规则与取值以 [DESIGN.md](../../DESIGN.md) §0、§2、§5、§11 为准，本文只记录实现。
 
 主题的设置只有壁纸（DESIGN.md §5.5）：在 Hub 的主题卡片里选内置壁纸或上传自己的，调背景不透明度与模糊。自选强调色和 EVA 风格的旧预设（`nerv`、`abyss` 等）已退役，旧配置里的 `accent` 不再读取。
@@ -87,11 +89,4 @@ DESIGN.md §3 的字体随包放在 `dsh/fonts/`（SIL OFL 1.1，许可证放在
 
 ## 验证
 
-- `node scripts/check-theme.mjs` 覆盖：
-  - **色板与官方覆盖**：两种模式角色齐全；色阶单调；DESIGN.md §2 的对比度组合；官方覆盖钉到 Vora 值，链接、发送按钮、主按钮和用户气泡的对比度达标；官方圆角令牌映射到 Vora 刻度，没有比外层更深的 well 色。
-  - **侧栏与契约**：侧栏只在暗色 macOS 下改实色；契约在亮暗、Windows 下的计算值；实色降级不含玻璃；桥接项只指向已发布的令牌。
-  - **外壳与字体**：外壳选择器不含哈希类名，面板色、输入框圆角在 jsdom 里的计算值，侧栏底色等于外壳色；默认字体栈。
-  - **Client 与 Host**：Client 只有一个令牌层和 `vora`、`fonts`、`shell`、`brand` 四段样式，并能完整释放；默认暗色的写入、已选择、未注册、不可写与冲突各分支。
-- **壁纸与首屏**：外观逐字段回退；遮罩、面板玻璃在两种模式下的取值，减少透明度时撤掉壁纸；窗口框和侧栏在 jsdom 里透明；Client 第一帧按注入的外观画壁纸、注册主题面板，释放后壁纸层移除；Host 路由拒绝非回环与跨源请求、按文件头拒绝 SVG、同图只存一份、删除后回退为 `none`；首屏头像与字标。
-- `node scripts/check-style-contract.mjs`：插件读到的 `--vora-*`、`--sdsh-*` 都已发布且带官方回退，插件不声明契约令牌。
-- `node scripts/preview-theme.mjs` 在临时 `DSH_HOME` 启动只含 Hub 与主题的 Web Host，用于浏览器查看。
+- `node --test apps/host/appearance/appearance.test.mjs apps/client/appearance/appearance.test.mjs` 覆盖壁纸上传、删除与路径拒绝，外观设置的保存和界面。

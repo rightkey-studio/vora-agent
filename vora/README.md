@@ -1,72 +1,63 @@
-# Vora Agent（Super DSH 插件体系）
+# Vora Agent
 
-Vora Agent 是 Vora 的本地 Agent。它通过插件连接 Vora 账号、画布、素材库和创作服务，并使用本机文件和工具。DSH 提供插件宿主与默认执行引擎。Assistant 管理伙伴及任务。各插件共享平台能力。职责和数据所有权见[系统与产品架构](docs/Knowledge/architecture/system-architecture.md)。
+Vora Agent 是 Vora 的本地 Agent 桌面客户端。界面、账号、伙伴与内置 App 由 Vora 自己实现，[DSH](../docs/architecture.md) 只作为执行引擎，也是可选插件的宿主。Host 服务在一个进程里启动全部内置能力，运行时不预装任何插件。职责和数据所有权见[系统与产品架构](docs/Knowledge/architecture/system-architecture.md)。
 
-仓库包名为 `super-dsh`。插件沿用 `@dsh-plugins/dsh-<用途>` 包名和小写的 `dsh-<用途>` 目录名。
+独立客户端的结构见[目标架构](docs/Knowledge/architecture/independent-client.md)与[迁移计划](docs/Knowledge/development/independent-client-migration.md)。
 
-独立客户端的[目标架构](docs/Knowledge/architecture/independent-client.md)与[迁移计划](docs/Knowledge/development/independent-client-migration.md)单独维护。
+## 客户端与内置能力
 
-当前每个插件独立安装，插件之间不互相 import。跨插件协作通过明确的元数据、Cordis 服务、RPC 与业务契约，功能依赖须单独声明。
-
-## 插件与文档
-
-| 包 | 职责 | 详细说明 |
+| 目录 | 职责 | 详细说明 |
 | --- | --- | --- |
-| `packages/dsh-assistant` | 个人助理基础层：专属 Home、Assistant Preset、人格与用户资料、稳定主会话 | [Assistant](docs/dsh-plugin/assistant.md) |
-| `packages/app-workbench` | 产品层（内置 App）：空间、项目、工作项与子步骤，全局周期，由主会话写入、界面确认 | [工作台](docs/dsh-plugin/workbench.md) |
-| `packages/app-content` | 产品层（内置 App）：抖音收藏浏览、内容解析、媒体预览及投递到工作台 | [内容运营](docs/dsh-plugin/content.md) |
-| `packages/app-win-aigc` | 产品层（内置 App）：Windows 本地生图与图生视频（ComfyUI、Tela） | [本地生成](docs/dsh-plugin/win-aigc-plan.md) |
-| `packages/app-skill-map` | 产品层（内置 App）：本机各 Agent 的技能、关系与问题，安装、卸载和更新 | [技能地图](docs/dsh-plugin/skill-map.md) |
-| `packages/dsh-news` | 产品层（已封存）：公开信源采集、AI 精选、事件聚合与报告 | [资讯热点](docs/dsh-plugin/news.md) |
-| `packages/dsh-health` | 产品层（已封存）：健身饮食记录 | [健身饮食](docs/dsh-plugin/health-plan.md) |
-| `packages/dsh-call` | 交互层：语音、像素精灵、主会话聊天及 macOS 系统悬浮（当前维持关闭） | [DSH Call](docs/dsh-plugin/dsh-call.md)、[角色与窗口](docs/dsh-plugin/dsh-call-visual.md)、[资源与许可](packages/dsh-call/THIRD_PARTY_NOTICES.md) |
-| `packages/dsh-home` | 控制层（已封存）：米家等家庭设备的 Home Assistant 操作、状态核验与环境恢复 | [家庭控制](packages/dsh-home/README.md)、[安装与恢复](packages/dsh-home/SETUP.md) |
-| `packages/dsh-hub` | DSH 平台底座扩展：统一插件发现、启停与配置管理 | [Hub](docs/dsh-plugin/hub.md) |
-| `packages/dsh-theme` | DSH 平台底座扩展：Vora 主题与品牌位，默认暗色，停用即恢复官方外观（[DESIGN.md](DESIGN.md)） | [主题](docs/dsh-plugin/theme.md) |
-| `packages/dsh-vora` | Vora 接入层：启动与登录的入口舞台（可暂不登录）、侧栏底部账户入口、`voraAccount` 服务 | [Vora 连接](docs/dsh-plugin/vora.md) |
-| `packages/dsh-remote` | 交互层（已封存）：配对设备和受控远程接入 | [Remote](docs/dsh-plugin/dsh-remote.md) |
+| `apps/client` | 界面：会话、设置、各 App 页面 | [设计系统](DESIGN.md) |
+| `apps/host` | 本地服务：校验请求并分派给下面各包 | [Host](apps/host/README.md) |
+| `apps/desktop` | 桌面外壳：窗口、更新、插件安装确认 | [发行](docs/distribution.md) |
+| `packages/partners` | 伙伴资料、记忆、任务与消息时间线，多引擎适配 | [伙伴系统](docs/dsh-plugin/partners-plan.md) |
+| `packages/runtime-adapter` | 把伙伴核心接到 DSH 引擎：会话、项目、终端 | [独立客户端架构](docs/Knowledge/architecture/independent-client.md) |
+| `packages/account` | Vora 账号登录与访客会话 | [Vora 连接](docs/dsh-plugin/vora.md) |
+| `packages/theme`、`packages/ui`、`packages/icons`、`packages/design-tokens` | 外观配置、组件、图标与设计令牌 | [设计系统](DESIGN.md) |
+| `packages/migration` | 把旧版 Super DSH 的数据迁入独立客户端，可回滚 | [迁移计划](docs/Knowledge/development/independent-client-migration.md) |
+| `packages/app-workbench` | 工作台：空间、项目、工作项与子步骤 | [工作台](docs/dsh-plugin/workbench.md) |
+| `packages/app-content` | 内容运营：抖音收藏、内容解析、媒体预览 | [内容运营](docs/dsh-plugin/content.md) |
+| `packages/app-win-aigc` | 本地生成：Windows 上的 ComfyUI 与 Tela | [本地生成](docs/dsh-plugin/win-aigc-plan.md) |
+| `packages/app-skill-map` | 技能地图：本机各 Agent 的技能与关系 | [技能地图](docs/dsh-plugin/skill-map.md) |
 
-工作台与内容运营已经独立成包，左侧主导航以「新对话」开头，下面是官方面板和各产品，健身饮食与[资讯热点](docs/dsh-plugin/news.md)也从这里进入，不常用的收进「更多」。[Vora 连接](docs/dsh-plugin/vora.md)已建包；内容解析正在并入[内容运营](docs/dsh-plugin/content.md#内容解析)，AIGC 创作与管理员插件尚未建包；产品以 Vora 账号为主、可以暂不登录，Agent Desktop 已雪藏；哪些插件预装、哪些作为扩展，以及 Vora 登录与模型算力的设计见[插件分层与交付](docs/Knowledge/architecture/system-architecture.md#1-插件分层与交付)与[产品边界与操作契约](docs/Knowledge/architecture/system-architecture.md#5-产品边界与操作契约)。
+## DSH 插件
 
-## 安装（Web Profile）
+下列包仍是 DSH 插件，不随客户端预装。包名为 `@dsh-plugins/dsh-<用途>`，插件之间不互相 import。
 
-在仓库根目录执行需要的包安装命令；在其他目录时使用绝对路径：
+| 包 | 状态与职责 | 详细说明 |
+| --- | --- | --- |
+| `packages/dsh-call` | 维持关闭：语音、像素精灵与 macOS 系统悬浮 | [DSH Call](docs/dsh-plugin/dsh-call.md)、[资源与许可](packages/dsh-call/THIRD_PARTY_NOTICES.md) |
+| `packages/dsh-hub` | 官方 Web 界面里的插件管理；客户端复用它的设置组件、更新日志与配置校验 | [Hub](docs/dsh-plugin/hub.md) |
+| `packages/dsh-news` | 已封存：资讯采集与报告 | [资讯热点](docs/dsh-plugin/news.md) |
+| `packages/dsh-health` | 已封存：健身饮食记录 | [健身饮食](docs/dsh-plugin/health-plan.md) |
+| `packages/dsh-home` | 已封存：米家等家庭设备 | [家庭控制](packages/dsh-home/README.md) |
+| `packages/dsh-remote` | 已封存：配对设备与远程接入 | [Remote](docs/dsh-plugin/dsh-remote.md) |
 
-```sh
-dsh plugin --profile web add ./packages/dsh-hub
-dsh plugin --profile web add ./packages/dsh-theme
-dsh plugin --profile web add ./packages/dsh-vora
-dsh plugin --profile web add ./packages/dsh-assistant
-dsh plugin --profile web add ./packages/dsh-workbench
-dsh plugin --profile web add ./packages/dsh-content
-dsh plugin --profile web add ./packages/dsh-news
-dsh plugin --profile web add ./packages/dsh-remote
-dsh plugin --profile web add ./packages/dsh-call
-dsh plugin --profile web add ./packages/dsh-home
-dsh plugin --profile web add ./packages/dsh-agent-desktop
-```
+用户自己的插件在客户端的插件页从本地目录安装，安装前核对清单与文件摘要。带独立界面的插件目前不能安装。
 
-本地语音还需按 [Call 安装说明](docs/dsh-plugin/dsh-call.md#使用与配置)准备原生组件、模型与系统权限。其他包的环境和授权要求见上表；安装一个包不代表其外部依赖已就绪。安装或修改 Host 后需重启 DSH，使 Profile 与 Host 源码生效：
+## 运行
+
+在 `vora/` 目录安装依赖并启动 macOS 开发版：
 
 ```sh
-dsh --profile web
+npm ci
+npm run dev:mac
 ```
 
-现有安装统一更名时运行 `node scripts/migrate-super-dsh.mjs web`（Desktop 为 `desktop`，须先完全退出应用；脚本自动改用应用内置 CLI），通过对应 Runtime 的 DSH CLI 替换旧包引用，读回确认新包已写入依赖与 bundles 后才移除旧包，并迁移自有身份 Preset 与启停覆盖项；在主会话和通话空闲时重启 Host。迁移保留配置字段、主会话、工作台数据库及其他插件的状态，不改远端 Git 仓库或本地检出目录。首次启用内容运营会将旧收藏浏览器目录原子移动至其自有目录，检测到两份目录时停止，不覆盖登录数据。
+独立运行时的构建见 [independent](independent/README.md)，打包与发布见[发布手册](docs/release.md)。
 
 ## 使用边界
 
-- 点击侧栏 Vora 中的 Vora 进入 Assistant 主会话；首次进入创建专属物理 Session。其他伙伴对应 DSH 的 Agent 预设，各自续写一条不属于任何项目的长期会话。`/new` 清模型上下文，保留同一物理 Session 的追加日志；历史会话入口用于升级前已有的归档记录，不把聊天历史等同于长期记忆。
-- 工作台使用独立导航和界面，AI 操作复用 Assistant 主会话与产品业务规则。没有可用的唯一主会话时，原始投递仍保存，自动识别与 AI 动作不派发。
-- Call 负责本地音频、待机和云端通话。Vora 通过 Call 视觉服务接入，聊天使用 Assistant 主会话；退出视觉界面不挂断语音。配套接口升级的部署与验收见对应文档。
-- Home、Music、Douyin 通过 Host 工具操作外部环境，结果按实际回读报告；注册工具不等于所有会话、设备和权限组合都已验收。
-- Hub 在设置页的「插件」「语音通话」「外观」「个性化」各处统一管理配置与启停（[Hub](docs/dsh-plugin/hub.md#设置页)）；启停权威是 DSH Loader，私有配置文件不维护第二道开关。密钥只存 Host，浏览器只获得已配置状态，详见[配置契约](docs/Knowledge/standards/conventions.md#配置文件格式dsh-pluginsconfigjson0600)。
+- 默认伙伴 Vora 与其他伙伴各有一条不属于任何项目的长期会话，聊天历史不等同于长期记忆，细节见[伙伴系统](docs/dsh-plugin/partners-plan.md)。
+- 工作台使用独立导航和界面，AI 操作复用 Vora 主会话与产品业务规则。
+- 插件启停的权威是 DSH Loader，私有配置文件不维护第二道开关。密钥只存 Host，界面只获得已配置状态，详见[配置契约](docs/Knowledge/standards/conventions.md#配置文件格式dsh-pluginsconfigjson0600)。
 - Remote 配对设备拥有当前 DSH 的完整操作权，包括运行 Agent 和执行已授权工具，只向可信设备授权。不要为公开域名配置 DSH `trusted-host`；公网入口、撤销及 Named Tunnel 验收边界见 [Remote](docs/dsh-plugin/dsh-remote.md)。
 
 ## 开发入口
 
 - [系统与产品架构](docs/Knowledge/architecture/system-architecture.md)：项目定位、职责、所有权与文档分工。
-- [设计系统](DESIGN.md)：插件界面的视觉与交互规则，继承 Vora 的设计语言。
+- [设计系统](DESIGN.md)：界面的视觉与交互规则。
 - [插件协作约定](docs/Knowledge/standards/conventions.md)：独立包、服务与配置契约、Select 和界面规范。
 - [DSH 开发知识索引](docs/Knowledge/README.md)：技术架构、验证流程、官方资料与已验证故障经验。
 - [项目规范](AGENTS.md)与[必用开发技能](.agents/skills/dsh-plugin-development/SKILL.md)：任务边界、首次成稿原则与学习审计。

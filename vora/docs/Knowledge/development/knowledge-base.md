@@ -3245,3 +3245,14 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - macOS 下折叠按钮原来放在导航栏里、靠 88px 左内边距避开红绿灯；窄栏对子元素居中时这个超宽容器被整体左移，按钮落到绿灯上。现在按钮是外壳的直接子元素，位置由 `--nav-button-end` 决定，标题栏和内容顶带用同一个变量让开它。
 - 主面板的网格在紧凑对话面板之外始终是三列，且第一列只用长度（`100%`、`clamp(…)`、`0px`）：`grid-template-columns` 只有在列数相同、对应列都是长度时才会插值，`minmax(0,1fr)` 与长度之间只会瞬间切换。拖动分隔条时给容器加 `data-resizing` 关掉过渡，否则宽度会追着指针走。
 - 元素从 `hidden` 变回显示时 CSS 动画会重播；在一个正显示的元素上换 `animation-name` 也会重播。新标签页的入场标记因此保留到切走为止，不在动画结束时摘掉。
+
+## KB-334：能力从插件改为 Host 直接创建后，旧约定静默失效
+
+- 适用范围为独立客户端的 [Host 服务](../../../apps/host/service.mjs)及其检查脚本。在 macOS arm64 用构建出的运行时验证，Windows 未验证。
+- 迁移程序对伙伴库与工作台库各写死了一个“支持的最高版本”。库的结构版本升级后，迁移会拒绝正常的用户数据。现在[清单](../../../packages/migration/inventory.mjs)直接引用各库导出的 `SCHEMA_VERSION`，不再另写一份数字。
+- `conductor.liveOf()` 的参数是伙伴或任务的 ID，不是会话 ID。传入 `canonicalSessionId` 不报错，只返回空，表现为设置里的上下文预览始终没有发送记录、用量为 0。
+- `pluginInventory.list()` 不返回包路径。Host 列出已安装的本地插件时，要从 `profileContext.dir` 解析 `<包名>/package.json`；读一个不存在的字段会让插件的设置面板整个消失。
+- 插件密钥字段由 `type: 'secret'` 声明。Host 返回配置前按这个类型去掉原值，只给出是否已填写。
+- 规则类字段在 `package.json` 里没有默认值，发布的文本在 `packages/partners/prompts/rules.json`。设置页要显示并能恢复默认，Host 必须把它填进字段默认值。
+- 规则：把插件改成进程内模块时，同一次改动里逐个核对原 `ctx.get('<服务名>')`、RPC 通道和检查脚本。`ctx.get` 取不到服务时返回空，不会报错；没有一并迁移的检查会全部失败，从而失去提醒作用。
+- 回归验证：`node --test vora/apps/host/app-capabilities.test.mjs vora/packages/migration/migration.test.mjs`，以及 `apps/host/plugins/smoke.mjs`、`independent/preferences-test.mjs`。
