@@ -3,10 +3,10 @@ import { randomUUID } from 'node:crypto'
 import { closeSync, constants, createReadStream, createWriteStream, fstatSync, lstatSync, openSync, realpathSync } from 'node:fs'
 import { link, readdir, unlink } from 'node:fs/promises'
 import { basename, extname, isAbsolute, join } from 'node:path'
-import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { ApiError, validate } from '../client-api/index.mjs'
 import { maskText } from '../client-api/tool-details.mjs'
+import { toWebStream } from './web-stream.mjs'
 
 const mediaTypes = new Map(Object.entries({
   '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime',
@@ -130,7 +130,7 @@ export function createWorkspace() {
         'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
       }
       if (range != null) headers['Content-Range'] = 'bytes ' + start + '-' + end + '/' + size
-      const body = size ? Readable.toWeb(createReadStream(entry.path, { fd: open(entry), start, end, signal: lifetime.signal })) : null
+      const body = size ? toWebStream(createReadStream(entry.path, { fd: open(entry), start, end, signal: lifetime.signal })) : null
       return new Response(body, { status: range == null ? 200 : 206, headers })
     } catch {
       return new Response(null, { status: 403 })

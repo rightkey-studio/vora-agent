@@ -3,10 +3,13 @@ import assert from 'node:assert/strict'
 import { linkSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { Readable } from 'node:stream'
 import { test } from 'node:test'
+import { setTimeout as delay } from 'node:timers/promises'
 import { DshEngine } from './dsh-engine.mjs'
 import { createWorkspace } from './index.mjs'
 import { createTerminalService } from './terminal.mjs'
+import { toWebStream } from './web-stream.mjs'
 import { PartnerConductor } from '../partners/core/engine/conductor.js'
 import { composeProjectPrompt } from '../partners/core/engine/prompt.js'
 import { PartnerRegistry } from '../partners/core/partners/registry.js'
@@ -53,6 +56,76 @@ test('window grants bound transfers, range reads and cleanup', async t => {
   await assert.rejects(workspace.request('files/download', { projectId, name: 'linked' }), { code: 'forbidden' })
   workspace.close()
   assert.equal((await workspace.media(copy.fileId)).status, 403)
+})
+
+test('leaving a video while a read is in flight ends its stream without an uncaught error', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'vora-media-'))
+  const file = join(root, 'clip.mp4')
+  writeFileSync(file, Buffer.alloc(1024 * 1024, 42))
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5 }))
+  // The test runner fails this test on any exception thrown from a stream event.
+  for (const leave of ['seek', 'close window']) {
+    for (let round = 0; round < 10; round++) {
+      const workspace = createWorkspace()
+      const { body } = await workspace.media(workspace.grantFile(file).fileId)
+      const reader = body.getReader()
+      assert.equal((await reader.read()).done, false)
+      // Let the file refill its buffer, so the next read has data queued when the page leaves.
+      await delay(3)
+      const pending = reader.read().catch(error => error)
+      if (leave === 'seek') await reader.cancel()
+      workspace.close()
+      await pending
+      await delay(1)
+    }
+  }
+})
+
+test('a converted stream reads on demand, reports source failures and releases its source', async () => {
+  let produced = 0
+  const endless = new Readable({
+    highWaterMark: 4096,
+    read() {
+      produced += 1024
+      this.push(Buffer.alloc(1024))
+    },
+  })
+  const reader = toWebStream(endless).getReader()
+  await reader.read()
+  await delay(20)
+  const buffered = produced
+  assert.ok(buffered <= 3 * 4096, 'an idle page stops the source: ' + buffered)
+  await delay(20)
+  assert.equal(produced, buffered)
+  await reader.cancel()
+  assert.equal(endless.destroyed, true)
+
+  const unread = new Readable({ read() {} })
+  await toWebStream(unread).cancel()
+  assert.equal(unread.destroyed, true, 'cancelling before the first read releases the source')
+
+  // A read still waiting for data ends at once when the page leaves.
+  const stalled = new Readable({ read() {} })
+  const waiting = toWebStream(stalled).getReader()
+  const pending = waiting.read()
+  await waiting.cancel()
+  assert.equal((await pending).done, true)
+  assert.equal(stalled.destroyed, true)
+
+  const failed = new Readable({ read() {} })
+  const body = toWebStream(failed)
+  failed.destroy(new Error('disk removed'))
+  await delay(1)
+  await assert.rejects(body.getReader().read(), /disk removed/u)
+
+  const partial = new Readable({ read() {} })
+  const cut = toWebStream(partial).getReader()
+  partial.push('abc')
+  assert.equal(Buffer.from((await cut.read()).value).toString(), 'abc')
+  partial.destroy(new Error('connection lost'))
+  await assert.rejects(cut.read(), /connection lost/u)
+
+  assert.equal(await new Response(toWebStream(Readable.from([Buffer.from('a'), Buffer.from('b')]))).text(), 'ab')
 })
 
 test('terminal frames stay bound to the authorized workspace and live agent', async () => {
