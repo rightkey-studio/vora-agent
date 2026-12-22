@@ -661,7 +661,7 @@ export class DshEngine {
     return selection?.provider && selection?.model ? { provider: selection.provider, model: selection.model } : null
   }
 
-  // DSH features that name no model read this selection, so it follows the model new tasks take (KB-337).
+  // DSH features that name no model read this selection, so it follows the model new tasks take (KB-339).
   async setDefaultModel({ provider, model }) {
     await this.ctx.agentDefaultModel.saveSelection({ provider, model })
   }

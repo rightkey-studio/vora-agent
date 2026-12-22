@@ -141,12 +141,11 @@ export async function runWorkspace({ window, run, check, waitFor, root }) {
     }
   })
   await check('workspace-project-reconcile', async () => {
-    const listed = await run(`window.vora.request('projects/list', {})`)
-    for (const proj of listed.projects) {
-      if (proj.folders.some(f => f.path === folder)) {
-        await run(`window.vora.request('projects/delete', { projectId: ${JSON.stringify(proj.id)} })`)
-      }
-    }
+    const deleted = await run('localStorage.activeChat')
+    await run(`document.querySelector('.project-head-actions button').dispatchEvent(new PointerEvent('pointerdown', { button: 0, bubbles: true }))`)
+    await click('[role=menu] [data-danger]')
+    await click('[role=dialog] [data-variant=danger]')
+    await waitFor(`localStorage.activeChat !== ${JSON.stringify(deleted)}`)
     await waitFor(`window.vora.request('workspaces/list').then(({workspaces}) => !workspaces.some(row => row.path === ${JSON.stringify(folder)}))`)
     assert.equal(readFileSync(join(folder, 'moved.txt'), 'utf8'), 'external')
   })
