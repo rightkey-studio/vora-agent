@@ -14,8 +14,8 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import { basename, join, resolve } from 'node:path'
+import { createRequire, findPackageJSON } from 'node:module'
+import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import release from '../release.json' with { type: 'json' }
@@ -44,6 +44,12 @@ const BUILD_ROOT = join(VORA_ROOT, '.build')
 // Only exclude README markdown; runtime code reads non-README markdown such as partner soul seeds.
 const EXCLUDED_APP_BASENAME = /(?:\.test\.mjs|^README(?:\.[A-Za-z-]+)?\.md$|\.d\.mts|^(?:.*-)?smoke\.mjs$|^integration\.mjs$|^node_modules$|\.m$)/u
 const isExcludedAppFile = name => EXCLUDED_APP_BASENAME.test(name)
+/** Page modules that `buildClient` compiles into `apps/client`; the Desktop and Host processes never load them. */
+const CLIENT_SOURCES = new Set([
+  ...['avatar', 'client.source', 'credit-iris', 'deepseek-account', 'hero-start', 'menu-highlight', 'model-readiness',
+    'model-sources', 'session-store', 'stage-art', 'stage', 'styles'].map(name => `packages/account/${name}.js`),
+  'packages/theme/wallpaper.js',
+])
 const CONTENT_NATIVE_TARGETS = { 'mac-arm64': 'darwin-arm64', 'mac-x64': 'darwin-x64', 'win-x64': 'win32-x64' }
 
 function runProcess(command, args, { cwd = REPO_ROOT, shell = false } = {}) {
@@ -130,7 +136,7 @@ export function copyAppSources(appDir) {
   for (const rel of ['apps/desktop', 'apps/host', 'packages/account', 'packages/theme', 'packages/client-api', 'packages/runtime-adapter', 'packages/migration']) {
     cpSync(join(VORA_ROOT, rel), join(appDir, rel), {
       recursive: true,
-      filter: file => !isExcludedAppFile(basename(file)),
+      filter: file => !isExcludedAppFile(basename(file)) && !CLIENT_SOURCES.has(relative(VORA_ROOT, file).split(sep).join('/')),
     })
   }
   const partnersSrc = join(VORA_ROOT, 'packages', 'partners')
@@ -171,6 +177,33 @@ export function copyAppSources(appDir) {
       return !isExcludedAppFile(name)
     },
   })
+  copyAppDependencies(appDir)
+}
+
+/**
+ * Copy the npm packages that the staged packages declare in `dependencies`, and their own dependencies, into
+ * `app/node_modules`. App modules cannot resolve packages from `Resources/runtime/node_modules`, which is not
+ * above `app.asar`. Client-only libraries belong in `devDependencies`: `buildClient` bundles them.
+ * @param {string} appDir Electron `app/` directory that already contains the staged packages.
+ */
+function copyAppDependencies(appDir) {
+  const sources = new Map()
+  const install = (name, importer) => {
+    const manifest = findPackageJSON(name, pathToFileURL(importer))
+    const source = dirname(manifest)
+    if (sources.has(name)) {
+      assert.equal(source, sources.get(name), `package: app dependencies resolve ${name} to two copies`)
+      return
+    }
+    sources.set(name, source)
+    cpSync(source, join(appDir, 'node_modules', name), { recursive: true, filter: file => basename(file) !== 'node_modules' })
+    for (const dependency of Object.keys(JSON.parse(readFileSync(manifest, 'utf8')).dependencies ?? {})) install(dependency, manifest)
+  }
+  for (const name of readdirSync(join(appDir, 'packages'))) {
+    const manifest = join(VORA_ROOT, 'packages', name, 'package.json')
+    if (!existsSync(join(appDir, 'packages', name, 'package.json'))) continue
+    for (const dependency of Object.keys(JSON.parse(readFileSync(manifest, 'utf8')).dependencies ?? {})) install(dependency, manifest)
+  }
 }
 
 /**
