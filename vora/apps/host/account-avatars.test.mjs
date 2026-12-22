@@ -4,6 +4,7 @@ import { EventEmitter } from 'node:events'
 import { isIP } from 'node:net'
 import { Readable } from 'node:stream'
 import { test } from 'node:test'
+import { format } from 'node:util'
 import sharp from 'sharp'
 import { createAccountAvatars } from './account-avatars.mjs'
 
@@ -13,7 +14,9 @@ const session = avatar => ({ status: 'signed-in', account: { id: 'fixture', avat
 
 function fixture({ addresses = ['8.8.8.8'], status = 200, mime = 'image/jpeg', chunks = [jpeg], length, hold } = {}) {
   const calls = []
+  const logs = []
   const avatars = createAccountAvatars({
+    log: (...line) => logs.push(format(...line)),
     runtime: import.meta.dirname,
     resolve(host, options, done) {
       done(null, addresses.map(address => ({ address, family: isIP(address) })))
@@ -26,14 +29,14 @@ function fixture({ addresses = ['8.8.8.8'], status = 200, mime = 'image/jpeg', c
         if (hold) return hold(options.signal, req)
         const response = Readable.from(chunks)
         response.statusCode = status
-        response.headers = { 'content-type': mime, 'content-length': length, location: 'https://redirect.example.test/' }
+        response.headers = { 'content-type': mime ?? undefined, 'content-length': length, location: 'https://redirect.example.test/' }
         accept(response)
       }))
       return req
     },
   })
   const ticket = (avatar = signed) => avatars.present('dsh-vora/session/get', session(avatar)).account.avatar
-  return { avatars, calls, ticket }
+  return { avatars, calls, logs, ticket }
 }
 
 test('Vora and DeepSeek expose revocable picture tickets and only return resized PNG data', async () => {
@@ -98,10 +101,32 @@ test('Redirects, unexpected media, malformed images and excessive payloads prese
   for (const options of [{ status: 302 }, { mime: 'text/html' }, { mime: 'image/svg+xml', chunks: [svg] },
     { mime: 'image/png', chunks: [svg] }, { chunks: [jpeg.subarray(0, 5)] },
     { length: 2 ** 22 }, { chunks: [jpeg, Buffer.alloc(2 ** 21)] }]) {
-    const { avatars, calls, ticket } = fixture(options)
+    const { avatars, calls, logs, ticket } = fixture(options)
     assert.equal(await avatars.read(ticket()), null)
     assert.equal(calls.length, 1)
+    assert.equal(logs.length, 1)
+    assert.doesNotMatch(logs[0], /example|private/)
   }
+})
+
+test('A picture served without a type of its own is known by its bytes, and a failure says why in the Host log', async () => {
+  for (const mime of ['binary/octet-stream', 'application/octet-stream', null]) {
+    const { avatars, logs, ticket } = fixture({ mime })
+    assert.match(await avatars.read(ticket()), /^data:image\/png;base64,/, String(mime))
+    assert.deepEqual(logs, [])
+  }
+  for (const [options, reason] of [
+    [{ status: 403 }, 'HTTP 403'], [{ mime: 'text/html' }, 'unsupported content text/html'],
+    [{ mime: 'binary/octet-stream', chunks: [Buffer.from('<svg/>')] }, 'unsupported content binary/octet-stream'],
+    [{ mime: 'constructor', chunks: [Buffer.from('<svg/>')] }, 'unsupported content constructor'], [{ length: 2 ** 22 }, 'too large'],
+  ]) {
+    const { avatars, logs, ticket } = fixture(options)
+    assert.equal(await avatars.read(ticket()), null)
+    assert.deepEqual(logs, ['[account-avatars] vora picture unavailable: ' + reason])
+  }
+  const { logs, ticket } = fixture()
+  assert.equal(ticket('http://account.example.test/private'), null)
+  assert.deepEqual(logs, ['[account-avatars] vora picture unavailable: address refused'])
 })
 
 test('Signing out cancels the picture in flight and invalidates its ticket', async () => {
