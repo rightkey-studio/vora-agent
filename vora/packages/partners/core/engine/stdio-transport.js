@@ -1,5 +1,5 @@
-// Spawns the official `codex app-server` and carries its NDJSON stream over
-// stdin/stdout. Modified from Cindy's stdioTransport (Apache-2.0, Copyright
+// Spawns an official program (`codex app-server`, `agy acp`) and carries its
+// NDJSON stream over stdin/stdout. Modified from Cindy's stdioTransport (Apache-2.0, Copyright
 // 2026 XD Inc.; see NOTICE): ported from TypeScript to JavaScript; the
 // detection of Cindy's pinned-runtime SQLite start failure and its process
 // observer are removed.
@@ -20,15 +20,15 @@ const OUTPUT_DRAIN_MS = 1_000
 
 /**
  * @param {object} options
- * @param {string} options.binaryPath - absolute path of the `codex` program.
+ * @param {string} options.binaryPath - absolute path of the program.
  * @param {string} [options.cwd]
  * @param {NodeJS.ProcessEnv} [options.env]
- * @param {string[]} [options.extraArgs] - after `app-server`, e.g. `-c` overrides.
+ * @param {string[]} options.args - e.g. `['app-server']`.
  * @param {number} [options.gracefulCloseMs]
  * @param {number} [options.forceKillGraceMs]
  * @param {number} [options.killConfirmationMs]
  * @param {number} [options.outputDrainMs]
- * @returns {import('./client.js').Transport}
+ * @returns {import('../codex/app-server/client.js').Transport}
  */
 export function createStdioTransport(options) {
   if (!options?.binaryPath) throw new Error('createStdioTransport: binaryPath is required')
@@ -49,7 +49,7 @@ export function createStdioTransport(options) {
   let resolveExit
   const exitPromise = new Promise(resolve => { resolveExit = resolve })
 
-  const child = spawn(options.binaryPath, ['app-server', ...(options.extraArgs ?? [])], {
+  const child = spawn(options.binaryPath, options.args, {
     cwd: options.cwd,
     env: options.env,
     stdio: ['pipe', 'pipe', 'pipe'],
@@ -189,14 +189,14 @@ export function createStdioTransport(options) {
         // Published before the listeners run, so a re-entrant close() gets the same promise.
         closePromise = Promise.resolve().then(async () => {
           if (exited) return
-          // EOF lets app-server stop the running turn and save its history; a signal right away would not.
+          // EOF lets the program stop the running turn and save its history; a signal right away would not.
           try { child.stdin.end() } catch { /* the signals below still apply */ }
           if (await waitForExit(options.gracefulCloseMs ?? GRACEFUL_CLOSE_MS)) return
           try { child.kill('SIGTERM') } catch { /* still confirm the exit */ }
           if (await waitForExit(options.forceKillGraceMs ?? FORCE_KILL_GRACE_MS)) return
           try { child.kill('SIGKILL') } catch { /* still confirm the exit */ }
           if (await waitForExit(options.killConfirmationMs ?? KILL_CONFIRMATION_MS)) return
-          throw new Error('Codex app-server did not exit after SIGKILL')
+          throw new Error(`${options.binaryPath} did not exit after SIGKILL`)
         })
         fireClose(reason)
       }

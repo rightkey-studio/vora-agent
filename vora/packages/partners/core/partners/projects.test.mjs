@@ -10,7 +10,8 @@ import { composeProjectPrompt } from '../engine/prompt.js'
 import { createPartnerRpc } from '../../partner-rpc.js'
 import { PartnerSettings } from '../engine/settings.js'
 import { PartnerFeed } from '../engine/feed.js'
-import { CodexEngine, codexInstructions } from '../codex/engine.js'
+import { CodexEngine } from '../codex/engine.js'
+import { partnerInstructions } from '../engine/turn-input.js'
 
 function makeTempDir(t, prefix = 'vora-proj-') {
   const dir = mkdtempSync(join(tmpdir(), prefix))
@@ -253,7 +254,7 @@ test('Codex engine wiring receives writableRoots and project prompt', async t =>
   assert.ok(projectPrompt.includes('<project name="Dual">'))
   assert.ok(projectPrompt.includes(folderA))
   assert.ok(projectPrompt.includes(folderB))
-  assert.ok(codexInstructions({ project: projectPrompt }).includes(folderB))
+  assert.ok(partnerInstructions({ project: projectPrompt }).includes(folderB))
 
   // Codex threadParams includes sandbox_workspace_write.writable_roots and developerInstructions
   const codex = new CodexEngine({ createTransport: () => ({ send() {}, close() {}, onMessage() {}, onClose() {} }), ownConfig: () => true })

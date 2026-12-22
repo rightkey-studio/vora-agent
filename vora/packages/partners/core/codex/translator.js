@@ -14,7 +14,7 @@
 // engine puts it on a step's reply.
 
 import { codexErrorInfoTag, Notification } from './app-server/protocol.js'
-import { PARTNER_MCP_SERVER } from './partner-mcp.js'
+import { PARTNER_MCP_SERVER } from '../engine/partner-mcp.js'
 
 // ── file citations ───────────────────────────────────────────────────────────
 // Codex marks a file reference as `:codex-file-citation{path="…" …}`; the

@@ -22,7 +22,7 @@
 | D4 | 伙伴的主时间线由插件自己的消息库持有；引擎只是可替换的运行句柄。可以切换引擎，但产品上推荐尽量不切换，切换前给出风险告知 | 时间线等于某一条 DSH Session |
 | D5 | 上下文压缩照搬 Cindy 的规则：交给各引擎自带的压缩，只在明确故障时走交接重建 | — |
 | D6 | DSH 是插件宿主与默认执行引擎，不再是唯一执行 Runtime；外部 Agent 可以作为伙伴的执行引擎，做法同 Cindy 的引擎（Harness）切换 | 「DSH 是唯一 Runtime，插件不另建执行或会话运行时」 |
-| D7 | 第一版引擎只有 DSH 与 Codex app-server。不接 Claude Code 的订阅、模型或 Agent 能力；之后再考虑 Kimi、Gemini、OpenCode。不引入 Cindy 的 Pi 引擎：用 URL 与 API Key 配置的供应商直接走 DSH 引擎 | — |
+| D7 | 引擎有 DSH、Codex app-server，以及 2026-12-22 起的 Antigravity CLI（`agy acp`）。不接 Claude Code 的订阅、模型或 Agent 能力；之后再考虑 Kimi、OpenCode。不引入 Cindy 的 Pi 引擎：用 URL 与 API Key 配置的供应商直接走 DSH 引擎 | — |
 | D8 | 群聊只做本地模式，成员只有本机自定义的伙伴；不做云端聊天服务、共享任务、跨账号或真人成员 | — |
 | D9 | 不脱离 DSH。以零源码补丁、DSH 适配层与升级门禁控制 DSH 版本更新带来的维护成本（第 10 节） | 按 SHA-256 锁定的官方源码补丁与 `runtime-overrides` 覆盖目录 |
 | D10 | Cindy 的代码能兼容就带署名复用；不兼容就移植产品规则与协议，再按本项目结构重写。项目开源时明确列出 Cindy | — |
@@ -126,7 +126,7 @@ flowchart TB
 ```
 
 - **任务的种类**：普通任务带文件夹就是项目，不带就是对话（Cindy 的 `workspaceKind: 'project' | 'dialogue'`）；对话没有文件夹，工作目录由插件自动建一个空目录，消息照常存在消息库里。伙伴任务是伙伴的主任务，工作目录是伙伴的 `workspace/`。伙伴不在项目文件夹里干活：伙伴设置里的「关联项目」只用于按需读取项目资料，项目里的活由一条普通项目任务完成（同 Cindy）。
-- **引擎同级**：DSH、Codex 以及以后接入的引擎在同一层，都实现第 5.1 节的接口。每个模型只属于一个引擎，引擎只跑自己能接的模型：DSH 引擎是通用底座（对应 Cindy 的 Pi），跑 DSH 登录的 DeepSeek 账号里的模型和 URL、API Key 配置的供应商；Codex 引擎只跑 Codex 账号里的模型，不像 Cindy 那样经本机代理让 Codex 跑别家模型（D7）。
+- **引擎同级**：DSH、Codex 以及以后接入的引擎在同一层，都实现第 5.1 节的接口。每个模型只属于一个引擎，引擎只跑自己能接的模型：DSH 引擎是通用底座（对应 Cindy 的 Pi），跑 DSH 登录的 DeepSeek 账号里的模型和 URL、API Key 配置的供应商；Codex 引擎只跑 Codex 账号里的模型，Antigravity 引擎只跑 `agy` 列出的模型，不像 Cindy 那样经本机代理让 Codex 跑别家模型（D7）。
 - **换模型**：统一的模型选择器列出所有可用引擎的模型，选了模型引擎随之确定。同一引擎内换模型下一轮生效，不交接；选了另一引擎的模型就是换引擎，按第 5.3 节确认、交接、停泊与切回。普通任务和伙伴任务规则相同。
 - **产品里的会话都是任务**：新对话就是新建一条任务，默认用 DSH 引擎，用户选了别的引擎的模型才换；首页不再分「Vora｜Codex」两种会话。
 - **宿主原生会话**：DSH 宿主自己的会话不是任务，也不作为产品入口：插件不接管它的时间线，它不能换引擎、不关联伙伴。任务用 DSH 引擎时底下也是一条 DSH Session，但它只是这条任务的引擎句柄，不当作独立会话打开或续写。
@@ -144,7 +144,7 @@ flowchart TB
 
 ### 5.1 引擎接口
 
-伙伴系统只依赖插件自己定义的引擎接口，不直接调用 DSH 或 Codex：
+伙伴系统只依赖插件自己定义的引擎接口，不直接调用某个引擎：
 
 - 生命周期：启动新会话、恢复原生会话、关闭、停泊。
 - 输入：发送一轮、同轮插话（steer）、中断。`steer` 在引擎接收后返回，拒收时抛 `steer-refused`；模型真正读到时，引擎发 `steered` 事件并带上原消息 ID。协调层在此之前把消息留在队列里，一轮结束仍未读到就照常排队。新增引擎只需实现这两点，界面和队列不用改。
@@ -152,7 +152,7 @@ flowchart TB
 - 交互：权限审批、提问与计划确认，统一由插件界面呈现和作答。
 - 能力声明：是否支持插话、图片输入、原生压缩、原生子 Agent、MCP 等；界面与路由按声明显示，不猜测。
 
-### 5.2 两个引擎
+### 5.2 各引擎
 
 **DSH 引擎**：通过 `ctx.agents.create()` / `resume()` 创建或恢复带伙伴作用域的 Agent，在创建时的 `setup` 中注册伙伴身份、记忆工具与技能目录；工作方式取自所选预设；模型由 DSH 的 LLM 适配器提供，URL 与 API Key 配置的供应商都走这里。原生记录仍是 DSH Session，翻译层从会话事件生成时间线消息。DSH 的 Agent 驱动是整个进程只有一个的工厂槽位，所以外部引擎不替换 DSH 驱动，而是与之并列。
 
@@ -164,11 +164,16 @@ flowchart TB
 - 轮次使用 `turn/start`、`turn/steer`、`turn/interrupt`；恢复使用 `thread/resume`；模型目录使用 `model/list`，但它不证明额度可用，只有正常完成的一轮才算验证通过。
 - 协议方法名与参数以所用 Codex 版本生成的 schema 为准；Cindy 的 `packages/maker-core/src/agents/codex/app-server/` 是移植起点。
 
+**Antigravity 引擎**：拉起用户自己安装的官方 `agy acp`，经 Agent Client Protocol 驱动：
+
+- 登录由 `agy` 自己完成，凭证在系统钥匙串里，插件只用 `agy login --status` 判断是否登录。
+- 身份、技能清单通过会话的 `systemPrompt.append` 注入，伙伴工具以 HTTP MCP server 挂入；实现与检查见 [Assistant](assistant.md)「Antigravity 引擎」。
+
 **识别**：启动时在 `PATH` 与常见安装位置查找官方程序，并查询登录状态。能用的引擎与来源出现在模型选择器里；找不到或未登录时只给出安装或登录入口，不代为登录。
 
 ### 5.3 路由、候选链与切换
 
-- **路由** = 引擎（`dsh:<预设>` 或 `codex`）+ 来源 + 型号 + 思考档位 + Fast + 审批方式（请求批准 / 帮我批准 / 完全访问，2026-12-14 起，见 [assistant.md](assistant.md) 的「审批方式」）。
+- **路由** = 引擎（`dsh:<预设>`、`codex` 或 `antigravity`）+ 来源 + 型号 + 思考档位 + Fast + 审批方式（请求批准 / 帮我批准 / 完全访问，2026-12-14 起，见 [assistant.md](assistant.md) 的「审批方式」）。
 - **主模型**：1–5 项有序候选。只有连接、鉴权、额度、容量、模型不可用和启动失败这类「候选不可用」错误，才切到下一项，可以跨引擎；同一轮每项最多尝试一次，不循环。已有产出时只发「继续」，确认零产出才重发原文。用户拒绝授权、工具业务失败、参数错误和已有副作用后的失败不触发切换。切换只改当前任务的有效路由，不改资料里的顺序。
 - **辅助模型**：伙伴短文本（思考建议等）用的模型，按伙伴保存，与主模型、备用链和任务模型是不同的维度：它不带工具、不推理、只回一句短文本，挑的是便宜与快，不参与对话路由，也没有自己的备用链；没选时用引擎的默认值（DSH 引擎为 DeepSeek V4 Flash），不可用时功能暂停而不改用主模型。Cindy 的辅助模型是全应用一份的首选加两个备选，本项目按伙伴配置，放在伙伴设置里。
 - **任务模型**：默认继承主模型；可单独设一条完整路由，只影响伙伴之后开的后台任务，没有自己的备用链。
@@ -267,6 +272,8 @@ flowchart TB
 
 **任务结构**（2026-12-10）：按第 4.3 节实现普通任务（项目与对话）、会话级的跨引擎待切换与所有引擎同列的模型选择器，新对话即新任务，侧栏换成「项目」与「对话」，原 Codex 直连会话随数据库升级成为项目任务。均在脚本化的 DSH 桩模型与假 Codex app-server 上验收（项目任务 Codex→DSH→Codex 交接、DSH 上带项目说明且不带伙伴身份、对话任务的工作目录随删除清理、版本 2→3 迁移）；Desktop 实机检查见 [Assistant](assistant.md)「任务」。
 
+**Antigravity 引擎**（2026-12-22）：对话、命令与改文件、审批与提问、插话与停止、续聊、压缩、图片与文件、伙伴身份与工具、技能、后台命令、模型选择、跨引擎切换和项目任务均已实现，在脚本化的假 `agy` 上验收，并用真实 `agy` 1.6.2 在 macOS 上跑过引擎层的对话、审批、提问、插话、停止、压缩、生图、后台命令与空闲恢复，以及打包应用里的模型选择、审批、断开与恢复、重启后续聊。Windows 未验证。自动化任务仍只在 DSH 上运行。
+
 **待定事项**（开发对应期次前决定）：
 
 - Vora 使用 Codex 引擎时，Call 的语音委托如何接入：已决定由 [DSH Call 改用 MOSS-Live 的重构方案](dsh-call-moss-plan.md)的委托口经伙伴协调层接入，与引擎无关；该方案落地前，Vora 在 Codex 上时语音委托提示换回 DSH 模型。
@@ -284,4 +291,5 @@ flowchart TB
 
 - **Codex**：OpenAI 为应用接入 `codex app-server` 提供了正式文档，要求 `clientInfo` 使用稳定的应用标识（[Codex app-server](https://developers.openai.com/siwc/token-sharing-open-source/codex-app-server)）。
 - **Claude Code**：Anthropic 允许用户用自己的订阅登录未修改的 Claude Code 程序，但禁止第三方应用收集、存储或转发 Claude 订阅凭证，也禁止代用户通过订阅路由请求（[Legal and compliance](https://code.claude.com/docs/en/legal-and-compliance)）。第一版不接 Claude Code；DSH 自带的 pi-ai 适配器支持 Anthropic 订阅 OAuth 直连，这条路不使用。
-- **ACP**：Kimi CLI、Gemini CLI、OpenCode 等可经 Agent Client Protocol 驱动（[ACP Agents](https://agentclientprotocol.com/overview/agents)），作为后续引擎的统一接入方式评估。
+- **Antigravity**：Google 的[服务条款](https://antigravity.google/terms)允许通过官方支持的接口运行未修改的 Antigravity，并点名了用第三方界面经 Agent Client Protocol 包装、使用无界面模式和配置 MCP、技能这几种方式；[常见问题](https://antigravity.google/docs/faq)说法一致（2026-12-22 核对）。同一条禁止在官方程序之外使用它的登录凭证、修改或绕过它、把它当作外部 Agent 循环或推理后端的裸模型代理，以及多人共用额度，违反可能被停用 Antigravity。因此本项目只拉起官方程序，完整的一轮由它自己的 Agent 执行，绝不把它的模型接进 DSH 的循环。输入建议、工作台寄语这类短文本是由官方程序各跑一次的单次会话，不构成循环；条款没有专门写到这种用法，Google 收紧时应先停掉它。条款变化时重新核对。
+- **ACP**：Kimi CLI、OpenCode 等可经 Agent Client Protocol 驱动（[ACP Agents](https://agentclientprotocol.com/overview/agents)），作为后续引擎的统一接入方式评估。

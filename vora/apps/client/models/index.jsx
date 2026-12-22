@@ -20,7 +20,7 @@ const labels = {
     accounts: '账号', accountsHint: '登录后即可使用，由内置的 DSH 引擎运行',
     keys: 'API 密钥', keysHint: '费用由提供商收取，由内置的 DSH 引擎运行', add: '添加',
     engines: '本机应用', enginesHint: '使用本机已安装并登录的应用，额度来自它们自己的套餐',
-    sources: { 'deepseek-account': 'DeepSeek 账号', codex: 'ChatGPT' },
+    sources: { 'deepseek-account': 'DeepSeek 账号', codex: 'ChatGPT', antigravity: 'Antigravity' },
     key: 'API 密钥', replace: '输入新密钥可替换', official: '官方 API', fill: '填写', remove: '移除',
     environment: '密钥来自环境变量，请在环境变量中修改', file: '由配置文件管理', modelList: '模型', count: n => `${n} 个模型`,
     configured: '已配置', missing: '未配置', cancel: '取消', retry: '重新读取',
@@ -36,7 +36,7 @@ const labels = {
     accounts: 'Accounts', accountsHint: 'Ready after signing in, run by the built-in DSH engine',
     keys: 'API keys', keysHint: 'Billed by each provider, run by the built-in DSH engine', add: 'Add',
     engines: 'Local apps', enginesHint: 'Apps installed and signed in on this computer, using their own plans',
-    sources: { 'deepseek-account': 'DeepSeek account', codex: 'ChatGPT' },
+    sources: { 'deepseek-account': 'DeepSeek account', codex: 'ChatGPT', antigravity: 'Antigravity' },
     key: 'API key', replace: 'Enter a new key to replace it', official: 'Official API', fill: 'Add key', remove: 'Remove',
     environment: 'The key comes from an environment variable. Change it there', file: 'Managed by the configuration file', modelList: 'Models', count: n => n === 1 ? '1 model' : `${n} models`,
     configured: 'Configured', missing: 'Not configured', cancel: 'Cancel', retry: 'Reload',
@@ -195,14 +195,24 @@ export function Models({ lang, notify }) {
     try { return Boolean(await account.update(method, payload)) }
     finally { setSaving(false) }
   }
+  const antigravity = useRef(null)
   const call = useCallback(async (operation, payload) => {
     try {
       const value = await request(operation, payload)
       if (operation === 'partners/engines/codex/disconnect' || operation === 'partners/engines/codex/restore') void reloadDefaults()
+      // Antigravity is also signed in and updated on this page, which its row learns by asking again.
+      if (operation.startsWith('partners/engines/antigravity')) {
+        const connected = value.state === 'connected'
+        if (antigravity.current !== null && antigravity.current !== connected) void reloadDefaults()
+        antigravity.current = connected
+      }
       return value
     } catch (failure) {
-      if (operation === 'partners/engines') throw Error(t.engine)
-      notify(t.engine)
+      const antigravityRow = operation.startsWith('partners/engines/antigravity')
+      const reads = operation === 'partners/engines' || operation === 'partners/engines/antigravity'
+      if (!reads) notify(t.engine)
+      // These rows say it themselves, or keep what they showed.
+      if (reads || antigravityRow) throw Error(t.engine)
       return null
     }
   }, [notify, t, reloadDefaults])

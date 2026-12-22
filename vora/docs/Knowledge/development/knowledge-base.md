@@ -3115,7 +3115,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 插件 Host 接入与开发版挂载（第 3 步，2026-12-17）：
   - `dsh-webserver` 的 `prefix` 路由契约要求绝对路径**不带末尾斜杠**（`packages/host/webserver/src/index.ts`）；注册 `/dsh-win-aigc/media/` 会导致实机请求被宿主返回 404 `"Not Found"`，而绕过 `dsh-webserver` 直接挂 `node:http` 的单测不会暴露该缺陷。须注册 `/dsh-win-aigc/media` 并在检查脚本中断言 `!MEDIA_PATH.endsWith('/')`。
   - Windows 开发版安装非预装扩展插件：`dsh plugin --profile desktop` 被 CLI 拒绝（由 Electron 独占管理）；须在运行中开发版的「插件 › 添加插件」输入 `link:<绝对路径>` 安装并点击「立即启用」，会在 `development/home/profiles/desktop` 写入 `dependencies`、`dsh.profile.bundles` 与 junction，跨 `pnpm start:desktop` 重启持久保留，无需修改预装名单或上游文件。
-  - `assistantMain.provideCapabilities` 的工具结果在 DSH 引擎（`dsh/partner-engine.js`）与 Codex MCP 桥接（`core/codex/partner-mcp.js`）两侧均固定序列化为纯文本 JSON，当前不支持直接返回图片块。
+  - `assistantMain.provideCapabilities` 的工具结果在 DSH 引擎（`dsh/partner-engine.js`）与 Codex MCP 桥接（`core/engine/partner-mcp.js`）两侧均固定序列化为纯文本 JSON，当前不支持直接返回图片块。
   - 第 3 步回归：`core/tests/` 增至 36 项通过（含 `/v1/assets/{id}/reveal` 本机/远程测试），`check-win-aigc.mjs` 6/6、`check-hub.mjs`（含 `stage: "beta"` 门禁与徽标）、`check-plugin-paths.mjs`、`check-upstream-changes.mjs` 全通过；Windows 开发版实机验过 `link:` 安装重启持久、Hub Beta 角标与 5 项设置、经 Vora 主对话完成 4 张生图 → 中途重启无缝续跑零重复 → 图生视频入库（`ast_7e380ea7b95c`，4.46 s MP4）、同源媒体 200/Range 206/thumb、停用核心清零再启用工具恢复及退出零残留进程。
 - 前端页面与明暗双主题实机验收（第 4 步，2026-12-17）：
   - **轮询副作用的 `AbortController` 竞态**：根据 `activeJobsCount` 动态切换高频/低频轮询的 `useEffect` 若把轮询自身的 `controller.signal` 传给任务完成时触发的 `assets/list` 刷新，会在 `setJobs()` 使 `activeJobsCount` 从 1 降为 0 的瞬间触发清理函数并 `abort()` 刚发出的列表请求，表现为占位卡消失但画廊不刷新。完成态触发的列表刷新必须使用独立 `AbortController`（仅在卸载或被更新请求覆盖时中止），并已补入 `check-win-aigc-client.mjs` 回归用例。
@@ -3309,3 +3309,15 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 对象存储常用 `binary/octet-stream` 或不带类型返回用户上传的图片。头像下载对这类响应按文件签名判断，明确声明为其他类型的仍拒绝。2026-12-22 用真实 DeepSeek 账号核对：同一账号修改前没有头像，修改后正常显示。
 - 头像读不到时界面只有占位，原因写进 Host 日志（`[account-avatars]`），不含带签名的地址。没有这行日志说明账号没有返回头像。
 - 回归验证：`check-partner-settings.mjs`、`independent/preferences-test.mjs`，以及 `node --test vora/apps/client/models/models.test.mjs vora/apps/host/account-avatars.test.mjs`。
+
+## KB-340：同一个 `agy acp` 进程里，一个项目的规则会作用到其他会话
+
+- 适用范围为 [Antigravity 引擎](../../dsh-plugin/assistant.md#antigravity-引擎)。在 macOS arm64 上用真实 `agy` 1.6.2 验证，Windows 未验证。
+- 症状：两个会话分别打开项目甲和项目乙，甲的 `AGENTS.md` 规则和 `.agents/skills` 在乙的会话里同样生效。进程的启动目录也对所有会话生效。
+- 规则：必须带 `--process-per-session`，并从中性目录启动。最低版本定为 1.6.1：官方更新日志写明这一版修复了工作进程过早退出、恢复会话后命令仍在旧目录，以及并发刷新登录令牌导致掉登录。
+- `--app-data-dir` 只接受相对 `~/.gemini` 的路径，绝对路径会报错。沿用用户配置又要保留会话时，用相对路径指回自己的数据目录。
+- `/compact` 只有作为唯一的文本发送才是命令；前后带任何其他内容块都会被当成普通文字。
+- 运行中再发一条 `session/prompt`，前一条约 15 毫秒内以 `end_turn` 返回，此时工具可能还在跑。不能把它当成这一轮结束。
+- 后台命令退出后，要隔几秒模型才开口，这段时间没有未完成的请求。空闲释放只看“没有进行中的一轮”会把会话提前关掉，后续回复随之丢失；会话的任何动静都要重新计时。
+- 从没发过消息的会话也能用 `session/resume` 恢复。
+- 回归验证：`check-partner-antigravity-engine.mjs`、`check-partner-antigravity-switch.mjs`。

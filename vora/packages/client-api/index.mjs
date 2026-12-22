@@ -60,7 +60,7 @@ const count = value => Number.isSafeInteger(value) && value >= 0
 const positive = value => count(value) && value > 0
 const name = value => id(value) && value.length <= 255 && !/[\\/:*?"<>|\x00-\x1f]|[. ]$/u.test(value) &&
   !/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/iu.test(value)
-const engine = value => value === 'dsh' || value === 'codex'
+const engine = value => value === 'dsh' || value === 'codex' || value === 'antigravity'
 const data = value => typeof value === 'string' && value.length <= 32 * 1024 * 1024 && /^[A-Za-z0-9+/]*={0,2}$/u.test(value)
 const mediaType = value => ['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(value)
 const attachmentId = value => typeof value === 'string' && /^[0-9a-f]{64}$/u.test(value)
@@ -188,6 +188,9 @@ const validators = {
   'partners/history/search': shape({ partnerId: id, query: id }),
   'partners/engines': empty,
   'partners/engines/antigravity': empty,
+  'partners/engines/antigravity/disconnect': empty,
+  'partners/engines/antigravity/restore': empty,
+  'partners/engines/antigravity/own-config': shape({ enabled: booleanFlag }),
   'partners/engines/antigravity/start': shape({ task: value => value === 'install' || value === 'update' || value === 'login' }),
   'partners/engines/antigravity/cancel': empty,
   'projects/list': shape({}, { archived: booleanFlag }),

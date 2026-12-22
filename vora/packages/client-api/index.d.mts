@@ -23,7 +23,7 @@ type Terminal = Owner & { terminalId: string }
 type Project = { projectId: string }
 type FileGrant = { fileId: string; name: string; size: number }
 type Cursor = { epoch: string; seq: number }
-type Engine = 'dsh' | 'codex'
+type Engine = 'dsh' | 'codex' | 'antigravity'
 type Model = Chat & { provider: string; model: string; engine?: Engine }
 type Media = 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif'
 type Message = {
@@ -127,6 +127,9 @@ export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCall
   'partners/engines/antigravity': [Empty, Detail]
   'partners/engines/antigravity/start': [{ task: 'install' | 'update' | 'login' }, Detail]
   'partners/engines/antigravity/cancel': [Empty, Detail]
+  'partners/engines/antigravity/disconnect': [Empty, Detail]
+  'partners/engines/antigravity/restore': [Empty, Detail]
+  'partners/engines/antigravity/own-config': [{ enabled: boolean }, Detail]
   'projects/list': [{ archived?: boolean }, Detail]
   'projects/create': [{ name: string; folders?: string[] }, Detail]
   'projects/update': [{ projectId: string; name?: string; folders?: string[]; pinned?: boolean; archived?: boolean }, Detail]

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
 import { AppServerClient, AppServerRequestTimeoutError } from '../packages/partners/core/codex/app-server/client.js'
 import { AppServerHost, NOTIFICATIONS_TO_OPT_OUT, listCodexModels } from '../packages/partners/core/codex/app-server/host.js'
-import { createStdioTransport } from '../packages/partners/core/codex/app-server/stdio-transport.js'
+import { createStdioTransport } from '../packages/partners/core/engine/stdio-transport.js'
 import { CODEX_APP_LOCATIONS, CODEX_CLIENT_INFO, findCodex, probeCodex } from '../packages/partners/core/codex/discovery.js'
 
 // The Codex app-server client and the lookup of the local Codex, driven
@@ -97,7 +97,7 @@ try {
   // Host: concurrent callers share one process; an unexpected exit fails the pending request, and the next request starts a new process.
   resetLog()
   let mode = 'exit-on-account'
-  const host = new AppServerHost({ createTransport: () => createStdioTransport({ binaryPath: pathProgram, env: env(mode) }), clientInfo: CODEX_CLIENT_INFO })
+  const host = new AppServerHost({ createTransport: () => createStdioTransport({ binaryPath: pathProgram, args: ['app-server'], env: env(mode) }), clientInfo: CODEX_CLIENT_INFO })
   const [first, second] = await Promise.all([host.ensureStarted(), host.ensureStarted()])
   assert.equal(first, second)
   assert.equal(first.codexHome, '/nonexistent/codex-home')
@@ -120,7 +120,7 @@ try {
   // Client: a server request without a handler gets METHOD_NOT_FOUND, an unhandled notification is dropped, a registered handler answers.
   for (const withHandler of [false, true]) {
     resetLog()
-    const client = new AppServerClient({ createTransport: () => createStdioTransport({ binaryPath: pathProgram, env: env('server-request') }) })
+    const client = new AppServerClient({ createTransport: () => createStdioTransport({ binaryPath: pathProgram, args: ['app-server'], env: env('server-request') }) })
     if (withHandler) client.setRequestHandler('item/tool/call', async (params, meta) => ({ handled: params.tool, method: meta.method }))
     client.start()
     await client.initialize(CODEX_CLIENT_INFO, {}, { timeoutMs: 5000 })
@@ -137,7 +137,7 @@ try {
   }
   {
     resetLog()
-    const client = new AppServerClient({ createTransport: () => createStdioTransport({ binaryPath: pathProgram, env: env('hang-models') }) })
+    const client = new AppServerClient({ createTransport: () => createStdioTransport({ binaryPath: pathProgram, args: ['app-server'], env: env('hang-models') }) })
     client.start()
     await client.initialize(CODEX_CLIENT_INFO, {}, { timeoutMs: 5000 })
     await assert.rejects(client.request('model/list', { cursor: null }, { timeoutMs: 200 }), error => error instanceof AppServerRequestTimeoutError && error.method === 'model/list')
@@ -148,7 +148,7 @@ try {
 
   // Transport: a process that ignores stdin EOF and SIGTERM is killed; close resolves only after the exit.
   resetLog()
-  const stubborn = createStdioTransport({ binaryPath: pathProgram, env: env('ignore-eof'), gracefulCloseMs: 200, forceKillGraceMs: 200, killConfirmationMs: 2000 })
+  const stubborn = createStdioTransport({ binaryPath: pathProgram, args: ['app-server'], env: env('ignore-eof'), gracefulCloseMs: 200, forceKillGraceMs: 200, killConfirmationMs: 2000 })
   const closes = []
   stubborn.onClose(info => closes.push(info.reason))
   stubborn.onLine(() => {})

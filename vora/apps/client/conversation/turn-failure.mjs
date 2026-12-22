@@ -8,7 +8,6 @@ const SIGN_IN_CODES = new Set(['ACCOUNT_SIGN_IN_REQUIRED', 'ACCOUNT_TOKEN_INVALI
 
 function subjectOf(engine) {
   if (!engine || engine === 'dsh') return '当前模型'
-  if (engine === 'antigravity') return 'Antigravity'
   return engineName(engine)
 }
 
@@ -69,7 +68,7 @@ export function turnFailure(content, engine) {
       kind: 'sign-in',
       title: `${who} 登录已失效`,
       hint: '',
-      action: { id: engine === 'codex' ? 'engines' : 'setup', label: '去登录' },
+      action: { id: engine === 'codex' || engine === 'antigravity' ? 'engines' : 'setup', label: '去登录' },
     }
   }
   return null

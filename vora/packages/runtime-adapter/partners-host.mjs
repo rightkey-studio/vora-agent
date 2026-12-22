@@ -6,7 +6,7 @@ import {
   createPartnersRuntime,
   fitAvatar,
   mainUsage,
-  shrinkForCodex,
+  shrinkForEngine,
 } from '../partners/index.mjs'
 import {
   DSH_ENGINE_ID,
@@ -20,9 +20,9 @@ const projectOf = workspace => ({ id: workspace.id, name: workspace.title || wor
 
 /**
  * Create the in-process Vora Partners runtime and attach DSH as one execution engine.
- * @param {{ ctx: object, root?: string, codex?: object }} options `codex` narrows where Codex is looked for.
+ * @param {{ ctx: object, root?: string, codex?: object, antigravity?: object }} options `codex` and `antigravity` narrow where those programs are looked for.
  */
-export function createPartnersHost({ ctx, root, codex } = {}) {
+export function createPartnersHost({ ctx, root, codex, antigravity } = {}) {
   const missing = missingDshInterfaces(service => ctx.get(service))
   let dshEngine = null
   if (missing.length) {
@@ -56,8 +56,9 @@ export function createPartnersHost({ ctx, root, codex } = {}) {
       },
     },
     fitImage: image => fitAvatar(ctx.get('attachments'), image),
-    shrinkImage: image => shrinkForCodex(ctx.get('attachments'), image),
+    shrinkImage: image => shrinkForEngine(ctx.get('attachments'), image),
     codex,
+    antigravity,
     logger,
   })
 

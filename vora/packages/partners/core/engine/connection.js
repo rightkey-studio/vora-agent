@@ -1,13 +1,14 @@
 import { readOwnedText, writeTextAtomic } from '../partners/files.js'
 
-// The user's choices about the partners' local Codex, kept across restarts.
-// `disconnected`: the user disconnected the partners from it; finding Codex
-// again never undoes that, and Codex's own sign-in stays untouched (Cindy's
-// provider-settings rule for the local Codex connection). `ownConfig`: partner
-// threads keep the user's own Codex setup (plugins, hooks, MCP servers,
-// memories); off by default, so a partner keeps to its own memory (KB-251).
-// A file that cannot be understood counts as connected and isolated.
-export class CodexConnection {
+// The user's choices about one engine that runs a program they installed (the
+// local Codex, the Antigravity CLI), kept across restarts. `disconnected`: the
+// user disconnected the partners from it; finding the program again never
+// undoes that, and its own sign-in stays untouched (Cindy's provider-settings
+// rule for the local Codex connection). `ownConfig`: partner sessions keep the
+// user's own setup of that program (plugins, hooks, MCP servers, memories); off
+// by default, so a partner keeps to its own memory (KB-251). A file that cannot
+// be understood counts as connected and isolated.
+export class EngineConnection {
   constructor(path) {
     this.path = path
   }

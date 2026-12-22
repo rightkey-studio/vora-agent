@@ -70,7 +70,7 @@ try {
   const { PartnerConductor } = await import('../packages/partners/core/engine/conductor.js')
   const { partnerTools } = await import('../packages/partners/core/engine/tools.js')
   const { CodexEngine, CODEX_ENGINE_ID } = await import('../packages/partners/core/codex/engine.js')
-  const { PartnerMcpBridge, PARTNER_MCP_SERVER, PARTNER_MCP_TOKEN_ENV } = await import('../packages/partners/core/codex/partner-mcp.js')
+  const { PartnerMcpBridge, PARTNER_MCP_SERVER, PARTNER_MCP_TOKEN_ENV } = await import('../packages/partners/core/engine/partner-mcp.js')
 
   engine = new CodexEngine({ binaryPath: program, env: { ...process.env, CODEX_STUB_MODE: 'ready', CODEX_STUB_LOG: log } })
   assert.equal(engine.tools.server, null, 'constructing the engine listens on nothing')

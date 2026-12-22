@@ -43,7 +43,8 @@ try {
   const { PartnerConductor } = await import('../packages/partners/core/engine/conductor.js')
   const { assertEngine } = await import('../packages/partners/core/engine/interface.js')
   const { withSkill } = await import('../packages/partners/core/engine/capabilities.js')
-  const { CodexEngine, CODEX_ENGINE_ID, CODEX_IMAGE_SHRINK_BYTES, CODEX_ISOLATED_THREAD_CONFIG, CODEX_THREAD_POLICIES, instructionsItem } = await import('../packages/partners/core/codex/engine.js')
+  const { CodexEngine, CODEX_ENGINE_ID, CODEX_ISOLATED_THREAD_CONFIG, CODEX_THREAD_POLICIES, instructionsItem } = await import('../packages/partners/core/codex/engine.js')
+  const { IMAGE_SHRINK_BYTES } = await import('../packages/partners/core/engine/turn-input.js')
   const { eventRows } = await import('../packages/partners/session-events.js')
   const { buildTimeline } = await import('../packages/partners/ui/timeline.js')
 
@@ -306,8 +307,8 @@ try {
   assert.deepEqual(requests('turn/start').at(-1).params.input.at(-1), { type: 'image', url: `data:image/png;base64,${pixel}` })
   const handle = engine.handles.get(rebuiltThread)
   await assert.rejects(handle.stageImages([{ mediaType: 'image/bmp', data: pixel }]), { code: 'invalid-image' })
-  // A still picture over CODEX_IMAGE_SHRINK_BYTES goes shrunk; a small one and a GIF go as they are.
-  const large = Buffer.alloc(CODEX_IMAGE_SHRINK_BYTES + 1).toString('base64')
+  // A still picture over IMAGE_SHRINK_BYTES goes shrunk; a small one and a GIF go as they are.
+  const large = Buffer.alloc(IMAGE_SHRINK_BYTES + 1).toString('base64')
   assert.deepEqual(await handle.stageImages([{ mediaType: 'image/png', data: large }, { mediaType: 'image/png', data: pixel }, { mediaType: 'image/gif', data: large }]), [
     { type: 'image', url: `data:image/webp;base64,${Buffer.from('hx-shrunk').toString('base64')}` },
     { type: 'image', url: `data:image/png;base64,${pixel}` },

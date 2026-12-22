@@ -13,13 +13,14 @@
 // persistent and per-session tokens, App servers, plugin policies and
 // `_meta.threadId` routing are not ported: every route here serves the tools
 // of one partner session, bound to that partner when the session is composed.
+// Antigravity mounts the same routes as an ACP session's HTTP MCP server.
 
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import { createServer } from 'node:http'
-import { codedToolMessage } from '../engine/tools.js'
-import { silentLogger } from './app-server/client.js'
+import { codedToolMessage } from './tools.js'
+import { silentLogger } from '../codex/app-server/client.js'
 
-/** The MCP server name Codex knows the partner's tools by. */
+/** The MCP server name an engine knows the partner's tools by. */
 export const PARTNER_MCP_SERVER = 'vora_partner'
 /** The environment variable that carries the token to the Codex process. */
 export const PARTNER_MCP_TOKEN_ENV = 'VORA_PARTNER_MCP_TOKEN'
@@ -91,11 +92,18 @@ class PartnerMcpRoute {
     this.sessions = new Map()
   }
 
+  get url() { return `${this.bridge.origin}${PATH}?route=${this.id}` }
+
+  /** The MCP server entry that mounts these tools in an ACP session. */
+  acpServer() {
+    return { type: 'http', name: PARTNER_MCP_SERVER, url: this.url, headers: [{ name: 'Authorization', value: `Bearer ${this.bridge.token}` }] }
+  }
+
   /** The thread config that mounts these tools in Codex. */
   threadConfig() {
     const key = name => `mcp_servers.${PARTNER_MCP_SERVER}.${name}`
     return {
-      [key('url')]: `${this.bridge.origin}${PATH}?route=${this.id}`,
+      [key('url')]: this.url,
       [key('bearer_token_env_var')]: PARTNER_MCP_TOKEN_ENV,
       [key('enabled')]: true,
       [key('startup_timeout_sec')]: MCP_TIMEOUT_SEC,
@@ -151,7 +159,7 @@ class PartnerMcpRoute {
 }
 
 /**
- * One loopback MCP endpoint for every partner session of one Codex engine.
+ * One loopback MCP endpoint for every partner session of one engine.
  * The token exists from construction, so the Codex process can be given it
  * when it starts; the listener opens on the first mount.
  */

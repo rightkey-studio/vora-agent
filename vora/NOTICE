@@ -23,11 +23,12 @@ its Cindy counterpart and states that it is modified:
   packages/partners/core/codex/app-server/client.js           Cindy AppServerClient
   packages/partners/core/codex/app-server/host.js             Cindy AppServerHost, listCodexModels
   packages/partners/core/codex/app-server/protocol.js         Cindy app-server protocol
-  packages/partners/core/codex/app-server/stdio-transport.js  Cindy stdioTransport
+  packages/partners/core/engine/stdio-transport.js             Cindy stdioTransport
   packages/partners/core/codex/engine.js              Cindy CodexAgent, teammate runtime instructions
   packages/partners/core/codex/translator.js          Cindy Codex translator
   packages/partners/core/codex/request-user-input.js  Cindy request-user-input
-  packages/partners/core/codex/partner-mcp.js         Cindy codexHttpBridge, codexEnvironment
+  packages/partners/core/engine/partner-mcp.js        Cindy codexHttpBridge, codexEnvironment
+  packages/partners/core/engine/turn-input.js         Cindy CodexAgent runtime instructions, referenced paths
   packages/partners/core/engine/suggestion.js  Cindy prompt recommendation
                                                      (its prediction prompt wording is reproduced)
   packages/ui/menu-highlight.mjs                     Cindy dropdown-menu-highlight

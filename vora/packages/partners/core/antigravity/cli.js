@@ -2,7 +2,7 @@
 // release it is, whether someone is signed in and how much of the plan's quota is gone. `agy` keeps its own sign-in in
 // the system keychain, shared with the Antigravity desktop app; this module never reads it (partners-plan §3 rule 7).
 // The desktop app ships no `agy`, so finding only the app still means the CLI is missing. Antigravity's terms allow
-// running the unmodified CLI headless and over ACP; every call here is started by the user opening the Models page.
+// running the unmodified CLI headless and over ACP; every call here is started by the user opening the Models page or working with a partner.
 
 import { execFile, spawn } from 'node:child_process'
 import { accessSync, constants, statSync } from 'node:fs'
@@ -10,8 +10,9 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { delimiter, isAbsolute, join, win32 } from 'node:path'
 
-// `agy usage` arrived in 1.5.22; ACP gave every client every model from 1.5.1.
-export const AGY_MINIMUM_VERSION = '1.5.22'
+// What the engine relies on: isolated session workers that survive, a resumed session keeping to its new folder, and
+// token refreshes that do not sign the desktop app out are all fixes of 1.6.1.
+export const AGY_MINIMUM_VERSION = '1.6.1'
 
 const VERSION_TIMEOUT_MS = 5_000
 const STATUS_TIMEOUT_MS = 10_000
@@ -121,6 +122,20 @@ export function parseUsage(stdout) {
   return meters
 }
 
+/** The version `agy` answers with, or why there is none. */
+export async function agyVersion(path, { env = process.env } = {}) {
+  const run = await runAgy(path, ['--version'], { env, timeoutMs: VERSION_TIMEOUT_MS })
+  const version = run.code === 0 ? parseVersion(run.stdout)?.join('.') ?? null : null
+  return version ? { version } : { version: null, message: `读不到版本：${firstLine(run.stderr) || run.failure?.message || `退出码 ${run.code}`}` }
+}
+
+/** Whether someone is signed in to `agy`; throws when it does not say. */
+export async function agySignedIn(path, { env = process.env } = {}) {
+  const status = await runAgy(path, ['login', '--status'], { env, timeoutMs: STATUS_TIMEOUT_MS })
+  if (status.code !== 0 && status.code !== 1) throw new Error(`读不到登录状态：${firstLine(status.stderr) || status.failure?.message || `退出码 ${status.code}`}`)
+  return status.code === 0
+}
+
 const firstLine = text => text.trim().split('\n').find(Boolean)?.trim() ?? ''
 
 /**
@@ -137,13 +152,14 @@ export async function probeAntigravity({ env = process.env, platform = process.p
   const located = findAgy({ env, platform, ...(locations ? { locations } : {}) })
   if (!located.found) return { state: 'missing', app: findAntigravityApp(appLocations ?? antigravityAppLocations({ platform })) !== null, command: agyInstallCommand(platform), installable: platform !== 'win32' }
   const { path } = located
-  const versionRun = await runAgy(path, ['--version'], { env, timeoutMs: VERSION_TIMEOUT_MS })
-  const version = versionRun.code === 0 ? parseVersion(versionRun.stdout)?.join('.') ?? null : null
-  if (!version) return { state: 'unavailable', path, version: null, message: `读不到版本：${firstLine(versionRun.stderr) || versionRun.failure?.message || `退出码 ${versionRun.code}`}` }
+  const { version, message } = await agyVersion(path, { env })
+  if (!version) return { state: 'unavailable', path, version, message }
   if (!versionAtLeast(version, AGY_MINIMUM_VERSION)) return { state: 'outdated', path, version, minimum: AGY_MINIMUM_VERSION, command: 'agy update' }
-  const status = await runAgy(path, ['login', '--status'], { env, timeoutMs: STATUS_TIMEOUT_MS })
-  if (status.code === 1) return { state: 'signed-out', path, version }
-  if (status.code !== 0) return { state: 'unavailable', path, version, message: `读不到登录状态：${firstLine(status.stderr) || status.failure?.message || `退出码 ${status.code}`}` }
+  try {
+    if (!await agySignedIn(path, { env })) return { state: 'signed-out', path, version }
+  } catch (error) {
+    return { state: 'unavailable', path, version, message: error.message }
+  }
   const usage = await runAgy(path, ['usage', '--json'], { env, timeoutMs: USAGE_TIMEOUT_MS })
   return { state: 'connected', path, version, usage: usage.code === 0 ? parseUsage(usage.stdout) : null }
 }
