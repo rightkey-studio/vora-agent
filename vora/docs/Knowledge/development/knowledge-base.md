@@ -3329,6 +3329,6 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 根因：读取时适配层调用 `resume()`，真正推数据排在下一个 tick。这之前流被销毁、Web 流被关闭，而缓冲区里还有数据时，Node 只看 `close`、`error` 事件是否已发出，仍会触发 `data`，适配层就往已关闭的流里写。
 - 触发条件因来源而异。文件流只要取消就会触发。HTTP 响应经 `reader.cancel()` 或请求的中止信号结束时不会，因为 `ClientRequest` 会先摘掉响应的 `data` 监听；绕过请求直接调用响应的 `destroy()` 才会。`app-content/social-media.mjs` 只走前一种路径，所以保留 `Readable.toWeb`；给它加直接销毁响应的代码前要先换掉转换方式。
 - 后果：DSH 启动时安装的 `installFailLoud` 会让 Host 打印 `fatal uncaught exception` 并以 1 退出，进行中的任务随之中断。Desktop 在整个运行期间最多自动重启 Host 三次，次数不清零。桌面主进程没有自己的处理函数，按 Electron 默认行为弹出错误框。
-- 规则：这类媒体流用 [toWebStream](../../../packages/runtime-adapter/web-stream.mjs)。它在 `pull` 里逐块读取，迟到的结果由 Web 流丢弃；取消 Web 流是释放来源的唯一途径，不再另外返回 `cancel` 去销毁来源。
+- 规则：这类媒体流用 [toWebStream](../../../packages/client-api/web-stream.mjs)。它放在 `client-api`，因为内置 App 不得引用 `runtime-adapter`，违反时打包会失败。它在 `pull` 里逐块读取，迟到的结果由 Web 流丢弃；取消 Web 流是释放来源的唯一途径，不再另外返回 `cancel` 去销毁来源。
 - 复现方法：先读一块，等几毫秒让缓冲区重新填满，再发起一次读取并立即离开，每次都会触发。打开后立刻中断时缓冲区往往还是空的，只会偶发。
 - 回归验证：`check-win-aigc.mjs` 的「读取途中拖动进度或关闭窗口」和 `node --test vora/packages/runtime-adapter/index.test.mjs`。

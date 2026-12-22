@@ -6,7 +6,7 @@ import { basename, extname, isAbsolute, join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { ApiError, validate } from '../client-api/index.mjs'
 import { maskText } from '../client-api/tool-details.mjs'
-import { toWebStream } from './web-stream.mjs'
+import { toWebStream } from '../client-api/web-stream.mjs'
 
 const mediaTypes = new Map(Object.entries({
   '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime',
