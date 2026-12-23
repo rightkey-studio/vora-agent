@@ -39,7 +39,7 @@ ul.canvas-cases[data-kind=video] { display:grid; grid-template-columns:repeat(au
 .canvas-case-tools .vora-button[data-size=icon] { width:28px; background:var(--vora-elevate) }
 .canvas-case-tools .vora-button[data-size=icon]:hover { background:color-mix(in srgb,var(--vora-ink) 12%,var(--vora-elevate)) }
 .canvas-case:not(:hover) > .canvas-case-tools:not(:has(:focus-visible)), .canvas-case:not(:hover) .canvas-case-by { opacity:0 }
-.canvas-case-waiting { aspect-ratio:3/4; border-radius:var(--vora-radius-button); background:var(--vora-hover); animation:canvas-breathe 1.6s ease-in-out infinite alternate }
+.canvas-case-waiting { aspect-ratio:3/4; border-radius:var(--vora-radius-button) }
 .canvas-cases[data-kind=video] > .canvas-case-waiting { aspect-ratio:16/9; border-radius:var(--vora-radius-card) }
 
 /* The viewer with what is known about a work beside it. */
@@ -71,5 +71,4 @@ ul.canvas-cases[data-kind=video] { display:grid; grid-template-columns:repeat(au
   .canvas-about { margin:0 12px 12px }
 }
 :root[data-motion=reduced] :is(.canvas-cases,.canvas-case-tools,.canvas-case-by) { transition:none }
-:root[data-motion=reduced] .canvas-case-waiting { animation:none }
-@media (prefers-reduced-motion:reduce) { .canvas-cases, .canvas-case-tools, .canvas-case-by { transition:none } .canvas-case-waiting { animation:none } }
+@media (prefers-reduced-motion:reduce) { .canvas-cases, .canvas-case-tools, .canvas-case-by { transition:none } }

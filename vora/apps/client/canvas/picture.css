@@ -1,0 +1,15 @@
+/* A picture's place, and a place in a list that is still being read: faint dots a slow light passes over.
+   Once the whole picture is there, each dot grows until the picture stands in full. The website draws the same. */
+@property --canvas-dot { syntax:"<length>"; inherits:false; initial-value:0px }
+.canvas-picture:not([data-over])[data-phase=wait], .canvas-field {
+  background:linear-gradient(100deg,transparent 30%,color-mix(in srgb,var(--vora-ink) 7%,transparent) 50%,transparent 70%) -100% 0/50% 100% no-repeat,
+    radial-gradient(circle,var(--vora-line) 1px,transparent 1.6px) 0 0/7px 7px,var(--vora-surface);
+  animation:canvas-sweep 2.4s linear infinite }
+@keyframes canvas-sweep { to { background-position:200% 0,0 0,0 0 } }
+/* Out of its own box, so the part that has arrived is never seen; wherever a page places the picture afterwards. */
+.canvas-picture[data-phase=wait] { object-position:-200vw -200vh!important }
+.canvas-picture:not([data-over])[data-phase=develop] { mask:radial-gradient(circle,#000 var(--canvas-dot),transparent calc(var(--canvas-dot) + .6px)) 0 0/7px 7px; animation:canvas-develop .9s cubic-bezier(.5,0,.2,1) forwards }
+@keyframes canvas-develop { from { --canvas-dot:0px } to { --canvas-dot:5.2px } }
+.canvas-picture[data-over][data-phase=develop] { animation:vora-fade .2s }
+:root[data-motion=reduced] :is(.canvas-picture,.canvas-field) { animation:none!important }
+@media (prefers-reduced-motion:reduce) { .canvas-picture, .canvas-field { animation:none!important } }

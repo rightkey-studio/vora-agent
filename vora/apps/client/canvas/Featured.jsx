@@ -72,7 +72,7 @@ function Wall({ t, kind, tiles, busy, ...card }) {
     return () => watch.disconnect()
   }, [wall])
   const waiting = Array.from({ length: kind === 'video' ? 6 : 8 }, (_, index) => ({ key: index, ratio: .75 }))
-  const draw = tile => tile.item ? <Card key={tile.key} {...{ t, tile }} {...card} /> : <li key={tile.key} className="canvas-case-waiting" aria-hidden="true" />
+  const draw = tile => tile.item ? <Card key={tile.key} {...{ t, tile }} {...card} /> : <li key={tile.key} className="canvas-case-waiting canvas-field" aria-hidden="true" />
   if (kind === 'video') return <ul className="canvas-cases" data-kind="video" aria-busy={busy || undefined}>{(tiles ?? waiting).map(draw)}</ul>
   return <div ref={setWall} className="canvas-cases" data-kind="image" aria-busy={busy || undefined}>
     {columnsOf(tiles ?? waiting, count).map((column, index) => <ul key={index}>{column.map(draw)}</ul>)}</div>

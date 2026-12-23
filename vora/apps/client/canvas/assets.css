@@ -33,9 +33,7 @@
 .canvas-file > span > small { flex:none; color:var(--vora-faint); font-size:inherit }
 .canvas-file:hover b { color:var(--vora-ink) }
 .canvas-face { position:relative; display:block; aspect-ratio:1; overflow:hidden; border-radius:var(--vora-radius-button); background:var(--vora-surface); box-shadow:inset 0 0 0 1px var(--vora-edge-card) }
-.canvas-face > :is(img,video) { display:block; width:100%; height:100%; object-fit:cover; object-position:50% 20%; transition:opacity .2s,filter var(--vora-duration-feedback) }
-.canvas-face > :is(img,video):not([data-shown]) { opacity:0 }
-.canvas-face:has(> :is(img,video):not([data-shown])), .canvas-file-waiting { background:var(--vora-hover); animation:canvas-breathe 1.6s ease-in-out infinite alternate }
+.canvas-face > :is(img,video) { display:block; width:100%; height:100%; object-fit:cover; object-position:50% 20%; transition:filter var(--vora-duration-feedback) }
 .canvas-file:hover .canvas-face > :is(img,video) { filter:brightness(1.08) }
 .canvas-face > i { display:grid; place-items:center; width:100%; height:100%; color:var(--vora-faint) }
 .canvas-file:hover .canvas-face > i { color:var(--vora-muted) }
@@ -96,5 +94,5 @@
   .canvas-assets-in { min-width:0 }
 }
 :root[data-motion=reduced] :is(.canvas-assets,.canvas-files,.canvas-face > *) { transition:none }
-:root[data-motion=reduced] :is(.canvas-face,.canvas-file-waiting,.canvas-viewer-words) { animation:none }
-@media (prefers-reduced-motion:reduce) { .canvas-assets, .canvas-files, .canvas-face > * { transition:none } .canvas-face, .canvas-file-waiting, .canvas-viewer-words { animation:none!important } }
+:root[data-motion=reduced] .canvas-viewer-words { animation:none }
+@media (prefers-reduced-motion:reduce) { .canvas-assets, .canvas-files, .canvas-face > * { transition:none } .canvas-viewer-words { animation:none } }

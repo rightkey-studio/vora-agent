@@ -44,7 +44,7 @@ export function AllProjects({ state, actions, labels }) {
     </div></header>
     <ScrollArea className="share-stage canvas-wall"><ul className="canvas-grid">
       {!wanted && <li><button type="button" className="canvas-add" aria-busy={actions.busy === 'project' || undefined} onClick={actions.createProject}><Icon name="plus" size={20} />{t.addProject}</button></li>}
-      {state.phase === 'loading' ? Array.from({ length: 7 }, (_, index) => <li key={index} className="canvas-card-waiting" aria-hidden="true" />)
+      {state.phase === 'loading' ? Array.from({ length: 7 }, (_, index) => <li key={index} className="canvas-card-waiting canvas-field" aria-hidden="true" />)
         : shown.map(project => <Card key={project.id} {...{ project, actions, labels }} />)}
       {wanted && !shown.length && <li className="canvas-none">{t.noMatch(query.trim())}</li>}
     </ul></ScrollArea>
