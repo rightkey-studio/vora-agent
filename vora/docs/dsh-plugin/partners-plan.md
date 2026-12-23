@@ -22,7 +22,7 @@
 | D4 | 伙伴的主时间线由插件自己的消息库持有；引擎只是可替换的运行句柄。可以切换引擎，但产品上推荐尽量不切换，切换前给出风险告知 | 时间线等于某一条 DSH Session |
 | D5 | 上下文压缩照搬 Cindy 的规则：交给各引擎自带的压缩，只在明确故障时走交接重建 | — |
 | D6 | DSH 是插件宿主与默认执行引擎，不再是唯一执行 Runtime；外部 Agent 可以作为伙伴的执行引擎，做法同 Cindy 的引擎（Harness）切换 | 「DSH 是唯一 Runtime，插件不另建执行或会话运行时」 |
-| D7 | 引擎有 DSH、Codex app-server，以及 2026-12-22 起的 Antigravity CLI（`agy acp`）。不接 Claude Code 的订阅、模型或 Agent 能力；之后再考虑 Kimi、OpenCode。不引入 Cindy 的 Pi 引擎：用 URL 与 API Key 配置的供应商直接走 DSH 引擎 | — |
+| D7 | 引擎有 DSH、Codex app-server，以及 2026-12-22 起的 Antigravity CLI（`agy acp`）。2026-12-23 定下后续接 OpenCode、Kimi Code（都走 ACP）和 Pi（走它自己的 `pi --mode rpc`），都还没开发。Claude Code 先不接，包括订阅、模型和 Agent 能力。用 URL 与 API Key 配置的供应商仍直接走 DSH 引擎，不经过 Pi | — |
 | D8 | 群聊只做本地模式，成员只有本机自定义的伙伴；不做云端聊天服务、共享任务、跨账号或真人成员 | — |
 | D9 | 不脱离 DSH。以零源码补丁、DSH 适配层与升级门禁控制 DSH 版本更新带来的维护成本（第 10 节） | 按 SHA-256 锁定的官方源码补丁与 `runtime-overrides` 覆盖目录 |
 | D10 | Cindy 的代码能兼容就带署名复用；不兼容就移植产品规则与协议，再按本项目结构重写。项目开源时明确列出 Cindy | — |
