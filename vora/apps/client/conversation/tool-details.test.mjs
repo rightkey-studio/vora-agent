@@ -204,6 +204,14 @@ test('workspace-changes adapter enforces authorization, redacts diff secrets and
   await assert.rejects(adapter.request('workspace/changes/diff', { chatId: 'chat-1', seq: 5, index: 0 }), { code: 'access-denied' })
 })
 
+async function until(condition) {
+  for (let attempt = 0; attempt < 200; attempt++) {
+    if (condition()) return
+    await new Promise(resolve => setTimeout(resolve, 10))
+  }
+  assert.fail(String(condition))
+}
+
 test('WorkspaceChangesCard renders per-turn snapshot files and loads per-file diffs on demand', async () => {
   const dom = new JSDOM('<main></main>')
   const { window: oldWindow, document: oldDocument } = globalThis
@@ -237,14 +245,13 @@ test('WorkspaceChangesCard renders per-turn snapshot files and loads per-file di
     const rows = main.querySelectorAll('[data-kind="workspace-file"] .pc-step-head')
     assert.equal(rows.length, 2)
     flushSync(() => rows[0].click())
-    await new Promise(resolve => setTimeout(resolve, 20))
+    await until(() => main.querySelector('.general-after'))
     assert.deepEqual(requests, [[9, 0]])
     assert.match(main.textContent, /@@ -1,1 \+1,2 @@/)
     assert.equal(main.querySelector('.general-before')?.textContent.trim(), '-old()')
     assert.equal(main.querySelector('.general-after')?.textContent.trim(), '+next()')
     flushSync(() => rows[1].click())
-    await new Promise(resolve => setTimeout(resolve, 20))
-    assert.match(main.textContent, /Binary file; text diff unavailable/)
+    await until(() => /Binary file; text diff unavailable/.test(main.textContent))
   } finally {
     flushSync(() => view.unmount())
     dom.window.close()
@@ -326,14 +333,12 @@ test('Timeline displays workspace snapshot changes only when codeView is active 
     assert.equal(calls.filter(([op]) => op === 'workspace/changes').length, 0)
 
     dom.window.renderMode({ codeView: true, transcript: 'verbose' })
-    await new Promise(resolve => setTimeout(resolve, 20))
+    await until(() => dom.window.document.querySelector('[data-kind="workspace-changes"]'))
     assert.equal(calls.filter(([op]) => op === 'workspace/changes').length, 1)
     const card = dom.window.document.querySelector('[data-kind="workspace-changes"]')
-    assert(card, 'expected workspace-changes card in verbose codeView mode')
     assert.match(card.textContent, /generated\.txt/)
     card.querySelector('[data-kind="workspace-file"] .pc-step-head').click()
-    await new Promise(resolve => setTimeout(resolve, 20))
-    assert.match(card.textContent, /\+from-external-cmd/)
+    await until(() => /\+from-external-cmd/.test(card.textContent))
   } finally {
     dom.window.dispose?.()
     dom.window.close()
