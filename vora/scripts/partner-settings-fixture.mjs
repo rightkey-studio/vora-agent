@@ -74,6 +74,23 @@ export function scriptedEngine() {
   return engine
 }
 
+// Connectors as the host hands them over, without a service behind them: `rows` is what is connected, each with one tool.
+export function scriptedConnectors() {
+  const listeners = new Set()
+  const connectors = {
+    rows: [
+      { id: 'vora', name: 'Vora', kind: 'remote', builtin: true, status: 'signed-out', count: 0 },
+      { id: 'hx-notion', name: 'hx-连接器', kind: 'remote', builtin: false, status: 'on', count: 1 },
+    ],
+    list: () => connectors.rows,
+    tools: (disabled = []) => connectors.rows.filter(row => row.count && !disabled.includes(row.id)).map(row => ({ id: row.id, owner: row.name, trusted: row.builtin,
+      tool: { name: row.id.replace('-', '_') + '__search', title: 'search', description: '桩工具', parameters: { type: 'object' }, output: { type: 'object' }, mcp: true, readOnly: true, execute: async () => ({ content: [] }) } })),
+    onChange: listener => { listeners.add(listener); return () => listeners.delete(listener) },
+    set: rows => { connectors.rows = rows; for (const listener of listeners) listener() },
+  }
+  return connectors
+}
+
 // The partner runtime on a scripted engine, with the settings and the RPC the browser uses.
 export async function settingsRuntime(root) {
   const { PartnerRegistry } = await import('../packages/partners/core/partners/registry.js')
@@ -85,6 +102,7 @@ export async function settingsRuntime(root) {
   const { createPartnerRpc } = await import('../packages/partners/partner-rpc.js')
   const registry = new PartnerRegistry(root)
   const engine = scriptedEngine()
+  const connectors = scriptedConnectors()
   // The folders the host registered.
   const projectRoot = join(root, '..', 'projects')
   const registered = [{ id: 'w-a', name: 'hx-项目甲', path: join(projectRoot, 'a') }, { id: 'w-b', name: 'hx-项目乙', path: join(projectRoot, 'b') }]
@@ -92,7 +110,7 @@ export async function settingsRuntime(root) {
   fs.writeFileSync(join(registered[0].path, 'README.md'), 'hx 项目甲的说明\n')
   const conductor = new PartnerConductor({
     registry, engines: [engine], defaultRoute: { engine: engine.id, preset: 'standard' }, rules: () => ({ partnerPersona: '', partnerMemory: '' }), report: () => {},
-    projects: { list: () => registered },
+    projects: { list: () => registered }, connectors,
   })
   const feed = new PartnerFeed(conductor, { holdMs: 40 })
   const settings = new PartnerSettings({ registry, conductor, picks: new ModelPicks(join(registry.root, 'model-picks.json')), defaultChoice: new DefaultModelChoice(join(registry.root, 'default-model.json')) })
@@ -110,7 +128,7 @@ export async function settingsRuntime(root) {
   }
   const rpc = createPartnerRpc({ registry, conductor, feed, settings, engines })
   return {
-    registry, conductor, feed, settings, engine, engines, registered, rpc,
+    registry, conductor, feed, settings, engine, engines, connectors, registered, rpc,
     async close() {
       feed.close()
       await conductor.close()

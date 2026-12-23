@@ -13,7 +13,7 @@ const CHAT_ENDPOINTS = ['partners/list', 'partners/chat', 'partners/events', 'pa
 const TASK_ENDPOINTS = ['tasks/list', 'tasks/draft', 'tasks/rename', 'tasks/archive', 'tasks/delete']
 const PROJECT_ENDPOINTS = ['projects/list', 'projects/create', 'projects/update', 'projects/delete']
 const SETTINGS_ENDPOINTS = ['partners/create', 'partners/profile', 'partners/profile/update', 'partners/avatar', 'partners/avatar/upload', 'partners/memory', 'partners/memory/update', 'partners/memory/remove', 'partners/memory/enabled', 'partners/memory/user',
-  'partners/model', 'partners/model/describe', 'partners/model/set', 'partners/model/favorite', 'partners/permission/set', 'partners/work-mode/set', 'partners/auxiliary-model', 'partners/auxiliary-model/set', 'partners/apps', 'partners/apps/set', 'partners/skills', 'partners/skills/set', 'partners/skills/remove', 'partners/projects/set', 'partners/folders', 'partners/folders/files',
+  'partners/model', 'partners/model/describe', 'partners/model/set', 'partners/model/favorite', 'partners/permission/set', 'partners/work-mode/set', 'partners/auxiliary-model', 'partners/auxiliary-model/set', 'partners/apps', 'partners/apps/set', 'partners/connectors', 'partners/connectors/set', 'partners/skills', 'partners/skills/set', 'partners/skills/remove', 'partners/projects/set', 'partners/folders', 'partners/folders/files',
   'partners/history/search', 'partners/folder', 'partners/folder/open',
   'partners/engines', 'partners/engines/codex/disconnect', 'partners/engines/codex/restore', 'partners/engines/codex/open-app', 'partners/engines/codex/own-config', 'partners/engines/antigravity', 'partners/engines/antigravity/start', 'partners/engines/antigravity/cancel', 'partners/engines/antigravity/disconnect', 'partners/engines/antigravity/restore', 'partners/engines/antigravity/own-config',
   'partners/pause', 'partners/hide', 'partners/pin', 'partners/delete']
@@ -297,10 +297,10 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       return {}
     },
     'partners/create': async payload => {
-      const choices = fields('partners/create', payload, ['name'], ['avatar', 'description', 'projects', 'disabledApps', 'disabledSkills', 'model'])
+      const choices = fields('partners/create', payload, ['name'], ['avatar', 'description', 'projects', 'disabledApps', 'disabledSkills', 'disabledConnectors', 'model'])
       text(choices.name, '名字')
       for (const [key, label] of [['avatar', '头像'], ['description', '简介']]) optionalText(choices[key], label)
-      for (const key of ['projects', 'disabledApps', 'disabledSkills']) if (choices[key] !== undefined) texts(choices[key], key)
+      for (const key of ['projects', 'disabledApps', 'disabledSkills', 'disabledConnectors']) if (choices[key] !== undefined) texts(choices[key], key)
       const model = choices.model === undefined ? undefined : fields('partners/create', choices.model, ['engine', 'provider', 'model'], ['reasoningEffort'])
       if (model) for (const [key, value] of Object.entries(model)) text(value, key)
       return summary(await settings.create({ ...choices, model }))
@@ -390,6 +390,14 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     'partners/apps/set': payload => {
       const { partnerId, apps, enabled } = partnerOf('partners/apps/set', payload, ['apps', 'enabled'])
       return { apps: settings.setApps(partnerId, texts(apps, 'apps'), flag(enabled, 'enabled ')) }
+    },
+    'partners/connectors': payload => {
+      const { partnerId } = fields('partners/connectors', payload, [], ['partnerId'])
+      return { connectors: settings.connectors(partnerId) }
+    },
+    'partners/connectors/set': payload => {
+      const { partnerId, connectors, enabled } = partnerOf('partners/connectors/set', payload, ['connectors', 'enabled'])
+      return { connectors: settings.setConnectors(partnerId, texts(connectors, 'connectors'), flag(enabled, 'enabled ')) }
     },
     'partners/skills': async payload => {
       const { chatId, engine } = maybeChatOf('partners/skills', payload, [], ['engine'])

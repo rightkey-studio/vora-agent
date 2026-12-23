@@ -39,6 +39,7 @@
  * @property {string} description
  * @property {object} parameters - JSON Schema of the arguments (object, properties, required, enum).
  * @property {object} output - JSON Schema of the result.
+ * @property {boolean} [mcp] - the result is an MCP one (`{ content, isError }`), whose blocks reach the model as they are.
  * @property {(args: object, call: ToolCall) => Promise<object>} execute
  */
 

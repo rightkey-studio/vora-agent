@@ -1,6 +1,6 @@
 // A partner's capabilities as its profile versions record them: the model
 // chain (one primary route in this phase), the auxiliary model for short
-// host-generated text, and the built-in Apps and skills it switched off. Unknown fields
+// host-generated text, and the built-in Apps, skills and connectors it switched off. Unknown fields
 // written by a later version are carried along untouched.
 
 const ROUTE_FIELDS = ['engine', 'preset', 'provider', 'model', 'reasoningEffort', 'permission']
@@ -56,6 +56,17 @@ export function disabledSkills(capabilities) {
 export function withSkill(capabilities, name, enabled) {
   const disabled = disabledSkills(capabilities).filter(row => row !== name)
   return { ...capabilities, skills: { ...capabilities.skills, disabled: enabled ? disabled : [...disabled, name].sort() } }
+}
+
+// Connectors are on like Apps, one the user adds later included.
+export function disabledConnectors(capabilities) {
+  const ids = capabilities?.connectors?.disabled
+  return Array.isArray(ids) ? ids.filter(id => typeof id === 'string') : []
+}
+
+export function withConnector(capabilities, id, enabled) {
+  const disabled = disabledConnectors(capabilities).filter(row => row !== id)
+  return { ...capabilities, connectors: { ...capabilities.connectors, disabled: enabled ? disabled : [...disabled, id].sort() } }
 }
 
 // Memory is on unless the user switched it off (Cindy's memory switch).

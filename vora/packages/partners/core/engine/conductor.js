@@ -2,14 +2,15 @@ import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { FILES_PER_INPUT, IMAGE_MAX_BYTES, IMAGES_PER_INPUT, imageMediaType, readImageFile } from '../partners/attachments.js'
 import { PartnerError } from '../partners/errors.js'
-import { auxiliaryRoute, disabledApps, disabledSkills, primaryRoute, storedRoute } from './capabilities.js'
-import { PERMISSION_ASK, PERMISSION_MODES } from './permissions.js'
+import { auxiliaryRoute, disabledApps, disabledConnectors, disabledSkills, primaryRoute, storedRoute } from './capabilities.js'
+import { PERMISSION_ASK, PERMISSION_FULL, PERMISSION_MODES, permissionOf } from './permissions.js'
 import { buildHandoff } from './handoff.js'
 import { assertEngine } from './interface.js'
 import { ProductCapabilities } from './products.js'
 import { composePartnerPrompt, composeProjectPrompt, partnerPromptParts } from './prompt.js'
 import { inputTimeZone } from './time-zone.js'
 import { partnerTools } from './tools.js'
+import { NO_CONNECTORS } from './connectors.js'
 import { LEAD_NOTES, voiceCallContent, voiceCallLead } from './voice-call.js'
 
 const MAX_INPUT_LENGTH = 100_000
@@ -28,6 +29,8 @@ const EDIT_HOLD_MS = 120_000
 export const PARTNER_ENGINE_FILES = 'attachments'
 const TASK_ENGINE_FILES = 'engine-files'
 const UNTITLED_TASK = '新任务'
+// The arguments a request for approval shows, enough to know what would change.
+const APPROVAL_ARGUMENTS_MAX = 400
 
 // Why a queue holds, as `queue()` reports it.
 export const QUEUE_HOLDS = Object.freeze({
@@ -64,8 +67,9 @@ export class PartnerConductor {
    * @param {{ list(): { id: string, name: string, path: string }[] }} [options.projects] - the folders the host
    *   registered, by which the user knows them. A host without a registry has none.
    * @param {ProductCapabilities} [options.products] - what the built-in Apps and product plugins give the partners.
+   * @param {import('./connectors.js').PartnerConnectors} [options.connectors] - the services the user connected.
    */
-  constructor({ registry, engines = [], unavailable = () => null, defaultRoute, rules, report = (error, context) => console.error(`伙伴运行时：${context}`, error), editHoldMs = EDIT_HOLD_MS, projects = { list: () => [] }, products = new ProductCapabilities() }) {
+  constructor({ registry, engines = [], unavailable = () => null, defaultRoute, rules, report = (error, context) => console.error(`伙伴运行时：${context}`, error), editHoldMs = EDIT_HOLD_MS, projects = { list: () => [] }, products = new ProductCapabilities(), connectors = NO_CONNECTORS }) {
     this.registry = registry
     this.projects = projects
     // The settings' write service, attached once it exists; through it a partner changes itself (self-tools.js).
@@ -73,6 +77,8 @@ export class PartnerConductor {
     // What the Apps give the partners; a change reaches their live sessions before the next request.
     this.products = products
     this.stopProducts = products.onChange(() => this.refreshPartners())
+    this.connectors = connectors
+    this.stopConnectors = connectors.onChange(() => this.refreshPartners())
     this.engines = new Map(engines.map(engine => [assertEngine(engine).id, engine]))
     this.unavailable = unavailable
     // Engines still closing their sessions after they detached; closing the conductor waits for them.
@@ -195,7 +201,7 @@ export class PartnerConductor {
     const session = this.registry.session(this.sessionOf(chatId))
     const existing = this.live.get(session.id)
     if (existing) return existing
-    const state = { chatId, partnerId: session.partnerId, sessionId: session.id, handle: null, token: null, busy: false, rebuilding: null, interactions: new Map(), steering: new Map(), steers: Promise.resolve(), failureStreak: 0, completedSeq: null }
+    const state = { chatId, partnerId: session.partnerId, sessionId: session.id, handle: null, token: null, busy: false, rebuilding: null, interactions: new Map(), approvals: new Map(), steering: new Map(), steers: Promise.resolve(), failureStreak: 0, completedSeq: null }
     const target = this.pendingSwitch(session)
     if (session.engineSessionId && target && !this.engines.has(session.engine)) {
       // The engine the session ran on is gone, and the user chose another: it opens there now.
@@ -269,17 +275,26 @@ export class PartnerConductor {
   }
 
   // The partner's own tools, bound when the session is composed, and the tools
-  // of the Apps it has on, as they are when the engine reads them.
+  // of the Apps and connectors it has on, as they are when the engine reads them.
   // A task has none of the host's: null, so an engine mounts nothing.
   sessionTools(state) {
     if (!state.partnerId) return null
     const own = partnerTools(this.registry, state.partnerId, () => this.refresh(state.partnerId), this.settings)
     const names = new Set(own.map(tool => tool.name))
-    return () => [...own, ...this.products.tools(this.disabledApps(state.partnerId)).filter(({ tool }) => !names.has(tool.name)).map(product => this.productTool(state, product))]
+    return () => {
+      const products = this.products.tools(this.disabledApps(state.partnerId)).filter(({ tool }) => !names.has(tool.name))
+      const taken = new Set([...names, ...products.map(({ tool }) => tool.name)])
+      const connected = this.connectors.tools(this.disabledConnectors(state.partnerId)).filter(({ tool }) => !taken.has(tool.name) && taken.add(tool.name))
+      return [...own, ...products.map(product => this.productTool(state, product)), ...connected.map(row => this.connectorTool(state, row))]
+    }
   }
 
   disabledApps(partnerId) {
     return disabledApps(this.registry.capabilities(partnerId))
+  }
+
+  disabledConnectors(partnerId) {
+    return disabledConnectors(this.registry.capabilities(partnerId))
   }
 
   // An App's tool runs only in the session's running turn, and is told that
@@ -299,6 +314,63 @@ export class PartnerConductor {
         return tool.execute(args, { signal: call.signal, callId: call.callId, sessionId: state.sessionId, partner: { id: partnerId, name }, turn: call.turn() })
       },
     }
+  }
+
+  // A connector's tool, under the same rules as an App's. A service the user
+  // added answers for itself what it changes: unless it calls a tool read-only,
+  // the user is asked first, except with full access. The host asks, because
+  // the engines run every host tool without asking.
+  connectorTool(state, { id, owner, trusted, tool }) {
+    const { name, title, description, parameters, output, mcp } = tool
+    // The session may hold this tool for long; what the service says of it counts as of the call.
+    const readOnly = () => (this.connectors.tools().find(row => row.id === id && row.tool.name === name)?.tool ?? tool).readOnly
+    const check = () => {
+      if (this.disabledConnectors(state.partnerId).includes(id)) throw new PartnerError('connector-disabled', `用户没有为你开启连接器「${owner}」，不能使用它`)
+    }
+    return {
+      name, description, parameters, output, mcp,
+      execute: async (args, call) => {
+        call.signal?.throwIfAborted()
+        check()
+        call.turn()
+        if (!trusted && !readOnly() && !(await this.fullAccess(state))) {
+          await this.approve(state, { toolName: name, reason: `通过连接器「${owner}」执行 ${title}：${approvalArguments(args)}`, toolUseId: call.callId }, call.signal)
+          check()
+        }
+        return tool.execute(args, { signal: call.signal })
+      },
+    }
+  }
+
+  async fullAccess(state) {
+    const route = this.routeOf(state)
+    return route.permission === PERMISSION_FULL && permissionOf(route, await this.engine(route.engine).permissionModes()) === PERMISSION_FULL
+  }
+
+  // Asks the user on the host's behalf, in the chat like an engine's own
+  // request. The call waits; ending the turn or the session answers it as cancelled.
+  approve(state, { toolName, reason, toolUseId }, signal) {
+    signal?.throwIfAborted()
+    if (this.live.get(state.sessionId) !== state) throw new PartnerError('interaction-cancelled', '这项确认已取消')
+    const id = `host:${randomUUID()}`
+    const route = this.routeOf(state)
+    return new Promise((resolve, reject) => {
+      const settle = outcome => {
+        if (!state.approvals.delete(id)) return
+        signal?.removeEventListener('abort', cancel)
+        if (outcome === 'allowed') resolve()
+        else reject(new PartnerError(outcome === 'rejected' ? 'rejected' : 'interaction-cancelled', outcome === 'rejected' ? '用户没有批准这次操作，不要换个方式再试' : '这项确认已取消'))
+        this.handle(state, route, { type: 'interaction-settled', id, kind: 'approval', outcome })
+      }
+      const cancel = () => settle('cancelled')
+      signal?.addEventListener('abort', cancel, { once: true })
+      state.approvals.set(id, settle)
+      this.handle(state, route, { type: 'interaction', interaction: { id, kind: 'approval', toolName, reason, toolUseId } })
+    })
+  }
+
+  cancelApprovals(state) {
+    for (const settle of [...state.approvals.values()]) settle('cancelled')
   }
 
   // The skills a session brings beyond the engine's shared ones: the partner's
@@ -322,6 +394,7 @@ export class PartnerConductor {
     const session = this.registry.session(state.sessionId)
     const previous = state.handle
     state.handle = null
+    this.cancelApprovals(state)
     if (previous) await previous.close()
     const spec = this.spec(state, session, route)
     const handle = await this.engine(route.engine).start(spec)
@@ -604,6 +677,7 @@ export class PartnerConductor {
     const state = this.liveOf(chatId)
     if (!state?.handle || !(state.busy || state.handle.running)) return { interrupted: false }
     if (holdQueue) this.setQueueHold(chatId, state.sessionId, true, QUEUE_HOLDS.stopped)
+    this.cancelApprovals(state)
     state.handle.interrupt()
     return { interrupted: true }
   }
@@ -783,7 +857,9 @@ export class PartnerConductor {
     if (!interaction) throw new PartnerError('not-found', '这项确认已经结束或不存在')
     if (interaction.kind === 'approval' && !['allow', 'reject'].includes(answer?.decision)) throw new PartnerError('invalid-answer', '审批只能批准或拒绝')
     if (interaction.kind === 'question' && !Array.isArray(answer?.answers)) throw new PartnerError('invalid-answer', '回答格式无效')
-    state.handle.respond(interactionId, answer)
+    const settle = state.approvals.get(interactionId)
+    if (settle) settle(answer.decision === 'allow' ? 'allowed' : 'rejected')
+    else state.handle.respond(interactionId, answer)
   }
 
   // Explicit rebuild (restart, a new work mode): stop what runs, then rebuild
@@ -794,6 +870,7 @@ export class PartnerConductor {
     if (state.rebuilding) await state.rebuilding
     this.setQueueHold(chatId, state.sessionId, true, QUEUE_HOLDS.rebuild)
     if (state.busy || state.handle?.running) {
+      this.cancelApprovals(state)
       state.handle.interrupt()
       await state.handle.whenIdle()
     }
@@ -1054,6 +1131,7 @@ export class PartnerConductor {
 
   endTurn(state, route, event) {
     state.busy = false
+    this.cancelApprovals(state)
     this.endSteering(state)
     state.completedSeq = event.outcome === 'completed' && !event.fault ? this.latestSeq(state.sessionId) : null
     if (event.outcome === 'error') {
@@ -1128,7 +1206,7 @@ export class PartnerConductor {
     this.emit(chatId, { type: 'message', message })
   }
 
-  // The partner's skills, Apps or projects changed: a live session reads them again before its next request.
+  // The partner's skills, Apps, connectors or projects changed: a live session reads them again before its next request.
   refresh(partnerId) {
     this.liveOf(partnerId)?.handle?.refresh()
   }
@@ -1161,6 +1239,7 @@ export class PartnerConductor {
   async release(chatId) {
     const state = this.liveOf(chatId)
     if (!state) return
+    this.cancelApprovals(state)
     this.live.delete(state.sessionId)
     this.dropHolds(state.sessionId)
     state.token = null
@@ -1179,12 +1258,19 @@ export class PartnerConductor {
   async close() {
     this.closed = true
     this.stopProducts()
+    this.stopConnectors()
     this.dropHolds()
     await Promise.allSettled([...this.opening.values(), ...this.detaching])
     const states = [...this.live.values()]
+    for (const state of states) this.cancelApprovals(state)
     this.live.clear()
     await Promise.allSettled(states.map(state => { state.token = null; return state.handle?.close() }))
   }
+}
+
+function approvalArguments(args) {
+  const text = JSON.stringify(args ?? {})
+  return text.length > APPROVAL_ARGUMENTS_MAX ? text.slice(0, APPROVAL_ARGUMENTS_MAX) + '…' : text
 }
 
 // What the model reads for a user input: the quoted message comes first, as a

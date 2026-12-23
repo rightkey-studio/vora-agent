@@ -2,7 +2,7 @@ import { AVATAR_MAX_BYTES, AVATAR_SOURCE_MAX_BYTES } from '../partners/avatars.j
 import { PartnerError } from '../partners/errors.js'
 import { spawn } from 'node:child_process'
 import { basename } from 'node:path'
-import { disabledApps, disabledSkills, memoryEnabled, withApp, withAuxiliaryRoute, withMemory, withPrimaryRoute, withSkill } from './capabilities.js'
+import { disabledApps, disabledConnectors, disabledSkills, memoryEnabled, withApp, withAuxiliaryRoute, withConnector, withMemory, withPrimaryRoute, withSkill } from './capabilities.js'
 import { PERMISSION_ASK, PERMISSION_MODES, permissionOf } from './permissions.js'
 import { listFolderFiles } from './folder-files.js'
 
@@ -52,14 +52,17 @@ export class PartnerSettings {
    * @param {string[]} [choices.projects] - project ids.
    * @param {string[]} [choices.disabledApps] - ids of the Apps it does not get.
    * @param {string[]} [choices.disabledSkills]
+   * @param {string[]} [choices.disabledConnectors] - ids of the connectors it does not get.
    * @param {{ engine: string, provider: string, model: string, reasoningEffort?: string }} [choices.model]
    */
-  async create({ name, avatar, description, projects, disabledApps: apps = [], disabledSkills: skills = [], model }) {
+  async create({ name, avatar, description, projects, disabledApps: apps = [], disabledSkills: skills = [], disabledConnectors: connectors = [], model }) {
     if (avatar !== undefined && !avatar.startsWith('gallery:')) throw new PartnerError('invalid-avatar', '新建时只能选图库里的头像')
     for (const id of apps) this.assertApp(id)
+    for (const id of connectors) this.assertConnector(id)
     let capabilities = {}
     for (const id of apps) capabilities = withApp(capabilities, id, false)
     for (const skill of skills) capabilities = withSkill(capabilities, skill, false)
+    for (const id of connectors) capabilities = withConnector(capabilities, id, false)
     if (model) {
       const { route } = await this.offeredRoute(this.newRoute(model.engine), model)
       capabilities = withPrimaryRoute(capabilities, route)
@@ -408,6 +411,24 @@ export class PartnerSettings {
     this.conductor.refresh(partnerId)
     this.changed(partnerId)
     return this.apps(partnerId)
+  }
+
+  // The connectors of the app with how they stand, and which of them the partner may use; every one is on for a new partner.
+  connectors(partnerId) {
+    const disabled = partnerId === undefined ? [] : disabledConnectors(this.registry.capabilities(partnerId))
+    return this.conductor.connectors.list().map(row => ({ ...row, enabled: !disabled.includes(row.id) }))
+  }
+
+  assertConnector(id) {
+    if (!this.conductor.connectors.list().some(row => row.id === id)) throw new PartnerError('not-found', '没有这个连接器')
+  }
+
+  setConnectors(partnerId, ids, enabled) {
+    for (const id of ids) this.assertConnector(id)
+    this.registry.update(partnerId, { capabilities: capabilities => ids.reduce((all, id) => withConnector(all, id, enabled), capabilities) })
+    this.conductor.refresh(partnerId)
+    this.changed(partnerId)
+    return this.connectors(partnerId)
   }
 
   // Only the partner's own skills can be deleted; shared ones are switched off instead.

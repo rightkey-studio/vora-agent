@@ -1,0 +1,21 @@
+.connector-facts { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 10px 12px; margin: 0; line-height: 1.5; }
+.connector-facts dt { color: var(--vora-muted); }
+.connector-facts dd { margin: 0; overflow-wrap: anywhere; }
+.connector-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.connector-tools code { padding: 1px 6px; border-radius: var(--vora-radius-xs); background: var(--vora-hover); color: var(--vora-ink); font-size: var(--vora-micro); }
+.connector-users { display: flex; flex-wrap: wrap; gap: 6px 14px; min-height: 20px; }
+.connector-users > span { display: inline-flex; align-items: center; gap: 6px; }
+.connector-users .dshp-assistant-avatar { flex: none; width: 20px; height: 20px; border-radius: 50%; }
+.connector-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.connector-actions .vora-button { min-height: 32px; }
+
+/* One size for all three ways in, so switching between them moves nothing. */
+.vora-dialog.connector-editor { width: min(440px, 100vw - 32px); height: min(480px, 88dvh); padding: 0; }
+.connector-editor > header { flex: none; min-height: 56px; margin: 0; padding: 0 16px 0 24px; }
+.connector-editor > .vora-dialog-body { flex: 1; padding: 4px 24px 24px; }
+.connector-editor > footer { flex: none; min-height: 64px; margin: 0; padding: 0 24px; border-top: 1px solid var(--vora-line); }
+.connector-editor .vora-segmented { justify-self: start; }
+.vora-button.connector-submit { flex: 1; }
+.connector-label { display: flex; align-items: baseline; gap: 8px; }
+.connector-label i { color: var(--vora-faint); font-style: normal; font-weight: 400; }
+.connector-label em { min-width: 0; margin-left: auto; color: var(--vora-error); font-size: var(--vora-caption); font-style: normal; font-weight: 400; text-align: right; }

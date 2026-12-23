@@ -35,9 +35,11 @@ async function bundledDialogs(directory) {
 export async function checkSettingsClient() {
   const isolation = createCheckEnvironment('check-partner-settings-client')
   const runtime = await settingsRuntime(join(isolation.pluginsHome, 'assistant'))
-  const { registry, conductor, engine, engines, rpc, registered } = runtime
+  const { registry, conductor, engine, engines, connectors, rpc, registered } = runtime
   const dom = new JSDOM('<!doctype html><html><body><div id="app"></div></body></html>', { url: 'http://127.0.0.1:19431/', pretendToBeVisual: true })
   installDom(dom)
+  const events = new Set()
+  dom.window.vora = { subscribe: listener => { events.add(listener); return () => events.delete(listener) } }
   const { React, createRoot, UIProvider, AvatarCache, PartnerAvatar, createAvatarCache, CreatePartner, PartnerSettings } = await bundledDialogs(isolation.root)
   const h = React.createElement
   const act = async action => { await action(); await settle(10) }
@@ -141,7 +143,7 @@ export async function checkSettingsClient() {
     const create = () => $('.partner-submit')
     assert.equal(document.activeElement, $('.partner-name'), 'typing goes into the name')
     assert.ok(create().disabled, 'nothing to create without a name')
-    assert.equal($('.partner-value').textContent, '2 个应用、3 项技能')
+    assert.equal($('.partner-value').textContent, '2 个应用、3 项技能、2 个连接器')
     assert.match($('[aria-label="主模型"]').textContent, /桩模型甲/)
     assert.ok(!$('[aria-label="思考强度"]'), 'a model without efforts offers none')
     // A held name is refused on the name, and what was filled in stays.
@@ -164,10 +166,15 @@ export async function checkSettingsClient() {
     await click(byText('[role="radio"]', '技能'))
     assert.deepEqual($$('.partner-capabilities [role="switch"]').map(element => element.getAttribute('aria-label')).sort(), ['hx-app-a-skill', 'hx-shared-skill'])
     await click(switchOf('hx-shared-skill'))
+    await click(byText('[role="radio"]', '连接器'))
+    assert.deepEqual($$('.partner-capabilities [role="switch"]').map(element => element.getAttribute('aria-label')), ['Vora', 'hx-连接器'], 'a connector that is not usable now can still be switched')
+    assert.match(byText('.partner-capabilities .setting-item', /^Vora/).textContent, /未登录/)
+    assert.ok(!button('管理连接器'), 'leaving for the settings would lose what was filled in')
+    await click(switchOf('hx-连接器'))
     // Esc leaves the capabilities, not the dialog.
     await key(document.activeElement, 'Escape')
     await until(() => $('.partner-value'), 'back at the form')
-    assert.equal($('.partner-value').textContent, '1 个应用、1 项技能')
+    assert.equal($('.partner-value').textContent, '1 个应用、1 项技能、1 个连接器')
     await choose('主模型', '桩模型乙')
     await until(() => $('[aria-label="思考强度"]')?.textContent.includes('低'), 'the efforts of the chosen model, on its default')
     await choose('思考强度', '高')
@@ -190,7 +197,7 @@ export async function checkSettingsClient() {
     assert.equal(partner.version, 1, 'creating is one profile version')
     assert.deepEqual(linked(partner.id).sort(), ['hx-新项目', 'hx-项目甲'])
     const created = registry.capabilities(partner.id)
-    assert.deepEqual([created.apps.disabled, created.skills.disabled], [['hx-app-b'], ['hx-shared-skill']])
+    assert.deepEqual([created.apps.disabled, created.skills.disabled, created.connectors.disabled], [['hx-app-b'], ['hx-shared-skill'], ['hx-notion']])
     assert.deepEqual(calls.findLast(row => row.endpoint === 'partners/create').payload.model, { engine: 'hx-scripted', provider: 'hx-source', model: 'hx-model-b', reasoningEffort: 'high' })
 
     await click($('.page-settings'))
@@ -350,6 +357,23 @@ export async function checkSettingsClient() {
     await asked(/删除技能「hx-own-skill」/)
     await answer('删除')
     await until(() => !switchOf('hx-own-skill') && !fs.existsSync(join(home, 'skills/hx-own-skill')), 'its own skill deleted')
+
+    // Connectors: the switch reaches the partner alone, a new one shows up while the page is open, and managing them leaves for the settings.
+    await click(byText('[role="radio"]', '连接器'))
+    await until(() => switchOf('hx-连接器')?.getAttribute('aria-checked') === 'false', 'the connector switched off when it was created')
+    await click(switchOf('hx-连接器'))
+    await until(() => !registry.capabilities(partner.id).connectors?.disabled?.length, 'the connector back on')
+    connectors.set([...connectors.rows, { id: 'hx-later', name: 'hx-后来的', kind: 'local', builtin: false, status: 'on', count: 1 }])
+    await act(async () => { for (const listener of events) listener({ type: 'connectors.changed' }) })
+    await until(() => switchOf('hx-后来的')?.getAttribute('aria-checked') === 'true', 'a connector added later is on')
+    await click(button('全部关闭'))
+    await until(() => registry.capabilities(partner.id).connectors?.disabled?.length === 3, 'every connector off')
+    await click(button('管理连接器'))
+    await until(() => !$('.partner-settings'), 'the settings closed for the connectors page')
+    assert.deepEqual(visited, ['connectors'])
+    visited.length = 0
+    await click($('.page-settings'))
+    await until(() => $('.partner-settings'), 'the settings again')
 
     // The model page: the auxiliary model in place, and a new way of working only after the notice.
     await openPage('模型')

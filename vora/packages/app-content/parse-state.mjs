@@ -1,6 +1,7 @@
 // 内容解析's page state: the records the Host's parse service keeps, refreshed while any of them is still working, and
 // the person's pending choices on them (a deletion waits out its undo window here before it reaches the service).
 export const PARSE_MEDIA_PATH = '/dsh-content/parse-media'
+export const PARSE_PLATFORM_NAMES = { douyin: '抖音', xiaohongshu: '小红书', bilibili: '哔哩哔哩', tiktok: 'TikTok' }
 const WORKING = new Set(['parsing', 'saving'])
 const UNDO_MS = 5000
 

@@ -355,8 +355,8 @@ function Shell() {
   const taskVisible = active === 'partners' || compact || split
   const other = pages.find(item => item.id === active && item.id === 'schedules')
   function visit(id) {
-    if (id === 'plugins') {
-      setSettingsTab('plugins')
+    if (id === 'plugins' || id === 'connectors') {
+      setSettingsTab(id)
       setSettings(true)
       return
     }

@@ -170,8 +170,7 @@ class DshEngineHandle {
     this.skillControl = null
     // The Agent's tool registry and what this handle mounted on it (mountTools).
     this.agentTools = null
-    this.toolDisposers = []
-    this.mountedTools = null
+    this.mountedTools = new Map()
     // The sandbox policy, the DSH session, and the folders granted to it (grantFolders): folder → the call that takes it back.
     this.sandbox = null
     this.folders = new Map()
@@ -336,28 +335,26 @@ class DshEngineHandle {
     if (provider && model) agent.model.select({ provider, model, ...(reasoningEffort ? { reasoningEffort } : {}) })
   }
 
-  // The session's tools as the spec gives them now, replacing those mounted
-  // before when the set changed; an unchanged set stays, so a call in flight
-  // keeps its tool.
+  // The session's tools as the spec gives them now. A tool that stays keeps its
+  // registration: DSH refuses a call of the running step to any other one.
   mountTools() {
     const tools = this.spec.tools()
-    const names = tools.map(tool => tool.name).sort().join('\n')
-    if (names === this.mountedTools) return
-    for (const dispose of this.toolDisposers.splice(0)) dispose()
-    for (const tool of tools) this.toolDisposers.push(this.agentTools.register(this.dshTool(tool)))
-    this.mountedTools = names
+    const names = new Set(tools.map(tool => tool.name))
+    for (const [name, dispose] of this.mountedTools) if (!names.has(name)) {
+      this.mountedTools.delete(name)
+      dispose()
+    }
+    for (const tool of tools) if (!this.mountedTools.has(tool.name)) this.mountedTools.set(tool.name, this.agentTools.register(this.dshTool(tool)))
   }
 
   dshTool(tool) {
-    return {
-      name: tool.name,
-      description: tool.description,
-      parameters: tool.parameters,
-      output: { schema: tool.output, render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }] },
-      execute: async (args, exec) => {
-        try { return await tool.execute(args, { signal: exec.signal, callId: exec.callId, turn: () => this.turnOf(exec) }) } catch (error) { throw modelFacingError(error) }
-      },
+    const execute = async (args, exec) => {
+      try { return await tool.execute(args, { signal: exec.signal, callId: exec.callId, turn: () => this.turnOf(exec) }) } catch (error) { throw modelFacingError(error) }
     }
+    const { name, description, parameters } = tool
+    // DSH's own reading of an MCP result keeps its pictures for models that see them.
+    if (tool.mcp) return this.engine.mcpTool(this.engine.ctx, { name, rawName: name, description, inputSchema: parameters, call: execute })
+    return { name, description, parameters, output: { schema: tool.output, render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }] }, execute }
   }
 
   // What the Agent sees beside the session's own tools: its work mode's and DSH's.
@@ -603,8 +600,13 @@ export class DshEngine {
   // DSH's own DeepSeek provider: its cheapest text model, asked with thinking off.
   auxiliaryDefault = Object.freeze({ provider: 'deepseek-official', model: 'deepseek-v4-flash' })
 
-  constructor(ctx) {
+  /**
+   * @param {object} ctx
+   * @param {{ mcpTool?: Function }} [options] `mcpTool` is DSH's `createMcpToolDefinition`; needed once a session has a connector's tool.
+   */
+  constructor(ctx, { mcpTool } = {}) {
     this.ctx = ctx
+    this.mcpTool = mcpTool
     // Native session ID → its live handle, entered before DSH creates or
     // resumes the Agent, so the Agent is known as a partner's from its first event.
     this.handles = new Map()

@@ -68,7 +68,9 @@ const isRequest = message => message !== null && typeof message === 'object' && 
 const failure = (id, code, message) => ({ jsonrpc: '2.0', id, error: { code, message } })
 const success = (id, result) => ({ jsonrpc: '2.0', id, result })
 
-function toolResult(value) {
+// A connector's result already is one of MCP. Its pictures stay pictures.
+function toolResult(value, mcp) {
+  if (mcp) return { content: value.content, isError: value.isError === true }
   return { content: [{ type: 'text', text: JSON.stringify(value) }], structuredContent: value, isError: false }
 }
 
@@ -149,7 +151,7 @@ class PartnerMcpRoute {
     const controller = new AbortController()
     calls.set(message.id, controller)
     try {
-      return success(message.id, toolResult(await tool.execute(args, { signal: controller.signal, callId: `${sessionId}:${message.id}`, turn: this.turn })))
+      return success(message.id, toolResult(await tool.execute(args, { signal: controller.signal, callId: `${sessionId}:${message.id}`, turn: this.turn }), tool.mcp))
     } catch (error) {
       return success(message.id, toolFailure(error))
     } finally {

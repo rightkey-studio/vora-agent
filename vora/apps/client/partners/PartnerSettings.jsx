@@ -3,7 +3,7 @@ import { Button, Dialog, Input, Menu, ScrollArea, Select, useToast } from '../..
 import { SettingAlert, SettingGroup, SettingItem, SettingRow, Switch } from '../../../packages/ui/settings.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { engineName } from '../../../packages/partners/ui/composer-tools.js'
-import { ABOUT, ABOUT_MAX, Capabilities, EffortSelect, EngineSelect, Identity, ModelSelect, SavedText, newProject, reason, useEfforts, useProjects, useRead, useSavedText } from './parts.jsx'
+import { ABOUT, ABOUT_MAX, Capabilities, EffortSelect, EngineSelect, Identity, ModelSelect, SavedText, newProject, reason, useConnectorList, useEfforts, useProjects, useRead, useSavedText } from './parts.jsx'
 
 const PAGES = [['profile', '资料', 'user'], ['environment', '环境', 'folder'], ['capabilities', '能力', 'puzzle'], ['model', '模型', 'aiChip'],
   ['memory', '记忆', 'memory'], ['history', '历史检索', 'history'], ['advanced', '高级', 'sliders']]
@@ -54,20 +54,22 @@ function Environment({ partnerId, call, act }) {
 function CapabilityPage({ partnerId, call, act, onManage }) {
   const apps = useRead(async () => (await call('partners/apps', { partnerId })).apps)
   const skills = useRead(async () => (await call('partners/skills', { chatId: partnerId })).skills)
+  const connectors = useConnectorList(call, { partnerId })
   const [removing, setRemoving] = useState(null)
-  if (!apps.value || !skills.value) return <Unread read={apps.error ? apps : skills} />
+  const lists = { app: apps, skill: skills, connector: connectors }
+  if (Object.values(lists).some(list => !list.value)) return <Unread read={Object.values(lists).find(list => list.error) ?? apps} />
   // A switch moves at once and the Host follows; a refusal reads back what the partner really has.
   async function change(kind, names, enabled) {
-    const list = kind === 'app' ? apps : skills
-    const id = row => kind === 'app' ? row.id : row.name
+    const list = lists[kind]
+    const id = row => kind === 'skill' ? row.name : row.id
     list.set(rows => rows.map(row => names.includes(id(row)) ? { ...row, enabled } : row))
-    const done = await act(kind === 'app' ? 'partners/apps/set' : 'partners/skills/set', { partnerId, [kind === 'app' ? 'apps' : 'names']: names, enabled })
+    const done = await act(`partners/${kind}s/set`, { partnerId, [kind === 'skill' ? 'names' : kind + 's']: names, enabled })
     if (!done) list.reload()
     // An App brings its skills and takes them away.
     if (kind === 'app') skills.reload()
   }
   return <>
-    <Capabilities apps={apps.value} skills={skills.value} onChange={change} onManage={onManage}
+    <Capabilities apps={apps.value} skills={skills.value} connectors={connectors.value} onChange={change} onManage={onManage}
       details={skill => skill.origin === 'own' && <div className="partner-own"><span>它自己写的技能</span><Button size="sm" variant="danger" onClick={() => setRemoving(skill)}>删除</Button></div>} />
     {removing && <Ask title={'删除技能「' + removing.name + '」？'} description="会从它的技能文件夹里删除，无法恢复。" action="删除" danger onClose={() => setRemoving(null)}
       run={async () => { if (await act('partners/skills/remove', { partnerId, name: removing.name })) skills.reload() }} />}
@@ -266,7 +268,7 @@ export function PartnerSettings({ partnerId, initialPage, call, activity, onClos
         {!profile ? <Unread read={{ error, reload: read }} /> : <>
           {page === 'profile' && <Profile profile={profile} save={changes => edit('partners/profile/update', changes)} upload={({ mediaType, data }) => edit('partners/avatar/upload', { mediaType, data })} />}
           {page === 'environment' && <Environment {...shared} />}
-          {page === 'capabilities' && <CapabilityPage {...shared} onManage={() => { onClose(); onVisit('dsh-skill-map') }} />}
+          {page === 'capabilities' && <CapabilityPage {...shared} onManage={kind => { onClose(); onVisit(kind === 'skill' ? 'dsh-skill-map' : 'connectors') }} />}
           {page === 'model' && <ModelPage {...shared} activity={activity} />}
           {page === 'memory' && <MemoryPage {...shared} name={profile.name} run={run} />}
           {page === 'history' && <HistoryPage {...shared} />}

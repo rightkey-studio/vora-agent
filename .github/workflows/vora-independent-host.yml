@@ -76,11 +76,13 @@ jobs:
       - id: runtime
         run: node vora/independent/tests/smoke.mjs "${{ env.VORA_RUNTIME }}"
 
-      - run: node --test vora/independent/client.test.mjs vora/packages/ui/index.test.mjs vora/apps/desktop/desktop.test.mjs vora/apps/desktop/settings-document.test.mjs vora/apps/desktop/native-test.test.mjs vora/apps/host/protocol.test.mjs vora/apps/host/app-capabilities.test.mjs vora/apps/host/automation/schedules.test.mjs vora/packages/client-api/index.test.mjs vora/packages/runtime-adapter/index.test.mjs vora/packages/runtime-adapter/project-files.test.mjs vora/apps/desktop/project.test.mjs vora/apps/client/conversation/conversation.test.mjs vora/apps/client/conversation/draft-input.test.mjs vora/apps/host/account-avatars.test.mjs vora/apps/client/conversation/tool-details.test.mjs
+      - run: node --test vora/independent/client.test.mjs vora/packages/ui/index.test.mjs vora/apps/desktop/desktop.test.mjs vora/apps/desktop/settings-document.test.mjs vora/apps/desktop/native-test.test.mjs vora/apps/host/protocol.test.mjs vora/apps/host/app-capabilities.test.mjs vora/apps/host/automation/schedules.test.mjs vora/packages/client-api/index.test.mjs vora/packages/runtime-adapter/index.test.mjs vora/packages/runtime-adapter/project-files.test.mjs vora/apps/desktop/project.test.mjs vora/apps/client/conversation/conversation.test.mjs vora/apps/client/conversation/draft-input.test.mjs vora/apps/host/account-avatars.test.mjs vora/apps/client/conversation/tool-details.test.mjs vora/apps/host/connectors/connectors.test.mjs vora/packages/partners/core/engine/connectors.test.mjs vora/packages/app-content/tools.test.mjs
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
       - run: node vora/apps/host/service-smoke.mjs "${{ env.VORA_RUNTIME }}"
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
       - run: node vora/apps/host/integration.mjs "${{ env.VORA_RUNTIME }}"
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
+      - run: node vora/apps/host/connectors/smoke.mjs "${{ env.VORA_RUNTIME }}"
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
       - run: node vora/packages/runtime-adapter/project-smoke.mjs "${{ env.VORA_RUNTIME }}"
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
@@ -90,7 +92,7 @@ jobs:
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
       - run: node vora/independent/mcp-test.mjs "${{ env.VORA_RUNTIME }}"
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
-      - run: node --test vora/apps/client/appearance/appearance.test.mjs vora/apps/client/general/general.test.mjs vora/apps/client/models/models.test.mjs vora/apps/client/plugins/plugins.test.mjs vora/apps/client/preferences/preferences.test.mjs vora/apps/client/updates/updates.test.mjs vora/apps/client/workbench/workbench.test.mjs vora/apps/host/appearance/appearance.test.mjs vora/apps/host/content/content.test.mjs
+      - run: node --test vora/apps/client/appearance/appearance.test.mjs vora/apps/client/connectors/connectors.test.mjs vora/apps/client/general/general.test.mjs vora/apps/client/models/models.test.mjs vora/apps/client/plugins/plugins.test.mjs vora/apps/client/preferences/preferences.test.mjs vora/apps/client/updates/updates.test.mjs vora/apps/client/workbench/workbench.test.mjs vora/apps/host/appearance/appearance.test.mjs vora/apps/host/content/content.test.mjs
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
       - run: node vora/apps/host/plugins/policy-smoke.mjs "${{ env.VORA_RUNTIME }}"
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
