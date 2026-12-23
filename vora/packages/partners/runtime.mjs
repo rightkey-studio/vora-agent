@@ -336,7 +336,7 @@ export function createPartnersRuntime({
     unavailable: id => unavailable[id]?.() ?? null,
     defaultRoute,
     rules: () => partnerRules(),
-    report: (error, context) => logger.warn?.('%s: %o', context, error),
+    report: (error, context) => logger.warn?.(context, error),
     products,
     connectors,
     projects,

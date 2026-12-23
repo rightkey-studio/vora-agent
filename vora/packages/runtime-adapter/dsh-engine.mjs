@@ -250,18 +250,20 @@ class DshEngineHandle {
     }, { prepend: true })
   }
 
-  // A session that only talks has the partner's tools and no other. A restriction covers what the session inherits but
-  // not what a plugin registers in its own scope, as DSH does with `subagent` once the Agent is announced, so the model
-  // is shown only the partner's tools and a call to any other is refused.
+  // A session that only talks has the partner's tools and no other, and reads only what the partner says of itself: DSH's
+  // own sections explain tools it does not have. DSH before 0.2 registers `subagent` in the session's own scope once the
+  // Agent is announced, where a restriction does not reach; there the assembly carries the tools, and drops it. Later
+  // lines leave the tools out of the assembly (scripts/check-shipped-engine.mjs runs on the one the app ships).
   keepOwnTools(agentCtx) {
     agentCtx.tools.restrict({ allow: [] })
     agentCtx.tools.guard(exec => (this.mountedTools.has(exec.name) ? undefined : '这个对话里没有这个工具'))
+    const own = new Set([PERSONA_PREFIX_SECTION, MEMORY_SECTION, MAIN_RULES_SECTION])
     agentCtx.on('system-prompt/assemble', async (_assembly, _context, next) => {
-      const assembly = await next()
+      const { sections, tools, ...assembly } = await next()
       return {
         ...assembly,
-        sections: assembly.sections.filter(section => !section.name.startsWith('tool:')),
-        tools: assembly.tools.filter(tool => this.mountedTools.has(tool.name)),
+        sections: sections.filter(section => own.has(section.name)),
+        ...(tools ? { tools: tools.filter(tool => this.mountedTools.has(tool.name)) } : {}),
       }
     }, { prepend: true })
   }
