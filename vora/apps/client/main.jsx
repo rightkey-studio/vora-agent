@@ -32,6 +32,9 @@ import { timeAgo } from './time.mjs'
 import canvas from 'vora-canvas'
 import './shell.css'
 
+// Only the canvas mode puts something beside the page.
+const Area = canvas?.Area ?? (({ children }) => children)
+
 const registry = createRegistry()
 registry.register({ id: 'partners', icon: 'message', Page: Task })
 registry.register({ id: 'settings', icon: 'settings', Page: Settings })
@@ -218,7 +221,7 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
     {desk && <canvas.ModeSwitch lang={lang} mode={desk.mode} onChange={desk.change} />}
     <ScrollArea className="rail-scroll">
       <div id="task-create" ref={setPortal} hidden={drawing} />
-      {drawing ? <canvas.Rows lang={lang} place={desk.place} go={desk.go} /> : edit && prefs ? <NavigationEditor pages={apps} t={t} prefs={prefs} save={save} close={() => setEdit(false)} />
+      {drawing ? <canvas.Rows lang={lang} place={desk.place} go={desk.go} assets={desk.assets} showAssets={desk.showAssets} /> : edit && prefs ? <NavigationEditor pages={apps} t={t} prefs={prefs} save={save} close={() => setEdit(false)} />
         : <nav className="nav-rows" aria-label={t.navigation}>
           <span ref={glide} className="vora-highlight" aria-hidden="true" />
           {apps.filter(page => page.placement === 'top' && page.id !== 'plugins').map(page =>
@@ -524,9 +527,9 @@ function Shell() {
       desk={desk && { ...desk, place: active === 'canvas' ? desk.place : null }}
       lang={preferences.lang} target={targetChat} openProject={context.projectId} hidden={collapsed} />
     {!collapsed && <RailDivider lang={preferences.lang} />}
-    <main className="app-stage" data-panel={compact} data-split={split} data-full={(workspaceOpen && !split) || undefined} data-banded={Boolean(other) || workspaceOpen || active === 'canvas' || undefined}>
+    <Area {...{ desk, active, workspaceOpen }} lang={preferences.lang}><main className="app-stage" data-panel={compact} data-split={split} data-full={(workspaceOpen && !split) || undefined} data-banded={Boolean(other) || workspaceOpen || active === 'canvas' || undefined}>
       {desk?.opened && <section className="content-page canvas-page" hidden={active !== 'canvas'}>
-        <Recover t={t}><canvas.Page lang={preferences.lang} place={desk.place} labels={t} visible={active === 'canvas'} go={desk.go} openChat={targetChat} manage={manage} settingsOpen={settings}
+        <Recover t={t}><canvas.Page lang={preferences.lang} place={desk.place} labels={t} visible={active === 'canvas'} go={desk.go} showAssets={desk.showAssets} openChat={targetChat} manage={manage} settingsOpen={settings}
           openProviders={() => { setSettingsTab('providers'); setSettings(true) }} /></Recover>
       </section>}
       {other && <section className="content-page" data-compact-side={compact || undefined}>
@@ -564,7 +567,7 @@ function Shell() {
       </div>}
       {navError && <div role="alert" className="nav-failure">{t.unable}<Button onClick={load}>{t.retry}</Button></div>}
       <RequiredBanner lang={preferences.lang} notify={notify} />
-    </main>
+    </main></Area>
     <Settings {...{ t, preferences, update, notify, refreshPlugins }} open={settings} setOpen={setSettings}
       tab={settingsTab} setTab={setSettingsTab} />
     <RequiredPage lang={preferences.lang} notify={notify} />

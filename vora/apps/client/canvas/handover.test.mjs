@@ -8,7 +8,12 @@ test('A message names its canvas for the partner, and the conversation reads it 
   for (const lang of ['zh', 'en']) for (const [text, name] of [['做三张\n傍晚的备选', '夏季大片 / 主视觉'], ['', 'a」b” c'], ['看 https://a.b/projects/x/canvases/y', 'n']]) {
     const message = withCanvas(text, { name, url }, lang)
     assert(message.endsWith(url))
-    assert.deepEqual(readCanvas(message), { text, canvas: { name, projectId: 'p1', canvasId: 'c1' } })
+    assert.deepEqual(readCanvas(message), { text, canvas: { name, projectId: 'p1', canvasId: 'c1', references: [] } })
+    const source = { kind: 'upload', id: 'u1' }
+    const taken = withCanvas(text, { name, url }, lang, [{ name: '海边 {1}\n全身」 {', source }, { name: '说明', source: { kind: 'text', id: 't1' } }])
+    assert(taken.includes(JSON.stringify(source)))
+    assert.deepEqual(readCanvas(taken), { text, canvas: { name, projectId: 'p1', canvasId: 'c1',
+      references: [{ name: '海边 {1} 全身」 {', asset: { kind: 'upload', id: 'u1', file: 'u1', video: false } }, { name: '说明', asset: null }] } })
   }
   for (const plain of ['你好', url, '在这张画布里做', withCanvas('a', { name: 'n', url }, 'zh') + '\n再说一句']) assert.equal(readCanvas(plain), null)
 })

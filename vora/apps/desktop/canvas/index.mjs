@@ -103,6 +103,9 @@ export function createCanvas({ account, ...transport }) {
       const answer = await vora.request('/materials' + query({ media_type: type, project_id: projectId, keyword: keyword?.trim(), cursor, limit: PAGE }), { signal })
       return { files: list(answer.materials).map(file), cursor: answer.next_cursor ?? null }
     },
+    async 'texts/read'({ textId }, signal) {
+      return { text: text((await vora.request('/materials/text/' + path(textId), { signal })).material?.text?.body) }
+    },
     async 'folders/list'(_, signal) {
       return { folders: list((await vora.request('/folders', { signal })).folders)
         .map(dto => ({ id: dto.folder_id, name: text(dto.name), parentId: dto.parent_id ?? null })) }
@@ -115,6 +118,12 @@ export function createCanvas({ account, ...transport }) {
     async 'subjects/list'({ type, keyword, cursor }, signal) {
       const answer = await vora.request('/characters' + query({ type, keyword: keyword?.trim(), cursor, limit: PAGE }), { signal })
       return { subjects: list(answer.characters).map(subject), cursor: answer.next_cursor ?? null }
+    },
+    async 'subjects/read'({ subjectId }, signal) {
+      const { sections, content } = (await vora.request('/characters/' + path(subjectId), { signal })).character
+      return { pictures: list(sections).flatMap(section => list(content?.[section.id]?.items).map(item => ({
+        id: item.id, subjectId, name: text(item.name) || text(section.name), asset: { kind: 'character', id: subjectId, file: item.id, video: false },
+      }))) }
     },
   }
 

@@ -87,6 +87,18 @@ test('Renaming a project starts from its current revision', async () => {
   assert.deepEqual(world.seen.vora[1].body, { base_revision: 7, name: 'new' })
 })
 
+test('A text is read by itself, and a subject brings its pictures, unnamed ones under their section', async () => {
+  const world = setup({
+    'GET /materials/text/t1': () => json({ material: { id: 't1', text: { title: '说明', body: '第一行\n第二行' } } }),
+    'GET /characters/s1': () => json({ character: { sections: [{ id: 'look', name: '定妆照', type: 'image' }, { id: 'words', name: '设定', type: 'text' }],
+      content: { look: { items: [{ id: 'i1', name: '', asset: { kind: 'upload', id: 'u1' } }, { id: 'i2', name: '侧脸', asset: { kind: 'upload', id: 'u2' } }] }, words: { text: '安静' } } } }),
+  })
+  assert.deepEqual(await world.call('canvas/texts/read', { textId: 't1' }), { text: '第一行\n第二行' })
+  const { pictures } = await world.call('canvas/subjects/read', { subjectId: 's1' })
+  assert.deepEqual(pictures.map(item => [item.id, item.name]), [['i1', '定妆照'], ['i2', '侧脸']])
+  assert.deepEqual(pictures[0].asset, { kind: 'character', id: 's1', file: 'i1', video: false })
+})
+
 test('Signed addresses stay in the desktop process, and the ones a preview brings are used for its pictures', async () => {
   const signed = { kind: 'upload', id: 'u', file_id: 'u', thumbnail_width: 512, url: storage + 'u?sig=preview', expires_at: Date.now() / 1000 + 1800 }
   const world = setup({ 'GET /canvases/c/preview': () => json({ files: [signed], canvas: { canvas_id: 'c',

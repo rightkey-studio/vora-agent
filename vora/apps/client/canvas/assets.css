@@ -1,0 +1,99 @@
+/* 资产 slides out of the sidebar and the page gives way; too narrow for both, it lies over the page. */
+.canvas-area { position:relative; display:flex; min-width:0; min-height:0; container:canvas-area/inline-size }
+.canvas-area > .app-stage { flex:1; min-width:0 }
+.side-rail #nav-assets[aria-expanded=true] { background:var(--vora-hover); color:var(--vora-ink) }
+.canvas-assets { flex:none; width:0; overflow:hidden; opacity:0; visibility:hidden; transition:width var(--vora-panel-in),opacity var(--vora-panel-in),visibility var(--vora-panel-in) }
+.canvas-assets[data-open] { width:400px; opacity:1; visibility:visible }
+.canvas-assets[data-open=full] { width:100% }
+.canvas-assets[data-open=full] + .app-stage { visibility:hidden; overflow:hidden }
+.canvas-assets-in { display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:var(--vora-band) minmax(0,1fr); width:100%; min-width:400px; height:100%; padding:0 8px 8px 0 }
+.canvas-assets .content-band { padding-right:12px }
+.canvas-assets-body { display:flex; flex-direction:column; align-items:flex-start; gap:12px; padding-top:12px }
+.canvas-assets-body > :not(.canvas-assets-list) { margin:0 12px }
+.canvas-find { align-self:stretch; display:flex; align-items:center; gap:8px; min-height:36px }
+.canvas-find .vora-input { flex:1; min-width:0; max-width:360px }
+.canvas-find h2 { min-width:0; margin:0; overflow:hidden; font-size:var(--vora-text); font-weight:500; text-overflow:ellipsis; white-space:nowrap }
+.canvas-assets-list { align-self:stretch; flex:1; min-height:0 }
+.canvas-assets-list.vora-scroll .vora-scroll-view > div { display:block!important; height:auto }
+.canvas-assets-say { display:grid; justify-items:center; gap:12px; padding:72px 12px; color:var(--vora-muted) }
+.canvas-assets-say p { margin:0 }
+.canvas-folders { display:grid; margin:0 8px 8px }
+.canvas-folders .nav-row { justify-content:flex-start; gap:10px; width:100%; padding-inline:10px; font-weight:400 }
+.canvas-folders .nav-row > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.canvas-assets .canvas-blank { padding-inline:32px }
+.canvas-assets .canvas-blank p { text-align:center; text-wrap:balance }
+
+.canvas-files { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:12px; margin:0; padding:2px 12px 0; list-style:none; transition:opacity var(--vora-duration-feedback) }
+.canvas-files[aria-busy=true] { cursor:progress }
+.canvas-files > li { position:relative; min-width:0 }
+.canvas-files-end { display:grid; place-items:center; min-height:16px; padding:8px 0 }
+.canvas-file { display:grid; grid-template-columns:minmax(0,1fr); gap:6px; width:100%; min-height:0; padding:0; border:0; background:none; color:var(--vora-muted); font:inherit; font-size:var(--vora-caption); text-align:left; cursor:pointer }
+.canvas-file > span:last-child { display:flex; justify-content:space-between; gap:8px }
+.canvas-file b { min-width:0; overflow:hidden; font-weight:400; text-overflow:ellipsis; white-space:nowrap }
+.canvas-file > span > small { flex:none; color:var(--vora-faint); font-size:inherit }
+.canvas-file:hover b { color:var(--vora-ink) }
+.canvas-face { position:relative; display:block; aspect-ratio:1; overflow:hidden; border-radius:var(--vora-radius-button); background:var(--vora-surface); box-shadow:inset 0 0 0 1px var(--vora-edge-card) }
+.canvas-face > :is(img,video) { display:block; width:100%; height:100%; object-fit:cover; object-position:50% 20%; transition:opacity .2s,filter var(--vora-duration-feedback) }
+.canvas-face > :is(img,video):not([data-shown]) { opacity:0 }
+.canvas-face:has(> :is(img,video):not([data-shown])), .canvas-file-waiting { background:var(--vora-hover); animation:canvas-breathe 1.6s ease-in-out infinite alternate }
+.canvas-file:hover .canvas-face > :is(img,video) { filter:brightness(1.08) }
+.canvas-face > i { display:grid; place-items:center; width:100%; height:100%; color:var(--vora-faint) }
+.canvas-file:hover .canvas-face > i { color:var(--vora-muted) }
+.canvas-face > small { position:absolute; top:8px; left:8px; display:inline-flex; align-items:center; min-height:19px; padding:3px 7px; border-radius:var(--vora-radius-full); background:color-mix(in srgb,var(--vora-frame) 56%,transparent); color:var(--vora-on-media); font-size:11px; font-variant-numeric:tabular-nums; line-height:1.2 }
+.canvas-face > small:empty { display:none }
+.canvas-file-waiting { aspect-ratio:1; border-radius:var(--vora-radius-button) }
+.canvas-file-use.vora-button { position:absolute; top:8px; right:8px; width:28px; height:28px; min-height:28px; border-radius:50%; background:var(--vora-elevate) }
+.canvas-files > li:not(:hover) > .canvas-file-use:not([aria-pressed=true],:focus-visible) { opacity:0 }
+.canvas-file-use.vora-button:not([aria-pressed=true]):hover { background:color-mix(in srgb,var(--vora-ink) 12%,var(--vora-elevate)) }
+.canvas-file-use.vora-button[aria-pressed=true] { background:var(--vora-primary); color:var(--vora-on-primary) }
+
+.canvas-viewer { position:fixed; inset:0; z-index:var(--vora-z-modal); display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:var(--vora-band,50px) minmax(0,1fr); color:var(--vora-ink); outline:0; -webkit-app-region:no-drag }
+.canvas-viewer[data-leaving] > :not(.canvas-viewer-stage) { opacity:0 }
+.canvas-viewer > header { display:flex; align-items:center; gap:8px; padding:0 12px 0 20px }
+.canvas-viewer h2 { flex:1; min-width:0; margin:0; overflow:hidden; font-size:var(--vora-text); font-weight:500; text-overflow:ellipsis; white-space:nowrap }
+.canvas-viewer-scrim.vora-scrim { background:color-mix(in srgb,var(--vora-stage) 94%,transparent) }
+.canvas-viewer-scrim:has(+ .canvas-viewer[data-leaving]) { opacity:0; transition:opacity .16s }
+.canvas-viewer-stage { display:grid; place-items:center; min-height:0; margin:0 72px 32px; container-type:size }
+.canvas-viewer-stage > p { color:var(--vora-muted) }
+.canvas-viewer-picture { position:relative; width:min(100cqw,100cqh * var(--ratio)); aspect-ratio:var(--ratio); overflow:hidden; border-radius:var(--vora-radius-button) }
+.canvas-viewer-picture > img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain }
+.canvas-viewer-player { display:grid; min-height:0; max-width:100cqw; max-height:100cqh }
+.canvas-viewer-player[data-type=audio] { justify-items:center; gap:24px; width:min(420px,100cqw); color:var(--vora-muted) }
+.canvas-viewer-player[data-type=audio] video { display:none }
+.canvas-viewer-player[data-type=audio] .workspace-video { width:100% }
+.canvas-viewer-player[data-type=video] video { max-height:calc(100cqh - 40px) }
+.canvas-viewer-words { width:min(680px,100cqw); max-height:100cqh; border-radius:var(--vora-radius-card); background:var(--vora-elevate); box-shadow:inset 0 0 0 1px var(--vora-edge-card) }
+.canvas-viewer-words[role=alert] { display:grid; justify-items:center; gap:12px; padding:48px 24px }
+.canvas-viewer-words[aria-busy] { min-height:200px; animation:canvas-breathe 1.6s ease-in-out infinite alternate }
+.canvas-viewer-words .vora-scroll-view { max-height:100cqh }
+.canvas-viewer-words p { margin:0; line-height:1.7; white-space:pre-wrap; overflow-wrap:anywhere }
+.canvas-viewer-words .vora-scroll-view p { padding:24px 28px; user-select:text }
+.canvas-viewer-step.vora-button { position:absolute; top:calc(50% + 10px); width:40px; height:40px; min-height:40px; border-radius:50%; background:var(--vora-elevate); translate:0 -50% }
+.canvas-viewer-step.vora-button:hover { background:color-mix(in srgb,var(--vora-ink) 12%,var(--vora-elevate)) }
+.canvas-viewer-step[data-by="-1"] { left:16px }
+.canvas-viewer-step[data-by="1"] { right:16px }
+
+/* Files taken along: in the composer's row of attachments, and with the message they were sent with. */
+.canvas-reference { position:relative; display:block; width:52px }
+.canvas-reference .canvas-face { border-radius:var(--vora-radius-input) }
+.canvas-reference .canvas-face > small { display:none }
+.canvas-handed { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:6px; align-self:flex-end; max-width:100% }
+.canvas-handed .canvas-reference { width:40px }
+
+/* The panel now stands first after the window buttons, so it makes room for them instead of the page. */
+.is-collapsed .canvas-assets-in { padding-left:8px }
+.is-collapsed .canvas-area[data-assets] > .app-stage { padding-left:0 }
+:root:is([data-mac-desktop],[data-windows-titlebar]) .is-collapsed .canvas-assets .content-band { padding-left:calc(var(--nav-button-end) + 30px) }
+:root:is([data-mac-desktop],[data-windows-titlebar]) .is-collapsed .canvas-area[data-assets] > .app-stage[data-banded] > .content-page > .content-band { padding-left:20px }
+:root:is([data-mac-desktop],[data-windows-titlebar]) .is-collapsed .canvas-area[data-assets] > .app-stage .task-heading { margin-left:0 }
+:root[data-windows-titlebar] .canvas-assets[data-open=side] .content-band { padding-right:12px }
+:root[data-windows-titlebar] .canvas-assets[data-open=full] .content-band { padding-right:calc(12px + var(--vora-win-caption)) }
+:root[data-mac-desktop]:not([data-fullscreen]) .canvas-viewer > header { padding-left:96px }
+:root[data-windows-titlebar] .canvas-viewer > header { padding-right:calc(12px + var(--vora-win-caption)) }
+@container canvas-area (width < 820px) {
+  .canvas-assets[data-open] { position:absolute; z-index:3; inset:0 auto 0 0; max-width:100%; background:var(--vora-overlay); box-shadow:var(--vora-shadow) }
+  .canvas-assets-in { min-width:0 }
+}
+:root[data-motion=reduced] :is(.canvas-assets,.canvas-files,.canvas-face > *) { transition:none }
+:root[data-motion=reduced] :is(.canvas-face,.canvas-file-waiting,.canvas-viewer-words) { animation:none }
+@media (prefers-reduced-motion:reduce) { .canvas-assets, .canvas-files, .canvas-face > * { transition:none } .canvas-face, .canvas-file-waiting, .canvas-viewer-words { animation:none!important } }

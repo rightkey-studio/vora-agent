@@ -1,21 +1,42 @@
 /** Handing a new canvas to a partner: what stands in the way, the message that names the canvas, and sending it once. */
+import { assetOf } from './library.mjs'
 import { REFUSED } from '../conversation/session.mjs'
 
 // The message itself names the canvas: it is what the partner reads and what the conversation keeps.
 const LINES = { zh: (name, url) => `在这张画布里做：「${name}」 ${url}`, en: (name, url) => `Work on this canvas: “${name}” ${url}` }
 const LINE = /(?:^|\n\n)(?:在这张画布里做：「|Work on this canvas: “)(.*)[」”] https?:\/\/[^\s/]+\/projects\/([\w-]+)\/canvases\/([\w-]+)$/u
 
+// Files of the cloud library go along by name and by what the Vora tools know them as; the partner reads them there.
+const REFERENCES = { zh: ['参考文件：', name => `「${name}」`], en: ['Reference files:', name => `“${name}”`] }
+const REFERENCE_BLOCK = /(?:^|\n\n)(?:参考文件：|Reference files:)((?:\n- [「“].*[」”] \{.*\})+)$/u
+const plain = name => name.replace(/\s+/gu, ' ')
+
 /**
  * @param {string} text What the user wrote; may be empty beside attachments.
  * @param {{ name: string, url: string }} canvas
  * @param {string} lang
+ * @param {import('./library.mjs').Tile[]} [references]
  */
-export const withCanvas = (text, { name, url }, lang) => [text.trim(), (LINES[lang] ?? LINES.zh)(name.replace(/\s+/gu, ' '), url)].filter(Boolean).join('\n\n')
+export function withCanvas(text, { name, url }, lang, references = []) {
+  const [title, quoted] = REFERENCES[lang] ?? REFERENCES.zh
+  const files = references.length ? [title, ...references.map(tile => `- ${quoted(plain(tile.name))} ${JSON.stringify(tile.source)}`)].join('\n') : ''
+  return [text.trim(), files, (LINES[lang] ?? LINES.zh)(plain(name), url)].filter(Boolean).join('\n\n')
+}
 
-/** @returns {{ text: string, canvas: { name: string, projectId: string, canvasId: string } } | null} A message's own words and the canvas it was handed over with. */
+function readReference(line) {
+  const [, name, source] = /^- [「“](.*)[」”] (\{.*\})$/u.exec(line)
+  try { return { name, asset: assetOf(JSON.parse(source)) } }
+  catch { return { name, asset: null } } // Typed by hand: SyntaxError.
+}
+
+/** @returns {{ text: string, canvas: { name: string, projectId: string, canvasId: string, references: { name: string, asset: object | null }[] } } | null} A message's own words and what it was handed over with. */
 export function readCanvas(message) {
   const found = LINE.exec(message)
-  return found && { text: message.slice(0, found.index), canvas: { name: found[1], projectId: found[2], canvasId: found[3] } }
+  if (!found) return null
+  const before = message.slice(0, found.index)
+  const files = REFERENCE_BLOCK.exec(before)
+  return { text: files ? before.slice(0, files.index) : before,
+    canvas: { name: found[1], projectId: found[2], canvasId: found[3], references: files ? files[1].trim().split('\n').map(readReference) : [] } }
 }
 
 /** A canvas is named after the first words asked of it. */

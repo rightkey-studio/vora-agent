@@ -11,6 +11,7 @@ import { useGeneral } from '../general/index.jsx'
 import { session } from '../account/index.jsx'
 import { CrewPicker } from '../partners/crew.jsx'
 import { Picture } from './Picture.jsx'
+import { Face } from './Tile.jsx'
 import { Rays } from './Rays.jsx'
 import { createDelivery, nameFrom, obstacle, withCanvas } from './handover.mjs'
 import { arrange, ratioOf, sideways, stageWidth } from './stage.mjs'
@@ -23,7 +24,7 @@ const request = window.vora.request
 const deliver = createDelivery(request)
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 
-export const emptyDraft = () => ({ text: localStorage.getItem('canvasDraft') ?? '', files: [], images: [] })
+export const emptyDraft = () => ({ text: localStorage.getItem('canvasDraft') ?? '', files: [], images: [], references: [] })
 
 function useSize(ref) {
   const [size, setSize] = useState({ width: 860, height: 380 })
@@ -170,7 +171,7 @@ function useCrew(visible) {
  * @param {[object, Function]} props.kept What is typed and attached; the page keeps it while another page is open.
  * @param {(id: string) => void} props.openChat Open a partner's conversation.
  */
-export function Home({ lang, state, actions, visible, kept, go, openChat, manage, openProviders, settingsOpen }) {
+export function Home({ lang, state, actions, visible, kept, go, openChat, manage, openProviders, settingsOpen, showAssets }) {
   const { t, stop } = actions
   const notify = useToast()
   const { preferences } = useGeneral()
@@ -215,7 +216,7 @@ export function Home({ lang, state, actions, visible, kept, go, openChat, manage
     disconnected: [t.connect, () => request('connectors/connect', { id: 'vora' }).then(crew.reload)],
     'connect-failed': [t.retry, () => request('connectors/connect', { id: 'vora' }).then(crew.reload)],
   }[trouble]
-  const empty = !draft.text.trim() && !draft.files.length && !draft.images.length
+  const empty = !draft.text.trim() && !draft.files.length && !draft.images.length && !draft.references.length
   const ready = guest || state.phase === 'ready'
 
   async function send() {
@@ -223,7 +224,7 @@ export function Home({ lang, state, actions, visible, kept, go, openChat, manage
     if (guest) return session.requestSignIn()
     if (trouble || modelMissing) return
     setSending(true)
-    const { text, files, images } = draft
+    const { text, files, images, references } = draft
     const place = project?.id ?? NEW
     try {
       if (made.current?.place !== place) {
@@ -232,10 +233,10 @@ export function Home({ lang, state, actions, visible, kept, go, openChat, manage
         made.current = { place, canvas, name: (project?.name ?? t.unnamed) + ' / ' + canvas.name }
       }
       const { canvas, name } = made.current
-      await deliver({ chatId: partner.id, text: withCanvas(text, { name, url: canvas.url }, lang),
+      await deliver({ chatId: partner.id, text: withCanvas(text, { name, url: canvas.url }, lang, references),
         ...(files.length && { files: files.map(withoutMeta) }), ...(images.length && { images: images.map(withoutMeta) }) })
       made.current = null
-      change({ text: '', files: [], images: [] })
+      change({ text: '', files: [], images: [], references: [] })
       openChat(partner.id)
     } catch { notify(made.current ? t.notSent : t.error) }
     finally { setSending(false) }
@@ -291,6 +292,11 @@ export function Home({ lang, state, actions, visible, kept, go, openChat, manage
           {trouble && <div className="canvas-trouble" role="status"><span>{trouble === 'engine' && partner.engine.message || t.trouble[trouble](who)}</span>
             <Button size="sm" onClick={() => Promise.resolve(help[1]()).catch(() => notify(t.error))}>{help[0]}</Button></div>}
           <Files files={draft.files} busy={sending} onRemove={item => change({ files: draft.files.filter(file => file !== item) })} />
+          {draft.references.length > 0 && <div className="pc-thumbs">{draft.references.map(tile => <span key={tile.key} className="pc-thumb-slot">
+            <Tooltip label={tile.name}><span className="canvas-reference"><Face tile={tile} size={256} /></span></Tooltip>
+            <Tooltip label={t.remove}><Button size="icon" className="pc-thumb-remove" aria-label={t.remove + ' ' + tile.name} disabled={sending}
+              onClick={() => change({ references: draft.references.filter(item => item !== tile) })}><Icon name="close" size={12} /></Button></Tooltip>
+          </span>)}</div>}
           {draft.images.length > 0 && <div className="pc-thumbs">{draft.images.map(item => <span key={item.key} className="pc-thumb-slot">
             <img className="pc-thumb" alt={item.name} src={'data:' + item.mediaType + ';base64,' + item.data} />
             <Tooltip label={t.remove}><Button size="icon" className="pc-thumb-remove" aria-label={t.remove + ' ' + item.name} disabled={sending}
@@ -308,7 +314,7 @@ export function Home({ lang, state, actions, visible, kept, go, openChat, manage
             }}
             onPaste={event => { if (event.clipboardData.files.length) { event.preventDefault(); attach([...event.clipboardData.files]) } }}
             leading={partner && <AddPicker key={partner.id} call={request} chatId={partner.id} busy={sending} request={mention} onInsert={insert} onRemoveMention={target => insert('', target)}
-              onClose={() => input.current?.focus()} onAttach={() => chooser.current.click()} />}>
+              onClose={() => input.current?.focus()} onAttach={() => chooser.current.click()} onPickAsset={() => showAssets('side')} />}>
             {partner && <ModelControls key={partner.id + models} call={request} picker={false} chatId={partner.id} permission onNotice={notify}
               onModelReady={able => setModelMissing(!able)} onOpenEngines={openProviders} onSetup={openProviders}
               unavailable={phase => <Button size="sm" variant="ghost" className="task-choice" disabled={phase === 'loading'}
