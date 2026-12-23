@@ -198,7 +198,7 @@ class DshEngineHandle {
     // identity, memory, partner tools or skills, and the workspace instruction
     // files stay (partners-plan §4.3). Everything below is the same for both.
     if (this.spec.partnerId) this.composePartner(agentCtx)
-    else this.composeTaskProject(agentCtx)
+    this.composeProject(agentCtx)
     const policy = agentCtx.get('sandboxPolicy')
     // DSH before 0.2 has no such grant: there the session asks before it writes in those folders.
     if (policy?.registerWritableRoot) this.sandbox = { policy, session: agent.session }
@@ -230,7 +230,8 @@ class DshEngineHandle {
 
   // What makes the session a partner's: its identity, memory and rules, its
   // own tools and skills, and only its own memory (global and project memory
-  // are dropped from every step, whichever preset is mounted).
+  // are dropped from every step, whichever preset is mounted). In a project
+  // task the instruction files are how the project is worked on, and stay.
   composePartner(agentCtx) {
     const prompts = agentCtx.systemPrompt
     const personaOrder = prompts.getSectionOrder('DEPLOYMENT_PERSONA_PREFIX')
@@ -240,6 +241,7 @@ class DshEngineHandle {
     this.agentTools = agentCtx.tools
     this.mountTools()
     this.composeSkills(agentCtx)
+    if (this.spec.projectId) return
     agentCtx.on('agent/pre-step', async (_payload, next) => {
       const decision = await next()
       if (decision.kind !== 'enter') return decision
@@ -247,7 +249,7 @@ class DshEngineHandle {
     }, { prepend: true })
   }
 
-  composeTaskProject(agentCtx) {
+  composeProject(agentCtx) {
     const prompts = agentCtx.get('systemPrompt') ?? agentCtx.systemPrompt
     if (prompts) {
       const baseOrder = prompts.getSectionOrder('DEPLOYMENT_PERSONA_PREFIX')

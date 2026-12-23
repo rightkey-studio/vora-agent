@@ -34,7 +34,8 @@ function TaskManagement({ action, chat, t, close, run, notify }) {
   </Dialog>
 }
 
-export function Actions({ view, t, run, call, disabled, notify, dialog, setDialog, live, onVisit }) {
+/** @param {object} props `crew` are the choices of who does the open project task, where it may change hands. */
+export function Actions({ view, t, run, call, disabled, notify, dialog, setDialog, live, onVisit, crew }) {
   const { id, chat } = view
   const close = () => setDialog(null)
   const action = dialog?.action
@@ -49,6 +50,7 @@ export function Actions({ view, t, run, call, disabled, notify, dialog, setDialo
   }
   const entries = chat?.task ? [
     { label: t.rename, onSelect: () => setDialog({ action: 'rename' }) },
+    ...(crew ? [{ ...crew, disabled: live }] : []),
     { label: t.archive, disabled: live, onSelect: archiveTask },
     { label: t.delete, danger: true, disabled: live, onSelect: () => setDialog({ action: 'delete' }) },
   ] : []
@@ -59,11 +61,11 @@ export function Actions({ view, t, run, call, disabled, notify, dialog, setDialo
     {chat?.partner && <Tooltip label={t.manage}>
       <Button id="partner-settings" aria-label={t.manage} size="icon" variant="ghost" disabled={disabled} onClick={() => setDialog({ action: 'manage', partnerId: id })}><Icon name="settings" size={17} /></Button>
     </Tooltip>}
-    {action === 'create' && <CreatePartner call={call} onClose={close}
-      onCreated={partner => { rosterChanged(); run('change', partner.id) }} />}
+    {action === 'create' && <CreatePartner call={call} projectId={dialog.projectId} onClose={close}
+      onCreated={partner => { rosterChanged(); dialog.projectId ? run('assign', partner.id) : run('change', partner.id) }} />}
     {action === 'manage' && partnerId && <PartnerSettings key={partnerId} initialPage={dialog.page} onClose={close} partnerId={partnerId} call={call} onVisit={onVisit}
       activity={{ running: live, queued: chat?.queue.inputs.length }}
-      onProfile={profile => { rosterChanged(); if (profile.id === id) run('refresh') }}
+      onProfile={profile => { rosterChanged(); if ([id, chat?.task?.partner?.id].includes(profile.id)) run('refresh') }}
       onDeleted={deleted => { close(); rosterChanged(); if (deleted === id) run('change') }} />}
     {chat?.task && ['delete', 'rename'].includes(action) && <TaskManagement key={id} action={action} chat={chat} t={t} close={close} run={run} notify={notify} />}
   </>

@@ -217,6 +217,7 @@ const validators = {
   'projects/delete': shape({ projectId: id }),
   'tasks/list': shape({}, { archived: booleanFlag }),
   'tasks/draft': shape({}, { projectId: value => value === null || id(value), engine }),
+  'tasks/assign': shape({ sessionId: id, partnerId: value => value === null || id(value) }),
   'tasks/rename': shape({ sessionId: id, title: id }),
   'tasks/archive': shape({ sessionId: id, archived: booleanFlag }),
   'tasks/delete': shape({ sessionId: id }),

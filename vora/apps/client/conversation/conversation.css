@@ -60,7 +60,7 @@
 /* The face centres on the first line beside it: 24px of reply text, or a 28px work line. */
 .pc-side[data-role="assistant"]>.dshp-assistant-avatar{margin-top:-2px}
 .pc-side-gap{flex:none;width:28px}
-.task-page[data-task] .pc-side-gap{display:none}
+.task-page[data-task]:not([data-crew=true]) .pc-side-gap{display:none}
 .pc-side-body{display:flex;flex:1;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
 .pc-side-body>:is(.pc-card,.pc-work){align-self:stretch}
 .pc-side-body>.pc-pending{min-height:28px}

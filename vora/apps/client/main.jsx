@@ -25,6 +25,7 @@ import { Content } from './Content.jsx'
 import { Settings, NavigationEditor } from './Settings.jsx'
 import { ProjectDialog } from './projects/ProjectDialog.jsx'
 import { AvatarStack } from './partners/parts.jsx'
+import { CrewFace, crewMenu } from './partners/crew.jsx'
 import { RequiredBanner, RequiredPage, UpdateCard, WhatsNew } from './updates/index.jsx'
 import { strings } from './locale.mjs'
 import './shell.css'
@@ -182,8 +183,17 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
       if (action !== 'rename' && localStorage.activeChat === task.id) document.getElementById('new')?.click()
     } catch { notify(t.generalError) }
   }
+  async function assignTask(task, partnerId) {
+    try {
+      await request('tasks/assign', { sessionId: task.id, partnerId })
+      rosterChanged()
+    } catch { notify(t.generalError) }
+  }
   const taskMenu = task => [
     { label: t.renameTask, onSelect: () => setTaskDialog({ action: 'rename', task, title: task.title ?? '' }) },
+    ...(task.project ? [{ ...crewMenu({ lang, partners: rows.partners, current: task.partner, onChoose: partnerId => assignTask(task, partnerId),
+      onCreate: () => manage({ chatId: task.id, createPartner: true, projectId: task.project.id }),
+      linked: rows.projects.find(item => item.id === task.project.id)?.partners ?? [] }), disabled: task.running }] : []),
     { label: t.archiveTask, onSelect: () => changeTask('archive', task) },
     { separator: true },
     { label: t.deleteTask, danger: true, onSelect: () => setTaskDialog({ action: 'delete', task }) },
@@ -200,7 +210,7 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
   function row(id, label, icon, selected, action, menu) {
     const button = <Button id={id} variant="ghost" className="nav-row" aria-label={label}
       aria-current={selected ? 'page' : undefined} data-menu-row="" onClick={action}>
-      <Icon name={icon} size={16} absoluteStrokeWidth={false} /><span>{label}</span>
+      {typeof icon === 'string' ? <Icon name={icon} size={16} absoluteStrokeWidth={false} /> : icon}<span>{label}</span>
     </Button>
     if (!menu) return React.cloneElement(button, { key: id })
     return <div key={id} className="chat-item">
@@ -208,7 +218,7 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
       <Menu align="end" items={menu} trigger={<Button size="icon" variant="ghost" aria-label={t.more}><Icon name="more" size={14} /></Button>} />
     </div>
   }
-  return <aside className="side-rail" inert={hidden ? '' : undefined}>
+  return <AvatarCache.Provider value={avatars}><aside className="side-rail" inert={hidden ? '' : undefined}>
     <ScrollArea className="rail-scroll">
       <div id="task-create" ref={setPortal} />
       {edit && prefs ? <NavigationEditor pages={apps} t={t} prefs={prefs} save={save} close={() => setEdit(false)} />
@@ -232,7 +242,7 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
           <div key={item.id} className="partner-item">
           <Button aria-current={active === 'partners' && localStorage.activeChat === item.id ? 'page' : undefined} id={index ? undefined : 'nav-partners'} variant="ghost" className="partner-row"
             onClick={() => target(item.id)}>
-            <AvatarCache.Provider value={avatars}><PartnerAvatar partner={item} /></AvatarCache.Provider>
+            <PartnerAvatar partner={item} />
             <PartnerLabel item={item} t={t} />
           </Button>
           <Tool label={t.manage} icon="settings" action={() => manage({ managePartner: item.id })} />
@@ -251,7 +261,7 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
                 <Icon name="folder" size={16} absoluteStrokeWidth={false} />
                 <span>{item.name}</span>
                 {item.pinned && <span className="project-pin-dot" aria-hidden="true" />}
-                <AvatarCache.Provider value={avatars}><AvatarStack partners={item.partners} label={t.projectPartners} /></AvatarCache.Provider>
+                <AvatarStack partners={item.partners} label={t.projectPartners} />
                 <Icon name="chevronDown" size={12} className="project-chevron" />
               </Button>
               </ContextMenu>
@@ -267,7 +277,7 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
               </div>
             </div>
             {!folded && projectTasks.length > 0 && <div className="project-chats">
-              {projectTasks.map(task => row('task-' + task.id, task.title || t.untitled, 'message',
+              {projectTasks.map(task => row('task-' + task.id, task.title || t.untitled, task.partner ? <CrewFace partner={task.partner} /> : 'message',
                 active === 'partners' && localStorage.activeChat === task.id, () => target(task.id), taskMenu(task)))}
             </div>}
           </div>
@@ -304,7 +314,7 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
       <UpdateCard lang={lang} notify={notify} />
       <AccountButton showSettings={showSettings} />
     </div>
-  </aside>
+  </aside></AvatarCache.Provider>
 }
 
 function rosterChanged() { window.dispatchEvent(new Event('vora:roster-change')) }

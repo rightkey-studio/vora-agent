@@ -106,7 +106,7 @@ const examples = {
   'partners/engines/antigravity': {}, 'partners/engines/antigravity/start': { task: 'install' }, 'partners/engines/antigravity/cancel': {},
   'projects/list': {}, 'projects/create': { name: '项目', folders: [], partners: ['p'] },
   'projects/update': { projectId: 'p', pinned: true }, 'projects/delete': { projectId: 'p' },
-  'tasks/list': {}, 'tasks/draft': {}, 'tasks/rename': { sessionId: 's', title: '任务' }, 'tasks/archive': { sessionId: 's', archived: true }, 'tasks/delete': { sessionId: 's' },
+  'tasks/list': {}, 'tasks/draft': {}, 'tasks/assign': { sessionId: 's', partnerId: null }, 'tasks/rename': { sessionId: 's', title: '任务' }, 'tasks/archive': { sessionId: 's', archived: true }, 'tasks/delete': { sessionId: 's' },
   'navigation/get': {}, 'navigation/set': { collapsed: { partners: false, projects: false, dialogues: false }, apps: { order: [], placement: {} } },
   'draft/get': chat, 'draft/save': { ...chat, text: '', revision: 0 }, 'models/list': {}, 'settings/list': {},
   'plugins/list': {}, 'workspaces/list': {}, 'dsh-vora/session/get': {},

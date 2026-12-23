@@ -220,7 +220,8 @@ function DecisionLine({ item, partnerName, nested = false }) {
 }
 
 // A failed turn shows what happened and what to do; the provider's raw text is only copied on request.
-function HostNote({ item, partnerName, onFailureAction, onRetry, onCopy }) {
+// `face` is who a project task was handed to.
+function HostNote({ item, partnerName, face, onFailureAction, onRetry, onCopy }) {
   const { content } = item.message
   if (item.kind === 'error') {
     const classified = content.kind === 'turn-failed' ? turnFailure(content, item.message.engine) : null
@@ -244,7 +245,7 @@ function HostNote({ item, partnerName, onFailureAction, onRetry, onCopy }) {
         : `出错了：${content.message || content.code || '未知错误'}`
     return h('div', { className: 'pc-error', role: 'note', 'data-seq': item.message.seq }, h(AlertIcon), h('span', null, text))
   }
-  if (item.kind === 'switch') return h(SwitchDivider, { item })
+  if (item.kind === 'switch') return h(SwitchDivider, { item, face })
   if (content.kind === 'voice-call') return h(VoiceCallNote, { item, partnerName })
   // A plugin's note (a call transcript line) shows the plugin's own one-line summary when it gave one.
   const text = content.kind === 'interrupted' ? '已停止这一轮'
@@ -271,16 +272,22 @@ function VoiceCallNote({ item, partnerName }) {
 
 // A new native session for the same conversation: a switch of engine says
 // which engines and which model answers from now on (Cindy's agent switch
-// row, U-035), any other rebuild says why.
-function SwitchDivider({ item }) {
+// row, U-035), any other rebuild says why. A project task that changed hands
+// names who does it now, and why when the user did not choose.
+const CREW_CHANGES = {
+  chosen: ({ to }) => `已交给 ${to?.name ?? 'Agent'}`,
+  unlinked: ({ from }) => `${from.name} 已离开项目，之后由 Agent 回答`,
+  deleted: ({ from }) => `${from.name} 已删除，之后由 Agent 回答`,
+}
+function SwitchDivider({ item, face }) {
   const [open, setOpen] = useState(false)
   const { content } = item.message
   const bodyId = `pc-handoff-${item.message.id}`
-  const label = content.reason !== 'engine-switch' ? `已重建上下文：${REBUILD_REASONS[content.reason] ?? content.reason}`
+  const label = content.reason === 'partner-change' ? CREW_CHANGES[content.cause](content) : content.reason !== 'engine-switch' ? `已重建上下文：${REBUILD_REASONS[content.reason] ?? content.reason}`
     : `已从 ${engineName(content.fromEngine)} 换到 ${engineName(content.route?.engine)}${content.modelName ? `，之后由 ${content.modelName} 回答` : ''}`
   return h('div', { className: 'pc-switch', 'data-seq': item.message.seq },
     h('div', { className: 'pc-divider', role: 'separator', 'aria-label': label },
-      h('span', null, h(RebuiltIcon), label),
+      h('span', null, face ?? h(RebuiltIcon), label),
       content.handoff ? h('button', { type: 'button', className: 'pc-link', 'aria-expanded': open, 'aria-controls': bodyId, onClick: () => setOpen(!open) }, open ? '收起交接' : '查看交接') : null),
     open ? h('pre', { id: bodyId, className: 'pc-code pc-handoff' }, content.handoff) : null)
 }

@@ -74,6 +74,36 @@ export function ClippedText({ text, as: Tag = 'span', ...props }) {
   return <Tip className="vora-pop vora-tooltip" label={text} allow={isClipped}><Tag {...props}>{text}</Tag></Tip>
 }
 
+// A press opens the text at once and keeps it: only leaving, a click elsewhere or Escape closes it (U-148).
+const keepOpen = event => event.preventDefault()
+
+/** The question mark after a name that needs a sentence of explanation (DESIGN.md §6.6). `label` is its accessible name. */
+export function HelpTip({ label, children }) {
+  return <Tip className="vora-pop vora-tooltip" label={children}>
+    <Button size="icon" variant="ghost" className="vora-help" aria-label={label} onPointerDown={keepOpen} onClick={keepOpen}><Icon name="help" size={14} /></Button>
+  </Tip>
+}
+
+// The rows of `Menu` and `ContextMenu`: an action, one of several choices (`checked`), a menu of its own (`items`), a
+// group's title (`heading`) or a line (`separator`). `note` is a quiet remark after the label.
+function MenuItems({ kit: Kit, items }) {
+  const mark = icon => typeof icon === 'string' ? <Icon name={icon} size={16} /> : icon
+  return items.map((item, index) => item.separator ? <Kit.Separator key={index} className="vora-separator" />
+    : item.heading ? <Kit.Label key={index} className="vora-menu-label">{item.heading}</Kit.Label>
+    : item.items ? <Kit.Sub key={item.id ?? index}>
+      <Kit.SubTrigger className="vora-item" data-menu-row="" disabled={item.disabled}>
+        {mark(item.icon)}<span>{item.label}</span><Icon name="chevronRight" size={14} className="vora-item-end" />
+      </Kit.SubTrigger>
+      <Kit.Portal><Kit.SubContent className={classes('vora-pop vora-menu', Kit === Context && 'vora-context', item.className)} sideOffset={8} alignOffset={-4} collisionPadding={12}>
+        <Highlight /><MenuItems kit={Kit} items={item.items} />
+      </Kit.SubContent></Kit.Portal>
+    </Kit.Sub>
+    : <Kit.Item key={item.id ?? index} id={item.id} className="vora-item" data-menu-row="" aria-current={item.checked || undefined}
+      disabled={item.disabled} onSelect={item.onSelect} data-danger={item.danger || undefined}>
+      {mark(item.icon)}<span>{item.label}</span>{item.note && <small>{item.note}</small>}{item.checked && <Icon name="check" size={14} className="vora-item-end" />}
+    </Kit.Item>)
+}
+
 function Highlight() {
   const layer = useRef(null)
   useEffect(() => attachMenuHighlight(layer.current.parentElement, layer.current), [])
@@ -112,13 +142,7 @@ export function ContextMenu({ items, children }) {
     <Context.Portal>
       <Context.Content className="vora-pop vora-menu vora-context" collisionPadding={12}>
         <Highlight />
-        {items.map((item, index) => item.separator
-          ? <Context.Separator key={index} className="vora-separator" />
-          : <Context.Item key={item.id ?? index} className="vora-item" data-menu-row=""
-            disabled={item.disabled} onSelect={item.onSelect} data-danger={item.danger || undefined}>
-            {typeof item.icon === 'string' ? <Icon name={item.icon} size={16} /> : item.icon}
-            <span>{item.label}</span>
-          </Context.Item>)}
+        <MenuItems kit={Context} items={items} />
       </Context.Content>
     </Context.Portal>
   </Context.Root>
@@ -132,13 +156,7 @@ export function Menu({ trigger, items, tooltip, side = 'bottom', align = 'start'
     <Dropdown.Portal>
       <Dropdown.Content className={classes('vora-pop vora-menu', className)} side={side} align={align} sideOffset={6} collisionPadding={12}>
         <Highlight />
-        {items.map((item, index) => item.separator
-          ? <Dropdown.Separator key={index} className="vora-separator" />
-          : <Dropdown.Item key={item.id ?? index} id={item.id} className="vora-item" data-menu-row=""
-            disabled={item.disabled} onSelect={item.onSelect} data-danger={item.danger || undefined}>
-            {typeof item.icon === 'string' ? <Icon name={item.icon} size={16} /> : item.icon}
-            <span>{item.label}</span>
-          </Dropdown.Item>)}
+        <MenuItems kit={Dropdown} items={items} />
       </Dropdown.Content>
     </Dropdown.Portal>
   </Dropdown.Root>

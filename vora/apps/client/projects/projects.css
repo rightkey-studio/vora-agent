@@ -2,6 +2,7 @@
 .project-dialog-body { display: grid; gap: 16px; }
 .project-field { display: grid; gap: 8px; font-size: var(--vora-text); color: var(--vora-ink); }
 .project-field > span { font-size: var(--vora-text); font-weight: 600; color: var(--vora-ink); }
+.project-field > .project-field-name { display: flex; align-items: center; gap: 4px; min-height: 20px; }
 .project-folder-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 240px; overflow: auto; }
 .project-folder-row {
   display: flex; align-items: center; gap: 8px; padding: 8px 10px;

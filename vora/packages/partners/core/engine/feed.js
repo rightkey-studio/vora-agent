@@ -35,7 +35,7 @@ export class PartnerFeed {
     if (event.type === 'delta') streaming[event.block === 'reasoning' ? 'reasoning' : 'text'] += event.text
     else if (event.type === 'message' && event.message.role === 'assistant') streaming.text = ''
     else if (event.type === 'message' && event.message.role === 'thinking') streaming.reasoning = ''
-    else if (event.type === 'turn-end') Object.assign(streaming, { text: '', reasoning: '' })
+    else if (event.type === 'turn-end' || event.type === 'assigned') Object.assign(streaming, { text: '', reasoning: '' })
     channel.last += 1
     channel.events.push({ seq: channel.last, event })
     if (channel.events.length > this.capacity) {

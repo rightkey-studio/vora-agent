@@ -12,12 +12,12 @@ const submitKeys = shortcutLabel('Enter').split(/ (?:\+ )?/u).map(key => key ===
 /**
  * A new partner: only its name is required. Everything it could be given starts switched on, and the model is the one
  * new tasks take.
- * @param {object} props `onCreated` gets the partner before the dialog closes.
+ * @param {object} props `onCreated` gets the partner before the dialog closes; `projectId` is a project it starts with.
  */
-export function CreatePartner({ call, onClose, onCreated }) {
+export function CreatePartner({ call, projectId, onClose, onCreated }) {
   const notify = useToast()
   const [page, setPage] = useState('form')
-  const [form, setForm] = useState(() => ({ name: '', avatar: randomFace(), upload: null, description: '', projects: [], route: null, off: { app: [], skill: [], connector: [] } }))
+  const [form, setForm] = useState(() => ({ name: '', avatar: randomFace(), upload: null, description: '', projects: projectId ? [projectId] : [], route: null, off: { app: [], skill: [], connector: [] } }))
   const [nameError, setNameError] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)

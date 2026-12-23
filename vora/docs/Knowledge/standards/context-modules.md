@@ -22,8 +22,8 @@
 | slot | 所属插件 | 实际注入位置 | 约束 |
 |---|---|---|---|
 | `main.rules` | assistant | Vora 主任务（默认伙伴的 `canonical` 会话）DSH 会话 `system` 的 `assistant:task-rules` 段，order 30；其他会话这一段为空 | 可增加多个模块；每项上限 6,000 字符 |
-| `partner.persona` | assistant | 伙伴 DSH 会话 `system` 的 `deployment:persona-prefix` 段（Agent 作用域），后接伙伴名字与 `SOUL.md` | 仅 `partnerPersona`；上限 1,000 字符 |
-| `partner.memory` | assistant | 伙伴 DSH 会话 `system` 的 `assistant:partner-memory` 段，后接 `USER.md`、`MEMORY.md` 索引（只有整理类型的记忆，归档记忆 `digest` 不进）与关联项目列表（有已关联且 DSH 仍登记的项目时） | 仅 `partnerMemory`；上限 3,000 字符 |
+| `partner.persona` | assistant | 伙伴 DSH 会话 `system` 的 `deployment:persona-prefix` 段（Agent 作用域），后接伙伴名字与 `SOUL.md`；交给伙伴的项目任务同样注入 | 仅 `partnerPersona`；上限 1,000 字符 |
+| `partner.memory` | assistant | 伙伴 DSH 会话 `system` 的 `assistant:partner-memory` 段，后接 `USER.md`、`MEMORY.md` 索引（只有整理类型的记忆，归档记忆 `digest` 不进）与关联项目列表（有已关联且 DSH 仍登记的项目时）；交给伙伴的项目任务不列关联项目，只写这个任务的项目 | 仅 `partnerMemory`；上限 3,000 字符 |
 | `voice.localInstructions` | dsh-call | 本地小模型的 `messages.system` | 仅本地线路；上限 6,000 字符 |
 | `voice.instructions` | dsh-call | `session.instructions` | 可增加多个模块；每项上限 6,000 字符 |
 | `voice.persona` | dsh-call | MOSS-Live 的 `session.persona.prompt`，接在继承的 Vora 人格之后 | 仅 MOSS 线路；每项上限 2,000 字符；人格与全部模块合计不得超过服务的 8,000 字上限，超出时拒绝建立对话并提示精简 |

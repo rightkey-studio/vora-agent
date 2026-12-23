@@ -16,8 +16,9 @@ const JSON_ARRAY = column => `CHECK (json_valid(${column}) AND json_type(${colum
 
 export const TASK_KINDS = Object.freeze(['project', 'dialogue'])
 
-// A task is a session no partner owns: the user's own work with an engine,
-// with no identity, memory or partner tools (partners-plan §4.3). A project
+// A task is the user's own work with an engine, with no identity, memory or
+// partner tools (partners-plan §4.3) unless the user gave it to a partner: a
+// project task may hold one `thread` link, and is that partner's work while it does. A project
 // task works in a folder the host registered (its session's working_dir); a
 // dialogue task has none and works in an empty directory the plugin makes
 // for it, derived from its ID, so working_dir stays null.

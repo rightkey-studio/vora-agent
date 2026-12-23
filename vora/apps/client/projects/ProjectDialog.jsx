@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Button, ClippedText, Dialog, Input } from '../../../packages/ui/index.jsx'
+import { Button, ClippedText, Dialog, HelpTip, Input } from '../../../packages/ui/index.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { AvatarCache, PartnerAvatar } from '../../../packages/partners/ui/avatars.js'
 import { LinkChips } from '../partners/parts.jsx'
@@ -18,6 +18,8 @@ const copy = {
     addFolder: '添加文件夹',
     nextMessageHint: '修改文件夹后，已有会话从下一条消息开始生效。',
     partnersLabel: '伙伴',
+    partnersHelp: ['伙伴的说明', '伙伴可以带着自己的人格、记忆和能力来做这个项目。在项目里新建会话时选择 TA。'],
+    handedBack: (names, count) => `${names.join('、')}的 ${count} 个会话会改由 Agent 接着做。`,
     addPartner: '添加伙伴',
     removePartner: '移除',
     cancel: '取消',
@@ -38,6 +40,8 @@ const copy = {
     addFolder: 'Add folder',
     nextMessageHint: 'Folder changes apply to existing chats from their next message.',
     partnersLabel: 'Partners',
+    partnersHelp: ['About partners', 'A partner can work on this project with its own personality, memory and abilities. Choose it when you start a chat in the project.'],
+    handedBack: (names, count) => `Agent will take over ${count} ${count === 1 ? 'chat' : 'chats'} from ${names.join(', ')}.`,
     addPartner: 'Add partner',
     removePartner: 'Remove',
     cancel: 'Cancel',
@@ -63,6 +67,7 @@ export function ProjectDialog({ mode, project, lang, close, notify, avatars, nes
   const [folders, setFolders] = useState(() => (project?.folders ?? []).map(item => ({ path: item.path, name: item.name || folderName(item.path) })))
   const [linked, setLinked] = useState(project?.partners ?? [])
   const [partners, setPartners] = useState([])
+  const [tasks, setTasks] = useState([])
   const [busy, setBusy] = useState(false)
   const [saving, setSaving] = useState(false)
 
@@ -70,8 +75,11 @@ export function ProjectDialog({ mode, project, lang, close, notify, avatars, nes
     let live = true
     // A project saves without the list; its linked partners are known already.
     if (!nested) window.vora.request('partners/list', {}).then(value => { if (live) setPartners(value.partners) }, () => { if (live) notify(t.failed) })
+    if (mode === 'edit') window.vora.request('tasks/list', {}).then(value => { if (live) setTasks(value.tasks) }, () => { if (live) notify(t.failed) })
     return () => { live = false }
   }, [])
+  // Chats whose partner is taken off the project here.
+  const handedBack = tasks.filter(task => task.project?.id === project?.id && task.partner && !linked.some(row => row.id === task.partner.id))
   const chip = partner => ({ id: partner.id, label: partner.name, icon: <PartnerAvatar partner={partner} /> })
 
   async function addFolder() {
@@ -159,10 +167,11 @@ export function ProjectDialog({ mode, project, lang, close, notify, avatars, nes
         {mode === 'edit' && <p className="project-dialog-hint">{t.nextMessageHint}</p>}
       </div>
       {!nested && <div className="project-field">
-        <span>{t.partnersLabel}</span>
+        <span className="project-field-name">{t.partnersLabel}<HelpTip label={t.partnersHelp[0]}>{t.partnersHelp[1]}</HelpTip></span>
         <AvatarCache.Provider value={avatars}><LinkChips addLabel={t.addPartner} removeLabel={t.removePartner} disabled={saving} items={linked.map(chip)}
           options={partners.filter(item => !linked.some(row => row.id === item.id)).map(chip)}
           onAdd={id => setLinked(list => [...list, partners.find(item => item.id === id)])} onRemove={id => setLinked(list => list.filter(item => item.id !== id))} /></AvatarCache.Provider>
+        {handedBack.length > 0 && <p className="project-dialog-hint" role="status">{t.handedBack([...new Set(handedBack.map(task => task.partner.name))], handedBack.length)}</p>}
       </div>}
     </div>
   </Dialog>
