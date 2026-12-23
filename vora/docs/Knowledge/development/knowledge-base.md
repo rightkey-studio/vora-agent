@@ -3428,3 +3428,11 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 待办（画布模式对外开放之前要有结论）：beta 期的正式包也是临时签名，每个版本的签名都不同，用户每次更新后都可能遇到这个弹窗。需要决定是换成固定的开发者签名，还是接受弹窗并提前说明。签名方案由用户决定。
 - 未验证：Windows 用 DPAPI，不经过钥匙串，没有在实机上确认。
 - 回归验证：`node --test vora/apps/desktop/canvas/token.test.mjs vora/apps/client/canvas/store.test.mjs`。
+
+## KB-354：伙伴晚到时输入框会被换掉，焦点跟着丢
+
+- 适用范围为用 `Composer` 加 `SuggestingInput` 的页面，在连真实 Host 的打包应用里发现。
+- 症状：画布首页刚打开时输入框有焦点，伙伴读到后焦点回到 `BODY`；「做同款」填好的文字也没有选中。无头页面里伙伴立即返回，看不出来。
+- 根因：`Composer` 在没有 `chatId` 时画普通 `<textarea>`，有了之后换成 `SuggestingInput`，旧元素连同焦点和选区一起被移除。
+- 规则：聚焦和选中要等伙伴到了再做；已经聚焦过的，在伙伴到达且焦点落在 `BODY` 时补一次，不抢用户移到别处的焦点。验证聚焦类行为时让 `partners/list` 晚一点返回。
+- 回归验证：让 `partners/list` 延迟 1.5 秒，在「精选」点「做同款」，确认焦点在输入框并选中第一处可替换的文字。

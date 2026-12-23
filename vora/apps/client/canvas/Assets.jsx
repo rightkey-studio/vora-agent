@@ -2,7 +2,7 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Button, Input, ScrollArea, Segmented, Select, Tooltip } from '../../../packages/ui/index.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
-import { Face } from './Tile.jsx'
+import { Face, hoverPlay, useReadOn } from './Tile.jsx'
 import { Viewer } from './Viewer.jsx'
 import { createPages, fileTile, pictureTile, subjectTile } from './library.mjs'
 import './assets.css'
@@ -44,21 +44,14 @@ function useFolders(wanted, looks) {
 
 function Wall({ t, state, pages, empty, open, use, lead }) {
   const end = useRef(null)
-  const { tiles, more, busy, failed } = state
-  useEffect(() => {
-    if (!more || failed) return
-    const watch = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) void pages.more() }, { root: end.current.closest('.vora-scroll-view'), rootMargin: '600px' })
-    watch.observe(end.current)
-    return () => watch.disconnect()
-  }, [more, failed, tiles])
+  const { tiles, busy, failed } = state
+  useReadOn(end, state, pages)
   if (failed === 'first') return <div className="canvas-assets-say" role="alert"><p>{t.filesFailed}</p><Button size="sm" onClick={pages.retry}>{t.retry}</Button></div>
   if (tiles && !tiles.length && !busy) return lead ? null : <div className="canvas-assets-say"><p>{empty}</p></div>
   return <>
     <ul className="canvas-files" aria-busy={busy || undefined}>
       {tiles ? tiles.map(tile => <li key={tile.key} data-tile={tile.key}>
-        <button type="button" className="canvas-file" onClick={() => open(tile)}
-          onPointerEnter={event => { void event.currentTarget.querySelector('video')?.play().catch(() => { /* AbortError: the pointer left before it began. */ }) }}
-          onPointerLeave={event => { const video = event.currentTarget.querySelector('video'); if (video) { video.pause(); video.currentTime = .1 } }}>
+        <button type="button" className="canvas-file" onClick={() => open(tile)} {...hoverPlay}>
           <Face tile={tile} /><span><b>{tile.name}</b>{tile.type === 'subject' && <small>{t.subjectTypes[tile.subject]}</small>}</span></button>
         {use && <Tooltip label={use.has(tile) ? t.unuse : t.use}><Button size="icon" className="canvas-file-use" aria-label={t.use + ' ' + tile.name} aria-pressed={use.has(tile)} onClick={() => use.toggle(tile)}>
           <Icon name={use.has(tile) ? 'check' : 'plus'} size={16} /></Button></Tooltip>}

@@ -39,7 +39,7 @@
 .canvas-file:hover .canvas-face > :is(img,video) { filter:brightness(1.08) }
 .canvas-face > i { display:grid; place-items:center; width:100%; height:100%; color:var(--vora-faint) }
 .canvas-file:hover .canvas-face > i { color:var(--vora-muted) }
-.canvas-face > small { position:absolute; top:8px; left:8px; display:inline-flex; align-items:center; min-height:19px; padding:3px 7px; border-radius:var(--vora-radius-full); background:color-mix(in srgb,var(--vora-frame) 56%,transparent); color:var(--vora-on-media); font-size:11px; font-variant-numeric:tabular-nums; line-height:1.2 }
+.canvas-face > small { position:absolute; top:8px; left:8px; display:inline-flex; align-items:center; gap:3px; min-height:19px; padding:3px 7px; border-radius:var(--vora-radius-full); background:color-mix(in srgb,var(--vora-frame) 56%,transparent); color:var(--vora-on-media); font-size:11px; font-variant-numeric:tabular-nums; line-height:1.2 }
 .canvas-face > small:empty { display:none }
 .canvas-file-waiting { aspect-ratio:1; border-radius:var(--vora-radius-button) }
 .canvas-file-use.vora-button { position:absolute; top:8px; right:8px; width:28px; height:28px; min-height:28px; border-radius:50%; background:var(--vora-elevate) }
@@ -51,7 +51,7 @@
 .canvas-viewer[data-leaving] > :not(.canvas-viewer-stage) { opacity:0 }
 .canvas-viewer > header { display:flex; align-items:center; gap:8px; padding:0 12px 0 20px }
 .canvas-viewer h2 { flex:1; min-width:0; margin:0; overflow:hidden; font-size:var(--vora-text); font-weight:500; text-overflow:ellipsis; white-space:nowrap }
-.canvas-viewer-scrim.vora-scrim { background:color-mix(in srgb,var(--vora-stage) 94%,transparent) }
+.canvas-viewer-scrim.vora-scrim { background:color-mix(in srgb,var(--vora-stage) 98%,transparent) }
 .canvas-viewer-scrim:has(+ .canvas-viewer[data-leaving]) { opacity:0; transition:opacity .16s }
 .canvas-viewer-stage { display:grid; place-items:center; min-height:0; margin:0 72px 32px; container-type:size }
 .canvas-viewer-stage > p { color:var(--vora-muted) }

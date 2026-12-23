@@ -56,14 +56,21 @@ export function createPictures({ vora, fetch = globalThis.fetch, now = Date.now,
     while (signed.size > KEPT) signed.delete(signed.keys().next().value)
   }
 
-  async function flush() {
+  function flush() {
     timer = null
     const batch = queue.splice(0, BATCH)
     if (queue.length) timer = setTimeout(flush, 0)
+    // The user's own files and the published works of 精选 are signed by different routes.
+    const { cases, own: mine } = Object.groupBy(batch, item => item.kind === 'case' ? 'cases' : 'own')
+    if (mine) void signBatch('/access-urls', mine)
+    if (cases) void signBatch('/case-files/access-urls', cases)
+  }
+
+  async function signBatch(route, batch) {
     const settle = action => { for (const item of batch) { const entry = waiting.get(item.key); waiting.delete(item.key); action(entry, item) } }
     try {
       const owner = own()
-      const { files = [] } = await vora.request('/access-urls', { method: 'POST', body: {
+      const { files = [] } = await vora.request(route, { method: 'POST', body: {
         items: batch.map(({ kind, id, file, width }) => ({ kind, id, file_id: file, ...(width && { thumbnail_width: width }) })),
       } })
       if (own() !== owner) throw failure('signed-out')

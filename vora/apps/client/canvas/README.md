@@ -16,6 +16,8 @@ VORA_CANVAS=1 DSH_VORA_ORIGIN=http://127.0.0.1:5392 npm run dev:mac
 - [store.mjs](store.mjs)：账号的云端项目。换账号时清空；本机改动之前发出的列表请求作废并重读；新建失败后重试用同一个 `clientToken`，不会多建。窗口重新激活时刷新，刷新失败保留已有内容。
 - [AllProjects.jsx](AllProjects.jsx)：全部项目。
 - [Home.jsx](Home.jsx)：新建画布。预览卡读取选中项目上次打开的画布的最新结果，[stage.mjs](stage.mjs) 决定三张图怎么摆，有结果在生成时每 10 秒重读。背景光束由 [Rays.jsx](Rays.jsx) 画，页面不可见或减少动效时停下。
+- [Assets.jsx](Assets.jsx)：资产。[library.mjs](library.mjs) 管分页，也把文件、主体图片换成统一的卡片数据；[Tile.jsx](Tile.jsx) 和 [Viewer.jsx](Viewer.jsx) 是资产与精选共用的卡片和查看器。
+- [Featured.jsx](Featured.jsx)：精选。打开过后留在其他页面后面，回来时筛选和滚动位置不变，换账号时重建。[cases.mjs](cases.mjs) 是它的纯函数：卡片裁切、瀑布流分列（新读到的不会挪动已排好的）、提示词里的 `{{可替换}}`，以及做同款怎样改草稿。
 - [handover.mjs](handover.mjs)：把新画布交给伙伴。先建画布，再给伙伴发一条消息，消息末尾写明画布名称和网址，伙伴的 Vora 连接器据此找到它；对话里这一行显示成可点的画布标签。消息没发出时保留输入，重试用同一张画布。伙伴只排好画布，生成仍由用户在画布上确认。
 - [Picture.jsx](Picture.jsx)：云端图片。视频没有缩略图，显示首帧。读取失败时先显示占位，由 [recover.mjs](recover.mjs) 在 2、8、30 秒后再问，文件不存在就不再问。
 
