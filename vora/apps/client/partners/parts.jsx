@@ -259,7 +259,7 @@ export function ModelSelect({ catalog, route, disabled, onChange }) {
   const value = route.model ? modelValue(route.provider, route.model) : ''
   // The model in use stays visible while its source does not list it.
   if (value && !sources.some(source => source.id === route.provider && source.models.some(model => model.id === route.model))) options.unshift({ value, label: route.model + '（暂不可用）', disabled: true })
-  return <Select aria-label="主模型" disabled={disabled} value={value} placeholder="选择模型" options={options}
+  return <Select aria-label="工作模型" disabled={disabled} value={value} placeholder="选择模型" options={options}
     onValueChange={choice => {
       const [provider, model] = JSON.parse(choice)
       if (choice !== value) onChange({ engine: route.engine, provider, model })

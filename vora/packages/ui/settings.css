@@ -17,6 +17,7 @@
 .setting-group:first-child > header { min-height: 60px; }
 .setting-group > header > div:first-child { flex: 1; min-width: 0; }
 .setting-group h3 { margin: 0; color: var(--vora-ink); font-size: var(--vora-text); font-weight: 600; line-height: 1.5; }
+.setting-group-title { display: flex; align-items: center; gap: 4px; }
 .setting-group > header small { display: block; margin-top: 2px; }
 .setting-group-action { display: flex; flex: none; align-items: center; gap: 8px; }
 .setting-group-action .vora-button { min-height: 32px; border-radius: var(--vora-radius-button); padding: 0 12px; }

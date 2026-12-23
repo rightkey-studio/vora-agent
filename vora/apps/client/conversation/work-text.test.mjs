@@ -32,6 +32,8 @@ test('neighbouring lookups fold together, everything else keeps its own row', ()
 
 test('a command is named without the shell Codex runs it through', () => {
   assert.equal(bareCommand(`/bin/zsh -lc 'ls -la'`), 'ls -la')
+  assert.equal(bareCommand('/bin/zsh -lc sw_vers'), 'sw_vers')
+  assert.equal(bareCommand('/bin/zsh -lc'), '/bin/zsh -lc')
   assert.equal(bareCommand(`/bin/zsh -lc "printf '%s\\\\n' 1 >> \\"a b\\""`), `printf '%s\\n' 1 >> "a b"`)
   assert.equal(bareCommand('npm test'), 'npm test')
   assert.equal(bareCommand(['ls']), '')

@@ -86,7 +86,7 @@ export function CreatePartner({ call, projectId, onClose, onCreated }) {
             items={(projects.value ?? []).filter(row => form.projects.includes(row.id)).map(chip)} options={(projects.value ?? []).filter(row => !form.projects.includes(row.id)).map(chip)}
             onRemove={id => setForm(old => ({ ...old, projects: old.projects.filter(row => row !== id) }))} /></SettingRow>
           <SettingRow label="能力"><Button variant="ghost" className="partner-value" disabled={!known} onClick={() => setPage('capabilities')}>{known ? capabilityLine(apps, skills, connectors) : '读取中'}<Icon name="chevronRight" size={14} /></Button></SettingRow>
-          <SettingRow label="主模型">{route ? <>
+          <SettingRow label="模型">{route ? <>
             <EngineSelect catalog={models.value.catalog} route={route} onChange={route => change({ route })} />
             <ModelSelect catalog={models.value.catalog} route={route} onChange={route => change({ route })} />
             {detail?.efforts.length !== 0 && <EffortSelect detail={detail} route={route} onChange={route => change({ route })} />}

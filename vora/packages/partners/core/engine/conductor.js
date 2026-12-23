@@ -550,7 +550,7 @@ export class PartnerConductor {
     const message = this.registry.appendMessage(sessionId, { clientId, role: 'user', content, source: 'user' })
     this.emit(chatId, { type: 'message', message })
     // Ready by the time there is something to do; a failure shows when there is.
-    this.open(chatId).catch(error => this.report(error, '打开主模型的会话失败'))
+    this.open(chatId).catch(error => this.report(error, '打开工作模型的会话失败'))
     this.lane(chatId).take(message, zone)
     return { clientId, duplicate: false }
   }
@@ -630,7 +630,7 @@ export class PartnerConductor {
     const state = this.liveOf(chatId)
     if (state) return this.pump(state)
     this.open(chatId).then(opened => this.pump(opened), error => {
-      this.report(error, '打开主模型的会话失败')
+      this.report(error, '打开工作模型的会话失败')
       const route = this.routeFor(this.registry.session(sessionId))
       this.appendEvent({ chatId, sessionId }, route, { clientId: `send-failed:${randomUUID()}`, role: 'error', content: { kind: 'send-failed', clientId: null, message: error?.message ?? String(error) } })
       this.setQueueHold(chatId, sessionId, true, QUEUE_HOLDS.deliveryFailed)

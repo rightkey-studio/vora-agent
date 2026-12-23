@@ -1,5 +1,7 @@
 /* The tasks of a partner that keeps talking, in the queue panel's own rows. */
-.pc-tasks{padding:4px 4px 4px 12px;container-type:inline-size}
+.pc-tasks{gap:0;padding:4px 4px 4px 12px;container-type:inline-size}
+.pc-tasks .pc-queue-head{gap:4px}
+.pc-tasks .pc-queue-title{flex:none}
 .pc-task{display:flex;flex:1;align-items:center;gap:8px;min-width:0;min-height:32px;padding:0;border:0;background:transparent;color:var(--pc-t2);font-size:var(--vora-text);text-align:left}
 .pc-task>.pc-queue-text{color:var(--pc-t1)}
 .pc-task:hover{color:var(--pc-t1)}

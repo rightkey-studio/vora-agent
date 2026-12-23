@@ -4,17 +4,17 @@
  */
 import React, { useId, useState } from 'react'
 import { Icon } from '../icons/index.jsx'
-import { Button, Input, Tooltip } from './index.jsx'
+import { Button, HelpTip, Input, Tooltip } from './index.jsx'
 import './settings.css'
 
 const classes = (...values) => values.filter(Boolean).join(' ')
 
-/** @param {object} props `title` names the group, `hint` is one line under it and `action` sits at the right of the title. */
-export function SettingGroup({ title, hint, action, className, children, ...props }) {
+/** @param {object} props `title` names the group, `help` explains it behind a question mark, `hint` is one line under it and `action` sits at the right of the title. */
+export function SettingGroup({ title, help, hint, action, className, children, ...props }) {
   const id = useId()
   return <section className={classes('setting-group', className)} aria-labelledby={title ? id : undefined} {...props}>
     {title && <header>
-      <div><h3 id={id}>{title}</h3>{hint && <small>{hint}</small>}</div>
+      <div><div className="setting-group-title"><h3 id={id}>{title}</h3>{help && <HelpTip label={title}>{help}</HelpTip>}</div>{hint && <small>{hint}</small>}</div>
       {action && <div className="setting-group-action">{action}</div>}
     </header>}
     {children}
