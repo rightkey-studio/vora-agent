@@ -33,12 +33,15 @@ export function Toast({ children, ...props }) {
   return <Notice.Root className="vora-toast" {...props}><Notice.Description>{children}</Notice.Description></Notice.Root>
 }
 
+// React sets no attribute for autoFocus; the dialog around the control looks for this one.
+const startsFocused = props => props.autoFocus ? { 'data-autofocus': '' } : null
+
 /** Button preserving the focused element during pending work. */
 export const Button = forwardRef(function Button({ variant = 'secondary', size = 'md', className, children, busy, onClick, ...props }, ref) {
   const provided = useContext(Notify)
   const blocked = busy || props['aria-disabled'] === 'true' || props['aria-disabled'] === true
   const node = <button type="button" ref={ref} className={classes('vora-button', className)}
-    data-variant={variant} data-size={size} {...props} aria-busy={busy || undefined}
+    data-variant={variant} data-size={size} {...props} {...startsFocused(props)} aria-busy={busy || undefined}
     aria-disabled={blocked || undefined} onClick={blocked ? event => event.preventDefault() : onClick}>{children}{busy && <span className="vora-spinner" aria-hidden="true" />}</button>
   // An icon-only button always explains itself; one already inside a Tooltip or menu trigger carries data-state.
   return provided && size === 'icon' && props['aria-label'] && props['data-state'] === undefined && !props.disabled
@@ -47,12 +50,12 @@ export const Button = forwardRef(function Button({ variant = 'secondary', size =
 
 /** Single-line field with standard DOM value and focus handling. */
 export const Input = forwardRef(function Input({ className, ...props }, ref) {
-  return <input ref={ref} className={classes('vora-input', className)} {...props} />
+  return <input ref={ref} className={classes('vora-input', className)} {...props} {...startsFocused(props)} />
 })
 
 /** Multiline field for settings and detail forms. */
 export const Textarea = forwardRef(function Textarea({ className, ...props }, ref) {
-  return <textarea ref={ref} className={classes('vora-input', className)} {...props} />
+  return <textarea ref={ref} className={classes('vora-input', className)} {...props} {...startsFocused(props)} />
 })
 
 /** Keycaps for one shortcut, e.g. `['⌘', 'N']`. */
@@ -156,6 +159,14 @@ export function Dialog({ open, onOpenChange, title, headerAction, description, c
       <Modal.Content className={classes('vora-dialog', className)} onInteractOutside={event => event.preventDefault()}
         {...(!dismissible && { onEscapeKeyDown: event => event.preventDefault() })}
         {...(!description && { 'aria-describedby': undefined })}
+        // Over another dialog, that one takes the focus back from an autoFocus control before this one holds it.
+        onOpenAutoFocus={event => {
+          const first = event.currentTarget.querySelector('[data-autofocus]')
+          if (first) {
+            event.preventDefault()
+            first.focus({ preventScroll: true })
+          }
+        }}
         onCloseAutoFocus={event => {
           if (!trigger && focus.current?.isConnected) {
             event.preventDefault()

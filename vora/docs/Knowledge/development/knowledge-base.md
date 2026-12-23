@@ -3348,3 +3348,11 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 根因：在 `onOpenAutoFocus` 里记录“原来的焦点”太晚了。带 `autoFocus` 的字段在内容挂载时已经拿走焦点，记下来的是弹窗里的字段，关闭后它已不存在。
 - 规则：在 `open` 变为真的那次渲染里记录 `document.activeElement`，此时内容还没有挂载。
 - 回归验证：`node --test vora/packages/ui/index.test.mjs`。
+
+## KB-344：弹窗叠在弹窗上时，`autoFocus` 会被下层抢回，jsdom 测不出来
+
+- 适用范围为公用 [Dialog](../../../packages/ui/index.jsx) 的嵌套弹窗。在 macOS arm64 的打包应用里验证，Windows 未验证。
+- 症状：从设置里打开的弹窗，焦点落在右上角的关闭按钮，而不是写了 `autoFocus` 的输入框。单独打开的弹窗正常。
+- 根因：内容挂载时下层弹窗的焦点限制还在生效。Chromium 里它在 `focusout` 时就把焦点抢回，新字段收不到 `focusin`；随后上层弹窗自己找第一个可聚焦元素，找到的是关闭按钮。jsdom 的事件顺序不同，用 `onFocus` 记录目标的修法在单测里通过，在真实应用里无效。
+- 规则：字段用 `data-autofocus` 标记，由上层弹窗在 `onOpenAutoFocus` 里聚焦它，不依赖挂载时的焦点事件。焦点类的修复必须在打包应用里再看一次。
+- 回归验证：`node --test vora/packages/ui/index.test.mjs`。

@@ -23,7 +23,7 @@ registerHooks({
 })
 const { act, createElement: h } = await import('react')
 const { createRoot } = await import('react-dom/client')
-const { UIProvider, Composer, Button, Dialog, Message, Select, ToolCard } = await import('./index.jsx')
+const { UIProvider, Composer, Button, Dialog, Input, Message, Select, ToolCard } = await import('./index.jsx')
 
 test('the composer preserves composition and modified Enter and submits ordinary Enter once', async () => {
   const root = createRoot(document.querySelector('main'))
@@ -90,5 +90,20 @@ test('closing a dialog whose field takes the focus on mount returns it to the co
   // The focus is handed back once the content has left.
   for (let i = 0; i < 100 && document.activeElement === document.body; i++) await act(() => new Promise(done => setTimeout(done, 10)))
   assert.equal(document.activeElement.id, 'opener')
+  await act(() => root.unmount())
+})
+
+test('a field with autoFocus keeps the focus in a dialog opened over another', async () => {
+  const root = createRoot(document.querySelector('main'))
+  const page = inner => h(UIProvider, null, h(Dialog, { open: true, title: '设置', onOpenChange() {} },
+    h('button', { id: 'edit' }, '编辑'),
+    h(Dialog, { open: inner, title: '编辑', onOpenChange() {} }, h('input', { id: 'first' }), h(Input, { id: 'wanted', autoFocus: true }))))
+  await act(() => root.render(page(false)))
+  document.getElementById('edit').focus()
+  await act(() => root.render(page(true)))
+  assert.equal(document.activeElement.id, 'wanted')
+  await act(() => root.render(page(false)))
+  await act(() => new Promise(resolve => setTimeout(resolve, 20)))
+  assert.equal(document.activeElement.id, 'edit')
   await act(() => root.unmount())
 })
