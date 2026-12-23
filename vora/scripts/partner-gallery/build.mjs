@@ -6,15 +6,33 @@ import { join, resolve } from 'node:path'
 // is one generated 1024px picture (prompts.md). FACES is the gallery in the
 // order the picker shows it: the id a profile stores, which is also the file,
 // the name, and the square kept of it (left, top, side), tight on the head
-// while its ears stay inside the round avatar. Needs cwebp (libwebp).
+// while hair and ears stay inside the round avatar. A partner template
+// (apps/client/partners/templates.mjs) wears the face of its own id. Pictures
+// here without a row are kept but not shipped. Needs cwebp (libwebp).
 //
 //   node scripts/partner-gallery/build.mjs
 const FACES = [
-  ['shiba', '柴犬', [0, 0, 1024]],
-  ['tabby', '虎斑猫', [100, 40, 920]],
-  ['red-panda', '小熊猫', [0, 0, 1024]],
-  ['otter', '海獭', [0, 0, 1024]],
-  ['rabbit', '小兔子', [70, 40, 900]],
+  ['clara', '苏可颂', [76, 0, 820]],
+  ['qingci', '沈青瓷', [102, 0, 820]],
+  ['claire', '叶知微', [76, 0, 820]],
+  ['rhea', '程骁', [84, 0, 820]],
+  ['yan', '谢清晏', [80, 0, 820]],
+  ['sera', '顾冷', [50, 0, 820]],
+  ['pip', '阿冲', [60, 40, 880]],
+  ['kai', '陈野', [70, 0, 820]],
+  ['vera', '周明澈', [76, 0, 820]],
+  ['nora', '许雾', [76, 0, 820]],
+  ['earl', '灰爵士', [80, 0, 860]],
+  ['kira', '陆飒', [90, 0, 820]],
+  ['mila', '温禾', [76, 0, 820]],
+  ['julian', '季书白', [80, 0, 820]],
+  ['theo', '老乔', [100, 0, 820]],
+  ['mochi', '阿柴', [120, 0, 860]],
+  ['chico', '豆丁', [65, 0, 840]],
+  ['watson', '华生先生', [90, 60, 840]],
+  ['sable', '影', [100, 0, 820]],
+  ['pearl', '露丝', [85, 20, 900]],
+  ['lulu', '奶糖', [45, 30, 920]],
 ]
 const SIZE = 256
 

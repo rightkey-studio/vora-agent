@@ -315,12 +315,13 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       return {}
     },
     'partners/create': async payload => {
-      const choices = fields('partners/create', payload, ['name'], ['avatar', 'description', 'projects', 'disabledApps', 'disabledSkills', 'disabledConnectors', 'model'])
+      const choices = fields('partners/create', payload, ['name'], ['avatar', 'description', 'soul', 'projects', 'disabledApps', 'disabledSkills', 'disabledConnectors', 'model'])
       text(choices.name, '名字')
-      for (const [key, label] of [['avatar', '头像'], ['description', '简介']]) optionalText(choices[key], label)
+      for (const [key, label] of [['avatar', '头像'], ['description', '简介'], ['soul', '性格']]) optionalText(choices[key], label)
       for (const key of ['projects', 'disabledApps', 'disabledSkills', 'disabledConnectors']) if (choices[key] !== undefined) texts(choices[key], key)
       const model = choices.model === undefined ? undefined : fields('partners/create', choices.model, ['engine', 'provider', 'model'], ['reasoningEffort'])
       if (model) for (const [key, value] of Object.entries(model)) text(value, key)
+      if (choices.soul?.trim() === '') delete choices.soul
       return summary(await settings.create({ ...choices, model }))
     },
     'partners/profile': payload => profile(registry.get(partnerOf('partners/profile', payload).partnerId)),

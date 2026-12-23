@@ -13,6 +13,7 @@ import './partners.css'
 
 export const ABOUT = '它是谁，负责做什么'
 export const NAME_MAX = 40
+export const SOUL_HINT = '例如：说话直接，先给结论再讲理由'
 export const ABOUT_MAX = 500
 /** Words of a failed request as the user should read them. */
 export const reason = error => error?.message || String(error)
@@ -137,6 +138,14 @@ function Face({ partner, picture }) {
   return picture ? <span className="dshp-assistant-avatar"><img src={picture} alt="" draggable={false} /></span> : <PartnerAvatar partner={partner} />
 }
 
+/** A picture's own colours over the top of the dialog it is in, behind everything else there. */
+export function Ambience({ children }) {
+  const [panel, setPanel] = useState(null)
+  const place = useRef(null)
+  useLayoutEffect(() => setPanel(place.current.closest('[role=dialog]')), [])
+  return <span ref={place} hidden>{panel && createPortal(<div className="partner-ambience" aria-hidden="true">{children}</div>, panel)}</span>
+}
+
 /**
  * Portrait, name and the picture's own colours behind them.
  * @param {object} props `partner` carries `id`, `kind` and `avatar`; `picture` is a chosen image the Host does not have
@@ -146,10 +155,7 @@ export function Identity({ partner, picture, name, nameError, autoFocus, onAvata
   const [open, setOpen] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [panel, setPanel] = useState(null)
-  const root = useRef(null)
   const file = useRef(null)
-  useLayoutEffect(() => setPanel(root.current.closest('[role=dialog]')), [])
   const face = <Face partner={partner} picture={picture} />
   // Vora's own portrait is the default partner's empty avatar; no other partner has one to go back to.
   const faces = [...(partner.kind === 'default' ? [{ value: 'own', avatar: '', name: 'Vora 的头像' }] : []),
@@ -169,8 +175,8 @@ export function Identity({ partner, picture, name, nameError, autoFocus, onAvata
       await onUpload({ mediaType: chosen.type, data: url.slice(url.indexOf(',') + 1), url })
     })
   }
-  return <div ref={root} className="partner-identity">
-    {panel && createPortal(<div className="partner-ambience" aria-hidden="true">{face}</div>, panel)}
+  return <div className="partner-identity">
+    <Ambience>{face}</Ambience>
     <Popover.Root open={open} onOpenChange={next => { setOpen(next); setError('') }}>
       <Tooltip label="更换头像"><Popover.Trigger asChild><button type="button" className="partner-portrait" aria-label="更换头像">{face}<i><Icon name="edit" size={14} /></i></button></Popover.Trigger></Tooltip>
       <Popover.Portal><Popover.Content className="vora-pop vora-menu partner-faces" side="bottom" align="start" sideOffset={8} collisionPadding={12} aria-label="头像"

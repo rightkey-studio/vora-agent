@@ -6,6 +6,8 @@ import { pathToFileURL } from 'node:url'
 import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
 import { GALLERY } from '../packages/partners/core/partners/avatar-gallery.js'
+import { DEFAULT_SOUL } from '../packages/partners/core/partners/home.js'
+import { TEMPLATES, fromTemplate } from '../apps/client/partners/templates.mjs'
 import { createCheckEnvironment } from './isolated-environment.mjs'
 import { PNG, settingsRuntime, settle, until } from './partner-settings-fixture.mjs'
 
@@ -139,13 +141,41 @@ export async function checkSettingsClient() {
     // Creating: a name is all it needs, everything it could have starts on, and the model is the one new tasks take.
     await act(async () => root.render(h(Page)))
     await click($('.page-create'))
-    await until(() => $('.partner-value:not([disabled])') && $('[aria-label="工作模型"]'), 'the new partner dialog')
+    const value = label => byText('.partner-choices .setting-row', new RegExp('^' + label))?.querySelector('.partner-value')
+    await until(() => value('能力')?.disabled === false && $('[aria-label="工作模型"]'), 'the new partner dialog')
     const create = () => $('.partner-submit')
     assert.equal(document.activeElement, $('.partner-name'), 'typing goes into the name')
     assert.ok(create().disabled, 'nothing to create without a name')
-    assert.equal($('.partner-value').textContent, '2 个应用、3 项技能、2 个连接器')
+    assert.equal(value('能力').textContent, '2 个应用、3 项技能、2 个连接器')
     assert.match($('[aria-label="工作模型"]').textContent, /桩模型甲/)
     assert.ok(!$('[aria-label="思考强度"]'), 'a model without efforts offers none')
+    // A template fills in who the partner is; Esc leaves the templates, not the form.
+    await click(button('模板'))
+    await until(() => $('.partner-templates'), 'the templates')
+    const templates = () => $$('.partner-templates [data-template]')
+    assert.equal(templates().length, TEMPLATES.length)
+    await key(document.activeElement, 'Escape')
+    await until(() => !$('.partner-templates'), 'back at the form')
+    assert.equal($('.partner-name').value, '')
+    await click(button('模板'))
+    await until(() => $('.partner-templates'), 'the templates again')
+    await click(byText('.partner-templates .vora-segmented [role="radio"]', '开发'))
+    assert.deepEqual(templates().map(row => row.dataset.template), TEMPLATES.filter(row => row.group === 'build').map(row => row.id))
+    await act(async () => templates()[0].focus())
+    await key(templates()[0], 'ArrowDown')
+    assert.equal(templates()[1].getAttribute('aria-checked'), 'true')
+    assert.equal(document.activeElement, templates()[1])
+    const chosen = fromTemplate(TEMPLATES.find(row => row.id === templates()[1].dataset.template))
+    assert.equal($('.partner-template h3').textContent, chosen.name)
+    await click($('.partner-templates .partner-submit'))
+    await until(() => !$('.partner-templates'), 'the form filled in')
+    assert.equal($('.partner-name').value, chosen.name)
+    assert.equal($('[aria-label="它是谁，负责做什么"]').value, chosen.description)
+    assert.equal(value('性格').textContent, '已填写')
+    await click(value('性格'))
+    assert.equal($('[aria-label="性格与说话习惯"]').value, chosen.soul)
+    await key(document.activeElement, 'Escape')
+    await until(() => value('性格'), 'back at the form')
     // A held name is refused on the name, and what was filled in stays.
     await type($(`[aria-label="它是谁，负责做什么"]`), 'hx-新建时写的简介')
     for (const name of [' vora', 'ＶＯＲＡ']) {
@@ -161,7 +191,7 @@ export async function checkSettingsClient() {
     // Projects are linked as chips; an App switched off takes its skill along.
     assert.deepEqual((await menu(button('关联项目'), 'hx-项目甲')).toSorted(), ['hx-项目乙', 'hx-项目甲', '新建项目…'].toSorted())
     assert.equal($('.link-chip').textContent, 'hx-项目甲')
-    await click($('.partner-value'))
+    await click(value('能力'))
     await click(switchOf('应用乙'))
     await click(byText('[role="radio"]', '技能'))
     assert.deepEqual($$('.partner-capabilities [role="switch"]').map(element => element.getAttribute('aria-label')).sort(), ['hx-app-a-skill', 'hx-shared-skill'])
@@ -174,7 +204,7 @@ export async function checkSettingsClient() {
     // Esc leaves the capabilities, not the dialog.
     await key(document.activeElement, 'Escape')
     await until(() => $('.partner-value'), 'back at the form')
-    assert.equal($('.partner-value').textContent, '1 个应用、1 项技能、1 个连接器')
+    assert.equal(value('能力').textContent, '1 个应用、1 项技能、1 个连接器')
     await choose('工作模型', '桩模型乙')
     await until(() => $('[aria-label="思考强度"]')?.textContent.includes('低'), 'the efforts of the chosen model, on its default')
     await choose('思考强度', '高')
@@ -195,6 +225,8 @@ export async function checkSettingsClient() {
     assert.match(partner.avatar, /^gallery:[a-z-]+$/, 'a face is chosen for it')
     assert.equal(partner.description, 'hx-新建时写的简介')
     assert.equal(partner.version, 1, 'creating is one profile version')
+    assert.equal(partner.avatar, chosen.avatar)
+    assert.equal(registry.home(partner.id).readSoul(), chosen.soul, 'the personality of the template is its SOUL.md')
     assert.deepEqual(linked(partner.id).sort(), ['hx-新项目', 'hx-项目甲'])
     const created = registry.capabilities(partner.id)
     assert.deepEqual([created.apps.disabled, created.skills.disabled, created.connectors.disabled], [['hx-app-b'], ['hx-shared-skill'], ['hx-notion']])
@@ -302,9 +334,8 @@ export async function checkSettingsClient() {
     await openPage('环境')
     await until(() => registry.get(partner.id).description === 'hx-界面里写的简介', 'the description saved on leaving the page')
     await openPage('资料')
-    // The text a partner starts with is the model's; the user sees that nothing is written yet, and clearing restores it.
-    const untouched = fs.readFileSync(join(home, 'SOUL.md'), 'utf8')
-    assert.equal(input('性格与说话习惯').value, '')
+    // The personality of its template can be edited; clearing it leaves the packaged text, which is the model's and shows as empty.
+    assert.equal(input('性格与说话习惯').value, chosen.soul)
     await type(input('性格与说话习惯'), 'hx-界面里改的性格：先听再说。')
     await closeSettings()
     await until(() => fs.readFileSync(join(home, 'SOUL.md'), 'utf8') === 'hx-界面里改的性格：先听再说。', 'SOUL.md written on closing')
@@ -313,7 +344,8 @@ export async function checkSettingsClient() {
     await until(() => field('性格与说话习惯') && input('性格与说话习惯').value, 'the saved text')
     await type(input('性格与说话习惯'), '')
     await blur(input('性格与说话习惯'))
-    await until(() => fs.readFileSync(join(home, 'SOUL.md'), 'utf8') === untouched, 'the starting text back')
+    await until(() => fs.readFileSync(join(home, 'SOUL.md'), 'utf8') === DEFAULT_SOUL, 'the packaged text back')
+    assert.equal(input('性格与说话习惯').value, '')
     // An edit made elsewhere meanwhile is not overwritten: the newest shows, and saving again goes through.
     await act(async () => { registry.update(partner.id, { soul: 'hx-别处改的性格' }) })
     await type(input('简介'), 'hx-撞上了')

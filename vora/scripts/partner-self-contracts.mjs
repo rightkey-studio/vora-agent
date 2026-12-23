@@ -70,11 +70,11 @@ export async function checkSelfContracts() {
     assert.doesNotMatch(conductor.prompt(eva.id).persona, /profile-description/, 'an empty description adds nothing')
 
     // A gallery face becomes a file; default clears the avatar again.
-    result = await update({ avatar: 'tabby' })
-    assert.equal(registry.get(custom.id).avatar, 'gallery:tabby')
+    result = await update({ avatar: 'mochi' })
+    assert.equal(registry.get(custom.id).avatar, 'gallery:mochi')
     assert.equal(result.profile.avatar.kind, 'gallery')
-    assert.equal(result.profile.avatar.name, '虎斑猫')
-    assert.equal(fs.readFileSync(result.profile.avatar.path).toString('base64'), galleryFace('tabby').data, 'the file is the face the interface shows')
+    assert.equal(result.profile.avatar.name, '阿柴')
+    assert.equal(fs.readFileSync(result.profile.avatar.path).toString('base64'), galleryFace('mochi').data, 'the file is the face the interface shows')
     await update({ avatar: 'default' })
     assert.equal(registry.get(custom.id).avatar, '')
     assert.equal(fs.existsSync(result.profile.avatar.path), false, 'a face no longer used is pruned')

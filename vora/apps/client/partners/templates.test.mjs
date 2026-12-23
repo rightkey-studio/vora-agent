@@ -1,0 +1,38 @@
+/** The partner templates: every one is whole, wears its own face and leaves its name to the partner. */
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { GALLERY } from '../../../packages/partners/core/partners/avatar-gallery.js'
+import { assertAvatarValue } from '../../../packages/partners/core/partners/avatars.js'
+import { GROUPS, TEMPLATES, findTemplates, fromTemplate } from './templates.mjs'
+
+// The form's limits (parts.jsx).
+const NAME_MAX = 40
+const ABOUT_MAX = 500
+
+const named = rows => rows.map(({ id, name }) => id + ' ' + name).toSorted()
+
+test('templates and gallery faces are the same partners under the same names', () => {
+  assert.deepEqual(named(TEMPLATES), named(GALLERY))
+})
+
+test('the form takes a whole partner from any template, and the name stays out of its personality', () => {
+  for (const template of TEMPLATES) {
+    const { name, avatar, description, soul } = fromTemplate(template)
+    assert.ok(name && name.length <= NAME_MAX, name)
+    assert.ok(description.length <= ABOUT_MAX, name)
+    assert.equal(assertAvatarValue(avatar), avatar)
+    assert.match(soul, /^你是一.+\n\n性格：.+\n说话习惯：.+$/, name)
+    // In a personality 「你」 is the partner, so these lines never mean the user by it.
+    assert.doesNotMatch(template.personality + template.tone, /你/, name)
+    if (name.length > 1) assert.ok(!soul.includes(name), name + ' may be renamed')
+    assert.ok(template.greeting && template.strengths.length && template.tasks.length, name)
+  }
+})
+
+test('each group has partners, and a search narrows within the group', () => {
+  assert.deepEqual(findTemplates('', '').map(row => row.id), GROUPS.map(row => row.id))
+  assert.equal(findTemplates('', '').flatMap(row => row.templates).length, TEMPLATES.length)
+  assert.deepEqual(findTemplates('build', '').map(row => row.id), ['build'])
+  assert.deepEqual(findTemplates('', ' 报错  根因 ').flatMap(row => row.templates.map(item => item.id)), ['kai'])
+  assert.deepEqual(findTemplates('create', '报错'), [])
+})

@@ -147,7 +147,7 @@ const validators = {
   'host/status': empty,
   'partners/list': empty,
   'partners/create': shape({ name: id }, {
-    avatar: text, description: text, projects: list(id), disabledApps: list(id), disabledSkills: list(id, 512), disabledConnectors: list(id),
+    avatar: text, description: text, soul: text, projects: list(id), disabledApps: list(id), disabledSkills: list(id, 512), disabledConnectors: list(id),
     model: shape({ engine, provider: id, model: id }, { reasoningEffort: id }),
   }),
   'partners/chat': shape(chat, { beforeSeq: positive }),
