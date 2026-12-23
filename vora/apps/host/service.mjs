@@ -50,6 +50,8 @@ export async function createService({ ctx, home, runtime, emit = () => {}, onInt
   const state = openState(home)
   const subscriptions = new Map()
   const pending = new Set()
+  // Messages on their way into a conversation, by the client's ID for them.
+  const sends = new Map()
   const lifetime = new AbortController()
   const workspaces = () => ctx.get('workspaceRegistry').list()
   const taskFolders = chatId => {
@@ -117,6 +119,23 @@ export async function createService({ ctx, home, runtime, emit = () => {}, onInt
     const queued = registry.queue(id).inputs.some(input => input.clientId === clientId)
     return { chatId, clientId, status: row?.role === 'user' ? 'accepted' : queued ? 'queued' : 'unknown' }
   }
+  async function deliver(operation, payload, signal) {
+    const { chatId } = payload
+    const steering = operation === 'partners/steer'
+    const first = state.reserve(steering ? { ...payload, steering } : payload)
+    if (status(payload).status !== 'unknown') return { clientId: payload.clientId, duplicate: true }
+    if (!first) throw failure('unknown-outcome')
+    watch(chatId)
+    setModel?.(registry, conductor.sessionIdOf(chatId))
+    try {
+      const result = steering ? await conductor.steer(chatId, payload) : await rpc(operation, payload, signal)
+      if (signal.aborted) throw failure('unknown-outcome')
+      return result
+    } catch (error) {
+      if (signal.aborted || status(payload).status !== 'unknown') throw failure('unknown-outcome')
+      throw error
+    }
+  }
   async function execute(operation, payload, signal) {
     const { chatId } = payload
     if (operation === 'workspace/changes' || operation === 'workspace/changes/diff') {
@@ -151,7 +170,10 @@ export async function createService({ ctx, home, runtime, emit = () => {}, onInt
     if (operation.startsWith('automation/')) return automation.request(operation, payload, { signal })
     switch (operation) {
       case 'partners/file': return { data: conductor.chat(chatId).attachments().readFile({ id: payload.id }).toString('base64') }
-      case 'partners/status': return status(payload)
+      case 'partners/status':
+        // A message still on its way settles first, so `unknown` means the conversation does not have it.
+        if (status(payload).status === 'unknown') await sends.get(payload.clientId)
+        return status(payload)
       case 'navigation/get': return state.getNavigation()
       case 'navigation/set': return state.saveNavigation(payload)
       case 'draft/get': return state.getDraft(chatId)
@@ -200,20 +222,10 @@ export async function createService({ ctx, home, runtime, emit = () => {}, onInt
         break
       case 'partners/steer':
       case 'partners/send': {
-        const steering = operation === 'partners/steer'
-        const first = state.reserve(steering ? { ...payload, steering } : payload)
-        if (status(payload).status !== 'unknown') return { clientId: payload.clientId, duplicate: true }
-        if (!first) throw failure('unknown-outcome')
-        watch(chatId)
-        setModel?.(registry, conductor.sessionIdOf(chatId))
-        try {
-          const result = steering ? await conductor.steer(chatId, payload) : await rpc(operation, payload, signal)
-          if (signal.aborted) throw failure('unknown-outcome')
-          return result
-        } catch (error) {
-          if (signal.aborted || status(payload).status !== 'unknown') throw failure('unknown-outcome')
-          throw error
-        }
+        const { clientId } = payload
+        const delivery = deliver(operation, payload, signal)
+        if (!sends.has(clientId)) sends.set(clientId, delivery.then(() => {}, () => {}).finally(() => sends.delete(clientId)))
+        return delivery
       }
     }
     if (!isPartnerEndpoint(operation)) throw failure('unsupported-operation')

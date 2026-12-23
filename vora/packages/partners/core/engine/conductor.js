@@ -42,7 +42,16 @@ export const QUEUE_HOLDS = Object.freeze({
   deliveryFailed: 'delivery-failed',
   rebuild: 'rebuild',
   hostRestart: 'host-restart',
+  // Another program has the engine session open; also the engines' error code for it.
+  threadInUse: 'thread-in-use',
 })
+
+// The name of the conversation that goes on where `title` stopped: 「… · 续」, then 「… · 续 2」.
+function continuedTitle(title) {
+  const [, base, count] = /^(.*?)(?: · 续(?: (\d+))?)?$/u.exec(title)
+  const next = base === title ? '' : ` ${Number(count ?? 1) + 1}`
+  return `${[...(base || '对话')].slice(0, 70).join('')} · 续${next}`
+}
 
 // Drives every chat through an engine. A chat is a partner's canonical
 // session, named by the partner's ID, or a task (the user's own work in a
@@ -435,10 +444,9 @@ export class PartnerConductor {
 
   // What the engine session of `partnerId` (null: the plain Agent) is told of the timeline so far. `speakerId` gave the
   // latest replies: someone else while the conversation changes hands.
-  handoff(sessionId, reason, partnerId, speakerId = partnerId) {
-    const messages = this.registry.messages(sessionId)
+  handoff(sessionId, reason, partnerId, speakerId = partnerId, { messages = this.registry.messages(sessionId), record } = {}) {
     if (!this.registry.isTask(sessionId)) return buildHandoff(messages, { reason })
-    return buildHandoff(messages, { reason, subject: partnerId ? 'thread' : 'task', name: this.face(speakerId)?.name })
+    return buildHandoff(messages, { reason, subject: partnerId ? 'thread' : 'task', name: this.face(speakerId)?.name, record })
   }
 
   // The name the user chose a waiting switch's model by, when the switch goes to that model.
@@ -510,8 +518,9 @@ export class PartnerConductor {
   }
 
   // Sending queues the input before the engine session is even open, so it
-  // is kept (and shown) however long opening takes or if it fails; it is
-  // dispatched at once when the session is idle. With no engine to run the
+  // is kept (and shown) however long opening takes or if it fails (pumpChat);
+  // it is dispatched at once when the session is idle. A voice task fails with
+  // the opening, since its call waits for the turn. With no engine to run the
   // session at all, the input is refused instead. A held queue keeps earlier
   // inputs from going out unasked; a send into a held queue with nothing else
   // waiting is the user carrying on, so it goes. `timeZone` is the zone of the
@@ -534,7 +543,8 @@ export class PartnerConductor {
       if (paused && inputs.length === 1 && !this.liveOf(chatId)?.busy) this.setPaused(sessionId, false)
       this.emit(chatId, { type: 'queue', queue: this.queue(chatId) })
     }
-    this.pump(await this.open(chatId))
+    const failure = await this.pumpChat(chatId, sessionId)
+    if (failure && voice) throw failure
     return { clientId, duplicate }
   }
 
@@ -625,16 +635,76 @@ export class PartnerConductor {
     return { input, ahead, paused: this.registry.queue(sessionId).paused }
   }
 
-  // Sends on what waits, opening the session first if it is not. One that cannot open holds the queue and says why.
-  pumpChat(chatId, sessionId) {
-    const state = this.liveOf(chatId)
-    if (state) return this.pump(state)
-    this.open(chatId).then(opened => this.pump(opened), error => {
+  // Sends on what waits, opening the session first if it is not. One that cannot open holds the queue, says why (in the
+  // timeline, or as the reason of the hold while another program has the session) and resolves with the error.
+  async pumpChat(chatId, sessionId) {
+    let state = this.liveOf(chatId)
+    try {
+      state ??= await this.open(chatId)
+    } catch (error) {
       this.report(error, '打开工作模型的会话失败')
+      if (error?.code === QUEUE_HOLDS.threadInUse) {
+        this.setQueueHold(chatId, sessionId, true, QUEUE_HOLDS.threadInUse)
+        return error
+      }
       const route = this.routeFor(this.registry.session(sessionId))
       this.appendEvent({ chatId, sessionId }, route, { clientId: `send-failed:${randomUUID()}`, role: 'error', content: { kind: 'send-failed', clientId: null, message: error?.message ?? String(error) } })
       this.setQueueHold(chatId, sessionId, true, QUEUE_HOLDS.deliveryFailed)
+      return error
+    }
+    this.pump(state)
+    return null
+  }
+
+  // What a task could not hand to an engine session another program holds, and the timeline before it: the inputs that
+  // wait, or the message whose turn was refused.
+  refusedInputs(taskId) {
+    const messages = this.registry.messages(taskId)
+    const { inputs } = this.registry.queue(taskId)
+    if (this.holdReasons.get(taskId) === QUEUE_HOLDS.threadInUse && inputs.length) return { inputs, messages }
+    const last = messages.at(-1)
+    if (last?.content.kind !== 'turn-failed' || last.content.code !== QUEUE_HOLDS.threadInUse) throw new PartnerError('not-held', '这个对话没有被其他程序占用')
+    const at = messages.findLastIndex(message => message.role === 'user')
+    return { inputs: [{ clientId: messages[at].clientId, content: messages[at].content }, ...inputs], messages: messages.slice(0, at) }
+  }
+
+  // Another program holds the task's engine session, so the work goes on in a new conversation in the same place, on the
+  // same route and with the same partner. It is told the history and where the full record is, and takes what waits; the
+  // original keeps its engine session, and each names the other in its timeline.
+  async continueInNew(taskId) {
+    this.registry.task(taskId)
+    this.assertSendable(taskId)
+    this.refusedInputs(taskId)
+    const { engine, engineSessionId } = this.registry.session(taskId)
+    let record = null
+    try {
+      record = await this.engine(engine).record?.(engineSessionId) ?? null
+    } catch (error) {
+      this.report(error, '查找原对话的记录失败')
+    }
+    const { id, note, first } = this.registry.db.transaction(() => {
+      const from = this.registry.task(taskId)
+      const { inputs, messages } = this.refusedInputs(taskId)
+      const route = this.nextRoute(from)
+      const task = this.registry.createTask({ kind: from.taskKind, projectId: from.projectId, title: continuedTitle(from.title), route })
+      if (from.partnerId) this.registry.assignTask(task.id, from.partnerId)
+      const note = this.registry.appendMessage(taskId, { role: 'notice', source: 'host', engine: route.engine, content: { kind: 'continued-in', chatId: task.id, title: task.title } })
+      const handoff = this.handoff(taskId, 'continued', from.partnerId, from.partnerId, { messages, record }).text
+      const first = this.registry.appendMessage(task.id, { role: 'agent_switch', source: 'host', engine: route.engine, content: { reason: 'continued', from: { chatId: taskId, title: from.title }, handoff, route } })
+      const [source, target] = [this.chat(taskId).attachments(), this.chat(task.id).attachments()]
+      for (const { id: inputId, clientId, content, timeZone } of inputs) {
+        for (const image of content.images ?? []) target.save({ ...image, data: source.read(image) })
+        for (const file of content.files ?? []) target.saveFile({ ...file, data: source.readFile(file).toString('base64') })
+        this.registry.enqueueInput(task.id, { clientId, content, timeZone })
+        this.registry.removeInput(taskId, inputId)
+      }
+      return { id: task.id, note, first }
     })
+    this.emit(taskId, { type: 'message', message: note })
+    this.setQueueHold(taskId, taskId, false)
+    this.emit(id, { type: 'message', message: first })
+    void this.pumpChat(id, id)
+    return { id }
   }
 
   // The user said more about the task under way. An engine that takes nothing into a running turn does it right after.
@@ -953,7 +1023,15 @@ export class PartnerConductor {
   }
 
   async resumeQueue(chatId) {
-    const state = await this.writable(chatId)
+    let state
+    try {
+      state = await this.writable(chatId)
+    } catch (error) {
+      const sessionId = this.sessionOf(chatId)
+      if (error?.code !== QUEUE_HOLDS.threadInUse || this.holdReasons.get(sessionId) === QUEUE_HOLDS.threadInUse) throw error
+      this.setQueueHold(chatId, sessionId, true, QUEUE_HOLDS.threadInUse)
+      return this.queue(chatId)
+    }
     this.setQueueHold(chatId, state.sessionId, false)
     this.pump(state)
     return this.queue(state.chatId)

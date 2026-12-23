@@ -152,6 +152,9 @@ function withFiles(words, files) {
 
 const isMissingRollout = (error, threadId) => error?.code === -32600 && error.message === `codex app-server thread/resume error -32600: no rollout found for thread id ${threadId}`
 
+// Codex lets one process write to a thread; the ChatGPT app keeps the one it shows until it quits.
+const isThreadInUse = (error, threadId) => error?.code === -32600 && error.message === `codex app-server thread/resume error -32600: thread ${threadId} already has an active writer`
+
 const text = value => ({ type: 'text', text: value, text_elements: [] })
 
 const CANCELLED = Symbol('cancelled')
@@ -306,6 +309,7 @@ class CodexEngineHandle {
       this.unsubscribe?.()
       this.unsubscribe = null
       if (isMissingRollout(error, this.id)) throw new EngineError('native-missing', 'ChatGPT 对话已不存在', { cause: error })
+      if (isThreadInUse(error, this.id)) throw new EngineError('thread-in-use', '这个对话仍在 ChatGPT 或 Codex 中使用，请先完全退出', { cause: error })
       throw error
     }
     this.loaded = true
@@ -964,6 +968,12 @@ export class CodexEngine {
       throw error
     }
     return handle
+  }
+
+  // Where Codex keeps the thread's record; readable while another process writes to it.
+  async record(nativeId) {
+    const { thread } = await this.host.request(Method.ThreadRead, { threadId: nativeId }, { timeoutMs: this.timeouts.control })
+    return thread.path ?? null
   }
 
   async listModels() {

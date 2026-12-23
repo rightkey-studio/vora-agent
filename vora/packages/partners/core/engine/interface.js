@@ -232,7 +232,8 @@
  * @property {string} id
  * @property {EngineCapabilities} capabilities
  * @property {(spec: EngineSessionSpec) => Promise<EngineHandle>} start - a new native session.
- * @property {(spec: EngineSessionSpec, nativeId: string) => Promise<EngineHandle>} resume - throws `native-missing` when the native session is gone.
+ * @property {(spec: EngineSessionSpec, nativeId: string) => Promise<EngineHandle>} resume - throws `native-missing` when the native session is gone, and `thread-in-use` while another program holds it.
+ * @property {(nativeId: string) => Promise<string | null>} [record] - the file with the native session's full record, for an engine whose sessions other programs can hold.
  * @property {() => Promise<EngineCatalog>} catalog
  * @property {(route: EngineRoute) => Promise<EngineModelDetails>} describeModel
  * @property {() => Promise<EngineWorkMode[]>} workModes

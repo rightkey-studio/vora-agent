@@ -28,17 +28,25 @@ export function recovery(content) {
 }
 
 /**
- * Map a persisted `turn-failed` error payload to a title, the recovery time when the
+ * Map a persisted `turn-failed` error payload to a title, what else helps or the recovery time when the
  * provider gave one (`hint`, otherwise empty), and a one-click recovery action. Returns `null` when the code is unrecognized so
  * the caller falls back to the raw error line.
  * @param {{ kind?: string, code?: string, message?: string } | null | undefined} content
  * @param {string | null | undefined} engine
- * @returns {{ kind: 'quota' | 'rate-limit' | 'credential' | 'sign-in', title: string, hint: string, action: { id: 'switch-model' | 'setup' | 'engines', label: string } } | null}
+ * @returns {{ kind: 'quota' | 'rate-limit' | 'credential' | 'sign-in' | 'in-use', title: string, hint: string, action: { id: 'switch-model' | 'setup' | 'engines' | 'continue', label: string } } | null}
  */
 export function turnFailure(content, engine) {
   const code = content?.code
   if (typeof code !== 'string' || !code) return null
   const who = subjectOf(engine)
+  if (code === 'thread-in-use') {
+    return {
+      kind: 'in-use',
+      title: '对话正在 ChatGPT 或 Codex 中使用',
+      hint: '完全退出 ChatGPT 后可重试',
+      action: { id: 'continue', label: '新开对话继续' },
+    }
+  }
   if (QUOTA_CODES.has(code)) {
     return {
       kind: 'quota',

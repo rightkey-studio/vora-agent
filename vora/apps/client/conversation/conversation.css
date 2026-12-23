@@ -166,6 +166,9 @@ button:is(.pc-work-head,.pc-step-head):hover{color:var(--pc-t1)}
 .pc-queue{display:flex;flex-direction:column;gap:4px;padding:8px 8px 8px 12px;border:1px solid var(--pc-line);border-radius:var(--pc-radius-card);background:var(--pc-surface);animation:pc-reveal var(--pc-base) var(--pc-ease-out)}
 .pc-queue-head{display:flex;align-items:center;gap:8px;min-height:28px}
 .pc-queue-title{flex:1;min-width:0;color:var(--pc-t2);font-size:var(--vora-caption);font-weight:500}
+.pc-queue-head[data-held]{flex-wrap:wrap}
+.pc-queue-head[data-held]>.pc-queue-title{flex-basis:200px}
+.pc-queue-hint{margin:0;color:var(--pc-t3);font-size:var(--vora-caption);line-height:1.5}
 .pc-queue-list{display:flex;flex-direction:column;gap:2px;margin:0;padding:0;list-style:none}
 .pc-queue-item{display:flex;align-items:center;gap:6px;min-width:0;min-height:32px;border-radius:8px}
 .pc-queue-item[data-editing="true"]{background:var(--pc-selected)}

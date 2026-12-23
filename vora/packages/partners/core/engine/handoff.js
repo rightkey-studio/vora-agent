@@ -32,6 +32,7 @@ export const HANDOFF_REASONS = Object.freeze({
   'partner-change': '现在由你接着做',
   migration: '对话迁入了伙伴系统',
   'quick-chat': '以下是你和用户此前的对话',
+  continued: '原来的对话正在另一个程序里使用，用户新开了这个对话接着做',
 })
 
 // Who the timeline belongs to. A partner's main task, and a project task a partner does (`thread`), keep the history
@@ -138,6 +139,9 @@ function digest(turn) {
   return clip(`- ${stamp(turn.at)} ${parts.join(' → ') || '（工具操作）'}`, DIGEST_LINE_MAX)
 }
 
+// Codex keeps one JSON object a line, and images inside them as base64.
+const recordNote = path => `完整过程在原对话的记录文件 ${path}，缺少细节时先查它，那里可能还有之后的进展；它每行一个 JSON，单行可能有几 MB 图片数据，用脚本只取需要的文字，不要整份读出，也不要改动它`
+
 const omittedNote = count => `（另有 ${count} 轮更早的对话未列出）`
 // The least the older turns can take: their heading and how many there are.
 const olderFloor = count => (count ? OLDER_HEADING.length + omittedNote(count).length : 0)
@@ -150,16 +154,17 @@ const olderFloor = count => (count ? OLDER_HEADING.length + omittedNote(count).l
  * beside the header and the count of the older turns; then only its middle is
  * cut and the text fills the budget.
  * @param {{ role: string, content: object, createdAt: number }[]} messages - one session's timeline in order.
- * @param {{ reason: keyof HANDOFF_REASONS, subject?: keyof SUBJECTS, name?: string }} options - `name` is the partner that
- *   gave the latest replies in a project task.
+ * @param {{ reason: keyof HANDOFF_REASONS, subject?: keyof SUBJECTS, name?: string, record?: string | null }} options - `name`
+ *   is the partner that gave the latest replies in a project task; `record` the file with everything the earlier engine
+ *   session did, for the model to read what the text leaves out.
  * @returns {{ text: string, turns: number, verbatimTurns: number, digestTurns: number, omittedTurns: number }}
  */
-export function buildHandoff(messages, { reason, subject = 'partner', name }) {
+export function buildHandoff(messages, { reason, subject = 'partner', name, record = null }) {
   if (!Object.hasOwn(HANDOFF_REASONS, reason)) throw new TypeError(`unknown handoff reason: ${reason}`)
   if (!Object.hasOwn(SUBJECTS, subject)) throw new TypeError(`unknown handoff subject: ${subject}`)
   const { speaker, what, missing } = SUBJECTS[subject]
   const turns = turnsOf(messages, name ?? speaker, speaker)
-  const header = `[交接] ${HANDOFF_REASONS[reason]}，${what}换了新的引擎上下文。以下由宿主按聊天记录整理，不是用户的新消息；${missing}。`
+  const header = `[交接] ${HANDOFF_REASONS[reason]}，${what}换了新的引擎上下文。以下由宿主按聊天记录整理，不是用户的新消息；${record ? recordNote(record) : missing}。`
   if (turns.length === 0) return { text: `${header}\n\n（此前没有对话。）`, turns: 0, verbatimTurns: 0, digestTurns: 0, omittedTurns: 0 }
 
   const fixed = header.length + RECENT_HEADING.length

@@ -87,6 +87,10 @@ async function verify(service, root, mode, ctx) {
     }
   }
   const message = text => ({ chatId, clientId: randomUUID(), text })
+  // A steered message is queued only once the conversation is open; asked before that, the Host answers when it has settled.
+  const early = { ...message('early'), chatId: (await request('tasks/draft', {})).id }
+  const [, asked] = await Promise.all([request('partners/steer', early), request('partners/status', { chatId: early.chatId, clientId: early.clientId })])
+  assert.notEqual(asked.status, 'unknown')
   const payload = message('hello')
   assert.equal((await request('partners/status', { chatId, clientId: payload.clientId })).status, 'unknown')
   await assert.rejects(request('partners/send', payload, AbortSignal.abort()), { code: 'cancelled' })

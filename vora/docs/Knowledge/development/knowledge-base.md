@@ -3436,3 +3436,11 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 根因：`Composer` 在没有 `chatId` 时画普通 `<textarea>`，有了之后换成 `SuggestingInput`，旧元素连同焦点和选区一起被移除。
 - 规则：聚焦和选中要等伙伴到了再做；已经聚焦过的，在伙伴到达且焦点落在 `BODY` 时补一次，不抢用户移到别处的焦点。验证聚焦类行为时让 `partners/list` 晚一点返回。
 - 回归验证：让 `partners/list` 延迟 1.5 秒，在「精选」点「做同款」，确认焦点在输入框并选中第一处可替换的文字。
+
+## KB-355：Codex 线程同一时间只能由一个进程写入
+
+- 适用范围为与 ChatGPT 桌面版共用 `~/.codex` 的 Codex 引擎，用 ChatGPT 26.1218.51550 自带的 app-server 在临时 `CODEX_HOME` 里验证。
+- 症状：ChatGPT 更新重启后先载入了同一个对话，Vora Agent 发送时停在「发送结果未知」，输入框一直锁着，重启也不恢复。
+- 根因：第二个进程的 `thread/resume` 返回 -32600 `thread <id> already has an active writer`。协调器的 `send` 没有像其他投递失败那样暂停队列，把错误抛给了界面；用户再删掉排队的消息，Host 就永远回答 `unknown`，而界面把它当成「还不知道」。
+- 规则：占用报 `thread-in-use`，消息留在队列，由用户选「重试」或「新开对话继续」。新对话用新线程，只带交接摘要和原线程记录文件的路径（`thread/read` 在被占用时仍可读），不自动执行。不用 `thread/fork`：副本带着全部历史，在 Codex 里是两个同名会话，且副本依赖原线程的记录文件；实测一个带 13 张图（约 29 MB）的线程分叉后，首轮 94 秒没有任何输出（原因未证实）。占用方只是 `thread/unsubscribe` 不会马上释放，提示要写「完全退出」；`thread/archive` 会释放，但归档的线程要先取消归档才能恢复。查询类接口要能给出终局答案，界面不能因为一个不会再变的回答一直锁着。
+- 回归验证：`node --test vora/packages/partners/core/engine/opening.test.mjs vora/apps/client/conversation/conversation.test.mjs`，`node vora/scripts/check-partner-codex-engine.mjs`，`node vora/apps/host/service-smoke.mjs RUNTIME`。

@@ -28,6 +28,7 @@ export const Method = Object.freeze({
   ConfigRead: 'config/read',
   ThreadStart: 'thread/start',
   ThreadResume: 'thread/resume',
+  ThreadRead: 'thread/read',
   ThreadUnsubscribe: 'thread/unsubscribe',
   ThreadInjectItems: 'thread/inject_items',
   // A manual compaction, run as a turn of its own that reports its id only with turn/started.

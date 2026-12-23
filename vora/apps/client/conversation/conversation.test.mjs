@@ -123,6 +123,15 @@ test('editing a queued message holds the input, preserves stored attachments and
   } finally { store.dispose() }
 })
 
+test('a queue held by a conversation in use elsewhere offers to try again, and to go on in a new one where there can be one', () => {
+  const words = props => renderToStaticMarkup(React.createElement(TooltipProvider, null, React.createElement(QueuePanel, {
+    chat: { queue: { paused: true, reason: 'thread-in-use', inputs: [{ id: 'i', content: { text: 'now' } }] } }, store: {}, chatId: 'p', edit: null, live: false, ...props,
+  })))
+  const task = words({ onContinue() {} })
+  for (const part of ['正在 ChatGPT 或 Codex 中使用，1 条等待发送', '重试', '新开对话继续']) assert.ok(task.includes(part), part)
+  assert.ok(!words({}).includes('新开对话'))
+})
+
 test('a waiting message can be steered only into a turn that takes it, and its click never fails for having been sent', async () => {
   const input = { id: 'i', content: { text: 'now' } }
   const buttons = (queue, props) => [...renderToStaticMarkup(React.createElement(TooltipProvider, null, React.createElement(QueuePanel, {
@@ -208,11 +217,12 @@ function sessionPage(t) {
   return page
 }
 
-test('switching from a project preserves only its own state; unknown outcomes survive restart and are queried before another send', async t => {
+test('switching from a project preserves only its own state; an unknown outcome locks the composer until the Host settles it', async t => {
   const page = sessionPage(t)
   const saved = new Map()
   const actions = []
-  let status = 'unknown'
+  let status = null
+  let whileAsking
   page.vora = { subscribe: () => () => {}, async request(op, value) {
     validate(op, value)
     const id = value.chatId
@@ -231,10 +241,14 @@ test('switching from a project preserves only its own state; unknown outcomes su
         return next
       }
       case 'partners/chat': return Object.freeze(snapshot([]))
-      case 'partners/status': return { status }
+      case 'partners/status':
+        whileAsking = view.status
+        if (!status) throw Object.assign(new Error(), { code: 'host-closed' })
+        return { status }
       case 'partners/send': throw Object.assign(new Error(), { code: 'unknown-outcome' })
       case 'partners/steer': return { duplicate: false }
       case 'partners/compact': return { compacted: true }
+      case 'partners/continue': return { id: 'next' }
       case 'partners/respond': return {}
       default: throw new Error('unexpected operation ' + op)
     }
@@ -261,6 +275,7 @@ test('switching from a project preserves only its own state; unknown outcomes su
   session.dispose()
   session = await start()
   assert.equal(view.unknown, true)
+  assert.equal(whileAsking, 'unknown', 'a locked composer says why')
   assert.equal(view.text, 'project draft')
   status = 'accepted'
   await session.query()
@@ -270,7 +285,16 @@ test('switching from a project preserves only its own state; unknown outcomes su
   assert.equal(saved.get('partner').text, 'partner draft')
   status = 'unknown'
   await session.query()
-  assert.equal(view.unknown, false, 'a removed queue entry must not lock the composer')
+  assert.deepEqual([view.unknown, view.status], [false, ''], 'a removed queue entry must not lock the composer')
+  await session.save('not taken')
+  session.modify({ quote: { messageId: 'q2' } })
+  await session.send()
+  assert.deepEqual([view.unknown, view.sending, view.status, view.text, view.draft.quote.messageId], [false, false, 'undelivered', 'not taken', 'q2'],
+    'a message the Host does not have can be sent again')
+  await session.send()
+  const attempts = actions.filter(([op, value]) => op === 'partners/send' && value.text === 'not taken')
+  assert.equal(new Set(attempts.map(([, value]) => value.clientId)).size, 2)
+  session.modify({ quote: null })
   await session.save('steer')
   await session.send(true)
   assert.equal(actions.find(([op]) => op === 'partners/steer')[1].text, 'steer')
@@ -280,6 +304,9 @@ test('switching from a project preserves only its own state; unknown outcomes su
   assert.equal(view.status, 'compacted')
   await Promise.all(['allow', 'reject'].map(decision => session.respond({ id: 'i' }, { decision })))
   assert.equal(actions.filter(([op]) => op === 'partners/respond').length, 1)
+  await session.save('left here')
+  await session.continueInNew()
+  assert.deepEqual([view.id, view.text, saved.get('project').text], ['next', '', 'left here'], 'the new conversation opens; what is typed stays')
 })
 
 test('rapid navigation waits for the final keystroke and ignores stale reads after a switch or reconnect', async t => {
