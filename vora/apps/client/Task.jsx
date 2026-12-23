@@ -18,8 +18,8 @@ import { TaskPanel } from './conversation/Work.jsx'
 import { Timeline } from './conversation/Timeline.jsx'
 import './conversation/conversation.css'
 import avatar from '../../packages/theme/assets/brand/vora-agent-avatar.webp'
-import wordmark from '../../packages/theme/assets/brand/vora-agent-wordmark.svg'
-import whale from '../../packages/theme/assets/brand/deepseek-mark.svg'
+import portrait from '../../packages/theme/assets/brand/vora-agent-portrait.webp'
+import { WORDMARK } from '../../packages/theme/wordmark.js'
 import { CrewBadge, CrewHero, CrewPicker, crewMenu } from './partners/crew.jsx'
 import './task.css'
 
@@ -68,12 +68,9 @@ const labels = {
 }
 
 function Brand() {
-  return <div className="task-brand" role="img" aria-label="Vora Agent, Built on DeepSeek Harness">
-    <img className="task-avatar" src={avatar} alt="" draggable={false} />
-    <span className="task-wordmark">
-      <img src={wordmark} alt="" draggable={false} /><img src={wordmark} alt="" draggable={false} />
-      <span><img src={whale} alt="" />Built on DeepSeek Harness</span>
-    </span>
+  return <div className="task-brand" role="img" aria-label="Vora Agent">
+    <img className="task-portrait" src={portrait} alt="" draggable={false} />
+    <span className="task-wordmark" dangerouslySetInnerHTML={{ __html: WORDMARK }} />
   </div>
 }
 
