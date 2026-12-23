@@ -3,21 +3,24 @@ import { Button, Dialog, Keys, Textarea, useToast } from '../../../packages/ui/i
 import { SettingAlert, SettingRow } from '../../../packages/ui/settings.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { GALLERY } from '../../../packages/partners/ui/avatars.js'
-import { shortcutLabel } from '../general/preferences.mjs'
-import { ABOUT, ABOUT_MAX, Capabilities, EffortSelect, EngineSelect, Identity, LinkChips, ModelSelect, capabilityLine, newProject, reason, useConnectorList, useEfforts, useProjects, useRead } from './parts.jsx'
+import { Templates, submitKeys } from './Templates.jsx'
+import { fromTemplate } from './templates.mjs'
+import { ABOUT, ABOUT_MAX, SOUL_HINT, Capabilities, EffortSelect, EngineSelect, Identity, LinkChips, ModelSelect, capabilityLine, newProject, reason, useConnectorList, useEfforts, useProjects, useRead } from './parts.jsx'
 
 const randomFace = () => 'gallery:' + GALLERY[Math.floor(Math.random() * GALLERY.length)].id
-const submitKeys = shortcutLabel('Enter').split(/ (?:\+ )?/u).map(key => key === 'Enter' ? '↵' : key)
+
+const PAGES = { capabilities: '能力', soul: '性格与说话习惯' }
 
 /**
  * A new partner: only its name is required. Everything it could be given starts switched on, and the model is the one
- * new tasks take.
+ * new tasks take. A template fills in who it is and leaves the rest of the form alone.
  * @param {object} props `onCreated` gets the partner before the dialog closes; `projectId` is a project it starts with.
  */
 export function CreatePartner({ call, projectId, onClose, onCreated }) {
   const notify = useToast()
   const [page, setPage] = useState('form')
-  const [form, setForm] = useState(() => ({ name: '', avatar: randomFace(), upload: null, description: '', projects: projectId ? [projectId] : [], route: null, off: { app: [], skill: [], connector: [] } }))
+  const [choosing, setChoosing] = useState(false)
+  const [form, setForm] = useState(() => ({ name: '', avatar: randomFace(), upload: null, description: '', soul: '', projects: projectId ? [projectId] : [], route: null, off: { app: [], skill: [], connector: [] } }))
   const [nameError, setNameError] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -45,7 +48,7 @@ export function CreatePartner({ call, projectId, onClose, onCreated }) {
       const off = { disabledApps: apps.filter(app => !app.enabled).map(app => app.id), disabledSkills: skills.filter(skill => !skill.enabled).map(skill => skill.name),
         disabledConnectors: connectors.filter(row => !row.enabled).map(row => row.id) }
       const partner = await call('partners/create', { name, avatar: form.avatar, projects: form.projects, ...off,
-        ...(form.description.trim() ? { description: form.description.trim() } : {}), ...(route ? { model: route } : {}) })
+        ...(form.description.trim() ? { description: form.description.trim() } : {}), ...(form.soul.trim() ? { soul: form.soul.trim() } : {}), ...(route ? { model: route } : {}) })
       if (form.upload) await upload(partner.id)
       onCreated(partner)
       onClose()
@@ -67,12 +70,14 @@ export function CreatePartner({ call, projectId, onClose, onCreated }) {
   const link = id => setForm(old => ({ ...old, projects: [...new Set([...old.projects, id])] }))
 
   return <Dialog open className="partner-create" closeButton onOpenChange={open => { if (!open && !busy) page === 'form' ? onClose() : back() }}
-    title={page === 'form' ? '新建伙伴' : <span className="partner-title"><Button size="icon" variant="ghost" aria-label="返回" onClick={back}><Icon name="chevronLeft" size={16} /></Button>能力</span>}
+    title={page === 'form' ? '新建伙伴' : <span className="partner-title"><Button size="icon" variant="ghost" aria-label="返回" onClick={back}><Icon name="chevronLeft" size={16} /></Button>{PAGES[page]}</span>}
     footer={page === 'form'
-      ? <Button variant="primary" className="partner-submit" busy={busy} disabled={!name} onClick={submit}>创建<Keys keys={submitKeys} /></Button>
+      ? <><Button disabled={busy} onClick={() => setChoosing(true)}><Icon name="grid" size={16} />模板</Button>
+        <Button variant="primary" className="partner-submit" busy={busy} disabled={!name} onClick={submit}>创建<Keys keys={submitKeys} /></Button></>
       : <Button variant="primary" className="partner-submit" onClick={back}>完成</Button>}>
     {page === 'capabilities' ? <Capabilities {...{ apps, skills, connectors }} onChange={(kind, names, enabled) => setForm(old => ({ ...old,
       off: { ...old.off, [kind]: enabled ? old.off[kind].filter(id => !names.includes(id)) : [...new Set([...old.off[kind], ...names])] } }))} />
+      : page === 'soul' ? <Textarea className="partner-soul" aria-label={PAGES.soul} placeholder={SOUL_HINT} autoFocus value={form.soul} onChange={event => change({ soul: event.target.value })} />
       : <div className="partner-form" onKeyDown={event => {
         if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.nativeEvent.isComposing) { event.preventDefault(); void submit() }
       }}>
@@ -82,6 +87,7 @@ export function CreatePartner({ call, projectId, onClose, onCreated }) {
           onAvatar={async avatar => change({ avatar, upload: null })} onUpload={async upload => change({ upload })} onName={name => { change({ name }); setNameError('') }} />
         <Textarea aria-label={ABOUT} placeholder={ABOUT} maxLength={ABOUT_MAX} value={form.description} onChange={event => change({ description: event.target.value })} />
         <div className="partner-choices">
+          <SettingRow label="性格"><Button variant="ghost" className="partner-value" onClick={() => setPage('soul')}>{form.soul.trim() ? '已填写' : '未填写'}<Icon name="chevronRight" size={14} /></Button></SettingRow>
           <SettingRow label="项目"><LinkChips addLabel="关联项目" removeLabel="移除" create={newProject(link)} onAdd={link}
             items={(projects.value ?? []).filter(row => form.projects.includes(row.id)).map(chip)} options={(projects.value ?? []).filter(row => !form.projects.includes(row.id)).map(chip)}
             onRemove={id => setForm(old => ({ ...old, projects: old.projects.filter(row => row !== id) }))} /></SettingRow>
@@ -93,5 +99,10 @@ export function CreatePartner({ call, projectId, onClose, onCreated }) {
           </> : <span className="partner-note">{models.value ? '暂无可用模型，可以创建后再选' : '读取中'}</span>}</SettingRow>
         </div>
       </div>}
+    {choosing && <Templates onClose={() => setChoosing(false)} onUse={template => {
+      change({ ...fromTemplate(template), upload: null })
+      setNameError('')
+      setChoosing(false)
+    }} />}
   </Dialog>
 }

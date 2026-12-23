@@ -44,7 +44,7 @@ export async function checkSettingsContracts() {
     const eva = registry.create({ name: 'Vora', kind: 'default' })
     for (const name of [' vora', 'ＶＯＲＡ', 'Vora​']) await assert.rejects(rpc('partners/create', { name }), { code: 'duplicate-name', message: /已有同名伙伴「Vora」/ }, name)
     await assert.rejects(rpc('partners/create', { name: '   ' }), /不能为空/)
-    await assert.rejects(rpc('partners/create', { name: 'x', soul: 'y' }), /不接受参数 soul/)
+    await assert.rejects(rpc('partners/create', { name: 'x', color: 'y' }), /不接受参数 color/)
     const created = await rpc('partners/create', { name: 'hx-test-新' })
     assert.equal(created.name, 'hx-test-新')
     assert.deepEqual((await rpc('partners/list', {})).partners.map(row => row.name), ['Vora', 'hx-test-新'])
@@ -65,8 +65,8 @@ export async function checkSettingsContracts() {
     assert.equal(registry.version(id, 3).soul, 'hx-性格：慢慢说。')
 
     // Avatars: a gallery face is a value; an upload lives in the partner home under avatars/, only the current one kept.
-    profile = await rpc('partners/profile/update', { partnerId: id, expectedVersion: 3, avatar: 'gallery:tabby' })
-    assert.equal(profile.avatar, 'gallery:tabby')
+    profile = await rpc('partners/profile/update', { partnerId: id, expectedVersion: 3, avatar: 'gallery:mochi' })
+    assert.equal(profile.avatar, 'gallery:mochi')
     for (const avatar of ['gallery:../x', 'https://x/a.png', `upload:${'0'.repeat(64)}.png`]) {
       await assert.rejects(rpc('partners/profile/update', { partnerId: id, expectedVersion: profile.version, avatar }), /头像/, avatar)
     }

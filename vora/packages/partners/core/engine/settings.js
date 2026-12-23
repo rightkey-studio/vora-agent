@@ -49,13 +49,14 @@ export class PartnerSettings {
    * @param {string} choices.name
    * @param {string} [choices.avatar] - a gallery face; an uploaded picture needs the partner's home first.
    * @param {string} [choices.description]
+   * @param {string} [choices.soul] - its SOUL.md; without it the packaged one.
    * @param {string[]} [choices.projects] - project ids.
    * @param {string[]} [choices.disabledApps] - ids of the Apps it does not get.
    * @param {string[]} [choices.disabledSkills]
    * @param {string[]} [choices.disabledConnectors] - ids of the connectors it does not get.
    * @param {{ engine: string, provider: string, model: string, reasoningEffort?: string }} [choices.model]
    */
-  async create({ name, avatar, description, projects, disabledApps: apps = [], disabledSkills: skills = [], disabledConnectors: connectors = [], model }) {
+  async create({ name, avatar, description, soul, projects, disabledApps: apps = [], disabledSkills: skills = [], disabledConnectors: connectors = [], model }) {
     if (avatar !== undefined && !avatar.startsWith('gallery:')) throw new PartnerError('invalid-avatar', '新建时只能选图库里的头像')
     for (const id of apps) this.assertApp(id)
     for (const id of connectors) this.assertConnector(id)
@@ -67,7 +68,7 @@ export class PartnerSettings {
       const { route } = await this.offeredRoute(this.newRoute(model.engine), model)
       capabilities = withPrimaryRoute(capabilities, route)
     }
-    return this.registry.create({ name, capabilities, ...(avatar === undefined ? {} : { avatar }), ...(description === undefined ? {} : { description }), ...(projects === undefined ? {} : { projects }) })
+    return this.registry.create({ name, capabilities, ...(avatar === undefined ? {} : { avatar }), ...(description === undefined ? {} : { description }), ...(soul === undefined ? {} : { soul }), ...(projects === undefined ? {} : { projects }) })
   }
 
   // The profile as the settings show it. `version` is what an edit sends back

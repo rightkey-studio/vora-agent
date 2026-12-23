@@ -28,8 +28,8 @@ const { CrewPicker, crewMenu } = await import('./crew.jsx')
 const { Timeline } = await import('../conversation/Timeline.jsx')
 const { ProjectDialog } = await import('../projects/ProjectDialog.jsx')
 
-const lin = { id: 'lin', name: '林舟', avatar: 'gallery:otter', description: '内容运营' }
-const qiao = { id: 'qiao', name: '老乔', avatar: 'gallery:otter', description: '' }
+const lin = { id: 'lin', name: '林舟', avatar: 'gallery:mochi', description: '内容运营' }
+const qiao = { id: 'qiao', name: '老乔', avatar: 'gallery:mochi', description: '' }
 const everyone = { lang: 'zh', partners: [qiao, lin], linked: [lin] }
 const settled = () => act(() => new Promise(resolve => setTimeout(resolve, 20)))
 const texts = selector => [...document.querySelectorAll(selector)].map(node => node.textContent)

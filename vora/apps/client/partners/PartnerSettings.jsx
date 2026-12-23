@@ -3,7 +3,7 @@ import { Button, Dialog, Input, Menu, ScrollArea, Select, useToast } from '../..
 import { SettingAlert, SettingGroup, SettingItem, SettingRow, Switch } from '../../../packages/ui/settings.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { engineName } from '../../../packages/partners/ui/composer-tools.js'
-import { ABOUT, ABOUT_MAX, Capabilities, EffortSelect, EngineSelect, Identity, ModelSelect, SavedText, newProject, reason, useConnectorList, useEfforts, useProjects, useRead, useSavedText } from './parts.jsx'
+import { ABOUT, ABOUT_MAX, SOUL_HINT, Capabilities, EffortSelect, EngineSelect, Identity, ModelSelect, SavedText, newProject, reason, useConnectorList, useEfforts, useProjects, useRead, useSavedText } from './parts.jsx'
 
 const PAGES = [['profile', '资料', 'user'], ['environment', '环境', 'folder'], ['capabilities', '能力', 'puzzle'], ['model', '模型', 'aiChip'],
   ['memory', '记忆', 'memory'], ['history', '历史检索', 'history'], ['advanced', '高级', 'sliders']]
@@ -28,7 +28,7 @@ function Profile({ profile, save, upload }) {
     <Identity partner={profile} name={name.text} nameError={name.error} onAvatar={avatar => save({ avatar })} onUpload={upload}
       onName={name.change} onSettle={() => name.text.trim() ? name.settle() : name.reset()} />
     <SavedText label="简介" rows={3} maxLength={ABOUT_MAX} placeholder={ABOUT} value={profile.description} onSave={description => save({ description })} />
-    <SavedText label="性格与说话习惯" rows={8} placeholder="例如：说话直接，先给结论再讲理由" value={profile.soul} onSave={soul => save({ soul })} />
+    <SavedText label="性格与说话习惯" rows={8} placeholder={SOUL_HINT} value={profile.soul} onSave={soul => save({ soul })} />
   </div>
 }
 
