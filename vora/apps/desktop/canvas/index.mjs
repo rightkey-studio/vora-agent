@@ -1,7 +1,7 @@
 /** 画布 operations over the user's cloud data. Pages receive the fields named here, never Vora's raw answer. */
 import { canvasOperations } from '../../../packages/client-api/canvas.mjs'
-import { createMediaStreams } from '../media.mjs'
-import { failure } from '../state.mjs'
+import { createMediaStreams } from '../../host/media.mjs'
+import { failure } from '../../host/state.mjs'
 import { createPictures } from './pictures.mjs'
 import { createVora } from './vora.mjs'
 
@@ -31,7 +31,9 @@ function asset(dto, video = false) {
 }
 
 const cover = dto => list(dto.cover).map(item => asset(item)).filter(Boolean)
-const project = dto => ({ id: dto.project_id, name: text(dto.name), updatedAt: dto.updated_at, canvasIds: list(dto.canvas_ids), cover: cover(dto) })
+const project = dto => ({ id: dto.project_id, name: text(dto.name), updatedAt: dto.updated_at, canvasIds: list(dto.canvas_ids), cover: cover(dto),
+  // 快速创作 belongs to the account itself: listed with the others, never renamed.
+  system: Boolean(dto.system) })
 const canvas = dto => ({ id: dto.canvas_id, projectId: dto.project_id, name: text(dto.name), cover: cover(dto) })
 const file = dto => ({
   kind: dto.kind, id: dto.id, name: text(dto.name), type: dto.media_type, asset: asset(dto.asset, dto.media_type === 'video'),
@@ -48,7 +50,7 @@ const node = ({ id, type, data = {} }) => ({
 
 /**
  * @param {object} options
- * @param {object} options.account Vora session of this computer.
+ * @param {object} options.account Who is signed in and their interface token (token.mjs).
  * @param {string} [options.origin] Vora web origin.
  * @param {typeof globalThis.fetch} [options.fetch] Transport, replaced in tests.
  * @returns {Function & { close(): void }} Handler for `canvasOperations`.

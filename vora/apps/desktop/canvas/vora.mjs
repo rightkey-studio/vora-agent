@@ -1,13 +1,13 @@
 /** Requests to Vora as the signed-in user. The only place in 画布 that obtains or carries a credential. */
 import { voraOrigin } from '../../../packages/account/config.js'
-import { failure } from '../state.mjs'
+import { failure } from '../../host/state.mjs'
 
 const TIMEOUT_MS = 15_000
 const refusals = { 400: 'invalid-argument', 401: 'signed-out', 403: 'access-denied', 404: 'not-found', 409: 'version-conflict' }
 
 /**
  * @param {object} options
- * @param {{ view(): object, accessToken(): Promise<string> }} options.account Vora session of this computer.
+ * @param {{ view(): object, accessToken(): Promise<string> }} options.account Who is signed in and their interface token (token.mjs).
  * @param {string} [options.origin] Vora web origin.
  * @param {typeof globalThis.fetch} [options.fetch] Transport, replaced in tests.
  * @returns {{ owner(): string, request(path: string, options?: object): Promise<object> }} `owner` is the signed-in

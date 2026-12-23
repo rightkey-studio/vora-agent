@@ -1,6 +1,6 @@
 /** Read the user's cloud pictures and videos. Signed addresses expire and stay in this module. */
 import { readPictureSource } from '../../../packages/client-api/canvas.mjs'
-import { failure } from '../state.mjs'
+import { failure } from '../../host/state.mjs'
 
 const BATCH = 100
 // Tiles drawn in one frame ask one after another; waiting this long signs them in one request.

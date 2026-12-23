@@ -12,6 +12,8 @@ import { SignInError } from './errors.js'
 //   through whatever method they pick there (or the one passed as login_method), and the consent page lets Vora's own
 //   client through without asking.
 // The access token opens Vora MCP and three read-only account routes; nothing that spends or pays.
+// `withInterface` also asks for the interface token of the app's own pages, which can. It is issued only here, at
+// sign-in, returned apart from the credentials and never kept by this process.
 export const CLIENT_ID = 'vora-agent'
 export const PROVIDERS = { google: 'Google', github: 'GitHub' }
 const REQUEST_TIMEOUT_MS = 15_000
@@ -94,8 +96,9 @@ function writeMethods(file, origin, value) {
 }
 
 
-export function createVoraProvider({ origin, device, methodsFile = null, localCompletion = false, openUrl = openInBrowser, fetch = globalThis.fetch, now = Date.now }) {
+export function createVoraProvider({ origin, device, methodsFile = null, localCompletion = false, withInterface = false, openUrl = openInBrowser, fetch = globalThis.fetch, now = Date.now }) {
   const resource = `${origin}/api/v1/vora/mcp`
+  const interfaceResource = `${origin}/api/v1/vora/ui`
   // { at, value }: `at` is when Vora last answered; a value kept from an earlier launch starts stale.
   let options = (() => { const value = readMethods(methodsFile, origin); return value ? { at: 0, value } : null })()
   let reading = null
@@ -133,10 +136,17 @@ export function createVoraProvider({ origin, device, methodsFile = null, localCo
     return { accessToken: data.access_token, refreshToken: data.refresh_token, expiresAt: now() + expiresIn * 1000, scope: String(data.scope ?? '') }
   }
 
+  // What a sign-in brings: this computer's credentials, and the interface token when it was asked for and issued.
+  const signedIn = (data) => ({
+    credentials: credentialsOf(data),
+    interfaceCredentials: withInterface && data.ui_access_token
+      ? credentialsOf({ access_token: data.ui_access_token, refresh_token: data.ui_refresh_token, expires_in: data.expires_in }) : null,
+  })
+
   async function tokenRequest(form, signal) {
     const path = '/oauth/token'
     const { status, data } = await request(path, { method: 'POST', form: { client_id: CLIENT_ID, resource, ...form }, signal })
-    if (status === 200) return credentialsOf(data)
+    if (status === 200) return data
     // RFC 6749 §5.2: a refused grant means this computer is no longer signed in.
     if (data?.error === 'invalid_grant') throw new SignInError('signed-out', `${path} ${status} invalid_grant`)
     throw new SignInError(status === 429 ? 'too-many' : 'server', `${path} ${status} ${data?.error ?? ''}`)
@@ -160,8 +170,8 @@ export function createVoraProvider({ origin, device, methodsFile = null, localCo
 
   async function signInWithCode({ email, code }, signal) {
     const path = '/api/v1/auth/email-code/client-token'
-    const reply = await request(path, { method: 'POST', json: { email, code, client_id: CLIENT_ID, device_id: device.id, device_name: device.name }, signal })
-    return credentialsOf(envelope(path, reply, { 400: 'email-invalid', 401: 'code-invalid', 403: 'unavailable' }))
+    const reply = await request(path, { method: 'POST', json: { email, code, client_id: CLIENT_ID, device_id: device.id, device_name: device.name, ...(withInterface && { with_ui: true }) }, signal })
+    return signedIn(envelope(path, reply, { 400: 'email-invalid', 401: 'code-invalid', 403: 'unavailable' }))
   }
 
   async function signInWithBrowser({ provider }, signal) {
@@ -197,15 +207,15 @@ export function createVoraProvider({ origin, device, methodsFile = null, localCo
         throw new SignInError(params.get('error') === 'access_denied' ? 'cancelled' : 'denied', params.get('error') ?? 'callback without a matching state and code')
       }
       // The page says "connected" only once this computer holds its tokens.
-      let credentials
+      let result
       try {
-        credentials = await tokenRequest({ grant_type: 'authorization_code', code: params.get('code'), redirect_uri: redirectUri, code_verifier: verifier }, signal)
+        result = signedIn(await tokenRequest({ grant_type: 'authorization_code', code: params.get('code'), redirect_uri: redirectUri, code_verifier: verifier, ...(withInterface && { with_ui: 'true' }) }, signal))
       } catch (error) {
         back({ error: 'unavailable' })
         throw error
       }
       back({ connected: '1', device: device.name })
-      return credentials
+      return result
     } finally {
       opened = null
       listener.close()
@@ -257,11 +267,12 @@ export function createVoraProvider({ origin, device, methodsFile = null, localCo
     },
 
     async signIn(input, { signal } = {}) {
-      const credentials = input.method === 'email' ? await signInWithCode(input, signal) : await signInWithBrowser(input, signal)
-      return { ...(await account(credentials, signal)), credentials }
+      const result = input.method === 'email' ? await signInWithCode(input, signal) : await signInWithBrowser(input, signal)
+      return { ...(await account(result.credentials, signal)), ...result }
     },
 
-    refresh: (credentials, { signal } = {}) => tokenRequest({ grant_type: 'refresh_token', refresh_token: credentials.refreshToken }, signal),
+    refresh: async (credentials, { signal } = {}) => credentialsOf(await tokenRequest({ grant_type: 'refresh_token', refresh_token: credentials.refreshToken }, signal)),
+    refreshInterface: async (credentials) => credentialsOf(await tokenRequest({ grant_type: 'refresh_token', refresh_token: credentials.refreshToken, resource: interfaceResource })),
     account,
 
     // RFC 7009: revoking the refresh token ends this computer's grant, so it leaves「已连接的 Agent」.

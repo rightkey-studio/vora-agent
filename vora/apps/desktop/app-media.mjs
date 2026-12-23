@@ -1,7 +1,7 @@
 /** Serve built-in App media in the application origin without exposing Host credentials. */
 import { operations, validate } from '../../packages/client-api/index.mjs'
 
-/** Path prefix → App operation namespace. Only these prefixes reach the Host media streams. */
+/** Path prefix → App operation namespace. Only these prefixes reach the media streams. */
 const namespaces = [['/dsh-content/', 'content'], ['/win-aigc/media/', 'win-aigc'], ['/canvas-media/', 'canvas']]
 
 function accepts(operation, payload) {
@@ -22,7 +22,7 @@ export function mediaNamespace(pathname) {
 
 /**
  * @param {Request} request GET for an App media path (content library ticket, parse variant, generated asset, cloud picture).
- * @param {object} supervisor Owner of the authenticated Host process.
+ * @param {{ request: Function }} supervisor Answers App operations: the Host, or the desktop process for `canvas/`.
  * @returns {Promise<Response>} A backpressured response supporting video seeks.
  */
 export async function appMedia(request, supervisor) {

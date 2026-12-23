@@ -63,6 +63,9 @@ const settleWithin = (promise, ms) => Promise.race([promise.catch(() => {}), new
 // Signing in is optional: a user who skips it is a guest (`guest: true` in the signed-out view) and keeps working
 // with everything that does not need a Vora account. The choice is kept on this computer until they sign in or out.
 //
+// `onInterface` hears who is signed in: when the session opens, signs in and signs out. Right after signing in it also
+// receives the interface token (null when none was issued), which this class neither keeps nor uses.
+//
 // A browser sign-in waits for the user in another app for minutes, so it runs in the background: sign-in answers at
 // once with `waiting`, and reads report the outcome (signed in, or `failure` until the next attempt).
 export class VoraSession {
@@ -70,6 +73,7 @@ export class VoraSession {
   #guestFile
   #guest
   #provider
+  #onInterface
   #now
   #record
   // The sign-in in progress: { method, via, controller, promise }.
@@ -80,12 +84,14 @@ export class VoraSession {
   // Bumped by every sign-out, so work that was still running when the user signed out is discarded.
   #epoch = 0
 
-  constructor({ file, guestFile = null, provider, now = Date.now }) {
+  constructor({ file, guestFile = null, provider, onInterface = () => {}, now = Date.now }) {
     this.#file = file
     this.#guestFile = guestFile
     this.#provider = provider
+    this.#onInterface = onInterface
     this.#now = now
     this.#record = load(file, provider.id)
+    onInterface({ owner: this.#record?.account.id ?? null })
     this.#guest = this.#record === null && guestFile !== null && existsSync(guestFile)
   }
 
@@ -143,6 +149,7 @@ export class VoraSession {
       }
       persist(this.#file, record)
       this.#record = record
+      this.#onInterface({ owner: record.account.id, credentials: validCredentials(result?.interfaceCredentials) })
       this.#leaveGuest()
       return this.view()
     }).finally(() => { if (this.#flow === flow) this.#flow = null })
@@ -184,6 +191,7 @@ export class VoraSession {
     const credentials = this.#record?.credentials
     rmSync(this.#file, { force: true })
     this.#record = null
+    this.#onInterface({ owner: null })
     // Signing out is a choice about the account, so the entry stage asks again instead of resuming as a guest.
     this.#leaveGuest()
     this.#refreshing = null
@@ -256,6 +264,7 @@ export class VoraSession {
     this.#epoch += 1
     rmSync(this.#file, { force: true })
     this.#record = null
+    this.#onInterface({ owner: null })
     this.#failure = new SignInError('signed-out')
   }
 }

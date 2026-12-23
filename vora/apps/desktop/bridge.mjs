@@ -5,6 +5,7 @@ import { basename, dirname, isAbsolute } from 'node:path'
 import { createProjectFiles } from '../../packages/runtime-adapter/project-files.mjs'
 import { createUserTerminals } from './user-terminal.mjs'
 import { createPreview, localAddress, publicAddress } from './preview.mjs'
+import { voraOrigin } from '../../packages/account/config.js'
 import { ApiError } from '../../packages/client-api/index.mjs'
 import { failure, ownsFrame } from './security.mjs'
 
@@ -20,7 +21,7 @@ function identifier(id) {
  * @param {object} services Primary window, local grants, supervisor and native dialog.
  * @returns {object} IPC handlers and synchronous cancellation for window teardown.
  */
-export function createBridge({ window, workspace, supervisor, runtime, choose, saveAs, show, openSettings, updates }) {
+export function createBridge({ window, workspace, supervisor, canvas, runtime, choose, saveAs, show, openSettings, updates }) {
   const authorized = authorizationReturn(show)
   const pending = new Map()
   let closed = false
@@ -55,6 +56,12 @@ export function createBridge({ window, workspace, supervisor, runtime, choose, s
       case 'desktop/openExternal': {
         if (Object.keys(payload).length !== 1 || !publicAddress(payload.url)) reject('access-denied')
         await (await import('electron')).shell.openExternal(new URL(payload.url).href)
+        return true
+      }
+      case 'desktop/canvas/open': {
+        const { projectId, canvasId } = payload
+        if (Object.keys(payload).length !== 2 || !identifier(projectId) || !identifier(canvasId)) reject('invalid-argument')
+        await (await import('electron')).shell.openExternal(new URL(`/projects/${projectId}/canvases/${canvasId}`, voraOrigin()).href)
         return true
       }
       case 'desktop/update/status':
@@ -126,6 +133,7 @@ export function createBridge({ window, workspace, supervisor, runtime, choose, s
         pending.get(payload.id).abort()
         return true
       default:
+        if (operation.startsWith('canvas/')) return canvas ? canvas(operation, payload, signal) : reject('unsupported-operation')
         if (operation.startsWith('project-files/')) return projectFiles.request(operation, payload, signal)
         if (operation.startsWith('desktop/terminal/')) return terminals.request(operation, payload, signal)
         if (operation.startsWith('desktop/preview')) {
