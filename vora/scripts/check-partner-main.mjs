@@ -8,7 +8,7 @@ import { createCheckEnvironment } from './isolated-environment.mjs'
 // What Vora's main task holds for the built-in Apps (apps/host/app-capabilities.mjs):
 // every step of hers and of other partners carries the clock, in the zone of
 // the browser the input was typed in; an App's tools run only in a running turn
-// of Vora's canonical session, a turn sent from an App page included; the main
+// of a partner that has the App on, a turn sent from an App page included; the main
 // rules (main.rules) reach Vora's canonical session only and none of them is
 // about voice (A-123); Apps take her model without opening her session. A real
 // Web Host with a model stub and the shipped workbench App.
@@ -20,7 +20,7 @@ else {
   try {
     const child = spawnSync(process.execPath, [script, 'host'], { stdio: 'inherit', env: process.env, timeout: 300_000 })
     assert.equal(child.status, 0, 'host phase failed')
-    console.log('partner main passed: Vora\'s canonical session runs on a DSH Agent and a rebuild gives her a new one, tools following; the handoff in her first turn, each delivered input one message event; one clock reading on every step of Vora and another partner, in the browser zone the App page sends (invalid zones refused) and in the Host zone with the ask-to-clarify policy for an input without one; workbench tools only for a running turn of Vora\'s canonical session, refused for other partners, a project session and an idle Vora; main.rules in Vora\'s requests only, none about voice, user rewrites on the next request; her model route while paused; the context preview of her session with the clock as read-only runtime context and her last reading, and its usage')
+    console.log('partner main passed: Vora\'s canonical session runs on a DSH Agent and a rebuild gives her a new one, tools following; the handoff in her first turn, each delivered input one message event; one clock reading on every step of Vora and another partner, in the browser zone the App page sends (invalid zones refused) and in the Host zone with the ask-to-clarify policy for an input without one; workbench tools for every partner whose App is on, in its own running turn only, refused once switched off, for a project session and an idle partner; main.rules in Vora\'s requests only, none about voice, user rewrites on the next request; her model route while paused; the context preview of her session with the clock as read-only runtime context and her last reading, and its usage')
   } finally { isolation.remove() }
 }
 
@@ -70,7 +70,7 @@ async function host() {
     const [firstReading, ...extraReadings] = clockReadings(firstStep.messages)
     assert.equal(extraReadings.length, 0, 'one reading on the step')
     assert.match(firstReading, new RegExp(`^Time sampled while preparing turn 1, step 1: (?:${dateIn(hostZone)}|${dateIn(hostZone, Date.now() - 120_000)})T.*\\[${hostZone.replace('+', '\\+')}\\]\\nBrowser time zone for this request: unavailable\\. Ask the user`))
-    // Product tools: Vora's canonical Agent has them, nobody else does.
+    // Product tools: every partner has them until its App is switched off; a project session never does.
     const TOOLS = ['organizer_list_definitions']
     for (const name of TOOLS) assert.ok(ctx.tools.get(name, binding.agent), `${name} is registered for Vora`)
     const otherTurn = runtime.nextEvent(other.id, event => event.type === 'turn-end')
@@ -78,9 +78,15 @@ async function host() {
     await conductor.send(other.id, { text: 'hx-看看工作台' })
     await otherTurn
     const otherAgent = ctx.agents.get(registry.session(other.canonicalSessionId).engineSessionId)
-    for (const name of TOOLS) assert.equal(ctx.tools.get(name, otherAgent), undefined, `${name} is not offered to another partner`)
-    const otherResult = registry.messages(other.canonicalSessionId).find(row => row.role === 'tool_result')
-    assert.equal(otherResult.content.isError, true, 'another partner calling a workbench tool is refused')
+    for (const name of TOOLS) assert.ok(ctx.tools.get(name, otherAgent), `${name} is offered to another partner`)
+    const otherResults = () => registry.messages(other.canonicalSessionId).filter(row => row.role === 'tool_result').map(row => row.content.isError)
+    assert.deepEqual(otherResults(), [false], 'another partner uses a workbench tool in its own turn')
+    const held = ctx.tools.get(TOOLS[0], otherAgent)
+    runtime.partners.settings.setApps(other.id, ['workbench'], false)
+    for (const name of TOOLS) assert.equal(ctx.tools.get(name, otherAgent), undefined, `${name} leaves the live session of a partner whose App is switched off`)
+    await assert.rejects(Promise.resolve().then(() => held.execute({}, { agent: otherAgent, signal: new AbortController().signal, callId: 'hx-held' })), /没有为你开启「工作台」/)
+    for (const name of TOOLS) assert.ok(ctx.tools.get(name, binding.agent), 'Vora keeps hers')
+    runtime.partners.settings.setApps(other.id, ['workbench'], true)
     assert.deepEqual(steps.filter(step => step.agentId === otherAgent.id).map(step => clockReadings(step.messages).length), [1, 1], 'another partner reads the clock on every step too')
     const created = await ctx.sessionController.create({ cwd: project, agentPreset: 'standard' })
     const projectAgent = ctx.agents.get(created.sessionId)
@@ -96,7 +102,7 @@ async function host() {
     // A product that arrives while her Agent runs joins it in place, and leaves it when withdrawn.
     const withdrawLate = capabilities.provideCapabilities('hx-晚到的产品', { tools: [{ name: 'hx_late_tool', description: '晚到的工具', parameters: { type: 'object', properties: {}, additionalProperties: false }, execute: () => ({ ok: true }) }] })
     assert.ok(ctx.tools.get('hx_late_tool', binding.agent), 'a late product tool is mounted on Vora\'s live Agent')
-    assert.equal(ctx.tools.get('hx_late_tool', otherAgent), undefined)
+    assert.ok(ctx.tools.get('hx_late_tool', otherAgent), 'and on every other partner\'s')
     withdrawLate()
     assert.equal(ctx.tools.get('hx_late_tool', binding.agent), undefined, 'a withdrawn product tool leaves her Agent')
     assert.ok(ctx.tools.get('organizer_list_definitions', binding.agent), 'the other products stay')

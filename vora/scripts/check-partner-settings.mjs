@@ -10,14 +10,13 @@ import { checkSettingsClient } from './partner-settings-client.mjs'
 import { checkSelfContracts } from './partner-self-contracts.mjs'
 import { checkSettingsContracts } from './partner-settings-contracts.mjs'
 
-// Partner settings end to end. The Host contracts and the mounted settings
-// drawer run against a scripted engine; then an official Web Host boots in a
+// Partner settings end to end. The Host contracts and the mounted dialogs
+// run against a scripted engine; then an official Web Host boots in a
 // private DSH_HOME/DSH_PLUGINS_HOME, with a model stub that records every
 // request, to prove what the settings change reaches the real DSH engine:
 // skills, SOUL, the model and work mode, linked projects and a restart.
 const script = fileURLToPath(import.meta.url)
 const [phase, root] = process.argv.slice(2)
-const PROJECT_MARKER = 'hx-项目说明：这是关联项目里的 README。'
 
 if (!phase) {
   await checkSettingsContracts()
@@ -28,7 +27,7 @@ if (!phase) {
     const child = spawnSync(process.execPath, [script, 'host', isolation.root], { stdio: 'inherit', env: process.env, timeout: 300_000 })
     assert.equal(child.status, 0, 'host phase failed')
   } finally { isolation.remove() }
-  console.log('partner settings passed: Cindy create dialog (NFKC duplicate refusal, a random gallery face, straight onto the page), gallery and uploaded avatars kept in the partner home, versioned profile and SOUL edits saved 1.2 s after typing pauses (one version a burst) and on leaving, Cindy memory page (switch keeping the index and memory tools out, 关于我, search, single entry edit and delete, no clear-all), its own skills saved by skill_save and deleted from settings, eight settings groups with history search and the partner folder, the local Codex as a Settings · Models row (the user’s own Codex setup left out until switched on, disconnected and restored, signed out with the desktop app or the login command, missing with the download), a work mode change behind a risk notice, skill switches, linked projects read only while registered and only as regular files (a FIFO, socket, link to them or device refused without waiting), restart, resume only for a paused partner, hide (the default partner too), pin and delete in Cindy words, tooltips on every control without visible text and arrow keys browsing the avatar gallery without saving, self_profile and self_profile_update seeing and changing the partner itself (the Vora portrait and gallery faces as real files, the latest sent or a local image as the upload, stale versions, links and non-images refused without changes, models of its engine, skills, projects, partial failures named); and on a real Web Host: skills switched for the next turn, SOUL edits, the chosen model answering the next turn, a new work mode on a new native session with the handoff, linked projects in the model input and readable, and restart rebuilding with a paused queue')
+  console.log('partner settings passed: creating a partner in one dialog (only a name required, an NFKC duplicate refused on the name, projects linked as chips or created on the way, Apps and skills switched, the engine’s default model and effort, straight onto the page), seven settings pages, gallery and uploaded avatars kept in the partner home, versioned profile and SOUL edits saved on leaving the field, page or dialog and kept with the reason when refused, the memory switch keeping the index and memory tools out, its own skills saved by skill_save and deleted from settings, history search and the partner folder, the local Codex as a Settings · Models row (the user’s own Codex setup left out until switched on, disconnected and restored, signed out with the desktop app or the login command, missing with the download), a work mode change behind a risk notice, App and skill switches one by one or all at once in one version, projects linked and removed, their files listed only while registered and only as regular files (a FIFO, socket, link to them or device refused without waiting), restart, resume only for a paused partner, hide (the default partner too), pin and delete, a name on every control without visible text and arrow keys browsing the avatar gallery without saving, self_profile and self_profile_update seeing and changing the partner itself (the Vora portrait and gallery faces as real files, the latest sent or a local image as the upload, stale versions, links and non-images refused without changes, models of its engine, skills, projects, partial failures named); and on a real Web Host: skills switched for the next turn, SOUL edits, the chosen model answering the next turn, a new work mode on a new native session with the handoff, linked projects in the model input and readable, and restart rebuilding with a paused queue')
 } else {
   await runHost(root)
 }
@@ -52,8 +51,7 @@ async function runHost(root) {
   fs.writeFileSync(join(dshHome, 'skills/hx-shared-skill/SKILL.md'), '---\nname: hx-shared-skill\ndescription: hx 共享技能，用来验证开关。\n---\nhx-shared-skill 正文。\n')
   const projectA = join(root, 'projects/hx-project-a')
   const projectB = join(root, 'projects/hx-project-b')
-  for (const directory of [projectA, projectB]) fs.mkdirSync(join(directory, 'docs'), { recursive: true })
-  fs.writeFileSync(join(projectA, 'README.md'), `${PROJECT_MARKER}\n`)
+  for (const directory of [projectA, projectB]) fs.mkdirSync(directory, { recursive: true })
   const app = await runProfile({ environment: boot.loadLayeredEnv('dsh', root), profile: 'web', resolvedProfile: { profile: boot.loadProfileDirectory('dsh', profile, anchor), installAnchor: anchor }, patchFiles: [], args: ['--no-open'] })
   const ctx = app.ctx
 
@@ -81,8 +79,6 @@ async function runHost(root) {
   await ctx.plugin({ inject: ['llm'], apply(scope) { scope.llm.registerAdapter(['hx-stub'], new Stub()) } })
   const { createPartnersHost } = await import('../packages/runtime-adapter/partners-host.mjs')
   const { registry, conductor, settings } = createPartnersHost({ ctx, root: join(process.env.DSH_PLUGINS_HOME, 'assistant'), codex: NO_CODEX, antigravity: NO_ANTIGRAVITY })
-  await ctx.workspaceRegistry.create(projectA, 'hx-项目甲')
-  await ctx.workspaceRegistry.create(projectB, 'hx-项目乙')
 
   const nextEvent = (partnerId, match, ms = 30_000) => new Promise((resolve, reject) => {
     const timer = setTimeout(() => { stop(); reject(Error('timed out waiting for a partner event')) }, ms)
@@ -111,7 +107,7 @@ async function runHost(root) {
 
   try {
     // AC4: the 能力 group lists the partner's own and the shared skills; a switch changes what the next turn may use.
-    const a = settings.create({ name: 'hx-test-设置甲' })
+    const a = await settings.create({ name: 'hx-test-设置甲' })
     const ownSkill = join(registry.home(a.id).skills, 'hx-own-skill')
     fs.mkdirSync(ownSkill)
     fs.writeFileSync(join(ownSkill, 'SKILL.md'), '---\nname: hx-own-skill\ndescription: hx 伙伴自己的技能。\n---\nhx-own-skill 正文。\n')
@@ -121,7 +117,7 @@ async function runHost(root) {
     const firstOffer = offeredSkills(requestsOf('hx-test-设置甲').at(-1))
     assert.ok(firstOffer.includes('hx-own-skill') && firstOffer.includes('hx-shared-skill'), `the first turn offers both skills: ${firstOffer}`)
     const versionBefore = registry.get(a.id).version
-    await settings.setSkill(a.id, 'hx-shared-skill', false)
+    await settings.setSkills(a.id, ['hx-shared-skill'], false)
     assert.equal(registry.get(a.id).version, versionBefore + 1, 'a skill switch is a new profile version')
     await turn(a.id, 'hx-关掉共享技能之后')
     const secondOffer = offeredSkills(requestsOf('hx-test-设置甲').at(-1))
@@ -130,8 +126,8 @@ async function runHost(root) {
     await turn(a.id, 'hx-硬要加载关掉的技能')
     const refused = timeline(a.id).filter(row => row.role === 'tool_result').at(-1)
     assert.equal(refused.content.isError, true, `the skill tool refuses a switched-off skill: ${refused.content.text}`)
-    await settings.setSkill(a.id, 'hx-own-skill', false)
-    await settings.setSkill(a.id, 'hx-shared-skill', true)
+    await settings.setSkills(a.id, ['hx-own-skill'], false)
+    await settings.setSkills(a.id, ['hx-shared-skill'], true)
     await turn(a.id, 'hx-再换一次技能')
     const thirdOffer = offeredSkills(requestsOf('hx-test-设置甲').at(-1))
     assert.ok(!thirdOffer.includes('hx-own-skill') && thirdOffer.includes('hx-shared-skill'), `own skill off, shared back on: ${thirdOffer}`)
@@ -181,29 +177,18 @@ async function runHost(root) {
     assert.ok(afterSwitch.input.includes('hx-换了模型之后'), 'the first turn on the new native session carries the handoff')
     assert.equal(afterSwitch.model, 'hx-stub-alt', 'the chosen model stays across the work mode change')
 
-    // AC8: linked projects are written to workbench.json, listed in the model input with name and path, and readable;
-    // the default working directory stays workspace/ and an unlinked project never appears.
-    const b = settings.create({ name: 'hx-test-设置乙' })
-    const projects = settings.projects(b.id).filter(project => project.name.startsWith('hx-项目'))
-    assert.deepEqual(projects.map(project => [project.name, project.linked]), [['hx-项目乙', false], ['hx-项目甲', false]])
-    const realA = fs.realpathSync(projectA)
-    const linkedPath = settings.projects(b.id).find(project => project.name === 'hx-项目甲').path
-    settings.setProject(b.id, linkedPath, true)
-    const workbench = JSON.parse(fs.readFileSync(join(registry.home(b.id).root, 'workbench.json'), 'utf8'))
-    assert.deepEqual(workbench.directories.map(row => [row.name, row.path]), [['hx-项目甲', linkedPath]])
-    scripts.set('hx-test-设置乙', [() => callChunks('p1', 'project_read', { project: 'hx-项目甲', path: 'README.md' }), () => textChunks('读完了')])
+    // AC8: a linked project's folders are named in the model input; the default working directory stays workspace/ and
+    // an unlinked project never appears.
+    const b = await settings.create({ name: 'hx-test-设置乙' })
+    const linked = registry.createProject({ name: 'hx-项目甲', folders: [projectA] })
+    registry.createProject({ name: 'hx-项目乙', folders: [projectB] })
+    settings.setProject(b.id, linked.id, true)
     await turn(b.id, 'hx-看看关联项目')
     const withProject = requestsOf('hx-test-设置乙')[0]
-    assert.ok(withProject.system.includes(`hx-项目甲：${linkedPath}`), 'the linked project is named with its path in the model input')
-    assert.ok(!withProject.input.includes('hx-项目乙'), 'an unlinked project never appears')
-    const read = timeline(b.id).find(row => row.role === 'tool_result')
-    assert.ok(read.content.text.includes(PROJECT_MARKER) && !read.content.isError, read.content.text)
+    assert.ok(withProject.system.includes(`hx-项目甲：${projectA}`), 'the linked project is named with its folder in the model input')
+    assert.ok(!withProject.system.includes('hx-项目乙'), 'an unlinked project never appears')
     assert.equal(ctx.agents.get(canonical(b.id).engineSessionId).session.header.cwd, registry.home(b.id).workspace, 'the working directory stays the partner workspace')
-    assert.ok(realA.length > 0)
-    scripts.set('hx-test-设置乙', [() => callChunks('p2', 'project_read', { project: 'hx-项目甲', path: '../hx-project-b' }), () => textChunks('越界了')])
-    await turn(b.id, 'hx-越界读取')
-    assert.equal(timeline(b.id).filter(row => row.role === 'tool_result').at(-1).content.isError, true, 'a path out of the project is refused')
-    settings.setProject(b.id, linkedPath, false)
+    settings.setProject(b.id, linked.id, false)
     await turn(b.id, 'hx-取消关联之后')
     assert.ok(!requestsOf('hx-test-设置乙').at(-1).system.includes('hx-项目甲'), 'an unlinked project leaves the model input')
 

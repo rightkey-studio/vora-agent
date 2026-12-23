@@ -1,0 +1,94 @@
+import React, { useState } from 'react'
+import { Button, Dialog, Keys, Textarea, useToast } from '../../../packages/ui/index.jsx'
+import { SettingAlert, SettingRow } from '../../../packages/ui/settings.jsx'
+import { Icon } from '../../../packages/icons/index.jsx'
+import { GALLERY } from '../../../packages/partners/ui/avatars.js'
+import { shortcutLabel } from '../general/preferences.mjs'
+import { ABOUT, ABOUT_MAX, Capabilities, EffortSelect, EngineSelect, Identity, LinkChips, ModelSelect, capabilityLine, newProject, reason, useEfforts, useProjects, useRead } from './parts.jsx'
+
+const randomFace = () => 'gallery:' + GALLERY[Math.floor(Math.random() * GALLERY.length)].id
+const submitKeys = shortcutLabel('Enter').split(/ (?:\+ )?/u).map(key => key === 'Enter' ? '↵' : key)
+
+/**
+ * A new partner: only its name is required. Everything it could be given starts switched on, and the model is the one
+ * new tasks take.
+ * @param {object} props `onCreated` gets the partner before the dialog closes.
+ */
+export function CreatePartner({ call, onClose, onCreated }) {
+  const notify = useToast()
+  const [page, setPage] = useState('form')
+  const [form, setForm] = useState(() => ({ name: '', avatar: randomFace(), upload: null, description: '', projects: [], route: null, off: { app: [], skill: [] } }))
+  const [nameError, setNameError] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const change = patch => setForm(old => ({ ...old, ...patch }))
+  const projects = useProjects(call)
+  const models = useRead(() => call('partners/model', {}))
+  const route = form.route ?? models.value?.route ?? null
+  const detail = useEfforts(call, route)
+  const appList = useRead(async () => (await call('partners/apps', {})).apps)
+  const skillList = useRead(async () => route ? (await call('partners/skills', { engine: route.engine })).skills : null, route?.engine)
+  const apps = (appList.value ?? []).map(app => ({ ...app, enabled: !form.off.app.includes(app.id) }))
+  // A skill an App brings goes with the App.
+  const skills = (skillList.value ?? []).filter(skill => !form.off.app.includes(skill.app)).map(skill => ({ ...skill, enabled: !form.off.skill.includes(skill.name) }))
+  const known = appList.value && (skillList.value || !route)
+  const failed = [models, appList, skillList, projects].filter(read => read.error)
+  const name = form.name.trim()
+
+  async function submit() {
+    if (!name || busy) return
+    setBusy(true)
+    setError('')
+    try {
+      const off = { disabledApps: apps.filter(app => !app.enabled).map(app => app.id), disabledSkills: skills.filter(skill => !skill.enabled).map(skill => skill.name) }
+      const partner = await call('partners/create', { name, avatar: form.avatar, projects: form.projects, ...off,
+        ...(form.description.trim() ? { description: form.description.trim() } : {}), ...(route ? { model: route } : {}) })
+      if (form.upload) await upload(partner.id)
+      onCreated(partner)
+      onClose()
+    } catch (failure) {
+      if (failure?.code === 'duplicate-name') setNameError(reason(failure))
+      else setError(reason(failure))
+      setBusy(false)
+    }
+  }
+  // The partner exists by now, so a refused picture leaves it with the face it had.
+  async function upload(partnerId) {
+    try {
+      const { version } = await call('partners/profile', { partnerId })
+      await call('partners/avatar/upload', { partnerId, expectedVersion: version, mediaType: form.upload.mediaType, data: form.upload.data })
+    } catch { notify('头像没有传上去，可以在伙伴设置里重新上传') }
+  }
+  const back = () => setPage('form')
+  const chip = project => ({ id: project.id, label: project.name, icon: <Icon name="folder" size={14} /> })
+  const link = id => setForm(old => ({ ...old, projects: [...new Set([...old.projects, id])] }))
+
+  return <Dialog open className="partner-create" closeButton onOpenChange={open => { if (!open && !busy) page === 'form' ? onClose() : back() }}
+    title={page === 'form' ? '新建伙伴' : <span className="partner-title"><Button size="icon" variant="ghost" aria-label="返回" onClick={back}><Icon name="chevronLeft" size={16} /></Button>能力</span>}
+    footer={page === 'form'
+      ? <Button variant="primary" className="partner-submit" busy={busy} disabled={!name} onClick={submit}>创建<Keys keys={submitKeys} /></Button>
+      : <Button variant="primary" className="partner-submit" onClick={back}>完成</Button>}>
+    {page === 'capabilities' ? <Capabilities apps={apps} skills={skills} onChange={(kind, names, enabled) => setForm(old => ({ ...old,
+      off: { ...old.off, [kind]: enabled ? old.off[kind].filter(id => !names.includes(id)) : [...new Set([...old.off[kind], ...names])] } }))} />
+      : <div className="partner-form" onKeyDown={event => {
+        if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.nativeEvent.isComposing) { event.preventDefault(); void submit() }
+      }}>
+        {error && <SettingAlert>{error}</SettingAlert>}
+        {failed.length > 0 && <SettingAlert action={<Button size="sm" onClick={() => failed.forEach(read => read.reload())}>重试</Button>}>部分选项没有读到：{failed[0].error}</SettingAlert>}
+        <Identity partner={{ kind: 'partner', avatar: form.avatar }} picture={form.upload?.url} name={form.name} nameError={nameError} autoFocus
+          onAvatar={async avatar => change({ avatar, upload: null })} onUpload={async upload => change({ upload })} onName={name => { change({ name }); setNameError('') }} />
+        <Textarea aria-label={ABOUT} placeholder={ABOUT} maxLength={ABOUT_MAX} value={form.description} onChange={event => change({ description: event.target.value })} />
+        <div className="partner-choices">
+          <SettingRow label="项目"><LinkChips addLabel="关联项目" removeLabel="移除" create={newProject(link)} onAdd={link}
+            items={(projects.value ?? []).filter(row => form.projects.includes(row.id)).map(chip)} options={(projects.value ?? []).filter(row => !form.projects.includes(row.id)).map(chip)}
+            onRemove={id => setForm(old => ({ ...old, projects: old.projects.filter(row => row !== id) }))} /></SettingRow>
+          <SettingRow label="能力"><Button variant="ghost" className="partner-value" disabled={!known} onClick={() => setPage('capabilities')}>{known ? capabilityLine(apps, skills) : '读取中'}<Icon name="chevronRight" size={14} /></Button></SettingRow>
+          <SettingRow label="主模型">{route ? <>
+            <EngineSelect catalog={models.value.catalog} route={route} onChange={route => change({ route })} />
+            <ModelSelect catalog={models.value.catalog} route={route} onChange={route => change({ route })} />
+            {detail?.efforts.length !== 0 && <EffortSelect detail={detail} route={route} onChange={route => change({ route })} />}
+          </> : <span className="partner-note">{models.value ? '暂无可用模型，可以创建后再选' : '读取中'}</span>}</SettingRow>
+        </div>
+      </div>}
+  </Dialog>
+}

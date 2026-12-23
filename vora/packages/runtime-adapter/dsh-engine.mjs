@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { realpathSync, statSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { EngineError } from '../partners/core/engine/interface.js'
 import { PERMISSION_ASK, PERMISSION_AUTO, PERMISSION_FULL, permissionOf } from '../partners/core/engine/permissions.js'
@@ -149,6 +150,13 @@ export function dshTurn(ctx, agent) {
   return { id: `${agent.id}:${events[start].seq}`, inputs: inputs.map(event => ({ text: messageText(event.data), grants: grants(event.data) })) }
 }
 
+function realDirectory(path) {
+  try {
+    const real = realpathSync.native(path)
+    return statSync(real).isDirectory() ? real : null
+  } catch { return null /* Missing, or unreadable: it cannot be written in either. */ }
+}
+
 class DshEngineHandle {
   constructor(engine, spec, nativeId) {
     this.engine = engine
@@ -164,6 +172,9 @@ class DshEngineHandle {
     this.agentTools = null
     this.toolDisposers = []
     this.mountedTools = null
+    // The sandbox policy, the DSH session, and the folders granted to it (grantFolders): folder → the call that takes it back.
+    this.sandbox = null
+    this.folders = new Map()
     this.closed = false
     this.closing = null
     this.primed = null
@@ -188,7 +199,11 @@ class DshEngineHandle {
     // identity, memory, partner tools or skills, and the workspace instruction
     // files stay (partners-plan §4.3). Everything below is the same for both.
     if (this.spec.partnerId) this.composePartner(agentCtx)
-    else this.composeTaskProject(agentCtx, agent)
+    else this.composeTaskProject(agentCtx)
+    const policy = agentCtx.get('sandboxPolicy')
+    // DSH before 0.2 has no such grant: there the session asks before it writes in those folders.
+    if (policy?.registerWritableRoot) this.sandbox = { policy, session: agent.session }
+    this.grantFolders()
     // The model of every step is the partner's current choice: a model picked
     // after the session was composed answers the next step. DSH lines with a
     // recorded selection (`agent.model`, Desktop 0.2) fix it before the step
@@ -233,23 +248,32 @@ class DshEngineHandle {
     }, { prepend: true })
   }
 
-  composeTaskProject(agentCtx, agent) {
+  composeTaskProject(agentCtx) {
     const prompts = agentCtx.get('systemPrompt') ?? agentCtx.systemPrompt
     if (prompts) {
       const baseOrder = prompts.getSectionOrder('DEPLOYMENT_PERSONA_PREFIX')
       prompts.section({ name: PROJECT_FOLDERS_SECTION, order: baseOrder + 2, text: () => this.spec.prompt().project || '' })
     }
-    const sandboxPolicy = agentCtx.get('sandboxPolicy')
-    if (sandboxPolicy && Array.isArray(this.spec.writableRoots)) {
-      for (const dir of this.spec.writableRoots) {
-        try { sandboxPolicy.registerWritableRoot(agent.session, dir) } catch { /* Missing or invalid directory should not crash session composition. */ }
-      }
+  }
+
+  // The folders the session may write in beyond its working directory, as the
+  // spec gives them now. DSH fails every sandboxed operation while one granted
+  // folder is missing or reached through a link, so each is granted by its real
+  // path and only while it is there; checked again before every turn.
+  grantFolders() {
+    if (!this.sandbox || this.closed) return
+    const wanted = new Set(this.spec.writableRoots().map(realDirectory).filter(Boolean))
+    for (const [folder, dispose] of this.folders) {
+      if (wanted.has(folder)) continue
+      this.folders.delete(folder)
+      dispose()
     }
+    for (const folder of wanted) if (!this.folders.has(folder)) this.folders.set(folder, this.sandbox.policy.registerWritableRoot(this.sandbox.session, folder))
   }
 
   // The partner's skills enter this Agent's own skill layer, which outranks
-  // the shared one: the session's enabled skills (its own, and on the main
-  // assistant the product skills) are listed, and every shared skill
+  // the shared one: the session's enabled skills (its own, and those of
+  // the Apps it has on) are listed, and every shared skill
   // it switched off is shadowed by an entry neither the model nor the user can
   // invoke, so the catalog and the skill tool both leave it out.
   composeSkills(agentCtx) {
@@ -280,6 +304,7 @@ class DshEngineHandle {
   refresh() {
     this.skillControl?.invalidate()
     if (this.agentTools && !this.closed) this.mountTools()
+    this.grantFolders()
   }
 
   routeChanged() {
@@ -486,6 +511,7 @@ class DshEngineHandle {
     if (this.running) throw new EngineError('engine-busy', 'DSH 会话正在运行')
     this.syncModel()
     this.syncPermission()
+    this.grantFolders()
     this.agent.followup(this.userMessage(input, input.staged))
   }
 
@@ -504,6 +530,7 @@ class DshEngineHandle {
     if (!this.running || this.interrupting) throw new EngineError('steer-refused', '这一轮已经结束')
     this.syncModel()
     this.syncPermission()
+    this.grantFolders()
     this.unread.add(input.clientId)
     try { this.agent.steer(this.userMessage(input, input.staged)) } catch (error) {
       this.unread.delete(input.clientId)

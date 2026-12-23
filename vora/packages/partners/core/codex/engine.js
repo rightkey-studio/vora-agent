@@ -73,7 +73,7 @@ const policyOf = params => Object.fromEntries(POLICY_KEYS.filter(key => params[k
 // user's own `sandbox_workspace_write` settings, which a thread's does, so a
 // turn names its policy only while its thread cannot be loaded again with it.
 const SANDBOX_POLICIES = Object.freeze({ 'workspace-write': Object.freeze({ type: 'workspaceWrite' }), 'danger-full-access': Object.freeze({ type: 'dangerFullAccess' }) })
-const turnPolicy = ({ sandbox, ...policy }, writableRoots = []) => ({
+const turnPolicy = ({ sandbox, ...policy }, writableRoots) => ({
   ...policy,
   sandboxPolicy: sandbox === 'workspace-write' && writableRoots.length > 0
     ? { type: 'workspaceWrite', writableRoots: [...writableRoots] }
@@ -173,7 +173,9 @@ function selectInvocableSkill(skills, name) {
 }
 
 const skillsOf = params => params.config?.['skills.config'] ?? null
-const sameSkills = (left, right) => JSON.stringify(left) === JSON.stringify(right)
+const WRITABLE_ROOTS = 'sandbox_workspace_write.writable_roots'
+const rootsOf = params => params.config?.[WRITABLE_ROOTS] ?? []
+const sameConfig = (left, right) => JSON.stringify(left) === JSON.stringify(right)
 
 // The Codex turn an event is about.
 const isCompaction = (method, params) => method === Notification.ContextCompacted || (method === Notification.ItemCompleted && params?.item?.type === 'contextCompaction')
@@ -183,7 +185,7 @@ const turnIdOf = (method, params) => method === Notification.TurnStarted || meth
 const defaultModel = models => models.find(model => model.isDefault) ?? models[0] ?? null
 
 class CodexEngineHandle {
-  constructor(engine, spec, threadId, { route = null, delivered, configured = '', skills = null, policy = null, history }) {
+  constructor(engine, spec, threadId, { route = null, delivered, configured = '', skills = null, policy = null, roots = [], history }) {
     this.engine = engine
     this.spec = spec
     this.id = threadId
@@ -200,6 +202,8 @@ class CodexEngineHandle {
     this.skills = skills
     // The approval policy and sandbox the thread was loaded with.
     this.policy = policy
+    // The folders beyond the working directory it was loaded with, which the sandbox lets it write in.
+    this.roots = roots
     // Whether the session's skills or tools changed since the thread was loaded,
     // and whether the tools it serves differ from those the loaded thread listed.
     this.stale = false
@@ -255,7 +259,7 @@ class CodexEngineHandle {
     }
     if (!this.stale || !this.history) return
     const params = await this.engine.threadParams(this.spec, { threadId: this.id, excludeTurns: true }, this.route)
-    if (this.toolsChanged || this.settingsOutdated || !sameSkills(skillsOf(params), this.skills) || !samePolicy(policyOf(params), this.policy)) {
+    if (this.toolsChanged || this.settingsOutdated || !sameConfig(skillsOf(params), this.skills) || !sameConfig(rootsOf(params), this.roots) || !samePolicy(policyOf(params), this.policy)) {
       await this.host.request(Method.ThreadUnsubscribe, { threadId: this.id }, { timeoutMs: this.timeouts.control })
       this.loaded = false
       await this.resume(params)
@@ -293,6 +297,7 @@ class CodexEngineHandle {
     this.configured = params.developerInstructions ?? ''
     this.skills = skillsOf(params)
     this.policy = policyOf(params)
+    this.roots = rootsOf(params)
     this.stale = false
     this.toolsChanged = false
     this.settingsOutdated = false
@@ -377,8 +382,9 @@ class CodexEngineHandle {
     const words = await this.userItems(input.text)
     if (this.stoppedBeforeStart(turn)) return
     const route = await this.engine.runningRoute(this.spec.currentRoute())
-    // A thread that never had a turn cannot be loaded again (load), so a mode chosen since it opened goes with the turn.
+    // A thread that never had a turn cannot be loaded again (load), so a mode or folder chosen since it opened goes with the turn.
     const policy = await this.engine.policy(this.spec.currentRoute())
+    const roots = this.spec.writableRoots()
     const context = this.context
     const items = [...(context ? [text(context)] : []), text(clockText(input.timeZone)), ...withFiles(words, input.staged?.files ?? []), ...(input.staged?.images ?? [])]
     // Codex may write a rollout from here on, even when no answer comes.
@@ -388,7 +394,7 @@ class CodexEngineHandle {
       clientUserMessageId: input.clientId,
       input: items,
       ...route,
-      ...(samePolicy(policy, this.policy) ? {} : turnPolicy(policy, this.spec.writableRoots ?? [])),
+      ...(samePolicy(policy, this.policy) && sameConfig(roots, this.roots) ? {} : turnPolicy(policy, roots)),
     }, { timeoutMs: this.timeouts.turn })
     // The handoff went with an accepted turn; priming it again is ignored.
     if (this.context === context) this.context = null
@@ -839,8 +845,8 @@ export class CodexEngine {
   async threadParams(spec, extra, route) {
     const instructions = partnerInstructions(spec.prompt())
     const [skills, isolation, { model }, policy] = await Promise.all([this.skillsConfig(spec), this.isolationConfig(spec), this.runningRoute(spec.route), this.policy(spec.currentRoute())])
-    const writableRoots = spec.writableRoots?.length ? { 'sandbox_workspace_write.writable_roots': [...spec.writableRoots] } : {}
-    const config = { ...CODEX_THREAD_FEATURES, ...isolation, ...writableRoots, ...(skills ? { 'skills.config': skills } : {}), ...route?.threadConfig() }
+    const roots = spec.writableRoots()
+    const config = { ...CODEX_THREAD_FEATURES, ...isolation, ...(roots.length ? { [WRITABLE_ROOTS]: roots } : {}), ...(skills ? { 'skills.config': skills } : {}), ...route?.threadConfig() }
     return {
       ...extra, cwd: spec.workingDir, ...policy,
       ...(model ? { model } : {}),
@@ -921,7 +927,7 @@ export class CodexEngine {
       route?.close()
       throw error
     }
-    handle = new CodexEngineHandle(this, spec, response.thread.id, { route, delivered: params.developerInstructions ?? '', configured: params.developerInstructions ?? '', skills: skillsOf(params), policy: policyOf(params), history: false })
+    handle = new CodexEngineHandle(this, spec, response.thread.id, { route, delivered: params.developerInstructions ?? '', configured: params.developerInstructions ?? '', skills: skillsOf(params), policy: policyOf(params), roots: rootsOf(params), history: false })
     this.handles.set(handle.id, handle)
     handle.subscribe()
     handle.loaded = true

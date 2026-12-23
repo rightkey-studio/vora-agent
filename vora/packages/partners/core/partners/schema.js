@@ -1,6 +1,6 @@
 // "DSHP"; identifies the partner database so a foreign SQLite file is never adopted.
 export const APPLICATION_ID = 0x44534850
-export const SCHEMA_VERSION = 4
+export const SCHEMA_VERSION = 5
 
 export const PARTNER_KINDS = Object.freeze(['default', 'custom'])
 export const PARTNER_STATUSES = Object.freeze(['active', 'paused', 'error', 'archived', 'deleting'])
@@ -41,6 +41,19 @@ CREATE TABLE tasks (
   archived_at INTEGER,
   created_at INTEGER NOT NULL
 );
+`
+
+// The projects a partner works in, chosen from either side: the partner's
+// settings or the project's. A link gives the partner every folder of the
+// project to read and write, whatever folders the project has then.
+const PARTNER_PROJECTS = String.raw`
+CREATE TABLE partner_projects (
+  partner_id TEXT NOT NULL REFERENCES partner_profiles(id) ON DELETE CASCADE,
+  project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (partner_id, project_id)
+) WITHOUT ROWID;
+CREATE INDEX partner_projects_by_project ON partner_projects(project_id);
 `
 
 const PROJECTS_AND_ARCHIVE = String.raw`
@@ -93,7 +106,7 @@ CREATE TABLE direct_sessions (
 
 // What an older database runs to reach each version, in order; a version is
 // reached inside one transaction, so a database is never left between two.
-export const MIGRATIONS = Object.freeze({ 2: DIRECT_SESSIONS, 3: TASKS_FROM_DIRECT_SESSIONS, 4: PROJECTS_AND_ARCHIVE })
+export const MIGRATIONS = Object.freeze({ 2: DIRECT_SESSIONS, 3: TASKS_FROM_DIRECT_SESSIONS, 4: PROJECTS_AND_ARCHIVE, 5: PARTNER_PROJECTS })
 
 // sessions.queue_json holds the inputs waiting for the engine, oldest first; the
 // queue belongs to the product session, not to an engine, so it survives Host
@@ -203,4 +216,5 @@ END;
 CREATE TRIGGER partner_canonical_unlinked AFTER DELETE ON partner_session_links WHEN OLD.role = 'canonical'
 BEGIN UPDATE partner_profiles SET canonical_session_id = NULL WHERE id = OLD.partner_id AND canonical_session_id = OLD.session_id; END;
 ${PROJECTS}
-${TASKS}`
+${TASKS}
+${PARTNER_PROJECTS}`

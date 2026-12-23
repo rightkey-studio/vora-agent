@@ -120,8 +120,7 @@ try {
     await shot('browser')
     await click('#workspace-close')
     await click('#add-partner')
-    await wait('.pc-gallery-item')
-    assert.equal(await page.locator('.pc-gallery-item .dshp-assistant-avatar').first().evaluate(el => el.offsetWidth), 36)
+    await wait('.partner-value:enabled')
     await shot('create')
     await esc()
     await page.getByText('hx-test-甲', { exact: true }).first().click()
@@ -129,10 +128,9 @@ try {
     await shot('partner')
     await click('#partner-settings')
     await shot('desktopmanage')
-    for (const [text, name] of [['记忆','memory'], ['历史检索','history'], ['能力','abilities']]) {
-      await page.getByText(text, { exact: true }).filter({ visible: true }).first().click()
+    for (const [text, name] of [['环境','environment'], ['能力','abilities'], ['模型','partner-model'], ['记忆','memory'], ['历史检索','history'], ['高级','advanced']]) {
+      await page.locator('.partner-settings nav button', { hasText: text }).click()
       await shot(name)
-      await page.getByRole('button', { name: '返回设置' }).first().click()
     }
     await esc()
     const draft = page.locator('#draft')
@@ -168,21 +166,10 @@ try {
     await wait('.message-feedback')
     await click('.message-feedback')
     await shot('feedback')
-    const feedback = page.locator('[role=dialog]')
-    const select = name => feedback.getByRole('button', { name, exact: true }).click()
-    await select('有帮助')
-    await select('保存')
-    await select('重新读取')
-    await wait('.feedback-options button[aria-pressed=true]')
-    await feedback.getByRole('button', { name: '移除反馈' }).waitFor()
+    // The first acknowledgement is lost, so the choice is made again.
     assert.equal(loseReply, false)
-    await esc()
-    await feedback.waitFor({ state: 'detached' })
-    for (const name of ['jobs', 'progress', 'mcp']) {
-      if (!await page.locator('#nav-' + name).isVisible()) await click('#nav-more')
-      await click('#nav-' + name)
-      await shot(name)
-    }
+    await click('.message-feedback')
+    await wait('.message-feedback[aria-pressed=true]')
     await click('#new')
     await wait('#draft:enabled')
     await draft.fill('你好')

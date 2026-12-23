@@ -2,7 +2,7 @@ import * as React from 'react'
 import { Autocomplete } from '@base-ui/react/autocomplete'
 import { Combobox } from '@base-ui/react/combobox'
 import { ClippedText, Confirm, Hint, PartnerSelect, PortalContainer, confirmSkipped } from './controls.js'
-import { AttachmentIcon, CheckIcon, ChevronIcon, CloseIcon, FileIcon, FolderAddIcon, FolderIcon, ForwardIcon, LockIcon, ModelLogo, PlusIcon, SearchIcon, ShieldAlertIcon, ShieldIcon, StarIcon } from './icons.js'
+import { AttachmentIcon, CheckIcon, ChevronIcon, FileIcon, FolderAddIcon, FolderIcon, ForwardIcon, LockIcon, ModelLogo, PlusIcon, SearchIcon, ShieldAlertIcon, ShieldIcon, StarIcon } from './icons.js'
 import { MENU_ROW, attachMenuHighlight } from '../../ui/menu-highlight.mjs'
 import { modelNote } from './model-notes.js'
 
@@ -31,7 +31,7 @@ export function composerAnchor(element) {
 }
 const { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } = React
 
-const DEFAULT_EFFORT = 'default'
+export const DEFAULT_EFFORT = 'default'
 // Cindy's agent switch confirmation, which the user can choose to skip from then on.
 const ENGINE_SWITCH_CONFIRM = 'engine-switch'
 // The permission modes by id (core/engine/permissions.js): the one a route naming none means, and the one that asks nothing.
@@ -45,7 +45,7 @@ export const engineName = id => ENGINE_NAMES[id] ?? id
 // A source that offers nothing now is named in the picker by why, with what
 // the engine says can be done about it on this computer (EngineCatalog
 // failures); choosing that row opens Settings · Models.
-const ABSENT_LABELS = Object.freeze({ missing: '未安装', 'signed-out': '未登录', disconnected: '已断开' })
+export const ABSENT_LABELS = Object.freeze({ missing: '未安装', 'signed-out': '未登录', disconnected: '已断开' })
 
 const ALL_VIEW = 'all'
 const VIEWS = Object.freeze([{ id: 'recent', label: '最近' }, { id: 'favorites', label: '收藏' }, { id: ALL_VIEW, label: '全部' }])
@@ -80,8 +80,8 @@ function viewGroups({ view, query, sources, failures, picks }) {
 
 // The efforts a model can be given, as the options of its menu. A model that names no default of its own gets a
 // "默认" option, which leaves the choice to the engine.
-const effortBase = detail => detail?.efforts.find(effort => effort.id === detail.defaultEffort)?.id ?? null
-function effortChoices(detail) {
+export const effortBase = detail => detail?.efforts.find(effort => effort.id === detail.defaultEffort)?.id ?? null
+export function effortChoices(detail) {
   if (!detail?.efforts.length) return []
   const base = effortBase(detail)
   return [...(base ? [] : [{ value: DEFAULT_EFFORT, label: '默认' }]), ...detail.efforts.map(effort => ({ value: effort.id, label: effort.name, ...(effort.id === base ? { note: '默认' } : {}) }))]
@@ -525,44 +525,42 @@ function skillItems(skills, query) {
 
 // A file's own name matching the query ranks above a folder on its path; shorter paths first.
 function fileItems(files, query) {
-  const several = new Set(files.map(file => file.project)).size > 1
+  const several = new Set(files.map(file => file.base)).size > 1
   const ranked = []
   for (const file of files) {
     const path = file.path.toLowerCase()
     const name = path.slice(path.lastIndexOf('/') + 1)
-    const rank = name.startsWith(query) ? 0 : name.includes(query) ? 1 : path.includes(query) || `${file.project.toLowerCase()}/${path}`.includes(query) ? 2 : -1
+    const rank = name.startsWith(query) ? 0 : name.includes(query) ? 1 : path.includes(query) || `${file.folder.toLowerCase()}/${path}`.includes(query) ? 2 : -1
     if (rank >= 0) ranked.push({ file, rank })
   }
   return ranked.sort((a, b) => a.rank - b.rank || a.file.path.length - b.file.path.length || a.file.path.localeCompare(b.file.path))
     .slice(0, SUGGESTIONS_MAX)
     .map(({ file }) => {
       const shown = file.kind === 'directory' ? `${file.path}/` : file.path
-      return { key: `file:${file.project}:${file.path}`, kind: 'insert', icon: file.kind === 'directory' ? 'folder' : 'file', label: shown, note: several ? file.project : undefined, insert: `@${file.base}${shown}` }
+      return { key: `file:${file.base}${file.path}`, kind: 'insert', icon: file.kind === 'directory' ? 'folder' : 'file', label: shown, note: several ? file.folder : undefined, insert: `@${file.base}${shown}` }
     })
 }
 
 // What `@` and the + offer, as Cindy's composer panel: with nothing typed,
-// what can be added (files from this computer) and the chat's directories
-// (a partner's linked projects, each one a reference to the whole folder, and
-// adding another; a Codex session's one fixed project); with a query, the
-// files and folders of those projects that match. A mention is written from
-// the project's `base`: `name/` for a partner, `./` inside a Codex session.
+// what can be added (files from this computer) and the folders the chat works
+// in, each one a reference to the whole folder; with a query, the files and
+// folders in them that match. A mention is written from the folder's `base`.
+// A partner works in the folders of its projects, so `linkable` adds the way
+// to link one.
 const ATTACH = Object.freeze({ key: 'action:attach', kind: 'attach', icon: 'attach', label: '添加文件、图片或视频…' })
-const ADD_DIRECTORY = Object.freeze({ key: 'action:directory', kind: 'add-directory', icon: 'folder-add', label: '添加目录…' })
+const LINK_PROJECT = Object.freeze({ key: 'action:link', kind: 'link', icon: 'folder-add', label: '关联项目…' })
 
-function referenceGroups(query, { files, projects }) {
+function referenceGroups(query, { files, folders, linkable }) {
   if (query) return [{ value: 'files', label: null, items: fileItems(files, query) }]
-  const linked = projects.filter(project => project.linked)
-  const fixed = linked.some(project => project.fixed)
-  const directories = linked.map(project => ({ key: `directory:${project.path}`, kind: 'insert', icon: 'folder', label: project.name, path: project.path, removable: !project.fixed, insert: `@${project.base}` }))
+  const rows = folders.map(folder => ({ key: `folder:${folder.base}`, kind: 'insert', icon: 'folder', label: folder.name, note: folder.project && folder.project !== folder.name ? folder.project : undefined, insert: `@${folder.base}` }))
   return [
     { value: 'add', label: '添加', items: [ATTACH] },
-    { value: 'directories', label: '目录', items: fixed ? directories : [...directories, ADD_DIRECTORY] },
+    { value: 'folders', label: '文件夹', items: linkable ? [...rows, LINK_PROJECT] : rows },
   ]
 }
 
 const SKILL_EMPTY = { loading: '正在读取技能…', none: '没有可用的技能', miss: '没有匹配的技能' }
-const REFERENCE_EMPTY = { loading: '正在读取项目文件…', none: '还没有目录，先添加一个目录', miss: '没有匹配的文件' }
+const REFERENCE_EMPTY = { loading: '正在读取项目文件…', none: '还没有可用的文件', miss: '没有匹配的文件' }
 
 function emptyText(texts, source, query) {
   if (source?.phase === 'error') return source.error
@@ -570,11 +568,10 @@ function emptyText(texts, source, query) {
   return source.rows.length === 0 ? texts.none : texts.miss
 }
 
-// The skills, or the files and projects, read again each time a list opens:
-// both change in the settings. `reload` reads them again while it stays open.
+// The skills, or the files and folders, read again each time a list opens:
+// both change in the settings.
 function useSources(call, chatId, kind) {
-  const [state, setState] = useState({ skill: null, files: null, projects: null })
-  const [round, setRound] = useState(0)
+  const [state, setState] = useState({ skill: null, files: null, folders: null })
   useEffect(() => {
     if (!kind) return
     let live = true
@@ -587,34 +584,12 @@ function useSources(call, chatId, kind) {
     }
     if (kind === 'skill') read('skill', 'partners/skills', value => value.skills)
     else {
-      read('files', 'partners/projects/files', value => value.files)
-      read('projects', 'partners/projects', value => value.projects)
+      read('files', 'partners/folders/files', value => value.files)
+      read('folders', 'partners/folders', value => value.folders)
     }
     return () => { live = false }
-  }, [kind, chatId, round])
-  return [state, () => setRound(value => value + 1)]
-}
-
-// The actions behind a reference panel's rows that are not text to insert:
-// files from this computer, picking and unlinking directories. Only a
-// partner's chat offers the directory actions (a Codex session's project is
-// fixed), so they name the partner.
-function useReferenceActions({ call, chatId, reload, onAttach, onNotice }) {
-  return {
-    attach: onAttach,
-    async addDirectory() {
-      try {
-        await call('partners/projects/pick', { partnerId: chatId })
-        reload()
-      } catch (error) { onNotice(`添加目录失败：${failureText(error)}`) }
-    },
-    async removeDirectory(path) {
-      try {
-        await call('partners/projects/set', { partnerId: chatId, path, linked: false })
-        reload()
-      } catch (error) { onNotice(`移除目录失败：${failureText(error)}`) }
-    },
-  }
+  }, [kind, chatId])
+  return state
 }
 
 const ROW_ICONS = { attach: AttachmentIcon, folder: FolderIcon, 'folder-add': FolderAddIcon, file: FileIcon }
@@ -624,7 +599,7 @@ const ROW_ICONS = { attach: AttachmentIcon, folder: FolderIcon, 'folder-add': Fo
 // line between them. `search` is the + panel's own field; `@` and `/` filter
 // by the word being typed instead. `keyboardSource` is the field the keys are
 // pressed in, so the highlight follows them.
-function SuggestPanel({ label, groups, empty, search = null, keyboardSource = null, onChoose, onRemove }) {
+function SuggestPanel({ label, groups, empty, search = null, keyboardSource = null, onChoose }) {
   const detach = useRef(null)
   const panel = useCallback(node => {
     detach.current?.()
@@ -642,12 +617,7 @@ function SuggestPanel({ label, groups, empty, search = null, keyboardSource = nu
           const Icon = ROW_ICONS[item.icon]
           return h(Autocomplete.Item, { key: item.key, value: item, className: 'pc-suggest-row', [MENU_ROW]: '', 'data-kind': item.icon ?? 'text', onClick: () => onChoose(item) },
             Icon ? h(Icon) : null,
-            h('span', { className: 'pc-menu-text' }, h('span', null, item.label), item.note ? h('span', { className: 'pc-menu-note' }, item.note) : null),
-            item.removable ? h('button', {
-              type: 'button', className: 'pc-suggest-remove', tabIndex: -1, 'aria-label': `移除目录 ${item.label}`,
-              onPointerDown: event => { event.preventDefault(); event.stopPropagation() },
-              onClick: event => { event.stopPropagation(); onRemove(item) },
-            }, h(CloseIcon)) : null)
+            h('span', { className: 'pc-menu-text' }, h('span', null, item.label), item.note ? h('span', { className: 'pc-menu-note' }, item.note) : null))
         })))))
 }
 
@@ -655,9 +625,10 @@ function SuggestPanel({ label, groups, empty, search = null, keyboardSource = nu
 // `@` typed as a new word (`request`, naming where that `@` stands); it is the
 // same panel either way, with its search field. A file or folder chosen is
 // written into the draft (in place of the `@`, or at the end); an action adds
-// files from this computer or a directory and takes the `@` away; closing it
+// files from this computer, or leaves to link a project (`onLinkProject`, a
+// partner's chat only), and takes the `@` away; closing it
 // without a choice leaves the `@` as written.
-export function AddPicker({ call, chatId, busy, request, onInsert, onRemoveMention, onClose, onAttach, onNotice }) {
+export function AddPicker({ call, chatId, busy, request, onInsert, onRemoveMention, onClose, onAttach, onLinkProject }) {
   const container = useContext(PortalContainer)
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -668,11 +639,10 @@ export function AddPicker({ call, chatId, busy, request, onInsert, onRemoveMenti
     setQuery('')
     setOpen(true)
   }, [request?.id])
-  const [sources, reload] = useSources(call, chatId, open ? 'reference' : null)
-  const actions = useReferenceActions({ call, chatId, reload, onAttach, onNotice })
+  const sources = useSources(call, chatId, open ? 'reference' : null)
   const search = query.trim().toLowerCase()
-  const source = search ? sources.files : sources.projects
-  const groups = referenceGroups(search, { files: sources.files?.rows ?? [], projects: sources.projects?.rows ?? [] }).filter(group => group.items.length > 0)
+  const source = search ? sources.files : sources.folders
+  const groups = referenceGroups(search, { files: sources.files?.rows ?? [], folders: sources.folders?.rows ?? [], linkable: Boolean(onLinkProject) }).filter(group => group.items.length > 0)
 
   function change(next, details) {
     setOpen(next && !busy)
@@ -691,8 +661,8 @@ export function AddPicker({ call, chatId, busy, request, onInsert, onRemoveMenti
     if (item.kind === 'insert') onInsert(item.insert, mention)
     else {
       if (mention) onRemoveMention(mention)
-      if (item.kind === 'attach') actions.attach()
-      else actions.addDirectory()
+      if (item.kind === 'attach') onAttach()
+      else onLinkProject()
     }
   }
 
@@ -716,7 +686,6 @@ export function AddPicker({ call, chatId, busy, request, onInsert, onRemoveMenti
           h(SearchIcon),
           h(Autocomplete.Input, { className: 'pc-suggest-field', placeholder: '输入关键字搜索文件', 'aria-label': '搜索文件', autoFocus: true })),
         onChoose: choose,
-        onRemove: item => actions.removeDirectory(item.path),
       }))))
 }
 
@@ -739,7 +708,7 @@ export function SuggestingInput({ call, chatId, value, onText, inputRef, onKeyDo
   const wordKey = word ? `${word.kind}:${word.start}` : null
   const open = word?.kind === 'skill' && !readOnly && dismissed !== wordKey
   const kind = open ? word.kind : null
-  const [sources] = useSources(call, chatId, kind)
+  const sources = useSources(call, chatId, kind)
 
   useEffect(() => { if (!word) setDismissed(null) }, [wordKey])
 

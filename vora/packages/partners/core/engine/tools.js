@@ -1,8 +1,6 @@
 import { PartnerError } from '../partners/errors.js'
 import { CURATED_MEMORY_TYPES, MEMORY_LIMITS, MEMORY_TYPES } from '../partners/memory.js'
-import { readableProjects } from '../partners/workbench.js'
 import { memoryEnabled } from './capabilities.js'
-import { PROJECT_TEXT_MAX_LENGTH, insideProject, projectEntry } from './projects.js'
 import { selfTools } from './self-tools.js'
 import { tool } from './tool.js'
 
@@ -38,24 +36,17 @@ export function codedToolMessage(error) {
 /**
  * @param {import('../partners/registry.js').PartnerRegistry} registry
  * @param {string} partnerId
- * @param {() => { path: string }[]} registeredProjects - the host's registered projects, read on every call.
  * @param {() => void} onSkillSaved - tells the live session its own skills changed.
  * @param {import('./settings.js').PartnerSettings | null} [settings] - the settings' write service; with it the
  *   partner also gets self_profile and self_profile_update, which change only itself and only through it.
  * @returns {import('./interface.js').PartnerTool[]}
  */
-export function partnerTools(registry, partnerId, registeredProjects, onSkillSaved, settings = null) {
+export function partnerTools(registry, partnerId, onSkillSaved, settings = null) {
   // Memory switched off: a session composed then gets no memory tools, and one
   // composed before the switch has them refuse.
   const memory = () => {
     if (!memoryEnabled(registry.capabilities(partnerId))) throw new PartnerError('memory-disabled', '记忆已关闭，不能读取或保存记忆')
     return registry.memory(partnerId)
-  }
-  const projects = () => readableProjects(registry.home(partnerId).workbench, registeredProjects())
-  const project = name => {
-    const found = projects().find(row => row.name === name || row.path === name)
-    if (!found) throw new PartnerError('not-linked', `没有关联名为「${name}」的项目`)
-    return found
   }
   const memoryTools = [
     tool('memory_list', `列出你自己的长期记忆条目（标题与摘要），默认是记忆索引里的那几类；type 为 digest 时列归档记忆。每次最多 ${MEMORY_PAGE} 条，用 offset 翻页。正文用 memory_read 读取。`, {
@@ -118,15 +109,6 @@ export function partnerTools(registry, partnerId, registeredProjects, onSkillSav
         seq: message.seq, role: message.role, createdAt: new Date(message.createdAt).toISOString(), text: textOf(message),
       })),
     })),
-    tool('project_list', '列出用户给你关联的项目（名称与路径）。关联项目只供按需读取资料，不是你的工作目录，也不授权你改动它。', {}, [],
-      () => ({ projects: projects().map(row => ({ name: row.name, path: row.path })) })),
-    tool('project_read', `读取一个关联项目里的文本文件或目录列表，例如 README.md、AGENTS.md 或 docs/。文件最多返回前 ${PROJECT_TEXT_MAX_LENGTH} 个字；目录列表里 kind 为 other 的条目不是普通文件，不能读取。用户消息里的「@项目名/路径」指这个关联项目里的文件或目录。`, {
-      project: { ...STRING, description: 'project_list 给出的项目名称或路径' },
-      path: { ...STRING, description: '相对于项目根目录的路径；留空读根目录列表' },
-    }, ['project'], async ({ project: name, path = '' }) => {
-      const linked = project(name)
-      return { project: linked.name, path, ...(await projectEntry(await insideProject(linked, path))) }
-    }),
     ...(settings ? selfTools(settings, partnerId) : []),
   ]
 }

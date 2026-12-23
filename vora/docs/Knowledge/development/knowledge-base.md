@@ -3333,6 +3333,14 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 复现方法：先读一块，等几毫秒让缓冲区重新填满，再发起一次读取并立即离开，每次都会触发。打开后立刻中断时缓冲区往往还是空的，只会偶发。
 - 回归验证：`check-win-aigc.mjs` 的「读取途中拖动进度或关闭窗口」和 `node --test vora/packages/runtime-adapter/index.test.mjs`。
 
+## KB-342：在临时目录里验证沙箱写入范围，结果永远是“能写”
+
+- 适用范围为所有验证“哪些文件夹可写”的检查。在 macOS arm64 的真实 DSH 运行时上验证，Windows 未验证。
+- 症状：检查把项目文件夹建在测试根目录下，没有授权的文件夹也写得进去，看起来像授权没有生效，或者让只查“能写”的检查白白通过。
+- 根因：DSH 的 `workspace-write` 除了工作目录和额外授权的目录，还放行 `/tmp` 和 `os.tmpdir()`。测试把 `TMPDIR` 指到根目录时，根目录下的一切都可写。
+- 规则：给 Host 单独的 `TMPDIR`（根目录下的 `tmp/`），被测文件夹放在它外面，并同时检查一个该被拒绝的文件夹。
+- 回归验证：`node vora/apps/client/conversation/host-smoke.mjs <runtime>` 检查关联的文件夹能写、没关联的被拒，对话中途关联和取消都从下一轮生效。
+
 ## KB-343：弹窗里有自动聚焦的字段时，关闭后焦点回不到触发它的控件
 
 - 适用范围为公用 [Dialog](../../../packages/ui/index.jsx) 中由状态控制打开、没有 `trigger` 的弹窗。在 macOS arm64 验证，Windows 未验证。

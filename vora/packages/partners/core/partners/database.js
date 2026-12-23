@@ -63,7 +63,12 @@ function publishDatabase(path) {
 }
 
 export class PartnerDatabase {
-  constructor(path) {
+  /**
+   * @param {string} path
+   * @param {Record<number, (db: PartnerDatabase) => void>} [migrated] - what else reaching a version takes, beyond its
+   *   SQL; run in the same transaction, once per database.
+   */
+  constructor(path, migrated = {}) {
     this.path = path
     this.depth = 0
     if (!existsSync(path)) publishDatabase(path)
@@ -71,7 +76,7 @@ export class PartnerDatabase {
     this.db = new DatabaseSync(path)
     try {
       this.db.exec('PRAGMA busy_timeout = 5000; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON;')
-      this.migrate()
+      this.migrate(migrated)
     } catch (error) {
       this.db.close()
       throw error
@@ -80,13 +85,14 @@ export class PartnerDatabase {
 
   // The version is read again under the write lock, so of several processes
   // opening an older database together only the first one migrates it.
-  migrate() {
+  migrate(migrated) {
     const version = () => Number(this.db.prepare('PRAGMA user_version').get().user_version)
     assertSchemaVersion(version())
     if (version() === SCHEMA_VERSION) return
     this.transaction(() => {
       for (let next = version() + 1; next <= SCHEMA_VERSION; next += 1) {
         this.db.exec(MIGRATIONS[next])
+        migrated[next]?.(this)
         this.db.exec(`PRAGMA user_version = ${next}`)
       }
     })

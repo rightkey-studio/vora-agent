@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { PartnerRegistry, DATABASE_FILE } from './registry.js'
 import { PartnerConductor } from '../engine/conductor.js'
@@ -67,7 +67,7 @@ function makeMockEngine(id = 'dsh') {
   return { engine, started, closed }
 }
 
-test('schema v3 -> v4 migration turns old project tasks into dialogues and preserves workspace_json', t => {
+test('opening a v3 database turns old project tasks into dialogues and linked folders into projects', t => {
   const root = makeTempDir(t)
   const dbPath = join(root, DATABASE_FILE)
   const db = new DatabaseSync(dbPath)
@@ -113,11 +113,17 @@ test('schema v3 -> v4 migration turns old project tasks into dialogues and prese
     INSERT INTO tasks (session_id, kind, created_at) VALUES ('11111111-1111-1111-1111-111111111111', 'project', 100);
     INSERT INTO messages (id, session_id, seq, client_id, role, content_json, source, created_at)
       VALUES ('m1', '11111111-1111-1111-1111-111111111111', 1, 'c1', 'user', '{"text":"hi"}', 'user', 101);
+    INSERT INTO partner_profiles (id, display_name, name_key, created_at, updated_at) VALUES
+      ('22222222-2222-2222-2222-222222222222', '甲', '甲', 1, 1), ('33333333-3333-3333-3333-333333333333', '乙', '乙', 2, 2);
     PRAGMA user_version = 3;
   `)
   db.close()
+  const [linked, damaged] = ['22222222-2222-2222-2222-222222222222', '33333333-3333-3333-3333-333333333333'].map(id => join(root, 'partners', id, 'workbench.json'))
+  for (const file of [linked, damaged]) mkdirSync(dirname(file), { recursive: true })
+  writeFileSync(linked, JSON.stringify({ directories: [{ path: '/tmp/site', name: '官网' }, { path: '/tmp/site', name: '重复' }, { path: 'relative' }, { path: '/tmp/notes' }] }))
+  writeFileSync(damaged, '{broken')
 
-  const registry = new PartnerRegistry(root)
+  let registry = new PartnerRegistry(root)
   t.after(() => registry.close())
   const task = registry.task('11111111-1111-1111-1111-111111111111')
   assert.equal(task.taskKind, 'dialogue')
@@ -125,6 +131,63 @@ test('schema v3 -> v4 migration turns old project tasks into dialogues and prese
   assert.equal(task.projectId, null)
   assert.deepEqual(task.workspace, { cwd: '/tmp/old-folder', roots: [] })
   assert.equal(registry.tasks().length, 1)
+  assert.deepEqual(registry.partnerProjects('22222222-2222-2222-2222-222222222222').map(project => [project.name, project.folders]).sort(), [['notes', ['/tmp/notes']], ['官网', ['/tmp/site']]].sort())
+  assert.equal(existsSync(linked), false, 'the links live in the database from here on')
+  assert.deepEqual(registry.partnerProjects('33333333-3333-3333-3333-333333333333'), [])
+  assert.equal(readFileSync(damaged, 'utf8'), '{broken', 'a damaged file is left as it is')
+  // Only reaching version 5 reads the file: one written later gives a partner nothing.
+  registry.close()
+  writeFileSync(linked, JSON.stringify({ directories: [{ path: '/', name: '根目录' }] }))
+  registry = new PartnerRegistry(root)
+  assert.equal(registry.partnerFolders('22222222-2222-2222-2222-222222222222').includes('/'), false)
+})
+
+test('a partner works in every folder of its projects, chosen from either side', async t => {
+  const root = makeTempDir(t)
+  const [a, b, c] = ['a', 'b', 'c'].map(name => makeTempDir(t, `folder-${name}-`))
+  writeFileSync(join(b, 'README.md'), 'b')
+  let clock = 0
+  const registry = new PartnerRegistry(root, { now: () => (clock += 1) })
+  const { engine, started } = makeMockEngine('dsh')
+  const conductor = new PartnerConductor({ registry, engines: [engine], defaultRoute: { engine: 'dsh' }, rules: () => ({}), projects: { list: () => [a, b, c].map((path, i) => ({ id: `w${i}`, name: `文件夹${i}`, path })) } })
+  t.after(async () => { await conductor.close(); registry.close() })
+  const settings = new PartnerSettings({ registry, conductor, picks: { read: () => ({}), noteChosen() {} }, defaultChoice: { read: () => null } })
+  const rpc = createPartnerRpc({ registry, conductor, settings, feed: new PartnerFeed(conductor) })
+
+  const site = await rpc('projects/create', { name: '官网', folders: [a, b] })
+  const partner = await rpc('partners/create', { name: '甲', description: '做网站', projects: [site.id] })
+  assert.equal(partner.description, '做网站')
+  assert.deepEqual((await rpc('projects/list', {})).projects[0].partners.map(row => row.name), ['甲'])
+  await conductor.open(partner.id)
+  const { spec } = started[0]
+  let refreshes = 0
+  conductor.liveOf(partner.id).handle.refresh = () => { refreshes += 1 }
+  assert.deepEqual(spec.writableRoots(), [a, b])
+  assert.match(spec.prompt().memory, new RegExp(`都可以读写：\\n- 官网：${a}、${b}`))
+
+  // The project's side: its folders and its partners change what a running session has.
+  await rpc('projects/update', { projectId: site.id, folders: [b, c] })
+  assert.deepEqual([refreshes, spec.writableRoots()], [1, [b, c]])
+  await rpc('projects/update', { projectId: site.id, partners: [] })
+  assert.deepEqual([refreshes, spec.writableRoots()], [2, []], 'a partner taken off a project is told as well')
+  assert.ok(!spec.prompt().memory.includes('linked-projects'))
+  const notes = await rpc('projects/create', { name: '笔记', folders: [b], partners: [partner.id] })
+  await rpc('partners/projects/set', { partnerId: partner.id, projectId: site.id, linked: true })
+  assert.deepEqual([refreshes, spec.writableRoots()], [4, [b, c]], 'a folder two projects share counts once')
+  assert.deepEqual((await rpc('partners/folders', { chatId: partner.id })).folders.map(row => [row.name, row.project, row.base]), [['文件夹1', '笔记', `${b}/`], ['文件夹1', '官网', `${b}/`], ['文件夹2', '官网', `${c}/`]])
+  await rpc('projects/update', { projectId: site.id, archived: true })
+  assert.deepEqual(spec.writableRoots(), [b], 'an archived project gives nothing')
+  assert.deepEqual((await rpc('partners/folders/files', { chatId: partner.id })).files, [{ folder: '文件夹1', path: 'README.md', kind: 'file', base: `${b}/` }])
+  await rpc('projects/update', { projectId: site.id, archived: false })
+  assert.deepEqual(spec.writableRoots(), [b, c], 'and is back once restored')
+  await rpc('projects/delete', { projectId: notes.id })
+  assert.deepEqual([refreshes, spec.writableRoots()], [7, [b, c]])
+  await assert.rejects(rpc('partners/create', { name: '乙', projects: ['missing'] }), { code: 'not-found' })
+  assert.deepEqual(registry.list().map(row => row.name), ['甲'], 'a partner that cannot be made as asked is not made at all')
+
+  // A task lists the files of every folder of its project too.
+  const task = await rpc('tasks/draft', { projectId: site.id })
+  assert.deepEqual((await rpc('partners/folders/files', { chatId: task.id })).files.map(file => `${file.base}${file.path}`), ['./README.md'])
 })
 
 test('project CRUD, pin, archive, task filtering and absolute user folder safety', async t => {
@@ -225,7 +288,7 @@ test('conductor rebuilds native session on next message when project folders cha
   await new Promise(resolve => setTimeout(resolve, 20))
   assert.equal(started.length, 1)
   assert.equal(started[0].spec.workingDir, folderA)
-  assert.deepEqual(started[0].spec.writableRoots, [])
+  assert.deepEqual(started[0].spec.writableRoots(), [])
   assert.deepEqual(registry.task(task.id).workspace, { cwd: folderA, roots: [] })
 
   // Add second folder — existing live session is NOT closed immediately
@@ -239,7 +302,7 @@ test('conductor rebuilds native session on next message when project folders cha
   assert.equal(started.length, 2)
   assert.deepEqual(closed, [started[0].id])
   assert.equal(started[1].spec.workingDir, folderA)
-  assert.deepEqual(started[1].spec.writableRoots, [folderB])
+  assert.deepEqual(started[1].spec.writableRoots(), [folderB])
   assert.ok(started[1].spec.prompt().project.includes(folderB))
   assert.deepEqual(registry.task(task.id).workspace, { cwd: folderA, roots: [folderB] })
   const switchRows = registry.messages(task.id).filter(row => row.role === 'agent_switch')
@@ -263,7 +326,7 @@ test('Codex engine wiring receives writableRoots and project prompt', async t =>
   codex.skillsConfig = async () => null
   const params = await codex.threadParams({
     workingDir: folderA,
-    writableRoots: [folderB],
+    writableRoots: () => [folderB],
     route: { engine: 'codex', permission: 'ask' },
     currentRoute: () => ({ engine: 'codex', permission: 'ask' }),
     prompt: () => ({ project: projectPrompt }),

@@ -372,7 +372,7 @@ try {
   ], 'the slash palette: installed skills and skill-creator, once each, without plugin internals, admin, other system or switched-off ones')
   const sinceReload = { unsubscribes: requests('thread/unsubscribe').length, resumes: requests('thread/resume').length, injects: requests('thread/inject_items').length }
   const pour = skilledHome.ownSkills.save({ name: 'hx-pour', description: '倒茶', content: '慢慢倒。' })
-  conductor.refreshSkills(skilled.id)
+  conductor.refresh(skilled.id)
   await skillTurn('/hx-pour 倒一杯')
   assert.deepEqual(skillWords(), [{ type: 'skill', name: 'hx-pour', path: pour.path }, text('倒一杯')])
   assert.deepEqual(requests('thread/unsubscribe').slice(sinceReload.unsubscribes).map(message => message.params.threadId), [skilledThread], 'the loaded thread is released')
@@ -383,11 +383,11 @@ try {
   assert.ok(reload[0].params.config['skills.config'].some(entry => entry.path === pour.path && entry.enabled), 'with the new skill')
   assert.ok(reload[0].params.developerInstructions.includes('hx-SOUL：你是会泡茶的伙伴'))
   assert.equal(requests('thread/inject_items').length, sinceReload.injects, 'the reloaded thread keeps the instructions it was told')
-  conductor.refreshSkills(skilled.id)
+  conductor.refresh(skilled.id)
   await skillTurn('技能没变')
   assert.deepEqual([requests('thread/unsubscribe').length, requests('thread/resume').length], [sinceReload.unsubscribes + 1, sinceReload.resumes + 1], 'a refresh that changes nothing reloads nothing')
   registry.update(skilled.id, { capabilities: capabilities => withSkill(capabilities, 'hx-pour', false) })
-  conductor.refreshSkills(skilled.id)
+  conductor.refresh(skilled.id)
   await skillTurn('/hx-pour 再倒')
   assert.deepEqual(skillWords(), [text('/hx-pour 再倒')], 'a switched-off own skill is no longer loaded')
   assert.ok(!requests('thread/resume').at(-1).params.config['skills.config'].some(entry => entry.path === pour.path), 'nor in the thread')
@@ -416,7 +416,7 @@ try {
   // the skills it was opened with until its first turn has gone; then the next turn reloads it.
   let freshSkills = { enabled: [], disabled: [] }
   const freshEnds = []
-  const freshSpec = { partnerId: skilled.id, sessionId: 'hx-fresh', title: '', workingDir: skilledHome.workspace, route, currentRoute: () => route, prompt: () => conductor.prompt(skilled.id), tools: () => [], skills: () => freshSkills, onEvent: event => { if (event.type === 'turn-end') freshEnds.push(event) } }
+  const freshSpec = { partnerId: skilled.id, sessionId: 'hx-fresh', title: '', workingDir: skilledHome.workspace, writableRoots: () => [], route, currentRoute: () => route, prompt: () => conductor.prompt(skilled.id), tools: () => [], skills: () => freshSkills, onEvent: event => { if (event.type === 'turn-end') freshEnds.push(event) } }
   const fresh = await engine.start(freshSpec)
   freshSkills = { enabled: [brew], disabled: [] }
   fresh.refresh()
@@ -520,7 +520,7 @@ try {
   assert.ok(requests('turn/start').at(-1).params.input[0].text.includes('还在吗'), 'the handoff carries the conversation to the new thread')
 
   // A thread Codex no longer has is native-missing, so the conductor rebuilds from the timeline.
-  const spec = { partnerId: partner.id, sessionId, title: '', workingDir: registry.home(partner.id).workspace, route, currentRoute: () => route, prompt: () => conductor.prompt(partner.id), tools: () => [], skills: () => ({ enabled: [], disabled: [] }), onEvent: () => {} }
+  const spec = { partnerId: partner.id, sessionId, title: '', workingDir: registry.home(partner.id).workspace, writableRoots: () => [], route, currentRoute: () => route, prompt: () => conductor.prompt(partner.id), tools: () => [], skills: () => ({ enabled: [], disabled: [] }), onEvent: () => {} }
   await assert.rejects(engine.resume(spec, 'missing-thread'), { code: 'native-missing' })
   await assert.rejects(engine.resume(spec, replacement), { code: 'native-in-use' })
 
@@ -543,7 +543,7 @@ try {
   const policyOf = params => ({ approvalPolicy: params.approvalPolicy, approvalsReviewer: params.approvalsReviewer, sandbox: params.sandbox })
   let permitted = { ...route, permission: 'full' }
   const permitEnds = []
-  const permitSpec = { partnerId: partner.id, sessionId: 'hx-permit', title: '', workingDir: registry.home(partner.id).workspace, route: permitted, currentRoute: () => permitted, prompt: () => conductor.prompt(partner.id), tools: () => [], skills: () => ({ enabled: [], disabled: [] }), onEvent: event => { if (event.type === 'turn-end') permitEnds.push(event) } }
+  const permitSpec = { partnerId: partner.id, sessionId: 'hx-permit', title: '', workingDir: registry.home(partner.id).workspace, writableRoots: () => [], route: permitted, currentRoute: () => permitted, prompt: () => conductor.prompt(partner.id), tools: () => [], skills: () => ({ enabled: [], disabled: [] }), onEvent: event => { if (event.type === 'turn-end') permitEnds.push(event) } }
   const permit = await engine.start(permitSpec)
   assert.deepEqual(policyOf(requests('thread/start').at(-1).params), { approvalPolicy: 'never', approvalsReviewer: undefined, sandbox: 'danger-full-access' }, 'full access lifts the sandbox and asks nothing')
   const permitReloads = () => requests('thread/resume').filter(message => message.params.threadId === permit.id)

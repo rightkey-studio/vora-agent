@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
 import {
-  AlertCircleIcon, ArrowDown01Icon, ArrowExpand01Icon, ArrowLeft01Icon, ArrowReloadHorizontalIcon, ArrowRight01Icon, ArrowShrink01Icon, ArrowUp02Icon,
+  AlertCircleIcon, ArrowDown01Icon, ArrowExpand01Icon, ArrowReloadHorizontalIcon, ArrowRight01Icon, ArrowShrink01Icon, ArrowUp02Icon,
   AudioWave01Icon, Cancel01Icon, CancelCircleIcon, Attachment01Icon, CheckmarkCircle02Icon, Copy01Icon, Delete02Icon, File01Icon, Folder01Icon, FolderAddIcon as FolderAddShape, Idea01Icon, MoreHorizontalIcon, Search01Icon, StarIcon as StarShape, MessageQuestionIcon, Mic01Icon,
   PencilEdit02Icon, PlusSignIcon, QuoteDownIcon, SecurityWarningIcon, Settings02Icon, Shield01Icon, SquareLock02Icon, Tick02Icon, Upload04Icon, Wrench01Icon,
   ChatGptIcon, ClaudeIcon, DeepseekIcon, GoogleGeminiIcon, GrokIcon, KimiAiIcon, MetaIcon, MistralIcon, QwenIcon,
@@ -38,9 +38,7 @@ export const QuestionIcon = icon(MessageQuestionIcon, 14)
 export const RebuiltIcon = icon(ArrowReloadHorizontalIcon, 14)
 export const SettingsIcon = icon(Settings02Icon, 18)
 export const MoreIcon = icon(MoreHorizontalIcon, 18)
-export const BackIcon = icon(ArrowLeft01Icon, 18)
 export const ForwardIcon = icon(ArrowRight01Icon, 14)
-export const CloseLargeIcon = icon(Cancel01Icon, 18)
 export const CheckIcon = icon(Tick02Icon, 14)
 export const UploadIcon = icon(Upload04Icon, 16)
 export const AttachmentIcon = icon(Attachment01Icon, 16)

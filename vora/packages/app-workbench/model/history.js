@@ -28,7 +28,7 @@ function activityChange(operation, before, after) {
 }
 
 function actorOf(row) {
-  return { id: row.id, operation: row.operation, actorKind: row.actor_kind, actorRef: row.actor_ref, quote: row.quote, createdAt: row.created_at }
+  return { id: row.id, operation: row.operation, actorKind: row.actor_kind, actorRef: row.actor_ref, partnerName: parsed(row.source_json)?.partnerName ?? null, quote: row.quote, createdAt: row.created_at }
 }
 
 export function activityEntry(row) {

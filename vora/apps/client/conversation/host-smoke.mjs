@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { copyFileSync, mkdtempSync, mkdirSync, realpathSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdtempSync, mkdirSync, realpathSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -24,15 +24,15 @@ async function prepare(request, root) {
   const pair = [first.id, second.id]
   for (const [i, partnerId] of pair.entries()) {
     await request('partners/memory/user', { partnerId, text: 'user-' + i })
-    await request('partners/projects/set', { partnerId, path: paths[i], linked: true })
+    await request('partners/projects/set', { partnerId, projectId: projects[i].id, linked: true })
     const project = await request('tasks/draft', { projectId: projects[i].id })
     assert.equal(project.project.folders[0].path, paths[i])
     assert.notEqual(project.id, ordinary.id)
   }
   for (const [i, partnerId] of pair.entries()) {
     assert.equal((await request('partners/memory', { partnerId })).user.trim(), 'user-' + i)
-    const links = await request('partners/projects', { chatId: partnerId })
-    assert.deepEqual(links.projects.filter(item => item.linked).map(item => item.path), [paths[i]])
+    const { folders } = await request('partners/folders', { chatId: partnerId })
+    assert.deepEqual(folders.map(item => item.path), [paths[i]])
   }
   writeFileSync(join(root, 'chat.id'), first.id)
   return first.id
@@ -90,12 +90,31 @@ async function check({ request }, root, stage) {
     console.log('Codex session restored; handoff back to DSH, steering, replay, interruption and queue resume passed')
     return
   }
+  // A linked project's folder is writable for the partner; the folder of a project it is not linked to is refused.
+  const written = async folder => {
+    const target = join(root, folder, 'partner.txt')
+    const { cursor } = await chat()
+    await send('#写入 ' + target)
+    await until(state => state.cursor !== cursor && idle(state) && state.messages.findLast(row => row.role === 'user')?.content.text === '#写入 ' + target)
+    return existsSync(target)
+  }
+  assert.deepEqual([await written('a'), await written('b')], [true, false])
+  const { projects } = await request('projects/list', {})
+  const other = projects.find(item => item.folders.some(folder => folder.path === join(root, 'b'))).id
+  await request('partners/projects/set', { partnerId: chatId, projectId: other, linked: true })
+  assert.equal(await written('b'), true, 'a project linked during the conversation is writable from the next turn')
+  await request('partners/projects/set', { partnerId: chatId, projectId: other, linked: false })
+  rmSync(join(root, 'b/partner.txt'))
+  assert.equal(await written('b'), false, 'and no longer once it is taken off')
+  console.log('Linked project folders are writable, others are not')
+  const sent = state => buildTimeline(state.messages).filter(item => item.kind === 'user').length
+  const earlier = sent(await chat())
   await send('secret-phrase')
   const start = await until(state => idle(state) && state.messages.some(row => row.role === 'assistant'))
-  const other = (await request('partners/list', {})).partners.find(row => row.name === 'Beta').id
+  const beta = (await request('partners/list', {})).partners.find(row => row.name === 'Beta').id
   const find = partnerId => request('partners/history/search', { partnerId, query: 'secret-phrase' })
   assert.equal((await find(chatId)).hits.length, 1)
-  assert.equal((await find(other)).hits.length, 0)
+  assert.equal((await find(beta)).hits.length, 0)
   const messageId = start.messages.find(row => row.role === 'assistant').id
   await send('#审批')
   const waiting = await until(state => state.interactions.some(row => row.kind === 'approval'))
@@ -108,7 +127,7 @@ async function check({ request }, root, stage) {
   assert.ok((await request('partners/queue/hold', input)).heldMs > 0)
   await request('partners/queue/edit', { ...input, text: 'edited', files: [{ id: file.id, name: file.name }], quote: { messageId } })
   assert.equal((await request('partners/file', { chatId, id: file.id })).data, 'Zm9v')
-  await assert.rejects(request('partners/file', { chatId: other, id: file.id }))
+  await assert.rejects(request('partners/file', { chatId: beta, id: file.id }))
   await send('removed')
   const remove = (await chat()).queue.inputs.at(-1)
   await request('partners/queue/remove', { chatId, inputId: remove.id })
@@ -117,7 +136,7 @@ async function check({ request }, root, stage) {
   const finished = await until(state => idle(state) && state.messages.some(row => row.content.text === 'edited'))
   assert.equal(finished.messages.find(row => row.content.text === 'edited').content.quote.messageId, messageId)
   assert.equal(finished.messages.filter(row => row.content.text === 'removed').length, 0)
-  assert.equal(buildTimeline(finished.messages).filter(item => item.kind === 'user').length, 3)
+  assert.equal(sent(finished) - earlier, 3)
   const { compacted } = await request('partners/compact', { chatId }, signal)
   assert.equal(compacted, true)
   await send('after-compact')
@@ -210,6 +229,8 @@ if (stage) {
   const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'vora-conversation-')))
   try {
     mkdirSync(join(root, 'home'))
+    // The sandbox lets every task write in the temporary directory, so the project folders are kept out of it.
+    mkdirSync(join(root, 'tmp'))
     const stub = resolve(import.meta.dirname, '../../../scripts/codex-app-server-stub.mjs')
     if (process.platform === 'win32') {
       copyFileSync(process.execPath, join(root, 'codex.exe'))
@@ -234,7 +255,7 @@ if (stage) {
           VORA_NODE: process.execPath, VORA_STUB: stub,
           CODEX_STUB_LOG: join(root, 'stub.log'), CODEX_STUB_MODE: 'ready',
           SystemRoot: process.env.SystemRoot, HOME: root, USERPROFILE: root,
-          TMPDIR: root, TEMP: root, TMP: root, APPDATA: root, LOCALAPPDATA: root, CODEX_HOME: join(root, '.codex'),
+          TMPDIR: join(root, 'tmp'), TEMP: join(root, 'tmp'), TMP: join(root, 'tmp'), APPDATA: root, LOCALAPPDATA: root, CODEX_HOME: join(root, '.codex'),
           DSH_HOME: join(root, 'home'), DSH_PLUGINS_HOME: join(root, 'plugins'), DSH_VORA_PROVIDER: 'mock' },
       })
       if (proc.error) throw proc.error

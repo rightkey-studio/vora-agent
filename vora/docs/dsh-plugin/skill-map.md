@@ -25,7 +25,7 @@
 
 ## 伙伴工具
 
-通过引擎无关的 `capabilities.provideCapabilities('技能地图', …)` 给主任务两个只读工具：`skill_map_search` 按关键词或「只看有问题的」查技能，返回装在哪些 Agent、Vora Agent 能不能用和问题列表；`skill_map_get` 读一个技能的副本、更新结果和关系。
+通过引擎无关的 `capabilities.provideCapabilities('技能地图', …)` 给开着「技能地图」的伙伴两个只读工具：`skill_map_search` 按关键词或「只看有问题的」查技能，返回装在哪些 Agent、Vora Agent 能不能用和问题列表；`skill_map_get` 读一个技能的副本、更新结果和关系。
 
 ## 界面
 

@@ -62,13 +62,13 @@ const examples = {
   'partners/queue/remove': queued, 'partners/queue/edit': { ...queued, text: '补充' },
   'partners/queue/hold': queued, 'partners/queue/release': queued, 'partners/queue/steer': queued,
   'partners/model': chat, 'partners/model/describe': model, 'partners/model/set': model,
-  'partners/permission/set': { ...chat, mode: 'ask' }, 'partners/projects': chat,
+  'partners/permission/set': { ...chat, mode: 'ask' }, 'partners/folders': chat,
   'partners/steer': { ...chat, clientId: 'a', text: '提醒' },
   'partners/suggestion': chat,
   'partners/skills': chat,
-  'partners/projects/files': chat,
-  'partners/projects/set': { ...partner, path: '/project', linked: true },
-  'partners/skills/set': { ...partner, name: 'test', enabled: true },
+  'partners/folders/files': chat,
+  'partners/projects/set': { ...partner, projectId: 'project', linked: true },
+  'partners/skills/set': { ...partner, names: ['test'], enabled: true },
   'partners/skills/remove': { ...partner, name: 'test' },
   'partners/avatar/upload': { ...partner, expectedVersion: 1, data: 'Zm8=', mediaType: 'image/png' },
   'partners/memory/update': { ...memoryEntry, body: '更新' },
@@ -77,12 +77,12 @@ const examples = {
   'partners/model/favorite': { provider: 'vendor', model: 'model', engine: 'dsh', favorite: true },
   'partners/auxiliary-model/set': { ...partner, provider: 'vendor', model: 'model' },
   'partners/work-mode/set': { ...partner, preset: 'test' },
-  'partners/tools': partner,
+  'partners/apps': partner,
+  'partners/apps/set': { ...partner, apps: ['workbench'], enabled: false },
   'partners/avatar': partner,
   'partners/memory': partner,
   'partners/folder': partner,
   'partners/folder/open': partner,
-  'partners/projects/pick': partner,
   'partners/auxiliary-model': partner,
   'partners/delete': partner,
   'partners/memory/enabled': { ...partner, enabled: true },
@@ -97,7 +97,7 @@ const examples = {
   'partners/profile': { partnerId: 'p' }, 'partners/profile/update': { partnerId: 'p', expectedVersion: 1, name: '测试' },
   'partners/history/search': { partnerId: 'p', query: '关键词' }, 'partners/engines': {},
   'partners/engines/antigravity': {}, 'partners/engines/antigravity/start': { task: 'install' }, 'partners/engines/antigravity/cancel': {},
-  'projects/list': {}, 'projects/create': { name: '项目', folders: [] },
+  'projects/list': {}, 'projects/create': { name: '项目', folders: [], partners: ['p'] },
   'projects/update': { projectId: 'p', pinned: true }, 'projects/delete': { projectId: 'p' },
   'tasks/list': {}, 'tasks/draft': {}, 'tasks/rename': { sessionId: 's', title: '任务' }, 'tasks/archive': { sessionId: 's', archived: true }, 'tasks/delete': { sessionId: 's' },
   'navigation/get': {}, 'navigation/set': { collapsed: { partners: false, projects: false, dialogues: false }, apps: { order: [], placement: {} } },
@@ -133,6 +133,15 @@ for (const [op, input] of Object.entries(examples)) test(op + ' supports success
   await assert.rejects(result, { code: 'cancelled' })
   await assert.rejects(pending.request(op, input, { timeoutMs: 1 }), { code: 'timeout' })
   assert.deepEqual(signals.map(s => s.aborted), [true, true])
+})
+
+test('a partner that does not exist yet names an engine instead of a chat', () => {
+  validate('partners/model', {})
+  validate('partners/skills', { engine: 'codex' })
+  validate('partners/model/describe', { engine: 'codex', provider: 'vendor', model: 'model' })
+  for (const [operation, payload] of [['partners/skills', {}], ['partners/model/describe', { provider: 'vendor', model: 'model' }]]) {
+    assert.throws(() => validate(operation, payload), { code: 'invalid-argument' })
+  }
 })
 
 test('conversation input keeps stored references separate from raw attachment bytes', () => {

@@ -221,7 +221,7 @@ try {
   // ── the engine's own handles: idle release, native records, full access, skills, pictures of the user ──
   const spec = (extra = {}) => {
     const seen = []
-    return { seen, workingDir: isolation.root, filesDir: join(isolation.root, 'files'), currentRoute: () => ({ ...route }), prompt: () => conductor.prompt(partner.id), tools: null, skills: () => ({ enabled: [], disabled: [] }), onEvent: event => seen.push(event), ...extra }
+    return { seen, workingDir: isolation.root, writableRoots: () => [], filesDir: join(isolation.root, 'files'), currentRoute: () => ({ ...route }), prompt: () => conductor.prompt(partner.id), tools: null, skills: () => ({ enabled: [], disabled: [] }), onEvent: event => seen.push(event), ...extra }
   }
   const input = (text, extra = {}) => ({ text, timeZone: 'Asia/Shanghai', ...extra })
   await assert.rejects(engine.resume(spec(), 'agy-none'), { code: 'native-missing' })

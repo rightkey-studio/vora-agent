@@ -63,7 +63,7 @@ async function host() {
     const sessionId = registry.restoreCanonical(generated.id).session.id
     const image = registry.home(generated.id).attachments.save({ mediaType: 'image/png', data: large.toString('base64') })
     registry.appendMessage(sessionId, { role: 'user', source: 'user', content: { text: 'hx 用这张', images: [image] } })
-    const tools = Object.fromEntries(partnerTools(registry, generated.id, () => [], () => {}, settings).map(tool => [tool.name, tool]))
+    const tools = Object.fromEntries(partnerTools(registry, generated.id, () => {}, settings).map(tool => [tool.name, tool]))
     const result = await tools.self_profile_update.execute({ version: registry.get(generated.id).version, avatar: 'latest-image' })
     assert.deepEqual(result.applied, ['头像'])
     await assertFitted(generated, 'the newest image in the conversation')

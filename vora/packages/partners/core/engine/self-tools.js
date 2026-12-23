@@ -11,8 +11,9 @@ import { tool } from './tool.js'
 // update_teammate_profile; agent-user parity). Every change goes through the
 // settings' own write service, so it is checked, versioned and shown in the
 // settings exactly as the user's own edit. Bound to one partner: no argument
-// names another. Switching engine or work mode, the memory switch, pausing and
-// deleting stay with the user.
+// names another. What decides how far it reaches stays with the user: engine
+// and work mode, the App switches, the projects whose folders it may write in,
+// and the memory switch, pausing and deleting.
 
 const STRING = { type: 'string' }
 const NAMES = { type: 'array', items: STRING }
@@ -85,7 +86,8 @@ export function selfTools(settings, partnerId) {
       auxiliaryModel: conductor.auxiliaryRoute(partnerId),
       memoryEnabled: memoryEnabled(registry.capabilities(partnerId)),
       skills: skills.value ? skills.value.map(skill => ({ name: skill.name, origin: skill.origin, enabled: skill.enabled, description: skill.description })) : { unavailable: skills.error },
-      projects: settings.projects(partnerId),
+      apps: settings.apps(partnerId).map(app => ({ name: app.name, enabled: app.enabled })),
+      projects: registry.partnerProjects(partnerId).map(project => ({ name: project.name, folders: project.folders })),
       home: home.root,
       note: '以上是伙伴设置里的配置，不证明本轮实际用了哪个模型；改动从下一次模型请求起生效。',
     }
@@ -128,12 +130,6 @@ export function selfTools(settings, partnerId) {
     throw new PartnerError('invalid-avatar', `头像只能是图库 ID（${galleryList}）、${DEFAULT_AVATAR}、${LATEST_IMAGE} 或图片文件的绝对路径`)
   }
 
-  function project(nameOrPath, linked) {
-    const found = settings.projects(partnerId).find(row => (row.name === nameOrPath || row.path === nameOrPath) && (linked ? row.registered : row.linked))
-    if (!found) throw new PartnerError('not-found', linked ? `没有登记名为「${nameOrPath}」的项目` : `没有关联名为「${nameOrPath}」的项目`)
-    return found.path
-  }
-
   async function update(args) {
     if (registry.get(partnerId).version !== args.version) throw new PartnerError('version-conflict', '资料在你读取后已经变过，先用 self_profile 重新读取再改')
     const applied = []
@@ -159,11 +155,9 @@ export function selfTools(settings, partnerId) {
         await settings.setModel(partnerId, { engine: route.engine, provider, model, ...(args.reasoning_effort === undefined ? {} : { reasoningEffort: args.reasoning_effort }) })
         applied.push('模型')
       }
-      for (const name of args.enable_skills ?? []) { await settings.setSkill(partnerId, name, true); applied.push(`启用技能 ${name}`) }
-      for (const name of args.disable_skills ?? []) { await settings.setSkill(partnerId, name, false); applied.push(`停用技能 ${name}`) }
+      for (const name of args.enable_skills ?? []) { await settings.setSkills(partnerId, [name], true); applied.push(`启用技能 ${name}`) }
+      for (const name of args.disable_skills ?? []) { await settings.setSkills(partnerId, [name], false); applied.push(`停用技能 ${name}`) }
       for (const name of args.delete_skills ?? []) { await settings.removeSkill(partnerId, name); applied.push(`删除技能 ${name}`) }
-      for (const name of args.link_projects ?? []) { settings.setProject(partnerId, project(name, true), true); applied.push(`关联项目 ${name}`) }
-      for (const name of args.unlink_projects ?? []) { settings.setProject(partnerId, project(name, false), false); applied.push(`取消关联项目 ${name}`) }
     } catch (error) {
       if (!applied.length) throw error
       throw new PartnerError(error?.code ?? 'update-failed', `已生效：${applied.join('、')}；之后的改动没有完成：${error?.message ?? String(error)}`)
@@ -173,10 +167,10 @@ export function selfTools(settings, partnerId) {
   }
 
   return [
-    tool('self_profile', '读取你自己在伙伴设置里的当前资料：名字、简介、头像、模型与思考档位、工作方式、辅助模型、记忆开关、技能、关联项目和伙伴目录。被问到自己的头像、模型或设置时每次都重新读它：用户随时可能在设置或输入框里改过，不要沿用之前读到的结果或凭印象回答。头像给出图片文件路径，要看头像时用你的看图工具（如 read_image、view_image）打开它。include_models 为 true 时另列当前引擎下可换的模型。', {
+    tool('self_profile', '读取你自己在伙伴设置里的当前资料：名字、简介、头像、模型与思考档位、工作方式、辅助模型、记忆开关、应用、技能、项目和伙伴目录。被问到自己的头像、模型或设置时每次都重新读它：用户随时可能在设置或输入框里改过，不要沿用之前读到的结果或凭印象回答。头像给出图片文件路径，要看头像时用你的看图工具（如 read_image、view_image）打开它。include_models 为 true 时另列当前引擎下可换的模型。', {
       include_models: { type: 'boolean', description: '是否列出当前引擎下可换的模型，默认 false' },
     }, [], ({ include_models: includeModels = false }) => profile({ includeModels })),
-    tool('self_profile_update', `修改你自己在伙伴设置里的资料，效果与用户在设置里改相同。只改用户在对话里明确要求改的项，不要顺手改别的；先用 self_profile 读取，把它返回的 version 原样带上。性格（soul）是 SOUL.md 全文，会整体替换。头像可以是图库 ID（${galleryList}）、${DEFAULT_AVATAR}（恢复默认）、${LATEST_IMAGE}（对话里最近的一张图片：用户发来的，或你刚生成的）或 PNG、JPEG、WebP 图片文件的绝对路径。换模型只能在当前引擎内换，provider 与 model 取自 self_profile 的 include_models；换引擎、换工作方式、开关记忆、暂停或删除伙伴要请用户在设置里操作。`, {
+    tool('self_profile_update', `修改你自己在伙伴设置里的资料，效果与用户在设置里改相同。只改用户在对话里明确要求改的项，不要顺手改别的；先用 self_profile 读取，把它返回的 version 原样带上。性格（soul）是 SOUL.md 全文，会整体替换。头像可以是图库 ID（${galleryList}）、${DEFAULT_AVATAR}（恢复默认）、${LATEST_IMAGE}（对话里最近的一张图片：用户发来的，或你刚生成的）或 PNG、JPEG、WebP 图片文件的绝对路径。换模型只能在当前引擎内换，provider 与 model 取自 self_profile 的 include_models；换引擎、换工作方式、开关记忆、开关应用、关联或取消关联项目、暂停或删除伙伴要请用户在设置里操作。`, {
       version: { type: 'integer', description: 'self_profile 返回的 version' },
       name: { ...STRING, description: '新名字' },
       description: { ...STRING, description: '新简介' },
@@ -188,8 +182,6 @@ export function selfTools(settings, partnerId) {
       enable_skills: { ...NAMES, description: '要启用的技能名' },
       disable_skills: { ...NAMES, description: '要停用的技能名' },
       delete_skills: { ...NAMES, description: '要删除的你自己的技能名；共享技能只能停用' },
-      link_projects: { ...NAMES, description: '要关联的已登记项目名称或路径' },
-      unlink_projects: { ...NAMES, description: '要取消关联的项目名称或路径' },
     }, ['version'], update),
   ]
 }

@@ -84,7 +84,7 @@ function TaskMenu({ label, items, icon, disabled }) {
 }
 
 /** Keep one editor and one Host subscription while the shell changes its placement. */
-export function Task({ onContext, edits, lang, openProviders, settingsOpen, visible, compact, workspaceOpen, onOpen, target, notify, onWorkspace }) {
+export function Task({ onContext, edits, lang, openProviders, settingsOpen, visible, compact, workspaceOpen, onOpen, target, notify, onVisit }) {
   const t = labels[lang]
   const { preferences } = useGeneral()
   const [view, render] = useState(initial)
@@ -241,9 +241,9 @@ export function Task({ onContext, edits, lang, openProviders, settingsOpen, visi
         </>}
         {!nav && newChat}
         <span id="connection" data-connected={ready}>{t[view.connection]}</span>
-        <Actions {...{ view, t, run, call, disabled, notify, dialog, setDialog, live }} />
-        {!compact && !workspaceOpen && onWorkspace && <Tooltip label={t.workspace}><Button id="open-workspace" size="icon" variant="ghost"
-          aria-label={t.workspace} disabled={!ready || Boolean(primaryFolder && !workspace)} onClick={onWorkspace}><Icon name="panelRight" size={16} absoluteStrokeWidth={false} /></Button></Tooltip>}
+        <Actions {...{ view, t, run, call, disabled, notify, dialog, setDialog, live, onVisit }} />
+        {!compact && !workspaceOpen && onVisit && <Tooltip label={t.workspace}><Button id="open-workspace" size="icon" variant="ghost"
+          aria-label={t.workspace} disabled={!ready || Boolean(primaryFolder && !workspace)} onClick={() => onVisit('workspace')}><Icon name="panelRight" size={16} absoluteStrokeWidth={false} /></Button></Tooltip>}
       </header>
       <div className="task-stage">
         <ScrollArea id="messages" ref={scroll} className="task-scroll" aria-label={t.messages} role="log"
@@ -355,7 +355,8 @@ export function Task({ onContext, edits, lang, openProviders, settingsOpen, visi
             onSend={send} expandLabel={t.expand} shrinkLabel={t.shrink}
             leading={<AddPicker key={id} call={call} chatId={id} busy={locked} request={mention}
               onInsert={insert} onRemoveMention={target => insert('', target)} onClose={() => input.current?.focus()}
-              onAttach={() => fileInput.current.click()} onNotice={notify} />}>
+              onAttach={() => fileInput.current.click()}
+              onLinkProject={chat?.partner && (() => setDialog({ action: 'manage', partnerId: id, page: 'environment' }))} />}>
             {chat && <ModelControls key={[id, view.opened, modelsVersion].join(':')} call={window.vora.request}
               unavailable={phase => <Button id="model-setup" size="sm" variant="ghost" className="task-choice"
                 disabled={phase === 'loading'} onClick={phase === 'error' ? reloadModels : openProviders}>

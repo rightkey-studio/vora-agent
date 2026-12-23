@@ -45,15 +45,6 @@ export function createPartnersHost({ ctx, root, codex, antigravity } = {}) {
     dshUnavailable: () => dshUnavailableMessage(missingDshInterfaces(service => ctx.get(service))),
     projects: {
       list: () => (ctx.get('workspaceRegistry')?.list() ?? []).map(projectOf),
-      async pick(signal) {
-        const registry = ctx.get('workspaceRegistry')
-        const capability = ctx.get('directoryPicker')?.capability()
-        if (!registry || capability?.kind !== 'native') {
-          throw new PartnerError('picker-unavailable', '这台电脑的 DSH 不能打开文件夹选择框')
-        }
-        const path = await capability.pick(signal ?? new AbortController().signal)
-        return path ? projectOf(await registry.create(path)) : null
-      },
     },
     fitImage: image => fitAvatar(ctx.get('attachments'), image),
     shrinkImage: image => shrinkForEngine(ctx.get('attachments'), image),

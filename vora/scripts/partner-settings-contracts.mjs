@@ -105,7 +105,7 @@ export async function checkSettingsContracts() {
     page = await rpc('partners/memory/enabled', { partnerId: id, enabled: false })
     assert.deepEqual([page.enabled, page.entries.map(entry => entry.filename), registry.get(id).version], [false, ['user_tea.md'], memoryVersion + 1])
     assert.ok(!conductor.prompt(id).memory.includes('<memory-index>') && conductor.prompt(id).memory.includes('hx-用户资料：住在上海。'))
-    const offTools = partnerTools(registry, id, () => [], () => {}).map(tool => tool.name)
+    const offTools = partnerTools(registry, id, () => {}).map(tool => tool.name)
     assert.ok(!offTools.some(name => name.startsWith('memory_')) && offTools.includes('skill_save') && offTools.includes('history_search'), offTools.join(','))
     page = await rpc('partners/memory/enabled', { partnerId: id, enabled: true })
     assert.equal(page.enabled, true)
@@ -114,7 +114,7 @@ export async function checkSettingsContracts() {
 
     // Its own skills: saved from chat by skill_save into skills/, listed as its own, deleted from the settings.
     let refreshed = 0
-    const saveTool = partnerTools(registry, id, () => [], () => { refreshed += 1 }).find(tool => tool.name === 'skill_save')
+    const saveTool = partnerTools(registry, id, () => { refreshed += 1 }).find(tool => tool.name === 'skill_save')
     assert.deepEqual(await saveTool.execute({ name: 'hx-weekly', description: 'hx-写周报的做法', content: '1. 先列成果' }), { saved: { name: 'hx-weekly', description: 'hx-写周报的做法' } })
     assert.equal(refreshed, 1)
     assert.match(fs.readFileSync(join(home, 'skills/hx-weekly/SKILL.md'), 'utf8'), /^---\nname: "hx-weekly"/)
@@ -193,89 +193,51 @@ export async function checkSettingsContracts() {
     let skills = (await rpc('partners/skills', { chatId: id })).skills
     assert.deepEqual(skills.map(skill => [skill.name, skill.origin, skill.enabled]), [['hx-own-skill', 'own', true], ['hx-shared-skill', 'shared', true]])
     const live = engine.handles[1]
-    skills = (await rpc('partners/skills/set', { partnerId: id, name: 'hx-own-skill', enabled: false })).skills
+    skills = (await rpc('partners/skills/set', { partnerId: id, names: ['hx-own-skill'], enabled: false })).skills
     assert.equal(skills.find(skill => skill.name === 'hx-own-skill').enabled, false)
     assert.deepEqual([live.refreshes, live.spec.skills().enabled, live.spec.skills().disabled], [1, [], ['hx-own-skill']])
-    await rpc('partners/skills/set', { partnerId: id, name: 'hx-shared-skill', enabled: false })
-    await rpc('partners/skills/set', { partnerId: id, name: 'hx-own-skill', enabled: true })
+    await rpc('partners/skills/set', { partnerId: id, names: ['hx-shared-skill'], enabled: false })
+    await rpc('partners/skills/set', { partnerId: id, names: ['hx-own-skill'], enabled: true })
     assert.deepEqual([live.spec.skills().enabled.map(skill => skill.name), live.spec.skills().disabled], [['hx-own-skill'], ['hx-shared-skill']])
-    // The capability page: a partner's own tools always, the engine's own once its session is open,
-    // the products' tools and skills only on Vora's main task.
-    let toolView = await rpc('partners/tools', { partnerId: id })
-    assert.ok(toolView.own.some(tool => tool.name === 'memory_list' && tool.description) && toolView.own.some(tool => tool.name === 'self_profile'))
-    assert.deepEqual([toolView.products, toolView.native], [[], { tools: [{ name: 'hx_native_tool', description: '引擎自带的桩工具。' }] }])
+    // The built-in Apps: every partner has each one's tools and skills until the user switches it off for that partner.
     const productSkill = join(isolation.pluginsHome, 'hx-product/hx-product-skill')
     fs.mkdirSync(productSkill, { recursive: true })
     fs.writeFileSync(join(productSkill, 'SKILL.md'), '---\nname: hx-product-skill\ndescription: 产品带来的技能\n---\n正文\n')
-    const withdrawProduct = conductor.products.provide('hx-产品', { tools: [{ name: 'hx_product_tool', description: '产品工具。', parameters: { type: 'object', properties: {} }, execute: () => ({}) }], skills: [productSkill] })
-    assert.deepEqual((await rpc('partners/tools', { partnerId: id })).products, [], 'another partner gets no product tools')
-    assert.equal((await rpc('partners/skills', { chatId: id })).skills.some(skill => skill.origin === 'product'), false)
-    toolView = await rpc('partners/tools', { partnerId: eva.id })
-    assert.deepEqual([toolView.products, toolView.native], [[{ owner: 'hx-产品', tools: [{ name: 'hx_product_tool', description: '产品工具。' }], skills: [{ name: 'hx-product-skill', description: '产品带来的技能' }] }], null], 'Vora\'s main task lists the products; her engine\'s own tools wait for an open session')
-    assert.deepEqual((await rpc('partners/skills', { chatId: eva.id })).skills.filter(skill => skill.origin === 'product').map(skill => [skill.name, skill.enabled]), [['hx-product-skill', true]])
+    let refreshes = live.refreshes
+    const withdrawProduct = conductor.products.provide('hx-产品', { id: 'hx-app', description: 'hx-说明', tools: [{ name: 'hx_product_tool', description: '产品工具。', parameters: { type: 'object', properties: {} }, execute: () => ({}) }], skills: [productSkill] })
+    const app = enabled => ({ apps: [{ id: 'hx-app', name: 'hx-产品', description: 'hx-说明', enabled }] })
+    const productTool = () => live.spec.tools().find(tool => tool.name === 'hx_product_tool')
+    const productSkills = async chatId => (await rpc('partners/skills', { chatId })).skills.filter(skill => skill.origin === 'product').map(skill => [skill.name, skill.enabled])
+    assert.equal(live.refreshes, ++refreshes, 'an App that arrives reaches the live session')
+    assert.deepEqual([await rpc('partners/apps', {}), await rpc('partners/apps', { partnerId: id })], [app(true), app(true)])
+    assert.deepEqual([await productSkills(id), live.spec.skills().enabled.map(skill => skill.name)], [[['hx-product-skill', true]], ['hx-own-skill', 'hx-product-skill']])
+    const mounted = productTool()
+    assert.deepEqual(await mounted.execute({}, { turn: () => ({}) }), {})
+    assert.deepEqual(await rpc('partners/apps/set', { partnerId: id, apps: ['hx-app'], enabled: false }), app(false))
+    assert.deepEqual([live.refreshes, productTool(), await productSkills(id), live.spec.skills().enabled.map(skill => skill.name)], [++refreshes, undefined, [], ['hx-own-skill']])
+    await assert.rejects(mounted.execute({}, { turn: () => ({}) }), { code: 'app-disabled' }, 'a tool the engine still holds is refused')
+    assert.deepEqual([await rpc('partners/apps', { partnerId: eva.id }), await productSkills(eva.id)], [app(true), [['hx-product-skill', true]]], 'another partner keeps it')
+    await assert.rejects(rpc('partners/apps/set', { partnerId: id, apps: ['hx-unknown'], enabled: false }), /没有这个应用/)
     assert.throws(() => conductor.products.provide('hx-重名', { tools: [{ name: 'hx_product_tool', description: 'x', parameters: { type: 'object' }, execute() {} }] }), /重名/)
+    assert.throws(() => conductor.products.provide('hx-再来一次', { id: 'hx-app' }), /已经登记过/)
     assert.throws(() => conductor.products.provide('hx-坏技能', { skills: [join(isolation.pluginsHome, 'hx-product/Bad_Name')] }), /不是有效的技能名/)
     withdrawProduct()
-    assert.deepEqual((await rpc('partners/tools', { partnerId: eva.id })).products, [])
-    await assert.rejects(rpc('partners/skills/set', { partnerId: id, name: 'hx-unknown', enabled: false }), /没有这个技能/)
-    await assert.rejects(rpc('partners/skills/set', { partnerId: id, name: 'hx-own-skill', enabled: 'no' }), /布尔值/)
+    assert.deepEqual(await rpc('partners/apps', { partnerId: eva.id }), { apps: [] })
+    await assert.rejects(rpc('partners/skills/set', { partnerId: id, names: ['hx-unknown'], enabled: false }), /没有这个技能/)
+    await assert.rejects(rpc('partners/skills/set', { partnerId: id, names: ['hx-own-skill'], enabled: 'no' }), /布尔值/)
 
-    // Linked projects: registered ones only, written to workbench.json, named in the prompt, readable inside the project only.
-    let projects = (await rpc('partners/projects', { chatId: id })).projects
-    assert.deepEqual(projects.map(row => [row.name, row.linked]), [['hx-项目甲', false], ['hx-项目乙', false]])
-    assert.deepEqual(await rpc('partners/projects/files', { chatId: id }), { files: [], truncated: false }, 'the @ picker lists nothing before a project is linked')
-    await assert.rejects(rpc('partners/projects/set', { partnerId: id, path: '/etc', linked: true }), /没有登记/)
-    projects = (await rpc('partners/projects/set', { partnerId: id, path: registered[0].path, linked: true })).projects
-    assert.deepEqual(projects.map(row => row.linked), [true, false])
-    assert.deepEqual(JSON.parse(fs.readFileSync(join(home, 'workbench.json'), 'utf8')).directories.map(row => [row.path, row.name]), [[registered[0].path, 'hx-项目甲']])
-    assert.ok(conductor.prompt(id).memory.includes(`- hx-项目甲：${registered[0].path}`) && !conductor.prompt(id).memory.includes('hx-项目乙'))
-    const tools = Object.fromEntries(live.spec.tools().map(tool => [tool.name, tool]))
-    assert.deepEqual(await tools.project_list.execute({}), { projects: [{ name: 'hx-项目甲', path: registered[0].path }] })
-    assert.equal((await tools.project_read.execute({ project: 'hx-项目甲', path: 'README.md' })).text, 'hx 项目甲的说明\n')
-    assert.deepEqual((await tools.project_read.execute({ project: 'hx-项目甲' })).entries, [{ name: 'README.md', kind: 'file' }])
-    await assert.rejects(tools.project_read.execute({ project: 'hx-项目乙', path: 'README.md' }), /没有关联/)
-    await assert.rejects(tools.project_read.execute({ project: 'hx-项目甲', path: '../b' }), /只能读取关联项目目录里的内容/)
-    await assert.rejects(tools.project_read.execute({ project: 'hx-项目甲', path: registered[1].path }), /相对于项目根目录/)
+    // Linked projects (packages/partners/core/partners/projects.test.mjs covers both sides): the `@` picker opens nothing it lists.
+    assert.deepEqual(await rpc('partners/folders/files', { chatId: id }), { files: [], truncated: false }, 'the @ picker lists nothing before a project is linked')
+    await assert.rejects(rpc('partners/projects/set', { partnerId: id, projectId: 'hx-missing', linked: true }), /项目不存在/)
+    const linked = await rpc('projects/create', { name: 'hx-项目甲', folders: [registered[0].path], partners: [id] })
     fs.symlinkSync(registered[1].path, join(registered[0].path, 'escape'))
-    await assert.rejects(tools.project_read.execute({ project: 'hx-项目甲', path: 'escape' }), /只能读取关联项目目录里的内容/)
-    // Only regular files are opened: anything else is refused at once, so a FIFO cannot stall the Host and every partner in it.
     const special = await specialFiles(registered[0].path)
     try {
-      for (const path of special.names) {
-        const started = performance.now()
-        await assert.rejects(tools.project_read.execute({ project: 'hx-项目甲', path }), { code: 'not-a-file' }, path)
-        assert.ok(performance.now() - started < 1000, `${path} is refused without waiting`)
-      }
-      const listing = Object.fromEntries((await tools.project_read.execute({ project: 'hx-项目甲' })).entries.map(entry => [entry.name, entry.kind]))
-      assert.deepEqual(listing, { 'README.md': 'file', escape: 'link', 'hx-pipe': 'other', 'hx-pipe-link': 'link', 'hx.sock': 'other' }, 'a listing tells what project_read will not open')
       const started = performance.now()
-      assert.deepEqual(await rpc('partners/projects/files', { chatId: id }), { files: [{ project: 'hx-项目甲', path: 'README.md', kind: 'file', base: 'hx-项目甲/' }], truncated: false }, 'the @ picker lists regular files only, never a link, FIFO or socket')
+      assert.deepEqual(await rpc('partners/folders/files', { chatId: id }), { files: [{ folder: 'hx-项目甲', path: 'README.md', kind: 'file', base: `${registered[0].path}/` }], truncated: false }, 'the @ picker lists regular files only, never a link, FIFO or socket')
       assert.ok(performance.now() - started < 1000, 'listing never opens what it skips')
     } finally { special.close() }
-    // A device, through a project registered at /dev for this check only.
-    registered.push({ id: 'w-dev', name: 'hx-设备', path: '/dev' })
-    await rpc('partners/projects/set', { partnerId: id, path: '/dev', linked: true })
-    await assert.rejects(tools.project_read.execute({ project: 'hx-设备', path: 'null' }), { code: 'not-a-file' })
-    // A link whose project is no longer registered is neither named nor read; the settings still list it for removal.
-    registered.pop()
-    assert.deepEqual((await tools.project_list.execute({})).projects.map(row => row.name), ['hx-项目甲'])
-    await assert.rejects(tools.project_read.execute({ project: 'hx-设备', path: '.' }), /没有关联/)
-    assert.ok((await rpc('partners/projects/files', { chatId: id })).files.every(row => row.project === 'hx-项目甲'), 'nor listed for @')
-    assert.ok(!conductor.prompt(id).memory.includes('hx-设备'))
-    assert.deepEqual((await rpc('partners/projects', { chatId: id })).projects.find(row => row.path === '/dev'), { name: 'hx-设备', path: '/dev', linked: true, registered: false, fixed: false, base: 'hx-设备/' })
-    await rpc('partners/projects/set', { partnerId: id, path: '/dev', linked: false })
-    // Nor is a link written into workbench.json by other means than the settings.
-    const workbench = fs.readFileSync(join(home, 'workbench.json'), 'utf8')
-    fs.writeFileSync(join(home, 'workbench.json'), JSON.stringify({ directories: [...JSON.parse(workbench).directories, { path: '/', name: 'hx-根' }] }))
-    await assert.rejects(tools.project_read.execute({ project: 'hx-根', path: 'etc/hosts' }), /没有关联/)
-    fs.writeFileSync(join(home, 'workbench.json'), workbench)
-    fs.writeFileSync(join(home, 'workbench.json'), '{broken')
-    await assert.rejects(rpc('partners/projects/set', { partnerId: id, path: registered[1].path, linked: true }), /已损坏/)
-    assert.equal(fs.readFileSync(join(home, 'workbench.json'), 'utf8'), '{broken', 'a damaged workbench.json is never overwritten')
-    assert.ok(!conductor.prompt(id).memory.includes('linked-projects'))
-    fs.writeFileSync(join(home, 'workbench.json'), JSON.stringify({ directories: [{ path: registered[0].path, addedAt: 'x' }], note: 'hx-kept' }))
-    await rpc('partners/projects/set', { partnerId: id, path: registered[0].path, linked: false })
-    assert.deepEqual(JSON.parse(fs.readFileSync(join(home, 'workbench.json'), 'utf8')), { directories: [], note: 'hx-kept' }, 'fields this version does not know are kept')
+    await rpc('partners/projects/set', { partnerId: id, projectId: linked.id, linked: false })
 
     // Context compaction (/compact): only between turns. An engine without its
     // own compaction has its context rebuilt from the timeline; the queue stays

@@ -74,19 +74,14 @@ export async function createService({ ctx, home, runtime, emit = () => {}, testM
       return { session: agent?.session ?? null, findMessage: clientId => registry.findMessage(sessionId, clientId) }
     },
   })
-  // Remove workspace registrations no longer referenced by any project (active or archived)
-  // or any partner's linked workbench. Only registry rows are removed; user folders are untouched.
+  // Remove workspace registrations no longer referenced by any project (active or archived).
+  // Only registry rows are removed; user folders are untouched.
   async function reconcileWorkspaces() {
     const wsRegistry = ctx.get('workspaceRegistry')
     if (!wsRegistry) return
     const keep = new Set()
     for (const proj of registry.projects({ archived: 'all' })) {
       for (const folder of proj.folders) keep.add(folder)
-    }
-    for (const partner of registry.list({ includeHidden: true })) {
-      try {
-        for (const item of registry.home(partner.id).workbench.projects()) keep.add(item.path)
-      } catch { /* Damaged partner workbench must not block startup reconcile. */ }
     }
     for (const item of wsRegistry.list()) {
       if (!keep.has(item.path)) {

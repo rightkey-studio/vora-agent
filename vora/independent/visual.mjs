@@ -37,7 +37,7 @@ function install({ theme, lang, wide }) {
     ] },
     'content/parse/records': { ok: true, value: { records: [], moved: {} } },
     'account/session/get': { ok: true, value: { status: 'signed-out', guest: true } },
-    'partners/list': { partners: [partner], hidden: [] }, 'partners/projects': { projects: [] }, 'tasks/list': { tasks: [] },
+    'partners/list': { partners: [partner], hidden: [] }, 'projects/list': { projects: [] }, 'partners/folders': { folders: [] }, 'tasks/list': { tasks: [] },
     'workspaces/list': { workspaces: [{ id: 'test', title: 'default-workspace', path: '/test' }] },
     'partners/chat': { ...snapshot, partner }, 'host/status': { state: 'ready' },
     'partners/model': { engine: 'dsh', pending: false, picks: { favorites: [], recent: [] }, route: { engine: 'dsh', provider: 'deepseek', model: 'deepseek-flash' },

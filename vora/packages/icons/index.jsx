@@ -7,6 +7,7 @@ import {
   ArrowRight01Icon, ArrowUp02Icon, Cancel01Icon, ArrowExpand01Icon, ArrowShrink01Icon, Attachment01Icon, Mic01Icon, Link01Icon,
   Message01Icon, MoreHorizontalIcon, PanelLeftIcon, PanelRightIcon, ArrowReloadHorizontalIcon,
   PauseIcon, PlayIcon, Search01Icon, Settings02Icon, StopIcon, ThumbsDownIcon, ThumbsUpIcon, Tick02Icon, ArrowTurnBackwardIcon, Wrench01Icon,
+  UserIcon, PencilEdit02Icon, BrainIcon, Upload04Icon, SlidersHorizontalIcon,
 } from '@hugeicons/core-free-icons'
 
 const glyphs = {
@@ -20,6 +21,7 @@ const glyphs = {
   check: Tick02Icon, alert: AlertCircleIcon, refresh: ArrowReloadHorizontalIcon, undo: ArrowTurnBackwardIcon, plus: PlusSignIcon, stop: StopIcon,
   play: PlayIcon, pause: PauseIcon, thumbUp: ThumbsUpIcon, thumbDown: ThumbsDownIcon,
   shrink: ArrowShrink01Icon, mic: Mic01Icon, attachment: Attachment01Icon, search: Search01Icon, tool: Wrench01Icon,
+  user: UserIcon, edit: PencilEdit02Icon, memory: BrainIcon, upload: Upload04Icon, sliders: SlidersHorizontalIcon,
 }
 
 /** Use 20px alone, 16px alongside text, and 14px for carets and markers. */

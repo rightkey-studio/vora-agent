@@ -68,7 +68,7 @@ test('an empty new conversation asks for its draft again to follow the default m
     validate(op, value)
     switch (op) {
       case 'host/status': return { state: 'ready' }
-      case 'partners/projects': return { projects: [] }
+      case 'partners/folders': return { folders: [] }
       case 'workspaces/list': return { workspaces: [] }
       case 'projects/list': return { projects: [] }
       case 'tasks/draft': drafts.push(value); return { id: value.projectId ? 'project' : 'empty' }
@@ -219,7 +219,7 @@ test('switching from a project preserves only its own state; unknown outcomes su
     actions.push([op, value])
     switch (op) {
       case 'host/status': return { state: 'ready' }
-      case 'partners/projects': return { projects: [] }
+      case 'partners/folders': return { folders: [] }
       case 'workspaces/list': return { workspaces: [] }
       case 'projects/list': return { projects: [] }
       case 'tasks/draft': return { id: 'project' }
@@ -299,7 +299,7 @@ test('rapid navigation waits for the final keystroke and ignores stale reads aft
         case 'host/status': return { state: 'ready', generation: 'one' }
         case 'tasks/draft': return { id: 'p' }
         case 'partners/chat': return snapshot([])
-        case 'partners/projects': return { projects: [] }
+        case 'partners/folders': return { folders: [] }
         case 'workspaces/list': return { workspaces: [] }
       case 'projects/list': return { projects: [] }
         case 'draft/get': return chatId === 'slow' ? slow.promise : drafts.get(chatId) ?? { text: '', revision: 0 }

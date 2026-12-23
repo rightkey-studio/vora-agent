@@ -25,6 +25,7 @@ export async function installOfflineModel(ctx, runtime) {
       const mcp = input === '#MCP'
       const fixture = [
         ['#工作台', ['organizer_get_item', { itemId: 'DEMO-1' }]],
+        ['#写入 ', ['write', { file_path: input.slice('#写入 '.length), content: 'offline-write' }]],
       ].find(([tag]) => input.includes(tag))?.[1]
       const action = fixture || question || mcp || input.includes('#审批')
       if (action) {

@@ -1,6 +1,6 @@
 // A partner's capabilities as its profile versions record them: the model
 // chain (one primary route in this phase), the auxiliary model for short
-// host-generated text, and the shared skills it switched off. Unknown fields
+// host-generated text, and the built-in Apps and skills it switched off. Unknown fields
 // written by a later version are carried along untouched.
 
 const ROUTE_FIELDS = ['engine', 'preset', 'provider', 'model', 'reasoningEffort', 'permission']
@@ -34,6 +34,18 @@ export function auxiliaryRoute(capabilities) {
 export function withAuxiliaryRoute(capabilities, route) {
   const { auxiliary: _previous, ...rest } = capabilities
   return route ? { ...rest, auxiliary: Object.fromEntries(AUXILIARY_FIELDS.map(key => [key, route[key]])) } : rest
+}
+
+// Every App is on until the user switches it off for the partner, so an App
+// that arrives later is on as well.
+export function disabledApps(capabilities) {
+  const ids = capabilities?.apps?.disabled
+  return Array.isArray(ids) ? ids.filter(id => typeof id === 'string') : []
+}
+
+export function withApp(capabilities, id, enabled) {
+  const disabled = disabledApps(capabilities).filter(row => row !== id)
+  return { ...capabilities, apps: { ...capabilities.apps, disabled: enabled ? disabled : [...disabled, id].sort() } }
 }
 
 export function disabledSkills(capabilities) {
