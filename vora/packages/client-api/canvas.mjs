@@ -1,0 +1,74 @@
+/** 画布 operations: the user's cloud projects, canvases and assets. Field names are fixed here; Vora checks ownership. */
+const record = value => value !== null && typeof value === 'object' &&
+  [Object.prototype, null].includes(Object.getPrototypeOf(value))
+const shape = (required = {}, optional = {}) => {
+  const fields = { ...required, ...optional }
+  return value => record(value) && Object.keys(required).every(key => Object.hasOwn(value, key)) &&
+    Object.keys(value).every(key => Object.hasOwn(fields, key) && fields[key](value[key]))
+}
+const id = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,64}$/u.test(value)
+const name = value => typeof value === 'string' && value.trim().length > 0 && value.length <= 100 && !value.includes('\0')
+const keyword = value => typeof value === 'string' && value.length <= 100 && !value.includes('\0')
+const cursor = value => typeof value === 'string' && /^[\w=+/-]{1,512}$/u.test(value)
+const choice = (...values) => value => values.includes(value)
+const stream = shape({ streamId: value => typeof value === 'string' && /^[a-f0-9]{32}$/u.test(value) })
+
+/** Picture widths Vora scales to. Every other size is the original file. */
+export const pictureWidths = [256, 512, 1024, 2048, 4096]
+const width = value => pictureWidths.includes(value)
+
+const picture = /^\/canvas-media\/(upload|generation|character)\/([A-Za-z0-9_-]{1,64})\/([A-Za-z0-9_-]{1,64})\/(256|512|1024|2048|4096|file)$/u
+
+/**
+ * Where a page shows a cloud picture or video. The address names the file for good; the Host signs and reads it.
+ * @param {{ kind: string, id: string, file: string, video?: boolean }} asset Asset of a canvas operation's result.
+ * @param {number} [size] One of `pictureWidths`; videos and omitted sizes give the original file.
+ * @returns {string} Same-origin path.
+ */
+export function pictureSource(asset, size) {
+  return ['/canvas-media', asset.kind, asset.id, asset.file, size && !asset.video ? size : 'file'].join('/')
+}
+
+/**
+ * @param {string} path Requested media path.
+ * @returns {{ kind: string, id: string, file: string, width: number | null } | null} The file named, or null.
+ */
+export function readPictureSource(path) {
+  const match = typeof path === 'string' ? picture.exec(path) : null
+  return match && { kind: match[1], id: match[2], file: match[3], width: match[4] === 'file' ? null : Number(match[4]) }
+}
+
+export const canvasOperations = {
+  'canvas/projects/list': shape(),
+  'canvas/projects/create': shape({ clientToken: id, name, canvasName: name }),
+  'canvas/projects/rename': shape({ projectId: id, name }),
+  'canvas/canvases/list': shape({ projectId: id }),
+  'canvas/canvases/create': shape({ projectId: id, clientToken: id, name }),
+  'canvas/canvases/rename': shape({ canvasId: id, name }),
+  'canvas/canvases/preview': shape({ canvasId: id, width }),
+  'canvas/files/list': shape({}, { type: choice('image', 'gif', 'video', 'audio', 'text'), projectId: id, keyword, cursor }),
+  'canvas/folders/list': shape(),
+  'canvas/folders/items': shape({ folderId: id }, { cursor }),
+  'canvas/subjects/list': shape({}, { type: choice('character', 'scene', 'prop', 'style'), keyword, cursor }),
+  'canvas/media/open': shape({ path: value => readPictureSource(value) !== null },
+    { range: value => typeof value === 'string' && /^bytes=(?:\d{1,15}-\d{0,15}|-\d{1,15})$/u.test(value) }),
+  'canvas/media/read': stream,
+  'canvas/media/close': stream,
+}
+
+export const canvasExamples = {
+  'canvas/projects/list': {},
+  'canvas/projects/create': { clientToken: 'token', name: '未命名项目', canvasName: '画布 1' },
+  'canvas/projects/rename': { projectId: 'p1', name: '夏季大片' },
+  'canvas/canvases/list': { projectId: 'p1' },
+  'canvas/canvases/create': { projectId: 'p1', clientToken: 'token', name: '画布 2' },
+  'canvas/canvases/rename': { canvasId: 'c1', name: '主视觉' },
+  'canvas/canvases/preview': { canvasId: 'c1', width: 512 },
+  'canvas/files/list': { type: 'image', keyword: '侧光' },
+  'canvas/folders/list': {},
+  'canvas/folders/items': { folderId: 'f1' },
+  'canvas/subjects/list': { type: 'character' },
+  'canvas/media/open': { path: '/canvas-media/upload/u1/u1/512' },
+  'canvas/media/read': { streamId: 'a'.repeat(32) },
+  'canvas/media/close': { streamId: 'a'.repeat(32) },
+}

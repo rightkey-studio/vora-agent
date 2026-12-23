@@ -1,0 +1,50 @@
+/** Requests to Vora as the signed-in user. The only place in 画布 that obtains or carries a credential. */
+import { voraOrigin } from '../../../packages/account/config.js'
+import { failure } from '../state.mjs'
+
+const TIMEOUT_MS = 15_000
+const refusals = { 400: 'invalid-argument', 401: 'signed-out', 403: 'access-denied', 404: 'not-found', 409: 'version-conflict' }
+
+/**
+ * @param {object} options
+ * @param {{ view(): object, accessToken(): Promise<string> }} options.account Vora session of this computer.
+ * @param {string} [options.origin] Vora web origin.
+ * @param {typeof globalThis.fetch} [options.fetch] Transport, replaced in tests.
+ * @returns {{ owner(): string, request(path: string, options?: object): Promise<object> }} `owner` is the signed-in
+ *   account; `request` returns the answer's data. Both throw coded failures without addresses or tokens.
+ */
+export function createVora({ account, origin = voraOrigin(), fetch = globalThis.fetch }) {
+  function owner() {
+    const { status, account: user } = account.view()
+    if (status !== 'signed-in') throw failure('signed-out')
+    return user.id
+  }
+
+  async function credential() {
+    try { return 'Bearer ' + await account.accessToken() }
+    catch (error) { throw failure({ 'signed-out': 'signed-out', network: 'offline' }[error?.code] ?? 'vora-unavailable') }
+  }
+
+  async function request(path, { method = 'GET', body, signal } = {}) {
+    const authorization = await credential()
+    const timer = AbortSignal.timeout(TIMEOUT_MS)
+    let status, answer
+    try {
+      const response = await fetch(origin + '/api/v1/vora' + path, {
+        method, redirect: 'error', signal: signal ? AbortSignal.any([signal, timer]) : timer,
+        headers: { Accept: 'application/json', Authorization: authorization, ...(body && { 'Content-Type': 'application/json' }) },
+        body: body && JSON.stringify(body),
+      })
+      status = response.status
+      answer = await response.json()
+    } catch {
+      if (signal?.aborted) throw failure('cancelled')
+      // An answer that is no JSON comes from something in front of Vora, not from a missing network.
+      throw failure(status ? 'vora-unavailable' : 'offline')
+    }
+    if (status === 200 && answer?.code === 0) return answer.data ?? {}
+    throw failure(refusals[status] ?? 'vora-unavailable')
+  }
+
+  return { owner, request }
+}

@@ -7,6 +7,7 @@ import { connectorOperations } from './connectors.mjs'
 import { workbenchOperations } from './workbench.mjs'
 import { winAigcOperations } from './win-aigc.mjs'
 import { skillMapOperations } from './skill-map.mjs'
+import { canvasOperations } from './canvas.mjs'
 import { operations as workspace } from './workspace.mjs'
 import { operations as automation } from './automation.mjs'
 import { navigation } from './navigation.mjs'
@@ -38,6 +39,9 @@ const messages = {
   'terminal-failed': '终端操作失败',
   'terminal-busy': '终端仍在执行上一条命令',
   'request-failed': '请求失败，请查询操作状态',
+  'signed-out': '登录已失效，请重新登录',
+  offline: '连不上 Vora，请检查网络后重试',
+  'vora-unavailable': 'Vora 暂时没有响应，请稍后重试',
 }
 
 /** Errors carry public, fixed messages. Native exceptions stay in the owning process. */
@@ -104,7 +108,7 @@ function providerURL(value) {
   return url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash
 }
 const validators = {
-  ...workspace, ...automation, ...contentOperations, ...workbenchOperations, ...winAigcOperations, ...skillMapOperations, ...pluginOperations, ...appearanceOperations, ...executionOperations, ...connectorOperations,
+  ...workspace, ...automation, ...contentOperations, ...workbenchOperations, ...winAigcOperations, ...skillMapOperations, ...canvasOperations, ...pluginOperations, ...appearanceOperations, ...executionOperations, ...connectorOperations,
   'preferences/plugins': empty,
   'preferences/changes': empty,
   'preferences/context/preview': empty,

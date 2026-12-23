@@ -2,7 +2,7 @@
 import { operations, validate } from '../../packages/client-api/index.mjs'
 
 /** Path prefix → App operation namespace. Only these prefixes reach the Host media streams. */
-const namespaces = [['/dsh-content/', 'content'], ['/win-aigc/media/', 'win-aigc']]
+const namespaces = [['/dsh-content/', 'content'], ['/win-aigc/media/', 'win-aigc'], ['/canvas-media/', 'canvas']]
 
 function accepts(operation, payload) {
   if (!operations.includes(operation)) return false
@@ -21,7 +21,7 @@ export function mediaNamespace(pathname) {
 }
 
 /**
- * @param {Request} request GET for an App media path (content library ticket, parse variant, generated asset).
+ * @param {Request} request GET for an App media path (content library ticket, parse variant, generated asset, cloud picture).
  * @param {object} supervisor Owner of the authenticated Host process.
  * @returns {Promise<Response>} A backpressured response supporting video seeks.
  */
@@ -66,7 +66,8 @@ export async function appMedia(request, supervisor) {
     cancel: release,
   })
   return new Response(body, { status, headers: {
-    ...headers, 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff',
+    // A cloud address names one file for good, so a page that draws it again need not fetch it again.
+    ...headers, 'cache-control': namespace === 'canvas' ? 'private, max-age=86400, immutable' : 'private, no-store', 'x-content-type-options': 'nosniff',
     'cross-origin-resource-policy': 'same-origin', 'referrer-policy': 'no-referrer',
   } })
 }
