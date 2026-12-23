@@ -12,7 +12,6 @@ import { session } from '../account/index.jsx'
 import { CrewPicker } from '../partners/crew.jsx'
 import { Picture } from './Picture.jsx'
 import { Face } from './Tile.jsx'
-import { Rays } from './Rays.jsx'
 import { createDelivery, nameFrom, obstacle, withCanvas } from './handover.mjs'
 import { arrange, ratioOf, sideways, stageWidth } from './stage.mjs'
 
@@ -193,7 +192,7 @@ export function Home({ lang, state, actions, visible, kept, go, openChat, manage
   const [sending, setSending] = useState(false)
   const [mention, setMention] = useState(null)
   const [container, setContainer] = useState(null)
-  const input = useRef(null), chooser = useRef(null), page = useRef(null), pointer = useRef(0)
+  const input = useRef(null), chooser = useRef(null), page = useRef(null)
   // The canvas made for a message that did not go out; the next try hands over the same one.
   const made = useRef(null)
   const dropping = useRef(false)
@@ -277,11 +276,10 @@ export function Home({ lang, state, actions, visible, kept, go, openChat, manage
     requestAnimationFrame(() => { input.current?.setSelectionRange(start, end); input.current?.focus() })
   }, [visible, draft.select, here])
 
-  // The dots and the stage's edge light up around the pointer, and the rays lean towards it.
+  // The dots and the stage's edge light up around the pointer.
   function follow(event) {
     if (event.pointerType === 'touch') return
     const node = page.current, box = node.getBoundingClientRect(), stage = node.querySelector('.canvas-stage')?.getBoundingClientRect()
-    pointer.current = (event.clientX - box.x) / box.width * 2 - 1
     node.style.setProperty('--at-x', event.clientX - box.x + 'px')
     node.style.setProperty('--at-y', event.clientY - box.y + 'px')
     if (stage) { node.style.setProperty('--edge-x', event.clientX - stage.x + 'px'); node.style.setProperty('--edge-y', event.clientY - stage.y + 'px') }
@@ -295,7 +293,7 @@ export function Home({ lang, state, actions, visible, kept, go, openChat, manage
     </header>
     <div ref={page} className="share-stage canvas-home" data-still={still || undefined} onPointerMove={follow}
       onDropCapture={event => { if (event.nativeEvent.isTrusted && event.dataTransfer.files.length && !sending) dropping.current = true }}>
-      <div className="canvas-ground" aria-hidden="true"><Rays moving={visible && !still} pointer={pointer} /><i /><i /><i /></div>
+      <div className="canvas-ground" aria-hidden="true"><i /><i /><i /></div>
       <div className="canvas-home-scroll"><section className="canvas-home-column" aria-label={t.recent}>
         <Stage {...{ t, lang, project, blank, actions, create, visible }} />
         <div className="task-page canvas-dock"><div className="task-dock">
