@@ -3,7 +3,7 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import {
   AlertCircleIcon, ArrowDown01Icon, ArrowExpand01Icon, ArrowReloadHorizontalIcon, ArrowRight01Icon, ArrowShrink01Icon, ArrowUp02Icon,
   AudioWave01Icon, Cancel01Icon, CancelCircleIcon, Attachment01Icon, CheckmarkCircle02Icon, Copy01Icon, Delete02Icon, File01Icon, Folder01Icon, FolderAddIcon as FolderAddShape, Idea01Icon, MoreHorizontalIcon, Search01Icon, StarIcon as StarShape, MessageQuestionIcon, Mic01Icon,
-  PencilEdit02Icon, PlusSignIcon, QuoteDownIcon, SecurityWarningIcon, Settings02Icon, Shield01Icon, SquareLock02Icon, Tick02Icon, Upload04Icon, Wrench01Icon,
+  PencilEdit02Icon, PlusSignIcon, QuoteDownIcon, SecurityWarningIcon, Settings02Icon, Shield01Icon, SquareLock02Icon, Tick02Icon, Upload02Icon, Wrench01Icon,
   ChatGptIcon, ClaudeIcon, DeepseekIcon, GoogleGeminiIcon, GrokIcon, KimiAiIcon, MetaIcon, MistralIcon, QwenIcon,
 } from '@hugeicons/core-free-icons'
 
@@ -40,7 +40,7 @@ export const SettingsIcon = icon(Settings02Icon, 18)
 export const MoreIcon = icon(MoreHorizontalIcon, 18)
 export const ForwardIcon = icon(ArrowRight01Icon, 14)
 export const CheckIcon = icon(Tick02Icon, 14)
-export const UploadIcon = icon(Upload04Icon, 16)
+export const UploadIcon = icon(Upload02Icon, 16)
 export const AttachmentIcon = icon(Attachment01Icon, 16)
 export const FolderIcon = icon(Folder01Icon, 16)
 export const FolderAddIcon = icon(FolderAddShape, 16)

@@ -35,7 +35,7 @@ import {
   SlidersHorizontalIcon,
   SparklesIcon,
   Tick02Icon,
-  Upload04Icon,
+  Upload02Icon,
   VolumeHighIcon,
   VolumeMute02Icon,
 } from '@hugeicons/core-free-icons'
@@ -67,7 +67,7 @@ export const TrashIcon = icon(Delete02Icon, 16)
 export const RefreshIconGlyph = icon(RefreshIcon, 16)
 export const RetryIcon = icon(RotateClockwiseIcon, 16)
 export const FolderIcon = icon(FolderOpenIcon, 16)
-export const UploadIcon = icon(Upload04Icon, 16)
+export const UploadIcon = icon(Upload02Icon, 16)
 export const CopyIcon = icon(Copy01Icon, 14)
 export const PlayGlyph = icon(PlayIcon, 16)
 export const PauseGlyph = icon(PauseIcon, 16)
