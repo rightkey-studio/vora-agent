@@ -25,6 +25,8 @@ export async function installOfflineModel(ctx, runtime) {
       const mcp = input === '#MCP'
       const fixture = [
         ['#工作台', ['organizer_get_item', { itemId: 'DEMO-1' }]],
+        ['#工具 ', [input.slice('#工具 '.length), { title: '周报' }]],
+        ['#稍后 ', [input.slice('#稍后 '.length), { title: '周报' }]],
         ['#写入 ', ['write', { file_path: input.slice('#写入 '.length), content: 'offline-write' }]],
       ].find(([tag]) => input.includes(tag))?.[1]
       const action = fixture || question || mcp || input.includes('#审批')
@@ -33,6 +35,8 @@ export async function installOfflineModel(ctx, runtime) {
         const args = fixture ? fixture[1] : question
           ? { questions: [{ id: 'color', question: '请选择一个颜色', options: [{ label: '蓝色' }, { label: '绿色' }] }] }
           : input.includes('#审批超时') ? { timeout: true } : {}
+        // Time for the test to change the session's tools under a step that has begun.
+        if (input.startsWith('#稍后 ')) await delay(3000, null, { signal })
         const encoded = JSON.stringify(args)
         const id = randomUUID()
         yield { type: 'block-start', index: 0, blockType: 'tool-call' }

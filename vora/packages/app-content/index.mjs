@@ -3,6 +3,7 @@ import { resolvePluginsRoot } from './paths.mjs'
 import { SocialLibrary, MEDIA_PATH } from './social-library.mjs'
 import { SocialError } from './social-platforms.mjs'
 import { ParseService, PARSE_MEDIA_PATH } from './parse-service.mjs'
+import { createContentTools } from './tools.mjs'
 
 export { ensureContentRoot, ensureOwnedDirectory, CONTENT_ROOT } from './config.mjs'
 export { resolvePluginsRoot, resolveNativeRoot, PLUGINS_ROOT } from './paths.mjs'
@@ -14,6 +15,10 @@ export { verifyBrowserBundle, verifyWindowsBrowser, storeIdentifier, storeDirect
 export { MediaImageCache, createHttpsMediaFetch } from './social-media.mjs'
 export { loadSessionState, saveSessionState } from './social-session-state.mjs'
 export { detectLinks } from './parse-links.mjs'
+export { createContentTools } from './tools.mjs'
+
+const OWNER = '内容运营'
+const CAPABILITY = { id: 'content', description: '读抖音收藏和喜欢，解析链接并下载' }
 
 // 素材 and 对标 commands go to the library (`social/…`), 内容解析 commands to the parse service (`parse/…`).
 export function createContentRpcHandler(library, parse) {
@@ -43,6 +48,7 @@ export function createContentRpcHandler(library, parse) {
  *   reveal?: (path: string) => Promise<void>,
  *   library?: SocialLibrary,
  *   parse?: ParseService,
+ *   capabilities?: { provideCapabilities?: Function } | null,
  * }} [options]
  * @returns {{
  *   root: string,
@@ -61,6 +67,7 @@ export function createContentApp({
   reveal,
   library: injectedLibrary,
   parse: injectedParse,
+  capabilities = null,
 } = {}) {
   const root = injectedLibrary?.root ?? ensureContentRoot(resolvePluginsRoot(pluginsRoot))
   const submitCapture = workbenchCapture?.version === 2 ? payload => workbenchCapture.submit(payload) : null
@@ -68,6 +75,7 @@ export function createContentApp({
   if (injectedLibrary && submitCapture) library.submitCapture = submitCapture
   const parse = injectedParse ?? new ParseService({ root, nativeDir, ...(downloads ? { downloads } : {}), ...(reveal ? { reveal } : {}) })
   const dispatch = createContentRpcHandler(library, parse)
+  const withdrawCapabilities = capabilities?.provideCapabilities?.(OWNER, { ...CAPABILITY, tools: createContentTools({ library, parse }) })
 
   function openMedia(path, options) {
     if (typeof path !== 'string') return Promise.resolve({ status: 404 })
@@ -77,6 +85,7 @@ export function createContentApp({
   }
 
   async function close() {
+    withdrawCapabilities?.()
     await Promise.all([library.dispose(), parse.dispose()])
   }
 

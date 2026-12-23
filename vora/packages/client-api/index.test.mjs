@@ -11,6 +11,7 @@ import { examples as automation } from './automation.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createClient, operations, validate } from './index.mjs'
+import { isDraft, isServiceUrl, joinCommand, parseEnvironment, readMcpConfig, splitCommand } from './connectors.mjs'
 
 const chat = { chatId: 'chat' }
 const queued = { ...chat, inputId: 'input' }
@@ -79,6 +80,12 @@ const examples = {
   'partners/work-mode/set': { ...partner, preset: 'test' },
   'partners/apps': partner,
   'partners/apps/set': { ...partner, apps: ['workbench'], enabled: false },
+  'partners/connectors': partner,
+  'partners/connectors/set': { ...partner, connectors: ['vora'], enabled: false },
+  'connectors/list': {},
+  'connectors/add': { connectors: [{ name: 'Notion', url: 'https://mcp.example.org/mcp', key: 'sample' }] },
+  'connectors/update': { id: 'ad7e9eef-eb89-4b75-b455-1bf799576561', connector: { name: '浏览器', command: 'npx -y pkg', env: [{ name: 'API_KEY', value: null }] } },
+  'connectors/connect': { id: 'vora' }, 'connectors/disconnect': { id: 'vora' }, 'connectors/remove': { id: 'ad7e9eef-eb89-4b75-b455-1bf799576561' },
   'partners/avatar': partner,
   'partners/memory': partner,
   'partners/folder': partner,
@@ -168,4 +175,35 @@ test('model providers reject embedded credentials, reuse of reserved names and d
     { models: [] }, { models: ['a', 'a'] }, { key: ' ' }, { revision: -1 }, { api: 'unregistered' },
   ]) assert.throws(() => validate(operation, { ...examples[operation], ...patch }), { code: 'invalid-argument' })
   assert.throws(() => validate('preferences/configure', { plugin: 'other', revision: 'id', config: {} }))
+})
+
+test('a start command splits into words and joins back', () => {
+  assert.deepEqual(splitCommand('npx -y "@a/b" --dir "/My Files"'), ['npx', '-y', '@a/b', '--dir', '/My Files'])
+  assert.deepEqual(splitCommand('C:\\tools\\run.exe ""'), ['C:\\tools\\run.exe', ''])
+  assert.equal(splitCommand('node "open'), null)
+  for (const words of [['node', '/a b/c.mjs'], ['x', ''], ['x', `it's`, 'say "hi"', `'"`], ['x', '{"a":"it\'s"}']]) assert.deepEqual(splitCommand(joinCommand(words)), words)
+})
+
+test('connector drafts keep keys off plain http and out of extra headers', () => {
+  for (const url of ['https://mcp.example.org/mcp', 'http://localhost:3000/mcp', 'http://127.0.0.1:1/']) assert(isServiceUrl(url), url)
+  for (const url of ['http://example.org/mcp', 'file:///etc/passwd', 'https://user:pass@example.org', 'example.org', '']) assert(!isServiceUrl(url), url)
+  assert(!isDraft({ name: 'a', url: 'https://example.org', key: 'a\r\nX: 1' }))
+  assert(!isDraft({ name: ' ', url: 'https://example.org' }))
+  assert(!isDraft({ name: 'a', url: 'https://example.org', command: 'node' }))
+  const env = [{ name: 'API_KEY', value: null }]
+  assert(!isDraft({ name: 'a', command: 'node', env }))
+  assert(isDraft({ name: 'a', command: 'node', env }, { keep: true }))
+})
+
+test('environment lines and mcpServers blocks become drafts or say what is wrong', () => {
+  assert.deepEqual(parseEnvironment('# note\nA=1\nB="two=2"\n'), { rows: [{ name: 'A', value: '1' }, { name: 'B', value: 'two=2' }] })
+  assert.equal(parseEnvironment('just words').error, 'env-line')
+  assert.equal(parseEnvironment('A=1\nA=2').error, 'env-repeat')
+  assert.deepEqual(readMcpConfig(JSON.stringify({ mcpServers: { web: { command: 'npx', args: ['-y', 'a b'], env: { K: 'v' } }, notes: { type: 'http', url: 'https://example.org/mcp', headers: { Authorization: 'Bearer x' } } } })), { found: [
+    { name: 'web', command: 'npx -y "a b"', env: [{ name: 'K', value: 'v' }] },
+    { name: 'notes', url: 'https://example.org/mcp', headers: [{ name: 'Authorization', value: 'Bearer x' }] },
+  ] })
+  assert.equal(readMcpConfig('{').error, 'json')
+  assert.equal(readMcpConfig('{"a":1}').error, 'servers')
+  assert.deepEqual(readMcpConfig('{"mcpServers":{"bad":{"url":"http://example.org"}}}'), { error: 'server', name: 'bad' })
 })

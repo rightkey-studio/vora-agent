@@ -3,6 +3,7 @@ import { pluginOperations } from './plugins.mjs'
 import { executionOperations } from './execution.mjs'
 /** Browser-safe operations shared by the renderer, desktop broker and Host. */
 import { contentOperations } from './content.mjs'
+import { connectorOperations } from './connectors.mjs'
 import { workbenchOperations } from './workbench.mjs'
 import { winAigcOperations } from './win-aigc.mjs'
 import { skillMapOperations } from './skill-map.mjs'
@@ -24,6 +25,8 @@ const messages = {
   'steer-refused': '插话没有送达，消息还在队列里',
   'not-found': '未找到对应记录',
   'duplicate-name': '已有同名伙伴',
+  'connector-duplicate': '已有同名的连接器',
+  'connector-hidden': '隐藏的密钥需要重新填写',
   'version-conflict': '内容在别处改过，请核对后重试',
   'host-closed': '运行服务已关闭',
   'invalid-argument': '请求参数无效',
@@ -101,7 +104,7 @@ function providerURL(value) {
   return url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash
 }
 const validators = {
-  ...workspace, ...automation, ...contentOperations, ...workbenchOperations, ...winAigcOperations, ...skillMapOperations, ...pluginOperations, ...appearanceOperations, ...executionOperations,
+  ...workspace, ...automation, ...contentOperations, ...workbenchOperations, ...winAigcOperations, ...skillMapOperations, ...pluginOperations, ...appearanceOperations, ...executionOperations, ...connectorOperations,
   'preferences/plugins': empty,
   'preferences/changes': empty,
   'preferences/context/preview': empty,
@@ -139,7 +142,7 @@ const validators = {
   'host/status': empty,
   'partners/list': empty,
   'partners/create': shape({ name: id }, {
-    avatar: text, description: text, projects: list(id), disabledApps: list(id), disabledSkills: list(id, 512),
+    avatar: text, description: text, projects: list(id), disabledApps: list(id), disabledSkills: list(id, 512), disabledConnectors: list(id),
     model: shape({ engine, provider: id, model: id }, { reasoningEffort: id }),
   }),
   'partners/chat': shape(chat, { beforeSeq: positive }),
@@ -178,6 +181,8 @@ const validators = {
   'partners/work-mode/set': shape({ ...partner, preset: id }),
   'partners/apps': shape({}, partner),
   'partners/apps/set': shape({ ...partner, apps: list(id), enabled: booleanFlag }),
+  'partners/connectors': shape({}, partner),
+  'partners/connectors/set': shape({ ...partner, connectors: list(id), enabled: booleanFlag }),
   'partners/avatar': shape(partner),
   'partners/memory': shape(partner),
   'partners/folder': shape(partner),

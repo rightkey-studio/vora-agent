@@ -5,14 +5,14 @@ import { Dialog, DropdownMenu } from 'radix-ui'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { Alert02Icon, ArrowDown01Icon, ArrowLeft01Icon, ArrowRight01Icon, Cancel01Icon, CheckListIcon, Copy01Icon, Delete02Icon, Download04Icon, FolderOpenIcon, FilterHorizontalIcon, Image01Icon, LinkSquare01Icon, MoreHorizontalIcon, RefreshIcon, StopIcon, Tick02Icon, Video01Icon } from '@hugeicons/core-free-icons'
 import { PLATFORM_MARKS } from './parse-brands.js'
-import { countsOf, mediaOf, mediaUrl } from '../parse-state.mjs'
+import { countsOf, mediaOf, mediaUrl, PARSE_PLATFORM_NAMES as PARSE_PLATFORMS } from '../parse-state.mjs'
 import { clock as duration, VideoStage } from './video-stage.js'
 import { Hint } from './tip.js'
 
 const h = React.createElement
 const { useEffect, useLayoutEffect, useRef, useState } = React
 const icon = (value, size = 16) => h(HugeiconsIcon, { icon: value, size, strokeWidth: 1.5, 'aria-hidden': true })
-export const PARSE_PLATFORMS = { douyin: '抖音', xiaohongshu: '小红书', bilibili: '哔哩哔哩', tiktok: 'TikTok' }
+export { PARSE_PLATFORMS }
 const KINDS = { video: '视频', images: '图文', live: '含实况' }
 const APPLE = /mac|iphone|ipad/i.test(window.navigator?.userAgentData?.platform || window.navigator?.platform || '')
 const REVEAL = APPLE ? '在访达中显示' : '在文件夹中显示'

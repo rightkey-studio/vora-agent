@@ -314,6 +314,7 @@ const noopLogger = { debug() {}, info() {}, warn() {}, error() {} }
 export function createPartnersRuntime({
   root = ASSISTANT_ROOT,
   products = new ProductCapabilities(),
+  connectors,
   defaultRoute = { engine: DEFAULT_ENGINE_ID, preset: 'standard' },
   dshEngine = null,
   dshUnavailable = () => 'DSH 引擎不可用',
@@ -337,6 +338,7 @@ export function createPartnersRuntime({
     rules: () => partnerRules(),
     report: (error, context) => logger.warn?.('%s: %o', context, error),
     products,
+    connectors,
     projects,
   })
   if (dshEngine) conductor.attachEngine(dshEngine)

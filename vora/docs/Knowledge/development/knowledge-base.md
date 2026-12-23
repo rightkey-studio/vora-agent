@@ -3356,3 +3356,27 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 根因：内容挂载时下层弹窗的焦点限制还在生效。Chromium 里它在 `focusout` 时就把焦点抢回，新字段收不到 `focusin`；随后上层弹窗自己找第一个可聚焦元素，找到的是关闭按钮。jsdom 的事件顺序不同，用 `onFocus` 记录目标的修法在单测里通过，在真实应用里无效。
 - 规则：字段用 `data-autofocus` 标记，由上层弹窗在 `onOpenAutoFocus` 里聚焦它，不依赖挂载时的焦点事件。焦点类的修复必须在打包应用里再看一次。
 - 回归验证：`node --test vora/packages/ui/index.test.mjs`。
+
+## KB-345：本机 MCP 服务在终端里能启动，从程序坞打开的应用里找不到 `npx`、`uvx`
+
+- 适用范围为 Host 启动用户填写的本机命令。在 macOS arm64 验证，Windows 未验证（应用与终端的 `PATH` 相同，不做额外处理）。
+- 症状：开发时从终端启动一切正常，从程序坞或访达打开后报找不到命令。
+- 根因：macOS 图形应用只有系统的 `PATH`，用户在 shell 配置里加的目录不在其中。
+- 规则：用登录加交互的 shell 跑 `/usr/bin/env` 读取 `PATH`，只读一次并限时；取最后一行 `PATH=`，因为用户的配置可能先打印别的内容。子进程还要去掉 Electron 与 Node 自己的变量（`ELECTRON_RUN_AS_NODE`、`NODE_OPTIONS` 等），否则用户的 Node 程序行为会变。
+- 回归验证：`node --test vora/apps/host/connectors/connectors.test.mjs`。
+
+## KB-346：DSH 会话里重新登记同名工具，会让正在进行的一步失去全部工具
+
+- 适用范围为 [dsh-engine.mjs](../../../packages/runtime-adapter/dsh-engine.mjs) 往会话 Agent 挂伙伴工具。在 macOS arm64 的真实 DSH 运行时上验证，Windows 未验证。
+- 症状：模型正在生成时有一个连接器连上，随后的调用报 `unknown tool`，连没有变化的记忆和应用工具也一样，下一步又恢复。
+- 根因：DSH 在每一步开始时记下可用的工具登记，执行时只认同一次登记。原来的做法是名单有变化就全部注销再登记，同名工具也成了新的登记。
+- 规则：按工具名比较，只注销消失的、只登记新增的。
+- 回归验证：`node vora/apps/host/connectors/smoke.mjs <runtime>` 在模型生成途中新增连接器，再确认原有工具照常执行。
+
+## KB-347：断言直接比较 jsdom 元素，失败时测试会卡住并吃掉几个 GB 内存
+
+- 适用范围为所有基于 jsdom 的 `node --test` 检查。在 macOS arm64、Node 26 上验证。
+- 症状：单独运行通过，与全部检查同时运行时某个文件卡两分钟后失败，没有断言信息，内存涨到约 5 GB。
+- 根因：高负载下固定等待 20 毫秒不够，`assert.equal(document.activeElement, element)` 失败；生成失败信息时要展开两个元素连着的整个文档。
+- 规则：断言只比较布尔值、文字或属性，不传元素；操作之后等条件成立，不用固定时长。
+- 回归验证：`npm run check` 与全部 `*.test.mjs` 同时运行。

@@ -7,9 +7,12 @@ import { createPlugins } from './plugins/index.mjs'
 // Local Host service. Only validated operation names can select a partner method or a Vora App.
 import { createAppCapabilities } from './app-capabilities.mjs'
 import { createContent } from './content/index.mjs'
+import { createConnectors } from './connectors/index.mjs'
+import { loadMcp } from './connectors/connection.mjs'
 import { createWorkbench } from './workbench/index.mjs'
 import { createWinAigc } from './win-aigc/index.mjs'
 import { createSkillMap } from './skill-map/index.mjs'
+import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { ApiError, validate } from '../../packages/client-api/index.mjs'
@@ -25,18 +28,21 @@ import { failure, openState } from './state.mjs'
 
 /** Attach to one settled Profile. The caller owns the Profile and shuts it down after close(). */
 export async function createService({ ctx, home, runtime, emit = () => {}, testMode = false }) {
-  const partners = createPartnersHost({ ctx })
+  const pluginsRoot = process.env.DSH_PLUGINS_HOME
+  const account = createAccount({ pluginsRoot })
+  const fromRuntime = createRequire(join(runtime, 'package.json'))
+  const { createMcpToolDefinition } = await import(pathToFileURL(fromRuntime.resolve('@deepseek-ai/dsh-mcp-client')))
+  const connectors = createConnectors({ pluginsRoot, account: account.session, open: await loadMcp(runtime), emit: () => emit({ type: 'connectors.changed' }) })
+  const partners = createPartnersHost({ ctx, connectors, mcpTool: createMcpToolDefinition })
   const { registry, conductor, dsh } = partners
   const appearance = createAppearance({ home })
-  const account = createAccount({ pluginsRoot: process.env.DSH_PLUGINS_HOME })
   const avatars = createAccountAvatars({ runtime })
   const preferences = createPreferences({ ctx, runtime, partners })
   const plugins = createPlugins({ ctx, home, runtime, partners })
   const execution = createExecution({ctx, home, runtime})
   const capabilities = createAppCapabilities(partners)
-  const pluginsRoot = process.env.DSH_PLUGINS_HOME
   const workbench = createWorkbench({ pluginsRoot, capabilities })
-  const content = createContent({ pluginsRoot, workbenchCapture: workbench.capture })
+  const content = createContent({ pluginsRoot, workbenchCapture: workbench.capture, capabilities })
   const winAigc = createWinAigc({ pluginsRoot, capabilities })
   const skillMap = createSkillMap({ pluginsRoot, capabilities })
   const rpc = createPartnerRpc(partners)
@@ -122,6 +128,7 @@ export async function createService({ ctx, home, runtime, emit = () => {}, testM
     if (operation.startsWith('account/session/') || operation === 'dsh-vora/session/get') {
       const method = operation === 'dsh-vora/session/get' ? 'session/get' : operation.slice('account/'.length)
       const result = await account.dispatch(method, payload, signal)
+      connectors.accountChanged()
       if (operation === 'dsh-vora/session/get') {
         if (result?.ok !== true) throw failure('request-failed')
         return result.value
@@ -133,6 +140,7 @@ export async function createService({ ctx, home, runtime, emit = () => {}, testM
     if (operation.startsWith('preferences/')) return preferences(operation, payload, signal)
     if (operation.startsWith('plugins/') && operation !== 'plugins/list') return plugins(operation, payload, signal)
     if (operation.startsWith('execution/')) return execution(operation, payload, signal)
+    if (operation.startsWith('connectors/')) return connectors.request(operation, payload)
     if (operation.startsWith('content/')) return content(operation, payload, signal)
     if (operation.startsWith('workbench/')) return workbench(operation, payload, signal)
     if (operation.startsWith('win-aigc/')) return winAigc(operation, payload, signal)
@@ -248,7 +256,9 @@ export async function createService({ ctx, home, runtime, emit = () => {}, testM
         try { await workbench.close() } finally {
           try { await automation.close() } finally {
             try { await terminal.close() } finally {
-              try { await partners.close() } finally { state.close() }
+              try { await partners.close() } finally {
+                try { await connectors.close() } finally { state.close() }
+              }
             }
           }
         }

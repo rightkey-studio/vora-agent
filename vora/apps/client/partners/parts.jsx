@@ -7,6 +7,7 @@ import { SettingItem, Switch } from '../../../packages/ui/settings.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { GALLERY, PartnerAvatar } from '../../../packages/partners/ui/avatars.js'
 import { ABSENT_LABELS, DEFAULT_EFFORT, effortBase, effortChoices, engineName } from '../../../packages/partners/ui/composer-tools.js'
+import { connectorMark, connectorStatus, voraSub } from '../connectors/mark.jsx'
 import './partners.css'
 
 export const ABOUT = '它是谁，负责做什么'
@@ -36,6 +37,13 @@ export function useRead(read, key = '') {
     setState(old => ({ value: typeof next === 'function' ? next(old.value) : next, error: '' }))
   }, [])
   return { ...state, set, reload }
+}
+
+/** The app's connectors and which of them the partner has on, read again whenever one of them changes. */
+export function useConnectorList(call, payload = {}) {
+  const list = useRead(async () => (await call('partners/connectors', payload)).connectors)
+  useEffect(() => window.vora.subscribe(event => { if (event.type === 'connectors.changed') list.reload() }), [list.reload])
+  return list
 }
 
 /** The projects, read again whenever a list in the sidebar changes. */
@@ -186,24 +194,26 @@ export function Identity({ partner, picture, name, nameError, autoFocus, onAvata
 }
 
 /** What a partner may use, in one line. */
-export function capabilityLine(apps, skills) {
+export function capabilityLine(apps, skills, connectors) {
   const count = rows => rows.filter(row => row.enabled).length
-  return [[count(apps), '个应用'], [count(skills), '项技能']].filter(([number]) => number).map(([number, unit]) => number + ' ' + unit).join('、') || '未开启'
+  return [[count(apps), '个应用'], [count(skills), '项技能'], [count(connectors), '个连接器']].filter(([number]) => number).map(([number, unit]) => number + ' ' + unit).join('、') || '未开启'
 }
 
-const APP_ICONS = { workbench: 'folder', 'skill-map': 'maps', 'win-aigc': 'sparkles' }
-const KINDS = [{ value: 'app', label: '应用' }, { value: 'skill', label: '技能' }]
+const APP_ICONS = { workbench: 'folder', 'skill-map': 'maps', 'win-aigc': 'sparkles', content: 'play' }
+const KINDS = [{ value: 'app', label: '应用' }, { value: 'skill', label: '技能' }, { value: 'connector', label: '连接器' }]
+const MANAGE = { skill: '管理技能', connector: '管理连接器' }
 const SEARCH_FROM = 9
 /**
- * Apps and skills with one switch each; the same part when creating a partner and in its settings.
+ * Apps, skills and connectors with one switch each; the same part when creating a partner and in its settings.
  * @param {object} props `onChange(kind, names, enabled)` switches one row or a whole kind; `details` renders what a skill
- * opens to, and `onManage` leaves for the page where skills are installed.
+ * opens to, and `onManage(kind)` leaves for the page where skills are installed or connectors added.
  */
-export function Capabilities({ apps, skills, onChange, details, onManage }) {
+export function Capabilities({ apps, skills, connectors, onChange, details, onManage }) {
   const [kind, setKind] = useState('app')
   const [query, setQuery] = useState('')
-  const rows = kind === 'app'
-    ? apps.map(app => ({ id: app.id, name: app.name, sub: app.description, enabled: app.enabled, mark: <Icon name={APP_ICONS[app.id] ?? 'puzzle'} size={16} /> }))
+  const rows = kind === 'connector'
+    ? connectors.map(row => ({ id: row.id, name: row.name, sub: row.builtin ? voraSub.zh : row.count ? row.count + ' 个工具' : undefined, enabled: row.enabled, mark: connectorMark(row), status: row.status === 'on' ? null : connectorStatus(row.status) }))
+    : kind === 'app' ? apps.map(app => ({ id: app.id, name: app.name, sub: app.description, enabled: app.enabled, mark: <Icon name={APP_ICONS[app.id] ?? 'puzzle'} size={16} /> }))
     : skills.map(skill => ({ id: skill.name, name: skill.name, sub: skill.description, enabled: skill.enabled, details: details?.(skill) }))
   const words = kind === 'skill' ? query.trim().toLowerCase() : ''
   const shown = rows.filter(row => (row.name + ' ' + (row.sub ?? '')).toLowerCase().includes(words))
@@ -212,13 +222,13 @@ export function Capabilities({ apps, skills, onChange, details, onManage }) {
     <div className="partner-capabilities-bar">
       <Segmented label="能力类别" value={kind} onValueChange={setKind} options={KINDS} />
       <span />
-      {onManage && kind === 'skill' && <Button size="sm" variant="ghost" onClick={onManage}>管理技能</Button>}
+      {onManage && MANAGE[kind] && <Button size="sm" variant="ghost" onClick={() => onManage(kind)}>{MANAGE[kind]}</Button>}
       {shown.length > 1 && <Button size="sm" variant="ghost" onClick={() => onChange(kind, shown.filter(row => row.enabled === all).map(row => row.id), !all)}>{all ? '全部关闭' : '全部开启'}</Button>}
     </div>
     {kind === 'skill' && skills.length >= SEARCH_FROM && <Input type="search" aria-label="搜索技能" placeholder="搜索技能" value={query} onChange={event => setQuery(event.target.value)} />}
-    {shown.map(row => <SettingItem key={kind + row.id} mark={row.mark} name={row.name} sub={row.sub}
+    {shown.map(row => <SettingItem key={kind + row.id} mark={row.mark} name={row.name} sub={row.sub} status={row.status}
       action={<Switch label={row.name} checked={row.enabled} onChange={enabled => onChange(kind, [row.id], enabled)} />}>{row.details}</SettingItem>)}
-    {!shown.length && <p className="setting-empty">{words ? '没有匹配的技能' : kind === 'skill' ? '还没有安装技能' : '还没有应用'}</p>}
+    {!shown.length && <p className="setting-empty">{words ? '没有匹配的技能' : { app: '还没有应用', skill: '还没有安装技能', connector: '还没有连接器' }[kind]}</p>}
   </div>
 }
 

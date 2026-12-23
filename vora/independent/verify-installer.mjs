@@ -274,6 +274,9 @@ export function verifyNoOfficialUi(files) {
   }
 }
 
+/** The package a bare specifier names, and the subpath into it. */
+const splitSpecifier = specifier => /^((?:@[^/]+\/)?[^/]+)(\/.*)?$/u.exec(specifier).slice(1)
+
 function exportTarget(target, conditions) {
   if (!target || typeof target === 'string') return target
   for (const [key, value] of Object.entries(target)) {
@@ -285,7 +288,7 @@ function exportTarget(target, conditions) {
 
 /** Find a package's file for a bare specifier in the payload. `exports` subpath patterns are not supported. */
 function resolvePackage(files, importer, specifier, conditions) {
-  const [, name, subpath = ''] = /^((?:@[^/]+\/)?[^/]+)(\/.*)?$/u.exec(specifier)
+  const [name, subpath = ''] = splitSpecifier(specifier)
   for (let dir = posix.dirname(importer); ; dir = posix.dirname(dir)) {
     const root = posix.join(dir, 'node_modules', name)
     const manifest = files.get(`${root}/package.json`)
@@ -329,7 +332,7 @@ export function verifyModuleImports(files, runtimeDir) {
       const required = rule === 'cjs-require'
       const local = /^\.{1,2}\//u.test(specifier)
       if (required && !commonJs) {
-        if (local || existsSync(join(runtimeDir, 'node_modules', specifier, 'package.json'))) continue
+        if (local || existsSync(join(runtimeDir, 'node_modules', splitSpecifier(specifier)[0], 'package.json'))) continue
       }
       const target = local
         ? posix.join(posix.dirname(importer), specifier)

@@ -506,7 +506,10 @@ test('stageAppDirectory and builder-config include migration modules and brand.m
     .filter(rel => packed(rel) && statSync(join(stagedApp, rel)).isFile())
     .map(rel => [rel, { read: () => readFileSync(join(stagedApp, rel)) }]))
   verifyNoOfficialUi(files)
-  writeFile(join(fx.runtimeDir, 'node_modules', 'sharp', 'package.json'), { name: 'sharp' })
+  assert.throws(() => verifyModuleImports(files, fx.runtimeDir), /connection\.mjs -> @modelcontextprotocol\/client\/stdio/)
+  for (const name of ['sharp', '@modelcontextprotocol/client', '@deepseek-ai/dsh-subprocess']) {
+    writeFile(join(fx.runtimeDir, 'node_modules', name, 'package.json'), { name })
+  }
   assert.ok(verifyModuleImports(files, fx.runtimeDir) > 50)
   assert.deepEqual(readdirSync(join(stagedApp, 'node_modules')).sort(), ['argparse', 'js-yaml'],
     'only packages the Desktop and Host processes load are staged')

@@ -20,15 +20,16 @@ const projectOf = workspace => ({ id: workspace.id, name: workspace.title || wor
 
 /**
  * Create the in-process Vora Partners runtime and attach DSH as one execution engine.
- * @param {{ ctx: object, root?: string, codex?: object, antigravity?: object }} options `codex` and `antigravity` narrow where those programs are looked for.
+ * @param {{ ctx: object, root?: string, connectors?: object, mcpTool?: Function, codex?: object, antigravity?: object }} options
+ * `connectors` are the services the user connected; `mcpTool` is DSH's own adapter of an MCP result, which keeps its pictures. `codex` and `antigravity` narrow where those programs are looked for.
  */
-export function createPartnersHost({ ctx, root, codex, antigravity } = {}) {
+export function createPartnersHost({ ctx, root, connectors, mcpTool, codex, antigravity } = {}) {
   const missing = missingDshInterfaces(service => ctx.get(service))
   let dshEngine = null
   if (missing.length) {
     ctx.logger?.warn?.('%s', dshUnavailableMessage(missing))
   } else {
-    dshEngine = new DshEngine(ctx)
+    dshEngine = new DshEngine(ctx, { mcpTool })
   }
 
   const logger = Object.fromEntries(
@@ -40,6 +41,7 @@ export function createPartnersHost({ ctx, root, codex, antigravity } = {}) {
 
   const partners = createPartnersRuntime({
     root,
+    connectors,
     defaultRoute: { engine: DSH_ENGINE_ID, preset: ctx.agentPresets?.defaultId || PARTNER_BASE_PRESET },
     dshEngine,
     dshUnavailable: () => dshUnavailableMessage(missingDshInterfaces(service => ctx.get(service))),

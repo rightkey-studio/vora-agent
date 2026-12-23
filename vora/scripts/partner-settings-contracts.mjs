@@ -221,6 +221,19 @@ export async function checkSettingsContracts() {
     assert.throws(() => conductor.products.provide('hx-重名', { tools: [{ name: 'hx_product_tool', description: 'x', parameters: { type: 'object' }, execute() {} }] }), /重名/)
     assert.throws(() => conductor.products.provide('hx-再来一次', { id: 'hx-app' }), /已经登记过/)
     assert.throws(() => conductor.products.provide('hx-坏技能', { skills: [join(isolation.pluginsHome, 'hx-product/Bad_Name')] }), /不是有效的技能名/)
+    // The connectors: the same switch, by connector, and only that partner loses the tools.
+    const { connectors } = runtime
+    const connectorTool = () => live.spec.tools().find(tool => tool.name === 'hx_notion__search')
+    const states = async payload => (await rpc('partners/connectors', payload)).connectors.map(row => [row.id, row.enabled])
+    assert.deepEqual([await states({}), await states({ partnerId: id })], [[['vora', true], ['hx-notion', true]], [['vora', true], ['hx-notion', true]]])
+    assert.ok(connectorTool())
+    refreshes = live.refreshes
+    await rpc('partners/connectors/set', { partnerId: id, connectors: ['hx-notion'], enabled: false })
+    assert.deepEqual([live.refreshes, connectorTool(), await states({ partnerId: id })], [refreshes + 1, undefined, [['vora', true], ['hx-notion', false]]])
+    assert.deepEqual(await states({ partnerId: eva.id }), [['vora', true], ['hx-notion', true]], 'another partner keeps it')
+    await assert.rejects(rpc('partners/connectors/set', { partnerId: id, connectors: ['hx-unknown'], enabled: false }), /没有这个连接器/)
+    connectors.set(connectors.rows.filter(row => row.id !== 'hx-notion'))
+    assert.deepEqual(await states({ partnerId: id }), [['vora', true]], 'a removed connector leaves the list')
     withdrawProduct()
     assert.deepEqual(await rpc('partners/apps', { partnerId: eva.id }), { apps: [] })
     await assert.rejects(rpc('partners/skills/set', { partnerId: id, names: ['hx-unknown'], enabled: false }), /没有这个技能/)

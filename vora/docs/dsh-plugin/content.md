@@ -119,6 +119,21 @@ RPC 保留 `/dsh-content` 及 `{ok,value}` / `{ok:false,error}` 响应。客户�
 - **界面**：按 [DESIGN.md](../../DESIGN.md) 在本插件内重做，不搬 Vora Pick 的网页；作品查看器、筛选、搜索、菜单与 Toast 复用素材视图已有的组件，视频用插件自己的播放器 `dsh/video-stage.js`（素材查看器同用）。进行中的记录走绕边光；主题尚未实现 `data-vora-orbit` 挂载前，光由本插件按 DESIGN.md §8.2 自绘。
 - **构建与分发**：二进制是构建产物，不入库（`.gitignore`）。`npm run build:clients` 只编译本机平台，独立打包（`independent/package.mjs`）只编译目标平台，每个平台目录带 `manifest.json`（源码哈希与二进制 SHA-256，Host 启动前校验），并按 `go list -deps` 生成 `THIRD_PARTY_NOTICES.txt`。安装包里插件位于 `app.asar`，可执行文件不能从中启动，所以 electron-builder 把 `@dsh-plugins/*/native/**` 解包到 `app.asar.unpacked`，Host 运行时改写路径（`VORA-PATCH(plugin-native)`）。发版 CI 的检查与打包任务都装 Go（版本取 `resolver/go.mod`），检查任务另跑 `go vet` 与 `go test`。
 
+## 给伙伴的工具
+
+2026-12-23 起，内容运营作为应用 `content` 向伙伴提供 8 个工具（`packages/app-content/tools.mjs`），默认开，在伙伴的「能力」里可以关掉；任务会话拿不到。范围由用户选定：素材、解析和下载。
+
+| 工具 | 作用 |
+| --- | --- |
+| `content_list_folders`、`content_list_works`、`content_get_work` | 读抖音的收藏夹、收藏和喜欢，以及一件作品的完整文案与数据 |
+| `content_parse_links`、`content_retry_record` | 解析分享链接，重新解析一条记录；最多等 90 秒，没完成的稍后再查 |
+| `content_list_records`、`content_get_record` | 查解析记录的文案、话题、数据和文件 |
+| `content_download` | 把记录里的文件下载到「下载」文件夹，不覆盖已有文件 |
+
+- 工具与页面走同一套命令，所以抖音请求之间的两秒间隔和遇到风控就停对伙伴同样有效。每次只读一页。出现风控时工具告诉伙伴停下来，不要重试。
+- 没登录抖音时不向平台发请求，回复让用户到「内容运营」扫码。
+- 不开放登录、退出登录和删除记录，这些由用户在页面上做；停止解析、在访达中显示和投递工作台也没有对应工具。
+
 ## v2 页面行为
 
 标题右侧的来源切换器只显示平台图标，保留平台名称的无障碍标签与提示；连接状态沿用操作按钮的容器、尺寸和主题变量。
