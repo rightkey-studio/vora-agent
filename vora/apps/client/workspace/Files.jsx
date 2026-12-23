@@ -1,6 +1,6 @@
 /** File tree subscriptions follow expanded directories. Text edits retain the loaded revision. */
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { Button, Dialog, Menu, ScrollArea, Textarea, Tooltip } from '../../../packages/ui/index.jsx'
+import { Button, ClippedText, Dialog, Menu, ScrollArea, Textarea, Tooltip } from '../../../packages/ui/index.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { message } from './labels.mjs'
 
@@ -50,14 +50,14 @@ function Directory({ workspaceId, visible, path, depth, selected, select, revisi
     const child = join(path, name)
     const open = directory && expanded.includes(name)
     return <React.Fragment key={name}>
-      <Button className="workspace-file" data-path={child} title={child} aria-current={child === selected ? 'true' : undefined}
+      <Button className="workspace-file" data-path={child} aria-current={child === selected ? 'true' : undefined}
         aria-expanded={directory ? open : undefined} style={{ paddingInlineStart: Math.min(depth, 7) * 12 + 8 }}
         size="sm" variant="ghost" onClick={() => {
           if (!directory) return select(child)
           setExpanded(open ? expanded.filter(item => item !== name) : [...expanded, name])
         }}>
         <Icon name={directory ? open ? 'chevronDown' : 'chevronRight' : 'attachment'} size={14} />
-        <span>{name}</span>
+        <ClippedText text={name} />
       </Button>
       {open && <Directory {...{ workspaceId, visible, selected, select, revision, onListing, t }} path={child} depth={depth + 1} />}
     </React.Fragment>
@@ -195,7 +195,7 @@ export function Files({ project, visible, t, notify, revision, refresh, dirty, s
   return <div hidden={!visible} className="workspace-files" data-selected={Boolean(path)}>
     <aside className="project-tree">
       <div className="project-line">
-        <span className="project-name" title={project.path}>{project.title || project.path}</span>
+        <ClippedText className="project-name" text={project.title || project.path} />
         <Tooltip label={t.refresh}><Button id={visible ? 'workspace-refresh' : undefined} variant="ghost" size="icon" onClick={refresh} aria-label={t.refresh}>
           <Icon name="refresh" size={16} /></Button></Tooltip>
       </div>
@@ -207,7 +207,7 @@ export function Files({ project, visible, t, notify, revision, refresh, dirty, s
       <section className="project-document">
         <div className="project-line">
           <Button size="icon" variant="ghost" aria-label={t.close} disabled={saving} onClick={() => select('')}><Icon name="close" size={16} /></Button>
-          <span className="project-name" title={path}>{path}</span>
+          <ClippedText className="project-name" text={path} />
           {dirty && <Tooltip label={t.unsaved}><span role="img" aria-label={t.unsaved}>●</span></Tooltip>}
           {doc?.kind === 'text' && <Button size="sm" id={visible ? 'workspace-save' : undefined} disabled={!dirty} busy={saving} onClick={save}>{t.save}</Button>}
           <Menu trigger={<Button variant="ghost" size="icon" id={visible ? 'workspace-actions' : undefined} aria-label={t.files}><Icon name="more" size={16} /></Button>}

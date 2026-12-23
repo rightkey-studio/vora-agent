@@ -109,7 +109,7 @@ function Manager({ t, chatId, lang, request, onOpenChat, catalog, act, busy }) {
     <div className="va-scroll"><div className="va-content">
       <header className="va-heading"><h1>{t.automation}</h1><div className="va-new">
         <Button variant="primary" size="sm" busy={busy} onClick={newChat}><Icon name="plus" size={13} />{t.fresh}</Button>
-        <Menu align="end" trigger={<Button variant="primary" size="sm" aria-label={t.method}><Icon name="chevronDown" size={12} /></Button>}
+        <Menu align="end" tooltip={t.method} trigger={<Button variant="primary" size="sm" aria-label={t.method}><Icon name="chevronDown" size={12} /></Button>}
           items={[{ label: t.newChat, onSelect: newChat, icon: 'message' }, { label: t.manual, onSelect: manual, icon: 'plus' }]} />
       </div></header>
       <div className="va-tabs">{['active', 'paused', 'ended', 'all'].map(value =>

@@ -3,7 +3,7 @@ import React, { createContext, forwardRef, useCallback, useContext, useEffect, u
 import { ContextMenu as Context, Dialog as Modal, DropdownMenu as Dropdown, ScrollArea as Scroll, Select as Choice, Toast as Notice, Tooltip as Hint } from 'radix-ui'
 import { Icon } from '../icons/index.jsx'
 import { attachMenuHighlight } from './menu-highlight.mjs'
-import { Tip } from './tip.mjs'
+import { Tip, isClipped } from './tip.mjs'
 import '../design-tokens/index.css'
 import './controls.css'
 
@@ -67,6 +67,11 @@ export function Keys({ keys }) {
 export function Tooltip({ label, children, side = 'top', keys }) {
   if (!label) return children
   return <Tip className="vora-pop vora-tooltip" side={side} label={<>{label}{keys && <Keys keys={keys} />}</>}>{children}</Tip>
+}
+
+/** One line of visible text whose tooltip repeats it only while an ellipsis cuts it off. The caller's CSS clips the line. */
+export function ClippedText({ text, as: Tag = 'span', ...props }) {
+  return <Tip className="vora-pop vora-tooltip" label={text} allow={isClipped}><Tag {...props}>{text}</Tag></Tip>
 }
 
 function Highlight() {

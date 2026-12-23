@@ -1,7 +1,7 @@
 /** Vora conversation cards extracted from chat.js without its upstream Markdown and navigation imports. */
 import * as React from 'react'
 import { changedText } from '../general/preferences.mjs'
-import { Button, Hint, IconButton } from '../../../packages/partners/ui/controls.js'
+import { Button, ClippedText, Hint, IconButton } from '../../../packages/partners/ui/controls.js'
 import { engineName } from '../../../packages/partners/ui/composer-tools.js'
 import { turnFailure } from './turn-failure.mjs'
 import { AlertIcon, ApprovedIcon, CloseIcon, CopyIcon, DeleteIcon, EditIcon, FileIcon, ForwardIcon, QuestionIcon, QuoteIcon,
@@ -409,7 +409,7 @@ function WorkspaceChangedFileRow({ file, index, seq, chatId, lang, loadDiff }) {
 
   return h('li', { className: 'pc-step', 'data-kind': 'workspace-file', 'data-file-index': index },
     h(DisclosureHead, { className: 'pc-step-head', open, controls: detailId, onToggle: toggle },
-      h('span', { className: 'pc-doing', title: file.path }, file.display),
+      h(ClippedText, { className: 'pc-doing', text: file.display }),
       h('span', { className: 'pc-step-state' }, badge)),
     open ? h('div', { id: detailId, className: 'pc-step-detail' }, detail) : null)
 }

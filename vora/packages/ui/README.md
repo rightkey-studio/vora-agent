@@ -6,7 +6,7 @@
 | --- | --- |
 | Button、Input、Textarea | 接受 DOM 属性和 ref。Button 的 busy 状态保留焦点 |
 | Select | 传入 value、onValueChange、options 和 aria-label。每项包含 value、label 和可选 disabled；分组写成 `{ label, options }` |
-| Menu、Tooltip | 触发控件需要转发 ref。Menu 的 items 支持 id、label、icon、disabled、onSelect 和 separator。提示气泡由 [tip.mjs](tip.mjs) 绘制，不占用 Radix 的浮层栈，Esc 会穿过它关闭下面的面板 |
+| Menu、Tooltip | 触发控件需要转发 ref。Menu 的 items 支持 id、label、icon、disabled、onSelect 和 separator。提示气泡由 [tip.mjs](tip.mjs) 绘制，不占用 Radix 的浮层栈，Esc 会穿过它关闭下面的面板；触发控件自己的菜单或面板开着时不显示。有可见文字的控件不加提示，单行文字用 ClippedText，被省略号截断时才显示全文 |
 | Dialog | 接受 open、onOpenChange、title、description、trigger、children 和 footer。可选的 headerAction 在标题与关闭按钮之间显示操作。遮罩点击保留编辑内容。`dismissible={false}` 去掉关闭按钮并忽略 Esc，用于必须完成的步骤 |
 | ScrollArea | ref 指向可滚动的视口。外层必须有可用高度 |
 | Segmented | 接受 options（`{ value, label }`）、value、onValueChange 和 label。`radiogroup` 语义，方向键与 WASD 移动并选中，选中块在选项之间滑动（DESIGN §6.4） |
@@ -31,7 +31,7 @@
 
 沿用 [Assistant 控件](../dsh-assistant/dsh/ui/controls.js)的 Radix 封装方式、[聊天样式](../dsh-assistant/dsh/ui/chat-styles.js)的输入框、消息尺寸与圆角。菜单沿用 Assistant 的指针和键盘悬停逻辑。[menu-highlight.mjs](menu-highlight.mjs)将时间参数改为 Vora 变量，并响应窗口的减少动效设置。保留[来源声明](../../NOTICE)和 [Apache 2.0 许可](../../independent/Apache-2.0.txt)。
 
-依据原版新对话、伙伴页、伴随面板、更多菜单和内容解析截图检查布局。工具栏高 52px，按钮直径 36px，边距 8px。输入框沿用原版的 56vh 展开高度和 560px 上限。通话入口由业务层按现有开放状态决定。Tooltip 沿用原版 400ms 延迟。
+依据原版新对话、伙伴页、伴随面板、更多菜单和内容解析截图检查布局。工具栏高 52px，按钮直径 36px，边距 8px。输入框沿用原版的 56vh 展开高度和 560px 上限。通话入口由业务层按现有开放状态决定。Tooltip 悬停 150ms 显示。
 
 输入框聚焦时保留原有边界和阴影。会话输入区的外框由共享控件统一绘制，见 [U-034](../../DESIGN.md#62-输入)。
 

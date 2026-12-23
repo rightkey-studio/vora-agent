@@ -440,7 +440,6 @@ import { UPDATES_CSS, UpdateNotice, UpdatesSection, WhatsNew } from './updates-c
               role: 'switch',
               'aria-checked': props.checked,
               'aria-label': props.label,
-              title: props.label,
               className: 'dshp-switch',
               disabled: props.disabled === true,
               onClick: props.onToggle,

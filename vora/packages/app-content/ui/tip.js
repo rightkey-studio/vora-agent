@@ -6,9 +6,12 @@ import { Tooltip } from 'radix-ui'
 const h = React.createElement
 export const TIP_TIMING = { delayDuration: 150, skipDelayDuration: 500 }
 
+// Focus given back by a closing dialog or menu comes from no other control. It shows no label: the pointer is elsewhere.
+const onFocus = event => { if (!event.relatedTarget) event.preventDefault() }
+
 export function Hint({ label, keys, side = 'top', children }) {
   if (!label) return children
-  return h(Tooltip.Root, null, h(Tooltip.Trigger, { asChild: true }, children),
+  return h(Tooltip.Root, null, h(Tooltip.Trigger, { asChild: true, onFocus }, children),
     h(Tooltip.Portal, null, h(Tooltip.Content, { className: 'org-social-tooltip', side, sideOffset: 6, collisionPadding: 8 },
       label, keys ? h('kbd', null, keys) : null, h(Tooltip.Arrow, { className: 'org-social-tooltip-arrow', width: 10, height: 5 }))))
 }

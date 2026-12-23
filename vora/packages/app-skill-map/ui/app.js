@@ -238,7 +238,7 @@ export function createSkillMapApp({ call }) {
     return h('main', {
       ref: setRoot, className: 'vora-skill-map', tabIndex: -1, 'data-app-autofocus': true, 'aria-label': '技能地图', onKeyDown,
     },
-    h(Tooltip.Provider, { delayDuration: 400 }, h(PortalContainer.Provider, { value: root },
+    h(Tooltip.Provider, { delayDuration: 150, skipDelayDuration: 500 }, h(PortalContainer.Provider, { value: root },
       h(Tabs.Root, { className: 'skm-frame', value: prefs.view, onValueChange: (value) => setPrefs({ view: value }) },
         h('header', { className: 'skm-bar', 'data-window-drag': true, 'data-vora-band': true },
           h('h1', { className: 'skm-title', 'data-vora-band-title': true }, '技能地图'),

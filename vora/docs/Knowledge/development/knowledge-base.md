@@ -3380,3 +3380,11 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 根因：高负载下固定等待 20 毫秒不够，`assert.equal(document.activeElement, element)` 失败；生成失败信息时要展开两个元素连着的整个文档。
 - 规则：断言只比较布尔值、文字或属性，不传元素；操作之后等条件成立，不用固定时长。
 - 回归验证：`npm run check` 与全部 `*.test.mjs` 同时运行。
+
+## KB-348：弹窗或菜单关闭后，打开它的按钮会自己冒出提示气泡
+
+- 适用范围为所有用 Radix Tooltip 的触发控件，包括桌面外壳和内置 App。在 macOS arm64 开发包中用真实指针和按键复现并验证。
+- 症状：点「新建项目」再按 Esc，指针已经移开，「新建项目」的提示仍然弹出并一直停着；工作台「自定义」、内容运营「连接设置」相同。
+- 根因：弹窗关闭时把焦点还给触发按钮，Radix 的 `Tooltip.Trigger` 把任何非指针按下带来的聚焦都当成键盘走到了控件上。
+- 规则：触发控件的 `onFocus` 在 `relatedTarget` 为空时 `preventDefault`。退回的焦点来自已卸载的弹窗，没有来源控件；Tab 和方向键带来的焦点有来源控件，提示照常显示。外壳写在 [tip.mjs](../../../packages/ui/tip.mjs)，内置 App 只能引用自己目录里的界面文件，各自在提示组件里写同一行。
+- 回归验证：`node --test vora/packages/ui/index.test.mjs`；开发包中打开再关闭上述弹窗，指针放在别处，页面里没有 `[role=tooltip]`。

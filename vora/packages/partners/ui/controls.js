@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { AlertDialog, Checkbox, Select, Switch, Tooltip } from 'radix-ui'
 import { MENU_ROW, attachMenuHighlight } from '../../ui/menu-highlight.mjs'
-import { Tip } from '../../ui/tip.mjs'
+import { Tip, isClipped } from '../../ui/tip.mjs'
 import { CheckIcon, ChevronIcon } from './icons.js'
 
 const h = React.createElement
@@ -21,7 +21,7 @@ export function Hint({ label, children }) {
 // One line of text that ends in an ellipsis when it does not fit; only then does hovering show all of it.
 export function ClippedText({ className, text }) {
   const container = React.useContext(PortalContainer)
-  return h(Tip, { className: 'pc-tooltip', container, label: text, allow: node => node.scrollWidth > node.clientWidth },
+  return h(Tip, { className: 'pc-tooltip', container, label: text, allow: isClipped },
     h('span', { className }, text))
 }
 
@@ -42,7 +42,7 @@ export const Button = React.forwardRef(function Button({ variant = 'secondary', 
 })
 
 export function TooltipProvider({ children }) {
-  return h(Tooltip.Provider, { delayDuration: 400, skipDelayDuration: 200 }, children)
+  return h(Tooltip.Provider, { delayDuration: 150, skipDelayDuration: 500 }, children)
 }
 
 // The package's Select over Radix (DESIGN §6.3): `groups` are labelled lists

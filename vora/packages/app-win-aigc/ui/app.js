@@ -682,7 +682,7 @@ export function createWinAigcApp({ call }) {
       'aria-label': '本地生成',
       onKeyDown,
     },
-    h(Tooltip.Provider, { delayDuration: 200 },
+    h(Tooltip.Provider, { delayDuration: 150, skipDelayDuration: 500 },
       h(PortalContainer.Provider, { value: root },
         h(Tabs.Root, {
           className: 'wa-frame',
