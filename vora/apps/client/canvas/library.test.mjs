@@ -1,7 +1,7 @@
 /** Paging and tiles of the 资产 panel against scripted answers. */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { assetOf, createPages, fileTile, pictureTile, subjectTile } from './library.mjs'
+import { assetOf, createFolderLists, createPages, fileTile, pictureTile, subjectTile } from './library.mjs'
 
 const tiles = (...keys) => keys.map(key => ({ key, name: key, asset: null }))
 const keys = pages => pages.getSnapshot().tiles?.map(tile => tile.key)
@@ -62,4 +62,14 @@ test('A tile says how a partner finds it, and what it says is enough to draw it 
   assert.deepEqual(assetOf(inside.source), inside.asset)
   assert.equal(assetOf(subjectTile({ id: 's1', name: 'c', type: 'character', cover: null }).source), null)
   assert.equal(assetOf({ kind: 'text', id: 't1' }), null)
+})
+
+test('A folder is read when it is first opened, and opening it again shows what was read', async () => {
+  const asked = []
+  const lists = createFolderLists(id => async () => { asked.push(id); return { tiles: tiles(id + '-file'), cursor: null } })
+  const first = lists.of('f1')
+  assert.equal(lists.of('f1'), first)
+  lists.of('f2')
+  await new Promise(setImmediate)
+  assert.deepEqual([keys(first), keys(lists.of('f2')), asked], [['f1-file'], ['f2-file'], ['f1', 'f2']])
 })

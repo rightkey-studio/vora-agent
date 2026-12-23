@@ -1,11 +1,13 @@
 /** 资产: the user's cloud files, subjects and folders beside whatever page is open. */
-import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Button, Input, ScrollArea, Segmented, Select, Tooltip } from '../../../packages/ui/index.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { Face, hoverPlay, useReadOn } from './Tile.jsx'
 import { Viewer } from './Viewer.jsx'
-import { createPages, fileTile, pictureTile, subjectTile } from './library.mjs'
+import { FolderTree, WaitingRows } from './Folders.jsx'
+import { createFolderLists, createPages, fileTile, pictureTile, subjectTile } from './library.mjs'
 import './assets.css'
+import './folders.css'
 
 const FILE_TYPES = ['image', 'gif', 'video', 'audio', 'text']
 const SUBJECT_TYPES = ['character', 'scene', 'prop', 'style']
@@ -65,13 +67,16 @@ function Library({ t, visible, use }) {
   const [tab, setTab] = useState('files')
   const [type, setType] = useState({ files: '', subjects: '' })
   const [words, setWords] = useState({ files: '', subjects: '' })
-  // What was opened on the way in, the innermost last: folders inside folders, and a subject anywhere.
+  // What was opened on the way in, the innermost last: a folder's own page, and a subject anywhere.
   const [path, setPath] = useState([])
+  const [unfolded, setUnfolded] = useState(() => new Set())
+  // The file shown large, and the folder of the tree it was opened in.
   const [viewed, setViewed] = useState(null)
   const [looks, setLooks] = useState(0)
   const [pages] = useState(createPages)
   const state = useSyncExternalStore(pages.subscribe, pages.getSnapshot)
-  const list = useRef(null), shownAt = useRef(null)
+  const [lists] = useState(() => createFolderLists(id => sources.folder({ id })))
+  const list = useRef(null), shownAt = useRef(null), treeTop = useRef(0)
   const here = path.at(-1)
   const folders = useFolders(visible && tab === 'folders', looks)
   const kind = here?.kind ?? tab
@@ -98,16 +103,21 @@ function Library({ t, visible, use }) {
     window.addEventListener('focus', look)
     return () => window.removeEventListener('focus', look)
   }, [visible])
+  // The tree is found again where it was left.
+  useLayoutEffect(() => { if (kind === 'folders') list.current?.scrollTo({ top: treeTop.current }) }, [kind])
   // What the arrows of the viewer go through ends with the pages read so far; coming near the end reads on.
-  const files = state.tiles?.filter(tile => tile.type !== 'subject') ?? []
-  useEffect(() => { if (viewed && files.findIndex(tile => tile.key === viewed) > files.length - 6) void pages.more() }, [viewed, files.length])
+  const viewing = viewed?.folder ? lists.of(viewed.folder) : pages
+  const files = useSyncExternalStore(viewing.subscribe, viewing.getSnapshot).tiles?.filter(tile => tile.type !== 'subject') ?? []
+  useEffect(() => { if (viewed && files.findIndex(tile => tile.key === viewed.key) > files.length - 6) void viewing.more() }, [viewed, files.length])
 
   const enter = next => { setPath([...path, next]) }
-  const open = tile => tile.type === 'subject' ? enter({ kind: 'subject', id: tile.id, name: tile.name }) : setViewed(tile.key)
-  const children = tab === 'folders' && (!here || here.kind === 'folder') ? folders.folders?.filter(folder => folder.parentId === (here?.id ?? null)) : null
+  const open = (tile, folder) => tile.type === 'subject' ? enter({ kind: 'subject', id: tile.id, name: tile.name }) : setViewed({ key: tile.key, folder })
+  const parent = here?.id ?? null
+  const inside = tab === 'folders' && here?.kind !== 'subject' && folders.folders?.some(folder => folder.parentId === parent)
+  const opened = { has: id => unfolded.has(id), toggle: id => setUnfolded(old => { const next = new Set(old); if (!next.delete(id)) next.add(id); return next }) }
   const options = (types, names) => [{ value: 'all', label: t.allTypes }, ...types.map(value => ({ value, label: names[value] }))]
   const wall = tile => use && { label: use.has(tile) ? t.unuse : t.use, act: () => use.toggle(tile) }
-  const current = viewed && files.find(tile => tile.key === viewed), action = current && wall(current)
+  const current = viewed && files.find(tile => tile.key === viewed.key), action = current && wall(current)
   return <div className="share-stage canvas-assets-body">
     <Segmented label={t.assets} value={tab} onValueChange={next => { setTab(next); setPath([]) }}
       options={[{ value: 'files', label: t.allFiles }, { value: 'subjects', label: t.subjects }, { value: 'folders', label: t.folders }]} />
@@ -116,15 +126,14 @@ function Library({ t, visible, use }) {
         <Input key={tab} type="search" value={words[tab]} maxLength={100} aria-label={t.searchIn[tab]} placeholder={t.searchIn[tab]} onChange={event => setWords({ ...words, [tab]: event.target.value })} />
         <Select key={tab + '-type'} aria-label={t.type} value={type[tab] || 'all'} onValueChange={value => setType({ ...type, [tab]: value === 'all' ? '' : value })}
           options={tab === 'files' ? options(FILE_TYPES, t.fileTypes) : options(SUBJECT_TYPES, t.subjectTypes)} /></div>}
-    <ScrollArea ref={list} className="canvas-assets-list">
-      {children?.length > 0 && <nav className="canvas-folders" aria-label={t.folders}>{children.map(folder => <Button key={folder.id} variant="ghost" className="nav-row"
-        onClick={() => enter({ kind: 'folder', id: folder.id, name: folder.name })}><Icon name="folder" size={16} absoluteStrokeWidth={false} /><span>{folder.name}</span></Button>)}</nav>}
+    <ScrollArea ref={list} className="canvas-assets-list" onScroll={event => { if (kind === 'folders') treeTop.current = event.currentTarget.scrollTop }}>
+      {inside && <FolderTree {...{ t, parent, opened, lists, looks, use, open }} folders={folders.folders} seeAll={({ id, name }) => enter({ kind: 'folder', id, name })} />}
       {kind === 'folders' ? folders.failed ? <div className="canvas-assets-say" role="alert"><p>{t.foldersFailed}</p><Button size="sm" onClick={folders.retry}>{t.retry}</Button></div>
-        : children && !children.length && <div className="canvas-assets-say"><p>{t.noFolders}</p></div>
-        : <Wall key={place} {...{ t, state, pages, open, use }} lead={children?.length > 0} empty={typed || chosen ? t.noMatchFiles : kind === 'folder' ? t.emptyFolder : kind === 'subject' ? t.emptySubject : t.noneOf[kind]} />}
+        : !folders.folders ? <ul className="canvas-tree" aria-busy="true"><WaitingRows rows={4} /></ul> : !inside && <div className="canvas-assets-say"><p>{t.noFolders}</p></div>
+        : <Wall key={place} {...{ t, state, pages, open, use }} lead={inside} empty={typed || chosen ? t.noMatchFiles : kind === 'folder' ? t.emptyFolder : kind === 'subject' ? t.emptySubject : t.noneOf[kind]} />}
     </ScrollArea>
-    {current && <Viewer {...{ t }} tiles={files} at={viewed} go={setViewed} close={() => setViewed(null)}
-      origin={key => list.current?.querySelector(`[data-tile="${CSS.escape(key)}"] .canvas-face`)}
+    {current && <Viewer {...{ t }} tiles={files} at={viewed.key} go={key => setViewed({ ...viewed, key })} close={() => setViewed(null)}
+      origin={key => list.current?.querySelector(`${viewed.folder ? `[data-in="${CSS.escape(viewed.folder)}"]` : ''}[data-tile="${CSS.escape(key)}"] .canvas-face`)}
       action={action && <Button size="sm" onClick={action.act}><Icon name={use.has(current) ? 'check' : 'plus'} size={14} />{action.label}</Button>} />}
   </div>
 }
