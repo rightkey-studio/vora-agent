@@ -17,10 +17,11 @@ body > .vora-dialog ~ .vora-scrim { z-index: var(--vora-z-modal); }
 
 /* The portrait lights the top of its own panel. */
 .vora-dialog:is(.partner-create, .partner-settings) > :not(.partner-ambience) { position: relative; z-index: 1; }
-.partner-ambience { position: absolute; z-index: 0; inset: 0 0 auto; height: 230px; overflow: hidden; border-radius: inherit; pointer-events: none; opacity: .36; -webkit-mask-image: linear-gradient(#000 10%, transparent); mask-image: linear-gradient(#000 10%, transparent); animation: vora-fade var(--vora-panel-in); }
+.partner-ambience { position: absolute; z-index: 0; inset: 0 0 auto; height: 230px; overflow: hidden; border-radius: inherit; pointer-events: none; opacity: .36; --ambience-fade: linear-gradient(#000 5%, rgb(0 0 0 / .74) 30%, rgb(0 0 0 / .38) 55%, rgb(0 0 0 / .12) 78%, transparent); -webkit-mask-image: var(--ambience-fade); mask-image: var(--ambience-fade); animation: vora-fade var(--vora-panel-in); }
 :root[data-theme="light"] .partner-ambience { opacity: .3; }
 .partner-ambience .dshp-assistant-avatar { display: block; width: 100%; height: 100%; }
-.vora-dialog .partner-ambience img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 0; filter: blur(60px) saturate(1.5); transform: scale(1.4); }
+/* The picture reaches two blur radii past the panel, so its softened edge never shows as a dark rim. */
+.vora-dialog .partner-ambience img { position: absolute; inset: -120px; display: block; width: calc(100% + 240px); height: calc(100% + 240px); max-width: none; object-fit: cover; border-radius: 0; filter: blur(60px) saturate(1.5); }
 @media (forced-colors: active) { .partner-ambience { display: none; } }
 
 .partner-identity { display: flex; align-items: center; gap: 20px; }

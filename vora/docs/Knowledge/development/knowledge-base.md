@@ -3444,3 +3444,11 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 根因：第二个进程的 `thread/resume` 返回 -32600 `thread <id> already has an active writer`。协调器的 `send` 没有像其他投递失败那样暂停队列，把错误抛给了界面；用户再删掉排队的消息，Host 就永远回答 `unknown`，而界面把它当成「还不知道」。
 - 规则：占用报 `thread-in-use`，消息留在队列，由用户选「重试」或「新开对话继续」。新对话用新线程，只带交接摘要和原线程记录文件的路径（`thread/read` 在被占用时仍可读），不自动执行。不用 `thread/fork`：副本带着全部历史，在 Codex 里是两个同名会话，且副本依赖原线程的记录文件；实测一个带 13 张图（约 29 MB）的线程分叉后，首轮 94 秒没有任何输出（原因未证实）。占用方只是 `thread/unsubscribe` 不会马上释放，提示要写「完全退出」；`thread/archive` 会释放，但归档的线程要先取消归档才能恢复。查询类接口要能给出终局答案，界面不能因为一个不会再变的回答一直锁着。
 - 回归验证：`node --test vora/packages/partners/core/engine/opening.test.mjs vora/apps/client/conversation/conversation.test.mjs`，`node vora/scripts/check-partner-codex-engine.mjs`，`node vora/apps/host/service-smoke.mjs RUNTIME`。
+
+## KB-356：入场动画写了 `both`，里面的菜单就模糊不到背后的页面
+
+- 适用：Chromium（用 Chrome 实测；独立客户端的 Electron 44 是同一内核），任何带 `backdrop-filter` 的浮层挂在做过透明度入场动画的容器里。
+- 症状：对话页的模型、权限等菜单只变暗不模糊，背后的文字清楚地叠在菜单文字下面；`getComputedStyle` 读到的 `backdrop-filter` 完全正常。挂在 `body` 下的菜单没有这个问题，所以只有「部分」菜单坏。
+- 根因：`.task-holder` 的入场动画用了 `animation-fill-mode: both`。动画播完仍在生效，浏览器一直把它当成透明度动画的容器单独合成，`backdrop-filter` 只能取到容器以内的内容。
+- 规则：容器的入场动画不写 `both` 或 `forwards`，关键帧只写 `from`，结束后落回元素自己的样式。只写 `from` 也避免另一个问题：公共的 `vora-fade` 原来写了 `to { opacity: 1 }`，用在本身半透明的元素上（伙伴弹窗的头像柔光是 .36）会先冲到全亮再跳回，看起来闪一下。
+- 回归验证：打开长对话里的模型菜单，菜单空白处看不到背后的字；逐帧读新建伙伴弹窗柔光的 `opacity`，应从 0 单调升到 .36。
