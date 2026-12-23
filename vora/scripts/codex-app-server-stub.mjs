@@ -345,10 +345,13 @@ function compact(id, params) {
   complete(turn, 'completed')
 }
 
-// Threads Codex no longer has: those named in the file CODEX_STUB_FORGET, one per line.
-const forgotten = () => {
-  try { return readFileSync(process.env.CODEX_STUB_FORGET, 'utf8').split('\n').filter(Boolean) } catch { return [] }
+const listed = file => {
+  try { return readFileSync(file, 'utf8').split('\n').filter(Boolean) } catch { return [] }
 }
+// Threads Codex no longer has, and threads another process writes to: those named in the files CODEX_STUB_FORGET and
+// CODEX_STUB_HELD, one per line.
+const forgotten = () => listed(process.env.CODEX_STUB_FORGET)
+const held = () => listed(process.env.CODEX_STUB_HELD)
 
 let pendingAccount = null
 const rl = createInterface({ input: process.stdin, crlfDelay: Infinity })
@@ -376,10 +379,13 @@ rl.on('line', line => {
     notify('thread/started', { threadId, thread: { id: threadId } })
   } else if (method === 'thread/resume') {
     if (params.threadId.startsWith('missing-') || forgotten().includes(params.threadId)) send({ id, error: { code: -32600, message: `no rollout found for thread id ${params.threadId}` } })
+    else if ((params.threadId.startsWith('busy-') || held().includes(params.threadId))) send({ id, error: { code: -32600, message: `thread ${params.threadId} already has an active writer` } })
     else {
       rememberMcp(params.threadId, params.config)
       send({ id, result: { thread: { id: params.threadId }, model: params.model ?? 'gpt-5.5-codex', modelProvider: 'openai', cwd: params.cwd, approvalPolicy: params.approvalPolicy, approvalsReviewer: params.approvalsReviewer, sandbox: { type: 'workspaceWrite' } } })
     }
+  } else if (method === 'thread/read') {
+    send({ id, result: { thread: { id: params.threadId, path: `/hx/${params.threadId}.jsonl` } } })
   } else if (method === 'thread/inject_items') {
     send({ id, result: {} })
   } else if (method === 'thread/unsubscribe') {

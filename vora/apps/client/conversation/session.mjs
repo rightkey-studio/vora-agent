@@ -12,7 +12,7 @@ export function mergePage(messages, page) {
 }
 
 const imageTypes = ['image/png', 'image/jpeg', 'image/webp', 'image/gif']
-/** Codes that say a message was not taken, so it may be sent again. Any other failure leaves that open. */
+/** Codes that say a message was not taken, so it may be sent again. After any other failure the Host is asked (`query`). */
 export const REFUSED = new Set(['invalid-argument', 'access-denied', 'unsupported-operation', 'not-found', 'invalid-input', 'invalid-attachment', 'partner-unavailable', 'model-unavailable'])
 
 export const withoutMeta = file => ({ name: file.name, ...(file.id ? { id: file.id } : { data: file.data }), ...(file.mediaType ? { mediaType: file.mediaType } : {}) })
@@ -149,20 +149,27 @@ export function taskSession(render, onOpen, active) {
       else update({ status: 'missing' })
     })
   }
+  // What became of the last message. The Host answers once the send has settled, which can outlast one request; a
+  // message it does not have was not delivered, so the composer opens again with everything still in it.
   async function query() {
     const turn = generation
     const clientId = localStorage.getItem('lastSend:' + chatId)
     if (!clientId) return
-    const { status } = await request('partners/status', { chatId, clientId })
-    if (!current(turn)) return
-    const pending = localStorage.getItem('pending:' + chatId) === clientId
-    if (status !== 'unknown' && pending) {
-      localStorage.removeItem('pending:' + chatId)
-      clearExtras()
-      await save('')
+    let outcome
+    while (!outcome) {
+      try { ({ status: outcome } = await request('partners/status', { chatId, clientId })) }
+      catch (error) { if (error.code !== 'timeout' || !current(turn)) throw error }
     }
     if (!current(turn)) return
-    update({ unknown: pending && status === 'unknown', status: status === 'accepted' ? '' : status })
+    const pending = localStorage.getItem('pending:' + chatId) === clientId
+    localStorage.removeItem('pending:' + chatId)
+    if (outcome !== 'unknown' && pending) {
+      clearExtras()
+      await save('')
+      if (!current(turn)) return
+    }
+    const status = outcome === 'queued' ? 'queued' : outcome === 'unknown' && pending ? 'undelivered' : ''
+    update({ unknown: false, status })
     await refresh()
   }
   async function workspaces() {
@@ -209,7 +216,7 @@ export function taskSession(render, onOpen, active) {
     writes = Promise.resolve()
     const unsaved = drafts.get(id) ?? localStorage.getItem('unsaved:' + id)
     const unknown = Boolean(localStorage.getItem('pending:' + id))
-    update({ chat, id, linked: [], text: unsaved ?? draft.text, ready: true, unknown, opened: view.opened + 1 })
+    update({ chat, id, linked: [], text: unsaved ?? draft.text, ready: true, unknown, status: unknown ? 'unknown' : '', opened: view.opened + 1 })
     if (unsaved !== null) save(unsaved)
     void workspaces().catch(report)
     if (unknown) await query()
@@ -282,8 +289,11 @@ export function taskSession(render, onOpen, active) {
     } catch (error) {
       if (current(turn)) {
         if (REFUSED.has(error.code)) localStorage.removeItem('pending:' + id)
-        if (localStorage.getItem('pending:' + id)) update({ unknown: true, status: 'unknown' })
-        else report(error)
+        if (localStorage.getItem('pending:' + id)) {
+          update({ unknown: true, status: 'unknown' })
+          // With the Host gone, opening the conversation again once it is back asks instead.
+          await query().catch(() => {})
+        } else report(error)
       }
     } finally {
       if (current(turn)) update({ sending: false })
@@ -318,6 +328,13 @@ export function taskSession(render, onOpen, active) {
     const result = await request(operation, { chatId, ...args })
     if (current(turn)) await refresh()
     return result
+  }
+  /** Another program holds this conversation: open the new one that goes on from here. */
+  async function continueInNew() {
+    const turn = generation
+    const { id } = await request('partners/continue', { chatId })
+    rosterChanged()
+    if (current(turn)) await change(id)
   }
   /** Give the open project task to a partner, or back to the plain Agent (null). */
   async function assign(partnerId) {
@@ -368,7 +385,7 @@ export function taskSession(render, onOpen, active) {
   }
   void reload().catch(report)
   return {
-    partnerRequest, save, send, reload, followDefault, act, assign, compact, retry, change, query, report, attach, refresh, modify, older, jump, respond,
+    partnerRequest, save, send, reload, followDefault, act, assign, continueInNew, compact, retry, change, query, report, attach, refresh, modify, older, jump, respond,
     beginDrop() { dropTurn = generation },
     dispose() { disposed = true; unsubscribe(); clearTimeout(queuedRefresh); store.dispose() },
   }

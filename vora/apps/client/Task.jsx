@@ -41,7 +41,7 @@ const labels = {
     placeholder: name => '给 ' + name + ' 发消息', meanwhile: '继续聊天，不影响后台任务', empty: name => '和 ' + name + ' 说点什么吧',
     send: '发送', stop: '停止', reject: '拒绝', allow: '批准', confirm: '需要批准',
     messages: '对话消息',
-    unknown: '发送结果未知，请稍后重试', queued: '消息已排队',
+    unknown: '正在确认消息是否送达', undelivered: '消息未送达，请重新发送', queued: '消息已排队',
     failed: '操作未完成，请检查连接后重试', conflict: '草稿已更改，请核对后重试',
     dialogue: '对话', project: '项目', mode: '工作方式', newProject: '新建项目…', attach: '添加附件', remove: '移除', model: '选择模型', effort: '思考档位',
     ask: '请求批准', auto: '帮我批准', full: '完全访问', work: '工作过程', interrupted: '已停止',
@@ -61,7 +61,7 @@ const labels = {
     placeholder: name => 'Message ' + name, meanwhile: 'Keep chatting, the background task goes on', empty: name => 'Say something to ' + name,
     send: 'Send', stop: 'Stop', reject: 'Reject', allow: 'Allow', confirm: 'Allow this action?',
     messages: 'Task messages',
-    unknown: 'Delivery unknown. Try again later.', queued: 'Message queued',
+    unknown: 'Checking whether the message arrived', undelivered: 'Message not delivered. Send it again.', queued: 'Message queued',
     failed: 'Check the connection and try again.', conflict: 'Draft changed. Review and try again.',
     dialogue: 'Chat', project: 'Project', mode: 'Work in', newProject: 'New project…', attach: 'Add attachment', remove: 'Remove', model: 'Select model', effort: 'Reasoning effort',
     ask: 'Ask first', auto: 'Auto review', full: 'Full access', work: 'Work details', interrupted: 'Stopped',
@@ -291,8 +291,9 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
                 const { text, images, files } = message.content
                 modify({ quote: { messageId: message.id, role: message.role, text: text?.slice(0, 120) ?? '', images: images?.length, files: files?.length } })
                 input.current?.focus()
-              }} onRetry={message => run('retry', message)} onFailureAction={action => {
+              }} onRetry={message => run('retry', message)} onOpenChat={chatId => run('change', chatId)} onFailureAction={action => {
                 if (action === 'switch-model') chat.partner ? choosePartnerModel() : requestModelPick()
+                else if (action === 'continue') run('continueInNew')
                 else if (action === 'setup' || action === 'engines') openProviders()
               }} />}
             {interaction ? <PartnerSide>
@@ -318,7 +319,7 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
         </div>}
         <div className="task-column task-dock">
           {tasks.length > 0 && <TaskPanel key={'tasks:' + id} work={tasks} transcript={preferences.transcript} lang={lang} onStop={workId => act('partners/work/stop', { workId })} />}
-          {chat && <QueuePanel {...{ chat, store, edit, live }} chatId={id} />}
+          {chat && <QueuePanel key={'queue:' + id} {...{ chat, store, edit, live }} chatId={id} onContinue={chat.partner ? undefined : () => commands.current.continueInNew().catch(commands.current.report)} />}
           {view.notice && <div className="pc-error" role="alert">{view.notice}<Button size="sm" onClick={() => store.dismissNotice(id)}>{t.cancel}</Button></div>}
           {engineOff && <div className="pc-error" role="status">{subject.engine.message}<Button size="sm" onClick={openProviders}>{t.configure}</Button></div>}
           {paused && <div className="pc-composer-chip">{t.paused}<Button size="sm" onClick={() => store.resumePartner(id, (chat.partner ?? worker).id).then(() => run('refresh'))}>{t.resume}</Button></div>}

@@ -74,7 +74,7 @@ function Attachment({ file, chatId, t, notify }) {
 }
 
 /** @param {object} props `partners` is everyone now: a reply given before its project task changed hands shows them as they are today. */
-export function Timeline({ canvas, chat: given, chatId, partners = [], store, onQuote, onJump, onRetry, onFailureAction, t, lang, notify, workspace, live }) {
+export function Timeline({ canvas, chat: given, chatId, partners = [], store, onQuote, onJump, onRetry, onFailureAction, onOpenChat, t, lang, notify, workspace, live }) {
   const chat = useMemo(() => ({ ...given, messages: foldWork(given.partner ? withoutModelNotes(given.messages) : given.messages, given.work) }), [given])
   const items = useMemo(() => buildTimeline(chat.messages.map(displayRow)), [chat.messages])
   const { preferences } = useGeneral()
@@ -196,11 +196,11 @@ export function Timeline({ canvas, chat: given, chatId, partners = [], store, on
             const last = !live && !chat.queue.inputs.length && item === items.at(-1) && asked
             row = repeated
               ? <div className="pc-divider" role="separator" data-seq={message.seq} aria-label={title}><span>{title}</span></div>
-              : <PartnerSide><HostNote item={item} partnerName={name} onFailureAction={onFailureAction}
+              : <PartnerSide><HostNote item={item} partnerName={name} onFailureAction={!chat.partner || content.code !== 'thread-in-use' ? onFailureAction : undefined}
                 onRetry={last ? () => onRetry(asked) : undefined}
                 onCopy={copyText} /></PartnerSide>
           } else if (handovers.includes(message) && handovers.includes(items[index + 1]?.message)) row = null // Nobody spoke before the next change.
-          else row = <HostNote item={item} partnerName={name} face={handovers.includes(message) ? <CrewFace partner={today(content.to)} /> : undefined} onFailureAction={onFailureAction} />
+          else row = <HostNote item={item} partnerName={name} face={handovers.includes(message) ? <CrewFace partner={today(content.to)} /> : undefined} onFailureAction={onFailureAction} onOpenChat={onOpenChat} />
           break
       }
       return <React.Fragment key={key}>{row}{renderChanges(changes)}</React.Fragment>

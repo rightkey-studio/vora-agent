@@ -49,11 +49,12 @@ try {
   const { buildTimeline } = await import('../packages/partners/ui/timeline.js')
 
   const forget = join(isolation.root, 'forget')
+  const held = join(isolation.root, 'held')
   // Short turn and control limits, so a turn/start or turn/interrupt Codex never answers fails within the check.
   // The host's shrink (partner-runtime: DSH's attachment store) is recorded and answers with a small picture.
   const shrunk = []
   const shrinkImage = async image => { shrunk.push(image.mediaType); return { mediaType: 'image/webp', data: Buffer.from('hx-shrunk').toString('base64') } }
-  engine = new CodexEngine({ binaryPath: program, env: { ...process.env, CODEX_STUB_MODE: 'ready', CODEX_STUB_LOG: log, CODEX_STUB_FORGET: forget, CODEX_STUB_LATE_MS: '1200' }, timeouts: { turn: 800, control: 800 }, shrinkImage })
+  engine = new CodexEngine({ binaryPath: program, env: { ...process.env, CODEX_STUB_MODE: 'ready', CODEX_STUB_LOG: log, CODEX_STUB_FORGET: forget, CODEX_STUB_HELD: held, CODEX_STUB_LATE_MS: '1200' }, timeouts: { turn: 800, control: 800 }, shrinkImage })
   assertEngine(engine)
   // AC4: what Codex does, declared; its sub-agents are not turned on here.
   assert.deepEqual(engine.capabilities, { steer: true, imageInput: true, nativeCompaction: true, nativeSubagents: false, mcp: true })
@@ -523,6 +524,18 @@ try {
   const spec = { partnerId: partner.id, sessionId, title: '', workingDir: registry.home(partner.id).workspace, writableRoots: () => [], route, currentRoute: () => route, prompt: () => conductor.prompt(partner.id), tools: () => [], skills: () => ({ enabled: [], disabled: [] }), onEvent: () => {} }
   await assert.rejects(engine.resume(spec, 'missing-thread'), { code: 'native-missing' })
   await assert.rejects(engine.resume(spec, replacement), { code: 'native-in-use' })
+  // A thread another Codex process writes to is refused, and free again for a later try; its record can still be found.
+  for (const _ of [1, 2]) await assert.rejects(engine.resume(spec, 'busy-thread'), { code: 'thread-in-use' })
+  assert.equal(await engine.record('busy-thread'), '/hx/busy-thread.jsonl')
+  // The same while the session is open: the process exits, and another one takes the thread before the next input.
+  const [thirdProcess] = spawned().slice(-1)
+  await turnOf('[crash] 又走')
+  await until(() => !alive(thirdProcess), 'the third exited process')
+  writeFileSync(held, `${replacement}\n`)
+  assert.equal((await turnOf('被占用了吗')).error.code, 'thread-in-use')
+  writeFileSync(held, '')
+  assert.equal((await turnOf('放开了吗')).outcome, 'completed')
+  assert.equal(registry.session(sessionId).engineSessionId, replacement, 'the session keeps its thread')
 
   // The catalog: Codex's visible models from its own sign-in, with their efforts.
   const catalog = await engine.catalog()

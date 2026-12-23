@@ -100,3 +100,26 @@ test('HostNote renders the quota title, the recovery time and the switch-model b
   assert.equal(container.textContent, '这一轮没有完成')
   assert.equal(container.querySelector('button'), null)
 })
+
+test('a turn refused by a conversation in use elsewhere offers to go on in a new one', () => {
+  assert.deepEqual(turnFailure({ kind: 'turn-failed', code: 'thread-in-use', message: 'x' }, 'codex')?.action, { id: 'continue', label: '新开对话继续' })
+})
+
+test('a conversation and the one that goes on from it link to each other', t => {
+  const dom = new JSDOM('<div id="root"></div>')
+  const { window, document } = globalThis
+  Object.assign(globalThis, { window: dom.window, document: dom.window.document })
+  t.after(() => Object.assign(globalThis, { window, document }))
+  const container = dom.window.document.getElementById('root')
+  const root = createRoot(container)
+  const opened = []
+  const show = message => flushSync(() => root.render(React.createElement(HostNote, { item: buildTimeline([{ id: 'n', seq: 1, createdAt: 1, ...message }])[0], onOpenChat: id => opened.push(id) })))
+  show({ role: 'notice', content: { kind: 'continued-in', chatId: 'new', title: '头像 · 续' } })
+  assert.equal(container.textContent, '已在新对话中继续：头像 · 续')
+  container.querySelector('.pc-chat-link').click()
+  show({ role: 'agent_switch', content: { reason: 'continued', from: { chatId: 'old', title: '' }, handoff: '[交接]' } })
+  assert.equal(container.textContent, '接续自：未命名对话查看交接')
+  container.querySelector('.pc-chat-link').click()
+  assert.deepEqual(opened, ['new', 'old'])
+  root.unmount()
+})

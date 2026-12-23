@@ -9,7 +9,7 @@ import { DEFAULT_SOUL } from './core/partners/home.js'
 // profile, memory and roster by `partnerId`; `tasks/*` list, start, hand over,
 // rename and delete tasks.
 const PAGE_SIZE = 200
-const CHAT_ENDPOINTS = ['partners/list', 'partners/chat', 'partners/events', 'partners/send', 'partners/interrupt', 'partners/work/stop', 'partners/queue/hold', 'partners/queue/release', 'partners/queue/edit', 'partners/queue/remove', 'partners/queue/resume', 'partners/queue/steer', 'partners/respond', 'partners/attachment', 'partners/suggestion', 'partners/compact']
+const CHAT_ENDPOINTS = ['partners/list', 'partners/chat', 'partners/events', 'partners/send', 'partners/interrupt', 'partners/work/stop', 'partners/queue/hold', 'partners/queue/release', 'partners/queue/edit', 'partners/queue/remove', 'partners/queue/resume', 'partners/queue/steer', 'partners/respond', 'partners/attachment', 'partners/suggestion', 'partners/compact', 'partners/continue']
 const TASK_ENDPOINTS = ['tasks/list', 'tasks/draft', 'tasks/assign', 'tasks/rename', 'tasks/archive', 'tasks/delete']
 const PROJECT_ENDPOINTS = ['projects/list', 'projects/create', 'projects/update', 'projects/delete']
 const SETTINGS_ENDPOINTS = ['partners/create', 'partners/profile', 'partners/profile/update', 'partners/avatar', 'partners/avatar/upload', 'partners/memory', 'partners/memory/update', 'partners/memory/remove', 'partners/memory/enabled', 'partners/memory/user',
@@ -216,6 +216,8 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       return { data: conductor.chat(chatId).attachments().read({ id, mediaType }) }
     },
     'partners/compact': payload => conductor.compact(chatOf('partners/compact', payload).chatId),
+    // A task whose engine session another program holds goes on in a new one; replies with its `id`.
+    'partners/continue': payload => conductor.continueInNew(chatOf('partners/continue', payload).chatId),
     // The thinking suggestion for the chat's last completed turn, generated on the first ask.
     'partners/suggestion': payload => suggestions.suggest(chatOf('partners/suggestion', payload).chatId),
     'projects/list': payload => {

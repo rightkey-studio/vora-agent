@@ -222,7 +222,7 @@ function DecisionLine({ item, partnerName, nested = false }) {
 
 // A failed turn shows what happened and what to do; the provider's raw text is only copied on request.
 // `face` is who a project task was handed to.
-function HostNote({ item, partnerName, face, onFailureAction, onRetry, onCopy }) {
+function HostNote({ item, partnerName, face, onFailureAction, onRetry, onCopy, onOpenChat }) {
   const { content } = item.message
   if (item.kind === 'error') {
     const classified = content.kind === 'turn-failed' ? turnFailure(content, item.message.engine) : null
@@ -246,7 +246,11 @@ function HostNote({ item, partnerName, face, onFailureAction, onRetry, onCopy })
         : `出错了：${content.message || content.code || '未知错误'}`
     return h('div', { className: 'pc-error', role: 'note', 'data-seq': item.message.seq }, h(AlertIcon), h('span', null, text))
   }
-  if (item.kind === 'switch') return h(SwitchDivider, { item, face })
+  if (item.kind === 'switch') return h(SwitchDivider, { item, face, onOpenChat })
+  if (content.kind === 'continued-in') {
+    return h('div', { className: 'pc-divider', role: 'separator', 'data-seq': item.message.seq, 'aria-label': `已在新对话中继续：${content.title}` },
+      h('span', null, '已在新对话中继续：', h(ChatLink, { ...content, onOpenChat })))
+  }
   if (content.kind === 'voice-call') return h(VoiceCallNote, { item, partnerName })
   // A plugin's note (a call transcript line) shows the plugin's own one-line summary when it gave one.
   const text = content.kind === 'interrupted' ? '已停止这一轮'
@@ -281,15 +285,21 @@ const CREW_CHANGES = {
   unlinked: ({ from }) => `${from.name} 已离开项目，之后由 Agent 回答`,
   deleted: ({ from }) => `${from.name} 已删除，之后由 Agent 回答`,
 }
-function SwitchDivider({ item, face }) {
+// A line that names another conversation, which opens from there.
+function ChatLink({ chatId, title, onOpenChat }) {
+  return h('button', { type: 'button', className: 'pc-link pc-chat-link', onClick: () => onOpenChat?.(chatId) }, title || '未命名对话')
+}
+
+function SwitchDivider({ item, face, onOpenChat }) {
   const [open, setOpen] = useState(false)
   const { content } = item.message
   const bodyId = `pc-handoff-${item.message.id}`
-  const label = content.reason === 'partner-change' ? CREW_CHANGES[content.cause](content) : content.reason !== 'engine-switch' ? `已重建上下文：${REBUILD_REASONS[content.reason] ?? content.reason}`
+  const from = content.reason === 'continued' ? content.from : null
+  const label = from ? `接续自：${from.title || '未命名对话'}` : content.reason === 'partner-change' ? CREW_CHANGES[content.cause](content) : content.reason !== 'engine-switch' ? `已重建上下文：${REBUILD_REASONS[content.reason] ?? content.reason}`
     : `已从 ${engineName(content.fromEngine)} 换到 ${engineName(content.route?.engine)}${content.modelName ? `，之后由 ${content.modelName} 回答` : ''}`
   return h('div', { className: 'pc-switch', 'data-seq': item.message.seq },
     h('div', { className: 'pc-divider', role: 'separator', 'aria-label': label },
-      h('span', null, face ?? h(RebuiltIcon), label),
+      from ? h('span', null, '接续自：', h(ChatLink, { ...from, onOpenChat })) : h('span', null, face ?? h(RebuiltIcon), label),
       content.handoff ? h('button', { type: 'button', className: 'pc-link', 'aria-expanded': open, 'aria-controls': bodyId, onClick: () => setOpen(!open) }, open ? '收起交接' : '查看交接') : null),
     open ? h('pre', { id: bodyId, className: 'pc-code pc-handoff' }, content.handoff) : null)
 }
@@ -331,15 +341,25 @@ function QuestionCard({ interaction, onAnswer }) {
 // One edit at a time: while a draft edits (or is about to edit) an input,
 // the other inputs cannot be edited; the edited one cannot be deleted while its edit is on its way.
 // While the agent works, an input can be handed to it ahead of the others; from then on it shows in the timeline.
-function QueuePanel({ chat, store, chatId, edit, live }) {
+// `onContinue` goes on in a new conversation while another program holds this one's engine session; absent where there is
+// no other conversation to go on in (a partner's own chat).
+function QueuePanel({ chat, store, chatId, edit, live, onContinue }) {
+  const [moving, setMoving] = useState(false)
   const { paused, steerable } = chat.queue
   const inputs = chat.queue.inputs.filter(input => !input.steering)
   if (inputs.length === 0) return null
+  const held = paused && chat.queue.reason === 'thread-in-use'
+  const move = async () => {
+    setMoving(true)
+    try { await onContinue() } finally { setMoving(false) }
+  }
   const editingId = edit && ['holding', 'editing', 'saving'].includes(edit.phase) ? edit.inputId : null
   return h('section', { className: 'pc-queue', 'aria-label': '等待发送' },
-    h('div', { className: 'pc-queue-head' },
-      h('span', { className: 'pc-queue-title' }, paused ? `已暂停，${inputs.length} 条等待发送` : `${inputs.length} 条等待发送`),
-      paused ? h(Button, { variant: 'quiet', onClick: () => store.resumeQueue(chatId) }, '继续发送') : null),
+    h('div', { className: 'pc-queue-head', 'data-held': held ? 'true' : undefined },
+      h('span', { className: 'pc-queue-title' }, held ? `正在 ChatGPT 或 Codex 中使用，${inputs.length} 条等待发送` : paused ? `已暂停，${inputs.length} 条等待发送` : `${inputs.length} 条等待发送`),
+      paused ? h(Button, { variant: 'quiet', 'aria-disabled': moving ? 'true' : undefined, onClick: () => store.resumeQueue(chatId) }, held ? '重试' : '继续发送') : null,
+      held && onContinue ? h(Button, { variant: 'primary', busy: moving, 'aria-disabled': edit ? 'true' : undefined, onClick: move }, '新开对话继续') : null),
+    held ? h('p', { className: 'pc-queue-hint' }, onContinue ? '完全退出 ChatGPT 后可重试；新对话会带上摘要和原记录，原对话保留' : '完全退出 ChatGPT 后可重试') : null,
     h('ol', { className: 'pc-queue-list' }, inputs.map(input => {
       const locked = edit !== null
       const fixed = input.id === editingId && edit.phase !== 'editing'
