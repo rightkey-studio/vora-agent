@@ -3332,3 +3332,11 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 规则：这类媒体流用 [toWebStream](../../../packages/client-api/web-stream.mjs)。它放在 `client-api`，因为内置 App 不得引用 `runtime-adapter`，违反时打包会失败。它在 `pull` 里逐块读取，迟到的结果由 Web 流丢弃；取消 Web 流是释放来源的唯一途径，不再另外返回 `cancel` 去销毁来源。
 - 复现方法：先读一块，等几毫秒让缓冲区重新填满，再发起一次读取并立即离开，每次都会触发。打开后立刻中断时缓冲区往往还是空的，只会偶发。
 - 回归验证：`check-win-aigc.mjs` 的「读取途中拖动进度或关闭窗口」和 `node --test vora/packages/runtime-adapter/index.test.mjs`。
+
+## KB-343：弹窗里有自动聚焦的字段时，关闭后焦点回不到触发它的控件
+
+- 适用范围为公用 [Dialog](../../../packages/ui/index.jsx) 中由状态控制打开、没有 `trigger` 的弹窗。在 macOS arm64 验证，Windows 未验证。
+- 症状：关闭弹窗后焦点落到 `body`，键盘用户要从头开始找。
+- 根因：在 `onOpenAutoFocus` 里记录“原来的焦点”太晚了。带 `autoFocus` 的字段在内容挂载时已经拿走焦点，记下来的是弹窗里的字段，关闭后它已不存在。
+- 规则：在 `open` 变为真的那次渲染里记录 `document.activeElement`，此时内容还没有挂载。
+- 回归验证：`node --test vora/packages/ui/index.test.mjs`。

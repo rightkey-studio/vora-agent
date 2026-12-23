@@ -78,3 +78,17 @@ test('Escape closes the dialog while a tooltip inside it is visible', async () =
   assert.equal(document.querySelector('[role=tooltip]'), null)
   await act(() => root.unmount())
 })
+
+test('closing a dialog whose field takes the focus on mount returns it to the control that opened it', async () => {
+  const root = createRoot(document.querySelector('main'))
+  const page = open => h(UIProvider, null, h('button', { id: 'opener' }, '打开'), h(Dialog, { open, title: '新建', onOpenChange() {} }, h('input', { id: 'name', autoFocus: true })))
+  await act(() => root.render(page(false)))
+  document.getElementById('opener').focus()
+  await act(() => root.render(page(true)))
+  assert.equal(document.activeElement.id, 'name')
+  await act(() => root.render(page(false)))
+  // The focus is handed back once the content has left.
+  for (let i = 0; i < 100 && document.activeElement === document.body; i++) await act(() => new Promise(done => setTimeout(done, 10)))
+  assert.equal(document.activeElement.id, 'opener')
+  await act(() => root.unmount())
+})
