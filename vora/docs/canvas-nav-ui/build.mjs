@@ -17,7 +17,7 @@ const tasks = JSON.stringify(await taskAnswers())
 const result = await build({
   absWorkingDir: root, entryPoints: ['docs/canvas-nav-ui/main.jsx'], outdir: 'output/canvas-nav-ui', bundle: true, write: false,
   format: 'esm', jsx: 'automatic', target: 'chrome140', minify: true, loader: { '.woff2': 'dataurl', '.ttf': 'dataurl' },
-  // The website's version of the icon set: this app still has 4.2.2, which draws 资产, 精选 and others differently.
+  // One copy of the icon set for the website's parts and this app's.
   alias: { '@hugeicons/core-free-icons': resolve(root, '../../vora-frontend/node_modules/@hugeicons/core-free-icons') },
   plugins: [website, workbenchClientPlugin(() => {}), { name: 'images', setup(b) {
     b.onResolve({ filter: /^mock-images$/ }, () => ({ path: 'mock-images', namespace: 'mock' }))
