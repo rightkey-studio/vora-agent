@@ -1,9 +1,6 @@
 import { createElement as h, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
-import {
-  Clock01Icon, ComputerTerminal01Icon, File02Icon, Folder02Icon, Image02Icon, Key01Icon, News01Icon, PaintBrush02Icon,
-  ShuffleIcon, SourceCodeIcon, Cancel01Icon, UserCircleIcon, Video01Icon, ViewIcon, Wallet01Icon,
-} from '@hugeicons/core-free-icons'
+import { ComputerTerminal01Icon, Key01Icon, UserCircleIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { MENU_ROW, attachMenuHighlight } from './menu-highlight.js'
 
@@ -16,16 +13,16 @@ const HIDE_KEY = 'dsh-vora.home-suggestions.hidden'
 const BATCH = 4
 
 const TASKS = [
-  { id: 'watch-page', glyph: ViewIcon, label: '替我盯住一个网页', prompt: '帮我盯住一个网页，有我关心的变化时提醒我。和我确定网址、关注点和检查频率。' },
-  { id: 'album-page', glyph: Image02Icon, label: '把这批照片做成相册页', prompt: '用我的照片做一个漂亮、方便翻看的相册网页，做好后打开给我看，保留原图。' },
-  { id: 'one-pager', glyph: File02Icon, label: '把这些材料汇总成一页', prompt: '把我提供的材料整理成一页，让我快速抓住重点。' },
-  { id: 'covers', glyph: PaintBrush02Icon, label: '做一组小红书封面', prompt: '帮我做一组小红书封面。先问我主题、风格和张数，出图前给我看文案和构图方案。' },
-  { id: 'parse-link', glyph: Video01Icon, label: '解析一条视频链接', prompt: '帮我解析一条短视频链接，拿到无水印的视频、封面和文案。先问我链接。' },
-  { id: 'morning-brief', glyph: News01Icon, label: '定制我的每日晨报', prompt: '帮我设置每日晨报，和我确定关注的内容和接收时间。' },
-  { id: 'organize-folder', glyph: Folder02Icon, label: '把一个文件夹归类整理', prompt: '帮我整理一个文件夹，让文件更容易找。先和我确定文件夹及整理方案，不删除文件。' },
-  { id: 'routine', glyph: Clock01Icon, label: '每天替我做一件事', prompt: '我想让你每天定时替我做一件事。先问我是什么事、几点做、结果怎么给我。' },
-  { id: 'expense', glyph: Wallet01Icon, label: '做个记账小工具', prompt: '帮我做个适合自己的记账小工具，功能和用法可以一起聊聊，做好后给我试用。' },
-  { id: 'explore-repo', glyph: SourceCodeIcon, label: '带我了解这个项目', prompt: '带我了解当前工作区里的项目，讲清它是做什么的、怎么运行，以及值得深入看的地方。' },
+  { id: 'watch-page', label: '替我盯住一个网页', prompt: '帮我盯住一个网页，有我关心的变化时提醒我。和我确定网址、关注点和检查频率。' },
+  { id: 'album-page', label: '把这批照片做成相册页', prompt: '用我的照片做一个漂亮、方便翻看的相册网页，做好后打开给我看，保留原图。' },
+  { id: 'one-pager', label: '把这些材料汇总成一页', prompt: '把我提供的材料整理成一页，让我快速抓住重点。' },
+  { id: 'covers', label: '做一组小红书封面', prompt: '帮我做一组小红书封面。先问我主题、风格和张数，出图前给我看文案和构图方案。' },
+  { id: 'parse-link', label: '解析一条视频链接', prompt: '帮我解析一条短视频链接，拿到无水印的视频、封面和文案。先问我链接。' },
+  { id: 'morning-brief', label: '定制我的每日晨报', prompt: '帮我设置每日晨报，和我确定关注的内容和接收时间。' },
+  { id: 'organize-folder', label: '把一个文件夹归类整理', prompt: '帮我整理一个文件夹，让文件更容易找。先和我确定文件夹及整理方案，不删除文件。' },
+  { id: 'routine', label: '每天替我做一件事', prompt: '我想让你每天定时替我做一件事。先问我是什么事、几点做、结果怎么给我。' },
+  { id: 'expense', label: '做个记账小工具', prompt: '帮我做个适合自己的记账小工具，功能和用法可以一起聊聊，做好后给我试用。' },
+  { id: 'explore-repo', label: '带我了解这个项目', prompt: '带我了解当前工作区里的项目，讲清它是做什么的、怎么运行，以及值得深入看的地方。' },
 ]
 
 const hiddenPreference = {
@@ -42,7 +39,7 @@ function drawBatch(previous) {
   return TASKS.filter(task => picked.includes(task))
 }
 
-const icon = (glyph, size = 16) => h(HugeiconsIcon, { icon: glyph, size, strokeWidth: 1.5, absoluteStrokeWidth: true, 'aria-hidden': true })
+const icon = (glyph, size) => h(HugeiconsIcon, { icon: glyph, size, strokeWidth: 1.5, absoluteStrokeWidth: true, 'aria-hidden': true })
 
 // The hero composer's input bar: the last box of the composer stack, rendered under data-composer-seat. The slot
 // renderer wraps it in a `display: contents` box, which cannot anchor anything, so the bar is the box inside that.
@@ -63,11 +60,12 @@ function useInputBar() {
   return bar
 }
 
-function useGlide() {
+// `layer` is the class of the highlight among the list's own children; the client build uses client.source.js's copy.
+function useGlide(layer) {
   const detach = useRef(null)
   return useCallback((node) => {
     detach.current?.()
-    detach.current = node ? attachMenuHighlight(node, node.querySelector(':scope > .vora-hero-glide')) : null
+    detach.current = node ? attachMenuHighlight(node, node.querySelector(':scope > .' + layer)) : null
   }, [])
 }
 
@@ -80,15 +78,15 @@ function ModelWays({ ways }) {
 
 function Suggestions({ onPick, onHide }) {
   const [batch, setBatch] = useState(() => drawBatch(null))
-  const glide = useGlide()
+  const glide = useGlide('vora-hero-glide')
   return h('div', { className: 'vora-hero-suggestions' },
     h('div', { ref: glide, className: 'vora-hero-tasks', role: 'list', 'aria-label': '可以这样开始' },
       h('span', { className: 'vora-hero-glide', 'aria-hidden': true }),
       batch.map(task => h('button', { key: task.id, type: 'button', role: 'listitem', className: 'vora-hero-task', [MENU_ROW]: '', 'aria-description': task.prompt, onClick: () => onPick(task.prompt) },
-        icon(task.glyph), h('span', { className: 'vora-hero-task-label' }, task.label)))),
+        h('span', { className: 'vora-hero-task-label' }, task.label)))),
     h('div', { className: 'vora-hero-foot' },
-      h('button', { type: 'button', className: 'vora-hero-foot-action', onClick: () => setBatch(drawBatch) }, icon(ShuffleIcon, 12), '换一批'),
-      h('button', { type: 'button', className: 'vora-hero-foot-action', onClick: onHide }, icon(Cancel01Icon, 12), '不再显示')))
+      h('button', { type: 'button', className: 'vora-hero-foot-action', onClick: () => setBatch(drawBatch) }, '换一批'),
+      h('button', { type: 'button', className: 'vora-hero-foot-action', onClick: onHide }, '不再显示')))
 }
 
 // `fill` writes a prompt into the composer of the blank session behind the hero; `useWays()` gives the ways to a model.

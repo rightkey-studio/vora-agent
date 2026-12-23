@@ -118,11 +118,10 @@ export const STYLES = `
 .vora-hero-glide{position:absolute;left:0;top:0;z-index:0;border-radius:var(--vora-radius-full,9999px);background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover));opacity:0;pointer-events:none}
 .vora-hero-task{position:relative;z-index:1;display:inline-flex;align-items:center;gap:10px;max-width:100%;height:36px;min-height:36px;padding:0 12px;border:0;border-radius:var(--vora-radius-full,9999px);background:transparent;color:var(--vora-muted,var(--dsw-alias-label-secondary));font:inherit;font-size:14px;cursor:pointer;transition:color var(--vora-duration-feedback,150ms)}
 .vora-hero-task[data-menu-active]{color:var(--vora-ink,var(--dsw-alias-label-primary))}
-.vora-hero-task svg{flex:none}
 .vora-hero-task-label{overflow:hidden;min-width:0;text-overflow:ellipsis;white-space:nowrap}
 .vora-hero-foot{display:flex;gap:4px;padding-left:4px;opacity:0;transition:opacity var(--vora-duration-feedback,150ms)}
 .vora-hero-suggestions:hover .vora-hero-foot{opacity:1}
-.vora-hero-foot-action{display:inline-flex;align-items:center;gap:4px;height:24px;min-height:24px;padding:0 8px;border:0;border-radius:var(--vora-radius-full,9999px);background:transparent;color:var(--vora-faint,var(--dsw-alias-label-tertiary));font:inherit;font-size:12px;cursor:pointer}
+.vora-hero-foot-action{display:inline-flex;align-items:center;height:24px;min-height:24px;padding:0 8px;border:0;border-radius:var(--vora-radius-full,9999px);background:transparent;color:var(--vora-faint,var(--dsw-alias-label-tertiary));font:inherit;font-size:12px;cursor:pointer}
 .vora-hero-foot-action:hover{background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover));color:var(--vora-muted,var(--dsw-alias-label-secondary))}
 .vora-hero-start :focus,.vora-hero-start :focus-visible{outline:none}
 /* Settings → Models: the marks and details of the sources that need no API key (model-sources.js). */
