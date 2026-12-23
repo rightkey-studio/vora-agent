@@ -4,7 +4,7 @@ import { Button, Composer, Tooltip, useToast } from '../../../packages/ui/index.
 import { Icon } from '../../../packages/icons/index.jsx'
 import { AddPicker, ModelControls, SuggestingInput } from '../../../packages/partners/ui/composer-tools.js'
 import { PortalContainer, TooltipProvider } from '../../../packages/partners/ui/controls.js'
-import { Files } from '../conversation/Cards.mjs'
+import { Attachments } from '../conversation/Attachments.jsx'
 import { VoiceButton } from '../conversation/VoiceButton.jsx'
 import { readAttachment, withoutMeta } from '../conversation/session.mjs'
 import { useGeneral } from '../general/index.jsx'
@@ -215,7 +215,8 @@ export function Home({ lang, state, actions, visible, kept, go, openChat, manage
     disconnected: [t.connect, () => request('connectors/connect', { id: 'vora' }).then(crew.reload)],
     'connect-failed': [t.retry, () => request('connectors/connect', { id: 'vora' }).then(crew.reload)],
   }[trouble]
-  const empty = !draft.text.trim() && !draft.files.length && !draft.images.length && !draft.references.length
+  const { files, images, references } = draft
+  const empty = !draft.text.trim() && !files.length && !images.length && !references.length
   const ready = guest || state.phase === 'ready'
 
   async function send() {
@@ -223,7 +224,7 @@ export function Home({ lang, state, actions, visible, kept, go, openChat, manage
     if (guest) return session.requestSignIn()
     if (trouble || modelMissing) return
     setSending(true)
-    const { text, files, images, references } = draft
+    const { text } = draft
     const place = project?.id ?? NEW
     try {
       if (made.current?.place !== place) {
@@ -297,21 +298,8 @@ export function Home({ lang, state, actions, visible, kept, go, openChat, manage
       <div className="canvas-home-scroll"><section className="canvas-home-column" aria-label={t.recent}>
         <Stage {...{ t, lang, project, blank, actions, create, visible }} />
         <div className="task-page canvas-dock"><div className="task-dock">
-          <div className="canvas-above">
           {trouble && <div className="canvas-trouble" role="status"><span>{trouble === 'engine' && partner.engine.message || t.trouble[trouble](who)}</span>
             <Button size="sm" onClick={() => Promise.resolve(help[1]()).catch(() => notify(t.error))}>{help[0]}</Button></div>}
-          <Files files={draft.files} busy={sending} onRemove={item => change({ files: draft.files.filter(file => file !== item) })} />
-          {draft.references.length > 0 && <div className="pc-thumbs">{draft.references.map(tile => <span key={tile.key} className="pc-thumb-slot">
-            <Tooltip label={tile.name}><span className="canvas-reference"><Face tile={tile} size={256} /></span></Tooltip>
-            <Tooltip label={t.remove}><Button size="icon" className="pc-thumb-remove" aria-label={t.remove + ' ' + tile.name} disabled={sending}
-              onClick={() => change({ references: draft.references.filter(item => item !== tile) })}><Icon name="close" size={12} /></Button></Tooltip>
-          </span>)}</div>}
-          {draft.images.length > 0 && <div className="pc-thumbs">{draft.images.map(item => <span key={item.key} className="pc-thumb-slot">
-            <img className="pc-thumb" alt={item.name} src={'data:' + item.mediaType + ';base64,' + item.data} />
-            <Tooltip label={t.remove}><Button size="icon" className="pc-thumb-remove" aria-label={t.remove + ' ' + item.name} disabled={sending}
-              onClick={() => change({ images: draft.images.filter(image => image !== item) })}><Icon name="close" size={12} /></Button></Tooltip>
-          </span>)}</div>}
-          </div>
           <input hidden type="file" multiple ref={chooser} onChange={event => { attach([...event.target.files]); event.target.value = '' }} />
           <Composer id="canvas-draft" ref={input} lang={lang} chatId={partner?.id} InputComponent={SuggestingInput} value={draft.text} disabled={sending}
             placeholder={project ? t.askIn(who, project.name) : t.askNew(who)} sendLabel={t.send} sendDisabled={empty || !ready || !partner || !guest && (Boolean(trouble) || modelMissing)}
@@ -322,6 +310,8 @@ export function Home({ lang, state, actions, visible, kept, go, openChat, manage
                 !event.nativeEvent.isComposing && event.currentTarget.getAttribute('aria-expanded') !== 'true') event.stopPropagation()
             }}
             onPaste={event => { if (event.clipboardData.files.length) { event.preventDefault(); attach([...event.clipboardData.files]) } }}
+            attachments={<Attachments {...{ t, files, images, references }} busy={sending} onChange={change}
+              drawReference={tile => <Tooltip label={tile.name}><span className="canvas-reference"><Face tile={tile} size={256} /></span></Tooltip>} />}
             leading={partner && <AddPicker key={partner.id} call={request} chatId={partner.id} busy={sending} request={mention} onInsert={insert} onRemoveMention={target => insert('', target)}
               onClose={() => input.current?.focus()} onAttach={() => chooser.current.click()} onPickAsset={() => showAssets('side')} />}>
             {partner && <ModelControls key={partner.id + models} call={request} picker={false} chatId={partner.id} permission onNotice={notify}

@@ -104,4 +104,12 @@ for (const kind of ['task', 'partner']) test('typed and composing text survives 
   type('abc你好')
   await until(() => document.getElementById('status').textContent.includes('草稿已更改'))
   assert.equal(field.value, 'abc你好')
+  const paste = Object.assign(new window.Event('paste', { bubbles: true, cancelable: true }), {
+    clipboardData: { files: [new window.File(['x'], '街拍.png', { type: 'image/png' }), new window.File(['x'], '说明.txt', { type: 'text/plain' })] } })
+  field.dispatchEvent(paste)
+  await until(() => document.querySelectorAll('.pc-thumb-slot, .pc-file').length === 2)
+  for (const item of document.querySelectorAll('.pc-thumb-slot, .pc-file')) assert.ok(item.closest('.pc-composer'), 'outside the input')
+  document.querySelector('.pc-thumb-remove').click()
+  await until(() => !document.querySelector('.pc-thumb-slot'))
+  assert.ok(document.querySelector('.pc-file'))
 })

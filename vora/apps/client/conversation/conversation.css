@@ -250,7 +250,11 @@ button:is(.pc-work-head,.pc-step-head):hover{color:var(--pc-t1)}
 .pc-file-name{min-width:0;overflow:hidden;color:var(--pc-t1);text-overflow:ellipsis;white-space:nowrap}
 .pc-file-size{flex:none}
 .pc-icon-button.pc-file-remove{width:22px;height:22px}
-.pc-composer>.pc-files{margin:10px 10px 0 12px;animation:pc-reveal var(--pc-base) var(--pc-ease-out)}
+/* Attachments stand inside the composer, above its text and clear of the size button. Many of them scroll. */
+.pc-attachments{display:grid;flex:none;gap:8px;max-height:min(156px,30vh);padding:14px 48px 0 16px;overflow:hidden auto;scrollbar-width:none;animation:pc-reveal var(--pc-base) var(--pc-ease-out)}
+.pc-attachments .pc-thumbs{gap:10px}
+.pc-attachments .pc-thumb{width:56px;height:56px}
+.pc-attachments+.pc-composer-field{padding-top:10px}
 .pc-user .pc-files{justify-content:flex-end}
 
 .pc-button{position:relative;display:inline-flex;flex:none;align-items:center;justify-content:center;gap:8px;height:36px;padding:0 12px;border:1px solid transparent;border-radius:var(--pc-radius-action);background:transparent;color:var(--pc-t1);font-size:var(--vora-text);font-weight:500;line-height:1.5;white-space:nowrap;transition:background-color var(--pc-fast) var(--pc-ease-out),color var(--pc-fast) var(--pc-ease-out)}

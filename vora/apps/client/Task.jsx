@@ -4,13 +4,14 @@ import { nativeMenuShortcut, shortcutLabel } from './general/preferences.mjs'
 import { Examples, modelSession } from './account/index.jsx'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Button, Composer, Dialog, Menu, ScrollArea, Segmented, Tooltip } from '../../packages/ui/index.jsx'
+import { Button, Composer, Menu, ScrollArea, Segmented, Tooltip } from '../../packages/ui/index.jsx'
 import { Icon } from '../../packages/icons/index.jsx'
 import { AddPicker, ModelControls, SuggestingInput, commandOf } from '../../packages/partners/ui/composer-tools.js'
 import { AvatarCache, PartnerAvatar, createAvatarCache } from '../../packages/partners/ui/avatars.js'
 import { PortalContainer, TooltipProvider } from '../../packages/partners/ui/controls.js'
 import { taskSession, initial } from './conversation/session.mjs'
-import { Files, PartnerSide, QuestionCard, QueuePanel, StoredImage, WorkingLamp } from './conversation/Cards.mjs'
+import { Attachments } from './conversation/Attachments.jsx'
+import { PartnerSide, QuestionCard, QueuePanel, StoredImage, WorkingLamp } from './conversation/Cards.mjs'
 import { Branch } from './conversation/Branch.jsx'
 import { Actions } from './conversation/Actions.jsx'
 import { VoiceButton } from './conversation/VoiceButton.jsx'
@@ -113,7 +114,6 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
   }, [settingsOpen])
   const [container, setContainer] = useState(null)
   const [dialog, setDialog] = useState(null)
-  const [preview, setPreview] = useState(null)
   const [roster, setRoster] = useState({ partners: [], projects: [] })
   useEffect(() => {
     const refresh = () => Promise.all([window.vora.request('partners/list', {}), window.vora.request('projects/list', {})])
@@ -327,19 +327,6 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
             <Button size="sm" disabled={disabled} onClick={() => store.cancelEdit(id)}>{t.cancel}</Button></div>}
           {quote && <div className="pc-composer-chip"><span>{quote.text || t.image}</span>
             <Button size="sm" disabled={locked} onClick={() => modify({ quote: null })}>{t.remove}</Button></div>}
-          <Files files={files} busy={locked} onRemove={item => modify({ files: files.filter(file => file !== item) })} />
-          {images.length > 0 && <div className="pc-thumbs">{images.map(item =>
-            <span key={item.key} className="pc-thumb-slot">
-              <button type="button" className="pc-thumb-open" aria-label={t.preview + ' ' + item.name}
-                onClick={event => { const src = event.currentTarget.querySelector('img')?.src; if (src) setPreview({ src, name: item.name }) }}>
-                {item.kind === 'stored' ? <StoredImage store={store} chatId={id} image={item} /> :
-                  <img className="pc-thumb" alt={item.name} src={'data:' + item.mediaType + ';base64,' + item.data} />}
-              </button>
-              <Tooltip label={t.remove}><Button size="icon" className="pc-thumb-remove" aria-label={t.remove + ' ' + item.name} disabled={locked}
-                onClick={() => modify({ images: images.filter(image => image !== item) })}><Icon name="close" size={12} /></Button></Tooltip>
-            </span>)}</div>}
-          {preview && <Dialog open className="image-preview" title={preview.name || t.image} closeLabel={t.closePreview}
-            onOpenChange={open => { if (!open) setPreview(null) }}><img alt={preview.name} src={preview.src} /></Dialog>}
           <div className="task-feedback">
             <span id="status" role="status">{t[view.status]}</span>
           </div>
@@ -384,6 +371,7 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
             sendId={stop ? 'stop' : 'send'} sendLabel={stop ? t.stop : edit?.phase === 'editing' ? t.save : steerFirst ? t.steer : live && !quick ? t.queue : t.send}
             sendDisabled={!stop && (unknown || empty || (!edit && (paused || engineOff || modelMissing)))}
             onSend={send} expandLabel={t.expand} shrinkLabel={t.shrink}
+            attachments={<Attachments {...{ t, files, images }} busy={locked} onChange={modify} draw={image => <StoredImage store={store} chatId={id} image={image} />} />}
             leading={<AddPicker key={[id, worker?.id].join(':')} call={call} chatId={id} busy={locked} request={mention}
               onInsert={insert} onRemoveMention={target => insert('', target)} onClose={() => input.current?.focus()}
               onAttach={() => fileInput.current.click()}

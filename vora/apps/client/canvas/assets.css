@@ -75,6 +75,7 @@
 
 /* Files taken along: in the composer's row of attachments, and with the message they were sent with. */
 .canvas-reference { position:relative; display:block; width:52px }
+.pc-attachments .canvas-reference { width:56px }
 .canvas-reference .canvas-face { border-radius:var(--vora-radius-input) }
 .canvas-reference .canvas-face > small { display:none }
 .canvas-handed { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:6px; align-self:flex-end; max-width:100% }
