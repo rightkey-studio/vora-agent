@@ -328,7 +328,7 @@ test('Timeline displays workspace snapshot changes only when codeView is active 
     assert.equal(calls.filter(([op]) => op === 'workspace/changes').length, 0)
     assert.equal(dom.window.document.querySelector('[data-kind="workspace-changes"]'), null)
 
-    dom.window.renderMode({ codeView: true, transcript: 'standard' })
+    dom.window.renderMode({ codeView: true, transcript: 'compact' })
     await new Promise(resolve => setTimeout(resolve, 10))
     assert.equal(calls.filter(([op]) => op === 'workspace/changes').length, 0)
 
