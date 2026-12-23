@@ -50,7 +50,8 @@ const oneLine = value => text(value).replace(/\s+/gu, ' ')
 /** Codex runs every command through a login shell and reports it so; only the command inside says anything. */
 export const bareCommand = value => {
   const [, quote, inner] = /^\S*\/(?:zsh|bash|sh) -l?c (['"])([\s\S]*)\1$/u.exec(text(value)) ?? []
-  if (!quote) return text(value)
+  // A command of one plain word comes without quotes.
+  if (!quote) return text(value).replace(/^\S*\/(?:zsh|bash|sh) -l?c (?=\S+$)/u, '')
   return quote === '"' ? inner.replace(/\\(["\\$`])/gu, '$1') : inner.replaceAll(`'"'"'`, "'").replaceAll(`'\\''`, "'")
 }
 export const fileName = path => text(path).split(/[\\/]/u).filter(Boolean).at(-1) ?? ''

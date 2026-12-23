@@ -250,7 +250,7 @@ function HostNote({ item, partnerName, face, onFailureAction, onRetry, onCopy })
   if (content.kind === 'voice-call') return h(VoiceCallNote, { item, partnerName })
   // A plugin's note (a call transcript line) shows the plugin's own one-line summary when it gave one.
   const text = content.kind === 'interrupted' ? '已停止这一轮'
-    : content.kind === 'quick-unavailable' ? '快速模型暂不可用，之后由主模型回答'
+    : content.kind === 'quick-unavailable' ? '快速模型暂不可用，之后由工作模型回答'
     : content.kind === 'compacted' ? '已压缩上下文，较早的对话由摘要代替'
     : content.kind === 'model-change' ? `之后由 ${content.modelName} 回答${content.effortName ? `（思考档位 ${content.effortName}）` : ''}`
     : content.kind === 'permission-change' ? `审批方式改为「${content.permissionName}」`

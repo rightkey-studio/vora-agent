@@ -139,12 +139,12 @@ export async function checkSettingsClient() {
     // Creating: a name is all it needs, everything it could have starts on, and the model is the one new tasks take.
     await act(async () => root.render(h(Page)))
     await click($('.page-create'))
-    await until(() => $('.partner-value:not([disabled])') && $('[aria-label="主模型"]'), 'the new partner dialog')
+    await until(() => $('.partner-value:not([disabled])') && $('[aria-label="工作模型"]'), 'the new partner dialog')
     const create = () => $('.partner-submit')
     assert.equal(document.activeElement, $('.partner-name'), 'typing goes into the name')
     assert.ok(create().disabled, 'nothing to create without a name')
     assert.equal($('.partner-value').textContent, '2 个应用、3 项技能、2 个连接器')
-    assert.match($('[aria-label="主模型"]').textContent, /桩模型甲/)
+    assert.match($('[aria-label="工作模型"]').textContent, /桩模型甲/)
     assert.ok(!$('[aria-label="思考强度"]'), 'a model without efforts offers none')
     // A held name is refused on the name, and what was filled in stays.
     await type($(`[aria-label="它是谁，负责做什么"]`), 'hx-新建时写的简介')
@@ -175,7 +175,7 @@ export async function checkSettingsClient() {
     await key(document.activeElement, 'Escape')
     await until(() => $('.partner-value'), 'back at the form')
     assert.equal($('.partner-value').textContent, '1 个应用、1 项技能、1 个连接器')
-    await choose('主模型', '桩模型乙')
+    await choose('工作模型', '桩模型乙')
     await until(() => $('[aria-label="思考强度"]')?.textContent.includes('低'), 'the efforts of the chosen model, on its default')
     await choose('思考强度', '高')
     // A new project is asked of the shell, which hands it back once it exists.
@@ -385,7 +385,7 @@ export async function checkSettingsClient() {
     await until(() => registry.capabilities(partner.id).quick.route?.reasoningEffort === 'low' && $('[aria-label="快速模型"]').textContent.includes('桩模型乙'), 'the stored quick model on its low effort')
     await click($('[aria-label="快速回应"]'))
     await until(() => registry.capabilities(partner.id).quick.enabled === false, 'quick replies off again')
-    await choose('主模型', '桩模型甲')
+    await choose('工作模型', '桩模型甲')
     await until(() => registry.session(partner.canonicalSessionId).route.model === 'hx-model-a' && $$('[aria-label="思考强度"]').length === 1, 'the model changed')
     await conductor.send(partner.id, { text: 'hx-先聊一轮', clientId: 'hx-ui-1' })
     await until(() => engine.handles.length === 1 && engine.handles[0].sent.length === 1, 'a native session')

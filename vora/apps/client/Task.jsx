@@ -36,7 +36,7 @@ const labels = {
     confirmChange: '确认更改', cancel: '取消', expand: '放大输入框', shrink: '缩小输入框',
     fullWarning: '完全访问可修改任意文件并联网执行命令，后续操作将无需审批。', switchEngine: '切换引擎会创建新会话，仅带入最近的对话及摘要。',
     connecting: '正在连接', ready: '已连接', offline: '连接中断，正在恢复', create: '新对话',
-    placeholder: name => '给 ' + name + ' 发消息', empty: name => '和 ' + name + ' 说点什么吧',
+    placeholder: name => '给 ' + name + ' 发消息', meanwhile: '继续聊天，不影响后台任务', empty: name => '和 ' + name + ' 说点什么吧',
     send: '发送', stop: '停止', reject: '拒绝', allow: '批准', confirm: '需要批准',
     messages: '任务消息',
     unknown: '发送结果未知，请稍后重试', queued: '消息已排队',
@@ -56,7 +56,7 @@ const labels = {
     confirmChange: 'Confirm change', cancel: 'Cancel', expand: 'Expand input', shrink: 'Collapse input',
     fullWarning: 'Full access allows file changes and network commands without approval.', switchEngine: 'Switching engines creates a new session with recent messages and a summary.',
     connecting: 'Connecting', ready: 'Connected', offline: 'Reconnecting', create: 'New chat',
-    placeholder: name => 'Message ' + name, empty: name => 'Say something to ' + name,
+    placeholder: name => 'Message ' + name, meanwhile: 'Keep chatting, the background task goes on', empty: name => 'Say something to ' + name,
     send: 'Send', stop: 'Stop', reject: 'Reject', allow: 'Allow', confirm: 'Allow this action?',
     messages: 'Task messages',
     unknown: 'Delivery unknown. Try again later.', queued: 'Message queued',
@@ -350,7 +350,7 @@ export function Task({ onContext, edits, lang, openProviders, settingsOpen, visi
               dirty={edits && [...edits.values()].includes(workspace.id)} />}
             <CrewPicker {...crew} disabled={disabled} />
           </div>}
-          <Composer id="draft" ref={input} value={text} disabled={locked} placeholder={t.placeholder(name)}
+          <Composer id="draft" ref={input} value={text} disabled={locked} placeholder={tasks.length > 0 ? t.meanwhile : t.placeholder(name)}
             chatId={id} lang={lang} InputComponent={SuggestingInput} onMention={target => setMention({ id: Date.now(), target })} onNotice={notify}
             onKeyDownCapture={event => {
               if (event.altKey && event.key === 'Enter') { event.stopPropagation(); return }

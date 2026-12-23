@@ -3,14 +3,15 @@ import React, { useLayoutEffect, useMemo, useState } from 'react'
 import { IconButton } from '../../../packages/partners/ui/controls.js'
 import { DeleteIcon } from '../../../packages/partners/ui/icons.js'
 import { Icon } from '../../../packages/icons/index.jsx'
+import { HelpTip } from '../../../packages/ui/index.jsx'
 import { DisclosureHead, Doing, Elapsed, ExploreStep, QuoteBlock, ThoughtStep, ToolStep, WorkItem } from './Cards.mjs'
 import { workItem, workNotes } from './work-rows.mjs'
 import { activity, groupSteps } from './work-text.mjs'
 import './work.css'
 
 const copy = {
-  zh: { tasks: '任务', approval: '等你批准', question: '等你回答', queued: '排队中', stop: '停止任务', remove: '删除任务', noted: '收到补充' },
-  en: { tasks: 'Tasks', approval: 'Waiting for your approval', question: 'Waiting for your answer', queued: 'Queued', stop: 'Stop task', remove: 'Delete task', noted: 'Received' },
+  zh: { tasks: '后台任务', help: '由工作模型在后台做，做完把结果发到对话里。期间可以继续聊天，也可以补充要求或让它停下。', approval: '等你批准', question: '等你回答', queued: '排队中', stop: '停止任务', remove: '删除任务', noted: '收到补充' },
+  en: { tasks: 'Background tasks', help: 'The work model does these in the background and posts the result in the chat. Meanwhile you can keep chatting, add to a task or have it stopped.', approval: 'Waiting for your approval', question: 'Waiting for your answer', queued: 'Queued', stop: 'Stop task', remove: 'Delete task', noted: 'Received' },
 }
 // Close enough to the newest message to be reading it.
 const NEAR_END = 280
@@ -48,7 +49,9 @@ function Running({ task, lang, transcript, onStop }) {
 /** The task under way, then those that wait for it. */
 export function TaskPanel({ work, lang, transcript, onStop }) {
   const t = copy[lang]
-  return <section className="pc-queue pc-tasks" aria-label={t.tasks}><ol className="pc-queue-list">
+  return <section className="pc-queue pc-tasks" aria-label={t.tasks}>
+    <div className="pc-queue-head"><span className="pc-queue-title">{t.tasks}</span><HelpTip label={t.tasks}>{t.help}</HelpTip></div>
+    <ol className="pc-queue-list">
     {work.map(task => task.startedAt ? <Running key={task.id} {...{ task, lang, transcript }} onStop={() => onStop(task.id)} />
       : <li key={task.id} className="pc-queue-item" data-state="queued"><span className="pc-queue-text">{task.text}</span><span className="pc-task-now">{t.queued}</span>
         <IconButton label={t.remove} onClick={() => onStop(task.id)}><DeleteIcon /></IconButton></li>)}
