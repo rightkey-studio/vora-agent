@@ -41,12 +41,14 @@ body > .vora-dialog ~ .vora-scrim { z-index: var(--vora-z-modal); }
 .partner-name::placeholder { color: var(--vora-faint); }
 
 .vora-menu.partner-faces { width: 324px; max-width: calc(100vw - 24px); max-height: none; padding: 10px; transform-origin: var(--radix-popover-content-transform-origin); outline: none; }
-.partner-faces > div { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+/* One row, filled whether or not Vora's own portrait is in it. */
+.partner-faces > div { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
 .partner-faces > div > button { position: relative; min-height: 0; aspect-ratio: 1; padding: 0; border: 0; border-radius: 14px; background: transparent; cursor: pointer; }
 .partner-faces .dshp-assistant-avatar { width: 100%; height: 100%; border-radius: inherit; }
 .partner-faces > div > button:hover img { filter: brightness(1.08); }
 .partner-faces > div > button > i { position: absolute; right: -2px; bottom: -2px; display: none; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--vora-primary); color: var(--vora-on-primary); }
-.partner-faces > div > button[data-state="on"] > i { display: grid; }
+/* Not data-state: the tooltip around each face writes its own there. */
+.partner-faces > div > button[aria-checked="true"] > i { display: grid; }
 .partner-faces > .vora-button { width: 100%; margin-top: 8px; }
 
 .partner-choices .setting-row { min-height: 52px; padding: 8px 0; }

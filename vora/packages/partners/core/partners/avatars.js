@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { IMAGE_MAX_BYTES, imageMediaType } from './attachments.js'
-import { EVA_PORTRAIT, avatarTone, galleryFace } from './avatar-gallery.js'
+import { EVA_PORTRAIT, avatarTone, shownFace } from './avatar-gallery.js'
 import { PartnerError } from './errors.js'
 import { assertRealDirectory, isMissing } from './files.js'
 
@@ -62,7 +62,7 @@ export class PartnerAvatars {
       const { mediaType } = this.read(partner.avatar)
       return { tone, name: '上传的图片', mediaType, path: join(this.directory, partner.avatar.slice('upload:'.length)) }
     }
-    const face = tone === 'gallery' ? galleryFace(partner.avatar.slice('gallery:'.length)) : null
+    const face = tone === 'gallery' ? shownFace(partner.avatar) : null
     const { name, mediaType, data } = face ?? { name: 'Vora 的头像', ...EVA_PORTRAIT }
     const bytes = Buffer.from(data, 'base64')
     const path = this.pathFor(`${face?.id ?? 'eva'}.${AVATAR_MEDIA_TYPES[mediaType]}`)

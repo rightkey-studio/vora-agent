@@ -71,7 +71,7 @@ function setup(t) {
   const rpc = createPartnerRpc({ registry, conductor, settings, feed, suggestions: {}, engines: {} })
   t.after(async () => { feed.close(); await conductor.close(); registry.close() })
   const vora = registry.create({ name: 'Vora', kind: 'default' })
-  const lin = registry.create({ name: '林舟', avatar: 'gallery:operator' })
+  const lin = registry.create({ name: '林舟', avatar: 'gallery:otter' })
   const qiao = registry.create({ name: '老乔' })
   const project = registry.createProject({ name: '官网', folders: [site], partners: [lin.id] })
   registry.createProject({ name: '笔记', folders: [notes], partners: [lin.id] })
