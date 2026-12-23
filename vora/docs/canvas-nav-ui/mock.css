@@ -1,0 +1,98 @@
+/* Review frame and the parts this proposal adds. Everything else comes from the product styles. */
+.mock-page { height:100%; display:grid; grid-template-rows:auto minmax(0,1fr); gap:12px; padding:12px 20px 20px; background:var(--vora-overlay) }
+.mock-review { display:flex; justify-content:center; gap:16px }
+.mock-window { position:relative; min-height:0; overflow:hidden; border-radius:14px; box-shadow:0 0 0 1px var(--vora-edge-float),var(--vora-shadow) }
+.mock-lights { position:absolute; z-index:4; left:16px; top:19px; display:flex; gap:8px }
+.mock-lights i { width:12px; height:12px; border-radius:50%; background:var(--vora-line-strong); opacity:.55 }
+.mock-window .side-rail { padding-top:50px; gap:0 }
+
+/* The switch: full width, the visible edge between shared entries and the workspace list. */
+.mock-mode.vora-segmented { display:flex; width:100% }
+.mock-mode.vora-segmented > button { flex:1 }
+.mock-switch { margin:16px 0 8px }
+.rail-scroll .mock-mode + #task-create { margin-top:10px }
+.mock-list { animation:vora-fade var(--vora-panel-in) both }
+.mock-list > .nav-rows + .side-group { margin-top:8px }
+
+.side-group { position:relative }
+.mock-group-actions { position:absolute; top:2px; right:4px; z-index:2; display:flex; gap:2px }
+.mock-group-actions .vora-button { min-height:24px; height:24px; width:24px; color:var(--vora-faint) }
+.mock-group-actions .vora-button:is(:hover,[aria-pressed=true]) { color:var(--vora-ink) }
+/* A cover tells unnamed projects apart. It stays centred on the 16px icon column. */
+.mock-thumb { flex:none; width:20px; height:20px; margin:0 -2px; border-radius:var(--vora-radius-xs); object-fit:cover; background:var(--vora-hover) }
+.mock-thumb-empty { display:grid; place-items:center; color:var(--vora-muted) }
+.project-item + .project-item { margin-top:4px }
+
+.mock-account { display:grid; grid-template-columns:28px minmax(0,1fr); column-gap:8px; align-items:center; height:40px; padding:0 12px 0 6px; border-radius:var(--vora-radius-full); background:var(--vora-glass-thin); box-shadow:inset 0 0 0 1px var(--vora-edge-float) }
+:root[data-theme=dark] .mock-account { background:var(--vora-hover) }
+.mock-account img { grid-row:1/3; width:28px; height:28px; border-radius:50%; object-fit:cover }
+.mock-account b { align-self:end; font-size:13px; font-weight:600; line-height:1.2 }
+.mock-account small { align-self:start; color:var(--vora-muted); font-size:11px; line-height:1.3; overflow:hidden; text-overflow:ellipsis }
+
+.mock-main { display:grid; grid-template-rows:50px minmax(0,1fr); min-width:0; min-height:0; padding:0 8px 8px 0 }
+.mock-band { gap:8px; padding:0 4px 0 12px }
+.mock-band i { color:var(--vora-faint); font-style:normal }
+.content-band.mock-band > .mock-crumb { padding:0; background:none }
+.mock-band-end { margin-left:auto; display:flex; align-items:center; gap:8px }
+.mock-band-end .vora-input { width:200px; height:32px; min-height:32px }
+.mock-stage { position:relative; min-height:0; overflow:hidden; border-radius:var(--vora-radius-card); background:var(--vora-stage); box-shadow:inset 0 0 0 1px var(--vora-edge-inner) }
+.mock-stage[data-chat=true] { display:grid; grid-template-columns:minmax(0,1fr) 340px }
+.mock-board { position:relative; height:100%; overflow:hidden; background:radial-gradient(circle,var(--vora-line) 1px,transparent 1px) 0 0/24px 24px }
+.mock-board > p { position:absolute; inset:0; display:grid; place-items:center; margin:0; color:var(--vora-muted) }
+.mock-board > svg { position:absolute; inset:0; width:100%; height:100%; fill:none; stroke:var(--vora-line-strong); stroke-width:1.5 }
+.mock-node { position:absolute; margin:0; border-radius:12px; overflow:hidden; box-shadow:0 0 0 1px var(--vora-edge-card) }
+.mock-node img { display:block; width:168px; height:224px; object-fit:cover }
+.mock-prompt { display:grid; gap:6px; width:220px; padding:12px 14px; background:var(--vora-surface); font-size:13px; line-height:1.6 }
+.mock-prompt small { color:var(--vora-muted) }
+.mock-tools { position:absolute; left:50%; bottom:16px; translate:-50%; display:flex; gap:4px; padding:4px; border-radius:var(--vora-radius-full); background:var(--vora-elevate); box-shadow:0 0 0 1px var(--vora-edge-float),var(--vora-glass-shadow) }
+.mock-tools .vora-button { display:grid; place-items:center; padding:0; width:32px; height:32px; min-height:32px; border-radius:50% }
+
+.mock-chat { display:flex; flex-direction:column; gap:10px; min-width:0; min-height:0; padding:8px 12px 12px; background:var(--vora-stage) }
+.mock-stage[data-chat=true] .mock-chat { border-left:1px solid var(--vora-line) }
+.mock-chat header { display:flex; align-items:center; justify-content:space-between; min-height:32px; font-weight:500 }
+.mock-chat-space { flex:1 }
+.mock-context { display:flex; align-items:center; gap:6px; width:fit-content; max-width:100%; height:26px; padding:0 10px; border-radius:var(--vora-radius-full); background:var(--vora-hover); color:var(--vora-muted); font-size:12px }
+.mock-context span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.mock-talk .mock-chat { height:100%; width:min(720px,100%); margin:auto }
+.mock-talk .mock-chat header { visibility:hidden }
+
+.mock-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:20px 16px; margin:0; padding:20px; list-style:none }
+.mock-card, .mock-new { width:100%; padding:0; border:0; background:none; color:var(--vora-ink); font:inherit; text-align:left; cursor:pointer }
+.mock-card { display:grid; gap:4px }
+.mock-cover, .mock-new { aspect-ratio:4/3; border-radius:var(--vora-radius-button); box-shadow:inset 0 0 0 1px var(--vora-edge-card) }
+.mock-cover { display:grid; grid-template:1fr 1fr/2fr 1fr; gap:2px; overflow:hidden; margin-bottom:4px; background:var(--vora-surface); color:var(--vora-muted) }
+.mock-cover img { width:100%; height:100%; min-height:0; object-fit:cover; object-position:50% 25%; transition:filter var(--vora-duration-feedback) }
+.mock-cover img:first-child { grid-row:1/3 }
+.mock-cover[data-count="1"] { grid-template:1fr/1fr } .mock-cover[data-count="1"] img { grid-row:auto }
+.mock-cover[data-count="2"] { grid-template:1fr/1fr 1fr } .mock-cover[data-count="2"] img { grid-row:auto }
+.mock-cover[data-count="0"] { display:grid; grid-template:1fr/1fr; place-items:center; font-size:12px }
+.mock-card:hover .mock-cover img { filter:brightness(1.08) }
+.mock-card b { font-size:13px; font-weight:500 }
+.mock-card small { display:flex; justify-content:space-between; color:var(--vora-muted); font-size:12px }
+.mock-new { display:grid; place-content:center; justify-items:center; gap:8px; color:var(--vora-muted) }
+.mock-new:hover { background:var(--vora-hover); color:var(--vora-ink) }
+.mock-none { color:var(--vora-muted) }
+.mock-wall { columns:5 160px; column-gap:12px; padding:20px }
+.mock-wall img { display:block; width:100%; margin-bottom:12px; border-radius:12px }
+@media (prefers-reduced-motion:reduce) { .mock-list { animation:none } }
+
+.mock-window .rail-bottom { padding:8px 8px 0 0 }
+.mock-window .partner-row .dshp-assistant-avatar img { width:100%; height:100%; object-fit:cover; object-position:50% 20%; transform:none }
+.mock-tools .vora-button svg { width:16px; height:16px }
+.mock-chat .pc-composer-main { margin-left:auto }
+.mock-list .side-group > div > .chat-item + .chat-item { margin-top:4px }
+
+/* Window-button row: 28px controls centred on the lights. */
+.mock-lights { top:19px }
+.mock-collapse { position:absolute; z-index:4; left:84px; top:11px }
+.mock-collapse .vora-button { width:28px; height:28px; min-height:28px }
+.mock-collapse .vora-button svg { width:16px; height:16px }
+.mock-window .side-rail { position:relative }
+.mock-icons.vora-segmented { position:absolute; top:11px; right:16px; height:28px; padding:2px; border-radius:9px }
+.mock-icons .vora-segmented-thumb { top:2px; height:24px; border-radius:7px }
+.mock-icons.vora-segmented > button { width:32px; height:24px; padding:0 }
+.mock-face { display:grid; place-items:center; width:100%; height:100% }
+.mock-face b { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+.is-collapsed .mock-main { padding-left:8px }
+.is-collapsed .mock-band { padding-left:116px }
+.mock-tools .vora-button[data-size=icon] { width:32px; height:32px; min-height:32px; display:grid; place-items:center; line-height:0 }
