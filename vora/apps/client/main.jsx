@@ -10,7 +10,7 @@ import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { createRegistry, arrange } from '../../packages/plugin-sdk/index.mjs'
 import { navigation } from '../../packages/client-api/navigation.mjs'
-import { Button, ContextMenu, Dialog, Input, Menu, ScrollArea, Tooltip, UIProvider, useToast } from '../../packages/ui/index.jsx'
+import { Button, ContextMenu, Dialog, Input, Menu, Orbit, ScrollArea, Tooltip, UIProvider, useToast } from '../../packages/ui/index.jsx'
 import { attachMenuHighlight } from '../../packages/ui/menu-highlight.mjs'
 import { Icon } from '../../packages/icons/index.jsx'
 import { AvatarCache, PartnerAvatar, createAvatarCache } from '../../packages/partners/ui/avatars.js'
@@ -80,15 +80,20 @@ function Tool({ id, label, icon, action }) {
   </Button></Tooltip>
 }
 
-function Group({ id, t, prefs, save, children, action }) {
-  const folded = prefs?.collapsed[id]
+// `strip` stands in for the rows while the group is folded.
+function Group({ id, t, prefs, save, children, action, strip }) {
+  const folded = Boolean(prefs?.collapsed[id])
+  const toggle = () => save({ ...prefs, collapsed: { ...prefs.collapsed, [id]: !folded } })
   return <section className="side-group">
     <Button className="side-group-toggle" variant="ghost" aria-expanded={!folded} disabled={!prefs}
-      onClick={() => save({ ...prefs, collapsed: { ...prefs.collapsed, [id]: !folded } })}>
+      onClick={toggle}>
       {t[id]}<Icon name="chevronDown" size={12} absoluteStrokeWidth={false} />
     </Button>
     {action}
-    <div hidden={folded}>{children}</div>
+    {strip ? <div className="group-views">
+      <div inert={folded ? '' : undefined}>{children}</div>
+      <div inert={folded ? undefined : ''}>{strip(toggle)}</div>
+    </div> : <div hidden={folded}>{children}</div>}
   </section>
 }
 
@@ -97,9 +102,37 @@ function PartnerLabel({ item, t }) {
   const time = item.status === 'paused' ? t.paused : timeAgo(t, updatedAt)
   const text = preview ? plainText(preview.text) || (preview.images ? t.image : '') : item.description
   return <span className="partner-label">
-    <span><span>{item.name}</span><small>{time}</small></span>
+    <span><span>{item.name}</span>{!item.running && <small>{time}</small>}</span>
     {text && <small>{preview?.role === 'user' && t.sent}{text}</small>}
   </span>
+}
+
+/** What stands for a chat in the sidebar, with the light around it while the chat is at work. */
+function Marked({ running, label, children }) {
+  return <span className="running-mark">{children}<Orbit on={running} label={label} /></span>
+}
+
+const STRIP_CELL = 48, STRIP_GAP = 4
+
+/** The folded partners: one line of faces with their names. Those past its end are behind a count that opens the list. */
+function PartnerStrip({ partners, current, target, expand, t }) {
+  const line = useRef(null)
+  const [room, setRoom] = useState(1)
+  useLayoutEffect(() => {
+    const watch = new ResizeObserver(([{ contentRect }]) => setRoom(Math.max(1, Math.floor((contentRect.width + STRIP_GAP) / (STRIP_CELL + STRIP_GAP)))))
+    watch.observe(line.current)
+    return () => watch.disconnect()
+  }, [])
+  const shown = partners.length > room ? partners.slice(0, room - 1) : partners
+  const rest = partners.slice(shown.length)
+  return <div ref={line} className="partner-strip">
+    {shown.map(item => <Tooltip key={item.id} label={item.running ? item.name + '，' + t.working : item.name}>
+      <Button variant="ghost" aria-label={item.running ? item.name + '，' + t.working : item.name} aria-current={current === item.id ? 'page' : undefined} onClick={() => target(item.id)}>
+        <Marked running={item.running}><PartnerAvatar partner={item} /></Marked><span>{item.name}</span>
+      </Button></Tooltip>)}
+    {rest.length > 0 && <Tooltip label={t.morePartners(rest.length)}><Button variant="ghost" aria-label={t.morePartners(rest.length)} onClick={expand}>
+      <Marked running={rest.some(item => item.running)}><i>+{rest.length}</i></Marked></Button></Tooltip>}
+  </div>
 }
 
 // `openProject` is the project of the open chat, which `rows` does not know while that chat is still an empty draft.
@@ -205,10 +238,11 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
     { label: t.deleteProject, danger: true, onSelect: () => setDeleteConfirm({ ...item, taskCount: count }) },
   ]
   const standaloneDialogues = rows.dialogues.filter(item => !item.project)
-  function row(id, label, icon, selected, action, menu) {
-    const button = <Button id={id} variant="ghost" className="nav-row" aria-label={label}
+  function row(id, label, icon, selected, action, menu, running) {
+    const mark = typeof icon === 'string' ? <Icon name={icon} size={16} absoluteStrokeWidth={false} /> : icon
+    const button = <Button id={id} variant="ghost" className="nav-row" aria-label={running ? label + '，' + t.working : label}
       aria-current={selected ? 'page' : undefined} data-menu-row="" onClick={action}>
-      {typeof icon === 'string' ? <Icon name={icon} size={16} absoluteStrokeWidth={false} /> : icon}<span>{label}</span>
+      {menu ? <Marked running={running}>{mark}</Marked> : mark}<span>{label}</span>
     </Button>
     if (!menu) return React.cloneElement(button, { key: id })
     return <div key={id} className="chat-item">
@@ -237,12 +271,13 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
                 onSelect: () => { setEdit(true) } }]} />
         </nav>}
       {failed && <span role="alert">{t.unable}</span>}
-      <Group id="partners" {...{ t, prefs, save }} action={<Tool id="add-partner" label={t.createPartner} icon="plus" action={() => manage({ createPartner: true })} />}>
+      <Group id="partners" {...{ t, prefs, save }} action={<Tool id="add-partner" label={t.createPartner} icon="plus" action={() => manage({ createPartner: true })} />}
+        strip={rows.partners.length > 0 && (expand => <PartnerStrip partners={rows.partners} current={active === 'partners' ? localStorage.activeChat : null} {...{ target, expand, t }} />)}>
         {rows.partners.map((item, index) =>
           <div key={item.id} className="partner-item">
           <Button aria-current={active === 'partners' && localStorage.activeChat === item.id ? 'page' : undefined} id={index ? undefined : 'nav-partners'} variant="ghost" className="partner-row"
             onClick={() => target(item.id)}>
-            <PartnerAvatar partner={item} />
+            <Marked running={item.running} label={t.working}><PartnerAvatar partner={item} /></Marked>
             <PartnerLabel item={item} t={t} />
           </Button>
           <Tool label={t.manage} icon="settings" action={() => manage({ managePartner: item.id })} />
@@ -258,7 +293,7 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
               <ContextMenu items={projectMenu(item, projectTasks.length)}>
               <Button id={'project-' + item.id} variant="ghost" className="nav-row" aria-expanded={!folded}
                 data-menu-row="" onClick={() => toggleProject(item.id)}>
-                <Icon name="folder" size={16} absoluteStrokeWidth={false} />
+                <Marked running={folded && projectTasks.some(task => task.running)}><Icon name="folder" size={16} absoluteStrokeWidth={false} /></Marked>
                 <span>{item.name}</span>
                 {item.pinned && <span className="project-pin-dot" aria-hidden="true" />}
                 <AvatarStack partners={item.partners} label={t.projectPartners} />
@@ -278,7 +313,7 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
             </div>
             {!folded && projectTasks.length > 0 && <div className="project-chats">
               {projectTasks.map(task => row('task-' + task.id, task.title || t.untitled, task.partner ? <CrewFace partner={task.partner} /> : 'message',
-                active === 'partners' && localStorage.activeChat === task.id, () => target(task.id), taskMenu(task)))}
+                active === 'partners' && localStorage.activeChat === task.id, () => target(task.id), taskMenu(task), task.running))}
             </div>}
           </div>
         })}
@@ -286,7 +321,7 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
       </Group>
       <Group id="dialogues" {...{ t, prefs, save }}>
         {standaloneDialogues.map(item => row('task-' + item.id, item.title || t.untitled, 'message',
-          active === 'partners' && localStorage.activeChat === item.id, () => target(item.id), taskMenu(item)))}
+          active === 'partners' && localStorage.activeChat === item.id, () => target(item.id), taskMenu(item), item.running))}
         {!standaloneDialogues.length && <p className="no-chats">{t.none}</p>}
       </Group></>}
     </ScrollArea>

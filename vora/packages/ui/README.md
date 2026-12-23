@@ -11,6 +11,7 @@
 | ScrollArea | ref 指向可滚动的视口。外层必须有可用高度 |
 | Segmented | 接受 options（`{ value, label }`）、value、onValueChange 和 label。`radiogroup` 语义，方向键与 WASD 移动并选中，选中块在选项之间滑动（DESIGN §6.4） |
 | Composer | onChange 接收输入文字。leading 放置附件操作，attachments 放置已添加的附件（画在框内、文字上方），children 放置模型与权限。sendId 为 stop 时显示停止图标。可选 mainAction 用于伙伴空白输入框的通话按钮 |
+| Orbit | 正在进行的巡游光，铺满有定位的父元素；`on` 变假后淡出，`label` 给读屏。`--orbit-inset` 与 `--orbit-radius` 调位置和圆角（DESIGN §8.2） |
 | Message、ToolCard | 传入 role 或 title。业务组件负责生成正文与工具内容 |
 
 ## 设置表单

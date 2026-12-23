@@ -297,3 +297,16 @@ export function ToolCard({ title, children, className, ...props }) {
     {children}
   </details>
 }
+
+const ORBIT = [[.18, 34, 0], [.45, 20, -7], [1, 10, -12]]
+
+/**
+ * The light that runs along the edge of something at work (DESIGN §8.2). It fills its positioned parent; `--orbit-inset`
+ * and `--orbit-radius` place it. Turning it off fades it out. `label` says it to a screen reader where nothing else does.
+ */
+export function Orbit({ on, label }) {
+  return <svg className="vora-orbit" data-on={on || undefined} {...(on && label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}>
+    {ORBIT.map(([opacity, dash, start]) => <rect key={dash} pathLength="100"
+      style={{ opacity, strokeDasharray: `${dash} ${100 - dash}`, '--orbit-start': start }} />)}
+  </svg>
+}
