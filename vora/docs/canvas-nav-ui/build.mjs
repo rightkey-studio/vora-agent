@@ -5,6 +5,7 @@ import { mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { workbenchClientPlugin } from '../../apps/client/workbench/build.mjs'
 import { taskAnswers } from './tasks.mjs'
+import { website } from './website.mjs'
 
 const root = resolve(import.meta.dirname, '../..')
 const pictures = resolve(root, '../../vora-frontend/src/assets/login')
@@ -18,7 +19,7 @@ const result = await build({
   format: 'esm', jsx: 'automatic', target: 'chrome140', minify: true, loader: { '.woff2': 'dataurl', '.ttf': 'dataurl' },
   // The website's version of the icon set: this app still has 4.2.2, which draws 资产, 精选 and others differently.
   alias: { '@hugeicons/core-free-icons': resolve(root, '../../vora-frontend/node_modules/@hugeicons/core-free-icons') },
-  plugins: [workbenchClientPlugin(() => {}), { name: 'images', setup(b) {
+  plugins: [website, workbenchClientPlugin(() => {}), { name: 'images', setup(b) {
     b.onResolve({ filter: /^mock-images$/ }, () => ({ path: 'mock-images', namespace: 'mock' }))
     b.onLoad({ filter: /.*/, namespace: 'mock' }, () => ({ contents: 'export default ' + images, loader: 'js' }))
     b.onResolve({ filter: /^mock-tasks$/ }, () => ({ path: 'mock-tasks', namespace: 'mock-tasks' }))

@@ -1,5 +1,5 @@
 /** Navigation mock for the canvas mode. Product components and tokens are imported; only layout and new parts are written here. */
-import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createRoot } from 'react-dom/client'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { CheckListIcon, FoldersIcon, FrameIcon, GridViewIcon, LaptopIcon, Layers01Icon, StackStarIcon } from '@hugeicons/core-free-icons'
@@ -16,6 +16,11 @@ import '../../apps/client/conversation/conversation.css'
 import '../../apps/client/task.css'
 import '../../apps/client/conversation/work.css'
 import '../../apps/client/projects/projects.css'
+import HomeStage from 'website:home'
+import HomeBackdrop from 'website:backdrop'
+import { useButtonGlow } from 'website:glow'
+import { useTooltips } from 'website:tips'
+import 'website:css'
 import './mock.css'
 import images from 'mock-images'
 import taskAnswers from 'mock-tasks'
@@ -41,11 +46,11 @@ function Glyph({ name, size = 16 }) {
 }
 
 const canvasProjects = [
-  { id: 'p1', name: '夏季大片', date: '刚刚', pics: [0, 1, 2], canvases: ['主视觉', '服装搭配', '短视频分镜'] },
-  { id: 'p2', name: '咖啡店 Vlog', date: '2 小时', pics: [3, 4, 5], canvases: ['分镜', '成片'] },
-  { id: 'p3', name: '未命名项目', date: '昨天', pics: [6], canvases: ['画布 1'] },
-  { id: 'p6', name: '书店人像', date: '12/18', pics: [9, 2, 6], canvases: ['选角', '定妆', '全身照', '场景'] },
-  { id: 'p7', name: '秋冬定妆', date: '12/15', pics: [5, 0], canvases: ['画布 1'] },
+  { id: 'p1', name: '夏季大片', at: '2026-12-23', date: '刚刚', pics: [0, 1, 2], canvases: ['主视觉', '服装搭配', '短视频分镜'] },
+  { id: 'p2', name: '咖啡店 Vlog', at: '2026-12-23', date: '2 小时', pics: [3, 4, 5], running: 1, canvases: ['分镜', '成片'] },
+  { id: 'p3', name: '未命名项目', at: '2026-12-22', date: '昨天', pics: [6], canvases: ['画布 1'] },
+  { id: 'p6', name: '书店人像', at: '2026-12-18', date: '12/18', pics: [9, 2, 6], canvases: ['选角', '定妆', '全身照', '场景'] },
+  { id: 'p7', name: '秋冬定妆', at: '2026-12-15', date: '12/15', pics: [5, 0], canvases: ['画布 1'] },
 ]
 const works = [
   { id: 'w1', name: 'vora-agent', folder: '~/github/vora-agent', talks: [['t1', '导航改版方案'], ['t2', '修复视频流崩溃', 'a3']] },
@@ -105,7 +110,7 @@ function CanvasProjects({ at, go, data }) {
     { separator: true }, { label: '删除项目', danger: true, onSelect: say('删除项目，并说明会删掉几张画布') }]
   return <Group name="项目" actions={<>
     <Small icon="grid" label="全部项目" aria-pressed={at.kind === 'all'} onClick={() => go({ kind: 'all' })} />
-    <Small icon="plus" label="新建项目" disabled={data.failed} onClick={data.newProject} /></>}>
+    <Small icon="plus" label="新建项目" disabled={data.failed} onClick={() => data.newProject()} /></>}>
     {data.failed && <p className="no-chats mock-failed">项目没有读到{!['canvas', 'all'].includes(at.kind) && <Button size="sm" onClick={data.retry}>重试</Button>}</p>}
     {!data.failed && !data.projects.length && <p className="no-chats">还没有项目</p>}
     {data.projects.map(item => {
@@ -165,16 +170,14 @@ function ModeIcons({ mode, setMode }) {
 function Rail({ mode, setMode, at, go, data }) {
   const canvas = mode === 'canvas'
   const apps = [['内容运营', 'link'], ['本地生成', 'sparkles'], ['技能地图', 'maps']]
-  const into = data.projects.find(item => item.id === data.lastProject) ?? data.projects[0]
-  const create = <Button id="new" className="task-new" variant="ghost" disabled={canvas && data.failed} onClick={canvas ? () => into ? data.newCanvas(into.id) : data.newProject() : () => go({ kind: 'new' })}>
-    <Glyph name="plus" />{canvas ? '新建画布' : '新对话'}<Keys keys={['⌘', 'N']} /></Button>
   return <aside className="side-rail">
     <ModeIcons {...{ mode, setMode }} />
     <ScrollArea className="rail-scroll">
-      <div id="task-create">{canvas && into ? <Tooltip side="right" label={'建在「' + into.name + '」里'}>{create}</Tooltip> : create}</div>
+      <div id="task-create"><Button id="new" className="task-new" variant="ghost" onClick={() => canvas ? go({ kind: 'home', pick: data.lastProject }) : go({ kind: 'new' })}>
+        <Glyph name="plus" />{canvas ? '新建画布' : '新对话'}<Keys keys={['⌘', 'N']} /></Button></div>
       <Rows key={mode} label={canvas ? '画布' : '工作'}>
         {canvas ? <>
-          <Row icon="assets" label="资产" current={at.kind === 'assets'} onClick={() => go({ kind: 'assets' })} />
+          <Row icon="assets" label="资产" expanded={Boolean(data.assets)} onClick={() => data.setAssets(data.assets ? null : 'side')} />
           <Row icon="featured" label="精选" current={at.kind === 'featured'} onClick={() => go({ kind: 'featured' })} />
         </> : <>
           <Row icon="tasks" label="任务" current={at.kind === 'tasks'} onClick={() => go({ kind: 'tasks' })} />
@@ -197,15 +200,19 @@ function Rail({ mode, setMode, at, go, data }) {
   </aside>
 }
 
-function Board({ item, index }) {
+function Board({ item, index, data }) {
+  const added = item.added?.[index] ?? []
   const drawn = item.pics.length > 0 && index < 4 && !item.blank?.includes(index)
-  return <div className="mock-board">
-    {!drawn && <p>这张画布还是空的</p>}
+  const drop = event => { event.preventDefault(); const box = event.currentTarget.getBoundingClientRect(), pic = event.dataTransfer.getData('mock/pic')
+    if (pic) data.place(item.id, index, Number(pic), event.clientX - box.x - 84, event.clientY - box.y - 112) }
+  return <div className="mock-board" onDragOver={event => event.preventDefault()} onDrop={drop}>
+    {!drawn && !added.length && <p>这张画布还是空的</p>}
     {drawn && <><svg aria-hidden="true"><path d="M262 210 C330 210 330 150 398 150 M262 210 C330 210 330 390 398 390" /></svg>
       <article className="mock-node mock-prompt" style={{ left: 42, top: 130 }}><small>提示词</small>{item.canvases[index]}，午后自然光，胶片质感，人物看向画面外</article>
       {item.pics.slice(0, 2).map((pic, order) => <figure key={pic} className="mock-node" style={{ left: 398, top: 40 + order * 250 }}><img src={src(pic + index)} alt="" /></figure>)}
       {item.pics[2] !== undefined && <figure className="mock-node" style={{ left: 600, top: 120 }}><img src={src(item.pics[2] + index)} alt="" /></figure>}</>}
-    <div className="mock-tools"><Small icon="plus" label="添加" /><Small icon="paint" label="生成" /><Small icon="assets" label="资产" /><Small icon="undo" label="撤销" /></div>
+    {added.map((row, order) => <figure key={'a' + order} className="mock-node" style={{ left: row.x, top: row.y }}><img src={src(row.pic)} alt="" /></figure>)}
+    <div className="mock-tools"><Small icon="plus" label="添加" /><Small icon="paint" label="生成" /><Small icon="assets" label="资产" aria-expanded={Boolean(data.assets)} onClick={() => data.setAssets(data.assets ? null : 'side')} /><Small icon="undo" label="撤销" /></div>
   </div>
 }
 
@@ -217,7 +224,7 @@ function Dock({ id, project, add, children, ...props }) {
   return <div className="mock-dock task-dock">{children}
     <Composer {...props} value={text} onChange={setText} onSend={() => { props.onSend?.(text.trim()); setText('') }} sendDisabled={!text.trim()}
       leading={<Menu side="top" trigger={<Button size="icon" variant="ghost" aria-label="添加"><Icon name="plus" size={18} /></Button>}
-        items={add.map(([label, icon]) => ({ label, icon: <Glyph name={icon} />, onSelect: () => notify('设计稿：' + label) }))} />}>
+        items={add.map(([label, icon]) => ({ label, icon: <Glyph name={icon} />, onSelect: () => notify(icon === 'assets' ? '设计稿：打开主站同一个资产选择弹窗' : '设计稿：' + label) }))} />}>
       <ModelControls key={id} call={call} chatId={id} picker={project} permission onNotice={notify} onSwitchRegistered={() => {}} />
       <Button size="icon" variant="ghost" className="mock-mic" aria-label="语音输入"><Icon name="mic" size={18} /></Button>
     </Composer></div>
@@ -233,7 +240,8 @@ const Place = ({ project, index, go }) => <Tooltip label="打开画布"><Button 
 /** The conversation beside a canvas. It belongs to that canvas; whoever takes it over goes on in the same one. */
 function CanvasChat({ item, index, data, close }) {
   const who = data.crew(item.id), face = id => data.partners.find(row => row.id === id)
-  const [lines, setLines] = useState(index === 0 && item.id === 'p1' ? [['me', '看下这三张，光线太硬了'], ['a2', '好，我把提示词改成傍晚的侧光，三个生成节点已经排好，等你确认再生成。']] : [])
+  const said = item.said?.[index]
+  const [lines, setLines] = useState(said ? [['me', said], [who?.id ?? 'agent', '收到，我在「' + item.canvases[index] + '」里做。']] : index === 0 && item.id === 'p1' ? [['me', '看下这三张，光线太硬了'], ['a2', '好，我把提示词改成傍晚的侧光，三个生成节点已经排好，等你确认再生成。']] : [])
   const last = useRef(who?.id ?? null)
   // Whoever takes over, here or by leaving the project, is told in the conversation once anything was said.
   useEffect(() => {
@@ -305,17 +313,73 @@ function Tasks() {
   return <div ref={ref} className="vora-workbench-page mock-tasks"><TaskPage active /></div>
 }
 
+/** Where 新建画布 lands: the website's own home stage, filmstrip and backdrop. Only the composer is this app's. */
+function CanvasHome({ view, go, data }) {
+  const at = data.projects.some(row => row.id === view.pick) ? view.pick : 'new', item = data.projects.find(row => row.id === at), who = data.crew(at)
+  globalThis.mockSite = {
+    open: route => go(route.name === 'projects' ? { kind: 'all' } : { kind: 'canvas', project: route.id, index: 0 }),
+    preview: id => { const row = data.projects.find(project => project.id === id.split(':')[0])
+      return { files: [], nodes: row.pics.slice(0, 3).map(pic => ({ id: 'n' + pic, type: 'media', data: { title: '', asset: { id: pic, src: src(pic) }, width: 3, height: 4 } })), states: row.running ? { ['n' + row.pics[row.running]]: 'running' } : {} } },
+  }
+  const projects = useMemo(() => data.projects.map(row => ({ id: row.id, name: row.name, revision: 1, updated_at: row.at, canvas_ids: row.canvases.map((_, index) => row.id + ':' + index),
+    cover: row.pics.map(pic => ({ id: pic, src: src(pic) })) })), [data.projects])
+  return <><div className="content-band mock-band"><h1>新建画布</h1><div className="mock-band-end">
+    <CrewPicker lang="zh" partners={data.partners} linked={data.crewOf(at)} current={who} onChoose={id => data.setCrew(at, id)} onCreate={() => data.dialog({ kind: 'create', project: item?.id })} /></div></div>
+    <div className="mock-stage"><HomeBackdrop home /><div className="mock-home">
+      <HomeStage projects={projects} session create={() => data.newProject()} initial={view.pick} onPick={id => { if (id !== view.pick) go({ kind: 'home', pick: id }) }}>
+        <Dock id={'home' + at} project add={[ATTACH, ['从资产里选…', 'assets']]} disabled={who?.vora === false}
+          placeholder={item ? '让 ' + (who?.name ?? 'Agent') + ' 在「' + item.name + '」里做一张新画布' : '让 ' + (who?.name ?? 'Agent') + ' 从一张新画布开始'}
+          onSend={text => item ? data.newCanvas(item.id, text) : data.newProject(text)}>
+          {who?.vora === false && <Notice onClick={() => data.editPartner(who.id, { vora: true })}>{who.name} 的 Vora 连接器关着，改不了画布</Notice>}
+          {data.refs.length > 0 && <div className="pc-thumbs mock-refs">{data.refs.map(pic => <span key={pic} className="pc-thumb-slot"><img className="pc-thumb" src={src(pic)} alt="" />
+            <Button size="icon" className="mock-unref" aria-label="移除" onClick={() => data.setRefs(data.refs.filter(row => row !== pic))}><Icon name="close" size={12} /></Button></span>)}</div>}
+        </Dock>
+      </HomeStage>
+    </div></div></>
+}
+
+const files = ['傍晚侧光', '分镜 03', '海边全身', '花店门口', '花园长椅', '美术馆', '雨天街角', '街拍试光', '天台', '窗边'].map((name, pic) => ({ name, pic, kind: pic % 4 === 1 ? 'video' : 'image' }))
+const folders = [['定妆', [0, 4, 9]], ['场景参考', [5, 6, 8, 2]], ['成片', [1]]]
+const subjects = [['林夏', '角色', 7], ['旧书店', '场景', 1], ['秋季大衣', '道具', 6]]
+
+/** The user's files beside whatever page is open. It pushes the page aside; 展开 gives it the whole width for sorting. */
+function Assets({ view, data }) {
+  const [tab, setTab] = useState('files'), [kind, setKind] = useState('all'), [query, setQuery] = useState(''), [folder, setFolder] = useState(null)
+  const full = data.assets === 'full', here = view.kind === 'canvas' && data.projects.find(row => row.id === view.project)
+  useEffect(() => { if (!here && tab === 'here') setTab('files') }, [here, tab])
+  const use = full ? null : here ? ['添加到画布', pic => data.place(here.id, view.index, pic)] : view.kind === 'home' ? ['用作参考', pic => data.setRefs([...new Set([...data.refs, pic])])] : null
+  const listed = tab === 'here' ? [...here ? here.pics : [], ...(here && here.added?.[view.index] || []).map(row => row.pic)] : folder ? folders.find(row => row[0] === folder)[1] : null
+  const shown = files.filter(row => (!listed || listed.includes(row.pic)) && (kind === 'all' || row.kind === kind) && row.name.includes(query.trim()))
+  const turn = next => { setTab(next); setFolder(null) }
+  const wall = <ul className="mock-files">{shown.map(row => <li key={row.pic}>
+    <button type="button" className="mock-file" draggable={Boolean(here)} onDragStart={event => event.dataTransfer.setData('mock/pic', String(row.pic))} onClick={() => data.notify('设计稿：放大查看')}>
+      <img src={src(row.pic)} alt="" draggable={false} />{row.kind === 'video' && <i>0:08</i>}<span>{row.name}</span></button>
+    {use && <Button size="icon" aria-label={use[0]} onClick={() => use[1](row.pic)}><Icon name="plus" size={16} /></Button>}</li>)}
+    {!shown.length && <li className="mock-none">没有找到文件</li>}</ul>
+  return <section className="mock-assets" aria-label="资产" inert={!data.assets} data-open={data.assets ?? undefined}><div className="mock-assets-in">
+    <div className="content-band mock-band"><h1>资产</h1><div className="mock-band-end">
+      <Small icon="expand" label={full ? '收起到侧栏' : '展开'} aria-pressed={full} onClick={() => data.setAssets(full ? 'side' : 'full')} /><Small icon="close" label="关闭" onClick={() => data.setAssets(null)} /></div></div>
+    <div className="mock-stage mock-assets-body">
+      <Segmented label="看哪些" value={tab} onValueChange={turn} options={[{ value: 'files', label: '全部文件' }, ...(here ? [{ value: 'here', label: '画布节点' }] : []), { value: 'subjects', label: '主体库' }, { value: 'folders', label: '文件夹' }]} />
+      {tab !== 'subjects' && !(tab === 'folders' && !folder) && <div className="mock-find">{folder && <Small icon="chevronLeft" label="返回文件夹" onClick={() => setFolder(null)} />}
+        <Input value={query} aria-label="搜索文件" placeholder={folder ? '在「' + folder + '」里搜索' : '搜索文件'} onChange={event => setQuery(event.target.value)} />
+        <Select aria-label="类型" value={kind} onValueChange={setKind} options={[{ value: 'all', label: '全部类型' }, { value: 'image', label: '图片' }, { value: 'video', label: '视频' }]} /></div>}
+      <ScrollArea className="mock-assets-list">{tab === 'subjects' ? <ul className="mock-files">{subjects.map(([name, type, pic]) => <li key={name}><button type="button" className="mock-file" onClick={() => data.notify('设计稿：打开主体')}>
+        <img src={src(pic)} alt="" /><span>{name}<small>{type}</small></span></button></li>)}</ul>
+        : tab === 'folders' && !folder ? <Rows label="文件夹">{folders.map(([name, all]) => <Button key={name} variant="ghost" className="nav-row" data-menu-row="" onClick={() => setFolder(name)}><Glyph name="folder" /><span>{name}</span><small className="mock-count">{all.length}</small></Button>)}</Rows> : wall}</ScrollArea>
+    </div></div></section>
+}
+
 function Main({ view, go, chat, setChat, data }) {
   const [query, setQuery] = useState(''), [sort, setSort] = useState('updated')
-  if (view.kind === 'canvas' && data.failed || view.kind === 'all' && data.failed) return <><div className="content-band mock-band"><h1>画布</h1></div>
+  if (['home', 'canvas', 'all'].includes(view.kind) && data.failed) return <><div className="content-band mock-band"><h1>{view.kind === 'all' ? '全部项目' : '新建画布'}</h1></div>
     <div className="mock-stage mock-blank"><p>项目没有读到，检查网络后重试</p><Button onClick={data.retry}>重试</Button></div></>
-  if (view.kind === 'canvas' && !data.projects.length) return <><div className="content-band mock-band"><h1>画布</h1></div>
-    <div className="mock-stage mock-blank"><Glyph name="canvas" size={20} /><p>还没有画布</p><Button variant="primary" onClick={data.newProject}>新建画布</Button></div></>
+  if (view.kind === 'home') return <CanvasHome {...{ view, go, data }} />
   if (view.kind === 'canvas') {
     const item = data.projects.find(project => project.id === view.project), who = data.crew(item.id)
     return <><div className="content-band mock-band"><h1>{item.name}</h1><i>/</i><span className="mock-crumb">{item.canvases[view.index]}</span>
       <div className="mock-band-end">{!chat && <Button size="sm" variant="ghost" className="mock-with" aria-label={'和' + (who?.name ?? ' Agent ') + '一起做'} onClick={() => setChat(true)}><CrewFace partner={who} /><span>{who?.name ?? 'Agent'}</span></Button>}</div></div>
-      <div className="mock-stage" data-chat={chat}><Board key={view.project + view.index} item={item} index={view.index} />{chat && <CanvasChat key={view.project + view.index} {...{ item, index: view.index, data }} close={() => setChat(false)} />}</div></>
+      <div className="mock-stage" data-chat={chat}><Board key={view.project + view.index} item={item} index={view.index} data={data} />{chat && <CanvasChat key={view.project + view.index} {...{ item, index: view.index, data }} close={() => setChat(false)} />}</div></>
   }
   if (view.kind === 'all') {
     const shown = data.projects.filter(item => item.name.includes(query.trim()))
@@ -324,15 +388,15 @@ function Main({ view, go, chat, setChat, data }) {
       <Input value={query} aria-label="搜索项目" placeholder="搜索项目" onChange={event => setQuery(event.target.value)} />
       <Select aria-label="排序" value={sort} onValueChange={setSort} options={[{ value: 'updated', label: '最近更新' }, { value: 'name', label: '名称' }]} /></div></div>
       <ScrollArea className="mock-stage"><ul className="mock-grid">
-        {!query && <li><button type="button" className="mock-new" onClick={data.newProject}><Icon name="plus" size={20} />新建项目</button></li>}
+        {!query && <li><button type="button" className="mock-new" onClick={() => data.newProject()}><Icon name="plus" size={20} />新建项目</button></li>}
         {shown.map(item => <li key={item.id}><button type="button" className="mock-card" onClick={() => go({ kind: 'canvas', project: item.id, index: 0 })}>
           <span className="mock-cover" data-count={item.pics.length}>{item.pics.map(pic => <img key={pic} src={src(pic)} alt="" />)}{!item.pics.length && '空画布'}</span>
           <b>{item.name}</b><small>{item.canvases.length} 张画布<time>{item.date}</time></small></button></li>)}
         {query && !shown.length && <li className="mock-none">没有找到「{query}」</li>}
       </ul></ScrollArea></>
   }
-  if (view.kind === 'assets' || view.kind === 'featured') return <><div className="content-band mock-band"><h1>{view.kind === 'assets' ? '资产' : '精选'}</h1></div>
-    <ScrollArea className="mock-stage"><div className="mock-wall">{images.list.map((_, index) => <img key={index} src={src(view.kind === 'assets' ? index : index * 3 + 1)} alt="" />)}</div></ScrollArea></>
+  if (view.kind === 'featured') return <><div className="content-band mock-band"><h1>精选</h1></div>
+    <ScrollArea className="mock-stage"><div className="mock-wall">{images.list.map((_, index) => <img key={index} src={src(index * 3 + 1)} alt="" />)}</div></ScrollArea></>
   const partner = view.kind === 'partner' && data.partners.find(item => item.id === view.id)
   return <><div className="content-band mock-band"><h1>{partner ? partner.name : view.kind === 'talk' ? title(view.id) : '新对话'}</h1>
     {partner && <div className="mock-band-end"><Home {...{ partner, go, data }} /><Small icon="settings" label="伙伴设置" onClick={() => data.dialog({ kind: 'partner', id: partner.id })} /></div>}</div>
@@ -418,18 +482,21 @@ function ProjectSettings({ project, data, close }) {
   </Dialog>
 }
 
-const first = { canvas: { kind: 'canvas', project: 'p1', index: 0 }, work: { kind: 'talk', id: 't1' } }
+const first = { canvas: { kind: 'home', pick: 'p1' }, work: { kind: 'talk', id: 't1' } }
 const narrow = matchMedia('(width < 920px)')
 function Mock() {
+  useButtonGlow()
+  useTooltips()
   const query = new URLSearchParams(location.search)
   const [collapsed, setCollapsed] = useState(false)
   const [system, setSystem] = useState(query.get('system') === 'windows' ? 'windows' : 'mac')
   const [state, setState] = useState(query.get('state') ?? 'normal')
   const [theme, setTheme] = useState(query.get('theme') === 'light' ? 'light' : 'dark')
   const [mode, setModeState] = useState(query.get('mode') === 'work' ? 'work' : 'canvas')
-  const [view, setView] = useState(mode === 'work' && query.has('tasks') ? { kind: 'tasks' } : first[mode])
+  const [view, setView] = useState(mode === 'work' && query.has('tasks') ? { kind: 'tasks' } : query.has('chat') || query.has('canvas') ? { kind: 'canvas', project: 'p1', index: 0 } : first[mode])
   const [chat, setChat] = useState(query.has('chat'))
   const [projects, setProjects] = useState(canvasProjects)
+  const [assets, setAssets] = useState(query.has('assets') ? 'side' : null), [refs, setRefs] = useState([])
   const [partners, setPartners] = useState(team)
   const [chosen, setChosen] = useState({ p1: 'a2' })
   const [dialog, setDialog] = useState(null)
@@ -441,7 +508,7 @@ function Mock() {
   }, [system])
   const small = useSyncExternalStore(change => { narrow.addEventListener('change', change); return () => narrow.removeEventListener('change', change) }, () => narrow.matches)
   // A partner's page belongs to neither mode, so returning to a mode shows the mode's own last page.
-  function go(next, to = mode) { if (next.kind !== 'partner') last.current[to] = next; setModeState(to); setView(next) }
+  function go(next, to = mode) { if (next.kind !== 'partner') last.current[to] = next; setModeState(to); setView(next); setAssets(old => old && 'side') }
   function setMode(next) { setModeState(next); setView(last.current[next]) }
   const lastProject = last.current.canvas.project ?? 'p1'
   const crewOf = id => partners.filter(row => row.canvas.some(item => item.id === id))
@@ -450,22 +517,35 @@ function Mock() {
   const project = useRef('p1')
   if (view.project) project.current = view.project
   const notify = useToast()
-  function review(next) { setState(next); setProjects(next === 'normal' ? canvasProjects : []); setPartners(team); setMode('canvas'); setView(first.canvas) }
-  const data = { notify, projects, partners, failed: state === 'failed', retry: () => review('normal'), dialog: setDialog, crewOf, editPartner, link, lastProject: view.project ?? project.current ?? lastProject,
+  function review(next) { setState(next); setProjects(next === 'normal' ? canvasProjects : []); setPartners(team); setMode('canvas'); setView(last.current.canvas = { kind: 'home', pick: next === 'normal' ? 'p1' : 'new' }) }
+  // Beside both, a canvas under 420px is no use: whichever of the two was opened last stays.
+  const area = useRef(null), tight = () => area.current.clientWidth < 400 + 340 + 420
+  const showAssets = next => { setAssets(next); if (next === 'side' && view.kind === 'canvas' && tight()) setChat(false) }
+  const showChat = next => { setChat(next); if (next && tight()) setAssets(null) }
+  const data = { notify, assets, setAssets: showAssets, refs, setRefs, projects, partners, failed: state === 'failed', retry: () => review('normal'), dialog: setDialog, crewOf, editPartner, link, lastProject: view.project ?? project.current ?? lastProject,
     unlink: (id, from) => { editPartner(id, { canvas: partners.find(row => row.id === id).canvas.filter(item => item.id !== from) }); if (chosen[from] === id) setChosen(old => ({ ...old, [from]: undefined })) },
     // Who does the work here: whoever was chosen last, else the first partner of the project, else the plain Agent.
     crew: id => chosen[id] === null ? null : partners.find(row => row.id === chosen[id]) ?? crewOf(id)[0] ?? null,
-    setCrew: (at, id) => { if (id) link(id, at); setChosen(old => ({ ...old, [at]: id })) },
+    setCrew: (at, id) => { if (id && at !== 'new') link(id, at); setChosen(old => ({ ...old, [at]: id })) },
     rename: (id, name) => setProjects(old => old.map(row => row.id === id ? { ...row, name } : row)),
-    newCanvas: id => { const item = projects.find(row => row.id === id), index = item.canvases.length
-      setProjects(old => old.map(row => row.id === id ? { ...row, canvases: [...row.canvases, '画布 ' + (index + 1)], blank: [...(row.blank ?? []), index] } : row)); go({ kind: 'canvas', project: id, index }, 'canvas') },
-    newProject: () => { const id = 'n' + projects.length; setState('normal'); setProjects(old => [{ id, name: '未命名项目', date: '刚刚', pics: [], canvases: ['画布 1'] }, ...old]); go({ kind: 'canvas', project: id, index: 0 }, 'canvas') },
+    // Asked for in words, a canvas opens with that conversation beside it and is named after it.
+    newCanvas: (id, said) => { const item = projects.find(row => row.id === id), index = item.canvases.length
+      setProjects(old => old.map(row => row.id === id ? { ...row, canvases: [...row.canvases, said?.slice(0, 10) ?? '画布 ' + (index + 1)], blank: [...(row.blank ?? []), index], said: { ...row.said, [index]: said } } : row))
+      setRefs([]); go({ kind: 'canvas', project: id, index }, 'canvas'); if (said) showChat(true) },
+    newProject: said => { const id = 'n' + projects.length, by = chosen.new
+      setState('normal'); setProjects(old => [{ id, name: '未命名项目', at: '2026-12-23', date: '刚刚', pics: [], canvases: [said?.slice(0, 10) ?? '画布 1'], said: { 0: said } }, ...old])
+      if (by) link(by, id); setChosen(old => ({ ...old, [id]: by, new: undefined }))
+      setRefs([]); go({ kind: 'canvas', project: id, index: 0 }, 'canvas'); if (said) showChat(true) },
+    place: (id, index, pic, x, y) => setProjects(old => old.map(row => { if (row.id !== id) return row
+      const had = row.added?.[index] ?? [], order = had.length
+      return { ...row, added: { ...row.added, [index]: [...had, { pic, x: x ?? 60 + order * 40, y: y ?? 300 + order * 30 }] } } })),
     addPartner: (form, at) => { const id = 'b' + partners.length
       setPartners(old => [...old, { id, kind: 'partner', avatar: form.avatar, name: form.name.trim(), time: '刚刚', text: '还没有对话', vora: true, canvas: form.canvas.map(item => ({ id: item, at: null })), work: form.work }])
       if (at && form.canvas.includes(at)) setChosen(old => ({ ...old, [at]: id })); else go({ kind: 'partner', id }) } }
   const close = () => setDialog(null)
   useEffect(() => {
-    const key = event => { if ((event.metaKey || event.ctrlKey) && event.key === 'n' && !dialog) { event.preventDefault(); document.getElementById('new')?.click() } }
+    const key = event => { if ((event.metaKey || event.ctrlKey) && event.key === 'n' && !dialog) { event.preventDefault(); document.getElementById('new')?.click() }
+      if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('[role=dialog],[role=menu],[role=listbox]')) setAssets(null) }
     addEventListener('keydown', key)
     return () => removeEventListener('keydown', key)
   }, [dialog])
@@ -480,7 +560,7 @@ function Mock() {
     <div className="mock-window">{system === 'mac' ? <div className="mock-lights" aria-hidden="true"><i /><i /><i /></div> : <div className="mock-caption" aria-hidden="true"><i /><i /><i /></div>}
       <div className={'app-shell' + (folded ? ' is-collapsed' : '')} style={query.get('width') ? { '--nav-width': query.get('width') + 'px' } : undefined}>
         <div className="mock-collapse"><Small icon="panelLeft" label={folded ? '展开导航' : '折叠导航'} onClick={() => setCollapsed(!collapsed)} /></div>
-        <Rail {...{ mode, setMode, at: view, go, data }} /><main className="mock-main">{view.kind === 'tasks' ? <Tasks /> : <Main {...{ view, go, chat, setChat, data }} />}</main></div>
+        <Rail {...{ mode, setMode, at: view, go, data }} /><div ref={area} className="mock-area" data-assets={mode === 'canvas' && assets || undefined}>{mode === 'canvas' && <Assets view={view} data={data} />}<main className="mock-main" inert={mode === 'canvas' && assets === 'full'}>{view.kind === 'tasks' ? <Tasks /> : <Main {...{ view, go, chat, setChat: showChat, data }} />}</main></div></div>
     </div>
     {dialog?.kind === 'create' && <CreatePartner project={dialog.project} {...{ data, close }} />}
     {dialog?.kind === 'partner' && <PartnerPlaces partner={partners.find(row => row.id === dialog.id)} {...{ data, close }} />}

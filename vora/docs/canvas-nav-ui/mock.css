@@ -82,8 +82,8 @@
 .mock-icons.vora-segmented > button { width:32px; height:24px; padding:0 }
 .mock-face { display:grid; place-items:center; width:100%; height:100% }
 .mock-face b { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
-.is-collapsed .mock-main { padding-left:8px }
-.is-collapsed .mock-band { padding-left:116px }
+.is-collapsed .mock-area:not([data-assets]) .mock-main, .is-collapsed .mock-assets-in { padding-left:8px }
+.is-collapsed .mock-area:not([data-assets]) .mock-main .mock-band, .is-collapsed .mock-assets .mock-band { padding-left:108px }
 .mock-tools .vora-button[data-size=icon] { width:32px; height:32px; min-height:32px; display:grid; place-items:center; line-height:0 }
 
 /* The conversation beside a canvas and the places a partner works in. */
@@ -118,11 +118,11 @@
 /* Windows: the product's 44px row, its caption buttons at the right end. */
 :root[data-windows-titlebar] .mock-window { border-radius:8px }
 :root[data-windows-titlebar] .mock-window .side-rail { padding-top:44px }
-:root[data-windows-titlebar] .mock-main { grid-template-rows:44px minmax(0,1fr) }
+:root[data-windows-titlebar] :is(.mock-main,.mock-assets-in) { grid-template-rows:44px minmax(0,1fr) }
 :root[data-windows-titlebar] .mock-collapse { left:12px; top:8px }
 :root[data-windows-titlebar] .mock-icons.vora-segmented { top:8px }
-:root[data-windows-titlebar] .content-band.mock-band { padding-right:142px }
-:root[data-windows-titlebar] .is-collapsed .mock-band { padding-left:44px }
+:root[data-windows-titlebar] :is(.mock-main,.mock-assets[data-open=full]) .content-band.mock-band { padding-right:142px }
+:root[data-windows-titlebar] .is-collapsed :is(.mock-area:not([data-assets]) .mock-main,.mock-assets) .mock-band { padding-left:44px }
 .mock-caption { position:absolute; z-index:4; top:0; right:0; display:flex; height:32px }
 .mock-caption i { display:grid; place-items:center; width:46px }
 .mock-caption i::before { content:""; width:10px; height:1px; background:var(--vora-ink) }
@@ -135,3 +135,48 @@
 .vora-dialog.partner-create { height:min(584px,88dvh) }
 .mock-tasks { grid-row:1/-1; width:100%; height:100%; min-width:0; min-height:0 }
 :root[data-windows-titlebar] .mock-tasks [data-vora-band] { padding-right:142px }
+
+/* 新建画布 is drawn by the website's own styles; here it is only placed, and its composer slot fits this app's composer. */
+.mock-stage > .home-backdrop { z-index:0; height:100% }
+.mock-home { position:relative; display:flex; flex-direction:column; height:100%; padding:0 24px; overflow:hidden auto; scrollbar-width:none }
+.mock-home .home-stage-section { flex:none; margin-block:auto }
+.mock-home .home-stage-composer { height:auto }
+.mock-home .home-stage-composer .mock-dock { width:min(720px,100% - 32px); margin:auto }
+
+/* 资产 slides out of the rail and the page gives way; too narrow for both, it lies over the page. */
+.mock-area { position:relative; display:flex; min-width:0; min-height:0; container:mock-area/inline-size }
+.mock-area > .mock-main { flex:1; min-height:0 }
+.mock-assets { flex:none; width:0; overflow:hidden; opacity:0; transition:width var(--vora-panel-in),opacity var(--vora-panel-in) }
+.mock-assets[data-open] { width:400px; opacity:1 }
+.mock-assets[data-open=full] { width:100% }
+.mock-assets[data-open=full] + .mock-main { visibility:hidden; overflow:hidden }
+.mock-assets-in { display:grid; grid-template-rows:50px minmax(0,1fr); width:100%; min-width:400px; height:100%; padding:0 8px 8px 0 }
+.mock-assets-body { display:flex; flex-direction:column; align-items:flex-start; gap:12px; padding:12px 0 0 }
+.mock-assets-body > :not(.mock-assets-list) { margin:0 12px }
+.mock-find { align-self:stretch; display:flex; align-items:center; gap:8px }
+.mock-find .vora-input { flex:1; min-width:0 }
+.mock-assets-list { align-self:stretch; flex:1; min-height:0 }
+.mock-files { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:12px; margin:0; padding:2px 12px 16px; list-style:none }
+.mock-files li { position:relative }
+.mock-file { position:relative; display:grid; gap:6px; width:100%; padding:0; border:0; background:none; color:var(--vora-ink); font:inherit; font-size:12px; text-align:left; cursor:pointer }
+.mock-file img { width:100%; aspect-ratio:1; object-fit:cover; object-position:50% 20%; border-radius:var(--vora-radius-button); transition:filter var(--vora-duration-feedback) }
+.mock-files li:hover img { filter:brightness(1.08) }
+.mock-file span { display:flex; justify-content:space-between; color:var(--vora-muted) }
+.mock-file small { font-size:12px; color:var(--vora-faint) }
+.mock-file i { position:absolute; top:8px; left:8px; padding:3px 7px; border-radius:var(--vora-radius-full); background:rgb(10 10 12 / .56); color:#fff; font-size:11px; font-style:normal; line-height:1.2 }
+.mock-files li > .vora-button { position:absolute; top:8px; right:8px; width:28px; height:28px; min-height:28px; border-radius:50%; background:var(--vora-elevate); opacity:0 }
+.mock-files li:is(:hover,:focus-within) > .vora-button { opacity:1 }
+.mock-assets-list .nav-rows { margin:0 8px }
+.mock-count { margin-left:auto; color:var(--vora-faint); font-size:12px }
+@container mock-area (width < 820px) {
+  .mock-assets[data-open] { position:absolute; z-index:3; inset:0 auto 0 0; max-width:100%; background:var(--vora-overlay); box-shadow:var(--vora-shadow) }
+}
+@media (prefers-reduced-motion:reduce) { .mock-assets { transition:none } }
+.side-rail .nav-row[aria-expanded=true]:not(.project-head *) { background:var(--vora-hover) }
+.mock-find .vora-input { max-width:360px }
+.mock-home .vora-composer textarea::placeholder, .mock-home textarea::placeholder { color:var(--vora-faint) }
+/* References stand on the stage's lower edge. */
+.mock-home .home-stage-composer:has(.mock-refs) { margin-top:-84px }
+.mock-refs { display:flex; gap:8px; padding:0 }
+.mock-refs img { display:block; width:48px; height:48px; border-radius:var(--vora-radius-button); object-fit:cover; object-position:50% 20%; box-shadow:0 0 0 1px var(--vora-edge-float) }
+.mock-unref.vora-button { position:absolute; top:-6px; right:-6px; width:20px; height:20px; min-height:20px; padding:0; border-radius:50%; background:var(--vora-elevate); box-shadow:0 0 0 1px var(--vora-edge-float) }
