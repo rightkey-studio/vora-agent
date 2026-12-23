@@ -8,7 +8,7 @@ The existing stage layout helpers were adapted from Project AIRI (MIT). The orig
 
 ## Hugeicons
 
-The interface uses `@hugeicons/core-free-icons` 4.2.2 and `@hugeicons/react` 1.1.9 (MIT). See [Hugeicons-LICENSE.md](Hugeicons-LICENSE.md).
+The interface uses `@hugeicons/core-free-icons` 4.4.0 and `@hugeicons/react` 1.1.9 (MIT). See [Hugeicons-LICENSE.md](Hugeicons-LICENSE.md).
 
 ## Mobile media
 
