@@ -5,9 +5,8 @@ import { Button, ScrollArea, Tooltip } from '../../../packages/ui/index.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { pictureSource } from '../../../packages/client-api/canvas.mjs'
 import { Video } from '../workspace/Files.jsx'
-import { Picture } from './Picture.jsx'
+import { Picture, still } from './Picture.jsx'
 
-const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'reduced'
 const STEPS = { ArrowLeft: -1, ArrowUp: -1, KeyA: -1, KeyW: -1, ArrowRight: 1, ArrowDown: 1, KeyD: 1, KeyS: 1 }
 
 function Words({ id, t }) {
@@ -28,7 +27,7 @@ function Still({ tile }) {
   const measure = ({ currentTarget: { naturalWidth, naturalHeight } }) => { if (!ratio && naturalHeight) setRatio(naturalWidth / naturalHeight) }
   return <div className="canvas-viewer-picture" data-viewed="" style={{ '--ratio': ratio ?? 1 }}>
     <Picture asset={tile.asset} size={512} onLoad={measure} />
-    <Picture asset={tile.asset} size={2048} aria-label={tile.name} />
+    <Picture asset={tile.asset} size={2048} over aria-label={tile.name} />
   </div>
 }
 

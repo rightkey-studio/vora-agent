@@ -50,9 +50,8 @@
 .canvas-card-item:not(:hover,:focus-within) > .canvas-card-more:not([data-state=open]) { opacity:0 }
 .canvas-add { display:grid; place-content:center; justify-items:center; gap:8px; color:var(--vora-muted) }
 .canvas-add:hover { background:var(--vora-hover); color:var(--vora-ink) }
-.canvas-card-waiting { background:var(--vora-hover); animation:canvas-breathe 1.6s ease-in-out infinite alternate }
 .canvas-none { color:var(--vora-muted) }
 
 :root[data-windows-titlebar] .canvas-page > .content-band { padding-right:calc(12px + var(--vora-win-caption)) }
-:root[data-motion=reduced] :is(.canvas-waiting,.canvas-card-waiting) { animation:none }
-@media (prefers-reduced-motion:reduce) { .canvas-waiting, .canvas-card-waiting { animation:none } }
+:root[data-motion=reduced] .canvas-waiting { animation:none }
+@media (prefers-reduced-motion:reduce) { .canvas-waiting { animation:none } }

@@ -4,7 +4,6 @@ import { Icon } from '../../../packages/icons/index.jsx'
 import { Picture } from './Picture.jsx'
 
 const GLYPHS = { audio: 'music', text: 'text', subject: 'user', video: 'play' }
-const shown = event => { event.currentTarget.dataset.shown = '' }
 
 /** On a tile's button: its video plays without sound while the pointer rests on it, and goes back to its first picture. */
 export const hoverPlay = {
@@ -38,7 +37,7 @@ export function Face({ tile, size = 512 }) {
   const glyph = <i><Icon name={GLYPHS[type] ?? 'attachment'} size={22} /></i>
   const drawn = asset && type !== 'audio'
   return <span className="canvas-face" data-type={type}>
-    {drawn ? <Picture key={asset.file} asset={asset} size={size} fallback={glyph} style={view ? { objectViewBox: view } : undefined} onLoad={shown} onLoadedData={shown}
+    {drawn ? <Picture key={asset.file} asset={asset} size={size} fallback={glyph} style={view ? { objectViewBox: view } : undefined}
       onLoadedMetadata={({ currentTarget: { duration } }) => { if (duration < Infinity) setMeasured(duration * 1000) }} /> : glyph}
     {(type === 'video' || type === 'audio') && <small aria-hidden="true">{type === 'video' && !durationMs && <Icon name="play" size={10} />}{durationMs ? clock(durationMs) : null}</small>}
     {type === 'image' && files > 1 && <small aria-hidden="true"><Icon name="layers" size={11} />{files}</small>}

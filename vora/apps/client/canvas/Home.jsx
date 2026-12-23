@@ -10,7 +10,7 @@ import { readAttachment, withoutMeta } from '../conversation/session.mjs'
 import { useGeneral } from '../general/index.jsx'
 import { session } from '../account/index.jsx'
 import { CrewPicker } from '../partners/crew.jsx'
-import { Picture } from './Picture.jsx'
+import { Picture, still } from './Picture.jsx'
 import { Face } from './Tile.jsx'
 import { createDelivery, nameFrom, obstacle, withCanvas } from './handover.mjs'
 import { arrange, ratioOf, sideways, stageWidth } from './stage.mjs'
@@ -21,7 +21,6 @@ const NEW = 'new'
 const RUNNING_MS = 10_000
 const request = window.vora.request
 const deliver = createDelivery(request)
-const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 
 export const emptyDraft = () => ({ text: localStorage.getItem('canvasDraft') ?? '', files: [], images: [], references: [], select: null, taken: null })
 
@@ -121,7 +120,7 @@ function Strip({ t, projects, picked, pick, actions, create, all }) {
   const thumb = (id, label, face, open) => <Tooltip key={id} label={label}><button type="button" className="canvas-strip-item" data-new={id === NEW || undefined} aria-label={label} aria-pressed={picked === id}
     onDoubleClick={open} onClick={event => {
       pick(id)
-      event.currentTarget.scrollIntoView({ inline: 'center', block: 'nearest', behavior: reduced.matches ? 'auto' : 'smooth' })
+      event.currentTarget.scrollIntoView({ inline: 'center', block: 'nearest', behavior: still() ? 'auto' : 'smooth' })
     }}>{face}</button></Tooltip>
   return <div className="canvas-strip">
     <Button size="sm" variant="ghost" className="canvas-strip-all" onClick={all}><Icon name="chevronLeft" size={13} />{t.all}</Button>
@@ -285,14 +284,13 @@ export function Home({ lang, state, actions, visible, kept, go, openChat, manage
     node.style.setProperty('--at-y', event.clientY - box.y + 'px')
     if (stage) { node.style.setProperty('--edge-x', event.clientX - stage.x + 'px'); node.style.setProperty('--edge-y', event.clientY - stage.y + 'px') }
   }
-  const still = reduced.matches || document.documentElement.dataset.motion === 'reduced'
   const who = partner?.name ?? 'Agent'
   return <PortalContainer.Provider value={container}><TooltipProvider>
     <header className="content-band"><h1>{t.create}</h1>
       {partner && <div className="canvas-band-end"><CrewPicker id="canvas-crew" lang={lang} side="bottom" agent={false} partners={crew.partners} linked={crew.partners} current={partner} disabled={sending}
         onChoose={crew.choose} onCreate={() => manage({ createPartner: true })} /></div>}
     </header>
-    <div ref={page} className="share-stage canvas-home" data-still={still || undefined} onPointerMove={follow}
+    <div ref={page} className="share-stage canvas-home" data-still={still() || undefined} onPointerMove={follow}
       onDropCapture={event => { if (event.nativeEvent.isTrusted && event.dataTransfer.files.length && !sending) dropping.current = true }}>
       <div className="canvas-ground" aria-hidden="true"><i /><i /><i /></div>
       <div className="canvas-home-scroll"><section className="canvas-home-column" aria-label={t.recent}>

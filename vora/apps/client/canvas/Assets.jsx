@@ -55,7 +55,7 @@ function Wall({ t, state, pages, empty, open, use, lead }) {
           <Face tile={tile} /><span><b>{tile.name}</b>{tile.type === 'subject' && <small>{t.subjectTypes[tile.subject]}</small>}</span></button>
         {use && <Tooltip label={use.has(tile) ? t.unuse : t.use}><Button size="icon" className="canvas-file-use" aria-label={t.use + ' ' + tile.name} aria-pressed={use.has(tile)} onClick={() => use.toggle(tile)}>
           <Icon name={use.has(tile) ? 'check' : 'plus'} size={16} /></Button></Tooltip>}
-      </li>) : Array.from({ length: 6 }, (_, index) => <li key={index} className="canvas-file-waiting" aria-hidden="true" />)}
+      </li>) : Array.from({ length: 6 }, (_, index) => <li key={index} className="canvas-file-waiting canvas-field" aria-hidden="true" />)}
     </ul>
     <div ref={end} className="canvas-files-end">{failed === 'more' && <Button size="sm" onClick={pages.retry}>{t.retry}</Button>}</div>
   </>
