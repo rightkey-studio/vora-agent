@@ -45,12 +45,14 @@ test('UI resource handler denies traversal, escaping links and non-client paths'
   const dir = join(temp.path, 'client')
   mkdirSync(dir)
   writeFileSync(join(dir, 'index.html'), '<title>Vora</title>')
+  writeFileSync(join(dir, 'type.json'), '{}')
   writeFileSync(join(temp.path, 'outside.js'), 'secret')
   symlinkSync(temp.path, join(dir, 'escape'), 'junction')
   const get = path => resource(dir, {}, new Request(new URL(path, entry)))
   const page = await get(entry)
   assert.equal(page.status, 200)
   assert.match(page.headers.get('content-security-policy'), /default-src 'none'/)
+  assert.equal((await get('type.json')).headers.get('content-type'), 'application/json')
   for (const path of ['..%2Foutside.js', 'escape/outside.js', 'https://example.test/', 'preload.cjs', 'index.html?secret']) {
     assert((await get(path)).status >= 400, path)
   }

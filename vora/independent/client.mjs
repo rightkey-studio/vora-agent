@@ -8,7 +8,7 @@ import { workbenchClientPlugin } from '../apps/client/workbench/build.mjs'
 import { winAigcClientPlugin } from '../apps/client/win-aigc/build.mjs'
 import { skillMapClientPlugin } from '../apps/client/skill-map/build.mjs'
 import { build } from 'esbuild'
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 const root = resolve(import.meta.dirname, '..')
@@ -52,6 +52,8 @@ export async function buildClient(directory) {
   copyFileSync(html, join(directory, 'index.html'))
   for (const file of result.outputFiles) writeFileSync(file.path, file.contents)
   copyFileSync(join(root, 'NOTICE'), join(directory, 'NOTICE'))
+  cpSync(join(root, 'packages/theme/live2d/packs'), join(directory, 'live2d'), { recursive: true })
+  copyFileSync(join(root, 'packages/theme/live2d/LICENSE'), join(directory, 'live2d-studio-LICENSE.txt'))
   for (const name of ['xterm', 'addon-fit']) {
     copyFileSync(join(root, 'node_modules/@xterm', name, 'LICENSE'), join(directory, name + '-LICENSE.txt'))
   }

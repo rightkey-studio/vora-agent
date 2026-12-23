@@ -178,6 +178,7 @@ function createSyntheticApp(t, { target = 'mac-arm64', useAsar = false, extraApp
     'apps/client/NOTICE': 'Vora Agent NOTICE\n',
     'apps/client/Apache-2.0.txt': 'Apache License 2.0\n',
     'apps/client/Hugeicons-LICENSE.md': 'MIT\n',
+    'apps/client/live2d-studio-LICENSE.txt': 'MIT\n',
     'apps/client/assets/GoogleSansFlex-OFL.txt': 'OFL 1.1\n',
     'apps/client/assets/IBMPlexMono-OFL.txt': 'OFL 1.1\n',
     ...extraAppFiles,

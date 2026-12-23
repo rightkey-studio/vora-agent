@@ -18,7 +18,9 @@ import { TaskPanel } from './conversation/Work.jsx'
 import { Timeline } from './conversation/Timeline.jsx'
 import './conversation/conversation.css'
 import avatar from '../../packages/theme/assets/brand/vora-agent-avatar.webp'
+import desk from '../../packages/theme/live2d/desk.webp'
 import portrait from '../../packages/theme/assets/brand/vora-agent-portrait.webp'
+import { mountDesk } from '../../packages/theme/live2d/figure.js'
 import { WORDMARK } from '../../packages/theme/wordmark.js'
 import { CrewBadge, CrewHero, CrewPicker, crewMenu } from './partners/crew.jsx'
 import './task.css'
@@ -67,10 +69,19 @@ const labels = {
   },
 }
 
-function Brand() {
+/** Vora at her desk over the wordmark; a low window shows the small portrait instead (task.css). `typed` changing wakes her. */
+function Brand({ live, typed }) {
+  const box = useRef(null), figure = useRef(null)
+  useEffect(() => {
+    if (!live) return
+    figure.current = mountDesk(box.current)
+    return () => { figure.current.stop(); figure.current = null }
+  }, [live])
+  useEffect(() => { figure.current?.wake() }, [typed])
   return <div className="task-brand" role="img" aria-label="Vora Agent">
-    <img className="task-portrait" src={portrait} alt="" draggable={false} />
-    <span className="task-wordmark" dangerouslySetInnerHTML={{ __html: WORDMARK }} />
+    <div ref={box} className="task-desk" aria-hidden="true"><img src={desk} alt="" draggable={false} /></div>
+    <div className="task-lockup"><img className="task-portrait" src={portrait} alt="" draggable={false} />
+      <span className="task-wordmark" dangerouslySetInnerHTML={{ __html: WORDMARK }} /></div>
   </div>
 }
 
@@ -300,7 +311,7 @@ export function Task({ onContext, edits, lang, openProviders, settingsOpen, visi
           </div>
         </ScrollArea>
         {starting && <div className="task-hero">
-          {worker ? <CrewHero key={worker.id} partner={worker} /> : <Brand />}
+          {worker ? <CrewHero key={worker.id} partner={worker} /> : <Brand live={uncovered} typed={text} />}
           <Segmented label={t.mode} disabled={disabled} value={draftProject ? 'project' : 'dialogue'}
             options={[{ value: 'dialogue', label: t.dialogue }, { value: 'project', label: t.project }]}
             onValueChange={mode => mode === 'dialogue' ? startIn() : startInProject()} />

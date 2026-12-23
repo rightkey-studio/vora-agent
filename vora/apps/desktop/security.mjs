@@ -49,7 +49,7 @@ export function bounds(state, displays) {
 }
 
 const types = new Map(Object.entries({
-  html: 'text/html', css: 'text/css', mjs: 'text/javascript', js: 'text/javascript',
+  html: 'text/html', css: 'text/css', mjs: 'text/javascript', js: 'text/javascript', json: 'application/json',
   png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', svg: 'image/svg+xml',
   ico: 'image/x-icon', ttf: 'font/ttf', woff2: 'font/woff2', woff: 'font/woff',
 }))

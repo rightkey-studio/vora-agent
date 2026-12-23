@@ -44,11 +44,12 @@ const BUILD_ROOT = join(VORA_ROOT, '.build')
 // Only exclude README markdown; runtime code reads non-README markdown such as partner soul seeds.
 const EXCLUDED_APP_BASENAME = /(?:\.test\.mjs|^README(?:\.[A-Za-z-]+)?\.md$|\.d\.mts|^(?:.*-)?smoke\.mjs$|^integration\.mjs$|^node_modules$|\.m$)/u
 const isExcludedAppFile = name => EXCLUDED_APP_BASENAME.test(name)
-/** Page modules that `buildClient` compiles into `apps/client`; the Desktop and Host processes never load them. */
+/** Page modules and art that `buildClient` puts into `apps/client`; the Desktop and Host processes never load them. */
 const CLIENT_SOURCES = new Set([
   ...['avatar', 'client.source', 'credit-iris', 'deepseek-account', 'hero-start', 'menu-highlight', 'model-readiness',
     'model-sources', 'session-store', 'stage-art', 'stage', 'styles'].map(name => `packages/account/${name}.js`),
   'packages/theme/wallpaper.js',
+  'packages/theme/live2d',
 ])
 const CONTENT_NATIVE_TARGETS = { 'mac-arm64': 'darwin-arm64', 'mac-x64': 'darwin-x64', 'win-x64': 'win32-x64' }
 
@@ -276,6 +277,7 @@ export async function stageAppDirectory({ appDir, runtimeDir, version, signed = 
       'NOTICE',
       'Apache-2.0.txt',
       'apps/client/Hugeicons-LICENSE.md',
+      'apps/client/live2d-studio-LICENSE.txt',
       'apps/client/assets/GoogleSansFlex-OFL.txt',
       'apps/client/assets/IBMPlexMono-OFL.txt',
       '../runtime/LICENSE.dsh',

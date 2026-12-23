@@ -8,7 +8,7 @@ import { STAGE_PORTRAIT_URL } from './stage-art.js'
 
 // The stage's memory point (DESIGN.md §11), after Cindy's login art: the mascot dissolving into the page with the
 // stacked wordmark on the dissolve.
-export const BRAND_INNER = `<img class="vora-stage-portrait" src="${STAGE_PORTRAIT_URL}" alt="" draggable="false"><div class="vora-stage-lockup" role="img" aria-label="Vora Agent"><span class="vora-stage-wordmark">${WORDMARK_STACKED}</span></div>`
+export const BRAND_INNER = `<div class="vora-stage-portrait"><img src="${STAGE_PORTRAIT_URL}" alt="" draggable="false"></div><div class="vora-stage-lockup" role="img" aria-label="Vora Agent"><span class="vora-stage-wordmark">${WORDMARK_STACKED}</span></div>`
 
 export const BOOT_TITLE = '正在连接 Vora Agent'
 // The stage holds at least this long from the page's start, so the brand does not flash past a returning user.
@@ -25,7 +25,10 @@ export const STAGE_CSS = `
    short window shrinks the art instead of scrolling the panel away. It dissolves downward into the page; the lockup sits
    on the dissolve, past the point where the white shirt would still fight VORA's white ink in the dark theme. */
 .vora-stage-brand{--stage-portrait-h:clamp(180px,calc((100dvh - 600px) / .7),400px);display:flex;flex-direction:column;align-items:center;width:100%;margin-bottom:-8px}
-.vora-stage-portrait{display:block;flex:none;width:auto;height:var(--stage-portrait-h);aspect-ratio:700/720;-webkit-mask-image:linear-gradient(#000 34%,transparent 78%);mask-image:linear-gradient(#000 34%,transparent 78%);user-select:none;pointer-events:none}
+.vora-stage-portrait{position:relative;flex:none;height:var(--stage-portrait-h);aspect-ratio:700/720;-webkit-mask-image:linear-gradient(#000 34%,transparent 78%);mask-image:linear-gradient(#000 34%,transparent 78%);user-select:none;pointer-events:none}
+/* Her canvas (client.source.js) lies on the picture and draws the same frame, so the change is not seen. */
+.vora-stage-portrait>*{position:absolute;inset:0;display:block;width:100%;height:100%}
+.vora-stage-portrait:not([data-live])>canvas,.vora-stage-portrait[data-live]>img{visibility:hidden}
 .vora-stage-lockup{position:relative;margin-top:calc(var(--stage-portrait-h) * -.3)}
 .vora-stage-wordmark{display:block;color:var(--vora-ink,var(--dsw-alias-label-primary))}
 .vora-stage-wordmark>svg{display:block;width:176px;height:auto}
