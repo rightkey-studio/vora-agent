@@ -35,6 +35,7 @@ for (const kind of ['task', 'partner']) test('typed and composing text survives 
   const { window } = new JSDOM('<div id="root"></div>', { url: 'https://fixture.invalid/', pretendToBeVisual: true, runScripts: 'outside-only' })
   const { document } = window
   t.after(() => { window.dispose?.(); window.close() })
+  window.matchMedia = () => ({ matches: true })
   window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
   const drafts = []
   let sends = 0

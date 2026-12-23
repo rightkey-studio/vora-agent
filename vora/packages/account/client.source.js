@@ -13,6 +13,7 @@ import { MODEL_WAY_GLYPHS, registerHeroStart } from './hero-start.js'
 import { createModelReadiness } from './model-readiness.js'
 import { createCall, createSessionStore } from './session-store.js'
 import { BOOT_MIN_MS, BOOT_TITLE, BRAND_INNER, STAGE_CSS } from './stage.js'
+import { mountSide } from '../theme/live2d/figure.js'
 import { STYLES } from './styles.js'
 
 export const inject = ['slots', 'connection']
@@ -35,8 +36,11 @@ function useSession(store) {
 }
 
 // The brand block is the first frame's markup verbatim (stage.js), so the handover does not move a pixel.
-function StageBrand() {
-  return h('div', { className: 'vora-stage-brand', dangerouslySetInnerHTML: { __html: BRAND_INNER } })
+// She moves once a sign-in view is up: a returning user passes the stage in under a second and never loads her.
+function StageBrand({ live }) {
+  const ref = useRef(null)
+  useEffect(() => live ? mountSide(ref.current.querySelector('.vora-stage-portrait')) : undefined, [live])
+  return h('div', { ref, className: 'vora-stage-brand', dangerouslySetInnerHTML: { __html: BRAND_INNER } })
 }
 
 // While the stage is up, nothing outside it receives keys or focus. Capture-phase listeners on window run before any
@@ -272,7 +276,7 @@ function Stage({ store, state, entering, closing, onClosed }) {
     onAnimationEnd: (event) => { if (closing && event.target === ref.current) onClosed() },
   },
     h('div', { className: 'vora-stage-column' },
-      h(StageBrand),
+      h(StageBrand, { live: SIGN_IN_VIEWS.includes(current) }),
       h('div', { className: 'vora-stage-panel' },
         leaving && view(leaving, { 'data-leaving': '', 'aria-hidden': 'true', onAnimationEnd: (event) => { if (event.target === event.currentTarget) settle() } }),
         view(current, { 'data-entering': swapped ? '' : undefined })),

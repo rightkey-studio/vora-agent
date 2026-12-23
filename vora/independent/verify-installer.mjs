@@ -42,6 +42,7 @@ const CLIENT_LICENSES = [
   'apps/client/NOTICE',
   'apps/client/Apache-2.0.txt',
   'apps/client/Hugeicons-LICENSE.md',
+  'apps/client/live2d-studio-LICENSE.txt',
   'apps/client/assets/GoogleSansFlex-OFL.txt',
   'apps/client/assets/IBMPlexMono-OFL.txt',
 ]

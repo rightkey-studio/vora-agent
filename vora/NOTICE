@@ -34,5 +34,12 @@ its Cindy counterpart and states that it is modified:
   packages/ui/menu-highlight.mjs                     Cindy dropdown-menu-highlight
   packages/account/menu-highlight.js                 Cindy dropdown-menu-highlight
 
+Vora's moving figure is drawn by the rendering engine of live2d-studio,
+bundled into packages/theme/live2d/player.js:
+
+  live2d-studio
+  Copyright (c) 2026 LobeHub
+  Licensed under the MIT License (packages/theme/live2d/LICENSE)
+
 Third-party components bundled by individual packages keep their own notices
 next to them (for example THIRD_PARTY_NOTICES.md and *-LICENSE.md files).
