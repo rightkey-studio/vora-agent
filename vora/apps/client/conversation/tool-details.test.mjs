@@ -15,6 +15,7 @@ import { buildTimeline } from '../../../packages/partners/ui/timeline.js'
 import { ApiError } from '../../../packages/client-api/index.mjs'
 import { displayChat, maskText } from '../../../packages/client-api/tool-details.mjs'
 import { createWorkspaceChanges } from '../../../packages/runtime-adapter/index.mjs'
+import { TooltipProvider } from '../../../packages/partners/ui/controls.js'
 import { WorkItem, WorkspaceChangesCard } from './Cards.mjs'
 
 const secret = 'test-value-never-render'
@@ -228,7 +229,8 @@ test('WorkspaceChangesCard renders per-turn snapshot files and loads per-file di
     return { kind: 'binary', path: 'logo.png', display: 'logo.png' }
   }
   try {
-    flushSync(() => view.render(React.createElement(WorkspaceChangesCard, { summary, chatId: 'c1', lang: 'en', loadDiff })))
+    flushSync(() => view.render(React.createElement(TooltipProvider, null,
+      React.createElement(WorkspaceChangesCard, { summary, chatId: 'c1', lang: 'en', loadDiff }))))
     assert.match(main.textContent, /Workspace changes · 2 files \(\+3 \/ -1\)/)
     assert.equal(main.querySelectorAll('[data-kind="workspace-file"]').length, 0)
     flushSync(() => main.querySelector('.pc-work-head').click())

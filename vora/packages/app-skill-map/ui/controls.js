@@ -25,11 +25,14 @@ export const Button = React.forwardRef(function Button({ variant = 'secondary', 
   busy ? h('span', { className: 'skm-button-spinner' }, h(SpinnerIcon, { className: 'skm-spin' })) : null)
 })
 
+// Focus given back by a closing dialog or menu comes from no other control. It shows no label: the pointer is elsewhere.
+const onFocus = event => { if (!event.relatedTarget) event.preventDefault() }
+
 // Icon-only buttons need a visible hint as well as a name (DESIGN.md §6.6); `keys` shows the shortcut beside it.
-export const IconButton = React.forwardRef(function IconButton({ label, keys, children, className = '', size = 'md', busy = false, side = 'bottom', onClick, ...props }, ref) {
+export const IconButton = React.forwardRef(function IconButton({ label, keys, children, className = '', size = 'md', busy = false, side = 'top', onClick, ...props }, ref) {
   const container = usePortalContainer()
   return h(Tooltip.Root, null,
-    h(Tooltip.Trigger, { asChild: true }, h('button', {
+    h(Tooltip.Trigger, { asChild: true, onFocus }, h('button', {
       ref, type: 'button', className: `skm-icon-button ${className}`.trim(), 'data-size': size, 'aria-label': label,
       'aria-busy': busy || undefined, onClick: busy ? undefined : onClick, ...props,
     }, busy ? h(SpinnerIcon, { className: 'skm-spin' }) : children)),

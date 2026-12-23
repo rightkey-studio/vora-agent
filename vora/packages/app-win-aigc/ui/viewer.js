@@ -2,7 +2,7 @@
 // Does not trap focus across the whole app window so companion conversation stays accessible (KB-018 / KB-305).
 // Clicking the outer scrim closes the viewer (DESIGN.md §6.8).
 import * as React from 'react'
-import { Button, DecodedImage, IconButton, VideoPlayer } from './controls.js'
+import { Button, ClippedText, DecodedImage, IconButton, VideoPlayer } from './controls.js'
 import {
   ChevronDownIcon,
   ChevronLeftIcon,
@@ -142,7 +142,7 @@ export function AssetViewer({
             'data-span': spec.full ? 'full' : undefined,
           },
           h('span', { className: 'wa-spec-label' }, spec.label),
-          h('span', { className: 'wa-spec-value', title: spec.value }, spec.value))))
+          h(ClippedText, { className: 'wa-spec-value', text: spec.value }))))
         : null,
 
       loras.length

@@ -6782,7 +6782,6 @@ function apply(ctx) {
           role: "switch",
           "aria-checked": props.checked,
           "aria-label": props.label,
-          title: props.label,
           className: "dshp-switch",
           disabled: props.disabled === !0,
           onClick: props.onToggle

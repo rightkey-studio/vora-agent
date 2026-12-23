@@ -295,7 +295,7 @@ export function createWorkbenchApp({ call, watchChanges }) {
       onPointerDownCapture: (event) => { lastPress.current = { target: event.target, pointer: true } },
       onKeyDownCapture: (event) => { lastPress.current = { target: event.target, pointer: false } },
     },
-    h(Tooltip.Provider, { delayDuration: 400 },
+    h(Tooltip.Provider, { delayDuration: 150, skipDelayDuration: 500 },
       h(PortalContainer.Provider, { value: root }, h(LastPress.Provider, { value: lastPress }, h(Resolutions.Provider, { value: resolutions }, h(Executors.Provider, { value: executors },
         h(Tabs.Root, { className: 'wb-frame', value: view.page, onValueChange: (page) => changeView({ page }) },
           h('header', { className: 'wb-bar', 'data-window-drag': true, 'data-vora-band': true },

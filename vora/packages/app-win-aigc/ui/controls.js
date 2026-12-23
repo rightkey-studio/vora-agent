@@ -41,14 +41,28 @@ export const Button = React.forwardRef(function Button(
   busy ? h('span', { className: 'wa-button-spinner', 'aria-hidden': true }, h(SpinnerIcon, { className: 'wa-spin' })) : null)
 })
 
+// One line of visible text; its tooltip repeats it only while an ellipsis cuts it off (DESIGN.md §6.6).
+export function ClippedText({ className, text }) {
+  const container = usePortalContainer()
+  const line = React.useRef(null)
+  const [open, setOpen] = React.useState(false)
+  return h(Tooltip.Root, { open, onOpenChange: next => setOpen(next && line.current.scrollWidth > line.current.clientWidth) },
+    h(Tooltip.Trigger, { asChild: true }, h('span', { ref: line, className }, text)),
+    h(Tooltip.Portal, { container },
+      h(Tooltip.Content, { className: 'wa-tooltip', side: 'top', sideOffset: 6, collisionPadding: 8 }, text)))
+}
+
+// Focus given back by a closing dialog or menu comes from no other control. It shows no label: the pointer is elsewhere.
+const onFocus = event => { if (!event.relatedTarget) event.preventDefault() }
+
 // Icon-only button with required Radix Tooltip (DESIGN.md §6.6, U-029).
 export const IconButton = React.forwardRef(function IconButton(
-  { label, keys, children, className = '', size = 'md', busy = false, disabled = false, side = 'bottom', onClick, ...props },
+  { label, keys, children, className = '', size = 'md', busy = false, disabled = false, side = 'top', onClick, ...props },
   ref,
 ) {
   const container = usePortalContainer()
   return h(Tooltip.Root, null,
-    h(Tooltip.Trigger, { asChild: true }, h('button', {
+    h(Tooltip.Trigger, { asChild: true, onFocus }, h('button', {
       ref,
       type: 'button',
       className: `wa-icon-button ${className}`.trim(),

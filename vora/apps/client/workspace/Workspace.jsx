@@ -1,6 +1,6 @@
 /** Conversation-owned tabs. Only closing a tab releases its editor, terminal or guest. */
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Button, Dialog, Input, Tooltip } from '../../../packages/ui/index.jsx'
+import { Button, ClippedText, Dialog, Input, Tooltip } from '../../../packages/ui/index.jsx'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { Folder01Icon, Globe02Icon, TerminalIcon, Wrench01Icon } from '@hugeicons/core-free-icons'
 import { Icon } from '../../../packages/icons/index.jsx'
@@ -165,7 +165,7 @@ function Tabs({ visible, project, projectId, chatId, lang, notify, pageRequest, 
             moving.current = null
           }}>
           <Button role="tab" id={'tab-' + tab.id} aria-selected={tab === current} aria-controls={'page-' + tab.id}
-            variant="ghost" tabIndex={tab === current ? 0 : -1} title={tab.type === 'terminal' ? (project?.path ?? '~') : title(tab)} onClick={() => activate(tab.id)}
+            variant="ghost" tabIndex={tab === current ? 0 : -1} onClick={() => activate(tab.id)}
             onKeyDown={event => {
               if (event.key === 'Delete') return close(tab)
               const count = tabs.length
@@ -178,7 +178,7 @@ function Tabs({ visible, project, projectId, chatId, lang, notify, pageRequest, 
                 document.getElementById('tab-' + tabs[next].id)?.focus()
               }
             }}>
-            <Glyph type={tab.type} /><span>{title(tab)}</span>
+            <Glyph type={tab.type} /><ClippedText text={title(tab)} />
           </Button>
           <Button className="tab-close" variant="ghost" size="icon" aria-label={t.close + ' ' + title(tab)}
             disabled={tab.saving} onClick={() => close(tab)}>

@@ -23,7 +23,7 @@ registerHooks({
 })
 const { act, createElement: h } = await import('react')
 const { createRoot } = await import('react-dom/client')
-const { UIProvider, Composer, Button, Dialog, Input, Message, Select, ToolCard } = await import('./index.jsx')
+const { UIProvider, Composer, Button, ClippedText, Dialog, Input, Message, Select, ToolCard } = await import('./index.jsx')
 
 test('the composer preserves composition and modified Enter and submits ordinary Enter once', async () => {
   const root = createRoot(document.querySelector('main'))
@@ -69,13 +69,45 @@ test('Escape closes the dialog while a tooltip inside it is visible', async () =
   await act(() => root.render(h(UIProvider, null,
     h(Dialog, { open: true, title: '快捷键', closeLabel: '关闭快捷键', onOpenChange: open => changes.push(open) }, '内容'))))
   const close = document.querySelector('[aria-label=关闭快捷键]')
-  await act(() => close.focus())
+  await act(() => {
+    document.querySelector('[role=dialog]').focus()
+    close.focus()
+  })
   const tooltip = document.querySelector('[role=tooltip]')
   assert.match(tooltip.textContent, /关闭快捷键Esc/)
   assert.equal(close.getAttribute('aria-describedby'), tooltip.id)
   await act(() => { close.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })) })
   assert.deepEqual(changes, [false])
   assert.equal(document.querySelector('[role=tooltip]'), null)
+  await act(() => root.unmount())
+})
+
+test('a tooltip repeats visible text only while it is cut off, and stays away from an open popup and a returned focus', async () => {
+  const root = createRoot(document.querySelector('main'))
+  const shown = async (control, from = '#other') => {
+    await act(() => {
+      if (from) document.querySelector(from).focus()
+      control.focus()
+    })
+    const label = document.querySelector('[role=tooltip]')?.textContent ?? null
+    await act(() => control.blur())
+    return label
+  }
+  await act(() => root.render(h(UIProvider, null,
+    h('input', { id: 'other' }),
+    h(ClippedText, { id: 'line', tabIndex: 0, text: '一行文字' }),
+    h(Button, { id: 'more', size: 'icon', 'aria-label': '更多', 'aria-haspopup': 'menu', 'aria-expanded': false }))))
+  const line = document.querySelector('#line')
+  assert.equal(await shown(line), null)
+  Object.defineProperty(line, 'scrollWidth', { value: 200 })
+  Object.defineProperty(line, 'clientWidth', { value: 100 })
+  assert.equal(await shown(line), '一行文字')
+  const more = document.querySelector('#more')
+  assert.equal(await shown(more), '更多')
+  // A closing dialog or menu hands the focus back from no other control.
+  assert.equal(await shown(more, null), null)
+  more.setAttribute('aria-expanded', 'true')
+  assert.equal(await shown(more), null)
   await act(() => root.unmount())
 })
 

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Button, Dialog, Input } from '../../../packages/ui/index.jsx'
+import { Button, ClippedText, Dialog, Input } from '../../../packages/ui/index.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { AvatarCache, PartnerAvatar } from '../../../packages/partners/ui/avatars.js'
 import { LinkChips } from '../partners/parts.jsx'
@@ -143,7 +143,7 @@ export function ProjectDialog({ mode, project, lang, close, notify, avatars, nes
             <Icon name="folder" size={16} absoluteStrokeWidth={false} />
             <div className="project-folder-meta">
               <strong>{item.name}</strong>
-              <small title={item.path}>{item.path}</small>
+              <ClippedText as="small" text={item.path} />
             </div>
             {index === 0
               ? <span className="project-primary-tag">{t.primaryTag}</span>

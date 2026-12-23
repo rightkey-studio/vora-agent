@@ -2,7 +2,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { Button, Dialog, Menu, Message } from '../../../packages/ui/index.jsx'
+import { Button, Dialog, Menu, Message, Tooltip } from '../../../packages/ui/index.jsx'
 import { PartnerAvatar } from '../../../packages/partners/ui/avatars.js'
 import { displayRow, maskText } from '../../../packages/client-api/tool-details.mjs'
 import { buildTimeline } from '../../../packages/partners/ui/timeline.js'
@@ -14,12 +14,15 @@ import { presented, projectFile, saveDeliverable } from './files.mjs'
 import { turnFailure } from './turn-failure.mjs'
 import { turnEdges, workCopy } from './work-text.mjs'
 
+// Where a link leads, unless its own text already says so.
+const target = (address, text) => address === String(text) ? null : address
+
 function Deliverable({ workspace, path, label, t, notify }) {
   const file = projectFile(workspace, path)
-  if (!file) return <span title={path}>{label}</span>
+  if (!file) return <Tooltip label={target(path, label)}><span>{label}</span></Tooltip>
   const request = window.vora.request
   const handle = fn => () => { void fn().catch(() => notify(t.missing)) }
-  return <Menu trigger={<Button variant="ghost" size="sm" className="pc-link" title={file.path}>{label}</Button>} items={[
+  return <Menu tooltip={target(file.path, label)} trigger={<Button variant="ghost" size="sm" className="pc-link">{label}</Button>} items={[
     { label: t.open, onSelect: handle(() => request('project-files/open', file)) },
     { label: t.reveal, onSelect: handle(() => request('project-files/reveal', file)) },
     { label: t.download, onSelect: handle(() => saveDeliverable(request, file)) },
@@ -40,7 +43,7 @@ function MarkdownText({ text, ...props }) {
   const { openLink } = useGeneral()
   return <Markdown skipHtml remarkPlugins={[remarkGfm]} components={{
     a: ({ href, children }) => openLink && /^https?:\/\//iu.test(href)
-      ? <Button variant="ghost" size="sm" className="pc-link" title={href} onClick={() => openLink(href, props.workspace?.id)}>{children}</Button>
+      ? <Tooltip label={target(href, children)}><Button variant="ghost" size="sm" className="pc-link" onClick={() => openLink(href, props.workspace?.id)}>{children}</Button></Tooltip>
       : <Deliverable {...props} path={href} label={children} />,
     img: ({ src, alt }) => <Deliverable {...props} path={src} label={alt || props.t.image} />,
   }}>{text}</Markdown>

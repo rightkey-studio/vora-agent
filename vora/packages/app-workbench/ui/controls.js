@@ -46,12 +46,15 @@ export const Button = React.forwardRef(function Button({ variant = 'secondary', 
   busy ? h('span', { className: 'wb-button-spinner' }, h(SpinnerIcon, { className: 'wb-spin' })) : null)
 })
 
+// Focus given back by a closing dialog or menu comes from no other control. It shows no label: the pointer is elsewhere.
+const onFocus = event => { if (!event.relatedTarget) event.preventDefault() }
+
 // Icon-only buttons need a visible hint as well as a name (DESIGN §6.6).
 export const IconButton = React.forwardRef(function IconButton({ label, children, className = '', size = 'md', ...props }, ref) {
   const container = usePortalContainer()
   return h(Tooltip.Root, null,
-    h(Tooltip.Trigger, { asChild: true }, h('button', { ref, type: 'button', className: `wb-icon-button ${className}`.trim(), 'data-size': size, 'aria-label': label, ...props }, children)),
-    h(Tooltip.Portal, { container }, h(Tooltip.Content, { className: 'wb-tooltip', side: 'bottom', sideOffset: 6, collisionPadding: 8 }, label)))
+    h(Tooltip.Trigger, { asChild: true, onFocus }, h('button', { ref, type: 'button', className: `wb-icon-button ${className}`.trim(), 'data-size': size, 'aria-label': label, ...props }, children)),
+    h(Tooltip.Portal, { container }, h(Tooltip.Content, { className: 'wb-tooltip', side: 'top', sideOffset: 6, collisionPadding: 8 }, label)))
 })
 
 export function Meter({ done, total, label, segments = 12 }) {
@@ -73,7 +76,7 @@ export function Avatar({ executor, decorative = false }) {
   const letter = executors.some((entry) => entry.id === executor) ? [...label][0].toUpperCase() : ''
   if (decorative) return h('span', { className: 'wb-avatar', 'data-executor': tone, 'aria-hidden': true }, letter)
   return h(Tooltip.Root, null,
-    h(Tooltip.Trigger, { asChild: true }, h('span', { className: 'wb-avatar', 'data-executor': tone, role: 'img', 'aria-label': `执行：${label}` }, letter)),
+    h(Tooltip.Trigger, { asChild: true, onFocus }, h('span', { className: 'wb-avatar', 'data-executor': tone, role: 'img', 'aria-label': `执行：${label}` }, letter)),
     h(Tooltip.Portal, { container }, h(Tooltip.Content, { className: 'wb-tooltip', side: 'left', sideOffset: 6, collisionPadding: 8 }, label)))
 }
 
@@ -188,7 +191,7 @@ export function Toggle({ checked, onCheckedChange, disabled = false, ...props })
 export function HelpTip({ label, children }) {
   const container = usePortalContainer()
   return h(Tooltip.Root, null,
-    h(Tooltip.Trigger, { asChild: true }, h('button', { type: 'button', className: 'wb-help', 'aria-label': `${label}的说明` }, h(HelpIcon))),
+    h(Tooltip.Trigger, { asChild: true, onFocus }, h('button', { type: 'button', className: 'wb-help', 'aria-label': `${label}的说明` }, h(HelpIcon))),
     h(Tooltip.Portal, { container }, h(Tooltip.Content, { className: 'wb-tooltip wb-help-tip', side: 'top', align: 'start', sideOffset: 6, collisionPadding: 8 }, children)))
 }
 

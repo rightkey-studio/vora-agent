@@ -116,7 +116,7 @@ textarea.vora-input { min-height: 56px; resize: vertical; }
   font-weight: 500;
   transform-origin: var(--radix-popper-transform-origin);
 }
-.vora-tooltip { display: inline-flex; align-items: center; gap: 8px; line-height: 1.5; }
+.vora-tooltip { display: inline-flex; align-items: center; gap: 8px; line-height: 1.5; overflow-wrap: anywhere; }
 .vora-tooltip kbd { background: color-mix(in srgb, var(--vora-on-primary) 16%, transparent); color: inherit; }
 .vora-scrim { position: fixed; inset: 0; background: var(--vora-scrim); z-index: var(--vora-z-scrim); animation: vora-fade var(--vora-pop-in); }
 .vora-dialog {
