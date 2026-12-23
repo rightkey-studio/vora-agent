@@ -105,6 +105,9 @@ jobs:
       # first on PATH, which reads the drive letter in D:\… as a remote host.
       - name: Package and verify installer
         run: node vora/scripts/package.mjs ${{ matrix.target }} ${{ inputs.signing == 'signed' && '--signed' || '' }}
+      # The checks above ran on the older Web runtime; this one runs on the DSH that was just packaged.
+      - name: Quick replies on the packaged DSH
+        run: node vora/scripts/check-shipped-engine.mjs vora/.build/independent/${{ matrix.target }}/runtime
       - name: Stage on the draft release
         if: startsWith(github.ref, 'refs/tags/v') || inputs.publish
         shell: bash

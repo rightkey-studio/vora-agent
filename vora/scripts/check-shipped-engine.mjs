@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+// Quick replies on the DSH the app ships. The other partner checks run on the older Web runtime (runtime/), and the two
+// lines assemble a session differently. A stub model answers; the runtime is the one packaging builds:
+//   node scripts/check-shipped-engine.mjs [runtime directory]
+// Without a directory it takes this checkout's own build, and is skipped where nothing was packaged.
+const target = { 'darwin-arm64': 'mac-arm64', 'win32-x64': 'win-x64' }[`${process.platform}-${process.arch}`]
+const runtime = resolve(process.argv[2] ?? join(import.meta.dirname, `../.build/independent/${target}/runtime`))
+if (!process.argv[2] && !fs.existsSync(join(runtime, 'boot.mjs'))) {
+  console.log('shipped engine: skipped, no packaged runtime here (npm run dev:mac builds one)')
+  process.exit(0)
+}
+
+const home = fs.realpathSync(fs.mkdtempSync(join(tmpdir(), 'vora-shipped-engine-')))
+const PROVIDER = 'hx-stub'
+fs.writeFileSync(join(home, 'settings.yaml'), `agent-default-model:\n  provider: ${PROVIDER}\n  model: main\n`)
+for (const key of ['DSH_HOME', 'DSH_PLUGINS_HOME']) delete process.env[key]
+
+const boot = pathToFileURL(join(runtime, 'boot.mjs'))
+const { start } = await import(boot)
+const { ctx } = await start({ home })
+const { LlmAdapter } = await import(pathToFileURL(createRequire(boot).resolve('@deepseek-ai/dsh-llm')))
+const { createPartnersHost } = await import('../packages/runtime-adapter/partners-host.mjs')
+
+const flat = message => (message.content ?? []).map(block => block.text ?? '').join('')
+const requests = []
+const said = text => [{ type: 'block-start', index: 0, blockType: 'text' }, { type: 'text-delta', index: 0, text }, { type: 'block-end', index: 0, block: { type: 'text', text } }, { type: 'finish', reason: { kind: 'stop' } }]
+const called = name => [{ type: 'block-start', index: 0, blockType: 'tool-call' }, { type: 'tool-call-delta', index: 0, id: 'call-1', name, argumentsDelta: '{}' }, { type: 'block-end', index: 0, block: { type: 'tool-call', id: 'call-1', name, arguments: '{}' } }, { type: 'finish', reason: { kind: 'tool-calls' } }]
+// What each model says next, in order.
+const script = { quick: [said('hx-你好'), called('start_work'), said('hx-好，我来做')], main: [said('hx-做完了')] }
+class Stub extends LlmAdapter {
+  resolveModel(provider, model) { return Promise.resolve({ provider, id: model, name: model, context: { contextWindow: 200_000 } }) }
+  listModels(provider) { return Promise.resolve(['main', 'quick'].map(id => ({ provider, id, name: id }))) }
+  async *stream({ model, system, messages, tools = [] }) {
+    const own = [system, ...messages.filter(message => message.role === 'system').map(flat)].filter(Boolean).join('\n')
+    // Other requests of the Host, such as a session title, name no partner.
+    const partner = own.includes('hx-伙伴')
+    if (partner) requests.push({ model, system: own, tools: tools.map(tool => tool.name).sort() })
+    yield* (partner && script[model]?.shift()) || said('hx-没有安排')
+  }
+}
+await ctx.plugin({ inject: ['llm'], apply(scope) { scope.llm.registerAdapter([PROVIDER], new Stub()) } })
+
+const partners = createPartnersHost({ ctx, root: join(home, 'partners'), codex: { searchPath: false, appLocations: [] }, antigravity: { env: { PATH: '' }, locations: [], appLocations: [] } })
+const { registry, conductor } = partners
+const route = model => ({ engine: 'dsh', provider: PROVIDER, model })
+const partner = registry.create({ name: 'hx-伙伴', capabilities: { models: [{ ...route('main'), preset: 'standard' }], quick: { enabled: true, route: route('quick') } } })
+const rows = () => registry.messages(registry.get(partner.id).canonicalSessionId)
+const until = async (test, label) => {
+  for (const deadline = Date.now() + 20_000; Date.now() < deadline; await new Promise(done => setTimeout(done, 20))) if (test()) return
+  assert.fail(`timed out waiting for ${label}: ${JSON.stringify(rows().map(row => [row.role, row.content.kind ?? row.content.text]))}`)
+}
+const settled = () => !conductor.replying(partner.id) && !conductor.work(partner.id).length
+
+await conductor.converse(partner.id, { text: 'hx-在吗', clientId: 'one' })
+await until(() => rows().some(row => row.role === 'assistant') && settled(), 'a reply')
+await conductor.converse(partner.id, { text: 'hx-查一下日志', clientId: 'two' })
+await until(() => rows().some(row => row.content.kind === 'work-end') && settled(), 'the task')
+
+assert.deepEqual(rows().filter(row => ['quick-unavailable', 'relay'].includes(row.content.kind)), [], 'the quick model answered every message itself')
+assert.deepEqual(rows().filter(row => row.role === 'assistant').map(row => [row.model, row.content.text]), [['quick', 'hx-你好'], ['quick', 'hx-好，我来做'], ['main', 'hx-做完了']])
+const quick = requests.filter(request => request.model === 'quick')
+assert.equal(quick.length, 3)
+for (const { tools, system } of quick) {
+  assert.deepEqual(tools.filter(name => !/^(?:start_work|add_to_work|stop_work|memory_|history_|self_profile$)/.test(name)), [], 'a session that only talks has the partner\'s tools alone')
+  assert(tools.includes('start_work'))
+  assert.doesNotMatch(system, /DeepSeek Harness|`?present`? to publish/i, 'and reads nothing about the tools it lacks')
+}
+assert(requests.find(request => request.model === 'main').tools.includes('bash'), 'the primary model keeps its work mode')
+
+console.log('shipped engine: quick replies passed')
+await partners.close?.()
+fs.rmSync(home, { recursive: true, force: true, maxRetries: 3 })
+process.exit(0)

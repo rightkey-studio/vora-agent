@@ -32,12 +32,11 @@ export function createPartnersHost({ ctx, root, connectors, mcpTool, codex, anti
     dshEngine = new DshEngine(ctx, { mcpTool })
   }
 
-  const logger = Object.fromEntries(
-    ['debug', 'info', 'warn', 'error'].map(level => [
-      level,
-      (message, fields) => ctx.logger?.[level]?.('partners: %s %o', message, fields ?? {}),
-    ]),
-  )
+  // DSH's product profiles print nothing of `ctx.logger`; what went wrong belongs in the Host's own error output.
+  const logger = Object.fromEntries([
+    ...['debug', 'info'].map(level => [level, (message, fields) => ctx.logger?.[level]?.('partners: %s %o', message, fields ?? {})]),
+    ...['warn', 'error'].map(level => [level, (message, fields) => console[level](`partners: ${message}`, fields ?? '')]),
+  ])
 
   const partners = createPartnersRuntime({
     root,
