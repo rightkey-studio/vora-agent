@@ -87,6 +87,7 @@ export async function resource(directory, workspace, request, supervisor) {
       'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer',
     } })
   } catch (error) {
-    return new Response(null, { status: error?.code === 'INVALID_RANGE' ? 416 : 404 })
+    // A page may ask again after a passing failure, never for a file that is gone.
+    return new Response(null, { status: { INVALID_RANGE: 416, offline: 503, 'vora-unavailable': 503 }[error?.code] ?? 404 })
   }
 }

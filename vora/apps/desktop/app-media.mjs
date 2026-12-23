@@ -66,8 +66,7 @@ export async function appMedia(request, supervisor) {
     cancel: release,
   })
   return new Response(body, { status, headers: {
-    // A cloud address names one file for good, so a page that draws it again need not fetch it again.
-    ...headers, 'cache-control': namespace === 'canvas' ? 'private, max-age=86400, immutable' : 'private, no-store', 'x-content-type-options': 'nosniff',
+    ...headers, 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff',
     'cross-origin-resource-policy': 'same-origin', 'referrer-policy': 'no-referrer',
   } })
 }
