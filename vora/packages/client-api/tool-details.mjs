@@ -47,6 +47,7 @@ export function displayRow(row) {
     return { ...row, content }
   }
   if (row.role === 'thinking' && typeof row.content.text === 'string') return { ...row, content: { ...row.content, text: maskText(row.content.text) } }
+  if (row.role === 'notice' && row.content.work && typeof row.content.text === 'string') return { ...row, content: { ...row.content, text: maskText(row.content.text) } }
   if (row.role === 'approval' || row.role === 'error') return { ...row, content: maskValue(row.content) }
   return row
 }
@@ -63,5 +64,6 @@ export function displayChat(page) {
     return entry
   }) }
   return { ...page, messages: page.messages.map(displayRow),
+    ...(page.work && { work: page.work.map(task => ({ ...task, text: maskText(task.text), ...(task.steps && { steps: task.steps.map(displayRow) }) })) }),
     ...(page.interactions && { interactions: page.interactions.map(interaction) }) }
 }

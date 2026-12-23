@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { buildTimeline } from '../../../packages/partners/ui/timeline.js'
-import { activity, ageText, describeTool, durationText, exploreText, groupSteps, turnEdges, workLabel } from './work-text.mjs'
+import { activity, bareCommand, ageText, describeTool, durationText, exploreText, groupSteps, turnEdges, workLabel } from './work-text.mjs'
 
 const row = (seq, role, content, toolUseId) => ({ id: 'm' + seq, seq, role, content, toolUseId, createdAt: seq * 1000 })
 const use = (seq, name, args) => row(seq, 'tool_use', { name, arguments: args }, 't' + seq)
@@ -28,6 +28,13 @@ test('neighbouring lookups fold together, everything else keeps its own row', ()
   assert.deepEqual(groups.map(step => step.kind), ['explore', 'tool', 'tool'])
   assert.equal(exploreText(groups[0].steps, false), '已查看 2 个文件、1 次搜索')
   assert.equal(exploreText(groups[0].steps, true, 'en'), 'Exploring 2 files, 1 search')
+})
+
+test('a command is named without the shell Codex runs it through', () => {
+  assert.equal(bareCommand(`/bin/zsh -lc 'ls -la'`), 'ls -la')
+  assert.equal(bareCommand(`/bin/zsh -lc "printf '%s\\\\n' 1 >> \\"a b\\""`), `printf '%s\\n' 1 >> "a b"`)
+  assert.equal(bareCommand('npm test'), 'npm test')
+  assert.equal(bareCommand(['ls']), '')
 })
 
 test('finished work states its duration, live work its current step', () => {

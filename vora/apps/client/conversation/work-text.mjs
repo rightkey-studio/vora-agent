@@ -47,6 +47,12 @@ export const toolKind = step => (Object.hasOwn(KINDS, toolName(step)) ? KINDS[to
 
 const text = value => (typeof value === 'string' ? value.trim() : '')
 const oneLine = value => text(value).replace(/\s+/gu, ' ')
+/** Codex runs every command through a login shell and reports it so; only the command inside says anything. */
+export const bareCommand = value => {
+  const [, quote, inner] = /^\S*\/(?:zsh|bash|sh) -l?c (['"])([\s\S]*)\1$/u.exec(text(value)) ?? []
+  if (!quote) return text(value)
+  return quote === '"' ? inner.replace(/\\(["\\$`])/gu, '$1') : inner.replaceAll(`'"'"'`, "'").replaceAll(`'\\''`, "'")
+}
 export const fileName = path => text(path).split(/[\\/]/u).filter(Boolean).at(-1) ?? ''
 
 /** @returns {{verb: string, target: string}} What a call does and to what, in the interface language. */
@@ -54,7 +60,7 @@ export function describeTool(step, running, lang = 'zh') {
   const args = toolArguments(step)
   const kind = toolKind(step)
   const files = Array.isArray(args.changes) ? args.changes.map(change => fileName(change?.path)).filter(Boolean) : []
-  const target = kind === 'run' ? oneLine(args.description) || oneLine(args.command)
+  const target = kind === 'run' ? oneLine(args.description) || oneLine(bareCommand(args.command))
     : kind === 'search' ? oneLine(args.pattern)
       : kind === 'web' ? oneLine(args.query)
         : kind === 'open' ? oneLine(args.url)
@@ -152,6 +158,12 @@ export function turnEdges(items, live, hidden) {
       if (reply) last.add(reply)
       reply = null
       continue
+    }
+    // A finished task answers on its own, whatever was said meanwhile.
+    if (item.message?.content.task) {
+      if (reply) last.add(reply)
+      reply = null
+      started = false
     }
     if (!started && ['work', 'assistant', 'approval', 'question'].includes(item.kind)) {
       first.add(item.key)

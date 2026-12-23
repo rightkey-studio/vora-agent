@@ -31,6 +31,7 @@ export const HANDOFF_REASONS = Object.freeze({
   'project-folders': '项目文件夹已更改',
   'partner-change': '现在由你接着做',
   migration: '对话迁入了伙伴系统',
+  'quick-chat': '以下是你和用户此前的对话',
 })
 
 // Who the timeline belongs to. A partner's main task, and a project task a partner does (`thread`), keep the history
@@ -72,21 +73,38 @@ const textOf = message => (isVoiceCall(message) ? voiceCallText(message.content)
 // A turn starts at a user message and runs until the next one; a stretch of a
 // voice call is a turn of its own. Earlier handoffs, reasoning and other
 // notices are not conversation and are left out. Each reply is told under the
-// name of whoever gave it: a project task may have changed hands.
+// name of whoever gave it: a project task may have changed hands. A task the
+// partner did while it kept talking (quick.js) is a turn of its own, under what
+// was asked for, placed where it ended.
 function turnsOf(messages, current, nobody) {
   const changes = messages.filter(message => message.role === 'agent_switch' && message.content.reason === 'partner-change')
   const nameOf = partner => partner?.name ?? nobody
   let speaker = changes.length ? nameOf(changes[0].content.from) : current
   const turns = []
+  const works = new Map()
   for (const message of messages) {
     if (changes.includes(message)) speaker = nameOf(message.content.to)
     if (isVoiceCall(message)) {
       turns.push({ at: message.createdAt, rows: [message], speaker })
       continue
     }
+    const { work, kind } = message.content
+    if (work) {
+      if (!works.has(work)) works.set(work, { rows: [], speaker })
+      const turn = works.get(work)
+      if (message.role === 'thinking' || message.role === 'notice' && !['work', 'work-note'].includes(kind)) continue
+      turn.rows.push(message.role === 'notice' ? { ...message, role: 'user' } : message)
+      Object.assign(turn, { at: message.createdAt, seq: message.seq })
+      continue
+    }
     if (['agent_switch', 'thinking', 'notice'].includes(message.role)) continue
     if (message.role === 'user' || turns.length === 0 || isVoiceCall(turns.at(-1).rows[0])) turns.push({ at: message.createdAt, rows: [], speaker })
     turns.at(-1).rows.push(message)
+  }
+  for (const turn of works.values()) {
+    if (!turn.rows.length) continue
+    const at = turns.findLastIndex(row => row.rows.at(-1).seq < turn.seq) + 1
+    turns.splice(at, 0, turn)
   }
   return turns.filter(turn => turn.rows.some(row => textOf(row) || row.role === 'tool_use'))
 }

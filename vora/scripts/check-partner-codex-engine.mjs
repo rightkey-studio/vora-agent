@@ -43,7 +43,7 @@ try {
   const { PartnerConductor } = await import('../packages/partners/core/engine/conductor.js')
   const { assertEngine } = await import('../packages/partners/core/engine/interface.js')
   const { withSkill } = await import('../packages/partners/core/engine/capabilities.js')
-  const { CodexEngine, CODEX_ENGINE_ID, CODEX_ISOLATED_THREAD_CONFIG, CODEX_THREAD_POLICIES, instructionsItem } = await import('../packages/partners/core/codex/engine.js')
+  const { CodexEngine, CODEX_CHAT_CONFIG, CODEX_ENGINE_ID, CODEX_ISOLATED_THREAD_CONFIG, CODEX_THREAD_POLICIES, instructionsItem } = await import('../packages/partners/core/codex/engine.js')
   const { IMAGE_SHRINK_BYTES } = await import('../packages/partners/core/engine/turn-input.js')
   const { eventRows } = await import('../packages/partners/session-events.js')
   const { buildTimeline } = await import('../packages/partners/ui/timeline.js')
@@ -579,6 +579,19 @@ try {
   assert.deepEqual(policyOf(permitReloads().at(-1).params), { approvalPolicy: 'never', approvalsReviewer: undefined, sandbox: 'danger-full-access' })
   await permit.close()
 
+  // A session that only talks (quick.js): none of Codex's own tools, nothing to write or approve, the partner's tools
+  // mounted, and never the user's own setup.
+  const talker = registry.create({ name: 'hx-test-快', capabilities: { models: [route], quick: { enabled: true, route: { ...route, reasoningEffort: 'low' } } } })
+  await conductor.converse(talker.id, { text: '在吗', clientId: 'quick-1' })
+  await until(() => !conductor.replying(talker.id) && registry.messages(talker.canonicalSessionId).some(row => row.role === 'assistant'), 'the quick reply')
+  const talking = requests('thread/start').findLast(message => message.params.developerInstructions?.includes('<talking-while-working>')).params
+  assert.deepEqual([talking.approvalPolicy, talking.sandbox, talking.approvalsReviewer, Boolean(talking.baseInstructions)], ['never', 'read-only', undefined, true])
+  assert.deepEqual(Object.entries(CODEX_CHAT_CONFIG).filter(([key, value]) => talking.config[key] !== value), [])
+  assert.deepEqual(Object.entries(CODEX_ISOLATED_THREAD_CONFIG).filter(([key, value]) => talking.config[key] !== value), [])
+  assert(Object.keys(talking.config).some(key => key.startsWith('mcp_servers.vora_partner.')))
+  assert(!('sandboxPolicy' in requests('turn/start').at(-1).params))
+  assert.equal(requests('turn/start').at(-1).params.effort, 'low')
+
   // The auxiliary model (Cindy's oneShot): one reply in a throwaway thread
   // that cannot write, ask or loop, apart from the partner's own thread; a
   // turn still running after its reply, or stopped by the caller, is
@@ -591,13 +604,13 @@ try {
   const lastTurnThread = () => requests('turn/start').at(-1).params.threadId
   const rowsBefore = rows().length
   const partnerThread = registry.session(sessionId).engineSessionId
-  assert.deepEqual(engine.auxiliaryDefault, { provider: 'codex', model: 'gpt-5.4-mini' })
   assert.equal(await conductor.completeText(partner.id, { system: 'hx-辅助规则', prompt: '[plain] 下一句', maxTokens: 96, signal: AbortSignal.timeout(5000) }), '收到：[plain] 下一句')
   const [aux] = auxiliaryThreads().slice(-1)
-  assert.deepEqual(aux.params, { cwd: tmpdir(), model: 'gpt-5.4-mini', approvalPolicy: 'never', sandbox: 'read-only', config: { 'features.goals': false }, developerInstructions: 'hx-辅助规则' })
+  // The partner names no quick model: the small one the account lists.
+  assert.deepEqual(aux.params, { cwd: tmpdir(), model: 'gpt-5.5-mini', approvalPolicy: 'never', sandbox: 'read-only', config: { 'features.goals': false }, developerInstructions: 'hx-辅助规则' })
   const plainThread = lastTurnThread()
   assert.notEqual(plainThread, partnerThread)
-  assert.deepEqual(requests('turn/start').at(-1).params, { threadId: plainThread, input: [{ type: 'text', text: '[plain] 下一句', text_elements: [] }] }, 'no effort for a model without a quiet one')
+  assert.deepEqual(requests('turn/start').at(-1).params, { threadId: plainThread, input: [{ type: 'text', text: '[plain] 下一句', text_elements: [] }], effort: 'minimal' })
   await until(() => released(plainThread), 'the auxiliary thread released')
   assert.equal(rows().length, rowsBefore, 'the partner timeline is untouched')
   assert.equal(registry.session(sessionId).engineSessionId, partnerThread, 'the partner keeps its thread')
@@ -629,7 +642,7 @@ try {
   // Closing: the conductor's sessions end, the engine stops its process and nothing is left running.
   await conductor.close()
   conductor = null
-  assert.equal(requests('thread/unsubscribe').at(-1).params.threadId, replacement)
+  assert(released(replacement))
   // The process exits under an auxiliary turn: the call fails, nothing waits on it.
   await assert.rejects(auxiliary('[crash] 退出', 'gpt-5.5-codex'), { code: 'codex-exited' })
   await engine.shutdown()

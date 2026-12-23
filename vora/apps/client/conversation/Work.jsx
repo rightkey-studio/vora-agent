@@ -1,0 +1,64 @@
+/** What a partner does while it keeps talking: the tasks above the composer, and a finished one in the conversation. */
+import React, { useLayoutEffect, useMemo, useState } from 'react'
+import { IconButton } from '../../../packages/partners/ui/controls.js'
+import { DeleteIcon } from '../../../packages/partners/ui/icons.js'
+import { Icon } from '../../../packages/icons/index.jsx'
+import { DisclosureHead, Doing, Elapsed, ExploreStep, QuoteBlock, ThoughtStep, ToolStep, WorkItem } from './Cards.mjs'
+import { workItem, workNotes } from './work-rows.mjs'
+import { activity, groupSteps } from './work-text.mjs'
+import './work.css'
+
+const copy = {
+  zh: { tasks: '任务', approval: '等你批准', question: '等你回答', queued: '排队中', stop: '停止任务', remove: '删除任务', noted: '收到补充' },
+  en: { tasks: 'Tasks', approval: 'Waiting for your approval', question: 'Waiting for your answer', queued: 'Queued', stop: 'Stop task', remove: 'Delete task', noted: 'Received' },
+}
+// Close enough to the newest message to be reading it.
+const NEAR_END = 280
+
+function Running({ task, lang, transcript, onStop }) {
+  const t = copy[lang]
+  const [open, setOpen] = useState(false)
+  const { steps = [] } = useMemo(() => workItem(task.id, task.steps), [task.steps]) ?? {}
+  const notes = workNotes(task.steps)
+  // The newest message stays in sight when the panel grows.
+  useLayoutEffect(() => {
+    const page = document.getElementById('messages')
+    if (page && page.scrollHeight - page.scrollTop - page.clientHeight < NEAR_END) page.scrollTop = page.scrollHeight
+  }, [open, steps.length, notes.length])
+  const bodyId = 'pc-task-' + task.id
+  const trace = { live: true, transcript, lang, codeView: false }
+  return <li>
+    <div className="pc-queue-item" data-state={task.waiting ? 'waiting' : 'running'}>
+      <DisclosureHead className="pc-task" open={open} controls={bodyId} onToggle={() => setOpen(!open)}>
+        <span className="pc-queue-text">{task.text}</span>
+        <span className="pc-task-now">{task.waiting ? t[task.waiting] : <Doing {...activity(steps, false, lang)} busy />}</span>
+        <Elapsed startedAt={task.startedAt} lang={lang} />
+      </DisclosureHead>
+      <IconButton label={t.stop} onClick={onStop}><Icon name="stop" size={14} /></IconButton>
+    </div>
+    {open && <ol id={bodyId} className="pc-work-body pc-task-steps">
+      {groupSteps(steps).map(step => step.kind === 'explore' ? <ExploreStep key={step.key} steps={step.steps} {...trace} />
+        : step.kind === 'tool' ? <ToolStep key={step.key} step={step} {...trace} />
+          : <ThoughtStep key={step.key} step={step} startedAt={NaN} transcript={transcript} lang={lang} />)}
+      {notes.map(row => <li key={row.id} className="pc-step"><div className="pc-step-head" data-static="true"><Doing verb={t.noted} target={row.content.text} /></div></li>)}
+    </ol>}
+  </li>
+}
+
+/** The task under way, then those that wait for it. */
+export function TaskPanel({ work, lang, transcript, onStop }) {
+  const t = copy[lang]
+  return <section className="pc-queue pc-tasks" aria-label={t.tasks}><ol className="pc-queue-list">
+    {work.map(task => task.startedAt ? <Running key={task.id} {...{ task, lang, transcript }} onStop={() => onStop(task.id)} />
+      : <li key={task.id} className="pc-queue-item" data-state="queued"><span className="pc-queue-text">{task.text}</span><span className="pc-task-now">{t.queued}</span>
+        <IconButton label={t.remove} onClick={() => onStop(task.id)}><DeleteIcon /></IconButton></li>)}
+  </ol></section>
+}
+
+/** What a finished task was asked for, when other things were said since, and how it went. */
+export function TaskResult({ task, lang, store, chatId, transcript, name, onJump }) {
+  return <>
+    {task.quote && <QuoteBlock quote={{ role: 'user', text: task.quote.text }} partnerName={name} onJump={() => onJump(task.quote.messageId)} />}
+    {task.item?.steps.length > 0 && <WorkItem item={task.item} live={false} lang={lang} startOf={() => task.startedAt} transcript={transcript} codeView={false} partnerName={name} store={store} chatId={chatId} />}
+  </>
+}

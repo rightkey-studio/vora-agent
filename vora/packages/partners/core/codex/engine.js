@@ -104,8 +104,24 @@ export const CODEX_ISOLATED_THREAD_CONFIG = Object.freeze({
   'memories.use_memories': false,
   'memories.generate_memories': false,
 })
+// A thread that only talks (interface.js `chatOnly`) has none of what Codex
+// brings to do things with, and cannot write or ask. Its patch tool has no
+// switch and is refused by the sandbox.
+export const CODEX_CHAT_CONFIG = Object.freeze({
+  web_search: 'disabled',
+  ...Object.fromEntries(['shell_tool', 'unified_exec', 'view_image', 'image_generation', 'goals', 'multi_agent', 'browser_use', 'computer_use', 'sleep_tool'].map(name => [`features.${name}`, false])),
+})
+// Codex's own instructions are for an agent that codes and reports as it goes; a thread that only talks follows its
+// developer instructions alone.
+const CHAT_BASE_INSTRUCTIONS = '你在和一位用户聊天。你是谁、怎样说话、能用哪些工具，都按开发者消息来。用用户的语言回答。'
+const CHAT_POLICY = Object.freeze({ approvalPolicy: 'never', sandbox: 'read-only' })
 // A config key segment as Codex reads it: bare when it can be, quoted otherwise.
 const configSegment = name => (/^[A-Za-z0-9_-]+$/.test(name) ? name : `"${name.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`)
+// The families quick enough to talk with, the most reliable first; the list names the newest of each first. Which models
+// an account has changes with its plan and over time, so none is named. With gpt-6.2-sol every one of 34 everyday
+// messages went where it should (2026-12-23); gpt-6-luna was no faster and at times said it had stopped a task without
+// doing so.
+const SMALL_FAMILIES = Object.freeze([/-sol$/, /-mini$/, /-luna$/])
 // The efforts with which a Codex model does not reason, the first one it has.
 const QUIET_EFFORTS = Object.freeze(['none', 'minimal'])
 // Cindy's auxiliary thread: nothing to approve, nothing to write, no native Goal loop.
@@ -383,7 +399,7 @@ class CodexEngineHandle {
     if (this.stoppedBeforeStart(turn)) return
     const route = await this.engine.runningRoute(this.spec.currentRoute())
     // A thread that never had a turn cannot be loaded again (load), so a mode or folder chosen since it opened goes with the turn.
-    const policy = await this.engine.policy(this.spec.currentRoute())
+    const policy = await this.engine.policyFor(this.spec)
     const roots = this.spec.writableRoots()
     const context = this.context
     const items = [...(context ? [text(context)] : []), text(clockText(input.timeZone)), ...withFiles(words, input.staged?.files ?? []), ...(input.staged?.images ?? [])]
@@ -801,7 +817,7 @@ export class CodexEngine {
   // mounts MCP servers. Its sub-agents are an experimental feature this
   // engine neither turns on nor shows, so it does not claim them.
   capabilities = Object.freeze({ steer: true, imageInput: true, nativeCompaction: true, nativeSubagents: false, mcp: true })
-  // Cindy's default auxiliary Codex model (utility profile `codex-gpt-5.4-mini`).
+  // What Vora's Apps run on before a model is chosen; quick replies take the listing's `small` instead (catalog).
   auxiliaryDefault = Object.freeze({ provider: CODEX_SOURCE.id, model: 'gpt-5.4-mini' })
 
   /**
@@ -844,21 +860,22 @@ export class CodexEngine {
   // The thread's settings; `route` mounts the partner's tools.
   async threadParams(spec, extra, route) {
     const instructions = partnerInstructions(spec.prompt())
-    const [skills, isolation, { model }, policy] = await Promise.all([this.skillsConfig(spec), this.isolationConfig(spec), this.runningRoute(spec.route), this.policy(spec.currentRoute())])
+    const [skills, isolation, { model }, policy] = await Promise.all([this.skillsConfig(spec), this.isolationConfig(spec), this.runningRoute(spec.route), this.policyFor(spec)])
     const roots = spec.writableRoots()
-    const config = { ...CODEX_THREAD_FEATURES, ...isolation, ...(roots.length ? { [WRITABLE_ROOTS]: roots } : {}), ...(skills ? { 'skills.config': skills } : {}), ...route?.threadConfig() }
+    const config = { ...(spec.chatOnly ? CODEX_CHAT_CONFIG : CODEX_THREAD_FEATURES), ...isolation, ...(roots.length ? { [WRITABLE_ROOTS]: roots } : {}), ...(skills ? { 'skills.config': skills } : {}), ...route?.threadConfig() }
     return {
       ...extra, cwd: spec.workingDir, ...policy,
       ...(model ? { model } : {}),
+      ...(spec.chatOnly ? { baseInstructions: CHAT_BASE_INSTRUCTIONS } : {}),
       ...(instructions ? { developerInstructions: instructions } : {}),
       ...(Object.keys(config).length ? { config } : {}),
     }
   }
 
   // The overrides that leave the user's own Codex setup out of a thread, unless
-  // the user keeps it. Only the names of the user's MCP servers are read.
-  async isolationConfig({ workingDir }) {
-    if (this.ownConfig()) return {}
+  // the user keeps it; one that only talks never has it. Only the names of the user's MCP servers are read.
+  async isolationConfig({ workingDir, chatOnly }) {
+    if (this.ownConfig() && !chatOnly) return {}
     const response = await this.host.request(Method.ConfigRead, { cwd: workingDir, includeLayers: false }, { timeoutMs: this.timeouts.catalog })
     const servers = Object.keys(response?.config?.mcp_servers ?? {}).filter(name => name !== PARTNER_MCP_SERVER)
     return { ...CODEX_ISOLATED_THREAD_CONFIG, ...Object.fromEntries(servers.map(name => [`mcp_servers.${configSegment(name)}.enabled`, false])) }
@@ -996,9 +1013,11 @@ export class CodexEngine {
       if (!account && requiresOpenaiAuth !== false) return { sources: [], fallback: null, failures: [this.signedOut] }
       const models = await this.listModels()
       const fallback = this.defaultOf(models)
+      const small = SMALL_FAMILIES.map(family => models.find(model => family.test(model.model))).find(Boolean)
       return {
         sources: [{ ...CODEX_SOURCE, models: models.map(model => ({ id: model.model, name: model.displayName || model.model, ...(model.description ? { description: model.description } : {}) })) }],
         fallback: fallback ? { provider: CODEX_SOURCE.id, model: fallback.model } : null,
+        ...(small ? { small: { provider: CODEX_SOURCE.id, model: small.model } } : {}),
         failures: [],
       }
     } catch (error) {
@@ -1030,6 +1049,10 @@ export class CodexEngine {
   /** The approval policy and sandbox of the route's permission mode, among the modes offered now. */
   async policy(route) {
     return CODEX_THREAD_POLICIES[permissionOf(route, await this.permissionModes())]
+  }
+
+  async policyFor(spec) {
+    return spec.chatOnly ? CHAT_POLICY : this.policy(spec.currentRoute())
   }
 
   // What the slash palette offers for the working directory (Cindy); any of

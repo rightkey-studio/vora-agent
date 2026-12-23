@@ -33,9 +33,11 @@ export class PartnerFeed {
   push(channel, event) {
     const { streaming } = channel
     if (event.type === 'delta') streaming[event.block === 'reasoning' ? 'reasoning' : 'text'] += event.text
+    // What a task under way adds is no part of the reply being streamed (quick.js).
+    else if (event.type === 'message' && event.message.content.work) { /* nothing streamed ends */ }
     else if (event.type === 'message' && event.message.role === 'assistant') streaming.text = ''
     else if (event.type === 'message' && event.message.role === 'thinking') streaming.reasoning = ''
-    else if (event.type === 'turn-end' || event.type === 'assigned') Object.assign(streaming, { text: '', reasoning: '' })
+    else if (event.type === 'turn-end' || event.type === 'quick' && !event.running || event.type === 'assigned') Object.assign(streaming, { text: '', reasoning: '' })
     channel.last += 1
     channel.events.push({ seq: channel.last, event })
     if (channel.events.length > this.capacity) {

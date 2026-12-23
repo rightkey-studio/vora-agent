@@ -241,11 +241,28 @@ class DshEngineHandle {
     this.agentTools = agentCtx.tools
     this.mountTools()
     this.composeSkills(agentCtx)
+    if (this.spec.chatOnly) this.keepOwnTools(agentCtx)
     if (this.spec.projectId) return
     agentCtx.on('agent/pre-step', async (_payload, next) => {
       const decision = await next()
       if (decision.kind !== 'enter') return decision
       return { ...decision, messages: decision.messages.filter(message => !isGlobalMemory(message)) }
+    }, { prepend: true })
+  }
+
+  // A session that only talks has the partner's tools and no other. A restriction covers what the session inherits but
+  // not what a plugin registers in its own scope, as DSH does with `subagent` once the Agent is announced, so the model
+  // is shown only the partner's tools and a call to any other is refused.
+  keepOwnTools(agentCtx) {
+    agentCtx.tools.restrict({ allow: [] })
+    agentCtx.tools.guard(exec => (this.mountedTools.has(exec.name) ? undefined : '这个对话里没有这个工具'))
+    agentCtx.on('system-prompt/assemble', async (_assembly, _context, next) => {
+      const assembly = await next()
+      return {
+        ...assembly,
+        sections: assembly.sections.filter(section => !section.name.startsWith('tool:')),
+        tools: assembly.tools.filter(tool => this.mountedTools.has(tool.name)),
+      }
     }, { prepend: true })
   }
 

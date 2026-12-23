@@ -2,12 +2,13 @@ import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { FILES_PER_INPUT, IMAGE_MAX_BYTES, IMAGES_PER_INPUT, imageMediaType, readImageFile } from '../partners/attachments.js'
 import { PartnerError } from '../partners/errors.js'
-import { auxiliaryRoute, disabledApps, disabledConnectors, disabledSkills, primaryRoute, storedRoute } from './capabilities.js'
+import { disabledApps, disabledConnectors, disabledSkills, primaryRoute, quickModel, storedRoute } from './capabilities.js'
 import { PERMISSION_ASK, PERMISSION_FULL, PERMISSION_MODES, permissionOf } from './permissions.js'
 import { buildHandoff } from './handoff.js'
 import { assertEngine } from './interface.js'
 import { ProductCapabilities } from './products.js'
 import { composePartnerPrompt, composeProjectPrompt, partnerPromptParts } from './prompt.js'
+import { LEAD_MESSAGES, QuickLane, handedContent, quickChatLead, stoppedWorkLead } from './quick.js'
 import { inputTimeZone } from './time-zone.js'
 import { partnerTools } from './tools.js'
 import { NO_CONNECTORS } from './connectors.js'
@@ -31,6 +32,8 @@ const TASK_ENGINE_FILES = 'engine-files'
 const UNTITLED_TASK = '新任务'
 // The arguments a request for approval shows, enough to know what would change.
 const APPROVAL_ARGUMENTS_MAX = 400
+// How many of a running task's newest steps are read at once.
+const WORK_STEPS = 200
 
 // Why a queue holds, as `queue()` reports it.
 export const QUEUE_HOLDS = Object.freeze({
@@ -54,6 +57,9 @@ export const QUEUE_HOLDS = Object.freeze({
 // restarts treat every input the same way (partners-plan §10.1). What makes a
 // partner (identity, memory, its tools and skills, a configured route) is
 // left out of a task no partner does.
+// In a partner's own chat the user may have a quick model answer (quick.js):
+// a turn then works on a task it handed over, and every row it leaves carries
+// that task's ID (`state.work`).
 export class PartnerConductor {
   /**
    * @param {object} options
@@ -69,9 +75,13 @@ export class PartnerConductor {
    *   registered, by which the user knows them. A host without a registry has none.
    * @param {ProductCapabilities} [options.products] - what the built-in Apps and product plugins give the partners.
    * @param {import('./connectors.js').PartnerConnectors} [options.connectors] - the services the user connected.
+   * @param {{ silenceMs?: number, offMs?: number }} [options.quickTiming] - when the primary model answers for the quick one (quick.js).
    */
-  constructor({ registry, engines = [], unavailable = () => null, defaultRoute, rules, report = (error, context) => console.error(`伙伴运行时：${context}`, error), editHoldMs = EDIT_HOLD_MS, projects = { list: () => [] }, products = new ProductCapabilities(), connectors = NO_CONNECTORS }) {
+  constructor({ registry, engines = [], unavailable = () => null, defaultRoute, rules, report = (error, context) => console.error(`伙伴运行时：${context}`, error), editHoldMs = EDIT_HOLD_MS, projects = { list: () => [] }, products = new ProductCapabilities(), connectors = NO_CONNECTORS, quickTiming = {} }) {
     this.registry = registry
+    this.quickTiming = quickTiming
+    // partnerId → the quick model's side of its chat, while this Host has used it.
+    this.lanes = new Map()
     this.projects = projects
     // The settings' write service, attached once it exists; through it a partner changes itself (self-tools.js).
     this.settings = null
@@ -150,6 +160,7 @@ export class PartnerConductor {
     const id = assertEngine(engine).id
     if (this.engines.has(id)) throw new PartnerError('engine-exists', `引擎 ${id} 已经接入`)
     this.engines.set(id, engine)
+    for (const lane of this.lanes.values()) lane.changed()
   }
 
   // An engine leaves (the host withdrew an interface it needs): its live
@@ -157,6 +168,10 @@ export class PartnerConductor {
   // when it is back. Inputs sent meanwhile are refused, not queued.
   detachEngine(id) {
     if (!this.engines.delete(id)) return Promise.resolve()
+    for (const lane of this.lanes.values()) {
+      lane.changed()
+      if (lane.route?.engine === id) lane.drop()
+    }
     const states = [...this.live.values()].filter(state => this.routeOf(state).engine === id)
     for (const state of states) {
       this.live.delete(state.sessionId)
@@ -203,7 +218,7 @@ export class PartnerConductor {
     const session = this.registry.session(this.sessionOf(chatId))
     const existing = this.live.get(session.id)
     if (existing) return existing
-    const state = { chatId, partnerId: session.partnerId, task: session.taskKind !== null, sessionId: session.id, handle: null, token: null, busy: false, rebuilding: null, interactions: new Map(), approvals: new Map(), steering: new Map(), steers: Promise.resolve(), failureStreak: 0, completedSeq: null }
+    const state = { chatId, partnerId: session.partnerId, task: session.taskKind !== null, sessionId: session.id, handle: null, token: null, busy: false, turn: null, work: null, rebuilding: null, interactions: new Map(), approvals: new Map(), steering: new Map(), steers: Promise.resolve(), failureStreak: 0, completedSeq: null }
     const target = this.pendingSwitch(session)
     if (session.engineSessionId && target && !this.engines.has(session.engine)) {
       // The engine the session ran on is gone, and the user chose another: it opens there now.
@@ -216,7 +231,7 @@ export class PartnerConductor {
         if (error?.code !== 'native-missing') throw error
         await this.replaceNative(state, 'native-session-recovery')
       }
-    } else if (this.registry.messages(session.id).length > 0 && !this.registry.pendingHandoff(session.id)) {
+    } else if (this.registry.messages(session.id).some(message => ['user', 'assistant'].includes(message.role) && !message.content.quick) && !this.registry.pendingHandoff(session.id)) {
       await this.replaceNative(state, 'migration')
     } else {
       const route = this.routeFor(session)
@@ -523,6 +538,184 @@ export class PartnerConductor {
     return { clientId, duplicate }
   }
 
+  // What the user writes in a chat. With quick replies on, the message enters
+  // the timeline at once and the quick model answers it; else it is sent.
+  async converse(chatId, input) {
+    if (!this.quickActive(chatId)) return this.send(chatId, input)
+    const { text, images, files, quote, timeZone, clientId = randomUUID() } = input
+    const zone = inputTimeZone(timeZone)
+    const sessionId = this.sessionOf(chatId)
+    if (this.registry.findMessage(sessionId, clientId)) return { clientId, duplicate: true }
+    const content = { ...this.inputContent(chatId, sessionId, { text, images, files, quote }), quick: true }
+    const message = this.registry.appendMessage(sessionId, { clientId, role: 'user', content, source: 'user' })
+    this.emit(chatId, { type: 'message', message })
+    // Ready by the time there is something to do; a failure shows when there is.
+    this.open(chatId).catch(error => this.report(error, '打开主模型的会话失败'))
+    this.lane(chatId).take(message, zone)
+    return { clientId, duplicate: false }
+  }
+
+  lane(partnerId) {
+    let lane = this.lanes.get(partnerId)
+    if (!lane || lane.closed) this.lanes.set(partnerId, lane = new QuickLane(this, partnerId, this.quickTiming))
+    return lane
+  }
+
+  // Whether the quick model answers what the user writes next. An ordinary turn
+  // under way or waiting (a voice task, one from before the switch) comes first.
+  quickActive(chatId) {
+    if (this.closed || this.registry.isTask(chatId) || !quickModel(this.registry.capabilities(chatId)).enabled) return false
+    const { status, sessionId } = this.chat(chatId)
+    if (!SENDABLE_STATUSES.has(status) || !sessionId || this.lanes.get(chatId)?.off) return false
+    if (!this.engines.has(this.nextRoute(this.registry.session(sessionId)).engine)) return false
+    const { inputs } = this.registry.queue(sessionId)
+    return inputs.every(input => input.content.handed) && (!this.turnUnderWay(this.liveOf(chatId)) || this.onWork(chatId))
+  }
+
+  turnUnderWay(state) {
+    return Boolean(state && (state.busy || state.rebuilding || state.handle?.running))
+  }
+
+  // Whether what the primary model is busy with is a task, one still being delivered included.
+  onWork(chatId) {
+    const state = this.liveOf(chatId)
+    if (!this.turnUnderWay(state)) return false
+    return state.turn === 'work' || Boolean(state.turn === null && this.registry.queue(state.sessionId).inputs[0]?.content.handed)
+  }
+
+  // Whether the chat is being answered: by the quick model, or by an ordinary turn. A task under way is not a reply.
+  replying(chatId) {
+    return Boolean(this.lanes.get(chatId)?.busy) || this.turnUnderWay(this.liveOf(chatId)) && !this.onWork(chatId)
+  }
+
+  runningWork(chatId) {
+    return this.liveOf(chatId)?.work ?? null
+  }
+
+  // The tasks of a chat: the one under way with its newest steps, then those that wait for it. A queue on hold shows
+  // what waits itself, with the way to go on.
+  work(chatId) {
+    const state = this.liveOf(chatId)
+    const { paused, inputs } = this.registry.queue(this.sessionIdOf(chatId))
+    const kinds = [...(state?.interactions.values() ?? [])].map(interaction => interaction.kind)
+    const waiting = kinds.includes('approval') ? 'approval' : kinds.length ? 'question' : null
+    return [
+      ...(state?.work ? [{ ...state.work, waiting, steps: this.registry.workRows(state.sessionId, state.work.id, WORK_STEPS).filter(row => row.content.kind !== 'work') }] : []),
+      ...(paused ? [] : inputs.filter(input => input.content.handed && !state?.steering.has(input.id)).map(input => ({ id: input.id, text: input.content.handed.text, messageId: input.content.handed.messageIds.at(-1) }))),
+    ]
+  }
+
+  // The quick model found something to do in these messages: they wait for the primary model like any input.
+  startWork(partnerId, batch) {
+    const sessionId = this.sessionIdOf(partnerId)
+    const { ahead, paused } = this.handOver(partnerId, sessionId, batch)
+    if (paused) return { started: false, note: '前面有暂停的事，这件排在它们后面。告诉用户点「继续发送」才会接着做。' }
+    return ahead ? { started: false, note: `前面还有 ${ahead} 件，做完就轮到这件。现在简短回应用户。` } : { started: true, note: '已经开始做。现在简短回应用户。' }
+  }
+
+  handOver(partnerId, sessionId, batch, { next = false } = {}) {
+    const { messageIds, shown, content } = handedContent(batch.map(({ message }) => message), modelText)
+    const { input } = this.registry.enqueueInput(sessionId, { clientId: `work:${randomUUID()}`, content: { ...content, handed: { messageIds, text: shown } }, timeZone: batch.at(-1).timeZone, next })
+    const queue = this.registry.queue(sessionId)
+    // As in send(): with nothing else held back, the user is carrying on.
+    if (queue.paused && queue.inputs.length === 1) this.setPaused(sessionId, false)
+    const ahead = queue.inputs.findIndex(row => row.id === input.id) + (this.onWork(partnerId) && this.runningWork(partnerId) ? 1 : 0)
+    this.emit(partnerId, { type: 'queue', queue: this.queue(partnerId) })
+    this.pumpChat(partnerId, sessionId)
+    return { input, ahead, paused: this.registry.queue(sessionId).paused }
+  }
+
+  // Sends on what waits, opening the session first if it is not. One that cannot open holds the queue and says why.
+  pumpChat(chatId, sessionId) {
+    const state = this.liveOf(chatId)
+    if (state) return this.pump(state)
+    this.open(chatId).then(opened => this.pump(opened), error => {
+      this.report(error, '打开主模型的会话失败')
+      const route = this.routeFor(this.registry.session(sessionId))
+      this.appendEvent({ chatId, sessionId }, route, { clientId: `send-failed:${randomUUID()}`, role: 'error', content: { kind: 'send-failed', clientId: null, message: error?.message ?? String(error) } })
+      this.setQueueHold(chatId, sessionId, true, QUEUE_HOLDS.deliveryFailed)
+    })
+  }
+
+  // The user said more about the task under way. An engine that takes nothing into a running turn does it right after.
+  addToWork(partnerId, batch) {
+    const state = this.liveOf(partnerId)
+    if (!state?.work) throw new PartnerError('no-work', '现在没有正在做的事。要做就用 start_work')
+    const { input } = this.handOver(partnerId, state.sessionId, batch, { next: true })
+    if (!this.canSteer(state)) return { added: false, note: '这件做完后会接着处理这条补充。现在简短回应用户。' }
+    this.steerQueued(partnerId, input.id).catch(error => this.report(error, '补充没有送达'))
+    return { added: true, note: '补充已经带到。现在简短回应用户。' }
+  }
+
+  // Stops a task by its place in what the quick model was told: 0 is the one under way.
+  async stopWorkAt(partnerId, index) {
+    const sessionId = this.sessionIdOf(partnerId)
+    const waiting = this.registry.queue(sessionId).inputs.filter(input => input.content.handed && !this.isSteering(sessionId, input.id))
+    const task = index === 0 ? this.runningWork(partnerId) : waiting[index - 1] && { id: waiting[index - 1].id, text: waiting[index - 1].content.handed.text }
+    if (!task) throw new PartnerError('no-work', index === 0 ? '现在没有正在做的事' : '没有排在这个位置的事')
+    await this.stopWork(partnerId, task.id)
+    return { stopped: task.text }
+  }
+
+  // The user's stop on one task; the others go on.
+  async stopWork(chatId, workId) {
+    if (this.runningWork(chatId)?.id === workId) return { stopped: (await this.interrupt(chatId, { holdQueue: false })).interrupted }
+    return { stopped: this.removeQueued(chatId, workId).removed }
+  }
+
+  // The primary model answers messages the quick one could not. While it is on a task they wait as one.
+  takeOver(partnerId, batch, tell) {
+    const sessionId = this.sessionIdOf(partnerId)
+    const route = this.routeFor(this.registry.session(sessionId))
+    if (tell) this.appendEvent({ chatId: partnerId, sessionId }, route, { clientId: `quick-unavailable:${randomUUID()}`, role: 'notice', source: 'host', content: { kind: 'quick-unavailable', quick: true } })
+    if (this.onWork(partnerId) || this.registry.queue(sessionId).inputs.length) {
+      this.handOver(partnerId, sessionId, batch)
+      return
+    }
+    const { messageIds, content } = handedContent(batch.map(({ message }) => message), modelText)
+    this.registry.enqueueInput(sessionId, { clientId: `relay:${randomUUID()}`, content: { ...content, relay: { messageIds } }, timeZone: batch.at(-1).timeZone })
+    if (this.registry.queue(sessionId).paused) this.setPaused(sessionId, false)
+    this.pumpChat(partnerId, sessionId)
+  }
+
+  // A row of the quick model's turn.
+  appendQuick(partnerId, route, { content, ...row }) {
+    this.appendEvent({ chatId: partnerId, sessionId: this.sessionIdOf(partnerId) }, route, { ...row, content: { ...content, quick: true } })
+  }
+
+  quickAnswered(partnerId) {
+    const state = this.liveOf(partnerId)
+    if (state) state.completedSeq = this.latestSeq(state.sessionId)
+  }
+
+  // The quick model is done for now: an ordinary input that waited for it goes.
+  quickIdle(partnerId) {
+    const state = this.liveOf(partnerId)
+    if (state) this.pump(state)
+  }
+
+  quickChanged(partnerId) {
+    this.lanes.get(partnerId)?.changed()
+  }
+
+  dropLane(partnerId) {
+    const lane = this.lanes.get(partnerId)
+    this.lanes.delete(partnerId)
+    return lane?.stop() ?? false
+  }
+
+  // What the partner can do beyond talking, by the names the user knows it under.
+  abilities(partnerId) {
+    const off = { apps: this.disabledApps(partnerId), connectors: this.disabledConnectors(partnerId) }
+    return {
+      apps: this.products.list().filter(app => !off.apps.includes(app.id)).map(app => app.name),
+      connectors: this.connectors.list().filter(row => !off.connectors.includes(row.id)).map(row => row.name),
+      skills: this.skillSet(partnerId).enabled.map(skill => skill.name),
+    }
+  }
+
+  words(content) { return modelText(content) }
+
   // Holding or resuming a queue, with the reason a hold is reported under.
   setPaused(sessionId, paused, reason = null) {
     if (paused && reason) this.holdReasons.set(sessionId, reason)
@@ -540,7 +733,10 @@ export class PartnerConductor {
   editQueued(chatId, inputId, { text, images, files, quote }) {
     const sessionId = this.sessionIdOf(chatId)
     if (this.isSteering(sessionId, inputId)) throw new PartnerError('input-sent', '这条消息已经发出')
-    const input = this.registry.updateInput(sessionId, inputId, this.inputContent(chatId, sessionId, { text, images, files, quote }))
+    const content = this.inputContent(chatId, sessionId, { text, images, files, quote })
+    // A task stays one: its message is in the timeline already.
+    const handed = this.registry.queue(sessionId).inputs.find(row => row.id === inputId)?.content.handed
+    const input = this.registry.updateInput(sessionId, inputId, handed ? { ...content, handed: { ...handed, text: content.text } } : content)
     if (!input) throw this.leftQueue(sessionId, inputId)
     this.emit(chatId, { type: 'queue', queue: this.queue(chatId) })
     this.unhold(sessionId, inputId)
@@ -590,16 +786,16 @@ export class PartnerConductor {
       : new PartnerError('not-found', '这条消息已被删除')
   }
 
-  // Whether a turn runs or an input is on its way to the engine.
+  // Whether a turn runs, an input is on its way to the engine, or the quick model answers.
   activity(chatId) {
-    const state = this.liveOf(chatId)
-    return { running: Boolean(state && (state.busy || state.rebuilding || state.handle?.running)) }
+    return { running: this.turnUnderWay(this.liveOf(chatId)) || Boolean(this.lanes.get(chatId)?.busy) }
   }
 
   // A new input for the running turn: queued like any other, then steered. One
   // the turn does not take stays queued and goes after it; with no turn to
   // take it, it is an ordinary send.
   async steer(chatId, { text, images, files, quote, timeZone, clientId = randomUUID() }) {
+    if (this.quickActive(chatId)) return this.converse(chatId, { text, images, files, quote, timeZone, clientId })
     const zone = inputTimeZone(timeZone)
     const state = await this.writable(chatId)
     if (!this.canSteer(state)) return this.send(chatId, { text, images, files, quote, timeZone: zone, clientId })
@@ -652,7 +848,7 @@ export class PartnerConductor {
       const staged = images?.length || files?.length ? await this.stageAttachments(state, handle, input) : null
       if (!waits()) return { steering: false }
       // What was said in a call leads the first input after it, not each one that waits to be read.
-      const lead = state.steering.keys().next().value === input.id ? this.voiceLead(state.sessionId) : ''
+      const lead = state.steering.keys().next().value === input.id ? this.lead(state.sessionId, input) : ''
       await handle.steer({ clientId: input.clientId, text: lead + modelText(input.content), ...(staged ? { staged } : {}), ...(input.timeZone ? { timeZone: input.timeZone } : {}) })
       return { steering: waits() }
     } catch (error) {
@@ -665,7 +861,7 @@ export class PartnerConductor {
 
   // The model reads a steered input from here on.
   steerRead(state, route, clientId) {
-    const message = this.registry.takeSteered(state.sessionId, clientId, { engine: route.engine })
+    const message = this.registry.takeSteered(state.sessionId, clientId, { engine: route.engine, work: state.work?.id })
     if (!message) return
     state.steering.delete(message.id)
     this.emit(state.chatId, { type: 'message', message })
@@ -710,6 +906,7 @@ export class PartnerConductor {
       return { compacted: true }
     }
     state.busy = true
+    state.turn = 'compaction'
     this.emit(chatId, { type: 'status', running: true })
     try {
       const { compacted } = await state.handle.compact()
@@ -732,13 +929,15 @@ export class PartnerConductor {
   // The inputs waiting for the chat's session, why they wait when the queue
   // holds, and whether the engine it runs on takes inputs into a running turn
   // (`steerable`). An input handed to the running turn and not read yet is
-  // marked `steering`.
+  // marked `steering`. What answers a message already in the timeline shows
+  // only while the queue is on hold, with the way to go on (see work()).
   queue(chatId) {
     const sessionId = this.sessionIdOf(chatId)
     const { paused, inputs } = this.registry.queue(sessionId)
     const { engine } = this.routeFor(this.registry.session(sessionId))
+    const said = ({ content }) => Boolean(content.handed || content.relay)
     return {
-      paused, inputs: inputs.map(input => (this.isSteering(sessionId, input.id) ? { ...input, steering: true } : input)),
+      paused, inputs: inputs.map(input => (this.isSteering(sessionId, input.id) ? { ...input, steering: true } : input)).filter(input => !said(input) || paused && !input.steering),
       reason: paused ? this.holdReasons.get(sessionId) ?? null : null,
       steerable: this.engines.get(engine)?.capabilities.steer ?? false,
     }
@@ -782,7 +981,7 @@ export class PartnerConductor {
   // this Host saw end; the thinking suggestion answers it (suggestion.js).
   completedRevision(chatId) {
     const state = this.liveOf(chatId)
-    if (!state?.completedSeq || state.busy || state.rebuilding || state.handle?.running || state.interactions.size > 0 || this.isPaused(state)) return null
+    if (!state?.completedSeq || this.lanes.get(chatId)?.busy || state.busy || state.rebuilding || state.handle?.running || state.interactions.size > 0 || this.isPaused(state)) return null
     const queue = this.registry.queue(state.sessionId)
     if (queue.inputs.length > 0 && !queue.paused) return null
     return this.latestSeq(state.sessionId) === state.completedSeq ? state.completedSeq : null
@@ -797,24 +996,39 @@ export class PartnerConductor {
     }
   }
 
-  // The chat's auxiliary model: the partner's own choice, else the default of
-  // the engine its session takes its next input on, the engine its settings
-  // show. Null when that engine has none.
-  auxiliaryRoute(chatId) {
+  // The chat's quick model: the partner's own choice, else what the engine of
+  // the chat's next input has for short text when it comes from the provider the
+  // chat runs on (another one may lack a key), else the chat's own model,
+  // whichever that engine lists now. `available` is false when there
+  // is none to use; `chosen` when the user picked it.
+  async quickRoute(chatId) {
     const { partnerId } = this.chat(chatId)
-    const chosen = partnerId ? auxiliaryRoute(this.registry.capabilities(partnerId)) : null
-    if (chosen) return { ...chosen, chosen: true }
-    const { engine } = this.nextRoute(this.registry.session(this.sessionIdOf(chatId)))
-    const fallback = this.engines.get(engine)?.auxiliaryDefault
-    return fallback ? { engine, provider: fallback.provider, model: fallback.model, chosen: false } : null
+    const chosen = partnerId ? quickModel(this.registry.capabilities(partnerId)).route : null
+    const next = this.nextRoute(this.registry.session(this.sessionIdOf(chatId)))
+    const engine = this.engines.get(chosen?.engine ?? next.engine)
+    const catalog = await engine?.catalog().catch(() => null)
+    const listed = route => catalog?.sources.find(source => source.id === route.provider)?.models.find(model => model.id === route.model)
+    if (chosen) return { route: chosen, name: listed(chosen)?.name ?? chosen.model, available: Boolean(listed(chosen)), chosen: true }
+    const own = next.provider && next.model ? next : catalog?.fallback
+    const small = catalog?.small ?? engine?.auxiliaryDefault
+    const offers = [!own || small?.provider === own.provider ? small : null, own].filter(offer => offer?.provider && offer.model).map(({ provider, model }) => ({ engine: engine.id, provider, model }))
+    // The model the chat runs on works whether or not its provider lists it.
+    const found = offers.find(listed) ?? (engine && own === next ? offers.at(-1) : null)
+    if (!found) return { route: offers[0] ?? null, name: offers[0]?.model ?? null, available: false, chosen: false }
+    return { route: await this.lowEffort(found), name: listed(found)?.name ?? found.model, available: true, chosen: false }
   }
 
-  // One reply of the partner's auxiliary model, with no tools, history or
+  // The route on its model's low effort when it has one; talking needs no more unless the user says so.
+  async lowEffort(route) {
+    const { efforts } = await this.engine(route.engine).describeModel(route).catch(() => ({ efforts: [] }))
+    return efforts.some(effort => effort.id === 'low') ? { ...route, reasoningEffort: 'low' } : route
+  }
+
+  // One reply of the partner's quick model, with no tools, history or
   // session: for host features such as the thinking suggestion.
   async completeText(chatId, request) {
-    const auxiliary = this.auxiliaryRoute(chatId)
-    if (!auxiliary) throw new PartnerError('engine-unavailable', '这个引擎没有辅助模型')
-    const { chosen: _chosen, ...route } = auxiliary
+    const { route, available } = await this.quickRoute(chatId)
+    if (!available) throw new PartnerError('model-unavailable', '快速模型暂不可用')
     return this.engine(route.engine).completeText({ route, ...request })
   }
 
@@ -934,6 +1148,9 @@ export class PartnerConductor {
     if (this.closed || state.busy || state.rebuilding || !state.handle || state.handle.running || this.isPaused(state)) return
     const { paused, inputs: [input] } = this.registry.queue(state.sessionId)
     if (paused || !input || this.isHeld(state.sessionId, input.id)) return
+    // The quick model finishes its sentence before an ordinary turn speaks in the same chat.
+    if (!input.content.handed && this.lanes.get(state.chatId)?.busy) return
+    state.turn = null
     const session = this.registry.session(state.sessionId)
     const target = this.pendingSwitch(session)
     if (target) {
@@ -1021,10 +1238,15 @@ export class PartnerConductor {
       return
     }
     const route = this.routeOf(state)
-    const lead = this.voiceLead(state.sessionId)
+    const lead = this.lead(state.sessionId, input, { opens: true })
     let attempted = null
     const deliver = ({ input: taken }) => {
       attempted = taken
+      const { handed, relay } = taken.content
+      state.turn = handed ? 'work' : 'ordinary'
+      state.work = handed ? { id: taken.id, text: handed.text, messageId: handed.messageIds.at(-1), startedAt: Date.now() } : null
+      // It was not told of this turn; one it passed on itself, it was.
+      if (!handed && !relay) this.lanes.get(state.chatId)?.outdate()
       handle.send({ clientId: taken.clientId, text: lead + modelText(taken.content), ...(staged ? { staged } : {}), ...(taken.timeZone ? { timeZone: taken.timeZone } : {}) })
     }
     let dispatched
@@ -1048,6 +1270,7 @@ export class PartnerConductor {
   // holds until resumed, so one failure is not repeated on every later event.
   deliveryFailed(state, input, error) {
     state.busy = false
+    state.work = null
     this.report(error, '投递输入失败')
     this.appendEvent(state, this.routeOf(state), { clientId: `send-failed:${randomUUID()}`, role: 'error', content: { kind: 'send-failed', clientId: input?.clientId ?? null, message: error?.message ?? String(error) } })
     this.setQueueHold(state.chatId, state.sessionId, true, QUEUE_HOLDS.deliveryFailed)
@@ -1078,13 +1301,17 @@ export class PartnerConductor {
     return { ...rest, ...(text ? { text } : {}), ...(images.length ? { images } : {}) }
   }
 
-  // What Vora said in a voice call since she last took an input; it leads that input.
-  voiceLead(sessionId) {
-    return voiceCallLead(this.registry.voiceCallsSince(sessionId, LEAD_NOTES))
+  // What was said without the primary model since it last took an input, in a voice call or by the quick model; it leads
+  // that input. What the user asked for and still waits its turn is no part of it. An input that opens a turn also says
+  // when the task before it stopped halfway.
+  lead(sessionId, input, { opens = false } = {}) {
+    const asked = new Set([input, ...this.registry.queue(sessionId).inputs].flatMap(({ content }) => (content.handed ?? content.relay)?.messageIds ?? []))
+    const stopped = opens ? this.registry.stoppedWork(sessionId) : null
+    return voiceCallLead(this.registry.voiceCallsSince(sessionId, LEAD_NOTES)) + (stopped ? stoppedWorkLead(stopped) : '') + quickChatLead(this.registry.quickChatSince(sessionId, LEAD_MESSAGES).filter(row => !asked.has(row.id)))
   }
 
   // One stretch of a voice call in Vora's timeline. The voice model answered it
-  // itself; it reaches her model with her next input (voiceLead) and in a
+  // itself; it reaches her model with her next input (lead) and in a
   // handoff. `clientId` makes a repeated record a no-op. Nothing is recorded
   // for a stretch without words.
   recordVoiceCall(partnerId, { clientId, lines }) {
@@ -1093,13 +1320,14 @@ export class PartnerConductor {
     const content = voiceCallContent(lines)
     if (!content.lines.length) return null
     const message = this.registry.appendMessage(sessionId, { clientId, role: 'notice', content, source: 'dsh-call', engine: this.routeFor(this.registry.session(sessionId)).engine })
+    this.lanes.get(partnerId)?.outdate()
     this.emit(partnerId, { type: 'message', message })
     return message
   }
 
   // `source` names who produced the row: the engine, or the plugin that handed the engine an input.
   appendEvent(state, route, { clientId, role, content, toolUseId = null, model = null, source = route.engine }) {
-    const message = this.registry.appendMessage(state.sessionId, { clientId, role, content, toolUseId, source, engine: route.engine, model })
+    const message = this.registry.appendMessage(state.sessionId, { clientId, role, content: state.work ? { ...content, work: state.work.id } : content, toolUseId, source, engine: route.engine, model })
     this.emit(state.chatId, { type: 'message', message })
     return message
   }
@@ -1130,12 +1358,13 @@ export class PartnerConductor {
         this.endTurn(state, route, event)
         return
       case 'status':
-        this.emit(state.chatId, event)
+        this.emit(state.chatId, state.turn === 'work' ? { type: 'work' } : event)
         // The engine reports the turn's end before it is idle again; the next input goes once it is.
         if (!event.running) this.pump(state)
         return
       case 'delta':
-        this.emit(state.chatId, event)
+        // A task says what came of it when it is done.
+        if (!state.work) this.emit(state.chatId, event)
         return
       default:
         throw new TypeError(`unknown engine event ${event.type}`)
@@ -1146,7 +1375,6 @@ export class PartnerConductor {
     state.busy = false
     this.cancelApprovals(state)
     this.endSteering(state)
-    state.completedSeq = event.outcome === 'completed' && !event.fault ? this.latestSeq(state.sessionId) : null
     if (event.outcome === 'error') {
       this.appendEvent(state, route, { clientId: `turn-error:${state.handle.id}:${randomUUID()}`, role: 'error', content: { kind: 'turn-failed', code: event.error?.code ?? 'unknown', message: event.error?.message ?? '', fault: event.fault ?? null } })
       state.failureStreak += 1
@@ -1155,7 +1383,12 @@ export class PartnerConductor {
       state.failureStreak = 0
       if (event.outcome === 'interrupted') this.appendEvent(state, route, { clientId: `turn-interrupted:${state.handle.id}:${randomUUID()}`, role: 'notice', content: { kind: 'interrupted' } })
     }
-    this.emit(state.chatId, event)
+    const { work } = state
+    // Without this row a task's last words are no result: the Host stopped in the middle of it.
+    if (work) this.appendEvent(state, route, { clientId: `work-end:${work.id}`, role: 'notice', source: 'host', content: { kind: 'work-end', outcome: event.outcome, text: work.text, messageId: work.messageId, startedAt: work.startedAt } })
+    state.work = null
+    state.completedSeq = event.outcome === 'completed' && !event.fault ? this.latestSeq(state.sessionId) : null
+    this.emit(state.chatId, work ? { type: 'work' } : event)
     // A broken engine context is rebuilt from the timeline; the failed request
     // is not sent again, the next queued input goes to the rebuilt context.
     if (event.fault) {
@@ -1227,15 +1460,18 @@ export class PartnerConductor {
   // The partner's skills, Apps, connectors or projects changed: its live sessions read them again before their next request.
   refresh(partnerId) {
     for (const state of this.statesOf(partnerId)) state.handle?.refresh()
+    this.lanes.get(partnerId)?.refresh()
   }
 
   refreshPartners() {
     for (const state of this.live.values()) if (state.partnerId) state.handle?.refresh()
+    for (const lane of this.lanes.values()) lane.refresh()
   }
 
   // A paused partner neither runs nor takes input: what runs stops, and the
   // queue waits until the partner is resumed.
   async pause(partnerId) {
+    if (this.dropLane(partnerId)) this.appendQuick(partnerId, this.routeFor(this.registry.session(this.sessionIdOf(partnerId))), { clientId: `quick-stopped:${randomUUID()}`, role: 'notice', source: 'host', content: { kind: 'interrupted' } })
     await Promise.all(this.statesOf(partnerId).map(state => this.interrupt(state.chatId)))
   }
 
@@ -1310,6 +1546,7 @@ export class PartnerConductor {
 
   // Ends the live session of one chat, e.g. before it is deleted; the native session record stays.
   async release(chatId) {
+    this.dropLane(chatId)
     const state = this.liveOf(chatId)
     if (!state) return
     this.cancelApprovals(state)
@@ -1332,6 +1569,7 @@ export class PartnerConductor {
     this.closed = true
     this.stopProducts()
     this.stopConnectors()
+    for (const partnerId of [...this.lanes.keys()]) this.dropLane(partnerId)
     this.dropHolds()
     await Promise.allSettled([...this.opening.values(), ...this.detaching])
     const states = [...this.live.values()]

@@ -137,6 +137,19 @@ function toMessage(row) {
   }
 }
 
+// The rows with which the primary model took an input: the user's own, or a marker where the quick model had the
+// user's message first and passed it on (quick.js). A message only the quick model read is none.
+const TURN_INPUT = `((role = 'user' AND json_extract(content_json, '$.quick') IS NULL)
+  OR (role = 'notice' AND json_extract(content_json, '$.kind') IN ('work', 'work-note', 'relay')))`
+
+// The timeline row of an input the engine takes. One that answers a message already in the timeline adds only a marker.
+function inputRow({ id, content }) {
+  const { handed, relay } = content
+  if (handed) return { role: 'notice', source: 'host', content: { kind: 'work', work: id, messageId: handed.messageIds.at(-1), text: handed.text } }
+  if (relay) return { role: 'notice', source: 'host', content: { kind: 'relay', messageId: relay.messageIds.at(-1) } }
+  return { role: 'user', source: 'user', content }
+}
+
 // Engine-independent partner store: profiles and their versions, session links,
 // the product timeline and each partner's home directory. `root` is the plugin's
 // data directory (normally ~/.dsh-plugins/assistant).
@@ -778,11 +791,11 @@ export class PartnerRegistry {
   }
 
   // The newest `limit` rows before `beforeSeq` (or the newest of all), oldest
-  // first; `roles` keeps only rows of those roles.
-  messagePage(sessionId, { beforeSeq = null, limit = 200, roles = null } = {}) {
-    const where = [beforeSeq === null ? '' : 'AND seq < ?', roles ? `AND role IN (${roles.map(() => '?').join(', ')})` : ''].join(' ')
+  // first; `roles` keeps only rows of those roles, `exceptWork` leaves out those of one task (quick.js).
+  messagePage(sessionId, { beforeSeq = null, limit = 200, roles = null, exceptWork = null } = {}) {
+    const where = [beforeSeq === null ? '' : 'AND seq < ?', roles ? `AND role IN (${roles.map(() => '?').join(', ')})` : '', exceptWork ? "AND json_extract(content_json, '$.work') IS NOT ?" : ''].join(' ')
     const rows = this.db.all(`SELECT * FROM messages WHERE session_id = ? ${where} ORDER BY seq DESC LIMIT ?`,
-      sessionId, ...(beforeSeq === null ? [] : [beforeSeq]), ...(roles ?? []), limit + 1)
+      sessionId, ...(beforeSeq === null ? [] : [beforeSeq]), ...(roles ?? []), ...(exceptWork ? [exceptWork] : []), limit + 1)
     return { messages: rows.slice(0, limit).reverse().map(toMessage), hasMore: rows.length > limit }
   }
 
@@ -791,16 +804,44 @@ export class PartnerRegistry {
     return this.db.all('SELECT * FROM messages WHERE session_id = ? AND seq > ? ORDER BY seq', sessionId, seq ?? 0).map(toMessage)
   }
 
-  // The newest `limit` voice-call notes after the latest user row, oldest first (voice-call.js).
-  voiceCallsSince(sessionId, limit) {
-    return this.db.all(`SELECT * FROM messages WHERE session_id = ? AND role = 'notice' AND json_extract(content_json, '$.kind') = 'voice-call'
-      AND seq > COALESCE((SELECT MAX(seq) FROM messages WHERE session_id = ? AND role = 'user'), 0) ORDER BY seq DESC LIMIT ?`, sessionId, sessionId, limit).map(toMessage).reverse()
+  // The newest `limit` rows of one task of the partner's (quick.js), oldest first.
+  workRows(sessionId, workId, limit) {
+    return this.db.all(`SELECT * FROM messages WHERE session_id = ? AND json_extract(content_json, '$.work') = ? ORDER BY seq DESC LIMIT ?`, sessionId, workId, limit).map(toMessage).reverse()
   }
 
-  // The newest message a person would recognise as the conversation: the user's or the partner's words.
-  lastConversationMessage(sessionId) {
-    const row = this.db.one(`SELECT * FROM messages WHERE session_id = ? AND role IN ('user', 'assistant')
-      AND (json_extract(content_json, '$.text') != '' OR json_array_length(content_json, '$.images') > 0) ORDER BY seq DESC LIMIT 1`, sessionId)
+  // The newest `limit` messages between the user and the quick model that the primary model has not been told, oldest
+  // first: those since its last input or since its context was rebuilt from the timeline.
+  quickChatSince(sessionId, limit) {
+    return this.db.all(`SELECT * FROM messages WHERE session_id = ? AND role IN ('user', 'assistant') AND json_extract(content_json, '$.quick') = 1
+      AND seq > COALESCE((SELECT MAX(seq) FROM messages WHERE session_id = ? AND (role = 'agent_switch' OR ${TURN_INPUT})), 0) ORDER BY seq DESC LIMIT ?`, sessionId, sessionId, limit).map(toMessage).reverse()
+  }
+
+  // What the primary model took last, when that is a task which stopped before it was done: the user stopped it, or the
+  // Host went away and nothing closed it. Returns the user's words that began it; null otherwise.
+  stoppedWork(sessionId) {
+    const last = this.db.one(`SELECT content_json FROM messages WHERE session_id = ? AND ${TURN_INPUT} ORDER BY seq DESC LIMIT 1`, sessionId)
+    const { work } = last ? JSON.parse(last.content_json) : {}
+    if (!work) return null
+    const of = kind => {
+      const row = this.db.one(`SELECT content_json FROM messages WHERE session_id = ? AND role = 'notice' AND json_extract(content_json, '$.kind') = ? AND json_extract(content_json, '$.work') = ?`, sessionId, kind, work)
+      return row && JSON.parse(row.content_json)
+    }
+    const end = of('work-end')
+    return !end || end.outcome === 'interrupted' ? of('work')?.text ?? null : null
+  }
+
+  // The newest `limit` voice-call notes after the primary model's latest input, oldest first (voice-call.js).
+  voiceCallsSince(sessionId, limit) {
+    return this.db.all(`SELECT * FROM messages WHERE session_id = ? AND role = 'notice' AND json_extract(content_json, '$.kind') = 'voice-call'
+      AND seq > COALESCE((SELECT MAX(seq) FROM messages WHERE session_id = ? AND ${TURN_INPUT}), 0) ORDER BY seq DESC LIMIT ?`, sessionId, sessionId, limit).map(toMessage).reverse()
+  }
+
+  // The newest message a person would recognise as the conversation: the user's or the partner's words. What the
+  // partner writes while it is still on the task `exceptWork` is not said yet.
+  lastConversationMessage(sessionId, exceptWork = null) {
+    const row = this.db.one(`SELECT * FROM messages WHERE session_id = ?1 AND role IN ('user', 'assistant')
+      AND (json_extract(content_json, '$.text') != '' OR json_array_length(content_json, '$.images') > 0)
+      AND (?2 IS NULL OR json_extract(content_json, '$.work') IS NOT ?2) ORDER BY seq DESC LIMIT 1`, sessionId, exceptWork)
     return row ? toMessage(row) : null
   }
 
@@ -809,7 +850,7 @@ export class PartnerRegistry {
   // Derived from the timeline, so it survives restarts.
   pendingHandoff(sessionId) {
     const row = this.db.one(`SELECT * FROM messages WHERE session_id = ? AND role = 'agent_switch'
-      AND seq > COALESCE((SELECT MAX(seq) FROM messages WHERE session_id = ? AND role = 'user'), 0) ORDER BY seq DESC LIMIT 1`, sessionId, sessionId)
+      AND seq > COALESCE((SELECT MAX(seq) FROM messages WHERE session_id = ? AND ${TURN_INPUT}), 0) ORDER BY seq DESC LIMIT 1`, sessionId, sessionId)
     return row ? toMessage(row) : null
   }
 
@@ -823,7 +864,8 @@ export class PartnerRegistry {
   // Idempotent by clientId: an input already queued or already in the timeline is not queued twice.
   // `timeZone` is the zone of the device the input was written on; it travels
   // with the input to the engine and is not part of the timeline row.
-  enqueueInput(sessionId, { clientId, content, timeZone, id = randomUUID(), createdAt = this.now() }) {
+  // `next` puts it before everything that waits, after those put there before it.
+  enqueueInput(sessionId, { clientId, content, timeZone, next = false, id = randomUUID(), createdAt = this.now() }) {
     if (typeof clientId !== 'string' || !clientId) throw new PartnerError('invalid-input', '输入缺少 clientId')
     plainObject(content, '输入内容')
     if (timeZone !== undefined && (typeof timeZone !== 'string' || !timeZone)) throw new PartnerError('invalid-time-zone', '时区必须是非空字符串')
@@ -832,8 +874,9 @@ export class PartnerRegistry {
       const queued = inputs.find(input => input.clientId === clientId)
       if (queued) return { input: queued, queued: true, duplicate: true }
       if (this.db.one('SELECT 1 FROM messages WHERE session_id = ? AND client_id = ?', sessionId, clientId)) return { input: null, queued: false, duplicate: true }
-      const input = { id, clientId, content, ...(timeZone ? { timeZone } : {}), createdAt }
-      this.db.run('UPDATE sessions SET queue_json = ?, updated_at = ? WHERE id = ?', JSON.stringify([...inputs, input]), this.now(), sessionId)
+      const input = { id, clientId, content, ...(timeZone ? { timeZone } : {}), ...(next ? { next } : {}), createdAt }
+      const at = next ? inputs.findLastIndex(row => row.next) + 1 : inputs.length
+      this.db.run('UPDATE sessions SET queue_json = ?, updated_at = ? WHERE id = ?', JSON.stringify(inputs.toSpliced(at, 0, input)), this.now(), sessionId)
       return { input, queued: true, duplicate: false }
     })
   }
@@ -861,7 +904,7 @@ export class PartnerRegistry {
         if (expected && JSON.stringify(this.queue(sessionId).inputs[0] ?? null) !== JSON.stringify(expected)) return null
         const input = this.shiftInput(sessionId)
         if (!input) return null
-        const message = this.appendMessage(sessionId, { id: input.id, clientId: input.clientId, role: 'user', content: input.content, source: 'user', engine })
+        const message = this.appendMessage(sessionId, { id: input.id, clientId: input.clientId, ...inputRow(input), engine })
         deliver({ input })
         return { input, message }
       })
@@ -880,13 +923,15 @@ export class PartnerRegistry {
 
   // Moves one queued input, wherever it waits, into the timeline as a message
   // the running turn read; it keeps its id there, like a dispatched one. Null
-  // when no such input waits.
-  takeSteered(sessionId, clientId, { engine = null } = {}) {
+  // when no such input waits. `work` is the task the turn is on, if any.
+  takeSteered(sessionId, clientId, { engine = null, work = null } = {}) {
     return this.db.transaction(() => {
       const { inputs } = this.queue(sessionId)
       const input = inputs.find(row => row.clientId === clientId)
       if (!input) return null
       this.db.run('UPDATE sessions SET queue_json = ?, updated_at = ? WHERE id = ?', JSON.stringify(inputs.filter(row => row !== input)), this.now(), sessionId)
+      const { handed } = input.content
+      if (handed) return this.appendMessage(sessionId, { id: input.id, clientId, role: 'notice', content: { kind: 'work-note', ...(work ? { work } : {}), messageId: handed.messageIds.at(-1), text: handed.text }, source: 'host', engine })
       return this.appendMessage(sessionId, { id: input.id, clientId, role: 'user', content: { ...input.content, steer: true }, source: 'user', engine })
     })
   }

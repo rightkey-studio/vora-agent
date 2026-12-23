@@ -23,7 +23,7 @@ import { createCheckEnvironment } from './isolated-environment.mjs'
 // answers from then on and the handoff in front of that message on the new
 // engine only; while a switch waits, the settings go by the engine the next
 // message goes to (a work mode chosen then is part of the switch, the
-// auxiliary model is that engine's); a switch that fails keeps the message
+// quick model is that engine's); a switch that fails keeps the message
 // queued and is made on resume;
 // Vora stays on DSH and her product contracts refuse another engine; a Codex
 // session (no partner) runs in a registered project without partner identity
@@ -313,8 +313,8 @@ async function host(root) {
     view = await rpc('partners/work-mode/set', { partnerId: partner.id, preset: otherMode.id })
     assert.deepEqual(view, { route: { engine: 'dsh', preset: otherMode.id, provider: 'hx-stub', model: 'hx-stub-model' }, engine: 'codex', pending: true })
     assert.deepEqual([registry.session(sessionId()).engineSessionId, registry.session(sessionId()).route.engine, rows().length], [codexThread, 'codex', waitingRows], 'the Codex session is left as it is')
-    const auxiliary = await rpc('partners/auxiliary-model', { partnerId: partner.id })
-    assert.deepEqual([auxiliary.route.engine, auxiliary.available, auxiliary.catalog.sources.map(source => source.id)], ['dsh', true, model.catalog.sources.filter(source => source.engine === 'dsh').map(source => source.id)], 'the auxiliary model of DSH')
+    const quick = await rpc('partners/quick-model', { partnerId: partner.id })
+    assert.deepEqual([quick.route.engine, quick.available, quick.catalog.sources.map(source => source.id)], ['dsh', true, model.catalog.sources.map(source => source.id)], 'the quick model of DSH, any engine to choose from')
     const asked = requests.length
     await turnOf('hx 第四句，回到 DSH')
     const back = rows().filter(row => row.role === 'agent_switch').at(-1)

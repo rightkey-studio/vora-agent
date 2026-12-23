@@ -2,7 +2,7 @@ import { AVATAR_MAX_BYTES, AVATAR_SOURCE_MAX_BYTES } from '../partners/avatars.j
 import { PartnerError } from '../partners/errors.js'
 import { spawn } from 'node:child_process'
 import { basename } from 'node:path'
-import { disabledApps, disabledConnectors, disabledSkills, memoryEnabled, withApp, withAuxiliaryRoute, withConnector, withMemory, withPrimaryRoute, withSkill } from './capabilities.js'
+import { disabledApps, disabledConnectors, disabledSkills, memoryEnabled, quickModel, withApp, withConnector, withMemory, withPrimaryRoute, withQuickModel, withSkill } from './capabilities.js'
 import { PERMISSION_ASK, PERMISSION_MODES, permissionOf } from './permissions.js'
 import { listFolderFiles } from './folder-files.js'
 
@@ -306,23 +306,27 @@ export class PartnerSettings {
     return view
   }
 
-  // The auxiliary model in use (`chosen` false while it is the engine's
-  // default), whether its source lists it now, and what can be chosen.
-  async auxiliaryModel(partnerId) {
-    const { engine } = this.engineOf(partnerId)
-    const catalog = await engine.catalog()
-    const route = this.conductor.auxiliaryRoute(partnerId)
-    const listed = route ? catalog.sources.find(row => row.id === route.provider)?.models.find(row => row.id === route.model) : null
-    return { route, available: Boolean(listed), name: listed?.name ?? route?.model ?? null, catalog }
+  // Whether the quick model answers the user, the model in use, whether its engine lists it now, and the models of every
+  // engine: it needs not run where the primary one does.
+  async quickModel(partnerId) {
+    const { enabled } = quickModel(this.registry.capabilities(partnerId))
+    const [quick, catalog] = await Promise.all([this.conductor.quickRoute(partnerId), this.catalog(this.routeView(partnerId).route.engine)])
+    return { enabled, ...quick, catalog }
   }
 
-  // Only a model the engine lists is taken; it is asked with reasoning off, so no effort is stored.
-  async setAuxiliaryModel(partnerId, { provider, model }) {
-    const { route, engine } = this.engineOf(partnerId)
-    const catalog = await engine.catalog()
-    if (!catalog.sources.find(row => row.id === provider)?.models.some(row => row.id === model)) throw new PartnerError('invalid-route', '这个模型当前不可用')
-    this.registry.update(partnerId, { capabilities: capabilities => withAuxiliaryRoute(capabilities, { engine: route.engine, provider, model }) })
-    return this.auxiliaryModel(partnerId)
+  // A model chosen without an effort starts on the low one where it has it; null keeps the model's own default.
+  async setQuickModel(partnerId, { enabled, route }) {
+    const current = quickModel(this.registry.capabilities(partnerId))
+    let next = current.route
+    if (route) {
+      const { reasoningEffort, ...model } = route
+      const offered = await this.offeredRoute({ engine: model.engine }, { ...model, ...(reasoningEffort ? { reasoningEffort } : {}) })
+      next = reasoningEffort === undefined ? await this.conductor.lowEffort(offered.route) : offered.route
+    }
+    this.registry.update(partnerId, { capabilities: capabilities => withQuickModel(capabilities, { enabled: enabled ?? current.enabled, route: next }) })
+    this.conductor.quickChanged(partnerId)
+    this.changed(partnerId)
+    return this.quickModel(partnerId)
   }
 
   // The permission modes the engine of `route` offers now, in order of how

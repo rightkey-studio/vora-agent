@@ -112,6 +112,9 @@
  * @property {(() => PartnerTool[]) | null} tools - read when the session is composed and again after `refresh`;
  *   null when the session has no host tools (no partner), so nothing is mounted.
  * @property {() => PartnerSkillSet} skills
+ * @property {boolean} [chatOnly] - the session only talks (quick.js): of the engine's own abilities it gets none that
+ *   reads files, runs, browses or changes anything, whatever the user allows elsewhere; `tools` is all it can use. It is
+ *   never resumed, so the engine need not keep it.
  * @property {(event: EngineEvent) => void} onEvent
  */
 
@@ -200,6 +203,8 @@
  * the engine has no usable default now.
  * @typedef {object} EngineCatalog
  * @property {{ id: string, name: string, models: { id: string, name: string, description?: string }[] }[]} sources
+ * @property {{ provider: string, model: string }} [small] - the listed model quick enough to talk with, when the engine
+ *   picks it from its list; `auxiliaryDefault` stands in for one that does not.
  * @property {{ provider: string, model: string } | null} fallback
  * @property {{ id: string, name: string, message: string, code?: 'missing' | 'signed-out' | 'unavailable', action?: string }[]} failures - sources
  *   that offer nothing now, in words for the user; `code` says why when the engine can tell
@@ -233,7 +238,7 @@
  * @property {() => Promise<EngineWorkMode[]>} workModes
  * @property {() => Promise<string[]>} permissionModes - the permission modes (permissions.js) the engine can run a session with now; always with `ask`.
  * @property {(options: { workingDir: string, route: EngineRoute }) => Promise<{ name: string, description: string, userInvocable: boolean }[]>} sharedSkills - skills a session on `route` sees unless the partner switches them off; `userInvocable` says whether a `/name` in the user's input loads it.
- * @property {{ provider: string, model: string } | null} auxiliaryDefault - the model of short host-generated text for a partner that chose none.
+ * @property {{ provider: string, model: string } | null} auxiliaryDefault - the quick model of a partner that chose none.
  * @property {(model: { provider: string, model: string }) => Promise<void>} [setDefaultModel] - the model of a route that names none, from now on; an engine without it reads the user's choice itself.
  * @property {(request: { route: EngineRoute, system: string, prompt: string, maxTokens: number, signal: AbortSignal }) => Promise<string>} completeText - one reply to `prompt` on `route`'s model, with reasoning off where the model allows it, no tools and no session; throws `EngineError('empty-response')` when the model says nothing.
  */

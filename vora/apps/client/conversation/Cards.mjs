@@ -71,12 +71,13 @@ function QuoteBlock({ quote, partnerName, onJump }) {
 }
 
 // The row under a message. A reply shows it at the end of its turn; a sent message shows it on hover (DESIGN.md §7.7).
-function MessageActions({ onQuote, onCopy, at, lang = 'zh', children }) {
+// `by` is the model that wrote it.
+function MessageActions({ onQuote, onCopy, at, by, lang = 'zh', children }) {
   return h('div', { className: 'pc-message-actions' },
     h(IconButton, { label: workCopy[lang].copy, onClick: onCopy }, h(CopyIcon)),
     h(IconButton, { label: workCopy[lang].quote, onClick: onQuote }, h(QuoteIcon)),
     children,
-    at ? h(Hint, { label: new Date(at).toLocaleString(lang === 'en' ? 'en' : 'zh-CN') },
+    at ? h(Hint, { label: [new Date(at).toLocaleString(lang === 'en' ? 'en' : 'zh-CN'), by].filter(Boolean).join(lang === 'en' ? ', ' : '，') },
       h('time', { className: 'pc-message-time', dateTime: new Date(at).toISOString() }, ageText(at, lang))) : null)
 }
 
@@ -249,6 +250,7 @@ function HostNote({ item, partnerName, face, onFailureAction, onRetry, onCopy })
   if (content.kind === 'voice-call') return h(VoiceCallNote, { item, partnerName })
   // A plugin's note (a call transcript line) shows the plugin's own one-line summary when it gave one.
   const text = content.kind === 'interrupted' ? '已停止这一轮'
+    : content.kind === 'quick-unavailable' ? '快速模型暂不可用，之后由主模型回答'
     : content.kind === 'compacted' ? '已压缩上下文，较早的对话由摘要代替'
     : content.kind === 'model-change' ? `之后由 ${content.modelName} 回答${content.effortName ? `（思考档位 ${content.effortName}）` : ''}`
     : content.kind === 'permission-change' ? `审批方式改为「${content.permissionName}」`
@@ -444,4 +446,4 @@ function WorkspaceChangesCard({ summary, chatId, lang = 'zh', defaultOpen = fals
       }))) : null)
 }
 
-export { DecisionLine, Doing, Files, HostNote, Images, MessageActions, PartnerSide, QuestionCard, QueuePanel, QuoteBlock, StoredImage, WorkingLamp, WorkItem, WorkspaceChangesCard }
+export { DecisionLine, DisclosureHead, Elapsed, ExploreStep, ThoughtStep, ToolStep, Doing, Files, HostNote, Images, MessageActions, PartnerSide, QuestionCard, QueuePanel, QuoteBlock, StoredImage, WorkingLamp, WorkItem, WorkspaceChangesCard }
