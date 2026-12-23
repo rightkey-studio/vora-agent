@@ -63,7 +63,10 @@ function useActions(lang) {
   const actions = {
     t, busy, open, canvasOf,
     openProject: project => canvasOf(project) ? open(project.id, canvasOf(project)) : actions.createCanvas(project),
-    stop: page => stopOf(t, projects.getSnapshot().phase, page),
+    stop(page) {
+      const found = stopOf(t, projects.getSnapshot().phase, page)
+      return found && { ...found, act: () => Promise.resolve(found.act()).catch(error => notify(error?.code === 'busy' ? t.working : t.error)) }
+    },
     // Made for a partner to work on, so these stay in the application.
     addProject: name => projects.createProject(t.unnamed, name),
     addCanvas: (project, name) => projects.createCanvas(project.id, name),
@@ -182,6 +185,7 @@ const stopOf = (t, phase, page) => ({
   guest: t.guest[page] && { say: t.guest[page], does: t.signIn, act: session.requestSignIn },
   // Signing out opens the sign-in stage again.
   expired: t.expired[page] && { say: t.expired[page], does: t.signAgain, act: session.signOut },
+  locked: t.locked[page] && { say: t.locked[page], page: t.locked.home, does: t.reopen, act: () => window.vora.request('desktop/relaunch', {}) },
   failed: ['all', 'home'].includes(page) && { say: page === 'all' ? t.failed : t.failedPage, page: t.failedPage, does: t.retry, act: projects.retry },
 })[phase]
 const Waiting = ({ rows }) => Array.from({ length: rows }, (_, index) => <span key={index} className="canvas-waiting" aria-hidden="true" />)
@@ -193,7 +197,7 @@ function Projects({ lang, place, go }) {
   const { t, busy } = actions
   const [open, setOpen] = useOpen('group', true)
   const { phase } = state
-  const stop = stopOf(t, phase, 'all')
+  const stop = actions.stop('all')
   return <section className="side-group canvas-projects">
     <Button className="side-group-toggle" variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>
       {t.projects}<Icon name="chevronDown" size={12} absoluteStrokeWidth={false} /></Button>
@@ -219,7 +223,7 @@ function Page({ lang, place, labels, visible, ...shell }) {
   const state = useProjects(visible)
   const [actions, dialog] = useActions(lang)
   const { t } = actions
-  const stop = stopOf(t, state.phase, place.kind)
+  const stop = actions.stop(place.kind)
   const title = { all: t.all, assets: t.assets, featured: t.featured }[place.kind]
   if (place.kind === 'home') return <AvatarCache.Provider value={avatars}><Home {...{ lang, state, actions, visible, kept }} {...shell} />{dialog}</AvatarCache.Provider>
   if (stop) return <><header className="content-band"><h1>{title}</h1></header>

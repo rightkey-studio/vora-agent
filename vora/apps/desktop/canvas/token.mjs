@@ -5,6 +5,7 @@
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { SignInError } from '../../../packages/account/errors.js'
+import { failure } from '../../host/state.mjs'
 
 const REFRESH_MARGIN_MS = 60_000
 
@@ -18,6 +19,7 @@ const REFRESH_MARGIN_MS = 60_000
  * @param {() => number} [options.now]
  * @returns {{ accept(change: { owner: string | null, credentials?: Credentials | null }): void, view(): object, accessToken(): Promise<string> }}
  *   `accept` follows the Host's sign-in: `credentials` is present right after signing in, null when Vora issued none.
+ *   `accessToken` fails with `locked` while the system withholds the key of a token that is still kept.
  */
 export function createInterfaceToken({ file, cipher, refresh, now = Date.now }) {
   let owner = null
@@ -46,9 +48,11 @@ export function createInterfaceToken({ file, cipher, refresh, now = Date.now }) 
     renameSync(temporary, file)
   }
 
-  // Opening the system's key store may ask the user, so it waits until a canvas is actually read.
+  // Opening the system's key store may ask the user, so it waits until a canvas is actually read. Refused once, the
+  // key stays out of reach until the app starts again: Electron never asks a second time (KB-353).
   function open() {
     if (!credentials && sealed) {
+      if (!cipher.isEncryptionAvailable()) throw failure('locked')
       try { credentials = JSON.parse(cipher.decryptString(Buffer.from(sealed, 'base64'))) }
       catch { console.error('interface token: could not be decrypted') }
       sealed = null

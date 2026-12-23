@@ -25,7 +25,7 @@ export function createVora({ account, origin = voraOrigin(), fetch = globalThis.
 
   async function credential() {
     try { return 'Bearer ' + await account.accessToken() }
-    catch (error) { throw failure({ 'signed-out': 'signed-out', network: 'offline' }[error?.code] ?? 'vora-unavailable') }
+    catch (error) { throw failure({ 'signed-out': 'signed-out', locked: 'locked', network: 'offline' }[error?.code] ?? 'vora-unavailable') }
   }
 
   async function request(path, { method = 'GET', body, signal } = {}) {

@@ -16,7 +16,7 @@
 6. 连接中断、存储繁忙这类瞬时失败会再试两次，仍失败时返回 503 并在日志里记下原因（不含地址）；文件不存在返回 404，不重试。自定义协议没有浏览器的 HTTP 缓存，所以缩略图在内存里保留最多 64 MB，换账号时清空；原文件和视频不保留。
 7. 新建项目会同时建好第一张画布。重试时使用同一个 `clientToken`，不会多建。
 
-错误码：`signed-out` 需要重新登录，`offline` 连不上网络，`vora-unavailable` 是 Vora 没有正常响应。
+错误码：`signed-out` 需要重新登录，`locked` 是系统没有给出钥匙串里的密钥（令牌还在，重新打开应用后会再问，见 [KB-353](../../../docs/Knowledge/development/knowledge-base.md)），`offline` 连不上网络，`vora-unavailable` 是 Vora 没有正常响应。
 
 令牌有花积分、删除和对外公开的权限，这里没有做这些操作。
 
