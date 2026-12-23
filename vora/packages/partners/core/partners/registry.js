@@ -395,7 +395,7 @@ export class PartnerRegistry {
             ? [engine, engineSessionId, routeJson, now, sessionId]
             : [engine, engineSessionId, routeJson, workspaceJson, now, sessionId]),
         )
-        if (!current.engineSessionId || !current.partnerId) return { historySessionId: null }
+        if (!current.engineSessionId || current.taskKind) return { historySessionId: null }
         const historySessionId = randomUUID()
         this.db.run(`INSERT INTO sessions (id, title, working_dir, engine, engine_session_id, route_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
           historySessionId, current.title, current.workingDir, current.engine, current.engineSessionId, current.route === null ? null : JSON.stringify(current.route), now, now)
@@ -448,7 +448,7 @@ export class PartnerRegistry {
         if (!current.engineSessionId) return { historySessionId: null }
         const now = this.now()
         this.db.run('UPDATE sessions SET engine_session_id = NULL, updated_at = ? WHERE id = ?', now, sessionId)
-        if (!current.partnerId) return { historySessionId: null }
+        if (current.taskKind) return { historySessionId: null }
         const historySessionId = randomUUID()
         this.db.run(`INSERT INTO sessions (id, title, working_dir, engine, engine_session_id, route_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
           historySessionId, current.title, current.workingDir, current.engine, current.engineSessionId, current.route === null ? null : JSON.stringify(current.route), now, now)
@@ -608,7 +608,7 @@ export class PartnerRegistry {
     return join(this.root, PROJECTS_DIRECTORY, projectId)
   }
 
-  // ── tasks: no partner, the user's own work with an engine ──
+  // ── tasks: the user's own work with an engine, done by a partner where the user chose one ──
 
   isTask(sessionId) {
     return typeof sessionId === 'string' && Boolean(this.db.one('SELECT 1 FROM tasks WHERE session_id = ?', sessionId))
@@ -659,6 +659,30 @@ export class PartnerRegistry {
         AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.session_id = t.session_id)
       ORDER BY s.created_at DESC, s.id LIMIT 1`, kind, projectId)
     return row ? this.session(row.session_id) : null
+  }
+
+  // Gives a project task to a partner, or back to the plain Agent (null). Whoever takes it starts an engine session of
+  // their own. A partner that did not work in the project does from now on.
+  assignTask(sessionId, partnerId) {
+    const task = this.task(sessionId)
+    if (task.taskKind !== 'project') throw new PartnerError('invalid-session', '只有项目里的会话可以交给伙伴')
+    try {
+      this.db.transaction(() => {
+        this.db.run('DELETE FROM partner_session_links WHERE session_id = ?', sessionId)
+        if (partnerId !== null) {
+          this.setPartnerProject(partnerId, task.projectId, true)
+          this.insertLink(partnerId, sessionId, 'thread', null, this.require(partnerId).current_version, this.now())
+        }
+        this.db.run('UPDATE sessions SET engine_session_id = NULL, workspace_json = NULL WHERE id = ?', sessionId)
+      })
+    } catch (error) { throw this.translate(error) }
+    return this.task(sessionId)
+  }
+
+  // The project tasks a partner does now, drafts and archived ones included; of one project when it is named.
+  partnerTasks(partnerId, projectId = null) {
+    return this.db.all(`SELECT t.session_id FROM tasks t JOIN partner_session_links l ON l.session_id = t.session_id
+      WHERE l.partner_id = ? AND t.project_id = COALESCE(?, t.project_id) ORDER BY t.created_at, t.session_id`, partnerId, projectId).map(row => this.session(row.session_id))
   }
 
   renameTask(sessionId, title) {
@@ -910,13 +934,17 @@ export class PartnerRegistry {
 
   // History search covers every session linked to the partner (canonical,
   // history, threads, group lines, …) and nothing else: the partner is the
-  // join key, so another partner's sessions can never match.
+  // join key, so another partner's sessions can never match. A hit in a
+  // project task names the project and the task.
   searchMessages(partnerId, query, { limit = 10 } = {}) {
     this.require(partnerId)
     if (typeof query !== 'string' || !query.trim()) throw new PartnerError('invalid-query', '检索词不能为空')
-    return this.db.all(`SELECT m.*, l.role AS link_role FROM messages m JOIN partner_session_links l ON l.session_id = m.session_id
+    return this.db.all(`SELECT m.*, l.role AS link_role, p.name AS project_name, s.title AS session_title FROM messages m
+      JOIN partner_session_links l ON l.session_id = m.session_id JOIN sessions s ON s.id = m.session_id
+      LEFT JOIN tasks t ON t.session_id = m.session_id LEFT JOIN projects p ON p.id = t.project_id
       WHERE l.partner_id = ? AND m.role IN ('user', 'assistant') AND instr(lower(json_extract(m.content_json, '$.text')), lower(?)) > 0
-      ORDER BY m.created_at DESC, m.seq DESC LIMIT ?`, partnerId, query.trim(), limit).map(row => ({ ...toMessage(row), linkRole: row.link_role }))
+      ORDER BY m.created_at DESC, m.seq DESC LIMIT ?`, partnerId, query.trim(), limit)
+      .map(row => ({ ...toMessage(row), linkRole: row.link_role, task: row.project_name === null ? null : { project: row.project_name, title: row.session_title } }))
   }
 
   messageWindow(partnerId, sessionId, seq, { before = 2, after = 2 } = {}) {
@@ -927,7 +955,8 @@ export class PartnerRegistry {
   }
 
   // Deleting a partner removes its profile, versions, home, session links and
-  // the sessions and messages under its name in this database. Engine-native
+  // the sessions and messages under its name in this database; a project task
+  // it did is the user's and stays. Engine-native
   // sessions (DSH Session files) are outside this store and stay. The default
   // partner cannot be deleted. `deleting` is committed first so an interrupted
   // deletion is finished on the next open instead of leaving half a partner.
@@ -941,7 +970,7 @@ export class PartnerRegistry {
   finishDeletion(id) {
     new PartnerHome(this.partnersRoot, id).remove()
     this.db.transaction(() => {
-      this.db.run('DELETE FROM sessions WHERE id IN (SELECT session_id FROM partner_session_links WHERE partner_id = ?)', id)
+      this.db.run('DELETE FROM sessions WHERE id IN (SELECT session_id FROM partner_session_links WHERE partner_id = ?) AND id NOT IN (SELECT session_id FROM tasks)', id)
       this.db.run("DELETE FROM partner_profiles WHERE id = ? AND status = 'deleting'", id)
     })
   }

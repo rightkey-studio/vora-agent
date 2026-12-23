@@ -104,6 +104,12 @@ textarea.vora-input { min-height: 56px; resize: vertical; }
 .vora-item[data-disabled] { opacity: .45; }
 .vora-item[data-danger] { color: var(--vora-error); }
 .vora-options .vora-item { justify-content: space-between; }
+.vora-item > small { flex: 1; min-width: 0; overflow: hidden; color: var(--vora-muted); font-size: var(--vora-caption); text-overflow: ellipsis; white-space: nowrap; }
+.vora-item > .vora-item-end { margin-left: auto; }
+/* Beside a note the label keeps its line and gives way last. */
+.vora-item:has(> small) > span:last-of-type { flex: 0 1 auto; min-width: 0; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vora-item[data-state=open]:not([data-highlighted]) { background: var(--vora-hover); }
+.vora-help.vora-button { flex: none; width: 20px; height: 20px; min-height: 20px; border-radius: 50%; color: var(--vora-muted); }
 .vora-separator { height: 1px; margin: 4px; background: var(--vora-edge-inner); }
 .vora-menu-label { padding: 4px 8px; color: var(--vora-muted); font-size: var(--vora-caption); }
 .vora-tooltip {

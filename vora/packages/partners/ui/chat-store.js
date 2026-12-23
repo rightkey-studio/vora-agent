@@ -424,7 +424,8 @@ export function createChatStore({ call, onActivity = () => {}, document: page = 
     },
     resumeQueue: chatId => act(chatId, 'partners/queue/resume', {}),
     // A paused partner's chat offers to resume the partner itself.
-    resumePartner: chatId => act(chatId, 'partners/pause', { paused: false }, { partnerId: chatId }),
+    // The partner of a project task is not its chat.
+    resumePartner: (chatId, partnerId = chatId) => act(chatId, 'partners/pause', { paused: false }, { partnerId }),
     respond: (chatId, interactionId, answer) => act(chatId, 'partners/respond', { interactionId, answer }),
     notify: (chatId, notice) => patch(chatId, { notice }),
     dismissNotice: chatId => patch(chatId, { notice: '' }),

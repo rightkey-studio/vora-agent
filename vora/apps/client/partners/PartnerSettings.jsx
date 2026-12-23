@@ -199,6 +199,7 @@ function Advanced({ profile, call, act, onDeleted }) {
   const partnerId = profile.id
   const [asking, setAsking] = useState(false)
   const folder = useRead(() => call('partners/folder', { partnerId }))
+  const tasks = useRead(async () => (await call('tasks/list', {})).tasks.filter(task => task.partner?.id === partnerId).length)
   const set = (operation, key) => on => act(operation, { partnerId, [key]: on })
   return <>
     {profile.status === 'paused' && <SettingRow label="已暂停" hint="恢复后才能接收消息"><Button onClick={() => set('partners/pause', 'paused')(false)}>恢复</Button></SettingRow>}
@@ -206,7 +207,7 @@ function Advanced({ profile, call, act, onDeleted }) {
     <SettingRow label="在侧栏隐藏" hint={profile.hidden ? '可在「搜索会话」里找到' : undefined}><Switch label="在侧栏隐藏" checked={profile.hidden} onChange={set('partners/hide', 'hidden')} /></SettingRow>
     <SettingRow label="伙伴文件夹" hint={folder.value?.path ?? '性格、记忆和它自己的技能都存在这里'}><Button onClick={() => act('partners/folder/open', { partnerId })}>打开</Button></SettingRow>
     {profile.kind !== 'default' && <SettingRow label="永久删除"><Button variant="danger" onClick={() => setAsking(true)}>删除</Button></SettingRow>}
-    {asking && <Ask title={'删除「' + profile.name + '」？'} description="资料、性格、记忆和聊天记录会一起删除，无法恢复。关联的项目不受影响。" action="删除" danger
+    {asking && <Ask title={'删除「' + profile.name + '」？'} description={'资料、性格、记忆和聊天记录会一起删除，无法恢复。' + (tasks.value ? `${tasks.value} 个项目会话会保留，改由 Agent 接着做。` : '关联的项目不受影响。')} action="删除" danger
       onClose={() => setAsking(false)} run={async () => { if (await act('partners/delete', { partnerId })) onDeleted(partnerId) }} />}
   </>
 }

@@ -98,7 +98,8 @@
  * before every model request, so a model chosen later answers the next
  * request. A different work mode needs a new native session.
  * @typedef {object} EngineSessionSpec
- * @property {string | null} partnerId - null for a task, which has no partner.
+ * @property {string | null} partnerId - null for a task the user gave to no partner.
+ * @property {string | null} projectId - the project a task works in; its own instruction files (AGENTS.md) then apply to a partner too.
  * @property {string} sessionId - product session ID; never changes.
  * @property {string} title
  * @property {string} workingDir
@@ -109,7 +110,7 @@
  * @property {() => EngineRoute} currentRoute
  * @property {() => PartnerPrompt} prompt
  * @property {(() => PartnerTool[]) | null} tools - read when the session is composed and again after `refresh`;
- *   null when the session has no host tools (a task), so nothing is mounted.
+ *   null when the session has no host tools (no partner), so nothing is mounted.
  * @property {() => PartnerSkillSet} skills
  * @property {(event: EngineEvent) => void} onEvent
  */

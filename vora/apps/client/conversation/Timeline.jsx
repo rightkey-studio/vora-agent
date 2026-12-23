@@ -4,6 +4,7 @@ import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { Button, Dialog, Menu, Message, Tooltip } from '../../../packages/ui/index.jsx'
 import { PartnerAvatar } from '../../../packages/partners/ui/avatars.js'
+import { CrewFace } from '../partners/crew.jsx'
 import { displayRow, maskText } from '../../../packages/client-api/tool-details.mjs'
 import { buildTimeline } from '../../../packages/partners/ui/timeline.js'
 import { useGeneral } from '../general/index.jsx'
@@ -70,7 +71,8 @@ function Attachment({ file, chatId, t, notify }) {
   </>
 }
 
-export function Timeline({ chat, chatId, store, onQuote, onJump, onRetry, onFailureAction, t, lang, notify, workspace, live }) {
+/** @param {object} props `partners` is everyone now: a reply given before its project task changed hands shows them as they are today. */
+export function Timeline({ chat, chatId, partners = [], store, onQuote, onJump, onRetry, onFailureAction, t, lang, notify, workspace, live }) {
   const items = useMemo(() => buildTimeline(chat.messages.map(displayRow)), [chat.messages])
   const { preferences } = useGeneral()
   const showCodeView = preferences.codeView && !['standard', 'compact'].includes(preferences.transcript)
@@ -109,11 +111,20 @@ export function Timeline({ chat, chatId, store, onQuote, onJump, onRetry, onFail
     }
     return { anchoredTurns: anchored, trailingTurns: trailing }
   }, [showCodeView, workspaceTurns, items, hidden])
-  const name = chat.partner?.name ?? 'Agent'
-  const avatar = chat.partner ? <PartnerAvatar partner={chat.partner} /> : null
+  // Who gave each reply. The row of a task changing hands names who did it until then.
+  const handovers = chat.messages.filter(row => row.role === 'agent_switch' && row.content.reason === 'partner-change')
+  const worker = chat.partner ?? chat.task?.partner ?? null
+  const crew = Boolean(chat.task && (worker || handovers.length))
+  const today = partner => partners.find(row => row.id === partner?.id) ?? partner
+  function speakerAt(seq) {
+    const next = handovers.find(row => row.seq > seq)
+    return today(next ? next.content.from : worker)
+  }
+  const nameAt = seq => speakerAt(seq)?.name ?? 'Agent'
+  const faceAt = seq => chat.partner ? <PartnerAvatar partner={chat.partner} /> : crew ? <CrewFace partner={speakerAt(seq)} /> : null
   const turns = turnEdges(items, live, hidden)
-  const faceOf = item => turns.first.has(item.key) ? avatar : null
-  const liveFace = turns.open ? null : avatar
+  const faceOf = item => turns.first.has(item.key) ? faceAt(item.seqs[0]) : null
+  const liveFace = turns.open ? null : faceAt(Infinity)
   const previous = useMemo(() => new Map(chat.messages.map((row, index) => [row.id, chat.messages[index - 1]?.createdAt])), [chat.messages])
   const startOf = message => previous.get(message.id) ?? message.createdAt ?? NaN
   const copyText = text => { void navigator.clipboard.writeText(text).then(() => notify(t.copied), () => notify(t.failed)) }
@@ -125,7 +136,7 @@ export function Timeline({ chat, chatId, store, onQuote, onJump, onRetry, onFail
       defaultOpen={preferences.transcript === 'verbose'} />
   </PartnerSide>)
   const sent = content => <Message role="user">
-    {content.quote && <QuoteBlock quote={content.quote} partnerName={name} onJump={() => onJump(content.quote.messageId)} />}
+    {content.quote && <QuoteBlock quote={content.quote} partnerName={nameAt(chat.messages.find(row => row.id === content.quote.messageId)?.seq ?? Infinity)} onJump={() => onJump(content.quote.messageId)} />}
     <Images store={store} chatId={chatId} images={content.images} />
     {content.files?.map((file, index) => <Attachment key={index} file={file} chatId={chatId} t={t} notify={notify} />)}
     {content.text && <div className="pc-user-text"><SentText text={content.text} lang={lang} /></div>}
@@ -134,6 +145,7 @@ export function Timeline({ chat, chatId, store, onQuote, onJump, onRetry, onFail
     {items.map((item, index) => {
       const { message, key } = item
       if (hidden.has(key)) return null
+      const name = nameAt(item.seqs[0])
       const content = message?.content
       const changes = anchoredTurns.get(key)
       let row
@@ -176,7 +188,8 @@ export function Timeline({ chat, chatId, store, onQuote, onJump, onRetry, onFail
               : <PartnerSide><HostNote item={item} partnerName={name} onFailureAction={onFailureAction}
                 onRetry={last ? () => onRetry(lastUser) : undefined}
                 onCopy={copyText} /></PartnerSide>
-          } else row = <HostNote item={item} partnerName={name} onFailureAction={onFailureAction} />
+          } else if (handovers.includes(message) && handovers.includes(items[index + 1]?.message)) row = null // Nobody spoke before the next change.
+          else row = <HostNote item={item} partnerName={name} face={handovers.includes(message) ? <CrewFace partner={today(content.to)} /> : undefined} onFailureAction={onFailureAction} />
           break
       }
       return <React.Fragment key={key}>{row}{renderChanges(changes)}</React.Fragment>

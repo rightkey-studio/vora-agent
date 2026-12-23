@@ -6,11 +6,11 @@ import { DEFAULT_SOUL } from './core/partners/home.js'
 // `partners/events`, since Connection RPC is unary. A chat is a partner's or a
 // task's (conductor.js): the endpoints of the conversation and of what its
 // composer reads and changes name it by `chatId`; those of a partner's
-// profile, memory and roster by `partnerId`; `tasks/*` list, start, rename and
-// delete tasks.
+// profile, memory and roster by `partnerId`; `tasks/*` list, start, hand over,
+// rename and delete tasks.
 const PAGE_SIZE = 200
 const CHAT_ENDPOINTS = ['partners/list', 'partners/chat', 'partners/events', 'partners/send', 'partners/interrupt', 'partners/queue/hold', 'partners/queue/release', 'partners/queue/edit', 'partners/queue/remove', 'partners/queue/resume', 'partners/queue/steer', 'partners/respond', 'partners/attachment', 'partners/suggestion', 'partners/compact']
-const TASK_ENDPOINTS = ['tasks/list', 'tasks/draft', 'tasks/rename', 'tasks/archive', 'tasks/delete']
+const TASK_ENDPOINTS = ['tasks/list', 'tasks/draft', 'tasks/assign', 'tasks/rename', 'tasks/archive', 'tasks/delete']
 const PROJECT_ENDPOINTS = ['projects/list', 'projects/create', 'projects/update', 'projects/delete']
 const SETTINGS_ENDPOINTS = ['partners/create', 'partners/profile', 'partners/profile/update', 'partners/avatar', 'partners/avatar/upload', 'partners/memory', 'partners/memory/update', 'partners/memory/remove', 'partners/memory/enabled', 'partners/memory/user',
   'partners/model', 'partners/model/describe', 'partners/model/set', 'partners/model/favorite', 'partners/permission/set', 'partners/work-mode/set', 'partners/auxiliary-model', 'partners/auxiliary-model/set', 'partners/apps', 'partners/apps/set', 'partners/connectors', 'partners/connectors/set', 'partners/skills', 'partners/skills/set', 'partners/skills/remove', 'partners/projects/set', 'partners/folders', 'partners/folders/files',
@@ -72,7 +72,7 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     }
   }
 
-  // A task as the sidebar and the chat show it: a dialogue has no project.
+  // A task as the sidebar and the chat show it: a dialogue has no project, and `partner` is who does it, null for the plain Agent.
   function taskSummary(session) {
     let project = null
     if (session.taskKind === 'project' && session.projectId) {
@@ -85,6 +85,7 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     }
     return {
       id: session.id, kind: session.taskKind, title: session.title, project,
+      partner: session.partnerId ? { ...conductor.face(session.partnerId), status: registry.get(session.partnerId).status } : null,
       archived: session.archivedAt !== null,
       running: conductor.activity(session.id).running, engine: conductor.engineStatus(session.id),
       updatedAt: session.updatedAt, preview: preview(registry.lastConversationMessage(session.id)),
@@ -229,18 +230,20 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       settings.projectsChanged(partners)
       return projectSummary(project)
     },
-    'projects/update': payload => {
+    'projects/update': async payload => {
       const { projectId, name, folders, partners, pinned, archived } = fields('projects/update', payload, ['projectId'], ['name', 'folders', 'partners', 'pinned', 'archived'])
       text(projectId, 'projectId ')
       const before = registry.projectPartners(projectId).map(partner => partner.id)
       if (folders !== undefined) assertFoldersRegistered(folders)
-      const project = registry.updateProject(projectId, {
+      const working = partners === undefined ? before : texts(partners, 'partners')
+      const leaving = before.filter(id => !working.includes(id))
+      const project = await conductor.leaveProject(leaving, projectId, () => registry.updateProject(projectId, {
         ...(name === undefined ? {} : { name: text(name, '项目名称') }),
         ...(folders === undefined ? {} : { folders }),
         ...(pinned === undefined ? {} : { pinned: flag(pinned, 'pinned ') }),
-        ...(partners === undefined ? {} : { partners: texts(partners, 'partners') }),
+        ...(partners === undefined ? {} : { partners }),
         ...(archived === undefined ? {} : { archived: flag(archived, 'archived ') }),
-      })
+      }))
       settings.projectsChanged(new Set([...before, ...(partners ?? [])]))
       return projectSummary(project)
     },
@@ -263,7 +266,7 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     // The new conversation's draft: a dialogue, or a task in one of the user's projects; the one already
     // there, else a new task on the default engine. It is listed once the user writes to it. `engine` moves the draft
     // to that engine's default model, as choosing one of its models in the picker would, and it stays there. A draft
-    // nobody chose a model or an engine for follows the default model.
+    // nobody chose a model, an engine or a partner for follows the default model.
     'tasks/draft': async payload => {
       const { projectId = null, engine } = fields('tasks/draft', payload, [], ['projectId', 'engine'])
       if (projectId !== null) {
@@ -276,9 +279,15 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       const draft = registry.taskDraft({ kind, projectId }) ?? registry.createTask({ kind, projectId, route: { engine: defaultEngine, ...(preset ? { preset } : {}) } })
       // An opened draft holds a move to another engine as its pending switch, so the route it goes to is what counts.
       const { route: current } = settings.routeView(draft.id)
-      const route = engine !== undefined ? await settings.engineRoute(draft.id, text(engine, 'engine ')) : current.model ? current : await settings.startRoute(draft.id)
+      const route = engine !== undefined ? await settings.engineRoute(draft.id, text(engine, 'engine ')) : current.model || draft.partnerId ? current : await settings.startRoute(draft.id)
       if (['engine', 'provider', 'model'].some(key => route[key] !== current[key])) await conductor.changeRoute(draft.id, route, { running: true })
       return taskSummary(registry.task(draft.id))
+    },
+    // Who does a project task: a partner, or null for the plain Agent.
+    'tasks/assign': async payload => {
+      const { sessionId, partnerId } = taskOf('tasks/assign', payload, ['partnerId'])
+      await settings.assign(text(sessionId, 'sessionId '), partnerId === null ? null : text(partnerId, 'partnerId '))
+      return taskSummary(registry.task(sessionId))
     },
     'tasks/rename': payload => {
       const { sessionId, title } = taskOf('tasks/rename', payload, ['title'])
@@ -422,9 +431,9 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     'partners/folder': payload => settings.folder(partnerOf('partners/folder', payload).partnerId),
     'partners/folder/open': payload => settings.openFolder(partnerOf('partners/folder/open', payload).partnerId),
     'partners/folders': payload => ({ folders: settings.folders(chatOf('partners/folders', payload).chatId) }),
-    'partners/projects/set': payload => {
+    'partners/projects/set': async payload => {
       const { partnerId, projectId, linked } = partnerOf('partners/projects/set', payload, ['projectId', 'linked'])
-      settings.setProject(partnerId, text(projectId, 'projectId '), flag(linked, 'linked '))
+      await settings.setProject(partnerId, text(projectId, 'projectId '), flag(linked, 'linked '))
       return {}
     },
     'partners/folders/files': payload => settings.folderFiles(chatOf('partners/folders/files', payload).chatId),

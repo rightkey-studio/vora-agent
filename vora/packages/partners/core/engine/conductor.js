@@ -43,7 +43,8 @@ export const QUEUE_HOLDS = Object.freeze({
 
 // Drives every chat through an engine. A chat is a partner's canonical
 // session, named by the partner's ID, or a task (the user's own work in a
-// project or a dialogue, with no partner), named by the session's ID; the two
+// project or a dialogue), named by the session's ID; a project task may be done
+// by a partner the user gave it to (`assign`), and stays a task. The two
 // are UUIDs from different tables, so a chat ID names one of them. Either can
 // move between engines (partners-plan §4.3, §5.3).
 // The conductor owns what must not depend on an engine: the timeline, the
@@ -52,7 +53,7 @@ export const QUEUE_HOLDS = Object.freeze({
 // broken. Turns are opened only from the queue, so failure recovery, holds and
 // restarts treat every input the same way (partners-plan §10.1). What makes a
 // partner (identity, memory, its tools and skills, a configured route) is
-// left out of a task.
+// left out of a task no partner does.
 export class PartnerConductor {
   /**
    * @param {object} options
@@ -106,7 +107,7 @@ export class PartnerConductor {
   }
 
   /**
-   * What a chat is beyond its session: `partnerId` (null for a task), the session it runs on (null while a partner's canonical session
+   * What a chat is beyond its session: `partnerId` (who does it; null for a task given to nobody), the session it runs on (null while a partner's canonical session
    * is lost), whether it takes input, where its engine works and reads the
    * message files, and the store of what the user sends it.
    */
@@ -114,7 +115,8 @@ export class PartnerConductor {
     if (this.registry.isTask(chatId)) {
       const task = this.registry.task(chatId)
       return {
-        id: chatId, partnerId: null, sessionId: chatId, projectId: task.projectId, status: 'active',
+        id: chatId, partnerId: task.partnerId, sessionId: chatId, projectId: task.projectId,
+        status: task.partnerId ? this.registry.get(task.partnerId).status : 'active',
         workingDir: this.registry.taskWorkingDir(chatId),
         writableRoots: this.registry.taskWritableRoots(chatId),
         filesDir: join(this.registry.taskRoot(chatId), TASK_ENGINE_FILES), attachments: () => this.registry.taskAttachments(chatId),
@@ -201,7 +203,7 @@ export class PartnerConductor {
     const session = this.registry.session(this.sessionOf(chatId))
     const existing = this.live.get(session.id)
     if (existing) return existing
-    const state = { chatId, partnerId: session.partnerId, sessionId: session.id, handle: null, token: null, busy: false, rebuilding: null, interactions: new Map(), approvals: new Map(), steering: new Map(), steers: Promise.resolve(), failureStreak: 0, completedSeq: null }
+    const state = { chatId, partnerId: session.partnerId, task: session.taskKind !== null, sessionId: session.id, handle: null, token: null, busy: false, rebuilding: null, interactions: new Map(), approvals: new Map(), steering: new Map(), steers: Promise.resolve(), failureStreak: 0, completedSeq: null }
     const target = this.pendingSwitch(session)
     if (session.engineSessionId && target && !this.engines.has(session.engine)) {
       // The engine the session ran on is gone, and the user chose another: it opens there now.
@@ -214,20 +216,22 @@ export class PartnerConductor {
         if (error?.code !== 'native-missing') throw error
         await this.replaceNative(state, 'native-session-recovery')
       }
-    } else if (this.registry.messages(session.id).length > 0) {
+    } else if (this.registry.messages(session.id).length > 0 && !this.registry.pendingHandoff(session.id)) {
       await this.replaceNative(state, 'migration')
     } else {
       const route = this.routeFor(session)
       const spec = this.spec(state, session, route)
       state.handle = await this.engine(route.engine).start(spec)
-      const workspace = state.partnerId ? undefined : { cwd: spec.workingDir, roots: spec.writableRoots() }
+      const workspace = state.task ? { cwd: spec.workingDir, roots: spec.writableRoots() } : undefined
       this.registry.setEngineHandle(session.id, { engine: route.engine, engineSessionId: state.handle.id, route, workspace })
+      // A conversation that changed hands already has its handoff (assign).
+      this.primeHandoff(state)
     }
     this.live.set(session.id, state)
     return state
   }
 
-  // The route a session runs on: its own, else the partner's configured one
+  // The route a session runs on: its own, else its partner's configured one
   // (a canonical session restored after a loss has none yet), else the default.
   routeFor(session) {
     return session.route ?? (session.partnerId ? primaryRoute(this.registry.capabilities(session.partnerId)) : null) ?? this.defaultRoute
@@ -256,11 +260,12 @@ export class PartnerConductor {
     return {
       partnerId: state.partnerId,
       sessionId: state.sessionId,
+      projectId: chat.projectId,
       // A task is named from its first words only once they are sent; its engine session is named before that.
       title: session.title || UNTITLED_TASK,
       workingDir: chat.workingDir,
       // A partner's follow its projects while the session runs; a task whose folders changed gets a new native session (workspaceChanged).
-      writableRoots: () => (state.partnerId ? this.registry.partnerFolders(state.partnerId) : chat.writableRoots),
+      writableRoots: () => (state.task ? chat.writableRoots : this.registry.partnerFolders(state.partnerId)),
       filesDir: chat.filesDir,
       route,
       currentRoute: () => this.routeOf(state),
@@ -399,9 +404,9 @@ export class PartnerConductor {
     const spec = this.spec(state, session, route)
     const handle = await this.engine(route.engine).start(spec)
     state.handle = handle
-    const workspace = state.partnerId ? undefined : { cwd: spec.workingDir, roots: spec.writableRoots() }
+    const workspace = state.task ? { cwd: spec.workingDir, roots: spec.writableRoots() } : undefined
     this.registry.replaceEngineHandle(state.sessionId, { engine: route.engine, engineSessionId: handle.id, route, workspace })
-    const handoff = buildHandoff(this.registry.messages(state.sessionId), { reason, subject: state.partnerId ? 'partner' : 'task' })
+    const handoff = this.handoff(state.sessionId, reason, state.partnerId)
     // Another engine means another model answers from now on, and the row says which (U-035).
     const answering = reason === 'engine-switch' ? { modelName: this.chosenName(state.chatId, route) ?? await this.modelName(route) } : {}
     const row = this.registry.appendMessage(state.sessionId, {
@@ -411,6 +416,14 @@ export class PartnerConductor {
     this.emit(state.chatId, { type: 'message', message: row })
     this.primeHandoff(state)
     return handle
+  }
+
+  // What the engine session of `partnerId` (null: the plain Agent) is told of the timeline so far. `speakerId` gave the
+  // latest replies: someone else while the conversation changes hands.
+  handoff(sessionId, reason, partnerId, speakerId = partnerId) {
+    const messages = this.registry.messages(sessionId)
+    if (!this.registry.isTask(sessionId)) return buildHandoff(messages, { reason })
+    return buildHandoff(messages, { reason, subject: partnerId ? 'thread' : 'task', name: this.face(speakerId)?.name })
   }
 
   // The name the user chose a waiting switch's model by, when the switch goes to that model.
@@ -748,7 +761,7 @@ export class PartnerConductor {
   }
 
   // The model-facing identity of a partner session, as its next request will
-  // receive it; a task has none (no persona, memory or rules).
+  // receive it; a task no partner does has none (no persona, memory or rules).
   prompt(partnerId, sessionId = this.sessionIdOf(partnerId)) {
     if (!partnerId) {
       if (!sessionId || !this.registry.isTask(sessionId)) return {}
@@ -907,7 +920,7 @@ export class PartnerConductor {
 
   // A paused partner takes no input. Pausing a running turn also holds the
   // queue; an input that waited for an edit when the partner paused idle is
-  // kept back by this. A task is never paused.
+  // kept back by this. A task is paused with the partner that does it.
   isPaused(state) {
     return state.partnerId !== null && this.registry.get(state.partnerId).status === 'paused'
   }
@@ -942,7 +955,7 @@ export class PartnerConductor {
   }
 
   workspaceChanged(session, chat) {
-    if (session.partnerId || !session.workspace) return false
+    if (!session.taskKind || !session.workspace) return false
     const desired = { cwd: chat.workingDir, roots: chat.writableRoots }
     return JSON.stringify(session.workspace) !== JSON.stringify(desired)
   }
@@ -1206,9 +1219,14 @@ export class PartnerConductor {
     this.emit(chatId, { type: 'message', message })
   }
 
-  // The partner's skills, Apps, connectors or projects changed: a live session reads them again before its next request.
+  // The live sessions a partner works in: its own chat and the project tasks it does.
+  statesOf(partnerId) {
+    return [...this.live.values()].filter(state => state.partnerId === partnerId)
+  }
+
+  // The partner's skills, Apps, connectors or projects changed: its live sessions read them again before their next request.
   refresh(partnerId) {
-    this.liveOf(partnerId)?.handle?.refresh()
+    for (const state of this.statesOf(partnerId)) state.handle?.refresh()
   }
 
   refreshPartners() {
@@ -1218,24 +1236,79 @@ export class PartnerConductor {
   // A paused partner neither runs nor takes input: what runs stops, and the
   // queue waits until the partner is resumed.
   async pause(partnerId) {
-    await this.interrupt(partnerId)
+    await Promise.all(this.statesOf(partnerId).map(state => this.interrupt(state.chatId)))
   }
 
   resume(partnerId) {
-    const state = this.liveOf(partnerId)
-    if (state) this.pump(state)
+    for (const state of this.statesOf(partnerId)) this.pump(state)
+  }
+
+  // Who does a project task from now on: a partner, or the plain Agent (null). `route` is what they answer with.
+  async assign(taskId, partnerId, route) {
+    const task = this.registry.task(taskId)
+    if (task.partnerId === partnerId) return
+    const idle = () => { if (this.activity(taskId).running) throw new PartnerError('busy', '这一轮还没结束，结束后再交接') }
+    idle()
+    await this.reassign([task], partnerId, 'chosen', { route, check: idle })
+  }
+
+  // Partners that leave a project: their tasks in it stay, done by the plain Agent. `commit` records that they left,
+  // in the same transaction; its result is returned.
+  leaveProject(partnerIds, projectId, commit) {
+    return this.reassign(partnerIds.flatMap(id => this.registry.partnerTasks(id, projectId)), null, 'unlinked', { commit })
+  }
+
+  // Tasks changing hands. The timeline says so in one row, which also holds what the next one to answer is told; their
+  // engine session starts with the next input. A turn still running for the one who leaves ends here, and what waits in
+  // the queue goes out only when the user continues it.
+  async reassign(tasks, partnerId, cause, { route, check, commit } = {}) {
+    await Promise.allSettled(tasks.flatMap(({ id }) => [this.opening.get(id), this.live.get(id)?.rebuilding]))
+    check?.()
+    const rows = new Map()
+    const result = this.registry.db.transaction(() => {
+      for (const { id } of tasks) {
+        const session = this.registry.session(id)
+        const next = route ?? this.nextRoute(session)
+        const conversed = this.registry.messages(id).length > 0
+        const content = conversed && {
+          reason: 'partner-change', cause, from: this.face(session.partnerId), to: this.face(partnerId), route: next,
+          handoff: this.handoff(id, 'partner-change', partnerId, session.partnerId).text,
+        }
+        this.registry.assignTask(id, partnerId)
+        this.registry.setRoute(id, next)
+        if (content) rows.set(id, this.registry.appendMessage(id, { role: 'agent_switch', source: 'host', engine: next.engine, content }))
+      }
+      return commit?.()
+    })
+    const closing = tasks.map(({ id }) => this.release(id).catch(error => this.report(error, '关闭引擎会话失败')))
+    for (const { id } of tasks) {
+      if (rows.has(id)) this.emit(id, { type: 'message', message: rows.get(id) })
+      if (this.registry.queue(id).inputs.length) this.setQueueHold(id, id, true, QUEUE_HOLDS.rebuild)
+      this.emit(id, { type: 'assigned' })
+    }
+    await Promise.all(closing)
+    return result
+  }
+
+  // A partner as the timeline keeps it: it may be renamed or deleted later.
+  face(partnerId) {
+    if (!partnerId) return null
+    const { id, kind, name, avatar } = this.registry.get(partnerId)
+    return { id, kind, name, avatar }
   }
 
   // A partner going away: its live session ends first, then its store
-  // records and home. The engine's native sessions stay where the engine keeps them.
+  // records and home; the project tasks it did stay with the user. The engine's
+  // native sessions stay where the engine keeps them.
   async remove(partnerId) {
     if (this.registry.get(partnerId).kind === 'default') throw new PartnerError('default-partner', '默认伙伴不能删除，只能重启或暂停')
+    await this.reassign(this.registry.partnerTasks(partnerId), null, 'deleted')
     await this.release(partnerId)
     this.registry.delete(partnerId)
     this.emit(partnerId, { type: 'removed' })
   }
 
-  // Ends the live session of one partner, e.g. before it is deleted; the native session record stays.
+  // Ends the live session of one chat, e.g. before it is deleted; the native session record stays.
   async release(chatId) {
     const state = this.liveOf(chatId)
     if (!state) return

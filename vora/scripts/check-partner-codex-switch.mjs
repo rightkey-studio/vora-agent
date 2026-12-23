@@ -446,6 +446,25 @@ async function host(root) {
     assert.match(log.requests('turn/start').at(-1).params.input[0].text, /^\[交接\]/)
     assert.equal(registry.messages(task.id).filter(row => row.role === 'agent_switch').length, 2)
 
+    // Given to a partner, the task is that partner's work in this project: its identity and tools beside the project's
+    // own instructions, on either engine, and one row for the change.
+    await rpc('tasks/assign', { sessionId: task.id, partnerId: partner.id })
+    await rpc('partners/model/set', { chatId: task.id, engine: 'dsh', provider: 'hx-stub', model: 'hx-stub-model' })
+    const askedPartner = requests.length
+    await taskTurn('hx-task-4', 'hx 你来接着看')
+    const partnerRecord = requests.slice(askedPartner)[0]
+    assert.equal(partnerRecord.partner, registry.get(partner.id).name)
+    assert.ok(partnerRecord.system.includes('<project name="hx-码项目">') && !partnerRecord.system.includes('<linked-projects>'), 'the task\'s project is the only one it is told of')
+    assert.ok(partnerRecord.input.includes('hx-项目规则'), 'the project instructions stay for the partner that works in it')
+    assert.match(partnerRecord.input, /\[交接\] 现在由你接着做/)
+    await rpc('partners/model/set', { chatId: task.id, engine: 'codex', provider: 'codex', model: 'gpt-5.5-codex' })
+    await taskTurn('hx-task-5', 'hx 换到 Codex 接着看')
+    const partnerThread = log.requests('thread/start').at(-1).params
+    assert.equal(partnerThread.cwd, project.path)
+    assert.ok(partnerThread.developerInstructions.includes('<project name="hx-码项目">'))
+    assert.ok(Object.keys(partnerThread.config).some(key => key.startsWith('mcp_servers.vora_partner')), 'the partner has its own tools in the project')
+    assert.deepEqual(registry.messages(task.id).filter(row => row.role === 'agent_switch').map(row => row.content.reason), ['engine-switch', 'engine-switch', 'partner-change', 'engine-switch'])
+
     assert.equal((await rpc('tasks/rename', { sessionId: task.id, title: '  hx 读 README  ' })).title, 'hx 读 README')
     await assert.rejects(rpc('tasks/rename', { sessionId: partner.canonicalSessionId ?? sessionId(), title: 'x' }), { code: 'not-found' })
     await rpc('tasks/delete', { sessionId: task.id })

@@ -294,6 +294,13 @@ export function taskSession(render, onOpen, active) {
     if (current(turn)) await refresh()
     return result
   }
+  /** Give the open project task to a partner, or back to the plain Agent (null). */
+  async function assign(partnerId) {
+    const turn = generation
+    await request('tasks/assign', { sessionId: chatId, partnerId })
+    rosterChanged()
+    if (current(turn)) await refresh()
+  }
   async function respond(interaction, answer) {
     if (answering.has(interaction.id)) return
     answering.add(interaction.id)
@@ -347,7 +354,7 @@ export function taskSession(render, onOpen, active) {
   }
   void reload().catch(report)
   return {
-    partnerRequest, save, send, reload, followDefault, act, compact, retry, change, query, report, attach, refresh, modify, older, jump, respond,
+    partnerRequest, save, send, reload, followDefault, act, assign, compact, retry, change, query, report, attach, refresh, modify, older, jump, respond,
     beginDrop() { dropTurn = generation },
     dispose() { disposed = true; unsubscribe(); clearTimeout(queuedRefresh); store.dispose() },
   }

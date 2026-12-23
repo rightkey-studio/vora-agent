@@ -357,22 +357,22 @@ export class PartnerSettings {
   // session's alone.
   async applyRoute(chatId, route, names) {
     await this.conductor.changeRoute(chatId, route, names)
-    if (this.conductor.chat(chatId).partnerId) {
+    if (!this.registry.isTask(chatId)) {
       this.registry.update(chatId, { capabilities: capabilities => withPrimaryRoute(capabilities, route) })
       this.changed(chatId)
     }
     return this.routeView(chatId)
   }
 
-  // A task has the engine's own skills for where it works, none switched off.
+  // A task no partner does has the engine's own skills for where it works, none switched off.
   async skills(chatId) {
     const { route, engine } = this.engineOf(chatId)
     const chat = this.conductor.chat(chatId)
     if (!chat.partnerId) return (await engine.sharedSkills({ workingDir: chat.workingDir, route })).map(skill => ({ name: skill.name, description: skill.description, origin: 'shared', enabled: true, userInvocable: skill.userInvocable }))
-    const partnerId = chatId
+    const { partnerId } = chat
     const disabled = disabledSkills(this.registry.capabilities(partnerId))
     const own = this.registry.home(partnerId).ownSkills.list()
-    const shared = await engine.sharedSkills({ workingDir: this.registry.home(partnerId).workspace, route })
+    const shared = await engine.sharedSkills({ workingDir: chat.workingDir, route })
     // A partner's own skill shadows a product or shared one of the same name, and a product skill a shared one, as in the engine.
     const ownNames = new Set(own.map(skill => skill.name))
     const bundled = this.conductor.products.skills(disabledApps(this.registry.capabilities(partnerId))).filter(skill => !ownNames.has(skill.name))
@@ -454,7 +454,7 @@ export class PartnerSettings {
   // path in the folder: relative inside the working directory, else in full.
   folders(chatId) {
     const chat = this.conductor.chat(chatId)
-    if (!chat.partnerId) return this.taskFolders(chat)
+    if (this.registry.isTask(chatId)) return this.taskFolders(chat)
     return this.registry.partnerProjects(chatId).flatMap(project => project.folders.map(folder => ({ name: this.projectName(folder), path: folder, project: project.name, base: folderBase(folder) })))
   }
 
@@ -478,9 +478,24 @@ export class PartnerSettings {
     return this.conductor.projects.list().find(project => project.path === path)?.name ?? basename(path)
   }
 
-  setProject(partnerId, projectId, linked) {
-    this.registry.setPartnerProject(partnerId, projectId, linked)
+  async setProject(partnerId, projectId, linked) {
+    const commit = () => this.registry.setPartnerProject(partnerId, projectId, linked)
+    if (linked) commit()
+    else await this.conductor.leaveProject([partnerId], projectId, commit)
     this.projectsChanged([partnerId])
+  }
+
+  // Gives a project task to a partner, which answers with the model it has in its own chat, or back to the plain Agent
+  // (null), which takes the default one in a task nobody has written to. The model in use stays where there is no such
+  // model: a partner nobody chose one for, a conversation given back. The approval mode is the task's own: choosing who
+  // works never widens it.
+  async assign(taskId, partnerId) {
+    if (partnerId !== null) this.conductor.sessionOf(partnerId)
+    const { route: current } = this.routeView(taskId)
+    const own = partnerId !== null ? this.routeView(partnerId).route : null
+    const { permission: _own, ...route } = own?.model ? own : own || this.registry.messages(taskId).length ? current : this.newRoute((await this.defaultModel()).current?.engine ?? this.conductor.defaultRoute.engine)
+    await this.conductor.assign(taskId, partnerId, { ...route, ...(current.permission ? { permission: current.permission } : {}) })
+    if (partnerId !== null) this.projectsChanged([partnerId])
   }
 
   // Partners whose projects, or the folders of those, are not what they were: their live sessions take the folders

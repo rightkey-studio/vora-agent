@@ -88,12 +88,12 @@ export function partnerTools(registry, partnerId, onSkillSaved, settings = null)
       onSkillSaved()
       return { saved: { name: skill.name, description: skill.description } }
     }),
-    tool('history_search', '按话题检索你自己过去的对话（主任务及你名下的其他会话），返回命中的消息位置与摘录。上下文里看不到的旧事先检索再回答。', {
+    tool('history_search', '按话题检索你自己过去的对话（你和用户的长期对话，以及你在各个项目里做的会话），返回命中的消息位置与摘录；task 写明命中的是哪个项目的哪个会话。上下文里看不到的旧事先检索再回答。', {
       query: { ...STRING, description: '要找的词或短语' },
       limit: { ...INTEGER, description: `最多返回几条，默认 8，最多 ${HISTORY_LIMIT}` },
     }, ['query'], ({ query, limit = 8 }) => ({
       hits: registry.searchMessages(partnerId, query, { limit: Math.min(Math.max(limit, 1), HISTORY_LIMIT) }).map(message => ({
-        sessionId: message.sessionId, sessionRole: message.linkRole, seq: message.seq, role: message.role,
+        sessionId: message.sessionId, sessionRole: message.linkRole, ...(message.task ? { task: message.task } : {}), seq: message.seq, role: message.role,
         createdAt: new Date(message.createdAt).toISOString(), excerpt: excerptAround(textOf(message), query.trim()),
       })),
     })),

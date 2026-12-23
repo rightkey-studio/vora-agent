@@ -12,6 +12,7 @@ import { memoryEnabled } from './capabilities.js'
  */
 export function partnerPromptParts(registry, partnerId, sessionId) {
   const partner = registry.get(partnerId)
+  const projectId = sessionId ? registry.session(sessionId).projectId : null
   const home = registry.home(partnerId)
   return {
     name: partner.name,
@@ -25,7 +26,9 @@ export function partnerPromptParts(registry, partnerId, sessionId) {
     // With memory switched off the index and its rule stay out of the prompt.
     memoryEnabled: memoryEnabled(registry.capabilities(partnerId)),
     memoryIndex: home.memory.index().trim(),
-    projects: registry.partnerProjects(partnerId),
+    // A project task reaches the folders of its own project only, so it is told of no other.
+    project: projectId ? registry.project(projectId) : null,
+    projects: projectId ? [] : registry.partnerProjects(partnerId),
   }
 }
 
@@ -55,7 +58,7 @@ export function composePartnerPrompt(parts, rules) {
     parts.memoryEnabled ? `<memory-index>\n${parts.memoryIndex || '（暂无记忆）'}\n</memory-index>` : '',
     linkedProjects(parts.projects),
   ]
-  return { persona: persona.filter(Boolean).join('\n\n'), memory: memory.filter(Boolean).join('\n\n'), mainRules: parts.mainTask ? rules.mainRules : '' }
+  return { persona: persona.filter(Boolean).join('\n\n'), memory: memory.filter(Boolean).join('\n\n'), mainRules: parts.mainTask ? rules.mainRules : '', ...(parts.project ? { project: composeProjectPrompt(parts.project) } : {}) }
 }
 
 /**
