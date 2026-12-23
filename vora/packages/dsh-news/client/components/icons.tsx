@@ -4,7 +4,7 @@ import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import {
   ArrowDown01Icon, ArrowLeft02Icon, ArrowRight01Icon, ArrowRight02Icon, ArrowUp02Icon, ArrowUpRight01Icon, Bookmark02Icon,
   ChartDecreaseIcon, ChartHistogramIcon, ChartIncreaseIcon, Clock01Icon, ComputerIcon, Copy01Icon, Cancel01Icon,
-  DashboardSquare02Icon, Download01Icon, FavouriteIcon, FireIcon, FlashIcon, GridViewIcon, Image01Icon, InformationCircleIcon,
+  DashboardSquare02Icon, Download04Icon, FavouriteIcon, FireIcon, FlashIcon, GridViewIcon, Image01Icon, InformationCircleIcon,
   LeftToRightListBulletIcon, LinkSquare02Icon, Menu01Icon, Message01Icon, MinusSignIcon, Moon02Icon, News01Icon, PlugSocketIcon,
   Search01Icon, Share08Icon, Sun03Icon, Tick02Icon, UserGroupIcon, WorkHistoryIcon,
 } from "@hugeicons/core-free-icons";
@@ -48,7 +48,7 @@ export const IconArrowUpRight = icon(ArrowUpRight01Icon);
 export const IconChevronDown = icon(ArrowDown01Icon);
 export const IconChevronRight = icon(ArrowRight01Icon);
 export const IconExternal = icon(LinkSquare02Icon);
-export const IconDownload = icon(Download01Icon);
+export const IconDownload = icon(Download04Icon);
 export const IconImage = icon(Image01Icon);
 export const IconShare = icon(Share08Icon);
 export const IconMenu = icon(Menu01Icon);

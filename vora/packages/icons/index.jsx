@@ -7,7 +7,7 @@ import {
   ArrowRight01Icon, ArrowUp02Icon, Cancel01Icon, ArrowExpand01Icon, ArrowShrink01Icon, Attachment01Icon, Mic01Icon, Link01Icon,
   Message01Icon, MoreHorizontalIcon, PanelLeftIcon, PanelRightIcon, ArrowReloadHorizontalIcon,
   PauseIcon, PlayIcon, Search01Icon, Settings02Icon, StopIcon, ThumbsDownIcon, ThumbsUpIcon, Tick02Icon, ArrowTurnBackwardIcon, Wrench01Icon,
-  UserIcon, PencilEdit02Icon, BrainIcon, Upload04Icon, SlidersHorizontalIcon, ComputerTerminal01Icon, Globe02Icon, CheckListIcon,
+  UserIcon, PencilEdit02Icon, BrainIcon, Upload02Icon, SlidersHorizontalIcon, ComputerTerminal01Icon, Globe02Icon, CheckListIcon,
   Copy01Icon, FavouriteIcon, StarIcon, MusicNote01Icon, TextAlignLeftIcon,
   FoldersIcon, FrameIcon, GridViewIcon, LaptopIcon, Layers01Icon, StackStarIcon,
 } from '@hugeicons/core-free-icons'
@@ -23,7 +23,7 @@ const glyphs = {
   check: Tick02Icon, alert: AlertCircleIcon, refresh: ArrowReloadHorizontalIcon, undo: ArrowTurnBackwardIcon, plus: PlusSignIcon, stop: StopIcon,
   play: PlayIcon, pause: PauseIcon, thumbUp: ThumbsUpIcon, thumbDown: ThumbsDownIcon,
   shrink: ArrowShrink01Icon, mic: Mic01Icon, attachment: Attachment01Icon, search: Search01Icon, tool: Wrench01Icon,
-  user: UserIcon, edit: PencilEdit02Icon, memory: BrainIcon, upload: Upload04Icon, sliders: SlidersHorizontalIcon, terminal: ComputerTerminal01Icon, globe: Globe02Icon,
+  user: UserIcon, edit: PencilEdit02Icon, memory: BrainIcon, upload: Upload02Icon, sliders: SlidersHorizontalIcon, terminal: ComputerTerminal01Icon, globe: Globe02Icon,
   canvas: FrameIcon, work: LaptopIcon, assets: FoldersIcon, featured: StackStarIcon, grid: GridViewIcon, layers: Layers01Icon,
   copy: Copy01Icon, heart: FavouriteIcon, star: StarIcon, music: MusicNote01Icon, text: TextAlignLeftIcon,
 }
