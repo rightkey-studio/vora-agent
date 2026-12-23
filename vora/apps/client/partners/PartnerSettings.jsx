@@ -97,7 +97,7 @@ function ModelPage({ partnerId, call, act, activity }) {
   const mode = workModes.find(row => row.id === route.preset)
   const interrupted = [activity.running && '正在进行的这一轮会停止', activity.queued && '等待发送的消息先暂停'].filter(Boolean).join('，')
   return <>
-    <SettingGroup title="工作模型" help="负责动手做事：读写文件、运行命令、上网查、写内容。没开快速回应时，聊天也由它回答。">
+    <SettingGroup title="工作模型" help="负责动手做事：读写文件、运行命令、上网查、写内容。没开快速模型时，聊天也由它回答。">
       <SettingRow label="引擎" hint={pending ? `工作模型下次用到时从 ${engineName(engine)} 换到 ${engineName(route.engine)}，只带上最近几轮原话和更早对话的提要` : undefined}>
         <EngineSelect catalog={catalog} route={route} disabled={busy} onChange={choose} /></SettingRow>
       <SettingRow label="模型"><ModelSelect catalog={catalog} route={route} disabled={busy} onChange={choose} /></SettingRow>
@@ -129,10 +129,10 @@ function QuickModel({ partnerId, engine: primary, disabled, call, act }) {
   }
   const groups = catalog.sources.filter(source => source.models.length)
     .map(source => ({ label: source.name, options: source.models.map(model => ({ value: quickKey({ engine: source.engine, provider: source.id, model: model.id }), label: model.name })) }))
-  return <SettingGroup title="快速模型">
-    <SettingRow label="快速回应" hint="快速模型马上回话，要动手的事由工作模型在后台做，期间可以继续聊天"><Switch label="快速回应" checked={enabled} onChange={on => save({ enabled: on })} /></SettingRow>
-    <SettingRow label="模型" hint={available || !route ? '思考建议也用它生成' : `${name} 暂不可用，${enabled ? '现在由工作模型回答，' : ''}思考建议已暂停`}>
-      <Select aria-label="快速模型" disabled={disabled || !groups.length} value={route && available ? quickKey(route) : ''} placeholder={route ? name + '（暂不可用）' : '选择模型'} options={groups}
+  return <SettingGroup title="快速模型" help="开启后由它马上回话，要动手的事交给工作模型在后台做，期间可以继续聊天。"
+    action={<Switch label="快速模型" checked={enabled} onChange={on => save({ enabled: on })} />}>
+    <SettingRow label="模型" hint={available || !route ? (enabled ? '思考建议也用它生成' : '现在只用来生成思考建议') : `${name} 暂不可用，${enabled ? '现在由工作模型回答，' : ''}思考建议已暂停`}>
+      <Select aria-label="快速模型的型号" disabled={disabled || !groups.length} value={route && available ? quickKey(route) : ''} placeholder={route ? name + '（暂不可用）' : '选择模型'} options={groups}
         onValueChange={choice => {
           const [engine, provider, model] = JSON.parse(choice)
           if (!route || choice !== quickKey(route)) void save({ route: { engine, provider, model } })
