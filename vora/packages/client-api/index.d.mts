@@ -6,6 +6,7 @@ import type { ContentCalls } from './content.mjs'
 import type { WorkbenchCalls } from './workbench.mjs'
 import type { WinAigcCalls } from './win-aigc.mjs'
 import type { SkillMapCalls } from './skill-map.mjs'
+import type { CanvasCalls } from './canvas.mjs'
 import type { WorkspaceCalls } from './workspace.mjs'
 import type { AutomationOperations } from './automation.mjs'
 type Navigation = {
@@ -39,7 +40,7 @@ type Task = { id: string; kind: 'dialogue' | 'project'; title: string; project: 
 type Detail = Record<string, unknown>
 
 /** Operation to request and result tuple. Plugin-owned records retain their own fields. */
-export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCalls, WorkbenchCalls, WinAigcCalls, SkillMapCalls, ExecutionCalls, PluginCalls, AppearanceCalls {
+export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCalls, WorkbenchCalls, WinAigcCalls, SkillMapCalls, CanvasCalls, ExecutionCalls, PluginCalls, AppearanceCalls {
   'preferences/plugins': [Empty, Detail]
   'preferences/changes': [Empty, Detail[]]
   'preferences/context/preview': [Empty, Detail]

@@ -36,7 +36,7 @@ node vora/apps/host/integration.mjs RUNTIME
 
 ## 产品服务
 
-[客户端操作清单](../../packages/client-api/index.mjs)限制可用方法和参数。Host 进程内直接调用 Vora 自带 App（`packages/app-workbench`、`packages/app-content`、`packages/app-win-aigc`）及同进程服务（`voraAccount`、`voraHub`、`assistantContext`、`callContext`），不经过回环 HTTP。媒体读取使用[受限媒体接口](content/README.md)，内容运营和[本地生成](win-aigc/index.mjs)共用 [media.mjs](media.mjs) 的分块流。插件安装由[桌面确认](../desktop/plugin-install.mjs)绑定目录和摘要。
+[客户端操作清单](../../packages/client-api/index.mjs)限制可用方法和参数。Host 进程内直接调用 Vora 自带 App（`packages/app-workbench`、`packages/app-content`、`packages/app-win-aigc`）及同进程服务（`voraAccount`、`voraHub`、`assistantContext`、`callContext`），不经过回环 HTTP。媒体读取使用[受限媒体接口](content/README.md)，内容运营和[本地生成](win-aigc/index.mjs)共用 [media.mjs](media.mjs) 的分块流。[画布的云端数据](canvas/README.md)也用这条流读取图片和视频。插件安装由[桌面确认](../desktop/plugin-install.mjs)绑定目录和摘要。
 
 [模型与预设](preferences.mjs)保留设置修订号。新增供应商限制为 HTTPS，密钥名称由 Host 生成。用户选为默认模型的供应商，移除前须先选择其他默认模型。默认模型由[伙伴设置](../../packages/partners/core/engine/settings.js)决定，规则见[默认模型](../../docs/dsh-plugin/assistant.md#默认模型)。账号头像下载失败时，原因写进 Host 日志，不含地址。默认预设用于后续新建任务。已打开的任务保留已有选择。
 

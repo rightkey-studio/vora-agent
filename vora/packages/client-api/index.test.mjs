@@ -6,6 +6,7 @@ import { contentExamples } from './content.mjs'
 import { workbenchExamples } from './workbench.mjs'
 import { winAigcExamples } from './win-aigc.mjs'
 import { skillMapExamples } from './skill-map.mjs'
+import { canvasExamples } from './canvas.mjs'
 import { examples as workspace } from './workspace.mjs'
 import { examples as automation } from './automation.mjs'
 import assert from 'node:assert/strict'
@@ -21,7 +22,7 @@ const terminal = { ...owner, terminalId: 'pty' }
 const partner = { partnerId: 'p' }
 const memoryEntry = { ...partner, filename: 'entry.md', expectedUpdatedAt: '2026-12-17T00:00:00Z' }
 const examples = {
-  ...workspace, ...automation, ...contentExamples, ...workbenchExamples, ...winAigcExamples, ...skillMapExamples, ...pluginExamples, ...appearanceExamples, ...executionExamples,
+  ...workspace, ...automation, ...contentExamples, ...workbenchExamples, ...winAigcExamples, ...skillMapExamples, ...canvasExamples, ...pluginExamples, ...appearanceExamples, ...executionExamples,
   'preferences/plugins': {},
   'preferences/changes': {},
   'preferences/context/preview': {},

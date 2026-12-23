@@ -1,0 +1,130 @@
+/** 画布 operations over the user's cloud data. Pages receive the fields named here, never Vora's raw answer. */
+import { canvasOperations } from '../../../packages/client-api/canvas.mjs'
+import { createMediaStreams } from '../media.mjs'
+import { failure } from '../state.mjs'
+import { createPictures } from './pictures.mjs'
+import { createVora } from './vora.mjs'
+
+const PAGE = 60
+const PROJECT_PAGE = 100
+// A list this long is drawn whole; the guard only ends a cursor that never runs out.
+const PROJECT_PAGES = 50
+
+const text = value => typeof value === 'string' ? value : ''
+const number = value => Number.isFinite(value) && value > 0 ? value : null
+const list = value => Array.isArray(value) ? value : []
+const path = value => encodeURIComponent(value)
+
+function query(values) {
+  const pairs = Object.entries(values).filter(([, value]) => value !== undefined && value !== '')
+  return pairs.length ? '?' + new URLSearchParams(pairs) : ''
+}
+
+/** @returns {object | null} How Vora signs this file, or null for one it does not sign for its owner (a text, an old exhibit). */
+function asset(dto, video = false) {
+  if (!dto?.id) return null
+  const shown = { file: dto.id, video: video || text(dto.content_type).startsWith('video/') }
+  if (dto.character_id) return { kind: 'character', id: dto.character_id, ...shown }
+  if (dto.kind === 'upload') return { kind: 'upload', id: dto.id, ...shown }
+  if (dto.kind === 'generation' && dto.generation_id) return { kind: 'generation', id: dto.generation_id, ...shown }
+  return null
+}
+
+const cover = dto => list(dto.cover).map(item => asset(item)).filter(Boolean)
+const project = dto => ({ id: dto.project_id, name: text(dto.name), updatedAt: dto.updated_at, canvasIds: list(dto.canvas_ids), cover: cover(dto) })
+const canvas = dto => ({ id: dto.canvas_id, projectId: dto.project_id, name: text(dto.name), cover: cover(dto) })
+const file = dto => ({
+  kind: dto.kind, id: dto.id, name: text(dto.name), type: dto.media_type, asset: asset(dto.asset, dto.media_type === 'video'),
+  width: number(dto.width), height: number(dto.height), durationMs: number(dto.duration_ms), createdAt: dto.created_at,
+})
+const subject = dto => ({
+  id: dto.character_id, name: text(dto.name), type: dto.type,
+  cover: dto.cover ? { kind: 'character', id: dto.character_id, file: dto.cover.id, video: false } : null,
+})
+const node = ({ id, type, data = {} }) => ({
+  id, type, title: text(data.title), text: text(data.text), asset: asset(data.asset, data.media_type === 'video'),
+  width: number(data.width), height: number(data.height),
+})
+
+/**
+ * @param {object} options
+ * @param {object} options.account Vora session of this computer.
+ * @param {string} [options.origin] Vora web origin.
+ * @param {typeof globalThis.fetch} [options.fetch] Transport, replaced in tests.
+ * @returns {Function & { close(): void }} Handler for `canvasOperations`.
+ */
+export function createCanvas({ account, ...transport }) {
+  const vora = createVora({ account, ...transport })
+  const pictures = createPictures({ vora, ...transport })
+  const media = createMediaStreams(pictures, 'canvas')
+
+  const actions = {
+    async 'projects/list'(_, signal) {
+      const projects = []
+      let cursor
+      for (let page = 0; page < PROJECT_PAGES; page++) {
+        const answer = await vora.request('/projects' + query({ limit: PROJECT_PAGE, cursor }), { signal })
+        projects.push(...list(answer.projects).map(project))
+        cursor = answer.next_cursor
+        if (!cursor) break
+      }
+      return { projects }
+    },
+    // A project always opens on a canvas, so the first one is made with it. Its token follows from the project:
+    // asking again after a lost answer finds both instead of making two.
+    async 'projects/create'({ clientToken, name, canvasName }, signal) {
+      const made = await vora.request('/projects', { method: 'POST', body: { client_token: clientToken, name: name.trim() }, signal })
+      const first = await addCanvas(made.project.project_id, 'first:' + made.project.project_id, canvasName, signal)
+      return { project: { ...project(made.project), canvasIds: [first.id] }, canvas: first }
+    },
+    async 'projects/rename'({ projectId, name }, signal) {
+      const { project: current } = await vora.request('/projects/' + path(projectId), { signal })
+      const saved = await vora.request('/projects/' + path(projectId), { method: 'PATCH', body: { base_revision: current.revision, name: name.trim() }, signal })
+      return { project: project(saved.project) }
+    },
+    async 'canvases/list'({ projectId }, signal) {
+      return { canvases: list((await vora.request('/projects/' + path(projectId) + '/canvases', { signal })).canvases).map(canvas) }
+    },
+    async 'canvases/create'({ projectId, clientToken, name }, signal) {
+      return { canvas: await addCanvas(projectId, clientToken, name, signal) }
+    },
+    async 'canvases/rename'({ canvasId, name }, signal) {
+      return { canvas: canvas((await vora.request('/canvases/' + path(canvasId), { method: 'PATCH', body: { name: name.trim() }, signal })).canvas) }
+    },
+    async 'canvases/preview'({ canvasId, width }, signal) {
+      const { canvas: { nodes }, files, states } = await vora.request('/canvases/' + path(canvasId) + '/preview' + query({ thumbnail_width: width }), { signal })
+      pictures.keep(list(files))
+      return { canvasId, nodes: list(nodes).map(node), states: states ?? {} }
+    },
+    async 'files/list'({ type, projectId, keyword, cursor }, signal) {
+      const answer = await vora.request('/materials' + query({ media_type: type, project_id: projectId, keyword: keyword?.trim(), cursor, limit: PAGE }), { signal })
+      return { files: list(answer.materials).map(file), cursor: answer.next_cursor ?? null }
+    },
+    async 'folders/list'(_, signal) {
+      return { folders: list((await vora.request('/folders', { signal })).folders)
+        .map(dto => ({ id: dto.folder_id, name: text(dto.name), parentId: dto.parent_id ?? null })) }
+    },
+    async 'folders/items'({ folderId, cursor }, signal) {
+      const answer = await vora.request('/folders/' + path(folderId) + '/members' + query({ cursor, limit: PAGE }), { signal })
+      return { cursor: answer.next_cursor ?? null, items: list(answer.members)
+        .map(item => item.subject ? { subject: subject(item.subject) } : item.material ? { file: file(item.material) } : null).filter(Boolean) }
+    },
+    async 'subjects/list'({ type, keyword, cursor }, signal) {
+      const answer = await vora.request('/characters' + query({ type, keyword: keyword?.trim(), cursor, limit: PAGE }), { signal })
+      return { subjects: list(answer.characters).map(subject), cursor: answer.next_cursor ?? null }
+    },
+  }
+
+  async function addCanvas(projectId, clientToken, name, signal) {
+    return canvas((await vora.request('/projects/' + path(projectId) + '/canvases', { method: 'POST', body: { client_token: clientToken, name: name.trim() }, signal })).canvas)
+  }
+
+  async function request(operation, payload, signal = new AbortController().signal) {
+    signal.throwIfAborted()
+    if (!Object.hasOwn(canvasOperations, operation) || !canvasOperations[operation](payload)) throw failure('invalid-argument')
+    if (operation.startsWith('canvas/media/')) return media(operation, payload, signal)
+    vora.owner()
+    return actions[operation.slice('canvas/'.length)](payload, signal)
+  }
+  return Object.assign(request, { close: media.closeAll })
+}

@@ -1,0 +1,173 @@
+/** Every answer here is made up: no Vora, storage, sign-in or user directory takes part. */
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { canvasExamples, canvasOperations, pictureSource, readPictureSource } from '../../../packages/client-api/canvas.mjs'
+import { appMedia } from '../../desktop/app-media.mjs'
+import { createCanvas } from './index.mjs'
+
+const origin = 'https://vora.test'
+const storage = 'https://storage.test/'
+const json = (data, status = 200, code = 0) => Response.json({ code, message: 'x', data }, { status })
+const refusal = (code, message = code) => Object.assign(new Error(message), { code })
+
+/** A signed-in account, a scripted Vora and a storage that serves what Vora signed. */
+function setup(routes = {}) {
+  const seen = { vora: [], storage: [] }
+  const user = { id: 'user-1', status: 'signed-in', token: async () => 'secret-token' }
+  let signatures = 0
+  const world = {
+    seen, user, ttl: 1800, serve: () => new Response('picture', { headers: { 'content-type': 'image/webp' } }),
+    sign: items => items.map(item => ({ ...item, url: storage + item.id + '?sig=' + ++signatures, expires_at: Date.now() / 1000 + world.ttl })),
+  }
+  const account = { view: () => ({ status: user.status, account: user.status === 'signed-in' ? { id: user.id } : undefined }), accessToken: () => user.token() }
+  async function fetch(address, options) {
+    const url = String(address)
+    if (url.startsWith(storage)) {
+      seen.storage.push({ url, headers: options.headers })
+      return world.serve(url, options)
+    }
+    assert(url.startsWith(origin + '/api/v1/vora/'), url)
+    assert.equal(options.redirect, 'error')
+    const path = url.slice((origin + '/api/v1/vora').length), body = options.body && JSON.parse(options.body)
+    seen.vora.push({ method: options.method, path, body, headers: options.headers })
+    if (path === '/access-urls') return json({ files: world.sign(body.items) })
+    const route = routes[options.method + ' ' + path.split('?')[0]]
+    assert(route, options.method + ' ' + path)
+    return route(body, path)
+  }
+  return Object.assign(world, { call: createCanvas({ account, origin, fetch }) })
+}
+const open = (world, path, headers) => appMedia(new Request('vora-ui://app' + path, { headers }), { request: world.call })
+const upload = id => ({ kind: 'upload', id, file: id })
+
+test('Operations take only their own fields, and a media path names one signed file', () => {
+  for (const [name, valid] of Object.entries(canvasOperations)) {
+    assert(valid(canvasExamples[name]), name)
+    assert(!valid({ ...canvasExamples[name], extra: true }), name)
+  }
+  const media = canvasOperations['canvas/media/open']
+  for (const path of ['https://storage.test/a', '/canvas-media/upload/a/a', '/canvas-media/upload/../a/file', '/canvas-media/exhibit/a/a/file',
+    '/canvas-media/upload/a/a/300', '/canvas-media/upload/a/a/file?x', '/canvas-media/upload/a%2Fb/a/file']) assert(!media({ path }), path)
+  assert(!canvasOperations['canvas/canvases/create']({ projectId: '../projects', clientToken: 't', name: 'a' }))
+  assert(!canvasOperations['canvas/projects/rename']({ projectId: 'p', name: '  ' }))
+  assert.deepEqual(readPictureSource(pictureSource({ kind: 'generation', id: 'g', file: 'f' }, 512)), { kind: 'generation', id: 'g', file: 'f', width: 512 })
+  assert.equal(readPictureSource(pictureSource({ kind: 'upload', id: 'v', file: 'v', video: true }, 512)).width, null)
+})
+
+test('Projects are read to the last page, and files that cannot be signed are left out of a cover', async () => {
+  const row = (id, cover) => ({ project_id: id, name: id, updated_at: 1, canvas_ids: ['c'], cover })
+  const world = setup({ 'GET /projects': (_, path) => path.includes('cursor=next')
+    ? json({ projects: [row('b', [{ kind: 'exhibit', id: 'x' }, { kind: 'generation', id: 'f', generation_id: 'g', content_type: 'video/mp4' }])] })
+    : json({ projects: [row('a', [])], next_cursor: 'next' }) })
+  const { projects } = await world.call('canvas/projects/list', {})
+  assert.deepEqual(projects.map(item => item.id), ['a', 'b'])
+  assert.deepEqual(projects[1].cover, [{ kind: 'generation', id: 'g', file: 'f', video: true }])
+  assert.equal(world.seen.vora[0].headers.Authorization, 'Bearer secret-token')
+})
+
+test('A new project comes with its first canvas, whose token repeats when the request is repeated', async () => {
+  const world = setup({
+    'POST /projects': body => json({ project: { project_id: 'p', name: body.name } }),
+    'POST /projects/p/canvases': body => json({ canvas: { canvas_id: 'c', project_id: 'p', name: body.name } }),
+  })
+  const made = await world.call('canvas/projects/create', { clientToken: 'once', name: ' 未命名项目 ', canvasName: '画布 1' })
+  assert.deepEqual([made.project.name, made.project.canvasIds, made.canvas.id], ['未命名项目', ['c'], 'c'])
+  await world.call('canvas/projects/create', { clientToken: 'once', name: '未命名项目', canvasName: '画布 1' })
+  assert.deepEqual(world.seen.vora.map(item => item.body.client_token), ['once', 'first:p', 'once', 'first:p'])
+})
+
+test('Renaming a project starts from its current revision', async () => {
+  const world = setup({
+    'GET /projects/p': () => json({ project: { project_id: 'p', name: 'old', revision: 7 } }),
+    'PATCH /projects/p': body => json({ project: { project_id: 'p', name: body.name, revision: 8 } }),
+  })
+  assert.equal((await world.call('canvas/projects/rename', { projectId: 'p', name: 'new' })).project.name, 'new')
+  assert.deepEqual(world.seen.vora[1].body, { base_revision: 7, name: 'new' })
+})
+
+test('Signed addresses stay in the Host, and the ones a preview brings are used for its pictures', async () => {
+  const signed = { kind: 'upload', id: 'u', file_id: 'u', thumbnail_width: 512, url: storage + 'u?sig=preview', expires_at: Date.now() / 1000 + 1800 }
+  const world = setup({ 'GET /canvases/c/preview': () => json({ files: [signed], canvas: { canvas_id: 'c',
+    nodes: [{ id: 'n', type: 'media', data: { title: '图', asset: { kind: 'upload', id: 'u' }, width: 3, height: 4 } }], states: {} } }) })
+  const preview = await world.call('canvas/canvases/preview', { canvasId: 'c', width: 512 })
+  assert(!/https?:|sig=|secret/.test(JSON.stringify(preview)))
+  const reply = await open(world, pictureSource(preview.nodes[0].asset, 512))
+  assert.equal(await reply.text(), 'picture')
+  assert.deepEqual(world.seen.storage.map(item => item.url), [signed.url])
+  assert(!world.seen.vora.some(item => item.path === '/access-urls'))
+  assert(!/secret-token/.test(JSON.stringify(world.seen.storage)), 'storage never receives the credential')
+})
+
+test('Pictures drawn together are signed once, reused while valid and signed anew when about to expire', async () => {
+  const world = setup()
+  const ids = Array.from({ length: 130 }, (_, index) => 'u' + index)
+  await Promise.all([...ids, 'u0'].map(async id => (await open(world, pictureSource(upload(id), 256))).text()))
+  assert.deepEqual(world.seen.vora.map(item => item.body.items.length), [100, 30])
+  await (await open(world, pictureSource(upload('u0'), 256))).text()
+  assert.equal(world.seen.vora.length, 2)
+  world.ttl = 30
+  for (let i = 0; i < 2; i++) await (await open(world, pictureSource(upload('short'), 256))).text()
+  assert.equal(world.seen.vora.length, 4)
+})
+
+test('Storage refusing an address gets one signed anew, and a second refusal is final', async () => {
+  const world = setup()
+  world.serve = url => url.endsWith('sig=1') ? new Response('expired', { status: 403 }) : new Response('fresh', { headers: { 'content-type': 'image/png' } })
+  assert.equal(await (await open(world, pictureSource(upload('u')))).text(), 'fresh')
+  world.serve = () => new Response('no', { status: 403 })
+  assert.equal((await open(world, pictureSource(upload('u')))).status, 403)
+})
+
+test('One missing file does not take the others with it, and other content is refused', async () => {
+  const world = setup()
+  const sign = world.sign
+  world.sign = items => sign(items).map(item => item.id === 'gone' ? { ...item, url: '', error: 'not_found' } : item)
+  const replies = await Promise.all(['gone', 'here'].map(id => open(world, pictureSource(upload(id), 256))))
+  assert.deepEqual(replies.map(reply => reply.status), [404, 200])
+  await replies[1].text()
+  world.serve = () => new Response('<script>', { headers: { 'content-type': 'text/html' } })
+  assert.equal((await open(world, pictureSource(upload('page')))).status, 502)
+})
+
+test('Videos are read by range', async () => {
+  const world = setup()
+  world.serve = (_, { headers }) => new Response('part', { status: 206, headers: { 'content-type': 'video/mp4', 'content-range': headers.Range.replace('=', ' ') + '/9' } })
+  const reply = await open(world, pictureSource({ ...upload('v'), video: true }), { range: 'bytes=0-3' })
+  assert.deepEqual([reply.status, reply.headers.get('content-range'), await reply.text()], [206, 'bytes 0-3/9', 'part'])
+})
+
+test('Signing out or changing account drops every address signed before', async () => {
+  const world = setup()
+  await (await open(world, pictureSource(upload('u'), 256))).text()
+  world.user.status = 'signed-out'
+  await assert.rejects(open(world, pictureSource(upload('u'), 256)), { code: 'signed-out' })
+  await assert.rejects(world.call('canvas/projects/list', {}), { code: 'signed-out' })
+  Object.assign(world.user, { status: 'signed-in', id: 'user-2' })
+  await (await open(world, pictureSource(upload('u'), 256))).text()
+  assert.equal(world.seen.vora.length, 2, 'the second account signs for itself')
+})
+
+test('An account changed while Vora was signing gets nothing of the earlier one', async () => {
+  const world = setup()
+  const sign = world.sign
+  world.sign = items => { world.user.id = 'user-2'; return sign(items) }
+  await assert.rejects(open(world, pictureSource(upload('u'), 256)), { code: 'signed-out' })
+  assert.equal(world.seen.storage.length, 0)
+})
+
+test('Failures reach the page as codes that tell signing in, network and Vora apart', async () => {
+  for (const [status, code] of [[401, 'signed-out'], [403, 'access-denied'], [404, 'not-found'], [409, 'version-conflict'], [500, 'vora-unavailable'], [429, 'vora-unavailable']]) {
+    const world = setup({ 'GET /folders': () => json(null, status, 1) })
+    await assert.rejects(world.call('canvas/folders/list', {}), { code })
+  }
+  const page = setup({ 'GET /folders': () => new Response('<html>', { status: 502 }) })
+  await assert.rejects(page.call('canvas/folders/list', {}), { code: 'vora-unavailable' })
+  const offline = setup({ 'GET /folders': () => { throw new TypeError('fetch failed') } })
+  await assert.rejects(offline.call('canvas/folders/list', {}), { code: 'offline', message: 'offline' })
+  for (const [thrown, code] of [['signed-out', 'signed-out'], ['network', 'offline'], ['server', 'vora-unavailable']]) {
+    const world = setup()
+    world.user.token = async () => { throw refusal(thrown) }
+    await assert.rejects(world.call('canvas/folders/list', {}), { code })
+    assert.equal(world.seen.vora.length, 0)
+  }
+})
