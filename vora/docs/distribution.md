@@ -33,7 +33,7 @@
 | URL 协议 | `vora-agent://` | `dsh://` |
 | 安装包 | `vora-agent-<版本>-<平台>…` | `deepseek-harness-…` |
 
-外壳文案在 8 种语言的字典里统一把产品名替换掉，不逐条改译文。关于面板和关于对话框加一行「基于 DeepSeek Harness <dsh 版本> 构建 · 部分设计参考 Cindy」。图标与安装器图片由 `vora/scripts/render-brand-assets.mjs` 从 `vora/brand/` 生成。
+外壳文案在 8 种语言的字典里统一把产品名替换掉，不逐条改译文。关于面板和关于对话框加一行「基于 DeepSeek Harness <dsh 版本> 构建 · 部分设计参考 Cindy」。应用图标与托盘图标由 `vora/scripts/render-brand-assets.mjs` 生成，来源是 `vora/brand/` 里的两张头像。
 
 新建的 profile 在上游 Web 模板之后启用首发预装插件（名单见[系统架构 §1](Knowledge/architecture/system-architecture.md#1-插件分层与交付)）。插件以 tarball 进入运行时包集合，随安装包离线安装；预装插件依赖的安装脚本由 `PRODUCT_RUNTIME_BUILD_DECISIONS` 逐个决定，pnpm 拒绝任何未登记的脚本。插件的 `dependencies` 只能放服务端代码真正 import 的包：客户端由 `build:clients` 打包进 `dsh/client.js`，只给客户端用的库放 `devDependencies`，否则会被装进运行时。
 

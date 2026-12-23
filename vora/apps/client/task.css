@@ -55,21 +55,13 @@
 .task-feedback #status { overflow-wrap: anywhere; color: var(--vora-warning); }
 /* Endorsed horizontal mark and portrait from dsh-theme/dsh/brand.js. */
 .task-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 32px; user-select: none; container-type: inline-size; }
-.task-brand .task-avatar { width: 42px; height: 42px; box-shadow: 0 0 0 1px var(--vora-edge-float); }
-.task-wordmark { position: relative; display: block; }
-.task-wordmark > img { display: block; width: auto; height: 36px; }
-.task-wordmark > span {
-  position: absolute; left: 67.6%; bottom: calc(55.7% + 2px); display: flex; align-items: center;
-  gap: 3px; color: var(--vora-muted); font-size: var(--vora-micro); font-weight: 500; line-height: 1.2; letter-spacing: .01em; white-space: nowrap;
-}
-.task-wordmark > span img { width: 12px; height: 12px; opacity: .6; }
-.task-wordmark > img + img { position: absolute; inset: 0; clip-path: inset(0 33% 0 0); }
-:root[data-theme=dark] .task-wordmark > img + img, :root[data-theme=dark] .task-wordmark > span img { filter: invert(1); }
+/* The hair breaks out of the 42px circle: the negative margin is that overhang, so the circle centres on the wordmark. */
+.task-portrait { flex: none; width: 42px; height: auto; margin-top: -4px; }
+.task-wordmark { display: block; color: var(--vora-ink); }
+.task-wordmark > svg { display: block; width: auto; height: 36px; }
 @container (max-width: 360px) {
-  .task-brand .task-avatar { width: 32px; height: 32px; }
-  .task-brand .task-wordmark > img { height: 28px; }
-  .task-brand .task-wordmark > span { font-size: var(--vora-micro); line-height: 1.2; }
-  .task-brand .task-wordmark > span img { width: 9px; height: 9px; }
+  .task-portrait { width: 32px; margin-top: -3px; }
+  .task-wordmark > svg { height: 28px; }
 }
 
 .task-page .pc-model-controls { display: flex; flex: 1; align-items: center; min-width: 0; gap: inherit; }
