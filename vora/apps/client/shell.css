@@ -71,7 +71,7 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
   height:32px; min-height:32px; border:0; border-radius:var(--vora-radius-sm); padding:0 10px; color:var(--vora-ink); font-size:var(--vora-text);
   font-weight:400; line-height:1.5; text-align:left; white-space:nowrap;
 }
-.side-rail .nav-row > svg { flex:none; color:var(--vora-muted) }
+.side-rail .nav-row > svg, .side-rail .nav-row > .running-mark { flex:none; color:var(--vora-muted) }
 .nav-rows .vora-highlight { border-radius:var(--vora-radius-sm) }
 .nav-rows .nav-row > svg { color:inherit }
 .nav-rows .nav-row[data-menu-row]:not([aria-current]):hover { background:transparent }
@@ -89,8 +89,21 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
 .partner-label > span > span { min-width:0; flex:1; text-overflow:ellipsis; overflow:hidden }
 .partner-label small { font-size:var(--vora-caption); font-weight:400; line-height:1.5; color:var(--vora-muted) }
 .partner-label > small { display:block; font-size:var(--vora-caption); line-height:1.5; text-overflow:ellipsis; overflow:hidden }
-.partner-row .dshp-assistant-avatar { display:grid; place-items:center; flex:none; width:32px; height:32px; border-radius:12px; background:var(--vora-control) }
-.partner-row .dshp-assistant-avatar img { border-radius:inherit }
+.side-rail .vora-button > .running-mark { position:relative; display:grid; flex:none; overflow:visible }
+.nav-row .vora-orbit { --orbit-inset:-5px; --orbit-radius:9px }
+:is(.partner-row,.partner-strip) .vora-orbit { --orbit-inset:-3px; --orbit-radius:14px }
+/* Both views of the partners lie on one place, so folding fades one into the other while the height follows. */
+.group-views { display:grid; grid-template-columns:minmax(0,1fr); interpolate-size:allow-keywords }
+.group-views > div { grid-area:1/1; min-width:0; overflow:clip; overflow-clip-margin:2px; transition:height var(--vora-panel-out),opacity var(--vora-panel-out),visibility var(--vora-panel-out) }
+.group-views > [inert] { height:0; opacity:0; visibility:hidden }
+.partner-strip { display:flex; gap:4px }
+.side-rail .partner-strip > .vora-button { flex:none; flex-direction:column; justify-content:flex-start; gap:4px; width:48px; height:auto; min-height:0; padding:calc((max(48px, 3 * var(--vora-text) + 12px) - 34px) / 2) 0 6px; border-radius:var(--vora-radius-input); font-size:var(--vora-caption); font-weight:400; line-height:1.5 }
+.partner-strip > .vora-button > span:last-child:not(.running-mark) { width:calc(100% + 4px); margin:0 -2px; overflow:hidden; color:var(--vora-muted); text-align:center; text-overflow:ellipsis; white-space:nowrap }
+.partner-strip > .vora-button:is(:hover,[aria-current]) > span:last-child { color:var(--vora-ink) }
+.partner-strip > .vora-button[aria-current] { background:var(--vora-selected) }
+.partner-strip i { display:grid; place-items:center; width:32px; height:32px; border-radius:12px; background:var(--vora-control); color:var(--vora-muted); font-style:normal }
+:is(.partner-row,.partner-strip) .dshp-assistant-avatar { display:grid; place-items:center; flex:none; width:32px; height:32px; border-radius:12px; background:var(--vora-control) }
+:is(.partner-row,.partner-strip) .dshp-assistant-avatar img { border-radius:inherit }
 .side-group { margin-top:4px; display:grid; min-width:0; grid-template-columns:minmax(0,1fr) }
 .side-group + .side-group { margin-top:8px }
 .side-group .side-group-toggle { justify-content:start; font-size:var(--vora-caption); font-weight:500; letter-spacing:.02em; color:var(--vora-muted); gap:4px; width:fit-content; padding:0 8px; min-height:28px; margin-bottom:2px }
