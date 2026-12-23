@@ -3,7 +3,7 @@ import { canvasOperations } from '../../../packages/client-api/canvas.mjs'
 import { createMediaStreams } from '../../host/media.mjs'
 import { failure } from '../../host/state.mjs'
 import { createPictures } from './pictures.mjs'
-import { createVora } from './vora.mjs'
+import { canvasAddress, createVora } from './vora.mjs'
 
 const PAGE = 60
 const PROJECT_PAGE = 100
@@ -34,7 +34,6 @@ const cover = dto => list(dto.cover).map(item => asset(item)).filter(Boolean)
 const project = dto => ({ id: dto.project_id, name: text(dto.name), updatedAt: dto.updated_at, canvasIds: list(dto.canvas_ids), cover: cover(dto),
   // 快速创作 belongs to the account itself: listed with the others, never renamed.
   system: Boolean(dto.system) })
-const canvas = dto => ({ id: dto.canvas_id, projectId: dto.project_id, name: text(dto.name), cover: cover(dto) })
 const file = dto => ({
   kind: dto.kind, id: dto.id, name: text(dto.name), type: dto.media_type, asset: asset(dto.asset, dto.media_type === 'video'),
   width: number(dto.width), height: number(dto.height), durationMs: number(dto.duration_ms), createdAt: dto.created_at,
@@ -56,6 +55,8 @@ const node = ({ id, type, data = {} }) => ({
  * @returns {Function & { close(): void }} Handler for `canvasOperations`.
  */
 export function createCanvas({ account, ...transport }) {
+  const canvas = dto => ({ id: dto.canvas_id, projectId: dto.project_id, name: text(dto.name), cover: cover(dto),
+    url: canvasAddress(dto.project_id, dto.canvas_id, transport.origin) })
   const vora = createVora({ account, ...transport })
   const pictures = createPictures({ vora, ...transport })
   const media = createMediaStreams(pictures, 'canvas')

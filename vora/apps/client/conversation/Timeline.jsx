@@ -74,7 +74,7 @@ function Attachment({ file, chatId, t, notify }) {
 }
 
 /** @param {object} props `partners` is everyone now: a reply given before its project task changed hands shows them as they are today. */
-export function Timeline({ chat: given, chatId, partners = [], store, onQuote, onJump, onRetry, onFailureAction, t, lang, notify, workspace, live }) {
+export function Timeline({ canvas, chat: given, chatId, partners = [], store, onQuote, onJump, onRetry, onFailureAction, t, lang, notify, workspace, live }) {
   const chat = useMemo(() => ({ ...given, messages: foldWork(given.partner ? withoutModelNotes(given.messages) : given.messages, given.work) }), [given])
   const items = useMemo(() => buildTimeline(chat.messages.map(displayRow)), [chat.messages])
   const { preferences } = useGeneral()
@@ -138,12 +138,17 @@ export function Timeline({ chat: given, chatId, partners = [], store, onQuote, o
     <WorkspaceChangesCard key={summary.seq + ':' + preferences.transcript} summary={summary} chatId={chatId} lang={lang}
       defaultOpen={preferences.transcript === 'verbose'} />
   </PartnerSide>)
-  const sent = content => <Message role="user">
+  const sent = content => {
+    const handed = canvas?.readCanvas(content.text ?? '')
+    const text = handed ? handed.text : content.text
+    return <Message role="user">
     {content.quote && <QuoteBlock quote={content.quote} partnerName={nameAt(chat.messages.find(row => row.id === content.quote.messageId)?.seq ?? Infinity)} onJump={() => onJump(content.quote.messageId)} />}
     <Images store={store} chatId={chatId} images={content.images} />
     {content.files?.map((file, index) => <Attachment key={index} file={file} chatId={chatId} t={t} notify={notify} />)}
-    {content.text && <div className="pc-user-text"><SentText text={content.text} lang={lang} /></div>}
+    {text && <div className="pc-user-text"><SentText text={text} lang={lang} /></div>}
+    {handed && <canvas.Place lang={lang} canvas={handed.canvas} />}
   </Message>
+  }
   return <>
     {items.map((item, index) => {
       const { message, key } = item

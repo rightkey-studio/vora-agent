@@ -73,6 +73,7 @@ test('A new project comes with its first canvas, whose token repeats when the re
   })
   const made = await world.call('canvas/projects/create', { clientToken: 'once', name: ' 未命名项目 ', canvasName: '画布 1' })
   assert.deepEqual([made.project.name, made.project.canvasIds, made.canvas.id], ['未命名项目', ['c'], 'c'])
+  assert.equal(new URL(made.canvas.url).pathname, '/projects/p/canvases/c')
   await world.call('canvas/projects/create', { clientToken: 'once', name: '未命名项目', canvasName: '画布 1' })
   assert.deepEqual(world.seen.vora.map(item => item.body.client_token), ['once', 'first:p', 'once', 'first:p'])
 })

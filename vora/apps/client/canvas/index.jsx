@@ -4,13 +4,17 @@ import { Button, ContextMenu, Dialog, Input, Menu, Segmented, Tooltip, useToast 
 import { attachMenuHighlight } from '../../../packages/ui/menu-highlight.mjs'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { session } from '../account/index.jsx'
+import { AvatarCache, createAvatarCache } from '../../../packages/partners/ui/avatars.js'
 import { shortcutLabel, useGeneral } from '../general/index.jsx'
 import { nativeMenuShortcut } from '../general/preferences.mjs'
 import { AllProjects } from './AllProjects.jsx'
 import { Picture } from './Picture.jsx'
+import { Home, emptyDraft } from './Home.jsx'
+import { readCanvas } from './handover.mjs'
 import { createProjects } from './store.mjs'
 import { text } from './text.mjs'
 import './canvas.css'
+import './home.css'
 
 const projects = createProjects(window.vora.request)
 const accountOf = ({ session: value }) => value === null ? undefined : value.status === 'signed-in' ? value.account.id : null
@@ -38,7 +42,15 @@ function useActions(lang) {
   const [busy, setBusy] = useState(null)
   const attempt = async work => { try { return await work() } catch { notify(t.error) } }
   // The canvas itself is still the website's.
-  const open = (projectId, canvasId) => attempt(() => window.vora.request('desktop/canvas/open', { projectId, canvasId }))
+  function open(projectId, canvasId) {
+    localStorage.setItem('canvasLast:' + projectId, canvasId)
+    return attempt(() => window.vora.request('desktop/canvas/open', { projectId, canvasId }))
+  }
+  // A project opens on the canvas it was left on.
+  function canvasOf({ id, canvasIds }) {
+    const last = localStorage.getItem('canvasLast:' + id)
+    return canvasIds.includes(last) ? last : canvasIds[0]
+  }
   async function make(key, work) {
     if (busy) return
     setBusy(key)
@@ -49,13 +61,18 @@ function useActions(lang) {
   }
   const copy = name => () => navigator.clipboard.writeText(name).then(() => notify(t.copied), () => notify(t.error))
   const actions = {
-    t, busy, open,
+    t, busy, open, canvasOf,
+    openProject: project => canvasOf(project) ? open(project.id, canvasOf(project)) : actions.createCanvas(project),
+    stop: page => stopOf(t, projects.getSnapshot().phase, page),
+    // Made for a partner to work on, so these stay in the application.
+    addProject: name => projects.createProject(t.unnamed, name),
+    addCanvas: (project, name) => projects.createCanvas(project.id, name),
     createProject: () => make('project', () => projects.createProject(t.unnamed, t.canvasName(1))),
     createCanvas: project => make(project.id, () => projects.createCanvas(project.id, t.canvasName(project.canvasIds.length + 1))),
     projectMenu: project => [
       ...(project.system ? [] : [{ label: t.rename, onSelect: () => setDialog({ title: t.renameProject, name: project.name, save: name => projects.renameProject(project.id, name) }) }]),
       { label: t.copyName, onSelect: copy(project.name) },
-      ...(project.canvasIds.length ? [{ label: t.openWeb, onSelect: () => open(project.id, project.canvasIds[0]) }] : []),
+      ...(project.canvasIds.length ? [{ label: t.openWeb, onSelect: () => actions.openProject(project) }] : []),
     ],
     canvasMenu: canvas => [
       { label: t.rename, onSelect: () => setDialog({ title: t.renameCanvas, name: canvas.name, save: name => projects.renameCanvas(canvas.projectId, canvas.id, name) }) },
@@ -159,13 +176,13 @@ function CanvasRow({ canvas, actions }) {
 const Failed = ({ text, retry, t }) => <p className="no-chats canvas-failed" role="alert">{text}<Button size="sm" onClick={retry}>{t.retry}</Button></p>
 /**
  * What stands in for the projects, or for a page that needs the account, with the one thing to do about it.
- * 精选 is open to everyone, and only 全部项目 depends on the project list.
+ * 精选 is open to everyone, and only 全部项目 and 新建画布 depend on the project list.
  */
 const stopOf = (t, phase, page) => ({
   guest: t.guest[page] && { say: t.guest[page], does: t.signIn, act: session.requestSignIn },
   // Signing out opens the sign-in stage again.
   expired: t.expired[page] && { say: t.expired[page], does: t.signAgain, act: session.signOut },
-  failed: page === 'all' && { say: t.failed, page: t.failedPage, does: t.retry, act: projects.retry },
+  failed: ['all', 'home'].includes(page) && { say: page === 'all' ? t.failed : t.failedPage, page: t.failedPage, does: t.retry, act: projects.retry },
 })[phase]
 const Waiting = ({ rows }) => Array.from({ length: rows }, (_, index) => <span key={index} className="canvas-waiting" aria-hidden="true" />)
 
@@ -196,18 +213,20 @@ function Projects({ lang, place, go }) {
 }
 
 /** The mode's page in the main area. */
-function Page({ lang, place, labels, visible }) {
+function Page({ lang, place, labels, visible, ...shell }) {
+  const kept = useState(emptyDraft)
+  const [avatars] = useState(() => createAvatarCache(partnerId => window.vora.request('partners/avatar', { partnerId })))
   const state = useProjects(visible)
   const [actions, dialog] = useActions(lang)
   const { t } = actions
   const stop = stopOf(t, state.phase, place.kind)
-  const title = { home: t.create, all: t.all, assets: t.assets, featured: t.featured }[place.kind]
+  const title = { all: t.all, assets: t.assets, featured: t.featured }[place.kind]
+  if (place.kind === 'home') return <AvatarCache.Provider value={avatars}><Home {...{ lang, state, actions, visible, kept }} {...shell} />{dialog}</AvatarCache.Provider>
   if (stop) return <><header className="content-band"><h1>{title}</h1></header>
     <div className="share-stage canvas-blank"><p>{stop.page ?? stop.say}</p><Button onClick={stop.act}>{stop.does}</Button></div></>
   return <>
     {place.kind === 'all' ? <AllProjects {...{ state, actions, labels }} /> : <><header className="content-band"><h1>{title}</h1></header>
-      <div className="share-stage canvas-blank">{place.kind === 'home' ? <Button variant="primary" busy={actions.busy === 'project'} onClick={actions.createProject}>{t.addProject}</Button>
-        : <p>{t.later}</p>}</div></>}
+      <div className="share-stage canvas-blank"><p>{t.later}</p></div></>}
     {dialog}
   </>
 }
@@ -249,4 +268,12 @@ function useDesk({ active, chat, show }) {
   }
 }
 
-export default { starts, useDesk, ModeSwitch, Rows, Projects, Page }
+/** The canvas a message was handed over with, in its conversation. */
+function Place({ lang, canvas: { name, projectId, canvasId } }) {
+  const t = text[lang] ?? text.zh
+  const notify = useToast()
+  return <Tooltip label={t.enter}><Button size="sm" variant="ghost" className="canvas-place"
+    onClick={() => window.vora.request('desktop/canvas/open', { projectId, canvasId }).catch(() => notify(t.error))}><Icon name="canvas" size={14} /><span>{name}</span></Button></Tooltip>
+}
+
+export default { starts, useDesk, ModeSwitch, Rows, Projects, Page, Place, readCanvas }

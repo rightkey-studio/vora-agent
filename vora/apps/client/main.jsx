@@ -526,7 +526,8 @@ function Shell() {
     {!collapsed && <RailDivider lang={preferences.lang} />}
     <main className="app-stage" data-panel={compact} data-split={split} data-full={(workspaceOpen && !split) || undefined} data-banded={Boolean(other) || workspaceOpen || active === 'canvas' || undefined}>
       {desk?.opened && <section className="content-page canvas-page" hidden={active !== 'canvas'}>
-        <Recover t={t}><canvas.Page lang={preferences.lang} place={desk.place} labels={t} visible={active === 'canvas'} /></Recover>
+        <Recover t={t}><canvas.Page lang={preferences.lang} place={desk.place} labels={t} visible={active === 'canvas'} go={desk.go} openChat={targetChat} manage={manage} settingsOpen={settings}
+          openProviders={() => { setSettingsTab('providers'); setSettings(true) }} /></Recover>
       </section>}
       {other && <section className="content-page" data-compact-side={compact || undefined}>
         <header className="content-band"><h1>{t[other.id]}</h1></header>
@@ -540,7 +541,7 @@ function Shell() {
           </Button>}
         </section>)}
       <div className="task-holder" hidden={!taskVisible} data-compact={compact}>
-        {portal && <Recover t={t}><Task onContext={setContext} edits={edits} lang={preferences.lang} settingsOpen={settings}
+        {portal && <Recover t={t}><Task canvas={canvas} onContext={setContext} edits={edits} lang={preferences.lang} settingsOpen={settings}
           openProviders={() => { setSettingsTab('providers'); setSettings(true) }} visible={taskVisible} compact={compact}
           workspaceOpen={workspaceOpen}
           onVisit={visit}

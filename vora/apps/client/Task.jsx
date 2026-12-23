@@ -94,7 +94,7 @@ function TaskMenu({ label, items, icon, disabled }) {
 }
 
 /** Keep one editor and one Host subscription while the shell changes its placement. */
-export function Task({ onContext, edits, lang, openProviders, settingsOpen, visible, compact, workspaceOpen, onOpen, target, notify, onVisit }) {
+export function Task({ canvas, onContext, edits, lang, openProviders, settingsOpen, visible, compact, workspaceOpen, onOpen, target, notify, onVisit }) {
   const t = labels[lang]
   const { preferences } = useGeneral()
   const [view, render] = useState(initial)
@@ -285,7 +285,7 @@ export function Task({ onContext, edits, lang, openProviders, settingsOpen, visi
               run('older')
             }}>{t.older}</Button>}
             {chat && !chat.messages.length && !starting && !live && <p className="task-empty">{t.empty(name)}</p>}
-            {chat && <Timeline key={id} {...{ chat, t, lang, store, notify, live }} partners={roster.partners} workspace={projectWorkspaces?.length > 1 ? projectWorkspaces : (workspace ?? view.linked)} chatId={id}
+            {chat && <Timeline canvas={canvas} key={id} {...{ chat, t, lang, store, notify, live }} partners={roster.partners} workspace={projectWorkspaces?.length > 1 ? projectWorkspaces : (workspace ?? view.linked)} chatId={id}
               onJump={key => run('jump', key)} onQuote={message => {
                 if (locked) return
                 const { text, images, files } = message.content
