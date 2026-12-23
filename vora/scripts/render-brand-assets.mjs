@@ -1,86 +1,83 @@
 #!/usr/bin/env node
 /**
- * Render every Desktop shell brand asset from the two sources in vora/brand/.
+ * Render every brand image from the two portraits and the wordmark source.
  *
- * Upstream ships these files in apps/desktop; they are registered in
- * vora/UPSTREAM_CHANGES.md (id icons) and overwritten here, so an upstream
- * merge that touches them resolves by rerunning this script.
+ * Sources: brand/portrait.webp (hair breaks out of the circle), brand/portrait-round.webp (all inside the circle) and
+ * packages/theme/wordmark.js. Outputs: the application icon, the Windows tray icon, the standalone wordmarks, the
+ * new-conversation portrait, the round avatar and the default partner's embedded copy of it. Rerun after changing a source.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join, resolve } from 'node:path'
 import sharp from 'sharp'
+import { wordmarkFile } from '../packages/theme/wordmark.js'
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
-const BRAND = join(ROOT, 'vora', 'brand')
-const DESKTOP = join(ROOT, 'apps', 'desktop')
-const icon = readFileSync(join(BRAND, 'icon-1024.png'))
-const wordmarkSource = readFileSync(join(BRAND, 'wordmark.svg'), 'utf8')
-const WORDMARK_VIEWBOX = { x: 16, y: 30, width: 1248, height: 195 }
+const vora = resolve(import.meta.dirname, '..')
+const brand = file => join(vora, 'brand', file)
+const theme = file => join(vora, 'packages/theme/assets/brand', file)
+const GALLERY = join(vora, 'packages/partners/core/partners/avatar-gallery.js')
 
-const wordmarkBody = wordmarkSource.slice(wordmarkSource.indexOf('>', wordmarkSource.indexOf('<svg')) + 1, wordmarkSource.lastIndexOf('</svg>'))
-const wordmarkPaths = (fill) => wordmarkBody.replaceAll('currentColor', fill)
+// macOS icon grid: an 824px plate on a 1024px canvas. macOS 26 puts a grey plate behind icons of any other outline.
+const CANVAS = 1024
+const PLATE = 824
+const RADIUS = 185
+// The portrait's square frame, slightly smaller than the plate, keeps an even white margin around the circle.
+const FRAME = Math.round(PLATE * .98)
+const PORTRAIT_BLUE = '#AFC0DC'
 
-/** macOS keeps the padded rounded plate; Windows and the tray use the plate edge to edge. */
-async function renderIcons() {
-  await sharp(icon).png().toFile(join(DESKTOP, 'resources', 'icon-macos.png'))
-  await sharp(icon).resize(1104, 1104).png().toFile(join(DESKTOP, 'resources', 'icon.png'))
-  const { info } = await sharp(icon).trim({ threshold: 0 }).toBuffer({ resolveWithObject: true })
-  const plate = await sharp(icon).extract({
-    left: -info.trimOffsetLeft, top: -info.trimOffsetTop, width: info.width, height: info.height,
-  }).resize(1024, 1024).png().toBuffer()
-  await sharp(plate).toFile(join(DESKTOP, 'resources', 'icon-windows.png'))
-  return plate
+const plate = (offset, size) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}">
+  <defs><filter id="s" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-opacity="${offset ? .3 : 0}"/></filter></defs>
+  <rect x="${offset}" y="${offset}" width="${PLATE}" height="${PLATE}" rx="${RADIUS}" fill="#fff" filter="url(#s)"/></svg>`)
+
+/** The application icon, used by macOS, Windows, the window and the tray menu. */
+async function renderIcon() {
+  const portrait = await sharp(brand('portrait.webp')).resize(FRAME, FRAME).toBuffer()
+  const at = (CANVAS - FRAME) / 2
+  await sharp(plate((CANVAS - PLATE) / 2, CANVAS)).composite([{ input: portrait, left: at, top: at }]).png().toFile(brand('icon-1024.png'))
 }
 
-/** Windows tray ICO: PNG-compressed entries, the format Windows Vista+ reads. */
-async function renderTray(plate) {
+/** Round portrait without its transparent margin; tiny sizes need every pixel for the face. */
+async function roundPortrait(size) {
+  const { data, info } = await sharp(brand('portrait-round.webp')).trim({ threshold: 0 }).toBuffer({ resolveWithObject: true })
+  if (Math.abs(info.width - info.height) > 4) throw Error(`brand: portrait-round.webp is not a circle (${info.width}x${info.height})`)
+  return sharp(data).resize(size, size, { fit: 'fill' }).png().toBuffer()
+}
+
+/** Windows tray ICO: PNG-compressed entries, the format Windows Vista and later read. */
+async function renderTray() {
   const sizes = [16, 20, 24, 32, 40, 48, 64]
-  const images = await Promise.all(sizes.map(size => sharp(plate).resize(size, size).png().toBuffer()))
+  const images = await Promise.all(sizes.map(roundPortrait))
   const header = Buffer.alloc(6 + 16 * sizes.length)
-  header.writeUInt16LE(0, 0)
   header.writeUInt16LE(1, 2)
   header.writeUInt16LE(sizes.length, 4)
   let offset = header.length
   sizes.forEach((size, index) => {
     const entry = 6 + 16 * index
-    header.writeUInt8(size % 256, entry)
-    header.writeUInt8(size % 256, entry + 1)
+    header.writeUInt8(size, entry)
+    header.writeUInt8(size, entry + 1)
     header.writeUInt16LE(1, entry + 4)
     header.writeUInt16LE(32, entry + 6)
     header.writeUInt32LE(images[index].length, entry + 8)
     header.writeUInt32LE(offset, entry + 12)
     offset += images[index].length
   })
-  writeFileSync(join(DESKTOP, 'resources', 'tray-windows.ico'), Buffer.concat([header, ...images]))
+  writeFileSync(brand('tray-windows.ico'), Buffer.concat([header, ...images]))
 }
 
-/** NSIS installer header (600x196 and 2x) for both themes: icon above the wordmark. */
-async function renderInstallerHeaders() {
-  for (const [suffix, text] of [['', '#0f1115'], ['-dark', '#f9fafb']]) {
-    for (const scale of [1, 2]) {
-      const width = 600 * scale
-      const height = 196 * scale
-      const iconSize = 112 * scale
-      const markHeight = 24 * scale
-      const markWidth = Math.round(markHeight * WORDMARK_VIEWBOX.width / WORDMARK_VIEWBOX.height)
-      const mark = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${markWidth}" height="${markHeight}" viewBox="${WORDMARK_VIEWBOX.x} ${WORDMARK_VIEWBOX.y} ${WORDMARK_VIEWBOX.width} ${WORDMARK_VIEWBOX.height}">${wordmarkPaths(text)}</svg>`)
-      const name = `brand${suffix}${scale === 2 ? '-2x' : ''}.png`
-      await sharp({ create: { width, height, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
-        .composite([
-          { input: await sharp(icon).resize(iconSize, iconSize).png().toBuffer(), left: (width - iconSize) / 2, top: 14 * scale },
-          { input: await sharp(mark).png().toBuffer(), left: Math.round((width - markWidth) / 2), top: height - markHeight - 22 * scale },
-        ])
-        .png().toFile(join(DESKTOP, 'installer', 'assets', name))
-    }
-  }
-  const sidebar = 164
-  await sharp({ create: { width: sidebar, height: 314, channels: 4, background: '#eef2fb' } })
-    .composite([{ input: await sharp(icon).resize(112, 112).png().toBuffer(), left: 26, top: 40 }])
-    .png().toFile(join(DESKTOP, 'installer', 'assets', 'uninstaller-sidebar.png'))
+/** In-app images: the portrait for the heading, the avatar, and the avatar bytes the default partner carries. */
+async function renderAppImages() {
+  await sharp(brand('portrait.webp')).trim({ threshold: 0 }).resize({ width: 252 }).webp({ quality: 90 }).toFile(theme('vora-agent-portrait.webp'))
+  // Partner avatars are square files cropped to a circle by the page, so the corners take the portrait's own blue.
+  const avatar = await sharp(await roundPortrait(192)).flatten({ background: PORTRAIT_BLUE }).webp({ quality: 88 }).toBuffer()
+  writeFileSync(theme('vora-agent-avatar.webp'), avatar)
+  const source = readFileSync(GALLERY, 'utf8')
+  const line = /(EVA_PORTRAIT = Object\.freeze\(\{ mediaType: 'image\/webp', data: ')[A-Za-z0-9+/=]+/u
+  if (!line.test(source)) throw Error('brand: EVA_PORTRAIT changed shape in avatar-gallery.js')
+  writeFileSync(GALLERY, source.replace(line, (_, head) => head + avatar.toString('base64')))
 }
 
-const plate = await renderIcons()
-await renderTray(plate)
-await renderInstallerHeaders()
-console.log('brand assets: rendered apps/desktop resources, and installer headers')
+await renderIcon()
+await renderTray()
+await renderAppImages()
+writeFileSync(brand('wordmark.svg'), wordmarkFile('light') + '\n')
+writeFileSync(brand('wordmark-dark.svg'), wordmarkFile('dark') + '\n')
+console.log('brand assets: rendered the icon, tray, wordmarks, portrait and avatar')

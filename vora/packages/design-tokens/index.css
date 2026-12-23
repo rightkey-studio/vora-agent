@@ -97,6 +97,7 @@
   --vora-body: calc(var(--vora-text) + 1px);
   --vora-title: calc(var(--vora-text) + 3px);
   --vora-conversation-size: var(--vora-body);
+  --vora-brand: #1e3fc4;
   --vora-wallpaper: none;
   --vora-wallpaper-opacity: 60%;
   --vora-wallpaper-blur: 8px;
@@ -116,6 +117,7 @@
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
+  --vora-brand: #4468e8;
   --vora-canvas: #0a0a0a;
   --vora-shell: #111115;
   --vora-surface: #181818;
