@@ -7,8 +7,9 @@ import { accountClientPlugin } from '../apps/client/account/build.mjs'
 import { workbenchClientPlugin } from '../apps/client/workbench/build.mjs'
 import { winAigcClientPlugin } from '../apps/client/win-aigc/build.mjs'
 import { skillMapClientPlugin } from '../apps/client/skill-map/build.mjs'
+import { canvasClientPlugin, canvasEnabled } from '../apps/client/canvas/build.mjs'
 import { build } from 'esbuild'
-import { copyFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 const root = resolve(import.meta.dirname, '..')
@@ -30,10 +31,11 @@ export function checkSource(file, source) {
 
 /**
  * @param {string} directory Installation directory or in-memory check when omitted.
+ * @param {{ canvas?: boolean }} [options] Whether to include the 画布 mode, which is still in development.
  */
-export async function buildClient(directory) {
+export async function buildClient(directory, { canvas = canvasEnabled() } = {}) {
   const result = await build({
-    plugins: [appearanceClientPlugin, preferencesClientPlugin, pluginsClientPlugin, contentClientPlugin, accountClientPlugin, workbenchClientPlugin, winAigcClientPlugin, skillMapClientPlugin].map(plugin => plugin(checkSource)),
+    plugins: [appearanceClientPlugin, preferencesClientPlugin, pluginsClientPlugin, contentClientPlugin, accountClientPlugin, workbenchClientPlugin, winAigcClientPlugin, skillMapClientPlugin].map(plugin => plugin(checkSource)).concat(canvasClientPlugin(canvas)),
     absWorkingDir: root, entryPoints: { app: 'apps/client/main.jsx' }, outdir: directory ?? 'output/client',
     outExtension: { '.js': '.mjs' }, format: 'esm', bundle: true, platform: 'browser',
     jsx: 'automatic', target: 'chrome140', minify: true, metafile: true, write: false,
@@ -49,6 +51,9 @@ export async function buildClient(directory) {
   }
   if (!directory) return
   mkdirSync(join(directory, 'assets'), { recursive: true })
+  // The desktop process reads this mark: without it no interface token is asked for and canvas operations are refused.
+  rmSync(join(directory, 'canvas-mode'), { force: true })
+  if (canvas) writeFileSync(join(directory, 'canvas-mode'), '')
   copyFileSync(html, join(directory, 'index.html'))
   for (const file of result.outputFiles) writeFileSync(file.path, file.contents)
   copyFileSync(join(root, 'NOTICE'), join(directory, 'NOTICE'))

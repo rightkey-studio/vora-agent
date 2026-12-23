@@ -1,0 +1,58 @@
+/* 画布 mode: the switch in the window-button row, the cloud projects in the sidebar and the mode's pages. */
+.side-rail { position:relative }
+/* Every system keeps the window-button row free for the switch. */
+.side-rail:has(.mode-switch) { padding-top:var(--vora-band); gap:0 }
+.mode-switch.vora-segmented { position:absolute; z-index:4; top:calc((var(--vora-band) - 28px) / 2); right:16px; height:28px; padding:2px; -webkit-app-region:no-drag }
+.mode-switch .vora-segmented-thumb { top:2px; height:24px }
+.mode-switch.vora-segmented > button { width:32px; height:24px; padding:0 }
+.mode-face { display:grid; place-items:center; width:100%; height:100% }
+.mode-face b { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+
+#new-canvas.task-new { margin-bottom:4px; background:var(--vora-raised); box-shadow:var(--vora-raised-shadow); color:var(--vora-ink) }
+#new-canvas.task-new:hover { background:color-mix(in srgb,var(--vora-raised),var(--vora-ink) 3%) }
+#new-canvas.task-new:active { scale:1; translate:0 .5px; box-shadow:inset 0 1px 2px var(--vora-edge-rail) }
+.canvas-projects { animation:vora-fade var(--vora-panel-in) both }
+.side-group-actions { position:absolute; top:2px; right:4px; z-index:2; display:flex; gap:2px }
+.side-group-actions .vora-button[data-size=icon] { width:24px; height:24px; min-height:24px; color:var(--vora-faint) }
+.side-group-actions .vora-button[data-size=icon]:is(:hover,[aria-pressed=true]) { color:var(--vora-ink) }
+.canvas-projects .project-item + .project-item { margin-top:4px }
+/* A cover tells unnamed projects apart. It stays centred on the 16px icon column. */
+.canvas-thumb { display:grid; place-items:center; flex:none; width:20px; height:20px; margin:0 -2px; border-radius:var(--vora-radius-xs); object-fit:cover; background:var(--vora-hover); color:var(--vora-muted) }
+.canvas-failed { display:flex; align-items:center; justify-content:space-between; gap:8px }
+.canvas-waiting { display:block; height:32px; border-radius:var(--vora-radius-sm); background:var(--vora-hover); animation:canvas-breathe 1.6s ease-in-out infinite alternate }
+.canvas-waiting + .canvas-waiting { margin-top:4px }
+@keyframes canvas-breathe { from { opacity:.45 } to { opacity:.9 } }
+.canvas-field-error { margin:8px 0 0; color:var(--vora-error); font-size:var(--vora-caption) }
+
+.canvas-page > .content-band { padding-right:12px }
+.canvas-band-end { display:flex; align-items:center; gap:8px; min-width:0; margin-left:auto }
+.canvas-band-end .vora-input { flex:0 1 200px; min-width:80px; height:32px; min-height:32px }
+.canvas-band-end .vora-select { flex:none }
+.canvas-blank { display:grid; place-content:center; justify-items:center; gap:12px; color:var(--vora-muted) }
+.canvas-blank p { margin:0 }
+.canvas-wall .vora-scroll-view > div { height:auto }
+.canvas-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr)); gap:20px 16px; margin:0; padding:20px; list-style:none }
+.canvas-card-item { position:relative; min-width:0 }
+.canvas-card, .canvas-add { width:100%; padding:0; border:0; background:none; color:var(--vora-ink); font:inherit; text-align:left; cursor:pointer }
+.canvas-card { display:grid; grid-template-columns:minmax(0,1fr); gap:4px }
+.canvas-cover, .canvas-add, .canvas-card-waiting { aspect-ratio:4/3; border-radius:var(--vora-radius-button); box-shadow:inset 0 0 0 1px var(--vora-edge-card) }
+.canvas-cover { display:grid; grid-template:minmax(0,1fr) minmax(0,1fr) / minmax(0,2fr) minmax(0,1fr); gap:2px; overflow:hidden; margin-bottom:4px; background:var(--vora-surface); color:var(--vora-muted) }
+.canvas-cover > :is(img,video,i) { width:100%; height:100%; min-height:0; object-fit:cover; object-position:50% 25%; transition:filter var(--vora-duration-feedback) }
+.canvas-cover > :first-child { grid-row:1/3 }
+.canvas-cover:is([data-count="0"],[data-count="1"]) { grid-template:minmax(0,1fr) / minmax(0,1fr) }
+.canvas-cover[data-count="2"] { grid-template:minmax(0,1fr) / minmax(0,1fr) minmax(0,1fr) }
+.canvas-cover:is([data-count="1"],[data-count="2"]) > * { grid-row:auto }
+.canvas-cover[data-count="0"] { place-items:center; font-size:var(--vora-caption) }
+.canvas-card:hover .canvas-cover > :is(img,video,i) { filter:brightness(1.08) }
+.canvas-card b { overflow:hidden; font-weight:500; text-overflow:ellipsis; white-space:nowrap }
+.canvas-card small { display:flex; justify-content:space-between; gap:8px; color:var(--vora-muted); font-size:var(--vora-caption) }
+.canvas-card-more.vora-button { position:absolute; top:8px; right:8px; width:28px; height:28px; min-height:28px; background:var(--vora-elevate) }
+.canvas-card-item:not(:hover,:focus-within) > .canvas-card-more:not([data-state=open]) { opacity:0 }
+.canvas-add { display:grid; place-content:center; justify-items:center; gap:8px; color:var(--vora-muted) }
+.canvas-add:hover { background:var(--vora-hover); color:var(--vora-ink) }
+.canvas-card-waiting { background:var(--vora-hover); animation:canvas-breathe 1.6s ease-in-out infinite alternate }
+.canvas-none { color:var(--vora-muted) }
+
+:root[data-windows-titlebar] .canvas-page > .content-band { padding-right:calc(12px + var(--vora-win-caption)) }
+:root[data-motion=reduced] :is(.canvas-waiting,.canvas-card-waiting) { animation:none }
+@media (prefers-reduced-motion:reduce) { .canvas-waiting, .canvas-card-waiting { animation:none } }

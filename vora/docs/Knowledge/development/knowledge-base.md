@@ -3388,3 +3388,18 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 根因：弹窗关闭时把焦点还给触发按钮，Radix 的 `Tooltip.Trigger` 把任何非指针按下带来的聚焦都当成键盘走到了控件上。
 - 规则：触发控件的 `onFocus` 在 `relatedTarget` 为空时 `preventDefault`。退回的焦点来自已卸载的弹窗，没有来源控件；Tab 和方向键带来的焦点有来源控件，提示照常显示。外壳写在 [tip.mjs](../../../packages/ui/tip.mjs)，内置 App 只能引用自己目录里的界面文件，各自在提示组件里写同一行。
 - 回归验证：`node --test vora/packages/ui/index.test.mjs`；开发包中打开再关闭上述弹窗，指针放在别处，页面里没有 `[role=tooltip]`。
+
+## KB-349：放在 Host 里的令牌，本机 Agent 都拿得到
+
+- 适用范围为 Vora 账号的令牌。Agent 和它的 MCP 服务都在 Host 进程下面运行，同一个系统用户能读 Host 写下的文件，Host 也会把 MCP 令牌发给连接器。
+- 失败方案：画布取数最初写在 Host，沿用登录令牌。后端把花积分、删除和公开交给「界面令牌」以后，这个位置不再合适：令牌放在 Host，Agent 就能绕过「MCP 不能花积分、不能删除」的限制。
+- 规则：权限比 Agent 大的令牌只留在桌面主进程，用系统钥匙串加密，请求也从主进程发出；Host 只在登录那一刻经手并立即交出。只有真正用到的构建才申请它。
+- 刷新令牌用过一次就作废，重复使用会断开这台电脑的整条授权，所以同一对令牌的刷新必须合并成一次，换到的新令牌先写盘再使用。
+- 局限：同一台电脑、同一个用户下没有绝对隔离，它挡的是 Agent 误用和顺手读取。
+- 回归验证：`node --test vora/apps/desktop/canvas/token.test.mjs`。
+
+## KB-350：Vora 不为视频签缩略图，封面用 `<img>` 会显示破图
+
+- 适用范围为画布模式里项目封面、文件列表等混有视频的地方，连本机后端验证。
+- 症状：封面第一张是视频的项目显示破图，返回状态却是 200，因为拿到的是视频文件本身。
+- 规则：按 `asset.video` 分开画，视频用静音的 `<video preload="metadata">` 停在 `#t=0.1`，统一走 [Picture.jsx](../../../apps/client/canvas/Picture.jsx)。

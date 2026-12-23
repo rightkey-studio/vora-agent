@@ -28,6 +28,8 @@ import { AvatarStack } from './partners/parts.jsx'
 import { CrewFace, crewMenu } from './partners/crew.jsx'
 import { RequiredBanner, RequiredPage, UpdateCard, WhatsNew } from './updates/index.jsx'
 import { strings } from './locale.mjs'
+import { timeAgo } from './time.mjs'
+import canvas from 'vora-canvas'
 import './shell.css'
 
 const registry = createRegistry()
@@ -89,15 +91,7 @@ function Group({ id, t, prefs, save, children, action }) {
 
 function PartnerLabel({ item, t }) {
   const { preview, updatedAt } = item
-  const minutes = Math.floor((Date.now() - updatedAt) / 60000)
-  const date = new Date(updatedAt)
-  const time = item.status === 'paused' ? t.paused
-    : !Number.isFinite(updatedAt) || updatedAt <= 0 ? ''
-    : minutes < 1 ? t.justNow
-    : minutes < 60 ? minutes + t.ago[0]
-    : minutes < 1440 ? Math.floor(minutes / 60) + t.ago[1]
-    : minutes < 10080 ? Math.floor(minutes / 1440) + t.ago[2]
-    : (date.getMonth() + 1) + '/' + date.getDate()
+  const time = item.status === 'paused' ? t.paused : timeAgo(t, updatedAt)
   const text = preview ? plainText(preview.text) || (preview.images ? t.image : '') : item.description
   return <span className="partner-label">
     <span><span>{item.name}</span><small>{time}</small></span>
@@ -106,7 +100,7 @@ function PartnerLabel({ item, t }) {
 }
 
 // `openProject` is the project of the open chat, which `rows` does not know while that chat is still an empty draft.
-function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidden, visit, target, openProject, manage, showSettings, setPortal, edit, setEdit }) {
+function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidden, visit, target, openProject, manage, showSettings, setPortal, edit, setEdit, desk }) {
   const [avatars] = useState(() => createAvatarCache(partnerId => window.vora.request('partners/avatar', { partnerId })))
   const [rows, setRows] = useState({ partners: [], hidden: [], projects: [], dialogues: [] })
   const [failed, setFailed] = useState(false)
@@ -121,7 +115,7 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
   useLayoutEffect(() => {
     const layer = glide.current
     if (layer) return attachMenuHighlight(layer.parentElement, layer)
-  }, [pages, edit])
+  }, [pages, edit, desk?.mode])
   useEffect(() => {
     let version = 0
     async function refresh() {
@@ -219,10 +213,12 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
       <Menu align="end" items={menu} trigger={<Button size="icon" variant="ghost" aria-label={t.more}><Icon name="more" size={14} /></Button>} />
     </div>
   }
+  const drawing = desk?.mode === 'canvas'
   return <AvatarCache.Provider value={avatars}><aside className="side-rail" inert={hidden ? '' : undefined}>
+    {desk && <canvas.ModeSwitch lang={lang} mode={desk.mode} onChange={desk.change} />}
     <ScrollArea className="rail-scroll">
-      <div id="task-create" ref={setPortal} />
-      {edit && prefs ? <NavigationEditor pages={apps} t={t} prefs={prefs} save={save} close={() => setEdit(false)} />
+      <div id="task-create" ref={setPortal} hidden={drawing} />
+      {drawing ? <canvas.Rows lang={lang} place={desk.place} go={desk.go} /> : edit && prefs ? <NavigationEditor pages={apps} t={t} prefs={prefs} save={save} close={() => setEdit(false)} />
         : <nav className="nav-rows" aria-label={t.navigation}>
           <span ref={glide} className="vora-highlight" aria-hidden="true" />
           {apps.filter(page => page.placement === 'top' && page.id !== 'plugins').map(page =>
@@ -250,7 +246,7 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
           </div>)}
         {!rows.partners.length && row('nav-partners', t.chat, 'message', active === 'partners', () => visit('partners'))}
       </Group>
-      <Group id="projects" {...{ t, prefs, save }} action={<Tool id="add-project" label={t.addProject} icon="plus" action={() => setProjectDialog({ mode: 'create' })} />}>
+      {drawing ? <canvas.Projects lang={lang} place={desk.place} go={desk.go} /> : <><Group id="projects" {...{ t, prefs, save }} action={<Tool id="add-project" label={t.addProject} icon="plus" action={() => setProjectDialog({ mode: 'create' })} />}>
         {rows.projects.map(item => {
           const folded = isProjectCollapsed(item.id)
           const projectTasks = rows.dialogues.filter(task => task.project?.id === item.id)
@@ -289,9 +285,9 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
         {standaloneDialogues.map(item => row('task-' + item.id, item.title || t.untitled, 'message',
           active === 'partners' && localStorage.activeChat === item.id, () => target(item.id), taskMenu(item)))}
         {!standaloneDialogues.length && <p className="no-chats">{t.none}</p>}
-      </Group>
+      </Group></>}
     </ScrollArea>
-    {search && <ChatSearch {...{ rows, t, failed, target }} close={() => setSearch(false)} />}
+    {search && <ChatSearch {...{ rows, t, failed }} target={id => target(id, rows.dialogues.some(item => item.id === id))} close={() => setSearch(false)} />}
     {projectDialog && <ProjectDialog mode={projectDialog.mode} project={projectDialog.project} lang={lang} notify={notify} avatars={avatars} nested={Boolean(projectDialog.done)}
       close={() => setProjectDialog(null)} onSaved={project => { rosterChanged(); projectDialog.done?.(project) }} />}
     {deleteConfirm && <Dialog open onOpenChange={open => { if (!open) setDeleteConfirm(null) }}
@@ -341,7 +337,7 @@ function Shell() {
   const [edit, setEdit] = useState(false)
   const [settings, setSettings] = useState(false)
   const [settingsTab, setSettingsTab] = useState('general')
-  const [active, setActive] = useState('partners')
+  const [active, setActive] = useState(canvas?.starts() ? 'canvas' : 'partners')
   const [target, setTarget] = useState(null)
   const [panel, setPanel] = useState(false)
   const [back, setBack] = useState(false)
@@ -378,8 +374,14 @@ function Shell() {
     if (pages.some(page => page.companion && page.id === id)) setMounted(ids => ids.includes(id) ? ids : [...ids, id])
     setActive(id); setPanel(false); setBack(false); setEdit(false)
   }
-  function manage(next) { setTarget(next); openTask() }
-  function targetChat(chatId) { setTarget({ chatId }); openTask() }
+  // The switch between 画布 and 工作 exists only in builds with the canvas mode; `desk` is null in the others.
+  const desk = canvas?.useDesk({ active, chat: context, show(id, chatId) {
+    if (chatId && chatId !== localStorage.activeChat) setTarget({ chatId })
+    visit(id)
+  } }) ?? null
+  // A partner's dialogs open over the canvas page; whatever they lead to opens the chat itself.
+  function manage(next) { setTarget(next); if (active !== 'canvas') openTask() }
+  function targetChat(chatId, work) { if (work) desk?.enter('work'); setTarget({ chatId }); openTask() }
   function update(patch) {
     setPreferences(prev => ({ ...prev, ...patch }))
     if (patch.content === false) openTask()
@@ -387,6 +389,11 @@ function Shell() {
   function expand() { setActive('partners'); setBack(active); setPanel(false); focus('draft') }
   function closePanel() { setPanel(false); focus('panel-toggle') }
   function command(action) {
+    if (desk?.mode === 'canvas') {
+      if (action === 'newChat') return desk.go({ kind: 'home' })
+      // These act on a chat or a local project, and the canvas pages have neither.
+      if (action === 'addWorkspace' || active === 'canvas' && !['collapse', 'settings', 'search'].includes(action)) return false
+    }
     switch (action) {
       case 'collapse': return update({ collapsed: !collapsed })
       case 'newChat': return document.getElementById('new')?.click()
@@ -514,9 +521,13 @@ function Shell() {
     <Login />
     <div className="rail-top"><Tool id="collapse" icon="panelLeft" label={collapsed ? t.expand : t.collapse} action={() => update({ collapsed: !collapsed })} /></div>
     <Sidebar {...{ t, search, setSearch, pages, prefs, save, active, visit, manage, showSettings, setPortal, edit, setEdit }}
+      desk={desk && { ...desk, place: active === 'canvas' ? desk.place : null }}
       lang={preferences.lang} target={targetChat} openProject={context.projectId} hidden={collapsed} />
     {!collapsed && <RailDivider lang={preferences.lang} />}
-    <main className="app-stage" data-panel={compact} data-split={split} data-full={(workspaceOpen && !split) || undefined} data-banded={Boolean(other) || workspaceOpen || undefined}>
+    <main className="app-stage" data-panel={compact} data-split={split} data-full={(workspaceOpen && !split) || undefined} data-banded={Boolean(other) || workspaceOpen || active === 'canvas' || undefined}>
+      {desk?.opened && <section className="content-page canvas-page" hidden={active !== 'canvas'}>
+        <Recover t={t}><canvas.Page lang={preferences.lang} place={desk.place} labels={t} visible={active === 'canvas'} /></Recover>
+      </section>}
       {other && <section className="content-page" data-compact-side={compact || undefined}>
         <header className="content-band"><h1>{t[other.id]}</h1></header>
         <div className="share-stage"><Recover key={active} t={t}><other.Page lang={preferences.lang} chatId={chatId} onOpenChat={targetChat} /></Recover></div>

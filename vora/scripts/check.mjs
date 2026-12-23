@@ -43,7 +43,7 @@ for (const file of ['package.json']) {
   if (result.status !== 0) failed += 1
 }
 const { buildClient } = await import('../independent/client.mjs')
-await buildClient()
+await Promise.all([buildClient(undefined, { canvas: false }), buildClient(undefined, { canvas: true })])
 if (failed > 0) {
   console.error(failed + ' file(s) failed checks')
   process.exit(1)

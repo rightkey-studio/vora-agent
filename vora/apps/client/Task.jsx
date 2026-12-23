@@ -187,8 +187,8 @@ export function Task({ onContext, edits, lang, openProviders, settingsOpen, visi
     return found ? [{ ...found, base: index === 0 ? './' : (/[\\/]$/.test(folder.path) ? folder.path : folder.path + '/') }] : []
   })
   useLayoutEffect(() => {
-    if (ready) onContext?.({ chatId: id, project: workspace && { ...workspace, projectId: chat.task.project.id }, projectId: chat?.task?.project?.id })
-  }, [onContext, ready, id, workspace, chat?.task?.project?.id])
+    if (ready) onContext?.({ chatId: id, project: workspace && { ...workspace, projectId: chat.task.project.id }, projectId: chat?.task?.project?.id, partner: Boolean(chat?.partner) })
+  }, [onContext, ready, id, workspace, chat?.task?.project?.id, Boolean(chat?.partner)])
   const uncovered = useGateClear()
   useLayoutEffect(() => {
     if (ready) document.body.dataset.ready = 'yes'
