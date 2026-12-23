@@ -1,4 +1,5 @@
 import { PartnerError } from './core/partners/errors.js'
+import { DEFAULT_SOUL } from './core/partners/home.js'
 
 // The chat's Connection RPC endpoints. Everything the browser shows comes from
 // the partner store and the conductor; live events reach it by long polling
@@ -12,7 +13,7 @@ const CHAT_ENDPOINTS = ['partners/list', 'partners/chat', 'partners/events', 'pa
 const TASK_ENDPOINTS = ['tasks/list', 'tasks/draft', 'tasks/rename', 'tasks/archive', 'tasks/delete']
 const PROJECT_ENDPOINTS = ['projects/list', 'projects/create', 'projects/update', 'projects/delete']
 const SETTINGS_ENDPOINTS = ['partners/create', 'partners/profile', 'partners/profile/update', 'partners/avatar', 'partners/avatar/upload', 'partners/memory', 'partners/memory/update', 'partners/memory/remove', 'partners/memory/enabled', 'partners/memory/user',
-  'partners/model', 'partners/model/describe', 'partners/model/set', 'partners/model/favorite', 'partners/permission/set', 'partners/work-mode/set', 'partners/auxiliary-model', 'partners/auxiliary-model/set', 'partners/tools', 'partners/skills', 'partners/skills/set', 'partners/skills/remove', 'partners/projects', 'partners/projects/set', 'partners/projects/pick', 'partners/projects/files',
+  'partners/model', 'partners/model/describe', 'partners/model/set', 'partners/model/favorite', 'partners/permission/set', 'partners/work-mode/set', 'partners/auxiliary-model', 'partners/auxiliary-model/set', 'partners/apps', 'partners/apps/set', 'partners/skills', 'partners/skills/set', 'partners/skills/remove', 'partners/projects/set', 'partners/folders', 'partners/folders/files',
   'partners/history/search', 'partners/folder', 'partners/folder/open',
   'partners/engines', 'partners/engines/codex/disconnect', 'partners/engines/codex/restore', 'partners/engines/codex/open-app', 'partners/engines/codex/own-config', 'partners/engines/antigravity', 'partners/engines/antigravity/start', 'partners/engines/antigravity/cancel', 'partners/engines/antigravity/disconnect', 'partners/engines/antigravity/restore', 'partners/engines/antigravity/own-config',
   'partners/pause', 'partners/hide', 'partners/pin', 'partners/delete']
@@ -41,6 +42,12 @@ const flag = (value, label) => {
 
 const version = value => {
   if (!Number.isSafeInteger(value) || value < 1) throw new PartnerError('bad-request', 'expectedVersion 必须是正整数')
+  return value
+}
+
+const texts = (value, label) => {
+  if (!Array.isArray(value)) throw new PartnerError('bad-request', `${label} 必须是数组`)
+  for (const item of value) text(item, `${label} 的每一项`)
   return value
 }
 
@@ -100,6 +107,7 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       })),
       pinned: project.pinnedAt !== null,
       archived: project.archivedAt !== null,
+      partners: registry.projectPartners(project.id).map(({ id, kind, name, avatar }) => ({ id, kind, name, avatar })),
       createdAt: project.createdAt,
       updatedAt: project.updatedAt,
       lastActivity,
@@ -116,12 +124,16 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     }
   }
 
-  // The profile the settings edit, with the version an edit must name.
+  // The profile the settings edit, with the version an edit must name. The text a partner starts with speaks to the
+  // model about a personality nobody wrote yet, so the settings see none.
   function profile(partner) {
-    return { ...summary(partner), version: partner.version, soul: settings.profile(partner.id).soul }
+    const { soul } = settings.profile(partner.id)
+    return { ...summary(partner), version: partner.version, soul: soul === DEFAULT_SOUL ? '' : soul }
   }
 
   const partnerOf = (endpoint, payload, required = [], optional = []) => fields(endpoint, payload, ['partnerId', ...required], optional)
+  // Without a chat: what a partner that does not exist yet can be given.
+  const maybeChatOf = (endpoint, payload, required = [], optional = []) => fields(endpoint, payload, required, ['chatId', ...optional])
   const chatOf = (endpoint, payload, required = [], optional = []) => fields(endpoint, payload, ['chatId', ...required], optional)
   const taskOf = (endpoint, payload, required = []) => fields(endpoint, payload, ['sessionId', ...required])
 
@@ -211,20 +223,26 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       return { projects: summaries.map(item => item.view) }
     },
     'projects/create': payload => {
-      const { name, folders = [] } = fields('projects/create', payload, ['name'], ['folders'])
+      const { name, folders = [], partners = [] } = fields('projects/create', payload, ['name'], ['folders', 'partners'])
       assertFoldersRegistered(folders)
-      return projectSummary(registry.createProject({ name: text(name, '项目名称'), folders }))
+      const project = registry.createProject({ name: text(name, '项目名称'), folders, partners: texts(partners, 'partners') })
+      settings.projectsChanged(partners)
+      return projectSummary(project)
     },
     'projects/update': payload => {
-      const { projectId, name, folders, pinned, archived } = fields('projects/update', payload, ['projectId'], ['name', 'folders', 'pinned', 'archived'])
+      const { projectId, name, folders, partners, pinned, archived } = fields('projects/update', payload, ['projectId'], ['name', 'folders', 'partners', 'pinned', 'archived'])
       text(projectId, 'projectId ')
+      const before = registry.projectPartners(projectId).map(partner => partner.id)
       if (folders !== undefined) assertFoldersRegistered(folders)
-      return projectSummary(registry.updateProject(projectId, {
+      const project = registry.updateProject(projectId, {
         ...(name === undefined ? {} : { name: text(name, '项目名称') }),
         ...(folders === undefined ? {} : { folders }),
         ...(pinned === undefined ? {} : { pinned: flag(pinned, 'pinned ') }),
+        ...(partners === undefined ? {} : { partners: texts(partners, 'partners') }),
         ...(archived === undefined ? {} : { archived: flag(archived, 'archived ') }),
-      }))
+      })
+      settings.projectsChanged(new Set([...before, ...(partners ?? [])]))
+      return projectSummary(project)
     },
     'projects/delete': async payload => {
       const { projectId } = fields('projects/delete', payload, ['projectId'])
@@ -232,7 +250,9 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       registry.project(projectId)
       const taskRows = registry.db.all('SELECT session_id FROM tasks WHERE project_id = ?', projectId)
       for (const row of taskRows) await conductor.release(row.session_id)
+      const partners = registry.projectPartners(projectId).map(partner => partner.id)
       registry.deleteProject(projectId)
+      settings.projectsChanged(partners)
       return {}
     },
     'tasks/list': payload => {
@@ -276,14 +296,20 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       registry.deleteTask(sessionId)
       return {}
     },
-    'partners/create': payload => {
-      const { name, avatar } = fields('partners/create', payload, ['name'], ['avatar'])
-      return summary(settings.create({ name: text(name, '名字'), ...(avatar === undefined ? {} : { avatar: optionalText(avatar, '头像') }) }))
+    'partners/create': async payload => {
+      const choices = fields('partners/create', payload, ['name'], ['avatar', 'description', 'projects', 'disabledApps', 'disabledSkills', 'model'])
+      text(choices.name, '名字')
+      for (const [key, label] of [['avatar', '头像'], ['description', '简介']]) optionalText(choices[key], label)
+      for (const key of ['projects', 'disabledApps', 'disabledSkills']) if (choices[key] !== undefined) texts(choices[key], key)
+      const model = choices.model === undefined ? undefined : fields('partners/create', choices.model, ['engine', 'provider', 'model'], ['reasoningEffort'])
+      if (model) for (const [key, value] of Object.entries(model)) text(value, key)
+      return summary(await settings.create({ ...choices, model }))
     },
     'partners/profile': payload => profile(registry.get(partnerOf('partners/profile', payload).partnerId)),
     'partners/profile/update': payload => {
       const { partnerId, expectedVersion, ...changes } = partnerOf('partners/profile/update', payload, ['expectedVersion'], ['name', 'description', 'avatar', 'soul'])
       for (const [key, value] of Object.entries(changes)) optionalText(value, key)
+      if (changes.soul?.trim() === '') changes.soul = DEFAULT_SOUL
       return profile(settings.update(partnerId, changes, version(expectedVersion)))
     },
     'partners/avatar': payload => settings.avatar(partnerOf('partners/avatar', payload).partnerId),
@@ -309,9 +335,9 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       const { partnerId, text: words } = partnerOf('partners/memory/user', payload, ['text'])
       return settings.setUser(partnerId, words)
     },
-    'partners/model': payload => settings.model(chatOf('partners/model', payload).chatId),
+    'partners/model': payload => settings.model(maybeChatOf('partners/model', payload).chatId),
     'partners/model/describe': payload => {
-      const { chatId, engine, provider, model } = chatOf('partners/model/describe', payload, ['provider', 'model'], ['engine'])
+      const { chatId, engine, provider, model } = maybeChatOf('partners/model/describe', payload, ['provider', 'model'], ['engine'])
       return settings.describeModel(chatId, { ...(engine === undefined ? {} : { engine: text(engine, 'engine ') }), provider: text(provider, 'provider '), model: text(model, 'model ') })
     },
     'partners/model/set': payload => {
@@ -356,11 +382,22 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       const { partnerId, preset } = partnerOf('partners/work-mode/set', payload, ['preset'])
       return settings.setWorkMode(partnerId, text(preset, 'preset '))
     },
-    'partners/tools': async payload => settings.tools(partnerOf('partners/tools', payload).partnerId),
-    'partners/skills': async payload => ({ skills: await settings.skills(chatOf('partners/skills', payload).chatId) }),
+    // Without a partner: what one that does not exist yet can be given, everything on.
+    'partners/apps': payload => {
+      const { partnerId } = fields('partners/apps', payload, [], ['partnerId'])
+      return { apps: settings.apps(partnerId) }
+    },
+    'partners/apps/set': payload => {
+      const { partnerId, apps, enabled } = partnerOf('partners/apps/set', payload, ['apps', 'enabled'])
+      return { apps: settings.setApps(partnerId, texts(apps, 'apps'), flag(enabled, 'enabled ')) }
+    },
+    'partners/skills': async payload => {
+      const { chatId, engine } = maybeChatOf('partners/skills', payload, [], ['engine'])
+      return { skills: chatId === undefined ? await settings.newSkills(text(engine, 'engine ')) : await settings.skills(chatId) }
+    },
     'partners/skills/set': async payload => {
-      const { partnerId, name, enabled } = partnerOf('partners/skills/set', payload, ['name', 'enabled'])
-      return { skills: await settings.setSkill(partnerId, text(name, 'name '), flag(enabled, 'enabled ')) }
+      const { partnerId, names, enabled } = partnerOf('partners/skills/set', payload, ['names', 'enabled'])
+      return { skills: await settings.setSkills(partnerId, texts(names, 'names'), flag(enabled, 'enabled ')) }
     },
     'partners/skills/remove': async payload => {
       const { partnerId, name } = partnerOf('partners/skills/remove', payload, ['name'])
@@ -376,14 +413,13 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     },
     'partners/folder': payload => settings.folder(partnerOf('partners/folder', payload).partnerId),
     'partners/folder/open': payload => settings.openFolder(partnerOf('partners/folder/open', payload).partnerId),
-    'partners/projects': payload => ({ projects: settings.projects(chatOf('partners/projects', payload).chatId) }),
-    // A folder chosen on this computer: registered as a DSH project if it is not one yet, then linked.
-    'partners/projects/pick': async (payload, signal) => ({ projects: await settings.pickProject(partnerOf('partners/projects/pick', payload).partnerId, signal) }),
+    'partners/folders': payload => ({ folders: settings.folders(chatOf('partners/folders', payload).chatId) }),
     'partners/projects/set': payload => {
-      const { partnerId, path, linked } = partnerOf('partners/projects/set', payload, ['path', 'linked'])
-      return { projects: settings.setProject(partnerId, text(path, 'path '), flag(linked, 'linked ')) }
+      const { partnerId, projectId, linked } = partnerOf('partners/projects/set', payload, ['projectId', 'linked'])
+      settings.setProject(partnerId, text(projectId, 'projectId '), flag(linked, 'linked '))
+      return {}
     },
-    'partners/projects/files': payload => settings.projectFiles(chatOf('partners/projects/files', payload).chatId),
+    'partners/folders/files': payload => settings.folderFiles(chatOf('partners/folders/files', payload).chatId),
     'partners/pause': async payload => {
       const { partnerId, paused } = partnerOf('partners/pause', payload, ['paused'])
       return profile(await settings.setPaused(partnerId, flag(paused, 'paused ')))

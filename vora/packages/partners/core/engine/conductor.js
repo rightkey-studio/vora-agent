@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { FILES_PER_INPUT, IMAGE_MAX_BYTES, IMAGES_PER_INPUT, imageMediaType, readImageFile } from '../partners/attachments.js'
 import { PartnerError } from '../partners/errors.js'
-import { auxiliaryRoute, disabledSkills, primaryRoute, storedRoute } from './capabilities.js'
+import { auxiliaryRoute, disabledApps, disabledSkills, primaryRoute, storedRoute } from './capabilities.js'
 import { PERMISSION_ASK, PERMISSION_MODES } from './permissions.js'
 import { buildHandoff } from './handoff.js'
 import { assertEngine } from './interface.js'
@@ -61,18 +61,18 @@ export class PartnerConductor {
    * @param {() => { partnerPersona: string, partnerMemory: string, mainRules: string }} options.rules - effective rule texts.
    * @param {(error: unknown, context: string) => void} [options.report]
    * @param {number} [options.editHoldMs] - lease of an edit hold.
-   * @param {{ list(): { id: string, name: string, path: string }[] }} [options.projects] - the host's registered
-   *   projects; a partner sees and reads only the linked ones among them. A host without a registry has none.
-   * @param {ProductCapabilities} [options.products] - what product plugins give the user's main assistant.
+   * @param {{ list(): { id: string, name: string, path: string }[] }} [options.projects] - the folders the host
+   *   registered, by which the user knows them. A host without a registry has none.
+   * @param {ProductCapabilities} [options.products] - what the built-in Apps and product plugins give the partners.
    */
   constructor({ registry, engines = [], unavailable = () => null, defaultRoute, rules, report = (error, context) => console.error(`伙伴运行时：${context}`, error), editHoldMs = EDIT_HOLD_MS, projects = { list: () => [] }, products = new ProductCapabilities() }) {
     this.registry = registry
     this.projects = projects
     // The settings' write service, attached once it exists; through it a partner changes itself (self-tools.js).
     this.settings = null
-    // What product plugins give the user's main assistant; a change reaches her live session before its next request.
+    // What the Apps give the partners; a change reaches their live sessions before the next request.
     this.products = products
-    this.stopProducts = products.onChange(() => this.refreshMainTask())
+    this.stopProducts = products.onChange(() => this.refreshPartners())
     this.engines = new Map(engines.map(engine => [assertEngine(engine).id, engine]))
     this.unavailable = unavailable
     // Engines still closing their sessions after they detached; closing the conductor waits for them.
@@ -119,7 +119,7 @@ export class PartnerConductor {
     const workingDir = (partner.canonicalSessionId ? this.registry.session(partner.canonicalSessionId).workingDir : null) ?? home.workspace
     return {
       id: chatId, partnerId: chatId, sessionId: partner.canonicalSessionId, projectId: null, status: partner.status, workingDir,
-      writableRoots: [],
+      writableRoots: this.registry.partnerFolders(chatId),
       filesDir: join(workingDir, PARTNER_ENGINE_FILES), attachments: () => home.attachments,
     }
   }
@@ -214,7 +214,7 @@ export class PartnerConductor {
       const route = this.routeFor(session)
       const spec = this.spec(state, session, route)
       state.handle = await this.engine(route.engine).start(spec)
-      const workspace = state.partnerId ? undefined : { cwd: spec.workingDir, roots: spec.writableRoots }
+      const workspace = state.partnerId ? undefined : { cwd: spec.workingDir, roots: spec.writableRoots() }
       this.registry.setEngineHandle(session.id, { engine: route.engine, engineSessionId: state.handle.id, route, workspace })
     }
     this.live.set(session.id, state)
@@ -253,13 +253,14 @@ export class PartnerConductor {
       // A task is named from its first words only once they are sent; its engine session is named before that.
       title: session.title || UNTITLED_TASK,
       workingDir: chat.workingDir,
-      writableRoots: chat.writableRoots,
+      // A partner's follow its projects while the session runs; a task whose folders changed gets a new native session (workspaceChanged).
+      writableRoots: () => (state.partnerId ? this.registry.partnerFolders(state.partnerId) : chat.writableRoots),
       filesDir: chat.filesDir,
       route,
       currentRoute: () => this.routeOf(state),
       prompt: () => this.prompt(state.partnerId, state.sessionId),
       tools: this.sessionTools(state),
-      skills: () => this.skillSet(state.partnerId, state.sessionId),
+      skills: () => this.skillSet(state.partnerId),
       onEvent: event => {
         if (state.token !== token) return
         try { this.handle(state, route, event) } catch (error) { this.report(error, `处理引擎事件 ${event.type} 失败`) }
@@ -267,28 +268,25 @@ export class PartnerConductor {
     }
   }
 
-  // The user's main assistant: the default partner's canonical session, the one
-  // session other plugins hand their work to (partners-plan §9, A-110).
-  isMainTask(partnerId, sessionId) {
-    const partner = this.registry.getDefault()
-    return partner !== null && partner.id === partnerId && partner.canonicalSessionId === sessionId
-  }
-
-  // The partner's own tools, bound when the session is composed, and on the
-  // main assistant the product tools as they are when the engine reads them.
+  // The partner's own tools, bound when the session is composed, and the tools
+  // of the Apps it has on, as they are when the engine reads them.
   // A task has none of the host's: null, so an engine mounts nothing.
   sessionTools(state) {
     if (!state.partnerId) return null
-    const own = partnerTools(this.registry, state.partnerId, () => this.projects.list(), () => this.refreshSkills(state.partnerId), this.settings)
+    const own = partnerTools(this.registry, state.partnerId, () => this.refresh(state.partnerId), this.settings)
     const names = new Set(own.map(tool => tool.name))
-    return () => (this.isMainTask(state.partnerId, state.sessionId)
-      ? [...own, ...this.products.tools().filter(({ tool }) => !names.has(tool.name)).map(product => this.productTool(state, product))]
-      : own)
+    return () => [...own, ...this.products.tools(this.disabledApps(state.partnerId)).filter(({ tool }) => !names.has(tool.name)).map(product => this.productTool(state, product))]
   }
 
-  // A product tool runs only in the main assistant's running turn, and is told
-  // that turn's inputs; which of them authorize a write is the product's rule.
-  productTool(state, { owner, tool }) {
+  disabledApps(partnerId) {
+    return disabledApps(this.registry.capabilities(partnerId))
+  }
+
+  // An App's tool runs only in the session's running turn, and is told that
+  // turn's inputs; which of them authorize a write is the App's rule. The
+  // switch is read again on the call: an engine may still hold the tool from
+  // before the App was switched off.
+  productTool(state, { id, owner, tool }) {
     return {
       name: tool.name,
       description: tool.description,
@@ -296,22 +294,23 @@ export class PartnerConductor {
       output: tool.output,
       execute: async (args, call) => {
         call.signal?.throwIfAborted()
-        if (!this.isMainTask(state.partnerId, state.sessionId)) throw new PartnerError('not-main-task', `${owner}的工具只在 Vora 的主任务里可用`)
-        return tool.execute(args, { signal: call.signal, callId: call.callId, sessionId: state.sessionId, turn: call.turn() })
+        if (this.disabledApps(state.partnerId).includes(id)) throw new PartnerError('app-disabled', `用户没有为你开启「${owner}」，不能操作它`)
+        const { id: partnerId, name } = this.registry.get(state.partnerId)
+        return tool.execute(args, { signal: call.signal, callId: call.callId, sessionId: state.sessionId, partner: { id: partnerId, name }, turn: call.turn() })
       },
     }
   }
 
   // The skills a session brings beyond the engine's shared ones: the partner's
-  // own enabled skills and, on the main assistant, the product skills. A
-  // switched-off name stays off whoever ships it. A task brings
-  // none and switches none off: the engine's own skills are all it has.
-  skillSet(partnerId, sessionId) {
+  // own enabled skills and those of the Apps it has on. A switched-off name
+  // stays off whoever ships it. A task brings none and switches none off: the
+  // engine's own skills are all it has.
+  skillSet(partnerId) {
     if (!partnerId) return { enabled: [], disabled: [] }
     const disabled = disabledSkills(this.registry.capabilities(partnerId))
     const own = this.registry.home(partnerId).ownSkills.list()
     const ownNames = new Set(own.map(skill => skill.name))
-    const products = this.isMainTask(partnerId, sessionId) ? this.products.skills().filter(skill => !ownNames.has(skill.name)) : []
+    const products = this.products.skills(this.disabledApps(partnerId)).filter(skill => !ownNames.has(skill.name))
     return { enabled: [...own, ...products].filter(skill => !disabled.includes(skill.name)), disabled }
   }
 
@@ -327,7 +326,7 @@ export class PartnerConductor {
     const spec = this.spec(state, session, route)
     const handle = await this.engine(route.engine).start(spec)
     state.handle = handle
-    const workspace = state.partnerId ? undefined : { cwd: spec.workingDir, roots: spec.writableRoots }
+    const workspace = state.partnerId ? undefined : { cwd: spec.workingDir, roots: spec.writableRoots() }
     this.registry.replaceEngineHandle(state.sessionId, { engine: route.engine, engineSessionId: handle.id, route, workspace })
     const handoff = buildHandoff(this.registry.messages(state.sessionId), { reason, subject: state.partnerId ? 'partner' : 'task' })
     // Another engine means another model answers from now on, and the row says which (U-035).
@@ -683,7 +682,7 @@ export class PartnerConductor {
       if (task.taskKind !== 'project' || !task.projectId) return {}
       return { project: composeProjectPrompt(this.registry.project(task.projectId)) }
     }
-    return composePartnerPrompt(partnerPromptParts(this.registry, partnerId, this.projects.list(), sessionId), this.rules())
+    return composePartnerPrompt(partnerPromptParts(this.registry, partnerId, sessionId), this.rules())
   }
 
   latestSeq(sessionId) {
@@ -1129,36 +1128,13 @@ export class PartnerConductor {
     this.emit(chatId, { type: 'message', message })
   }
 
-  // The partner's skills changed: a live session reads them again before its next request.
-  refreshSkills(chatId) {
-    this.liveOf(chatId)?.handle?.refresh()
+  // The partner's skills, Apps or projects changed: a live session reads them again before its next request.
+  refresh(partnerId) {
+    this.liveOf(partnerId)?.handle?.refresh()
   }
 
-  /**
-   * Every tool a partner's main session has, by where it comes from: its own
-   * partner tools, the products' on the user's main assistant, and the
-   * engine's own, which only an open session can tell (null until then).
-   */
-  async toolView(partnerId) {
-    const sessionId = this.registry.get(partnerId).canonicalSessionId
-    const summary = tool => ({ name: tool.name, description: tool.description })
-    const state = this.liveOf(partnerId)
-    let native = null
-    if (state?.handle && state.sessionId === sessionId) {
-      try { native = { tools: await state.handle.nativeTools() } } catch (error) { native = { unavailable: error?.message ?? String(error) } }
-    }
-    return {
-      own: partnerTools(this.registry, partnerId, () => this.projects.list(), () => {}, this.settings).map(summary),
-      products: this.isMainTask(partnerId, sessionId) ? this.products.list() : [],
-      native,
-    }
-  }
-
-  // The product plugins' tools or skills changed: the main assistant's live session reads them again.
-  refreshMainTask() {
-    const partner = this.registry.getDefault()
-    const state = partner ? this.liveOf(partner.id) : null
-    if (state && this.isMainTask(state.partnerId, state.sessionId)) state.handle?.refresh()
+  refreshPartners() {
+    for (const state of this.live.values()) if (state.partnerId) state.handle?.refresh()
   }
 
   // A paused partner neither runs nor takes input: what runs stops, and the

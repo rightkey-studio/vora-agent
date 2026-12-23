@@ -20,6 +20,7 @@ export { createAssistantTools } from './tools.js'
 export { WinAigcError } from './errors.js'
 
 const OWNER = '本地生成'
+const CAPABILITY = { id: 'win-aigc', description: '用本机模型生成图片和视频' }
 
 /**
  * Start the built-in 本地生成 App: the Python generation core on Windows (or in mock mode),
@@ -68,7 +69,7 @@ export function createWinAigcApp({ pluginsRoot, capabilities = null, env = proce
   // Tools are offered only where the core can run; on macOS every call would fail.
   const tools = core.isSupportedPlatform() ? createAssistantTools(core) : []
   const withdrawCapabilities = tools.length && typeof capabilities?.provideCapabilities === 'function'
-    ? capabilities.provideCapabilities(OWNER, { tools })
+    ? capabilities.provideCapabilities(OWNER, { ...CAPABILITY, tools })
     : null
   // Resume queued jobs at launch only once the core has run here; a first start (uv download and
   // Python environment) waits until the page or an Agent tool asks for it.

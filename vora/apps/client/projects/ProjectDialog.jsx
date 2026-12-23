@@ -1,6 +1,8 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Button, Dialog, Input } from '../../../packages/ui/index.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
+import { AvatarCache, PartnerAvatar } from '../../../packages/partners/ui/avatars.js'
+import { LinkChips } from '../partners/parts.jsx'
 import './projects.css'
 
 const copy = {
@@ -15,6 +17,9 @@ const copy = {
     removeFolder: '移除文件夹',
     addFolder: '添加文件夹',
     nextMessageHint: '修改文件夹后，已有会话从下一条消息开始生效。',
+    partnersLabel: '伙伴',
+    addPartner: '添加伙伴',
+    removePartner: '移除',
     cancel: '取消',
     create: '创建',
     save: '保存',
@@ -32,6 +37,9 @@ const copy = {
     removeFolder: 'Remove folder',
     addFolder: 'Add folder',
     nextMessageHint: 'Folder changes apply to existing chats from their next message.',
+    partnersLabel: 'Partners',
+    addPartner: 'Add partner',
+    removePartner: 'Remove',
     cancel: 'Cancel',
     create: 'Create',
     save: 'Save',
@@ -47,14 +55,24 @@ function folderName(path) {
 
 /**
  * Create or edit a multi-folder project.
- * @param {object} props
+ * @param {object} props `nested` is a project made while linking it to something, which then links it itself.
  */
-export function ProjectDialog({ mode, project, lang, close, notify, onSaved }) {
+export function ProjectDialog({ mode, project, lang, close, notify, avatars, nested, onSaved }) {
   const t = copy[lang] ?? copy.zh
   const [name, setName] = useState(project?.name ?? '')
   const [folders, setFolders] = useState(() => (project?.folders ?? []).map(item => ({ path: item.path, name: item.name || folderName(item.path) })))
+  const [linked, setLinked] = useState(project?.partners ?? [])
+  const [partners, setPartners] = useState([])
   const [busy, setBusy] = useState(false)
   const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    let live = true
+    // A project saves without the list; its linked partners are known already.
+    if (!nested) window.vora.request('partners/list', {}).then(value => { if (live) setPartners(value.partners) }, () => { if (live) notify(t.failed) })
+    return () => { live = false }
+  }, [])
+  const chip = partner => ({ id: partner.id, label: partner.name, icon: <PartnerAvatar partner={partner} /> })
 
   async function addFolder() {
     if (busy || folders.length >= 16) return
@@ -92,10 +110,10 @@ export function ProjectDialog({ mode, project, lang, close, notify, onSaved }) {
     if (!trimmed || busy || saving) return
     setSaving(true)
     try {
-      const paths = folders.map(item => item.path)
+      const changes = { name: trimmed, folders: folders.map(item => item.path), ...(nested ? {} : { partners: linked.map(item => item.id) }) }
       const saved = mode === 'edit'
-        ? await window.vora.request('projects/update', { projectId: project.id, name: trimmed, folders: paths })
-        : await window.vora.request('projects/create', { name: trimmed, folders: paths })
+        ? await window.vora.request('projects/update', { projectId: project.id, ...changes })
+        : await window.vora.request('projects/create', changes)
       onSaved?.(saved)
       close()
     } catch (error) {
@@ -140,6 +158,12 @@ export function ProjectDialog({ mode, project, lang, close, notify, onSaved }) {
         </Button>
         {mode === 'edit' && <p className="project-dialog-hint">{t.nextMessageHint}</p>}
       </div>
+      {!nested && <div className="project-field">
+        <span>{t.partnersLabel}</span>
+        <AvatarCache.Provider value={avatars}><LinkChips addLabel={t.addPartner} removeLabel={t.removePartner} disabled={saving} items={linked.map(chip)}
+          options={partners.filter(item => !linked.some(row => row.id === item.id)).map(chip)}
+          onAdd={id => setLinked(list => [...list, partners.find(item => item.id === id)])} onRemove={id => setLinked(list => list.filter(item => item.id !== id))} /></AvatarCache.Provider>
+      </div>}
     </div>
   </Dialog>
 }

@@ -43,7 +43,8 @@ function makeFakeEngine(id, { auxiliaryDefault, defaultModel } = {}) {
 function makeFakeRegistry(initialRoute) {
   const session = { id: 'canon-1', partnerId: 'vora', route: initialRoute, pendingSwitch: null }
   return {
-    getDefault: () => ({ id: 'vora', canonicalSessionId: 'canon-1', status: 'active' }),
+    getDefault: () => ({ id: 'vora', name: 'Vora', canonicalSessionId: 'canon-1', status: 'active' }),
+    get: () => ({ id: 'vora', name: 'Vora', canonicalSessionId: 'canon-1', status: 'active' }),
     session: () => session,
     capabilities: () => ({}),
     holdWaitingQueues: () => [],
@@ -98,7 +99,7 @@ async function runScenario(engineRoute) {
   const signal = new AbortController().signal
   try {
     // Verify skill bundle is exposed to main task on both engines.
-    const skills = harness.conductor.skillSet('vora', 'canon-1')
+    const skills = harness.conductor.skillSet('vora')
     assert(skills.enabled.some(skill => skill.name === 'organizer'), 'organizer skill must be enabled')
 
     // 1. Page RPC: create space.

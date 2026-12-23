@@ -19,6 +19,7 @@ function makeTurnCall(text, { todo = true } = {}) {
   return {
     callId: randomUUID(),
     sessionId: 'main-session',
+    partner: { id: 'vora', name: 'Vora' },
     signal: AbortSignal.timeout(5000),
     turn: { id: 'main:1', inputs: [{ text, grants: { userTask: todo, todo } }] },
   }

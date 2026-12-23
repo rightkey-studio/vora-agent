@@ -25,6 +25,7 @@ type FileGrant = { fileId: string; name: string; size: number }
 type Cursor = { epoch: string; seq: number }
 type Engine = 'dsh' | 'codex' | 'antigravity'
 type Model = Chat & { provider: string; model: string; engine?: Engine }
+type NewModel = { engine: Engine; provider: string; model: string }
 type Media = 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif'
 type Message = {
   text?: string
@@ -72,7 +73,7 @@ export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCall
   'feedback/set': [Chat & { seq: number; rating: Feedback['rating'] | null; note?: string; version: string | null }, Feedback | null]
   'host/status': [Empty, { state: string; protocol: number; capabilities: string[]; generation?: string }]
   'partners/list': [Empty, { partners: Detail[]; hidden: Detail[] }]
-  'partners/create': [{ name: string; avatar?: string }, Detail]
+  'partners/create': [{ name: string; avatar?: string; description?: string; projects?: string[]; disabledApps?: string[]; disabledSkills?: string[]; model?: { engine: Engine; provider: string; model: string; reasoningEffort?: string } }, Detail]
   'partners/chat': [Chat & { beforeSeq?: number }, Detail]
   'partners/status': [Chat & { clientId: string }, Chat & { clientId: string; status: 'accepted' | 'queued' | 'unknown' }]
   'partners/send': [Chat & Message & { clientId: string; timeZone?: string }, Detail]
@@ -87,17 +88,19 @@ export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCall
   'partners/queue/edit': [Queued & Message, unknown]
   'partners/queue/hold': [Queued, unknown]
   'partners/queue/release': [Queued, unknown]
-  'partners/model': [Chat, Detail]
-  'partners/model/describe': [Model, Detail]
+  /** Without a chat: the models a new partner can start on and the one it would. */
+  'partners/model': [Partial<Chat>, Detail]
+  'partners/model/describe': [Model | NewModel, Detail]
   'partners/model/set': [Model & { reasoningEffort?: string }, Detail]
   'partners/permission/set': [Chat & { mode: string }, Detail]
-  'partners/projects': [Chat, { projects: Detail[] }]
+  'partners/folders': [Chat, { folders: Detail[] }]
   'partners/steer': [Chat & { clientId: string; text: string }, Detail],
   'partners/suggestion': [Chat, Detail],
-  'partners/skills': [Chat, Detail],
-  'partners/projects/files': [Chat, Detail],
-  'partners/projects/set': [Partner & { path: string; linked: boolean }, Detail],
-  'partners/skills/set': [Partner & { name: string; enabled: boolean }, Detail],
+  /** With an engine instead of a chat: the skills a new partner on it would have. */
+  'partners/skills': [Chat | { engine: Engine }, Detail],
+  'partners/folders/files': [Chat, Detail],
+  'partners/projects/set': [Partner & { projectId: string; linked: boolean }, Empty],
+  'partners/skills/set': [Partner & { names: string[]; enabled: boolean }, Detail],
   'partners/skills/remove': [Partner & { name: string }, Detail],
   'partners/avatar/upload': [Partner & { expectedVersion: number; data: string; mediaType: Media }, Detail],
   'partners/memory/update': [MemoryEntry & { title?: string; body?: string }, Detail],
@@ -106,12 +109,12 @@ export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCall
   'partners/model/favorite': [Omit<Model, 'chatId'> & { engine: Engine; favorite: boolean }, Detail],
   'partners/auxiliary-model/set': [Partner & { provider: string; model: string }, Detail],
   'partners/work-mode/set': [Partner & { preset: string }, Detail],
-  'partners/tools': [Partner, Detail],
+  'partners/apps': [Partial<Partner>, { apps: { id: string; name: string; description: string; enabled: boolean }[] }],
+  'partners/apps/set': [Partner & { apps: string[]; enabled: boolean }, { apps: Detail[] }],
   'partners/avatar': [Partner, Detail],
   'partners/memory': [Partner, Detail],
   'partners/folder': [Partner, Detail],
   'partners/folder/open': [Partner, Detail],
-  'partners/projects/pick': [Partner, Detail],
   'partners/auxiliary-model': [Partner, Detail],
   'partners/delete': [Partner, Detail],
   'partners/memory/enabled': [Partner & { enabled: boolean }, Detail],
@@ -131,8 +134,8 @@ export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCall
   'partners/engines/antigravity/restore': [Empty, Detail]
   'partners/engines/antigravity/own-config': [{ enabled: boolean }, Detail]
   'projects/list': [{ archived?: boolean }, Detail]
-  'projects/create': [{ name: string; folders?: string[] }, Detail]
-  'projects/update': [{ projectId: string; name?: string; folders?: string[]; pinned?: boolean; archived?: boolean }, Detail]
+  'projects/create': [{ name: string; folders?: string[]; partners?: string[] }, Detail]
+  'projects/update': [{ projectId: string; name?: string; folders?: string[]; partners?: string[]; pinned?: boolean; archived?: boolean }, Detail]
   'projects/delete': [{ projectId: string }, Empty]
   'tasks/list': [{ archived?: boolean }, Detail]
   'tasks/draft': [{ projectId?: string | null; engine?: Engine }, Task]

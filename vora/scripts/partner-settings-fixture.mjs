@@ -85,23 +85,14 @@ export async function settingsRuntime(root) {
   const { createPartnerRpc } = await import('../packages/partners/partner-rpc.js')
   const registry = new PartnerRegistry(root)
   const engine = scriptedEngine()
-  // The host's registered projects; a check may add one to the live list and take it away again.
+  // The folders the host registered.
   const projectRoot = join(root, '..', 'projects')
   const registered = [{ id: 'w-a', name: 'hx-项目甲', path: join(projectRoot, 'a') }, { id: 'w-b', name: 'hx-项目乙', path: join(projectRoot, 'b') }]
   for (const project of registered) fs.mkdirSync(project.path, { recursive: true })
   fs.writeFileSync(join(registered[0].path, 'README.md'), 'hx 项目甲的说明\n')
-  const picks = []
   const conductor = new PartnerConductor({
     registry, engines: [engine], defaultRoute: { engine: engine.id, preset: 'standard' }, rules: () => ({ partnerPersona: '', partnerMemory: '' }), report: () => {},
-    // The host's folder chooser answers from `picks`: a folder it registers, or null for a cancelled chooser.
-    projects: {
-      list: () => registered,
-      pick: async () => {
-        const picked = picks.shift() ?? null
-        if (picked && !registered.some(project => project.path === picked.path)) registered.push(picked)
-        return picked
-      },
-    },
+    projects: { list: () => registered },
   })
   const feed = new PartnerFeed(conductor, { holdMs: 40 })
   const settings = new PartnerSettings({ registry, conductor, picks: new ModelPicks(join(registry.root, 'model-picks.json')), defaultChoice: new DefaultModelChoice(join(registry.root, 'default-model.json')) })
@@ -119,7 +110,7 @@ export async function settingsRuntime(root) {
   }
   const rpc = createPartnerRpc({ registry, conductor, feed, settings, engines })
   return {
-    registry, conductor, feed, settings, engine, engines, registered, picks, rpc,
+    registry, conductor, feed, settings, engine, engines, registered, rpc,
     async close() {
       feed.close()
       await conductor.close()

@@ -6,14 +6,13 @@ import { PartnerAvatars } from './avatars.js'
 import { assertRealDirectory, isMissing, readOwnedText, writeTextAtomic } from './files.js'
 import { INDEX_FILE, PartnerMemory, USER_FILE } from './memory.js'
 import { PartnerSkills } from './skills.js'
-import { PartnerWorkbench, WORKBENCH_FILE } from './workbench.js'
 
 // Seed for a partner created with only a name: a generic identity that invents
 // no background or personality (Cindy's rule for name-only creation).
 export const DEFAULT_SOUL = readFileSync(new URL('./default-soul.md', import.meta.url), 'utf8')
 
 const PARTNER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
-const FILES = Object.freeze({ soul: 'SOUL.md', systemPrompt: 'system_prompt.md', workbench: WORKBENCH_FILE })
+const FILES = Object.freeze({ soul: 'SOUL.md', systemPrompt: 'system_prompt.md' })
 const DIRECTORIES = Object.freeze({ workspace: 'workspace', memories: 'memories', skills: 'skills' })
 
 export function assertPartnerId(id) {
@@ -38,7 +37,6 @@ export class PartnerHome {
   // Created on the first upload, like attachments/.
   get avatars() { return new PartnerAvatars(this.root) }
   get ownSkills() { return new PartnerSkills(this.root) }
-  get workbench() { return new PartnerWorkbench(this.file(FILES.workbench), this.options) }
 
   // Exclusive creation: an existing directory with this name is never adopted,
   // so old preset folders or a colliding ID fail instead of being written into.
@@ -50,7 +48,6 @@ export class PartnerHome {
     try {
       for (const name of Object.values(DIRECTORIES)) mkdirSync(join(this.root, name), { mode: 0o700 })
       writeTextAtomic(join(this.root, FILES.systemPrompt), '')
-      writeTextAtomic(join(this.root, FILES.workbench), `${JSON.stringify({ directories: [] }, null, 2)}\n`)
       writeTextAtomic(join(this.memory.directory, USER_FILE), '')
       writeTextAtomic(join(this.memory.directory, INDEX_FILE), '')
       // SOUL.md last: its presence marks a completely seeded home.

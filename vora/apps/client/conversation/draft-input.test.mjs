@@ -51,7 +51,7 @@ for (const kind of ['task', 'partner']) test('typed and composing text survives 
         case 'tasks/draft': return { id: kind }
         case 'draft/get': return { revision: 0, text: '' }
         case 'partners/chat': return chat
-        case 'partners/projects': return { projects: [] }
+        case 'partners/folders': return { folders: [] }
         case 'workspaces/list': return { workspaces: [] }
         case 'projects/list': return { projects: [] }
         case 'partners/model': return { catalog: { sources: [] }, permissionModes: { current: 'ask', options: [{ id: 'ask', name: '请求批准' }, { id: 'auto', name: '自动审核' }] }, picks: { favorites: [], recent: [] }, route: { engine: 'dsh' } }

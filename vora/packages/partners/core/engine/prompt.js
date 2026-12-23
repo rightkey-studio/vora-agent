@@ -1,4 +1,3 @@
-import { readableProjects } from '../partners/workbench.js'
 import { memoryEnabled } from './capabilities.js'
 
 // The partner's model-facing identity: editable framing rules from
@@ -9,10 +8,9 @@ import { memoryEnabled } from './capabilities.js'
 
 /**
  * Reads the partner-owned sources of its prompt.
- * @param {{ path: string }[]} registered - the host's registered projects; only linked ones among them are named.
  * @param {string} sessionId - the product session the prompt is for.
  */
-export function partnerPromptParts(registry, partnerId, registered, sessionId) {
+export function partnerPromptParts(registry, partnerId, sessionId) {
   const partner = registry.get(partnerId)
   const home = registry.home(partnerId)
   return {
@@ -27,13 +25,15 @@ export function partnerPromptParts(registry, partnerId, registered, sessionId) {
     // With memory switched off the index and its rule stay out of the prompt.
     memoryEnabled: memoryEnabled(registry.capabilities(partnerId)),
     memoryIndex: home.memory.index().trim(),
-    projects: linkedProjects(home, registered),
+    projects: registry.partnerProjects(partnerId),
   }
 }
 
-// A damaged workbench.json leaves the projects out of the prompt; the settings page reports it.
-function linkedProjects(home, registered) {
-  try { return readableProjects(home.workbench, registered) } catch { return [] }
+// The linked projects as the model reads them: every folder is the partner's to read and write.
+function linkedProjects(projects) {
+  if (!projects.length) return ''
+  const lines = projects.map(project => (project.folders.length ? `- ${project.name}：${project.folders.join('、')}` : `- ${project.name}：还没有文件夹`))
+  return `<linked-projects>\n用户给你关联了以下项目，这些文件夹你都可以读写：\n${lines.join('\n')}\n</linked-projects>`
 }
 
 /**
@@ -53,7 +53,7 @@ export function composePartnerPrompt(parts, rules) {
     parts.memoryEnabled ? rules.partnerMemory : '',
     `<user-profile>\n${parts.user || '（暂无）'}\n</user-profile>`,
     parts.memoryEnabled ? `<memory-index>\n${parts.memoryIndex || '（暂无记忆）'}\n</memory-index>` : '',
-    parts.projects.length ? `<linked-projects>\n${parts.projects.map(project => `- ${project.name}：${project.path}`).join('\n')}\n</linked-projects>` : '',
+    linkedProjects(parts.projects),
   ]
   return { persona: persona.filter(Boolean).join('\n\n'), memory: memory.filter(Boolean).join('\n\n'), mainRules: parts.mainTask ? rules.mainRules : '' }
 }

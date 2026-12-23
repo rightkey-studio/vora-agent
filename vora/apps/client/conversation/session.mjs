@@ -150,20 +150,15 @@ export function taskSession(render, onOpen, active) {
     if (!current(turn)) return
     update({ workspaces, projects: projectList, linked: [] })
     if (!view.chat.partner) return
-    const { projects } = await request('partners/projects', { chatId: id })
+    const { folders } = await request('partners/folders', { chatId: id })
     if (!current(turn)) return
-    const linked = projects.filter(project => project.linked && project.registered).flatMap(project => {
-      const workspace = workspaces.find(item => item.path === project.path)
-      return workspace ? [{ ...workspace, base: project.base }] : []
+    const linked = folders.flatMap(folder => {
+      const workspace = workspaces.find(item => item.path === folder.path)
+      return workspace ? [{ ...workspace, base: folder.base }] : []
     })
     update({ linked })
   }
   async function partnerRequest(operation, payload) {
-    if (operation === 'partners/projects/pick') {
-      const project = await request('desktop/addProject', {})
-      if (!project) return request('partners/projects', { chatId: payload.partnerId })
-      return partnerRequest('partners/projects/set', { partnerId: payload.partnerId, path: project.path, linked: true })
-    }
     const result = await request(operation, payload)
     if (operation === 'partners/projects/set') {
       rosterChanged()

@@ -112,7 +112,10 @@ class AntigravityHandle {
     // The instructions the session has, and those it was opened with, which a compaction keeps.
     this.delivered = ''
     this.configured = ''
-    this.toolsChanged = false
+    // The folders beyond the working directory it was opened with.
+    this.roots = []
+    // Whether its tools or folders changed since it was opened.
+    this.outdated = false
     // Whether the session ever took a prompt.
     this.history = false
     this.turn = null
@@ -138,9 +141,10 @@ class AntigravityHandle {
   async attach(nativeId = null) {
     const host = this.engine.currentHost()
     const instructions = sessionInstructions(this.spec)
+    const roots = this.spec.writableRoots()
     const params = {
       cwd: this.spec.workingDir, mcpServers: this.route ? [this.route.acpServer()] : [],
-      ...(this.spec.writableRoots?.length ? { additionalDirectories: [...this.spec.writableRoots] } : {}),
+      ...(roots.length ? { additionalDirectories: roots } : {}),
       _meta: { antigravity: { systemPrompt: { append: instructions }, ...(this.route ? { eagerMcpServers: [PARTNER_MCP_SERVER] } : {}) } },
     }
     await host.use(async () => {
@@ -166,7 +170,8 @@ class AntigravityHandle {
     })
     this.configured = instructions
     this.delivered = instructions
-    this.toolsChanged = false
+    this.roots = roots
+    this.outdated = false
     this.used = 0
     this.awaitIdle()
   }
@@ -177,11 +182,11 @@ class AntigravityHandle {
     this.config.effort = optionOf(options, 'thought_level')?.currentValue ?? null
   }
 
-  // Ready for a prompt on the engine's current process with the session's current tools.
+  // Ready for a prompt on the engine's current process with the session's current tools and folders.
   async load() {
     clearTimeout(this.idleTimer)
     await this.releasing
-    if (this.loaded && this.host === this.engine.host && !this.toolsChanged) return
+    if (this.loaded && this.host === this.engine.host && !this.outdated) return
     await this.release()
     await this.attach(this.id)
   }
@@ -498,13 +503,16 @@ class AntigravityHandle {
     return this.turn ? this.turn.done : Promise.resolve()
   }
 
-  // `agy` lists a session's MCP tools when it opens the session, so other tools need it opened again. Skills are read for every turn.
+  // `agy` lists a session's MCP tools and takes its folders when it opens the session, so others need it opened again.
+  // Skills are read for every turn.
   refresh() {
     if (!this.route) return
     const tools = this.spec.tools()
-    if (toolNames(tools) === toolNames([...this.route.tools.values()])) return
-    this.route.setTools(tools)
-    this.toolsChanged = true
+    if (toolNames(tools) !== toolNames([...this.route.tools.values()])) {
+      this.route.setTools(tools)
+      this.outdated = true
+    }
+    if (this.spec.writableRoots().join('\n') !== this.roots.join('\n')) this.outdated = true
   }
 
   async nativeTools() { return NATIVE_TOOLS }

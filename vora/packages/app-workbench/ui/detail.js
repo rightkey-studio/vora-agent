@@ -53,10 +53,12 @@ function Activity({ entries }) {
       open ? h(ChevronDownIcon) : h(ChevronRightIcon), `动态 ${entries.length} 条`),
     open ? h('ol', { id: listId, className: 'wb-feed' }, entries.map((entry) => {
       const human = entry.actorKind === 'human'
+      // What was written before partners were recorded was all Vora's.
+      const partner = entry.partnerName ?? 'Vora'
       return h('li', { key: entry.id, className: 'wb-feed-row' },
-        h('span', { className: 'wb-avatar', 'data-executor': human ? 'me' : 'agent', 'aria-hidden': true }, human ? '我' : 'E'),
+        h('span', { className: 'wb-avatar', 'data-executor': human ? 'me' : 'agent', 'aria-hidden': true }, human ? '我' : [...partner][0]),
         h('div', { className: 'wb-feed-body' },
-          h('div', { className: 'wb-feed-meta' }, h('span', { className: 'wb-feed-name' }, human ? '你' : 'Vora'), h('span', { className: 'wb-num wb-faint' }, activityTime(entry.createdAt))),
+          h('div', { className: 'wb-feed-meta' }, h('span', { className: 'wb-feed-name' }, human ? '你' : partner), h('span', { className: 'wb-num wb-faint' }, activityTime(entry.createdAt))),
           h('span', { className: 'wb-secondary' }, activityText(entry, resolutions, executors))))
     })) : null)
 }

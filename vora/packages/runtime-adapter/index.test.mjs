@@ -1,6 +1,6 @@
 /** Isolated transfer and Session ownership checks. */
 import assert from 'node:assert/strict'
-import { linkSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { linkSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
@@ -220,11 +220,12 @@ test('DshEngine wiring registers vora:project-folders prompt section and writabl
   })
   const projectPrompt = composeProjectPrompt({ name: 'Dual', folders: [folderA, folderB] })
   const sections = []
-  const granted = []
+  const granted = new Set()
+  let roots = [folderB, join(folderB, 'missing')]
   const fakeAgentCtx = {
     get(key) {
       if (key === 'systemPrompt') return { getSectionOrder: () => 10, section: s => sections.push(s) }
-      if (key === 'sandboxPolicy') return { registerWritableRoot: (session, dir) => { granted.push({ session, dir }); return () => {} } }
+      if (key === 'sandboxPolicy') return { registerWritableRoot: (session, dir) => { granted.add(dir); return () => granted.delete(dir) } }
       return null
     },
     on() { return () => {} },
@@ -250,15 +251,19 @@ test('DshEngine wiring registers vora:project-folders prompt section and writabl
     sessionId: 's1',
     title: 'Dual',
     workingDir: folderA,
-    writableRoots: [folderB],
+    writableRoots: () => roots,
     route: { engine: 'dsh' },
     currentRoute: () => ({ engine: 'dsh' }),
     prompt: () => ({ project: projectPrompt }),
     onEvent: () => {},
   })
+  // DSH refuses every sandboxed operation while a granted folder is missing, so only real folders are granted.
+  assert.deepEqual([...granted], [realpathSync(folderB)])
+  roots = [folderA]
+  handle.refresh()
+  assert.deepEqual([...granted], [realpathSync(folderA)], 'a running session follows its folders')
   await handle.close()
   assert.equal(sections.length, 1)
   assert.equal(sections[0].name, 'vora:project-folders')
   assert.equal(sections[0].text(), projectPrompt)
-  assert.deepEqual(granted.map(g => g.dir), [folderB])
 })

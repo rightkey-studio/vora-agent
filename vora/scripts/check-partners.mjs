@@ -123,7 +123,7 @@ try {
   // Tables and columns from §4.1 (no group tables in this period).
   const db = new DatabaseSync(join(root, DATABASE_FILE))
   const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all().map(row => row.name)
-  assert.deepEqual(tables, ['messages', 'partner_profile_versions', 'partner_profiles', 'partner_session_links', 'projects', 'sessions', 'tasks'])
+  assert.deepEqual(tables, ['messages', 'partner_profile_versions', 'partner_profiles', 'partner_projects', 'partner_session_links', 'projects', 'sessions', 'tasks'])
   const required = {
     partner_profiles: ['id', 'display_name', 'description', 'avatar', 'status', 'hidden_at', 'pinned_at', 'attention_reason', 'current_version', 'canonical_session_id'],
     partner_profile_versions: ['partner_id', 'version', 'identity_source', 'capabilities_json'],
@@ -149,12 +149,11 @@ try {
     assert.ok(partner.canonicalSessionId)
   }
   const soloHome = join(root, 'partners', solo.id)
-  for (const file of ['SOUL.md', 'system_prompt.md', 'workbench.json', 'memories/USER.md', 'memories/MEMORY.md']) assert.ok(statSync(join(soloHome, file)).isFile(), file)
+  for (const file of ['SOUL.md', 'system_prompt.md', 'memories/USER.md', 'memories/MEMORY.md']) assert.ok(statSync(join(soloHome, file)).isFile(), file)
   for (const directory of ['workspace', 'memories', 'skills']) assert.ok(statSync(join(soloHome, directory)).isDirectory(), directory)
   assert.equal(readFileSync(join(soloHome, 'SOUL.md'), 'utf8'), DEFAULT_SOUL)
   assert.ok(DEFAULT_SOUL.trim() && !DEFAULT_SOUL.includes('hx-test-solo'), 'the default identity is generic')
   assert.equal(readFileSync(join(soloHome, 'memories/USER.md'), 'utf8'), '')
-  assert.deepEqual(JSON.parse(readFileSync(join(soloHome, 'workbench.json'), 'utf8')), { directories: [] })
   assert.equal(registry.version(solo.id, 1).soul, DEFAULT_SOUL)
   const canonical = registry.session(solo.canonicalSessionId)
   assert.equal(canonical.role, 'canonical'); assert.equal(canonical.partnerId, solo.id); assert.equal(canonical.workingDir, null)
@@ -426,7 +425,7 @@ try {
   seeded.appendMessage(kept.canonicalSessionId, { role: 'user', content: { text: '还在' }, source: 'user' })
   seeded.close()
   const older = new DatabaseSync(join(olderRoot, DATABASE_FILE))
-  older.exec('DROP TABLE tasks; DROP TABLE projects; ALTER TABLE sessions DROP COLUMN workspace_json; PRAGMA user_version = 1'); older.close()
+  older.exec('DROP TABLE partner_projects; DROP TABLE tasks; DROP TABLE projects; ALTER TABLE sessions DROP COLUMN workspace_json; PRAGMA user_version = 1'); older.close()
   const migrated = new PartnerRegistry(olderRoot)
   const migratedDb = new DatabaseSync(join(olderRoot, DATABASE_FILE))
   assert.equal(migratedDb.prepare('PRAGMA user_version').get().user_version, SCHEMA_VERSION)
@@ -460,7 +459,7 @@ try {
     INSERT INTO direct_sessions SELECT session_id, created_at FROM tasks;
     UPDATE sessions SET working_dir = '/tmp/project-v2' WHERE id = '${codexSession.id}';
     ALTER TABLE sessions DROP COLUMN workspace_json;
-    DROP TABLE tasks; DROP TABLE projects; PRAGMA user_version = 2`)
+    DROP TABLE partner_projects; DROP TABLE tasks; DROP TABLE projects; PRAGMA user_version = 2`)
   v2Db.close()
   const upgraded = new PartnerRegistry(v2Root, { now: () => (tick += 1) })
   assert.deepEqual(upgraded.tasks().map(task => [task.id, task.taskKind, task.title, task.workingDir]), [[codexSession.id, 'dialogue', 'hx-旧 Codex 会话', null]])

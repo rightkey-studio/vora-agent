@@ -206,7 +206,7 @@ function writeActor(call, name, { quote, reason } = {}) {
     ref: 'assistant',
     humanTurn: true,
     turnId: call.turn.id,
-    source: { kind: 'assistant-tool', sessionId: call.sessionId, callId: call.callId, tool: name, ...(reason === undefined ? {} : { reason }) },
+    source: { kind: 'assistant-tool', partnerId: call.partner.id, partnerName: call.partner.name, sessionId: call.sessionId, callId: call.callId, tool: name, ...(reason === undefined ? {} : { reason }) },
     ...(quote === undefined ? {} : { quote: verifiedQuote(messages, quote) }),
   }
 }
@@ -254,7 +254,7 @@ export function createAssistantTools(workbench) {
       const { settings, version: settingsVersion } = workbench.getSettings()
       return { ...workbench.listDefinitions(), settings, settingsVersion, projects: workbench.listProjects({}).projects }
     }),
-    tool('organizer_get_history', '读取一条记录的变更历史：谁（human 是用户在界面上，assistant 是你，system 是工作台自己）在什么时候改了哪些值、依据的原话。回答「这个是谁改的」「之前是什么」时先读这里。', {
+    tool('organizer_get_history', '读取一条记录的变更历史：谁（human 是用户在界面上，assistant 是伙伴，partnerName 写着是哪一位，system 是工作台自己）在什么时候改了哪些值、依据的原话。回答「这个是谁改的」「之前是什么」时先读这里。', {
       recordKind: { type: 'string', enum: ['item', 'project', 'space', 'type', 'tag', 'resolution', 'executor', 'settings'] },
       recordId: { type: 'string', description: '记录 ID；工作项也可以用编号；settings 不填' },
       limit: { type: 'integer', description: '1 到 100，默认 20，从新到旧' },

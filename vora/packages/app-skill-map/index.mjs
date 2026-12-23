@@ -15,6 +15,7 @@ export { createRpcHandler } from './rpc.js'
 export { createAssistantTools } from './tools.js'
 
 const OWNER = '技能地图'
+const CAPABILITY = { id: 'skill-map', description: '查看这台电脑上装了哪些技能' }
 
 /**
  * Start the built-in 技能地图 App: local skill scanner, marks/updates/trash store,
@@ -52,7 +53,7 @@ export function createSkillMapApp({ pluginsRoot, capabilities = null, skillMap: 
   const dispatch = createRpcHandler(skillMap, settings)
   const tools = createAssistantTools(skillMap)
   const withdrawCapabilities = typeof capabilities?.provideCapabilities === 'function'
-    ? capabilities.provideCapabilities(OWNER, { tools })
+    ? capabilities.provideCapabilities(OWNER, { ...CAPABILITY, tools })
     : null
 
   let closed = false

@@ -1,8 +1,9 @@
-/** Page-local actions share the original profile, memory, history and avatar editors. */
+/** Actions of the open conversation, and the dialogs that create a partner and change one. */
 import React, { useState } from 'react'
 import { Button, Dialog, Input, Menu, Tooltip } from '../../../packages/ui/index.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
-import { CreatePartnerDialog, SettingsDrawer } from '../../../packages/partners/ui/settings.js'
+import { CreatePartner } from '../partners/CreatePartner.jsx'
+import { PartnerSettings } from '../partners/PartnerSettings.jsx'
 import { rosterChanged } from './session.mjs'
 
 function TaskManagement({ action, chat, t, close, run, notify }) {
@@ -33,12 +34,11 @@ function TaskManagement({ action, chat, t, close, run, notify }) {
   </Dialog>
 }
 
-export function Actions({ view, t, run, call, disabled, notify, dialog, setDialog, live }) {
+export function Actions({ view, t, run, call, disabled, notify, dialog, setDialog, live, onVisit }) {
   const { id, chat } = view
   const close = () => setDialog(null)
   const action = dialog?.action
   const partnerId = dialog?.partnerId || id
-  const manage = page => setDialog({ action: 'manage', partnerId: id, page })
   async function archiveTask() {
     if (!chat?.task) return
     try {
@@ -57,12 +57,11 @@ export function Actions({ view, t, run, call, disabled, notify, dialog, setDialo
       <Button id="task-menu" aria-label={t.more} size="icon" variant="ghost" disabled={disabled}><Icon name="more" size={18} /></Button>
     } />}
     {chat?.partner && <Tooltip label={t.manage}>
-      <Button id="partner-settings" aria-label={t.manage} size="icon" variant="ghost" disabled={disabled} onClick={() => manage('home')}><Icon name="settings" size={17} /></Button>
+      <Button id="partner-settings" aria-label={t.manage} size="icon" variant="ghost" disabled={disabled} onClick={() => setDialog({ action: 'manage', partnerId: id })}><Icon name="settings" size={17} /></Button>
     </Tooltip>}
-    <CreatePartnerDialog open={action === 'create'} onOpenChange={open => { if (!open) close() }} call={call}
-      onCreated={partner => { rosterChanged(); run('change', partner.id) }} />
-    {partnerId && <SettingsDrawer open={action === 'manage'} initialPage={dialog?.page || 'home'}
-      onOpenChange={open => { if (!open) close() }} partnerId={partnerId} call={call}
+    {action === 'create' && <CreatePartner call={call} onClose={close}
+      onCreated={partner => { rosterChanged(); run('change', partner.id) }} />}
+    {action === 'manage' && partnerId && <PartnerSettings key={partnerId} initialPage={dialog.page} onClose={close} partnerId={partnerId} call={call} onVisit={onVisit}
       activity={{ running: live, queued: chat?.queue.inputs.length }}
       onProfile={profile => { rosterChanged(); if (profile.id === id) run('refresh') }}
       onDeleted={deleted => { close(); rosterChanged(); if (deleted === id) run('change') }} />}

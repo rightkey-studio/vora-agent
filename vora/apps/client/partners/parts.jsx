@@ -1,0 +1,283 @@
+/** Parts shared by creating a partner, its settings and the project side of the link. */
+import React, { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { Popover, ToggleGroup } from 'radix-ui'
+import { Button, Input, Menu, Segmented, Select, Textarea, Tooltip, useToast } from '../../../packages/ui/index.jsx'
+import { SettingItem, Switch } from '../../../packages/ui/settings.jsx'
+import { Icon } from '../../../packages/icons/index.jsx'
+import { GALLERY, PartnerAvatar } from '../../../packages/partners/ui/avatars.js'
+import { ABSENT_LABELS, DEFAULT_EFFORT, effortBase, effortChoices, engineName } from '../../../packages/partners/ui/composer-tools.js'
+import './partners.css'
+
+export const ABOUT = '它是谁，负责做什么'
+export const NAME_MAX = 40
+export const ABOUT_MAX = 500
+/** Words of a failed request as the user should read them. */
+export const reason = error => error?.message || String(error)
+
+/**
+ * One read from the Host, repeated when `key` changes or `reload` is called.
+ * @param {() => Promise<unknown>} read
+ * @param {string} [key]
+ * @returns {{ value: unknown, error: string, set: (value: unknown) => void, reload: () => void }} `set` also drops a read still under way.
+ */
+export function useRead(read, key = '') {
+  const [state, setState] = useState({ value: null, error: '' })
+  const [round, reload] = useReducer(count => count + 1, 0)
+  const latest = useRef(0)
+  useEffect(() => {
+    const id = ++latest.current
+    read().then(value => { if (id === latest.current) setState({ value, error: '' }) },
+      error => { if (id === latest.current) setState(old => ({ ...old, error: reason(error) })) })
+    return () => { latest.current++ }
+  }, [key, round])
+  const set = useCallback(next => {
+    latest.current++
+    setState(old => ({ value: typeof next === 'function' ? next(old.value) : next, error: '' }))
+  }, [])
+  return { ...state, set, reload }
+}
+
+/** The projects, read again whenever a list in the sidebar changes. */
+export function useProjects(call) {
+  const projects = useRead(async () => (await call('projects/list', {})).projects)
+  useEffect(() => {
+    window.addEventListener('vora:roster-change', projects.reload)
+    return () => window.removeEventListener('vora:roster-change', projects.reload)
+  }, [projects.reload])
+  return projects
+}
+
+/**
+ * Text that is saved on leaving the field, or with it when its page goes away. A refused text stays with the reason.
+ * @param {string} value What the Host has.
+ * @param {(text: string) => Promise<unknown>} onSave
+ */
+export function useSavedText(value, onSave) {
+  const notify = useToast()
+  const [draft, setDraft] = useState(null)
+  const [error, setError] = useState('')
+  const current = useRef({})
+  const sent = useRef(null)
+  current.current = { draft, value, onSave }
+  async function settle() {
+    if (draft === null || draft === sent.current) return
+    if (draft === value) { setDraft(null); setError(''); return }
+    sent.current = draft
+    try {
+      await onSave(draft)
+      setError('')
+      setDraft(now => now === draft ? null : now)
+    } catch (failure) { setError(reason(failure)) }
+    finally { if (sent.current === draft) sent.current = null }
+  }
+  useEffect(() => () => {
+    const { draft, value, onSave } = current.current
+    if (draft !== null && draft !== value && draft !== sent.current) onSave(draft).catch(failure => notify(reason(failure)))
+  }, [])
+  return { text: draft ?? value, error, settle, change: next => { setDraft(next); setError('') }, reset: () => { setDraft(null); setError('') } }
+}
+
+/** A labelled field saved on leaving it; several lines when `rows` is given. */
+export function SavedText({ label, value, rows, onSave, ...props }) {
+  const { text, error, change, settle } = useSavedText(value, onSave)
+  const Field = rows ? Textarea : Input
+  return <label className="project-field"><span>{label}</span>
+    <Field {...props} rows={rows} value={text} aria-invalid={error ? true : undefined} onChange={event => change(event.target.value)} onBlur={settle}
+      onKeyDown={event => { if (!rows && event.key === 'Enter' && !event.nativeEvent.isComposing) event.currentTarget.blur() }} />
+    {error && <small role="alert" className="partner-error">{error}</small>}
+  </label>
+}
+
+/** Partners of one project, on its row in the sidebar. */
+export function AvatarStack({ partners, label }) {
+  if (!partners?.length) return null
+  return <span className="partner-stack" role="img" aria-label={label + partners.map(row => row.name).join('、')}>
+    {partners.slice(0, 3).map(row => <PartnerAvatar key={row.id} partner={row} />)}
+    {partners.length > 3 && <i>+{partners.length - 3}</i>}
+  </span>
+}
+
+/** Objects linked to this one, a chip each, then a dashed chip that links another. Both sides of a link use it. */
+export function LinkChips({ items, options, onAdd, onRemove, addLabel, removeLabel, create, disabled }) {
+  const choices = options.map(item => ({ label: item.label, icon: item.icon, onSelect: () => onAdd(item.id) }))
+  if (create) choices.push(...(choices.length ? [{ separator: true }] : []), create)
+  return <div className="link-chips">
+    {items.map(item => <span key={item.id} className="link-chip">{item.icon}<span>{item.label}</span>
+      <Button size="icon" variant="ghost" aria-label={removeLabel + ' ' + item.label} disabled={disabled} onClick={() => onRemove(item.id)}><Icon name="close" size={12} /></Button></span>)}
+    {choices.length > 0 && <Menu items={choices} trigger={<Button size="sm" variant="ghost" className="link-chip-add" disabled={disabled}><Icon name="plus" size={14} />{addLabel}</Button>} />}
+  </div>
+}
+
+/** The menu entry that asks the shell for a new project; `done` gets the project once it exists. */
+export const newProject = done => ({ label: '新建项目…', icon: 'folderAdd',
+  onSelect: () => window.dispatchEvent(new CustomEvent('vora:create-project', { detail: project => done(project.id) })) })
+
+const AVATAR_TYPES = ['image/png', 'image/jpeg', 'image/webp']
+// The Host's AVATAR_SOURCE_MAX_BYTES (core/partners/avatars.js); it shrinks a larger picture to fit.
+const AVATAR_MAX_BYTES = 10 * 1024 * 1024
+const readUrl = file => new Promise((resolve, reject) => {
+  const reader = new FileReader()
+  reader.onload = () => resolve(reader.result)
+  reader.onerror = () => reject(reader.error)
+  reader.readAsDataURL(file)
+})
+
+/** A picture chosen here shows before the Host has it. */
+function Face({ partner, picture }) {
+  return picture ? <span className="dshp-assistant-avatar"><img src={picture} alt="" draggable={false} /></span> : <PartnerAvatar partner={partner} />
+}
+
+/**
+ * Portrait, name and the picture's own colours behind them.
+ * @param {object} props `partner` carries `id`, `kind` and `avatar`; `picture` is a chosen image the Host does not have
+ * yet. `onAvatar` takes a gallery value and `onUpload` `{ mediaType, data, url }`; both may refuse by rejecting.
+ */
+export function Identity({ partner, picture, name, nameError, autoFocus, onAvatar, onUpload, onName, onSettle }) {
+  const [open, setOpen] = useState(false)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [panel, setPanel] = useState(null)
+  const root = useRef(null)
+  const file = useRef(null)
+  useLayoutEffect(() => setPanel(root.current.closest('[role=dialog]')), [])
+  const face = <Face partner={partner} picture={picture} />
+  // Vora's own portrait is the default partner's empty avatar; no other partner has one to go back to.
+  const faces = [...(partner.kind === 'default' ? [{ value: 'own', avatar: '', name: 'Vora 的头像' }] : []),
+    ...GALLERY.map(item => ({ value: item.id, avatar: 'gallery:' + item.id, name: item.name }))]
+  async function run(work) {
+    setBusy(true)
+    setError('')
+    try { await work(); setOpen(false) } catch (failure) { setError(reason(failure)) } finally { setBusy(false) }
+  }
+  function upload(chosen) {
+    if (!chosen) return
+    if (!AVATAR_TYPES.includes(chosen.type)) return setError('头像只支持 PNG、JPEG 与 WebP 图片')
+    if (chosen.size > AVATAR_MAX_BYTES) return setError('头像图片不能超过 10 MB')
+    void run(async () => {
+      const url = await readUrl(chosen)
+      await onUpload({ mediaType: chosen.type, data: url.slice(url.indexOf(',') + 1), url })
+    })
+  }
+  return <div ref={root} className="partner-identity">
+    {panel && createPortal(<div className="partner-ambience" aria-hidden="true">{face}</div>, panel)}
+    <Popover.Root open={open} onOpenChange={next => { setOpen(next); setError('') }}>
+      <Tooltip label="更换头像"><Popover.Trigger asChild><button type="button" className="partner-portrait" aria-label="更换头像">{face}<i><Icon name="edit" size={14} /></i></button></Popover.Trigger></Tooltip>
+      <Popover.Portal><Popover.Content className="vora-pop vora-menu partner-faces" side="bottom" align="start" sideOffset={8} collisionPadding={12} aria-label="头像"
+        onOpenAutoFocus={event => { event.preventDefault(); event.currentTarget.focus() }}>
+        {/* Arrow keys only move between the faces; Space or Enter chooses, so looking around saves nothing. */}
+        <ToggleGroup.Root type="single" aria-label="头像库" loop value={picture ? '' : faces.find(item => item.avatar === partner.avatar)?.value ?? ''}
+          onValueChange={value => { if (value && !busy) void run(() => onAvatar(faces.find(item => item.value === value).avatar)) }}>
+          {faces.map(item => <Tooltip key={item.value} label={item.name}><ToggleGroup.Item value={item.value} aria-label={item.name}>
+            <PartnerAvatar partner={{ kind: partner.kind, avatar: item.avatar }} /><i><Icon name="check" size={12} /></i></ToggleGroup.Item></Tooltip>)}
+        </ToggleGroup.Root>
+        <input ref={file} type="file" hidden accept={AVATAR_TYPES.join(',')} tabIndex={-1} onChange={event => { upload(event.target.files[0]); event.target.value = '' }} />
+        <Button variant="ghost" busy={busy} onClick={() => file.current.click()}><Icon name="upload" size={16} />上传图片</Button>
+        {error && <small role="alert" className="partner-error">{error}</small>}
+      </Popover.Content></Popover.Portal>
+    </Popover.Root>
+    <div className="partner-who">
+      <input className="partner-name" aria-label="名称" placeholder="名称" maxLength={NAME_MAX} value={name} autoFocus={autoFocus} autoComplete="off" spellCheck={false}
+        aria-invalid={nameError ? true : undefined} onChange={event => onName(event.target.value)} onBlur={onSettle}
+        onKeyDown={event => { if (onSettle && event.key === 'Enter' && !event.nativeEvent.isComposing) event.currentTarget.blur() }} />
+      {nameError && <small role="alert" className="partner-error">{nameError}</small>}
+    </div>
+  </div>
+}
+
+/** What a partner may use, in one line. */
+export function capabilityLine(apps, skills) {
+  const count = rows => rows.filter(row => row.enabled).length
+  return [[count(apps), '个应用'], [count(skills), '项技能']].filter(([number]) => number).map(([number, unit]) => number + ' ' + unit).join('、') || '未开启'
+}
+
+const APP_ICONS = { workbench: 'folder', 'skill-map': 'maps', 'win-aigc': 'sparkles' }
+const KINDS = [{ value: 'app', label: '应用' }, { value: 'skill', label: '技能' }]
+const SEARCH_FROM = 9
+/**
+ * Apps and skills with one switch each; the same part when creating a partner and in its settings.
+ * @param {object} props `onChange(kind, names, enabled)` switches one row or a whole kind; `details` renders what a skill
+ * opens to, and `onManage` leaves for the page where skills are installed.
+ */
+export function Capabilities({ apps, skills, onChange, details, onManage }) {
+  const [kind, setKind] = useState('app')
+  const [query, setQuery] = useState('')
+  const rows = kind === 'app'
+    ? apps.map(app => ({ id: app.id, name: app.name, sub: app.description, enabled: app.enabled, mark: <Icon name={APP_ICONS[app.id] ?? 'puzzle'} size={16} /> }))
+    : skills.map(skill => ({ id: skill.name, name: skill.name, sub: skill.description, enabled: skill.enabled, details: details?.(skill) }))
+  const words = kind === 'skill' ? query.trim().toLowerCase() : ''
+  const shown = rows.filter(row => (row.name + ' ' + (row.sub ?? '')).toLowerCase().includes(words))
+  const all = shown.every(row => row.enabled)
+  return <div className="partner-capabilities">
+    <div className="partner-capabilities-bar">
+      <Segmented label="能力类别" value={kind} onValueChange={setKind} options={KINDS} />
+      <span />
+      {onManage && kind === 'skill' && <Button size="sm" variant="ghost" onClick={onManage}>管理技能</Button>}
+      {shown.length > 1 && <Button size="sm" variant="ghost" onClick={() => onChange(kind, shown.filter(row => row.enabled === all).map(row => row.id), !all)}>{all ? '全部关闭' : '全部开启'}</Button>}
+    </div>
+    {kind === 'skill' && skills.length >= SEARCH_FROM && <Input type="search" aria-label="搜索技能" placeholder="搜索技能" value={query} onChange={event => setQuery(event.target.value)} />}
+    {shown.map(row => <SettingItem key={kind + row.id} mark={row.mark} name={row.name} sub={row.sub}
+      action={<Switch label={row.name} checked={row.enabled} onChange={enabled => onChange(kind, [row.id], enabled)} />}>{row.details}</SettingItem>)}
+    {!shown.length && <p className="setting-empty">{words ? '没有匹配的技能' : kind === 'skill' ? '还没有安装技能' : '还没有应用'}</p>}
+  </div>
+}
+
+const usable = catalog => catalog.sources.filter(source => source.models.length)
+const modelValue = (provider, model) => JSON.stringify([provider, model])
+
+/** The model an engine starts on: its own default while it lists it, else the first it lists. */
+export function startOf(catalog, engine) {
+  const sources = usable(catalog).filter(source => source.engine === engine)
+  const own = sources.find(source => source.models.some(model => model.id === source.fallback))
+  const source = own ?? sources[0]
+  return { engine, provider: source.id, model: own?.fallback ?? source.models[0].id }
+}
+
+/** An engine that has no model now stays listed with why, and cannot be chosen. */
+export function EngineSelect({ catalog, route, disabled, onChange }) {
+  const ready = new Set(usable(catalog).map(source => source.engine))
+  const ids = [...new Set([...ready, ...catalog.failures.map(failure => failure.engine), route.engine])]
+  const label = id => ready.has(id) ? engineName(id) : engineName(id) + '（' + (ABSENT_LABELS[catalog.failures.find(failure => failure.engine === id)?.code] ?? '暂不可用') + '）'
+  return <Select aria-label="引擎" disabled={disabled} value={route.engine} options={ids.map(id => ({ value: id, label: label(id), disabled: !ready.has(id) }))}
+    onValueChange={engine => { if (engine !== route.engine) onChange(startOf(catalog, engine)) }} />
+}
+
+export function ModelSelect({ catalog, route, disabled, onChange }) {
+  const sources = usable(catalog).filter(source => source.engine === route.engine)
+  const listed = source => source.models.map(model => ({ value: modelValue(source.id, model.id), label: model.name }))
+  const options = sources.length > 1 ? sources.map(source => ({ label: source.name, options: listed(source) })) : sources.flatMap(listed)
+  const value = route.model ? modelValue(route.provider, route.model) : ''
+  // The model in use stays visible while its source does not list it.
+  if (value && !sources.some(source => source.id === route.provider && source.models.some(model => model.id === route.model))) options.unshift({ value, label: route.model + '（暂不可用）', disabled: true })
+  return <Select aria-label="主模型" disabled={disabled} value={value} placeholder="选择模型" options={options}
+    onValueChange={choice => {
+      const [provider, model] = JSON.parse(choice)
+      if (choice !== value) onChange({ engine: route.engine, provider, model })
+    }} />
+}
+
+/** @returns {object | null} The efforts of the route's model, null until they are known. */
+export function useEfforts(call, route) {
+  const { engine, provider, model } = route ?? {}
+  const key = provider && model ? JSON.stringify([engine, provider, model]) : ''
+  const [state, setState] = useState({ key: '', detail: null })
+  useEffect(() => {
+    if (!key) return
+    let live = true
+    const settle = detail => { if (live) setState({ key, detail }) }
+    // Without them the model still runs, on its own default.
+    call('partners/model/describe', { engine, provider, model }).then(settle, () => settle({ efforts: [] }))
+    return () => { live = false }
+  }, [key])
+  return state.key === key ? state.detail : null
+}
+
+export function EffortSelect({ detail, route, disabled, onChange }) {
+  const base = effortBase(detail)
+  return <Select aria-label="思考强度" disabled={disabled || !detail} placeholder="思考强度" value={detail ? route.reasoningEffort ?? base ?? DEFAULT_EFFORT : ''} options={effortChoices(detail)}
+    onValueChange={effort => {
+      const { engine, provider, model } = route
+      // The model's own default is chosen by naming none, so the partner keeps following the model.
+      onChange({ engine, provider, model, ...(effort === DEFAULT_EFFORT || effort === base ? {} : { reasoningEffort: effort }) })
+    }} />
+}

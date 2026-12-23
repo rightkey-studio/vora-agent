@@ -23,6 +23,8 @@ const messages = {
   'steer-unavailable': '现在不能插话，消息会按顺序发送',
   'steer-refused': '插话没有送达，消息还在队列里',
   'not-found': '未找到对应记录',
+  'duplicate-name': '已有同名伙伴',
+  'version-conflict': '内容在别处改过，请核对后重试',
   'host-closed': '运行服务已关闭',
   'invalid-argument': '请求参数无效',
   'unsupported-operation': '当前版本不支持该操作',
@@ -86,7 +88,9 @@ const booleanFlag = value => typeof value === 'boolean'
 const memoryEntry = { ...partner, filename: name, expectedUpdatedAt: id }
 const chat = { chatId: id }
 const queued = { ...chat, inputId: id }
-const model = { ...chat, provider: id, model: id }
+const model = { provider: id, model: id }
+// A partner that does not exist yet has no chat; what it can be given is read for the engine named.
+const chosenOrNew = (required, optional) => value => shape({ ...chat, ...required }, optional)(value) || shape({ engine, ...required })(value)
 const owner = { ...chat, workspaceId: id }
 const terminal = { ...owner, terminalId: id }
 const providerName = value => id(value) && /^[a-z][a-z0-9-]{0,47}$/.test(value) && !Object.hasOwn(Object.prototype, value)
@@ -134,7 +138,10 @@ const validators = {
     { note: value => id(value) && value.length <= 500 }),
   'host/status': empty,
   'partners/list': empty,
-  'partners/create': shape({ name: id }, { avatar: text }),
+  'partners/create': shape({ name: id }, {
+    avatar: text, description: text, projects: list(id), disabledApps: list(id), disabledSkills: list(id, 512),
+    model: shape({ engine, provider: id, model: id }, { reasoningEffort: id }),
+  }),
   'partners/chat': shape(chat, { beforeSeq: positive }),
   'partners/status': shape({ ...chat, clientId: id }),
   'partners/send': message({ ...chat, clientId: id }, { timeZone: id }),
@@ -150,17 +157,17 @@ const validators = {
   'partners/queue/hold': shape(queued),
   'partners/queue/release': shape(queued),
   'partners/queue/steer': shape(queued),
-  'partners/model': shape(chat),
-  'partners/model/describe': shape(model, { engine }),
-  'partners/model/set': shape(model, { engine, reasoningEffort: id }),
+  'partners/model': shape({}, chat),
+  'partners/model/describe': chosenOrNew(model, { engine }),
+  'partners/model/set': shape({ ...chat, ...model }, { engine, reasoningEffort: id }),
   'partners/permission/set': shape({ ...chat, mode: id }),
-  'partners/projects': shape(chat),
+  'partners/folders': shape(chat),
   'partners/steer': message({ ...chat, clientId: id }, { timeZone: id }),
   'partners/suggestion': shape(chat),
-  'partners/skills': shape(chat),
-  'partners/projects/files': shape(chat),
-  'partners/projects/set': shape({ ...partner, path: id, linked: booleanFlag }),
-  'partners/skills/set': shape({ ...partner, name: id, enabled: booleanFlag }),
+  'partners/skills': chosenOrNew({}),
+  'partners/folders/files': shape(chat),
+  'partners/projects/set': shape({ ...partner, projectId: id, linked: booleanFlag }),
+  'partners/skills/set': shape({ ...partner, names: list(id, 512), enabled: booleanFlag }),
   'partners/skills/remove': shape({ ...partner, name: id }),
   'partners/avatar/upload': shape({ ...partner, expectedVersion: positive, data, mediaType }),
   'partners/memory/update': shape(memoryEntry, { title: text, body: text }),
@@ -169,12 +176,12 @@ const validators = {
   'partners/model/favorite': shape({ engine, provider: id, model: id, favorite: booleanFlag }),
   'partners/auxiliary-model/set': shape({ ...partner, provider: id, model: id }),
   'partners/work-mode/set': shape({ ...partner, preset: id }),
-  'partners/tools': shape(partner),
+  'partners/apps': shape({}, partner),
+  'partners/apps/set': shape({ ...partner, apps: list(id), enabled: booleanFlag }),
   'partners/avatar': shape(partner),
   'partners/memory': shape(partner),
   'partners/folder': shape(partner),
   'partners/folder/open': shape(partner),
-  'partners/projects/pick': shape(partner),
   'partners/auxiliary-model': shape(partner),
   'partners/delete': shape(partner),
   'partners/memory/enabled': shape({ ...partner, enabled: booleanFlag }),
@@ -194,10 +201,11 @@ const validators = {
   'partners/engines/antigravity/start': shape({ task: value => value === 'install' || value === 'update' || value === 'login' }),
   'partners/engines/antigravity/cancel': empty,
   'projects/list': shape({}, { archived: booleanFlag }),
-  'projects/create': shape({ name: id }, { folders: list(value => text(value) && value.length > 0 && !value.includes('\0'), 16) }),
+  'projects/create': shape({ name: id }, { folders: list(value => text(value) && value.length > 0 && !value.includes('\0'), 16), partners: list(id) }),
   'projects/update': shape({ projectId: id }, {
     name: id,
     folders: list(value => text(value) && value.length > 0 && !value.includes('\0'), 16),
+    partners: list(id),
     pinned: booleanFlag,
     archived: booleanFlag,
   }),

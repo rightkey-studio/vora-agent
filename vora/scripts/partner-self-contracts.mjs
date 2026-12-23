@@ -10,7 +10,7 @@ import { PNG, settingsRuntime, until } from './partner-settings-fixture.mjs'
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 
 // What a partner sees and changes of itself through self_profile and
-// self_profile_update: the same profile, avatar, model, skills and projects the
+// self_profile_update: the same profile, avatar, model and skills the
 // settings show, every change through the settings' own write service, and
 // nothing changed when a change is refused.
 export async function checkSelfContracts() {
@@ -22,7 +22,7 @@ export async function checkSelfContracts() {
   try {
     const eva = registry.create({ name: 'Vora', kind: 'default' })
     const custom = registry.create({ name: 'hx-test-自己' })
-    const toolsOf = id => Object.fromEntries(partnerTools(registry, id, () => registered, () => {}, settings).map(tool => [tool.name, tool]))
+    const toolsOf = id => Object.fromEntries(partnerTools(registry, id, () => {}, settings).map(tool => [tool.name, tool]))
     const evaTools = toolsOf(eva.id)
     const tools = toolsOf(custom.id)
     const read = async (id = custom.id, args = {}) => (id === eva.id ? evaTools : tools).self_profile.execute(args)
@@ -50,7 +50,7 @@ export async function checkSelfContracts() {
     assert.equal(view.model.workMode, '标准')
     assert.equal(view.memoryEnabled, true)
     assert.deepEqual(view.skills, [{ name: 'hx-shared-skill', origin: 'shared', enabled: true, description: '共享的测试技能' }])
-    assert.deepEqual(view.projects.map(row => [row.name, row.linked]), [['hx-项目甲', false], ['hx-项目乙', false]])
+    assert.deepEqual([view.projects, view.apps], [[], []])
     assert.equal(view.models, undefined, 'models only when asked')
 
     // A stale version, an unknown field or nothing to change is refused and changes nothing.
@@ -134,13 +134,8 @@ export async function checkSelfContracts() {
     await update({ enable_skills: ['hx-shared-skill'] })
     await assert.rejects(update({ enable_skills: ['hx-missing'] }), { code: 'not-found' })
 
-    // Projects: only registered ones are linked, only linked ones unlinked.
-    result = await update({ link_projects: ['hx-项目甲'] })
-    assert.deepEqual(result.profile.projects.filter(row => row.linked).map(row => row.name), ['hx-项目甲'])
-    await assert.rejects(update({ unlink_projects: ['hx-项目乙'] }), { code: 'not-found' })
-    await assert.rejects(update({ link_projects: ['/hx/unregistered'] }), { code: 'not-found' })
-    await update({ unlink_projects: [registered[0].path] })
-    assert.equal(registry.home(custom.id).workbench.projects().length, 0)
+    // How far it reaches is the user's to decide: no argument links a project or switches an App.
+    for (const args of [{ link_projects: ['hx-项目甲'] }, { enable_apps: ['hx-app'] }]) await assert.rejects(update(args), { code: 'invalid-arguments' })
 
     // A later step failing says what already took effect.
     await assert.rejects(update({ description: 'hx 改到一半', model: 'hx-missing' }), { code: 'invalid-route', message: /^已生效：简介；之后的改动没有完成：/ })

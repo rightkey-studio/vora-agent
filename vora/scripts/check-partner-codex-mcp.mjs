@@ -68,6 +68,7 @@ const clients = []
 try {
   const { PartnerRegistry } = await import('../packages/partners/core/partners/registry.js')
   const { PartnerConductor } = await import('../packages/partners/core/engine/conductor.js')
+  const { withApp } = await import('../packages/partners/core/engine/capabilities.js')
   const { partnerTools } = await import('../packages/partners/core/engine/tools.js')
   const { CodexEngine, CODEX_ENGINE_ID } = await import('../packages/partners/core/codex/engine.js')
   const { PartnerMcpBridge, PARTNER_MCP_SERVER, PARTNER_MCP_TOKEN_ENV } = await import('../packages/partners/core/engine/partner-mcp.js')
@@ -124,10 +125,10 @@ try {
   const jiaClient = await connect(jiaUrl, token)
   clients.push(jiaClient)
   const listed = (await jiaClient.listTools()).tools
-  const expected = partnerTools(registry, jia.id, () => [], () => {})
+  const expected = partnerTools(registry, jia.id, () => {})
   assert.deepEqual(listed.map(tool => ({ name: tool.name, description: tool.description, inputSchema: tool.inputSchema })),
     expected.map(tool => ({ name: tool.name, description: tool.description, inputSchema: tool.parameters })))
-  assert.deepEqual(listed.map(tool => tool.name), ['memory_list', 'memory_search', 'memory_read', 'memory_write', 'memory_delete', 'skill_save', 'history_search', 'history_read', 'project_list', 'project_read'])
+  assert.deepEqual(listed.map(tool => tool.name), ['memory_list', 'memory_search', 'memory_read', 'memory_write', 'memory_delete', 'skill_save', 'history_search', 'history_read'])
 
   // AC1: Codex (the stub) writes a memory through the thread's server; it is a file in the partner's memories/.
   const write = { type: 'user', name: 'hx-oolong', title: 'hx-爱喝乌龙', body: 'hx-用户爱喝冻顶乌龙。' }
@@ -217,7 +218,7 @@ try {
   const productCalls = []
   const withdraw = conductor.products.provide('hx-工作台', { tools: [{
     name: 'hx_product_note', description: '记一条待办', parameters: { type: 'object', properties: { note: { type: 'string' } }, required: ['note'], additionalProperties: false },
-    execute: (args, call) => { productCalls.push({ args, sessionId: call.sessionId, turn: call.turn }); return { saved: args.note } },
+    execute: (args, call) => { productCalls.push({ args, sessionId: call.sessionId, partner: call.partner, turn: call.turn }); return { saved: args.note } },
   }] })
   const resumesBefore = requests('thread/resume').length
   const noteTurn = `[mcp] ${PARTNER_MCP_SERVER} hx_product_note {"note":"买牛奶"}`
@@ -225,12 +226,25 @@ try {
   assert.equal(requests('thread/resume').length, resumesBefore + 1, 'the thread is loaded again so Codex lists the product tool')
   assert.deepEqual(seen('mcpCall').at(-1).result.structuredContent, { saved: '买牛奶' })
   assert.deepEqual(productCalls.map(({ args, sessionId, turn }) => [args, sessionId, turn.inputs]), [[{ note: '买牛奶' }, registry.get(eva.id).canonicalSessionId, [{ text: noteTurn, grants: { userTask: true, todo: true } }]]])
+  await turnOf(yi, `[mcp] ${PARTNER_MCP_SERVER} hx_product_note {"note":"也记一条"}`)
+  assert.deepEqual([productCalls.at(-1).partner, productCalls.length], [{ id: yi.id, name: yi.name }, 2], 'any partner uses it, and the App is told which')
+  registry.update(yi.id, { capabilities: capabilities => withApp(capabilities, 'hx-工作台', false) })
+  conductor.refresh(yi.id)
   await turnOf(yi, `[mcp] ${PARTNER_MCP_SERVER} hx_product_note {"note":"偷偷记"}`)
-  assert.match(seen('mcpCall').at(-1).failed, /Unknown tool/, 'another partner is not offered the product tool')
+  assert.match(seen('mcpCall').at(-1).failed, /Unknown tool/, 'a partner whose App is switched off is not offered it')
+  // A linked project's folders reach the loaded thread the same way.
+  const project = registry.createProject({ name: 'hx-项目', folders: [isolation.root], partners: [yi.id] })
+  conductor.refresh(yi.id)
+  await turnOf(yi, 'hx-看项目')
+  assert.deepEqual(requests('thread/resume').at(-1).params.config['sandbox_workspace_write.writable_roots'], [isolation.root])
+  registry.setPartnerProject(yi.id, project.id, false)
+  conductor.refresh(yi.id)
+  await turnOf(yi, 'hx-不看了')
+  assert.equal(requests('thread/resume').at(-1).params.config['sandbox_workspace_write.writable_roots'], undefined)
   withdraw()
   await turnOf(eva, `[mcp] ${PARTNER_MCP_SERVER} hx_product_note {"note":"撤回之后"}`)
   assert.match(seen('mcpCall').at(-1).failed, /Unknown tool/, 'a withdrawn product tool is gone the next turn')
-  assert.equal(productCalls.length, 1)
+  assert.equal(productCalls.length, 2)
 
   // AC3: the engine shuts down. Nothing listens and no process is left.
   const port = new URL(yiUrl).port

@@ -84,7 +84,7 @@
 /**
  * The skills a partner session may use, read before every model request: the
  * skills it brings beyond the engine's shared ones (its own enabled skills,
- * and on the user's main assistant the product plugins' skills), and the
+ * and those of the Apps it has on), and the
  * names of the engine's shared skills it switched off.
  * @typedef {object} PartnerSkillSet
  * @property {PartnerSkill[]} enabled
@@ -101,6 +101,8 @@
  * @property {string} sessionId - product session ID; never changes.
  * @property {string} title
  * @property {string} workingDir
+ * @property {() => string[]} writableRoots - the folders beyond the working directory it may write in; read when the
+ *   session is composed and again after `refresh`.
  * @property {string} filesDir - where the files a message brings are written for the engine to read.
  * @property {EngineRoute} route
  * @property {() => EngineRoute} currentRoute
@@ -182,7 +184,7 @@
  * @property {() => Promise<{ compacted: boolean }>} [compact] - with `nativeCompaction`: the engine summarizes the older history of this native session in place, between turns; `compacted` is false when there was nothing to compact.
  * @property {(interactionId: string, answer: InteractionAnswer) => void} respond
  * @property {() => Promise<void>} whenIdle
- * @property {() => void} refresh - the session's skills or tools changed; the next model request reads them again.
+ * @property {() => void} refresh - the session's skills, tools or writable folders changed; the next model request reads them again.
  * @property {() => void} [routeChanged] - the partner chose another model, effort or permission mode; an engine that does not read `currentRoute` per request takes it now, so the next request uses it.
  * @property {() => Promise<{ name: string, description: string }[]>} nativeTools - the tools the engine itself gives
  *   the session, beside the partner's and the products' (`spec.tools`), as far as the engine can tell.

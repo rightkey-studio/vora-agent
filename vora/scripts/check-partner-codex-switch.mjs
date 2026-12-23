@@ -233,7 +233,7 @@ async function host(root) {
     stubProgram(bin)
     model = await rpc('partners/model', { chatId: partner.id })
     assert.deepEqual(codexFailures(model), [])
-    assert.deepEqual(model.catalog.sources.find(source => source.engine === 'codex'), { engine: 'codex', id: 'codex', name: 'ChatGPT', models: [{ id: 'gpt-5.5-codex', name: 'GPT-5.5 Codex', description: '默认模型' }, { id: 'gpt-5.5-mini', name: 'GPT-5.5 Mini', description: '更快' }, { id: 'gpt-5.4', name: 'gpt-5.4', description: '上一代' }] })
+    assert.deepEqual(model.catalog.sources.find(source => source.engine === 'codex'), { engine: 'codex', id: 'codex', name: 'ChatGPT', fallback: 'gpt-5.5-codex', models: [{ id: 'gpt-5.5-codex', name: 'GPT-5.5 Codex', description: '默认模型' }, { id: 'gpt-5.5-mini', name: 'GPT-5.5 Mini', description: '更快' }, { id: 'gpt-5.4', name: 'gpt-5.4', description: '上一代' }] })
     assert.deepEqual((await rpc('partners/model/describe', { chatId: partner.id, engine: 'codex', provider: 'codex', model: 'gpt-5.5-codex' })).efforts.map(row => row.id), ['low', 'medium', 'high'])
 
     // A DSH work mode other than the default, which choosing back and forth must keep.
@@ -392,7 +392,7 @@ async function host(root) {
     assert.deepEqual((await rpc('tasks/list', {})).tasks, [], 'a draft is not listed before its first message')
     assert.ok(!(await rpc('partners/list', {})).partners.some(row => row.id === task.id), 'a task is not on the roster')
     await assert.rejects(rpc('partners/profile', { partnerId: task.id }), { code: 'not-found' })
-    assert.deepEqual((await rpc('partners/projects', { chatId: task.id })).projects, [{ name: 'hx-码项目', path: project.path, linked: true, registered: true, fixed: true, base: './' }])
+    assert.deepEqual((await rpc('partners/folders', { chatId: task.id })).folders, [{ name: 'hx-码项目', path: project.path, project: 'hx-码项目', base: './' }])
     // One model picker for every engine (D11): the task's model list offers DSH's models beside Codex's.
     const taskModel = await rpc('partners/model', { chatId: task.id })
     assert.deepEqual([...new Set(taskModel.catalog.sources.map(source => source.engine))].sort(), ['codex', 'dsh'])

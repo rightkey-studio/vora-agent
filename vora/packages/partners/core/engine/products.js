@@ -1,12 +1,13 @@
 import { PartnerError } from '../partners/errors.js'
 import { readBundledSkill } from '../partners/skills.js'
 
-// What product plugins (workbench, health, news) give the user's main
-// assistant through `assistantMain.provideCapabilities`: tools and the skills
-// that teach them, in engine-neutral form. They join Vora's canonical session
-// on whichever engine runs it (A-110, KB-250); the conductor wraps each tool
-// so it runs only inside that session's running turn and is told the turn's
-// inputs, which is what a product's own write rules read.
+// What the built-in Apps and product plugins (工作台, 本地生成, 健身饮食) give
+// every partner: tools and the skills that teach them, in engine-neutral form.
+// They join a partner's sessions on whichever engine runs them, unless the
+// user switched the App off for that partner (capabilities.js); a task has
+// none. The conductor wraps each tool so it runs only inside the session's
+// running turn and is told the turn's inputs, which is what a product's own
+// write rules read.
 
 const TOOL_NAME = /^[a-z][a-z0-9_]{0,63}$/
 const OUTPUT = { type: 'object', additionalProperties: true }
@@ -25,7 +26,8 @@ const OUTPUT = { type: 'object', additionalProperties: true }
  * @typedef {object} ProductCall
  * @property {AbortSignal} signal
  * @property {string} callId
- * @property {string} sessionId - Vora's canonical session.
+ * @property {string} sessionId - the partner's session the call comes from.
+ * @property {{ id: string, name: string }} partner - who calls, as named now.
  * @property {import('./interface.js').EngineTurn} turn
  */
 
@@ -59,12 +61,15 @@ export class ProductCapabilities {
 
   /**
    * @param {string} owner - the product's name as the user knows it (工作台).
-   * @param {{ tools?: ProductTool[], skills?: string[] }} capabilities - `skills` are bundle directories.
+   * @param {{ id?: string, description?: string, tools?: ProductTool[], skills?: string[] }} capabilities - `id` is what a
+   *   partner's switch is stored by, the name when a product gives none; `description` says in one line what a partner can
+   *   do with it; `skills` are bundle directories.
    * @returns {() => void} withdraws them.
    */
-  provide(owner, { tools = [], skills = [] }) {
+  provide(owner, { id = owner, description = '', tools = [], skills = [] }) {
     if (typeof owner !== 'string' || !owner.trim()) throw new PartnerError('invalid-product', '产品名称不能为空')
-    const entry = { owner, tools: tools.map(tool => checkTool(owner, tool)), skills: skills.map(readBundledSkill) }
+    if ([...this.entries].some(other => other.id === id)) throw new PartnerError('invalid-product', `${owner} 已经登记过`)
+    const entry = { id, owner, description, tools: tools.map(tool => checkTool(owner, tool)), skills: skills.map(directory => ({ ...readBundledSkill(directory), app: id })) }
     const taken = new Set([...this.entries].flatMap(other => other.tools.map(tool => tool.name)))
     const takenSkills = new Set([...this.entries].flatMap(other => other.skills.map(skill => skill.name)))
     for (const [names, seen, what] of [[entry.tools.map(tool => tool.name), taken, '工具'], [entry.skills.map(skill => skill.name), takenSkills, '技能']]) {
@@ -78,22 +83,26 @@ export class ProductCapabilities {
     }
   }
 
-  /** @returns {{ owner: string, tool: ProductTool }[]} */
-  tools() {
-    return [...this.entries].flatMap(entry => entry.tools.map(tool => ({ owner: entry.owner, tool })))
+  /**
+   * What a partner that switched these Apps off still has.
+   * @param {string[]} [disabled] - App ids.
+   * @returns {{ id: string, owner: string, tool: ProductTool }[]}
+   */
+  tools(disabled = []) {
+    return this.enabled(disabled).flatMap(entry => entry.tools.map(tool => ({ id: entry.id, owner: entry.owner, tool })))
   }
 
-  /** @returns {import('./interface.js').PartnerSkill[]} */
-  skills() {
-    return [...this.entries].flatMap(entry => entry.skills)
+  /** The same for skills. @returns {(import('./interface.js').PartnerSkill & { app: string })[]} */
+  skills(disabled = []) {
+    return this.enabled(disabled).flatMap(entry => entry.skills)
   }
 
-  /** What each product gives, for the partner's capability list. */
+  enabled(disabled) {
+    return [...this.entries].filter(entry => !disabled.includes(entry.id))
+  }
+
+  /** Every App, for the partner's capability list. */
   list() {
-    return [...this.entries].map(entry => ({
-      owner: entry.owner,
-      tools: entry.tools.map(tool => ({ name: tool.name, description: tool.description })),
-      skills: entry.skills.map(skill => ({ name: skill.name, description: skill.description })),
-    }))
+    return [...this.entries].map(({ id, owner, description }) => ({ id, name: owner, description }))
   }
 }

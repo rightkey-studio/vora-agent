@@ -24,6 +24,7 @@ import { Task } from './Task.jsx'
 import { Content } from './Content.jsx'
 import { Settings, NavigationEditor } from './Settings.jsx'
 import { ProjectDialog } from './projects/ProjectDialog.jsx'
+import { AvatarStack } from './partners/parts.jsx'
 import { RequiredBanner, RequiredPage, UpdateCard, WhatsNew } from './updates/index.jsx'
 import { strings } from './locale.mjs'
 import './shell.css'
@@ -105,7 +106,7 @@ function PartnerLabel({ item, t }) {
 // `openProject` is the project of the open chat, which `rows` does not know while that chat is still an empty draft.
 function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidden, visit, target, openProject, manage, showSettings, setPortal, edit, setEdit }) {
   const [avatars] = useState(() => createAvatarCache(partnerId => window.vora.request('partners/avatar', { partnerId })))
-  const [rows, setRows] = useState({ partners: [], projects: [], dialogues: [] })
+  const [rows, setRows] = useState({ partners: [], hidden: [], projects: [], dialogues: [] })
   const [failed, setFailed] = useState(false)
   const [projectDialog, setProjectDialog] = useState(null)
   const [deleteConfirm, setDeleteConfirm] = useState(null)
@@ -124,11 +125,11 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
     async function refresh() {
       const current = ++version
       try {
-        const [{ partners }, { tasks }, { projects }] = await Promise.all([
+        const [{ partners, hidden }, { tasks }, { projects }] = await Promise.all([
           request('partners/list', {}), request('tasks/list', {}), request('projects/list', {}),
         ])
         if (current !== version) return
-        setRows({ partners, projects, dialogues: tasks })
+        setRows({ partners, hidden, projects, dialogues: tasks })
         setFailed(false)
       } catch { if (current === version) setFailed(true) }
     }
@@ -138,7 +139,7 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
       if (event.type === 'chat-changed' && !['delta','stream'].includes(event.kind)) void refresh()
     })
     window.addEventListener('vora:roster-change', refresh)
-    const openCreate = () => setProjectDialog({ mode: 'create' })
+    const openCreate = event => setProjectDialog({ mode: 'create', done: event.detail })
     window.addEventListener('vora:create-project', openCreate)
     return () => { version++; unsubscribe(); window.removeEventListener('vora:roster-change', refresh); window.removeEventListener('vora:create-project', openCreate) }
   }, [])
@@ -250,6 +251,7 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
                 <Icon name="folder" size={16} absoluteStrokeWidth={false} />
                 <span>{item.name}</span>
                 {item.pinned && <span className="project-pin-dot" aria-hidden="true" />}
+                <AvatarCache.Provider value={avatars}><AvatarStack partners={item.partners} label={t.projectPartners} /></AvatarCache.Provider>
                 <Icon name="chevronDown" size={12} className="project-chevron" />
               </Button>
               </ContextMenu>
@@ -279,8 +281,8 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
       </Group>
     </ScrollArea>
     {search && <ChatSearch {...{ rows, t, failed, target }} close={() => setSearch(false)} />}
-    {projectDialog && <ProjectDialog mode={projectDialog.mode} project={projectDialog.project} lang={lang} notify={notify}
-      close={() => setProjectDialog(null)} onSaved={() => rosterChanged()} />}
+    {projectDialog && <ProjectDialog mode={projectDialog.mode} project={projectDialog.project} lang={lang} notify={notify} avatars={avatars} nested={Boolean(projectDialog.done)}
+      close={() => setProjectDialog(null)} onSaved={project => { rosterChanged(); projectDialog.done?.(project) }} />}
     {deleteConfirm && <Dialog open onOpenChange={open => { if (!open) setDeleteConfirm(null) }}
       title={t.deleteProject} description={t.deleteProjectWarning(deleteConfirm.name, deleteConfirm.taskCount)} closeLabel={t.cancel}
       footer={<>
@@ -519,7 +521,7 @@ function Shell() {
         {portal && <Recover t={t}><Task onContext={setContext} edits={edits} lang={preferences.lang} settingsOpen={settings}
           openProviders={() => { setSettingsTab('providers'); setSettings(true) }} visible={taskVisible} compact={compact}
           workspaceOpen={workspaceOpen}
-          onWorkspace={() => visit('workspace')}
+          onVisit={visit}
           notify={notify} onOpen={openTask} target={target} /></Recover>}
         {compact && <div className="panel-tools">
           <Tool id="panel-expand" label={t.full} icon="expand" action={expand} />

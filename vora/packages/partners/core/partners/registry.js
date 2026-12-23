@@ -8,6 +8,7 @@ import { validatePartnerName } from './names.js'
 import { LINK_ROLES, MESSAGE_ROLES, PARTNER_KINDS, PARTNER_STATUSES, TASK_KINDS } from './schema.js'
 import { assertTextSize } from './files.js'
 import { assertAvatarValue } from './avatars.js'
+import { adoptLinkedFolders } from './linked-folders.js'
 import { PartnerAttachments } from './attachments.js'
 
 export const DATABASE_FILE = 'partners.db'
@@ -146,7 +147,9 @@ export class PartnerRegistry {
     this.generateId = generateId
     this.partnersRoot = join(root, PARTNERS_DIRECTORY)
     mkdirSync(this.partnersRoot, { recursive: true, mode: 0o700 })
-    this.db = new PartnerDatabase(join(root, DATABASE_FILE))
+    const adopted = []
+    this.db = new PartnerDatabase(join(root, DATABASE_FILE), { 5: db => adopted.push(...adoptLinkedFolders(db, this.partnersRoot, this.now())) })
+    for (const file of adopted) rmSync(file, { force: true })
     this.moveDirectFiles()
     this.resumeDeletions()
   }
@@ -205,7 +208,7 @@ export class PartnerRegistry {
 
   // A new partner is born with version 1, its home and its one canonical
   // session; the canonical session is never replaced afterwards.
-  create({ name, description = '', avatar = '', soul = DEFAULT_SOUL, capabilities = {}, kind = 'custom' }) {
+  create({ name, description = '', avatar = '', soul = DEFAULT_SOUL, capabilities = {}, projects = [], kind = 'custom' }) {
     const { displayName, nameKey } = validatePartnerName(name)
     const profile = {
       description: optionalText(description, '简介', DESCRIPTION_MAX_LENGTH),
@@ -226,6 +229,7 @@ export class PartnerRegistry {
         const sessionId = randomUUID()
         this.db.run('INSERT INTO sessions (id, title, created_at, updated_at) VALUES (?, ?, ?, ?)', sessionId, displayName, now, now)
         this.insertLink(home.id, sessionId, 'canonical', null, 1, now)
+        for (const projectId of projects) this.setPartnerProject(home.id, projectId, true)
       })
     } catch (error) {
       home.remove()
@@ -523,16 +527,20 @@ export class PartnerRegistry {
     return toProject(row)
   }
 
-  createProject({ name, folders = [] }) {
+  // `partners` are the partners that work in it.
+  createProject({ name, folders = [], partners = [] }) {
     const cleanName = projectName(name)
     const cleanFolders = projectFolders(folders)
     const id = this.generateId()
     const now = this.now()
     try {
-      this.db.run(
-        'INSERT INTO projects (id, name, folders_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
-        id, cleanName, JSON.stringify(cleanFolders), now, now,
-      )
+      this.db.transaction(() => {
+        this.db.run(
+          'INSERT INTO projects (id, name, folders_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+          id, cleanName, JSON.stringify(cleanFolders), now, now,
+        )
+        for (const partnerId of partners) this.setPartnerProject(partnerId, id, true)
+      })
     } catch (error) { throw this.translate(error) }
     return this.project(id)
   }
@@ -545,10 +553,15 @@ export class PartnerRegistry {
     const nextPinnedAt = changes.pinned === undefined ? current.pinnedAt : (changes.pinned ? (current.pinnedAt ?? now) : null)
     const nextArchivedAt = changes.archived === undefined ? current.archivedAt : (changes.archived ? (current.archivedAt ?? now) : null)
     try {
-      this.db.run(
-        'UPDATE projects SET name = ?, folders_json = ?, pinned_at = ?, archived_at = ?, updated_at = ? WHERE id = ?',
-        nextName, JSON.stringify(nextFolders), nextPinnedAt, nextArchivedAt, now, projectId,
-      )
+      this.db.transaction(() => {
+        this.db.run(
+          'UPDATE projects SET name = ?, folders_json = ?, pinned_at = ?, archived_at = ?, updated_at = ? WHERE id = ?',
+          nextName, JSON.stringify(nextFolders), nextPinnedAt, nextArchivedAt, now, projectId,
+        )
+        if (changes.partners === undefined) return
+        for (const { id } of this.projectPartners(projectId)) if (!changes.partners.includes(id)) this.setPartnerProject(id, projectId, false)
+        for (const id of changes.partners) this.setPartnerProject(id, projectId, true)
+      })
     } catch (error) { throw this.translate(error) }
     return this.project(projectId)
   }
@@ -562,6 +575,32 @@ export class PartnerRegistry {
     this.db.transaction(() => this.db.run('DELETE FROM projects WHERE id = ?', projectId))
     const privateDir = this.projectRoot(projectId)
     rmSync(privateDir, { recursive: true, force: true })
+  }
+
+  // ── the projects each partner works in ──
+
+  // An archived project's link stays for when the project is back, but gives nothing meanwhile.
+  partnerProjects(partnerId) {
+    return this.db.all(`SELECT p.* FROM partner_projects l JOIN projects p ON p.id = l.project_id
+      WHERE l.partner_id = ? AND p.archived_at IS NULL ORDER BY l.created_at, p.created_at, p.id`, partnerId).map(toProject)
+  }
+
+  // Every folder a partner may read and write through its projects.
+  partnerFolders(partnerId) {
+    return [...new Set(this.partnerProjects(partnerId).flatMap(project => project.folders))]
+  }
+
+  // In the order of the roster; a hidden partner still works in the project.
+  projectPartners(projectId) {
+    return this.db.all(`SELECT p.* FROM partner_projects l JOIN partner_profiles p ON p.id = l.partner_id
+      WHERE l.project_id = ? AND p.status != 'deleting' ORDER BY p.pinned_at IS NULL, p.pinned_at DESC, p.created_at, p.id`, projectId).map(toPartner)
+  }
+
+  setPartnerProject(partnerId, projectId, linked) {
+    this.require(partnerId)
+    this.project(projectId)
+    if (linked) this.db.run('INSERT OR IGNORE INTO partner_projects (partner_id, project_id, created_at) VALUES (?, ?, ?)', partnerId, projectId, this.now())
+    else this.db.run('DELETE FROM partner_projects WHERE partner_id = ? AND project_id = ?', partnerId, projectId)
   }
 
   projectRoot(projectId) {

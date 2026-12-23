@@ -2,15 +2,16 @@ import { AVATAR_MAX_BYTES, AVATAR_SOURCE_MAX_BYTES } from '../partners/avatars.j
 import { PartnerError } from '../partners/errors.js'
 import { spawn } from 'node:child_process'
 import { basename } from 'node:path'
-import { readableProjects } from '../partners/workbench.js'
-import { disabledSkills, memoryEnabled, withAuxiliaryRoute, withMemory, withPrimaryRoute, withSkill } from './capabilities.js'
+import { disabledApps, disabledSkills, memoryEnabled, withApp, withAuxiliaryRoute, withMemory, withPrimaryRoute, withSkill } from './capabilities.js'
 import { PERMISSION_ASK, PERMISSION_MODES, permissionOf } from './permissions.js'
-import { listProjectFiles } from './projects.js'
+import { listFolderFiles } from './folder-files.js'
+
+const folderBase = folder => (/[\\/]$/.test(folder) ? folder : `${folder}/`)
 
 // What the partner settings change, each through the owner of the data: the
-// registry for the profile and its versions, the partner home for memories,
-// avatars, skills and linked projects, the conductor for what a live session
-// must notice and for the host's registered projects. What the composer reads
+// registry for the profile and its versions and for linked projects, the
+// partner home for memories, avatars and skills, the conductor for what a live
+// session must notice and for the folders the host registered. What the composer reads
 // and changes (model, skills, project files) is a chat's (conductor.js): a
 // partner's, or a task's, which works in one project or in its dialogue directory.
 export class PartnerSettings {
@@ -42,9 +43,28 @@ export class PartnerSettings {
     return partner
   }
 
-  create({ name, avatar }) {
+  /**
+   * A new partner with what the user chose for it before it exists; only a name is required.
+   * @param {object} choices
+   * @param {string} choices.name
+   * @param {string} [choices.avatar] - a gallery face; an uploaded picture needs the partner's home first.
+   * @param {string} [choices.description]
+   * @param {string[]} [choices.projects] - project ids.
+   * @param {string[]} [choices.disabledApps] - ids of the Apps it does not get.
+   * @param {string[]} [choices.disabledSkills]
+   * @param {{ engine: string, provider: string, model: string, reasoningEffort?: string }} [choices.model]
+   */
+  async create({ name, avatar, description, projects, disabledApps: apps = [], disabledSkills: skills = [], model }) {
     if (avatar !== undefined && !avatar.startsWith('gallery:')) throw new PartnerError('invalid-avatar', '新建时只能选图库里的头像')
-    return this.registry.create({ name, ...(avatar === undefined ? {} : { avatar }) })
+    for (const id of apps) this.assertApp(id)
+    let capabilities = {}
+    for (const id of apps) capabilities = withApp(capabilities, id, false)
+    for (const skill of skills) capabilities = withSkill(capabilities, skill, false)
+    if (model) {
+      const { route } = await this.offeredRoute(this.newRoute(model.engine), model)
+      capabilities = withPrimaryRoute(capabilities, route)
+    }
+    return this.registry.create({ name, capabilities, ...(avatar === undefined ? {} : { avatar }), ...(description === undefined ? {} : { description }), ...(projects === undefined ? {} : { projects }) })
   }
 
   // The profile as the settings show it. `version` is what an edit sends back
@@ -130,7 +150,12 @@ export class PartnerSettings {
   // catalog's failures with the reason. `picks` are the starred and recently
   // chosen models of every partner. Partners and tasks alike can move to
   // any engine (partners-plan §4.3).
+  // Without a chat: the model a new partner starts on, null when no engine has one.
   async model(chatId) {
+    if (chatId === undefined) {
+      const { current } = await this.defaultModel()
+      return { route: current, catalog: await this.catalog(current?.engine) }
+    }
     const view = this.routeView(chatId)
     const engine = this.conductor.engines.get(view.route.engine)
     const [catalog, workModes, permissionModes] = await Promise.all([this.catalog(view.route.engine), engine ? engine.workModes() : [], this.permissionModes(view.route)])
@@ -160,13 +185,13 @@ export class PartnerSettings {
     }
   }
 
-  // Each source names its engine. `fallback` is that of `engineId`, the engine
-  // of the shown route.
+  // Each source names its engine, and the model that engine starts on when it is among its own. `fallback` is that of
+  // `engineId`, the engine of the shown route.
   async catalog(engineId) {
     const absent = this.absentEngines()
     const listings = await Promise.all([...this.conductor.engines.values()].map(engine => this.listing(engine)))
     return {
-      sources: listings.flatMap(listing => listing.sources.map(source => ({ ...source, engine: listing.engine }))),
+      sources: listings.flatMap(listing => listing.sources.map(source => ({ ...source, engine: listing.engine, ...(listing.fallback?.provider === source.id ? { fallback: listing.fallback.model } : {}) }))),
       fallback: listings.find(listing => listing.engine === engineId)?.fallback ?? null,
       failures: [...listings.flatMap(listing => listing.failures.map(failure => ({ ...failure, engine: listing.engine }))), ...absent],
     }
@@ -229,42 +254,51 @@ export class PartnerSettings {
     return this.conductor.engine(engineId ?? this.routeView(chatId).route.engine)
   }
 
+  // Without a chat, for a new partner, the engine is named.
   async describeModel(chatId, { engine: engineId, provider, model }) {
-    const engine = this.targetEngine(chatId, engineId)
-    return engine.describeModel({ ...this.baseRoute(chatId, engine.id), provider, model })
+    const engine = chatId === undefined ? this.conductor.engine(engineId) : this.targetEngine(chatId, engineId)
+    const base = chatId === undefined ? this.newRoute(engine.id) : this.baseRoute(chatId, engine.id)
+    return engine.describeModel({ ...base, provider, model })
   }
 
   // What a route on `engineId` keeps of the partner's: on the engine the
   // session runs on, the session's own route, so choosing it again while a
   // switch waits only cancels the switch (Cindy's same-engine no-op) and the
   // work mode stays; on the engine a waiting switch goes to, that switch's
-  // route; else the conductor's default work mode when it is the default
-  // engine's, else nothing beyond the engine.
+  // route; else what a new conversation starts with.
   baseRoute(chatId, engineId) {
     const session = this.registry.session(this.conductor.sessionIdOf(chatId))
     for (const route of [this.conductor.routeFor(session), this.conductor.nextRoute(session)]) if (route.engine === engineId) return route
+    return this.newRoute(engineId)
+  }
+
+  // The conductor's default work mode when it is the default engine's, else nothing beyond the engine.
+  newRoute(engineId) {
     const { defaultRoute } = this.conductor
     return defaultRoute.engine === engineId && defaultRoute.preset ? { engine: engineId, preset: defaultRoute.preset } : { engine: engineId }
   }
 
-  // Only a route the engine offers is taken: the model must be listed by its
-  // source, the effort by the model, the work mode by the engine. A model of
-  // another engine is a switch, made when the next input goes.
+  // Only a model its engine lists now is taken, and only an effort the model has.
+  async offeredRoute(base, { provider, model, reasoningEffort }) {
+    const engine = this.conductor.engine(base.engine)
+    const { sources, fallback } = await engine.catalog()
+    const entry = sources.find(row => row.id === provider)?.models.find(row => row.id === model)
+    if (!entry) throw new PartnerError('invalid-route', '这个模型当前不可用')
+    if (reasoningEffort === undefined) return { route: { ...base, provider, model }, fallback, entry, effort: null }
+    const { efforts } = await engine.describeModel({ ...base, provider, model })
+    const effort = efforts.find(row => row.id === reasoningEffort)
+    if (!effort) throw new PartnerError('invalid-route', '这个模型没有该思考档位')
+    return { route: { ...base, provider, model, reasoningEffort }, fallback, entry, effort }
+  }
+
+  // A model of another engine is a switch, made when the next input goes.
   async setModel(chatId, { engine: engineId, provider, model, reasoningEffort }) {
     const engine = this.targetEngine(chatId, engineId)
-    const catalog = await engine.catalog()
-    const entry = catalog.sources.find(row => row.id === provider)?.models.find(row => row.id === model)
-    if (!entry) throw new PartnerError('invalid-route', '这个模型当前不可用')
     const { reasoningEffort: _previous, ...base } = this.baseRoute(chatId, engine.id)
-    let effort = null
-    if (reasoningEffort !== undefined) {
-      const details = await engine.describeModel({ ...base, provider, model })
-      effort = details.efforts.find(row => row.id === reasoningEffort)
-      if (!effort) throw new PartnerError('invalid-route', '这个模型没有该思考档位')
-    }
+    const { route, fallback, entry, effort } = await this.offeredRoute(base, { provider, model, reasoningEffort })
     // A session that names no model answers with the engine's default; choosing that one changes nothing it says (B-009).
-    const running = !base.model && !base.reasoningEffort && reasoningEffort === undefined && catalog.fallback?.provider === provider && catalog.fallback?.model === model
-    const view = await this.applyRoute(chatId, { ...base, provider, model, ...(reasoningEffort === undefined ? {} : { reasoningEffort }) }, { modelName: entry.name, effortName: effort?.name, running })
+    const running = !base.model && !base.reasoningEffort && reasoningEffort === undefined && fallback?.provider === provider && fallback?.model === model
+    const view = await this.applyRoute(chatId, route, { modelName: entry.name, effortName: effort?.name, running })
     this.picks.noteChosen({ engine: engine.id, provider, model })
     return view
   }
@@ -338,8 +372,7 @@ export class PartnerSettings {
     const shared = await engine.sharedSkills({ workingDir: this.registry.home(partnerId).workspace, route })
     // A partner's own skill shadows a product or shared one of the same name, and a product skill a shared one, as in the engine.
     const ownNames = new Set(own.map(skill => skill.name))
-    const mainTask = this.conductor.isMainTask(partnerId, this.registry.get(partnerId).canonicalSessionId)
-    const bundled = mainTask ? this.conductor.products.skills().filter(skill => !ownNames.has(skill.name)) : []
+    const bundled = this.conductor.products.skills(disabledApps(this.registry.capabilities(partnerId))).filter(skill => !ownNames.has(skill.name))
     const taken = new Set([...ownNames, ...bundled.map(skill => skill.name)])
     const row = (skill, origin, userInvocable) => ({ name: skill.name, description: skill.description, origin, enabled: !disabled.includes(skill.name), userInvocable })
     return [
@@ -349,61 +382,73 @@ export class PartnerSettings {
     ]
   }
 
-  async tools(partnerId) {
-    return { engine: this.routeView(partnerId).route.engine, ...(await this.conductor.toolView(partnerId)) }
+  // What a new partner on `engineId` would have; `app` is the App that brings a skill, which goes when that App is off.
+  async newSkills(engineId) {
+    const engine = this.conductor.engine(engineId)
+    const bundled = this.conductor.products.skills()
+    const taken = new Set(bundled.map(skill => skill.name))
+    const shared = await engine.sharedSkills({ workingDir: this.registry.root, route: this.newRoute(engineId) })
+    return [...bundled.map(({ name, description, app }) => ({ name, description, app })), ...shared.filter(skill => !taken.has(skill.name)).map(({ name, description }) => ({ name, description }))]
+  }
+
+  // The built-in Apps this computer offers, and which of them the partner may work in.
+  // Without a partner every one is on, as a new partner has them.
+  apps(partnerId) {
+    const disabled = partnerId === undefined ? [] : disabledApps(this.registry.capabilities(partnerId))
+    return this.conductor.products.list().map(app => ({ ...app, enabled: !disabled.includes(app.id) }))
+  }
+
+  assertApp(id) {
+    if (!this.conductor.products.list().some(app => app.id === id)) throw new PartnerError('not-found', '没有这个应用')
+  }
+
+  setApps(partnerId, ids, enabled) {
+    for (const id of ids) this.assertApp(id)
+    this.registry.update(partnerId, { capabilities: capabilities => ids.reduce((all, id) => withApp(all, id, enabled), capabilities) })
+    this.conductor.refresh(partnerId)
+    this.changed(partnerId)
+    return this.apps(partnerId)
   }
 
   // Only the partner's own skills can be deleted; shared ones are switched off instead.
   async removeSkill(partnerId, name) {
     this.registry.home(partnerId).ownSkills.remove(name)
     this.registry.update(partnerId, { capabilities: capabilities => withSkill(capabilities, name, true) })
-    this.conductor.refreshSkills(partnerId)
+    this.conductor.refresh(partnerId)
     this.changed(partnerId)
     return this.skills(partnerId)
   }
 
-  async setSkill(partnerId, name, enabled) {
-    if (!(await this.skills(partnerId)).some(skill => skill.name === name)) throw new PartnerError('not-found', '没有这个技能')
-    this.registry.update(partnerId, { capabilities: capabilities => withSkill(capabilities, name, enabled) })
-    this.conductor.refreshSkills(partnerId)
+  async setSkills(partnerId, names, enabled) {
+    const listed = new Set((await this.skills(partnerId)).map(skill => skill.name))
+    if (names.some(name => !listed.has(name))) throw new PartnerError('not-found', '没有这个技能')
+    this.registry.update(partnerId, { capabilities: capabilities => names.reduce((all, name) => withSkill(all, name, enabled), capabilities) })
+    this.conductor.refresh(partnerId)
     this.changed(partnerId)
     return this.skills(partnerId)
   }
 
-  // Registered projects with whether this partner links them, then links
-  // whose project is no longer registered: the partner no longer sees or reads
-  // them, and here they can be removed.
-  // A task has its one folder, fixed: its project, or its dialogue
-  // directory. `base` is how a mention names a path in a project: by project
-  // name for a partner (project_read), relative to the working directory for
-  // a task.
-  projects(chatId) {
+  // The folders a chat works in, for the composer: every folder of a
+  // partner's projects, or where a task works. `base` is how a mention names a
+  // path in the folder: relative inside the working directory, else in full.
+  folders(chatId) {
     const chat = this.conductor.chat(chatId)
     if (!chat.partnerId) return this.taskFolders(chat)
-    const linked = this.registry.home(chatId).workbench.projects()
-    const registered = this.conductor.projects.list()
-    const known = new Set(registered.map(project => project.path))
-    const row = (project, values) => ({ name: project.name, path: project.path, ...values, fixed: false, base: `${project.name}/` })
-    return [
-      ...registered.map(project => row(project, { linked: linked.some(item => item.path === project.path), registered: true })),
-      ...linked.filter(item => !known.has(item.path)).map(item => row(item, { linked: true, registered: false })),
-    ]
+    return this.registry.partnerProjects(chatId).flatMap(project => project.folders.map(folder => ({ name: this.projectName(folder), path: folder, project: project.name, base: folderBase(folder) })))
   }
 
   // Where a task works, named as the user knows it.
   taskFolders(chat) {
     const task = this.registry.task(chat.id)
     if (task.taskKind === 'dialogue') {
-      return [{ name: '对话', path: chat.workingDir, linked: true, registered: true, fixed: true, base: './' }]
+      return [{ name: '对话', path: chat.workingDir, project: null, base: './' }]
     }
     const project = this.registry.project(task.projectId)
     return project.folders.map((folder, index) => ({
       name: this.projectName(folder),
       path: folder,
-      linked: true,
-      registered: true,
-      fixed: true,
-      base: index === 0 ? './' : (/[\\/]$/.test(folder) ? folder : `${folder}/`),
+      project: project.name,
+      base: index === 0 ? './' : folderBase(folder),
     }))
   }
 
@@ -412,36 +457,20 @@ export class PartnerSettings {
     return this.conductor.projects.list().find(project => project.path === path)?.name ?? basename(path)
   }
 
-  // Any folder on this computer, as Cindy's directories: the host's own
-  // chooser picks it, DSH registers it as a project (a known path keeps its
-  // record), and the partner links it. Null when the chooser was cancelled.
-  async pickProject(partnerId, signal) {
-    const picked = await this.conductor.projects.pick(signal)
-    if (!picked) return this.projects(partnerId)
-    this.registry.home(partnerId).workbench.link({ path: picked.path, name: picked.name })
-    return this.projects(partnerId)
+  setProject(partnerId, projectId, linked) {
+    this.registry.setPartnerProject(partnerId, projectId, linked)
+    this.projectsChanged([partnerId])
   }
 
-  setProject(partnerId, path, linked) {
-    const workbench = this.registry.home(partnerId).workbench
-    if (linked) {
-      const project = this.conductor.projects.list().find(row => row.path === path)
-      if (!project) throw new PartnerError('not-found', '这个项目没有登记')
-      workbench.link({ path: project.path, name: project.name })
-    } else {
-      workbench.unlink(path)
-    }
-    return this.projects(partnerId)
+  // Partners whose projects, or the folders of those, are not what they were: their live sessions take the folders
+  // they have now.
+  projectsChanged(partnerIds) {
+    for (const id of partnerIds) this.conductor.refresh(id)
   }
 
-  // What the composer's `@` picker offers: the files and folders of the
-  // projects this partner may read, the same ones project_read opens, or of
-  // where a task works; each says how a mention names it (`base`).
-  async projectFiles(chatId) {
-    const chat = this.conductor.chat(chatId)
-    const projects = chat.partnerId ? readableProjects(this.registry.home(chatId).workbench, this.conductor.projects.list()) : [this.taskFolder(chat)]
-    const listing = await listProjectFiles(projects)
-    return { ...listing, files: listing.files.map(file => ({ ...file, base: chat.partnerId ? `${file.project}/` : './' })) }
+  // What the composer's `@` picker offers.
+  folderFiles(chatId) {
+    return listFolderFiles(this.folders(chatId))
   }
 
   async setPaused(partnerId, paused) {
@@ -486,4 +515,3 @@ export class PartnerSettings {
     return this.conductor.remove(partnerId)
   }
 }
-
