@@ -291,3 +291,16 @@ test('settings: the switch, a model of any engine with the low effort, and the c
   registry.update(id, { capabilities: ({ quick: _quick, ...rest }) => ({ ...rest, auxiliary: { engine: 'hx-scripted', provider: 'hx-source', model: 'hx-model-b' } }) })
   assert.equal((await conductor.quickRoute(id)).route.model, 'hx-model-b')
 })
+
+test('a quick model the user never chose follows the primary one from the next message', async t => {
+  const { say, reply, quick, rpc, id, engine } = await setup(t)
+  engine.auxiliaryDefault = null // Then it is the model the chat runs on.
+  await rpc('partners/model/set', { chatId: id, provider: 'hx-source', model: 'hx-model-a' })
+  await say('你好')
+  await reply('在')
+  assert.equal(quick().spec.currentRoute().model, 'hx-model-a')
+  await rpc('partners/model/set', { chatId: id, provider: 'hx-source', model: 'hx-model-b' })
+  await say('还在吗')
+  assert.equal(quick().spec.currentRoute().model, 'hx-model-b')
+  assert.equal((await rpc('partners/quick-model', { partnerId: id })).route.model, 'hx-model-b')
+})

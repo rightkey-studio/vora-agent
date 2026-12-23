@@ -21,6 +21,13 @@ export function workItem(id, rows) {
 export const workNotes = rows => rows.filter(row => row.content.kind === 'work-note')
 
 /**
+ * A partner's models are its own settings, not a step of the conversation: its chat leaves out where they changed.
+ * @param {object[]} messages Rows of a partner's own chat.
+ * @returns {object[]} The rows without notes of another model or engine.
+ */
+export const withoutModelNotes = messages => messages.filter(({ content }) => content.kind !== 'model-change' && content.reason !== 'engine-switch')
+
+/**
  * The rows of the conversation: a finished task is one message where it ended, carrying `content.task`; the one under
  * way is shown by the task list alone.
  * @param {object[]} messages in seq order

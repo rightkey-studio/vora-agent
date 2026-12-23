@@ -14,7 +14,7 @@ import { DecisionLine, Doing, HostNote, Images, MessageActions, PartnerSide, Quo
 import { presented, projectFile, saveDeliverable } from './files.mjs'
 import { TaskResult } from './Work.jsx'
 import { turnFailure } from './turn-failure.mjs'
-import { foldWork } from './work-rows.mjs'
+import { foldWork, withoutModelNotes } from './work-rows.mjs'
 import { turnEdges, workCopy } from './work-text.mjs'
 
 // Where a link leads, unless its own text already says so.
@@ -75,7 +75,7 @@ function Attachment({ file, chatId, t, notify }) {
 
 /** @param {object} props `partners` is everyone now: a reply given before its project task changed hands shows them as they are today. */
 export function Timeline({ chat: given, chatId, partners = [], store, onQuote, onJump, onRetry, onFailureAction, t, lang, notify, workspace, live }) {
-  const chat = useMemo(() => ({ ...given, messages: foldWork(given.messages, given.work) }), [given])
+  const chat = useMemo(() => ({ ...given, messages: foldWork(given.partner ? withoutModelNotes(given.messages) : given.messages, given.work) }), [given])
   const items = useMemo(() => buildTimeline(chat.messages.map(displayRow)), [chat.messages])
   const { preferences } = useGeneral()
   const showCodeView = preferences.codeView && !['standard', 'compact'].includes(preferences.transcript)

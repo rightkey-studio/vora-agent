@@ -321,7 +321,9 @@ function ModelPicker({ model, provider, name, current, effort, details, catalog,
 // a switch carries over. `onSwitchRegistered` hears of a switch the user has
 // just registered for the next message (`{ engine, model }` by name), so the
 // composer can say so for a moment; while it waits, the model name stays accented.
-export function ModelControls({ unavailable, call, chatId, permission = true, onNotice, engineSwitch, modelChange, conversed, onSwitchRegistered, onOpenEngines, onModelReady, pickRequest, onSetup }) {
+// `picker: false` leaves the model out (a partner's own chat, whose models belong to the partner and are chosen in
+// its settings); only when it has none does `unavailable('choose')` stand in, since nothing can be sent then.
+export function ModelControls({ picker = true, unavailable, call, chatId, permission = true, onNotice, engineSwitch, modelChange, conversed, onSwitchRegistered, onOpenEngines, onModelReady, pickRequest, onSetup }) {
   const [state, setState] = useState({ phase: 'loading', chatId, view: null, catalog: null, picks: null, permissions: null })
   const [details, setDetails] = useState({})
   const described = useRef({ chatId: null, keys: new Set() })
@@ -441,7 +443,7 @@ export function ModelControls({ unavailable, call, chatId, permission = true, on
   }
   const shownPermission = state.permissions?.options.length > 1 && (permission || state.permissions.current !== ASK_FIRST)
   return h('div', { className: 'pc-model-controls' },
-    !sources.length ? unavailable('empty') : h(ModelPicker, {
+    !sources.length ? unavailable('empty') : !picker ? (modelId ? null : unavailable('choose')) : h(ModelPicker, {
       model: modelId, provider, name: modelName || '选择模型', current, catalog: state.catalog, picks: state.picks, busy: busy === 'model' || busy === 'effort',
       effort: route?.reasoningEffort ?? effortBase(details[current]) ?? DEFAULT_EFFORT, details,
       tone: modelId ? undefined : 'caution', pickRequest,
