@@ -1,0 +1,249 @@
+/** 画布 mode of the shell: the switch, its navigation and its pages. Projects, canvases and assets all live in the cloud. */
+import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { Button, ContextMenu, Dialog, Input, Menu, Segmented, Tooltip, useToast } from '../../../packages/ui/index.jsx'
+import { attachMenuHighlight } from '../../../packages/ui/menu-highlight.mjs'
+import { Icon } from '../../../packages/icons/index.jsx'
+import { session } from '../account/index.jsx'
+import { shortcutLabel, useGeneral } from '../general/index.jsx'
+import { nativeMenuShortcut } from '../general/preferences.mjs'
+import { AllProjects } from './AllProjects.jsx'
+import { Picture } from './Picture.jsx'
+import { createProjects } from './store.mjs'
+import { text } from './text.mjs'
+import './canvas.css'
+
+const projects = createProjects(window.vora.request)
+const accountOf = ({ session: value }) => value === null ? undefined : value.status === 'signed-in' ? value.account.id : null
+
+/** The projects, kept current while the mode is on screen: the same account also works on the website. */
+function useProjects(visible) {
+  const account = accountOf(useSyncExternalStore(session.subscribe, session.getSnapshot))
+  useEffect(() => { if (account !== undefined) projects.setAccount(account) }, [account])
+  useEffect(() => {
+    if (!visible) return
+    const refresh = () => { if (document.visibilityState === 'visible') void projects.refresh() }
+    refresh()
+    window.addEventListener('focus', refresh)
+    const off = window.vora.subscribe(event => { if (event.type === 'host.status' && event.state === 'ready') refresh() })
+    return () => { window.removeEventListener('focus', refresh); off() }
+  }, [visible])
+  return useSyncExternalStore(projects.subscribe, projects.getSnapshot)
+}
+
+/** Everything the mode's parts do with a project or canvas, each answering the user when it fails. */
+function useActions(lang) {
+  const t = text[lang]
+  const notify = useToast()
+  const [dialog, setDialog] = useState(null)
+  const [busy, setBusy] = useState(null)
+  const attempt = async work => { try { return await work() } catch { notify(t.error) } }
+  // The canvas itself is still the website's.
+  const open = (projectId, canvasId) => attempt(() => window.vora.request('desktop/canvas/open', { projectId, canvasId }))
+  async function make(key, work) {
+    if (busy) return
+    setBusy(key)
+    const canvas = await attempt(work)
+    setBusy(null)
+    if (canvas) await open(canvas.projectId, canvas.id)
+    return canvas
+  }
+  const copy = name => () => navigator.clipboard.writeText(name).then(() => notify(t.copied), () => notify(t.error))
+  const actions = {
+    t, busy, open,
+    createProject: () => make('project', () => projects.createProject(t.unnamed, t.canvasName(1))),
+    createCanvas: project => make(project.id, () => projects.createCanvas(project.id, t.canvasName(project.canvasIds.length + 1))),
+    projectMenu: project => [
+      ...(project.system ? [] : [{ label: t.rename, onSelect: () => setDialog({ title: t.renameProject, name: project.name, save: name => projects.renameProject(project.id, name) }) }]),
+      { label: t.copyName, onSelect: copy(project.name) },
+      ...(project.canvasIds.length ? [{ label: t.openWeb, onSelect: () => open(project.id, project.canvasIds[0]) }] : []),
+    ],
+    canvasMenu: canvas => [
+      { label: t.rename, onSelect: () => setDialog({ title: t.renameCanvas, name: canvas.name, save: name => projects.renameCanvas(canvas.projectId, canvas.id, name) }) },
+      { label: t.copyName, onSelect: copy(canvas.name) },
+      { label: t.openWeb, onSelect: () => open(canvas.projectId, canvas.id) },
+    ],
+  }
+  return [actions, dialog && <Rename {...{ t, ...dialog }} close={() => setDialog(null)} />]
+}
+
+function Rename({ t, title, name: before, save, close }) {
+  const [name, setName] = useState(before)
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  async function submit() {
+    if (!name.trim() || busy) return
+    if (name.trim() === before) return close()
+    setBusy(true)
+    try { await save(name.trim()); close() } catch { setFailed(true); setBusy(false) }
+  }
+  return <Dialog open title={title} closeLabel={t.cancel} onOpenChange={open => { if (!open) close() }}
+    footer={<><Button onClick={close}>{t.cancel}</Button><Button variant="primary" busy={busy} disabled={!name.trim()} onClick={submit}>{t.save}</Button></>}>
+    <Input autoFocus value={name} maxLength={100} aria-label={t.name} aria-invalid={failed || undefined}
+      onChange={event => { setName(event.target.value); setFailed(false) }}
+      onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) void submit() }} />
+    {failed && <p role="alert" className="canvas-field-error">{t.error}</p>}
+  </Dialog>
+}
+
+/** Icons in the window-button row; the names are in the tooltip and the accessible label. */
+function ModeSwitch({ lang, mode, onChange }) {
+  const t = text[lang]
+  const face = (icon, label) => <Tooltip label={label} side="bottom"><span className="mode-face"><Icon name={icon} size={16} /><b>{label}</b></span></Tooltip>
+  return <Segmented className="mode-switch" label={t.mode} value={mode} onValueChange={onChange}
+    options={[{ value: 'canvas', label: face('canvas', t.canvasMode) }, { value: 'work', label: face('work', t.workMode) }]} />
+}
+
+function Rows({ lang, place, go }) {
+  const t = text[lang]
+  const { preferences } = useGeneral()
+  const layer = useRef(null)
+  useLayoutEffect(() => attachMenuHighlight(layer.current.parentElement, layer.current), [])
+  const row = (kind, icon) => <Button variant="ghost" className="nav-row" data-menu-row="" aria-current={place?.kind === kind ? 'page' : undefined} onClick={() => go({ kind })}>
+    <Icon name={icon} size={16} absoluteStrokeWidth={false} /><span>{t[kind]}</span></Button>
+  return <>
+    <Button id="new-canvas" className="task-new" variant="ghost" onClick={() => go({ kind: 'home' })}>
+      <Icon name="addCircle" size={16} absoluteStrokeWidth={false} /><span>{t.create}</span>
+      <kbd aria-hidden="true">{shortcutLabel(preferences.shortcuts.newChat || (nativeMenuShortcut('KeyN') && 'KeyN'))}</kbd>
+    </Button>
+    <nav className="nav-rows" aria-label={t.canvasMode}>
+      <span ref={layer} className="vora-highlight" aria-hidden="true" />
+      {row('assets', 'assets')}
+      {row('featured', 'featured')}
+    </nav>
+  </>
+}
+
+const remembered = key => localStorage.getItem('canvasOpen:' + key) !== null
+function useOpen(key, initial = false) {
+  const [open, setOpen] = useState(() => remembered(key) ? localStorage.getItem('canvasOpen:' + key) === '1' : initial)
+  return [open, next => { localStorage.setItem('canvasOpen:' + key, next ? '1' : '0'); setOpen(next) }]
+}
+
+function ProjectRow({ project, canvases, actions }) {
+  const { t, busy } = actions
+  const [open, setOpen] = useOpen(project.id)
+  useEffect(() => { if (open && !canvases) void projects.readCanvases(project.id) }, [open, canvases])
+  const menu = actions.projectMenu(project)
+  const plain = <span className="canvas-thumb"><Icon name="layers" size={14} /></span>
+  return <div className="project-item">
+    <div className="project-head">
+      <ContextMenu items={menu}>
+        <Button variant="ghost" className="nav-row" data-menu-row="" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {project.cover.length ? <Picture key={project.cover[0].file} className="canvas-thumb" asset={project.cover[0]} size={256} fallback={plain} /> : plain}
+          <span>{project.name}</span><Icon name="chevronDown" size={12} className="project-chevron" />
+        </Button>
+      </ContextMenu>
+      <div className="project-head-actions">
+        <Menu align="end" items={menu} trigger={<Button size="icon" variant="ghost" aria-label={t.projectMenu}><Icon name="more" size={14} /></Button>} />
+        <Button size="icon" variant="ghost" aria-label={t.addCanvas} aria-disabled={Boolean(busy)}
+          onClick={async () => { if (await actions.createCanvas(project)) setOpen(true) }}><Icon name="plus" size={14} /></Button>
+      </div>
+    </div>
+    {open && <div className="project-chats">
+      {canvases?.failed ? <Failed text={t.canvasesFailed} retry={() => projects.readCanvases(project.id)} t={t} />
+        : canvases?.items ? canvases.items.map(canvas => <CanvasRow key={canvas.id} {...{ canvas, actions }} />)
+        : <Waiting rows={Math.max(1, project.canvasIds.length)} />}
+    </div>}
+  </div>
+}
+
+function CanvasRow({ canvas, actions }) {
+  const menu = actions.canvasMenu(canvas)
+  return <div className="chat-item">
+    <ContextMenu items={menu}><Button variant="ghost" className="nav-row" data-menu-row="" onClick={() => actions.open(canvas.projectId, canvas.id)}>
+      <Icon name="canvas" size={16} absoluteStrokeWidth={false} /><span>{canvas.name}</span></Button></ContextMenu>
+    <Menu align="end" items={menu} trigger={<Button size="icon" variant="ghost" aria-label={actions.t.canvasMenu}><Icon name="more" size={14} /></Button>} />
+  </div>
+}
+
+const Failed = ({ text, retry, t }) => <p className="no-chats canvas-failed" role="alert">{text}<Button size="sm" onClick={retry}>{t.retry}</Button></p>
+/** What stands in for the projects while there are none to show, with the one thing to do about it. */
+const stops = t => ({
+  guest: { say: t.guest, does: t.signIn, act: session.requestSignIn },
+  // Signing out opens the sign-in stage again.
+  expired: { say: t.expired, does: t.signAgain, act: session.signOut },
+  failed: { say: t.failed, page: t.failedPage, does: t.retry, act: projects.retry },
+})
+const Waiting = ({ rows }) => Array.from({ length: rows }, (_, index) => <span key={index} className="canvas-waiting" aria-hidden="true" />)
+
+/** Cloud projects in the sidebar, where the work mode has its local ones. */
+function Projects({ lang, place, go }) {
+  const state = useProjects(true)
+  const [actions, dialog] = useActions(lang)
+  const { t, busy } = actions
+  const [open, setOpen] = useOpen('group', true)
+  const { phase } = state
+  const stop = stops(t)[phase]
+  return <section className="side-group canvas-projects">
+    <Button className="side-group-toggle" variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>
+      {t.projects}<Icon name="chevronDown" size={12} absoluteStrokeWidth={false} /></Button>
+    <div className="side-group-actions">
+      <Button size="icon" variant="ghost" aria-label={t.all} aria-pressed={place?.kind === 'all'} onClick={() => go({ kind: 'all' })}><Icon name="grid" size={14} /></Button>
+      <Button id="add-canvas-project" size="icon" variant="ghost" aria-label={t.addProject} disabled={phase !== 'ready'} aria-disabled={Boolean(busy)}
+        onClick={() => actions.createProject()}><Icon name="plus" size={14} /></Button>
+    </div>
+    <div hidden={!open}>
+      {phase === 'loading' ? <Waiting rows={4} />
+        : stop ? <p className="no-chats canvas-failed" role={phase === 'failed' ? 'alert' : undefined}>{stop.say}<Button size="sm" onClick={stop.act}>{stop.does}</Button></p>
+        : state.projects.length ? state.projects.map(project => <ProjectRow key={project.id} {...{ project, actions }} canvases={state.canvases[project.id]} />)
+        : <p className="no-chats">{t.none}</p>}
+    </div>
+    {dialog}
+  </section>
+}
+
+/** The mode's page in the main area. */
+function Page({ lang, place, labels, visible }) {
+  const state = useProjects(visible)
+  const [actions, dialog] = useActions(lang)
+  const { t } = actions
+  const stop = stops(t)[state.phase]
+  const title = { home: t.create, all: t.all, assets: t.assets, featured: t.featured }[place.kind]
+  if (stop) return <><header className="content-band"><h1>{title}</h1></header>
+    <div className="share-stage canvas-blank"><p>{stop.page ?? stop.say}</p><Button onClick={stop.act}>{stop.does}</Button></div></>
+  return <>
+    {place.kind === 'all' ? <AllProjects {...{ state, actions, labels }} /> : <><header className="content-band"><h1>{title}</h1></header>
+      <div className="share-stage canvas-blank">{place.kind === 'home' ? <Button variant="primary" busy={actions.busy === 'project'} onClick={actions.createProject}>{t.addProject}</Button>
+        : <p>{t.later}</p>}</div></>}
+    {dialog}
+  </>
+}
+
+const MODE = 'voraMode'
+const starts = () => localStorage.getItem(MODE) === 'canvas'
+
+/**
+ * Which mode the shell is in and where each of them was left.
+ * @param {object} props
+ * @param {string} props.active Page the shell shows; the mode's own pages are `canvas`.
+ * @param {{ chatId?: string, partner?: boolean }} props.chat Conversation that is open.
+ * @param {(id: string, chatId?: string) => void} props.show Open a page of the shell, with this conversation.
+ */
+function useDesk({ active, chat, show }) {
+  const [mode, setMode] = useState(starts() ? 'canvas' : 'work')
+  const [place, setPlace] = useState({ kind: 'home' })
+  const [opened, setOpened] = useState(starts)
+  const work = useRef(null)
+  // A partner's page belongs to neither mode, so returning to one shows its own last page.
+  useEffect(() => {
+    if (mode === 'work' && active !== 'canvas' && chat.chatId && !(chat.partner && ['partners', 'workspace'].includes(active))) {
+      work.current = { active, chatId: chat.chatId }
+    }
+  }, [mode, active, chat.chatId, chat.partner])
+  function enter(next) {
+    localStorage.setItem(MODE, next)
+    setMode(next)
+    if (next === 'canvas') setOpened(true)
+  }
+  return {
+    mode, place, opened, enter,
+    go(next) { setPlace(next); enter('canvas'); show('canvas') },
+    change(next) {
+      enter(next)
+      if (next === 'canvas') show('canvas')
+      else show(work.current?.active ?? 'partners', work.current?.chatId)
+    },
+  }
+}
+
+export default { starts, useDesk, ModeSwitch, Rows, Projects, Page }

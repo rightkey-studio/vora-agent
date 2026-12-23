@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openState } from '../apps/host/state.mjs'
 import { createRegistry, arrange } from '../packages/plugin-sdk/index.mjs'
 import { migrateNavigation } from '../packages/client-api/navigation.mjs'
-import { checkSource } from './client.mjs'
+import { buildClient, checkSource } from './client.mjs'
 
 test('renderer rejects official UI, slots, theme fallbacks and replacement comboboxes', () => {
   for (const sample of ['window.__ModuleLoader__', 'ctx.assistantApps.register', 'var(--dsh-fg)', 'var(--dsw-bg)',
@@ -17,6 +17,15 @@ test('renderer rejects official UI, slots, theme fallbacks and replacement combo
     assert.throws(() => checkSource(path, ''), /Forbidden/)
   }
   checkSource('apps/client/main.jsx', '<Select />')
+})
+
+test('the 画布 mode is in a build only when asked for, and the desktop process can tell', async () => {
+  using temp = mkdtempDisposableSync(join(tmpdir(), 'vora-client-'))
+  for (const canvas of [true, false]) {
+    await buildClient(temp.path, { canvas })
+    assert.equal(readFileSync(join(temp.path, 'app.mjs'), 'utf8').includes('desktop/canvas/open'), canvas)
+    assert.equal(existsSync(join(temp.path, 'canvas-mode')), canvas)
+  }
 })
 
 test('page removal and stale disposers cannot unregister a replacement or notify a former subscriber', () => {
