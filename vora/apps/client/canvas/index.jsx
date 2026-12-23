@@ -9,9 +9,11 @@ import { shortcutLabel, useGeneral } from '../general/index.jsx'
 import { nativeMenuShortcut } from '../general/preferences.mjs'
 import { AllProjects } from './AllProjects.jsx'
 import { Assets } from './Assets.jsx'
+import { Featured } from './Featured.jsx'
 import { Picture } from './Picture.jsx'
 import { Home, emptyDraft } from './Home.jsx'
 import { Face } from './Tile.jsx'
+import { remake } from './cases.mjs'
 import { readCanvas } from './handover.mjs'
 import { createProjects } from './store.mjs'
 import { text } from './text.mjs'
@@ -189,13 +191,13 @@ function CanvasRow({ canvas, actions }) {
 const Failed = ({ text, retry, t }) => <p className="no-chats canvas-failed" role="alert">{text}<Button size="sm" onClick={retry}>{t.retry}</Button></p>
 /**
  * What stands in for the projects, or for a page that needs the account, with the one thing to do about it.
- * 精选 is open to everyone, and only 全部项目 and 新建画布 depend on the project list.
+ * Only 全部项目 and 新建画布 depend on the project list.
  */
 const stopOf = (t, phase, page) => ({
   guest: t.guest[page] && { say: t.guest[page], does: t.signIn, act: session.requestSignIn },
   // Signing out opens the sign-in stage again.
   expired: t.expired[page] && { say: t.expired[page], does: t.signAgain, act: session.signOut },
-  locked: t.locked[page] && { say: t.locked[page], page: t.locked.home, does: t.reopen, act: () => window.vora.request('desktop/relaunch', {}) },
+  locked: t.locked[page] && { say: t.locked[page], page: page === 'all' ? t.locked.home : t.locked[page], does: t.reopen, act: () => window.vora.request('desktop/relaunch', {}) },
   failed: ['all', 'home'].includes(page) && { say: page === 'all' ? t.failed : t.failedPage, page: t.failedPage, does: t.retry, act: projects.retry },
 })[phase]
 const Waiting = ({ rows }) => Array.from({ length: rows }, (_, index) => <span key={index} className="canvas-waiting" aria-hidden="true" />)
@@ -233,14 +235,27 @@ function Page({ lang, place, labels, visible, ...shell }) {
   const state = useProjects(visible)
   const [actions, dialog] = useActions(lang)
   const { t } = actions
+  const account = accountOf(useSyncExternalStore(session.subscribe, session.getSnapshot))
   const stop = actions.stop(place.kind)
   const title = { all: t.all, featured: t.featured }[place.kind]
-  if (place.kind === 'home') return <AvatarCache.Provider value={avatars}><Home {...{ lang, state, actions, visible, kept }} {...shell} />{dialog}</AvatarCache.Provider>
-  if (stop) return <><header className="content-band"><h1>{title}</h1></header>
-    <div className="share-stage canvas-blank"><p>{stop.page ?? stop.say}</p><Button onClick={stop.act}>{stop.does}</Button></div></>
+  // Opened once, 精选 keeps its filters and place in the list behind the other pages.
+  const featured = place.kind === 'featured' && !stop
+  const [opened, setOpened] = useState(false)
+  useEffect(() => { if (featured) setOpened(true) }, [featured])
+  function take(tile) {
+    const next = remake(draft.get(), tile)
+    localStorage.setItem('canvasDraft', next.text)
+    draft.set(next)
+    shell.go({ kind: 'home' })
+  }
+  const header = <header className="content-band"><h1>{title}</h1></header>
+  const page = place.kind === 'home' ? <AvatarCache.Provider value={avatars}><Home {...{ lang, state, actions, visible, kept }} {...shell} /></AvatarCache.Provider>
+    : stop ? <>{header}<div className="share-stage canvas-blank"><p>{stop.page ?? stop.say}</p><Button onClick={stop.act}>{stop.does}</Button></div></>
+    : place.kind === 'all' ? <AllProjects {...{ state, actions, labels }} />
+    : !account && <>{header}<div className="share-stage" /></>
   return <>
-    {place.kind === 'all' ? <AllProjects {...{ state, actions, labels }} /> : <><header className="content-band"><h1>{title}</h1></header>
-      <div className="share-stage canvas-blank"><p>{t.later}</p></div></>}
+    {(featured || opened) && account && <Featured key={account} {...{ lang, t }} hidden={!featured} visible={visible && featured} onTake={take} />}
+    {page}
     {dialog}
   </>
 }

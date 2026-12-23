@@ -24,9 +24,10 @@ export const subjectTile = ({ id, name, type, cover }) => ({ key: 'subject:' + i
 export const pictureTile = ({ id, subjectId, name, asset }) => ({ key: subjectId + ':' + id, name, type: 'image', asset, source: { subject_id: subjectId, item_id: id } })
 
 /** Draws a file again from what a message says about it. @returns {object | null} */
-export function assetOf({ kind, id, generation_id: generation, subject_id: subject, item_id: item, media_type: type }) {
+export function assetOf({ kind, id, generation_id: generation, subject_id: subject, item_id: item, case_id: work, file_id: file, media_type: type }) {
   const video = type === 'video'
   if (type === 'audio') return null
+  if (work && file) return { kind: 'case', id: work, file, video }
   if (subject && item) return { kind: 'character', id: subject, file: item, video }
   if (kind === 'upload') return { kind, id, file: id, video }
   if (kind === 'generation' && generation) return { kind, id: generation, file: id, video }

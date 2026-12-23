@@ -31,7 +31,7 @@ function setup(routes = {}) {
     assert.equal(options.redirect, 'error')
     const path = url.slice((origin + '/api/v1/vora').length), body = options.body && JSON.parse(options.body)
     seen.vora.push({ method: options.method, path, body, headers: options.headers })
-    if (path === '/access-urls') return json({ files: world.sign(body.items) })
+    if (path === '/access-urls' || path === '/case-files/access-urls') return json({ files: world.sign(body.items) })
     const route = routes[options.method + ' ' + path.split('?')[0]]
     assert(route, options.method + ' ' + path)
     return route(body, path)
@@ -97,6 +97,36 @@ test('A text is read by itself, and a subject brings its pictures, unnamed ones 
   const { pictures } = await world.call('canvas/subjects/read', { subjectId: 's1' })
   assert.deepEqual(pictures.map(item => [item.id, item.name]), [['i1', '定妆照'], ['i2', '侧脸']])
   assert.deepEqual(pictures[0].asset, { kind: 'character', id: 's1', file: 'i1', video: false })
+})
+
+test('A work of 精选 brings all its files, says what is missing in the other language and is asked for page by page', async () => {
+  const files = ids => ids.map(id => ({ file_id: id, content_type: 'image/png', width: 3, height: 4 }))
+  const row = { case_id: 'k', kind: 'image', title: '香水', cover_file_id: 'b', cover_crop: { x: 0, y: .1, w: 1, h: .5 }, author_name: '作者', likes: 3, liked: true,
+    works: [{ files: files(['a']), prompt: '一瓶{{香水}}', prompt_en: 'A {{perfume}}' }, { files: files(['b']), prompt: '' }] }
+  const world = setup({
+    'GET /cases': (_, path) => json({ cases: [row, { ...row, case_id: 'gone', cover_file_id: 'x' }, { ...row, case_id: 'empty', works: [] }], page: 1, total: path.includes('page=1&') ? 61 : 60 }),
+    'GET /case-taxonomy': () => json({ taxa: [{ type: 'industry', code: 'b', name: '乙', sort_order: 2, enabled: true, count: 1 }, { type: 'industry', code: 'a', name: '甲', name_en: 'A', sort_order: 1, enabled: true, count: 2 },
+      { type: 'industry', code: 'off', enabled: false }, { type: 'category', code: 'c', enabled: true }] }),
+    'PUT /cases/k/like': () => json({ case: { ...row, likes: 4 } }), 'DELETE /cases/k/favorite': () => json({ case: row }),
+  })
+  const { cases: [work, gone, ...rest], cursor } = await world.call('canvas/cases/list', { kind: 'image', keyword: ' 香水 ', favorites: true })
+  assert.deepEqual([rest, cursor], [[], '2'])
+  assert.deepEqual([work.title, work.works.map(item => item.prompt.en), work.works[1].files[0].asset], [{ zh: '香水', en: '香水' }, ['A {{perfume}}', ''], { kind: 'case', id: 'k', file: 'b', video: false }])
+  assert.deepEqual([work.cover, work.crop, gone.cover, gone.crop], ['b', { x: 0, y: .1, w: 1, h: .5 }, 'a', null], 'a cover that is no longer there takes its crop with it')
+  assert.equal((await world.call('canvas/cases/list', { kind: 'image', cursor: '2' })).cursor, null)
+  const asked = new URLSearchParams(world.seen.vora[0].path.split('?')[1])
+  assert.deepEqual([asked.get('keyword'), asked.get('favorites'), asked.get('page'), asked.has('industry'), asked.has('adult')], ['香水', '1', '1', false, false])
+  await assert.rejects(world.call('canvas/cases/list', { kind: 'image', cursor: 'x' }), { code: 'invalid-argument' })
+  assert.deepEqual((await world.call('canvas/cases/industries', { kind: 'image' })).industries, [{ code: 'a', name: { zh: '甲', en: 'A' }, count: 2 }, { code: 'b', name: { zh: '乙', en: '乙' }, count: 1 }])
+  assert.equal((await world.call('canvas/cases/like', { caseId: 'k', on: true })).case.likes, 4)
+  await world.call('canvas/cases/favorite', { caseId: 'k', on: false })
+})
+
+test('Files of published works are signed apart from the user’s own', async () => {
+  const world = setup()
+  await Promise.all([{ kind: 'case', id: 'k', file: 'a' }, upload('u')].map(async asset => (await open(world, pictureSource(asset, 512))).text()))
+  assert.deepEqual(world.seen.vora.map(item => [item.path, item.body.items]).sort(), [
+    ['/access-urls', [{ kind: 'upload', id: 'u', file_id: 'u', thumbnail_width: 512 }]], ['/case-files/access-urls', [{ kind: 'case', id: 'k', file_id: 'a', thumbnail_width: 512 }]]])
 })
 
 test('Signed addresses stay in the desktop process, and the ones a preview brings are used for its pictures', async () => {

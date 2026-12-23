@@ -42,6 +42,25 @@ const subject = dto => ({
   id: dto.character_id, name: text(dto.name), type: dto.type,
   cover: dto.cover ? { kind: 'character', id: dto.character_id, file: dto.cover.id, video: false } : null,
 })
+const words = (zh, en) => ({ zh: text(zh) || text(en), en: text(en) || text(zh) })
+const crop = box => box?.w > 0 && box.h > 0 ? { x: box.x || 0, y: box.y || 0, w: box.w, h: box.h } : null
+/** @returns {object | null} A work of 精选, or null for one without files. */
+function featured(dto) {
+  const works = list(dto.works).map(work => ({
+    prompt: words(work.prompt, work.prompt_en),
+    files: list(work.files).map(item => ({
+      asset: { kind: 'case', id: dto.case_id, file: item.file_id, video: text(item.content_type).startsWith('video/') }, width: number(item.width), height: number(item.height),
+    })),
+  })).filter(work => work.files.length)
+  if (!works.length) return null
+  const files = works.flatMap(work => work.files.map(item => item.asset.file))
+  const covered = files.includes(dto.cover_file_id)
+  return {
+    id: dto.case_id, kind: dto.kind, title: words(dto.title, dto.title_en), author: text(dto.author_name), works,
+    cover: covered ? dto.cover_file_id : files[0], crop: covered ? crop(dto.cover_crop) : null,
+    likes: number(dto.likes) ?? 0, liked: Boolean(dto.liked), favorited: Boolean(dto.favorited),
+  }
+}
 const node = ({ id, type, data = {} }) => ({
   id, type, title: text(data.title), text: text(data.text), asset: asset(data.asset, data.media_type === 'video'),
   width: number(data.width), height: number(data.height),
@@ -60,6 +79,10 @@ export function createCanvas({ account, ...transport }) {
   const vora = createVora({ account, ...transport })
   const pictures = createPictures({ vora, ...transport })
   const media = createMediaStreams(pictures, 'canvas')
+
+  const react = kind => async ({ caseId, on }, signal) => ({
+    case: featured((await vora.request('/cases/' + path(caseId) + '/' + kind, { method: on ? 'PUT' : 'DELETE', signal })).case),
+  })
 
   const actions = {
     async 'projects/list'(_, signal) {
@@ -125,6 +148,20 @@ export function createCanvas({ account, ...transport }) {
         id: item.id, subjectId, name: text(item.name) || text(section.name), asset: { kind: 'character', id: subjectId, file: item.id, video: false },
       }))) }
     },
+    // What is marked 18+ is left out by Vora unless it is asked for, and nothing here asks.
+    async 'cases/list'({ kind, industry, keyword, favorites, cursor }, signal) {
+      const page = Number(cursor ?? 1)
+      if (!Number.isInteger(page) || page < 1) throw failure('invalid-argument')
+      const answer = await vora.request('/cases' + query({ kind, industry, keyword: keyword?.trim(), favorites: favorites ? 1 : undefined, page, page_size: PAGE }), { signal })
+      return { cases: list(answer.cases).map(featured).filter(Boolean), cursor: page * PAGE < answer.total ? String(page + 1) : null }
+    },
+    async 'cases/industries'({ kind, keyword, favorites }, signal) {
+      const { taxa } = await vora.request('/case-taxonomy' + query({ counts: 1, kind, keyword: keyword?.trim(), favorites: favorites ? 1 : undefined }), { signal })
+      return { industries: list(taxa).filter(taxon => taxon.type === 'industry' && taxon.enabled).sort((a, b) => a.sort_order - b.sort_order)
+        .map(taxon => ({ code: taxon.code, name: words(taxon.name, taxon.name_en), count: number(taxon.count) ?? 0 })) }
+    },
+    'cases/like': react('like'),
+    'cases/favorite': react('favorite'),
   }
 
   async function addCanvas(projectId, clientToken, name, signal) {

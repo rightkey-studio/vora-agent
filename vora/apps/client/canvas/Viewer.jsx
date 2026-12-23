@@ -50,8 +50,9 @@ function Content({ tile, t }) {
  * @param {(key: string) => Element | null} props.origin Where a tile is drawn on the page.
  * @param {() => void} props.close
  * @param {React.ReactNode} [props.action] What can be done with the file.
+ * @param {React.ReactNode} [props.side] What is known about the file, beside it.
  */
-export function Viewer({ tiles, at, go, origin, close, action, t }) {
+export function Viewer({ tiles, at, go, origin, close, action, side: about, t }) {
   const index = tiles.findIndex(tile => tile.key === at)
   const tile = tiles[index]
   const content = useRef(null)
@@ -90,12 +91,13 @@ export function Viewer({ tiles, at, go, origin, close, action, t }) {
   const side = (by, icon, label, keys) => tiles[index + by] && <Tooltip label={label} keys={keys}><Button size="icon" className="canvas-viewer-step" data-by={by} aria-label={label} onClick={() => step(by)}><Icon name={icon} size={18} /></Button></Tooltip>
   return <Modal.Root open onOpenChange={leave}><Modal.Portal>
     <Modal.Overlay className="vora-scrim canvas-viewer-scrim" />
-    <Modal.Content ref={content} className="canvas-viewer" aria-describedby={undefined} onKeyDown={onKeyDown}
+    <Modal.Content ref={content} className="canvas-viewer" data-side={about ? '' : undefined} aria-describedby={undefined} onKeyDown={onKeyDown}
       onOpenAutoFocus={event => { event.preventDefault(); content.current.focus() }}>
       <header><Modal.Title>{tile.name}</Modal.Title>
         {action}
         <Tooltip label={t.close} side="bottom" keys={['Esc']}><Button size="icon" variant="ghost" aria-label={t.close} onClick={leave}><Icon name="close" size={16} /></Button></Tooltip></header>
       <div key={tile.key} className="canvas-viewer-stage" onClick={event => { if (event.target === event.currentTarget) leave() }}><Content tile={tile} t={t} /></div>
+      {about}
       {side(-1, 'chevronLeft', t.previous, ['←'])}
       {side(1, 'chevronRight', t.next, ['→'])}
     </Modal.Content>

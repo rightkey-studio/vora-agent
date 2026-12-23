@@ -1,0 +1,75 @@
+/* 精选: one row of filters in the band, then a wall of pictures or a grid of videos. */
+.canvas-page > :is(.canvas-featured-band[data-away],.canvas-away) { display:none }
+.canvas-featured-band { container:canvas-band/inline-size }
+.canvas-featured-band > :is(h1,.vora-segmented) { flex:none }
+.canvas-industries { display:flex; flex:0 1 auto; gap:2px; min-width:0; overflow-x:auto; scrollbar-width:none }
+.canvas-industries[data-more=end] { mask-image:linear-gradient(to left,transparent,#000 24px) }
+.canvas-industries > .vora-button { flex:none; color:var(--vora-muted); white-space:nowrap }
+.canvas-industries > .vora-button:is(:hover,[aria-pressed=true]) { color:var(--vora-ink) }
+.canvas-industries > .vora-button[aria-pressed=true] { background:var(--vora-selected) }
+.canvas-industries small { color:var(--vora-faint); font-size:var(--vora-caption); font-variant-numeric:tabular-nums }
+.canvas-industry.vora-select { display:none }
+.canvas-featured-band .canvas-band-end { flex:0 1 240px }
+.canvas-featured-band .canvas-band-end .vora-input { flex:1 1 200px }
+.canvas-only[aria-pressed=true] { background:var(--vora-selected); color:var(--vora-ink) }
+:is(.canvas-only,.canvas-case-tools .vora-button,.canvas-about .vora-button)[aria-pressed=true] svg * { fill:currentColor }
+@container canvas-band (width < 760px) { .canvas-industries { display:none } .canvas-industry.vora-select { display:inline-flex; flex:none } }
+
+.canvas-featured .vora-scroll-view > div { display:block!important; height:auto }
+.canvas-cases ul, ul.canvas-cases { margin:0; padding:0; list-style:none }
+.canvas-cases { transition:opacity var(--vora-duration-feedback) }
+.canvas-cases[data-kind=image] { display:flex; gap:4px; padding:12px 12px 0 }
+.canvas-cases[data-kind=image] > ul { display:flex; flex:1 1 0; flex-direction:column; gap:4px; min-width:0 }
+ul.canvas-cases[data-kind=video] { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr)); gap:20px 16px; padding:20px 20px 0 }
+.canvas-case { position:relative; min-width:0 }
+.canvas-case-open { display:block; width:100%; min-height:0; padding:0; border:0; background:none; color:var(--vora-ink); font:inherit; text-align:left; cursor:pointer }
+.canvas-case .canvas-face { aspect-ratio:var(--ratio) }
+.canvas-case .canvas-face > :is(img,video) { object-position:50% 50% }
+.canvas-case-open:hover .canvas-face > :is(img,video) { filter:brightness(1.08) }
+.canvas-case[data-kind=video] .canvas-face { border-radius:var(--vora-radius-card) }
+.canvas-case-name { display:grid; gap:2px; padding-top:8px }
+.canvas-case-name > * { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.canvas-case-name b { font-weight:500 }
+.canvas-case-name small { min-height:1.4em; color:var(--vora-muted); font-size:var(--vora-caption) }
+.canvas-case-by { position:absolute; inset:auto 0 0; display:flex; justify-content:space-between; gap:12px; padding:32px 12px 10px; border-radius:0 0 var(--vora-radius-button) var(--vora-radius-button); background:linear-gradient(transparent,color-mix(in srgb,var(--vora-frame) 64%,transparent)); color:var(--vora-on-media); font-size:var(--vora-caption); transition:opacity var(--vora-duration-feedback) }
+.canvas-case-by > span:first-child { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.canvas-case-by > span + span { display:inline-flex; align-items:center; gap:4px; flex:none; font-variant-numeric:tabular-nums }
+.canvas-case-tools { position:absolute; top:8px; right:8px; display:flex; gap:6px; transition:opacity var(--vora-duration-feedback) }
+.canvas-case-tools .vora-button { height:28px; min-height:28px; border-radius:var(--vora-radius-full) }
+.canvas-case-tools .vora-button[data-size=icon] { width:28px; background:var(--vora-elevate) }
+.canvas-case-tools .vora-button[data-size=icon]:hover { background:color-mix(in srgb,var(--vora-ink) 12%,var(--vora-elevate)) }
+.canvas-case:not(:hover) > .canvas-case-tools:not(:has(:focus-visible)), .canvas-case:not(:hover) .canvas-case-by { opacity:0 }
+.canvas-case-waiting { aspect-ratio:3/4; border-radius:var(--vora-radius-button); background:var(--vora-hover); animation:canvas-breathe 1.6s ease-in-out infinite alternate }
+.canvas-cases[data-kind=video] > .canvas-case-waiting { aspect-ratio:16/9; border-radius:var(--vora-radius-card) }
+
+/* The viewer with what is known about a work beside it. */
+.canvas-viewer[data-side] { --side:340px; grid-template-columns:minmax(0,1fr) var(--side) }
+.canvas-viewer[data-side] > header { grid-column:1/3 }
+.canvas-viewer[data-side] > .canvas-viewer-step[data-by="1"] { right:calc(var(--side) + 16px) }
+.canvas-about { display:flex; flex-direction:column; gap:12px; min-height:0; margin:0 12px 12px 0; padding:20px; border-radius:var(--vora-radius-card); background:var(--vora-elevate); box-shadow:inset 0 0 0 1px var(--vora-edge-card) }
+.canvas-about > small { color:var(--vora-muted); font-size:var(--vora-caption) }
+.canvas-about-files { display:grid; flex:none; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; max-height:180px; overflow-y:auto; scrollbar-width:none }
+.canvas-about-files > button { min-height:0; padding:0; border:0; border-radius:var(--vora-radius-sm); background:none; cursor:pointer }
+.canvas-about-files .canvas-face { border-radius:var(--vora-radius-sm) }
+.canvas-about-files .canvas-face > small { display:none }
+.canvas-about-files > button:not([aria-current],:hover) { opacity:.5 }
+.canvas-about > header { display:flex; align-items:center; justify-content:space-between; min-height:28px }
+.canvas-about h3 { margin:0; font-size:var(--vora-text); font-weight:500 }
+.canvas-about-prompt { flex:1; min-height:0; margin:0; color:var(--vora-muted) }
+.canvas-about-prompt.vora-scroll .vora-scroll-view > div { display:block!important; height:auto }
+.canvas-about-prompt p { margin:0; line-height:1.7; white-space:pre-wrap; overflow-wrap:anywhere; user-select:text }
+.canvas-about mark { padding:1px 4px; border-radius:var(--vora-radius-xs); background:var(--vora-selected); color:var(--vora-ink) }
+.canvas-about > footer { display:flex; gap:8px }
+.canvas-about > footer > .vora-button { height:36px; min-height:36px }
+.canvas-about > footer > .vora-button[data-size=icon] { width:36px }
+.canvas-about > footer > .vora-button:first-child { flex:1 }
+.canvas-about-like { font-variant-numeric:tabular-nums }
+@media (width < 820px) {
+  .canvas-viewer[data-side] { --side:0px; grid-template:var(--vora-band) minmax(0,1fr) minmax(0,40%) / minmax(0,1fr) }
+  .canvas-viewer[data-side] > header { grid-column:1 }
+  .canvas-viewer[data-side] > .canvas-viewer-step { top:32% }
+  .canvas-about { margin:0 12px 12px }
+}
+:root[data-motion=reduced] :is(.canvas-cases,.canvas-case-tools,.canvas-case-by) { transition:none }
+:root[data-motion=reduced] .canvas-case-waiting { animation:none }
+@media (prefers-reduced-motion:reduce) { .canvas-cases, .canvas-case-tools, .canvas-case-by { transition:none } .canvas-case-waiting { animation:none } }

@@ -11,13 +11,15 @@ const name = value => typeof value === 'string' && value.trim().length > 0 && va
 const keyword = value => typeof value === 'string' && value.length <= 100 && !value.includes('\0')
 const cursor = value => typeof value === 'string' && /^[\w=+/-]{1,512}$/u.test(value)
 const choice = (...values) => value => values.includes(value)
+const flag = value => typeof value === 'boolean'
+const caseKind = choice('image', 'video')
 const stream = shape({ streamId: value => typeof value === 'string' && /^[a-f0-9]{32}$/u.test(value) })
 
 /** Picture widths Vora scales to. Every other size is the original file. */
 export const pictureWidths = [256, 512, 1024, 2048, 4096]
 const width = value => pictureWidths.includes(value)
 
-const picture = /^\/canvas-media\/(upload|generation|character)\/([A-Za-z0-9_-]{1,64})\/([A-Za-z0-9_-]{1,64})\/(256|512|1024|2048|4096|file)$/u
+const picture = /^\/canvas-media\/(upload|generation|character|case)\/([A-Za-z0-9_-]{1,64})\/([A-Za-z0-9_-]{1,64})\/(256|512|1024|2048|4096|file)$/u
 
 /**
  * Where a page shows a cloud picture or video. The address names the file for good; the Host signs and reads it.
@@ -52,6 +54,10 @@ export const canvasOperations = {
   'canvas/folders/items': shape({ folderId: id }, { cursor }),
   'canvas/subjects/list': shape({}, { type: choice('character', 'scene', 'prop', 'style'), keyword, cursor }),
   'canvas/subjects/read': shape({ subjectId: id }),
+  'canvas/cases/list': shape({ kind: caseKind }, { industry: id, keyword, favorites: flag, cursor }),
+  'canvas/cases/industries': shape({ kind: caseKind }, { keyword, favorites: flag }),
+  'canvas/cases/like': shape({ caseId: id, on: flag }),
+  'canvas/cases/favorite': shape({ caseId: id, on: flag }),
   'canvas/media/open': shape({ path: value => readPictureSource(value) !== null },
     { range: value => typeof value === 'string' && /^bytes=(?:\d{1,15}-\d{0,15}|-\d{1,15})$/u.test(value) }),
   'canvas/media/read': stream,
@@ -72,6 +78,10 @@ export const canvasExamples = {
   'canvas/folders/items': { folderId: 'f1' },
   'canvas/subjects/list': { type: 'character' },
   'canvas/subjects/read': { subjectId: 's1' },
+  'canvas/cases/list': { kind: 'image', industry: 'ecommerce', favorites: true, cursor: '2' },
+  'canvas/cases/industries': { kind: 'video', keyword: '香水' },
+  'canvas/cases/like': { caseId: 'k1', on: true },
+  'canvas/cases/favorite': { caseId: 'k1', on: false },
   'canvas/media/open': { path: '/canvas-media/upload/u1/u1/512' },
   'canvas/media/read': { streamId: 'a'.repeat(32) },
   'canvas/media/close': { streamId: 'a'.repeat(32) },

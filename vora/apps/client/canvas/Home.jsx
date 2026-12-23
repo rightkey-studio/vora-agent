@@ -24,7 +24,7 @@ const request = window.vora.request
 const deliver = createDelivery(request)
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 
-export const emptyDraft = () => ({ text: localStorage.getItem('canvasDraft') ?? '', files: [], images: [], references: [] })
+export const emptyDraft = () => ({ text: localStorage.getItem('canvasDraft') ?? '', files: [], images: [], references: [], select: null, taken: null })
 
 function useSize(ref) {
   const [size, setSize] = useState({ width: 860, height: 380 })
@@ -236,7 +236,7 @@ export function Home({ lang, state, actions, visible, kept, go, openChat, manage
       await deliver({ chatId: partner.id, text: withCanvas(text, { name, url: canvas.url }, lang, references),
         ...(files.length && { files: files.map(withoutMeta) }), ...(images.length && { images: images.map(withoutMeta) }) })
       made.current = null
-      change({ text: '', files: [], images: [], references: [] })
+      change({ text: '', files: [], images: [], references: [], taken: null })
       openChat(partner.id)
     } catch { notify(made.current ? t.notSent : t.error) }
     finally { setSending(false) }
@@ -265,6 +265,17 @@ export function Home({ lang, state, actions, visible, kept, go, openChat, manage
     requestAnimationFrame(() => { input.current?.focus(); input.current?.setSelectionRange(at + added.length, at + added.length) })
   }
   useEffect(() => { if (visible && !document.querySelector('[role="dialog"]')) input.current?.focus({ preventScroll: true }) }, [visible])
+
+  // The partner arrives after the page and brings another input, which takes over from the one just removed.
+  const here = Boolean(partner)
+  useEffect(() => { if (visible && here && document.activeElement === document.body) input.current?.focus({ preventScroll: true }) }, [here])
+  // 做同款 leaves the first part to replace selected, in the input that stays.
+  useEffect(() => {
+    if (!visible || !draft.select || !here) return
+    const { start, end } = draft.select
+    change({ select: null })
+    requestAnimationFrame(() => { input.current?.setSelectionRange(start, end); input.current?.focus() })
+  }, [visible, draft.select, here])
 
   // The dots and the stage's edge light up around the pointer, and the rays lean towards it.
   function follow(event) {
@@ -306,7 +317,7 @@ export function Home({ lang, state, actions, visible, kept, go, openChat, manage
           <input hidden type="file" multiple ref={chooser} onChange={event => { attach([...event.target.files]); event.target.value = '' }} />
           <Composer id="canvas-draft" ref={input} lang={lang} chatId={partner?.id} InputComponent={SuggestingInput} value={draft.text} disabled={sending}
             placeholder={project ? t.askIn(who, project.name) : t.askNew(who)} sendLabel={t.send} sendDisabled={empty || !ready || !partner || !guest && (Boolean(trouble) || modelMissing)}
-            expandLabel={t.expand} shrinkLabel={t.shrink} onChange={text => change({ text })} onSend={send} onNotice={notify}
+            expandLabel={t.expand} shrinkLabel={t.shrink} onChange={text => change({ text, select: null })} onSend={send} onNotice={notify}
             onMention={target => setMention({ id: Date.now(), target })}
             onKeyDownCapture={event => {
               if (preferences.sendKey === 'modEnter' && event.key === 'Enter' && !event.shiftKey && !event.metaKey && !event.ctrlKey &&
