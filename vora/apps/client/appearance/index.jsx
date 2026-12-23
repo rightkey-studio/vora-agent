@@ -10,7 +10,7 @@ import './appearance.css'
 
 const labels = {
   zh: {
-    theme: '外观', light: '浅色', dark: '深色', system: '跟随系统', font: '文字大小', help: '适用于界面和会话', standard: '默认',
+    theme: '外观', light: '浅色', dark: '深色', system: '跟随系统', font: '文字大小', help: '适用于界面和对话', standard: '默认',
     palette: { light: '浅色配色', dark: '深色配色' }, background: '背景色', foreground: '前景色', accent: '强调色', picker: '选择', restore: '重置',
     warning: '前景色和背景色对比度较低，文字可能难以辨认。', invalid: '请输入六位十六进制颜色，例如 #181818',
     reset: '恢复默认', wallpaper: '壁纸',

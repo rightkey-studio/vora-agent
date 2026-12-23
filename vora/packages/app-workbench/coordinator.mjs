@@ -4,7 +4,7 @@ import { ADVICE_PROMPT_VERSION, generateAdvice, generateMotto, ModelUnavailableE
 const GENERATION_TIMEOUT = 120_000
 const MAX_TITLE = 200
 const MAX_BODY = 100_000
-// workbenchCapture v2 is called when the user clicks「投递到工作台」in the
+// workbenchCapture v2 is called when the user clicks「转入任务」in the
 // content operations library, so it is a human action from that app's interface.
 const CAPTURE_ACTOR = Object.freeze({ kind: 'human', ref: 'dsh-content', source: { kind: 'social-library' } })
 const GENERATORS = {
@@ -17,7 +17,7 @@ export function failure(error) {
     return { ok: false, error: { code: 'bad-request', message: error.message, details: canonical({ ...error.details, domainCode: error.code, issues: [] }) } }
   }
   console.error('[app-workbench] internal command failure:', error)
-  return { ok: false, error: { code: 'command-error', message: '工作台内部操作失败', details: { issues: [] } } }
+  return { ok: false, error: { code: 'command-error', message: '「任务」内部操作失败', details: { issues: [] } } }
 }
 
 function captureUrl(value, name) {
@@ -62,7 +62,7 @@ export function captureInput(payload) {
       closedObject(block, ['type', 'url'], name)
       urls.push(captureUrl(block.url, `${name}.url`))
     } else {
-      fail('bad-request', `${name} 只能是 text 或 url；工作台只保存正文和链接`)
+      fail('bad-request', `${name} 只能是 text 或 url；只保存正文和链接`)
     }
   })
   if (texts.length === 0 && urls.length === 0) fail('bad-request', '投递内容不能为空')
@@ -100,7 +100,7 @@ export class WorkbenchCoordinator {
   }
 
   assertOpen() {
-    if (this.lifetime.signal.aborted) throw new WorkbenchError('unavailable', '工作台已停用')
+    if (this.lifetime.signal.aborted) throw new WorkbenchError('unavailable', '「任务」已停用')
   }
 
   capture(payload) {

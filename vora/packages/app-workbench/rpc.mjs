@@ -161,7 +161,7 @@ export class WorkbenchRpc {
         return workbench.updateChecklistItem({ ...input, done: boolean(input.done, 'done') }, humanActor(endpoint))
       }
       default:
-        fail('bad-request', `未知工作台 endpoint：${endpoint}`)
+        fail('bad-request', `未知 endpoint：${endpoint}`)
     }
   }
 }
@@ -174,7 +174,7 @@ export function createRpcHandler(rpc) {
       signal?.throwIfAborted()
       return { ok: true, value }
     } catch (error) {
-      if (signal?.aborted) return { ok: false, error: { code: 'aborted', message: '工作台请求已取消', details: { issues: [] } } }
+      if (signal?.aborted) return { ok: false, error: { code: 'aborted', message: '请求已取消', details: { issues: [] } } }
       return failure(error)
     }
   }

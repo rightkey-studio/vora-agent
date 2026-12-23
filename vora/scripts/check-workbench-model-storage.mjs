@@ -73,12 +73,12 @@ ensureWorkbenchRoot(); const { db } = resolveWorkbenchPaths(); new WorkbenchStor
     const after = listing(directory).filter((file) => !(probed && file.endsWith('-shm'))).map((file) => [file, digest(join(directory, file))])
     assert.deepEqual(after, before, `${name}: files unchanged`)
   }
-  refuse('legacy-organizer', (path) => copyFileSync(legacy, path), /不是工作台数据库/)
+  refuse('legacy-organizer', (path) => copyFileSync(legacy, path), /不是「任务」的数据库/)
   refuse('foreign-rollback', (path) => {
     const db = new DatabaseSync(path)
     db.exec('CREATE TABLE notes (body TEXT); INSERT INTO notes VALUES (\'x\')')
     db.close()
-  }, /不是工作台数据库/)
+  }, /不是「任务」的数据库/)
   const pendingWal = (statements) => (path) => {
     const db = new DatabaseSync(path)
     db.exec(`PRAGMA journal_mode = WAL; PRAGMA wal_autocheckpoint = 0; ${statements}`)
@@ -91,24 +91,24 @@ ensureWorkbenchRoot(); const { db } = resolveWorkbenchPaths(); new WorkbenchStor
     rmSync(`${path}.copy`)
     rmSync(`${path}.copy-wal`)
   }
-  refuse('foreign-wal-pending', pendingWal("CREATE TABLE notes (body TEXT); INSERT INTO notes VALUES ('x')"), /不是工作台数据库/, { probed: true })
+  refuse('foreign-wal-pending', pendingWal("CREATE TABLE notes (body TEXT); INSERT INTO notes VALUES ('x')"), /不是「任务」的数据库/, { probed: true })
   refuse('legacy-wal-pending', (path) => {
     copyFileSync(legacy, path)
     pendingWal("INSERT INTO items VALUES ('pending')")(path)
     assert.ok(lstatSync(`${path}-wal`).size > 0)
-  }, /不是工作台数据库/)
+  }, /不是「任务」的数据库/)
   refuse('newer-version', (path) => {
     new WorkbenchStore(path).close()
     const db = new DatabaseSync(path)
-    db.exec('PRAGMA user_version = 6')
+    db.exec('PRAGMA user_version = 7')
     db.close()
-  }, /版本 6 高于当前支持版本 5/)
+  }, /版本 7 高于当前支持版本 6/)
   refuse('foreign-application', (path) => {
     const db = new DatabaseSync(path)
     db.exec('PRAGMA application_id = 42')
     db.close()
-  }, /不是工作台数据库/)
-  refuse('not-sqlite', (path) => writeFileSync(path, 'just text, not a database at all '.repeat(10)), /不是工作台数据库/)
+  }, /不是「任务」的数据库/)
+  refuse('not-sqlite', (path) => writeFileSync(path, 'just text, not a database at all '.repeat(10)), /不是「任务」的数据库/)
   refuse('symlink', (path) => {
     copyFileSync(legacy, `${path}.target`)
     symlinkSync(`${path}.target`, path)
@@ -148,7 +148,7 @@ ensureWorkbenchRoot(); const { db } = resolveWorkbenchPaths(); new WorkbenchStor
   wb.store.db.exec('PRAGMA foreign_keys = OFF; DROP TABLE executors; DROP TABLE cycle_drafts; ALTER TABLE work_items DROP COLUMN started_at; PRAGMA user_version = 1')
   wb.store.close()
   wb = workbench(v1, Date.UTC(2026, 9, 28, 2))
-  assert.equal(wb.store.one('PRAGMA user_version').user_version, 5)
+  assert.equal(wb.store.one('PRAGMA user_version').user_version, 6)
   assert.equal(wb.listDefinitions().spaces.length, 1, 'without triage items the upgrade adds no space')
   assert.equal(wb.listDefinitions().executors.length, 6, 'the upgrade seeds the executors')
   assert.deepEqual(wb.listItems({}).items.map((item) => [item.title, item.startedAt]).toSorted(), [['做过又放回', startedBefore], ['升级前', null]], 'the upgrade derives start times from the audit')
@@ -166,7 +166,7 @@ ensureWorkbenchRoot(); const { db } = resolveWorkbenchPaths(); new WorkbenchStor
   wb.store.db.exec(`PRAGMA foreign_keys = OFF; UPDATE work_items SET executor = 'agent' WHERE executor = 'dsh'; ${legacyItems} INSERT INTO work_items_next SELECT * FROM work_items; DROP TABLE work_items; ALTER TABLE work_items_next RENAME TO work_items; ${WORK_ITEM_INDEXES} DROP TABLE executors; PRAGMA user_version = 4`)
   wb.store.close()
   wb = workbench(v4, Date.UTC(2026, 9, 29, 2))
-  assert.equal(wb.store.one('PRAGMA user_version').user_version, 5)
+  assert.equal(wb.store.one('PRAGMA user_version').user_version, 6)
   const upgraded = wb.getItem({ itemId: theirs.id }).item
   assert.deepEqual([upgraded.executor, upgraded.version, upgraded.verificationRequired], ['external', theirs.version + 1, true], 'agent items move to「外部 Agent」and still need verification')
   assert.deepEqual([wb.getItem({ itemId: mine.id }).item.executor, wb.getItem({ itemId: mine.id }).item.version], ['me', mine.version], 'items of「我」are untouched')
@@ -175,6 +175,24 @@ ensureWorkbenchRoot(); const { db } = resolveWorkbenchPaths(); new WorkbenchStor
   assert.throws(() => wb.store.run("UPDATE work_items SET executor = 'agent' WHERE id = ?", mine.id), /FOREIGN KEY/, 'an unknown executor is refused by the database')
   assert.equal(wb.updateItem({ itemId: mine.id, expectedVersion: mine.version, patch: { executor: 'codex' } }, ui).item.executor, 'codex', 'the old CHECK is gone')
   wb.store.close()
+
+  // --- upgrade: version 5 called the ordinary type「任务」---------------------
+  for (const [file, prepare, names, version] of [
+    ['v5-seeded', '', ['普通', '缺陷'], 2],
+    ['v5-renamed-by-user', "UPDATE work_item_types SET name = '杂事' WHERE id = 'task';", ['杂事', '缺陷'], 1],
+    ['v5-name-taken', "INSERT INTO work_item_types (id, name, base, builtin, enabled, require_verification, created_at, updated_at) VALUES ('own', '普通', 'normal', 0, 1, 0, 1, 1);", ['任务', '缺陷', '普通'], 1],
+  ]) {
+    const v5 = join(root, `${file}.sqlite`)
+    wb = workbench(v5, Date.UTC(2026, 9, 28, 2))
+    wb.store.db.exec(`UPDATE work_item_types SET name = '任务' WHERE id = 'task'; ${prepare} PRAGMA user_version = 5`)
+    wb.store.close()
+    wb = workbench(v5, Date.UTC(2026, 9, 29, 2))
+    const types = wb.listDefinitions().types
+    assert.deepEqual(types.map((type) => type.name).toSorted(), names.toSorted(), file)
+    assert.equal(types.find((type) => type.id === 'task').version, version, file)
+    assert.equal(Number(wb.store.one("SELECT COUNT(*) AS count FROM audit_events WHERE operation = 'rename-plain'").count), version - 1, file)
+    wb.store.close()
+  }
 
   // Deterministic interleaving: a pending WAL leaves the file header undecided,
   // so opening probes it; another process initializes the file right after the

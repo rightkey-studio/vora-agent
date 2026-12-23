@@ -91,9 +91,9 @@ function dependencies(wb, itemId) {
 export function addDependencyInTransaction(wb, itemId, dependsOnRef, actor, now) {
   const item = findItem(wb, itemId)
   const targetId = resolveItemId(wb, dependsOnRef)
-  if (targetId === item.id) fail('bad-request', '工作项不能依赖自己')
+  if (targetId === item.id) fail('bad-request', '任务不能依赖自己')
   const target = findItem(wb, targetId, { includeDeleted: true })
-  if (target.deletedAt !== null) fail('conflict', `依赖的工作项 ${target.key} 已删除`)
+  if (target.deletedAt !== null) fail('conflict', `依赖的任务 ${target.key} 已删除`)
   if (wb.store.one('SELECT 1 FROM dependencies WHERE item_id = ? AND depends_on_id = ?', item.id, targetId)) fail('conflict', '依赖已存在')
   if (reaches(wb, targetId, item.id)) fail('dependency-cycle', `依赖会成环：${target.key} 已经直接或间接依赖 ${item.key}`)
   const before = dependencies(wb, item.id)

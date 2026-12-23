@@ -6437,7 +6437,7 @@ var SECTION_ICONS = {
 }, PLUGIN_TITLES = {
   assistant: "\u4E2A\u4EBA\u52A9\u7406",
   "dsh-call": "\u8BED\u97F3\u901A\u8BDD",
-  "dsh-workbench": "\u5DE5\u4F5C\u53F0",
+  "dsh-workbench": "\u4EFB\u52A1",
   "dsh-content": "\u5185\u5BB9\u8FD0\u8425",
   "dsh-health": "\u5065\u8EAB\u996E\u98DF",
   "dsh-news": "\u8D44\u8BAF\u70ED\u70B9",

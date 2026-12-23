@@ -1,6 +1,6 @@
 // "DSWB"; differs from the old organizer database on purpose.
 export const APPLICATION_ID = 0x44535742
-export const SCHEMA_VERSION = 5
+export const SCHEMA_VERSION = 6
 
 const DATE = "GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'"
 
@@ -338,7 +338,7 @@ CREATE VIRTUAL TABLE work_item_search USING fts5(
 `
 
 export const BUILTIN_TYPES = [
-  { id: 'task', name: '任务', base: 'normal', requireVerification: false },
+  { id: 'task', name: '普通', base: 'normal', requireVerification: false },
   { id: 'issue', name: '缺陷', base: 'issue', requireVerification: true },
 ]
 

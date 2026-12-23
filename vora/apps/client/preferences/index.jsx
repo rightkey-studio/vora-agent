@@ -12,8 +12,8 @@ const labels = {
   zh: {
     ...zh, changes: '更新日志', version: '当前版本',
     fail: '读取设置失败，请重试。', saveFailed: '保存失败。请检查配置是否已更改，重新打开设置后重试。',
-    presets: 'Agent 预设', custom: '自定义', active: '新任务默认',
-    instruction: '决定新任务里 Agent 的工具和工作方式',
+    presets: 'Agent 预设', custom: '自定义', active: '新对话默认',
+    instruction: '决定新对话里 Agent 的工具和工作方式',
     select: '设为默认', broken: '加载失败', usage: '用法', colon: '：', view: '查看配置', dismiss: '关闭',
     modes: {
       standard: ['标准模式', '处理代码、文件和资料，适合大多数任务。Agent 会按需使用检索、编辑和终端等工具。', '给出项目目录和具体目标，例如整理一份代码修改清单。'],
@@ -25,7 +25,7 @@ const labels = {
   en: {
     ...en, changes: 'Changelog', version: 'Current version',
     fail: 'Could not load settings. Try again.', saveFailed: 'Could not save. Check for changes and reopen settings.',
-    presets: 'Agent presets', custom: 'Custom', active: 'New task default',
+    presets: 'Agent presets', custom: 'Custom', active: 'New chat default',
     instruction: 'The tools and workflow of the agent in new tasks',
     select: 'Set default', broken: 'Failed to load', usage: 'Usage', colon: ': ', view: 'View configuration', dismiss: 'Close',
     modes: {

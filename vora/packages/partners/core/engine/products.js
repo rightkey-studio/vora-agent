@@ -1,7 +1,7 @@
 import { PartnerError } from '../partners/errors.js'
 import { readBundledSkill } from '../partners/skills.js'
 
-// What the built-in Apps and product plugins (工作台, 本地生成, 健身饮食) give
+// What the built-in Apps and product plugins (任务, 本地生成, 健身饮食) give
 // every partner: tools and the skills that teach them, in engine-neutral form.
 // They join a partner's sessions on whichever engine runs them, unless the
 // user switched the App off for that partner (capabilities.js); a task has
@@ -60,7 +60,7 @@ export class ProductCapabilities {
   }
 
   /**
-   * @param {string} owner - the product's name as the user knows it (工作台).
+   * @param {string} owner - the product's name as the user knows it (任务).
    * @param {{ id?: string, description?: string, tools?: ProductTool[], skills?: string[] }} capabilities - `id` is what a
    *   partner's switch is stored by, the name when a product gives none; `description` says in one line what a partner can
    *   do with it; `skills` are bundle directories.

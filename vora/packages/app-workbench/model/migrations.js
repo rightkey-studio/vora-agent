@@ -2,7 +2,7 @@ import { SYSTEM_ACTOR } from './actor.js'
 import { CYCLE_DRAFTS, EXECUTORS, resolutionsTable, SEEDED_EXECUTORS, STARTED_AT, WORK_ITEM_INDEXES, workItemsTable } from './schema.js'
 import { json } from './validate.js'
 
-const INBOX = { key: 'INBOX', name: '收集箱', brief: '工作台取消待分拣时，原待分拣项移到这里。' }
+const INBOX = { key: 'INBOX', name: '收集箱', brief: '取消待分拣时，原待分拣项移到这里。' }
 
 function inboxKey(spaces) {
   const taken = new Set(spaces.map((space) => space.key))
@@ -63,6 +63,18 @@ export function adoptLegacyExecutors({ workItems }, { now, id }) {
   return { executors: seededExecutorRows(now), workItems: adopted, auditEvents }
 }
 
+// Before version 6 the ordinary type was called「任务」, which is now what every
+// item is called. A name the user chose, for it or for another type, stays.
+export function renamePlainType({ workItemTypes }, { now, id }) {
+  const plain = workItemTypes.find((row) => row.id === 'task' && row.name === '任务')
+  if (plain === undefined || workItemTypes.some((row) => row.name === '普通')) return { workItemTypes, auditEvents: [] }
+  const renamed = { ...plain, name: '普通', version: plain.version + 1, updated_at: now }
+  return {
+    workItemTypes: workItemTypes.map((row) => (row === plain ? renamed : row)),
+    auditEvents: [auditRow(id(), 'type', plain.id, 'rename-plain', { name: plain.name }, { name: renamed.name }, now)],
+  }
+}
+
 function insertRows(db, table, rows) {
   if (rows.length === 0) return
   const columns = db.prepare(`SELECT name FROM pragma_table_info('${table}') ORDER BY cid`).all().map((row) => row.name)
@@ -102,10 +114,19 @@ function nameExecutors(db, context) {
   insertRows(db, 'audit_events', upgraded.auditEvents)
 }
 
+function namePlainType(db, context) {
+  const { workItemTypes, auditEvents } = renamePlainType({ workItemTypes: db.prepare('SELECT * FROM work_item_types ORDER BY rowid').all().map((row) => ({ ...row })) }, context)
+  if (auditEvents.length === 0) return
+  const { id, name, version, updated_at: updatedAt } = workItemTypes.find((row) => row.id === 'task')
+  db.prepare('UPDATE work_item_types SET name = ?, version = ?, updated_at = ? WHERE id = ?').run(name, version, updatedAt, id)
+  insertRows(db, 'audit_events', auditEvents)
+}
+
 // Each entry upgrades a database from the version before it.
 export const MIGRATIONS = [
   [2, (db) => db.exec(CYCLE_DRAFTS)],
   [3, (db) => db.exec(STARTED_AT)],
   [4, retireTriage],
   [5, nameExecutors],
+  [6, namePlainType],
 ]

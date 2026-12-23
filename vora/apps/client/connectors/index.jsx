@@ -12,7 +12,7 @@ import './connectors.css'
 
 const labels = {
   zh: {
-    builtin: '内置', custom: '自定义', customHint: '添加后伙伴都能使用，对话和项目会话除外', add: '添加', empty: '还没有添加连接器', loading: '读取中', retry: '重试',
+    builtin: '内置', custom: '自定义', customHint: '添加后伙伴都能使用，没有伙伴的对话除外', add: '添加', empty: '还没有添加连接器', loading: '读取中', retry: '重试',
     connect: '连接', disconnect: '断开', signIn: '登录', fill: '填写密钥', renew: '更新密钥', edit: '编辑', remove: '移除', cancel: '取消', close: '关闭',
     address: '服务地址', command: '启动命令', why: '原因', tools: '工具', more: n => `另外 ${n} 个`, users: '可用的伙伴', nobody: '没有',
     removeTitle: name => `移除 ${name}`, removeHint: '伙伴将不能再使用它，保存的密钥会从本机删除。', removed: name => `已移除 ${name}`,

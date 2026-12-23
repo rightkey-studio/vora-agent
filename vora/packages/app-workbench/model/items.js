@@ -81,7 +81,7 @@ function mapItem(row) {
 
 export function findItem(wb, itemId, { includeDeleted = false } = {}) {
   const row = wb.store.one(`${ITEM_SELECT} WHERE w.id = ?`, itemId)
-  if (row === undefined || (!includeDeleted && row.deleted_at !== null)) fail('not-found', `找不到工作项 ${itemId}`)
+  if (row === undefined || (!includeDeleted && row.deleted_at !== null)) fail('not-found', `找不到任务 ${itemId}`)
   return mapItem(row)
 }
 
@@ -96,12 +96,12 @@ export function resolveItemId(wb, ref) {
     const alias = wb.store.one('SELECT item_id FROM work_item_aliases WHERE key = ?', key)
     if (alias !== undefined) return alias.item_id
   }
-  fail('not-found', `找不到工作项 ${value}`)
+  fail('not-found', `找不到任务 ${value}`)
 }
 
 export function lockItem(wb, ref, expectedVersion, { includeDeleted = false } = {}) {
   const item = findItem(wb, resolveItemId(wb, ref), { includeDeleted })
-  if (item.version !== expectedVersion) fail('conflict', `工作项 ${item.key} 已被其他操作修改`, { expectedVersion, actualVersion: item.version })
+  if (item.version !== expectedVersion) fail('conflict', `任务 ${item.key} 已被其他操作修改`, { expectedVersion, actualVersion: item.version })
   return item
 }
 
@@ -141,23 +141,23 @@ function nextState(wb, current, patch, { entering }) {
   next.fields = patch.fields === undefined ? current.fields : patchFields(type, current.fields, patch.fields)
   if (typeChanged || patch.fields !== undefined) assertFieldsBelong(type, next.fields)
   if (entering || typeChanged || patch.fields !== undefined) assertRequiredFields(type, next.fields)
-  if (type.base !== 'issue' && (next.severity !== null || next.rootCause !== null)) fail('bad-request', '严重度和根因只属于缺陷类工作项')
+  if (type.base !== 'issue' && (next.severity !== null || next.rootCause !== null)) fail('bad-request', '严重度和根因只属于缺陷类任务')
   if (patch.spaceId !== undefined && patch.spaceId !== current.spaceId) findSpace(wb, next.spaceId, { active: true })
   if (entering || (patch.executor !== undefined && patch.executor !== current.executor)) findExecutor(wb, next.executor, { assignable: true })
   if (next.projectId !== null) {
     const project = wb.store.one('SELECT * FROM projects WHERE id = ?', next.projectId)
     if (project === undefined) fail('not-found', `找不到项目 ${next.projectId}`)
-    if (project.space_id !== next.spaceId) fail('bad-request', '项目必须属于工作项所在的空间')
+    if (project.space_id !== next.spaceId) fail('bad-request', '项目必须属于任务所在的空间')
     if (next.projectId !== current.projectId && ['done', 'dropped'].includes(project.status)) fail('conflict', `项目「${project.title}」已结束`)
   }
-  if (next.someday && next.plannedDate !== null) fail('bad-request', '「将来也许」的工作项不能有计划日期')
+  if (next.someday && next.plannedDate !== null) fail('bad-request', '「将来也许」的任务不能有计划日期')
   // Only writes that decide the timing are checked, so turning the setting on
   // never blocks unrelated edits of items that predate it.
   if ((entering || patch.plannedDate !== undefined || patch.someday !== undefined) && next.status !== 'done' && !next.someday && next.plannedDate === null && readSettings(wb).requirePlannedDate) {
     fail('bad-request', '计划日期已设为必填：填写计划日期，或放进「将来也许」', { requiredField: 'plannedDate' })
   }
   if (entering || PLANNING.some((key) => patch[key] !== undefined)) {
-    if (next.status === 'done') fail('conflict', '已结束的工作项不能重新排期')
+    if (next.status === 'done') fail('conflict', '已结束的任务不能重新排期')
     next.cycleId = cycleForPlan(ensureCurrentCycle(wb), { plannedDate: next.plannedDate, someday: next.someday, currentCycleId: current.cycleId, requestedCycleId: patch.cycleId })
   }
   return { next, type }
@@ -172,7 +172,7 @@ function persist(wb, before, next, actor, operation, now, { touch = true, tagsBe
     `UPDATE work_items SET ${[...assignments, 'version = version + 1', 'updated_at = ?', 'updated_by = ?', ...(touch ? ['last_touched_at = ?'] : [])].join(', ')} WHERE id = ? AND version = ?`,
     ...values, now, actor.label, ...(touch ? [now] : []), before.id, before.version,
   )
-  if (Number(result.changes) !== 1) fail('conflict', `工作项 ${before.key} 已被其他操作修改`)
+  if (Number(result.changes) !== 1) fail('conflict', `任务 ${before.key} 已被其他操作修改`)
   const after = findItem(wb, before.id, { includeDeleted: true })
   const tags = tagLabels(wb, before.id)
   reindexItem(wb, before.id)
@@ -263,7 +263,7 @@ export function createItemInTransaction(wb, input, actor, now) {
 
 export function createItem(wb, input, actorValue) {
   const actor = wb.actor(actorValue)
-  authorize(actor, 'write', '新建工作项')
+  authorize(actor, 'write', '新建任务')
   const now = wb.now()
   return wb.store.transaction(() => {
     const { itemId, created } = createItemInTransaction(wb, input, actor, now)
@@ -274,7 +274,7 @@ export function createItem(wb, input, actorValue) {
 export function updateItem(wb, input, actorValue) {
   closedObject(input, ['itemId', 'expectedVersion', 'patch'], 'updateItem')
   const actor = wb.actor(actorValue)
-  authorize(actor, 'write', '修改工作项')
+  authorize(actor, 'write', '修改任务')
   const expectedVersion = version(input.expectedVersion)
   const patch = normalizePatch(input.patch, ITEM_KEYS, 'patch')
   if (Object.keys(patch).length === 0) fail('bad-request', 'patch 不能为空')
@@ -299,17 +299,17 @@ export function setItemDeleted(wb, input, actorValue) {
   closedObject(input, ['itemId', 'expectedVersion', 'deleted'], 'setItemDeleted')
   const actor = wb.actor(actorValue)
   const deleted = boolean(input.deleted, 'deleted')
-  authorize(actor, 'write', deleted ? '删除工作项' : '恢复工作项')
+  authorize(actor, 'write', deleted ? '删除任务' : '恢复任务')
   const expectedVersion = version(input.expectedVersion)
   const now = wb.now()
   return wb.store.transaction(() => {
     const before = lockItem(wb, input.itemId, expectedVersion, { includeDeleted: true })
-    if ((before.deletedAt !== null) === deleted) fail('conflict', deleted ? '工作项已删除' : '工作项未删除')
-    if (deleted && before.executor === HUMAN_EXECUTOR) authorize(actor, 'quoted', '删除「我」执行的工作项')
+    if ((before.deletedAt !== null) === deleted) fail('conflict', deleted ? '任务已删除' : '任务未删除')
+    if (deleted && before.executor === HUMAN_EXECUTOR) authorize(actor, 'quoted', '删除「我」执行的任务')
     if (!deleted && before.status !== 'done') {
-      if (findSpace(wb, before.spaceId).archivedAt !== null) fail('conflict', '空间已归档，不能恢复未结束的工作项')
+      if (findSpace(wb, before.spaceId).archivedAt !== null) fail('conflict', '空间已归档，不能恢复未结束的任务')
       const project = before.projectId === null ? undefined : wb.store.one('SELECT * FROM projects WHERE id = ?', before.projectId)
-      if (project !== undefined && ['done', 'dropped'].includes(project.status)) fail('conflict', `项目「${project.title}」已结束，不能恢复未结束的工作项`)
+      if (project !== undefined && ['done', 'dropped'].includes(project.status)) fail('conflict', `项目「${project.title}」已结束，不能恢复未结束的任务`)
     }
     const after = persist(wb, before, { ...before, deletedAt: deleted ? now : null }, actor, deleted ? 'delete' : 'restore', now)
     return { item: itemDetail(wb, after.id, { includeDeleted: true }), cursor: wb.latestCursor() }
@@ -342,10 +342,10 @@ export function planDay(wb, input, actorValue) {
     for (const [entries, plannedDate] of [[add, day], [remove, null]]) {
       for (const entry of entries) {
         const itemId = resolveItemId(wb, entry.itemId)
-        if (seen.has(itemId)) fail('bad-request', `工作项 ${entry.itemId} 在 add 和 remove 中重复出现`)
+        if (seen.has(itemId)) fail('bad-request', `任务 ${entry.itemId} 在 add 和 remove 中重复出现`)
         seen.add(itemId)
         const current = findItem(wb, itemId).plannedDate
-        if (plannedDate === null && current !== day) fail('bad-request', `工作项 ${entry.itemId} 不在 ${day} 的计划里`)
+        if (plannedDate === null && current !== day) fail('bad-request', `任务 ${entry.itemId} 不在 ${day} 的计划里`)
         if (current !== plannedDate) updateItem(wb, { itemId, expectedVersion: entry.expectedVersion, patch: { plannedDate } }, actorValue)
       }
     }

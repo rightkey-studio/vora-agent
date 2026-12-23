@@ -117,7 +117,7 @@ export function setProjectStatus(wb, input, actorValue) {
     if (LIVE.includes(status) && findSpace(wb, before.spaceId).archivedAt !== null) fail('conflict', '空间已归档，不能重新开启其中的项目')
     const open = wb.store.all(`SELECT w.id, w.version, s.key || '-' || w.seq AS key, w.title FROM work_items w JOIN spaces s ON s.id = w.space_id WHERE w.project_id = ? AND w.status <> 'done' AND w.deleted_at IS NULL ORDER BY w.seq`, projectId)
     if (status === 'done' && open.length > 0) {
-      fail('conflict', `项目还有 ${open.length} 个未结束的工作项：${open.map((row) => row.key).join('、')}`, { openItems: open.map((row) => row.key) })
+      fail('conflict', `项目还有 ${open.length} 个未结束的任务：${open.map((row) => row.key).join('、')}`, { openItems: open.map((row) => row.key) })
     }
     if (status === 'dropped') {
       const dispositions = input.dispositions ?? []
@@ -127,15 +127,15 @@ export function setProjectStatus(wb, input, actorValue) {
         closedObject(entry, ['itemId', 'expectedVersion', 'action', 'projectId'], `dispositions[${index}]`)
         const itemId = id(entry.itemId, `dispositions[${index}].itemId`)
         const action = oneOf(entry.action, ['move', 'detach'], `dispositions[${index}].action`)
-        if (decided.has(itemId)) fail('bad-request', `工作项 ${itemId} 的去向重复`)
-        if (action === 'move' && entry.projectId === projectId) fail('bad-request', '不能把工作项移回正在放弃的项目')
+        if (decided.has(itemId)) fail('bad-request', `任务 ${itemId} 的去向重复`)
+        if (action === 'move' && entry.projectId === projectId) fail('bad-request', '不能把任务移回正在放弃的项目')
         if (action === 'detach' && entry.projectId !== undefined) fail('bad-request', 'detach 不带 projectId')
         decided.set(itemId, { ...entry, projectId: action === 'move' ? id(entry.projectId, `dispositions[${index}].projectId`) : null })
       }
       const missing = open.filter((row) => !decided.has(row.id))
       if (missing.length > 0) fail('bad-request', `放弃项目前须逐项决定去向：${missing.map((row) => row.key).join('、')}`, { undecided: missing.map((row) => row.key) })
       const extra = [...decided.keys()].filter((itemId) => !open.some((row) => row.id === itemId))
-      if (extra.length > 0) fail('bad-request', `这些工作项不是项目里未结束的项：${extra.join('、')}`)
+      if (extra.length > 0) fail('bad-request', `这些任务不是项目里未结束的项：${extra.join('、')}`)
       for (const [itemId, entry] of decided) wb.updateItem({ itemId, expectedVersion: entry.expectedVersion, patch: { projectId: entry.projectId } }, actorValue)
     }
     wb.store.run('UPDATE projects SET status = ?, version = version + 1, updated_at = ? WHERE id = ? AND version = ?', status, now, projectId, expectedVersion)

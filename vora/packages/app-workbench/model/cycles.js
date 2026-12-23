@@ -128,17 +128,17 @@ export function ensureCurrentCycle(wb) {
 // A planned date inside the current cycle forces membership; a later date
 // leaves the item out until the rollover that reaches it adopts it.
 export function cycleForPlan(cycle, { plannedDate, someday, currentCycleId, requestedCycleId }) {
-  if (requestedCycleId !== undefined && requestedCycleId !== null && requestedCycleId !== cycle.id) fail('bad-request', '只能把工作项加入进行中的周期')
+  if (requestedCycleId !== undefined && requestedCycleId !== null && requestedCycleId !== cycle.id) fail('bad-request', '只能把任务加入进行中的周期')
   if (someday) {
-    if (requestedCycleId) fail('bad-request', '「将来也许」的工作项不属于任何周期')
+    if (requestedCycleId) fail('bad-request', '「将来也许」的任务不属于任何周期')
     return null
   }
   if (plannedDate !== null && plannedDate >= cycle.startDate && plannedDate <= cycle.endDate) {
-    if (requestedCycleId === null) fail('bad-request', '计划日期在本期内的工作项必须属于本期')
+    if (requestedCycleId === null) fail('bad-request', '计划日期在本期内的任务必须属于本期')
     return cycle.id
   }
   if (plannedDate !== null && plannedDate > cycle.endDate) {
-    if (requestedCycleId) fail('bad-request', '计划日期在本期之后的工作项不能加入本期')
+    if (requestedCycleId) fail('bad-request', '计划日期在本期之后的任务不能加入本期')
     return null
   }
   return requestedCycleId === undefined ? currentCycleId : requestedCycleId
@@ -261,8 +261,8 @@ export function saveCycleDraft(wb, input, actorValue) {
 function applyDecision(wb, cycleId, entry, actorValue) {
   const { action, expectedVersion } = entry
   const item = wb.getItem({ itemId: entry.itemId }).item
-  if (item.cycleId !== cycleId || item.status === 'done') fail('bad-request', `${item.key} 不是本期未结束的工作项`)
-  if (item.version !== expectedVersion) fail('conflict', `工作项 ${item.key} 已被其他操作修改`, { expectedVersion, actualVersion: item.version })
+  if (item.cycleId !== cycleId || item.status === 'done') fail('bad-request', `${item.key} 不是本期未结束的任务`)
+  if (item.version !== expectedVersion) fail('conflict', `任务 ${item.key} 已被其他操作修改`, { expectedVersion, actualVersion: item.version })
   if (action === 'someday') wb.updateItem({ itemId: item.id, expectedVersion, patch: { someday: true, plannedDate: null } }, actorValue)
   // Leaving the cycle drops a planned date inside it, which would pull it back.
   if (action === 'remove') wb.updateItem({ itemId: item.id, expectedVersion, patch: { cycleId: null, plannedDate: null } }, actorValue)

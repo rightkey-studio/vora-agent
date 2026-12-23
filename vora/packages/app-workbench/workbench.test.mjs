@@ -43,7 +43,7 @@ test('preserves exact SQLite path, header invariants, POSIX modes, and object ID
         assert.equal(lstatSync(db).mode & 0o7777, 0o600)
       }
       assert.equal(Number(app1.store.one('PRAGMA application_id').application_id), 0x44535742)
-      assert.equal(Number(app1.store.one('PRAGMA user_version').user_version), 5)
+      assert.equal(Number(app1.store.one('PRAGMA user_version').user_version), 6)
 
       const createdSpace = await app1.dispatch('spaces/create', { key: 'WB', name: '工作台测试' })
       assert.equal(createdSpace.ok, true)
@@ -73,7 +73,7 @@ test('preserves exact SQLite path, header invariants, POSIX modes, and object ID
     // After close, SQLite WAL is checkpointed into the main file header.
     const header = readFileSync(db).subarray(0, 100)
     assert.equal(header.readInt32BE(68), 0x44535742)
-    assert.equal(header.readUInt32BE(60), 5)
+    assert.equal(header.readUInt32BE(60), 6)
 
     // Closed app rejects further captures.
     assert.throws(() => app1.capture.submit({ spaceId, contentBlocks: [{ type: 'text', text: 'after close' }] }), /已停用/)
@@ -123,7 +123,7 @@ test('registers and withdraws engine-neutral capabilities and enforces tool turn
   }
   const app = createWorkbenchApp({ pluginsRoot, capabilities })
   try {
-    assert.equal(registered.owner, '工作台')
+    assert.equal(registered.owner, '任务')
     assert.equal(registered.bundle.tools.length, 31)
     assert.deepEqual(registered.bundle.skills, [ORGANIZER_SKILL_DIRECTORY])
     assert.equal(existsSync(join(ORGANIZER_SKILL_DIRECTORY, 'SKILL.md')), true)

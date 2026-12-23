@@ -31,7 +31,7 @@ test('all original workbench page RPCs remain available with closed arguments', 
     assert.equal(shell.ok, true)
     assert.deepEqual(shell.value.spaces, [])
     assert.equal(request.capture.version, 2)
-    assert.equal(request.capabilities.owner, '工作台')
+    assert.equal(request.capabilities.owner, '任务')
     assert.equal(request.capabilities.tools.length, 31)
   } finally {
     await request.close()

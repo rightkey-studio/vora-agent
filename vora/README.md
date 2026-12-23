@@ -16,7 +16,7 @@ Vora Agent 是 Vora 的本地 Agent 桌面客户端。界面、账号、伙伴�
 | `packages/account` | Vora 账号登录与访客会话 | [Vora 连接](docs/dsh-plugin/vora.md) |
 | `packages/theme`、`packages/ui`、`packages/icons`、`packages/design-tokens` | 外观配置、组件、图标与设计令牌 | [设计系统](DESIGN.md) |
 | `packages/migration` | 把旧版 Super DSH 的数据迁入独立客户端，可回滚 | [迁移计划](docs/Knowledge/development/independent-client-migration.md) |
-| `packages/app-workbench` | 工作台：空间、项目、工作项与子步骤 | [工作台](docs/dsh-plugin/workbench.md) |
+| `packages/app-workbench` | 任务：空间、项目、任务与子步骤 | [任务](docs/dsh-plugin/workbench.md) |
 | `packages/app-content` | 内容运营：抖音收藏、内容解析、媒体预览 | [内容运营](docs/dsh-plugin/content.md) |
 | `packages/app-win-aigc` | 本地生成：Windows 上的 ComfyUI 与 Tela | [本地生成](docs/dsh-plugin/win-aigc-plan.md) |
 | `packages/app-skill-map` | 技能地图：本机各 Agent 的技能与关系 | [技能地图](docs/dsh-plugin/skill-map.md) |
@@ -50,7 +50,7 @@ npm run dev:mac
 ## 使用边界
 
 - 默认伙伴 Vora 与其他伙伴各有一条不属于任何项目的长期会话，聊天历史不等同于长期记忆，细节见[伙伴系统](docs/dsh-plugin/partners-plan.md)。
-- 工作台使用独立导航和界面，AI 操作复用 Vora 主会话与产品业务规则。
+- 「任务」使用独立导航和界面，AI 操作复用 Vora 主会话与产品业务规则。
 - 插件启停的权威是 DSH Loader，私有配置文件不维护第二道开关。密钥只存 Host，界面只获得已配置状态，详见[配置契约](docs/Knowledge/standards/conventions.md#配置文件格式dsh-pluginsconfigjson0600)。
 - Remote 配对设备拥有当前 DSH 的完整操作权，包括运行 Agent 和执行已授权工具，只向可信设备授权。不要为公开域名配置 DSH `trusted-host`；公网入口、撤销及 Named Tunnel 验收边界见 [Remote](docs/dsh-plugin/dsh-remote.md)。
 

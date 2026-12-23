@@ -38,7 +38,7 @@ const home = wb.createSpace({ key: 'HOME', name: '家' }, ui).space
 assert.equal(Number(wb.store.one('PRAGMA application_id').application_id), APPLICATION_ID)
 assert.equal(Number(wb.store.one('PRAGMA user_version').user_version), SCHEMA_VERSION)
 const definitions = wb.listDefinitions()
-assert.deepEqual(definitions.types.map((type) => [type.id, type.name, type.base, type.requireVerification]), [['task', '任务', 'normal', false], ['issue', '缺陷', 'issue', true]])
+assert.deepEqual(definitions.types.map((type) => [type.id, type.name, type.base, type.requireVerification]), [['task', '普通', 'normal', false], ['issue', '缺陷', 'issue', true]])
 assert.deepEqual(definitions.resolutions.map((entry) => [entry.id, entry.label]).toSorted(), [['done', '完成'], ['duplicate', '重复'], ['fixed', '已修复'], ['wont_do', '不做']])
 assert.deepEqual(wb.getSettings().settings, { dayStartsAt: '04:00', cycleWeeks: 1, cycleStartsOn: 1, carryUnfinished: true, carryAlertThreshold: 2, reviewReminder: true, activeProjectLimit: 5, requirePlannedDate: false, requireProjectTargetDate: false })
 assert.equal(vora.key, 'VOR')
@@ -511,6 +511,12 @@ fromV4.importData({ ...unnamed, schemaVersion: 4 }, ui)
 assert.deepEqual(new Set(fromV4.exportData().data.workItems.filter((row) => agentRows.some((agent) => agent.id === row.id)).map((row) => row.executor)), new Set(['external']), 'agent items of an older export move to「外部 Agent」')
 assert.equal(fromV4.listDefinitions().executors.length, 6, 'an older export gets the seeded executors')
 assert.equal(Number(fromV4.store.one("SELECT COUNT(*) AS count FROM audit_events WHERE operation = 'adopt-executor'").count), agentRows.length)
+// Exports before version 6 call the ordinary type「任务」.
+const plainBefore = structuredClone(exported)
+plainBefore.data.workItemTypes.find((row) => row.id === 'task').name = '任务'
+const fromV5 = fresh()
+fromV5.importData({ ...plainBefore, schemaVersion: 5 }, ui)
+assert.equal(fromV5.listDefinitions().types.find((type) => type.id === 'task').name, '普通', 'an older export gets the new name')
 rejects(() => fresh().importData(structuredClone(exported), eva()), 'forbidden')
 const tampered = (mutate, code, pattern) => {
   const snapshot = structuredClone(exported)

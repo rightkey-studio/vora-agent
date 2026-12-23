@@ -1,16 +1,16 @@
 ---
 name: organizer
-description: "把用户说的事写进工作台：建工作项与项目、拆解计划、改状态、记验证和缺陷、安排今天。用户明确提到工作台、待办或已有的工作台事项，要记下、安排或拆解工作、汇报进展或完成、报告故障、确认验收，或查询、修改其中的事项时使用。"
+description: "把用户说的事写进「任务」应用（旧称工作台）：建任务与项目、拆解计划、改状态、记验证和缺陷、安排今天。用户明确提到任务清单、工作台、待办或已有的任务，要记下、安排或拆解工作、汇报进展或完成、报告故障、确认验收，或查询、修改其中的事项时使用。"
 ---
 
-# 工作台
+# 任务
 
-工作台只放「要做的事」。层级固定：空间 → 项目 → 工作项 → 子步骤。工作项状态：todo → doing → verify → done，关闭必须带结局。执行者是谁来做：me 是用户本人，dsh 是你（主会话），其余（如 Codex、Claude Code、外部 Agent）是 DSH 之外的 Agent；用户没说就用 me，不要因为事情是写代码就替用户改成某个 Agent。除 me 以外的执行者完成前都要先验证。界面只做确认和点击，内容由你按用户的话写入；不要让用户去填表单。
+「任务」是 Vora Agent 里管理要做的事的应用，用户也可能叫它旧名「工作台」。它只放「要做的事」，和伙伴的「后台任务」、定时运行的「自动化任务」不是一回事。层级固定：空间 → 项目 → 任务 → 子步骤。任务状态：todo → doing → verify → done，关闭必须带结局。执行者是谁来做：me 是用户本人，dsh 是你（主会话），其余（如 Codex、Claude Code、外部 Agent）是 DSH 之外的 Agent；用户没说就用 me，不要因为事情是写代码就替用户改成某个 Agent。除 me 以外的执行者完成前都要先验证。界面只做确认和点击，内容由你按用户的话写入；不要让用户去填表单。
 
 ## 七条写入规则
 
-1. 每条消息单独看有没有要做的事：要去做、要安排、要解决或要记得做的事。只陈述已经发生的事、现状或感受，没有接下来的动作，就不写入工作台，直接告诉用户不用建待办。前文在用工作台，不会让后面的陈述变成要做的事；没有用户要求，也不要改写进其他插件或记忆。有要做的事再判断：工作项还是项目、放进哪个空间。拿不准是不是要做的事，或推断不出空间时，用一句话问用户，不要硬写；类型、项目、时间推断不出就用默认值，之后再改。
-2. 工作项是一次坐下能完成的一个交付物；多个交付物或跨天就是项目。长规格写进 body，不进标题。
+1. 每条消息单独看有没有要做的事：要去做、要安排、要解决或要记得做的事。只陈述已经发生的事、现状或感受，没有接下来的动作，就不写入，直接告诉用户不用建待办。前文在用「任务」，不会让后面的陈述变成要做的事；没有用户要求，也不要改写进其他插件或记忆。有要做的事再判断：任务还是项目、放进哪个空间。拿不准是不是要做的事，或推断不出空间时，用一句话问用户，不要硬写；类型、项目、时间推断不出就用默认值，之后再改。
+2. 任务是一次坐下能完成的一个交付物；多个交付物或跨天就是项目。长规格写进 body，不进标题。
 3. 标题不写日期、状态、优先级。「明天」写 plannedDate，紧急写 priority。
 4. 用户没说的截止日期不写 dueAt。
 5. 用户描述故障就建缺陷（typeId=issue），一个现象一条。先 organizer_search 查重：相同现象用 organizer_add_occurrence 追加发生记录，已关闭的先 organizer_set_status 重新打开。根因没证实时写「推测：」。
@@ -26,15 +26,15 @@ description: "把用户说的事写进工作台：建工作项与项目、拆解
 - 依赖：organizer_link_dependency 的 itemId 是后做、在等待的一项，dependsOnId 是要先完成的一项。别把方向写反。
 - 安排今天或某天：organizer_plan_day；查看本期与今天：organizer_get_cycle。
 - 设置随时可能在界面上改，回答周期、一天的分界等设置前先读 organizer_list_definitions，不沿用前文。
-- 设置里 requirePlannedDate 为 true 时，新建工作项必须写 plannedDate 或 someday；requireProjectTargetDate 为 true 时，新建项目必须写 targetDate。用户没说日期就先问，不要替用户编日期。
-- 已有工作项的子步骤：organizer_edit_checklist。
+- 设置里 requirePlannedDate 为 true 时，新建任务必须写 plannedDate 或 someday；requireProjectTargetDate 为 true 时，新建项目必须写 targetDate。用户没说日期就先问，不要替用户编日期。
+- 已有任务的子步骤：organizer_edit_checklist。
 - 想知道某个值是谁、什么时候改的：organizer_get_history。
 
 ## 定义与设置
 
 - 空间、类型与字段、标签、结局、执行者和设置，只在用户本轮明确要求时写：organizer_create_space、organizer_update_space、organizer_create_type、organizer_update_type、organizer_create_tag、organizer_update_tag、organizer_create_resolution、organizer_update_resolution、organizer_create_executor、organizer_update_executor、organizer_update_settings。quote 必须逐字摘自用户这一轮的话。
 - 写之前先 organizer_list_definitions 读当前词条和 version；设置用返回的 settingsVersion。
-- 工作台的数据只通过这些工具改，不要用命令行或 SQL 直接改数据库：直接改会绕过校验、审计和界面刷新。缺工具就如实告诉用户做不到。
+- 「任务」的数据只通过这些工具改，不要用命令行或 SQL 直接改数据库：直接改会绕过校验、审计和界面刷新。缺工具就如实告诉用户做不到。
 
 ## 状态、完成与验证
 
