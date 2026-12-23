@@ -143,6 +143,12 @@ export function Menu({ trigger, items, tooltip, side = 'bottom', align = 'start'
 export function Dialog({ open, onOpenChange, title, headerAction, description, children, footer, trigger, className, closeLabel = '关闭', dismissible = true, closeButton = !footer }) {
   const provided = useContext(Notify)
   const focus = useRef(null)
+  const shown = useRef(false)
+  // Read before the content mounts: a field with autoFocus takes the focus before onOpenAutoFocus is asked.
+  if (open !== undefined && open !== shown.current) {
+    shown.current = open
+    if (open) focus.current = document.activeElement
+  }
   return <Modal.Root open={open} onOpenChange={onOpenChange}>
     {trigger && <Modal.Trigger asChild>{trigger}</Modal.Trigger>}
     <Modal.Portal>
@@ -150,7 +156,6 @@ export function Dialog({ open, onOpenChange, title, headerAction, description, c
       <Modal.Content className={classes('vora-dialog', className)} onInteractOutside={event => event.preventDefault()}
         {...(!dismissible && { onEscapeKeyDown: event => event.preventDefault() })}
         {...(!description && { 'aria-describedby': undefined })}
-        onOpenAutoFocus={() => { focus.current = document.activeElement }}
         onCloseAutoFocus={event => {
           if (!trigger && focus.current?.isConnected) {
             event.preventDefault()
