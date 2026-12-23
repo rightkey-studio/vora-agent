@@ -125,6 +125,20 @@ test('closing a dialog whose field takes the focus on mount returns it to the co
   await act(() => root.unmount())
 })
 
+test('a dialog opened as another closes keeps the focus the closing one would hand back', async () => {
+  const root = createRoot(document.querySelector('main'))
+  const field = id => h(Input, { id, autoFocus: true })
+  const page = shown => h(UIProvider, null, h('button', { id: 'opener' }, '打开'),
+    shown && h(Dialog, { key: shown, open: true, title: shown, onOpenChange() {} }, field(shown)))
+  await act(() => root.render(page(null)))
+  document.getElementById('opener').focus()
+  await act(() => root.render(page('first')))
+  await act(() => root.render(page('second')))
+  await act(() => new Promise(resolve => setTimeout(resolve, 20)))
+  assert.equal(document.activeElement.id, 'second')
+  await act(() => root.unmount())
+})
+
 test('a field with autoFocus keeps the focus in a dialog opened over another', async () => {
   const root = createRoot(document.querySelector('main'))
   const page = inner => h(UIProvider, null, h(Dialog, { open: true, title: '设置', onOpenChange() {} },

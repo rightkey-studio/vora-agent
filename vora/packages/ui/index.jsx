@@ -172,8 +172,10 @@ export function Dialog({ open, onOpenChange, title, headerAction, description, c
             first.focus({ preventScroll: true })
           }
         }}
+        // Asked after the content has left. By then another dialog or field may hold the focus, and it keeps it.
         onCloseAutoFocus={event => {
-          if (!trigger && focus.current?.isConnected) {
+          if (document.activeElement !== document.body) event.preventDefault()
+          else if (!trigger && focus.current?.isConnected) {
             event.preventDefault()
             focus.current.focus({ preventScroll: true })
           }
