@@ -5,7 +5,7 @@ import { basename, dirname, isAbsolute } from 'node:path'
 import { createProjectFiles } from '../../packages/runtime-adapter/project-files.mjs'
 import { createUserTerminals } from './user-terminal.mjs'
 import { createPreview, localAddress, publicAddress } from './preview.mjs'
-import { voraOrigin } from '../../packages/account/config.js'
+import { canvasAddress } from './canvas/vora.mjs'
 import { ApiError } from '../../packages/client-api/index.mjs'
 import { failure, ownsFrame } from './security.mjs'
 
@@ -61,7 +61,7 @@ export function createBridge({ window, workspace, supervisor, canvas, runtime, c
       case 'desktop/canvas/open': {
         const { projectId, canvasId } = payload
         if (Object.keys(payload).length !== 2 || !identifier(projectId) || !identifier(canvasId)) reject('invalid-argument')
-        await (await import('electron')).shell.openExternal(new URL(`/projects/${projectId}/canvases/${canvasId}`, voraOrigin()).href)
+        await (await import('electron')).shell.openExternal(canvasAddress(projectId, canvasId))
         return true
       }
       case 'desktop/update/status':

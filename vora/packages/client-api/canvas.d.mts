@@ -2,7 +2,8 @@ type Empty = Record<string, never>
 /** Names one file for good. `pictureSource` turns it into the address a page shows. */
 export type CanvasAsset = { kind: 'upload' | 'generation' | 'character'; id: string; file: string; video: boolean }
 export type CanvasProject = { id: string; name: string; updatedAt: number; canvasIds: string[]; cover: CanvasAsset[]; system: boolean }
-export type Canvas = { id: string; projectId: string; name: string; cover: CanvasAsset[] }
+/** `url` is where the canvas opens on the website. */
+export type Canvas = { id: string; projectId: string; name: string; cover: CanvasAsset[]; url: string }
 export type CanvasNode = { id: string; type: string; title: string; text: string; asset: CanvasAsset | null; width: number | null; height: number | null }
 export type CanvasPreview = { canvasId: string; nodes: CanvasNode[]; states: Record<string, 'running' | 'failed' | 'waiting'> }
 export type CanvasFile = { kind: string; id: string; name: string; type: string; asset: CanvasAsset | null; width: number | null; height: number | null; durationMs: number | null; createdAt: number }

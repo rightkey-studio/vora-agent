@@ -17,8 +17,8 @@ export function CrewFace({ partner }) {
 }
 
 // `partners` is everyone, `linked` those of this project, `current` who does the task now. Someone who does not work in
-// the project joins it by being chosen, which the title of their group says.
-function crewItems({ lang, partners, linked, current, onChoose, onCreate }) {
+// the project joins it by being chosen, which the title of their group says. `agent` false leaves out the plain Agent.
+function crewItems({ lang, partners, linked, current, onChoose, onCreate, agent = true }) {
   const t = copy[lang] ?? copy.zh
   const row = partner => {
     const id = partner?.id ?? null
@@ -28,7 +28,7 @@ function crewItems({ lang, partners, linked, current, onChoose, onCreate }) {
   }
   const mine = partners.filter(partner => linked.some(item => item.id === partner.id))
   const others = partners.filter(partner => !mine.includes(partner))
-  return [row(null), ...mine.map(row),
+  return [...(agent ? [row(null)] : []), ...mine.map(row),
     ...(others.length ? [{ separator: true }, { heading: t.linking }, ...others.map(row)] : []),
     ...(onCreate ? [{ separator: true }, { label: t.create, icon: 'plus', onSelect: onCreate }] : [])]
 }
@@ -36,13 +36,13 @@ function crewItems({ lang, partners, linked, current, onChoose, onCreate }) {
 /** The entry of a task's menu that hands it over. */
 export const crewMenu = props => ({ label: (copy[props.lang] ?? copy.zh).give, className: 'crew-menu', items: crewItems(props) })
 
-/** The choice on a new conversation, above its composer. */
-export function CrewPicker({ disabled, ...props }) {
+/** The choice on a new conversation, above its composer. `side` is where its menu opens. */
+export function CrewPicker({ id = 'crew', disabled, side = 'top', ...props }) {
   const { lang, current } = props
   const t = copy[lang] ?? copy.zh
   const name = current?.name ?? 'Agent'
-  return <Menu side="top" align="end" className="crew-menu" items={crewItems(props)} trigger={
-    <Button id="crew" size="sm" variant="ghost" className="task-choice task-crew" aria-label={t.to + ' ' + name} disabled={disabled}>
+  return <Menu side={side} align="end" className="crew-menu" items={crewItems(props)} trigger={
+    <Button id={id} size="sm" variant="ghost" className="task-choice task-crew" aria-label={t.to + ' ' + name} disabled={disabled}>
       <em>{t.to}</em><CrewFace partner={current} /><span>{name}</span><Icon name="chevronDown" size={12} absoluteStrokeWidth={false} />
     </Button>} />
 }

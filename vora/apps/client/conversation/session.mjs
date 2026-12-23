@@ -12,7 +12,10 @@ export function mergePage(messages, page) {
 }
 
 const imageTypes = ['image/png', 'image/jpeg', 'image/webp', 'image/gif']
-const withoutMeta = file => ({ name: file.name, ...(file.id ? { id: file.id } : { data: file.data }), ...(file.mediaType ? { mediaType: file.mediaType } : {}) })
+/** Codes that say a message was not taken, so it may be sent again. Any other failure leaves that open. */
+export const REFUSED = new Set(['invalid-argument', 'access-denied', 'unsupported-operation', 'not-found', 'invalid-input', 'invalid-attachment', 'partner-unavailable', 'model-unavailable'])
+
+export const withoutMeta = file => ({ name: file.name, ...(file.id ? { id: file.id } : { data: file.data }), ...(file.mediaType ? { mediaType: file.mediaType } : {}) })
 
 /** File grants from the desktop carry names and sizes. Never accept a native path from a message. */
 export async function readGrant(request, file) {
@@ -26,6 +29,28 @@ export async function readGrant(request, file) {
   }
   const type = ({ png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' })[file.name.split('.').at(-1).toLowerCase()]
   return new File([bytes], file.name, { type })
+}
+
+/**
+ * Read one chosen, pasted or dropped file as a composer keeps it.
+ * @param {(operation: string, payload: object) => Promise<any>} request Host call, for files the desktop granted.
+ * @param {File | { fileId: string, name: string, size: number }} file
+ * @param {() => { images: object[], files: object[] }} kept What the composer has by the time the file is read.
+ * @returns {Promise<{ field: 'images' | 'files', item: object } | null>} Null when it is empty, too large or one too many.
+ */
+export async function readAttachment(request, file, kept) {
+  if (!file.size || file.size > 20 * 1024 * 1024) return null
+  const blob = file.fileId ? await readGrant(request, file) : file
+  const image = imageTypes.includes(blob.type)
+  const field = image ? 'images' : 'files'
+  const data = await new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result.split(',')[1])
+    reader.onerror = () => reject(reader.error)
+    reader.readAsDataURL(blob)
+  })
+  if (kept()[field].length >= (image ? 4 : 10) || (image && blob.size > 10 * 1024 * 1024)) return null
+  return { field, item: { kind: 'new', key: crypto.randomUUID(), data, name: blob.name, bytes: blob.size, ...(image ? { mediaType: blob.type } : {}) } }
 }
 
 export function taskSession(render, onOpen, active) {
@@ -256,7 +281,7 @@ export function taskSession(render, onOpen, active) {
       rosterChanged()
     } catch (error) {
       if (current(turn)) {
-        if (['invalid-argument', 'access-denied', 'unsupported-operation', 'not-found', 'invalid-input', 'invalid-attachment', 'partner-unavailable', 'model-unavailable'].includes(error.code)) localStorage.removeItem('pending:' + id)
+        if (REFUSED.has(error.code)) localStorage.removeItem('pending:' + id)
         if (localStorage.getItem('pending:' + id)) update({ unknown: true, status: 'unknown' })
         else report(error)
       }
@@ -316,21 +341,10 @@ export function taskSession(render, onOpen, active) {
     reading = reading.catch(() => {}).then(async () => {
       for (const file of files) {
         if (!current(turn) || view.sending || view.unknown) return
-        if (!file.size || file.size > 20 * 1024 * 1024) { update({ status: 'tooLarge' }); continue }
-        const blob = file.fileId ? await readGrant(request, file) : file
-        const image = imageTypes.includes(blob.type)
-        const field = image ? 'images' : 'files'
-        const data = await new Promise((resolve, reject) => {
-          const reader = new FileReader()
-          reader.onload = () => resolve(reader.result.split(',')[1])
-          reader.onerror = () => reject(reader.error)
-          reader.readAsDataURL(blob)
-        })
+        const read = await readAttachment(request, file, () => store.draft(chatId))
         if (!current(turn) || view.sending || store.draft(chatId).edit?.inputId !== editing) return
-        const items = store.draft(chatId)[field]
-        if (items.length >= (image ? 4 : 10) || (image && blob.size > 10 * 1024 * 1024)) { update({ status: 'tooLarge' }); continue }
-        const next = { kind: 'new', key: crypto.randomUUID(), data, name: blob.name, bytes: blob.size, ...(image ? { mediaType: blob.type } : {}) }
-        modify({ [field]: [...items, next] })
+        if (!read) { update({ status: 'tooLarge' }); continue }
+        modify({ [read.field]: [...store.draft(chatId)[read.field], read.item] })
       }
     })
     return reading

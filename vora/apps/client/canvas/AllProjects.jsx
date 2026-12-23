@@ -13,7 +13,7 @@ function Card({ project, actions, labels }) {
   const cover = project.cover.slice(0, COVERS)
   return <li className="canvas-card-item">
     <ContextMenu items={menu}>
-      <button type="button" className="canvas-card" onClick={() => project.canvasIds.length ? actions.open(project.id, project.canvasIds[0]) : actions.createCanvas(project)}>
+      <button type="button" className="canvas-card" onClick={() => actions.openProject(project)}>
         <span className="canvas-cover" data-count={cover.length}>
           {cover.map((asset, index) => <Picture key={asset.file + index} asset={asset} size={index ? 256 : 512} fallback={<i />} />)}
           {!cover.length && t.blank}</span>

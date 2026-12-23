@@ -5,6 +5,9 @@ import { failure } from '../../host/state.mjs'
 const TIMEOUT_MS = 15_000
 const refusals = { 400: 'invalid-argument', 401: 'signed-out', 403: 'access-denied', 404: 'not-found', 409: 'version-conflict' }
 
+/** Where a canvas opens on the website. */
+export const canvasAddress = (projectId, canvasId, origin = voraOrigin()) => new URL(`/projects/${encodeURIComponent(projectId)}/canvases/${encodeURIComponent(canvasId)}`, origin).href
+
 /**
  * @param {object} options
  * @param {{ view(): object, accessToken(): Promise<string> }} options.account Who is signed in and their interface token (token.mjs).
