@@ -315,11 +315,12 @@ function Gate({ store }) {
 
 const icon = (glyph, size) => h(HugeiconsIcon, { icon: glyph, size, strokeWidth: 1.5, absoluteStrokeWidth: true, 'aria-hidden': true })
 
-function useGlide() {
+// `layer` is the class of the highlight among the menu's own children.
+function useGlide(layer) {
   const detach = useRef(null)
   return useCallback((node) => {
     detach.current?.()
-    detach.current = node ? attachMenuHighlight(node, node.querySelector(':scope > .vora-account-glide')) : null
+    detach.current = node ? attachMenuHighlight(node, node.querySelector(':scope > .' + layer)) : null
   }, [])
 }
 
@@ -351,7 +352,7 @@ function CreditsButton({ credits, pill }) {
 function AccountLauncher({ store, settings, openSettings, settingsShortcut }) {
   const state = useSession(store)
   useEffect(() => settings.bind(openSettings), [settings, openSettings])
-  const glide = useGlide()
+  const glide = useGlide('vora-account-glide')
   const pill = useRef(null)
   const [open, setOpen] = useState(false)
   const account = signedIn(state) ? state.session.account : null
