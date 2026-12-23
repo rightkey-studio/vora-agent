@@ -6,13 +6,7 @@
 .mock-lights i { width:12px; height:12px; border-radius:50%; background:var(--vora-line-strong); opacity:.55 }
 .mock-window .side-rail { padding-top:50px; gap:0 }
 
-/* The switch: full width, the visible edge between shared entries and the workspace list. */
-.mock-mode.vora-segmented { display:flex; width:100% }
-.mock-mode.vora-segmented > button { flex:1 }
-.mock-switch { margin:16px 0 8px }
-.rail-scroll .mock-mode + #task-create { margin-top:10px }
 .mock-list { animation:vora-fade var(--vora-panel-in) both }
-.mock-list > .nav-rows + .side-group { margin-top:8px }
 
 .side-group { position:relative }
 .mock-group-actions { position:absolute; top:2px; right:4px; z-index:2; display:flex; gap:2px }
@@ -23,9 +17,9 @@
 .mock-thumb-empty { display:grid; place-items:center; color:var(--vora-muted) }
 .project-item + .project-item { margin-top:4px }
 
-.mock-account { display:grid; grid-template-columns:28px minmax(0,1fr); column-gap:8px; align-items:center; height:40px; padding:0 12px 0 6px; border-radius:var(--vora-radius-full); background:var(--vora-glass-thin); box-shadow:inset 0 0 0 1px var(--vora-edge-float) }
+.mock-account { display:grid; grid-template-columns:32px minmax(0,1fr); column-gap:8px; align-items:center; height:48px; padding:0 12px 0 8px; border-radius:var(--vora-radius-full); background:var(--vora-glass-thin); box-shadow:inset 0 0 0 1px var(--vora-edge-float) }
 :root[data-theme=dark] .mock-account { background:var(--vora-hover) }
-.mock-account img { grid-row:1/3; width:28px; height:28px; border-radius:50%; object-fit:cover }
+.mock-account img { grid-row:1/3; width:32px; height:32px; border-radius:50%; object-fit:cover }
 .mock-account b { align-self:end; font-size:13px; font-weight:600; line-height:1.2 }
 .mock-account small { align-self:start; color:var(--vora-muted); font-size:11px; line-height:1.3; overflow:hidden; text-overflow:ellipsis }
 
@@ -50,11 +44,7 @@
 .mock-chat { display:flex; flex-direction:column; gap:10px; min-width:0; min-height:0; padding:8px 12px 12px; background:var(--vora-stage) }
 .mock-stage[data-chat=true] .mock-chat { border-left:1px solid var(--vora-line) }
 .mock-chat header { display:flex; align-items:center; justify-content:space-between; min-height:32px; font-weight:500 }
-.mock-chat-space { flex:1 }
-.mock-context { display:flex; align-items:center; gap:6px; width:fit-content; max-width:100%; height:26px; padding:0 10px; border-radius:var(--vora-radius-full); background:var(--vora-hover); color:var(--vora-muted); font-size:12px }
-.mock-context span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-.mock-talk .mock-chat { height:100%; width:min(720px,100%); margin:auto }
-.mock-talk .mock-chat header { visibility:hidden }
+.mock-talk .mock-chat { height:100%; width:min(720px,100%); margin:auto; background:none }
 
 .mock-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:20px 16px; margin:0; padding:20px; list-style:none }
 .mock-card, .mock-new { width:100%; padding:0; border:0; background:none; color:var(--vora-ink); font:inherit; text-align:left; cursor:pointer }
@@ -79,7 +69,6 @@
 .mock-window .rail-bottom { padding:8px 8px 0 0 }
 .mock-window .partner-row .dshp-assistant-avatar img { width:100%; height:100%; object-fit:cover; object-position:50% 20%; transform:none }
 .mock-tools .vora-button svg { width:16px; height:16px }
-.mock-chat .pc-composer-main { margin-left:auto }
 .mock-list .side-group > div > .chat-item + .chat-item { margin-top:4px }
 
 /* Window-button row: 28px controls centred on the lights. */
@@ -96,3 +85,53 @@
 .is-collapsed .mock-main { padding-left:8px }
 .is-collapsed .mock-band { padding-left:116px }
 .mock-tools .vora-button[data-size=icon] { width:32px; height:32px; min-height:32px; display:grid; place-items:center; line-height:0 }
+
+/* The conversation beside a canvas and the places a partner works in. */
+.mock-chat header .task-crew.vora-button { gap:6px; margin-left:-8px; padding:0 8px }
+.mock-chat-tools { display:flex; gap:2px }
+.mock-lines { flex:1; display:flex; flex-direction:column; gap:16px; min-height:0; padding:8px 0; overflow:auto; font-size:13px; line-height:1.6 }
+.mock-lines p { margin:0 }
+.mock-mine { align-self:flex-end; max-width:85%; padding:8px 12px; border-radius:var(--vora-radius-button); background:var(--vora-hover) }
+.mock-reply { display:grid; grid-template-columns:28px minmax(0,1fr); gap:10px }
+.mock-reply > div { display:grid; gap:8px; justify-items:start; padding-top:3px }
+.mock-reply .dshp-assistant-avatar { display:grid; place-items:center; width:28px; height:28px; border-radius:50%; overflow:hidden }
+.mock-swap { color:var(--vora-muted); font-size:12px; text-align:center }
+.mock-place.vora-button { gap:6px; max-width:100%; height:28px; min-height:28px; padding:0 10px; border-radius:var(--vora-radius-full); background:var(--vora-hover); color:var(--vora-muted); font-weight:400 }
+.mock-place.vora-button:hover { color:var(--vora-ink) }
+.mock-with.vora-button { gap:6px; height:28px; min-height:28px; padding:0 10px 0 4px; border-radius:var(--vora-radius-full); font-weight:500 }
+.mock-with .dshp-assistant-avatar { display:grid; place-items:center; width:20px; height:20px; border-radius:50%; overflow:hidden }
+.partner-page[data-page=environment] .setting-group + .setting-group { margin-top:28px }
+
+.mock-dock { display:grid; gap:8px; min-width:0; padding:0 }
+.mock-mic.vora-button { flex:none; margin-left:auto; width:36px; height:36px; border-radius:50% }
+.mock-lines .pc-divider .dshp-assistant-avatar { display:grid; place-items:center; width:16px; height:16px; border-radius:50%; overflow:hidden }
+.mock-blank { display:grid; place-content:center; justify-items:center; gap:12px; color:var(--vora-muted) }
+.mock-blank p { margin:0 }
+.mock-failed { display:flex; align-items:center; justify-content:space-between; gap:8px }
+/* Too narrow for both, the conversation covers the canvas instead of squeezing it. */
+.mock-main { container-type:inline-size }
+@container (width < 760px) {
+  .mock-stage[data-chat=true] { display:block }
+  .mock-stage[data-chat=true] .mock-tools { left:calc((100% - 340px) / 2) }
+  .mock-stage[data-chat=true] .mock-chat { position:absolute; inset:0 0 0 auto; width:min(340px,100%); height:100%; box-shadow:var(--vora-shadow) }
+}
+/* Windows: the product's 44px row, its caption buttons at the right end. */
+:root[data-windows-titlebar] .mock-window { border-radius:8px }
+:root[data-windows-titlebar] .mock-window .side-rail { padding-top:44px }
+:root[data-windows-titlebar] .mock-main { grid-template-rows:44px minmax(0,1fr) }
+:root[data-windows-titlebar] .mock-collapse { left:12px; top:8px }
+:root[data-windows-titlebar] .mock-icons.vora-segmented { top:8px }
+:root[data-windows-titlebar] .content-band.mock-band { padding-right:142px }
+:root[data-windows-titlebar] .is-collapsed .mock-band { padding-left:44px }
+.mock-caption { position:absolute; z-index:4; top:0; right:0; display:flex; height:32px }
+.mock-caption i { display:grid; place-items:center; width:46px }
+.mock-caption i::before { content:""; width:10px; height:1px; background:var(--vora-ink) }
+.mock-caption i:nth-child(2)::before { height:10px; background:none; box-shadow:inset 0 0 0 1px var(--vora-ink) }
+.mock-caption i:nth-child(3)::before { height:10px; background:linear-gradient(45deg,transparent 46%,var(--vora-ink) 46% 54%,transparent 54%),linear-gradient(-45deg,transparent 46%,var(--vora-ink) 46% 54%,transparent 54%) }
+.mock-dock:not(:has(.pc-model-trigger)) .mock-mic.vora-button { margin-left:0 }
+.mock-notice { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 8px 8px 12px; border-radius:var(--vora-radius-card); background:var(--vora-hover); color:var(--vora-ink); font-size:12px }
+.setting-group > .mock-notice { margin:4px 0 8px }
+/* One row more than the product's form, so the model row still shows without scrolling. */
+.vora-dialog.partner-create { height:min(584px,88dvh) }
+.mock-tasks { grid-row:1/-1; width:100%; height:100%; min-width:0; min-height:0 }
+:root[data-windows-titlebar] .mock-tasks [data-vora-band] { padding-right:142px }
