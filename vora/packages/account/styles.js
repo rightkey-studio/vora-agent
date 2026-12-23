@@ -31,6 +31,8 @@ export const STYLES = `
 .vora-stage-links[data-single]{justify-content:center}
 .vora-stage-link[data-quiet]{color:var(--vora-muted,var(--dsw-alias-label-secondary))}
 .vora-stage-link[data-quiet]:hover{color:var(--vora-ink,var(--dsw-alias-label-primary))}
+/* Tooltips are portalled to the page, under the stage's layer. */
+:root[data-vora-gate] .vora-tooltip{z-index:calc(__GATE_LAYER__ + 1)}
 /* A guest asked to sign in can close the stage: the top-right corner, as a full-window sheet's close. */
 .vora-stage-dismiss{position:fixed;top:16px;right:16px;display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:999px;background:transparent;color:var(--vora-muted,var(--dsw-alias-label-secondary));cursor:pointer;transition:background-color var(--vora-duration-feedback,150ms),color var(--vora-duration-feedback,150ms)}
 .vora-stage-dismiss:hover{background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover));color:var(--vora-ink,var(--dsw-alias-label-primary))}
@@ -57,19 +59,17 @@ export const STYLES = `
 .vora-stage-bubble{position:absolute;top:calc(100% + 10px);left:-10px;padding:6px 10px;border-radius:8px;background:var(--vora-ink,var(--dsw-alias-label-primary));color:var(--vora-canvas,var(--dsw-alias-bg-base));font-size:12px;font-weight:500;line-height:1.4;transform-origin:17px 0;animation:vora-pop-in var(--vora-pop-in,200ms ease-out)}
 .vora-stage-bubble::after{content:"";position:absolute;bottom:100%;left:13px;border:4px solid transparent;border-bottom-color:var(--vora-ink,var(--dsw-alias-label-primary))}
 .vora-stage :focus,.vora-stage :focus-visible,.vora-account-trigger:focus,.vora-account-credits:focus,.vora-credits-panel:focus,.vora-account-menu :focus{outline:none}
-/* The account seat at the foot of the sidebar (DESIGN.md §7.1): a 54px glass pill (U-061) on the sidebar. The avatar
-   spans both rows; the name above the full email; the credit iris at the far end, a 32px circle spanning both rows.
-   The menu trigger lies under the whole pill, so hovering anywhere but the iris deepens the pill one step without
-   losing the glass. The rail keeps the avatar alone, a 36px circle like its other buttons. */
-.vora-account{--account-fill:var(--vora-glass-thin,var(--dsw-alias-bg-layer-1));position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto;align-content:center;align-items:center;column-gap:10px;row-gap:1px;box-sizing:border-box;width:100%;min-width:0;height:40px;padding:0 6px;border-radius:999px;background:var(--account-fill);box-shadow:inset 0 0 0 1px var(--vora-edge-float,var(--dsw-alias-border-l1));-webkit-backdrop-filter:var(--vora-glass-thin-filter,none);backdrop-filter:var(--vora-glass-thin-filter,none);color:var(--vora-ink,var(--dsw-alias-label-primary));transition:background-color var(--vora-duration-feedback,150ms)}
+/* The account seat at the foot of the sidebar (DESIGN.md §7.1): a 48px glass pill (U-061), as tall as a partner row and
+   growing with the text size the same way. The avatar spans both rows; the name above the full email; the credit iris at
+   the far end. Both circles are 32px, 8px from the pill's edge all round. The menu trigger lies under the whole pill, so
+   hovering anywhere but the iris deepens the pill one step without losing the glass. */
+.vora-account{--account-fill:var(--vora-glass-thin,var(--dsw-alias-bg-layer-1));position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto;align-content:center;align-items:center;column-gap:10px;box-sizing:border-box;width:100%;min-width:0;min-height:48px;padding:6px 8px;border-radius:999px;background:var(--account-fill);box-shadow:inset 0 0 0 1px var(--vora-edge-float,var(--dsw-alias-border-l1));-webkit-backdrop-filter:var(--vora-glass-thin-filter,none);backdrop-filter:var(--vora-glass-thin-filter,none);color:var(--vora-ink,var(--dsw-alias-label-primary));transition:background-color var(--vora-duration-feedback,150ms)}
 .vora-account:has(> .vora-account-trigger:hover),.vora-account[data-open]{background:linear-gradient(color-mix(in srgb,currentColor 7%,transparent),color-mix(in srgb,currentColor 7%,transparent)),var(--account-fill)}
 .vora-account>:not(.vora-account-trigger){position:relative;pointer-events:none}
 .vora-account-seat{position:relative;width:100%;min-width:0}
 .vora-account-above{position:absolute;left:0;right:0;bottom:calc(100% + 8px);z-index:2}
 .vora-account-above:empty{display:none}
-.vora-account>.vora-account-trigger{position:absolute;inset:0;width:auto;height:auto;padding:0;border:0;border-radius:inherit;background:transparent;cursor:pointer}
-.vora-account-trigger{box-sizing:border-box;display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--vora-ink,var(--dsw-alias-label-primary));font:inherit;cursor:pointer;transition:background-color var(--vora-duration-feedback,150ms)}
-.vora-account-trigger:not([data-wide]):is(:hover,[data-state="open"]){background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover))}
+.vora-account-trigger{position:absolute;inset:0;padding:0;border:0;border-radius:inherit;background:transparent;cursor:pointer}
 .vora-settings-account{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--vora-edge-inner,var(--dsw-alias-border-l2))}
 .vora-settings-account>.vora-account-avatar{width:40px;height:40px;font-size:16px}
 .vora-settings-account-text{flex:1;min-width:0}
@@ -79,12 +79,12 @@ export const STYLES = `
 .vora-account-avatar[data-picture]{border:0}
 .vora-account-avatar[data-waiting]{border:0;background:color-mix(in srgb,currentColor 12%,transparent);animation:vora-avatar-wait 1.1s ease-in-out infinite alternate}
 .vora-account-picture{width:100%;height:100%;object-fit:cover;user-select:none;-webkit-user-drag:none;animation:vora-fade-in 200ms ease-out}
-.vora-account>.vora-account-avatar{grid-row:1/3;width:28px;height:28px;font-size:13px}
+.vora-account>.vora-account-avatar{grid-row:1/3}
 @keyframes vora-avatar-wait{from{opacity:.55}to{opacity:1}}
-.vora-account-name{grid-column:2;grid-row:1;overflow:hidden;font-size:14px;font-weight:600;line-height:18px;text-overflow:ellipsis;white-space:nowrap}
+.vora-account-name{grid-column:2;grid-row:1;overflow:hidden;font-size:13px;font-weight:600;line-height:1.35;text-overflow:ellipsis;white-space:nowrap}
 .vora-account-sub{grid-column:2;grid-row:2;overflow:hidden;color:var(--vora-muted,var(--dsw-alias-label-secondary));font-size:12px;line-height:1.5;text-overflow:ellipsis;white-space:nowrap}
 .vora-account>.vora-account-credits{pointer-events:auto}
-.vora-account-credits{grid-column:3;grid-row:1/3;display:grid;place-items:center;box-sizing:border-box;width:28px;height:28px;min-height:28px;padding:0;border:0;border-radius:50%;corner-shape:round;background:transparent;cursor:pointer;transition:background-color var(--vora-duration-feedback,150ms)}
+.vora-account-credits{grid-column:3;grid-row:1/3;display:grid;place-items:center;box-sizing:border-box;width:32px;height:32px;min-height:32px;padding:0;border:0;border-radius:50%;corner-shape:round;background:transparent;cursor:pointer;transition:background-color var(--vora-duration-feedback,150ms)}
 .vora-account-credits:is(:hover,[data-state="open"]){background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover))}
 /* The balance opens as the menus' glass panel; rows are label left, amount right, one size (U-106). */
 .vora-credits-panel{position:relative;z-index:70;box-sizing:border-box;display:flex;flex-direction:column;gap:4px;min-width:200px;padding:6px;border:1px solid var(--vora-edge-float,var(--dsw-alias-border-l1));border-radius:var(--vora-radius-card,16px);background:var(--vora-glass-panel,var(--dsw-alias-bg-layer-3));-webkit-backdrop-filter:var(--vora-glass-panel-filter,none);backdrop-filter:var(--vora-glass-panel-filter,none);box-shadow:var(--vora-glass-shadow,none);color:var(--vora-ink,var(--dsw-alias-label-primary));font-size:13px;transform-origin:var(--radix-popover-content-transform-origin);animation:vora-pop-in var(--vora-pop-in,200ms ease-out)}

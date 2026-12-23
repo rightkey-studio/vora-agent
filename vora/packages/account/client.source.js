@@ -243,8 +243,7 @@ function usePollWhileWaiting(store, waiting) {
 }
 
 function Dismiss({ store }) {
-  // Not portalled: the shell's portal root sits under the stage's layer.
-  return h(ShellTooltip, { label: '关闭', shortcutKeys: ['Esc'], side: 'bottom', align: 'end', delayMs: 150, portal: false },
+  return h(ShellTooltip, { label: '关闭', keys: ['Esc'], side: 'bottom' },
     h('button', { type: 'button', className: 'vora-stage-dismiss', 'aria-label': '关闭', onClick: store.dismissSignIn },
       h(HugeiconsIcon, { icon: Cancel01Icon, size: 20, strokeWidth: 1.5, absoluteStrokeWidth: true, 'aria-hidden': true })))
 }
@@ -323,14 +322,13 @@ function useGlide() {
 // What the account holds, opened from the credit iris at the end of the pill: one row per allowance, label at the left
 // and amount at the right (U-106). Only the credit balance exists today; subscription and plan allowances join as rows.
 // A balance Vora did not answer with reads as unavailable rather than 0. The panel stands on the whole pill, as the
-// account menu does, so it never overlaps the pill's edge. Its tooltip is portalled: inside the pill it would be one
-// of the pill's grid children and lose its fixed position.
+// account menu does, so it never overlaps the pill's edge.
 function CreditsButton({ credits, pill }) {
   const [open, setOpen] = useState(false)
   const known = Number.isFinite(credits)
   return h(Popover.Root, { open, onOpenChange: setOpen },
     h(Popover.Anchor, { virtualRef: pill }),
-    h(ShellTooltip, { label: '积分', delayMs: 500, side: 'top', portal: true, disabled: open },
+    h(ShellTooltip, { label: '积分' },
       h(Popover.Trigger, { className: 'vora-account-credits', 'aria-label': '积分' }, h(CreditIris, { size: 16 }))),
     h(Popover.Portal, null,
       h(Popover.Content, { className: 'vora-credits-panel', side: 'top', align: 'end', sideOffset: 8, collisionPadding: 8, 'aria-label': '积分与额度' },
@@ -340,12 +338,13 @@ function CreditsButton({ credits, pill }) {
             known ? h(Fragment, null, h(CreditIris, { size: 15 }), credits.toLocaleString('en-US')) : '暂时读不到')))))
 }
 
-// The sidebar's account seat (settings.launcher, DESIGN.md §7.1): Cindy's 40px glass pill. A 28px avatar spans both
-// rows; the name above the email; at the far end a 28px credit iris spanning both rows, which opens the account's balance.
+// The sidebar's account seat (settings.launcher, DESIGN.md §7.1): a 48px glass pill. A 32px avatar spans both
+// rows; the name above the email; at the far end a 32px credit iris spanning both rows, which opens the account's balance.
+// The pill names the account in text, so it has no tooltip (U-029).
 // The rest of the pill opens the account menu (设置 and 退出登录, 登录 for a guest). The menu trigger lies under the whole
 // pill so the iris can sit on it without nesting controls. It replaces DeepSeek's account menu, whose DeepSeek sign-in
 // stays where the model needs it, under Settings → Models; its 意见反馈 goes with it.
-function AccountLauncher({ store, settings, wide, openSettings, settingsShortcut }) {
+function AccountLauncher({ store, settings, openSettings, settingsShortcut }) {
   const state = useSession(store)
   useEffect(() => settings.bind(openSettings), [settings, openSettings])
   const glide = useGlide()
@@ -361,20 +360,16 @@ function AccountLauncher({ store, settings, wide, openSettings, settingsShortcut
     { id: 'settings', label: '设置', glyph: Settings02Icon, run: () => openSettings(), shortcut: settingsShortcut?.keys },
     account ? { id: 'sign-out', label: '退出登录', glyph: Logout03Icon, run: store.signOut } : null,
   ].filter(Boolean)
-  const trigger = h('button', { type: 'button', className: 'vora-account-trigger', 'data-wide': wide ? '' : undefined, 'aria-label': `账户：${name}` },
-    wide ? null : h(Avatar, { account }))
+  const trigger = h('button', { type: 'button', className: 'vora-account-trigger', 'aria-label': `账户：${name}` })
   const menu = h(DropdownMenu.Root, { modal: false, open, onOpenChange: setOpen },
-    // The rail's other icons carry the same tooltip, so the collapsed rail reads as one strip (U-027); it steps aside
-    // while the menu, which opens on the same side, is up (KB-264).
-    h(ShellTooltip, { label: name, delayMs: 500, side: 'right', disabled: wide || open }, h(DropdownMenu.Trigger, { asChild: true }, trigger)),
+    h(DropdownMenu.Trigger, { asChild: true }, trigger),
     h(DropdownMenu.Portal, null,
-      h(DropdownMenu.Content, { ref: glide, className: 'vora-account-menu', side: wide ? 'top' : 'right', align: wide ? 'start' : 'end', sideOffset: 8, collisionPadding: 8, loop: true },
+      h(DropdownMenu.Content, { ref: glide, className: 'vora-account-menu', side: 'top', align: 'start', sideOffset: 8, collisionPadding: 8, loop: true },
         h('span', { className: 'vora-account-glide', 'aria-hidden': true }),
         items.map(item => h(DropdownMenu.Item, { key: item.id, className: 'vora-account-item', [MENU_ROW]: '', 'data-item': item.id, disabled: item.id === 'sign-out' && state.busy === 'sign-out', onSelect: item.run },
           icon(item.glyph, 16),
           h('span', { className: 'vora-account-item-label' }, item.label),
           item.shortcut?.length > 0 && h(ShortcutKeys, { keys: item.shortcut }))))))
-  if (!wide) return menu
   return h('div', { className: 'vora-account-seat' },
     // dsh-hub puts its update card here, above the seat, so the seat keeps its full width (U-056). It sits outside the
     // pill: the pill's backdrop filter would otherwise limit the card's glass to the pill's own area.
