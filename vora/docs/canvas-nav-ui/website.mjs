@@ -49,7 +49,7 @@ const STUBS = {
   generation: 'export const seedAccess = () => {}',
   remix: 'export const arriveAt = () => {}',
   workspace: 'const all = { repo: { getCanvasPreview: async id => globalThis.mockSite.preview(id) } }; export const useWorkspace = () => all',
-  AssetImage: 'export default ({ asset, className }) => <img src={asset.src} alt="" draggable={false} className={className} style={{ objectFit: "cover" }} />',
+  AssetImage: 'export default ({ asset, className }) => <img src={asset.src} alt="" draggable={false} className={className} style={{ display: "block", width: "100%", height: "100%", minHeight: 0, objectFit: "cover" }} />',
   AssetVideo: 'export default () => null',
   VoraLoader: 'export default () => null',
   LangProvider: '',
@@ -80,8 +80,8 @@ export const website = {
         export const useLang = () => all` : STUBS[path],
     }))
     // One React for both: the website is on a later major than this app.
-    build.onResolve({ filter: /^react(-dom)?(\/.*)?$/ }, ({ path, importer, kind }) =>
-      importer.startsWith(site) ? build.resolve(path, { resolveDir: import.meta.dirname, kind }) : null)
+    build.onResolve({ filter: /^react(-dom)?(\/.*)?$/ }, ({ path, importer, namespace, kind }) =>
+      importer.startsWith(site) || namespace === 'website-stub' ? build.resolve(path, { resolveDir: import.meta.dirname, kind }) : null)
     // The composer below the stage needs to know which project is chosen.
     build.onLoad({ filter: /HomeStage\.jsx$/ }, ({ path }) => {
       let text = readFileSync(path, 'utf8')
