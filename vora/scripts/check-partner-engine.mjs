@@ -154,7 +154,7 @@ async function runPhase(phase, root) {
       // Hand-built requests carry the system prompt in `system`; Agent loop requests as a leading system message.
       const system = [options.system, ...options.messages.filter(message => message.role === 'system').map(flat)].filter(Boolean).join('\n')
       const partner = /你的名字是「([^」]+)」/.exec(system)?.[1] ?? null
-      const record = { partner, system, input: options.messages.map(flat).join('\n'), messages: options.messages, signal: options.signal, tools: options.tools?.length ?? 0, maxTokens: options.maxTokens }
+      const record = { partner, system, input: options.messages.map(flat).join('\n'), messages: options.messages, signal: options.signal, tools: options.tools?.length ?? 0, toolNames: (options.tools ?? []).map(tool => tool.name), maxTokens: options.maxTokens }
       requests.push(record)
       if (partner && overflowing.has(partner)) throw new LlmError('This model\'s maximum context length is exceeded', 'CONTEXT_WINDOW_EXCEEDED')
       const next = partner ? scripts.get(partner)?.shift() : undefined
@@ -262,9 +262,8 @@ async function runPhase(phase, root) {
       // request on the partner's model, its own system prompt and one user
       // message, no tools, the short budget, and nothing written to the timeline.
       const { suggestions } = partners
-      // DSH's default auxiliary model is DeepSeek's own; the check points the partner at the stub instead.
-      assert.deepEqual(conductor.auxiliaryRoute(a.id), { engine: 'dsh', provider: 'deepseek-official', model: 'deepseek-v4-flash', chosen: false })
-      registry.update(a.id, { capabilities: capabilities => ({ ...capabilities, auxiliary: { engine: 'dsh', provider: 'hx-stub', model: 'hx-stub-model' } }) })
+      // DSH's own small model is DeepSeek's, and the partner runs on another provider: its own model stands in.
+      assert.deepEqual(await conductor.quickRoute(a.id).then(({ route, available, chosen }) => [route.provider, route.model, available, chosen]), ['hx-stub', 'hx-stub-model', true, false])
       await waitFor(() => conductor.completedRevision(a.id) !== null, 'the settled turn')
       const rowsBefore = timeline(a.id).length
       const asked = requests.length
@@ -281,6 +280,22 @@ async function runPhase(phase, root) {
       assert.equal(timeline(a.id).length, rowsBefore, 'the timeline is untouched')
       assert.deepEqual(await suggestions.suggest(a.id), suggestion)
       assert.equal(requests.length, asked + 1, 'asked again, it is not generated again')
+
+      // Quick replies (quick.js): the session that only talks is given its own few tools and none of DSH's, whatever the
+      // work mode brings, and what needs doing reaches the partner's own session.
+      const quick = registry.create({ name: 'hx-test-快', capabilities: { models: [route], quick: { enabled: true } } })
+      scripts.set('hx-test-快', [() => callChunks('quick-1', 'start_work', {}), () => textChunks('好，我来做')])
+      await conductor.converse(quick.id, { text: 'hx-查一下日志', clientId: 'quick-1' })
+      await waitFor(() => timeline(quick.id).some(row => row.content.kind === 'work-end') && !conductor.replying(quick.id), 'the handed task')
+      const [talking, working] = [true, false].map(talks => requestsOf('hx-test-快').find(record => record.toolNames.includes('start_work') === talks))
+      assert.deepEqual([...talking.toolNames].sort(), ['add_to_work', 'history_read', 'history_search', 'memory_delete', 'memory_list', 'memory_read', 'memory_search', 'memory_write', 'self_profile', 'start_work', 'stop_work'])
+      assert.match(talking.system, /<talking-while-working>/)
+      assert(!/subagent/i.test(talking.system), 'nor is it told how to use one it does not have')
+      assert(working.toolNames.length > talking.toolNames.length && !working.system.includes('<talking-while-working>'))
+      assert.match(working.input, /hx-查一下日志/)
+      const said = timeline(quick.id).filter(row => ['user', 'assistant'].includes(row.role))
+      assert.deepEqual(said.filter(row => row.content.quick).map(row => [row.role, row.content.text]), [['user', 'hx-查一下日志'], ['assistant', '好，我来做']])
+      assert.equal(said.filter(row => row.content.work).length, 1, 'the result of the task')
 
       // The partner clock (interface.js, KB-226): every model step takes in one
       // time-context reading, as the Assistant Main did (KB-089). An input

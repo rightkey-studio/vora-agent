@@ -14,6 +14,7 @@ import { Files, PartnerSide, QuestionCard, QueuePanel, StoredImage, WorkingLamp 
 import { Branch } from './conversation/Branch.jsx'
 import { Actions } from './conversation/Actions.jsx'
 import { VoiceButton } from './conversation/VoiceButton.jsx'
+import { TaskPanel } from './conversation/Work.jsx'
 import { Timeline } from './conversation/Timeline.jsx'
 import './conversation/conversation.css'
 import avatar from '../../packages/theme/assets/brand/vora-agent-avatar.webp'
@@ -152,10 +153,13 @@ export function Task({ onContext, edits, lang, openProviders, settingsOpen, visi
   const text = edit ? view.draft.text : view.text
   const interaction = chat?.interactions.find(row => row.kind === 'approval')
   const subject = chat?.partner ?? chat?.task
-  const live = Boolean(subject?.running || chat?.interactions.length)
+  // A partner with quick replies answers while its tasks go on, so neither they nor what they ask hold up the composer.
+  const quick = Boolean(chat?.quick)
+  const tasks = chat?.work ?? []
+  const live = Boolean((chat?.replying ?? subject?.running) || !tasks.length && chat?.interactions.length)
   const starting = !compact && !chat?.partner && !chat?.messages.length && !live
   const empty = !text.trim() && !files.length && !images.length
-  const stop = live && !edit && empty
+  const stop = live && !quick && !edit && empty
   const act = (method, payload) => run('act', method, payload)
   const disabled = !ready || sending || ['holding', 'saving', 'sending'].includes(edit?.phase)
   const locked = disabled || unknown
@@ -223,7 +227,7 @@ export function Task({ onContext, edits, lang, openProviders, settingsOpen, visi
     if (typed) session.save('')
     void session.change(destination).catch(session.report).then(() => { if (typed) session.save(typed) })
   }
-  const canSteer = live && !stop && !edit && chat.queue.steerable
+  const canSteer = live && !quick && !stop && !edit && chat.queue.steerable
   const steerFirst = canSteer && preferences.busyAction === 'steer'
   function send(alternate = false) {
     if (stop) return act('partners/interrupt')
@@ -251,11 +255,11 @@ export function Task({ onContext, edits, lang, openProviders, settingsOpen, visi
         {!starting && <>
           {chat?.partner ? <PartnerAvatar partner={chat.partner} /> : worker ? <CrewBadge partner={worker} /> : compact && <img className="task-avatar" src={avatar} alt="" />}
           <span className="task-title">{title}</span>
-          {live && <WorkingLamp label={t.replying} />}
+          {(live || tasks.length > 0) && <WorkingLamp label={t.replying} />}
         </>}
         {!nav && newChat}
         <span id="connection" data-connected={ready}>{t[view.connection]}</span>
-        <Actions {...{ view, t, run, call, disabled, notify, dialog, setDialog, live, onVisit }} crew={crew && !starting && crewMenu(crew)} />
+        <Actions {...{ view, t, run, call, disabled, notify, dialog, setDialog, onVisit }} live={live || tasks.length > 0} crew={crew && !starting && crewMenu(crew)} />
         {!compact && !workspaceOpen && onVisit && <Tooltip label={t.workspace}><Button id="open-workspace" size="icon" variant="ghost"
           aria-label={t.workspace} disabled={!ready || Boolean(primaryFolder && !workspace)} onClick={() => onVisit('workspace')}><Icon name="panelRight" size={16} absoluteStrokeWidth={false} /></Button></Tooltip>}
       </header>
@@ -303,6 +307,7 @@ export function Task({ onContext, edits, lang, openProviders, settingsOpen, visi
             onValueChange={mode => mode === 'dialogue' ? startIn() : startInProject()} />
         </div>}
         <div className="task-column task-dock">
+          {tasks.length > 0 && <TaskPanel key={'tasks:' + id} work={tasks} transcript={preferences.transcript} lang={lang} onStop={workId => act('partners/work/stop', { workId })} />}
           {chat && <QueuePanel {...{ chat, store, edit, live }} chatId={id} />}
           {view.notice && <div className="pc-error" role="alert">{view.notice}<Button size="sm" onClick={() => store.dismissNotice(id)}>{t.cancel}</Button></div>}
           {engineOff && <div className="pc-error" role="status">{subject.engine.message}<Button size="sm" onClick={openProviders}>{t.configure}</Button></div>}
@@ -364,8 +369,8 @@ export function Task({ onContext, edits, lang, openProviders, settingsOpen, visi
             }}
             onChange={value => commands.current.save(value)}
             onPaste={event => { if (event.clipboardData.files.length) { event.preventDefault(); run('attach', [...event.clipboardData.files]) } }}
-            mainAction={chat?.partner && !edit && empty && !live ? <VoiceButton call {...{ lang, notify, input }} /> : null}
-            sendId={stop ? 'stop' : 'send'} sendLabel={stop ? t.stop : edit?.phase === 'editing' ? t.save : steerFirst ? t.steer : live ? t.queue : t.send}
+            mainAction={chat?.partner && !edit && empty && (quick || !live) ? <VoiceButton call {...{ lang, notify, input }} /> : null}
+            sendId={stop ? 'stop' : 'send'} sendLabel={stop ? t.stop : edit?.phase === 'editing' ? t.save : steerFirst ? t.steer : live && !quick ? t.queue : t.send}
             sendDisabled={!stop && (unknown || empty || (!edit && (paused || engineOff || modelMissing)))}
             onSend={send} expandLabel={t.expand} shrinkLabel={t.shrink}
             leading={<AddPicker key={[id, worker?.id].join(':')} call={call} chatId={id} busy={locked} request={mention}

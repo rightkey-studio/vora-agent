@@ -105,23 +105,23 @@ try {
   assert.match(request.prompt, new RegExp(`Current working directory: ${registry.home(partner.id).workspace.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`))
   await assert.rejects(rpc('partners/suggestion', { chatId: partner.id, revision: 1 }), error => error.code === 'bad-request', 'the endpoint takes the partner only')
 
-  // The auxiliary model: the engine default until the partner chooses one the
-  // engine lists; the choice is stored without an effort and answers from then on.
+  // The quick model: the engine default until the partner chooses one an engine
+  // lists; a choice starts on the low effort where it has one and answers from then on.
   const versionBefore = registry.get(partner.id).version
-  assert.deepEqual(await rpc('partners/auxiliary-model', { partnerId: partner.id }).then(value => [value.route, value.available, value.name]),
-    [{ engine: engine.id, provider: 'hx-source', model: 'hx-model-a', chosen: false }, true, '桩模型甲'])
-  await assert.rejects(rpc('partners/auxiliary-model/set', { partnerId: partner.id, provider: 'hx-source', model: 'hx-missing' }), /当前不可用/)
-  await assert.rejects(rpc('partners/auxiliary-model/set', { partnerId: partner.id, provider: 'hx-source' }), error => error.code === 'bad-request')
-  await assert.rejects(rpc('partners/auxiliary-model/set', { partnerId: partner.id, provider: '', model: 'hx-model-b' }), error => error.code === 'bad-request')
-  const chosen = await rpc('partners/auxiliary-model/set', { partnerId: partner.id, provider: 'hx-source', model: 'hx-model-b' })
-  assert.deepEqual(chosen.route, { engine: engine.id, provider: 'hx-source', model: 'hx-model-b', chosen: true })
-  assert.deepEqual(registry.capabilities(partner.id).auxiliary, { engine: engine.id, provider: 'hx-source', model: 'hx-model-b' })
+  assert.deepEqual(await rpc('partners/quick-model', { partnerId: partner.id }).then(value => [value.enabled, value.route, value.chosen, value.available, value.name]),
+    [false, { engine: engine.id, provider: 'hx-source', model: 'hx-model-a' }, false, true, '桩模型甲'])
+  await assert.rejects(rpc('partners/quick-model/set', { partnerId: partner.id, route: { engine: engine.id, provider: 'hx-source', model: 'hx-missing' } }), error => error.code === 'invalid-route')
+  await assert.rejects(rpc('partners/quick-model/set', { partnerId: partner.id, route: { engine: engine.id, provider: 'hx-source' } }), error => error.code === 'bad-request')
+  await assert.rejects(rpc('partners/quick-model/set', { partnerId: partner.id, route: { engine: engine.id, provider: '', model: 'hx-model-b' } }), error => error.code === 'bad-request')
+  const chosen = await rpc('partners/quick-model/set', { partnerId: partner.id, route: { engine: engine.id, provider: 'hx-source', model: 'hx-model-b' } })
+  assert.deepEqual([chosen.chosen, chosen.route], [true, { engine: engine.id, provider: 'hx-source', model: 'hx-model-b', reasoningEffort: 'low' }])
+  assert.deepEqual(registry.capabilities(partner.id).quick, { enabled: false, route: chosen.route })
   assert.equal(registry.get(partner.id).version, versionBefore + 1, 'the choice is a profile version')
   assert.equal(conductor.routeFor(registry.session(partner.canonicalSessionId)).model, undefined, 'the partner chain is untouched')
   // A model its source stopped listing is shown as unavailable; asking it fails silently.
   const realCatalog = engine.catalog
   engine.catalog = async () => ({ ...(await realCatalog()), sources: [{ id: 'hx-source', name: '桩来源', models: [{ id: 'hx-model-a', name: '桩模型甲' }] }] })
-  assert.deepEqual(await rpc('partners/auxiliary-model', { partnerId: partner.id }).then(value => [value.available, value.name]), [false, 'hx-model-b'])
+  assert.deepEqual(await rpc('partners/quick-model', { partnerId: partner.id }).then(value => [value.available, value.name]), [false, 'hx-model-b'])
   engine.catalog = realCatalog
 
   // Anything after the turn ends it: a host note, a new input, a running turn.
@@ -215,13 +215,15 @@ try {
   engine.reply = async () => '第一行\n第二行'
   assert.deepEqual(await suggestions.suggest(partner.id), { revision: null, text: null }, 'an unusable answer is no suggestion')
 
-  // Later requests use the chosen model; an engine without a default and no choice has none.
-  assert.equal(engine.completions.at(-1).route.model, 'hx-model-b', 'the chosen auxiliary model answers')
+  // Later requests use the chosen model; an engine without a default uses the model the chat runs on, and one that lists nothing has none.
+  assert.equal(engine.completions.at(-1).route.model, 'hx-model-b', 'the chosen quick model answers')
   const bare = registry.create({ name: 'hx-test-无默认' })
   const defaultBefore = engine.auxiliaryDefault
   engine.auxiliaryDefault = null
-  assert.equal(conductor.auxiliaryRoute(bare.id), null)
-  await assert.rejects(conductor.completeText(bare.id, { system: '', prompt: '', maxTokens: 1, signal: AbortSignal.timeout(1000) }), /没有辅助模型/)
+  assert.deepEqual(await conductor.quickRoute(bare.id).then(value => [value.route.model, value.available]), ['hx-model-a', true])
+  engine.catalog = async () => ({ sources: [], fallback: null, failures: [] })
+  await assert.rejects(conductor.completeText(bare.id, { system: '', prompt: '', maxTokens: 1, signal: AbortSignal.timeout(1000) }), error => error.code === 'model-unavailable')
+  engine.catalog = realCatalog
   engine.auxiliaryDefault = defaultBefore
 
   engine.reply = async () => '把这个改动的测试也补上'

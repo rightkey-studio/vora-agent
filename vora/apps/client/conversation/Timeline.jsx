@@ -12,7 +12,9 @@ import { disclosures } from '../general/preferences.mjs'
 import { Feedback } from '../tools/Feedback.jsx'
 import { DecisionLine, Doing, HostNote, Images, MessageActions, PartnerSide, QuoteBlock, WorkItem, WorkspaceChangesCard } from './Cards.mjs'
 import { presented, projectFile, saveDeliverable } from './files.mjs'
+import { TaskResult } from './Work.jsx'
 import { turnFailure } from './turn-failure.mjs'
+import { foldWork } from './work-rows.mjs'
 import { turnEdges, workCopy } from './work-text.mjs'
 
 // Where a link leads, unless its own text already says so.
@@ -72,7 +74,8 @@ function Attachment({ file, chatId, t, notify }) {
 }
 
 /** @param {object} props `partners` is everyone now: a reply given before its project task changed hands shows them as they are today. */
-export function Timeline({ chat, chatId, partners = [], store, onQuote, onJump, onRetry, onFailureAction, t, lang, notify, workspace, live }) {
+export function Timeline({ chat: given, chatId, partners = [], store, onQuote, onJump, onRetry, onFailureAction, t, lang, notify, workspace, live }) {
+  const chat = useMemo(() => ({ ...given, messages: foldWork(given.messages, given.work) }), [given])
   const items = useMemo(() => buildTimeline(chat.messages.map(displayRow)), [chat.messages])
   const { preferences } = useGeneral()
   const showCodeView = preferences.codeView && !['standard', 'compact'].includes(preferences.transcript)
@@ -158,10 +161,12 @@ export function Timeline({ chat, chatId, partners = [], store, onQuote, onJump, 
           break
         case 'assistant':
           row = <PartnerSide avatar={faceOf(item)} className="pc-row" data-role="assistant" data-seq={message.seq} id={'pc-message-' + message.id}>
+            {content.task && <TaskResult {...{ task: content.task, lang, store, chatId, name, onJump }} transcript={preferences.transcript} />}
             {content.text && <Message role="assistant"><MarkdownText {...props} text={content.text} /></Message>}
+            {presented(content.task?.item?.steps ?? []).map(path => <Deliverable {...props} key={path} path={path} label={path.split(/[\\/]/).at(-1)} />)}
             {content.interrupted && <div className="pc-meta">{t.interrupted}</div>}
-            {turns.last.has(key) && <MessageActions lang={lang} at={message.createdAt} onQuote={() => onQuote(message)} onCopy={() => copyText(content.text)}>
-              <Feedback lang={lang} chatId={chatId} seq={message.seq} />
+            {turns.last.has(key) && <MessageActions lang={lang} by={message.model} at={message.createdAt} onQuote={() => onQuote(message)} onCopy={() => copyText(content.text)}>
+              <Feedback lang={lang} chatId={chatId} seq={content.task?.seq ?? message.seq} />
             </MessageActions>}
           </PartnerSide>
           break
@@ -182,11 +187,12 @@ export function Timeline({ chat, chatId, partners = [], store, onQuote, onJump, 
             const next = items[index + 1]
             const repeated = next?.kind === 'error' && next.message.content.kind === 'turn-failed' && next.message.content.code === content.code
             const title = turnFailure(content, message.engine)?.title ?? t.turnFailed
-            const last = !live && !chat.queue.inputs.length && item === items.at(-1) && lastUser
+            const asked = content.asked ? chat.messages.find(row => row.id === content.asked) : lastUser
+            const last = !live && !chat.queue.inputs.length && item === items.at(-1) && asked
             row = repeated
               ? <div className="pc-divider" role="separator" data-seq={message.seq} aria-label={title}><span>{title}</span></div>
               : <PartnerSide><HostNote item={item} partnerName={name} onFailureAction={onFailureAction}
-                onRetry={last ? () => onRetry(lastUser) : undefined}
+                onRetry={last ? () => onRetry(asked) : undefined}
                 onCopy={copyText} /></PartnerSide>
           } else if (handovers.includes(message) && handovers.includes(items[index + 1]?.message)) row = null // Nobody spoke before the next change.
           else row = <HostNote item={item} partnerName={name} face={handovers.includes(message) ? <CrewFace partner={today(content.to)} /> : undefined} onFailureAction={onFailureAction} />

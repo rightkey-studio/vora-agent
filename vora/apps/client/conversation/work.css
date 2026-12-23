@@ -1,0 +1,11 @@
+/* The tasks of a partner that keeps talking, in the queue panel's own rows. */
+.pc-tasks{padding:4px 4px 4px 12px;container-type:inline-size}
+.pc-task{display:flex;flex:1;align-items:center;gap:8px;min-width:0;min-height:32px;padding:0;border:0;background:transparent;color:var(--pc-t2);font-size:var(--vora-text);text-align:left}
+.pc-task>.pc-queue-text{color:var(--pc-t1)}
+.pc-task:hover{color:var(--pc-t1)}
+.pc-task-now{display:inline-flex;flex:0 1 auto;min-width:0;max-width:45%;color:var(--pc-t2);font-size:var(--vora-caption);white-space:nowrap}
+.pc-task>.pc-elapsed{font-size:var(--vora-caption)}
+[data-state="waiting"] .pc-task-now{color:var(--pc-t1);font-weight:500}
+[data-state="queued"]>.pc-task-now{color:var(--pc-t3)}
+.pc-task-steps{max-height:200px;overflow-y:auto;padding-bottom:4px}
+@container (max-width:460px){.pc-task-now{display:none}}

@@ -245,6 +245,19 @@ try {
   assert.ok((await engine.sharedSkills({ workingDir: isolation.root })).some(row => row.name === 'hx-project-skill'))
   assert.ok(!(await engine.sharedSkills({ workingDir: isolation.root })).some(row => row.name === 'compact'), 'agy’s own commands are no skills')
 
+  // ── a session that only talks (quick.js): agy's own tools are refused unasked, questions declined, the partner's tools run ──
+  const talk = spec({ chatOnly: true, currentRoute: () => ({ ...route, permission: 'full' }) })
+  const talkSeen = talk.seen
+  const talker = await engine.start(talk)
+  for (const text of ['[run] 不许跑', '[full] 都来一遍']) {
+    talker.send(input(text))
+    await talker.whenIdle()
+  }
+  assert.ok(!talkSeen.some(event => event.type === 'interaction'))
+  assert.ok(talkSeen.some(event => event.type === 'message' && event.content.text === '没跑。'))
+  assert.match(talkSeen.filter(event => event.type === 'message' && event.role === 'assistant').at(-1).content.text, /"action":"decline"/)
+  await talker.close()
+
   // ── one reply of the auxiliary model ──
   const before = log.requests('session/close').length
   assert.equal(await engine.completeText({ route: { ...route, model: 'gemini-4-hydrogen' }, system: 'hx-辅助', prompt: '下一句', maxTokens: 96, signal: AbortSignal.timeout(5000) }), '收到：下一句')

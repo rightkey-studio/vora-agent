@@ -9,11 +9,11 @@ import { DEFAULT_SOUL } from './core/partners/home.js'
 // profile, memory and roster by `partnerId`; `tasks/*` list, start, hand over,
 // rename and delete tasks.
 const PAGE_SIZE = 200
-const CHAT_ENDPOINTS = ['partners/list', 'partners/chat', 'partners/events', 'partners/send', 'partners/interrupt', 'partners/queue/hold', 'partners/queue/release', 'partners/queue/edit', 'partners/queue/remove', 'partners/queue/resume', 'partners/queue/steer', 'partners/respond', 'partners/attachment', 'partners/suggestion', 'partners/compact']
+const CHAT_ENDPOINTS = ['partners/list', 'partners/chat', 'partners/events', 'partners/send', 'partners/interrupt', 'partners/work/stop', 'partners/queue/hold', 'partners/queue/release', 'partners/queue/edit', 'partners/queue/remove', 'partners/queue/resume', 'partners/queue/steer', 'partners/respond', 'partners/attachment', 'partners/suggestion', 'partners/compact']
 const TASK_ENDPOINTS = ['tasks/list', 'tasks/draft', 'tasks/assign', 'tasks/rename', 'tasks/archive', 'tasks/delete']
 const PROJECT_ENDPOINTS = ['projects/list', 'projects/create', 'projects/update', 'projects/delete']
 const SETTINGS_ENDPOINTS = ['partners/create', 'partners/profile', 'partners/profile/update', 'partners/avatar', 'partners/avatar/upload', 'partners/memory', 'partners/memory/update', 'partners/memory/remove', 'partners/memory/enabled', 'partners/memory/user',
-  'partners/model', 'partners/model/describe', 'partners/model/set', 'partners/model/favorite', 'partners/permission/set', 'partners/work-mode/set', 'partners/auxiliary-model', 'partners/auxiliary-model/set', 'partners/apps', 'partners/apps/set', 'partners/connectors', 'partners/connectors/set', 'partners/skills', 'partners/skills/set', 'partners/skills/remove', 'partners/projects/set', 'partners/folders', 'partners/folders/files',
+  'partners/model', 'partners/model/describe', 'partners/model/set', 'partners/model/favorite', 'partners/permission/set', 'partners/work-mode/set', 'partners/quick-model', 'partners/quick-model/set', 'partners/apps', 'partners/apps/set', 'partners/connectors', 'partners/connectors/set', 'partners/skills', 'partners/skills/set', 'partners/skills/remove', 'partners/projects/set', 'partners/folders', 'partners/folders/files',
   'partners/history/search', 'partners/folder', 'partners/folder/open',
   'partners/engines', 'partners/engines/codex/disconnect', 'partners/engines/codex/restore', 'partners/engines/codex/open-app', 'partners/engines/codex/own-config', 'partners/engines/antigravity', 'partners/engines/antigravity/start', 'partners/engines/antigravity/cancel', 'partners/engines/antigravity/disconnect', 'partners/engines/antigravity/restore', 'partners/engines/antigravity/own-config',
   'partners/pause', 'partners/hide', 'partners/pin', 'partners/delete']
@@ -68,7 +68,7 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       id: partner.id, kind: partner.kind, name: partner.name, description: partner.description, avatar: partner.avatar,
       status: partner.status, pinnedAt: partner.pinnedAt, hidden: partner.hiddenAt !== null, running: conductor.activity(partner.id).running,
       engine: conductor.engineStatus(partner.id),
-      updatedAt: session?.updatedAt ?? partner.updatedAt, preview: preview(session && registry.lastConversationMessage(session.id)),
+      updatedAt: session?.updatedAt ?? partner.updatedAt, preview: preview(session && registry.lastConversationMessage(session.id, conductor.runningWork(partner.id)?.id)),
     }
   }
 
@@ -161,8 +161,10 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       const subject = registry.isTask(chatId) ? { task: taskSummary(registry.task(chatId)) } : { partner: summary(registry.get(chatId)) }
       const live = feed.watch(chatId)
       const sessionId = conductor.sessionIdOf(chatId)
+      // The steps of the task under way come with the task: they are no part of the conversation until it is done.
       return {
-        ...subject, ...registry.messagePage(sessionId, { limit: PAGE_SIZE }), queue: conductor.queue(chatId),
+        ...subject, ...registry.messagePage(sessionId, { limit: PAGE_SIZE, exceptWork: conductor.runningWork(chatId)?.id }), queue: conductor.queue(chatId),
+        quick: conductor.quickActive(chatId), replying: conductor.replying(chatId), work: conductor.work(chatId),
         interactions: conductor.pendingInteractions(chatId), ...live,
       }
     },
@@ -173,11 +175,16 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     },
     'partners/send': async payload => {
       const { chatId, clientId, text: words = '', images = [], files = [], quote = null, timeZone } = chatOf('partners/send', payload, ['clientId'], ['text', 'images', 'files', 'quote', 'timeZone'])
-      const sent = await conductor.send(chatId, { clientId: text(clientId, 'clientId '), text: words, images, files, quote, timeZone })
+      const sent = await conductor.converse(chatId, { clientId: text(clientId, 'clientId '), text: words, images, files, quote, timeZone })
       if (typeof words === 'string') titleFromFirstWords(chatId, words)
       return sent
     },
     'partners/interrupt': payload => conductor.interrupt(chatOf('partners/interrupt', payload).chatId),
+    // One task of a partner that answers with its quick model: the one it is on, or one that waits.
+    'partners/work/stop': payload => {
+      const { chatId, workId } = chatOf('partners/work/stop', payload, ['workId'])
+      return conductor.stopWork(chatId, text(workId, 'workId '))
+    },
     'partners/queue/hold': payload => {
       const { chatId, inputId } = chatOf('partners/queue/hold', payload, ['inputId'])
       return conductor.holdQueued(chatId, text(inputId, 'inputId '))
@@ -382,10 +389,16 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       const { enabled } = fields('partners/engines/codex/own-config', payload, ['enabled'])
       return engines.setCodexOwnConfig(flag(enabled, 'enabled '))
     },
-    'partners/auxiliary-model': payload => settings.auxiliaryModel(partnerOf('partners/auxiliary-model', payload).partnerId),
-    'partners/auxiliary-model/set': payload => {
-      const { partnerId, provider, model } = partnerOf('partners/auxiliary-model/set', payload, ['provider', 'model'])
-      return settings.setAuxiliaryModel(partnerId, { provider: text(provider, '来源'), model: text(model, '模型') })
+    'partners/quick-model': payload => settings.quickModel(partnerOf('partners/quick-model', payload).partnerId),
+    'partners/quick-model/set': payload => {
+      const { partnerId, enabled, route } = partnerOf('partners/quick-model/set', payload, [], ['enabled', 'route'])
+      if (enabled !== undefined) flag(enabled, 'enabled ')
+      if (route !== undefined) {
+        const { reasoningEffort, ...model } = fields('partners/quick-model/set', route, ['engine', 'provider', 'model'], ['reasoningEffort'])
+        for (const [key, value] of Object.entries(model)) text(value, `${key} `)
+        if (reasoningEffort !== undefined && reasoningEffort !== null) text(reasoningEffort, 'reasoningEffort ')
+      }
+      return settings.setQuickModel(partnerId, { enabled, route })
     },
     'partners/work-mode/set': payload => {
       const { partnerId, preset } = partnerOf('partners/work-mode/set', payload, ['preset'])

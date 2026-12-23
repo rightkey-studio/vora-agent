@@ -1,6 +1,5 @@
 // A partner's capabilities as its profile versions record them: the model
-// chain (one primary route in this phase), the auxiliary model for short
-// host-generated text, and the built-in Apps, skills and connectors it switched off. Unknown fields
+// chain (one primary route in this phase), the quick model, and the built-in Apps, skills and connectors it switched off. Unknown fields
 // written by a later version are carried along untouched.
 
 const ROUTE_FIELDS = ['engine', 'preset', 'provider', 'model', 'reasoningEffort', 'permission']
@@ -20,20 +19,25 @@ export function withPrimaryRoute(capabilities, route) {
   return { ...capabilities, models: [cleanRoute(route), ...rest] }
 }
 
-// The model of short, tool-free text the host generates for the partner
-// (the thinking suggestion): a cost choice, apart from the chain that talks
-// and works. Null while the partner keeps its engine's default.
-const AUXILIARY_FIELDS = ['engine', 'provider', 'model']
+// The quick model writes the host's short texts (the thinking suggestion) and,
+// once the user turns quick replies on, talks to the user while the primary
+// route does the work (quick.js). `route` is null until the user chooses one.
+// `auxiliary` is where profiles written before quick replies keep that choice.
+const QUICK_FIELDS = ['engine', 'provider', 'model', 'reasoningEffort']
 
-export function auxiliaryRoute(capabilities) {
-  const route = capabilities?.auxiliary
-  if (!route || typeof route !== 'object' || AUXILIARY_FIELDS.some(key => typeof route[key] !== 'string' || !route[key])) return null
-  return Object.fromEntries(AUXILIARY_FIELDS.map(key => [key, route[key]]))
+export function quickModel(capabilities) {
+  const stored = capabilities?.quick
+  const route = stored?.route ?? capabilities?.auxiliary
+  const complete = route && ['engine', 'provider', 'model'].every(key => typeof route[key] === 'string' && route[key])
+  return {
+    enabled: stored?.enabled === true,
+    route: complete ? Object.fromEntries(QUICK_FIELDS.filter(key => typeof route[key] === 'string' && route[key]).map(key => [key, route[key]])) : null,
+  }
 }
 
-export function withAuxiliaryRoute(capabilities, route) {
+export function withQuickModel(capabilities, { enabled, route }) {
   const { auxiliary: _previous, ...rest } = capabilities
-  return route ? { ...rest, auxiliary: Object.fromEntries(AUXILIARY_FIELDS.map(key => [key, route[key]])) } : rest
+  return { ...rest, quick: { enabled, ...(route ? { route } : {}) } }
 }
 
 // Every App is on until the user switches it off for the partner, so an App

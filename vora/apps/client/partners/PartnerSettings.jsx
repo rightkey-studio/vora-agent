@@ -78,7 +78,6 @@ function CapabilityPage({ partnerId, call, act, onManage }) {
 
 function ModelPage({ partnerId, call, act, activity }) {
   const model = useRead(() => call('partners/model', { chatId: partnerId }))
-  const auxiliary = useRead(() => call('partners/auxiliary-model', { partnerId }), model.value?.route.engine)
   const [asking, setAsking] = useState(null)
   const [busy, setBusy] = useState(false)
   const { route: named, engine, pending, catalog, workModes = [] } = model.value ?? {}
@@ -108,26 +107,40 @@ function ModelPage({ partnerId, call, act, activity }) {
         // While an engine switch waits, the way of working is part of it and rebuilds nothing, so it is not asked about.
         onValueChange={preset => { if (preset !== route.preset) pending ? void change('partners/work-mode/set', { partnerId, preset }) : setAsking(workModes.find(row => row.id === preset)) }} /></SettingRow>}
     </SettingGroup>
-    {auxiliary.value && <SettingGroup title="辅助模型">
-      <SettingRow label="模型" hint={auxiliary.value.route && !auxiliary.value.available ? `${auxiliary.value.name} 暂不可用，思考建议已暂停` : '用来生成思考建议这类短文字'}>
-        <AuxiliarySelect value={auxiliary.value} disabled={busy} onChange={async choice => {
-          const value = await act('partners/auxiliary-model/set', { partnerId, ...choice })
-          if (value) auxiliary.set(value)
-        }} />
-      </SettingRow>
-    </SettingGroup>}
+    <QuickModel {...{ partnerId, call, act }} engine={route.engine} disabled={busy} />
     {asking && <Ask title={'换成「' + asking.name + '」？'} action="更换" onClose={() => setAsking(null)}
       description={'会新开一段底层会话，只带上最近几轮原话和更早对话的提要，工具调用的细节不会带过去。' + (interrupted && interrupted + '。')}
       run={() => change('partners/work-mode/set', { partnerId, preset: asking.id })} />}
   </>
 }
 
-function AuxiliarySelect({ value: { route, available, name, catalog }, disabled, onChange }) {
-  const key = ({ provider, model }) => JSON.stringify([provider, model])
+const quickKey = ({ engine, provider, model }) => JSON.stringify([engine, provider, model])
+
+/** The model that talks while the primary one works; every engine's can be chosen. `engine` is the primary model's, whose own small model it is until one is. */
+function QuickModel({ partnerId, engine: primary, disabled, call, act }) {
+  const quick = useRead(() => call('partners/quick-model', { partnerId }), primary)
+  const detail = useEfforts(call, quick.value?.route)
+  if (!quick.value) return null
+  const { enabled, route, available, name, catalog } = quick.value
+  async function save(change) {
+    quick.set(old => ({ ...old, ...change }))
+    const next = await act('partners/quick-model/set', { partnerId, ...change })
+    next ? quick.set(next) : quick.reload()
+  }
   const groups = catalog.sources.filter(source => source.models.length)
-    .map(source => ({ label: source.name, options: source.models.map(model => ({ value: key({ provider: source.id, model: model.id }), label: model.name })) }))
-  return <Select aria-label="辅助模型" disabled={disabled || !groups.length} value={route && available ? key(route) : ''} placeholder={route ? name + '（暂不可用）' : '选择模型'} options={groups}
-    onValueChange={choice => { const [provider, model] = JSON.parse(choice); if (!route || choice !== key(route)) void onChange({ provider, model }) }} />
+    .map(source => ({ label: source.name, options: source.models.map(model => ({ value: quickKey({ engine: source.engine, provider: source.id, model: model.id }), label: model.name })) }))
+  return <SettingGroup title="快速模型">
+    <SettingRow label="快速回应" hint="聊天、查记忆和报进度由快速模型回复，其余交给主模型在后台做"><Switch label="快速回应" checked={enabled} onChange={on => save({ enabled: on })} /></SettingRow>
+    <SettingRow label="模型" hint={available || !route ? '思考建议也用它生成' : `${name} 暂不可用，${enabled ? '现在由主模型回答，' : ''}思考建议已暂停`}>
+      <Select aria-label="快速模型" disabled={disabled || !groups.length} value={route && available ? quickKey(route) : ''} placeholder={route ? name + '（暂不可用）' : '选择模型'} options={groups}
+        onValueChange={choice => {
+          const [engine, provider, model] = JSON.parse(choice)
+          if (!route || choice !== quickKey(route)) void save({ route: { engine, provider, model } })
+        }} /></SettingRow>
+    {route && available && detail?.efforts.length > 0 && <SettingRow label="思考强度">
+      {/* Naming none is the model's own default here, not the low one a newly chosen model starts on. */}
+      <EffortSelect detail={detail} route={route} disabled={disabled} onChange={next => save({ route: { reasoningEffort: null, ...next } })} /></SettingRow>}
+  </SettingGroup>
 }
 
 function MemoryPage({ partnerId, name, call, act, run }) {

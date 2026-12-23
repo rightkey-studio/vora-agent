@@ -580,6 +580,7 @@ class AntigravityHandle {
     }
     this.translator.update({ ...toolCall, sessionUpdate: 'tool_call' })
     if (this.passes(toolCall)) return answer('allow')
+    if (this.spec.chatOnly) return answer('reject')
     const call = describeCall(toolCall)
     const { command, path, url, changes } = call.arguments
     const reason = command ? `命令：${command}` : url ? `网址：${url}` : path ? `路径：${path}` : changes?.[0]?.path ? `文件：${changes.map(change => change.path).join('、')}` : toolCall.title
@@ -588,9 +589,11 @@ class AntigravityHandle {
     return answer(decision.decision === 'allow' ? 'allow' : 'reject')
   }
 
-  // What needs no answer of the user's: everything under full access, the partner's own tools (each keeps its own
+  // What needs no answer of the user's (`agy` has no switch for its own tools, so a session that only talks is
+  // refused all but the partner's, and what it edits without asking stays in its own folder): everything under full access, the partner's own tools (each keeps its own
   // rules), and reading what the partner was given: the files of its messages and its skills.
   passes(call) {
+    if (this.spec.chatOnly) return Boolean(partnerToolOf(call))
     if (this.spec.currentRoute().permission === PERMISSION_FULL || partnerToolOf(call)) return true
     const paths = (call.locations ?? []).map(location => location.path)
     const given = () => [this.spec.filesDir, ...this.spec.skills().enabled.map(skill => dirname(skill.path))]
@@ -598,7 +601,7 @@ class AntigravityHandle {
   }
 
   async question(params) {
-    const questions = questionsOf(params)
+    const questions = this.spec.chatOnly ? null : questionsOf(params)
     if (!questions) return { action: 'decline' }
     const answer = await this.ask({ kind: 'question', questions })
     return answer === CANCELLED ? { action: 'cancel' } : { action: 'accept', content: formContent(params, answer) }
