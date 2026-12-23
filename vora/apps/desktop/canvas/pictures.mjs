@@ -1,4 +1,5 @@
 /** Read the user's cloud pictures and videos. Signed addresses expire and stay in this module. */
+import { setTimeout as sleep } from 'node:timers/promises'
 import { readPictureSource } from '../../../packages/client-api/canvas.mjs'
 import { failure } from '../../host/state.mjs'
 
@@ -7,6 +8,12 @@ const BATCH = 100
 const GATHER_MS = 12
 const MARGIN_MS = 60_000
 const KEPT = 2000
+// A connection dropped or a busy storage is usually over by the next try; a page asks again later by itself.
+const RETRIES_MS = [300, 1200]
+const PASSING = new Set(['offline', 'vora-unavailable'])
+// Chromium keeps no HTTP cache for the application's own scheme, so thumbnails drawn again come from here.
+const CACHE_BYTES = 64 * 2 ** 20
+const CACHE_ITEM_BYTES = 2 * 2 ** 20
 
 const keyOf = ({ kind, id, file, width }) => [kind, id, file, width ?? 'file'].join(':')
 
@@ -14,11 +21,14 @@ const keyOf = ({ kind, id, file, width }) => [kind, id, file, width ?? 'file'].j
  * @param {object} options
  * @param {ReturnType<typeof import('./vora.mjs').createVora>} options.vora Authorized requests.
  * @param {typeof globalThis.fetch} [options.fetch] Transport, replaced in tests.
+ * @param {number[]} [options.retries] Waits before asking again after a passing failure.
  * @returns {{ keep(files: object[]): void, openMedia(path: string, options: object): Promise<object> }} `keep` takes
  *   addresses Vora signed along with another answer; `openMedia` serves `createMediaStreams`.
  */
-export function createPictures({ vora, fetch = globalThis.fetch, now = Date.now }) {
+export function createPictures({ vora, fetch = globalThis.fetch, now = Date.now, retries = RETRIES_MS }) {
   const signed = new Map()
+  const cache = new Map()
+  let cached = 0
   const waiting = new Map()
   let queue = []
   let timer = null
@@ -27,7 +37,11 @@ export function createPictures({ vora, fetch = globalThis.fetch, now = Date.now 
   // An address opens the file for whoever holds it, so none outlives the account it was signed for.
   function own() {
     const owner = vora.owner()
-    if (owner !== holder) signed.clear()
+    if (owner !== holder) {
+      signed.clear()
+      cache.clear()
+      cached = 0
+    }
     holder = owner
     return owner
   }
@@ -83,8 +97,37 @@ export function createPictures({ vora, fetch = globalThis.fetch, now = Date.now 
     try {
       // The address carries its own permission: no credential goes along, and it leads nowhere else.
       return await fetch(url, { redirect: 'error', signal, headers: { 'Accept-Encoding': 'identity', ...(range && { Range: range }) } })
-    } catch {
-      throw failure(signal.aborted ? 'cancelled' : 'offline')
+    } catch (error) {
+      throw Object.assign(failure(signal.aborted ? 'cancelled' : 'offline'), { cause: error.cause?.code })
+    }
+  }
+
+  async function answer(item, range, signal) {
+    let response = await read(item, range, signal)
+    // Storage refuses an address it no longer honours; one signed anew decides.
+    if (response.status === 403) {
+      await response.body?.cancel()
+      signed.delete(keyOf(item))
+      response = await read(item, range, signal)
+    }
+    if (response.status === 429 || response.status >= 500) {
+      await response.body?.cancel()
+      throw Object.assign(failure('vora-unavailable'), { cause: response.status })
+    }
+    if (!item.width || response.status !== 200) return { status: response.status, headers: Object.fromEntries(response.headers), body: response.body }
+    try { return { status: 200, headers: Object.fromEntries(response.headers), bytes: await response.bytes() } }
+    catch { throw failure(signal.aborted ? 'cancelled' : 'offline') }
+  }
+
+  function remember(key, kept) {
+    const size = kept.bytes.byteLength
+    if (size > CACHE_ITEM_BYTES || cache.has(key)) return
+    cache.set(key, kept)
+    cached += size
+    for (const [oldest, { bytes }] of cache) {
+      if (cached <= CACHE_BYTES) break
+      cache.delete(oldest)
+      cached -= bytes.byteLength
     }
   }
 
@@ -96,20 +139,31 @@ export function createPictures({ vora, fetch = globalThis.fetch, now = Date.now 
     async openMedia(path, { range, signal }) {
       const item = readPictureSource(path)
       if (!item) throw failure('access-denied')
-      let response
-      try {
-        response = await read(item, range, signal)
-        // Storage refuses an address it no longer honours; one signed anew decides.
-        if (response.status === 403) {
-          await response.body?.cancel()
-          signed.delete(keyOf(item))
-          response = await read(item, range, signal)
-        }
-      } catch (error) {
-        if (error.code === 'not-found') return { status: 404 }
-        throw error
+      const owner = own()
+      const key = keyOf(item)
+      const serve = ({ bytes, ...rest }) => bytes ? { ...rest, body: new Response(bytes).body } : rest
+      const held = cache.get(key)
+      if (held && !range) {
+        cache.delete(key)
+        cache.set(key, held)
+        return serve(held)
       }
-      return { status: response.status, headers: Object.fromEntries(response.headers), body: response.body }
+      for (let attempt = 0; ; attempt++) {
+        try {
+          const found = await answer(item, range, signal)
+          if (own() !== owner) throw failure('signed-out')
+          if (found.bytes) remember(key, found)
+          return serve(found)
+        } catch (error) {
+          if (error.code === 'not-found') return { status: 404 }
+          if (!PASSING.has(error.code) || signal.aborted) throw error
+          if (attempt === retries.length) {
+            console.warn('canvas picture:', error.code, error.cause ?? '')
+            throw error
+          }
+          await sleep(retries[attempt], undefined, { signal }).catch(() => { throw failure('cancelled') })
+        }
+      }
     },
   }
 }

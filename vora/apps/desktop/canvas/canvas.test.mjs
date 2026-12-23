@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { canvasExamples, canvasOperations, pictureSource, readPictureSource } from '../../../packages/client-api/canvas.mjs'
 import { appMedia } from '../app-media.mjs'
+import { resource } from '../security.mjs'
 import { createCanvas } from './index.mjs'
 
 const origin = 'https://vora.test'
@@ -35,7 +36,7 @@ function setup(routes = {}) {
     assert(route, options.method + ' ' + path)
     return route(body, path)
   }
-  return Object.assign(world, { call: createCanvas({ account, origin, fetch }) })
+  return Object.assign(world, { call: createCanvas({ account, origin, fetch, retries: [1, 1] }) })
 }
 const open = (world, path, headers) => appMedia(new Request('vora-ui://app' + path, { headers }), { request: world.call })
 const upload = id => ({ kind: 'upload', id, file: id })
@@ -106,7 +107,7 @@ test('Pictures drawn together are signed once, reused while valid and signed ane
   await (await open(world, pictureSource(upload('u0'), 256))).text()
   assert.equal(world.seen.vora.length, 2)
   world.ttl = 30
-  for (let i = 0; i < 2; i++) await (await open(world, pictureSource(upload('short'), 256))).text()
+  for (let i = 0; i < 2; i++) await (await open(world, pictureSource(upload('short')))).text()
   assert.equal(world.seen.vora.length, 4)
 })
 
@@ -116,6 +117,34 @@ test('Storage refusing an address gets one signed anew, and a second refusal is 
   assert.equal(await (await open(world, pictureSource(upload('u')))).text(), 'fresh')
   world.serve = () => new Response('no', { status: 403 })
   assert.equal((await open(world, pictureSource(upload('u')))).status, 403)
+})
+
+test('A passing failure is asked again, and one that stays reaches the page as passing', async () => {
+  const world = setup()
+  const down = [() => { throw new TypeError('fetch failed') }, () => new Response('busy', { status: 503 })]
+  world.serve = () => (down.shift() ?? (() => new Response('picture', { headers: { 'content-type': 'image/webp' } })))()
+  assert.equal(await (await open(world, pictureSource(upload('u'), 256))).text(), 'picture')
+  assert.equal(world.seen.storage.length, 3)
+  world.serve = () => new Response('busy', { status: 503 })
+  const page = path => resource('.', null, new Request('vora-ui://app' + path), { request: world.call })
+  assert.equal((await page(pictureSource(upload('down'), 256))).status, 503)
+  assert.equal(world.seen.storage.length, 6)
+  world.sign = items => items.map(item => ({ ...item, url: '', error: 'not_found' }))
+  assert.equal((await page(pictureSource(upload('gone'), 256))).status, 404)
+  assert.equal(world.seen.storage.length, 6)
+})
+
+test('A thumbnail drawn again is not read again, unless the account changed', async () => {
+  const world = setup()
+  const draw = async () => { const reply = await open(world, pictureSource(upload('u'), 256)); return [await reply.text(), reply.headers.get('content-type')] }
+  assert.deepEqual([await draw(), await draw()], [['picture', 'image/webp'], ['picture', 'image/webp']])
+  assert.equal(world.seen.storage.length, 1)
+  await (await open(world, pictureSource(upload('u')))).text()
+  await (await open(world, pictureSource(upload('u')))).text()
+  assert.equal(world.seen.storage.length, 3, 'whole files are streamed, not kept')
+  world.user.id = 'user-2'
+  await draw()
+  assert.equal(world.seen.storage.length, 4)
 })
 
 test('One missing file does not take the others with it, and other content is refused', async () => {

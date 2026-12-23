@@ -157,13 +157,16 @@ function CanvasRow({ canvas, actions }) {
 }
 
 const Failed = ({ text, retry, t }) => <p className="no-chats canvas-failed" role="alert">{text}<Button size="sm" onClick={retry}>{t.retry}</Button></p>
-/** What stands in for the projects while there are none to show, with the one thing to do about it. */
-const stops = t => ({
-  guest: { say: t.guest, does: t.signIn, act: session.requestSignIn },
+/**
+ * What stands in for the projects, or for a page that needs the account, with the one thing to do about it.
+ * 精选 is open to everyone, and only 全部项目 depends on the project list.
+ */
+const stopOf = (t, phase, page) => ({
+  guest: t.guest[page] && { say: t.guest[page], does: t.signIn, act: session.requestSignIn },
   // Signing out opens the sign-in stage again.
-  expired: { say: t.expired, does: t.signAgain, act: session.signOut },
-  failed: { say: t.failed, page: t.failedPage, does: t.retry, act: projects.retry },
-})
+  expired: t.expired[page] && { say: t.expired[page], does: t.signAgain, act: session.signOut },
+  failed: page === 'all' && { say: t.failed, page: t.failedPage, does: t.retry, act: projects.retry },
+})[phase]
 const Waiting = ({ rows }) => Array.from({ length: rows }, (_, index) => <span key={index} className="canvas-waiting" aria-hidden="true" />)
 
 /** Cloud projects in the sidebar, where the work mode has its local ones. */
@@ -173,7 +176,7 @@ function Projects({ lang, place, go }) {
   const { t, busy } = actions
   const [open, setOpen] = useOpen('group', true)
   const { phase } = state
-  const stop = stops(t)[phase]
+  const stop = stopOf(t, phase, 'all')
   return <section className="side-group canvas-projects">
     <Button className="side-group-toggle" variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>
       {t.projects}<Icon name="chevronDown" size={12} absoluteStrokeWidth={false} /></Button>
@@ -197,7 +200,7 @@ function Page({ lang, place, labels, visible }) {
   const state = useProjects(visible)
   const [actions, dialog] = useActions(lang)
   const { t } = actions
-  const stop = stops(t)[state.phase]
+  const stop = stopOf(t, state.phase, place.kind)
   const title = { home: t.create, all: t.all, assets: t.assets, featured: t.featured }[place.kind]
   if (stop) return <><header className="content-band"><h1>{title}</h1></header>
     <div className="share-stage canvas-blank"><p>{stop.page ?? stop.say}</p><Button onClick={stop.act}>{stop.does}</Button></div></>
