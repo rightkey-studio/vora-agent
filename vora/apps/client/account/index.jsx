@@ -33,10 +33,10 @@ export function Login() {
   return <Gate store={session} />
 }
 
-export function AccountButton({ collapsed, showSettings }) {
+export function AccountButton({ showSettings }) {
   const { preferences } = useGeneral()
   const keys = shortcutLabel(preferences.shortcuts.settings || (nativeMenuShortcut('Comma') && 'Comma'))
-  return <AccountLauncher store={session} wide={!collapsed} openSettings={showSettings}
+  return <AccountLauncher store={session} openSettings={showSettings}
     settingsShortcut={keys ? { keys: keys.split(' ') } : undefined} />
 }
 
