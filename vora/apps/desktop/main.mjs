@@ -260,6 +260,14 @@ async function busy() {
   }
 }
 
+/** Start the app again. @returns {Promise<boolean>} False while work is running that this would cut off. */
+async function relaunch() {
+  if (await busy()) return false
+  app.relaunch()
+  void shutdown(0)
+  return true
+}
+
 /** @returns {Promise<boolean>} True when an update downloaded earlier was handed off and the app must exit. */
 async function prepareUpdates() {
   const updater = createDesktopUpdater({
@@ -395,7 +403,7 @@ async function start() {
   window = createWindow()
   tray = installMenu({ icon, show, send })
   const test = testMode ? await import('./self-test.mjs') : undefined
-  bridge = createBridge({ window, workspace, supervisor, canvas, runtime, show, updates,
+  bridge = createBridge({ window, workspace, supervisor, canvas, runtime, show, updates, relaunch,
     openSettings: signal => openSettingsDocument(home, signal),
     choose: test ? test.picker(root) : dialog.showOpenDialog,
     saveAs: test ? async (_window, { defaultPath }) => ({ canceled: false, filePath: join(root, 'saved-' + defaultPath) }) : dialog.showSaveDialog })

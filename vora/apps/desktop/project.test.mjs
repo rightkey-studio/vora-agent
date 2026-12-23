@@ -67,6 +67,12 @@ test('canvas operations run in the desktop process, and are refused in builds wi
   for (const payload of [{ projectId: 'p' }, { projectId: '../x', canvasId: 'c' }, { projectId: 'p', canvasId: 'c', url: 'https://example.org' }]) {
     assert.equal((await call(bridge, 'desktop/canvas/open', payload)).code, 'invalid-argument')
   }
+  let running = true
+  const reopen = createBridge({ window: { webContents: sender }, workspace: createWorkspace(), supervisor, relaunch: async () => !running })
+  assert.equal((await call(reopen, 'desktop/relaunch', {})).code, 'busy')
+  running = false
+  assert.equal((await call(reopen, 'desktop/relaunch', {})).value, true)
+  reopen.close()
   const off = open(null)
   assert.equal((await call(off, 'canvas/projects/list', {})).code, 'unsupported-operation')
   bridge.close(); off.close()

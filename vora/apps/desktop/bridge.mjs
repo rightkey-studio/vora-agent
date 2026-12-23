@@ -21,7 +21,7 @@ function identifier(id) {
  * @param {object} services Primary window, local grants, supervisor and native dialog.
  * @returns {object} IPC handlers and synchronous cancellation for window teardown.
  */
-export function createBridge({ window, workspace, supervisor, canvas, runtime, choose, saveAs, show, openSettings, updates }) {
+export function createBridge({ window, workspace, supervisor, canvas, runtime, choose, saveAs, show, openSettings, updates, relaunch }) {
   const authorized = authorizationReturn(show)
   const pending = new Map()
   let closed = false
@@ -64,6 +64,10 @@ export function createBridge({ window, workspace, supervisor, canvas, runtime, c
         await (await import('electron')).shell.openExternal(canvasAddress(projectId, canvasId))
         return true
       }
+      case 'desktop/relaunch':
+        if (Object.keys(payload).length) reject('invalid-argument')
+        if (!await relaunch()) reject('busy')
+        return true
       case 'desktop/update/status':
       case 'desktop/update/check':
       case 'desktop/update/install':

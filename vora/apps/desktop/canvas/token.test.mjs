@@ -53,6 +53,23 @@ test('Without system encryption the token is never written', async () => {
   assert(!existsSync(world.file))
 })
 
+test('A key the system withholds leaves the token in place, and the next start can read it', async () => {
+  using world = setup()
+  world.open().accept({ owner: 'u1', credentials: issue('a') })
+  const refused = world.open({ cipher: { ...cipher, isEncryptionAvailable: () => false, decryptString: () => assert.fail('no key to decrypt with') } })
+  refused.accept({ owner: 'u1' })
+  await assert.rejects(refused.accessToken(), { code: 'locked' })
+  await assert.rejects(refused.accessToken(), { code: 'locked' })
+  assert.equal(await world.open().accessToken(), 'vui_at_a')
+})
+
+test('A token this key cannot read asks for a new sign-in', async () => {
+  using world = setup()
+  world.open().accept({ owner: 'u1', credentials: issue('a') })
+  const other = world.open({ cipher: { ...cipher, decryptString: () => { throw new Error('wrong key') } } })
+  await assert.rejects(other.accessToken(), { code: 'signed-out' })
+})
+
 test('Requests made together share one refresh, and the new pair is kept', async () => {
   using world = setup()
   const used = []

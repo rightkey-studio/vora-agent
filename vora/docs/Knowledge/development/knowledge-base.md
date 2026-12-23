@@ -3418,3 +3418,13 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 症状：画布首页用了新对话的「交给」选择器后，页面上同时有两个 `#crew`，按 id 找到的可能是藏起来的那个。
 - 规则：会被两个页面复用的控件由调用方传 id；只在一处用的才写死。子控件通过回调报告的状态（如「没有可用模型」）也不要放进它自己的 `key`，否则重新挂载又会触发回调，来回循环。
 - 回归验证：打开画布首页，确认 `document.querySelectorAll('#crew, #canvas-crew')` 各只有一个。
+
+## KB-353：钥匙串授权被拒后，本次运行里不会再问
+
+- 适用范围为 macOS 上用 Electron `safeStorage` 保存的内容（界面令牌），依据 Electron 44.7.0 保留的 `os_crypt_mac.mm` 源码；打包应用换签名后弹窗并被取消的现象在开发版上出现过。
+- 症状：应用重新打包后，macOS 再次询问钥匙串授权。用户取消后日志出现 `userCanceledErr`（-128），画布一侧显示「重新登录」，其实令牌文件还在。
+- 根因：密钥只向钥匙串要一次，成功或失败都记住，之后 `isEncryptionAvailable()` 一直返回 false。应用内再试多少次都不会弹窗，只有重新启动进程才会再问。
+- 规则：有密文而 `isEncryptionAvailable()` 为 false 时报 `locked`，保留文件，界面给「重新打开」；密钥拿到了却解不开，才算需要重新登录。应用内的「重试」对这种情况无效，不要提供。
+- 待办（画布模式对外开放之前要有结论）：beta 期的正式包也是临时签名，每个版本的签名都不同，用户每次更新后都可能遇到这个弹窗。需要决定是换成固定的开发者签名，还是接受弹窗并提前说明。签名方案由用户决定。
+- 未验证：Windows 用 DPAPI，不经过钥匙串，没有在实机上确认。
+- 回归验证：`node --test vora/apps/desktop/canvas/token.test.mjs vora/apps/client/canvas/store.test.mjs`。

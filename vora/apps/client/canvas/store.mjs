@@ -2,8 +2,9 @@
 
 /**
  * @typedef {object} State
- * @property {'loading' | 'ready' | 'failed' | 'guest' | 'expired'} phase `failed` only while there is nothing older to show.
+ * @property {'loading' | 'ready' | 'failed' | 'guest' | 'expired' | 'locked'} phase `failed` only while there is nothing older to show.
  *   `expired`: signed in, but before this computer could be given access to canvases, or no longer.
+ *   `locked`: the system withheld the key of the sign-in kept here; it asks again when the app starts.
  * @property {import('../../../packages/client-api/canvas.mjs').CanvasProject[]} projects Latest updated first.
  * @property {Record<string, { items: object[] | null, failed: boolean }>} canvases Canvases of the projects opened so far.
  */
@@ -35,7 +36,8 @@ export function createProjects(request) {
       return Promise.all(Object.keys(state.canvases).filter(id => projects.some(item => item.id === id)).map(readCanvases))
     }, error => {
       if (owner !== account) return
-      if (error?.code === 'signed-out') set({ phase: 'expired', ...empty })
+      const lost = { 'signed-out': 'expired', locked: 'locked' }[error?.code]
+      if (lost) set({ phase: lost, ...empty })
       else if (state.phase !== 'ready') set({ phase: 'failed' })
     }).finally(() => { if (owner === account) reading = null })
     return reading

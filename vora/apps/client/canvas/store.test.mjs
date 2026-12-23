@@ -41,6 +41,9 @@ test('A failed refresh keeps the projects on screen; a first failure can be retr
   answers['canvas/projects/list'] = () => { throw refusal('signed-out') }
   await store.refresh()
   assert.deepEqual([store.getSnapshot().phase, store.getSnapshot().projects.length], ['expired', 0])
+  answers['canvas/projects/list'] = () => { throw refusal('locked') }
+  await store.refresh()
+  assert.equal(store.getSnapshot().phase, 'locked')
 })
 
 test('An answer asked for by an earlier account never shows', async () => {
