@@ -17,9 +17,6 @@
 .canvas-assets-list.vora-scroll .vora-scroll-view > div { display:block!important; height:auto }
 .canvas-assets-say { display:grid; justify-items:center; gap:12px; padding:72px 12px; color:var(--vora-muted) }
 .canvas-assets-say p { margin:0 }
-.canvas-folders { display:grid; margin:0 8px 8px }
-.canvas-folders .nav-row { justify-content:flex-start; gap:10px; width:100%; padding-inline:10px; font-weight:400 }
-.canvas-folders .nav-row > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .canvas-assets .canvas-blank { padding-inline:32px }
 .canvas-assets .canvas-blank p { text-align:center; text-wrap:balance }
 

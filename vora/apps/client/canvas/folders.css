@@ -1,0 +1,40 @@
+/* 文件夹. A child stands under its folder's name; the line drops from the middle of the folder's icon.
+   Every row draws its own rounded branch, and the trunk on past itself when another row follows. */
+.canvas-tree, .canvas-tree ul { display:grid; grid-template-columns:minmax(0,1fr); gap:4px; margin:0; padding:0; list-style:none }
+.canvas-tree { max-width:520px; padding:0 8px 8px }
+.canvas-tree ul { margin:4px 0; padding-left:26px }
+.canvas-tree ul > li { position:relative; --middle:18px }
+.canvas-tree ul > :is(.canvas-kid,.canvas-kid-waiting) { --middle:20px }
+.canvas-tree ul > .canvas-kid-all { --middle:14px }
+.canvas-tree ul > li:not(.canvas-kid-say,.canvas-kid-waiting)::before, .canvas-tree ul > li:not(:last-child)::after {
+  content:""; position:absolute; left:-8px; border-color:var(--vora-line-strong); border-style:solid; pointer-events:none; animation:canvas-branch var(--vora-panel-in) both }
+.canvas-tree ul > li::before { top:-4px; width:10px; height:calc(var(--middle) + 4.5px); border-width:0 0 1px 1px; border-bottom-left-radius:6px }
+.canvas-tree ul > li::after { top:calc(var(--middle) - 6px); bottom:0; border-width:0 0 0 1px }
+@keyframes canvas-branch { from { clip-path:inset(0 0 100%) } to { clip-path:inset(0) } }
+.canvas-tree ul > li > button:not(.canvas-kid-use) { animation:vora-fade var(--vora-panel-in) }
+
+.canvas-folder.vora-button { justify-content:flex-start; gap:10px; width:100%; height:36px; min-height:36px; padding:0 10px; border-radius:var(--vora-radius-input); color:var(--vora-muted); font-weight:400 }
+.canvas-folder.vora-button:is(:hover,[aria-expanded=true]) { color:var(--vora-ink) }
+.canvas-folder.vora-button[aria-expanded=true]:not(:hover) { background:transparent }
+.canvas-folder > svg { flex:none }
+.canvas-folder > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.canvas-folder > svg:last-child { margin-left:auto; color:var(--vora-faint); transition:rotate var(--vora-duration-feedback) }
+.canvas-folder[aria-expanded=true] > svg:last-child { rotate:90deg }
+
+.canvas-kid-open { display:flex; align-items:center; gap:10px; width:100%; height:40px; min-height:0; padding:0 10px 0 6px; border:0; border-radius:var(--vora-radius-input); background:none; color:var(--vora-muted); font:inherit; text-align:left; cursor:pointer; transition:background-color var(--vora-duration-feedback),color var(--vora-duration-feedback) }
+.canvas-kid:is(:hover,:focus-within) > .canvas-kid-open { background:var(--vora-hover); color:var(--vora-ink) }
+.canvas-kid-open > span:nth-child(2) { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.canvas-kid-open > small { flex:none; color:var(--vora-faint); font-size:var(--vora-caption) }
+.canvas-kid .canvas-face { flex:none; width:28px; border-radius:var(--vora-radius-xs) }
+.canvas-kid .canvas-face > small { display:none }
+.canvas-kid .canvas-face svg { width:14px; height:14px }
+.canvas-kid-use.vora-button { position:absolute; top:6px; right:6px; width:28px; height:28px; min-height:28px; border-radius:var(--vora-radius-sm) }
+.canvas-kid:not(:hover) > .canvas-kid-use:not([aria-pressed=true],:focus-visible) { opacity:0 }
+.canvas-kid:has(> .canvas-kid-use):is(:hover,:has([aria-pressed=true],.canvas-kid-use:focus-visible)) > .canvas-kid-open { padding-right:42px }
+.canvas-kid-say { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:36px; padding:0 10px; color:var(--vora-muted); font-size:var(--vora-caption) }
+.canvas-kid-all > .vora-button { height:28px; min-height:28px; gap:4px; padding:0 8px 0 10px; color:var(--vora-muted); font-weight:400 }
+/* It shows only when the wait is noticeable. */
+.canvas-kid-waiting { height:40px; border-radius:var(--vora-radius-input); background:var(--vora-hover); animation:canvas-late .15s step-end,canvas-breathe 1.6s ease-in-out infinite alternate }
+@keyframes canvas-late { from { visibility:hidden } to { visibility:hidden } }
+:root[data-motion=reduced] :is(.canvas-tree li,.canvas-tree li > *,.canvas-tree li::before,.canvas-tree li::after,.canvas-folder > svg) { animation:none!important; transition:none!important }
+@media (prefers-reduced-motion:reduce) { .canvas-tree li, .canvas-tree li > *, .canvas-tree li::before, .canvas-tree li::after, .canvas-folder > svg { animation:none!important; transition:none!important } }

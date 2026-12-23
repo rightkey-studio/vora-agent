@@ -101,3 +101,21 @@ export function createPages() {
     },
   }
 }
+
+/**
+ * The contents of the folders looked into, each kept so that opening it again shows them at once.
+ * @param {(id: string) => (cursor?: string) => Promise<{ tiles: Tile[], cursor: string | null }>} source
+ * @returns {{ of(id: string): ReturnType<typeof createPages> }} `of` begins to read a folder the first time it is asked for.
+ */
+export function createFolderLists(source) {
+  const lists = new Map()
+  return {
+    of(id) {
+      if (!lists.has(id)) {
+        lists.set(id, createPages())
+        void lists.get(id).show(source(id))
+      }
+      return lists.get(id)
+    },
+  }
+}
