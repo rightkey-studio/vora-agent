@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { canvasExamples, canvasOperations, pictureSource, readPictureSource } from '../../../packages/client-api/canvas.mjs'
-import { appMedia } from '../../desktop/app-media.mjs'
+import { appMedia } from '../app-media.mjs'
 import { createCanvas } from './index.mjs'
 
 const origin = 'https://vora.test'
@@ -85,7 +85,7 @@ test('Renaming a project starts from its current revision', async () => {
   assert.deepEqual(world.seen.vora[1].body, { base_revision: 7, name: 'new' })
 })
 
-test('Signed addresses stay in the Host, and the ones a preview brings are used for its pictures', async () => {
+test('Signed addresses stay in the desktop process, and the ones a preview brings are used for its pictures', async () => {
   const signed = { kind: 'upload', id: 'u', file_id: 'u', thumbnail_width: 512, url: storage + 'u?sig=preview', expires_at: Date.now() / 1000 + 1800 }
   const world = setup({ 'GET /canvases/c/preview': () => json({ files: [signed], canvas: { canvas_id: 'c',
     nodes: [{ id: 'n', type: 'media', data: { title: '图', asset: { kind: 'upload', id: 'u' }, width: 3, height: 4 } }], states: {} } }) })

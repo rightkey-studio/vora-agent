@@ -54,6 +54,24 @@ test('only a native selection registers a project and file grants expire on its 
   } finally { bridge.close(); workspace.close() }
 })
 
+test('canvas operations run in the desktop process, and are refused in builds without the mode', async () => {
+  const senderFrame = { url: entry }
+  const sender = { mainFrame: senderFrame, isDestroyed: () => false }
+  const supervisor = { request: async () => assert.fail('the Host takes no canvas operation') }
+  const open = canvas => createBridge({ window: { webContents: sender }, workspace: createWorkspace(), supervisor, canvas })
+  const asked = []
+  const bridge = open(async (operation, payload) => { asked.push([operation, payload]); return { projects: [] } })
+  const call = (target, ...rest) => target.request({ sender, senderFrame }, ...rest)
+  assert.deepEqual((await call(bridge, 'canvas/projects/list', {})).value, { projects: [] })
+  assert.deepEqual(asked, [['canvas/projects/list', {}]])
+  for (const payload of [{ projectId: 'p' }, { projectId: '../x', canvasId: 'c' }, { projectId: 'p', canvasId: 'c', url: 'https://example.org' }]) {
+    assert.equal((await call(bridge, 'desktop/canvas/open', payload)).code, 'invalid-argument')
+  }
+  const off = open(null)
+  assert.equal((await call(off, 'canvas/projects/list', {})).code, 'unsupported-operation')
+  bridge.close(); off.close()
+})
+
 test('guest policy denies local and authenticated URLs', () => {
   for (const value of ['javascript:alert(1)', 'http://example.org', 'file:///tmp', 'vora-ui://app/index.html',
     'https://127.0.0.1','https://[::1]','https://localhost','https://a.localhost.','https://example.org:9000',

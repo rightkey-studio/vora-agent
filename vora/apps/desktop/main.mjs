@@ -1,5 +1,5 @@
 /** Vora Desktop. The primary main frame owns a single Host supervisor and workspace. */
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, protocol, screen, session, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, protocol, safeStorage, screen, session, shell } from 'electron'
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -14,6 +14,10 @@ import { createSupervisor } from '../host/supervisor.mjs'
 import { createWorkspace } from '../../packages/runtime-adapter/index.mjs'
 import { openSettingsDocument } from './settings-document.mjs'
 import { createBridge } from './bridge.mjs'
+import { createCanvas } from './canvas/index.mjs'
+import { createInterfaceToken } from './canvas/token.mjs'
+import { voraOrigin } from '../../packages/account/config.js'
+import { createVoraProvider } from '../../packages/account/vora-provider.js'
 import { cleanStagedBundles, macAppBundle, macInstallBlocker, markLaunchHealthy, prepareMacInstall, readSwapResult, startMacSwap } from './mac-install.mjs'
 import { installMenu, messages } from './menu.mjs'
 import { bounds, entry, failure, isOpenLink, resource } from './security.mjs'
@@ -37,7 +41,7 @@ const appManifest = (() => {
 const shellVersion = typeof appManifest.version === 'string' && /^\d+\.\d+\.\d+$/u.test(appManifest.version)
   ? appManifest.version
   : '0.0.0'
-let window, supervisor, workspace, bridge, tray, timeout, updates
+let window, supervisor, canvas, workspace, bridge, tray, timeout, updates
 const updateLock = createUpdateLock()
 let stopping = false
 let finished = false
@@ -199,6 +203,7 @@ async function shutdown(code) {
   try {
     updates?.dispose()
     bridge?.close()
+    canvas?.close()
     await workspace?.close()
     await supervisor?.stop()
     if (window && !window.isDestroyed()) {
@@ -303,7 +308,8 @@ function createWindow() {
   partition.setPermissionCheckHandler((_owner, permission) => permitted(permission))
   partition.setDevicePermissionHandler(() => false)
   partition.on('will-download', event => event.preventDefault())
-  partition.protocol.handle('vora-ui', request => resource(client, workspace, request, supervisor))
+  partition.protocol.handle('vora-ui', request => resource(client, workspace, request, { request: (operation, ...rest) =>
+    canvas && operation.startsWith('canvas/') ? canvas(operation, ...rest) : supervisor.request(operation, ...rest) }))
   const winDark = nativeTheme.shouldUseDarkColors
   const primary = new BrowserWindow({
     ...bounds(state, screen.getAllDisplays().map(display => display.workArea)),
@@ -376,7 +382,12 @@ async function start() {
   report.phase = 'host'
   mkdirSync(home, { recursive: true, mode: 0o700 })
   mkdirSync(pluginsHome, { recursive: true, mode: 0o700 })
-  supervisor = createSupervisor({ runtime, home, pluginsHome, emit: send, testMode })
+  // Only a client built with the 画布 mode asks for the interface token, which can spend and delete.
+  const token = existsSync(join(client, 'canvas-mode')) ? createInterfaceToken({
+    file: join(userData, 'interface-token.json'), cipher: safeStorage, refresh: createVoraProvider({ origin: voraOrigin() }).refreshInterface,
+  }) : null
+  canvas = token && createCanvas({ account: token })
+  supervisor = createSupervisor({ runtime, home, pluginsHome, emit: send, testMode, ...(token && { onInterface: token.accept }) })
   await supervisor.start()
   if (stopping) return
   report.phase = 'window'
@@ -384,7 +395,7 @@ async function start() {
   window = createWindow()
   tray = installMenu({ icon, show, send })
   const test = testMode ? await import('./self-test.mjs') : undefined
-  bridge = createBridge({ window, workspace, supervisor, runtime, show, updates,
+  bridge = createBridge({ window, workspace, supervisor, canvas, runtime, show, updates,
     openSettings: signal => openSettingsDocument(home, signal),
     choose: test ? test.picker(root) : dialog.showOpenDialog,
     saveAs: test ? async (_window, { defaultPath }) => ({ canceled: false, filePath: join(root, 'saved-' + defaultPath) }) : dialog.showSaveDialog })

@@ -12,7 +12,6 @@ import { loadMcp } from './connectors/connection.mjs'
 import { createWorkbench } from './workbench/index.mjs'
 import { createWinAigc } from './win-aigc/index.mjs'
 import { createSkillMap } from './skill-map/index.mjs'
-import { createCanvas } from './canvas/index.mjs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -28,9 +27,9 @@ import { createTerminalService } from '../../packages/runtime-adapter/terminal.m
 import { failure, openState } from './state.mjs'
 
 /** Attach to one settled Profile. The caller owns the Profile and shuts it down after close(). */
-export async function createService({ ctx, home, runtime, emit = () => {}, testMode = false }) {
+export async function createService({ ctx, home, runtime, emit = () => {}, onInterface, testMode = false }) {
   const pluginsRoot = process.env.DSH_PLUGINS_HOME
-  const account = createAccount({ pluginsRoot })
+  const account = createAccount({ pluginsRoot, onInterface })
   const fromRuntime = createRequire(join(runtime, 'package.json'))
   const { createMcpToolDefinition } = await import(pathToFileURL(fromRuntime.resolve('@deepseek-ai/dsh-mcp-client')))
   const connectors = createConnectors({ pluginsRoot, account: account.session, open: await loadMcp(runtime), emit: () => emit({ type: 'connectors.changed' }) })
@@ -46,7 +45,6 @@ export async function createService({ ctx, home, runtime, emit = () => {}, testM
   const content = createContent({ pluginsRoot, workbenchCapture: workbench.capture, capabilities })
   const winAigc = createWinAigc({ pluginsRoot, capabilities })
   const skillMap = createSkillMap({ pluginsRoot, capabilities })
-  const canvas = createCanvas({ account: account.session })
   const rpc = createPartnerRpc(partners)
   const setModel = testMode ? await (await import('./offline-model.mjs')).installOfflineModel(ctx, runtime) : null
   const state = openState(home)
@@ -147,7 +145,6 @@ export async function createService({ ctx, home, runtime, emit = () => {}, testM
     if (operation.startsWith('workbench/')) return workbench(operation, payload, signal)
     if (operation.startsWith('win-aigc/')) return winAigc(operation, payload, signal)
     if (operation.startsWith('skill-map/')) return skillMap(operation, payload, signal)
-    if (operation.startsWith('canvas/')) return canvas(operation, payload, signal)
     const owner = chatId ?? payload.sessionId
     if (owner) conductor.chat(owner)
     if (operation.startsWith('tools/') || operation.startsWith('feedback/')) return tools(operation, payload, signal)
@@ -251,7 +248,6 @@ export async function createService({ ctx, home, runtime, emit = () => {}, testM
       if (lifetime.signal.aborted) return
       lifetime.abort()
       avatars.close()
-      canvas.close()
       stopAccount()
       stopMcp()
       for (const unsubscribe of subscriptions.values()) unsubscribe()

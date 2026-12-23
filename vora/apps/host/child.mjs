@@ -27,7 +27,7 @@ async function close() {
 }
 process.once('disconnect', () => { if (!closing) void close() })
 
-process.once('message', async ({ type, nonce, protocol, runtime, home, testMode }) => {
+process.once('message', async ({ type, nonce, protocol, runtime, home, testMode, withInterface }) => {
   const reply = message => send({ nonce, ...message })
   if (type !== 'init' || !nonce || home !== process.env.DSH_HOME || protocol !== 1) {
     reply({ type: 'failure', code: 'protocol-mismatch' })
@@ -59,7 +59,8 @@ process.once('message', async ({ type, nonce, protocol, runtime, home, testMode 
     for (const plugin of JSON.parse(readFileSync(join(runtime, 'profile/node_modules/@dsh-plugins/inventory.json'))).plugins) {
       if (!entries.some(entry => entry.moduleName === plugin && entry.enabled && entry.fiberPhase === 'active')) throw Error(stage)
     }
-    service = await createService({ ctx: app.ctx, runtime, home, testMode, emit: event => reply({ type: 'event', event }) })
+    service = await createService({ ctx: app.ctx, runtime, home, testMode, emit: event => reply({ type: 'event', event }),
+      ...(withInterface && { onInterface: change => reply({ type: 'interface', change }) }) })
     if (closing) return
     process.on('message', async message => {
       if (message.type === 'shutdown') return close()
@@ -76,7 +77,7 @@ process.once('message', async ({ type, nonce, protocol, runtime, home, testMode 
         reply({ type: 'reply', id, code: new ApiError(error.code).code })
       } finally { active.delete(id) }
     })
-    reply({ type: 'ready', protocol: 1, capabilities: operations.filter(op => !op.startsWith('files/')) })
+    reply({ type: 'ready', protocol: 1, capabilities: operations.filter(op => !/^(files|canvas)\//.test(op)) })
   } catch (error) {
     console.error('vora host: startup failed at', stage, error)
     reply({ type: 'failure', code: stage })

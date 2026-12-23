@@ -9,8 +9,11 @@ const protocol = 1
 const failure = code => Object.assign(new Error(code), { code })
 const uncertain = operation => /\/(send|steer|create|save|respond|interrupt|compact|set|execute|write|remove|delete|submit|resume)$/.test(operation)
 
-/** Own the child lifetime independently of window reloads and renderer requests. */
-export function createSupervisor({ runtime, home, pluginsHome = join(home, 'plugins'), emit = () => {}, testMode = false }) {
+/**
+ * Own the child lifetime independently of window reloads and renderer requests. `onInterface` receives who is signed in
+ * and the interface token issued with it (packages/account/session.js); it never travels with `emit`, which pages hear.
+ */
+export function createSupervisor({ runtime, home, pluginsHome = join(home, 'plugins'), emit = () => {}, onInterface, testMode = false }) {
   if (!isAbsolute(runtime) || !isAbsolute(home) || !isAbsolute(pluginsHome)) throw failure('invalid-home')
   let state = 'stopped'
   let child, ready, stopped, generation, restart
@@ -63,6 +66,7 @@ export function createSupervisor({ runtime, home, pluginsHome = join(home, 'plug
     worker.on('message', message => {
       if (worker !== child || message?.nonce !== nonce || state === 'stopping') return
       if (message.type === 'failure') return abort(message.code)
+      if (message.type === 'interface') return onInterface?.(message.change)
       if (message.type === 'ready' && state === 'starting') {
         if (message.protocol !== protocol || !Array.isArray(message.capabilities)) return abort('protocol-mismatch')
         clearTimeout(deadline)
@@ -75,7 +79,7 @@ export function createSupervisor({ runtime, home, pluginsHome = join(home, 'plug
       if (message.type === 'event') emit(message.event)
       if (message.type === 'reply') pending.get(message.id)?.finish(message.code, message.value)
     })
-    worker.send({ type: 'init', nonce, protocol, runtime, home, testMode })
+    worker.send({ type: 'init', nonce, protocol, runtime, home, testMode, withInterface: Boolean(onInterface) })
     return ready
   }
 
