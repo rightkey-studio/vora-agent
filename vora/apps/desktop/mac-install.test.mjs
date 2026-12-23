@@ -169,8 +169,9 @@ test('swap installs the new version, launches it, and removes the old bundle aft
   assert.deepEqual(result, { state: 'installed', version: '2.0.0', reason: 'ok' })
   assert.equal(version(env.appPath), '2.0.0')
   assert.deepEqual(readdirSync(env.apps), [APP])
+  // The script removes its pid file and writes this last line only after the result.
+  await waitFor(() => /swap 2\.0\.0 installed ok/.test(readFileSync(env.files.logPath, 'utf8')))
   assert.equal(existsSync(env.files.resultPath + '.pid'), false)
-  assert.match(readFileSync(env.files.logPath, 'utf8'), /swap 2\.0\.0 installed ok/)
 })
 
 for (const [behavior, reason, healthTimeout] of [['crash', 'exited', 30], ['hang', 'health-timeout', 3]]) {
