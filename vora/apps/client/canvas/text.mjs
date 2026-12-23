@@ -15,6 +15,11 @@ export const text = {
     send: '发送', expand: '放大输入框', shrink: '缩小输入框', remove: '移除', tooLarge: '附件过大，请选择较小的文件', notSent: '画布已建好，消息没有发出，请重试',
     trouble: { paused: who => who + ' 已暂停', engine: who => who + ' 的引擎暂时不可用', 'connector-off': who => `Vora 连接器已关闭，${who} 改不了画布`, disconnected: () => 'Vora 连接器已断开，伙伴改不了画布', 'connect-failed': () => 'Vora 连接器没有连上，伙伴改不了画布' },
     connecting: '连接中…', pickModel: '选择模型', setUpModel: '设置模型', resume: '恢复', setUp: '设置', turnOn: '开启', connect: '连接',
+    close: '关闭', back: '返回', toFull: '展开', toSide: '收起到侧栏', previous: '上一个', next: '下一个', play: '播放', pause: '暂停', seek: '播放进度',
+    allFiles: '全部文件', subjects: '主体库', folders: '文件夹', searchIn: { files: '搜索文件', subjects: '搜索主体' }, type: '类型', allTypes: '全部类型',
+    fileTypes: { image: '图片', gif: 'GIF', video: '视频', audio: '音频', text: '文本' }, subjectTypes: { character: '角色', scene: '场景', prop: '道具', style: '风格' },
+    use: '用作参考', unuse: '取消参考', filesFailed: '没有读到，检查网络后重试', foldersFailed: '文件夹没有读到', fileFailed: '这个文件没有读到', textFailed: '正文没有读到',
+    noneOf: { files: '还没有文件', subjects: '还没有主体' }, noMatchFiles: '没有找到', noFolders: '还没有文件夹', emptyFolder: '文件夹是空的', emptySubject: '还没有图片',
     later: '这一页还没做好', error: '操作没有完成，请重试',
   },
   en: {
@@ -32,6 +37,11 @@ export const text = {
     send: 'Send', expand: 'Expand input', shrink: 'Collapse input', remove: 'Remove', tooLarge: 'Choose a smaller file.', notSent: 'The canvas is ready, but the message was not sent. Try again.',
     trouble: { paused: who => who + ' is paused', engine: who => `${who}’s engine is unavailable`, 'connector-off': who => `The Vora connector is off, so ${who} cannot edit canvases`, disconnected: () => 'The Vora connector is disconnected, so partners cannot edit canvases', 'connect-failed': () => 'The Vora connector could not connect, so partners cannot edit canvases' },
     connecting: 'Connecting…', pickModel: 'Choose model', setUpModel: 'Set up model', resume: 'Resume', setUp: 'Set up', turnOn: 'Turn on', connect: 'Connect',
+    close: 'Close', back: 'Back', toFull: 'Expand', toSide: 'Collapse to the side', previous: 'Previous', next: 'Next', play: 'Play', pause: 'Pause', seek: 'Playback position',
+    allFiles: 'All files', subjects: 'Subjects', folders: 'Folders', searchIn: { files: 'Search files', subjects: 'Search subjects' }, type: 'Type', allTypes: 'All types',
+    fileTypes: { image: 'Images', gif: 'GIFs', video: 'Videos', audio: 'Audio', text: 'Text' }, subjectTypes: { character: 'Character', scene: 'Scene', prop: 'Prop', style: 'Style' },
+    use: 'Use as reference', unuse: 'Remove reference', filesFailed: 'Could not read this list. Check the network and try again.', foldersFailed: 'Could not read folders', fileFailed: 'Could not read this file', textFailed: 'Could not read the text',
+    noneOf: { files: 'No files yet', subjects: 'No subjects yet' }, noMatchFiles: 'No matches', noFolders: 'No folders yet', emptyFolder: 'This folder is empty', emptySubject: 'No pictures yet',
     later: 'This page is not ready yet', error: 'That did not finish. Try again.',
   },
 }

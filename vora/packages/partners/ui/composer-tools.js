@@ -552,11 +552,13 @@ function fileItems(files, query) {
 const ATTACH = Object.freeze({ key: 'action:attach', kind: 'attach', icon: 'attach', label: '添加文件、图片或视频…' })
 const LINK_PROJECT = Object.freeze({ key: 'action:link', kind: 'link', icon: 'folder-add', label: '关联项目…' })
 
-function referenceGroups(query, { files, folders, linkable }) {
+const PICK_ASSET = Object.freeze({ key: 'action:asset', kind: 'asset', icon: 'folder', label: '从资产里选…' })
+
+function referenceGroups(query, { files, folders, linkable, assets }) {
   if (query) return [{ value: 'files', label: null, items: fileItems(files, query) }]
   const rows = folders.map(folder => ({ key: `folder:${folder.base}`, kind: 'insert', icon: 'folder', label: folder.name, note: folder.project && folder.project !== folder.name ? folder.project : undefined, insert: `@${folder.base}` }))
   return [
-    { value: 'add', label: '添加', items: [ATTACH] },
+    { value: 'add', label: '添加', items: assets ? [ATTACH, PICK_ASSET] : [ATTACH] },
     { value: 'folders', label: '文件夹', items: linkable ? [...rows, LINK_PROJECT] : rows },
   ]
 }
@@ -628,9 +630,10 @@ function SuggestPanel({ label, groups, empty, search = null, keyboardSource = nu
 // same panel either way, with its search field. A file or folder chosen is
 // written into the draft (in place of the `@`, or at the end); an action adds
 // files from this computer, or leaves to link a project (`onLinkProject`, a
-// partner's chat only), and takes the `@` away; closing it
+// partner's chat only) or to pick from the cloud library (`onPickAsset`, the
+// canvas home only), and takes the `@` away; closing it
 // without a choice leaves the `@` as written.
-export function AddPicker({ call, chatId, busy, request, onInsert, onRemoveMention, onClose, onAttach, onLinkProject }) {
+export function AddPicker({ call, chatId, busy, request, onInsert, onRemoveMention, onClose, onAttach, onLinkProject, onPickAsset }) {
   const container = useContext(PortalContainer)
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -644,7 +647,7 @@ export function AddPicker({ call, chatId, busy, request, onInsert, onRemoveMenti
   const sources = useSources(call, chatId, open ? 'reference' : null)
   const search = query.trim().toLowerCase()
   const source = search ? sources.files : sources.folders
-  const groups = referenceGroups(search, { files: sources.files?.rows ?? [], folders: sources.folders?.rows ?? [], linkable: Boolean(onLinkProject) }).filter(group => group.items.length > 0)
+  const groups = referenceGroups(search, { files: sources.files?.rows ?? [], folders: sources.folders?.rows ?? [], linkable: Boolean(onLinkProject), assets: Boolean(onPickAsset) }).filter(group => group.items.length > 0)
 
   function change(next, details) {
     setOpen(next && !busy)
@@ -664,6 +667,7 @@ export function AddPicker({ call, chatId, busy, request, onInsert, onRemoveMenti
     else {
       if (mention) onRemoveMention(mention)
       if (item.kind === 'attach') onAttach()
+      else if (item.kind === 'asset') onPickAsset()
       else onLinkProject()
     }
   }

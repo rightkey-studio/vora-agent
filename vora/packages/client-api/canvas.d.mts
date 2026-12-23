@@ -7,6 +7,8 @@ export type Canvas = { id: string; projectId: string; name: string; cover: Canva
 export type CanvasNode = { id: string; type: string; title: string; text: string; asset: CanvasAsset | null; width: number | null; height: number | null }
 export type CanvasPreview = { canvasId: string; nodes: CanvasNode[]; states: Record<string, 'running' | 'failed' | 'waiting'> }
 export type CanvasFile = { kind: string; id: string; name: string; type: string; asset: CanvasAsset | null; width: number | null; height: number | null; durationMs: number | null; createdAt: number }
+/** A picture inside a subject. An unnamed one goes by the section it is kept in. */
+export type CanvasSubjectPicture = { id: string; subjectId: string; name: string; asset: CanvasAsset }
 export type CanvasFolder = { id: string; name: string; parentId: string | null }
 export type CanvasSubject = { id: string; name: string; type: string; cover: CanvasAsset | null }
 type Page = { cursor: string | null }
@@ -20,9 +22,11 @@ export interface CanvasCalls {
   'canvas/canvases/rename': [{ canvasId: string; name: string }, { canvas: Canvas }]
   'canvas/canvases/preview': [{ canvasId: string; width: number }, CanvasPreview]
   'canvas/files/list': [{ type?: string; projectId?: string; keyword?: string; cursor?: string }, Page & { files: CanvasFile[] }]
+  'canvas/texts/read': [{ textId: string }, { text: string }]
   'canvas/folders/list': [Empty, { folders: CanvasFolder[] }]
   'canvas/folders/items': [{ folderId: string; cursor?: string }, Page & { items: ({ file: CanvasFile } | { subject: CanvasSubject })[] }]
   'canvas/subjects/list': [{ type?: string; keyword?: string; cursor?: string }, Page & { subjects: CanvasSubject[] }]
+  'canvas/subjects/read': [{ subjectId: string }, { pictures: CanvasSubjectPicture[] }]
   'canvas/media/open': [{ path: string; range?: string }, { status: number; headers?: Record<string, string>; streamId?: string }]
   'canvas/media/read': [{ streamId: string }, { done: boolean; data?: string }]
   'canvas/media/close': [{ streamId: string }, Empty]

@@ -76,8 +76,8 @@ function Media({ doc, path, t }) {
 
 const clock = seconds => Number.isFinite(seconds) ? Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0') : '0:00'
 
-/** Video preview with the app's own controls: click or Space toggles, the bar seeks. */
-function Video({ src, onError, path, t }) {
+/** Video or sound with the app's own controls: click or Space toggles, the bar seeks. */
+export function Video({ src, onError, path, t, autoPlay }) {
   const video = useRef(null)
   const [state, setState] = useState({ playing: false, at: 0, length: 0 })
   const sync = () => setState({ playing: !video.current.paused, at: video.current.currentTime, length: video.current.duration })
@@ -92,7 +92,7 @@ function Video({ src, onError, path, t }) {
     video.current.currentTime += event.key === 'ArrowLeft' ? -5 : 5
   }
   return <div className="workspace-video">
-    <video ref={video} src={src} onError={onError} aria-label={path} playsInline preload="metadata" onClick={toggle}
+    <video ref={video} src={src} onError={onError} aria-label={path} autoPlay={autoPlay} playsInline preload="metadata" onClick={toggle}
       onPlay={sync} onPause={sync} onTimeUpdate={sync} onLoadedMetadata={sync} />
     <div className="workspace-video-bar">
       <Tooltip label={state.playing ? t.pause : t.play}><Button size="icon" variant="ghost" aria-label={state.playing ? t.pause : t.play} onClick={toggle}>

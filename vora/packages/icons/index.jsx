@@ -8,6 +8,7 @@ import {
   Message01Icon, MoreHorizontalIcon, PanelLeftIcon, PanelRightIcon, ArrowReloadHorizontalIcon,
   PauseIcon, PlayIcon, Search01Icon, Settings02Icon, StopIcon, ThumbsDownIcon, ThumbsUpIcon, Tick02Icon, ArrowTurnBackwardIcon, Wrench01Icon,
   UserIcon, PencilEdit02Icon, BrainIcon, Upload04Icon, SlidersHorizontalIcon, ComputerTerminal01Icon, Globe02Icon, CheckListIcon,
+  Copy01Icon, MusicNote01Icon, TextAlignLeftIcon,
   FoldersIcon, FrameIcon, GridViewIcon, LaptopIcon, Layers01Icon, StackStarIcon,
 } from '@hugeicons/core-free-icons'
 
@@ -24,6 +25,7 @@ const glyphs = {
   shrink: ArrowShrink01Icon, mic: Mic01Icon, attachment: Attachment01Icon, search: Search01Icon, tool: Wrench01Icon,
   user: UserIcon, edit: PencilEdit02Icon, memory: BrainIcon, upload: Upload04Icon, sliders: SlidersHorizontalIcon, terminal: ComputerTerminal01Icon, globe: Globe02Icon,
   canvas: FrameIcon, work: LaptopIcon, assets: FoldersIcon, featured: StackStarIcon, grid: GridViewIcon, layers: Layers01Icon,
+  copy: Copy01Icon, music: MusicNote01Icon, text: TextAlignLeftIcon,
 }
 
 /** Use 20px alone, 16px alongside text, and 14px for carets and markers. */

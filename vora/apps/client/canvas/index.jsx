@@ -8,8 +8,10 @@ import { AvatarCache, createAvatarCache } from '../../../packages/partners/ui/av
 import { shortcutLabel, useGeneral } from '../general/index.jsx'
 import { nativeMenuShortcut } from '../general/preferences.mjs'
 import { AllProjects } from './AllProjects.jsx'
+import { Assets } from './Assets.jsx'
 import { Picture } from './Picture.jsx'
 import { Home, emptyDraft } from './Home.jsx'
+import { Face } from './Tile.jsx'
 import { readCanvas } from './handover.mjs'
 import { createProjects } from './store.mjs'
 import { text } from './text.mjs'
@@ -17,6 +19,14 @@ import './canvas.css'
 import './home.css'
 
 const projects = createProjects(window.vora.request)
+/** What is typed and attached on 新建画布: kept while another page is open, and filled from 资产 beside it. */
+const draft = {
+  value: emptyDraft(), listeners: new Set(),
+  subscribe(listener) { draft.listeners.add(listener); return () => draft.listeners.delete(listener) },
+  get: () => draft.value,
+  references: () => draft.value.references,
+  set(next) { draft.value = next; for (const listener of draft.listeners) listener() },
+}
 const accountOf = ({ session: value }) => value === null ? undefined : value.status === 'signed-in' ? value.account.id : null
 
 /** The projects, kept current while the mode is on screen: the same account also works on the website. */
@@ -113,12 +123,12 @@ function ModeSwitch({ lang, mode, onChange }) {
     options={[{ value: 'canvas', label: face('canvas', t.canvasMode) }, { value: 'work', label: face('work', t.workMode) }]} />
 }
 
-function Rows({ lang, place, go }) {
+function Rows({ lang, place, go, assets, showAssets }) {
   const t = text[lang]
   const { preferences } = useGeneral()
   const layer = useRef(null)
   useLayoutEffect(() => attachMenuHighlight(layer.current.parentElement, layer.current), [])
-  const row = (kind, icon) => <Button variant="ghost" className="nav-row" data-menu-row="" aria-current={place?.kind === kind ? 'page' : undefined} onClick={() => go({ kind })}>
+  const row = (kind, icon, props) => <Button variant="ghost" className="nav-row" data-menu-row="" {...props}>
     <Icon name={icon} size={16} absoluteStrokeWidth={false} /><span>{t[kind]}</span></Button>
   return <>
     <Button id="new-canvas" className="task-new" variant="ghost" onClick={() => go({ kind: 'home' })}>
@@ -127,8 +137,8 @@ function Rows({ lang, place, go }) {
     </Button>
     <nav className="nav-rows" aria-label={t.canvasMode}>
       <span ref={layer} className="vora-highlight" aria-hidden="true" />
-      {row('assets', 'assets')}
-      {row('featured', 'featured')}
+      {row('assets', 'assets', { id: 'nav-assets', 'aria-expanded': Boolean(assets), 'aria-controls': 'canvas-assets', onClick: () => showAssets(assets ? null : 'side') })}
+      {row('featured', 'featured', { 'aria-current': place?.kind === 'featured' ? 'page' : undefined, onClick: () => go({ kind: 'featured' }) })}
     </nav>
   </>
 }
@@ -218,13 +228,13 @@ function Projects({ lang, place, go }) {
 
 /** The mode's page in the main area. */
 function Page({ lang, place, labels, visible, ...shell }) {
-  const kept = useState(emptyDraft)
+  const kept = [useSyncExternalStore(draft.subscribe, draft.get), draft.set]
   const [avatars] = useState(() => createAvatarCache(partnerId => window.vora.request('partners/avatar', { partnerId })))
   const state = useProjects(visible)
   const [actions, dialog] = useActions(lang)
   const { t } = actions
   const stop = actions.stop(place.kind)
-  const title = { all: t.all, assets: t.assets, featured: t.featured }[place.kind]
+  const title = { all: t.all, featured: t.featured }[place.kind]
   if (place.kind === 'home') return <AvatarCache.Provider value={avatars}><Home {...{ lang, state, actions, visible, kept }} {...shell} />{dialog}</AvatarCache.Provider>
   if (stop) return <><header className="content-band"><h1>{title}</h1></header>
     <div className="share-stage canvas-blank"><p>{stop.page ?? stop.say}</p><Button onClick={stop.act}>{stop.does}</Button></div></>
@@ -249,6 +259,7 @@ function useDesk({ active, chat, show }) {
   const [mode, setMode] = useState(starts() ? 'canvas' : 'work')
   const [place, setPlace] = useState({ kind: 'home' })
   const [opened, setOpened] = useState(starts)
+  const [assets, showAssets] = useState(null)
   const work = useRef(null)
   // A partner's page belongs to neither mode, so returning to one shows its own last page.
   useEffect(() => {
@@ -256,13 +267,15 @@ function useDesk({ active, chat, show }) {
       work.current = { active, chatId: chat.chatId }
     }
   }, [mode, active, chat.chatId, chat.partner])
+  // Taking the whole width is for sorting files; going anywhere shows that page again.
+  useEffect(() => { showAssets(old => old && 'side') }, [active, place, chat.chatId])
   function enter(next) {
     localStorage.setItem(MODE, next)
     setMode(next)
     if (next === 'canvas') setOpened(true)
   }
   return {
-    mode, place, opened, enter,
+    mode, place, opened, enter, assets, showAssets,
     go(next) { setPlace(next); enter('canvas'); show('canvas') },
     change(next) {
       enter(next)
@@ -272,12 +285,53 @@ function useDesk({ active, chat, show }) {
   }
 }
 
-/** The canvas a message was handed over with, in its conversation. */
-function Place({ lang, canvas: { name, projectId, canvasId } }) {
-  const t = text[lang] ?? text.zh
-  const notify = useToast()
-  return <Tooltip label={t.enter}><Button size="sm" variant="ghost" className="canvas-place"
-    onClick={() => window.vora.request('desktop/canvas/open', { projectId, canvasId }).catch(() => notify(t.error))}><Icon name="canvas" size={14} /><span>{name}</span></Button></Tooltip>
+const NARROW = 820
+
+/** The page and, in the 画布 mode, 资产 beside it. */
+function Area({ lang, desk, active, workspaceOpen, children }) {
+  const { mode, place, assets, showAssets } = desk
+  const [actions] = useActions(lang)
+  const account = accountOf(useSyncExternalStore(session.subscribe, session.getSnapshot))
+  const references = useSyncExternalStore(draft.subscribe, draft.references)
+  const area = useRef(null)
+  // The workspace beside a conversation needs the width itself.
+  const open = mode === 'canvas' && !workspaceOpen ? assets : null
+  useProjects(Boolean(open))
+  const started = useRef(false)
+  useEffect(() => {
+    // Lying over the page, the panel would hide the one just asked for.
+    if (started.current && area.current.clientWidth < NARROW) showAssets(null)
+    started.current = true
+  }, [active, place])
+  useEffect(() => () => draft.set({ ...draft.value, references: [] }), [account])
+  useEffect(() => {
+    if (!open) return
+    function key(event) {
+      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || document.querySelector('[role=menu],[role=listbox],[role=dialog]')) return
+      if (event.target.closest?.('.canvas-assets input')?.value) return
+      event.preventDefault()
+      showAssets(null)
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [open])
+  const use = open === 'side' && active === 'canvas' && place.kind === 'home' ? {
+    has: tile => references.some(item => item.key === tile.key),
+    toggle: tile => draft.set({ ...draft.value, references: use.has(tile) ? references.filter(item => item.key !== tile.key) : [...references, tile] }),
+  } : null
+  return <div ref={area} className="canvas-area" data-assets={open ?? undefined}>
+    <Assets {...{ open, account, use }} t={actions.t} setOpen={showAssets} stop={actions.stop('assets')} />
+    {children}
+  </div>
 }
 
-export default { starts, useDesk, ModeSwitch, Rows, Projects, Page, Place, readCanvas }
+/** What a message was handed over with, in its conversation: the canvas and the files taken along. */
+function Place({ lang, canvas: { name, projectId, canvasId, references } }) {
+  const t = text[lang] ?? text.zh
+  const notify = useToast()
+  const files = references.map((tile, index) => <Tooltip key={index} label={tile.name}><span className="canvas-reference"><Face tile={{ ...tile, type: !tile.asset ? 'text' : tile.asset.video ? 'video' : 'image' }} size={256} /></span></Tooltip>)
+  return <div className="canvas-handed">{files}<Tooltip label={t.enter}><Button size="sm" variant="ghost" className="canvas-place"
+    onClick={() => window.vora.request('desktop/canvas/open', { projectId, canvasId }).catch(() => notify(t.error))}><Icon name="canvas" size={14} /><span>{name}</span></Button></Tooltip></div>
+}
+
+export default { starts, useDesk, ModeSwitch, Rows, Projects, Page, Area, Place, readCanvas }
