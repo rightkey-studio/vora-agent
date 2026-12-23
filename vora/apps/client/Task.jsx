@@ -26,7 +26,7 @@ import './task.css'
 const labels = {
   zh: {
     workspace: '打开工作区', finishDraft: '请先处理当前草稿', manage: '伙伴设置',
-    renameUnavailable: '请先打开已有的对话。', rename: '重命名', archive: '归档', delete: '删除任务', deleteWarning: '这项操作将永久删除任务记录。', more: '更多操作',
+    renameUnavailable: '请先打开已有的对话。', rename: '重命名', archive: '归档', delete: '删除对话', deleteWarning: '这项操作将永久删除对话记录。', more: '更多操作',
     configure: '设置模型', reload: '重新读取模型',
     copied: '已复制', preview: '预览', closePreview: '关闭', turnFailed: '这一轮没有完成', missing: '找不到文件或消息，请检查项目和访问权限', unavailable: '暂时无法连接',
     compacted: '已完成上下文压缩', unchanged: '当前上下文无需压缩', paused: '伙伴已暂停', resume: '恢复',
@@ -34,11 +34,11 @@ const labels = {
     save: '保存更改', retry: '重新发送', replying: '正在回复', open: '打开文件', reveal: '显示所在位置', download: '另存为',
     image: '图片', binary: '此文件不支持文字预览。', registered: '下一条消息将使用',
     confirmChange: '确认更改', cancel: '取消', expand: '放大输入框', shrink: '缩小输入框',
-    fullWarning: '完全访问可修改任意文件并联网执行命令，后续操作将无需审批。', switchEngine: '切换引擎会创建新会话，仅带入最近的对话及摘要。',
+    fullWarning: '完全访问可修改任意文件并联网执行命令，后续操作将无需审批。', switchEngine: '切换引擎会新开一段底层会话，仅带入最近的对话及摘要。',
     connecting: '正在连接', ready: '已连接', offline: '连接中断，正在恢复', create: '新对话',
     placeholder: name => '给 ' + name + ' 发消息', meanwhile: '继续聊天，不影响后台任务', empty: name => '和 ' + name + ' 说点什么吧',
     send: '发送', stop: '停止', reject: '拒绝', allow: '批准', confirm: '需要批准',
-    messages: '任务消息',
+    messages: '对话消息',
     unknown: '发送结果未知，请稍后重试', queued: '消息已排队',
     failed: '操作未完成，请检查连接后重试', conflict: '草稿已更改，请核对后重试',
     dialogue: '对话', project: '项目', mode: '工作方式', newProject: '新建项目…', attach: '添加附件', remove: '移除', model: '选择模型', effort: '思考档位',
@@ -47,7 +47,7 @@ const labels = {
   },
   en: {
     workspace: 'Open workspace', finishDraft: 'Finish your current draft first', manage: 'Partner settings',
-    renameUnavailable: 'Open an existing chat first.', rename: 'Rename', archive: 'Archive', delete: 'Delete task', deleteWarning: 'This permanently deletes task history.', more: 'More actions',
+    renameUnavailable: 'Open an existing chat first.', rename: 'Rename', archive: 'Archive', delete: 'Delete chat', deleteWarning: 'This permanently deletes chat history.', more: 'More actions',
     copied: 'Copied', preview: 'Preview', closePreview: 'Close', turnFailed: 'This turn did not finish', missing: 'File or message unavailable. Check project access.', unavailable: 'Unavailable',
     compacted: 'Context compacted', unchanged: 'No compaction needed', paused: 'Partner paused', resume: 'Resume',
     older: 'Earlier messages', steer: 'Steer', unread: 'Waiting to be read', queue: 'Queue message', edit: 'Editing a queued message', detached: 'No longer queued. Send as a new message.',

@@ -1,7 +1,7 @@
 /** Workspace labels and safe recovery messages. */
 const zh = {
   play: '播放', pause: '暂停', seek: '播放进度', start: '新标签页', tabs: '工作区标签页', needsProject: '终端从主目录打开。浏览文件请先打开项目对话。', more: '更多工具', homeFiles: '工作区文件', homeTerminal: '新建终端', homeBrowser: '浏览器',
-  browse: '浏览会话工作区的文件', execute: '在会话工作区运行命令', web: '浏览网页', back: '后退', forward: '前进',
+  browse: '浏览对话工作区的文件', execute: '在对话工作区运行命令', web: '浏览网页', back: '后退', forward: '前进',
   workspace: '项目', add: '添加文件夹…', remove: '移除项目', removeHint: '终端将关闭。文件和对话记录将保留。', cancel: '取消', close: '关闭', select: '选择项目',
   branches: '本地分支', change: '切换分支', saveFirst: '请先保存或放弃工作区中的文件修改。', changeHint: '将切换本地 Git 分支。使用同一目录的对话和终端都会受到影响。', failed: '操作失败，请刷新后重试', denied: '无权访问，请重新选择项目',
   files: '文件', refresh: '刷新', empty: '文件夹为空', choose: '选择文件进行预览', open: '通过系统应用打开', reveal: '在文件夹中显示', save: '保存',
@@ -19,7 +19,7 @@ const zh = {
 }
 const en = {
   play: 'Play', pause: 'Pause', seek: 'Playback position', start: 'New tab', tabs: 'Workspace tabs', needsProject: 'Terminals start in your home directory. Open a project chat to browse files.', more: 'More tools', homeFiles: 'Workspace files', homeTerminal: 'New terminal', homeBrowser: 'Browser',
-  browse: 'Browse files in the session workspace', execute: 'Run commands in the session workspace', web: 'Browse the web', back: 'Back', forward: 'Forward',
+  browse: 'Browse files in the chat workspace', execute: 'Run commands in the chat workspace', web: 'Browse the web', back: 'Back', forward: 'Forward',
   workspace: 'Projects', add: 'Add folder…', remove: 'Remove project', removeHint: 'Terminals will close. Files and conversations will remain.', cancel: 'Cancel', close: 'Close', select: 'Select a project',
   branches: 'Local branches', change: 'Switch branch', saveFirst: 'Save or discard your file edits first.', changeHint: 'Switching the local Git branch affects all conversations and terminals using this directory.', failed: 'Refresh and try again', denied: 'Access denied. Select the project again.',
   files: 'Files', refresh: 'Refresh', empty: 'Empty folder', choose: 'Select a file to preview', open: 'Open in default app', reveal: 'Show in folder', save: 'Save',

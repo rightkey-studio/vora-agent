@@ -24,7 +24,7 @@ const dictionary = {
   busyAction: ['繁忙时的发送行为', 'While the agent is busy'], busyActionHint: ['纯文字消息可用 Ctrl 或 ⌘ 加回车切换发送方式', 'Use Ctrl or ⌘ with Enter for the other action on plain text'],
   queue: ['排队发送', 'Queue'], steer: ['插话', 'Steer'],
   notifications: ['通知', 'Notifications'], soon: ['暂未开放', 'Coming soon'],
-  alerts: ['任务完成、伙伴消息时提醒你', 'Alerts when a task finishes or a partner messages you'],
+  alerts: ['对话完成、伙伴消息时提醒你', 'Alerts when a chat finishes or a partner messages you'],
   close: ['关闭', 'Close'],
   browserError: ['无法打开此网页，请检查地址', 'Could not open this web address'],
 }

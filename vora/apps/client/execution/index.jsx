@@ -7,7 +7,7 @@ const request = (method, data = {}) => window.vora.request('execution/' + method
 const option = (value, label = value) => ({ value, label })
 const text = {
   permission: ['权限', 'Permissions'],
-  permissionHint: ['原生会话的默认权限，伙伴和任务沿用各自的审批模式', 'Default for new native sessions. Partners and tasks use their own approval modes'],
+  permissionHint: ['原生会话的默认权限，伙伴和对话沿用各自的审批模式', 'Default for new native sessions. Partners and chats use their own approval modes'],
   'read-only': ['只读', 'Read only'], 'workspace-write': ['工作区内修改', 'Workspace write'],
   'danger-full-access': ['完全访问', 'Full access'],
   log: ['上传会话日志', 'Upload session logs'],
@@ -18,7 +18,7 @@ const text = {
   depth: ['最大递归深度', 'Maximum depth'], depthHint: ['设为 0 停用子智能体', 'Set to 0 to disable subagents'],
   capacity: ['最多同时运行数', 'Maximum active subagents'],
   selection: ['允许 Agent 选择模型', 'Let the agent choose models'],
-  selectionHint: ['开启后，新会话可从下列模型中为子智能体挑选', 'New sessions may pick a model for each subagent from the list below'],
+  selectionHint: ['开启后，新对话可从下列模型中为子智能体挑选', 'New chats may pick a model for each subagent from the list below'],
   models: ['可选模型', 'Available models'], add: ['添加模型', 'Add model'], loadingModels: ['正在读取…', 'Loading…'],
   modelsFailed: ['读取模型失败', 'Could not load models'], none: ['没有可添加的模型', 'No more models to add'], retry: ['重试', 'Retry'],
   required: ['添加一个模型后生效', 'Takes effect once a model is added'],

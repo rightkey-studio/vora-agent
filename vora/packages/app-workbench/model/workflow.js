@@ -13,7 +13,7 @@ function hasCurrentPass(wb, item) {
 
 function assertDuplicateTarget(wb, item, ref) {
   const targetId = resolveItemId(wb, ref)
-  if (targetId === item.id) fail('bad-request', '工作项不能重复于自己')
+  if (targetId === item.id) fail('bad-request', '任务不能重复于自己')
   const target = findItem(wb, targetId, { includeDeleted: true })
   if (target.deletedAt !== null) fail('conflict', `重复目标 ${target.key} 已删除`)
   for (let cursor = target, depth = 0; cursor.duplicateOf !== null; depth += 1) {
@@ -24,28 +24,28 @@ function assertDuplicateTarget(wb, item, ref) {
 }
 
 function closeChanges(wb, before, type, input, actor, now) {
-  if (before.status === 'done') fail('invalid-transition', `工作项 ${before.key} 已结束`)
-  if (input.resolutionId === undefined) fail('bad-request', '关闭工作项必须指定结局')
+  if (before.status === 'done') fail('invalid-transition', `任务 ${before.key} 已结束`)
+  if (input.resolutionId === undefined) fail('bad-request', '关闭任务必须指定结局')
   const resolution = findResolution(wb, text(input.resolutionId, 'resolutionId', { required: true, max: 100 }))
   if (resolution.archivedAt !== null) fail('conflict', `结局「${resolution.label}」已归档`)
   if (!['work', 'any', type.base].includes(resolution.appliesTo)) fail('invalid-transition', `结局「${resolution.label}」不适用于类型「${type.name}」`)
   if (resolution.id !== 'duplicate' && input.duplicateOf !== undefined) fail('bad-request', '只有「重复」结局可以指定 duplicateOf')
   const duplicateOf = resolution.id === 'duplicate' ? assertDuplicateTarget(wb, before, input.duplicateOf ?? fail('bad-request', '「重复」结局必须指定 duplicateOf')) : null
   const rootCause = input.rootCause === undefined ? before.rootCause : optionalText(input.rootCause, 'rootCause', 5_000)
-  if (rootCause !== null && type.base !== 'issue') fail('bad-request', '根因只属于缺陷类工作项')
+  if (rootCause !== null && type.base !== 'issue') fail('bad-request', '根因只属于缺陷类任务')
   if (resolution.id === 'fixed' && rootCause === null) fail('bad-request', '缺陷以「已修复」关闭时必须填写根因')
   if (resolution.outcome === 'achieved' && verificationRequired(before, type)) {
-    if (before.status !== 'verify') fail('verification-required', '这个工作项需要验证：先进入验证阶段，再凭通过记录关闭')
+    if (before.status !== 'verify') fail('verification-required', '这个任务需要验证：先进入验证阶段，再凭通过记录关闭')
     if (!hasCurrentPass(wb, before)) fail('verification-required', '关闭需要本轮至少一条非 AI 自报的通过记录')
   }
-  if (before.executor === HUMAN_EXECUTOR) authorize(actor, 'quoted', '把「我」执行的工作项标为结束')
+  if (before.executor === HUMAN_EXECUTOR) authorize(actor, 'quoted', '把「我」执行的任务标为结束')
   return { status: 'done', resolutionId: resolution.id, duplicateOf, rootCause, completedAt: now }
 }
 
 function assertCanBeOpen(wb, item) {
-  if (findSpace(wb, item.spaceId).archivedAt !== null) fail('conflict', '空间已归档，不能重新打开其中的工作项')
+  if (findSpace(wb, item.spaceId).archivedAt !== null) fail('conflict', '空间已归档，不能重新打开其中的任务')
   const project = item.projectId === null ? undefined : wb.store.one('SELECT title, status FROM projects WHERE id = ?', item.projectId)
-  if (project !== undefined && ['done', 'dropped'].includes(project.status)) fail('conflict', `项目「${project.title}」已结束，不能重新打开其中的工作项`)
+  if (project !== undefined && ['done', 'dropped'].includes(project.status)) fail('conflict', `项目「${project.title}」已结束，不能重新打开其中的任务`)
 }
 
 // The first move into doing is the start; pausing back to todo or reopening
@@ -64,17 +64,17 @@ function moveChanges(wb, before, type, status, now) {
   }
   if ((from === 'todo' && status === 'doing') || (from === 'doing' && status === 'todo')) return { status, startedAt: startedAt(before, status, now) }
   if (from === 'doing' && status === 'verify') {
-    if (!verificationRequired(before, type)) fail('invalid-transition', '只有要求验证的类型或由 Agent 执行的工作项进入验证阶段')
+    if (!verificationRequired(before, type)) fail('invalid-transition', '只有要求验证的类型或由 Agent 执行的任务进入验证阶段')
     return { status }
   }
-  if (from === 'verify' && status === 'doing') fail('invalid-transition', '验证不通过请写入一条 result = fail 的验证记录，工作项会自动回到进行中')
+  if (from === 'verify' && status === 'doing') fail('invalid-transition', '验证不通过请写入一条 result = fail 的验证记录，任务会自动回到进行中')
   fail('invalid-transition', `不能从 ${from} 变为 ${status}`)
 }
 
 export function setStatus(wb, input, actorValue) {
   closedObject(input, ['itemId', 'expectedVersion', 'status', 'resolutionId', 'duplicateOf', 'rootCause'], 'setStatus')
   const actor = wb.actor(actorValue)
-  authorize(actor, 'write', '修改工作项状态')
+  authorize(actor, 'write', '修改任务状态')
   const status = oneOf(input.status, STATUSES, 'status')
   const expectedVersion = version(input.expectedVersion)
   if (status !== 'done' && ['resolutionId', 'duplicateOf', 'rootCause'].some((key) => input[key] !== undefined)) fail('bad-request', '只有关闭时才能指定结局、重复目标或根因')
@@ -112,7 +112,7 @@ export function addVerification(wb, input, actorValue) {
   const now = wb.now()
   return wb.store.transaction(() => {
     const before = findItem(wb, resolveItemId(wb, input.itemId))
-    if (!['doing', 'verify'].includes(before.status)) fail('invalid-transition', '只有进行中或验证中的工作项可以写验证记录')
+    if (!['doing', 'verify'].includes(before.status)) fail('invalid-transition', '只有进行中或验证中的任务可以写验证记录')
     const verificationId = wb.id()
     wb.store.run(
       'INSERT INTO verifications (id, item_id, round, method, verifier_kind, verifier_ref, result, evidence, version_ref, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -137,7 +137,7 @@ export function reviewItem(wb, input, actorValue) {
   const expectedVersion = version(input.expectedVersion)
   return wb.store.transaction(() => {
     const before = lockItem(wb, input.itemId, expectedVersion)
-    if (before.status !== 'verify') fail('invalid-transition', '只有验证中的工作项可以验收')
+    if (before.status !== 'verify') fail('invalid-transition', '只有验证中的任务可以验收')
     const recorded = addVerification(wb, { itemId: before.id, method, result, evidence: '' }, actorValue)
     if (result === 'fail') return recorded
     const resolutionId = recorded.item.type.base === 'issue' ? 'fixed' : 'done'
@@ -156,7 +156,7 @@ export function addOccurrence(wb, input, actorValue) {
   if (occurredAt > now) fail('bad-request', 'occurredAt 不能晚于现在')
   return wb.store.transaction(() => {
     const before = findItem(wb, resolveItemId(wb, input.itemId))
-    if (findType(wb, before.typeId).base !== 'issue') fail('bad-request', '只有缺陷类工作项记录发生')
+    if (findType(wb, before.typeId).base !== 'issue') fail('bad-request', '只有缺陷类任务记录发生')
     const occurrenceId = wb.id()
     wb.store.run('INSERT INTO occurrences (id, item_id, occurred_at, note, evidence, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', occurrenceId, before.id, occurredAt, note, evidence, actor.label, now)
     const record = { id: occurrenceId, occurredAt, note, evidence }

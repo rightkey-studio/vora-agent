@@ -46,7 +46,7 @@ Vora Host 是由 DSH Profile 组装的本地进程。业务插件与引擎适配
 | [Assistant 业务接口](../../../packages/dsh-assistant/dsh/partner-rpc.js) 与 [事件转换](../../../packages/dsh-assistant/dsh/session-events.js) | 保留伙伴、任务和设置操作。集中处理 Session 事件版本差异、工具结果、附件及上下文重写。保留 Codex 切换与历史关联 |
 | [账户](../../../packages/dsh-vora/dsh/client.source.js) 与 [Hub](../../../packages/dsh-hub/dsh/client.source.js) | 从页面注入和设置插槽迁移到 Vora 登录、账户、模型来源、配置与插件管理服务 |
 | [主题](../../../packages/dsh-theme/dsh/client.source.js) | 复用字体文件、色阶、壁纸和材质。将默认外观移入应用。清除依赖官方 DOM 的布局选择器和字体覆盖 |
-| [工作台](../../../packages/dsh-workbench/dsh/client.source.js) | 保留 SQLite、空间、工作项、周期和 `workbenchCapture`。迁移页面注册、变更订阅与伴随对话 |
+| [任务](../../../packages/dsh-workbench/dsh/client.source.js) | 保留 SQLite、空间、任务、周期和 `workbenchCapture`。迁移页面注册、变更订阅与伴随对话 |
 | [内容运营](../../../packages/dsh-content/dsh/index.js) | 保留本地库、解析服务和平台连接。接入媒体范围请求、下载、授权窗口、取消及退出清理 |
 | [资讯](../../../packages/dsh-news/client/entry.tsx) | 保留路由、管理页、领域数据与后台调度。替换 bridge、Portal、主题来源和路由存储 |
 | [通话](../../../packages/dsh-call/dsh/index.js) | 保留暂停开放状态及既有设置。独立记录通话、语音资源和伴随窗口的恢复条件 |

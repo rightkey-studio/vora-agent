@@ -134,7 +134,7 @@ function SpaceView({ data, actions, selectedId }) {
     h(Projects, { projects, filters, onPress: pressProject }),
     h('section', { className: 'wb-panel wb-list-panel', 'aria-labelledby': 'wb-items-title' },
       h('div', { className: 'wb-toolbar' },
-        h('h2', { id: 'wb-items-title', className: 'wb-panel-title' }, '工作项'),
+        h('h2', { id: 'wb-items-title', className: 'wb-panel-title' }, '任务'),
         h(RadioGroup.Root, { className: 'wb-segment wb-segment-sm', 'aria-label': '按类型筛选', value: filters.type, onValueChange: (type) => setFilters((current) => ({ ...current, type })), orientation: 'horizontal', loop: true },
           [{ id: 'all', name: '全部' }, ...types].map((type) => h(RadioGroup.Item, { key: type.id, value: type.id, className: 'wb-segment-item' },
             type.name, h('span', { className: 'wb-segment-count wb-num' }, type.id === 'all' ? typeCandidates.length : typeCandidates.filter((item) => item.typeId === type.id).length)))),
@@ -143,7 +143,7 @@ function SpaceView({ data, actions, selectedId }) {
         h('span', { className: 'wb-spacer' }),
         h(WorkbenchSelect, { label: '分组', value: groupBy, options: GROUPINGS, onValueChange: setGroupBy })),
       groups.length === 0
-        ? h('p', { className: 'wb-empty-line' }, items.length === 0 ? '这个空间还没有工作项' : '没有符合筛选的工作项')
+        ? h('p', { className: 'wb-empty-line' }, items.length === 0 ? '这个空间还没有任务' : '没有符合筛选的任务')
         : groups.map((group) => {
           const closed = isCollapsed(group)
           const headingId = `wb-group-${groupBy}-${group.key}`

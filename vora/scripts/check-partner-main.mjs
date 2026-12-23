@@ -84,7 +84,7 @@ async function host() {
     const held = ctx.tools.get(TOOLS[0], otherAgent)
     runtime.partners.settings.setApps(other.id, ['workbench'], false)
     for (const name of TOOLS) assert.equal(ctx.tools.get(name, otherAgent), undefined, `${name} leaves the live session of a partner whose App is switched off`)
-    await assert.rejects(Promise.resolve().then(() => held.execute({}, { agent: otherAgent, signal: new AbortController().signal, callId: 'hx-held' })), /没有为你开启「工作台」/)
+    await assert.rejects(Promise.resolve().then(() => held.execute({}, { agent: otherAgent, signal: new AbortController().signal, callId: 'hx-held' })), /没有为你开启「任务」/)
     for (const name of TOOLS) assert.ok(ctx.tools.get(name, binding.agent), 'Vora keeps hers')
     runtime.partners.settings.setApps(other.id, ['workbench'], true)
     assert.deepEqual(steps.filter(step => step.agentId === otherAgent.id).map(step => clockReadings(step.messages).length), [1, 1], 'another partner reads the clock on every step too')

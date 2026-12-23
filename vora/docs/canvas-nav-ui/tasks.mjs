@@ -20,9 +20,6 @@ export async function taskAnswers() {
     }
     const vora = wb.listDefinitions().executors.find(row => row.id === 'dsh')
     wb.updateExecutor({ executorId: 'dsh', expectedVersion: vora.version, patch: { label: 'Vora' } }, ui)
-    // The page itself is called 任务 now, so the ordinary type beside 缺陷 needs a name of its own.
-    const plain = wb.listDefinitions().types.find(row => row.name === '任务')
-    wb.updateType({ typeId: plain.id, expectedVersion: plain.version, patch: { name: '普通' } }, ui)
     const partner = label => wb.createExecutor({ label }, ui).executor.id
     const man = partner('小满'), zhe = partner('阿哲'), today = wb.workDate()
     const space = wb.createSpace({ key: 'VORA', name: 'Vora' }, ui).space, life = wb.createSpace({ key: 'WKND', name: '周末' }, ui).space

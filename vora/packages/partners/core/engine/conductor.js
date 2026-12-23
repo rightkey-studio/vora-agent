@@ -29,7 +29,7 @@ const EDIT_HOLD_MS = 120_000
 // in its own folder, never in the user's project.
 export const PARTNER_ENGINE_FILES = 'attachments'
 const TASK_ENGINE_FILES = 'engine-files'
-const UNTITLED_TASK = '新任务'
+const UNTITLED_TASK = '新对话'
 // The arguments a request for approval shows, enough to know what would change.
 const APPROVAL_ARGUMENTS_MAX = 400
 // How many of a running task's newest steps are read at once.

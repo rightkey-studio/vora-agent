@@ -42,7 +42,7 @@ export function createWorkbenchApp({ pluginsRoot, capabilities = null, now } = {
   const rpc = new WorkbenchRpc(workbench, coordinator)
   const dispatch = createRpcHandler(rpc)
   const tools = createAssistantTools(workbench)
-  const appCapabilities = { owner: '工作台', id: 'workbench', description: '记录和安排待办、项目、周期与复盘', tools, skills: [ORGANIZER_SKILL_DIRECTORY] }
+  const appCapabilities = { owner: '任务', id: 'workbench', description: '记录和安排待办、项目、周期与复盘', tools, skills: [ORGANIZER_SKILL_DIRECTORY] }
   const capture = Object.freeze({ version: 2, submit: (payload) => coordinator.capture(payload) })
   const withdrawCapabilities = typeof capabilities?.provideCapabilities === 'function'
     ? capabilities.provideCapabilities(appCapabilities.owner, appCapabilities)

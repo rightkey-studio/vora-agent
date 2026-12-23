@@ -10,12 +10,12 @@ const SECTIONS = [['types', '类型'], ['cycle', '周期'], ['required', '必填
 const NEW_TYPE = 'new'
 const FIELD_KINDS = { text: '文本', number: '数字', date: '日期', select: '单选', boolean: '是否', url: '链接' }
 const REQUIREMENTS = { required: '必填', optional: '选填', hidden: '隐藏' }
-const BASES = { normal: '普通', issue: '缺陷类' }
+const BASES = { normal: '普通类', issue: '缺陷类' }
 // Severity and root cause are columns of every issue, not entries in fields_json.
 const ISSUE_COLUMNS = [['严重度', '阻断 / 严重 / 一般 / 轻微'], ['根因', '文本，以「推测：」开头为推测']]
 const WEEKDAYS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
 const OUTCOMES = { achieved: '算完成', not_achieved: '不算完成' }
-const SCOPES = { normal: '普通工作项', issue: '缺陷', work: '全部工作项', any: '全部' }
+const SCOPES = { normal: '普通任务', issue: '缺陷', work: '全部任务', any: '全部' }
 const DAY_STARTS = Array.from({ length: 25 }, (_, index) => `${String(Math.floor(index / 2)).padStart(2, '0')}:${index % 2 === 0 ? '00' : '30'}`)
 const SAVE_TEXT = { saving: '保存中', saved: '已保存', failed: '保存失败' }
 const SETTING_NAMES = {
@@ -26,7 +26,7 @@ const SETTING_NAMES = {
   carryAlertThreshold: '带入几次后提醒',
   reviewReminder: '期末提示',
   activeProjectLimit: '进行中项目上限',
-  requirePlannedDate: '工作项必须有计划日期',
+  requirePlannedDate: '任务必须有计划日期',
   requireProjectTargetDate: '项目必须有目标日',
 }
 
@@ -219,7 +219,7 @@ function TypesSection({ types, save, apply }) {
   const [selected, setSelected] = useState(types[0]?.id ?? NEW_TYPE)
   const current = types.some((type) => type.id === selected) ? selected : NEW_TYPE
   return h(Tabs.Root, { className: 'wb-types', orientation: 'vertical', value: current, onValueChange: setSelected },
-    h(Tabs.List, { className: 'wb-type-list', 'aria-label': '工作项类型' },
+    h(Tabs.List, { className: 'wb-type-list', 'aria-label': '任务类型' },
       types.map((type) => h(Tabs.Trigger, { key: type.id, value: type.id, className: 'wb-type-tab', 'data-enabled': type.enabled },
         h('span', { className: 'wb-type-name' }, type.name),
         h('span', { className: 'wb-type-note' }, [type.builtin ? '内置' : null, BASES[type.base], type.enabled ? null : '已停用'].filter(Boolean).join('，')))),
@@ -251,7 +251,7 @@ function RequiredSection({ settings, version, apply }) {
     checked: settings[key], 'aria-labelledby': labelId, onCheckedChange: (value) => apply('settings/update', { expectedVersion: version, patch: { [key]: value } }),
   }))
   return h('div', { className: 'wb-settings' },
-    toggle('requirePlannedDate', '新建和清除计划时检查，「将来也许」除外；不追溯已有工作项'),
+    toggle('requirePlannedDate', '新建和清除计划时检查，「将来也许」除外；不追溯已有任务'),
     toggle('requireProjectTargetDate', '新建项目和清除目标日时检查；不追溯已有项目'))
 }
 
@@ -377,7 +377,7 @@ function NamesSection({ spaces, resolutions, save }) {
   return h('div', { className: 'wb-settings' },
     h('section', { 'aria-labelledby': 'wb-names-spaces' },
       h('h3', { id: 'wb-names-spaces', className: 'wb-customize-heading' }, '空间'),
-      h('p', { className: 'wb-field-note' }, '编号前缀建后不能改；还有未结束的工作项或项目时不能归档'),
+      h('p', { className: 'wb-field-note' }, '编号前缀建后不能改；还有未结束的任务或项目时不能归档'),
       liveSpaces.length === 0 ? h('p', { className: 'wb-faint wb-customize-empty' }, '还没有空间') : h('ul', { className: 'wb-def-list' }, liveSpaces.map((space) => h(SpaceRow, { key: space.id, space, save }))),
       archivedSpaces.length === 0 ? null : h(Archived, { title: '已归档的空间' }, archivedSpaces.map((space) => h(SpaceRow, { key: space.id, space, save })))),
     h('section', { 'aria-labelledby': 'wb-names-resolutions' },

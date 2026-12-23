@@ -1,7 +1,7 @@
 import { authorize } from './actor.js'
 import { assertFieldsBelong, mapType } from './definitions.js'
 import { reindexItem } from './items.js'
-import { adoptLegacyExecutors, adoptLegacyTriage } from './migrations.js'
+import { adoptLegacyExecutors, adoptLegacyTriage, renamePlainType } from './migrations.js'
 import { BUILTIN_RESOLUTIONS, BUILTIN_TYPES, DERIVE_STARTED_AT, SCHEMA_VERSION, SEEDED_EXECUTORS } from './schema.js'
 import { validateSetting } from './settings.js'
 import { closedObject, fail, isDate, isObject, json } from './validate.js'
@@ -35,8 +35,9 @@ const OCCUPANCY = ['spaces', 'work_items', 'projects', 'tags', 'cycles', 'plan_d
 // Version 2 only added cycle drafts, which do not travel; version 3 added the
 // start time, which older exports lack and the import derives; version 4
 // retired triage, which older exports may still hold and the import adopts;
-// version 5 named the executors, which the import seeds for older exports.
-const IMPORTABLE_SCHEMA_VERSIONS = [1, 2, 3, 4, SCHEMA_VERSION]
+// version 5 named the executors, which the import seeds for older exports;
+// version 6 renamed the ordinary type, which the import does for older exports.
+const IMPORTABLE_SCHEMA_VERSIONS = [1, 2, 3, 4, 5, SCHEMA_VERSION]
 const ADDED_COLUMNS = { work_items: [['started_at', 3]] }
 const ADDED_TABLES = { executors: 5 }
 
@@ -102,18 +103,18 @@ function validateImported(wb) {
   const keys = new Set()
   for (const row of wb.store.all('SELECT w.*, s.key AS space_key, p.space_id AS project_space FROM work_items w JOIN spaces s ON s.id = w.space_id LEFT JOIN projects p ON p.id = w.project_id')) {
     const type = types.get(row.type_id)
-    check(row.planned_date === null || isDate(row.planned_date), `工作项 ${row.id} 的计划日期无效`)
-    check(row.project_id === null || row.project_space === row.space_id, `工作项 ${row.id} 的项目不在同一空间`)
-    check(type.base === 'issue' || (row.severity === null && row.root_cause === null), `工作项 ${row.id} 不是缺陷却有严重度或根因`)
+    check(row.planned_date === null || isDate(row.planned_date), `任务 ${row.id} 的计划日期无效`)
+    check(row.project_id === null || row.project_space === row.space_id, `任务 ${row.id} 的项目不在同一空间`)
+    check(type.base === 'issue' || (row.severity === null && row.root_cause === null), `任务 ${row.id} 不是缺陷却有严重度或根因`)
     try {
       assertFieldsBelong(type, JSON.parse(row.fields_json))
     } catch {
-      check(false, `工作项 ${row.id} 有类型之外的字段`)
+      check(false, `任务 ${row.id} 有类型之外的字段`)
     }
     keys.add(`${row.space_key}-${row.seq}`)
   }
   const stranded = wb.store.one("SELECT w.id FROM work_items w LEFT JOIN projects p ON p.id = w.project_id JOIN spaces s ON s.id = w.space_id WHERE w.status <> 'done' AND w.deleted_at IS NULL AND (p.status IN ('done', 'dropped') OR s.archived_at IS NOT NULL) LIMIT 1")
-  check(stranded === undefined, `未结束的工作项 ${stranded?.id} 属于已结束的项目或已归档的空间`)
+  check(stranded === undefined, `未结束的任务 ${stranded?.id} 属于已结束的项目或已归档的空间`)
   for (const row of wb.store.all('SELECT * FROM work_item_aliases')) check(/^[A-Z][A-Z0-9]{1,9}-\d+$/.test(row.key) && !keys.has(row.key), `旧编号 ${row.key} 无效或与现有编号冲突`)
   for (const row of wb.store.all('SELECT v.id, v.round, w.round AS item_round FROM verifications v JOIN work_items w ON w.id = v.item_id')) check(row.round <= row.item_round, `验证记录 ${row.id} 的轮次超前`)
   const duplicates = new Map(wb.store.all('SELECT id, duplicate_of FROM work_items WHERE duplicate_of IS NOT NULL').map((row) => [row.id, row.duplicate_of]))
@@ -159,11 +160,17 @@ function adoptedExecutors(wb, data, now) {
   return { ...data, executors, workItems, auditEvents: [...data.auditEvents, ...auditEvents] }
 }
 
+function renamedPlainType(wb, data, now) {
+  const { workItemTypes, auditEvents } = renamePlainType({ workItemTypes: data.workItemTypes }, { now, id: () => wb.id() })
+  return { ...data, workItemTypes, auditEvents: [...data.auditEvents, ...auditEvents] }
+}
+
 // Older exports are brought to the current shape in schema order, the same
 // steps an older database takes when it is opened.
 function upgradedData(wb, raw, schemaVersion, now) {
   const triaged = schemaVersion < 4 ? adoptedTriage(wb, raw, now) : raw
-  return schemaVersion < 5 ? adoptedExecutors(wb, triaged, now) : triaged
+  const named = schemaVersion < 5 ? adoptedExecutors(wb, triaged, now) : triaged
+  return schemaVersion < 6 ? renamedPlainType(wb, named, now) : named
 }
 
 export function importData(wb, snapshot, actorValue) {
@@ -184,7 +191,7 @@ export function importData(wb, snapshot, actorValue) {
   const data = upgradedData(wb, raw, snapshot.schemaVersion, now)
   return wb.store.transaction(() => {
     const occupied = OCCUPANCY.filter((table) => wb.store.one(`SELECT 1 FROM ${table} LIMIT 1`) !== undefined)
-    if (occupied.length > 0) fail('import-not-empty', '只能导入到空的工作台', { occupied })
+    if (occupied.length > 0) fail('import-not-empty', '只能在还没有内容时导入', { occupied })
     wb.store.db.exec('PRAGMA defer_foreign_keys = ON')
     for (const table of SEEDED) wb.store.run(`DELETE FROM ${table}`)
     const counts = {}

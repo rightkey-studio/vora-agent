@@ -62,7 +62,7 @@ export function findSpace(wb, spaceId, { active = false } = {}) {
 
 export function findType(wb, typeId) {
   const row = wb.store.one('SELECT * FROM work_item_types WHERE id = ?', typeId)
-  if (row === undefined) fail('not-found', `找不到工作项类型 ${typeId}`, { missingDefinition: 'type' })
+  if (row === undefined) fail('not-found', `找不到任务类型 ${typeId}`, { missingDefinition: 'type' })
   return mapType(row)
 }
 
@@ -146,7 +146,7 @@ export function setSpaceArchived(wb, input, actorValue) {
     if (archived) {
       const open = Number(wb.store.one("SELECT COUNT(*) AS count FROM work_items WHERE space_id = ? AND status <> 'done' AND deleted_at IS NULL", spaceId).count)
       const live = Number(wb.store.one("SELECT COUNT(*) AS count FROM projects WHERE space_id = ? AND status IN ('planned', 'active', 'paused')", spaceId).count)
-      if (open > 0 || live > 0) fail('conflict', `空间还有 ${open} 个未结束的工作项和 ${live} 个未结束的项目，不能归档`, { openItems: open, liveProjects: live })
+      if (open > 0 || live > 0) fail('conflict', `空间还有 ${open} 个未结束的任务和 ${live} 个未结束的项目，不能归档`, { openItems: open, liveProjects: live })
     }
     wb.store.run('UPDATE spaces SET archived_at = ?, version = version + 1, updated_at = ? WHERE id = ? AND version = ?', archived ? now : null, now, spaceId, expectedVersion)
     const space = findSpace(wb, spaceId)
@@ -261,11 +261,11 @@ export function splitFields(type, fields) {
 export function createType(wb, input, actorValue) {
   closedObject(input, ['name', 'base', 'requireVerification', 'fields'], 'createType')
   const actor = wb.actor(actorValue)
-  authorize(actor, 'quoted', '新建工作项类型')
+  authorize(actor, 'quoted', '新建任务类型')
   const name = text(input.name, 'name', { required: true, max: 40 })
   const base = oneOf(input.base, ['normal', 'issue'], 'base')
   const requireVerification = base === 'issue' ? true : input.requireVerification === undefined ? false : boolean(input.requireVerification, 'requireVerification')
-  if (base === 'issue' && input.requireVerification === false) fail('bad-request', '缺陷类工作项必须要求验证')
+  if (base === 'issue' && input.requireVerification === false) fail('bad-request', '缺陷类任务必须要求验证')
   const fields = normalizeFields(input.fields ?? [])
   const typeId = wb.id()
   const now = wb.now()
@@ -282,7 +282,7 @@ export function createType(wb, input, actorValue) {
 export function updateType(wb, input, actorValue) {
   closedObject(input, ['typeId', 'expectedVersion', 'patch'], 'updateType')
   const actor = wb.actor(actorValue)
-  authorize(actor, 'quoted', '修改工作项类型')
+  authorize(actor, 'quoted', '修改任务类型')
   const typeId = id(input.typeId, 'typeId')
   const expectedVersion = version(input.expectedVersion)
   const patch = patchObject(input.patch, ['name', 'enabled', 'requireVerification', 'fields'])
@@ -294,7 +294,7 @@ export function updateType(wb, input, actorValue) {
     const requireVerification = patch.requireVerification === undefined ? before.requireVerification : boolean(patch.requireVerification, 'requireVerification')
     const fields = patch.fields === undefined ? before.fields : normalizeFields(patch.fields, before.fields)
     if (before.builtin && !enabled) fail('bad-request', '内置类型不能停用')
-    if (before.base === 'issue' && !requireVerification) fail('bad-request', '缺陷类工作项必须要求验证')
+    if (before.base === 'issue' && !requireVerification) fail('bad-request', '缺陷类任务必须要求验证')
     if (wb.store.one('SELECT 1 FROM work_item_types WHERE name = ? COLLATE NOCASE AND id <> ?', name, typeId)) fail('conflict', `类型「${name}」已存在`)
     wb.store.run('UPDATE work_item_types SET name = ?, enabled = ?, require_verification = ?, fields_json = ?, version = version + 1, updated_at = ? WHERE id = ? AND version = ?', name, enabled ? 1 : 0, requireVerification ? 1 : 0, json(fields), now, typeId, expectedVersion)
     const type = findType(wb, typeId)

@@ -20,8 +20,8 @@ const call = createCall({
       return result
     } catch (error) {
       if (signal?.aborted || error.code === 'cancelled') throw new DOMException('已取消', 'AbortError')
-      if (['timeout', 'unknown-outcome'].includes(error.code)) throw new Error('操作结果待确认，请刷新工作台后检查')
-      throw new Error('无法连接工作台，请稍后重试')
+      if (['timeout', 'unknown-outcome'].includes(error.code)) throw new Error('操作结果待确认，请重新打开「任务」后检查')
+      throw new Error('无法读取任务，请稍后重试')
     } finally { signal?.removeEventListener('abort', cancel) }
   },
 })

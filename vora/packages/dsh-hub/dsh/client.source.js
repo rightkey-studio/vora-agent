@@ -43,7 +43,7 @@ import { UPDATES_CSS, UpdateNotice, UpdatesSection, WhatsNew } from './updates-c
     var PLUGIN_TITLES = {
       'assistant': '个人助理',
       'dsh-call': '语音通话',
-      'dsh-workbench': '工作台',
+      'dsh-workbench': '任务',
       'dsh-content': '内容运营',
       'dsh-health': '健身饮食',
       'dsh-news': '资讯热点',

@@ -34,7 +34,7 @@ function normalizePlan(value) {
   const projects = value.projects ?? []
   const items = value.items ?? []
   if (!Array.isArray(projects) || projects.length > 10) fail('bad-request', 'plan.projects 最多 10 个')
-  if (!Array.isArray(items) || items.length === 0 || items.length > 50) fail('bad-request', 'plan.items 必须有 1 到 50 个工作项')
+  if (!Array.isArray(items) || items.length === 0 || items.length > 50) fail('bad-request', 'plan.items 必须有 1 到 50 个任务')
   const refs = new Set()
   const claim = (entryRef, name) => {
     if (refs.has(entryRef)) fail('bad-request', `${name} 重复：${entryRef}`)

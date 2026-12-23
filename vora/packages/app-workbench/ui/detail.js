@@ -66,8 +66,8 @@ function Activity({ entries }) {
 // The dates are easy to mix up, so each one carries a short explanation.
 const DATE_HELP = {
   planned: '打算哪天做。当天会出现在「今天」里；日期落在本期内时自动加入本期。',
-  itemTarget: '所属项目计划完成的日期，项目内的工作项共用。在项目详情里修改。',
-  projectTarget: '项目计划完成的日期，项目内的工作项共用。',
+  itemTarget: '所属项目计划完成的日期，项目内的任务共用。在项目详情里修改。',
+  projectTarget: '项目计划完成的日期，项目内的任务共用。',
   started: '第一次改为处理中的时间。退回待处理或重新打开后保留。',
   completed: '标为结束的时间，不做、重复等结局也算。重新打开后清空。',
 }
@@ -299,7 +299,7 @@ function ProjectBody({ data, missing, actions }) {
       project.doneWhen.length === 0 ? null : h('ul', { className: 'wb-done-when' }, project.doneWhen.map((entry, index) => h('li', { key: index }, entry)))),
     h('section', { className: 'wb-detail-section', 'aria-labelledby': 'wb-project-items-title' },
       h('div', { className: 'wb-detail-section-head' },
-        h('h3', { id: 'wb-project-items-title', className: 'wb-detail-section-title' }, '工作项'),
+        h('h3', { id: 'wb-project-items-title', className: 'wb-detail-section-title' }, '任务'),
         h('span', { className: 'wb-grow' }, h(Meter, { done: project.progress.done, total: project.progress.total, label: '项目完成进度' })),
         h('span', { className: 'wb-num wb-secondary' }, `完成 ${project.progress.done}/${project.progress.total}`)),
       items.length === 0 ? null : h('ul', { className: 'wb-linked' }, items.map((item) => h(LinkedRow, { key: item.id, item, onOpen: (event) => actions.openItem(item.id, item, event) })))))

@@ -56,7 +56,7 @@ function ReadOnlyCycle({ data, actions, selectedId }) {
   const closed = items.filter((item) => item.status === 'done')
   return h(React.Fragment, null,
     h(Summary, { title: '本期', stats }),
-    items.length === 0 ? null : h('section', { className: 'wb-panel wb-list-panel', 'aria-label': `第 ${cycle.number} 期工作项` },
+    items.length === 0 ? null : h('section', { className: 'wb-panel wb-list-panel', 'aria-label': `第 ${cycle.number} 期任务` },
       open.length === 0 ? null : h(Group, { title: '未完成', count: open.length }, h(ItemRows, { items: open, meta, actions, selectedId })),
       closed.length === 0 ? null : h(Group, { title: '已完成', count: closed.length }, h(ItemRows, { items: closed, meta: rowMeta, actions, selectedId }))))
 }
@@ -217,7 +217,7 @@ function Confirmation({ data, actions, selectedId }) {
           h('button', { type: 'button', className: 'wb-row-main', onClick: (event) => actions.openProject(project.id, project, event) },
             h('span', { className: 'wb-review-project-text' },
               h('span', { className: 'wb-row-title-text' }, project.title),
-              h('span', { className: 'wb-faint' }, `${project.spaceName}，${project.openCount === 0 ? '没有未结束的工作项' : `${project.openCount} 项都没开始`}`))),
+              h('span', { className: 'wb-faint' }, `${project.spaceName}，${project.openCount === 0 ? '没有未结束的任务' : `${project.openCount} 项都没开始`}`))),
           h('span', { className: 'wb-review-choices' },
             h(Button, { variant: 'quiet', size: 'sm', busy: pending === project.id, disabled: pending !== null, onClick: () => run(project.id, () => actions.setProjectStatus(project, 'paused')) }, '暂停项目'))))))),
     h('section', { className: 'wb-panel wb-list-panel', 'aria-labelledby': 'wb-plan-title' },
@@ -227,7 +227,7 @@ function Confirmation({ data, actions, selectedId }) {
       h('div', { className: 'wb-review-goal-field' },
         h('label', { htmlFor: 'wb-cycle-goal', className: 'wb-field-label' }, '本期目标'),
         h('input', { id: 'wb-cycle-goal', className: 'wb-input wb-grow', type: 'text', value: goal, maxLength: 2_000, placeholder: '一句话，可不填', onChange: (event) => changeGoal(event.target.value), onBlur: saver.retry })),
-      plan.length === 0 ? h('p', { className: 'wb-empty-line' }, '本期还没有工作项') : h(ItemRows, {
+      plan.length === 0 ? h('p', { className: 'wb-empty-line' }, '本期还没有任务') : h(ItemRows, {
         items: plan, actions, selectedId, meta: (item, resolutions) => (stale(item) ? STALE_META : rowMeta(item, resolutions)),
         trailing: (item) => h('span', { className: 'wb-review-choices' },
           stale(item) ? h(Button, { variant: 'quiet', size: 'sm', disabled: pending !== null, onClick: () => undo(item), 'aria-label': `${item.key} 留在第 ${cycle.number} 期` }, '保留') : null,

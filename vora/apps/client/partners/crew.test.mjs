@@ -115,5 +115,5 @@ test('the project dialog explains what a partner brings, and what happens to the
   const hint = () => texts('.project-dialog-hint[role=status]')
   assert.deepEqual(hint(), [])
   await act(() => document.querySelector('[aria-label="移除 林舟"]').click())
-  assert.deepEqual(hint(), ['林舟的 1 个会话会改由 Agent 接着做。'])
+  assert.deepEqual(hint(), ['林舟的 1 个对话会改由 Agent 接着做。'])
 })

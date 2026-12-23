@@ -3,8 +3,8 @@ import React, { useState } from 'react'
 import { call } from './request.mjs'
 
 const labels = {
-  zh: ['转入工作台', '请选择空间', '请先在工作台创建空间', '已转入工作台', '投递失败，请重试', '取消'],
-  en: ['Send to workbench', 'Choose a space', 'Create a workbench space first', 'Sent to workbench', 'Delivery failed. Retry.', 'Cancel'],
+  zh: ['转入任务', '请选择空间', '请先在「任务」里创建空间', '已转入任务', '投递失败，请重试', '取消'],
+  en: ['Send to tasks', 'Choose a space', 'Create a space in Tasks first', 'Sent to tasks', 'Delivery failed. Retry.', 'Cancel'],
 }
 
 /** @returns {React.ReactElement} A capture action bound to the currently open work. */
