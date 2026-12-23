@@ -295,7 +295,8 @@ textarea.vora-input { min-height: 56px; resize: vertical; }
 .pc-tool summary svg:last-child { margin-left: auto; }
 .pc-tool[open] summary svg:last-child { transform: rotate(180deg); }
 
-@keyframes vora-fade { from { opacity: 0; } to { opacity: 1; } }
+/* Ends at the element's own opacity, which is not always 1. */
+@keyframes vora-fade { from { opacity: 0; } }
 @keyframes vora-unfade { to { opacity: 0; } }
 @keyframes vora-pop-in { from { transform: scale(.9); opacity: 0; } }
 @keyframes vora-pop-out { to { transform: scale(.95); opacity: 0; } }

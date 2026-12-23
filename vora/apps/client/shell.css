@@ -111,12 +111,13 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
 .app-stage[data-full] { grid-template-columns:0px 0 minmax(0,1fr) }
 .app-stage:is([data-split=true],[data-full]) { transition-duration:240ms; transition-timing-function:cubic-bezier(.25,1,.5,1) }
 .app-stage[data-resizing] { transition:none }
-.workspace-panel { grid-column:3; overflow:hidden; animation:vora-fade var(--vora-panel-in) both }
+.workspace-panel { grid-column:3; overflow:hidden; animation:vora-fade var(--vora-panel-in) }
 /* Both panes keep their narrowest split width while their track eases, so they are uncovered instead of reflowing from nothing. */
 .workspace-panel > .content-page { min-width:340px }
 .app-stage[data-split=true] .task-holder { overflow:hidden }
 .app-stage[data-split=true] .task-holder > .task-page { min-width:420px }
-.content-page, .task-holder { position:relative; min-height:0; min-width:0; animation:shell-in var(--vora-panel-in) both }
+/* No fill: an opacity animation that never ends cuts the popovers inside off from the page behind them, and their glass stops blurring it. */
+.content-page, .task-holder { position:relative; min-height:0; min-width:0; animation:shell-in var(--vora-panel-in) }
 .content-page { display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:var(--vora-band) minmax(0,1fr); container-type:inline-size }
 .task-holder > .task-page { height:100% }
 .content-band, .panel-tools { display:flex; align-items:center; gap:8px; height:var(--vora-band) }
@@ -158,7 +159,7 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
   .org-parse-field-error { max-width:100%; right:0 }
   .org-parse-hero h2 { margin-bottom:54px }
 }
-@keyframes shell-in { from { opacity:0; transform:translateY(4px) } to { opacity:1; transform:translateY(0) } }
+@keyframes shell-in { from { opacity:0; transform:translateY(4px) } }
 :root[data-motion=reduced] .app-shell *, :root[data-motion=reduced] .app-shell { transition:none; animation:none }
 @media (prefers-reduced-motion:reduce) { .app-shell *, .app-shell { transition:none; animation:none } }
 .side-group, .partner-item, .workspace-panel { position:relative; min-width:0; min-height:0 }
