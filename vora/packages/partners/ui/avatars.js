@@ -1,12 +1,12 @@
 import * as React from 'react'
-import { EVA_PORTRAIT, GALLERY, avatarTone } from '../core/partners/avatar-gallery.js'
+import { EVA_PORTRAIT, GALLERY, avatarTone, shownFace } from '../core/partners/avatar-gallery.js'
 
 const h = React.createElement
 
 // Vora's portrait and the gallery faces come from the identity images the host shares (DESIGN.md §12).
 const dataUrl = ({ mediaType, data }) => `data:${mediaType};base64,${data}`
 const EVA_AVATAR = dataUrl(EVA_PORTRAIT)
-const GALLERY_AVATARS = new Map(GALLERY.map(face => [`gallery:${face.id}`, dataUrl(face)]))
+const GALLERY_AVATARS = new Map(GALLERY.map(face => [face.id, dataUrl(face)]))
 export { GALLERY }
 
 // A partner without an avatar of its own.
@@ -74,5 +74,5 @@ export function PartnerAvatar({ partner, className = '' }) {
   return h('span', { className: `dshp-assistant-avatar ${className}`.trim(), 'data-tone': tone, 'aria-hidden': true },
     tone === 'upload' ? h(UploadedAvatar, { partner })
       : tone === 'placeholder' ? h(Placeholder)
-        : h('img', { src: tone === 'gallery' ? GALLERY_AVATARS.get(partner.avatar) : EVA_AVATAR, alt: '', draggable: false }))
+        : h('img', { src: tone === 'gallery' ? GALLERY_AVATARS.get(shownFace(partner.avatar).id) : EVA_AVATAR, alt: '', draggable: false }))
 }

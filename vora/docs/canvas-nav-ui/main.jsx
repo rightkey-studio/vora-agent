@@ -61,8 +61,8 @@ const talks = [['t4', '帮我写一封合作邮件'], ['t5', '对比三款剪辑
 // `vora` is its Vora connector: without it a partner has no canvas tools.
 const team = [
   { id: 'a1', kind: 'default', avatar: '', vora: true, name: 'Vora', time: '3 分钟', text: '主视觉的三张备选已经放到画布上了', canvas: [{ id: 'p1', at: null }], work: [] },
-  { id: 'a2', kind: 'partner', avatar: 'gallery:braid', vora: true, name: '小满', time: '刚刚', text: '好，我在「主视觉」里补，排好了叫你确认', canvas: [{ id: 'p1', at: 0 }, { id: 'p2', at: null }], work: ['w2'] },
-  { id: 'a3', kind: 'partner', avatar: 'gallery:earbuds', vora: false, name: '阿哲', time: '周一', text: '测试都过了，等你合并', canvas: [], work: ['w1'] },
+  { id: 'a2', kind: 'partner', avatar: 'gallery:rabbit', vora: true, name: '小满', time: '刚刚', text: '好，我在「主视觉」里补，排好了叫你确认', canvas: [{ id: 'p1', at: 0 }, { id: 'p2', at: null }], work: ['w2'] },
+  { id: 'a3', kind: 'partner', avatar: 'gallery:shiba', vora: false, name: '阿哲', time: '周一', text: '测试都过了，等你合并', canvas: [], work: ['w1'] },
 ]
 const title = id => [...works.flatMap(item => item.talks), ...talks].find(item => item[0] === id)?.[1]
 const src = pic => images.list[pic % images.list.length]
@@ -408,7 +408,7 @@ const HOME = '没有指定画布时，伙伴默认在这里做。你点名别的
 
 /** The product's form with its one project row split in two. */
 function CreatePartner({ project, data, close }) {
-  const [form, setForm] = useState({ name: '', about: '', avatar: 'gallery:commander', canvas: project ? [project] : [], work: [], route })
+  const [form, setForm] = useState({ name: '', about: '', avatar: 'gallery:otter', canvas: project ? [project] : [], work: [], route })
   const change = patch => setForm(old => ({ ...old, ...patch }))
   const field = (kind, label, all) => <SettingRow label={label}><LinkChips addLabel="关联项目" removeLabel="移除" items={form[kind].map(id => chips[kind](all.find(item => item.id === id)))}
     create={{ label: '新建项目…', icon: 'folderAdd', onSelect: () => data.notify('设计稿：新建项目') }}

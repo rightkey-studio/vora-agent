@@ -6,6 +6,7 @@ import { Button, Input, Menu, Segmented, Select, Textarea, Tooltip, useToast } f
 import { SettingItem, Switch } from '../../../packages/ui/settings.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { GALLERY, PartnerAvatar } from '../../../packages/partners/ui/avatars.js'
+import { shownFace } from '../../../packages/partners/core/partners/avatar-gallery.js'
 import { ABSENT_LABELS, DEFAULT_EFFORT, effortBase, effortChoices, engineName } from '../../../packages/partners/ui/composer-tools.js'
 import { connectorMark, connectorStatus, voraSub } from '../connectors/mark.jsx'
 import './partners.css'
@@ -153,6 +154,7 @@ export function Identity({ partner, picture, name, nameError, autoFocus, onAvata
   // Vora's own portrait is the default partner's empty avatar; no other partner has one to go back to.
   const faces = [...(partner.kind === 'default' ? [{ value: 'own', avatar: '', name: 'Vora 的头像' }] : []),
     ...GALLERY.map(item => ({ value: item.id, avatar: 'gallery:' + item.id, name: item.name }))]
+  const current = partner.avatar?.startsWith('gallery:') ? shownFace(partner.avatar).id : faces.find(item => item.avatar === partner.avatar)?.value ?? ''
   async function run(work) {
     setBusy(true)
     setError('')
@@ -174,7 +176,7 @@ export function Identity({ partner, picture, name, nameError, autoFocus, onAvata
       <Popover.Portal><Popover.Content className="vora-pop vora-menu partner-faces" side="bottom" align="start" sideOffset={8} collisionPadding={12} aria-label="头像"
         onOpenAutoFocus={event => { event.preventDefault(); event.currentTarget.focus() }}>
         {/* Arrow keys only move between the faces; Space or Enter chooses, so looking around saves nothing. */}
-        <ToggleGroup.Root type="single" aria-label="头像库" loop value={picture ? '' : faces.find(item => item.avatar === partner.avatar)?.value ?? ''}
+        <ToggleGroup.Root type="single" aria-label="头像库" loop value={picture ? '' : current}
           onValueChange={value => { if (value && !busy) void run(() => onAvatar(faces.find(item => item.value === value).avatar)) }}>
           {faces.map(item => <Tooltip key={item.value} label={item.name}><ToggleGroup.Item value={item.value} aria-label={item.name}>
             <PartnerAvatar partner={{ kind: partner.kind, avatar: item.avatar }} /><i><Icon name="check" size={12} /></i></ToggleGroup.Item></Tooltip>)}
