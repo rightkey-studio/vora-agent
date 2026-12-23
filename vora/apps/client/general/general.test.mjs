@@ -14,6 +14,7 @@ test('preferences restore after serialization and reject conflicting shortcuts a
   assert.deepEqual(prefs.shortcuts, { ...shortcuts, collapse: 'Shift+KeyB', newChat: '', toggleRight: '', focus: '' })
   assert.deepEqual(generalSettings(JSON.parse(JSON.stringify(prefs))), prefs)
   assert.deepEqual(generalSettings({ transcript: 'missing', shortcuts: 'no' }), generalSettings())
+  assert.equal(generalSettings({ transcript: 'standard' }).transcript, 'compact')
   const legacy = { collapse: 'KeyB', newChat: '', settings: '', focus: '' }
   assert.deepEqual(generalSettings({ shortcuts: legacy }).shortcuts, shortcuts)
   const migrated = generalSettings({ shortcuts: { ...legacy, collapse: '', focus: 'Shift+KeyO', settings: 'KeyD' } })
@@ -78,13 +79,16 @@ test('shortcuts ignore IME, repeated keys, system editing and AltGr input', () =
   assert.equal(shortcutLabel('', true), '')
 })
 
-test('only folded work hides earlier replies and next-input mode folds at a new user message', () => {
+test('work stays folded until it is opened, and folded work hides earlier replies', () => {
   const items = ['user', 'assistant', 'work', 'assistant'].map((kind, key) => ({ kind, key }))
   const settings = generalSettings({ foldedReplies: 'final' })
-  assert(disclosures(items, true, settings, new Map()).expanded.get(2).open)
+  assert.equal(disclosures(items, true, settings, new Map()).expanded.get(2).open, false)
+  assert(disclosures(items, true, settings, new Map([[2, { current: true, open: true }]])).expanded.get(2).open)
   assert(disclosures(items, false, settings, new Map()).hidden.has(1))
   const expanded = new Map([[2, { current: false, open: true }]])
   assert.equal(disclosures(items, false, settings, expanded).hidden.size, 0)
+  settings.transcript = 'verbose'
+  assert(disclosures(items, true, settings, new Map()).expanded.get(2).open)
   settings.collapseSteps = 'nextInput'
   assert(disclosures(items, false, settings, new Map()).expanded.get(2).open)
   assert(disclosures([...items, { kind: 'user', key: 4 }], true, settings, new Map()).hidden.has(1))

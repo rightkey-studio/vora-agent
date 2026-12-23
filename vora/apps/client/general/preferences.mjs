@@ -1,6 +1,6 @@
 /** Desktop shortcut and transcript preferences in the authenticated shell's local storage. */
 export const options = {
-  transcript: ['detailed', 'compact', 'standard', 'verbose'],
+  transcript: ['detailed', 'compact', 'verbose'],
   collapseSteps: ['completion', 'nextInput'],
   foldedReplies: ['all', 'final'],
   links: ['sidebar', 'browser'],
@@ -76,6 +76,8 @@ function restoreShortcuts(saved) {
 export function generalSettings(data) {
   const settings = { codeView: data?.codeView !== false, shortcuts: restoreShortcuts(data?.shortcuts) }
   for (const [key, values] of Object.entries(options)) settings[key] = values.includes(data?.[key]) ? data[key] : values[0]
+  // An earlier version's 标准 differed from 简洁 only in opening the steps by itself.
+  if (data?.transcript === 'standard') settings.transcript = 'compact'
   return settings
 }
 
@@ -90,14 +92,17 @@ export function shortcutOf(event, isMac = mac) {
   return chord === 'Backquote' ? '' : chord
 }
 
-/** @returns {object} Disclosure defaults for each input, preserving every intermediate message on expansion. */
+/**
+ * Work stays on one line until it is opened; only the verbose mode opens it by itself, for as long as `collapseSteps` says.
+ * @returns {object} Disclosure defaults for each input, preserving every intermediate message on expansion.
+ */
 export function disclosures(items, live, settings, overrides) {
   const expanded = new Map()
   const hidden = new Set()
   let work = [], replies = []
   function finish(last) {
     const current = last && (live || settings.collapseSteps === 'nextInput')
-    const automatic = current && settings.transcript !== 'compact'
+    const automatic = current && settings.transcript === 'verbose'
     for (const key of work) {
       const override = overrides.get(key)
       expanded.set(key, override?.current === current ? override : { current, open: automatic })

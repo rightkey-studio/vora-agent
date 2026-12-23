@@ -11,7 +11,7 @@ import './style.css'
 export { generalSettings, shortcutLabel } from './preferences.mjs'
 const dictionary = {
   transcript: ['工作步骤展示', 'Work details'], transcriptHint: ['选择希望看到多少工具调用细节', 'Choose how much detail to show for tool calls'],
-  detailed: ['详细', 'Detailed'], compact: ['简洁', 'Compact'], standard: ['标准', 'Standard'], verbose: ['完全展开', 'Verbose'],
+  detailed: ['详细', 'Detailed'], compact: ['简洁', 'Compact'], verbose: ['完全展开', 'Verbose'],
   collapseSteps: ['工作步骤收起时机', 'Collapse work steps'], collapseStepsHint: ['选择何时自动收起工作步骤', 'Choose when to collapse work steps'],
   completion: ['回答结束后', 'After completion'], nextInput: ['下次有新消息时', 'On next message'],
   foldedReplies: ['收起后显示的回复', 'Replies after collapse'], foldedRepliesHint: ['工作步骤收起后，保留哪些助手回复', 'Choose which replies remain visible'],
@@ -93,7 +93,7 @@ export function General({ lang, preferences, update }) {
   </Row>
   return <>
     {menu('transcript')}
-    {menu('collapseSteps')}
+    {preferences.transcript === 'verbose' && menu('collapseSteps')}
     {menu('foldedReplies')}
     <Row label={t('codeView')} hint={t('codeHint')}>
       <Switch id="general-codeView" label={t('codeView')} checked={preferences.codeView} onChange={codeView => update({ codeView })} />

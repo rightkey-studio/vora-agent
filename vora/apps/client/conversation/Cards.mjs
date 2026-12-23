@@ -178,7 +178,7 @@ function WorkItem({ item, live, streamingReasoning, partnerName, store, chatId,
   const now = live ? activity(steps, streamingReasoning, lang) : null
   const running = steps.some(step => step.kind === 'tool' && !step.result)
   const bodyId = `pc-work-${item.key}`
-  const trace = { live, transcript, lang, codeView: codeView && !['standard', 'compact'].includes(transcript) }
+  const trace = { live, transcript, lang, codeView: codeView && transcript !== 'compact' }
   // A single thought opens straight to its words instead of to another line that opens.
   const thought = !live && steps.length === 1 && opening.kind === 'thinking' ? opening.message.content.text : null
   return h('div', { className: 'pc-work', 'data-seqs': item.seqs.join(' '), 'data-live': live ? 'true' : undefined },

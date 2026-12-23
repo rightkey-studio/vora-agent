@@ -78,7 +78,7 @@ export function Timeline({ canvas, chat: given, chatId, partners = [], store, on
   const chat = useMemo(() => ({ ...given, messages: foldWork(given.partner ? withoutModelNotes(given.messages) : given.messages, given.work) }), [given])
   const items = useMemo(() => buildTimeline(chat.messages.map(displayRow)), [chat.messages])
   const { preferences } = useGeneral()
-  const showCodeView = preferences.codeView && !['standard', 'compact'].includes(preferences.transcript)
+  const showCodeView = preferences.codeView && preferences.transcript !== 'compact'
   const [workspaceTurns, setWorkspaceTurns] = useState([])
   const [overrides, setOverrides] = useState(() => new Map())
   const { expanded, hidden } = disclosures(items, live, preferences, overrides)
