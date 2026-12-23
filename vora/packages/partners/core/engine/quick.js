@@ -163,7 +163,7 @@ export class QuickLane {
     this.handle = null
     this.token = null
     this.route = null
-    // The model it answers with, read once; null after the user's choice or an engine changed.
+    // The model it answers with, read once; null after either model or an engine changed.
     this.resolved = null
     // Whether the session misses something of the timeline and opens again with all of it.
     this.stale = false
@@ -397,7 +397,7 @@ export class QuickLane {
     handle?.close().catch(error => this.conductor.report(error, '关闭快速模型的会话失败'))
   }
 
-  /** The user chose another quick model, or an engine came or went. */
+  /** The user chose another quick or primary model, or an engine came or went. */
   changed() {
     this.resolved = null
     this.offUntil = 0

@@ -64,8 +64,8 @@
   .task-wordmark > svg { height: 28px; }
 }
 
-.task-page .pc-model-controls { display: flex; flex: 1; align-items: center; min-width: 0; gap: inherit; }
-.task-page .pc-model-controls > :first-child { margin-right: auto; }
+.task-page .pc-model-controls { display: flex; flex: 1; align-items: center; justify-content: flex-end; min-width: 0; gap: inherit; }
+.task-page .pc-model-controls > :is(.pc-model-trigger, .task-choice) { margin-right: auto; }
 @container (width < 490px) {
   .pc-model-controls .pc-select-trigger[data-variant="bar"] { gap: 2px; padding-inline: 3px; }
 }

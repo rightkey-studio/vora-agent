@@ -363,6 +363,8 @@ export class PartnerSettings {
     await this.conductor.changeRoute(chatId, route, names)
     if (!this.registry.isTask(chatId)) {
       this.registry.update(chatId, { capabilities: capabilities => withPrimaryRoute(capabilities, route) })
+      // A quick model the user never chose is the one of the engine the primary model runs on.
+      this.conductor.quickChanged(chatId)
       this.changed(chatId)
     }
     return this.routeView(chatId)

@@ -98,7 +98,7 @@ function ModelPage({ partnerId, call, act, activity }) {
   const interrupted = [activity.running && '正在进行的这一轮会停止', activity.queued && '等待发送的消息先暂停'].filter(Boolean).join('，')
   return <>
     <SettingGroup title="主模型">
-      <SettingRow label="引擎" hint={pending ? `下一条消息起从 ${engineName(engine)} 换到 ${engineName(route.engine)}，只带上最近几轮原话和更早对话的提要` : undefined}>
+      <SettingRow label="引擎" hint={pending ? `主模型下次用到时从 ${engineName(engine)} 换到 ${engineName(route.engine)}，只带上最近几轮原话和更早对话的提要` : undefined}>
         <EngineSelect catalog={catalog} route={route} disabled={busy} onChange={choose} /></SettingRow>
       <SettingRow label="模型"><ModelSelect catalog={catalog} route={route} disabled={busy} onChange={choose} /></SettingRow>
       {route.model && detail?.efforts.length !== 0 && <SettingRow label="思考强度"><EffortSelect detail={detail} route={route} disabled={busy} onChange={choose} /></SettingRow>}

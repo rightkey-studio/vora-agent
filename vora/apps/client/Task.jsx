@@ -209,6 +209,8 @@ export function Task({ onContext, edits, lang, openProviders, settingsOpen, visi
   useEffect(() => {
     if (starting && draftProject) localStorage.setItem('draftProject', draftProject.id)
   }, [starting, draftProject?.id])
+  // A partner's models are its own, not this chat's: they are chosen in its settings.
+  const choosePartnerModel = () => setDialog({ action: 'manage', partnerId: id, page: 'model' })
   const createProject = () => window.dispatchEvent(new Event('vora:create-project'))
   // Project mode opens where the last new conversation worked; with no project yet, it starts by making one.
   function startInProject() {
@@ -279,7 +281,7 @@ export function Task({ onContext, edits, lang, openProviders, settingsOpen, visi
                 modify({ quote: { messageId: message.id, role: message.role, text: text?.slice(0, 120) ?? '', images: images?.length, files: files?.length } })
                 input.current?.focus()
               }} onRetry={message => run('retry', message)} onFailureAction={action => {
-                if (action === 'switch-model') requestModelPick()
+                if (action === 'switch-model') chat.partner ? choosePartnerModel() : requestModelPick()
                 else if (action === 'setup' || action === 'engines') openProviders()
               }} />}
             {interaction ? <PartnerSide>
@@ -376,9 +378,9 @@ export function Task({ onContext, edits, lang, openProviders, settingsOpen, visi
               onLinkProject={chat?.partner && (() => setDialog({ action: 'manage', partnerId: id, page: 'environment' }))} />}>
             {chat && <ModelControls key={[id, view.opened, modelsVersion].join(':')} call={window.vora.request}
               unavailable={phase => <Button id="model-setup" size="sm" variant="ghost" className="task-choice"
-                disabled={phase === 'loading'} onClick={phase === 'error' ? reloadModels : openProviders}>
-                {phase === 'loading' ? t.connecting : phase === 'error' ? t.reload : t.configure}
-              </Button>} chatId={id} permission={Boolean(chat.partner || chat.task?.project)} onNotice={notify}
+                disabled={phase === 'loading'} onClick={phase === 'error' ? reloadModels : phase === 'choose' ? choosePartnerModel : openProviders}>
+                {phase === 'loading' ? t.connecting : phase === 'error' ? t.reload : phase === 'choose' ? t.model : t.configure}
+              </Button>} picker={!chat.partner} chatId={id} permission={Boolean(chat.partner || chat.task?.project)} onNotice={notify}
               onOpenEngines={openProviders} onSetup={openProviders}
               onModelReady={ready => setModelMissing(!ready)} pickRequest={pickRequest}
               conversed={chat.messages.some(row => row.role === 'user')}

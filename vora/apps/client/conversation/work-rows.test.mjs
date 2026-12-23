@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { buildTimeline } from '../../../packages/partners/ui/timeline.js'
-import { foldWork, workItem, workNotes } from './work-rows.mjs'
+import { foldWork, withoutModelNotes, workItem, workNotes } from './work-rows.mjs'
 import { turnEdges } from './work-text.mjs'
 
 let seq = 0
@@ -24,6 +24,11 @@ const view = rows => rows.map(({ role, content }) => [role, content.text ?? cont
 test('without tasks the messages are left as they are', () => {
   const rows = [said('user', '你好'), said('assistant', '你好')]
   assert.equal(foldWork(rows), rows)
+})
+
+test('a partner\'s chat does not tell where its model or engine changed, but other rebuilds it does', () => {
+  const rows = [said('user', '你好'), row('notice', { kind: 'model-change', modelName: 'B' }), row('agent_switch', { reason: 'engine-switch' }), row('agent_switch', { reason: 'context-overflow' }), said('assistant', '在')]
+  assert.deepEqual(withoutModelNotes(rows).map(({ content }) => content.text ?? content.reason), ['你好', 'context-overflow', '在'])
 })
 
 test('a finished task is one message with its work folded in, and quotes nothing right after the request', () => {
