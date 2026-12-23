@@ -10,7 +10,7 @@
 | Dialog | 接受 open、onOpenChange、title、description、trigger、children 和 footer。可选的 headerAction 在标题与关闭按钮之间显示操作。遮罩点击保留编辑内容。`dismissible={false}` 去掉关闭按钮并忽略 Esc，用于必须完成的步骤 |
 | ScrollArea | ref 指向可滚动的视口。外层必须有可用高度 |
 | Segmented | 接受 options（`{ value, label }`）、value、onValueChange 和 label。`radiogroup` 语义，方向键与 WASD 移动并选中，选中块在选项之间滑动（DESIGN §6.4） |
-| Composer | onChange 接收输入文字。leading 放置附件操作，children 放置模型与权限。sendId 为 stop 时显示停止图标。可选 mainAction 用于伙伴空白输入框的通话按钮 |
+| Composer | onChange 接收输入文字。leading 放置附件操作，attachments 放置已添加的附件（画在框内、文字上方），children 放置模型与权限。sendId 为 stop 时显示停止图标。可选 mainAction 用于伙伴空白输入框的通话按钮 |
 | Message、ToolCard | 传入 role 或 title。业务组件负责生成正文与工具内容 |
 
 ## 设置表单

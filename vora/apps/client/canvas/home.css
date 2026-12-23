@@ -54,12 +54,10 @@
 .canvas-stage-name > span { opacity:.76 }
 .canvas-stage-enter { display:inline-flex; flex:none; align-items:center; gap:6px; height:32px; padding:0 13px; border-radius:var(--vora-radius-full); background:var(--vora-primary); color:var(--vora-on-primary); font-weight:500 }
 
-/* The composer lies over the stage's lower edge and grows downwards; what is attached to it stands above without moving it. */
+/* The composer lies over the stage's lower edge and grows downwards; what keeps it from sending stands above without moving it. */
 .canvas-dock.task-page { position:relative; z-index:12; display:block; flex:none; width:100%; max-width:720px; height:auto; margin-top:-28px }
-.canvas-dock > .task-dock { display:flex; flex-direction:column; gap:8px; padding:0 }
-.canvas-above { position:absolute; right:0; bottom:calc(100% + 8px); left:0; display:flex; flex-direction:column; gap:8px }
-.canvas-above:empty { display:none }
-.canvas-trouble { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:6px 6px 6px 14px; border:1px solid var(--vora-edge-float); border-radius:var(--vora-radius-button); background:var(--vora-elevate); color:var(--vora-muted); font-size:var(--vora-caption) }
+.canvas-dock > .task-dock { padding:0 }
+.canvas-trouble { position:absolute; right:0; bottom:calc(100% + 8px); left:0; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:6px 6px 6px 14px; border:1px solid var(--vora-edge-float); border-radius:var(--vora-radius-button); background:var(--vora-elevate); color:var(--vora-muted); font-size:var(--vora-caption) }
 .canvas-trouble > span { min-width:0; overflow-wrap:anywhere }
 .canvas-trouble > .vora-button { flex:none }
 .canvas-portal.task-page { position:absolute; width:0; height:0 }

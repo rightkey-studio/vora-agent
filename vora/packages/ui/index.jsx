@@ -248,7 +248,7 @@ export function Segmented({ options, value, onValueChange, label, disabled, clas
 
 export const Composer = forwardRef(function Composer({
   id, value, onChange, onSend, InputComponent, chatId, lang, onNotice, onMention, sendId, sendLabel = '发送', sendDisabled, placeholder, disabled,
-  leading, children, mainAction, className, expandLabel = '展开输入框', shrinkLabel = '收起输入框', ...props
+  leading, attachments, children, mainAction, className, expandLabel = '展开输入框', shrinkLabel = '收起输入框', ...props
 }, ref) {
   const [large, setLarge] = useState(false)
   const stop = sendId === 'stop'
@@ -265,6 +265,7 @@ export const Composer = forwardRef(function Composer({
       <Button size="icon" variant="ghost" className="pc-composer-size" aria-label={large ? shrinkLabel : expandLabel}
         aria-expanded={large} onClick={() => setLarge(!large)}><Icon name={large ? 'shrink' : 'expand'} size={14} /></Button>
     </Tooltip>
+    {attachments}
     <div className="pc-composer-field">
       {InputComponent && chatId
         ? <InputComponent {...field} inputRef={ref} call={window.vora.request} chatId={chatId}
