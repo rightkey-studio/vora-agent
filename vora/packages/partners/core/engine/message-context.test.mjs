@@ -1,0 +1,94 @@
+import assert from 'node:assert/strict'
+import { appendFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
+import { codexContext } from '../codex/context.js'
+import { piContext } from '../pi/context.js'
+import { SentContexts, arrange, sentBlocks } from './message-context.js'
+
+const brief = rows => rows.map(({ section, kind, name, text }) => [section, kind, ...(name ? [name] : []), text])
+const lines = records => records.map(record => JSON.stringify(record)).join('\n')
+
+test('what Vora sent is kept once per text and survives a cut line', t => {
+  const root = mkdtempSync(join(tmpdir(), 'vora-contexts-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const blocks = text => sentBlocks({ prompt: { persona: [{ kind: 'soul', text: 'SOUL' }], memory: [{ kind: 'memory', text: ' ' }] }, text, timeZone: 'Asia/Shanghai', attachments: [{ name: 'a.png' }] })
+  assert.deepEqual(blocks('hi').map(block => block.kind), ['soul', 'clock', 'attachment', 'input'], 'an empty part is no part')
+  const contexts = new SentContexts(root)
+  contexts.add({ clientId: 'one', engine: 'e', nativeId: 'n', inputId: 'one', blocks: blocks('hi') })
+  appendFileSync(contexts.path, '\n{"clientId":"cut')
+  contexts.add({ clientId: 'two', engine: 'e', nativeId: 'n', inputId: 'two', blocks: blocks('again') })
+  assert.equal(readFileSync(contexts.path, 'utf8').match(/SOUL/g).length, 1)
+  const reopened = new SentContexts(root)
+  assert.deepEqual(['one', 'two'].map(id => reopened.get(id).blocks.at(-1).text), ['hi', 'again'])
+  assert.equal(reopened.get('cut'), null)
+})
+
+test('a mixed text is split into what Vora wrote and what the engine did', () => {
+  const own = [{ kind: 'soul', text: 'NEW SOUL' }, { kind: 'tool', name: 'memory_read', text: 'reads' }, { kind: 'input', text: 'hi' }]
+  const rows = arrange(own, [...own, { kind: 'soul', text: 'OLD SOUL' }], { entries: [
+    { section: 'before', kind: 'instructions', text: 'engine says\n\nOLD SOUL', mixed: true },
+    { section: 'before', kind: 'instructions', text: 'NEW SOUL', mixed: true },
+    { section: 'before', kind: 'tool', name: 'mcp__vora__memory_read', text: 'reads' },
+    { section: 'before', kind: 'tool', name: 'read', text: 'a file' },
+    { section: 'now', kind: 'clock', text: '<current-time />' },
+    { section: 'now', kind: 'input', text: 'hi', mixed: true },
+  ] })
+  assert.deepEqual(rows.map(row => [row.kind, row.source, row.stale ?? false, row.text]), [
+    ['tool', 'vora', false, 'reads'], ['instructions', 'engine', false, 'engine says'], ['soul', 'vora', true, 'OLD SOUL'], ['soul', 'vora', false, 'NEW SOUL'],
+    ['tool', 'engine', false, 'a file'], ['clock', 'vora', false, '<current-time />'], ['input', 'vora', false, 'hi'],
+  ])
+  assert.deepEqual(arrange(own, own, null).map(row => row.source), ['vora', 'vora', 'vora'], 'without a record there is Vora\'s part')
+})
+
+test('a tool of Vora is told from one the engine leaves for later, and from one it describes inside another', () => {
+  const tool = (name, text) => ({ section: 'now', kind: 'tool', name, text })
+  const own = ['listed', 'nested', 'later'].map(name => ({ kind: 'tool', name, text: `Does ${name}.\n\n{}` }))
+  const rows = arrange(own, own, { entries: [tool('mcp__vora.listed', 'Does listed.'), tool('exec', 'Runs code. nested(): Does nested.')] })
+  assert.deepEqual(rows.map(row => [row.name, row.source, row.deferred ?? false]), [['listed', 'vora', false], ['exec', 'engine', false], ['later', 'vora', true]])
+  assert.ok(arrange(own, own, { entries: [] }).every(row => !row.deferred), 'an engine that records no tools says nothing of ours')
+})
+
+test('a Codex thread is read up to the first output, from where a compaction left it', () => {
+  const item = (role, text, kind) => ({ type: 'response_item', payload: { type: 'message', role, content: [{ type: role === 'assistant' ? 'output_text' : 'input_text', text }], internal_chat_message_metadata_passthrough: { content_item_kinds: [kind] } } })
+  const event = payload => ({ type: 'event_msg', payload })
+  const input = id => event({ type: 'item_completed', item: { type: 'UserMessage', client_id: id } })
+  const turn = (id, answer) => [event({ type: 'task_started' }), { type: 'turn_context', payload: { model: 'gpt' } }, item('user', id, 'user.text'), input(id), item('assistant', answer), event({ type: 'token_count', info: { last_token_usage: { input_tokens: 9 } } }), event({ type: 'task_complete' })]
+  const rollout = lines([
+    { type: 'session_meta', payload: { base_instructions: { text: 'BASE' } } }, item('developer', 'RULES', 'generic.developer_instructions'), ...turn('one', 'A1'),
+    { type: 'compacted', payload: { replacement_history: [item('user', 'one', 'user.text').payload, { type: 'compaction' }] } }, ...turn('two', 'A2'), ...turn('three', 'A3'),
+  ]) + '\n{"type":"resp'
+  assert.deepEqual(brief(codexContext(rollout, 'one').entries), [['before', 'base', 'BASE'], ['before', 'instructions', 'RULES'], ['now', 'input', 'one'], ['after', 'assistant', 'A1']])
+  const second = codexContext(rollout, 'two')
+  assert.deepEqual(brief(second.entries), [['before', 'base', 'BASE'], ['before', 'input', 'one'], ['before', 'summary', ''], ['now', 'input', 'two'], ['after', 'assistant', 'A2']])
+  assert.deepEqual([second.model, second.inputTokens], ['gpt', 9])
+  assert.equal(codexContext(rollout, 'gone'), null)
+})
+
+test('a Pi session is read by the words and the time of the input', () => {
+  let last = null
+  const entry = fields => { const id = `e${Number(last?.slice(1) ?? 0) + 1}`; const row = { id, parentId: last, ...fields }; last = id; return row }
+  const message = (role, content, timestamp, extra = {}) => entry({ type: 'message', message: { role, content, timestamp, ...extra } })
+  const user = (text, at) => message('user', [{ type: 'text', text: `<current-time time-zone="x">now</current-time>\n\n${text}` }], at)
+  const reply = (text, at) => message('assistant', [{ type: 'text', text }], at, { model: 'm1', usage: { input: 3, cacheRead: 2, cacheWrite: 0 } })
+  const tool = name => ({ name, description: name, parameters: {} })
+  const first = [
+    { type: 'session', id: 'head' }, message('system', '', 1, { sections: { preamble: 'BASE', partner: '<partner>\nOLD\n</partner>' }, toolsAdded: [tool('read'), tool('bash')] }),
+    user('go on', 10), reply('A1', 11), message('system', '', 19, { sections: { partner: '<partner>\nNEW\n</partner>' }, toolsRemoved: [{ name: 'bash' }] }),
+  ]
+  const kept = user('go on', 20)
+  const failed = reply('broken', 21)
+  const rows = [...first, kept, failed, entry({ type: 'context_edit', targetId: failed.id, replacement: null }), reply('A2', 22),
+    entry({ type: 'compaction', summary: 'SUM', firstKeptEntryId: kept.id, systemMessage: { role: 'system', content: '', sections: { preamble: 'BASE2' } } }), user('last', 30), reply('A3', 31)]
+  const read = (text, at) => piContext(lines(rows), { text, at })
+  const words = context => brief(context.entries.filter(row => row.kind !== 'clock' && row.kind !== 'tool'))
+  assert.deepEqual(words(read('go on', 9)), [['before', 'base', 'preamble', 'BASE'], ['before', 'instructions', 'OLD'], ['now', 'input', 'go on'], ['after', 'assistant', 'A1']])
+  const second = read('go on', 20)
+  assert.deepEqual(words(second).slice(0, 5), [['before', 'base', 'preamble', 'BASE'], ['before', 'instructions', 'NEW'], ['before', 'input', 'go on'], ['before', 'assistant', 'A1'], ['now', 'input', 'go on']])
+  assert.deepEqual(second.entries.filter(row => row.kind === 'tool').map(row => row.name), ['read'])
+  const third = read('last', 30)
+  assert.deepEqual(words(third), [['before', 'base', 'preamble', 'BASE2'], ['before', 'summary', 'SUM'], ['before', 'input', 'go on'], ['before', 'assistant', 'A2'], ['now', 'input', 'last'], ['after', 'assistant', 'A3']])
+  assert.deepEqual([third.model, third.inputTokens], ['m1', 5])
+  assert.equal(read('never said', 30), null)
+})

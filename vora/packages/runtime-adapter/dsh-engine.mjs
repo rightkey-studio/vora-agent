@@ -5,6 +5,7 @@ import { EngineError } from '../partners/core/engine/interface.js'
 import { PERMISSION_ASK, PERMISSION_AUTO, PERMISSION_FULL, permissionOf } from '../partners/core/engine/permissions.js'
 import { codedToolMessage } from '../partners/core/engine/tools.js'
 import { eventRows, userMessageKind } from '../partners/session-events.js'
+import { dshContext } from './dsh-context.mjs'
 
 // The DSH engine: one partner session is one DSH Agent created or resumed by
 // this plugin through `ctx.agents`, composed in its unpublished setup with the
@@ -797,6 +798,22 @@ export class DshEngine {
     if (typeof presets.acquireScope !== 'function') return read(await presets.standingKeyFor(preset))
     const lease = await presets.acquireScope(preset)
     try { return await read(lease.key) } finally { await lease[Symbol.asyncDispose]() }
+  }
+
+  // A live session is ahead of its file; a closed one has the file alone.
+  async sessionEvents(nativeId) {
+    const live = this.ctx.agents.get(nativeId)
+    if (live) return live.session.snapshotEvents()
+    let handle
+    try { handle = await this.ctx.get('sessionPersistence').open(nativeId, 'read') } catch (error) {
+      if (isMissingSession(error)) return []
+      throw error
+    }
+    try { return (await handle.read()).events } finally { await handle.close() }
+  }
+
+  async readContext(nativeId, { clientId }) {
+    return dshContext(await this.sessionEvents(nativeId), clientId, { handoff: HANDOFF_SOURCE })
   }
 
   agentOptions(route) {

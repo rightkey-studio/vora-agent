@@ -40,25 +40,40 @@ function linkedProjects(projects) {
 }
 
 /**
+ * A partner's prompt as the pieces it is made of, each under the name the context view shows it by (message-context.js).
  * @param {ReturnType<typeof partnerPromptParts>} parts
  * @param {{ partnerPersona: string, partnerMemory: string, mainRules: string }} rules - effective rule texts.
+ * @returns {Record<keyof import('./interface.js').PartnerPrompt, { kind: string, text: string }[]>}
+ */
+export function partnerPromptBlocks(parts, rules) {
+  const written = blocks => blocks.filter(block => block.text)
+  return {
+    persona: written([
+      { kind: 'identity', text: rules.partnerPersona },
+      { kind: 'name', text: `你的名字是「${parts.name}」。` },
+      { kind: 'description', text: parts.description ? `<profile-description>\n${parts.description}\n</profile-description>` : '' },
+      { kind: 'soul', text: `<soul>\n${parts.soul}\n</soul>` },
+      { kind: 'partner-instructions', text: parts.systemPrompt ? `<partner-instructions>\n${parts.systemPrompt}\n</partner-instructions>` : '' },
+    ]),
+    memory: written([
+      { kind: 'memory-rules', text: parts.memoryEnabled ? rules.partnerMemory : '' },
+      { kind: 'profile', text: userProfile(parts.user || '（暂无）') },
+      { kind: 'memory', text: parts.memoryEnabled ? `<memory-index>\n${parts.memoryIndex || '（暂无记忆）'}\n</memory-index>` : '' },
+      { kind: 'projects', text: linkedProjects(parts.projects) },
+    ]),
+    mainRules: written([{ kind: 'task-rules', text: parts.mainTask ? rules.mainRules : '' }]),
+    project: written([{ kind: 'project', text: parts.project ? composeProjectPrompt(parts.project) : '' }]),
+  }
+}
+
+/**
+ * The prompt an engine is handed, from its pieces.
+ * @param {ReturnType<typeof partnerPromptBlocks>} blocks
  * @returns {import('./interface.js').PartnerPrompt}
  */
-export function composePartnerPrompt(parts, rules) {
-  const persona = [
-    rules.partnerPersona,
-    `你的名字是「${parts.name}」。`,
-    parts.description ? `<profile-description>\n${parts.description}\n</profile-description>` : '',
-    `<soul>\n${parts.soul}\n</soul>`,
-    parts.systemPrompt ? `<partner-instructions>\n${parts.systemPrompt}\n</partner-instructions>` : '',
-  ]
-  const memory = [
-    parts.memoryEnabled ? rules.partnerMemory : '',
-    userProfile(parts.user || '（暂无）'),
-    parts.memoryEnabled ? `<memory-index>\n${parts.memoryIndex || '（暂无记忆）'}\n</memory-index>` : '',
-    linkedProjects(parts.projects),
-  ]
-  return { persona: persona.filter(Boolean).join('\n\n'), memory: memory.filter(Boolean).join('\n\n'), mainRules: parts.mainTask ? rules.mainRules : '', ...(parts.project ? { project: composeProjectPrompt(parts.project) } : {}) }
+export function composePartnerPrompt({ persona, memory, mainRules, project }) {
+  const joined = blocks => blocks.map(block => block.text).join('\n\n')
+  return { persona: joined(persona), memory: joined(memory), mainRules: joined(mainRules), ...(project.length ? { project: joined(project) } : {}) }
 }
 
 const userProfile = text => `<user-profile>\n${text}\n</user-profile>`

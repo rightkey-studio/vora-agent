@@ -23,6 +23,7 @@
 // automatic one, which works here unchanged.
 
 import { randomUUID } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { EngineError } from '../engine/interface.js'
 import { PERMISSION_ASK, PERMISSION_AUTO, PERMISSION_FULL, permissionOf } from '../engine/permissions.js'
@@ -32,6 +33,7 @@ import { clockText, fitTurnImages, parseLeadingSlash, partnerInstructions, refer
 import { silentLogger } from './app-server/client.js'
 import { AppServerHost } from './app-server/host.js'
 import { Method, Notification, ServerRequest } from './app-server/protocol.js'
+import { codexContext } from './context.js'
 import { CODEX_CLIENT_INFO, codexSignIn } from './discovery.js'
 import { resolveCodexProxyEnv } from './proxy.js'
 import { emptyUserInputResponse, normalizeRequestUserInputQuestions, responseFromPartnerAnswer, toPartnerQuestions } from './request-user-input.js'
@@ -1007,6 +1009,12 @@ export class CodexEngine {
   async record(nativeId) {
     const { thread } = await this.host.request(Method.ThreadRead, { threadId: nativeId }, { timeoutMs: this.timeouts.control })
     return thread.path ?? null
+  }
+
+  // The thread's file holds what each turn's model read (context.js).
+  async readContext(nativeId, { clientId }) {
+    const path = await this.record(nativeId)
+    return path ? codexContext(await readFile(path, 'utf8'), clientId) : null
   }
 
   async listModels() {

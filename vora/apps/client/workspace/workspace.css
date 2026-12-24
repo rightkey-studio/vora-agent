@@ -29,7 +29,7 @@
 .tab-start form .vora-input { min-width:0; flex:1; padding:0; background:transparent; border:0; outline:none; box-shadow:none }
 .tab-start > .vora-button { justify-content:flex-start; gap:12px; padding:0 16px; min-height:36px; font-weight:400 }
 .tab-start > p { margin:10px 16px; color:var(--vora-muted); font-size:var(--vora-caption) }
-.project-stage, .project-document, .project-tree, .project-terminal, .workspace-browser, .workspace-jobs {
+.project-stage, .project-document, .project-tree, .project-terminal, .workspace-browser, .workspace-jobs, .workspace-context {
   min-width:0; min-height:0; display:flex; flex-direction:column; overflow:hidden;
 }
 .project-stage { font-size:var(--vora-text) }
@@ -38,7 +38,7 @@
 .project-picker { border-bottom:1px solid var(--vora-line); gap:4px }
 .project-name, .workspace-file > span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
 .project-name, .project-spacer { min-width:0; flex:1 }
-.workspace-files, .project-document, .project-terminal, .workspace-browser, .workspace-guest, .workspace-jobs { flex:1; min-height:0; min-width:0 }
+.workspace-files, .project-document, .project-terminal, .workspace-browser, .workspace-guest, .workspace-jobs, .workspace-context { flex:1; min-height:0; min-width:0 }
 .jobs-scroll { flex:1; min-height:0 }
 .jobs-list { display:flex; flex-direction:column; gap:6px; padding:12px }
 .jobs-heading { margin:10px 0 4px; font-size:var(--vora-micro); font-weight:600; letter-spacing:.02em; color:var(--vora-muted) }
@@ -48,6 +48,27 @@
 .job-meta small { font-size:var(--vora-caption); color:var(--vora-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .job-actions { flex:none; display:flex; align-items:center; gap:6px }
 .job-output { margin:0; max-height:60vh; overflow:auto; padding:12px; border-radius:8px; background:var(--vora-surface); font:var(--vora-caption)/1.5 var(--vora-font-mono); white-space:pre-wrap; overflow-wrap:anywhere }
+.context-scroll { flex:1; min-height:0 }
+.context-scroll .vora-scroll-view > div { display:block !important; min-width:0 !important }
+.context-list { padding:8px 12px 24px }
+.context-list ul { display:flex; flex-direction:column; gap:2px; margin:0; padding:0; list-style:none }
+.context-list button { display:flex; align-items:center; width:100%; border:0; background:transparent; color:inherit; text-align:start }
+.context-list button svg { flex:none; color:var(--vora-muted); transition:transform var(--vora-duration-feedback) }
+.context-list button[aria-expanded=true] svg { transform:rotate(90deg) }
+.context-list small { flex:none; margin-inline-start:auto; font-size:var(--vora-caption); font-weight:400; letter-spacing:0; color:var(--vora-muted); font-variant-numeric:tabular-nums }
+.context-note { margin:6px 8px 4px; font-size:var(--vora-caption); color:var(--vora-muted) }
+.context-group h2 { margin:14px 0 2px; font-size:var(--vora-micro) }
+.context-group h2 button { gap:4px; min-height:24px; padding:0 8px; font-size:inherit; font-weight:600; letter-spacing:.02em; color:var(--vora-muted) }
+.context-group h2 button:hover { color:var(--vora-ink) }
+.context-head { display:flex; align-items:center; gap:8px; min-height:32px; padding:0 8px; border-radius:var(--vora-radius-sm); font-size:var(--vora-text); color:var(--vora-ink) }
+div.context-head { padding-inline-start:30px }
+button.context-head:hover { background:var(--vora-overlay) }
+.context-name { flex:0 1 auto; max-width:70%; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.context-name b { margin-inline-start:6px; font-weight:400; color:var(--vora-muted) }
+.context-preview { flex:1 1 0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--vora-caption); color:var(--vora-muted) }
+.context-body { margin:2px 8px 10px 30px }
+.context-body p { margin:0 0 6px; font-size:var(--vora-caption); color:var(--vora-muted) }
+.context-body pre { margin:0; max-height:60vh; overflow:auto; padding:12px; border-radius:8px; background:var(--vora-surface); font:var(--vora-caption)/1.6 var(--vora-font-mono); white-space:pre-wrap; overflow-wrap:anywhere; user-select:text }
 .workspace-files { display:grid; grid-template-columns:clamp(174px,26%,280px) minmax(0,1fr); grid-template-rows:minmax(0,1fr) }
 .project-tree { border-right:1px solid var(--vora-line) }
 .project-tree .vora-scroll { min-height:0; flex:1; padding:0 6px 10px }

@@ -11,7 +11,7 @@ import { firstWords } from './core/engine/title.js'
 // profile, memory and roster by `partnerId`; `tasks/*` list, start, hand over,
 // rename and delete tasks.
 const PAGE_SIZE = 200
-const CHAT_ENDPOINTS = ['partners/list', 'partners/chat', 'partners/events', 'partners/send', 'partners/warm', 'partners/interrupt', 'partners/work/stop', 'partners/queue/hold', 'partners/queue/release', 'partners/queue/edit', 'partners/queue/remove', 'partners/queue/resume', 'partners/queue/steer', 'partners/respond', 'partners/attachment', 'partners/suggestion', 'partners/compact', 'partners/continue']
+const CHAT_ENDPOINTS = ['partners/list', 'partners/chat', 'partners/events', 'partners/send', 'partners/warm', 'partners/interrupt', 'partners/work/stop', 'partners/queue/hold', 'partners/queue/release', 'partners/queue/edit', 'partners/queue/remove', 'partners/queue/resume', 'partners/queue/steer', 'partners/respond', 'partners/attachment', 'partners/suggestion', 'partners/context', 'partners/compact', 'partners/continue']
 const TASK_ENDPOINTS = ['tasks/list', 'tasks/draft', 'tasks/assign', 'tasks/rename', 'tasks/archive', 'tasks/delete']
 const PROJECT_ENDPOINTS = ['projects/list', 'projects/create', 'projects/update', 'projects/delete']
 // The official programs the user installs (program-access.js), by engine ID.
@@ -251,6 +251,11 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     'partners/continue': payload => conductor.continueInNew(chatOf('partners/continue', payload).chatId),
     // The prompt suggestion for the chat's last completed turn, generated on the first ask.
     'partners/suggestion': payload => suggestions.suggest(chatOf('partners/suggestion', payload).chatId),
+    // What the model read for a message the user sent (message-context.js).
+    'partners/context': payload => {
+      const { chatId, messageId } = chatOf('partners/context', payload, ['messageId'])
+      return conductor.contexts.read(chatId, text(messageId, 'messageId '))
+    },
     'projects/list': payload => {
       const { archived = false } = fields('projects/list', payload, [], ['archived'])
       if (typeof archived !== 'boolean') throw new PartnerError('bad-request', 'archived 必须是布尔值')

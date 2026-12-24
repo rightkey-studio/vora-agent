@@ -177,6 +177,7 @@ const validators = {
   'partners/folders': shape(chat),
   'partners/steer': message({ ...chat, clientId: id }, { timeZone: id }),
   'partners/suggestion': shape(chat),
+  'partners/context': shape({ ...chat, messageId: id }),
   'partners/skills': chosenOrNew({}),
   'partners/folders/files': shape(chat),
   'partners/projects/set': shape({ ...partner, projectId: id, linked: booleanFlag }),

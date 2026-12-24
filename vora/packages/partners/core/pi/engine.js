@@ -19,6 +19,7 @@
 
 import { randomUUID } from 'node:crypto'
 import { lstatSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
+import { readFile, readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -33,6 +34,7 @@ import { clockText, partnerInstructions } from '../engine/turn-input.js'
 import { readOwnedText, writeTextAtomic } from '../partners/files.js'
 import { PI_MINIMUM_VERSION, piEnv, piVersion } from './cli.js'
 import { PiClient } from './client.js'
+import { piContext } from './context.js'
 import { PiTranslator, classifyPiError, describeCall, isPartnerTool } from './translator.js'
 
 export const PI_ENGINE_ID = 'pi'
@@ -49,6 +51,7 @@ const BRIDGE_CALL = 'vora:call'
 // Nothing the user or a project set up for Pi: their extensions would run outside Vora's approvals. A project's AGENTS.md still applies.
 const ISOLATED = Object.freeze(['--mode', 'rpc', '--no-extensions', '--no-skills', '--no-prompt-templates', '--no-themes', '--no-approve'])
 const INSTRUCTIONS = 'instructions'
+const SESSIONS = 'sessions'
 const TEXT_LIMIT = 1024 * 1024
 const LEVELS = Object.freeze(['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'])
 // Pi offers these two only where the model names a value for them.
@@ -121,7 +124,7 @@ class PiSession extends ProgramSession {
     this.writeInstructions()
     const id = nativeId ?? randomUUID()
     const { client, state } = await this.engine.launch({
-      args: ['--session-dir', join(this.engine.dataDir, 'sessions'), '--session-id', id, ...(this.spec.chatOnly ? ['--no-builtin-tools'] : [])],
+      args: ['--session-dir', join(this.engine.dataDir, SESSIONS), '--session-id', id, ...(this.spec.chatOnly ? ['--no-builtin-tools'] : [])],
       cwd: this.spec.workingDir,
       setup: { instructions: this.instructionsPath, ...(this.route ? { mcp: this.route.piServer() } : {}) },
       onClient: opening => { this.client = opening },
@@ -514,6 +517,13 @@ export class PiEngine extends ProgramEngine {
     const chosen = this.preferredModel()
     const { provider, id } = models.find(model => model.provider === chosen?.provider && model.id === chosen.model) ?? models[0]
     return { provider, model: id }
+  }
+
+  // The session's file holds what each turn's model read (context.js).
+  async readContext(nativeId, input) {
+    const directory = join(this.dataDir, SESSIONS)
+    const file = (await readdir(directory)).find(name => name.endsWith(`_${nativeId}.jsonl`))
+    return file ? piContext(await readFile(join(directory, file), 'utf8'), input) : null
   }
 
   // Without a key of its own it has nothing to list, which is no failure of Pi's.

@@ -4,7 +4,7 @@ import {
   AlertCircleIcon, ArrowDown01Icon, ArrowExpand01Icon, ArrowReloadHorizontalIcon, ArrowRight01Icon, ArrowShrink01Icon, ArrowUp02Icon,
   AudioWave01Icon, Cancel01Icon, CancelCircleIcon, Attachment01Icon, CheckmarkCircle02Icon, Copy01Icon, Delete02Icon, File01Icon, Folder01Icon, FolderAddIcon as FolderAddShape, Idea01Icon, MoreHorizontalIcon, Search01Icon, StarIcon as StarShape, MessageQuestionIcon, Mic01Icon,
   PencilEdit02Icon, PlusSignIcon, QuoteDownIcon, SecurityWarningIcon, Settings02Icon, Shield01Icon, SquareLock02Icon, Tick02Icon, Upload02Icon, Wrench01Icon,
-  ChatGptIcon, ClaudeIcon, DeepseekIcon, GoogleGeminiIcon, GrokIcon, KimiAiIcon, MetaIcon, MistralIcon, QwenIcon,
+  ChatGptIcon, ClaudeIcon, DeepseekIcon, GoogleGeminiIcon, GrokIcon, KimiAiIcon, MetaIcon, MistralIcon, QwenIcon, Layers01Icon,
 } from '@hugeicons/core-free-icons'
 
 const h = React.createElement
@@ -26,6 +26,7 @@ export const ShrinkIcon = icon(ArrowShrink01Icon, 14)
 export const CloseIcon = icon(Cancel01Icon, 14)
 export const QuoteIcon = icon(QuoteDownIcon, 14)
 export const CopyIcon = icon(Copy01Icon, 14)
+export const ContextIcon = icon(Layers01Icon, 14)
 export const EditIcon = icon(PencilEdit02Icon, 14)
 export const DeleteIcon = icon(Delete02Icon, 14)
 export const ChevronIcon = icon(ArrowDown01Icon, 14)
