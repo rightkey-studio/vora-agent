@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { agyLog, agyProgram, alive, until } from './agy-stub-log.mjs'
+import { programLog, agyProgram, alive, until } from './program-stub.mjs'
 import { createCheckEnvironment } from './isolated-environment.mjs'
 
 // Antigravity beside DSH on a real Web Host, against the scripted `agy`: not
@@ -19,7 +19,7 @@ else {
   try {
     const child = spawnSync(process.execPath, [script, 'host', isolation.root], { stdio: 'inherit', env: process.env, timeout: 120_000 })
     assert.equal(child.status, 0, 'host phase failed')
-    for (const { pid } of agyLog(join(isolation.root, 'stub.log'), { keep: true }).spawned()) await until(() => !alive(pid), `agy ${pid} to exit`)
+    for (const { pid } of programLog(join(isolation.root, 'stub.log'), { keep: true }).spawned()) await until(() => !alive(pid), `agy ${pid} to exit`)
   } finally { isolation.remove() }
   console.log('check-partner-antigravity-switch: ok')
 }
@@ -29,7 +29,7 @@ async function host(root) {
   const { createPartnerRpc } = await import('../packages/partners/partner-rpc.js')
   const bin = join(root, 'agy-bin')
   mkdirSync(bin)
-  const log = agyLog(join(root, 'stub.log'))
+  const log = programLog(join(root, 'stub.log'))
   const signedOut = join(root, 'signed-out')
   const runtime = await startPartnerHost({
     antigravity: { env: { PATH: '', AGY_STUB_LOG: join(root, 'stub.log'), AGY_STUB_SIGNED_OUT: signedOut }, locations: [join(bin, 'agy')], appLocations: [] },

@@ -76,7 +76,7 @@ export function turnFailure(content, engine) {
       kind: 'sign-in',
       title: `${who} 登录已失效`,
       hint: '',
-      action: { id: engine === 'codex' || engine === 'antigravity' ? 'engines' : 'setup', label: '去登录' },
+      action: { id: engine === 'dsh' || !engine ? 'setup' : 'engines', label: '去登录' },
     }
   }
   return null

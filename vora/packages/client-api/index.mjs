@@ -70,7 +70,7 @@ const count = value => Number.isSafeInteger(value) && value >= 0
 const positive = value => count(value) && value > 0
 const name = value => id(value) && value.length <= 255 && !/[\\/:*?"<>|\x00-\x1f]|[. ]$/u.test(value) &&
   !/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/iu.test(value)
-const engine = value => value === 'dsh' || value === 'codex' || value === 'antigravity'
+const engine = value => ['dsh', 'codex', 'antigravity', 'opencode', 'pi'].includes(value)
 const data = value => typeof value === 'string' && value.length <= 32 * 1024 * 1024 && /^[A-Za-z0-9+/]*={0,2}$/u.test(value)
 const mediaType = value => ['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(value)
 const attachmentId = value => typeof value === 'string' && /^[0-9a-f]{64}$/u.test(value)
@@ -128,6 +128,7 @@ const validators = {
   'preferences/key': shape({ key: value => value === null || modelKey(value) }),
   'preferences/provider/add': shape({ name: providerName, url: providerURL, api: v => ['openai-completions', 'openai-responses', 'anthropic-messages'].includes(v), key: modelKey, models: v => list(id)(v) && v.length > 0 && new Set(v).size === v.length, revision: count }),
   'preferences/provider/remove': shape({ name: providerName, revision: count }),
+  'preferences/provider/engine': shape({ name: providerName, engine: value => value === 'dsh' || value === 'pi' }),
   'preferences/model/select': shape({ engine, provider: id, model: id }),
   'partners/engines/codex/disconnect': empty,
   'partners/engines/codex/own-config': shape({ enabled: booleanFlag }),
@@ -213,6 +214,15 @@ const validators = {
   'partners/engines/antigravity/own-config': shape({ enabled: booleanFlag }),
   'partners/engines/antigravity/start': shape({ task: value => value === 'install' || value === 'update' || value === 'login' }),
   'partners/engines/antigravity/cancel': empty,
+  'partners/engines/opencode': empty,
+  'partners/engines/opencode/disconnect': empty,
+  'partners/engines/opencode/restore': empty,
+  'partners/engines/opencode/own-config': shape({ enabled: booleanFlag }),
+  'partners/engines/opencode/start': shape({ task: value => value === 'install' || value === 'update' || value === 'login' }),
+  'partners/engines/opencode/cancel': empty,
+  'partners/engines/pi': empty,
+  'partners/engines/pi/start': shape({ task: value => value === 'install' || value === 'update' }),
+  'partners/engines/pi/cancel': empty,
   'projects/list': shape({}, { archived: booleanFlag }),
   'projects/create': shape({ name: id }, { folders: list(value => text(value) && value.length > 0 && !value.includes('\0'), 16), partners: list(id) }),
   'projects/update': shape({ projectId: id }, {

@@ -11,7 +11,7 @@ import { PartnerFeed } from './feed.js'
 import { PartnerMcpBridge } from './partner-mcp.js'
 import { PartnerSettings } from './settings.js'
 
-const ENGINES = ['dsh', 'codex', 'antigravity']
+const ENGINES = ['dsh', 'codex', 'antigravity', 'opencode']
 
 function fakeEngine(id) {
   const handles = []

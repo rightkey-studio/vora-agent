@@ -632,8 +632,10 @@ export class DshEngine {
    * @param {object} ctx
    * @param {{ mcpTool?: Function }} [options] `mcpTool` is DSH's `createMcpToolDefinition`; needed once a session has a connector's tool.
    */
-  constructor(ctx, { mcpTool } = {}) {
+  // `runs` says whether DSH runs a provider's models: the user may have given its key to another engine.
+  constructor(ctx, { mcpTool, runs = () => true } = {}) {
     this.ctx = ctx
+    this.runs = runs
     this.mcpTool = mcpTool
     // Native session ID → its live handle, entered before DSH creates or
     // resumes the Agent, so the Agent is known as a partner's from its first event.
@@ -677,12 +679,13 @@ export class DshEngine {
   }
 
   // Models grouped by provider, as DSH can route them now. A provider whose
-  // listing fails is reported instead of hiding the others.
+  // listing fails is reported instead of hiding the others. One given to another
+  // engine is listed there; a session already on it here goes on.
   async catalog() {
     const { llm, agentDefaultModel } = this.ctx
     const sources = []
     const failures = []
-    for (const provider of llm.listProviders()) {
+    for (const provider of llm.listProviders().filter(row => this.runs(row.id))) {
       try {
         const models = await llm.listModels(provider.id)
         sources.push({ id: provider.id, name: provider.name, models: models.map(model => ({ id: model.id, name: model.name, ...(model.description ? { description: model.description } : {}) })) })

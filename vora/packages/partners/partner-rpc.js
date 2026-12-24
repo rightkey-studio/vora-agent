@@ -12,10 +12,14 @@ const PAGE_SIZE = 200
 const CHAT_ENDPOINTS = ['partners/list', 'partners/chat', 'partners/events', 'partners/send', 'partners/interrupt', 'partners/work/stop', 'partners/queue/hold', 'partners/queue/release', 'partners/queue/edit', 'partners/queue/remove', 'partners/queue/resume', 'partners/queue/steer', 'partners/respond', 'partners/attachment', 'partners/suggestion', 'partners/compact', 'partners/continue']
 const TASK_ENDPOINTS = ['tasks/list', 'tasks/draft', 'tasks/assign', 'tasks/rename', 'tasks/archive', 'tasks/delete']
 const PROJECT_ENDPOINTS = ['projects/list', 'projects/create', 'projects/update', 'projects/delete']
+// The official programs the user installs (program-access.js), by engine ID.
+const PROGRAMS = ['antigravity', 'opencode']
+// Pi runs on the user's API keys: there is no account to disconnect and no setup of the user's to take along.
+const PI_ENDPOINTS = ['', '/start', '/cancel'].map(path => `partners/engines/pi${path}`)
 const SETTINGS_ENDPOINTS = ['partners/create', 'partners/profile', 'partners/profile/update', 'partners/avatar', 'partners/avatar/upload', 'partners/memory', 'partners/memory/update', 'partners/memory/remove', 'partners/memory/enabled', 'partners/user', 'partners/user/set',
   'partners/model', 'partners/model/describe', 'partners/model/set', 'partners/model/favorite', 'partners/permission/set', 'partners/work-mode/set', 'partners/quick-model', 'partners/quick-model/set', 'partners/apps', 'partners/apps/set', 'partners/connectors', 'partners/connectors/set', 'partners/skills', 'partners/skills/set', 'partners/skills/remove', 'partners/projects/set', 'partners/folders', 'partners/folders/files',
   'partners/history/search', 'partners/folder', 'partners/folder/open',
-  'partners/engines', 'partners/engines/codex/disconnect', 'partners/engines/codex/restore', 'partners/engines/codex/open-app', 'partners/engines/codex/own-config', 'partners/engines/antigravity', 'partners/engines/antigravity/start', 'partners/engines/antigravity/cancel', 'partners/engines/antigravity/disconnect', 'partners/engines/antigravity/restore', 'partners/engines/antigravity/own-config',
+  'partners/engines', 'partners/engines/codex/disconnect', 'partners/engines/codex/restore', 'partners/engines/codex/open-app', 'partners/engines/codex/own-config', ...PROGRAMS.flatMap(id => ['', '/start', '/cancel', '/disconnect', '/restore', '/own-config'].map(path => `partners/engines/${id}${path}`)), ...PI_ENDPOINTS,
   'partners/pause', 'partners/hide', 'partners/pin', 'partners/delete']
 const ENDPOINTS = new Set([...CHAT_ENDPOINTS, ...TASK_ENDPOINTS, ...PROJECT_ENDPOINTS, ...SETTINGS_ENDPOINTS])
 // A task's title is taken from the user's first words until it has one.
@@ -145,6 +149,25 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     if (line) registry.renameTask(chatId, [...line].length > AUTO_TITLE_LENGTH ? `${[...line].slice(0, AUTO_TITLE_LENGTH).join('')}…` : line)
   }
 
+  function programHandlers(id) {
+    const program = () => engines.programs[id]
+    const base = `partners/engines/${id}`
+    const plain = (path, run) => ({ [`${base}${path}`]: payload => { fields(`${base}${path}`, payload, []); return run() } })
+    return {
+      ...plain('', () => program().status()),
+      ...plain('/cancel', () => program().cancel()),
+      ...plain('/disconnect', () => program().disconnect()),
+      ...plain('/restore', () => program().restore()),
+      [`${base}/start`]: payload => {
+        const { task } = fields(`${base}/start`, payload, ['task'])
+        return program().start(text(task, 'task '))
+      },
+      [`${base}/own-config`]: payload => {
+        const { enabled } = fields(`${base}/own-config`, payload, ['enabled'])
+        return program().setOwnConfig(flag(enabled, 'enabled '))
+      },
+    }
+  }
   const handlers = {
     // Hidden partners stay out of the roster.
     'partners/list': payload => {
@@ -378,18 +401,8 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     'partners/engines/codex/disconnect': payload => { fields('partners/engines/codex/disconnect', payload, []); return engines.disconnectCodex() },
     'partners/engines/codex/restore': payload => { fields('partners/engines/codex/restore', payload, []); return engines.restoreCodex() },
     'partners/engines/codex/open-app': payload => { fields('partners/engines/codex/open-app', payload, []); return engines.openCodexApp() },
-    'partners/engines/antigravity': payload => { fields('partners/engines/antigravity', payload, []); return engines.antigravityStatus() },
-    'partners/engines/antigravity/start': payload => {
-      const { task } = fields('partners/engines/antigravity/start', payload, ['task'])
-      return engines.startAntigravityTask(text(task, 'task '))
-    },
-    'partners/engines/antigravity/cancel': payload => { fields('partners/engines/antigravity/cancel', payload, []); return engines.cancelAntigravityTask() },
-    'partners/engines/antigravity/disconnect': payload => { fields('partners/engines/antigravity/disconnect', payload, []); return engines.disconnectAntigravity() },
-    'partners/engines/antigravity/restore': payload => { fields('partners/engines/antigravity/restore', payload, []); return engines.restoreAntigravity() },
-    'partners/engines/antigravity/own-config': payload => {
-      const { enabled } = fields('partners/engines/antigravity/own-config', payload, ['enabled'])
-      return engines.setAntigravityOwnConfig(flag(enabled, 'enabled '))
-    },
+    ...Object.assign({}, ...PROGRAMS.map(programHandlers)),
+    ...Object.fromEntries(Object.entries(programHandlers('pi')).filter(([endpoint]) => PI_ENDPOINTS.includes(endpoint))),
     'partners/engines/codex/own-config': payload => {
       const { enabled } = fields('partners/engines/codex/own-config', payload, ['enabled'])
       return engines.setCodexOwnConfig(flag(enabled, 'enabled '))

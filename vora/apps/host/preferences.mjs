@@ -1,11 +1,10 @@
 /** Independent desktop adapters for Vora settings and the engine model catalog. */
 import { readChangelog } from '../../packages/dsh-hub/dsh/changelog.js'
+import { OFFICIAL_KEY as ref, OFFICIAL_PROVIDER as builtin, providerKey } from '../../packages/runtime-adapter/provider-keys.mjs'
 import { failure } from './state.mjs'
 import { hub } from './hub.mjs'
 
-const ref = 'DEEPSEEK_API_KEY'
 const metadata = () => ({ locale: 'zh-CN', version: process.env.DSH_CLIENT_VERSION, timezoneOffsetSeconds: -new Date().getTimezoneOffset() * 60 })
-const providerKey = name => 'VORA_MODEL_' + Buffer.from(name).toString('hex').toUpperCase()
 const pending = new Set(['initializing', 'waiting-browser', 'exchanging', 'committing'])
 
 /**
@@ -27,10 +26,12 @@ export function createPreferences({ ctx, runtime, partners }) {
     })))
     const { configured, source } = await ctx.credentials.describe(ref)
     const { status, attempt } = await account.getState()
-    const builtin = 'deepseek-official'
     if (ctx.llm.listProviders().some(item => item.id === builtin)) entries.unshift({
       name: builtin, label: 'DeepSeek', managed: false, configured, models: [],
     })
+    // Only a key another engine can run on says which one does.
+    const movable = partners?.keys.movable() ?? []
+    for (const entry of entries) if (entry.configured && movable.includes(entry.name)) entry.engine = partners.keys.engineOf(entry.name)
     const waiting = pending.has(attempt?.phase)
     // A source that just became usable may be the one new and open conversations without a model of their own take.
     if (partners && !waiting && (configured || status !== 'signed-out')) await partners.settings.defaultModel()
@@ -46,7 +47,7 @@ export function createPreferences({ ctx, runtime, partners }) {
   }
   const isDefault = name => {
     const chosen = partners.settings.defaultChoice.read()
-    return chosen?.engine === partners.dsh?.id && chosen?.provider === name
+    return chosen?.engine === partners.keys.engineOf(name) && chosen?.provider === name
   }
   return async function preferences(operation, payload, signal) {
     const { id, name, revision } = payload
@@ -74,6 +75,7 @@ export function createPreferences({ ctx, runtime, partners }) {
       case 'preferences/key':
         if (payload.key) await ctx.credentials.set(ref, payload.key)
         else await ctx.credentials.unset(ref)
+        partners?.keys.changed(builtin, { removed: !payload.key })
         return models()
       case 'preferences/provider/add':
       case 'preferences/provider/remove': {
@@ -86,6 +88,7 @@ export function createPreferences({ ctx, runtime, partners }) {
           delete providers[name]
           await ctx.settings.replace(row.ns, { ...row.user, providers }, revision)
           await ctx.credentials.unset(key)
+          partners.keys.changed(name, { removed: true })
         } else {
           if (Object.hasOwn(row.value.providers, name) || ctx.llm.listProviders().some(item => item.id === name)) throw failure('conflict')
           providers[name] = { apiKeyEnv: key, api: payload.api, baseURL: payload.url, models: payload.models.map(id => ({ id })) }
@@ -96,6 +99,11 @@ export function createPreferences({ ctx, runtime, partners }) {
             throw error
           }
         }
+        return models()
+      }
+      case 'preferences/provider/engine': {
+        try { await partners.keys.assign(name, payload.engine) }
+        catch (error) { throw error?.code === 'engine-unavailable' ? failure('invalid-argument') : error }
         return models()
       }
       case 'preferences/model/select': {

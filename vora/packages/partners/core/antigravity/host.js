@@ -12,14 +12,12 @@
 import { mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { isAbsolute, join, relative } from 'node:path'
-import { ACP_PROTOCOL_VERSION, AcpClient } from '../acp/client.js'
+import { AcpClient, initializeAcp } from '../acp/client.js'
 import { resolveCodexProxyEnv } from '../codex/proxy.js'
 import { EngineError } from '../engine/interface.js'
 import { createStdioTransport } from '../engine/stdio-transport.js'
 
 const SESSIONS = 'antigravity-cli'
-const CLIENT_INFO = Object.freeze({ name: 'vora', title: 'Vora', version: '1' })
-const CLIENT_CAPABILITIES = Object.freeze({ fs: { readTextFile: false, writeTextFile: false }, terminal: false, elicitation: { form: {} } })
 
 /** Where `agy` keeps the sessions and what it makes for them, whichever setup it runs with. */
 export const agySessionsDir = dataDir => join(dataDir, SESSIONS)
@@ -125,13 +123,8 @@ export class AntigravityHost {
       logger: this.logger,
     })
     this.client = client
-    try {
-      await client.request('initialize', { protocolVersion: ACP_PROTOCOL_VERSION, clientCapabilities: CLIENT_CAPABILITIES, clientInfo: CLIENT_INFO }, { timeoutMs: this.startTimeoutMs })
-      return client
-    } catch (error) {
-      await client.close().catch(closeError => this.logger.warn('agy did not exit', { message: closeError.message }))
-      throw error
-    }
+    await initializeAcp(client, { timeoutMs: this.startTimeoutMs })
+    return client
   }
 
   exited(client, error) {

@@ -236,6 +236,22 @@ export class PartnerSettings {
     return this.defaultModel()
   }
 
+  // A provider's models moved to another engine: the default model and the last choice go along when they are among them,
+  // to the same model or, where the other engine has it not, the provider's first there. `current` is the default model
+  // from before the move: one the user never chose goes along too, or the next engine's own model would replace it.
+  async moveProvider(provider, from, to, current) {
+    const { sources } = await this.listing(this.conductor.engine(to))
+    const models = sources.find(row => row.id === provider)?.models ?? []
+    if (!models.length) return
+    const moved = route => ({ engine: to, provider, model: models.some(row => row.id === route.model) ? route.model : models[0].id })
+    const isMoving = route => route?.engine === from && route.provider === provider
+    const chosen = this.defaultChoice.read() ?? current
+    if (isMoving(chosen)) this.defaultChoice.write(moved(chosen))
+    const { model: last } = this.lastChoice.read()
+    // Another engine names its efforts differently, so the model starts on its own.
+    if (isMoving(last)) this.lastChoice.noteModel(moved(last))
+  }
+
   // The route a new conversation starts on: what the user last chose, by name, so a later choice elsewhere leaves it
   // alone. While no engine lists that model, or before the first choice, it names none and follows the default model;
   // the choice is kept, so the next new conversation takes it again once its source is back.

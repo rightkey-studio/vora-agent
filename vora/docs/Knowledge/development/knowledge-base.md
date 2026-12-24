@@ -3452,3 +3452,34 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 根因：`.task-holder` 的入场动画用了 `animation-fill-mode: both`。动画播完仍在生效，浏览器一直把它当成透明度动画的容器单独合成，`backdrop-filter` 只能取到容器以内的内容。
 - 规则：容器的入场动画不写 `both` 或 `forwards`，关键帧只写 `from`，结束后落回元素自己的样式。只写 `from` 也避免另一个问题：公共的 `vora-fade` 原来写了 `to { opacity: 1 }`，用在本身半透明的元素上（伙伴弹窗的头像柔光是 .36）会先冲到全亮再跳回，看起来闪一下。
 - 回归验证：打开长对话里的模型菜单，菜单空白处看不到背后的字；逐帧读新建伙伴弹窗柔光的 `opacity`，应从 0 单调升到 .36。
+
+## KB-357：OpenCode 同一进程里，同一目录的会话共用 MCP 服务
+
+- 适用范围为 [OpenCode 引擎](../../dsh-plugin/assistant.md#opencode-引擎)，依据 OpenCode 2.6.7 的源码；没有在真实程序上复现。
+- 根因：`opencode acp` 按目录保存 MCP 服务，后开的会话用同一个名字登记时会替换前一个。
+- 后果：两位伙伴在同一个项目目录里工作时，会用到对方的工具和记忆。
+- 规则：每个会话单独起一个 `opencode acp` 进程。类似的 `agy` 问题见 KB-340。接入新的外部引擎时，先确认 MCP、规则和权限是按会话还是按目录、进程保存。
+
+## KB-358：`readline` 会在 U+2028 和 U+2029 处断行，把一条 JSON 切成两半
+
+- 适用范围为所有按行传 JSON 的子进程（`core/engine/stdio-transport.js`）。
+- 症状：模型输出或命令结果里带有这两个字符时，这条消息解析失败，可能一直等不到回应。
+- 根因：Node.js 的 `readline` 把它们当作换行，而 JSON 允许它们原样出现在字符串里。
+- 规则：按行传输的 JSON 只在 `\n` 处切分，去掉行尾的 `\r`。
+- 回归验证：`node vora/scripts/check-partner-pi.mjs`。
+
+## KB-359：DSH 设置里的模型信息要按提供商补默认值
+
+- 适用范围为直接读 `ctx.settings.describe()` 里 `llm-pi-ai` 的代码，在 Vora 现用的 DSH 运行时上确认。
+- 症状：传给 Pi 的模型没有上下文长度，输入类型为空。
+- 根因：没有写的 `input` 会被设置结构补成空数组，不是 `undefined`；`defaultContextWindow`、`defaultMaxTokens`、`defaultInput` 在每个提供商里，不在顶层。DeepSeek 的设置在这个版本叫 `llm-deepseek`，主干源码里已改名。
+- 规则：空数组按没有写处理；找 DeepSeek 的设置时看它用的密钥名，不看设置的名字。
+- 回归验证：`node vora/scripts/check-partner-pi-switch.mjs`。
+
+## KB-360：设置里的一行只能给当前状态生成文案
+
+- 适用范围为“模型供应商”里的本机应用各行（`packages/partners/ui/program-source.js`）。
+- 症状：有一个引擎还没安装时，打开“模型供应商”整页崩溃，报 `Cannot read properties of undefined`。
+- 根因：文案写成“状态 → 文字”的对象，每次渲染会把所有状态的文字都算一遍，而 Host 只返回当前状态才有的字段。只用“已连接”的数据测页面时发现不了。
+- 规则：对象里放函数，只调用当前状态那一个；新增状态或字段时，用只带该状态字段的数据测一遍每一行。
+- 回归验证：`node --test vora/apps/client/models/programs.test.mjs`。

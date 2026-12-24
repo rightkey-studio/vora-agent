@@ -29,6 +29,19 @@ export function AntigravityMark() {
   return h('svg', { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': true }, h('path', { d: ANTIGRAVITY_MARK }))
 }
 
+// OpenCode's own square, one colour like the other source marks: its inner block keeps the lighter tone it has.
+export function OpencodeMark() {
+  return h('svg', { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': true },
+    h('path', { d: 'M15.6 9.6v7.2H8.4V9.6z', opacity: 0.35 }),
+    h('path', { d: 'M15.6 6H8.4v10.8h7.2zm3.6 14.4H4.8V2.4h14.4z', fillRule: 'evenodd' }))
+}
+
+// Pi's own mark (pi.dev/favicon.svg), one colour like the other source marks.
+export function PiMark() {
+  return h('svg', { width: 16, height: 16, viewBox: '-93 -93 746 746', fill: 'currentColor', 'aria-hidden': true },
+    h('path', { d: 'M420 280H280V140H0V0h420zm140 280H420V280h140zm-420 0H0V140h140v140h140v140H140z' }))
+}
+
 // Uploaded avatars are read from the Host once per page and value; `load`
 // returns a data URL. A view keeps the placeholder until it arrives; `loaded`
 // gives a view mounted later (each reply in a chat) the image on its first paint.

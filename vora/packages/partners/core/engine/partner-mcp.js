@@ -101,6 +101,11 @@ class PartnerMcpRoute {
     return { type: 'http', name: PARTNER_MCP_SERVER, url: this.url, headers: [{ name: 'Authorization', value: `Bearer ${this.bridge.token}` }] }
   }
 
+  /** The server entry that mounts these tools in a Pi session, each shown to the model by its own name. */
+  piServer() {
+    return { name: PARTNER_MCP_SERVER, config: { url: this.url, headers: { Authorization: `Bearer ${this.bridge.token}` }, exposure: 'direct', timeout: MCP_TIMEOUT_SEC } }
+  }
+
   /** The thread config that mounts these tools in Codex. */
   threadConfig() {
     const key = name => `mcp_servers.${PARTNER_MCP_SERVER}.${name}`

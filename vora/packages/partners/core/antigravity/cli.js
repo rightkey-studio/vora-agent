@@ -4,21 +4,19 @@
 // The desktop app ships no `agy`, so finding only the app still means the CLI is missing. Antigravity's terms allow
 // running the unmodified CLI headless and over ACP; every call here is started by the user opening the Models page or working with a partner.
 
-import { execFile, spawn } from 'node:child_process'
-import { accessSync, constants, statSync } from 'node:fs'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { homedir, tmpdir } from 'node:os'
-import { delimiter, isAbsolute, join, win32 } from 'node:path'
+import { statSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join, win32 } from 'node:path'
+import { INSTALL_TIMEOUT_MS, downloadScript, findProgram, firstLine, installWithScript, programVersion, runProgram, runTask, stepWords, versionAtLeast } from '../engine/program-cli.js'
+
+export { versionAtLeast }
 
 // What the engine relies on: isolated session workers that survive, a resumed session keeping to its new folder, and
 // token refreshes that do not sign the desktop app out are all fixes of 1.6.1.
 export const AGY_MINIMUM_VERSION = '1.6.1'
 
-const VERSION_TIMEOUT_MS = 5_000
 const STATUS_TIMEOUT_MS = 10_000
 const USAGE_TIMEOUT_MS = 20_000
-const OUTPUT_LIMIT = 1024 * 1024
-const LOGIN_OUTPUT_GRACE_MS = 500
 
 // The official install script per platform, as Google documents it; it puts `agy` in AGY_INSTALL_LOCATIONS.
 export function agyInstallCommand(platform = process.platform) {
@@ -39,58 +37,17 @@ export function antigravityAppLocations({ platform = process.platform, home = ho
   return platform === 'darwin' ? ['/Applications/Antigravity.app', join(home, 'Applications', 'Antigravity.app')] : []
 }
 
-function isExecutableFile(path) {
-  try {
-    if (!statSync(path).isFile()) return false
-    accessSync(path, constants.X_OK)
-    return true
-  } catch {
-    return false
-  }
-}
-
 function isDirectory(path) {
   try { return statSync(path).isDirectory() } catch { return false }
 }
 
 /**
- * Searches each absolute PATH directory, then the install script's locations.
  * @param {{ env?: NodeJS.ProcessEnv, platform?: NodeJS.Platform, locations?: readonly string[] }} [options]
  * @returns {{ found: true, path: string } | { found: false }}
  */
-export function findAgy({ env = process.env, platform = process.platform, locations = agyInstallLocations({ env, platform }) } = {}) {
-  const windows = platform === 'win32'
-  const directories = (env.PATH ?? (windows ? env.Path : '') ?? '').split(delimiter)
-  // A relative PATH entry would resolve against whatever the current directory happens to be.
-  const candidates = [...directories.filter(directory => directory && isAbsolute(directory)).map(directory => join(directory, windows ? 'agy.exe' : 'agy')), ...locations]
-  const path = candidates.find(isExecutableFile)
-  return path ? { found: true, path } : { found: false }
-}
+export const findAgy = ({ env = process.env, platform = process.platform, locations = agyInstallLocations({ env, platform }) } = {}) => findProgram('agy', { env, platform, locations })
 
 export const findAntigravityApp = (locations = antigravityAppLocations()) => locations.find(isDirectory) ?? null
-
-export function parseVersion(text) {
-  const match = /(\d+)\.(\d+)\.(\d+)/.exec(text ?? '')
-  return match ? match.slice(1, 4).map(Number) : null
-}
-
-export function versionAtLeast(version, minimum) {
-  const have = parseVersion(version)
-  const need = parseVersion(minimum)
-  if (!have || !need) return false
-  for (let index = 0; index < 3; index++) if (have[index] !== need[index]) return have[index] > need[index]
-  return true
-}
-
-// Runs `agy` with its output captured; resolves with the exit code (null when it timed out or could not start).
-function runAgy(path, args, { env, timeoutMs }) {
-  return new Promise(resolve => {
-    execFile(path, args, { env, timeout: timeoutMs, maxBuffer: OUTPUT_LIMIT, windowsHide: true, encoding: 'utf8' }, (error, stdout, stderr) => {
-      const code = error ? (typeof error.code === 'number' ? error.code : null) : 0
-      resolve({ code, stdout: stdout ?? '', stderr: stderr ?? '', failure: code === null ? error : null })
-    })
-  })
-}
 
 const WINDOWS = Object.freeze({ '5h': { label: '5 小时额度', minutes: 300 }, weekly: { label: '本周额度', minutes: 10080 } })
 
@@ -123,20 +80,14 @@ export function parseUsage(stdout) {
 }
 
 /** The version `agy` answers with, or why there is none. */
-export async function agyVersion(path, { env = process.env } = {}) {
-  const run = await runAgy(path, ['--version'], { env, timeoutMs: VERSION_TIMEOUT_MS })
-  const version = run.code === 0 ? parseVersion(run.stdout)?.join('.') ?? null : null
-  return version ? { version } : { version: null, message: `读不到版本：${firstLine(run.stderr) || run.failure?.message || `退出码 ${run.code}`}` }
-}
+export const agyVersion = programVersion
 
 /** Whether someone is signed in to `agy`; throws when it does not say. */
 export async function agySignedIn(path, { env = process.env } = {}) {
-  const status = await runAgy(path, ['login', '--status'], { env, timeoutMs: STATUS_TIMEOUT_MS })
+  const status = await runProgram(path, ['login', '--status'], { env, timeoutMs: STATUS_TIMEOUT_MS })
   if (status.code !== 0 && status.code !== 1) throw new Error(`读不到登录状态：${firstLine(status.stderr) || status.failure?.message || `退出码 ${status.code}`}`)
   return status.code === 0
 }
-
-const firstLine = text => text.trim().split('\n').find(Boolean)?.trim() ?? ''
 
 /**
  * The state of the local Antigravity CLI, read with its documented commands; never throws:
@@ -160,12 +111,12 @@ export async function probeAntigravity({ env = process.env, platform = process.p
   } catch (error) {
     return { state: 'unavailable', path, version, message: error.message }
   }
-  const usage = await runAgy(path, ['usage', '--json'], { env, timeoutMs: USAGE_TIMEOUT_MS })
+  const usage = await runProgram(path, ['usage', '--json'], { env, timeoutMs: USAGE_TIMEOUT_MS })
   return { state: 'connected', path, version, usage: usage.code === 0 ? parseUsage(usage.stdout) : null }
 }
 
 // What the official install script prints per step (its "⠋ …" and "✓ …" lines), as the row shows it.
-const INSTALL_STEPS = Object.freeze([
+export const installStep = stepWords([
   ['Detecting system environment', '检测系统'],
   ['Platform detected', '检测系统'],
   ['Querying release repository', '查询最新版本'],
@@ -176,119 +127,26 @@ const INSTALL_STEPS = Object.freeze([
   ['Copying binary', '安装中'],
   ['Configuring shell environment', '配置终端环境'],
 ])
-export const installStep = line => INSTALL_STEPS.find(([text]) => line.includes(text))?.[1] ?? null
-
-const lastLine = text => text.trim().split('\n').filter(line => line.trim()).at(-1)?.trim() ?? ''
-
-/**
- * Runs one program the user asked for (`agy login`, `agy update`, the install script) in its own process group on
- * macOS and Linux, so cancelling also ends what it started. Resolves with whether it exited 0 and, when not, the last
- * line it wrote to stderr (else the first of stdout); a cancelled run has no message.
- * @param {string} file
- * @param {readonly string[]} args
- * @param {{ env?: NodeJS.ProcessEnv, timeoutMs?: number, onLine?: (line: string) => void }} [options]
- * @returns {{ done: Promise<{ ok: boolean, message: string | null }>, cancel: () => void }}
- */
-export function runAgyTask(file, args, { env = process.env, timeoutMs = 0, onLine } = {}) {
-  const group = process.platform !== 'win32'
-  const child = spawn(file, args, { env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, detached: group })
-  let stdout = ''
-  let stderr = ''
-  let pending = ''
-  child.stdout.setEncoding('utf8').on('data', chunk => {
-    if (stdout.length < OUTPUT_LIMIT) stdout += chunk
-    if (!onLine) return
-    const lines = (pending + chunk).split('\n')
-    pending = lines.pop()
-    for (const line of lines) if (line.trim()) onLine(line.trim())
-  })
-  child.stderr.setEncoding('utf8').on('data', chunk => { if (stderr.length < OUTPUT_LIMIT) stderr += chunk })
-  let cancelled = false
-  let timedOut = false
-  const stop = () => {
-    if (child.pid === undefined || child.exitCode !== null || child.signalCode !== null) return
-    try {
-      if (group) process.kill(-child.pid, 'SIGTERM')
-      else child.kill()
-    } catch (error) {
-      // ESRCH: the group ended between the check and the signal; nothing is left to stop.
-      if (error.code !== 'ESRCH') throw error
-    }
-    child.stdout.destroy()
-    child.stderr.destroy()
-  }
-  const timer = timeoutMs > 0 ? setTimeout(() => { timedOut = true; stop() }, timeoutMs) : null
-  const done = new Promise(resolve => {
-    child.once('error', error => { clearTimeout(timer); resolve({ ok: false, message: error.message }) })
-    // A program the task started (the browser opener) may keep the output open after it exits: the result waits
-    // briefly for the last words.
-    child.once('exit', code => {
-      clearTimeout(timer)
-      const settle = () => resolve(code === 0 ? { ok: true, message: null }
-        : { ok: false, message: cancelled ? null : timedOut ? '等待太久，已停止' : lastLine(stderr) || lastLine(stdout) || `退出码 ${code}` })
-      const grace = setTimeout(settle, LOGIN_OUTPUT_GRACE_MS)
-      child.once('close', () => { clearTimeout(grace); settle() })
-    })
-  })
-  return { done, cancel() { if (!cancelled) { cancelled = true; stop() } } }
-}
 
 /**
  * Runs `agy login`, which opens the browser for Google sign-in and exits when it is done.
  * @param {string} path
  * @param {{ env?: NodeJS.ProcessEnv }} [options]
  */
-export const startAgyLogin = (path, { env = process.env } = {}) => runAgyTask(path, ['login'], { env })
+export const startAgyLogin = (path, { env = process.env } = {}) => runTask(path, ['login'], { env })
 
 /**
  * Runs `agy update`, the CLI's own updater.
  * @param {string} path
  * @param {{ env?: NodeJS.ProcessEnv }} [options]
  */
-export const startAgyUpdate = (path, { env = process.env } = {}) => runAgyTask(path, ['update'], { env, timeoutMs: INSTALL_TIMEOUT_MS })
+export const startAgyUpdate = (path, { env = process.env } = {}) => runTask(path, ['update'], { env, timeoutMs: INSTALL_TIMEOUT_MS })
 
 // The script Google publishes; it verifies the release's SHA-512 and installs into the user's own ~/.local/bin.
 export const AGY_INSTALL_SCRIPT_URL = 'https://antigravity.google/cli/install.sh'
-const SCRIPT_TIMEOUT_MS = 30_000
-const INSTALL_TIMEOUT_MS = 5 * 60_000
-
-async function downloadInstallScript(signal) {
-  const response = await fetch(AGY_INSTALL_SCRIPT_URL, { signal: AbortSignal.any([signal, AbortSignal.timeout(SCRIPT_TIMEOUT_MS)]), redirect: 'error' })
-  if (!response.ok) throw new Error(`下载安装脚本失败：HTTP ${response.status}`)
-  return response.text()
-}
-
 /**
- * Installs `agy` with the official install script, run unmodified by bash as `curl … | bash` would, never with
- * administrator rights. Not on Windows, whose PowerShell installer is not run from here. `onStep` gets each step the
- * script reports, worded for the row.
+ * Installs `agy` with the official install script (program-cli.js), whose PowerShell twin is not run from here.
  * @param {{ env?: NodeJS.ProcessEnv, platform?: NodeJS.Platform, onStep?: (step: string) => void, script?: (signal: AbortSignal) => Promise<string> }} [options]
  *   `script` replaces the download, for checks.
- * @returns {{ done: Promise<{ ok: boolean, message: string | null }>, cancel: () => void }}
  */
-export function startAgyInstall({ env = process.env, platform = process.platform, onStep = () => {}, script = downloadInstallScript } = {}) {
-  if (platform === 'win32') throw new Error('Windows 上请在 PowerShell 里运行安装命令')
-  const abort = new AbortController()
-  let task = null
-  const done = (async () => {
-    onStep('下载安装程序')
-    let text
-    try {
-      text = await script(abort.signal)
-    } catch (error) {
-      return { ok: false, message: abort.signal.aborted ? null : error.message }
-    }
-    if (!text.startsWith('#!')) return { ok: false, message: '下载到的不是安装脚本' }
-    if (abort.signal.aborted) return { ok: false, message: null }
-    const directory = await mkdtemp(join(tmpdir(), 'vora-agy-install-'))
-    try {
-      const file = join(directory, 'install.sh')
-      await writeFile(file, text, { mode: 0o600 })
-      task = runAgyTask('/bin/bash', [file], { env, timeoutMs: INSTALL_TIMEOUT_MS, onLine: line => { const step = installStep(line); if (step) onStep(step) } })
-      return await task.done
-    } finally {
-      await rm(directory, { recursive: true, force: true })
-    }
-  })()
-  return { done, cancel() { abort.abort(); task?.cancel() } }
-}
+export const startAgyInstall = ({ script = downloadScript(AGY_INSTALL_SCRIPT_URL), ...options } = {}) => installWithScript({ ...options, script, stepOf: installStep })
