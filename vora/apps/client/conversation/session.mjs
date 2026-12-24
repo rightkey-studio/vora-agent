@@ -184,21 +184,12 @@ export function taskSession(render, onOpen, active) {
   }
   async function workspaces() {
     const turn = generation
-    const id = chatId
     const [{ workspaces }, { projects: projectList }] = await Promise.all([
       request('workspaces/list', {}),
       request('projects/list', {}),
     ])
     if (!current(turn)) return
-    update({ workspaces, projects: projectList, linked: [] })
-    if (!view.chat.partner) return
-    const { folders } = await request('partners/folders', { chatId: id })
-    if (!current(turn)) return
-    const linked = folders.flatMap(folder => {
-      const workspace = workspaces.find(item => item.path === folder.path)
-      return workspace ? [{ ...workspace, base: folder.base }] : []
-    })
-    update({ linked })
+    update({ workspaces, projects: projectList })
   }
   async function partnerRequest(operation, payload) {
     const result = await request(operation, payload)
@@ -226,7 +217,7 @@ export function taskSession(render, onOpen, active) {
     writes = Promise.resolve()
     const unsaved = drafts.get(id) ?? localStorage.getItem('unsaved:' + id)
     const unknown = Boolean(localStorage.getItem('pending:' + id))
-    update({ chat, id, linked: [], text: unsaved ?? draft.text, ready: true, unknown, status: unknown ? 'unknown' : '', opened: view.opened + 1 })
+    update({ chat, id, text: unsaved ?? draft.text, ready: true, unknown, status: unknown ? 'unknown' : '', opened: view.opened + 1 })
     if (unsaved !== null) save(unsaved)
     void workspaces().catch(report)
     if (unknown) await query()

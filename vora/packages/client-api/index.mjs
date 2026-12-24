@@ -10,6 +10,7 @@ import { skillMapOperations } from './skill-map.mjs'
 import { canvasOperations } from './canvas.mjs'
 import { operations as workspace } from './workspace.mjs'
 import { operations as automation } from './automation.mjs'
+import { operations as replyFiles } from './reply-files.mjs'
 import { navigation } from './navigation.mjs'
 
 const messages = {
@@ -109,7 +110,7 @@ function providerURL(value) {
   return url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash
 }
 const validators = {
-  ...workspace, ...automation, ...contentOperations, ...workbenchOperations, ...winAigcOperations, ...skillMapOperations, ...canvasOperations, ...pluginOperations, ...appearanceOperations, ...executionOperations, ...connectorOperations,
+  ...workspace, ...replyFiles, ...automation, ...contentOperations, ...workbenchOperations, ...winAigcOperations, ...skillMapOperations, ...canvasOperations, ...pluginOperations, ...appearanceOperations, ...executionOperations, ...connectorOperations,
   'preferences/plugins': empty,
   'preferences/changes': empty,
   'preferences/context/preview': empty,

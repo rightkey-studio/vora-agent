@@ -4,7 +4,9 @@ import { homedir } from 'node:os'
 import { basename, dirname, isAbsolute } from 'node:path'
 import { createProjectFiles } from '../../packages/runtime-adapter/project-files.mjs'
 import { createUserTerminals } from './user-terminal.mjs'
-import { createPreview, localAddress, publicAddress } from './preview.mjs'
+import { createReplyFiles } from '../../packages/runtime-adapter/reply-files.mjs'
+import { localAddress, publicAddress, webLink } from '../../packages/client-api/addresses.mjs'
+import { createPreview } from './preview.mjs'
 import { canvasAddress } from './canvas/vora.mjs'
 import { ApiError } from '../../packages/client-api/index.mjs'
 import { failure, ownsFrame } from './security.mjs'
@@ -33,7 +35,19 @@ export function createBridge({ window, workspace, supervisor, canvas, runtime, c
     if (!project) throw new ApiError('access-denied')
     return project.path
   }
-  const projectFiles = createProjectFiles({ workspace, lookup, shell: async () => (await import('electron')).shell })
+  const shell = async () => (await import('electron')).shell
+  const projectFiles = createProjectFiles({ workspace, lookup, shell })
+  const replyFiles = createReplyFiles({ workspace, shell, save, locate: (payload, signal) => supervisor.request('reply-files/locate', payload, signal) })
+
+  // Asks where a copy of a granted file goes. Null when the user changed their mind.
+  async function save(fileId, defaultPath, signal) {
+    const result = await saveAs(window, { defaultPath })
+    if (signal.aborted) reject('cancelled')
+    if (result.canceled) return null
+    const projectId = workspace.grantDirectory(dirname(result.filePath))
+    try { return await workspace.request('files/upload', { projectId, fileId, name: basename(result.filePath) }, { signal }) }
+    finally { workspace.revokeDirectory(projectId) }
+  }
 
   function files(paths) {
     if (!Array.isArray(paths) || paths.length > 64 ||
@@ -54,8 +68,9 @@ export function createBridge({ window, workspace, supervisor, canvas, runtime, c
         if (Object.keys(payload).length) reject('invalid-argument')
         return openSettings(signal)
       case 'desktop/openExternal': {
-        if (Object.keys(payload).length !== 1 || !publicAddress(payload.url)) reject('access-denied')
-        await (await import('electron')).shell.openExternal(new URL(payload.url).href)
+        const url = Object.keys(payload).length === 1 && webLink(payload.url)
+        if (!url) reject('access-denied')
+        await (await shell()).openExternal(url.href)
         return true
       }
       case 'desktop/canvas/open': {
@@ -108,16 +123,7 @@ export function createBridge({ window, workspace, supervisor, canvas, runtime, c
         return reject('access-denied')
       case 'files/saveAs': {
         if (typeof payload.fileId !== 'string' || Object.keys(payload).length !== 1) reject('invalid-argument')
-        const defaultPath = workspace.fileName(payload.fileId)
-        const result = await saveAs(window, { defaultPath })
-        if (signal.aborted) reject('cancelled')
-        if (result.canceled) return null
-        const projectId = workspace.grantDirectory(dirname(result.filePath))
-        try {
-          return await workspace.request('files/upload', {
-            projectId, fileId: payload.fileId, name: basename(result.filePath),
-          }, { signal })
-        } finally { workspace.revokeDirectory(projectId) }
+        return save(payload.fileId, workspace.fileName(payload.fileId), signal)
       }
       case 'desktop/addProject':
       case 'desktop/pickFiles':
@@ -138,18 +144,18 @@ export function createBridge({ window, workspace, supervisor, canvas, runtime, c
         return true
       default:
         if (operation.startsWith('canvas/')) return canvas ? canvas(operation, payload, signal) : reject('unsupported-operation')
+        if (operation.startsWith('reply-files/')) return replyFiles.request(operation, payload, signal)
         if (operation.startsWith('project-files/')) return projectFiles.request(operation, payload, signal)
         if (operation.startsWith('desktop/remote/')) return remote ? remote.request(operation.slice('desktop/remote/'.length), payload, signal) : reject('unsupported-operation')
         if (operation.startsWith('desktop/terminal/')) return terminals.request(operation, payload, signal)
         if (operation.startsWith('desktop/preview')) {
           if (operation === 'desktop/previewWeb') {
-            const { workspaceId, url } = payload
+            const { id, url, file, bounds } = payload
+            if (file) return preview.request(operation, { id, bounds, page: await replyFiles.page(file, signal) }, signal)
             const local = localAddress(url)
-            if (local) {
-              const port = Number(local.port || (local.protocol === 'https:' ? 443 : 80))
-              await supervisor.request('workspace/checkPreview', { workspaceId, port }, signal)
-            } else if (workspaceId !== undefined) await lookup(workspaceId, signal)
+            if (local) await supervisor.request('workspace/checkPreview', { port: Number(local.port || (local.protocol === 'https:' ? 443 : 80)) }, signal)
             else if (!publicAddress(url)) reject('access-denied')
+            return preview.request(operation, { id, url, bounds }, signal)
           }
           return preview.request(operation, payload, signal)
         }
@@ -193,6 +199,7 @@ export function createBridge({ window, workspace, supervisor, canvas, runtime, c
       terminals.close()
       preview.close()
       projectFiles.revoke()
+      replyFiles.revoke()
       for (const controller of pending.values()) controller.abort()
     },
   }

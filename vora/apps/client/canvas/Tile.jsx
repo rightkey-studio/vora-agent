@@ -5,12 +5,6 @@ import { Picture } from './Picture.jsx'
 
 const GLYPHS = { audio: 'music', text: 'text', subject: 'user', video: 'play' }
 
-/** On a tile's button: its video plays without sound while the pointer rests on it, and goes back to its first picture. */
-export const hoverPlay = {
-  onPointerEnter(event) { void event.currentTarget.querySelector('video')?.play().catch(() => { /* AbortError: the pointer left before it began. */ }) },
-  onPointerLeave(event) { const video = event.currentTarget.querySelector('video'); if (video) { video.pause(); video.currentTime = .1 } },
-}
-
 /** Reads the next page of a list as its end comes near. */
 export function useReadOn(end, { tiles, more, failed }, pages) {
   useEffect(() => {

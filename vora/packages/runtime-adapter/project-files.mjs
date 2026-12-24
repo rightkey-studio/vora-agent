@@ -5,18 +5,24 @@ import { extname, isAbsolute, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { ApiError } from '../client-api/index.mjs'
 
-const limit = 1024 * 1024
+/** The largest text the workspace opens. */
+export const limit = 1024 * 1024
 const media = new Map([
   ...['png','webp','jpg','jpeg','gif'].map(ext => ['.' + ext, 'image']),
   ...['mp4','m4v','webm','mov'].map(ext => ['.' + ext, 'video']),
   ...['mp3','m4a','wav','ogg'].map(ext => ['.' + ext, 'audio']),
 ])
-const external = new Set([...media.keys(), '.txt', '.md', '.pdf', '.rtf', '.csv', '.docx', '.xlsx', '.pptx'])
-const version = info => [info.dev, info.ino, info.ctimeMs, info.size].join(':')
+/** Types the page may hand to a system application: ones that hold no program. */
+export const external = new Set([...media.keys(), '.txt', '.md', '.pdf', '.rtf', '.csv', '.docx', '.xlsx', '.pptx'])
+/** @returns {string} A mark that changes when the file does. */
+export const version = info => [info.dev, info.ino, info.ctimeMs, info.size].join(':')
 const deny = () => { throw new ApiError('access-denied') }
-const valid = name => name.length && name.length <= 255 && !/[\\/:*?"<>|\x00-\x1f]|[. ]$/u.test(name) &&
-  !/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/iu.test(name) &&
-  !/^(?:\.git|\.env|\.ssh|\.gnupg|\.aws|\.npmrc|\.netrc|\.credentials|id_rsa|id_ed25519)(?:\.|$)|^\.vora-(?:upload|edit)-|\.(?:pem|key|p12|pfx)$/iu.test(name)
+/** @returns {boolean} Whether a file or folder of this name holds keys, passwords or what was typed into a shell. */
+export const secret = name =>
+  /^(?:\.git|\.env|\.envrc|\.ssh|\.gnupg|\.aws|\.azure|\.kube|\.docker|\.npmrc|\.pypirc|\.netrc|_netrc|\.pgpass|\.my\.cnf|\.git-credentials|\.credentials|credentials\.json|application_default_credentials\.json|auth\.json|id_(?:rsa|dsa|ecdsa|ed25519)(?:_sk)?|\.(?:bash|zsh|sh|python|node_repl|psql|mysql)_history)(?:\.|$)|\.(?:pem|key|p12|pfx|jks|keystore|kdbx|keychain|keychain-db)$/iu.test(name)
+/** @returns {boolean} Whether the window may touch a file or folder of this name: not one that holds keys, nor a name Windows refuses. */
+export const valid = name => name.length && name.length <= 255 && !/[\\/:*?"<>|\x00-\x1f]|[. ]$/u.test(name) &&
+  !/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/iu.test(name) && !secret(name) && !/^\.vora-(?:upload|edit)-/iu.test(name)
 
 async function resolveEntry(root, name, directory) {
   if (!isAbsolute(root) || typeof name !== 'string' || name.length > 4096 || (!directory && !name)) deny()
@@ -34,6 +40,24 @@ async function resolveEntry(root, name, directory) {
   if (directory ? !info.isDirectory() : !info.isFile() || info.nlink !== 1) deny()
   if (await realpath(path) !== path) deny()
   return { path, info }
+}
+
+/**
+ * @param {object} workspace Window grants.
+ * @param {{ path: string, info: import('node:fs').Stats }} entry A file already checked by its caller.
+ * @returns {Promise<{ kind: 'text', text: string, version: string, revision: string }>} Its UTF-8 text; anything else is refused.
+ */
+export async function readText(workspace, entry, signal) {
+  if (entry.info.size > limit) throw new ApiError('unsupported-operation')
+  const { fileId, size } = workspace.grantFile(entry.path)
+  try {
+    const bytes = await workspace.request('files/read', { fileId, offset: 0, length: limit }, { signal })
+    if (bytes.length !== size || bytes.includes(0)) throw new ApiError('unsupported-operation')
+    let text
+    try { text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes) }
+    catch { throw new ApiError('unsupported-operation') }
+    return { kind: 'text', text, version: version(entry.info), revision: createHash('sha256').update(version(entry.info)).update(bytes).digest('hex') }
+  } finally { workspace.revokeFile(fileId) }
 }
 
 async function listing(entry, signal) {
@@ -61,19 +85,6 @@ export function createProjectFiles({ workspace, lookup, shell }) {
 
   function release(fileId) {
     if (grants.delete(fileId)) workspace.revokeFile(fileId)
-  }
-
-  async function read(entry, signal) {
-    if (entry.info.size > limit) throw new ApiError('unsupported-operation')
-    const { fileId, size } = workspace.grantFile(entry.path)
-    try {
-      const bytes = await workspace.request('files/read', { fileId, offset: 0, length: limit }, { signal })
-      if (bytes.length !== size || bytes.includes(0)) throw new ApiError('unsupported-operation')
-      let text
-      try { text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes) }
-      catch { throw new ApiError('unsupported-operation') }
-      return { kind: 'text', text, version: version(entry.info), revision: createHash('sha256').update(version(entry.info)).update(bytes).digest('hex') }
-    } finally { workspace.revokeFile(fileId) }
   }
 
   async function request(operation, payload, signal) {
@@ -133,7 +144,7 @@ export function createProjectFiles({ workspace, lookup, shell }) {
       }
       case 'project-files/preview':
         if (!media.has(ext)) {
-          const doc = await read(entry, signal)
+          const doc = await readText(workspace, entry, signal)
           await check()
           return doc
         }
@@ -154,7 +165,7 @@ export function createProjectFiles({ workspace, lookup, shell }) {
         const temp = join(entry.path, '..', '.vora-edit-' + randomUUID())
         let created = false
         try {
-          if ((await read(entry, signal)).revision !== revision) throw new ApiError('conflict')
+          if ((await readText(workspace, entry, signal)).revision !== revision) throw new ApiError('conflict')
           await check()
           const output = await open(temp, 'wx', entry.info.mode & 0o777)
           created = true
@@ -167,7 +178,7 @@ export function createProjectFiles({ workspace, lookup, shell }) {
           await rename(temp, entry.path)
           created = false
           const saved = await resolveEntry(root, name, false)
-          return await read(saved, signal)
+          return await readText(workspace, saved, signal)
         } finally {
           saving.delete(entry.path)
           if (created) await unlink(temp)

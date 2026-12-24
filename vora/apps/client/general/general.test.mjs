@@ -109,13 +109,13 @@ test('the general page saves toggles and keyboard changes, preserving the disabl
       const root = createRoot(document.getElementById('root'))
       function Open() {
         const {openLink} = useGeneral()
-        return <button id="open" onClick={() => openLink('https://example.org/')}>open</button>
+        return <button id="open" onClick={() => ['https://example.org/', 'http://127.0.0.1:3000/', 'http://192.168.1.2/'].forEach(openLink)}>open</button>
       }
       function Page() {
         const [preferences, set] = React.useState({lang:'zh', ...generalSettings({links: 'browser'})})
         window.saved = preferences
         const update = patch => set({...preferences,...patch})
-        return <GeneralProvider notify={() => {}} preferences={preferences} update={update} onCommand={action => { if (action === 'collapse') window.toggles++ }}>
+        return <GeneralProvider notify={() => {}} onPage={page => window.pages.push(page.url)} preferences={preferences} update={update} onCommand={action => { if (action === 'collapse') window.toggles++ }}>
           <General lang="zh" preferences={preferences} update={update} />
           <Open />
         </GeneralProvider>
@@ -129,6 +129,7 @@ test('the general page saves toggles and keyboard changes, preserving the disabl
   t.after(() => { window.dispose?.(); window.close() })
   window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
   window.toggles = 0
+  window.pages = []
   const calls = []
   window.vora = { request: async (method, payload) => calls.push([method, payload.url]) }
   window.eval(built.outputFiles.find(file => file.path.endsWith('.js')).text)
@@ -147,7 +148,9 @@ test('the general page saves toggles and keyboard changes, preserving the disabl
   await delay(10)
   assert.equal(window.saved.codeView, false)
   find('open').click()
-  assert.deepEqual(calls, [['desktop/openExternal', 'https://example.org/']])
+  // A page served on this computer opens beside the chat even when the web opens outside.
+  assert.deepEqual(calls, [['desktop/openExternal', 'https://example.org/'], ['desktop/openExternal', 'http://192.168.1.2/']])
+  assert.deepEqual([...window.pages], ['http://127.0.0.1:3000/'])
   press(window, 'KeyB', { altKey: true })
   assert.equal(window.toggles, 1)
   find('general-shortcuts').click()

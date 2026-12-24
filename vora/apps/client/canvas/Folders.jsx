@@ -2,7 +2,8 @@
 import React, { useEffect, useState, useSyncExternalStore } from 'react'
 import { Button, Tooltip } from '../../../packages/ui/index.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
-import { Face, hoverPlay } from './Tile.jsx'
+import { hoverPlay } from '../../../packages/ui/player.jsx'
+import { Face } from './Tile.jsx'
 
 // An open folder lists this many of its files; the rest are on its own page.
 const FILES = 4

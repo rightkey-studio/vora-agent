@@ -118,6 +118,7 @@ const examples = {
   'navigation/get': {}, 'navigation/set': { collapsed: { partners: false, projects: false, dialogues: false }, apps: { order: [], placement: {} } },
   'draft/get': chat, 'draft/save': { ...chat, text: '', revision: 0 }, 'models/list': {}, 'settings/list': {},
   'plugins/list': {}, 'workspaces/list': {}, 'dsh-vora/session/get': {},
+  'reply-files/locate': { ...chat, messageId: 'm', href: 'a.png' },
   'files/list': { projectId: 'p' }, 'files/upload': { projectId: 'p', fileId: 'f', name: 'a' },
   'files/download': { projectId: 'p', name: 'a' }, 'files/read': { fileId: 'f', offset: 0, length: 1 },
   'terminal/open': owner, 'terminal/send': { ...terminal, text: 'hello', submit: true },

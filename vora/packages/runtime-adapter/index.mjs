@@ -7,12 +7,8 @@ import { pipeline } from 'node:stream/promises'
 import { ApiError, validate } from '../client-api/index.mjs'
 import { maskText } from '../client-api/tool-details.mjs'
 import { toWebStream } from '../client-api/web-stream.mjs'
+import { mediaTypes } from './media-types.mjs'
 
-const mediaTypes = new Map(Object.entries({
-  '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime',
-  '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.wav': 'audio/wav', '.ogg': 'audio/ogg',
-  '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif',
-}))
 function deny() { throw new ApiError('forbidden') }
 function grant(path, directory) {
   try {
@@ -41,7 +37,8 @@ function open(entry) {
   deny()
 }
 
-function rangeOf(value, size) {
+/** @returns {{ start: number, end: number } | null} The bytes a Range header asks for; null when the file has none of them. */
+export function rangeOf(value, size) {
   if (value == null) return { start: 0, end: size - 1 }
   const parts = /^bytes=(\d*)-(\d*)$/u.exec(value)
   if (!parts || !size || (!parts[1] && !parts[2])) return null
@@ -128,6 +125,8 @@ export function createWorkspace() {
       const headers = {
         'Accept-Ranges': 'bytes', 'Content-Type': type, 'Content-Length': String(end - start + 1),
         'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
+        // An SVG is a document too: drawn as a picture it runs nothing, and opened by itself neither.
+        ...(type === 'image/svg+xml' && { 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" }),
       }
       if (range != null) headers['Content-Range'] = 'bytes ' + start + '-' + end + '/' + size
       const body = size ? toWebStream(createReadStream(entry.path, { fd: open(entry), start, end, signal: lifetime.signal })) : null

@@ -3,6 +3,7 @@ import * as React from 'react'
 import { changedText } from '../general/preferences.mjs'
 import { Button, ClippedText, Hint, IconButton } from '../../../packages/partners/ui/controls.js'
 import { engineName } from '../../../packages/partners/ui/composer-tools.js'
+import { GalleryContext, producedImages } from './files.mjs'
 import { turnFailure } from './turn-failure.mjs'
 import { AlertIcon, ApprovedIcon, CloseIcon, CopyIcon, DeleteIcon, EditIcon, FileIcon, ForwardIcon, QuestionIcon, QuoteIcon,
   RebuiltIcon, RejectedIcon, SteerIcon } from '../../../packages/partners/ui/icons.js'
@@ -30,6 +31,7 @@ function prettyArguments(raw) {
 function StoredImage({ store, chatId, image }) {
   const [url, setUrl] = useState(null)
   const [failed, setFailed] = useState(false)
+  const gallery = React.useContext(GalleryContext)
   useEffect(() => {
     let live = true
     store.image(chatId, image).then(value => { if (live) setUrl(value) }, () => { if (live) setFailed(true) })
@@ -37,6 +39,7 @@ function StoredImage({ store, chatId, image }) {
   }, [chatId, image.id])
   const name = image.name || '图片'
   if (failed) return h('span', { className: 'pc-thumb', 'data-state': 'missing', role: 'img', 'aria-label': `${name}（已不存在）` })
+  if (url && gallery) return h(gallery.Stored, { image, src: url, name })
   return url ? h('img', { className: 'pc-thumb', src: url, alt: name, draggable: false }) : h('span', { className: 'pc-thumb', 'data-state': 'loading', role: 'img', 'aria-label': name })
 }
 
@@ -162,8 +165,9 @@ function Elapsed({ startedAt, lang }) {
 // The work between two messages: one line saying how long it took, the steps indented under it.
 // While it runs, the closed line says what is happening now and the open list ends with it.
 // What the work produced (a generated image) stays in sight while its steps are folded.
+// `shown` are the addresses of the pictures the answer itself shows.
 // `startOf` gives the time of the row stored before a message, when its step began.
-function WorkItem({ item, live, streamingReasoning, partnerName, store, chatId,
+function WorkItem({ item, live, streamingReasoning, partnerName, store, chatId, shown,
   expanded, onExpanded, transcript = 'detailed', codeView = true, lang = 'zh', startOf = () => NaN }) {
   const [local, setLocal] = useState(false)
   const open = expanded ?? local
@@ -191,7 +195,7 @@ function WorkItem({ item, live, streamingReasoning, partnerName, store, chatId,
       }),
       live && !running ? h('li', { className: 'pc-step', 'data-kind': 'now' },
         h('div', { className: 'pc-step-head', 'data-static': 'true' }, h(Doing, { ...now, busy: true }))) : null),
-    h(Images, { store, chatId, images: steps.flatMap(step => step.result?.content.images ?? []), produced: true }),
+    h(Images, { store, chatId, images: producedImages(steps, shown), produced: true }),
     item.decisions.map(decision => h(DecisionLine, { key: decision.key, item: decision, partnerName, nested: true })))
 }
 

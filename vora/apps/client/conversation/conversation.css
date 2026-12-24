@@ -88,6 +88,25 @@
 .pc-thumbs[data-produced]{gap:8px;margin-top:8px}
 .pc-thumbs[data-produced] .pc-thumb{width:auto;height:auto;max-width:min(280px,100%);max-height:280px;border-radius:12px;border:1px solid var(--pc-line)}
 .pc-thumbs[data-produced] .pc-thumb:not(img){width:200px;height:200px}
+/* A picture or video of the conversation is a button that shows it large. */
+.pc-media-open{position:relative;display:block;max-width:100%;min-height:0;padding:0;border:0;border-radius:var(--vora-radius-button);background:none;cursor:zoom-in}
+.pc-media-open:not([data-ready]):has(>:is(video,img):not(.pc-thumb)){position:absolute;visibility:hidden}
+/* A file an answer shows in place; its waiting block stands in the same corner. */
+.pc-media-row:not(li){display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;margin:12px 0}
+.pc-media{position:relative;display:block;max-width:100%}
+.pc-media>.pc-media-open>:is(img,video){display:block;max-width:min(420px,100%);max-height:320px;border:1px solid var(--pc-line);border-radius:var(--vora-radius-button);object-fit:contain}
+.pc-media>.pc-media-open>video{min-width:72px}
+.pc-media>.pc-media-open>small{position:absolute;top:8px;left:8px;display:inline-flex;align-items:center;gap:4px;min-height:19px;padding:3px 7px;border-radius:var(--vora-radius-full);background:color-mix(in srgb,var(--vora-frame) 56%,transparent);color:var(--vora-on-media);font-size:var(--vora-micro);font-variant-numeric:tabular-nums;line-height:1.2;white-space:nowrap}
+.pc-media-wait{display:block;width:240px;max-width:100%;height:160px;border-radius:var(--vora-radius-button);background:var(--pc-inset);animation:pc-breathe 1.6s ease-in-out infinite alternate}
+.pc-media[data-kind="audio"]{display:grid;gap:4px;width:min(420px,100%);padding:8px 12px;border:1px solid var(--pc-line);border-radius:var(--vora-radius-button)}
+.pc-media-name{overflow:hidden;color:var(--pc-t1);font-size:var(--vora-text);text-overflow:ellipsis;white-space:nowrap}
+/* What an answer names reads as part of its sentence. */
+.pc-link-place{display:inline}
+:is(.pc-link-place,.pc-side-body) .pc-link[data-kind],.pc-link-place .pc-link{display:inline;max-width:100%;min-height:0;padding:0;border-radius:var(--vora-radius-xs);background:none;color:var(--pc-t1);font:inherit;text-align:left;text-decoration:underline;text-decoration-color:var(--vora-line-strong);text-underline-offset:3px;white-space:normal;overflow-wrap:anywhere}
+.pc-link-place .pc-link:hover{text-decoration-color:currentColor}
+.pc-side-body .pc-link:is([data-kind="missing"],[data-kind="blocked"],[data-kind="waiting"]){text-decoration:none}
+.pc-side-body .pc-link:is([data-kind="missing"],[data-kind="blocked"]){color:var(--pc-t3);cursor:default}
+.pc-link[data-kind="missing"]>small{margin-left:6px;font-size:var(--vora-caption)}
 .pc-thumb-slot{position:relative;display:block}
 .pc-icon-button.pc-thumb-remove{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border:1px solid var(--pc-line);background:var(--pc-surface)}
 
@@ -278,6 +297,7 @@ button:is(.pc-work-head,.pc-step-head):hover{color:var(--pc-t1)}
 
 @keyframes pc-reveal{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 @keyframes pc-sweep{to{background-position:0 0}}
+@keyframes pc-breathe{from{opacity:.45}to{opacity:.9}}
 @keyframes pc-fade{from{opacity:0}to{opacity:1}}
 @keyframes pc-leave{to{opacity:0}}
 

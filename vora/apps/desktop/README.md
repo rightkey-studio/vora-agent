@@ -30,6 +30,7 @@ Vora 在本机回环地址显示授权结果。DeepSeek 使用浏览器完成页
 | `desktop/addProject` | `{}` | 由系统选择器授权后登记的项目。取消时返回 `null` |
 | `files/saveAs` | `{fileId}` | 系统另存为对话框返回目标路径后，流式复制到新文件。取消时返回 `null`，同名文件保留 |
 | `project-files/*` | `{workspaceId,path}` 等 | 见[项目文件服务](../../packages/runtime-adapter/README.md) |
+| `reply-files/*` | `{chatId,messageId,href}` 或 `{chatId,image}` | 见[回答里的文件](../../packages/runtime-adapter/README.md#回答里的文件) |
 | `desktop/terminal/open` | `{projectId,cols,rows}` | 返回当前窗口的终端 ID。无项目时传 `null` |
 | `desktop/terminal/read` | `{id}` | 等待输出或退出，返回 `{data,ended}` |
 | `desktop/terminal/write`、`resize`、`close` | `{id,data}`、`{id,cols,rows}`、`{id}` | 写入键盘数据、调整行列、关闭终端 |
@@ -55,9 +56,11 @@ xterm.js 解析完上一批数据再请求下一批。积压达到 262144 个 UT
 
 ## 工作区网页预览
 
-[网页预览](preview.mjs) 为每个新地址创建独立内存分区和 WebContentsView。主进程限制视图范围。客户网页无法取得 Vora 的 preload、Node 权限、设备权限、下载或弹窗。每个网页由独立 ID 持有。窗口只挂载可见标签的视图，切换标签、弹出对话框或收起工作区时移除视图并保留网页。关闭标签释放对应网页，窗口关闭时释放所有网页。
+[网页预览](preview.mjs) 为每个新地址创建独立内存分区和 WebContentsView。主进程限制视图范围。客户网页无法取得 Vora 的 preload、Node 权限、设备权限、下载或弹窗。用户点击后一秒内网页请求的新窗口，以 `preview.open` 事件交给工作区新建标签；公网网页只能打开别的公网网页。每个网页由独立 ID 持有。窗口只挂载可见标签的视图，切换标签、弹出对话框或收起工作区时移除视图并保留网页。关闭标签释放对应网页，窗口关闭时释放所有网页。
 
-原版浏览器允许 HTTP(S)。独立客户端将公网地址限制为默认端口的 HTTPS 域名。用户明确输入 `localhost`、`127.0.0.1`、`[::1]` 时，浏览器允许指定的 HTTP(S) 地址。Host 排除自身监听端口。本机页面的请求和跳转必须保持原协议、主机和端口。
+原版浏览器允许 HTTP(S)。独立客户端将公网地址限制为默认端口的 HTTPS 域名。用户明确输入 `localhost`、`127.0.0.1`、`[::1]` 时，浏览器允许指定的 HTTP(S) 地址。Host 排除自身监听端口。本机页面的请求和跳转必须保持原协议、主机和端口。交给系统浏览器的地址只要求是不含账号密码的 HTTP(S)。
+
+[本机 HTML 文件](local-page.mjs) 用 `vora-page://` 在同样隔离的视图里运行。它只能读取所在项目文件夹里的文件，项目外的 HTML 只能读取自己所在的文件夹；密钥文件、隐藏目录、符号链接指向的外部位置都会被拒绝。网络上只能加载文件里列出的公共脚本库和字体站点，其他请求一律拒绝，防止页面把本机内容发出去。WebRTC 和 DNS 预解析不经过请求过滤，由 [main.mjs](main.mjs) 的两个 Chromium 开关和每个响应的 `Connection-Allowlist` 限制。升级 Electron 后要重新确认这两处仍然有效。页面打开外部链接时，源文件里原样写着的地址直接打开；脚本拼出来的地址只填进新标签的地址栏，由用户查看后再打开。
 
 ## 自检
 

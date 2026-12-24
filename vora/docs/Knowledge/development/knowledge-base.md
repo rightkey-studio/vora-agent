@@ -3500,3 +3500,26 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 根因：批准后工具照常执行，时间线因此有意省略这一行，只计入它的序号。
 - 规则：记录带 `by`（在手机上批准）时要显示。给审批记录加新信息后，在真实对话里分别看批准和拒绝，只测组件发现不了。
 - 回归验证：`node vora/scripts/check-partner-chat.mjs`。
+
+## KB-365：回答里的图片要在写完那一刻留一份
+
+- 适用范围为 Agent 回答里用绝对路径指向的图片和视频（`apps/host/reply-files.mjs`）。
+- 症状：当天能看的图，过几天打开同一条对话变成「文件已不存在」。
+- 根因：各引擎把生成的图放在系统临时目录或自己的缓存目录，系统会清理；同一路径也可能被下一次生成覆盖，旧回答因此显示新图。
+- 规则：回答入库时就复制项目以外的媒体，副本按「消息 ID + 路径」命名；读取时有副本就用副本。项目里的文件不复制，显示当前内容。
+- 回归验证：`node --test vora/apps/host/reply-files.test.mjs`。
+
+## KB-366：请求过滤拦不住 WebRTC 和 DNS 预解析
+
+- 适用范围为运行不可信网页的隔离视图（`apps/desktop/preview.mjs`、`local-page.mjs`），在 Electron 44.7.0 上确认。
+- 症状：`webRequest.onBeforeRequest` 已拒绝所有外网，页面仍能通过 TURN over TCP 连到外部服务器，`<link rel="dns-prefetch">` 仍会发出 DNS 查询。
+- 根因：两者都不是普通网络请求。`disable_non_proxied_udp` 只限制 UDP；CSP 的 `webrtc 'block'` 在这个版本不起作用。
+- 规则：用 `blink-settings=dnsPrefetchingEnabled=false` 关掉预解析；用 `enable-features=ConnectionAllowlists` 加响应头 `Connection-Allowlist` 限制 WebRTC。升级 Electron 后用一个本机 TCP 监听和 `session.netLog` 重新确认。
+- 另外：Electron 主进程用 ES 模块时，顶层 `await app.whenReady()` 会一直等不到，要写成 `.then()`。
+
+## KB-367：打包应用自测时不要在启动途中刷新页面，也不要用脚本藏登录页
+
+- 适用范围为用远程调试端口驱动打包应用的验收脚本。
+- 症状：应用退出并报 `ERR_ABORTED (-3) loading 'vora-ui://app/index.html'`；或者点击正常、键盘全部没反应。
+- 根因：主进程在等首屏 `loadURL` 完成，这时 `location.reload()` 会让它按启动失败处理。登录页在 `window` 上拦截键盘和焦点，只用样式隐藏时拦截仍在。
+- 规则：等 `document.body.dataset.ready === 'yes'` 后再操作，需要重来就重启应用；登录页点「暂不登录」离开。右侧网页是独立视图，不在主页面截图里，要连接它自己的调试目标检查。
