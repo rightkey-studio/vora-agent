@@ -17,7 +17,7 @@
 `rightkey-studio/vora-agent`（2026-12-10 起公开）是上游仓库的完整拷贝，不是 GitHub 的 fork。上游 remote 只用于拉取，push 地址禁用。
 
 - `vora/`：插件工作区（原 dsh-plugins，2026-12-08 不带历史迁入，旧历史留在本地的 dsh-plugins 仓库）、文档、品牌素材、打包与发布脚本、`release.json`。它是独立的 npm 工程，Node 版本见 `.node-version`；上游 pnpm workspace 不包含它。
-- `.github/README.md` 是仓库首页，`.github/workflows/vora-*.yml` 是我们的工作流；上游工作流文件保留，由 `vora-disable-upstream-workflows.yml` 在仓库里停用，Dependabot 配置已删除。
+- `.github/README.md` 是仓库首页，`.github/README.en.md` 是它的英文版，两份同步修改；配图在 `vora/brand/readme/`。`.github/workflows/vora-*.yml` 是我们的工作流；上游工作流文件保留，由 `vora-disable-upstream-workflows.yml` 在仓库里停用，Dependabot 配置已删除。
 - 迁入时排除：`.harness/`、Eva 官网 `apps/eva-site/`（含鲸鱼素材，官网不在本仓库范围）、`references/cindy` 与 `references/dsh-remote-web-ui` 两份上游快照、含鲸鱼标识与来源不明参考图的 `references/research/eva-pet-study`、`eva-site-accent`、`eva-site-cindy`。本机路径和用户名已从迁入内容中去掉。
 
 ## 3. 换品牌
