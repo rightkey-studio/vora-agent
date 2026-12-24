@@ -226,7 +226,7 @@ export const SOCIAL_CSS = `
   }
   :root[data-windows-titlebar] body .org-social-top:has(.org-social-search[data-open=false]) .org-social-crumbs { flex-basis: 100% }
 }
-:root[data-windows-titlebar] body .org-social-crumbs[data-clip] { -webkit-app-region: no-drag }
+:root:is([data-mac-desktop], [data-windows-titlebar]) body .org-social-crumbs[data-clip] { -webkit-app-region: no-drag }
 @container bar (max-width:520px){.org-social-crumbs h1,.org-social-crumbs .org-social-slash,.org-social-platform-crumb{display:none}.org-social-crumbs .org-social-segment{margin-left:0}}
 @media(max-width:767px){.org-social-reader{inset:0;transform:none;translate:none;width:100%;height:100dvh;border-radius:0;border:0}.org-social-reader .org-social-detail{flex-direction:column}.org-social-reader .org-social-detail-stage{flex:0 0 min(46dvh,calc(100vw / var(--reader-media-ratio,.8)))}.org-social-reader .org-social-detail-side{width:auto;flex:1;border-left:0;border-top:1px solid var(--org-border)}}
 @media(hover:none),(pointer:coarse){.org-social-gallery-controls{opacity:1;visibility:visible}.org-social-icon::after,.org-social-crumb::after,.org-social-chip::after{content:'';position:absolute;inset:-6px}}

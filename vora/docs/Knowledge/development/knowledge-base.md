@@ -3539,3 +3539,12 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 症状：应用退出并报 `ERR_ABORTED (-3) loading 'vora-ui://app/index.html'`；或者点击正常、键盘全部没反应。
 - 根因：主进程在等首屏 `loadURL` 完成，这时 `location.reload()` 会让它按启动失败处理。登录页在 `window` 上拦截键盘和焦点，只用样式隐藏时拦截仍在。
 - 规则：等 `document.body.dataset.ready === 'yes'` 后再操作，需要重来就重启应用；登录页点「暂不登录」离开。右侧网页是独立视图，不在主页面截图里，要连接它自己的调试目标检查。
+
+## KB-368：滚到顶带后面的按钮会让窗口拖不动
+
+- 适用范围为独立客户端的窗口顶带（`apps/client/window.css`、`index.html`），Electron 44.7.0，macOS 26.4 arm64 实测；Windows 用同一套规则，只在 macOS 上切换平台标记核对过，未在实机验证。
+- 症状：新对话里顶带能拖，长对话或带图片的对话里拖不动、双击也不放大；侧栏上方一直拖不动。
+- 根因：Electron 按 DOM 顺序叠加每个声明了 `app-region` 的元素的几何框，不管层级、`overflow` 裁切和滚动。全局的 `button { no-drag }` 让滚出视野的消息按钮和图片从顶带里挖走自己的框。侧栏上方则从来没有声明。
+- 规则：只有页面第一个元素 `.window-band` 声明 `drag`，只有压在顶带上的控件声明 `no-drag`。横向滚动的标签行按可见的外框整体扣除，里面的标签写 `initial`。覆盖整窗的登录页不扣除，图片查看器由自己的顶栏提供拖拽。
+- 排查方法：CDP 合成事件绕过窗口层，测不出来。在测试副本的主进程里挂一个 N-API 模块，对窗口边框视图逐点调用 `hitTest:`：返回窗口边框视图的点可拖，返回 `RenderWidgetHostViewCocoa` 的点归页面。再与 `elementFromPoint` 对照，能同时找出拖不动的空白和点不到的按钮。
+- 回归验证：`independent/client.test.mjs` 断言构建后的样式里只有这两处 `drag`、其余声明都限定在桌面平台下，且 `.window-band` 是页面第一个元素。

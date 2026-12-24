@@ -102,9 +102,10 @@ Vora Agent 同时发布 macOS 与 Windows，插件、共用脚本和检查默认
 
 **窗口外壳**
 
-- 侧栏、会话头、工作区面板和菜单的 React 代码两个平台共用，改一处即可。平台差异集中在三处：`apps/client/shell.css` 里 `:root[data-mac-desktop]` 与 `:root[data-windows-titlebar]` 两组标题栏样式，`apps/desktop/main.mjs` 的窗口选项（macOS 红绿灯与半透明，Windows 无边框标题栏与 `titleBarOverlay`），`apps/desktop/preload.cjs` 给根元素加的平台标记。
+- 侧栏、会话头、工作区面板和菜单的 React 代码两个平台共用，改一处即可。平台差异集中在三处：`apps/client/shell.css` 里 `:root[data-mac-desktop]` 与 `:root[data-windows-titlebar]` 两组标题栏布局样式，`apps/desktop/main.mjs` 的窗口选项（macOS 红绿灯与半透明，Windows 无边框标题栏与 `titleBarOverlay`），`apps/desktop/preload.cjs` 给根元素加的平台标记。
 - 改动碰到窗口顶部那一行时（加按钮、挪位置、侧栏折叠前后的布局、拖拽区），两组样式都要检查并同步。只改了一边的，交付时说明另一边是否受影响。
-- 拖拽区按 DOM 顺序叠加，后出现的 `drag` 元素会盖回前面按钮的 `no-drag`。按钮伸出自己的容器、压在别的拖拽区上时，真实鼠标点击会被当成拖窗口吞掉，而无障碍接口的自动点击照样生效、测不出来；这类改动在两个平台都用真实鼠标点一遍。
+- 窗口拖拽只由 `index.html` 里第一个元素 `.window-band` 提供，两个平台共用 `apps/client/window.css`；双击缩放由系统在同一区域完成，不另写代码。压在顶带上的控件在这份样式里声明 `no-drag`，别处一律不写 `app-region`：Electron 只看元素的几何位置和 DOM 顺序，不管层级、裁切和滚动，滚到顶带后面的按钮照样会把它挖空（KB-368）。
+- 给顶带加按钮时，放进 `window.css` 列出的顶带容器；放在容器外的，把它加进列表。漏掉时真实鼠标点击会被当成拖窗口吞掉，而无障碍接口的自动点击照样生效、测不出来。
 
 **界面与检查**
 

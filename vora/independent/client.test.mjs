@@ -28,6 +28,18 @@ test('the 画布 mode is in a build only when asked for, and the desktop process
   }
 })
 
+test('only what lies on the top band declares an app region, so nothing scrolled behind it stops the window from moving', async () => {
+  using temp = mkdtempDisposableSync(join(tmpdir(), 'vora-client-'))
+  await buildClient(temp.path, { canvas: true })
+  // Later boxes win over earlier ones: the strip has to come before every control.
+  assert.match(readFileSync(join(temp.path, 'index.html'), 'utf8'), /<body><div class="window-band"><\/div>/)
+  const rules = [...readFileSync(join(temp.path, 'app.css'), 'utf8').matchAll(/([^{}]+)\{([^{}]*app-region:[^{}]*)\}/g)]
+  const platforms = ':root:is([data-mac-desktop],[data-windows-titlebar])'
+  for (const [, selector] of rules) assert(selector.trim().startsWith(platforms), selector)
+  const drags = rules.filter(([, , body]) => /app-region:drag/.test(body)).map(([, selector]) => selector.replace(platforms, '').trim())
+  assert.deepEqual(drags, ['.window-band', '.vora-viewer>header'])
+})
+
 test('page removal and stale disposers cannot unregister a replacement or notify a former subscriber', () => {
   const registry = createRegistry()
   let calls = 0

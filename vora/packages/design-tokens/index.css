@@ -187,7 +187,6 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 button, input, textarea { font: inherit; font-variation-settings: inherit; color: inherit; }
-button { -webkit-app-region: no-drag; }
 h1, h2, h3 {
   font-size: var(--vora-title);
   font-weight: 600;
