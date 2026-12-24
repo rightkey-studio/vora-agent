@@ -14,6 +14,8 @@
 }
 .task-page[data-compact=true] .task-stage { background: transparent; box-shadow: none; }
 .task-scroll { flex: 1; overflow-anchor: none; overscroll-behavior: contain; }
+/* What scrolls away dissolves under the panel's top edge. The column's own top padding is taller, so nothing is dimmed at rest. */
+.task-scroll > .vora-scroll-view { mask-image: linear-gradient(transparent, #000 20px); }
 .task-column {
   display: flex; flex-direction: column; gap: 16px; width: 100%; min-width: 0;
   max-width: calc(748px + 2 * var(--task-gutter)); margin: 0 auto; padding: 24px var(--task-gutter);
