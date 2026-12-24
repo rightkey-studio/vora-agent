@@ -15,23 +15,26 @@
  * - finish: reads the staged feed files back from the draft, checks that every file they name was uploaded at
  *   its full size, and then
  *   1. rewrites each update manifest (manifest-<platform>-<arch>.json, read by apps/desktop/updater.mjs) so its
- *      files point at the release's assets by absolute URL, and stamps the release moment;
+ *      files point at the release's assets by absolute URL, stamps the release moment, adds the latest changelog
+ *      entries and the version's highlight clip for the update card, and signs it;
  *   2. rewrites the legacy channel files the same way and merges the two macOS architectures into one
  *      nightly-mac.yml: copies at 0.1.8 and earlier find new versions only through electron-updater;
  *   3. sets the notes (the version's changelog entry first), removes the staged feed files and publishes the
  *      draft as a pre-release;
  *   4. uploads the feed files to the rolling `update-feed` release that PRODUCT_UPDATE_FEED_URL names.
- * Requires the gh CLI authenticated with contents: write.
+ * Requires the gh CLI authenticated with contents: write, and VORA_UPDATE_SIGNING_KEY (scripts/update-signing-key.mjs)
+ * for draft and finish.
  */
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { PRODUCT_UPDATE_FEED_URL } from '../independent/brand.mjs'
-import { parseUpdateManifest } from '../apps/desktop/update-manifest.mjs'
-import { releaseNotes } from './changelog.mjs'
+import { PRODUCT_UPDATE_FEED_URL, PRODUCT_UPDATE_PUBLIC_KEY } from '../independent/brand.mjs'
+import { parseUpdateManifest, signUpdateManifest, verifyUpdateManifest } from '../apps/desktop/update-manifest.mjs'
+import { releaseChanges, releaseMedia, releaseNotes } from './changelog.mjs'
 import { checkedRelease } from './release-rules.mjs'
 
 const release = checkedRelease()
@@ -79,7 +82,18 @@ function upload(release, file, { resume }) {
   }
 }
 
+/** Sign a manifest for the feed and check it as an installed copy will. */
+function signed(manifest) {
+  const key = process.env.VORA_UPDATE_SIGNING_KEY
+  if (!key) throw new Error('publish: VORA_UPDATE_SIGNING_KEY is not set; installed copies refuse an unsigned update manifest')
+  const text = JSON.stringify(signUpdateManifest(manifest, key), null, 2) + '\n'
+  verifyUpdateManifest(text, PRODUCT_UPDATE_PUBLIC_KEY)
+  return text
+}
+
 function openDraft() {
+  // A missing or wrong key must stop the release here, not after every target has been packaged.
+  signed({ version: PRODUCT_VERSION })
   if (listReleases().some(entry => entry.tag_name === tag)) { draftRelease(); return }
   // The draft's tag is created on publication; pin it to the commit the artifacts are built from.
   const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim()
@@ -129,6 +143,14 @@ function finish() {
     if (uploaded.get(file) !== size) throw new Error(`publish: ${source} names ${file}, which the draft does not hold at ${size} bytes`)
   }
 
+  const clip = releaseMedia()
+  const highlight = clip && join(work, `highlight-${PRODUCT_VERSION}.${clip.extension}`)
+  if (clip) copyFileSync(clip.path, highlight)
+  const shown = {
+    changes: releaseChanges(),
+    ...(clip && { media: { url: assetUrl(basename(highlight)), type: clip.type, size: clip.size,
+      sha256: createHash('sha256').update(readFileSync(highlight)).digest('hex') } }),
+  }
   const releasedAt = new Date().toISOString()
   const manifests = new Map()
   const feeds = new Map()
@@ -141,7 +163,8 @@ function finish() {
       if (manifest.minimumVersion !== release.minimumVersion) throw new Error(`publish: ${target}/${file} sets minimumVersion ${manifest.minimumVersion}, not release.json's ${release.minimumVersion}`)
       if (manifests.has(file)) throw new Error(`publish: two targets staged ${file}`)
       const absolute = entry => { held(`${target}/${file}`, entry.url, entry.size); return { ...entry, url: assetUrl(entry.url) } }
-      manifests.set(file, { ...manifest, releasedAt, package: absolute(manifest.package), installer: absolute(manifest.installer) })
+      const { version, minimumVersion } = manifest
+      manifests.set(file, { version, minimumVersion, releasedAt, package: absolute(manifest.package), installer: absolute(manifest.installer), ...shown })
       continue
     }
     const info = yaml.load(text)
@@ -161,7 +184,7 @@ function finish() {
     return path
   })
   for (const [file, manifest] of manifests) {
-    const text = JSON.stringify(manifest, null, 2) + '\n'
+    const text = signed(manifest)
     parseUpdateManifest(text)
     const path = join(feedDirectory, file)
     writeFileSync(path, text)
@@ -185,6 +208,7 @@ function finish() {
   const published = draft.assets.length - staged.length
   console.log(`publish: ${tag} (minimumVersion ${release.minimumVersion}) to ${repo}\n  assets: ${published}\n  feed: ${feedFiles.map(file => basename(file)).join(', ')}`)
   if (values['dry-run']) return
+  if (highlight) upload(tag, highlight, { resume: true })
   for (const name of staged) gh('release', 'delete-asset', tag, name, '--repo', repo, '--yes')
   gh('release', 'edit', tag, '--repo', repo, '--notes-file', notesPath, '--draft=false', '--prerelease')
   if (!listReleases().some(entry => entry.tag_name === FEED_TAG)) {

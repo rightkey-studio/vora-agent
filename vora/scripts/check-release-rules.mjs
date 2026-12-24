@@ -1,6 +1,11 @@
 // release.json rules (vora/docs/release.md「发版规则」): minimumVersion is required and never moves backwards.
 import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { MAX_CHANGES, MAX_MEDIA_BYTES } from '../apps/desktop/update-manifest.mjs'
 import { parseEntry } from '../packages/dsh-hub/dsh/changelog.js'
+import { releaseChanges, releaseMedia } from './changelog.mjs'
 import { checkMinimumVersion, parseRelease, productRelease } from './release-rules.mjs'
 
 const upstream = { tag: 'dsh-v1', commit: 'abc' }
@@ -24,5 +29,23 @@ const entry = extra => parseEntry(`---\nversion: 1.2.3\ndate: 2026-12-18\ntime: 
 assert.equal(entry('minimumVersionReason: 旧接口下线\n').minimumVersionReason, '旧接口下线')
 assert.equal(entry('').minimumVersionReason, undefined)
 assert.throws(() => entry('minimumVersionReason:\n'), /minimumVersionReason must not be empty/)
-productRelease()
+const { version } = productRelease()
+
+// What the update card shows: the newest entries, and at most one bounded highlight clip for the version.
+const changes = releaseChanges()
+assert.equal(changes[0].version, version)
+assert.ok(changes.length <= MAX_CHANGES)
+const clips = mkdtempSync(join(tmpdir(), 'vora-highlight-'))
+try {
+  assert.equal(releaseMedia(clips), null)
+  writeFileSync(join(clips, `${version}.mp4`), 'clip')
+  assert.deepEqual(releaseMedia(clips), { path: join(clips, `${version}.mp4`), extension: 'mp4', type: 'video/mp4', size: 4 })
+  writeFileSync(join(clips, `${version}.webp`), 'clip')
+  assert.throws(() => releaseMedia(clips), /keep one/)
+  rmSync(join(clips, `${version}.webp`))
+  writeFileSync(join(clips, `${version}.mp4`), Buffer.alloc(MAX_MEDIA_BYTES + 1))
+  assert.throws(() => releaseMedia(clips), /must be/)
+} finally {
+  rmSync(clips, { recursive: true, force: true })
+}
 console.log('release rules passed')

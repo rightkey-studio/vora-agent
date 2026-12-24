@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { createBridge } from './bridge.mjs'
-import { entry, bounds, failure, isOpenLink, resource } from './security.mjs'
+import { entry, bounds, failure, isOpenLink, resource, updateMedia } from './security.mjs'
 
 function fixture(services = {}) {
   const frame = { url: entry }
@@ -176,4 +176,18 @@ test('the page reads and drives updates only through the fixed desktop update op
   const plain = fixture()
   assert.deepEqual(await plain.bridge.request(plain.event, 'desktop/update/status', {}), { ok: true, value: null })
   plain.bridge.close()
+})
+
+test('the update highlight clip is served whole or by range, and only while an update offers one', async () => {
+  using temp = mkdtempDisposableSync(join(tmpdir(), 'vora-highlight-'))
+  const media = { path: join(temp.path, 'highlight.mp4'), type: 'video/mp4' }
+  const get = (from, range) => updateMedia(from, new Request(new URL('/update/highlight', entry), { headers: range ? { range } : {} }))
+  assert.equal((await get(null)).status, 404)
+  assert.equal((await get(media)).status, 404, 'the file is gone')
+  writeFileSync(media.path, '0123456789')
+  const whole = await get(media)
+  assert.deepEqual([whole.status, whole.headers.get('content-type'), await whole.text()], [200, 'video/mp4', '0123456789'])
+  const part = await get(media, 'bytes=2-4')
+  assert.deepEqual([part.status, part.headers.get('content-range'), await part.text()], [206, 'bytes 2-4/10', '234'])
+  assert.equal((await get(media, 'bytes=20-')).status, 416)
 })

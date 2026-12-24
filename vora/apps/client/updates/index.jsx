@@ -1,20 +1,21 @@
 /**
- * Whole-app updates as the window shows them: the card above the account seat, the line in Settings › 更新日志,
- * the banner and page for a version below `minimumVersion`, and the 更新公告 the first time a new version opens.
+ * Whole-app updates as the window shows them: the floating card once a version is ready, the row above the account
+ * seat after 稍后, the line in Settings › 更新日志, the banner and page for a version below `minimumVersion`, and the 更新公告 the first time a new version opens.
  * The desktop owns checking, downloading and installing (apps/desktop/update-service.mjs); this module reads its
  * `desktop.update` view and sends `desktop/update/*` requests.
  */
-import React, { useEffect, useState, useSyncExternalStore } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { ChangelogList, compareVersions, UPDATES_CSS } from 'vora-preferences:changes'
 import { SETTINGS_CSS } from 'vora-preferences:controls'
 import { version as running } from '../../../release.json'
-import { Button, Dialog, Select, Tooltip } from '../../../packages/ui/index.jsx'
+import { Button, Dialog, Select } from '../../../packages/ui/index.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { useGateClear } from '../gate.mjs'
 import './updates.css'
 
 // The Hub stylesheets define their colour variables on these classes, so every surface here carries one of them.
 const STYLES = SETTINGS_CSS + UPDATES_CSS
+const MEDIA_URL = '/update/highlight'
 const DISMISSED_KEY = 'vora-agent.update-card.dismissed'
 const SEEN_KEY = 'vora-agent.whats-new.seen'
 
@@ -24,11 +25,13 @@ const labels = {
     ready: '新版本已就绪',
     published: '新版本已发布',
     failed: '自动更新失败',
-    restart: '重启更新',
+    restart: '立即重启',
+    log: '更新日志',
+    notInstalled: '没有装上，请重试',
     installer: '下载安装包',
     check: '检查更新',
     retry: '重试',
-    later: '暂不更新',
+    later: '稍后',
     deferred: '有任务正在进行，完成后再重启',
     reasons: {
       'not-in-applications': '把 Vora Agent 移到「应用程序」文件夹后可自动更新',
@@ -53,6 +56,7 @@ const labels = {
     whatsNew: '更新公告',
     version: '选择版本',
     gotIt: '我知道了',
+    close: '关闭',
     actionFailed: '操作失败，请重试。',
   },
   en: {
@@ -60,11 +64,13 @@ const labels = {
     ready: 'Update ready',
     published: 'New version available',
     failed: 'Automatic update failed',
-    restart: 'Restart',
+    restart: 'Restart now',
+    log: 'Changelog',
+    notInstalled: 'It did not install. Try again.',
     installer: 'Download',
     check: 'Check',
     retry: 'Retry',
-    later: 'Not now',
+    later: 'Later',
     deferred: 'Tasks are running. Restart when they finish.',
     reasons: {
       'not-in-applications': 'Move Vora Agent to Applications to update automatically',
@@ -89,11 +95,13 @@ const labels = {
     whatsNew: 'What’s new',
     version: 'Choose version',
     gotIt: 'Got it',
+    close: 'Close',
     actionFailed: 'Something went wrong. Please try again.',
   },
 }
 
 let view = null
+let dismissed = readStorage(DISMISSED_KEY)
 let started = false
 const listeners = new Set()
 
@@ -148,36 +156,132 @@ function action(update) {
 
 function ActionButton({ update, t, variant = 'primary', notify }) {
   const kind = action(update)
+  if (update.phase === 'installing') return <Button size="sm" variant={variant} busy>{t.restart}</Button>
   if (!kind) return null
   const label = kind === 'install' ? t.restart : kind === 'installer' ? t.installer : update.phase === 'error' ? t.retry : t.check
   return <Button size="sm" variant={kind === 'check' && update.phase !== 'error' ? 'secondary' : variant}
     onClick={() => run(kind, () => notify?.(t.actionFailed))}>{label}</Button>
 }
 
-/** The card above the account seat: a downloaded version, or one this copy cannot install by itself. */
-export function UpdateCard({ lang, collapsed, notify }) {
+function useDismissed() {
+  return useSyncExternalStore(subscribe, () => dismissed)
+}
+
+function dismiss(version) {
+  dismissed = version
+  writeStorage(DISMISSED_KEY, version ?? '')
+  for (const listener of listeners) listener()
+}
+
+/** Whether an update waits for the user: ready to restart into, or to be installed by hand. */
+const offered = update => Boolean(update?.version) && !update.required && ['ready', 'manual', 'installing'].includes(update.phase)
+
+/** Controls at the bottom of the stage that the floating card must not cover. */
+const KEEP_CLEAR = '.app-stage :is(.task-entry, .pc-composer, .chat-pill, .content-dock-slot > *)'
+const CARD_MARGIN = 20
+const CLEAR_GAP = 12
+
+/** Keep the card in the bottom right corner, raised above the composer or button it would otherwise cover. */
+function useClearCorner(card) {
+  useLayoutEffect(() => {
+    const node = card.current
+    let frame = 0
+    const place = () => {
+      frame = 0
+      const { left, height } = node.getBoundingClientRect()
+      let bottom = CARD_MARGIN
+      for (const control of document.querySelectorAll(KEEP_CLEAR)) {
+        const box = control.getBoundingClientRect()
+        const overlaps = box.width > 0 && box.right > left && box.bottom > window.innerHeight - bottom - height
+        if (overlaps) bottom = Math.max(bottom, window.innerHeight - box.top + CLEAR_GAP)
+      }
+      // A window too low for both keeps the card whole; 稍后 clears the control again.
+      node.style.bottom = Math.min(bottom, Math.max(CARD_MARGIN, window.innerHeight - CARD_MARGIN - height)) + 'px'
+    }
+    const schedule = () => { frame ||= requestAnimationFrame(place) }
+    const stage = document.querySelector('.app-stage')
+    const resized = new ResizeObserver(schedule)
+    const changed = new MutationObserver(schedule)
+    resized.observe(node)
+    if (stage) {
+      resized.observe(stage)
+      changed.observe(stage, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'style', 'data-large'] })
+    }
+    window.addEventListener('resize', schedule)
+    place()
+    return () => {
+      cancelAnimationFrame(frame)
+      resized.disconnect()
+      changed.disconnect()
+      window.removeEventListener('resize', schedule)
+    }
+  }, [])
+}
+
+/** The new version's highlight clip: a silent loop, or its first picture when motion is reduced. */
+function Highlight({ type }) {
+  const [state, setState] = useState('loading')
+  if (state === 'failed') return null
+  const still = document.documentElement.dataset.motion === 'reduced' || matchMedia('(prefers-reduced-motion: reduce)').matches
+  const events = { onError: () => setState('failed') }
+  return <div className="update-card-media" data-state={state} aria-hidden="true">
+    {type.startsWith('video/')
+      ? <video src={MEDIA_URL} muted loop playsInline autoPlay={!still} preload="auto" onLoadedData={() => setState('shown')} {...events} />
+      : <img src={MEDIA_URL} alt="" onLoad={() => setState('shown')} {...events} />}
+  </div>
+}
+
+function FloatingCard({ update, t, leaving, onLeft, onLog, notify }) {
+  const card = useRef(null)
+  useClearCorner(card)
+  const [latest] = update.changes
+  const failed = update.manualReason === 'install-failed'
+  const title = failed ? t.failed : latest?.summary ?? (update.phase === 'manual' ? t.published : t.ready)
+  const note = update.deferred ? t.deferred : update.failed ? t.notInstalled : t.reasons[update.manualReason]
+  return <section ref={card} className="update-card" role="status" aria-label={t.newVersion(update.version)}
+    data-state={leaving ? 'closed' : 'open'} onAnimationEnd={event => { if (leaving && event.target === card.current) onLeft() }}>
+    {update.media && <Highlight key={update.version} type={update.media} />}
+    <div className="update-card-text">
+      <span className="update-card-version">{t.newVersion(update.version)}</span>
+      <h2>{title}</h2>
+      {latest && !failed && <ul>{latest.sections.slice(0, 3).map(section => <li key={section.title}>
+        <span aria-hidden="true">{section.emoji}</span>{section.title}</li>)}</ul>}
+      {note && <p className="update-card-note">{note}</p>}
+    </div>
+    <footer>
+      {latest && <Button size="sm" variant="ghost" className="update-card-log" onClick={onLog}>{t.log}</Button>}
+      <Button size="sm" disabled={update.phase === 'installing'} onClick={() => dismiss(update.version)}>{t.later}</Button>
+      <ActionButton {...{ update, t, notify }} />
+    </footer>
+  </section>
+}
+
+/** The card that floats over the bottom right corner once a new version is ready, or has to be installed by hand. */
+export function UpdateCard({ lang, notify }) {
   const t = labels[lang]
   const update = useUpdate()
-  const [dismissed, setDismissed] = useState(() => readStorage(DISMISSED_KEY))
-  if (collapsed || !update || update.required || !update.version || dismissed === update.version) return null
-  if (update.phase !== 'ready' && update.phase !== 'manual') return null
-  const failed = update.manualReason === 'install-failed'
-  const note = update.deferred ? t.deferred : t.reasons[update.manualReason]
-  const dismiss = () => {
-    setDismissed(update.version)
-    writeStorage(DISMISSED_KEY, update.version)
-  }
-  return <section className="update-card dshp-update-card" role="status" aria-label={t.newVersion(update.version)}>
-    <style>{STYLES}</style>
-    <div className="dshp-update-card-head">
-      <span>{t.newVersion(update.version)}</span>
-      <Tooltip label={t.later}><Button variant="ghost" size="icon" className="update-card-close" aria-label={t.later} onClick={dismiss}>
-        <Icon name="close" size={14} absoluteStrokeWidth={false} /></Button></Tooltip>
-    </div>
-    <p className="dshp-update-card-title">{update.phase === 'ready' ? t.ready : failed ? t.failed : t.published}</p>
-    {note && <p className="dshp-update-card-note">{note}</p>}
-    <div className="dshp-update-card-actions"><ActionButton {...{ update, t, notify }} /></div>
-  </section>
+  const gateClear = useGateClear()
+  const later = useDismissed()
+  const open = gateClear && offered(update) && later !== update.version
+  const [shown, setShown] = useState(null)
+  const [log, setLog] = useState(false)
+  useEffect(() => { if (open) setShown(update) }, [open, update])
+  const current = open ? update : shown
+  return <>
+    {current && <FloatingCard key={current.version} {...{ t, notify }} update={current} leaving={!open} onLeft={() => setShown(null)}
+      onLog={() => { writeStorage(SEEN_KEY, current.version); setLog(true) }} />}
+    {log && update?.changes.length > 0 && <Announcement title={t.log} entries={update.changes} t={t} onClose={() => setLog(false)} />}
+  </>
+}
+
+/** The row above the account seat that brings the card back after 稍后. */
+export function UpdateRow({ lang }) {
+  const t = labels[lang]
+  const update = useUpdate()
+  const later = useDismissed()
+  if (!offered(update) || later !== update.version) return null
+  return <Button variant="ghost" className="update-row" onClick={() => dismiss(null)}>
+    <Icon name="refresh" size={16} /><span>{t.newVersion(update.version)}</span></Button>
 }
 
 function describe(update, t) {
@@ -185,7 +289,7 @@ function describe(update, t) {
     case 'checking': return { text: t.checking }
     case 'latest': return { text: t.latest }
     case 'downloading': return { text: t.downloading(update.version, update.progress) }
-    case 'ready': return update.deferred ? { text: t.deferred, tone: 'warn' } : { text: t.downloaded(update.version) }
+    case 'ready': return update.deferred ? { text: t.deferred, tone: 'warn' } : update.failed ? { text: t.notInstalled, tone: 'warn' } : { text: t.downloaded(update.version) }
     case 'manual': return update.manualReason === 'install-failed' ? { text: t.failed, tone: 'warn' } : { text: t.needsInstaller(update.version) }
     case 'error': return { text: update.error === 'CHECK_FAILED' ? t.checkFailed : t.downloadFailed, tone: 'warn' }
     case 'installing': return { text: t.installing }
@@ -225,7 +329,7 @@ export function RequiredPage({ lang, notify }) {
   const update = useUpdate()
   if (!update?.blocking) return null
   const text = update.phase === 'downloading' ? t.requiredDownloading(update.version, update.progress)
-    : update.phase === 'ready' ? (update.deferred ? t.deferred : t.requiredReady(update.version))
+    : update.phase === 'ready' ? (update.deferred ? t.deferred : update.failed ? t.notInstalled : t.requiredReady(update.version))
     : update.phase === 'manual' ? t.requiredManual(update.version)
     : update.phase === 'error' ? t.requiredFailed
     : update.phase === 'installing' ? t.installing : t.checking
@@ -238,15 +342,27 @@ export function RequiredPage({ lang, notify }) {
   </Dialog>
 }
 
+/** Changelog entries in a dialog, one version at a time. */
+function Announcement({ title, entries, t, footer, onClose }) {
+  const [version, setVersion] = useState(entries[0].version)
+  const entry = entries.find(item => item.version === version) ?? entries[0]
+  return <Dialog open onOpenChange={open => { if (!open) onClose() }} className="update-whats-new" title={title} closeLabel={t.close}
+    headerAction={entries.length > 1 ? <Select aria-label={t.version} value={entry.version} onValueChange={setVersion}
+      options={entries.map(item => ({ value: item.version, label: item.version }))} /> : null}
+    closeButton footer={footer}>
+    <style>{STYLES}</style>
+    <div className="dshp-section"><ChangelogList entries={[entry]} /></div>
+  </Dialog>
+}
+
 /**
  * The 更新公告 once after the running version moved past the last one shown; a first install records the version
- * without showing it.
+ * without showing it, and entries already read from the update card are not shown again.
  */
 export function WhatsNew({ lang }) {
   const t = labels[lang]
   const gateClear = useGateClear()
   const [entries, setEntries] = useState(null)
-  const [version, setVersion] = useState(null)
   useEffect(() => {
     const seen = readStorage(SEEN_KEY)
     if (seen === null) return void writeStorage(SEEN_KEY, running)
@@ -257,7 +373,6 @@ export function WhatsNew({ lang }) {
       if (!live) return
       if (!unseen.length) return void writeStorage(SEEN_KEY, running)
       setEntries(unseen)
-      setVersion(unseen[0].version)
     }, error => console.error('[updates] changelog:', error))
     return () => { live = false }
   }, [])
@@ -266,12 +381,5 @@ export function WhatsNew({ lang }) {
     writeStorage(SEEN_KEY, running)
     setEntries(null)
   }
-  const entry = entries.find(item => item.version === version) ?? entries[0]
-  return <Dialog open onOpenChange={open => { if (!open) close() }} className="update-whats-new" title={t.whatsNew} closeLabel={t.gotIt}
-    headerAction={entries.length > 1 ? <Select aria-label={t.version} value={entry.version} onValueChange={setVersion}
-      options={entries.map(item => ({ value: item.version, label: item.version }))} /> : null}
-    closeButton footer={<Button size="sm" onClick={close}>{t.gotIt}</Button>}>
-    <style>{STYLES}</style>
-    <div className="dshp-section"><ChangelogList entries={[entry]} /></div>
-  </Dialog>
+  return <Announcement title={t.whatsNew} entries={entries} t={t} onClose={close} footer={<Button size="sm" onClick={close}>{t.gotIt}</Button>} />
 }

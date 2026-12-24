@@ -1,18 +1,19 @@
 /** Unit tests for the independent desktop updater and its update manifest. */
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
+import { createHash, generateKeyPairSync } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { Readable } from 'node:stream'
 import test from 'node:test'
-import { PRODUCT_RELEASES_URL } from '../../independent/brand.mjs'
-import { parseUpdateManifest, updateManifestName } from './update-manifest.mjs'
+import { MAX_CHANGES, MAX_MEDIA_BYTES, parseUpdateManifest, signUpdateManifest, updateManifestName, verifyUpdateManifest } from './update-manifest.mjs'
 import {
   createDesktopUpdater,
   createUpdateLock,
-  manualInstallerPage,
+  defaultFetchStream,
 } from './updater.mjs'
+
+const { publicKey, privateKey } = generateKeyPairSync('ed25519', { publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } })
 
 function writeFile(filePath, content) {
   mkdirSync(dirname(filePath), { recursive: true })
@@ -25,21 +26,14 @@ function makeTempDir(t, prefix) {
   return dir
 }
 
-function makeManifest(version, artifact, payload, { overrideSha256, overrideSize, minimumVersion = '0.1.7' } = {}) {
+function makeManifest(version, artifact, payload, { overrideSha256, overrideSize, minimumVersion = '0.1.7', extra = {} } = {}) {
   const file = {
     url: artifact,
     sha256: overrideSha256 ?? createHash('sha256').update(payload).digest('hex'),
     size: overrideSize ?? payload.length,
   }
-  return JSON.stringify({ version, minimumVersion, releasedAt: '2026-12-18T08:00:00.000Z', package: file, installer: file })
+  return JSON.stringify(signUpdateManifest({ version, minimumVersion, releasedAt: '2026-12-18T08:00:00.000Z', package: file, installer: file, ...extra }, privateKey), null, 2)
 }
-
-test('manualInstallerPage redirects only unsigned macOS builds', () => {
-  assert.equal(manualInstallerPage({ voraUnsigned: true }, 'darwin', '0.2.0'), `${PRODUCT_RELEASES_URL}v0.2.0`)
-  assert.equal(manualInstallerPage({ voraUnsigned: false }, 'darwin', '0.2.0'), undefined)
-  assert.equal(manualInstallerPage({ voraUnsigned: true }, 'win32', '0.2.0'), undefined)
-  assert.equal(manualInstallerPage(null, 'darwin', '0.2.0'), undefined)
-})
 
 test('update manifests are named per platform and architecture and validated field by field', () => {
   assert.equal(updateManifestName('darwin', 'arm64'), 'manifest-darwin-arm64.json')
@@ -62,25 +56,138 @@ test('update manifests are named per platform and architecture and validated fie
   assert.throws(() => parseUpdateManifest(broken({ installer: undefined })), /installer must be an object/)
 })
 
-test('unsigned macOS updater stops at manual-required with GitHub release URL', async t => {
-  const stagingDir = makeTempDir(t, 'vora-updater-unsigned-')
-  const payload = Buffer.from('dmg-bytes')
-  const feed = makeManifest('0.2.0', 'vora-agent-0.2.0-mac-arm64-unsigned.zip', payload)
-  const updater = createDesktopUpdater({
-    currentVersion: '0.1.8',
-    manifest: { voraUnsigned: true },
-    platform: 'darwin',
-    arch: 'arm64',
-    stagingDir,
-    feedUrl: 'https://updates.example.com/',
-    fetchStream: async url => {
-      assert.equal(url, 'https://updates.example.com/manifest-darwin-arm64.json')
-      return Readable.from([Buffer.from(feed)])
-    },
+test('a manifest is followed only with our signature over its exact content', async t => {
+  const payload = Buffer.from('package')
+  const text = makeManifest('0.2.0', 'vora.zip', payload)
+  assert.doesNotThrow(() => verifyUpdateManifest(text, publicKey))
+  const doc = JSON.parse(text)
+  const { signature, ...unsigned } = doc
+  assert.throws(() => verifyUpdateManifest(JSON.stringify(unsigned), publicKey), /invalid signature/)
+  const evil = JSON.stringify({ ...doc, package: { ...doc.package, url: 'https://evil.example.com/vora.zip' } })
+  assert.throws(() => verifyUpdateManifest(evil, publicKey), /invalid signature/)
+  const other = generateKeyPairSync('ed25519').privateKey
+  assert.throws(() => verifyUpdateManifest(JSON.stringify(signUpdateManifest(unsigned, other)), publicKey), /invalid signature/)
+
+  for (const served of [evil, JSON.stringify(unsigned)]) {
+    const stagingDir = makeTempDir(t, 'vora-updater-forged-')
+    const updater = createDesktopUpdater({ currentVersion: '0.1.8', platform: 'darwin', arch: 'arm64', stagingDir, publicKey,
+      feedUrl: 'https://updates.example.com/', fetchStream: async () => Readable.from([Buffer.from(served)]) })
+    const checked = await updater.checkForUpdates()
+    assert.equal(checked.errorCode, 'CHECK_FAILED')
+    assert.equal(checked.availableVersion, null)
+    assert.equal(existsSync(join(stagingDir, 'feed.json')), false, 'a forged minimumVersion is not remembered')
+  }
+})
+
+const entry = version => ({ version, date: '2026-12-25', time: '10:00:00', summary: `${version} 的亮点`,
+  sections: [{ emoji: '🎨', title: '标题', authors: ['castle-x'], detail: '详情。' }] })
+
+test('a manifest carries validated changelog entries and one bounded highlight clip', () => {
+  const payload = Buffer.from('package')
+  const clip = { url: 'highlight.mp4', sha256: 'a'.repeat(64), size: 10, type: 'video/mp4' }
+  const parsed = extra => parseUpdateManifest(makeManifest('0.2.0', 'vora.zip', payload, { extra }))
+  assert.deepEqual([parsed({}).changes, parsed({}).media], [[], null])
+  assert.deepEqual(parsed({ changes: [entry('0.2.0')] }).changes, [{ ...entry('0.2.0'), format: 2 }])
+  assert.throws(() => parsed({ changes: Array.from({ length: MAX_CHANGES + 1 }, () => entry('0.2.0')) }), /at most/)
+  assert.throws(() => parsed({ changes: [{ ...entry('0.2.0'), sections: [{ title: 'x' }] }] }), /invalid changes entry/)
+  assert.deepEqual(parsed({ media: clip }).media, clip)
+  assert.throws(() => parsed({ media: { ...clip, type: 'text/html' } }), /invalid media\.type/)
+  assert.throws(() => parsed({ media: { ...clip, size: MAX_MEDIA_BYTES + 1 } }), /media\.size/)
+})
+
+test('the state carries the entries newer than this version, and the clip once it is staged; a broken clip is skipped', async t => {
+  const payload = Buffer.from('package')
+  const clip = Buffer.from('clip-bytes')
+  const media = { url: 'highlight.mp4', sha256: createHash('sha256').update(clip).digest('hex'), size: clip.length, type: 'video/mp4' }
+  const feed = makeManifest('0.2.0', 'vora.zip', payload, { extra: { changes: ['0.2.0', '0.1.9', '0.1.8'].map(entry), media } })
+  for (const [served, expected] of [[clip, true], [Buffer.from('other-byte'), false], [Buffer.concat([clip, clip]), false], [null, false]]) {
+    const stagingDir = makeTempDir(t, 'vora-updater-media-')
+    const make = () => createDesktopUpdater({ currentVersion: '0.1.8', platform: 'darwin', arch: 'arm64', stagingDir, publicKey,
+      feedUrl: 'https://updates.example.com/', fetchStream: async url => {
+        if (url.endsWith('.json')) return Readable.from([Buffer.from(feed)])
+        if (url.endsWith('.zip')) return Readable.from([payload])
+        if (served === null) throw new Error('404')
+        return Readable.from([served])
+      } })
+    const updater = make()
+    const checked = await updater.checkForUpdates()
+    assert.deepEqual(checked.changes.map(item => item.version), ['0.2.0', '0.1.9'])
+    assert.equal(checked.media, null)
+    const done = await updater.downloadUpdate()
+    assert.equal(done.phase, 'verified')
+    assert.equal(done.media !== null, expected)
+    if (expected) {
+      assert.deepEqual(readFileSync(done.media.path), clip)
+      assert.deepEqual((await make().checkForUpdates()).media, done.media, 'a later run finds the staged clip')
+    }
+  }
+})
+
+test('an interrupted download continues where it stopped, also after a restart, and starts over when the server cannot', async t => {
+  const payload = Buffer.from('0123456789abcdef'.repeat(8))
+  const feed = makeManifest('0.2.0', 'vora.zip', payload)
+  for (const ranges of [true, false]) {
+    const stagingDir = makeTempDir(t, 'vora-updater-resume-')
+    const offsets = []
+    let cut = true
+    const make = () => createDesktopUpdater({ currentVersion: '0.1.8', platform: 'darwin', arch: 'arm64', stagingDir, publicKey,
+      feedUrl: 'https://updates.example.com/', fetchStream: async (url, { offset = 0 } = {}) => {
+        if (url.endsWith('.json')) return Readable.from([Buffer.from(feed)])
+        offsets.push(offset)
+        const from = ranges ? offset : 0
+        const stream = Readable.from((async function * () {
+          yield payload.subarray(from, 40)
+          await new Promise(resolve => setTimeout(resolve, 20))
+          if (cut) throw new Error('ECONNRESET')
+          yield payload.subarray(40)
+        })())
+        return Object.assign(stream, { statusCode: from > 0 ? 206 : 200 })
+      } })
+    const first = make()
+    await first.checkForUpdates()
+    assert.equal((await first.downloadUpdate()).errorCode, 'DOWNLOAD_INTERRUPTED')
+    cut = false
+    const next = make()
+    await next.recover()
+    await next.checkForUpdates()
+    const done = await next.downloadUpdate()
+    assert.equal(done.phase, 'verified')
+    assert.deepEqual(offsets, [0, 40])
+    assert.deepEqual(readFileSync(done.stagedFile), payload)
+    assert.deepEqual(readdirSync(stagingDir).filter(file => file.endsWith('.part')), [])
+  }
+})
+
+test('a partial download of a version no longer offered is dropped at the next check', async t => {
+  const stagingDir = makeTempDir(t, 'vora-updater-stale-')
+  const payload = Buffer.from('package')
+  const stale = join(stagingDir, `incoming-${'b'.repeat(64)}.part`)
+  const updater = createDesktopUpdater({ currentVersion: '0.1.8', platform: 'darwin', arch: 'arm64', stagingDir, publicKey,
+    feedUrl: 'https://updates.example.com/', fetchStream: async () => Readable.from([Buffer.from(makeManifest('0.2.0', 'vora.zip', payload))]) })
+  writeFile(stale, 'partial')
+  await updater.recover()
+  assert.equal(existsSync(stale), true)
+  await updater.checkForUpdates()
+  assert.equal(existsSync(stale), false)
+})
+
+test('defaultFetchStream asks for a range and refuses one that starts elsewhere', async t => {
+  const { createServer } = await import('node:http')
+  const body = Buffer.from('0123456789')
+  let shift = 0
+  const server = createServer((request, response) => {
+    const start = Number(/^bytes=(\d+)-$/u.exec(request.headers.range ?? '')?.[1] ?? 0) + shift
+    if (request.headers.range) response.writeHead(206, { 'content-range': `bytes ${start}-9/10` })
+    response.end(body.subarray(start))
   })
-  const state = await updater.checkForUpdates()
-  assert.equal(state.phase, 'manual-required')
-  assert.equal(state.manualUrl, `${PRODUCT_RELEASES_URL}v0.2.0`)
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => { server.closeAllConnections(); server.close() })
+  const url = `http://127.0.0.1:${server.address().port}/file`
+  const read = async options => Buffer.concat(await Array.fromAsync(await defaultFetchStream(url, options))).toString()
+  assert.equal(await read(), '0123456789')
+  assert.equal(await read({ offset: 4 }), '456789')
+  shift = 1
+  await assert.rejects(read({ offset: 4 }), /HTTP 206/)
 })
 
 test('updater verifies size, SHA-256 and signature, enforces active-task lock, and applies cleanly', async t => {
@@ -93,7 +200,7 @@ test('updater verifies size, SHA-256 and signature, enforces active-task lock, a
 
   const updater = createDesktopUpdater({
     currentVersion: '0.1.8',
-    manifest: { voraUnsigned: false },
+    publicKey,
     platform: 'win32',
     arch: 'x64',
     stagingDir,
@@ -148,7 +255,7 @@ test('updater recovers cleanly from interrupted, truncated, oversized, corrupt, 
 
   const updater = createDesktopUpdater({
     currentVersion: '0.1.8',
-    manifest: { voraUnsigned: false },
+    publicKey,
     platform: 'darwin',
     arch: 'arm64',
     stagingDir,
@@ -174,11 +281,11 @@ test('updater recovers cleanly from interrupted, truncated, oversized, corrupt, 
 
   await updater.checkForUpdates()
 
-  // 1. Network interruption cleans up .part
+  // 1. Network interruption keeps the part for the next attempt
   let res = await updater.downloadUpdate()
   assert.equal(res.phase, 'error')
   assert.equal(res.errorCode, 'DOWNLOAD_INTERRUPTED')
-  assert.equal(readdirSync(stagingDir).filter(f => f.endsWith('.part')).length, 0)
+  assert.equal(readdirSync(stagingDir).filter(f => f.endsWith('.part')).length, 1)
 
   // 2. Truncated download rejected
   mode = 'truncated'
@@ -225,7 +332,7 @@ test('updater rolls back failed installation and recovers from mid-cutover crash
 
   const updater = createDesktopUpdater({
     currentVersion: '0.1.8',
-    manifest: { voraUnsigned: false },
+    publicKey,
     platform: 'win32',
     arch: 'x64',
     stagingDir,
@@ -270,7 +377,7 @@ test('updater enforces protocol/filename security, post-verify lock re-check, an
   const downgradeFeed = makeManifest('0.2.0', 'http://insecure.example.com/vora.zip', payload)
   const downgradeUpdater = createDesktopUpdater({
     currentVersion: '0.1.8',
-    manifest: { voraUnsigned: false },
+    publicKey,
     platform: 'win32',
     arch: 'x64',
     stagingDir,
@@ -289,7 +396,7 @@ test('updater enforces protocol/filename security, post-verify lock re-check, an
   let applyCalled = false
   const raceUpdater = createDesktopUpdater({
     currentVersion: '0.1.8',
-    manifest: { voraUnsigned: false },
+    publicKey,
     platform: 'win32',
     arch: 'x64',
     stagingDir,

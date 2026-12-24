@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { compareVersions } from '../apps/desktop/update-manifest.mjs'
+import { PRODUCT_UPDATE_PUBLIC_KEY } from '../independent/brand.mjs'
 import { parseEntry } from '../packages/dsh-hub/dsh/changelog.js'
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -79,6 +80,7 @@ function releaseReason(version) {
  */
 export function checkedRelease() {
   const release = productRelease()
+  if (!PRODUCT_UPDATE_PUBLIC_KEY) throw Error('brand.mjs: PRODUCT_UPDATE_PUBLIC_KEY is empty, so this version could never update itself; run node vora/scripts/update-signing-key.mjs')
   const reason = releaseReason(release.version)
   checkMinimumVersion(release, { previous: previousMinimum(release.version), reason })
   return { ...release, minimumVersionReason: reason }

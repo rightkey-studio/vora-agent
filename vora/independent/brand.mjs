@@ -45,7 +45,14 @@ export const PRODUCT_UPDATE_CHANNEL = 'nightly'
  */
 export const PRODUCT_UPDATE_FEED_URL = 'https://github.com/rightkey-studio/vora-agent/releases/download/update-feed/'
 
-/** Release pages, one per `v<version>` tag; unsigned macOS builds send users here for a new DMG. */
+/**
+ * Ed25519 public key (PEM) the update manifests are signed for. `node vora/scripts/update-signing-key.mjs` creates the
+ * pair and keeps the private key in the repository secret VORA_UPDATE_SIGNING_KEY and a local backup. Installed copies
+ * trust only the key they were built with, so replacing it cuts them off from automatic updates.
+ */
+export const PRODUCT_UPDATE_PUBLIC_KEY = ''
+
+/** Release pages, one per `v<version>` tag; copies that cannot replace themselves send users here for an installer. */
 export const PRODUCT_RELEASES_URL = 'https://github.com/rightkey-studio/vora-agent/releases/tag/'
 
 /** Test-only override of the packaged feed, for exercising updates against a local mirror. */

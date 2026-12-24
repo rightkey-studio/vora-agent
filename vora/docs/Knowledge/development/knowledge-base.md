@@ -2783,7 +2783,7 @@
 - 适用：Vora Agent 未签名（ad-hoc）macOS 安装包，electron-updater generic 渠道。
 - 事实：`codesign -d -r-` 显示 ad-hoc 应用的指定要求是 `cdhash H"…"`，即旧包自身的哈希。Squirrel.Mac 安装前要求新包满足旧包的指定要求，ad-hoc 构建之间永远不满足。
 - 现象：用 `VORA_AGENT_UPDATE_FEED_URL` 指向本地镜像时，检测和全量下载都成功（缓存目录 `~/Library/Caches/vora-agent-updater`），electron-updater 为 Squirrel 起了本地代理，但 Squirrel 从未请求代理，界面停在「正在准备重启…」，主进程不打印错误。
-- 规则：未签名 Mac 构建的更新只能靠用户下载新 DMG 覆盖安装（覆盖后 profile 与数据保留）。要在 macOS 上自动更新，必须有 Developer ID 签名。0.1.8 起未签名 Mac 构建点下载更新时打开发布页（`VORA-PATCH(manual-installer)`）；发布时 `shell` 只在外壳真有改动时提高，避免把 Mac 用户推到这条路上（2026-12-16，0.1.7 只为补 Windows 安装包提高了 `shell`，Mac 用户一直重试更新失败）。
+- 规则：这个限制只属于 Squirrel。0.1.8 至 0.1.10 的未签名 Mac 构建因此一律打开发布页，用户下载新 DMG 覆盖安装（profile 与数据保留）。独立客户端由 `mac-install.mjs` 自己替换 `.app`，不比对签名，2026-12-25 起未签名构建也在应用内更新；在开着 Gatekeeper 的 Mac 上还没验证。
 - 回归验证：2026-12-09 0.1.0 → 0.1.1 本地镜像实测。
 
 ## KB-279：Desktop 原生欢迎窗会挡住 Vora 登录舞台
@@ -3579,3 +3579,11 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 症状：窗口不出现，日志报 `runtime-integrity`；只改应用包里的 `runtime.json` 则报 `invalid-runtime`。
 - 根因：Host 启动前核对引擎目录的摘要，应用包里另存了一份同样的值。
 - 规则：替换文件后用 `computeRuntimeDigest` 改写 `runtime.json` 的 `sha256`，再重新打包应用层。
+
+## KB-373：测试里不要对 jsdom 节点用 `assert.equal`
+
+- 适用：`node --test` 加 jsdom 的界面测试。
+- 症状：断言失败时测试进程跑一两分钟后整个崩掉，只报「test failed」，没有断言信息。
+- 根因：`assert.equal(node, null)` 失败时要把整个节点展开成文字，节点连着 window 和 React 的内部结构，内存被撑爆。
+- 规则：先变成布尔值或文字再比较，如 `assert.ok(!card())`、`assert.equal(card().textContent, …)`；运行时加 `--test-timeout`。
+- 回归验证：`apps/client/updates/updates.test.mjs`。

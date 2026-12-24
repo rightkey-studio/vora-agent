@@ -1,6 +1,29 @@
 .rail-bottom { display:grid; gap:8px }
-.update-card .update-card-close { width:22px; height:22px; min-height:22px; margin:-2px -4px -2px 0; border-radius:var(--vora-radius-sm) }
-.update-card .dshp-update-card-actions .vora-button { width:100%; min-width:0 }
+.update-row { display:flex; align-items:center; justify-content:flex-start; gap:10px; width:100%; min-width:0; padding:0 10px; color:var(--vora-ink) }
+.update-row > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+/* Over the page and under dialogs: their scrim is mounted later on the same layer. */
+.update-card { position:fixed; z-index:var(--vora-z-scrim); right:20px; bottom:20px; box-sizing:border-box; width:min(320px, calc(100vw - 40px)); max-height:calc(100dvh - 40px); overflow:auto; scrollbar-width:none; padding:8px; border:1px solid var(--vora-edge-float); border-radius:var(--vora-radius-card); background:var(--vora-glass-panel); color:var(--vora-ink); box-shadow:var(--vora-shadow); -webkit-backdrop-filter:var(--vora-blur-panel); backdrop-filter:var(--vora-blur-panel); animation:update-card-in var(--vora-panel-in) }
+.update-card[data-state=closed] { pointer-events:none; animation:update-card-out var(--vora-panel-out) forwards }
+.update-card-media { overflow:hidden; aspect-ratio:16/10; margin-bottom:4px; border-radius:var(--vora-radius-sm); background:var(--vora-hover) }
+.update-card-media > * { display:block; width:100%; height:100%; object-fit:cover; transition:opacity var(--vora-duration-feedback) }
+.update-card-media[data-state=loading] > * { opacity:0 }
+.update-card-text { padding:8px 8px 0 }
+.update-card-version { font-size:var(--vora-caption); line-height:1.5; color:var(--vora-muted); font-variant-numeric:tabular-nums }
+.update-card h2 { margin:2px 0 0; font-size:var(--vora-body); font-weight:600; line-height:1.5; text-wrap:pretty; overflow-wrap:anywhere }
+.update-card ul { display:grid; gap:4px; margin:8px 0 0; padding:0; list-style:none; font-size:var(--vora-text); line-height:1.5; color:var(--vora-muted) }
+.update-card li { display:flex; gap:8px; min-width:0; overflow-wrap:anywhere }
+.update-card li > span { flex:none }
+.update-card-note { margin:8px 0 0; font-size:var(--vora-caption); line-height:1.5; color:var(--vora-warning) }
+.update-card footer { display:flex; align-items:center; justify-content:flex-end; gap:8px; padding:12px 0 0 }
+.update-card-log { margin-right:auto }
+/* A low window has no room for the clip above the composer. */
+@media (max-height:680px) { .update-card-media { display:none } }
+@keyframes update-card-in { from { opacity:0; transform:translateY(12px) } }
+@keyframes update-card-out { to { opacity:0; transform:translateY(12px) } }
+:root[data-motion=reduced] .update-card { animation:vora-fade 120ms linear }
+:root[data-motion=reduced] .update-card[data-state=closed] { animation:vora-unfade 100ms linear forwards }
+@media (prefers-reduced-motion:reduce) { .update-card { animation:vora-fade 120ms linear } .update-card[data-state=closed] { animation:vora-unfade 100ms linear forwards } }
+@media (prefers-reduced-transparency:reduce), (forced-colors:active) { .update-card { background:var(--vora-elevate); -webkit-backdrop-filter:none; backdrop-filter:none } }
 .update-required { position:absolute; z-index:5; top:8px; left:50%; translate:-50% 0; max-width:calc(100% - 32px); box-shadow:var(--vora-shadow); display:flex; align-items:center; gap:8px; min-width:0; padding:8px 8px 8px 12px; border:1px solid var(--vora-line); border-radius:12px; background:var(--vora-surface); color:var(--vora-warning); font-size:var(--vora-text) }
 .update-required > span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--vora-ink) }
 .update-required > svg { flex:none }

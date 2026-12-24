@@ -1,15 +1,17 @@
 /** Update scheduling, minimum versions, withdrawal, launch-time install and manual fallbacks. */
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
+import { createHash, generateKeyPairSync } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import test from 'node:test'
 import { PRODUCT_RELEASES_URL } from '../../independent/brand.mjs'
-import { createUpdateService, FIRST_CHECK_DELAY_MS, updateView } from './update-service.mjs'
-import { parseUpdateManifest } from './update-manifest.mjs'
+import { createUpdateService, DOWNLOAD_RETRY_DELAYS_MS, FIRST_CHECK_DELAY_MS, NUDGE_INTERVAL_MS, NUDGE_RETRY_MS, updateView } from './update-service.mjs'
+import { parseUpdateManifest, signUpdateManifest } from './update-manifest.mjs'
 import { createDesktopUpdater, MAX_INSTALL_FAILURES } from './updater.mjs'
+
+const { publicKey, privateKey } = generateKeyPairSync('ed25519', { publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } })
 
 function tempDir(t) {
   const dir = mkdtempSync(join(tmpdir(), 'vora-update-service-'))
@@ -21,7 +23,7 @@ function release(version, { minimumVersion = '0.1.0' } = {}) {
   const payload = Buffer.from(`vora-agent ${version} payload `.repeat(64))
   const artifact = `vora-agent-${version}-mac-arm64-update.zip`
   const file = { url: artifact, sha256: createHash('sha256').update(payload).digest('hex'), size: payload.length }
-  return { version, payload, artifact, text: JSON.stringify({ version, minimumVersion, releasedAt: '2026-12-18T08:00:00.000Z', package: file, installer: file }) }
+  return { version, payload, artifact, text: JSON.stringify(signUpdateManifest({ version, minimumVersion, releasedAt: '2026-12-18T08:00:00.000Z', package: file, installer: file }, privateKey)) }
 }
 
 /** A feed whose offered release the test swaps; downloads can be held open to model a slow network. */
@@ -51,7 +53,7 @@ function feed(initial) {
 
 function updater(t, source, options = {}) {
   return createDesktopUpdater({
-    currentVersion: '0.1.9', platform: 'darwin', arch: 'arm64', manifest: { voraUnsigned: false },
+    currentVersion: '0.1.9', platform: 'darwin', arch: 'arm64', publicKey,
     stagingDir: options.stagingDir ?? tempDir(t), feedUrl: 'https://updates.example.com/',
     fetchStream: source.fetchStream, applyInstall: async () => {}, ...options,
   })
@@ -163,8 +165,6 @@ test('a copy that cannot replace itself goes to the release page', async t => {
   const checked = await updater(t, source, { installBlocker: () => 'not-in-applications' }).checkForUpdates()
   assert.equal(checked.phase, 'manual-required')
   assert.equal(checked.manualReason, 'not-in-applications')
-  const unsigned = await updater(t, source, { manifest: { voraUnsigned: true } }).checkForUpdates()
-  assert.equal(unsigned.manualReason, 'unsigned')
   let opened
   const service = createUpdateService({ updater: updater(t, source, { installBlocker: () => 'unsupported' }), busy: async () => false,
     quit: () => {}, openExternal: async url => { opened = url }, emit: () => {} })
@@ -199,6 +199,84 @@ test('the service checks after launch, downloads in the background, and switches
   assert.equal(instance.snapshot().journal.version, '0.3.0')
   assert.ok(views.some(view => view.phase === 'downloading'))
   service.dispose()
+})
+
+test('coming back to the app checks again after half an hour, or a minute after a check that failed', async t => {
+  const source = feed(release('0.1.9'))
+  let clock = 1_000_000
+  let reads = 0
+  let offline = false
+  const service = createUpdateService({
+    updater: updater(t, { fetchStream: async url => { reads++; if (offline) throw new Error('offline'); return source.fetchStream(url) } }),
+    busy: async () => false, quit: () => {}, openExternal: async () => {}, emit: () => {}, timers: manualTimers(), now: () => clock })
+  const nudge = async () => { const before = reads; service.nudge(); await new Promise(resolve => setTimeout(resolve, 10)); return reads - before }
+  assert.equal(await nudge(), 0, 'nothing before the service starts')
+  service.start()
+  clock += NUDGE_INTERVAL_MS - 1
+  assert.equal(await nudge(), 0)
+  clock += 1
+  assert.equal(await nudge(), 1)
+  assert.equal(await nudge(), 0)
+  offline = true
+  clock += NUDGE_INTERVAL_MS
+  assert.equal(await nudge(), 1)
+  clock += NUDGE_RETRY_MS - 1
+  assert.equal(await nudge(), 0)
+  clock += 1
+  assert.equal(await nudge(), 1)
+  service.dispose()
+  clock += NUDGE_INTERVAL_MS
+  assert.equal(await nudge(), 0, 'nothing after it stops')
+})
+
+test('a version ready to install stays on screen through later checks until the feed names another', async t => {
+  const source = feed(release('0.2.0'))
+  const views = []
+  let service
+  const instance = updater(t, source, { onChange: state => service.changed(state) })
+  service = createUpdateService({ updater: instance, busy: async () => false, quit: () => {}, openExternal: async () => {},
+    emit: view => views.push(view.phase), timers: manualTimers() })
+  const settle = async version => { for (let i = 0; i < 50 && !(service.view().phase === 'ready' && service.view().version === version); i++) await new Promise(resolve => setTimeout(resolve, 5)) }
+  await service.check()
+  await settle('0.2.0')
+  views.length = 0
+  await service.check()
+  assert.deepEqual(views, [])
+  assert.equal(service.view().phase, 'ready')
+  source.offer(release('0.3.0'))
+  await service.check()
+  await settle('0.3.0')
+  assert.equal(service.view().version, '0.3.0')
+  source.offer(release('0.1.9'))
+  await service.check()
+  assert.equal(service.view().phase, 'latest', 'a withdrawn version leaves the screen')
+})
+
+test('an interrupted download continues by itself a few times, then waits for the next check', async t => {
+  const source = feed(release('0.2.0'))
+  let cut = true
+  const timers = manualTimers()
+  const service = createUpdateService({ updater: updater(t, { fetchStream: async url => {
+    if (cut && !url.endsWith('.json')) throw new Error('ECONNRESET')
+    return source.fetchStream(url)
+  } }), busy: async () => false, quit: () => {}, openExternal: async () => {}, emit: () => {}, timers })
+  const idle = () => new Promise(resolve => setTimeout(resolve, 20))
+  const retry = () => timers.pending.find(timer => DOWNLOAD_RETRY_DELAYS_MS.includes(timer.ms))
+  await service.check()
+  await idle()
+  for (const ms of DOWNLOAD_RETRY_DELAYS_MS) {
+    const timer = retry()
+    assert.equal(timer.ms, ms)
+    timers.clearTimeout(timer)
+    await timer.fn()
+    await idle()
+  }
+  assert.equal(retry(), undefined)
+  assert.equal(service.view().phase, 'error')
+  cut = false
+  await service.check()
+  await idle()
+  assert.equal(service.view().phase, 'ready')
 })
 
 test('restart waits while work is running, and quits once the swap is handed off', async t => {
@@ -238,7 +316,7 @@ test('aborting a real HTTP download that stalls mid-body settles at once and sta
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
   t.after(() => { server.closeAllConnections(); server.close() })
   const stagingDir = tempDir(t)
-  const instance = createDesktopUpdater({ currentVersion: '0.1.9', platform: 'darwin', arch: 'arm64', manifest: {}, stagingDir,
+  const instance = createDesktopUpdater({ currentVersion: '0.1.9', platform: 'darwin', arch: 'arm64', publicKey, stagingDir,
     feedUrl: `http://127.0.0.1:${server.address().port}/`, applyInstall: async () => {} })
   await instance.checkForUpdates()
   const controller = new AbortController()
