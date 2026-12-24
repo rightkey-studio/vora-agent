@@ -1118,7 +1118,7 @@ export class PartnerConductor {
   // Where the timeline stood when the partner's last turn ended normally,
   // while nothing has happened since: no new row, nothing running, no input
   // about to go and no decision waiting. In memory only, so it covers turns
-  // this Host saw end; the thinking suggestion answers it (suggestion.js).
+  // this Host saw end; the prompt suggestion answers it (suggestion.js).
   completedRevision(chatId) {
     const state = this.liveOf(chatId)
     if (!state?.completedSeq || this.lanes.get(chatId)?.busy || state.busy || state.rebuilding || state.handle?.running || state.interactions.size > 0 || this.isPaused(state)) return null

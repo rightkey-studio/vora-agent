@@ -2397,12 +2397,12 @@
 
 ## KB-236：插件手工发一次模型请求：库模块不要 `unwrapExports`，系统提示放在 `system` 字段
 
-- 适用：插件绕过 Agent 循环，自己用 `llm.prepareCall()` 和 `call.stream()` 发一次请求（伙伴思考建议的 `DshEngine.completeText()`）。DSH Web `0.1.5-rc.2` 实测；Desktop `0.2.2-rc.1` 的包里同样有 `llm.prepareCall`。
+- 适用：插件绕过 Agent 循环，自己用 `llm.prepareCall()` 和 `call.stream()` 发一次请求（提示词建议的 `DshEngine.completeText()`）。DSH Web `0.1.5-rc.2` 实测；Desktop `0.2.2-rc.1` 的包里同样有 `llm.prepareCall`。
 - 事实：
   - `ctx.loader.unwrapExports()` 取的是插件模块的默认导出。对 `@deepseek-ai/dsh-llm` 这样的库这样处理，拿到的对象里没有 `BlockAssembler`，构造时报 `BlockAssembler is not a constructor`。
   - `GenerateOptions.system` 是手工请求的系统提示槽，排在 `messages` 前面；Agent 循环发出的请求则把系统提示放成开头的 system 消息、`system` 留空。所以手工请求的 `messages` 里只有 user 消息。
 - 规则：库模块直接用 `ctx.loader.import(name)` 的命名空间，只对插件模块做 `unwrapExports`。手工请求的系统提示放进 `system`。测试用的模型桩要同时读 `options.system` 和 system 消息，否则手工请求看起来像没带系统提示。
-- 回归验证：`check-partner-engine.mjs` 在真实 Web Host 上完成一轮后请求一次思考建议，断言只有一次请求、`system` 是建议提示词、`messages` 只有一条 user、没有工具、`maxTokens` 为 96，并且时间线不变。
+- 回归验证：`check-partner-engine.mjs` 在真实 Web Host 上完成一轮后请求一次提示词建议，断言只有一次请求、`system` 是建议提示词、`messages` 只有一条 user、没有工具、`maxTokens` 为 96，并且时间线不变。
 
 ## KB-237：插件替会话做上下文压缩，走这条会话自己的 `/compact`，按固定文案识别失败
 

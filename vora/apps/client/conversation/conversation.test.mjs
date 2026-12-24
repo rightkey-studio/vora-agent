@@ -96,6 +96,49 @@ test('an empty new conversation asks for its draft again to follow the default m
   assert.equal(view.opened, opened + 1, 'opening the same conversation again reads its model anew')
 })
 
+test('a suggestion is asked for once per answer, and one for an earlier answer or another conversation is dropped', async t => {
+  const page = sessionPage(t)
+  const chats = { a: [row(1, 'user', { text: 'hi' }), row(2, 'assistant', { text: 'ok' })], b: [row(5, 'assistant', { text: 'yes' })] }
+  const asked = []
+  let answer
+  page.vora = { subscribe: () => () => {}, async request(op, value) {
+    validate(op, value)
+    switch (op) {
+      case 'host/status': return { state: 'ready' }
+      case 'workspaces/list': return { workspaces: [] }
+      case 'projects/list': return { projects: [] }
+      case 'tasks/draft': return { id: 'a' }
+      case 'draft/get': return { revision: 0, text: '' }
+      case 'partners/chat': return { ...snapshot([]), messages: chats[value.chatId] }
+      case 'partners/suggestion': asked.push(value.chatId); return new Promise(resolve => { answer = resolve })
+      default: throw new Error('unexpected operation ' + op)
+    }
+  } }
+  let view
+  const session = taskSession(value => { view = value }, () => {}, () => true)
+  t.after(() => session.dispose())
+  await new Promise(resolve => setImmediate(resolve))
+  await session.change('a')
+  const first = session.suggest()
+  await session.suggest()
+  assert.deepEqual(asked, ['a'])
+  answer({ revision: 2, text: '接着做' })
+  await first
+  assert.deepEqual(view.suggestion, { revision: 2, text: '接着做' })
+  chats.a.push(row(3, 'assistant', { text: 'more' }))
+  await session.refresh()
+  const late = session.suggest()
+  await session.change('b')
+  assert.equal(view.suggestion, null)
+  answer({ revision: 3, text: '晚了' })
+  await late
+  assert.equal(view.suggestion, null)
+  const none = session.suggest()
+  answer({ revision: null, text: null })
+  await none
+  assert.equal(view.suggestion, null)
+})
+
 test('editing a queued message holds the input, preserves stored attachments and restores the earlier draft', async () => {
   const calls = []
   const store = createChatStore({ document: new EventTarget(), call(op, value) {

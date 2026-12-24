@@ -181,6 +181,13 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
   const engineOff = subject?.engine?.available === false
   const name = chat?.partner?.name || worker?.name || (compact ? 'Vora' : '')
   const title = chat?.partner?.name || chat?.task?.title || (compact ? 'Vora' : t.create)
+  // What the user may say next, once the last round is answered and nothing is in the composer.
+  const answered = chat?.messages.at(-1)?.seq
+  const suggestible = Boolean(preferences.suggestions && visible && answered && empty && !quote && !edit && !live && !tasks.length && !locked && !paused && !engineOff)
+  const suggestion = suggestible && view.suggestion?.revision === answered ? view.suggestion.text : null
+  useEffect(() => {
+    if (suggestible) void commands.current.suggest().catch(() => { /* No suggestion then. */ })
+  }, [suggestible, id, answered])
   const answer = decision => run('respond', interaction, { decision })
   const modify = patch => commands.current.modify(patch)
   const call = commands.current?.partnerRequest ?? window.vora.request
@@ -343,6 +350,7 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
             {crew && <CrewPicker {...crew} disabled={disabled} />}
           </div>}
           <Composer id="draft" ref={input} value={text} disabled={locked} placeholder={tasks.length > 0 ? t.meanwhile : t.placeholder(name)}
+            suggestion={suggestion} onTakeSuggestion={() => { run('save', suggestion); input.current?.focus() }}
             chatId={id} lang={lang} InputComponent={SuggestingInput} onMention={target => setMention({ id: Date.now(), target })} onNotice={notify}
             onKeyDownCapture={event => {
               if (event.altKey && event.key === 'Enter') { event.stopPropagation(); return }

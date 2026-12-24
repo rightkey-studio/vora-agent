@@ -274,7 +274,7 @@ async function runPhase(phase, root) {
       assert.equal(canonicalA, a.canonicalSessionId)
       assert.equal(requests.filter(record => /Generate the session title/.test(record.input)).length, 0, 'a named partner session triggers no title request')
 
-      // The thinking suggestion on the real Host: once the turn has settled, one
+      // The prompt suggestion on the real Host: once the turn has settled, one
       // request on the partner's model, its own system prompt and one user
       // message, no tools, the short budget, and nothing written to the timeline.
       const { suggestions } = partners

@@ -47,13 +47,13 @@ async function writeIsolatedConfig(home, value) {
 }
 
 async function checkConfiguration() {
-  const defaults = () => ({ enabled: true, agentRules: readAssistantRules().find(r => r.key === 'agentRules').text, recordDestination: readAssistantRules().find(r => r.key === 'recordDestination').text, partnerPersona: readAssistantRules().find(r => r.key === 'partnerPersona').text, partnerMemory: readAssistantRules().find(r => r.key === 'partnerMemory').text, thinkingSuggestions: true })
+  const defaults = () => ({ enabled: true, agentRules: readAssistantRules().find(r => r.key === 'agentRules').text, recordDestination: readAssistantRules().find(r => r.key === 'recordDestination').text, partnerPersona: readAssistantRules().find(r => r.key === 'partnerPersona').text, partnerMemory: readAssistantRules().find(r => r.key === 'partnerMemory').text })
   assert.deepEqual(resolveAssistantSettings({}), defaults())
-  // Keys no rule declares are ignored: the retired persona and profile, an old switch for the plugin.
+  // Keys no rule declares are ignored: the retired persona, profile and suggestion switch, an old switch for the plugin.
   assert.deepEqual(resolveAssistantSettings({
     plugins: { assistant: { enabled: false } },
     assistant: { persona: '  calm  ', userProfile: '\n user \t', partnerPersona: '  hx-身份  ', thinkingSuggestions: false },
-  }), { ...defaults(), partnerPersona: 'hx-身份', thinkingSuggestions: false })
+  }), { ...defaults(), partnerPersona: 'hx-身份' })
   assert.equal(resolveAssistantSettings({ assistant: { partnerPersona: 'x'.repeat(1000) } }).partnerPersona.length, 1000)
   assert.throws(
     () => resolveAssistantSettings({ assistant: { partnerPersona: 'x'.repeat(1001) } }),
@@ -69,10 +69,10 @@ async function checkConfiguration() {
   }), { ...defaults(), partnerMemory: 'hx-记忆' })
   assert.deepEqual(await isolatedSettings(async (home) => {
     await writeIsolatedConfig(home, '{not json')
-  }), { enabled: false, thinkingSuggestions: false })
+  }), { enabled: false })
   assert.deepEqual(await isolatedSettings(async (home) => {
     await writeIsolatedConfig(home, JSON.stringify({ assistant: { partnerPersona: 'x'.repeat(1001) } }))
-  }), { enabled: false, thinkingSuggestions: false })
+  }), { enabled: false })
 }
 
 function checkContextPreview() {

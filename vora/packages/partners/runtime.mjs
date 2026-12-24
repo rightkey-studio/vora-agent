@@ -247,7 +247,7 @@ export function createPartnersRuntime({
     ],
     fitImage,
   })
-  const suggestions = new PartnerSuggestions({ conductor, enabled: () => cachedAssistantSettings().thinkingSuggestions })
+  const suggestions = new PartnerSuggestions({ conductor })
   const voice = new VoicePort({ registry, conductor })
   codex.find()
   for (const link of links.values()) link.find()

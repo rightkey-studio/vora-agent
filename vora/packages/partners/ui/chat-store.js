@@ -14,17 +14,12 @@
 //   detached  the input left the queue (sent or deleted) while the draft held
 //             changes; the draft can go as a new message or be discarded
 //   sending   a detached draft is on its way as a new message
-//
-// A chat may carry the thinking suggestion of its last completed turn
-// (`suggestion`, see core/engine/suggestion.js). It is asked for once per turn,
-// when the composer is empty and ready, and holds only while that turn is
-// still the newest row and nothing runs; the Host decides whether there is one.
 const RETRY_MS = 2000
 const EMPTY_QUEUE = Object.freeze({ paused: false, inputs: [] })
 const IDLE_STREAM = Object.freeze({ text: '', reasoning: '' })
 export const EMPTY_CHAT = Object.freeze({
   phase: 'loading', error: '', notice: '', partner: null, task: null, messages: [], hasMore: false, loadingOlder: false,
-  queue: EMPTY_QUEUE, interactions: [], running: false, streaming: IDLE_STREAM, suggestion: null,
+  queue: EMPTY_QUEUE, interactions: [], running: false, streaming: IDLE_STREAM,
 })
 export const EMPTY_DRAFT = Object.freeze({ text: '', images: [], files: [], quote: null, focus: 0, edit: null })
 // Refusals that mean the input is no longer queued.
@@ -106,8 +101,6 @@ export function createChatStore({ call, onActivity = () => {}, document: page = 
   const watchers = new Map()
   const images = new Map()
   const older = new Map()
-  // chatId → the timeline position a suggestion was last asked for.
-  const askedSuggestions = new Map()
 
   const notify = () => { for (const listener of listeners) listener() }
   const get = chatId => chats.get(chatId) ?? EMPTY_CHAT
@@ -284,7 +277,6 @@ export function createChatStore({ call, onActivity = () => {}, document: page = 
 
   async function load(chatId, signal) {
     const snapshot = await call('partners/chat', { chatId }, signal)
-    askedSuggestions.delete(chatId)
     set(chatId, {
       ...EMPTY_CHAT, phase: 'ready', notice: get(chatId).notice, partner: snapshot.partner ?? null, task: snapshot.task ?? null, messages: snapshot.messages, hasMore: snapshot.hasMore,
       queue: snapshot.queue, interactions: snapshot.interactions, running: (snapshot.partner ?? snapshot.task).running, streaming: snapshot.streaming,
@@ -356,34 +348,6 @@ export function createChatStore({ call, onActivity = () => {}, document: page = 
     return next
   }
 
-  const newestSeq = chat => chat.messages.at(-1)?.seq ?? null
-
-  function suggestion(chatId) {
-    const chat = get(chatId)
-    const shown = chat.suggestion
-    return shown && !chat.running && chat.interactions.length === 0 && shown.revision === newestSeq(chat) ? shown.text : null
-  }
-
-  // Asks once per turn; no answer, or an answer for another turn, is simply no suggestion.
-  function requestSuggestion(chatId) {
-    const chat = get(chatId)
-    const revision = newestSeq(chat)
-    if (chat.phase !== 'ready' || chat.running || revision === null || askedSuggestions.get(chatId) === revision) return
-    askedSuggestions.set(chatId, revision)
-    call('partners/suggestion', { chatId }).then(value => {
-      if (value?.text && value.revision === revision && newestSeq(get(chatId)) === revision) patch(chatId, { suggestion: { revision, text: value.text } })
-    }, () => {})
-  }
-
-  // Taking the suggestion uses it up: it becomes the draft, and does not come back once that is cleared.
-  function takeSuggestion(chatId) {
-    const text = suggestion(chatId)
-    if (text === null) return false
-    patch(chatId, { suggestion: null })
-    updateDraft(chatId, current => ({ ...current, text }))
-    return true
-  }
-
   // An action's failure is shown in the chat it came from; the caller learns
   // whether it went through. `subject` is how the endpoint names the chat: by
   // `chatId`, or by `partnerId` for a partner's own settings.
@@ -408,9 +372,6 @@ export function createChatStore({ call, onActivity = () => {}, document: page = 
     draft,
     updateDraft,
     submit,
-    suggestion,
-    requestSuggestion,
-    takeSuggestion,
     startEdit,
     cancelEdit,
     removeQueued,

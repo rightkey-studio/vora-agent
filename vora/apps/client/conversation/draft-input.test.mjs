@@ -160,3 +160,55 @@ test('a message whose session still opens shows in the conversation, can be stop
   assert.doesNotMatch(messages(), /正在打开会话/u)
   assert.equal(calls.filter(method => method === 'partners/interrupt').length, 1)
 })
+
+test('an answered round offers what to say next in the empty composer; typing hides it and Tab takes it', async t => {
+  const { window } = new JSDOM('<div id="root"></div>', { url: 'https://fixture.invalid/', pretendToBeVisual: true, runScripts: 'outside-only' })
+  const { document } = window
+  t.after(() => { window.dispose?.(); window.close() })
+  window.matchMedia = () => ({ matches: true })
+  window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
+  let asked = 0
+  const said = (seq, role, text) => ({ id: 'm' + seq, seq, role, source: role === 'user' ? 'user' : 'engine', content: { text }, createdAt: seq })
+  const chat = { task: { id: 'task', title: '日志', running: false }, messages: [said(1, 'user', '查日志'), said(2, 'assistant', '查到一处报错，要修吗？')], hasMore: false,
+    queue: { inputs: [], paused: false }, interactions: [], streaming: { text: '', reasoning: '' }, cursor: { epoch: 'e', seq: 0 } }
+  window.vora = { subscribe: () => () => {}, async request(method, payload) {
+    switch (method) {
+      case 'host/status': return { state: 'ready' }
+      case 'tasks/draft': return { id: 'task' }
+      case 'draft/get': return { revision: 0, text: '' }
+      case 'draft/save': return { revision: payload.revision + 1 }
+      case 'partners/chat': return chat
+      case 'partners/warm': return {}
+      case 'workspaces/list': return { workspaces: [] }
+      case 'projects/list': return { projects: [] }
+      case 'partners/list': return { partners: [] }
+      case 'partners/suggestion': asked++; return { revision: 2, text: '修一下，再跑一遍' }
+      case 'partners/model': return { catalog: { sources: [] }, permissionModes: { current: 'ask', options: [{ id: 'ask', name: '请求批准' }] }, picks: { favorites: [], recent: [] }, route: { engine: 'dsh' } }
+      default: throw Error(method)
+    }
+  } }
+  window.eval(script)
+  const shown = () => document.querySelector('.pc-composer-suggestion > span')?.textContent
+  await until(() => shown() === '修一下，再跑一遍')
+  const field = document.getElementById('draft')
+  assert.deepEqual([field.value, field.placeholder, field.getAttribute('aria-label')], ['', '', '发消息'])
+  const type = value => {
+    Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set.call(field, value)
+    field.dispatchEvent(new window.InputEvent('input', { bubbles: true, inputType: 'insertText' }))
+  }
+  const press = init => {
+    const event = new window.KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Tab', ...init })
+    field.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+  type('别的')
+  await until(() => !shown())
+  assert.equal(press(), false, 'Tab leaves a composer that holds words')
+  type('')
+  await until(() => shown())
+  assert.equal(press({ shiftKey: true }), false)
+  assert.equal(press(), true)
+  await until(() => field.value === '修一下，再跑一遍')
+  assert.equal(shown(), undefined)
+  assert.equal(asked, 1)
+})
