@@ -14,7 +14,7 @@ test('Run settings queue on the latest revision, reload after a conflict and res
       import { ExecutionSettings } from './index.jsx'
       const root = createRoot(document.getElementById('root'))
       window.dispose = () => root.unmount()
-      root.render(<UIProvider><ExecutionSettings lang="zh" section="plugins" /></UIProvider>)
+      root.render(<UIProvider><ExecutionSettings lang="zh" /></UIProvider>)
     ` }, bundle: true, write: false, format: 'iife', outdir: 'test', minify: true, loader: { '.ttf': 'file', '.woff2': 'file' },
   })
   const { window } = new JSDOM('<div id="root"></div>', { pretendToBeVisual: true, runScripts: 'outside-only' })

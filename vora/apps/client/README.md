@@ -24,17 +24,17 @@ macOS 窗口使用顶部 50 像素放置系统窗口按钮和侧栏开关。用�
 
 背景色、前景色和强调色按浅色和深色分别保存。跟随系统时编辑当前生效的配色。点击色块选色或输入六位十六进制色值，支持单项重置和恢复当前模式默认值。重置配色保留字号、另一套配色和壁纸。浏览器分区中的 `vora.shell.v1` 用 `textSize` 记录通用字号，`palettes` 只记录与默认值不同的有效色值。
 
-设置窗口的「打开配置文件」使用系统文本编辑器打开当前独立 Host 的 `profiles/vora-desktop/cordis.patch.yml`。首次打开时，桌面主进程会为尚无文件的 Profile 创建空配置。界面只接收操作结果。手动保存后请重启应用以加载配置。
+「DSH 引擎」页的「配置文件」使用系统文本编辑器打开当前独立 Host 的 `profiles/vora-desktop/cordis.patch.yml`。首次打开时，桌面主进程会为尚无文件的 Profile 创建空配置。界面只接收操作结果。手动保存后请重启应用以加载配置。
 
 登录页、侧栏和通用设置共用 [Vora 会话](account/index.jsx)。前台激活和 Host 恢复时重新读取状态。访客可使用本机功能。首页示例来自 dsh-vora 的 hero-start，点击后填入草稿。
 
 [通用偏好](general/README.md)负责工作步骤、快捷键和网页链接。繁忙时可选排队或插话。默认发送键为回车时，Ctrl 或 ⌘ 加回车执行另一种操作。带附件或引用的消息只能排队。
 
-[个性化](preferences/index.jsx)保留助手规则、上下文预览和预设。[供应商](models/index.jsx)展示 Vora、DeepSeek、ChatGPT 和 Antigravity 状态。默认模型可以选任一引擎列出的模型，规则见[默认模型](../../docs/dsh-plugin/assistant.md#默认模型)。用户可以在 DeepSeek 账号详情中查看余额。DeepSeek 的 API 密钥单独配置。模型凭据交给 Host 的凭据服务保存。界面读取配置状态和来源。登录授权地址仅由桌面进程打开。
+[个性化](preferences/index.jsx)放关于我、Vora 了解到的，以及伙伴每次回答前都会读的规则。[模型](models/index.jsx)展示 Vora、DeepSeek、ChatGPT 和 Antigravity 状态。默认模型可以选任一引擎列出的模型，规则见[默认模型](../../docs/dsh-plugin/assistant.md#默认模型)。用户可以在 DeepSeek 账号详情中查看余额。DeepSeek 的 API 密钥单独配置。模型凭据交给 Host 的凭据服务保存。界面读取配置状态和来源。登录授权地址仅由桌面进程打开。
 
 DeepSeek 授权由[窗口内的账号服务](models/account.mjs)跟踪。关闭设置后仍会检查授权结果并更新对话的模型列表。重新打开设置时读取账号资料。退出或凭据失效会清除头像和余额。
 
-[插件管理](plugins/README.md)区分配置保存、实际生效及启动故障恢复。运行设置位于内置插件页。通话设置保持关闭。更新日志按照发行清单过滤版本。
+[插件管理](plugins/README.md)区分配置保存、实际生效及启动故障恢复。运行设置在 DSH 引擎页。引擎自带的会话日志和反馈上传在[启动补丁](../../independent/boot.mjs)里关闭，没有对应的设置。通话设置保持关闭。更新日志按照发行清单过滤版本。
 
 ## 视觉基准与差异
 

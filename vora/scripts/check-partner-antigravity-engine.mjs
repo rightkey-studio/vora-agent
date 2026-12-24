@@ -315,7 +315,7 @@ try {
   // ── an older agy is told apart, and an account without the reviewer is asked ──
   const old = new AntigravityEngine({ binaryPath: engine.binaryPath, dataDir: join(isolation.root, 'old-data'), env: { ...env, AGY_STUB_VERSION: '1.6.0' } })
   const [outdated] = (await old.catalog()).failures
-  assert.deepEqual([outdated.code, outdated.action], ['outdated', '在设置的「模型供应商」里更新后再打开'])
+  assert.deepEqual([outdated.code, outdated.action], ['outdated', '在设置的「模型」里更新后再打开'])
   await old.shutdown()
   for (const [extra, modes] of [[{}, ['auto']], [{ AGY_STUB_NO_AUTO: '1' }, ['auto', 'accept-edits']]]) {
     const reviewed = new AntigravityEngine({ binaryPath: engine.binaryPath, dataDir, env: { ...env, ...extra }, home })

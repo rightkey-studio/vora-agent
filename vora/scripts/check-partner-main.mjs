@@ -153,7 +153,7 @@ async function host() {
     assert.deepEqual(capabilities.resolveMainModel(), { engine: 'dsh', provider: STUB_PROVIDER, model: STUB_MODEL })
     const preview = await runtime.partners.context.dispatch('context/preview')
     assert.ok(preview.sent.blocks.find(block => block.id === 'system').text.includes(mainRules[1].text), 'the preview shows what Vora\'s last request was sent')
-    assert.equal(preview.preview.blocks.find(block => block.key === 'recordDestination').target, 'DSH 伙伴引擎 · Vora 主任务')
+    assert.equal(preview.preview.blocks.find(block => block.key === 'recordDestination').target, 'Vora 自己的对话，所有引擎')
     const clockPreview = preview.preview.blocks.find(block => block.id === 'timeContext')
     assert.deepEqual([clockPreview.type, clockPreview.slot, clockPreview.editable, clockPreview.key], ['runtime', 'partner.time', false, undefined], 'the clock is shown as read-only runtime context, with no setting behind it')
     assert.equal(preview.sent.blocks.find(block => block.id === 'timeContext').text, clockReadings(steps.findLast(step => step.agentId === binding.sessionId).messages)[0], 'the preview shows the reading of her last step')

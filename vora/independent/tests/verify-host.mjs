@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { createAccount } from '../../packages/account/index.mjs'
 import { createAppCapabilities } from '../../apps/host/app-capabilities.mjs'
+import { readAssistantRules } from '../../packages/partners/context.js'
 import { createPartnerRpc } from '../../packages/partners/index.mjs'
 import { createPartnersHost } from '../../packages/runtime-adapter/partners-host.mjs'
 import { preinstalled } from '../profile/generate.mjs'
@@ -74,12 +75,15 @@ async function checkPresets(ctx, root) {
   return summary
 }
 
+/** @returns {Promise<object[]>} Every request the model received, in order. */
 async function installProbe(ctx, runtime, text) {
   const anchor = join(runtime, 'node_modules', '@deepseek-ai', 'dsh', 'package.json')
   const { LlmAdapter } = await import(pathToFileURL(createRequire(anchor).resolve('@deepseek-ai/dsh-llm')))
+  const requests = []
   class OfflineAdapter extends LlmAdapter {
     async resolveModel(provider, model) { return { provider, id: model, name: model, context: { contextWindow: 200000 } } }
-    async *stream() {
+    async *stream(options) {
+      requests.push(options.messages)
       yield { type: 'block-start', index: 0, blockType: 'text' }
       yield { type: 'text-delta', index: 0, text }
       yield { type: 'block-end', index: 0, block: { type: 'text', text } }
@@ -93,6 +97,40 @@ async function installProbe(ctx, runtime, text) {
       scope.llm.registerAdapter([fixture.provider], new OfflineAdapter())
     },
   })
+  return requests
+}
+
+/** The rules in Settings are what the model reads: every partner gets its own, Vora hers as well, a rewrite from the next message. */
+async function checkRules({ registry, conductor }, requests, partner) {
+  const vora = registry.getDefault()
+  registry.db.run('UPDATE sessions SET route_json = ? WHERE id = ?', JSON.stringify(fixture), vora.canonicalSessionId)
+  const rules = readAssistantRules()
+  async function reads({ id }) {
+    const { promise, resolve, reject } = Promise.withResolvers()
+    const stop = conductor.subscribe(id, event => { if (event.type === 'turn-end') resolve(event) })
+    const timer = setTimeout(() => reject(Error('no reply from ' + id)), 30000)
+    const from = requests.length
+    try {
+      await conductor.send(id, { text: 'rules' })
+      assert.equal((await promise).outcome, 'completed')
+    } finally {
+      clearTimeout(timer)
+      stop()
+    }
+    const text = requests.slice(from).flat().filter(message => message.role === 'system').flatMap(message => message.content)
+      .map(part => part.text ?? part).join('\n')
+    return { text, keys: rules.filter(rule => text.includes(rule.text)).map(rule => rule.key) }
+  }
+  assert.deepEqual((await reads(vora)).keys, ['partnerPersona', 'partnerMemory', 'agentRules', 'recordDestination'])
+  assert.deepEqual((await reads(partner)).keys, ['partnerPersona', 'partnerMemory'])
+  const file = join(process.env.DSH_PLUGINS_HOME, 'config.json')
+  const saved = readFileSync(file, 'utf8')
+  const config = JSON.parse(saved)
+  writeFileSync(file, JSON.stringify({ ...config, assistant: { ...config.assistant, partnerPersona: 'vora-host-rewritten' } }))
+  const rewritten = await reads(partner)
+  assert(rewritten.text.includes('vora-host-rewritten'))
+  assert.deepEqual(rewritten.keys, ['partnerMemory'])
+  writeFileSync(file, saved)
 }
 
 async function endpoints(ctx) {
@@ -106,7 +144,7 @@ async function endpoints(ctx) {
   }
 }
 
-async function exercise(ctx, mode, root) {
+async function exercise(ctx, mode, root, requests) {
   const partners = createPartnersHost({ ctx })
   const call = createPartnerRpc(partners)
   const { registry, conductor, dsh } = partners
@@ -164,6 +202,8 @@ async function exercise(ctx, mode, root) {
     assert(JSON.stringify(chat.messages[index * 2]).includes('test-' + turn))
     assert(JSON.stringify(chat.messages[index * 2 + 1]).includes('vora-host-' + turn))
   }
+  // Last, on the second run: the transcript above is what the two runs compare.
+  if (previous) await checkRules(partners, requests, partner)
   return { replies: turns.length, engine: identity().engine, events: agent.session.snapshotEvents().length }
 }
 
@@ -178,8 +218,8 @@ export async function verifyHost(ctx, runtime, mode, root) {
     assert.equal(entries.filter(entry => entry.moduleName === name && entry.enabled).length, 1, name)
   }
   await endpoints(ctx)
-  await installProbe(ctx, runtime, 'vora-host-' + mode)
+  const requests = await installProbe(ctx, runtime, 'vora-host-' + mode)
   const presets = await checkPresets(ctx, root)
-  const conversation = await exercise(ctx, mode, root)
+  const conversation = await exercise(ctx, mode, root, requests)
   return { active: entries.length, presets, ...conversation }
 }

@@ -24,12 +24,13 @@
 
 | 部件 | 使用约定 |
 | --- | --- |
-| SettingGroup | title、hint 和标题行右侧的 action。没有外框 |
-| SettingRow | label、hint、error，右侧放一个控件。reset 传函数时，控件左侧出现撤销按钮，没改过就不传 |
+| SettingGroup | title、hint、help 和标题行右侧的 action。没有外框 |
+| SettingRow | label、hint、help、error，右侧放一个控件。help 传文字是「?」提示，传 Guide 是带动画的引导卡。reset 传函数时，控件左侧出现撤销按钮，没改过就不传 |
 | Switch | label、checked、onChange。未开放的功能同时传 disabled 和 reason，悬停显示原因 |
 | NumberField、TextField | 离开字段或按回车才调用 onCommit。TextField 自带一行，validate 返回错误文字时保留草稿 |
 | Slider | value、min、max、step、unit，右侧显示当前值 |
 | SettingItem | 同类对象的一行：mark、name、sub、status（`[文字, ok｜off｜warn｜error]`）、action。传 children 才能展开 |
+| [Guide](guide.jsx) | 「?」悬停出的引导卡：title、text、steps（每步的说明），children 是 `state => 画面` |
 | SettingAlert | 整块内容读取或保存失败时使用，可带一个操作 |
 
 ## 旧版视觉依据

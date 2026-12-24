@@ -543,7 +543,7 @@ export class PiEngine extends ProgramEngine {
   async runningRoute(route) {
     const chosen = route.model ? route : (await this.catalog()).fallback
     const model = chosen && await this.modelOf(chosen)
-    if (!model) throw new EngineError('model-unavailable', '这个模型的密钥现在不由 Pi 运行。在设置的「模型供应商」里改回来，或换一个模型')
+    if (!model) throw new EngineError('model-unavailable', '这个模型的密钥现在不由 Pi 运行。在设置的「模型」里改回来，或换一个模型')
     return { native: { provider: model.native, modelId: model.id }, model: `${model.provider}/${model.id}`, effort: model.efforts.includes(route.reasoningEffort) ? route.reasoningEffort : defaultEffort(model.efforts) ?? null }
   }
 

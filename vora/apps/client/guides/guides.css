@@ -1,0 +1,49 @@
+/* Sketches in the help cards. Every part is drawn once; a state only moves or fades it. */
+.guide * { transition: transform 480ms var(--vora-ease-enter), opacity 320ms ease-out, fill 320ms ease-out, stroke-dashoffset 480ms var(--vora-ease-enter); }
+.guide-line { fill: var(--vora-line); }
+.guide-strong { fill: var(--vora-line-strong); }
+.guide-on { fill: var(--vora-on-primary); opacity: .55; }
+.guide-user { fill: var(--vora-primary); }
+.guide-dot { fill: var(--vora-line-strong); }
+.guide-done { fill: var(--vora-success); }
+.guide-box { fill: var(--vora-control); }
+.guide-trace { fill: var(--vora-overlay); }
+.guide-field, .guide-card { fill: var(--vora-elevate); stroke: var(--vora-line); }
+.guide-caret, .guide-tick, .guide-link { fill: none; stroke: var(--vora-line-strong); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.guide-tick { stroke: var(--vora-canvas); }
+
+.guide-caret { transform: rotate(-90deg); transform-origin: 34px 62px; }
+.guide[data-guide="steps"]:not([data-state="folded"]) .guide-caret { transform: none; }
+.guide-item, .guide-trace, .guide-detail { opacity: 0; }
+.guide[data-guide="steps"]:not([data-state="folded"]) .guide-item, .guide[data-state="detailed"] .guide-trace, .guide[data-state="verbose"] :is(.guide-trace, .guide-detail) { opacity: 1; }
+.guide:is([data-state="compact"], [data-state="detailed"]) .guide-item[data-at="1"] { transform: translateY(20px); }
+.guide:is([data-state="compact"], [data-state="detailed"]) .guide-item[data-at="2"] { transform: translateY(40px); }
+.guide[data-state="verbose"] .guide-item[data-at="1"] { transform: translateY(34px); }
+.guide[data-state="verbose"] .guide-item[data-at="2"] { transform: translateY(68px); }
+.guide:is([data-state="compact"], [data-state="detailed"]) .guide-answer { transform: translateY(64px); }
+.guide[data-state="verbose"] .guide-answer { transform: translateY(104px); }
+
+.guide-end { opacity: 0; }
+.guide[data-state="queue"] .guide-end { opacity: 1; }
+.guide[data-state="queue"] .guide-message { transform: translate(4px, -34px); }
+.guide[data-state="steer"] .guide-rest { transform: translateY(32px); }
+.guide[data-state="steer"] .guide-message { transform: translate(4px, -81px); }
+
+.guide-guess, .guide-key { opacity: 0; }
+.guide:is([data-state="guess"], [data-state="taken"]) :is(.guide-guess, .guide-key) { opacity: 1; }
+.guide-cursor { fill: var(--vora-ink); }
+.guide[data-state="taken"] .guide-guess rect { fill: var(--vora-ink); }
+.guide[data-state="taken"] .guide-cursor { transform: translateX(138px); }
+.guide-cap { fill: var(--vora-control); stroke: var(--vora-line); }
+.guide-key text { fill: var(--vora-muted); font: 500 11px var(--vora-font); }
+.guide-key { transform-origin: 259px 141px; }
+.guide[data-state="taken"] .guide-key { transform: scale(.92); }
+.guide[data-state="taken"] .guide-cap { fill: var(--vora-overlay); }
+
+.guide-link { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.guide-knows { opacity: 0; }
+.guide[data-state="shared"] .guide-link { stroke-dashoffset: 0; }
+.guide[data-state="shared"] .guide-knows { opacity: 1; transition-delay: 320ms; }
+
+:root[data-motion="reduced"] .guide * { transition: none; }
+@media (prefers-reduced-motion: reduce) { .guide * { transition: none; } }

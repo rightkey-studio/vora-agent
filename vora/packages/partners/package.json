@@ -17,34 +17,8 @@
       "configSchema": {
         "fields": [
           {
-            "key": "agentRules",
-            "label": "通用任务规则",
-            "type": "textarea",
-            "default": "",
-            "emptyUsesDefault": true,
-            "contextRule": "agentRules",
-            "contextSlot": "main.rules",
-            "contextType": "rule",
-            "maxLength": 6000,
-            "rows": 4,
-            "group": "Vora 主任务"
-          },
-          {
-            "key": "recordDestination",
-            "label": "记录目的地与真实回执",
-            "type": "textarea",
-            "default": "",
-            "emptyUsesDefault": true,
-            "contextRule": "recordDestination",
-            "contextSlot": "main.rules",
-            "contextType": "rule",
-            "maxLength": 6000,
-            "rows": 4,
-            "group": "Vora 主任务"
-          },
-          {
             "key": "partnerPersona",
-            "label": "伙伴身份规则",
+            "label": "身份与边界",
             "type": "textarea",
             "default": "",
             "emptyUsesDefault": true,
@@ -54,11 +28,11 @@
             "maxLength": 1000,
             "rows": 4,
             "group": "所有伙伴",
-            "description": "每位伙伴怎样按自己的 SOUL 说话做事；各自的性格在伙伴设置的「性格」里改。"
+            "description": "伙伴是谁，哪些事要先问你"
           },
           {
             "key": "partnerMemory",
-            "label": "伙伴记忆规则",
+            "label": "记忆",
             "type": "textarea",
             "default": "",
             "emptyUsesDefault": true,
@@ -68,7 +42,35 @@
             "maxLength": 3000,
             "rows": 4,
             "group": "所有伙伴",
-            "description": "每位伙伴怎样维护自己的记忆、检索自己的历史；记忆内容在伙伴设置的「记忆」里看和改。"
+            "description": "什么时候记下来，怎么查以前的事"
+          },
+          {
+            "key": "agentRules",
+            "label": "做事方法",
+            "type": "textarea",
+            "default": "",
+            "emptyUsesDefault": true,
+            "contextRule": "agentRules",
+            "contextSlot": "main.rules",
+            "contextType": "rule",
+            "maxLength": 6000,
+            "rows": 4,
+            "group": "Vora",
+            "description": "中断后接着做，按真实结果汇报"
+          },
+          {
+            "key": "recordDestination",
+            "label": "记录去向",
+            "type": "textarea",
+            "default": "",
+            "emptyUsesDefault": true,
+            "contextRule": "recordDestination",
+            "contextSlot": "main.rules",
+            "contextType": "rule",
+            "maxLength": 6000,
+            "rows": 4,
+            "group": "Vora",
+            "description": "让它记的事，算待办还是算记忆"
           }
         ]
       },

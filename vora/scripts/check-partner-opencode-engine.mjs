@@ -287,7 +287,7 @@ try {
   assert.deepEqual((await engine.catalog()).failures.map(row => [row.id, row.code]), [['opencode', 'signed-out']])
   rmSync(join(home, 'empty'))
   const old = new OpencodeEngine({ binaryPath: engine.binaryPath, dataDir: join(isolation.root, 'old-data'), env: { ...env, OC_STUB_VERSION: '1.18.3' } })
-  assert.deepEqual((await old.catalog()).failures.map(row => [row.code, row.action]), [['outdated', '在设置的「模型供应商」里更新后再打开']])
+  assert.deepEqual((await old.catalog()).failures.map(row => [row.code, row.action]), [['outdated', '在设置的「模型」里更新后再打开']])
   await old.shutdown()
 
   // ── an idle session lets its process go and is resumed; one with work in the background keeps it ──

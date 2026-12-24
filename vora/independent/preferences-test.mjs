@@ -19,7 +19,6 @@ async function verify({ request }, root, mode, ctx) {
   if (mode === 'seed') {
     assert((await call('changes')).length)
     assert((await call('plugins')).plugins.some(item => item.id === 'assistant'))
-    assert((await call('context/preview')).ok)
     assert((await call('preset/read', { id: 'ptc' })).content)
     await call('preset/default', { id: 'ptc' })
     const saved = await call('key', { key: fixture })

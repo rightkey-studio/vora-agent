@@ -1,61 +1,63 @@
-import { Appearance } from './appearance/index.jsx'
-import { General } from './general/index.jsx'
-import { Personalization, Changes } from './preferences/index.jsx'
-import { Plugins } from './plugins/index.jsx'
-import { Models } from './models/index.jsx'
-import { Connectors } from './connectors/index.jsx'
-import { Remote } from './remote/index.jsx'
-import { ExecutionSettings } from './execution/index.jsx'
-import { ArchivedSettings } from './projects/ArchivedSettings.jsx'
-/** Shell-owned preferences, using the Hub category rail and setting rows. */
-import { AccountSettings } from './account/index.jsx'
+/** Shell-owned preferences: a grouped category rail beside the pages of setting rows (DESIGN.md §6.7). */
 import React, { useRef, useState } from 'react'
 import { Button, Dialog, ScrollArea, Select, Tooltip } from '../../packages/ui/index.jsx'
 import { SettingRow, Switch } from '../../packages/ui/settings.jsx'
 import { Icon } from '../../packages/icons/index.jsx'
+import { AccountSettings } from './account/index.jsx'
+import { Appearance } from './appearance/index.jsx'
+import { Connectors } from './connectors/index.jsx'
+import { Conversation, General } from './general/index.jsx'
+import { ExecutionSettings } from './execution/index.jsx'
+import { Models } from './models/index.jsx'
+import { Personalization, Changes } from './preferences/index.jsx'
+import { Plugins } from './plugins/index.jsx'
+import { WorkModes } from './plugins/WorkModes.jsx'
+import { ArchivedSettings } from './projects/ArchivedSettings.jsx'
+import { Remote } from './remote/index.jsx'
 
-const sections = { general: 'settings', appearance: 'paint', personal: 'sparkles', providers: 'aiChip', connectors: 'link', remote: 'phone', voice: 'mic', archived: 'folder', changes: 'history', plugins: 'puzzle' }
+// The app itself, what the agents work with, the ways in from outside, and what is only looked up.
+const sections = [
+  ['groupApp', { general: 'settings', appearance: 'paint', conversation: 'chat' }],
+  ['groupAgent', { personal: 'account', providers: 'model', connectors: 'link', plugins: 'sliders' }],
+  ['groupDevice', { remote: 'phone', voice: 'mic' }],
+  [null, { changes: 'history', archived: 'archive' }],
+]
 
 /** @param {object} props Controlled dialog, application preferences and callbacks. */
 export function Settings({ t, open, setOpen, tab, setTab, preferences, update, notify, refreshPlugins }) {
   const { lang } = preferences
-  const [opening, setOpening] = useState(false)
-  async function openDocument() {
-    setOpening(true)
-    try { await window.vora.request('desktop/openSettingsDocument', {}) }
-    catch (error) { notify(error.code === 'access-denied' ? t.documentDenied : t.documentFailed) }
-    finally { setOpening(false) }
-  }
-  return <Dialog className="preferences" closeLabel={t.dismiss} title={t.settings} open={open} onOpenChange={setOpen}
-    headerAction={<Button id="open-settings-document" size="sm" busy={opening} onClick={openDocument}>{t.openDocument}</Button>}>
+  return <Dialog className="preferences" closeLabel={t.dismiss} title={t.settings} open={open} onOpenChange={setOpen}>
     <div className="preferences-body">
-      <nav aria-label={t.settings}>{Object.entries(sections).map(([id, icon]) =>
-        <Button key={id} id={id + '-tab'} variant="ghost" aria-pressed={tab === id} onClick={() => setTab(id)}>
-          <Icon name={icon} size={16} absoluteStrokeWidth={false} /><span>{t[id]}</span>
-        </Button>)}</nav>
+      <nav aria-label={t.settings}>{sections.map(([group, pages]) => <div key={group} role="group" aria-label={group ? t[group] : undefined}>
+        {group && <span aria-hidden="true">{t[group]}</span>}
+        {Object.entries(pages).map(([id, icon]) =>
+          <Button key={id} id={id + '-tab'} variant="ghost" aria-pressed={tab === id} onClick={() => setTab(id)}>
+            <Icon name={icon} size={16} absoluteStrokeWidth={false} /><span>{t[id]}</span>
+          </Button>)}
+      </div>)}</nav>
       <ScrollArea className="pref-content">
         {tab === 'general' && <>
           <AccountSettings close={() => setOpen(false)} />
-          <ExecutionSettings {...{ lang, notify }} section="permission" />
           <SettingRow label={t.language}><Select id="language" aria-label={t.language} value={preferences.lang}
             options={[{ value: 'zh', label: '中文' }, { value: 'en', label: 'English' }]}
             onValueChange={lang => update({ lang })} /></SettingRow>
-          <General {...{ lang, preferences, update, notify }} />
-          <ExecutionSettings {...{ lang, notify }} section="log" />
+          <General {...{ lang, preferences, update }} />
         </>}
         {tab === 'appearance' && <Appearance {...{ lang, preferences, update, notify }} />}
+        {tab === 'conversation' && <Conversation {...{ lang, preferences, update }} />}
         {tab === 'personal' && <Personalization {...{ lang, notify }} />}
         {tab === 'providers' && <Models {...{ lang, notify }} />}
         {tab === 'connectors' && <Connectors {...{ lang, notify }} close={() => setOpen(false)} />}
+        {tab === 'plugins' && <Plugins {...{ lang, notify }} onChange={refreshPlugins}>
+          <WorkModes {...{ lang, notify }} />
+          <ExecutionSettings {...{ lang, notify }} />
+        </Plugins>}
         {tab === 'remote' && <Remote {...{ lang, notify }} close={() => setOpen(false)} />}
-        {tab === 'archived' && <ArchivedSettings {...{ lang, notify }} />}
-        {tab === 'changes' && <Changes {...{ lang, notify }} />}
         {tab === 'voice' && <SettingRow label={t.voice} hint={t.voiceHint}>
           <Switch label={t.voice} checked={false} disabled reason={t.soon} />
         </SettingRow>}
-        {tab === 'plugins' && <Plugins {...{ lang, notify }} onChange={refreshPlugins}>
-          <ExecutionSettings {...{ lang, notify }} section="plugins" />
-        </Plugins>}
+        {tab === 'changes' && <Changes {...{ lang, notify }} />}
+        {tab === 'archived' && <ArchivedSettings {...{ lang, notify }} />}
       </ScrollArea>
     </div>
   </Dialog>

@@ -1,4 +1,4 @@
-/* The Hub form keeps its own field parts; its page follows the settings rows. */
+/* The changelog keeps the Hub's own parts; its page follows the settings rows. */
 .pref-hub { max-width:none; gap:0 }
 .pref-about .project-field { padding:12px 0 }
 .pref-about .project-field > span { font-weight:400 }
@@ -6,13 +6,6 @@
 .pref-learned ul { display:flex; flex-direction:column; gap:8px; margin:0; padding:12px 0; list-style:none }
 .pref-learned li { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:4px 8px }
 .pref-learned textarea.vora-input { field-sizing:content; min-height:40px; padding-block:9px; line-height:20px; resize:none }
-.pref-hub .dshp-card .dshp-row-name { font-weight:600 }
-.pref-hub .dshp-card { border-bottom:0 }
-.pref-hub .dshp-card-body { padding-bottom:0 }
-.pref-hub .dshp-textarea { border-color:var(--vora-line) }
-.pref-hub .dshp-textarea:is(:hover,:focus) { border-color:var(--vora-line-strong) }
+.pref-rules textarea.vora-input { field-sizing:content; min-height:120px; max-height:360px; padding-block:10px; line-height:1.6; resize:none }
 .pref-hub .dshp-update { padding:12px 0; border-bottom:1px solid var(--vora-edge-inner) }
 .pref-hub .dshp-update-actions .vora-button { min-height:32px; padding:0 12px; border-radius:var(--vora-radius-button) }
-.pref-preset-text { margin:0; color:var(--vora-muted); line-height:1.5; overflow-wrap:anywhere }
-.pref-preset-text[data-tone=error] { color:var(--vora-error) }
-.pref-mode-source { white-space:pre-wrap; overflow-wrap:anywhere; overflow:auto; max-height:60vh; font:var(--vora-caption)/1.5 var(--vora-font-mono) }

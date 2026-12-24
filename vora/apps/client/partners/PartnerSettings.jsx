@@ -5,7 +5,7 @@ import { Icon } from '../../../packages/icons/index.jsx'
 import { engineName } from '../../../packages/partners/ui/composer-tools.js'
 import { ABOUT, ABOUT_MAX, SOUL_HINT, Capabilities, EffortSelect, EngineSelect, Identity, ModelSelect, SavedText, newProject, reason, useConnectorList, useEfforts, useProjects, useRead, useSavedText } from './parts.jsx'
 
-const PAGES = [['profile', '资料', 'user'], ['environment', '环境', 'folder'], ['capabilities', '能力', 'puzzle'], ['model', '模型', 'aiChip'],
+const PAGES = [['profile', '资料', 'user'], ['environment', '环境', 'folder'], ['capabilities', '能力', 'puzzle'], ['model', '模型', 'model'],
   ['memory', '记忆', 'memory'], ['history', '历史检索', 'history'], ['advanced', '高级', 'sliders']]
 const MEMORY_TYPES = { user: '关于你', feedback: '你的要求', project: '项目', reference: '参考', digest: '归档' }
 

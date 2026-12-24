@@ -13,8 +13,8 @@ const MODELS_FILE = 'models.json'
 // One provider can list hundreds of models.
 const MODELS_LIMIT = 4 * 1024 * 1024
 const QUICK_MODEL_RE = /flash|haiku|mini|nano|lite|fast/i
-const SIGN_IN_ACTION = '在设置的「模型供应商」里登录后再打开'
-const UPDATE_ACTION = '在设置的「模型供应商」里更新后再打开'
+const SIGN_IN_ACTION = '在设置的「模型」里登录后再打开'
+const UPDATE_ACTION = '在设置的「模型」里更新后再打开'
 
 /**
  * A subclass gives `id`, `source` (its name for the user), `createSession(spec)`

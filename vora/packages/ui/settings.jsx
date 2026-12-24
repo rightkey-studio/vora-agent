@@ -9,12 +9,15 @@ import './settings.css'
 
 const classes = (...values) => values.filter(Boolean).join(' ')
 
-/** @param {object} props `title` names the group, `help` explains it behind a question mark, `hint` is one line under it and `action` sits at the right of the title. */
+// A plain explanation goes into a tooltip; a `Guide` brings its own question mark.
+const Help = ({ label, children }) => typeof children === 'string' ? <HelpTip label={label}>{children}</HelpTip> : children || null
+
+/** @param {object} props `title` names the group, `help` explains it behind a question mark (text, or a `Guide`), `hint` is one line under it and `action` sits at the right of the title. */
 export function SettingGroup({ title, help, hint, action, className, children, ...props }) {
   const id = useId()
   return <section className={classes('setting-group', className)} aria-labelledby={title ? id : undefined} {...props}>
     {title && <header>
-      <div><div className="setting-group-title"><h3 id={id}>{title}</h3>{help && <HelpTip label={title}>{help}</HelpTip>}</div>{hint && <small>{hint}</small>}</div>
+      <div><div className="setting-group-title"><h3 id={id}>{title}</h3><Help label={title}>{help}</Help></div>{hint && <small>{hint}</small>}</div>
       {action && <div className="setting-group-action">{action}</div>}
     </header>}
     {children}
@@ -22,12 +25,12 @@ export function SettingGroup({ title, help, hint, action, className, children, .
 }
 
 /**
- * @param {object} props `reset` restores this one value: a function while it is customised, otherwise empty. The button
+ * @param {object} props `help` explains the label behind a question mark (text, or a `Guide`). `reset` restores this one value: a function while it is customised, otherwise empty. The button
  * appears before the control, so the control never moves.
  */
-export function SettingRow({ label, hint, error, reset, resetLabel, badge, className, children, ...props }) {
+export function SettingRow({ label, help, hint, error, reset, resetLabel, badge, className, children, ...props }) {
   return <div className={classes('setting-row', className)} {...props}>
-    <div className="setting-text"><span>{label}{badge && <i className="setting-badge">{badge}</i>}</span>
+    <div className="setting-text"><span>{label}{badge && <i className="setting-badge">{badge}</i>}<Help label={label}>{help}</Help></span>
       {hint && <small>{hint}</small>}
       {error && <small role="alert" data-tone="error">{error}</small>}
     </div>

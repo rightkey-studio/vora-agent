@@ -54,11 +54,6 @@ export function createPreferences({ ctx, runtime, partners }) {
     switch (operation) {
       case 'preferences/plugins': return hub(ctx, signal)
       case 'preferences/configure': return hub(ctx, signal, { action: 'save-config', ...payload })
-      case 'preferences/context/preview':
-      case 'preferences/context/usage': {
-        if (!partners?.context) throw failure('request-failed')
-        return { ok: true, value: await partners.context.dispatch(operation.slice('preferences/'.length), payload) }
-      }
       case 'preferences/changes': return readChangelog()
       case 'preferences/presets': return presets.remoteExportList()
       case 'preferences/preset/read': return presets.readDocument(id)

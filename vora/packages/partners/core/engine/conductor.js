@@ -568,7 +568,7 @@ export class PartnerConductor {
     const engine = this.engine(route.engine)
     if (!route.model) {
       const catalog = await engine.catalog()
-      if (!catalog.fallback) throw new PartnerError('model-unavailable', '还没有可用的模型：先在输入框下方选一个模型，或到设置 · 模型供应商添加')
+      if (!catalog.fallback) throw new PartnerError('model-unavailable', '还没有可用的模型：先在输入框下方选一个模型，或到设置的「模型」里添加')
     }
     const content = this.inputContent(chatId, sessionId, { text, images, files, quote, voice })
     const { duplicate } = this.registry.enqueueInput(sessionId, { clientId, content, timeZone: zone })

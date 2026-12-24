@@ -24,3 +24,6 @@
 .vora-plugins .builtin-note[data-tone=error] { color:var(--vora-error); }
 .vora-plugins .builtin-jump { color:var(--vora-ink); }
 @media (prefers-reduced-motion: reduce) { .vora-plugins .builtin-chevron { transition:none; } }
+.work-mode-text { margin:0; color:var(--vora-muted); line-height:1.5; overflow-wrap:anywhere }
+.work-mode-text[data-tone=error] { color:var(--vora-error) }
+.work-mode-source { white-space:pre-wrap; overflow-wrap:anywhere; overflow:auto; max-height:60vh; font:var(--vora-caption)/1.5 var(--vora-font-mono) }
