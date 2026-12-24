@@ -2,16 +2,16 @@
  * Independent Vora Agent desktop auto-updater.
  *
  * Zero-npm-dependency module suitable for running directly inside packaged `app.asar`:
- * - Manual installer download when this copy cannot replace itself (unsigned macOS KB-278, location, repeated failures)
+ * - Manual installer download when this copy cannot replace itself (location, repeated failures)
  * - `minimumVersion` from the feed, remembered across launches, marks the running version as no longer usable
  * - Active-task update lock that refuses cutover while tasks, approvals, or uploads are active
- * - Reads the per-platform, per-architecture JSON manifest (./update-manifest.mjs)
- * - Atomic download staging with size, SHA-256 and optional signature verification
+ * - Reads the per-platform, per-architecture JSON manifest (./update-manifest.mjs) and follows it only when signed by us
+ * - Downloads that continue where they stopped, across launches, and are staged only after size and SHA-256 match
  * - Interrupted-download and corrupt-file recovery
  * - Journaled cutover and safe rollback when installation fails
  */
 import { createHash, randomUUID } from 'node:crypto'
-import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { request as httpRequest } from 'node:http'
 import { request as httpsRequest } from 'node:https'
 import { basename, join } from 'node:path'
@@ -21,29 +21,18 @@ import {
   PRODUCT_RELEASES_URL,
   PRODUCT_UPDATE_FEED_OVERRIDE_ENV,
   PRODUCT_UPDATE_FEED_URL,
+  PRODUCT_UPDATE_PUBLIC_KEY,
 } from '../../independent/brand.mjs'
 import { renameWithRetry } from './rename.mjs'
-import { compareVersions, parseUpdateManifest, updateManifestName } from './update-manifest.mjs'
+import { compareVersions, MEDIA_TYPES, parseUpdateManifest, updateManifestName, verifyUpdateManifest } from './update-manifest.mjs'
 
 const VERSION = /^\d+\.\d+\.\d+$/u
 const REMOVE_OPTIONS = Object.freeze({ recursive: true, force: true, maxRetries: 4, retryDelay: 100 })
 const MAX_MANIFEST_BYTES = 256 * 1024
 const DEFAULT_TIMEOUT_MS = 30_000
 const MAX_REDIRECTS = 5
-
-/**
- * Determine whether an unsigned macOS build must open the release page instead of updating in place.
- * Squirrel.Mac rejects updates whose code signature does not satisfy the running ad-hoc cdhash (KB-278).
- * @param {unknown} manifest Packaged `package.json` metadata (`voraUnsigned` set by builder-config).
- * @param {NodeJS.Platform} platform Running OS platform.
- * @param {string} version Target release version.
- * @returns {string | undefined} Release page URL for manual download, or undefined for in-app update.
- */
-export function manualInstallerPage(manifest, platform, version) {
-  if (platform !== 'darwin') return undefined
-  if (manifest === null || typeof manifest !== 'object' || manifest.voraUnsigned !== true) return undefined
-  return releasePage(version)
-}
+/** A partial download, named after the SHA-256 of the file it will become so a later attempt can continue it. */
+const RESUMABLE_PART = /^incoming-([0-9a-f]{64})\.part$/u
 
 /**
  * Validate and normalize an update feed URL to http(s) with a trailing slash.
@@ -113,18 +102,19 @@ export function createUpdateLock() {
 }
 
 /**
- * Simple HTTP(S) GET returning a readable 200 response stream with redirect and timeout guards.
+ * Simple HTTP(S) GET returning a readable response stream with redirect and timeout guards.
  * @param {string} url
- * @param {{ timeoutMs?: number, redirects?: number }} [options]
+ * @param {{ offset?: number, timeoutMs?: number, redirects?: number }} [options] `offset` asks for the file from that
+ *   byte on; a server that honors it answers 206 on the stream's `statusCode`, any other sends the whole file with 200.
  */
-export async function defaultFetchStream(url, { timeoutMs = DEFAULT_TIMEOUT_MS, redirects = MAX_REDIRECTS } = {}) {
+export async function defaultFetchStream(url, { offset = 0, timeoutMs = DEFAULT_TIMEOUT_MS, redirects = MAX_REDIRECTS } = {}) {
   const target = new URL(url)
   if (target.protocol !== 'https:' && target.protocol !== 'http:') {
     throw new Error(`updater: unsupported protocol for ${url}`)
   }
   return new Promise((resolve, reject) => {
     const requestFn = target.protocol === 'https:' ? httpsRequest : httpRequest
-    const req = requestFn(target, { headers: { 'cache-control': 'no-cache' } }, res => {
+    const req = requestFn(target, { headers: { 'cache-control': 'no-cache', ...(offset > 0 && { range: `bytes=${offset}-` }) } }, res => {
       const status = res.statusCode ?? 0
       const location = res.headers.location
       if (status >= 300 && status < 400 && location) {
@@ -134,9 +124,10 @@ export async function defaultFetchStream(url, { timeoutMs = DEFAULT_TIMEOUT_MS, 
         if (target.protocol === 'https:' && next.protocol !== 'https:') {
           return reject(new Error(`updater: refusing https->http downgrade for ${url}`))
         }
-        return resolve(defaultFetchStream(next.href, { timeoutMs, redirects: redirects - 1 }))
+        return resolve(defaultFetchStream(next.href, { offset, timeoutMs, redirects: redirects - 1 }))
       }
-      if (status !== 200) {
+      const continued = offset > 0 && status === 206 && res.headers['content-range']?.startsWith(`bytes ${offset}-`)
+      if (status !== 200 && !continued) {
         res.resume()
         return reject(new Error(`updater: ${target.href} returned HTTP ${status}`))
       }
@@ -205,13 +196,13 @@ export const MAX_INSTALL_FAILURES = 3
  * Create the independent desktop auto-updater controller.
  * @param {{
  *   currentVersion: string,
- *   manifest?: Record<string, unknown>,
  *   platform?: NodeJS.Platform,
  *   arch?: string,
  *   stagingDir: string,
  *   feedUrl?: string,
+ *   publicKey?: string,
  *   lock?: ReturnType<typeof createUpdateLock>,
- *   fetchStream?: (url: string) => Promise<AsyncIterable<Buffer>>,
+ *   fetchStream?: (url: string, options?: { offset?: number }) => Promise<AsyncIterable<Buffer>>,
  *   verifySignature?: (filePath: string, info: object) => Promise<boolean> | boolean,
  *   applyInstall?: (payload: { filePath: string, version: string, manifest: object }) => Promise<void> | void,
  *   rollbackInstall?: (payload: { previousVersion: string, failedVersion: string, reason: string }) => Promise<void> | void,
@@ -225,10 +216,10 @@ export const MAX_INSTALL_FAILURES = 3
 export function createDesktopUpdater(options) {
   const {
     currentVersion,
-    manifest = {},
     platform = process.platform,
     arch = process.arch,
     stagingDir,
+    publicKey = PRODUCT_UPDATE_PUBLIC_KEY,
     lock = createUpdateLock(),
     fetchStream = defaultFetchStream,
     verifySignature = async () => true,
@@ -269,6 +260,8 @@ export function createDesktopUpdater(options) {
     received: 0,
     total: 0,
     stagedFile: null,
+    changes: [],
+    media: null,
     error: '',
     errorCode: null,
   }
@@ -288,11 +281,20 @@ export function createDesktopUpdater(options) {
     })
   }
 
-  function cleanOrphanedTempEntries() {
+  const partOf = sha256 => join(stagingDir, `incoming-${sha256}.part`)
+
+  /**
+   * Remove what an interrupted run left behind.
+   * @param {string} [offered] SHA-256 of the package the feed offers; partial downloads of any other are dropped.
+   *   Without it, before the feed is read, every partial download that could still be continued stays.
+   */
+  function cleanOrphanedTempEntries(offered) {
     if (!existsSync(stagingDir)) return 0
     let removed = 0
     for (const entry of readdirSync(stagingDir)) {
-      if ((entry.startsWith('incoming-') && entry.endsWith('.part')) || entry.startsWith('staged-next-')) {
+      const part = RESUMABLE_PART.exec(entry)
+      if (part ? offered !== undefined && part[1] !== offered
+        : (entry.startsWith('incoming-') && entry.endsWith('.part')) || entry.startsWith('staged-next-')) {
         rmSync(join(stagingDir, entry), REMOVE_OPTIONS)
         removed++
       }
@@ -302,7 +304,6 @@ export function createDesktopUpdater(options) {
 
   /** Why this copy must take the installer instead of replacing itself, or undefined. */
   function manualReason() {
-    if (manualInstallerPage(manifest, platform, currentVersion)) return 'unsigned'
     const journal = readJsonSafe(journalPath)
     if (journal?.state === 'install-failed' || journal?.state === 'rolled-back') {
       if (journal.rolledBack === true || (Number.isSafeInteger(journal.failures) && journal.failures >= MAX_INSTALL_FAILURES)) return 'install-failed'
@@ -313,6 +314,14 @@ export function createDesktopUpdater(options) {
   function readStaged() {
     const meta = readJsonSafe(stagedManifestPath)
     return meta?.file !== undefined && isSafeFilename(meta.file) && typeof meta.version === 'string' ? meta : null
+  }
+
+  /** The staged version's highlight clip, or null when it has none. */
+  function stagedMedia() {
+    const media = readStaged()?.media
+    if (!isSafeFilename(media?.file) || !Object.values(MEDIA_TYPES).includes(media.type)) return null
+    const path = join(stagedDir, media.file)
+    return existsSync(path) ? { path, type: media.type } : null
   }
 
   /**
@@ -376,12 +385,14 @@ export function createDesktopUpdater(options) {
   }
 
   /**
-   * Read and validate this platform and architecture's update manifest without changing state.
+   * Read this platform and architecture's update manifest, check its signature and fields, without changing state.
    * @returns {Promise<ReturnType<typeof parseUpdateManifest>>}
    */
   async function readFeed() {
     const stream = await fetchStream(new URL(updateManifestName(platform, arch), resolvedFeed).href)
-    return parseUpdateManifest(await readStreamText(stream))
+    const text = await readStreamText(stream)
+    verifyUpdateManifest(text, publicKey)
+    return parseUpdateManifest(text)
   }
 
   /**
@@ -400,8 +411,10 @@ export function createDesktopUpdater(options) {
       return snapshot()
     }
     availableMeta = meta
+    cleanOrphanedTempEntries(meta.package.sha256)
     writeJsonAtomic(feedPath, { version: meta.version, minimumVersion: meta.minimumVersion, checkedAt: new Date().toISOString() })
-    const feedState = { availableVersion: meta.version, minimumVersion: meta.minimumVersion, required: required(meta.minimumVersion) }
+    const feedState = { availableVersion: meta.version, minimumVersion: meta.minimumVersion, required: required(meta.minimumVersion),
+      changes: meta.changes.filter(entry => compareVersions(entry.version, currentVersion) > 0), media: null }
 
     const staged = readStaged()
     if (staged && staged.version !== meta.version) {
@@ -420,7 +433,7 @@ export function createDesktopUpdater(options) {
     if (staged?.version === meta.version) {
       const stagedPath = join(stagedDir, staged.file)
       if (verifyFileDigests(stagedPath, staged).ok) {
-        updateState({ ...feedState, phase: 'verified', manualUrl: null, manualReason: null, stagedFile: stagedPath, received: staged.size, total: staged.size })
+        updateState({ ...feedState, phase: 'verified', manualUrl: null, manualReason: null, stagedFile: stagedPath, media: stagedMedia(), received: staged.size, total: staged.size })
         return snapshot()
       }
     }
@@ -429,8 +442,39 @@ export function createDesktopUpdater(options) {
   }
 
   /**
-   * Download and verify the version the last check found. Aborting `signal` stops the download and leaves
-   * nothing staged.
+   * Download the version's highlight clip next to the staged package. The update does not depend on it: without one,
+   * or when it cannot be fetched, the card shows text only.
+   * @returns {Promise<{ file: string, type: string } | undefined>} What the staged manifest records.
+   */
+  async function downloadMedia(media, directory) {
+    if (media === null) return undefined
+    const extension = Object.keys(MEDIA_TYPES).find(key => MEDIA_TYPES[key] === media.type)
+    const file = `highlight.${extension}`
+    const path = join(directory, file)
+    try {
+      const url = new URL(media.url, resolvedFeed)
+      if (feedOrigin.protocol === 'https:' && url.protocol !== 'https:') throw new Error(`refusing ${url.protocol} media`)
+      let received = 0
+      const limit = new Transform({
+        transform(chunk, _enc, done) {
+          received += chunk.length
+          done(received > media.size ? new Error('media exceeded expected size') : null, chunk)
+        },
+      })
+      await pipeline(await fetchStream(url.href), limit, createWriteStream(path, { mode: 0o600 }))
+      const check = verifyFileDigests(path, media)
+      if (!check.ok) throw new Error(check.reason)
+      return { file, type: media.type }
+    } catch (error) {
+      console.warn('updater: highlight clip skipped', error)
+      rmSync(path, REMOVE_OPTIONS)
+      return undefined
+    }
+  }
+
+  /**
+   * Download and verify the version the last check found, continuing an earlier partial download of the same file.
+   * Aborting `signal` or losing the connection stages nothing and keeps the bytes received for the next attempt.
    * @param {{ signal?: AbortSignal }} [options]
    */
   async function downloadUpdate({ signal } = {}) {
@@ -443,7 +487,7 @@ export function createDesktopUpdater(options) {
     }
 
     mkdirSync(stagingDir, { recursive: true, mode: 0o700 })
-    cleanOrphanedTempEntries()
+    cleanOrphanedTempEntries(meta.sha256)
 
     const downloadTarget = new URL(meta.url, resolvedFeed)
     if (downloadTarget.protocol !== 'https:' && downloadTarget.protocol !== 'http:') {
@@ -466,34 +510,45 @@ export function createDesktopUpdater(options) {
       const existingPath = join(stagedDir, filename)
       const check = verifyFileDigests(existingPath, meta)
       if (check.ok && await verifySignature(existingPath, meta)) {
-        updateState({ phase: 'verified', stagedFile: existingPath, received: check.size, total: check.size, error: '', errorCode: null })
+        updateState({ phase: 'verified', stagedFile: existingPath, media: stagedMedia(), received: check.size, total: check.size, error: '', errorCode: null })
         return snapshot()
       }
       rmSync(stagedDir, REMOVE_OPTIONS)
     }
 
-    const partPath = join(stagingDir, `incoming-${randomUUID()}.part`)
-    updateState({ phase: 'downloading', received: 0, total: meta.size, error: '', errorCode: null })
-
-    const sha256Hash = createHash('sha256')
-    let received = 0
+    const partPath = partOf(meta.sha256)
+    let sha256Hash = createHash('sha256')
+    let received = existsSync(partPath) ? statSync(partPath).size : 0
+    if (received > meta.size) {
+      rmSync(partPath, REMOVE_OPTIONS)
+      received = 0
+    }
+    updateState({ phase: 'downloading', received, total: meta.size, error: '', errorCode: null })
 
     try {
-      const stream = await fetchStream(downloadTarget.href)
-      const meter = new Transform({
-        transform(chunk, _enc, done) {
-          received += chunk.length
-          if (received > meta.size) {
-            return done(Object.assign(new Error('updater: download exceeded expected size'), { code: 'DOWNLOAD_OVERSIZED' }))
-          }
-          sha256Hash.update(chunk)
-          updateState({ received })
-          done(null, chunk)
-        },
-      })
-      await pipeline(stream, meter, createWriteStream(partPath, { mode: 0o600 }), ...(signal ? [{ signal }] : []))
+      if (received > 0) for await (const chunk of createReadStream(partPath)) sha256Hash.update(chunk)
+      if (received < meta.size) {
+        const stream = await fetchStream(downloadTarget.href, { offset: received })
+        const continued = received > 0 && stream.statusCode === 206
+        if (!continued) {
+          sha256Hash = createHash('sha256')
+          received = 0
+        }
+        const meter = new Transform({
+          transform(chunk, _enc, done) {
+            received += chunk.length
+            if (received > meta.size) {
+              return done(Object.assign(new Error('updater: download exceeded expected size'), { code: 'DOWNLOAD_OVERSIZED' }))
+            }
+            sha256Hash.update(chunk)
+            updateState({ received })
+            done(null, chunk)
+          },
+        })
+        await pipeline(stream, meter, createWriteStream(partPath, { mode: 0o600, flags: continued ? 'a' : 'w' }), ...(signal ? [{ signal }] : []))
+      }
     } catch (error) {
-      rmSync(partPath, REMOVE_OPTIONS)
+      if (error.code === 'DOWNLOAD_OVERSIZED') rmSync(partPath, REMOVE_OPTIONS)
       updateState({
         phase: 'error',
         error: error.message,
@@ -503,7 +558,6 @@ export function createDesktopUpdater(options) {
     }
 
     if (received !== meta.size) {
-      rmSync(partPath, REMOVE_OPTIONS)
       updateState({
         phase: 'error',
         error: `updater: interrupted download (${received} of ${meta.size} bytes)`,
@@ -543,18 +597,20 @@ export function createDesktopUpdater(options) {
     mkdirSync(nextStagedDir, { mode: 0o700 })
     const stagedArtifact = join(nextStagedDir, filename)
     renameWithRetry(partPath, stagedArtifact)
+    const media = await downloadMedia(availableMeta.media, nextStagedDir)
     writeJsonAtomic(join(nextStagedDir, 'manifest.json'), {
       version: meta.version,
       file: filename,
       size: received,
       sha256: actual256,
+      ...(media && { media }),
     })
     rmSync(stagedDir, REMOVE_OPTIONS)
     renameWithRetry(nextStagedDir, stagedDir)
 
     const finalPath = join(stagedDir, filename)
     writeJournal({ state: 'staged', version: meta.version, file: filename, sha256: actual256 })
-    updateState({ phase: 'verified', stagedFile: finalPath, received, total: received, error: '', errorCode: null })
+    updateState({ phase: 'verified', stagedFile: finalPath, media: stagedMedia(), received, total: received, error: '', errorCode: null })
     return snapshot()
   }
 
@@ -624,6 +680,8 @@ export function createDesktopUpdater(options) {
       const failures = readJsonSafe(journalPath)?.failures
       writeJournal({ state: 'rolled-back', version: stagedMeta.version, reason: error.message, failures: (Number.isSafeInteger(failures) ? failures : 0) + 1 })
       updateState({ phase: 'rolled-back', error: error.message, errorCode: 'INSTALL_ROLLED_BACK' })
+      const blocked = manualReason()
+      if (blocked) updateState({ phase: 'manual-required', manualUrl: releasePage(stagedMeta.version), manualReason: blocked })
       return { ok: false, status: 'rolled-back', version: stagedMeta.version, error: error.message }
     }
   }

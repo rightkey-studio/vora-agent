@@ -166,7 +166,7 @@ export function copyAppSources(appDir) {
   for (const name of ['changelog.js', 'config-patch.js']) {
     copyFileSync(join(VORA_ROOT, 'packages', 'dsh-hub', 'dsh', name), join(appDir, 'packages', 'dsh-hub', 'dsh', name))
   }
-  cpSync(join(VORA_ROOT, 'packages', 'dsh-hub', 'changelog'), join(appDir, 'packages', 'dsh-hub', 'changelog'), { recursive: true })
+  cpSync(join(VORA_ROOT, 'packages', 'dsh-hub', 'changelog'), join(appDir, 'packages', 'dsh-hub', 'changelog'), { recursive: true, filter: file => basename(file) !== 'media' })
   const contentSrc = join(VORA_ROOT, 'packages', 'app-content')
   const excludedContentDirs = new Set(['native', 'resolver', 'ui'])
   cpSync(contentSrc, join(appDir, 'packages', 'app-content'), {

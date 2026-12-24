@@ -23,8 +23,8 @@ import { pageScheme } from './local-page.mjs'
 import { installMenu, messages } from './menu.mjs'
 import { createRemote } from './remote/index.mjs'
 import { createLoginItem, findBattery } from './remote/power.mjs'
-import { bounds, entry, failure, isOpenLink, resource } from './security.mjs'
-import { createUpdateService } from './update-service.mjs'
+import { bounds, entry, failure, isOpenLink, resource, updateMedia } from './security.mjs'
+import { createUpdateService, UPDATE_MEDIA_PATH } from './update-service.mjs'
 import { createDesktopUpdater, createUpdateLock } from './updater.mjs'
 
 const testDirectory = process.env.VORA_DESKTOP_TEST
@@ -280,7 +280,6 @@ async function relaunch() {
 async function prepareUpdates() {
   const updater = createDesktopUpdater({
     currentVersion: shellVersion,
-    manifest: appManifest,
     stagingDir: updateDir,
     lock: updateLock,
     installBlocker: () => macApp ? macInstallBlocker(macApp) : 'unsupported',
@@ -324,7 +323,8 @@ function createWindow() {
   partition.setPermissionCheckHandler((_owner, permission) => permitted(permission))
   partition.setDevicePermissionHandler(() => false)
   partition.on('will-download', event => event.preventDefault())
-  partition.protocol.handle('vora-ui', request => resource(client, workspace, request, { request: (operation, ...rest) =>
+  partition.protocol.handle('vora-ui', request => new URL(request.url).pathname === UPDATE_MEDIA_PATH
+    ? updateMedia(updates?.media(), request) : resource(client, workspace, request, { request: (operation, ...rest) =>
     operation.startsWith('canvas/') ? canvas(operation, ...rest) : supervisor.request(operation, ...rest) }))
   const winDark = nativeTheme.shouldUseDarkColors
   const primary = new BrowserWindow({
@@ -446,7 +446,11 @@ async function start() {
       console.error('desktop: launch health marker failed', error)
     }
   }
-  if (app.isPackaged || process.env[PRODUCT_UPDATE_FEED_OVERRIDE_ENV]?.trim()) updates?.start()
+  if (app.isPackaged || process.env[PRODUCT_UPDATE_FEED_OVERRIDE_ENV]?.trim()) {
+    updates?.start()
+    app.on('browser-window-focus', () => updates?.nudge())
+    powerMonitor.on('resume', () => updates?.nudge())
+  }
   if (linkPending) {
     linkPending = false
     openLink('vora-agent://open')

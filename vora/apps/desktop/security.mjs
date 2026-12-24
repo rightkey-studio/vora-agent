@@ -2,6 +2,7 @@
 import { appMedia, mediaNamespace } from './app-media.mjs'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import { readFile, realpath } from 'node:fs/promises'
+import { rangeOf } from '../../packages/runtime-adapter/index.mjs'
 
 /** Only this top-level document owns desktop IPC. */
 export const entry = 'vora-ui://app/index.html'
@@ -53,6 +54,26 @@ const types = new Map(Object.entries({
   png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', svg: 'image/svg+xml',
   ico: 'image/x-icon', ttf: 'font/ttf', woff2: 'font/woff2', woff: 'font/woff',
 }))
+/**
+ * Serve the offered update's highlight clip (update-service.mjs). The updater bounds its size, so it is read whole.
+ * @param {{ path: string, type: string } | null | undefined} media The clip on disk, if the update has one.
+ * @param {Request} request Custom-protocol request from the window.
+ * @returns {Promise<Response>} The bytes asked for, or a generic failure.
+ */
+export async function updateMedia(media, request) {
+  if (!media || request.method !== 'GET') return new Response(null, { status: 404 })
+  let bytes
+  try { bytes = await readFile(media.path) }
+  catch { return new Response(null, { status: 404 }) /* The update was withdrawn or installed meanwhile. */ }
+  const range = request.headers.get('range')
+  const span = rangeOf(range, bytes.length)
+  if (!span) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${bytes.length}` } })
+  return new Response(bytes.subarray(span.start, span.end + 1), { status: range === null ? 200 : 206, headers: {
+    'Content-Type': media.type, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store', 'Accept-Ranges': 'bytes',
+    ...(range !== null && { 'Content-Range': `bytes ${span.start}-${span.end}/${bytes.length}` }),
+  } })
+}
+
 const policy = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 
 /**

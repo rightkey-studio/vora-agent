@@ -28,7 +28,7 @@ import { Settings, NavigationEditor } from './Settings.jsx'
 import { ProjectDialog } from './projects/ProjectDialog.jsx'
 import { AvatarStack } from './partners/parts.jsx'
 import { CrewFace, crewMenu } from './partners/crew.jsx'
-import { RequiredBanner, RequiredPage, UpdateCard, WhatsNew } from './updates/index.jsx'
+import { RequiredBanner, RequiredPage, UpdateCard, UpdateRow, WhatsNew } from './updates/index.jsx'
 import { strings } from './locale.mjs'
 import { timeAgo } from './time.mjs'
 import canvas from './canvas/index.jsx'
@@ -358,7 +358,7 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
         onKeyDown={event => { if (event.key === 'Enter' && taskDialog.title.trim() && !event.nativeEvent.isComposing) void changeTask('rename', taskDialog.task, taskDialog.title.trim()) }} />}
     </Dialog>}
     <div className="rail-bottom">
-      <UpdateCard lang={lang} notify={notify} />
+      <UpdateRow lang={lang} />
       <AccountButton showSettings={showSettings} />
     </div>
   </aside></AvatarCache.Provider>
@@ -622,6 +622,7 @@ function Shell() {
     <Settings {...{ t, preferences, update, notify, refreshPlugins }} open={settings} setOpen={setSettings}
       tab={settingsTab} setTab={setSettingsTab} />
     <RequiredPage lang={preferences.lang} notify={notify} />
+    <UpdateCard lang={preferences.lang} notify={notify} />
     <WhatsNew lang={preferences.lang} />
     </div>
   </GeneralProvider>

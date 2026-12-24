@@ -72,6 +72,7 @@ jobs:
         run: node vora/scripts/publish-release.mjs draft
         env:
           GH_TOKEN: ${{ github.token }}
+          VORA_UPDATE_SIGNING_KEY: ${{ secrets.VORA_UPDATE_SIGNING_KEY }}
 
   package:
     name: Package ${{ matrix.target }}
@@ -142,3 +143,4 @@ jobs:
       - run: node vora/scripts/publish-release.mjs finish
         env:
           GH_TOKEN: ${{ github.token }}
+          VORA_UPDATE_SIGNING_KEY: ${{ secrets.VORA_UPDATE_SIGNING_KEY }}
