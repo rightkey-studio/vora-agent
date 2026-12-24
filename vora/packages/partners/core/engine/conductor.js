@@ -1511,14 +1511,18 @@ export class PartnerConductor {
     const permission = differs(['permission'])
     const draft = this.registry.isTask(sessionId) && this.latestSeq(sessionId) === null
     if (model && !names.running && !draft) this.noteModel(chatId, sessionId, next, names)
-    if (permission && !draft) this.notePermission(chatId, sessionId, next)
-    if (model || permission) this.liveOf(chatId)?.handle?.routeChanged?.()
+    const taken = model || permission ? this.liveOf(chatId)?.handle?.routeChanged?.() : true
+    if (permission && !draft) this.notePermission(chatId, sessionId, next, taken).catch(error => this.report(error, '记录审批方式的变更失败'))
   }
 
-  // The timeline says from where on the session ran with another permission mode (a host note, like a model change).
-  notePermission(chatId, sessionId, route) {
+  // The timeline says from where on the session ran with another permission
+  // mode (a host note, like a model change), once the engine has said whether
+  // the running turn takes it (`taken`, routeChanged). The choice itself does
+  // not wait for that.
+  async notePermission(chatId, sessionId, route, taken) {
+    const nextTurn = await taken === false
     const permission = route.permission ?? PERMISSION_ASK
-    const content = { kind: 'permission-change', permission, permissionName: PERMISSION_MODES[permission]?.name ?? permission }
+    const content = { kind: 'permission-change', permission, permissionName: PERMISSION_MODES[permission]?.name ?? permission, ...(nextTurn ? { nextTurn } : {}) }
     const message = this.registry.appendMessage(sessionId, { clientId: `permission-change:${randomUUID()}`, role: 'notice', source: 'host', engine: route.engine, content })
     this.emit(chatId, { type: 'message', message })
   }

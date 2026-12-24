@@ -289,10 +289,39 @@ class CodexEngineHandle {
   }
 
   // Another permission mode means another policy for the thread, which a
-  // loaded thread keeps: its settings are read again before its next turn.
-  // The model and effort go with every turn and need nothing here.
+  // loaded thread keeps: its settings are read again before its next turn,
+  // and the running turn takes what it can of it now. The model and effort go
+  // with every turn and need nothing here.
   routeChanged() {
     this.stale = true
+    const { turn } = this
+    if (!turn || turn.kind === 'compaction') return true
+    // One change at a time, so the last one chosen is the one the turn keeps.
+    turn.policyChange = turn.policyChange.then(() => this.changeTurnPolicy(turn))
+    return turn.policyChange
+  }
+
+  // Whether the running turn works by the route's permission mode from here
+  // on. Codex changes who answers a running turn's approvals, not its sandbox
+  // or whether it asks; an approval already asked for, and what the model
+  // request in progress brings, stay with whom they had (KB-308).
+  async changeTurnPolicy(turn) {
+    await Promise.race([turn.identified, turn.done])
+    if (this.turn !== turn) return true
+    try {
+      const policy = await this.engine.policyFor(this.spec)
+      if (this.turn !== turn || samePolicy(policy, turn.policy)) return true
+      if (policy.sandbox !== turn.policy.sandbox || policy.approvalPolicy !== turn.policy.approvalPolicy) return false
+      // Unknown until Codex answers: a request that failed may still have been applied, so the next change is sent whatever it is.
+      turn.policy = { ...turn.policy, approvalsReviewer: null }
+      const { status } = await this.host.request(Method.TurnSettingsUpdate, { threadId: this.id, turnId: turn.id, approvalsReviewer: policy.approvalsReviewer }, { timeoutMs: this.timeouts.control })
+      if (status !== 'applied') return false
+      turn.policy = policy
+      return true
+    } catch (error) {
+      this.engine.logger.warn('the running Codex turn kept its approvals reviewer', { turnId: turn.id, message: error?.message })
+      return false
+    }
   }
 
   // The thread's settings changed beyond skills and tools: it is loaded again before its next turn.
@@ -373,8 +402,10 @@ class CodexEngineHandle {
   newTurn(kind, input = null) {
     // `inputs` are the words the conductor handed in: the one that opened the turn and those steered in.
     // `unread` holds, by client id, the inputs handed to the turn that Codex has not recorded as read.
-    const turn = { id: null, kind, key: randomUUID(), inputs: input ? [input.text] : [], interruptRequested: false, steers: [], unread: new Map(), error: null, compacted: false }
+    // `policy` is the approval policy and sandbox the turn runs with, `policyChange` the last change asked of it.
+    const turn = { id: null, kind, key: randomUUID(), inputs: input ? [input.text] : [], interruptRequested: false, steers: [], unread: new Map(), error: null, compacted: false, policy: null, policyChange: Promise.resolve() }
     turn.done = new Promise(resolve => { turn.settle = resolve })
+    turn.identified = new Promise(resolve => { turn.identify = resolve })
     this.turn = turn
     return turn
   }
@@ -404,6 +435,7 @@ class CodexEngineHandle {
     const route = await this.engine.runningRoute(this.spec.currentRoute())
     // A thread that never had a turn cannot be loaded again (load), so a mode or folder chosen since it opened goes with the turn.
     const policy = await this.engine.policyFor(this.spec)
+    turn.policy = policy
     const roots = this.spec.writableRoots()
     const context = this.context
     const items = [...(context ? [text(context)] : []), text(clockText(input.timeZone)), ...withFiles(words, input.staged?.files ?? []), ...(input.staged?.images ?? [])]
@@ -470,6 +502,7 @@ class CodexEngineHandle {
       return
     }
     turn.id = turnId
+    turn.identify()
     const early = this.unclaimed.get(turnId)?.events ?? []
     this.unclaimed.delete(turnId)
     this.quarantineUnclaimed()

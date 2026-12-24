@@ -15,7 +15,7 @@ import { createInterface } from 'node:readline'
 //   ignore-eof       stays alive after stdin closes and ignores SIGTERM
 // In every mode threads, turns and skills work (thread/start, thread/resume,
 // thread/inject_items, thread/unsubscribe, thread/compact/start, turn/start, turn/steer,
-// turn/interrupt, skills/list, config/read, account/rateLimits/read). A turn plays the script named by
+// turn/settings/update, turn/interrupt, skills/list, config/read, account/rateLimits/read). A turn plays the script named by
 // a `[tag]` in the user's text (the last text item of its input); see
 // TURN_SCRIPTS and the turns startTurn answers late or never. A thread whose
 // config mounts an MCP server over HTTP has it connected as Codex would (the
@@ -200,6 +200,10 @@ const TURN_SCRIPTS = {
   async hang(turn) {
     delta(turn, `msg-h-${turn.turnId}`, '写到一半')
   },
+  // Waits for a stop, on a Codex that cannot change a running turn's settings.
+  async 'hang-fixed'(turn) {
+    turn.fixed = true
+  },
   // Asks for an approval, then waits: the stop answers it.
   async 'hang-approval'(turn) {
     const approval = await ask('item/commandExecution/requestApproval', { threadId: turn.threadId, turnId: turn.turnId, itemId: 'cmd-h', startedAtMs: Date.now(), command: 'rm -rf build' })
@@ -309,6 +313,11 @@ function startTurn(id, params) {
     return
   }
   active = turn
+  // `[hang-slow]`: Codex is slow to say which turn it started.
+  if (tag === 'hang-slow') {
+    setTimeout(() => send({ id, result: { turn: { id: turn.turnId, status: 'inProgress', items: [], error: null } } }), 100)
+    return
+  }
   send({ id, result: { turn: { id: turn.turnId, status: 'inProgress', items: [], error: null } } })
   notify('turn/started', { threadId: turn.threadId, turn: { id: turn.turnId, status: 'inProgress', items: [], error: null } })
   userMessage(turn, params)
@@ -402,6 +411,11 @@ rl.on('line', line => {
       // Codex records the message when it reads it, which is before the model answers it.
       active.onSteer?.(params.input.map(entry => entry.text).join(''), () => userMessage(active, params))
     }
+  } else if (method === 'turn/settings/update') {
+    const unknown = Object.keys(params).find(key => !['threadId', 'turnId', 'approvalsReviewer', 'environments', 'model', 'effort', 'summary', 'serviceTier'].includes(key))
+    if (active?.fixed) send({ id, error: { code: -32601, message: `unknown method ${method}` } })
+    else if (unknown) send({ id, error: { code: -32600, message: `Invalid request: unknown field \`${unknown}\`` } })
+    else send({ id, result: { status: active?.turnId === params.turnId ? 'applied' : 'targetUnavailable' } })
   } else if (method === 'turn/interrupt') {
     const orphan = orphans.get(params.turnId)
     if (active?.deaf && active.turnId === params.turnId) record({ deafInterrupt: params.turnId })

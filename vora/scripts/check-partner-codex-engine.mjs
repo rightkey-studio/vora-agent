@@ -590,7 +590,65 @@ try {
   permit.routeChanged()
   await permitTurn('完全访问')
   assert.deepEqual(policyOf(permitReloads().at(-1).params), { approvalPolicy: 'never', approvalsReviewer: undefined, sandbox: 'danger-full-access' })
+
+  // A mode chosen while a turn runs: `ask` and `auto` differ only in who
+  // answers, which the running turn takes at once; full access waits for the
+  // next turn, and so does any mode on a Codex that cannot change a turn.
+  const choose = permission => {
+    permitted = permission === 'ask' ? { ...route } : { ...route, permission }
+    return permit.routeChanged()
+  }
+  const reviewers = () => requests('turn/settings/update').map(message => message.params.approvalsReviewer)
+  const hangTurn = async text => {
+    const [ended, started] = [permitEnds.length, requests('turn/start').length]
+    permit.send({ clientId: `hx-permit-running-${ended}`, text, timeZone: 'Asia/Shanghai' })
+    await until(() => requests('turn/start').length > started, `the turn of ${text}`)
+    return async () => {
+      permit.interrupt()
+      await until(() => permitEnds.length > ended && !permit.running, 'the stop')
+    }
+  }
+  assert.equal(await choose('ask'), true, 'nothing runs, so nothing keeps the old mode')
+  assert.deepEqual(reviewers(), [])
+  const stopSlow = await hangTurn('[hang-slow] 刚发出就换档')
+  assert.equal(await choose('auto'), true, 'a mode chosen before Codex named the turn reaches it')
+  const [update] = requests('turn/settings/update')
+  assert.deepEqual([update.params.threadId, Object.keys(update.params).sort()], [permit.id, ['approvalsReviewer', 'threadId', 'turnId']])
+  assert.deepEqual(reviewers(), ['auto_review'])
+  assert.deepEqual(await Promise.all([choose('ask'), choose('auto'), choose('ask')]), [true, true, true])
+  assert.equal(reviewers().at(-1), 'user', 'the last choice is the one the turn keeps')
+  const applied = reviewers().length
+  assert.equal(await choose('full'), false, 'the running turn keeps its sandbox')
+  assert.equal(await choose('ask'), true, 'back on the mode the turn runs with')
+  assert.equal(reviewers().length, applied, 'neither is asked of Codex')
+  await choose('auto')
+  await stopSlow()
+  const reloads = permitReloads().length
+  const stopFixed = await hangTurn('[hang-fixed] 旧版 Codex')
+  assert.equal(permitReloads().length, reloads + 1, 'the next turn loads the thread with the mode: the change was the running turn’s alone')
+  assert.deepEqual(policyOf(permitReloads().at(-1).params), CODEX_THREAD_POLICIES.auto)
+  assert.equal(await choose('ask'), false, 'a Codex that refuses the change leaves the mode to the next turn')
+  await stopFixed()
+  await permitTurn('旧版的下一轮')
+  assert.deepEqual(policyOf(permitReloads().at(-1).params), CODEX_THREAD_POLICIES.ask)
   await permit.close()
+
+  // The timeline says when the running turn keeps the mode it had.
+  const permissionNotes = () => rows().filter(row => row.content.kind === 'permission-change').map(({ content }) => [content.permission, content.nextTurn === true])
+  const chosenRoute = conductor.routeFor(registry.session(sessionId))
+  const noted = permissionNotes().length
+  const runningEnded = await send('[hang] 换档时正在跑')
+  for (const [index, permission] of ['auto', 'full'].entries()) {
+    await conductor.changeRoute(partner.id, { ...chosenRoute, permission })
+    await until(() => permissionNotes().length === noted + index + 1, `the note of ${permission}`)
+  }
+  assert.deepEqual(permissionNotes().slice(noted), [['auto', false], ['full', true]])
+  conductor.interrupt(partner.id)
+  await until(runningEnded, 'the stop')
+  await until(() => !conductor.activity(partner.id).running, 'idle')
+  await conductor.changeRoute(partner.id, chosenRoute)
+  await until(() => permissionNotes().length === noted + 3, 'the note between turns')
+  assert.deepEqual(permissionNotes().at(-1), ['ask', false])
 
   // A session that only talks (quick.js): none of Codex's own tools, nothing to write or approve, the partner's tools
   // mounted, and never the user's own setup.

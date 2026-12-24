@@ -3041,7 +3041,8 @@
 - 契约：`thread/start` 和 `thread/resume` 的 `sandbox` 是模式名（`workspace-write`），线程会带上用户 `config.toml` 里 `sandbox_workspace_write` 的细节（联网、额外可写目录）。`turn/start` 的 `sandboxPolicy` 是完整策略对象（`{ type: 'workspaceWrite' }`），覆盖后这些细节全部丢掉，并且对线程是粘性的。已加载的线程保留打开时的策略；没有跑过一轮的线程没有 rollout，不能 `thread/resume`。
 - 失败方案：照 Cindy 每轮都带 `approvalPolicy` 和 `sandboxPolicy`。Cindy 自己管理可写目录所以没问题；我们的伙伴线程沿用用户的 Codex 配置，这样做会让配置了联网的用户每条联网命令都被询问。
 - 规则：换档只把句柄标成过期，下一轮 `load()` 重新算线程参数，策略和加载时不同就 `thread/unsubscribe` 后冷 `thread/resume`。只有「线程还没跑过一轮、换过档」这一种情况在第一轮的 `turn/start` 里带策略，保证完全访问不会比用户的选择多活一轮；这一轮结束后线程有了 rollout，下一轮照常重新加载。`auto` 只在 `account/read` 返回 `chatgpt` 账号时提供，审查器走的是官方登录的路由。
-- 回归验证：`check-partner-codex-engine.mjs` 直接起一条线程，依次断言：完全访问开线程的策略、首轮前改回 `ask` 时首轮带 `workspaceWrite`、第二轮重新加载且不再带策略、档位不变不重载、`auto` 的审查者、未知档位按 `ask`。`check-partner-engine.mjs` 在真实 DSH 会话上断言换档立即切预设、别处改过预设后下一轮被改回。
+- 运行中的一轮（2026-12-24，Codex 0.180 实测）：上面的规则只管下一轮。用户常在发出消息后才换档，只标过期会让这一轮继续问用户，而界面已经显示「帮我批准」。实验接口 `turn/settings/update` 能只对这一轮换 `approvalsReviewer`，`ask` 与 `auto` 互换都立即生效，返回 `applied`；这一轮已经结束时返回 `targetUnavailable`。它不接受 `approvalPolicy` 和 `sandboxPolicy`（按未知字段拒绝），所以进出 `full` 只能等下一轮；已经发出的批准请求，和换档时正在进行的那次模型请求产生的命令，仍归原来的审批人（实测会再问一次，之后的都归新审批人；`thread/guardianReview` 只收空闲线程，补不上，也不能不经审查就放行）；它不改线程设置，下一轮照旧要重新加载。请求失败时不知道 Codex 有没有换成，句柄把这一轮的审批人记为未知，下次换档一定再发一次。旧版 Codex 没有这个接口时报错，按「下一轮生效」处理。
+- 回归验证：`check-partner-codex-engine.mjs` 直接起一条线程，依次断言：完全访问开线程的策略、首轮前改回 `ask` 时首轮带 `workspaceWrite`、第二轮重新加载且不再带策略、档位不变不重载、`auto` 的审查者、未知档位按 `ask`；运行中换档的几种情况：刚发出还没拿到轮次 ID、连续快速换档、进出完全访问、不支持该接口的 Codex。`check-partner-engine.mjs` 在真实 DSH 会话上断言换档立即切预设、别处改过预设后下一轮被改回。
 
 ## KB-309：宿主的默认型号不代表能用，新对话要按「来源列得出」选引擎
 
