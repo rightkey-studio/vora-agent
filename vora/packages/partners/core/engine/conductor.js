@@ -227,7 +227,7 @@ export class PartnerConductor {
     const session = this.registry.session(this.sessionOf(chatId))
     const existing = this.live.get(session.id)
     if (existing) return existing
-    const state = { chatId, partnerId: session.partnerId, task: session.taskKind !== null, sessionId: session.id, handle: null, token: null, busy: false, turn: null, work: null, rebuilding: null, interactions: new Map(), approvals: new Map(), steering: new Map(), steers: Promise.resolve(), failureStreak: 0, completedSeq: null }
+    const state = { chatId, partnerId: session.partnerId, task: session.taskKind !== null, sessionId: session.id, handle: null, token: null, busy: false, turn: null, work: null, rebuilding: null, staging: null, interactions: new Map(), approvals: new Map(), steering: new Map(), steers: Promise.resolve(), failureStreak: 0, completedSeq: null }
     const target = this.pendingSwitch(session)
     if (session.engineSessionId && target && !this.engines.has(session.engine)) {
       // The engine the session ran on is gone, and the user chose another: it opens there now.
@@ -253,6 +253,17 @@ export class PartnerConductor {
     }
     this.live.set(session.id, state)
     return state
+  }
+
+  // Opens the engine session of a chat the user is about to write in, so the message need not wait for it. Only a session
+  // the engine already has, on the engine the next input goes to: a new one takes its model from what the user still
+  // chooses. A failure is left to the send, which tries again and says why.
+  warm(chatId) {
+    const { sessionId, status } = this.chat(chatId)
+    if (this.closed || !sessionId || !SENDABLE_STATUSES.has(status) || this.live.has(sessionId)) return
+    const session = this.registry.session(sessionId)
+    if (!session.engineSessionId || this.pendingSwitch(session) || !this.engines.has(session.engine)) return
+    this.open(chatId).catch(error => this.report(error, '提前打开会话失败'))
   }
 
   // The route a session runs on: its own, else its partner's configured one
@@ -521,11 +532,19 @@ export class PartnerConductor {
   // is kept (and shown) however long opening takes or if it fails (pumpChat);
   // it is dispatched at once when the session is idle. A voice task fails with
   // the opening, since its call waits for the turn. With no engine to run the
-  // session at all, the input is refused instead. A held queue keeps earlier
+  // session at all, the input is refused instead.
+  async send(chatId, input) {
+    const { sessionId, ...sent } = await this.enqueue(chatId, input)
+    const failure = await this.pumpChat(chatId, sessionId)
+    if (failure && input.voice) throw failure
+    return sent
+  }
+
+  // Keeps an input for the chat's session. A held queue keeps earlier
   // inputs from going out unasked; a send into a held queue with nothing else
   // waiting is the user carrying on, so it goes. `timeZone` is the zone of the
   // device the input was written on (time-zone.js).
-  async send(chatId, { text, images, files, quote, voice, timeZone, clientId = randomUUID() }) {
+  async enqueue(chatId, { text, images, files, quote, voice, timeZone, clientId = randomUUID() }) {
     if (this.closed) throw new PartnerError('runtime-closed', '伙伴运行时已停止')
     this.assertSendable(chatId)
     const zone = inputTimeZone(timeZone)
@@ -543,15 +562,18 @@ export class PartnerConductor {
       if (paused && inputs.length === 1 && !this.liveOf(chatId)?.busy) this.setPaused(sessionId, false)
       this.emit(chatId, { type: 'queue', queue: this.queue(chatId) })
     }
-    const failure = await this.pumpChat(chatId, sessionId)
-    if (failure && voice) throw failure
-    return { clientId, duplicate }
+    return { sessionId, clientId, duplicate }
   }
 
   // What the user writes in a chat. With quick replies on, the message enters
-  // the timeline at once and the quick model answers it; else it is sent.
+  // the timeline at once and the quick model answers it; else it is sent, and
+  // resolves once the message is kept: the user goes on writing while the session opens.
   async converse(chatId, input) {
-    if (!this.quickActive(chatId)) return this.send(chatId, input)
+    if (!this.quickActive(chatId)) {
+      const { sessionId, ...sent } = await this.enqueue(chatId, input)
+      void this.pumpChat(chatId, sessionId)
+      return sent
+    }
     const { text, images, files, quote, timeZone, clientId = randomUUID() } = input
     const zone = inputTimeZone(timeZone)
     const sessionId = this.sessionOf(chatId)
@@ -595,7 +617,9 @@ export class PartnerConductor {
 
   // Whether the chat is being answered: by the quick model, or by an ordinary turn. A task under way is not a reply.
   replying(chatId) {
-    return Boolean(this.lanes.get(chatId)?.busy) || this.turnUnderWay(this.liveOf(chatId)) && !this.onWork(chatId)
+    if (this.lanes.get(chatId)?.busy) return true
+    const departing = this.departing(chatId)
+    return departing ? !departing.input.content.handed : this.turnUnderWay(this.liveOf(chatId)) && !this.onWork(chatId)
   }
 
   runningWork(chatId) {
@@ -640,7 +664,11 @@ export class PartnerConductor {
   async pumpChat(chatId, sessionId) {
     let state = this.liveOf(chatId)
     try {
-      state ??= await this.open(chatId)
+      if (!state) {
+        const opening = this.open(chatId)
+        this.emit(chatId, { type: 'queue', queue: this.queue(chatId) })
+        state = await opening
+      }
     } catch (error) {
       this.report(error, '打开工作模型的会话失败')
       if (error?.code === QUEUE_HOLDS.threadInUse) {
@@ -858,7 +886,19 @@ export class PartnerConductor {
 
   // Whether a turn runs, an input is on its way to the engine, or the quick model answers.
   activity(chatId) {
-    return { running: this.turnUnderWay(this.liveOf(chatId)) || Boolean(this.lanes.get(chatId)?.busy) }
+    return { running: this.turnUnderWay(this.liveOf(chatId)) || Boolean(this.departing(chatId) || this.lanes.get(chatId)?.busy) }
+  }
+
+  // The first input when it waits for nothing but its own delivery, and what that is at: the engine session opens for it
+  // (`opening`, a session made anew included) or the engine takes in its attachments (`staging`).
+  departing(chatId) {
+    const { sessionId } = this.chat(chatId)
+    if (!sessionId) return null
+    const { paused, inputs: [input] } = this.registry.queue(sessionId)
+    if (paused || !input || this.isHeld(sessionId, input.id)) return null
+    const state = this.live.get(sessionId)
+    if (this.opening.has(chatId) || state?.rebuilding) return { input, at: 'opening' }
+    return state?.staging === input.id ? { input, at: 'staging' } : null
   }
 
   // A new input for the running turn: queued like any other, then steered. One
@@ -951,9 +991,14 @@ export class PartnerConductor {
   // the engine is still busy with one that was not (a rebuild in flight is not
   // a turn). The chat's stop button and pausing the partner hold the queue
   // until it is resumed; withdrawing one task (`holdQueue: false`, a cancelled
-  // voice task) lets what waits behind it go on.
+  // voice task) lets what waits behind it go on. While the session still
+  // opens for an input there is no turn to end: holding the queue keeps it back.
   async interrupt(chatId, { holdQueue = true } = {}) {
     const state = this.liveOf(chatId)
+    if (holdQueue && this.departing(chatId)?.at === 'opening') {
+      this.setQueueHold(chatId, this.sessionIdOf(chatId), true, QUEUE_HOLDS.stopped)
+      return { interrupted: true }
+    }
     if (!state?.handle || !(state.busy || state.handle.running)) return { interrupted: false }
     if (holdQueue) this.setQueueHold(chatId, state.sessionId, true, QUEUE_HOLDS.stopped)
     this.cancelApprovals(state)
@@ -999,17 +1044,23 @@ export class PartnerConductor {
   // The inputs waiting for the chat's session, why they wait when the queue
   // holds, and whether the engine it runs on takes inputs into a running turn
   // (`steerable`). An input handed to the running turn and not read yet is
-  // marked `steering`. What answers a message already in the timeline shows
+  // marked `steering`, and one on its way to the engine says what that is at
+  // (`departing`); neither waits for its turn. What answers a message already in the timeline shows
   // only while the queue is on hold, with the way to go on (see work()).
   queue(chatId) {
     const sessionId = this.sessionIdOf(chatId)
     const { paused, inputs } = this.registry.queue(sessionId)
     const { engine } = this.routeFor(this.registry.session(sessionId))
     const said = ({ content }) => Boolean(content.handed || content.relay)
+    const departing = this.departing(chatId)
+    const marked = input => {
+      if (this.isSteering(sessionId, input.id)) return { ...input, steering: true }
+      return departing?.input.id === input.id ? { ...input, departing: departing.at } : input
+    }
     return {
-      paused, inputs: inputs.map(input => (this.isSteering(sessionId, input.id) ? { ...input, steering: true } : input)).filter(input => !said(input) || paused && !input.steering),
+      paused, inputs: inputs.map(marked).filter(input => !said(input) || paused && !input.steering),
       reason: paused ? this.holdReasons.get(sessionId) ?? null : null,
-      steerable: this.engines.get(engine)?.capabilities.steer ?? false,
+      steerable: !departing && (this.engines.get(engine)?.capabilities.steer ?? false),
     }
   }
 
@@ -1246,7 +1297,9 @@ export class PartnerConductor {
       this.dispatch(state, handle, input, null)
       return
     }
-    this.stageAttachments(state, handle, input).then(staged => this.dispatch(state, handle, input, staged), error => this.deliveryFailed(state, input, error))
+    state.staging = input.id
+    this.emit(state.chatId, { type: 'queue', queue: this.queue(state.chatId) })
+    this.stageAttachments(state, handle, input).finally(() => { state.staging = null }).then(staged => this.dispatch(state, handle, input, staged), error => this.deliveryFailed(state, input, error))
   }
 
   workspaceChanged(session, chat) {
@@ -1269,6 +1322,7 @@ export class PartnerConductor {
       state.busy = false
       this.pump(state)
     })
+    this.emit(state.chatId, { type: 'queue', queue: this.queue(state.chatId) })
   }
 
   // The engine switch the user chose, made as the next input is about to go:
@@ -1290,6 +1344,7 @@ export class PartnerConductor {
       state.busy = false
       this.pump(state)
     })
+    this.emit(state.chatId, { type: 'queue', queue: this.queue(state.chatId) })
   }
 
   // Images and files enter the engine before the turn is handed over, so a
@@ -1631,6 +1686,9 @@ export class PartnerConductor {
   // Ends the live session of one chat, e.g. before it is deleted; the native session record stays.
   async release(chatId) {
     this.dropLane(chatId)
+    // One that is still opening is live once it has; its failure is told where it was asked for.
+    const opening = this.opening.get(chatId)
+    if (opening) await opening.catch(() => {})
     const state = this.liveOf(chatId)
     if (!state) return
     this.cancelApprovals(state)
