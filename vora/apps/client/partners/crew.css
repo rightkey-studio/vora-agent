@@ -1,5 +1,5 @@
 /* Who does a project task: its picker, its mark in the sidebar, the title and the timeline. Colours, radii and type come from the tokens. */
-.dshp-assistant-avatar.crew-agent { color: var(--vora-muted); background: var(--vora-control); }
+.dshp-assistant-avatar.crew-none { color: var(--vora-muted); background: var(--vora-control); }
 .dshp-assistant-avatar:is(.task-crew > *, .crew-hero > *, .nav-row > *) { display: grid; place-items: center; flex: none; overflow: hidden; border-radius: 50%; }
 .vora-menu.crew-menu { max-width: min(320px, 100vw - 24px); }
 /* A face without a picture is a disc like the others. */
@@ -8,9 +8,7 @@
 .crew-menu .vora-item > svg:first-child { margin: 0 2px; }
 
 .task-tray .task-crew.vora-button { margin-left: auto; max-width: 220px; }
-.task-crew em { flex: none; font-style: normal; }
 .task-crew .dshp-assistant-avatar { width: 20px; height: 20px; }
-.task-crew > span:not(.dshp-assistant-avatar) { color: var(--vora-ink); }
 
 .task-hero .crew-hero.task-brand { height: 42px; animation: vora-fade var(--vora-panel-in); }
 .crew-hero .dshp-assistant-avatar { width: 42px; height: 42px; box-shadow: 0 0 0 1px var(--vora-edge-float); }

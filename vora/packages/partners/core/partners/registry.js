@@ -680,7 +680,7 @@ export class PartnerRegistry {
   // their own. A partner that did not work in the project does from now on.
   assignTask(sessionId, partnerId) {
     const task = this.task(sessionId)
-    if (task.taskKind !== 'project') throw new PartnerError('invalid-session', '只有项目里的会话可以交给伙伴')
+    if (task.taskKind !== 'project') throw new PartnerError('invalid-session', '只有项目里的会话可以关联伙伴')
     try {
       this.db.transaction(() => {
         this.db.run('DELETE FROM partner_session_links WHERE session_id = ?', sessionId)

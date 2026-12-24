@@ -44,21 +44,29 @@ async function mount(t, node) {
 }
 const press = (node, key) => act(() => { node.focus(); node.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })) })
 
-test('the picker lists the plain Agent and the project first, and says that choosing someone else links them', async t => {
+test('the picker begins with no partner and the partners of the project, and says that choosing someone else adds them to it', async t => {
   const chosen = []
   await mount(t, h(CrewPicker, { ...everyone, current: null, onChoose: id => chosen.push(id), onCreate: () => chosen.push('create') }))
   const trigger = document.querySelector('#crew')
-  assert.equal(trigger.getAttribute('aria-label'), '交给 Agent')
+  assert.equal(trigger.textContent, '未关联伙伴')
   await press(trigger, 'Enter')
   await settled()
-  assert.deepEqual(texts('[role=menu] :is([role=menuitem], .vora-menu-label)'), ['Agent', '林舟内容运营', '选中后关联到项目', '老乔', '新建伙伴…'])
-  assert.equal(document.querySelector('#crew-agent').getAttribute('aria-current'), 'true')
-  await act(() => document.querySelector('#crew-agent').click())
+  assert.deepEqual(texts('[role=menu] :is([role=menuitem], .vora-menu-label)'), ['未关联伙伴', '林舟内容运营', '选中后加入项目', '老乔', '新建伙伴…'])
+  assert.equal(document.querySelector('#crew-none').getAttribute('aria-current'), 'true')
+  await act(() => document.querySelector('#crew-none').click())
   assert.deepEqual(chosen, [], 'choosing whoever does it already changes nothing')
   await press(trigger, 'Enter')
   await settled()
   await act(() => document.querySelector('#crew-qiao').click())
   assert.deepEqual(chosen, ['qiao'])
+})
+
+test('a chosen partner shows as a face alone, named for a screen reader', async t => {
+  await mount(t, h(CrewPicker, { ...everyone, current: lin, onChoose() {} }))
+  const trigger = document.querySelector('#crew')
+  assert.equal(trigger.getAttribute('aria-label'), '关联伙伴：林舟')
+  assert.equal(trigger.textContent, '')
+  assert.ok(trigger.querySelector('.dshp-assistant-avatar:not(.crew-none)'))
 })
 
 test('a task\'s own menu offers the same choices one level down, and none while it runs', async t => {
@@ -67,14 +75,14 @@ test('a task\'s own menu offers the same choices one level down, and none while 
     await act(() => document.querySelector('#task').dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true })))
     await settled()
     const entry = document.querySelector('[role=menuitem]')
-    assert.equal(entry.textContent, '交给伙伴')
+    assert.equal(entry.textContent, '关联伙伴')
     await press(entry, 'ArrowRight')
     await settled()
     const rows = texts('.crew-menu [role=menuitem]')
     remove()
     return rows
   }
-  assert.deepEqual(await open(false), ['Agent', '林舟内容运营', '老乔'])
+  assert.deepEqual(await open(false), ['未关联伙伴', '林舟内容运营', '老乔'])
   assert.deepEqual(await open(true), [])
 })
 
@@ -95,9 +103,9 @@ test('every reply keeps the face and name of whoever gave it when a task changes
   const chat = { task: { id: 't', partner: null, project: { id: 'p' } }, messages, interactions: [], queue: { inputs: [] }, streaming: { text: '', reasoning: '' } }
   const show = async chat => mount(t, h(Timeline, { chat, chatId: 't', partners: [lin], store: {}, t: {}, lang: 'zh', notify() {}, live: false }))
   await show(chat)
-  assert.deepEqual(texts('[role=separator] > span'), ['已交给 旧名', '老乔 已删除，之后由 Agent 回答'], 'changes nobody spoke between show as the last one')
+  assert.deepEqual(texts('[role=separator] > span'), ['已关联 旧名', '老乔 已删除，对话不再关联伙伴'], 'changes nobody spoke between show as the last one')
   const faces = [...document.querySelectorAll('.pc-side[data-role=assistant] > :first-child')]
-  assert.deepEqual(faces.map(node => node.classList.contains('crew-agent')), [true, false, true])
+  assert.deepEqual(faces.map(node => node.classList.contains('crew-none')), [true, false, true])
   assert.match(document.querySelector('.pc-quote, blockquote, [class*=quote]').textContent, /走了的/)
   await act(() => document.querySelector('[aria-controls=pc-handoff-m3]').click())
   assert.equal(document.querySelector('#pc-handoff-m3').textContent, '[交接] 内容')
@@ -115,5 +123,5 @@ test('the project dialog explains what a partner brings, and what happens to the
   const hint = () => texts('.project-dialog-hint[role=status]')
   assert.deepEqual(hint(), [])
   await act(() => document.querySelector('[aria-label="移除 林舟"]').click())
-  assert.deepEqual(hint(), ['林舟的 1 个对话会改由 Agent 接着做。'])
+  assert.deepEqual(hint(), ['林舟的 1 个对话会变为未关联伙伴。'])
 })
