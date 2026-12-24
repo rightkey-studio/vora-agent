@@ -3,8 +3,8 @@ import { memoryEnabled } from './capabilities.js'
 // The partner's model-facing identity: editable framing rules from
 // prompts/rules.json around the partner's own files. Read on every request, so
 // an edited SOUL.md or a new memory reaches the next model call without a new
-// session. Only this partner's files are read; project and global memory are
-// never part of it.
+// session. Only this partner's files and the user's profile, which everyone
+// shares, are read; project and global memory are never part of it.
 
 /**
  * Reads the partner-owned sources of its prompt.
@@ -22,7 +22,7 @@ export function partnerPromptParts(registry, partnerId, sessionId) {
     mainTask: partner.kind === 'default' && sessionId === partner.canonicalSessionId,
     soul: home.readSoul().trim(),
     systemPrompt: home.readSystemPrompt().trim(),
-    user: home.memory.readUser().trim(),
+    user: registry.user.text(),
     // With memory switched off the index and its rule stay out of the prompt.
     memoryEnabled: memoryEnabled(registry.capabilities(partnerId)),
     memoryIndex: home.memory.index().trim(),
@@ -54,12 +54,20 @@ export function composePartnerPrompt(parts, rules) {
   ]
   const memory = [
     parts.memoryEnabled ? rules.partnerMemory : '',
-    `<user-profile>\n${parts.user || '（暂无）'}\n</user-profile>`,
+    userProfile(parts.user || '（暂无）'),
     parts.memoryEnabled ? `<memory-index>\n${parts.memoryIndex || '（暂无记忆）'}\n</memory-index>` : '',
     linkedProjects(parts.projects),
   ]
   return { persona: persona.filter(Boolean).join('\n\n'), memory: memory.filter(Boolean).join('\n\n'), mainRules: parts.mainTask ? rules.mainRules : '', ...(parts.project ? { project: composeProjectPrompt(parts.project) } : {}) }
 }
+
+const userProfile = text => `<user-profile>\n${text}\n</user-profile>`
+
+/**
+ * What a task of no partner's is told of the user.
+ * @param {string} text - the user's profile; empty when there is none.
+ */
+export const composeUserPrompt = text => (text ? `下面是用户在设置里写的关于自己的事，回答时照着做：\n${userProfile(text)}` : '')
 
 /**
  * Composes the model-facing folder list for a project task.

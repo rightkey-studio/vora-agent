@@ -39,7 +39,7 @@ async function host() {
     const eva = registry.getDefault()
     assert.equal(eva.name, 'Vora', 'the runtime gives a store without one its default partner')
     const evaHome = registry.home(eva.id)
-    evaHome.memory.writeUser('hx-用户资料：喜欢猫。\n')
+    registry.user.update({ about: 'hx-用户资料：喜欢猫。' })
     // A conversation from before the partner system: Vora's first native session is built with a handoff.
     registry.appendMessage(eva.canonicalSessionId, { role: 'user', content: { text: 'hx-迁移前的问题' }, source: 'user' })
     registry.appendMessage(eva.canonicalSessionId, { role: 'assistant', content: { text: 'hx-迁移前的回答' }, source: 'dsh' })

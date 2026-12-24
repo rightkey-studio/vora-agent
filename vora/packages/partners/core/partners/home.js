@@ -4,7 +4,7 @@ import { PartnerError } from './errors.js'
 import { PartnerAttachments } from './attachments.js'
 import { PartnerAvatars } from './avatars.js'
 import { assertRealDirectory, isMissing, readOwnedText, writeTextAtomic } from './files.js'
-import { INDEX_FILE, PartnerMemory, USER_FILE } from './memory.js'
+import { INDEX_FILE, PartnerMemory } from './memory.js'
 import { PartnerSkills } from './skills.js'
 
 // Seed for a partner created with only a name: a generic identity that invents
@@ -48,7 +48,6 @@ export class PartnerHome {
     try {
       for (const name of Object.values(DIRECTORIES)) mkdirSync(join(this.root, name), { mode: 0o700 })
       writeTextAtomic(join(this.root, FILES.systemPrompt), '')
-      writeTextAtomic(join(this.memory.directory, USER_FILE), '')
       writeTextAtomic(join(this.memory.directory, INDEX_FILE), '')
       // SOUL.md last: its presence marks a completely seeded home.
       writeTextAtomic(join(this.root, FILES.soul), soul)

@@ -7,7 +7,7 @@ import { PERMISSION_ASK, PERMISSION_FULL, PERMISSION_MODES, permissionOf } from 
 import { buildHandoff } from './handoff.js'
 import { assertEngine } from './interface.js'
 import { ProductCapabilities } from './products.js'
-import { composePartnerPrompt, composeProjectPrompt, partnerPromptParts } from './prompt.js'
+import { composePartnerPrompt, composeProjectPrompt, composeUserPrompt, partnerPromptParts } from './prompt.js'
 import { LEAD_MESSAGES, QuickLane, handedContent, quickChatLead, stoppedWorkLead } from './quick.js'
 import { inputTimeZone } from './time-zone.js'
 import { partnerTools } from './tools.js'
@@ -1038,13 +1038,13 @@ export class PartnerConductor {
   }
 
   // The model-facing identity of a partner session, as its next request will
-  // receive it; a task no partner does has none (no persona, memory or rules).
+  // receive it; a task no partner does has only the user's profile and its project.
   prompt(partnerId, sessionId = this.sessionIdOf(partnerId)) {
     if (!partnerId) {
       if (!sessionId || !this.registry.isTask(sessionId)) return {}
       const task = this.registry.task(sessionId)
-      if (task.taskKind !== 'project' || !task.projectId) return {}
-      return { project: composeProjectPrompt(this.registry.project(task.projectId)) }
+      const memory = composeUserPrompt(this.registry.user.text())
+      return { ...(memory ? { memory } : {}), ...(task.taskKind === 'project' && task.projectId ? { project: composeProjectPrompt(this.registry.project(task.projectId)) } : {}) }
     }
     return composePartnerPrompt(partnerPromptParts(this.registry, partnerId, sessionId), this.rules())
   }

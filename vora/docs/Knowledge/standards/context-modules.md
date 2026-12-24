@@ -23,13 +23,13 @@
 |---|---|---|---|
 | `main.rules` | assistant | Vora 主任务（默认伙伴的 `canonical` 会话）DSH 会话 `system` 的 `assistant:task-rules` 段，order 30；其他会话这一段为空 | 可增加多个模块；每项上限 6,000 字符 |
 | `partner.persona` | assistant | 伙伴 DSH 会话 `system` 的 `deployment:persona-prefix` 段（Agent 作用域），后接伙伴名字与 `SOUL.md`；交给伙伴的项目任务同样注入 | 仅 `partnerPersona`；上限 1,000 字符 |
-| `partner.memory` | assistant | 伙伴 DSH 会话 `system` 的 `assistant:partner-memory` 段，后接 `USER.md`、`MEMORY.md` 索引（只有整理类型的记忆，归档记忆 `digest` 不进）与关联项目列表（有已关联且 DSH 仍登记的项目时）；交给伙伴的项目任务不列关联项目，只写这个任务的项目 | 仅 `partnerMemory`；上限 3,000 字符 |
+| `partner.memory` | assistant | 伙伴 DSH 会话 `system` 的 `assistant:partner-memory` 段，后接用户资料（全局一份）、`MEMORY.md` 索引（只有整理类型的记忆，归档记忆 `digest` 不进）与关联项目列表（有已关联且 DSH 仍登记的项目时）；交给伙伴的项目任务不列关联项目，只写这个任务的项目 | 仅 `partnerMemory`；上限 3,000 字符 |
 | `voice.localInstructions` | dsh-call | 本地小模型的 `messages.system` | 仅本地线路；上限 6,000 字符 |
 | `voice.instructions` | dsh-call | `session.instructions` | 可增加多个模块；每项上限 6,000 字符 |
 | `voice.persona` | dsh-call | MOSS-Live 的 `session.persona.prompt`，接在继承的 Vora 人格之后 | 仅 MOSS 线路；每项上限 2,000 字符；人格与全部模块合计不得超过服务的 8,000 字上限，超出时拒绝建立对话并提示精简 |
 | `news.pipeline` | dsh-news | 按阶段组装的 `system` / `messages` | 每项上限 20,000 字符；模板变量和片段引用经过校验，不常驻注入 Main |
 
-`main.*` 原本注入伙伴系统之前的 Assistant Main；Main 退役后，用户的主助理是 Vora 的主任务，同样的键与配置值改由伙伴的 DSH 引擎送达，用户改写过的规则不需迁移。Main/Call 同一位置的模块遵循文件数组顺序，正文用换行连接。伙伴的 SOUL、USER.md、记忆索引与关联项目（`workbench.json`）是各伙伴自己的资料，由伙伴运行时每次请求从伙伴目录读取，不是可编辑规则，也不进入 `rules.json`。Vora 的语音通话记录（`voice-call` 行）与语音任务的标记由协调器在投递输入时放在输入正文前（`core/engine/voice-call.js`、`conductor.js` 的 `voiceText`），是由真实通话构造的运行时数据，没有可编辑正文，也不进 `rules.json`。伙伴的时钟（`partner.time`）是运行时模块：DSH 引擎给每个伙伴会话挂 DSH 自带的 `dsh-time-context`，每个模型步骤追加一条当前时间快照，时区取自这一轮输入所带的浏览器时区；它由真实时钟与输入构造，没有可编辑正文，所以不在 `rules.json` 登记，Assistant 的预览只读展示它的说明与最近一步的原文。资讯处理按声明的阶段和片段组装，只发送该阶段所需规则，实际请求保存在调用回执中。Call 保留既有顺序：继承人格及可用的绑定资料、用户补充指令、包内规则、能力状态和任务快照。新增规则默认在规则区域中排序，不会插入工具参数、历史正文或鉴权字段。
+`main.*` 原本注入伙伴系统之前的 Assistant Main；Main 退役后，用户的主助理是 Vora 的主任务，同样的键与配置值改由伙伴的 DSH 引擎送达，用户改写过的规则不需迁移。Main/Call 同一位置的模块遵循文件数组顺序，正文用换行连接。伙伴的 SOUL、记忆索引与关联项目（`workbench.json`）是各伙伴自己的资料，用户资料全局一份，都由伙伴运行时每次请求现读，不是可编辑规则，也不进入 `rules.json`。Vora 的语音通话记录（`voice-call` 行）与语音任务的标记由协调器在投递输入时放在输入正文前（`core/engine/voice-call.js`、`conductor.js` 的 `voiceText`），是由真实通话构造的运行时数据，没有可编辑正文，也不进 `rules.json`。伙伴的时钟（`partner.time`）是运行时模块：DSH 引擎给每个伙伴会话挂 DSH 自带的 `dsh-time-context`，每个模型步骤追加一条当前时间快照，时区取自这一轮输入所带的浏览器时区；它由真实时钟与输入构造，没有可编辑正文，所以不在 `rules.json` 登记，Assistant 的预览只读展示它的说明与最近一步的原文。资讯处理按声明的阶段和片段组装，只发送该阶段所需规则，实际请求保存在调用回执中。Call 保留既有顺序：继承人格及可用的绑定资料、用户补充指令、包内规则、能力状态和任务快照。新增规则默认在规则区域中排序，不会插入工具参数、历史正文或鉴权字段。
 
 MOSS 线路通过 `composeMossContext` 组装：继承人格与 `voice.persona` 规则进入人设提示词，继承的用户资料与补充提示词进入 `session.instructions`，其后是 Vora 文字聊天的近期对话（只读的 `voice.history` 运行时模块，由 `assistantVoice` 在建立连接时提供，只占剩下的额度），控制工具进入 `session.tools`；`context/preview` 展示同一份模块，服务确认会话配置后才记为已确认。
 

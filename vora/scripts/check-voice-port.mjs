@@ -30,7 +30,7 @@ try {
   await assert.rejects(outcome(voice.delegate({ id: 'd0', objective: '查待办' })).then(result => { throw Error(result.error) }), /默认伙伴 Vora/, 'no Vora, no voice tasks')
   const eva = registry.create({ name: 'Vora', kind: 'default', soul: '# Vora\n温和、直接。' })
   registry.create({ name: 'hx-别的伙伴' })
-  registry.home(eva.id).memory.writeUser('用户住在上海。')
+  registry.user.update({ about: '用户住在上海。' })
   assert.deepEqual(voice.identity(), { name: 'Vora', persona: '# Vora\n温和、直接。', userProfile: '用户住在上海。' })
   assert.deepEqual(voice.recentConversation(), [], 'a fresh Vora has no chat to tell')
 

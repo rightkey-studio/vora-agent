@@ -35,6 +35,11 @@ export async function createService({ ctx, home, runtime, emit = () => {}, onInt
   const connectors = createConnectors({ pluginsRoot, account: account.session, open: await loadMcp(runtime), emit: () => emit({ type: 'connectors.changed' }) })
   const partners = createPartnersHost({ ctx, connectors, mcpTool: createMcpToolDefinition })
   const { registry, conductor, dsh } = partners
+  // An account without a name of its own shows its address or the product's name, and nobody is called that.
+  registry.user.accountName = () => {
+    const { name = '', email } = account.session.view().account ?? {}
+    return name === email || name === 'Vora' ? '' : name
+  }
   const appearance = createAppearance({ home })
   const avatars = createAccountAvatars({ runtime })
   const preferences = createPreferences({ ctx, runtime, partners })

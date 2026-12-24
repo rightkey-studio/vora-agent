@@ -254,6 +254,16 @@ async function runPhase(phase, root) {
       const inputA = requestsOf('hx-test-甲').at(-1)
       assert.ok(inputA.system.includes('hx-soul-A：说话简短，偏爱比喻。') && inputA.system.includes('[feedback_brevity.md] hx-index-A 回答要简短'), 'SOUL and MEMORY.md index reach the model')
       assert.ok(!inputA.system.includes('You are a coding agent'), 'the partner identity replaces the preset persona')
+      // A task of no partner's keeps the preset's persona and is told of the user as every partner is.
+      registry.user.update({ about: 'hx-user 先给结论' })
+      const alone = registry.createTask({ kind: 'dialogue', route })
+      assert.equal((await turn(alone.id, 'hx-没有伙伴的对话')).outcome, 'completed')
+      const aloneInput = requests.findLast(record => record.partner === null && record.input.includes('hx-没有伙伴的对话'))
+      assert.ok(aloneInput.system.includes('hx-user 先给结论') && !aloneInput.system.includes('<soul>') && !aloneInput.system.includes('<memory-index>'), aloneInput.system)
+      registry.user.update({ about: 'hx-user 改用英文' })
+      assert.equal((await turn(alone.id, 'hx-再说一句')).outcome, 'completed')
+      const aloneNext = requests.findLast(record => record.partner === null && record.input.includes('hx-再说一句'))
+      assert.ok(aloneNext.system.includes('hx-user 改用英文') && !aloneNext.system.includes('hx-user 先给结论'), 'a change reaches the next turn of a running session')
       const canonicalA = canonical(a.id).id, nativeA = canonical(a.id).engineSessionId
       assert.equal(canonicalA, a.canonicalSessionId)
       assert.equal(requests.filter(record => /Generate the session title/.test(record.input)).length, 0, 'a named partner session triggers no title request')

@@ -22,15 +22,15 @@ async function prepare(request, root) {
     projects.push(await request('projects/create', { name: 'proj-' + i, folders: [path] }))
   }
   const pair = [first.id, second.id]
+  await request('partners/user/set', { name: 'smoke', about: 'user' })
+  assert.equal((await request('partners/user', {})).about, 'user')
   for (const [i, partnerId] of pair.entries()) {
-    await request('partners/memory/user', { partnerId, text: 'user-' + i })
     await request('partners/projects/set', { partnerId, projectId: projects[i].id, linked: true })
     const project = await request('tasks/draft', { projectId: projects[i].id })
     assert.equal(project.project.folders[0].path, paths[i])
     assert.notEqual(project.id, ordinary.id)
   }
   for (const [i, partnerId] of pair.entries()) {
-    assert.equal((await request('partners/memory', { partnerId })).user.trim(), 'user-' + i)
     const { folders } = await request('partners/folders', { chatId: partnerId })
     assert.deepEqual(folders.map(item => item.path), [paths[i]])
   }

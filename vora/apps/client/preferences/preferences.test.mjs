@@ -37,6 +37,7 @@ test('Hub settings save changes, read diagnostics, select a preset and show publ
   window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
   const assistant = { id: 'assistant', enabled: true, revision: 'r1', schema, config: {}, contextRpc: '/dsh-assistant' }
   const calls = []
+  let user = { name: '', about: '', accountName: '账号名' }
   const roster = active => ({ presets: ['standard', 'ptc', 'minimal', 'cordis'].map(id => ({ id, isDefault: active === id })) })
   window.vora = { subscribe: () => () => {}, async request(operation, payload) {
     calls.push([operation, payload])
@@ -45,6 +46,8 @@ test('Hub settings save changes, read diagnostics, select a preset and show publ
       case 'preferences/configure': return { plugins: [{ ...assistant, revision: 'r2', config: payload.config }] }
       case 'preferences/context/preview':
       case 'preferences/context/usage': return { ok: true, value: {} }
+      case 'partners/user': return user
+      case 'partners/user/set': return user = { ...user, ...payload }
       case 'preferences/presets': return roster('standard')
       case 'preferences/preset/default': return roster(payload.id)
       case 'preferences/preset/read': return { content: 'plugin: example' }
@@ -73,6 +76,23 @@ test('Hub settings save changes, read diagnostics, select a preset and show publ
   const button = text => [...document.querySelectorAll('button')].find(node => node.textContent === text)
   assert.equal(document.querySelectorAll('.dshp-card-header [role=switch]').length, 0)
   assert.equal(button('恢复默认'), undefined)
+  // What the user says of themself: the account's name stands in for theirs, and each field is saved on leaving it.
+  const name = await until('#user-name')
+  assert.deepEqual([name.value, name.placeholder], ['', '账号名'])
+  const write = async (field, value) => {
+    field.focus()
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value').set.call(field, value)
+    field.dispatchEvent(new window.Event('input', { bubbles: true }))
+    await delay(15)
+    field.blur()
+    await delay(30)
+  }
+  await write(name, ' 小周 ')
+  await write(find('.pref-about textarea'), '先说结论')
+  assert.deepEqual(JSON.parse(JSON.stringify(user)), { name: '小周', about: '先说结论', accountName: '账号名' })
+  await write(name, '长'.repeat(41))
+  assert.equal(find('.pref-about [role=alert]').textContent, '不能超过 40 个字')
+  assert.equal(user.name, '小周')
   thinking.click()
   await until('button[aria-label="思考建议"][aria-checked=false]')
   await delay(30)

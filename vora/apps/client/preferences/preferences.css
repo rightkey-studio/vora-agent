@@ -1,5 +1,8 @@
 /* The Hub form keeps its own field parts; its page follows the settings rows. */
 .pref-hub { max-width:none; gap:0 }
+.pref-about .project-field { padding:12px 0 }
+.pref-about .project-field > span { font-weight:400 }
+.pref-about textarea { resize:none; padding-block:10px; line-height:1.6 }
 .pref-hub .dshp-card .dshp-row-name { font-weight:600 }
 .pref-hub .dshp-card { border-bottom:0 }
 .pref-hub .dshp-card-body { padding-bottom:0 }

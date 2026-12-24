@@ -115,7 +115,7 @@ export class PartnerSettings {
 
   memory(partnerId) {
     const memory = this.registry.memory(partnerId)
-    return { enabled: memoryEnabled(this.registry.capabilities(partnerId)), entries: memory.list(), user: memory.readUser() }
+    return { enabled: memoryEnabled(this.registry.capabilities(partnerId)), entries: memory.list() }
   }
 
   // One profile version per switch, like any other capability change.
@@ -131,12 +131,6 @@ export class PartnerSettings {
 
   removeMemory(partnerId, filename, expectedUpdatedAt) {
     this.registry.memory(partnerId).remove(filename, expectedUpdatedAt)
-  }
-
-  setUser(partnerId, text) {
-    if (typeof text !== 'string') throw new PartnerError('invalid-text', '内容必须是文字')
-    this.registry.memory(partnerId).writeUser(text)
-    return this.memory(partnerId)
   }
 
   // Every settings page reads and writes the route the next input goes to,

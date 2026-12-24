@@ -211,7 +211,7 @@ test('Conductor.send rejects with model-unavailable and leaves queue empty when 
   assert.deepEqual(conductor.queue(task.id).inputs, [])
 })
 
-test('DshEngine wiring registers vora:project-folders prompt section and writableRoots', async t => {
+test('DshEngine wiring tells a task of no partner of the user and its project, and grants writableRoots', async t => {
   const folderA = mkdtempSync(join(tmpdir(), 'eng-a-'))
   const folderB = mkdtempSync(join(tmpdir(), 'eng-b-'))
   t.after(() => {
@@ -254,7 +254,7 @@ test('DshEngine wiring registers vora:project-folders prompt section and writabl
     writableRoots: () => roots,
     route: { engine: 'dsh' },
     currentRoute: () => ({ engine: 'dsh' }),
-    prompt: () => ({ project: projectPrompt }),
+    prompt: () => ({ memory: 'user profile', project: projectPrompt }),
     onEvent: () => {},
   })
   // DSH refuses every sandboxed operation while a granted folder is missing, so only real folders are granted.
@@ -263,7 +263,5 @@ test('DshEngine wiring registers vora:project-folders prompt section and writabl
   handle.refresh()
   assert.deepEqual([...granted], [realpathSync(folderA)], 'a running session follows its folders')
   await handle.close()
-  assert.equal(sections.length, 1)
-  assert.equal(sections[0].name, 'vora:project-folders')
-  assert.equal(sections[0].text(), projectPrompt)
+  assert.deepEqual(sections.map(({ name, text }) => [name, text()]), [['assistant:partner-memory', 'user profile'], ['vora:project-folders', projectPrompt]])
 })

@@ -7,8 +7,8 @@ import { assertRealDirectory, assertTextSize, readOwnedText, writeTextAtomic } f
 // Modified from Cindy's Bot Memory (Apache-2.0, Copyright 2026 XD Inc.; see
 // NOTICE): its rules are ported and the code is written for this project.
 // The rules:
-// one `<type>_<slug>.md` file per entry, the host alone derives MEMORY.md, and
-// USER.md is a separate file outside the entries. The four curated types are
+// one `<type>_<slug>.md` file per entry, and the host alone derives MEMORY.md.
+// What the user says of themself is not here (user-profile.js). The four curated types are
 // the ones a partner writes and the index lists; `digest` entries are stored,
 // listed and searched but left out of MEMORY.md, so they never enter the
 // prompt by themselves (Cindy's digest type).
@@ -16,7 +16,6 @@ export const CURATED_MEMORY_TYPES = Object.freeze(['user', 'feedback', 'project'
 export const MEMORY_TYPES = Object.freeze([...CURATED_MEMORY_TYPES, 'digest'])
 export const MEMORY_LIMITS = Object.freeze({ slug: 64, title: 100, description: 200, bodyBytes: 8192 })
 export const INDEX_FILE = 'MEMORY.md'
-export const USER_FILE = 'USER.md'
 
 const ENTRY_FILE = new RegExp(`^(${MEMORY_TYPES.join('|')})_([a-z0-9_-]{1,${MEMORY_LIMITS.slug}})\\.md$`)
 const SLUG = new RegExp(`^[a-z0-9_-]{1,${MEMORY_LIMITS.slug}}$`)
@@ -237,13 +236,5 @@ export class PartnerMemory {
 
   index() {
     return readOwnedText(this.path(INDEX_FILE)) ?? ''
-  }
-
-  readUser() {
-    return readOwnedText(this.path(USER_FILE)) ?? ''
-  }
-
-  writeUser(text) {
-    writeTextAtomic(this.path(USER_FILE), text)
   }
 }

@@ -150,7 +150,7 @@ function MemoryPage({ partnerId, name, call, act, run }) {
   const latest = useRef([])
   latest.current = memory.value?.entries ?? []
   if (!memory.value) return <Unread read={memory} />
-  const { enabled, entries, user } = memory.value
+  const { enabled, entries } = memory.value
   const words = query.toLowerCase().split(/\s+/u).filter(Boolean)
   const shown = entries.filter(entry => words.every(word => `${entry.title}\n${entry.description}\n${entry.body}`.toLowerCase().includes(word)))
   // Each save names the entry as the one before it left it, so two quick edits never refuse each other.
@@ -167,8 +167,6 @@ function MemoryPage({ partnerId, name, call, act, run }) {
         if (value) memory.set(value)
         else memory.reload()
       }} /></SettingRow>
-    <div className="partner-form"><SavedText label="关于我的记忆" rows={5} placeholder="写下想让它一直记得的关于你的事" value={user}
-      onSave={text => run(async () => memory.set(await call('partners/memory/user', { partnerId, text })))} /></div>
     <SettingGroup title="记住的事">
       {entries.length > 0 && <Input type="search" aria-label="搜索记忆" placeholder="搜索记忆" value={query} onChange={event => setQuery(event.target.value)} />}
       {shown.map(entry => <SettingItem key={entry.filename} name={<>{entry.title}<i className="setting-badge">{MEMORY_TYPES[entry.type] ?? entry.type}</i></>} sub={entry.description}>
