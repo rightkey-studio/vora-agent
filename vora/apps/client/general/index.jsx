@@ -1,9 +1,8 @@
-/** User preferences for Vora's task view, keyboard actions and isolated browser. */
+/** User preferences for Vora's task view, keyboard actions and where links open. */
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react'
-import { Button, Dialog, Select } from '../../../packages/ui/index.jsx'
+import { Button, Select } from '../../../packages/ui/index.jsx'
 import { SettingRow as Row, Switch } from '../../../packages/ui/settings.jsx'
-import { Browser } from '../workspace/Browser.jsx'
-import { labels } from '../workspace/labels.mjs'
+import { localAddress, publicAddress } from '../../../packages/client-api/addresses.mjs'
 import { generalSettings, nativeMenuShortcut, options, shortcutOf, shortcuts } from './preferences.mjs'
 import { Shortcuts } from './Shortcuts.jsx'
 import './style.css'
@@ -19,13 +18,12 @@ const dictionary = {
   codeView: ['显示代码工作视图', 'Show coding view'], codeHint: ['开启后，显示工具调用轨迹和代码编辑差异', 'Show the tool trace and code edit changes'],
   shortcuts: ['快捷键', 'Keyboard shortcuts'], edit: ['编辑快捷键', 'Edit shortcuts'],
   shortcutHint: ['查看和编辑当前可用的快捷键和输入操作', 'View and edit keyboard shortcuts and input actions'],
-  links: ['网页链接默认打开方式', 'Open web links in'], linksHint: ['对话中网页链接的打开位置', 'Choose where to open links from a conversation'],
-  sidebar: ['应用内侧边栏', 'In-app sidebar'], browser: ['默认浏览器', 'Default browser'],
+  links: ['网页链接默认打开方式', 'Open web links in'], linksHint: ['本机预览地址始终在右侧工作区打开', 'Pages served on this computer always open in the workspace'],
+  sidebar: ['右侧工作区', 'Workspace'], browser: ['默认浏览器', 'Default browser'],
   busyAction: ['繁忙时的发送行为', 'While the agent is busy'], busyActionHint: ['纯文字消息可用 Ctrl 或 ⌘ 加回车切换发送方式', 'Use Ctrl or ⌘ with Enter for the other action on plain text'],
   queue: ['排队发送', 'Queue'], steer: ['插话', 'Steer'],
   notifications: ['通知', 'Notifications'], soon: ['暂未开放', 'Coming soon'],
   alerts: ['对话完成、伙伴消息时提醒你', 'Alerts when a chat finishes or a partner messages you'],
-  close: ['关闭', 'Close'],
   browserError: ['无法打开此网页，请检查地址', 'Could not open this web address'],
 }
 const translate = lang => key => dictionary[key][lang === 'en' ? 1 : 0]
@@ -34,11 +32,13 @@ const GeneralContext = createContext({ preferences: generalSettings() })
 /** @returns {object} Live shell preferences used by the conversation. */
 export const useGeneral = () => useContext(GeneralContext)
 
-/** @param {object} props Shell callbacks and persisted preferences. */
-export function GeneralProvider({ preferences, update, onCommand, notify, children }) {
+/**
+ * @param {object} props Shell callbacks and persisted preferences.
+ * @param {(page: { type: 'browser' | 'file', key: string }) => void} props.onPage Shows a page or file in the workspace beside the chat.
+ */
+export function GeneralProvider({ preferences, update, onCommand, onPage, notify, children }) {
   const [reference, showReference] = useState(false)
   const composing = useRef(false)
-  const [preview, setPreview] = useState(null)
   const t = translate(preferences.lang)
   useEffect(() => {
     function start() { composing.current = true }
@@ -67,17 +67,15 @@ export function GeneralProvider({ preferences, update, onCommand, notify, childr
       window.removeEventListener('keydown', key, true)
     }
   }, [preferences.shortcuts, onCommand, reference])
-  function openLink(url, workspaceId) {
-    if (preferences.links === 'browser') {
-      window.vora.request('desktop/openExternal', { url }).catch(() => notify(t('browserError')))
-    } else setPreview({ url, workspaceId })
+  const openOutside = url => { window.vora.request('desktop/openExternal', { url }).catch(() => notify(t('browserError'))) }
+  // The workspace shows pages of this computer and of the public web; an address in the local network opens outside.
+  function openLink(url) {
+    const local = localAddress(url)
+    if (local || preferences.links !== 'browser' && publicAddress(url)) onPage({ type: 'browser', key: url, url })
+    else openOutside(url)
   }
-  return <GeneralContext.Provider value={{ preferences, openLink, showShortcuts: () => showReference(true) }}>
+  return <GeneralContext.Provider value={{ preferences, openLink, openOutside, openPage: onPage, showShortcuts: () => showReference(true) }}>
     {children}
-    <Dialog className="general-browser" title={t('sidebar')} closeLabel={t('close')}
-      open={!!preview} onOpenChange={open => { if (!open) setPreview(null) }}>
-      {preview && <Browser initialURL={preview.url} idPrefix="link-preview" workspaceId={preview.workspaceId} t={labels[preferences.lang]} />}
-    </Dialog>
     <Shortcuts open={reference} onOpenChange={showReference} {...{ preferences, update, composing }} />
   </GeneralContext.Provider>
 }

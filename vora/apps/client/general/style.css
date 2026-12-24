@@ -1,4 +1,2 @@
-.vora-dialog.general-browser { inset: 12px 12px 12px auto; translate: none; width: min(720px, 72vw); max-height: none; animation: vora-fade var(--vora-panel-in); }
-.general-browser .vora-dialog-body { display: flex; flex: 1; }
 .pc-step-detail .general-before { color: var(--vora-error); }
 .pc-step-detail .general-after { color: var(--vora-success); }

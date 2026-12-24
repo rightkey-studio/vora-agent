@@ -9,7 +9,7 @@ import {
   PauseIcon, PlayIcon, Search01Icon, Settings02Icon, StopIcon, ThumbsDownIcon, ThumbsUpIcon, Tick02Icon, ArrowTurnBackwardIcon, Wrench01Icon,
   UserIcon, PencilEdit02Icon, BrainIcon, Upload02Icon, SlidersHorizontalIcon, ComputerTerminal01Icon, Globe02Icon, CheckListIcon,
   Copy01Icon, FavouriteIcon, StarIcon, MusicNote01Icon, TextAlignLeftIcon,
-  FoldersIcon, FrameIcon, GridViewIcon, LaptopIcon, Layers01Icon, SmartPhone01Icon, StackStarIcon,
+  FoldersIcon, FrameIcon, GridViewIcon, LaptopIcon, Layers01Icon, LinkSquare02Icon, SmartPhone01Icon, StackStarIcon,
 } from '@hugeicons/core-free-icons'
 
 const glyphs = {
@@ -18,7 +18,7 @@ const glyphs = {
   addCircle: AddCircleIcon, aiChip: AiChipIcon, help: HelpCircleIcon, chat: BubbleChatIcon, folderAdd: FolderAddIcon, history: HistoryIcon, maps: MapsIcon,
   paint: PaintBoardIcon, puzzle: PuzzleIcon, sparkles: SparklesIcon,
   schedule: Clock01Icon, tasks: CheckListIcon, folder: Folder01Icon, folderOpen: FolderOpenIcon, panelLeft: PanelLeftIcon, panelRight: PanelRightIcon, settings: Settings02Icon, message: Message01Icon,
-  link: Link01Icon, more: MoreHorizontalIcon, close: Cancel01Icon, expand: ArrowExpand01Icon, arrowUp: ArrowUp02Icon,
+  link: Link01Icon, openOutside: LinkSquare02Icon, more: MoreHorizontalIcon, close: Cancel01Icon, expand: ArrowExpand01Icon, arrowUp: ArrowUp02Icon,
   arrowDown: ArrowDown02Icon, chevronLeft: ArrowLeft01Icon, chevronRight: ArrowRight01Icon, chevronDown: ArrowDown01Icon,
   check: Tick02Icon, alert: AlertCircleIcon, refresh: ArrowReloadHorizontalIcon, undo: ArrowTurnBackwardIcon, plus: PlusSignIcon, stop: StopIcon,
   play: PlayIcon, pause: PauseIcon, thumbUp: ThumbsUpIcon, thumbDown: ThumbsDownIcon,

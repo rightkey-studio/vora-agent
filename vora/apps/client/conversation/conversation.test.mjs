@@ -8,7 +8,8 @@ import { createChatStore } from '../../../packages/partners/ui/chat-store.js'
 import { buildTimeline } from '../../../packages/partners/ui/timeline.js'
 import { ApiError, validate } from '../../../packages/client-api/index.mjs'
 import { QueuePanel } from './Cards.mjs'
-import { presented, projectFile, saveDeliverable } from './files.mjs'
+import Markdown from 'react-markdown'
+import { isFile, markAlone, picturesIn, presented, producedImages, replyAddress, sameFile } from './files.mjs'
 import { taskSession, mergePage, readGrant } from './session.mjs'
 
 const row = (seq, role, content, toolUseId) => ({ id: 'm' + seq, seq, role, content, toolUseId })
@@ -68,7 +69,6 @@ test('an empty new conversation asks for its draft again to follow the default m
     validate(op, value)
     switch (op) {
       case 'host/status': return { state: 'ready' }
-      case 'partners/folders': return { folders: [] }
       case 'workspaces/list': return { workspaces: [] }
       case 'projects/list': return { projects: [] }
       case 'tasks/draft': drafts.push(value); return { id: value.projectId ? 'project' : 'empty' }
@@ -165,28 +165,42 @@ test('a waiting message can be steered only into a turn that takes it, and its c
   } finally { store.dispose() }
 })
 
-test('deliverables stay inside the active project and release a cancelled save grant', async () => {
-  const workspace = { id: 'project', path: '/work/alpha' }
-  const file = { workspaceId: 'project', path: 'notes/a b.md' }
-  assert.deepEqual(projectFile(workspace, '/work/alpha/notes/a%20b.md#L2'), file)
-  assert.deepEqual(projectFile(workspace, './notes/a b.md'), file)
-  assert.deepEqual(projectFile({ ...workspace, path: 'C:/work' }, 'C:\\work\\notes\\a b.md'), file)
-  for (const path of ['../b', '%2e%2e/b', '/work/alpha-other/b', 'file:///tmp/test', 'javascript:run()', 'bad%xx', 'https://example.test/a']) {
-    assert.equal(projectFile(workspace, path), null)
+test('an answer shows the files that stand alone, keeps those in a sentence as words, and shows each once', () => {
+  const drawn = text => {
+    const seen = []
+    const draw = field => ({ node, [field]: address }) => { seen.push([address, 'dataAlone' in node.properties]); return null }
+    renderToStaticMarkup(React.createElement(Markdown, { urlTransform: replyAddress, rehypePlugins: [markAlone], components: { a: draw('href'), img: draw('src') } }, text))
+    return seen
   }
-  const linked = [{ ...workspace, base: 'alpha/' }]
-  assert.deepEqual(projectFile(linked, 'alpha/notes/a%20b.md'), file)
-  assert.equal(projectFile(linked, 'beta/notes/a%20b.md'), null)
-  assert.equal(projectFile(linked, 'alpha/../beta/file'), null)
-  const use = { content: { name: 'present', arguments: JSON.stringify({ files: [{ path: file.path }, { path: file.path }] }) } }
+  assert.deepEqual(drawn('![a](<.media/a b.png>)\n\n[a](.media/a%20b.png)\n\nSee [clip](clip.mp4) here.\n\n[clip](/tmp/clip.mp4)'),
+    [['.media/a%20b.png', true], ['.media/a%20b.png', false], ['clip.mp4', false], ['/tmp/clip.mp4', true]])
+  // The link comes first and the picture is still what is shown.
+  assert.deepEqual(drawn('[one](file:///tmp/one.png)\n\n- ![one](/tmp/one.png)\n- [two](two.png)'),
+    [['file:///tmp/one.png', false], ['/tmp/one.png', true], ['two.png', false]])
+  assert.deepEqual(drawn('[![a](a.png)](b.html)'), [['b.html', true]])
+  assert.deepEqual(drawn('![web](https://example.org/a.png)'), [['https://example.org/a.png', false]])
+})
+
+test('addresses of files pass where scripts do not, and one file is known by its full, relative and URL address', () => {
+  for (const address of ['file:///tmp/a.png', '/tmp/a.png', 'src/a.ts:12', 'a.ts:12', 'C:/work/a.png', 'C:%5Cwork%5Ca.png', './a#L3']) assert.equal(replyAddress(address), address)
+  for (const address of ['javascript:run()', 'data:text/html,x', 'vora-ui://app/']) assert.equal(replyAddress(address), '')
+  for (const address of ['', '#top', 'https://example.org/a.png', 'mailto:a@example.org']) assert.equal(isFile(address), false)
+  assert(sameFile('file:///work/%E5%9B%BE.png', '/work/图.png'))
+  assert(sameFile('/work/out/a.png', './out/a.png'))
+  assert(!sameFile('/work/out/ba.png', 'a.png'))
+  assert(!sameFile('cover.png', 'v1/cover.png'))
+})
+
+test('a picture a tool made is not drawn twice when the answer shows it, and handed over files name their row', () => {
+  const images = [{ id: 'one' }, { id: 'two' }]
+  const steps = [{ result: { content: { images, text: '图片已保存到 /work/one.png\n图片已保存到 /work/two.png' } } }]
+  assert.deepEqual(picturesIn('![1](one.png) and ![2](<a b.png>) [3](c.png) ![4](d(1).png)'), ['one.png', 'a b.png', 'd(1).png'])
+  assert.deepEqual(producedImages(steps, ['one.png']), [images[1]])
+  assert.deepEqual(producedImages(steps), images)
+  assert.deepEqual(producedImages([{ result: { content: { images } } }], ['one.png']), images)
+  const use = { id: 'row', content: { name: 'present', arguments: JSON.stringify({ files: [{ path: 'a b.md' }, { path: 'a b.md' }] }) } }
   assert.deepEqual(presented([{ use }, { use, result: { content: { isError: true } } }]), [])
-  assert.deepEqual(presented([{ use, result: { content: {} } }]), [file.path])
-  const calls = []
-  await saveDeliverable(async (operation, payload) => {
-    calls.push([operation, payload])
-    return operation === 'project-files/grant' ? { fileId: 'f' } : null
-  }, file)
-  assert.deepEqual(calls, [['project-files/grant', file], ['files/saveAs', { fileId: 'f' }], ['project-files/release', { fileId: 'f' }]])
+  assert.deepEqual(presented([{ use, result: { content: {} } }]), [{ messageId: 'row', href: 'a b.md' }])
 })
 
 test('file drops cross the bridge in bounded chunks and reject incomplete reads', async () => {
@@ -230,7 +244,6 @@ test('switching from a project preserves only its own state; an unknown outcome 
     actions.push([op, value])
     switch (op) {
       case 'host/status': return { state: 'ready' }
-      case 'partners/folders': return { folders: [] }
       case 'workspaces/list': return { workspaces: [] }
       case 'projects/list': return { projects: [] }
       case 'tasks/draft': return { id: 'project' }
@@ -327,7 +340,6 @@ test('rapid navigation waits for the final keystroke and ignores stale reads aft
         case 'host/status': return { state: 'ready', generation: 'one' }
         case 'tasks/draft': return { id: 'p' }
         case 'partners/chat': return snapshot([])
-        case 'partners/folders': return { folders: [] }
         case 'workspaces/list': return { workspaces: [] }
       case 'projects/list': return { projects: [] }
         case 'draft/get': return chatId === 'slow' ? slow.promise : drafts.get(chatId) ?? { text: '', revision: 0 }

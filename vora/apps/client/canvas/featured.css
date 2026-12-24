@@ -43,9 +43,9 @@ ul.canvas-cases[data-kind=video] { display:grid; grid-template-columns:repeat(au
 .canvas-cases[data-kind=video] > .canvas-case-waiting { aspect-ratio:16/9; border-radius:var(--vora-radius-card) }
 
 /* The viewer with what is known about a work beside it. */
-.canvas-viewer[data-side] { --side:340px; grid-template-columns:minmax(0,1fr) var(--side) }
-.canvas-viewer[data-side] > header { grid-column:1/3 }
-.canvas-viewer[data-side] > .canvas-viewer-step[data-by="1"] { right:calc(var(--side) + 16px) }
+.vora-viewer[data-side] { --side:340px; grid-template-columns:minmax(0,1fr) var(--side) }
+.vora-viewer[data-side] > header { grid-column:1/3 }
+.vora-viewer[data-side] > .vora-viewer-step[data-by="1"] { right:calc(var(--side) + 16px) }
 .canvas-about { display:flex; flex-direction:column; gap:12px; min-height:0; margin:0 12px 12px 0; padding:20px; border-radius:var(--vora-radius-card); background:var(--vora-elevate); box-shadow:inset 0 0 0 1px var(--vora-edge-card) }
 .canvas-about > small { color:var(--vora-muted); font-size:var(--vora-caption) }
 .canvas-about-files { display:grid; flex:none; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; max-height:180px; overflow-y:auto; scrollbar-width:none }
@@ -65,9 +65,9 @@ ul.canvas-cases[data-kind=video] { display:grid; grid-template-columns:repeat(au
 .canvas-about > footer > .vora-button:first-child { flex:1 }
 .canvas-about-like { font-variant-numeric:tabular-nums }
 @media (width < 820px) {
-  .canvas-viewer[data-side] { --side:0px; grid-template:var(--vora-band) minmax(0,1fr) minmax(0,40%) / minmax(0,1fr) }
-  .canvas-viewer[data-side] > header { grid-column:1 }
-  .canvas-viewer[data-side] > .canvas-viewer-step { top:32% }
+  .vora-viewer[data-side] { --side:0px; grid-template:var(--vora-band) minmax(0,1fr) minmax(0,40%) / minmax(0,1fr) }
+  .vora-viewer[data-side] > header { grid-column:1 }
+  .vora-viewer[data-side] > .vora-viewer-step { top:32% }
   .canvas-about { margin:0 12px 12px }
 }
 :root[data-motion=reduced] :is(.canvas-cases,.canvas-case-tools,.canvas-case-by) { transition:none }

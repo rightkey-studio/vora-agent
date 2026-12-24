@@ -2,16 +2,18 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Button, ClippedText, Dialog, Input, Tooltip } from '../../../packages/ui/index.jsx'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { Folder01Icon, Globe02Icon, TerminalIcon, Wrench01Icon } from '@hugeicons/core-free-icons'
+import { File01Icon, Folder01Icon, Globe02Icon, TerminalIcon, Wrench01Icon } from '@hugeicons/core-free-icons'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { Browser, webAddress } from './Browser.jsx'
-import { Files } from './Files.jsx'
+import { FilePage, Files } from './Files.jsx'
 import { Jobs } from './Jobs.jsx'
 import { Terminal } from './Terminal.jsx'
 import { labels } from './labels.mjs'
 import './workspace.css'
 
 const tools = {
+  // Opened from the conversation only.
+  file: { Panel: FilePage, icon: File01Icon, available: () => false },
   files: { Panel: Files, icon: Folder01Icon, project: true },
   terminal: { Panel: Terminal, icon: TerminalIcon },
   browser: { Panel: Browser, icon: Globe02Icon },
@@ -30,7 +32,7 @@ function Start({ t, open, data, project, visible }) {
   return <div className="tab-start">
     <form onSubmit={event => {
       event.preventDefault()
-      if (value.trim()) open('browser', webAddress(value))
+      if (value.trim()) open('browser', { url: webAddress(value) })
     }}>
       <Icon name="search" size={16} />
       <Input ref={input} value={value} onChange={e => setValue(e.target.value)} aria-label={t.address} placeholder={t.address} />
@@ -44,9 +46,11 @@ function Start({ t, open, data, project, visible }) {
   </div>
 }
 
-function makeTab(type, number, url) {
-  return { type, number, url, id: crypto.randomUUID() }
+function makeTab(type, number, page) {
+  return { type, number, page, id: crypto.randomUUID() }
 }
+
+const sameAddress = (one, other) => URL.canParse(one) && URL.canParse(other) && new URL(one).href === new URL(other).href
 
 function Tabs({ visible, project, projectId, chatId, lang, notify, pageRequest, consume, collapse, setEdits }) {
   const t = labels[lang]
@@ -62,17 +66,17 @@ function Tabs({ visible, project, projectId, chatId, lang, notify, pageRequest, 
   const ticket = useRef(0)
   const rail = useRef(null)
   const moving = useRef(null)
-  const dirty = tabs.some(tab => tab.dirty)
+  const dirty = [...new Set(tabs.filter(tab => tab.dirty).map(tab => tab.page?.workspaceId ?? project.id))].join()
   useLayoutEffect(() => {
     if (!dirty) return
     const key = Symbol()
-    setEdits(prev => new Map(prev).set(key, project.id))
+    setEdits(prev => new Map(prev).set(key, dirty.split(',')))
     return () => setEdits(prev => {
       const next = new Map(prev)
       next.delete(key)
       return next
     })
-  }, [dirty, project?.id, setEdits])
+  }, [dirty, setEdits])
   const current = tabs.find(tab => tab.id === active)
   const refresh = () => setRevision(value => value + 1)
   const refreshJobs = useCallback(async () => {
@@ -90,18 +94,26 @@ function Tabs({ visible, project, projectId, chatId, lang, notify, pageRequest, 
   }, [visible, current.type, chatId, refreshJobs])
 
   function title(tab) {
-    return tab.title || (tab.type === 'terminal' ? t.terminal + ' ' + tab.number : t[tab.type])
+    return tab.title || tab.page?.name || (tab.type === 'terminal' ? t.terminal + ' ' + tab.number : t[tab.type])
   }
   function patch(id, fields) {
     setTabs(list => list.map(tab => tab.id === id ? { ...tab, ...fields } : tab))
   }
-  function open(type, url) {
+  function open(type, page) {
     if (tools[type]?.project && !project) return notify(t.needsProject)
     const number = 1 + Math.max(0, ...tabs.filter(tab => tab.type === type).map(tab => tab.number))
-    const tab = makeTab(type, number, url)
+    const tab = makeTab(type, number, page)
     const replaces = current.type === 'start' && type !== 'start'
     setTabs(replaces ? tabs.map(item => item === current ? tab : item) : [...tabs, tab])
     setFresh({ id: tab.id, added: !replaces })
+    activate(tab.id)
+  }
+  // A page or file that is open already is shown again, not twice; a file is read anew unless that would lose edits.
+  function show(page) {
+    const tab = tabs.find(item => item.type === page.type &&
+      (page.url ? sameAddress(item.at ?? item.page?.url, page.url) : item.page?.key === page.key))
+    if (!tab) return open(page.type, { ...page, read: 0, visit: 0 })
+    if (page.file) patch(tab.id, { page: { ...page, read: tab.page.read + (tab.dirty || tab.saving ? 0 : 1), visit: tab.page.visit + 1 } })
     activate(tab.id)
   }
   function guard(tab, action) {
@@ -126,9 +138,10 @@ function Tabs({ visible, project, projectId, chatId, lang, notify, pageRequest, 
   useLayoutEffect(() => {
     if (!visible || !pageRequest) return
     consume(null)
-    const { action } = pageRequest
+    const { action, page } = pageRequest
     if (action === 'refreshPage') refresh()
     else if (action === 'closePage') close(current)
+    else if (action === 'show') show(page)
     else open(action)
   }, [visible, pageRequest])
   useLayoutEffect(() => {
@@ -196,9 +209,9 @@ function Tabs({ visible, project, projectId, chatId, lang, notify, pageRequest, 
         return <div role="tabpanel" id={'page-' + tab.id} key={tab.id} aria-labelledby={'tab-' + tab.id} hidden={!shown}
           data-new={fresh?.id === tab.id ? '' : undefined}>
           <Panel {...{ project, projectId, chatId, t, lang, notify, open, data, revision, refresh }} visible={shown} onRefresh={refreshJobs}
-            workspaceId={project?.id} initialURL={tab.url} dirty={tab.dirty} guard={action => guard(tab, action)}
+            page={tab.page} dirty={Boolean(tab.dirty)} saving={Boolean(tab.saving)} guard={action => guard(tab, action)}
             setDirty={dirty => patch(tab.id, { dirty })} onSaving={saving => patch(tab.id, { saving })}
-            onTitle={title => patch(tab.id, { title })} />
+            onTitle={title => patch(tab.id, { title })} onAddress={at => patch(tab.id, { at })} />
         </div>
       })}
     </div>

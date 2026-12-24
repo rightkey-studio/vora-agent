@@ -19,6 +19,7 @@ import { createInterfaceToken } from './canvas/token.mjs'
 import { voraOrigin } from '../../packages/account/config.js'
 import { createVoraProvider } from '../../packages/account/vora-provider.js'
 import { cleanStagedBundles, macAppBundle, macInstallBlocker, markLaunchHealthy, prepareMacInstall, readSwapResult, startMacSwap } from './mac-install.mjs'
+import { pageScheme } from './local-page.mjs'
 import { installMenu, messages } from './menu.mjs'
 import { createRemote } from './remote/index.mjs'
 import { createLoginItem, findBattery } from './remote/power.mjs'
@@ -144,9 +145,13 @@ if (isolateUserData) {
 }
 if (process.platform === 'win32') app.setAppUserModelId(PRODUCT_APP_ID)
 app.enableSandbox()
-protocol.registerSchemesAsPrivileged([{ scheme: 'vora-ui', privileges: {
+// Two ways out of a page on this computer that no request filter sees: names looked up ahead of a click, and WebRTC,
+// which keeps to the list `local-page.mjs` sends with each file.
+app.commandLine.appendSwitch('blink-settings', 'dnsPrefetchingEnabled=false')
+app.commandLine.appendSwitch('enable-features', 'ConnectionAllowlists')
+protocol.registerSchemesAsPrivileged(['vora-ui', pageScheme].map(scheme => ({ scheme, privileges: {
   standard: true, secure: true, supportFetchAPI: true, stream: true,
-} }])
+} })))
 
 function saveState() {
   if (!window || window.isDestroyed()) return

@@ -19,13 +19,13 @@ export function createProjects({ ctx, runtime, terminal }) {
         const { id, path, title } = await registry.create(payload.path)
         return { id, path, title }
       }
-      const project = registry.list().find(item => item.id === payload.workspaceId)
-      if (!project) throw new ApiError('access-denied')
       if (operation === 'workspace/checkPreview') {
         const origin = new URL(ctx.webServer.getOrigin())
         if (payload.port === Number(origin.port || (origin.protocol === 'https:' ? 443 : 80))) throw new ApiError('access-denied')
         return {}
       }
+      const project = registry.list().find(item => item.id === payload.workspaceId)
+      if (!project) throw new ApiError('access-denied')
       // Avoid switching an enclosing repository when the authorized project is a subdirectory.
       if (await realpath(project.path) !== project.path) throw new ApiError('access-denied')
       const git = await lstat(join(project.path, '.git')).catch(error => {

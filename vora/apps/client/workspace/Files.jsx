@@ -1,7 +1,8 @@
 /** File tree subscriptions follow expanded directories. Text edits retain the loaded revision. */
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Button, ClippedText, Dialog, Menu, ScrollArea, Textarea, Tooltip } from '../../../packages/ui/index.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
+import { Player } from '../../../packages/ui/player.jsx'
 import { message } from './labels.mjs'
 
 const request = window.vora.request
@@ -70,75 +71,51 @@ function Media({ doc, path, t }) {
   if (failed) return <p role="alert">{t.unsupported}</p>
   const props = { src: url, onError: () => setFailed(true) }
   if (doc.kind === 'image') return <img {...props} alt={path} />
-  if (doc.kind === 'audio') return <audio {...props} controls aria-label={path} />
-  return <Video {...props} path={path} t={t} />
+  return <Player {...props} name={path} sound={doc.kind === 'audio'} t={t} />
 }
 
-const clock = seconds => Number.isFinite(seconds) ? Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0') : '0:00'
+const LINE = 20, TOP = 12
 
-/** Video or sound with the app's own controls: click or Space toggles, the bar seeks. */
-export function Video({ src, onError, path, t, autoPlay }) {
-  const video = useRef(null)
-  const [state, setState] = useState({ playing: false, at: 0, length: 0 })
-  const sync = () => setState({ playing: !video.current.paused, at: video.current.currentTime, length: video.current.duration })
-  const toggle = () => { void (video.current.paused ? video.current.play() : video.current.pause()) }
-  const seek = event => {
-    const bar = event.currentTarget.getBoundingClientRect()
-    video.current.currentTime = Math.min(1, Math.max(0, (event.clientX - bar.left) / bar.width)) * (video.current.duration || 0)
-  }
-  const step = event => {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-    event.preventDefault()
-    video.current.currentTime += event.key === 'ArrowLeft' ? -5 : 5
-  }
-  return <div className="workspace-video">
-    <video ref={video} src={src} onError={onError} aria-label={path} autoPlay={autoPlay} playsInline preload="metadata" onClick={toggle}
-      onPlay={sync} onPause={sync} onTimeUpdate={sync} onLoadedMetadata={sync} />
-    <div className="workspace-video-bar">
-      <Tooltip label={state.playing ? t.pause : t.play}><Button size="icon" variant="ghost" aria-label={state.playing ? t.pause : t.play} onClick={toggle}>
-        <Icon name={state.playing ? 'pause' : 'play'} size={16} /></Button></Tooltip>
-      <div className="workspace-video-track" role="slider" tabIndex={0} aria-label={t.seek} aria-valuemin={0}
-        aria-valuemax={Math.round(state.length || 0)} aria-valuenow={Math.round(state.at)} aria-valuetext={clock(state.at)}
-        onPointerDown={seek} onKeyDown={step}>
-        <span style={{ width: (state.length ? state.at / state.length * 100 : 0) + '%' }} />
-      </div>
-      <small>{clock(state.at)} / {clock(state.length)}</small>
-    </div>
-  </div>
+/** The line a link points at stays marked until the text changes under it. */
+function Editor({ line, visit, marked, ...props }) {
+  const area = useRef(null)
+  useLayoutEffect(() => {
+    if (line) area.current.scrollTop = TOP + (line - 1) * LINE - area.current.clientHeight / 3
+  }, [line, visit])
+  return <Textarea ref={area} className="workspace-editor" data-marked={marked && line ? '' : undefined}
+    style={{ '--line': line ? TOP + (line - 1) * LINE + 'px' : undefined }} spellCheck={false} {...props} />
 }
 
-/** @param {object} props Project identity, localized labels and the shell's unsaved-change guard. */
-export function Files({ project, visible, t, notify, revision, refresh, dirty, setDirty, guard, onTitle, onSaving }) {
-  const workspaceId = project.id
-  const [path, setPath] = useState('')
+/**
+ * One file with what can be done with it. Text of the project can be edited; a file an answer names elsewhere is only read.
+ * @param {object} props
+ * @param {string} [props.workspaceId] Project folder that holds it, with `path` inside that folder.
+ * @param {object} [props.file] Without one: what the answer calls it, for `reply-files/`.
+ * @param {string} props.path Shown above it.
+ * @param {number} [props.line] Line to bring into view.
+ * @param {number} [props.visit] A new value brings the line into view again.
+ * @param {() => void} props.reload Reads the file again, once unsaved edits are dealt with.
+ * @param {() => void} [props.close]
+ * @param {{ current: Function | null }} [props.listing] Told the rows of the file's folder as they change.
+ */
+export function Document({ workspaceId, file, path, line, visit, visible, t, notify, refresh, dirty, setDirty, onSaving, reload, close, listing }) {
   const [doc, setDoc] = useState(null)
   const [text, setText] = useState('')
   const [error, setError] = useState(null)
   const [changed, setChanged] = useState('')
   const [saving, setSaving] = useState(false)
   const [confirm, setConfirm] = useState(false)
-  const [reload, setReload] = useState(0)
   const [suspended, setSuspended] = useState(false)
-  const current = useRef(null)
-  current.current = { path, doc }
-  const onListing = useCallback((folder, rows) => {
-    const { path, doc } = current.current
-    if (!doc || path.split('/').slice(0, -1).join('/') !== folder) return
-    const entry = rows.find(row => join(folder, row.name) === path)
+  const [edited, setEdited] = useState(false)
+  const mounted = useRef(true)
+  const target = useMemo(() => workspaceId ? { workspaceId, path } : file, [workspaceId, path, file])
+  const area = workspaceId ? 'project-files/' : 'reply-files/'
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
+  useEffect(() => { setEdited(false) }, [visit])
+  if (listing) listing.current = rows => {
+    if (!doc) return
+    const entry = rows.find(row => row.name === path.split('/').at(-1))
     setChanged(!entry ? 'missing' : entry.version !== doc.version ? 'changed' : '')
-  }, [])
-
-  function select(next) {
-    if (saving) return
-    guard(() => {
-      setPath(next)
-      onTitle(next.split('/').at(-1))
-      setChanged('')
-      setDoc(null)
-      setError(null)
-      setDirty(false)
-      setReload(value => value + 1)
-    })
   }
 
   // Keep unsaved text in memory while hidden. Unmount media and revoke its URL.
@@ -150,11 +127,11 @@ export function Files({ project, visible, t, notify, revision, refresh, dirty, s
   }, [visible, doc, suspended])
 
   useEffect(() => {
-    if (!path || suspended) return
+    if (suspended) return
     let live = true
     let fileId
     const id = crypto.randomUUID()
-    request('project-files/preview', { workspaceId, path }, id).then(result => {
+    request(area + (workspaceId ? 'preview' : 'read'), target, id).then(result => {
       if (!live) return release(result.fileId)
       fileId = result.fileId
       setDoc(result)
@@ -166,7 +143,7 @@ export function Files({ project, visible, t, notify, revision, refresh, dirty, s
       release(fileId)
       request('desktop/cancel', { id }).catch(() => { /* The window has closed. */ })
     }
-  }, [workspaceId, path, reload, suspended])
+  }, [area, target, workspaceId, suspended])
 
   async function save() {
     if (!dirty || saving || !doc) return
@@ -174,7 +151,7 @@ export function Files({ project, visible, t, notify, revision, refresh, dirty, s
     setSaving(true)
     try {
       const updated = await request('project-files/save', { workspaceId, path, text, revision: doc.revision })
-      if (current.current.path !== path) return
+      if (!mounted.current) return
       setDoc(updated)
       setDirty(false)
       setChanged('')
@@ -188,8 +165,63 @@ export function Files({ project, visible, t, notify, revision, refresh, dirty, s
 
   async function external(action) {
     setConfirm(false)
-    try { await request('project-files/' + action, { workspaceId, path }) }
+    try { await request(area + action, target) }
     catch (error) { notify(message(t, error)) }
+  }
+
+  return <section className="project-document">
+    <div className="project-line">
+      {close && <Button size="icon" variant="ghost" aria-label={t.close} disabled={saving} onClick={close}><Icon name="close" size={16} /></Button>}
+      <ClippedText className="project-name" text={path} />
+      {dirty && <Tooltip label={t.unsaved}><span role="img" aria-label={t.unsaved}>●</span></Tooltip>}
+      {!workspaceId ? <small>{t.readOnly}</small> :
+        doc?.kind === 'text' && <Button size="sm" id={visible ? 'workspace-save' : undefined} disabled={!dirty} busy={saving} onClick={save}>{t.save}</Button>}
+      <Menu trigger={<Button variant="ghost" size="icon" id={visible ? 'workspace-actions' : undefined} aria-label={t.files}><Icon name="more" size={16} /></Button>}
+        align="end" items={[
+          { id: 'workspace-reload', label: t.reload, onSelect: reload },
+          { id: 'workspace-reveal', label: t.reveal, onSelect: () => external('reveal') },
+          { id: 'workspace-open', label: t.open, onSelect: () => setConfirm(true) },
+        ]} />
+    </div>
+    {changed && <div className="project-line" role="status">{t[changed]} <Button size="sm" onClick={reload}>{t.reload}</Button></div>}
+    {error ? <div className="workspace-empty" role="alert">{message(t, error)}</div> :
+      !doc ? <div className="workspace-empty">{t.loading}</div> :
+      doc.kind === 'text' ? <Editor id={visible ? 'workspace-editor' : undefined} aria-label={path} readOnly={saving || !workspaceId} value={text} line={line} visit={visit} marked={!edited}
+        onKeyDown={event => {
+          if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') { event.preventDefault(); void save() }
+        }} onChange={event => {
+          const value = doc.text.includes('\r\n') ? event.target.value.replace(/\n/gu, '\r\n') : event.target.value
+          setText(value)
+          setEdited(true)
+          setDirty(value !== doc.text)
+        }} /> : visible && <div className="project-media"><Media key={doc.fileId} {...{ doc, path, t }} /></div>}
+    <Dialog open={confirm} onOpenChange={setConfirm} title={t.open} description={t.external} closeLabel={t.close}
+      footer={<><Button onClick={() => setConfirm(false)}>{t.cancel}</Button><Button variant="primary" onClick={() => external('open')}>{t.open}</Button></>}>
+      {path}
+    </Dialog>
+  </section>
+}
+
+/** @param {object} props Project identity, localized labels and the shell's unsaved-change guard. */
+export function Files({ project, visible, t, notify, revision, refresh, dirty, setDirty, guard, onTitle, onSaving, saving }) {
+  const workspaceId = project.id
+  const [path, setPath] = useState('')
+  const [read, setRead] = useState(0)
+  const listing = useRef(null)
+  const shown = useRef('')
+  shown.current = path
+  const onListing = useCallback((folder, rows) => {
+    if (shown.current && shown.current.split('/').slice(0, -1).join('/') === folder) listing.current?.(rows)
+  }, [])
+
+  function select(next) {
+    if (saving) return
+    guard(() => {
+      setPath(next)
+      onTitle(next.split('/').at(-1))
+      setDirty(false)
+      setRead(value => value + 1)
+    })
   }
 
   return <div hidden={!visible} className="workspace-files" data-selected={Boolean(path)}>
@@ -204,34 +236,15 @@ export function Files({ project, visible, t, notify, revision, refresh, dirty, s
       </ScrollArea>
     </aside>
     {!path ? <div className="workspace-empty">{t.choose}</div> :
-      <section className="project-document">
-        <div className="project-line">
-          <Button size="icon" variant="ghost" aria-label={t.close} disabled={saving} onClick={() => select('')}><Icon name="close" size={16} /></Button>
-          <ClippedText className="project-name" text={path} />
-          {dirty && <Tooltip label={t.unsaved}><span role="img" aria-label={t.unsaved}>●</span></Tooltip>}
-          {doc?.kind === 'text' && <Button size="sm" id={visible ? 'workspace-save' : undefined} disabled={!dirty} busy={saving} onClick={save}>{t.save}</Button>}
-          <Menu trigger={<Button variant="ghost" size="icon" id={visible ? 'workspace-actions' : undefined} aria-label={t.files}><Icon name="more" size={16} /></Button>}
-            align="end" items={[
-              { id: 'workspace-reload', label: t.reload, onSelect: () => select(path) },
-              { id: 'workspace-reveal', label: t.reveal, onSelect: () => external('reveal') },
-              { id: 'workspace-open', label: t.open, onSelect: () => setConfirm(true) },
-            ]} />
-        </div>
-        {changed && <div className="project-line" role="status">{t[changed]} <Button size="sm" onClick={() => select(path)}>{t.reload}</Button></div>}
-        {error ? <div className="workspace-empty" role="alert">{message(t, error)}</div> :
-          !doc ? <div className="workspace-empty">{t.loading}</div> :
-          doc.kind === 'text' ? <Textarea className="workspace-editor" id={visible ? 'workspace-editor' : undefined} aria-label={path} spellCheck={false} readOnly={saving} value={text}
-            onKeyDown={event => {
-              if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') { event.preventDefault(); void save() }
-            }} onChange={event => {
-              const value = doc.text.includes('\r\n') ? event.target.value.replace(/\n/gu, '\r\n') : event.target.value
-              setText(value)
-              setDirty(value !== doc.text)
-            }} /> : visible && <div className="project-media"><Media key={doc.fileId} {...{ doc, path, t }} /></div>}
-        <Dialog open={confirm} onOpenChange={setConfirm} title={t.open} description={t.external} closeLabel={t.close}
-          footer={<><Button onClick={() => setConfirm(false)}>{t.cancel}</Button><Button variant="primary" onClick={() => external('open')}>{t.open}</Button></>}>
-          {path}
-        </Dialog>
-      </section>}
+      <Document key={path + ':' + read} {...{ workspaceId, path, visible, t, notify, refresh, dirty, setDirty, onSaving, listing }}
+        reload={() => select(path)} close={() => select('')} />}
   </div>
+}
+
+/** One file in a tab of its own, opened from the conversation. */
+export function FilePage({ page, visible, guard, setDirty, t, notify, refresh, dirty, onSaving }) {
+  const [read, setRead] = useState(0)
+  return <Document key={page.read + ':' + read} {...{ visible, t, notify, refresh, dirty, setDirty, onSaving }}
+    workspaceId={page.workspaceId} file={page.file} path={page.path ?? page.shown} line={page.line} visit={page.visit}
+    reload={() => guard(() => { setDirty(false); setRead(read + 1) })} />
 }

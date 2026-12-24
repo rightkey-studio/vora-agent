@@ -2,7 +2,7 @@ import { useGeneral } from './general/index.jsx'
 import { useGateClear } from './gate.mjs'
 import { nativeMenuShortcut, shortcutLabel } from './general/preferences.mjs'
 import { Examples, modelSession } from './account/index.jsx'
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Button, Composer, Menu, ScrollArea, Tooltip, WorkingLamp } from '../../packages/ui/index.jsx'
 import { Icon } from '../../packages/icons/index.jsx'
@@ -17,6 +17,7 @@ import { Actions } from './conversation/Actions.jsx'
 import { VoiceButton } from './conversation/VoiceButton.jsx'
 import { TaskPanel } from './conversation/Work.jsx'
 import { Timeline } from './conversation/Timeline.jsx'
+import { reveal } from './workspace/labels.mjs'
 import './conversation/conversation.css'
 import avatar from '../../packages/theme/assets/brand/vora-agent-avatar.webp'
 import desk from '../../packages/theme/live2d/desk.webp'
@@ -32,10 +33,11 @@ const labels = {
     workspace: '打开工作区', finishDraft: '请先处理当前草稿', manage: '伙伴设置',
     renameUnavailable: '请先打开已有的对话。', rename: '重命名', archive: '归档', delete: '删除对话', deleteWarning: '这项操作将永久删除对话记录。', more: '更多操作',
     configure: '设置模型', reload: '重新读取模型',
-    copied: '已复制', preview: '预览', closePreview: '关闭', turnFailed: '这一轮没有完成', missing: '找不到文件或消息，请检查项目和访问权限', unavailable: '暂时无法连接',
+    copied: '已复制', preview: '预览', close: '关闭', previous: '上一个', next: '下一个', play: '播放', pause: '暂停', seek: '播放进度', turnFailed: '这一轮没有完成', missing: '找不到文件或消息，请检查项目和访问权限', unavailable: '暂时无法连接',
     compacted: '已完成上下文压缩', unchanged: '当前上下文无需压缩', paused: '伙伴已暂停', resume: '恢复',
     older: '更早的消息', steer: '插话', unread: '等待读取', opening: '正在打开会话', sending: '正在发送', queue: '排队发送', edit: '正在编辑队列中的消息', detached: '原消息已离开队列，可作为新消息发送',
-    save: '保存更改', retry: '重新发送', replying: '正在回复', open: '打开文件', reveal: '显示所在位置', download: '另存为',
+    save: '保存更改', retry: '重新发送', replying: '正在回复', reveal: reveal.zh, download: '另存为…', openWith: '用默认应用打开',
+    openOutside: '在默认浏览器打开', copyLink: '复制链接', fileGone: '文件已不存在', fileBlocked: '此文件受保护，不能在这里打开', fileFailed: '文件没有打开，请重试',
     image: '图片', binary: '此文件不支持文字预览。', registered: '下一条消息将使用',
     confirmChange: '确认更改', cancel: '取消', expand: '放大输入框', shrink: '缩小输入框',
     fullWarning: '完全访问可修改任意文件并联网执行命令，后续操作将无需审批。', switchEngine: '切换引擎会新开一段底层会话，仅带入最近的对话及摘要。',
@@ -52,10 +54,11 @@ const labels = {
   en: {
     workspace: 'Open workspace', finishDraft: 'Finish your current draft first', manage: 'Partner settings',
     renameUnavailable: 'Open an existing chat first.', rename: 'Rename', archive: 'Archive', delete: 'Delete chat', deleteWarning: 'This permanently deletes chat history.', more: 'More actions',
-    copied: 'Copied', preview: 'Preview', closePreview: 'Close', turnFailed: 'This turn did not finish', missing: 'File or message unavailable. Check project access.', unavailable: 'Unavailable',
+    copied: 'Copied', preview: 'Preview', close: 'Close', previous: 'Previous', next: 'Next', play: 'Play', pause: 'Pause', seek: 'Playback position', turnFailed: 'This turn did not finish', missing: 'File or message unavailable. Check project access.', unavailable: 'Unavailable',
     compacted: 'Context compacted', unchanged: 'No compaction needed', paused: 'Partner paused', resume: 'Resume',
     older: 'Earlier messages', steer: 'Steer', unread: 'Waiting to be read', opening: 'Opening the session', sending: 'Sending', queue: 'Queue message', edit: 'Editing a queued message', detached: 'No longer queued. Send as a new message.',
-    configure: 'Set up model', reload: 'Retry models', save: 'Save changes', retry: 'Retry', replying: 'Replying', open: 'Open file', reveal: 'Show in folder', download: 'Save as',
+    configure: 'Set up model', reload: 'Retry models', save: 'Save changes', retry: 'Retry', replying: 'Replying', reveal: reveal.en, download: 'Save as…', openWith: 'Open in default app',
+    openOutside: 'Open in default browser', copyLink: 'Copy link', fileGone: 'File no longer exists', fileBlocked: 'This file is protected and cannot be opened here', fileFailed: 'Could not open the file. Try again.',
     image: 'Image', binary: 'Text preview unavailable.', registered: 'The next message will use',
     confirmChange: 'Confirm change', cancel: 'Cancel', expand: 'Expand input', shrink: 'Collapse input',
     fullWarning: 'Full access allows file changes and network commands without approval.', switchEngine: 'Switching engines creates a new session with recent messages and a summary.',
@@ -183,10 +186,6 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
   const call = commands.current?.partnerRequest ?? window.vora.request
   const primaryFolder = chat?.task?.project?.folders?.[0]?.path
   const workspace = view.workspaces?.find(row => row.path === primaryFolder)
-  const projectWorkspaces = chat?.task?.project?.folders?.flatMap((folder, index) => {
-    const found = view.workspaces?.find(row => row.path === folder.path)
-    return found ? [{ ...found, base: index === 0 ? './' : (/[\\/]$/.test(folder.path) ? folder.path : folder.path + '/') }] : []
-  })
   useLayoutEffect(() => {
     if (ready) onContext?.({ chatId: id, project: workspace && { ...workspace, projectId: chat.task.project.id }, projectId: chat?.task?.project?.id, partner: Boolean(chat?.partner) })
   }, [onContext, ready, id, workspace, chat?.task?.project?.id, Boolean(chat?.partner)])
@@ -204,6 +203,8 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
       before.current = null
     } else if (pinned.current) node.scrollTop = node.scrollHeight
   }, [chat, visible, compact, view.loadingOlder])
+  // A picture that takes its place late does not push the newest words out of sight.
+  const follow = useCallback(() => { if (pinned.current) scroll.current.scrollTop = scroll.current.scrollHeight }, [])
   function insert(reference, target) {
     const at = target?.start ?? text.length
     const after = text.slice(target?.end ?? at)
@@ -276,7 +277,7 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
               run('older')
             }}>{t.older}</Button>}
             {chat && !chat.messages.length && !starting && !live && <p className="task-empty">{t.empty(name)}</p>}
-            {chat && <Timeline canvas={canvas} key={id} {...{ chat, t, lang, store, notify, live }} partners={roster.partners} workspace={projectWorkspaces?.length > 1 ? projectWorkspaces : (workspace ?? view.linked)} chatId={id}
+            {chat && <Timeline canvas={canvas} key={id} {...{ chat, t, lang, store, notify, live }} partners={roster.partners} chatId={id} onGrow={follow}
               onJump={key => run('jump', key)} onQuote={message => {
                 if (locked) return
                 const { text, images, files } = message.content
@@ -338,7 +339,7 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
               { label: t.newProject, onSelect: createProject },
             ]} />
             {workspace && <Branch key={workspace.id} {...{ workspace, lang, disabled, notify }}
-              dirty={edits && [...edits.values()].includes(workspace.id)} />}
+              dirty={edits && [...edits.values()].flat().includes(workspace.id)} />}
             {crew && <CrewPicker {...crew} disabled={disabled} />}
           </div>}
           <Composer id="draft" ref={input} value={text} disabled={locked} placeholder={tasks.length > 0 ? t.meanwhile : t.placeholder(name)}

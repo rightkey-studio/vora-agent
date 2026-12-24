@@ -9,7 +9,7 @@ const count = value => Number.isSafeInteger(value) && value >= 0
 const positive = value => count(value) && value > 0
 export const operations = {
   'workspace/register': shape({ path: value => typeof value === 'string' && value.length <= 32767 && !value.includes('\0') && /^(?:\/|[a-z]:[\\/]|\\\\)/iu.test(value) }),
-  'workspace/checkPreview': shape({ ...workspace, port: value => Number.isInteger(value) && value >= 1 && value <= 65535 }),
+  'workspace/checkPreview': shape({ port: value => Number.isInteger(value) && value >= 1 && value <= 65535 }),
   'workspace/branches': shape(workspace),
   'workspace/switch': shape({ ...workspace, branch: value => id(value) && !value.startsWith('-') }),
   'workspace/changes': shape({ chatId: id }),
@@ -20,7 +20,7 @@ export const operations = {
 }
 export const examples = {
   'workspace/register': { path: '/project' },
-  'workspace/checkPreview': { workspaceId: 'workspace', port: 8080 },
+  'workspace/checkPreview': { port: 8080 },
   'workspace/branches': { workspaceId: 'workspace' },
   'workspace/switch': { workspaceId: 'workspace', branch: 'main' },
   'workspace/changes': { chatId: 'chat' },

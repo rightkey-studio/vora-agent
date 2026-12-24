@@ -59,9 +59,9 @@ export function TaskPanel({ work, lang, transcript, onStop }) {
 }
 
 /** What a finished task was asked for, when other things were said since, and how it went. */
-export function TaskResult({ task, lang, store, chatId, transcript, name, onJump }) {
+export function TaskResult({ task, lang, store, chatId, transcript, name, shown, onJump }) {
   return <>
     {task.quote && <QuoteBlock quote={{ role: 'user', text: task.quote.text }} partnerName={name} onJump={() => onJump(task.quote.messageId)} />}
-    {task.item?.steps.length > 0 && <WorkItem item={task.item} live={false} lang={lang} startOf={() => task.startedAt} transcript={transcript} codeView={false} partnerName={name} store={store} chatId={chatId} />}
+    {task.item?.steps.length > 0 && <WorkItem item={task.item} live={false} lang={lang} startOf={() => task.startedAt} transcript={transcript} codeView={false} partnerName={name} store={store} chatId={chatId} shown={shown} />}
   </>
 }

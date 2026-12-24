@@ -17,6 +17,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { ApiError, validate } from '../../packages/client-api/index.mjs'
 import { displayChat } from '../../packages/client-api/tool-details.mjs'
+import { createReplyFiles } from './reply-files.mjs'
 import { createTools } from './tools.mjs'
 import { createPartnerRpc, isPartnerEndpoint } from '../../packages/partners/index.mjs'
 import { createPartnersHost } from '../../packages/runtime-adapter/partners-host.mjs'
@@ -77,6 +78,17 @@ export async function createService({ ctx, home, runtime, emit = () => {}, onInt
   })
   const tools = createTools({ ctx, registry, conductor, state })
   const projects = createProjects({ ctx, runtime, terminal })
+  const replyFiles = createReplyFiles({
+    chat(chatId) {
+      const chat = conductor.chat(chatId)
+      const { projectId } = chat
+      return { ...chat, folders: projectId ? registry.project(projectId).folders : chat.partnerId === chatId ? registry.partnerFolders(chatId) : [] }
+    },
+    message: (chatId, id) => registry.findMessageById(conductor.sessionIdOf(chatId), id),
+    workspaces,
+    report: error => console.warn('A picture of an answer was not kept', error.code ?? error.name),
+  })
+  const stopKeeping = conductor.observe((chatId, event) => { if (event.type === 'message') replyFiles.keep(chatId, event.message) })
   const workspaceChanges = createWorkspaceChanges({
     ctx,
     resolveSession(chatId) {
@@ -155,6 +167,7 @@ export async function createService({ ctx, home, runtime, emit = () => {}, onInt
     if (operation === 'workspace/changes' || operation === 'workspace/changes/diff') {
       return workspaceChanges.request(operation, payload, { signal })
     }
+    if (operation === 'reply-files/locate') return replyFiles.locate(payload)
     if (operation.startsWith('workspace/')) return projects.request(operation, payload, signal)
     if (operation.startsWith('terminal/')) return terminal.request(operation, payload, { signal })
     if (operation === 'account/avatar') return avatars.read(payload.ticket, signal)
@@ -277,6 +290,7 @@ export async function createService({ ctx, home, runtime, emit = () => {}, onInt
       stopAccount()
       stopMcp()
       stopRoster()
+      stopKeeping()
       clearTimeout(rosterTimer)
       for (const unsubscribe of subscriptions.values()) unsubscribe()
       await Promise.allSettled([...pending])

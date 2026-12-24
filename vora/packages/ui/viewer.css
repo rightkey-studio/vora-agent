@@ -1,0 +1,19 @@
+/* One thing at a time over the whole window (DESIGN.md §7.7). */
+.vora-viewer { position:fixed; inset:0; z-index:var(--vora-z-modal); display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:var(--vora-band,50px) minmax(0,1fr); color:var(--vora-ink); outline:0; -webkit-app-region:no-drag }
+.vora-viewer[data-leaving] > :not(.vora-viewer-stage) { opacity:0 }
+.vora-viewer > header { display:flex; align-items:center; gap:8px; padding:0 12px 0 20px }
+.vora-viewer h2 { flex:1; min-width:0; margin:0; overflow:hidden; font-size:var(--vora-text); font-weight:500; text-overflow:ellipsis; white-space:nowrap }
+.vora-viewer-scrim.vora-scrim { background:color-mix(in srgb,var(--vora-stage) 98%,transparent) }
+.vora-viewer-scrim:has(+ .vora-viewer[data-leaving]) { opacity:0; transition:opacity .16s }
+.vora-viewer-stage { display:grid; place-items:center; min-height:0; padding:0 72px 32px; container-type:size }
+.vora-viewer-stage > p { color:var(--vora-muted) }
+.vora-viewer-image { display:block; width:min(var(--width),100cqw,100cqh * var(--ratio)); max-width:100cqw; max-height:100cqh; aspect-ratio:var(--ratio); border-radius:var(--vora-radius-button); object-fit:contain }
+.vora-viewer-player { display:grid; min-height:0; max-width:100cqw; max-height:100cqh }
+.vora-viewer-player[data-type=audio] { justify-items:center; gap:24px; width:min(420px,100cqw); color:var(--vora-muted) }
+.vora-viewer-player[data-type=video] video { max-height:calc(100cqh - 40px) }
+.vora-viewer-step.vora-button { position:absolute; top:calc(50% + 10px); width:40px; height:40px; min-height:40px; border-radius:50%; background:var(--vora-elevate); translate:0 -50% }
+.vora-viewer-step.vora-button:hover { background:color-mix(in srgb,var(--vora-ink) 12%,var(--vora-elevate)) }
+.vora-viewer-step[data-by="-1"] { left:16px }
+.vora-viewer-step[data-by="1"] { right:16px }
+:root[data-mac-desktop]:not([data-fullscreen]) .vora-viewer > header { padding-left:96px }
+:root[data-windows-titlebar] .vora-viewer > header { padding-right:calc(12px + var(--vora-win-caption)) }

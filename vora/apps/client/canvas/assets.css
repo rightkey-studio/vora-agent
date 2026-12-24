@@ -42,31 +42,14 @@
 .canvas-file-use.vora-button:not([aria-pressed=true]):hover { background:color-mix(in srgb,var(--vora-ink) 12%,var(--vora-elevate)) }
 .canvas-file-use.vora-button[aria-pressed=true] { background:var(--vora-primary); color:var(--vora-on-primary) }
 
-.canvas-viewer { position:fixed; inset:0; z-index:var(--vora-z-modal); display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:var(--vora-band,50px) minmax(0,1fr); color:var(--vora-ink); outline:0; -webkit-app-region:no-drag }
-.canvas-viewer[data-leaving] > :not(.canvas-viewer-stage) { opacity:0 }
-.canvas-viewer > header { display:flex; align-items:center; gap:8px; padding:0 12px 0 20px }
-.canvas-viewer h2 { flex:1; min-width:0; margin:0; overflow:hidden; font-size:var(--vora-text); font-weight:500; text-overflow:ellipsis; white-space:nowrap }
-.canvas-viewer-scrim.vora-scrim { background:color-mix(in srgb,var(--vora-stage) 98%,transparent) }
-.canvas-viewer-scrim:has(+ .canvas-viewer[data-leaving]) { opacity:0; transition:opacity .16s }
-.canvas-viewer-stage { display:grid; place-items:center; min-height:0; margin:0 72px 32px; container-type:size }
-.canvas-viewer-stage > p { color:var(--vora-muted) }
 .canvas-viewer-picture { position:relative; width:min(100cqw,100cqh * var(--ratio)); aspect-ratio:var(--ratio); overflow:hidden; border-radius:var(--vora-radius-button) }
 .canvas-viewer-picture > img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain }
-.canvas-viewer-player { display:grid; min-height:0; max-width:100cqw; max-height:100cqh }
-.canvas-viewer-player[data-type=audio] { justify-items:center; gap:24px; width:min(420px,100cqw); color:var(--vora-muted) }
-.canvas-viewer-player[data-type=audio] video { display:none }
-.canvas-viewer-player[data-type=audio] .workspace-video { width:100% }
-.canvas-viewer-player[data-type=video] video { max-height:calc(100cqh - 40px) }
 .canvas-viewer-words { width:min(680px,100cqw); max-height:100cqh; border-radius:var(--vora-radius-card); background:var(--vora-elevate); box-shadow:inset 0 0 0 1px var(--vora-edge-card) }
 .canvas-viewer-words[role=alert] { display:grid; justify-items:center; gap:12px; padding:48px 24px }
 .canvas-viewer-words[aria-busy] { min-height:200px; animation:canvas-breathe 1.6s ease-in-out infinite alternate }
 .canvas-viewer-words .vora-scroll-view { max-height:100cqh }
 .canvas-viewer-words p { margin:0; line-height:1.7; white-space:pre-wrap; overflow-wrap:anywhere }
 .canvas-viewer-words .vora-scroll-view p { padding:24px 28px; user-select:text }
-.canvas-viewer-step.vora-button { position:absolute; top:calc(50% + 10px); width:40px; height:40px; min-height:40px; border-radius:50%; background:var(--vora-elevate); translate:0 -50% }
-.canvas-viewer-step.vora-button:hover { background:color-mix(in srgb,var(--vora-ink) 12%,var(--vora-elevate)) }
-.canvas-viewer-step[data-by="-1"] { left:16px }
-.canvas-viewer-step[data-by="1"] { right:16px }
 
 /* Files taken along: in the composer's row of attachments, and with the message they were sent with. */
 .canvas-reference { position:relative; display:block; width:52px }
@@ -84,8 +67,6 @@
 :root:is([data-mac-desktop],[data-windows-titlebar]) .is-collapsed .canvas-area[data-assets] > .app-stage .task-heading { margin-left:0 }
 :root[data-windows-titlebar] .canvas-assets[data-open=side] .content-band { padding-right:12px }
 :root[data-windows-titlebar] .canvas-assets[data-open=full] .content-band { padding-right:calc(12px + var(--vora-win-caption)) }
-:root[data-mac-desktop]:not([data-fullscreen]) .canvas-viewer > header { padding-left:96px }
-:root[data-windows-titlebar] .canvas-viewer > header { padding-right:calc(12px + var(--vora-win-caption)) }
 @container canvas-area (width < 820px) {
   .canvas-assets[data-open] { position:absolute; z-index:3; inset:0 auto 0 0; max-width:100%; background:var(--vora-overlay); box-shadow:var(--vora-shadow) }
   .canvas-assets-in { min-width:0 }

@@ -440,6 +440,11 @@ function Shell() {
     if (patch.content === false) openTask()
   }
   function expand() { setActive('partners'); setBack(active); setPanel(false); focus('draft') }
+  // Beside the chat it was opened from: out of the panel next to another page, the whole conversation comes along.
+  const showPage = page => {
+    if (!workspaceOpen) visit('workspace')
+    setWorkspacePage({ action: 'show', page })
+  }
   function closePanel() { setPanel(false); focus('panel-toggle') }
   function command(action) {
     if (desk?.mode === 'canvas') {
@@ -569,7 +574,7 @@ function Shell() {
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [settings, collapsed, panel, edit, back, workspaceOpen])
-  return <GeneralProvider {...{ preferences, notify, update }} onCommand={command}>
+  return <GeneralProvider {...{ preferences, notify, update }} onCommand={command} onPage={showPage}>
     <div className={'app-shell' + (collapsed ? ' is-collapsed' : '')}>
     <Login />
     <div className="rail-top"><Tool id="collapse" icon="panelLeft" label={collapsed ? t.expand : t.collapse} action={() => update({ collapsed: !collapsed })} /></div>

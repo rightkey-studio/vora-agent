@@ -7,7 +7,8 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { createWorkspace } from '../../packages/runtime-adapter/index.mjs'
 import { createBridge } from './bridge.mjs'
-import { createPreview, localAddress, publicAddress } from './preview.mjs'
+import { localAddress, publicAddress } from '../../packages/client-api/addresses.mjs'
+import { createPreview } from './preview.mjs'
 import { entry } from './security.mjs'
 
 test('only a native selection registers a project and file grants expire on its removal', async () => {
@@ -42,7 +43,9 @@ test('only a native selection registers a project and file grants expire on its 
     }
     assert.equal((await call('desktop/choosePlugin', { path })).code, 'invalid-argument')
     assert.equal((await call('desktop/openExternal', { url: 'file:///private/' })).code, 'access-denied')
-    assert.equal((await call('desktop/openExternal', { url: 'https://127.0.0.1' })).code, 'access-denied')
+    assert.equal((await call('desktop/openExternal', { url: 'https://user:password@example.org' })).code, 'access-denied')
+    assert.equal((await call('reply-files/locate', { chatId: 'c', messageId: 'm', href: 'note.txt' })).code, 'unsupported-operation')
+    assert.equal((await call('desktop/previewWeb', { id: 'x', page: { root: '/', path: '/etc/hosts' }, bounds: null })).code, 'access-denied')
     assert.equal((await call('workspace/register', { path })).code, 'access-denied')
     assert.equal((await call('desktop/addProject', { path })).code, 'invalid-argument')
     assert.equal((await call('desktop/addProject')).value.path, path)
@@ -92,11 +95,14 @@ test('isolated guests keep their own pages while only the active view is attache
   const sessions = new Set()
   let guest
   let blocked, policy
+  const told = []
   const window = {
-    isDestroyed: () => false, webContents: { send() {} }, getContentSize: () => [1000,700],
+    isDestroyed: () => false, webContents: { send: (_channel, event) => told.push(event) }, getContentSize: () => [1000,700],
     contentView: { addChildView: item => views.add(item), removeChildView: item => views.delete(item) },
   }
+  const outside = []
   const electron = async () => ({
+    shell: { openExternal: async url => { outside.push(url) } },
     session: {
       fromPartition(partition) {
         assert(!partition.startsWith('persist:'))
@@ -114,8 +120,10 @@ test('isolated guests keep their own pages while only the active view is attache
         assert.equal(webPreferences.preload, undefined)
         assert(webPreferences.sandbox && webPreferences.contextIsolation && !webPreferences.nodeIntegration)
         this.webContents = Object.assign(new EventEmitter(), {
-          setWindowOpenHandler(handler) { assert.equal(handler().action, 'deny') },
+          setWindowOpenHandler(handler) { this.openWindow = handler },
+          setWebRTCIPHandlingPolicy() {},
           async loadURL(url) { this.url = url },
+          getURL() { return this.url }, navigationHistory: {},
           isDestroyed() { return this.closed },
           close() { this.closed = true },
         })
@@ -130,6 +138,23 @@ test('isolated guests keep their own pages while only the active view is attache
   await preview.request('desktop/previewWeb', input, signal)
   const old = guest
   assert.equal(old.url, input.url)
+  // Another window opens beside, and only right after the user acted in the page.
+  assert.equal(old.openWindow({ url: 'https://example.org/next' }).action, 'deny')
+  assert.deepEqual(told, [])
+  for (const url of ['https://example.org/next', 'https://example.org/again', 'file:///etc/hosts']) {
+    if (url.endsWith('hosts') || url.endsWith('next')) old.emit('input-event', {}, { type: 'mouseUp' })
+    old.openWindow({ url })
+  }
+  assert.deepEqual(told, [{ type: 'preview.open', url: 'https://example.org/next', id: 'one' }])
+  // A public page reaches nothing on this computer or beside it.
+  for (const url of ['http://127.0.0.1:4180/', 'http://192.168.1.2/']) {
+    old.emit('input-event', {}, { type: 'mouseUp' })
+    old.openWindow({ url })
+  }
+  assert.equal(told.length, 1)
+  old.url = 'https://example.org/later'
+  await preview.request('desktop/previewNavigate', { id: 'one', action: 'outside' }, signal)
+  assert.deepEqual(outside, ['https://example.org/later'])
   assert(blocked)
   await preview.request('desktop/previewWeb', { ...input, id: 'two' }, signal)
   assert(!old.closed)

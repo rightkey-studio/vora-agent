@@ -26,6 +26,18 @@ files/* 服务处理授权目录根层的普通文件。上传使用流式复制
 | `project-files/grant`、`project-files/release` | 创建或释放单个项目文件的窗口授权。移除项目会撤销关联授权。 |
 | `project-files/open`、`project-files/reveal` | 请求系统应用打开允许的媒体与文档，或在文件管理器中定位文件。仅 `reveal` 接受空路径来定位已登记的项目根目录。 |
 
+## 回答里的文件
+
+[回答文件服务](reply-files.mjs) 打开回答提到的文件，包括项目以外的。页面提交对话、消息和回答里的原文地址，每次操作都由 Host 的 [reply-files.mjs](../../apps/host/reply-files.mjs) 重新核对这条消息确实写了这个地址，再给出路径。路径只到桌面进程，页面不能请求 `reply-files/locate`。常见密钥文件和凭据目录仍被拒绝。
+
+| 操作 | 行为 |
+| --- | --- |
+| `reply-files/look` | 返回文件名、种类、行号和所在项目。图片、视频和音频同时返回窗口授权。文件不存在、受保护都是正常结果，不报错。 |
+| `reply-files/read` | 读取最多 1 MiB 的 UTF-8 文本，只读。项目里的文件改用 `project-files/*` 编辑。 |
+| `reply-files/open`、`reply-files/reveal`、`reply-files/save` | 用系统应用打开媒体与文档，在文件管理器中显示，另存到用户选择的位置。 |
+
+回答完成时，Host 把其中项目以外的图片和视频复制一份，随对话附件保存，单个上限 200 MB。原文件被系统清理后仍能查看。
+
 [项目服务](projects.mjs) 通过 workspaceRegistry 创建和移除登记。Git 操作仅作用于已登记的仓库根目录。它复用运行时预装的自研分支操作。移除项目时，服务关闭对应终端并拒绝正在启动的终端。
 
 `terminal/resize` 通过 DSH 的公开 attach 方法发送单条尺寸调整命令。收到提供方确认后，适配器释放临时输入通道并保留终端进程。

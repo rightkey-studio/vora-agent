@@ -1,8 +1,8 @@
-/** Render the existing Vora timeline using safe Markdown and workspace-scoped file actions. */
-import React, { useEffect, useMemo, useState } from 'react'
+/** Render the existing Vora timeline using safe Markdown; the files and pages it names open from it. */
+import React, { useContext, useEffect, useMemo, useState } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { Button, Dialog, Menu, Message, Tooltip } from '../../../packages/ui/index.jsx'
+import { Button, Dialog, Message } from '../../../packages/ui/index.jsx'
 import { PartnerAvatar } from '../../../packages/partners/ui/avatars.js'
 import { CrewFace } from '../partners/crew.jsx'
 import { displayRow, maskText } from '../../../packages/client-api/tool-details.mjs'
@@ -11,26 +11,13 @@ import { useGeneral } from '../general/index.jsx'
 import { disclosures } from '../general/preferences.mjs'
 import { Feedback } from '../tools/Feedback.jsx'
 import { DecisionLine, Doing, HostNote, Images, MessageActions, PartnerSide, QuoteBlock, WorkItem, WorkspaceChangesCard } from './Cards.mjs'
-import { presented, projectFile, saveDeliverable } from './files.mjs'
+import { slashed } from '../../../packages/client-api/reply-files.mjs'
+import { isFile, markAlone, picturesIn, presented, replyAddress, sameFile } from './files.mjs'
+import { Gallery, ReplyContext, ReplyFile, WebLink } from './ReplyFile.jsx'
 import { TaskResult } from './Work.jsx'
 import { turnFailure } from './turn-failure.mjs'
 import { foldWork, withoutModelNotes } from './work-rows.mjs'
 import { turnEdges, workCopy } from './work-text.mjs'
-
-// Where a link leads, unless its own text already says so.
-const target = (address, text) => address === String(text) ? null : address
-
-function Deliverable({ workspace, path, label, t, notify }) {
-  const file = projectFile(workspace, path)
-  if (!file) return <Tooltip label={target(path, label)}><span>{label}</span></Tooltip>
-  const request = window.vora.request
-  const handle = fn => () => { void fn().catch(() => notify(t.missing)) }
-  return <Menu tooltip={target(file.path, label)} trigger={<Button variant="ghost" size="sm" className="pc-link">{label}</Button>} items={[
-    { label: t.open, onSelect: handle(() => request('project-files/open', file)) },
-    { label: t.reveal, onSelect: handle(() => request('project-files/reveal', file)) },
-    { label: t.download, onSelect: handle(() => saveDeliverable(request, file)) },
-  ]} />
-}
 
 function SentText({ text, lang }) {
   const [revealed, reveal] = useState(null)
@@ -42,14 +29,20 @@ function SentText({ text, lang }) {
     onClick={() => reveal(open ? null : text)}>{label}</Button></>
 }
 
-function MarkdownText({ text, ...props }) {
-  const { openLink } = useGeneral()
-  return <Markdown skipHtml remarkPlugins={[remarkGfm]} components={{
-    a: ({ href, children }) => openLink && /^https?:\/\//iu.test(href)
-      ? <Tooltip label={target(href, children)}><Button variant="ghost" size="sm" className="pc-link" onClick={() => openLink(href, props.workspace?.id)}>{children}</Button></Tooltip>
-      : <Deliverable {...props} path={href} label={children} />,
-    img: ({ src, alt }) => <Deliverable {...props} path={src} label={alt || props.t.image} />,
-  }}>{text}</Markdown>
+// `messageId` is absent while the answer is still being written: its files are looked at once it is kept.
+function MarkdownText({ text, messageId }) {
+  const { t } = useContext(ReplyContext)
+  const components = useMemo(() => ({
+    a({ node, href, children }) {
+      if (isFile(href)) return <ReplyFile messageId={messageId} href={href} label={children} alone={'dataAlone' in node.properties} />
+      return /^https?:\/\//iu.test(href) ? <WebLink href={href}>{children}</WebLink> : children
+    },
+    img({ node, src, alt }) {
+      if (isFile(src)) return <ReplyFile messageId={messageId} href={src} label={alt || t.image} alone={'dataAlone' in node.properties} picture />
+      return /^https?:\/\//iu.test(src) ? <WebLink href={src}>{alt || t.image}</WebLink> : alt || t.image
+    },
+  }), [messageId, t])
+  return <Markdown skipHtml urlTransform={replyAddress} remarkPlugins={[remarkGfm]} rehypePlugins={[markAlone]} components={components}>{slashed(text)}</Markdown>
 }
 
 function Attachment({ file, chatId, t, notify }) {
@@ -74,7 +67,7 @@ function Attachment({ file, chatId, t, notify }) {
 }
 
 /** @param {object} props `partners` is everyone now: a reply given before its project task changed hands shows them as they are today. */
-export function Timeline({ canvas, chat: given, chatId, partners = [], store, onQuote, onJump, onRetry, onFailureAction, onOpenChat, t, lang, notify, workspace, live: busy }) {
+export function Timeline({ canvas, chat: given, chatId, partners = [], store, onQuote, onJump, onRetry, onFailureAction, onOpenChat, onGrow, t, lang, notify, live: busy }) {
   // The message on its way to the engine: no turn runs yet, so what was said before it keeps its finished look.
   const departing = given.queue.inputs.find(input => input.departing)
   const live = busy && !departing
@@ -134,7 +127,19 @@ export function Timeline({ canvas, chat: given, chatId, partners = [], store, on
   const previous = useMemo(() => new Map(chat.messages.map((row, index) => [row.id, chat.messages[index - 1]?.createdAt])), [chat.messages])
   const startOf = message => previous.get(message.id) ?? message.createdAt ?? NaN
   const copyText = text => { void navigator.clipboard.writeText(text).then(() => notify(t.copied), () => notify(t.failed)) }
-  const props = { t, notify, workspace }
+  const reply = useMemo(() => ({ chatId, t, notify, onGrow, revision: chat.messages.length }), [chatId, t, notify, onGrow, chat.messages.length])
+  // The pictures each turn's answers show, for the work that made them.
+  const drawn = useMemo(() => new Map(items.filter(item => item.kind === 'assistant').map(({ key, message }) => [key, picturesIn(message.content.text ?? '')])), [items])
+  const pictures = new Map()
+  let turn = []
+  for (const { kind, key } of items) {
+    if (kind === 'user') turn = []
+    if (drawn.has(key) && !hidden.has(key)) turn.push(...drawn.get(key))
+    pictures.set(key, turn)
+  }
+  // Files handed over, but for those the answer shows itself.
+  const handedOver = (steps, key) => presented(steps).filter(file => !pictures.get(key).some(address => sameFile(address, file.href)))
+    .map(file => <ReplyFile key={file.href} {...file} label={file.href.split(/[\\/]/).at(-1)} alone />)
   const liveWork = live && items.at(-1)?.kind === 'work' && !chat.streaming?.text ? items.at(-1) : null
   const lastUser = chat.messages.findLast(row => row.role === 'user')
   const renderChanges = list => list?.map(summary => <PartnerSide key={'changes:' + summary.seq}>
@@ -152,7 +157,7 @@ export function Timeline({ canvas, chat: given, chatId, partners = [], store, on
     {handed && <canvas.Place lang={lang} canvas={handed.canvas} />}
   </Message>
   }
-  return <>
+  return <ReplyContext.Provider value={reply}><Gallery>
     {items.map((item, index) => {
       const { message, key } = item
       if (hidden.has(key)) return null
@@ -169,9 +174,9 @@ export function Timeline({ canvas, chat: given, chatId, partners = [], store, on
           break
         case 'assistant':
           row = <PartnerSide avatar={faceOf(item)} className="pc-row" data-role="assistant" data-seq={message.seq} id={'pc-message-' + message.id}>
-            {content.task && <TaskResult {...{ task: content.task, lang, store, chatId, name, onJump }} transcript={preferences.transcript} />}
-            {content.text && <Message role="assistant"><MarkdownText {...props} text={content.text} /></Message>}
-            {presented(content.task?.item?.steps ?? []).map(path => <Deliverable {...props} key={path} path={path} label={path.split(/[\\/]/).at(-1)} />)}
+            {content.task && <TaskResult {...{ task: content.task, lang, store, chatId, name, onJump }} shown={pictures.get(key)} transcript={preferences.transcript} />}
+            {content.text && <Message role="assistant"><MarkdownText messageId={message.id} text={content.text} /></Message>}
+            {handedOver(content.task?.item?.steps ?? [], key)}
             {content.interrupted && <div className="pc-meta">{t.interrupted}</div>}
             {turns.last.has(key) && <MessageActions lang={lang} by={message.model} at={message.createdAt} onQuote={() => onQuote(message)} onCopy={() => copyText(content.text)}>
               <Feedback lang={lang} chatId={chatId} seq={content.task?.seq ?? message.seq} />
@@ -182,8 +187,8 @@ export function Timeline({ canvas, chat: given, chatId, partners = [], store, on
           row = <PartnerSide avatar={faceOf(item)}>
             <WorkItem item={item} live={item === liveWork} lang={lang} startOf={startOf} transcript={preferences.transcript} codeView={preferences.codeView}
               expanded={expanded.get(key).open} onExpanded={open => setOverrides(prev => new Map(prev).set(key, { current: expanded.get(key).current, open }))}
-              streamingReasoning={item === liveWork && Boolean(chat.streaming?.reasoning)} partnerName={name} store={store} chatId={chatId} />
-            {presented(item.steps).map(path => <Deliverable {...props} key={path} path={path} label={path.split(/[\\/]/).at(-1)} />)}
+              streamingReasoning={item === liveWork && Boolean(chat.streaming?.reasoning)} partnerName={name} store={store} chatId={chatId} shown={pictures.get(key)} />
+            {handedOver(item.steps, key)}
           </PartnerSide>
           break
         case 'approval':
@@ -210,7 +215,7 @@ export function Timeline({ canvas, chat: given, chatId, partners = [], store, on
     })}
     {renderChanges(trailingTurns)}
     {chat.streaming?.text && <PartnerSide avatar={liveFace} className="pc-row" data-role="assistant">
-      <Message role="stream"><MarkdownText {...props} text={chat.streaming.text} /></Message>
+      <Message role="stream"><MarkdownText text={chat.streaming.text} /></Message>
     </PartnerSide>}
     {live && !chat.streaming?.text && !liveWork && !chat.interactions.length && <PartnerSide avatar={liveFace}>
       <div className="pc-pending" role="status"><Doing verb={chat.streaming?.reasoning ? workCopy[lang].thinking : t.replying} busy /></div>
@@ -228,5 +233,5 @@ export function Timeline({ canvas, chat: given, chatId, partners = [], store, on
       {sent(input.content)}
       <div className="pc-meta pc-unread" role="status">{t.unread}</div>
     </div>)}
-  </>
+  </Gallery></ReplyContext.Provider>
 }

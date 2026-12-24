@@ -11,7 +11,7 @@
 - 直接使用原版 PartnerAvatar、ModelControls、SuggestingInput、AddPicker、createChatStore 和 buildTimeline。新建伙伴和伙伴设置在 [partners](../partners)，规则见 [Assistant](../../../docs/dsh-plugin/assistant.md#新建伙伴与伙伴设置)。队列和工具详情保留原组件的中文文案。英文界面下这些组件仍显示中文。
 - 模型按钮和下拉列表共用 [ModelLogo](../../../packages/partners/ui/icons.js)。优先按模型 ID 和显示名称识别厂商，最后匹配来源 ID，避免把同一来源的不同模型都标成同一厂商。窄栏中多个选择器共用一行，与添加、语音和发送按钮分开。
 - [Cards.mjs](Cards.mjs) 和 [conversation.css](conversation.css) 提取自 Vora Assistant 的 chat.js、chat-styles.js、settings-styles.js。颜色、字号和浮层改为读取独立客户端变量。审批和提问沿用原时间线位置。消息、工作过程和操作按钮的样式按 [DESIGN.md §7.7](../../../DESIGN.md)，文字、合并规则和耗时由 [work-text.mjs](work-text.mjs) 生成。耗时取该步骤最后一条记录与它前一条记录的时间差。工具步骤保留调用参数、执行结果和计划，思考步骤可以展开原文。已知的 `turn-failed` 错误码经 [turn-failure.mjs](turn-failure.mjs) 展示为带恢复动作（换个模型、去设置、去登录）的引导卡片，同时弱化保留原始报错细节。
-- 使用 react-markdown 和 remark-gfm 渲染 Markdown。只允许打开当前任务项目和伙伴已关联项目中的文件。下载操作调用系统保存对话框。外部链接仅显示文字。消息内文本附件预览最多读取开头约 64 KiB 的文字。二进制附件显示文件名和提示。
+- 使用 react-markdown 和 remark-gfm 渲染 Markdown。回答里的文件和网页由 [ReplyFile.jsx](ReplyFile.jsx) 显示，打开方式见 [DESIGN.md](../../../DESIGN.md) §7.7。页面只提交消息 ID 和回答里的原文地址，由 Host 找到文件，见[文件适配](../../../packages/runtime-adapter/README.md#回答里的文件)。[files.mjs](files.mjs) 判断地址是文件还是网页，并去掉重复的图片。消息内文本附件预览最多读取开头约 64 KiB 的文字。二进制附件显示文件名和提示。
 - 伙伴开着「快速回应」时，[Work.jsx](Work.jsx) 在输入框上方显示任务条，并把做完或停下的任务显示成一条结果消息。[work-rows.mjs](work-rows.mjs) 按 `content.work` 把工作模型写的行归到各自的任务。界面规则见 [DESIGN.md §7.7](../../../DESIGN.md)，调度见 [Assistant](../../../docs/dsh-plugin/assistant.md#新建伙伴与伙伴设置)。
 - 右上角增加工作区入口和任务操作菜单。伴随面板保留原有返回操作。运行期间输入新消息可排队，也可选择插话。排队中的消息可点「插话」单独送进正在运行的一轮，图片、文件和引用一起送达，其余消息顺序不变。模型读到之前，这条消息在对话末尾标「等待读取」，不能再编辑或删除；一轮结束时仍未读到，它回到队列原来的位置。队列暂停、正在编辑或当前引擎不支持时不显示「插话」。缺少 Codex 时可复制安装地址，安装后重新检查。语音按钮沿用原版接入提示。
 
