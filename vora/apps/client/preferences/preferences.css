@@ -3,6 +3,9 @@
 .pref-about .project-field { padding:12px 0 }
 .pref-about .project-field > span { font-weight:400 }
 .pref-about textarea { resize:none; padding-block:10px; line-height:1.6 }
+.pref-learned ul { display:flex; flex-direction:column; gap:8px; margin:0; padding:12px 0; list-style:none }
+.pref-learned li { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:4px 8px }
+.pref-learned textarea.vora-input { field-sizing:content; min-height:40px; padding-block:9px; line-height:20px; resize:none }
 .pref-hub .dshp-card .dshp-row-name { font-weight:600 }
 .pref-hub .dshp-card { border-bottom:0 }
 .pref-hub .dshp-card-body { padding-bottom:0 }

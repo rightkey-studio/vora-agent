@@ -8,11 +8,13 @@ const FIELDS = Object.keys(USER_PROFILE_LIMITS)
 
 /**
  * What the user says of themself in the settings: one file for every partner and every task. A partner's own memory
- * holds what it learned of the user; nothing writes here but the user. A file that cannot be understood counts as empty.
+ * holds what it learned of the user, and what Vora learned for everyone is in learned-profile.js; nothing writes here but the user. A file that cannot be understood counts as empty.
  */
 export class UserProfile {
-  constructor(path) {
+  /** @param {string} path @param {import('./learned-profile.js').LearnedProfile} learned - goes to the models with it. */
+  constructor(path, learned) {
     this.path = path
+    this.learned = learned
     /** The name of the signed-in account, which stands in until the user gives one; the host provides it. */
     this.accountName = () => ''
   }
@@ -39,10 +41,10 @@ export class UserProfile {
     return this.read()
   }
 
-  /** The profile as a model reads it; empty when there is nothing to say. */
+  /** The profile as a model reads it, with what was learned after what the user says; empty when there is nothing to say. */
   text() {
     const { name, about, accountName } = this.read()
     const called = name || accountName
-    return [called && `称呼用户为「${called}」。`, about].filter(Boolean).join('\n')
+    return [called && `称呼用户为「${called}」。`, about, this.learned.text()].filter(Boolean).join('\n')
   }
 }

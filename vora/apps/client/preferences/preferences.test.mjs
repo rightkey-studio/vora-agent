@@ -37,7 +37,8 @@ test('Hub settings save changes, read diagnostics, select a preset and show publ
   window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
   const assistant = { id: 'assistant', enabled: true, revision: 'r1', schema, config: {}, contextRpc: '/dsh-assistant' }
   const calls = []
-  let user = { name: '', about: '', accountName: '账号名' }
+  let user = { name: '', about: '', accountName: '账号名', learned: { enabled: true, items: [{ id: 'a', text: '先说结论' }, { id: 'b', text: '做产品的' }] } }
+  const learn = changes => user = { ...user, learned: { ...user.learned, ...changes } }
   const roster = active => ({ presets: ['standard', 'ptc', 'minimal', 'cordis'].map(id => ({ id, isDefault: active === id })) })
   window.vora = { subscribe: () => () => {}, async request(operation, payload) {
     calls.push([operation, payload])
@@ -48,6 +49,9 @@ test('Hub settings save changes, read diagnostics, select a preset and show publ
       case 'preferences/context/usage': return { ok: true, value: {} }
       case 'partners/user': return user
       case 'partners/user/set': return user = { ...user, ...payload }
+      case 'partners/user/learned/enabled': return learn(payload)
+      case 'partners/user/learned/set': return learn({ items: user.learned.items.map(item => item.id === payload.id ? { ...item, text: payload.text } : item) })
+      case 'partners/user/learned/remove': return learn({ items: user.learned.items.filter(item => item.id !== payload.id) })
       case 'preferences/presets': return roster('standard')
       case 'preferences/preset/default': return roster(payload.id)
       case 'preferences/preset/read': return { content: 'plugin: example' }
@@ -88,12 +92,23 @@ test('Hub settings save changes, read diagnostics, select a preset and show publ
   }
   await write(name, ' 小周 ')
   await write(find('.pref-about textarea'), '先说结论')
-  assert.deepEqual(JSON.parse(JSON.stringify(user)), { name: '小周', about: '先说结论', accountName: '账号名' })
+  assert.deepEqual([user.name, user.about], ['小周', '先说结论'])
   await write(name, '长'.repeat(41))
   assert.equal(find('.pref-about [role=alert]').textContent, '不能超过 40 个字')
   assert.equal(user.name, '小周')
-  await write(rules, '先列计划')
+  // What Vora learned: each line is corrected or deleted on its own, an emptied one goes back, and the switch hides them.
+  const lines = () => [...document.querySelectorAll('.pref-learned textarea')].map(field => field.value)
+  await write(find('.pref-learned textarea'), '先说结论，再说理由')
+  await write(find('.pref-learned textarea'), ' ')
+  assert.deepEqual(lines(), ['先说结论，再说理由', '做产品的'])
+  find('.pref-learned li:last-child button').click()
   await delay(30)
+  assert.deepEqual(lines(), ['先说结论，再说理由'])
+  assert.deepEqual(JSON.parse(JSON.stringify(calls.filter(([operation]) => operation.startsWith('partners/user/learned/')))), [['partners/user/learned/set', { id: 'a', text: '先说结论，再说理由' }], ['partners/user/learned/remove', { id: 'b' }]])
+  find('.pref-learned [role=switch]').click()
+  await delay(30)
+  assert.deepEqual([lines(), user.learned.enabled], [[], false])
+  await write(rules, '先列计划')
   assert.ok(button('恢复默认'))
   assert.deepEqual(JSON.parse(JSON.stringify(calls.find(([op]) => op === 'preferences/configure')[1])),
     { plugin: 'assistant', revision: 'r1', config: { agentRules: '先列计划' } })

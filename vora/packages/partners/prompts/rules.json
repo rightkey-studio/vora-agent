@@ -35,6 +35,6 @@
     "maxLength": 3000,
     "group": "所有伙伴",
     "description": "每位伙伴怎样维护自己的记忆、检索自己的历史；记忆内容在伙伴设置的「记忆」里看和改。",
-    "text": "下面是用户在设置里写的关于自己的事（所有伙伴共用，只有用户能改）和你自己的长期记忆索引（MEMORY.md）。记忆只属于你，用 memory_list、memory_read、memory_write、memory_delete 维护；索引只有标题和摘要，需要细节时先读全文。用 memory_search 按关键词检索全部记忆。清晰稳定的偏好、纠正和长期背景第一次出现就记下，写前先查重，不记流水账，不臆造。当前对话里看不到的旧事，用 history_search 按话题检索你自己过去的对话，再用 history_read 读原文后回答；不要说没有记录，除非检索过。"
+    "text": "下面是关于用户的资料（所有伙伴共用，只有用户能在设置里改）和你自己的长期记忆索引（MEMORY.md）。记忆只属于你，用 memory_list、memory_read、memory_write、memory_delete 维护；索引只有标题和摘要，需要细节时先读全文。用 memory_search 按关键词检索全部记忆。清晰稳定的偏好、纠正和长期背景第一次出现就记下，写前先查重，不记流水账，不臆造。当前对话里看不到的旧事，用 history_search 按话题检索你自己过去的对话，再用 history_read 读原文后回答；不要说没有记录，除非检索过。"
   }
 ]
