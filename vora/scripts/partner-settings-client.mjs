@@ -441,13 +441,11 @@ export async function checkSettingsClient() {
     assert.notEqual(after.engineSessionId, before.engineSessionId)
     assert.ok(registry.messages(partner.canonicalSessionId).some(row => row.role === 'agent_switch' && row.engineSessionId !== before.engineSessionId), 'the change is noted in the timeline')
 
-    // Memory: the switch, what it knows about the user, search, and one entry edited and deleted.
+    // Memory: the switch, search, and one entry edited and deleted.
     registry.memory(partner.id).write({ type: 'user', name: 'tea', title: 'hx-喜欢茶', body: '用户喜欢喝茶。' })
     registry.memory(partner.id).write({ type: 'project', name: 'trip', title: 'hx-旅行计划', body: '下个月去成都。' })
-    registry.memory(partner.id).writeUser('hx-它认识的你：住在杭州。')
     await openPage('记忆')
     await until(() => $$('.partner-page .setting-item').length === 2, 'the memory list')
-    assert.equal(input('关于我的记忆').value, 'hx-它认识的你：住在杭州。')
     await type($('[aria-label="搜索记忆"]'), '成都')
     assert.deepEqual($$('.partner-page .setting-item').map(element => /hx-旅行计划/.test(element.textContent)), [true])
     await type($('[aria-label="搜索记忆"]'), '')

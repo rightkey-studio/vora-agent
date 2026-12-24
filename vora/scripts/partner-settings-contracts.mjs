@@ -83,13 +83,16 @@ export async function checkSettingsContracts() {
     profile = await rpc('partners/profile/update', { partnerId: id, expectedVersion: profile.version, avatar: '' })
     assert.deepEqual(fs.readdirSync(join(home, 'avatars')), [], 'going back to the default look removes the upload')
 
-    // Memory: entries listed apart from USER.md, edited against their revision, cleared without touching USER.md.
+    // Memory: entries edited against their revision. What the user says of themself is no partner's, but everyone's.
     const memory = registry.memory(id)
     memory.write({ type: 'user', name: 'tea', title: 'hx-喜欢茶', body: '用户喜欢喝茶。' })
     memory.write({ type: 'feedback', name: 'brief', title: 'hx-回答简短', body: '回答要简短。' })
-    await rpc('partners/memory/user', { partnerId: id, text: 'hx-用户资料：住在上海。' })
+    await rpc('partners/user/set', { about: 'hx-用户资料：住在上海。' })
+    assert.deepEqual(await rpc('partners/user/set', { name: 'hx-小周' }), { name: 'hx-小周', about: 'hx-用户资料：住在上海。', accountName: '' })
+    assert.deepEqual(await rpc('partners/user', {}), { name: 'hx-小周', about: 'hx-用户资料：住在上海。', accountName: '' })
+    await assert.rejects(rpc('partners/user/set', { partnerId: id, name: 'x' }), { code: 'bad-request' })
     let page = await rpc('partners/memory', { partnerId: id })
-    assert.deepEqual([page.entries.map(entry => entry.filename), page.user], [['user_tea.md', 'feedback_brief.md'], 'hx-用户资料：住在上海。'])
+    assert.deepEqual(page.entries.map(entry => entry.filename), ['user_tea.md', 'feedback_brief.md'])
     const tea = page.entries[0]
     const { entry: edited } = await rpc('partners/memory/update', { partnerId: id, filename: 'user_tea.md', expectedUpdatedAt: tea.updatedAt, body: '用户喜欢喝乌龙茶。' })
     assert.match(fs.readFileSync(join(home, 'memories/user_tea.md'), 'utf8'), /用户喜欢喝乌龙茶。/)
@@ -100,7 +103,6 @@ export async function checkSettingsContracts() {
     assert.deepEqual(page.entries.map(entry => entry.filename), ['user_tea.md'])
     // No clear-all (Cindy); the memory switch is one version, keeps the files, and off leaves the index and the memory tools out.
     await assert.rejects(rpc('partners/memory/clear', { partnerId: id }), TypeError)
-    const userDigest = md5(join(home, 'memories/USER.md'))
     const memoryVersion = registry.get(id).version
     page = await rpc('partners/memory/enabled', { partnerId: id, enabled: false })
     assert.deepEqual([page.enabled, page.entries.map(entry => entry.filename), registry.get(id).version], [false, ['user_tea.md'], memoryVersion + 1])
@@ -110,7 +112,6 @@ export async function checkSettingsContracts() {
     page = await rpc('partners/memory/enabled', { partnerId: id, enabled: true })
     assert.equal(page.enabled, true)
     assert.ok(conductor.prompt(id).memory.includes('[user_tea.md] hx-喜欢茶'))
-    assert.equal(md5(join(home, 'memories/USER.md')), userDigest)
 
     // Its own skills: saved from chat by skill_save into skills/, listed as its own, deleted from the settings.
     let refreshed = 0
@@ -352,6 +353,9 @@ export async function checkSettingsContracts() {
     const listing = { default: engine.catalog, other: other.catalog }
     const unlisted = async () => ({ sources: [], fallback: { provider: 'hx-signed-out', model: 'hx-model-a' }, failures: [] })
     const draft = await rpc('tasks/draft', {})
+    // A task of no partner's knows the user too, and nothing else of the partners.
+    assert.deepEqual(Object.keys(conductor.prompt(null, draft.id)), ['memory'])
+    assert.match(conductor.prompt(null, draft.id).memory, /称呼用户为「hx-小周」。\nhx-用户资料：住在上海。/)
     assert.equal(draft.engine.id, engine.id, 'the default engine lists its default model')
     engine.catalog = unlisted
     assert.deepEqual([(await rpc('tasks/draft', {})).id, (await rpc('tasks/draft', {})).engine.id], [draft.id, other.id], 'the same draft moves to the engine that can answer')

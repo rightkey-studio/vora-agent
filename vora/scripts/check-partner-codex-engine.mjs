@@ -63,7 +63,7 @@ try {
   registry = new PartnerRegistry(join(isolation.pluginsHome, 'assistant'))
   const route = { engine: CODEX_ENGINE_ID, provider: 'codex', model: 'gpt-5.5-codex', reasoningEffort: 'high' }
   const partner = registry.create({ name: 'hx-test-码', soul: 'hx-SOUL：你是测试伙伴码，说话简短。\n', capabilities: { models: [route] } })
-  registry.memory(partner.id).writeUser('hx-USER：用户叫小徐，在上海。')
+  registry.user.update({ about: 'hx-USER：用户叫小徐，在上海。' })
   registry.memory(partner.id).write({ type: 'user', name: 'hx-tea', title: 'hx-记忆：爱喝乌龙茶', description: '用户的口味', body: '用户爱喝乌龙茶。' })
   conductor = new PartnerConductor({
     registry, engines: [engine], defaultRoute: { engine: CODEX_ENGINE_ID },

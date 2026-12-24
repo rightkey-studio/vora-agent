@@ -12,7 +12,7 @@ const PAGE_SIZE = 200
 const CHAT_ENDPOINTS = ['partners/list', 'partners/chat', 'partners/events', 'partners/send', 'partners/interrupt', 'partners/work/stop', 'partners/queue/hold', 'partners/queue/release', 'partners/queue/edit', 'partners/queue/remove', 'partners/queue/resume', 'partners/queue/steer', 'partners/respond', 'partners/attachment', 'partners/suggestion', 'partners/compact', 'partners/continue']
 const TASK_ENDPOINTS = ['tasks/list', 'tasks/draft', 'tasks/assign', 'tasks/rename', 'tasks/archive', 'tasks/delete']
 const PROJECT_ENDPOINTS = ['projects/list', 'projects/create', 'projects/update', 'projects/delete']
-const SETTINGS_ENDPOINTS = ['partners/create', 'partners/profile', 'partners/profile/update', 'partners/avatar', 'partners/avatar/upload', 'partners/memory', 'partners/memory/update', 'partners/memory/remove', 'partners/memory/enabled', 'partners/memory/user',
+const SETTINGS_ENDPOINTS = ['partners/create', 'partners/profile', 'partners/profile/update', 'partners/avatar', 'partners/avatar/upload', 'partners/memory', 'partners/memory/update', 'partners/memory/remove', 'partners/memory/enabled', 'partners/user', 'partners/user/set',
   'partners/model', 'partners/model/describe', 'partners/model/set', 'partners/model/favorite', 'partners/permission/set', 'partners/work-mode/set', 'partners/quick-model', 'partners/quick-model/set', 'partners/apps', 'partners/apps/set', 'partners/connectors', 'partners/connectors/set', 'partners/skills', 'partners/skills/set', 'partners/skills/remove', 'partners/projects/set', 'partners/folders', 'partners/folders/files',
   'partners/history/search', 'partners/folder', 'partners/folder/open',
   'partners/engines', 'partners/engines/codex/disconnect', 'partners/engines/codex/restore', 'partners/engines/codex/open-app', 'partners/engines/codex/own-config', 'partners/engines/antigravity', 'partners/engines/antigravity/start', 'partners/engines/antigravity/cancel', 'partners/engines/antigravity/disconnect', 'partners/engines/antigravity/restore', 'partners/engines/antigravity/own-config',
@@ -350,10 +350,12 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       const { partnerId, enabled } = partnerOf('partners/memory/enabled', payload, ['enabled'])
       return settings.setMemoryEnabled(partnerId, flag(enabled, 'enabled '))
     },
-    'partners/memory/user': payload => {
-      const { partnerId, text: words } = partnerOf('partners/memory/user', payload, ['text'])
-      return settings.setUser(partnerId, words)
+    // What the user says of themself, shared by every partner and task.
+    'partners/user': payload => {
+      fields('partners/user', payload, [])
+      return registry.user.read()
     },
+    'partners/user/set': payload => registry.user.update(fields('partners/user/set', payload, [], ['name', 'about'])),
     'partners/model': payload => settings.model(maybeChatOf('partners/model', payload).chatId),
     'partners/model/describe': payload => {
       const { chatId, engine, provider, model } = maybeChatOf('partners/model/describe', payload, ['provider', 'model'], ['engine'])

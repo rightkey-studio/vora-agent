@@ -113,7 +113,6 @@ body > .vora-dialog ~ .vora-scrim { z-index: var(--vora-z-modal); }
 .partner-settings .partner-form { gap: 24px; }
 .partner-page[data-page="profile"] { padding-top: 24px; }
 .partner-page[data-page="capabilities"] { padding-top: 12px; }
-.partner-page[data-page="memory"] .partner-form { padding-top: 16px; }
 .partner-page[data-page="memory"] .setting-group > .vora-input { margin: 4px 0; }
 .partner-page[data-page="history"] { padding-top: 16px; }
 .partner-path, .partner-own { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--vora-muted); }

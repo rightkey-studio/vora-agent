@@ -6,6 +6,7 @@ import { version } from '../../../release.json'
 import { Button, Dialog } from '../../../packages/ui/index.jsx'
 import { SettingAlert, SettingGroup, SettingItem } from '../../../packages/ui/settings.jsx'
 import { UpdateStatus } from '../updates/index.jsx'
+import { About } from './About.jsx'
 import './preferences.css'
 
 const labels = {
@@ -91,7 +92,7 @@ function Presets({ t, notify }) {
   </SettingGroup>
 }
 
-/** @returns {React.ReactElement} Hub assistant fields, context diagnostics and new-task preset selection. */
+/** @returns {React.ReactElement} What the user says of themself, Hub assistant fields, context diagnostics and new-task preset selection. */
 export function Personalization({ lang, notify }) {
   const t = labels[lang]
   const state = useSummary('plugins')
@@ -118,6 +119,7 @@ export function Personalization({ lang, notify }) {
   }
   return <div className="dshp-section pref-hub">
     <style>{SETTINGS_CSS}</style>
+    <About {...{ lang, notify }} />
     <Status state={state} t={t} />
     {plugin ? <PluginCard plugin={plugin} title={t.assistantRules} t={t} standalone busy
       rpc={rpc} onSave={save} renderSlot={() => null} /> : state.value && <p className="setting-empty">{t.notInstalled}</p>}

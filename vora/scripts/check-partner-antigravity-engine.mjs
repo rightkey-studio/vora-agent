@@ -53,7 +53,7 @@ try {
   registry = new PartnerRegistry(join(isolation.pluginsHome, 'assistant'))
   const route = { engine: ANTIGRAVITY_ENGINE_ID, provider: 'antigravity', model: 'gemini-4-hydrogen', reasoningEffort: 'high' }
   const partner = registry.create({ name: 'hx-test-引', soul: 'hx-SOUL：说话简短。\n', capabilities: { models: [route] } })
-  registry.memory(partner.id).writeUser('hx-USER：在上海。')
+  registry.user.update({ about: 'hx-USER：在上海。' })
   conductor = new PartnerConductor({
     registry, engines: [engine], defaultRoute: { engine: ANTIGRAVITY_ENGINE_ID },
     rules: () => ({ partnerPersona: 'hx-人设规则', partnerMemory: 'hx-记忆规则', mainRules: '' }), report: () => {},
@@ -194,8 +194,8 @@ try {
   assert.deepEqual(drawn.filter(row => row.content.images).map(row => row.content.images.length), [1])
 
   // ── compaction ──
-  registry.memory(partner.id).writeUser('hx-USER：搬到了北京。')
-  await turnOf('改了记忆')
+  registry.user.update({ about: 'hx-USER：搬到了北京。' })
+  await turnOf('改了资料')
   assert.ok(words(prompts().at(-1))[0].includes('hx-USER：搬到了北京'))
   const compactions = prompts().length
   assert.deepEqual(await conductor.compact(partner.id), { compacted: true })

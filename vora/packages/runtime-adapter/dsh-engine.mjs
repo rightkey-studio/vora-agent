@@ -195,9 +195,10 @@ class DshEngineHandle {
     await agentPresets.mount(agentCtx, presetId)
     await this.engine.mountClock(agentCtx, presetId)
     // A task is the user's own work, as a DSH session of the work mode is: no
-    // identity, memory, partner tools or skills, and the workspace instruction
-    // files stay (partners-plan §4.3). Everything below is the same for both.
+    // identity, memory, partner tools or skills beyond the user's profile, and
+    // the workspace instruction files stay (partners-plan §4.3). Everything below is the same for both.
     if (this.spec.partnerId) this.composePartner(agentCtx)
+    else this.composeUser(agentCtx)
     this.composeProject(agentCtx)
     const policy = agentCtx.get('sandboxPolicy')
     // DSH before 0.2 has no such grant: there the session asks before it writes in those folders.
@@ -266,6 +267,12 @@ class DshEngineHandle {
         ...(tools ? { tools: tools.filter(tool => this.mountedTools.has(tool.name)) } : {}),
       }
     }, { prepend: true })
+  }
+
+  // What a task of no partner's is told of the user.
+  composeUser(agentCtx) {
+    const prompts = agentCtx.get('systemPrompt') ?? agentCtx.systemPrompt
+    prompts?.section({ name: MEMORY_SECTION, order: prompts.getSectionOrder('DEPLOYMENT_PERSONA_PREFIX') + 1, text: () => this.spec.prompt().memory || '' })
   }
 
   composeProject(agentCtx) {

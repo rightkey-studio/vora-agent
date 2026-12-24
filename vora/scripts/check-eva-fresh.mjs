@@ -38,9 +38,9 @@ async function inspect() {
       partners: registry.list({ includeHidden: true }).map(partner => partner.name),
       timeline: registry.messages(eva.canonicalSessionId).length,
       // MEMORY.md is the index the host derives from the entries; with none it lists nothing.
-      memories: fs.existsSync(memories) ? fs.readdirSync(memories).filter(name => !['MEMORY.md', 'USER.md'].includes(name)) : [],
+      memories: fs.existsSync(memories) ? fs.readdirSync(memories).filter(name => name !== 'MEMORY.md') : [],
       indexEntries: fs.existsSync(join(memories, 'MEMORY.md')) ? fs.readFileSync(join(memories, 'MEMORY.md'), 'utf8').split('\n').filter(line => /^- \[/.test(line)).length : 0,
-      userFile: fs.existsSync(join(memories, 'USER.md')) ? fs.readFileSync(join(memories, 'USER.md'), 'utf8').trim().length : 0,
+      user: registry.user.text(),
       soulIsDefault: fs.readFileSync(join(memories, '..', 'SOUL.md'), 'utf8') === DEFAULT_PARTNER_SOUL,
       rulesAreDefault: rules.mainRules === defaults('main.rules') && rules.partnerPersona === defaults('partner.persona') && rules.partnerMemory === defaults('partner.memory'),
     }
@@ -115,7 +115,7 @@ if (process.argv[2] === 'inspect') {
     const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url), 'inspect'], { env: process.env, encoding: 'utf8' })
     assert.equal(child.status, 0, child.stderr)
     const fresh = JSON.parse(child.stdout)
-    assert.deepEqual(fresh, { partners: ['Vora'], timeline: 0, memories: [], indexEntries: 0, userFile: 0, soulIsDefault: true, rulesAreDefault: true }, child.stdout)
+    assert.deepEqual(fresh, { partners: ['Vora'], timeline: 0, memories: [], indexEntries: 0, user: '', soulIsDefault: true, rulesAreDefault: true }, child.stdout)
 
     // Restore: the old data back byte for byte; the fresh Vora kept aside.
     const restored = run(['restore', backup.backup])

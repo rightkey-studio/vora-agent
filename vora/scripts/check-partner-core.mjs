@@ -135,14 +135,22 @@ try {
   assert.equal(codedToolMessage(Object.assign(new Error('raw'), { code: 'ENOENT' })), null)
   assert.equal(codedToolMessage(new Error('raw')), null)
 
-  // The prompt holds this partner's SOUL, USER.md and memory index, and nothing of the other partner.
-  registry.memory(a.id).writeUser('hx-user-A 叫小周')
+  // The prompt holds this partner's SOUL and memory index, nothing of the other partner, and the user's profile, which both share.
+  registry.user.update({ about: 'hx-user 住在上海' })
   const rules = { partnerPersona: 'RULE-PERSONA', partnerMemory: 'RULE-MEMORY', mainRules: 'RULE-MAIN-TASK' }
   const promptA = composePartnerPrompt(partnerPromptParts(registry, a.id, a.canonicalSessionId), rules)
   const promptB = composePartnerPrompt(partnerPromptParts(registry, b.id, b.canonicalSessionId), rules)
   assert.ok(promptA.persona.includes(registry.home(a.id).readSoul().trim()) && promptA.persona.includes('「hx-test-甲」') && promptA.persona.startsWith('RULE-PERSONA'))
-  assert.ok(promptA.memory.includes('hx-secret-A') && promptA.memory.includes('hx-user-A') && promptA.memory.startsWith('RULE-MEMORY'))
-  assert.doesNotMatch(promptB.persona + promptB.memory, /hx-secret-A|hx-user-A|hx-test-甲/)
+  assert.ok(promptA.memory.includes('hx-secret-A') && promptA.memory.includes('hx-user 住在上海') && promptA.memory.startsWith('RULE-MEMORY'))
+  assert.ok(promptB.memory.includes('hx-user 住在上海'))
+  assert.doesNotMatch(promptB.persona + promptB.memory, /hx-secret-A|hx-test-甲/)
+  // The user is called what they say, else what their account says; a file nobody can read counts as empty.
+  registry.user.accountName = () => 'hx-账号名'
+  assert.equal(registry.user.text(), '称呼用户为「hx-账号名」。\nhx-user 住在上海')
+  assert.deepEqual(registry.user.update({ name: ' hx-小周\n' }), { name: 'hx-小周', about: 'hx-user 住在上海', accountName: 'hx-账号名' })
+  assert.equal(registry.user.text(), '称呼用户为「hx-小周」。\nhx-user 住在上海')
+  assert.throws(() => registry.user.update({ name: '长'.repeat(41) }), error => error.code === 'text-too-large')
+  assert.equal(registry.user.read().name, 'hx-小周', 'a refused change leaves what was there')
   // The main assistant's rules belong to the default partner's canonical session only.
   assert.equal(promptA.mainRules, '', 'a custom partner gets no main-task rules')
   const main = registry.create({ name: 'hx-默认伙伴', kind: 'default' })

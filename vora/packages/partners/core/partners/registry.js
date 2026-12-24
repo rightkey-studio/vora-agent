@@ -6,6 +6,7 @@ import { PartnerError } from './errors.js'
 import { DEFAULT_SOUL, PartnerHome, assertPartnerId } from './home.js'
 import { validatePartnerName } from './names.js'
 import { LINK_ROLES, MESSAGE_ROLES, PARTNER_KINDS, PARTNER_STATUSES, TASK_KINDS } from './schema.js'
+import { USER_PROFILE_FILE, UserProfile } from './user-profile.js'
 import { assertTextSize } from './files.js'
 import { assertAvatarValue } from './avatars.js'
 import { adoptLinkedFolders } from './linked-folders.js'
@@ -159,6 +160,7 @@ export class PartnerRegistry {
     this.now = now
     this.generateId = generateId
     this.partnersRoot = join(root, PARTNERS_DIRECTORY)
+    this.user = new UserProfile(join(root, USER_PROFILE_FILE))
     mkdirSync(this.partnersRoot, { recursive: true, mode: 0o700 })
     const adopted = []
     this.db = new PartnerDatabase(join(root, DATABASE_FILE), { 5: db => adopted.push(...adoptLinkedFolders(db, this.partnersRoot, this.now())) })

@@ -27,11 +27,11 @@ export class VoicePort {
     return partner
   }
 
-  // Who the voice speaks as: Vora's name, persona and what she knows about the user.
+  // Who the voice speaks as: Vora's name, persona and the user's profile.
   identity() {
     const partner = this.eva()
     const home = this.registry.home(partner.id)
-    return { name: partner.name, persona: home.readSoul().trim(), userProfile: home.memory.readUser().trim() }
+    return { name: partner.name, persona: home.readSoul().trim(), userProfile: this.registry.user.text() }
   }
 
   // The newest lines of Vora's own chat with the user, oldest first.

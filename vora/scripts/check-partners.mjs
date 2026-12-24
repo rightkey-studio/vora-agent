@@ -139,7 +139,7 @@ try {
   const statusCheck = db.prepare("SELECT sql FROM sqlite_master WHERE name = 'partner_profiles'").get().sql
   for (const status of ['active', 'paused', 'error', 'archived', 'deleting']) assert.match(statusCheck, new RegExp(`'${status}'`))
 
-  // Name-only creation: generated ID, full home layout, generic identity, empty USER.md.
+  // Name-only creation: generated ID, full home layout, generic identity, and no file for the user, who is the same to every partner.
   const eva = registry.create({ name: 'Vora', kind: 'default' })
   const solo = registry.create({ name: 'hx-test-solo' })
   for (const partner of [eva, solo]) {
@@ -149,11 +149,11 @@ try {
     assert.ok(partner.canonicalSessionId)
   }
   const soloHome = join(root, 'partners', solo.id)
-  for (const file of ['SOUL.md', 'system_prompt.md', 'memories/USER.md', 'memories/MEMORY.md']) assert.ok(statSync(join(soloHome, file)).isFile(), file)
+  for (const file of ['SOUL.md', 'system_prompt.md', 'memories/MEMORY.md']) assert.ok(statSync(join(soloHome, file)).isFile(), file)
   for (const directory of ['workspace', 'memories', 'skills']) assert.ok(statSync(join(soloHome, directory)).isDirectory(), directory)
   assert.equal(readFileSync(join(soloHome, 'SOUL.md'), 'utf8'), DEFAULT_SOUL)
   assert.ok(DEFAULT_SOUL.trim() && !DEFAULT_SOUL.includes('hx-test-solo'), 'the default identity is generic')
-  assert.equal(readFileSync(join(soloHome, 'memories/USER.md'), 'utf8'), '')
+  assert.ok(!existsSync(join(soloHome, 'memories/USER.md')))
   assert.equal(registry.version(solo.id, 1).soul, DEFAULT_SOUL)
   const canonical = registry.session(solo.canonicalSessionId)
   assert.equal(canonical.role, 'canonical'); assert.equal(canonical.partnerId, solo.id); assert.equal(canonical.workingDir, null)
@@ -294,7 +294,7 @@ try {
   rejects(() => registry.setStatus(solo.id, 'deleting'), 'invalid-status')
   for (const id of ['../x', 'standard', '']) rejects(() => registry.memory(id), 'invalid-id')
 
-  // Memory: index follows writes; another partner's files are unreachable; removing keeps USER.md.
+  // Memory: index follows writes; another partner's files are unreachable.
   const a = registry.memory(solo.id)
   const bPartner = registry.create({ name: 'hx-test-b' })
   const b = registry.memory(bPartner.id)
@@ -375,12 +375,10 @@ try {
   writeFileSync(join(realMemories, 'reference_broken.md'), 'no frontmatter')
   assert.deepEqual(a.list().map(entry => entry.filename), ['feedback_brevity.md', 'project_hx.md'], 'a damaged file is skipped, not fatal')
 
-  // There is no clear-all (Cindy): removing an entry leaves USER.md and the other partner alone.
-  a.writeUser('用户叫小徐。\n')
+  // There is no clear-all (Cindy): removing an entry leaves the other partner alone.
   assert.equal(a.clear, undefined)
   a.remove('project_hx.md', a.read('project_hx.md').updatedAt)
   assert.doesNotMatch(a.index(), /project_hx/)
-  assert.equal(readFileSync(join(realMemories, 'USER.md'), 'utf8'), '用户叫小徐。\n')
   assert.equal(readFileSync(bSecret, 'utf8'), bBefore, "removing from A leaves B's memory")
 
   // Concurrent first opens: every process gets the one database, created once,

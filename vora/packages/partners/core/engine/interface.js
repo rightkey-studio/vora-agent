@@ -64,10 +64,11 @@
  */
 
 /**
- * The model-facing identity of a partner, read fresh for every model request.
+ * The model-facing identity of a partner, read fresh for every model request. A task of no partner's has at most
+ * `memory`, then the user's profile alone, and `project`.
  * @typedef {object} PartnerPrompt
  * @property {string} persona - identity framing plus SOUL.md (and system_prompt.md).
- * @property {string} memory - memory rules, USER.md and the MEMORY.md index.
+ * @property {string} memory - memory rules, the user's profile and the MEMORY.md index.
  * @property {string} mainRules - the task rules of the user's main assistant
  *   (task handling, record destinations); empty for every other session.
  */
