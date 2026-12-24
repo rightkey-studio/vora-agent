@@ -191,10 +191,14 @@ test('The first answer to a confirmation counts, and the conversation tells whic
   await until(() => world.engine.handles[0]?.running, 'the turn')
   const [handle] = world.engine.handles
   const ask = name => handle.emit({ type: 'interaction', interaction: { id: name, kind: 'approval', toolName: 'bash', reason: 'rm ' + name } })
+  const waiting = async () => (await desk.call('partners/list')).partners.find(partner => partner.id === id).waiting
+  assert.equal(await waiting(), null)
   ask('a1')
   await until(() => chat.events.some(event => event.state?.interactions.some(row => row.id === 'a1')), 'the confirmation')
+  assert.equal(await waiting(), 'approval')
   await desk.call('partners/respond', { chatId: id, interactionId: 'a1', answer: { decision: 'allow' }, by: '别人的手机' })
   await until(() => chat.events.at(-1).state?.interactions.length === 0, 'the settlement')
+  assert.equal(await waiting(), null)
   await assert.rejects(world.host.request('partners/respond', { chatId: id, interactionId: 'a1', answer: { decision: 'reject' } }), { code: 'not-found' })
   ask('a2')
   await world.host.request('partners/respond', { chatId: id, interactionId: 'a2', answer: { decision: 'reject' } })

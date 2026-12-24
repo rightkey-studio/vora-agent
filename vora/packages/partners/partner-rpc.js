@@ -72,7 +72,7 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     return {
       id: partner.id, kind: partner.kind, name: partner.name, description: partner.description, avatar: partner.avatar,
       status: partner.status, pinnedAt: partner.pinnedAt, hidden: partner.hiddenAt !== null, running: conductor.activity(partner.id).running,
-      engine: conductor.engineStatus(partner.id),
+      waiting: conductor.waitingFor(partner.id), engine: conductor.engineStatus(partner.id),
       updatedAt: session?.updatedAt ?? partner.updatedAt, preview: preview(session && registry.lastConversationMessage(session.id, conductor.runningWork(partner.id)?.id)),
     }
   }
