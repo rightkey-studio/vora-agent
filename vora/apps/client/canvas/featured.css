@@ -3,7 +3,7 @@
 .canvas-featured-band { container:canvas-band/inline-size }
 .canvas-featured-band > :is(h1,.vora-segmented) { flex:none }
 .canvas-industries { display:flex; flex:0 1 auto; gap:2px; min-width:0; overflow-x:auto; scrollbar-width:none }
-.canvas-industries[data-more=end] { mask-image:linear-gradient(to left,transparent,#000 24px) }
+.canvas-industries[data-fade~=end] { mask-image:linear-gradient(to left,transparent,#000 24px) }
 .canvas-industries > .vora-button { flex:none; color:var(--vora-muted); white-space:nowrap }
 .canvas-industries > .vora-button:is(:hover,[aria-pressed=true]) { color:var(--vora-ink) }
 .canvas-industries > .vora-button[aria-pressed=true] { background:var(--vora-selected) }

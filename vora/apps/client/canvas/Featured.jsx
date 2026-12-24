@@ -4,7 +4,7 @@ import { Button, Input, ScrollArea, Segmented, Select, Tooltip, useToast } from 
 import { Icon } from '../../../packages/icons/index.jsx'
 import { caseFiles, caseTile, columnsOf, plainPrompt, promptParts } from './cases.mjs'
 import { createPages } from './library.mjs'
-import { sideways } from './stage.mjs'
+import { attachSideScroll } from '../../../packages/ui/side-scroll.mjs'
 import { Face, hoverPlay, useReadOn } from './Tile.jsx'
 import { Viewer } from './Viewer.jsx'
 import './featured.css'
@@ -101,21 +101,7 @@ function About({ t, lang, tile, show, take, react }) {
 /** The industries as one row that a wheel turns sideways; a menu where there is no room for them. */
 function Industries({ t, lang, industries, value, choose }) {
   const row = useRef(null)
-  useEffect(() => {
-    const node = row.current
-    if (!node) return
-    const mark = () => { node.dataset.more = node.scrollLeft + node.clientWidth < node.scrollWidth - 1 ? 'end' : '' }
-    const turn = event => {
-      const by = sideways(event, node)
-      if (by) { event.preventDefault(); node.scrollLeft += by }
-    }
-    mark()
-    node.addEventListener('scroll', mark, { passive: true })
-    node.addEventListener('wheel', turn, { passive: false })
-    const watch = new ResizeObserver(mark)
-    watch.observe(node)
-    return () => { node.removeEventListener('scroll', mark); node.removeEventListener('wheel', turn); watch.disconnect() }
-  }, [industries])
+  useEffect(() => row.current ? attachSideScroll(row.current) : undefined, [industries])
   const shown = industries.filter(item => item.count || item.code === value)
   if (!shown.length) return null
   return <>

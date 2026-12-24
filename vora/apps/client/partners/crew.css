@@ -1,6 +1,6 @@
 /* Who does a project task: its picker, its mark in the sidebar, the title and the timeline. Colours, radii and type come from the tokens. */
 .dshp-assistant-avatar.crew-agent { color: var(--vora-muted); background: var(--vora-control); }
-.dshp-assistant-avatar:is(.task-crew > *, .crew-hero > *, .nav-row > .running-mark > *) { display: grid; place-items: center; flex: none; overflow: hidden; border-radius: 50%; }
+.dshp-assistant-avatar:is(.task-crew > *, .crew-hero > *, .nav-row > *) { display: grid; place-items: center; flex: none; overflow: hidden; border-radius: 50%; }
 .vora-menu.crew-menu { max-width: min(320px, 100vw - 24px); }
 /* A face without a picture is a disc like the others. */
 :is(.crew-menu, .task-crew, .crew-hero) .dshp-assistant-avatar { background: var(--vora-control); }
@@ -17,5 +17,5 @@
 .crew-hero strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 26px; font-weight: 600; line-height: 1.3; }
 
 .crew-badge { flex: none; display: inline-flex; }
-.side-rail .nav-row > .running-mark > .dshp-assistant-avatar { width: 18px; height: 18px; margin: 0 -1px; }
+.side-rail .nav-row > .dshp-assistant-avatar { width: 18px; height: 18px; margin: 0 -1px; }
 .pc-divider > span > .dshp-assistant-avatar { width: 18px; height: 18px; margin-right: 2px; }

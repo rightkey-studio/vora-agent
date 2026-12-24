@@ -276,11 +276,6 @@ button:is(.pc-work-head,.pc-step-head):hover{color:var(--pc-t1)}
 .pc-icon-button[data-variant="primary"]:active:not([aria-disabled="true"]){background:var(--pc-primary-hover)}
 .pc-tooltip{z-index:var(--pc-layer-float);max-width:320px;padding:4px 8px;border-radius:var(--vora-radius-button,8px);background:var(--vora-primary,#171c26);color:var(--vora-on-primary,#fff);font-size:var(--vora-caption);line-height:1.5;animation:pc-fade var(--pc-fast) var(--pc-ease-out)}
 
-/* Adapted from Beautiful UI Loading State (Drive), MIT; see BeautifulUI-LICENSE.md. */
-.pc-lamp{display:inline-grid;flex:none;grid-template-columns:repeat(3,3.5px);gap:1.5px;color:var(--pc-primary)}
-.pc-lamp i{width:3.5px;height:3.5px;border-radius:1px;background:currentColor;opacity:.15;animation:pc-pixel 650ms ease-in-out infinite}
-
-@keyframes pc-pixel{0%,100%{opacity:.15}18%,42%{opacity:1}62%{opacity:.15}}
 @keyframes pc-reveal{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 @keyframes pc-sweep{to{background-position:0 0}}
 @keyframes pc-fade{from{opacity:0}to{opacity:1}}
@@ -354,10 +349,10 @@ button:is(.pc-work-head,.pc-step-head):hover{color:var(--pc-t1)}
 @keyframes pc-fade-out{to{opacity:0}}
 
 @media (pointer:coarse){.pc-row[data-role="user"] .pc-message-actions{opacity:1}}
-@media (prefers-reduced-motion:reduce){.task-page *{animation:none!important;transition:none!important}.pc-lamp i{opacity:.6}}
+@media (prefers-reduced-motion:reduce){.task-page *{animation:none!important;transition:none!important}}
 :root[data-motion="reduced"] .pc-doing[data-busy="true"]{background:none;color:inherit}
 @media (prefers-reduced-motion:reduce),(forced-colors:active){.pc-doing[data-busy="true"]{background:none;color:inherit}}
-@media (forced-colors:active){.pc-lamp{color:ButtonText}.pc-user,.pc-card,.pc-composer,.pc-queue,.pc-dialog,.pc-menu{border:1px solid CanvasText}.pc-toggle[data-state="checked"]{background:Highlight}}
+@media (forced-colors:active){.pc-user,.pc-card,.pc-composer,.pc-queue,.pc-dialog,.pc-menu{border:1px solid CanvasText}.pc-toggle[data-state="checked"]{background:Highlight}}
 :where(.task-page) .dshp-assistant-avatar{display:inline-flex;flex:none;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--pc-inset);color:var(--pc-t2)}
 .dshp-assistant-avatar img{width:100%;height:100%;border-radius:50%;object-fit:cover}
 .dshp-assistant-avatar svg{width:16px;height:16px}

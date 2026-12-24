@@ -303,11 +303,10 @@ textarea.vora-input { min-height: 56px; resize: vertical; }
 @keyframes vora-rise { from { transform: translateY(8px); opacity: 0; } }
 @keyframes vora-countdown { to { transform: scaleX(0); } }
 @keyframes vora-spin { to { rotate: 360deg; } }
-.vora-orbit { --orbit-inset: 0px; --orbit-radius: 8px; position: absolute; inset: var(--orbit-inset); display: none; width: calc(100% - 2 * var(--orbit-inset)); height: calc(100% - 2 * var(--orbit-inset)); overflow: visible; opacity: 0; pointer-events: none; transition: opacity 320ms, display 320ms allow-discrete; }
-.vora-orbit[data-on] { display: block; opacity: 1; }
-.vora-orbit rect { x: .75px; y: .75px; width: calc(100% - 1.5px); height: calc(100% - 1.5px); rx: var(--orbit-radius); fill: none; stroke: var(--vora-glow); stroke-width: 1.5px; animation: vora-orbit 2.6s linear infinite; }
-/* Offsets are lengths: a unitless calc() of custom properties does not interpolate, and the light would stand still. */
-@keyframes vora-orbit { from { stroke-dashoffset: calc(var(--orbit-start) * 1px); } to { stroke-dashoffset: calc((var(--orbit-start) - 100) * 1px); } }
+@keyframes vora-pixel { 0%, 100% { opacity: .15; } 18%, 42% { opacity: 1; } 62% { opacity: .15; } }
+/* Adapted from Beautiful UI Loading State (Drive), MIT; see BeautifulUI-LICENSE.md. */
+.vora-lamp { --lamp-dot: 3.5px; --lamp-gap: 1.5px; display: inline-grid; flex: none; grid-template-columns: repeat(3, var(--lamp-dot)); gap: var(--lamp-gap); color: var(--vora-primary); }
+.vora-lamp i { width: var(--lamp-dot); height: var(--lamp-dot); border-radius: 1px; background: currentColor; opacity: .15; animation: vora-pixel 650ms ease-in-out infinite; }
 .vora-pop { animation: vora-pop-in var(--vora-pop-in); }
 :is(.vora-pop, .vora-dialog, .vora-toast)[data-state="closed"] { pointer-events: none; animation: vora-pop-out var(--vora-pop-out) forwards; }
 .vora-scrim[data-state="closed"] { animation: vora-unfade var(--vora-pop-out) forwards; }
@@ -315,16 +314,13 @@ textarea.vora-input { min-height: 56px; resize: vertical; }
 :root[data-motion="reduced"] :is(.vora-pop, .vora-dialog, .vora-toast, .vora-scrim)[data-state="closed"] { animation-name: vora-unfade; animation-duration: 100ms; }
 :root[data-motion="reduced"] :is(.vora-chevron, .vora-button, .vora-select, .pc-composer-field) { transition-property: color, background-color; scale: 1; }
 :root[data-motion="reduced"] .vora-toast::after { animation: none; }
-:root[data-motion="reduced"] .vora-orbit rect { animation: none; stroke-dasharray: none !important; }
-:root[data-motion="reduced"] .vora-orbit rect:not(:first-child) { display: none; }
-:root[data-motion="reduced"] .vora-orbit rect:first-child { opacity: .4 !important; }
+:root[data-motion="reduced"] .vora-lamp i { opacity: .6; animation: none; }
 @media (prefers-reduced-motion: reduce) {
   :is(.vora-pop, .vora-dialog, .vora-toast, .vora-scrim) { animation-name: vora-fade; animation-duration: 120ms; }
   :is(.vora-pop, .vora-dialog, .vora-toast, .vora-scrim)[data-state="closed"] { animation-name: vora-unfade; animation-duration: 100ms; }
   :is(.vora-chevron, .vora-button, .vora-select, .pc-composer-field) { transition-property: color, background-color; scale: 1 !important; }
   .vora-toast::after { animation: none; }
   .vora-spinner { animation-duration: 2s; }
-  .vora-orbit rect { animation: none; stroke-dasharray: none !important; }
-  .vora-orbit rect:not(:first-child) { display: none; }
-  .vora-orbit rect:first-child { opacity: .4 !important; }
+  .vora-lamp i { opacity: .6; animation: none; }
 }
+@media (forced-colors: active) { .vora-lamp { color: ButtonText; } }

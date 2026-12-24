@@ -298,15 +298,12 @@ export function ToolCard({ title, children, className, ...props }) {
   </details>
 }
 
-const ORBIT = [[.18, 34, 0], [.45, 20, -7], [1, 10, -12]]
-
 /**
- * The light that runs along the edge of something at work (DESIGN §8.2). It fills its positioned parent; `--orbit-inset`
- * and `--orbit-radius` place it. Turning it off fades it out. `label` says it to a screen reader where nothing else does.
+ * The nine pixels that say something is being worked on, wherever it is said (DESIGN §8.2).
+ * `label` tells a screen reader where nothing else does.
  */
-export function Orbit({ on, label }) {
-  return <svg className="vora-orbit" data-on={on || undefined} {...(on && label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}>
-    {ORBIT.map(([opacity, dash, start]) => <rect key={dash} pathLength="100"
-      style={{ opacity, strokeDasharray: `${dash} ${100 - dash}`, '--orbit-start': start }} />)}
-  </svg>
+export function WorkingLamp({ label }) {
+  return <span className="vora-lamp" {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}>
+    {Array.from({ length: 9 }, (_, index) => <i key={index} style={{ animationDelay: `${((index % 3) + Math.abs(Math.floor(index / 3) - 1)) * 90}ms` }} />)}
+  </span>
 }

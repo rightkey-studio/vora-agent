@@ -61,18 +61,3 @@ export function arrange(ratios, stage) {
   const top = FREE.top + (room.height - chosen.height) / 2
   return chosen.boxes.map(box => ({ ...box, x: left + box.x, y: top + box.y }))
 }
-
-// Pixels in one line, for mice that report lines instead of pixels.
-const LINE = 32
-
-/**
- * How far a wheel turned over the strip of projects moves it sideways.
- * @param {WheelEvent} event
- * @param {{ scrollLeft: number, clientWidth: number, scrollWidth: number }} strip
- * @returns {number} Pixels; 0 leaves the event to the browser: a sideways swipe, a zoom, a page already scrolling, or no way left to go.
- */
-export function sideways({ deltaX, deltaY, deltaMode, ctrlKey, cancelable }, { scrollLeft, clientWidth, scrollWidth }) {
-  if (ctrlKey || !cancelable || Math.abs(deltaX) >= Math.abs(deltaY)) return 0
-  if (deltaY > 0 ? scrollLeft + clientWidth >= scrollWidth - 1 : scrollLeft <= 1) return 0
-  return deltaY * [1, LINE, clientWidth][deltaMode]
-}
