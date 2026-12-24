@@ -181,7 +181,7 @@ button:is(.pc-work-head,.pc-step-head):hover{color:var(--pc-t1)}
 .pc-composer-chip>svg{flex:none}
 .pc-composer-chip[data-kind="switch"]{padding:5px 8px}
 .pc-composer-chip[data-leaving="true"]{animation:pc-leave var(--pc-base) var(--pc-ease-out) forwards}
-.pc-select-trigger[data-variant="bar"]{flex:0 1 auto;width:auto;max-width:200px;height:32px;padding:0 8px;border-color:transparent;color:var(--pc-t2)}
+.pc-select-trigger[data-variant="bar"]{flex:0 1 auto;width:auto;max-width:200px;height:28px;padding:0 8px;border-color:transparent;color:var(--pc-t2)}
 .pc-select-trigger[data-variant="bar"]:hover:not([aria-disabled="true"]),.pc-select-trigger[data-variant="bar"][data-state="open"]{color:var(--pc-t1)}
 .pc-suggest-positioner{z-index:var(--pc-layer-float)}
 .pc-menu.pc-suggest{position:relative;width:480px;max-width:calc(100vw - 24px);max-height:min(400px,var(--available-height,400px));padding:4px;overflow-x:hidden;overflow-y:auto;border:0;border-radius:var(--pc-radius-card);background:var(--pc-glass);-webkit-backdrop-filter:var(--pc-glass-filter);backdrop-filter:var(--pc-glass-filter);box-shadow:var(--pc-glass-shadow)}
