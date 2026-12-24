@@ -191,7 +191,7 @@
  * @property {(interactionId: string, answer: InteractionAnswer) => void} respond
  * @property {() => Promise<void>} whenIdle
  * @property {() => void} refresh - the session's skills, tools or writable folders changed; the next model request reads them again.
- * @property {() => void} [routeChanged] - the partner chose another model, effort or permission mode; an engine that does not read `currentRoute` per request takes it now, so the next request uses it.
+ * @property {() => void | boolean | Promise<boolean>} [routeChanged] - the partner chose another model, effort or permission mode; an engine that does not read `currentRoute` per request takes it now, so the next request uses it. `false` (never a rejection) says the running turn keeps the permission mode it had and the next turn takes the new one.
  * @property {() => Promise<{ name: string, description: string }[]>} nativeTools - the tools the engine itself gives
  *   the session, beside the partner's and the products' (`spec.tools`), as far as the engine can tell.
  * @property {() => Promise<void>} close - ends pending interactions as `cancelled`, then stops the session; every step runs even when one fails, and the native record stays.

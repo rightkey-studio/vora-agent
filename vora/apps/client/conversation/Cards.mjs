@@ -257,7 +257,7 @@ function HostNote({ item, partnerName, face, onFailureAction, onRetry, onCopy, o
     : content.kind === 'quick-unavailable' ? '快速模型暂不可用，之后由工作模型回答'
     : content.kind === 'compacted' ? '已压缩上下文，较早的对话由摘要代替'
     : content.kind === 'model-change' ? `之后由 ${content.modelName} 回答${content.effortName ? `（思考档位 ${content.effortName}）` : ''}`
-    : content.kind === 'permission-change' ? `审批方式改为「${content.permissionName}」`
+    : content.kind === 'permission-change' ? `审批方式改为「${content.permissionName}」${content.nextTurn ? '，下一轮生效' : ''}`
       : content.summary || content.text || '提示'
   return h('div', { className: 'pc-divider', role: 'separator', 'data-seq': item.message.seq, 'aria-label': text },
     h('span', null, text))

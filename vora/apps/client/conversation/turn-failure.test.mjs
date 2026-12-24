@@ -108,6 +108,22 @@ test('a turn refused by a conversation in use elsewhere offers to go on in a new
   assert.deepEqual(turnFailure({ kind: 'turn-failed', code: 'thread-in-use', message: 'x' }, 'codex')?.action, { id: 'continue', label: '新开对话继续' })
 })
 
+test('a permission mode says when the running turn does not take it', t => {
+  const dom = new JSDOM('<div id="root"></div>')
+  const { window, document } = globalThis
+  Object.assign(globalThis, { window: dom.window, document: dom.window.document })
+  t.after(() => Object.assign(globalThis, { window, document }))
+  const container = dom.window.document.getElementById('root')
+  const root = createRoot(container)
+  const shown = content => {
+    const [item] = buildTimeline([{ id: 'n', seq: 1, createdAt: 1, role: 'notice', content: { kind: 'permission-change', ...content } }])
+    flushSync(() => root.render(React.createElement(HostNote, { item })))
+    return container.textContent
+  }
+  assert.equal(shown({ permission: 'auto', permissionName: '帮我批准' }), '审批方式改为「帮我批准」')
+  assert.equal(shown({ permission: 'full', permissionName: '完全访问', nextTurn: true }), '审批方式改为「完全访问」，下一轮生效')
+})
+
 test('a conversation and the one that goes on from it link to each other', t => {
   const dom = new JSDOM('<div id="root"></div>')
   const { window, document } = globalThis

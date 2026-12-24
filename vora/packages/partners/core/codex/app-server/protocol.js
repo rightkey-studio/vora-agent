@@ -36,6 +36,8 @@ export const Method = Object.freeze({
   TurnStart: 'turn/start',
   TurnSteer: 'turn/steer',
   TurnInterrupt: 'turn/interrupt',
+  // Experimental: changes the running turn alone; Codex older than 0.180 may not know it.
+  TurnSettingsUpdate: 'turn/settings/update',
 })
 
 // Notifications about one thread; each carries `threadId`.
