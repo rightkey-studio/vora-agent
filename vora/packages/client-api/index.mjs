@@ -160,6 +160,7 @@ const validators = {
   'partners/attachment': shape({ ...chat, id, mediaType }),
   'partners/interrupt': shape(chat),
   'partners/work/stop': shape({ ...chat, workId: id }),
+  'partners/warm': shape(chat),
   'partners/compact': shape(chat),
   'partners/continue': shape(chat),
   'partners/queue/resume': shape(chat),

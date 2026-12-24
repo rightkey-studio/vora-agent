@@ -74,7 +74,10 @@ function Attachment({ file, chatId, t, notify }) {
 }
 
 /** @param {object} props `partners` is everyone now: a reply given before its project task changed hands shows them as they are today. */
-export function Timeline({ canvas, chat: given, chatId, partners = [], store, onQuote, onJump, onRetry, onFailureAction, onOpenChat, t, lang, notify, workspace, live }) {
+export function Timeline({ canvas, chat: given, chatId, partners = [], store, onQuote, onJump, onRetry, onFailureAction, onOpenChat, t, lang, notify, workspace, live: busy }) {
+  // The message on its way to the engine: no turn runs yet, so what was said before it keeps its finished look.
+  const departing = given.queue.inputs.find(input => input.departing)
+  const live = busy && !departing
   const chat = useMemo(() => ({ ...given, messages: foldWork(given.partner ? withoutModelNotes(given.messages) : given.messages, given.work) }), [given])
   const items = useMemo(() => buildTimeline(chat.messages.map(displayRow)), [chat.messages])
   const { preferences } = useGeneral()
@@ -212,6 +215,15 @@ export function Timeline({ canvas, chat: given, chatId, partners = [], store, on
     {live && !chat.streaming?.text && !liveWork && !chat.interactions.length && <PartnerSide avatar={liveFace}>
       <div className="pc-pending" role="status"><Doing verb={chat.streaming?.reasoning ? workCopy[lang].thinking : t.replying} busy /></div>
     </PartnerSide>}
+    {departing && <>
+      <div className="pc-row" data-role="user">
+        {sent(departing.content)}
+        <div className="pc-unread" />
+      </div>
+      <PartnerSide avatar={faceAt(Infinity)}>
+        <div className="pc-pending" role="status"><Doing verb={departing.departing === 'opening' ? t.opening : t.sending} busy /></div>
+      </PartnerSide>
+    </>}
     {chat.queue.inputs.filter(input => input.steering).map(input => <div key={input.id} className="pc-row" data-role="user" data-unread="true">
       {sent(input.content)}
       <div className="pc-meta pc-unread" role="status">{t.unread}</div>

@@ -82,6 +82,7 @@ export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCall
   'partners/events': [Chat & { cursor: Cursor }, { reset: true } | { cursor: Cursor; events: Detail[] }]
   'partners/file': [Chat & { id: string }, { data: string }],
   'partners/attachment': [Chat & { id: string; mediaType: Media }, { data: string }]
+  'partners/warm': [Chat, Empty]
   'partners/interrupt': [Chat, unknown]
   'partners/compact': [Chat, { compacted: boolean }]
   'partners/queue/resume': [Chat, unknown]

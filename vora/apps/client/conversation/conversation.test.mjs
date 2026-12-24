@@ -144,6 +144,7 @@ test('a waiting message can be steered only into a turn that takes it, and its c
   assert.deepEqual(buttons({ paused: true }), waits)
   assert.deepEqual(buttons({}, { edit: { inputId: 'i', phase: 'editing' } }), waits)
   assert.deepEqual(buttons({ inputs: [{ ...input, steering: true }] }), [], 'a message on its way shows in the timeline')
+  assert.deepEqual(buttons({ inputs: [{ ...input, departing: 'opening' }] }), [], 'so does one whose session still opens')
 
   let refusal = null
   const calls = []

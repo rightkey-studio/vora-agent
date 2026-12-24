@@ -38,6 +38,7 @@ for (const kind of ['task', 'partner']) test('typed and composing text survives 
   window.matchMedia = () => ({ matches: true })
   window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
   const drafts = []
+  const warms = []
   let sends = 0
   let conflict = false
   const pending = Promise.withResolvers()
@@ -57,6 +58,7 @@ for (const kind of ['task', 'partner']) test('typed and composing text survives 
         case 'projects/list': return { projects: [] }
         case 'partners/model': return { catalog: { sources: [] }, permissionModes: { current: 'ask', options: [{ id: 'ask', name: '请求批准' }, { id: 'auto', name: '自动审核' }] }, picks: { favorites: [], recent: [] }, route: { engine: 'dsh' } }
         case 'partners/send': sends++; return {}
+        case 'partners/warm': warms.push(payload.chatId); return {}
         case 'draft/save':
           await pending.promise
           if (conflict) throw Object.assign(new Error('conflict'), { code: 'conflict' })
@@ -96,6 +98,7 @@ for (const kind of ['task', 'partner']) test('typed and composing text survives 
   pending.resolve()
   await until(() => drafts.at(-1) === 'abc你')
   assert.deepEqual(drafts, ['abc', 'abc你'])
+  assert.deepEqual(warms, [kind], 'the first word has the session open, once')
   assert.equal(sends, 0)
   assert.equal(document.activeElement, field)
   assert.equal(field.value, 'abc你')
@@ -112,4 +115,49 @@ for (const kind of ['task', 'partner']) test('typed and composing text survives 
   document.querySelector('.pc-thumb-remove').click()
   await until(() => !document.querySelector('.pc-thumb-slot'))
   assert.ok(document.querySelector('.pc-file'))
+})
+
+test('a message whose session still opens shows in the conversation, can be stopped, and leaves the composer free', async t => {
+  const { window } = new JSDOM('<div id="root"></div>', { url: 'https://fixture.invalid/', pretendToBeVisual: true, runScripts: 'outside-only' })
+  const { document } = window
+  t.after(() => { window.dispose?.(); window.close() })
+  window.matchMedia = () => ({ matches: true })
+  window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
+  const calls = []
+  const input = { id: 'i', clientId: 'c', content: { text: '继续' } }
+  const said = [{ id: 'm1', seq: 1, role: 'user', content: { text: '你好' }, createdAt: 1 }, { id: 'm2', seq: 2, role: 'assistant', content: { text: '在' }, createdAt: 2 }]
+  let chat = { task: { id: 'task', running: true, status: 'active' }, replying: true, messages: said, hasMore: false, interactions: [],
+    queue: { inputs: [{ ...input, departing: 'opening' }], paused: false, steerable: false }, streaming: { text: '', reasoning: '' }, cursor: { epoch: 'e', seq: 0 } }
+  window.vora = {
+    subscribe: () => () => {},
+    async request(method) {
+      calls.push(method)
+      switch (method) {
+        case 'host/status': return { state: 'ready' }
+        case 'tasks/draft': return { id: 'task' }
+        case 'draft/get': return { revision: 0, text: '' }
+        case 'partners/chat': return chat
+        case 'workspaces/list': return { workspaces: [] }
+        case 'projects/list': return { projects: [] }
+        case 'partners/model': return { catalog: { sources: [] }, picks: { favorites: [], recent: [] }, route: {} }
+        case 'partners/interrupt':
+          chat = { ...chat, replying: false, task: { ...chat.task, running: false }, queue: { inputs: [input], paused: true, reason: 'stopped', steerable: true } }
+          return { interrupted: true }
+        default: throw Error(method)
+      }
+    },
+  }
+  window.eval(script)
+  const messages = () => document.getElementById('messages').textContent
+  await until(() => document.getElementById('messages')?.textContent.includes('正在打开会话'))
+  assert.match(messages(), /继续.*正在打开会话/u)
+  assert.doesNotMatch(messages(), /正在回复/u)
+  assert.equal(document.querySelector('.pc-queue'), null, 'it is not one of those that wait')
+  assert.ok(document.querySelector('.pc-row[data-role="assistant"] .pc-message-actions'), 'the last reply keeps its actions')
+  assert.equal(document.getElementById('draft').disabled, false)
+  assert.equal(document.getElementById('draft').value, '')
+  document.getElementById('stop').click()
+  await until(() => document.querySelector('.pc-queue')?.textContent.includes('已暂停，1 条等待发送'))
+  assert.doesNotMatch(messages(), /正在打开会话/u)
+  assert.equal(calls.filter(method => method === 'partners/interrupt').length, 1)
 })

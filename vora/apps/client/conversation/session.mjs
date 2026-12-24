@@ -68,6 +68,7 @@ export function taskSession(render, onOpen, active) {
   const answering = new Set()
   let queuedRefresh = null
   let dropTurn = null
+  let warmed = null
   const store = createChatStore({
     async call(op, payload) {
       // The desktop broker passes an error's code alone; the store shows its words.
@@ -107,6 +108,15 @@ export function taskSession(render, onOpen, active) {
     writes = pending
     pending.catch(error => { if (current(turn) && pending === writes) report(error) })
     return pending
+  }
+  /** What the user types. Its first words have the Host open the engine session meanwhile, once each time the conversation is opened here. */
+  function type(text) {
+    if (text.trim() && view.ready && warmed !== generation) {
+      warmed = generation
+      // Sending opens the session as well, and says what is wrong.
+      void request('partners/warm', { chatId }).catch(() => {})
+    }
+    return save(text)
   }
   async function refresh() {
     const read = ++serial
@@ -225,7 +235,7 @@ export function taskSession(render, onOpen, active) {
   // changed; asking for the draft again moves it. Opening it again reads its model anew (`opened`).
   async function followDefault() {
     const { chat, ready } = view
-    if (ready && chat.task && !chat.messages.length) await request('tasks/draft', chat.task.project ? { projectId: chat.task.project.id } : {})
+    if (ready && chat.task && !chat.messages.length && !chat.queue.inputs.length) await request('tasks/draft', chat.task.project ? { projectId: chat.task.project.id } : {})
   }
   async function connect(state) {
     if (disposed) return
@@ -385,7 +395,7 @@ export function taskSession(render, onOpen, active) {
   }
   void reload().catch(report)
   return {
-    partnerRequest, save, send, reload, followDefault, act, assign, continueInNew, compact, retry, change, query, report, attach, refresh, modify, older, jump, respond,
+    partnerRequest, save, type, send, reload, followDefault, act, assign, continueInNew, compact, retry, change, query, report, attach, refresh, modify, older, jump, respond,
     beginDrop() { dropTurn = generation },
     dispose() { disposed = true; unsubscribe(); clearTimeout(queuedRefresh); store.dispose() },
   }

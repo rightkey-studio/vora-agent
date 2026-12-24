@@ -1,5 +1,6 @@
 import { PartnerError } from './core/partners/errors.js'
 import { DEFAULT_SOUL } from './core/partners/home.js'
+import { TASK_WRITTEN } from './core/partners/registry.js'
 
 // The chat's Connection RPC endpoints. Everything the browser shows comes from
 // the partner store and the conductor; live events reach it by long polling
@@ -9,7 +10,7 @@ import { DEFAULT_SOUL } from './core/partners/home.js'
 // profile, memory and roster by `partnerId`; `tasks/*` list, start, hand over,
 // rename and delete tasks.
 const PAGE_SIZE = 200
-const CHAT_ENDPOINTS = ['partners/list', 'partners/chat', 'partners/events', 'partners/send', 'partners/interrupt', 'partners/work/stop', 'partners/queue/hold', 'partners/queue/release', 'partners/queue/edit', 'partners/queue/remove', 'partners/queue/resume', 'partners/queue/steer', 'partners/respond', 'partners/attachment', 'partners/suggestion', 'partners/compact', 'partners/continue']
+const CHAT_ENDPOINTS = ['partners/list', 'partners/chat', 'partners/events', 'partners/send', 'partners/warm', 'partners/interrupt', 'partners/work/stop', 'partners/queue/hold', 'partners/queue/release', 'partners/queue/edit', 'partners/queue/remove', 'partners/queue/resume', 'partners/queue/steer', 'partners/respond', 'partners/attachment', 'partners/suggestion', 'partners/compact', 'partners/continue']
 const TASK_ENDPOINTS = ['tasks/list', 'tasks/draft', 'tasks/assign', 'tasks/rename', 'tasks/archive', 'tasks/delete']
 const PROJECT_ENDPOINTS = ['projects/list', 'projects/create', 'projects/update', 'projects/delete']
 // The official programs the user installs (program-access.js), by engine ID.
@@ -100,7 +101,7 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     const registered = conductor.projects.list()
     const byPath = new Map(registered.map(item => [item.path, item]))
     const rows = registry.db.all(`SELECT s.updated_at FROM tasks t JOIN sessions s ON s.id = t.session_id
-      WHERE t.project_id = ? AND t.archived_at IS NULL AND EXISTS (SELECT 1 FROM messages m WHERE m.session_id = t.session_id)`, project.id)
+      WHERE t.project_id = ? AND t.archived_at IS NULL AND ${TASK_WRITTEN}`, project.id)
     const lastActivity = rows.reduce((max, row) => Math.max(max, row.updated_at), project.updatedAt)
     return {
       id: project.id,
@@ -201,6 +202,11 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       const sent = await conductor.converse(chatId, { clientId: text(clientId, 'clientId '), text: words, images, files, quote, timeZone })
       if (typeof words === 'string') titleFromFirstWords(chatId, words)
       return sent
+    },
+    // The user starts writing in the chat: its engine session opens meanwhile.
+    'partners/warm': payload => {
+      conductor.warm(chatOf('partners/warm', payload).chatId)
+      return {}
     },
     'partners/interrupt': payload => conductor.interrupt(chatOf('partners/interrupt', payload).chatId),
     // One task of a partner that answers with its quick model: the one it is on, or one that waits.

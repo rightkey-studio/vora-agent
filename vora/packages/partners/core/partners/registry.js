@@ -22,6 +22,9 @@ const DIRECT_DIRECTORY = 'direct'
 export const DIALOGUES_DIRECTORY = 'dialogues'
 // Private working directories for empty projects (no user folders attached).
 export const PROJECTS_DIRECTORY = 'projects'
+// SQL over tasks `t` joined with sessions `s`: the user has written to the task, whether that message was delivered
+// or still waits for the engine.
+export const TASK_WRITTEN = "(s.queue_json != '[]' OR EXISTS (SELECT 1 FROM messages m WHERE m.session_id = t.session_id))"
 const TITLE_MAX_LENGTH = 80
 const PROJECT_NAME_MAX_LENGTH = 80
 const PROJECT_MAX_FOLDERS = 16
@@ -654,7 +657,7 @@ export class PartnerRegistry {
   }
 
   // Newest activity first, as the sidebar lists them. A task the user has not written to yet is the new
-  // conversation's draft (taskDraft), not a task: it is listed from its first message on.
+  // conversation's draft (taskDraft), not a task: it is listed once its first message is sent.
   tasks({ archived = false } = {}) {
     const filter = archived
       ? 't.archived_at IS NOT NULL AND (t.project_id IS NULL OR p.archived_at IS NULL)'
@@ -662,7 +665,7 @@ export class PartnerRegistry {
     return this.db.all(`SELECT t.session_id FROM tasks t
       JOIN sessions s ON s.id = t.session_id
       LEFT JOIN projects p ON p.id = t.project_id
-      WHERE ${filter} AND EXISTS (SELECT 1 FROM messages m WHERE m.session_id = t.session_id)
+      WHERE ${filter} AND ${TASK_WRITTEN}
       ORDER BY s.updated_at DESC, s.id`).map(row => this.session(row.session_id))
   }
 
@@ -671,7 +674,7 @@ export class PartnerRegistry {
   taskDraft({ kind, projectId = null }) {
     const row = this.db.one(`SELECT t.session_id FROM tasks t JOIN sessions s ON s.id = t.session_id
       WHERE t.kind = ? AND t.project_id IS ? AND t.archived_at IS NULL
-        AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.session_id = t.session_id)
+        AND NOT ${TASK_WRITTEN}
       ORDER BY s.created_at DESC, s.id LIMIT 1`, kind, projectId)
     return row ? this.session(row.session_id) : null
   }

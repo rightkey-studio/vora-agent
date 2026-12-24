@@ -34,7 +34,7 @@ const labels = {
     configure: '设置模型', reload: '重新读取模型',
     copied: '已复制', preview: '预览', closePreview: '关闭', turnFailed: '这一轮没有完成', missing: '找不到文件或消息，请检查项目和访问权限', unavailable: '暂时无法连接',
     compacted: '已完成上下文压缩', unchanged: '当前上下文无需压缩', paused: '伙伴已暂停', resume: '恢复',
-    older: '更早的消息', steer: '插话', unread: '等待读取', queue: '排队发送', edit: '正在编辑队列中的消息', detached: '原消息已离开队列，可作为新消息发送',
+    older: '更早的消息', steer: '插话', unread: '等待读取', opening: '正在打开会话', sending: '正在发送', queue: '排队发送', edit: '正在编辑队列中的消息', detached: '原消息已离开队列，可作为新消息发送',
     save: '保存更改', retry: '重新发送', replying: '正在回复', open: '打开文件', reveal: '显示所在位置', download: '另存为',
     image: '图片', binary: '此文件不支持文字预览。', registered: '下一条消息将使用',
     confirmChange: '确认更改', cancel: '取消', expand: '放大输入框', shrink: '缩小输入框',
@@ -54,7 +54,7 @@ const labels = {
     renameUnavailable: 'Open an existing chat first.', rename: 'Rename', archive: 'Archive', delete: 'Delete chat', deleteWarning: 'This permanently deletes chat history.', more: 'More actions',
     copied: 'Copied', preview: 'Preview', closePreview: 'Close', turnFailed: 'This turn did not finish', missing: 'File or message unavailable. Check project access.', unavailable: 'Unavailable',
     compacted: 'Context compacted', unchanged: 'No compaction needed', paused: 'Partner paused', resume: 'Resume',
-    older: 'Earlier messages', steer: 'Steer', unread: 'Waiting to be read', queue: 'Queue message', edit: 'Editing a queued message', detached: 'No longer queued. Send as a new message.',
+    older: 'Earlier messages', steer: 'Steer', unread: 'Waiting to be read', opening: 'Opening the session', sending: 'Sending', queue: 'Queue message', edit: 'Editing a queued message', detached: 'No longer queued. Send as a new message.',
     configure: 'Set up model', reload: 'Retry models', save: 'Save changes', retry: 'Retry', replying: 'Replying', open: 'Open file', reveal: 'Show in folder', download: 'Save as',
     image: 'Image', binary: 'Text preview unavailable.', registered: 'The next message will use',
     confirmChange: 'Confirm change', cancel: 'Cancel', expand: 'Expand input', shrink: 'Collapse input',
@@ -357,7 +357,7 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
                 event.nativeEvent.isComposing || event.keyCode === 229 || event.currentTarget.getAttribute('aria-expanded') === 'true') return
               if (!event.ctrlKey && !event.metaKey) event.stopPropagation()
             }}
-            onChange={value => commands.current.save(value)}
+            onChange={value => commands.current.type(value)}
             onPaste={event => { if (event.clipboardData.files.length) { event.preventDefault(); run('attach', [...event.clipboardData.files]) } }}
             mainAction={chat?.partner && !edit && empty && (quick || !live) ? <VoiceButton call {...{ lang, notify, input }} /> : null}
             sendId={stop ? 'stop' : 'send'} sendLabel={stop ? t.stop : edit?.phase === 'editing' ? t.save : steerFirst ? t.steer : live && !quick ? t.queue : t.send}

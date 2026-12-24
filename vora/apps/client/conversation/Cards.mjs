@@ -340,7 +340,8 @@ function QuestionCard({ interaction, onAnswer }) {
 function QueuePanel({ chat, store, chatId, edit, live, onContinue }) {
   const [moving, setMoving] = useState(false)
   const { paused, steerable } = chat.queue
-  const inputs = chat.queue.inputs.filter(input => !input.steering)
+  // Those on their way show in the timeline.
+  const inputs = chat.queue.inputs.filter(input => !input.steering && !input.departing)
   if (inputs.length === 0) return null
   const held = paused && chat.queue.reason === 'thread-in-use'
   const move = async () => {

@@ -61,7 +61,7 @@ const examples = {
   'partners/events': { ...chat, cursor: { seq: 0, epoch: 'e' } },
   'partners/file': { ...chat, id: 'a'.repeat(64) },
   'partners/attachment': { ...chat, id: 'a', mediaType: 'image/png' },
-  'partners/interrupt': chat, 'partners/compact': chat, 'partners/continue': chat, 'partners/queue/resume': chat,
+  'partners/warm': chat, 'partners/interrupt': chat, 'partners/compact': chat, 'partners/continue': chat, 'partners/queue/resume': chat,
   'partners/queue/remove': queued, 'partners/queue/edit': { ...queued, text: '补充' },
   'partners/queue/hold': queued, 'partners/queue/release': queued, 'partners/queue/steer': queued,
   'partners/model': chat, 'partners/model/describe': model, 'partners/model/set': model,
