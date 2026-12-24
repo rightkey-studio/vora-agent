@@ -183,7 +183,7 @@ function CanvasRow({ canvas, actions }) {
   const menu = actions.canvasMenu(canvas)
   return <div className="chat-item">
     <ContextMenu items={menu}><Button variant="ghost" className="nav-row" data-menu-row="" onClick={() => actions.open(canvas.projectId, canvas.id)}>
-      <Icon name="canvas" size={16} absoluteStrokeWidth={false} /><span>{canvas.name}</span></Button></ContextMenu>
+      <Icon name="canvas" size={16} absoluteStrokeWidth={false} /><Tooltip label={actions.t.openWeb} side="right"><span>{canvas.name}</span></Tooltip></Button></ContextMenu>
     <Menu align="end" items={menu} trigger={<Button size="icon" variant="ghost" aria-label={actions.t.canvasMenu}><Icon name="more" size={14} /></Button>} />
   </div>
 }
@@ -345,7 +345,7 @@ function Place({ lang, canvas: { name, projectId, canvasId, references } }) {
   const t = text[lang] ?? text.zh
   const notify = useToast()
   const files = references.map((tile, index) => <Tooltip key={index} label={tile.name}><span className="canvas-reference"><Face tile={{ ...tile, type: !tile.asset ? 'text' : tile.asset.video ? 'video' : 'image' }} size={256} /></span></Tooltip>)
-  return <div className="canvas-handed">{files}<Tooltip label={t.enter}><Button size="sm" variant="ghost" className="canvas-place"
+  return <div className="canvas-handed">{files}<Tooltip label={t.openWeb}><Button size="sm" variant="ghost" className="canvas-place"
     onClick={() => window.vora.request('desktop/canvas/open', { projectId, canvasId }).catch(() => notify(t.error))}><Icon name="canvas" size={14} /><span>{name}</span></Button></Tooltip></div>
 }
 

@@ -143,7 +143,7 @@ export function createBridge({ window, workspace, supervisor, canvas, runtime, c
         pending.get(payload.id).abort()
         return true
       default:
-        if (operation.startsWith('canvas/')) return canvas ? canvas(operation, payload, signal) : reject('unsupported-operation')
+        if (operation.startsWith('canvas/')) return canvas(operation, payload, signal)
         if (operation.startsWith('reply-files/')) return replyFiles.request(operation, payload, signal)
         if (operation.startsWith('project-files/')) return projectFiles.request(operation, payload, signal)
         if (operation.startsWith('desktop/remote/')) return remote ? remote.request(operation.slice('desktop/remote/'.length), payload, signal) : reject('unsupported-operation')

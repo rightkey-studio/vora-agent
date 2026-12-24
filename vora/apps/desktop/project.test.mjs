@@ -57,13 +57,13 @@ test('only a native selection registers a project and file grants expire on its 
   } finally { bridge.close(); workspace.close() }
 })
 
-test('canvas operations run in the desktop process, and are refused in builds without the mode', async () => {
+test('canvas operations run in the desktop process', async () => {
   const senderFrame = { url: entry }
   const sender = { mainFrame: senderFrame, isDestroyed: () => false }
   const supervisor = { request: async () => assert.fail('the Host takes no canvas operation') }
-  const open = canvas => createBridge({ window: { webContents: sender }, workspace: createWorkspace(), supervisor, canvas })
   const asked = []
-  const bridge = open(async (operation, payload) => { asked.push([operation, payload]); return { projects: [] } })
+  const bridge = createBridge({ window: { webContents: sender }, workspace: createWorkspace(), supervisor,
+    canvas: async (operation, payload) => { asked.push([operation, payload]); return { projects: [] } } })
   const call = (target, ...rest) => target.request({ sender, senderFrame }, ...rest)
   assert.deepEqual((await call(bridge, 'canvas/projects/list', {})).value, { projects: [] })
   assert.deepEqual(asked, [['canvas/projects/list', {}]])
@@ -76,9 +76,7 @@ test('canvas operations run in the desktop process, and are refused in builds wi
   running = false
   assert.equal((await call(reopen, 'desktop/relaunch', {})).value, true)
   reopen.close()
-  const off = open(null)
-  assert.equal((await call(off, 'canvas/projects/list', {})).code, 'unsupported-operation')
-  bridge.close(); off.close()
+  bridge.close()
 })
 
 test('guest policy denies local and authenticated URLs', () => {

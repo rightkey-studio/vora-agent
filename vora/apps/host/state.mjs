@@ -71,7 +71,7 @@ export function openState(home) {
         if (error.code !== 'ENOENT') throw failure('request-failed')
         legacy = { version: 3, collapsed: {}, apps: { order: [], placement: {} } }
       }
-      return saveNavigation(migrateNavigation(legacy))
+      return saveNavigation(dropFormerDefaults(migrateNavigation(legacy)))
     },
     saveNavigation,
     getDraft,

@@ -23,7 +23,7 @@
 
 令牌有花积分、删除和对外公开的权限，这里没有做这些操作。
 
-画布模式还在开发，只有 `VORA_CANVAS=1` 的构建带它：`buildClient` 会在页面目录写入 `canvas-mode`，主进程见到它才开放 `canvas/*`。正式构建没有这个标记，也没有画布的页面代码。界面令牌不看这个标记，每个构建登录时都申请，因为[手机连接](../remote/README.md)也用它。
+登录时签发的界面令牌也供[手机连接](../remote/README.md)使用。
 
 ## 验证
 
@@ -31,4 +31,4 @@
 node --test vora/apps/desktop/canvas/canvas.test.mjs vora/apps/desktop/canvas/token.test.mjs
 ```
 
-连本机后端开发时，启动客户端前设置 `VORA_CANVAS=1` 和 `DSH_VORA_ORIGIN=http://127.0.0.1:5392`。
+连本机后端开发时，启动客户端前设置 `DSH_VORA_ORIGIN=http://127.0.0.1:5392`，并用 `VORA_DEV_HOME` 另开一份数据目录：换了来源，原来的登录会失效。

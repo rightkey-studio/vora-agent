@@ -18,18 +18,21 @@ export function navigation(value) {
       valid(id) && ['top', 'more', 'hidden'].includes(location))
 }
 
-// Where pages were by default while the editor still saved every page, whether the user had moved it or not. `plugins`
-// tells such a record: it is always there in one, and never in a record that keeps only what differs.
-const FORMER = { 'dsh-workbench': 'more', schedules: 'top', plugins: 'top', 'dsh-content': 'more', 'win-aigc': 'more', 'dsh-skill-map': 'more' }
+// Where pages were by default while the editor still saved every page, whether the user had moved it or not.
+const FORMER = { 'dsh-workbench': 'more', schedules: 'top', 'dsh-content': 'more', 'win-aigc': 'more', 'dsh-skill-map': 'more' }
 
 /**
  * @param {object} prefs Valid desktop preferences.
  * @returns {object} The same without the places nobody chose, so those pages follow today's defaults.
+ *   Only records of that editor place `plugins`, which has since moved to the settings and is no page any more.
  */
 export function dropFormerDefaults(prefs) {
-  const { placement } = prefs.apps
-  if (placement.plugins !== FORMER.plugins) return prefs
-  return { ...prefs, apps: { ...prefs.apps, placement: Object.fromEntries(Object.entries(placement).filter(([id, location]) => FORMER[id] !== location)) } }
+  const { order, placement } = prefs.apps
+  if (!Object.hasOwn(placement, 'plugins')) return prefs
+  return { ...prefs, apps: {
+    order: order.filter(id => id !== 'plugins'),
+    placement: Object.fromEntries(Object.entries(placement).filter(([id, location]) => id !== 'plugins' && FORMER[id] !== location)),
+  } }
 }
 
 /**
