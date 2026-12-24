@@ -679,7 +679,7 @@ try {
   assert.equal(await conductor.completeText(partner.id, { system: 'hx-辅助规则', prompt: '[plain] 下一句', maxTokens: 96, signal: AbortSignal.timeout(5000) }), '收到：[plain] 下一句')
   const [aux] = auxiliaryThreads().slice(-1)
   // The partner names no quick model: the small one the account lists.
-  assert.deepEqual(aux.params, { cwd: tmpdir(), model: 'gpt-5.5-mini', approvalPolicy: 'never', sandbox: 'read-only', config: { 'features.goals': false }, developerInstructions: 'hx-辅助规则' })
+  assert.deepEqual(aux.params, { cwd: tmpdir(), model: 'gpt-5.5-mini', ephemeral: true, approvalPolicy: 'never', sandbox: 'read-only', config: { 'features.goals': false }, developerInstructions: 'hx-辅助规则' })
   const plainThread = lastTurnThread()
   assert.notEqual(plainThread, partnerThread)
   assert.deepEqual(requests('turn/start').at(-1).params, { threadId: plainThread, input: [{ type: 'text', text: '[plain] 下一句', text_elements: [] }], effort: 'minimal' })

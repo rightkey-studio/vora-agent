@@ -13,6 +13,7 @@ import { ModelPicks } from './core/engine/model-picks.js'
 import { ProductCapabilities } from './core/engine/products.js'
 import { PartnerSettings } from './core/engine/settings.js'
 import { PartnerSuggestions } from './core/engine/suggestion.js'
+import { ConversationTitles } from './core/engine/title.js'
 import { VoicePort } from './core/engine/voice-port.js'
 import { PartnerError } from './core/partners/errors.js'
 import { PartnerRegistry } from './core/partners/registry.js'
@@ -248,6 +249,7 @@ export function createPartnersRuntime({
     fitImage,
   })
   const suggestions = new PartnerSuggestions({ conductor })
+  const titles = new ConversationTitles({ registry, conductor })
   const voice = new VoicePort({ registry, conductor })
   codex.find()
   for (const link of links.values()) link.find()
@@ -256,6 +258,7 @@ export function createPartnersRuntime({
   async function close() {
     if (closed) return
     closed = true
+    titles.close()
     voice.close()
     await Promise.all([...Object.values(programs).map(program => program.close()), codex.close()])
     if (conductor.engines.has(DEFAULT_ENGINE_ID)) await conductor.detachEngine(DEFAULT_ENGINE_ID)

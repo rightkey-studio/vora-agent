@@ -300,7 +300,9 @@ async function runPhase(phase, root) {
       // Quick replies (quick.js): the session that only talks is given its own few tools and none of DSH's, whatever the
       // work mode brings, and what needs doing reaches the partner's own session.
       const quick = registry.create({ name: 'hx-test-快', capabilities: { models: [route], quick: { enabled: true } } })
-      scripts.set('hx-test-快', [() => callChunks('quick-1', 'start_work', {}), () => textChunks('好，我来做')])
+      // The two sessions ask at the same time, so each answer goes by who asks.
+      const reply = record => textChunks(record.toolNames.includes('start_work') ? '好，我来做' : '查完了')
+      scripts.set('hx-test-快', [() => callChunks('quick-1', 'start_work', {}), reply, reply])
       await conductor.converse(quick.id, { text: 'hx-查一下日志', clientId: 'quick-1' })
       await waitFor(() => timeline(quick.id).some(row => row.content.kind === 'work-end') && !conductor.replying(quick.id), 'the handed task')
       const [talking, working] = [true, false].map(talks => requestsOf('hx-test-快').find(record => record.toolNames.includes('start_work') === talks))

@@ -19,7 +19,7 @@ export function withPrimaryRoute(capabilities, route) {
   return { ...capabilities, models: [cleanRoute(route), ...rest] }
 }
 
-// The quick model writes the host's short texts (the thinking suggestion) and,
+// The quick model writes the host's short texts (the name of a conversation, the prompt suggestion) and,
 // once the user turns quick replies on, talks to the user while the primary
 // route does the work (quick.js). `route` is null until the user chooses one.
 // `auxiliary` is where profiles written before quick replies keep that choice.

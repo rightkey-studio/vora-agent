@@ -259,7 +259,9 @@ async function host(root) {
     view = await rpc('partners/model/set', { chatId: partner.id, engine: 'codex', provider: 'codex', model: 'gpt-5.5-codex', reasoningEffort: 'high' })
     assert.deepEqual(view, { route: { engine: 'codex', provider: 'codex', model: 'gpt-5.5-codex', reasoningEffort: 'high' }, engine: 'dsh', pending: true })
     assert.deepEqual(rows().slice(rowsBefore).filter(row => row.role === 'agent_switch'), [])
-    assert.equal(log.requests('thread/start').length, 0, 'no Codex thread before the next message')
+    // What Vora asks for itself, a name (title.js) or the profile (profile-study.js), runs on a thread that is not kept.
+    const keptThreads = () => log.requests('thread/start').filter(message => !message.params.ephemeral)
+    assert.equal(keptThreads().length, 0, 'no Codex thread before the next message')
     assert.equal(registry.session(sessionId()).engine, 'dsh')
     assert.equal(conductor.engineStatus(partner.id).id, 'codex', 'the next message goes to Codex')
 
@@ -349,7 +351,7 @@ async function host(root) {
     await turnOf('hx 第六句，换到 Codex')
     assert.deepEqual((await rpc('partners/engines', {})).codex.partners.sort(), ['Vora', 'hx-test-换'].sort(), 'the partners on Codex are named')
     // The user's own Codex setup is left out until the user keeps it (KB-251); the choice outlives a restart.
-    assert.equal(log.requests('thread/start').at(-1).params.config['features.plugins'], false, 'a partner thread leaves the user’s plugins out by default')
+    assert.equal(keptThreads().at(-1).params.config['features.plugins'], false, 'a partner thread leaves the user’s plugins out by default')
     await assert.rejects(rpc('partners/engines/codex/own-config', { enabled: 'yes' }), { code: 'bad-request' })
     assert.equal((await rpc('partners/engines/codex/own-config', { enabled: true })).codex.ownConfig, true)
     assert.equal(JSON.parse(readFileSync(connectionFile, 'utf8')).ownConfig, true)
@@ -405,10 +407,10 @@ async function host(root) {
       await until(() => taskEnds() > ended, `the task turn ${clientId}`, 30_000)
       await until(() => !conductor.activity(task.id).running, 'the task idle')
     }
-    const threadsBefore = log.requests('thread/start').length
+    const threadsBefore = keptThreads().length
     await taskTurn('hx-task-1', 'hx 看看 @./README.md 写了什么\n第二行', [{ name: 'hx-附件.txt', mediaType: 'text/plain', data: Buffer.from('hx 附件内容').toString('base64') }])
-    assert.equal(log.requests('thread/start').length, threadsBefore + 1)
-    const taskThread = log.requests('thread/start').at(-1).params
+    assert.equal(keptThreads().length, threadsBefore + 1)
+    const taskThread = keptThreads().at(-1).params
     assert.equal(taskThread.cwd, project.path, 'Codex works in the project')
     assert.ok(taskThread.developerInstructions?.includes('<project name="hx-码项目">'), 'project folders prompt is provided')
     assert.ok(!Object.keys(taskThread.config ?? {}).some(key => key.startsWith('mcp_servers.vora_partner')), 'no partner tools mounted')
@@ -440,10 +442,11 @@ async function host(root) {
     assert.deepEqual([taskView.engine, taskView.pending], ['dsh', false])
     // And back to Codex the same way: a new thread with the handoff, the DSH part carried over.
     await rpc('partners/model/set', { chatId: task.id, engine: 'codex', provider: 'codex', model: 'gpt-5.5-codex' })
-    const threadsBack = log.requests('thread/start').length
+    const threadsBack = keptThreads().length
+    const turnsBack = log.requests('turn/start').length
     await taskTurn('hx-task-3', 'hx 回到 Codex')
-    assert.equal(log.requests('thread/start').length, threadsBack + 1, 'switching back starts a new Codex thread')
-    assert.match(log.requests('turn/start').at(-1).params.input[0].text, /^\[交接\]/)
+    assert.equal(keptThreads().length, threadsBack + 1, 'switching back starts a new Codex thread')
+    assert.ok(log.requests('turn/start').slice(turnsBack).some(turn => turn.params.input[0].text.startsWith('[交接]')))
     assert.equal(registry.messages(task.id).filter(row => row.role === 'agent_switch').length, 2)
 
     // Given to a partner, the task is that partner's work in this project: its identity and tools beside the project's
@@ -459,7 +462,7 @@ async function host(root) {
     assert.match(partnerRecord.input, /\[交接\] 现在由你接着做/)
     await rpc('partners/model/set', { chatId: task.id, engine: 'codex', provider: 'codex', model: 'gpt-5.5-codex' })
     await taskTurn('hx-task-5', 'hx 换到 Codex 接着看')
-    const partnerThread = log.requests('thread/start').at(-1).params
+    const partnerThread = keptThreads().at(-1).params
     assert.equal(partnerThread.cwd, project.path)
     assert.ok(partnerThread.developerInstructions.includes('<project name="hx-码项目">'))
     assert.ok(Object.keys(partnerThread.config).some(key => key.startsWith('mcp_servers.vora_partner')), 'the partner has its own tools in the project')
