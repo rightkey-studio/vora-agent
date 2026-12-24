@@ -1,16 +1,17 @@
-/** Engine run settings, the grouped component inventory and locally installed plugins. */
+/** The DSH engine: its run settings, the grouped component inventory and locally installed plugins. */
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { PluginCard, SETTINGS_CSS, zh, en } from 'vora-preferences:controls'
 import { PLUGIN_GROUPS } from 'vora-plugins:groups'
 import { Button, Dialog, Input, Segmented, Select } from '../../../packages/ui/index.jsx'
 import { SettingAlert, SettingGroup, SettingItem, SettingRow, Switch } from '../../../packages/ui/settings.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
+import { workModeName } from './WorkModes.jsx'
 import './plugins.css'
 
 const request = (method, payload = {}) => window.vora.request('plugins/' + method, payload)
 const titles = {
   zh: {
-    view: '引擎组件视图', run: '运行设置', engine: '组件', install: '安装本地插件', installed: '本地插件', remove: '卸载',
+    scope: '只影响由 DSH 运行的对话，其他引擎不读这里的设置。', view: 'DSH 引擎视图', run: '运行设置', engine: '组件', install: '安装本地插件', installed: '本地插件', remove: '卸载',
     enabled: '已启用', disabled: '已停用', enable: '启用', disable: '停用', toggle: '启停', cancel: '取消',
     applied: '插件状态已更新', restart: '设置已保存。请退出并重新打开 Vora Agent 使更改生效。',
     keep: '卸载会移除插件代码，已保存的配置和数据会保留。', retry: '重新加载',
@@ -24,13 +25,13 @@ const titles = {
     apps: '插件应用', extensions: '扩展能力', inactive: '未运行', search: '搜索组件', loading: '正在读取组件…',
     empty: '暂无组件', emptySearch: '没有匹配的组件',
     failedTitle: '启动失败', failedSubtitle: '本次运行中没有启动成功的组件',
-    presetTitle: '会话组件', presetSubtitle: '由 Agent 预设决定，每个会话各自加载',
-    switcherLabel: '选择要查看的 Agent 预设',
+    presetTitle: '会话组件', presetSubtitle: '由工作方式决定，每个会话各自加载',
+    switcherLabel: '选择要查看的工作方式',
     presetOptionDefault: '{name}（默认）', presetOptionBroken: '{name}（加载失败）',
     globalTitle: '全局组件', globalSubtitle: '所有会话共用，停用后重启生效',
-    presetProvidedDetail: '全局已停用，由 Agent 预设按会话提供', enabledIn: '启用于',
-    matchesInOtherPresets: '其他预设中还有 {count} 个匹配：',
-    restartTag: '重启后生效', conditionalTag: '条件启用', presetEnabledTag: '由预设启用', failedTag: '启动失败',
+    presetProvidedDetail: '全局已停用，由工作方式按会话提供', enabledIn: '启用于',
+    matchesInOtherPresets: '其他工作方式中还有 {count} 个匹配：',
+    restartTag: '重启后生效', conditionalTag: '条件启用', presetEnabledTag: '由工作方式启用', failedTag: '启动失败',
     moduleLabel: '完整名称', fromPreset: '来自', condition: '禁用条件',
     configuration: '配置状态', runtime: '运行状态', diagnostic: '错误信息',
     metadataError: '包元信息错误：{error}',
@@ -40,7 +41,7 @@ const titles = {
     readonly_unaddressable: '该条目不由 Profile 补丁管理，为只读状态。',
   },
   en: {
-    view: 'Engine components view', run: 'Run settings', engine: 'Components', install: 'Install local plugin', installed: 'Local plugins', remove: 'Uninstall',
+    scope: 'These settings apply only to chats that run on DSH. Other engines do not read them.', view: 'DSH engine view', run: 'Run settings', engine: 'Components', install: 'Install local plugin', installed: 'Local plugins', remove: 'Uninstall',
     enabled: 'Enabled', disabled: 'Disabled', enable: 'Enable', disable: 'Disable', toggle: 'Toggle ', cancel: 'Cancel',
     applied: 'Plugin state updated', restart: 'Saved. Quit and reopen Vora Agent to apply the change.',
     keep: 'Uninstalling removes the code and keeps the saved settings and data.', retry: 'Reload',
@@ -54,13 +55,13 @@ const titles = {
     apps: 'Plugin apps', extensions: 'Extensions', inactive: 'Inactive', search: 'Search components', loading: 'Loading components…',
     empty: 'No components', emptySearch: 'No matching components',
     failedTitle: 'Failed to start', failedSubtitle: 'Components that did not start in this run',
-    presetTitle: 'Session components', presetSubtitle: 'Composed per session by agent presets',
-    switcherLabel: 'Choose the agent preset to inspect',
+    presetTitle: 'Session components', presetSubtitle: 'Composed per session by its way of working',
+    switcherLabel: 'Choose the way of working to inspect',
     presetOptionDefault: '{name} (default)', presetOptionBroken: '{name} (failed to load)',
     globalTitle: 'Global components', globalSubtitle: 'Shared by every session. Changes apply after a restart',
-    presetProvidedDetail: 'Disabled globally; agent presets provide it per session', enabledIn: 'Enabled in',
-    matchesInOtherPresets: '{count} more matches in other presets:',
-    restartTag: 'Restart to apply', conditionalTag: 'Conditional', presetEnabledTag: 'Via presets', failedTag: 'Failed',
+    presetProvidedDetail: 'Disabled globally; a way of working provides it per session', enabledIn: 'Enabled in',
+    matchesInOtherPresets: '{count} more matches in other ways of working:',
+    restartTag: 'Restart to apply', conditionalTag: 'Conditional', presetEnabledTag: 'Via way of working', failedTag: 'Failed',
     moduleLabel: 'Module', fromPreset: 'From', condition: 'Disabled when',
     configuration: 'Configuration', runtime: 'Status', diagnostic: 'Error',
     metadataError: 'Package metadata error: {error}',
@@ -69,11 +70,6 @@ const titles = {
     readonly_core: 'Required by Vora core runtime or safety controls.',
     readonly_unaddressable: 'Read-only: not addressable through the profile patch.',
   },
-}
-
-const presetNames = {
-  zh: { standard: '标准', ptc: 'PTC 代码执行', minimal: '精简', cordis: 'Cordis 扩展' },
-  en: { standard: 'Standard', ptc: 'PTC', minimal: 'Minimal', cordis: 'Cordis' },
 }
 
 const phaseKey = {
@@ -111,14 +107,8 @@ function matchesQuery(row, normalizedQuery, lang) {
     .some(value => typeof value === 'string' && value.toLocaleLowerCase().includes(normalizedQuery))
 }
 
-function presetDisplayName(preset, lang) {
-  if (preset.name) return preset.name
-  const table = lang === 'en' ? presetNames.en : presetNames.zh
-  return table[preset.id] ?? preset.id
-}
-
 function presetLabel(preset, t, lang) {
-  const name = presetDisplayName(preset, lang)
+  const name = workModeName(preset, lang)
   if (preset.broken !== undefined) return t.presetOptionBroken.replace('{name}', name)
   if (preset.isDefault) return t.presetOptionDefault.replace('{name}', name)
   return name
@@ -238,7 +228,7 @@ function BuiltinCatalog({ catalog, lang, t, busy, restartPending, onToggleBuilti
           moduleLabel={t.moduleLabel}
           entryId={row.entryId ?? null}
           facts={[
-            [t.fromPreset, presetDisplayName(preset, lang)],
+            [t.fromPreset, workModeName(preset, lang)],
             [t.configuration, stateText],
             ...(row.fiberPhase ? [[t.runtime, phaseLabel(row.fiberPhase, t)]] : []),
             ...(row.condition ? [[t.condition, <code key="cond">{row.condition}</code>]] : []),
@@ -262,7 +252,7 @@ function BuiltinCatalog({ catalog, lang, t, busy, restartPending, onToggleBuilti
     const facts = providers
       ? [
           [t.configuration, t.presetProvidedDetail],
-          [t.enabledIn, providers.map(preset => presetDisplayName(preset, lang)).join(' · ')],
+          [t.enabledIn, providers.map(preset => workModeName(preset, lang)).join(' · ')],
         ]
       : [
           [t.configuration, entry.enabled ? t.enabled : t.disabled],
@@ -324,7 +314,7 @@ function BuiltinCatalog({ catalog, lang, t, busy, restartPending, onToggleBuilti
               {t.matchesInOtherPresets.replace('{count}', String(otherMatchCount))}
               {otherPresetMatches.map(preset => (
                 <Button key={preset.id} size="sm" variant="ghost" className="builtin-jump" onClick={() => setChosenPreset(preset.id)}>
-                  {presetDisplayName(preset, lang)}
+                  {workModeName(preset, lang)}
                 </Button>
               ))}
             </p>}
@@ -423,6 +413,7 @@ export function Plugins({ lang, notify, onChange, children }) {
       {view !== 'run' && <Button id="plugins-install" disabled={busy}
         onClick={() => change(() => window.vora.request('desktop/choosePlugin', {})).catch(() => {})}>{t.install}</Button>}
     </div>
+    {view === 'run' && <p className="setting-empty">{t.scope}</p>}
     {error && view !== 'run' && <SettingAlert action={<Button size="sm" variant="ghost" onClick={reload}>{t.retry}</Button>}>{error}</SettingAlert>}
     {view === 'run' && children}
     {view === 'components' && (loading || catalog && <BuiltinCatalog

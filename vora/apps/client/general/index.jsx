@@ -1,32 +1,36 @@
 /** User preferences for Vora's task view, keyboard actions and where links open. */
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { Button, Select } from '../../../packages/ui/index.jsx'
-import { SettingRow as Row, Switch } from '../../../packages/ui/settings.jsx'
+import { SettingGroup, SettingRow as Row, Switch } from '../../../packages/ui/settings.jsx'
 import { localAddress, publicAddress } from '../../../packages/client-api/addresses.mjs'
 import { generalSettings, nativeMenuShortcut, options, shortcutOf, shortcuts } from './preferences.mjs'
+import { SettingGuide } from '../guides/index.jsx'
 import { Shortcuts } from './Shortcuts.jsx'
 import './style.css'
 
 export { generalSettings, shortcutLabel } from './preferences.mjs'
 const dictionary = {
-  transcript: ['工作步骤展示', 'Work details'], transcriptHint: ['选择希望看到多少工具调用细节', 'Choose how much detail to show for tool calls'],
-  detailed: ['详细', 'Detailed'], compact: ['简洁', 'Compact'], verbose: ['完全展开', 'Verbose'],
-  collapseSteps: ['工作步骤收起时机', 'Collapse work steps'], collapseStepsHint: ['选择何时自动收起工作步骤', 'Choose when to collapse work steps'],
-  completion: ['回答结束后', 'After completion'], nextInput: ['下次有新消息时', 'On next message'],
-  foldedReplies: ['收起后显示的回复', 'Replies after collapse'], foldedRepliesHint: ['工作步骤收起后，保留哪些助手回复', 'Choose which replies remain visible'],
+  input: ['输入', 'Input'], display: ['显示', 'Display'],
+  transcript: ['工作步骤', 'Work steps'], transcriptHint: ['思考和调用工具的过程显示多少', 'How much of the thinking and tool use to show'],
+  compact: ['简洁', 'Compact'], detailed: ['详细', 'Detailed'], verbose: ['完全展开', 'Verbose'],
+  collapseSteps: ['步骤收起时机', 'Fold steps'],
+  completion: ['回答结束后', 'After the reply'], nextInput: ['下次发消息时', 'On the next message'],
+  foldedReplies: ['步骤收起后保留', 'Keep after folding'],
   all: ['全部回复', 'All replies'], final: ['仅最终回答', 'Final reply only'],
-  codeView: ['显示代码工作视图', 'Show coding view'], codeHint: ['开启后，显示工具调用轨迹和代码编辑差异', 'Show the tool trace and code edit changes'],
-  shortcuts: ['快捷键', 'Keyboard shortcuts'], edit: ['编辑快捷键', 'Edit shortcuts'],
-  shortcutHint: ['查看和编辑当前可用的快捷键和输入操作', 'View and edit keyboard shortcuts and input actions'],
-  links: ['网页链接默认打开方式', 'Open web links in'], linksHint: ['本机预览地址始终在右侧工作区打开', 'Pages served on this computer always open in the workspace'],
+  codeView: ['代码改动', 'Code changes'], codeHint: ['显示改了哪些文件、每次编辑的前后差异', 'Show changed files and what each edit replaced'],
+  shortcuts: ['快捷键', 'Keyboard shortcuts'], edit: ['编辑', 'Edit'],
+  shortcutHint: ['包括用哪个键发送消息', 'Includes the key that sends a message'],
+  links: ['打开网页链接', 'Open web links in'], linksHint: ['本机地址始终在右侧工作区打开', 'Pages served on this computer always open in the workspace'],
   sidebar: ['右侧工作区', 'Workspace'], browser: ['默认浏览器', 'Default browser'],
-  busyAction: ['繁忙时的发送行为', 'While the agent is busy'], busyActionHint: ['纯文字消息可用 Ctrl 或 ⌘ 加回车切换发送方式', 'Use Ctrl or ⌘ with Enter for the other action on plain text'],
-  queue: ['排队发送', 'Queue'], steer: ['插话', 'Steer'],
-  suggestions: ['提示词建议', 'Prompt suggestions'], suggestionsHint: ['回答结束后，用快速模型猜你的下一句，按 Tab 填入', 'After a reply, the quick model guesses your next message. Press Tab to use it'],
+  busyAction: ['回答途中发消息', 'Sending during a reply'], busyActionHint: ['按 ⌘ 或 Ctrl 加回车，这一条换用另一种', 'Press ⌘ or Ctrl with Enter to use the other way once'],
+  queue: ['排队', 'Queue'], steer: ['插话', 'Steer'],
+  suggestions: ['提示词建议', 'Prompt suggestions'], suggestionsHint: ['回答结束后，用快速模型猜你的下一句', 'After a reply, the quick model guesses your next message'],
   notifications: ['通知', 'Notifications'], soon: ['暂未开放', 'Coming soon'],
-  alerts: ['对话完成、伙伴消息时提醒你', 'Alerts when a chat finishes or a partner messages you'],
+  alerts: ['对话完成或伙伴找你时提醒', 'When a chat finishes or a partner writes to you'],
   browserError: ['无法打开此网页，请检查地址', 'Could not open this web address'],
 }
+// The choices of the work steps from least to most; the stored list starts with its default.
+const LEVELS = ['compact', 'detailed', 'verbose']
 const translate = lang => key => dictionary[key][lang === 'en' ? 1 : 0]
 const GeneralContext = createContext({ preferences: generalSettings() })
 
@@ -81,32 +85,43 @@ export function GeneralProvider({ preferences, update, onCommand, onPage, notify
   </GeneralContext.Provider>
 }
 
+const Menu = ({ t, name, values = options[name], hint, help, preferences, update }) => <Row label={t(name)} hint={hint && t(hint)} help={help}>
+  <Select id={'general-' + name} aria-label={t(name)} value={preferences[name]}
+    options={values.map(value => ({ value, label: t(value) }))} onValueChange={value => update({ [name]: value })} />
+</Row>
+
 /** @param {object} props Controlled shell settings. Changes persist through the shell's preference writer. */
 export function General({ lang, preferences, update }) {
   const t = translate(lang)
   const { showShortcuts } = useGeneral()
-  const menu = key => <Row label={t(key)} hint={t(key + 'Hint')}>
-    <Select id={'general-' + key} aria-label={t(key)} value={preferences[key]}
-      options={options[key].map(value => ({ value, label: t(value) }))}
-      onValueChange={value => update({ [key]: value })} />
-  </Row>
   return <>
-    {menu('transcript')}
-    {preferences.transcript === 'verbose' && menu('collapseSteps')}
-    {menu('foldedReplies')}
-    <Row label={t('codeView')} hint={t('codeHint')}>
-      <Switch id="general-codeView" label={t('codeView')} checked={preferences.codeView} onChange={codeView => update({ codeView })} />
-    </Row>
+    <Menu {...{ t, preferences, update }} name="links" hint="linksHint" />
     <Row label={t('shortcuts')} hint={t('shortcutHint')}>
-      <Button id="general-shortcuts" onClick={showShortcuts}>{t('edit')}</Button>
-    </Row>
-    {menu('links')}
-    {menu('busyAction')}
-    <Row label={t('suggestions')} hint={t('suggestionsHint')}>
-      <Switch id="general-suggestions" label={t('suggestions')} checked={preferences.suggestions} onChange={suggestions => update({ suggestions })} />
+      <Button id="general-shortcuts" aria-label={t('edit') + ' ' + t('shortcuts')} onClick={showShortcuts}>{t('edit')}</Button>
     </Row>
     <Row label={t('notifications')} hint={t('alerts')}>
       <Switch label={t('notifications')} checked={false} disabled reason={t('soon')} />
     </Row>
+  </>
+}
+
+/** @param {object} props Controlled shell settings of writing to a chat and reading it, for every engine. */
+export function Conversation({ lang, preferences, update }) {
+  const t = translate(lang)
+  const menu = { t, preferences, update }
+  const toggle = (name, hint, help) => <Row label={t(name)} hint={t(hint)} help={help}>
+    <Switch id={'general-' + name} label={t(name)} checked={preferences[name]} onChange={value => update({ [name]: value })} />
+  </Row>
+  return <>
+    <SettingGroup title={t('input')}>
+      <Menu {...menu} name="busyAction" hint="busyActionHint" help={<SettingGuide name="busy" lang={lang} />} />
+      {toggle('suggestions', 'suggestionsHint', <SettingGuide name="suggestion" lang={lang} />)}
+    </SettingGroup>
+    <SettingGroup title={t('display')}>
+      <Menu {...menu} name="transcript" values={LEVELS} hint="transcriptHint" help={<SettingGuide name="steps" lang={lang} />} />
+      {preferences.transcript === 'verbose' && <Menu {...menu} name="collapseSteps" />}
+      <Menu {...menu} name="foldedReplies" />
+      {preferences.transcript !== 'compact' && toggle('codeView', 'codeHint')}
+    </SettingGroup>
   </>
 }

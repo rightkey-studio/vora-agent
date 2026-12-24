@@ -1,0 +1,6 @@
+.vora-guide { box-sizing: border-box; width: min(300px, 100vw - 32px); padding: 8px 8px 14px; border: 1px solid var(--vora-edge-float); border-radius: var(--vora-radius-card); background: var(--vora-glass-panel); box-shadow: var(--vora-shadow); color: var(--vora-ink); font-size: var(--vora-caption); line-height: 1.6; transform-origin: var(--radix-hover-card-content-transform-origin); -webkit-backdrop-filter: var(--vora-blur-panel); backdrop-filter: var(--vora-blur-panel); }
+.vora-guide > strong { display: block; margin: 12px 6px 2px; font-size: var(--vora-text); font-weight: 600; }
+.vora-guide > p { margin: 0 6px; color: var(--vora-muted); }
+.vora-guide-sketch { position: relative; overflow: hidden; aspect-ratio: 16 / 10; border-radius: var(--vora-radius-sm); background: var(--vora-surface); }
+.vora-guide-sketch svg { display: block; width: 100%; height: 100%; }
+.vora-guide-step { position: absolute; top: 8px; left: 8px; display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: var(--vora-radius-full); background: color-mix(in srgb, var(--vora-frame) 62%, transparent); color: var(--vora-on-media); font-size: var(--vora-micro); font-weight: 500; }

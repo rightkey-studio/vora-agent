@@ -4,7 +4,7 @@ Hub 把 Vora 插件放进 Vora Agent 设置页的对应位置，每处都是同�
 
 ## 设置页
 
-Vora Agent 的设置导航依次为：通用、外观、个性化、模型供应商、语音通话、插件、更新日志。外观、个性化两页和更新日志页里的渠道行来自上游补丁 `settings-layout`（[UPSTREAM_CHANGES.md](../../UPSTREAM_CHANGES.md)），其余由 Hub 与 dsh-vora 注册：
+本节是插件装在上游 Desktop 里时的分布；独立客户端的设置页见 [DESIGN §6.7](../../DESIGN.md#67-设置页)。上游 Desktop 的设置导航依次为：通用、外观、个性化、模型供应商、语音通话、插件、更新日志。外观、个性化两页和更新日志页里的渠道行来自上游补丁 `settings-layout`（[UPSTREAM_CHANGES.md](../../UPSTREAM_CHANGES.md)），其余由 Hub 与 dsh-vora 注册：
 
 | 页 | 内容 | 注册方 |
 | --- | --- | --- |

@@ -365,7 +365,7 @@ async function host(root) {
     for (const pid of codexProcesses) await until(() => !alive(pid), `Codex ${pid} to stop on disconnect`)
     model = await rpc('partners/model', { chatId: partner.id })
     assert.equal(model.catalog.sources.some(source => source.engine === 'codex'), false, 'no Codex model while disconnected')
-    assert.deepEqual(codexFailures(model), [{ engine: 'codex', id: 'codex', name: 'ChatGPT', code: 'disconnected', message: CODEX_DISCONNECTED_MESSAGE, action: '在设置的「模型供应商」里恢复' }])
+    assert.deepEqual(codexFailures(model), [{ engine: 'codex', id: 'codex', name: 'ChatGPT', code: 'disconnected', message: CODEX_DISCONNECTED_MESSAGE, action: '在设置的「模型」里恢复' }])
     await assert.rejects(rpc('partners/model/set', { chatId: eva.id, engine: 'codex', provider: 'codex', model: 'gpt-5.5-codex' }), error => error.code === 'engine-unavailable' && error.message === CODEX_DISCONNECTED_MESSAGE)
     await assert.rejects(rpc('partners/send', { chatId: partner.id, clientId: 'hx-disconnected', text: 'hx 断开后的一句' }), error => error.code === 'engine-unavailable' && error.message === CODEX_DISCONNECTED_MESSAGE, 'the partner on Codex says why it cannot answer')
     assert.equal(log.spawned().length, codexProcesses.length, 'nothing of Codex started while disconnected')

@@ -1,4 +1,4 @@
-/** Vora-owned controls for the active Profile's execution settings. Every change is saved as it is made. */
+/** How the DSH engine works: its tools, subagents, web access and what its scheduled chats may do. Every change is saved as it is made. */
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Button, Select } from '../../../packages/ui/index.jsx'
 import { NumberField, SettingAlert, SettingGroup, SettingRow, Switch, TextField } from '../../../packages/ui/settings.jsx'
@@ -6,37 +6,38 @@ import { NumberField, SettingAlert, SettingGroup, SettingRow, Switch, TextField 
 const request = (method, data = {}) => window.vora.request('execution/' + method, data)
 const option = (value, label = value) => ({ value, label })
 const text = {
-  permission: ['权限', 'Permissions'],
-  permissionHint: ['原生会话的默认权限，伙伴和对话沿用各自的审批模式', 'Default for new native sessions. Partners and chats use their own approval modes'],
+  automation: ['自动化', 'Automations'], permission: ['可以做什么', 'Allowed actions'],
+  permissionHint: ['自动化自己新开的对话按这里来，其他对话在输入框下方选审批方式', 'For chats an automation starts by itself. Other chats choose their approval mode under the message box'],
   'read-only': ['只读', 'Read only'], 'workspace-write': ['工作区内修改', 'Workspace write'],
   'danger-full-access': ['完全访问', 'Full access'],
-  log: ['上传会话日志', 'Upload session logs'],
-  logHint: ['使用 DeepSeek 官方 API 时上传，帮助改进模型与产品', 'Sent when using the official DeepSeek API, to help improve its models and products'],
-  loop: ['Agent 循环', 'Agent loop'], parallel: ['并行工具调用数', 'Parallel tool calls'],
-  parallelHint: ['Agent 每一步最多同时调用的工具数', 'How many tools the agent may call at once in a step'],
+  loop: ['工具', 'Tools'], parallel: ['同时调用上限', 'Calls at once'],
+  parallelHint: ['一步里最多同时调用几个工具', 'How many tools one step may call at the same time'],
   child: ['子智能体', 'Subagents'],
-  depth: ['最大递归深度', 'Maximum depth'], depthHint: ['设为 0 停用子智能体', 'Set to 0 to disable subagents'],
-  capacity: ['最多同时运行数', 'Maximum active subagents'],
-  selection: ['允许 Agent 选择模型', 'Let the agent choose models'],
-  selectionHint: ['开启后，新对话可从下列模型中为子智能体挑选', 'New chats may pick a model for each subagent from the list below'],
+  depth: ['嵌套层数', 'Levels'], depthHint: ['1 层时子智能体不能再派子智能体，0 层停用', 'At 1, subagents start none of their own. 0 turns them off'],
+  capacity: ['同时运行上限', 'Running at once'],
+  selection: ['自动挑选模型', 'Choose models automatically'],
+  selectionHint: ['新对话可以从下面的模型里给每个子智能体挑一个', 'New chats may pick a model from the list below for each subagent'],
   models: ['可选模型', 'Available models'], add: ['添加模型', 'Add model'], loadingModels: ['正在读取…', 'Loading…'],
   modelsFailed: ['读取模型失败', 'Could not load models'], none: ['没有可添加的模型', 'No more models to add'], retry: ['重试', 'Retry'],
   required: ['添加一个模型后生效', 'Takes effect once a model is added'],
-  remove: ['移除', 'Remove '], web: ['网页搜索与获取', 'Web search and fetch'],
-  search: ['搜索方式', 'Search provider'], fetch: ['获取方式', 'Fetch provider'],
+  remove: ['移除', 'Remove '], web: ['网页', 'Web'],
+  search: ['搜索方式', 'Search provider'], fetch: ['读取方式', 'Page reader'],
   auto: ['自动选择', 'Automatic'], account: ['已登录账号', 'Signed-in account'], 'api-key': ['API 密钥', 'API key'],
   'deepseek-search-api': ['DeepSeek Search API', 'DeepSeek Search API'],
   'deepseek-fetch-api': ['DeepSeek Fetch API', 'DeepSeek Fetch API'],
-  'deepseek-official': ['DeepSeek 服务端搜索', 'DeepSeek server search'], http: ['本机直接获取', 'Direct HTTP'],
-  count: ['每次搜索结果数', 'Results per search'], maxUses: ['单次请求最多搜索次数', 'Maximum searches per request'],
-  searchBilling: ['搜索计费方式', 'Search billing'], fetchBilling: ['获取计费方式', 'Fetch billing'],
+  'deepseek-official': ['DeepSeek 服务端搜索', 'DeepSeek server search'], http: ['本机直接读取', 'Direct HTTP'],
+  count: ['每次搜索结果数', 'Results per search'], maxUses: ['每次请求搜索上限', 'Searches per request'],
+  searchBilling: ['搜索计费方式', 'Search billing'], fetchBilling: ['读取计费方式', 'Page reader billing'],
   locked: ['已由配置文件指定', 'Set by the configuration file'],
   base: ['服务端搜索地址', 'Server search URL'], baseHint: ['请求会带上密钥，只填可信地址', 'Requests carry your key. Only use an endpoint you trust'],
   baseInvalid: ['请输入 http 或 https 地址，不带参数', 'Enter an http or https address without parameters'],
   searchKey: ['服务端搜索密钥', 'Server search key'], configured: ['已配置，输入新密钥可替换', 'Configured. Enter a new key to replace it'], empty: ['未配置', 'Not configured'],
-  shell: ['命令执行', 'Shell commands'], timeoutMs: ['命令超时', 'Command timeout'], maxOutputBytes: ['单流输出上限', 'Output limit per stream'],
+  shell: ['命令执行', 'Shell commands'], timeoutMs: ['超时', 'Timeout'], maxOutputBytes: ['输出上限', 'Output limit'],
   seconds: ['秒', 's'], ms: ['毫秒', 'ms'], bytes: ['字节', 'bytes'], items: ['条', ''], times: ['次', ''], units: ['个', ''], levels: ['层', ''],
-  spill: ['超出部分转存到临时文件', 'Excess output goes to a temporary file'],
+  spill: ['超出的部分存到临时文件', 'Anything beyond it goes to a temporary file'],
+  file: ['配置文件', 'Configuration file'], fileHint: ['用文本编辑器打开，可以改这里没有的选项', 'Opens in a text editor, for options not listed here'], open: ['打开', 'Open'],
+  fileDenied: ['无法安全打开配置文件，请检查它是否为链接或可执行文件', 'Check that the configuration file is a regular file without links or execute permissions'],
+  fileFailed: ['无法打开配置文件，请检查文件权限和系统文本编辑器', 'Could not open the configuration file. Check its permissions and your text editor'],
   reset: ['恢复默认', 'Restore defaults'], reload: ['重新加载', 'Reload'],
   failed: ['没有保存成功，已恢复为原来的值', 'Not saved. The previous value is back'],
   conflict: ['配置已在别处更改，已读取最新内容，请重新修改', 'Settings changed elsewhere. The latest values are loaded, so edit again'],
@@ -100,11 +101,19 @@ function SubagentModels({ t, name, value, providers, disabled, save }) {
   </>
 }
 
-/**
- * @param {object} props The shell places permission and upload in General, and the run settings under engine components.
- * @returns {React.ReactNode} Settings for loaded Profile services only.
- */
-export function ExecutionSettings({ lang, section }) {
+function ConfigurationFile({ t, notify }) {
+  const [busy, setBusy] = useState(false)
+  async function open() {
+    setBusy(true)
+    try { await window.vora.request('desktop/openSettingsDocument', {}) }
+    catch (error) { notify(t(error.code === 'access-denied' ? 'fileDenied' : 'fileFailed')) }
+    finally { setBusy(false) }
+  }
+  return <SettingGroup title={t('file')} hint={t('fileHint')} action={<Button id="open-settings-document" busy={busy} onClick={open}>{t('open')}</Button>} />
+}
+
+/** @returns {React.ReactNode} Settings for loaded Profile services only. */
+export function ExecutionSettings({ lang, notify }) {
   const at = lang === 'en' ? 1 : 0
   const t = key => text[key]?.[at] ?? key
   const provider = id => providerNames[id]?.[at] ?? id
@@ -142,28 +151,10 @@ export function ExecutionSettings({ lang, section }) {
   // Read when its turn comes, so a save still on its way is restored too.
   const restore = ns => write(ns, (revision, { overridden }) => request('save', { ns, revision, patch: Object.fromEntries(overridden.map(key => [key, null])) }))
   const save = (ns, patch) => write(ns, revision => request('save', { ns, revision, patch }))
-  if (!data) {
-    if (error) return <SettingAlert action={<Button size="sm" variant="ghost" onClick={() => { setError(null); void load() }}>{t('reload')}</Button>}>{t('unavailable')}</SettingAlert>
-    return section === 'plugins' ? null : <SettingRow aria-busy="true" label={t(section)} hint={t(section + 'Hint')} />
-  }
+  if (!data) return error && <SettingAlert action={<Button size="sm" variant="ghost" onClick={() => { setError(null); void load() }}>{t('reload')}</Button>}>{t('unavailable')}</SettingAlert>
   const { sections } = data
   const disabled = !data.writable
   const problem = ns => error?.ns === ns && t(error.code)
-  if (section === 'permission') {
-    const permission = sections.permission
-    return permission && <SettingRow label={t('permission')} hint={t('permissionHint')} error={problem('permission')}>
-      <Select id="execution-permission" aria-label={t('permission')} disabled={disabled} value={permission.value.defaultPreset}
-        options={data.permissions.map(({ value, label }) => option(value, text[value] ? t(value) : label))}
-        onValueChange={defaultPreset => save('permission', { defaultPreset })} />
-    </SettingRow>
-  }
-  if (section === 'log') {
-    const log = sections['session-log-deepseek']
-    return log && <SettingRow label={t('log')} hint={t('logHint')} error={problem('session-log-deepseek')}>
-      <Switch id="execution-log" label={t('log')} checked={log.value.enabled} disabled={disabled}
-        onChange={enabled => save('session-log-deepseek', { enabled })} />
-    </SettingRow>
-  }
   const number = (ns, field, { min = 1, max, unit, hint, scale = 1 } = {}) => sections[ns] && <SettingRow label={t(names[field] ?? field)} hint={hint && t(hint)}>
     <NumberField id={ns + '-' + field} label={t(names[field] ?? field)} value={sections[ns].value[field] / scale} min={min} max={max} unit={unit && t(unit)}
       disabled={disabled} onCommit={value => save(ns, { [field]: value * scale })} />
@@ -234,5 +225,11 @@ export function ExecutionSettings({ lang, section }) {
       {number(shell, 'timeoutMs', { scale: whole ? 1000 : 1, unit: whole ? 'seconds' : 'ms', max: data.maxTimeoutMs && Math.floor(data.maxTimeoutMs / (whole ? 1000 : 1)) })}
       {number(shell, 'maxOutputBytes', { unit: 'bytes', hint: 'spill' })}
     </>)}
+    {group('automation', ['permission'], sections.permission && <SettingRow label={t('permission')} hint={t('permissionHint')}>
+      <Select id="execution-permission" aria-label={t('permission')} disabled={disabled} value={sections.permission.value.defaultPreset}
+        options={data.permissions.map(({ value, label }) => option(value, text[value] ? t(value) : label))}
+        onValueChange={defaultPreset => save('permission', { defaultPreset })} />
+    </SettingRow>)}
+    <ConfigurationFile {...{ t, notify }} />
   </>
 }

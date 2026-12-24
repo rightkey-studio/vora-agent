@@ -1,4 +1,4 @@
-/** Exercise the adapted Hub controls with isolated request responses. */
+/** The personal page, the ways of working and the release notes with isolated request responses. */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -12,15 +12,17 @@ const require = createRequire(import.meta.url)
 const schema = require('../../../packages/partners/package.json').dsh.meta.configSchema
 const { version } = require('../../../release.json')
 
-test('Hub settings save changes, read diagnostics, select a preset and show published entries', async t => {
+test('Personal settings and rules save as they change, a way of working is chosen and published entries show', async t => {
   const result = await build({
     stdin: { contents: `
       import React from 'react'
       import { createRoot } from 'react-dom/client'
       import { UIProvider } from '../../../packages/ui/index.jsx'
       import { Personalization, Changes } from './index.jsx'
+      import { WorkModes } from '../plugins/WorkModes.jsx'
       const root = createRoot(document.getElementById('root'))
       window.closePage = () => root.unmount()
+      window.modes = () => root.render(<UIProvider><WorkModes lang="zh" notify={message => window.messages.push(message)} /></UIProvider>)
       window.changes = () => root.render(<UIProvider><Changes lang="zh" /></UIProvider>)
       root.render(<UIProvider><Personalization lang="zh" notify={message => window.messages.push(message)} /></UIProvider>)
     `, resolveDir: import.meta.dirname, loader: 'jsx' },
@@ -35,7 +37,10 @@ test('Hub settings save changes, read diagnostics, select a preset and show publ
   t.after(() => { window.closePage?.(); window.close() })
   window.messages = []
   window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
-  const assistant = { id: 'assistant', enabled: true, revision: 'r1', schema, config: {}, contextRpc: '/dsh-assistant' }
+  // The Host answers with the shipped text as each rule's default and, unless rewritten, its value.
+  const fields = schema.fields.map(field => ({ ...field, default: '默认：' + field.key }))
+  const rules = config => ({ plugins: [{ id: 'assistant', revision: 'r' + calls.length, schema: { fields },
+    config: Object.fromEntries(fields.map(field => [field.key, config[field.key] || field.default])) }] })
   const calls = []
   let user = { name: '', about: '', accountName: '账号名', learned: { enabled: true, items: [{ id: 'a', text: '先说结论' }, { id: 'b', text: '做产品的' }] } }
   const learn = changes => user = { ...user, learned: { ...user.learned, ...changes } }
@@ -43,10 +48,8 @@ test('Hub settings save changes, read diagnostics, select a preset and show publ
   window.vora = { subscribe: () => () => {}, async request(operation, payload) {
     calls.push([operation, payload])
     switch (operation) {
-      case 'preferences/plugins': return { plugins: [assistant] }
-      case 'preferences/configure': return { plugins: [{ ...assistant, revision: 'r2', config: payload.config }] }
-      case 'preferences/context/preview':
-      case 'preferences/context/usage': return { ok: true, value: {} }
+      case 'preferences/plugins': return rules({})
+      case 'preferences/configure': return rules(payload.config)
       case 'partners/user': return user
       case 'partners/user/set': return user = { ...user, ...payload }
       case 'partners/user/learned/enabled': return learn(payload)
@@ -75,9 +78,7 @@ test('Hub settings save changes, read diagnostics, select a preset and show publ
     assert.fail(selector + ' · ' + document.body.innerText)
   }
   window.eval(script)
-  const rules = await until('.dshp-card textarea')
   const button = text => [...document.querySelectorAll('button')].find(node => node.textContent === text)
-  assert.equal(document.querySelectorAll('.dshp-card-header [role=switch]').length, 0)
   assert.equal(button('恢复默认'), undefined)
   // What the user says of themself: the account's name stands in for theirs, and each field is saved on leaving it.
   const name = await until('#user-name')
@@ -108,20 +109,27 @@ test('Hub settings save changes, read diagnostics, select a preset and show publ
   find('.pref-learned [role=switch]').click()
   await delay(30)
   assert.deepEqual([lines(), user.learned.enabled], [[], false])
-  await write(rules, '先列计划')
-  assert.ok(button('恢复默认'))
-  assert.deepEqual(JSON.parse(JSON.stringify(calls.find(([op]) => op === 'preferences/configure')[1])),
-    { plugin: 'assistant', revision: 'r1', config: { agentRules: '先列计划' } })
-  const context = [...document.querySelectorAll('summary')].find(node => node.textContent.includes('上下文'))
-  context.click()
-  await delay(80)
-  for (const name of ['preview', 'usage']) assert(calls.some(([op]) => op === 'preferences/context/' + name))
+  // Each rule opens in place, says when it was rewritten and goes back to the shipped text.
+  await until('[data-rule=agentRules]')
+  assert.deepEqual([...document.querySelectorAll('[data-rule]')].map(node => node.dataset.rule), ['partnerPersona', 'partnerMemory', 'agentRules', 'recordDestination'])
+  find('[data-rule=agentRules] .setting-item-head').click()
+  await write(await until('[data-rule=agentRules] textarea'), '先列计划')
+  assert.equal(find('[data-rule=agentRules] .setting-status').textContent, '已修改')
+  button('恢复默认').click()
+  await delay(30)
+  assert.equal(find('[data-rule=agentRules] textarea').value, '默认：agentRules')
+  assert.equal(find('[data-rule=agentRules] .setting-status'), null)
+  const saves = JSON.parse(JSON.stringify(calls.filter(([op]) => op === 'preferences/configure').map(([, payload]) => payload)))
+  assert.deepEqual(saves.map(row => row.config), [{ agentRules: '先列计划' }, { agentRules: '' }])
+  assert.notEqual(saves[0].revision, saves[1].revision)
+  window.modes()
+  await until('[data-preset=ptc]')
   find('[data-preset=ptc] .setting-item-action button').click()
   await until('[data-preset=ptc][data-active=true]')
   assert.equal(find('[data-preset=ptc] .setting-item-action'), null)
   find('[data-preset=ptc] .setting-item-head').click()
   ;(await until('[data-preset=ptc] .setting-item-details button')).click()
-  assert.equal((await until('.pref-mode-source')).textContent, 'plugin: example')
+  assert.equal((await until('.work-mode-source')).textContent, 'plugin: example')
   window.changes()
   await until('.dshp-log-entry')
   assert.equal(find('.dshp-update strong').textContent, version)

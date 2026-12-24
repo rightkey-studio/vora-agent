@@ -3,15 +3,16 @@ import React, { useEffect, useState } from 'react'
 import { Button, Textarea, Tooltip } from '../../../packages/ui/index.jsx'
 import { SettingAlert, SettingGroup, Switch, TextField } from '../../../packages/ui/settings.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
+import { SettingGuide } from '../guides/index.jsx'
 import { SavedText, useSavedText } from '../partners/parts.jsx'
 
 const labels = {
   zh: { title: '关于我', hint: '所有伙伴和对话都会知道', name: '怎么称呼你', unnamed: '例如：小周', about: '习惯和偏好', example: '例如：先说结论，用中文回答；我是做产品的，不用解释基础概念',
     failed: '读取失败，请重试。', saveFailed: '保存失败，请重试。', long: count => `不能超过 ${count} 个字`, retry: '重试',
-    learned: 'Vora 了解到的', learnedHint: '每天最多一次，用快速模型从你说过的话里整理；删掉的不会再写', none: '还没有内容', remove: '删除', line: index => `第 ${index} 条` },
+    learned: 'Vora 了解到的', learnedHint: '从你说过的话里整理', learnedHelp: '每天最多整理一次，由快速模型来做。每条都可以改，删掉的不会再写。', none: '还没有内容', remove: '删除', line: index => `第 ${index} 条` },
   en: { title: 'About me', hint: 'Every partner and conversation knows this', name: 'What to call you', unnamed: 'For example: Alex', about: 'Habits and preferences', example: 'For example: conclusions first; I work in product, so skip the basics',
     failed: 'Could not load this. Try again.', saveFailed: 'Could not save. Try again.', long: count => `Use at most ${count} characters`, retry: 'Retry',
-    learned: 'What Vora learned', learnedHint: 'At most once a day, the quick model sums up what you wrote. Deleted lines do not return', none: 'Nothing yet', remove: 'Delete', line: index => `Line ${index}` },
+    learned: 'What Vora learned', learnedHint: 'Summed up from what you wrote', learnedHelp: 'The quick model does this at most once a day. You can edit every line, and deleted ones do not return.', none: 'Nothing yet', remove: 'Delete', line: index => `Line ${index}` },
 }
 const NAME_MAX = 40
 const ABOUT_MAX = 4000
@@ -44,7 +45,7 @@ export function About({ lang, notify }) {
   }
   const learn = (operation, payload) => window.vora.request('partners/user/learned/' + operation, payload).then(setUser)
   const learned = user?.learned
-  return <><SettingGroup title={t.title} hint={t.hint} className="pref-about">
+  return <><SettingGroup title={t.title} hint={t.hint} help={<SettingGuide name="shared" lang={lang} />} className="pref-about">
     {failed && <SettingAlert action={<Button size="sm" variant="ghost" onClick={read}>{t.retry}</Button>}>{t.failed}</SettingAlert>}
     {user && <>
       <TextField id="user-name" label={t.name} value={user.name} placeholder={user.accountName || t.unnamed}
@@ -53,7 +54,7 @@ export function About({ lang, notify }) {
       <SavedText label={t.about} rows={4} maxLength={ABOUT_MAX} placeholder={t.example} value={user.about} onSave={about => save({ about })} />
     </>}
   </SettingGroup>
-  {learned && <SettingGroup title={t.learned} hint={t.learnedHint} className="pref-learned" action={<Switch label={t.learned} checked={learned.enabled}
+  {learned && <SettingGroup title={t.learned} hint={t.learnedHint} help={t.learnedHelp} className="pref-learned" action={<Switch label={t.learned} checked={learned.enabled}
     onChange={enabled => learn('enabled', { enabled }).catch(() => notify(t.saveFailed))} />}>
     {learned.enabled && (learned.items.length ? <ul>{learned.items.map((item, index) => <Line key={item.id} label={t.line(index + 1)} value={item.text} remove={t.remove}
       onSave={text => learn('set', { id: item.id, text })} onRemove={() => learn('remove', { id: item.id }).catch(() => notify(t.saveFailed))} />)}</ul>

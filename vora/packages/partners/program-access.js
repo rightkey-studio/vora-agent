@@ -5,10 +5,10 @@
 
 import { PartnerError } from './core/partners/errors.js'
 
-export const RESTORE_ACTION = '在设置的「模型供应商」里恢复'
+export const RESTORE_ACTION = '在设置的「模型」里恢复'
 
-const missingMessage = kind => `没找到 ${kind.program}。在设置的「模型供应商」里安装后再试`
-const disconnectedMessage = kind => `${kind.source.name} 已断开。在设置的「模型供应商」里恢复后再用`
+const missingMessage = kind => `没找到 ${kind.program}。在设置的「模型」里安装后再试`
+const disconnectedMessage = kind => `${kind.source.name} 已断开。在设置的「模型」里恢复后再用`
 
 /**
  * The engine on the user's own program: attached while the program is there and the user has not disconnected it.
@@ -50,7 +50,7 @@ export function programLink({ kind, conductor, connection, defaultChoice, engine
       if (kind.wanted?.() === false) return []
       if (connection.disconnected) return [absent('disconnected', disconnectedMessage(kind), RESTORE_ACTION)]
       find()
-      return engine ? [] : [absent('missing', missingMessage(kind), '在设置的「模型供应商」里安装后再打开')]
+      return engine ? [] : [absent('missing', missingMessage(kind), '在设置的「模型」里安装后再打开')]
     },
     get engine() { return engine },
     get disconnected() { return connection.disconnected },

@@ -80,8 +80,8 @@ function checkContextPreview() {
   const closed = assistantContext(resolveAssistantSettings({}), null)
   assert.equal(closed.sent, null)
   assert.deepEqual(closed.preview.blocks.map(block => [block.id, block.target]), [
-    ['agentRules', 'DSH 伙伴引擎 · Vora 主任务'], ['recordDestination', 'DSH 伙伴引擎 · Vora 主任务'],
-    ['partnerPersona', 'DSH 伙伴引擎'], ['partnerMemory', 'DSH 伙伴引擎'],
+    ['partnerPersona', '所有伙伴，所有引擎'], ['partnerMemory', '所有伙伴，所有引擎'],
+    ['agentRules', 'Vora 自己的对话，所有引擎'], ['recordDestination', 'Vora 自己的对话，所有引擎'],
     ['timeContext', 'DSH 伙伴引擎 · 每个模型步骤（所有伙伴）'],
   ])
   const session = { snapshotEvents: () => [

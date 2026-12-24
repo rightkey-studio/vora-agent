@@ -67,7 +67,6 @@ export async function verifyProducts({ page, host, click, wait, shot, esc }) {
   await click('#settings')
   await click('[data-item=settings]')
   await wait('#language')
-  await wait('#execution-permission')
   await shot('general')
   await click('#general-shortcuts')
   await wait('#shortcut-collapse')
@@ -75,13 +74,14 @@ export async function verifyProducts({ page, host, click, wait, shot, esc }) {
   await esc()
   await click('#appearance-tab')
   await shot('appearance')
-  for (const tab of ['personal','providers','voice','changes']) {
+  for (const tab of ['conversation','personal','providers','voice','changes']) {
     await click('#' + tab + '-tab')
     await page.waitForTimeout(500)
     await shot(tab)
   }
   await click('#plugins-tab')
   await wait('#agent-loop-maxParallelToolCalls')
+  await wait('#execution-permission')
   await shot('plugins')
   await click('#plugins-view [data-value=components]')
   await wait('#plugins-install:enabled')

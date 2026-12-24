@@ -105,7 +105,7 @@ test('the general page saves toggles and keyboard changes, preserving the disabl
       import { createRoot } from 'react-dom/client'
       import { flushSync } from 'react-dom'
       import { UIProvider } from '../../../packages/ui/index.jsx'
-      import { General, GeneralProvider, generalSettings, useGeneral } from './index.jsx'
+      import { Conversation, General, GeneralProvider, generalSettings, useGeneral } from './index.jsx'
       const root = createRoot(document.getElementById('root'))
       function Open() {
         const {openLink} = useGeneral()
@@ -117,6 +117,7 @@ test('the general page saves toggles and keyboard changes, preserving the disabl
         const update = patch => set({...preferences,...patch})
         return <GeneralProvider notify={() => {}} onPage={page => window.pages.push(page.url)} preferences={preferences} update={update} onCommand={action => { if (action === 'collapse') window.toggles++ }}>
           <General lang="zh" preferences={preferences} update={update} />
+          <Conversation lang="zh" preferences={preferences} update={update} />
           <Open />
         </GeneralProvider>
       }

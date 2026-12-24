@@ -72,7 +72,7 @@ export function ensureDefaultPartner(registry) {
 
 export const CODEX_MISSING_MESSAGE = '没找到 ChatGPT。安装 ChatGPT 桌面版或 Codex 命令行工具后再试'
 const CODEX_INSTALL_ACTION = '安装 ChatGPT 桌面版或 Codex 命令行工具后再打开'
-export const CODEX_DISCONNECTED_MESSAGE = 'ChatGPT 已断开。在设置的「模型供应商」里恢复后再用'
+export const CODEX_DISCONNECTED_MESSAGE = 'ChatGPT 已断开。在设置的「模型」里恢复后再用'
 
 function codexAccess({ conductor, connection, defaultChoice, logger, shrinkImage, searchPath = true, appLocations = CODEX_APP_LOCATIONS, env = {} }) {
   const environment = { ...process.env, ...env }

@@ -158,11 +158,12 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
 .nav-failure { position:absolute; inset:var(--vora-band) auto auto 16px; background:var(--vora-elevate); border-radius:12px; padding:10px }
 .vora-dialog.preferences { display:flex; flex-direction:column; width:min(800px,calc(100vw - 40px)); height:min(760px,calc(100vh - 48px)); max-width:none; padding:20px; border-radius:var(--vora-radius-card); border-color:var(--vora-edge-float) }
 .vora-dialog.preferences > header { margin:0 -10px 5px 12px }
-.preferences #open-settings-document { margin-left:auto; min-height:28px; padding:0 8px; font-size:var(--vora-text); font-weight:500; color:var(--vora-muted); background:transparent; border-radius:var(--vora-radius-sm) }
-.preferences #open-settings-document:hover { background:var(--vora-overlay) }
 .preferences .vora-dialog-body { flex:1 }
 .preferences-body { height:100%; display:grid; grid-template-columns:164px minmax(0,1fr); gap:24px }
 .preferences-body nav { display:flex; flex-direction:column; gap:4px; overflow:auto; padding-top:12px }
+.preferences-body nav [role=group] { display:flex; flex-direction:column; gap:4px }
+.preferences-body nav [role=group] + [role=group] { margin-top:12px }
+.preferences-body nav [role=group] > span { padding:4px 12px; color:var(--vora-muted); font-size:var(--vora-caption); line-height:1.5 }
 .preferences-body nav button { justify-content:flex-start; min-height:36px; border-radius:var(--vora-radius-input); font-size:var(--vora-text); font-weight:500; gap:10px; color:var(--vora-ink) }
 /* The inset leaves room for the hover fill of a row, which reaches past its text. */
 .pref-content .vora-scroll-view > div { padding:0 12px 20px; container:settings / inline-size }

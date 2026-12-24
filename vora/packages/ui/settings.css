@@ -5,6 +5,7 @@
 .setting-text > span { color: var(--vora-ink); font-weight: 400; }
 .setting-text small, .setting-group > header small { color: var(--vora-muted); font-size: var(--vora-caption); font-weight: 400; line-height: 1.5; }
 .setting-text small[data-tone="error"] { color: var(--vora-error); }
+.setting-text > span > .vora-help { margin: -2px 0 -2px 4px; vertical-align: middle; }
 .setting-badge { margin-left: 8px; padding: 2px 6px; border-radius: var(--vora-radius-xs); background: var(--vora-control); color: var(--vora-muted); font-size: var(--vora-micro); font-style: normal; white-space: nowrap; }
 .setting-control { display: flex; flex: none; align-items: center; justify-content: flex-end; gap: 8px; max-width: 60%; min-width: 0; }
 .setting-control .vora-select { max-width: 260px; }
