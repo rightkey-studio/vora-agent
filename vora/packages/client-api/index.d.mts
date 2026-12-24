@@ -58,7 +58,7 @@ export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCall
   'preferences/key': [{ key: string | null }, Detail]
   'preferences/provider/add': [{ name: string; url: string; api: 'openai-completions' | 'openai-responses' | 'anthropic-messages'; key: string; models: string[]; revision: number }, Detail]
   'preferences/provider/remove': [{ name: string; revision: number }, Detail]
-  'preferences/model/select': [{ provider: string; model: string }, Detail]
+  'preferences/model/select': [NewModel, Detail]
   'partners/engines/codex/disconnect': [Empty, Detail]
   'partners/engines/codex/own-config': [{ enabled: boolean }, Detail]
   'account/avatar': [{ ticket: string }, string | null]
