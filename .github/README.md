@@ -9,9 +9,10 @@
   </picture>
 </h1>
 
-**在你电脑上工作的 AI 团队**
+**面向 AIGC 创作、内容运营和软件开发的桌面 AI 团队**
 
-每位伙伴有自己的性格、记忆和技能，能读写文件、运行命令、使用你接入的工具。
+Vora 从 AIGC 画布工作流起步，一步步走到桌面和 Agent。<br>
+让伙伴排好生图、生视频的画布，解析和保存自媒体内容，或者把开发任务分给几位伙伴，各用各的模型。
 
 [![Release](https://img.shields.io/github/v/release/rightkey-studio/vora-agent?include_prereleases&label=release&color=1E3FC4)](https://github.com/rightkey-studio/vora-agent/releases)
 [![Platform](https://img.shields.io/badge/platform-macOS%20(Apple%20silicon)-111111)](#安装)
@@ -28,7 +29,7 @@
 
 ### 组一支伙伴团队
 
-Vora 是默认伙伴。你可以再从 21 个模板里挑人，或自己写一位。每位伙伴有一条长期对话，以及自己的人设、记忆、技能、模型和关联项目。
+Vora 是默认伙伴。你可以再从 21 个模板里挑人，或自己写一位。每位伙伴有一条长期对话，以及自己的人设、记忆、技能、模型和关联项目，能读写文件、运行命令、使用你接入的工具。
 
 <img src="../vora/brand/readme/partners.webp" alt="伙伴模板：按创作、运营、开发、助理分类">
 
@@ -53,6 +54,7 @@ Vora 是默认伙伴。你可以再从 21 个模板里挑人，或自己写一�
 - **自动化**：让伙伴按时间表重复做一件事。
 - **连接器**：填服务地址、本机命令或粘贴 MCP 配置，接入你自己的工具。
 - **内容运营**：解析抖音、小红书、哔哩哔哩和 TikTok 的分享链接，把作品存到本机。
+- **本地生成**：在装有 NVIDIA 显卡的 Windows 电脑上，用本机的 ComfyUI 和 Tela 生成图片和视频，不消耗积分。随 Windows 版恢复后开放。
 - **技能地图**：查看电脑上各个 Agent 装了哪些技能，并安装、更新或卸载。
 - **画布**：登录 Vora 账号后查看云端的项目和资产，让伙伴排好一张新画布，在浏览器里继续编辑。
 

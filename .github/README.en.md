@@ -9,9 +9,10 @@
   </picture>
 </h1>
 
-**An AI team that works on your computer**
+**A desktop AI team for AIGC creation, content operations and software development**
 
-Each partner has its own personality, memory and skills. Partners can read and write files, run commands and use the tools you connect.
+Vora began as a canvas workflow for AIGC, then grew into a desktop app and an agent.<br>
+Have partners lay out image and video canvases, parse and save social media content, or split development work between them, each with its own model.
 
 [![Release](https://img.shields.io/github/v/release/rightkey-studio/vora-agent?include_prereleases&label=release&color=1E3FC4)](https://github.com/rightkey-studio/vora-agent/releases)
 [![Platform](https://img.shields.io/badge/platform-macOS%20(Apple%20silicon)-111111)](#install)
@@ -28,7 +29,7 @@ Each partner has its own personality, memory and skills. Partners can read and w
 
 ### Build a team of partners
 
-Vora is the default partner. Add more from 21 templates, or write your own. Each partner has one long-running conversation, plus its own persona, memory, skills, model and linked projects.
+Vora is the default partner. Add more from 21 templates, or write your own. Each partner has one long-running conversation, plus its own persona, memory, skills, model and linked projects. Partners can read and write files, run commands and use the tools you connect.
 
 <img src="../vora/brand/readme/partners.webp" alt="Partner templates grouped by creative, operations, development and assistant work">
 
@@ -53,6 +54,7 @@ The app detects the AI tools already on your computer. You can choose a model fo
 - **Automations**: have a partner repeat a job on a schedule.
 - **Connectors**: add your own tools with a server URL, a local command or a pasted MCP configuration.
 - **Content**: parse share links from Douyin, Xiaohongshu, Bilibili and TikTok, and save the posts to your computer.
+- **Local generation**: generate images and videos with ComfyUI and Tela on a Windows computer with an NVIDIA GPU, without spending credits. Available once the Windows version returns.
 - **Skill map**: see which skills each agent on your computer has, and install, update or remove them.
 - **Canvas**: sign in to Vora to browse your cloud projects and assets. A partner can lay out a new canvas, which you continue editing in the browser.
 
