@@ -5,13 +5,13 @@
 ## 分工
 
 - **本机只做开发**：迭代功能、修 bug、跑检查，用[开发版](Knowledge/development/development-playbook.md#vora-agent-开发版)直接从源码运行验证。本机不打包、不上传发布文件。2026-12-09 起本机经代理（Shadowrocket TUN）往 GitHub 上传时，持续约 10 秒以上的连接会被断开，几十 MB 的文件传不上去；在 CI 里打包和上传都在 GitHub 自己的网络里完成。
-- **CI 负责发版**：推送 `v<版本>` tag 触发工作流。检查跑在 macOS runner 上（插件检查要编译运行 macOS 原生组件）；每次发版都打 `mac-arm64` 与 `win-x64`（2026-12-15 起加回 Windows；`mac-x64` 在 `package.mjs` 里仍可用，恢复时在工作流的打包矩阵里加回）。任何一个任务失败都不会发布。
+- **CI 负责发版**：推送 `v<版本>` tag 触发工作流。检查跑在 macOS runner 上（插件检查要编译运行 macOS 原生组件）；打哪些目标由工作流的打包矩阵决定，2026-12-25 的 0.1.9 起只打 `mac-arm64`（`win-x64` 与 `mac-x64` 在 `package.mjs` 里仍可用，恢复时在矩阵里加回）。矩阵里任何一个任务失败都不会发布。没有打的平台，`update-feed` 上的文件保持原样，已安装的应用停在原来的版本。
 - **少发版**：功能攒够、本机验证过再发。仓库 2026-12-10 起公开，托管 runner 不计额度；之前私有时组织的 Free 套餐额度被 macOS 的 10 倍计时耗尽，发布任务直接被拒，改回私有会重现这个问题。
 - 安装包未签名（ad-hoc）。0.1.8 及以前的 macOS 安装包不能在应用内更新（[KB-278](Knowledge/development/knowledge-base.md#kb-278未签名-macos-构建的应用内更新卡在正在准备重启)）：点「下载更新」会打开该版本的发布页，用户下载新 DMG 覆盖安装，profile 与数据保留。独立客户端自己替换整个应用，未签名 Mac 版能否自动更新由[更新方案](Knowledge/development/independent-client-updates.md)第 4 步实测。
 
 ## 版本与最低可用版本
 
-`vora/release.json` 只有三个字段：`version`、`minimumVersion` 和 `upstream`（只由上游同步改写）。每次发版都打全部安装包目标，不再区分插件发布和安装包发布。
+`vora/release.json` 只有三个字段：`version`、`minimumVersion` 和 `upstream`（只由上游同步改写）。每次发版都打工作流矩阵里的全部安装包目标，不再区分插件发布和安装包发布。
 
 `minimumVersion` 是还能继续使用的最旧版本，低于它的安装副本打开后先更新。默认沿用上一版的值；只在后端接口不再兼容、需要立即修补的安全问题或旧版本会损坏数据时提高，并在这一版更新日志的头部写一行 `minimumVersionReason: <原因>`，原因会写进 GitHub 发布说明。`node vora/scripts/release-rules.mjs check` 执行这些规则，CI 的检查任务也先跑它：缺失、格式不对、高于 `version`、低于上一个 `v*` tag 的值，或提高了却没写原因，都会失败并说明原因。
 
@@ -102,12 +102,12 @@ open -a "/Applications/Vora Agent.app"
 ```sh
 gh release view v<版本> -R rightkey-studio/vora-agent --json isPrerelease,assets -q '.isPrerelease, (.assets[].name)'
 gh release download update-feed -R rightkey-studio/vora-agent -p manifest-darwin-arm64.json -O - | head -3   # version 是新版本
-gh release download update-feed -R rightkey-studio/vora-agent -p manifest-win32-x64.json -O - | head -3      # Windows 的也是新版本
+gh release download update-feed -R rightkey-studio/vora-agent -p manifest-win32-x64.json -O - | head -3      # 打了 Windows 时才有，也是新版本
 gh release download update-feed -R rightkey-studio/vora-agent -p nightly-mac.yml -O - | head -3              # 给 0.1.8 及以前的旧版本
 git status -sb                                                                                               # 仍是 "## main...origin/main"
 ```
 
-版本 release 是预发布，有每个目标的安装包、更新压缩包、blockmap 和校验和。`update-feed` 里每个平台和架构一份 `manifest-<平台>-<架构>.json`，都指向新版本；`nightly-mac.yml` 与 `nightly.yml` 也是新版本，只给 0.1.8 及以前的安装包用。
+版本 release 是预发布，有这次每个目标的安装包、更新压缩包、blockmap 和校验和。`update-feed` 里这次打了的平台和架构各有一份 `manifest-<平台>-<架构>.json`，指向新版本；对应的 `nightly-mac.yml`（macOS）与 `nightly.yml`（Windows）也是新版本，只给 0.1.8 及以前的安装包用。没打的平台保持上一次的内容：0.1.9 没有 Windows，`nightly.yml` 仍是 0.1.8，也没有 `manifest-win32-x64.json`。
 
 ## 本机打包
 
@@ -118,4 +118,5 @@ git status -sb                                                                  
 - **未签名 Mac 版的应用内更新未实测**：见「分工」。签名由用户决定。仓库是公开的，提交前确认没有密钥、本机路径、内部地址和不能公开的参考资料。
 - **发布前没有自动的升级演练**：更新方案要求推进 `update-feed` 前用上一个正式版实际跑一遍「下载、替换、启动、回退」，发布脚本还没做；目前靠第 5 步的人工验收。
 - **清单没有签名**：清单靠 HTTPS 和 GitHub 发布防篡改，未签名期间计划用内置公钥校验清单签名，尚未实现。
+- **暂不发 Windows**：0.1.9 是只有 macOS 的 Beta；独立客户端在 Windows 上的 `desktop-test.mjs` 还没通过（`Vora independent Host` 工作流）。恢复 `win-x64` 前先让它通过，并在 Windows 真机上验收。
 - **不发 Intel Mac**：三个目标都在 CI 上打成过（`win-x64` 首次是 2026-12-10 的 0.1.3），但托管的 Intel runner 慢，`mac-x64` 的打包冒烟测试会在 LibreOffice 单次转换的 60 秒上限、或 `prepare:dsh` 处超时，0.1.3 因此卡在草稿。恢复 `mac-x64` 前先解决这个超时。任何目标失败，整个版本都不发布。

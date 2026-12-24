@@ -53,8 +53,8 @@
 ## 6. 打包与发布
 
 - `node vora/scripts/package.mjs <mac-arm64|mac-x64|win-x64>` 调上游的打包命令，默认未签名；`--signed` 走上游签名流程，需要证书，目前不申请。
-- 发版只走 GitHub Actions：推送 `v<版本>` tag 后，`vora-release.yml` 先在 macOS runner 上跑检查，再打全部安装包目标，每个打包任务直接把自己的文件传到草稿 release（`publish-release.mjs stage`），最后由 `publish-release.mjs finish` 核对文件、改写更新清单与渠道文件并转为预发布版本。不经过 workflow artifact：一个安装包就占满私有仓库的 artifact 存储配额。本机只做开发和验证，不打包上传，步骤见[发布手册](release.md)。
-- 更新源地址 `https://github.com/rightkey-studio/vora-agent/releases/download/update-feed/`。滚动的 `update-feed` 发布里，每个平台和架构一份 JSON 清单 `manifest-<平台>-<架构>.json`（`version`、`minimumVersion`、`releasedAt`、整包更新用的 `package` 和手动安装用的 `installer`，各带地址、SHA-256 和大小），由独立客户端的 `apps/desktop/updater.mjs` 读取；字段与校验在 `apps/desktop/update-manifest.mjs`。同一处还放 electron-updater 的 `nightly-mac.yml`（两种 Mac 架构合并）和 `nightly.yml`，只给 0.1.8 及以前的安装包升级到独立客户端用。条目都用绝对地址指向对应版本发布里的文件。不依赖 GitHub API 的「最新版本」语义和速率限制，更新源也能整体换到别的存储。
+- 发版只走 GitHub Actions：推送 `v<版本>` tag 后，`vora-release.yml` 先在 macOS runner 上跑检查，再打矩阵里的全部安装包目标（0.1.9 起暂时只有 `mac-arm64`，见[发布手册](release.md#分工)），每个打包任务直接把自己的文件传到草稿 release（`publish-release.mjs stage`），最后由 `publish-release.mjs finish` 核对文件、改写更新清单与渠道文件并转为预发布版本。不经过 workflow artifact：一个安装包就占满私有仓库的 artifact 存储配额。本机只做开发和验证，不打包上传，步骤见[发布手册](release.md)。
+- 更新源地址 `https://github.com/rightkey-studio/vora-agent/releases/download/update-feed/`。滚动的 `update-feed` 发布里，每个发过的平台和架构一份 JSON 清单 `manifest-<平台>-<架构>.json`（`version`、`minimumVersion`、`releasedAt`、整包更新用的 `package` 和手动安装用的 `installer`，各带地址、SHA-256 和大小），由独立客户端的 `apps/desktop/updater.mjs` 读取；字段与校验在 `apps/desktop/update-manifest.mjs`。同一处还放 electron-updater 的 `nightly-mac.yml`（两种 Mac 架构合并）和 `nightly.yml`，只给 0.1.8 及以前的安装包升级到独立客户端用。条目都用绝对地址指向对应版本发布里的文件。不依赖 GitHub API 的「最新版本」语义和速率限制，更新源也能整体换到别的存储。
 - 所有构建都带更新源，包括未签名构建。`VORA_AGENT_UPDATE_FEED_URL` 只用于对本地镜像验证更新。
 
 ### 更新的已知限制
