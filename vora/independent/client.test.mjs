@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openState } from '../apps/host/state.mjs'
@@ -19,18 +19,9 @@ test('renderer rejects official UI, slots, theme fallbacks and replacement combo
   checkSource('apps/client/main.jsx', '<Select />')
 })
 
-test('the 画布 mode is in a build only when asked for, and the desktop process can tell', async () => {
-  using temp = mkdtempDisposableSync(join(tmpdir(), 'vora-client-'))
-  for (const canvas of [true, false]) {
-    await buildClient(temp.path, { canvas })
-    assert.equal(readFileSync(join(temp.path, 'app.mjs'), 'utf8').includes('desktop/canvas/open'), canvas)
-    assert.equal(existsSync(join(temp.path, 'canvas-mode')), canvas)
-  }
-})
-
 test('only what lies on the top band declares an app region, so nothing scrolled behind it stops the window from moving', async () => {
   using temp = mkdtempDisposableSync(join(tmpdir(), 'vora-client-'))
-  await buildClient(temp.path, { canvas: true })
+  await buildClient(temp.path)
   // Later boxes win over earlier ones: the strip has to come before every control.
   assert.match(readFileSync(join(temp.path, 'index.html'), 'utf8'), /<body><div class="window-band"><\/div>/)
   const rules = [...readFileSync(join(temp.path, 'app.css'), 'utf8').matchAll(/([^{}]+)\{([^{}]*app-region:[^{}]*)\}/g)]
@@ -70,21 +61,24 @@ test('legacy panel order and hidden pages survive restart without changing the A
   try {
     const prefs = state.getNavigation()
     assert.equal(prefs.collapsed.dialogues, true)
-    const pages = ['plugins', 'partners', 'dsh-content', 'schedules'].map(id => ({ id }))
+    const pages = ['partners', 'dsh-content', 'schedules'].map(id => ({ id }))
     assert.deepEqual(arrange(pages, prefs).map(p => [p.id, p.placement]),
-      [['schedules', 'top'], ['dsh-content', 'hidden'], ['plugins', 'more'], ['partners', 'top']])
-    prefs.apps.placement.plugins = 'hidden'
+      [['schedules', 'top'], ['dsh-content', 'hidden'], ['partners', 'top']])
+    assert.deepEqual(prefs.apps, { order: ['schedules', 'dsh-content'], placement: { 'dsh-content': 'hidden' } }, 'the plugins page is gone')
+    prefs.apps.placement.schedules = 'hidden'
     state.saveNavigation(prefs)
     assert.equal(readFileSync(file, 'utf8'), json)
   } finally { state.close() }
   const next = openState(root.path)
   const prefs0 = next.getNavigation()
-  assert.equal(prefs0.apps.placement.plugins, 'hidden')
+  assert.equal(prefs0.apps.placement.schedules, 'hidden')
   // The editor used to save every page: what was only the default of its time goes, what the user moved stays.
-  const saved = { collapsed: prefs0.collapsed, apps: { order: ['dsh-workbench', 'schedules'], placement: { 'dsh-workbench': 'more', schedules: 'top', plugins: 'top', 'dsh-content': 'top' } } }
+  const saved = { collapsed: prefs0.collapsed, apps: { order: ['dsh-workbench', 'plugins', 'schedules'], placement: { 'dsh-workbench': 'more', schedules: 'top', plugins: 'top', 'dsh-content': 'top' } } }
   try {
-    next.saveNavigation(saved)
-    assert.deepEqual(next.getNavigation().apps, { order: saved.apps.order, placement: { 'dsh-content': 'top' } })
+    for (const plugins of ['top', 'more', 'hidden']) {
+      next.saveNavigation({ ...saved, apps: { ...saved.apps, placement: { ...saved.apps.placement, plugins } } })
+      assert.deepEqual(next.getNavigation().apps, { order: ['dsh-workbench', 'schedules'], placement: { 'dsh-content': 'top' } })
+    }
     const chosen = { ...saved, apps: { ...saved.apps, placement: { 'dsh-workbench': 'more', schedules: 'top' } } }
     next.saveNavigation(chosen)
     assert.deepEqual(next.getNavigation(), chosen, 'the same places chosen since are kept')

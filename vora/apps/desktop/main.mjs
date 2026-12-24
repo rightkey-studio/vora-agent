@@ -325,7 +325,7 @@ function createWindow() {
   partition.setDevicePermissionHandler(() => false)
   partition.on('will-download', event => event.preventDefault())
   partition.protocol.handle('vora-ui', request => resource(client, workspace, request, { request: (operation, ...rest) =>
-    canvas && operation.startsWith('canvas/') ? canvas(operation, ...rest) : supervisor.request(operation, ...rest) }))
+    operation.startsWith('canvas/') ? canvas(operation, ...rest) : supervisor.request(operation, ...rest) }))
   const winDark = nativeTheme.shouldUseDarkColors
   const primary = new BrowserWindow({
     ...bounds(state, screen.getAllDisplays().map(display => display.workArea)),
@@ -404,7 +404,7 @@ async function start() {
   const token = createInterfaceToken({
     file: join(userData, 'interface-token.json'), cipher: safeStorage, refresh: createVoraProvider({ origin: voraOrigin() }).refreshInterface,
   })
-  canvas = existsSync(join(client, 'canvas-mode')) ? createCanvas({ account: token }) : null
+  canvas = createCanvas({ account: token })
   supervisor = createSupervisor({ runtime, home, pluginsHome, testMode,
     emit(event) { send(event); remote?.hostEvent(event) },
     onInterface(change) { token.accept(change); remote?.accountChanged(change) } })

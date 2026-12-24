@@ -31,17 +31,13 @@ import { CrewFace, crewMenu } from './partners/crew.jsx'
 import { RequiredBanner, RequiredPage, UpdateCard, WhatsNew } from './updates/index.jsx'
 import { strings } from './locale.mjs'
 import { timeAgo } from './time.mjs'
-import canvas from 'vora-canvas'
+import canvas from './canvas/index.jsx'
 import './shell.css'
 import './window.css'
-
-// Only the canvas mode puts something beside the page.
-const Area = canvas?.Area ?? (({ children }) => children)
 
 const registry = createRegistry()
 registry.register({ id: 'partners', icon: 'message', Page: Task })
 registry.register({ id: 'settings', icon: 'settings', Page: Settings })
-registry.register({ id: 'plugins', icon: 'puzzle', Page: Settings })
 // First, so it leads the rows until the user arranges them.
 registry.register({ id: 'dsh-workbench', icon: 'tasks', Page: Workbench, companion: true })
 registry.register({ id: 'schedules', placement: 'more', icon: 'schedule', Page: Automation })
@@ -166,7 +162,7 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
   useLayoutEffect(() => {
     const layer = glide.current
     if (layer) return attachMenuHighlight(layer.parentElement, layer)
-  }, [pages, edit, desk?.mode])
+  }, [pages, edit, desk.mode])
   useEffect(() => {
     let version = 0
     async function refresh() {
@@ -265,15 +261,15 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
       <Menu align="end" items={menu} trigger={<Button size="icon" variant="ghost" aria-label={t.more}><Icon name="more" size={14} /></Button>} />
     </div>
   }
-  const drawing = desk?.mode === 'canvas'
+  const drawing = desk.mode === 'canvas'
   return <AvatarCache.Provider value={avatars}><aside className="side-rail" inert={hidden ? '' : undefined}>
-    {desk && <canvas.ModeSwitch lang={lang} mode={desk.mode} onChange={desk.change} />}
+    <canvas.ModeSwitch lang={lang} mode={desk.mode} onChange={desk.change} />
     <ScrollArea className="rail-scroll">
       <div id="task-create" ref={setPortal} hidden={drawing} />
       {drawing ? <canvas.Rows lang={lang} place={desk.place} go={desk.go} assets={desk.assets} showAssets={desk.showAssets} /> : edit && prefs ? <NavigationEditor pages={apps} t={t} prefs={prefs} save={save} close={() => setEdit(false)} />
         : <nav className="nav-rows" aria-label={t.navigation}>
           <span ref={glide} className="vora-highlight" aria-hidden="true" />
-          {apps.filter(page => page.placement === 'top' && page.id !== 'plugins').map(page =>
+          {apps.filter(page => page.placement === 'top').map(page =>
             row('nav-' + page.id, t[page.id], page.icon, active === page.id, () => visit(page.id)))}
           <Menu side="right" align="start"
             trigger={<Button id="nav-more" variant="ghost" className="nav-row" data-menu-row="" aria-label={t.more}
@@ -391,7 +387,7 @@ function Shell() {
   const [edit, setEdit] = useState(false)
   const [settings, setSettings] = useState(false)
   const [settingsTab, setSettingsTab] = useState('general')
-  const [active, setActive] = useState(canvas?.starts() ? 'canvas' : 'partners')
+  const [active, setActive] = useState(canvas.starts() ? 'canvas' : 'partners')
   const [target, setTarget] = useState(null)
   const [panel, setPanel] = useState(false)
   const [back, setBack] = useState(false)
@@ -416,7 +412,7 @@ function Shell() {
   const taskVisible = active === 'partners' || compact || split
   const other = pages.find(item => item.id === active && item.id === 'schedules')
   function visit(id) {
-    if (id === 'plugins' || id === 'connectors') {
+    if (id === 'connectors') {
       setSettingsTab(id)
       setSettings(true)
       return
@@ -428,14 +424,13 @@ function Shell() {
     if (pages.some(page => page.companion && page.id === id)) setMounted(ids => ids.includes(id) ? ids : [...ids, id])
     setActive(id); setPanel(false); setBack(false); setEdit(false)
   }
-  // The switch between 画布 and 工作 exists only in builds with the canvas mode; `desk` is null in the others.
-  const desk = canvas?.useDesk({ active, chat: context, show(id, chatId) {
+  const desk = canvas.useDesk({ active, chat: context, show(id, chatId) {
     if (chatId && chatId !== localStorage.activeChat) setTarget({ chatId })
     visit(id)
-  } }) ?? null
+  } })
   // A partner's dialogs open over the canvas page; whatever they lead to opens the chat itself.
   function manage(next) { setTarget(next); if (active !== 'canvas') openTask() }
-  function targetChat(chatId, work) { if (work) desk?.enter('work'); setTarget({ chatId }); openTask() }
+  function targetChat(chatId, work) { if (work) desk.enter('work'); setTarget({ chatId }); openTask() }
   function update(patch) {
     setPreferences(prev => ({ ...prev, ...patch }))
     if (patch.content === false) openTask()
@@ -448,7 +443,7 @@ function Shell() {
   }
   function closePanel() { setPanel(false); focus('panel-toggle') }
   function command(action) {
-    if (desk?.mode === 'canvas') {
+    if (desk.mode === 'canvas') {
       if (action === 'newChat') return desk.go({ kind: 'home' })
       // These act on a chat or a local project, and the canvas pages have neither.
       if (action === 'addWorkspace' || active === 'canvas' && !['collapse', 'settings', 'search'].includes(action)) return false
@@ -580,11 +575,11 @@ function Shell() {
     <Login />
     <div className="rail-top"><Tool id="collapse" icon="panelLeft" label={collapsed ? t.expand : t.collapse} action={() => update({ collapsed: !collapsed })} /></div>
     <Sidebar {...{ t, search, setSearch, pages, prefs, save, active, visit, manage, showSettings, setPortal, edit, setEdit }}
-      desk={desk && { ...desk, place: active === 'canvas' ? desk.place : null }}
+      desk={{ ...desk, place: active === 'canvas' ? desk.place : null }}
       lang={preferences.lang} target={targetChat} openProject={context.projectId} hidden={collapsed} />
     {!collapsed && <RailDivider lang={preferences.lang} />}
-    <Area {...{ desk, active, workspaceOpen }} lang={preferences.lang}><main className="app-stage" data-panel={compact} data-split={split} data-full={(workspaceOpen && !split) || undefined} data-banded={Boolean(other) || workspaceOpen || active === 'canvas' || undefined}>
-      {desk?.opened && <section className="content-page canvas-page" hidden={active !== 'canvas'}>
+    <canvas.Area {...{ desk, active, workspaceOpen }} lang={preferences.lang}><main className="app-stage" data-panel={compact} data-split={split} data-full={(workspaceOpen && !split) || undefined} data-banded={Boolean(other) || workspaceOpen || active === 'canvas' || undefined}>
+      {desk.opened && <section className="content-page canvas-page" hidden={active !== 'canvas'}>
         <Recover t={t}><canvas.Page lang={preferences.lang} place={desk.place} labels={t} visible={active === 'canvas'} go={desk.go} showAssets={desk.showAssets} openChat={targetChat} manage={manage} settingsOpen={settings}
           openProviders={() => { setSettingsTab('providers'); setSettings(true) }} /></Recover>
       </section>}
@@ -623,7 +618,7 @@ function Shell() {
       </div>}
       {navError && <div role="alert" className="nav-failure">{t.unable}<Button onClick={load}>{t.retry}</Button></div>}
       <RequiredBanner lang={preferences.lang} notify={notify} />
-    </main></Area>
+    </main></canvas.Area>
     <Settings {...{ t, preferences, update, notify, refreshPlugins }} open={settings} setOpen={setSettings}
       tab={settingsTab} setTab={setSettingsTab} />
     <RequiredPage lang={preferences.lang} notify={notify} />
