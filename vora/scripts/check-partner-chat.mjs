@@ -255,6 +255,11 @@ try {
   ])
   assert.equal(refusedTurn.length, 1)
   assert.deepEqual(refusedTurn[0].decisions.map(row => row.message.seq), [2], 'a refusal stays visible; an approval settled after its call is still counted there')
+  const [remote] = buildTimeline([
+    { id: '1', seq: 1, role: 'tool_use', toolUseId: 't', content: { name: 'write' } },
+    { id: '2', seq: 2, role: 'approval', toolUseId: 't', content: { outcome: 'allowed', by: 'iPhone' } },
+  ])
+  assert.deepEqual(remote.decisions.map(item => item.message.content.by), ['iPhone'], 'an approval granted on a phone shows here')
   assert.deepEqual(buildTimeline([{ id: '1', seq: 1, role: 'approval', content: { outcome: 'allowed' } }]).map(item => item.kind), ['approval'], 'an approval with no call beside it stands alone')
   assert.equal(plainText('**粗体**\n\n```js\ncode()\n```'), '粗体 code()')
 

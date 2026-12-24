@@ -1,0 +1,20 @@
+{
+  "commit": "d3f30ddb95d5eca8cc6274e0e451967626627674",
+  "dependencies": {
+    "@noble/ciphers": "2.5.0",
+    "@noble/curves": "2.5.2",
+    "@noble/hashes": "2.5.1"
+  },
+  "files": {
+    "src/bytes.js": "9f23386cf00eddd0c7a00196e10ffd601d6db959b81c6782c94448ce22a91f05",
+    "src/channel.js": "0c1658e075fece039ce14bcd2b05ee454286544b4853311962c27cdcead98804",
+    "src/client.js": "a0e16e38d0b7ab4550343c9c28b59fda9a08c5d2a6706a30833c727c59abd53f",
+    "src/host.js": "ae8a5667f2030b46cf1e9228ab5c3e75a2fce51f6db49fa8665d2fe46c5cf2a9",
+    "src/identity.js": "ad399893174e45f46daa9c90ee5c9b4e916066f0f699c8b3855221a57ca76c27",
+    "src/index.js": "dfb1695f7acc61b1712513af2a01c0fd048779e24d5073ec80177594240b7bdb",
+    "src/noise.js": "ca34954b28a2f27c6cbdc9cc0c0333fad64ef91ff499e616e0085c14fcc6ae06",
+    "src/relay.js": "410f0e09f6d9b30bad727f2887ef0c3d430ae1e1980e0748322012d224169a94",
+    "src/wire.js": "63fcad7dd05e22fe779fc7328b74f1f333a5a58c9f7aed0e69d7215d3596c4a4",
+    "test/fake-relay.mjs": "3aabd83696bda64713c43d42c42e0836b239d6c9127b7f7d5077d36ff69a33dd"
+  }
+}

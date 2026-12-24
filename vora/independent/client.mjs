@@ -51,7 +51,7 @@ export async function buildClient(directory, { canvas = canvasEnabled() } = {}) 
   }
   if (!directory) return
   mkdirSync(join(directory, 'assets'), { recursive: true })
-  // The desktop process reads this mark: without it no interface token is asked for and canvas operations are refused.
+  // The desktop process reads this mark: without it canvas operations are refused.
   rmSync(join(directory, 'canvas-mode'), { force: true })
   if (canvas) writeFileSync(join(directory, 'canvas-mode'), '')
   copyFileSync(html, join(directory, 'index.html'))

@@ -18,6 +18,8 @@ const REBUILD_REASONS = {
   migration: '迁入伙伴系统', 'native-session-recovery': '原会话已丢失',
 }
 const APPROVAL_OUTCOMES = { allowed: '已批准', rejected: '已拒绝', cancelled: '审批已取消' }
+// `by` is the phone it was answered on; what was answered here says nothing of it.
+const answeredFrom = ({ by }, outcome) => by ? `${outcome}（${by}）` : outcome
 const clip = text => (text.length > DETAIL_MAX_LENGTH ? `${text.slice(0, DETAIL_MAX_LENGTH)}\n…` : text)
 
 function prettyArguments(raw) {
@@ -201,7 +203,7 @@ function DecisionLine({ item, partnerName, nested = false }) {
     const outcome = APPROVAL_OUTCOMES[content.outcome] ?? content.outcome
     return h('div', { className: 'pc-decision', 'data-kind': 'approval', 'data-outcome': content.outcome, 'data-seq': seq },
       content.outcome === 'allowed' ? h(ApprovedIcon) : h(RejectedIcon),
-      h('span', null, `${outcome}：${content.reason || content.toolName || '操作'}`))
+      h('span', null, `${answeredFrom(content, outcome)}：${content.reason || content.toolName || '操作'}`))
   }
   const answers = content.answer?.answers ?? []
   const text = content.outcome === 'answered'
@@ -211,7 +213,7 @@ function DecisionLine({ item, partnerName, nested = false }) {
     }).join('；')
     : `${partnerName}的提问已取消`
   return h('div', { className: 'pc-decision', 'data-outcome': content.outcome, 'data-seq': seq },
-    h(QuestionIcon), h('span', null, content.outcome === 'answered' ? `已回答：${text}` : text))
+    h(QuestionIcon), h('span', null, content.outcome === 'answered' ? `${answeredFrom(content, '已回答')}：${text}` : text))
 }
 
 // A failed turn shows what happened and what to do; the provider's raw text is only copied on request.

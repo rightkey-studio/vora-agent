@@ -15,7 +15,7 @@ Object.assign(process.env, { HOME: root, USERPROFILE: root, APPDATA: join(root, 
   TMPDIR: root, TMP: root, TEMP: root, CODEX_HOME: join(root, 'codex') })
 for (const key of Object.keys(process.env)) if (/KEY|TOKEN|PASSWORD|SECRET|^DSH_/i.test(key)) delete process.env[key]
 const events = []
-const supervisor = createSupervisor({ ...config, emit: event => events.push(event) })
+const supervisor = createSupervisor({ ...config, stableMs: 100, emit: event => events.push(event) })
 const { request } = supervisor
 async function until(label, check) {
   const end = Date.now() + 30000
@@ -71,8 +71,18 @@ try {
   assert.equal((await request('partners/send', first)).duplicate, true)
   assert.equal((await chat()).messages.filter(m => m.content?.text === first.text).length, 1)
   assert(events.some(event => event.state === 'disconnected'))
+  // Exits long after one another never use up the three restarts.
+  for (let exit = 0; exit < 4; exit++) {
+    await delay(150)
+    const { generation } = await request('host/status')
+    process.kill(supervisor.testPid(), 'SIGKILL')
+    await until('restart ' + exit, async () => {
+      const s = await request('host/status')
+      return s.state === 'ready' && s.generation !== generation
+    })
+  }
   assert(!/set-cookie|bearer |\?token=/i.test(JSON.stringify(events)))
-  console.log('Host IPC, exclusive data, cancellation, deduplication, approval, interruption and crash recovery passed', status.status)
+  console.log('Host IPC, exclusive data, cancellation, deduplication, approval, interruption, crash recovery and a restart count that starts anew passed', status.status)
 } finally {
   const pid = supervisor.testPid()
   await supervisor.stop()

@@ -1,0 +1,16 @@
+{
+  "name": "@vora/remote-link",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "手机和 Vora Agent 之间的加密连接，从 vora-mobile 复制，不在这里修改。",
+  "exports": {
+    ".": "./src/index.js",
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@noble/ciphers": "2.5.0",
+    "@noble/curves": "2.5.2",
+    "@noble/hashes": "2.5.1"
+  }
+}

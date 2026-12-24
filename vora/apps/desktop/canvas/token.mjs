@@ -1,5 +1,5 @@
 /**
- * The interface token: what the person at this computer may do on their canvases. Agents run below the Host and can
+ * The interface token: what the person at this computer may do on their canvases and let their phones do here. Agents run below the Host and can
  * reach whatever the Host keeps, so the token stays in the desktop process and is written only encrypted.
  */
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
@@ -17,9 +17,11 @@ const REFRESH_MARGIN_MS = 60_000
  *   System encryption (Electron `safeStorage`). Without it the token lasts until the app quits.
  * @param {(credentials: Credentials) => Promise<Credentials>} options.refresh Exchange at Vora; a used refresh token ends the sign-in.
  * @param {() => number} [options.now]
- * @returns {{ accept(change: { owner: string | null, credentials?: Credentials | null }): void, view(): object, accessToken(): Promise<string> }}
+ * @returns {{ accept(change: { owner: string | null, credentials?: Credentials | null }): void, issued(): boolean, view(): object, accessToken(options?: { rejected?: string | null }): Promise<string> }}
  *   `accept` follows the Host's sign-in: `credentials` is present right after signing in, null when Vora issued none.
- *   `accessToken` fails with `locked` while the system withholds the key of a token that is still kept.
+ *   `issued` tells without opening the key store whether there is a token; someone who signed in before the app asked for
+ *   one has none. `accessToken` renews the token Vora has just refused when `rejected` names it, and fails with `locked`
+ *   while the system withholds the key of a token that is still kept.
  */
 export function createInterfaceToken({ file, cipher, refresh, now = Date.now }) {
   let owner = null
@@ -80,9 +82,10 @@ export function createInterfaceToken({ file, cipher, refresh, now = Date.now }) 
       if (issued) keep(issued)
     },
     view: () => owner === null ? { status: 'signed-out' } : { status: 'signed-in', account: { id: owner } },
-    async accessToken() {
+    issued: () => credentials !== null || sealed !== null,
+    async accessToken({ rejected = null } = {}) {
       const current = open()
-      if (current.expiresAt - now() > REFRESH_MARGIN_MS) return current.accessToken
+      if (current.accessToken !== rejected && current.expiresAt - now() > REFRESH_MARGIN_MS) return current.accessToken
       if (!refreshing) {
         const work = renew(current).finally(() => { if (refreshing === work) refreshing = null })
         refreshing = work

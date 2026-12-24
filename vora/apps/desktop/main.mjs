@@ -1,5 +1,5 @@
 /** Vora Desktop. The primary main frame owns a single Host supervisor and workspace. */
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, protocol, safeStorage, screen, session, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, powerMonitor, powerSaveBlocker, protocol, safeStorage, screen, session, shell } from 'electron'
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -20,6 +20,8 @@ import { voraOrigin } from '../../packages/account/config.js'
 import { createVoraProvider } from '../../packages/account/vora-provider.js'
 import { cleanStagedBundles, macAppBundle, macInstallBlocker, markLaunchHealthy, prepareMacInstall, readSwapResult, startMacSwap } from './mac-install.mjs'
 import { installMenu, messages } from './menu.mjs'
+import { createRemote } from './remote/index.mjs'
+import { createLoginItem, findBattery } from './remote/power.mjs'
 import { bounds, entry, failure, isOpenLink, resource } from './security.mjs'
 import { createUpdateService } from './update-service.mjs'
 import { createDesktopUpdater, createUpdateLock } from './updater.mjs'
@@ -41,7 +43,7 @@ const appManifest = (() => {
 const shellVersion = typeof appManifest.version === 'string' && /^\d+\.\d+\.\d+$/u.test(appManifest.version)
   ? appManifest.version
   : '0.0.0'
-let window, supervisor, canvas, workspace, bridge, tray, timeout, updates
+let window, supervisor, canvas, remote, workspace, bridge, tray, timeout, updates
 const updateLock = createUpdateLock()
 let stopping = false
 let finished = false
@@ -204,6 +206,7 @@ async function shutdown(code) {
     updates?.dispose()
     bridge?.close()
     canvas?.close()
+    remote?.close()
     await workspace?.close()
     await supervisor?.stop()
     if (window && !window.isDestroyed()) {
@@ -390,20 +393,30 @@ async function start() {
   report.phase = 'host'
   mkdirSync(home, { recursive: true, mode: 0o700 })
   mkdirSync(pluginsHome, { recursive: true, mode: 0o700 })
-  // Only a client built with the 画布 mode asks for the interface token, which can spend and delete.
-  const token = existsSync(join(client, 'canvas-mode')) ? createInterfaceToken({
+  const loginItem = createLoginItem(app)
+  const background = !testMode && loginItem.startedByIt()
+  // The interface token can spend and delete: it stays in this process, and only 画布 and the phone connection use it.
+  const token = createInterfaceToken({
     file: join(userData, 'interface-token.json'), cipher: safeStorage, refresh: createVoraProvider({ origin: voraOrigin() }).refreshInterface,
-  }) : null
-  canvas = token && createCanvas({ account: token })
-  supervisor = createSupervisor({ runtime, home, pluginsHome, emit: send, testMode, ...(token && { onInterface: token.accept }) })
+  })
+  canvas = existsSync(join(client, 'canvas-mode')) ? createCanvas({ account: token }) : null
+  supervisor = createSupervisor({ runtime, home, pluginsHome, testMode,
+    emit(event) { send(event); remote?.hostEvent(event) },
+    onInterface(change) { token.accept(change); remote?.accountChanged(change) } })
   await supervisor.start()
   if (stopping) return
   report.phase = 'window'
   workspace = createWorkspace()
   window = createWindow()
   tray = installMenu({ icon, show, send })
+  remote = createRemote({
+    files: { settings: join(userData, 'remote.json'), key: join(userData, 'remote-device.json') },
+    account: token, cipher: safeStorage, host: supervisor, loginItem, version: shellVersion, emit: send,
+    power: { monitor: powerMonitor, blocker: powerSaveBlocker, findBattery }, openExternal: url => shell.openExternal(url),
+  })
+  remote.start()
   const test = testMode ? await import('./self-test.mjs') : undefined
-  bridge = createBridge({ window, workspace, supervisor, canvas, runtime, show, updates, relaunch,
+  bridge = createBridge({ window, workspace, supervisor, canvas, runtime, show, updates, relaunch, remote,
     openSettings: signal => openSettingsDocument(home, signal),
     choose: test ? test.picker(root) : dialog.showOpenDialog,
     saveAs: test ? async (_window, { defaultPath }) => ({ canceled: false, filePath: join(root, 'saved-' + defaultPath) }) : dialog.showSaveDialog })
@@ -419,7 +432,8 @@ async function start() {
   }
   report.phase = 'page'
   await window.loadURL(entry)
-  show()
+  // Opened by the system at sign-in to the computer, the app stays out of the way until the user asks for it.
+  if (!background) show()
   if (macApp && !testMode) {
     try {
       markLaunchHealthy({ appPath: macApp, version: shellVersion, ...swapFiles })

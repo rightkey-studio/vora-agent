@@ -12,11 +12,13 @@ const uncertain = operation => /\/(send|steer|create|save|respond|interrupt|comp
 /**
  * Own the child lifetime independently of window reloads and renderer requests. `onInterface` receives who is signed in
  * and the interface token issued with it (packages/account/session.js); it never travels with `emit`, which pages hear.
+ * A Host that exits is started again at most three times in a row; one that ran for `stableMs` starts the count anew, so
+ * exits days apart do not add up in an app that is never quit.
  */
-export function createSupervisor({ runtime, home, pluginsHome = join(home, 'plugins'), emit = () => {}, onInterface, testMode = false }) {
+export function createSupervisor({ runtime, home, pluginsHome = join(home, 'plugins'), emit = () => {}, onInterface, testMode = false, stableMs = 5 * 60_000 }) {
   if (!isAbsolute(runtime) || !isAbsolute(home) || !isAbsolute(pluginsHome)) throw failure('invalid-home')
   let state = 'stopped'
-  let child, ready, stopped, generation, restart
+  let child, ready, stopped, generation, restart, stable
   let capabilities = []
   let failures = 0
   const pending = new Map()
@@ -52,6 +54,7 @@ export function createSupervisor({ runtime, home, pluginsHome = join(home, 'plug
     worker.on('error', () => abort('host-unavailable'))
     worker.once('close', () => {
       clearTimeout(deadline)
+      clearTimeout(stable)
       const requested = state === 'stopping'
       child = undefined
       capabilities = []
@@ -72,6 +75,8 @@ export function createSupervisor({ runtime, home, pluginsHome = join(home, 'plug
         clearTimeout(deadline)
         capabilities = message.capabilities
         publish('ready')
+        stable = setTimeout(() => { failures = 0 }, stableMs)
+        stable.unref()
         accept(status())
         return
       }
