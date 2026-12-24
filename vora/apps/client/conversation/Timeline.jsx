@@ -3,6 +3,8 @@ import React, { useContext, useEffect, useMemo, useState } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { Button, Dialog, Message } from '../../../packages/ui/index.jsx'
+import { IconButton } from '../../../packages/partners/ui/controls.js'
+import { ContextIcon } from '../../../packages/partners/ui/icons.js'
 import { PartnerAvatar } from '../../../packages/partners/ui/avatars.js'
 import { CrewFace } from '../partners/crew.jsx'
 import { displayRow, maskText } from '../../../packages/client-api/tool-details.mjs'
@@ -73,7 +75,7 @@ export function Timeline({ canvas, chat: given, chatId, partners = [], store, on
   const live = busy && !departing
   const chat = useMemo(() => ({ ...given, messages: foldWork(given.partner ? withoutModelNotes(given.messages) : given.messages, given.work) }), [given])
   const items = useMemo(() => buildTimeline(chat.messages.map(displayRow)), [chat.messages])
-  const { preferences } = useGeneral()
+  const { preferences, openPage } = useGeneral()
   const showCodeView = preferences.codeView && preferences.transcript !== 'compact'
   const [workspaceTurns, setWorkspaceTurns] = useState([])
   const [overrides, setOverrides] = useState(() => new Map())
@@ -169,7 +171,9 @@ export function Timeline({ canvas, chat: given, chatId, partners = [], store, on
         case 'user':
           row = <div id={'pc-message-' + message.id} className="pc-row" data-role="user" data-seq={message.seq}>
             {sent(content)}
-            <MessageActions lang={lang} at={message.createdAt} onQuote={() => onQuote(message)} onCopy={() => copyText(content.text ?? '')} />
+            <MessageActions lang={lang} at={message.createdAt} onQuote={() => onQuote(message)} onCopy={() => copyText(content.text ?? '')}>
+              <IconButton label={workCopy[lang].context} onClick={() => openPage({ type: 'context', key: 'context', messageId: message.id })}><ContextIcon /></IconButton>
+            </MessageActions>
           </div>
           break
         case 'assistant':

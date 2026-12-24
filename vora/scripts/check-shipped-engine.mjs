@@ -73,6 +73,18 @@ for (const { tools, system } of quick) {
 }
 assert(requests.find(request => request.model === 'main').tools.includes('bash'), 'the primary model keeps its work mode')
 
+// What the model read for a message, from what was kept as it went and from the session's own log.
+const asked = rows().filter(row => row.role === 'user')
+const contexts = await Promise.all(asked.map(row => conductor.contexts.read(partner.id, row.id)))
+for (const [index, context] of contexts.entries()) {
+  assert.deepEqual([context.recorded, context.complete], [true, true])
+  const input = context.rows.filter(row => row.section === 'now' && row.kind === 'input')
+  assert.deepEqual(input.map(row => [row.source, row.text]), [['vora', asked[index].content.text]])
+  for (const kind of ['identity', 'memory-rules', 'quick-rules']) assert(context.rows.some(row => row.kind === kind && row.source === 'vora'), `${kind} is shown as Vora's`)
+  assert(context.rows.some(row => row.kind === 'tool' && row.name === 'start_work'))
+  assert(context.rows.some(row => row.section === 'after'), 'what the turn added is told apart')
+}
+assert(contexts.at(-1).rows.some(row => row.section === 'before' && row.kind === 'input' && row.text === asked[0].content.text), 'the history is there')
 console.log('shipped engine: quick replies passed')
 await partners.close?.()
 fs.rmSync(home, { recursive: true, force: true, maxRetries: 3 })

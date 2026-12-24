@@ -174,6 +174,26 @@
  */
 
 /**
+ * What the model read for one input, from the engine's own record of the session: everything in the model's history up to
+ * its first output after the input, compactions applied, in the order the model read it, then what the rest of that turn added.
+ * `kind` is one the client names (apps/client/workspace/context-rows.mjs); `mixed` marks a text that may hold parts Vora wrote. What the engine
+ * cannot show (reasoning kept encrypted, a prompt it does not record) is left out.
+ * @typedef {object} EngineContext
+ * @property {{ section: 'before' | 'now' | 'after', kind: string, name?: string, text: string, mixed?: boolean }[]} entries -
+ *   `now` came with the input, `before` was in the history, `after` joined later in the turn.
+ * @property {string | null} model
+ * @property {number | null} inputTokens - what the engine counted for that first request.
+ */
+
+/**
+ * The input a context is asked for.
+ * @typedef {object} ContextInput
+ * @property {string} clientId - what the engine was given as the input's id.
+ * @property {string} text - the user's words, for an engine that keeps no such id.
+ * @property {number} at - when the input went, in milliseconds.
+ */
+
+/**
  * A live engine session. Methods throw `EngineError` with a stable code.
  * @typedef {object} EngineHandle
  * @property {string} id - the engine's native session ID.
@@ -235,6 +255,8 @@
  * @property {(spec: EngineSessionSpec) => Promise<EngineHandle>} start - a new native session.
  * @property {(spec: EngineSessionSpec, nativeId: string) => Promise<EngineHandle>} resume - throws `native-missing` when the native session is gone, and `thread-in-use` while another program holds it.
  * @property {(nativeId: string) => Promise<string | null>} [record] - the file with the native session's full record, for an engine whose sessions other programs can hold.
+ * @property {(nativeId: string, input: ContextInput) => Promise<EngineContext | null>} [readContext] - what the model read for
+ *   `input`; null when the record does not have it. An engine without it does not say, and the view shows Vora's own part.
  * @property {() => Promise<EngineCatalog>} catalog
  * @property {(route: EngineRoute) => Promise<EngineModelDetails>} describeModel
  * @property {() => Promise<EngineWorkMode[]>} workModes

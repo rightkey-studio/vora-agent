@@ -7,7 +7,8 @@ import { PERMISSION_ASK, PERMISSION_FULL, PERMISSION_MODES, permissionOf } from 
 import { buildHandoff } from './handoff.js'
 import { assertEngine } from './interface.js'
 import { ProductCapabilities } from './products.js'
-import { composePartnerPrompt, composeProjectPrompt, composeUserPrompt, partnerPromptParts } from './prompt.js'
+import { MessageContexts, sentBlocks } from './message-context.js'
+import { composePartnerPrompt, composeProjectPrompt, composeUserPrompt, partnerPromptBlocks, partnerPromptParts } from './prompt.js'
 import { LEAD_MESSAGES, QuickLane, handedContent, quickChatLead, stoppedWorkLead } from './quick.js'
 import { inputTimeZone } from './time-zone.js'
 import { partnerTools } from './tools.js'
@@ -106,6 +107,7 @@ export class PartnerConductor {
     this.defaultRoute = defaultRoute
     this.rules = rules
     this.report = report
+    this.contexts = new MessageContexts({ registry, conductor: this, report })
     this.live = new Map()
     this.opening = new Map()
     this.listeners = new Map()
@@ -970,6 +972,7 @@ export class PartnerConductor {
       if (!waits()) return { steering: false }
       // What was said in a call leads the first input after it, not each one that waits to be read.
       const lead = state.steering.keys().next().value === input.id ? this.lead(state.sessionId, input) : ''
+      mark.context = () => this.sentWith(state, input, lead)
       await handle.steer({ clientId: input.clientId, text: lead + modelText(input.content), ...(staged ? { staged } : {}), ...(input.timeZone ? { timeZone: input.timeZone } : {}) })
       return { steering: waits() }
     } catch (error) {
@@ -984,6 +987,8 @@ export class PartnerConductor {
   steerRead(state, route, clientId) {
     const message = this.registry.takeSteered(state.sessionId, clientId, { engine: route.engine, work: state.work?.id })
     if (!message) return
+    const context = state.steering.get(message.id)?.context
+    if (context) this.keepContext(state, message, context)
     state.steering.delete(message.id)
     this.emit(state.chatId, { type: 'message', message })
     this.emit(state.chatId, { type: 'queue', queue: this.queue(state.chatId) })
@@ -1102,13 +1107,31 @@ export class PartnerConductor {
   // The model-facing identity of a partner session, as its next request will
   // receive it; a task no partner does has only the user's profile and its project.
   prompt(partnerId, sessionId = this.sessionIdOf(partnerId)) {
-    if (!partnerId) {
-      if (!sessionId || !this.registry.isTask(sessionId)) return {}
-      const task = this.registry.task(sessionId)
-      const memory = composeUserPrompt(this.registry.user.text())
-      return { ...(memory ? { memory } : {}), ...(task.taskKind === 'project' && task.projectId ? { project: composeProjectPrompt(this.registry.project(task.projectId)) } : {}) }
-    }
-    return composePartnerPrompt(partnerPromptParts(this.registry, partnerId, sessionId), this.rules())
+    const blocks = this.promptBlocks(partnerId, sessionId)
+    if (partnerId) return composePartnerPrompt(blocks)
+    return Object.fromEntries(Object.entries(blocks).map(([part, [block]]) => [part, block.text]))
+  }
+
+  // The prompt in its named pieces, as the context view shows it. The plain Agent's has at most one piece in each part.
+  promptBlocks(partnerId, sessionId) {
+    if (partnerId) return partnerPromptBlocks(partnerPromptParts(this.registry, partnerId, sessionId), this.rules())
+    if (!sessionId || !this.registry.isTask(sessionId)) return {}
+    const task = this.registry.task(sessionId)
+    const memory = composeUserPrompt(this.registry.user.text())
+    return { ...(memory ? { memory: [{ kind: 'profile', text: memory }] } : {}), ...(task.taskKind === 'project' && task.projectId ? { project: [{ kind: 'project', text: composeProjectPrompt(this.registry.project(task.projectId)) }] } : {}) }
+  }
+
+  // Vora's part of what the model reads with an input that is about to go to the session of `state`.
+  sentWith(state, input, lead, handoff = '') {
+    const { content, timeZone } = input
+    return sentBlocks({
+      prompt: this.promptBlocks(state.partnerId, state.sessionId), tools: this.sessionTools(state)?.(), skills: this.skillSet(state.partnerId).enabled,
+      handoff, lead, text: modelText(content), timeZone, attachments: [...(content.images ?? []), ...(content.files ?? [])],
+    })
+  }
+
+  keepContext(state, { clientId }, blocks) {
+    this.contexts.keep(state.chatId, { clientId, engine: this.routeOf(state).engine, nativeId: state.handle.id, inputId: clientId }, blocks)
   }
 
   latestSeq(sessionId) {
@@ -1399,6 +1422,7 @@ export class PartnerConductor {
     }
     const route = this.routeOf(state)
     const lead = this.lead(state.sessionId, input, { opens: true })
+    const handoff = this.registry.pendingHandoff(state.sessionId)?.content.handoff
     let attempted = null
     const deliver = ({ input: taken }) => {
       attempted = taken
@@ -1422,6 +1446,7 @@ export class PartnerConductor {
       if (staged) this.pump(state)
       return
     }
+    this.keepContext(state, input, () => this.sentWith(state, input, lead, handoff))
     this.emit(state.chatId, { type: 'message', message: dispatched.message })
     this.emit(state.chatId, { type: 'queue', queue: this.queue(state.chatId) })
   }

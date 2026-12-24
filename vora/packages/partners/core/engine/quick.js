@@ -4,6 +4,8 @@ import { join } from 'node:path'
 import { PartnerError } from '../partners/errors.js'
 import { buildHandoff } from './handoff.js'
 import { stamp } from './local-stamp.js'
+import { sentBlocks } from './message-context.js'
+import { composePartnerPrompt } from './prompt.js'
 import { partnerTools } from './tools.js'
 import { tool } from './tool.js'
 
@@ -279,9 +281,16 @@ export class QuickLane {
     const seen = pictures.length > 0 && engine.capabilities.imageInput
     const attachments = seen ? conductor.chat(partnerId).attachments() : null
     const images = seen ? await this.handle.stageImages(pictures.map(image => ({ mediaType: image.mediaType, data: attachments.read(image), ...(image.name ? { name: image.name } : {}) }))) : []
-    const text = [this.status(sessionId), attachmentsText({ images: seen ? [] : pictures, files: contents.flatMap(content => content.files ?? []) }) && '（用户带来的图片或文件你在这里打不开，要看内容就用 start_work）', contents.map(content => [attachmentsText(content), conductor.words(content)].filter(Boolean).join('\n')).join('\n\n')].filter(Boolean).join('\n\n')
+    const lead = [this.status(sessionId), attachmentsText({ images: seen ? [] : pictures, files: contents.flatMap(content => content.files ?? []) }) && '（用户带来的图片或文件你在这里打不开，要看内容就用 start_work）'].filter(Boolean).join('\n\n')
+    const words = contents.map(content => [attachmentsText(content), conductor.words(content)].filter(Boolean).join('\n')).join('\n\n')
+    const text = [lead, words].filter(Boolean).join('\n\n')
     const { timeZone } = batch.at(-1)
-    return { clientId: randomUUID(), text, ...(images.length ? { staged: { images, files: [] } } : {}), ...(timeZone ? { timeZone } : {}) }
+    const clientId = randomUUID()
+    const { handoff } = this
+    this.handoff = ''
+    const blocks = () => sentBlocks({ prompt: this.promptBlocks(sessionId), tools: this.tools(), handoff, lead, text: words, timeZone, attachments: contents.flatMap(content => [...(content.images ?? []), ...(content.files ?? [])]) })
+    for (const { message } of batch) conductor.contexts.keep(partnerId, { clientId: message.clientId, engine: route.engine, nativeId: this.handle.id, inputId: clientId }, blocks)
+    return { clientId, text, ...(images.length ? { staged: { images, files: [] } } : {}), ...(timeZone ? { timeZone } : {}) }
   }
 
   status(sessionId) {
@@ -314,10 +323,7 @@ export class QuickLane {
       partnerId, sessionId, projectId: null, chatOnly: true,
       title: registry.get(partnerId).name, workingDir: directory, writableRoots: () => [], filesDir: directory,
       route: this.route, currentRoute: () => this.route,
-      prompt: () => {
-        const { persona, memory } = conductor.prompt(partnerId, sessionId)
-        return { persona, memory, mainRules: quickRules(conductor.abilities(partnerId)) }
-      },
+      prompt: () => composePartnerPrompt(this.promptBlocks(sessionId)),
       tools: () => this.tools(), skills: () => NONE,
       onEvent: event => { if (this.token === token) this.heard(event) },
     })
@@ -326,7 +332,14 @@ export class QuickLane {
       throw new PartnerError('quick-closed', '快速模型的会话已关闭')
     }
     this.handle = handle
-    if (past.some(message => ['user', 'assistant'].includes(message.role))) handle.prime(buildHandoff(past, { reason: 'quick-chat' }).text)
+    this.handoff = past.some(message => ['user', 'assistant'].includes(message.role)) ? buildHandoff(past, { reason: 'quick-chat' }).text : ''
+    if (this.handoff) handle.prime(this.handoff)
+  }
+
+  promptBlocks(sessionId) {
+    const { conductor, partnerId } = this
+    const { persona, memory } = conductor.promptBlocks(partnerId, sessionId)
+    return { persona, memory, mainRules: [{ kind: 'quick-rules', text: quickRules(conductor.abilities(partnerId)) }], project: [] }
   }
 
   tools() {

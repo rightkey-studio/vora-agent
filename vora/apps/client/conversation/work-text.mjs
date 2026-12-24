@@ -26,11 +26,11 @@ const EXPLORING = new Set(['read', 'search'])
 export const workCopy = {
   zh: {
     working: '正在工作', thinking: '正在思考', thought: '思考', plan: '计划', failed: '失败', done: '完成', unfinished: '未完成',
-    command: '命令', args: '调用参数', output: '返回结果', none: '（无输出）', copy: '复制', quote: '引用回复',
+    command: '命令', args: '调用参数', output: '返回结果', none: '（无输出）', copy: '复制', quote: '引用回复', context: '查看上下文',
   },
   en: {
     working: 'Working', thinking: 'Thinking', thought: 'Thought', plan: 'Plan', failed: 'Failed', done: 'Done', unfinished: 'Unfinished',
-    command: 'Command', args: 'Arguments', output: 'Result', none: '(no output)', copy: 'Copy', quote: 'Quote',
+    command: 'Command', args: 'Arguments', output: 'Result', none: '(no output)', copy: 'Copy', quote: 'Quote', context: 'View context',
   },
 }
 

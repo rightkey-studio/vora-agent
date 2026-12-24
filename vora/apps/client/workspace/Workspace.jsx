@@ -2,9 +2,10 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Button, ClippedText, Dialog, Input, Tooltip } from '../../../packages/ui/index.jsx'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { File01Icon, Folder01Icon, Globe02Icon, TerminalIcon, Wrench01Icon } from '@hugeicons/core-free-icons'
+import { File01Icon, Folder01Icon, Globe02Icon, Layers01Icon, TerminalIcon, Wrench01Icon } from '@hugeicons/core-free-icons'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { Browser, webAddress } from './Browser.jsx'
+import { Context } from './Context.jsx'
 import { FilePage, Files } from './Files.jsx'
 import { Jobs } from './Jobs.jsx'
 import { Terminal } from './Terminal.jsx'
@@ -14,6 +15,7 @@ import './workspace.css'
 const tools = {
   // Opened from the conversation only.
   file: { Panel: FilePage, icon: File01Icon, available: () => false },
+  context: { Panel: Context, icon: Layers01Icon, available: () => false },
   files: { Panel: Files, icon: Folder01Icon, project: true },
   terminal: { Panel: Terminal, icon: TerminalIcon },
   browser: { Panel: Browser, icon: Globe02Icon },
@@ -109,11 +111,13 @@ function Tabs({ visible, project, projectId, chatId, lang, notify, pageRequest, 
     activate(tab.id)
   }
   // A page or file that is open already is shown again, not twice; a file is read anew unless that would lose edits.
+  // The contexts of a chat's messages share one tab.
   function show(page) {
     const tab = tabs.find(item => item.type === page.type &&
       (page.url ? sameAddress(item.at ?? item.page?.url, page.url) : item.page?.key === page.key))
     if (!tab) return open(page.type, { ...page, read: 0, visit: 0 })
     if (page.file) patch(tab.id, { page: { ...page, read: tab.page.read + (tab.dirty || tab.saving ? 0 : 1), visit: tab.page.visit + 1 } })
+    if (page.type === 'context') patch(tab.id, { page })
     activate(tab.id)
   }
   function guard(tab, action) {

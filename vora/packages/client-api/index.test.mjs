@@ -68,6 +68,7 @@ const examples = {
   'partners/permission/set': { ...chat, mode: 'ask' }, 'partners/folders': chat,
   'partners/steer': { ...chat, clientId: 'a', text: '提醒' },
   'partners/suggestion': chat,
+  'partners/context': { ...chat, messageId: 'message' },
   'partners/skills': chat,
   'partners/folders/files': chat,
   'partners/projects/set': { ...partner, projectId: 'project', linked: true },

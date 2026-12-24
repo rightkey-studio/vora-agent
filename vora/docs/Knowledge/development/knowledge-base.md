@@ -3555,3 +3555,13 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 症状：每条建议、每次命名都在 `~/.codex/sessions` 里多出一个约 160 KB 的会话文件，用户自己的 Codex 里也能看到。
 - 规则：这类会话的 `thread/start` 传 `ephemeral: true`。检查里数「任务开了几个会话」时排除它们，不能取最后一个 `thread/start` 当作任务的会话；Antigravity 按工作目录区分。
 - 回归验证：`check-partner-codex-engine.mjs` 断言辅助会话的参数，`check-partner-codex-switch.mjs`、`check-partner-antigravity-switch.mjs` 只数任务自己的会话。
+
+## KB-370：引擎的会话文件和模型实际读到的不完全一样
+
+- 适用：`Engine.readContext` 的读取器（`core/codex/context.js`、`core/pi/context.js`、`packages/runtime-adapter/dsh-context.mjs`）。Pi 1.11.0 和真实 Codex rollout 上核对过。
+- 事实：
+  - Pi 的系统提示分段记录，后写的同名段落替换前面的，模型只收到合并后的一份；失败后重试的回复用 `context_edit` 剔除，仍留在文件里；压缩后从 `firstKeptEntryId` 起保留，系统提示以压缩条目里的为准。
+  - Codex 压缩后以 `replacement_history` 重新开始，之前的条目还在文件里，但模型不再读到。
+  - Pi 不保存调用方的消息 ID，同一句话会出现多次，要用时间区分。
+- 规则：按引擎自己重建上下文的规则折叠，不要直接列出文件里的全部条目。改读取器后，用真实程序接本机假模型跑一次，对照实际请求。
+- 回归验证：`core/engine/message-context.test.mjs`、`packages/runtime-adapter/dsh-context.test.mjs`、`scripts/check-shipped-engine.mjs`。

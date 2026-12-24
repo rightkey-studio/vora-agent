@@ -17,7 +17,7 @@ try {
   const { PartnerRegistry } = await import('../packages/partners/core/partners/registry.js')
   const { buildHandoff, HANDOFF_BUDGET } = await import('../packages/partners/core/engine/handoff.js')
   const { codedToolMessage, partnerTools } = await import('../packages/partners/core/engine/tools.js')
-  const { composePartnerPrompt, partnerPromptParts } = await import('../packages/partners/core/engine/prompt.js')
+  const { composePartnerPrompt, partnerPromptBlocks, partnerPromptParts } = await import('../packages/partners/core/engine/prompt.js')
   const { assertEngine } = await import('../packages/partners/core/engine/interface.js')
   const { PartnerConductor } = await import('../packages/partners/core/engine/conductor.js')
 
@@ -138,8 +138,8 @@ try {
   // The prompt holds this partner's SOUL and memory index, nothing of the other partner, and the user's profile, which both share.
   registry.user.update({ about: 'hx-user 住在上海' })
   const rules = { partnerPersona: 'RULE-PERSONA', partnerMemory: 'RULE-MEMORY', mainRules: 'RULE-MAIN-TASK' }
-  const promptA = composePartnerPrompt(partnerPromptParts(registry, a.id, a.canonicalSessionId), rules)
-  const promptB = composePartnerPrompt(partnerPromptParts(registry, b.id, b.canonicalSessionId), rules)
+  const promptA = composePartnerPrompt(partnerPromptBlocks(partnerPromptParts(registry, a.id, a.canonicalSessionId), rules))
+  const promptB = composePartnerPrompt(partnerPromptBlocks(partnerPromptParts(registry, b.id, b.canonicalSessionId), rules))
   assert.ok(promptA.persona.includes(registry.home(a.id).readSoul().trim()) && promptA.persona.includes('「hx-test-甲」') && promptA.persona.startsWith('RULE-PERSONA'))
   assert.ok(promptA.memory.includes('hx-secret-A') && promptA.memory.includes('hx-user 住在上海') && promptA.memory.startsWith('RULE-MEMORY'))
   assert.ok(promptB.memory.includes('hx-user 住在上海'))
@@ -154,9 +154,9 @@ try {
   // The main assistant's rules belong to the default partner's canonical session only.
   assert.equal(promptA.mainRules, '', 'a custom partner gets no main-task rules')
   const main = registry.create({ name: 'hx-默认伙伴', kind: 'default' })
-  assert.equal(composePartnerPrompt(partnerPromptParts(registry, main.id, main.canonicalSessionId), rules).mainRules, 'RULE-MAIN-TASK')
+  assert.equal(composePartnerPrompt(partnerPromptBlocks(partnerPromptParts(registry, main.id, main.canonicalSessionId), rules)).mainRules, 'RULE-MAIN-TASK')
   const mainHistory = registry.linkNativeSession(main.id, { engine: 'dsh', engineSessionId: 'hx-old-native', routeKey: 'migrated:hx' })
-  assert.equal(composePartnerPrompt(partnerPromptParts(registry, main.id, mainHistory.id), rules).mainRules, '', 'nor any other session of the default partner')
+  assert.equal(composePartnerPrompt(partnerPromptBlocks(partnerPromptParts(registry, main.id, mainHistory.id), rules)).mainRules, '', 'nor any other session of the default partner')
 
   // The input queue: idempotent by clientId, paused dispatch, and the user row written as the input leaves the queue.
   const session = a.canonicalSessionId
