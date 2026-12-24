@@ -18,7 +18,12 @@ import { createRemote } from './index.mjs'
 import { createKeepAwake, createLoginItem } from './power.mjs'
 
 const isolation = createCheckEnvironment('check-remote-desktop')
-after(() => isolation.remove())
+const computers = []
+// Windows refuses to delete a database that is still open.
+after(async () => {
+  for (const mac of computers) await mac.close()
+  isolation.remove()
+})
 const flip = data => Buffer.from(data.map(byte => byte ^ 0xff))
 const cipher = { isEncryptionAvailable: () => true, encryptString: text => flip(Buffer.from(text)), decryptString: data => flip(data).toString() }
 let homes = 0
@@ -41,7 +46,13 @@ function computer() {
     },
   }
   const partner = registry.create({ name: '小林' })
-  return { registry, engine, conductor, host, partner, restart() { feed.close(); feed = new PartnerFeed(conductor, { holdMs: 50, capacity: 40 }) } }
+  const mac = {
+    registry, engine, conductor, host, partner,
+    restart() { feed.close(); feed = new PartnerFeed(conductor, { holdMs: 50, capacity: 40 }) },
+    async close() { feed.close(); await conductor.close(); registry.close() },
+  }
+  computers.push(mac)
+  return mac
 }
 
 /** A computer with the phone connection, and a phone. The relay stands for the service; `answers` are what Vora replies. */

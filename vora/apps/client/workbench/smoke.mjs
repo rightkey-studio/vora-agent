@@ -43,7 +43,7 @@ async function close() {
 async function agent(operation, args, authorized = true) {
   const input = { text: '建立迭代项目，记录工作。第一项已完成。', grants: { userTask: authorized, todo: authorized } }
   return tools.get('organizer_' + operation).execute(args, { callId: randomUUID(), sessionId: 'main',
-    signal: AbortSignal.timeout(5000), turn: { id: 'main:1', inputs: [input] } })
+    partner: { id: 'vora', name: 'Vora' }, signal: AbortSignal.timeout(5000), turn: { id: 'main:1', inputs: [input] } })
 }
 const pending = new Map()
 async function request(operation, payload = {}, id = randomUUID()) {

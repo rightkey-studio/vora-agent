@@ -196,7 +196,7 @@ export async function run({ window, tray, root, report, openLink, bridge, saveSt
     }
   })
   // A new home has no usable model, and the composer refuses to send until one is chosen.
-  await check('model-select', () => run("window.vora.request('preferences/model/select',{provider:'vora-offline',model:'vora-smoke'}).then(() => true)"))
+  await check('model-select', () => run("window.vora.request('preferences/model/select',{engine:'dsh',provider:'vora-offline',model:'vora-smoke'}).then(() => true)"))
   const editor = "document.getElementById('draft')"
   const focusDraft = async () => {
     await waitFor(editor + ' && !' + editor + '.disabled')
