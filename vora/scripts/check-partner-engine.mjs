@@ -178,6 +178,12 @@ async function runPhase(phase, root) {
       hostTool('hx_needs_approval', async (_args, exec) => ({ outcome: await scope.approval.request({ agent: exec.agent, toolName: 'hx_needs_approval', callId: exec.callId, reason: 'hx 测试审批', signal: exec.signal }) }))
       hostTool('hx_needs_approval_unsignaled', async (_args, exec) => ({ outcome: await scope.approval.request({ agent: exec.agent, toolName: 'hx_needs_approval_unsignaled', callId: exec.callId, reason: 'hx 无信号审批' }) }))
       hostTool('hx_asks_unsignaled', async (_args, exec) => ({ answers: (await scope.userQuestions.ask({ agent: exec.agent, questions: [{ id: 'hx', question: 'hx 无信号提问？', options: [{ label: '是' }, { label: '否' }] }] })).answers }))
+      const pixel = { data: new Uint8Array(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==', 'base64')), mediaType: 'image/png' }
+      scope.tools.register({
+        name: 'hx_draws', description: 'test tool hx_draws', parameters: { type: 'object', properties: {}, additionalProperties: false },
+        output: { schema: { type: 'object', additionalProperties: true }, render: (_args, value) => [{ type: 'text', text: 'hx 画好了' }, { type: 'image', attachment: value.image }] },
+        execute: async () => ({ image: (await scope.attachments.saveImages([pixel]))[0] }),
+      })
       api = scope
     },
   })
@@ -490,6 +496,13 @@ async function runPhase(phase, root) {
       assert.ok(flat(askedWith).startsWith(`（引用你之前的回复）\n> ${quotedRow.content.text}`), 'the quote comes before the words')
       const pictureRow = timeline(a.id).findLast(row => row.role === 'user')
       assert.deepEqual([pictureRow.content.text, pictureRow.content.images.length, pictureRow.content.quote.messageId], ['hx-看图', 1, quotedRow.id])
+      // A picture a tool returns is kept with the conversation; the model reads it, the user sees it.
+      scripts.set('hx-test-甲', [() => callChunks('draw-1', 'hx_draws', {}), () => textChunks('hx-画完了')])
+      assert.equal((await turn(a.id, 'hx-画一张')).outcome, 'completed')
+      const drawn = timeline(a.id).findLast(row => row.role === 'tool_result')
+      assert.equal(drawn.content.text, 'hx 画好了')
+      assert.equal(drawn.content.images?.length, 1, JSON.stringify(drawn.content))
+      assert.match(conductor.chat(a.id).attachments().read(drawn.content.images[0]), /^iVBORw0KGgo/)
       // Any other file goes byte for byte through DSH's file store: the native
       // message carries a file block, and the model is given a path its tools can read.
       const filed = nextEvent(a.id, event => event.type === 'turn-end')

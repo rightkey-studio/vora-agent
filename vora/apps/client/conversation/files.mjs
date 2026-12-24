@@ -85,10 +85,13 @@ export const picturesIn = text => [...text.matchAll(/!\[[^\]]*\]\(\s*(?:<([^<>\n
  */
 export function producedImages(steps, shown = []) {
   return steps.flatMap(({ result }) => {
-    const images = result?.content.images ?? []
+    const { images = [], text = '' } = result?.content ?? {}
     // The engines say where each picture went, one line for each.
-    const saved = [...(result?.content.text ?? '').matchAll(/图片已保存到 (.+)/gu)].map(([, path]) => path.trim())
-    return saved.length === images.length ? images.filter((_image, index) => !shown.some(address => sameFile(address, saved[index]))) : images
+    const saved = [...text.matchAll(/图片已保存到 (.+)/gu)].map(([, path]) => path.trim())
+    if (saved.length === images.length) return images.filter((_image, index) => !shown.some(address => sameFile(address, saved[index])))
+    // Any other tool names its files in words of its own: which picture is which stays open, so all of them have to be there.
+    const named = text.match(/[^\s"'`<>()]+\.(?:png|jpe?g|gif|webp)\b/giu) ?? []
+    return shown.filter(address => named.some(path => sameFile(address, path))).length < images.length ? images : []
   })
 }
 

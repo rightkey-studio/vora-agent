@@ -198,6 +198,9 @@ test('a picture a tool made is not drawn twice when the answer shows it, and han
   assert.deepEqual(producedImages(steps, ['one.png']), [images[1]])
   assert.deepEqual(producedImages(steps), images)
   assert.deepEqual(producedImages([{ result: { content: { images } } }], ['one.png']), images)
+  const spoken = [{ result: { content: { images, text: 'Saved "/work/one.png" and /work/two.png.' } } }]
+  assert.deepEqual(producedImages(spoken, ['one.png']), images)
+  assert.deepEqual(producedImages(spoken, ['one.png', 'two.png']), [])
   const use = { id: 'row', content: { name: 'present', arguments: JSON.stringify({ files: [{ path: 'a b.md' }, { path: 'a b.md' }] }) } }
   assert.deepEqual(presented([{ use }, { use, result: { content: { isError: true } } }]), [])
   assert.deepEqual(presented([{ use, result: { content: {} } }]), [{ messageId: 'row', href: 'a b.md' }])

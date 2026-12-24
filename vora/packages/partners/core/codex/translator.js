@@ -176,7 +176,10 @@ const TOOL_ITEMS = {
     // The partner's own tools read as they do under DSH.
     use: item => ({ name: item.server === PARTNER_MCP_SERVER ? item.tool : `mcp:${item.server}:${item.tool}`, arguments: item.arguments ?? {} }),
     // A tool's refusal comes back as a result with `isError`, whatever status Codex gives the call.
-    result: item => ({ text: item.error?.message ?? mcpResultText(item.result), isError: Boolean(item.error) || item.status === 'failed' || item.result?.isError === true }),
+    result: item => {
+      const images = (item.result?.content ?? []).filter(part => part?.type === 'image').map(({ data }) => ({ data }))
+      return { text: item.error?.message ?? mcpResultText(item.result), isError: Boolean(item.error) || item.status === 'failed' || item.result?.isError === true, ...(images.length ? { images } : {}) }
+    },
   },
   dynamicToolCall: {
     use: item => ({ name: item.namespace ? `dynamic:${item.namespace}:${item.tool}` : `dynamic:${item.tool}`, arguments: item.arguments ?? {} }),

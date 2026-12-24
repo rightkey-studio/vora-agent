@@ -55,6 +55,22 @@ function writeFixture(root) {
   } finally { registry.close() }
 }
 
+test('a DSH result carries the pictures its tool made, not the ones the model only looked at', () => {
+  const attachment = { attachmentId: 'sha256:one', mediaType: 'image/png', bytes: 1, width: 1, height: 1 }
+  const picture = [{ type: 'text', text: 'done' }, { type: 'image', attachment }]
+  const rowOf = (name, message) => {
+    const context = {}
+    const calls = [{ type: 'tool-call', id: 'c', name, arguments: '{}' }]
+    eventRows({ type: 'assistant/message', seq: 1, data: { message: { id: 'a', content: calls } } }, 'native', context)
+    return eventRows({ type: 'tool/result', seq: 2, data: { message: { id: 'r', ...message } } }, 'native', context)[0]
+  }
+  const flat = { toolCallId: 'c', content: picture }
+  assert.deepEqual(rowOf('draw', flat).attachments, [attachment])
+  assert.deepEqual(rowOf('draw', { content: [{ type: 'tool-result', toolCallId: 'c', content: picture }] }).attachments, [attachment])
+  assert.equal(rowOf('draw', flat).content.text, 'done')
+  assert.equal(rowOf('read_image', flat).attachments, undefined)
+})
+
 test('stored tool records restore once, with original output, per-call errors and unknown names', () => {
   const home = mkdtempSync(join(tmpdir(), 'vora-tool-cards-'))
   let page
