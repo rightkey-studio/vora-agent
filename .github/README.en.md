@@ -56,6 +56,10 @@ The app detects the AI tools already on your computer. You can choose a model fo
 - **Skill map**: see which skills each agent on your computer has, and install, update or remove them.
 - **Canvas**: sign in to Vora to browse your cloud projects and assets. A partner can lay out a new canvas, which you continue editing in the browser.
 
+### Pairs with Vora on the web
+
+[Vora](https://vora.rightkey.studio) is our online app: generate images and videos on an infinite canvas, manage assets and subjects, and browse featured work with its prompts. Canvas mode in Vora Agent connects to it, so both show the same projects. The web app has not officially launched, and its features will keep changing.
+
 ## Current status
 
 Vora Agent is in beta. Versions may include incompatible changes.
@@ -119,7 +123,7 @@ The output is in `vora/.build/artifacts/mac-arm64/`. The [development playbook](
 
 ## Repository layout
 
-The interface, desktop shell, partner system and built-in apps live in `vora/`. The other directories are the source of the built-in engine, [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness).
+All Vora Agent code lives in `vora/`.
 
 | Directory | Contents |
 | --- | --- |
@@ -129,7 +133,7 @@ The interface, desktop shell, partner system and built-in apps live in `vora/`. 
 | [`vora/packages/partners`](../vora/packages/partners) | Partner profiles, memory, message timeline and engine adapters |
 | [`vora/packages/app-*`](../vora/packages) | Tasks, content, local generation and skill map |
 | [`vora/docs`](../vora/docs/README.md) | Architecture, development and release documents |
-| Everything else | Engine source. Our changes are listed in [UPSTREAM_CHANGES.md](../vora/UPSTREAM_CHANGES.md) |
+| Everything else | Source of the built-in engine, which rarely needs changes |
 
 ## Contributing
 
@@ -138,11 +142,16 @@ The interface, desktop shell, partner system and built-in apps live in `vora/`. 
 
 ## Acknowledgements
 
-- [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (MIT): the built-in default engine.
-- [Cindy](https://github.com/makecindy/cindy) (Apache-2.0): some product rules of the partner system and the Codex integration are ported from Cindy. See [NOTICE](../vora/NOTICE).
-- live2d-studio (MIT, LobeHub): the rendering engine for Vora's moving figure.
+Vora Agent draws on many excellent open-source projects:
 
-Vora Agent is developed by RightKey Studio. It is not affiliated with the projects above or the model providers mentioned here.
+- [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (MIT): the built-in default engine. Its source is included in this repository.
+- [Cindy](https://github.com/makecindy/cindy) (Apache-2.0): some product rules of the partner system and the Codex integration are ported from Cindy. See [NOTICE](../vora/NOTICE).
+- [Orca](https://github.com/stablyai/orca) (MIT): a reference for product design, including partner templates.
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp) (Unlicense): the idea behind link parsing in Content.
+
+The canvas workflow of Vora on the web takes a lot of inspiration from the product design of [TapNow](https://tapnow.ai) and [LibTV](https://www.libtv.com).
+
+Vora Agent is developed by RightKey Studio. It is not affiliated with the projects, products or model providers mentioned here.
 
 ## License
 

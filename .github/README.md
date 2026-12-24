@@ -56,6 +56,10 @@ Vora 是默认伙伴。你可以再从 21 个模板里挑人，或自己写一�
 - **技能地图**：查看电脑上各个 Agent 装了哪些技能，并安装、更新或卸载。
 - **画布**：登录 Vora 账号后查看云端的项目和资产，让伙伴排好一张新画布，在浏览器里继续编辑。
 
+### 与 Vora 网页版配合
+
+[Vora](https://vora.rightkey.studio) 是我们的在线端：在无限画布上生成图片和视频，管理素材和主体，浏览精选作品和提示词。Vora Agent 的画布模式连接的就是它，两边看到的是同一批项目。网页版还没有正式上线，功能会继续调整。
+
 ## 当前状态
 
 Vora Agent 处于 Beta 阶段，版本之间可能有不兼容的改动。
@@ -119,7 +123,7 @@ node vora/scripts/package.mjs mac-arm64
 
 ## 仓库结构
 
-界面、桌面外壳、伙伴系统和内置应用都在 `vora/`，其余目录是内置引擎 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的源码。
+Vora Agent 的代码都在 `vora/`。
 
 | 目录 | 内容 |
 | --- | --- |
@@ -129,7 +133,7 @@ node vora/scripts/package.mjs mac-arm64
 | [`vora/packages/partners`](../vora/packages/partners) | 伙伴的资料、记忆、消息时间线和各引擎的适配 |
 | [`vora/packages/app-*`](../vora/packages) | 任务、内容运营、本地生成、技能地图 |
 | [`vora/docs`](../vora/docs/README.md) | 架构、开发和发布文档 |
-| 其他目录 | 引擎源码，我们的改动登记在 [UPSTREAM_CHANGES.md](../vora/UPSTREAM_CHANGES.md) |
+| 其他目录 | 内置引擎的源码，一般不用改 |
 
 ## 参与
 
@@ -138,11 +142,16 @@ node vora/scripts/package.mjs mac-arm64
 
 ## 致谢
 
-- [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（MIT）：内置的默认引擎。
-- [Cindy](https://github.com/makecindy/cindy)（Apache-2.0）：伙伴系统的部分产品规则和 Codex 接入代码移植自 Cindy，明细见 [NOTICE](../vora/NOTICE)。
-- live2d-studio（MIT，LobeHub）：Vora 动态形象的渲染引擎。
+Vora Agent 参考了很多优秀的开源项目：
 
-Vora Agent 由 RightKey Studio 开发，与上述项目和文中提到的模型提供商没有隶属或合作关系。
+- [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（MIT）：内置的默认引擎，仓库里带有它的源码。
+- [Cindy](https://github.com/makecindy/cindy)（Apache-2.0）：伙伴系统的部分产品规则和 Codex 接入代码移植自 Cindy，明细见 [NOTICE](../vora/NOTICE)。
+- [Orca](https://github.com/stablyai/orca)（MIT）：伙伴模板等产品设计的参考。
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp)（Unlicense）：内容运营里链接解析的思路来源。
+
+Vora 网页版的画布工作流，从 [TapNow](https://tapnow.ai) 和 [LibTV](https://www.libtv.com) 的产品设计里得到了很多灵感。
+
+Vora Agent 由 RightKey Studio 开发，与文中提到的项目、产品和模型提供商没有隶属或合作关系。
 
 ## 许可证
 
