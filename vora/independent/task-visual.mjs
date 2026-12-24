@@ -104,6 +104,7 @@ try {
     await click('#draft')
     await shot('desktop')
     assert.deepEqual(await composerEdge(), restingEdge, 'focusing the composer preserves its edges')
+    await click('#nav-more')
     await click('#nav-schedules')
     await wait('#automation-create')
     await shot('automation')

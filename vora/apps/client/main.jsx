@@ -41,7 +41,7 @@ registry.register({ id: 'settings', icon: 'settings', Page: Settings })
 registry.register({ id: 'plugins', icon: 'puzzle', Page: Settings })
 // First, so it leads the rows until the user arranges them.
 registry.register({ id: 'dsh-workbench', icon: 'tasks', Page: Workbench, companion: true })
-registry.register({ id: 'schedules', icon: 'schedule', Page: Automation })
+registry.register({ id: 'schedules', placement: 'more', icon: 'schedule', Page: Automation })
 const content = { companion: true, id: 'dsh-content', placement: 'more', icon: 'link', Page: Content }
 const winAigc = { companion: true, id: 'win-aigc', placement: 'more', icon: 'sparkles', Page: WinAigc }
 const skillMap = { companion: true, id: 'dsh-skill-map', placement: 'more', icon: 'maps', Page: SkillMap }

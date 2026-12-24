@@ -1,6 +1,6 @@
 // Drafts belong to the desktop client. Only the partner registry can confirm an input was accepted.
 import { createHash, randomUUID } from 'node:crypto'
-import { migrateNavigation, navigation } from '../../packages/client-api/navigation.mjs'
+import { dropFormerDefaults, migrateNavigation, navigation } from '../../packages/client-api/navigation.mjs'
 import { readFileSync, closeSync, lstatSync, openSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -61,7 +61,8 @@ export function openState(home) {
       if (row) {
         const prefs = JSON.parse(row.prefs)
         if (!navigation(prefs)) throw failure('request-failed')
-        return prefs
+        const kept = dropFormerDefaults(prefs)
+        return kept === prefs ? prefs : saveNavigation(kept)
       }
       const path = join(home, 'plugins', 'assistant', 'navigation.json')
       let legacy
