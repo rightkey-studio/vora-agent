@@ -86,6 +86,7 @@ Vora Agent 同时发布 macOS 与 Windows，插件、共用脚本和检查默认
 - 路径用 `node:path` 拼接和解析，不手写分隔符。比较路径前先解析为绝对路径并统一斜杠，Windows 上忽略大小写（KB-314）。
 - 一个设置项填多个路径时不能直接按冒号切分，盘符里有冒号；用分号或换行，兼容冒号时要保留盘符（KB-314）。
 - 目录改名和删除会因杀毒软件或其他程序短暂占用而报 `EPERM`、`EBUSY`、`EACCES`，Windows 上做次数有限的短重试，仍失败就报错（KB-314）。
+- 比较真实路径时两边都用 `realpathSync.native`，它会展开 Windows 的 8.3 短路径，`realpathSync` 不会。删除目录前先关闭其中的数据库和文件（KB-364）。
 - 跨盘符改名报 `EXDEV`。原子替换的临时文件放在目标所在目录；确实要跨盘移动时，复制成功后再删除原文件（KB-314）。
 - 目录链接在 Windows 上用绝对目标的 `junction`，普通软链接需要开发者模式。判断链接是否存在用 `lstat`，才能识别指向已失效的链接（KB-314）。
 - 不用权限位和 `process.getuid` 判断目录是否私有，Windows 依靠用户目录的 ACL；类型和链接检查照做。不对目录执行 `fsync`（KB-310）。
@@ -94,6 +95,7 @@ Vora Agent 同时发布 macOS 与 Windows，插件、共用脚本和检查默认
 **进程与网络**
 
 - `npm`、`codex` 这类 `.cmd` 脚本不能不经 shell 直接启动。优先找到真正的可执行文件；只有参数固定时才用 `shell: true`，用户输入不得进入 shell（KB-284、KB-310）。
+- 经 `cross-spawn` 启动的程序不存在时，Windows 要等外壳退出才报 `ENOENT`，不能只看启动那一步的结果（KB-363）。
 - 启动子进程设 `windowsHide: true`，否则会闪出控制台窗口。
 - 解包固定用 `%SystemRoot%\System32\tar.exe`，PATH 里可能先找到 Git 自带的 tar，它会把盘符当成远程主机（KB-284、KB-314）。
 - 下载外部资源要支持环境变量代理和 Windows 系统代理；访问本机回环地址不走代理（KB-314）。

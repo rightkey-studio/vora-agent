@@ -3501,6 +3501,22 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 规则：记录带 `by`（在手机上批准）时要显示。给审批记录加新信息后，在真实对话里分别看批准和拒绝，只测组件发现不了。
 - 回归验证：`node vora/scripts/check-partner-chat.mjs`。
 
+## KB-363：Windows 上命令不存在，要等外壳退出后才从 `onerror` 报出来
+
+- 适用范围为用 `cross-spawn` 启动程序的代码，包括 MCP 客户端的 `StdioClientTransport`。
+- 症状：连接一个没安装的本地程序，macOS 上原因是 `command-missing`，Windows 上是 `exited`，附带系统语言的“不是内部或外部命令”。
+- 根因：`cross-spawn` 在 Windows 上找不到可执行文件时改由 `cmd.exe` 启动。外壳本身启动成功，`start()` 随之完成；外壳以 1 退出后，`cross-spawn` 才补发 `ENOENT`。这时 `connect` 只会因管道关闭而失败，`ENOENT` 只到达 `client.onerror`。
+- 规则：判断启动失败的原因时，同时看 `connect` 抛出的错误和 `client.onerror` 收到的 `spawn` 错误。不解析 `cmd.exe` 的提示文字，它随系统语言变化。
+- 回归验证：Windows 上运行 `node vora/apps/host/connectors/smoke.mjs RUNTIME`。
+
+## KB-364：测试只在 Windows CI 上失败的两种写法
+
+- 适用范围为使用临时目录的测试，在 GitHub 的 Windows 运行器上确认。
+- 症状：路径断言里一边是 `C:\Users\RUNNER~1`，另一边是 `C:\Users\runneradmin`；或者用例全部通过，最后删除临时目录报 `EPERM`。
+- 根因：运行器的临时目录是 8.3 短路径，`realpathSync.native` 会展开成长路径，`realpathSync` 不会，而产品和 DSH 沙箱都用前者。Windows 也不允许删除仍被打开的 SQLite 数据库。
+- 规则：期望值用 `realpathSync.native` 计算。测试打开的 `PartnerRegistry` 等数据库在删除目录前关闭，不靠重试或忽略错误。
+- 回归验证：`node --test vora/packages/runtime-adapter/index.test.mjs vora/apps/desktop/remote/remote.test.mjs`。
+
 ## KB-365：回答里的图片要在写完那一刻留一份
 
 - 适用范围为 Agent 回答里用绝对路径指向的图片和视频（`apps/host/reply-files.mjs`）。

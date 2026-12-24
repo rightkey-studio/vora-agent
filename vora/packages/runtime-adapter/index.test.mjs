@@ -258,10 +258,10 @@ test('DshEngine wiring tells a task of no partner of the user and its project, a
     onEvent: () => {},
   })
   // DSH refuses every sandboxed operation while a granted folder is missing, so only real folders are granted.
-  assert.deepEqual([...granted], [realpathSync(folderB)])
+  assert.deepEqual([...granted], [realpathSync.native(folderB)])
   roots = [folderA]
   handle.refresh()
-  assert.deepEqual([...granted], [realpathSync(folderA)], 'a running session follows its folders')
+  assert.deepEqual([...granted], [realpathSync.native(folderA)], 'a running session follows its folders')
   await handle.close()
   assert.deepEqual(sections.map(({ name, text }) => [name, text()]), [['assistant:partner-memory', 'user profile'], ['vora:project-folders', projectPrompt]])
 })
