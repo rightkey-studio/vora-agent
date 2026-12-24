@@ -117,6 +117,11 @@ async function exercise(ctx, mode, root) {
   assert(!ctx.get('webApp'))
   assert(!ctx.get('clientModules'))
   assert(ctx.get('settings').describe().length > 0)
+  // Nothing sends a conversation to the engine's vendor beyond the model request itself.
+  const { entries } = await ctx.get('pluginInventory').list()
+  for (const name of ['session-log-deepseek', 'session-telemetry-otel']) {
+    assert.equal(entries.find(entry => entry.moduleName === '@deepseek-ai/dsh-' + name).enabled, false, name)
+  }
   const bytes = Buffer.from('Vora offline attachment')
   const fileRef = await ctx.attachments.saveFile({ name: 'offline.txt', data: bytes })
   assert.deepEqual(readFileSync(ctx.attachments.fileHostPath(fileRef)), bytes)

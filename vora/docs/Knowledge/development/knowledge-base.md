@@ -3565,3 +3565,17 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
   - Pi 不保存调用方的消息 ID，同一句话会出现多次，要用时间区分。
 - 规则：按引擎自己重建上下文的规则折叠，不要直接列出文件里的全部条目。改读取器后，用真实程序接本机假模型跑一次，对照实际请求。
 - 回归验证：`core/engine/message-context.test.mjs`、`packages/runtime-adapter/dsh-context.test.mjs`、`scripts/check-shipped-engine.mjs`。
+
+## KB-371：DSH 有两条把会话发回厂商的通道，关掉一条不够
+
+- 适用：DSH 0.2.2-rc.5 的预装层；升级引擎后要重新核对。
+- 事实：`session-log-deepseek` 在用官方 API 时附带会话日志；`session-telemetry-otel` 在用户点赞、点踩时上传。两条各自独立，前者有设置项，后者没有。
+- 规则：都在 `independent/boot.mjs` 写出的 `vora-listener.patch.yml` 里停用，不做成开关。引擎升级时检查有没有新增的上传插件。
+- 回归验证：`independent/tests/smoke.mjs` 断言两个插件都是停用状态；用旧的 `boot.mjs` 跑会失败。
+
+## KB-372：换掉已打包引擎里的文件后，要重算 runtime.json 的摘要再打包
+
+- 适用：不重建引擎，拷一份 `runtime-signed` 换上新的 `boot.mjs` 做真机检查。
+- 症状：窗口不出现，日志报 `runtime-integrity`；只改应用包里的 `runtime.json` 则报 `invalid-runtime`。
+- 根因：Host 启动前核对引擎目录的摘要，应用包里另存了一份同样的值。
+- 规则：替换文件后用 `computeRuntimeDigest` 改写 `runtime.json` 的 `sha256`，再重新打包应用层。
