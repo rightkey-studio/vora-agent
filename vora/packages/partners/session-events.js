@@ -27,8 +27,8 @@ export function userMessageKind(message) {
 // the call id, the error flag and the content blocks on the message itself.
 export function toolResult(message) {
   const [block] = message.content
-  if (block?.type === 'tool-result') return { toolCallId: block.toolCallId, text: textOf(block.content), isError: block.isError === true }
-  return { toolCallId: message.toolCallId, text: textOf(message.content), isError: message.isError === true }
+  const { toolCallId, content, isError } = block?.type === 'tool-result' ? block : message
+  return { toolCallId, text: textOf(content), isError: isError === true, attachments: imageAttachments(content) }
 }
 
 // Pruning re-appends an earlier tool result (same message ID, shortened)
@@ -38,6 +38,9 @@ export function isContextRewrite(event) {
   return event.surfaceOp?.op === 'replace' && (event.type === 'tool/result' || event.type === 'assistant/message')
 }
 
+// Tools the model looks at a picture or a document with: the file is there already, the tool did not make it.
+const LOOKS = new Set(['read_image', 'office_render'])
+
 const imageAttachments = content => (content ?? []).filter(block => block.type === 'image' && block.attachment).map(block => block.attachment)
 
 /**
@@ -46,7 +49,8 @@ const imageAttachments = content => (content ?? []).filter(block => block.type =
  * questions are not here: the live engine reports them through its own events.
  * @param {{ type: string, seq: number, data: any }} event
  * @param {string} nativeId - the DSH Session the event belongs to.
- * @param {{ model: string | null }} context - running state of the session; `request/header` updates the model.
+ * @param {{ model?: string | null, calls?: Map<string, string> }} context - running state of the session; `request/header` updates the model, `calls` names the tools still running.
+ * @returns {object[]} Rows; `attachments` on one are the pictures it carries, as references into DSH's store.
  */
 export function eventRows(event, nativeId, context) {
   const key = `${nativeId}:${event.seq}`
@@ -81,14 +85,17 @@ export function eventRows(event, nativeId, context) {
           content: { text, ...(usage ? { usage } : {}), ...(interrupted ? { interrupted: true } : {}) } })
       }
       for (const block of message.content.filter(block => block.type === 'tool-call')) {
+        (context.calls ??= new Map()).set(block.id, block.name)
         rows.push({ clientId: `${key}:call:${block.id}`, messageId: `${message.id}#call:${block.id}`, role: 'tool_use', toolUseId: block.id, content: { name: block.name, arguments: block.arguments }, model: context.model })
       }
       return rows
     }
     case 'tool/result': {
       const { message } = event.data
-      const result = toolResult(message)
-      return [{ clientId: key, messageId: message.id, role: 'tool_result', toolUseId: result.toolCallId, content: { text: result.text, isError: result.isError } }]
+      const { toolCallId, text, isError, attachments } = toolResult(message)
+      const looked = LOOKS.has(context.calls?.get(toolCallId))
+      context.calls?.delete(toolCallId)
+      return [{ clientId: key, messageId: message.id, role: 'tool_result', toolUseId: toolCallId, content: { text, isError }, ...(attachments.length && !looked ? { attachments } : {}) }]
     }
     default:
       return []

@@ -184,10 +184,10 @@ try {
   const drawn = rows().slice(imageStart)
   const drawnUses = drawn.filter(row => row.role === 'tool_use')
   const drawnResults = drawn.filter(row => row.role === 'tool_result')
-  assert.deepEqual(drawnUses.map(row => [row.toolUseId, row.content.name]), [['ig-1', 'image_generation'], ['ig-2', 'image_generation'], ['ig-3', 'image_generation'], ['ig-4', 'image_generation']])
+  assert.deepEqual(drawnUses.map(row => [row.toolUseId, row.content.name]), [['ig-1', 'image_generation'], ['ig-2', 'image_generation'], ['ig-3', 'image_generation'], ['ig-4', 'image_generation'], ['mcp-ig', 'mcp:draw:sketch']])
   assert.deepEqual(drawnUses[1].content.arguments, { prompt: '另一张' })
   const attachments = registry.home(partner.id).attachments
-  const [inline, fromFile, spent, broken] = drawnResults.map(row => row.content)
+  const [inline, fromFile, spent, broken, sketch] = drawnResults.map(row => row.content)
   assert.equal(inline.text, '图片已保存到 /stub/ig-1.png')
   assert.deepEqual([inline.images.length, inline.images[0].mediaType, inline.isError], [1, 'image/png', false], 'inline bytes are stored even when the saved path is not this computer\'s')
   assert.match(attachments.read(inline.images[0]), /^iVBORw0KGgo/)
@@ -196,8 +196,9 @@ try {
   assert.deepEqual([spent.isError, spent.text, spent.images], [true, '生图额度已用完。', undefined])
   assert.deepEqual([broken.isError, broken.images], [false, undefined])
   assert.match(broken.text, /图片没能保存/, 'bytes that are no image are named, not stored')
+  assert.deepEqual([sketch.text, sketch.images.length, sketch.images[0].mediaType], ['画了一张', 1, 'image/png'])
   const drawnWork = buildTimeline(drawn).find(item => item.kind === 'work')
-  assert.equal(drawnWork.steps.flatMap(step => step.result?.content.images ?? []).length, 2, 'the chat finds both images in the folded work')
+  assert.equal(drawnWork.steps.flatMap(step => step.result?.content.images ?? []).length, 3, 'the chat finds every image in the folded work')
 
   // Errors: Codex's error tag becomes the code, credentials never reach the
   // timeline, and a full context window rebuilds the context from the

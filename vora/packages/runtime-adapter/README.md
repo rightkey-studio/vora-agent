@@ -38,6 +38,8 @@ files/* 服务处理授权目录根层的普通文件。上传使用流式复制
 
 回答完成时，Host 把其中项目以外的图片和视频复制一份，随对话附件保存，单个上限 200 MB。原文件被系统清理后仍能查看。
 
+DSH 工具返回的图片只是附件引用。[dsh-engine.mjs](dsh-engine.mjs) 用 `attachments.imageHostPath` 换成本机路径，由 Conductor 存进对话附件；`read_image` 和 `office_render` 是模型在看已有文件，不存。
+
 [项目服务](projects.mjs) 通过 workspaceRegistry 创建和移除登记。Git 操作仅作用于已登记的仓库根目录。它复用运行时预装的自研分支操作。移除项目时，服务关闭对应终端并拒绝正在启动的终端。
 
 `terminal/resize` 通过 DSH 的公开 attach 方法发送单条尺寸调整命令。收到提供方确认后，适配器释放临时输入通道并保留终端进程。

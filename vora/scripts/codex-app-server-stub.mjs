@@ -167,7 +167,7 @@ const TURN_SCRIPTS = {
     usage(turn, 200, 50, 40)
     complete(turn, 'completed')
   },
-  // Generated images: bytes inline, a saved file only, a spent quota, bytes that are no image.
+  // Generated images: bytes inline, a saved file only, a spent quota, bytes that are no image, one from an MCP tool.
   async image(turn) {
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAwS2OUAAAAABJRU5ErkJggg==', 'base64')
     const saved = join(dirname(process.env.CODEX_STUB_LOG), 'hx-codex-generated.png')
@@ -177,6 +177,7 @@ const TURN_SCRIPTS = {
     item('completed', turn, { type: 'imageGeneration', id: 'ig-2', status: 'completed', revisedPrompt: '另一张', fileId: 'file-2', savedPath: saved })
     item('completed', turn, { type: 'imageGeneration', id: 'ig-3', status: 'failed', revisedPrompt: null, result: '', failure: { type: 'usageLimitExceeded', limitId: 'images', resetsAt: null } })
     item('completed', turn, { type: 'imageGeneration', id: 'ig-4', status: 'completed', revisedPrompt: null, result: Buffer.from('not an image').toString('base64') })
+    item('completed', turn, { type: 'mcpToolCall', id: 'mcp-ig', server: 'draw', tool: 'sketch', arguments: {}, status: 'completed', result: { content: [{ type: 'text', text: '画了一张' }, { type: 'image', data: Buffer.concat([png, Buffer.from('mcp')]).toString('base64'), mimeType: 'image/png' }] }, error: null })
     reply(turn, 'msg-ig', '画好了')
     complete(turn, 'completed')
   },

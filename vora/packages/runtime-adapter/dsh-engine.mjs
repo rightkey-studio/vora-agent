@@ -25,7 +25,7 @@ export const DSH_ENGINE_INTERFACES = Object.freeze({
   agents: ['create', 'resume', 'get', 'currentInitiator'],
   agentPresets: ['mount', 'resolve', 'list', 'acquireScope|standingKeyFor'],
   agentDefaultModel: ['currentSelection'],
-  attachments: ['saveImages', 'saveFile', 'isAttachmentError'],
+  attachments: ['saveImages', 'saveFile', 'imageHostPath', 'isAttachmentError'],
   llm: ['listProviders', 'listModels', 'resolveModelInfo', 'prepareCall'],
   loader: ['import', 'unwrapExports'],
   tools: ['schemas'],
@@ -466,7 +466,8 @@ class DshEngineHandle {
       return
     }
     for (const row of eventRows(event, this.id, this.context)) {
-      const { attachments: _attachments, messageId: _messageId, ...message } = row
+      const { attachments, messageId: _messageId, ...message } = row
+      if (row.role === 'tool_result' && attachments) message.content.images = attachments.map(ref => ({ path: this.engine.ctx.attachments.imageHostPath(ref) }))
       this.emit({ type: 'message', ...message })
     }
     switch (event.type) {
