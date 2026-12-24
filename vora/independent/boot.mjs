@@ -3,6 +3,8 @@ import { beginExtensionStart, reconcileBaseLayers } from './extension-policy.mjs
 import { join, isAbsolute } from 'node:path'
 
 const installAnchor = join(import.meta.dirname, 'profile/package.json')
+// Engine components that send conversations to DeepSeek: with a request to its API, and with a thumb up or down. Vora sends neither.
+const uploads = ['session-log-deepseek', 'session-telemetry-otel']
 const read = path => JSON.parse(fs.readFileSync(path, 'utf8'))
 
 /** Start one independent desktop Host per process. The install tree stays immutable. */
@@ -30,7 +32,7 @@ export async function start({ home, port = 0 }) {
   const active = profile.layers.map(layer => layer.packageName)
   if (JSON.stringify(active) !== JSON.stringify(expected)) throw Error('Unexpected desktop bundles')
   const patch = join(dir, 'vora-listener.patch.yml')
-  fs.writeFileSync(patch, JSON.stringify([{ id: 'webserver', config: { host: '127.0.0.1', port } }]))
+  fs.writeFileSync(patch, JSON.stringify([{ id: 'webserver', config: { host: '127.0.0.1', port } }, ...uploads.map(id => ({ id, disabled: true }))]))
   const app = await runProfile({ environment: boot.loadLayeredEnv('dsh', home), profile: 'desktop',
     resolvedProfile: { profile, installAnchor }, patchFiles: [patch], args: ['--no-open'] })
   if (finish) {

@@ -16,7 +16,6 @@ async function verify({ request }, root, mode, ctx) {
   const expected = {
     permission: { defaultPreset: 'read-only' },
     'agent-loop': { maxParallelToolCalls: 3 },
-    'session-log-deepseek': { enabled: false },
     [shell]: { timeoutMs: 19000, maxOutputBytes: 32000 },
     subagent: { maxDepth: 2, maxActiveSubagents: 3 },
     'subagent-model-selection-settings': { enabled: true, allowedModels: [{ provider: 'vora-offline', model: 'vora-smoke' }] },

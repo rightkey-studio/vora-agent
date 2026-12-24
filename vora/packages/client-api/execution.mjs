@@ -14,7 +14,6 @@ function endpoint(value) {
 const shell = { timeoutMs: positive, maxOutputBytes: positive }
 export const executionFields = {
   permission: { defaultPreset: name },
-  'session-log-deepseek': { enabled: toggle },
   'agent-loop': { maxParallelToolCalls: positive },
   subagent: { maxDepth: nonnegative, maxActiveSubagents: positive },
   'subagent-model-selection-settings': {
