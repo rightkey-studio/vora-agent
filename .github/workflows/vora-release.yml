@@ -2,7 +2,7 @@
 # `publish`, ends in a GitHub pre-release and an advanced update feed; a manual run without it only
 # checks that every target packages. Packaged files go from each job straight to the draft release
 # (publish-release.mjs): an installer alone fills the storage quota of workflow artifacts.
-# Every release runs the checks, then every installer target, then publish, which writes one update manifest
+# Every release runs the checks, then every installer target in the matrix, then publish, which writes one update manifest
 # per platform and architecture with release.json's `minimumVersion`.
 # Unsigned by default; `signing: signed` needs the signing secrets described in apps/desktop/packaging.
 name: Vora · Release
@@ -79,10 +79,11 @@ jobs:
     strategy:
       fail-fast: false
       # mac-x64 (macos-15-intel) is left out: the hosted Intel runner times out in packaging smoke tests.
+      # win-x64 is left out from 0.1.9: that beta ships for macOS only, and the independent client's Windows checks
+      # still fail. To restore it, add { target: win-x64, runner: warp-windows-latest-x64-8x }.
       matrix:
         include:
           - { target: mac-arm64, runner: warp-macos-15-arm64-6x }
-          - { target: win-x64, runner: warp-windows-latest-x64-8x }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 150
     steps:
