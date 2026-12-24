@@ -224,6 +224,7 @@ export function createBuilderConfig(options) {
       'apps/host/**/*',
       'apps/client/**/*',
       'packages/account/**/*',
+      'packages/remote-link/**/*',
       'packages/theme/**/*',
       'packages/partners/**/*',
       'packages/client-api/**/*',

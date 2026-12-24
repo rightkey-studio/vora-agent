@@ -4,6 +4,7 @@ import { Personalization, Changes } from './preferences/index.jsx'
 import { Plugins } from './plugins/index.jsx'
 import { Models } from './models/index.jsx'
 import { Connectors } from './connectors/index.jsx'
+import { Remote } from './remote/index.jsx'
 import { ExecutionSettings } from './execution/index.jsx'
 import { ArchivedSettings } from './projects/ArchivedSettings.jsx'
 /** Shell-owned preferences, using the Hub category rail and setting rows. */
@@ -13,7 +14,7 @@ import { Button, Dialog, ScrollArea, Select, Tooltip } from '../../packages/ui/i
 import { SettingRow, Switch } from '../../packages/ui/settings.jsx'
 import { Icon } from '../../packages/icons/index.jsx'
 
-const sections = { general: 'settings', appearance: 'paint', personal: 'sparkles', providers: 'aiChip', connectors: 'link', voice: 'mic', archived: 'folder', changes: 'history', plugins: 'puzzle' }
+const sections = { general: 'settings', appearance: 'paint', personal: 'sparkles', providers: 'aiChip', connectors: 'link', remote: 'phone', voice: 'mic', archived: 'folder', changes: 'history', plugins: 'puzzle' }
 
 /** @param {object} props Controlled dialog, application preferences and callbacks. */
 export function Settings({ t, open, setOpen, tab, setTab, preferences, update, notify, refreshPlugins }) {
@@ -46,6 +47,7 @@ export function Settings({ t, open, setOpen, tab, setTab, preferences, update, n
         {tab === 'personal' && <Personalization {...{ lang, notify }} />}
         {tab === 'providers' && <Models {...{ lang, notify }} />}
         {tab === 'connectors' && <Connectors {...{ lang, notify }} close={() => setOpen(false)} />}
+        {tab === 'remote' && <Remote {...{ lang, notify }} close={() => setOpen(false)} />}
         {tab === 'archived' && <ArchivedSettings {...{ lang, notify }} />}
         {tab === 'changes' && <Changes {...{ lang, notify }} />}
         {tab === 'voice' && <SettingRow label={t.voice} hint={t.voiceHint}>

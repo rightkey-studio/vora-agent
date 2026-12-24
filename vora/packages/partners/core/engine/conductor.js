@@ -109,6 +109,8 @@ export class PartnerConductor {
     this.live = new Map()
     this.opening = new Map()
     this.listeners = new Map()
+    // Told of every chat's events, for what lists the chats.
+    this.observers = new Set()
     // sessionId → inputId → expiry timer of an edit hold.
     this.holds = new Map()
     // chatId → the model a waiting engine switch goes to, with the name the
@@ -207,8 +209,19 @@ export class PartnerConductor {
     return () => set.delete(listener)
   }
 
+  /**
+   * Hears the events of every chat.
+   * @param {(chatId: string, event: object) => void} listener
+   * @returns {() => void} ends it
+   */
+  observe(listener) {
+    this.observers.add(listener)
+    return () => { this.observers.delete(listener) }
+  }
+
   emit(chatId, event) {
-    for (const listener of this.listeners.get(chatId) ?? []) {
+    const told = [...this.listeners.get(chatId) ?? [], ...[...this.observers].map(observer => observed => observer(chatId, observed))]
+    for (const listener of told) {
       try { listener(event) } catch (error) { this.report(error, '事件订阅者出错') }
     }
   }
@@ -227,7 +240,7 @@ export class PartnerConductor {
     const session = this.registry.session(this.sessionOf(chatId))
     const existing = this.live.get(session.id)
     if (existing) return existing
-    const state = { chatId, partnerId: session.partnerId, task: session.taskKind !== null, sessionId: session.id, handle: null, token: null, busy: false, turn: null, work: null, rebuilding: null, staging: null, interactions: new Map(), approvals: new Map(), steering: new Map(), steers: Promise.resolve(), failureStreak: 0, completedSeq: null }
+    const state = { chatId, partnerId: session.partnerId, task: session.taskKind !== null, sessionId: session.id, handle: null, token: null, busy: false, turn: null, work: null, rebuilding: null, staging: null, interactions: new Map(), answeredBy: new Map(), approvals: new Map(), steering: new Map(), steers: Promise.resolve(), failureStreak: 0, completedSeq: null }
     const target = this.pendingSwitch(session)
     if (session.engineSessionId && target && !this.engines.has(session.engine)) {
       // The engine the session ran on is gone, and the user chose another: it opens there now.
@@ -1207,15 +1220,24 @@ export class PartnerConductor {
     return [...(this.liveOf(chatId)?.interactions.values() ?? [])]
   }
 
-  respond(chatId, interactionId, answer) {
+  // The first answer counts; a later one finds nothing to answer. `by` names the device it came from, none for this computer.
+  respond(chatId, interactionId, answer, by = null) {
     const state = this.liveOf(chatId)
     const interaction = state?.interactions.get(interactionId)
     if (!interaction) throw new PartnerError('not-found', '这项确认已经结束或不存在')
     if (interaction.kind === 'approval' && !['allow', 'reject'].includes(answer?.decision)) throw new PartnerError('invalid-answer', '审批只能批准或拒绝')
     if (interaction.kind === 'question' && !Array.isArray(answer?.answers)) throw new PartnerError('invalid-answer', '回答格式无效')
-    const settle = state.approvals.get(interactionId)
-    if (settle) settle(answer.decision === 'allow' ? 'allowed' : 'rejected')
-    else state.handle.respond(interactionId, answer)
+    // Settling may come at once, so the device is noted first, and taken back when the engine had its answer already.
+    const earlier = state.answeredBy.get(interactionId)
+    state.answeredBy.set(interactionId, by)
+    try {
+      const settle = state.approvals.get(interactionId)
+      if (settle) settle(answer.decision === 'allow' ? 'allowed' : 'rejected')
+      else state.handle.respond(interactionId, answer)
+    } catch (error) {
+      state.answeredBy.set(interactionId, earlier ?? null)
+      throw error
+    }
   }
 
   // Explicit rebuild (restart, a new work mode): stop what runs, then rebuild
@@ -1477,9 +1499,14 @@ export class PartnerConductor {
       case 'interaction-settled': {
         const interaction = state.interactions.get(event.id)
         state.interactions.delete(event.id)
-        const content = event.kind === 'approval'
-          ? { toolName: interaction?.toolName ?? null, reason: interaction?.reason ?? null, outcome: event.outcome }
-          : { questions: interaction?.questions ?? [], outcome: event.outcome, answer: event.answer ?? null }
+        const by = state.answeredBy.get(event.id)
+        state.answeredBy.delete(event.id)
+        const content = {
+          ...(event.kind === 'approval'
+            ? { toolName: interaction?.toolName ?? null, reason: interaction?.reason ?? null, outcome: event.outcome }
+            : { questions: interaction?.questions ?? [], outcome: event.outcome, answer: event.answer ?? null }),
+          ...(by ? { by } : {}),
+        }
         this.appendEvent(state, route, { clientId: `${event.kind}:${event.id}`, role: event.kind === 'approval' ? 'approval' : 'ask_user', content, toolUseId: interaction?.toolUseId ?? null })
         this.emit(state.chatId, event)
         return

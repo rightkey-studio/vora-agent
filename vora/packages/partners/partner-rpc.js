@@ -177,17 +177,18 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     },
     // The cursor is read before the store, in the same tick, so no event falls between the two.
     'partners/chat': payload => {
-      const { chatId, beforeSeq } = chatOf('partners/chat', payload, [], ['beforeSeq'])
+      const { chatId, beforeSeq, limit = PAGE_SIZE } = chatOf('partners/chat', payload, [], ['beforeSeq', 'limit'])
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > PAGE_SIZE) throw new PartnerError('bad-request', `limit 必须是 1 到 ${PAGE_SIZE} 的整数`)
       if (beforeSeq !== undefined) {
         if (!Number.isSafeInteger(beforeSeq) || beforeSeq < 1) throw new PartnerError('bad-request', 'beforeSeq 必须是正整数')
-        return registry.messagePage(conductor.sessionIdOf(chatId), { beforeSeq, limit: PAGE_SIZE })
+        return registry.messagePage(conductor.sessionIdOf(chatId), { beforeSeq, limit })
       }
       const subject = registry.isTask(chatId) ? { task: taskSummary(registry.task(chatId)) } : { partner: summary(registry.get(chatId)) }
       const live = feed.watch(chatId)
       const sessionId = conductor.sessionIdOf(chatId)
       // The steps of the task under way come with the task: they are no part of the conversation until it is done.
       return {
-        ...subject, ...registry.messagePage(sessionId, { limit: PAGE_SIZE, exceptWork: conductor.runningWork(chatId)?.id }), queue: conductor.queue(chatId),
+        ...subject, ...registry.messagePage(sessionId, { limit, exceptWork: conductor.runningWork(chatId)?.id }), queue: conductor.queue(chatId),
         quick: conductor.quickActive(chatId), replying: conductor.replying(chatId), work: conductor.work(chatId),
         interactions: conductor.pendingInteractions(chatId), ...live,
       }
@@ -236,8 +237,8 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     },
     'partners/queue/resume': payload => conductor.resumeQueue(chatOf('partners/queue/resume', payload).chatId),
     'partners/respond': payload => {
-      const { chatId, interactionId, answer } = chatOf('partners/respond', payload, ['interactionId', 'answer'])
-      conductor.respond(chatId, text(interactionId, 'interactionId '), answer)
+      const { chatId, interactionId, answer, by } = chatOf('partners/respond', payload, ['interactionId', 'answer'], ['by'])
+      conductor.respond(chatId, text(interactionId, 'interactionId '), answer, optionalText(by, 'by '))
       return {}
     },
     'partners/attachment': payload => {

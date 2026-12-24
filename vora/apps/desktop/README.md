@@ -37,10 +37,11 @@ Vora 在本机回环地址显示授权结果。DeepSeek 使用浏览器完成页
 | `desktop/update/check` | `{}` | 立即检查并在后台下载，返回新视图 |
 | `desktop/update/install` | `{}` | 没有任务在运行时交给替换脚本并退出；有任务时返回 `deferred: true` 的视图 |
 | `desktop/update/installer` | `{}` | 用系统浏览器打开该版本的发布页 |
+| `desktop/remote/get`、`set`、`retry`、`devices`、`remove`、`login-settings` | `set` 传要改的开关，`remove` 传 `{id}`，其余 `{}` | 见[手机连接](remote/README.md) |
 | `desktop/cancel` | `{id}` | 是否找到待处理请求 |
 | `files/*` | [客户端 API](../../packages/client-api/index.mjs)规定的参数 | [窗口授权](../../packages/runtime-adapter/index.mjs)限定的结果 |
 
-`window.vora.subscribe(listener)` 返回取消订阅函数。主进程转发 Host 事件、菜单命令 `desktop.command`、打开请求 `desktop.link` 和更新视图 `desktop.update`。原生拖放产生 `desktop.files` 或 `desktop.error`。页面通过 `/media/<fileId>` 读取授权媒体。授权在桌面退出时失效。
+`window.vora.subscribe(listener)` 返回取消订阅函数。主进程转发 Host 事件、菜单命令 `desktop.command`、打开请求 `desktop.link` 、更新视图 `desktop.update` 和手机连接的状态 `desktop.remote`。原生拖放产生 `desktop.files` 或 `desktop.error`。页面通过 `/media/<fileId>` 读取授权媒体。授权在桌面退出时失效。
 
 ## 整包更新
 

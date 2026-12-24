@@ -42,7 +42,7 @@ const VORA_ROOT = resolve(import.meta.dirname, '..')
 const REPO_ROOT = resolve(VORA_ROOT, '..')
 const BUILD_ROOT = join(VORA_ROOT, '.build')
 // Only exclude README markdown; runtime code reads non-README markdown such as partner soul seeds.
-const EXCLUDED_APP_BASENAME = /(?:\.test\.mjs|^README(?:\.[A-Za-z-]+)?\.md$|\.d\.mts|^(?:.*-)?smoke\.mjs$|^integration\.mjs$|^node_modules$|\.m$)/u
+const EXCLUDED_APP_BASENAME = /(?:\.test\.mjs|^README(?:\.[A-Za-z-]+)?\.md$|\.d\.mts|^(?:.*-)?smoke\.mjs$|^integration\.mjs$|^node_modules$|^test$|^e2e\.mjs$|\.m$)/u
 const isExcludedAppFile = name => EXCLUDED_APP_BASENAME.test(name)
 /** Page modules and art that `buildClient` puts into `apps/client`; the Desktop and Host processes never load them. */
 const CLIENT_SOURCES = new Set([
@@ -134,7 +134,7 @@ export function assembleRuntime(target, workDir) {
  * @param {string} appDir Target `app/` directory.
  */
 export function copyAppSources(appDir) {
-  for (const rel of ['apps/desktop', 'apps/host', 'packages/account', 'packages/theme', 'packages/client-api', 'packages/runtime-adapter', 'packages/migration']) {
+  for (const rel of ['apps/desktop', 'apps/host', 'packages/account', 'packages/remote-link', 'packages/theme', 'packages/client-api', 'packages/runtime-adapter', 'packages/migration']) {
     cpSync(join(VORA_ROOT, rel), join(appDir, rel), {
       recursive: true,
       filter: file => !isExcludedAppFile(basename(file)) && !CLIENT_SOURCES.has(relative(VORA_ROOT, file).split(sep).join('/')),

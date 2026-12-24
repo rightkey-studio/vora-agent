@@ -70,7 +70,8 @@ export class PartnerSettings {
       const { route } = await this.offeredRoute(this.newRoute(model.engine), model)
       capabilities = withPrimaryRoute(capabilities, route)
     }
-    return this.registry.create({ name, capabilities, ...(avatar === undefined ? {} : { avatar }), ...(description === undefined ? {} : { description }), ...(soul === undefined ? {} : { soul }), ...(projects === undefined ? {} : { projects }) })
+    const { id } = this.registry.create({ name, capabilities, ...(avatar === undefined ? {} : { avatar }), ...(description === undefined ? {} : { description }), ...(soul === undefined ? {} : { soul }), ...(projects === undefined ? {} : { projects }) })
+    return this.changed(id)
   }
 
   // The profile as the settings show it. `version` is what an edit sends back

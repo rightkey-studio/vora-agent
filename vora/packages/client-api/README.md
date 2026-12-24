@@ -7,7 +7,7 @@ const client = createClient(transport)
 const status = await client.request('partners/status', { chatId, clientId }, { signal, timeoutMs: 5000 })
 ```
 
-transport 接收操作名、参数和包含 signal 的对象。默认期限为 30 秒。取消与超时会中止传输。已提交的操作可能已经生效。发送中断后用原 chatId 和 clientId 查询状态。收到 unknown-outcome 时禁止自动重发。事件游标包含 epoch 和 seq。收到 reset 时重新请求 partners/chat。
+transport 接收操作名、参数和包含 signal 的对象。默认期限为 30 秒。取消与超时会中止传输。已提交的操作可能已经生效。发送中断后用原 chatId 和 clientId 查询状态。收到 unknown-outcome 时禁止自动重发。事件游标包含 epoch 和 seq。收到 reset 时重新请求 partners/chat。`partners/chat` 的 `limit` 是每页条数，最大 200，也是默认值。`partners/respond` 的 `by` 是回答来自哪台手机，由[手机连接](../../apps/desktop/remote/README.md)填写，本机回答不带。伙伴列表里的内容有变化时，Host 发出 `partners.changed`。
 
 在仓库根目录运行 `node --test vora/packages/client-api/index.test.mjs`。测试逐项验证模拟传输成功、非法输入、取消和超时。
 

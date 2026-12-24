@@ -111,6 +111,15 @@ export async function createService({ ctx, home, runtime, emit = () => {}, onInt
     avatars.signedOut()
     emit({ type: 'deepseek.signed-out' })
   })
+  // What a list of the partners shows may have changed: who there is, who is working and what was said last.
+  let rosterTimer = null
+  const stopRoster = conductor.observe((chatId, event) => {
+    if (event.type === 'delta' || rosterTimer || registry.isTask(chatId)) return
+    rosterTimer = setTimeout(() => {
+      rosterTimer = null
+      emit({ type: 'partners.changed' })
+    }, 200)
+  })
   function watch(chatId) {
     if (subscriptions.has(chatId)) return
     const stop = conductor.subscribe(chatId, event => {
@@ -267,6 +276,8 @@ export async function createService({ ctx, home, runtime, emit = () => {}, onInt
       avatars.close()
       stopAccount()
       stopMcp()
+      stopRoster()
+      clearTimeout(rosterTimer)
       for (const unsubscribe of subscriptions.values()) unsubscribe()
       await Promise.allSettled([...pending])
       try { await Promise.all([content.close(), winAigc.close(), Promise.resolve().then(() => skillMap.close())]) } finally {

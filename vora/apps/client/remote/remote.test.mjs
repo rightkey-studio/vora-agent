@@ -1,0 +1,128 @@
+/** The 手机连接 page as it is used, over a scripted desktop process. */
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { setTimeout as delay } from 'node:timers/promises'
+import { build } from 'esbuild'
+import { JSDOM } from 'jsdom'
+import { checkSource } from '../../../independent/client.mjs'
+import { accountClientPlugin } from '../account/build.mjs'
+import { strings } from '../locale.mjs'
+import { labels, lastSeen, problemOf } from './labels.mjs'
+
+const bundle = await build({
+  stdin: { contents: `
+    import React from 'react'
+    import { createRoot } from 'react-dom/client'
+    import { UIProvider } from '../../../packages/ui/index.jsx'
+    import { session } from '../account/index.jsx'
+    import { Remote } from './index.jsx'
+    session.requestSignIn = () => window.log.push('sign-in')
+    session.signOut = async () => window.log.push('sign-out')
+    const root = createRoot(document.getElementById('root'))
+    window.unmount = () => root.unmount()
+    root.render(<UIProvider><Remote lang="zh" notify={value => window.log.push(value)} close={() => window.log.push('close')} /></UIProvider>)
+  `, resolveDir: import.meta.dirname, loader: 'jsx' },
+  plugins: [accountClientPlugin(checkSource)], write: false, bundle: true, outdir: 'out', platform: 'browser', format: 'iife', minify: true, loader: { '.ttf': 'file', '.woff2': 'file', '.webp': 'dataurl', '.png': 'dataurl', '.svg': 'dataurl' },
+})
+
+async function open(t, start = {}, phones = [], refuse = {}) {
+  const { window } = new JSDOM('<html lang="zh"><body><div id="root"></div></body></html>', { pretendToBeVisual: true, runScripts: 'outside-only' })
+  const { document } = window
+  t.after(() => { window.unmount?.(); window.close() })
+  const listeners = new Set(), sent = []
+  let view = { enabled: false, awakeOnPower: true, awakeOnBattery: false, state: 'off', signedIn: true, hasBattery: true, openAtLogin: false, loginBlocked: false, ...start }
+  window.log = []
+  window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
+  window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
+  window.vora = {
+    subscribe: listener => { listeners.add(listener); return () => listeners.delete(listener) },
+    async request(operation, payload) {
+      if (operation === 'account/session/get') return { ok: true, value: { status: 'signed-out' } }
+      sent.push([operation, JSON.parse(JSON.stringify(payload ?? {}))])
+      if (refuse[operation]) throw Object.assign(new Error(refuse[operation]), { code: refuse[operation] })
+      if (operation === 'desktop/remote/set') view = { ...view, ...payload, state: { ...view, ...payload }.enabled ? 'online' : 'off' }
+      if (operation === 'desktop/remote/remove') phones = phones.filter(phone => phone.id !== payload.id)
+      return structuredClone(/devices|remove/.test(operation) ? phones : view)
+    },
+  }
+  window.eval(bundle.outputFiles.find(file => file.path.endsWith('.js')).text)
+  const until = async condition => {
+    for (let attempt = 0; attempt < 200; attempt++) { if (condition()) return condition(); await delay(10) }
+    assert.fail(String(condition) + ' · ' + document.body.textContent.slice(-400))
+  }
+  const toggle = key => document.getElementById('remote-' + key)
+  await until(() => toggle('enabled'))
+  return {
+    window, document, sent, until, toggle, text: () => document.body.textContent,
+    button: text => [...document.querySelectorAll('button')].find(element => element.textContent.trim() === text),
+    tell(next) { view = { ...view, ...next }; for (const listener of listeners) listener({ type: 'desktop.remote', view: structuredClone(view) }) },
+  }
+}
+
+test('Off, only the switch and opening at login show; on, what keeps the computer awake follows', async t => {
+  const page = await open(t)
+  assert.equal(page.toggle('enabled').getAttribute('aria-checked'), 'false')
+  assert.equal(page.toggle('awakeOnPower'), null)
+  assert(page.toggle('openAtLogin'))
+  await page.until(() => /在手机上用 同一个 Vora 账号 登录后/.test(page.text()))
+  page.toggle('enabled').click()
+  await page.until(() => page.toggle('awakeOnPower') && page.toggle('awakeOnBattery'))
+  assert.deepEqual(page.sent.filter(([operation]) => operation.endsWith('/set')), [['desktop/remote/set', { enabled: true }]])
+  page.tell({ hasBattery: false })
+  await page.until(() => !page.toggle('awakeOnBattery'))
+  assert(!/合上盖子/.test(page.text()))
+})
+
+test('Phones come and go as the desktop tells, and one is removed at once', async t => {
+  const a = 'a'.repeat(32), b = 'b'.repeat(32)
+  const page = await open(t, { enabled: true, state: 'online' }, [{ id: a, name: '我的 iPhone', online: true, lastSeenAt: Date.now() }, { id: b, name: '旧手机', online: false, lastSeenAt: Date.now() - 3 * 3600_000 }])
+  const row = id => page.document.querySelector(`[data-phone="${id}"]`)
+  await page.until(() => row(a) && row(b))
+  assert.match(row(a).textContent, /我的 iPhone.*在线/)
+  assert.match(row(b).textContent, /上次在线 3 小时前.*离线/)
+  ;[...row(a).querySelectorAll('button')].find(button => button.textContent === '移除').click()
+  await page.until(() => !row(a))
+  assert(row(b))
+  assert.deepEqual(page.sent.filter(([operation]) => operation.endsWith('/remove')), [['desktop/remote/remove', { id: a }]])
+})
+
+test('What needs the user names one thing to do, where it is wrong', async t => {
+  const page = await open(t, { signedIn: false, state: 'off' })
+  assert(page.toggle('enabled').disabled)
+  page.button('登录').click()
+  await page.until(() => page.window.log.length === 2)
+  assert.deepEqual(page.window.log.splice(0), ['close', 'sign-in'])
+  for (const [state, button, operation] of [['locked', '重新打开', 'desktop/relaunch'], ['replaced', '重新连接', 'desktop/remote/retry'], ['failed', '重新连接', 'desktop/remote/retry']]) {
+    page.tell({ enabled: true, signedIn: true, state })
+    await page.until(() => page.document.querySelector('[role=alert]')?.textContent === labels.zh.problems[state][0])
+    page.sent.length = 0
+    page.button(button).click()
+    await page.until(() => page.sent.some(([sent]) => sent === operation))
+    await delay(20)
+  }
+  page.tell({ state: 'offline' })
+  await page.until(() => /连不上 Vora，正在自动重试/.test(page.text()) && !page.document.querySelector('[role=alert]'))
+  page.tell({ state: 'online', openAtLogin: true, loginBlocked: true })
+  await page.until(() => page.button('打开系统设置'))
+  page.button('打开系统设置').click()
+  await page.until(() => page.sent.some(([operation]) => operation === 'desktop/remote/login-settings'))
+})
+
+test('A setting the system refuses goes back, with the reason', async t => {
+  const page = await open(t, {}, [], { 'desktop/remote/set': 'login-item-refused' })
+  page.toggle('openAtLogin').click()
+  await page.until(() => page.window.log.length)
+  assert.deepEqual(page.window.log, ['系统没有接受这项设置，请稍后重试'])
+  assert.equal(page.toggle('openAtLogin').getAttribute('aria-checked'), 'false')
+})
+
+test('Words for when a phone was there, and which problem comes first', () => {
+  const now = new Date(2026, 11, 24, 12).getTime()
+  const seen = at => lastSeen(labels.zh, strings.zh, at, now)
+  assert.deepEqual([seen(now), seen(now - 5 * 60_000), seen(new Date(2026, 9, 3).getTime()), seen(0)], ['刚刚在线', '上次在线 5 分钟前', '上次在线 10/3', ''])
+  assert.equal(problemOf({ state: 'off', signedIn: false }, true), 'sign-in-again')
+  assert.equal(problemOf({ state: 'sign-in', signedIn: true }, true), 'sign-in-again')
+  assert.equal(problemOf({ state: 'sign-in', signedIn: false }, false), 'sign-in')
+  assert.equal(problemOf({ state: 'connecting', signedIn: true }, true), null)
+  assert.deepEqual(Object.keys(labels.en.problems), Object.keys(labels.zh.problems))
+})

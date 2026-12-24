@@ -4,7 +4,8 @@
 // fold into one 工作过程 item. A decision the user made for a call still in
 // flight (a refusal, an answer) belongs to that work item but stays visible
 // under its header. An approval the user granted says nothing the call it let
-// through does not show, so the work item counts its row and shows no line.
+// through does not show, so the work item counts its row and shows no line,
+// unless it was granted on a phone: the user here has not seen it happen.
 // What the host noted (stops, errors, rebuilt contexts) stands alone. Every item lists the seqs it shows, and items and their seqs
 // keep the stored order, so the chat accounts for every row in order.
 const WORK_ROLES = new Set(['thinking', 'tool_use', 'tool_result', 'plan'])
@@ -15,7 +16,7 @@ export function buildTimeline(messages) {
   const items = []
   let work = null
   for (const message of messages) {
-    if (work && message.role === 'approval' && message.content.outcome === 'allowed') {
+    if (work && message.role === 'approval' && message.content.outcome === 'allowed' && !message.content.by) {
       work.seqs.push(message.seq)
       continue
     }
