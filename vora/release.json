@@ -1,5 +1,5 @@
 {
-  "version": "0.1.9",
+  "version": "0.1.10",
   "minimumVersion": "0.1.7",
   "upstream": {
     "tag": "dsh-v0.2.2-rc.5",
