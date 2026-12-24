@@ -1,5 +1,5 @@
 /* One thing at a time over the whole window (DESIGN.md §7.7). */
-.vora-viewer { position:fixed; inset:0; z-index:var(--vora-z-modal); display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:var(--vora-band,50px) minmax(0,1fr); color:var(--vora-ink); outline:0; -webkit-app-region:no-drag }
+.vora-viewer { position:fixed; inset:0; z-index:var(--vora-z-modal); display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:var(--vora-band,50px) minmax(0,1fr); color:var(--vora-ink); outline:0 }
 .vora-viewer[data-leaving] > :not(.vora-viewer-stage) { opacity:0 }
 .vora-viewer > header { display:flex; align-items:center; gap:8px; padding:0 12px 0 20px }
 .vora-viewer h2 { flex:1; min-width:0; margin:0; overflow:hidden; font-size:var(--vora-text); font-weight:500; text-overflow:ellipsis; white-space:nowrap }

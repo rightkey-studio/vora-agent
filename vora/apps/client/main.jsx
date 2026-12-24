@@ -33,6 +33,7 @@ import { strings } from './locale.mjs'
 import { timeAgo } from './time.mjs'
 import canvas from 'vora-canvas'
 import './shell.css'
+import './window.css'
 
 // Only the canvas mode puts something beside the page.
 const Area = canvas?.Area ?? (({ children }) => children)

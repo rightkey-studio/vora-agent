@@ -27,13 +27,11 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
 :root[data-mac-desktop] .app-shell { --nav-button-end:116px }
 :root[data-mac-desktop][data-fullscreen] .app-shell { --nav-button-end:36px }
 :root[data-mac-desktop] .rail-top, :root[data-mac-desktop] .is-collapsed .rail-top { left:calc(var(--nav-button-end) - 28px) }
-:root[data-mac-desktop] :is(.rail-top,.task-heading,.content-band) { -webkit-app-region:drag }
-:root[data-mac-desktop] :is(button,input,textarea,select,a,[role=button],.vora-scrim,.vora-dialog) { -webkit-app-region:no-drag }
-/* The navigation button sits over the stage once the rail is gone; Electron applies app regions in DOM order, so the later drag heading must start after it. */
+/* The navigation button sits over the stage once the rail is gone; the heading starts after it. */
 :root:is([data-mac-desktop],[data-windows-titlebar]) .is-collapsed .task-heading { margin-left:calc(var(--nav-button-end) - 6px); padding-left:18px }
 :root:is([data-mac-desktop],[data-windows-titlebar]) .is-collapsed:has(.task-holder[hidden],.task-holder[data-compact=true]) .app-stage:not([data-banded]) { padding-top:var(--vora-band) }
 :root:is([data-mac-desktop],[data-windows-titlebar]) .is-collapsed .app-stage[data-banded] > .content-page > .content-band { padding-left:calc(var(--nav-button-end) + 30px) }
-/* Windows frameless titlebar: shared 44px drag band with dynamic caption button inset (DESIGN.md §7.2). */
+/* Windows frameless titlebar: shared 44px band with dynamic caption button inset (DESIGN.md §7.2). */
 :root[data-windows-titlebar] body {
   --vora-band:44px;
   --vora-win-caption:max(0px,100vw - env(titlebar-area-x,0px) - env(titlebar-area-width,calc(100vw - 138px)));
@@ -42,8 +40,6 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
 :root[data-windows-titlebar] .side-rail { padding-top:var(--vora-band); gap:0 }
 :root[data-windows-titlebar] .app-shell { --nav-button-end:40px }
 :root[data-windows-titlebar] .rail-top, :root[data-windows-titlebar] .is-collapsed .rail-top { left:12px; top:8px }
-:root[data-windows-titlebar] :is(.rail-top,.task-heading,.content-band,[data-window-drag]) { -webkit-app-region:drag }
-:root[data-windows-titlebar] :is(button,input,textarea,select,a,[role=button],[role=tab],.vora-scrim,.vora-dialog) { -webkit-app-region:no-drag }
 :root[data-windows-titlebar] .app-stage[data-panel=true] .content-page,
 :root[data-windows-titlebar] .app-stage[data-split=true] .task-holder { --vora-win-caption:0px }
 :root[data-windows-titlebar] .task-heading { padding-right:calc(12px + var(--vora-win-caption)) }
@@ -223,7 +219,7 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
 .workspace-panel .panel-tools { right:4px }
 .rail-divider, .workspace-divider {
   width:9px; margin-left:-4px; position:relative; z-index:2; cursor:col-resize; touch-action:none;
-  -webkit-app-region:no-drag; user-select:none; outline:none;
+  user-select:none; outline:none;
 }
 /* The rail has no line of its own (§7): its handle shows only while pointed at or dragged. */
 .rail-divider { position:absolute; inset:var(--vora-band) auto 8px calc(var(--nav-width,280px) - 4px); margin:0 }

@@ -4,7 +4,7 @@
 .project-stage > [role=tabpanel] { flex:1; min-height:0; min-width:0; display:flex; flex-direction:column; overflow:auto }
 .project-tabs {
   display:flex; min-width:0; align-items:center; gap:3px; overflow-x:auto; scrollbar-width:none;
-  -webkit-app-region:no-drag; user-select:none; overscroll-behavior-x:contain;
+  user-select:none; overscroll-behavior-x:contain;
 }
 .workspace-tab { display:flex; align-items:center; flex:none; max-width:min(190px,100%); min-width:0; border-radius:9px; padding-right:4px; gap:1px }
 /* A tab added to the strip grows into place and pushes the new-tab button along; its page rises in. Switching tabs only fades. */

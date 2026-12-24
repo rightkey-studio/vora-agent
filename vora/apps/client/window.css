@@ -1,0 +1,21 @@
+/* The window is moved, and zoomed by a double click, from anywhere in its top band (DESIGN.md §7.1).
+   Electron composes app regions from element boxes in document order and ignores stacking, clipping and scrolling. So one
+   strip, the first element of the page, is what drags; the controls lying on it take their own boxes out again.
+   A control elsewhere must not declare a region: scrolled behind the band it would still cut a hole into it. */
+:root:is([data-mac-desktop],[data-windows-titlebar]) .window-band {
+  position:fixed; inset:0 0 auto; height:var(--vora-band); pointer-events:none; -webkit-app-region:drag;
+}
+:root:is([data-mac-desktop],[data-windows-titlebar]):not([data-vora-gate])
+  :is(.rail-top,.task-heading,.content-band,.panel-tools,[data-window-drag])
+  :is(button,a,input,textarea,select,summary,[role=button],[role=tab],[contenteditable=true],[tabindex="0"]),
+:root:is([data-mac-desktop],[data-windows-titlebar]):not([data-vora-gate]) :is(.back-link,.update-required,.workspace-divider),
+:root:is([data-mac-desktop],[data-windows-titlebar]) .vora-stage-dismiss { -webkit-app-region:no-drag }
+/* A row that scrolls sideways is taken out as the box it shows; its contents reach past that. */
+:root:is([data-mac-desktop],[data-windows-titlebar]):not([data-vora-gate]) :is(.mode-switch,.project-tabs,.canvas-industries) { -webkit-app-region:no-drag }
+:root:is([data-mac-desktop],[data-windows-titlebar]):not([data-vora-gate]) :is(.project-tabs,.canvas-industries) :is(*,[role=tab]) { -webkit-app-region:initial }
+/* Menus, dialogs and side sheets keep what they cover; the scrim beside them still moves the window. */
+:root:is([data-mac-desktop],[data-windows-titlebar]) :is([role=dialog]:not(.vora-stage),[role=alertdialog],[role=menu],[role=listbox],[data-radix-popper-content-wrapper],[data-sheet=true]) { -webkit-app-region:no-drag }
+:root:is([data-mac-desktop],[data-windows-titlebar]) :is([role=dialog]:not(.vora-stage),[role=alertdialog],[role=menu],[role=listbox],[data-radix-popper-content-wrapper],[data-sheet=true]) > * { -webkit-app-region:initial }
+/* The viewer covers the band and its controls, so its own header drags in their place. */
+:root:is([data-mac-desktop],[data-windows-titlebar]) .vora-viewer > header { -webkit-app-region:drag }
+:root:is([data-mac-desktop],[data-windows-titlebar]) .vora-viewer > header :is(button,a) { -webkit-app-region:no-drag }
