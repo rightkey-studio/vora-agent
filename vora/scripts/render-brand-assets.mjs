@@ -4,7 +4,9 @@
  *
  * Sources: brand/portrait.webp (hair breaks out of the circle), brand/portrait-round.webp (all inside the circle) and
  * packages/theme/wordmark.js. Outputs: the application icon, the Windows tray icon, the standalone wordmarks, the
- * new-conversation portrait, the round avatar and the default partner's embedded copy of it. Rerun after changing a source.
+ * new-conversation portrait, the round avatar, the default partner's embedded copy of it, and the repository's README
+ * icon and link preview (brand/readme; GitHub takes the preview by hand under Settings > Social preview). Rerun after
+ * changing a source.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -75,9 +77,21 @@ async function renderAppImages() {
   writeFileSync(GALLERY, source.replace(line, (_, head) => head + avatar.toString('base64')))
 }
 
+/** The repository front page: the icon above the README, and the 1280x640 picture GitHub shows for shared links. */
+async function renderRepository() {
+  const icon = sharp(brand('icon-1024.png')).extract({ left: 60, top: 60, width: 904, height: 904 })
+  await icon.clone().resize(320).webp({ quality: 90 }).toFile(brand('readme/icon.webp'))
+  const wordmark = await sharp(Buffer.from(wordmarkFile('light')), { density: 200 }).resize({ width: 560 }).toBuffer()
+  await sharp({ create: { width: 1280, height: 640, channels: 3, background: '#F4F6FB' } }).composite([
+    { input: await icon.clone().resize(400).toBuffer(), left: 110, top: 120 },
+    { input: wordmark, left: 590, top: 278 },
+  ]).png({ compressionLevel: 9 }).toFile(brand('readme/social-preview.png'))
+}
+
 await renderIcon()
 await renderTray()
 await renderAppImages()
+await renderRepository()
 writeFileSync(brand('wordmark.svg'), wordmarkFile('light') + '\n')
 writeFileSync(brand('wordmark-dark.svg'), wordmarkFile('dark') + '\n')
-console.log('brand assets: rendered the icon, tray, wordmarks, portrait and avatar')
+console.log('brand assets: rendered the icon, tray, wordmarks, portrait, avatar and repository images')

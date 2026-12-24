@@ -1,6 +1,6 @@
 # 上游改动登记
 
-本仓库是 DeepSeek Harness 的完整拷贝，`vora/`、`.github/README.md` 与 `.github/workflows/vora-*.yml` 之外的文件都属于上游。对上游文件的每一处改动都必须在下表登记，并在代码旁写 `VORA-PATCH(<id>)` 标记；二进制素材和删除的文件放不下标记，在「文件」列注明「（无标记）」。`node vora/scripts/check-upstream-changes.mjs` 核对三件事：每个标记都已登记，每个登记的 id 都还有标记或列出的文件，与基于的上游 tag 相比没有未登记的改动文件。
+本仓库是 DeepSeek Harness 的完整拷贝，`vora/`、`.github/README.md`、`.github/README.en.md` 与 `.github/workflows/vora-*.yml` 之外的文件都属于上游。对上游文件的每一处改动都必须在下表登记，并在代码旁写 `VORA-PATCH(<id>)` 标记；二进制素材和删除的文件放不下标记，在「文件」列注明「（无标记）」。`node vora/scripts/check-upstream-changes.mjs` 核对三件事：每个标记都已登记，每个登记的 id 都还有标记或列出的文件，与基于的上游 tag 相比没有未登记的改动文件。
 
 合并上游新版本时按本表逐条核对；冲突只应出现在这些位置。独立客户端迁移（M6）完成后，旧版 Desktop 外壳、预装解析补丁和官方 Client UI 相关的 22 条上游改动均已核销还原，仅保留以下仓库级改动。
 

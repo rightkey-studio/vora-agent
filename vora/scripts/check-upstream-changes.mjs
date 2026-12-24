@@ -11,7 +11,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
-const OWNED = [/^vora\//u, /^\.github\/README\.md$/u, /^\.github\/workflows\/vora-[^/]+\.yml$/u, /^\.github\/release\.yml$/u]
+const OWNED = [/^vora\//u, /^\.github\/README(\.en)?\.md$/u, /^\.github\/workflows\/vora-[^/]+\.yml$/u, /^\.github\/release\.yml$/u]
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
 
 const { upstream } = JSON.parse(readFileSync(join(ROOT, 'vora', 'release.json'), 'utf8'))
