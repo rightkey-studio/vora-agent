@@ -66,7 +66,7 @@ function setup(t) {
     projects: { list: () => [{ id: 's', name: 'site', path: site }, { id: 'n', name: 'notes', path: notes }] }, report: error => { throw error },
   })
   const memory = () => ({ read: () => ({ favorites: [], recents: [] }), noteChosen() {}, setFavorite() {} })
-  const settings = new PartnerSettings({ registry, conductor, picks: memory(), defaultChoice: { read: () => null, write() {} } })
+  const settings = new PartnerSettings({ registry, conductor, picks: memory(), defaultChoice: { read: () => null, write() {} }, lastChoice: { read: () => ({ model: null, permission: null }), noteModel() {}, notePermission() {} } })
   const feed = new PartnerFeed(conductor)
   const rpc = createPartnerRpc({ registry, conductor, settings, feed, suggestions: {}, engines: {} })
   t.after(async () => { feed.close(); await conductor.close(); registry.close() })

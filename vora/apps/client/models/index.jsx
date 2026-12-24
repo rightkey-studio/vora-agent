@@ -15,8 +15,8 @@ import './models.css'
 
 const labels = {
   zh: {
-    model: '默认模型', modelHint: '新对话默认使用', modelFrom: name => `新对话默认使用，来自${/^[a-z]/iu.test(name) ? ' ' : ''}${name}`, choose: '选择模型', noModel: '暂无可用模型',
-    thisModel: '这个模型', modelAway: (name, now) => `${name}${/[a-z0-9]$/iu.test(name) ? ' ' : ''}现在不可用，${now ? `新对话先用 ${now}` : '请换一个模型'}`, modelFailed: '没有读到可用的模型',
+    model: '默认模型', modelHint: '新对话沿用上次选的模型，没选过时用它', modelFrom: name => `新对话沿用上次选的模型，没选过时用它，来自${/^[a-z]/iu.test(name) ? ' ' : ''}${name}`, choose: '选择模型', noModel: '暂无可用模型',
+    thisModel: '这个模型', modelAway: (name, now) => `${name}${/[a-z0-9]$/iu.test(name) ? ' ' : ''}现在不可用，${now ? `先用 ${now}` : '请换一个模型'}`, modelFailed: '没有读到可用的模型',
     accounts: '账号', accountsHint: '登录后即可使用，由内置的 DSH 引擎运行',
     keys: 'API 密钥', keysHint: '费用由提供商收取，由内置的 DSH 引擎运行', add: '添加',
     engines: '本机应用', enginesHint: '使用本机已安装并登录的应用，额度来自它们自己的套餐',
@@ -31,8 +31,8 @@ const labels = {
     error: '操作失败，请重试', invalid: '填写的内容未通过检查，请核对后重试', conflict: '配置已在别处更改，请重新读取', engine: '操作失败，请重试',
   },
   en: {
-    model: 'Default model', modelHint: 'Used by new tasks', modelFrom: name => `Used by new tasks, from ${name}`, choose: 'Choose a model', noModel: 'No models available',
-    thisModel: 'This model', modelAway: (name, now) => now ? `${name} is unavailable. New chats use ${now} for now` : `${name} is unavailable. Choose another model`, modelFailed: 'The available models could not be read',
+    model: 'Default model', modelHint: 'New chats keep the model you last chose, or use this one', modelFrom: name => `New chats keep the model you last chose, or use this one from ${name}`, choose: 'Choose a model', noModel: 'No models available',
+    thisModel: 'This model', modelAway: (name, now) => now ? `${name} is unavailable. Using ${now} for now` : `${name} is unavailable. Choose another model`, modelFailed: 'The available models could not be read',
     accounts: 'Accounts', accountsHint: 'Ready after signing in, run by the built-in DSH engine',
     keys: 'API keys', keysHint: 'Billed by each provider, run by the built-in DSH engine', add: 'Add',
     engines: 'Local apps', enginesHint: 'Apps installed and signed in on this computer, using their own plans',

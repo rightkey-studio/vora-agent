@@ -99,6 +99,7 @@ export async function settingsRuntime(root) {
   const { PartnerSettings } = await import('../packages/partners/core/engine/settings.js')
   const { ModelPicks } = await import('../packages/partners/core/engine/model-picks.js')
   const { DefaultModelChoice } = await import('../packages/partners/core/engine/default-model.js')
+  const { LastChoice } = await import('../packages/partners/core/engine/last-choice.js')
   const { createPartnerRpc } = await import('../packages/partners/partner-rpc.js')
   const registry = new PartnerRegistry(root)
   const engine = scriptedEngine()
@@ -113,7 +114,7 @@ export async function settingsRuntime(root) {
     projects: { list: () => registered }, connectors,
   })
   const feed = new PartnerFeed(conductor, { holdMs: 40 })
-  const settings = new PartnerSettings({ registry, conductor, picks: new ModelPicks(join(registry.root, 'model-picks.json')), defaultChoice: new DefaultModelChoice(join(registry.root, 'default-model.json')) })
+  const settings = new PartnerSettings({ registry, conductor, picks: new ModelPicks(join(registry.root, 'model-picks.json')), defaultChoice: new DefaultModelChoice(join(registry.root, 'default-model.json')), lastChoice: new LastChoice(join(registry.root, 'last-choice.json')) })
   // A stand-in for the runtime's engines (check-partner-codex-switch covers the real one): `codex` is the card's status, set by the check.
   const CODEX_PROGRAM = '/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex'
   const signedIn = { type: 'chatgpt', email: 'hx@example.invalid', plan: 'plus' }

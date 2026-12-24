@@ -23,15 +23,17 @@ export class PartnerSettings {
    *   the engines the host knows but cannot run now, each as a catalog failure with the reason in
    *   words for the user; the host may look for them again first.
    * @param {import('./model-picks.js').ModelPicks} options.picks - the starred and recently chosen models, shared by every partner.
-   * @param {import('./default-model.js').DefaultModelChoice} options.defaultChoice - the model the user chose for new tasks.
+   * @param {import('./default-model.js').DefaultModelChoice} options.defaultChoice - the model the user chose in the settings, for what has none of its own.
+   * @param {import('./last-choice.js').LastChoice} options.lastChoice - what the user last chose in a conversation, for the next new one.
    * @param {((image: { mediaType: string, data: string }) => Promise<{ mediaType: string, data: string }>) | null} [options.fitImage] -
    *   re-encodes a picture smaller for the host; without it a picture over the avatar limit is refused.
    */
-  constructor({ registry, conductor, picks, defaultChoice, absentEngines = () => [], fitImage = null }) {
+  constructor({ registry, conductor, picks, defaultChoice, lastChoice, absentEngines = () => [], fitImage = null }) {
     this.registry = registry
     this.conductor = conductor
     this.picks = picks
     this.defaultChoice = defaultChoice
+    this.lastChoice = lastChoice
     this.absentEngines = absentEngines
     this.fitImage = fitImage
     conductor.attachSettings(this)
@@ -195,7 +197,7 @@ export class PartnerSettings {
     }
   }
 
-  // The model new tasks take: the one the user chose while its source lists it, else the first an engine can run now,
+  // The model whatever has none of its own takes: the one the user chose in the settings while its source lists it, else the first an engine can run now,
   // the default engine asked first and the others only when needed. An engine's own default comes before the rest of its
   // list. `current` is null when no engine has a model. The engine is told, so a session that names no model runs on
   // the same one.
@@ -225,26 +227,53 @@ export class PartnerSettings {
     try { await this.conductor.engine(engine).setDefaultModel?.({ provider, model }) } catch (error) { this.conductor.report(error, '保存默认模型失败') }
   }
 
-  // Only a model its engine lists now can be chosen.
+  // Only a model its engine lists now can be chosen. It is also the user's latest choice, so new conversations take it.
   async chooseDefaultModel({ engine, provider, model }) {
     const { sources } = await this.conductor.engine(engine).catalog()
     if (!sources.find(row => row.id === provider)?.models.some(row => row.id === model)) throw new PartnerError('invalid-route', '这个模型当前不可用')
     this.defaultChoice.write({ engine, provider, model })
+    this.lastChoice.noteModel({ engine, provider, model })
     return this.defaultModel()
   }
 
-  // The route a new conversation nobody chose a model for starts on; it names no model, so it follows the default
-  // until the user chooses one. The default engine when none can run one.
-  async startRoute(chatId) {
-    const { current } = await this.defaultModel()
-    return this.baseRoute(chatId, current?.engine ?? this.conductor.defaultRoute.engine)
+  // The route a new conversation starts on: what the user last chose, by name, so a later choice elsewhere leaves it
+  // alone. While no engine lists that model, or before the first choice, it names none and follows the default model;
+  // the choice is kept, so the next new conversation takes it again once its source is back.
+  async startRoute() {
+    const { model: chosen } = this.lastChoice.read()
+    const engine = chosen && this.conductor.engines.get(chosen.engine)
+    const { sources } = engine ? await this.listing(engine) : { sources: [] }
+    if (sources.find(row => row.id === chosen?.provider)?.models.some(row => row.id === chosen.model)) {
+      const { reasoningEffort, ...model } = chosen
+      const route = { ...this.newRoute(engine.id), ...model }
+      // An effort the model no longer has gives way to the model's own default.
+      const efforts = reasoningEffort ? await engine.describeModel(route).then(({ efforts }) => efforts, () => []) : []
+      return this.startPermission(efforts.some(row => row.id === reasoningEffort) ? { ...route, reasoningEffort } : route)
+    }
+    const { current: fallback } = await this.defaultModel()
+    return this.startPermission(this.newRoute(fallback?.engine ?? this.conductor.defaultRoute.engine))
   }
 
-  // A draft moved to one engine takes the model it starts on by name, so it no longer follows the default model.
+  // A new conversation also asks as much, or as little, as the user last chose, where its engine offers that.
+  async startPermission({ permission: _previous, ...route }) {
+    const { permission } = this.lastChoice.read()
+    if (!permission || permission === PERMISSION_ASK) return route
+    const offered = await this.conductor.engines.get(route.engine)?.permissionModes().catch(() => []) ?? []
+    return offered.includes(permission) ? { ...route, permission } : route
+  }
+
+  // A draft moved to one engine takes the model it starts on by name; that is a choice like any other.
   async engineRoute(chatId, engineId) {
     const { sources, fallback } = await this.listing(this.conductor.engine(engineId))
     const listed = fallback && sources.find(row => row.id === fallback.provider)?.models.some(row => row.id === fallback.model)
-    return { ...this.baseRoute(chatId, engineId), ...(listed ? { provider: fallback.provider, model: fallback.model } : {}) }
+    if (!listed) return this.baseRoute(chatId, engineId)
+    this.lastChoice.noteModel({ engine: engineId, ...fallback })
+    return this.startPermission({ ...this.newRoute(engineId), provider: fallback.provider, model: fallback.model })
+  }
+
+  // A conversation nobody has written to yet.
+  isDraft(chatId) {
+    return this.registry.isTask(chatId) && this.conductor.latestSeq(chatId) === null
   }
 
   // The engine a model is chosen on: the one named, else that of the route the next input goes to.
@@ -292,12 +321,15 @@ export class PartnerSettings {
   // A model of another engine is a switch, made when the next input goes.
   async setModel(chatId, { engine: engineId, provider, model, reasoningEffort }) {
     const engine = this.targetEngine(chatId, engineId)
-    const { reasoningEffort: _previous, ...base } = this.baseRoute(chatId, engine.id)
+    const { reasoningEffort: _previous, ...kept } = this.baseRoute(chatId, engine.id)
+    // Another engine asks for everything again, except in a new conversation, which has the user's latest mode.
+    const base = this.isDraft(chatId) ? await this.startPermission(kept) : kept
     const { route, fallback, entry, effort } = await this.offeredRoute(base, { provider, model, reasoningEffort })
     // A session that names no model answers with the engine's default; choosing that one changes nothing it says (B-009).
     const running = !base.model && !base.reasoningEffort && reasoningEffort === undefined && fallback?.provider === provider && fallback?.model === model
     const view = await this.applyRoute(chatId, route, { modelName: entry.name, effortName: effort?.name, running })
     this.picks.noteChosen({ engine: engine.id, provider, model })
+    if (this.registry.isTask(chatId)) this.lastChoice.noteModel(route)
     return view
   }
 
@@ -341,6 +373,7 @@ export class PartnerSettings {
     if (!(await engine.permissionModes()).includes(mode)) throw new PartnerError('invalid-route', '这种审批方式当前不可用')
     const { permission: _previous, ...base } = route
     const view = await this.applyRoute(chatId, mode === PERMISSION_ASK ? base : { ...base, permission: mode })
+    if (this.registry.isTask(chatId)) this.lastChoice.notePermission(mode)
     return { ...view, permissionModes: await this.permissionModes(view.route) }
   }
 
@@ -487,14 +520,14 @@ export class PartnerSettings {
   }
 
   // Gives a project task to a partner, which answers with the model it has in its own chat, or back to the plain Agent
-  // (null), which takes the default one in a task nobody has written to. The model in use stays where there is no such
+  // (null), which starts like a new conversation in a task nobody has written to. The model in use stays where there is no such
   // model: a partner nobody chose one for, a conversation given back. The approval mode is the task's own: choosing who
   // works never widens it.
   async assign(taskId, partnerId) {
     if (partnerId !== null) this.conductor.sessionOf(partnerId)
     const { route: current } = this.routeView(taskId)
     const own = partnerId !== null ? this.routeView(partnerId).route : null
-    const { permission: _own, ...route } = own?.model ? own : own || this.registry.messages(taskId).length ? current : this.newRoute((await this.defaultModel()).current?.engine ?? this.conductor.defaultRoute.engine)
+    const { permission: _own, ...route } = own?.model ? own : own || !this.isDraft(taskId) ? current : await this.startRoute()
     await this.conductor.assign(taskId, partnerId, { ...route, ...(current.permission ? { permission: current.permission } : {}) })
     if (partnerId !== null) this.projectsChanged([partnerId])
   }

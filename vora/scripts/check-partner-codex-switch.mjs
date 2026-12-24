@@ -473,9 +473,10 @@ async function host(root) {
     assert.throws(() => readdirSync(taskFiles), { code: 'ENOENT' })
     assert.deepEqual(readdirSync(projectDir), projectBefore, 'deleting the task leaves the project as it was')
 
-    // A dialogue task: no folder, on the default engine (DSH), working in a directory of the plugin's own that goes
-    // with it.
-    const dialogue = await rpc('tasks/draft', {})
+    // A dialogue task: no folder, on DSH, working in a directory of the plugin's own that goes with it. Codex, the
+    // last engine chosen above, is what it would start on.
+    assert.equal((await rpc('tasks/draft', {})).engine.id, 'codex')
+    const dialogue = await rpc('tasks/draft', { engine: 'dsh' })
     assert.deepEqual([dialogue.kind, dialogue.project, dialogue.engine.id], ['dialogue', null, 'dsh'])
     const dialogueEvents = []
     conductor.subscribe(dialogue.id, event => dialogueEvents.push(event))
