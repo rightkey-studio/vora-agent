@@ -6,44 +6,43 @@ import { PartnerAvatar } from '../../../packages/partners/ui/avatars.js'
 import './crew.css'
 
 const copy = {
-  zh: { give: '交给伙伴', to: '交给', linking: '选中后关联到项目', create: '新建伙伴…' },
-  en: { give: 'Hand over to', to: 'Hand to', linking: 'Joins the project when chosen', create: 'New partner…' },
+  zh: { give: '关联伙伴', none: '未关联伙伴', linking: '选中后加入项目', create: '新建伙伴…' },
+  en: { give: 'Link a partner', none: 'No partner', linking: 'Joins the project when chosen', create: 'New partner…' },
 }
 
-/** @param {object} props `partner` is null for the plain Agent. */
+/** @param {object} props `partner` is null for a conversation of nobody's, which has the icon it has in the sidebar. */
 export function CrewFace({ partner }) {
   return partner ? <PartnerAvatar partner={partner} />
-    : <span className="dshp-assistant-avatar crew-agent" aria-hidden="true"><Icon name="aiChip" size={14} absoluteStrokeWidth={false} /></span>
+    : <span className="dshp-assistant-avatar crew-none" aria-hidden="true"><Icon name="message" size={14} absoluteStrokeWidth={false} /></span>
 }
 
 // `partners` is everyone, `linked` those of this project, `current` who does the task now. Someone who does not work in
-// the project joins it by being chosen, which the title of their group says. `agent` false leaves out the plain Agent.
-function crewItems({ lang, partners, linked, current, onChoose, onCreate, agent = true }) {
+// the project joins it by being chosen, which the title of their group says. `none` false leaves out having no partner.
+function crewItems({ lang, partners, linked, current, onChoose, onCreate, none = true }) {
   const t = copy[lang] ?? copy.zh
   const row = partner => {
     const id = partner?.id ?? null
     const checked = id === (current?.id ?? null)
-    return { id: 'crew-' + (id ?? 'agent'), label: partner?.name ?? 'Agent', note: partner?.description, icon: <CrewFace partner={partner} />,
+    return { id: 'crew-' + (id ?? 'none'), label: partner?.name ?? t.none, note: partner?.description, icon: <CrewFace partner={partner} />,
       checked, onSelect: () => { if (!checked) onChoose(id) } }
   }
   const mine = partners.filter(partner => linked.some(item => item.id === partner.id))
   const others = partners.filter(partner => !mine.includes(partner))
-  return [...(agent ? [row(null)] : []), ...mine.map(row),
+  return [...(none ? [row(null)] : []), ...mine.map(row),
     ...(others.length ? [{ separator: true }, { heading: t.linking }, ...others.map(row)] : []),
     ...(onCreate ? [{ separator: true }, { label: t.create, icon: 'plus', onSelect: onCreate }] : [])]
 }
 
-/** The entry of a task's menu that hands it over. */
+/** The entry of a task's menu that links a partner to it. */
 export const crewMenu = props => ({ label: (copy[props.lang] ?? copy.zh).give, className: 'crew-menu', items: crewItems(props) })
 
-/** The choice on a new conversation, above its composer. `side` is where its menu opens. */
+/** The choice on a new conversation, above its composer: a partner shows as a face, whose name the page has already. `side` is where its menu opens. */
 export function CrewPicker({ id = 'crew', disabled, side = 'top', ...props }) {
   const { lang, current } = props
   const t = copy[lang] ?? copy.zh
-  const name = current?.name ?? 'Agent'
-  return <Menu side={side} align="end" className="crew-menu" items={crewItems(props)} trigger={
-    <Button id={id} size="sm" variant="ghost" className="task-choice task-crew" aria-label={t.to + ' ' + name} disabled={disabled}>
-      <em>{t.to}</em><CrewFace partner={current} /><span>{name}</span><Icon name="chevronDown" size={12} absoluteStrokeWidth={false} />
+  return <Menu side={side} align="end" className="crew-menu" items={crewItems(props)} tooltip={current?.name} trigger={
+    <Button id={id} size="sm" variant="ghost" className="task-choice task-crew" aria-label={current ? t.give + (lang === 'en' ? ': ' : '：') + current.name : t.none} disabled={disabled}>
+      {current ? <CrewFace partner={current} /> : <span>{t.none}</span>}<Icon name="chevronDown" size={12} absoluteStrokeWidth={false} />
     </Button>} />
 }
 

@@ -30,7 +30,7 @@
 .task-desk { display: none; }
 @media (min-height: 761px) {
   .task-hero:has(.task-desk) { padding-bottom: 352px; }
-  .task-brand:has(> .task-desk) { --task-desk-h: clamp(200px, calc(100dvh - 565px), 380px); flex-direction: column; gap: 0; }
+  .task-brand:has(> .task-desk) { --task-desk-h: clamp(224px, calc(100dvh - 530px), 420px); flex-direction: column; gap: 0; }
   /* The drawing ends at its left and lower edges, so both dissolve; the wordmark stands on the lower one. */
   .task-desk {
     position: relative; display: block; flex: none; height: var(--task-desk-h); aspect-ratio: 1752 / 2206; pointer-events: none;
@@ -41,10 +41,12 @@
   .task-desk + .task-lockup { position: relative; margin-top: calc(var(--task-desk-h) * -.05); }
   .task-desk + .task-lockup > .task-portrait { display: none; }
 }
-.task-hero .task-brand { width: 100%; justify-content: center; }
+.task-hero .task-brand { width: 100%; justify-content: center; margin-bottom: 20px; }
+.task-greeting { max-width: 100%; min-height: 1.5em; margin: 0; color: var(--vora-ink); font-size: var(--vora-title); font-weight: 500; line-height: 1.5; text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+.task-greeting > span { animation: vora-fade var(--vora-panel-in); }
 .task-dock .vora-hero-start { top: auto; bottom: calc(100% + 16px); left: var(--task-gutter); right: var(--task-gutter); }
 @media (max-height: 760px) { .task-dock .vora-hero-start { display: none; } }
-/* The tray is a strip behind the composer's top edge: the composer keeps its own shape in both modes. */
+/* The tray is a strip behind the composer's top edge: the composer keeps its own shape. */
 .task-entry { position: relative; }
 .task-entry[data-tray=true]::before {
   content: ""; position: absolute; inset: 0 0 auto; height: calc(40px + var(--vora-radius-composer)); border: 1px solid var(--vora-edge-float); border-bottom: 0;

@@ -4,7 +4,7 @@ import { nativeMenuShortcut, shortcutLabel } from './general/preferences.mjs'
 import { Examples, modelSession } from './account/index.jsx'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Button, Composer, Menu, ScrollArea, Segmented, Tooltip, WorkingLamp } from '../../packages/ui/index.jsx'
+import { Button, Composer, Menu, ScrollArea, Tooltip, WorkingLamp } from '../../packages/ui/index.jsx'
 import { Icon } from '../../packages/icons/index.jsx'
 import { AddPicker, ModelControls, SuggestingInput, commandOf } from '../../packages/partners/ui/composer-tools.js'
 import { AvatarCache, PartnerAvatar, createAvatarCache } from '../../packages/partners/ui/avatars.js'
@@ -24,6 +24,7 @@ import portrait from '../../packages/theme/assets/brand/vora-agent-portrait.webp
 import { mountDesk } from '../../packages/theme/live2d/figure.js'
 import { WORDMARK } from '../../packages/theme/wordmark.js'
 import { CrewBadge, CrewHero, CrewPicker, crewMenu } from './partners/crew.jsx'
+import { Greeting } from './greeting.mjs'
 import './task.css'
 
 const labels = {
@@ -39,12 +40,12 @@ const labels = {
     confirmChange: '确认更改', cancel: '取消', expand: '放大输入框', shrink: '缩小输入框',
     fullWarning: '完全访问可修改任意文件并联网执行命令，后续操作将无需审批。', switchEngine: '切换引擎会新开一段底层会话，仅带入最近的对话及摘要。',
     connecting: '正在连接', ready: '已连接', offline: '连接中断，正在恢复', create: '新对话',
-    placeholder: name => '给 ' + name + ' 发消息', meanwhile: '继续聊天，不影响后台任务', empty: name => '和 ' + name + ' 说点什么吧',
+    placeholder: name => name ? '给 ' + name + ' 发消息' : '发消息', meanwhile: '继续聊天，不影响后台任务', empty: name => '和 ' + name + ' 说点什么吧',
     send: '发送', stop: '停止', reject: '拒绝', allow: '批准', confirm: '需要批准',
     messages: '对话消息',
     unknown: '正在确认消息是否送达', undelivered: '消息未送达，请重新发送', queued: '消息已排队',
     failed: '操作未完成，请检查连接后重试', conflict: '草稿已更改，请核对后重试',
-    dialogue: '对话', project: '项目', mode: '工作方式', newProject: '新建项目…', attach: '添加附件', remove: '移除', model: '选择模型', effort: '思考档位',
+    noProject: '不在项目中', newProject: '新建项目…', attach: '添加附件', remove: '移除', model: '选择模型', effort: '思考档位',
     ask: '请求批准', auto: '帮我批准', full: '完全访问', work: '工作过程', interrupted: '已停止',
     tool: '工具', notice: '任务状态已更新', tooLarge: '附件过大，请选择较小的文件',
   },
@@ -59,12 +60,12 @@ const labels = {
     confirmChange: 'Confirm change', cancel: 'Cancel', expand: 'Expand input', shrink: 'Collapse input',
     fullWarning: 'Full access allows file changes and network commands without approval.', switchEngine: 'Switching engines creates a new session with recent messages and a summary.',
     connecting: 'Connecting', ready: 'Connected', offline: 'Reconnecting', create: 'New chat',
-    placeholder: name => 'Message ' + name, meanwhile: 'Keep chatting, the background task goes on', empty: name => 'Say something to ' + name,
+    placeholder: name => name ? 'Message ' + name : 'Message', meanwhile: 'Keep chatting, the background task goes on', empty: name => 'Say something to ' + name,
     send: 'Send', stop: 'Stop', reject: 'Reject', allow: 'Allow', confirm: 'Allow this action?',
     messages: 'Task messages',
     unknown: 'Checking whether the message arrived', undelivered: 'Message not delivered. Send it again.', queued: 'Message queued',
     failed: 'Check the connection and try again.', conflict: 'Draft changed. Review and try again.',
-    dialogue: 'Chat', project: 'Project', mode: 'Work in', newProject: 'New project…', attach: 'Add attachment', remove: 'Remove', model: 'Select model', effort: 'Reasoning effort',
+    noProject: 'No project', newProject: 'New project…', attach: 'Add attachment', remove: 'Remove', model: 'Select model', effort: 'Reasoning effort',
     ask: 'Ask first', auto: 'Auto review', full: 'Full access', work: 'Work details', interrupted: 'Stopped',
     tool: 'Tool', notice: 'Task updated', tooLarge: 'Choose a smaller file.',
   },
@@ -171,11 +172,11 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
   const act = (method, payload) => run('act', method, payload)
   const disabled = !ready || sending || ['holding', 'saving', 'sending'].includes(edit?.phase)
   const locked = disabled || unknown
-  // Who does a project task; null while the plain Agent does.
+  // The partner linked to a project task.
   const worker = chat?.task?.partner ?? null
   const paused = (chat?.partner ?? worker)?.status === 'paused'
   const engineOff = subject?.engine?.available === false
-  const name = chat?.partner?.name || worker?.name || (compact ? 'Vora' : 'Agent')
+  const name = chat?.partner?.name || worker?.name || (compact ? 'Vora' : '')
   const title = chat?.partner?.name || chat?.task?.title || (compact ? 'Vora' : t.create)
   const answer = decision => run('respond', interaction, { decision })
   const modify = patch => commands.current.modify(patch)
@@ -217,19 +218,9 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
     })
   }
   const draftProject = chat?.task?.project
-  useEffect(() => {
-    if (starting && draftProject) localStorage.setItem('draftProject', draftProject.id)
-  }, [starting, draftProject?.id])
   // A partner's models are its own, not this chat's: they are chosen in its settings.
   const choosePartnerModel = () => setDialog({ action: 'manage', partnerId: id, page: 'model' })
   const createProject = () => window.dispatchEvent(new Event('vora:create-project'))
-  // Project mode opens where the last new conversation worked; with no project yet, it starts by making one.
-  function startInProject() {
-    const projects = view.projects ?? []
-    const last = projects.find(item => item.id === localStorage.getItem('draftProject')) ?? projects[0]
-    if (last) startIn({ projectId: last.id })
-    else createProject()
-  }
   // What is typed so far follows the choice of where to work; a change that does not happen puts it back.
   function startIn(destination) {
     const session = commands.current
@@ -313,9 +304,7 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
         </ScrollArea>
         {starting && <div className="task-hero">
           {worker ? <CrewHero key={worker.id} partner={worker} /> : <Brand live={uncovered} typed={text} />}
-          <Segmented label={t.mode} disabled={disabled} value={draftProject ? 'project' : 'dialogue'}
-            options={[{ value: 'dialogue', label: t.dialogue }, { value: 'project', label: t.project }]}
-            onValueChange={mode => mode === 'dialogue' ? startIn() : startInProject()} />
+          <Greeting lang={lang} />
         </div>}
         <div className="task-column task-dock">
           {tasks.length > 0 && <TaskPanel key={'tasks:' + id} work={tasks} transcript={preferences.transcript} lang={lang} onStop={workId => act('partners/work/stop', { workId })} />}
@@ -338,16 +327,19 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
             commands.current.save(prompt)
             input.current?.focus()
           }} />}
-          <div className="task-entry" data-tray={Boolean(starting && draftProject)}>
-          {starting && draftProject && <div className="task-tray">
-            <TaskMenu label={draftProject.name} icon="folder" disabled={disabled} items={[
-              ...(view.projects ?? []).map(item => ({ label: item.name, onSelect: () => startIn({ projectId: item.id }) })),
+          <div className="task-entry" data-tray={starting}>
+          {starting && <div className="task-tray">
+            <TaskMenu label={draftProject?.name ?? t.noProject} icon="folder" disabled={disabled} items={[
+              ...[null, ...(view.projects ?? [])].map(item => {
+                const checked = item?.id === draftProject?.id
+                return { label: item?.name ?? t.noProject, checked, onSelect: () => { if (!checked) startIn(item ? { projectId: item.id } : undefined) } }
+              }),
               { separator: true },
               { label: t.newProject, onSelect: createProject },
             ]} />
             {workspace && <Branch key={workspace.id} {...{ workspace, lang, disabled, notify }}
               dirty={edits && [...edits.values()].includes(workspace.id)} />}
-            <CrewPicker {...crew} disabled={disabled} />
+            {crew && <CrewPicker {...crew} disabled={disabled} />}
           </div>}
           <Composer id="draft" ref={input} value={text} disabled={locked} placeholder={tasks.length > 0 ? t.meanwhile : t.placeholder(name)}
             chatId={id} lang={lang} InputComponent={SuggestingInput} onMention={target => setMention({ id: Date.now(), target })} onNotice={notify}

@@ -275,9 +275,9 @@ function VoiceCallNote({ item, partnerName }) {
 // row, U-035), any other rebuild says why. A project task that changed hands
 // names who does it now, and why when the user did not choose.
 const CREW_CHANGES = {
-  chosen: ({ to }) => `已交给 ${to?.name ?? 'Agent'}`,
-  unlinked: ({ from }) => `${from.name} 已离开项目，之后由 Agent 回答`,
-  deleted: ({ from }) => `${from.name} 已删除，之后由 Agent 回答`,
+  chosen: ({ to }) => to ? `已关联 ${to.name}` : '已取消关联伙伴',
+  unlinked: ({ from }) => `${from.name} 已离开项目，对话不再关联伙伴`,
+  deleted: ({ from }) => `${from.name} 已删除，对话不再关联伙伴`,
 }
 // A line that names another conversation, which opens from there.
 function ChatLink({ chatId, title, onOpenChat }) {

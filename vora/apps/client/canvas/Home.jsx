@@ -273,7 +273,7 @@ export function Home({ lang, state, actions, visible, kept, go, openChat, manage
   const who = partner?.name ?? 'Agent'
   return <PortalContainer.Provider value={container}><TooltipProvider>
     <header className="content-band"><h1>{t.create}</h1>
-      {partner && <div className="canvas-band-end"><CrewPicker id="canvas-crew" lang={lang} side="bottom" agent={false} partners={crew.partners} linked={crew.partners} current={partner} disabled={sending}
+      {partner && <div className="canvas-band-end"><CrewPicker id="canvas-crew" lang={lang} side="bottom" none={false} partners={crew.partners} linked={crew.partners} current={partner} disabled={sending}
         onChoose={crew.choose} onCreate={() => manage({ createPartner: true })} /></div>}
     </header>
     <div ref={page} className="share-stage canvas-home" data-still={still() || undefined} onPointerMove={follow}
