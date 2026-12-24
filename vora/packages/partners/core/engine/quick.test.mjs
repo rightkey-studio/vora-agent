@@ -24,7 +24,7 @@ async function setup(t, { steer = true, enabled = true, quickTiming } = {}) {
     projects: { list: () => [] }, report: error => reports.push(error.code ?? error.message), quickTiming,
   })
   const picks = { read: () => ({ favorites: [], recents: [] }), noteChosen() {}, setFavorite() {} }
-  const settings = new PartnerSettings({ registry, conductor, picks, defaultChoice: { read: () => null, write() {} } })
+  const settings = new PartnerSettings({ registry, conductor, picks, defaultChoice: { read: () => null, write() {} }, lastChoice: { read: () => ({ model: null, permission: null }), noteModel() {}, notePermission() {} } })
   const feed = new PartnerFeed(conductor)
   const rpc = createPartnerRpc({ registry, conductor, settings, feed, suggestions: {}, engines: {} })
   t.after(async () => { feed.close(); await conductor.close(); registry.close(); rmSync(dir, { recursive: true, force: true }) })

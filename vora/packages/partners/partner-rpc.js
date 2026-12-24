@@ -274,8 +274,8 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     },
     // The new conversation's draft: a dialogue, or a task in one of the user's projects; the one already
     // there, else a new task on the default engine. It is listed once the user writes to it. `engine` moves the draft
-    // to that engine's default model, as choosing one of its models in the picker would, and it stays there. A draft
-    // nobody chose a model, an engine or a partner for follows the default model.
+    // to that engine's default model, as choosing one of its models in the picker would. A draft without a partner takes
+    // what the user last chose in any conversation (startRoute) each time it is opened.
     'tasks/draft': async payload => {
       const { projectId = null, engine } = fields('tasks/draft', payload, [], ['projectId', 'engine'])
       if (projectId !== null) {
@@ -288,8 +288,8 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       const draft = registry.taskDraft({ kind, projectId }) ?? registry.createTask({ kind, projectId, route: { engine: defaultEngine, ...(preset ? { preset } : {}) } })
       // An opened draft holds a move to another engine as its pending switch, so the route it goes to is what counts.
       const { route: current } = settings.routeView(draft.id)
-      const route = engine !== undefined ? await settings.engineRoute(draft.id, text(engine, 'engine ')) : current.model || draft.partnerId ? current : await settings.startRoute(draft.id)
-      if (['engine', 'provider', 'model'].some(key => route[key] !== current[key])) await conductor.changeRoute(draft.id, route, { running: true })
+      const route = engine !== undefined ? await settings.engineRoute(draft.id, text(engine, 'engine ')) : draft.partnerId ? current : await settings.startRoute()
+      if (['engine', 'provider', 'model', 'reasoningEffort', 'permission'].some(key => route[key] !== current[key])) await conductor.changeRoute(draft.id, route)
       return taskSummary(registry.task(draft.id))
     },
     // Who does a project task: a partner, or null for the plain Agent.

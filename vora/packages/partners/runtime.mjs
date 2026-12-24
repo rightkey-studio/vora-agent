@@ -10,6 +10,7 @@ import { CODEX_ENGINE_ID, CODEX_SOURCE, CodexEngine } from './core/codex/engine.
 import { PartnerConductor } from './core/engine/conductor.js'
 import { EngineConnection } from './core/engine/connection.js'
 import { DefaultModelChoice } from './core/engine/default-model.js'
+import { LastChoice } from './core/engine/last-choice.js'
 import { PartnerFeed } from './core/engine/feed.js'
 import { ModelPicks } from './core/engine/model-picks.js'
 import { ProductCapabilities } from './core/engine/products.js'
@@ -26,6 +27,7 @@ export const DEFAULT_ENGINE_ID = 'dsh'
 
 const MODEL_PICKS_FILE = 'model-picks.json'
 const DEFAULT_MODEL_FILE = 'default-model.json'
+const LAST_CHOICE_FILE = 'last-choice.json'
 const CODEX_CONNECTION_FILE = 'codex-connection.json'
 const ANTIGRAVITY_CONNECTION_FILE = 'antigravity-connection.json'
 const ANTIGRAVITY_DATA_DIR = 'antigravity'
@@ -367,6 +369,7 @@ export function createPartnersRuntime({
     conductor,
     picks: new ModelPicks(join(registry.root, MODEL_PICKS_FILE)),
     defaultChoice,
+    lastChoice: new LastChoice(join(registry.root, LAST_CHOICE_FILE)),
     absentEngines: () => [
       ...(conductor.engines.has(DEFAULT_ENGINE_ID) ? [] : [{ engine: DEFAULT_ENGINE_ID, id: DEFAULT_ENGINE_ID, name: 'DSH', code: 'unavailable', message: dshUnavailable() }]),
       ...codex.absent(),

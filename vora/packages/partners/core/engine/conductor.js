@@ -1486,7 +1486,8 @@ export class PartnerConductor {
   // `names` are the display names of the model and effort,
   // for the timeline's note that says who answers from now on (a host note:
   // handoffs and the model skip it); `names.running` says the model is the one
-  // the session already answers with, so there is nothing to note. Without a native session yet, the first
+  // the session already answers with, so there is nothing to note; nor is there in a task nobody has written to, which
+  // a note would turn from the new conversation's draft into a listed one. Without a native session yet, the first
   // start opens on whatever was chosen.
   async changeRoute(chatId, route, names = {}) {
     const next = storedRoute(route)
@@ -1506,10 +1507,11 @@ export class PartnerConductor {
     if ((next.preset ?? null) === (current.preset ?? null) || fresh) this.registry.setRoute(sessionId, next)
     else await this.rebuild(chatId, { reason: 'preset-change', route: next })
     const differs = keys => keys.some(key => (next[key] ?? null) !== (current[key] ?? null))
-    const model = !names.running && differs(['provider', 'model', 'reasoningEffort'])
+    const model = differs(['provider', 'model', 'reasoningEffort'])
     const permission = differs(['permission'])
-    if (model) this.noteModel(chatId, sessionId, next, names)
-    if (permission) this.notePermission(chatId, sessionId, next)
+    const draft = this.registry.isTask(sessionId) && this.latestSeq(sessionId) === null
+    if (model && !names.running && !draft) this.noteModel(chatId, sessionId, next, names)
+    if (permission && !draft) this.notePermission(chatId, sessionId, next)
     if (model || permission) this.liveOf(chatId)?.handle?.routeChanged?.()
   }
 

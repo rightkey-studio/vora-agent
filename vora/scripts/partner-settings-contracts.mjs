@@ -370,9 +370,10 @@ export async function checkSettingsContracts() {
     await rpc('partners/model/set', { chatId: draft.id, engine: other.id, provider: 'hx-source', model: 'hx-model-a' })
     engine.catalog = listing.default
     other.catalog = unlisted
-    assert.equal((await rpc('tasks/draft', {})).engine.id, other.id, 'a draft whose model was chosen stays where it was chosen')
-    assert.equal((await rpc('tasks/draft', { projectId: proj1.id })).engine.id, engine.id)
+    assert.equal((await rpc('tasks/draft', {})).engine.id, engine.id, 'while the chosen model is away a new conversation takes one that can answer')
     other.catalog = listing.other
+    assert.deepEqual([(await rpc('tasks/draft', {})).engine.id, (await rpc('partners/model', { chatId: draft.id })).route.model], [other.id, 'hx-model-a'], 'and the chosen one again once it is back')
+    assert.equal((await rpc('tasks/draft', { projectId: proj1.id })).engine.id, other.id)
     // The host's own default may be a model nobody can use yet; the engine then takes the first one it lists.
     const { settings } = runtime
     const adopted = []
@@ -390,7 +391,7 @@ export async function checkSettingsContracts() {
     const onOther = { engine: other.id, provider: 'hx-source', model: 'hx-model-b' }
     await assert.rejects(settings.chooseDefaultModel({ ...onOther, model: 'hx-missing' }), { code: 'invalid-route' })
     assert.deepEqual((await settings.chooseDefaultModel(onOther)).current, onOther)
-    assert.equal((await rpc('tasks/draft', { projectId: proj1.id })).engine.id, other.id, 'an untouched draft follows the choice')
+    assert.equal((await rpc('tasks/draft', { projectId: proj1.id })).engine.id, other.id, 'a new conversation follows the choice')
     other.catalog = async () => { throw Error('hx down') }
     assert.deepEqual(await settings.defaultModel(), { chosen: onOther, current: onDefault })
     assert.equal((await rpc('tasks/draft', { projectId: proj1.id })).engine.id, engine.id)
@@ -400,17 +401,59 @@ export async function checkSettingsContracts() {
     assert.deepEqual(await settings.defaultModel(), { chosen: onOther, current: null })
     engine.catalog = listing.default
     other.catalog = listing.other
-    // A draft opened before holds a move to another engine as its pending switch: one nobody chose a model for is
-    // dropped when the default returns, and a model the user chose there is kept.
+    // A draft opened before holds a move to another engine as its pending switch: it is dropped when the
+    // user's latest choice is a model on the engine it runs, and kept while that choice is there.
     const proj2 = await rpc('projects/create', { name: 'hx-opened', folders: [registered[1].path] })
     const opened = (await rpc('tasks/draft', { projectId: proj2.id, engine: engine.id })).id
     registry.setEngineHandle(opened, { engine: engine.id, engineSessionId: 'hx-native', route: { engine: engine.id } })
     registry.setPendingSwitch(opened, { engine: other.id })
     const shown = async () => { await rpc('tasks/draft', { projectId: proj2.id }); return (await rpc('partners/model', { chatId: opened })).route }
     await settings.chooseDefaultModel(onDefault)
-    assert.equal((await shown()).engine, engine.id, 'an opened draft follows the default back')
+    assert.equal((await shown()).engine, engine.id, 'an opened draft follows the choice back')
     await rpc('partners/model/set', { chatId: opened, engine: other.id, provider: 'hx-source', model: 'hx-model-a' })
     assert.deepEqual([(await shown()).engine, (await shown()).model], [other.id, 'hx-model-a'], 'a model chosen on the other engine is kept')
+    // A new conversation starts with what the user last chose in any conversation: model, effort, engine and permission.
+    // Choosing in the empty one leaves no note, so it stays the draft it is; a partner's own model is not such a choice.
+    const LAST = ['engine', 'provider', 'model', 'reasoningEffort', 'permission']
+    const start = async (payload = {}) => {
+      const { id: chatId } = await rpc('tasks/draft', payload)
+      const { route } = await rpc('partners/model', { chatId })
+      return { chatId, route: Object.fromEntries(LAST.flatMap(key => route[key] ? [[key, route[key]]] : [])) }
+    }
+    const { chatId: begun } = await start()
+    const picked = { engine: engine.id, provider: 'hx-source', model: 'hx-model-b', reasoningEffort: 'high' }
+    await rpc('partners/model/set', { chatId: begun, ...picked })
+    await rpc('partners/permission/set', { chatId: begun, mode: 'full' })
+    assert.deepEqual(registry.messages(begun), [], 'choosing in a new conversation writes nothing into it')
+    assert.deepEqual(await start(), { chatId: begun, route: { ...picked, permission: 'full' } })
+    assert.deepEqual((await start({ projectId: proj2.id })).route, { ...picked, permission: 'full' }, 'every new conversation takes it, one opened before too')
+    registry.appendMessage(begun, { role: 'user', content: { text: 'hx-写了' }, source: 'user' })
+    const second = await start()
+    assert.notEqual(second.chatId, begun)
+    assert.deepEqual(second.route, { ...picked, permission: 'full' })
+    const keeper = registry.create({ name: 'hx-记着自己的' })
+    await rpc('partners/model/set', { chatId: keeper.id, engine: engine.id, provider: 'hx-source', model: 'hx-model-a' })
+    assert.deepEqual((await start()).route, second.route, 'a partner keeps its model to itself')
+    // Moving a new conversation to another engine keeps the mode; in a written one that engine asks again.
+    await rpc('partners/model/set', { chatId: second.chatId, engine: other.id, provider: 'hx-source', model: 'hx-model-a' })
+    assert.deepEqual((await start()).route, { engine: other.id, provider: 'hx-source', model: 'hx-model-a', permission: 'full' })
+    await rpc('partners/model/set', { chatId: begun, engine: other.id, provider: 'hx-source', model: 'hx-model-b' })
+    assert.equal((await rpc('partners/model', { chatId: begun })).route.permission, undefined)
+    assert.deepEqual((await start()).route, { engine: other.id, provider: 'hx-source', model: 'hx-model-b', permission: 'full' })
+    // An engine without that mode asks; so does the user's latest word.
+    other.permissionModes = async () => ['ask']
+    await rpc('partners/model/set', { chatId: begun, engine: engine.id, provider: 'hx-source', model: 'hx-model-a' })
+    await rpc('partners/model/set', { chatId: begun, engine: other.id, provider: 'hx-source', model: 'hx-model-a' })
+    assert.equal((await start()).route.permission, undefined)
+    await rpc('partners/permission/set', { chatId: second.chatId, mode: 'ask' })
+    await settings.chooseDefaultModel(onDefault)
+    assert.deepEqual((await start()).route, onDefault, 'the default chosen in the settings is the latest choice too')
+    // An effort the model lost, and a file nobody can read, leave the rest working.
+    settings.lastChoice.noteModel({ ...onDefault, reasoningEffort: 'hx-gone' })
+    assert.deepEqual((await start()).route, onDefault)
+    fs.writeFileSync(join(registry.root, 'last-choice.json'), '{ not json')
+    assert.deepEqual(settings.lastChoice.read(), { model: null, permission: null })
+    assert.equal((await start()).route.engine, engine.id)
     fs.writeFileSync(join(registry.root, 'default-model.json'), '{ not json')
     assert.equal((await settings.defaultModel()).chosen, null, 'a damaged file reads as no choice')
   } finally {

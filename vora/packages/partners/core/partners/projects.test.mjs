@@ -151,7 +151,7 @@ test('a partner works in every folder of its projects, chosen from either side',
   const { engine, started } = makeMockEngine('dsh')
   const conductor = new PartnerConductor({ registry, engines: [engine], defaultRoute: { engine: 'dsh' }, rules: () => ({}), projects: { list: () => [a, b, c].map((path, i) => ({ id: `w${i}`, name: `文件夹${i}`, path })) } })
   t.after(async () => { await conductor.close(); registry.close() })
-  const settings = new PartnerSettings({ registry, conductor, picks: { read: () => ({}), noteChosen() {} }, defaultChoice: { read: () => null } })
+  const settings = new PartnerSettings({ registry, conductor, picks: { read: () => ({}), noteChosen() {} }, defaultChoice: { read: () => null }, lastChoice: { read: () => ({ model: null, permission: null }), noteModel() {}, notePermission() {} } })
   const rpc = createPartnerRpc({ registry, conductor, settings, feed: new PartnerFeed(conductor) })
 
   const site = await rpc('projects/create', { name: '官网', folders: [a, b] })

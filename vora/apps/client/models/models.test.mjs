@@ -187,7 +187,7 @@ test('Provider writes, browser attempt, account balances and local engine remain
   await window.session.signOut()
   await until(() => !find('.vora-account-picture'))
   await click('恢复使用')
-  await until(() => defaultError() === 'DeepSeek 现在不可用，新对话先用 GPT')
+  await until(() => defaultError() === 'DeepSeek 现在不可用，先用 GPT')
   ;(await until(() => find('[data-sources=engines] button.setting-item-head'))).click()
   ;(await until(() => find('[data-sources=engines] [role=switch]'))).click()
   await until(() => codex.ownConfig)
