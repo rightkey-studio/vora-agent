@@ -644,10 +644,8 @@ export class PartnerConductor {
   work(chatId) {
     const state = this.liveOf(chatId)
     const { paused, inputs } = this.registry.queue(this.sessionIdOf(chatId))
-    const kinds = [...(state?.interactions.values() ?? [])].map(interaction => interaction.kind)
-    const waiting = kinds.includes('approval') ? 'approval' : kinds.length ? 'question' : null
     return [
-      ...(state?.work ? [{ ...state.work, waiting, steps: this.registry.workRows(state.sessionId, state.work.id, WORK_STEPS).filter(row => row.content.kind !== 'work') }] : []),
+      ...(state?.work ? [{ ...state.work, waiting: this.waitingFor(chatId), steps: this.registry.workRows(state.sessionId, state.work.id, WORK_STEPS).filter(row => row.content.kind !== 'work') }] : []),
       ...(paused ? [] : inputs.filter(input => input.content.handed && !state?.steering.has(input.id)).map(input => ({ id: input.id, text: input.content.handed.text, messageId: input.content.handed.messageIds.at(-1) }))),
     ]
   }
@@ -1218,6 +1216,12 @@ export class PartnerConductor {
 
   pendingInteractions(chatId) {
     return [...(this.liveOf(chatId)?.interactions.values() ?? [])]
+  }
+
+  // What a chat waits for from the user: a permission before an answer, null for nothing.
+  waitingFor(chatId) {
+    const kinds = this.pendingInteractions(chatId).map(({ kind }) => kind)
+    return kinds.includes('approval') ? 'approval' : kinds.length ? 'question' : null
   }
 
   // The first answer counts; a later one finds nothing to answer. `by` names the device it came from, none for this computer.
