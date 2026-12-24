@@ -28,12 +28,12 @@ export function createRegistry() {
  * Preserve registration order for pages the user has never arranged.
  * @param {Array} pages Registered pages.
  * @param {object} prefs Saved navigation preferences.
- * @returns {Array} Pages including those currently hidden by the user.
+ * @returns {Array} Pages including those currently hidden by the user; `home` is where a page is until the user moves it.
  */
 export function arrange(pages, prefs) {
   const { order = [], placement = {} } = prefs?.apps ?? {}
   const rank = id => order.includes(id) ? order.indexOf(id) : order.length
   return pages.map(page => ({
-    ...page, placement: Object.hasOwn(placement, page.id) ? placement[page.id] : page.placement ?? 'top',
+    ...page, home: page.placement ?? 'top', placement: Object.hasOwn(placement, page.id) ? placement[page.id] : page.placement ?? 'top',
   })).sort((a, b) => rank(a.id) - rank(b.id))
 }

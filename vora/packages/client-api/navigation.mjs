@@ -18,6 +18,20 @@ export function navigation(value) {
       valid(id) && ['top', 'more', 'hidden'].includes(location))
 }
 
+// Where pages were by default while the editor still saved every page, whether the user had moved it or not. `plugins`
+// tells such a record: it is always there in one, and never in a record that keeps only what differs.
+const FORMER = { 'dsh-workbench': 'more', schedules: 'top', plugins: 'top', 'dsh-content': 'more', 'win-aigc': 'more', 'dsh-skill-map': 'more' }
+
+/**
+ * @param {object} prefs Valid desktop preferences.
+ * @returns {object} The same without the places nobody chose, so those pages follow today's defaults.
+ */
+export function dropFormerDefaults(prefs) {
+  const { placement } = prefs.apps
+  if (placement.plugins !== FORMER.plugins) return prefs
+  return { ...prefs, apps: { ...prefs.apps, placement: Object.fromEntries(Object.entries(placement).filter(([id, location]) => FORMER[id] !== location)) } }
+}
+
 /**
  * @param {object} value Assistant navigation file from the selected data profile.
  * @returns {object} Desktop preferences retaining entries for disabled plugins.

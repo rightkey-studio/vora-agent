@@ -81,7 +81,8 @@ export function NavigationEditor({ t, pages, prefs, close, save }) {
       ? [...existing.map(id => ids.includes(id) ? remaining.shift() : id), ...remaining] : existing
     const placement = { ...prefs.apps.placement }
     for (const page of rows) {
-      if (reset) delete placement[page.id]
+      // Only what differs is kept, so a page the user left alone follows a later default.
+      if (reset || page.placement === page.home) delete placement[page.id]
       else placement[page.id] = page.placement
     }
     if (await save({ ...prefs, apps: { order, placement } })) close()
