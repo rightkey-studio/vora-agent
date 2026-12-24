@@ -17,13 +17,6 @@
       "configSchema": {
         "fields": [
           {
-            "key": "thinkingSuggestions",
-            "label": "思考建议",
-            "type": "boolean",
-            "default": true,
-            "description": "伙伴正常答完一轮后，用伙伴的辅助模型（在伙伴设置的「工作方式」里选，默认 DeepSeek V4 Flash，不推理）预测你可能接着说的一句话，浅色显示在输入框里，按 Tab 填入。只用于伙伴聊天。"
-          },
-          {
             "key": "agentRules",
             "label": "通用任务规则",
             "type": "textarea",

@@ -131,7 +131,7 @@ function QuickModel({ partnerId, engine: primary, disabled, call, act }) {
     .map(source => ({ label: source.name, options: source.models.map(model => ({ value: quickKey({ engine: source.engine, provider: source.id, model: model.id }), label: model.name })) }))
   return <SettingGroup title="快速模型" help="开启后由它马上回话，要动手的事交给工作模型在后台做，期间可以继续聊天。"
     action={<Switch label="快速模型" checked={enabled} onChange={on => save({ enabled: on })} />}>
-    <SettingRow label="模型" hint={available || !route ? (enabled ? '思考建议也用它生成' : '现在只用来生成思考建议') : `${name} 暂不可用，${enabled ? '现在由工作模型回答，' : ''}思考建议已暂停`}>
+    <SettingRow label="模型" hint={available || !route ? (enabled ? '提示词建议也用它生成' : '现在只用来生成提示词建议') : `${name} 暂不可用，${enabled ? '现在由工作模型回答，' : ''}提示词建议已暂停`}>
       <Select aria-label="快速模型的型号" disabled={disabled || !groups.length} value={route && available ? quickKey(route) : ''} placeholder={route ? name + '（暂不可用）' : '选择模型'} options={groups}
         onValueChange={choice => {
           const [engine, provider, model] = JSON.parse(choice)

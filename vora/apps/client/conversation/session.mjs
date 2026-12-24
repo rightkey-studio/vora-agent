@@ -69,6 +69,7 @@ export function taskSession(render, onOpen, active) {
   let queuedRefresh = null
   let dropTurn = null
   let warmed = null
+  let asked = null
   const store = createChatStore({
     async call(op, payload) {
       // The desktop broker passes an error's code alone; the store shows its words.
@@ -125,6 +126,16 @@ export function taskSession(render, onOpen, active) {
     if (!current(turn) || read !== serial) return
     const older = view.chat?.messages[0]?.seq < chat.messages[0]?.seq
     update({ chat: older ? { ...chat, messages: mergePage(view.chat.messages, chat.messages), hasMore: view.chat.hasMore } : chat })
+  }
+  /** One line the user may send next, asked for once per answer. No answer, or one that comes too late, is no suggestion. */
+  async function suggest() {
+    const revision = view.chat?.messages.at(-1)?.seq
+    const key = chatId + ':' + revision
+    if (!revision || asked === key) return
+    asked = key
+    const turn = generation
+    const { text, revision: answered } = await request('partners/suggestion', { chatId })
+    if (current(turn) && text && answered === revision) update({ suggestion: { text, revision } })
   }
   function scheduleRefresh() {
     if (queuedRefresh) return
@@ -201,7 +212,7 @@ export function taskSession(render, onOpen, active) {
   }
   async function open(destination) {
     const turn = ++generation
-    update({ ready: false, status: '', sending: false, loadingOlder: false, compacting: false })
+    update({ ready: false, status: '', sending: false, loadingOlder: false, compacting: false, suggestion: null })
     try { await load(destination, turn) }
     catch (error) { if (current(turn)) throw error }
   }
@@ -386,7 +397,7 @@ export function taskSession(render, onOpen, active) {
   }
   void reload().catch(report)
   return {
-    partnerRequest, save, type, send, reload, followDefault, act, assign, continueInNew, compact, retry, change, query, report, attach, refresh, modify, older, jump, respond,
+    partnerRequest, save, type, suggest, send, reload, followDefault, act, assign, continueInNew, compact, retry, change, query, report, attach, refresh, modify, older, jump, respond,
     beginDrop() { dropTurn = generation },
     dispose() { disposed = true; unsubscribe(); clearTimeout(queuedRefresh); store.dispose() },
   }

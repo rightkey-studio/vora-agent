@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { createCheckEnvironment } from './isolated-environment.mjs'
 import { scriptedEngine } from './partner-scripted-engine.mjs'
 
-// The thinking suggestion: which turns get one, what the model is asked, how
+// The prompt suggestion: which turns get one, what the model is asked, how
 // failures and late answers are dropped, on the real partner store, conductor
 // and RPC over a scripted engine.
 const isolation = createCheckEnvironment('check-partner-suggestion')
@@ -27,12 +27,6 @@ try {
   const { EngineError } = await import('../packages/partners/core/engine/interface.js')
   const { PartnerSuggestions, normalizeSuggestion, suggestionContext, suggestionPrompt, SUGGESTION_MAX_TOKENS } = await import('../packages/partners/core/engine/suggestion.js')
   const { createPartnerRpc } = await import('../packages/partners/partner-rpc.js')
-  const { resolveAssistantSettings } = await import('../packages/partners/config.js')
-
-  // The switch is on unless the user turns it off, and only a boolean turns it.
-  assert.equal(resolveAssistantSettings({}).thinkingSuggestions, true)
-  assert.equal(resolveAssistantSettings({ assistant: { thinkingSuggestions: false } }).thinkingSuggestions, false)
-  assert.throws(() => resolveAssistantSettings({ assistant: { thinkingSuggestions: 'no' } }), /布尔值/)
 
   // The material: the last three exchanges of words only, a long reply keeping
   // its start and more of its end, a long question its start, all within budget.
@@ -47,7 +41,8 @@ try {
   assert.equal(lines.at(-1), 'User: 再问', 'an empty reply adds no line')
   assert.ok(suggestionContext(Array.from({ length: 6 }, (_, i) => row(i % 2 ? 'assistant' : 'user', `${i}${'字'.repeat(700)}`))).length <= 2000, 'the material stays within its budget')
   const { system, prompt } = suggestionPrompt(context, '/tmp/<hx>')
-  assert.match(system, /Simplified Chinese/)
+  assert.match(system, /language of the user's recent messages/)
+  assert.doesNotMatch(system + prompt, /coding/, 'a conversation of any kind')
   assert.match(system, /under 140 characters/)
   assert.match(prompt, /Current working directory: \/tmp\/&lt;hx&gt;/)
   assert.match(prompt, /User: &lt;b&gt;&amp;/, 'the conversation is quoted as data')
@@ -65,9 +60,8 @@ try {
   const engine = scriptedEngine()
   const conductor = new PartnerConductor({ registry, engines: [engine], defaultRoute: { engine: engine.id }, rules: () => ({ partnerPersona: '', partnerMemory: '' }), report: () => {} })
   const feed = new PartnerFeed(conductor, { holdMs: 40 })
-  let enabled = true
   const delays = []
-  const suggestions = new PartnerSuggestions({ conductor, enabled: () => enabled, delay: async ms => { delays.push(ms) } })
+  const suggestions = new PartnerSuggestions({ conductor, delay: async ms => { delays.push(ms) } })
   const settings = new PartnerSettings({ registry, conductor, picks: new ModelPicks(join(registry.root, 'model-picks.json')), defaultChoice: new DefaultModelChoice(join(registry.root, 'default-model.json')), lastChoice: new LastChoice(join(registry.root, 'last-choice.json')) })
   const rpc = createPartnerRpc({ registry, conductor, feed, settings, suggestions })
 
@@ -163,13 +157,6 @@ try {
   conductor.setPaused(partner.canonicalSessionId, false)
   assert.equal(handle.sent.length, sentBefore)
 
-  // The switch off asks nothing.
-  enabled = false
-  const asking = asked()
-  assert.deepEqual(await suggestions.suggest(partner.id), { revision: null, text: null })
-  assert.equal(asked(), asking)
-  enabled = true
-
   // A paused partner cannot take the suggestion.
   registry.setStatus(partner.id, 'paused')
   assert.equal(conductor.completedRevision(partner.id), null, 'a paused partner')
@@ -233,5 +220,5 @@ try {
   feed.close()
   await conductor.close()
   registry.close()
-  console.log('partner suggestion passed: on by default with a boolean switch, the last three exchanges cut as Cindy cuts them and quoted as data, one-line answers, the engine default auxiliary model until the partner chooses a listed one (a profile version that leaves the chain alone, unlisted ones shown unavailable), one request per completed turn shared by every ask, none after a stopped, failed, refused or running turn, a waiting decision, a queued input, a paused partner or the switch off, a late answer dropped, one retry for busy, timed-out or empty answers only')
+  console.log('partner suggestion passed: the last three exchanges cut as Cindy cuts them and quoted as data, one-line answers, the engine default auxiliary model until the partner chooses a listed one (a profile version that leaves the chain alone, unlisted ones shown unavailable), one request per completed turn shared by every ask, none after a stopped, failed, refused or running turn, a waiting decision, a queued input, or a paused partner, a late answer dropped, one retry for busy, timed-out or empty answers only')
 } finally { isolation.remove() }

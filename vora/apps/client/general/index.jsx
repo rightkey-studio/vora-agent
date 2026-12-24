@@ -22,6 +22,7 @@ const dictionary = {
   sidebar: ['右侧工作区', 'Workspace'], browser: ['默认浏览器', 'Default browser'],
   busyAction: ['繁忙时的发送行为', 'While the agent is busy'], busyActionHint: ['纯文字消息可用 Ctrl 或 ⌘ 加回车切换发送方式', 'Use Ctrl or ⌘ with Enter for the other action on plain text'],
   queue: ['排队发送', 'Queue'], steer: ['插话', 'Steer'],
+  suggestions: ['提示词建议', 'Prompt suggestions'], suggestionsHint: ['回答结束后，用快速模型猜你的下一句，按 Tab 填入', 'After a reply, the quick model guesses your next message. Press Tab to use it'],
   notifications: ['通知', 'Notifications'], soon: ['暂未开放', 'Coming soon'],
   alerts: ['对话完成、伙伴消息时提醒你', 'Alerts when a chat finishes or a partner messages you'],
   browserError: ['无法打开此网页，请检查地址', 'Could not open this web address'],
@@ -101,6 +102,9 @@ export function General({ lang, preferences, update }) {
     </Row>
     {menu('links')}
     {menu('busyAction')}
+    <Row label={t('suggestions')} hint={t('suggestionsHint')}>
+      <Switch id="general-suggestions" label={t('suggestions')} checked={preferences.suggestions} onChange={suggestions => update({ suggestions })} />
+    </Row>
     <Row label={t('notifications')} hint={t('alerts')}>
       <Switch label={t('notifications')} checked={false} disabled reason={t('soon')} />
     </Row>

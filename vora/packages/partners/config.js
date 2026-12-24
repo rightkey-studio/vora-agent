@@ -17,7 +17,6 @@ export const ASSISTANT_HOME = join(ASSISTANT_ROOT, 'home')
 const CONFIG_ROOT = dirname(CONFIG_FILE)
 const FAIL_CLOSED_SETTINGS = Object.freeze({
   enabled: false,
-  thinkingSuggestions: false,
 })
 
 let cachedSignature
@@ -93,9 +92,7 @@ export function resolveAssistantSettings(config) {
     if (value !== undefined && (typeof value !== 'string' || value.trim().length > row.maxLength || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value))) throw Error(`Assistant 配置字段 ${row.key} 必须是有效字符串，不能超过 ${row.maxLength} 字`)
     return [row.key, value?.trim() || row.text]
   }))
-  const thinkingSuggestions = assistant.thinkingSuggestions ?? true
-  if (typeof thinkingSuggestions !== 'boolean') throw Error('Assistant 配置字段 thinkingSuggestions 必须是布尔值')
-  return Object.freeze({ enabled: true, ...values, thinkingSuggestions })
+  return Object.freeze({ enabled: true, ...values })
 }
 
 export function cachedAssistantSettings() {

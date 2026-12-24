@@ -248,7 +248,7 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     'partners/compact': payload => conductor.compact(chatOf('partners/compact', payload).chatId),
     // A task whose engine session another program holds goes on in a new one; replies with its `id`.
     'partners/continue': payload => conductor.continueInNew(chatOf('partners/continue', payload).chatId),
-    // The thinking suggestion for the chat's last completed turn, generated on the first ask.
+    // The prompt suggestion for the chat's last completed turn, generated on the first ask.
     'partners/suggestion': payload => suggestions.suggest(chatOf('partners/suggestion', payload).chatId),
     'projects/list': payload => {
       const { archived = false } = fields('projects/list', payload, [], ['archived'])

@@ -8,7 +8,7 @@ import { available, changedText, disclosures, generalSettings, shortcutLabel, sh
 
 test('preferences restore after serialization and reject conflicting shortcuts and unknown values', () => {
   const prefs = generalSettings({
-    transcript: 'verbose', links: 'browser', codeView: false, sendKey: 'modEnter', foldedReplies: 'final',
+    transcript: 'verbose', links: 'browser', codeView: false, suggestions: false, sendKey: 'modEnter', foldedReplies: 'final',
     shortcuts: { collapse: 'Shift+KeyB', newChat: 'Shift+KeyB', focus: 'KeyQ' },
   })
   assert.deepEqual(prefs.shortcuts, { ...shortcuts, collapse: 'Shift+KeyB', newChat: '', toggleRight: '', focus: '' })
@@ -147,6 +147,10 @@ test('the general page saves toggles and keyboard changes, preserving the disabl
   find('general-codeView').click()
   await delay(10)
   assert.equal(window.saved.codeView, false)
+  assert.equal(window.saved.suggestions, true)
+  find('general-suggestions').click()
+  await delay(10)
+  assert.equal(window.saved.suggestions, false)
   find('open').click()
   // A page served on this computer opens beside the chat even when the web opens outside.
   assert.deepEqual(calls, [['desktop/openExternal', 'https://example.org/'], ['desktop/openExternal', 'http://192.168.1.2/']])

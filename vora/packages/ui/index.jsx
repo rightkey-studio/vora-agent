@@ -248,13 +248,19 @@ export function Segmented({ options, value, onValueChange, label, disabled, clas
 
 export const Composer = forwardRef(function Composer({
   id, value, onChange, onSend, InputComponent, chatId, lang, onNotice, onMention, sendId, sendLabel = '发送', sendDisabled, placeholder, disabled,
-  leading, attachments, children, mainAction, className, expandLabel = '展开输入框', shrinkLabel = '收起输入框', ...props
+  leading, attachments, children, mainAction, className, suggestion, onTakeSuggestion, expandLabel = '展开输入框', shrinkLabel = '收起输入框', ...props
 }, ref) {
   const [large, setLarge] = useState(false)
   const stop = sendId === 'stop'
   const field = {
-    ...props, id, className: 'pc-input', rows: 1, disabled, placeholder, 'aria-label': placeholder, value,
+    ...props, id, className: 'pc-input', rows: 1, disabled, placeholder: suggestion ? '' : placeholder, 'aria-label': placeholder, value,
+    'aria-description': suggestion ? `${suggestion} (Tab)` : undefined,
     onKeyDown(event) {
+      if (suggestion && event.key === 'Tab' && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey && !event.nativeEvent.isComposing && event.keyCode !== 229) {
+        event.preventDefault()
+        onTakeSuggestion()
+        return
+      }
       if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229 || stop) return
       event.preventDefault()
       if (!disabled && !sendDisabled) onSend()
@@ -271,6 +277,8 @@ export const Composer = forwardRef(function Composer({
         ? <InputComponent {...field} inputRef={ref} call={window.vora.request} chatId={chatId}
             onText={onChange} onMention={onMention} readOnly={disabled} />
         : <textarea ref={ref} {...field} onInput={event => onChange(event.currentTarget.value)} onChange={() => {}} />}
+      {/* The keyboard takes it with Tab and a screen reader hears it with the field; the keycap is for the pointer. */}
+      {suggestion && <div className="pc-composer-suggestion" aria-hidden="true"><span>{suggestion}</span><kbd onMouseDown={event => event.preventDefault()} onClick={onTakeSuggestion}>Tab</kbd></div>}
     </div>
     <div className="pc-composer-tools">
       {leading && <div className="pc-composer-add">{leading}</div>}

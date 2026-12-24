@@ -1,9 +1,9 @@
-// The thinking suggestion: after a partner's turn ends normally, one short
-// line the user is likely to send next, shown in the composer and taken with
-// Tab. Modified from Cindy's prompt recommendation (Apache-2.0, Copyright 2026
-// XD Inc.; see NOTICE): its rules are ported as they are (what makes a turn
+// The prompt suggestion: after a turn ends normally, one short line the user
+// is likely to send next, shown in the composer and taken with Tab. Modified from Cindy's prompt recommendation (Apache-2.0, Copyright 2026
+// XD Inc.; see NOTICE): its rules are ported (what makes a turn
 // eligible, the recent turns it reads and how they are cut, the prompt, the
-// short no-reasoning request with one retry, silence on any failure) and the
+// short no-reasoning request with one retry, silence on any failure), its
+// prompt speaks of conversations of any kind instead of coding only, and the
 // code is written for this project.
 //
 // Lengths are UTF-16 code units, as Cindy counts them.
@@ -20,25 +20,31 @@ export const SUGGESTION_TIMEOUT_MS = 12_000
 export const SUGGESTION_RETRY_DELAY_MS = 1_500
 
 const SYSTEM_PROMPT = [
-  'You are a terse predictive text engine for a coding chat input.',
+  'You are a terse predictive text engine for the input box of a chat between a user and their assistant.',
   'Return only the predicted next user message — no quotes, markdown, commentary, or multiple options.',
-  `Keep it under ${SUGGESTION_MAX_CHARS} characters. Make it actionable for a coding agent.`,
-  "Match the user's language. The user types in Simplified Chinese.",
+  `Keep it under ${SUGGESTION_MAX_CHARS} characters. Write it in the user's own voice, as something they would say to the assistant.`,
+  "Write in the language of the user's recent messages.",
 ].join('\n')
 
-const escapeReference = value => value.replace(/[&<>]/gu, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[char])
+/** @returns {string} `value` as quoted data, unable to close the tag it stands in. */
+export const quoteReference = value => value.replace(/[&<>]/gu, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[char])
 
-// The last few turns of the user's and the partner's words. A long reply
-// keeps its start and, more of, its end: where a reply sums up, asks or
-// proposes the next step. Over the budget, the oldest side gives way.
+/**
+ * A long text keeps its start and, more of, its end: where a reply sums up, asks or proposes the next step.
+ * @returns {string} `value` on one line, about `max` long at most.
+ */
+export function shortened(value, max) {
+  const text = (value ?? '').replace(/\s+/g, ' ').trim()
+  return text.length <= max ? text : `${text.slice(0, Math.floor(max * 0.4))} … ${text.slice(-Math.floor(max * 0.6))}`
+}
+
+// The last few turns of the user's and the assistant's words. Over the budget, the oldest side gives way.
 export function suggestionContext(messages) {
   const lines = []
   for (const message of messages.filter(row => row.role === 'user' || row.role === 'assistant').slice(-RECENT_PAIRS * 2)) {
-    const text = (message.content?.text ?? '').replace(/\s+/g, ' ').trim()
-    const max = message.role === 'user' ? USER_MESSAGE_MAX : ASSISTANT_MESSAGE_MAX
-    const cut = text.length <= max ? text
-      : message.role === 'assistant' ? `${text.slice(0, Math.floor(max * 0.4))} … ${text.slice(-Math.floor(max * 0.6))}`
-        : text.slice(0, max)
+    const text = message.content?.text
+    // A question says what it is about at its start.
+    const cut = message.role === 'user' ? (text ?? '').replace(/\s+/g, ' ').trim().slice(0, USER_MESSAGE_MAX) : shortened(text, ASSISTANT_MESSAGE_MAX)
     if (cut) lines.push(`${message.role === 'user' ? 'User' : 'Assistant'}: ${cut}`)
   }
   const context = lines.join('\n')
@@ -48,16 +54,15 @@ export function suggestionContext(messages) {
 export function suggestionPrompt(context, workingDir) {
   const prompt = [
     'Predict the next message the user is likely to type.',
-    workingDir ? `Current working directory: ${escapeReference(workingDir)}` : null,
+    workingDir ? `Current working directory: ${quoteReference(workingDir)}` : null,
     '',
     '<recent_conversation>',
-    escapeReference(context),
+    quoteReference(context),
     '</recent_conversation>',
     '',
-    'Return exactly one concise user prompt.',
+    'Return exactly one concise user message: the next step that follows from the last reply, or an answer to what it asks.',
     "Match the user's tone, brevity, phrasing, and terminology based on their recent messages.",
     'Do not copy prior messages verbatim.',
-    'Make it actionable.',
     `Keep it under ${SUGGESTION_MAX_CHARS} characters.`,
     'No quotes, markdown, commentary, explanations, or multiple options.',
   ].filter(line => line !== null).join('\n')
@@ -67,17 +72,24 @@ export function suggestionPrompt(context, workingDir) {
 
 const QUOTES = [['"', '"'], ["'", "'"], ['“', '”'], ['‘', '’'], ['「', '」'], ['『', '』'], ['`', '`']]
 
-// One line of plain text, or null: the model's wrapping quotes and a label
-// it puts in front are taken off; anything spanning lines, or too long to be
-// a line, is not a suggestion.
-export function normalizeSuggestion(raw) {
+/**
+ * What a model answered when asked for one line of plain text, without its wrapping quotes and the label it put in front.
+ * @param {string} raw
+ * @param {RegExp} label
+ * @returns {string | null} null for anything that spans lines or is too long to be one.
+ */
+export function oneLine(raw, label) {
   if (typeof raw !== 'string') return null
-  let text = raw.trim().replace(/^(?:suggestion|prompt|next message|建议|下一句)\s*[:：]\s*/iu, '')
+  let text = raw.trim().replace(label, '')
   for (const [open, close] of QUOTES) {
     if (text.length >= 2 && text.startsWith(open) && text.endsWith(close)) text = text.slice(open.length, -close.length).trim()
   }
-  if (!text || text.length > OUTPUT_MAX || /[\r\n\u0000-\u001f\u007f]/u.test(text)) return null
-  return Array.from(text).slice(0, SUGGESTION_MAX_CHARS).join('')
+  return !text || text.length > OUTPUT_MAX || /[\r\n\u0000-\u001f\u007f]/u.test(text) ? null : text
+}
+
+export function normalizeSuggestion(raw) {
+  const text = oneLine(raw, /^(?:suggestion|prompt|next message|建议|下一句)\s*[:：]\s*/iu)
+  return text && [...text].slice(0, SUGGESTION_MAX_CHARS).join('')
 }
 
 // Failures worth one more try: the request timed out, did not get through,
@@ -98,7 +110,7 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 /**
  * One suggestion per completed turn. It is generated when a composer asks for
- * it (the partner's chat is open), so a partner that finishes in the
+ * it (the chat is open, the user's switch is on), so one that finishes in the
  * background costs nothing until it is opened; every window asking for the
  * same turn shares one request. Results live in memory only. A suggestion is
  * returned only while its turn is still the last thing that happened.
@@ -107,12 +119,10 @@ export class PartnerSuggestions {
   /**
    * @param {object} options
    * @param {import('./conductor.js').PartnerConductor} options.conductor
-   * @param {() => boolean} options.enabled - the user's switch, read on every step.
    * @param {(ms: number) => Promise<void>} [options.delay]
    */
-  constructor({ conductor, enabled, delay = wait }) {
+  constructor({ conductor, delay = wait }) {
     this.conductor = conductor
-    this.enabled = enabled
     this.delay = delay
     // chatId → { revision, pending }
     this.entries = new Map()
@@ -120,11 +130,10 @@ export class PartnerSuggestions {
 
   // Whether the turn this suggestion answers is still current.
   current(chatId, revision) {
-    return this.enabled() && this.conductor.completedRevision(chatId) === revision
+    return this.conductor.completedRevision(chatId) === revision
   }
 
   async suggest(chatId) {
-    if (!this.enabled()) return NONE
     const revision = this.conductor.completedRevision(chatId)
     if (revision === null) {
       this.entries.delete(chatId)

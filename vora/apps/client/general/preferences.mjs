@@ -74,7 +74,7 @@ function restoreShortcuts(saved) {
 
 /** @returns {object} The whitelisted general fields, including defaults after an upgrade. */
 export function generalSettings(data) {
-  const settings = { codeView: data?.codeView !== false, shortcuts: restoreShortcuts(data?.shortcuts) }
+  const settings = { codeView: data?.codeView !== false, suggestions: data?.suggestions !== false, shortcuts: restoreShortcuts(data?.shortcuts) }
   for (const [key, values] of Object.entries(options)) settings[key] = values.includes(data?.[key]) ? data[key] : values[0]
   // An earlier version's 标准 differed from 简洁 only in opening the steps by itself.
   if (data?.transcript === 'standard') settings.transcript = 'compact'

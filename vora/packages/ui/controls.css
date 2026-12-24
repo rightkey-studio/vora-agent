@@ -255,9 +255,16 @@ textarea.vora-input { min-height: 56px; resize: vertical; }
   backdrop-filter: var(--vora-glass-thin-filter);
   pointer-events: none;
 }
-.pc-composer-field { display: flex; flex-direction: column; min-height: 0; padding: 14px 44px 4px 16px; transition: min-height var(--vora-panel-in); }
+.pc-composer-field { position: relative; display: flex; flex-direction: column; min-height: 0; padding: 14px 44px 4px 16px; transition: min-height var(--vora-panel-in); }
 .pc-composer[data-large="true"] .pc-composer-field { min-height: min(56vh, 560px); }
 .pc-composer[data-large="true"] .pc-input { flex: 1; max-height: none; }
+/* What the user may say next lies where the placeholder would, on one line; the pointer reaches the field through it. */
+.pc-composer-suggestion {
+  position: absolute; top: 14px; left: 16px; right: 44px; display: flex; align-items: center; gap: 8px; height: 1.7em;
+  color: var(--vora-faint); font-size: var(--vora-conversation-size); line-height: 1.7; pointer-events: none; animation: vora-fade var(--vora-panel-in);
+}
+.pc-composer-suggestion > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pc-composer-suggestion > kbd { flex: none; cursor: pointer; pointer-events: auto; }
 .pc-composer .pc-composer-size { position: absolute; top: 12px; right: 8px; }
 .pc-input {
   width: 100%;
