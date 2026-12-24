@@ -134,3 +134,20 @@ export class AcpClient {
     return this.transport.close('closed')
   }
 }
+
+const CLIENT_INFO = Object.freeze({ name: 'vora', title: 'Vora', version: '1' })
+const CLIENT_CAPABILITIES = Object.freeze({ fs: { readTextFile: false, writeTextFile: false }, terminal: false, elicitation: { form: {} } })
+
+/**
+ * Greets an agent just started; one that does not answer is ended.
+ * @param {AcpClient} client
+ * @param {{ timeoutMs: number, capabilities?: object }} options - `capabilities`: what this side can do beyond asking questions.
+ */
+export async function initializeAcp(client, { timeoutMs, capabilities = {} }) {
+  try {
+    return await client.request('initialize', { protocolVersion: ACP_PROTOCOL_VERSION, clientCapabilities: { ...CLIENT_CAPABILITIES, ...capabilities }, clientInfo: CLIENT_INFO }, { timeoutMs })
+  } catch (error) {
+    await client.close().catch(closeError => client.logger.warn('ACP agent did not exit', { message: closeError.message }))
+    throw error
+  }
+}

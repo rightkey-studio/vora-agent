@@ -2,7 +2,7 @@
 // NDJSON stream over stdin/stdout. Modified from Cindy's stdioTransport (Apache-2.0, Copyright
 // 2026 XD Inc.; see NOTICE): ported from TypeScript to JavaScript; the
 // detection of Cindy's pinned-runtime SQLite start failure and its process
-// observer are removed.
+// observer are removed; stdout is split here instead of by readline.
 //
 // Lifecycle: the child is spawned when the transport is created; stdout lines
 // fan out to onLine handlers (buffered until the first one subscribes),
@@ -10,7 +10,6 @@
 // fires onClose once, after which writeLine rejects.
 
 import { spawn } from 'node:child_process'
-import { createInterface } from 'node:readline'
 
 // 3 s in all, inside the host's shutdown budget.
 const GRACEFUL_CLOSE_MS = 1_500
@@ -60,15 +59,26 @@ export function createStdioTransport(options) {
   })
 
   child.stdout.setEncoding('utf8')
-  const rl = createInterface({ input: child.stdout, crlfDelay: Infinity })
-  rl.on('line', line => {
+  const emitLine = text => {
     // Keep draining stdout after close so the exiting child never blocks on a full pipe.
     if (closed) return
+    const line = text.endsWith('\r') ? text.slice(0, -1) : text
     if (!lineHandlerArmed) {
       lineBuffer.push(line)
       return
     }
     for (const handler of lineHandlers) handler(line)
+  }
+  // Split at line feeds only: readline also splits at U+2028 and U+2029, which JSON allows inside a string.
+  let unfinished = []
+  child.stdout.on('data', chunk => {
+    const lines = chunk.split('\n')
+    if (lines.length > 1) {
+      emitLine(unfinished.join('') + lines[0])
+      for (const line of lines.slice(1, -1)) emitLine(line)
+      unfinished = []
+    }
+    unfinished.push(lines.at(-1))
   })
 
   child.stderr.setEncoding('utf8')
@@ -101,9 +111,13 @@ export function createStdioTransport(options) {
     if (outputFinalized) return
     outputFinalized = true
     if (drainTimer) clearTimeout(drainTimer)
-    if (drained) emitStderrLine(stderrBuffer)
+    if (drained) {
+      const line = unfinished.join('')
+      if (line) emitLine(line)
+      emitStderrLine(stderrBuffer)
+    }
+    unfinished = []
     stderrBuffer = ''
-    try { rl.close() } catch { /* already closed */ }
     fireClose(reason)
   }
 

@@ -40,7 +40,7 @@ const FULL_ACCESS = 'full'
 const PERMISSION_ICONS = Object.freeze({ ask: LockIcon, auto: ShieldIcon, full: ShieldAlertIcon })
 const routeKey = (engine, provider, model) => JSON.stringify([engine, provider, model])
 const failureText = error => error?.message || String(error)
-const ENGINE_NAMES = Object.freeze({ dsh: 'DSH', codex: 'ChatGPT', antigravity: 'Antigravity' })
+const ENGINE_NAMES = Object.freeze({ dsh: 'DSH', codex: 'ChatGPT', antigravity: 'Antigravity', opencode: 'OpenCode', pi: 'Pi' })
 export const engineName = id => ENGINE_NAMES[id] ?? id
 // A source that offers nothing now is named in the picker by why, with what
 // the engine says can be done about it on this computer (EngineCatalog

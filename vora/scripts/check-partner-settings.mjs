@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { createCheckEnvironment } from './isolated-environment.mjs'
-import { NO_ANTIGRAVITY, NO_CODEX } from './partner-host.mjs'
+import { NO_ANTIGRAVITY, NO_CODEX, NO_OPENCODE, NO_PI } from './partner-host.mjs'
 import { checkSettingsClient } from './partner-settings-client.mjs'
 import { checkSelfContracts } from './partner-self-contracts.mjs'
 import { checkSettingsContracts } from './partner-settings-contracts.mjs'
@@ -78,7 +78,7 @@ async function runHost(root) {
   }
   await ctx.plugin({ inject: ['llm'], apply(scope) { scope.llm.registerAdapter(['hx-stub'], new Stub()) } })
   const { createPartnersHost } = await import('../packages/runtime-adapter/partners-host.mjs')
-  const { registry, conductor, settings } = createPartnersHost({ ctx, root: join(process.env.DSH_PLUGINS_HOME, 'assistant'), codex: NO_CODEX, antigravity: NO_ANTIGRAVITY })
+  const { registry, conductor, settings } = createPartnersHost({ ctx, root: join(process.env.DSH_PLUGINS_HOME, 'assistant'), codex: NO_CODEX, antigravity: NO_ANTIGRAVITY, opencode: NO_OPENCODE, pi: NO_PI })
 
   const nextEvent = (partnerId, match, ms = 30_000) => new Promise((resolve, reject) => {
     const timer = setTimeout(() => { stop(); reject(Error('timed out waiting for a partner event')) }, ms)

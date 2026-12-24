@@ -47,6 +47,8 @@ test('Provider writes, browser attempt, account balances and local engine remain
   let revision = 1
   let serial = 0
   let codex = { state: 'disconnected' }
+  let opencode = { state: 'connected', version: '2.6.7', account: false, names: [], usage: null, ownConfig: false, failure: null }
+  let pi = { state: 'missing', installable: true, failure: null }
   let chosen = null
   const official = model => ({ engine: 'dsh', provider: 'deepseek-official', model })
   // As the Host resolves it: the choice while listed, else the first listed model.
@@ -71,7 +73,8 @@ test('Provider writes, browser attempt, account balances and local engine remain
       case 'account/session/sign-out': return { ok: true, value: { status: 'signed-out' } }
       case 'account/avatar': return source
       case 'preferences/models': return snapshot()
-      case 'preferences/key': entries[0].configured = !!payload.key; return snapshot()
+      case 'preferences/key': entries[0].configured = !!payload.key; entries[0].engine = payload.key ? 'dsh' : undefined; return snapshot()
+      case 'preferences/provider/engine': entries.find(entry => entry.name === payload.name).engine = payload.engine; return snapshot()
       case 'preferences/default-model': return defaultModel()
       case 'preferences/model/select': chosen = payload; return snapshot()
       case 'preferences/provider/add':
@@ -89,6 +92,10 @@ test('Provider writes, browser attempt, account balances and local engine remain
       case 'partners/engines/codex/restore': codex = { state: 'connected', ownConfig: false }; return { codex }
       case 'partners/engines/codex/own-config': codex = { ...codex, ownConfig: payload.enabled }; return { codex }
       case 'partners/engines/codex/disconnect': codex = { state: 'disconnected' }; return { codex }
+      case 'partners/engines/opencode': return opencode
+      case 'partners/engines/pi': return pi
+      case 'partners/engines/pi/start': pi = { state: 'connected', version: '1.10.0', failure: null }; return pi
+      case 'partners/engines/opencode/start': opencode = { ...opencode, state: 'signing-in', step: '在浏览器里确认代码 HX-42' }; return opencode
       default: throw Error(operation)
     }
   } }
@@ -137,6 +144,31 @@ test('Provider writes, browser attempt, account balances and local engine remain
   other.dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, key: 'Enter' }))
   await until(() => find('#default-model').textContent === 'Fixture B')
   assert.deepEqual(sent('preferences/model/select')[0][1], official('fixture-b'))
+  // A key's engine is chosen in its details, Pi only once it is installed.
+  const deepseekRow = () => find('[data-provider=deepseek-official]')
+  const engine = () => deepseekRow().querySelector('.vora-select')
+  const options = async () => {
+    engine().dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, key: 'ArrowDown' }))
+    return until(() => { const shown = [...document.querySelectorAll('[role=option]')]; return shown.length === 2 && shown })
+  }
+  deepseekRow().querySelector('.setting-item-head').click()
+  await until(() => engine()?.textContent === 'DSH（内置）' && deepseekRow().textContent.includes('安装 Pi 后可改用 Pi'))
+  const [, unavailable] = await options()
+  assert.equal(unavailable.getAttribute('aria-disabled'), 'true')
+  unavailable.dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }))
+  await until(() => !find('[role=option]'))
+  const piRow = () => [...document.querySelectorAll('[data-sources=engines] .setting-item')].at(-1)
+  ;[...piRow().querySelectorAll('button')].find(node => node.textContent === '安装').click()
+  await until(() => piRow().textContent.includes('已安装') && deepseekRow().textContent.includes('只影响新对话'))
+  assert.equal(piRow().querySelector('button'), null, 'nothing to disconnect or set')
+  const [, available] = await options()
+  available.focus()
+  available.dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, key: 'Enter' }))
+  await until(() => deepseekRow().textContent.includes('官方 API，由 Pi 运行'))
+  assert.deepEqual(sent('preferences/provider/engine')[0][1], { name: 'deepseek-official', engine: 'pi' })
+  entries[0].engine = 'dsh'
+  deepseekRow().querySelector('.setting-item-head').click()
+  await until(() => !engine())
   await click('添加')
   await until(() => find('#add-provider'))
   find('#add-provider').requestSubmit()
@@ -194,6 +226,18 @@ test('Provider writes, browser attempt, account balances and local engine remain
   await click('断开')
   await until(() => defaultError() === 'DeepSeek 现在不可用，请换一个模型')
   assert.equal(codex.state, 'disconnected')
+  // OpenCode runs without an account too: signing in is offered in its details, with the code to confirm in the browser.
+  const row = text => [...document.querySelectorAll('[data-sources=engines] .setting-item')].find(item => item.textContent.includes('OpenCode') && item.textContent.includes(text))
+  ;(await until(() => row('现在只有免费模型'))).querySelector('button.setting-item-head').click()
+  ;(await until(() => [...row('OpenCode 账号')?.querySelectorAll('button') ?? []].find(node => node.textContent === '登录'))).click()
+  await until(() => row('在浏览器里确认代码 HX-42…'))
+  assert.deepEqual(sent('partners/engines/opencode/start')[0][1], { task: 'login' })
+  const listed = sent('preferences/default-model').length
+  opencode = { ...opencode, state: 'connected', step: null, account: true, names: ['OpenCode'], usage: [{ label: '5 小时额度', usedPercent: 12.5, resetsAt: null }] }
+  ;(await until(() => row('已接入 OpenCode')?.querySelector('button.setting-item-head'))).click()
+  await until(() => row('5 小时额度'))
+  assert.equal(row('OpenCode 账号'), undefined)
+  assert.ok(sent('preferences/default-model').length > listed, 'what the account adds is read')
   assert.equal(button('开通').getAttribute('aria-disabled'), 'true')
 })
 

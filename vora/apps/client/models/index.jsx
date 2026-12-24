@@ -5,7 +5,7 @@
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { DeepSeekRow, Meter, VoraRow } from 'vora-account:models'
 import { CodexSource } from 'vora-account:codex'
-import { AntigravitySource } from 'vora-account:antigravity'
+import { AntigravitySource, OpencodeSource, PiSource } from 'vora-account:programs'
 import { modelSession as account, session } from '../account/index.jsx'
 import { Button, Dialog, Input, Select } from '../../../packages/ui/index.jsx'
 import { SettingAlert, SettingGroup, SettingItem, SettingRow, Switch, TextField } from '../../../packages/ui/settings.jsx'
@@ -18,8 +18,9 @@ const labels = {
     model: '默认模型', modelHint: '新对话沿用上次选的模型，没选过时用它', modelFrom: name => `新对话沿用上次选的模型，没选过时用它，来自${/^[a-z]/iu.test(name) ? ' ' : ''}${name}`, choose: '选择模型', noModel: '暂无可用模型',
     thisModel: '这个模型', modelAway: (name, now) => `${name}${/[a-z0-9]$/iu.test(name) ? ' ' : ''}现在不可用，${now ? `先用 ${now}` : '请换一个模型'}`, modelFailed: '没有读到可用的模型',
     accounts: '账号', accountsHint: '登录后即可使用，由内置的 DSH 引擎运行',
-    keys: 'API 密钥', keysHint: '费用由提供商收取，由内置的 DSH 引擎运行', add: '添加',
-    engines: '本机应用', enginesHint: '使用本机已安装并登录的应用，额度来自它们自己的套餐',
+    keys: 'API 密钥', keysHint: '费用由提供商收取，默认由内置的 DSH 引擎运行', add: '添加',
+    runs: '运行引擎', runsHint: '只影响新对话，已有对话仍用原来的引擎', runsMissing: '安装 Pi 后可改用 Pi', runsAway: 'Pi 现在不可用，请改回 DSH，或在下方安装 Pi', runsDsh: 'DSH（内置）', byPi: text => `${text}，由 Pi 运行`,
+    engines: '本机应用', enginesHint: '使用本机已安装的应用，除 Pi 外额度来自它们自己的套餐',
     sources: { 'deepseek-account': 'DeepSeek 账号', codex: 'ChatGPT', antigravity: 'Antigravity' },
     key: 'API 密钥', replace: '输入新密钥可替换', official: '官方 API', fill: '填写', remove: '移除',
     environment: '密钥来自环境变量，请在环境变量中修改', file: '由配置文件管理', modelList: '模型', count: n => `${n} 个模型`,
@@ -34,8 +35,9 @@ const labels = {
     model: 'Default model', modelHint: 'New chats keep the model you last chose, or use this one', modelFrom: name => `New chats keep the model you last chose, or use this one from ${name}`, choose: 'Choose a model', noModel: 'No models available',
     thisModel: 'This model', modelAway: (name, now) => now ? `${name} is unavailable. Using ${now} for now` : `${name} is unavailable. Choose another model`, modelFailed: 'The available models could not be read',
     accounts: 'Accounts', accountsHint: 'Ready after signing in, run by the built-in DSH engine',
-    keys: 'API keys', keysHint: 'Billed by each provider, run by the built-in DSH engine', add: 'Add',
-    engines: 'Local apps', enginesHint: 'Apps installed and signed in on this computer, using their own plans',
+    keys: 'API keys', keysHint: 'Billed by each provider, run by the built-in DSH engine unless changed', add: 'Add',
+    runs: 'Engine', runsHint: 'Applies to new chats. Existing chats keep their engine', runsMissing: 'Install Pi to use it here', runsAway: 'Pi is unavailable. Switch back to DSH or install Pi below', runsDsh: 'DSH (built in)', byPi: text => `${text}, run by Pi`,
+    engines: 'Local apps', enginesHint: 'Apps installed on this computer, using their own plans except for Pi',
     sources: { 'deepseek-account': 'DeepSeek account', codex: 'ChatGPT', antigravity: 'Antigravity' },
     key: 'API key', replace: 'Enter a new key to replace it', official: 'Official API', fill: 'Add key', remove: 'Remove',
     environment: 'The key comes from an environment variable. Change it there', file: 'Managed by the configuration file', modelList: 'Models', count: n => n === 1 ? '1 model' : `${n} models`,
@@ -49,6 +51,7 @@ const labels = {
 }
 const request = (operation, payload) => window.vora.request(operation, payload)
 const builtin = 'deepseek-official'
+const programOf = operation => /^partners\/engines\/(antigravity|opencode|pi)(?:\/|$)/u.exec(operation)?.[1]
 const protocols = [
   { value: 'openai-completions', label: 'OpenAI Chat Completions' },
   { value: 'openai-responses', label: 'OpenAI Responses' },
@@ -90,18 +93,19 @@ function useDefaultModel(version) {
 
 function DefaultModel({ t, view, failed, entries, busy, save }) {
   const { chosen = null, current = null, sources = [] } = view ?? {}
-  const label = (id, name) => t.sources[id] ?? entries.find(entry => entry.name === id)?.label ?? name ?? id
+  // The user's API keys run on DSH or Pi: any other engine may have a provider of the same ID.
+  const label = (engine, id, name) => t.sources[id] ?? (engine === 'dsh' || engine === 'pi' ? entries.find(entry => entry.name === id)?.label : null) ?? name ?? id
   const sourceOf = route => sources.find(source => source.engine === route.engine && source.id === route.provider)
   const modelOf = route => sourceOf(route)?.models.find(model => model.id === route.model)
-  const groups = sources.map(source => ({ label: label(source.id, source.name),
+  const groups = sources.map(source => ({ label: label(source.engine, source.id, source.name),
     options: source.models.map(model => ({ value: modelKey({ engine: source.engine, provider: source.id, model: model.id }), label: model.name })) }))
   const shown = chosen ?? current
   const away = chosen !== null && !modelOf(chosen)
   // The user's choice stays visible while its source cannot run it.
-  if (away) groups.unshift({ label: label(chosen.provider), options: [{ value: modelKey(chosen), label: chosen.model }] })
+  if (away) groups.unshift({ label: label(chosen.engine, chosen.provider), options: [{ value: modelKey(chosen), label: chosen.model }] })
   const error = failed ? t.modelFailed
-    : away && t.modelAway(sourceOf(chosen) ? t.thisModel : label(chosen.provider), current && modelOf(current)?.name)
-  return <SettingRow label={t.model} hint={shown ? t.modelFrom(label(shown.provider, sourceOf(shown)?.name)) : t.modelHint} error={error}>
+    : away && t.modelAway(sourceOf(chosen) ? t.thisModel : label(chosen.engine, chosen.provider), current && modelOf(current)?.name)
+  return <SettingRow label={t.model} hint={shown ? t.modelFrom(label(shown.engine, shown.provider, sourceOf(shown)?.name)) : t.modelHint} error={error}>
     <Select id="default-model" aria-label={t.model} value={shown ? modelKey(shown) : ''} options={groups} disabled={busy || !groups.length}
       placeholder={groups.length || !view ? t.choose : t.noModel}
       onValueChange={choice => {
@@ -113,24 +117,35 @@ function DefaultModel({ t, view, failed, entries, busy, save }) {
 
 const providerMark = entry => ModelLogo({ provider: entry.name, name: entry.label }) ?? <span className="vora-source-glyph">{entry.label[0].toUpperCase()}</span>
 
-function KeyRow({ t, entry, catalog, busy, save, askRemove }) {
+// Which engine runs a key's models. `pi` says whether Pi can run any: undefined until its row has asked.
+function KeyEngine({ t, entry, pi, busy, save }) {
+  const away = entry.engine === 'pi' && pi === false
+  return <SettingRow label={t.runs} hint={away ? null : pi ? t.runsHint : pi === false && t.runsMissing} error={away && t.runsAway}>
+    <Select aria-label={`${entry.label} ${t.runs}`} value={entry.engine} disabled={busy} options={[{ value: 'dsh', label: t.runsDsh }, { value: 'pi', label: 'Pi', disabled: !pi }]}
+      onValueChange={engine => { if (engine !== entry.engine) void save('provider/engine', { name: entry.name, engine }) }} />
+  </SettingRow>
+}
+
+function KeyRow({ t, entry, catalog, pi, busy, save, askRemove }) {
   const [open, setOpen] = useState(false)
   const official = entry.name === builtin
   const fixed = official && catalog.source === 'environment'
-  const inUse = !official && catalog.chosen?.engine === 'dsh' && catalog.chosen.provider === entry.name
+  const inUse = !official && catalog.chosen?.engine === (entry.engine ?? 'dsh') && catalog.chosen.provider === entry.name
   const action = official && !entry.configured
     ? { label: t.fill, run: () => setOpen(true) }
     : official || entry.managed
       ? { label: t.remove, disabled: fixed || inUse, busy, hint: fixed ? t.environment : inUse ? t.active : undefined,
         run: () => { if (!fixed && !inUse) askRemove(entry) } }
       : null
+  const about = official ? t.official : t.count(entry.models.length)
   return <SettingItem data-provider={entry.name} mark={providerMark(entry)}
-    name={entry.label} sub={official ? t.official : t.count(entry.models.length)} action={action} open={open} onOpenChange={setOpen}
+    name={entry.label} sub={entry.engine === 'pi' ? t.byPi(about) : about} action={action} open={open} onOpenChange={setOpen}
     status={entry.configured === null ? null : entry.configured ? [t.configured, 'ok'] : [t.missing, 'off']}>
     {official
       ? !fixed && <TextField id="deepseek-key" type="password" label={t.key} hint={entry.configured && t.replace} disabled={busy} autoFocus={!entry.configured}
         onCommit={async key => { if (key && await save('key', { key })) setOpen(false) }} />
       : <dl className="model-facts"><dt>{t.modelList}</dt><dd>{entry.models.join('、') || '—'}</dd>{!entry.managed && <dd>{t.file}</dd>}</dl>}
+    {entry.engine && <KeyEngine {...{ t, entry, pi, busy, save }} />}
   </SettingItem>
 }
 
@@ -176,7 +191,8 @@ function AddProvider({ t, catalog, busy, error, save, close }) {
 const SwitchRow = ({ label, note, checked, busy, onCheckedChange }) => <SettingRow label={label} hint={note}>
   <Switch label={label} checked={checked} busy={busy} onChange={onCheckedChange} />
 </SettingRow>
-const parts = { SourceRow: SettingItem, Meter, SwitchRow }
+const ActionRow = ({ label, note, action }) => <SettingRow label={label} hint={note}><Button busy={action.busy} onClick={action.run}>{action.label}</Button></SettingRow>
+const parts = { SourceRow: SettingItem, Meter, SwitchRow, ActionRow }
 
 /** @returns {React.ReactElement} Model sources with credential writes delegated to the Host. */
 export function Models({ lang, notify }) {
@@ -187,7 +203,7 @@ export function Models({ lang, notify }) {
   const [saving, setSaving] = useState(false)
   const busy = saving || !!attempt
   // Sign-in polling repeats the same catalog; only a change of what can run asks the engines again.
-  const version = catalog && !catalog.waiting ? JSON.stringify([catalog.revision, catalog.configured, catalog.status, catalog.chosen]) : null
+  const version = catalog && !catalog.waiting ? JSON.stringify([catalog.revision, catalog.configured, catalog.status, catalog.chosen, catalog.entries.map(entry => entry.engine)]) : null
   const { view: defaults, failed, load: reloadDefaults } = useDefaultModel(version)
   async function save(method, payload) {
     setSaving(true)
@@ -195,24 +211,27 @@ export function Models({ lang, notify }) {
     try { return Boolean(await account.update(method, payload)) }
     finally { setSaving(false) }
   }
-  const antigravity = useRef(null)
+  const programs = useRef({})
+  const [pi, setPi] = useState()
   const call = useCallback(async (operation, payload) => {
     try {
       const value = await request(operation, payload)
       if (operation === 'partners/engines/codex/disconnect' || operation === 'partners/engines/codex/restore') void reloadDefaults()
-      // Antigravity is also signed in and updated on this page, which its row learns by asking again.
-      if (operation.startsWith('partners/engines/antigravity')) {
-        const connected = value.state === 'connected'
-        if (antigravity.current !== null && antigravity.current !== connected) void reloadDefaults()
-        antigravity.current = connected
+      // These programs are also signed in, installed and updated on this page, which their rows learn by asking again.
+      const program = programOf(operation)
+      if (program) {
+        const usable = value.state === 'connected' && JSON.stringify([value.account, value.names, value.ownConfig])
+        if (programs.current[program] !== undefined && programs.current[program] !== usable) void reloadDefaults()
+        programs.current[program] = usable
+        if (program === 'pi') setPi(value.state === 'connected')
       }
       return value
     } catch (failure) {
-      const antigravityRow = operation.startsWith('partners/engines/antigravity')
-      const reads = operation === 'partners/engines' || operation === 'partners/engines/antigravity'
+      const program = programOf(operation)
+      const reads = operation === 'partners/engines' || operation === 'partners/engines/' + program
       if (!reads) notify(t.engine)
       // These rows say it themselves, or keep what they showed.
-      if (reads || antigravityRow) throw Error(t.engine)
+      if (reads || program) throw Error(t.engine)
       return null
     }
   }, [notify, t, reloadDefaults])
@@ -233,11 +252,13 @@ export function Models({ lang, notify }) {
     </SettingGroup>
     <SettingGroup title={t.keys} hint={t.keysHint} data-sources="keys"
       action={<Button id="add-provider-open" disabled={!catalog || busy} onClick={() => { account.clearError(); setAdding(true) }}><Icon name="plus" size={16} />{t.add}</Button>}>
-      {keys.map(entry => <KeyRow key={entry.name} {...{ t, entry, catalog, busy, save }} askRemove={setRemoving} />)}
+      {keys.map(entry => <KeyRow key={entry.name} {...{ t, entry, catalog, pi, busy, save }} askRemove={setRemoving} />)}
     </SettingGroup>
     <SettingGroup title={t.engines} hint={t.enginesHint} data-sources="engines">
       <CodexSource {...parts} call={call} />
       <AntigravitySource {...parts} call={call} />
+      <OpencodeSource {...parts} call={call} />
+      <PiSource {...parts} call={call} />
     </SettingGroup>
     {adding && <AddProvider {...{ t, catalog, busy, error, save }} close={() => { account.clearError(); setAdding(false) }} />}
     {removing && <Dialog open onOpenChange={open => { if (!open) setRemoving(null) }} title={t.removeTitle(removing.label)}

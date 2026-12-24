@@ -11,6 +11,7 @@ export {
 } from './runtime.mjs'
 export { createPartnerRpc, isPartnerEndpoint } from './partner-rpc.js'
 export { PartnerConductor } from './core/engine/conductor.js'
+export { KeyEngines } from './core/engine/key-engines.js'
 export { ProductCapabilities } from './core/engine/products.js'
 export { PartnerRegistry } from './core/partners/registry.js'
 export { PartnerDatabase } from './core/partners/database.js'

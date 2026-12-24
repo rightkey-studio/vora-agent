@@ -1,16 +1,19 @@
 import { chmodSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
-/** Puts the scripted `agy` (agy-acp-stub.mjs) in a directory as the program `agy`. */
-export function agyProgram(directory) {
-  const path = join(directory, 'agy')
-  writeFileSync(path, `#!/bin/sh\nexec "${process.execPath}" "${resolve(import.meta.dirname, 'agy-acp-stub.mjs')}" "$@"\n`)
+/** Puts a scripted program of this folder in a directory under the name of the real one. */
+export function stubProgram(directory, name, script) {
+  const path = join(directory, name)
+  writeFileSync(path, `#!/bin/sh\nexec "${process.execPath}" "${resolve(import.meta.dirname, script)}" "$@"\n`)
   chmodSync(path, 0o755)
   return path
 }
+export const agyProgram = directory => stubProgram(directory, 'agy', 'agy-acp-stub.mjs')
+export const opencodeProgram = directory => stubProgram(directory, 'opencode', 'opencode-stub.mjs')
+export const piProgram = directory => stubProgram(directory, 'pi', 'pi-stub.mjs')
 
-/** What the scripted `agy` was started with and told. */
-export function agyLog(path, { keep = false } = {}) {
+/** What a scripted program was started with and told. */
+export function programLog(path, { keep = false } = {}) {
   if (!keep) writeFileSync(path, '')
   const entries = () => readFileSync(path, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line))
   const received = () => entries().filter(entry => entry.received).map(entry => entry.received)

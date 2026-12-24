@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { agyLog, agyProgram, alive, until } from './agy-stub-log.mjs'
+import { programLog, agyProgram, alive, until } from './program-stub.mjs'
 import { createCheckEnvironment } from './isolated-environment.mjs'
 
 // The Antigravity engine behind the partner conductor, against the scripted
@@ -14,7 +14,7 @@ import { createCheckEnvironment } from './isolated-environment.mjs'
 // promises, with no process left.
 const isolation = createCheckEnvironment('check-partner-antigravity-engine')
 const logPath = join(isolation.root, 'stub.log')
-const log = agyLog(logPath)
+const log = programLog(logPath)
 const signedOut = join(isolation.root, 'signed-out')
 const dataDir = join(isolation.root, 'agy-data')
 const home = join(isolation.root, 'home')
@@ -242,6 +242,18 @@ try {
   await handle.whenIdle()
   assert.ok(!skilled.seen.some(event => event.type === 'interaction'), 'full access asks nothing')
   assert.ok(skilled.seen.some(event => event.type === 'message' && event.content.text === '跑了。'))
+  // While a turn runs, full access is taken at once and `agy`'s own reviewer waits for the next turn.
+  let permission = 'ask'
+  const switched = spec({ currentRoute: () => ({ ...route, permission }) })
+  const switching = await engine.start(switched)
+  const choose = chosen => { permission = chosen; return switching.routeChanged() }
+  switching.send(input('[run] 换档'))
+  await until(() => switched.seen.some(event => event.type === 'interaction'), 'the approval')
+  assert.deepEqual([choose('full'), choose('auto'), choose('ask')], [true, false, true])
+  switching.interrupt()
+  await switching.whenIdle()
+  assert.equal(choose('auto'), true, 'nothing runs, so nothing keeps the old mode')
+  await switching.close()
   assert.ok((await engine.sharedSkills({ workingDir: isolation.root })).some(row => row.name === 'hx-project-skill'))
   assert.ok(!(await engine.sharedSkills({ workingDir: isolation.root })).some(row => row.name === 'compact'), 'agy’s own commands are no skills')
 

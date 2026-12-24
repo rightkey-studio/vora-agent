@@ -46,7 +46,7 @@ class Stub extends LlmAdapter {
 }
 await ctx.plugin({ inject: ['llm'], apply(scope) { scope.llm.registerAdapter([PROVIDER], new Stub()) } })
 
-const partners = createPartnersHost({ ctx, root: join(home, 'partners'), codex: { searchPath: false, appLocations: [] }, antigravity: { env: { PATH: '' }, locations: [], appLocations: [] } })
+const partners = createPartnersHost({ ctx, root: join(home, 'partners'), codex: { searchPath: false, appLocations: [] }, antigravity: { env: { PATH: '' }, locations: [], appLocations: [] }, opencode: { env: { PATH: '' }, locations: [] }, pi: { env: { PATH: '' }, locations: [] } })
 const { registry, conductor } = partners
 const route = model => ({ engine: 'dsh', provider: PROVIDER, model })
 const partner = registry.create({ name: 'hx-伙伴', capabilities: { models: [{ ...route('main'), preset: 'standard' }], quick: { enabled: true, route: route('quick') } } })
