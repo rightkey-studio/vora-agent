@@ -86,6 +86,7 @@ export async function loadMcp(runtime) {
     signal.throwIfAborted()
     const local = Object.hasOwn(spec, 'command')
     let refusal = null
+    let startError = null
     let stderr = ''
     let live = false
     let ended = false
@@ -102,6 +103,8 @@ export async function loadMcp(runtime) {
         if (live) list().then(tools => { if (live) onTools(tools) }, error => console.error('connectors: reading the changed tools failed:', error?.code ?? error?.name))
       } } },
     })
+    // On Windows a missing program is found out only when the shell started for it ends; `connect` then fails for the closed pipe.
+    client.onerror = error => { if (error?.syscall?.startsWith('spawn')) startError = error }
     // Tools that only run as background tasks need a protocol extension no engine here speaks.
     const list = async () => client.getServerCapabilities()?.tools === undefined ? []
       : (await client.listTools(undefined, { cacheMode: 'refresh', timeout: CONNECT_TIMEOUT_MS })).tools.filter(tool => tool.execution?.taskSupport !== 'required')
@@ -117,7 +120,7 @@ export async function loadMcp(runtime) {
     }
 
     function explain(error) {
-      const chain = causes(error)
+      const chain = [...causes(startError), ...causes(error)]
       const known = chain.find(item => item instanceof ConnectorFailure)
       if (known) return known
       if (refusal) return new ConnectorFailure(/resource_metadata=/iu.test(refusal.challenge) ? 'sign-in' : 'unauthorized')
