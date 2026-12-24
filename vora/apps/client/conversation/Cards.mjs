@@ -25,12 +25,6 @@ function prettyArguments(raw) {
   try { return JSON.stringify(JSON.parse(raw), null, 2) } catch { return raw }
 }
 
-// The nine-pixel lamp of the Assistant shell: something is being worked on.
-function WorkingLamp({ label }) {
-  return h('span', { className: 'pc-lamp', role: 'img', 'aria-label': label },
-    Array.from({ length: 9 }, (_, index) => h('i', { key: index, style: { animationDelay: `${((index % 3) + Math.abs(Math.floor(index / 3) - 1)) * 90}ms` } })))
-}
-
 function StoredImage({ store, chatId, image }) {
   const [url, setUrl] = useState(null)
   const [failed, setFailed] = useState(false)
@@ -466,4 +460,4 @@ function WorkspaceChangesCard({ summary, chatId, lang = 'zh', defaultOpen = fals
       }))) : null)
 }
 
-export { DecisionLine, DisclosureHead, Elapsed, ExploreStep, ThoughtStep, ToolStep, Doing, Files, HostNote, Images, MessageActions, PartnerSide, QuestionCard, QueuePanel, QuoteBlock, StoredImage, WorkingLamp, WorkItem, WorkspaceChangesCard }
+export { DecisionLine, DisclosureHead, Elapsed, ExploreStep, ThoughtStep, ToolStep, Doing, Files, HostNote, Images, MessageActions, PartnerSide, QuestionCard, QueuePanel, QuoteBlock, StoredImage, WorkItem, WorkspaceChangesCard }

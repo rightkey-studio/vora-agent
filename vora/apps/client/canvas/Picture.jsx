@@ -1,11 +1,9 @@
 /** A cloud file as a still picture. */
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { pictureSource } from '../../../packages/client-api/canvas.mjs'
+import { still } from '../../../packages/ui/motion.mjs'
 import { recover } from './recover.mjs'
 import './picture.css'
-
-/** @returns {boolean} Whether the system or this application asks for less motion. */
-export const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'reduced'
 
 // Developed once in this window, a picture comes back whole.
 const developed = new Set()

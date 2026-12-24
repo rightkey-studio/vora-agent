@@ -71,7 +71,7 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
   height:32px; min-height:32px; border:0; border-radius:var(--vora-radius-sm); padding:0 10px; color:var(--vora-ink); font-size:var(--vora-text);
   font-weight:400; line-height:1.5; text-align:left; white-space:nowrap;
 }
-.side-rail .nav-row > svg, .side-rail .nav-row > .running-mark { flex:none; color:var(--vora-muted) }
+.side-rail .nav-row > svg { flex:none; color:var(--vora-muted) }
 .nav-rows .vora-highlight { border-radius:var(--vora-radius-sm) }
 .nav-rows .nav-row > svg { color:inherit }
 .nav-rows .nav-row[data-menu-row]:not([aria-current]):hover { background:transparent }
@@ -89,19 +89,25 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
 .partner-label > span > span { min-width:0; flex:1; text-overflow:ellipsis; overflow:hidden }
 .partner-label small { font-size:var(--vora-caption); font-weight:400; line-height:1.5; color:var(--vora-muted) }
 .partner-label > small { display:block; font-size:var(--vora-caption); line-height:1.5; text-overflow:ellipsis; overflow:hidden }
-.side-rail .vora-button > .running-mark { position:relative; display:grid; flex:none; overflow:visible }
-.nav-row .vora-orbit { --orbit-inset:-5px; --orbit-radius:9px }
-:is(.partner-row,.partner-strip) .vora-orbit { --orbit-inset:-3px; --orbit-radius:14px }
-/* Both views of the partners lie on one place, so folding fades one into the other while the height follows. */
-.group-views { display:grid; grid-template-columns:minmax(0,1fr); interpolate-size:allow-keywords }
-.group-views > div { grid-area:1/1; min-width:0; overflow:clip; overflow-clip-margin:2px; transition:height var(--vora-panel-out),opacity var(--vora-panel-out),visibility var(--vora-panel-out) }
-.group-views > [inert] { height:0; opacity:0; visibility:hidden }
-.partner-strip { display:flex; gap:4px }
-.side-rail .partner-strip > .vora-button { flex:none; flex-direction:column; justify-content:flex-start; gap:4px; width:48px; height:auto; min-height:0; padding:calc((max(48px, 3 * var(--vora-text) + 12px) - 34px) / 2) 0 6px; border-radius:var(--vora-radius-input); font-size:var(--vora-caption); font-weight:400; line-height:1.5 }
-.partner-strip > .vora-button > span:last-child:not(.running-mark) { width:calc(100% + 4px); margin:0 -2px; overflow:hidden; color:var(--vora-muted); text-align:center; text-overflow:ellipsis; white-space:nowrap }
-.partner-strip > .vora-button:is(:hover,[aria-current]) > span:last-child { color:var(--vora-ink) }
+/* A chat at work says so at the end of its row, where the row's own button takes over on hover. */
+.side-rail .vora-button .vora-lamp { flex:none; animation:vora-fade var(--vora-panel-in) }
+.side-rail .nav-row > .vora-lamp { margin-left:auto }
+.nav-row > .partner-stack + .vora-lamp, .nav-row > .vora-lamp + .project-chevron { margin-left:0 }
+.chat-item:is(:hover,:focus-within,:has(> [data-size=icon][data-state=open])) .vora-lamp, .partner-item:is(:hover,:focus-within) .vora-lamp { display:none }
+.project-head:is(:hover,:focus-within) .vora-lamp { visibility:hidden }
+/* Both views of the partners lie on one place; the hidden one leaves the height to the other (Group moves it from one
+   to the other). The two fades add up, so a face that is in both keeps its strength. */
+.group-views { position:relative; isolation:isolate; overflow:clip; overflow-clip-margin:2px }
+.group-views > div { min-width:0; mix-blend-mode:plus-lighter; transition:opacity var(--vora-motion-caret),visibility var(--vora-motion-caret) }
+.group-views > [inert] { position:absolute; inset:0 0 auto; opacity:0; visibility:hidden }
+/* The faces lie where they are in the rows. */
+.partner-strip { display:flex; gap:4px; padding:calc((max(48px, 3 * var(--vora-text) + 12px) - 40px) / 2) 4px 4px; overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:none; --from:0px; --to:0px;
+  mask-image:linear-gradient(90deg,transparent,#000 var(--from),#000 calc(100% - var(--to)),transparent) }
+.partner-strip[data-fade~=start] { --from:24px }
+.partner-strip[data-fade~=end] { --to:24px }
+.side-rail .partner-strip > .vora-button { position:relative; display:grid; place-items:center; flex:none; width:40px; height:40px; min-height:0; padding:0; border-radius:var(--vora-radius-input) }
 .partner-strip > .vora-button[aria-current] { background:var(--vora-selected) }
-.partner-strip i { display:grid; place-items:center; width:32px; height:32px; border-radius:12px; background:var(--vora-control); color:var(--vora-muted); font-style:normal }
+.partner-strip .vora-lamp { --lamp-dot:2px; --lamp-gap:1.5px; position:absolute; right:-1px; bottom:0; padding:2.5px; border-radius:5px; background:var(--vora-shell) }
 :is(.partner-row,.partner-strip) .dshp-assistant-avatar { display:grid; place-items:center; flex:none; width:32px; height:32px; border-radius:12px; background:var(--vora-control) }
 :is(.partner-row,.partner-strip) .dshp-assistant-avatar img { border-radius:inherit }
 .side-group { margin-top:4px; display:grid; min-width:0; grid-template-columns:minmax(0,1fr) }
@@ -197,7 +203,7 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
 .project-chevron { flex:none; margin-left:auto; color:var(--vora-muted); transition:rotate var(--vora-fast,150ms) ease-out }
 .project-head .nav-row[aria-expanded=false] .project-chevron { rotate:-90deg }
 .project-head:is(:hover,:focus-within) .project-chevron { visibility:hidden }
-.project-head .nav-row > span:not(.project-pin-dot) { flex:0 1 auto }
+.project-head .nav-row > span:not(.project-pin-dot,.vora-lamp) { flex:0 1 auto }
 .chat-item { position:relative; min-width:0 }
 .chat-item > .nav-row { width:100% }
 .chat-item > .vora-button[data-size=icon] { position:absolute; right:4px; top:4px; z-index:2; min-height:24px; height:24px; width:24px; color:var(--vora-muted) }

@@ -8,9 +8,11 @@ import { AccountButton, Login } from './account/index.jsx'
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
+import { attachSideScroll } from '../../packages/ui/side-scroll.mjs'
+import { still } from '../../packages/ui/motion.mjs'
 import { createRegistry, arrange } from '../../packages/plugin-sdk/index.mjs'
 import { navigation } from '../../packages/client-api/navigation.mjs'
-import { Button, ContextMenu, Dialog, Input, Menu, Orbit, ScrollArea, Tooltip, UIProvider, useToast } from '../../packages/ui/index.jsx'
+import { Button, ContextMenu, Dialog, Input, Menu, ScrollArea, Tooltip, UIProvider, WorkingLamp, useToast } from '../../packages/ui/index.jsx'
 import { attachMenuHighlight } from '../../packages/ui/menu-highlight.mjs'
 import { Icon } from '../../packages/icons/index.jsx'
 import { AvatarCache, PartnerAvatar, createAvatarCache } from '../../packages/partners/ui/avatars.js'
@@ -80,19 +82,33 @@ function Tool({ id, label, icon, action }) {
   </Button></Tooltip>
 }
 
-// `strip` stands in for the rows while the group is folded.
+// `strip` stands in for the rows while the group is folded. Both lie on one place: folding fades one into the other
+// while the height goes straight from the one to the other, so what is below moves one way only.
 function Group({ id, t, prefs, save, children, action, strip }) {
   const folded = Boolean(prefs?.collapsed[id])
-  const toggle = () => save({ ...prefs, collapsed: { ...prefs.collapsed, [id]: !folded } })
+  const views = useRef(null)
+  const before = useRef(null)
+  const moving = useRef(null)
+  useLayoutEffect(() => {
+    const was = before.current
+    before.current = prefs ? folded : null
+    if (was === null || was === folded || !views.current || still()) return
+    const [rows, line] = views.current.children
+    const [from, to] = folded ? [rows, line] : [line, rows]
+    // Turned around halfway, it goes on from where it is.
+    const start = moving.current?.playState === 'running' ? views.current.offsetHeight : from.offsetHeight
+    moving.current?.cancel()
+    moving.current = views.current.animate([{ height: start + 'px' }, { height: to.offsetHeight + 'px' }], { duration: 240, easing: 'cubic-bezier(.4, 0, .2, 1)' })
+  }, [folded, prefs])
   return <section className="side-group">
     <Button className="side-group-toggle" variant="ghost" aria-expanded={!folded} disabled={!prefs}
-      onClick={toggle}>
+      onClick={() => save({ ...prefs, collapsed: { ...prefs.collapsed, [id]: !folded } })}>
       {t[id]}<Icon name="chevronDown" size={12} absoluteStrokeWidth={false} />
     </Button>
     {action}
-    {strip ? <div className="group-views">
+    {strip ? <div ref={views} className="group-views">
       <div inert={folded ? '' : undefined}>{children}</div>
-      <div inert={folded ? undefined : ''}>{strip(toggle)}</div>
+      <div inert={folded ? undefined : ''}>{strip}</div>
     </div> : <div hidden={folded}>{children}</div>}
   </section>
 }
@@ -102,36 +118,34 @@ function PartnerLabel({ item, t }) {
   const time = item.status === 'paused' ? t.paused : timeAgo(t, updatedAt)
   const text = preview ? plainText(preview.text) || (preview.images ? t.image : '') : item.description
   return <span className="partner-label">
-    <span><span>{item.name}</span>{!item.running && <small>{time}</small>}</span>
+    <span><span>{item.name}</span>{item.running ? <WorkingLamp label={t.working} /> : <small>{time}</small>}</span>
     {text && <small>{preview?.role === 'user' && t.sent}{text}</small>}
   </span>
 }
 
-/** What stands for a chat in the sidebar, with the light around it while the chat is at work. */
-function Marked({ running, label, children }) {
-  return <span className="running-mark">{children}<Orbit on={running} label={label} /></span>
-}
+// Beside the open partner a part of the next one shows.
+const FACE_ROOM = 24
 
-const STRIP_CELL = 48, STRIP_GAP = 4
-
-/** The folded partners: one line of faces with their names. Those past its end are behind a count that opens the list. */
-function PartnerStrip({ partners, current, target, expand, t }) {
+/** The folded partners: one line of faces that a wheel or a swipe turns sideways. The tooltip has the name. */
+function PartnerStrip({ partners, current, target, t }) {
   const line = useRef(null)
-  const [room, setRoom] = useState(1)
-  useLayoutEffect(() => {
-    const watch = new ResizeObserver(([{ contentRect }]) => setRoom(Math.max(1, Math.floor((contentRect.width + STRIP_GAP) / (STRIP_CELL + STRIP_GAP)))))
-    watch.observe(line.current)
-    return () => watch.disconnect()
-  }, [])
-  const shown = partners.length > room ? partners.slice(0, room - 1) : partners
-  const rest = partners.slice(shown.length)
+  useEffect(() => attachSideScroll(line.current), [partners.length])
+  // The open partner is in view, also when it was opened from elsewhere.
+  useEffect(() => {
+    const row = line.current, face = row.querySelector('[aria-current]')
+    if (!face) return
+    const { left, right } = face.getBoundingClientRect(), edge = row.getBoundingClientRect()
+    if (left < edge.left) row.scrollLeft -= edge.left - left + FACE_ROOM
+    else if (right > edge.right) row.scrollLeft += right - edge.right + FACE_ROOM
+  }, [current, partners.length])
   return <div ref={line} className="partner-strip">
-    {shown.map(item => <Tooltip key={item.id} label={item.running ? item.name + '，' + t.working : item.name}>
-      <Button variant="ghost" aria-label={item.running ? item.name + '，' + t.working : item.name} aria-current={current === item.id ? 'page' : undefined} onClick={() => target(item.id)}>
-        <Marked running={item.running}><PartnerAvatar partner={item} /></Marked><span>{item.name}</span>
-      </Button></Tooltip>)}
-    {rest.length > 0 && <Tooltip label={t.morePartners(rest.length)}><Button variant="ghost" aria-label={t.morePartners(rest.length)} onClick={expand}>
-      <Marked running={rest.some(item => item.running)}><i>+{rest.length}</i></Marked></Button></Tooltip>}
+    {partners.map(item => {
+      const label = item.running ? item.name + '，' + t.working : item.name
+      return <Tooltip key={item.id} label={label}>
+        <Button variant="ghost" aria-label={label} aria-current={current === item.id ? 'page' : undefined} onClick={() => target(item.id)}>
+          <PartnerAvatar partner={item} />{item.running && <WorkingLamp />}
+        </Button></Tooltip>
+    })}
   </div>
 }
 
@@ -242,7 +256,7 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
     const mark = typeof icon === 'string' ? <Icon name={icon} size={16} absoluteStrokeWidth={false} /> : icon
     const button = <Button id={id} variant="ghost" className="nav-row" aria-label={running ? label + '，' + t.working : label}
       aria-current={selected ? 'page' : undefined} data-menu-row="" onClick={action}>
-      {menu ? <Marked running={running}>{mark}</Marked> : mark}<span>{label}</span>
+      {mark}<span>{label}</span>{running && <WorkingLamp />}
     </Button>
     if (!menu) return React.cloneElement(button, { key: id })
     return <div key={id} className="chat-item">
@@ -272,12 +286,12 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
         </nav>}
       {failed && <span role="alert">{t.unable}</span>}
       <Group id="partners" {...{ t, prefs, save }} action={<Tool id="add-partner" label={t.createPartner} icon="plus" action={() => manage({ createPartner: true })} />}
-        strip={rows.partners.length > 0 && (expand => <PartnerStrip partners={rows.partners} current={active === 'partners' ? localStorage.activeChat : null} {...{ target, expand, t }} />)}>
+        strip={rows.partners.length > 0 && <PartnerStrip partners={rows.partners} current={active === 'partners' ? localStorage.activeChat : null} {...{ target, t }} />}>
         {rows.partners.map((item, index) =>
           <div key={item.id} className="partner-item">
           <Button aria-current={active === 'partners' && localStorage.activeChat === item.id ? 'page' : undefined} id={index ? undefined : 'nav-partners'} variant="ghost" className="partner-row"
             onClick={() => target(item.id)}>
-            <Marked running={item.running} label={t.working}><PartnerAvatar partner={item} /></Marked>
+            <PartnerAvatar partner={item} />
             <PartnerLabel item={item} t={t} />
           </Button>
           <Tool label={t.manage} icon="settings" action={() => manage({ managePartner: item.id })} />
@@ -293,10 +307,11 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
               <ContextMenu items={projectMenu(item, projectTasks.length)}>
               <Button id={'project-' + item.id} variant="ghost" className="nav-row" aria-expanded={!folded}
                 data-menu-row="" onClick={() => toggleProject(item.id)}>
-                <Marked running={folded && projectTasks.some(task => task.running)}><Icon name="folder" size={16} absoluteStrokeWidth={false} /></Marked>
+                <Icon name="folder" size={16} absoluteStrokeWidth={false} />
                 <span>{item.name}</span>
                 {item.pinned && <span className="project-pin-dot" aria-hidden="true" />}
                 <AvatarStack partners={item.partners} label={t.projectPartners} />
+                {folded && projectTasks.some(task => task.running) && <WorkingLamp label={t.working} />}
                 <Icon name="chevronDown" size={12} className="project-chevron" />
               </Button>
               </ContextMenu>

@@ -10,10 +10,12 @@ import { readAttachment, withoutMeta } from '../conversation/session.mjs'
 import { useGeneral } from '../general/index.jsx'
 import { session } from '../account/index.jsx'
 import { CrewPicker } from '../partners/crew.jsx'
-import { Picture, still } from './Picture.jsx'
+import { still } from '../../../packages/ui/motion.mjs'
+import { Picture } from './Picture.jsx'
 import { Face } from './Tile.jsx'
 import { createDelivery, nameFrom, obstacle, withCanvas } from './handover.mjs'
-import { arrange, ratioOf, sideways, stageWidth } from './stage.mjs'
+import { attachSideScroll } from '../../../packages/ui/side-scroll.mjs'
+import { arrange, ratioOf, stageWidth } from './stage.mjs'
 
 const RECENT = 20
 const NEW = 'new'
@@ -100,23 +102,7 @@ function Stage({ t, lang, project, blank, actions, create, visible }) {
 
 function Strip({ t, projects, picked, pick, actions, create, all }) {
   const track = useRef(null)
-  useEffect(() => {
-    const node = track.current
-    const mark = () => { node.dataset.fade = [node.scrollLeft > 1 && 'start', node.scrollLeft + node.clientWidth < node.scrollWidth - 1 && 'end'].filter(Boolean).join(' ') }
-    const turn = event => {
-      const by = sideways(event, node)
-      if (!by) return
-      event.preventDefault()
-      node.scrollLeft += by
-    }
-    mark()
-    node.addEventListener('scroll', mark, { passive: true })
-    // React listens to the wheel passively, which cannot keep the page still.
-    node.addEventListener('wheel', turn, { passive: false })
-    const watch = new ResizeObserver(mark)
-    watch.observe(node)
-    return () => { node.removeEventListener('scroll', mark); node.removeEventListener('wheel', turn); watch.disconnect() }
-  }, [projects.length])
+  useEffect(() => attachSideScroll(track.current), [projects.length])
   const thumb = (id, label, face, open) => <Tooltip key={id} label={label}><button type="button" className="canvas-strip-item" data-new={id === NEW || undefined} aria-label={label} aria-pressed={picked === id}
     onDoubleClick={open} onClick={event => {
       pick(id)
