@@ -278,7 +278,8 @@ export const Composer = forwardRef(function Composer({
       {mainAction ?? <Tooltip label={sendLabel}>
         <Button id={sendId} className="pc-composer-main" size="icon" variant="primary"
           aria-label={sendLabel} disabled={disabled || sendDisabled} onClick={() => onSend()}>
-          <Icon name={stop ? 'stop' : 'arrowUp'} size={18} />
+          {/* The arrow is drawn smaller within its frame than the other icons of the row. */}
+          <Icon name={stop ? 'stop' : 'arrowUp'} size={stop ? 16 : 18} />
         </Button>
       </Tooltip>}
     </div>

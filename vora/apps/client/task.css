@@ -95,7 +95,6 @@
   .pc-model-controls .pc-select-trigger[data-variant="bar"] { padding-inline: 0; }
   .pc-model-controls .pc-select-trigger > .pc-chevron { display: none; }
 }
-.task-page .pc-composer-tools .pc-icon-button { width: 36px; height: 36px; border-radius: 50%; }
 .task-page .pc-composer-tools .pc-composer-main { flex: none; }
 .task-page .pc-user-text, .task-page .pc-assistant { overflow-wrap: anywhere; }
 .task-page .pc-assistant { white-space: normal; }
