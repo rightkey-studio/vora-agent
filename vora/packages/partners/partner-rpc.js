@@ -18,7 +18,7 @@ const PROJECT_ENDPOINTS = ['projects/list', 'projects/create', 'projects/update'
 const PROGRAMS = ['antigravity', 'opencode']
 // Pi runs on the user's API keys: there is no account to disconnect and no setup of the user's to take along.
 const PI_ENDPOINTS = ['', '/start', '/cancel'].map(path => `partners/engines/pi${path}`)
-const SETTINGS_ENDPOINTS = ['partners/create', 'partners/profile', 'partners/profile/update', 'partners/avatar', 'partners/avatar/upload', 'partners/memory', 'partners/memory/update', 'partners/memory/remove', 'partners/memory/enabled', 'partners/user', 'partners/user/set',
+const SETTINGS_ENDPOINTS = ['partners/create', 'partners/profile', 'partners/profile/update', 'partners/avatar', 'partners/avatar/upload', 'partners/memory', 'partners/memory/update', 'partners/memory/remove', 'partners/memory/enabled', 'partners/user', 'partners/user/set', 'partners/user/learned/enabled', 'partners/user/learned/set', 'partners/user/learned/remove',
   'partners/model', 'partners/model/describe', 'partners/model/set', 'partners/model/favorite', 'partners/permission/set', 'partners/work-mode/set', 'partners/quick-model', 'partners/quick-model/set', 'partners/apps', 'partners/apps/set', 'partners/connectors', 'partners/connectors/set', 'partners/skills', 'partners/skills/set', 'partners/skills/remove', 'partners/projects/set', 'partners/folders', 'partners/folders/files',
   'partners/history/search', 'partners/folder', 'partners/folder/open',
   'partners/engines', 'partners/engines/codex/disconnect', 'partners/engines/codex/restore', 'partners/engines/codex/open-app', 'partners/engines/codex/own-config', ...PROGRAMS.flatMap(id => ['', '/start', '/cancel', '/disconnect', '/restore', '/own-config'].map(path => `partners/engines/${id}${path}`)), ...PI_ENDPOINTS,
@@ -141,6 +141,8 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
   const maybeChatOf = (endpoint, payload, required = [], optional = []) => fields(endpoint, payload, required, ['chatId', ...optional])
   const chatOf = (endpoint, payload, required = [], optional = []) => fields(endpoint, payload, ['chatId', ...required], optional)
   const taskOf = (endpoint, payload, required = []) => fields(endpoint, payload, ['sessionId', ...required])
+
+  const aboutUser = () => ({ ...registry.user.read(), learned: registry.learned.view() })
 
   // The user's first words name a task that has no title yet, until title.js names what it is about.
   function titleFromFirstWords(chatId, words) {
@@ -382,9 +384,26 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     // What the user says of themself, shared by every partner and task.
     'partners/user': payload => {
       fields('partners/user', payload, [])
-      return registry.user.read()
+      return aboutUser()
     },
-    'partners/user/set': payload => registry.user.update(fields('partners/user/set', payload, [], ['name', 'about'])),
+    'partners/user/set': payload => {
+      registry.user.update(fields('partners/user/set', payload, [], ['name', 'about']))
+      return aboutUser()
+    },
+    // What Vora understood of the user from their conversations (profile-study.js).
+    'partners/user/learned/enabled': payload => {
+      registry.learned.setEnabled(flag(fields('partners/user/learned/enabled', payload, ['enabled']).enabled, 'enabled '))
+      return aboutUser()
+    },
+    'partners/user/learned/set': payload => {
+      const { id, text: value } = fields('partners/user/learned/set', payload, ['id', 'text'])
+      registry.learned.correct(text(id, 'id '), value)
+      return aboutUser()
+    },
+    'partners/user/learned/remove': payload => {
+      registry.learned.remove(text(fields('partners/user/learned/remove', payload, ['id']).id, 'id '))
+      return aboutUser()
+    },
     'partners/model': payload => settings.model(maybeChatOf('partners/model', payload).chatId),
     'partners/model/describe': payload => {
       const { chatId, engine, provider, model } = maybeChatOf('partners/model/describe', payload, ['provider', 'model'], ['engine'])

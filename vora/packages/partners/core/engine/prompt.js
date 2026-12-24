@@ -67,7 +67,7 @@ const userProfile = text => `<user-profile>\n${text}\n</user-profile>`
  * What a task of no partner's is told of the user.
  * @param {string} text - the user's profile; empty when there is none.
  */
-export const composeUserPrompt = text => (text ? `下面是用户在设置里写的关于自己的事，回答时照着做：\n${userProfile(text)}` : '')
+export const composeUserPrompt = text => (text ? `下面是关于用户的资料，回答时照着做：\n${userProfile(text)}` : '')
 
 /**
  * Composes the model-facing folder list for a project task.

@@ -11,6 +11,7 @@ import { LastChoice } from './core/engine/last-choice.js'
 import { PartnerFeed } from './core/engine/feed.js'
 import { ModelPicks } from './core/engine/model-picks.js'
 import { ProductCapabilities } from './core/engine/products.js'
+import { ProfileStudy } from './core/engine/profile-study.js'
 import { PartnerSettings } from './core/engine/settings.js'
 import { PartnerSuggestions } from './core/engine/suggestion.js'
 import { ConversationTitles } from './core/engine/title.js'
@@ -250,6 +251,7 @@ export function createPartnersRuntime({
   })
   const suggestions = new PartnerSuggestions({ conductor })
   const titles = new ConversationTitles({ registry, conductor })
+  const study = new ProfileStudy({ registry, conductor })
   const voice = new VoicePort({ registry, conductor })
   codex.find()
   for (const link of links.values()) link.find()
@@ -259,6 +261,7 @@ export function createPartnersRuntime({
     if (closed) return
     closed = true
     titles.close()
+    study.close()
     voice.close()
     await Promise.all([...Object.values(programs).map(program => program.close()), codex.close()])
     if (conductor.engines.has(DEFAULT_ENGINE_ID)) await conductor.detachEngine(DEFAULT_ENGINE_ID)
