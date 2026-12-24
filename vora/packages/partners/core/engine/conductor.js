@@ -1165,7 +1165,8 @@ export class PartnerConductor {
   }
 
   // One reply of the partner's quick model, with no tools, history or
-  // session: for host features such as the thinking suggestion.
+  // session: for host features such as the prompt suggestion and the
+  // name of a conversation.
   async completeText(chatId, request) {
     const { route, available } = await this.quickRoute(chatId)
     if (!available) throw new PartnerError('model-unavailable', '快速模型暂不可用')

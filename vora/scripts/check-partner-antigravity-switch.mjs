@@ -118,8 +118,9 @@ async function host(root) {
     const taskEvents = []
     conductor.subscribe(task.id, event => taskEvents.push(event))
     await turnOf('hx 项目里的一句', task.id, taskEvents)
-    const created = log.requests('session/new').at(-1)
-    assert.equal(created.cwd, folder.path)
+    // The naming of the task (title.js) has a session of its own, away from the project.
+    const [created, ...others] = log.requests('session/new').filter(request => request.cwd === folder.path)
+    assert.ok(created && !others.length, 'one session in the project')
     assert.deepEqual(created.mcpServers, [])
     assert.deepEqual(readdirSync(projectDir), ['README.md'])
     assert.ok(existsSync(join(registry.root, 'antigravity', 'models.json')))

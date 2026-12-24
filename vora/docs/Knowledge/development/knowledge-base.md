@@ -3548,3 +3548,10 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 规则：只有页面第一个元素 `.window-band` 声明 `drag`，只有压在顶带上的控件声明 `no-drag`。横向滚动的标签行按可见的外框整体扣除，里面的标签写 `initial`。覆盖整窗的登录页不扣除，图片查看器由自己的顶栏提供拖拽。
 - 排查方法：CDP 合成事件绕过窗口层，测不出来。在测试副本的主进程里挂一个 N-API 模块，对窗口边框视图逐点调用 `hitTest:`：返回窗口边框视图的点可拖，返回 `RenderWidgetHostViewCocoa` 的点归页面。再与 `elementFromPoint` 对照，能同时找出拖不动的空白和点不到的按钮。
 - 回归验证：`independent/client.test.mjs` 断言构建后的样式里只有这两处 `drag`、其余声明都限定在桌面平台下，且 `.window-band` 是页面第一个元素。
+
+## KB-369：Codex 的一次性请求要开临时会话，否则每次都在用户的记录里留一份
+
+- 适用：用 app-server 自己发一次请求的地方（`CodexEngine.completeText()`，提示词建议和对话命名都走它）。
+- 症状：每条建议、每次命名都在 `~/.codex/sessions` 里多出一个约 160 KB 的会话文件，用户自己的 Codex 里也能看到。
+- 规则：这类会话的 `thread/start` 传 `ephemeral: true`。检查里数「任务开了几个会话」时排除它们，不能取最后一个 `thread/start` 当作任务的会话；Antigravity 按工作目录区分。
+- 回归验证：`check-partner-codex-engine.mjs` 断言辅助会话的参数，`check-partner-codex-switch.mjs`、`check-partner-antigravity-switch.mjs` 只数任务自己的会话。

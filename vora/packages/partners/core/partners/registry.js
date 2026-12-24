@@ -804,6 +804,11 @@ export class PartnerRegistry {
     return { messages: rows.slice(0, limit).reverse().map(toMessage), hasMore: rows.length > limit }
   }
 
+  // The first `limit` rows of a role, oldest first.
+  firstMessages(sessionId, role, limit) {
+    return this.db.all('SELECT * FROM messages WHERE session_id = ? AND role = ? ORDER BY seq LIMIT ?', sessionId, role, limit).map(toMessage)
+  }
+
   // The rows after `seq`, oldest first.
   messagesAfter(sessionId, seq) {
     return this.db.all('SELECT * FROM messages WHERE session_id = ? AND seq > ? ORDER BY seq', sessionId, seq ?? 0).map(toMessage)

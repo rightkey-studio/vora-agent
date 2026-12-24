@@ -1,6 +1,7 @@
 import { PartnerError } from './core/partners/errors.js'
 import { DEFAULT_SOUL } from './core/partners/home.js'
 import { TASK_WRITTEN } from './core/partners/registry.js'
+import { firstWords } from './core/engine/title.js'
 
 // The chat's Connection RPC endpoints. Everything the browser shows comes from
 // the partner store and the conductor; live events reach it by long polling
@@ -23,8 +24,6 @@ const SETTINGS_ENDPOINTS = ['partners/create', 'partners/profile', 'partners/pro
   'partners/engines', 'partners/engines/codex/disconnect', 'partners/engines/codex/restore', 'partners/engines/codex/open-app', 'partners/engines/codex/own-config', ...PROGRAMS.flatMap(id => ['', '/start', '/cancel', '/disconnect', '/restore', '/own-config'].map(path => `partners/engines/${id}${path}`)), ...PI_ENDPOINTS,
   'partners/pause', 'partners/hide', 'partners/pin', 'partners/delete']
 const ENDPOINTS = new Set([...CHAT_ENDPOINTS, ...TASK_ENDPOINTS, ...PROJECT_ENDPOINTS, ...SETTINGS_ENDPOINTS])
-// A task's title is taken from the user's first words until it has one.
-const AUTO_TITLE_LENGTH = 40
 
 export const isPartnerEndpoint = endpoint => ENDPOINTS.has(endpoint)
 
@@ -143,11 +142,11 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
   const chatOf = (endpoint, payload, required = [], optional = []) => fields(endpoint, payload, ['chatId', ...required], optional)
   const taskOf = (endpoint, payload, required = []) => fields(endpoint, payload, ['sessionId', ...required])
 
-  // The first line of the user's first words names a task that has no title yet.
+  // The user's first words name a task that has no title yet, until title.js names what it is about.
   function titleFromFirstWords(chatId, words) {
     if (!registry.isTask(chatId) || registry.task(chatId).title) return
-    const line = words.trim().split('\n')[0] ?? ''
-    if (line) registry.renameTask(chatId, [...line].length > AUTO_TITLE_LENGTH ? `${[...line].slice(0, AUTO_TITLE_LENGTH).join('')}…` : line)
+    const title = firstWords(words)
+    if (title) registry.renameTask(chatId, title)
   }
 
   function programHandlers(id) {

@@ -1108,7 +1108,8 @@ export class CodexEngine {
 
   // One reply of the auxiliary model (Cindy's CodexAgent.oneShot): a
   // throwaway thread in the temporary directory, apart from every partner's
-  // thread, with `system` as its developer instructions. The first finished
+  // thread, with `system` as its developer instructions. It is ephemeral, so
+  // it leaves nothing in the user's own Codex history. The first finished
   // message is the reply; a turn still running then is stopped, so it spends
   // no more of the user's quota. Codex takes no output limit, so `maxTokens`
   // goes unused (Cindy). Reasoning is off where the model has an effort for
@@ -1129,7 +1130,7 @@ export class CodexEngine {
     try {
       const effort = await within(this.quietEffort(route.model))
       threadStart = this.host.request(Method.ThreadStart, {
-        cwd: tmpdir(), model: route.model, ...CODEX_AUXILIARY_POLICY, ...(system ? { developerInstructions: system } : {}),
+        cwd: tmpdir(), model: route.model, ephemeral: true, ...CODEX_AUXILIARY_POLICY, ...(system ? { developerInstructions: system } : {}),
       }, { timeoutMs: this.timeouts.thread })
       const { thread } = await within(threadStart)
       let settle
