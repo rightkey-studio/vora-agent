@@ -512,7 +512,7 @@ test('stageAppDirectory and builder-config include migration modules and brand.m
     writeFile(join(fx.runtimeDir, 'node_modules', name, 'package.json'), { name })
   }
   assert.ok(verifyModuleImports(files, fx.runtimeDir) > 50)
-  assert.deepEqual(readdirSync(join(stagedApp, 'node_modules')).sort(), ['argparse', 'js-yaml'],
+  assert.deepEqual(readdirSync(join(stagedApp, 'node_modules')).sort(), ['@noble', 'argparse', 'js-yaml'],
     'only packages the Desktop and Host processes load are staged')
 
   for (const rel of files.keys()) if (rel.startsWith('node_modules/')) files.delete(rel)
