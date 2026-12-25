@@ -481,13 +481,15 @@ assert.doesNotMatch(clientSource, /--sdsh-/, 'the Hub reads the Vora contract on
     [entry('1.0.0', '2026-12-10', '24:00:00'), '1.0.0.md', /time/], [entry('1.0.0').replace('正文', ''), '1.0.0.md', /body/], [entry('1.0.0').replace('标题', '字'.repeat(41)), '1.0.0.md', /title/], ['正文', '1.0.0.md', /front matter/]]) {
     assert.throws(() => parseEntry(text, file), rule)
   }
-  // The sectioned format: a summary, then topics of an emoji and title, @authors and one detail.
+  // The sectioned format: a summary, then topics of an emoji and title, @authors and one「- 」line per point.
   const sectioned = body => `---\nversion: 1.0.0\ndate: 2026-12-10\ntime: 10:00:00\nsummary: 一句话摘要\n---\n${body}`
-  const parsed = parseEntry(sectioned('## 🔄 更新不再卡住\n@castlexu @ann\n第一行，\n第二行。\n\n## 🪟 Windows 版补齐\n@castlexu\n细节。'), '1.0.0.md')
+  const parsed = parseEntry(sectioned('## 🔄 更新不再卡住\n@castlexu @ann\n- 第一件事\n- 第二件事\n\n## 🪟 Windows 版补齐\n@castlexu\n- 细节'), '1.0.0.md')
   assert.deepEqual([parsed.format, parsed.summary, parsed.sections.length], [2, '一句话摘要', 2])
-  assert.deepEqual(parsed.sections[0], { emoji: '🔄', title: '更新不再卡住', authors: ['castlexu', 'ann'], detail: '第一行，第二行。' })
+  assert.deepEqual(parsed.sections[0], { emoji: '🔄', title: '更新不再卡住', authors: ['castlexu', 'ann'], detail: '- 第一件事\n- 第二件事' })
   for (const [body, rule] of [['正文', /start with a ## section/], ['## 没有表情\n@a\n细节', /heading/], ['## 🔄 标题\ncastlexu\n细节', /authors/],
-    ['## 🔄 标题\n@a', /detail/], ['## 🔄 标题\n@a\n- 列表', /without bullets/], [Array.from({ length: 6 }, () => '## 🔄 标题\n@a\n细节').join('\n'), /1–5 sections/]]) {
+    ['## 🔄 标题\n@a', /1–5 points/], ['## 🔄 标题\n@a\n一整段话', /must be a point/], ['## 🔄 标题\n@a\n- 一件事。又一件事', /one thing/],
+    ['## 🔄 标题\n@a\n- ' + '字'.repeat(37), /36 characters wide/], ['## 🔄 标题\n@a' + '\n- 细节'.repeat(6), /1–5 points/],
+    [Array.from({ length: 6 }, () => '## 🔄 标题\n@a\n- 细节').join('\n'), /1–5 sections/]]) {
     assert.throws(() => parseEntry(sectioned(body), '1.0.0.md'), rule)
   }
   assert.throws(() => parseEntry(sectioned('## 🔄 标题\n@a\n细节').replace('summary', 'type: fix\nsummary'), '1.0.0.md'), /instead of type/)

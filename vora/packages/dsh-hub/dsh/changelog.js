@@ -12,11 +12,13 @@ const VERSION = /^(\d+)\.(\d+)\.(\d+)$/
 const TYPES = new Set(['feature', 'improvement', 'fix'])
 const TITLE_LIMIT = 40
 const BODY_LIMIT = 400
-// The sectioned format (format 2): a summary and 1–5 topics, each an emoji, a short title, its authors and one detail.
+// The sectioned format (format 2): a summary and 1–5 topics, each an emoji, a short title, its authors and 1–5 points.
+// A point is one「- 」line short enough to stay on one line of the 更新公告.
 const SUMMARY_LIMIT = 40
 const SECTION_LIMIT = 5
 const SECTION_TITLE_LIMIT = 20
-const DETAIL_LIMIT = 120
+const POINT_LIMIT = 5
+const POINT_WIDTH = 36
 const HEADING = /^##\s+(\p{Extended_Pictographic}\uFE0F?(?:\u200D\p{Extended_Pictographic}\uFE0F?)*)\s+(\S.*)$/u
 const AUTHORS = /^@[\w.-]+(?:\s+@[\w.-]+)*$/u
 
@@ -33,6 +35,8 @@ export function compareVersions(a, b) {
 }
 
 const length = text => [...text].length
+// Latin letters, digits and spaces take half the width of a Chinese character.
+const width = text => [...text].reduce((sum, char) => sum + (char <= '\u00ff' ? .5 : 1), 0)
 
 function parseSections(body, fileName) {
   const fail = reason => { throw Error(`${fileName}: ${reason}`) }
@@ -44,30 +48,32 @@ function parseSections(body, fileName) {
       const heading = HEADING.exec(line)
       if (!heading) fail(`a section heading must be 「## <emoji> <title>」: ${line}`)
       if (length(heading[2]) > SECTION_TITLE_LIMIT) fail(`a section title must be at most ${SECTION_TITLE_LIMIT} characters: ${heading[2]}`)
-      sections.push({ emoji: heading[1], title: heading[2].trim(), authors: null, detail: [] })
+      sections.push({ emoji: heading[1], title: heading[2].trim(), authors: null, points: [] })
     } else if (line) {
       const section = sections.at(-1)
       if (section.authors === null) {
         if (!AUTHORS.test(line)) fail(`the line under 「${section.title}」 must name its authors as @name: ${line}`)
         section.authors = line.split(/\s+/u).map(name => name.slice(1))
       } else {
-        if (line.startsWith('- ')) fail(`「${section.title}」 is one detail paragraph, without bullets`)
-        section.detail.push(line)
+        const point = line.startsWith('- ') ? line.slice(2).trim() : ''
+        if (!point) fail(`each line under 「${section.title}」 must be a point 「- <text>」: ${line}`)
+        if (/[。；]/u.test(point)) fail(`a point says one thing, without 。 or ；: ${point}`)
+        if (width(point) > POINT_WIDTH) fail(`a point must be at most ${POINT_WIDTH} characters wide: ${point}`)
+        section.points.push(point)
       }
     }
   }
   if (sections.length === 0 || sections.length > SECTION_LIMIT) fail(`an entry has 1–${SECTION_LIMIT} sections`)
   return sections.map(section => {
-    const detail = section.detail.join('')
     if (section.authors === null) fail(`「${section.title}」 names no authors`)
-    if (!detail || length(detail) > DETAIL_LIMIT) fail(`the detail of 「${section.title}」 must be 1–${DETAIL_LIMIT} characters`)
-    return { emoji: section.emoji, title: section.title, authors: section.authors, detail }
+    if (section.points.length === 0 || section.points.length > POINT_LIMIT) fail(`「${section.title}」 must have 1–${POINT_LIMIT} points`)
+    return { emoji: section.emoji, title: section.title, authors: section.authors, detail: section.points.map(point => '- ' + point).join('\n') }
   })
 }
 
 /**
  * Parse one entry; throws with the file name and the broken rule. A front matter with `summary` is the sectioned
- * format (`format: 2`, with `sections`); without it, the earlier single-message format (`format: 1`, with `type`,
+ * format (`format: 2`, with `sections`, whose `detail` holds one「- 」line per point); without it, the earlier single-message format (`format: 1`, with `type`,
  * `title` and `body`), which released entries keep. Either format may carry `minimumVersionReason`: why this release
  * raises release.json's `minimumVersion` (vora/scripts/release-rules.mjs).
  */
