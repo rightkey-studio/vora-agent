@@ -174,11 +174,24 @@ test('DshEngine.catalog returns fallback only when its provider lists the select
 
   const empty = await engine.catalog()
   assert.equal(empty.fallback, null)
-  assert.deepEqual(empty.sources, [{ id: 'deepseek-official', name: 'DeepSeek', models: [] }])
+  assert.deepEqual(empty.sources, [{ id: 'deepseek-official', name: 'DeepSeek API', models: [] }])
 
   listed = [{ id: 'deepseek-v4-flash', name: 'DeepSeek-V4-Flash' }]
   const ready = await engine.catalog()
   assert.deepEqual(ready.fallback, { provider: 'deepseek-official', model: 'deepseek-v4-flash' })
+})
+
+test('DshEngine.catalog tells the DeepSeek account from its key and keeps the names of added providers', async () => {
+  const engine = new DshEngine({
+    llm: {
+      listProviders: () => [{ id: 'deepseek-account', name: 'DeepSeek Account' }, { id: 'deepseek-official', name: 'DeepSeek' }, { id: 'my-provider', name: 'my-provider' }],
+      listModels: async id => { if (id === 'my-provider') throw new Error('offline'); return [] },
+    },
+    agentDefaultModel: { currentSelection: () => null },
+  })
+  const { sources, failures } = await engine.catalog()
+  assert.deepEqual(sources.map(source => source.name), ['DeepSeek', 'DeepSeek API'])
+  assert.deepEqual(failures, [{ id: 'my-provider', name: 'my-provider', message: 'offline' }])
 })
 
 test('Conductor.send rejects with model-unavailable and leaves queue empty when engine has no fallback', async t => {

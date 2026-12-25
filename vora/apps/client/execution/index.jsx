@@ -43,7 +43,7 @@ const text = {
   conflict: ['配置已在别处更改，已读取最新内容，请重新修改', 'Settings changed elsewhere. The latest values are loaded, so edit again'],
   unavailable: ['读取设置失败', 'Settings unavailable'], readonly: ['当前配置只读，无法修改', 'These settings are read-only'],
 }
-const providerNames = { 'deepseek-official': ['DeepSeek', 'DeepSeek'], 'deepseek-account': ['DeepSeek 账号', 'DeepSeek account'] }
+const providerNames = { 'deepseek-official': 'DeepSeek API', 'deepseek-account': 'DeepSeek' }
 const names = { maxParallelToolCalls: 'parallel', maxDepth: 'depth', maxActiveSubagents: 'capacity' }
 const isEndpoint = value => {
   if (!URL.canParse(value)) return false
@@ -116,7 +116,7 @@ function ConfigurationFile({ t, notify }) {
 export function ExecutionSettings({ lang, notify }) {
   const at = lang === 'en' ? 1 : 0
   const t = key => text[key]?.[at] ?? key
-  const provider = id => providerNames[id]?.[at] ?? id
+  const provider = id => providerNames[id] ?? id
   const [data, set] = useState(null)
   const [error, setError] = useState(null)
   const latest = useRef(null)

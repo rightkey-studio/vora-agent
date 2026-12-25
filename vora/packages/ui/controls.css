@@ -265,7 +265,8 @@ textarea.vora-input { min-height: 56px; resize: vertical; }
 }
 .pc-composer-suggestion > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .pc-composer-suggestion > kbd { flex: none; cursor: pointer; pointer-events: auto; }
-.pc-composer .pc-composer-size { position: absolute; top: 12px; right: 8px; }
+/* Above the field, which is positioned too and comes later: it would take the clicks. */
+.pc-composer .pc-composer-size { position: absolute; z-index: 1; top: 12px; right: 8px; }
 .pc-input {
   width: 100%;
   field-sizing: content;
