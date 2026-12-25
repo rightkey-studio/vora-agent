@@ -23,7 +23,7 @@ test('Embedded style sizes follow the common size without scaling dimensions or 
     'font:400 var(--vora-text)/1.5 sans-serif;width:13px;font-size:var(--vora-caption);font-size:24px')
 })
 
-test('The gallery keeps nine built-in images, selection, opacity, font size and the system theme', async t => {
+test('The gallery keeps six backdrops, a custom one, nine built-in images, selection, opacity, font size and the system theme', async t => {
   const output = await build({
     stdin: { resolveDir: import.meta.dirname, loader: 'jsx', contents: `
       import React, { useState } from 'react'
@@ -47,6 +47,8 @@ test('The gallery keeps nine built-in images, selection, opacity, font size and 
   const dom = new JSDOM('<html><body><div id="root"></div></body></html>', { runScripts: 'outside-only', pretendToBeVisual: true })
   const { window } = dom
   const { document } = window
+  // The page's clock, so that the season does not depend on the day the test runs.
+  window.eval('const Real = Date; Date = class extends Real { constructor(...args) { args.length ? super(...args) : super(2026, 11, 20, 12) } }')
   t.after(() => { window.closePage?.(); window.close() })
   const root = document.documentElement
   const media = new window.EventTarget()
@@ -95,15 +97,22 @@ test('The gallery keeps nine built-in images, selection, opacity, font size and 
     node.dispatchEvent(new window.Event('input', { bubbles: true }))
   }
   window.eval(output.outputFiles.find(file => file.path.endsWith('.js')).text)
-  await until(() => document.querySelectorAll('.vora-theme-tile').length === 10)
+  await until(() => document.querySelectorAll('.vora-theme-tile').length === 17)
   assert.equal(root.dataset.theme, 'dark')
   media.matches = false
   media.dispatchEvent(new window.Event('change'))
   await until(() => root.dataset.theme === 'light')
   find('#theme [data-value=dark]').click()
   await until(() => root.dataset.theme === 'dark')
+  assert.equal(root.dataset.season, 'christmas')
+  assert.match(find('#season-toggle').closest('.setting-row').textContent, /季节性点缀截至 2 月 28 日/)
+  find('#season-toggle').click()
+  await until(() => !root.dataset.season)
+  find('#season-toggle').click()
+  await until(() => root.dataset.season === 'christmas')
   find('#motion-toggle').click()
   await until(() => root.dataset.motion === 'reduced')
+  assert.equal(find('#season-toggle').getAttribute('aria-disabled'), 'true')
   const style = key => root.style.getPropertyValue('--vora-' + key)
   assert.match(find('#text-size').textContent, /^13 px/)
   assert.equal(style('conversation-size'), '17px')
@@ -140,7 +149,26 @@ test('The gallery keeps nine built-in images, selection, opacity, font size and 
   assert.equal(style('canvas'), '')
   find('.vora-theme-tile').dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, key: 'ArrowRight' }))
   await until(() => root.dataset.wallpaper === 'true')
-  assert.equal(plugin.config.wallpaper, 'preset:cutout')
+  assert.equal(plugin.config.wallpaper, 'color:mist')
+  assert.match(style('wallpaper'), /^radial-gradient\(.*light-dark\(/)
+  assert(root.hasAttribute('data-backdrop'))
+  assert.equal(plugin.config.wallpaperVisibility, 70)
+  assert.equal(find('[aria-label="壁纸模糊"]'), null)
+  assert.equal(find('[aria-label="色相"]'), null)
+  document.querySelectorAll('.vora-theme-tile')[7].click()
+  await until(() => plugin.config.wallpaper === 'color:custom')
+  const before = style('wallpaper')
+  input('[aria-label="色相"]', '200')
+  input('[aria-label="饱和度"]', '100')
+  await until(() => plugin.config.wallpaperHue === 200 && plugin.config.wallpaperSaturation === 100)
+  assert.notEqual(style('wallpaper'), before)
+  assert.match(style('wallpaper'), /oklch\(0\.31 0\.064 200\)/)
+  assert.equal(plugin.config.wallpaperVisibility, 70)
+  document.querySelectorAll('.vora-theme-tile')[8].click()
+  await until(() => plugin.config.wallpaper === 'preset:cutout')
+  assert.equal(plugin.config.wallpaperVisibility, 40)
+  assert.equal(plugin.config.wallpaperHue, 200)
+  assert(!root.hasAttribute('data-backdrop'))
   input('[aria-label="背景不透明度"]', '31')
   await until(() => plugin.config.wallpaperVisibility === 69)
   input('[aria-label="壁纸模糊"]', '19')

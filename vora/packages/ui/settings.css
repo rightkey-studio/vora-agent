@@ -33,7 +33,7 @@
 .setting-slider { display: flex; align-items: center; gap: 12px; width: 240px; }
 .setting-slider output { width: 40px; color: var(--vora-muted); font-size: var(--vora-caption); font-variant-numeric: tabular-nums; text-align: right; }
 .setting-slider input { flex: 1; min-width: 0; height: 20px; margin: 0; appearance: none; background: transparent; cursor: pointer; outline: none; }
-.setting-slider input::-webkit-slider-runnable-track { height: 4px; border-radius: var(--vora-radius-full); background: linear-gradient(var(--vora-ink), var(--vora-ink)) 0 / calc(var(--fill) * 100%) 100% no-repeat color-mix(in srgb, var(--vora-ink) 14%, transparent); }
+.setting-slider input::-webkit-slider-runnable-track { height: 4px; border-radius: var(--vora-radius-full); background: var(--track, linear-gradient(var(--vora-ink), var(--vora-ink)) 0 / calc(var(--fill) * 100%) 100% no-repeat color-mix(in srgb, var(--vora-ink) 14%, transparent)); }
 .setting-slider input::-webkit-slider-thumb { width: 14px; height: 14px; margin-top: -5px; appearance: none; border: 0; border-radius: var(--vora-radius-full); background: var(--vora-ink); box-shadow: 0 0 0 0 var(--vora-hover); transition: box-shadow var(--vora-duration-feedback); }
 .setting-slider input:is(:hover, :active)::-webkit-slider-thumb { box-shadow: 0 0 0 6px var(--vora-selected); }
 

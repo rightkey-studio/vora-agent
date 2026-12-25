@@ -48,7 +48,13 @@ test('The built-in theme reads and saves as enabled, so the client applies the w
   mkdirSync(join(root, 'home/plugins'), { recursive: true })
   const read = await invoke('appearance/state', {})
   assert.equal(read.plugin.enabled, true)
-  const saved = await invoke('appearance/configure', { revision: read.plugin.revision, config: { wallpaper: 'preset:street', wallpaperBlur: 8, wallpaperVisibility: 40 } })
+  const saved = await invoke('appearance/configure', { revision: read.plugin.revision, config: { wallpaper: 'preset:street', wallpaperBlur: 8, wallpaperVisibility: 40, wallpaperHue: 340, wallpaperSaturation: 50 } })
   assert.equal(saved.plugin.enabled, true)
   assert.equal(saved.plugin.config.wallpaper, 'preset:street')
+  const config = { wallpaper: 'color:custom', wallpaperBlur: 8, wallpaperVisibility: 70, wallpaperHue: 200, wallpaperSaturation: 100 }
+  const colored = await invoke('appearance/configure', { revision: saved.plugin.revision, config })
+  assert.deepEqual(colored.plugin.config, config)
+  for (const wallpaper of ['color:unknown', 'color:mist;}']) {
+    await assert.rejects(invoke('appearance/configure', { revision: colored.plugin.revision, config: { ...config, wallpaper } }), { code: 'invalid-argument' })
+  }
 })

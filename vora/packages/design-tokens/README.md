@@ -6,7 +6,7 @@
 
 [样式入口](index.css)随共享控件加载。文档根节点的 data-theme 选择 light 或 dark，data-motion 设置 reduced 可减少动态效果。系统减少动态效果、减少透明度与强制颜色设置优先。
 
-启用壁纸时设置 data-wallpaper 为 true。--vora-wallpaper 保存由本地文件生成的 CSS 图像，--vora-wallpaper-opacity 使用百分比表示遮罩不透明度，--vora-wallpaper-blur 使用长度。外壳和面板分别读取 --vora-glass-shell 与 --vora-glass-stage。
+启用壁纸时设置 data-wallpaper 为 true。选的是底色时再加 data-backdrop，--vora-wallpaper 是一组 CSS 渐变，气泡和卡片改用 ink 叠色。--vora-wallpaper 保存由本地文件生成的 CSS 图像，--vora-wallpaper-opacity 使用百分比表示遮罩不透明度，--vora-wallpaper-blur 使用长度。外壳和面板分别读取 --vora-glass-shell 与 --vora-glass-stage。
 
 `.app-shell` 将页面内的中性底色、边线和凸起按钮映射到 `--vora-page-*`，组件继续读取 `--vora-surface`、`--vora-control` 等语义变量。关闭壁纸、减少透明度、强制颜色或缺少背景滤镜支持时使用原配色。弹窗沿用 `--vora-elevate`。分层规则见[壁纸](../../DESIGN.md#55-壁纸)。
 

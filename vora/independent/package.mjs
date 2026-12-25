@@ -50,6 +50,7 @@ const CLIENT_SOURCES = new Set([
     'model-sources', 'session-store', 'stage-art', 'stage', 'styles'].map(name => `packages/account/${name}.js`),
   'packages/theme/wallpaper.js',
   'packages/theme/live2d',
+  'packages/theme/season',
 ])
 const CONTENT_NATIVE_TARGETS = { 'mac-arm64': 'darwin-arm64', 'mac-x64': 'darwin-x64', 'win-x64': 'win32-x64' }
 

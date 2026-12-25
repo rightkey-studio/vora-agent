@@ -23,6 +23,7 @@ function account() {
     "import { BOOT_MIN_MS, BOOT_TITLE, BRAND_INNER, STAGE_CSS } from 'vora-account:stage'",
     "import { STYLES } from 'vora-account:styles'",
     "import { mountSide } from '../theme/live2d/figure.js'",
+    "import { mountSeason } from '../theme/season/scene.js'",
     between(client, 'const LEGAL', null)
       .replace('  useEffect(() => settings.bind(openSettings), [settings, openSettings])', '')
       .replace("const trigger = h('button', {", "const trigger = h('button', { id: 'settings',")
