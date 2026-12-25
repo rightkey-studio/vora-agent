@@ -8,6 +8,7 @@ import {
   UPLOAD_TYPES,
   createThemeSettingsStore,
   createWallpaperStore,
+  findColor,
   findPreset,
   sniffImage,
 } from '../../../packages/theme/index.mjs'
@@ -66,6 +67,7 @@ export function createAppearance({ home }) {
       case 'appearance/state': {
         const selected = payload.config?.wallpaper
         if (selected?.startsWith('preset:') && !findPreset(selected.slice(7))) throw failure('invalid-argument')
+        if (selected?.startsWith('color:') && !findColor(selected)) throw failure('invalid-argument')
         if (selected?.startsWith('custom:')) read(selected.slice(7))
         const plugin = payload.config ? settings.write(payload) : settings.read()
         secure()

@@ -14,6 +14,7 @@ import { createModelReadiness } from './model-readiness.js'
 import { createCall, createSessionStore } from './session-store.js'
 import { BOOT_MIN_MS, BOOT_TITLE, BRAND_INNER, STAGE_CSS } from './stage.js'
 import { mountSide } from '../theme/live2d/figure.js'
+import { mountSeason } from '../theme/season/scene.js'
 import { STYLES } from './styles.js'
 
 export const inject = ['slots', 'connection']
@@ -266,6 +267,9 @@ function Stage({ store, state, entering, closing, onClosed }) {
   const guard = (run) => { if (agreed) run(); else setNudged(true) }
   const view = (name, extra) => h('div', { key: name, className: 'vora-stage-view', ...extra }, h(View, { name, store, state, guard, draft }))
   const footShown = current === 'login' || current === 'code'
+  // Someone who is only connecting is through before the first flake would show.
+  const asking = SIGN_IN_VIEWS.includes(current)
+  useEffect(() => asking ? mountSeason(ref.current, '.vora-stage-panel') : undefined, [asking])
   return h('div', {
     ref,
     className: 'vora-stage',
@@ -276,7 +280,7 @@ function Stage({ store, state, entering, closing, onClosed }) {
     onAnimationEnd: (event) => { if (closing && event.target === ref.current) onClosed() },
   },
     h('div', { className: 'vora-stage-column' },
-      h(StageBrand, { live: SIGN_IN_VIEWS.includes(current) }),
+      h(StageBrand, { live: asking }),
       h('div', { className: 'vora-stage-panel' },
         leaving && view(leaving, { 'data-leaving': '', 'aria-hidden': 'true', onAnimationEnd: (event) => { if (event.target === event.currentTarget) settle() } }),
         view(current, { 'data-entering': swapped ? '' : undefined })),

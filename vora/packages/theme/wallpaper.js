@@ -111,7 +111,7 @@ function WallpaperGallery({ value, options, onChange }) {
         if (delta && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) { event.preventDefault(); move(index, delta) }
       },
     },
-    h('span', { className: 'dsh-theme-thumb', 'aria-hidden': true, style: option.url ? { backgroundImage: `url(${JSON.stringify(option.url)})` } : undefined }, option.url ? null : '无'),
+    h('span', { className: 'dsh-theme-thumb', 'aria-hidden': true, style: option.fill ? { backgroundImage: option.fill } : option.url ? { backgroundImage: `url(${JSON.stringify(option.url)})` } : undefined }, option.fill || option.url ? null : '无'),
     h('span', { className: 'dsh-theme-tile-label' }, option.label))))
 }
 

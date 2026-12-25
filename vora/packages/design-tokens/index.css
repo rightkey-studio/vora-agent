@@ -52,6 +52,8 @@
   --vora-warning-soft: #fff7c2;
   --vora-glow: #5d76ad;
   --vora-glow-hot: #1f2c4c;
+  --vora-season-snow: #9db1ce;
+  --vora-season-drift: #d3e0f0;
   --vora-hover: color-mix(in srgb, var(--vora-ink) 6%, transparent);
   --vora-selected: color-mix(in srgb, var(--vora-primary) 10%, transparent);
   --vora-raised: #fff;
@@ -118,6 +120,8 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
   --vora-brand: #4468e8;
+  --vora-season-snow: #fff;
+  --vora-season-drift: #e6ecf5;
   --vora-canvas: #0a0a0a;
   --vora-shell: #111115;
   --vora-surface: #181818;
@@ -228,6 +232,8 @@ h1, h2, h3 { text-wrap: balance; }
       --vora-page-raised: color-mix(in srgb, var(--vora-raised) var(--vora-wallpaper-opacity), color-mix(in srgb, var(--vora-ink) 12%, transparent));
       --vora-page-raised-shadow: inset 0 0 0 1px var(--vora-edge-rail), 0 1px 3px var(--vora-edge-float);
     }
+    /* The neutral surface is about as light as a coloured backdrop, so bubbles and cards are washed onto it instead. */
+    :root[data-backdrop] { --vora-page-surface: color-mix(in srgb, var(--vora-ink) 8%, transparent); }
   }
 }
 :root[data-wallpaper="true"] body::before {

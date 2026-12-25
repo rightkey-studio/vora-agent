@@ -99,10 +99,10 @@ export function TextField({ id, label, hint, value = '', type = 'text', placehol
 }
 
 /** Labelled slider with its value at the right. */
-export function Slider({ label, unit = '', value, min, max, step = 1, onChange, ...props }) {
+export function Slider({ label, unit = '', value, min, max, step = 1, track, onChange, ...props }) {
   return <span className="setting-slider">
     <input type="range" aria-label={label} aria-valuetext={value + unit} {...{ min, max, step, value }} {...props}
-      style={{ '--fill': (value - min) / (max - min) }} onChange={event => onChange(Number(event.target.value))} />
+      style={{ '--fill': (value - min) / (max - min), '--track': track }} onChange={event => onChange(Number(event.target.value))} />
     <output>{value}{unit}</output>
   </span>
 }

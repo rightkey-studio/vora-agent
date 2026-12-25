@@ -21,10 +21,14 @@ import { reveal } from './workspace/labels.mjs'
 import './conversation/conversation.css'
 import avatar from '../../packages/theme/assets/brand/vora-agent-avatar.webp'
 import desk from '../../packages/theme/live2d/desk.webp'
+import deskChristmas from '../../packages/theme/live2d/desk-christmas.webp'
+import deskChristmasDay from '../../packages/theme/live2d/desk-christmas-day.webp'
 import portrait from '../../packages/theme/assets/brand/vora-agent-portrait.webp'
 import { mountDesk } from '../../packages/theme/live2d/figure.js'
+import { mountSeason } from '../../packages/theme/season/scene.js'
 import { WORDMARK } from '../../packages/theme/wordmark.js'
 import { CrewBadge, CrewHero, CrewPicker, crewMenu } from './partners/crew.jsx'
+import { useOutfit } from './appearance/index.jsx'
 import { Greeting } from './greeting.mjs'
 import './task.css'
 
@@ -75,16 +79,19 @@ const labels = {
 }
 
 /** Vora at her desk over the wordmark; a low window shows the small portrait instead (task.css). `typed` changing wakes her. */
-function Brand({ live, typed }) {
+// The first frame of each outfit, with the room run out to both sides.
+const OUTFITS = { christmas: deskChristmas, 'christmas-day': deskChristmasDay }
+
+function Brand({ live, typed, outfit }) {
   const box = useRef(null), figure = useRef(null)
   useEffect(() => {
     if (!live) return
-    figure.current = mountDesk(box.current)
+    figure.current = mountDesk(box.current, outfit)
     return () => { figure.current.stop(); figure.current = null }
-  }, [live])
+  }, [live, outfit])
   useEffect(() => { figure.current?.wake() }, [typed])
   return <div className="task-brand" role="img" aria-label="Vora Agent">
-    <div ref={box} className="task-desk" aria-hidden="true"><img src={desk} alt="" draggable={false} /></div>
+    <div ref={box} className="task-desk" data-outfit={outfit} aria-hidden="true"><img src={OUTFITS[outfit] ?? desk} alt="" draggable={false} /></div>
     <div className="task-lockup"><img className="task-portrait" src={portrait} alt="" draggable={false} />
       <span className="task-wordmark" dangerouslySetInnerHTML={{ __html: WORDMARK }} /></div>
   </div>
@@ -197,6 +204,9 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
     if (ready) onContext?.({ chatId: id, project: workspace && { ...workspace, projectId: chat.task.project.id }, projectId: chat?.task?.project?.id, partner: Boolean(chat?.partner) })
   }, [onContext, ready, id, workspace, chat?.task?.project?.id, Boolean(chat?.partner)])
   const uncovered = useGateClear()
+  const stage = useRef(null)
+  const outfit = useOutfit(preferences)
+  useEffect(() => starting && uncovered ? mountSeason(stage.current, '.task-entry, .task-desk[data-outfit]') : undefined, [starting, uncovered])
   useLayoutEffect(() => {
     if (ready) document.body.dataset.ready = 'yes'
     if (visible && ready && uncovered && !sending && !document.querySelector('[role="dialog"]')) input.current?.focus({ preventScroll: true })
@@ -272,7 +282,7 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
         {!compact && !workspaceOpen && onVisit && <Tooltip label={t.workspace}><Button id="open-workspace" size="icon" variant="ghost"
           aria-label={t.workspace} disabled={!ready || Boolean(primaryFolder && !workspace)} onClick={() => onVisit('workspace')}><Icon name="panelRight" size={16} absoluteStrokeWidth={false} /></Button></Tooltip>}
       </header>
-      <div className="task-stage">
+      <div ref={stage} className="task-stage">
         <ScrollArea id="messages" ref={scroll} className="task-scroll" aria-label={t.messages} role="log"
           onScroll={event => {
             const node = event.currentTarget
@@ -311,7 +321,7 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
           </div>
         </ScrollArea>
         {starting && <div className="task-hero">
-          {worker ? <CrewHero key={worker.id} partner={worker} /> : <Brand live={uncovered} typed={text} />}
+          {worker ? <CrewHero key={worker.id} partner={worker} /> : <Brand live={uncovered && !preferences.reduced} typed={text} outfit={outfit} />}
           <Greeting lang={lang} />
         </div>}
         <div className="task-column task-dock">

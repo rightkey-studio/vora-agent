@@ -29,6 +29,7 @@ export const STAGE_CSS = `
 /* Her canvas (client.source.js) lies on the picture and draws the same frame, so the change is not seen. */
 .vora-stage-portrait>*{position:absolute;inset:0;display:block;width:100%;height:100%}
 .vora-stage-portrait:not([data-live])>canvas,.vora-stage-portrait[data-live]>img{visibility:hidden}
+.vora-stage-portrait[data-live]{pointer-events:auto;cursor:pointer}
 .vora-stage-lockup{position:relative;margin-top:calc(var(--stage-portrait-h) * -.3)}
 .vora-stage-wordmark{display:block;color:var(--vora-ink,var(--dsw-alias-label-primary))}
 .vora-stage-wordmark>svg{display:block;width:176px;height:auto}

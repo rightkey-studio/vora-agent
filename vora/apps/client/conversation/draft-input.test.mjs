@@ -5,6 +5,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
 import { accountClientPlugin } from '../account/build.mjs'
+import { appearanceClientPlugin } from '../appearance/build.mjs'
 import { checkSource } from '../../../independent/client.mjs'
 
 const result = await build({
@@ -17,7 +18,7 @@ const result = await build({
     window.dispose = () => root.unmount()
     root.render(<UIProvider><Task visible lang="zh" notify={() => {}} /></UIProvider>)
   ` },
-  plugins: [accountClientPlugin(checkSource)], write: false, bundle: true, outdir: 'out',
+  plugins: [accountClientPlugin(checkSource), appearanceClientPlugin(checkSource)], write: false, bundle: true, outdir: 'out',
   platform: 'browser', format: 'iife', minify: true,
   loader: { '.ttf': 'file', '.woff2': 'file', '.webp': 'file', '.svg': 'file' },
 })
@@ -35,7 +36,7 @@ for (const kind of ['task', 'partner']) test('typed and composing text survives 
   const { window } = new JSDOM('<div id="root"></div>', { url: 'https://fixture.invalid/', pretendToBeVisual: true, runScripts: 'outside-only' })
   const { document } = window
   t.after(() => { window.dispose?.(); window.close() })
-  window.matchMedia = () => ({ matches: true })
+  window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} })
   window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
   const drafts = []
   const warms = []
@@ -120,7 +121,7 @@ test('a message whose session still opens shows in the conversation, can be stop
   const { window } = new JSDOM('<div id="root"></div>', { url: 'https://fixture.invalid/', pretendToBeVisual: true, runScripts: 'outside-only' })
   const { document } = window
   t.after(() => { window.dispose?.(); window.close() })
-  window.matchMedia = () => ({ matches: true })
+  window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} })
   window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
   const calls = []
   const input = { id: 'i', clientId: 'c', content: { text: '继续' } }
@@ -165,7 +166,7 @@ test('an answered round offers what to say next in the empty composer; typing hi
   const { window } = new JSDOM('<div id="root"></div>', { url: 'https://fixture.invalid/', pretendToBeVisual: true, runScripts: 'outside-only' })
   const { document } = window
   t.after(() => { window.dispose?.(); window.close() })
-  window.matchMedia = () => ({ matches: true })
+  window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} })
   window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
   let asked = 0
   const said = (seq, role, text) => ({ id: 'm' + seq, seq, role, source: role === 'user' ? 'user' : 'engine', content: { text }, createdAt: seq })

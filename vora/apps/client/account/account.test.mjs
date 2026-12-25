@@ -19,6 +19,7 @@ test('an example lights up under the pointer, carries no icon and fills the comp
   })
   const dom = new JSDOM('<div id="root"></div>', { url: 'https://vora.test/', runScripts: 'outside-only', pretendToBeVisual: true })
   t.after(() => dom.window.close())
+  dom.window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} })
   dom.window.vora = { request: async () => ({}), subscribe: () => () => {} }
   dom.window.eval(built.outputFiles[0].text)
   await delay(50)

@@ -22,7 +22,7 @@ try {
   const base64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1cAAAAASUVORK5CYII='
   const { id } = await call('upload', { base64 })
   assert.equal((await call('upload', { base64 })).id, id)
-  const config = { wallpaper: 'custom:' + id, wallpaperVisibility: 66, wallpaperBlur: 13 }
+  const config = { wallpaper: 'custom:' + id, wallpaperVisibility: 66, wallpaperBlur: 13, wallpaperHue: 200, wallpaperSaturation: 80 }
   const updated = await call('configure', { config, revision: plugin.revision })
   assert.deepEqual(updated.plugin.config, config)
   await assert.rejects(call('configure', { config, revision: plugin.revision }), { code: 'conflict' })

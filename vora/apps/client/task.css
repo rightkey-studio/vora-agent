@@ -24,7 +24,7 @@
 .task-empty { margin: 20vh 0 0; color: var(--vora-muted); font-size: var(--vora-body); text-align: center; }
 .task-page[data-start=true] .task-scroll { display: none; }
 /* The hero keeps the stage's centre whatever stands above the composer, so nothing typed or chosen moves it. */
-.task-page[data-start=true] .task-stage { position: relative; }
+.task-page[data-start=true] .task-stage { position: relative; isolation: isolate; }
 .task-page[data-start=true] .task-dock { margin-top: auto; }
 .task-hero { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px var(--task-gutter) 120px; pointer-events: none; }
 .task-hero > * { pointer-events: auto; }
@@ -40,8 +40,26 @@
   }
   .task-desk > * { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
   .task-desk:not([data-live]) > canvas, .task-desk[data-live] > img { visibility: hidden; }
+  .task-desk[data-live] { pointer-events: auto; cursor: pointer; }
   .task-desk + .task-lockup { position: relative; margin-top: calc(var(--task-desk-h) * -.05); }
   .task-desk + .task-lockup > .task-portrait { display: none; }
+  /* In an outfit she sits in her office, a picture in a frame. */
+  .task-desk[data-outfit] { aspect-ratio: 1752 / 2336; overflow: hidden; border-radius: var(--vora-radius-card); background: var(--vora-frame); mask-image: none; }
+  .task-desk[data-outfit] > img { visibility: visible; left: -17.12%; width: 134.25%; max-width: none; }
+  .task-desk[data-outfit$="-day"] { background: var(--vora-control); }
+  .task-desk[data-outfit] + .task-lockup { margin-top: 16px; }
+  /* On a plain page the room fades into it on every side; the picture under the canvases carries the wall on past their edges. */
+  :root:not([data-wallpaper], [data-custom-background]) .task-desk[data-outfit] {
+    aspect-ratio: 2352 / 2336; overflow: visible; border-radius: 0; background: none;
+    mask-image: linear-gradient(transparent, #000 9%, #000 78%, transparent 97%), linear-gradient(90deg, transparent, rgb(0 0 0 / 12%) 6%, rgb(0 0 0 / 80%) 17%, #000 24%, #000 80%, rgb(0 0 0 / 75%) 86%, rgb(0 0 0 / 12%) 94%, transparent);
+    & > img { left: 0; width: 100%; }
+    & > canvas { left: 12.755%; width: 74.49%; mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent); }
+    & + .task-lockup { margin-top: calc(var(--task-desk-h) * -.05); }
+  }
+  /* The laptop is the darkest thing by day, so the light page needs a longer fade or it looks like smoke. */
+  :root:not([data-wallpaper], [data-custom-background]) .task-desk[data-outfit$="-day"] {
+    mask-image: linear-gradient(transparent, rgb(0 0 0 / 50%) 7%, #000 18%, #000 74%, rgb(0 0 0 / 55%) 86%, transparent 98%), linear-gradient(90deg, transparent 4%, rgb(0 0 0 / 10%) 12%, rgb(0 0 0 / 45%) 20%, #000 33%, #000 72%, rgb(0 0 0 / 55%) 83%, rgb(0 0 0 / 12%) 93%, transparent);
+  }
 }
 .task-hero .task-brand { width: 100%; justify-content: center; margin-bottom: 20px; }
 .task-greeting { max-width: 100%; min-height: 1.5em; margin: 0; color: var(--vora-ink); font-size: var(--vora-title); font-weight: 500; line-height: 1.5; text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
@@ -49,7 +67,7 @@
 .task-dock .vora-hero-start { top: auto; bottom: calc(100% + 16px); left: var(--task-gutter); right: var(--task-gutter); }
 @media (max-height: 760px) { .task-dock .vora-hero-start { display: none; } }
 /* The tray is a strip behind the composer's top edge: the composer keeps its own shape. */
-.task-entry { position: relative; }
+.task-entry { position: relative; border-radius: var(--vora-radius-composer); }
 .task-entry[data-tray=true]::before {
   content: ""; position: absolute; inset: 0 0 auto; height: calc(40px + var(--vora-radius-composer)); border: 1px solid var(--vora-edge-float); border-bottom: 0;
   border-radius: var(--vora-radius-composer) var(--vora-radius-composer) 0 0; pointer-events: none; animation: vora-fade var(--vora-panel-in);

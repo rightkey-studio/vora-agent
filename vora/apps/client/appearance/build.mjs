@@ -26,7 +26,7 @@ export function appearanceClientPlugin(checkSource) {
         adaptTextSizes(css), 'export ' + gallery,
       ].join('\n').replaceAll('dsh-theme-', 'vora-theme-')
         .replace('value, options, onChange', "value, options, onChange, label = '壁纸', none = '无'")
-        .replace("'aria-label': '壁纸'", "'aria-label': label").replace("option.url ? null : '无'", 'option.url ? null : none')
+        .replace("'aria-label': '壁纸'", "'aria-label': label").replace("option.fill || option.url ? null : '无'", 'option.fill || option.url ? null : none')
       checkSource('apps/client/appearance/gallery.js', contents)
       return { contents, loader: 'js', resolveDir: directory }
     })

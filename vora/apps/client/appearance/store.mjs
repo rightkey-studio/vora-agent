@@ -1,5 +1,5 @@
 /** Theme settings retain the Hub's revision and store only raster content in its managed directory. */
-import { DEFAULT_APPEARANCE, UPLOAD_MAX_BYTES, UPLOAD_MAX_COUNT, UPLOAD_TYPES, resolveAppearance } from '../../../packages/theme/appearance.js'
+import { DEFAULT_APPEARANCE, UPLOAD_MAX_BYTES, UPLOAD_MAX_COUNT, UPLOAD_TYPES, resolveAppearance, selectWallpaper } from '../../../packages/theme/appearance.js'
 
 const request = (method, payload = {}) => window.vora.request('appearance/' + method, payload)
 const images = new Map()
@@ -102,6 +102,9 @@ export function change(patch) {
   return writing
 }
 
+/** @returns {Promise<boolean>} Choose a wallpaper together with the opacity that suits its kind. */
+export const choose = wallpaper => change(selectWallpaper(state.config, wallpaper))
+
 /** @returns {Promise<boolean>} Select a verified upload, reusing existing content-addressed files. */
 export async function upload(file) {
   emit({ busy: true })
@@ -111,7 +114,7 @@ export async function upload(file) {
       const url = await imageUrl(row.id)
       emit({ uploads: [...state.uploads, { ...row, url }] })
     }
-    return await change({ wallpaper: 'custom:' + row.id })
+    return await choose('custom:' + row.id)
   } catch (error) {
     emit({ error: true })
     return false
@@ -122,7 +125,7 @@ export async function upload(file) {
 export async function remove(id) {
   emit({ busy: true })
   try {
-    if (!await change({ wallpaper: 'none' })) return
+    if (!await choose('none')) return
     const result = await request('remove', { id })
     if (!result.removed) throw Error('Missing wallpaper')
     release(id)
