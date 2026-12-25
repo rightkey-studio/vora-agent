@@ -1,5 +1,6 @@
 /** The stored fraction applies to the two panes, excluding the navigation rail. */
-import React, { useLayoutEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { watchResizeIntent } from '../resize-intent.mjs'
 
 /** @param {object} props Interface language. @returns {React.ReactElement} Keyboard and pointer resize handle. */
 export function Splitter({ lang }) {
@@ -19,6 +20,7 @@ export function Splitter({ lang }) {
   useLayoutEffect(() => {
     handle.current.parentElement.style.setProperty('--chat-width', ratio * 100 + '%')
   }, [ratio])
+  useEffect(() => watchResizeIntent(handle.current), [])
   function update(value) {
     const next = clamp(value)
     setRatio(next)

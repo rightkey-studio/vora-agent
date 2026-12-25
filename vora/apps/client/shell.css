@@ -221,7 +221,7 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
 .workspace-panel .project-page { height:100% }
 .app-stage[data-split=true] { grid-template-columns:clamp(420px,var(--chat-width,50%),100% - 340px) 0 minmax(0,1fr) }
 .app-stage[data-split=true]::before {
-  content:""; position:absolute; inset:var(--vora-band) 8px 0 0; border-radius:var(--vora-radius-card);
+  content:""; position:absolute; inset:var(--vora-band) 8px 8px 0; border-radius:var(--vora-radius-card);
   background:var(--vora-glass-stage); box-shadow:0 0 0 1px var(--vora-edge-inner); pointer-events:none;
 }
 .app-stage[data-split=true] :is(.task-stage,.project-page .project-stage) { border:0; box-shadow:none; background:transparent }
@@ -229,14 +229,29 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
 .app-stage[data-split=true] .project-page .project-stage { border-radius:0 var(--vora-radius-card) var(--vora-radius-card) 0 }
 .workspace-panel .panel-tools { right:4px }
 .rail-divider, .workspace-divider {
-  width:9px; margin-left:-4px; position:relative; z-index:2; cursor:col-resize; touch-action:none;
+  width:9px; margin-left:-4px; position:relative; z-index:2; touch-action:none;
   user-select:none; outline:none;
 }
-/* The rail has no line of its own (§7): its handle shows only while pointed at or dragged. */
+/* Both answer to `data-intent` (resize-intent.mjs), not to :hover: a pointer on its way elsewhere changes neither line nor cursor (DESIGN.md §8.1). */
+:is(.rail-divider,.workspace-divider)[data-intent] { cursor:col-resize }
+/* The line is always 1px. It grows from the middle to both ends and draws back the same way. */
+:is(.rail-divider,.workspace-divider)::after {
+  content:""; position:absolute; pointer-events:none; opacity:0; clip-path:inset(50% 0);
+  transition:clip-path var(--vora-pop-out), opacity var(--vora-pop-out);
+}
+:is(.rail-divider,.workspace-divider):is([data-intent],:focus-visible)::after {
+  opacity:1; clip-path:inset(0); transition:clip-path var(--vora-duration-feedback) ease-out, opacity var(--vora-duration-feedback) ease-out;
+}
+/* The rail has no line of its own (§7): its handle lights the panel's left edge, on the panel's own hairline and round its corners. */
 .rail-divider { position:absolute; inset:var(--vora-band) auto 8px calc(var(--nav-width,280px) - 4px); margin:0 }
-.rail-divider:is(:hover,:focus-visible,:active)::after { content:""; position:absolute; inset:8px 3px; border-radius:2px; background:var(--vora-muted) }
-.workspace-divider::after { content:""; position:absolute; inset:8px 4px 0; background:var(--vora-line) }
-.workspace-divider:is(:hover,:focus-visible,:active)::after { background:var(--vora-muted); inset-inline:3px; border-radius:2px }
+.rail-divider::after {
+  inset:-1px auto -1px 3px; width:calc(var(--vora-radius-card) + 1px); border:1px solid var(--vora-line-strong); border-right:0;
+  border-radius:calc(var(--vora-radius-card) + 1px) 0 0 calc(var(--vora-radius-card) + 1px); mask-image:linear-gradient(90deg,#000,transparent);
+}
+.workspace-divider::before { content:""; position:absolute; inset:8px 4px 0; background:var(--vora-line); pointer-events:none }
+.workspace-divider::after { inset:8px 4px 0; background:var(--vora-line-strong) }
+:root[data-motion=reduced] :is(.rail-divider,.workspace-divider)::after { transition:none }
+@media (prefers-reduced-motion:reduce) { .app-shell :is(.rail-divider,.workspace-divider)::after { transition:none } }
 :root:is([data-mac-desktop],[data-windows-titlebar]) .is-collapsed .app-stage[data-split=false] .project-page .content-band { margin-left:calc(var(--nav-button-end) - 6px); padding-left:14px }
 .feedback-anchor { display:inline-flex }
 .feedback-note { display:grid; justify-items:end; gap:8px; width:280px; padding:12px }

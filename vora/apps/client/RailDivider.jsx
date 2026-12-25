@@ -1,5 +1,6 @@
 /** Width of the navigation rail, dragged at its right edge and kept across launches. */
-import React, { useLayoutEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { watchResizeIntent } from './resize-intent.mjs'
 
 const [MIN, MAX, DEFAULT] = [220, 420, 280]
 
@@ -11,6 +12,7 @@ export function RailDivider({ lang }) {
   useLayoutEffect(() => {
     handle.current.parentElement.style.setProperty('--nav-width', actual + 'px')
   }, [actual])
+  useEffect(() => watchResizeIntent(handle.current), [])
   function update(value) {
     const next = Math.max(MIN, Math.min(MAX, Math.round(value)))
     setWidth(next)
