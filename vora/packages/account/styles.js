@@ -58,12 +58,11 @@ export const STYLES = `
 .vora-stage-check-mark{display:grid;place-items:center}
 .vora-stage-bubble{position:absolute;top:calc(100% + 10px);left:-10px;padding:6px 10px;border-radius:8px;background:var(--vora-ink,var(--dsw-alias-label-primary));color:var(--vora-canvas,var(--dsw-alias-bg-base));font-size:12px;font-weight:500;line-height:1.4;transform-origin:17px 0;animation:vora-pop-in var(--vora-pop-in,200ms ease-out)}
 .vora-stage-bubble::after{content:"";position:absolute;bottom:100%;left:13px;border:4px solid transparent;border-bottom-color:var(--vora-ink,var(--dsw-alias-label-primary))}
-.vora-stage :focus,.vora-stage :focus-visible,.vora-account-trigger:focus,.vora-account-credits:focus,.vora-credits-panel:focus,.vora-account-menu :focus{outline:none}
-/* The account seat at the foot of the sidebar (DESIGN.md §7.1): a 48px glass pill (U-061), as tall as a partner row and
-   growing with the text size the same way. The avatar spans both rows; the name above the full email; the credit iris at
-   the far end. Both circles are 32px, 8px from the pill's edge all round. The menu trigger lies under the whole pill, so
-   hovering anywhere but the iris deepens the pill one step without losing the glass. */
-.vora-account{--account-fill:var(--vora-glass-thin,var(--dsw-alias-bg-layer-1));position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto;align-content:center;align-items:center;column-gap:10px;box-sizing:border-box;width:100%;min-width:0;min-height:48px;padding:6px 8px;border-radius:999px;background:var(--account-fill);box-shadow:inset 0 0 0 1px var(--vora-edge-float,var(--dsw-alias-border-l1));-webkit-backdrop-filter:var(--vora-glass-thin-filter,none);backdrop-filter:var(--vora-glass-thin-filter,none);color:var(--vora-ink,var(--dsw-alias-label-primary));transition:background-color var(--vora-duration-feedback,150ms)}
+.vora-stage :focus,.vora-stage :focus-visible,.vora-account-trigger:focus,.vora-account-menu :focus{outline:none}
+/* The account seat at the foot of the sidebar (DESIGN.md §7.1): a 36px glass pill (U-061) on one line, a 24px avatar 6px
+   from its edge, the name, and the credit iris in the round end at the right. The menu trigger lies under the
+   whole pill, so hovering it deepens the pill one step without losing the glass. */
+.vora-account{--account-fill:var(--vora-glass-thin,var(--dsw-alias-bg-layer-1));position:relative;display:flex;align-items:center;gap:6px;box-sizing:border-box;width:100%;min-width:0;min-height:36px;padding:6px 40px 6px 6px;border-radius:999px;background:var(--account-fill);box-shadow:inset 0 0 0 1px var(--vora-edge-float,var(--dsw-alias-border-l1));-webkit-backdrop-filter:var(--vora-glass-thin-filter,none);backdrop-filter:var(--vora-glass-thin-filter,none);color:var(--vora-ink,var(--dsw-alias-label-primary));transition:background-color var(--vora-duration-feedback,150ms)}
 .vora-account:has(> .vora-account-trigger:hover),.vora-account[data-open]{background:linear-gradient(color-mix(in srgb,currentColor 7%,transparent),color-mix(in srgb,currentColor 7%,transparent)),var(--account-fill)}
 .vora-account>:not(.vora-account-trigger){position:relative;pointer-events:none}
 .vora-account-seat{position:relative;width:100%;min-width:0}
@@ -79,20 +78,10 @@ export const STYLES = `
 .vora-account-avatar[data-picture]{border:0}
 .vora-account-avatar[data-waiting]{border:0;background:color-mix(in srgb,currentColor 12%,transparent);animation:vora-avatar-wait 1.1s ease-in-out infinite alternate}
 .vora-account-picture{width:100%;height:100%;object-fit:cover;user-select:none;-webkit-user-drag:none;animation:vora-fade-in 200ms ease-out}
-.vora-account>.vora-account-avatar{grid-row:1/3}
+.vora-account>.vora-account-avatar{width:24px;height:24px;margin-right:2px;font-size:12px}
 @keyframes vora-avatar-wait{from{opacity:.55}to{opacity:1}}
-.vora-account-name{grid-column:2;grid-row:1;overflow:hidden;font-size:13px;font-weight:600;line-height:1.35;text-overflow:ellipsis;white-space:nowrap}
-.vora-account-sub{grid-column:2;grid-row:2;overflow:hidden;color:var(--vora-muted,var(--dsw-alias-label-secondary));font-size:12px;line-height:1.5;text-overflow:ellipsis;white-space:nowrap}
-.vora-account>.vora-account-credits{pointer-events:auto}
-.vora-account-credits{grid-column:3;grid-row:1/3;display:grid;place-items:center;box-sizing:border-box;width:32px;height:32px;min-height:32px;padding:0;border:0;border-radius:50%;corner-shape:round;background:transparent;cursor:pointer;transition:background-color var(--vora-duration-feedback,150ms)}
-.vora-account-credits:is(:hover,[data-state="open"]){background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover))}
-/* The balance opens as the menus' glass panel; rows are label left, amount right, one size (U-106). */
-.vora-credits-panel{position:relative;z-index:70;box-sizing:border-box;display:flex;flex-direction:column;gap:4px;min-width:200px;padding:6px;border:1px solid var(--vora-edge-float,var(--dsw-alias-border-l1));border-radius:var(--vora-radius-card,16px);background:var(--vora-glass-panel,var(--dsw-alias-bg-layer-3));-webkit-backdrop-filter:var(--vora-glass-panel-filter,none);backdrop-filter:var(--vora-glass-panel-filter,none);box-shadow:var(--vora-glass-shadow,none);color:var(--vora-ink,var(--dsw-alias-label-primary));font-size:13px;transform-origin:var(--radix-popover-content-transform-origin);animation:vora-pop-in var(--vora-pop-in,200ms ease-out)}
-.vora-credits-panel[data-state="closed"]{animation:vora-pop-out var(--vora-pop-out,130ms ease-in) forwards;pointer-events:none}
-.vora-credits-row{display:flex;align-items:center;justify-content:space-between;gap:16px;height:34px;padding:0 10px}
-.vora-credits-label{color:var(--vora-muted,var(--dsw-alias-label-secondary))}
-.vora-credits-value{display:inline-flex;align-items:center;gap:6px;font-weight:500;font-variant-numeric:tabular-nums}
-.vora-credits-value[data-unknown]{color:var(--vora-muted,var(--dsw-alias-label-secondary));font-weight:400}
+.vora-account-name{min-width:0;overflow:hidden;font-size:13px;font-weight:500;line-height:1.5;text-overflow:ellipsis;white-space:nowrap}
+.vora-account-credits{position:absolute;top:0;right:0;bottom:0;display:grid;width:36px;place-items:center}
 .vora-credit-iris{flex:none}
 .vora-credit-iris-rim{stroke:rgb(0 0 0 / 35%)}
 /* Its menu is every menu's glass panel with the one gliding hover (U-044, U-103), the same as the sidebar's 更多. */
@@ -142,7 +131,7 @@ export const STYLES = `
 .vora-source-meter-fill{display:block;height:100%;border-radius:inherit;background:var(--vora-ink)}
 @keyframes vora-pop-in{from{opacity:0;transform:scale(.9)}}
 @keyframes vora-pop-out{to{opacity:0;transform:scale(.95)}}
-@media (prefers-reduced-motion:reduce){.vora-field-bubble,.vora-stage-bubble,.vora-account-menu,.vora-credits-panel{animation-name:vora-fade-in}:is(.vora-account-menu,.vora-credits-panel)[data-state="closed"]{animation-name:vora-fade-out}.vora-gate-primary{transition:none}.vora-account-avatar[data-waiting]{animation:none}}
+@media (prefers-reduced-motion:reduce){.vora-field-bubble,.vora-stage-bubble,.vora-account-menu{animation-name:vora-fade-in}.vora-account-menu[data-state="closed"]{animation-name:vora-fade-out}.vora-gate-primary{transition:none}.vora-account-avatar[data-waiting]{animation:none}}
 @keyframes vora-fade-in{from{opacity:0}}
 @keyframes vora-fade-out{to{opacity:0}}
 `

@@ -69,7 +69,7 @@ test('Provider writes, browser attempt, account balances and local engine remain
   window.vora = { async request(operation, payload) {
     requests.push([operation, JSON.parse(JSON.stringify(payload))])
     switch (operation) {
-      case 'account/session/get': return { ok: true, value: { status: 'signed-in', account: { id: '1', name: 'Fixture', avatar: 'vora' } } }
+      case 'account/session/get': return { ok: true, value: { status: 'signed-in', account: { id: '1', name: 'Fixture', email: 'fixture@vora.test', avatar: 'vora' }, credits: 1234 } }
       case 'account/session/sign-out': return { ok: true, value: { status: 'signed-out' } }
       case 'account/avatar': return source
       case 'preferences/models': return snapshot()
@@ -117,6 +117,8 @@ test('Provider writes, browser attempt, account balances and local engine remain
   window.eval(script)
   await window.session.refresh()
   await until(() => find('.vora-account .vora-account-picture')?.src === source)
+  assert.equal(find('.vora-account').textContent, 'Fixture')
+  assert.equal(find('.vora-account-trigger').getAttribute('aria-label'), '账户：Fixture，剩余积分 1,234')
   await until(() => find('[data-sources=accounts] .vora-account-picture')?.src === source)
   assert.deepEqual([...document.querySelectorAll('[data-sources]')].map(group => group.dataset.sources), ['accounts', 'keys', 'engines'])
   // Nothing chosen and nothing usable: no model is shown, so none looks like a broken choice.
