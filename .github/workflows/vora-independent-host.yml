@@ -34,10 +34,11 @@ jobs:
   host:
     strategy:
       fail-fast: false
+      # win-x64 is off while Vora Agent ships for macOS only (vora/docs/release.md). To restore it, add
+      # { target: win-x64, runner: windows-2025 }.
       matrix:
         include:
           - { target: mac-arm64, runner: macos-15 }
-          - { target: win-x64, runner: windows-2025 }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
     steps:

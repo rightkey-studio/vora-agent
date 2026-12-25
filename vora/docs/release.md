@@ -125,8 +125,8 @@ git status -sb                                                                  
 
 ## 已知缺口
 
-- **未签名 Mac 版的自动更新还没在普通用户的 Mac 上测过**：开发机的 Gatekeeper 是关的。第一个带自动更新的版本发布前，要在一台没关 Gatekeeper 的 Mac 上从安装走到更新完成。仓库是公开的，提交前确认没有密钥、本机路径、内部地址和不能公开的参考资料。
+- **未签名 Mac 版的自动更新还没在普通用户的 Mac 上测过**：开发机的 Gatekeeper 是关的。2026-12-26 用户定：内测期只有自己人用，0.1.11 先发，装上后用它的下一版走一遍真实更新；给团队以外的人用之前，仍要在一台没关 Gatekeeper 的 Mac 上从安装走到更新完成。仓库是公开的，提交前确认没有密钥、本机路径、内部地址和不能公开的参考资料。
 - **发布前没有自动的升级演练**：更新方案要求推进 `update-feed` 前用上一个正式版实际跑一遍「下载、替换、启动、回退」，发布脚本还没做；目前靠第 5 步的人工验收。
 - **清单签名密钥只能有一把**：私钥在仓库密钥 `VORA_UPDATE_SIGNING_KEY` 和生成它的电脑的 `~/.config/vora-agent/update-signing-key.pem`。两处都丢了，已安装的应用就再也收不到更新，只能手动重装。
-- **暂不发 Windows**：0.1.9 是只有 macOS 的 Beta；独立客户端在 Windows 上的 `desktop-test.mjs` 还没通过（`Vora independent Host` 工作流）。恢复 `win-x64` 前先让它通过，并在 Windows 真机上验收。
+- **暂不发 Windows**：0.1.9 是只有 macOS 的 Beta；独立客户端在 Windows 上的 `desktop-test.mjs` 还没通过。2026-12-26 用户定：先关掉 `Vora independent Host` 工作流里的 Windows 任务，免得每次推送都是红的。恢复 `win-x64` 前先在该工作流的矩阵里加回来并让它通过，再在 Windows 真机上验收。
 - **不发 Intel Mac**：三个目标都在 CI 上打成过（`win-x64` 首次是 2026-12-10 的 0.1.3），但托管的 Intel runner 慢，`mac-x64` 的打包冒烟测试会在 LibreOffice 单次转换的 60 秒上限、或 `prepare:dsh` 处超时，0.1.3 因此卡在草稿。恢复 `mac-x64` 前先解决这个超时。任何目标失败，整个版本都不发布。
