@@ -115,10 +115,20 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
 .side-group .nav-row { padding:0 10px; gap:10px }
 .no-chats { font-size:var(--vora-caption); color:var(--vora-muted); padding:0 8px; margin:6px 0 }
 .rail-bottom .vora-account { border-radius:var(--vora-radius-full); box-shadow:inset 0 0 0 1px var(--vora-edge-rail, var(--vora-line)) }
-.nav-editor { display:grid; padding:10px; border:1px solid var(--vora-line); border-radius:var(--vora-radius-card); background:var(--vora-surface); gap:8px }
-.nav-editor header, .nav-editor-row { display:flex; align-items:center; justify-content:space-between; gap:6px; min-width:0 }
-.nav-editor-row { cursor:grab }
-.nav-editor-row .vora-select { min-width:0; max-width:112px }
+.nav-editor { display:grid; padding:6px; border:1px solid var(--vora-line); border-radius:var(--vora-radius-card); background:var(--vora-surface); gap:4px }
+.nav-editor header { display:flex; align-items:center; justify-content:space-between; gap:6px; min-width:0; padding:2px 2px 2px 10px }
+.nav-editor-list { display:grid; grid-template-columns:minmax(0,1fr) }
+.nav-editor-label { display:flex; align-items:center; height:28px; padding:0 10px; color:var(--vora-muted); font-size:var(--vora-caption) }
+.nav-editor-label[data-divider] { height:36px; padding-top:8px; background:linear-gradient(var(--vora-edge-inner),var(--vora-edge-inner)) 10px 4px / calc(100% - 20px) 1px no-repeat }
+/* A row lies as it does in the navigation. The lifted one leaves its place empty and follows the pointer above the page. */
+.nav-editor-row { display:flex; align-items:center; gap:10px; min-width:0; height:34px; padding:0 10px; border-radius:var(--vora-radius-input); color:var(--vora-ink); font-size:var(--vora-text); cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none }
+.nav-editor-row > svg { flex:none }
+.nav-editor-row > svg:last-child { margin-left:auto; color:var(--vora-faint) }
+.nav-editor-row:hover, .nav-editor-row:focus-visible { background-color:var(--vora-hover) }
+.nav-editor-row[data-lifted] { background:var(--vora-hover) }
+.nav-editor-row[data-lifted] > * { visibility:hidden }
+.nav-editor-row[data-overlay] { background:var(--vora-elevate); box-shadow:var(--vora-shadow); scale:1.02; cursor:grabbing }
+.nav-editor-empty { display:grid; place-items:center; height:34px; border-radius:var(--vora-radius-input); background:var(--vora-hover); color:var(--vora-muted); font-size:var(--vora-caption); animation:vora-fade var(--vora-panel-in) }
 .app-stage { display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr); gap:8px; min-height:0; position:relative; padding:0 8px 8px 0 }
 .app-stage[data-panel=true] { grid-template-columns:minmax(0,1fr) clamp(336px,35%,480px) }
 /* Outside the compact chat panel the stage always has the split view's three tracks, in lengths, so opening, closing, maximizing and restoring the workspace ease between widths (DESIGN.md §8.1). */

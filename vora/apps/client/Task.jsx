@@ -41,7 +41,7 @@ const labels = {
     image: '图片', binary: '此文件不支持文字预览。', registered: '下一条消息将使用',
     confirmChange: '确认更改', cancel: '取消', expand: '放大输入框', shrink: '缩小输入框',
     fullWarning: '完全访问可修改任意文件并联网执行命令，后续操作将无需审批。', switchEngine: '切换引擎会新开一段底层会话，仅带入最近的对话及摘要。',
-    connecting: '正在连接', ready: '已连接', offline: '连接中断，正在恢复', create: '新对话',
+    connecting: '正在连接', ready: '已连接', offline: '连接中断，正在恢复', untitled: '新对话', create: '新建',
     placeholder: name => name ? '给 ' + name + ' 发消息' : '发消息', meanwhile: '继续聊天，不影响后台任务', empty: name => '和 ' + name + ' 说点什么吧',
     send: '发送', stop: '停止', reject: '拒绝', allow: '批准', confirm: '需要批准',
     messages: '对话消息',
@@ -62,7 +62,7 @@ const labels = {
     image: 'Image', binary: 'Text preview unavailable.', registered: 'The next message will use',
     confirmChange: 'Confirm change', cancel: 'Cancel', expand: 'Expand input', shrink: 'Collapse input',
     fullWarning: 'Full access allows file changes and network commands without approval.', switchEngine: 'Switching engines creates a new session with recent messages and a summary.',
-    connecting: 'Connecting', ready: 'Connected', offline: 'Reconnecting', create: 'New chat',
+    connecting: 'Connecting', ready: 'Connected', offline: 'Reconnecting', untitled: 'New chat', create: 'New',
     placeholder: name => name ? 'Message ' + name : 'Message', meanwhile: 'Keep chatting, the background task goes on', empty: name => 'Say something to ' + name,
     send: 'Send', stop: 'Stop', reject: 'Reject', allow: 'Allow', confirm: 'Allow this action?',
     messages: 'Task messages',
@@ -180,7 +180,7 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
   const paused = (chat?.partner ?? worker)?.status === 'paused'
   const engineOff = subject?.engine?.available === false
   const name = chat?.partner?.name || worker?.name || (compact ? 'Vora' : '')
-  const title = chat?.partner?.name || chat?.task?.title || (compact ? 'Vora' : t.create)
+  const title = chat?.partner?.name || chat?.task?.title || (compact ? 'Vora' : t.untitled)
   // What the user may say next, once the last round is answered and nothing is in the composer.
   const answered = chat?.messages.at(-1)?.seq
   const suggestible = Boolean(preferences.suggestions && visible && answered && empty && !quote && !edit && !live && !tasks.length && !locked && !paused && !engineOff)
