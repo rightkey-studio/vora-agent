@@ -52,7 +52,7 @@ export function releaseMedia(directory = join(CHANGELOG_DIR, 'media')) {
 export function releaseNotes(entry = releaseEntry()) {
   if (entry.format === 1) return `### ${entry.title}\n\n${entry.body}\n`
   return `${entry.summary}\n\n` + entry.sections
-    .map(section => `### ${section.emoji} ${section.title}\n\n${section.detail}（${section.authors.map(name => '@' + name).join(' ')}）\n`).join('\n')
+    .map(section => `### ${section.emoji} ${section.title}\n\n${section.detail}\n\n${section.authors.map(name => '@' + name).join(' ')}\n`).join('\n')
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

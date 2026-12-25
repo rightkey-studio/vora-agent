@@ -47,7 +47,7 @@ async function open(t, jsx, initial, storage = {}) {
 const base = { current: '0.1.8', version: '0.1.9', required: false, blocking: false, progress: 0, manualReason: null, deferred: false,
   failed: false, error: null, changes: [], media: null }
 const entry = (version, summary) => ({ version, date: '2026-12-25', time: '10:00:00', format: 2, summary,
-  sections: [{ emoji: '🎨', title: summary + '标题', authors: ['castle-x'], detail: summary + '详情。' }] })
+  sections: [{ emoji: '🎨', title: summary + '标题', authors: ['castle-x'], detail: `- ${summary}第一点\n- ${summary}第二点` }] })
 const changes = [entry('0.1.9', '画布进了客户端')]
 
 test('the card appears only once the version is ready, and says what it brings', async t => {
@@ -108,7 +108,7 @@ test('the changelog opens from the card, and the entry read there does not come 
   const seen = { 'vora-agent.whats-new.seen': '0.1.8' }
   const page = await open(t, '<UpdateCard lang="zh" />', { ...base, phase: 'ready', changes }, seen)
   await page.click('更新日志')
-  assert.match(page.document.querySelector('.update-whats-new').textContent, /画布进了客户端详情。/)
+  assert.deepEqual([...page.document.querySelectorAll('.update-whats-new .dshp-log-body li')].map(item => item.textContent), ['画布进了客户端第一点', '画布进了客户端第二点'])
   assert.equal(page.window.localStorage.getItem('vora-agent.whats-new.seen'), '0.1.9')
 })
 

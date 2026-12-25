@@ -6095,7 +6095,7 @@ var ROUTE = "/dsh-plugins/hub/updates", GATE_BOOT_ID = "vora-gate-boot", GATE_OP
   ".dshp-log-emoji{flex:none;font-weight:400}",
   ".dshp-log-authors{flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:18px;color:var(--dshp-text-3)}",
   ".dshp-log-body{display:flex;flex-direction:column;gap:4px;font-size:13px;line-height:20px;color:var(--dshp-text-2);overflow-wrap:anywhere}",
-  ".dshp-log-body p{margin:0}.dshp-log-body ul{margin:0;padding-left:18px}.dshp-log-body li+li{margin-top:2px}",
+  ".dshp-log-body p{margin:0}.dshp-log-body ul{margin:0;padding-left:18px;list-style:disc}.dshp-log-body li::marker{color:var(--dshp-text-3)}.dshp-log-body li+li{margin-top:4px}",
   // The 更新公告 dialog.
   ".dshp-whatsnew-scrim{position:fixed;inset:0;z-index:2147482000;background:var(--vora-scrim,var(--dsw-alias-bg-mask-1,rgba(0,0,0,.4)));-webkit-backdrop-filter:var(--vora-scrim-filter,none);backdrop-filter:var(--vora-scrim-filter,none)}",
   ".dshp-whatsnew{position:fixed;left:50%;top:50%;z-index:2147482001;box-sizing:border-box;display:flex;flex-direction:column;width:min(560px,calc(100vw - 32px));max-height:min(680px,calc(100vh - 32px));transform:translate(-50%,-50%);border:1px solid var(--vora-edge-float,var(--dsw-alias-border-l1,rgba(127,127,127,.22)));border-radius:var(--vora-radius-composer,16px);background:var(--vora-elevate,var(--dsw-alias-bg-layer-1,#fff));color:var(--dshp-text);box-shadow:var(--dshp-shadow-menu)}",
@@ -6253,7 +6253,7 @@ function Entry({ entry }) {
       ...entry.sections.map((section, index2) => (0, import_react5.createElement)(
         Topic,
         { key: index2, ...section },
-        (0, import_react5.createElement)("div", { className: "dshp-log-body" }, (0, import_react5.createElement)("p", null, section.detail))
+        (0, import_react5.createElement)(Body, { text: section.detail })
       ))
     ] : (0, import_react5.createElement)(Topic, { title: entry.title }, (0, import_react5.createElement)(Body, { text: entry.body }))
   );
