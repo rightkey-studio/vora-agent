@@ -50,7 +50,10 @@ export const PRODUCT_UPDATE_FEED_URL = 'https://github.com/rightkey-studio/vora-
  * pair and keeps the private key in the repository secret VORA_UPDATE_SIGNING_KEY and a local backup. Installed copies
  * trust only the key they were built with, so replacing it cuts them off from automatic updates.
  */
-export const PRODUCT_UPDATE_PUBLIC_KEY = ''
+export const PRODUCT_UPDATE_PUBLIC_KEY = `-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAGsLvSmL1e2KThAGNM1a6V2tvO6Z4Yhw79Y5+Taw+n8I=
+-----END PUBLIC KEY-----
+`
 
 /** Release pages, one per `v<version>` tag; copies that cannot replace themselves send users here for an installer. */
 export const PRODUCT_RELEASES_URL = 'https://github.com/rightkey-studio/vora-agent/releases/tag/'
