@@ -1,4 +1,4 @@
-import { Checkbox, DropdownMenu, Popover } from 'radix-ui'
+import { Checkbox, DropdownMenu } from 'radix-ui'
 import { Fragment, createElement as h, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { Cancel01Icon, ComputerIcon, Globe02Icon, Login03Icon, Logout03Icon, Settings02Icon, Tick02Icon } from '@hugeicons/core-free-icons'
@@ -324,40 +324,20 @@ function useGlide(layer) {
   }, [])
 }
 
-// What the account holds, opened from the credit iris at the end of the pill: one row per allowance, label at the left
-// and amount at the right (U-106). Only the credit balance exists today; subscription and plan allowances join as rows.
-// A balance Vora did not answer with reads as unavailable rather than 0. The panel stands on the whole pill, as the
-// account menu does, so it never overlaps the pill's edge.
-function CreditsButton({ credits, pill }) {
-  const [open, setOpen] = useState(false)
-  const known = Number.isFinite(credits)
-  return h(Popover.Root, { open, onOpenChange: setOpen },
-    h(Popover.Anchor, { virtualRef: pill }),
-    h(ShellTooltip, { label: '积分' },
-      h(Popover.Trigger, { className: 'vora-account-credits', 'aria-label': '积分' }, h(CreditIris, { size: 16 }))),
-    h(Popover.Portal, null,
-      h(Popover.Content, { className: 'vora-credits-panel', side: 'top', align: 'end', sideOffset: 8, collisionPadding: 8, 'aria-label': '积分与额度' },
-        h('div', { className: 'vora-credits-row' },
-          h('span', { className: 'vora-credits-label' }, '积分'),
-          h('span', { className: 'vora-credits-value', 'data-unknown': known ? undefined : '' },
-            known ? h(Fragment, null, h(CreditIris, { size: 15 }), credits.toLocaleString('en-US')) : '暂时读不到')))))
-}
-
-// The sidebar's account seat (settings.launcher, DESIGN.md §7.1): a 48px glass pill. A 32px avatar spans both
-// rows; the name above the email; at the far end a 32px credit iris spanning both rows, which opens the account's balance.
-// The pill names the account in text, so it has no tooltip (U-029).
-// The rest of the pill opens the account menu (设置 and 退出登录, 登录 for a guest). The menu trigger lies under the whole
-// pill so the iris can sit on it without nesting controls. It replaces DeepSeek's account menu, whose DeepSeek sign-in
-// stays where the model needs it, under Settings → Models; its 意见反馈 goes with it.
+// The sidebar's account seat (settings.launcher, DESIGN.md §7.1): one line in a 36px glass pill, the avatar and
+// the name, and at the far end the credit iris, whose tooltip says what is left. The pill names the account in text, so it has no tooltip (U-029). All of it opens the account
+// menu (设置 and 退出登录, 登录 for a guest). It replaces DeepSeek's account menu, whose DeepSeek sign-in stays where the
+// model needs it, under Settings → Models; its 意见反馈 goes with it.
+// The iris lies inside the menu trigger: hovering it shows the balance, pressing it opens the menu like the rest of the
+// pill. A balance Vora did not answer with reads as unavailable rather than 0.
 function AccountLauncher({ store, settings, openSettings, settingsShortcut }) {
   const state = useSession(store)
   useEffect(() => settings.bind(openSettings), [settings, openSettings])
   const glide = useGlide('vora-account-glide')
-  const pill = useRef(null)
   const [open, setOpen] = useState(false)
   const account = signedIn(state) ? state.session.account : null
   const name = account?.name ?? '未登录'
-  const sub = account ? (account.email ?? 'Vora 账号') : '登录后使用 Vora 的功能'
+  const credits = account && (Number.isFinite(state.session.credits) ? `剩余积分 ${state.session.credits.toLocaleString('en-US')}` : '积分暂时读不到')
   const items = [
     account
       ? null
@@ -365,7 +345,8 @@ function AccountLauncher({ store, settings, openSettings, settingsShortcut }) {
     { id: 'settings', label: '设置', glyph: Settings02Icon, run: () => openSettings(), shortcut: settingsShortcut?.keys },
     account ? { id: 'sign-out', label: '退出登录', glyph: Logout03Icon, run: store.signOut } : null,
   ].filter(Boolean)
-  const trigger = h('button', { type: 'button', className: 'vora-account-trigger', 'aria-label': `账户：${name}` })
+  const trigger = h('button', { type: 'button', className: 'vora-account-trigger', 'aria-label': `账户：${name}${credits ? `，${credits}` : ''}` },
+    credits && h(ShellTooltip, { label: credits }, h('span', { className: 'vora-account-credits' }, h(CreditIris, { size: 16 }))))
   const menu = h(DropdownMenu.Root, { modal: false, open, onOpenChange: setOpen },
     h(DropdownMenu.Trigger, { asChild: true }, trigger),
     h(DropdownMenu.Portal, null,
@@ -379,12 +360,10 @@ function AccountLauncher({ store, settings, openSettings, settingsShortcut }) {
     // dsh-hub puts its update card here, above the seat, so the seat keeps its full width (U-056). It sits outside the
     // pill: the pill's backdrop filter would otherwise limit the card's glass to the pill's own area.
     h('div', { className: 'vora-account-above', 'data-vora-account-above': '' }),
-    h('div', { ref: pill, className: 'vora-account', 'data-open': open ? '' : undefined },
+    h('div', { className: 'vora-account', 'data-open': open ? '' : undefined },
       menu,
       h(Avatar, { account }),
-      h('span', { className: 'vora-account-name' }, name),
-      h('span', { className: 'vora-account-sub' }, sub),
-      account ? h(CreditsButton, { credits: state.session.credits, pill }) : null))
+      h('span', { className: 'vora-account-name' }, name)))
 }
 
 // Settings › 通用 opens with the Vora account, in the host's preference-row shape: who is signed in and what the
