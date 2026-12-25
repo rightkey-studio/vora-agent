@@ -6,6 +6,7 @@ import { PERMISSION_ASK, PERMISSION_AUTO, PERMISSION_FULL, permissionOf } from '
 import { codedToolMessage } from '../partners/core/engine/tools.js'
 import { eventRows, userMessageKind } from '../partners/session-events.js'
 import { dshContext } from './dsh-context.mjs'
+import { SOURCE_NAMES } from './provider-keys.mjs'
 
 // The DSH engine: one partner session is one DSH Agent created or resumed by
 // this plugin through `ctx.agents`, composed in its unpublished setup with the
@@ -687,12 +688,13 @@ export class DshEngine {
     const { llm, agentDefaultModel } = this.ctx
     const sources = []
     const failures = []
-    for (const provider of llm.listProviders().filter(row => this.runs(row.id))) {
+    for (const { id, name: registered } of llm.listProviders().filter(row => this.runs(row.id))) {
+      const name = SOURCE_NAMES[id] ?? registered
       try {
-        const models = await llm.listModels(provider.id)
-        sources.push({ id: provider.id, name: provider.name, models: models.map(model => ({ id: model.id, name: model.name, ...(model.description ? { description: model.description } : {}) })) })
+        const models = await llm.listModels(id)
+        sources.push({ id, name, models: models.map(model => ({ id: model.id, name: model.name, ...(model.description ? { description: model.description } : {}) })) })
       } catch (error) {
-        failures.push({ id: provider.id, name: provider.name, message: error?.message ?? String(error) })
+        failures.push({ id, name, message: error?.message ?? String(error) })
       }
     }
     const selection = agentDefaultModel.currentSelection()

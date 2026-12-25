@@ -1,6 +1,8 @@
 /** The user's API keys, as DSH keeps them, for an engine other than DSH to run on. */
 
 export const OFFICIAL_PROVIDER = 'deepseek-official'
+/** How the user's two DeepSeek sources are told apart: the account they sign in with, and their own key. */
+export const SOURCE_NAMES = Object.freeze({ 'deepseek-account': 'DeepSeek', [OFFICIAL_PROVIDER]: 'DeepSeek API' })
 export const OFFICIAL_KEY = 'DEEPSEEK_API_KEY'
 const OFFICIAL_ORIGIN = 'https://api.deepseek.com'
 const PROTOCOLS = new Set(['openai-completions', 'openai-responses', 'anthropic-messages'])
@@ -25,7 +27,7 @@ export function keySources(ctx) {
   const added = Object.entries(providers).filter(([name, { apiKeyEnv, api, baseURL, models }]) => apiKeyEnv === providerKey(name) && PROTOCOLS.has(api) && baseURL && models?.length)
   return [
     // A key for another endpoint than DeepSeek's own must not be sent to DeepSeek.
-    ...(official && isOfficial(official.value.baseURL ?? endpointOf(ctx)) ? [{ id: OFFICIAL_PROVIDER, name: 'DeepSeek', ref: OFFICIAL_KEY, catalog: 'deepseek' }] : []),
+    ...(official && isOfficial(official.value.baseURL ?? endpointOf(ctx)) ? [{ id: OFFICIAL_PROVIDER, name: SOURCE_NAMES[OFFICIAL_PROVIDER], ref: OFFICIAL_KEY, catalog: 'deepseek' }] : []),
     ...added.map(([name, { displayName, apiKeyEnv, api, baseURL, models, defaultContextWindow, defaultMaxTokens, defaultInput }]) => ({
       id: name, name: displayName ?? name, ref: apiKeyEnv, api, url: baseURL,
       models: models.map(({ id, name: label, contextWindow, maxTokens, input }) => ({ id, name: label ?? id, contextWindow: contextWindow ?? defaultContextWindow, maxTokens: maxTokens ?? defaultMaxTokens, input: input?.length ? input : defaultInput })),

@@ -2,7 +2,7 @@ import * as React from 'react'
 import { Autocomplete } from '@base-ui/react/autocomplete'
 import { Combobox } from '@base-ui/react/combobox'
 import { ClippedText, Confirm, Hint, PartnerSelect, PortalContainer, confirmSkipped } from './controls.js'
-import { AttachmentIcon, CheckIcon, ChevronIcon, FileIcon, FolderAddIcon, FolderIcon, ForwardIcon, LockIcon, ModelLogo, PlusIcon, SearchIcon, ShieldAlertIcon, ShieldIcon, StarIcon } from './icons.js'
+import { AllIcon, AttachmentIcon, CheckIcon, ChevronIcon, FavoritesIcon, FileIcon, FolderAddIcon, FolderIcon, ForwardIcon, LockIcon, ModelLogo, PlusIcon, RecentIcon, SearchIcon, ShieldAlertIcon, ShieldIcon, SourceMark, StarIcon } from './icons.js'
 import { MENU_ROW, attachMenuHighlight } from '../../ui/menu-highlight.mjs'
 import { modelNote } from './model-notes.js'
 
@@ -48,7 +48,7 @@ export const engineName = id => ENGINE_NAMES[id] ?? id
 export const ABSENT_LABELS = Object.freeze({ missing: '未安装', 'signed-out': '未登录', disconnected: '已断开' })
 
 const ALL_VIEW = 'all'
-const VIEWS = Object.freeze([{ id: 'recent', label: '最近' }, { id: 'favorites', label: '收藏' }, { id: ALL_VIEW, label: '全部' }])
+const VIEWS = Object.freeze([{ id: 'recent', label: '最近', mark: h(RecentIcon) }, { id: 'favorites', label: '收藏', mark: h(FavoritesIcon) }, { id: ALL_VIEW, label: '全部', mark: h(AllIcon) }])
 const sourceView = source => `source:${routeKey(source.engine, source.id, '')}`
 const PICKER_EMPTY = { recent: '还没有选过模型', favorites: '点模型右侧的星标收藏', search: '没有匹配的模型' }
 
@@ -134,6 +134,8 @@ function ModelPicker({ model, provider, name, current, effort, details, catalog,
   }, [])
   const sources = catalog.sources.filter(source => source.models.length)
   const search = query.trim().toLowerCase()
+  // Another list starts from its top: the parked highlight would hold the old position, past the end of a shorter one.
+  useLayoutEffect(() => { if (rows.current) rows.current.scrollTop = 0 }, [view, search])
   const groups = pickerGroups({ view, query: search, sources, failures: catalog.failures, picks })
   const selected = groups.flatMap(group => group.items).find(item => item.key === current) ?? null
   const empty = search ? PICKER_EMPTY.search : PICKER_EMPTY[view] ?? ''
@@ -227,11 +229,11 @@ function ModelPicker({ model, provider, name, current, effort, details, catalog,
           })),
         h('div', { className: 'pc-model-body' },
           h('div', { className: 'pc-model-rail', role: 'group', 'aria-label': '模型分类' },
-            [...VIEWS, ...sources.map(source => ({ id: sourceView(source), label: source.name }))].map(item => h('button', {
+            [...VIEWS, ...sources.map(source => ({ id: sourceView(source), label: source.name, mark: h(SourceMark, { engine: source.engine, provider: source.id, name: source.name }) }))].map(item => h('button', {
               key: item.id, type: 'button', className: 'pc-model-view', 'aria-pressed': !search && view === item.id ? 'true' : 'false',
               // A click goes back to the search, where the arrow keys move through the rows; the keyboard stays on the rail.
               onClick: event => { setView(item.id); setQuery(''); closeEfforts(); if (event.detail > 0) input.current?.focus({ focusVisible: false }) },
-            }, item.label))),
+            }, item.mark, h(ClippedText, { className: 'pc-model-view-name', text: item.label })))),
           h('div', {
             ref: list, className: 'pc-model-list', onScroll: closeEfforts,
             onPointerMove: event => {

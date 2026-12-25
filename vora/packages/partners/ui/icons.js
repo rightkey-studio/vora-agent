@@ -1,10 +1,12 @@
 import * as React from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
+import { AntigravityMark, OpencodeMark } from './avatars.js'
 import {
   AlertCircleIcon, ArrowDown01Icon, ArrowExpand01Icon, ArrowReloadHorizontalIcon, ArrowRight01Icon, ArrowShrink01Icon, ArrowUp02Icon,
   AudioWave01Icon, Cancel01Icon, CancelCircleIcon, Attachment01Icon, CheckmarkCircle02Icon, Copy01Icon, Delete02Icon, File01Icon, Folder01Icon, FolderAddIcon as FolderAddShape, Idea01Icon, MoreHorizontalIcon, Search01Icon, StarIcon as StarShape, MessageQuestionIcon, Mic01Icon,
   PencilEdit02Icon, PlusSignIcon, QuoteDownIcon, SecurityWarningIcon, Settings02Icon, Shield01Icon, SquareLock02Icon, Tick02Icon, Upload02Icon, Wrench01Icon,
   ChatGptIcon, ClaudeIcon, DeepseekIcon, GoogleGeminiIcon, GrokIcon, KimiAiIcon, MetaIcon, MistralIcon, QwenIcon, Layers01Icon,
+  Clock01Icon, GridViewIcon, Key01Icon,
 } from '@hugeicons/core-free-icons'
 
 const h = React.createElement
@@ -48,6 +50,9 @@ export const FolderAddIcon = icon(FolderAddShape, 16)
 export const FileIcon = icon(File01Icon, 16)
 export const SearchIcon = icon(Search01Icon, 12)
 export const StarIcon = icon(StarShape, 14)
+export const RecentIcon = icon(Clock01Icon, 16)
+export const FavoritesIcon = icon(StarShape, 16)
+export const AllIcon = icon(GridViewIcon, 16)
 export const LockIcon = icon(SquareLock02Icon, 16)
 export const ShieldIcon = icon(Shield01Icon, 16)
 export const ShieldAlertIcon = icon(SecurityWarningIcon, 16)
@@ -81,4 +86,16 @@ function modelFamily(value) {
 export function ModelLogo({ model, name, provider }) {
   const Logo = modelLogos.get(modelFamily(model)) ?? modelLogos.get(modelFamily(name)) ?? modelLogos.get(provider)
   return Logo ? h(Logo, { className: 'pc-model-logo' }) : null
+}
+
+const KeyIcon = icon(Key01Icon, 16)
+// Programs that serve several brands under the user's plan with them.
+const engineMarks = { antigravity: AntigravityMark, opencode: OpencodeMark }
+
+/**
+ * @param {object} props Engine, source ID and display name of a model source.
+ * @returns {React.ReactElement} The mark of whoever provides it; a key for a brand without one wears a key.
+ */
+export function SourceMark({ engine, provider, name }) {
+  return h(engineMarks[engine] ?? modelLogos.get(provider) ?? modelLogos.get(modelFamily(name)) ?? KeyIcon)
 }

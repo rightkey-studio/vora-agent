@@ -54,7 +54,7 @@ test('Provider writes, browser attempt, account balances and local engine remain
   // As the Host resolves it: the choice while listed, else the first listed model.
   function defaultModel() {
     const sources = []
-    if (entries[0].configured) sources.push({ engine: 'dsh', id: 'deepseek-official', name: 'DeepSeek', models: [{ id: 'fixture-a', name: 'Fixture A' }, { id: 'fixture-b', name: 'Fixture B' }] })
+    if (entries[0].configured) sources.push({ engine: 'dsh', id: 'deepseek-official', name: 'DeepSeek API', models: [{ id: 'fixture-a', name: 'Fixture A' }, { id: 'fixture-b', name: 'Fixture B' }] })
     if (codex.state === 'connected') sources.push({ engine: 'codex', id: 'codex', name: 'ChatGPT', models: [{ id: 'gpt', name: 'GPT' }] })
     const all = sources.flatMap(source => source.models.map(model => ({ engine: source.engine, provider: source.id, model: model.id })))
     const current = all.find(row => chosen && row.provider === chosen.provider && row.model === chosen.model) ?? all[0] ?? null
@@ -214,17 +214,17 @@ test('Provider writes, browser attempt, account balances and local engine remain
   find('[data-provider=deepseek-official] .setting-item-action button').click()
   ;(await until(() => find('[role=dialog] [data-variant=danger]'))).click()
   const defaultError = () => find('.model-preferences > .setting-row small[data-tone=error]')?.textContent
-  await until(() => defaultError() === 'DeepSeek 现在不可用，请换一个模型')
+  await until(() => defaultError() === 'DeepSeek API 现在不可用，请换一个模型')
   assert.equal(find('#default-model').textContent, 'fixture-b')
   await window.session.signOut()
   await until(() => !find('.vora-account-picture'))
   await click('恢复使用')
-  await until(() => defaultError() === 'DeepSeek 现在不可用，先用 GPT')
+  await until(() => defaultError() === 'DeepSeek API 现在不可用，先用 GPT')
   ;(await until(() => find('[data-sources=engines] button.setting-item-head'))).click()
   ;(await until(() => find('[data-sources=engines] [role=switch]'))).click()
   await until(() => codex.ownConfig)
   await click('断开')
-  await until(() => defaultError() === 'DeepSeek 现在不可用，请换一个模型')
+  await until(() => defaultError() === 'DeepSeek API 现在不可用，请换一个模型')
   assert.equal(codex.state, 'disconnected')
   // OpenCode runs without an account too: signing in is offered in its details, with the code to confirm in the browser.
   const row = text => [...document.querySelectorAll('[data-sources=engines] .setting-item')].find(item => item.textContent.includes('OpenCode') && item.textContent.includes(text))

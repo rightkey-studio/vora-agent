@@ -225,8 +225,10 @@ button:is(.pc-work-head,.pc-step-head):hover{color:var(--pc-t1)}
 .pc-select-trigger[data-pending="true"] .pc-select-value{color:var(--pc-t2)}
 .pc-menu.pc-model-panel{display:flex;flex-direction:column;width:540px;max-width:calc(100vw - 24px);max-height:none;padding:4px;overflow:hidden;border:0;border-radius:var(--pc-radius-card);background:var(--pc-glass);-webkit-backdrop-filter:var(--pc-glass-filter);backdrop-filter:var(--pc-glass-filter);box-shadow:var(--pc-glass-shadow)}
 .pc-model-body{display:flex;height:min(340px,calc(var(--available-height,400px) - 50px));min-height:0;border-top:1px solid var(--pc-glass-line)}
-.pc-model-rail{flex:none;display:flex;flex-direction:column;gap:4px;width:max-content;min-width:112px;max-width:160px;padding:4px 4px 0 0;overflow-y:auto;border-right:1px solid var(--pc-glass-line);scrollbar-width:none}
-.pc-model-view{flex:none;height:32px;padding:0 8px;overflow:hidden;border:0;border-radius:var(--pc-radius-action);background:transparent;color:var(--pc-t2);font-size:var(--vora-text);text-align:left;text-overflow:ellipsis;white-space:nowrap;transition:background-color var(--pc-fast) var(--pc-ease-out),color var(--pc-fast) var(--pc-ease-out)}
+.pc-model-rail{flex:none;display:flex;flex-direction:column;gap:4px;width:max-content;min-width:112px;max-width:184px;padding:4px 4px 0 0;overflow-y:auto;border-right:1px solid var(--pc-glass-line);scrollbar-width:none}
+.pc-model-view{flex:none;display:flex;align-items:center;gap:8px;height:32px;padding:0 8px;overflow:hidden;border:0;border-radius:var(--pc-radius-action);background:transparent;color:var(--pc-t2);font-size:var(--vora-text);text-align:left;transition:background-color var(--pc-fast) var(--pc-ease-out),color var(--pc-fast) var(--pc-ease-out)}
+.pc-model-view>svg{flex:none}
+.pc-model-view-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pc-model-view:hover{background:var(--pc-hover);color:var(--pc-t1)}
 .pc-model-view[aria-pressed="true"]{background:var(--pc-selected);color:var(--pc-t1);font-weight:400}
 .pc-model-list{position:relative;flex:1;min-width:0;padding:4px 0 0 4px;overflow-x:hidden;overflow-y:auto;scrollbar-width:none}
