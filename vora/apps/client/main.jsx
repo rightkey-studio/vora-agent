@@ -316,7 +316,7 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
           </div>)}
         {!rows.partners.length && row('nav-partners', t.chat, 'message', active === 'partners', () => visit('partners'))}
       </Group>
-      {drawing ? <canvas.Projects lang={lang} place={desk.place} go={desk.go} /> : <><Group id="projects" {...{ t, prefs, save }} action={<Tool id="add-project" label={t.addProject} icon="plus" action={() => setProjectDialog({ mode: 'create' })} />}>
+      {drawing ? <canvas.Projects lang={lang} place={desk.place} go={desk.go} /> : <><Group id="projects" {...{ t, prefs, save }} action={<Tool id="add-project" label={t.addProject} icon="folderAdd" action={() => setProjectDialog({ mode: 'create' })} />}>
         {rows.projects.map(item => {
           const folded = isProjectCollapsed(item.id)
           const projectTasks = rows.dialogues.filter(task => task.project?.id === item.id)
