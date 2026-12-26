@@ -9,16 +9,23 @@ import {
   PauseIcon, PlayIcon, Search01Icon, Settings02Icon, StopIcon, ThumbsDownIcon, ThumbsUpIcon, Tick02Icon, ArrowTurnBackwardIcon, Wrench01Icon,
   UserIcon, UserAccountIcon, PencilEdit02Icon, BrainIcon, Upload02Icon, SlidersHorizontalIcon, ComputerTerminal01Icon, Globe02Icon, CheckListIcon,
   Copy01Icon, DragDropVerticalIcon, FavouriteIcon, StarIcon, MusicNote01Icon, TextAlignLeftIcon,
-  FoldersIcon, FrameIcon, GridViewIcon, LaptopIcon, Layers01Icon, LinkSquare02Icon, SmartPhone01Icon, StackStarIcon,
+  FoldersIcon, FrameIcon, GridViewIcon, LaptopIcon, Layers01Icon, LinkSquare02Icon, PictureInPictureOnIcon, SmartPhone01Icon, StackStarIcon,
 } from '@hugeicons/core-free-icons'
 
 const glyphs = {
   maximizePanel: [['path', { d: 'M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6', key: 'corners' }]],
   restorePanel: [['path', { d: 'M3 9h6V3m6 0v6h6M3 15h6v6m6 0v-6h6', key: 'corners' }]],
+  // Two people, one behind the other: what came out of a group. The set has none that reads as this at 14px.
+  group: [
+    ['circle', { cx: 9, cy: 7.5, r: 3.5, key: 'head' }],
+    ['path', { d: 'M2.75 18C2.75 15.6 5.1 13.75 9 13.75S15.25 15.6 15.25 18C15.25 18.8 14.65 19.5 13.75 19.5H4.25C3.35 19.5 2.75 18.8 2.75 18Z', key: 'body' }],
+    ['circle', { cx: 17.75, cy: 9.75, r: 2, key: 'head-behind' }],
+    ['path', { d: 'M18 14.5C20.1 14.5 21.5 15.9 21.5 17.75C21.5 18.75 20.8 19.5 19.75 19.5H18.5', key: 'body-behind' }],
+  ].map(([tag, shape]) => [tag, { ...shape, stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round' }]),
   addCircle: AddCircleIcon, model: AiMagicIcon, archive: Archive03Icon, help: HelpCircleIcon, chat: BubbleChatIcon, folderAdd: FolderAddIcon, history: HistoryIcon, maps: MapsIcon,
   paint: PaintBoardIcon, puzzle: PuzzleIcon, sparkles: SparklesIcon,
   schedule: Clock01Icon, tasks: CheckListIcon, folder: Folder01Icon, folderOpen: FolderOpenIcon, panelLeft: PanelLeftIcon, panelRight: PanelRightIcon, settings: Settings02Icon, message: Message01Icon,
-  link: Link01Icon, openOutside: LinkSquare02Icon, more: MoreHorizontalIcon, close: Cancel01Icon, expand: ArrowExpand01Icon, arrowUp: ArrowUp02Icon,
+  link: Link01Icon, openOutside: LinkSquare02Icon, pip: PictureInPictureOnIcon, more: MoreHorizontalIcon, close: Cancel01Icon, expand: ArrowExpand01Icon, arrowUp: ArrowUp02Icon,
   arrowDown: ArrowDown02Icon, chevronLeft: ArrowLeft01Icon, chevronRight: ArrowRight01Icon, chevronDown: ArrowDown01Icon,
   check: Tick02Icon, alert: AlertCircleIcon, refresh: ArrowReloadHorizontalIcon, undo: ArrowTurnBackwardIcon, plus: PlusSignIcon, stop: StopIcon,
   play: PlayIcon, pause: PauseIcon, thumbUp: ThumbsUpIcon, thumbDown: ThumbsDownIcon,

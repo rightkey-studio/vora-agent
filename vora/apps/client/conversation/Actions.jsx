@@ -34,8 +34,8 @@ function TaskManagement({ action, chat, t, close, run, notify }) {
   </Dialog>
 }
 
-/** @param {object} props `crew` are the choices of who does the open project task, where it may change hands. */
-export function Actions({ view, t, run, call, disabled, notify, dialog, setDialog, live, onVisit, crew }) {
+/** @param {object} props `crew` are the choices of who does the open project task, where it may change hands; `bare` has the dialogs alone. */
+export function Actions({ bare, view, t, run, call, disabled, notify, dialog, setDialog, live, onVisit, crew }) {
   const { id, chat } = view
   const close = () => setDialog(null)
   const action = dialog?.action
@@ -55,10 +55,10 @@ export function Actions({ view, t, run, call, disabled, notify, dialog, setDialo
     { label: t.delete, danger: true, disabled: live, onSelect: () => setDialog({ action: 'delete' }) },
   ] : []
   return <>
-    {chat && entries.length > 0 && (chat.messages.length > 0 || chat.task?.project) && <Menu items={entries} trigger={
+    {!bare && chat && entries.length > 0 && (chat.messages.length > 0 || chat.task?.project) && <Menu items={entries} trigger={
       <Button id="task-menu" aria-label={t.more} size="icon" variant="ghost" disabled={disabled}><Icon name="more" size={18} /></Button>
     } />}
-    {chat?.partner && <Tooltip label={t.manage}>
+    {!bare && chat?.partner && <Tooltip label={t.manage}>
       <Button id="partner-settings" aria-label={t.manage} size="icon" variant="ghost" disabled={disabled} onClick={() => setDialog({ action: 'manage', partnerId: id })}><Icon name="settings" size={17} /></Button>
     </Tooltip>}
     {action === 'create' && <CreatePartner call={call} projectId={dialog.projectId} onClose={close}

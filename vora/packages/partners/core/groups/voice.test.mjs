@@ -99,6 +99,29 @@ test('a kept session is told only what is new, and asked again about what it rea
   assert.equal(engine.handles.length, 1)
 })
 
+test('it knows the projects of the group; with several it says in which one the work is done', async t => {
+  const { registry, store, group, say, request, ask, last, word, use } = setup(t)
+  const [shop, site] = ['商城', '官网'].map(name => registry.createProject({ name }).id)
+  const message = say('改一下首页')
+  const rules = () => last().spec.prompt().mainRules
+  const start = () => last().spec.tools().find(tool => tool.name === 'start_work').parameters
+  store.update(group.id, { projectIds: [shop] })
+  let { draft } = await ask(request([message]))
+  assert.match(rules(), /关联的项目是「商城」/)
+  assert.doesNotMatch(JSON.stringify(start()), /project/)
+  await use('start_work', { title: '改首页', brief: '首屏' })
+  word('好'); last().finish()
+  assert.deepEqual((await draft).work, { title: '改首页', brief: '首屏' })
+  store.update(group.id, { projectIds: [shop, site] })
+  ;({ draft } = await ask(request([message])))
+  assert.match(rules(), /1\. 「商城」[\s\S]*2\. 「官网」[\s\S]*先在群里问用户/)
+  assert.ok(start().required.includes('project'))
+  await assert.rejects(use('start_work', { title: '改首页', brief: '首屏', project: 3 }), { code: 'no-project' })
+  await use('start_work', { title: '改首页', brief: '首屏', project: 2 })
+  word('好'); last().finish()
+  assert.equal((await draft).work.projectId, site)
+})
+
 test('it may say nothing with a reason, begin work once, and take up work that waited', async t => {
   const { lin, ming, say, request, ask, last, word, use, store, group } = setup(t)
   const message = say('谁来写用例')

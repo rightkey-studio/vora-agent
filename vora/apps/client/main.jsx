@@ -8,20 +8,20 @@ import { AccountButton, Login } from './account/index.jsx'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
-import { attachSideScroll } from '../../packages/ui/side-scroll.mjs'
 import { still } from '../../packages/ui/motion.mjs'
 import { createRegistry, arrange } from '../../packages/plugin-sdk/index.mjs'
 import { navigation } from '../../packages/client-api/navigation.mjs'
 import { Button, ContextMenu, Dialog, Input, Menu, ScrollArea, Tooltip, UIProvider, WorkingLamp, useToast } from '../../packages/ui/index.jsx'
 import { attachMenuHighlight } from '../../packages/ui/menu-highlight.mjs'
 import { Icon } from '../../packages/icons/index.jsx'
-import { AvatarCache, PartnerAvatar, createAvatarCache } from '../../packages/partners/ui/avatars.js'
+import { PartnerAvatar, createAvatarCache } from '../../packages/partners/ui/avatars.js'
 import { plainText } from '../../packages/partners/ui/timeline.js'
 import { Splitter } from './workspace/Splitter.jsx'
 import { RailDivider } from './RailDivider.jsx'
 import { Workspace } from './workspace/Workspace.jsx'
 import { Automation } from './automation/index.jsx'
 import { ChatSearch } from './conversation/ChatSearch.jsx'
+import { PreviewWindow, Previews, dropPreview } from './conversation/Preview.jsx'
 import { Task } from './Task.jsx'
 import { Content } from './Content.jsx'
 import { NavigationEditor } from './NavigationEditor.jsx'
@@ -31,6 +31,8 @@ import { AvatarStack } from './partners/parts.jsx'
 import { CreateGroup } from './groups/GroupDialogs.jsx'
 import { GroupRows, lastOf, useGroups } from './groups/GroupList.jsx'
 import { GroupPage } from './groups/GroupPage.jsx'
+import { CrewProvider, FromGroup, GroupFaceOf } from './groups/parts.jsx'
+import { FaceStrip, Few, GroupedTasks, gathered } from './rail-rows.jsx'
 import { CrewFace, crewMenu } from './partners/crew.jsx'
 import { RequiredBanner, RequiredPage, UpdateCard, UpdateRow, WhatsNew } from './updates/index.jsx'
 import { strings } from './locale.mjs'
@@ -126,32 +128,6 @@ function PartnerLabel({ item, t }) {
   </span>
 }
 
-// Beside the open partner a part of the next one shows.
-const FACE_ROOM = 24
-
-/** The folded partners: one line of faces that a wheel or a swipe turns sideways. The tooltip has the name. */
-function PartnerStrip({ partners, current, target, t }) {
-  const line = useRef(null)
-  useEffect(() => attachSideScroll(line.current), [partners.length])
-  // The open partner is in view, also when it was opened from elsewhere.
-  useEffect(() => {
-    const row = line.current, face = row.querySelector('[aria-current]')
-    if (!face) return
-    const { left, right } = face.getBoundingClientRect(), edge = row.getBoundingClientRect()
-    if (left < edge.left) row.scrollLeft -= edge.left - left + FACE_ROOM
-    else if (right > edge.right) row.scrollLeft += right - edge.right + FACE_ROOM
-  }, [current, partners.length])
-  return <div ref={line} className="partner-strip">
-    {partners.map(item => {
-      const label = item.running ? item.name + '，' + t.working : item.name
-      return <Tooltip key={item.id} label={label}>
-        <Button variant="ghost" aria-label={label} aria-current={current === item.id ? 'page' : undefined} onClick={() => target(item.id)}>
-          <PartnerAvatar partner={item} />{item.running && <WorkingLamp />}
-        </Button></Tooltip>
-    })}
-  </div>
-}
-
 // `openProject` is the project of the open chat, which `rows` does not know while that chat is still an empty draft; `renew` puts a new
 // chat in its place.
 function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidden, visit, target, groupId, openGroup, openProject, renew, manage, showSettings, setPortal, edit, setEdit, desk }) {
@@ -230,6 +206,7 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
       await request('tasks/' + action, { sessionId: task.id, ...(action === 'rename' && { title }), ...(action === 'archive' && { archived: true }) })
       if (action === 'delete') for (const prefix of ['pending:', 'unsaved:', 'lastSend:']) localStorage.removeItem(prefix + task.id)
       setTaskDialog(null)
+      if (action !== 'rename') dropPreview(task.id)
       rosterChanged()
       if (action !== 'rename' && localStorage.activeChat === task.id) renew()
     } catch { notify(t.generalError) }
@@ -259,11 +236,11 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
   ]
   const everyone = useMemo(() => [...rows.partners, ...rows.hidden], [rows])
   const standaloneDialogues = rows.dialogues.filter(item => !item.project)
-  function row(id, label, icon, selected, action, menu, running) {
+  function row(id, label, icon, selected, action, menu, { running, waiting, group } = {}) {
     const mark = typeof icon === 'string' ? <Icon name={icon} size={16} absoluteStrokeWidth={false} /> : icon
-    const button = <Button id={id} variant="ghost" className="nav-row" aria-label={running ? label + '，' + t.working : label}
+    const button = <Button id={id} variant="ghost" className="nav-row" aria-label={waiting ? label + '，' + t.wantsYou : running ? label + '，' + t.working : label}
       aria-current={selected ? 'page' : undefined} data-menu-row="" onClick={action}>
-      {mark}<span>{label}</span>{running && <WorkingLamp />}
+      {mark}<span>{label}</span>{group && <FromGroup name={group.name} t={t.group} />}{waiting ? <small className="row-wants">{t.wantsYou}</small> : running && <WorkingLamp />}
     </Button>
     if (!menu) return React.cloneElement(button, { key: id })
     return <div key={id} className="chat-item">
@@ -271,8 +248,17 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
       <Menu align="end" items={menu} trigger={<Button size="icon" variant="ghost" aria-label={t.more}><Icon name="more" size={14} /></Button>} />
     </div>
   }
+  const isOpen = task => active === 'partners' && localStorage.activeChat === task.id
+  const isKept = task => task.running || Boolean(task.waiting) || isOpen(task)
+  const taskRow = task => row('task-' + task.id, task.title || t.untitled, task.partner ? <CrewFace partner={task.partner} /> : 'message', isOpen(task), () => target(task.id), taskMenu(task), task)
+  const few = tasks => <Few t={t} rows={tasks.map(task => ({ kept: isKept(task), draw: () => taskRow(task) }))} />
+  const projectRows = tasks => <Few t={t} rows={gathered(tasks).map(({ task, group, tasks }) => task ? { kept: isKept(task), draw: () => taskRow(task) } : {
+    kept: tasks.some(isKept),
+    draw: () => <GroupedTasks key={group.id} group={groups.find(item => item.id === group.id) ?? { ...group, avatar: '', members: [] }} count={tasks.length} t={t}
+      wants={tasks.some(task => task.waiting)} running={tasks.some(task => task.running)} holdsCurrent={tasks.some(isOpen)}>{few(tasks)}</GroupedTasks>,
+  })} />
   const drawing = desk.mode === 'canvas'
-  return <AvatarCache.Provider value={avatars}><aside className="side-rail" inert={hidden ? '' : undefined}>
+  return <CrewProvider {...{ avatars }} partners={everyone}><aside className="side-rail" inert={hidden ? '' : undefined}>
     <canvas.ModeSwitch lang={lang} mode={desk.mode} onChange={desk.change} />
     <ScrollArea className="rail-scroll">
       <div id="task-create" ref={setPortal} hidden={drawing} />
@@ -292,12 +278,13 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
                 onSelect: () => { setEdit(true) } }]} />
         </nav>}
       {failed && <span role="alert">{t.unable}</span>}
-      {!drawing && <Group id="groups" {...{ t, prefs, save }} action={<Tool id="add-group" label={t.createGroup} icon="plus" action={() => setGroupDialog(true)} />}>
-        <GroupRows {...{ groups, avatars, t }} partners={everyone} current={active === 'group' ? groupId : null} open={openGroup} />
+      {!drawing && <Group id="groups" {...{ t, prefs, save }} action={<Tool id="add-group" label={t.createGroup} icon="plus" action={() => setGroupDialog(true)} />}
+        strip={groups.length > 0 && <FaceStrip current={active === 'group' ? groupId : null} open={openGroup} t={t} items={groups.map(group => ({ id: group.id, name: group.name, face: <GroupFaceOf group={group} />, running: group.working > 0, wants: group.asking }))} />}>
+        <GroupRows {...{ groups, t }} current={active === 'group' ? groupId : null} open={openGroup} />
         {!groups.length && <p className="no-chats">{t.noGroups}</p>}
       </Group>}
       <Group id="partners" {...{ t, prefs, save }} action={<Tool id="add-partner" label={t.createPartner} icon="plus" action={() => manage({ createPartner: true })} />}
-        strip={rows.partners.length > 0 && <PartnerStrip partners={rows.partners} current={active === 'partners' ? localStorage.activeChat : null} {...{ target, t }} />}>
+        strip={rows.partners.length > 0 && <FaceStrip current={active === 'partners' ? localStorage.activeChat : null} open={target} t={t} items={rows.partners.map(item => ({ id: item.id, name: item.name, face: <PartnerAvatar partner={item} />, running: item.running }))} />}>
         {rows.partners.map((item, index) =>
           <div key={item.id} className="partner-item">
           <Button aria-current={active === 'partners' && localStorage.activeChat === item.id ? 'page' : undefined} id={index ? undefined : 'nav-partners'} variant="ghost" className="partner-row"
@@ -322,7 +309,7 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
                 <span>{item.name}</span>
                 {item.pinned && <span className="project-pin-dot" aria-hidden="true" />}
                 <AvatarStack partners={item.partners} label={t.projectPartners} />
-                {folded && projectTasks.some(task => task.running) && <WorkingLamp label={t.working} />}
+                {folded && (projectTasks.some(task => task.waiting) ? <small className="row-wants">{t.wantsYou}</small> : projectTasks.some(task => task.running) && <WorkingLamp label={t.working} />)}
                 <Icon name="chevronDown" size={12} className="project-chevron" />
               </Button>
               </ContextMenu>
@@ -338,16 +325,14 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
               </div>
             </div>
             {!folded && projectTasks.length > 0 && <div className="project-chats">
-              {projectTasks.map(task => row('task-' + task.id, task.title || t.untitled, task.partner ? <CrewFace partner={task.partner} /> : 'message',
-                active === 'partners' && localStorage.activeChat === task.id, () => target(task.id), taskMenu(task), task.running))}
+              {projectRows(projectTasks)}
             </div>}
           </div>
         })}
         {!rows.projects.length && <p className="no-chats">{t.noProjects}</p>}
       </Group>
       <Group id="dialogues" {...{ t, prefs, save }}>
-        {standaloneDialogues.map(item => row('task-' + item.id, item.title || t.untitled, 'message',
-          active === 'partners' && localStorage.activeChat === item.id, () => target(item.id), taskMenu(item), item.running))}
+        {few(standaloneDialogues)}
         {!standaloneDialogues.length && <p className="no-chats">{t.none}</p>}
       </Group></>}
     </ScrollArea>
@@ -376,7 +361,7 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
       <UpdateRow lang={lang} />
       <AccountButton showSettings={showSettings} />
     </div>
-  </aside></AvatarCache.Provider>
+  </aside></CrewProvider>
 }
 
 function rosterChanged() { window.dispatchEvent(new Event('vora:roster-change')) }
@@ -420,6 +405,8 @@ function Shell() {
   const [groupContext, setGroupContext] = useState({})
   // The group whose work was opened, and the conversation it is done in, for the way back.
   const [cameFrom, setCameFrom] = useState(null)
+  // The conversation in the small window over the page: `{ chatId, name }`.
+  const [floating, setFloating] = useState(null)
   const [groupSettings, askGroupSettings] = React.useReducer(count => count + 1, 0)
   const enterGroup = useCallback(id => {
     if (id) localStorage.activeGroup = id
@@ -463,7 +450,8 @@ function Shell() {
   } })
   // A partner's dialogs open over the canvas page; whatever they lead to opens the chat itself.
   function manage(next) { setTarget(next); if (active !== 'canvas') openTask() }
-  function targetChat(chatId, work) { if (work) desk.enter('work'); setTarget({ chatId }); openConversation() }
+  // On the page a conversation needs no window of its own.
+  function targetChat(chatId, work) { setFloating(old => old?.chatId === chatId ? null : old); if (work) desk.enter('work'); setTarget({ chatId }); openConversation() }
   // Behind a group the conversation is replaced without coming forward.
   function renew() { if (groupId) setTarget({ renew: true }); else document.getElementById('new')?.click() }
   function openGroup(id) { desk.enter('work'); enterGroup(id); openTask() }
@@ -478,6 +466,18 @@ function Shell() {
     if (!workspaceOpen) visit('workspace')
     setWorkspacePage({ action: 'show', page })
   }
+  function enterChat(chatId) {
+    if (groupId) setCameFrom({ id: groupId, chatId })
+    targetChat(chatId, true)
+  }
+  function openBeside(chatId, { name, partner }) { showPage({ type: 'chat', key: chatId, name, partner }) }
+  function closeFloating() {
+    setFloating(null)
+    if (taskVisible) focus(composer)
+  }
+  const canDock = canSplit && taskVisible && !compact
+  const onPage = taskVisible && !groupId ? context.chatId : null
+  useEffect(() => { if (onPage) setFloating(old => old?.chatId === onPage ? null : old) }, [onPage])
   function closePanel() { setPanel(false); focus('panel-toggle') }
   function command(action) {
     if (desk.mode === 'canvas') {
@@ -611,7 +611,7 @@ function Shell() {
     <div className={'app-shell' + (collapsed ? ' is-collapsed' : '')}>
     <Login />
     <div className="rail-top"><Tool id="collapse" icon="panelLeft" label={collapsed ? t.expand : t.collapse} action={() => update({ collapsed: !collapsed })} /></div>
-    <Sidebar {...{ t, search, setSearch, pages, prefs, save, visit, manage, showSettings, setPortal, edit, setEdit, groupId, openGroup }} active={active === 'partners' && groupId ? 'group' : active}
+    <Sidebar {...{ t, search, setSearch, pages, prefs, save, visit, manage, showSettings, setPortal, edit, setEdit, groupId, openGroup }} active={active !== 'partners' && !(workspaceOpen && split) ? active : groupId ? 'group' : 'partners'}
       desk={{ ...desk, place: active === 'canvas' ? desk.place : null }}
       lang={preferences.lang} target={targetChat} openProject={context.projectId} renew={renew} hidden={collapsed} />
     {!collapsed && <RailDivider lang={preferences.lang} />}
@@ -637,7 +637,7 @@ function Shell() {
           workspaceOpen={workspaceOpen}
           onVisit={groupId ? undefined : visit} roomy={canSplit}
           notify={notify} onOpen={openConversation} onOpenGroup={openGroup} group={cameFrom} target={target} /></Recover>}
-        {groupId && <Recover t={t}><GroupPage {...{ groupId, compact, workspaceOpen, notify }} lang={preferences.lang} visible={taskVisible} onVisit={visit} onContext={setGroupContext} onOpenChat={chatId => { setCameFrom({ id: groupId, chatId }); targetChat(chatId) }}
+        {groupId && <Recover t={t}><GroupPage {...{ groupId, compact, workspaceOpen, notify }} lang={preferences.lang} visible={taskVisible} onVisit={visit} onContext={setGroupContext} roomy={canDock} onOpenChat={enterChat} onOpenBeside={openBeside} onOpenWindow={(chatId, name) => setFloating({ chatId, name })}
           onGone={() => enterGroup(null)} settingsRequest={groupSettings} /></Recover>}
         {compact && <div className="panel-tools">
           <Tool id="panel-expand" label={t.full} icon="expand" action={expand} />
@@ -658,6 +658,11 @@ function Shell() {
       {navError && <div role="alert" className="nav-failure">{t.unable}<Button onClick={load}>{t.retry}</Button></div>}
       <RequiredBanner lang={preferences.lang} notify={notify} />
     </main></canvas.Area>
+    {floating && <PreviewWindow chatId={floating.chatId} label={floating.name} close={closeFloating} />}
+    <Previews draw={({ chatId, place, visible, close }) => <Recover t={t}><Task canvas={canvas} lang={preferences.lang} settingsOpen={settings} compact
+      openProviders={() => { setSettingsTab('providers'); setSettings(true) }} visible={visible} notify={notify} onVisit={visit} onOpenGroup={openGroup}
+      onOpen={destination => typeof destination === 'string' ? enterChat(destination) : close()}
+      preview={{ chatId, place, close, enter: enterChat, dock: canDock ? page => openBeside(chatId, page) : null, float: () => setFloating({ chatId }) }} /></Recover>} />
     <Settings {...{ t, preferences, update, notify, refreshPlugins }} open={settings} setOpen={setSettings}
       tab={settingsTab} setTab={setSettingsTab} />
     <RequiredPage lang={preferences.lang} notify={notify} />

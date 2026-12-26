@@ -6,6 +6,8 @@
 
 输入框沿用原版的中文输入法处理。输入法确认候选字时，回车键只确认候选字。自动保存成功时，输入框保持原位。保存失败或版本冲突时，输入框保留文字并显示错误。切换会话前，客户端等待 Host 保存最新文字。Host 重连后，客户端恢复当前会话尚未同步的文字。
 
+在群旁边或小窗里看的会话也是 Task，传 `preview`。[Preview.jsx](Preview.jsx) 让每个会话只画一份，放在自己的元素里，谁最后要就移到谁那里，因此文字、附件和滚动位置不丢。这样的视图只跟一个会话，不改当前打开的会话，元素上也没有固定 ID；要打开别的会话时交给主页面。没发送的附件只在页面里，视图关闭时由 `leftOver` 留给下一个打开同一会话的视图。
+
 ## 自研代码复用与差异
 
 - 直接使用原版 PartnerAvatar、ModelControls、SuggestingInput、AddPicker、createChatStore 和 buildTimeline。新建伙伴和伙伴设置在 [partners](../partners)，规则见 [Assistant](../../../docs/dsh-plugin/assistant.md#新建伙伴与伙伴设置)。队列和工具详情保留原组件的中文文案。英文界面下这些组件仍显示中文。

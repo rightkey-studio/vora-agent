@@ -1,14 +1,13 @@
 /** Making a group, and its settings. */
-import React, { useState } from 'react'
-import { Button, Dialog, Keys, Menu, Select, useToast } from '../../../packages/ui/index.jsx'
+import React, { useRef, useState } from 'react'
+import { Button, Dialog, Keys, Select, useToast } from '../../../packages/ui/index.jsx'
 import { SettingAlert, SettingGroup, SettingRow } from '../../../packages/ui/settings.jsx'
-import { Icon } from '../../../packages/icons/index.jsx'
 import { ApiError } from '../../../packages/client-api/index.mjs'
 import { NAME_MAX, Portrait, reason, useProjects, useSavedText } from '../partners/parts.jsx'
 import { submitKeys } from '../partners/Templates.jsx'
-import { CrewProvider, Face, GroupFace, ICONS, Small, useCrew } from './parts.jsx'
+import { Members, Projects } from './Choices.jsx'
+import { CrewProvider, GroupFace, ICONS, useCrew } from './parts.jsx'
 
-const NONE = 'none'
 const OWN = 'own'
 const call = (op, payload) => window.vora.request(op, payload).catch(error => { throw new ApiError(error.code) })
 
@@ -22,13 +21,17 @@ function Identity({ group, picture, t, onAvatar, ...props }) {
     onChoose={value => onAvatar(value === OWN ? '' : value)} />
 }
 
-function ProjectRow({ value, t, onChange }) {
-  const { value: projects } = useProjects(call)
-  return <SettingRow label={t.project} help={t.projectHelp}><Select aria-label={t.project} value={value ?? NONE} onValueChange={next => onChange(next === NONE ? null : next)}
-    options={[{ value: NONE, label: t.noProject }, ...(projects ?? []).map(row => ({ value: row.id, label: row.name }))]} /></SettingRow>
+/** A choice that shows at once and is saved behind: of several made in a row only the latest is still sent. */
+function useChoice(saved, save) {
+  const [chosen, setChosen] = useState(null)
+  const latest = useRef(null)
+  const writes = useRef(Promise.resolve())
+  return [chosen ?? saved, next => {
+    latest.current = next
+    setChosen(next)
+    writes.current = writes.current.then(() => latest.current === next && save(next)).then(() => { if (latest.current === next) setChosen(null) })
+  }]
 }
-
-const Person = ({ partner }) => <><Face id={partner.id} /><span className="gc-why"><span>{partner.name}</span><small>{partner.description}</small></span></>
 
 /** @param {object} props `partners` is everyone who can be in a group. */
 export function CreateGroup({ partners, avatars, ...props }) {
@@ -36,7 +39,8 @@ export function CreateGroup({ partners, avatars, ...props }) {
 }
 function Create({ partners, t, close, done }) {
   const notify = useToast()
-  const [form, setForm] = useState({ name: '', avatar: '', members: [], projectId: null, upload: null })
+  const { value: projects } = useProjects(call)
+  const [form, setForm] = useState({ name: '', avatar: '', members: [], projectIds: [], upload: null })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const change = patch => setForm(old => ({ ...old, ...patch }))
@@ -49,7 +53,7 @@ function Create({ partners, t, close, done }) {
     setError('')
     try {
       const name = form.name.trim()
-      const group = await call('groups/create', { members, avatar: form.avatar, projectId: form.projectId, ...(name && { name }) })
+      const group = await call('groups/create', { members, avatar: form.avatar, projectIds: form.projectIds, ...(name && { name }) })
       // The group exists by now, so a refused picture leaves it with its members' faces.
       if (upload) await call('groups/avatar/upload', { groupId: group.id, mediaType: upload.mediaType, data: upload.data }).catch(() => notify(t.pictureLater))
       done(group)
@@ -62,29 +66,26 @@ function Create({ partners, t, close, done }) {
     footer={<Button variant="primary" busy={busy} disabled={!ready} onClick={submit}>{t.create}<Keys keys={submitKeys} /></Button>}>
     <div className="gc-form" onKeyDown={event => { if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.nativeEvent.isComposing) { event.preventDefault(); void submit() } }}>
       {error && <SettingAlert>{error}</SettingAlert>}
-      <Identity autoFocus group={form} picture={upload?.url} t={t} name={form.name} placeholder={own.slice(0, NAME_MAX) || t.name} onName={name => change({ name })}
+      <Identity group={form} picture={upload?.url} t={t} name={form.name} placeholder={own.slice(0, NAME_MAX) || t.name} onName={name => change({ name })}
         onAvatar={async avatar => change({ avatar, upload: null })} onUpload={async upload => change({ upload })} />
-      <SettingGroup title={t.members} hint={members.length === 1 ? t.oneMore : undefined}><ul className="gc-pick">{partners.map(partner => {
-        const on = members.includes(partner.id)
-        return <li key={partner.id}><button type="button" role="checkbox" aria-checked={on} aria-label={partner.name} onClick={() => change({ members: on ? members.filter(id => id !== partner.id) : [...members, partner.id] })}>
-          <Person partner={partner} />{on && <Icon name="check" size={16} />}</button></li>
-      })}</ul>{!partners.length && <p className="setting-empty">{t.noPartners}</p>}</SettingGroup>
-      <ProjectRow value={form.projectId} t={t} onChange={projectId => change({ projectId })} />
+      <Members autoFocus partners={partners} value={members} onChange={members => change({ members })} t={t} />
+      <Projects projects={projects ?? []} value={form.projectIds} onChange={projectIds => change({ projectIds })} t={t} />
     </div></Dialog>
 }
 
 /** @param {object} props Every choice is saved at once. `request` asks about this group and `changed` is told what it answers. */
 export function GroupSettings({ group, t, request, changed, close, deleted }) {
   const notify = useToast()
+  const { value: projects } = useProjects(call)
   const crew = useCrew()
   const [sure, setSure] = useState(false)
   const [busy, setBusy] = useState(false)
   const save = async patch => changed(await request('groups/update', patch))
-  const change = patch => void save(patch).catch(error => notify(reason(error)))
+  const change = patch => void save(patch).catch(refused)
   const name = useSavedText(group.name, async text => { if (text.trim()) await save({ name: text.trim() }) })
-  const members = group.members.map(row => ({ ...row, ...crew.get(row.id) }))
-  const ids = members.map(row => row.id)
-  const rest = [...crew.values()].filter(row => !ids.includes(row.id))
+  const refused = error => notify(reason(error))
+  const [ids, chooseMembers] = useChoice(group.members.map(row => row.id), members => save({ members }).catch(refused))
+  const [projectIds, chooseProjects] = useChoice(group.projectIds, projectIds => save({ projectIds }).catch(refused))
   const { answers, answererId } = group
   async function remove() {
     setBusy(true)
@@ -100,20 +101,17 @@ export function GroupSettings({ group, t, request, changed, close, deleted }) {
     <div className="gc-form">
       <Identity group={{ ...group, members: ids }} t={t} name={name.text} nameError={name.error} onName={name.change} onSettle={() => name.text.trim() ? name.settle() : name.reset()}
         onAvatar={avatar => save({ avatar })} onUpload={async ({ mediaType, data }) => changed(await request('groups/avatar/upload', { mediaType, data }))} />
-      <ProjectRow value={group.projectId} t={t} onChange={projectId => change({ projectId })} />
+      <Members keep partners={[...crew.values()]} value={ids} onChange={chooseMembers} t={t} />
+      <Projects projects={projects ?? []} value={projectIds} onChange={chooseProjects} t={t} />
       <SettingGroup title={t.answering}>
         <SettingRow label={t.who} help={t.whoHelp}><Select aria-label={t.who} value={answers === 'one' ? answererId : answers}
           onValueChange={value => change(['all', 'mentioned'].includes(value) ? { answers: value, answererId: null } : { answers: 'one', answererId: value })}
-          options={[{ value: 'all', label: t.everyone }, { value: 'mentioned', label: t.onlyMentioned }, { label: t.appointed, options: members.map(row => ({ value: row.id, label: row.name })) }]} /></SettingRow>
+          options={[{ value: 'all', label: t.everyone }, { value: 'mentioned', label: t.onlyMentioned }, { label: t.appointed, options: group.members.map(row => ({ value: row.id, label: crew.get(row.id)?.name ?? row.name })) }]} /></SettingRow>
         <SettingRow label={t.busy} help={t.busyHelp}><Select aria-label={t.busy} value={String(group.waitMinutes)} onValueChange={value => change({ waitMinutes: Number(value) })}
           options={[0, 1, 2, 5].map(minutes => ({ value: String(minutes), label: minutes ? t.within(minutes) : t.atOnce }))} /></SettingRow>
         <SettingRow label={t.most} help={t.mostHelp}><Select aria-label={t.most} value={String(group.maxSpeakers)} onValueChange={value => change({ maxSpeakers: Number(value) })}
           options={[...new Set([1, 2, 3, 5, 8, group.maxSpeakers])].sort((a, b) => a - b).map(count => ({ value: String(count), label: t.upTo(count) }))} /></SettingRow>
       </SettingGroup>
-      <SettingGroup title={t.members} action={rest.length > 0 && <Menu align="end" className="gc-people" trigger={<Button size="sm"><Icon name="plus" size={14} />{t.addMember}</Button>}
-        items={rest.map(row => ({ label: row.name, note: row.description, icon: <Face id={row.id} />, onSelect: () => change({ members: [...ids, row.id] }) }))} />}>
-        <ul className="gc-pick">{members.map(partner => <li key={partner.id}><div><Person partner={partner} />
-          {members.length > 2 && <Small icon="close" label={t.removeMember(partner.name)} onClick={() => change({ members: ids.filter(id => id !== partner.id) })} />}</div></li>)}</ul></SettingGroup>
       <Button variant="ghost" className="gc-remove" onClick={() => setSure(true)}>{t.delete}</Button>
     </div>
     {sure && <Dialog open className="gc-sure" title={t.deleteSure(group.name)} closeLabel={t.close} onOpenChange={() => { if (!busy) setSure(false) }}
