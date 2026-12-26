@@ -3597,3 +3597,12 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 规则：应答决定后续消息归谁时，用 `request` 的 `onResult` 在处理下一条消息之前接住它，不写在 `await` 后面。不要假设两条线程之间的先后：没人订阅的线程开始一轮，且 `rootTurnId` 是正在进行的那一轮，就先接住，它的事件和请求按顺序等到派出它的条目来了再处理；这一轮先停下时，子 Agent 一起停，请求按拒绝回答。
 - 真实顺序可以不花额度地测：临时 `CODEX_HOME` 里配一个指向本机的 `model_providers`（`wire_api = "responses"`、`requires_openai_auth = false`），由假接口回 `spawn_agent` 和 `exec_command` 调用。
 - 回归验证：`check-partner-codex-engine.mjs` 的 `[sub-agent-at-once]`（一次写出，含已认识的子 Agent）、`[sub-agent-first]`（先提问后点名）、`[sub-agent-unnamed]`（一直没有点名，停止时拒绝并停下）。
+
+## KB-377：Codex 崩溃后马上关闭引擎，会留下一个新拉起的进程
+
+- 适用：`core/codex/app-server/host.js`、`core/codex/engine.js`；2026-12-26 查明。
+- 症状：`check-partner-codex-engine.mjs` 已经打印通过，偶尔（240 次里约 1 次）仍在删临时目录时报 `ENOTEMPTY`。产品里的表现是 Codex 刚崩溃就断开或退出时，关闭完成后又起了一个没人管的 Codex 进程。
+- 根因：宿主的 `request()` 对任何请求都会先启动进程。崩溃的进程还在收尾时 `hasStarted` 仍为真，调用处的判断拦不住，收尾用的 `thread/unsubscribe` 就排队启动新进程。这时 `shutdown()` 发现已有关闭在进行，直接返回它，没有取消排队的启动。
+- 确认方法：在检查删目录的那一刻数还活着的子进程，修复前 10 次里 10 次都有 1 个，修复后没有。`ENOTEMPTY` 要这个进程正好在删目录时写日志才出现，所以很少见；只看它有没有再出现，判断不了修没修好。
+- 规则：`turn/interrupt` 和 `thread/unsubscribe` 放掉的东西随进程一起消失，没有进程就算完成，由宿主统一处理（`RELEASES`），调用处不再判断。`shutdown()` 每次都取消排队的启动，之后的请求仍可重新启动；引擎关闭用 `dispose()`，之后任何请求都不再启动进程。先登记关闭，再通知订阅者，订阅者当场发出的请求才会等旧进程关完。
+- 回归验证：`check-partner-codex-client.mjs` 用可控的假连接覆盖崩溃收尾、排队启动、关闭途中的启动和彻底关闭；`check-partner-codex-engine.mjs` 末尾覆盖辅助模型那一轮崩溃后立即关闭引擎，以及不关闭时下一次请求重新启动。
