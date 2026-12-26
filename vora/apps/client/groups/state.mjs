@@ -79,21 +79,27 @@ function writing(state) {
 /**
  * The rows of the conversation, first to last: `note` is what the host says, `mine` the user's message, `line` a
  * partner's or the place where it is writing one. `first` is where a speaker's face and name stand.
+ * @param {object} state
+ * @param {object[]} [sending] The user's messages that are not in the group yet (talk/outbox.mjs); they come after everything said.
  */
-export function rowsOf(state) {
+export function rowsOf(state, sending = []) {
   const loaded = new Map(state.messages.map(row => [row.id, row]))
   const begun = Map.groupBy([...state.work.values()], row => row.messageId)
-  const latest = state.messages.findLast(row => row.author.kind === 'user')?.id
+  const latest = sending.at(-1)?.clientId ?? state.messages.findLast(row => row.author.kind === 'user')?.clientId
+  const quoteOf = id => id ? { id, message: loaded.get(id) ?? null } : null
   const rows = []
   const line = row => {
     const last = rows.at(-1)
     rows.push({ kind: 'line', work: [], quote: null, ...row, first: last?.kind !== 'line' || last.by !== row.by || Boolean(row.quote) })
   }
   for (const message of state.messages) {
-    const quote = message.quoteId ? { id: message.quoteId, message: loaded.get(message.quoteId) ?? null } : null
+    const quote = quoteOf(message.quoteId)
     if (message.author.kind === 'host') rows.push({ kind: 'note', key: message.id, message })
-    else if (message.author.kind === 'user') rows.push({ kind: 'mine', key: message.id, message, quote, latest: message.id === latest })
+    else if (message.author.kind === 'user') rows.push({ kind: 'mine', key: message.clientId, message, quote, latest: message.clientId === latest })
     else line({ key: message.answersId ? `turn:${message.author.id}:${message.answersId}` : message.id, by: message.author.id, message, quote, work: begun.get(message.id) ?? [] })
+  }
+  for (const { clientId, at, text, images, files, quote, state: now, reason } of sending) {
+    rows.push({ kind: 'mine', key: clientId, message: { clientId, createdAt: at, content: { text, images, files } }, quote: quoteOf(quote?.messageId), latest: clientId === latest, failed: now === 'failed', reason })
   }
   for (const row of writing(state)) line(row)
   return rows

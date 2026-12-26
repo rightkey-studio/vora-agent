@@ -183,7 +183,7 @@ export function Talk({ canvas, chat: given, chatId, partners, store, sending, li
   const mine = rows.findLastIndex(row => row.kind === 'mine')
   const drawn = useMemo(() => rows.map((row, index) => {
     const before = rows[index - 1]
-    return <div key={row.name} id={row.id && 'pc-message-' + row.id} className={'pt-row pc-row' + (row.kind === 'time' ? ' pt-time' : '')} data-key={row.name} data-kind={row.kind}
+    return <div key={row.name} id={row.id && 'pc-message-' + row.id} className={'pt-row pc-row' + (row.kind === 'time' ? ' pt-time' : '')} data-key={row.name} data-kind={row.kind} data-seq={row.message?.seq}
       data-role={{ me: 'user', partner: 'assistant' }[row.side]} data-typing={row.kind === 'typing' ? '' : undefined}
       data-joined={row.side && before?.side === row.side && before.state !== 'failed' ? '' : undefined}>{body(row, index)}</div>
   }), [rows, parts, act, ready, busy, partners])

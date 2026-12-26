@@ -30,7 +30,7 @@ export async function verifyProducts({ page, host, click, wait, shot, esc }) {
   await page.locator('#chat-query').fill('hx-test-甲')
   await wait('.chat-matches button[aria-current=true]')
   await page.keyboard.press('Enter')
-  await wait('#partner-settings')
+  await wait('#partner-menu')
   await press('Alt+KeyN')
   await wait('.vora-hero-task')
   await press('Alt+KeyP')

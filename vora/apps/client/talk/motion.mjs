@@ -3,7 +3,7 @@
  * in to the words, it rises past its place and falls back. Every other row gives way at the same time. A partner's "typing" bubble grows
  * into what it says.
  */
-import { useLayoutEffect, useRef } from 'react'
+import { useCallback, useLayoutEffect, useRef } from 'react'
 import { still } from '../../../packages/ui/motion.mjs'
 
 const MOTION = { collect: 200, rise: 640, frequency: 12, damping: .73, press: 520, dip: .945, give: 240, grow: 300, enter: 220, apart: 90, fade: 150 }
@@ -49,6 +49,7 @@ function launch(row, field, edge) {
  * @param {{ current: string | null }} talk.sent The key of the message that was just sent. It shows, wherever the user was.
  * @param {string} talk.chat Another conversation is there at once, without motion.
  * @param {boolean} talk.visible
+ * @returns {() => void} Lets go of the newest words, for whoever goes elsewhere in the talk.
  */
 export function useTalkMotion({ view, list, dock }, { rows, sent, chat, visible }) {
   const before = useRef({ rows: new Map(), top: 0, pinned: true, chat: null })
@@ -67,8 +68,13 @@ export function useTalkMotion({ view, list, dock }, { rows, sent, chat, visible 
     end() { view.current.scrollTop = view.current.scrollHeight },
   }
   useLayoutEffect(() => {
-    if (!visible || !list.current) {
+    if (!visible) {
       before.current.chat = null
+      return
+    }
+    // A talk in which nothing was said yet has no list, and its first message moves like any other.
+    if (!list.current) {
+      before.current = { rows: new Map(), top: 0, pinned: true, chat, last: chat }
       return
     }
     const { read, settle, end } = now.current
@@ -98,7 +104,7 @@ export function useTalkMotion({ view, list, dock }, { rows, sent, chat, visible 
       if (!next) continue
       if (!last) {
         // Earlier messages are read, not said.
-        if (!known) continue
+        if (!known || 'flown' in row.dataset) continue
         if (calm) row.animate([{ opacity: 0 }, {}], MOTION.fade)
         else if (key === own && bubbleOf(row)) launch(row, dock.current.querySelector('.pc-composer').getBoundingClientRect(), dock.current.getBoundingClientRect().top)
         else row.animate([{ opacity: 0, translate: '0 16px' }, { opacity: 1, translate: '0 0' }], { duration: MOTION.enter, easing: GIVE, delay: late++ * MOTION.apart, fill: 'backwards' })
@@ -108,7 +114,8 @@ export function useTalkMotion({ view, list, dock }, { rows, sent, chat, visible 
       const bubble = bubbleOf(row)
       const grew = bubble && last.width && (last.width !== next.width || last.height !== next.height)
       // Added to whatever still moves, so a second change on the way does not make it jump.
-      const moved = last.y - top - (next.y - scrolled)
+      // From far away it comes one screen at most.
+      const far = view.current.clientHeight, moved = Math.max(-far, Math.min(far, last.y - top - (next.y - scrolled)))
       if (!calm && Math.abs(moved) > .5) row.animate([{ translate: `0 ${moved}px` }, { translate: '0 0' }], { duration: grew ? MOTION.grow : MOTION.give, easing: GIVE, composite: 'add' })
       if (!last.typing || next.typing || !bubble) continue
       late++
@@ -139,4 +146,5 @@ export function useTalkMotion({ view, list, dock }, { rows, sent, chat, visible 
     for (const part of [node, list.current, dock.current]) watch.observe(part)
     return () => { node.removeEventListener('scroll', onScroll); watch.disconnect() }
   }, [chat, there])
+  return useCallback(() => { before.current.pinned = false }, [])
 }

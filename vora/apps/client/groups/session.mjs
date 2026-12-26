@@ -1,6 +1,7 @@
-/** One open group: read once, then followed by long polling. What is said here is sent once, however often it is tried. */
+/** One open group: read once, then followed by long polling. What is said here goes out through its outbox. */
 import { ApiError } from '../../../packages/client-api/index.mjs'
-import { REFUSED, readAttachment, withoutMeta } from '../conversation/session.mjs'
+import { readAttachment, withoutMeta } from '../conversation/session.mjs'
+import { forgetOutbox, outboxOf } from '../talk/outbox.mjs'
 import { applyEvent, fromSnapshot, lacksAsking, withOlder } from './state.mjs'
 
 const NOTHING = { images: [], files: [], quote: null }
@@ -11,32 +12,29 @@ const RETRY_MS = 1000
 const KEPT = 100
 
 const textKey = id => 'groupDraft:' + id
-const sentKey = id => 'groupSend:' + id
+const boxKey = id => 'group:' + id
+
 /** Nothing of a deleted group stays here. */
 export function forgetGroup(id) {
   left.delete(id)
   extras.delete(id)
   localStorage.removeItem(textKey(id))
-  localStorage.removeItem(sentKey(id))
-}
-
-const signatureOf = ({ text, images, files, quote }) => JSON.stringify([text.trim(), images.map(row => row.id ?? row.key), files.map(row => row.id ?? row.key), quote?.messageId ?? null])
-function readSent(id) {
-  try { return JSON.parse(localStorage.getItem(sentKey(id))) } catch { return null /* SyntaxError: nothing usable is kept. */ }
+  forgetOutbox(boxKey(id))
 }
 
 /**
  * @param {string} groupId
- * @param {(view: object) => void} render `{ state, ready, gone, connection, failed, text, images, files, quote, sending, loadingOlder, status }`;
- *   `state` is null until the group was read once, `status` a key of the labels or the words of a refusal.
+ * @param {(view: object) => void} render `{ state, ready, gone, connection, failed, text, images, files, quote, outbox, loadingOlder, status }`;
+ *   `state` is null until the group was read once, `outbox` what was sent and is not in it yet, `status` a key of the labels or the words of a refusal.
  */
 export function groupSession(groupId, render) {
   const request = (op, payload = {}) => window.vora.request(op, { groupId, ...payload }).catch(error => { throw new ApiError(error.code) })
-  let view = { state: left.get(groupId) ?? null, ready: false, gone: false, connection: 'connecting', failed: false, sending: false, loadingOlder: false, status: '',
+  const outbox = outboxOf(boxKey(groupId), {
+    deliver: ({ clientId, text, images, files, quote }) => request('groups/send', { clientId, text, ...(images.length && { images: images.map(withoutMeta) }),
+      ...(files.length && { files: files.map(withoutMeta) }), ...(quote && { quote: { messageId: quote.messageId } }) }),
+  })
+  let view = { state: left.get(groupId) ?? null, ready: false, gone: false, connection: 'connecting', failed: false, outbox: outbox.rows, loadingOlder: false, status: '',
     text: localStorage.getItem(textKey(groupId)) ?? '', ...NOTHING, ...extras.get(groupId) }
-  let sent = readSent(groupId)
-  // Pictures, files and a quote are gone when the window was loaded anew since.
-  const reloaded = !extras.has(groupId)
   let generation = 0
   let hostGeneration
   let disposed = false
@@ -58,22 +56,20 @@ export function groupSession(groupId, render) {
     extras.set(groupId, { images, files, quote })
     update(change)
   }
-  /** The message on its way is in the group: the composer is done with it, unless something else was typed since. */
-  function settle(state) {
-    if (!sent || !state.messages.some(row => row.author.kind === 'user' && row.clientId === sent.clientId)) return
-    const { text, images, files, quote } = view
-    const same = signatureOf(view) === sent.signature || reloaded && text.trim() === sent.text && !images.length && !files.length && !quote
-    sent = null
-    localStorage.removeItem(sentKey(groupId))
-    if (same) write({ text: '', ...NOTHING, status: '' })
+  /** What the group has by now is no longer on its way, in the same instant. */
+  function show(state, change = {}, taken) {
+    view = { ...view, state, ...change }
+    outbox.settle(new Set(state.messages.map(row => row.clientId)), taken)
+    update({ outbox: outbox.rows })
   }
-  function show(state, change = {}) {
-    update({ state, ...change })
-    settle(state)
-  }
+  const unwatch = outbox.watch(result => {
+    if (result?.message && view.state) show(applyEvent(view.state, { type: 'message', message: result.message }))
+    else update({ outbox: outbox.rows })
+  })
 
   /** Reads the group anew. What was read of its past stays, read again with it, so nothing jumps. */
   async function load(turn) {
+    const { taken } = outbox
     const snapshot = await request('groups/open')
     const first = view.ready || view.failed ? view.state?.messages[0]?.seq : undefined
     let { hasMore } = snapshot
@@ -85,7 +81,7 @@ export function groupSession(groupId, render) {
       hasMore = page.hasMore
     }
     if (!current(turn)) return null
-    show(fromSnapshot(snapshot, older, hasMore), { ready: true, failed: false, loadingOlder: false })
+    show(fromSnapshot(snapshot, older, hasMore), { ready: true, failed: false, loadingOlder: false }, taken)
     return snapshot.cursor
   }
   async function follow(turn, cursor) {
@@ -114,6 +110,7 @@ export function groupSession(groupId, render) {
     // Nothing is kept of it on leaving either.
     disposed = true
     unsubscribe()
+    unwatch()
   }
   /** Reads the group and goes on following it, again after a while when that fails. */
   function open() {
@@ -174,34 +171,28 @@ export function groupSession(groupId, render) {
     return has() ? true : view.state?.hasMore === false ? false : null
   }
 
-  async function send() {
+  /**
+   * Says what the composer holds. It shows at once and the composer is free for the next; what becomes of it shows on the message itself.
+   * @returns {string | null} The key under which it stands in the talk.
+   */
+  function send() {
     const { text, images, files, quote } = view
-    if (!view.ready || view.sending || !text.trim() && !images.length && !files.length) return
-    const signature = signatureOf(view)
-    // The same message tried again is the same message, whether or not the first try arrived.
-    if (sent?.signature !== signature) sent = { clientId: crypto.randomUUID(), signature, text: text.trim() }
-    localStorage.setItem(sentKey(groupId), JSON.stringify(sent))
-    update({ sending: true, status: '' })
-    try {
-      const { message } = await request('groups/send', { clientId: sent.clientId, text, ...(images.length && { images: images.map(withoutMeta) }),
-        ...(files.length && { files: files.map(withoutMeta) }), ...(quote && { quote: { messageId: quote.messageId } }) })
-      if (!disposed) show(applyEvent(view.state, { type: 'message', message }))
-    } catch (error) {
-      if (!sent) return
-      const refused = REFUSED.has(error.code)
-      if (refused) {
-        sent = null
-        localStorage.removeItem(sentKey(groupId))
-      }
-      update({ status: refused ? error.message : 'undelivered' })
-    } finally { update({ sending: false }) }
+    if (!view.ready || !text.trim() && !images.length && !files.length) return null
+    write({ text: '', ...NOTHING, status: '' })
+    return outbox.add({ text, images, files, quote })
+  }
+  /** Sends one again that did not go out. Its files may be gone since, and then its words are written again. */
+  function again(clientId) {
+    if (outbox.again(clientId)) return
+    if (view.text.trim()) return update({ status: 'finishDraft' })
+    write({ text: outbox.drop(clientId).text })
   }
   function attach(chosen) {
     reading = reading.then(async () => {
       for (const file of chosen) {
-        if (disposed || view.sending) return
+        if (disposed) return
         const read = await readAttachment(window.vora.request, file, () => view).catch(() => null)
-        if (disposed || view.sending) return
+        if (disposed) return
         if (read) write({ [read.field]: [...view[read.field], read.item], status: '' })
         else update({ status: 'tooLarge' })
       }
@@ -212,7 +203,7 @@ export function groupSession(groupId, render) {
   render(view)
   void reload()
   return {
-    request, send, attach, older, reach, reload, gone,
+    request, send, again, drop: clientId => outbox.drop(clientId), attach, older, reach, reload, gone,
     save: text => write({ text }),
     modify: write,
     /** What `groups/update` answers, before its event does. */
@@ -225,6 +216,7 @@ export function groupSession(groupId, render) {
       generation++
       clearTimeout(timer)
       unsubscribe()
+      unwatch()
       const { state } = view
       // Opened again it starts at its end, so a page is enough.
       if (state) left.set(groupId, { ...state, messages: state.messages.slice(-KEPT), hasMore: state.hasMore || state.messages.length > KEPT })

@@ -22,6 +22,8 @@ import { CrewProvider, Face, GroupFaceOf, namePlugins, useCrew } from './parts.j
 import { groupSession } from './session.mjs'
 import { asksOf, chatOf, isBusy, mentionAt, namesOf, plain, rowsOf, workOf } from './state.mjs'
 import { Waiting } from './Waiting.jsx'
+import { Quoted } from '../talk/Quoted.jsx'
+import { useTalkMotion } from '../talk/motion.mjs'
 import '../talk/talk.css'
 
 const FLASH_MS = 1600
@@ -80,9 +82,7 @@ function Chat({ groupId, visible, compact, lang, notify, workspaceOpen, onVisit,
   const [dialog, setDialog] = useState(null)
   const [container, setContainer] = useState(null)
   const session = useRef(null)
-  const input = useRef(null), chooser = useRef(null), scroll = useRef(null), column = useRef(null)
-  const pinned = useRef(true)
-  const kept = useRef(null)
+  const input = useRef(null), chooser = useRef(null), scroll = useRef(null), column = useRef(null), dock = useRef(null), sent = useRef(null)
   useEffect(() => {
     const live = session.current = groupSession(groupId, render)
     const reload = () => void live.reload()
@@ -121,7 +121,7 @@ function Chat({ groupId, visible, compact, lang, notify, workspaceOpen, onVisit,
 
   // ── what the rows do ──
   const now = useRef({})
-  now.current = { view, notify, t, onOpenChat, onOpenBeside, onOpenWindow, onVisit }
+  now.current = { ...now.current, view, notify, t, onOpenChat, onOpenBeside, onOpenWindow, onVisit }
   const roster = group?.members.map(row => row.id + ':' + row.name).join('\n') ?? ''
   const act = useMemo(() => {
     const names = new Map(group?.members.map(row => [row.id, row.name]))
@@ -136,7 +136,7 @@ function Chat({ groupId, visible, compact, lang, notify, workspaceOpen, onVisit,
     const show = (id, flash) => {
       const node = document.getElementById('m-' + id)
       if (!node) return
-      pinned.current = false
+      now.current.free()
       node.scrollIntoView({ block: 'center', behavior: flash || still() ? 'auto' : 'smooth' })
       if (!flash) return
       node.dataset.flash = 'true'
@@ -144,6 +144,8 @@ function Chat({ groupId, visible, compact, lang, notify, workspaceOpen, onVisit,
     }
     return {
       nameOf, report, focus,
+      stop: () => void session.current.request('groups/stop').catch(report),
+      again: key => session.current.again(key), drop: key => session.current.drop(key),
       copy: text => void navigator.clipboard.writeText(text).then(() => now.current.notify(now.current.t.copied), () => now.current.notify(now.current.t.copyFailed)),
       mention(id) {
         const { text } = now.current.view
@@ -162,7 +164,7 @@ function Chat({ groupId, visible, compact, lang, notify, workspaceOpen, onVisit,
       /** Goes to a message, however long ago it was said. */
       async jump(id, flash = false) {
         const loaded = Boolean(document.getElementById('m-' + id))
-        if (!loaded) pinned.current = false
+        if (!loaded) now.current.free()
         const found = loaded || await session.current.reach(id)
         if (!found) return now.current.notify(found === null ? now.current.t.olderFailed : now.current.t.missing)
         requestAnimationFrame(() => show(id, flash || !loaded))
@@ -176,46 +178,26 @@ function Chat({ groupId, visible, compact, lang, notify, workspaceOpen, onVisit,
   const fileOf = useMemo(() => fileFinder(id => messages.current.find(row => row.id === id)), [groupId])
   const count = messages.current.length
   const reply = useMemo(() => ({ t, notify, fileOf, revision: count }), [t, notify, fileOf, count])
-  const rows = useMemo(() => state ? rowsOf(state) : [], [state])
+  const rows = useMemo(() => state ? rowsOf(state, view.outbox) : [], [state, view?.outbox])
+  const busy = Boolean(state) && isBusy(state)
   const asks = useMemo(() => state ? asksOf(state) : [], [state])
 
-  // ── the place on the page ──
-  useLayoutEffect(() => {
-    const node = scroll.current
-    if (!visible || !node) return
-    if (kept.current && !view.loadingOlder) {
-      const place = document.getElementById(kept.current.id)
-      if (place) node.scrollTop += place.getBoundingClientRect().top - kept.current.top
-      kept.current = null
-    } else if (pinned.current) node.scrollTop = node.scrollHeight
-  }, [rows, visible, view?.loadingOlder])
-  // Pictures that take their place late, and what comes to stand above the composer, leave the newest words in sight.
   const empty = ready && !rows.length
-  useEffect(() => {
-    if (!scroll.current) return
-    const watch = new ResizeObserver(() => { if (pinned.current && scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight })
-    watch.observe(scroll.current)
-    watch.observe(column.current)
-    return () => watch.disconnect()
-  }, [empty, Boolean(state)])
-  function older() {
-    const first = 'm-' + state.messages[0].id
-    kept.current = { id: first, top: document.getElementById(first).getBoundingClientRect().top }
-    void session.current.older().then(read => { if (!read) kept.current = null })
-  }
+  const free = useTalkMotion({ view: scroll, list: column, dock }, { rows, sent, chat: groupId, visible })
+  now.current.free = free
 
   // ── the composer ──
-  const { text = '', images = [], files = [], quote, sending } = view ?? {}
+  const { text = '', images = [], files = [], quote } = view ?? {}
   const [caret, setCaret] = useState(0)
   const [at, setAt] = useState(0)
   const [shut, setShut] = useState(null)
-  const locked = !ready || sending
+  const locked = !ready
   const word = group && !locked && shut !== text ? mentionAt(text, caret, group.members) : null
   const typed = word && text.slice(word.start, word.end)
   useEffect(() => { setAt(0) }, [typed])
   useLayoutEffect(() => {
-    if (visible && ready && uncovered && !sending && !document.querySelector('[role="dialog"]')) input.current?.focus({ preventScroll: true })
-  }, [visible, ready, uncovered, sending])
+    if (visible && ready && uncovered && !document.querySelector('[role="dialog"]')) input.current?.focus({ preventScroll: true })
+  }, [visible, ready, uncovered])
   function choose(id) {
     const before = text.slice(0, word.start) + '@' + act.nameOf(id) + ' '
     const after = text.slice(word.end).replace(/^ /u, '')
@@ -236,12 +218,6 @@ function Chat({ groupId, visible, compact, lang, notify, workspaceOpen, onVisit,
     } else if (preferences.sendKey === 'modEnter' && event.key === 'Enter' && !event.shiftKey && !event.metaKey && !event.ctrlKey) event.stopPropagation()
   }
   const nothing = !text.trim() && !images.length && !files.length
-  const stop = Boolean(state) && nothing && isBusy(state)
-  function send() {
-    if (stop) return void session.current.request('groups/stop').catch(act.report)
-    pinned.current = true
-    void session.current.send()
-  }
   const placeholder = !group ? '' : group.answers === 'one' ? t.sayOne(act.nameOf(group.answererId)) : group.answers === 'mentioned' ? t.sayMentioned : t.say
 
   useEffect(() => {
@@ -268,27 +244,24 @@ function Chat({ groupId, visible, compact, lang, notify, workspaceOpen, onVisit,
       </header>
       <div className="task-stage">
         {empty ? <div className="gc-hello"><GroupFaceOf group={group} /><h2>{group.name}</h2></div>
-          : <ScrollArea id="group-messages" ref={scroll} className="task-scroll gc-scroll" aria-label={t.messages} role="log" onScroll={({ currentTarget: node }) => {
-            pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight < 80
-          }}><div ref={column} className="gc-talk">
-            {state?.hasMore && <Button variant="ghost" className="pc-older" disabled={!ready || view.loadingOlder} onClick={older}>{t.older}</Button>}
-            {rows.map(row => row.kind === 'note' ? <div key={row.key} id={'m-' + row.key} className="pc-divider"><span>{t[row.message.content.kind] ?? row.message.content.text}</span></div>
-              : row.kind === 'mine' ? <Mine key={row.key} message={row.message} quoteId={row.quote?.id} quoted={row.quote?.message} latest={row.latest} wait={group.waitMinutes} {...{ names, lang, clock, t, act }} />
-              : <Line key={row.key} by={row.by} message={row.message} typing={row.typing} from={row.from} first={row.first} work={row.work} quoteId={row.quote?.id} quoted={row.quote?.message} wait={group.waitMinutes} {...{ plugins, t, act }} />)}
+          : <ScrollArea id="group-messages" ref={scroll} className="task-scroll gc-scroll pt-scroll" aria-label={t.messages} role="log"><div ref={column} className="gc-talk">
+            {state?.hasMore && <Button variant="ghost" className="pc-older" disabled={!ready || view.loadingOlder} onClick={() => void session.current.older()}>{t.older}</Button>}
+            {rows.map(row => row.kind === 'note' ? <div key={row.key} id={'m-' + row.key} data-key={row.key} className="pc-divider"><span>{t[row.message.content.kind] ?? row.message.content.text}</span></div>
+              : row.kind === 'mine' ? <Mine key={row.key} rowKey={row.key} message={row.message} failed={row.failed} reason={row.reason} busy={row.latest && busy} quoteId={row.quote?.id} quoted={row.quote?.message} latest={row.latest} wait={group.waitMinutes} {...{ names, lang, clock, t, act }} />
+              : <Line key={row.key} rowKey={row.key} by={row.by} message={row.message} typing={row.typing} from={row.from} first={row.first} work={row.work} quoteId={row.quote?.id} quoted={row.quote?.message} wait={group.waitMinutes} {...{ plugins, t, act }} />)}
           </div></ScrollArea>}
-        <div className="gc-dock task-dock" onKeyDownCapture={event => { if (event.target === input.current) keys(event) }}>
+        <div ref={dock} className="gc-dock task-dock pt-dock" onKeyDownCapture={event => { if (event.target === input.current) keys(event) }}>
           <Waiting {...{ asks, t, act }} request={(op, payload) => window.vora.request(op, payload)} groupRequest={(...args) => session.current.request(...args)} />
           <div className="gc-entry">
             {word && <Mentions key={input.current ? 'on' : 'off'} {...{ at, choose, t }} rows={word.rows} field={input.current} />}
-            {quote && <div className="pc-composer-chip"><span>{quote.text || t.image}</span><Button size="icon" variant="ghost" aria-label={t.remove} disabled={sending} onClick={() => session.current.modify({ quote: null })}><Icon name="close" size={12} /></Button></div>}
             <div className="task-feedback"><span id="group-status" role="status">{view?.status && (t[view.status] ?? view.status)}</span></div>
             <input hidden type="file" multiple ref={chooser} onChange={event => { void session.current.attach([...event.target.files]); event.target.value = '' }} />
             <Composer id="group-draft" ref={input} value={text} disabled={locked} placeholder={placeholder} expandLabel={t.expand} shrinkLabel={t.shrink}
               aria-controls={word ? MENTIONS : undefined} aria-activedescendant={word ? MENTIONS + '-' + Math.min(at, word.rows.length - 1) : undefined}
               onChange={value => { session.current.save(value); setCaret(input.current.selectionStart); setShut(null) }} onSelect={event => setCaret(event.currentTarget.selectionStart)}
               onPaste={event => { if (event.clipboardData.files.length) { event.preventDefault(); void session.current.attach([...event.clipboardData.files]) } }}
-              sendId={stop ? 'stop' : 'send'} sendLabel={stop ? t.stopAll : t.send} sendDisabled={!stop && nothing} onSend={send}
-              attachments={<Attachments {...{ t, files, images }} busy={sending} onChange={patch => session.current.modify(patch)} />}
+              sendId="send" sendLabel={t.send} sendDisabled={nothing} onSend={() => { sent.current = session.current.send() }}
+              attachments={<>{quote && <Quoted text={quote.text || t.image} label={t.remove} onRemove={() => session.current.modify({ quote: null })} />}<Attachments {...{ t, files, images }} onChange={patch => session.current.modify(patch)} /></>}
               leading={<Menu side="top" trigger={<Button size="icon" variant="ghost" aria-label={t.add} disabled={locked}><Icon name="plus" size={16} /></Button>} items={[{ label: t.addFiles, icon: 'attachment', onSelect: () => chooser.current.click() }]} />}>
               <VoiceButton {...{ lang, notify, input }} /></Composer>
           </div>

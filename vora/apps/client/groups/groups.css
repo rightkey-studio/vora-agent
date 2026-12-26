@@ -20,8 +20,7 @@
 .gc-hues > button:not([aria-checked=true]) > svg { display:none }
 .gc-wants { color:var(--vora-ink) !important; font-weight:500 !important }
 
-.gc-scroll .vora-scroll-view { container-type:inline-size }
-.gc-talk { display:flex; flex-direction:column; gap:10px; padding:24px max(24px,(100cqw - 760px) / 2) 20px; font-size:var(--vora-conversation-size); line-height:1.6 }
+.gc-talk { position:relative; flex:1; display:flex; flex-direction:column; justify-content:flex-end; gap:10px; min-width:0; padding:24px max(24px,(100cqw - 760px) / 2) calc(var(--dock,80px) + 14px); font-size:var(--vora-conversation-size); line-height:1.6 }
 .gc-talk .pc-row[data-role=user] { margin:12px 0 0 }
 .gc-line { margin-top:4px }
 .gc-line[data-first] { margin-top:6px }
@@ -106,6 +105,8 @@
 .gc-wait .pc-code { margin:0 }
 .gc-look { margin-right:auto }
 
+/* Before anything is said the composer stands under the group's name. */
+.gc-page[data-empty] .task-dock { position:static }
 .gc-page[data-empty] .task-stage { justify-content:center; gap:20px; padding-bottom:8vh }
 .gc-hello { display:grid; justify-items:center; gap:14px }
 .gc-hello h2 { margin:0; font-size:24px; font-weight:600; line-height:1.35 }
@@ -208,6 +209,7 @@ span.gc-job:not([data-tone]):hover { color:var(--vora-muted) }
 .gc-pics .pc-media, .gc-pics .pc-media-wait, .gc-pics .pc-media > .pc-media-open { width:150px; height:200px }
 .gc-pics .pc-media > .pc-media-open > :is(img,video) { width:100%; height:100%; max-width:none; max-height:none; border:0; border-radius:var(--vora-radius-sm); object-fit:cover }
 .gc-pics .pc-media-wait { border-radius:var(--vora-radius-sm) }
+.gc-drafted { width:150px; height:200px; border-radius:var(--vora-radius-sm); object-fit:cover }
 .gc-shot video { display:block; width:100%; height:100%; object-fit:cover }
 .gc-shot > span { position:absolute; left:6px; bottom:6px; display:flex; align-items:center; gap:4px; padding:2px 6px; border-radius:var(--vora-radius-full); background:color-mix(in srgb,var(--vora-frame) 56%,transparent); color:var(--vora-on-media); font-size:var(--vora-caption); line-height:1.5 }
 .gc-search .chat-matches .gc-more.vora-button { justify-content:center; color:var(--vora-muted) }

@@ -7,7 +7,7 @@ import { Icon } from '../../../packages/icons/index.jsx'
 import { timeAgo } from '../time.mjs'
 import { MarkdownText, SentText } from '../conversation/Text.jsx'
 import { usePreviewed } from '../conversation/Preview.jsx'
-import { Attached } from './Attached.jsx'
+import { Attached, Drafted } from './Attached.jsx'
 import { Face, Small, Words } from './parts.jsx'
 import { chatOf, namesOf, plain, readersOf } from './state.mjs'
 
@@ -50,24 +50,29 @@ function Reads({ message, t, act, wait }) {
 const Quoted = ({ quote, t, act }) => <button type="button" className="pc-quote" onClick={() => act.jump(quote.id)}>
   <span className="pc-quote-text">{quote.message ? plain(quote.message.content.text) || namesOf(quote.message) : t.olderQuote}</span></button>
 
-function Bubble({ message, t, act, children }) {
+/** What can be done with a message. `busy`: somebody is at it, and can be stopped. */
+function Bubble({ message, busy, failed, t, act, children }) {
   const items = [
+    ...(failed ? [{ label: t.again, onSelect: () => act.again(message.clientId) }] : []),
     ...(message.content.text ? [{ label: t.copy, onSelect: () => act.copy(message.content.text) }] : []),
-    { label: t.quote, onSelect: () => act.quote(message) },
+    ...(message.id ? [{ label: t.quote, onSelect: () => act.quote(message) }] : []),
+    ...(busy ? [{ label: t.stopAll, onSelect: act.stop }] : []),
+    ...(failed ? [{ separator: true }, { label: t.drop, danger: true, onSelect: () => act.drop(message.clientId) }] : []),
   ]
   return <ContextMenu items={items}>{children}</ContextMenu>
 }
 
-/** What the user said. */
-export const Mine = memo(function Mine({ message, quoteId, quoted, latest, names, lang, clock, t, act, wait }) {
+/** What the user said. Without an `id` it is on its way, or `failed` to go out. */
+export const Mine = memo(function Mine({ message, rowKey, failed, reason, busy, quoteId, quoted, latest, names, lang, clock, t, act, wait }) {
   const { text } = message.content
-  return <div id={'m-' + message.id} className="pc-row gc-mine" data-role="user" data-latest={latest || undefined}>
-    <Bubble {...{ message, t, act }}><article className="pc-user">
+  return <div id={message.id && 'm-' + message.id} data-key={rowKey} className="pc-row gc-mine" data-role="user" data-latest={latest || undefined}>
+    <Bubble {...{ message, busy, failed, t, act }}><article className="pc-user">
       {quoteId && <Quoted quote={{ id: quoteId, message: quoted }} {...{ t, act }} />}
       {text && <div className="pc-user-text"><SentText text={text} lang={lang} draw={text => <Words {...{ text, names }} />} /></div>}
-      <Attached message={message} /></article></Bubble>
-    <div className="gc-under"><span className="gc-acts"><time className="pc-message-time" dateTime={new Date(message.createdAt).toISOString()}>{timeAgo(clock, message.createdAt)}</time>
-      {text && <Small icon="copy" label={t.copy} onClick={() => act.copy(text)} />}</span><Reads {...{ message, t, act, wait }} /></div></div>
+      {message.id ? <Attached message={message} /> : <Drafted {...message.content} />}</article></Bubble>
+    {failed ? <div className="pt-under" data-failed="" role="alert">{reason || t.notSent}<Button size="sm" variant="ghost" onClick={() => act.again(message.clientId)}>{t.again}</Button></div> : <div className="gc-under"><span className="gc-acts"><time className="pc-message-time" dateTime={new Date(message.createdAt).toISOString()}>{timeAgo(clock, message.createdAt)}</time>
+      {text && <Small icon="copy" label={t.copy} onClick={() => act.copy(text)} />}
+      {busy && <Small icon="stop" label={t.stopAll} onClick={act.stop} />}</span>{message.id && <Reads {...{ message, t, act, wait }} />}</div>}</div>
 })
 
 /** The work a message set off: one quiet line that opens the conversation it is done in, on the page or beside the group. */
@@ -91,13 +96,15 @@ export function Job({ work, t, act }) {
 }
 
 /** What a partner said, or the place where it is saying it. */
-export const Line = memo(function Line({ by, message, typing, from, first, quoteId, quoted, work, plugins, t, act, wait }) {
+export const Line = memo(function Line({ by, message, rowKey, typing, from, first, quoteId, quoted, work, plugins, t, act, wait }) {
   const node = useRef(null)
   // The face of whoever answers travels from under the message to its own line.
   useLayoutEffect(() => {
     if (!from || still()) return
     const face = node.current.querySelector('.dshp-assistant-avatar'), start = document.querySelector(`[data-read="${CSS.escape(from + ':' + by)}"]`)?.getBoundingClientRect(), end = face?.getBoundingClientRect()
     if (!start?.width || !end) return
+    // Its coming is this flight (talk/motion.mjs).
+    node.current.dataset.flown = ''
     face.animate([{ transform: `translate(${start.x + start.width / 2 - end.x - end.width / 2}px,${start.y + start.height / 2 - end.y - end.height / 2}px) scale(${start.width / end.width})` }, { transform: 'none' }], FLIGHT)
     node.current.querySelector('.gc-body').animate([{ opacity: 0 }, { opacity: 0, offset: .5 }, { opacity: 1 }], { duration: 360 })
   }, [])
@@ -109,10 +116,11 @@ export const Line = memo(function Line({ by, message, typing, from, first, quote
       : typing ? <p className="gc-typing" role="status" aria-label={name + ' ' + t.typing}>{t.typing}<i /><i /><i /></p>
       : <>{message.content.text && <div className="pc-assistant"><MarkdownText messageId={message.id} text={message.content.text} plugins={plugins} /></div>}<Attached message={message} /></>}
   </article>
-  return <div ref={node} id={message && 'm-' + message.id} className="pc-row pc-side gc-line" data-role="assistant" data-first={first || undefined}>
+  return <div ref={node} id={message && 'm-' + message.id} data-key={rowKey} data-typing={typing} className="pc-row pc-side gc-line" data-role="assistant" data-first={first || undefined}>
     {first ? <Tooltip label={t.mention(name)}><button type="button" className="gc-face" aria-label={t.mention(name)} onClick={() => act.mention(by)}><Face id={by} /></button></Tooltip> : <span className="pc-side-gap" />}
     <div className="gc-body">{first && <span className="gc-name">{name}</span>}
-      {message ? <Bubble {...{ message, t, act }}>{bubble}</Bubble> : bubble}
+      {message ? <Bubble {...{ message, t, act }}>{bubble}</Bubble> : typing === 'later' ? bubble
+        : <ContextMenu items={[{ label: t.stopAll, onSelect: act.stop }]}><div className="pt-said">{bubble}<span className="pt-acts"><Small icon="stop" label={t.stopAll} onClick={act.stop} /></span></div></ContextMenu>}
       {work.map(row => <Job key={row.id} work={row} {...{ t, act }} />)}
       {failed.length > 0 && <Readers {...{ message, rows, t, act, wait }} align="start" trigger={<button type="button" className="gc-seen" data-failed=""><b>{t.failedBy(failed.map(read => act.nameOf(read.partnerId)))}</b></button>} />}
     </div></div>

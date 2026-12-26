@@ -125,8 +125,9 @@ try {
     await shot('create')
     await esc()
     await page.getByText('hx-test-甲', { exact: true }).first().click()
-    await wait('#partner-settings')
+    await wait('#partner-menu')
     await shot('partner')
+    await click('#partner-menu')
     await click('#partner-settings')
     await shot('desktopmanage')
     for (const [text, name] of [['环境','environment'], ['能力','abilities'], ['模型','partner-model'], ['记忆','memory'], ['历史检索','history'], ['高级','advanced']]) {

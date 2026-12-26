@@ -24,6 +24,12 @@ export function Attached({ message }) {
   </>
 }
 
+/** The same while the message is on its way, from what the composer had. */
+export const Drafted = ({ images = [], files = [] }) => <>
+  {files.length > 0 && <div className="gc-files">{files.map(file => <span key={file.key ?? file.id}>{file.name}</span>)}</div>}
+  {images.length > 0 && <span className="gc-pics">{images.map(image => <img key={image.key ?? image.id} className="gc-drafted" alt={image.name} src={'data:' + image.mediaType + ';base64,' + image.data} draggable={false} />)}</span>}
+</>
+
 /** What finds the attachment an address in a partner's words names: by its path, else by its name alone. */
 export function fileFinder(messageOf) {
   const found = new Map()

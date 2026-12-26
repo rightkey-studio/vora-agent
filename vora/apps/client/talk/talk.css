@@ -9,9 +9,12 @@
   background: var(--vora-bubble); color: var(--vora-on-bubble);
 }
 
+/* What moves is cut off at the talk's own edges, or it would lengthen what there is to scroll. */
+:is(.pt-talk, .gc-talk) { overflow: clip; }
 /* The talk runs on under the composer and dissolves at its upper edge, where a sent message comes out. */
 .task-stage:has(> .pt-scroll) { position: relative; }
 .pt-scroll > .vora-scroll-view {
+  overflow-anchor: none;
   container-type: inline-size;
   mask-image: linear-gradient(transparent, #000 20px), linear-gradient(to top, transparent calc(var(--dock, 80px) - 22px), #000 var(--dock, 80px)); mask-composite: intersect;
 }
@@ -45,13 +48,14 @@
 .pt-said[data-by="me"] { justify-content: flex-end; }
 .pt-said > :is(.pc-user, .gc-bubble) { margin: 0; max-width: min(560px, 78%); }
 .pt-acts { flex: none; display: flex; opacity: 0; transition: opacity var(--vora-duration-feedback); }
-.pt-row:hover .pt-acts, .pt-acts:focus-within { opacity: 1; }
+:is(.pt-row, .gc-line):hover .pt-acts, .pt-acts:focus-within { opacity: 1; }
 .pt-acts .vora-button { width: 28px; height: 28px; min-height: 28px; color: var(--vora-muted); }
 .pt-acts .vora-button:hover { color: var(--vora-ink); }
 .pt-look.vora-button { align-self: flex-start; margin-left: -8px; color: var(--vora-muted); }
 
 /* The line under what was sent: how far it got. */
 .pt-under { display: flex; align-items: center; justify-content: flex-end; gap: 4px; height: 22px; margin-top: 2px; padding-right: 2px; color: var(--vora-muted); font-size: var(--vora-caption); }
+.gc-mine > .pt-under { margin: 0; padding: 0; }
 .pt-under > span { display: inline-block; transform-origin: 100% 0; animation: pt-state var(--vora-pop-in); }
 @keyframes pt-state { from { opacity: 0; scale: .9; } }
 .pt-under[data-failed] { height: 28px; color: var(--vora-error); }

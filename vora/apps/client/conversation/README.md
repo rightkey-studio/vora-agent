@@ -8,6 +8,8 @@
 
 在群旁边或小窗里看的会话也是 Task，传 `preview`。[Preview.jsx](Preview.jsx) 让每个会话只画一份，放在自己的元素里，谁最后要就移到谁那里，因此文字、附件和滚动位置不丢。这样的视图只跟一个会话，不改当前打开的会话，元素上也没有固定 ID；要打开别的会话时交给主页面。没发送的附件只在页面里，视图关闭时由 `leftOver` 留给下一个打开同一会话的视图。
 
+伙伴自己的聊天由 [Talk.jsx](../talk/Talk.jsx) 显示，消息从[发件箱](../talk/outbox.mjs)送出，规则见[伙伴聊天](../../../docs/partner-chat/README.md)。项目对话和普通对话仍用 [Timeline.jsx](Timeline.jsx) 和控制器的 `send`。
+
 ## 自研代码复用与差异
 
 - 直接使用原版 PartnerAvatar、ModelControls、SuggestingInput、AddPicker、createChatStore 和 buildTimeline。新建伙伴和伙伴设置在 [partners](../partners)，规则见 [Assistant](../../../docs/dsh-plugin/assistant.md#新建伙伴与伙伴设置)。队列和工具详情保留原组件的中文文案。英文界面下这些组件仍显示中文。
@@ -33,7 +35,7 @@ node vora/apps/client/conversation/host-smoke.mjs <runtime>
 
 ## 语音按钮
 
-普通任务和伙伴共用[原版输入框](../../../packages/dsh-assistant/dsh/ui/chat.js)的语音入口。麦克风按钮提示“语音输入还在接入中”。伙伴空白输入框的通话按钮提示“语音通话还在接入中”。两个动作均保留草稿并恢复焦点。桌面维持麦克风权限关闭。输入框不会请求麦克风、录音、提交消息或调用外部服务。
+普通任务和伙伴共用[原版输入框](../../../packages/dsh-assistant/dsh/ui/chat.js)的语音入口。麦克风按钮提示“语音输入还在接入中”。伙伴聊天标题栏的通话按钮提示“语音通话还在接入中”。两个动作均保留草稿并恢复焦点。桌面维持麦克风权限关闭。输入框不会请求麦克风、录音、提交消息或调用外部服务。
 
 [assistantVoice](../../../packages/dsh-assistant/core/engine/voice-port.js) 负责伙伴语音任务委派和通话记录。输入框的两个提示均由 [VoiceButton](VoiceButton.jsx) 在本地显示。
 
