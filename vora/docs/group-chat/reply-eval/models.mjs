@@ -12,6 +12,7 @@ const LIMIT_MS = 75_000
 const RATE = /429|rate.?limit|too many requests|RESOURCE_EXHAUSTED/i
 export const MODELS = {
   terra: { engine: 'codex', model: 'gpt-6.1-terra' }, luna: { engine: 'codex', model: 'gpt-6-luna' }, sol: { engine: 'codex', model: 'gpt-6.2-sol' },
+  hydrogen: { engine: 'antigravity', provider: 'antigravity', model: 'gemini-4-hydrogen', reasoningEffort: 'low' },
   helium: { engine: 'antigravity', provider: 'antigravity', model: 'gemini-helium' },
   // DSH 走应用里登录的 DeepSeek 账号，要先临时启动一个 DSH 并让它听 EVAL_DSH_SOCKET；思考默认关掉（EVAL_EFFORT=off）。
   ds: { engine: 'dsh', provider: 'deepseek-account', model: 'deepseek-flash' },
@@ -62,7 +63,7 @@ const dsh = (system, prompt) => new Promise((resolve, reject) => {
 
 /** 打开一个快速模型；返回 `(system, prompt) => { text, ms, throttled, failure }`，从不抛错。 */
 export async function open(key) {
-  const { engine: id, provider, model } = MODELS[key]
+  const { engine: id, provider, model, reasoningEffort } = MODELS[key]
   let reply
   if (id === 'codex') reply = await codex(model)
   else if (id === 'dsh') reply = dsh
@@ -71,7 +72,7 @@ export async function open(key) {
     mkdirSync(dataDir, { recursive: true, mode: 0o700 })
     const home = process.env.HOME
     const engine = id === 'antigravity' ? new AntigravityEngine({ binaryPath: join(home, '.local/bin/agy'), dataDir }) : new OpencodeEngine({ binaryPath: join(home, '.opencode/bin/opencode'), dataDir })
-    reply = (system, prompt) => engine.completeText({ route: { engine: id, provider, model }, system, prompt, signal: AbortSignal.timeout(LIMIT_MS) })
+    reply = (system, prompt) => engine.completeText({ route: { engine: id, provider, model, ...(reasoningEffort ? { reasoningEffort } : {}) }, system, prompt, signal: AbortSignal.timeout(LIMIT_MS) })
   }
   return async (system, prompt) => {
     const at = Date.now()

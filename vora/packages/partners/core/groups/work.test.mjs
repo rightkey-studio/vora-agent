@@ -34,7 +34,7 @@ function open(t, root = temporary(t)) {
 function setup(t, { project = false } = {}) {
   const world = open(t)
   const { registry, engine, store, coordinator, conductor } = world
-  const [lin, ming] = ['林一', '周明澈'].map(name => registry.create({ name }).id)
+  const [lin, ming] = [['林一', '写测试用例'], ['周明澈', '审计用例']].map(([name, description]) => registry.create({ name, description }).id)
   const projectId = project ? registry.createProject({ name: '商城' }).id : null
   const group = coordinator.create({ name: '平台功能测试', members: [lin, ming], answers: 'mentioned', projectId })
   const events = []
@@ -96,6 +96,7 @@ test('with a project it gets a conversation of its own there; repeated, it is th
   await settled()
   assert.equal(registry.tasks().length, 1)
   assert.equal(last().sent.length, 1)
+  assert.match(last().sent[0].text, /不要替 TA 们做[^\n]*\n  - 周明澈：审计用例\n/, 'whose part the rest is')
   word('好了')
   await end()
   assert.equal(state(id).result.text, '好了')
