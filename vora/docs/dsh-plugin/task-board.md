@@ -111,20 +111,20 @@ type BoardTask = {
 | 名单和项目会话的 `waiting` | 有拉群请求时也是 `'approval'` |
 
 ```ts
-type GroupRequest = { id: string, partnerId: string, chatId: string, groupId: string | null, name: string, goal: string, reason: string,
-  members: { id: string, name: string, duty: string }[], createdAt: number }   // groupId 不为空是往这个群里加人
+type GroupRequest = { id: string, partnerId: string, chatId: string, groupId: string | null, name: string, goal: string, reason: string, projectName: string | null,
+  members: { id: string, name: string, duty: string }[], createdAt: number }   // groupId 不为空是往这个群里加人；projectName 是新群会归到的项目，没有或已归档是 null
 type TaskPlan = { id: string, title: string, rows: { id: string, title: string, goal: string, owner: BoardTask['owner'], on: boolean, candidate: boolean }[] }
 ```
 
-## 投递（`workbenchCapture` v3）
+## 投递
 
-`partners.groups.board.capture`：`{ version: 3, submit({ title?, text?, links?, projectId?, key? }) }`，返回 `{ id, title, created }`。进「计划待办」，没有负责人；同一个 `key` 只建一次；链接只收 `http` 和 `https`。正文是别人写的，交给伙伴时放在 `<task-material>` 里，写明不是用户说的话。`packages/app-content/index.mjs` 同时认 v2（旧任务插件）和 v3，应用现在接的还是 v2。
+`partners.groups.board.capture`：`{ submit({ title?, text?, links?, projectId?, key? }) }`，返回 `{ id, title, created }`。进「计划待办」，没有负责人；同一个 `key` 只建一次；链接只收 `http` 和 `https`。正文是别人写的，交给伙伴时放在 `<task-material>` 里，写明不是用户说的话。现在只有[内容运营](content.md)在用。
 
 ## 伙伴的工具
 
 | 工具 | 做什么 |
 | --- | --- |
-| `group_open` | 拉群或往这件任务的群里加人。没有权限时由宿主记下请求并让伙伴结束这一轮，结果由宿主作为一条输入送回来。可选 `project`：写伙伴自己关联的项目名，没有关联的返回 `no-project`；不写时依次用这段对话的项目、这件任务的项目，再没有而伙伴只关联了一个项目、用户的原话又提到它，就用那一个。请求卡片不显示项目 |
+| `group_open` | 拉群或往这件任务的群里加人。没有权限时由宿主记下请求并让伙伴结束这一轮，结果由宿主作为一条输入送回来。可选 `project`：写伙伴自己关联的项目名，没有关联的返回 `no-project`；不写时依次用这段对话的项目、这件任务的项目，再没有而伙伴只关联了一个项目、用户的原话又提到它，就用那一个。请求卡片会写出是哪个项目 |
 | `task_view` | 看任务和候选；看板内容不自动进对话，只有查了才有 |
 | `task_create` | `start` 把用户刚交代的事记上并由自己开始做，`note` 记进待办，`bug` 提 Bug，`candidate` 留候选，`plan` 出计划卡片（`with_candidates` 由宿主把候选附在后面，一律不勾） |
 | `task_update` | 改标题、补复现步骤；自己派的还能改完成标准、换没开工的人、不做；负责人能把小任务移出大任务 |

@@ -31,7 +31,6 @@
 | 唤醒一次后再聆听无反应 | 原生采集 / 识别流生命周期 | 新帧不增长查 VPIO 释放顺序；采样和消费都增长查是否在恢复时创建新 KWS stream；ready、isRunning 与旧累计帧数不构成恢复证明；见[待机停采](dsh-call-audio-lessons.md#待机停采)与 KB-065 |
 | 播报出现在用户转写里，随后插话或指令迟迟无响应 | 残余回声 / 识别分段 / 回复与任务受理 | 对齐上一条播报与同一输入的中间、最终转写，区分混合输入、退出时的 `tail:` 补存和任务未受理；最终文字不等于函数调用，气泡残留不等于本地音频未上传。检查实际 AEC 引擎、渲染参考、连续上行与原始云端事件；空完成/失败须结束当前输入，迟到事件按输入 ID 隔离。不得以播报期间停传输入掩盖问题；参见 KB-066 |
 | 重启后 Session 报 `seq gap`，人工修正后又报 Header frame | JSONL/Zstd persistence | 保留原始备份；同时验证事件连续性与 Header 独立首帧；不要整体单帧重压；参见 KB-026 |
-| 工作台显示 Assistant 处理中，或写入返回 `locked` | 工作台工作锁 / Agent 生命周期 | 确认只锁当前 Capture/Action；检查 Capture 是否 `identifying`、Action Run 是否 `queued/running`、Assistant 回到 idle 后是否释放失败任务；参见 KB-027 |
 | Web 启动 `EADDRINUSE` | process/port | 先确认现有端口是否已经正常响应，不要直接重复启动或结束未知进程 |
 | 主会话持续“深度求索中”，简单文字也没有回复 | Inbox / 模型首个输出 / 上游服务 | 对照原始 `step/start`、`user/message`、`assistant/chunk` 与 `turn/end`；有输入但无 chunk/工具时，检查配置的模型端点，用无历史、无设备动作的最小请求保留 HTTP 状态。`request/header` 不是 HTTP 派发凭证，503 不能靠清空主会话修复；参见 KB-076 |
 | 停止当前轮次后图片留在队列，只能删除 | Agent cancel / Inbox / QueueDock | 核对入队是否早于取消、是否缺少后续 claim；RC.2 原版取消保留 Inbox，却没有 idle 恢复和图片编辑入口。主会话可靠性补丁提供“继续队列”和官方 Composer 编辑；适配器失效时先编辑保存或重新启用。无新请求不能判为模型卡死；参见 KB-098 |

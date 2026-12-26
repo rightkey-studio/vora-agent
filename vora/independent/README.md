@@ -106,7 +106,6 @@ node vora/apps/host/appearance/smoke.mjs RUNTIME
 node vora/apps/host/execution/smoke.mjs RUNTIME
 node vora/apps/host/plugins/policy-smoke.mjs RUNTIME
 node vora/apps/host/plugins/smoke.mjs RUNTIME
-node vora/apps/client/workbench/smoke.mjs RUNTIME
 node vora/apps/host/content/smoke.mjs RUNTIME
 node vora/apps/host/news/smoke.mjs RUNTIME
 node vora/independent/task-visual.mjs RUNTIME vora/output/m5 products
