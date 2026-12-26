@@ -9,7 +9,7 @@
 // buffering for late subscribers, sub-agent lineage, rate-limit replay, managed
 // credentials, remote hosts and provider proxies are not ported: a subscriber
 // here subscribes before it opens a turn, and to a sub-agent's thread when Codex
-// names it, before that thread's first turn (sub-agents.js).
+// names it or its first turn starts, whichever comes first (sub-agents.js).
 
 import { AppServerClient, AppServerRequestTimeoutError, silentLogger } from './client.js'
 import { Method, Notification, ServerRequest } from './protocol.js'
@@ -87,6 +87,8 @@ export class AppServerHost {
    * @param {() => import('./client.js').Transport} options.createTransport - called once per process start.
    * @param {import('./protocol.js').ClientInfo} options.clientInfo - stable across installs.
    * @param {import('./client.js').Logger} [options.logger]
+   * @param {(params: any) => void} [options.onUnclaimedTurn] - a turn started on a thread nobody subscribes to; a
+   *   subscriber that joins the thread in this call hears of the start too.
    */
   constructor(options) {
     this.#options = options
@@ -121,17 +123,17 @@ export class AppServerHost {
   }
 
   /**
-   * A request on the shared process. `timeoutMs` bounds startup and request together.
+   * A request on the shared process. `timeoutMs` bounds startup and request together; `onResult` is the client's.
    * @param {string} method
    * @param {unknown} [params]
-   * @param {{ timeoutMs?: number }} [options]
+   * @param {{ timeoutMs?: number, onResult?: (result: any) => void }} [options]
    */
   async request(method, params, options) {
     const started = this.ensureStarted()
     const timeoutMs = options?.timeoutMs
     if (timeoutMs == null) {
       await started
-      return this.#startedClient(method).request(method, params)
+      return this.#startedClient(method).request(method, params, options)
     }
     const deadline = Date.now() + timeoutMs
     let timer
@@ -149,7 +151,7 @@ export class AppServerHost {
     }
     const remaining = deadline - Date.now()
     if (remaining <= 0) throw new AppServerRequestTimeoutError(method, timeoutMs)
-    return this.#startedClient(method).request(method, params, { timeoutMs: remaining })
+    return this.#startedClient(method).request(method, params, { ...options, timeoutMs: remaining })
   }
 
   #startedClient(method) {
@@ -244,7 +246,9 @@ export class AppServerHost {
   }
 
   #routeNotification(method, params) {
-    const subscriber = typeof params?.threadId === 'string' ? this.#threads.get(params.threadId) : undefined
+    const threadId = typeof params?.threadId === 'string' ? params.threadId : null
+    if (threadId && method === Notification.TurnStarted && !this.#threads.has(threadId)) this.#options.onUnclaimedTurn?.(params)
+    const subscriber = this.#threads.get(threadId)
     if (!subscriber) {
       this.#logger.debug('notification for a thread nobody subscribes to', { method })
       return
