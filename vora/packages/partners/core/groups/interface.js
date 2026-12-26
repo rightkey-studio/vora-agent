@@ -27,8 +27,9 @@
  * @property {object | null} work - with `report` and `waiting`: the work (GroupStore.getWork).
  * @property {object[]} openWork - what the partner is doing for this group.
  * @property {ReturnType<import('./store.js').GroupStore['purpose']>} [purpose] - what the group was opened for; it, `finished` and `review` come only with a group that has a goal.
- * @property {{ task: object, work: object }[]} [finished] - what the partner did for it before and may go on with, numbered after `openWork`.
- * @property {{ task: object, work: object }[]} [review] - what others handed in and the partner is to look at.
+ * @property {{ task: object, tasks: object[], work: object }[]} [finished] - what the partner did for it before and may go on with, numbered after `openWork`; `tasks` are all that was done in the one go, `task` the first.
+ * @property {{ task: object, tasks: object[], work: object }[]} [review] - what others handed in and the partner is to look at.
+ * @property {object[]} [faults] - the faults on the board nobody began on, whomever they were meant for.
  * @property {{ text: string, answered: boolean } | null} [question] - what the partner, leading, put to the user: `answered` by one of `inputs`, or still open.
  * @property {string[]} continued - ids of its work that these messages have the host take up again: the partner starts nothing for it.
  * @property {AbortSignal} signal - aborted when the user stops it, the partner leaves or the app closes.
@@ -45,10 +46,10 @@
  * @property {object[]} [files] - the same, or `{ path, name }`.
  * @property {string} [reason]
  * @property {string} [quoteId] - which of the messages it answers to show above a late answer; without it the last.
- * @property {{ title: string, brief: string, projectId?: string, continues?: string, checks?: string, bug?: { raisedBy: string | null }, sentBack?: boolean }} [work] - with `answer` only: work it begins once this is sent. `brief` is the partner's
+ * @property {{ title: string, brief: string, projectId?: string, continues?: string, checks?: string, faults?: string[], bug?: { raisedBy: string | null }, sentBack?: boolean }} [work] - with `answer` only: work it begins once this is sent. `brief` is the partner's
  *   own account of it, and nobody's permission. `projectId` is where, for a group with several projects. `continues` names work of its own that waits, or that
- *   came back, to take up again instead. `sentBack`: it goes on because what it handed in was wrong, and not to do the next step. `checks` names the task of `review` it looks at; `bug` who found what it mends, null being the user.
- * @property {{ taskId: string, passed: boolean, problem: string }[]} [reviews] - what it says of the tasks of `review`; those that did not pass go back to where they were done.
+ *   came back, to take up again instead. `sentBack`: it goes on because what it handed in was wrong, and not to do the next step. `checks` names the task of `review` it looks at, with those done along with it; `faults` those of the request it mends, all in one go; `bug`, for one that is not among them, who found it, null being the user.
+ * @property {{ taskId: string, passed: boolean, problem: string, failed?: string[] }[]} [reviews] - what it says of the rows of `review`, each by its first task; what did not pass goes back to where it was done. `failed`: only these of its tasks did not, and the others passed.
  * @property {string} [concluded] - the lead's conclusion on the whole, for the user to look at.
  * @property {{ question: string, options: string[] }} [asks] - what the lead has the user decide; ready answers are none or two to four.
  */
@@ -82,6 +83,7 @@
  * @property {number} [returned] - it was done and came back, for the how manieth time (0: on the user's word); it goes on in `sessionId` while that is there.
  * @property {string | null} [sessionId]
  * @property {boolean} [checks] - it looks at what another partner did.
+ * @property {import('../board/store.js').BoardRow[]} [faults] - the faults it mends or tries again.
  */
 
 /**

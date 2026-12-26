@@ -3676,3 +3676,11 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 根因：内容运营的弹窗层级还是嵌在 DSH 页面里时的 1000 多，共用菜单用的是 DESIGN.md §5.3 的 70。
 - 规则：自带应用的层级令牌一律指到 `--vora-z-scrim`、`--vora-z-modal`、`--vora-z-float`，不写数字，也不为某一个菜单单独抬高。在弹窗里新放一个共用控件后，用构建出来的客户端真点一次。
 - 回归验证：`packages/app-content/app-content.test.mjs` 的「the dialogs of content take the layers every App shares」。
+
+## KB-385：模型要用已有的东西时，给它编号，不让宿主按名字猜
+
+- 适用：`packages/partners/core/groups/voice.js`，以及任何让模型「接着用已有那一件」的工具。
+- 症状：看板上记了三件 Bug，伙伴一次改完，却多出第四件「修复三个登录缺陷」；复测通过后那三件还在待办，大任务停在 2/5。
+- 根因：工具只收提出人的名字，宿主按标题去配。标题几乎不会一样，开着的又不止一件，配不上就悄悄新建。
+- 规则：把已有的列成编号给模型看，工具收编号，允许一次选几件。该选没选时返回提醒并写出编号，不替它猜，也不悄悄新建。一次执行带几件时，状态、复测、退回和「停下来」都要按整组想一遍：只停其中一件，不能把别的也停掉。
+- 回归验证：`packages/partners/core/groups/goal.test.mjs` 的「several faults mended in one go」等三项，`voice.test.mjs` 的「it says which faults on the board it mends」，`packages/partners/core/board/board.test.mjs` 的「faults mended in one go stand in one place」。

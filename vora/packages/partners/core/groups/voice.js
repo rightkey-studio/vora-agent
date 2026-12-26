@@ -51,7 +51,7 @@ ${purposeText(purpose, { partnerId, members })}
 为这件事一起做时：
 - 谁派的活谁来看，谁提的问题谁复测，做的人不能自己说通过。
 - <to-review> 里是交给你看的活。要动手检查的，先用 start_work 开始，checks 填它的序号，查完再说结果；看得出结论时用 review_work 写明通过还是没通过，再说话。
-- 要改别人提出的问题（Bug）时，start_work 的 fixes 写提它的人；改完由 TA 复测，不是你说了算。
+- <open-bugs> 里是看板上记着、还没有人动手改的问题（Bug）。要改其中的，start_work 的 bugs 填它们的序号，几件一起改就都填上，不要另起一件；指给别人的，群里说好换你改才填。不在里面的，fixes 写提它的人。改完由提的人复测，不是你说了算。
 - 没通过只用在交来的东西本身不对、要改的时候：写清哪里不对，它会自动回到原来做它的会话接着改，并记一次退回，你不用再派一次。东西没有错，只是要 TA 做下一步（比如等别人修好以后再跑一遍），就算通过，再 @ TA 说下一步做什么，这不是退回。
 - 你做过的活要补要改，用 continue_work 填它的序号，接着原来的过程做；start_work 只用来开始一件新的。
 - 完成标准里写了什么就做到什么，不自己加要求，也不给别人加活。标准以外的发现和想法在群里提一句，由用户决定做不做，不要为它再开一轮。
@@ -97,15 +97,25 @@ function workText(openWork, members, finished = []) {
     return `${index + 1}. 「${work.title}」${STATES[work.state] ?? ''}${whom}`
   })
   const named = id => members.find(member => member.id === id)?.name
-  finished.forEach(({ task, work }) => lines.push(`${lines.length + 1}. 「${work.title}」${ENDS[work.state] ?? ''}${task.closed ? '，已经通过' : task.returns ? `，退回过 ${task.returns} 次` : ''}${named(work.assignedBy) ? `，「${named(work.assignedBy)}」要的` : ''}`))
+  finished.forEach(({ tasks, work }) => lines.push(`${lines.length + 1}. 「${work.title}」${ENDS[work.state] ?? ''}${tasks.every(task => task.closed) ? '，已经通过' : returnsOf(tasks) ? `，退回过 ${returnsOf(tasks)} 次` : ''}${named(work.assignedBy) ? `，「${named(work.assignedBy)}」要的` : ''}`))
   return `<your-work>\n${quoteReference(lines.join('\n'))}\n</your-work>`
 }
+
+// How often what was done in one go came back.
+const returnsOf = tasks => Math.max(...tasks.map(task => task.returns))
 
 // What others handed in for this partner to look at, numbered for `review_work` and `start_work`.
 function reviewText(review, members) {
   if (!review.length) return ''
-  const lines = review.map(({ task, work }, index) => `${index + 1}. 「${task.title}」${members.find(member => member.id === work.partnerId)?.name ?? '一位伙伴'}做完了${task.returns ? `，之前退回过 ${task.returns} 次` : ''}`)
+  const lines = review.map(({ task, tasks, work }, index) => `${index + 1}. 「${tasks.length > 1 ? work.title : task.title}」${members.find(member => member.id === work.partnerId)?.name ?? '一位伙伴'}做完了${returnsOf(tasks) ? `，之前退回过 ${returnsOf(tasks)} 次` : ''}${tasks.length > 1 ? `，一次改了 ${tasks.length} 件：${tasks.map((row, at) => `（${at + 1}）「${row.title}」`).join('')}` : ''}`)
   return `<to-review>\n${quoteReference(lines.join('\n'))}\n</to-review>`
+}
+
+// The faults on the board the partner may begin on, numbered for `start_work`.
+function faultText(faults, members, partnerId) {
+  if (!faults.length) return ''
+  const lines = faults.map((task, index) => `${index + 1}. 「${task.title}」${task.raisedBy === null ? '用户' : members.find(member => member.id === task.raisedBy)?.name ?? '一位伙伴'}提的${task.ownerId === partnerId ? '，指给你改' : task.ownerId ? `，指给「${members.find(member => member.id === task.ownerId)?.name ?? '一位伙伴'}」改` : ''}`)
+  return `<open-bugs>\n${quoteReference(lines.join('\n'))}\n</open-bugs>`
 }
 
 /**
@@ -113,13 +123,13 @@ function reviewText(review, members) {
  * @param {import('./interface.js').SpeakRequest} request
  * @param {import('./store.js').GroupMessage[]} unseen - what the session has not read yet, oldest first.
  */
-export function speakText({ kind, partnerId, group, messages, inputs, work, openWork, continued, purpose = null, finished = [], review = [], question = null }, unseen) {
+export function speakText({ kind, partnerId, group, messages, inputs, work, openWork, continued, purpose = null, finished = [], review = [], faults = [], question = null }, unseen) {
   const parts = [unseen.length ? markedMessages(unseen, { reader: partnerId }) : '']
   if (purpose) {
     const over = purpose.total && purpose.done === purpose.total && purpose.leadId === partnerId
-    const last = !over && purpose.leadId === partnerId && review.length > 0 && purpose.total - purpose.done === review.length
+    const last = !over && purpose.leadId === partnerId && review.length > 0 && purpose.total - purpose.done === review.flatMap(({ tasks }) => tasks).length
     parts.push([progressText(purpose), over && '完成标准里明明写了、却还没人做的，才派下去；没有就对照完成标准写出结论告诉用户，并调用 conclude。标准以外的发现列在结论里，不要再开一轮。',
-      last && '<to-review> 里的都通过，就全部做完了：这次就对照完成标准写出结论告诉用户，并调用 conclude。'].filter(Boolean).join(''), reviewText(review, group.members))
+      last && '<to-review> 里的都通过，就全部做完了：这次就对照完成标准写出结论告诉用户，并调用 conclude。'].filter(Boolean).join(''), reviewText(review, group.members), kind === 'answer' && faultText(faults, group.members, partnerId))
     if (question) parts.push(question.answered ? `（你问过用户：「${quoted(question.text, QUESTION_MAX)}」。用户刚说的就是回答，照它往下做；真没答到的，才用 ask_user 再问。）` : `（你问用户的「${quoted(question.text, QUESTION_MAX)}」还没有回答，不要替用户决定，也不用再问一遍。）`)
   }
   if (kind === 'answer') {
@@ -137,12 +147,12 @@ export function speakText({ kind, partnerId, group, messages, inputs, work, open
   } else {
     const named = id => group.members.find(member => member.id === id)?.name
     const to = named(kind === 'waiting' ? work.waitingFor : work.assignedBy)
-    const looked = kind === 'report' && work.request?.checks && review.find(({ task }) => task.id === work.taskId)
+    const looked = kind === 'report' && work.request?.checks && review.find(({ tasks }) => tasks.some(task => [work.taskId, ...work.request.also ?? []].includes(task.id)))
     const { text = '', files = [] } = work.result ?? {}
     const about = [quoted(text, RESULT_MAX), ...files.map(file => `产出文件：${quoteReference(file.path ?? file.name)}`)].filter(Boolean).join('\n')
     parts.push(kind === 'waiting'
       ? `你在做「${quoteReference(work.title)}」，现在停下来等「${to}」。原因：\n<work-note>\n${about || '（没有写）'}\n</work-note>\n用一两句话在群里 @${to}，说清要 TA 给你什么。`
-      : `你做的「${quoteReference(work.title)}」${work.state === 'done' ? '做完了' : '没有做成'}。结果：\n<work-result>\n${about || '（没有写）'}\n</work-result>\n用几句话告诉群里${to ? `，并 @${to}，这件事是 TA 交给你的` : ''}：先说结论，再说要紧的发现${work.state === 'done' ? '' : '和卡在哪里'}。只说上面写着的，不要编；产出文件会自动附上，不用写路径。${looked ? `\n这次是替「${quoteReference(looked.task.title)}」做检查。先用 review_work 写明通过还是没通过（<to-review> 里第 ${review.indexOf(looked) + 1} 件），再说话。` : ''}${work.state === 'done' ? '\n用户要的事还没全部做完，而剩下的正是群里某位伙伴的分工时，@ TA 接着做，说清要 TA 做什么。用户交代的是一整件事（比如「这块今天要测完」）时，分工接在你后面的几步都算在内；只点了其中几步时，做到那几步为止，没要的下一步不要叫人去做，可以提一句让用户定。' : ''}`)
+      : `你做的「${quoteReference(work.title)}」${work.state === 'done' ? '做完了' : '没有做成'}。结果：\n<work-result>\n${about || '（没有写）'}\n</work-result>\n用几句话告诉群里${to ? `，并 @${to}，这件事是 TA 交给你的` : ''}：先说结论，再说要紧的发现${work.state === 'done' ? '' : '和卡在哪里'}。只说上面写着的，不要编；产出文件会自动附上，不用写路径。${looked ? `\n这次是替「${quoteReference(looked.tasks.length > 1 ? looked.work.title : looked.task.title)}」做检查。先用 review_work 写明通过还是没通过（<to-review> 里第 ${review.indexOf(looked) + 1} 件${looked.tasks.length > 1 ? '，只有其中几件不对时在 failed 里填是哪几件' : ''}），再说话。` : ''}${work.state === 'done' ? '\n用户要的事还没全部做完，而剩下的正是群里某位伙伴的分工时，@ TA 接着做，说清要 TA 做什么。用户交代的是一整件事（比如「这块今天要测完」）时，分工接在你后面的几步都算在内；只点了其中几步时，做到那几步为止，没要的下一步不要叫人去做，可以提一句让用户定。' : ''}`)
   }
   return parts.filter(Boolean).join('\n\n')
 }
@@ -156,7 +166,7 @@ class VoiceSession {
   /** @param {import('./interface.js').SpeakRequest} request @returns {Promise<import('./interface.js').Draft>} */
   async speak(request) {
     const { clock, retryMs } = this.voices
-    const turn = { request, said: [], earlier: [], silent: null, work: null, reviews: [], concluded: '', asks: null, retrying: null }
+    const turn = { request, said: [], earlier: [], silent: null, work: null, reviews: [], concluded: '', asks: null, reminded: false, retrying: null }
     turn.ended = new Promise((resolve, reject) => Object.assign(turn, { resolve, reject }))
     turn.ended.catch(() => {})
     turn.limited = retryAfterMs => {
@@ -301,12 +311,28 @@ class VoiceSession {
       if (!found) throw new PartnerError('not-member', `群里没有「${name}」。fixes 写提出这个问题的人；不是改 Bug 就留空`)
       return found.id
     }
+    // The faults on the board it says it mends. With some given to it, or found by whom it names, and none chosen it is asked once: what is on the board already is not to be there twice.
+    const chosen = (turn, numbers, bug) => {
+      const { faults = [], kind } = turn.request
+      const picked = [...new Set(numbers)].map(number => faults[number - 1])
+      if (picked.includes(undefined)) throw new PartnerError('no-bug', '<open-bugs> 里没有这个序号')
+      const given = faults.filter(task => task.ownerId === this.partnerId || bug && task.raisedBy === bug.raisedBy)
+      if (!picked.length && given.length && kind === 'answer' && !turn.work && !turn.reminded) {
+        turn.reminded = true
+        throw new PartnerError('name-the-bugs', `看板上已经记着这些问题，还没有人动手：${given.map(task => `${faults.indexOf(task) + 1}. 「${task.title}」`).join('，')}。这次改的是其中的，再调一次并在 bugs 里填序号，几件一起改就都填上；都不是，就原样再调一次`)
+      }
+      return picked.map(task => task.id)
+    }
     // Its own work of before under the same name is the same work, not another.
-    const before = (turn, title) => (turn.request.finished ?? []).find(({ work }) => work.title.replace(/\s+/g, '') === title.replace(/\s+/g, ''))
-    const again = (turn, { task, work }, brief, sentBack = false) => {
+    const before = (turn, title) => {
+      const same = (turn.request.finished ?? []).filter(({ work }) => work.title.replace(/\s+/g, '') === title.replace(/\s+/g, ''))
+      // Of what was done in one go, some may have passed and some come back.
+      return same.find(({ tasks }) => tasks.some(task => !task.closed)) ?? same[0]
+    }
+    const again = (turn, { tasks, work }, brief, sentBack = false) => {
       const from = turn.request.inputs.at(-1)?.source.kind
       const started = begin(turn, { title: work.title, brief, continues: work.id, ...(sentBack && { sentBack }) })
-      return sentBack && from === 'partner' && work.state === 'done' && task.returns === RETURNS_MAX - 1
+      return sentBack && from === 'partner' && work.state === 'done' && returnsOf(tasks) === RETURNS_MAX - 1
         ? { started: false, note: `「${work.title}」已经退回 ${RETURNS_MAX} 次，这件会停下来等用户决定。现在用一句话把卡在哪里告诉群里。` } : started
     }
     return [
@@ -315,15 +341,17 @@ class VoiceSession {
         brief: { type: 'string', description: '你对这件事的理解：要做什么、用到群里提过的哪些东西、做到什么算完。不要编造没说过的要求' },
         ...(several && { project: { type: 'integer', description: `在群关联的哪个项目里做，填序号：${projects.map((project, index) => `${index + 1} 是「${project.name}」`).join('，')}` } }),
         ...(goal && { checks: { type: 'integer', description: '这件事是不是去检查 <to-review> 里别人做完的活：是就填它的序号，不是就填 0' },
-          fixes: { type: 'string', description: '这件事是不是去改别人发现的问题（Bug）：是就写提出它的人的名字，用户提的写「用户」；不是就留空' } }),
-      }, ['title', 'brief', ...(several ? ['project'] : []), ...(goal ? ['checks'] : [])], ({ title, brief, project, checks = 0, fixes = '' }) => {
+          bugs: { type: 'array', items: { type: 'integer' }, description: '这件事要改 <open-bugs> 里的哪几件，填序号，一次改几件就填几个；没有就留空' },
+          fixes: { type: 'string', description: '要改的问题（Bug）不在 <open-bugs> 里时，写提出它的人的名字，用户提的写「用户」；不是改问题，或已经填了 bugs，就留空' } }),
+      }, ['title', 'brief', ...(several ? ['project'] : []), ...(goal ? ['checks'] : [])], ({ title, brief, project, checks = 0, bugs = [], fixes = '' }) => {
         const turn = answering()
-        const mine = goal && !checks && turn.request.kind === 'answer' && before(turn, title)
+        const mine = goal && !checks && !bugs.length && turn.request.kind === 'answer' && before(turn, title)
         if (mine && !turn.request.continued.includes(mine.work.id)) return again(turn, mine, brief)
         const looks = goal && checks ? reviewed(turn, checks).task.id : null
-        const bug = goal && !checks && fixes.trim() ? { raisedBy: finder(fixes) } : null
+        const bug = goal && !checks && !bugs.length && fixes.trim() ? { raisedBy: finder(fixes) } : null
+        const faults = goal && !checks ? chosen(turn, bugs, bug) : []
         if (several && !projects[project - 1]) throw new PartnerError('no-project', '没有这个序号的项目，看不出该去哪个就先在群里问用户')
-        return begin(turn, { title, brief, ...(several && { projectId: projects[project - 1].id }), ...(looks && { checks: looks }), ...(bug && { bug }) })
+        return begin(turn, { title, brief, ...(several && { projectId: projects[project - 1].id }), ...(looks && { checks: looks }), ...(faults.length && { faults }), ...(bug && { bug }) })
       }),
       tool('continue_work', goal ? '接着做你自己的一件工作，回到它原来的会话，前面的过程都在。用在两种时候：停下来等人的，等到了要的东西；做过的，被退回或要补要改。' : '接着做你停下来在等人的那件工作。只在等到了要的东西时用。', {
         work: { type: 'integer', description: '<your-work> 里的序号' },
@@ -342,13 +370,16 @@ class VoiceSession {
         work: { type: 'integer', description: '<to-review> 里的序号' },
         passed: { type: 'boolean', description: 'true 是通过；false 是东西本身不对，要改' },
         problem: { type: 'string', description: '没通过时写：哪里不对，怎么复现，要改成什么样。通过时留空' },
-      }, ['work', 'passed', 'problem'], ({ work: number, passed, problem }) => {
+        failed: { type: 'array', items: { type: 'integer' }, description: '一次改了几件、只有其中几件没通过时，填没通过的是括号里的第几件，其余的就算通过；全都没通过或全都通过时留空' },
+      }, ['work', 'passed', 'problem'], ({ work: number, passed, problem, failed = [] }) => {
         const turn = answering()
         if (turn.request.kind === 'waiting') throw new PartnerError('not-now', '这一轮只要把情况告诉群里')
-        const { task } = reviewed(turn, number)
+        const { task, tasks } = reviewed(turn, number)
+        const wrong = passed ? [] : [...new Set(failed)].map(at => tasks[at - 1])
+        if (wrong.includes(undefined)) throw new PartnerError('no-work', '这件里没有 failed 填的那个序号')
         if (!passed && !problem.trim()) throw new PartnerError('invalid-input', '没通过要写明哪里不对')
-        turn.reviews = [...turn.reviews.filter(row => row.taskId !== task.id), { taskId: task.id, passed, problem: problem.trim() }]
-        const stops = !passed && task.returns === RETURNS_MAX - 1
+        turn.reviews = [...turn.reviews.filter(row => row.taskId !== task.id), { taskId: task.id, passed, problem: problem.trim(), ...(wrong.length && { failed: wrong.map(row => row.id) }) }]
+        const stops = !passed && returnsOf(wrong.length ? wrong : tasks) === RETURNS_MAX - 1
         return { noted: true, note: passed ? '已经记下通过。现在在群里说一句结论。' : stops ? `这是第 ${RETURNS_MAX} 次退回，这件会停下来等用户决定。现在在群里说清哪里还不对。` : '已经记下没通过，你的话发出去后它就接着改。现在在群里说清哪里不对。' }
       })] : []),
       ...(leads ? [tool('conclude', '达到完成标准、也都看过了，就把结论交给用户确认，不用等更多的检查。只有你这位负责人能交；交了以后由用户说通过还是退回。还有人在做时不要用。', {

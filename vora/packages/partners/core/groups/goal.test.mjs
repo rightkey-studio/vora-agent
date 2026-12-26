@@ -258,9 +258,71 @@ test('a fault written down before is the one that gets mended', async t => {
   await begin()
   const whole = store.board.ofGroup(group.id)
   const noted = store.board.add({ parentId: whole.id, kind: 'bug', title: '闪退', steps: '点两次', raisedBy: people.小满, assignedBy: people.小满 })
-  say.周明澈.push(start('修闪退问题', { bug: { raisedBy: people.小满 } }))
+  say.周明澈.push(start('修闪退问题', request => ({ faults: request.faults.map(task => task.id) })))
   await tell('@周明澈 先把小满提的那个改了')
   assert.deepEqual([work('周明澈')[0].taskId, store.board.get(noted.id).ownerId, store.board.get(noted.id).steps, store.board.parts(whole.id).length], [noted.id, people.周明澈, '点两次', 1])
+})
+
+// 小满 writes three faults down for 周明澈, who mends them in one go.
+async function threeFaults(t) {
+  const world = await goalRoom(t)
+  const { begin, say, work, tell, people, store, group, script, registry } = world
+  const session = registry.get(people.周明澈).canonicalSessionId
+  script.start = async ({ checks }) => (checks ? null : session)
+  await begin()
+  const whole = store.board.ofGroup(group.id)
+  const noted = ['闪退', '重放', '提示不对'].map(title => store.board.add({ parentId: whole.id, kind: 'bug', title, steps: `${title}怎么复现`, raisedBy: people.小满, assignedBy: people.小满, ownerId: people.周明澈 }).id)
+  say.周明澈.push(start('修复三个登录缺陷', request => ({ faults: request.faults.map(task => task.id) })))
+  await tell('@周明澈 三个都改了')
+  return { ...world, whole, noted, session, bugs: () => noted.map(id => store.board.get(id)), now: row => work(row).at(-1) }
+}
+
+test('several faults mended in one go are the ones on the board: worked on, tried and done together', async t => {
+  const { store, script, whole, noted, session, bugs, now, say, end, goal, people, talk, group } = await threeFaults(t)
+  const mend = now('周明澈')
+  assert.deepEqual([mend.taskId, mend.request.also, store.board.parts(whole.id).length], [noted[0], noted.slice(1), 3], 'nothing new is on the board')
+  assert.deepEqual(noted.map(id => store.lastRun(id).id), noted.map(() => mend.id))
+  assert.deepEqual([bugs().every(row => row.sessionId === session), store.openFaults(group.id)], [true, []])
+  assert.deepEqual(script.started.at(-1).faults.map(row => row.steps), ['闪退怎么复现', '重放怎么复现', '提示不对怎么复现'])
+  say.周明澈.push({ text: '都改好了，@小满 再试试' })
+  await end(mend)
+  const check = now('小满')
+  assert.deepEqual([check.title, check.request.checks, noted.map(id => store.checkRun(id)?.id)], ['复测：修复三个登录缺陷', true, noted.map(() => check.id)])
+  say.小满.push(review(true))
+  await end(check, 'done', '都过了')
+  assert.deepEqual([bugs().map(row => row.closed), goal().done, goal().total, store.toReview(group.id, people.小满)], [['done', 'done', 'done'], 3, 3, []])
+  assert.deepEqual(talk.errors, [])
+})
+
+test('several that did not pass come back in one go and count once; those that did are done', async t => {
+  const { store, noted, bugs, now, say, end, work } = await threeFaults(t)
+  say.周明澈.push({ text: '都改好了，@小满 再试试' })
+  await end(now('周明澈'))
+  say.小满.push(review(false, '都还在'))
+  await end(now('小满'), 'done', '没过')
+  const again = now('周明澈')
+  assert.deepEqual([work('周明澈').length, again.request.returned, [again.taskId, ...again.request.also], bugs().map(row => row.returns)], [2, 1, noted, [1, 1, 1]])
+  say.周明澈.push({ text: '又改了，@小满 再试试' })
+  await end(again)
+  say.小满.push(request => ({ text: '重放还在', reviews: [{ taskId: request.review[0].task.id, passed: false, problem: '重放还在', failed: [noted[1]] }] }))
+  await end(now('小满'), 'done', '一件没过')
+  assert.deepEqual([bugs().map(row => row.closed), bugs().map(row => row.returns)], [['done', null, 'done'], [1, 2, 1]])
+  assert.deepEqual([now('周明澈').taskId, now('周明澈').request.also], [noted[1], undefined])
+  assert.equal(store.checkRun(noted[0]), null)
+})
+
+test('several sent back too often wait together, and one word of the user lets all go on', async t => {
+  const { noted, bugs, now, say, end, work, halt, coordinator, group } = await threeFaults(t)
+  for (let count = 0; count < RETURNS_MAX; count += 1) {
+    say.周明澈.push({ text: '改好了，@小满 再试试' })
+    await end(now('周明澈'))
+    say.小满.push(review(false, '都还在'))
+    await end(now('小满'), 'done', '没过')
+  }
+  assert.deepEqual([halt(), bugs().map(row => row.returns), work('周明澈').length], ['asking', noted.map(() => RETURNS_MAX), RETURNS_MAX])
+  coordinator.carryOn(group.id)
+  await settled()
+  assert.deepEqual([work('周明澈').length, [now('周明澈').taskId, ...now('周明澈').request.also], bugs().map(row => row.returns)], [RETURNS_MAX + 1, noted, [0, 0, 0]])
 })
 
 test('with everything done the lead concludes, and the user is asked; whatever begins after that takes it back', async t => {
@@ -317,7 +379,7 @@ test('whoever gave a fault out, its finder tries it out, and the last yes of ano
   const whole = () => store.board.ofGroup(group.id)
   say.小满.push(review(true))
   say.林一.push({ text: '都好了，能上线' })
-  const run = store.addWork({ groupId: group.id, partnerId: people.小满, messageId: mend.reportId ?? mend.messageId, assignedBy: people.周明澈, title: '复测', taskId: mend.taskId, request: { brief: '', messageIds: [], checks: true } })
+  const run = store.addWork({ groupId: group.id, partnerId: people.小满, messageId: mend.reportId ?? mend.messageId, assignedBy: people.周明澈, title: '复测', taskIds: [mend.taskId], request: { brief: '', messageIds: [], checks: true } })
   await end(run, 'done', '过了')
   assert.equal(task(mend).closed, 'done')
   assert.deepEqual([whole().result?.text, script.replies.at(-1).partnerId], ['都好了，能上线', people.林一])

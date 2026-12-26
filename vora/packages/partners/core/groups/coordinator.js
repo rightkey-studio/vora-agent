@@ -183,13 +183,16 @@ export class GroupCoordinator {
   // What came back too often is done over after all, from where it came back last.
   stuckAgain(groupId) {
     const whole = this.store.board.ofGroup(groupId)
-    return (whole ? this.store.board.stuck(whole.id) : []).map(task => this.overAgain(groupId, task)).filter(Boolean)
+    const begun = []
+    // What was done in one go is done over in one.
+    for (const { id } of whole ? this.store.board.stuck(whole.id) : []) if (this.store.board.get(id).returns >= RETURNS_MAX) begun.push(this.overAgain(groupId, this.store.board.get(id)))
+    return begun.filter(Boolean)
   }
 
   overAgain(groupId, task) {
     const run = this.store.lastRun(task.id)
     const message = this.store.lastWordTo(groupId, run.partnerId, run.reportId) ?? this.store.message(run.messageId)
-    return this.goBack({ task, run, message, messageIds: [message.id], brief: '', by: message.author.id ?? null, count: 'anew' })
+    return this.goBack({ tasks: this.store.unfinishedWith(task, run), run, message, messageIds: [message.id], brief: '', by: message.author.id ?? null, count: 'anew' })
   }
 
   // ── what the user decides on the board (board/board.js) ──
@@ -219,8 +222,8 @@ export class GroupCoordinator {
     if (member.resting) throw new PartnerError('partner-unavailable', '伙伴已暂停，恢复后再交给 TA')
     const run = this.store.lastRun(task.id)
     return this.send(groupId, { clientId: randomUUID(), text: naming(text, [member]) }, message => [run?.partnerId === partnerId
-      ? this.goBack({ task, run, message, messageIds: [message.id], brief: '', by: null, count: 'anew' })
-      : this.store.addWork({ groupId, partnerId, messageId: message.id, assignedBy: task.assignedBy, title: task.title, taskId: task.id, request: { brief: task.goal, messageIds: [message.id], given: true, ...(task.projectId && { projectId: task.projectId }) } })])
+      ? this.goBack({ tasks: this.store.unfinishedWith(task, run), run, message, messageIds: [message.id], brief: '', by: null, count: 'anew' })
+      : this.store.addWork({ groupId, partnerId, messageId: message.id, assignedBy: task.assignedBy, title: task.title, taskIds: [task.id], request: { brief: task.goal, messageIds: [message.id], given: true, ...(task.projectId && { projectId: task.projectId }) } })])
   }
 
   /** The user says something to whoever leads the group. */
@@ -705,7 +708,7 @@ export class GroupCoordinator {
     }
     const both = AbortSignal.any([signal, silence.signal])
     const group = this.store.get(groupId)
-    const parts = group.goal && { purpose: this.store.purpose(groupId), finished: this.store.finished(groupId, partnerId), review: this.store.toReview(groupId, partnerId), question: this.asked(groupId, partnerId, turn) }
+    const parts = group.goal && { purpose: this.store.purpose(groupId), finished: this.store.finished(groupId, partnerId), review: this.store.toReview(groupId, partnerId), faults: this.store.openFaults(groupId), question: this.asked(groupId, partnerId, turn) }
     let over = false
     const during = run => value => { if (!over && !both.aborted) run(value) }
     alive()
@@ -850,12 +853,16 @@ export class GroupCoordinator {
     const back = begins?.continues && !own && this.store.get(groupId).goal && this.store.finished(groupId, partnerId).find(({ work }) => work.id === begins.continues)
     if (own) again(own, messageIds, begins.brief ?? '')
     else if (back) {
-      if (last && !this.takenUp(groupId, partnerId, reads).length) begun.push(this.goBack({ task: back.task, run: back.work, message, messageIds, brief: begins.brief ?? '', by: chained ? last.author.id : null, count: !chained ? 'anew' : begins.sentBack ? 'more' : 'same' }))
+      if (last && !this.takenUp(groupId, partnerId, reads).length) begun.push(this.goBack({ tasks: back.tasks.some(task => task.closed === null) ? back.tasks.filter(task => task.closed === null) : back.tasks, run: back.work, message, messageIds, brief: begins.brief ?? '', by: chained ? last.author.id : null, count: !chained ? 'anew' : begins.sentBack ? 'more' : 'same' }))
     }
     // The host took its work up again for these messages; it does not begin the same twice.
     else if (starts && last && !this.takenUp(groupId, partnerId, reads).length) {
+      const looked = begins.checks && this.store.toReview(groupId, partnerId).find(({ tasks }) => tasks.some(task => task.id === begins.checks))
+      const taskIds = looked ? looked.tasks.map(task => task.id) : begins.checks ? [begins.checks] : begins.faults ? this.store.takeFaults(groupId, partnerId, begins.faults) : []
+      // Somebody else began on all of it meanwhile.
+      if (begins.faults && !taskIds.length) return begun.filter(Boolean)
       begun.push(this.store.addWork({ groupId, partnerId, messageId: message.id, assignedBy: chained ? last.author.id : null, title: begins.title?.trim() || last.content.text || '新的工作',
-        request: { brief: begins.brief ?? '', messageIds, ...(begins.projectId && { projectId: begins.projectId }), ...(begins.checks && { checks: true }) }, taskId: begins.checks ?? null, bug: begins.bug ? this.fault(groupId, begins.bug, reads) : null }))
+        request: { brief: begins.brief ?? '', messageIds, ...(begins.projectId && { projectId: begins.projectId }), ...(begins.checks && { checks: true }) }, taskIds, bug: begins.bug ? this.fault(groupId, begins.bug, reads) : null }))
     }
     return begun.filter(Boolean)
   }
@@ -868,18 +875,19 @@ export class GroupCoordinator {
 
   // ── what others handed in ──
 
-  // Another go at a task, in the session it was done in. One that came back as often as it may waits for the user instead.
-  goBack({ task, run, message, messageIds, brief, by, count }) {
+  // Another go at what was done in one, in the session it was done in: it came back once, however many tasks it is. When one of them came back as often as it may, all wait for the user instead.
+  goBack({ tasks, run, message, messageIds, brief, by, count }) {
     // Only what was handed in comes back; and after the user let it go on, the count begins again.
-    const counted = task.returns >= RETURNS_MAX ? 'anew' : count === 'more' && run.state !== 'done' ? 'same' : count
-    const { returns, over } = this.store.board.sendBack(task.id, { count: counted })
+    const counted = tasks.some(task => task.returns >= RETURNS_MAX) ? 'anew' : count === 'more' && run.state !== 'done' ? 'same' : count
+    const sent = tasks.map(task => this.store.board.sendBack(task.id, { count: counted }))
+    const returns = Math.max(...sent.map(row => row.returns))
     this.store.progressed(run.groupId)
-    if (over) {
+    if (sent.some(row => row.over)) {
       this.store.setHalt(run.groupId, 'asking')
       return null
     }
     if (!this.store.get(run.groupId).members.some(member => member.id === run.partnerId && !member.resting)) return null
-    return this.store.addWork({ groupId: run.groupId, partnerId: run.partnerId, messageId: message.id, assignedBy: by ?? run.assignedBy, title: run.title, taskId: task.id, sessionId: run.sessionId,
+    return this.store.addWork({ groupId: run.groupId, partnerId: run.partnerId, messageId: message.id, assignedBy: by ?? run.assignedBy, title: run.title, taskIds: tasks.map(task => task.id), sessionId: run.sessionId,
       request: { brief, messageIds, ...(run.request.projectId && { projectId: run.request.projectId }), returned: counted === 'more' ? returns : 0 } })
   }
 
@@ -888,26 +896,30 @@ export class GroupCoordinator {
     const back = reviews.filter(review => !review.passed).map(review => review.taskId)
     if (!back.length) return []
     const { members } = this.store.get(groupId)
-    return this.store.toReview(groupId, partnerId).filter(({ task }) => back.includes(task.id)).map(({ work }) => members.find(member => member.id === work.partnerId)).filter(Boolean)
+    return this.store.toReview(groupId, partnerId).filter(({ tasks }) => tasks.some(task => back.includes(task.id))).map(({ work }) => members.find(member => member.id === work.partnerId)).filter(Boolean)
   }
 
   // What a partner made of the work it was to look at. It read the report and let it be: that is a yes as well.
   settleReviews(groupId, partnerId, { draft, message = null }) {
     const { reviews = [], turn } = draft
-    return this.store.toReview(groupId, partnerId).map(({ task, work }) => {
-      const review = reviews.find(row => row.taskId === task.id)
-      if (review && !review.passed && message) return this.goBack({ task, run: work, message, messageIds: [message.id], brief: '', by: partnerId, count: 'more' })
+    return this.store.toReview(groupId, partnerId).map(({ tasks, work }) => {
+      const review = reviews.find(row => tasks.some(task => task.id === row.taskId))
+      if (review && !review.passed && message) {
+        const wrong = tasks.filter(task => !review.failed || review.failed.includes(task.id))
+        for (const task of tasks) if (!wrong.includes(task)) this.store.board.close(task.id)
+        return wrong.length ? this.goBack({ tasks: wrong, run: work, message, messageIds: [message.id], brief: '', by: partnerId, count: 'more' }) : null
+      }
       const read = turn.kind === 'answer' && turn.reads.some(row => row.messageId === work.reportId)
-      const looking = draft.work?.checks === task.id || message?.mentions.includes(work.partnerId) || this.store.checking(task.id)
+      const looking = message?.mentions.includes(work.partnerId) || tasks.some(task => draft.work?.checks === task.id || this.store.checking(task.id))
       // What was found wrong is tried out by whoever found it, not taken on trust.
-      if (read && !looking && !review?.passed && task.kind === 'bug') return this.tryOut({ groupId, partnerId, task, work })
-      if (review?.passed || read && !looking) this.store.board.close(task.id)
+      if (read && !looking && !review?.passed && tasks[0].kind === 'bug') return this.tryOut({ groupId, partnerId, tasks, work })
+      if (review?.passed || read && !looking) for (const task of tasks) this.store.board.close(task.id)
       return null
     }).filter(Boolean)
   }
 
-  tryOut({ groupId, partnerId, task, work }) {
-    return this.store.addWork({ groupId, partnerId, messageId: work.reportId, assignedBy: work.partnerId, title: `复测：${task.title}`, taskId: task.id,
+  tryOut({ groupId, partnerId, tasks, work }) {
+    return this.store.addWork({ groupId, partnerId, messageId: work.reportId, assignedBy: work.partnerId, title: `复测：${tasks.length > 1 ? work.title : tasks[0].title}`, taskIds: tasks.map(task => task.id),
       request: { brief: '', messageIds: [work.reportId], checks: true, ...(work.request.projectId && { projectId: work.request.projectId }) } })
   }
 
@@ -947,13 +959,15 @@ export class GroupCoordinator {
   // ── work ──
 
   // Starts pending work, or hands work that waited the messages it waited for. Not finished when the app closes, it is done again by `recover`.
-  async launch({ id: workId, groupId, partnerId, sessionId, title, assignedBy, request }) {
+  async launch(work) {
+    const { id: workId, groupId, partnerId, sessionId, title, assignedBy, request } = work
     const { handed, returned, checks = false } = request
+    const faults = this.store.tasksOf(work).filter(task => task.kind === 'bug')
     const { brief, messageIds } = handed ?? request
     const inputs = messageIds.map(id => sourcedInput(this.store.message(id)))
     try {
       if (handed) await this.working.resume({ workId, sessionId, groupId, partnerId, brief, inputs })
-      const started = handed ? { sessionId } : await this.working.start({ workId, groupId, partnerId, projectId: this.placeOf(groupId, request.projectId), title, brief, assignedBy, inputs, ...(returned !== undefined && { sessionId, returned }), ...(checks && { checks }) })
+      const started = handed ? { sessionId } : await this.working.start({ workId, groupId, partnerId, projectId: this.placeOf(groupId, request.projectId), title, brief, assignedBy, inputs, ...(returned !== undefined && { sessionId, returned }), ...(checks && { checks }), ...(faults.length && { faults }) })
       if (!this.closed && this.store.exists(groupId)) this.workStarted(workId, started.sessionId)
     } catch (error) {
       if (this.closed || !this.store.exists(groupId)) return

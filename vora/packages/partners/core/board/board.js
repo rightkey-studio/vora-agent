@@ -85,7 +85,8 @@ export class TaskBoard {
     const on = sessionId && this.conductor.live.get(sessionId)
     const rows = this.store.all().filter(task => !task.candidate && task.closed === null && task.groupId === null)
       .map(task => view.of(task)).filter(shown => shown.chatId === chatId && ['confirm', 'doing'].includes(shown.column))
-    const current = on && rows.find(shown => shown.id === (on.onTask ?? (on.group && this.groups.store.getWork(on.group.workId).taskId)))
+    const onIt = !on ? [] : on.onTask ? [on.onTask] : on.group ? this.groups.store.tasksOf(this.groups.store.getWork(on.group.workId)).map(task => task.id) : []
+    const current = rows.find(shown => onIt.includes(shown.id))
     return current ?? rows.sort((a, b) => (b.column === 'confirm') - (a.column === 'confirm') || b.updatedAt - a.updatedAt)[0] ?? null
   }
 
@@ -383,7 +384,8 @@ export class TaskBoard {
     this.registry.db.transaction(() => { for (const row of tasks) this.store.close(row.id, 'dropped') })
     if (task.groupId) this.groups.coordinator.stop(task.groupId)
     for (const row of tasks) {
-      for (const run of [this.groups.store.lastRun(row.id), this.groups.store.checkRun(row.id)]) if (run) await this.groups.work.stop(run.id)
+      // What is mended or tried along with others goes on for them.
+      for (const run of [this.groups.store.lastRun(row.id), this.groups.store.checkRun(row.id)]) if (run && this.groups.store.tasksOf(run).every(other => other.closed !== null)) await this.groups.work.stop(run.id)
       if (row.sessionId && this.conductor.live.get(row.sessionId)?.onTask === row.id) await this.conductor.interrupt(view.chatOf(row.sessionId, row.ownerId), { holdQueue: false })
     }
     for (const [taskId, sessionId] of queued) {
