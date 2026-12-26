@@ -5,6 +5,7 @@ import { GroupJudging } from './asking.js'
 import { GroupCoordinator } from './coordinator.js'
 import { AccountLimiter, systemClock } from './limiter.js'
 import { PartnerPresence } from './presence.js'
+import { PartnerFeed } from '../engine/feed.js'
 import { GroupStore } from './store.js'
 import { GroupVoices } from './voice.js'
 import { GroupWork } from './work.js'
@@ -26,12 +27,21 @@ export function createGroups({ registry, conductor, clock = systemClock, report 
   const presence = new PartnerPresence({ conductor })
   const coordinator = new GroupCoordinator({ store, voice, judge, work, presence, clock, limiter, report, timing })
   work.attach(coordinator)
+  const feed = new PartnerFeed(coordinator)
+  // Renamed, paused, brought back or given another face; or deleted.
+  const stopObserving = conductor.observe((chatId, event) => { if (['profile', 'removed'].includes(event.type) && !coordinator.closed) coordinator.partnerChanged(chatId) })
   // Without a group nobody counts, and the partners' own chats go as they always did.
   conductor.attachLimits({ active: () => !coordinator.closed && Boolean(registry.db.one('SELECT 1 FROM groups LIMIT 1')), acquire: request => limiter.acquire(request) })
   return {
-    store, coordinator, work, limiter,
+    store, coordinator, work, limiter, feed,
+    /** Goes on where the app stopped; once, when the engines are there and before anything new is said. */
+    recover() { coordinator.recover() },
+    /** A project was renamed, archived or deleted: `groupIds` work, or worked, in it (GroupStore.groupsOn). */
+    projectChanged(groupIds) { for (const id of groupIds) coordinator.groupChanged(id) },
     /** Ends what the groups run, before the engines go; the database keeps where each step was. */
     async close() {
+      stopObserving()
+      feed.close()
       work.close()
       presence.close()
       await coordinator.close()

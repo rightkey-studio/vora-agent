@@ -1,0 +1,163 @@
+// A group as a client has it: every step goes through the Connection RPC of a whole partner runtime, on an engine whose turns the test drives.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { scriptedEngine } from '../../scripts/partner-scripted-engine.mjs'
+import { temporary } from './core/groups/test-kit.mjs'
+import { createPartnerRpc, createPartnersRuntime } from './index.mjs'
+
+const NOWHERE = { env: { PATH: '' }, locations: [], appLocations: [] }
+const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWNgAAIAAAUAAY27m/MAAAAASUVORK5CYII='
+
+// What the partners say is `script.speak(name, input, use)`: the words, after what it did with the tools.
+function open(t, root, script) {
+  const engine = Object.assign(scriptedEngine({ steer: true }), { id: 'dsh' })
+  engine.auxiliaryDefault = { provider: 'hx-source', model: 'hx-model-b' }
+  engine.reply = request => script.judge(request)
+  const { start } = engine
+  engine.start = async spec => {
+    const handle = await start(spec)
+    if (!spec.chatOnly) return handle
+    const { send } = handle
+    handle.send = input => {
+      send(input)
+      const use = (name, args) => spec.tools().find(tool => tool.name === name).execute(args, { callId: 'c', turn: () => ({ id: 't', inputs: input.inputs }) })
+      void Promise.resolve(script.speak(spec.title, input, use)).then(text => {
+        if (!handle.running) return
+        if (text) handle.emit({ type: 'message', role: 'assistant', clientId: `v${Math.random()}`, content: { text } })
+        handle.finish()
+      })
+    }
+    return handle
+  }
+  const warnings = []
+  const logger = { debug() {}, info() {}, warn: (what, error) => warnings.push(`${what}: ${error?.message}`), error: (what, error) => warnings.push(`${what}: ${error?.message}`) }
+  const partners = createPartnersRuntime({ root, dshEngine: engine, defaultRoute: { engine: 'dsh', provider: 'hx-source', model: 'hx-model-b' }, logger, codex: { searchPath: false, appLocations: [] }, antigravity: NOWHERE, opencode: NOWHERE, pi: NOWHERE })
+  t.after(() => partners.close())
+  const rpc = createPartnerRpc(partners)
+  return { partners, rpc, engine, warnings, workers: () => engine.handles.filter(handle => !handle.spec.chatOnly && handle.sent.length) }
+}
+
+// Follows a group as a client does and waits for what it is asked for.
+async function follow(rpc, groupId) {
+  const snapshot = await rpc('groups/open', { groupId })
+  const seen = []
+  let { cursor } = snapshot
+  return { snapshot, seen, async until(match, what) {
+    for (let at = 0, deadline = Date.now() + 5000; ;) {
+      for (; at < seen.length; at += 1) if (match(seen[at])) return seen[at]
+      assert.ok(Date.now() < deadline, `never came: ${what}`)
+      const next = await rpc('groups/events', { groupId, cursor }, AbortSignal.timeout(200))
+      assert.ok(!next.reset)
+      ;({ cursor } = next)
+      seen.push(...next.events.map(row => row.event))
+    }
+  } }
+}
+
+async function until(check, what) {
+  for (const deadline = Date.now() + 5000; !check(); await new Promise(resolve => setTimeout(resolve, 5))) assert.ok(Date.now() < deadline, `never came: ${what}`)
+}
+
+const says = text => event => event.type === 'message' && event.message.author.kind === 'partner' && event.message.content.text?.includes(text)
+const work = state => event => event.type === 'work' && event.work.state === state
+
+test('from a message in the group to the reply, the work, what it asks, its report, and on after a restart', async t => {
+  const root = temporary(t)
+  const script = {
+    judge: async () => { throw new Error('nobody is judged here') },
+    speak: async (name, { text }, use) => {
+      if (text.includes('做完了。结果')) return '测完了：12 条全过。@周明澈 你看看'
+      if (text.includes('没有做成。结果')) return '没做成，应用关掉了'
+      if (name === '周明澈') { await use('stay_silent', { reason: '没有要补的' }); return '' }
+      await use('start_work', { title: '测登录', brief: '手机号登录' })
+      return '好，我去测登录'
+    },
+  }
+  const first = open(t, root, script)
+  const { rpc } = first
+  const [lin, ming] = await Promise.all(['林一', '周明澈'].map(async name => (await rpc('partners/create', { name })).id))
+  const { id: groupId } = await rpc('groups/create', { members: [lin, ming], answers: 'mentioned', waitMinutes: 0 })
+  const talk = await follow(rpc, groupId)
+  assert.equal(talk.snapshot.group.name.includes('林一'), true)
+
+  const sent = { groupId, clientId: 'm1', text: '@林一 测一下登录页', images: [{ mediaType: 'image/png', data: PIXEL, name: '页面.png' }] }
+  const { message } = await rpc('groups/send', sent)
+  assert.equal((await rpc('groups/send', sent)).message.id, message.id)
+  const picture = message.content.images[0]
+  assert.equal((await rpc('groups/attachment', { groupId, id: picture.id, mediaType: picture.mediaType })).data, PIXEL)
+  await talk.until(says('我去测登录'), 'the reply')
+  const { work: { id: workId } } = await talk.until(work('running'), 'the work under way')
+  // The queue hands it over a moment later.
+  await until(() => first.workers().length, 'the work reaching its engine')
+  const [worker] = first.workers()
+  assert.equal(worker.sent.length, 1)
+  assert.match(worker.sent[0].text, /测一下登录页/)
+  assert.equal((await rpc('groups/list', {})).groups[0].working, 1)
+
+  // An approval, seen from the group and answered in the chat it names.
+  worker.emit({ type: 'interaction', interaction: { id: 'i1', kind: 'approval', toolName: 'bash', reason: '运行测试' } })
+  const { attention } = await talk.until(event => event.type === 'attention' && event.attention, 'what the user is asked')
+  assert.equal(attention.interactions[0].id, 'i1')
+  const reopened = await rpc('groups/open', { groupId })
+  assert.deepEqual(reopened.work.find(row => row.id === workId).attention, attention)
+  assert.equal((await rpc('groups/list', {})).groups[0].asking, true)
+  await rpc('partners/respond', { chatId: attention.chatId, interactionId: 'i1', answer: { decision: 'allow' } })
+  await talk.until(event => event.type === 'attention' && event.attention === null, 'that nothing is asked any more')
+  assert.deepEqual(worker.answers, [['i1', { decision: 'allow' }]])
+
+  worker.emit({ type: 'message', role: 'assistant', clientId: 'r1', content: { text: '12 条全过' } })
+  worker.finish()
+  await talk.until(says('12 条全过'), 'the report')
+  // The report names 周明澈, who has nothing to add.
+  await talk.until(event => event.type === 'read' && event.read.partnerId === ming && event.read.state === 'passed', 'the other partner passing')
+  assert.equal((await rpc('groups/open', { groupId })).messages.length, 3)
+
+  // Stopped in the middle of another one.
+  await rpc('groups/send', { groupId, clientId: 'm2', text: '@林一 再测一下注册' })
+  await talk.until(event => work('running')(event) && event.work.id !== workId, 'the second work')
+  await first.partners.close()
+
+  const second = open(t, root, script)
+  second.partners.groups.recover()
+  const again = await follow(second.rpc, groupId)
+  if (!again.snapshot.messages.some(row => row.content.text?.includes('应用关掉了'))) await again.until(says('应用关掉了'), 'what became of the work')
+  const { messages, work: all } = await second.rpc('groups/open', { groupId })
+  assert.deepEqual(all.map(row => row.state).sort(), ['done', 'failed'])
+  assert.equal(messages.filter(row => row.author.kind === 'user').length, 2)
+  assert.equal(second.workers().length, 0, 'cut-off work is not done over by itself')
+  assert.deepEqual([first.warnings, second.warnings], [[], []])
+})
+
+test('the partners and projects a group has change with the settings', async t => {
+  const script = { judge: async () => '', speak: async () => '好' }
+  const { rpc, partners } = open(t, temporary(t), script)
+  const [lin, ming, xiao] = await Promise.all(['林一', '周明澈', '小满'].map(async name => (await rpc('partners/create', { name })).id))
+  const project = await rpc('projects/create', { name: '商城', partners: [lin] })
+  const { id: groupId } = await rpc('groups/create', { name: '测试', members: [lin, ming, xiao], projectId: project.id })
+  const talk = await follow(rpc, groupId)
+  const group = check => event => event.type === 'group' && check(event.group)
+  const { version } = await rpc('partners/profile', { partnerId: lin })
+  await rpc('partners/profile/update', { partnerId: lin, expectedVersion: version, name: '林一一' })
+  await talk.until(group(({ members }) => members[0].name === '林一一'), 'the new name')
+  await rpc('partners/pause', { partnerId: ming, paused: true })
+  await talk.until(group(({ members }) => members[1].resting), 'the pause')
+  await rpc('groups/send', { groupId, clientId: 'm1', text: '@周明澈 在吗' })
+  await talk.until(event => event.type === 'read' && event.read.partnerId === ming && event.read.state === 'passed' && event.read.reason === '已暂停', 'a paused partner passing')
+  await rpc('partners/pause', { partnerId: ming, paused: false })
+  await talk.until(group(({ members }) => !members[1].resting), 'the return')
+  await rpc('partners/delete', { partnerId: xiao })
+  await talk.until(group(({ members }) => members.length === 2), 'the leaving')
+  await rpc('projects/delete', { projectId: project.id })
+  await talk.until(group(({ projectId }) => projectId === null), 'the end of the project')
+  await rpc('groups/avatar/upload', { groupId, mediaType: 'image/png', data: PIXEL })
+  await talk.until(group(({ avatar }) => avatar.startsWith('upload:')), 'the picture')
+  assert.equal((await rpc('groups/avatar', { groupId })).data, PIXEL)
+  assert.equal((await rpc('groups/search', { groupId, query: '在吗' })).messages.length, 1)
+  await assert.rejects(rpc('groups/work/stop', { groupId, workId: 'none' }), { code: 'not-found' })
+  await assert.rejects(rpc('groups/send', { groupId: 'none', clientId: 'x', text: 'x' }), { code: 'not-found' })
+  await assert.rejects(rpc('groups/open', { groupId, limit: 101 }), { code: 'bad-request' })
+  await rpc('groups/delete', { groupId })
+  await talk.until(event => event.type === 'deleted', 'the end').catch(error => assert.equal(error.code, 'not-found'))
+  assert.equal((await rpc('groups/list', {})).groups.length, 0)
+  assert.equal(partners.registry.get(lin).name, '林一一')
+})

@@ -31,6 +31,10 @@ const messages = {
   'connector-duplicate': '已有同名的连接器',
   'connector-hidden': '隐藏的密钥需要重新填写',
   'version-conflict': '内容在别处改过，请核对后重试',
+  'invalid-group': '群聊的设置无效，请检查名称、成员和回答方式',
+  'not-member': '这位伙伴不在群里',
+  'group-work': '这是群里交办的工作，请到群里处理',
+  'plan-changed': '计划已经更新或已经批准，请看最新一版',
   'host-closed': '运行服务已关闭',
   'invalid-argument': '请求参数无效',
   'unsupported-operation': '当前版本不支持该操作',
@@ -100,6 +104,12 @@ const queued = { ...chat, inputId: id }
 const model = { provider: id, model: id }
 // A partner that does not exist yet has no chat; what it can be given is read for the engine named.
 const chosenOrNew = (required, optional) => value => shape({ ...chat, ...required }, optional)(value) || shape({ engine, ...required })(value)
+const group = { groupId: id }
+const groupSettings = {
+  name: value => text(value) && value.length <= 255, avatar: value => text(value) && value.length <= 512,
+  answers: value => ['all', 'mentioned', 'one'].includes(value), answererId: value => value === null || id(value),
+  waitMinutes: value => [0, 1, 2, 5].includes(value), maxSpeakers: value => positive(value) && value <= 8, projectId: value => value === null || id(value),
+}
 const owner = { ...chat, workspaceId: id }
 const terminal = { ...owner, terminalId: id }
 const providerName = value => id(value) && /^[a-z][a-z0-9-]{0,47}$/.test(value) && !Object.hasOwn(Object.prototype, value)
@@ -229,6 +239,23 @@ const validators = {
   'partners/engines/pi': empty,
   'partners/engines/pi/start': shape({ task: value => value === 'install' || value === 'update' }),
   'partners/engines/pi/cancel': empty,
+  'groups/list': empty,
+  'groups/create': shape({ members: list(id) }, groupSettings),
+  'groups/open': shape(group, { beforeSeq: positive, limit: value => positive(value) && value <= 100 }),
+  'groups/events': shape({ ...group, cursor: shape({ epoch: id, seq: count }) }),
+  'groups/send': message({ ...group, clientId: id }),
+  'groups/stop': shape(group),
+  'groups/continue': shape(group),
+  'groups/work/stop': shape({ ...group, workId: id }),
+  'groups/update': shape(group, { members: list(id), ...groupSettings }),
+  'groups/delete': shape(group),
+  'groups/avatar': shape(group),
+  'groups/avatar/upload': shape({ ...group, data, mediaType }),
+  'groups/read/wrong': shape({ ...group, messageId: id, partnerId: id, wrong: booleanFlag }),
+  'groups/search': shape(group, { query: value => text(value) && value.length <= 512, kind: value => ['text', 'image', 'video', 'link', 'file'].includes(value), beforeSeq: positive, limit: value => positive(value) && value <= 100 }),
+  'groups/around': shape({ ...group, messageId: id }),
+  'groups/attachment': shape({ ...group, id: attachmentId, mediaType }),
+  'groups/file': shape({ ...group, id: attachmentId }),
   'projects/list': shape({}, { archived: booleanFlag }),
   'projects/create': shape({ name: id }, { folders: list(value => text(value) && value.length > 0 && !value.includes('\0'), 16), partners: list(id) }),
   'projects/update': shape({ projectId: id }, {

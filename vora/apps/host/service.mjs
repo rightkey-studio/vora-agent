@@ -132,6 +132,15 @@ export async function createService({ ctx, home, runtime, emit = () => {}, onInt
       emit({ type: 'partners.changed' })
     }, 200)
   })
+  let groupsTimer = null
+  const stopGroups = partners.groups.coordinator.observe((groupId, event) => {
+    emit({ type: 'group-changed', groupId, kind: event.type })
+    if (groupsTimer) return
+    groupsTimer = setTimeout(() => {
+      groupsTimer = null
+      emit({ type: 'groups.changed' })
+    }, 200)
+  })
   function watch(chatId) {
     if (subscriptions.has(chatId)) return
     const stop = conductor.subscribe(chatId, event => {
@@ -260,6 +269,9 @@ export async function createService({ ctx, home, runtime, emit = () => {}, onInt
     return operation === 'partners/chat' || operation === 'partners/events' ? displayChat(reply) : reply
   }
 
+  // Everything the partners work with is in place, and nothing new was said yet.
+  partners.groups.recover()
+
   return {
     async request(operation, payload, signal) {
       validate(operation, payload)
@@ -290,6 +302,8 @@ export async function createService({ ctx, home, runtime, emit = () => {}, onInt
       stopAccount()
       stopMcp()
       stopRoster()
+      stopGroups()
+      clearTimeout(groupsTimer)
       stopKeeping()
       clearTimeout(rosterTimer)
       for (const unsubscribe of subscriptions.values()) unsubscribe()

@@ -116,6 +116,9 @@ export class GroupStore {
     return this.db.all('SELECT group_id FROM group_members WHERE partner_id = ? AND left_at IS NULL ORDER BY group_id', partnerId).map(row => row.group_id)
   }
 
+  /** The groups whose work goes to a project. */
+  groupsOn(projectId) { return this.db.all('SELECT id FROM groups WHERE project_id = ? ORDER BY id', projectId).map(row => row.id) }
+
   /**
    * @param {{ members: string[], name?: string, avatar?: string, answers?: string, answererId?: string | null, waitMinutes?: number, maxSpeakers?: number, projectId?: string | null }} choices -
    *   without a name it is called by its members'.
