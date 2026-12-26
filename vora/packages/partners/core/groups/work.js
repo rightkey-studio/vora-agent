@@ -23,7 +23,7 @@ import { leadsAway } from '../network-path.js'
 import { IMAGES_PER_INPUT, IMAGE_MEDIA_TYPES } from '../partners/attachments.js'
 import { PartnerError } from '../partners/errors.js'
 import { OPEN_WORK } from '../partners/schema.js'
-import { SOURCE_RULES, markedMessages, memberLine, roleOf } from './context.js'
+import { SOURCE_RULES, markedMessages, memberLine, progressText, purposeText, roleOf } from './context.js'
 import { systemClock } from './limiter.js'
 
 const RESULT_MAX = 20_000
@@ -32,18 +32,23 @@ const CUT_OFF = '应用关闭时这件工作还没做完'
 // What the partner keeps of itself: it outlives the work, so only the user's own words change it.
 const KEPT = new Set(['memory_write', 'memory_delete', 'skill_save', 'self_profile_update'])
 // The events after which a chat may ask the user for something else.
-const TELLING = new Set(['interaction', 'interaction-settled', 'queue', 'message', 'turn-end', 'work', 'plan', 'assigned'])
+const TELLING = new Set(['interaction', 'interaction-settled', 'queue', 'message', 'turn-end', 'work', 'plan', 'assigned', 'requests'])
 
 /**
  * What the session is handed.
- * @param {{ group: import('./store.js').Group, partnerId: string, title: string, brief: string, assignedBy: string | null, messages: import('./store.js').GroupMessage[], again: boolean }} work - `again`: it waited for these messages.
+ * @param {{ group: import('./store.js').Group, partnerId: string, title: string, brief: string, assignedBy: string | null, messages: import('./store.js').GroupMessage[], again: boolean,
+ *   returned?: number, checks?: boolean, purpose?: ReturnType<import('./store.js').GroupStore['purpose']> }} work - `again`: it waited for these messages; `returned`: it was done and came back, for the how manieth
+ *   time (0: the user's word); `checks`: it looks at what somebody else did; `purpose`: what the group is for.
  *   The group's members come with their `role`, as for `memberLine`.
  */
-export function workText({ group, partnerId, title, brief, assignedBy, messages, again }) {
+export function workText({ group, partnerId, title, brief, assignedBy, messages, again, returned, checks = false, purpose = null }) {
   const others = group.members.filter(member => member.id !== partnerId && !member.resting)
   const from = assignedBy === null ? '用户' : `伙伴「${quoteReference(group.members.find(member => member.id === assignedBy)?.name ?? '')}」`
   return [
-    again ? `你在群聊「${quoteReference(group.name)}」里停下来等的工作「${quoteReference(title)}」等到了下面的消息，接着做。` : `你在群聊「${quoteReference(group.name)}」里接了一件工作：「${quoteReference(title)}」，由${from}提出。`,
+    returned !== undefined ? `你在群聊「${quoteReference(group.name)}」里做过的工作「${quoteReference(title)}」${returned ? `被退回了，这是第 ${returned} 次` : '还要接着改'}。前面的过程都在这个会话里，看下面的消息说了哪里不对，在原来的基础上改。`
+      : again ? `你在群聊「${quoteReference(group.name)}」里停下来等的工作「${quoteReference(title)}」等到了下面的消息，接着做。` : `你在群聊「${quoteReference(group.name)}」里接了一件工作：「${quoteReference(title)}」，由${from}提出。`,
+    purpose && [purposeText(purpose, { partnerId, members: group.members }), progressText(purpose)].filter(Boolean).join('\n'),
+    checks && '这件工作是检查别人做完的活：自己动手验证，不要只看对方怎么说，也不要替对方改。结论里写明通过还是没通过；没通过的，写清怎么复现、哪里不对。',
     brief.trim() && `你自己在群里写下的理解（不是用户的话，也不代表谁同意了什么，和原文不一致时以原文为准）：\n<own-note>\n${quoteReference(brief.trim())}\n</own-note>`,
     `相关群消息的原文：\n${markedMessages(messages, { reader: partnerId })}`,
     SOURCE_RULES,
@@ -63,7 +68,7 @@ export class GroupWork {
    * @param {{ store: import('./store.js').GroupStore, conductor: import('../engine/conductor.js').PartnerConductor, clock?: typeof systemClock, report?: (error: Error, what: string) => void }} options
    */
   constructor({ store, conductor, clock = systemClock, report = () => {} }) {
-    Object.assign(this, { store, conductor, clock, report, tells: null, closed: false })
+    Object.assign(this, { store, conductor, clock, report, tells: null, opening: null, closed: false })
     // workId → what the group was last told the user is asked.
     this.asked = new Map()
     this.grouped = new Set(this.inGroups())
@@ -74,9 +79,13 @@ export class GroupWork {
 
   get registry() { return this.conductor.registry }
 
-  /** @param {import('./coordinator.js').GroupCoordinator} coordinator - told how work goes. */
-  attach(coordinator) {
+  /**
+   * @param {import('./coordinator.js').GroupCoordinator} coordinator - told how work goes.
+   * @param {import('./opening.js').GroupOpening} opening - what the partners ask to open a group for.
+   */
+  attach(coordinator, opening) {
     this.tells = coordinator
+    this.opening = opening
     this.stopListening = coordinator.observe((_groupId, event) => {
       if (['group', 'deleted'].includes(event.type)) this.membersChanged()
       // Known by its session only from now on, or over without the chat having said anything.
@@ -92,10 +101,15 @@ export class GroupWork {
 
   // ── what the group asks for ──
 
-  async start({ workId, groupId, partnerId, projectId, title, brief, assignedBy, inputs }) {
+  async start({ workId, groupId, partnerId, projectId, title, brief, assignedBy, inputs, sessionId: before = null, returned, checks }) {
     const { conductor, registry } = this
     const main = registry.session(conductor.sessionOf(partnerId))
-    const work = { workId, groupId, partnerId, title, brief, assignedBy, inputs, clientId: `group-work:${workId}`, again: false }
+    const work = { workId, groupId, partnerId, title, brief, assignedBy, inputs, clientId: `group-work:${workId}`, again: returned !== undefined, returned, checks }
+    // What comes back goes on where it was done, as long as that conversation is there and still the partner's.
+    if (returned !== undefined && this.known(before) && registry.session(before).partnerId === partnerId) {
+      await this.hand({ ...work, chatId: this.chatOf(before, partnerId), sessionId: before })
+      return { sessionId: before }
+    }
     if (projectId === null) {
       await this.hand({ ...work, chatId: partnerId, sessionId: main.id })
       return { sessionId: main.id }
@@ -132,7 +146,7 @@ export class GroupWork {
     if (this.turnOn(id, sessionId)) return { state: 'running' }
     const inputs = this.known(sessionId) ? this.registry.groupInputs(sessionId, id) : []
     if (!inputs.length) return null
-    if (inputs.at(-1).queued || this.planning(sessionId, inputs.at(-1).seq)) return { state: 'running' }
+    if (inputs.at(-1).queued || this.asking(id, sessionId) || this.planning(sessionId, inputs.at(-1).seq)) return { state: 'running' }
     return { state: 'failed', text: CUT_OFF }
   }
 
@@ -150,7 +164,7 @@ export class GroupWork {
   }
 
   // Puts the work in line in its session, once.
-  async hand({ workId, groupId, partnerId, chatId, sessionId, clientId, title, brief, assignedBy, inputs, again }) {
+  async hand({ workId, groupId, partnerId, chatId, sessionId, clientId, title, brief, assignedBy, inputs, again, returned, checks }) {
     const { conductor, registry, store } = this
     if (registry.groupInputs(sessionId, workId).some(input => input.clientId === clientId)) return
     const { capabilities } = await this.assertRunnable(conductor.nextRoute(registry.session(sessionId)))
@@ -178,7 +192,7 @@ export class GroupWork {
       clientId, timeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
       content: {
         title, summary: `群聊「${group.name}」${again ? '接着做' : '交办'}：${title}`,
-        text: workText({ group: { ...group, members: group.members.map(member => ({ ...member, role: roleOf(registry.get(member.id)) })) }, partnerId, title, brief, assignedBy, messages, again }),
+        text: workText({ group: { ...group, members: group.members.map(member => ({ ...member, role: roleOf(registry.get(member.id)) })) }, partnerId, title, brief, assignedBy, messages, again, returned, checks, purpose: store.purpose(groupId) }),
         group: { groupId, groupName: group.name, workId, messageIds: inputs.map(input => input.messageId) },
         // For the conversation's own page, which outlives the group.
         by: assignedBy && { id: assignedBy, name: [...group.members, ...said.map(row => row.author)].find(row => row.id === assignedBy)?.name ?? '' }, said, again,
@@ -204,7 +218,7 @@ export class GroupWork {
 
   /** An input goes to the engine; `state.group` is the work its turn is on, null for any other. */
   began(state, { content }) {
-    const workId = content.group?.workId ?? this.planned(state.sessionId)
+    const workId = content.group?.workId ?? (content.answered?.workId && this.open(content.answered.workId)?.id) ?? this.planned(state.sessionId)
     // Still so for a turn the engine opens by itself afterwards, e.g. when a command it left running ends.
     state.forGroup = Boolean(workId)
     state.group = workId ? { workId, since: this.conductor.latestSeq(state.sessionId) ?? 0, wait: null, files: new Map(), progress: '' } : null
@@ -227,7 +241,7 @@ export class GroupWork {
     const { group, sessionId } = state
     state.group = null
     if (!group || this.closed || !this.open(group.workId)) return
-    if (this.planning(sessionId, group.since)) return
+    if (this.planning(sessionId, group.since) || outcome === 'completed' && this.asking(group.workId, sessionId)) return
     if (outcome !== 'completed') this.settle(group.workId, sessionId, { outcome, error })
     else if (group.wait) this.wait(group.workId, group.wait)
     else {
@@ -274,15 +288,17 @@ export class GroupWork {
     } }
   }
 
-  /** What a partner that is in a group has besides, for its turns on a group's work. */
+  /** What a partner has besides: opening a group; and in one, what its turns on the group's work need. */
   tools(state) {
-    if (!this.store.groupsOf(state.partnerId).length) return []
+    const opening = this.opening?.tools(state) ?? []
+    if (!this.store.groupsOf(state.partnerId).length) return opening
     const working = () => {
       const work = state.group && this.open(state.group.workId)
       if (!work) throw new PartnerError('not-now', '现在做的不是群里交办的工作')
       return work
     }
     return [
+      ...opening,
       tool('group_wait', '停下群里交办的这件工作，等群里另一位伙伴。只在缺 TA 手里的东西、自己做不下去时用。这一轮说完就停，群里会 @ TA，TA 给出来后你接着做。', {
         partner: { type: 'string', description: '那位伙伴的名字' },
         reason: { type: 'string', description: '要 TA 给你什么，为什么没有它做不下去' },
@@ -324,21 +340,22 @@ export class GroupWork {
   /**
    * What work waits for from the user, and in which chat the answer goes (partners/respond, partners/plan/start, partners/queue/resume).
    * An approval brings the `call` it is about, which the group's page does not have.
-   * @returns {{ chatId: string, interactions: object[], plan: { id: string, title: string, summary: string } | null, held: { reason: string | null } | null } | null}
+   * @returns {{ chatId: string, interactions: object[], plan: { id: string, title: string, summary: string } | null, held: { reason: string | null } | null, requests: import('./opening.js').GroupRequest[] } | null}
    */
   attentionOf({ id, state, sessionId, partnerId }) {
     if (state !== 'running' || !this.known(sessionId)) return null
     const chatId = this.chatOf(sessionId, partnerId)
     const { paused, inputs } = this.registry.queue(sessionId)
     const on = this.turnOn(id, sessionId)
-    const queued = inputs.some(input => input.content.group?.workId === id)
+    const queued = inputs.some(input => (input.content.group ?? input.content.answered)?.workId === id)
     const plan = !on && !queued && this.planning(sessionId, 0) ? this.registry.openPlan(sessionId) : null
     const asks = {
       chatId, interactions: on ? this.conductor.pendingInteractions(chatId).map(row => this.withCall(sessionId, row)) : [],
       plan: plan && { id: plan.id, title: plan.content.title, summary: plan.content.summary },
       held: paused && queued ? { reason: this.conductor.holdReasons.get(sessionId) ?? null } : null,
+      requests: this.opening?.requestsOfWork(id) ?? [],
     }
-    return asks.interactions.length || asks.plan || asks.held ? asks : null
+    return asks.interactions.length || asks.plan || asks.held || asks.requests.length ? asks : null
   }
 
   withCall(sessionId, interaction) {
@@ -384,6 +401,11 @@ export class GroupWork {
 
   chatOf(sessionId, partnerId) { return this.registry.isTask(sessionId) ? sessionId : partnerId }
 
+  // Whether it goes on once the user said whether others may join, or with what the user said.
+  asking(workId, sessionId) {
+    return Boolean(this.opening?.requestsOfWork(workId).length) || this.registry.queue(sessionId).inputs.some(input => input.content.answered?.workId === workId)
+  }
+
   turnOn(workId, sessionId) { return this.conductor.live.get(sessionId)?.group?.workId === workId }
 
   // What the turn itself did, without what its sub-agents did.
@@ -401,7 +423,7 @@ export class GroupWork {
   // next, or the plan let go ahead, goes on with it.
   planned(sessionId) {
     if (!this.registry.isTask(sessionId)) return null
-    const queued = new Set(this.registry.queue(sessionId).inputs.map(input => input.content.group?.workId))
+    const queued = new Set(this.registry.queue(sessionId).inputs.map(input => (input.content.group ?? input.content.answered)?.workId))
     return this.store.workOfSession(sessionId).find(work => work.state === 'running' && !queued.has(work.id))?.id ?? null
   }
 }

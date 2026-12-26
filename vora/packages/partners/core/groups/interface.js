@@ -26,6 +26,9 @@
  * @property {SourcedInput[]} inputs - with `answer`, what it answers, oldest first; they are answered together.
  * @property {object | null} work - with `report` and `waiting`: the work (GroupStore.getWork).
  * @property {object[]} openWork - what the partner is doing for this group.
+ * @property {ReturnType<import('./store.js').GroupStore['purpose']>} [purpose] - what the group was opened for; it, `finished` and `review` come only with a group that has a goal.
+ * @property {{ task: object, work: object }[]} [finished] - what the partner did for it before and may go on with, numbered after `openWork`.
+ * @property {{ task: object, work: object }[]} [review] - what others handed in and the partner is to look at.
  * @property {string[]} continued - ids of its work that these messages have the host take up again: the partner starts nothing for it.
  * @property {AbortSignal} signal - aborted when the user stops it, the partner leaves or the app closes.
  * @property {() => void} alive - call at any sign of the model working; without one for long enough the request counts as failed.
@@ -41,8 +44,10 @@
  * @property {object[]} [files] - the same, or `{ path, name }`.
  * @property {string} [reason]
  * @property {string} [quoteId] - which of the messages it answers to show above a late answer; without it the last.
- * @property {{ title: string, brief: string, projectId?: string, continues?: string }} [work] - with `answer` only: work it begins once this is sent. `brief` is the partner's
- *   own account of it, and nobody's permission. `projectId` is where, for a group with several projects. `continues` names work of its own that waits, to take up again instead.
+ * @property {{ title: string, brief: string, projectId?: string, continues?: string, checks?: string }} [work] - with `answer` only: work it begins once this is sent. `brief` is the partner's
+ *   own account of it, and nobody's permission. `projectId` is where, for a group with several projects. `continues` names work of its own that waits, or that
+ *   came back, to take up again instead. `checks` names the task of `review` it looks at.
+ * @property {{ taskId: string, passed: boolean, problem: string }[]} [reviews] - what it says of the tasks of `review`; those that did not pass go back to where they were done.
  */
 
 /**
@@ -71,6 +76,9 @@
  * @property {string} brief - what the partner itself wrote about it.
  * @property {string | null} assignedBy - the partner who asked for it; null when the user did.
  * @property {SourcedInput[]} inputs - the messages that asked for it, word for word.
+ * @property {number} [returned] - it was done and came back, for the how manieth time (0: on the user's word); it goes on in `sessionId` while that is there.
+ * @property {string | null} [sessionId]
+ * @property {boolean} [checks] - it looks at what another partner did.
  */
 
 /**
