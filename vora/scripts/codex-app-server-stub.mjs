@@ -109,6 +109,7 @@ async function disconnectMcp(threadId) {
 let threads = 0
 let turns = 0
 let serverRequests = 0
+let subTurns = 0
 // The running turn: { threadId, turnId, steered, interrupted }.
 let active = null
 // Turns accepted without an answer to turn/start, and the orphans they became
@@ -142,8 +143,20 @@ const reply = (turn, itemId, text) => {
   item('completed', turn, { type: 'agentMessage', id: itemId, text, phase: 'final_answer' })
 }
 
+// A turn of a sub-agent's own thread.
+function subAgent(root, threadId) {
+  const turn = { threadId, turnId: `turn-${threadId}-${++subTurns}` }
+  notify('turn/started', { threadId, turn: { id: turn.turnId, rootTurnId: root.turnId, status: 'inProgress', items: [], error: null } })
+  return turn
+}
+
 const TURN_SCRIPTS = {
   // Every kind of work: thinking, commentary, an approved command, a question, an answer, usage, a retried error.
+  plan(turn) {
+    item('started', turn, { type: 'plan', id: `plan-${turn.turnId}`, text: '' })
+    item('completed', turn, { type: 'plan', id: `plan-${turn.turnId}`, text: '# 加英文问候\n\n加一个函数。\n\n1. 改 greet.js' })
+    complete(turn, 'completed')
+  },
   async full(turn) {
     notify('item/reasoning/summaryPartAdded', { threadId: turn.threadId, turnId: turn.turnId, itemId: 'rs-1', summaryIndex: 0 })
     notify('item/reasoning/summaryTextDelta', { threadId: turn.threadId, turnId: turn.turnId, itemId: 'rs-1', summaryIndex: 0, delta: '先看看' })
@@ -196,6 +209,42 @@ const TURN_SCRIPTS = {
     notify('thread/compacted', { threadId: turn.threadId, turnId: turn.turnId })
     reply(turn, `msg-ac-${turn.turnId}`, '压缩以后接着答')
     complete(turn, 'completed')
+  },
+  // Two sub-agents, one named by each of Codex's two items: the first asks and sends off one of its own, the second fails.
+  // The partner speaks while they work, and is done before them.
+  async 'sub-agents'(turn) {
+    const collab = value => ({ type: 'collabAgentToolCall', senderThreadId: turn.threadId, receiverThreadIds: [], prompt: null, model: null, agentsStates: {}, ...value })
+    item('started', turn, collab({ id: 'sp-1', tool: 'spawnAgent', status: 'inProgress', prompt: '查日期\n只报结果' }))
+    item('completed', turn, collab({ id: 'sp-1', tool: 'spawnAgent', status: 'completed', prompt: '查日期\n只报结果', model: 'hx-sub', receiverThreadIds: ['sub-1'] }))
+    const first = subAgent(turn, 'sub-1')
+    item('completed', turn, { type: 'subAgentActivity', id: 'sp-2', kind: 'started', agentThreadId: 'sub-2', agentPath: '/root/reader', model: 'hx-sub' })
+    const second = subAgent(turn, 'sub-2')
+    item('completed', turn, collab({ id: 'sp-3', tool: 'spawnAgent', status: 'failed', prompt: '起不来' }))
+    reply(turn, 'msg-sa', '派出去了')
+    item('started', turn, collab({ id: 'wait-1', tool: 'wait', status: 'inProgress' }))
+    reply(first, 'sub-msg-1', '我来查')
+    const command = { type: 'commandExecution', id: 'sub-cmd', command: 'date', status: 'inProgress' }
+    item('started', first, command)
+    const approval = await ask('item/commandExecution/requestApproval', { threadId: 'sub-1', turnId: first.turnId, itemId: 'sub-cmd', command: 'date' })
+    record({ subAgentApproval: approval })
+    item('completed', first, { ...command, status: 'completed', aggregatedOutput: '今天', exitCode: 0 })
+    item('completed', first, collab({ id: 'sp-4', senderThreadId: 'sub-1', tool: 'spawnAgent', status: 'completed', prompt: '再查一遍', receiverThreadIds: ['sub-3'] }))
+    const nested = subAgent(turn, 'sub-3')
+    reply(nested, 'sub-msg-3', '没错')
+    complete(nested, 'completed')
+    complete(second, 'failed', { message: '子任务出错', codexErrorInfo: null })
+    reply(turn, 'msg-sb', '等它们')
+    complete(turn, 'completed')
+    await pause(60)
+    reply(first, 'sub-msg-2', '今天')
+    complete(first, 'completed')
+  },
+  // A sub-agent waits for an approval while the partner does, and one more starts after the stop.
+  async 'hang-sub-agent'(turn) {
+    item('completed', turn, { type: 'subAgentActivity', id: 'sp-h', kind: 'started', agentThreadId: 'sub-h', agentPath: '/root/slow' })
+    const slow = subAgent(turn, 'sub-h')
+    record({ subAgentStopped: await ask('item/commandExecution/requestApproval', { threadId: 'sub-h', turnId: slow.turnId, itemId: 'sub-h-cmd', command: 'sleep 9' }) })
+    record({ lateSubAgent: subAgent(turn, 'sub-h').turnId })
   },
   // Writes part of a reply, then waits for a stop.
   async hang(turn) {

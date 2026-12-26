@@ -88,6 +88,10 @@ button.context-head:hover { background:var(--vora-overlay) }
   flex:1; min-height:0; width:100%; overflow:auto; margin:0; padding:12px 16px; white-space:pre;
   border:none; border-top:1px solid var(--vora-line); border-radius:0; resize:none; user-select:text;
 }
+.workspace-markdown { flex:1; min-height:0; border-top:1px solid var(--vora-line) }
+.workspace-markdown .vora-scroll-view > div { display:block !important; min-width:0 !important }
+.workspace-markdown .vora-scroll-view > div > div { max-width:760px; margin:0 auto; padding:16px 24px 40px }
+.workspace-markdown .pc-assistant { width:auto }
 .workspace-editor[data-marked] { background:linear-gradient(var(--vora-selected),var(--vora-selected)) 0 var(--line) / 100% 20px no-repeat local }
 .project-terminal { position:relative; padding:12px 8px 10px 14px; color:var(--vora-ink); font-size:var(--vora-text) }
 .terminal-screen { flex:1; min-height:0; min-width:0; overflow:hidden }

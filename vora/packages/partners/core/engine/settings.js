@@ -394,6 +394,21 @@ export class PartnerSettings {
     return { ...view, permissionModes: await this.permissionModes(view.route) }
   }
 
+  // Whether the user's own conversation is planning, and whether the engine its next input goes to can. A partner's chat
+  // has no plan mode.
+  plan(chatId) {
+    const { route } = this.routeView(chatId)
+    return { on: Boolean(route.plan), engine: route.engine, supported: this.conductor.engines.get(route.engine)?.capabilities.plan ?? false }
+  }
+
+  async setPlan(chatId, on) {
+    if (!this.registry.isTask(chatId)) throw new PartnerError('plan-unsupported', '伙伴的对话没有计划模式')
+    const { on: current, supported } = this.plan(chatId)
+    if (on && !supported) throw new PartnerError('plan-unsupported', '当前引擎没有计划模式')
+    if (on !== current) await this.conductor.changeRoute(chatId, { ...this.routeView(chatId).route, plan: on })
+    return this.plan(chatId)
+  }
+
   async setWorkMode(partnerId, preset) {
     const { route, engine } = this.engineOf(partnerId)
     if (!(await engine.workModes()).some(row => row.id === preset)) throw new PartnerError('invalid-route', '这种工作方式当前不可用')

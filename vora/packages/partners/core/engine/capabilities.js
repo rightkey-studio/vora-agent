@@ -84,5 +84,6 @@ export function withMemory(capabilities, enabled) {
 
 /** A route as the conductor stores it: only the fields an engine reads. */
 export function storedRoute(route) {
-  return cleanRoute(route)
+  const kept = cleanRoute(route)
+  return kept && typeof route.plan === 'boolean' ? { ...kept, plan: route.plan } : kept
 }

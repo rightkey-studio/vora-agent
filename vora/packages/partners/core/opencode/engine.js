@@ -13,19 +13,26 @@
 //   `_session/steering`, and nothing says when the model reads it: a reply or a
 //   call of a later step does. One still unread when the prompt returns stays
 //   queued, so the turn goes on with another prompt.
-// - A background command or sub-agent outlives the turn, and when it ends the
-//   model speaks again with no prompt open. That is a turn of its own here.
+// - A background command outlives the turn, and when it ends the model speaks
+//   again with no prompt open. That is a turn of its own here.
+// - Sub-agents always work in the background too, and a stop does not reach
+//   them. The turn goes on until they are done and the model has read what they
+//   came back with, and stopping it ends the process they run in.
 // - Its permissions are rules, last match first; what a rule asks comes here.
 // - An instructions file is read again before each request, and survives a
 //   compaction, so what a partner is told is a file kept current.
 // - It would read a prompt's leading `/word` as a command; every turn here
 //   opens with the clock, so a user's `/word` stays words.
+// - Its plan mode is another of its agents, whose plan is a reply like any
+//   other. A tool of ours has it handed over instead (seen on 2.6.7: called for
+//   a plan every time, never for a question or small talk).
 
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { AcpClient, initializeAcp } from '../acp/client.js'
 import { AcpSession, optionOf } from '../acp/session.js'
+import { isWork } from '../acp/translator.js'
 import { EngineError } from '../engine/interface.js'
 import { PARTNER_MCP_SERVER } from '../engine/partner-mcp.js'
 import { PERMISSION_ASK, PERMISSION_FULL } from '../engine/permissions.js'
@@ -38,7 +45,8 @@ import { clockText, partnerInstructions } from '../engine/turn-input.js'
 import { writeTextAtomic } from '../partners/files.js'
 import { OPENCODE_MINIMUM_VERSION, opencodeEnv } from './cli.js'
 import { OpencodeService } from './service.js'
-import { OpencodeTranslator, backgroundShell, classifyOpencodeError, isPartnerTool } from './translator.js'
+import { OpencodeSubAgents } from './sub-agents.js'
+import { OpencodeTranslator, PRESENT_PLAN, backgroundShell, classifyOpencodeError, isPartnerTool } from './translator.js'
 
 export const OPENCODE_ENGINE_ID = 'opencode'
 /** The user's OpenCode; each provider connected in it is a source of its own. */
@@ -72,6 +80,10 @@ const NATIVE_TOOLS = Object.freeze([
   { name: 'subagent', description: '把一件事交给子代理。' },
 ])
 
+const PLAN_MODE = 'plan'
+const WORK_MODE = 'build'
+const PLAN_NOTE = `现在是计划模式：可以查看和提问，不要改动任何东西。计划写完整后，必须调用 ${PARTNER_MCP_SERVER}_${PRESENT_PLAN} 交给用户，不要把计划写在回复里；还在提问或闲聊时不要调用。`
+
 const toolNames = tools => tools.map(tool => tool.name).sort().join('\n')
 const isMissing = error => /session not found|does not belong to cwd/i.test(error?.message ?? '')
 const rule = (action, effect) => ({ action, resource: '*', effect })
@@ -104,15 +116,17 @@ class OpencodeSession extends AcpSession {
     this.client = null
     this.instructionsPath = join(engine.dataDir, INSTRUCTIONS, `${randomUUID()}.md`)
     this.instructions = null
-    this.config = { model: null, effort: null }
+    this.config = { model: null, effort: null, mode: null }
     // The folders beyond the working directory it was opened with.
     this.roots = []
     // Whether its tools, folders or setup changed since it was opened.
     this.outdated = false
-    // When each command left running in the background was, and the sub-agents at work.
+    // When each command left running in the background was.
     this.shells = []
-    this.children = new Set()
-    this.childEnded = false
+    this.agents = null
+    // Whether a sub-agent ended with no turn to tell it in, and the message the model was writing when the last one did.
+    this.agentEnded = false
+    this.overtaken = null
     // The step the model is at: the ID of its last message, and whether a call of it has returned.
     this.step = { messageId: null, returned: false }
     // Inputs handed to the running turn and not read yet.
@@ -121,13 +135,46 @@ class OpencodeSession extends AcpSession {
 
   get background() {
     this.shells = this.shells.filter(at => Date.now() - at < this.timeouts.background)
-    return this.children.size > 0 || this.shells.length > 0
+    return Boolean(this.agents?.working) || this.shells.length > 0
   }
+
+  get working() { return super.working || this.agents.working }
 
   get stale() { return this.loaded && this.outdated }
 
   ownsCall(call) { return isPartnerTool(call) }
-  isOwnCall(call) { return !call._meta?.[CHILD_SESSION] }
+
+  agentOf(call) {
+    const child = call._meta?.[CHILD_SESSION]
+    return child ? this.agents.runOf(child.id) ?? { translator: null, label: child.title ?? '' } : null
+  }
+
+  // The partner's tools, and the one a plan is handed over with once plan mode was on: OpenCode takes a session's tools
+  // only when it opens it, so that one stays when plan mode goes off.
+  tools() {
+    return [...(this.spec.tools?.() ?? []), ...(this.spec.currentRoute().plan === undefined ? [] : [this.presentPlan()])]
+  }
+
+  presentPlan() {
+    return {
+      name: PRESENT_PLAN,
+      description: '计划模式里，计划写完整后用它交给用户过目。还在提问、讨论或闲聊时不要调用；不在计划模式时不要调用。',
+      parameters: {
+        type: 'object', additionalProperties: false, required: ['title', 'plan'],
+        properties: { title: { type: 'string', description: '计划的标题，一句短语。' }, plan: { type: 'string', description: '完整的计划，Markdown 格式，用用户的语言写。开头用一小段话说明要做什么，再写步骤。' } },
+      },
+      output: { type: 'object', properties: { shown: { type: 'boolean' }, note: { type: 'string' } } },
+      execute: async ({ title, plan }) => {
+        const { turn } = this
+        if (!turn?.plan) throw new EngineError('no-plan-mode', '计划模式已经关闭，不用交计划，直接做事')
+        if (typeof plan !== 'string' || !plan.trim()) throw new EngineError('invalid-plan', '计划是空的')
+        turn.presented = /^\s*#\s/.test(plan) || !title ? plan : `# ${title}\n\n${plan}`
+        return { shown: true, note: '计划已经展示给用户，由用户决定是否开始。到这里结束这一轮，不要复述计划。' }
+      },
+    }
+  }
+
+  planOf({ presented = null }) { return presented }
 
   // ── the native session ─────────────────────────────────────────────────────
 
@@ -136,7 +183,7 @@ class OpencodeSession extends AcpSession {
     this.outdated = false
     this.writeInstructions()
     const roots = this.spec.writableRoots()
-    const params = { cwd: this.spec.workingDir, mcpServers: this.route ? [this.route.acpServer()] : [], ...(roots.length ? { additionalDirectories: roots } : {}) }
+    const params = { cwd: this.spec.workingDir, mcpServers: this.route?.tools.size ? [this.route.acpServer()] : [], ...(roots.length ? { additionalDirectories: roots } : {}) }
     const config = { instructions: [this.instructionsPath], ...permissionRules(this.spec.chatOnly) }
     const client = new AcpClient({
       createTransport: () => createStdioTransport({ binaryPath: this.engine.binaryPath, args: ['acp'], cwd: this.engine.runDir(), env: this.engine.environment(config) }),
@@ -158,7 +205,10 @@ class OpencodeSession extends AcpSession {
     }
     this.id ??= response.sessionId
     this.readConfig(response.configOptions)
-    this.translator ??= new OpencodeTranslator({ sessionId: this.id, emit: event => this.emit(event), model: () => this.config.model })
+    const emit = event => this.emit(event)
+    const translate = (write, model) => new OpencodeTranslator({ sessionId: this.id, emit: write, model, onDelegated: call => this.agents.delegated(call) })
+    this.translator ??= translate(emit, () => this.config.model)
+    this.agents ??= new OpencodeSubAgents({ emit, translate: write => translate(write, () => null) })
     this.roots = roots
     this.loaded = true
     this.awaitIdle()
@@ -177,14 +227,24 @@ class OpencodeSession extends AcpSession {
     if (!options) return
     this.config.model = optionOf(options, 'model')?.currentValue ?? this.config.model
     this.config.effort = optionOf(options, 'effort')?.currentValue ?? null
+    this.config.mode = optionOf(options, 'mode')?.currentValue ?? null
   }
 
   async load() {
     clearTimeout(this.idleTimer)
     await this.releasing
+    await this.syncTools()
     if (this.loaded && !this.outdated) return
     await this.release()
     await this.attach(this.id)
+  }
+
+  async syncTools() {
+    const tools = this.tools()
+    if (toolNames(tools) === toolNames([...this.route?.tools.values() ?? []])) return
+    if (this.route) this.route.setTools(tools)
+    else this.route = await this.engine.tools.mount(tools, () => this.currentTurn())
+    this.outdated = true
   }
 
   // Ends the session's process; the session stays in OpenCode's records and is resumed by its ID.
@@ -210,13 +270,13 @@ class OpencodeSession extends AcpSession {
 
   forgetWork() {
     this.translator?.dropCalls()
+    this.agents?.drop()
     this.shells = []
-    this.children.clear()
-    this.childEnded = false
+    this.agentEnded = false
   }
 
-  // The model and effort of the route, set where they differ. Permissions are answered here, by the route as it is.
-  async configure() {
+  // The model, effort and mode of the route, set where they differ. Permissions are answered here, by the route as it is.
+  async configure(turn) {
     this.writeInstructions()
     const { model, effort } = await this.engine.runningRoute(this.spec.currentRoute())
     const set = async (configId, value) => {
@@ -230,9 +290,15 @@ class OpencodeSession extends AcpSession {
       })
     }
     if (effort && effort !== this.config.effort) await set('effort', effort)
+    if (turn.plan && this.config.mode !== PLAN_MODE) {
+      if (this.config.mode === null) throw new EngineError('plan-unavailable', '这个版本的 OpenCode 没有计划模式')
+      await set('mode', PLAN_MODE)
+    } else if (!turn.plan && this.config.mode === PLAN_MODE) await set('mode', WORK_MODE)
   }
 
   // ── turns ──────────────────────────────────────────────────────────────────
+
+  preamble({ plan }) { return plan ? [textBlock(PLAN_NOTE)] : [] }
 
   prompt(turn, blocks) {
     this.history = true
@@ -249,7 +315,19 @@ class OpencodeSession extends AcpSession {
     const queued = this.unread.length > 0
     this.readSteers()
     if (queued && stopReason !== 'cancelled' && !turn.interruptRequested) this.prompt(turn, [textBlock(clockText())])
-    else this.finishTurn(turn, stopReason)
+    else if (stopReason === 'end_turn' && !turn.interruptRequested && this.agents.unfinished) {
+      // From here on the model speaks by itself, each time a sub-agent is done.
+      turn.kind = 'wake'
+      this.keepWake()
+    } else this.finishTurn(turn, stopReason)
+  }
+
+  endTurn(turn, outcome, error, fault) {
+    if (this.turn === turn && this.agents?.unfinished) {
+      if (outcome === 'completed') this.agents.settle()
+      else void this.release()
+    }
+    super.endTurn(turn, outcome, error, fault)
   }
 
   async refused(turn, error) {
@@ -295,14 +373,15 @@ class OpencodeSession extends AcpSession {
     else this.client?.notify('session/cancel', { sessionId: this.id })
   }
 
-  // The model and effort of a turn stay what it began with; another permission mode counts from the next call on.
-  routeChanged() { return true }
+  // The model and effort of a turn stay what it began with; another permission mode counts from the next call on, and in
+  // a turn that plans, from the next turn on.
+  routeChanged() { return !this.turn?.plan }
 
   // OpenCode lists a session's MCP tools and takes its folders when it opens the session, so others need it opened
   // again. What the partner is told is written now, for the next request.
   refresh() {
     this.writeInstructions()
-    const tools = this.route && this.spec.tools()
+    const tools = this.route && this.tools()
     if (tools && toolNames(tools) !== toolNames([...this.route.tools.values()])) {
       this.route.setTools(tools)
       this.outdated = true
@@ -320,11 +399,17 @@ class OpencodeSession extends AcpSession {
     else if (method === CHILD_UPDATE) this.childUpdate(params)
   }
 
-  // A sub-agent's work shows as the call that started it; only whether it goes on matters here.
-  childUpdate({ childSessionId, type, status }) {
-    if (type !== 'status') return
-    if (status === 'created' || status === 'running') this.children.add(childSessionId)
-    else if (this.children.delete(childSessionId)) this.childEnded = true
+  childUpdate({ childSessionId, parentSessionId, type, status, update }) {
+    if (this.closed || !this.agents || this.turn?.kind === 'compaction') return
+    if (type === 'update' && update) {
+      if (backgroundShell(update)) this.shells.push(Date.now())
+      if (isWork(update)) super.wake()
+      this.agents.update(childSessionId, parentSessionId, update)
+    } else if (type === 'status' && this.agents.status(childSessionId, parentSessionId, status)) {
+      this.agentEnded = !this.turn
+      this.overtaken = this.step.messageId
+    }
+    this.keepWake()
     this.awaitIdle()
   }
 
@@ -347,13 +432,16 @@ class OpencodeSession extends AcpSession {
     return update.sessionUpdate === 'tool_call' && this.step.returned && !this.translator.working
   }
 
-  replied(update) { return update.sessionUpdate === 'agent_message_chunk' }
+  // Words it was already writing when a sub-agent ended are not yet the answer to that.
+  replied(update) {
+    return update.sessionUpdate === 'agent_message_chunk' && !this.agents.open && (!update.messageId || this.messageOf(update) !== this.overtaken)
+  }
 
   // It speaks again because a sub-agent ended or a background command did.
   wake() {
     if (!this.turn) {
-      if (!this.childEnded) this.shells.shift()
-      this.childEnded = false
+      if (!this.agentEnded) this.shells.shift()
+      this.agentEnded = false
     }
     super.wake()
   }
@@ -361,7 +449,7 @@ class OpencodeSession extends AcpSession {
   exited() {
     this.client = null
     this.shells = []
-    this.children.clear()
+    this.agents?.drop()
     if (this.turn) this.readSteers()
     super.exited()
   }
@@ -375,8 +463,7 @@ class OpencodeSession extends AcpSession {
 export class OpencodeEngine extends ProgramEngine {
   id = OPENCODE_ENGINE_ID
   source = OPENCODE_SOURCE
-  // Its sub-agents run inside a turn and show as calls; the partner system does not manage them, so they are not claimed.
-  capabilities = Object.freeze({ steer: true, imageInput: true, nativeCompaction: true, nativeSubagents: false, mcp: true })
+  capabilities = Object.freeze({ steer: true, imageInput: true, nativeCompaction: true, nativeSubagents: true, mcp: true, plan: true })
   // What is connected differs for each user, so the catalog names the quick model.
   auxiliaryDefault = null
 

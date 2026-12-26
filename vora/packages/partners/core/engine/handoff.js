@@ -89,7 +89,9 @@ function turnsOf(messages, current, nobody) {
       turns.push({ at: message.createdAt, rows: [message], speaker })
       continue
     }
-    const { work, kind } = message.content
+    const { work, kind, agent } = message.content
+    // What a sub-agent did is in the result of the call that sent it off.
+    if (agent) continue
     if (work) {
       if (!works.has(work)) works.set(work, { rows: [], speaker })
       const turn = works.get(work)
@@ -98,8 +100,9 @@ function turnsOf(messages, current, nobody) {
       Object.assign(turn, { at: message.createdAt, seq: message.seq })
       continue
     }
-    if (['agent_switch', 'thinking', 'notice'].includes(message.role)) continue
-    if (message.role === 'user' || turns.length === 0 || isVoiceCall(turns.at(-1).rows[0])) turns.push({ at: message.createdAt, rows: [], speaker })
+    const approved = message.role === 'notice' && kind === 'plan-approved'
+    if (!approved && ['agent_switch', 'thinking', 'notice'].includes(message.role)) continue
+    if (message.role === 'user' || approved || turns.length === 0 || isVoiceCall(turns.at(-1).rows[0])) turns.push({ at: message.createdAt, rows: [], speaker })
     turns.at(-1).rows.push(message)
   }
   for (const turn of works.values()) {
@@ -107,8 +110,10 @@ function turnsOf(messages, current, nobody) {
     const at = turns.findLastIndex(row => row.rows.at(-1).seq < turn.seq) + 1
     turns.splice(at, 0, turn)
   }
-  return turns.filter(turn => turn.rows.some(row => textOf(row) || row.role === 'tool_use'))
+  return turns.filter(turn => turn.rows.some(row => textOf(row) || row.role === 'tool_use' || row.role === 'notice'))
 }
+
+const PLAN_APPROVED = '用户批准了上面的计划，开始执行。'
 
 function toolLine(row) {
   if (row.role === 'tool_use') return `（调用工具 ${row.content.name ?? ''} ${clip(oneLine(String(row.content.arguments ?? '')), TOOL_LINE_MAX)}）`
@@ -121,6 +126,8 @@ function verbatim(turn) {
   const lines = []
   for (const row of turn.rows) {
     if (isVoiceCall(row)) lines.push(`### 语音通话（${stamp(row.createdAt)}）\n${textOf(row)}`)
+    else if (row.role === 'notice') lines.push(`### 用户（${stamp(row.createdAt)}）\n${PLAN_APPROVED}`)
+    else if (row.role === 'plan') lines.push(`### ${turn.speaker}给出的计划\n${textOf(row)}`)
     else if (row.role === 'user') lines.push(`### 用户（${stamp(row.createdAt)}）\n${textOf(row)}`)
     else if (row.role === 'assistant') lines.push(`### ${turn.speaker}\n${textOf(row)}`)
     else {
@@ -135,7 +142,9 @@ function digest(turn) {
   if (isVoiceCall(turn.rows[0])) return clip(`- ${stamp(turn.at)} 语音通话：${oneLine(textOf(turn.rows[0]))}`, DIGEST_LINE_MAX)
   const user = turn.rows.find(row => row.role === 'user')
   const reply = turn.rows.findLast(row => row.role === 'assistant')
-  const parts = [user ? `用户：${oneLine(textOf(user))}` : null, reply ? `${turn.speaker}：${oneLine(textOf(reply))}` : null].filter(Boolean)
+  const plan = turn.rows.findLast(row => row.role === 'plan')
+  const approved = turn.rows.some(row => row.role === 'notice')
+  const parts = [user ? `用户：${oneLine(textOf(user))}` : approved ? PLAN_APPROVED : null, plan ? `计划：${plan.content.title}` : null, reply ? `${turn.speaker}：${oneLine(textOf(reply))}` : null].filter(Boolean)
   return clip(`- ${stamp(turn.at)} ${parts.join(' → ') || '（工具操作）'}`, DIGEST_LINE_MAX)
 }
 

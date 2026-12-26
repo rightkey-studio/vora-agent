@@ -22,17 +22,17 @@ function ensureOwnedDirectory(path) {
 
   let stat = lstatSync(path)
   if (stat.isSymbolicLink() || !stat.isDirectory()) {
-    throw new Error(`「任务」的数据目录必须是真实目录：${path}`)
+    throw new Error(`「任务看板」的数据目录必须是真实目录：${path}`)
   }
   if (process.platform === 'win32') return
   if (typeof process.getuid !== 'function' || stat.uid !== process.getuid()) {
-    throw new Error(`「任务」的数据目录不属于当前用户：${path}`)
+    throw new Error(`「任务看板」的数据目录不属于当前用户：${path}`)
   }
   if ((stat.mode & 0o7777) !== 0o700) {
     chmodSync(path, 0o700)
     stat = lstatSync(path)
     if (stat.isSymbolicLink() || (stat.mode & 0o7777) !== 0o700) {
-      throw new Error(`无法将「任务」的数据目录权限设为 0700：${path}`)
+      throw new Error(`无法将「任务看板」的数据目录权限设为 0700：${path}`)
     }
   }
 }
@@ -47,6 +47,6 @@ export function ensureWorkbenchRoot(pluginsRoot) {
   ensureOwnedDirectory(base)
   ensureOwnedDirectory(root)
   const canonical = realpathSync(root)
-  if (canonical !== root) throw new Error(`「任务」的数据目录解析到了非规范路径：${canonical}`)
+  if (canonical !== root) throw new Error(`「任务看板」的数据目录解析到了非规范路径：${canonical}`)
   return canonical
 }

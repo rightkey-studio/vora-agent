@@ -17,7 +17,7 @@ function fakeEngine(id) {
   const handles = []
   return {
     id, handles,
-    capabilities: { steer: false, imageInput: false, nativeCompaction: false, nativeSubagents: false, mcp: true },
+    capabilities: { steer: false, imageInput: false, nativeCompaction: false, nativeSubagents: false, mcp: true, plan: false },
     async catalog() { return { sources: [{ id: 'mock', engine: id, models: [{ id: 'm1', name: 'M1' }] }], fallback: { provider: 'mock', model: 'm1' }, failures: [] } },
     async describeModel() { return { reasoningEfforts: [] } },
     async completeText() { return 'ok' },

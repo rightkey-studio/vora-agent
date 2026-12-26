@@ -12,18 +12,18 @@ function assertOwnedFile(path) {
   const stat = lstatSync(path)
   const uid = typeof process.getuid === 'function' ? process.getuid() : undefined
   if (!stat.isFile() || stat.isSymbolicLink() || (uid !== undefined && stat.uid !== uid)) {
-    throw new Error('「任务」的数据库必须是当前用户拥有的普通文件')
+    throw new Error('「任务看板」的数据库必须是当前用户拥有的普通文件')
   }
 }
 
 function classify({ applicationId, userVersion, hasSchema }) {
   if (applicationId === APPLICATION_ID) {
-    if (userVersion > SCHEMA_VERSION) throw new Error(`「任务」的数据库版本 ${userVersion} 高于当前支持版本 ${SCHEMA_VERSION}`)
-    if (userVersion < 1) throw new Error(`「任务」的数据库版本 ${userVersion} 不完整`)
+    if (userVersion > SCHEMA_VERSION) throw new Error(`「任务看板」的数据库版本 ${userVersion} 高于当前支持版本 ${SCHEMA_VERSION}`)
+    if (userVersion < 1) throw new Error(`「任务看板」的数据库版本 ${userVersion} 不完整`)
     return userVersion === SCHEMA_VERSION ? 'workbench' : 'outdated'
   }
   if (applicationId === 0 && userVersion === 0 && !hasSchema) return 'empty'
-  throw new Error('文件不是「任务」的数据库')
+  throw new Error('文件不是「任务看板」的数据库')
 }
 
 // The three values must come from one read snapshot: a process initializing
@@ -52,7 +52,7 @@ function inspectFile(path) {
   } finally {
     closeSync(fd)
   }
-  if (length < 100 || header.toString('latin1', 0, 16) !== SQLITE_MAGIC) throw new Error('文件不是「任务」的数据库')
+  if (length < 100 || header.toString('latin1', 0, 16) !== SQLITE_MAGIC) throw new Error('文件不是「任务看板」的数据库')
   const recorded = { applicationId: header.readInt32BE(68), userVersion: header.readUInt32BE(60), hasSchema: header.readUInt32BE(40) !== 0 }
   if (recorded.applicationId !== 0 && (recorded.applicationId !== APPLICATION_ID || recorded.userVersion > SCHEMA_VERSION)) return classify(recorded)
   // The last connection to close deletes the WAL, so its existence and size
@@ -102,7 +102,7 @@ export class WorkbenchStore {
       if (state === 'workbench') return
       if (state === 'outdated') {
         for (const [target, migrate] of MIGRATIONS) if (target > recorded.userVersion) migrate(this.db, { now: this.now(), id: randomUUID })
-        if (this.db.prepare('PRAGMA foreign_key_check').get() !== undefined) throw new Error('「任务」的数据库升级后存在指向不存在记录的引用')
+        if (this.db.prepare('PRAGMA foreign_key_check').get() !== undefined) throw new Error('「任务看板」的数据库升级后存在指向不存在记录的引用')
         this.db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`)
         return
       }

@@ -12,7 +12,7 @@
 // leading `/name` as a skill input, the slash palette's skill filter, the
 // release and cold resume that applies changed thread config, and the
 // quarantine of turns a failed turn/start or turn/interrupt left running.
-// Cindy's managed binary, remote and hosted devices, plan mode, auto review,
+// Cindy's managed binary, remote and hosted devices, auto review,
 // watchdogs, retry take-overs, sub-agents, skill projection into CODEX_HOME,
 // Bot allowlists and rollout scanning are not ported (spec T-1). The
 // partner's tools join each of its threads as an MCP server
@@ -20,7 +20,9 @@
 // CodexAgent.oneShot. Files go to Codex as Cindy's referenced paths. The
 // user's /compact runs Codex's own thread compaction (thread/compact/start):
 // Cindy offers no manual compaction for Codex and leaves it to Codex's
-// automatic one, which works here unchanged.
+// automatic one, which works here unchanged. Plan mode is Codex's own: a turn's
+// collaboration mode, which the thread keeps until a turn names another; the
+// plan comes as an item (translator.js).
 
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
@@ -29,6 +31,7 @@ import { EngineError } from '../engine/interface.js'
 import { PERMISSION_ASK, PERMISSION_AUTO, PERMISSION_FULL, permissionOf } from '../engine/permissions.js'
 import { PARTNER_MCP_SERVER, PartnerMcpBridge } from '../engine/partner-mcp.js'
 import { createStdioTransport } from '../engine/stdio-transport.js'
+import { askedBy } from '../engine/sub-agent-rows.js'
 import { clockText, fitTurnImages, parseLeadingSlash, partnerInstructions, referencedFilesText, replacedInstructions, writeTurnFiles } from '../engine/turn-input.js'
 import { silentLogger } from './app-server/client.js'
 import { AppServerHost } from './app-server/host.js'
@@ -37,6 +40,7 @@ import { codexContext } from './context.js'
 import { CODEX_CLIENT_INFO, codexSignIn } from './discovery.js'
 import { resolveCodexProxyEnv } from './proxy.js'
 import { emptyUserInputResponse, normalizeRequestUserInputQuestions, responseFromPartnerAnswer, toPartnerQuestions } from './request-user-input.js'
+import { CodexSubAgents } from './sub-agents.js'
 import { CodexTranslator, classifyCodexError } from './translator.js'
 
 export const CODEX_ENGINE_ID = 'codex'
@@ -68,13 +72,15 @@ export const CODEX_THREAD_POLICIES = Object.freeze({
   [PERMISSION_AUTO]: Object.freeze({ approvalPolicy: 'on-request', approvalsReviewer: 'auto_review', sandbox: 'workspace-write' }),
   [PERMISSION_FULL]: Object.freeze({ approvalPolicy: 'never', sandbox: 'danger-full-access' }),
 })
+// A turn that plans asks before anything its sandbox stops, which is any change.
+const PLAN_POLICY = Object.freeze({ approvalPolicy: 'on-request', approvalsReviewer: 'user', sandbox: 'read-only' })
 const POLICY_KEYS = Object.freeze(['approvalPolicy', 'approvalsReviewer', 'sandbox'])
 const samePolicy = (a, b) => POLICY_KEYS.every(key => (a?.[key] ?? null) === (b?.[key] ?? null))
 const policyOf = params => Object.fromEntries(POLICY_KEYS.filter(key => params[key]).map(key => [key, params[key]]))
 // A policy as one turn takes it. The sandbox of a turn carries none of the
 // user's own `sandbox_workspace_write` settings, which a thread's does, so a
 // turn names its policy only while its thread cannot be loaded again with it.
-const SANDBOX_POLICIES = Object.freeze({ 'workspace-write': Object.freeze({ type: 'workspaceWrite' }), 'danger-full-access': Object.freeze({ type: 'dangerFullAccess' }) })
+const SANDBOX_POLICIES = Object.freeze({ 'read-only': Object.freeze({ type: 'readOnly' }), 'workspace-write': Object.freeze({ type: 'workspaceWrite' }), 'danger-full-access': Object.freeze({ type: 'dangerFullAccess' }) })
 const turnPolicy = ({ sandbox, ...policy }, writableRoots) => ({
   ...policy,
   sandboxPolicy: sandbox === 'workspace-write' && writableRoots.length > 0
@@ -83,8 +89,9 @@ const turnPolicy = ({ sandbox, ...policy }, writableRoots) => ({
 })
 // A partner draws when asked, whatever the user's own Codex turns off for
 // their own threads (`[features] image_generation = false` in config.toml);
-// the image comes back as a tool result the chat shows (translator.js).
-export const CODEX_THREAD_FEATURES = Object.freeze({ 'features.image_generation': true })
+// the image comes back as a tool result the chat shows (translator.js). Codex
+// gives a model its tool for a list of steps only when asked (0.179 on).
+export const CODEX_THREAD_FEATURES = Object.freeze({ 'features.image_generation': true, 'tools.update_plan': Object.freeze({ enabled: true }) })
 
 // Request time limits: opening a thread, opening a turn, the small requests
 // about a running thread, and the model and skill listings.
@@ -247,6 +254,17 @@ class CodexEngineHandle {
     this.closed = false
     this.closing = null
     this.translator = new CodexTranslator({ threadId, emit: event => this.emit(event), model: () => this.spec.currentRoute().model ?? null })
+    this.agents = new CodexSubAgents({
+      subscribe: (id, subscriber) => this.host.subscribeThread(id, subscriber),
+      emit: event => this.emit(event),
+      admits: rootTurnId => Boolean(this.turn?.id) && !this.turn.interruptRequested && (!rootTurnId || rootTurnId === this.turn.id),
+      answer: (method, params, run) => this.answer(method, params, run),
+      ended: run => {
+        this.cancelInteractions(run)
+        if (this.turn?.replied && !this.turn.interruptRequested && !this.agents.running) this.endTurn(this.turn, 'completed')
+      },
+      interrupt: (id, turnId) => this.interruptNative(id, turnId),
+    })
   }
 
   get host() { return this.engine.host }
@@ -272,6 +290,8 @@ class CodexEngineHandle {
   // and the MCP tools a loaded thread was opened with (Cindy). A thread without a rollout cannot
   // be resumed, so it keeps its skills until its first turn has been sent.
   async load() {
+    // Plan mode has a policy of its own, and only a turn that opens takes it.
+    if (this.policy && !samePolicy(await this.engine.policyFor(this.spec), this.policy)) this.stale = true
     if (!this.loaded) {
       await this.resume(await this.engine.threadParams(this.spec, { threadId: this.id, excludeTurns: true }, this.route))
       // The thread's earlier instructions may predate the partner's current ones.
@@ -310,8 +330,10 @@ class CodexEngineHandle {
   async changeTurnPolicy(turn) {
     await Promise.race([turn.identified, turn.done])
     if (this.turn !== turn) return true
+    // It keeps its plan mode, whose policy no permission mode changes.
+    if (turn.plan) return false
     try {
-      const policy = await this.engine.policyFor(this.spec)
+      const policy = await this.engine.policyFor(this.spec, false)
       if (this.turn !== turn || samePolicy(policy, turn.policy)) return true
       if (policy.sandbox !== turn.policy.sandbox || policy.approvalPolicy !== turn.policy.approvalPolicy) return false
       // Unknown until Codex answers: a request that failed may still have been applied, so the next change is sent whatever it is.
@@ -404,8 +426,10 @@ class CodexEngineHandle {
   newTurn(kind, input = null) {
     // `inputs` are the words the conductor handed in: the one that opened the turn and those steered in.
     // `unread` holds, by client id, the inputs handed to the turn that Codex has not recorded as read.
+    // `replied` says the partner is done and the turn goes on for its sub-agents (completed).
+    // `plan` says whether it plans, whatever the user switches while it runs.
     // `policy` is the approval policy and sandbox the turn runs with, `policyChange` the last change asked of it.
-    const turn = { id: null, kind, key: randomUUID(), inputs: input ? [input.text] : [], interruptRequested: false, steers: [], unread: new Map(), error: null, compacted: false, policy: null, policyChange: Promise.resolve() }
+    const turn = { id: null, kind, key: randomUUID(), inputs: input ? [input.text] : [], interruptRequested: false, steers: [], unread: new Map(), error: null, compacted: false, replied: false, plan: false, policy: null, policyChange: Promise.resolve() }
     turn.done = new Promise(resolve => { turn.settle = resolve })
     turn.identified = new Promise(resolve => { turn.identify = resolve })
     this.turn = turn
@@ -434,22 +458,28 @@ class CodexEngineHandle {
     if (this.stoppedBeforeStart(turn)) return
     const words = await this.userItems(input.text)
     if (this.stoppedBeforeStart(turn)) return
+    const { plan } = this.spec.currentRoute()
+    turn.plan = Boolean(plan)
     const route = await this.engine.runningRoute(this.spec.currentRoute())
     // A thread that never had a turn cannot be loaded again (load), so a mode or folder chosen since it opened goes with the turn.
-    const policy = await this.engine.policyFor(this.spec)
+    const policy = await this.engine.policyFor(this.spec, turn.plan)
     turn.policy = policy
     const roots = this.spec.writableRoots()
     const context = this.context
     const items = [...(context ? [text(context)] : []), text(clockText(input.timeZone)), ...withFiles(words, input.staged?.files ?? []), ...(input.staged?.images ?? [])]
     // Codex may write a rollout from here on, even when no answer comes.
     this.history = true
+    const named = !samePolicy(policy, this.policy) || !sameConfig(roots, this.roots)
     const response = await this.host.request(Method.TurnStart, {
       threadId: this.id,
       clientUserMessageId: input.clientId,
       input: items,
       ...route,
-      ...(samePolicy(policy, this.policy) && sameConfig(roots, this.roots) ? {} : turnPolicy(policy, roots)),
+      ...(plan === undefined ? {} : { collaborationMode: { mode: plan ? 'plan' : 'default', settings: { model: route.model, reasoning_effort: route.effort ?? null, developer_instructions: null } } }),
+      ...(named ? turnPolicy(policy, roots) : {}),
     }, { timeoutMs: this.timeouts.turn })
+    // Codex goes on with a policy a turn named; the thread is loaded again with its own before the next one.
+    if (named) this.settingsChanged()
     // The handoff went with an accepted turn; priming it again is ignored.
     if (this.context === context) this.context = null
     this.started(turn, response.turn.id)
@@ -546,8 +576,13 @@ class CodexEngineHandle {
 
   quarantine(turnId, { stop }) {
     this.settledTurns.add(turnId)
-    if (!stop || !this.host.hasStarted) return
-    this.host.request(Method.TurnInterrupt, { threadId: this.id, turnId }, { timeoutMs: this.timeouts.control })
+    if (stop) this.interruptNative(this.id, turnId)
+  }
+
+  // Asks Codex to stop a turn that nothing here waits for.
+  interruptNative(threadId, turnId) {
+    if (!this.host.hasStarted) return
+    this.host.request(Method.TurnInterrupt, { threadId, turnId }, { timeoutMs: this.timeouts.control })
       .catch(error => this.engine.logger.warn('orphan Codex turn not interrupted', { turnId, message: error?.message }))
   }
 
@@ -571,7 +606,7 @@ class CodexEngineHandle {
   // carries it.
   async steer(input) {
     const turn = this.turn
-    if (!turn || turn.interruptRequested) throw new EngineError('steer-refused', TURN_OVER)
+    if (!turn || turn.interruptRequested || turn.replied) throw new EngineError('steer-refused', TURN_OVER)
     if (turn.kind === 'compaction') throw new EngineError('steer-refused', '正在压缩上下文')
     if (turn.id) return this.deliverSteer(turn, input)
     return new Promise((resolve, reject) => { turn.steers.push({ input, resolve, reject }) })
@@ -621,7 +656,10 @@ class CodexEngineHandle {
     if (!turn) return
     turn.interruptRequested = true
     this.cancelInteractions()
-    if (turn.id) this.requestInterrupt(turn)
+    // Codex leaves the sub-agents of a stopped turn running.
+    this.agents.stop()
+    if (turn.replied) this.endTurn(turn, 'interrupted')
+    else if (turn.id) this.requestInterrupt(turn)
     // A compaction Codex has not started yet has nothing to ask to stop.
     else if (turn.kind === 'compaction') this.endTurn(turn, 'interrupted')
   }
@@ -682,6 +720,7 @@ class CodexEngineHandle {
       default:
         if (isCompaction(method, params)) this.compacted()
         this.translator.notify(method, params)
+        this.agents.item(method, params.item)
         if (method === Notification.ItemCompleted && params.item?.type === 'userMessage' && params.item.clientId) this.steerRead(turn, params.item.clientId)
     }
   }
@@ -702,12 +741,23 @@ class CodexEngineHandle {
     }
   }
 
+  // Sub-agents may outlive the partner's reply; the turn goes on until they
+  // end, so their work and what they ask stay in sight and can be stopped.
   completed(turn, nativeTurn) {
     if (nativeTurn?.status === 'interrupted') this.endTurn(turn, 'interrupted')
     else if (nativeTurn?.status === 'failed') {
       const { fault, ...error } = classifyCodexError(nativeTurn.error ?? turn.error)
       this.endTurn(turn, 'error', error, fault)
+    } else if (this.agents.running) {
+      turn.replied = true
+      this.translator.finish()
+      this.steersRead(turn)
     } else this.endTurn(turn, 'completed')
+  }
+
+  // Codex completes a turn only after the inputs it accepted were read, also a version that does not name them.
+  steersRead(turn) {
+    for (const [clientId, { accepted }] of turn.unread) if (accepted) this.steerRead(turn, clientId)
   }
 
   endTurn(turn, outcome, error, fault) {
@@ -723,10 +773,10 @@ class CodexEngineHandle {
       return
     }
     this.translator.finish({ interrupted: outcome === 'interrupted' })
-    // Codex completes a turn only after the inputs it accepted were read, also a version that does not name them.
-    if (outcome === 'completed') for (const [clientId, { accepted }] of turn.unread) if (accepted) this.steerRead(turn, clientId)
+    if (outcome === 'completed') this.steersRead(turn)
     for (const steer of turn.steers.splice(0)) steer.reject(new EngineError('steer-refused', TURN_OVER))
     this.turn = null
+    this.agents.stop()
     this.cancelInteractions()
     this.emit({ type: 'turn-end', outcome, ...(error ? { error } : {}), ...(fault ? { fault } : {}) })
     this.emit({ type: 'status', running: false })
@@ -740,6 +790,8 @@ class CodexEngineHandle {
     const wasLoaded = this.loaded
     this.unsubscribe = null
     this.loaded = false
+    // Their turns ended with the process too, so nothing is asked to stop.
+    this.agents.release()
     for (const waiting of this.unclaimed.values()) for (const event of waiting.events) event.refuse()
     this.unclaimed.clear()
     if (wasLoaded && this.turn) this.endTurn(this.turn, 'error', { code: 'codex-exited', message: EXITED_MESSAGE })
@@ -757,26 +809,30 @@ class CodexEngineHandle {
       () => reject(new Error(`no running turn ${params?.turnId ?? ''}`.trim()))))
   }
 
-  async answer(method, params) {
+  // `run` is the sub-agent's turn that asks, null for the partner itself.
+  async answer(method, params, run = null) {
     if (this.turn?.kind === 'compaction') throw new Error('a compaction has nothing to ask')
+    const asker = run ? askedBy(run.label) : ''
     switch (method) {
       case ServerRequest.CommandExecutionApproval: {
         // The command reads before the decision on it, as a DSH tool call does.
-        if (params.command) this.translator.announce({ type: 'commandExecution', id: params.itemId, command: params.command, cwd: params.cwd })
-        const reason = [params.reason, params.command ? `命令：${params.command}` : ''].filter(Boolean).join('\n')
-        return { decision: approvalDecision(await this.ask({ kind: 'approval', toolName: 'exec', ...(reason ? { reason } : {}), toolUseId: params.itemId })) }
+        if (params.command) (run ?? this).translator.announce({ type: 'commandExecution', id: params.itemId, command: params.command, cwd: params.cwd })
+        const reason = [asker, params.reason, params.command ? `命令：${params.command}` : ''].filter(Boolean).join('\n')
+        return { decision: approvalDecision(await this.ask({ kind: 'approval', toolName: 'exec', ...(reason ? { reason } : {}), toolUseId: params.itemId }, run)) }
       }
-      case ServerRequest.FileChangeApproval:
-        return { decision: approvalDecision(await this.ask({ kind: 'approval', toolName: 'file_change', ...(params.reason ? { reason: params.reason } : {}), toolUseId: params.itemId })) }
+      case ServerRequest.FileChangeApproval: {
+        const reason = [asker, params.reason].filter(Boolean).join('\n')
+        return { decision: approvalDecision(await this.ask({ kind: 'approval', toolName: 'file_change', ...(reason ? { reason } : {}), toolUseId: params.itemId }, run)) }
+      }
       case ServerRequest.PermissionsApproval: {
-        const answer = await this.ask({ kind: 'approval', toolName: 'permissions', reason: [params.reason, `权限：${JSON.stringify(params.permissions)}`].filter(Boolean).join('\n'), toolUseId: params.itemId })
+        const answer = await this.ask({ kind: 'approval', toolName: 'permissions', reason: [asker, params.reason, `权限：${JSON.stringify(params.permissions)}`].filter(Boolean).join('\n'), toolUseId: params.itemId }, run)
         return answer !== CANCELLED && answer.decision === 'allow' ? { permissions: params.permissions, scope: 'turn' } : { permissions: {}, scope: 'turn' }
       }
       case ServerRequest.ToolRequestUserInput: {
         const questions = normalizeRequestUserInputQuestions(params.questions ?? [])
         // Codex can ask for a secret; a partner never collects one (Cindy refuses them too).
         if (questions.length === 0 || questions.some(question => question.isSecret)) return emptyUserInputResponse(questions)
-        const answer = await this.ask({ kind: 'question', questions: toPartnerQuestions(questions) })
+        const answer = await this.ask({ kind: 'question', questions: toPartnerQuestions(questions) }, run)
         return answer === CANCELLED ? emptyUserInputResponse(questions) : responseFromPartnerAnswer(questions, answer)
       }
       default:
@@ -785,16 +841,17 @@ class CodexEngineHandle {
   }
 
   // Resolves with the answer, or CANCELLED when the turn stops or the session closes first.
-  ask(interaction) {
+  ask(interaction, run) {
     const id = randomUUID()
-    // What the partner said before asking reads before the question.
-    this.translator.flushReply()
+    // What was said before asking reads before the question.
+    ;(run ?? this.translator).flushReply()
     return new Promise(resolve => {
       const settle = (outcome, answer) => {
         this.pending.delete(id)
         this.emit({ type: 'interaction-settled', id, kind: interaction.kind, outcome, ...(answer ? { answer } : {}) })
       }
       this.pending.set(id, {
+        run,
         answer: answer => {
           resolve(answer)
           settle(interaction.kind === 'approval' ? (answer.decision === 'allow' ? 'allowed' : 'rejected') : 'answered', interaction.kind === 'question' ? answer : undefined)
@@ -808,8 +865,9 @@ class CodexEngineHandle {
     })
   }
 
-  cancelInteractions() {
-    for (const pending of [...this.pending.values()]) pending.cancel()
+  // All of them, or those of one sub-agent's turn.
+  cancelInteractions(run = null) {
+    for (const pending of [...this.pending.values()]) if (!run || pending.run === run) pending.cancel()
   }
 
   // ── closing ────────────────────────────────────────────────────────────────
@@ -835,8 +893,11 @@ class CodexEngineHandle {
     if (turn) this.endTurn(turn, 'interrupted')
     this.unsubscribe?.()
     this.unsubscribe = null
+    const threads = [...this.agents.release(), this.id]
     if (live) {
-      try { await this.host.request(Method.ThreadUnsubscribe, { threadId: this.id }, { timeoutMs: this.timeouts.control }) } catch (error) { failures.push(error) }
+      for (const result of await Promise.allSettled(threads.map(threadId => this.host.request(Method.ThreadUnsubscribe, { threadId }, { timeoutMs: this.timeouts.control })))) {
+        if (result.status === 'rejected') failures.push(result.reason)
+      }
     }
     this.loaded = false
     this.route?.close()
@@ -853,9 +914,8 @@ function approvalDecision(answer) {
 export class CodexEngine {
   id = CODEX_ENGINE_ID
   // Codex steers a running turn, takes images, compacts its own context and
-  // mounts MCP servers. Its sub-agents are an experimental feature this
-  // engine neither turns on nor shows, so it does not claim them.
-  capabilities = Object.freeze({ steer: true, imageInput: true, nativeCompaction: true, nativeSubagents: false, mcp: true })
+  // mounts MCP servers and sends off sub-agents (sub-agents.js).
+  capabilities = Object.freeze({ steer: true, imageInput: true, nativeCompaction: true, nativeSubagents: true, mcp: true, plan: true })
   // What Vora's Apps run on before a model is chosen; quick replies take the listing's `small` instead (catalog).
   auxiliaryDefault = Object.freeze({ provider: CODEX_SOURCE.id, model: 'gpt-5.4-mini' })
 
@@ -1102,8 +1162,9 @@ export class CodexEngine {
     return CODEX_THREAD_POLICIES[permissionOf(route, await this.permissionModes())]
   }
 
-  async policyFor(spec) {
-    return spec.chatOnly ? CHAT_POLICY : this.policy(spec.currentRoute())
+  async policyFor(spec, plan = spec.currentRoute().plan) {
+    if (spec.chatOnly) return CHAT_POLICY
+    return plan ? PLAN_POLICY : this.policy(spec.currentRoute())
   }
 
   // What the slash palette offers for the working directory (Cindy); any of

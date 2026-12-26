@@ -290,7 +290,7 @@ export function createWorkbenchApp({ call, watchChanges }) {
       'data-app-autofocus': true,
       'data-dshp-ui-effect': 'glass',
       'data-layout': narrow ? 'narrow' : 'wide',
-      'aria-label': '任务',
+      'aria-label': '任务看板',
       onKeyDown,
       onPointerDownCapture: (event) => { lastPress.current = { target: event.target, pointer: true } },
       onKeyDownCapture: (event) => { lastPress.current = { target: event.target, pointer: false } },
@@ -299,7 +299,7 @@ export function createWorkbenchApp({ call, watchChanges }) {
       h(PortalContainer.Provider, { value: root }, h(LastPress.Provider, { value: lastPress }, h(Resolutions.Provider, { value: resolutions }, h(Executors.Provider, { value: executors },
         h(Tabs.Root, { className: 'wb-frame', value: view.page, onValueChange: (page) => changeView({ page }) },
           h('header', { className: 'wb-bar', 'data-window-drag': true, 'data-vora-band': true },
-            h('h1', { className: 'wb-title', 'data-vora-band-title': true }, '任务'),
+            h('h1', { className: 'wb-title', 'data-vora-band-title': true }, '任务看板'),
             h(Tabs.List, { className: 'wb-views', 'aria-label': '任务视图', 'data-vora-band-tabs': true },
               PAGES.map(([value, label]) => h(Tabs.Trigger, { key: value, value, className: 'wb-view' }, label))),
             view.page === 'space' && spaces.length > 0

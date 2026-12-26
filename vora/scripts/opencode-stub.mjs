@@ -94,11 +94,11 @@ function acp() {
     return [
       { id: 'model', category: 'model', type: 'select', currentValue: session.model, options: [] },
       ...(variants.length ? [{ id: 'effort', category: 'thought_level', type: 'select', currentValue: session.effort, options: ['default', ...variants.map(({ id }) => id)].map(value => ({ value, name: value })) }] : []),
-      { id: 'mode', category: 'mode', type: 'select', currentValue: 'build', options: [] },
+      { id: 'mode', category: 'mode', type: 'select', currentValue: session.mode, options: [] },
     ]
   }
   // A call is announced without arguments, runs with them, and its later updates carry no name.
-  const announce = (session, name, kind) => { const call = { toolCallId: next('call'), name, kind }; update(session, { sessionUpdate: 'tool_call', ...call, title: name, status: 'pending', rawInput: {} }); return call }
+  const announce = (session, name, kind) => { const call = { toolCallId: next('call'), name, kind }; update(session, { sessionUpdate: 'tool_call', ...call, title: name, status: 'pending', rawInput: name === 'shell' ? { cwd: '/' } : {} }); return call }
   const running = (session, call, rawInput) => update(session, { sessionUpdate: 'tool_call_update', toolCallId: call.toolCallId, kind: call.kind, status: 'in_progress', title: Object.values(rawInput)[0], rawInput })
   const end = (session, call, text, metadata = {}) => update(session, { sessionUpdate: 'tool_call_update', toolCallId: call.toolCallId, kind: call.kind, status: 'completed', content: [{ type: 'content', content: { type: 'text', text } }], rawOutput: { output: text, metadata } })
   const fail = (session, call, error) => update(session, { sessionUpdate: 'tool_call_update', toolCallId: call.toolCallId, kind: call.kind, status: 'failed', content: [{ type: 'content', content: { type: 'text', text: error } }], rawOutput: { error } })
@@ -125,7 +125,30 @@ function acp() {
     if (result.isError) fail(session, call, result.content[0].text)
     else end(session, call, result.content[0].text)
   }
-  const child = (session, fields) => send({ method: 'opencode/session/child_update', params: { rootSessionId: session.id, childSessionId: 'ses_child', parentSessionId: session.id, depth: 1, title: 'hx', ...fields } })
+  // A sub-agent is a session of its own that always works in the background: the call that set it to work returns at once.
+  const delegate = (session, name, prompt, { id = next('ses_child'), sender = null } = {}) => {
+    const agent = { id, name, sender, status: status => send({ method: 'opencode/session/child_update', params: { ...whose(agent), type: 'status', status } }) }
+    const whose = () => ({ rootSessionId: session.id, childSessionId: id, parentSessionId: sender?.id ?? session.id, depth: sender ? 2 : 1, title: name })
+    agent.meta = { 'opencode/child-session': { id, title: name } }
+    agent.update = fields => send({ method: 'opencode/session/child_update', params: { ...whose(), type: 'update', update: { ...fields, _meta: agent.meta } } })
+    agent.say = text => agent.update({ sessionUpdate: 'agent_message_chunk', messageId: next('msg'), content: { type: 'text', text } })
+    agent.think = text => agent.update({ sessionUpdate: 'agent_thought_chunk', messageId: `${next('msg')}:reasoning:0`, content: { type: 'text', text } })
+    agent.shell = async command => {
+      const call = { toolCallId: `${id}:${next('call')}`, name: 'shell', kind: 'execute' }
+      agent.update({ sessionUpdate: 'tool_call', ...call, title: `${name}: shell`, status: 'pending', rawInput: { cwd: '/' } })
+      agent.update({ sessionUpdate: 'tool_call_update', toolCallId: call.toolCallId, status: 'in_progress', rawInput: { command } })
+      const allowed = await approve(session, call, { command }, { _meta: agent.meta })
+      agent.update({ sessionUpdate: 'tool_call_update', toolCallId: call.toolCallId, status: allowed ? 'completed' : 'failed', content: [{ type: 'content', content: { type: 'text', text: allowed ? `ran ${command}` : 'rejected' } }], rawOutput: { metadata: { exit: 0, status: 'completed' } } })
+    }
+    const tell = sender ? sender.update : fields => update(session, fields)
+    const call = { toolCallId: `${sender ? `${sender.id}:` : ''}${next('call')}`, name: 'subagent', kind: 'think' }
+    tell({ sessionUpdate: 'tool_call', ...call, title: 'subagent', status: 'pending', rawInput: {} })
+    tell({ sessionUpdate: 'tool_call_update', toolCallId: call.toolCallId, status: 'in_progress', rawInput: { agent: 'general', description: name, prompt } })
+    agent.status('created')
+    tell({ sessionUpdate: 'tool_call_update', toolCallId: call.toolCallId, status: 'completed', content: [{ type: 'content', content: { type: 'text', text: `The subagent is working in the background (sessionID: ${id}).` } }], rawOutput: { metadata: { sessionID: id, status: 'running', truncated: false } } })
+    agent.status('running')
+    return agent
+  }
 
   async function work(session, words, turn) {
     step(session)
@@ -171,16 +194,47 @@ function acp() {
         setTimeout(() => { step(session); say(session, '后台任务已退出。') }, 300)
         return
       }
+      // The prompt returns while they work; the model speaks by itself each time one is done.
       case 'child': {
-        const call = announce(session, 'subagent', 'think')
-        running(session, call, { description: '找文件', prompt: '找', background: true })
-        child(session, { type: 'status', status: 'created' })
-        const allowed = await approve(session, { toolCallId: 'ses_child:call_1', name: 'shell', kind: 'execute' }, { command: 'find .' }, { _meta: { 'opencode/child-session': { id: 'ses_child' } } })
-        child(session, { type: 'update', update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: '子代理的话' } } })
-        end(session, call, allowed ? 'started' : 'refused')
+        const finder = delegate(session, '找文件', '找 md 文件')
+        const asker = delegate(session, '查日期', '查今天的日期')
         step(session)
-        say(session, '交给子代理了。')
-        setTimeout(() => { child(session, { type: 'status', status: 'completed' }); step(session); say(session, '子代理做完了。') }, 300)
+        say(session, '交给子 Agent 了。')
+        void (async () => {
+          await sleep(60)
+          finder.think('先看看。')
+          finder.say('我来找。')
+          await finder.shell('find .')
+          const inner = delegate(session, '数一数', '数文件', { sender: finder })
+          finder.say('等它数。')
+          finder.status('completed')
+          step(session)
+          say(session, '还在等。')
+          await sleep(250)
+          inner.say('三个')
+          inner.status('completed')
+          finder.status('running')
+          finder.say('找到三个')
+          finder.status('completed')
+          asker.say('查不到')
+          asker.status('failed')
+          await sleep(200)
+          step(session)
+          say(session, '都做完了。')
+          await sleep(30)
+          delegate(session, '再找一次', '再找', { id: finder.id })
+          finder.say('还是三个')
+          finder.status('completed')
+          step(session)
+          say(session, '没有变化。')
+        })()
+        return
+      }
+      case 'slow-child': {
+        const agent = delegate(session, '慢慢查', '慢慢查')
+        void agent.shell('sleep 60')
+        if (words.includes('等着')) await turn.waiting
+        else { step(session); say(session, '派出去了。') }
         return
       }
       case 'image': {
@@ -190,6 +244,7 @@ function acp() {
         return
       }
       case 'tool': await partnerTool(session, 'memory_write', { type: 'user', name: 'hx-tea', title: 'hx-爱喝茶', description: '口味', body: '用户爱喝乌龙茶。' }); step(session); say(session, '记住了。'); return
+      case 'plan': step(session); await partnerTool(session, 'present_plan', { title: '加英文问候', plan: '加一个函数。\n\n1. 改 greet.js' }); say(session, '计划写好了。'); return
       case 'exit': process.exit(3)
       // eslint-disable-next-line no-fallthrough -- process.exit does not return
       case 'quota': throw { code: -32003, message: 'Usage limit reached', data: { errorName: 'provider.quota' } }
@@ -213,7 +268,7 @@ function acp() {
     } finally { session.turn = null }
   }
   const open = (id, params) => {
-    const session = { id, params, model: 'anthropic/claude-sonnet-5-5', effort: 'default', turn: null, inbox: [], message: null }
+    const session = { id, params, model: 'anthropic/claude-sonnet-5-5', effort: 'default', mode: 'build', turn: null, inbox: [], message: null }
     sessions.set(id, session)
     return { sessionId: id, configOptions: optionsOf(session) }
   }
@@ -232,7 +287,7 @@ function acp() {
       if (params.configId === 'model') {
         if (!models().some(model => `${model.providerID}/${model.id}` === params.value)) throw { code: -32602, message: `model not found: ${params.value}` }
         Object.assign(session, { model: params.value, effort: 'default' })
-      } else session.effort = params.value
+      } else session[params.configId] = params.value
       return { configOptions: optionsOf(session) }
     }
     if (method === '_session/steering') {

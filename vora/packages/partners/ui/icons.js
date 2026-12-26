@@ -6,7 +6,7 @@ import {
   AudioWave01Icon, Cancel01Icon, CancelCircleIcon, Attachment01Icon, CheckmarkCircle02Icon, Copy01Icon, Delete02Icon, File01Icon, Folder01Icon, FolderAddIcon as FolderAddShape, Idea01Icon, MoreHorizontalIcon, Search01Icon, StarIcon as StarShape, MessageQuestionIcon, Mic01Icon,
   PencilEdit02Icon, PlusSignIcon, QuoteDownIcon, SecurityWarningIcon, Settings02Icon, Shield01Icon, SquareLock02Icon, Tick02Icon, Upload02Icon, Wrench01Icon,
   ChatGptIcon, ClaudeIcon, DeepseekIcon, GoogleGeminiIcon, GrokIcon, KimiAiIcon, MetaIcon, MistralIcon, QwenIcon, Layers01Icon,
-  Clock01Icon, GridViewIcon, Key01Icon,
+  Clock01Icon, GridViewIcon, Key01Icon, Route01Icon,
 } from '@hugeicons/core-free-icons'
 
 const h = React.createElement
@@ -48,6 +48,7 @@ export const AttachmentIcon = icon(Attachment01Icon, 16)
 export const FolderIcon = icon(Folder01Icon, 16)
 export const FolderAddIcon = icon(FolderAddShape, 16)
 export const FileIcon = icon(File01Icon, 16)
+export const PlanIcon = icon(Route01Icon, 16)
 export const SearchIcon = icon(Search01Icon, 12)
 export const StarIcon = icon(StarShape, 14)
 export const RecentIcon = icon(Clock01Icon, 16)

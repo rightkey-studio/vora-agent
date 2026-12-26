@@ -25,7 +25,7 @@ function makeMockEngine(id = 'dsh') {
   const closed = []
   const engine = {
     id,
-    capabilities: { steer: false, imageInput: false, nativeCompaction: false, nativeSubagents: false, mcp: false },
+    capabilities: { steer: false, imageInput: false, nativeCompaction: false, nativeSubagents: false, mcp: false, plan: false },
     async catalog() {
       return { sources: [{ id: 'mock', engine: id, models: [{ id: 'm1', name: 'M1' }] }], fallback: { provider: 'mock', model: 'm1' }, failures: [] }
     },

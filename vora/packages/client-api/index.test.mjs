@@ -100,6 +100,8 @@ const examples = {
   'partners/memory/enabled': { ...partner, enabled: true },
   'partners/pause': { ...partner, paused: true },
   'partners/hide': { ...partner, hidden: true },
+  'partners/plan/set': { ...chat, on: true },
+  'partners/plan/start': { ...chat, planId: 'p' },
   'partners/pin': { ...partner, pinned: true },
   'partners/engines/codex/restore': {},
   'partners/engines/codex/open-app': {},

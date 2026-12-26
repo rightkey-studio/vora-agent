@@ -29,13 +29,14 @@ try {
   const mine = { PATH: '/p', OPENCODE_CONFIG: 'a', OPENCODE_CONFIG_DIR: 'b', OPENCODE_CONFIG_CONTENT: 'c', OPENCODE_PASSWORD: 'd', OPENCODE_SERVER_PASSWORD: 'e' }
   const apart = opencodeEnv({ env: mine, dataDir: root, ownConfig: false, config: { default_agent: 'build' } })
   assert.deepEqual([apart.OPENCODE_CONFIG, apart.OPENCODE_CONFIG_DIR, apart.OPENCODE_PASSWORD, apart.OPENCODE_SERVER_PASSWORD, apart.OPENCODE_DISABLE_CLAUDE_CODE], [undefined, join(root, 'config'), undefined, undefined, '1'])
-  assert.deepEqual(JSON.parse(apart.OPENCODE_CONFIG_CONTENT), { update: 'disable', automations: false, default_agent: 'build' })
+  assert.deepEqual(JSON.parse(apart.OPENCODE_CONFIG_CONTENT), { update: 'disable', automations: false, experimental: { todo: true }, default_agent: 'build' })
   const own = opencodeEnv({ env: mine, dataDir: root, ownConfig: true })
   assert.deepEqual([own.OPENCODE_CONFIG, own.OPENCODE_CONFIG_DIR, own.OPENCODE_PASSWORD, own.OPENCODE_DISABLE_CLAUDE_CODE], ['a', 'b', undefined, undefined])
 
   // ── calls and errors ──
   assert.deepEqual(describeCall({ name: 'patch', rawInput: { patchText: '*** Begin Patch\n*** Add File: a.txt\n+x\n*** Update File: b.txt\n*** Delete File: c.txt\n*** End Patch' } }), { name: 'file_change', arguments: { changes: [{ path: 'a.txt', kind: 'write' }, { path: 'b.txt', kind: 'update' }, { path: 'c.txt', kind: 'delete' }] } })
   assert.deepEqual(describeCall({ name: 'vora_partner_memory_write', rawInput: { a: 1 } }), { name: 'memory_write', arguments: { a: 1 } })
+  assert.deepEqual(describeCall({ name: 'todowrite', rawInput: { todos: [{ content: 'a', status: 'cancelled' }] } }), { name: 'update_plan', arguments: { plan: [{ step: 'a', status: 'cancelled' }] } })
   assert.deepEqual(describeCall({ name: 'mine_lookup', rawInput: { q: 'x' } }), { name: 'mine_lookup', arguments: { q: 'x' } })
   assert.equal(backgroundShell({ sessionUpdate: 'tool_call_update', status: 'completed', rawOutput: { metadata: { status: 'running', shellID: 'sh' } } }), 'sh')
   assert.equal(classifyOpencodeError(Object.assign(new Error('x'), { rpcCode: -32003 })).code, 'QUOTA')

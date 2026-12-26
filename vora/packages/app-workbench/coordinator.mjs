@@ -17,7 +17,7 @@ export function failure(error) {
     return { ok: false, error: { code: 'bad-request', message: error.message, details: canonical({ ...error.details, domainCode: error.code, issues: [] }) } }
   }
   console.error('[app-workbench] internal command failure:', error)
-  return { ok: false, error: { code: 'command-error', message: '「任务」内部操作失败', details: { issues: [] } } }
+  return { ok: false, error: { code: 'command-error', message: '「任务看板」内部操作失败', details: { issues: [] } } }
 }
 
 function captureUrl(value, name) {
@@ -100,7 +100,7 @@ export class WorkbenchCoordinator {
   }
 
   assertOpen() {
-    if (this.lifetime.signal.aborted) throw new WorkbenchError('unavailable', '「任务」已停用')
+    if (this.lifetime.signal.aborted) throw new WorkbenchError('unavailable', '「任务看板」已停用')
   }
 
   capture(payload) {

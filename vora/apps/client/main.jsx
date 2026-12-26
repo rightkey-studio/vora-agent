@@ -599,7 +599,7 @@ function Shell() {
         {portal && <Recover t={t}><Task canvas={canvas} onContext={setContext} edits={edits} lang={preferences.lang} settingsOpen={settings}
           openProviders={() => { setSettingsTab('providers'); setSettings(true) }} visible={taskVisible} compact={compact}
           workspaceOpen={workspaceOpen}
-          onVisit={visit}
+          onVisit={visit} roomy={canSplit}
           notify={notify} onOpen={openTask} target={target} /></Recover>}
         {compact && <div className="panel-tools">
           <Tool id="panel-expand" label={t.full} icon="expand" action={expand} />

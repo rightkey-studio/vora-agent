@@ -167,7 +167,7 @@ button:is(.pc-work-head,.pc-step-head):hover{color:var(--pc-t1)}
 
 .pc-card{display:flex;flex-direction:column;gap:10px;padding:16px;border:1px solid var(--pc-line);border-radius:var(--pc-radius-card);background:var(--pc-surface);animation:pc-reveal var(--pc-base) var(--pc-ease-out)}
 .pc-card-title{margin:0;font-size:var(--vora-body);font-weight:500;line-height:1.5;overflow-wrap:anywhere}
-.pc-card-text{margin:0;color:var(--pc-t2);font-size:var(--vora-text);line-height:1.6;overflow-wrap:anywhere}
+.pc-card-text{margin:0;white-space:pre-line;color:var(--pc-t2);font-size:var(--vora-text);line-height:1.6;overflow-wrap:anywhere}
 .pc-card-meta{align-self:flex-start;max-width:100%;padding:0 6px;border-radius:4px;background:var(--pc-inset);color:var(--pc-t3);font:var(--vora-caption)/20px var(--pc-mono);overflow-wrap:anywhere}
 .pc-card-actions{display:flex;justify-content:flex-end;gap:8px}
 .pc-question{display:flex;flex-direction:column;align-items:stretch;gap:8px}
@@ -214,6 +214,7 @@ button:is(.pc-work-head,.pc-step-head):hover{color:var(--pc-t1)}
 .pc-suggest-row{position:relative;display:flex;align-items:center;gap:8px;height:32px;padding:0 8px;border-radius:var(--pc-radius-action);color:var(--pc-t1);font-size:var(--vora-text);line-height:1.5;outline:none;cursor:pointer;user-select:none}
 .pc-suggest-row:is([data-kind="file"],[data-kind="folder"]){height:44px}
 .pc-suggest-row[data-menu-active]{font-weight:400}
+.pc-suggest-row[data-disabled]{color:var(--pc-t3);cursor:default}
 .pc-suggest-row>svg{flex:none;color:var(--pc-meta)}
 .pc-suggest .pc-menu-text>span:first-child{flex:none;max-width:70%}
 .pc-suggest .pc-menu-note{flex:0 1 auto;min-width:0;margin-left:auto;overflow:hidden;text-overflow:ellipsis;color:var(--pc-meta);font-size:var(--vora-caption);font-weight:400}
@@ -275,7 +276,7 @@ button:is(.pc-work-head,.pc-step-head):hover{color:var(--pc-t1)}
 .pc-attachments{display:grid;flex:none;gap:8px;max-height:min(156px,30vh);padding:14px 48px 0 16px;overflow:hidden auto;scrollbar-width:none;animation:pc-reveal var(--pc-base) var(--pc-ease-out)}
 .pc-attachments .pc-thumbs{gap:10px}
 .pc-attachments .pc-thumb{width:56px;height:56px}
-.pc-attachments+.pc-composer-field{padding-top:10px}
+.pc-attachments+.pc-composer-field{--field-top:10px}
 .pc-user .pc-files{justify-content:flex-end}
 
 .pc-button{position:relative;display:inline-flex;flex:none;align-items:center;justify-content:center;gap:8px;height:36px;padding:0 12px;border:1px solid transparent;border-radius:var(--pc-radius-action);background:transparent;color:var(--pc-t1);font-size:var(--vora-text);font-weight:500;line-height:1.5;white-space:nowrap;transition:background-color var(--pc-fast) var(--pc-ease-out),color var(--pc-fast) var(--pc-ease-out)}

@@ -5,6 +5,7 @@ import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Provider as TooltipProvider } from '@radix-ui/react-tooltip'
 import { createChatStore } from '../../../packages/partners/ui/chat-store.js'
+import { planRequest } from '../../../packages/partners/ui/composer-tools.js'
 import { buildTimeline } from '../../../packages/partners/ui/timeline.js'
 import { ApiError, validate } from '../../../packages/client-api/index.mjs'
 import { QueuePanel } from './Cards.mjs'
@@ -137,6 +138,40 @@ test('a suggestion is asked for once per answer, and one for an earlier answer o
   answer({ revision: null, text: null })
   await none
   assert.equal(view.suggestion, null)
+})
+
+test('words after /plan are sent with plan mode on', async t => {
+  assert.equal(planRequest('/plan 加一个导出按钮\n要支持 CSV'), '加一个导出按钮\n要支持 CSV')
+  assert.deepEqual(['/plan ', '/planet x', '先 /plan x'].map(planRequest), [null, null, null])
+  const page = sessionPage(t)
+  const done = []
+  let on = false
+  page.vora = { subscribe: () => () => {}, async request(op, value) {
+    validate(op, value)
+    switch (op) {
+      case 'host/status': return { state: 'ready' }
+      case 'workspaces/list': return { workspaces: [] }
+      case 'projects/list': return { projects: [] }
+      case 'tasks/draft': return { id: 'a' }
+      case 'draft/get': return { revision: 0, text: '' }
+      case 'draft/save': return { revision: 1 }
+      case 'partners/chat': return { ...snapshot([]), plan: { on, engine: 'codex', supported: true } }
+      case 'partners/plan/set': on = value.on; done.push(op); return { on, engine: 'codex', supported: true }
+      case 'partners/send': done.push(value.text); return { clientId: value.clientId, duplicate: false }
+      default: throw new Error('unexpected operation ' + op)
+    }
+  } }
+  let view
+  const session = taskSession(value => { view = value }, () => {}, () => true)
+  t.after(() => session.dispose())
+  await new Promise(resolve => setImmediate(resolve))
+  await session.change('a')
+  await session.save('/plan 改首页')
+  await session.planFor('改首页')
+  assert.deepEqual(done, ['partners/plan/set', '改首页'])
+  assert.equal(view.text, '')
+  await session.planFor('改标题')
+  assert.deepEqual(done.slice(2), ['改标题'], 'plan mode is on already')
 })
 
 test('editing a queued message holds the input, preserves stored attachments and restores the earlier draft', async () => {

@@ -162,6 +162,8 @@ const validators = {
   'partners/warm': shape(chat),
   'partners/compact': shape(chat),
   'partners/continue': shape(chat),
+  'partners/plan/set': shape({ ...chat, on: booleanFlag }),
+  'partners/plan/start': shape({ ...chat, planId: id }),
   'partners/queue/resume': shape(chat),
   'partners/queue/remove': shape(queued),
   'partners/queue/edit': message(queued),
