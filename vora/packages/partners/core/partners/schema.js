@@ -1,6 +1,6 @@
 // "DSHP"; identifies the partner database so a foreign SQLite file is never adopted.
 export const APPLICATION_ID = 0x44534850
-export const SCHEMA_VERSION = 5
+export const SCHEMA_VERSION = 6
 
 export const PARTNER_KINDS = Object.freeze(['default', 'custom'])
 export const PARTNER_STATUSES = Object.freeze(['active', 'paused', 'error', 'archived', 'deleting'])
@@ -8,6 +8,19 @@ export const LINK_ROLES = Object.freeze(['canonical', 'history', 'delegation', '
 // Engine translators add roles over time; the list is validated in code so a new
 // role never needs a table rebuild of the timeline.
 export const MESSAGE_ROLES = Object.freeze(['user', 'assistant', 'thinking', 'tool_use', 'tool_result', 'ask_user', 'approval', 'plan', 'error', 'notice', 'agent_switch'])
+
+// Who answers a group's message that names nobody: everybody the judgement picks, nobody, or one partner.
+export const GROUP_ANSWERS = Object.freeze(['all', 'mentioned', 'one'])
+export const GROUP_WAIT_MINUTES = Object.freeze([0, 1, 2, 5])
+export const GROUP_SPEAKERS_MAX = 8
+export const GROUP_NAME_MAX = 40
+// Where a partner stands with one message. Those in OPEN_READS are not settled: a restart takes them up again.
+export const OPEN_READS = Object.freeze(['unread', 'thinking', 'chosen', 'typing', 'later'])
+export const READ_STATES = Object.freeze([...OPEN_READS, 'done', 'passed', 'withdrawn', 'failed'])
+// Why it answers or not: what the judgement gave it, or what made one needless or stood in for it.
+export const READ_VERDICTS = Object.freeze(['mine', 'could', 'no', 'mentioned', 'appointed', 'fallback'])
+export const OPEN_WORK = Object.freeze(['pending', 'running', 'waiting'])
+export const WORK_STATES = Object.freeze([...OPEN_WORK, 'done', 'failed', 'stopped'])
 
 const list = values => values.map(value => `'${value}'`).join(', ')
 const JSON_OBJECT = column => `CHECK (json_valid(${column}) AND json_type(${column}) = 'object')`
@@ -55,6 +68,132 @@ CREATE TABLE partner_projects (
   PRIMARY KEY (partner_id, project_id)
 ) WITHOUT ROWID;
 CREATE INDEX partner_projects_by_project ON partner_projects(project_id);
+`
+
+// Groups (partners-plan §8): the user and several partners in one chat, a
+// timeline of its own beside every partner's sessions.
+//
+// A member's row stays when it leaves, for the messages it wrote; `name` is
+// filled when the partner itself is deleted and nothing else can tell it.
+// Whoever leaves reads nothing more and answers nothing more; what it had
+// decided stays as it was. Work belongs to the session it is done in: it
+// outlives the membership, and ends with the session.
+//
+// `origin` is the only thing that says whose words a message is: a partner's
+// never count as the user's. `chained` marks a partner's message that answers
+// a partner; `counted_from` is where the count of those begins anew (`halt`).
+// `answers_id` and `quote_id` name messages of the same group, none of which
+// is ever deleted alone.
+const NOW_MS = "CAST(unixepoch('subsec') * 1000 AS INTEGER)"
+const GROUPS = String.raw`
+CREATE TABLE groups (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND ${GROUP_NAME_MAX}),
+  avatar TEXT NOT NULL DEFAULT '',
+  answers TEXT NOT NULL DEFAULT 'all' CHECK (answers IN (${list(GROUP_ANSWERS)})),
+  answerer_id TEXT REFERENCES partner_profiles(id),
+  wait_minutes INTEGER NOT NULL DEFAULT 5 CHECK (wait_minutes IN (${GROUP_WAIT_MINUTES.join(', ')})),
+  max_speakers INTEGER NOT NULL DEFAULT 3 CHECK (max_speakers BETWEEN 1 AND ${GROUP_SPEAKERS_MAX}),
+  project_id TEXT REFERENCES projects(id) ON DELETE SET NULL,
+  halt TEXT CHECK (halt IN ('asking', 'stopped')),
+  counted_from INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  CHECK ((answers = 'one') = (answerer_id IS NOT NULL))
+);
+
+CREATE TABLE group_members (
+  group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+  partner_id TEXT NOT NULL,
+  position INTEGER NOT NULL,
+  name TEXT,
+  joined_at INTEGER NOT NULL,
+  left_at INTEGER,
+  PRIMARY KEY (group_id, partner_id)
+) WITHOUT ROWID;
+CREATE INDEX group_members_by_partner ON group_members(partner_id);
+
+CREATE TABLE group_messages (
+  id TEXT PRIMARY KEY,
+  group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+  seq INTEGER NOT NULL CHECK (seq >= 1),
+  client_id TEXT NOT NULL,
+  origin TEXT NOT NULL CHECK (origin IN ('user', 'partner', 'host')),
+  author_id TEXT,
+  content_json TEXT NOT NULL ${JSON_OBJECT('content_json')},
+  mentions_json TEXT NOT NULL DEFAULT '[]' ${JSON_ARRAY('mentions_json')},
+  kinds_json TEXT NOT NULL DEFAULT '[]' ${JSON_ARRAY('kinds_json')},
+  search_text TEXT NOT NULL DEFAULT '',
+  answers_id TEXT,
+  quote_id TEXT,
+  chained INTEGER NOT NULL DEFAULT 0 CHECK (chained IN (0, 1)),
+  created_at INTEGER NOT NULL,
+  UNIQUE (group_id, seq),
+  UNIQUE (group_id, client_id),
+  FOREIGN KEY (group_id, author_id) REFERENCES group_members(group_id, partner_id),
+  CHECK ((origin = 'partner') = (author_id IS NOT NULL)),
+  CHECK (chained = 0 OR origin = 'partner')
+);
+CREATE INDEX group_messages_by_author ON group_messages(group_id, author_id, seq);
+
+CREATE TABLE group_reads (
+  message_id TEXT NOT NULL REFERENCES group_messages(id) ON DELETE CASCADE,
+  partner_id TEXT NOT NULL,
+  state TEXT NOT NULL CHECK (state IN (${list(READ_STATES)})),
+  verdict TEXT CHECK (verdict IN (${list(READ_VERDICTS)})),
+  reason TEXT NOT NULL DEFAULT '',
+  late INTEGER NOT NULL DEFAULT 0 CHECK (late IN (0, 1)),
+  wrong_at INTEGER,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (message_id, partner_id)
+);
+CREATE INDEX group_reads_open ON group_reads(partner_id, message_id) WHERE state IN (${list(OPEN_READS)});
+
+CREATE TABLE group_work (
+  id TEXT PRIMARY KEY,
+  group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+  partner_id TEXT NOT NULL,
+  message_id TEXT NOT NULL REFERENCES group_messages(id) ON DELETE CASCADE,
+  assigned_by TEXT,
+  session_id TEXT REFERENCES sessions(id) ON DELETE SET NULL,
+  title TEXT NOT NULL,
+  request_json TEXT NOT NULL ${JSON_OBJECT('request_json')},
+  state TEXT NOT NULL DEFAULT 'pending' CHECK (state IN (${list(WORK_STATES)})),
+  steps_done INTEGER,
+  steps_total INTEGER,
+  now_text TEXT NOT NULL DEFAULT '',
+  waiting_for TEXT,
+  result_json TEXT ${OPTIONAL_JSON_OBJECT('result_json')},
+  report_id TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  ended_at INTEGER,
+  CHECK ((state = 'waiting') = (waiting_for IS NOT NULL))
+);
+CREATE INDEX group_work_by_group ON group_work(group_id, created_at);
+CREATE INDEX group_work_by_message ON group_work(message_id);
+CREATE INDEX group_work_by_session ON group_work(session_id);
+
+CREATE TRIGGER group_partner_deleted BEFORE DELETE ON partner_profiles
+BEGIN
+  UPDATE group_members SET name = OLD.display_name, left_at = COALESCE(left_at, OLD.updated_at) WHERE partner_id = OLD.id;
+  UPDATE group_work SET state = 'stopped', waiting_for = NULL, updated_at = OLD.updated_at, ended_at = OLD.updated_at
+    WHERE partner_id = OLD.id AND state IN (${list(OPEN_WORK)});
+END;
+
+CREATE TRIGGER group_member_left AFTER UPDATE OF left_at ON group_members WHEN NEW.left_at IS NOT NULL AND OLD.left_at IS NULL
+BEGIN
+  UPDATE groups SET answers = 'all', answerer_id = NULL WHERE id = NEW.group_id AND answerer_id = NEW.partner_id;
+  DELETE FROM group_reads WHERE partner_id = NEW.partner_id AND state = 'unread'
+    AND message_id IN (SELECT id FROM group_messages WHERE group_id = NEW.group_id);
+  UPDATE group_reads SET state = 'passed', reason = '已不在群里', updated_at = NEW.left_at
+    WHERE partner_id = NEW.partner_id AND state IN (${list(OPEN_READS)})
+    AND message_id IN (SELECT id FROM group_messages WHERE group_id = NEW.group_id);
+END;
+
+CREATE TRIGGER group_work_session_deleted AFTER UPDATE OF session_id ON group_work
+WHEN NEW.session_id IS NULL AND OLD.session_id IS NOT NULL AND NEW.state IN (${list(OPEN_WORK)})
+BEGIN UPDATE group_work SET state = 'stopped', waiting_for = NULL, updated_at = ${NOW_MS}, ended_at = ${NOW_MS} WHERE id = NEW.id; END;
 `
 
 const PROJECTS_AND_ARCHIVE = String.raw`
@@ -107,7 +246,7 @@ CREATE TABLE direct_sessions (
 
 // What an older database runs to reach each version, in order; a version is
 // reached inside one transaction, so a database is never left between two.
-export const MIGRATIONS = Object.freeze({ 2: DIRECT_SESSIONS, 3: TASKS_FROM_DIRECT_SESSIONS, 4: PROJECTS_AND_ARCHIVE, 5: PARTNER_PROJECTS })
+export const MIGRATIONS = Object.freeze({ 2: DIRECT_SESSIONS, 3: TASKS_FROM_DIRECT_SESSIONS, 4: PROJECTS_AND_ARCHIVE, 5: PARTNER_PROJECTS, 6: GROUPS })
 
 // sessions.queue_json holds the inputs waiting for the engine, oldest first; the
 // queue belongs to the product session, not to an engine, so it survives Host
@@ -218,4 +357,5 @@ CREATE TRIGGER partner_canonical_unlinked AFTER DELETE ON partner_session_links 
 BEGIN UPDATE partner_profiles SET canonical_session_id = NULL WHERE id = OLD.partner_id AND canonical_session_id = OLD.session_id; END;
 ${PROJECTS}
 ${TASKS}
-${PARTNER_PROJECTS}`
+${PARTNER_PROJECTS}
+${GROUPS}`
