@@ -61,7 +61,7 @@ test('without the switch nothing is opened: the user is asked, once, and the tur
   assert.match(result.note, /结束这一轮/)
   assert.deepEqual([store.list(), registry.db.all('SELECT * FROM board_tasks')], [[], []], 'nobody opened anything')
   const [request] = opening.requestsOf(lin)
-  assert.deepEqual({ ...request, id: 0, createdAt: 0 }, { id: 0, createdAt: 0, partnerId: lin, chatId: lin, groupId: null, name: LOGIN.name, goal: LOGIN.goal, reason: LOGIN.reason,
+  assert.deepEqual({ ...request, id: 0, createdAt: 0 }, { id: 0, createdAt: 0, partnerId: lin, chatId: lin, groupId: null, name: LOGIN.name, goal: LOGIN.goal, reason: LOGIN.reason, projectName: null,
     members: [{ id: ming, name: '周明澈', duty: '写登录用例' }, { id: man, name: '小满', duty: '等用例出来后执行' }] })
   await ask()
   assert.deepEqual(opening.requestsOf(lin).map(row => row.id), [request.id], 'the same asked again is the same request')
@@ -430,6 +430,7 @@ test('a project the partner chose is still the one when the user says yes', asyn
   const { registry, store, opening, ask, lin } = await setup(t)
   const shop = registry.createProject({ name: '商城', partners: [lin] }).id
   await ask({ project: '商城' })
+  assert.equal(opening.requestsOf(lin)[0].projectName, '商城', 'the user sees which project before saying yes')
   const { groupId } = opening.answer(opening.requestsOf(lin)[0].id, 'once')
   assert.deepEqual(store.get(groupId).projectIds, [shop])
 })

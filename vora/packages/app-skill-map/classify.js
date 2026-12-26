@@ -4,7 +4,7 @@ export const OWNERS = ['Vora', 'Margin', 'Banana', '共用平台', '自研通用
 
 const NAME_RULES = [
   [/^(pr-creator|experience-pr|issue-suggestions|doc-coauthoring)$|^passport|cloudbase|miniprogram|sandbox/, '工程开发'],
-  [/^(docx|pptx|xlsx|pdf|internal-comms|organizer)$|^office/, '办公与飞书'],
+  [/^(docx|pptx|xlsx|pdf|internal-comms)$|^office/, '办公与飞书'],
   [/(skill|plugin|persona)-creator|skill-distiller/, 'Agent 工作方法'],
   [/^algorithmic-art$|slack-gif/, '图片与人物'],
   [/suno/, '视频与动效'],

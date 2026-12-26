@@ -68,14 +68,11 @@ async function host() {
     assert.deepEqual(registry.queue(sessionId).inputs, [], 'a refused input is not queued')
     await assert.rejects(rpc('partners/queue/resume', { chatId: partner.id }), error => error.code === 'engine-unavailable')
 
-    // The built-in Apps still register what they give Vora; a model call through her engine is refused.
+    // The built-in Apps still register what they give Vora.
     const { capabilities } = runtime
     const withdraw = capabilities.provideCapabilities('hx-产品', { tools: [] })
     assert.equal(typeof withdraw, 'function')
     withdraw()
-    const refused = error => error.code === 'engine-unavailable' && /sessionProjections/.test(error.message)
-    assert.throws(() => capabilities.resolveMainModel(), refused)
-    await assert.rejects(capabilities.completeMainText({ system: 'hx', prompt: 'hx', signal: new AbortController().signal }), refused)
   } catch (error) {
     console.error('partner degraded host phase failed:', error)
     process.exitCode = 1

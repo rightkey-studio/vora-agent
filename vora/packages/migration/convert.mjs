@@ -426,7 +426,7 @@ function convertHome(stageH, { inventory, runtimeDir, cwd, warnings, migrated })
 
 /**
  * Convert `P` (DSH_PLUGINS_HOME): preserve plugin configs, vora auth, assistant nav/partners/tasks,
- * workbench, news, content (including legacy inspiration rename & download ledger validation),
+ * news, content (including legacy inspiration rename & download ledger validation),
  * hub, theme, dsh-call, and unknown plugin dirs.
  */
 function convertPlugins(stageP, { downloadsDir, warnings, migrated }) {
@@ -497,7 +497,7 @@ function convertPlugins(stageP, { downloadsDir, warnings, migrated }) {
 
   // 4. Record all preserved plugin directories (known + unknown).
   if (existsSync(stageP) && lstatSync(stageP).isDirectory()) {
-    const knownDirs = new Set(['vora', 'assistant', 'workbench', 'news', 'content', 'hub', 'theme', 'dsh-call'])
+    const knownDirs = new Set(['vora', 'assistant', 'news', 'content', 'hub', 'theme', 'dsh-call'])
     const dirs = readdirSync(stageP, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name)
     const unknownDirs = dirs.filter(d => !knownDirs.has(d))
     migrated.push({ area: 'P/directories', preserved: dirs, unknownDirs })

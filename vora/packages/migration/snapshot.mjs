@@ -89,7 +89,8 @@ export function checkpointSqlite(dbPath) {
   }
 }
 
-function findSqliteFiles(rootDir) {
+// `skip` names directories right under the root whose databases are not opened; they are copied as they lie.
+function findSqliteFiles(rootDir, skip = []) {
   const found = []
   function walk(dir, depth) {
     if (depth > 16 || !existsSync(dir)) return
@@ -98,7 +99,7 @@ function findSqliteFiles(rootDir) {
       const stat = lstatSync(full)
       if (stat.isSymbolicLink()) continue
       if (stat.isDirectory()) {
-        if (entry.name === 'node_modules') continue
+        if (entry.name === 'node_modules' || (depth === 0 && skip.includes(entry.name))) continue
         walk(full, depth + 1)
       } else if (stat.isFile() && /\.(?:sqlite|sqlite3|db)$/iu.test(entry.name)) {
         found.push(full)
@@ -231,7 +232,7 @@ export function createSnapshot({ userDataDir, homeDir, pluginsDir, backupDir, in
   mkdirSync(B, { recursive: true, ...(process.platform !== 'win32' ? { mode: 0o700 } : {}) })
 
   // Checkpoint all SQLite WALs in H and P before copying.
-  const sqliteFiles = [...findSqliteFiles(H), ...findSqliteFiles(P)]
+  const sqliteFiles = [...findSqliteFiles(H), ...findSqliteFiles(P, ['workbench'])]
   const checkpoints = sqliteFiles.map(dbPath => checkpointSqlite(dbPath))
 
   const files = {}

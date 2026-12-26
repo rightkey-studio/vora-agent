@@ -3,7 +3,6 @@ import { pluginExamples } from './plugins.mjs'
 import { executionExamples } from './execution.mjs'
 /** Every public operation crosses the same validation, deadline and cancellation boundaries. */
 import { contentExamples } from './content.mjs'
-import { workbenchExamples } from './workbench.mjs'
 import { winAigcExamples } from './win-aigc.mjs'
 import { skillMapExamples } from './skill-map.mjs'
 import { canvasExamples } from './canvas.mjs'
@@ -23,7 +22,7 @@ const partner = { partnerId: 'p' }
 const group = { groupId: 'g' }
 const memoryEntry = { ...partner, filename: 'entry.md', expectedUpdatedAt: '2026-12-17T00:00:00Z' }
 const examples = {
-  ...workspace, ...automation, ...contentExamples, ...workbenchExamples, ...winAigcExamples, ...skillMapExamples, ...canvasExamples, ...pluginExamples, ...appearanceExamples, ...executionExamples,
+  ...workspace, ...automation, ...contentExamples, ...winAigcExamples, ...skillMapExamples, ...canvasExamples, ...pluginExamples, ...appearanceExamples, ...executionExamples,
   'preferences/plugins': {},
   'preferences/changes': {},
   'preferences/presets': {},
@@ -100,7 +99,7 @@ const examples = {
   'partners/quick-model/set': { ...partner, enabled: true, route: { engine: 'codex', provider: 'vendor', model: 'model', reasoningEffort: null } },
   'partners/work-mode/set': { ...partner, preset: 'test' },
   'partners/apps': partner,
-  'partners/apps/set': { ...partner, apps: ['workbench'], enabled: false },
+  'partners/apps/set': { ...partner, apps: ['content'], enabled: false },
   'partners/connectors': partner,
   'partners/connectors/set': { ...partner, connectors: ['vora'], enabled: false },
   'connectors/list': {},

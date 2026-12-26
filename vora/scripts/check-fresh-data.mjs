@@ -2,11 +2,10 @@ import assert from 'node:assert/strict'
 import { mkdtemp, mkdir, writeFile, readFile, access, symlink, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
 import { prepareFreshData } from './upgrade/prepare-fresh-data.mjs'
 const root = await realpath(await mkdtemp(join(tmpdir(), 'dsh-fresh-check-')))
-const sourceDsh = join(root, 'source/dsh'), sourcePlugins = join(root, 'source/plugins'), sqliteBackup = join(root, 'backup.sqlite')
-const options = { sourceDsh, sourcePlugins, sqliteBackup, originalPlugins: '/original/plugins' }
+const sourceDsh = join(root, 'source/dsh'), sourcePlugins = join(root, 'source/plugins')
+const options = { sourceDsh, sourcePlugins, originalPlugins: '/original/plugins' }
 async function put(path, value) { await mkdir(join(path, '..'), { recursive: true }); await writeFile(path, typeof value === 'string' ? value : JSON.stringify(value)) }
 try {
   await put(join(sourceDsh, 'settings.yaml'), 'model: fixture')
@@ -19,7 +18,7 @@ try {
   await symlink('/original/plugins/assistant/home/bin/tool', join(sourcePlugins, 'assistant/home/bin/alias'))
   const old = { version: 1, calls: [{ id: 'call' }], tasks: [{ id: 'pending', status: 'running', sessionId: 'old-main' }, { id: 'done', status: 'completed' }], notices: [{ id: 'notice' }], microphoneId: 'device', wakeCalibration: { gain: 2 } }
   await put(join(sourcePlugins, 'dsh-call/state.json'), old)
-  const db = new DatabaseSync(sqliteBackup); db.exec('CREATE TABLE records(id TEXT PRIMARY KEY); INSERT INTO records VALUES (\'business\')'); db.close()
+  await put(join(sourcePlugins, 'workbench/workbench.sqlite'), 'the retired board')
   const output = join(root, 'fresh')
   await assert.rejects(prepareFreshData({ ...options, output, afterCopy: () => { throw Error('interrupted') } }), /interrupted/)
   await assert.rejects(access(output))
@@ -34,10 +33,7 @@ try {
   const report = JSON.parse(await readFile(join(output, 'RECONCILIATION.json')))
   assert.deepEqual(report.outstandingTasks, [{ id: 'pending', status: 'running', sessionId: 'old-main', disposition: 'archived-not-replayed' }])
   assert.deepEqual(JSON.parse(await readFile(join(sourcePlugins, 'dsh-call/state.json'))), old)
-  const copiedDb = new DatabaseSync(join(output, 'plugins/workbench/workbench.sqlite'), { readOnly: true })
-  assert.deepEqual(copiedDb.prepare('SELECT id FROM records').all().map((row) => row.id), ['business'], 'the workbench database lands at its own path')
-  copiedDb.close()
-  await assert.rejects(access(join(output, 'plugins/organizer')), 'nothing is written to the retired organizer path')
+  await assert.rejects(access(join(output, 'plugins/workbench')), 'the retired board stays where it is')
   await put(join(output, 'plugins/dsh-call/state.json'), {})
   await assert.rejects(prepareFreshData({ ...options, output }), /changed/)
   await put(join(sourceDsh, 'storages/workspace.json'), { unit: { name: 'workspace', version: 2 }, global: { initialized: true, workspaceIds: ['project'], archivedSessionIds: ['old-session'] }, tables: { workspaces: { project: { path: '/original/project', title: 'Project', sessionIds: ['old-main'], createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' } } } })
@@ -57,5 +53,5 @@ try {
   await rm(join(sourceDsh, 'storages'), { recursive: true }); await rm(join(sourcePlugins, 'assistant/pins.json'))
   await symlink('/etc/passwd', join(sourcePlugins, 'assistant/home/escape'))
   await assert.rejects(prepareFreshData({ ...options, output: join(root, 'escape') }), /External symlink/)
-  console.log('fresh data passed: interrupted/retried/idempotent, empty execution state, calibrated input retained, business DB preserved, old tasks reconciled, symlink escape and modified output rejected')
+  console.log('fresh data passed: interrupted/retried/idempotent, empty execution state, calibrated input retained, old tasks reconciled, symlink escape and modified output rejected')
 } finally { await rm(root, { recursive: true, force: true }) }

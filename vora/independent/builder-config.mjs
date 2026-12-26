@@ -230,7 +230,6 @@ export function createBuilderConfig(options) {
       'packages/client-api/**/*',
       'packages/runtime-adapter/**/*',
       'packages/migration/**/*',
-      'packages/app-workbench/**/*',
       'packages/app-content/**/*',
       'packages/app-win-aigc/**/*',
       'packages/app-skill-map/**/*',

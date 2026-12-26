@@ -67,25 +67,25 @@
 .tb-card:is(:hover,:has(:focus-visible),:has([data-state=open])) .tb-more { opacity:1 }
 @media (hover:none) { .tb-more { opacity:1 } }
 .tb-tick { flex:none; display:grid; margin:-6px -4px -6px -6px; padding:8px; border:0; border-radius:50%; background:none; cursor:pointer }
-.tb-tick:hover .wb-glyph-ring { stroke:var(--vora-ink) }
+.tb-tick:hover .state-ring { stroke:var(--vora-ink) }
 
 .tb-columns .tb-parts { position:relative; gap:2px; margin:0 -6px -6px; padding-top:6px; animation:vora-fade var(--vora-panel-in) }
 .tb-parts button { display:flex; align-items:center; gap:8px; width:100%; height:32px; padding:0 6px; border:0; border-radius:8px; background:none; color:inherit; font:inherit; font-size:var(--vora-text); text-align:left; cursor:pointer }
 .tb-parts button > :nth-child(2) { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .tb-parts button > .dshp-assistant-avatar { margin-left:auto }
-.tb-parts button > svg:not(.wb-glyph) { flex:none; color:var(--vora-muted) }
+.tb-parts button > svg:not(.state-glyph) { flex:none; color:var(--vora-muted) }
 .tb-parts button:hover, .tb-parts [aria-current] button { background:var(--vora-hover) }
 .tb-parts [data-state=done] { color:var(--vora-muted) }
 
 /* The shapes of §6.14. */
-.tb-card .wb-glyph { display:block; flex:none; overflow:visible }
-.tb-card .wb-glyph-ring { fill:none; stroke:var(--vora-faint); stroke-width:1.5 }
-.tb-card .wb-glyph-fill { fill:var(--vora-primary) }
-.tb-card .wb-glyph-check { fill:none; stroke:var(--vora-on-primary); stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round }
-.tb-card [data-state-glyph=doing] .wb-glyph-ring { stroke:var(--vora-ink) }
-.tb-card [data-state-glyph=doing] .wb-glyph-fill { fill:var(--vora-ink) }
-.tb-card .wb-glyph-dashed { stroke:var(--vora-warning); stroke-dasharray:2.4 2.2 }
-.tb-card [data-state-glyph=dropped] .wb-glyph-fill { fill:var(--vora-faint) }
+.tb-card .state-glyph { display:block; flex:none; overflow:visible }
+.tb-card .state-ring { fill:none; stroke:var(--vora-faint); stroke-width:1.5 }
+.tb-card .state-fill { fill:var(--vora-primary) }
+.tb-card .state-check { fill:none; stroke:var(--vora-on-primary); stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round }
+.tb-card [data-state-glyph=doing] .state-ring { stroke:var(--vora-ink) }
+.tb-card [data-state-glyph=doing] .state-fill { fill:var(--vora-ink) }
+.tb-card .state-dashed { stroke:var(--vora-warning); stroke-dasharray:2.4 2.2 }
+.tb-card [data-state-glyph=dropped] .state-fill { fill:var(--vora-faint) }
 .tb-parts [data-state-glyph=done] { opacity:.45 }
 
 .tb-ghost { position:fixed; z-index:var(--vora-z-float); top:0; left:0; margin:0; list-style:none; pointer-events:none; background:var(--vora-elevate); box-shadow:0 0 0 1px var(--vora-edge-float),var(--vora-shadow) }

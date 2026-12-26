@@ -219,6 +219,28 @@ test('a part the user sends back goes on in its session; one sent back too often
   assert.ok(lin)
 })
 
+test('faults mended in one go stand in one place until each has its end; giving one up leaves the others at work', async t => {
+  const { rpc, team, give, store, tasks, lin, ming, man, row, column } = await setup(t)
+  const groupId = team()
+  const whole = tasks.ofGroup(groupId).id
+  const ids = ['闪退', '重放', '提示不对'].map(title => tasks.add({ parentId: whole, kind: 'bug', title, steps: '点两次', raisedBy: man, assignedBy: man, ownerId: ming }).id)
+  assert.deepEqual(ids.map(column), ['todo', 'todo', 'todo'])
+  const mend = give(groupId, { title: '修复三个登录缺陷', taskIds: store.takeFaults(groupId, ming, ids) })
+  assert.deepEqual([ids.map(column), row(whole).children.total], [['doing', 'doing', 'doing'], 3])
+  store.updateWork(mend.id, { state: 'done', result: { text: '都改了' } })
+  const check = give(groupId, { to: man, by: ming, title: '复测：修复三个登录缺陷', taskIds: ids })
+  store.updateWork(check.id, { request: { ...store.getWork(check.id).request, checks: true } })
+  assert.deepEqual(ids.map(id => [column(id), row(id).now.kind, row(id).now.partnerId]), ids.map(() => ['doing', 'reviewing', man]))
+  await rpc('board/drop', { taskId: ids[0] })
+  assert.deepEqual([store.getWork(check.id).state, ids.map(column)], ['pending', ['done', 'doing', 'doing']], 'it is tried for the others')
+  await rpc('board/delete', { taskId: ids[0] })
+  assert.deepEqual([store.lastRun(ids[1]).id, store.checkRun(ids[2]).id, store.tasksOf(store.getWork(mend.id)).map(task => task.id)], [mend.id, check.id, ids.slice(1)])
+  await rpc('board/drop', { taskId: ids[1] })
+  await rpc('board/drop', { taskId: ids[2] })
+  assert.equal(store.getWork(check.id).state, 'stopped', 'with nobody left to try it for it stops')
+  assert.ok(lin)
+})
+
 test('a team is at it while somebody reads or is about to say something, and waits for the user after that', async t => {
   const { team, give, coordinator, store, tasks, row, column, lin, ming } = await setup(t)
   const groupId = team()
@@ -369,7 +391,6 @@ test('what a task leaves out of the words is told before them, and no material p
 
 test('an App sends something in once', async t => {
   const { board, rpc } = await setup(t)
-  assert.equal(board.capture.version, 3)
   const first = board.capture.submit({ title: '', text: '标题行\n正文', links: [], key: 'social:1' })
   assert.deepEqual([first.title, first.created], ['标题行', true])
   assert.deepEqual(board.capture.submit({ title: '换个标题', key: 'social:1' }), { id: first.id, title: '标题行', created: false })

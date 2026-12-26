@@ -11,12 +11,11 @@ Vora Agent 是 Vora 的本地 Agent 桌面客户端。界面、账号、伙伴�
 | `apps/client` | 界面：会话、设置、各 App 页面 | [设计系统](DESIGN.md) |
 | `apps/host` | 本地服务：校验请求并分派给下面各包 | [Host](apps/host/README.md) |
 | `apps/desktop` | 桌面外壳：窗口、更新、插件安装确认 | [发行](docs/distribution.md) |
-| `packages/partners` | 伙伴资料、记忆、任务与消息时间线，多引擎适配 | [伙伴系统](docs/dsh-plugin/partners-plan.md) |
+| `packages/partners` | 伙伴资料、记忆、任务看板与消息时间线，多引擎适配 | [伙伴系统](docs/dsh-plugin/partners-plan.md)、[任务看板](docs/task-board/README.md) |
 | `packages/runtime-adapter` | 把伙伴核心接到 DSH 引擎：会话、项目、终端 | [独立客户端架构](docs/Knowledge/architecture/independent-client.md) |
 | `packages/account` | Vora 账号登录与访客会话 | [Vora 连接](docs/dsh-plugin/vora.md) |
 | `packages/theme`、`packages/ui`、`packages/icons`、`packages/design-tokens` | 外观配置、组件、图标与设计令牌 | [设计系统](DESIGN.md) |
 | `packages/migration` | 把旧版 Super DSH 的数据迁入独立客户端，可回滚 | [迁移计划](docs/Knowledge/development/independent-client-migration.md) |
-| `packages/app-workbench` | 任务：空间、项目、任务与子步骤 | [任务](docs/dsh-plugin/workbench.md) |
 | `packages/app-content` | 内容运营：抖音收藏、内容解析、媒体预览 | [内容运营](docs/dsh-plugin/content.md) |
 | `packages/app-win-aigc` | 本地生成：Windows 上的 ComfyUI 与 Tela | [本地生成](docs/dsh-plugin/win-aigc-plan.md) |
 | `packages/app-skill-map` | 技能地图：本机各 Agent 的技能与关系 | [技能地图](docs/dsh-plugin/skill-map.md) |

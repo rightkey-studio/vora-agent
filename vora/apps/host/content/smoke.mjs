@@ -32,12 +32,9 @@ try {
   const records = await host.request('content/parse/records')
   assert.equal(records.ok, true, records.error?.code)
   assert.deepEqual(records.value.records, [])
-  const shell = await host.request('workbench/shell/get')
-  assert.equal(shell.ok, true)
-  assert.ok(Array.isArray(shell.value.spaces))
   const missing = new Request('vora-ui://app/dsh-content/media/' + 'a'.repeat(64))
   assert.equal((await appMedia(missing, host)).status, 404)
-  console.log('content: isolated session, native records, workbench and media route passed')
+  console.log('content: isolated session, native records and media route passed')
 } finally {
   await host.stop()
   rmSync(root, { recursive: true, force: true, maxRetries: 5 })

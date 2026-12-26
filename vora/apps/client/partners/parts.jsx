@@ -215,7 +215,7 @@ export function capabilityLine(apps, skills, connectors) {
   return [[count(apps), '个应用'], [count(skills), '项技能'], [count(connectors), '个连接器']].filter(([number]) => number).map(([number, unit]) => number + ' ' + unit).join('、') || '未开启'
 }
 
-const APP_ICONS = { workbench: 'folder', 'skill-map': 'maps', 'win-aigc': 'sparkles', content: 'play' }
+const APP_ICONS = { 'skill-map': 'maps', 'win-aigc': 'sparkles', content: 'play' }
 const KINDS = [{ value: 'app', label: '应用' }, { value: 'skill', label: '技能' }, { value: 'connector', label: '连接器' }]
 const MANAGE = { skill: '管理技能', connector: '管理连接器' }
 const SEARCH_FROM = 9

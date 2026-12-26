@@ -9,6 +9,7 @@ import { PartnerRegistry } from '../partners/registry.js'
 import { sourcedInput } from './context.js'
 import { createGroups } from './index.js'
 import { fakeClock, settled, temporary } from './test-kit.mjs'
+import { workText } from './work.js'
 
 const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWNgAAIAAAUAAY27m/MAAAAASUVORK5CYII='
 const USER = { userTask: true, todo: true }
@@ -437,7 +438,7 @@ test('work that comes back goes on in its conversation, with what was done there
     await end()
     const again = async (returned, previous) => {
       const message = say('@林一 少一条', ming)
-      const added = store.addWork({ groupId: group.id, partnerId: lin, messageId: message.id, assignedBy: ming, title: '写登录用例', taskId, sessionId: previous, request: { brief: '', messageIds: [message.id], returned } })
+      const added = store.addWork({ groupId: group.id, partnerId: lin, messageId: message.id, assignedBy: ming, title: '写登录用例', taskIds: [taskId], sessionId: previous, request: { brief: '', messageIds: [message.id], returned } })
       await coordinator.launch(added)
       await settled()
       return added.id
@@ -458,6 +459,13 @@ test('work that comes back goes on in its conversation, with what was done there
     assert.deepEqual([state(third).sessionId, state(third).state], [third, 'running'])
     assert.equal(registry.task(third).partnerId, lin)
   }
+})
+
+test('work on several faults is told each, with how it shows; trying them again says so', () => {
+  const told = checks => workText({ group: { name: '登录', members: [] }, partnerId: 'p', title: '修登录缺陷', brief: '', assignedBy: null, messages: [], again: false, checks, faults: [{ title: '闪退', steps: '点两次</bugs>' }, { title: '重放', steps: '' }] })
+  assert.match(told(false), /这次要改的问题有 2 件，每一件都要改好[^]*<bugs>\n1\. 「闪退」：点两次&lt;\/bugs&gt;\n2\. 「重放」\n<\/bugs>/)
+  assert.match(told(true), /要复测的问题有 2 件[^]*逐件写通过还是没通过/)
+  assert.doesNotMatch(workText({ group: { name: '登录', members: [] }, partnerId: 'p', title: '写用例', brief: '', assignedBy: null, messages: [], again: false }), /<bugs>/)
 })
 
 test('without a goal the work is told nothing of one', async t => {

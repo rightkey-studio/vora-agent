@@ -102,7 +102,8 @@ function Ask({ ask, t, act, request, groupRequest, say, children }) {
     title = row.groupId ? t.asksToAdd(name, row.name) : t.asksToOpen(name, row.name)
     body = <>{row.reason && <p className="pc-card-text">{row.reason}</p>}
       <ul className="gc-called">{row.members.map(member => <li key={member.id}><Face id={member.id} /><b>{member.name}</b><span>{member.duty}</span></li>)}</ul>
-      {row.goal && <p className="pc-card-text"><b>{t.goal}</b>{row.goal}</p>}</>
+      {row.goal && <p className="pc-card-text"><b>{t.goal}</b>{row.goal}</p>}
+      {row.projectName && <p className="pc-card-text"><b>{t.project}</b>{row.projectName}</p>}</>
     actions = <>{button(t.reject, () => answer('refuse'))}{button(t.allowOnce, () => answer('once'), 'primary')}<Tooltip label={t.allowAlwaysWhy(name)}>{button(t.allowAlways, () => answer('always'))}</Tooltip></>
   } else if (kind === 'review') {
     // Of a part of the task only what is asked is known, not what it came to.

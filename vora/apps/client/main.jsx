@@ -46,6 +46,7 @@ const registry = createRegistry()
 registry.register({ id: 'partners', icon: 'message', Page: Task })
 registry.register({ id: 'settings', icon: 'settings', Page: Settings })
 // First, so it leads the rows until the user arranges them.
+// The id is kept from the board before this one: users' saved navigation refers to it.
 const BOARD = 'dsh-workbench'
 registry.register({ id: BOARD, icon: 'tasks', Page: Board, companion: true })
 registry.register({ id: 'schedules', placement: 'more', icon: 'schedule', Page: Automation })

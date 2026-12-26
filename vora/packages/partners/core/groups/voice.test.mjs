@@ -392,6 +392,51 @@ test('it says whose fault it mends, by a name in the group', async t => {
   await draft
 })
 
+test('it says which faults on the board it mends; with some of its own and none named it is reminded once', async t => {
+  const world = withGoal(setup(t))
+  const { ming, lin, say, ask, last, asked, use, word, store, group, whole, handedIn } = world
+  handedIn(lin, ming, '修登录缺陷')
+  const note = (title, ownerId) => store.board.add({ parentId: whole.id, kind: 'bug', title, raisedBy: ming, assignedBy: ming, ownerId }).id
+  const [crash, replay, wording] = [note('闪退', lin), note('重放', lin), note('提示不对', ming)]
+  const begun = async act => {
+    const { draft } = await ask(asked([say('都改一下', ming)], { faults: store.openFaults(group.id) }))
+    await act()
+    word('好')
+    last().finish()
+    return (await draft).work
+  }
+  const mend = extra => use('start_work', { title: '修登录缺陷', brief: '改掉', checks: 0, ...extra })
+  assert.deepEqual(await begun(() => mend({ bugs: [1, 2] })), { title: '修登录缺陷', brief: '改掉', faults: [crash, replay] }, 'and it is no going on with what had that name before')
+  assert.match(last().sent.at(-1).text, /<open-bugs>\n1\. 「闪退」周明澈提的，指给你改\n2\. 「重放」周明澈提的，指给你改\n3\. 「提示不对」周明澈提的，指给「周明澈」改\n<\/open-bugs>/)
+  await begun(async () => {
+    await assert.rejects(async () => mend({ title: '再修一次', bugs: [], fixes: '周明澈' }), error => error.code === 'name-the-bugs' && /1\. 「闪退」，2\. 「重放」/.test(error.message))
+    await assert.rejects(async () => mend({ bugs: [4] }), { code: 'no-bug' })
+    await mend({ bugs: [1, 2, 3] })
+  }).then(work => assert.deepEqual(work.faults, [crash, replay, wording]))
+  // Something else after all.
+  const other = await begun(async () => {
+    await assert.rejects(async () => mend({ title: '写文档', bugs: [] }), { code: 'name-the-bugs' })
+    await mend({ title: '写文档', bugs: [] })
+  })
+  assert.deepEqual([other.faults, other.bug], [undefined, undefined])
+})
+
+test('a review of several done in one go may say which of them did not pass', async t => {
+  const world = withGoal(setup(t))
+  const { ming, lin, say, ask, last, asked, use, word, store, group, whole, from } = world
+  const ids = ['闪退', '重放'].map(title => store.board.add({ parentId: whole.id, kind: 'bug', title, raisedBy: lin, assignedBy: lin }).id)
+  store.takeFaults(group.id, ming, ids)
+  const work = store.addWork({ groupId: group.id, partnerId: ming, messageId: from.id, assignedBy: lin, title: '修登录缺陷', taskIds: ids, request: { brief: '', messageIds: [from.id] } })
+  store.updateWork(work.id, { state: 'done', result: { text: '好了' } })
+  const { draft } = await ask(asked([say('改好了', ming)]))
+  assert.match(last().sent.at(-1).text, /<to-review>\n1\. 「修登录缺陷」周明澈做完了，一次改了 2 件：（1）「闪退」（2）「重放」/)
+  await assert.rejects(async () => use('review_work', { work: 1, passed: false, problem: '还在', failed: [3] }), { code: 'no-work' })
+  await use('review_work', { work: 1, passed: false, problem: '还在', failed: [2] })
+  word('重放还在')
+  last().finish()
+  assert.deepEqual((await draft).reviews, [{ taskId: ids[0], passed: false, problem: '还在', failed: [ids[1]] }])
+})
+
 test('only the lead concludes, and not while something is being done', async t => {
   const world = withGoal(setup(t))
   const { ming, lin, say, ask, last, asked, use, word, store, group, from } = world

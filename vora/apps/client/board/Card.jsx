@@ -2,7 +2,7 @@
 import React from 'react'
 import { Button, ClippedText, ContextMenu, Menu, Tooltip } from '../../../packages/ui/index.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
-import { StateGlyph } from '../../../packages/app-workbench/ui/icons.js'
+import { StateGlyph } from '../product/StateGlyph.mjs'
 import { Face, useCrew } from '../groups/parts.jsx'
 import { jobLine } from '../partners/job.mjs'
 import { timeAgo } from '../time.mjs'

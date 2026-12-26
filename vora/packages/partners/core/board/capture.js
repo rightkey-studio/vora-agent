@@ -10,7 +10,6 @@ export class BoardCapture {
   /** @param {import('./board.js').TaskBoard} board */
   constructor(board) {
     this.board = board
-    this.version = 3
   }
 
   /**

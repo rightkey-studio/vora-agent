@@ -18,10 +18,7 @@ import { delimiter, dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { rollbackMigration, runMigration } from '../../packages/migration/index.mjs'
 import { PartnerDatabase } from '../../packages/partners/core/partners/database.js'
-import { WorkbenchStore } from '../../packages/app-workbench/model/store.js'
-import { Workbench } from '../../packages/app-workbench/model/workbench.js'
 import { NewsStore } from '../../packages/dsh-news/dsh/store.js'
-import { createWorkbenchApp } from '../../packages/app-workbench/index.mjs'
 import { createPartnerRpc } from '../../packages/partners/index.mjs'
 import { createPartnersHost } from '../../packages/runtime-adapter/partners-host.mjs'
 
@@ -68,7 +65,7 @@ function seedM0Fixtures(root) {
   writeFileSync(join(H, '.credentials.yaml'), 'version: 1\nrefs: {}\n')
   if (process.platform !== 'win32') chmodSync(join(H, '.credentials.yaml'), 0o600)
 
-  // P: config.json, vora guest/session, assistant partners.db, workbench.sqlite, news.sqlite, content, hub, theme
+  // P: config.json, vora guest/session, assistant partners.db, news.sqlite, content, hub, theme
   writeJson(join(P, 'config.json'), {
     assistant: {
       backgroundMaintenance: false,
@@ -115,19 +112,6 @@ function seedM0Fixtures(root) {
     })
   } finally {
     pdb.close()
-  }
-
-  // Workbench SQLite with 1 space, 1 project, 1 item
-  mkdirSync(join(P, 'workbench'), { recursive: true })
-  const wbStore = new WorkbenchStore(join(P, 'workbench', 'workbench.sqlite'))
-  try {
-    const board = new Workbench(wbStore)
-    const actor = { kind: 'human', ref: 'm0-seed' }
-    const space = board.createSpace({ key: 'M0S', name: 'M0 Space' }, actor).space
-    const project = board.createProject({ spaceId: space.id, title: 'M0 Project', outcome: 'Migrated', status: 'active' }, actor).project
-    board.createItem({ spaceId: space.id, projectId: project.id, title: 'M0 Item' }, actor)
-  } finally {
-    wbStore.close()
   }
 
   // News SQLite with 1 article
@@ -193,17 +177,7 @@ async function runHostChild(runtime, partnerId, canonicalSessionId) {
     const partners = createPartnersHost({ ctx })
     const rpc = createPartnerRpc(partners)
 
-    // 1. Verify migrated workbench space is intact.
-    const workbench = createWorkbenchApp({ pluginsRoot: process.env.DSH_PLUGINS_HOME })
-    let shell
-    try {
-      const result = await workbench.dispatch('shell/get', {}, AbortSignal.timeout(15000))
-      assert.equal(result?.ok, true, 'workbench shell/get failed: ' + JSON.stringify(result?.error))
-      shell = result.value
-    } finally { await workbench.close() }
-    assert.ok(shell.spaces.some(s => s.key === 'M0S'), 'migrated workbench space M0S not found')
-
-    // 2. Verify migrated partner & session exist, then continue the old session.
+    // 1. Verify migrated partner & session exist, then continue the old session.
     const { registry, conductor } = partners
     const partner = registry.get(partnerId)
     assert.equal(partner.id, partnerId)
@@ -231,7 +205,7 @@ async function runHostChild(runtime, partnerId, canonicalSessionId) {
     assert.equal(chat.messages.length, 2)
     assert.ok(JSON.stringify(chat.messages[1]).includes('migrated-session-continued-ok'))
 
-    // 3. Create, run, and save a new task in the migrated independent Host.
+    // 2. Create, run, and save a new task in the migrated independent Host.
     const migratedProject = registry.createProject({ name: 'migrated', folders: [workspace] })
     const newTask = registry.createTask({ kind: 'project', projectId: migratedProject.id, route: FIXTURE_ROUTE })
     assert.ok(newTask.id)
@@ -261,7 +235,6 @@ async function runHostChild(runtime, partnerId, canonicalSessionId) {
       engineSessionId: updatedSession.engineSessionId,
       messagesAfterContinue: chat.messages.length,
       savedTaskId: newTask.id,
-      workbenchSpaces: shell.spaces.length,
     }, null, 2) + '\n')
     code = 0
   } finally {

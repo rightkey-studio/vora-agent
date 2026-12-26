@@ -32,7 +32,7 @@ Profile 从空树开始依次叠加 `dsh.profile.bundles`、Profile `cordis.patc
 
 ## 2. Host 半边
 
-助手、工作台和内容运营初始化存储后才注册接口。Windows 使用用户目录继承的 ACL，保留目录类型和链接检查，不把 Node 返回的权限位当作访问控制列表。自定义 `DSH_PLUGINS_HOME` 应放在当前用户的私有目录。macOS 仍校验所有者和 POSIX 权限。Windows 下 Codex 优先使用 PATH 的原生程序，再查桌面版与 npm 的原生程序，见 [KB-310](knowledge-base.md#kb-310windows-插件初始化与-codex-发现)。
+伙伴和内容运营初始化存储后才注册接口。Windows 使用用户目录继承的 ACL，保留目录类型和链接检查，不把 Node 返回的权限位当作访问控制列表。自定义 `DSH_PLUGINS_HOME` 应放在当前用户的私有目录。macOS 仍校验所有者和 POSIX 权限。Windows 下 Codex 优先使用 PATH 的原生程序，再查桌面版与 npm 的原生程序，见 [KB-310](knowledge-base.md#kb-310windows-插件初始化与-codex-发现)。
 
 Host 插件使用 `export { name, inject, apply }`。所有直接访问的 Cordis 服务都应在 `inject` 中声明；延迟出现的可选服务使用 `ctx.inject([...], scope => ...)`，并让注册与 disposer 归属该 scope。
 
@@ -145,7 +145,7 @@ Call 的折叠语音记录直接使用 Web ModuleLoader 提供的官方 `Disclos
 
 ## 7. 外部执行与硬件入口
 
-控制层面向主会话及其他获授权的 DSH 会话。Home、Agent Desktop 当前在 Host `tools` 服务注册声明式参数与执行回执，注册入口未限定 Assistant 身份；实际可见性、Preset、权限和设备环境仍需逐项核验。相对地，工作台工具绑定 Assistant scope，并在执行时校验身份与轮次。Hub 的配置发现和 Assistant 的应用导航注册均不替代这些业务与权限契约。
+控制层面向主会话及其他获授权的 DSH 会话。Home、Agent Desktop 当前在 Host `tools` 服务注册声明式参数与执行回执，注册入口未限定 Assistant 身份；实际可见性、Preset、权限和设备环境仍需逐项核验。相对地，伙伴的任务工具只交给它自己的会话，并在执行时校验身份与轮次。Hub 的配置发现和 Assistant 的应用导航注册均不替代这些业务与权限契约。
 
 Web Client 的浏览器权限与 Host 的执行权限独立。DSH `0.1.2-alpha.3` 的 `dsh-mcp-client` 能通过 stdio 或 Streamable HTTP 将外部工具接入 DSH Agent 的工具作用域；浏览器扩展、电脑自动化服务和家庭设备中枢可作为工具提供方。能力作用于执行器所在机器及其授权范围，安装 Web UI 或桌面外壳本身不增加执行权限。
 

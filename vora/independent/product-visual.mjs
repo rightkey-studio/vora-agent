@@ -88,22 +88,12 @@ export async function verifyProducts({ page, host, click, wait, shot, esc }) {
   await wait('.builtin-group-toggle')
   await shot('builtins')
   await esc()
-  for (const name of ['workbench','content']) {
-    await click('#nav-more')
-    await click('#nav-dsh-' + name)
-    await page.waitForTimeout(650)
-    await shot(name)
-    if (name === 'workbench') {
-      await text('空间')
-      await shot('space')
-      await text('回顾')
-      await shot('review')
-    }
-    if (name === 'content') {
-      await text('解析')
-      await shot('parse')
-    }
-  }
+  await click('#nav-more')
+  await click('#nav-dsh-content')
+  await page.waitForTimeout(650)
+  await shot('content')
+  await text('解析')
+  await shot('parse')
   await click('#nav-more')
   await click('#nav-dsh-skill-map')
   await gone('#nav-dsh-skill-map')
