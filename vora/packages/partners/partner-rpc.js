@@ -11,7 +11,7 @@ import { firstWords } from './core/engine/title.js'
 // profile, memory and roster by `partnerId`; `tasks/*` list, start, hand over,
 // rename and delete tasks.
 const PAGE_SIZE = 200
-const CHAT_ENDPOINTS = ['partners/list', 'partners/chat', 'partners/events', 'partners/send', 'partners/warm', 'partners/interrupt', 'partners/work/stop', 'partners/queue/hold', 'partners/queue/release', 'partners/queue/edit', 'partners/queue/remove', 'partners/queue/resume', 'partners/queue/steer', 'partners/respond', 'partners/attachment', 'partners/suggestion', 'partners/context', 'partners/compact', 'partners/continue']
+const CHAT_ENDPOINTS = ['partners/list', 'partners/chat', 'partners/events', 'partners/send', 'partners/warm', 'partners/interrupt', 'partners/work/stop', 'partners/queue/hold', 'partners/queue/release', 'partners/queue/edit', 'partners/queue/remove', 'partners/queue/resume', 'partners/queue/steer', 'partners/respond', 'partners/attachment', 'partners/suggestion', 'partners/context', 'partners/compact', 'partners/continue', 'partners/plan/set', 'partners/plan/start']
 const TASK_ENDPOINTS = ['tasks/list', 'tasks/draft', 'tasks/assign', 'tasks/rename', 'tasks/archive', 'tasks/delete']
 const PROJECT_ENDPOINTS = ['projects/list', 'projects/create', 'projects/update', 'projects/delete']
 // The official programs the user installs (program-access.js), by engine ID.
@@ -191,7 +191,7 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       return {
         ...subject, ...registry.messagePage(sessionId, { limit, exceptWork: conductor.runningWork(chatId)?.id }), queue: conductor.queue(chatId),
         quick: conductor.quickActive(chatId), replying: conductor.replying(chatId), work: conductor.work(chatId),
-        interactions: conductor.pendingInteractions(chatId), ...live,
+        interactions: conductor.pendingInteractions(chatId), ...(subject.task && { plan: settings.plan(chatId) }), ...live,
       }
     },
     'partners/events': (payload, signal) => {
@@ -247,6 +247,15 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       return { data: conductor.chat(chatId).attachments().read({ id, mediaType }) }
     },
     'partners/compact': payload => conductor.compact(chatOf('partners/compact', payload).chatId),
+    // Plan mode of a task (plan.js), and the user letting its newest plan go ahead.
+    'partners/plan/set': payload => {
+      const { chatId, on } = chatOf('partners/plan/set', payload, ['on'])
+      return settings.setPlan(chatId, flag(on, 'on '))
+    },
+    'partners/plan/start': payload => {
+      const { chatId, planId } = chatOf('partners/plan/start', payload, ['planId'])
+      return conductor.startPlan(chatId, text(planId, 'planId '))
+    },
     // A task whose engine session another program holds goes on in a new one; replies with its `id`.
     'partners/continue': payload => conductor.continueInNew(chatOf('partners/continue', payload).chatId),
     // The prompt suggestion for the chat's last completed turn, generated on the first ask.

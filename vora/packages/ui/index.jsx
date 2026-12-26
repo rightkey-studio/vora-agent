@@ -248,14 +248,31 @@ export function Segmented({ options, value, onValueChange, label, disabled, clas
 
 export const Composer = forwardRef(function Composer({
   id, value, onChange, onSend, InputComponent, chatId, lang, onNotice, onMention, sendId, sendLabel = '发送', sendDisabled, placeholder, disabled,
-  leading, attachments, children, mainAction, className, suggestion, onTakeSuggestion, expandLabel = '展开输入框', shrinkLabel = '收起输入框', ...props
+  leading, attachments, children, mainAction, className, suggestion, onTakeSuggestion, token, onRemoveToken, expandLabel = '展开输入框', shrinkLabel = '收起输入框', ...props
 }, ref) {
   const [large, setLarge] = useState(false)
+  const frame = useRef(null)
   const stop = sendId === 'stop'
+  // The first line starts after the token, however wide its words are; the token scrolls with that line.
+  useLayoutEffect(() => {
+    if (!token) return
+    const mark = frame.current.querySelector('.pc-composer-token > *')
+    const watch = new ResizeObserver(() => frame.current?.style.setProperty('--token', `${mark.offsetWidth + 8}px`))
+    watch.observe(mark)
+    frame.current.style.setProperty('--token', `${mark.offsetWidth + 8}px`)
+    return () => watch.disconnect()
+  }, [Boolean(token)])
   const field = {
     ...props, id, className: 'pc-input', rows: 1, disabled, placeholder: suggestion ? '' : placeholder, 'aria-label': placeholder, value,
     'aria-description': suggestion ? `${suggestion} (Tab)` : undefined,
+    onScroll: event => frame.current.style.setProperty('--scrolled', `${-event.currentTarget.scrollTop}px`),
     onKeyDown(event) {
+      const { selectionStart, selectionEnd } = event.currentTarget
+      if (token && !disabled && event.key === 'Backspace' && !selectionStart && !selectionEnd && !event.nativeEvent.isComposing && event.keyCode !== 229) {
+        event.preventDefault()
+        onRemoveToken()
+        return
+      }
       if (suggestion && event.key === 'Tab' && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey && !event.nativeEvent.isComposing && event.keyCode !== 229) {
         event.preventDefault()
         onTakeSuggestion()
@@ -272,7 +289,8 @@ export const Composer = forwardRef(function Composer({
         aria-expanded={large} onClick={() => setLarge(!large)}><Icon name={large ? 'shrink' : 'expand'} size={14} /></Button>
     </Tooltip>
     {attachments}
-    <div className="pc-composer-field">
+    <div className="pc-composer-field" ref={frame} data-token={Boolean(token)}>
+      {token && <div className="pc-composer-token">{token}</div>}
       {InputComponent && chatId
         ? <InputComponent {...field} inputRef={ref} call={window.vora.request} chatId={chatId}
             onText={onChange} onMention={onMention} readOnly={disabled} />

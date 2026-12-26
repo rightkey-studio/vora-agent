@@ -28,10 +28,13 @@ let registry = null
 try {
   const { PartnerRegistry } = await import('../packages/partners/core/partners/registry.js')
   const { PartnerConductor } = await import('../packages/partners/core/engine/conductor.js')
+  const { buildTimeline } = await import('../packages/partners/ui/timeline.js')
   const { assertEngine } = await import('../packages/partners/core/engine/interface.js')
   const { AntigravityEngine, ANTIGRAVITY_ENGINE_ID } = await import('../packages/partners/core/antigravity/engine.js')
   const { agyArguments } = await import('../packages/partners/core/antigravity/host.js')
-  const { classifyAgyError } = await import('../packages/partners/core/antigravity/translator.js')
+  const { classifyAgyError, describeCall } = await import('../packages/partners/core/antigravity/translator.js')
+  assert.deepEqual(describeCall({ name: 'update_steps', args: { steps: [{ title: 'a', status: 'done' }, { title: 'b', status: 'skipped' }, { title: 'c', status: 'failed' }] } }),
+    { name: 'update_plan', arguments: { plan: [{ step: 'a', status: 'completed' }, { step: 'b', status: 'cancelled' }, { step: 'c', status: 'failed' }] } })
 
   let ownConfig = false
   engine = new AntigravityEngine({ binaryPath: agyProgram(isolation.root), dataDir, env, home, ownConfig: () => ownConfig, timeouts: { control: 700, quiet: 120, unanswered: 1500, linger: 150 } })
@@ -188,6 +191,38 @@ try {
   })
   assert.deepEqual(background.filter(row => row.role !== 'user').map(row => [row.role, row.content.text ?? row.content.name]), [['tool_use', 'exec'], ['assistant', '已启动。'], ['tool_result', 'crashed\n（退出码 3）'], ['assistant', '后台任务已退出。']])
   assert.equal((await turnOf('后台之后')).outcome, 'completed')
+
+  // ── sub-agents: their work and reports read under the call that sent them off ──
+  const outline = steps => steps.map(step => step.kind === 'tool'
+    ? [step.use.content.arguments.description ?? step.use.content.arguments.command, step.result?.content.text, step.result?.content.isError, ...(step.children ? [outline(step.children)] : [])] : step.message.content.text)
+  const reasons = []
+  const delegated = await newRows(async () => {
+    done = await start('[sub-agents] 分头查')
+    for (let index = 0; index < 3; index++) {
+      await until(() => pending().length === 1, 'what a sub-agent asks')
+      reasons.push(pending()[0].reason)
+      await conductor.respond(partner.id, pending()[0].id, { decision: 'allow' })
+      await until(() => pending().length === 0, 'the answer')
+    }
+    assert.equal((await done()).outcome, 'completed')
+  })
+  assert.deepEqual(reasons, ['来自子 Agent「数文件」\n命令：ls', '来自子 Agent「复核」\n命令：ls -a', '来自子 Agent「查日期」\n命令：date'])
+  assert.deepEqual(delegated.filter(row => row.role === 'assistant').map(row => row.content.text), ['派出去了。', '一个好了。', '都好了。'])
+  const items = buildTimeline(delegated)
+  assert.deepEqual(items.filter(item => item.kind === 'work').map(item => outline(item.steps)), [[
+    ['查日期', '今天', false, [['date', 'date', false], '补充：周六']],
+    ['数文件', '三个', false, [['ls', 'ls', false], ['复核', '没错', false, [['ls -a', 'ls -a', false]]]]],
+  ]])
+  assert.deepEqual(items.flatMap(item => item.seqs), delegated.map(row => row.seq), 'every row is accounted for, in order')
+  const halted = await newRows(async () => {
+    done = await start('[sub-agents] 慢慢查')
+    await until(() => pending().length === 1, 'what the slow sub-agent asks')
+    await conductor.interrupt(partner.id)
+    assert.equal((await done()).outcome, 'interrupted')
+  })
+  assert.deepEqual(outline(buildTimeline(halted).find(item => item.kind === 'work').steps), [['查日期', '已停止。', true, []], ['数文件', '已停止。', true, [['sleep 60', halted.find(row => row.content.agent && row.role === 'tool_result').content.text, true]]]])
+  await conductor.resumeQueue(partner.id)
+  assert.equal((await turnOf('停掉子 Agent 之后')).outcome, 'completed')
 
   // ── pictures: one agy made is shown, a link to anywhere else is only a link ──
   const drawn = await newRows(() => turnOf('[image] 画'))

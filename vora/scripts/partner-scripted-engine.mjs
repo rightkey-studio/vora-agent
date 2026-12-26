@@ -8,7 +8,7 @@ export function scriptedEngine({ steer = false } = {}) {
   const handles = []
   const engine = {
     id: 'hx-scripted',
-    capabilities: { steer, imageInput: true, nativeCompaction: false, nativeSubagents: false, mcp: false },
+    capabilities: { steer, imageInput: true, nativeCompaction: false, nativeSubagents: false, mcp: false, plan: true },
     handles,
     stage: async images => images.map(image => ({ staged: image.mediaType, bytes: image.data.length })),
     stageFiles: async files => files.map(file => ({ stagedFile: file.name ?? '', bytes: file.data.length })),

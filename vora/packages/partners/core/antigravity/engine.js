@@ -7,11 +7,17 @@
 //   and the later one carries the turn on, so a turn ends with its last prompt.
 // - A background command it calls a daemon outlives the turn, and when it ends
 //   the model speaks again with no prompt open. That is a turn of its own here.
+// - A prompt returns once the sub-agents it sent off are done, and a stop
+//   reaches them.
 // - Its built-in commands are read only from a prompt that is nothing else, and
 //   every turn here opens with the clock, so a user's `/word` stays words.
 // - It cannot take a partner's skills one by one, so its instructions name them
 //   and a leading `/name` puts the skill's text into the turn.
+// - Its plan mode is one of its modes, in the place of the approval ones. The
+//   plan is a file it writes in its own data, and it goes on by it once the
+//   mode is another (seen on 1.6.4).
 
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { AcpError } from '../acp/client.js'
 import { AcpSession, optionOf } from '../acp/session.js'
@@ -24,6 +30,7 @@ import { addUsage } from '../engine/program-translator.js'
 import { clockText, partnerInstructions, replacedInstructions } from '../engine/turn-input.js'
 import { AGY_MINIMUM_VERSION, agySignedIn, agyVersion, versionAtLeast } from './cli.js'
 import { AntigravityHost, agySessionsDir } from './host.js'
+import { AntigravitySubAgents } from './sub-agents.js'
 import { AntigravityTranslator, classifyAgyError, partnerToolOf } from './translator.js'
 
 export const ANTIGRAVITY_ENGINE_ID = 'antigravity'
@@ -55,6 +62,11 @@ const NATIVE_TOOLS = Object.freeze([
 // A session is let go when idle, so what `agy` would do in it later never happens.
 const HOST_NOTE = '不要用 schedule 安排以后的工作：这段会话空闲后会关闭，到时不会执行。'
 
+const PLAN_MODE = 'plan'
+const PLAN_FILE = 'implementation_plan.md'
+// `agy` tells the user to open the plan with a command of its own and to agree in words; Vora has a page and a button for both.
+const PLAN_NOTE = '现在是计划模式：可以查看和提问，不要改动任何东西。计划写进 implementation_plan.md，用用户的语言写，小标题也是。Vora 会把它展示给用户，并提供「开始执行」按钮；写好后用一句话结束这一轮，不要复述计划，不要让用户使用 /artifact，也不要让用户回复同意。'
+
 const toolNames = tools => tools.map(tool => tool.name).sort().join('\n')
 const isMissing = error => error?.rpcCode === AcpError.notFound || /failed to read session|session not found/i.test(error?.message ?? '')
 
@@ -70,6 +82,7 @@ class AntigravitySession extends AcpSession {
   constructor(engine, spec) {
     super(engine, spec)
     this.host = null
+    this.agents = null
     this.config = { model: null, effort: null, mode: null }
     // The instructions the session has, and those it was opened with, which a compaction keeps.
     this.delivered = ''
@@ -82,10 +95,18 @@ class AntigravitySession extends AcpSession {
   }
 
   // A session with background commands stays: letting it go would end them.
-  get background() { return this.translator.calls.size > 0 }
+  get background() { return this.translator.calls.size > 0 || [...this.agents.runs.values()].some(run => run.translator.calls.size > 0) }
+  get working() { return super.working || this.agents.working }
   get stale() { return this.host !== null && this.host !== this.engine.host }
 
-  ownsCall(call) { return partnerToolOf(call) !== null }
+  get brainDir() { return join(agySessionsDir(this.engine.dataDir), 'brain') }
+  // Where it writes the plan of this session.
+  get planPath() { return join(this.brainDir, this.id, PLAN_FILE) }
+
+  ownsCall(call) { return partnerToolOf(call) !== null || this.translator.writesPlan(call) }
+  agentOf(call) { return this.agents?.runOf(call.toolCallId) ?? null }
+  // While a sub-agent has not reported, the model has more to say.
+  replied(update) { return super.replied(update) && !this.agents.open }
 
   // ── the native session ─────────────────────────────────────────────────────
 
@@ -116,10 +137,14 @@ class AntigravitySession extends AcpSession {
       this.readConfig(response.configOptions)
       this.config.mode = response.modes?.currentModeId ?? null
     })
-    this.translator ??= new AntigravityTranslator({
-      sessionId: this.id, emit: event => this.emit(event), model: () => this.config.model,
-      ownsImage: path => isInside(path, [join(agySessionsDir(this.engine.dataDir), 'brain')]),
+    const emit = event => this.emit(event)
+    const { brainDir } = this
+    const translate = (write, model) => new AntigravityTranslator({
+      sessionId: this.id, emit: write, model, ownsImage: path => isInside(path, [brainDir]), planPath: this.planPath,
+      onDelegated: ({ id, given, sender }) => this.agents.sentOff(id, given, sender),
     })
+    this.translator ??= translate(emit, () => this.config.model)
+    this.agents ??= new AntigravitySubAgents({ sessionId: this.id, brainDir, emit, translate: write => translate(write, () => null) })
     this.configured = instructions
     this.delivered = instructions
     this.roots = roots
@@ -152,6 +177,7 @@ class AntigravitySession extends AcpSession {
     this.host = null
     host.sessions.delete(this.id)
     this.translator.dropCalls()
+    this.agents.drop()
     this.releasing = host.use(() => host.request('session/close', { sessionId: this.id }, { timeoutMs: this.timeouts.control }))
       .catch(error => this.engine.logger.warn('agy session not closed', { message: error.message }))
       .then(() => { this.releasing = null })
@@ -159,8 +185,9 @@ class AntigravitySession extends AcpSession {
   }
 
   // The model, effort and mode of the route, set where they differ.
-  async configure() {
-    const { model, effort, mode } = await this.engine.runningRoute(this.spec.currentRoute())
+  async configure(turn) {
+    const { model, effort, mode: approvals } = await this.engine.runningRoute(this.spec.currentRoute())
+    const mode = turn.plan ? PLAN_MODE : approvals
     const set = async (configId, value) => {
       const { configOptions } = await this.host.request('session/set_config_option', { sessionId: this.id, configId, value }, { timeoutMs: this.timeouts.control })
       this.readConfig(configOptions)
@@ -187,11 +214,23 @@ class AntigravitySession extends AcpSession {
 
   // ── turns ──────────────────────────────────────────────────────────────────
 
-  preamble() {
+  preamble(turn) {
+    turn.planBefore = turn.plan ? this.readPlan() : null
+    const note = turn.plan ? [textBlock(PLAN_NOTE)] : []
     const instructions = sessionInstructions(this.spec)
-    if (instructions === this.delivered) return []
+    if (instructions === this.delivered) return note
     this.delivered = instructions
-    return [textBlock(replacedInstructions(instructions))]
+    return [textBlock(replacedInstructions(instructions)), ...note]
+  }
+
+  readPlan() {
+    try { return readFileSync(this.planPath, 'utf8') } catch { return null } // No plan written yet.
+  }
+
+  // The file as the turn left it, when the turn wrote it.
+  planOf({ planBefore }) {
+    const plan = this.readPlan()
+    return plan === planBefore ? null : plan
   }
 
   prompt(turn, blocks, steered = null) {
@@ -276,6 +315,8 @@ class AntigravitySession extends AcpSession {
   // ── what `agy` reports ─────────────────────────────────────────────────────
 
   noted(update) {
+    // What a sub-agent reported reads before what the model says to it.
+    if (this.turn) this.agents?.collect()
     if (update.sessionUpdate === 'config_option_update') this.readConfig(update.configOptions)
     else if (update.sessionUpdate === 'current_mode_update') this.config.mode = update.currentModeId
     else if (update.sessionUpdate === 'usage_update') this.measure(update.used)
@@ -288,8 +329,17 @@ class AntigravitySession extends AcpSession {
     this.used = used
   }
 
+  endTurn(turn, outcome, error, fault) {
+    if (this.turn === turn && outcome === 'completed') {
+      this.agents?.collect()
+      this.agents?.settle()
+    } else if (this.turn === turn) this.agents?.stop()
+    super.endTurn(turn, outcome, error, fault)
+  }
+
   exited() {
     this.host = null
+    this.agents?.drop()
     super.exited()
   }
 }
@@ -297,8 +347,7 @@ class AntigravitySession extends AcpSession {
 export class AntigravityEngine extends ProgramEngine {
   id = ANTIGRAVITY_ENGINE_ID
   source = ANTIGRAVITY_SOURCE
-  // Its sub-agents run inside a turn and show as calls; the partner system does not manage them, so they are not claimed.
-  capabilities = Object.freeze({ steer: true, imageInput: true, nativeCompaction: true, nativeSubagents: false, mcp: true })
+  capabilities = Object.freeze({ steer: true, imageInput: true, nativeCompaction: true, nativeSubagents: true, mcp: true, plan: true })
   // The one Gemini model on every plan.
   auxiliaryDefault = Object.freeze({ provider: ANTIGRAVITY_SOURCE.id, model: 'gemini-4-hydrogen' })
 

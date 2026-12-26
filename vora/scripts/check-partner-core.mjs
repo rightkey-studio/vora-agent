@@ -224,7 +224,7 @@ process.stdin.once('data', () => {
 
   const engineMethods = { start() {}, resume() {}, catalog() {}, describeModel() {}, workModes() {}, permissionModes() {}, sharedSkills() {}, completeText() {} }
   assert.throws(() => assertEngine({ id: 'x', ...engineMethods, capabilities: { steer: true } }), /capability imageInput/)
-  assert.throws(() => assertEngine({ id: 'x', start() {}, resume() {}, capabilities: { steer: true, imageInput: true, nativeCompaction: true, nativeSubagents: true, mcp: true } }), /lacks catalog\(\)/)
+  assert.throws(() => assertEngine({ id: 'x', start() {}, resume() {}, capabilities: { steer: true, imageInput: true, nativeCompaction: true, nativeSubagents: true, mcp: true, plan: false } }), /lacks catalog\(\)/)
 
   // The conductor on an engine whose delivery fails: nothing is handed over,
   // the input waits first in a held queue with its handoff still owed and
@@ -236,7 +236,7 @@ process.stdin.once('data', () => {
   const primed = []
   const fakeEngine = {
     id: 'hx-fake',
-    capabilities: { steer: false, imageInput: false, nativeCompaction: false, nativeSubagents: false, mcp: false },
+    capabilities: { steer: false, imageInput: false, nativeCompaction: false, nativeSubagents: false, mcp: false, plan: false },
     async start() {
       return {
         id: randomUUID(), running: false,

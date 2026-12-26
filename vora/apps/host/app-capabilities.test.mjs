@@ -15,7 +15,7 @@ function fakeEngine(id, { reply, auxiliaryDefault, defaultModel }) {
     calls,
     auxiliaryDefault,
     ...(defaultModel ? { defaultModel } : {}),
-    capabilities: { steer: true, imageInput: false, nativeCompaction: false, nativeSubagents: false, mcp: true },
+    capabilities: { steer: true, imageInput: false, nativeCompaction: false, nativeSubagents: false, mcp: true, plan: false },
     async start() { throw new Error('start should not be called for single-shot completion') },
     async resume() { throw new Error('resume should not be called for single-shot completion') },
     async catalog() { return { sources: [], fallback: null, failures: [] } },

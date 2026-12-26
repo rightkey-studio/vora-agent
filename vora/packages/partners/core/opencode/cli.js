@@ -74,5 +74,6 @@ export function opencodeEnv({ env, dataDir, ownConfig, config = {} }) {
   for (const key of [...SERVER_SECRETS, ...(ownConfig ? [] : USER_CONFIG)]) delete own[key]
   if (!ownConfig) Object.assign(own, { OPENCODE_CONFIG_DIR: isolatedConfigDir(dataDir), OPENCODE_DISABLE_PROJECT_CONFIG: '1', OPENCODE_DISABLE_CLAUDE_CODE: '1' })
   // A session is let go when idle, so what OpenCode would do in it later never happens.
-  return { ...own, OPENCODE_CLIENT: 'vora', OPENCODE_CONFIG_CONTENT: JSON.stringify({ update: 'disable', automations: false, ...config }) }
+  // Its tool for keeping a list of steps is off unless asked for.
+  return { ...own, OPENCODE_CLIENT: 'vora', OPENCODE_CONFIG_CONTENT: JSON.stringify({ update: 'disable', automations: false, experimental: { todo: true }, ...config }) }
 }

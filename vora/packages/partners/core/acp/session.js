@@ -2,6 +2,7 @@
 // updates, permission requests and question forms.
 
 import { CANCELLED, ProgramSession } from '../engine/program-session.js'
+import { askedBy } from '../engine/sub-agent-rows.js'
 import { AcpError } from './client.js'
 import { formContent, questionsOf } from './elicitation.js'
 import { isWork } from './translator.js'
@@ -39,7 +40,7 @@ export class AcpSession extends ProgramSession {
       this.wake()
       this.handed(this.turn)
     }
-    this.translator?.update(update)
+    ;(this.agentOf(update) ?? this).translator?.update(update)
     this.keepWake(this.replied(update))
     // A background command that just ended is about to make the model speak.
     this.awaitIdle()
@@ -58,16 +59,20 @@ export class AcpSession extends ProgramSession {
     }
   }
 
-  /** Whether a call that asks is the session's own, with a row in the timeline; a sub-agent's has none. */
-  isOwnCall() { return true }
+  /**
+   * The sub-agent a call belongs to, `{ translator, label }`; null for the session's own. Without a `translator` its
+   * calls have no rows.
+   */
+  agentOf() { return null }
 
   async approve({ toolCall, options = [] }) {
     const { toolCallId: id } = toolCall
-    const rowed = this.isOwnCall(toolCall)
-    if (rowed) this.translator.update({ ...toolCall, sessionUpdate: 'tool_call' })
-    const call = (rowed && this.translator.calls.get(id)) || toolCall
+    const agent = this.agentOf(toolCall)
+    const { translator } = agent ?? this
+    translator?.update({ ...toolCall, sessionUpdate: 'tool_call' })
+    const call = translator?.calls.get(id) ?? toolCall
     const paths = (toolCall.locations ?? []).map(location => location.path)
-    const decision = await this.decide({ ...(rowed ? { id } : {}), call: this.translator.describe(call), title: toolCall.title, own: this.ownsCall(call), reads: call.kind === 'read' ? paths : [] })
+    const decision = await this.decide({ ...(translator ? { id } : {}), ...(agent ? { asker: askedBy(agent.label) } : {}), call: this.translator.describe(call), title: toolCall.title, own: this.ownsCall(call), reads: call.kind === 'read' ? paths : [] })
     // Only this one call: what the user allows for good is Vora's own to keep.
     const option = decision === CANCELLED ? null : options.find(row => row.kind === `${decision}_once`) ?? options.find(row => row.kind?.startsWith(decision))
     return { outcome: option ? { outcome: 'selected', optionId: option.optionId } : { outcome: 'cancelled' } }

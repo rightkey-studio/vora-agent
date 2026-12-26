@@ -8,7 +8,7 @@ import { ContextIcon } from '../../../packages/partners/ui/icons.js'
 import { PartnerAvatar } from '../../../packages/partners/ui/avatars.js'
 import { CrewFace } from '../partners/crew.jsx'
 import { displayRow, maskText } from '../../../packages/client-api/tool-details.mjs'
-import { buildTimeline } from '../../../packages/partners/ui/timeline.js'
+import { buildTimeline, delegating, everyStep, opensTurn } from '../../../packages/partners/ui/timeline.js'
 import { useGeneral } from '../general/index.jsx'
 import { disclosures } from '../general/preferences.mjs'
 import { Feedback } from '../tools/Feedback.jsx'
@@ -18,6 +18,10 @@ import { isFile, markAlone, picturesIn, presented, replyAddress, sameFile } from
 import { Gallery, ReplyContext, ReplyFile, WebLink } from './ReplyFile.jsx'
 import { TaskResult } from './Work.jsx'
 import { turnFailure } from './turn-failure.mjs'
+import { PlanCard } from './Plan.jsx'
+import { planPage, planStates } from './plan-state.mjs'
+import { StepList } from './Steps.mjs'
+import { foldLists, openList } from './step-list.mjs'
 import { foldWork, withoutModelNotes } from './work-rows.mjs'
 import { turnEdges, workCopy } from './work-text.mjs'
 
@@ -69,12 +73,13 @@ function Attachment({ file, chatId, t, notify }) {
 }
 
 /** @param {object} props `partners` is everyone now: a reply given before its project task changed hands shows them as they are today. */
-export function Timeline({ canvas, chat: given, chatId, partners = [], store, onQuote, onJump, onRetry, onFailureAction, onOpenChat, onGrow, t, lang, notify, live: busy }) {
+export function Timeline({ canvas, chat: given, chatId, partners = [], store, onQuote, onJump, onRetry, onFailureAction, onOpenChat, onStartPlan, onGrow, t, lang, notify, live: busy }) {
   // The message on its way to the engine: no turn runs yet, so what was said before it keeps its finished look.
   const departing = given.queue.inputs.find(input => input.departing)
-  const live = busy && !departing
+  const { starting } = given.queue
+  const live = busy && !departing && !starting
   const chat = useMemo(() => ({ ...given, messages: foldWork(given.partner ? withoutModelNotes(given.messages) : given.messages, given.work) }), [given])
-  const items = useMemo(() => buildTimeline(chat.messages.map(displayRow)), [chat.messages])
+  const items = useMemo(() => foldLists(buildTimeline(chat.messages.map(displayRow))), [chat.messages])
   const { preferences, openPage } = useGeneral()
   const showCodeView = preferences.codeView && preferences.transcript !== 'compact'
   const [workspaceTurns, setWorkspaceTurns] = useState([])
@@ -135,14 +140,19 @@ export function Timeline({ canvas, chat: given, chatId, partners = [], store, on
   const pictures = new Map()
   let turn = []
   for (const { kind, key } of items) {
-    if (kind === 'user') turn = []
+    if (kind === 'user' || kind === 'start') turn = []
     if (drawn.has(key) && !hidden.has(key)) turn.push(...drawn.get(key))
     pictures.set(key, turn)
   }
   // Files handed over, but for those the answer shows itself.
-  const handedOver = (steps, key) => presented(steps).filter(file => !pictures.get(key).some(address => sameFile(address, file.href)))
+  const handedOver = (steps, key) => presented(everyStep(steps)).filter(file => !pictures.get(key).some(address => sameFile(address, file.href)))
     .map(file => <ReplyFile key={file.href} {...file} label={file.href.split(/[\\/]/).at(-1)} alone />)
   const liveWork = live && items.at(-1)?.kind === 'work' && !chat.streaming?.text ? items.at(-1) : null
+  // Work the agent spoke after goes on while a sub-agent it sent off does.
+  const lastTurn = live ? items.findLastIndex(opensTurn) : items.length
+  const working = new Set(items.slice(lastTurn + 1).filter(item => item.kind === 'work' && (item === liveWork || delegating(item.steps))))
+  const going = openList(items, live)
+  const plans = planStates(items, starting?.planId)
   const lastUser = chat.messages.findLast(row => row.role === 'user')
   const renderChanges = list => list?.map(summary => <PartnerSide key={'changes:' + summary.seq}>
     <WorkspaceChangesCard key={summary.seq + ':' + preferences.transcript} summary={summary} chatId={chatId} lang={lang}
@@ -166,7 +176,7 @@ export function Timeline({ canvas, chat: given, chatId, partners = [], store, on
       const name = nameAt(item.seqs[0])
       const content = message?.content
       const changes = anchoredTurns.get(key)
-      let row
+      let row = null
       switch (item.kind) {
         case 'user':
           row = <div id={'pc-message-' + message.id} className="pc-row" data-role="user" data-seq={message.seq}>
@@ -189,11 +199,20 @@ export function Timeline({ canvas, chat: given, chatId, partners = [], store, on
           break
         case 'work':
           row = <PartnerSide avatar={faceOf(item)}>
-            <WorkItem item={item} live={item === liveWork} lang={lang} startOf={startOf} transcript={preferences.transcript} codeView={preferences.codeView}
+            <WorkItem item={item} live={working.has(item)} lang={lang} startOf={startOf} transcript={preferences.transcript} codeView={preferences.codeView}
               expanded={expanded.get(key).open} onExpanded={open => setOverrides(prev => new Map(prev).set(key, { current: expanded.get(key).current, open }))}
               streamingReasoning={item === liveWork && Boolean(chat.streaming?.reasoning)} partnerName={name} store={store} chatId={chatId} shown={pictures.get(key)} />
             {handedOver(item.steps, key)}
           </PartnerSide>
+          break
+        case 'steps':
+          row = <PartnerSide avatar={faceOf(item)}><StepList steps={item.list} going={item === going || preferences.transcript === 'verbose'} lang={lang} /></PartnerSide>
+          break
+        case 'plan':
+          row = <PartnerSide avatar={faceOf(item)}><PlanCard plan={content} state={plans.get(key)} lang={lang} onOpen={() => openPage(planPage(chatId, message))}
+            onStart={chat.plan?.on && !busy ? () => onStartPlan(message.id) : undefined}><Message role="assistant"><MarkdownText text={content.text} /></Message></PlanCard></PartnerSide>
+          break
+        case 'start': // The plan above says so.
           break
         case 'approval':
         case 'question':
@@ -221,7 +240,7 @@ export function Timeline({ canvas, chat: given, chatId, partners = [], store, on
     {chat.streaming?.text && <PartnerSide avatar={liveFace} className="pc-row" data-role="assistant">
       <Message role="stream"><MarkdownText text={chat.streaming.text} /></Message>
     </PartnerSide>}
-    {live && !chat.streaming?.text && !liveWork && !chat.interactions.length && <PartnerSide avatar={liveFace}>
+    {live && !chat.streaming?.text && !working.size && !chat.interactions.length && <PartnerSide avatar={liveFace}>
       <div className="pc-pending" role="status"><Doing verb={chat.streaming?.reasoning ? workCopy[lang].thinking : t.replying} busy /></div>
     </PartnerSide>}
     {departing && <>
@@ -229,10 +248,10 @@ export function Timeline({ canvas, chat: given, chatId, partners = [], store, on
         {sent(departing.content)}
         <div className="pc-unread" />
       </div>
-      <PartnerSide avatar={faceAt(Infinity)}>
-        <div className="pc-pending" role="status"><Doing verb={departing.departing === 'opening' ? t.opening : t.sending} busy /></div>
-      </PartnerSide>
     </>}
+    {(departing || starting) && <PartnerSide avatar={faceAt(Infinity)}>
+      <div className="pc-pending" role="status"><Doing verb={(departing?.departing ?? starting.at) === 'opening' ? t.opening : t.sending} busy /></div>
+    </PartnerSide>}
     {chat.queue.inputs.filter(input => input.steering).map(input => <div key={input.id} className="pc-row" data-role="user" data-unread="true">
       {sent(input.content)}
       <div className="pc-meta pc-unread" role="status">{t.unread}</div>

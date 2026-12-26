@@ -213,3 +213,51 @@ test('an answered round offers what to say next in the empty composer; typing hi
   assert.equal(shown(), undefined)
   assert.equal(asked, 1)
 })
+
+test('/plan becomes a mark before the words, and Backspace at their start takes it away', async t => {
+  const { window } = new JSDOM('<div id="root"></div>', { url: 'https://fixture.invalid/', pretendToBeVisual: true, runScripts: 'outside-only' })
+  const { document } = window
+  t.after(() => { window.dispose?.(); window.close() })
+  window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} })
+  window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
+  const set = []
+  const drafts = []
+  const plan = { on: false, engine: 'codex', supported: true }
+  window.vora = { subscribe: () => () => {}, async request(method, payload) {
+    switch (method) {
+      case 'host/status': return { state: 'ready' }
+      case 'tasks/draft': return { id: 'task' }
+      case 'draft/get': return { revision: 0, text: '' }
+      case 'draft/save': drafts.push(payload.text); return { revision: payload.revision + 1 }
+      case 'partners/chat': return { task: { id: 'task', running: false }, plan: { ...plan }, messages: [], hasMore: false,
+        queue: { inputs: [], paused: false }, interactions: [], streaming: { text: '', reasoning: '' }, cursor: { epoch: 'e', seq: 0 } }
+      case 'partners/plan/set': set.push(payload.on); plan.on = payload.on; return { ...plan }
+      case 'partners/skills': return { skills: [] }
+      case 'partners/warm': return {}
+      case 'workspaces/list': return { workspaces: [] }
+      case 'projects/list': return { projects: [] }
+      case 'partners/list': return { partners: [] }
+      case 'partners/model': return { catalog: { sources: [] }, permissionModes: { current: 'ask', options: [{ id: 'ask', name: '请求批准' }] }, picks: { favorites: [], recent: [] }, route: { engine: 'codex' } }
+      default: throw Error(method)
+    }
+  } }
+  window.eval(script)
+  await until(() => document.getElementById('draft') && !document.getElementById('draft').disabled)
+  const field = document.getElementById('draft')
+  const mark = () => document.querySelector('.pc-composer-field .pc-plan-token')
+  field.focus()
+  Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set.call(field, '/plan 改首页')
+  field.dispatchEvent(new window.InputEvent('input', { bubbles: true, inputType: 'insertFromPaste' }))
+  await until(() => mark() && field.value === '改首页')
+  await until(() => drafts.at(-1) === '改首页')
+  const back = at => {
+    field.setSelectionRange(at, at)
+    field.dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Backspace' }))
+  }
+  back(1)
+  assert.deepEqual(set, [true], 'Backspace among the words is theirs')
+  back(0)
+  await until(() => !mark())
+  assert.deepEqual(set, [true, false])
+  assert.equal(field.value, '改首页')
+})

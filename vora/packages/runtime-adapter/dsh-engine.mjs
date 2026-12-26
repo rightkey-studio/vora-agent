@@ -3,6 +3,7 @@ import { realpathSync, statSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { EngineError } from '../partners/core/engine/interface.js'
 import { PERMISSION_ASK, PERMISSION_AUTO, PERMISSION_FULL, permissionOf } from '../partners/core/engine/permissions.js'
+import { quickModel } from '../partners/core/engine/program-engine.js'
 import { codedToolMessage } from '../partners/core/engine/tools.js'
 import { eventRows, userMessageKind } from '../partners/session-events.js'
 import { dshContext } from './dsh-context.mjs'
@@ -55,6 +56,7 @@ export function dshUnavailableMessage(missing) {
 
 // The work mode every partner shares unless it picks another one (partners-plan §4.2).
 export const PARTNER_BASE_PRESET = 'standard'
+const PLAN_SANDBOX = 'read-only'
 const HANDOFF_SOURCE = 'plugin:@dsh-plugins/dsh-assistant/handoff'
 const MEMORY_SECTION = 'assistant:partner-memory'
 // The `main.rules` position (context-modules.md); its text is empty outside Vora's canonical session.
@@ -118,8 +120,11 @@ function raiseFailures(failures, message) {
   if (failures.length > 1) throw new AggregateError(failures, message)
 }
 
-// DSH questions in the partner system's own shape. A plan-review `intent` has
-// no partner counterpart yet: such a question is shown as an ordinary one.
+// How a DSH question ends when the user turns to something else: on this one, DSH's plan review ends the turn and
+// stays in plan mode (dsh-plan-mode). DSH knows the error by its name and code (dsh-user-questions).
+const dismissedReview = () => Object.assign(new Error('The plan is shown to the user, who decides on it later.'), { name: 'UserQuestionError', code: 'ASK_CANCELLED' })
+
+// DSH questions in the partner system's own shape.
 function toPartnerQuestion(question) {
   return {
     id: question.id,
@@ -182,10 +187,14 @@ class DshEngineHandle {
     // Inputs handed to the running turn that no step has taken yet, by client id.
     this.unread = new Set()
     this.interrupting = false
+    // Whether the turn plans (EngineRoute.plan), whatever the user switches while it runs, and the switch of plan mode
+    // that a turn waits for: `{ done, stopped }`.
+    this.planning = false
+    this.switching = null
   }
 
   get agent() { return this.agentHandle.agent }
-  get running() { return this.agentHandle?.agent.status === 'running' }
+  get running() { return this.switching !== null || this.agentHandle?.agent.status === 'running' }
 
   emit(event) {
     if (!this.closed) this.spec.onEvent(event)
@@ -225,6 +234,11 @@ class DshEngineHandle {
     agentCtx.on('approval/request', request => this.ask({ kind: 'approval', toolName: request.toolName, reason: request.reason, toolUseId: request.callId }, request.signal)
       .then(answer => (answer.decision === 'allow' ? 'allowed-once' : 'rejected'), () => 'cancelled'), { prepend: true })
     agentCtx.on('user-questions/request', async request => {
+      const review = request.questions.find(question => question.intent?.kind === 'plan-review')
+      if (review) {
+        this.emit({ type: 'message', clientId: `${this.id}:plan:${review.intent.callId}`, role: 'plan', content: { text: review.detail }, ...(this.context.model ? { model: this.context.model } : {}) })
+        throw dismissedReview()
+      }
       const answer = await this.ask({ kind: 'question', questions: request.questions.map(toPartnerQuestion) }, request.signal)
       return { answers: answer.answers }
     }, { prepend: true })
@@ -338,20 +352,36 @@ class DshEngineHandle {
 
   routeChanged() {
     this.syncModel()
+    if (this.running && this.planning) return false
     this.syncPermission()
+    return true
   }
 
   // The session's sandbox and approval follow the route's permission mode,
   // whatever preset DSH pinned when the session was created: set before every
   // turn and when the mode changes, through DSH's own preset switch, which
-  // records nothing when the preset is already the session's.
+  // records nothing when the preset is already the session's. A turn that
+  // plans asks, in a sandbox that writes nothing; no preset is that one, and
+  // the next one set puts the sandbox back.
   syncPermission() {
     const agent = this.agentHandle?.agent
     if (!agent || this.closed) return
+    if (this.planning && this.sandbox?.policy.overrideOf?.(agent.session) === PLAN_SANDBOX) return
     const presets = this.engine.permissionPresets()
-    const preset = presets.get(permissionOf(this.spec.currentRoute(), [...presets.keys()]))
-    if (preset) this.engine.ctx.get('permissionPresets').set(agent.session, preset)
+    const preset = presets.get(this.planning ? PERMISSION_ASK : permissionOf(this.spec.currentRoute(), [...presets.keys()]))
+    if (!preset) return
+    this.engine.ctx.get('permissionPresets').set(agent.session, preset)
+    if (this.planning) agent.session.append('sandbox/mode', { mode: PLAN_SANDBOX })
   }
+
+  // DSH's own /plan, run between turns like /compact. A session that never planned is not asked.
+  async switchPlan(on) {
+    const execution = await this.engine.ctx.commands.execute(this.agent, on ? '/plan' : '/plan off', [], new AbortController().signal)
+    if (!execution?.result) throw new EngineError('plan-unavailable', '这种工作方式没有计划模式')
+    if (execution.result.kind !== 'success') throw new EngineError('plan-failed', execution.result.text || '计划模式没有切换成功')
+  }
+
+  get planActive() { return this.engine.ctx.sessionProjections.stateOf(this.agent.session, 'plan')?.active ?? false }
 
   // Records the partner's current model as this Agent's selection, which the
   // next step takes; a resumed session would otherwise keep the model it last
@@ -537,6 +567,33 @@ class DshEngineHandle {
 
   send(input) {
     if (this.running) throw new EngineError('engine-busy', 'DSH 会话正在运行')
+    const { plan } = this.spec.currentRoute()
+    this.planning = Boolean(plan)
+    if (plan === undefined || plan === this.planActive) {
+      this.startTurn(input)
+      return
+    }
+    const switching = { stopped: false }
+    this.switching = switching
+    this.emit({ type: 'status', running: true })
+    // Ends the wait; whatever the turn then is, it ends with a `turn-end`.
+    const end = (outcome, error) => {
+      this.switching = null
+      this.emit({ type: 'turn-end', outcome, ...(error ? { error } : {}) })
+      this.emit({ type: 'status', running: false })
+    }
+    const failed = error => end('error', { code: error?.code ?? 'plan-failed', message: error?.message ?? String(error) })
+    switching.done = this.switchPlan(plan).then(() => {
+      if (this.closed || switching.stopped) {
+        end('interrupted')
+        return
+      }
+      this.switching = null
+      try { this.startTurn(input) } catch (error) { failed(error) }
+    }, failed)
+  }
+
+  startTurn(input) {
     this.syncModel()
     this.syncPermission()
     this.grantFolders()
@@ -555,6 +612,7 @@ class DshEngineHandle {
   // as the user's message there. A turn being stopped has no next step, and a
   // message sent to it would open a turn of its own.
   async steer(input) {
+    await this.switching?.done
     if (!this.running || this.interrupting) throw new EngineError('steer-refused', '这一轮已经结束')
     this.syncModel()
     this.syncPermission()
@@ -593,6 +651,10 @@ class DshEngineHandle {
   }
 
   interrupt() {
+    if (this.switching) {
+      this.switching.stopped = true
+      return
+    }
     this.interrupting = this.running
     this.agent.cancel({ kind: 'user' })
     raiseFailures(this.cancelInteractions(), 'DSH 会话停止时取消待答项出错')
@@ -604,7 +666,10 @@ class DshEngineHandle {
     pending.answer(answer)
   }
 
-  whenIdle() { return this.agent.whenIdle() }
+  async whenIdle() {
+    await this.switching?.done
+    await this.agent.whenIdle()
+  }
 
   close() {
     this.closing ??= this.teardown()
@@ -627,9 +692,9 @@ class DshEngineHandle {
 
 export class DshEngine {
   id = DSH_ENGINE_ID
-  capabilities = Object.freeze({ steer: true, imageInput: true, nativeCompaction: true, nativeSubagents: true, mcp: true })
-  // DSH's own DeepSeek provider: its cheapest text model, asked with thinking off.
-  auxiliaryDefault = Object.freeze({ provider: 'deepseek-official', model: 'deepseek-v4-flash' })
+  capabilities = Object.freeze({ steer: true, imageInput: true, nativeCompaction: true, nativeSubagents: true, mcp: true, plan: true })
+  // What Vora's Apps run on before a model is chosen; quick replies take the listing's `small` instead (catalog).
+  auxiliaryDefault = Object.freeze({ provider: 'deepseek-official', model: 'deepseek-flash' })
 
   /**
    * @param {object} ctx
@@ -699,7 +764,11 @@ export class DshEngine {
     }
     const selection = agentDefaultModel.currentSelection()
     const usable = Boolean(selection?.provider && selection?.model && sources.find(source => source.id === selection.provider)?.models.some(model => model.id === selection.model))
-    return { sources, fallback: usable ? { provider: selection.provider, model: selection.model } : null, failures }
+    if (!usable) return { sources, fallback: null, failures }
+    // The quick model is one the same provider lists: a DeepSeek account and an API key are two providers.
+    const { provider, model } = selection
+    const small = quickModel(sources.find(source => source.id === provider).models.map(({ id }) => ({ provider, id })), provider)
+    return { sources, ...(small ? { small: { provider, model: small.id } } : {}), fallback: { provider, model }, failures }
   }
 
   async describeModel(route) {

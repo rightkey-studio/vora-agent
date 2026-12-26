@@ -41,6 +41,9 @@ export function isContextRewrite(event) {
 // Tools the model looks at a picture or a document with: the file is there already, the tool did not make it.
 const LOOKS = new Set(['read_image', 'office_render'])
 
+// Hands a plan over for review, which the timeline shows as the plan itself (dsh-engine.mjs).
+const EXIT_PLAN = 'exit_plan_mode'
+
 const imageAttachments = content => (content ?? []).filter(block => block.type === 'image' && block.attachment).map(block => block.attachment)
 
 /**
@@ -86,6 +89,7 @@ export function eventRows(event, nativeId, context) {
       }
       for (const block of message.content.filter(block => block.type === 'tool-call')) {
         (context.calls ??= new Map()).set(block.id, block.name)
+        if (block.name === EXIT_PLAN) continue
         rows.push({ clientId: `${key}:call:${block.id}`, messageId: `${message.id}#call:${block.id}`, role: 'tool_use', toolUseId: block.id, content: { name: block.name, arguments: block.arguments }, model: context.model })
       }
       return rows
@@ -93,8 +97,10 @@ export function eventRows(event, nativeId, context) {
     case 'tool/result': {
       const { message } = event.data
       const { toolCallId, text, isError, attachments } = toolResult(message)
-      const looked = LOOKS.has(context.calls?.get(toolCallId))
+      const name = context.calls?.get(toolCallId)
+      const looked = LOOKS.has(name)
       context.calls?.delete(toolCallId)
+      if (name === EXIT_PLAN) return []
       return [{ clientId: key, messageId: message.id, role: 'tool_result', toolUseId: toolCallId, content: { text, isError }, ...(attachments.length && !looked ? { attachments } : {}) }]
     }
     default:

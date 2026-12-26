@@ -8,9 +8,10 @@ const shape = fields => value => value !== null && typeof value === 'object' &&
 const named = shape({ chatId: id, messageId: id, href: value => typeof value === 'string' && value.length > 0 && value.length <= 4096 && !value.includes('\0') })
 const stored = shape({ chatId: id, image: shape({ id: value => typeof value === 'string' && /^[0-9a-f]{64}$/u.test(value),
   mediaType: value => ['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(value) }) })
+const planned = shape({ chatId: id, planId: id })
 
-/** @returns {boolean} Whether this names a file of an answer (`messageId` and `href`) or a picture kept with the conversation (`image`). */
-export const replyFile = value => named(value) || stored(value)
+/** @returns {boolean} Whether this names a file of an answer (`messageId` and `href`), a picture kept with the conversation (`image`) or the file of a plan (`planId`). */
+export const replyFile = value => named(value) || stored(value) || planned(value)
 
 /**
  * A Windows path as the target of a Markdown link loses the backslashes before punctuation: `C:\\me\\.out` is read as

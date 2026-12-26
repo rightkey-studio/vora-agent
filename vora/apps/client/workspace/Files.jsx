@@ -1,8 +1,9 @@
 /** File tree subscriptions follow expanded directories. Text edits retain the loaded revision. */
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Button, ClippedText, Dialog, Menu, ScrollArea, Textarea, Tooltip } from '../../../packages/ui/index.jsx'
+import { Button, ClippedText, Dialog, Menu, ScrollArea, Segmented, Textarea, Tooltip } from '../../../packages/ui/index.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { Player } from '../../../packages/ui/player.jsx'
+import { MarkdownFile } from './MarkdownFile.jsx'
 import { message } from './labels.mjs'
 
 const request = window.vora.request
@@ -75,6 +76,7 @@ function Media({ doc, path, t }) {
 }
 
 const LINE = 20, TOP = 12
+const markdown = /\.(?:md|markdown)$/iu
 
 /** The line a link points at stays marked until the text changes under it. */
 function Editor({ line, visit, marked, ...props }) {
@@ -88,6 +90,7 @@ function Editor({ line, visit, marked, ...props }) {
 
 /**
  * One file with what can be done with it. Text of the project can be edited; a file an answer names elsewhere is only read.
+ * Markdown is shown as it reads, unless a line of it is asked for.
  * @param {object} props
  * @param {string} [props.workspaceId] Project folder that holds it, with `path` inside that folder.
  * @param {object} [props.file] Without one: what the answer calls it, for `reply-files/`.
@@ -107,11 +110,12 @@ export function Document({ workspaceId, file, path, line, visit, visible, t, not
   const [confirm, setConfirm] = useState(false)
   const [suspended, setSuspended] = useState(false)
   const [edited, setEdited] = useState(false)
+  const [reading, setReading] = useState(!line)
   const mounted = useRef(true)
   const target = useMemo(() => workspaceId ? { workspaceId, path } : file, [workspaceId, path, file])
   const area = workspaceId ? 'project-files/' : 'reply-files/'
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
-  useEffect(() => { setEdited(false) }, [visit])
+  useEffect(() => { setEdited(false); if (line) setReading(false) }, [visit])
   if (listing) listing.current = rows => {
     if (!doc) return
     const entry = rows.find(row => row.name === path.split('/').at(-1))
@@ -126,8 +130,10 @@ export function Document({ workspaceId, file, path, line, visit, visible, t, not
     } else if (visible && suspended) setSuspended(false)
   }, [visible, doc, suspended])
 
+  // What may change while nobody looks, and is not told of, is read again when it is looked at.
+  const asleep = suspended || !workspaceId && !visible
   useEffect(() => {
-    if (suspended) return
+    if (asleep) return
     let live = true
     let fileId
     const id = crypto.randomUUID()
@@ -143,7 +149,7 @@ export function Document({ workspaceId, file, path, line, visit, visible, t, not
       release(fileId)
       request('desktop/cancel', { id }).catch(() => { /* The window has closed. */ })
     }
-  }, [area, target, workspaceId, suspended])
+  }, [area, target, workspaceId, asleep])
 
   async function save() {
     if (!dirty || saving || !doc) return
@@ -169,11 +175,13 @@ export function Document({ workspaceId, file, path, line, visit, visible, t, not
     catch (error) { notify(message(t, error)) }
   }
 
+  const readable = doc?.kind === 'text' && markdown.test(path)
   return <section className="project-document">
     <div className="project-line">
       {close && <Button size="icon" variant="ghost" aria-label={t.close} disabled={saving} onClick={close}><Icon name="close" size={16} /></Button>}
       <ClippedText className="project-name" text={path} />
       {dirty && <Tooltip label={t.unsaved}><span role="img" aria-label={t.unsaved}>●</span></Tooltip>}
+      {readable && workspaceId && <Segmented label={t.view} value={reading ? 'read' : 'edit'} onValueChange={value => setReading(value === 'read')} options={[{ value: 'read', label: t.preview }, { value: 'edit', label: t.edit }]} />}
       {!workspaceId ? <small>{t.readOnly}</small> :
         doc?.kind === 'text' && <Button size="sm" id={visible ? 'workspace-save' : undefined} disabled={!dirty} busy={saving} onClick={save}>{t.save}</Button>}
       <Menu trigger={<Button variant="ghost" size="icon" id={visible ? 'workspace-actions' : undefined} aria-label={t.files}><Icon name="more" size={16} /></Button>}
@@ -186,6 +194,7 @@ export function Document({ workspaceId, file, path, line, visit, visible, t, not
     {changed && <div className="project-line" role="status">{t[changed]} <Button size="sm" onClick={reload}>{t.reload}</Button></div>}
     {error ? <div className="workspace-empty" role="alert">{message(t, error)}</div> :
       !doc ? <div className="workspace-empty">{t.loading}</div> :
+      readable && reading ? <MarkdownFile alerts={t.alerts}>{text}</MarkdownFile> :
       doc.kind === 'text' ? <Editor id={visible ? 'workspace-editor' : undefined} aria-label={path} readOnly={saving || !workspaceId} value={text} line={line} visit={visit} marked={!edited}
         onKeyDown={event => {
           if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') { event.preventDefault(); void save() }

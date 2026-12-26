@@ -335,6 +335,32 @@ export function taskSession(render, onOpen, active) {
       if (current(turn)) update({ compacting: false })
     }
   }
+  /** Plan mode of this conversation, for its next message on. `clear` takes away the command that asked for it. */
+  /** Turns plan mode on or off, shown at once; `text` replaces the draft that asked for it. */
+  async function plan(on, text) {
+    if (!view.ready || !view.chat.plan || on && !view.chat.plan.supported) return
+    const turn = generation
+    if (text !== undefined) void save(text)
+    update({ chat: { ...view.chat, plan: { ...view.chat.plan, on } } })
+    try { await act('partners/plan/set', { on }) }
+    catch (error) {
+      if (current(turn)) scheduleRefresh()
+      throw error
+    }
+  }
+  /** `/plan` with what to plan after it: plan mode on, then those words sent. */
+  async function planFor(text) {
+    if (!view.ready || view.sending) return
+    const turn = generation
+    if (!view.chat.plan.on) await act('partners/plan/set', { on: true })
+    if (!current(turn)) return
+    await save(text)
+    if (current(turn)) await send()
+  }
+  async function startPlan(planId) {
+    try { await act('partners/plan/start', { planId }) }
+    catch (error) { report(error); scheduleRefresh() }
+  }
   async function act(operation, args = {}) {
     const turn = generation
     const result = await request(operation, { chatId, ...args })
@@ -397,7 +423,7 @@ export function taskSession(render, onOpen, active) {
   }
   void reload().catch(report)
   return {
-    partnerRequest, save, type, suggest, send, reload, followDefault, act, assign, continueInNew, compact, retry, change, query, report, attach, refresh, modify, older, jump, respond,
+    partnerRequest, save, type, suggest, send, reload, followDefault, act, assign, continueInNew, compact, plan, planFor, startPlan, retry, change, query, report, attach, refresh, modify, older, jump, respond,
     beginDrop() { dropTurn = generation },
     dispose() { disposed = true; unsubscribe(); clearTimeout(queuedRefresh); store.dispose() },
   }

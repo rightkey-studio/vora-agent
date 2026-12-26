@@ -10,6 +10,7 @@ import { ProductCapabilities } from './products.js'
 import { MessageContexts, sentBlocks } from './message-context.js'
 import { composePartnerPrompt, composeProjectPrompt, composeUserPrompt, partnerPromptBlocks, partnerPromptParts } from './prompt.js'
 import { LEAD_MESSAGES, QuickLane, handedContent, quickChatLead, stoppedWorkLead } from './quick.js'
+import { approvedText, planFacts, writePlan } from './plan.js'
 import { inputTimeZone } from './time-zone.js'
 import { partnerTools } from './tools.js'
 import { NO_CONNECTORS } from './connectors.js'
@@ -30,6 +31,8 @@ const EDIT_HOLD_MS = 120_000
 // in its own folder, never in the user's project.
 export const PARTNER_ENGINE_FILES = 'attachments'
 const TASK_ENGINE_FILES = 'engine-files'
+// Where a task keeps the files of its plans.
+const TASK_PLANS = 'plans'
 const UNTITLED_TASK = '新对话'
 // The arguments a request for approval shows, enough to know what would change.
 const APPROVAL_ARGUMENTS_MAX = 400
@@ -399,7 +402,7 @@ export class PartnerConductor {
 
   async fullAccess(state) {
     const route = this.routeOf(state)
-    return route.permission === PERMISSION_FULL && permissionOf(route, await this.engine(route.engine).permissionModes()) === PERMISSION_FULL
+    return !route.plan && route.permission === PERMISSION_FULL && permissionOf(route, await this.engine(route.engine).permissionModes()) === PERMISSION_FULL
   }
 
   // Asks the user on the host's behalf, in the chat like an engine's own
@@ -1061,20 +1064,24 @@ export class PartnerConductor {
   // holds, and whether the engine it runs on takes inputs into a running turn
   // (`steerable`). An input handed to the running turn and not read yet is
   // marked `steering`, and one on its way to the engine says what that is at
-  // (`departing`); neither waits for its turn. What answers a message already in the timeline shows
+  // (`departing`); neither waits for its turn. What answers a message already in the timeline, or lets a plan go ahead, shows
   // only while the queue is on hold, with the way to go on (see work()).
   queue(chatId) {
     const sessionId = this.sessionIdOf(chatId)
     const { paused, inputs } = this.registry.queue(sessionId)
     const { engine } = this.routeFor(this.registry.session(sessionId))
-    const said = ({ content }) => Boolean(content.handed || content.relay)
+    const said = ({ content }) => Boolean(content.handed || content.relay || content.approved)
     const departing = this.departing(chatId)
     const marked = input => {
       if (this.isSteering(sessionId, input.id)) return { ...input, steering: true }
       return departing?.input.id === input.id ? { ...input, departing: departing.at } : input
     }
+    // What the model is told of an approved plan is the whole plan; the user sees what they pressed.
+    const shown = input => input.content.approved ? { ...input, content: { text: '执行计划', approved: input.content.approved } } : input
+    const starting = departing?.input.content.approved
     return {
-      paused, inputs: inputs.map(marked).filter(input => !said(input) || paused && !input.steering),
+      paused, inputs: inputs.map(marked).filter(input => !said(input) || paused && !input.steering).map(shown),
+      ...(starting && { starting: { planId: starting.planId, at: departing.at } }),
       reason: paused ? this.holdReasons.get(sessionId) ?? null : null,
       steerable: !departing && (this.engines.get(engine)?.capabilities.steer ?? false),
     }
@@ -1520,7 +1527,7 @@ export class PartnerConductor {
   handle(state, route, event) {
     switch (event.type) {
       case 'message':
-        this.appendEvent(state, route, { ...event, content: this.engineContent(state.chatId, event.content) })
+        this.appendEvent(state, route, { ...event, content: event.role === 'plan' ? this.keepPlan(state, event.content) : this.engineContent(state.chatId, event.content) })
         return
       case 'interaction':
         state.interactions.set(event.interaction.id, event.interaction)
@@ -1559,6 +1566,41 @@ export class PartnerConductor {
       default:
         throw new TypeError(`unknown engine event ${event.type}`)
     }
+  }
+
+  // A plan as the timeline keeps it. A version the user asked for goes to the file of the one before; the row keeps the
+  // whole text, so a file that could not be written loses nothing but the view of it.
+  keepPlan(state, { text }) {
+    const plan = { text, ...planFacts(text) }
+    try {
+      const path = writePlan(join(this.registry.taskRoot(state.sessionId), TASK_PLANS), plan, this.registry.openPlan(state.sessionId)?.content.path)
+      return { ...plan, path }
+    } catch (error) {
+      this.report(error, '保存计划文件失败')
+      return plan
+    }
+  }
+
+  // The user lets a plan go ahead: plan mode goes off, and the next turn works by the plan. Only the newest version, and
+  // only between turns. Whatever held the queue, the user now asks for this turn.
+  async startPlan(chatId, planId) {
+    this.assertSendable(chatId)
+    const sessionId = this.sessionIdOf(chatId)
+    const plan = this.registry.openPlan(sessionId)
+    if (plan?.id !== planId) throw new PartnerError('plan-changed', '这版计划已经改过或已经批准')
+    if (this.activity(chatId).running) throw new PartnerError('busy', '这一轮还没结束，结束后再开始')
+    await this.changeRoute(chatId, { ...this.nextRoute(this.registry.session(sessionId)), plan: false })
+    const { duplicate } = this.registry.enqueueInput(sessionId, { clientId: `plan-approved:${planId}`, content: { text: approvedText(plan.content), approved: { planId } }, next: true })
+    if (!duplicate) this.setPaused(sessionId, false)
+    this.emit(chatId, { type: 'queue', queue: this.queue(chatId) })
+    void this.pumpChat(chatId, sessionId)
+    return { started: !duplicate }
+  }
+
+  // Plan mode is the conversation's: it stays on whatever model answers, as long as its engine has one.
+  withPlan({ plan, ...route }, previous) {
+    const kept = plan ?? previous.plan
+    return kept === undefined || !this.engines.get(route.engine)?.capabilities.plan ? route : { ...route, plan: kept }
   }
 
   endTurn(state, route, event) {
@@ -1602,10 +1644,19 @@ export class PartnerConductor {
   // a note would turn from the new conversation's draft into a listed one. Without a native session yet, the first
   // start opens on whatever was chosen.
   async changeRoute(chatId, route, names = {}) {
-    const next = storedRoute(route)
     const sessionId = this.sessionIdOf(chatId)
     const session = this.registry.session(sessionId)
     const current = this.routeFor(session)
+    const before = this.nextRoute(session)
+    const next = this.withPlan(storedRoute(route), before)
+    try { await this.takeRoute(chatId, session, current, next, names) } finally {
+      // The composer shows plan mode, and whether the engine has one.
+      if (Boolean(next.plan) !== Boolean(before.plan) || next.engine !== before.engine) this.emit(chatId, { type: 'plan' })
+    }
+  }
+
+  async takeRoute(chatId, session, current, next, names) {
+    const { id: sessionId } = session
     const fresh = !session.engineSessionId && !this.liveOf(chatId)
     if (next.engine !== current.engine) {
       this.engine(next.engine)
@@ -1700,7 +1751,7 @@ export class PartnerConductor {
     const result = this.registry.db.transaction(() => {
       for (const { id } of tasks) {
         const session = this.registry.session(id)
-        const next = route ?? this.nextRoute(session)
+        const next = this.withPlan(route ?? this.nextRoute(session), this.nextRoute(session))
         const conversed = this.registry.messages(id).length > 0
         const content = conversed && {
           reason: 'partner-change', cause, from: this.face(session.partnerId), to: this.face(partnerId), route: next,

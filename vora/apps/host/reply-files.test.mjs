@@ -80,3 +80,10 @@ test('pictures from outside the project are kept with the conversation; the proj
   await assert.rejects(locate('/etc/hosts'), { code: 'access-denied' })
   await assert.rejects(locate(cat, 'other'), { code: 'access-denied' })
 })
+
+test('a plan’s file is reached by its row alone, wherever the app keeps it', async () => {
+  const rows = new Map([['p', { id: 'p', role: 'plan', content: { path: '/data/plans/a.md' } }], ['m', { id: 'm', role: 'assistant', content: { text: '[a](/data/plans/a.md)', path: '/etc/passwd' } }]])
+  const files = createReplyFiles({ chat: () => ({ workingDir: '/work', folders: [], attachments: () => null }), message: (_chatId, id) => rows.get(id) ?? null, workspaces: () => [], report: error => assert.fail(error) })
+  assert.equal((await files.locate({ chatId: 'c', planId: 'p' })).path, '/data/plans/a.md')
+  for (const planId of ['m', 'gone']) await assert.rejects(files.locate({ chatId: 'c', planId }), { code: 'access-denied' })
+})

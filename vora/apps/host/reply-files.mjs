@@ -151,8 +151,13 @@ export function createReplyFiles({ chat, message, workspaces, report }) {
      * @returns {Promise<{ path: string | null, kept?: string, name?: string, line?: number | null, folders?: { id: string, path: string }[] }>}
      *   `path` is null when nothing is there any more; `kept` is this conversation's own copy.
      */
-    async locate({ chatId, messageId, href, image }) {
+    async locate({ chatId, messageId, href, image, planId }) {
       const place = chat(chatId)
+      if (planId) {
+        const plan = message(chatId, planId)
+        if (plan?.role !== 'plan') throw failure('access-denied')
+        return { path: plan.content.path ?? null, folders: [] }
+      }
       if (image) return { path: place.attachments().path(image.id, image.mediaType), folders: [] }
       const row = message(chatId, messageId)
       if (!names(row, href)) throw failure('access-denied')

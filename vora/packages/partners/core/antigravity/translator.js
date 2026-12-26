@@ -3,6 +3,7 @@
 // (apps/client/conversation/work-text.mjs).
 
 import { randomUUID } from 'node:crypto'
+import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { AcpTranslator, contentText } from '../acp/translator.js'
 import { AcpError } from '../acp/client.js'
@@ -21,6 +22,8 @@ const changedFile = (args, kind) => ({ name: 'file_change', arguments: { changes
 const readFile = args => ({ name: 'read', arguments: named({ path: pick(args, 'Path', 'AbsolutePath', 'DirectoryPath') }) })
 const search = name => args => ({ name, arguments: named({ pattern: pick(args, 'Pattern', 'Query', 'SearchPattern'), path: pick(args, 'Path', 'SearchPath', 'SearchDirectory') }) })
 const openPage = args => ({ name: 'web_fetch', arguments: named({ url: pick(args, 'Url', 'URL', 'url') }) })
+const STEP_STATES = { done: 'completed', skipped: 'cancelled' }
+const stepList = args => ({ name: 'update_plan', arguments: { plan: (args.steps ?? []).map(({ title, status }) => ({ step: title, status: STEP_STATES[status] ?? status })) } })
 
 const TOOLS = {
   run_command: args => ({ name: 'exec', arguments: named({ command: pick(args, 'CommandLine'), cwd: pick(args, 'Cwd') }) }),
@@ -40,6 +43,7 @@ const TOOLS = {
   read_url: openPage,
   read_url_content: openPage,
   generate_image: args => ({ name: 'image_generation', arguments: named({ prompt: pick(args, 'Prompt') }) }),
+  update_steps: stepList,
   invoke_subagent: args => ({ name: 'subagent', arguments: named({ description: pick(args, 'Role', 'TypeName'), prompt: pick(args, 'Prompt') }) }),
 }
 
@@ -93,19 +97,32 @@ function linkedImages(text, owns) {
 
 export class AntigravityTranslator extends AcpTranslator {
   /**
-   * @param {ConstructorParameters<typeof AcpTranslator>[0] & { ownsImage: (path: string) => boolean }} options -
-   *   `ownsImage`: whether a file is one `agy` made for this session.
+   * @param {ConstructorParameters<typeof AcpTranslator>[0] & { ownsImage: (path: string) => boolean, planPath?: string, onDelegated: (call: object) => void }} options -
+   *   `ownsImage`: whether a file is one `agy` made for this session; `planPath`: the file it writes a plan to; `onDelegated`: a call sent off a sub-agent (sub-agents.js).
    */
-  constructor({ ownsImage, ...options }) {
+  constructor({ ownsImage, planPath = null, onDelegated, ...options }) {
     super(options)
+    this.planPath = planPath
+    this.onDelegated = onDelegated
     this.ownsImage = ownsImage
     this.shownImages = new Set()
   }
 
   isBackground(call) { return Boolean(call.args?.IsDaemon) }
-  // A question is shown by the partner's own card; its call adds nothing.
-  isHidden(call) { return call.name === 'ask_question' }
+  /** Whether a call writes the plan, which the timeline shows itself. */
+  writesPlan(call) {
+    const args = call.args ?? call.rawInput ?? {}
+    const path = this.planPath && pick(args, 'Path', 'TargetFile', 'FilePath')
+    return Boolean(path) && resolve(path) === this.planPath
+  }
+  // A question is shown by the partner's own card, a plan by its own row; their calls add nothing.
+  isHidden(call) { return call.name === 'ask_question' || this.writesPlan(call) }
   describe(call) { return describeCall(call) }
+  settled(id, call) {
+    if (call.name === 'invoke_subagent' && call.status === 'completed') this.onDelegated({ id, given: this.describe(call).arguments, sender: this })
+    else super.settled(id, call)
+  }
+
   resultOf(call) { return { text: resultText(call), isError: call.status === 'failed' || Boolean(call.rawOutput?.exit_code) } }
 
   // Each new picture reads as a generation with its result, before the reply that names it.

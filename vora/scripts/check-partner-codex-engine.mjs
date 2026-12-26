@@ -56,8 +56,8 @@ try {
   const shrinkImage = async image => { shrunk.push(image.mediaType); return { mediaType: 'image/webp', data: Buffer.from('hx-shrunk').toString('base64') } }
   engine = new CodexEngine({ binaryPath: program, env: { ...process.env, CODEX_STUB_MODE: 'ready', CODEX_STUB_LOG: log, CODEX_STUB_FORGET: forget, CODEX_STUB_HELD: held, CODEX_STUB_LATE_MS: '1200' }, timeouts: { turn: 800, control: 800 }, shrinkImage })
   assertEngine(engine)
-  // AC4: what Codex does, declared; its sub-agents are not turned on here.
-  assert.deepEqual(engine.capabilities, { steer: true, imageInput: true, nativeCompaction: true, nativeSubagents: false, mcp: true })
+  // AC4: what Codex does, declared.
+  assert.deepEqual(engine.capabilities, { steer: true, imageInput: true, nativeCompaction: true, nativeSubagents: true, mcp: true, plan: true })
   assert.equal(spawned().length, 0, 'constructing the engine starts no process')
 
   registry = new PartnerRegistry(join(isolation.pluginsHome, 'assistant'))
@@ -106,8 +106,9 @@ try {
   assert.match(firstTurn.params.input[0].text, /^<current-time time-zone="Asia\/Shanghai">.+<\/current-time>$/, 'the turn carries the clock in the input zone')
   assert.deepEqual(firstTurn.params.input.slice(1), [{ type: 'text', text: '你好', text_elements: [] }])
   assert.equal(requests('thread/inject_items').length, 0, 'a new thread already has the current instructions')
-  assert.deepEqual(Object.keys(threadStart.params.config).filter(key => !key.startsWith('mcp_servers.vora_partner.')), ['features.image_generation'], 'a partner that changes no skill leaves Codex its own skill config; its tools are mounted')
+  assert.deepEqual(Object.keys(threadStart.params.config).filter(key => !key.startsWith('mcp_servers.vora_partner.')), ['features.image_generation', 'tools.update_plan'], 'a partner that changes no skill leaves Codex its own skill config; its tools are mounted')
   assert.equal(threadStart.params.config['features.image_generation'], true, 'a partner draws even where the user turned image generation off')
+  assert.deepEqual(threadStart.params.config['tools.update_plan'], { enabled: true }, 'a partner may keep a list of steps')
   assert.deepEqual([requests('skills/list').length, requests('config/read').length], [0, 0])
   const plainReply = rows().at(-1)
   assert.deepEqual([plainReply.role, plainReply.content, plainReply.engine, plainReply.model], ['assistant', { text: '收到：你好', usage: { inputTokens: 10, cacheReadTokens: 0, outputTokens: 2 } }, 'codex', 'gpt-5.5-codex'])
@@ -264,6 +265,42 @@ try {
   await conductor.resumeQueue(partner.id)
   assert.equal((await turnOf('停了还能说吗')).outcome, 'completed')
   assert.equal(requests('turn/start').at(-1).params.threadId, rebuiltThread, 'the same thread goes on')
+
+  // A sub-agent's turn is a call with its work under it; what it asks reaches the user, and the turn lasts until the
+  // last of them is done, whatever the partner said meanwhile.
+  const subFrom = rows().at(-1).seq
+  const subEnded = await send('[sub-agents] 分头查')
+  await until(() => conductor.pendingInteractions(partner.id).length === 1, 'what the sub-agent asks')
+  const [subAsk] = conductor.pendingInteractions(partner.id)
+  assert.deepEqual([subAsk.toolName, subAsk.reason, subAsk.toolUseId], ['exec', '来自子 Agent「查日期」\n命令：date', 'sub-cmd'])
+  conductor.respond(partner.id, subAsk.id, { decision: 'allow' })
+  await until(subEnded, 'the end of the last sub-agent')
+  assert.ok(events.findLastIndex(event => event.message?.content.text === '今天') < events.findLastIndex(event => event.type === 'turn-end'), 'the turn goes on after the partner is done')
+  assert.equal(turnEnds().at(-1).outcome, 'completed')
+  assert.deepEqual(entries().find(entry => entry.subAgentApproval).subAgentApproval, { decision: 'accept' })
+  const subRows = rows().filter(row => row.seq > subFrom)
+  assert.deepEqual(subRows.filter(row => row.role === 'assistant').map(row => row.content.text), ['派出去了', '等它们'], 'only the partner speaks as itself')
+  const subItems = buildTimeline(subRows)
+  assert.deepEqual(subItems.map(item => item.kind), ['user', 'work', 'assistant', 'assistant'])
+  const outline = steps => steps.map(step => step.kind === 'tool'
+    ? [step.use.content.arguments.description ?? step.use.content.name, step.result?.content.text, step.result?.content.isError, ...(step.children ? [outline(step.children)] : [])] : step.message.content.text)
+  assert.deepEqual(outline(subItems[1].steps), [
+    ['查日期', '今天', false, ['我来查', ['exec', '今天', false], ['再查一遍', '没错', false, []]]],
+    ['reader', '子任务出错', true, []],
+    ['起不来', '子 Agent 没能启动。', true, []],
+  ])
+  assert.deepEqual(subItems.flatMap(item => item.seqs), subRows.map(row => row.seq), 'every row is accounted for, in order')
+  // A stop reaches the sub-agents too, which Codex leaves running, and one that starts afterwards.
+  const slowEnded = await send('[hang-sub-agent] 慢慢查')
+  await until(() => conductor.pendingInteractions(partner.id).length === 1, 'what the slow sub-agent asks')
+  await conductor.interrupt(partner.id)
+  await until(slowEnded, 'the stopped turn with a sub-agent')
+  assert.equal(turnEnds().at(-1).outcome, 'interrupted')
+  await until(() => entries().some(entry => entry.lateSubAgent), 'the late sub-agent')
+  assert.deepEqual(entries().find(entry => entry.subAgentStopped).subAgentStopped, { decision: 'cancel' })
+  await until(() => requests('turn/interrupt').filter(({ params }) => params.threadId === 'sub-h').length === 2, 'both turns of the sub-agent asked to stop')
+  assert.equal(conductor.pendingInteractions(partner.id).length, 0)
+  await conductor.resumeQueue(partner.id)
 
   // Steering joins the running turn once Codex has given it an id.
   const steerEnded = await send('[steer] 等插话')

@@ -85,6 +85,9 @@ export class ProgramTranslator {
     this.emit({ type: 'delta', block: 'text', text: words })
   }
 
+  /** Something said whole, as a thought. */
+  note(text) { this.message(`thought:${randomUUID()}`, 'thinking', { text }) }
+
   think(text) {
     if (!text) return
     this.flushReply()
@@ -106,7 +109,7 @@ export class ProgramTranslator {
   flushThought() {
     const text = this.thought?.trim()
     this.thought = null
-    if (text) this.message(`thought:${randomUUID()}`, 'thinking', { text })
+    if (text) this.note(text)
   }
 
   flushReply({ usage = null, interrupted = false } = {}) {
