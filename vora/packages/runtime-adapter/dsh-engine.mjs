@@ -5,6 +5,7 @@ import { EngineError } from '../partners/core/engine/interface.js'
 import { PERMISSION_ASK, PERMISSION_AUTO, PERMISSION_FULL, permissionOf } from '../partners/core/engine/permissions.js'
 import { quickModel } from '../partners/core/engine/program-engine.js'
 import { codedToolMessage } from '../partners/core/engine/tools.js'
+import { inputsOf } from '../partners/core/engine/turn-input.js'
 import { eventRows, userMessageKind } from '../partners/session-events.js'
 import { dshContext } from './dsh-context.mjs'
 import { SOURCE_NAMES } from './provider-keys.mjs'
@@ -142,19 +143,19 @@ const messageText = message => (typeof message.content === 'string' ? message.co
 /**
  * The running turn of a partner's DSH Agent (interface.js EngineTurn): the
  * Agent is running and started the current work, and a turn is open. Its
- * inputs are the conversation's user messages since the turn began. The
- * partner's own input (typed, or spoken through assistantVoice) grants
- * everything; a request another plugin relayed in older history grants nothing.
+ * inputs are the conversation's user messages since the turn began. `given`
+ * holds, by message id, what the conductor said of those it handed in; a
+ * request another plugin relayed in older history grants nothing.
  */
-export function dshTurn(ctx, agent) {
+export function dshTurn(ctx, agent, given) {
   const { agents } = ctx
   if (agents.get(agent.id) !== agent || agent.status !== 'running' || agents.currentInitiator() !== agent) throw new EngineError('no-turn', NO_TURN)
   const events = agent.session.snapshotEvents()
   const start = events.findLastIndex(event => event.type === 'turn/start')
   if (start < 0 || events.findLastIndex(event => event.type === 'turn/end') > start) throw new EngineError('no-turn', NO_TURN)
-  const grants = message => (isPartnerInput(message.source) ? { userTask: true, todo: true } : { userTask: false, todo: false })
-  const inputs = events.slice(start + 1).filter(event => event.type === 'user/message' && userMessageKind(event.data) === 'user')
-  return { id: `${agent.id}:${events[start].seq}`, inputs: inputs.map(event => ({ text: messageText(event.data), grants: grants(event.data) })) }
+  const nothing = { userTask: false, todo: false }
+  const messages = events.slice(start + 1).filter(event => event.type === 'user/message' && userMessageKind(event.data) === 'user').map(event => event.data)
+  return { id: `${agent.id}:${events[start].seq}`, inputs: messages.flatMap(message => (isPartnerInput(message.source) && given.get(message.id)) || [{ text: messageText(message), grants: nothing }]) }
 }
 
 function realDirectory(path) {
@@ -186,6 +187,10 @@ class DshEngineHandle {
     this.primed = null
     // Inputs handed to the running turn that no step has taken yet, by client id.
     this.unread = new Set()
+    // Whose words the running turn's inputs are, by client id (EngineTurn.inputs).
+    this.given = new Map()
+    // Whether DSH waits to try a request again that the provider's rate limit refused.
+    this.limited = false
     this.interrupting = false
     // Whether the turn plans (EngineRoute.plan), whatever the user switches while it runs, and the switch of plan mode
     // that a turn waits for: `{ done, stopped }`.
@@ -427,7 +432,7 @@ class DshEngineHandle {
   turnOf(exec) {
     const agent = this.agentHandle?.agent
     if (!agent || exec.agent !== agent) throw new EngineError('no-turn', NO_TURN)
-    return dshTurn(this.engine.ctx, agent)
+    return dshTurn(this.engine.ctx, agent, this.given)
   }
 
   // The abort signal of a DSH approval or question request is optional, and
@@ -478,6 +483,7 @@ class DshEngineHandle {
       ctx.on('agent/assistant-stream', ({ agent, frame }) => {
         if (agent.id !== nativeId || frame.type !== 'chunk') return
         const { chunk } = frame
+        this.gotThrough()
         if (chunk.type === 'text-delta') this.emit({ type: 'delta', block: 'text', text: chunk.text })
         if (chunk.type === 'reasoning-delta') this.emit({ type: 'delta', block: 'reasoning', text: chunk.text })
       }),
@@ -506,10 +512,21 @@ class DshEngineHandle {
       case 'turn/start':
         this.turnFault = null
         return
+      case 'llm/retry': {
+        const { delayMs, failure } = event.data
+        if (failure.code !== 'RATE_LIMIT' && failure.status !== 429) return
+        this.limited = true
+        this.emit({ type: 'limited', retryAfterMs: Math.max(delayMs, failure.providerRetryAfterMs ?? 0) })
+        return
+      }
+      case 'assistant/message':
+        this.gotThrough()
+        return
       case 'compaction/end':
         if (event.data.error) this.turnFault = 'compaction-failed'
         return
       case 'turn/end': {
+        this.limited = false
         const reason = event.data.reason
         if (reason.kind === 'error') {
           const error = { code: reason.error?.code ?? 'unknown', message: reason.error?.message ?? '' }
@@ -523,6 +540,12 @@ class DshEngineHandle {
       }
       default:
     }
+  }
+
+  gotThrough() {
+    if (!this.limited) return
+    this.limited = false
+    this.emit({ type: 'resumed' })
   }
 
   message(clientId, text, source, { images = [], files = [] } = {}) {
@@ -594,6 +617,7 @@ class DshEngineHandle {
   }
 
   startTurn(input) {
+    this.given = new Map([[input.clientId, inputsOf(input)]])
     this.syncModel()
     this.syncPermission()
     this.grantFolders()
@@ -618,6 +642,7 @@ class DshEngineHandle {
     this.syncPermission()
     this.grantFolders()
     this.unread.add(input.clientId)
+    this.given.set(input.clientId, inputsOf(input))
     try { this.agent.steer(this.userMessage(input, input.staged)) } catch (error) {
       this.unread.delete(input.clientId)
       throw error

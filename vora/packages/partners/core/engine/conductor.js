@@ -1559,6 +1559,10 @@ export class PartnerConductor {
         // The engine reports the turn's end before it is idle again; the next input goes once it is.
         if (!event.running) this.pump(state)
         return
+      case 'limited':
+      case 'resumed':
+        // Shown to nobody: the engine is still at it.
+        return
       case 'delta':
         // A task says what came of it when it is done.
         if (!state.work) this.emit(state.chatId, event)

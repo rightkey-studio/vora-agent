@@ -61,10 +61,16 @@
  * The running turn of a session and the inputs that went into it, in order:
  * the one that opened it and those steered in. `grants` says what an input
  * lets a tool do on the user's behalf: the user's own words grant both; a
- * task another plugin handed in grants what that plugin verified for it.
+ * task another plugin handed in grants what that plugin verified for it; what
+ * another partner said grants nothing, whatever it says.
+ * @typedef {object} TurnInput
+ * @property {string} text
+ * @property {{ userTask: boolean, todo: boolean }} grants
+ * @property {{ kind: 'user' } | { kind: 'partner', id: string, name: string } | { kind: 'host' }} [source] - whose words, where it need not be the user.
+ *
  * @typedef {object} EngineTurn
  * @property {string} id - stable for the turn.
- * @property {{ text: string, grants: { userTask: boolean, todo: boolean } }[]} inputs
+ * @property {TurnInput[]} inputs
  */
 
 /**
@@ -139,6 +145,8 @@
  * @typedef {object} EngineInput
  * @property {string} clientId - stable identity of the input across retries.
  * @property {string} text
+ * @property {TurnInput[]} [inputs] - whose words the input brings, when they are not all the user's own; what `text` says beyond them is
+ *   the host's. An engine hands them to the turn's tools as they are (EngineTurn.inputs).
  * @property {{ images: unknown[], files: unknown[] }} [staged]
  * @property {string} [timeZone] - canonical IANA zone (or UTC) of the device the input was written on.
  */
@@ -170,6 +178,8 @@
  * What a sub-agent does is a `thinking`, `tool_use` or `tool_result` row whose
  * `content.agent` is the `toolUseId` of the `subagent` call that sent it off.
  * A `plan` has the whole plan in Markdown as `content.text`; the conductor adds the rest (plan.js).
+ * `limited` says the provider refused for its rate limit and the engine tries again by itself, `resumed` that it got through: an engine that
+ * cannot tell reports neither. A turn that fails of the limit ends as an error.
  * @typedef {(
  *   { type: 'message', clientId: string, role: 'user' | 'assistant' | 'plan' | 'thinking' | 'tool_use' | 'tool_result' | 'error' | 'notice', content: object, toolUseId?: string, model?: string, source?: string } |
  *   { type: 'delta', block: 'text' | 'reasoning', text: string } |
@@ -177,7 +187,9 @@
  *   { type: 'interaction-settled', id: string, kind: 'approval' | 'question', outcome: string, answer?: object } |
  *   { type: 'steered', clientId: string } |
  *   { type: 'turn-end', outcome: 'completed' | 'interrupted' | 'error' | 'rejected', error?: { code: string, message: string }, fault?: 'context-overflow' | 'compaction-failed' | 'native-session-recovery' } |
- *   { type: 'status', running: boolean }
+ *   { type: 'status', running: boolean } |
+ *   { type: 'limited', retryAfterMs?: number } |
+ *   { type: 'resumed' }
  * )} EngineEvent
  */
 
@@ -272,7 +284,7 @@
  * @property {(options: { workingDir: string, route: EngineRoute }) => Promise<{ name: string, description: string, userInvocable: boolean }[]>} sharedSkills - skills a session on `route` sees unless the partner switches them off; `userInvocable` says whether a `/name` in the user's input loads it.
  * @property {{ provider: string, model: string } | null} auxiliaryDefault - the quick model of a partner that chose none.
  * @property {(model: { provider: string, model: string }) => Promise<void>} [setDefaultModel] - the model of a route that names none, from now on; an engine without it reads the user's choice itself.
- * @property {(request: { route: EngineRoute, system: string, prompt: string, maxTokens: number, signal: AbortSignal }) => Promise<string>} completeText - one reply to `prompt` on `route`'s model, with reasoning off where the model allows it, no tools and no session; throws `EngineError('empty-response')` when the model says nothing.
+ * @property {(request: { route: EngineRoute, system: string, prompt: string, maxTokens: number, signal: AbortSignal, onLimited?: (retryAfterMs?: number) => void }) => Promise<string>} completeText - one reply to `prompt` on `route`'s model, with reasoning off where the model allows it, no tools and no session; throws `EngineError('empty-response')` when the model says nothing. `onLimited`: as the `limited` event.
  */
 
 export const CAPABILITY_KEYS = Object.freeze(['steer', 'imageInput', 'nativeCompaction', 'nativeSubagents', 'mcp', 'plan'])

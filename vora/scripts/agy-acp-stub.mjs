@@ -191,6 +191,16 @@ async function work(session, words, turn) {
       say(session, '计划写好了。')
       return
     }
+    // agy says nothing of a refused request. It reads what was said meanwhile and calls a tool of the partner's.
+    case 'limited': {
+      if (words.includes('[wait]')) await turn.waiting
+      session.step++
+      await partnerTool(session, 'memory_list', {})
+      session.step++
+      await partnerTool(session, 'memory_list', {})
+      say(session, '好了。')
+      return
+    }
     case 'exit': process.exit(3)
     // eslint-disable-next-line no-fallthrough -- process.exit does not return
     case 'quota': throw { code: -32603, message: 'RESOURCE_EXHAUSTED (code 429): You have exhausted your quota on this model.' }
