@@ -3,6 +3,7 @@ import { chmodSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createCheckEnvironment } from './isolated-environment.mjs'
+import { createStdioTransport } from '../packages/partners/core/engine/stdio-transport.js'
 
 // The Codex engine behind the partner conductor, against the scripted
 // app-server (scripts/codex-app-server-stub.mjs); the real Codex is never
@@ -790,7 +791,27 @@ try {
   await engine.shutdown()
   engine = null
   for (const pid of spawned()) assert.equal(alive(pid), false, `stub ${pid} has exited`)
-  console.log('partner codex engine passed: the partner identity in thread/start, own and switched-off skills in the thread config, /name as a skill input, a skill refresh reloading the thread, the user’s own Codex setup left out on request (plugins, hooks, memories, each MCP server but the partner’s) with the open thread reloaded, the slash palette, orphans of an unanswered turn/start and a deaf stop quarantined, one turn of thinking, commentary, an approved command, an answered question, MCP, file and plan steps with usage as DSH-shaped rows folded the same way, generated images stored with the partner (inline bytes, a saved file, a spent quota, bytes that are no image), a retried error ignored, failed turns with redacted messages, an overflow rebuilt in a new thread with the handoff once, changed instructions re-delivered once and again after a compaction that predates them, stops keeping partial replies and cancelling approvals, a stop before Codex has the turn, steer (read, cutting off a reply, with an image, left unread by a stop), image input with large still pictures shrunk by the host, an exited process resumed on a new one, a thread lost meanwhile rebuilt from the timeline, native-missing and native-in-use, the catalog, the auxiliary model answering once in a read-only thread of its own with reasoning off where it can be, interrupted after its reply, on a time limit or under an exited process, empty and failed replies failing, and no process left')
+
+  // Releasing the auxiliary thread of an exited process starts no other one, whether the engine stops at once or runs on; what needs Codex does.
+  for (const stops of [true, false]) {
+    let starts = 0
+    engine = new CodexEngine({ createTransport: () => { starts++; return createStdioTransport({ binaryPath: program, args: ['app-server'], env: { ...process.env, CODEX_STUB_MODE: 'ready', CODEX_STUB_LOG: log } }) } })
+    await assert.rejects(engine.completeText({ route, system: '', prompt: '[crash] 退出', signal: AbortSignal.timeout(5000) }), { code: 'codex-exited' })
+    if (!stops) {
+      await until(() => !engine.host.hasStarted, 'the exited process cleaned up')
+      await new Promise(resolveWait => setTimeout(resolveWait, 50))
+      assert.equal(starts, 1, 'no process for the release')
+      await engine.account()
+      assert.equal(starts, 2, 'a new process for a request')
+    }
+    await engine.shutdown()
+    await new Promise(resolveWait => setTimeout(resolveWait, 50))
+    assert.deepEqual([starts, engine.host.hasStarted], [stops ? 1 : 2, false], 'no process after the engine shut down')
+    await assert.rejects(engine.account(), /disposed/)
+    engine = null
+  }
+  for (const pid of spawned()) assert.equal(alive(pid), false, `stub ${pid} has exited`)
+  console.log('partner codex engine passed: the partner identity in thread/start, own and switched-off skills in the thread config, /name as a skill input, a skill refresh reloading the thread, the user’s own Codex setup left out on request (plugins, hooks, memories, each MCP server but the partner’s) with the open thread reloaded, the slash palette, orphans of an unanswered turn/start and a deaf stop quarantined, one turn of thinking, commentary, an approved command, an answered question, MCP, file and plan steps with usage as DSH-shaped rows folded the same way, generated images stored with the partner (inline bytes, a saved file, a spent quota, bytes that are no image), a retried error ignored, failed turns with redacted messages, an overflow rebuilt in a new thread with the handoff once, changed instructions re-delivered once and again after a compaction that predates them, stops keeping partial replies and cancelling approvals, a stop before Codex has the turn, steer (read, cutting off a reply, with an image, left unread by a stop), image input with large still pictures shrunk by the host, an exited process resumed on a new one, a thread lost meanwhile rebuilt from the timeline, native-missing and native-in-use, the catalog, the auxiliary model answering once in a read-only thread of its own with reasoning off where it can be, interrupted after its reply, on a time limit or under an exited process, empty and failed replies failing, no process started to release a thread or after the engine shut down, and no process left')
 } finally {
   await conductor?.close().catch(() => {})
   await engine?.shutdown().catch(() => {})

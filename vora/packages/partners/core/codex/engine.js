@@ -593,7 +593,6 @@ class CodexEngineHandle {
 
   // Asks Codex to stop a turn that nothing here waits for.
   interruptNative(threadId, turnId) {
-    if (!this.host.hasStarted) return
     this.host.request(Method.TurnInterrupt, { threadId, turnId }, { timeoutMs: this.timeouts.control })
       .catch(error => this.engine.logger.warn('orphan Codex turn not interrupted', { turnId, message: error?.message }))
   }
@@ -898,7 +897,7 @@ class CodexEngineHandle {
     this.closed = true
     this.engine.unbind(this)
     const turn = this.turn
-    const live = this.loaded && this.host.hasStarted
+    const live = this.loaded
     if (turn?.id && live) {
       try { await this.host.request(Method.TurnInterrupt, { threadId: this.id, turnId: turn.id }, { timeoutMs: this.timeouts.control }) } catch (error) { failures.push(error) }
     }
@@ -1265,18 +1264,18 @@ export class CodexEngine {
         if (opened && !finished()) await this.host.request(Method.TurnInterrupt, { threadId: thread.id, turnId: opened.turn.id }, { timeoutMs: this.timeouts.control })
       } finally {
         stopListening()
-        if (this.host.hasStarted) await this.host.request(Method.ThreadUnsubscribe, { threadId: thread.id }, { timeoutMs: this.timeouts.control })
+        await this.host.request(Method.ThreadUnsubscribe, { threadId: thread.id }, { timeoutMs: this.timeouts.control })
       }
     } catch (error) {
       this.logger.warn('auxiliary Codex thread not released', { message: error?.message ?? String(error) })
     }
   }
 
-  /** Closes every session, then stops the app-server process and the partners' tools. */
+  /** Closes every session, then stops the app-server process for good and the partners' tools. */
   async shutdown() {
     await Promise.allSettled([...this.handles.values()].map(handle => handle.close()))
     try {
-      await this.host.shutdown('Codex engine shut down')
+      await this.host.dispose('Codex engine shut down')
     } finally {
       await this.tools.close()
     }

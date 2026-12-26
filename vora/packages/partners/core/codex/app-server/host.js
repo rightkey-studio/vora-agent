@@ -10,6 +10,8 @@
 // credentials, remote hosts and provider proxies are not ported: a subscriber
 // here subscribes before it opens a turn, and to a sub-agent's thread when Codex
 // names it or its first turn starts, whichever comes first (sub-agents.js).
+// Added here: requests that let go of something the process holds never start
+// one, and dispose() ends the host for good.
 
 import { AppServerClient, AppServerRequestTimeoutError, silentLogger } from './client.js'
 import { Method, Notification, ServerRequest } from './protocol.js'
@@ -24,6 +26,9 @@ export const NOTIFICATIONS_TO_OPT_OUT = Object.freeze([
   'remoteControl/status/changed',
   'item/commandExecution/terminalInteraction',
 ])
+
+// What these let go of ends with the process: without one they are done, and starting one for them would be wrong.
+const RELEASES = new Set([Method.ThreadUnsubscribe, Method.TurnInterrupt])
 
 const MODEL_PAGE_LIMIT = 100
 const MODEL_PAGES_MAX = 100
@@ -75,9 +80,12 @@ export class AppServerHost {
   #options
   #logger
   #client = null
+  // The client once initialized, until its process ends or is told to.
+  #ready = null
+  #disposed = false
   #startPromise = null
   #shutdownPromise = null
-  // Advanced by every shutdown, so a start still waiting on an earlier shutdown does not outlive a later one.
+  // Advanced by every shutdown, so a start still waiting for an earlier one does not outlive it.
   #generation = 0
   /** @type {Map<string, ThreadSubscriber>} */
   #threads = new Map()
@@ -104,9 +112,11 @@ export class AppServerHost {
    * Idempotent and shared by concurrent callers: the first call starts and
    * initializes the process. A failed start shuts the process down, so the
    * next call starts a new one; a start requested during shutdown waits for it.
+   * Rejects after dispose().
    * @returns {Promise<import('./protocol.js').InitializeResponse>}
    */
   ensureStarted() {
+    if (this.#disposed) return Promise.reject(new Error('AppServerHost: disposed'))
     if (this.#startPromise) return this.#startPromise
     const generation = this.#generation
     const begin = this.#shutdownPromise ? this.#shutdownPromise.catch(() => {}).then(() => this.#bootstrap(generation)) : this.#bootstrap(generation)
@@ -123,12 +133,15 @@ export class AppServerHost {
   }
 
   /**
-   * A request on the shared process. `timeoutMs` bounds startup and request together; `onResult` is the client's.
+   * A request on the shared process, started when there is none. `timeoutMs` bounds startup and request together;
+   * `onResult` is the client's. Unsubscribing a thread and interrupting a turn (RELEASES) start nothing: without a
+   * process, or when it ends before it answers, they resolve with `{}`.
    * @param {string} method
    * @param {unknown} [params]
    * @param {{ timeoutMs?: number, onResult?: (result: any) => void }} [options]
    */
   async request(method, params, options) {
+    if (RELEASES.has(method)) return this.#release(method, params, options)
     const started = this.ensureStarted()
     const timeoutMs = options?.timeoutMs
     if (timeoutMs == null) {
@@ -152,6 +165,15 @@ export class AppServerHost {
     const remaining = deadline - Date.now()
     if (remaining <= 0) throw new AppServerRequestTimeoutError(method, timeoutMs)
     return this.#startedClient(method).request(method, params, { ...options, timeoutMs: remaining })
+  }
+
+  async #release(method, params, options) {
+    const client = this.#ready
+    if (!client) return {}
+    try { return await client.request(method, params, options) } catch (error) {
+      if (this.#ready !== client) return {}
+      throw error
+    }
   }
 
   #startedClient(method) {
@@ -209,13 +231,16 @@ export class AppServerHost {
     }
   }
 
-  /** Idempotent; resolves once the process has exited. A later request starts a new one. */
+  /**
+   * Idempotent; resolves once the process has exited. It also cancels a start still waiting for an earlier shutdown;
+   * a request made after this call starts a new process.
+   */
   shutdown(reason = 'AppServerHost.shutdown()') {
+    this.#generation++
+    this.#startPromise = null
+    this.#ready = null
     if (!this.#shutdownPromise) {
       const client = this.#client
-      this.#generation++
-      this.#disconnectThreads(new Error(`codex app-server stopped: ${reason}`))
-      this.#startPromise = null
       const shutdownPromise = Promise.resolve().then(() => client?.close({ reason, throwOnTransportError: true })).then(() => {
         if (this.#client === client) this.#client = null
       }).finally(() => {
@@ -223,7 +248,15 @@ export class AppServerHost {
       })
       this.#shutdownPromise = shutdownPromise
     }
+    // Told last: what a subscriber asks for right away waits for this shutdown.
+    this.#disconnectThreads(new Error(`codex app-server stopped: ${reason}`))
     return this.#shutdownPromise
+  }
+
+  /** A shutdown for good: whatever is asked from now on, no process starts again. */
+  dispose(reason = 'AppServerHost.dispose()') {
+    this.#disposed = true
+    return this.shutdown(reason)
   }
 
   async #bootstrap(generation) {
@@ -232,7 +265,8 @@ export class AppServerHost {
       createTransport: this.#options.createTransport,
       logger: this.#logger,
       onTransportError: error => {
-        if (this.#client !== client) return
+        // One already being shut down may still fail; that must not cancel the start waiting for it.
+        if (this.#client !== client || this.#shutdownPromise) return
         this.#logger.error('transport error, shutting down', { message: error.message })
         void this.shutdown(`transport error: ${error.message}`).catch(() => {})
       },
@@ -242,7 +276,9 @@ export class AppServerHost {
     for (const method of Object.values(Notification)) client.onNotification(method, params => this.#routeNotification(method, params))
     for (const method of Object.values(ServerRequest)) client.setRequestHandler(method, params => this.#routeRequest(method, params))
     client.start()
-    return client.initialize(this.#options.clientInfo, { experimentalApi: true, optOutNotificationMethods: [...NOTIFICATIONS_TO_OPT_OUT] })
+    const response = await client.initialize(this.#options.clientInfo, { experimentalApi: true, optOutNotificationMethods: [...NOTIFICATIONS_TO_OPT_OUT] })
+    if (generation === this.#generation) this.#ready = client
+    return response
   }
 
   #routeNotification(method, params) {

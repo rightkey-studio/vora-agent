@@ -117,6 +117,97 @@ try {
   assert.equal(alive(lastPid), false, 'shutdown leaves no process')
   assert.ok(entries().some(entry => entry.eof === lastPid), 'shutdown closes stdin first so Codex can save its history')
 
+  // Host, when its process is gone or going, on scripted transports: `spawned` counts the starts, `exit` is a crash.
+  {
+    const scripted = () => {
+      const transports = []
+      const createTransport = () => {
+        const transport = { sent: [], line: null, ended: null, closes: 0 }
+        const answers = { initialize: {}, 'thread/unsubscribe': { status: 'unsubscribed' }, 'account/read': { account: null } }
+        transports.push(transport)
+        return Object.assign(transport, {
+          onLine(handler) { transport.line = handler },
+          onClose(handler) { transport.ended = handler },
+          exit() { transport.ended({ reason: 'child exited (exit code=7)' }) },
+          async writeLine(line) {
+            const { id, method } = JSON.parse(line)
+            transport.sent.push(method)
+            if (answers[method]) queueMicrotask(() => transport.line(JSON.stringify({ id, result: answers[method] })))
+          },
+          async close() {
+            await new Promise(resolve => setTimeout(resolve, 10))
+            transport.closes++
+          },
+        })
+      }
+      return { transports, host: new AppServerHost({ createTransport, clientInfo: CODEX_CLIENT_INFO }) }
+    }
+    const settled = () => new Promise(resolve => setTimeout(resolve, 50))
+    const release = host => Promise.all(['thread/unsubscribe', 'turn/interrupt'].map(method => host.request(method, { threadId: 't', turnId: 'u' }, { timeoutMs: 1000 })))
+
+    // With a process, letting go of a thread is asked of it; without one it is done, before the first start as after a crash.
+    const { host, transports } = scripted()
+    assert.deepEqual(await release(host), [{}, {}])
+    assert.equal(transports.length, 0, 'letting go starts no process')
+    await host.ensureStarted()
+    assert.deepEqual(await host.request('thread/unsubscribe', { threadId: 't' }), { status: 'unsubscribed' })
+    // The process exits before it answers the interrupt, and is still being cleaned up when more is let go.
+    const unanswered = host.request('turn/interrupt', { threadId: 't', turnId: 'u' })
+    transports[0].exit()
+    assert.equal(host.hasStarted, true, 'the exited process is still being cleaned up')
+    assert.deepEqual(await Promise.all([unanswered, release(host)]), [{}, [{}, {}]])
+    await settled()
+    assert.deepEqual([transports.length, host.hasStarted], [1, false], 'a crash starts nothing by itself')
+    // What needs a process still gets a new one, also when it is asked for during the cleanup.
+    await host.readAccount({ timeoutMs: 1000 })
+    transports[1].exit()
+    await host.readAccount({ timeoutMs: 1000 })
+    assert.equal(transports.length, 3)
+    // A subscriber told of the end may ask at once: the new process waits for the old one, which is closed. The
+    // connection failing again meanwhile (two lines too long, read together) does not cancel it.
+    let again = null
+    host.subscribeThread('t', { notify() {}, request: async () => ({}), disconnected() { again = host.readAccount({ timeoutMs: 1000 }) } })
+    const tooLong = 'x'.repeat(16 * 1024 * 1024 + 1)
+    for (const line of [tooLong, tooLong]) transports[2].line(line)
+    await again
+    assert.deepEqual(transports.map(transport => transport.closes), [1, 1, 1, 0])
+
+    // A shutdown during the cleanup cancels the start that waits for it; a later request starts again.
+    transports[3].exit()
+    const cancelled = assert.rejects(host.readAccount({ timeoutMs: 1000 }), /shut down before the start/)
+    await host.shutdown()
+    await cancelled
+    await settled()
+    assert.equal(transports.length, 4, 'no process after shutdown()')
+    await host.readAccount({ timeoutMs: 1000 })
+    assert.equal(transports.length, 5)
+
+    // dispose() is for good: the process running, starting or waiting to start is stopped and none starts again.
+    const phases = {
+      running: async ({ host }) => { await host.ensureStarted() },
+      starting: async ({ host, transports }) => {
+        host.readAccount().catch(() => {})
+        assert.equal(transports.length, 1)
+      },
+      crashed: async ({ host, transports }) => {
+        await host.ensureStarted()
+        transports[0].exit()
+        host.readAccount().catch(() => {})
+      },
+    }
+    for (const [phase, enter] of Object.entries(phases)) {
+      const ending = scripted()
+      await enter(ending)
+      const disposed = ending.host.dispose()
+      await assert.rejects(ending.host.readAccount({ timeoutMs: 1000 }), /disposed/, phase)
+      await disposed
+      assert.deepEqual(await release(ending.host), [{}, {}], phase)
+      await assert.rejects(ending.host.readAccount({ timeoutMs: 1000 }), /disposed/, phase)
+      await settled()
+      assert.deepEqual([ending.transports.map(transport => transport.closes), ending.host.hasStarted], [[1], false], phase)
+    }
+  }
+
   // Client: a server request without a handler gets METHOD_NOT_FOUND, an unhandled notification is dropped, a registered handler answers.
   for (const withHandler of [false, true]) {
     resetLog()
@@ -174,7 +265,7 @@ try {
   assert.match(resetText(now / 1000 + 3 * 86400, now), /^星期.重置$/)
   assert.match(resetText(now / 1000 + 20 * 86400, now), /^\d+月\d+日重置$/)
 
-  console.log('partner codex client passed: lookup order PATH then app locations with missing as a state, initialize with a stable client identity, account/read sign-in state, account/rateLimits/read usage windows named by length, paged model/list, timeouts, unexpected exit and restart, server requests, graceful and forced close without leftover processes')
+  console.log('partner codex client passed: lookup order PATH then app locations with missing as a state, initialize with a stable client identity, account/read sign-in state, account/rateLimits/read usage windows named by length, paged model/list, timeouts, unexpected exit and restart, nothing started to let go of a thread or after the host is disposed, server requests, graceful and forced close without leftover processes')
 } finally {
   process.chdir(import.meta.dirname)
   rmSync(root, { recursive: true, force: true })
