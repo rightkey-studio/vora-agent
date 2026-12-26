@@ -153,11 +153,12 @@ export class BoardStore {
   /**
    * Whoever gave it out, or found the fault, says it is not done. One that was closed is open again.
    * @param {string} id
-   * @param {{ counts: boolean }} by - `counts`: a partner sent it back. Once the user has a say the count begins again.
+   * @param {{ count: 'more' | 'same' | 'anew' }} by - `more`: a partner sent it back; `same`: a partner has more to do on it, and nothing was wrong; `anew`: the user has a say, and the count begins again.
    * @returns {{ returns: number, over: boolean }} `over`: it came back as often as it may, and the user is to say whether to go on.
    */
-  sendBack(id, { counts }) {
-    const returns = counts ? Math.min(this.get(id).returns + 1, RETURNS_MAX) : 0
+  sendBack(id, { count }) {
+    const before = this.get(id).returns
+    const returns = { more: Math.min(before + 1, RETURNS_MAX), same: before, anew: 0 }[count]
     this.db.run('UPDATE board_tasks SET returns = ?, delivered_at = NULL, closed = NULL, closed_at = NULL, updated_at = ? WHERE id = ?', returns, this.now(), id)
     return { returns, over: returns >= RETURNS_MAX }
   }

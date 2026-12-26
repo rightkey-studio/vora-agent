@@ -40,7 +40,7 @@ test('started, a task follows the turns of its conversation, and is the user\'s 
   await assert.rejects(async () => rpc('board/accept', { taskId: id }), refused('task-busy'))
   await assert.rejects(async () => rpc('board/update', { taskId: id, owner: null }), refused('already-started'))
   await finish(main, 'completed', '写好了 22 条')
-  assert.deepEqual([column(id), row(id).ask, row(id).result], ['confirm', { kind: 'review', text: '写好了 22 条', taskId: id, title: '写登录用例', returns: 0 }, { text: '写好了 22 条' }])
+  assert.deepEqual([column(id), row(id).ask, row(id).result], ['confirm', { kind: 'review', text: '写好了 22 条', taskId: id, title: '写登录用例', returns: 0, options: [] }, { text: '写好了 22 条' }])
   // Not good enough: the words go to the same conversation, and it is being done again.
   await rpc('board/return', { taskId: id, text: '漏了注销' })
   await settled()
@@ -175,7 +175,7 @@ test('a whole stands where its parts do, and its ask names the part', async t =>
   store.updateWork(own.id, { state: 'done', result: { text: '录好了' } })
   store.setReported(own.id, store.append(groupId, { clientId: 'told', authorId: man, text: '录好了' }).message.id)
   assert.deepEqual([column(own.taskId), column(whole)], ['confirm', 'confirm'])
-  assert.deepEqual(row(whole).ask, { kind: 'review', text: '录好了', taskId: own.taskId, title: '录个屏', returns: 0 })
+  assert.deepEqual(row(whole).ask, { kind: 'review', text: '录好了', taskId: own.taskId, title: '录个屏', returns: 0, options: [] })
   await rpc('board/accept', { taskId: own.taskId })
   assert.deepEqual([row(whole).children, row(whole).now.kind, row(whole).now.partnerId, column(whole)], [{ done: 2, total: 2 }, 'concluding', lin, 'doing'], 'it does not end by itself')
   coordinator.stop(groupId)
@@ -210,7 +210,7 @@ test('a part the user sends back goes on in its session; one sent back too often
   await settled()
   await settled()
   store.updateWork(again.id, { state: 'done', result: { text: '又好了' } })
-  for (let n = 0; n < 3; n += 1) tasks.sendBack(work.taskId, { counts: true })
+  for (let n = 0; n < 3; n += 1) tasks.sendBack(work.taskId, { count: 'more' })
   coordinator.store.setHalt(groupId, 'asking')
   const whole = tasks.ofGroup(groupId).id
   assert.deepEqual([row(whole).ask.kind, row(whole).ask.taskId, row(whole).ask.returns], ['returns', work.taskId, 3])
@@ -235,6 +235,25 @@ test('a team is at it while somebody reads or is about to say something, and wai
   store.updateWork(work.id, { state: 'running' })
   coordinator.workEnded(work.id, { outcome: 'done', text: '写好了' })
   assert.deepEqual([store.reads(groupId), row(work.taskId).now?.kind, column(whole)], [[], 'reviewing', 'doing'])
+})
+
+test('what the lead asks is the user\'s to answer whatever else goes on, and anything they say answers it', async t => {
+  const { rpc, team, give, store, tasks, row, column, lin } = await setup(t)
+  const groupId = team()
+  const whole = tasks.ofGroup(groupId).id
+  const work = give(groupId)
+  store.updateWork(work.id, { state: 'running' })
+  const list = async () => (await rpc('groups/list', {})).groups[0].asking
+  assert.deepEqual([column(whole), await list()], ['doing', false])
+  store.append(groupId, { clientId: 'q', authorId: lin, text: '弱网要测吗？', asks: { question: '弱网要不要测？', options: ['要测', '先不测'] } })
+  assert.deepEqual([column(whole), row(whole).ask], ['confirm', { kind: 'question', text: '弱网要不要测？', taskId: whole, title: '登录测完', returns: 0, options: ['要测', '先不测'] }])
+  assert.deepEqual([column(work.taskId), store.getWork(work.id).state, await list()], ['doing', 'running', true], 'what does not hang on it goes on')
+  await rpc('groups/send', { groupId, clientId: 'a', text: '先不测' })
+  assert.deepEqual([column(whole), row(whole).ask, await list(), store.openQuestion(groupId)], ['doing', null, false, null])
+  // A conclusion is what counts, whatever was asked before it.
+  store.append(groupId, { clientId: 'q2', authorId: lin, text: '还要别的吗？', asks: { question: '还要别的吗？', options: [] } })
+  tasks.delivered(whole, { text: '能上线' })
+  assert.deepEqual([row(whole).ask.kind, await list()], ['review', false])
 })
 
 test('partners who only talk wait for the user, and go on when told to', async t => {

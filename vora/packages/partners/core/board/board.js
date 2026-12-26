@@ -338,7 +338,7 @@ export class TaskBoard {
   async say(task, text) {
     if (task.groupId) {
       this.registry.db.transaction(() => {
-        this.store.sendBack(task.id, { counts: false })
+        this.store.sendBack(task.id, { count: 'anew' })
         this.groups.coordinator.tellLead(task.groupId, task.ownerId, text)
       })
       return
@@ -352,7 +352,7 @@ export class TaskBoard {
     // Its conversation may be gone since; then it goes on where it would begin.
     const chatId = task.sessionId ? this.view().chatOf(task.sessionId, task.ownerId) : this.placeOf(task)
     await this.conductor.converse(chatId, { text, task: this.about(task.id, chatId, text) })
-    this.store.sendBack(task.id, { counts: false })
+    this.store.sendBack(task.id, { count: 'anew' })
   }
 
   /** What stopped goes on: a task sent back too often, one that broke off, a queue on hold, partners who talked for long. */

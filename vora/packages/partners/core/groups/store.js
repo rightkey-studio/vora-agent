@@ -301,11 +301,11 @@ export class GroupStore {
    * Adds a message. The same `clientId` again yields the first one, unchanged.
    * @param {string} groupId
    * @param {{ clientId: string, authorId?: string | null, text?: string, images?: object[], files?: object[], note?: string | { kind: string },
-   *   answersId?: string | null, quoteId?: string | null, chained?: boolean }} message - `authorId` null is the user;
-   *   `note` makes it a row of the host's saying what happened: its kind, or all it holds.
+   *   answersId?: string | null, quoteId?: string | null, chained?: boolean, asks?: { question: string, options: string[] } | null }} message - `authorId` null is the user;
+   *   `asks` puts a question to the user, open until they say anything; `note` makes it a row of the host's saying what happened: its kind, or all it holds.
    * @returns {{ message: GroupMessage, duplicate: boolean }}
    */
-  append(groupId, { clientId, authorId = null, text = '', images = [], files = [], note = null, answersId = null, quoteId = null, chained = false }) {
+  append(groupId, { clientId, authorId = null, text = '', images = [], files = [], note = null, answersId = null, quoteId = null, chained = false, asks = null }) {
     if (typeof clientId !== 'string' || !clientId) throw new PartnerError('invalid-input', '消息缺少 clientId')
     return this.db.transaction(() => {
       const group = this.get(groupId)
@@ -315,6 +315,7 @@ export class GroupStore {
       for (const id of [answersId, quoteId]) if (id !== null && this.message(id)?.groupId !== groupId) throw new PartnerError('not-found', '引用的消息不在这个群里')
       const { content, kinds, searchText } = note ? { content: typeof note === 'string' ? { kind: note } : note, kinds: [], searchText: '' }
         : groupContent({ text, images, files }, { attachments: () => this.attachments(groupId), paths: authorId !== null })
+      if (asks) content.asks = asks
       const mentions = note ? [] : mentionsIn(content.text, group.members.filter(member => member.id !== authorId))
       const [id, now] = [randomUUID(), this.now()]
       const seq = this.latestSeq(groupId) + 1
@@ -510,6 +511,23 @@ export class GroupStore {
   /** The last thing somebody said in a group, null being the user; for how a fault shows. */
   lastWordOf(groupId, authorId) {
     return this.select('m.group_id = ? AND m.origin = ? AND m.author_id IS ? ORDER BY m.seq DESC LIMIT 1', groupId, authorId === null ? 'user' : 'partner', authorId)[0] ?? null
+  }
+
+  /**
+   * What the lead put to the user last. Whatever the user says next in the group answers it.
+   * @returns {{ message: GroupMessage, question: string, options: string[], answeredSeq: number | null } | null} `answeredSeq` null: it is open.
+   */
+  lastQuestion(groupId) {
+    const [message] = this.select("m.group_id = ? AND m.origin = 'partner' AND json_extract(m.content_json, '$.asks') IS NOT NULL ORDER BY m.seq DESC LIMIT 1", groupId)
+    if (!message) return null
+    const { seq } = this.db.one("SELECT MIN(seq) AS seq FROM group_messages WHERE group_id = ? AND origin = 'user' AND seq > ?", groupId, message.seq)
+    return { message, ...message.content.asks, answeredSeq: seq === null ? null : Number(seq) }
+  }
+
+  /** The question the user has not answered yet, or null. */
+  openQuestion(groupId) {
+    const question = this.lastQuestion(groupId)
+    return question?.answeredSeq === null ? question : null
   }
 
   onlyProject(groupId) {

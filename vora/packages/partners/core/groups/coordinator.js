@@ -37,7 +37,7 @@ const DECIDED = Object.freeze(['chosen', 'typing', 'later'])
 const TIMING = Object.freeze({ requestMs: 20_000, judgeMs: 45_000, recheckMs: 20_000, silenceMs: 90_000 })
 const REASONS = Object.freeze({
   mentioned: '你 @ 了它', appointed: '群里由它来答', turn: '大家都能答，这次轮到我', stopped: '你按了停止', resting: '已暂停',
-  silent: '看完觉得不用回', over: '全部做完了，由它写结论', fallback: '没有判断出结果，由最近说过话的来答',
+  silent: '看完觉得不用回', over: '全部做完了，由它写结论', answered: '你回答了它问的', fallback: '没有判断出结果，由最近说过话的来答',
 })
 
 const byPartner = message => message.author.kind === 'partner'
@@ -128,13 +128,17 @@ export class GroupCoordinator {
     const add = (id, read) => this.store.addRead(message.id, id, read)
     const awake = group.members.filter(member => !member.resting).map(member => member.id)
     const named = message.mentions.length ? message.mentions : group.answers === 'one' ? [group.answererId] : null
+    // Whoever asked the user something hears the answer, whomever it names.
+    const asked = this.store.lastQuestion(group.id)
+    const waited = asked?.answeredSeq === message.seq && awake.includes(asked.message.author.id) && !named?.includes(asked.message.author.id) ? asked.message.author.id : null
+    const heard = waited ? [add(waited, { state: 'chosen', verdict: 'mentioned', reason: REASONS.answered })] : []
     if (named) {
       const verdict = message.mentions.length ? 'mentioned' : 'appointed'
-      return named.map(id => add(id, awake.includes(id) ? { state: 'chosen', verdict, reason: REASONS[verdict] } : { state: 'passed', verdict, reason: REASONS.resting }))
+      return [...heard, ...named.map(id => add(id, awake.includes(id) ? { state: 'chosen', verdict, reason: REASONS[verdict] } : { state: 'passed', verdict, reason: REASONS.resting }))]
     }
-    if (group.answers !== 'all') return []
-    const { now, later } = whoReadsNow({ readers: awake, busy: id => this.presence.busy(id), waitMinutes: group.waitMinutes, order: this.store.turnOrder(group.id) })
-    return [...now.map(id => add(id, { state: 'unread' })), ...later.map(id => add(id, { state: 'unread', late: true }))]
+    if (group.answers !== 'all') return heard
+    const { now, later } = whoReadsNow({ readers: awake.filter(id => id !== waited), busy: id => this.presence.busy(id), waitMinutes: group.waitMinutes, order: this.store.turnOrder(group.id) })
+    return [...heard, ...now.map(id => add(id, { state: 'unread' })), ...later.map(id => add(id, { state: 'unread', late: true }))]
   }
 
   /** Stops whoever is thinking, waiting or writing in the group. Work goes on in its sessions. */
@@ -185,7 +189,7 @@ export class GroupCoordinator {
   overAgain(groupId, task) {
     const run = this.store.lastRun(task.id)
     const message = this.store.lastWordTo(groupId, run.partnerId, run.reportId) ?? this.store.message(run.messageId)
-    return this.goBack({ task, run, message, messageIds: [message.id], brief: '', by: message.author.id ?? null, counts: false })
+    return this.goBack({ task, run, message, messageIds: [message.id], brief: '', by: message.author.id ?? null, count: 'anew' })
   }
 
   // ── what the user decides on the board (board/board.js) ──
@@ -215,7 +219,7 @@ export class GroupCoordinator {
     if (member.resting) throw new PartnerError('partner-unavailable', '伙伴已暂停，恢复后再交给 TA')
     const run = this.store.lastRun(task.id)
     return this.send(groupId, { clientId: randomUUID(), text: naming(text, [member]) }, message => [run?.partnerId === partnerId
-      ? this.goBack({ task, run, message, messageIds: [message.id], brief: '', by: null, counts: false })
+      ? this.goBack({ task, run, message, messageIds: [message.id], brief: '', by: null, count: 'anew' })
       : this.store.addWork({ groupId, partnerId, messageId: message.id, assignedBy: task.assignedBy, title: task.title, taskId: task.id, request: { brief: task.goal, messageIds: [message.id], given: true, ...(task.projectId && { projectId: task.projectId }) } })])
   }
 
@@ -684,6 +688,14 @@ export class GroupCoordinator {
     }
   }
 
+  // What a partner put to the user: still open, or answered by what it reads now.
+  asked(groupId, partnerId, turn) {
+    const asked = this.store.lastQuestion(groupId)
+    if (asked?.message.author.id !== partnerId) return null
+    const answered = turn.reads.some(read => read.message.seq === asked.answeredSeq)
+    return answered || asked.answeredSeq === null ? { text: asked.question, answered } : null
+  }
+
   async ask(groupId, partnerId, talk, signal, turn, slot, upTo, show) {
     const silence = new AbortController()
     let timer = null
@@ -693,7 +705,7 @@ export class GroupCoordinator {
     }
     const both = AbortSignal.any([signal, silence.signal])
     const group = this.store.get(groupId)
-    const parts = group.goal && { purpose: this.store.purpose(groupId), finished: this.store.finished(groupId, partnerId), review: this.store.toReview(groupId, partnerId) }
+    const parts = group.goal && { purpose: this.store.purpose(groupId), finished: this.store.finished(groupId, partnerId), review: this.store.toReview(groupId, partnerId), question: this.asked(groupId, partnerId, turn) }
     let over = false
     const during = run => value => { if (!over && !both.aborted) run(value) }
     alive()
@@ -746,13 +758,14 @@ export class GroupCoordinator {
     // What is wrong is said where whoever does it over can read it.
     if (!draft.text.trim() && draft.reviews?.some(review => !review.passed)) draft.text = draft.reviews.map(review => review.problem).filter(Boolean).join('\n') || '还没好'
     if (!draft.text.trim() && draft.concluded) draft.text = draft.concluded
+    if (!draft.text.trim() && draft.asks) draft.text = draft.asks.question
     if (!draft.text.trim() && !draft.images?.length && !draft.files?.length) {
       this.move(groupId, turn.reads, { state: 'passed', reason: draft.reason || REASONS.silent }, DECIDED)
       this.lookedAt(groupId, partnerId, draft)
       return
     }
     // Whoever was asked by name answers, whatever the others said; so does whoever looked at what another did.
-    if (!draft.reviews?.length && !draft.concluded && !turn.reads.some(read => ['mentioned', 'appointed'].includes(read.verdict))) {
+    if (!draft.reviews?.length && !draft.concluded && !draft.asks && !turn.reads.some(read => ['mentioned', 'appointed'].includes(read.verdict))) {
       const taken = await this.within(this.timing.recheckMs, signal, limit => this.saidAlready(groupId, partnerId, limit, draft)).catch(error => {
         signal.throwIfAborted()
         this.report(error, '群聊的发出前重读失败')
@@ -787,6 +800,7 @@ export class GroupCoordinator {
       const group = this.store.get(groupId)
       if (!group.members.some(member => member.id === partnerId && !member.resting)) return null
       const open = !this.concludes(groupId)
+      const asked = this.store.lastQuestion(groupId)
       const reads = turn.reads.filter(read => DECIDED.includes(this.store.read(read.messageId, partnerId)?.state))
       if (turn.kind === 'answer' && !reads.length) return null
       // Work that went on meanwhile has another end to tell.
@@ -798,14 +812,14 @@ export class GroupCoordinator {
       const { message } = this.store.append(groupId, {
         clientId: turn.kind === 'answer' ? `answer:${partnerId}:${last.id}` : `${turn.kind}:${turn.work.id}:${turn.work.updatedAt}`, authorId: partnerId,
         text: [...naming(turn.kind === 'answer' ? draft.text : reportText(turn.work, draft.text, group), this.sentBack(groupId, partnerId, draft))].slice(0, SPOKEN_MAX).join(''), images: draft.images, files: draft.files ?? (turn.kind === 'answer' ? [] : turn.work.result?.files),
-        answersId: last?.id ?? null, quoteId: late.includes(draft.quoteId) ? draft.quoteId : late.at(-1) ?? null, chained,
+        answersId: last?.id ?? null, quoteId: late.includes(draft.quoteId) ? draft.quoteId : late.at(-1) ?? null, chained, asks: draft.asks,
       })
       const settled = reads.map(read => this.store.moveRead(read.messageId, partnerId, DECIDED, { state: 'done' }))
       const told = turn.kind === 'answer' ? null : this.store.setReported(turn.work.id, message.id)
       const woken = this.name(group, message)
       const begun = this.handOver(groupId, partnerId, { message, reads, last, chained, begins })
       if (group.goal) begun.push(...this.settleReviews(groupId, partnerId, { draft, message }))
-      if (group.goal && !begun.length) woken.push(...this.conclude(groupId, partnerId, { draft, message, reads, open }))
+      if (group.goal && !begun.length) woken.push(...this.conclude(groupId, partnerId, { draft, message, reads, open, asked }))
       return { message, settled, woken, told, begun, changed: Boolean(group.goal) && JSON.stringify(this.store.get(groupId)) !== JSON.stringify(group) }
     })
     if (!outcome) return
@@ -836,7 +850,7 @@ export class GroupCoordinator {
     const back = begins?.continues && !own && this.store.get(groupId).goal && this.store.finished(groupId, partnerId).find(({ work }) => work.id === begins.continues)
     if (own) again(own, messageIds, begins.brief ?? '')
     else if (back) {
-      if (last && !this.takenUp(groupId, partnerId, reads).length) begun.push(this.goBack({ task: back.task, run: back.work, message, messageIds, brief: begins.brief ?? '', by: chained ? last.author.id : null, counts: chained }))
+      if (last && !this.takenUp(groupId, partnerId, reads).length) begun.push(this.goBack({ task: back.task, run: back.work, message, messageIds, brief: begins.brief ?? '', by: chained ? last.author.id : null, count: !chained ? 'anew' : begins.sentBack ? 'more' : 'same' }))
     }
     // The host took its work up again for these messages; it does not begin the same twice.
     else if (starts && last && !this.takenUp(groupId, partnerId, reads).length) {
@@ -855,9 +869,10 @@ export class GroupCoordinator {
   // ── what others handed in ──
 
   // Another go at a task, in the session it was done in. One that came back as often as it may waits for the user instead.
-  goBack({ task, run, message, messageIds, brief, by, counts }) {
+  goBack({ task, run, message, messageIds, brief, by, count }) {
     // Only what was handed in comes back; and after the user let it go on, the count begins again.
-    const { returns, over } = this.store.board.sendBack(task.id, { counts: counts && run.state === 'done' && task.returns < RETURNS_MAX })
+    const counted = task.returns >= RETURNS_MAX ? 'anew' : count === 'more' && run.state !== 'done' ? 'same' : count
+    const { returns, over } = this.store.board.sendBack(task.id, { count: counted })
     this.store.progressed(run.groupId)
     if (over) {
       this.store.setHalt(run.groupId, 'asking')
@@ -865,7 +880,7 @@ export class GroupCoordinator {
     }
     if (!this.store.get(run.groupId).members.some(member => member.id === run.partnerId && !member.resting)) return null
     return this.store.addWork({ groupId: run.groupId, partnerId: run.partnerId, messageId: message.id, assignedBy: by ?? run.assignedBy, title: run.title, taskId: task.id, sessionId: run.sessionId,
-      request: { brief, messageIds, ...(run.request.projectId && { projectId: run.request.projectId }), returned: returns } })
+      request: { brief, messageIds, ...(run.request.projectId && { projectId: run.request.projectId }), returned: counted === 'more' ? returns : 0 } })
   }
 
   // The members a draft sends something back to: the message names them, whether or not the model did.
@@ -881,7 +896,7 @@ export class GroupCoordinator {
     const { reviews = [], turn } = draft
     return this.store.toReview(groupId, partnerId).map(({ task, work }) => {
       const review = reviews.find(row => row.taskId === task.id)
-      if (review && !review.passed && message) return this.goBack({ task, run: work, message, messageIds: [message.id], brief: '', by: partnerId, counts: true })
+      if (review && !review.passed && message) return this.goBack({ task, run: work, message, messageIds: [message.id], brief: '', by: partnerId, count: 'more' })
       const read = turn.kind === 'answer' && turn.reads.some(row => row.messageId === work.reportId)
       const looking = draft.work?.checks === task.id || message?.mentions.includes(work.partnerId) || this.store.checking(task.id)
       // What was found wrong is tried out by whoever found it, not taken on trust.
@@ -898,11 +913,12 @@ export class GroupCoordinator {
 
   // The lead's conclusion goes to the user. It says so itself, or it is what the lead says once all is done and nobody asked for anything else. When
   // another's word was the last that was missing, the lead is called.
-  conclude(groupId, partnerId, { draft, message, reads, open }) {
+  conclude(groupId, partnerId, { draft, message, reads, open, asked }) {
     const whole = this.store.board.ofGroup(groupId)
-    if (whole.closed !== null) return []
+    if (whole.closed !== null ) return []
     const leads = whole.ownerId === partnerId
-    const said = leads && draft.turn.kind !== 'waiting' && this.concludes(groupId) && !message.mentions.length && (open || !reads.some(read => read.message.author.kind === 'user'))
+    const answered = asked && reads.some(read => read.message.seq === asked.answeredSeq)
+    const said = leads && draft.turn.kind !== 'waiting' && this.concludes(groupId) && !message.mentions.length && !this.store.openQuestion(groupId) && (open || answered || !reads.some(read => read.message.author.kind === 'user'))
     if (leads && (draft.concluded || said)) this.store.board.delivered(whole.id, { text: draft.concluded || message.content.text })
     else if (!leads && open && !message.mentions.includes(whole.ownerId)) return this.callLead(groupId, message.id)
     return []

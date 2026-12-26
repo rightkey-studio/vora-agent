@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { RETURNS_MAX } from '../board/limits.js'
 import { CHAIN_MAX } from './coordinator.js'
 import { settled } from './test-kit.mjs'
-import { room } from './test-room.mjs'
+import { levels, room } from './test-room.mjs'
 
 const GOAL = '22 条用例跑完，给出能不能上线的结论'
 
@@ -67,7 +67,7 @@ test('what comes back goes on in the session it was done in, whoever sends it ba
   assert.equal(work('周明澈').length, 2)
   // Said in passing instead: whoever does it takes it up again by itself, and that counts as well.
   say.林一.push({ text: '@周明澈 还是少一条' })
-  say.周明澈.splice(1, 1, request => ({ text: '我补', work: { continues: request.finished[0].work.id, brief: '补一条' } }), { text: '又改好了' })
+  say.周明澈.splice(1, 1, request => ({ text: '我补', work: { continues: request.finished[0].work.id, brief: '补一条', sentBack: true } }), { text: '又改好了' })
   await end(second)
   const third = work('周明澈')[2]
   assert.deepEqual([third?.taskId, third?.request.returned, third?.sessionId, task(first).returns], [first.taskId, 2, session, 2])
@@ -321,4 +321,89 @@ test('whoever gave a fault out, its finder tries it out, and the last yes of ano
   await end(run, 'done', '过了')
   assert.equal(task(mend).closed, 'done')
   assert.deepEqual([whole().result?.text, script.replies.at(-1).partnerId], ['都好了，能上线', people.林一])
+})
+
+test('more to do on something that was right is no return', async t => {
+  const { begin, say, work, end, task, goal, halt, script } = await goalRoom(t)
+  say.周明澈.push(start('写登录用例'))
+  await begin()
+  // Nothing was wrong with it; it is run once more each time something else is mended.
+  for (let count = 0; count <= RETURNS_MAX; count += 1) {
+    say.林一.push(request => ({ ...review(true)(request), text: '@周明澈 通过。那处修好了，你再跑一遍' }))
+    say.周明澈.push({ text: '好了' }, request => ({ text: '我再跑一遍', work: { continues: request.finished[0].work.id, brief: '再跑一遍' } }))
+    await end(work('周明澈').at(-1))
+    assert.deepEqual([work('周明澈').length, work('周明澈').at(-1).request.returned, script.started.at(-1).returned, task(work()[0]).returns, halt()], [count + 2, 0, 0, 0, null])
+  }
+  // It was wrong once; what comes after that is a next step again, and is told as one.
+  const next = sentBack => request => ({ text: '我来', work: { continues: request.finished[0].work.id, brief: '', sentBack } })
+  const said = async (words, sentBack, outcome) => {
+    say.林一.push({ text: `@周明澈 ${words}` })
+    say.周明澈.push({ text: '交了' }, next(sentBack))
+    await end(work('周明澈').at(-1), outcome)
+    return [work('周明澈').at(-1).request.returned, task(work()[0]).returns]
+  }
+  assert.deepEqual([await said('少一条', true), await said('再跑一遍', false)], [[1, 1], [0, 1]])
+  // What was never handed in cannot come back.
+  assert.deepEqual(await said('不对', true, 'failed'), [0, 1])
+  say.周明澈.push({ text: '好了' })
+  say.林一.push(review(true))
+  await end(work('周明澈').at(-1))
+  assert.deepEqual([task(work()[0]).closed, goal().done, goal().total], ['done', 1, 1])
+})
+
+test('the lead asks: the answer goes to the lead whomever it names, and nothing is concluded meanwhile', async t => {
+  const { begin, say, work, end, tell, store, group, last, people } = await goalRoom(t)
+  const whole = () => store.board.ofGroup(group.id)
+  const asks = { question: '弱网要不要测？', options: ['要测', '先不测'] }
+  say.周明澈.push(start('写登录用例'))
+  await begin()
+  say.周明澈.push({ text: '写完了' })
+  say.林一.push(request => ({ ...review(true)(request), text: '', asks }))
+  await end(work('周明澈')[0])
+  const question = store.openQuestion(group.id)
+  assert.deepEqual([question.message.content.text, question.message.content.asks, whole().deliveredAt], ['弱网要不要测？', asks, null], 'all is done, and yet it is no conclusion')
+  // What the lead says while it waits is none either.
+  say.小满.push({ text: '@林一 我这边也好了' })
+  say.林一.push({ text: '等用户定' })
+  await end(store.addWork({ groupId: group.id, partnerId: people.小满, messageId: question.message.id, assignedBy: people.小满, title: '跑一遍', request: { brief: '', messageIds: [] } }))
+  assert.deepEqual([last('林一').question, whole().deliveredAt], [{ text: asks.question, answered: false }, null])
+  say.林一.push({ text: '那就按现在的结论，可以上线' })
+  await tell('@小满 辛苦了，先不测')
+  assert.deepEqual([last('林一').question, last('小满').question], [{ text: asks.question, answered: true }, null])
+  assert.deepEqual([store.openQuestion(group.id), whole().result?.text], [null, '那就按现在的结论，可以上线'])
+  // Once answered it is over: the next word is nobody's answer.
+  const before = last('林一')
+  await tell('@小满 再看一眼')
+  assert.equal(last('林一'), before)
+})
+
+test('the user\'s answer reaches the lead where nobody is to answer unasked, and each reads it once', async t => {
+  for (const settings of [{}, { answers: 'mentioned' }]) {
+    const { begin, tell, store, group, people, coordinator } = await goalRoom(t)
+    await begin()
+    if (settings.answers) coordinator.update(group.id, settings)
+    store.append(group.id, { clientId: 'q', authorId: people.林一, text: '要测吗', asks: { question: '要测吗', options: [] } })
+    const told = []
+    coordinator.observe((_id, event) => { if (event.type === 'read' && event.read.partnerId === people.林一) told.push(event.read.state) })
+    const message = await tell('先不测')
+    assert.equal(told[0], 'chosen')
+    const reads = store.page(group.id).messages.find(row => row.id === message.id).reads
+    assert.deepEqual(reads.filter(read => read.partnerId === people.林一).map(read => read.verdict), ['mentioned'])
+    assert.equal(reads.length, settings.answers ? 1 : 3)
+  }
+})
+
+test('a question is asked whatever the others said meanwhile', async t => {
+  const { begin, say, tell, script, store, group } = await goalRoom(t)
+  await begin()
+  script.judge = request => levels(request.system, { 林一: 'mine' })
+  script.recheck = () => '{"level":"drop","reason":"说过了"}'
+  const both = ask => async () => { store.append(group.id, { clientId: `x${ask}`, authorId: store.get(group.id).members[2].id, text: '我也这么想' }); return { text: '弱网要测吗', ...(ask && { asks: { question: '弱网要测吗', options: [] } }) } }
+  say.林一.push(both(false))
+  await tell('大家看看还差什么')
+  assert.equal(script.rechecked.length, 1)
+  const count = store.page(group.id).messages.length
+  say.林一.push(both(true))
+  await tell('再看看还差什么')
+  assert.deepEqual([store.page(group.id).messages.length - count, store.openQuestion(group.id)?.question], [3, '弱网要测吗'])
 })

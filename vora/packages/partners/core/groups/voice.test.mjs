@@ -299,7 +299,7 @@ function withGoal(world, { leadId = world.lin } = {}) {
   // Done by `partnerId`, for `assignedBy`.
   const handedIn = (partnerId, assignedBy, title, returns = 0) => {
     const work = store.addWork({ groupId: group.id, partnerId, messageId: from.id, assignedBy, title, request: { brief: '', messageIds: [from.id] } })
-    for (let count = 0; count < returns; count += 1) store.board.sendBack(work.taskId, { counts: true })
+    for (let count = 0; count < returns; count += 1) store.board.sendBack(work.taskId, { count: 'more' })
     return store.updateWork(work.id, { state: 'done', result: { text: '好了' } })
   }
   const asked = (inputs, changes = {}) => request(inputs, { purpose: store.purpose(group.id), finished: store.finished(group.id, lin), review: store.toReview(group.id, lin), ...changes })
@@ -339,7 +339,7 @@ test('a review says which, and what is wrong; the last return says that the user
   await assert.rejects(async () => use('review_work', { work: 1, passed: false, problem: ' ' }), { code: 'invalid-input' })
   assert.match((await use('review_work', { work: 1, passed: false, problem: '点错了' })).note, /接着改/)
   await use('review_work', { work: 1, passed: true, problem: '' })
-  assert.match((await use('review_work', { work: 2, passed: false, problem: '少一条' })).note, /第 3 次退回，宿主会停下来等用户决定/)
+  assert.match((await use('review_work', { work: 2, passed: false, problem: '少一条' })).note, /第 3 次退回，这件会停下来等用户决定/)
   word('第一件通过，第二件少一条')
   last().finish()
   assert.deepEqual((await draft).reviews, [{ taskId: first.taskId, passed: true, problem: '' }, { taskId: second.taskId, passed: false, problem: '少一条' }])
@@ -365,11 +365,12 @@ test('work under the same name, or by its number, is the work of before; a check
   }
   assert.deepEqual(await run('start_work', { title: '写 登录用例', brief: '补一条', checks: 0 }), [true, { title: '写登录用例', brief: '补一条', continues: mine.id }])
   assert.match(last().sent.at(-1).text, /<your-work>\n1\. 「写登录用例」做完了，「周明澈」要的/)
-  assert.deepEqual(await run('continue_work', { work: 1, brief: '补一条' }), [true, { title: '写登录用例', brief: '补一条', continues: mine.id }])
+  assert.deepEqual(await run('continue_work', { work: 1, brief: '补一条', sent_back: true }), [true, { title: '写登录用例', brief: '补一条', continues: mine.id, sentBack: true }])
   assert.deepEqual(await run('start_work', { title: '检查支付用例', brief: '逐条看', checks: 1 }), [true, { title: '检查支付用例', brief: '逐条看', checks: theirs.taskId }])
-  world.store.board.sendBack(mine.taskId, { counts: true })
-  world.store.board.sendBack(mine.taskId, { counts: true })
-  const [started] = await run('continue_work', { work: 1, brief: '再补' })
+  world.store.board.sendBack(mine.taskId, { count: 'more' })
+  world.store.board.sendBack(mine.taskId, { count: 'more' })
+  assert.deepEqual(await run('continue_work', { work: 1, brief: '再跑一遍', sent_back: false }), [true, { title: '写登录用例', brief: '再跑一遍', continues: mine.id }], 'the next step is no return')
+  const [started] = await run('continue_work', { work: 1, brief: '再补', sent_back: true })
   assert.equal(started, false, 'the third time the host stops it, and the partner says where it is stuck')
 })
 
@@ -406,4 +407,35 @@ test('only the lead concludes, and not while something is being done', async t =
   const other = withGoal(setup(t), { leadId: null })
   await other.ask(other.asked([other.say('好了', other.ming)]))
   assert.equal(other.last().spec.tools().some(tool => tool.name === 'conclude'), false)
+})
+
+test('the lead has the user decide, with a few ready answers or none, and is told what became of it', async t => {
+  const world = withGoal(setup(t))
+  const { ming, say, ask, last, asked, use, word, store, group } = world
+  const { draft } = await ask(asked([say('弱网要测吗', ming)]))
+  const bad = [{ question: ' ', options: [] }, { question: '测吗', options: ['测'] }, { question: '测吗', options: ['1', '2', '3', '4', '5'] }, { question: '测吗', options: ['测', '不'.repeat(61)] }]
+  for (const args of bad) await assert.rejects(async () => use('ask_user', args), { code: 'invalid-input' })
+  await use('ask_user', { question: '弱网要不要测？', options: ['要测', ' 先不测 ', '要测'] })
+  await assert.rejects(async () => use('conclude', { summary: '能上线' }), { code: 'not-now' })
+  word('完成标准里没写弱网，要测吗？')
+  last().finish()
+  assert.deepEqual(await draft, { text: '完成标准里没写弱网，要测吗？', asks: { question: '弱网要不要测？', options: ['要测', '先不测'] } })
+  for (const [answered, told] of [[false, /「弱网要不要测？」还没有回答，不要替用户决定/], [true, /「弱网要不要测？」。用户刚说的就是回答/]]) {
+    const next = await ask(asked([say('先不测')], { question: { text: '弱网要不要测？', answered } }))
+    assert.match(last().sent.at(-1).text, told)
+    word('好')
+    last().finish()
+    await next.draft
+  }
+  store.append(group.id, { clientId: 'q', authorId: ming, text: '还测别的吗', asks: { question: '还测吗', options: ['要测', '先不测'] } })
+  const concluding = await ask(asked([say('好了', ming)]))
+  assert.match(last().sent.at(-1).text, /还测别的吗\n给用户的选项：要测 \/ 先不测\n<\/message>/)
+  await use('conclude', { summary: '能上线' })
+  await assert.rejects(async () => use('ask_user', { question: '测吗', options: [] }), { code: 'not-now' })
+  word('能上线')
+  last().finish()
+  await concluding.draft
+  const other = withGoal(setup(t), { leadId: ming })
+  await other.ask(other.asked([other.say('好了', other.ming)]))
+  assert.equal(other.last().spec.tools().some(tool => tool.name === 'ask_user'), false, 'nobody but the lead')
 })

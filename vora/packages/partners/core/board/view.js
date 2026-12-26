@@ -157,7 +157,7 @@ export class BoardView {
     if (asks?.plan) return this.ask(task, 'plan', asks.plan.title)
     if (asks) return this.ask(task, 'held')
     const on = run.sessionId && this.work.turnOn(run.id, run.sessionId)
-    return doing({ kind: on ? task.returns > 0 && !run.request.checks ? 'returned' : 'working' : 'queued', partnerId, text, done, total })
+    return doing({ kind: on ? run.request.returned > 0 ? 'returned' : 'working' : 'queued', partnerId, text, done, total })
   }
 
   // ── a task with parts ──
@@ -167,6 +167,9 @@ export class BoardView {
     const open = parts.filter(part => part.closed === null).map(part => [part, this.of(part)])
     // The user's word on the whole counts for its parts too, so a conclusion comes first.
     if (task.deliveredAt !== null) return this.ask(task, 'review', task.result?.text)
+    // Whatever the user says in the group answers it, so they are to see it before anything else there.
+    const question = group && this.store.openQuestion(group.id)
+    if (question) return this.ask(task, 'question', question.question, question.options)
     const joining = group && this.requests.find(row => row.groupId === group.id && row.workId === null)
     if (joining) return this.ask(task, 'request', joining.reason)
     const asking = open.find(([, shown]) => shown.ask)
@@ -181,8 +184,8 @@ export class BoardView {
     return doing({ kind: total > 0 && done === total ? 'concluding' : 'working', partnerId: lead.id })
   }
 
-  ask(task, kind, text = '') {
-    return { column: 'confirm', ask: { kind, text: shortened(text ?? '', ASK_SHOWN), taskId: task.id, title: task.title, returns: task.returns } }
+  ask(task, kind, text = '', options = []) {
+    return { column: 'confirm', ask: { kind, text: shortened(text ?? '', ASK_SHOWN), taskId: task.id, title: task.title, returns: task.returns, options } }
   }
 
   chatOf(sessionId, ownerId) {

@@ -7,6 +7,11 @@ export const GOAL_MAX = 2000
 export const STEPS_MAX = 4000
 export const DUTY_MAX = 1000
 export const REASON_MAX = 300
+/** What the lead of a group may put to the user: a question, and ready answers to it, none or this many. */
+export const QUESTION_MAX = 500
+export const OPTIONS_MIN = 2
+export const OPTIONS_MAX = 4
+export const OPTION_MAX = 60
 /** How many of the user's messages go into a group a partner opens, and how far back they are looked for. */
 export const SAID_MAX = 5
 export const SAID_WINDOW = 200

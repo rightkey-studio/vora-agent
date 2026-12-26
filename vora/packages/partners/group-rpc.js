@@ -22,10 +22,15 @@ export function groupHandlers({ groups, settings }) {
     return given
   }
   const withAttention = row => ({ ...row, attention: work.attentionOf(row) })
+  // The lead asked the user something that is still open.
+  const waits = ({ id }) => {
+    const whole = store.board.ofGroup(id)
+    return Boolean(whole && whole.closed === null && whole.deliveredAt === null && store.openQuestion(id))
+  }
   // `working` counts the work under way; `asking` is whether the user is waited for.
   const summary = group => {
     const open = store.work(group.id, { states: ['pending', 'running'] })
-    return { ...group, working: open.length, asking: group.halt === 'asking' || open.some(row => work.attentionOf(row)) }
+    return { ...group, working: open.length, asking: group.halt === 'asking' || waits(group) || open.some(row => work.attentionOf(row)) }
   }
   return {
     'groups/list': payload => {

@@ -45,7 +45,7 @@ export function workText({ group, partnerId, title, brief, assignedBy, messages,
   const others = group.members.filter(member => member.id !== partnerId && !member.resting)
   const from = assignedBy === null ? '用户' : `伙伴「${quoteReference(group.members.find(member => member.id === assignedBy)?.name ?? '')}」`
   return [
-    returned !== undefined ? `你在群聊「${quoteReference(group.name)}」里做过的工作「${quoteReference(title)}」${returned ? `被退回了，这是第 ${returned} 次` : '还要接着改'}。前面的过程都在这个会话里，看下面的消息说了哪里不对，在原来的基础上改。`
+    returned !== undefined ? `你在群聊「${quoteReference(group.name)}」里做过的工作「${quoteReference(title)}」${returned ? `被退回了，这是第 ${returned} 次` : '还要接着做'}。前面的过程都在这个会话里，${returned ? '看下面的消息说了哪里不对，在原来的基础上改。' : '看下面的消息要你改什么、接着做什么，在原来的基础上做。'}`
       : again ? `你在群聊「${quoteReference(group.name)}」里停下来等的工作「${quoteReference(title)}」等到了下面的消息，接着做。` : `你在群聊「${quoteReference(group.name)}」里接了一件工作：「${quoteReference(title)}」，由${from}提出。`,
     purpose && [purposeText(purpose, { partnerId, members: group.members }), progressText(purpose)].filter(Boolean).join('\n'),
     checks && '这件工作是检查别人做完的活：自己动手验证，不要只看对方怎么说，也不要替对方改。结论里写明通过还是没通过；没通过的，写清怎么复现、哪里不对。',
@@ -54,7 +54,7 @@ export function workText({ group, partnerId, title, brief, assignedBy, messages,
     SOURCE_RULES,
     `怎么做：
 - 这里只有你，群里的人看不到过程。你这一轮最后说的话会作为结果带回群里：写清结论、要紧的发现和没做成的部分。不要带上用户只和你单独说过的私事。
-- 要给大家看的产出文件，用 group_share_files 附上。
+- 要给大家看的产出文件，用 group_share_files 附上。${purpose ? '\n- 只做到这件工作要的程度。做的时候发现的别的问题和想法写进结果，由用户决定，不要自己接着做。' : ''}
 ${others.length ? `- 消息里属于下面几位分工的事不要替 TA 们做，做完你的部分就停，回到群里再交给 TA：
 ${others.map(member => `  ${memberLine(member)}`).join('\n')}
 - 缺其中一位手里的东西、没有它做不下去时，用 group_wait 停下来，不要猜。

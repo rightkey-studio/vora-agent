@@ -73,7 +73,7 @@ type GroupMessage = {
   id: string; groupId: string; seq: number; clientId: string
   author: { kind: 'user' } | { kind: 'partner'; id: string; name: string } | { kind: 'host' }
   /** A row of the host's says what happened in `kind`: `stopped`; `opened`, `by` whom with which `members`; `brief`, what the user `said` of the matter elsewhere. A file of a partner's may be one on this computer, by its `path`. */
-  content: { text?: string; images?: { id: string; mediaType: Media; bytes: number; name: string }[]; files?: { id?: string; path?: string; name: string; bytes?: number }[]; links?: string[]; kind?: string; by?: { id: string; name: string }; members?: { id: string; name: string }[]; said?: { id: string; text: string }[] }
+  content: { text?: string; images?: { id: string; mediaType: Media; bytes: number; name: string }[]; files?: { id?: string; path?: string; name: string; bytes?: number }[]; links?: string[]; kind?: string; by?: { id: string; name: string }; members?: { id: string; name: string }[]; said?: { id: string; text: string }[]; asks?: { question: string; options: string[] } }
   mentions: string[]; answersId: string | null; quoteId: string | null; chained: boolean; createdAt: number
   /** With the messages of `groups/open` and `groups/around`. */
   reads?: GroupRead[]; work?: GroupWork[]
@@ -109,7 +109,7 @@ export type BoardTask = {
   projectId: string | null; groupId: string | null; chatId: string | null
   column: 'confirm' | 'doing' | 'todo' | 'done'; dropped: boolean; returns: number; dueAt: number | null; position: number
   now: { kind: 'working' | 'queued' | 'waiting' | 'reviewing' | 'returned' | 'concluding'; text: string; partnerId: string | null; done: number | null; total: number | null } | null
-  ask: { kind: 'request' | 'approval' | 'question' | 'plan' | 'held' | 'talked' | 'returns' | 'review' | 'interrupted'; text: string; taskId: string; title: string; returns: number } | null
+  ask: { kind: 'request' | 'approval' | 'question' | 'plan' | 'held' | 'talked' | 'returns' | 'review' | 'interrupted'; text: string; taskId: string; title: string; returns: number; options: string[] } | null
   result: { text: string; files?: { path: string; name: string }[] } | null
   children: { done: number; total: number } | null; source: { text: string; links: string[] } | null
   createdAt: number; updatedAt: number; closedAt: number | null

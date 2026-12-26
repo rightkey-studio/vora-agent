@@ -197,7 +197,7 @@ plan：一次要派出去几件时，把计划放到用户面前，用户勾选�
       passed: { type: 'boolean', description: '看别人做完的活时填：true 是通过，false 是没通过' },
     }, ['text'], ({ id = '', text: words, passed }) => {
       if (!words.trim()) throw new PartnerError('invalid-input', passed === undefined ? '要写出结论' : '要写清为什么')
-      if (!id.trim() && state.group) throw new PartnerError('not-now', '群里交办的工作做完直接说结果就行，宿主会带回群里')
+      if (!id.trim() && state.group) throw new PartnerError('not-now', '群里交办的工作做完直接说结果就行，会自动带回群里')
       const task = id.trim() ? taskOf(id) : store.find(state.onTask)
       if (!task) throw new PartnerError('not-now', '这一轮没有在做看板上的任务。用户交代了要跟到底的事，先用 task_create 的 start')
       if (task.closed !== null) throw new PartnerError('conflict', '这件任务已经结束')
@@ -230,11 +230,11 @@ plan：一次要派出去几件时，把计划放到用户面前，用户勾选�
       board.lookSoon()
       return { status: '已完成' }
     }
-    if (board.groupOf(task)) throw new PartnerError('not-now', '这件是在群里做的，去群里 @ 做它的伙伴，说清哪里不对，宿主会送回去接着改')
+    if (board.groupOf(task)) throw new PartnerError('not-now', '这件是在群里做的，去群里 @ 做它的伙伴，说清哪里不对，它会回到原来的会话接着改')
     // Nobody but the user sends a partner to work outside a group: it waits for them with what is wrong written down.
     registry.db.transaction(() => {
       store.update(task.id, { steps: [task.steps, `复测没通过：${words}`].filter(Boolean).join('\n') })
-      store.sendBack(task.id, { counts: true })
+      store.sendBack(task.id, { count: 'more' })
     })
     board.lookSoon()
     return { status: '没通过', note: '已经记下哪里不对，用户点接着做以后就会接着改。' }
