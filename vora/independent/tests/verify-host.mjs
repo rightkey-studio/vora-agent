@@ -120,15 +120,15 @@ async function checkRules({ registry, conductor }, requests, partner) {
       .map(part => part.text ?? part).join('\n')
     return { text, keys: rules.filter(rule => text.includes(rule.text)).map(rule => rule.key) }
   }
-  assert.deepEqual((await reads(vora)).keys, ['partnerPersona', 'partnerMemory', 'agentRules', 'recordDestination'])
-  assert.deepEqual((await reads(partner)).keys, ['partnerPersona', 'partnerMemory'])
+  assert.deepEqual((await reads(vora)).keys, ['partnerPersona', 'partnerMemory', 'taskBoard', 'agentRules', 'recordDestination'])
+  assert.deepEqual((await reads(partner)).keys, ['partnerPersona', 'partnerMemory', 'taskBoard'])
   const file = join(process.env.DSH_PLUGINS_HOME, 'config.json')
   const saved = readFileSync(file, 'utf8')
   const config = JSON.parse(saved)
   writeFileSync(file, JSON.stringify({ ...config, assistant: { ...config.assistant, partnerPersona: 'vora-host-rewritten' } }))
   const rewritten = await reads(partner)
   assert(rewritten.text.includes('vora-host-rewritten'))
-  assert.deepEqual(rewritten.keys, ['partnerMemory'])
+  assert.deepEqual(rewritten.keys, ['partnerMemory', 'taskBoard'])
   writeFileSync(file, saved)
 }
 
@@ -148,7 +148,9 @@ async function exercise(ctx, mode, root, requests) {
   const call = createPartnerRpc(partners)
   const { registry, conductor, dsh } = partners
   assert(dsh && registry.getDefault())
-  assert(conductor.nextRoute(registry.session(registry.getDefault().canonicalSessionId)).model)
+  // A route that names no model takes the engine's own.
+  const route = conductor.nextRoute(registry.session(registry.getDefault().canonicalSessionId))
+  assert(route.model ?? conductor.engine(route.engine).defaultModel().model)
   assert.equal(ctx.get('directoryPicker').capability().kind, 'native')
   assert(!ctx.get('callMaintenance'))
   assert(!ctx.get('webApp'))
