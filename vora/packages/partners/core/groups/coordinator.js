@@ -581,6 +581,9 @@ export class GroupCoordinator {
     for (const id of new Set([...this.store.reads(groupId, DECIDED), ...this.store.untold(groupId)].map(row => row.partnerId))) this.kick(groupId, id)
   }
 
+  /** Whether a partner has something to say in a group just now. */
+  speaking(groupId) { return (this.talks.get(groupId)?.lanes.size ?? 0) > 0 }
+
   // A partner says one thing at a time in a group; what comes meanwhile is answered together after it.
   kick(groupId, partnerId) {
     if (this.closed || !this.store.exists(groupId)) return

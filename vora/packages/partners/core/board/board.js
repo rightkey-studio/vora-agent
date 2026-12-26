@@ -17,7 +17,7 @@ import { BoardView } from './view.js'
 const CHANNEL = 'board'
 // What a chat or a group may tell that moves a task.
 const TOLD = new Set(['interaction', 'interaction-settled', 'queue', 'message', 'turn-end', 'work', 'plan', 'assigned', 'requests', 'profile', 'removed'])
-const TOLD_IN_GROUPS = new Set(['work', 'attention', 'group', 'deleted'])
+const TOLD_IN_GROUPS = new Set(['work', 'attention', 'group', 'read', 'reporting', 'message', 'deleted'])
 const day = ms => new Date(ms).toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })
 
 /** What a partner is told of a task: what it is, when it is done, and what the whole it belongs to is for. Nothing else of the board. */

@@ -23,7 +23,7 @@ const busy = state => ({ ...state, busy: true })
 export class BoardView {
   /** @param {{ groups: ReturnType<import('../groups/index.js').createGroups>, conductor: import('../engine/conductor.js').PartnerConductor, plans: import('./plans.js').BoardPlans }} from */
   constructor({ groups, conductor, plans }) {
-    Object.assign(this, { conductor, plans, registry: conductor.registry, store: groups.store, board: groups.store.board, work: groups.work })
+    Object.assign(this, { conductor, plans, registry: conductor.registry, coordinator: groups.coordinator, store: groups.store, board: groups.store.board, work: groups.work })
     this.requests = groups.opening.open().map(request => ({ ...request, shown: groups.opening.shown(request) }))
     this.queued = new Map()
     for (const row of this.registry.db.all(`SELECT id, queue_json, queue_paused FROM sessions WHERE queue_json LIKE '%"task":{"id":%'`)) {
@@ -31,6 +31,17 @@ export class BoardView {
     }
     this.names = new Map(this.registry.db.all('SELECT id, display_name FROM partner_profiles').map(row => [row.id, row.display_name]))
     this.shown = new Map()
+    this.quiet = new Map()
+  }
+
+  // Whether nobody in a group has anything to read or to say: what waits there for a word waits for nobody but the user.
+  still(groupId) {
+    let still = this.quiet.get(groupId)
+    if (still === undefined) {
+      still = !this.coordinator.speaking(groupId) && !this.store.reads(groupId).length
+      this.quiet.set(groupId, still)
+    }
+    return still
   }
 
   /** @returns {BoardTask} */
@@ -133,7 +144,8 @@ export class BoardView {
       return busy({ ...(state.column === 'confirm' ? state : doing({ ...state.now, kind: 'reviewing', partnerId: check.partnerId })), working: [check.partnerId] })
     }
     const reviewer = this.store.reviewer(run.groupId, task, run)
-    return reviewer === null ? this.ask(task, 'review', task.result?.text) : doing({ kind: 'reviewing', partnerId: reviewer })
+    // Whoever was to look at it let it lie, or was stopped.
+    return reviewer === null || this.still(run.groupId) ? this.ask(task, 'review', task.result?.text) : doing({ kind: 'reviewing', partnerId: reviewer })
   }
 
   run(task, run) {
@@ -165,7 +177,7 @@ export class BoardView {
     const { done, total } = this.board.progress(task.id)
     if (!group) return total > 0 && done === total ? this.ask(task, 'review') : todo
     const lead = group.members.find(member => member.id === task.ownerId && !member.resting)
-    if (!lead || group.halt === 'stopped') return this.ask(task, 'interrupted')
+    if (!lead || group.halt === 'stopped' || this.still(group.id)) return this.ask(task, 'interrupted')
     return doing({ kind: total > 0 && done === total ? 'concluding' : 'working', partnerId: lead.id })
   }
 

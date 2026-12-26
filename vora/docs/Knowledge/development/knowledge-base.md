@@ -3666,5 +3666,5 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 适用：`packages/partners/core/board/view.js`，以及以后任何不存状态、靠会话或工作记录现算的界面。
 - 症状：群或会话一删，已经交付、等用户看的任务悄悄回到「计划待办」，像是没人做过。
 - 根因：推导时先看「有没有会话、有没有执行记录」，再看「交付过没有」。前两样会跟着群和会话一起删，交付时间和结果写在任务自己身上，还在。
-- 规则：写推导表时，每一种依据都补一行「它被删了算什么」，并各测一次：删群、删伙伴、删会话、重启。写在任务自己身上的事实（交付、关闭）先于从别处查来的。
-- 回归验证：`packages/partners/core/board/board.test.mjs` 的「a group, a partner or a conversation goes」和「in a project it gets a conversation of its own」。
+- 规则：写推导表时，每一种依据都补一行「它被删了算什么」，并各测一次：删群、删伙伴、删会话、重启。写在任务自己身上的事实（交付、关闭）先于从别处查来的。默认落在「正在执行」的分支要能说出是谁在做，说不出就是中断，否则停下以后会一直显示在做。
+- 回归验证：`packages/partners/core/board/board.test.mjs` 的「a group, a partner or a conversation goes」「a team is at it while somebody reads」和「in a project it gets a conversation of its own」。

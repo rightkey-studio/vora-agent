@@ -163,15 +163,26 @@ test('a whole stands where its parts do, and its ask names the part', async t =>
   coordinator.workWaiting(work.id, { forId: man, text: '要测试账号' })
   assert.deepEqual([row(work.taskId).now.kind, row(work.taskId).now.partnerId, row(work.taskId).now.text], ['waiting', man, '要测试账号'], 'waiting for a partner is not the user\'s matter')
   store.updateWork(work.id, { state: 'done', result: { text: '写好了' } })
+  // The lead has the report before it.
+  store.addRead(work.messageId, lin, { state: 'chosen' })
   assert.deepEqual([column(work.taskId), row(work.taskId).now.kind, row(work.taskId).now.partnerId], ['doing', 'reviewing', lin], 'whoever gave it out looks at it')
+  coordinator.stop(groupId)
+  await settled()
+  assert.deepEqual([column(work.taskId), row(work.taskId).ask.kind], ['confirm', 'review'], 'nobody looks at it any more, so it is the user\'s')
   tasks.close(work.taskId)
   // The user asked for this one directly, so it is the user who looks.
   const own = give(groupId, { by: null, to: man, title: '录个屏' })
   store.updateWork(own.id, { state: 'done', result: { text: '录好了' } })
+  store.setReported(own.id, store.append(groupId, { clientId: 'told', authorId: man, text: '录好了' }).message.id)
   assert.deepEqual([column(own.taskId), column(whole)], ['confirm', 'confirm'])
   assert.deepEqual(row(whole).ask, { kind: 'review', text: '录好了', taskId: own.taskId, title: '录个屏', returns: 0 })
   await rpc('board/accept', { taskId: own.taskId })
   assert.deepEqual([row(whole).children, row(whole).now.kind, row(whole).now.partnerId, column(whole)], [{ done: 2, total: 2 }, 'concluding', lin, 'doing'], 'it does not end by itself')
+  coordinator.stop(groupId)
+  await settled()
+  assert.deepEqual([column(whole), row(whole).ask.kind], ['confirm', 'interrupted'], 'nobody is at it any more, and nobody concluded')
+  await rpc('board/carry-on', { taskId: whole })
+  assert.deepEqual([column(whole), store.lastWordOf(groupId, null).content.text], ['doing', '@林一 「登录测完」接着做'])
   // The lead's conclusion is the user's to look at, in the group.
   tasks.delivered(whole, { text: '可以上线' })
   const { task } = await rpc('groups/open', { groupId })
@@ -197,6 +208,7 @@ test('a part the user sends back goes on in its session; one sent back too often
   assert.deepEqual([again.request.returned, again.partnerId, store.message(again.messageId).content.text], [0, ming, '@周明澈 第二条不对'])
   coordinator.stop(groupId)
   await settled()
+  await settled()
   store.updateWork(again.id, { state: 'done', result: { text: '又好了' } })
   for (let n = 0; n < 3; n += 1) tasks.sendBack(work.taskId, { counts: true })
   coordinator.store.setHalt(groupId, 'asking')
@@ -207,10 +219,31 @@ test('a part the user sends back goes on in its session; one sent back too often
   assert.ok(lin)
 })
 
-test('partners who only talk wait for the user, and go on when told to', async t => {
-  const { rpc, team, store, tasks, row, column } = await setup(t)
+test('a team is at it while somebody reads or is about to say something, and waits for the user after that', async t => {
+  const { team, give, coordinator, store, tasks, row, column, lin, ming } = await setup(t)
   const groupId = team()
   const whole = tasks.ofGroup(groupId).id
+  await settled()
+  assert.equal(column(whole), 'confirm')
+  const { message } = store.append(groupId, { clientId: 'm', authorId: ming, text: '看一下' })
+  store.addRead(message.id, lin, { state: 'thinking' })
+  assert.equal(column(whole), 'doing', 'reading it')
+  store.moveRead(message.id, lin, ['thinking'], { state: 'passed' })
+  assert.equal(column(whole), 'confirm')
+  // What came of the work is being put into words, and nobody can have read it yet.
+  const work = give(groupId)
+  store.updateWork(work.id, { state: 'running' })
+  coordinator.workEnded(work.id, { outcome: 'done', text: '写好了' })
+  assert.deepEqual([store.reads(groupId), row(work.taskId).now?.kind, column(whole)], [[], 'reviewing', 'doing'])
+})
+
+test('partners who only talk wait for the user, and go on when told to', async t => {
+  const { rpc, team, store, tasks, row, column, lin, ming } = await setup(t)
+  const groupId = team()
+  const whole = tasks.ofGroup(groupId).id
+  // 林一 still has something to say to 周明澈 and may not.
+  const { message } = store.append(groupId, { clientId: 'm', authorId: ming, text: '还有一处' })
+  store.addRead(message.id, lin, { state: 'chosen' })
   store.setHalt(groupId, 'asking')
   assert.deepEqual([column(whole), row(whole).ask.kind], ['confirm', 'talked'])
   await rpc('board/carry-on', { taskId: whole })
