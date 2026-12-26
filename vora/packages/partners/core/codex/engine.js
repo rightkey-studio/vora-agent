@@ -470,19 +470,31 @@ class CodexEngineHandle {
     // Codex may write a rollout from here on, even when no answer comes.
     this.history = true
     const named = !samePolicy(policy, this.policy) || !sameConfig(roots, this.roots)
-    const response = await this.host.request(Method.TurnStart, {
+    await this.host.request(Method.TurnStart, {
       threadId: this.id,
       clientUserMessageId: input.clientId,
       input: items,
       ...route,
       ...(plan === undefined ? {} : { collaborationMode: { mode: plan ? 'plan' : 'default', settings: { model: route.model, reasoning_effort: route.effort ?? null, developer_instructions: null } } }),
       ...(named ? turnPolicy(policy, roots) : {}),
-    }, { timeoutMs: this.timeouts.turn })
-    // Codex goes on with a policy a turn named; the thread is loaded again with its own before the next one.
-    if (named) this.settingsChanged()
-    // The handoff went with an accepted turn; priming it again is ignored.
-    if (this.context === context) this.context = null
-    this.started(turn, response.turn.id)
+    }, {
+      timeoutMs: this.timeouts.turn,
+      // What a sub-agent of the turn reports is told by the turn's id, and may be read together with this answer.
+      onResult: response => {
+        // Codex goes on with a policy a turn named; the thread is loaded again with its own before the next one.
+        if (named) this.settingsChanged()
+        // The handoff went with an accepted turn; priming it again is ignored.
+        if (this.context === context) this.context = null
+        this.started(turn, response.turn.id)
+      },
+    })
+  }
+
+  // Whether a turn on a thread nobody knows was started for the running one: a sub-agent's, ahead of its name.
+  adopt(threadId, { rootTurnId }) {
+    if (!rootTurnId || this.turn?.id !== rootTurnId) return false
+    this.agents.hold(threadId, rootTurnId)
+    return true
   }
 
   stoppedBeforeStart(turn) {
@@ -581,7 +593,6 @@ class CodexEngineHandle {
 
   // Asks Codex to stop a turn that nothing here waits for.
   interruptNative(threadId, turnId) {
-    if (!this.host.hasStarted) return
     this.host.request(Method.TurnInterrupt, { threadId, turnId }, { timeoutMs: this.timeouts.control })
       .catch(error => this.engine.logger.warn('orphan Codex turn not interrupted', { turnId, message: error?.message }))
   }
@@ -894,7 +905,7 @@ class CodexEngineHandle {
     this.closed = true
     this.engine.unbind(this)
     const turn = this.turn
-    const live = this.loaded && this.host.hasStarted
+    const live = this.loaded
     if (turn?.id && live) {
       try { await this.host.request(Method.TurnInterrupt, { threadId: this.id, turnId: turn.id }, { timeoutMs: this.timeouts.control }) } catch (error) { failures.push(error) }
     }
@@ -954,7 +965,7 @@ export class CodexEngine {
     // The partners' tools; the Codex process is given their token when it starts.
     this.tools = new PartnerMcpBridge({ logger })
     const programEnv = { ...env, ...this.tools.environment() }
-    this.host = new AppServerHost({ createTransport: createTransport ?? (() => createStdioTransport({ binaryPath, args: ['app-server'], env: resolveCodexProxyEnv(programEnv) })), clientInfo: CODEX_CLIENT_INFO, logger })
+    this.host = new AppServerHost({ createTransport: createTransport ?? (() => createStdioTransport({ binaryPath, args: ['app-server'], env: resolveCodexProxyEnv(programEnv) })), clientInfo: CODEX_CLIENT_INFO, logger, onUnclaimedTurn: ({ threadId, turn }) => { [...this.handles.values()].some(handle => handle.adopt(threadId, turn)) } })
     // Thread ID → its live handle.
     this.handles = new Map()
     this.models = null
@@ -1262,18 +1273,18 @@ export class CodexEngine {
         if (opened && !finished()) await this.host.request(Method.TurnInterrupt, { threadId: thread.id, turnId: opened.turn.id }, { timeoutMs: this.timeouts.control })
       } finally {
         stopListening()
-        if (this.host.hasStarted) await this.host.request(Method.ThreadUnsubscribe, { threadId: thread.id }, { timeoutMs: this.timeouts.control })
+        await this.host.request(Method.ThreadUnsubscribe, { threadId: thread.id }, { timeoutMs: this.timeouts.control })
       }
     } catch (error) {
       this.logger.warn('auxiliary Codex thread not released', { message: error?.message ?? String(error) })
     }
   }
 
-  /** Closes every session, then stops the app-server process and the partners' tools. */
+  /** Closes every session, then stops the app-server process for good and the partners' tools. */
   async shutdown() {
     await Promise.allSettled([...this.handles.values()].map(handle => handle.close()))
     try {
-      await this.host.shutdown('Codex engine shut down')
+      await this.host.dispose('Codex engine shut down')
     } finally {
       await this.tools.close()
     }

@@ -150,7 +150,11 @@ export class AppServerClient {
    * rejects with an Error carrying `code` and `data`.
    * @param {string} method
    * @param {unknown} [params]
-   * @param {{ timeoutMs?: number }} [options]
+   * @param {object} [options]
+   * @param {number} [options.timeoutMs]
+   * @param {(result: any) => void} [options.onResult] - takes the result before the server's next message is handled,
+   *   for a caller that needs it to place those messages: code after `await` runs only once every line read together with
+   *   the answer has been handled. A throw rejects the request.
    */
   request(method, params, options) {
     if (this.#closed) return Promise.reject(new Error(`AppServerClient.request(${method}) after close()`))
@@ -162,7 +166,7 @@ export class AppServerClient {
     const transport = this.#transport
     const id = this.#nextId++
     return new Promise((resolve, reject) => {
-      const pending = { resolve, reject, method, timeoutId: null }
+      const pending = { resolve, reject, method, onResult: options?.onResult, timeoutId: null }
       this.#pending.set(id, pending)
       if (timeoutMs !== undefined) {
         pending.timeoutId = setTimeout(() => {
@@ -242,6 +246,10 @@ export class AppServerClient {
     clearTimeout(pending.timeoutId)
     if (error) {
       pending.reject(Object.assign(new Error(`codex app-server ${pending.method} error ${error.code}: ${error.message}`), { code: error.code, data: error.data }))
+      return
+    }
+    try { pending.onResult?.(result) } catch (handlerError) {
+      pending.reject(handlerError)
       return
     }
     pending.resolve(result)
