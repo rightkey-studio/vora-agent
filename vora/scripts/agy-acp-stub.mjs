@@ -103,6 +103,15 @@ async function work(session, words, turn) {
       say(session, `\n\n做完了：${JSON.stringify(answer.result)}`)
       return
     }
+    // Commands in the words, one JSON object of arguments a line; `agent` is the conversation of a sub-agent.
+    case 'commands': {
+      for (const line of words.split('\n').filter(row => row.startsWith('{'))) {
+        const { agent, CommandLine, ...extra } = JSON.parse(line)
+        await run(session, CommandLine, extra, agent)
+      }
+      say(session, '跑完了。')
+      return
+    }
     case 'run': { say(session, await run(session, 'rm x') ? '跑了。' : '没跑。'); return }
     case 'silent-deny': { await run(session, 'rm x'); return }
     case 'read': {
