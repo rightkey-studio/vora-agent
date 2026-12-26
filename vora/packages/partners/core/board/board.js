@@ -2,9 +2,9 @@
 // only the user may do to it, and how the turns of a chat move its tasks.
 //
 // The board is worked out again (view.js) whenever something happened that may
-// have moved a task, and only what changed is told. The methods here that close,
-// drop, reopen, delete or take back a task are the user's: they are reached by
-// the RPC (board-rpc.js) alone, and the partners' tools (tools.js) call none of them.
+// have moved a task, and only what changed is told. What the user does (accept,
+// return, carryOn, drop, reopen, delete, start and the plans' start) is reached by
+// the RPC (board-rpc.js) alone: the partners' tools (tools.js) call none of it.
 import { PartnerFeed } from '../engine/feed.js'
 import { quoteReference } from '../engine/suggestion.js'
 import { PartnerError } from '../partners/errors.js'
@@ -68,7 +68,7 @@ export class TaskBoard {
 
   // ── what clients see ──
 
-  view() { return new BoardView({ groups: this.groups, conductor: this.conductor }) }
+  view() { return new BoardView({ groups: this.groups, conductor: this.conductor, plans: this.plans }) }
 
   /** @returns {import('./view.js').BoardTask} */
   shown(id) { return this.view().of(this.store.get(id)) }
@@ -306,7 +306,7 @@ export class TaskBoard {
     if (task.closed !== null) throw new PartnerError('conflict', '这件任务已经结束')
     const { partnerId } = this.conductor.chat(chatId)
     if (task.ownerId !== null && partnerId && partnerId !== task.ownerId) throw new PartnerError('conflict', '这件任务由别的伙伴负责，请到 TA 的对话里说')
-    const known = text.includes(task.title) && (!task.goal || text.includes(quoteReference(task.goal)))
+    const known = text.includes(task.title) && [task.goal, task.steps].every(said => !said || text.includes(quoteReference(said)))
     return { id, ...(known ? {} : { lead: `（下面的话说的是任务看板上的这一件：${taskText(task, task.parentId && this.store.find(task.parentId))}）` }) }
   }
 
@@ -374,6 +374,7 @@ export class TaskBoard {
     return this.done(id)
   }
 
+  // Closes a task and its parts as dropped, and stops whatever works on them.
   async end(id) {
     const task = this.store.get(id)
     const tasks = [task, ...this.store.parts(id)]
@@ -423,7 +424,7 @@ export class TaskBoard {
   // The user speaks to whoever does it: from now on it is the user who looks at it.
   taken(state, task) {
     if (task.closed !== null || task.groupId !== null) return null
-    return this.store.update(task.id, { sessionId: state.sessionId, candidate: false, ...(task.ownerId === null && state.partnerId && { owner: { kind: 'partner', id: state.partnerId } }), ...(task.deliveredAt !== null && { assignedBy: null }) })
+    return this.store.update(task.id, { sessionId: state.sessionId, candidate: false, ...(task.ownerId === null && state.partnerId && { owner: { kind: 'partner', id: state.partnerId } }), ...((task.deliveredAt !== null || task.assignedBy === task.ownerId) && { assignedBy: null }) })
   }
 
   // What the conversation is about when nobody says. Work of a group is, once the group is through with it and the user goes on with it there.
@@ -432,6 +433,14 @@ export class TaskBoard {
       const run = this.groups.store.lastRun(task.id)
       return !run || this.registry.isTask(sessionId) && task.assignedBy === null && !['pending', 'running', 'waiting'].includes(run.state)
     }) ?? null
+  }
+
+  /** The partner takes on what the user just asked for: the turn it is in is about that from now on. */
+  takeOn(state, { title, goal, dueAt, projectId }) {
+    const { id } = this.store.add({ title, goal, dueAt, projectId, ownerId: state.partnerId, sessionId: state.sessionId })
+    Object.assign(state, { onTask: id, taskNamed: true, taskResult: null })
+    this.lookSoon()
+    return this.store.get(id)
   }
 
   /** The turn is over, however it went. */
@@ -443,7 +452,7 @@ export class TaskBoard {
     // In a partner's own chat much else is said: a result once handed in stays until somebody speaks of the task.
     if (task.deliveredAt !== null && !taskNamed && !taskResult && !this.registry.isTask(sessionId)) return
     // The user is to say something first, and then it goes on.
-    const waits = this.groups.opening.open().some(request => request.sessionId === sessionId && request.workId === null) || this.groups.work.planning(sessionId, 0)
+    const waits = this.groups.opening.open().some(request => request.sessionId === sessionId && request.workId === null) || this.groups.work.planning(sessionId, 0) || this.plans.ofTask(task.id) !== null
     if (outcome !== 'completed' || waits) { this.store.takenBack(task.id); return }
     const said = this.registry.messagesAfter(sessionId, taskSince).findLast(row => row.role === 'assistant' && !row.content.agent && !row.content.quick && row.content.text?.trim())
     this.store.delivered(task.id, { text: taskResult ?? said?.content.text.trim() ?? '' })

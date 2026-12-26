@@ -36,6 +36,7 @@ export function partnerRules(settings = cachedAssistantSettings(), rows = readAs
   return {
     partnerPersona: assistantSlot(settings, 'partner.persona', rows),
     partnerMemory: assistantSlot(settings, 'partner.memory', rows),
+    taskRules: assistantSlot(settings, 'partner.tasks', rows),
     mainRules: assistantSlot(settings, 'main.rules', rows),
   }
 }

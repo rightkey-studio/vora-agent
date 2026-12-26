@@ -372,3 +372,38 @@ test('work under the same name, or by its number, is the work of before; a check
   const [started] = await run('continue_work', { work: 1, brief: '再补' })
   assert.equal(started, false, 'the third time the host stops it, and the partner says where it is stuck')
 })
+
+test('it says whose fault it mends, by a name in the group', async t => {
+  const world = withGoal(setup(t))
+  const { ming, say, ask, last, asked, use, word } = world
+  const run = async fixes => {
+    const { draft } = await ask(asked([say('验证码能重放', ming)]))
+    await use('start_work', { title: `修重放${fixes}`, brief: '改掉', checks: 0, fixes })
+    word('好')
+    last().finish()
+    return (await draft).work.bug
+  }
+  assert.deepEqual([await run('@周明澈'), await run('用户'), await run('')], [{ raisedBy: ming }, { raisedBy: null }, undefined])
+  const { draft } = await ask(asked([say('再看看', ming)]))
+  await assert.rejects(async () => use('start_work', { title: '修', brief: '', checks: 0, fixes: '路人' }), { code: 'not-member' })
+  word('好')
+  last().finish()
+  await draft
+})
+
+test('only the lead concludes, and not while something is being done', async t => {
+  const world = withGoal(setup(t))
+  const { ming, lin, say, ask, last, asked, use, word, store, group, from } = world
+  const open = store.addWork({ groupId: group.id, partnerId: ming, messageId: from.id, assignedBy: lin, title: '写登录用例', request: { brief: '', messageIds: [from.id] } })
+  const { draft } = await ask(asked([say('好了', ming)]))
+  await assert.rejects(async () => use('conclude', { summary: '能上线' }), { code: 'not-now' })
+  store.updateWork(open.id, { state: 'done', result: { text: '好了' } })
+  await assert.rejects(async () => use('conclude', { summary: ' ' }), { code: 'invalid-input' })
+  await use('conclude', { summary: '能上线，弱网没测' })
+  word('可以上线')
+  last().finish()
+  assert.deepEqual(await draft, { text: '可以上线', concluded: '能上线，弱网没测' })
+  const other = withGoal(setup(t), { leadId: null })
+  await other.ask(other.asked([other.say('好了', other.ming)]))
+  assert.equal(other.last().spec.tools().some(tool => tool.name === 'conclude'), false)
+})

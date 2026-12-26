@@ -15,5 +15,8 @@ export const RESULT_SHOWN = 2000
 export const ASK_SHOWN = 300
 /** How many rows a plan has at most, those the host adds (thoughts nobody decided on) included. */
 export const PLAN_ROWS = 20
+/** How many tasks a partner is shown at once, and how many thoughts of its own it may leave for the user. */
+export const VIEW_ROWS = 50
+export const CANDIDATES_MAX = 20
 /** How long what happens is gathered before the board is worked out again. */
 export const LOOK_MS = 120

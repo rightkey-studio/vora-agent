@@ -85,7 +85,7 @@ export class PartnerConductor {
    * @param {(engineId: string) => string | null} [options.unavailable] - why an engine that is not attached is
    *   missing, in words for the user (the host knows which of its interfaces are absent); null when it cannot tell.
    * @param {import('./interface.js').EngineRoute} options.defaultRoute - route of a session that never chose one.
-   * @param {() => { partnerPersona: string, partnerMemory: string, mainRules: string }} options.rules - effective rule texts.
+   * @param {() => { partnerPersona: string, partnerMemory: string, taskRules?: string, mainRules: string }} options.rules - effective rule texts.
    * @param {(error: unknown, context: string) => void} [options.report]
    * @param {number} [options.editHoldMs] - lease of an edit hold.
    * @param {{ list(): { id: string, name: string, path: string }[] }} [options.projects] - the folders the host

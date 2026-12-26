@@ -23,10 +23,10 @@ export class BoardPlans {
 
   /**
    * Puts a plan before the user in place of the one that stood there.
-   * @param {{ sessionId: string, partnerId: string, title: string, rows: { title: string, goal: string, owner: object | null, on: boolean, taskId?: string }[], thoughts: boolean }} plan -
-   *   `taskId` names a task that is there already; `thoughts` adds what nobody decided on yet, unticked.
+   * @param {{ sessionId: string, partnerId: string, title: string, rows: { title: string, goal: string, owner: object | null, on: boolean, taskId?: string }[], thoughts: boolean, taskId?: string | null }} plan -
+   *   `rows[].taskId` names a task that is there already, `taskId` the one the plan is made for, whose parts it becomes; `thoughts` adds what nobody decided on yet, unticked.
    */
-  propose({ sessionId, partnerId, title, rows, thoughts }) {
+  propose({ sessionId, partnerId, title, rows, thoughts, taskId = null }) {
     const { store } = this.board
     const listed = new Set(rows.map(row => row.taskId).filter(Boolean))
     const loose = thoughts ? store.all().filter(task => task.candidate && !listed.has(task.id)).map(task => ({ taskId: task.id, title: task.title, goal: task.goal, owner: this.owner(task) })) : []
@@ -38,10 +38,16 @@ export class BoardPlans {
     const [id, now] = [randomUUID(), this.board.registry.now()]
     this.db.transaction(() => {
       this.db.run("UPDATE board_plans SET state = 'dismissed', updated_at = ? WHERE session_id = ? AND state = 'open'", now, sessionId)
-      this.db.run('INSERT INTO board_plans (id, session_id, partner_id, content_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)', id, sessionId, partnerId, JSON.stringify({ title: cut(title, TITLE_MAX), rows: kept }), now, now)
+      this.db.run('INSERT INTO board_plans (id, session_id, partner_id, content_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)', id, sessionId, partnerId, JSON.stringify({ title: cut(title, TITLE_MAX), rows: kept, ...(taskId && !listed.has(taskId) && { taskId }) }), now, now)
     })
     this.tell()
     return this.find(id)
+  }
+
+  /** The open plan made for a task; the task waits for the user until it is started. */
+  ofTask(taskId) {
+    const row = this.db.one("SELECT id FROM board_plans WHERE state = 'open' AND json_extract(content_json, '$.taskId') = ?", taskId)
+    return row ? this.find(row.id) : null
   }
 
   owner({ ownerKind, ownerId }) { return ownerKind === 'partner' ? { kind: 'partner', id: ownerId } : ownerKind === 'user' ? { kind: 'user' } : null }
@@ -84,15 +90,17 @@ export class BoardPlans {
     if (!chosen.length) throw new PartnerError('invalid-input', '至少勾一件')
     const { board, db } = this
     const { store, registry } = board
+    const matter = plan.taskId ? store.find(plan.taskId) : null
+    const parentId = matter && matter.closed === null && matter.parentId === null ? matter.id : null
     const started = db.transaction(() => {
       const ids = chosen.map(({ taskId, title, goal, owner }) => {
         if (owner?.kind === 'partner') registry.get(owner.id)
         const existing = taskId && store.get(taskId)
-        // One that began meanwhile stays with whoever does it.
-        if (existing) return board.shown(taskId).column === 'todo' || existing.candidate ? store.update(taskId, { candidate: false, owner, sessionId: null }).id : taskId
-        return store.add({ title, goal, ownerId: owner?.kind === 'partner' ? owner.id : null, mine: owner?.kind === 'user', projectId: this.place(plan.sessionId) }).id
+        // One that began meanwhile stays with whoever does it; a thought the user picks is the user's from now on.
+        if (existing) return board.shown(taskId).column === 'todo' || existing.candidate ? store.update(taskId, { candidate: false, owner, sessionId: null, ...(existing.candidate && { assignedBy: null }) }).id : taskId
+        return store.add({ title, goal, parentId, ownerId: owner?.kind === 'partner' ? owner.id : null, mine: owner?.kind === 'user', projectId: this.place(plan.sessionId) }).id
       })
-      db.run("UPDATE board_plans SET state = 'started', content_json = ?, updated_at = ? WHERE id = ?", JSON.stringify({ title: plan.title, rows: plan.rows, started: ids }), registry.now(), id)
+      db.run("UPDATE board_plans SET state = 'started', content_json = ?, updated_at = ? WHERE id = ?", JSON.stringify({ title: plan.title, rows: plan.rows, taskId: plan.taskId, started: ids }), registry.now(), id)
       return ids
     })
     const failed = []

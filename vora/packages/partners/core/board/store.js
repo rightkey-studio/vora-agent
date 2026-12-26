@@ -78,7 +78,7 @@ export class BoardStore {
    * Writes what a task says of itself; what is left out stays.
    * @param {string} id
    * @param {{ title?: string, goal?: string, steps?: string, owner?: { kind: 'partner', id: string } | { kind: 'user' } | null, assignedBy?: string | null, projectId?: string | null, groupId?: string,
-   *   sessionId?: string | null, dueAt?: number | null, parentId?: null, candidate?: boolean, position?: number }} changes
+   *   sessionId?: string | null, dueAt?: number | null, parentId?: string | null, candidate?: boolean, position?: number }} changes
    * @returns {BoardRow}
    */
   update(id, { title, goal, steps, owner, ...changes }) {

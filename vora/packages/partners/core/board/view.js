@@ -21,9 +21,9 @@ const busy = state => ({ ...state, busy: true })
 
 /** One look at the whole board. What it read of the queues and requests holds for that look only. */
 export class BoardView {
-  /** @param {{ groups: ReturnType<import('../groups/index.js').createGroups>, conductor: import('../engine/conductor.js').PartnerConductor }} from */
-  constructor({ groups, conductor }) {
-    Object.assign(this, { conductor, registry: conductor.registry, store: groups.store, board: groups.store.board, work: groups.work })
+  /** @param {{ groups: ReturnType<import('../groups/index.js').createGroups>, conductor: import('../engine/conductor.js').PartnerConductor, plans: import('./plans.js').BoardPlans }} from */
+  constructor({ groups, conductor, plans }) {
+    Object.assign(this, { conductor, plans, registry: conductor.registry, store: groups.store, board: groups.store.board, work: groups.work })
     this.requests = groups.opening.open().map(request => ({ ...request, shown: groups.opening.shown(request) }))
     this.queued = new Map()
     for (const row of this.registry.db.all(`SELECT id, queue_json, queue_paused FROM sessions WHERE queue_json LIKE '%"task":{"id":%'`)) {
@@ -76,7 +76,9 @@ export class BoardView {
     const sessionId = task.sessionId ?? run?.sessionId ?? null
     if (task.closed !== null) return { column: 'done', sessionId }
     const own = this.leaf(task, run)
-    if (task.groupId === null && (!parts.length || own.column !== 'todo')) return { sessionId, ...own }
+    // Split into parts, a task whose own conversation has gone quiet stands where they do.
+    const quiet = own.column === 'todo' || own.ask?.kind === 'interrupted'
+    if (task.groupId === null && (!parts.length || !quiet)) return { sessionId, ...own }
     return { sessionId, ...this.whole(task, parts) }
   }
 
@@ -94,6 +96,8 @@ export class BoardView {
     if (task.sessionId === null || passedOn) return !passedOn && task.deliveredAt !== null ? this.over(task) : todo
     const request = this.requests.find(row => row.taskId === task.id)
     if (request) return this.ask(task, 'request', request.reason)
+    const proposed = this.plans.ofTask(task.id)
+    if (proposed) return this.ask(task, 'plan', proposed.title)
     if (this.work.planning(task.sessionId, 0)) return this.ask(task, 'plan', this.registry.openPlan(task.sessionId).content.title)
     // In a conversation of its own whatever waits there is about it.
     const { paused, inputs } = this.registry.isTask(task.sessionId) && this.current(task) ? this.registry.queue(task.sessionId) : { inputs: [] }

@@ -47,7 +47,7 @@ async function writeIsolatedConfig(home, value) {
 }
 
 async function checkConfiguration() {
-  const defaults = () => ({ enabled: true, agentRules: readAssistantRules().find(r => r.key === 'agentRules').text, recordDestination: readAssistantRules().find(r => r.key === 'recordDestination').text, partnerPersona: readAssistantRules().find(r => r.key === 'partnerPersona').text, partnerMemory: readAssistantRules().find(r => r.key === 'partnerMemory').text })
+  const defaults = () => ({ enabled: true, ...Object.fromEntries(['agentRules', 'recordDestination', 'partnerPersona', 'partnerMemory', 'taskBoard'].map(key => [key, readAssistantRules().find(r => r.key === key).text])) })
   assert.deepEqual(resolveAssistantSettings({}), defaults())
   // Keys no rule declares are ignored: the retired persona, profile and suggestion switch, an old switch for the plugin.
   assert.deepEqual(resolveAssistantSettings({
@@ -80,7 +80,7 @@ function checkContextPreview() {
   const closed = assistantContext(resolveAssistantSettings({}), null)
   assert.equal(closed.sent, null)
   assert.deepEqual(closed.preview.blocks.map(block => [block.id, block.target]), [
-    ['partnerPersona', '所有伙伴，所有引擎'], ['partnerMemory', '所有伙伴，所有引擎'],
+    ['partnerPersona', '所有伙伴，所有引擎'], ['partnerMemory', '所有伙伴，所有引擎'], ['taskBoard', '所有伙伴，所有引擎'],
     ['agentRules', 'Vora 自己的对话，所有引擎'], ['recordDestination', 'Vora 自己的对话，所有引擎'],
     ['timeContext', 'DSH 伙伴引擎 · 每个模型步骤（所有伙伴）'],
   ])
