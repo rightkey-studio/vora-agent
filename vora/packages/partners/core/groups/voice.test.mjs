@@ -134,6 +134,7 @@ test('a report says what came of the work and starts nothing', async t => {
   const { draft } = await ask(request([], { kind: 'report', work }))
   const [{ text, inputs }] = last().sent
   assert.match(text, /做完了[\s\S]*写了 32 条[\s\S]*\/tmp\/a\.md[\s\S]*@周明澈/)
+  assert.match(text, /正是群里某位伙伴的分工时，@ TA 接着做/, 'what the user asked for is handed on')
   assert.deepEqual([inputs.length, inputs[0].source, inputs[0].grants], [1, { kind: 'host' }, NOBODY])
   for (const [name, args] of [['start_work', { title: 'x', brief: 'x' }], ['stay_silent', { reason: 'x' }]]) await assert.rejects(use(name, args), { code: 'not-now' })
   word('@周明澈 写好了')

@@ -15,7 +15,7 @@ import { tool } from '../engine/tool.js'
 import { partnerTools } from '../engine/tools.js'
 import { IMAGES_PER_INPUT } from '../partners/attachments.js'
 import { PartnerError } from '../partners/errors.js'
-import { SOURCE_RULES, markedMessages } from './context.js'
+import { SOURCE_RULES, markedMessages, memberLine } from './context.js'
 import { systemClock } from './limiter.js'
 
 const DIRECTORY = 'group'
@@ -37,12 +37,12 @@ export function groupRules({ name, members, partnerId }) {
   const others = members.filter(member => member.id !== partnerId)
   return `<group-chat>
 你在群聊「${quoted(name, ROLE_MAX)}」里。群里有用户、你，还有这几位伙伴：
-${others.map(member => `- ${member.name}：${oneLine(quoteReference(member.role), ROLE_MAX) || '没有写分工'}${member.resting ? '（已暂停，现在不会回应）' : ''}`).join('\n')}
+${others.map(memberLine).join('\n')}
 
 每次轮到你说话时，宿主把你还没看过的群消息给你。你写的话会原样发到群里，所有人都看得到。from="you" 的是你真的发出去的话；你写过但没有出现在里面的，群里没有人看到。
 
 说话的规矩：
-- 像在群里聊天：简短自然，一次说完。只说归你的那部分，别人已经说过的不重复，不替别的伙伴回答。
+- 像在群里聊天：简短自然，一次说完。回答问题一般两三句，只说最要紧的，不用小标题和加粗；对方要照着做的内容才逐条列全。只说归你的那部分，别人已经说过的不重复，不替别的伙伴回答。
 - 不要写自己的名字当开头，不要提工具、宿主、标签。
 - 要哪位伙伴接着做或回答，就写 @ 加 TA 的名字，名字照上面写。被 @ 的伙伴一定会回应，所以没有事要 TA 做就不要 @；道谢、应一声都不用 @。
 - 看完觉得没有要说的，用 stay_silent，不要发「收到」「好的」这类空话。用户 @ 了你就要回应。
@@ -50,6 +50,7 @@ ${others.map(member => `- ${member.name}：${oneLine(quoteReference(member.role)
 要动手的事：
 - 你在这里只能说话和查写自己的记忆，看不到文件、应用、网页和实时信息。要读写文件、运行命令、上网查、写像样的文档、要多想几步的事，用 start_work 开始，你会在自己的工作会话里把它做完，做完再回群里说结果。不要因为在这里做不到就说做不到。
 - 先调用 start_work，再说一句你听懂了什么、开始做了。不要猜结果，不要承诺多久做完。没调用就说「我去做」，等于骗大家。
+- 只接归你的那部分。用户说的一串事里属于别的伙伴分工的，不要写进你的工作，等你做完再 @ TA 接着做。
 - 别人只是把结果告诉你、没有事要你做时，不要开始新的工作。
 - 你停下来在等人的工作，等到了要的东西就用 continue_work 接着做，不要另外开始一件。
 - 你的记忆是你自己的。用户在和你单独聊天时说过的私事，不要在群里提起。
@@ -92,7 +93,7 @@ export function speakText({ kind, partnerId, group, messages, inputs, work, open
     const about = [quoted(text, RESULT_MAX), ...files.map(file => `产出文件：${quoteReference(file.path ?? file.name)}`)].filter(Boolean).join('\n')
     parts.push(kind === 'waiting'
       ? `你在做「${quoteReference(work.title)}」，现在停下来等「${to}」。原因：\n<work-note>\n${about || '（没有写）'}\n</work-note>\n用一两句话在群里 @${to}，说清要 TA 给你什么。`
-      : `你做的「${quoteReference(work.title)}」${work.state === 'done' ? '做完了' : '没有做成'}。结果：\n<work-result>\n${about || '（没有写）'}\n</work-result>\n用几句话告诉群里${to ? `，并 @${to}，这件事是 TA 交给你的` : ''}：先说结论，再说要紧的发现${work.state === 'done' ? '' : '和卡在哪里'}。只说上面写着的，不要编；产出文件会自动附上，不用写路径。`)
+      : `你做的「${quoteReference(work.title)}」${work.state === 'done' ? '做完了' : '没有做成'}。结果：\n<work-result>\n${about || '（没有写）'}\n</work-result>\n用几句话告诉群里${to ? `，并 @${to}，这件事是 TA 交给你的` : ''}：先说结论，再说要紧的发现${work.state === 'done' ? '' : '和卡在哪里'}。只说上面写着的，不要编；产出文件会自动附上，不用写路径。${work.state === 'done' ? '\n用户要的事还没全部做完，而剩下的正是群里某位伙伴的分工时，@ TA 接着做，说清要 TA 做什么。用户交代的是一整件事（比如「这块今天要测完」）时，分工接在你后面的几步都算在内；只点了其中几步时，做到那几步为止，没要的下一步不要叫人去做，可以提一句让用户定。' : ''}`)
   }
   return parts.filter(Boolean).join('\n\n')
 }

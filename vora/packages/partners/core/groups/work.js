@@ -23,7 +23,7 @@ import { leadsAway } from '../network-path.js'
 import { IMAGES_PER_INPUT, IMAGE_MEDIA_TYPES } from '../partners/attachments.js'
 import { PartnerError } from '../partners/errors.js'
 import { OPEN_WORK } from '../partners/schema.js'
-import { SOURCE_RULES, markedMessages } from './context.js'
+import { SOURCE_RULES, markedMessages, memberLine } from './context.js'
 import { systemClock } from './limiter.js'
 
 const RESULT_MAX = 20_000
@@ -37,6 +37,7 @@ const TELLING = new Set(['interaction', 'interaction-settled', 'queue', 'message
 /**
  * What the session is handed.
  * @param {{ group: import('./store.js').Group, partnerId: string, title: string, brief: string, assignedBy: string | null, messages: import('./store.js').GroupMessage[], again: boolean }} work - `again`: it waited for these messages.
+ *   The group's members come with their `role`, as for `memberLine`.
  */
 export function workText({ group, partnerId, title, brief, assignedBy, messages, again }) {
   const others = group.members.filter(member => member.id !== partnerId && !member.resting)
@@ -49,7 +50,10 @@ export function workText({ group, partnerId, title, brief, assignedBy, messages,
     `怎么做：
 - 这里只有你，群里的人看不到过程。你这一轮最后说的话会作为结果带回群里：写清结论、要紧的发现和没做成的部分。不要带上用户只和你单独说过的私事。
 - 要给大家看的产出文件，用 group_share_files 附上。
-${others.length ? `- 缺另一位伙伴（${others.map(member => quoteReference(member.name)).join('、')}）手里的东西、没有它做不下去时，用 group_wait 停下来，不要猜。\n` : ''}- 要用户批准或回答时照常问，用户在群里也看得到。`,
+${others.length ? `- 消息里属于下面几位分工的事不要替 TA 们做，做完你的部分就停，回到群里再交给 TA：
+${others.map(member => `  ${memberLine(member)}`).join('\n')}
+- 缺其中一位手里的东西、没有它做不下去时，用 group_wait 停下来，不要猜。
+` : ''}- 要用户批准或回答时照常问，用户在群里也看得到。`,
   ].filter(Boolean).join('\n\n')
 }
 
@@ -174,7 +178,7 @@ export class GroupWork {
       clientId, timeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
       content: {
         title, summary: `群聊「${group.name}」${again ? '接着做' : '交办'}：${title}`,
-        text: workText({ group, partnerId, title, brief, assignedBy, messages, again }),
+        text: workText({ group: { ...group, members: group.members.map(member => ({ ...member, role: registry.get(member.id).description })) }, partnerId, title, brief, assignedBy, messages, again }),
         group: { groupId, groupName: group.name, workId, messageIds: inputs.map(input => input.messageId) },
         // For the conversation's own page, which outlives the group.
         by: assignedBy && { id: assignedBy, name: [...group.members, ...said.map(row => row.author)].find(row => row.id === assignedBy)?.name ?? '' }, said, again,
