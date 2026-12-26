@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildTimeline } from '../../../packages/partners/ui/timeline.js'
+import { buildTimeline, opensTurn } from '../../../packages/partners/ui/timeline.js'
 import { foldWork, withoutModelNotes, workItem, workNotes } from './work-rows.mjs'
 import { turnEdges } from './work-text.mjs'
 
@@ -37,6 +37,10 @@ test('what a group handed over stands before the work done for it, while it goes
   assert.deepEqual(foldWork([handed, ...steps], [{ id: 'w' }]), [handed])
   const rows = foldWork([handed, ...steps, step('assistant', { text: '跑完了' }), row('notice', { kind: 'work-end', work: 'w', outcome: 'completed', text: '跑用例', startedAt: handed.createdAt })])
   assert.deepEqual([rows[0], rows[1].content.text, rows[1].content.task.item.steps.length, rows.length], [handed, '跑完了', 1, 2])
+  // Nor is the answer to its wish for a group a step of what it does next.
+  const answered = row('notice', { kind: 'group-answer', work: 'w', state: 'granted', groupId: 'g', name: '登录测试', text: '用户同意了' })
+  assert.deepEqual(foldWork([answered, ...steps], [{ id: 'w' }]), [answered])
+  assert.equal(opensTurn(buildTimeline([answered])[0]), true)
 })
 
 test('a finished task is one message with its work folded in, and quotes nothing right after the request', () => {

@@ -289,7 +289,7 @@ test('a deleted group ends the session and leaves nothing behind', async () => {
 })
 
 const wanted = { id: 'q', partnerId: 'lin', chatId: 'w', groupId: null, name: '登录测试', goal: '给出结论', reason: '一个人做不完', members: [{ id: 'ming', name: '周明澈', duty: '修 Bug' }], createdAt: 1 }
-const back = (kind, more = {}) => ({ id: 't', title: '登录测完', owner: { kind: 'partner', id: 'lin', name: '林一' }, returns: 0, result: null, ask: { kind, text: '', taskId: 't' }, ...more })
+const back = (kind, more = {}) => ({ id: 't', title: '登录测完', owner: { kind: 'partner', id: 'lin', name: '林一' }, returns: 0, result: null, ask: { kind, text: '', taskId: 't', title: '登录测完', returns: 0 }, ...more })
 
 test('a partner that asks to open a group waits with its work, until the user has answered', () => {
   const attention = { chatId: 'w', interactions: [], plan: null, held: null, requests: [wanted] }
@@ -298,11 +298,13 @@ test('a partner that asks to open a group waits with its work, until the user ha
   assert.deepEqual(asksOf(after(asking, { type: 'attention', workId: 'w', attention: { ...attention, requests: [] } })), [])
 })
 
-test('a task of the group is settled there only when it came back to be looked at, or a bug was returned too often', () => {
+test('a task of the group is settled there only when it came back to be looked at, was returned too often, or broke off', () => {
   const start = fromSnapshot(snapshot([said(1, lin, '一')], { task: back('review') }))
   assert.deepEqual(asksOf(start).map(ask => [ask.id, ask.kind, ask.partnerId]), [['task:t:review', 'review', 'lin']])
   // Returned and made again, it is another thing to look at: what stood on the card of the last time is gone.
   assert.deepEqual(asksOf(after(start, { type: 'task', task: back('returns', { owner: null }) })).map(ask => [ask.id, ask.partnerId]), [['task:t:returns', null]])
+  const part = back('interrupted')
+  assert.deepEqual(asksOf(after(start, { type: 'task', task: { ...part, ask: { ...part.ask, taskId: 'bug' } } })).map(ask => [ask.id, ask.partnerId]), [['task:bug:interrupted', null]], 'who does the part is not told')
   for (const task of [back('approval'), back('question'), { ...back('review'), ask: null }, null]) assert.deepEqual(asksOf(after(start, { type: 'task', task })), [])
   assert.deepEqual(asksOf(fromSnapshot(snapshot([]))), [], 'a group without a task has nothing to settle')
 })

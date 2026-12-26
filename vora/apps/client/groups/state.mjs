@@ -118,9 +118,12 @@ export const isBusy = state => state.messages.some(row => row.reads?.some(read =
 /** Partners who ask to open a group, or to bring others into one. */
 export const requestsOf = requests => (requests ?? []).map(row => ({ id: 'request:' + row.id, kind: 'request', partnerId: row.partnerId, asked: row }))
 
-/** What a task came back for: a look at what was made, or a bug returned too often. Whatever else a task waits for has a card of its own. */
-export const settlesOf = task => ['review', 'returns'].includes(task?.ask?.kind)
-  ? [{ id: ['task', task.ask.taskId, task.ask.kind].join(':'), kind: task.ask.kind, partnerId: task.owner?.id ?? null, task }] : []
+/**
+ * What a task came back for: a look at what was made, one returned too often, or one that broke off. Whatever else a task
+ * waits for has a card of its own. It may be about a part of the task, whose owner is not told.
+ */
+export const settlesOf = task => ['review', 'returns', 'interrupted'].includes(task?.ask?.kind)
+  ? [{ id: ['task', task.ask.taskId, task.ask.kind].join(':'), kind: task.ask.kind, partnerId: task.ask.taskId === task.id ? task.owner?.id ?? null : null, task }] : []
 
 /** What waits for the user, oldest work first. A question of one choice is answered by a button. */
 export function asksOf(state) {

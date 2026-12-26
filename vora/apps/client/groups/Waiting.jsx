@@ -2,6 +2,7 @@
 import React, { useReducer, useRef, useState } from 'react'
 import { Button, ScrollArea, Tooltip } from '../../../packages/ui/index.jsx'
 import { QuestionCard } from '../conversation/Cards.mjs'
+import { ReplyFile } from '../conversation/ReplyFile.jsx'
 import { bareCommand, toolArguments, toolKind } from '../conversation/work-text.mjs'
 import { Face, Small } from './parts.jsx'
 
@@ -28,7 +29,7 @@ export function wantOf({ reason, toolName, call }) {
   return { want, what, aim, why: why === aim ? '' : why, outside }
 }
 
-/** @param {object} props `asks` as `asksOf` gives them; `groupRequest` asks about this group. */
+/** @param {object} props `asks` as `asksOf` gives them; `groupRequest` asks about this group; `act.fileAt(path)` says how a file that was handed in is found. */
 export function Waiting({ asks, t, act, request, groupRequest }) {
   // The one on show stays while others come and go around it, so nobody answers what they were not looking at.
   const shown = useRef({ id: null, index: 0 })
@@ -94,10 +95,11 @@ function Ask({ ask, t, act, request, groupRequest, children }) {
       {row.goal && <p className="pc-card-text"><b>{t.goal}</b>{row.goal}</p>}</>
     actions = <>{button(t.reject, () => answer('refuse'))}{button(t.allowOnce, () => answer('once'), 'primary')}<Tooltip label={t.allowAlwaysWhy(name)}>{button(t.allowAlways, () => answer('always'))}</Tooltip></>
   } else if (kind === 'review') {
-    // A task inside the one of this conversation is named by its own words.
-    const own = task.ask.taskId === task.id, said = own && task.result?.text || task.ask.text
-    title = own ? t.finished(name, task.title) : t.finishedPart(name)
+    // Of a part of the task only what is asked is known, not what it came to.
+    const result = task.ask.taskId === task.id ? task.result : null, said = result?.text || task.ask.text
+    title = t.finished(name, task.ask.title)
     body = <>{said && <p className="pc-card-text">{said}</p>}
+      {result?.files?.length > 0 && <div className="gc-files">{result.files.map(file => <ReplyFile key={file.path} {...act.fileAt(file.path)} label={file.name} />)}</div>}
       {wrong !== null && <textarea className="pc-textarea" rows={2} autoFocus value={wrong} placeholder={t.whatIsWrong} aria-label={t.whatIsWrong} onChange={event => setWrong(event.target.value)}
         onKeyDown={event => {
           if (event.nativeEvent.isComposing || event.keyCode === 229 || event.key !== 'Escape') return
@@ -107,10 +109,10 @@ function Ask({ ask, t, act, request, groupRequest, children }) {
         }} />}</>
     actions = wrong === null ? <>{button(t.giveBack, () => setWrong(''))}{button(t.accept, () => settleTask('board/accept'), 'primary')}</>
       : <>{button(t.cancel, () => setWrong(null))}<Button variant="primary" disabled={!wrong.trim()} aria-disabled={busy || undefined} onClick={busy ? undefined : () => settleTask('board/return', { text: wrong.trim() })}>{t.giveBack}</Button></>
-  } else if (kind === 'returns') {
-    title = task.ask.taskId === task.id ? t.returned(task.title, task.returns) : t.returnedPart
+  } else if (kind === 'returns' || kind === 'interrupted') {
+    title = kind === 'returns' ? t.returned(task.ask.title, task.ask.returns) : t.broken(task.ask.title)
     body = task.ask.text && <p className="pc-card-text">{task.ask.text}</p>
-    actions = <>{button(t.drop, () => settleTask('board/drop'))}{button(t.carryOn, () => settleTask('board/carry-on'), 'primary')}</>
+    actions = <>{button(t.drop, () => settleTask('board/drop'))}{button(kind === 'returns' ? t.carryOn : t.goOnWith, () => settleTask('board/carry-on'), 'primary')}</>
   } else {
     title = t.held(name, work.title)
     body = <p className="pc-card-text">{t.holds[ask.held.reason] ?? t.holds.other}</p>

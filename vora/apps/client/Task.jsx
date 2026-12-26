@@ -15,6 +15,7 @@ import { requestsOf, settlesOf } from './groups/state.mjs'
 import { Waiting } from './groups/Waiting.jsx'
 import { taskSession, initial } from './conversation/session.mjs'
 import { Attachments } from './conversation/Attachments.jsx'
+import { Gallery, ReplyContext } from './conversation/ReplyFile.jsx'
 import { PartnerSide, QuestionCard, QueuePanel, StoredImage } from './conversation/Cards.mjs'
 import { Branch } from './conversation/Branch.jsx'
 import { Actions } from './conversation/Actions.jsx'
@@ -205,6 +206,8 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
   const interaction = chat?.interactions.find(row => row.kind === 'approval')
   const subject = chat?.partner ?? chat?.task
   const asks = useMemo(() => [...requestsOf(chat?.requests), ...settlesOf(chat?.boardTask)], [chat?.requests, chat?.boardTask])
+  const lastSaid = chat?.messages.findLast(row => row.role === 'assistant')?.id
+  const asked = useMemo(() => ({ chatId: id, t, notify, revision: lastSaid }), [id, t, notify, lastSaid])
   // A partner with quick replies answers while its tasks go on, so neither they nor what they ask hold up the composer.
   const quick = Boolean(chat?.quick)
   const tasks = chat?.work ?? []
@@ -394,9 +397,9 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
             </PartnerSide> : !preview && <aside id="approval" hidden />}
             {chat?.interactions.filter(row => row.kind !== 'approval').map(row =>
               <PartnerSide key={row.id}><QuestionCard interaction={row} onAnswer={answer => commands.current.respond(row, answer)} /></PartnerSide>)}
-            {asks.length > 0 && <PartnerSide><CrewProvider partners={roster.partners} avatars={avatars}>
-              <Waiting asks={asks} t={strings[lang].group} act={{ nameOf: id => roster.partners.find(row => row.id === id)?.name ?? name, report: commands.current.report }} request={call} />
-            </CrewProvider></PartnerSide>}
+            {asks.length > 0 && <PartnerSide><CrewProvider partners={roster.partners} avatars={avatars}><ReplyContext.Provider value={asked}><Gallery>
+              <Waiting asks={asks} t={strings[lang].group} act={{ nameOf: id => roster.partners.find(row => row.id === id)?.name ?? name, report: commands.current.report, fileAt: href => ({ href, messageId: lastSaid }) }} request={call} />
+            </Gallery></ReplyContext.Provider></CrewProvider></PartnerSide>}
           </div>
         </ScrollArea>
         {starting && <div className="task-hero">

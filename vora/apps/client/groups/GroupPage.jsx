@@ -162,6 +162,11 @@ function Chat({ groupId, visible, compact, lang, notify, workspaceOpen, onVisit,
       },
       wrong: (messageId, partnerId, wrong) => void session.current.request('groups/read/wrong', { messageId, partnerId, wrong }).then(session.current.marked, report),
       roomy,
+      // Files are opened from the message that brought them.
+      fileAt(path) {
+        const message = messages.current.findLast(row => row.content.files?.some(file => file.path === path))
+        return { href: path, file: message ? fileOf(message.id, path) : null }
+      },
       openWork: work => now.current.onOpenChat(chatOf(work)),
       openBeside: work => now.current.onOpenBeside(chatOf(work), { name: chatName(work), partner: crew.get(work.partnerId) }),
       openWindow: work => now.current.onOpenWindow(chatOf(work), chatName(work)),
