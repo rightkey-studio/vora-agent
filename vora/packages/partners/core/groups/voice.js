@@ -159,7 +159,11 @@ class VoiceSession {
     const changed = JSON.stringify(route) !== JSON.stringify(this.route)
     this.route = route
     if (!this.handle) await this.start(engine, turn)
-    else if (changed) this.handle.routeChanged?.()
+    else {
+      // Its members, what they do and what the partner remembers may have changed since.
+      this.handle.refresh()
+      if (changed) this.handle.routeChanged?.()
+    }
     this.assertCurrent(turn)
     const unseen = request.messages.filter(message => message.seq > this.seen)
     const shown = request.messages.filter(message => message.seq > this.seen || request.inputs.some(input => input.messageId === message.id))

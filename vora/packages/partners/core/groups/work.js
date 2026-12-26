@@ -72,7 +72,11 @@ export class GroupWork {
   /** @param {import('./coordinator.js').GroupCoordinator} coordinator - told how work goes. */
   attach(coordinator) {
     this.tells = coordinator
-    this.stopListening = coordinator.observe((_groupId, event) => { if (['group', 'deleted'].includes(event.type)) this.membersChanged() })
+    this.stopListening = coordinator.observe((_groupId, event) => {
+      if (['group', 'deleted'].includes(event.type)) this.membersChanged()
+      // Known by its session only from now on, or over without the chat having said anything.
+      else if (event.type === 'work' && event.work.sessionId) this.lookSoon(this.chatOf(event.work.sessionId, event.work.partnerId))
+    })
   }
 
   close() {
@@ -105,9 +109,10 @@ export class GroupWork {
       await this.hand({ ...work, chatId: workId, sessionId: workId })
     } finally {
       // An empty conversation would come up as the user's next draft.
-      if (!registry.messages(workId).length && !registry.queue(workId).inputs.length) registry.deleteTask(workId)
+      if (this.known(workId) && !registry.messages(workId).length && !registry.queue(workId).inputs.length) registry.deleteTask(workId)
     }
-    return { sessionId: workId }
+    // Stopped while it was handed over, it has none.
+    return { sessionId: this.known(workId) ? workId : null }
   }
 
   async resume({ workId, sessionId, groupId, partnerId, brief, inputs }) {
@@ -300,7 +305,7 @@ export class GroupWork {
     for (const id of changed) this.conductor.refresh(id)
   }
 
-  inGroups() { return this.store.db.all('SELECT DISTINCT partner_id FROM group_members').map(row => row.partner_id) }
+  inGroups() { return this.store.db.all('SELECT DISTINCT partner_id FROM group_members WHERE left_at IS NULL').map(row => row.partner_id) }
 
   // ── what the user is asked ──
 

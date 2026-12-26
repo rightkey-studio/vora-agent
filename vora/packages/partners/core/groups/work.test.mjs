@@ -235,6 +235,17 @@ test('a plan the user turned down for doing it at once does not keep the work op
   assert.equal(state(id).state, 'done')
 })
 
+test('stopped while it is handed over, it leaves no empty conversation behind', async t => {
+  const { registry, store, coordinator, work, group, lin, say, state, workers, reports } = setup(t, { project: true })
+  const file = store.attachments(group.id).saveFile({ name: '需求.md', data: Buffer.from('需求').toString('base64') })
+  const message = say('看这个', null, { files: [file] })
+  const added = store.addWork({ groupId: group.id, partnerId: lin, messageId: message.id, assignedBy: null, title: '看需求', request: { brief: '', messageIds: [message.id] } })
+  const launched = coordinator.launch(added)
+  await work.stop(added.id)
+  await launched
+  assert.deepEqual([state(added.id).state, state(added.id).sessionId, registry.tasks().length, registry.isTask(added.id), workers().length, reports], ['stopped', null, 0, false, 0, []])
+})
+
 test('files and pictures go along, and the files it shares come back', async t => {
   const { root, store, group, say, begin, state, last, use, word, end } = setup(t)
   const attachments = store.attachments(group.id)
@@ -330,6 +341,20 @@ test('a queue the restart holds is something the user is asked about', async t =
   assert.equal(second.engine.handles.filter(handle => !handle.spec.chatOnly).at(-1).sent.length, 1)
 })
 
+test('work given while the partner\'s queue is on hold says so at once', async t => {
+  const { conductor, registry, lin, main, say, begin, last, asked } = setup(t)
+  await conductor.send(lin, { text: '一' })
+  await settled()
+  await conductor.send(lin, { text: '二' })
+  await conductor.interrupt(lin)
+  assert.equal(registry.queue(main).paused, true)
+  await begin([say('测一下')])
+  assert.deepEqual([asked().at(-1)?.chatId, Boolean(asked().at(-1)?.held), last().sent.length], [lin, true, 1])
+  await conductor.resumeQueue(lin)
+  await settled()
+  assert.equal(asked().at(-1), null)
+})
+
 test('a partner is busy from the first input to the last', async t => {
   const { lin, ming, say, begin, last, coordinator } = setup(t)
   const idle = []
@@ -347,12 +372,18 @@ test('a partner is busy from the first input to the last', async t => {
 })
 
 test('group tools come with the first group and go with the last', async t => {
-  const { conductor, lin, last, coordinator, group } = setup(t)
+  const { conductor, registry, lin, ming, last, coordinator, group } = setup(t)
   await conductor.send(lin, { text: '你好' })
   await settled()
   const names = () => last().spec.tools().map(tool => tool.name).filter(name => name.startsWith('group_'))
   assert.deepEqual(names(), ['group_wait', 'group_share_files'])
-  const before = last().refreshes ?? 0
+  let before = last().refreshes ?? 0
+  const xiao = registry.create({ name: '小满' }).id
+  coordinator.update(group.id, { members: [ming, xiao] })
+  assert.deepEqual([names(), last().refreshes], [[], before + 1])
+  coordinator.update(group.id, { members: [lin, ming] })
+  assert.deepEqual([names().length, last().refreshes], [2, before + 2])
+  before = last().refreshes
   coordinator.delete(group.id)
   assert.deepEqual(names(), [])
   assert.equal(last().refreshes, before + 1)

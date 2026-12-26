@@ -130,7 +130,7 @@ test('from a message in the group to the reply, the work, what it asks, its repo
 
 test('the partners and projects a group has change with the settings', async t => {
   const script = { judge: async () => '', speak: async () => '好' }
-  const { rpc, partners } = open(t, temporary(t), script)
+  const { rpc, partners, engine } = open(t, temporary(t), script)
   const [lin, ming, xiao] = await Promise.all(['林一', '周明澈', '小满'].map(async name => (await rpc('partners/create', { name })).id))
   const project = await rpc('projects/create', { name: '商城', partners: [lin] })
   const { id: groupId } = await rpc('groups/create', { name: '测试', members: [lin, ming, xiao], projectId: project.id })
@@ -145,18 +145,28 @@ test('the partners and projects a group has change with the settings', async t =
   await talk.until(event => event.type === 'read' && event.read.partnerId === ming && event.read.state === 'passed' && event.read.reason === '已暂停', 'a paused partner passing')
   await rpc('partners/pause', { partnerId: ming, paused: false })
   await talk.until(group(({ members }) => !members[1].resting), 'the return')
+  await rpc('groups/send', { groupId, clientId: 'm2', text: '@小满 在吗' })
+  await talk.until(says('好'), 'an answer')
+  const closed = []
+  for (const handle of engine.handles) handle.close = async () => { closed.push(handle.spec.partnerId) }
   await rpc('partners/delete', { partnerId: xiao })
   await talk.until(group(({ members }) => members.length === 2), 'the leaving')
+  assert.deepEqual(closed, [xiao])
+  await rpc('groups/send', { groupId, clientId: 'm3', text: '@周明澈 在吗' })
+  await until(() => engine.handles.some(handle => handle.spec.partnerId === ming), 'its session')
+  const [talker] = engine.handles.filter(handle => handle.spec.partnerId === ming)
+  talker.close = async () => { closed.push(ming) }
   await rpc('projects/delete', { projectId: project.id })
   await talk.until(group(({ projectId }) => projectId === null), 'the end of the project')
   await rpc('groups/avatar/upload', { groupId, mediaType: 'image/png', data: PIXEL })
   await talk.until(group(({ avatar }) => avatar.startsWith('upload:')), 'the picture')
   assert.equal((await rpc('groups/avatar', { groupId })).data, PIXEL)
-  assert.equal((await rpc('groups/search', { groupId, query: '在吗' })).messages.length, 1)
+  assert.equal((await rpc('groups/search', { groupId, query: '在吗' })).messages.length, 3)
   await assert.rejects(rpc('groups/work/stop', { groupId, workId: 'none' }), { code: 'not-found' })
   await assert.rejects(rpc('groups/send', { groupId: 'none', clientId: 'x', text: 'x' }), { code: 'not-found' })
   await assert.rejects(rpc('groups/open', { groupId, limit: 101 }), { code: 'bad-request' })
   await rpc('groups/delete', { groupId })
+  assert.deepEqual(closed, [xiao, ming])
   await talk.until(event => event.type === 'deleted', 'the end').catch(error => assert.equal(error.code, 'not-found'))
   assert.equal((await rpc('groups/list', {})).groups.length, 0)
   assert.equal(partners.registry.get(lin).name, '林一一')

@@ -27,6 +27,12 @@ export function createGroups({ registry, conductor, clock = systemClock, report 
   const presence = new PartnerPresence({ conductor })
   const coordinator = new GroupCoordinator({ store, voice, judge, work, presence, clock, limiter, report, timing })
   work.attach(coordinator)
+  // Whoever is no longer in a group keeps no session of it.
+  coordinator.observe((groupId, event) => {
+    if (!['group', 'deleted'].includes(event.type)) return
+    const members = new Set(event.group?.members.map(member => member.id))
+    voice.end(session => session.groupId === groupId && !members.has(session.partnerId))
+  })
   const feed = new PartnerFeed(coordinator)
   // Renamed, paused, brought back or given another face; or deleted.
   const stopObserving = conductor.observe((chatId, event) => { if (['profile', 'removed'].includes(event.type) && !coordinator.closed) coordinator.partnerChanged(chatId) })
