@@ -2,6 +2,7 @@
 import React, { useReducer, useRef, useState } from 'react'
 import { Button, ScrollArea, Tooltip } from '../../../packages/ui/index.jsx'
 import { QuestionCard } from '../conversation/Cards.mjs'
+import { ReplyFile } from '../conversation/ReplyFile.jsx'
 import { bareCommand, toolArguments, toolKind } from '../conversation/work-text.mjs'
 import { Face, Small } from './parts.jsx'
 
@@ -28,8 +29,8 @@ export function wantOf({ reason, toolName, call }) {
   return { want, what, aim, why: why === aim ? '' : why, outside }
 }
 
-/** @param {object} props `asks` as `asksOf` gives them; `groupRequest` asks about this group. */
-export function Waiting({ asks, t, act, request, groupRequest }) {
+/** @param {object} props `asks` as `asksOf` gives them; `groupRequest` asks about this group; `say(text, clientId)` says something in it; `act.fileAt(path)` says how a file that was handed in is found. */
+export function Waiting({ asks, t, act, request, groupRequest, say }) {
   // The one on show stays while others come and go around it, so nobody answers what they were not looking at.
   const shown = useRef({ id: null, index: 0 })
   const [, draw] = useReducer(count => count + 1, 0)
@@ -39,12 +40,12 @@ export function Waiting({ asks, t, act, request, groupRequest }) {
   const turnTo = index => { shown.current = { id: asks[index].id, index }; draw() }
   if (!ask) return null
   return <section className="pc-card gc-wait" aria-label={t.asks} key={ask.id}>
-    <Ask {...{ ask, t, act, request, groupRequest }}>{asks.length > 1 && <span className="gc-pager"><Small icon="chevronLeft" label={t.previousAsk} disabled={!index} onClick={() => turnTo(index - 1)} />
+    <Ask {...{ ask, t, act, request, groupRequest, say }}>{asks.length > 1 && <span className="gc-pager"><Small icon="chevronLeft" label={t.previousAsk} disabled={!index} onClick={() => turnTo(index - 1)} />
       <small>{index + 1}/{asks.length}</small><Small icon="chevronRight" label={t.nextAsk} disabled={index === asks.length - 1} onClick={() => turnTo(index + 1)} /></span>}</Ask>
   </section>
 }
 
-function Ask({ ask, t, act, request, groupRequest, children }) {
+function Ask({ ask, t, act, request, groupRequest, say, children }) {
   const [busy, setBusy] = useState(false)
   // What is wrong with the work, while the user says so.
   const [wrong, setWrong] = useState(null)
@@ -61,6 +62,12 @@ function Ask({ ask, t, act, request, groupRequest, children }) {
       setBusy(false)
     }
   }
+  // An answer that may not have arrived is the same message when it is tried again.
+  const answers = useRef(new Map())
+  const answerWith = option => settle(() => {
+    if (!answers.current.has(option)) answers.current.set(option, crypto.randomUUID())
+    return say(option, answers.current.get(option))
+  })
   const respond = answer => settle(() => request('partners/respond', { chatId, interactionId: interaction.id, answer }))
   const button = (label, run, variant) => <Button key={label} variant={variant} aria-disabled={busy || undefined} onClick={busy ? undefined : run}>{label}</Button>
   const name = ask.partnerId ? act.nameOf(ask.partnerId) : ''
@@ -79,6 +86,10 @@ function Ask({ ask, t, act, request, groupRequest, children }) {
     title = t.asksYou(name, question.question)
     body = question.detail && <p className="pc-card-text">{question.detail}</p>
     actions = question.options.map(({ label }) => button(label, () => respond({ answers: [{ id: question.id, selected: [label] }] })))
+  } else if (kind === 'led') {
+    // Without options it is answered in the composer below.
+    title = t.asksYou(name, task.ask.text)
+    actions = task.ask.options?.map(option => button(option, () => answerWith(option)))
   } else if (kind === 'question') {
     title = t.asksYou(name, work.title)
     body = <QuestionCard interaction={interaction} onAnswer={respond} />
@@ -94,10 +105,11 @@ function Ask({ ask, t, act, request, groupRequest, children }) {
       {row.goal && <p className="pc-card-text"><b>{t.goal}</b>{row.goal}</p>}</>
     actions = <>{button(t.reject, () => answer('refuse'))}{button(t.allowOnce, () => answer('once'), 'primary')}<Tooltip label={t.allowAlwaysWhy(name)}>{button(t.allowAlways, () => answer('always'))}</Tooltip></>
   } else if (kind === 'review') {
-    // A task inside the one of this conversation is named by its own words.
-    const own = task.ask.taskId === task.id, said = own && task.result?.text || task.ask.text
-    title = own ? t.finished(name, task.title) : t.finishedPart(name)
+    // Of a part of the task only what is asked is known, not what it came to.
+    const result = task.ask.taskId === task.id ? task.result : null, said = result?.text || task.ask.text
+    title = t.finished(name, task.ask.title)
     body = <>{said && <p className="pc-card-text">{said}</p>}
+      {result?.files?.length > 0 && <div className="gc-files">{result.files.map(file => <ReplyFile key={file.path} {...act.fileAt(file.path)} label={file.name} />)}</div>}
       {wrong !== null && <textarea className="pc-textarea" rows={2} autoFocus value={wrong} placeholder={t.whatIsWrong} aria-label={t.whatIsWrong} onChange={event => setWrong(event.target.value)}
         onKeyDown={event => {
           if (event.nativeEvent.isComposing || event.keyCode === 229 || event.key !== 'Escape') return
@@ -107,10 +119,10 @@ function Ask({ ask, t, act, request, groupRequest, children }) {
         }} />}</>
     actions = wrong === null ? <>{button(t.giveBack, () => setWrong(''))}{button(t.accept, () => settleTask('board/accept'), 'primary')}</>
       : <>{button(t.cancel, () => setWrong(null))}<Button variant="primary" disabled={!wrong.trim()} aria-disabled={busy || undefined} onClick={busy ? undefined : () => settleTask('board/return', { text: wrong.trim() })}>{t.giveBack}</Button></>
-  } else if (kind === 'returns') {
-    title = task.ask.taskId === task.id ? t.returned(task.title, task.returns) : t.returnedPart
+  } else if (kind === 'returns' || kind === 'interrupted') {
+    title = kind === 'returns' ? t.returned(task.ask.title, task.ask.returns) : t.broken(task.ask.title)
     body = task.ask.text && <p className="pc-card-text">{task.ask.text}</p>
-    actions = <>{button(t.drop, () => settleTask('board/drop'))}{button(t.carryOn, () => settleTask('board/carry-on'), 'primary')}</>
+    actions = <>{button(t.drop, () => settleTask('board/drop'))}{button(kind === 'returns' ? t.carryOn : t.goOnWith, () => settleTask('board/carry-on'), 'primary')}</>
   } else {
     title = t.held(name, work.title)
     body = <p className="pc-card-text">{t.holds[ask.held.reason] ?? t.holds.other}</p>
@@ -119,6 +131,6 @@ function Ask({ ask, t, act, request, groupRequest, children }) {
   return <>
     <header><span className="gc-asker">{(ask.partners ?? [ask.partnerId]).filter(Boolean).map(id => <Face key={id} id={id} />)}</span><h3 className="pc-card-title">{title}</h3>{children}</header>
     {body && <ScrollArea className="gc-ask"><div>{body}</div></ScrollArea>}
-    <div className="pc-card-actions">{work && <Button variant="ghost" className="gc-look" onClick={() => act.openWork(work)}>{t.look}</Button>}{actions}</div>
+    {(work || actions) && <div className="pc-card-actions">{work && <Button variant="ghost" className="gc-look" onClick={() => act.openWork(work)}>{t.look}</Button>}{actions}</div>}
   </>
 }

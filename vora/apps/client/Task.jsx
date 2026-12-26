@@ -13,8 +13,10 @@ import { strings } from './locale.mjs'
 import { CrewProvider, FromGroup } from './groups/parts.jsx'
 import { requestsOf, settlesOf } from './groups/state.mjs'
 import { Waiting } from './groups/Waiting.jsx'
+import { PlanCard } from './board/Plan.jsx'
 import { taskSession, initial } from './conversation/session.mjs'
 import { Attachments } from './conversation/Attachments.jsx'
+import { Gallery, ReplyContext } from './conversation/ReplyFile.jsx'
 import { PartnerSide, QuestionCard, QueuePanel, StoredImage } from './conversation/Cards.mjs'
 import { Branch } from './conversation/Branch.jsx'
 import { Actions } from './conversation/Actions.jsx'
@@ -205,6 +207,8 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
   const interaction = chat?.interactions.find(row => row.kind === 'approval')
   const subject = chat?.partner ?? chat?.task
   const asks = useMemo(() => [...requestsOf(chat?.requests), ...settlesOf(chat?.boardTask)], [chat?.requests, chat?.boardTask])
+  const lastSaid = chat?.messages.findLast(row => row.role === 'assistant')?.id
+  const asked = useMemo(() => ({ chatId: id, t, notify, revision: lastSaid }), [id, t, notify, lastSaid])
   // A partner with quick replies answers while its tasks go on, so neither they nor what they ask hold up the composer.
   const quick = Boolean(chat?.quick)
   const tasks = chat?.work ?? []
@@ -304,7 +308,7 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
     run('plan', false)
     input.current?.focus()
   }
-  const canSteer = live && !quick && !stop && !edit && chat.queue.steerable
+  const canSteer = live && !quick && !stop && !edit && !view.begins && chat.queue.steerable
   const steerFirst = canSteer && preferences.busyAction === 'steer'
   function send(alternate = false) {
     if (stop) return act('partners/interrupt')
@@ -394,8 +398,11 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
             </PartnerSide> : !preview && <aside id="approval" hidden />}
             {chat?.interactions.filter(row => row.kind !== 'approval').map(row =>
               <PartnerSide key={row.id}><QuestionCard interaction={row} onAnswer={answer => commands.current.respond(row, answer)} /></PartnerSide>)}
-            {asks.length > 0 && <PartnerSide><CrewProvider partners={roster.partners} avatars={avatars}>
-              <Waiting asks={asks} t={strings[lang].group} act={{ nameOf: id => roster.partners.find(row => row.id === id)?.name ?? name, report: commands.current.report }} request={call} />
+            {asks.length > 0 && <PartnerSide><CrewProvider partners={roster.partners} avatars={avatars}><ReplyContext.Provider value={asked}><Gallery>
+              <Waiting asks={asks} t={strings[lang].group} act={{ nameOf: id => roster.partners.find(row => row.id === id)?.name ?? name, report: commands.current.report, fileAt: href => ({ href, messageId: lastSaid }) }} request={call} />
+            </Gallery></ReplyContext.Provider></CrewProvider></PartnerSide>}
+            {chat?.taskPlan && <PartnerSide key={chat.taskPlan.id}><CrewProvider partners={roster.partners} avatars={avatars}>
+              <PlanCard plan={chat.taskPlan} t={strings[lang].board} request={call} report={error => commands.current.report(error)} notify={notify} />
             </CrewProvider></PartnerSide>}
           </div>
         </ScrollArea>
@@ -411,6 +418,8 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
           {paused && <div className="pc-composer-chip">{t.paused}<Button size="sm" onClick={() => store.resumePartner(id, (chat.partner ?? worker).id).then(() => run('refresh'))}>{t.resume}</Button></div>}
           {edit && <div className="pc-composer-chip"><span>{edit.phase === 'detached' ? t.detached : t.edit}</span>
             <Button size="sm" disabled={disabled} onClick={() => store.cancelEdit(id)}>{t.cancel}</Button></div>}
+          {view.begins && !edit && <div className="pc-composer-chip"><span>{strings[lang].board.begins(view.begins.title)}</span>
+            <Button size="sm" disabled={locked} onClick={() => run('detach')}>{strings[lang].board.detach}</Button></div>}
           {quote && <div className="pc-composer-chip"><span>{quote.text || t.image}</span>
             <Button size="sm" disabled={locked} onClick={() => modify({ quote: null })}>{t.remove}</Button></div>}
           <div className="task-feedback">

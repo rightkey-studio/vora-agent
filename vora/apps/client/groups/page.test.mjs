@@ -27,7 +27,7 @@ const { UIProvider } = await import('../../../packages/ui/index.jsx')
 const { strings } = await import('../locale.mjs')
 const { CrewProvider, GroupFace } = await import('./parts.jsx')
 const { Waiting, wantOf } = await import('./Waiting.jsx')
-const { Handed } = await import('./Handed.jsx')
+const { Answered, Handed } = await import('./Handed.jsx')
 const { fileFinder } = await import('./Attached.jsx')
 const { Members, Projects } = await import('./Choices.jsx')
 const { FacePicker, GLYPHS } = await import('./FacePicker.jsx')
@@ -247,7 +247,7 @@ test('every glyph and colour on offer has a name in both languages', () => {
   }
 })
 
-const settling = (ask, more) => ({ id: 'a', kind: ask.kind, partnerId: 'lin', task: { id: 't', title: '登录测完', returns: 3, result: { text: '可以上线' }, ask: { taskId: 't', text: '', ...ask }, ...more } })
+const settling = (ask, more) => ({ id: 'a', kind: ask.kind, partnerId: 'lin', task: { id: 't', title: '登录测完', result: { text: '可以上线' }, ask: { taskId: 't', title: '登录测完', returns: 3, text: '', ...ask }, ...more } })
 const deeds = { nameOf: id => id === 'lin' ? '林一' : '', openWork() {}, report() {} }
 const write = (node, value) => act(async () => {
   Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set.call(node, value)
@@ -306,8 +306,8 @@ test('a bug returned too often is dropped or goes on, also when it is one inside
   const sent = [], props = { t, act: deeds, request: async (...args) => { sent.push(args) } }
   const draw = await mount(context, h(Waiting, { ...props, asks: [settling({ kind: 'returns', text: '两边差 1 分钟' })] }))
   assert.equal(text('.gc-wait h3'), t.returned('登录测完', 3))
-  await draw(h(Waiting, { ...props, asks: [{ ...settling({ kind: 'returns', taskId: 'bug', text: '两边差 1 分钟' }), id: 'b' }] }))
-  assert.equal(text('.gc-wait h3'), t.returnedPart)
+  await draw(h(Waiting, { ...props, asks: [{ ...settling({ kind: 'returns', taskId: 'bug', title: '验证码一直转圈', text: '两边差 1 分钟' }), id: 'b' }] }))
+  assert.equal(text('.gc-wait h3'), t.returned('验证码一直转圈', 3))
   await act(async () => button(t.carryOn).click())
   await act(async () => button(t.drop).click())
   assert.deepEqual(sent, [['board/carry-on', { taskId: 'bug' }]])
@@ -317,4 +317,46 @@ test('what the user had said before is shown word for word, as theirs', async co
   await mount(context, h(Brief, { message: { id: 'm', groupId: 'g', content: { said: [{ id: 's1', text: '今天测完' }, { id: 's2', text: '先别改线上配置' }] } }, names: [], lang: 'zh', t }))
   assert.equal(document.querySelector('.gc-brief').getAttribute('aria-label'), t.briefed)
   assert.deepEqual([...document.querySelectorAll('.gc-brief .pc-user')].map(node => node.textContent), ['今天测完', '先别改线上配置'])
+})
+
+test('the answer to a wish for a group is one line, which leads to the group that was opened', async context => {
+  const opened = [], line = (state, groupId) => h(Answered, { lang: 'zh', onOpenGroup: id => opened.push(id), message: { seq: 1, content: { kind: 'group-answer', state, groupId, name: '登录测试', text: '给伙伴看的话' } } })
+  const draw = await mount(context, line('granted', 'g'))
+  assert.equal(text('.pc-divider'), t.answered.granted + '登录测试')
+  await act(async () => button('登录测试').click())
+  assert.deepEqual(opened, ['g'])
+  for (const state of ['refused', 'void']) {
+    await draw(line(state, null))
+    assert.equal(text('.pc-divider'), t.answered[state] + '登录测试')
+    assert.equal(document.querySelector('.pc-divider button'), null)
+  }
+})
+
+test('work that broke off says why, and goes on or is dropped', async context => {
+  const sent = []
+  await mount(context, h(Waiting, { asks: [settling({ kind: 'interrupted', text: '应用重启后没有接着做' })], t, act: deeds, request: async (...args) => { sent.push(args) } }))
+  assert.equal(text('.gc-wait h3'), t.broken('登录测完'))
+  assert.ok(text('.gc-wait').includes('应用重启后没有接着做'))
+  assert.ok(button(t.drop))
+  await act(async () => button(t.goOnWith).click())
+  assert.deepEqual(sent, [['board/carry-on', { taskId: 't' }]])
+})
+
+test('what the leader asks is answered with a press, said in the group once; without options there is nothing to press', async context => {
+  const said = [], reported = []
+  let refuse = true
+  const led = options => ({ ...settling({ kind: 'question', text: '今晚上线吗？', options }), kind: 'led' })
+  const props = { t, act: { ...deeds, report: error => reported.push(error) }, say: async (...args) => { said.push(args); if (refuse) throw Error('offline') } }
+  const draw = await mount(context, h(Waiting, { ...props, asks: [led(['上线', '再等一天'])] }))
+  assert.equal(text('.gc-wait h3'), t.asksYou('林一', '今晚上线吗？'))
+  await act(async () => { button('上线').click() })
+  assert.equal(reported.length, 1)
+  refuse = false
+  await act(async () => { button('上线').click(); button('上线').click() })
+  await act(async () => button('再等一天').click())
+  assert.deepEqual(said.map(([words]) => words), ['上线', '上线'])
+  assert.equal(said[0][1], said[1][1], 'tried again it is the same message')
+  await draw(h(Waiting, { ...props, asks: [{ ...led(), id: 'b' }] }))
+  assert.equal(text('.gc-wait h3'), t.asksYou('林一', '今晚上线吗？'))
+  assert.equal(document.querySelector('.pc-card-actions'), null)
 })

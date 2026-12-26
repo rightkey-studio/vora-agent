@@ -162,6 +162,11 @@ function Chat({ groupId, visible, compact, lang, notify, workspaceOpen, onVisit,
       },
       wrong: (messageId, partnerId, wrong) => void session.current.request('groups/read/wrong', { messageId, partnerId, wrong }).then(session.current.marked, report),
       roomy,
+      // Files are opened from the message that brought them.
+      fileAt(path) {
+        const message = messages.current.findLast(row => row.content.files?.some(file => file.path === path))
+        return { href: path, file: message ? fileOf(message.id, path) : null }
+      },
       openWork: work => now.current.onOpenChat(chatOf(work)),
       openBeside: work => now.current.onOpenBeside(chatOf(work), { name: chatName(work), partner: crew.get(work.partnerId) }),
       openWindow: work => now.current.onOpenWindow(chatOf(work), chatName(work)),
@@ -285,7 +290,7 @@ function Chat({ groupId, visible, compact, lang, notify, workspaceOpen, onVisit,
               : <Line key={row.key} by={row.by} message={row.message} typing={row.typing} from={row.from} first={row.first} work={row.work} quoteId={row.quote?.id} quoted={row.quote?.message} wait={group.waitMinutes} {...{ plugins, t, act }} />)}
           </div></ScrollArea>}
         <div className="gc-dock task-dock" onKeyDownCapture={event => { if (event.target === input.current) keys(event) }}>
-          <Waiting {...{ asks, t, act }} request={(op, payload) => window.vora.request(op, payload)} groupRequest={(...args) => session.current.request(...args)} />
+          <Waiting {...{ asks, t, act }} request={(op, payload) => window.vora.request(op, payload)} groupRequest={(...args) => session.current.request(...args)} say={(...args) => session.current.say(...args)} />
           <div className="gc-entry">
             {word && <Mentions key={input.current ? 'on' : 'off'} {...{ at, choose, t }} rows={word.rows} field={input.current} />}
             {quote && <div className="pc-composer-chip"><span>{quote.text || t.image}</span><Button size="icon" variant="ghost" aria-label={t.remove} disabled={sending} onClick={() => session.current.modify({ quote: null })}><Icon name="close" size={12} /></Button></div>}

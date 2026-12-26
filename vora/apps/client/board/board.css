@@ -1,0 +1,117 @@
+/* 任务看板 (DESIGN.md §7.8): columns where there is room, the same groups under each other where there is not. */
+.tb-beside { display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:48px minmax(0,1fr); height:100% }
+.tb-bar { display:flex; align-items:center; gap:8px; min-width:0; padding:0 8px 0 12px }
+.tb-bar > #board-lead { flex:none; color:var(--vora-muted); font-weight:400 }
+.tb-pick.vora-button { gap:4px; min-width:0; max-width:200px; color:var(--vora-muted); font-weight:400 }
+.tb-pick > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.tb-search.vora-input { flex:0 1 160px; min-width:72px; height:28px; min-height:28px; margin-left:auto }
+
+.tb-room { height:100%; overflow:auto; overscroll-behavior:contain; container-type:inline-size; scrollbar-width:none }
+.tb-columns { position:relative; display:flex; flex-direction:column; gap:20px; padding:16px 12px 56px }
+.tb-beside .tb-columns { padding-top:4px }
+.tb-columns ul { display:grid; grid-template-columns:minmax(0,1fr); align-content:start; gap:8px; margin:0; padding:0; list-style:none }
+.tb-columns h2 { display:flex; align-items:center; gap:6px; min-height:28px; margin:0 0 6px; padding:0 0 0 4px; color:var(--vora-muted); font-size:var(--vora-text); font-weight:500 }
+.tb-columns h2 small { font-size:var(--vora-caption); font-weight:400; font-variant-numeric:tabular-nums }
+.tb-columns h2 .vora-button { width:28px; height:28px; min-height:28px; margin-left:auto; color:var(--vora-muted) }
+.tb-columns [data-column=confirm] > h2 { color:var(--vora-ink) }
+.tb-columns [data-column=done]:not([data-open]) > ul, .tb-columns [data-empty] { display:none }
+.tb-columns [data-column] { min-width:0; border-radius:var(--vora-radius-input); transition:opacity var(--vora-duration-feedback) }
+.tb-columns [data-allowed=false] { opacity:.4 }
+.tb-fold { display:inline-flex; align-items:center; gap:6px; padding:0; border:0; background:none; color:inherit; font:inherit; cursor:pointer }
+.tb-fold svg { transition:rotate var(--vora-duration-feedback) }
+.tb-fold[aria-expanded=true] svg { rotate:90deg }
+@container (min-width:620px) {
+  .tb-columns, .tb-beside .tb-columns { --columns:2; display:grid; grid-template-columns:repeat(var(--columns),minmax(0,1fr)); grid-template-rows:1fr auto; gap:20px 16px; min-height:100%; padding:16px 20px 56px }
+  .tb-columns[data-waits] { --columns:3 }
+  .tb-columns [data-column=done] { grid-column:1/-1 }
+  .tb-columns [data-column=done] > ul { grid-template-columns:repeat(var(--columns),minmax(0,1fr)); gap:8px 16px }
+  .tb-columns [data-empty]:not([data-column=done]) { display:block }
+}
+@container (min-width:960px) {
+  .tb-columns, .tb-beside .tb-columns { --columns:3; grid-template-rows:1fr }
+  .tb-columns[data-waits] { --columns:4 }
+  .tb-columns [data-column=done], .tb-columns [data-empty][data-column=done] { display:block; grid-column:auto }
+  .tb-columns [data-column=done] > ul, .tb-columns [data-column=done]:not([data-open]) > ul { display:grid; grid-template-columns:minmax(0,1fr) }
+  .tb-fold { pointer-events:none }
+  .tb-fold svg { display:none }
+}
+
+.tb-card { position:relative; display:grid; grid-template-columns:minmax(0,1fr); gap:10px; padding:12px; border-radius:12px; background:var(--vora-surface); box-shadow:inset 0 0 0 1px var(--vora-edge-card); user-select:none; -webkit-user-select:none }
+.tb-card:is(:has(> .tb-cover:hover),:has([data-state=open])) { background:var(--vora-control) }
+.tb-card[aria-current] { background:var(--vora-control); box-shadow:inset 0 0 0 1px var(--vora-line-strong) }
+.tb-card[data-held] { opacity:.35 }
+/* The whole card is one button; what is drawn over it lets the press through, except its own controls. */
+.tb-card > :not(button,.tb-more,.tb-parts) { position:relative; pointer-events:none }
+.tb-now > :is(button,.tb-faces) { pointer-events:auto }
+.tb-cover { position:absolute; inset:0; padding:0; border:0; border-radius:inherit; background:none; cursor:pointer }
+.tb-title { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; margin:0; padding-right:20px; overflow:hidden; font-size:var(--vora-body); font-weight:500; line-height:1.45; overflow-wrap:anywhere; text-wrap:pretty }
+.tb-title svg { display:inline-block; margin-left:6px; vertical-align:-2px; color:var(--vora-muted) }
+[data-state=done] > .tb-title { color:var(--vora-muted); font-weight:400 }
+.tb-now { display:flex; align-items:center; gap:8px; min-width:0; min-height:20px; color:var(--vora-muted); font-size:var(--vora-caption) }
+.tb-say { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+[data-column=confirm] .tb-say { color:var(--vora-ink) }
+.dshp-assistant-avatar:is(.tb-card *,.tb-plan *,.tb-item-face *) { flex:none; display:grid; place-items:center; width:20px; height:20px; border-radius:50%; overflow:hidden; background-color:var(--vora-control) }
+.dshp-assistant-avatar.tb-me { box-shadow:inset 0 0 0 1px var(--vora-line-strong); color:var(--vora-muted); font-size:11px; font-weight:600; line-height:1 }
+.tb-item-face { display:grid }
+.tb-faces { flex:none; display:flex }
+.tb-faces > * + * { margin-left:-6px }
+.tb-faces > .dshp-assistant-avatar { box-shadow:0 0 0 2px var(--vora-surface) }
+.tb-count { flex:none; display:flex; align-items:center; gap:2px; height:24px; margin:-2px -6px -2px 0; padding:0 6px; border:0; border-radius:6px; background:none; color:var(--vora-muted); font:inherit; font-variant-numeric:tabular-nums; cursor:pointer }
+.tb-count:hover { background:var(--vora-hover); color:var(--vora-ink) }
+.tb-count svg { transition:rotate var(--vora-duration-feedback) }
+.tb-count[aria-expanded=true] svg { rotate:180deg }
+.tb-more { position:absolute; top:7px; right:6px; opacity:0 }
+.tb-more .vora-button { width:28px; height:28px; min-height:28px }
+.tb-card:is(:hover,:has(:focus-visible),:has([data-state=open])) .tb-more { opacity:1 }
+@media (hover:none) { .tb-more { opacity:1 } }
+.tb-tick { flex:none; display:grid; margin:-6px -4px -6px -6px; padding:8px; border:0; border-radius:50%; background:none; cursor:pointer }
+.tb-tick:hover .wb-glyph-ring { stroke:var(--vora-ink) }
+
+.tb-columns .tb-parts { position:relative; gap:2px; margin:0 -6px -6px; padding-top:6px; animation:vora-fade var(--vora-panel-in) }
+.tb-parts button { display:flex; align-items:center; gap:8px; width:100%; height:32px; padding:0 6px; border:0; border-radius:8px; background:none; color:inherit; font:inherit; font-size:var(--vora-text); text-align:left; cursor:pointer }
+.tb-parts button > :nth-child(2) { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.tb-parts button > .dshp-assistant-avatar { margin-left:auto }
+.tb-parts button > svg:not(.wb-glyph) { flex:none; color:var(--vora-muted) }
+.tb-parts button:hover, .tb-parts [aria-current] button { background:var(--vora-hover) }
+.tb-parts [data-state=done] { color:var(--vora-muted) }
+
+/* The shapes of §6.14. */
+.tb-card .wb-glyph { display:block; flex:none; overflow:visible }
+.tb-card .wb-glyph-ring { fill:none; stroke:var(--vora-faint); stroke-width:1.5 }
+.tb-card .wb-glyph-fill { fill:var(--vora-primary) }
+.tb-card .wb-glyph-check { fill:none; stroke:var(--vora-on-primary); stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round }
+.tb-card [data-state-glyph=doing] .wb-glyph-ring { stroke:var(--vora-ink) }
+.tb-card [data-state-glyph=doing] .wb-glyph-fill { fill:var(--vora-ink) }
+.tb-card .wb-glyph-dashed { stroke:var(--vora-warning); stroke-dasharray:2.4 2.2 }
+.tb-card [data-state-glyph=dropped] .wb-glyph-fill { fill:var(--vora-faint) }
+.tb-parts [data-state-glyph=done] { opacity:.45 }
+
+.tb-ghost { position:fixed; z-index:var(--vora-z-float); top:0; left:0; margin:0; list-style:none; pointer-events:none; background:var(--vora-elevate); box-shadow:0 0 0 1px var(--vora-edge-float),var(--vora-shadow) }
+.tb-note .vora-input { width:100%; height:44px; border-radius:12px }
+.tb-hint { padding:4px; color:var(--vora-muted); font-size:var(--vora-text); line-height:1.5; text-wrap:pretty }
+.tb-rest.vora-button { width:100%; color:var(--vora-muted); font-weight:400 }
+.tb-none { margin:20vh 16px 0; color:var(--vora-muted); text-align:center }
+.tb-notice { display:flex; align-items:center; gap:8px }
+
+/* 对话里的计划卡片。 */
+.tb-plan ul { display:grid; gap:2px; margin:-4px -8px 0; padding:0; list-style:none }
+.tb-plan li { display:flex; align-items:center; min-width:0; min-height:36px }
+.tb-check { flex:1; display:flex; align-items:center; gap:10px; min-width:0; min-height:36px; padding:0 8px; border:0; border-radius:8px; background:none; color:var(--vora-muted); font:inherit; font-size:var(--vora-body); text-align:left; cursor:pointer }
+.tb-check > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.tb-check > small { flex:none; color:var(--vora-faint); font-size:var(--vora-caption) }
+.tb-check[aria-checked=true] { color:var(--vora-ink) }
+.tb-check > i { flex:none; display:grid; place-items:center; width:18px; height:18px; border:1.5px solid var(--vora-line-strong); border-radius:6px; color:var(--vora-on-primary) }
+.tb-check[aria-checked=true] > i { border-color:var(--vora-primary); background:var(--vora-primary) }
+.tb-who.vora-button { flex:none; gap:6px; color:var(--vora-muted); font-weight:400 }
+@media (prefers-reduced-motion:reduce) { .tb-columns :is(ul,svg,section) { animation:none; transition:none } }
+:root[data-motion=reduced] .tb-columns :is(ul,svg,section) { animation:none; transition:none }
+
+/* The conversation in the small window over a leading board is the page's own, so it is moved by its own heading. */
+.task-holder.preview-window { position:absolute; animation:preview-in var(--vora-panel-in) }
+.task-holder.preview-window .task-heading { cursor:grab; user-select:none; -webkit-user-select:none; touch-action:none }
+.task-holder.preview-window .task-heading:active { cursor:grabbing }
+.task-holder.preview-window { --vora-win-caption:0px }
+/* Beside or over the board the heading is clear of the navigation button, and one more button stands at its end. */
+:root .app-shell .task-holder[data-board] .task-heading { margin-left:0; padding-left:16px }
+:root .task-holder[data-board] > .panel-tools { right:calc(8px + var(--vora-win-caption,0px)) }
+:root[data-turn] .task-holder.preview-window { view-transition-name:page }

@@ -1,6 +1,7 @@
 /** One editor serves the full page and side panel. Reads commit only in the current conversation. */
 import { createChatStore } from '../../../packages/partners/ui/chat-store.js'
 import { ApiError } from '../../../packages/client-api/index.mjs'
+import { beginsOf, setBegins } from '../board/begin.mjs'
 
 export const initial = { connection: 'connecting', text: '', chat: null, ready: false, status: '', opened: 0 }
 export function rosterChanged() { window.dispatchEvent(new Event('vora:roster-change')) }
@@ -89,7 +90,7 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
   })
   function update(change) {
     if (disposed) return
-    view = { ...view, ...change, store, draft: store.draft(chatId), notice: store.get(chatId).notice }
+    view = { ...view, ...change, store, draft: store.draft(chatId), notice: store.get(chatId).notice, begins: beginsOf(chatId) }
     render(view)
   }
   store.subscribe(() => update({}))
@@ -196,6 +197,7 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
     localStorage.removeItem('pending:' + chatId)
     if (outcome !== 'unknown' && pending) {
       clearExtras()
+      setBegins(chatId, null)
       await save('')
       if (!current(turn)) return
     }
@@ -320,18 +322,20 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
     const turn = generation
     const id = chatId
     const clientId = crypto.randomUUID()
+    const begins = beginsOf(id)
     update({ sending: true })
     try {
       await save(view.text)
       if (!current(turn)) return
       localStorage.setItem('lastSend:' + id, clientId)
       localStorage.setItem('pending:' + id, clientId)
-      await request(steer ? 'partners/steer' : 'partners/send', { chatId: id, clientId, text: view.text,
+      await request(steer ? 'partners/steer' : 'partners/send', { chatId: id, clientId, text: view.text, ...(begins ? { taskId: begins.taskId } : {}),
         ...(files.length ? { files: files.map(withoutMeta) } : {}),
         ...(images.length ? { images: images.map(withoutMeta) } : {}),
         ...(quote ? { quote: { messageId: quote.messageId } } : {}) })
       if (!current(turn)) return
       localStorage.removeItem('pending:' + id)
+      setBegins(id, null)
       clearExtras()
       update({ status: '' })
       await save('')
@@ -427,6 +431,13 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
     catch (error) { report(error); scheduleRefresh() }
     finally { answering.delete(interaction.id) }
   }
+  /** The words in the composer no longer begin a task; those it brought go with it unless they were changed. */
+  function detach() {
+    const begins = beginsOf(chatId)
+    setBegins(chatId, null)
+    if (begins && view.text === begins.text) return save('')
+    update({})
+  }
   function modify(change) { store.updateDraft(chatId, value => ({ ...value, ...change })) }
   let reading = Promise.resolve()
   function attach(files) {
@@ -460,15 +471,19 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
     const state = await request('host/status', {})
     if (current(turn)) await connect(state)
   }
+  // The board wrote a task into the composer.
+  const written = event => { if (event.detail === chatId) void seen().then(() => update({})).catch(report) }
+  const page = window
+  page.addEventListener?.('vora:draft', written)
   void reload().catch(report)
   return {
     get chatId() { return chatId },
-    partnerRequest, save, type, suggest, send, reload, followDefault, act, assign, continueInNew, compact, plan, planFor, startPlan, retry, change, query, seen, report, attach, refresh, modify, older, jump, respond,
+    partnerRequest, save, detach, type, suggest, send, reload, followDefault, act, assign, continueInNew, compact, plan, planFor, startPlan, retry, change, query, seen, report, attach, refresh, modify, older, jump, respond,
     beginDrop() { dropTurn = generation },
     dispose() {
       const { images, files, quote, edit } = store.draft(chatId)
       if (!edit && (images.length || files.length || quote)) leftOver.set(chatId, { images, files, quote })
-      disposed = true; unsubscribe(); clearTimeout(queuedRefresh); store.dispose()
+      disposed = true; unsubscribe(); page.removeEventListener?.('vora:draft', written); clearTimeout(queuedRefresh); store.dispose()
     },
   }
 }

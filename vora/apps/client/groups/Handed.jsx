@@ -33,3 +33,10 @@ export function Handed({ message, partners, lang, onOpenGroup }) {
         {row.content.text && <div className="pc-user-text"><SentText text={row.content.text} lang={lang} draw={text => <Words {...{ text, names }} />} /></div>}<Attached message={row} /></article></div>)}
   </ReplyContext.Provider>
 }
+
+/** What became of a partner's wish to open a group: the user's answer, or that nothing is left to answer. */
+export function Answered({ message, lang, onOpenGroup }) {
+  const { state, groupId, name } = message.content
+  return <div className="pc-divider" role="separator" data-seq={message.seq}><span>{strings[lang].group.answered[state]}{state === 'granted' && groupId
+    ? <button type="button" className="gc-from" onClick={() => onOpenGroup(groupId)}>{name}</button> : name}</span></div>
+}

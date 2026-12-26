@@ -118,9 +118,16 @@ export const isBusy = state => state.messages.some(row => row.reads?.some(read =
 /** Partners who ask to open a group, or to bring others into one. */
 export const requestsOf = requests => (requests ?? []).map(row => ({ id: 'request:' + row.id, kind: 'request', partnerId: row.partnerId, asked: row }))
 
-/** What a task came back for: a look at what was made, or a bug returned too often. Whatever else a task waits for has a card of its own. */
-export const settlesOf = task => ['review', 'returns'].includes(task?.ask?.kind)
-  ? [{ id: ['task', task.ask.taskId, task.ask.kind].join(':'), kind: task.ask.kind, partnerId: task.owner?.id ?? null, task }] : []
+/**
+ * What a task came back for: a look at what was made, one returned too often, or one that broke off. Whatever else a task
+ * waits for has a card of its own. It may be about a part of the task, whose owner is not told.
+ */
+export const settlesOf = task => ['review', 'returns', 'interrupted'].includes(task?.ask?.kind)
+  ? [{ id: ['task', task.ask.taskId, task.ask.kind].join(':'), kind: task.ask.kind, partnerId: task.ask.taskId === task.id ? task.owner?.id ?? null : null, task }] : []
+
+/** What whoever leads the group asks the user about its task. A part that asks something has a card of its own already. */
+const ledTo = ({ task }) => task?.ask?.kind === 'question' && task.ask.taskId === task.id
+  ? [{ id: ['task', task.id, 'question', task.ask.text].join(':'), kind: 'led', partnerId: task.owner?.id ?? null, task }] : []
 
 /** What waits for the user, oldest work first. A question of one choice is answered by a button. */
 export function asksOf(state) {
@@ -140,7 +147,7 @@ export function asksOf(state) {
     asks.push(...requestsOf(attention.requests).map(row => ({ ...row, work })))
     if (attention.held) ask('held', 'held', { held: attention.held })
   }
-  asks.push(...settlesOf(state.task))
+  asks.push(...settlesOf(state.task), ...ledTo(state))
   if (state.asking) asks.push({ id: 'asking', kind: 'asking', partners: state.asking.partners, count: state.asking.count })
   return asks
 }

@@ -68,23 +68,27 @@ function fit(box, room) {
   return { width, height, left: between(EDGE, box.left, room.clientWidth - width - EDGE), top: between(EDGE, box.top, room.clientHeight - height - EDGE) }
 }
 
-/** The small window. It has a size from the start: content that fits has no scroll position to keep. It is moved by its top and sized by its corner, and never leaves the app. */
-export function PreviewWindow({ chatId, label, close }) {
-  const node = useRef(null)
+/**
+ * Makes `node` the small window while `on`. It has a size from the start: content that fits has no scroll position to keep. It is moved by its top and sized by its corner, and never leaves what it is placed in.
+ * @param {{ current: HTMLElement | null }} node Holds a `.preview-corner`.
+ * @param {{ on?: boolean, close: () => void }} options
+ * @returns {object | undefined} Its place, as a style.
+ */
+export function useWindow(node, { on = true, close }) {
   const [box, setBox] = useState(null)
   const now = useRef({})
   now.current = { box, close }
   useLayoutEffect(() => {
+    if (!on) return
     const room = node.current.offsetParent
     setBox(fit({ ...SIZE, height: Math.min(SIZE.height, room.clientHeight - BAND - DOCK), left: room.clientWidth - SIZE.width - RIGHT, top: BAND }, room))
     const watch = new ResizeObserver(() => setBox(old => old && fit(old, room)))
     watch.observe(room)
-    return () => watch.disconnect()
-  }, [])
-  const placed = Boolean(box)
-  useEffect(() => { if (placed) node.current.focus({ preventScroll: true }) }, [chatId, placed])
+    return () => { watch.disconnect(); setBox(null) }
+  }, [on])
   // What is drawn in the seat belongs to the shell in React's tree, so its events are heard on the element.
   useEffect(() => {
+    if (!on) return
     const frame = node.current, room = frame.offsetParent
     function press(event) {
       const corner = event.target.closest('.preview-corner')
@@ -108,8 +112,16 @@ export function PreviewWindow({ chatId, label, close }) {
     frame.addEventListener('pointerdown', press)
     frame.addEventListener('keydown', key)
     return () => { frame.removeEventListener('pointerdown', press); frame.removeEventListener('keydown', key) }
-  }, [])
-  return <section ref={node} className="preview-window" role="dialog" tabIndex={-1} aria-label={label} style={box ?? { ...SIZE, visibility: 'hidden' }}>
+  }, [on])
+  return on ? box ?? { ...SIZE, visibility: 'hidden' } : undefined
+}
+
+/** One conversation in the small window over the app. */
+export function PreviewWindow({ chatId, label, close }) {
+  const node = useRef(null)
+  const style = useWindow(node, { close }), placed = style.visibility !== 'hidden'
+  useEffect(() => { if (placed) node.current.focus({ preventScroll: true }) }, [chatId, placed])
+  return <section ref={node} className="preview-window" role="dialog" tabIndex={-1} aria-label={label} style={style}>
     <PreviewSlot chatId={chatId} place="window" visible onLost={close} />
     <i className="preview-corner" aria-hidden="true" />
   </section>

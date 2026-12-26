@@ -196,6 +196,11 @@ export function groupSession(groupId, render) {
       update({ status: refused ? error.message : 'undelivered' })
     } finally { update({ sending: false }) }
   }
+  /** Says something in the group by a button; what stands in the composer stays there. The same `clientId` is the same message. */
+  async function say(text, clientId) {
+    const { message } = await request('groups/send', { clientId, text })
+    if (!disposed) show(applyEvent(view.state, { type: 'message', message }))
+  }
   function attach(chosen) {
     reading = reading.then(async () => {
       for (const file of chosen) {
@@ -212,7 +217,7 @@ export function groupSession(groupId, render) {
   render(view)
   void reload()
   return {
-    request, send, attach, older, reach, reload, gone,
+    request, send, say, attach, older, reach, reload, gone,
     save: text => write({ text }),
     modify: write,
     /** What `groups/update` answers, before its event does. */
