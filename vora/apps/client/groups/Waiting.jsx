@@ -1,6 +1,6 @@
-/** What waits for the user, above the composer: one at a time, whoever asked. */
+/** What waits for the user, one at a time, whoever asked: above a group's composer, or at the end of a conversation. */
 import React, { useReducer, useRef, useState } from 'react'
-import { Button, ScrollArea } from '../../../packages/ui/index.jsx'
+import { Button, ScrollArea, Tooltip } from '../../../packages/ui/index.jsx'
 import { QuestionCard } from '../conversation/Cards.mjs'
 import { bareCommand, toolArguments, toolKind } from '../conversation/work-text.mjs'
 import { Face, Small } from './parts.jsx'
@@ -46,18 +46,25 @@ export function Waiting({ asks, t, act, request, groupRequest }) {
 
 function Ask({ ask, t, act, request, groupRequest, children }) {
   const [busy, setBusy] = useState(false)
-  const { kind, work, chatId, interaction } = ask
+  // What is wrong with the work, while the user says so.
+  const [wrong, setWrong] = useState(null)
+  const { kind, work, chatId, interaction, task } = ask
   // Answered it stays as it is until the group says it is settled, so it cannot be answered twice.
+  const settling = useRef(false)
   const settle = async run => {
+    if (settling.current) return
+    settling.current = true
     setBusy(true)
     try { await run() } catch (error) {
       act.report(error)
+      settling.current = false
       setBusy(false)
     }
   }
   const respond = answer => settle(() => request('partners/respond', { chatId, interactionId: interaction.id, answer }))
   const button = (label, run, variant) => <Button key={label} variant={variant} aria-disabled={busy || undefined} onClick={busy ? undefined : run}>{label}</Button>
-  const name = kind === 'asking' ? '' : act.nameOf(ask.partnerId)
+  const name = ask.partnerId ? act.nameOf(ask.partnerId) : ''
+  const settleTask = (op, more) => settle(() => request(op, { taskId: task.ask.taskId, ...more }))
   let title, body = null, actions
   if (kind === 'asking') {
     title = t.talked(ask.partners.map(id => act.nameOf(id)), ask.count)
@@ -79,13 +86,38 @@ function Ask({ ask, t, act, request, groupRequest, children }) {
     title = t.plans(name, ask.plan.title)
     body = ask.plan.summary && <p className="pc-card-text">{ask.plan.summary}</p>
     actions = button(t.start, () => settle(() => request('partners/plan/start', { chatId, planId: ask.plan.id })), 'primary')
+  } else if (kind === 'request') {
+    const { asked: row } = ask, answer = decision => settle(() => request('partners/group-request/answer', { requestId: row.id, decision }))
+    title = row.groupId ? t.asksToAdd(name, row.name) : t.asksToOpen(name, row.name)
+    body = <>{row.reason && <p className="pc-card-text">{row.reason}</p>}
+      <ul className="gc-called">{row.members.map(member => <li key={member.id}><Face id={member.id} /><b>{member.name}</b><span>{member.duty}</span></li>)}</ul>
+      {row.goal && <p className="pc-card-text"><b>{t.goal}</b>{row.goal}</p>}</>
+    actions = <>{button(t.reject, () => answer('refuse'))}{button(t.allowOnce, () => answer('once'), 'primary')}<Tooltip label={t.allowAlwaysWhy(name)}>{button(t.allowAlways, () => answer('always'))}</Tooltip></>
+  } else if (kind === 'review') {
+    // A task inside the one of this conversation is named by its own words.
+    const own = task.ask.taskId === task.id, said = own && task.result?.text || task.ask.text
+    title = own ? t.finished(name, task.title) : t.finishedPart(name)
+    body = <>{said && <p className="pc-card-text">{said}</p>}
+      {wrong !== null && <textarea className="pc-textarea" rows={2} autoFocus value={wrong} placeholder={t.whatIsWrong} aria-label={t.whatIsWrong} onChange={event => setWrong(event.target.value)}
+        onKeyDown={event => {
+          if (event.nativeEvent.isComposing || event.keyCode === 229 || event.key !== 'Escape') return
+          event.preventDefault()
+          event.stopPropagation()
+          setWrong(null)
+        }} />}</>
+    actions = wrong === null ? <>{button(t.giveBack, () => setWrong(''))}{button(t.accept, () => settleTask('board/accept'), 'primary')}</>
+      : <>{button(t.cancel, () => setWrong(null))}<Button variant="primary" disabled={!wrong.trim()} aria-disabled={busy || undefined} onClick={busy ? undefined : () => settleTask('board/return', { text: wrong.trim() })}>{t.giveBack}</Button></>
+  } else if (kind === 'returns') {
+    title = task.ask.taskId === task.id ? t.returned(task.title, task.returns) : t.returnedPart
+    body = task.ask.text && <p className="pc-card-text">{task.ask.text}</p>
+    actions = <>{button(t.drop, () => settleTask('board/drop'))}{button(t.carryOn, () => settleTask('board/carry-on'), 'primary')}</>
   } else {
     title = t.held(name, work.title)
     body = <p className="pc-card-text">{t.holds[ask.held.reason] ?? t.holds.other}</p>
     actions = button(t.resume, () => settle(() => request('partners/queue/resume', { chatId })), 'primary')
   }
   return <>
-    <header><span className="gc-asker">{(ask.partners ?? [ask.partnerId]).map(id => <Face key={id} id={id} />)}</span><h3 className="pc-card-title">{title}</h3>{children}</header>
+    <header><span className="gc-asker">{(ask.partners ?? [ask.partnerId]).filter(Boolean).map(id => <Face key={id} id={id} />)}</span><h3 className="pc-card-title">{title}</h3>{children}</header>
     {body && <ScrollArea className="gc-ask"><div>{body}</div></ScrollArea>}
     <div className="pc-card-actions">{work && <Button variant="ghost" className="gc-look" onClick={() => act.openWork(work)}>{t.look}</Button>}{actions}</div>
   </>

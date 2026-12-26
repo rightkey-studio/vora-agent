@@ -2,7 +2,7 @@ import { useGeneral } from './general/index.jsx'
 import { useGateClear } from './gate.mjs'
 import { nativeMenuShortcut, shortcutLabel } from './general/preferences.mjs'
 import { Examples, modelSession } from './account/index.jsx'
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Button, ClippedText, Composer, Menu, ScrollArea, Tooltip, WorkingLamp } from '../../packages/ui/index.jsx'
 import { Icon } from '../../packages/icons/index.jsx'
@@ -10,7 +10,9 @@ import { AddPicker, ModelControls, SuggestingInput, commandOf, engineName, planR
 import { AvatarCache, PartnerAvatar, createAvatarCache } from '../../packages/partners/ui/avatars.js'
 import { PortalContainer, TooltipProvider } from '../../packages/partners/ui/controls.js'
 import { strings } from './locale.mjs'
-import { FromGroup } from './groups/parts.jsx'
+import { CrewProvider, FromGroup } from './groups/parts.jsx'
+import { requestsOf, settlesOf } from './groups/state.mjs'
+import { Waiting } from './groups/Waiting.jsx'
 import { taskSession, initial } from './conversation/session.mjs'
 import { Attachments } from './conversation/Attachments.jsx'
 import { PartnerSide, QuestionCard, QueuePanel, StoredImage } from './conversation/Cards.mjs'
@@ -202,6 +204,7 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
   const text = edit ? view.draft.text : view.text
   const interaction = chat?.interactions.find(row => row.kind === 'approval')
   const subject = chat?.partner ?? chat?.task
+  const asks = useMemo(() => [...requestsOf(chat?.requests), ...settlesOf(chat?.boardTask)], [chat?.requests, chat?.boardTask])
   // A partner with quick replies answers while its tasks go on, so neither they nor what they ask hold up the composer.
   const quick = Boolean(chat?.quick)
   const tasks = chat?.work ?? []
@@ -222,7 +225,7 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
   const plan = chat ? openPlan(chat.messages, chat.queue.starting?.planId) : null
   // What the user may say next, once the last round is answered and nothing is in the composer.
   const answered = chat?.messages.at(-1)?.seq
-  const suggestible = Boolean(preferences.suggestions && visible && answered && empty && !quote && !edit && !live && !tasks.length && !planning && !locked && !paused && !engineOff)
+  const suggestible = Boolean(preferences.suggestions && visible && answered && empty && !quote && !edit && !live && !tasks.length && !asks.length && !planning && !locked && !paused && !engineOff)
   const suggestion = suggestible && view.suggestion?.revision === answered ? view.suggestion.text : null
   useEffect(() => {
     if (suggestible) void commands.current.suggest().catch(() => { /* No suggestion then. */ })
@@ -340,7 +343,7 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
         if (event.nativeEvent.isTrusted && event.dataTransfer.files.length && !locked) commands.current.beginDrop()
       }}
       data-task={chat?.task?.id} data-crew={Boolean(worker || chat?.task && chat.messages.some(row => row.content?.reason === 'partner-change'))} data-partner={chat?.partner?.id} aria-label={t.messages}>
-      {preview ? <PreviewHeading {...{ preview, title, lang }} partner={chat?.partner ?? worker} name={chat?.partner ? '' : worker?.name} waits={Boolean(chat?.interactions.length)} live={live || tasks.length > 0} /> : <header className="task-heading">
+      {preview ? <PreviewHeading {...{ preview, title, lang }} partner={chat?.partner ?? worker} name={chat?.partner ? '' : worker?.name} waits={Boolean(chat?.interactions.length || asks.length)} live={live || tasks.length > 0} /> : <header className="task-heading">
         {!starting && <>
           {from && <Tooltip label={strings[lang].group.back}><Button size="icon" variant="ghost" aria-label={strings[lang].group.back} onClick={() => onOpenGroup(from)}><Icon name="chevronLeft" size={16} /></Button></Tooltip>}
           {chat?.partner ? <PartnerAvatar partner={chat.partner} /> : worker ? <CrewBadge partner={worker} /> : compact && <img className="task-avatar" src={avatar} alt="" />}
@@ -391,6 +394,9 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
             </PartnerSide> : !preview && <aside id="approval" hidden />}
             {chat?.interactions.filter(row => row.kind !== 'approval').map(row =>
               <PartnerSide key={row.id}><QuestionCard interaction={row} onAnswer={answer => commands.current.respond(row, answer)} /></PartnerSide>)}
+            {asks.length > 0 && <PartnerSide><CrewProvider partners={roster.partners} avatars={avatars}>
+              <Waiting asks={asks} t={strings[lang].group} act={{ nameOf: id => roster.partners.find(row => row.id === id)?.name ?? name, report: commands.current.report }} request={call} />
+            </CrewProvider></PartnerSide>}
           </div>
         </ScrollArea>
         {starting && <div className="task-hero">

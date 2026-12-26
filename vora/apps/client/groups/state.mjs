@@ -19,8 +19,8 @@ const replace = (map, id, value) => {
  * @param {object[]} [older] Messages from before the snapshot's own, read after it.
  * @param {boolean} [hasMore] Whether there are messages before those.
  */
-export function fromSnapshot({ group, messages, hasMore: more, work, reporting, asking }, older = [], hasMore = more) {
-  return { group, messages: mergePage(older, messages), hasMore, asking,
+export function fromSnapshot({ group, messages, hasMore: more, work, reporting, asking, task = null }, older = [], hasMore = more) {
+  return { group, messages: mergePage(older, messages), hasMore, asking, task,
     work: new Map(work.map(row => [row.id, row])), reporting: new Map(reporting.map(row => [row.partnerId, row])), gone: false }
 }
 
@@ -51,6 +51,7 @@ export function applyEvent(state, event) {
       return work ? { ...state, work: replace(state.work, work.id, { ...work, attention: event.attention }) } : state
     }
     case 'group': return { ...state, group: event.group, asking: event.group.halt === 'asking' ? state.asking : null }
+    case 'task': return { ...state, task: event.task }
     case 'reporting': return { ...state, reporting: replace(state.reporting, event.partnerId, event.reporting) }
     case 'deleted': return { ...state, gone: true }
     default: return state
@@ -77,7 +78,8 @@ function writing(state) {
 }
 
 /**
- * The rows of the conversation, first to last: `note` is what the host says, `mine` the user's message, `line` a
+ * The rows of the conversation, first to last: `note` is what the host says, `brief` what the user had asked for before
+ * the group was opened, `mine` the user's message, `line` a
  * partner's or the place where it is writing one. `first` is where a speaker's face and name stand.
  */
 export function rowsOf(state) {
@@ -91,7 +93,7 @@ export function rowsOf(state) {
   }
   for (const message of state.messages) {
     const quote = message.quoteId ? { id: message.quoteId, message: loaded.get(message.quoteId) ?? null } : null
-    if (message.author.kind === 'host') rows.push({ kind: 'note', key: message.id, message })
+    if (message.author.kind === 'host') rows.push({ kind: message.content.kind === 'brief' ? 'brief' : 'note', key: message.id, message })
     else if (message.author.kind === 'user') rows.push({ kind: 'mine', key: message.id, message, quote, latest: message.id === latest })
     else line({ key: message.answersId ? `turn:${message.author.id}:${message.answersId}` : message.id, by: message.author.id, message, quote, work: begun.get(message.id) ?? [] })
   }
@@ -113,6 +115,13 @@ export function readersOf(message) {
 export const isBusy = state => state.messages.some(row => row.reads?.some(read => read.state === 'thinking' || read.state === 'typing')) ||
   [...state.reporting.values()].some(row => row.state !== 'later')
 
+/** Partners who ask to open a group, or to bring others into one. */
+export const requestsOf = requests => (requests ?? []).map(row => ({ id: 'request:' + row.id, kind: 'request', partnerId: row.partnerId, asked: row }))
+
+/** What a task came back for: a look at what was made, or a bug returned too often. Whatever else a task waits for has a card of its own. */
+export const settlesOf = task => ['review', 'returns'].includes(task?.ask?.kind)
+  ? [{ id: ['task', task.ask.taskId, task.ask.kind].join(':'), kind: task.ask.kind, partnerId: task.owner?.id ?? null, task }] : []
+
 /** What waits for the user, oldest work first. A question of one choice is answered by a button. */
 export function asksOf(state) {
   const asks = []
@@ -128,8 +137,10 @@ export function asksOf(state) {
       }
     }
     if (attention.plan) ask(attention.plan.id, 'plan', { plan: attention.plan })
+    asks.push(...requestsOf(attention.requests).map(row => ({ ...row, work })))
     if (attention.held) ask('held', 'held', { held: attention.held })
   }
+  asks.push(...settlesOf(state.task))
   if (state.asking) asks.push({ id: 'asking', kind: 'asking', partners: state.asking.partners, count: state.asking.count })
   return asks
 }

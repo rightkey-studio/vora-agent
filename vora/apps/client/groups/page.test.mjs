@@ -31,7 +31,7 @@ const { Handed } = await import('./Handed.jsx')
 const { fileFinder } = await import('./Attached.jsx')
 const { Members, Projects } = await import('./Choices.jsx')
 const { FacePicker, GLYPHS } = await import('./FacePicker.jsx')
-const { Job } = await import('./Line.jsx')
+const { Brief, Job } = await import('./Line.jsx')
 const { PreviewSlot, Previews, dropPreview, usePreviewed } = await import('../conversation/Preview.jsx')
 const { FaceStrip, Few, gathered } = await import('../rail-rows.jsx')
 
@@ -245,4 +245,76 @@ test('every glyph and colour on offer has a name in both languages', () => {
     assert.deepEqual(Object.keys(group.glyphs), GLYPHS)
     assert.equal(group.colours.length, 8)
   }
+})
+
+const settling = (ask, more) => ({ id: 'a', kind: ask.kind, partnerId: 'lin', task: { id: 't', title: '登录测完', returns: 3, result: { text: '可以上线' }, ask: { taskId: 't', text: '', ...ask }, ...more } })
+const deeds = { nameOf: id => id === 'lin' ? '林一' : '', openWork() {}, report() {} }
+const write = (node, value) => act(async () => {
+  Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set.call(node, value)
+  node.dispatchEvent(new window.Event('input', { bubbles: true }))
+})
+
+test('a request to open a group says who does what, and is answered once', async context => {
+  const asked = { id: 'q', partnerId: 'lin', groupId: null, name: '登录测试', goal: '给出结论', reason: '一个人做不完', members: [{ id: 'chong', name: '阿冲', duty: '跑用例' }] }
+  const sent = []
+  const waiting = asked => h(Waiting, { asks: [{ id: 'request:q', kind: 'request', partnerId: 'lin', asked }], t, act: deeds, request: async (...args) => { sent.push(args) } })
+  const draw = await mount(context, waiting(asked))
+  assert.equal(text('.gc-wait h3'), t.asksToOpen('林一', '登录测试'))
+  assert.equal(text('.gc-called li'), '阿冲跑用例')
+  assert.match(text('.gc-ask'), /一个人做不完.*给出结论/)
+  assert.deepEqual([...document.querySelectorAll('.pc-card-actions button')].map(node => node.textContent), [t.reject, t.allowOnce, t.allowAlways])
+  await act(async () => { button(t.allowAlways).click(); button(t.allowAlways).click() })
+  await act(async () => button(t.reject).click())
+  assert.deepEqual(sent, [['partners/group-request/answer', { requestId: 'q', decision: 'always' }]])
+  await draw(waiting({ ...asked, groupId: 'g' }))
+  assert.equal(text('.gc-wait h3'), t.asksToAdd('林一', '登录测试'))
+})
+
+test('work is sent back only with a word on what is wrong, which stays when it does not get there', async context => {
+  const sent = [], reported = []
+  let refuse = true
+  await mount(context, h(Waiting, { asks: [settling({ kind: 'review' })], t, act: { ...deeds, report: error => reported.push(error) }, request: async (...args) => { sent.push(args); if (refuse) throw Error('offline') } }))
+  assert.equal(text('.gc-wait h3'), t.finished('林一', '登录测完'))
+  assert.match(text('.gc-ask'), /可以上线/)
+  await act(async () => button(t.giveBack).click())
+  const field = document.querySelector('.gc-wait textarea')
+  await act(async () => button(t.giveBack).click())
+  await write(field, '   ')
+  await act(async () => button(t.giveBack).click())
+  assert.deepEqual(sent, [])
+  await write(field, ' 第二张换个场景 ')
+  await act(async () => { button(t.giveBack).click() })
+  assert.equal(reported.length, 1)
+  assert.equal(field.value, ' 第二张换个场景 ')
+  refuse = false
+  await act(async () => { button(t.giveBack).click(); button(t.giveBack).click() })
+  await act(async () => button(t.giveBack).click())
+  assert.deepEqual(sent.slice(1), [['board/return', { taskId: 't', text: '第二张换个场景' }]])
+})
+
+test('work is accepted once; leaving the field for what is wrong brings the choice back', async context => {
+  const sent = []
+  await mount(context, h(Waiting, { asks: [settling({ kind: 'review' })], t, act: deeds, request: async (...args) => { sent.push(args) } }))
+  await act(async () => button(t.giveBack).click())
+  await act(async () => document.querySelector('.gc-wait textarea').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+  assert.equal(document.querySelector('.gc-wait textarea'), null)
+  await act(async () => { button(t.accept).click(); button(t.accept).click() })
+  assert.deepEqual(sent, [['board/accept', { taskId: 't' }]])
+})
+
+test('a bug returned too often is dropped or goes on, also when it is one inside the task of the group', async context => {
+  const sent = [], props = { t, act: deeds, request: async (...args) => { sent.push(args) } }
+  const draw = await mount(context, h(Waiting, { ...props, asks: [settling({ kind: 'returns', text: '两边差 1 分钟' })] }))
+  assert.equal(text('.gc-wait h3'), t.returned('登录测完', 3))
+  await draw(h(Waiting, { ...props, asks: [{ ...settling({ kind: 'returns', taskId: 'bug', text: '两边差 1 分钟' }), id: 'b' }] }))
+  assert.equal(text('.gc-wait h3'), t.returnedPart)
+  await act(async () => button(t.carryOn).click())
+  await act(async () => button(t.drop).click())
+  assert.deepEqual(sent, [['board/carry-on', { taskId: 'bug' }]])
+})
+
+test('what the user had said before is shown word for word, as theirs', async context => {
+  await mount(context, h(Brief, { message: { id: 'm', groupId: 'g', content: { said: [{ id: 's1', text: '今天测完' }, { id: 's2', text: '先别改线上配置' }] } }, names: [], lang: 'zh', t }))
+  assert.equal(document.querySelector('.gc-brief').getAttribute('aria-label'), t.briefed)
+  assert.deepEqual([...document.querySelectorAll('.gc-brief .pc-user')].map(node => node.textContent), ['今天测完', '先别改线上配置'])
 })
