@@ -105,11 +105,29 @@
 .gc-ask .pc-card { padding:0; border:0; border-radius:0; background:none; animation:none }
 .gc-wait .pc-code { margin:0 }
 .gc-look { margin-right:auto }
+/* Whom a partner calls in, and what each of them does. */
+.gc-called { display:grid; gap:8px; margin:0; padding:0; list-style:none; font-size:var(--vora-text); line-height:1.6 }
+.gc-called li { display:grid; grid-template-columns:20px auto minmax(0,1fr); gap:8px; align-items:start }
+.gc-called .dshp-assistant-avatar { display:grid; place-items:center; width:20px; height:20px; border-radius:50%; overflow:hidden; background:var(--vora-control) }
+.gc-called b { font-weight:500 }
+.gc-called span:last-child { color:var(--vora-muted); overflow-wrap:anywhere }
+.gc-ask .pc-card-text > b { margin-right:8px; color:var(--vora-ink); font-weight:500 }
+/* In a conversation with one partner its face already stands beside the card. */
+.task-page:not(.gc-page) .gc-asker { display:none }
 
 .gc-page[data-empty] .task-stage { justify-content:center; gap:20px; padding-bottom:8vh }
 .gc-hello { display:grid; justify-items:center; gap:14px }
 .gc-hello h2 { margin:0; font-size:24px; font-weight:600; line-height:1.35 }
 .gc-hello .gc-tile { --size:72px }
+
+/* What the group is there for, over its messages. */
+.gc-goal { flex:none; display:flex; align-items:center; gap:8px; min-width:0; min-height:36px; padding:0 16px; border-bottom:1px solid var(--vora-line); font-size:var(--vora-text) }
+.gc-goal b { flex:none; color:var(--vora-muted); font-weight:400 }
+.gc-goal > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.gc-goal small { flex:none; margin-left:auto; color:var(--vora-muted); font-size:var(--vora-caption); font-variant-numeric:tabular-nums }
+.gc-brief { display:flex; flex-direction:column; gap:6px }
+.gc-brief > .gc-name { align-self:flex-end }
+.gc-brief .pc-row[data-role=user] { margin:0 }
 
 /* The band: picture, name, then the members who open their own list. */
 .gc-title { display:flex; align-items:center; gap:8px; min-width:0 }

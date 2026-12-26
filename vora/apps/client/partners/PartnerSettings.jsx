@@ -22,6 +22,18 @@ function Ask({ title, description, action, danger, run, onClose }) {
       <Button variant={danger ? 'danger' : 'primary'} busy={busy} onClick={async () => { setBusy(true); await run(); onClose() }}>{action}</Button></>} />
 }
 
+/** Whether it may open a group by itself. The switch moves once the Host has it. */
+function OpensGroups({ on, save }) {
+  const [busy, setBusy] = useState(false), [error, setError] = useState('')
+  async function set(canOpenGroups) {
+    setBusy(true)
+    setError('')
+    try { await save({ canOpenGroups }) } catch (failure) { setError(reason(failure)) }
+    setBusy(false)
+  }
+  return <SettingRow label="可以拉群" hint="关着时，它拉群前先问你" error={error}><Switch label="可以拉群" checked={on} busy={busy} onChange={set} /></SettingRow>
+}
+
 function Profile({ profile, save, upload }) {
   const name = useSavedText(profile.name, async text => { if (text.trim()) await save({ name: text.trim() }) })
   return <div className="partner-form">
@@ -30,6 +42,7 @@ function Profile({ profile, save, upload }) {
     <SavedText label={JOB} maxLength={JOB_MAX} placeholder={JOB_HINT} value={profile.jobTitle} onSave={jobTitle => save({ jobTitle })} />
     <SavedText label={DUTIES} rows={3} maxLength={DUTIES_MAX} placeholder={DUTIES_HINT} value={profile.description} onSave={description => save({ description })} />
     <SavedText label="性格与说话习惯" rows={8} placeholder={SOUL_HINT} value={profile.soul} onSave={soul => save({ soul })} />
+    <OpensGroups on={profile.canOpenGroups} save={save} />
   </div>
 }
 

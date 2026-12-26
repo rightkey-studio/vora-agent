@@ -287,3 +287,28 @@ test('a deleted group ends the session and leaves nothing behind', async () => {
   assert.equal(localStorage.getItem('groupDraft:g'), null)
   assert.equal(start().now().state, null)
 })
+
+const wanted = { id: 'q', partnerId: 'lin', chatId: 'w', groupId: null, name: '登录测试', goal: '给出结论', reason: '一个人做不完', members: [{ id: 'ming', name: '周明澈', duty: '修 Bug' }], createdAt: 1 }
+const back = (kind, more = {}) => ({ id: 't', title: '登录测完', owner: { kind: 'partner', id: 'lin', name: '林一' }, returns: 0, result: null, ask: { kind, text: '', taskId: 't' }, ...more })
+
+test('a partner that asks to open a group waits with its work, until the user has answered', () => {
+  const attention = { chatId: 'w', interactions: [], plan: null, held: null, requests: [wanted] }
+  const asking = after(fromSnapshot(snapshot([said(1, lin, '一')], { work: [job('w', 'lin', 'm1')] })), { type: 'attention', workId: 'w', attention })
+  assert.deepEqual(asksOf(asking).map(ask => [ask.id, ask.kind, ask.partnerId, ask.work.id, ask.asked.name]), [['request:q', 'request', 'lin', 'w', '登录测试']])
+  assert.deepEqual(asksOf(after(asking, { type: 'attention', workId: 'w', attention: { ...attention, requests: [] } })), [])
+})
+
+test('a task of the group is settled there only when it came back to be looked at, or a bug was returned too often', () => {
+  const start = fromSnapshot(snapshot([said(1, lin, '一')], { task: back('review') }))
+  assert.deepEqual(asksOf(start).map(ask => [ask.id, ask.kind, ask.partnerId]), [['task:t:review', 'review', 'lin']])
+  // Returned and made again, it is another thing to look at: what stood on the card of the last time is gone.
+  assert.deepEqual(asksOf(after(start, { type: 'task', task: back('returns', { owner: null }) })).map(ask => [ask.id, ask.partnerId]), [['task:t:returns', null]])
+  for (const task of [back('approval'), back('question'), { ...back('review'), ask: null }, null]) assert.deepEqual(asksOf(after(start, { type: 'task', task })), [])
+  assert.deepEqual(asksOf(fromSnapshot(snapshot([]))), [], 'a group without a task has nothing to settle')
+})
+
+test('who opened the group and what the user had said before stand apart from what is said in it', () => {
+  const host = { kind: 'host' }
+  const state = fromSnapshot(snapshot([said(1, host, '', { content: { kind: 'opened', by: lin, members: [ming] } }), said(2, host, '', { content: { kind: 'brief', said: [{ id: 's', text: '今天测完' }] } }), said(3, lin, '好')]))
+  assert.deepEqual(rowsOf(state).map(row => row.kind), ['note', 'brief', 'line'])
+})
