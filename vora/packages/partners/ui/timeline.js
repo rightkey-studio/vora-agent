@@ -13,8 +13,8 @@
 // keep the stored order, so the chat accounts for every row in order.
 const WORK_ROLES = new Set(['thinking', 'tool_use', 'tool_result'])
 const DECISION_ROLES = new Set(['approval', 'ask_user'])
-// What starts a turn: the user's words, or their letting a plan go ahead. Words steered into a running turn start none.
-export const opensTurn = item => item.kind === 'start' || item.kind === 'user' && !item.message.content.steer
+// What starts a turn: the user's words, their letting a plan go ahead, or work a group gave the partner. Words steered into a running turn start none.
+export const opensTurn = item => item.kind === 'start' || item.kind === 'user' && !item.message.content.steer || item.kind === 'notice' && item.message.content.kind === 'group-work'
 
 const ITEM_KINDS = { user: 'user', assistant: 'assistant', plan: 'plan', approval: 'approval', ask_user: 'question', notice: 'notice', error: 'error', agent_switch: 'switch' }
 
@@ -26,7 +26,7 @@ export function buildTimeline(messages) {
   const atWork = new Set()
   for (const message of messages) {
     const start = message.role === 'notice' && message.content.kind === 'plan-approved'
-    if (start || message.role === 'user' && !message.content.steer) atWork.clear()
+    if (start || message.role === 'user' && !message.content.steer || message.content.kind === 'group-work') atWork.clear()
     if ((work || atWork.size) && message.role === 'approval' && message.content.outcome === 'allowed' && !message.content.by) {
       items.at(-1).seqs.push(message.seq)
       continue

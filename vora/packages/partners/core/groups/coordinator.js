@@ -56,6 +56,8 @@ export class GroupCoordinator {
     Object.assign(this, { store, voice, judging, working: work, presence, clock, limiter, report, timing: { ...TIMING, ...timing } })
     this.talks = new Map()
     this.listeners = new Map()
+    // Told of every group's events.
+    this.observers = new Set()
     this.running = new Set()
     this.closed = false
     this.stopListening = presence.onIdle(partnerId => { for (const groupId of store.groupsOf(partnerId)) this.look(groupId) })
@@ -63,15 +65,25 @@ export class GroupCoordinator {
 
   // ── what clients see and do ──
 
-  /** @param {(event: object) => void} listener - `message`, `read`, `work`, `group`, `reporting` and `deleted` events; PartnerFeed takes them as they are. */
+  /** @param {(event: object) => void} listener - `message`, `read`, `work`, `attention` (GroupWork.attentionOf), `group`, `reporting` and `deleted` events; PartnerFeed takes them as they are. */
   subscribe(groupId, listener) {
     const listeners = this.listeners.get(groupId) ?? new Set()
     this.listeners.set(groupId, listeners.add(listener))
     return () => { if (listeners.delete(listener) && !listeners.size && this.listeners.get(groupId) === listeners) this.listeners.delete(groupId) }
   }
 
+  /**
+   * @param {(groupId: string, event: object) => void} listener - told of the events of every group.
+   * @returns {() => void} how to stop being told.
+   */
+  observe(listener) {
+    this.observers.add(listener)
+    return () => { this.observers.delete(listener) }
+  }
+
   emit(groupId, event) {
-    for (const listener of [...this.listeners.get(groupId) ?? []]) try { listener(event) } catch (error) { this.report(error, '群聊的界面更新失败') }
+    const told = [...this.listeners.get(groupId) ?? [], ...[...this.observers].map(observer => observed => observer(groupId, observed))]
+    for (const listener of told) try { listener(event) } catch (error) { this.report(error, '群聊的界面更新失败') }
   }
 
   /** A group with its latest messages, all its work, and what it asks the user: `asking` names the two who talk on. */
@@ -156,7 +168,9 @@ export class GroupCoordinator {
 
   create(choices) {
     this.assertOpen()
-    return this.store.create(choices)
+    const group = this.store.create(choices)
+    this.groupChanged(group.id)
+    return group
   }
 
   /** Changes a group's settings or members; whoever is no longer in it stops at once. */
@@ -244,7 +258,11 @@ export class GroupCoordinator {
       })
       this.settleResting(this.store.get(id))
       this.endWaits(this.store.get(id))
-      for (const work of this.store.work(id, { states: ['pending'] })) this.launch(work)
+      // A session may have got it just before the app stopped, and stopped with it.
+      for (const work of this.store.work(id, { states: ['pending'] })) this.launch(work).then(() => {
+        const now = !this.closed && this.store.exists(id) && this.store.getWork(work.id)
+        if (now?.state === 'running') return this.catchUp(now)
+      }).catch(error => { if (!this.closed) this.report(error, '接着做群聊工作失败') })
       for (const work of this.store.work(id, { states: ['running'] })) this.catchUp(work)
       this.look(id)
       this.wake(id)
