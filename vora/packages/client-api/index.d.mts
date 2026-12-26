@@ -91,7 +91,7 @@ type GroupWork = {
 /** What a work's session asks the user (an approval with the `call` it is about, when the engine names one); answered in the chat it names with `partners/respond`, `partners/plan/start` or `partners/queue/resume`. */
 type GroupAttention = { chatId: string; interactions: Detail[]; plan: { id: string; title: string; summary: string } | null; held: { reason: string | null } | null; requests: GroupRequest[] }
 /** A partner asks to open a group, or to bring others into the one `groupId` names; answered with `partners/group-request/answer`. */
-type GroupRequest = { id: string; partnerId: string; chatId: string; groupId: string | null; name: string; goal: string; reason: string; members: { id: string; name: string; duty: string }[]; createdAt: number }
+type GroupRequest = { id: string; partnerId: string; chatId: string; groupId: string | null; name: string; goal: string; reason: string; projectName: string | null; members: { id: string; name: string; duty: string }[]; createdAt: number }
 type GroupPage = { messages: GroupMessage[]; hasMore: boolean }
 type GroupSnapshot = GroupPage & {
   group: Group; work: (GroupWork & { attention: GroupAttention | null })[]; reporting: Detail[]

@@ -33,8 +33,9 @@ const toRequest = row => ({ id: row.id, partnerId: row.partner_id, sessionId: ro
 
 /**
  * What the user is asked, as clients see it.
- * @typedef {{ id: string, partnerId: string, chatId: string, groupId: string | null, name: string, goal: string, reason: string,
+ * @typedef {{ id: string, partnerId: string, chatId: string, groupId: string | null, name: string, goal: string, reason: string, projectName: string | null,
  *   members: { id: string, name: string, duty: string }[], createdAt: number }} GroupRequest - `groupId` names the group to bring them into; null for a new one.
+ *   `projectName` is the project the new group will belong to.
  */
 
 export class GroupOpening {
@@ -81,8 +82,8 @@ export class GroupOpening {
 
   /** @returns {GroupRequest} */
   shown(request) {
-    const { id, partnerId, groupId, name, goal, reason, createdAt } = request
-    return { id, partnerId, chatId: this.chatOf(request), groupId, name, goal, reason, members: this.present(request), createdAt }
+    const { id, partnerId, groupId, name, goal, reason, projectId, createdAt } = request
+    return { id, partnerId, chatId: this.chatOf(request), groupId, name, goal, reason, projectName: this.placeOf(projectId)?.name ?? null, members: this.present(request), createdAt }
   }
 
   /** @returns {GroupRequest[]} what a chat waits for the user to answer. */
@@ -120,7 +121,7 @@ export class GroupOpening {
       if (decision === 'refuse') return this.settle(request, 'refused', { text: refusedText(request) })
       if (decision === 'always') this.registry.setCanOpenGroups(request.partnerId, true)
       if (!members.length) return this.settle(request, 'void', { text: goneText(request) })
-      const { group, announce } = this.coordinator.openFor({ ...request, members, projectId: this.placeOf(request.projectId) })
+      const { group, announce } = this.coordinator.openFor({ ...request, members, projectId: this.placeOf(request.projectId)?.id ?? null })
       const missing = request.members.length - members.length
       return { ...this.settle(request, 'granted', { group, text: grantedText(request, group, members, missing) }), announce }
     })
@@ -280,7 +281,7 @@ export class GroupOpening {
 
   // A project, unless it was put away meanwhile.
   placeOf(projectId) {
-    return projectId && this.db.one('SELECT 1 FROM projects WHERE id = ? AND archived_at IS NULL', projectId) ? projectId : null
+    return projectId ? this.db.one('SELECT id, name FROM projects WHERE id = ? AND archived_at IS NULL', projectId) ?? null : null
   }
 }
 
