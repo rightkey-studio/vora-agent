@@ -25,11 +25,12 @@ const { act, createElement: h, useState } = await import('react')
 const { createRoot } = await import('react-dom/client')
 const { UIProvider } = await import('../../../packages/ui/index.jsx')
 const { strings } = await import('../locale.mjs')
-const { CrewProvider } = await import('./parts.jsx')
+const { CrewProvider, GroupFace } = await import('./parts.jsx')
 const { Waiting, wantOf } = await import('./Waiting.jsx')
 const { Handed } = await import('./Handed.jsx')
 const { fileFinder } = await import('./Attached.jsx')
 const { Members, Projects } = await import('./Choices.jsx')
+const { FacePicker, GLYPHS } = await import('./FacePicker.jsx')
 const { Job } = await import('./Line.jsx')
 const { PreviewSlot, Previews, dropPreview, usePreviewed } = await import('../conversation/Preview.jsx')
 const { FaceStrip, Few, gathered } = await import('../rail-rows.jsx')
@@ -205,4 +206,43 @@ test('a folded group still says which of its faces waits for the user', async co
   assert.ok(b.querySelector('.face-wants'))
   await act(async () => b.click())
   assert.deepEqual(opened, ['b'])
+})
+
+test('a group is given a glyph or words, and a colour that stays when the other changes', async context => {
+  const worn = []
+  function Worn({ from }) {
+    const [avatar, setAvatar] = useState(from)
+    return h('div', null, h(GroupFace, { id: 'g', avatar }), h(FacePicker, { avatar, t, onChange: next => { worn.push(next); setAvatar(next) } }))
+  }
+  await mount(context, h(Worn, { from: 'icon:group:255' }))
+  const pick = label => act(async () => document.querySelector(`[aria-label="${label}"]`).click())
+  const tab = kind => act(async () => document.querySelector(`[data-value=${kind}]`).click())
+  const type = (value, composing) => act(async () => {
+    const input = document.querySelector('.gc-picker input')
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(input, value)
+    input.dispatchEvent(new window.InputEvent('input', { bubbles: true, isComposing: composing }))
+  })
+  assert.ok([...document.querySelectorAll('.gc-glyphs button svg')].every(glyph => glyph.childElementCount), 'every glyph is drawn')
+  assert.equal(document.querySelector('.gc-glyphs [aria-checked=true]').getAttribute('aria-label'), t.glyphs.group)
+  await pick(t.glyphs.test)
+  await pick(t.colours[4])
+  assert.deepEqual(worn, ['icon:test:255', 'icon:test:58'])
+  await tab('text')
+  assert.equal(worn.length, 2, 'looking at the words changes nothing')
+  await type('deng', true)
+  assert.equal(worn.length, 2, 'nor do letters still being composed')
+  await type('登录功能测试')
+  assert.equal(worn.at(-1), 'text:58:登录功能')
+  assert.deepEqual([...document.querySelectorAll('.gc-tile b span')].map(node => node.textContent), ['登录', '功能'])
+  await pick(t.colours[0])
+  assert.equal(worn.at(-1), 'text:255:登录功能')
+  await type('')
+  assert.equal(worn.at(-1), 'icon:test:255', 'without words the glyph is back')
+})
+
+test('every glyph and colour on offer has a name in both languages', () => {
+  for (const { group } of Object.values(strings)) {
+    assert.deepEqual(Object.keys(group.glyphs), GLYPHS)
+    assert.equal(group.colours.length, 8)
+  }
 })

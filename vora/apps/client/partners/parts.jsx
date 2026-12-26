@@ -165,10 +165,11 @@ export function Identity({ partner, picture, onAvatar, ...props }) {
 
 /**
  * A picture that opens the choice of another, and a name beside it.
- * @param {object} props `faces` are `{ value, name, face }` and `current` is the chosen value; `onChoose` takes one and
+ * @param {object} props `faces` are `{ value, name, face }` and `current` is the chosen value; `library` is another way to choose, in
+ * their place, that saves by itself and leaves this open. `onChoose` takes one and
  * `onUpload` `{ mediaType, data, url }`; both may refuse by rejecting. `words` name the parts, as `PORTRAIT` does.
  */
-export function Portrait({ face, faces, current, words = PORTRAIT, placeholder = words.name, name, nameError, autoFocus, onChoose, onUpload, onName, onSettle, children }) {
+export function Portrait({ face, faces, library, current, words = PORTRAIT, placeholder = words.name, name, nameError, autoFocus, onChoose, onUpload, onName, onSettle, children }) {
   const [open, setOpen] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -194,11 +195,11 @@ export function Portrait({ face, faces, current, words = PORTRAIT, placeholder =
       <Popover.Portal><Popover.Content className="vora-pop vora-menu partner-faces" side="bottom" align="start" sideOffset={8} collisionPadding={12} aria-label={words.picture}
         onOpenAutoFocus={event => { event.preventDefault(); event.currentTarget.focus() }}>
         {/* Arrow keys only move between the faces; Space or Enter chooses, so looking around saves nothing. */}
-        <ToggleGroup.Root type="single" aria-label={words.library} loop value={current}
+        {library ?? <ToggleGroup.Root type="single" aria-label={words.library} loop value={current}
           onValueChange={value => { if (value && !busy) void run(() => onChoose(value)) }}>
           {faces.map(item => <Tooltip key={item.value} label={item.name}><ToggleGroup.Item value={item.value} aria-label={item.name}>
             {item.face}<i><Icon name="check" size={12} /></i></ToggleGroup.Item></Tooltip>)}
-        </ToggleGroup.Root>
+        </ToggleGroup.Root>}
         <input ref={file} type="file" hidden accept={AVATAR_TYPES.join(',')} tabIndex={-1} onChange={event => { upload(event.target.files[0]); event.target.value = '' }} />
         <Button variant="ghost" busy={busy} onClick={() => file.current.click()}><Icon name="upload" size={16} />{words.upload}</Button>
         {error && <small role="alert" className="partner-error">{error}</small>}

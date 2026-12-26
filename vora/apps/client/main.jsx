@@ -337,7 +337,7 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
       </Group></>}
     </ScrollArea>
     {search && <ChatSearch {...{ rows, t, failed }} groups={groups.map(row => ({ ...row, description: lastOf(row) }))} target={id => groups.some(item => item.id === id) ? openGroup(id) : target(id, rows.dialogues.some(item => item.id === id))} close={() => setSearch(false)} />}
-    {groupDialog && <CreateGroup partners={rows.partners} avatars={avatars} t={t.group} close={() => setGroupDialog(false)} done={group => { setGroupDialog(false); openGroup(group.id) }} />}
+    {groupDialog && <CreateGroup partners={rows.partners} groups={groups} avatars={avatars} t={t.group} close={() => setGroupDialog(false)} done={group => { setGroupDialog(false); openGroup(group.id) }} />}
     {projectDialog && <ProjectDialog mode={projectDialog.mode} project={projectDialog.project} lang={lang} notify={notify} avatars={avatars} nested={Boolean(projectDialog.done)}
       close={() => setProjectDialog(null)} onSaved={project => { rosterChanged(); projectDialog.done?.(project) }} />}
     {deleteConfirm && <Dialog open onOpenChange={open => { if (!open) setDeleteConfirm(null) }}

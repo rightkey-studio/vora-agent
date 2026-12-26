@@ -2,23 +2,20 @@
 import React, { useRef, useState } from 'react'
 import { Button, Dialog, Keys, Select, useToast } from '../../../packages/ui/index.jsx'
 import { SettingAlert, SettingGroup, SettingRow } from '../../../packages/ui/settings.jsx'
+import { freshAvatar } from '../../../packages/partners/core/groups/avatar.js'
 import { ApiError } from '../../../packages/client-api/index.mjs'
 import { NAME_MAX, Portrait, reason, useProjects, useSavedText } from '../partners/parts.jsx'
 import { submitKeys } from '../partners/Templates.jsx'
 import { Members, Projects } from './Choices.jsx'
-import { CrewProvider, GroupFace, ICONS, useCrew } from './parts.jsx'
+import { FacePicker } from './FacePicker.jsx'
+import { CrewProvider, GroupFace, useCrew } from './parts.jsx'
 
-const OWN = 'own'
 const call = (op, payload) => window.vora.request(op, payload).catch(error => { throw new ApiError(error.code) })
 
 /** Picture and name of a group, laid out as a partner's. */
 function Identity({ group, picture, t, onAvatar, ...props }) {
-  const members = group.members
-  const faces = [{ value: OWN, name: t.ownPicture, avatar: '' }, ...ICONS.map(avatar => ({ value: avatar, name: t.iconPicture, avatar }))]
-  return <Portrait {...props} words={{ change: t.changePicture, picture: t.picture, library: t.picture, upload: t.upload, name: t.name, type: t.pictureType, size: t.pictureSize }}
-    face={<GroupFace id={group.id} avatar={group.avatar} members={members} picture={picture} />} current={picture ? '' : group.avatar === '' ? OWN : group.avatar}
-    faces={faces.map(({ value, name, avatar }) => ({ value, name, face: <GroupFace avatar={avatar} members={members} /> }))}
-    onChoose={value => onAvatar(value === OWN ? '' : value)} />
+  return <Portrait {...props} words={{ change: t.changePicture, picture: t.picture, upload: t.upload, name: t.name, type: t.pictureType, size: t.pictureSize }}
+    face={<GroupFace id={group.id} avatar={group.avatar} picture={picture} />} library={<FacePicker avatar={picture ? '' : group.avatar} onChange={onAvatar} t={t} />} />
 }
 
 /** A choice that shows at once and is saved behind: of several made in a row only the latest is still sent. */
@@ -33,14 +30,14 @@ function useChoice(saved, save) {
   }]
 }
 
-/** @param {object} props `partners` is everyone who can be in a group. */
+/** @param {object} props `partners` is everyone who can be in a group; `groups` are those there are, whose colours the new one avoids. */
 export function CreateGroup({ partners, avatars, ...props }) {
   return <CrewProvider {...{ partners, avatars }}><Create partners={partners} {...props} /></CrewProvider>
 }
-function Create({ partners, t, close, done }) {
+function Create({ partners, groups, t, close, done }) {
   const notify = useToast()
   const { value: projects } = useProjects(call)
-  const [form, setForm] = useState({ name: '', avatar: '', members: [], projectIds: [], upload: null })
+  const [form, setForm] = useState(() => ({ name: '', avatar: freshAvatar(groups.map(group => group.avatar)), members: [], projectIds: [], upload: null }))
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const change = patch => setForm(old => ({ ...old, ...patch }))
@@ -54,7 +51,7 @@ function Create({ partners, t, close, done }) {
     try {
       const name = form.name.trim()
       const group = await call('groups/create', { members, avatar: form.avatar, projectIds: form.projectIds, ...(name && { name }) })
-      // The group exists by now, so a refused picture leaves it with its members' faces.
+      // The group exists by now, so a refused picture leaves it with the one it had here before.
       if (upload) await call('groups/avatar/upload', { groupId: group.id, mediaType: upload.mediaType, data: upload.data }).catch(() => notify(t.pictureLater))
       done(group)
     } catch (failure) {
@@ -67,7 +64,7 @@ function Create({ partners, t, close, done }) {
     <div className="gc-form" onKeyDown={event => { if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.nativeEvent.isComposing) { event.preventDefault(); void submit() } }}>
       {error && <SettingAlert>{error}</SettingAlert>}
       <Identity group={form} picture={upload?.url} t={t} name={form.name} placeholder={own.slice(0, NAME_MAX) || t.name} onName={name => change({ name })}
-        onAvatar={async avatar => change({ avatar, upload: null })} onUpload={async upload => change({ upload })} />
+        onAvatar={avatar => change({ avatar, upload: null })} onUpload={async upload => change({ upload })} />
       <Members autoFocus partners={partners} value={members} onChange={members => change({ members })} t={t} />
       <Projects projects={projects ?? []} value={form.projectIds} onChange={projectIds => change({ projectIds })} t={t} />
     </div></Dialog>
@@ -86,6 +83,7 @@ export function GroupSettings({ group, t, request, changed, close, deleted }) {
   const refused = error => notify(reason(error))
   const [ids, chooseMembers] = useChoice(group.members.map(row => row.id), members => save({ members }).catch(refused))
   const [projectIds, chooseProjects] = useChoice(group.projectIds, projectIds => save({ projectIds }).catch(refused))
+  const [avatar, chooseAvatar] = useChoice(group.avatar, avatar => save({ avatar }).catch(refused))
   const { answers, answererId } = group
   async function remove() {
     setBusy(true)
@@ -99,8 +97,8 @@ export function GroupSettings({ group, t, request, changed, close, deleted }) {
   }
   return <Dialog open className="gc-dialog" title={t.settings} closeLabel={t.close} closeButton onOpenChange={open => { if (!open) close() }}>
     <div className="gc-form">
-      <Identity group={{ ...group, members: ids }} t={t} name={name.text} nameError={name.error} onName={name.change} onSettle={() => name.text.trim() ? name.settle() : name.reset()}
-        onAvatar={avatar => save({ avatar })} onUpload={async ({ mediaType, data }) => changed(await request('groups/avatar/upload', { mediaType, data }))} />
+      <Identity group={{ ...group, avatar }} t={t} name={name.text} nameError={name.error} onName={name.change} onSettle={() => name.text.trim() ? name.settle() : name.reset()}
+        onAvatar={chooseAvatar} onUpload={async ({ mediaType, data }) => changed(await request('groups/avatar/upload', { mediaType, data }))} />
       <Members keep partners={[...crew.values()]} value={ids} onChange={chooseMembers} t={t} />
       <Projects projects={projects ?? []} value={projectIds} onChange={chooseProjects} t={t} />
       <SettingGroup title={t.answering}>

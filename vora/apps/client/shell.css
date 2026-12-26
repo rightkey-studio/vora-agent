@@ -218,7 +218,6 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
 .group-tasks { display:grid; min-width:0 }
 .group-tasks > .nav-row > .gc-tile { --size:18px; margin:0 -1px }
 .group-tasks > .nav-row .dshp-assistant-avatar img { display:block; width:100%; height:100%; object-fit:cover }
-.group-tasks > .nav-row > .gc-tile[data-kind=faces] { grid-template-columns:repeat(2,8px); gap:1px }
 .side-rail .nav-row > .from-group { flex:none; display:grid; place-items:center; margin-left:-4px; overflow:visible; color:var(--vora-muted) }
 .group-tasks-count { flex:none; margin-right:auto; color:var(--vora-faint); font-size:var(--vora-caption); font-weight:400; font-variant-numeric:tabular-nums }
 .group-tasks > .nav-row > .project-chevron { margin-left:0 }
