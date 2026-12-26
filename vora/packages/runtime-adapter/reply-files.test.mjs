@@ -102,3 +102,32 @@ test('a page reads its project, or its own folder outside one, and grants end wi
   assert.throws(() => workspace.fileName(fileId))
   await assert.rejects(files.request('reply-files/look', { chatId: 'c', path: '/etc/hosts' }, signal), { code: 'invalid-argument' })
 })
+
+test('what a group keeps goes by the name it was sent under, and never shows where it lies', async t => {
+  const { outside, workspace, acts, answers, put, files, signal } = setup(t)
+  const act = (action, attachment) => files.request('reply-files/' + action, { groupId: 'g', messageId: 'm', attachment }, signal)
+  const kept = createReplyFiles({ workspace, locate: async ({ attachment }) => answers.get(attachment.id), shell: async () => assert.fail('not opened by the system'),
+    save: async (_fileId, name) => { acts.push(['save', name]); return null } })
+  const look = (name, content) => {
+    const id = String(answers.size).padStart(64, '0')
+    answers.set(id, { path: put(outside, id, content), name, stored: true, folders: [] })
+    return { id, run: action => kept.request('reply-files/' + action, { groupId: 'g', messageId: 'm', attachment: { id } }, signal) }
+  }
+  const video = await look('闪退.mp4', 'x').run('look')
+  assert.deepEqual([video.kind, video.name, video.shown, video.stored, video.external], ['video', '闪退.mp4', '闪退.mp4', true, false])
+  assert.equal((await workspace.media(video.fileId)).headers.get('Content-Type'), 'video/mp4')
+  const photo = 'f'.repeat(64)
+  answers.set(photo, { path: put(outside, photo + '.jpg', 'x'), name: 'photo.jfif', stored: true, folders: [] })
+  const picture = await kept.request('reply-files/look', { groupId: 'g', messageId: 'm', attachment: { id: photo, mediaType: 'image/jpeg' } }, signal)
+  assert.deepEqual([picture.kind, picture.name, (await workspace.media(picture.fileId)).headers.get('Content-Type')], ['image', 'photo.jfif', 'image/jpeg'])
+  const page = look('a.html', '<p>')
+  assert.equal((await page.run('look')).kind, 'text', 'a page would read what lies beside it')
+  await assert.rejects(kept.page({ groupId: 'g', messageId: 'm', attachment: { id: page.id } }, signal), { code: 'unsupported-operation' })
+  assert.equal((await page.run('read')).text, '<p>')
+  const archive = look('a.zip', 'PK\0')
+  assert.equal((await archive.run('look')).kind, 'other')
+  for (const action of ['open', 'reveal']) await assert.rejects(archive.run(action), { code: 'access-denied' })
+  await archive.run('save')
+  assert.deepEqual(acts, [['save', 'a.zip']])
+  for (const attachment of [{}, { path: '' }, { id: '../x' }, { id: archive.id, path: '/x' }, 'x']) await assert.rejects(act('look', attachment), { code: 'invalid-argument' })
+})

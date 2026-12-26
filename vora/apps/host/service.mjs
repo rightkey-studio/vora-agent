@@ -16,7 +16,7 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { ApiError, validate } from '../../packages/client-api/index.mjs'
-import { displayChat } from '../../packages/client-api/tool-details.mjs'
+import { displayChat, displayGroup } from '../../packages/client-api/tool-details.mjs'
 import { createReplyFiles } from './reply-files.mjs'
 import { createTools } from './tools.mjs'
 import { createPartnerRpc, isPartnerEndpoint } from '../../packages/partners/index.mjs'
@@ -86,6 +86,14 @@ export async function createService({ ctx, home, runtime, emit = () => {}, onInt
     },
     message: (chatId, id) => registry.findMessageById(conductor.sessionIdOf(chatId), id),
     workspaces,
+    groups: {
+      message: id => partners.groups.store.message(id),
+      attachments: groupId => partners.groups.store.attachments(groupId),
+      folders(groupId) {
+        const { projectId } = partners.groups.store.get(groupId)
+        return projectId ? registry.project(projectId).folders : []
+      },
+    },
     report: error => console.warn('A picture of an answer was not kept', error.code ?? error.name),
   })
   const stopKeeping = conductor.observe((chatId, event) => { if (event.type === 'message') replyFiles.keep(chatId, event.message) })
@@ -266,6 +274,7 @@ export async function createService({ ctx, home, runtime, emit = () => {}, onInt
     }
     if (!isPartnerEndpoint(operation)) throw failure('unsupported-operation')
     const reply = await rpc(operation, payload, signal)
+    if (operation === 'groups/open' || operation === 'groups/events') return displayGroup(reply)
     return operation === 'partners/chat' || operation === 'partners/events' ? displayChat(reply) : reply
   }
 

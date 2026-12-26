@@ -148,10 +148,10 @@ const TURN_INPUT = `((role = 'user' AND json_extract(content_json, '$.quick') IS
   OR (role = 'notice' AND json_extract(content_json, '$.kind') IN ('work', 'work-note', 'relay', 'plan-approved', 'group-work')))`
 
 // The timeline row of an input the engine takes. One that answers a message already in the timeline, or lets a plan of it go ahead, adds only a marker.
-// What a group gave the partner to do (groups/work.js) is nobody's message here.
+// What a group gave the partner to do (groups/work.js) is nobody's message here; the row says who handed it over and what was said.
 function inputRow({ id, content }) {
   const { handed, relay, approved, group } = content
-  if (group) return { role: 'notice', source: 'host', content: { kind: 'group-work', ...(handed ? { work: id } : {}), group, title: content.title, summary: content.summary, text: content.text } }
+  if (group) return { role: 'notice', source: 'host', content: { kind: 'group-work', ...(handed ? { work: id } : {}), group, by: content.by, said: content.said, again: content.again, title: content.title, summary: content.summary, text: content.text } }
   if (approved) return { role: 'notice', source: 'host', content: { kind: 'plan-approved', planId: approved.planId } }
   if (handed) return { role: 'notice', source: 'host', content: { kind: 'work', work: id, messageId: handed.messageIds.at(-1), text: handed.text } }
   if (relay) return { role: 'notice', source: 'host', content: { kind: 'relay', messageId: relay.messageIds.at(-1) } }
@@ -808,9 +808,10 @@ export class PartnerRegistry {
   }
 
   // The newest `limit` rows before `beforeSeq` (or the newest of all), oldest
-  // first; `roles` keeps only rows of those roles, `exceptWork` leaves out those of one task (quick.js).
+  // first; `roles` keeps only rows of those roles, `exceptWork` leaves out those of one task
+  // (quick.js), but for what a group handed over: that is what was asked, not a step of it.
   messagePage(sessionId, { beforeSeq = null, limit = 200, roles = null, exceptWork = null } = {}) {
-    const where = [beforeSeq === null ? '' : 'AND seq < ?', roles ? `AND role IN (${roles.map(() => '?').join(', ')})` : '', exceptWork ? "AND json_extract(content_json, '$.work') IS NOT ?" : ''].join(' ')
+    const where = [beforeSeq === null ? '' : 'AND seq < ?', roles ? `AND role IN (${roles.map(() => '?').join(', ')})` : '', exceptWork ? "AND (json_extract(content_json, '$.work') IS NOT ? OR json_extract(content_json, '$.kind') = 'group-work')" : ''].join(' ')
     const rows = this.db.all(`SELECT * FROM messages WHERE session_id = ? ${where} ORDER BY seq DESC LIMIT ?`,
       sessionId, ...(beforeSeq === null ? [] : [beforeSeq]), ...(roles ?? []), ...(exceptWork ? [exceptWork] : []), limit + 1)
     return { messages: rows.slice(0, limit).reverse().map(toMessage), hasMore: rows.length > limit }
@@ -916,6 +917,14 @@ export class PartnerRegistry {
   findMessage(sessionId, clientId) {
     const row = this.db.one('SELECT * FROM messages WHERE session_id = ? AND client_id = ?', sessionId, clientId)
     return row ? toMessage(row) : null
+  }
+
+  /** @returns {{ name: string, arguments: unknown } | null} the call an engine asks about, once it is in the timeline. */
+  toolCall(sessionId, toolUseId) {
+    const row = this.db.one("SELECT content_json FROM messages WHERE session_id = ? AND tool_use_id = ? AND role = 'tool_use'", sessionId, toolUseId)
+    if (!row) return null
+    const { name, arguments: args } = JSON.parse(row.content_json)
+    return { name, arguments: args }
   }
 
   // Moves the oldest queued input into the timeline as the user's message (an

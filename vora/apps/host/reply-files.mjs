@@ -3,9 +3,10 @@ import { createHash, randomUUID } from 'node:crypto'
 import { constants, statSync } from 'node:fs'
 import { copyFile, mkdir, realpath, rename, rm, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { basename, dirname, extname, isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { replyMedia } from '../../packages/runtime-adapter/media-types.mjs'
+import { inside, leadsAway } from '../../packages/partners/core/network-path.js'
 import { slashed } from '../../packages/client-api/reply-files.mjs'
 import { failure } from './state.mjs'
 
@@ -72,7 +73,6 @@ export function readings(href) {
   return all.map(item => ({ ...item, path: /^~[\\/]/u.test(item.path) ? join(homedir(), item.path.slice(2)) : item.path }))
 }
 
-const inside = (root, path) => { const rel = relative(root, path); return !isAbsolute(rel) && rel !== '..' && !rel.startsWith('..' + sep) }
 const present = path => { try { return Boolean(statSync(path, { throwIfNoEntry: false })) } catch { return false /* ENOTDIR, ELOOP or no permission: nothing to show either. */ } }
 
 /**
@@ -80,17 +80,17 @@ const present = path => { try { return Boolean(statSync(path, { throwIfNoEntry: 
  * @param {(chatId: string) => { workingDir: string, folders: string[], attachments: () => object }} services.chat
  * @param {(chatId: string, messageId: string) => object | null} services.message
  * @param {() => { id: string, path: string }[]} services.workspaces
+ * @param {{ message: (id: string) => object | null, attachments: (groupId: string) => object, folders: (groupId: string) => string[] }} services.groups
  * @param {(error: Error) => void} services.report
  * @returns {{ locate: Function, keep: Function }}
  */
-export function createReplyFiles({ chat, message, workspaces, report }) {
+export function createReplyFiles({ chat, message, workspaces, groups, report }) {
   const copying = new Map()
 
-  // Every place a reading may stand for. Asking Windows about a path on another computer signs in there, so only a
-  // project that lies on one may be named that way.
+  // Every place a reading may stand for.
   function places(place, reading) {
     const roots = [...new Set([place.workingDir, ...place.folders])]
-    if (/^[\\/]{2}/u.test(reading.path) && !roots.some(root => inside(root, resolve(reading.path)))) return []
+    if (leadsAway(reading.path, roots)) return []
     return isAbsolute(reading.path) ? [resolve(reading.path)] : [
       ...roots.map(root => resolve(root, reading.path)),
       // Named from the folder that holds the project: `project/src/a.js`.
@@ -136,6 +136,23 @@ export function createReplyFiles({ chat, message, workspaces, report }) {
     return copying.get(target)
   }
 
+  // Only what this very message brings, whatever else the group or the computer has.
+  function attached({ groupId, messageId, attachment: { id, mediaType, path } }) {
+    const row = groups.message(messageId)
+    if (!row) throw failure('not-found')
+    if (row.groupId !== groupId) throw failure('access-denied')
+    const { images = [], files = [] } = row.content
+    const found = mediaType ? images.find(image => image.id === id && image.mediaType === mediaType) : files.find(file => path === undefined ? file.id === id : file.path === path)
+    if (!found) throw failure('access-denied')
+    const named = found.name ? { name: found.name } : {}
+    if (path !== undefined) {
+      const roots = groups.folders(groupId)
+      return { path: leadsAway(path, roots) ? null : path, ...named, folders: workspaces().filter(item => roots.includes(item.path)).map(({ id, path }) => ({ id, path })) }
+    }
+    const kept = groups.attachments(groupId)
+    return { path: mediaType ? kept.path(id, mediaType) : kept.filePath(id), ...named, stored: true, folders: [] }
+  }
+
   return {
     /** Copies what a new answer shows from outside its project, before a cleanup of temporary folders takes it. */
     keep(chatId, row) {
@@ -148,10 +165,12 @@ export function createReplyFiles({ chat, message, workspaces, report }) {
     },
     /**
      * @param {object} payload Checked by `client-api/reply-files.mjs`.
-     * @returns {Promise<{ path: string | null, kept?: string, name?: string, line?: number | null, folders?: { id: string, path: string }[] }>}
-     *   `path` is null when nothing is there any more; `kept` is this conversation's own copy.
+     * @returns {Promise<{ path: string | null, kept?: string, name?: string, stored?: boolean, line?: number | null, folders?: { id: string, path: string }[] }>}
+     *   `path` is null when nothing is there any more; `kept` is this conversation's own copy. What a group keeps (`stored`) lies there without its `name`.
      */
-    async locate({ chatId, messageId, href, image, planId }) {
+    async locate(payload) {
+      if (payload.groupId) return attached(payload)
+      const { chatId, messageId, href, image, planId } = payload
       const place = chat(chatId)
       if (planId) {
         const plan = message(chatId, planId)

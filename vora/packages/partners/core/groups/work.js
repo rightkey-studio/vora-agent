@@ -19,6 +19,7 @@ import { countOf, listOf, taskList } from '../engine/step-list.js'
 import { quoteReference, shortened } from '../engine/suggestion.js'
 import { tool } from '../engine/tool.js'
 import { writeTurnFiles } from '../engine/turn-input.js'
+import { leadsAway } from '../network-path.js'
 import { IMAGES_PER_INPUT, IMAGE_MEDIA_TYPES } from '../partners/attachments.js'
 import { PartnerError } from '../partners/errors.js'
 import { OPEN_WORK } from '../partners/schema.js'
@@ -156,7 +157,7 @@ export class GroupWork {
     const shown = new Set(images.map(image => image.id))
     // The files lie where the engine reads them, and each is named in the message that brought it: attached to the
     // input, an engine would introduce them as the user's.
-    const messages = []
+    const messages = [], said = []
     for (const { messageId, images: brought, files } of inputs) {
       const placed = await writeTurnFiles(chat.filesDir, [
         ...files.filter(file => !file.path).map(file => ({ name: file.name, data: source.readFile(file) })),
@@ -164,6 +165,7 @@ export class GroupWork {
       ])
       const message = store.message(messageId)
       messages.push({ ...message, content: { ...message.content, files: [...files.filter(file => file.path), ...placed] } })
+      said.push({ id: messageId, author: message.author, text: message.content.text ?? '', images: message.content.images ?? [], files: message.content.files ?? [] })
     }
     // The user may have stopped it, or deleted the group or the conversation, while the files were copied.
     if (!this.open(workId) || !this.known(sessionId)) return
@@ -174,6 +176,8 @@ export class GroupWork {
         title, summary: `群聊「${group.name}」${again ? '接着做' : '交办'}：${title}`,
         text: workText({ group, partnerId, title, brief, assignedBy, messages, again }),
         group: { groupId, groupName: group.name, workId, messageIds: inputs.map(input => input.messageId) },
+        // For the conversation's own page, which outlives the group.
+        by: assignedBy && { id: assignedBy, name: [...group.members, ...said.map(row => row.author)].find(row => row.id === assignedBy)?.name ?? '' }, said, again,
         inputs: inputs.map(({ text, grants, source: from }) => ({ text, grants, source: from })),
         ...(images.length ? { images } : {}),
         // In the partner's own chat it is a task beside the conversation.
@@ -289,8 +293,9 @@ export class GroupWork {
       tool('group_share_files', `把这件工作产出的文件附在带回群里的结果上，最多 ${FILES_MAX} 个。`, {
         paths: { type: 'array', items: { type: 'string' }, description: '文件的绝对路径' },
       }, ['paths'], ({ paths }) => {
-        working()
-        for (const path of paths) if (!isAbsolute(path) || !isFile(path)) throw new PartnerError('invalid-file', `不是文件的绝对路径：${path}`)
+        const { projectId } = this.store.get(working().groupId)
+        const folders = projectId ? this.registry.project(projectId).folders : []
+        for (const path of paths) if (!isAbsolute(path) || leadsAway(path, folders) || !isFile(path)) throw new PartnerError('invalid-file', `不是文件的绝对路径：${path}`)
         const files = new Map([...state.group.files, ...paths.map(path => [path, { path, name: basename(path) }])])
         if (files.size > FILES_MAX) throw new PartnerError('too-many-files', `最多附 ${FILES_MAX} 个文件`)
         state.group.files = files
@@ -313,6 +318,7 @@ export class GroupWork {
 
   /**
    * What work waits for from the user, and in which chat the answer goes (partners/respond, partners/plan/start, partners/queue/resume).
+   * An approval brings the `call` it is about, which the group's page does not have.
    * @returns {{ chatId: string, interactions: object[], plan: { id: string, title: string, summary: string } | null, held: { reason: string | null } | null } | null}
    */
   attentionOf({ id, state, sessionId, partnerId }) {
@@ -323,11 +329,16 @@ export class GroupWork {
     const queued = inputs.some(input => input.content.group?.workId === id)
     const plan = !on && !queued && this.planning(sessionId, 0) ? this.registry.openPlan(sessionId) : null
     const asks = {
-      chatId, interactions: on ? this.conductor.pendingInteractions(chatId) : [],
+      chatId, interactions: on ? this.conductor.pendingInteractions(chatId).map(row => this.withCall(sessionId, row)) : [],
       plan: plan && { id: plan.id, title: plan.content.title, summary: plan.content.summary },
       held: paused && queued ? { reason: this.conductor.holdReasons.get(sessionId) ?? null } : null,
     }
     return asks.interactions.length || asks.plan || asks.held ? asks : null
+  }
+
+  withCall(sessionId, interaction) {
+    const call = interaction.kind === 'approval' && interaction.toolUseId ? this.registry.toolCall(sessionId, interaction.toolUseId) : null
+    return call ? { ...interaction, call } : interaction
   }
 
   // Once the conductor is done with what it is doing.
