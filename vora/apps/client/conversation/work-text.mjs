@@ -1,4 +1,5 @@
 /** Words, grouping and timing of the work an agent does between its messages. */
+import { toolArguments } from '../../../packages/partners/core/engine/step-list.js'
 import { opensTurn, toolName, toolState, workSummary } from '../../../packages/partners/ui/timeline.js'
 
 const KINDS = {
@@ -34,14 +35,7 @@ export const workCopy = {
   },
 }
 
-/** @returns {object} A call's arguments, or an empty object when they are not a JSON object. */
-export function toolArguments(step) {
-  let args = step.use?.content.arguments
-  if (typeof args === 'string') {
-    try { args = JSON.parse(args) } catch (error) { return {} } // Models can send invalid JSON; the raw text stays in the detail.
-  }
-  return args && typeof args === 'object' && !Array.isArray(args) ? args : {}
-}
+export { toolArguments }
 
 export const toolKind = step => (Object.hasOwn(KINDS, toolName(step)) ? KINDS[toolName(step)] : 'use')
 

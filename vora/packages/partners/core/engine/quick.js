@@ -224,7 +224,13 @@ export class QuickLane {
   }
 
   async answer(batch) {
-    const turn = { batch, said: false, handed: false, acknowledged: false, hidden: new Set() }
+    const { conductor, partnerId } = this
+    const slot = conductor.limits?.active() ? await conductor.enter(conductor.quickAccount(partnerId)) : null
+    if (this.closed) {
+      slot?.release()
+      return
+    }
+    const turn = { batch, slot, said: false, handed: false, acknowledged: false, hidden: new Set() }
     turn.ended = new Promise((resolve, reject) => Object.assign(turn, { resolve, reject }))
     turn.ended.catch(() => {})
     this.turn = turn
@@ -246,6 +252,7 @@ export class QuickLane {
     } finally {
       clearTimeout(this.silence)
       this.turn = null
+      slot?.release()
     }
   }
 
@@ -380,6 +387,12 @@ export class QuickLane {
         this.handle.respond(id, kind === 'approval' ? { decision: 'reject' } : { answers: questions.map(question => ({ id: question.id, selected: [], custom: '（直接在回复里问用户）' })) })
         return
       }
+      case 'limited':
+        turn.slot?.limited(event.retryAfterMs)
+        return
+      case 'resumed':
+        turn.slot?.resumed()
+        return
       case 'turn-end':
         turn.resolve(event)
         return

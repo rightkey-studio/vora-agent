@@ -1,0 +1,41 @@
+// The groups of a partner system, put together: the store, the four ports the
+// coordinator speaks through and the count of requests they share with the
+// partners' own chats.
+import { GroupJudging } from './asking.js'
+import { GroupCoordinator } from './coordinator.js'
+import { AccountLimiter, systemClock } from './limiter.js'
+import { PartnerPresence } from './presence.js'
+import { GroupStore } from './store.js'
+import { GroupVoices } from './voice.js'
+import { GroupWork } from './work.js'
+
+/**
+ * @param {object} options
+ * @param {import('../partners/registry.js').PartnerRegistry} options.registry
+ * @param {import('../engine/conductor.js').PartnerConductor} options.conductor
+ * @param {typeof systemClock} [options.clock]
+ * @param {(error: Error, what: string) => void} [options.report]
+ * @param {object} [options.timing] - as GroupCoordinator takes it.
+ */
+export function createGroups({ registry, conductor, clock = systemClock, report = () => {}, timing }) {
+  const store = new GroupStore(registry)
+  const limiter = new AccountLimiter({ clock })
+  const voice = new GroupVoices({ store, conductor, clock, report })
+  const judge = new GroupJudging({ store, conductor, clock })
+  const work = new GroupWork({ store, conductor, clock, report })
+  const presence = new PartnerPresence({ conductor })
+  const coordinator = new GroupCoordinator({ store, voice, judge, work, presence, clock, limiter, report, timing })
+  work.attach(coordinator)
+  // Without a group nobody counts, and the partners' own chats go as they always did.
+  conductor.attachLimits({ active: () => !coordinator.closed && Boolean(registry.db.one('SELECT 1 FROM groups LIMIT 1')), acquire: request => limiter.acquire(request) })
+  return {
+    store, coordinator, work, limiter,
+    /** Ends what the groups run, before the engines go; the database keeps where each step was. */
+    async close() {
+      work.close()
+      presence.close()
+      await coordinator.close()
+      await voice.close()
+    },
+  }
+}
