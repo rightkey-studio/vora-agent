@@ -71,7 +71,7 @@ export function GroupedTasks({ group, count, t, wants, running, holdsCurrent, ch
   useEffect(() => { if (holdsCurrent) setOpen(true) }, [holdsCurrent])
   return <div className="group-tasks">
     <Button variant="ghost" className="nav-row" data-menu-row="" aria-expanded={open} aria-label={t.groupTasks(group.name, count)} onClick={() => setOpen(!open)}>
-      <GroupFaceOf group={group} /><span>{group.name}</span><FromGroup name={group.name} t={t.group} /><small className="group-tasks-count">{count}</small>
+      <GroupFaceOf group={group} small /><span>{group.name}</span><FromGroup name={group.name} t={t.group} /><small className="group-tasks-count">{count}</small>
       {!open && (wants ? <small className="row-wants">{t.wantsYou}</small> : running && <WorkingLamp label={t.working} />)}
       <Icon name="chevronDown" size={12} className="project-chevron" />
     </Button>

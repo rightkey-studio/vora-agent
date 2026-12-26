@@ -112,7 +112,7 @@ test('a migration that fails leaves the old database as it was', t => {
 test('settings are checked, and a refused change changes nothing', t => {
   const { store, group, lin, zhou, people, registry } = setup(t)
   const refused = [{ name: ' ' }, { name: '长'.repeat(41) }, { waitMinutes: 3 }, { maxSpeakers: 0 }, { maxSpeakers: 9 }, { maxSpeakers: 1.5 }, { answers: 'some' }, { answers: 'one' }, { answers: 'one', answererId: people.方齐 },
-    { avatar: 'icon:paint:361' }, { avatar: 'upload:nothing.png' }, { avatar: 'gallery:claire' }, { members: [lin] }, { members: [lin, lin] }, { members: [lin, 'nobody'] }, { projectIds: ['nowhere'] }, { projectIds: 'x' }, { colour: 'red' }]
+    { avatar: 'icon:paint:361' }, { avatar: 'text:58:五个字太长' }, { avatar: 5 }, { avatar: 'upload:nothing.png' }, { avatar: 'gallery:claire' }, { members: [lin] }, { members: [lin, lin] }, { members: [lin, 'nobody'] }, { projectIds: ['nowhere'] }, { projectIds: 'x' }, { colour: 'red' }]
   for (const changes of refused) assert.throws(() => store.update(group.id, { name: '改了', ...changes }), Error, JSON.stringify(changes))
   assert.deepEqual(store.get(group.id), group)
   assert.throws(() => store.create({ members: [lin] }), { code: 'invalid-group' })
@@ -222,15 +222,21 @@ test('deleting a group takes its messages and files, not the partners nor the se
   assert.equal(registry.list().length, 5)
 })
 
-test('a group wears its members, a preset or a picture of its own, of which only the last is kept', t => {
-  const { store, group } = setup(t)
+test('a group wears a glyph in its own colour, words, or a picture of its own, of which only the last is kept', t => {
+  const { store, group, lin, zhou } = setup(t)
+  const other = store.create({ members: [lin, zhou] })
+  assert.match(group.avatar, /^icon:group:\d+$/)
+  assert.match(other.avatar, /^icon:group:\d+$/)
+  assert.notEqual(other.avatar, group.avatar)
+  store.db.run("UPDATE groups SET avatar = '' WHERE id = ?", other.id)
+  assert.match(store.get(other.id).avatar, /^icon:group:\d+$/, 'one made before that has one too')
   const first = store.saveAvatar(group.id, { mediaType: 'image/png', data: PNG }).avatar
   const second = store.saveAvatar(group.id, { mediaType: 'image/webp', data: PNG }).avatar
   assert.deepEqual(store.avatarImage(group.id), { mediaType: 'image/webp', data: PNG })
   assert.throws(() => store.update(group.id, { avatar: first }), { code: 'invalid-avatar' })
   assert.equal(store.update(group.id, { avatar: second, name: '同名' }).avatar, second)
   assert.throws(() => store.saveAvatar(group.id, { mediaType: 'image/gif', data: PNG }), { code: 'invalid-avatar' })
-  assert.equal(store.update(group.id, { avatar: '' }).avatar, '')
+  assert.equal(store.update(group.id, { avatar: 'text:58:登录' }).avatar, 'text:58:登录')
 })
 
 test('a message is kept once per clientId, in order, and refuses what cannot be sent', t => {

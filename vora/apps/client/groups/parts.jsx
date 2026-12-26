@@ -3,6 +3,7 @@ import React, { createContext, useContext, useEffect, useMemo, useState } from '
 import { AvatarCache, PartnerAvatar, createAvatarCache } from '../../../packages/partners/ui/avatars.js'
 import { Button, Tooltip } from '../../../packages/ui/index.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
+import { readAvatar } from '../../../packages/partners/core/groups/avatar.js'
 import { markAlone } from '../conversation/files.mjs'
 import { useRead } from '../partners/parts.jsx'
 import { mentionsIn } from './state.mjs'
@@ -41,9 +42,6 @@ export function Face({ id }) {
 
 export const Small = ({ icon, label, ...props }) => <Tooltip label={label}><Button size="icon" variant="ghost" aria-label={label} {...props}><Icon name={icon} size={14} /></Button></Tooltip>
 
-/** The pictures a group may have without one of its own. */
-export const ICONS = ['tasks:255', 'paint:40', 'terminal:170', 'chat:300', 'play:40', 'star:70', 'globe:170', 'heart:40', 'music:300', 'folder:118', 'puzzle:255'].map(name => 'icon:' + name)
-
 const pictures = createAvatarCache(groupId => window.vora.request('groups/avatar', { groupId }))
 function Uploaded({ id, avatar }) {
   const [url, setUrl] = useState(() => pictures.loaded({ id, avatar }))
@@ -57,18 +55,23 @@ function Uploaded({ id, avatar }) {
 }
 
 /**
- * A group's picture, the size of its place. Without one it wears its members' faces, four at most.
- * @param {object} props `members` are IDs; `picture` is a chosen image the Host does not have yet.
+ * A group's picture, the size of its place.
+ * @param {object} props `picture` is a chosen image the Host does not have yet; `small` is where only one letter of words can be read.
  */
-export function GroupFace({ id, avatar, members, picture }) {
-  const [kind, icon, hue] = avatar.split(':')
+export function GroupFace({ id, avatar, picture, small }) {
   if (picture) return <span className="gc-tile" aria-hidden="true"><img src={picture} alt="" draggable={false} /></span>
-  if (kind === 'icon') return <span className="gc-tile" data-kind="icon" style={{ '--hue': hue }} aria-hidden="true"><Icon name={icon} /></span>
-  if (kind === 'upload') return <span className="gc-tile" aria-hidden="true"><Uploaded id={id} avatar={avatar} /></span>
-  const shown = members.slice(0, 4)
-  return <span className="gc-tile" data-kind="faces" data-count={shown.length} aria-hidden="true">{shown.length ? shown.map(id => <Face key={id} id={id} />) : <Icon name="chat" />}</span>
+  const { kind, icon, words, hue } = readAvatar(avatar) ?? {}
+  if (!kind) return <span className="gc-tile" aria-hidden="true"><Uploaded id={id} avatar={avatar} /></span>
+  return <span className="gc-tile" data-kind={kind} style={{ '--hue': hue }} aria-hidden="true">{icon ? <Icon name={icon} /> : <Letters words={small ? words.slice(0, 1) : words} />}</span>
 }
-export const GroupFaceOf = ({ group }) => <GroupFace id={group.id} avatar={group.avatar} members={group.members.map(row => row.id)} />
+export const GroupFaceOf = ({ group, small }) => <GroupFace id={group.id} avatar={group.avatar} small={small} />
+
+/** Latin words stay on one line; others stand two by two. */
+function Letters({ words }) {
+  const narrow = words.every(word => /^[\x21-\x7e]$/.test(word))
+  const lines = words.length > 2 && !narrow ? [words.slice(0, 2), words.slice(2)] : [words]
+  return <b data-fit={narrow ? Math.ceil(words.length / 2) : words.length > 2 ? 3 : words.length}>{lines.map((line, index) => <span key={index}>{line.join('')}</span>)}</b>
+}
 
 /** Marks a conversation that a group handed out. */
 export const FromGroup = ({ name, t }) => <Tooltip label={t.from(name)}><span className="from-group" role="img" aria-label={t.from(name)}><Icon name="group" size={14} absoluteStrokeWidth={false} /></span></Tooltip>
