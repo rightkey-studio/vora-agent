@@ -92,6 +92,15 @@ export function redactSecrets(text) {
   return SECRET_RES.reduce((value, pattern) => value.replace(pattern, (_match, scheme) => (scheme && /^bearer$/i.test(scheme) ? `${scheme} [redacted]` : '[redacted]')), text)
 }
 
+const RATE_LIMIT_RE = /\b429\b|rate.?limit|too many requests/i
+
+/** Whether the account is limited for a moment, which Codex tells by the status or in words; quota that is gone is something else. */
+export function isCodexRateLimit(error) {
+  const tag = codexErrorInfoTag(error?.codexErrorInfo)
+  if (tag === 'usageLimitExceeded') return false
+  return error?.codexErrorInfo?.[tag]?.httpStatusCode === 429 || RATE_LIMIT_RE.test([error?.message, error?.additionalDetails].join('\n'))
+}
+
 const kebab = tag => tag.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)
 
 /**
@@ -99,13 +108,13 @@ const kebab = tag => tag.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)
  * Codex error tag, the redacted message, and the broken-context fault that
  * makes the conductor rebuild the native context.
  * @param {import('./app-server/protocol.js').TurnError | null | undefined} error
- * @returns {{ code: string, message: string, fault?: 'context-overflow' }}
+ * @returns {{ code: string, message: string, status?: 429, fault?: 'context-overflow' }} `status` marks a rate limit, which has no tag of its own.
  */
 export function classifyCodexError(error) {
   const message = redactSecrets(error?.message || 'ChatGPT 本轮出错')
   const tag = codexErrorInfoTag(error?.codexErrorInfo)
   const overflow = tag === 'contextWindowExceeded' || CONTEXT_OVERFLOW_RE.test(message)
-  return { code: tag && tag !== 'other' ? `codex-${kebab(tag)}` : 'codex-error', message, ...(overflow ? { fault: 'context-overflow' } : {}) }
+  return { code: tag && tag !== 'other' ? `codex-${kebab(tag)}` : 'codex-error', message, ...(isCodexRateLimit(error) ? { status: 429 } : {}), ...(overflow ? { fault: 'context-overflow' } : {}) }
 }
 
 // ── items ────────────────────────────────────────────────────────────────────

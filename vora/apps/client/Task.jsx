@@ -9,6 +9,7 @@ import { Icon } from '../../packages/icons/index.jsx'
 import { AddPicker, ModelControls, SuggestingInput, commandOf, engineName, planRequest } from '../../packages/partners/ui/composer-tools.js'
 import { AvatarCache, PartnerAvatar, createAvatarCache } from '../../packages/partners/ui/avatars.js'
 import { PortalContainer, TooltipProvider } from '../../packages/partners/ui/controls.js'
+import { strings } from './locale.mjs'
 import { taskSession, initial } from './conversation/session.mjs'
 import { Attachments } from './conversation/Attachments.jsx'
 import { PartnerSide, QuestionCard, QueuePanel, StoredImage } from './conversation/Cards.mjs'
@@ -108,7 +109,7 @@ function TaskMenu({ label, items, icon, disabled }) {
 }
 
 /** Keep one editor and one Host subscription while the shell changes its placement. */
-export function Task({ canvas, onContext, edits, lang, openProviders, settingsOpen, visible, compact, workspaceOpen, onOpen, target, notify, onVisit, roomy }) {
+export function Task({ canvas, onContext, edits, lang, openProviders, settingsOpen, visible, compact, workspaceOpen, onOpen, onOpenGroup, group, target, notify, onVisit, roomy }) {
   const t = labels[lang]
   const { preferences, openPage } = useGeneral()
   const [view, render] = useState(initial)
@@ -161,6 +162,7 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
   useEffect(() => {
     setDialog(null)
     if (target?.chatId) run('change', target.chatId)
+    if (target?.renew) run('change', undefined, true)
     if (target?.rename) {
       if (chat?.task && (chat.messages.length || chat.task.project) && ready && !sending) setDialog({ action: 'rename' })
       else notify(t.renameUnavailable)
@@ -290,6 +292,9 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
     <kbd aria-hidden="true">{shortcutLabel(preferences.shortcuts.newChat || (nativeMenuShortcut('KeyN') && 'KeyN'))}</kbd>
   </Button>
   const nav = document.getElementById('task-create')
+  // A conversation in which a group's work is done, and the group the user came from to see it.
+  const errand = Boolean(chat?.task) && chat.messages.some(row => row.content.kind === 'group-work')
+  const from = group && group.chatId === (chat?.task?.id ?? chat?.partner?.id) ? group.id : null
   return <AvatarCache.Provider value={avatars}>
     {nav && createPortal(newChat, nav)}
     <PortalContainer.Provider value={container}><TooltipProvider>
@@ -300,6 +305,7 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
       data-task={chat?.task?.id} data-crew={Boolean(worker || chat?.task && chat.messages.some(row => row.content?.reason === 'partner-change'))} data-partner={chat?.partner?.id} aria-label={t.messages}>
       <header className="task-heading">
         {!starting && <>
+          {from && <Tooltip label={strings[lang].group.back}><Button size="icon" variant="ghost" aria-label={strings[lang].group.back} onClick={() => onOpenGroup(from)}><Icon name="chevronLeft" size={16} /></Button></Tooltip>}
           {chat?.partner ? <PartnerAvatar partner={chat.partner} /> : worker ? <CrewBadge partner={worker} /> : compact && <img className="task-avatar" src={avatar} alt="" />}
           <span className="task-title">{title}</span>
           {(live || tasks.length > 0) && <WorkingLamp label={t.replying} />}
@@ -328,7 +334,7 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
                 const { text, images, files } = message.content
                 modify({ quote: { messageId: message.id, role: message.role, text: text?.slice(0, 120) ?? '', images: images?.length, files: files?.length } })
                 input.current?.focus()
-              }} onRetry={message => run('retry', message)} onOpenChat={chatId => run('change', chatId)} onStartPlan={planId => commands.current.startPlan(planId)} onFailureAction={action => {
+              }} onRetry={message => run('retry', message)} onOpenChat={chatId => run('change', chatId)} onOpenGroup={onOpenGroup} onStartPlan={planId => commands.current.startPlan(planId)} onFailureAction={action => {
                 if (action === 'switch-model') chat.partner ? choosePartnerModel() : requestModelPick()
                 else if (action === 'continue') run('continueInNew')
                 else if (action === 'setup' || action === 'engines') openProviders()
@@ -387,7 +393,7 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
               dirty={edits && [...edits.values()].flat().includes(workspace.id)} />}
             {crew && <CrewPicker {...crew} disabled={disabled} />}
           </div>}
-          <Composer id="draft" ref={input} value={text} disabled={locked} placeholder={tasks.length > 0 ? t.meanwhile : planning ? plan ? t.toRevise : t.toPlan : t.placeholder(name)} plan={edit ? null : chat?.plan} onPlan={text => run('plan', true, text)}
+          <Composer id="draft" ref={input} value={text} disabled={locked} placeholder={tasks.length > 0 ? t.meanwhile : planning ? plan ? t.toRevise : t.toPlan : errand ? strings[lang].group.demand(name) : t.placeholder(name)} plan={edit ? null : chat?.plan} onPlan={text => run('plan', true, text)}
             token={planning && <PlanToken lang={lang} disabled={locked} onLeave={leavePlan} />} onRemoveToken={leavePlan}
             suggestion={suggestion} onTakeSuggestion={() => { run('save', suggestion); input.current?.focus() }}
             chatId={id} lang={lang} InputComponent={SuggestingInput} onMention={target => setMention({ id: Date.now(), target })} onNotice={notify}

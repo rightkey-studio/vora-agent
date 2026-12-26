@@ -41,6 +41,7 @@ body > .vora-dialog ~ .vora-scrim { z-index: var(--vora-z-modal); }
 .partner-who > .partner-error { position: absolute; top: 100%; left: 0; }
 .partner-name { width: 100%; height: 44px; padding: 0; border: 0; outline: none; background: transparent; color: var(--vora-ink); font-size: 26px; font-weight: 600; line-height: 1.3; }
 .partner-name::placeholder { color: var(--vora-faint); }
+.partner-name:placeholder-shown { text-overflow: ellipsis; }
 
 .vora-menu.partner-faces { width: 324px; max-width: calc(100vw - 24px); max-height: none; padding: 10px; transform-origin: var(--radix-popover-content-transform-origin); outline: none; }
 .partner-faces > div { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }

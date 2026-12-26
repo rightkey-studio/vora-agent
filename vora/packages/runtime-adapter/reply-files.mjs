@@ -1,4 +1,4 @@
-/** What the window may do with a file an answer names. Every call goes back to the answer: the page never holds a path it could change. */
+/** What the window may do with a file an answer names or a message of a group brings. Every call goes back to the answer: the page never holds a path it could change. */
 import { open, realpath, lstat } from 'node:fs/promises'
 import { basename, dirname, extname, isAbsolute, parse, relative, sep } from 'node:path'
 import { ApiError } from '../client-api/index.mjs'
@@ -61,16 +61,18 @@ export function createReplyFiles({ workspace, locate, shell, save }) {
       // A name the project file service refuses is shown like a file outside the project.
       if (rel && rel.split(sep).every(valid) && (!project || root.length > project.root.length)) project = { id: folder.id, root, path: rel.split(sep).join('/') }
     }
-    return { path, info, project, name: payload.image ? null : basename(found.path), line: found.line ?? null, shown: project?.path ?? found.path }
+    return { path, info, project, name: payload.image ? null : found.name ?? (found.stored ? null : basename(found.path)), stored: Boolean(found.stored), line: found.line ?? null,
+      shown: project?.path ?? (found.stored ? found.name ?? '' : found.path) }
   }
 
   async function kindOf(file) {
     if (file.info.isDirectory()) return 'directory'
-    const extension = extname(file.path).toLowerCase()
+    // What a group keeps lies there under its hash, next to what other messages brought: no page may read around itself there.
+    const extension = (extname(file.path) || file.stored && extname(file.name ?? '') || '').toLowerCase()
     // A second name for the same bytes is not opened: it can stand for a file the names above keep out.
     if (file.info.nlink !== 1) return 'other'
     if (replyMedia.has(extension)) return replyMedia.get(extension)
-    if (pages.has(extension)) return 'page'
+    if (pages.has(extension) && !file.stored) return 'page'
     if (documents.has(extension)) return canOpen(file) ? 'document' : 'other'
     return await readable(file) ? 'text' : 'other'
   }
@@ -91,16 +93,17 @@ export function createReplyFiles({ workspace, locate, shell, save }) {
     switch (operation) {
       case 'reply-files/look': {
         const kind = await kindOf(file)
-        const grant = ['image', 'video', 'audio'].includes(kind) ? workspace.grantFile(file.path) : null
+        const grant = ['image', 'video', 'audio'].includes(kind) ? workspace.grantFile(file.path, file.stored && file.name || undefined) : null
         if (grant) grants.add(grant.fileId)
-        return { kind, name: file.name, shown: file.shown, line: file.line, external: canOpen(file),
+        return { kind, name: file.name, shown: file.shown, line: file.line, external: canOpen(file), ...(file.stored && { stored: true }),
           ...(file.project && { workspaceId: file.project.id, path: file.project.path }), ...(grant && { fileId: grant.fileId }) }
       }
       case 'reply-files/read':
         if (await kindOf(file) !== 'text') throw new ApiError('unsupported-operation')
         return readText(workspace, file, signal)
       case 'reply-files/reveal':
-        (await shell()).showItemInFolder(file.path)
+        if (file.stored) deny()
+        ;(await shell()).showItemInFolder(file.path)
         return {}
       case 'reply-files/open':
         if (!canOpen(file)) deny()

@@ -312,7 +312,14 @@ class PiSession extends ProgramSession {
           this.translator.begin()
         }
         return
+      case 'auto_retry_start':
+        this.retrying(event.errorMessage, event.delayMs)
+        return
+      case 'auto_retry_end':
+        if (event.success) this.gotThrough()
+        return
       case 'message_update':
+        this.gotThrough()
         this.translator.block(event.assistantMessageEvent)
         return
       case 'message_end':
@@ -559,7 +566,7 @@ export class PiEngine extends ProgramEngine {
   async sharedSkills() { return [] }
 
   // Pi takes no output limit for a single reply, so `maxTokens` goes unused.
-  async completeText({ route, system = '', prompt, signal }) {
+  async completeText({ route, system = '', prompt, signal, onLimited }) {
     signal.throwIfAborted()
     const { native } = await this.runningRoute(route)
     const { efforts } = await this.modelOf(route)
@@ -572,6 +579,7 @@ export class PiEngine extends ProgramEngine {
         onEvent: event => {
           if (event.type === 'message_end' && event.message.role === 'assistant') reply = event.message
           else if (event.type === 'agent_settled') answer.resolve()
+          else if (event.type === 'auto_retry_start' && this.failure(new Error(event.errorMessage)).code === 'RATE_LIMIT') onLimited?.(event.delayMs)
         },
         onExit: answer.reject,
         onClient: opening => { client = opening },

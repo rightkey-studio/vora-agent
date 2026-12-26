@@ -73,6 +73,17 @@ async function verify(service, root, mode, ctx) {
   }
   await assert.rejects(request('projects/create', { name: 'unreg', folders: [root] }), { code: 'access-denied' })
   await assert.rejects(request('tasks/draft', { projectId: 'missing' }), { code: 'not-found' })
+  const members = [(await request('partners/list', {})).partners[0].id, (await request('partners/create', { name: '周明澈' })).id]
+  const { id: groupId } = await request('groups/create', { members, answers: 'mentioned' })
+  const said = { groupId, clientId: 'smoke', text: 'hello' }
+  assert.equal((await request('groups/send', said)).message.id, (await request('groups/send', said)).message.id)
+  const { cursor, messages: [{ content }] } = await request('groups/open', { groupId })
+  assert.equal(content.text, 'hello')
+  await request('groups/update', { groupId, name: 'smoke' })
+  assert.equal((await request('groups/events', { groupId, cursor })).events[0].event.group.name, 'smoke')
+  assert.deepEqual((await request('groups/list', {})).groups.map(group => [group.name, group.asking, group.last.content.text]), [['smoke', false, 'hello']])
+  await request('groups/delete', { groupId })
+  await assert.rejects(request('groups/open', { groupId }), { code: 'not-found' })
   const { id: chatId } = await request('tasks/draft', {})
   await assert.rejects(request('terminal/open', { chatId, workspaceId: 'unknown' }), { code: 'access-denied' })
   const draft = { chatId, text: 'draft', revision: 0 }

@@ -3587,3 +3587,25 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 根因：`assert.equal(node, null)` 失败时要把整个节点展开成文字，节点连着 window 和 React 的内部结构，内存被撑爆。
 - 规则：先变成布尔值或文字再比较，如 `assert.ok(!card())`、`assert.equal(card().textContent, …)`；运行时加 `--test-timeout`。
 - 回归验证：`apps/client/updates/updates.test.mjs`。
+
+## KB-375：群里交办的工作有两条落点，关联项目和不关联要各走一遍
+
+- 适用：改 `group-work` 消息、`foldWork`、`messagePage` 的 `exceptWork`，或工作会话的时间线。
+- 症状：关联了项目的群一切正常；没关联项目时，伙伴私聊里看不到这件工作是谁在哪个群交办的，进行中还显示「说点什么吧」。
+- 根因：没有项目的工作进私聊，消息带着 `content.work`。私聊会把一件工作的步骤收成一条，进行中的步骤由后端略过；`group-work` 也带着同一个编号，被当成步骤一起去掉了。
+- 规则：`group-work` 是要求，不是步骤，和用户的消息一样始终显示。按 `content.work` 过滤消息的地方都要把它排除在外。
+- 回归验证：`apps/client/conversation/work-rows.test.mjs`、`packages/partners/core/groups/work.test.mjs`。
+
+## KB-376：不打安装包也能在真的桌面应用里验收界面
+
+- 适用：只改了 `apps/`、`packages/`，引擎没变，想看真窗口。
+- 做法：`node independent/desktop.mjs <已有的 runtime> <electron 的 dist> .build/<自己的目录>` 只读引擎、几秒生成一份应用。启动时设 `VORA_INDEPENDENT_HOME`、单独的 `HOME` 和 `CODEX_HOME`，加 `--remote-debugging-port` 和 `--use-mock-keychain`；数据目录不同，可以和正在用的应用同时开。改了界面后用 `buildClient` 覆盖应用里的 `apps/client` 再重启。
+- 注意：这种目录没有签名和更新配置，不能用来验证更新、公证和首次打开。页面里的 `location.reload()` 会被外壳拦下，要用调试协议的 `Page.reload`。
+
+## KB-378：`text-box: trim-both` 只能用在单独一段文字上
+
+- 适用：聊天气泡、任何会显示 Markdown 的容器。
+- 症状：第一段一换行，第二段就叠在它的末行上。只有一段的消息看不出来，用假数据测容易漏掉。
+- 根因：`trim-both` 裁掉段落首行上方和末行下方的行距，`margin:0` 又去掉了段间距，相邻两段之间就没有空隙了。
+- 规则：多段文字只裁第一段的上边和最后一段的下边，段间距保留。界面验收的数据里要有多段、带列表、第一段会换行的长消息。
+- 回归验证：在群里看一条「两行的段落 + 一段 + 列表」的伙伴消息。

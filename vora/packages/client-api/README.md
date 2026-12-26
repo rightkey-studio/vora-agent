@@ -9,6 +9,8 @@ const status = await client.request('partners/status', { chatId, clientId }, { s
 
 transport 接收操作名、参数和包含 signal 的对象。默认期限为 30 秒。取消与超时会中止传输。已提交的操作可能已经生效。发送中断后用原 chatId 和 clientId 查询状态。收到 unknown-outcome 时禁止自动重发。事件游标包含 epoch 和 seq。收到 reset 时重新请求 partners/chat。`partners/chat` 的 `limit` 是每页条数，最大 200，也是默认值。`partners/respond` 的 `by` 是回答来自哪台手机，由[手机连接](../../apps/desktop/remote/README.md)填写，本机回答不带。伙伴列表里的内容有变化时，Host 发出 `partners.changed`。
 
+群聊的操作以 `groups/` 开头。先用 `groups/open` 读群的现状，再用返回的 `cursor` 循环请求 `groups/events`。收到 reset 时重新请求 `groups/open`。`groups/send` 带同一个 clientId 重发不会重复发送，可以在结果未知时直接重试。群里的工作需要用户处理时，`attention` 写明在哪个会话（`chatId`）里等什么。批准和提问用 `partners/respond` 回答，计划用 `partners/plan/start` 批准，停住的队列用 `partners/queue/resume` 继续。群里有变化时，Host 发出带 `groupId` 和 `kind` 的 `group-changed`。群列表的内容可能有变化时，Host 发出 `groups.changed`。
+
 在仓库根目录运行 `node --test vora/packages/client-api/index.test.mjs`。测试逐项验证模拟传输成功、非法输入、取消和超时。
 
 Vora 账号的 `avatar` 和 DeepSeek 资料的 `avatarUrl` 保存 Host 当前签发的图片标识或 `null`。`account/avatar` 接受该标识，返回 PNG 数据地址或 `null`。账号退出、图片变更或 Host 关闭时，旧标识失效。

@@ -8,7 +8,7 @@ import { realpathSync } from 'node:fs'
 import { dirname, isAbsolute, relative, sep } from 'node:path'
 import { EngineError } from './interface.js'
 import { PERMISSION_FULL } from './permissions.js'
-import { clockText, fitTurnImages, parseLeadingSlash, referencedFilesText, writeTurnFiles } from './turn-input.js'
+import { clockText, fitTurnImages, inputsOf, parseLeadingSlash, referencedFilesText, writeTurnFiles } from './turn-input.js'
 
 const NO_TURN = '这项工具只能在伙伴正在进行的这一轮里用'
 const TURN_OVER = '这一轮已经结束'
@@ -76,6 +76,7 @@ export class ProgramSession {
     this.context = null
     this.primed = null
     this.idleTimer = null
+    this.limited = false
     this.closed = false
     this.closing = null
   }
@@ -124,7 +125,7 @@ export class ProgramSession {
   // `kind`: `turn` (the user's), `wake` (the program went on by itself) or `compaction`.
   // `plan`: whether it plans (EngineRoute.plan), whatever the user switches while it runs.
   newTurn(kind, input = null) {
-    const turn = { kind, plan: Boolean(this.spec.currentRoute().plan), key: randomUUID(), inputs: input ? [input.text] : [], opened: false, steers: [], usage: null, context: null, interruptRequested: false, timer: null }
+    const turn = { kind, plan: Boolean(this.spec.currentRoute().plan), key: randomUUID(), inputs: input ? inputsOf(input) : [], opened: false, steers: [], usage: null, context: null, interruptRequested: false, timer: null }
     turn.done = new Promise(resolve => { turn.settle = resolve })
     this.turn = turn
     clearTimeout(this.idleTimer)
@@ -139,7 +140,7 @@ export class ProgramSession {
       clearTimeout(turn.timer)
       turn.kind = 'turn'
       turn.adopted = true
-      turn.inputs.push(input.text)
+      turn.inputs.push(...inputsOf(input))
     } else {
       if (turn) throw new EngineError('engine-busy', `${this.name} 会话正在运行`)
       turn = this.newTurn('turn', input)
@@ -240,17 +241,31 @@ export class ProgramSession {
   }
 
   // The model has read an input handed in while the turn ran.
-  steered(turn, { clientId, text: words }) {
+  steered(turn, input) {
     this.translator.flush()
-    turn.inputs.push(words)
-    this.emit({ type: 'steered', clientId })
+    turn.inputs.push(...inputsOf(input))
+    this.emit({ type: 'steered', clientId: input.clientId })
   }
 
   // A tool call of a turn the program opened by itself has no input of the user's to authorize it.
   currentTurn() {
     const { turn } = this
     if (this.closed || !turn || turn.kind === 'compaction') throw new EngineError('no-turn', NO_TURN)
-    return { id: `${this.id}:${turn.key}`, inputs: turn.inputs.map(words => ({ text: words, grants: { userTask: true, todo: true } })) }
+    return { id: `${this.id}:${turn.key}`, inputs: [...turn.inputs] }
+  }
+
+  // The provider refused for its rate limit, and the program tries again by itself after `retryAfterMs`. Other failures it retries are its own affair.
+  retrying(message, retryAfterMs) {
+    if (this.engine.classify(new Error(message)).code !== 'RATE_LIMIT') return
+    this.limited = true
+    this.emit({ type: 'limited', ...(retryAfterMs >= 0 ? { retryAfterMs } : {}) })
+  }
+
+  // The model answers again.
+  gotThrough() {
+    if (!this.limited) return
+    this.limited = false
+    this.emit({ type: 'resumed' })
   }
 
   // The program answers a stop by ending the turn's work. A turn it opened itself has nothing to end, and one it does
@@ -297,6 +312,7 @@ export class ProgramSession {
   endTurn(turn, outcome, error, fault) {
     if (this.turn !== turn) return
     clearTimeout(turn.timer)
+    this.limited = false
     if (turn.kind === 'compaction') {
       this.turn = null
       turn.settle({ outcome, error })

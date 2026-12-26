@@ -255,7 +255,8 @@ export function taskSession(render, onOpen, active) {
       update({ connection: 'offline', ready: false })
     }
   }
-  async function change(destination) {
+  /** @param {boolean} [behind] The conversation stays where it is, behind what is open. */
+  async function change(destination, behind = false) {
     if (view.connection !== 'ready' || view.sending) return
     const turn = generation
     const target = ++navigation
@@ -266,7 +267,7 @@ export function taskSession(render, onOpen, active) {
       await pending
       if (!current(turn) || target !== navigation || view.sending) return
     } while (pending !== writes)
-    onOpen()
+    if (!behind) onOpen()
     try { await open(destination) }
     catch (error) { await open(chatId); throw error }
   }
