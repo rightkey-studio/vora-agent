@@ -27,13 +27,14 @@ import { Content } from './Content.jsx'
 import { NavigationEditor } from './NavigationEditor.jsx'
 import { Settings } from './Settings.jsx'
 import { ProjectDialog } from './projects/ProjectDialog.jsx'
-import { AvatarStack } from './partners/parts.jsx'
 import { CreateGroup } from './groups/GroupDialogs.jsx'
 import { GroupRows, lastOf, useGroups } from './groups/GroupList.jsx'
 import { GroupPage } from './groups/GroupPage.jsx'
 import { CrewProvider, FromGroup, GroupFaceOf } from './groups/parts.jsx'
 import { FaceStrip, Few, GroupedTasks, gathered } from './rail-rows.jsx'
-import { CrewFace, crewMenu } from './partners/crew.jsx'
+import { turnPage } from './page-turn.mjs'
+import { useRevealed } from './rail-reveal.mjs'
+import { CrewFace, crewMenu, teamMenu } from './partners/crew.jsx'
 import { RequiredBanner, RequiredPage, UpdateCard, UpdateRow, WhatsNew } from './updates/index.jsx'
 import { strings } from './locale.mjs'
 import { timeAgo } from './time.mjs'
@@ -189,7 +190,12 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
       await request('projects/update', { projectId, ...patch })
       rosterChanged()
       if (patch.archived && openProject === projectId) renew()
-    } catch { notify(t.generalError) }
+    } catch { notify(t.generalError); rosterChanged() }
+  }
+  // Shown at once, so that ticking a second one starts from the first.
+  function linkPartners(projectId, partners) {
+    setRows(old => ({ ...old, projects: old.projects.map(item => item.id === projectId ? { ...item, partners: partners.map(id => everyone.find(partner => partner.id === id)).filter(Boolean) } : item) }))
+    void updateProject(projectId, { partners })
   }
   async function confirmDeleteProject() {
     if (!deleteConfirm) return
@@ -229,6 +235,8 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
   const projectMenu = (item, count) => [
     { label: item.pinned ? t.unpinProject : t.pinProject, onSelect: () => updateProject(item.id, { pinned: !item.pinned }) },
     { label: t.copyProjectName, onSelect: () => navigator.clipboard.writeText(item.name).then(() => notify(t.copied), () => notify(t.generalError)) },
+    teamMenu({ lang, linked: item.partners ?? [], partners: everyone.filter(partner => rows.partners.includes(partner) || item.partners?.some(row => row.id === partner.id)),
+      onChange: ids => linkPartners(item.id, ids) }),
     { label: t.projectSettings, onSelect: () => setProjectDialog({ mode: 'edit', project: item }) },
     { label: t.archiveProject, onSelect: () => updateProject(item.id, { archived: true }) },
     { separator: true },
@@ -249,18 +257,30 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
     </div>
   }
   const isOpen = task => active === 'partners' && localStorage.activeChat === task.id
+  const view = useRef(null)
+  useRevealed(view, desk.mode === 'canvas' ? null : active === 'partners' ? localStorage.activeChat : active === 'group' ? groupId : null, () => {
+    // A folded list of groups or partners still shows the open one, as a face.
+    if (active === 'group' || rows.partners.some(item => item.id === localStorage.activeChat)) return true
+    const task = rows.dialogues.find(isOpen)
+    if (!task || !prefs) return false
+    const list = task.project ? 'projects' : 'dialogues'
+    if (task.project && isProjectCollapsed(task.project.id)) toggleProject(task.project.id)
+    if (prefs.collapsed[list]) void save({ ...prefs, collapsed: { ...prefs.collapsed, [list]: false } })
+    return true
+  })
   const isKept = task => task.running || Boolean(task.waiting) || isOpen(task)
-  const taskRow = task => row('task-' + task.id, task.title || t.untitled, task.partner ? <CrewFace partner={task.partner} /> : 'message', isOpen(task), () => target(task.id), taskMenu(task), task)
-  const few = tasks => <Few t={t} rows={tasks.map(task => ({ kept: isKept(task), draw: () => taskRow(task) }))} />
+  // `within` is a row under its group's own line, which says where it came from already.
+  const taskRow = (task, within) => row('task-' + task.id, task.title || t.untitled, task.partner ? <CrewFace partner={task.partner} /> : 'message', isOpen(task), () => target(task.id), taskMenu(task), within ? { ...task, group: null } : task)
+  const few = (tasks, within) => <Few t={t} rows={tasks.map(task => ({ kept: isKept(task), draw: () => taskRow(task, within) }))} />
   const projectRows = tasks => <Few t={t} rows={gathered(tasks).map(({ task, group, tasks }) => task ? { kept: isKept(task), draw: () => taskRow(task) } : {
     kept: tasks.some(isKept),
     draw: () => <GroupedTasks key={group.id} group={groups.find(item => item.id === group.id) ?? { ...group, avatar: '', members: [] }} count={tasks.length} t={t}
-      wants={tasks.some(task => task.waiting)} running={tasks.some(task => task.running)} holdsCurrent={tasks.some(isOpen)}>{few(tasks)}</GroupedTasks>,
+      wants={tasks.some(task => task.waiting)} running={tasks.some(task => task.running)} holdsCurrent={tasks.some(isOpen)}>{few(tasks, true)}</GroupedTasks>,
   })} />
   const drawing = desk.mode === 'canvas'
   return <CrewProvider {...{ avatars }} partners={everyone}><aside className="side-rail" inert={hidden ? '' : undefined}>
     <canvas.ModeSwitch lang={lang} mode={desk.mode} onChange={desk.change} />
-    <ScrollArea className="rail-scroll">
+    <ScrollArea ref={view} className="rail-scroll">
       <div id="task-create" ref={setPortal} hidden={drawing} />
       {drawing ? <canvas.Rows lang={lang} place={desk.place} go={desk.go} assets={desk.assets} showAssets={desk.showAssets} /> : edit && prefs ? <NavigationEditor pages={apps} t={t} prefs={prefs} save={save} close={() => setEdit(false)} />
         : <nav className="nav-rows" aria-label={t.navigation}>
@@ -307,8 +327,7 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
                 data-menu-row="" onClick={() => toggleProject(item.id)}>
                 <Icon name="folder" size={16} absoluteStrokeWidth={false} />
                 <span>{item.name}</span>
-                {item.pinned && <span className="project-pin-dot" aria-hidden="true" />}
-                <AvatarStack partners={item.partners} label={t.projectPartners} />
+                {item.pinned && <Tooltip label={t.pinned}><span className="project-pin" role="img" aria-label={t.pinned}><Icon name="pin" size={12} absoluteStrokeWidth={false} /></span></Tooltip>}
                 {folded && (projectTasks.some(task => task.waiting) ? <small className="row-wants">{t.wantsYou}</small> : projectTasks.some(task => task.running) && <WorkingLamp label={t.working} />)}
                 <Icon name="chevronDown" size={12} className="project-chevron" />
               </Button>
@@ -408,13 +427,19 @@ function Shell() {
   // The conversation in the small window over the page: `{ chatId, name }`.
   const [floating, setFloating] = useState(null)
   const [groupSettings, askGroupSettings] = React.useReducer(count => count + 1, 0)
-  const enterGroup = useCallback(id => {
+  // What the stage shows now, for the callbacks below.
+  const stage = useRef({})
+  const enterGroup = useCallback((id, way) => {
     if (id) localStorage.activeGroup = id
     else delete localStorage.activeGroup
-    setGroupId(id)
+    const change = () => setGroupId(localStorage.activeGroup || null)
+    if (stage.current.seen && Boolean(stage.current.groupId) !== Boolean(id)) turnPage(change, way)
+    else change()
   }, [])
+  // Whether the open conversation is work of this group, entered from it.
+  const isWork = id => stage.current.cameFrom?.id === id && stage.current.cameFrom.chatId === localStorage.activeChat
   const openTask = useCallback(() => { setPanel(false); setActive('partners'); setBack(false) }, [])
-  const openConversation = useCallback(() => { enterGroup(null); openTask() }, [])
+  const openConversation = useCallback(() => { enterGroup(null, isWork(stage.current.groupId) ? 'in' : undefined); openTask() }, [])
   // Before the group is read its context is still that of the last one.
   const place = !groupId ? context : groupContext.groupId === groupId ? groupContext : { groupId }
   const workspaceOpen = active === 'workspace'
@@ -426,6 +451,7 @@ function Shell() {
   }, [])
   const split = workspaceOpen && !full && canSplit
   const taskVisible = active === 'partners' || compact || split
+  Object.assign(stage.current, { groupId, seen: taskVisible })
   const other = pages.find(item => item.id === active && item.id === 'schedules')
   function visit(id) {
     if (id === 'connectors') {
@@ -451,10 +477,20 @@ function Shell() {
   // A partner's dialogs open over the canvas page; whatever they lead to opens the chat itself.
   function manage(next) { setTarget(next); if (active !== 'canvas') openTask() }
   // On the page a conversation needs no window of its own.
-  function targetChat(chatId, work) { setFloating(old => old?.chatId === chatId ? null : old); if (work) desk.enter('work'); setTarget({ chatId }); openConversation() }
+  function targetChat(chatId, work) {
+    setFloating(old => old?.chatId === chatId ? null : old)
+    if (work) desk.enter('work')
+    setTarget({ chatId })
+    // Another one comes forward by itself once it is read (`onOpen` of the conversation).
+    if (chatId === context.chatId) openConversation()
+  }
   // Behind a group the conversation is replaced without coming forward.
   function renew() { if (groupId) setTarget({ renew: true }); else document.getElementById('new')?.click() }
-  function openGroup(id) { desk.enter('work'); enterGroup(id); openTask() }
+  function openGroup(id) {
+    desk.enter('work')
+    enterGroup(id, isWork(id) ? 'out' : undefined)
+    openTask()
+  }
   function update(patch) {
     setPreferences(prev => ({ ...prev, ...patch }))
     if (patch.content === false) openTask()
@@ -467,7 +503,7 @@ function Shell() {
     setWorkspacePage({ action: 'show', page })
   }
   function enterChat(chatId) {
-    if (groupId) setCameFrom({ id: groupId, chatId })
+    if (groupId) setCameFrom(stage.current.cameFrom = { id: groupId, chatId })
     targetChat(chatId, true)
   }
   function openBeside(chatId, { name, partner }) { showPage({ type: 'chat', key: chatId, name, partner }) }

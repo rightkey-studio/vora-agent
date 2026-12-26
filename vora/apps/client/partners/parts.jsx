@@ -99,15 +99,6 @@ export function SavedText({ label, value, rows, onSave, ...props }) {
   </label>
 }
 
-/** Partners of one project, on its row in the sidebar. */
-export function AvatarStack({ partners, label }) {
-  if (!partners?.length) return null
-  return <span className="partner-stack" role="img" aria-label={label + partners.map(row => row.name).join('、')}>
-    {partners.slice(0, 3).map(row => <PartnerAvatar key={row.id} partner={row} />)}
-    {partners.length > 3 && <i>+{partners.length - 3}</i>}
-  </span>
-}
-
 /** Objects linked to this one, a chip each, then a dashed chip that links another. Both sides of a link use it. */
 export function LinkChips({ items, options, onAdd, onRemove, addLabel, removeLabel, create, disabled }) {
   const choices = options.map(item => ({ label: item.label, icon: item.icon, onSelect: () => onAdd(item.id) }))
