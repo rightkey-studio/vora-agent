@@ -29,6 +29,8 @@ const ORDER = Object.freeze({ judge: 0, first: 1, normal: 2 })
  * @property {(retryAfterMs?: number) => void} limited - the engine says the account is limited, whether the request failed of it or the engine tries again itself.
  *   One that does not get through in time gives up its place, though the engine may go on.
  * @property {() => void} resumed - the request goes on after all.
+ * @property {() => void} stepOut - it waits for the user, so nothing is asked with it: its place goes to the next. That says nothing about the account.
+ * @property {() => void} stepIn - it goes on, at once and past any count: what runs already does not wait in line again.
  * @property {(options?: { unused?: boolean }) => void} release - `unused`: nothing was asked with it, so it says nothing about the account.
  */
 
@@ -90,7 +92,7 @@ export class AccountLimiter {
       entry.grant = () => {
         settle()
         account.waiting.splice(account.waiting.indexOf(entry), 1)
-        const slot = { lane, limited: false }
+        const slot = { lane, limited: false, out: false }
         account.running.add(slot)
         resolve(this.slot(account, slot))
       }
@@ -107,17 +109,21 @@ export class AccountLimiter {
     const quiet = () => { if (![...account.running].some(row => row.limited)) account.quietFrom = Math.max(this.clock.now(), account.openAt) }
     const release = ({ unused = false } = {}) => {
       this.clock.clearTimeout(slot.held)
+      // It ends while the user is asked: its place is with another already.
+      slot.out = false
       if (!account.running.delete(slot)) return
       if (slot.limited) quiet()
       else if (!unused && account.quietFrom !== null) account.refusals = 0
       this.pump()
     }
+    const hold = () => { slot.held = this.clock.setTimeout(() => release(), this.heldMs) }
+    const over = () => !slot.out && !account.running.has(slot)
     return {
       limited: retryAfterMs => {
-        if (!account.running.has(slot)) return
+        if (over()) return
         if (!slot.limited) {
           account.refusals += 1
-          slot.held = this.clock.setTimeout(() => release(), this.heldMs)
+          if (!slot.out) hold()
         }
         slot.limited = true
         const pause = Math.min(this.pauseMaxMs, this.pauseMs * 2 ** (account.refusals - 1))
@@ -125,12 +131,25 @@ export class AccountLimiter {
         account.quietFrom = account.openAt
       },
       resumed: () => {
-        if (!slot.limited || !account.running.has(slot)) return
+        if (!slot.limited || over()) return
         this.clock.clearTimeout(slot.held)
         slot.limited = false
         Object.assign(account, { refusals: 0, openAt: this.clock.now() })
         quiet()
         this.pump()
+      },
+      stepOut: () => {
+        if (!account.running.delete(slot)) return
+        this.clock.clearTimeout(slot.held)
+        slot.out = true
+        if (slot.limited) quiet()
+        this.pump()
+      },
+      stepIn: () => {
+        if (!slot.out) return
+        slot.out = false
+        account.running.add(slot)
+        if (slot.limited) hold()
       },
       release,
     }
