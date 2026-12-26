@@ -13,7 +13,7 @@ Assistant 是[系统架构](../Knowledge/architecture/system-architecture.md)中
 ### 当前核心能力
 
 - 侧栏顶部是一组同样式的行：「新对话」、「任务」，其余面板（「自动化」等）和产品插件默认收进同一个「更多」（2026-12-24 用户定：「自动化任务」改叫「自动化」），可在「自定义导航」里调整：产品页在伙伴聊天面板里叠在 Vora 的聊天之上，伴随小窗就是 Vora 的聊天（见「Vora 与插件契约」）。再往下的「伙伴」分组列出伙伴库里未隐藏的伙伴，点开后在插件自己的聊天面板里对话（见「伙伴聊天」）。
-- 在「设置 · 个性化」里编辑所有伙伴共用的「身份与边界」「记忆」（怎样使用各自的 SOUL 与记忆，不是某位伙伴的内容），以及 Vora 的「做事方法」「记录去向」（`main.rules`，只进入 Vora 自己的对话）；空值使用包内默认值，改动从下一条消息起生效，对所有引擎一样。每位伙伴自己的性格、记忆与模型只在伙伴设置里改；Vora 的初始 SOUL 是包内的 `dsh/vora-soul.md`，建好后归她自己，设置页不再有「人格」一项。规则来源、最近实际请求和模型用量见[上下文治理](../Knowledge/architecture/context-governance.md)。
+- 在「设置 · 个性化」里编辑所有伙伴共用的「身份与边界」「任务看板」「记忆」（怎样使用各自的 SOUL 与记忆，不是某位伙伴的内容），以及 Vora 的「做事方法」「记录去向」（`main.rules`，只进入 Vora 自己的对话）；空值使用包内默认值，改动从下一条消息起生效，对所有引擎一样。每位伙伴自己的性格、记忆与模型只在伙伴设置里改；Vora 的初始 SOUL 是包内的 `dsh/vora-soul.md`，建好后归她自己，设置页不再有「人格」一项。规则来源、最近实际请求和模型用量见[上下文治理](../Knowledge/architecture/context-governance.md)。
 - 复用 DSH 的 Session 持久化、模型路由、上下文压缩、工具审批与 Agent Preset 体系；伙伴的时间线与聊天界面是插件自己的。
 
 ### 职责与未验证能力
@@ -262,7 +262,7 @@ Host 入口挂载 `dsh/partner-runtime.js`：它在 `~/.dsh-plugins/assistant/` 
 - `provideCapabilities(owner, { tools, skills })`：产品插件把给伙伴的工具和技能交给 Assistant，返回撤回函数；另可带 `id`（开关按它保存，缺省用名字）和一行 `description`（能力页显示）；「任务」、内容运营、健身饮食、资讯都在 `ctx.inject(['assistantMain'])` 里用 `scope.effect` 登记，所以 Assistant 晚到、产品停用都自动跟上。登记表（`core/engine/products.js` 的 `ProductCapabilities`）由 Assistant 插件持有、伙伴运行时订阅，产品可以比伙伴运行时先登记；工具名、技能名在产品之间不能重复，技能是包内的技能目录（`<目录>/SKILL.md`）。
 - **产品工具授权**（A-110，KB-250）：产品工具与引擎无关，装进每位伙伴名下的会话（协调器 `sessionTools`），用户给这位伙伴关掉的应用除外；普通任务没有伙伴身份，拿不到。DSH 引擎注册到会话的 Agent，Codex 与 Antigravity 引擎经 `hieva_partner` MCP 暴露。工具另收到 `partner: { id, name }`，「任务」的历史据此写明是哪位伙伴改的。每次调用由引擎确认它属于这个会话正在进行的轮次（否则 `no-turn`），协调器再把「本轮输入」交给工具：`{ callId, sessionId, turn: { id, inputs: [{ text, grants: { userTask, todo } }] } }`。伙伴自己的输入两项都给；DSH 上 Call 转述的语音任务由 `callTaskAuthority` 核对后给（`dshTurn`）；插件提示不算输入。写入需要哪一项由产品决定：「任务」看 `todo` 并校验 `quote` 逐字出自这些输入，健身饮食与资讯采集看 `userTask`；读取不需要授权。产品登记、撤回或开关变化时，打开着的伙伴会话立即刷新：DSH 引擎就地换掉挂载的工具，Codex 在下一轮前重新载入线程（Codex 只在载入线程时列 MCP 工具）。
 - `modelRoute()`：Vora 下一次请求所用的模型，供“跟随主会话”的插件（「任务」每日一句、资讯 AI 处理）调用：她自己选的型号，否则她打开着的原生会话正在用的，否则 DSH 默认；不打开会话，Vora 暂停也照常返回。
-- **规则**：`prompts/rules.json` 里 `main.rules` 的两条规则（通用任务规则、记录目的地与真实回执）只进入 Vora 主任务的请求（DSH 引擎的 `assistant:task-rules` 段，order 30；其他伙伴与 Vora 的其他会话这一段为空，DSH 不渲染空段），用户在 Hub 里改写的值照样生效。记录目的地规则里的长期记忆是 Vora 自己的记忆工具。伙伴系统之前 Main 的「统一语音对话」规则与通用任务规则里的语音任务一句随 A-123 去掉；用户在 Hub 里对已删除规则的改写不再注入。
+- **规则**：`prompts/rules.json` 里 `main.rules` 的两条规则（通用任务规则、记录目的地与真实回执）只进入 Vora 主任务的请求（DSH 引擎的 `assistant:task-rules` 段，order 30；其他伙伴与 Vora 的其他会话没有这两条，那一段只有「任务看板」规则 `partner.tasks`），用户在 Hub 里改写的值照样生效。记录目的地规则里的长期记忆是 Vora 自己的记忆工具。伙伴系统之前 Main 的「统一语音对话」规则与通用任务规则里的语音任务一句随 A-123 去掉；用户在 Hub 里对已删除规则的改写不再注入。
 - **产品页与伴随小窗**（`assistantApps`）：从导航行或「更多」打开产品页时选中 Vora 面板、把 Vora 设为当前伙伴，产品页叠在她的聊天之上，不解析、不打开任何 DSH 会话。带 `companionConversation` 的产品页右下角有小窗按钮，Vora 运行时（不论这一轮是谁开启的）按钮显示处理中；小窗里是 Vora 的伙伴聊天，在这里说的话经 `partners/send` 进入她的主任务与时间线，这一轮照常可用产品工具。Esc 先收起小窗再关闭产品页；「全屏」关闭产品页，留下 Vora 的聊天；打开 DSH 会话离开面板时产品页一起关闭。
 - **右下角浮动栏**：小窗按钮排在产品页右下角的一条浮动栏里（离窗口边 18px，窄屏 12px），产品页自己的浮动件排在它左边，间距 8px、同高、同一条底边。每个产品页的组件收到 `floatSlot`（它在栏里的元素，只有当前产品页的那个显示），用 Portal 把浮动件放进去，不自己定位、不量小窗按钮的宽度。栏上发布 `--dshp-float-height`（36px，窄屏 34px）、`--dshp-float-surface` 与 `--dshp-float-filter`（取主题的厚档玻璃 `--vora-glass-panel`，90% 不透明加 40px 模糊，压在任何图片上文字都读得清）、`--dshp-float-line`、`--dshp-float-shadow`，小窗按钮和产品页的浮动件都用它们，材质一致。小窗展开时它盖住这个角，整条栏让位隐藏。内容运营的解析球是第一个使用者。
 - **维护执行器**：`plugin_maintenance` 只接受 Vora 主任务的 Agent，任务属于她的主任务 ID（重建后不变）；空闲时投递回执、排队启用都经 `assistantMain`；健康端点看她打开着的 Agent。

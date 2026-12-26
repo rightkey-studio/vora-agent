@@ -43,7 +43,7 @@ function linkedProjects(projects) {
 /**
  * A partner's prompt as the pieces it is made of, each under the name the context view shows it by (message-context.js).
  * @param {ReturnType<typeof partnerPromptParts>} parts
- * @param {{ partnerPersona: string, partnerMemory: string, mainRules: string }} rules - effective rule texts.
+ * @param {{ partnerPersona: string, partnerMemory: string, taskRules?: string, mainRules: string }} rules - effective rule texts.
  * @returns {Record<keyof import('./interface.js').PartnerPrompt, { kind: string, text: string }[]>}
  */
 export function partnerPromptBlocks(parts, rules) {
@@ -63,7 +63,7 @@ export function partnerPromptBlocks(parts, rules) {
       { kind: 'memory', text: parts.memoryEnabled ? `<memory-index>\n${parts.memoryIndex || '（暂无记忆）'}\n</memory-index>` : '' },
       { kind: 'projects', text: linkedProjects(parts.projects) },
     ]),
-    mainRules: written([{ kind: 'task-rules', text: parts.mainTask ? rules.mainRules : '' }]),
+    mainRules: written([{ kind: 'task-rules', text: rules.taskRules ?? '' }, { kind: 'task-rules', text: parts.mainTask ? rules.mainRules : '' }]),
     project: written([{ kind: 'project', text: parts.project ? composeProjectPrompt(parts.project) : '' }]),
   }
 }

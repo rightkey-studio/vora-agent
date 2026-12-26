@@ -7,6 +7,7 @@ export const contextSlots = Object.freeze({
   'main.rules': { owner: 'assistant', field: 'system', maxLength: 6000 },
   'partner.persona': { owner: 'assistant', field: 'system', key: 'partnerPersona', maxLength: 1000 },
   'partner.memory': { owner: 'assistant', field: 'system', key: 'partnerMemory', maxLength: 3000 },
+  'partner.tasks': { owner: 'assistant', field: 'system', key: 'taskBoard', maxLength: 3000 },
   'voice.persona': { owner: 'dsh-call', field: 'session.persona.prompt', maxLength: 2000 },
 })
 

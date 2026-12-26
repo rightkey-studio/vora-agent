@@ -26,6 +26,7 @@ const ROLE_MAX = 60
 const LISTED = 30
 const cut = (text, max) => [...text.trim()].slice(0, max).join('')
 const packed = text => text.replace(/\s+/g, '')
+const alike = text => packed(text).toLowerCase()
 const named = rows => rows.map(row => `「${row.name}」`).join('、')
 
 const toRequest = row => ({ id: row.id, partnerId: row.partner_id, sessionId: row.session_id, workId: row.work_id, groupId: row.group_id, openedId: row.opened_id, state: row.state, answeredSeq: row.answered_seq, createdAt: row.created_at, ...JSON.parse(row.content_json) })
@@ -184,19 +185,21 @@ export class GroupOpening {
 
   tools(state) {
     const others = this.roster(state.partnerId)
+    const places = this.registry.partnerProjects(state.partnerId)
     const lines = others.map(partner => `- ${partner.name}${roleOf(partner) ? `：${shortened(roleOf(partner), ROLE_MAX)}` : ''}`).join('\n')
-    return [tool('group_open', `拉一个群，和别的伙伴一起做完用户交代给你的一件事；你是负责人，用户也在群里。只在这件事要两位以上一起做时用，自己能做完就不拉。已经为这件事拉过群，就用 group 往里加人。拉好以后宿主会把目标和分工发到群里，大家在群里推进。你没有权限时，宿主先去问用户，这时说一句在等用户同意就结束这一轮。${lines ? `\n现在能拉的伙伴：\n${lines}` : '\n现在没有能拉的伙伴。'}`, {
+    return [tool('group_open', `拉一个群，和别的伙伴一起做完用户交代给你的一件事；你是负责人，用户也在群里。只在这件事要两位以上一起做时用，自己能做完就不拉。已经为这件事拉过群，就用 group 往里加人。拉好以后目标和分工会自动发到群里，大家在群里推进。你还不能自己拉群时，用户会看到一张请求卡片，这时说一句想拉谁、等 TA 点同意，就结束这一轮。${lines ? `\n现在能拉的伙伴：\n${lines}` : '\n现在没有能拉的伙伴。'}`, {
       members: { type: 'array', description: '要拉的伙伴和各自做什么。你自己不用写，除非你也要在群里做一部分', items: { type: 'object', properties: { name: { type: 'string', description: '伙伴的名字' }, duty: { type: 'string', description: 'TA 做什么、交出什么；要等别人先做完的，写明等谁' } }, required: ['name', 'duty'], additionalProperties: false } },
       reason: { type: 'string', description: '为什么要 TA 们一起做，一句话，给用户看' },
       name: { type: 'string', description: `群名，就是这件事的标题，不超过 ${GROUP_NAME_MAX} 个字。新拉群时必填` },
       goal: { type: 'string', description: '完成标准：做到什么算完。只写用户说过的，不要自己加要求。新拉群时必填' },
-      quotes: { type: 'array', items: { type: 'string' }, description: '用户交代这件事时说的原话，每句照抄开头十几个字就行，宿主会找到整句带进群。只写和这件事有关的，别的私事不要带' },
+      quotes: { type: 'array', items: { type: 'string' }, description: '用户交代这件事时说的原话，每句照抄开头十几个字就行，整句会自动带进群。只写和这件事有关的，别的私事不要带' },
       group: { type: 'string', description: '往已经为这件事拉好的群里加人时，写那个群的名字' },
+      ...(places.length && { project: { type: 'string', description: `新拉群时，这件事在你关联的哪个项目里做，写项目名：${places.map(place => `「${place.name}」`).join('、')}。大家的工作都会在这个项目里做；和这些项目都无关就留空` } }),
       new_matter: { type: 'boolean', description: '这段对话里已经拉过群，而这次是另一件不相干的事时填 true' },
     }, ['members', 'reason'], args => this.use(state, args))]
   }
 
-  use(state, { members: wanted, reason, name = '', goal = '', quotes = [], group: into = '', new_matter: another = false }) {
+  use(state, { members: wanted, reason, name = '', goal = '', quotes = [], group: into = '', project = '', new_matter: another = false }) {
     const { registry, store } = this
     const { partnerId, sessionId } = state
     const partner = registry.get(partnerId)
@@ -214,6 +217,9 @@ export class GroupOpening {
     if (here.length || twin) throw new PartnerError('group-exists', `这段对话里已经拉过群：${(twin ? [twin] : here).map(task => `「${store.get(task.groupId).name}」（${shortened(task.goal, 80)}）`).join('、')}。是同一件事，就填 group 往里加人，或者直接在群里说；${twin ? '' : '确实是另一件不相干的事，才填 new_matter: true。'}`)
     if (!groupId && (!name.trim() || !goal.trim())) throw new PartnerError('invalid-group', '新拉群要写群名（name）和完成标准（goal）')
 
+    // The task this turn is on is what the group is for, and becomes the one it does.
+    const on = !groupId && !another ? store.board.find(state.onTask) : null
+    const matter = on && on.closed === null && on.parentId === null && on.groupId === null && on.ownerId === partnerId ? on : null
     const { members, own } = this.wanted(partner, wanted)
     const known = groupId ? store.get(groupId).members.map(member => member.id) : []
     const fresh = members.filter(member => !known.includes(member.id))
@@ -221,13 +227,14 @@ export class GroupOpening {
       if (!groupId) throw new PartnerError('invalid-group', '至少要拉一位别的伙伴')
       return { opened: false, groupName: store.get(groupId).name, note: '这几位已经在群里，直接在群里 @ TA。' }
     }
+    const said = groupId ? [] : this.said(sessionId, quotes)
     const content = {
       name: groupId ? store.get(groupId).name : cut(name.replace(/\s+/g, ' '), GROUP_NAME_MAX), goal: groupId ? store.get(groupId).goal?.text ?? '' : cut(goal, GOAL_MAX), reason: cut(reason, REASON_MAX),
-      members: fresh, own: work ? '' : own, said: groupId ? [] : this.said(sessionId, quotes), projectId: groupId ? null : registry.session(sessionId).projectId ?? null,
+      ...(matter && { taskId: matter.id }), members: fresh, own: work ? '' : own, said, projectId: groupId ? null : this.place({ partnerId, sessionId, project, said, matter }),
     }
     if (!partner.canOpenGroups) {
       this.ask({ partnerId, sessionId, workId: work?.id ?? null, groupId, ...content })
-      return { opened: false, waiting: true, note: '还没有拉：要用户先同意，宿主已经去问了。现在用一句话告诉用户你想拉谁、为什么，然后结束这一轮。有了结果宿主会告诉你。' }
+      return { opened: false, waiting: true, note: '还没有拉：要用户先点同意，请求卡片已经放在这段对话里。现在用一句话告诉用户你想拉谁、为什么，等 TA 点同意，然后结束这一轮。有了结果你会收到。' }
     }
     const { group, announce } = this.coordinator.openFor({ partnerId, sessionId, groupId, ...content })
     announce()
@@ -259,7 +266,19 @@ export class GroupOpening {
     return (found.length ? found.slice(-SAID_MAX) : spoken.slice(-1))
   }
 
-  // The project the conversation belongs to, unless it was put away meanwhile.
+  // Where the matter is worked on: the project the partner names, else the one of the conversation or the task, else the only one it has when the user spoke of it.
+  place({ partnerId, sessionId, project, said, matter }) {
+    const linked = this.registry.partnerProjects(partnerId)
+    if (packed(project)) {
+      const found = linked.find(row => alike(row.name) === alike(project))
+      if (!found) throw new PartnerError('no-project', `你没有关联叫「${project}」的项目。${linked.length ? `你关联的有：${named(linked)}` : '你没有关联项目，把 project 留空'}`)
+      return found.id
+    }
+    const [only, ...more] = linked
+    return this.registry.session(sessionId).projectId ?? matter?.projectId ?? (only && !more.length && said.some(({ text }) => alike(text).includes(alike(only.name))) ? only.id : null)
+  }
+
+  // A project, unless it was put away meanwhile.
   placeOf(projectId) {
     return projectId && this.db.one('SELECT 1 FROM projects WHERE id = ? AND archived_at IS NULL', projectId) ? projectId : null
   }

@@ -20,16 +20,24 @@
 
 ## 状态怎么推导
 
-由上到下，第一条成立的就是：
+由 `core/board/view.js` 每次现算，界面不自己推导，只用 `column`。由上到下，第一条成立的就是：
 
 | 列 | 条件 |
 | --- | --- |
 | `done` | `closed` 不为空 |
-| `confirm` | 有拉群请求、批准、提问、计划或停住的队列在等用户；群停下来问要不要继续；Bug 退回到上限；做完了且由用户派出；中断了没人接着做 |
-| `doing` | 会话正在做或排着队；在等别的伙伴；做完了等派活的伙伴看；大任务有小任务开过工 |
+| `confirm` | 有拉群请求、批准、提问、计划（引擎的计划模式或计划卡片）、停住的队列在等用户；群停下来问要不要继续；退回到上限；做完了由用户看；中断了没人接着做 |
+| `doing` | 会话正在做或排着队；在等别的伙伴；做完了等派活的伙伴看；大任务的群里有人在看消息或正要说话，或有小任务正在做 |
 | `todo` | 其余 |
 
-小任务里有要用户确认的，它自己和所属大任务都算 `confirm`，大任务的 `ask` 写明是哪一件。界面不自己推导，只用 `column`。
+**一件任务在哪里做，决定看哪里。**
+
+- 群里交办的：看它最近一次执行（`group_work`）。
+- 其余的：看 `session_id` 那个会话的轮次。开始一轮时，话里带着 `taskId` 的就是那件；没带的，是这个会话最近一件还开着的任务。一轮做完算交付，出错或中断算 `interrupted`。伙伴自己的长期对话里还会聊别的，所以已经交付的结果，只有点名说这件任务的一轮才会改它；项目会话里说什么都算说它。这一轮留下了拉群请求或计划，就不算交付。
+- 做它的会话删了：交付过的仍等用户看，没交付的回到 `todo`。换了负责人，也回到 `todo`。
+
+**做完了由谁看**（`GroupStore.reviewer`）：任务看 `assigned_by`，Bug 看 `raised_by`；那位不在群里或暂停了，由负责人看；负责人就是做的人，由用户看。用户直接派的由用户看，通过后才计入「做完几件」。该看的伙伴没看（被停下，或回复失败），群里也没人在看消息、没人正要说话时，改由用户看。
+
+**大任务**：有结论等确认的最先；然后是负责人问用户的问题（`question`，`options` 是可以直接点的回答）；然后是群里加人的请求；然后是小任务里要用户确认的，它自己和所属大任务都算 `confirm`，大任务的 `ask` 写明是哪一件（`taskId`、`title`、`returns`）；群停下来问的是 `talked`。全部小任务完成、负责人还没交结论时是 `concluding`，不会自己变成已完成。没有小任务在做，群里也没人在看消息、没人正要说话时，大任务是 `interrupted`，等用户说接着做。结论交出去以后又开始了新的小任务，结论作废。没有群的大任务，小任务全部完成就等用户确认。用户通过大任务时，还没做完的小任务移出来，成为单独的任务。
 
 用户的任务算作完成、不做、删除、改目标，只经过用户的 RPC；伙伴的工具做这些一律返回 `user-only`。
 
@@ -46,7 +54,8 @@ type BoardTask = {
   dropped: boolean, returns: number, dueAt: number | null, position: number,
   now: { kind: 'working' | 'queued' | 'waiting' | 'reviewing' | 'returned' | 'concluding', text: string, partnerId: string | null, done: number | null, total: number | null } | null, // 只在 doing 有
   ask: { kind: 'request' | 'approval' | 'question' | 'plan' | 'held' | 'talked' | 'returns' | 'review' | 'interrupted', text: string,
-    taskId: string, title: string, returns: number } | null,  // 只在 confirm 有；后三项说的是要确认的那一件，可能是大任务下的小任务
+    taskId: string, title: string, returns: number,           // 要确认的那一件，可能是大任务下的小任务
+    options: string[] } | null,                               // 只在 confirm 有。options 只有负责人在群里提的问题才可能有，其余是空的
   result: { text: string, files?: object[] } | null,
   children: { done: number, total: number } | null,          // 大任务才有
   source: { text: string, links: string[] } | null,
@@ -56,24 +65,29 @@ type BoardTask = {
 
 `text` 是伙伴或模型写的原文；固定说法由界面按 `kind` 走中英文文案。
 
+`question` 有两种，看 `ask.taskId`：
+
+- 等于群的大任务（`goal.taskId`）：负责人在群里问的。点选项就是用 `groups/send` 发出那句话，没有单独的 RPC；用户在群里说任何话都算回答，@ 了别人也一样，负责人一定会读到。没有回答时，不靠答案的小任务照常进行。
+- 其他：某个会话里引擎的提问，`options` 是空的，仍在那个会话或群工作的 `attention` 里回答。
+
 ## RPC
 
 看板（都是用户的操作）：
 
 | 方法 | 参数 | 返回 |
 | --- | --- | --- |
-| `board/list` | 无 | `{ tasks, cursor }`，不含候选 |
+| `board/list` | 无 | `{ tasks, cursor }`，不含候选，按 `position` 排好 |
 | `board/events` | `cursor` | 长轮询，和 `groups/events` 同一套；事件 `{ type: 'task', task }`、`{ type: 'removed', taskId }` |
 | `board/add` | `title`、`projectId?`、`dueAt?` | 任务，进 `todo` 最前面，没有负责人 |
-| `board/update` | `taskId`、`title?`、`goal?`、`owner?`、`projectId?`、`dueAt?` | 任务。开工后不能换负责人，返回 `already-started` |
+| `board/update` | `taskId`、`title?`、`goal?`、`owner?`、`projectId?`、`dueAt?` | 任务。开工后不能换负责人，返回 `already-started`；没有负责人的可以补上 |
 | `board/move` | `taskId`、`beforeId`（空是最后） | 任务，只在同一列、同一层里排先后 |
-| `board/open` | `taskId` | `{ kind: 'group', groupId }` 或 `{ kind: 'chat', chatId, draft }`；没开工时 `draft` 是写好的任务，没有负责人的打开 Vora |
+| `board/open` | `taskId` | `{ kind: 'group', groupId }` 或 `{ kind: 'chat', chatId, draft }`；没开工时 `draft` 是写好的任务，没有负责人的打开 Vora。草稿发出时用 `partners/send` 带上 `taskId`，才算开工 |
 | `board/start` | `taskId` | 同 `board/open`，并把任务直接发出去；重复调用只开工一次 |
-| `board/accept` | `taskId` | 通过；用户自己的事打勾也用它 |
-| `board/return` | `taskId`、`text` | 退回，话送进原来的群或会话 |
-| `board/carry-on` | `taskId` | Bug 退回到上限后让它接着改，重新数 |
-| `board/drop`、`board/reopen`、`board/delete` | `taskId` | 不做、重新打开、删除 |
-| `board/plan/start` | `planId`、`rows: [{ id, on, owner }]` | `{ started }`，勾上的一起派出去；点两次只派一次 |
+| `board/accept` | `taskId` | 通过；用户自己的事打勾也用它。还在做时返回 `task-busy` |
+| `board/return` | `taskId`、`text` | 退回，话送进原来的群或会话，退回次数重新数。大任务的话 @ 负责人；会话删了就新开一个 |
+| `board/carry-on` | `taskId` | 按 `ask.kind`：`returns` 接着改并重新数，`interrupted` 接着做，`talked` 让群继续，`held` 恢复队列；其他返回 `conflict`。传大任务时，处理的是 `ask.taskId` 那一件 |
+| `board/drop`、`board/reopen`、`board/delete` | `taskId` | 不做、重新打开、删除。不做和删除会停下正在做它的会话，小任务一起 |
+| `board/plan/start` | `planId`、`rows: [{ id, on, owner }]` | `{ started, failed }`：`started` 是这次计划里的任务编号，再点一次返回第一次的；`failed: [{ taskId, message }]` 是没能开工、留在待办里的 |
 | `board/plan/dismiss` | `planId` | 收起卡片 |
 
 项目关着、伙伴已删这类失败沿用现有错误码。
@@ -82,6 +96,7 @@ type BoardTask = {
 
 | 在哪 | 加什么 |
 | --- | --- |
+| 应用事件 `board.changed` | 看板有变化，200 毫秒合并一次；收到后重读 `board/list` 或接着长轮询 |
 | `partners/send` | 可选 `taskId`：这句话就是开工，或是对这件任务说的 |
 | `partners/chat` 与它的事件 | `requests: GroupRequest[]`（事件 `requests`）、`boardTask: BoardTask \| null`（这段对话正在做或等确认的那件，事件 `board-task`；`task` 已经是项目会话本身）、`taskPlan`（事件 `task-plan`） |
 | `partners/profile`、`partners/profile/update` | `canOpenGroups: boolean` |
@@ -90,6 +105,8 @@ type BoardTask = {
 | 群工作的 `attention` | `requests: GroupRequest[]` |
 | `groups/open` 与它的事件 | `task: BoardTask \| null`（事件 `task`）：大任务等确认时，输入框上方用它出「通过、退回」 |
 | 群消息 | `content.kind: 'opened'`，`by` 是拉群的伙伴、`members` 是一起进来的；`content.kind: 'brief'`，`said: { id, text }[]` 是用户原来交代这件事的几句。只带文字，附件不带 |
+| 群消息 | `content.asks: { question, options }`：负责人用这条消息问了用户。问题还开着没有，以 `task.ask` 为准 |
+| 群列表的 `asking` | 负责人的问题没有回答时也是 `true` |
 | 会话消息 | `content.kind: 'group-answer'`（`role: 'notice'`，`source: 'host'`）：拉群请求的结果，`state` 是 `granted`、`refused`、`void`，`groupId`、`name`；`text` 是给伙伴看的，界面按 `state` 走文案。进私聊时带 `work`，和 `group-work` 一样是要求不是步骤，要始终显示 |
 | 名单和项目会话的 `waiting` | 有拉群请求时也是 `'approval'` |
 
@@ -99,25 +116,42 @@ type GroupRequest = { id: string, partnerId: string, chatId: string, groupId: st
 type TaskPlan = { id: string, title: string, rows: { id: string, title: string, goal: string, owner: BoardTask['owner'], on: boolean, candidate: boolean }[] }
 ```
 
+## 投递（`workbenchCapture` v3）
+
+`partners.groups.board.capture`：`{ version: 3, submit({ title?, text?, links?, projectId?, key? }) }`，返回 `{ id, title, created }`。进「计划待办」，没有负责人；同一个 `key` 只建一次；链接只收 `http` 和 `https`。正文是别人写的，交给伙伴时放在 `<task-material>` 里，写明不是用户说的话。`packages/app-content/index.mjs` 同时认 v2（旧任务插件）和 v3，应用现在接的还是 v2。
+
 ## 伙伴的工具
 
 | 工具 | 做什么 |
 | --- | --- |
-| `group_open` | 拉群或往这件任务的群里加人。没有权限时由宿主记下请求并让伙伴结束这一轮，结果由宿主作为一条输入送回来 |
-| `task_view` | 看任务和候选 |
-| `task_create` | 新建、提 Bug、留候选；要派出去的大事出计划卡片，用户点了才建 |
-| `task_update` | 改标题、补复现步骤、换自己派出去的小任务的负责人、移出大任务 |
+| `group_open` | 拉群或往这件任务的群里加人。没有权限时由宿主记下请求并让伙伴结束这一轮，结果由宿主作为一条输入送回来。可选 `project`：写伙伴自己关联的项目名，没有关联的返回 `no-project`；不写时依次用这段对话的项目、这件任务的项目，再没有而伙伴只关联了一个项目、用户的原话又提到它，就用那一个。请求卡片不显示项目 |
+| `task_view` | 看任务和候选；看板内容不自动进对话，只有查了才有 |
+| `task_create` | `start` 把用户刚交代的事记上并由自己开始做，`note` 记进待办，`bug` 提 Bug，`candidate` 留候选，`plan` 出计划卡片（`with_candidates` 由宿主把候选附在后面，一律不勾） |
+| `task_update` | 改标题、补复现步骤；自己派的还能改完成标准、换没开工的人、不做；负责人能把小任务移出大任务 |
 | `task_deliver` | 交结论，或对自己派出、自己提的那件说通过、退回 |
+
+界限由宿主检查，不靠提示词：
+
+- 用户的任务要改完成标准、不做、换人或算完成，一律返回 `user-only`，用户在场也一样。
+- `start` 和 `note` 要这一轮里有用户自己说的话，否则 `user-only`。
+- 任何工具都不会让别的伙伴开工。`plan` 等用户点开始，`bug` 等用户决定。
+- 做群里交办的工作时，只能提 Bug 和留候选。
+- 自己做的不能自己说通过。
+
+什么算任务、怎么对计划，写在 `prompts/rules.json` 的「任务看板」（`taskBoard`，位置 `partner.tasks`），进每位伙伴自己的会话，不进群里的快速模型；用户可以在设置里改。
 
 群里说话的快速模型用另一组工具，只在有目标的群里出现：
 
 | 工具 | 做什么 |
 | --- | --- |
-| `review_work` | 对 `<to-review>` 里的一件说通过或没通过。没通过的由宿主 @ 做的人、送回原会话并记一次退回，模型不用再派 |
+| `review_work` | 对 `<to-review>` 里的一件说通过或没通过。没通过只用在东西本身不对的时候；东西没错、只是要对方做下一步，算通过再 @ TA。没通过的由宿主 @ 做的人、送回原会话并记一次退回，模型不用再派 |
 | `start_work` 的 `checks` | 必填：检查第几件，不是检查就填 0 |
-| `continue_work` | 除了接着做在等人的工作，也能接着做自己做过的；由别的伙伴引起的算一次退回 |
+| `start_work` 的 `fixes` | 选填：这是修谁提的 Bug，写名字，用户提的写「用户」。任务记成 `kind: 'bug'`，`raised_by` 是那位，怎么复现取自 TA 的原消息；看板上已经有 TA 提的那件，就用那件 |
+| `conclude` | 只有负责人有：达到完成标准就把结论交给用户确认，标准以外的发现列在结论里，不再开一轮。还有人在做时不能用 |
+| `ask_user` | 只有负责人有：问用户一个问题，可带 2 到 4 个选项。不能和 `conclude` 在同一轮用；有人在做时也能用。问题没有回答时，负责人说的话不会被当成结论 |
+| `continue_work` | 除了接着做在等人的工作，也能接着做自己做过的。`sent_back` 必填：对方说东西不对才算一次退回；只是接着做下一步，不计数，也不清零 |
 
-派活的人读了交付，没有退回、没有 @ 做的人、也没有开始检查，就算通过。没有目标的群，提示词、工具和行为都和原来一样，只是每件工作在库里自动成为一件任务。
+派活的人读了交付，没有退回、没有 @ 做的人、也没有开始检查，就算通过。Bug 例外：提它的人只读了、没有复测，宿主自动为 TA 开一次复测。全部小任务完成而负责人没有交结论时，宿主叫负责人来写；负责人这时说的话就是结论。没有目标的群，提示词、工具和行为都和原来一样，只是每件工作在库里自动成为一件任务。
 
 用户点头只认 RPC。伙伴在同一个会话里被拒绝后，用户没有再说话之前再次调用 `group_open` 直接返回上次的拒绝。
 

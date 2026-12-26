@@ -38,12 +38,24 @@ export function createContentRpcHandler(library, parse) {
   }
 }
 
+// Where a delivered work goes: the old workbench takes the library's payload as it is (v2); the task board
+// (v3, packages/partners/core/board/capture.js) takes a title, text and links, and knows no spaces.
+function captureWith(capture) {
+  if (capture?.version === 2) return payload => capture.submit(payload)
+  if (capture?.version !== 3) return null
+  return ({ contentBlocks, contextText = '', idempotencyKey }) => {
+    const texts = contentBlocks.filter(block => block.type === 'text').map(block => block.text)
+    const title = texts.join('\n').split('\n').find(line => line.trim()) ?? ''
+    return capture.submit({ title, text: [...texts, contextText].filter(Boolean).join('\n\n'), links: contentBlocks.filter(block => block.type === 'url').map(block => block.url), ...(idempotencyKey ? { key: idempotencyKey } : {}) })
+  }
+}
+
 /**
  * Instantiate the built-in Vora Content App (no Cordis or DSH service dependencies).
  * @param {{
  *   pluginsRoot?: string,
  *   nativeDir?: string,
- *   workbenchCapture?: { version: number, submit: (payload: object) => Promise<unknown> } | null,
+ *   workbenchCapture?: { version: number, submit: (payload: object) => unknown } | null,
  *   downloads?: string,
  *   reveal?: (path: string) => Promise<void>,
  *   library?: SocialLibrary,
@@ -70,7 +82,7 @@ export function createContentApp({
   capabilities = null,
 } = {}) {
   const root = injectedLibrary?.root ?? ensureContentRoot(resolvePluginsRoot(pluginsRoot))
-  const submitCapture = workbenchCapture?.version === 2 ? payload => workbenchCapture.submit(payload) : null
+  const submitCapture = captureWith(workbenchCapture)
   const library = injectedLibrary ?? new SocialLibrary({ root, nativeDir, submitCapture })
   if (injectedLibrary && submitCapture) library.submitCapture = submitCapture
   const parse = injectedParse ?? new ParseService({ root, nativeDir, ...(downloads ? { downloads } : {}), ...(reveal ? { reveal } : {}) })
