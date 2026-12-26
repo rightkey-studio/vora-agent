@@ -55,6 +55,10 @@ type Group = GroupSettings & {
   /** `asking`: the partners wait for the user to say whether they talk on; `stopped`: the user said no. */
   halt: 'asking' | 'stopped' | null
   members: { id: string; name: string; joinedAt: number; resting: boolean }[]
+  /** What it was opened for, and how many of its parts are done; null in a group for talk of any kind. */
+  goal: { taskId: string; text: string; done: number; total: number } | null
+  /** The partner that opened it; null when the user did. */
+  openedBy: string | null
   createdAt: number
   updatedAt: number
 }
@@ -68,8 +72,8 @@ type GroupRead = {
 type GroupMessage = {
   id: string; groupId: string; seq: number; clientId: string
   author: { kind: 'user' } | { kind: 'partner'; id: string; name: string } | { kind: 'host' }
-  /** A row of the host's says what happened in `kind`; a file of a partner's may be one on this computer, by its `path`. */
-  content: { text?: string; images?: { id: string; mediaType: Media; bytes: number; name: string }[]; files?: { id?: string; path?: string; name: string; bytes?: number }[]; links?: string[]; kind?: string }
+  /** A row of the host's says what happened in `kind`: `stopped`; `opened`, `by` whom with which `members`; `brief`, what the user `said` of the matter elsewhere. A file of a partner's may be one on this computer, by its `path`. */
+  content: { text?: string; images?: { id: string; mediaType: Media; bytes: number; name: string }[]; files?: { id?: string; path?: string; name: string; bytes?: number }[]; links?: string[]; kind?: string; by?: { id: string; name: string }; members?: { id: string; name: string }[]; said?: { id: string; text: string }[] }
   mentions: string[]; answersId: string | null; quoteId: string | null; chained: boolean; createdAt: number
   /** With the messages of `groups/open` and `groups/around`. */
   reads?: GroupRead[]; work?: GroupWork[]
@@ -85,7 +89,9 @@ type GroupWork = {
   createdAt: number; updatedAt: number; endedAt: number | null
 }
 /** What a work's session asks the user (an approval with the `call` it is about, when the engine names one); answered in the chat it names with `partners/respond`, `partners/plan/start` or `partners/queue/resume`. */
-type GroupAttention = { chatId: string; interactions: Detail[]; plan: { id: string; title: string; summary: string } | null; held: { reason: string | null } | null }
+type GroupAttention = { chatId: string; interactions: Detail[]; plan: { id: string; title: string; summary: string } | null; held: { reason: string | null } | null; requests: GroupRequest[] }
+/** A partner asks to open a group, or to bring others into the one `groupId` names; answered with `partners/group-request/answer`. */
+type GroupRequest = { id: string; partnerId: string; chatId: string; groupId: string | null; name: string; goal: string; reason: string; members: { id: string; name: string; duty: string }[]; createdAt: number }
 type GroupPage = { messages: GroupMessage[]; hasMore: boolean }
 type GroupSnapshot = GroupPage & {
   group: Group; work: (GroupWork & { attention: GroupAttention | null })[]; reporting: Detail[]
@@ -135,6 +141,7 @@ export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCall
   'partners/chat': [Chat & { beforeSeq?: number; limit?: number }, Detail]
   'partners/status': [Chat & { clientId: string }, Chat & { clientId: string; status: 'accepted' | 'queued' | 'unknown' }]
   'partners/send': [Chat & Message & { clientId: string; timeZone?: string }, Detail]
+  'partners/group-request/answer': [{ requestId: string; decision: 'once' | 'always' | 'refuse' }, { groupId: string | null }]
   'partners/respond': [Chat & { interactionId: string; answer: Answer; by?: string }, Empty]
   'partners/events': [Chat & { cursor: Cursor }, { reset: true } | { cursor: Cursor; events: Detail[] }]
   'partners/file': [Chat & { id: string }, { data: string }],
@@ -183,7 +190,7 @@ export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCall
   'partners/engines/codex/restore': [Empty, Detail],
   'partners/engines/codex/open-app': [Empty, Detail],
   'partners/profile': [{ partnerId: string }, Detail]
-  'partners/profile/update': [{ partnerId: string; expectedVersion: number; name?: string; avatar?: string; description?: string; soul?: string }, Detail]
+  'partners/profile/update': [{ partnerId: string; expectedVersion: number; name?: string; avatar?: string; description?: string; soul?: string; canOpenGroups?: boolean }, Detail]
   'partners/history/search': [{ partnerId: string; query: string }, Detail]
   'partners/engines': [Empty, Detail]
   'partners/engines/antigravity': [Empty, Detail]

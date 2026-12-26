@@ -13,7 +13,7 @@ import { fields, flag, page, text, texts } from './rpc-fields.js'
 // profile, memory and roster by `partnerId`; `tasks/*` list, start, hand over,
 // rename and delete tasks; `groups/*` are in group-rpc.js.
 const PAGE_SIZE = 200
-const CHAT_ENDPOINTS = ['partners/list', 'partners/chat', 'partners/events', 'partners/send', 'partners/warm', 'partners/interrupt', 'partners/work/stop', 'partners/queue/hold', 'partners/queue/release', 'partners/queue/edit', 'partners/queue/remove', 'partners/queue/resume', 'partners/queue/steer', 'partners/respond', 'partners/attachment', 'partners/suggestion', 'partners/context', 'partners/compact', 'partners/continue', 'partners/plan/set', 'partners/plan/start']
+const CHAT_ENDPOINTS = ['partners/list', 'partners/chat', 'partners/events', 'partners/send', 'partners/warm', 'partners/interrupt', 'partners/work/stop', 'partners/queue/hold', 'partners/queue/release', 'partners/queue/edit', 'partners/queue/remove', 'partners/queue/resume', 'partners/queue/steer', 'partners/respond', 'partners/group-request/answer', 'partners/attachment', 'partners/suggestion', 'partners/context', 'partners/compact', 'partners/continue', 'partners/plan/set', 'partners/plan/start']
 const TASK_ENDPOINTS = ['tasks/list', 'tasks/draft', 'tasks/assign', 'tasks/rename', 'tasks/archive', 'tasks/delete']
 const PROJECT_ENDPOINTS = ['projects/list', 'projects/create', 'projects/update', 'projects/delete']
 // The official programs the user installs (program-access.js), by engine ID.
@@ -45,12 +45,15 @@ function preview(message) {
 }
 
 export function createPartnerRpc({ registry, conductor, feed, settings, suggestions, engines, groups = null }) {
+  // What a chat waits for from the user, a request to open a group included.
+  const waitingFor = chatId => conductor.waitingFor(chatId) ?? (groups?.opening.requestsOf(chatId).length ? 'approval' : null)
+
   function summary(partner) {
     const session = partner.canonicalSessionId ? registry.session(partner.canonicalSessionId) : null
     return {
       id: partner.id, kind: partner.kind, name: partner.name, jobTitle: partner.jobTitle, description: partner.description, avatar: partner.avatar,
       status: partner.status, pinnedAt: partner.pinnedAt, hidden: partner.hiddenAt !== null, running: conductor.activity(partner.id).running,
-      waiting: conductor.waitingFor(partner.id), engine: conductor.engineStatus(partner.id),
+      waiting: waitingFor(partner.id), engine: conductor.engineStatus(partner.id),
       updatedAt: session?.updatedAt ?? partner.updatedAt, preview: preview(session && registry.lastConversationMessage(session.id, conductor.runningWork(partner.id)?.id)),
     }
   }
@@ -70,7 +73,7 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       id: session.id, kind: session.taskKind, title: session.title, project,
       partner: session.partnerId ? { ...conductor.face(session.partnerId), status: registry.get(session.partnerId).status } : null,
       archived: session.archivedAt !== null, group: groups?.store.origin(session.id) ?? null,
-      running: conductor.activity(session.id).running, waiting: conductor.waitingFor(session.id), engine: conductor.engineStatus(session.id),
+      running: conductor.activity(session.id).running, waiting: waitingFor(session.id), engine: conductor.engineStatus(session.id),
       updatedAt: session.updatedAt, preview: preview(registry.lastConversationMessage(session.id)),
     }
   }
@@ -112,7 +115,7 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
   // model about a personality nobody wrote yet, so the settings see none.
   function profile(partner) {
     const { soul } = settings.profile(partner.id)
-    return { ...summary(partner), version: partner.version, soul: soul === DEFAULT_SOUL ? '' : soul }
+    return { ...summary(partner), version: partner.version, canOpenGroups: partner.canOpenGroups, soul: soul === DEFAULT_SOUL ? '' : soul }
   }
 
   const partnerOf = (endpoint, payload, required = [], optional = []) => fields(endpoint, payload, ['partnerId', ...required], optional)
@@ -167,7 +170,7 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       return {
         ...subject, ...registry.messagePage(sessionId, { limit, exceptWork: conductor.runningWork(chatId)?.id }), queue: conductor.queue(chatId),
         quick: conductor.quickActive(chatId), replying: conductor.replying(chatId), work: conductor.work(chatId),
-        interactions: conductor.pendingInteractions(chatId), ...(subject.task && { plan: settings.plan(chatId) }), ...live,
+        interactions: conductor.pendingInteractions(chatId), requests: groups?.opening.requestsOf(chatId) ?? [], ...(subject.task && { plan: settings.plan(chatId) }), ...live,
       }
     },
     'partners/events': (payload, signal) => {
@@ -217,6 +220,12 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       const { chatId, interactionId, answer, by } = chatOf('partners/respond', payload, ['interactionId', 'answer'], ['by'])
       conductor.respond(chatId, text(interactionId, 'interactionId '), answer, optionalText(by, 'by '))
       return {}
+    },
+    // The user's say on a partner that asked to open a group: only here, never through a tool. Answered again, it tells what came of the first.
+    'partners/group-request/answer': payload => {
+      const { requestId, decision } = fields('partners/group-request/answer', payload, ['requestId', 'decision'])
+      if (!groups) throw new PartnerError('not-found', '没有这条拉群请求')
+      return groups.opening.answer(text(requestId, 'requestId '), text(decision, 'decision '))
     },
     'partners/attachment': payload => {
       const { chatId, id, mediaType } = chatOf('partners/attachment', payload, ['id', 'mediaType'])
@@ -350,10 +359,14 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     },
     'partners/profile': payload => profile(registry.get(partnerOf('partners/profile', payload).partnerId)),
     'partners/profile/update': payload => {
-      const { partnerId, expectedVersion, ...changes } = partnerOf('partners/profile/update', payload, ['expectedVersion'], ['name', 'jobTitle', 'description', 'avatar', 'soul'])
-      for (const [key, value] of Object.entries(changes)) optionalText(value, key)
-      if (changes.soul?.trim() === '') changes.soul = DEFAULT_SOUL
-      return profile(settings.update(partnerId, changes, version(expectedVersion)))
+      const { partnerId, expectedVersion, ...changes } = partnerOf('partners/profile/update', payload, ['expectedVersion'], ['name', 'jobTitle', 'description', 'avatar', 'soul', 'canOpenGroups'])
+      const { canOpenGroups, ...words } = changes
+      for (const [key, value] of Object.entries(words)) optionalText(value, key)
+      if (canOpenGroups !== undefined) flag(canOpenGroups, 'canOpenGroups ')
+      if (words.soul?.trim() === '') words.soul = DEFAULT_SOUL
+      // The switch is no part of the versions: alone it makes none.
+      const partner = Object.keys(words).length || canOpenGroups === undefined ? settings.update(partnerId, words, version(expectedVersion)) : registry.get(partnerId)
+      return profile(canOpenGroups === undefined ? partner : settings.setCanOpenGroups(partnerId, canOpenGroups))
     },
     'partners/avatar': payload => settings.avatar(partnerOf('partners/avatar', payload).partnerId),
     'partners/avatar/upload': async payload => {
