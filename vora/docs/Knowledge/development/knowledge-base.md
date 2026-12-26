@@ -3660,3 +3660,11 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 根因：队列默认把输入当成用户消息。来源不是一处决定的：入队时的 `inputs[].grants`、落库的 `inputRow`、`TURN_INPUT`、交接文字、队列里的显示、编辑和插话，各有一份判断。
 - 规则：新增一种时一起改这几处：`registry.js` 的 `inputRow`、`TURN_INPUT`；`conductor.js` 的 `dispatch`（要传 `inputs`，否则没有 `grants`）、`queue`、`steerQueued`、`editQueued`、`work`；`handoff.js` 的 `HANDED`。`grants` 一律给 `false`，再测一次换引擎后的交接文字。
 - 回归验证：`packages/partners/core/groups/opening.test.mjs` 的「once」一项。
+
+## KB-383：从别处推导出来的状态，要先列清「证据没了」时怎么算
+
+- 适用：`packages/partners/core/board/view.js`，以及以后任何不存状态、靠会话或工作记录现算的界面。
+- 症状：群或会话一删，已经交付、等用户看的任务悄悄回到「计划待办」，像是没人做过。
+- 根因：推导时先看「有没有会话、有没有执行记录」，再看「交付过没有」。前两样会跟着群和会话一起删，交付时间和结果写在任务自己身上，还在。
+- 规则：写推导表时，每一种依据都补一行「它被删了算什么」，并各测一次：删群、删伙伴、删会话、重启。写在任务自己身上的事实（交付、关闭）先于从别处查来的。
+- 回归验证：`packages/partners/core/board/board.test.mjs` 的「a group, a partner or a conversation goes」和「in a project it gets a conversation of its own」。
