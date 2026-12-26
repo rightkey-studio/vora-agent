@@ -52,7 +52,15 @@ export function displayRow(row) {
   return row
 }
 
-const interaction = item => item.kind === 'approval' ? { ...item, reason: maskText(item.reason) } : item
+const interaction = item => item.kind === 'approval' ? { ...item, reason: maskText(item.reason), ...(item.call && { call: maskValue(item.call) }) } : item
+
+const attended = row => row.attention ? { ...row, attention: { ...row.attention, interactions: row.attention.interactions.map(interaction) } } : row
+
+/** @returns {object} What a group answers (`groups/open`, `groups/events`), with what its work asks the user masked as in a chat. */
+export function displayGroup(page) {
+  if (page.events) return { ...page, events: page.events.map(entry => entry.event.type === 'attention' ? { ...entry, event: attended(entry.event) } : entry) }
+  return page.work ? { ...page, work: page.work.map(attended) } : page
+}
 
 /** @returns {object} Redacted snapshot, older page, or incremental feed with its original cursor. */
 export function displayChat(page) {

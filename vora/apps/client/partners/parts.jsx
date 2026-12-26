@@ -146,21 +146,33 @@ export function Ambience({ children }) {
   return <span ref={place} hidden>{panel && createPortal(<div className="partner-ambience" aria-hidden="true">{children}</div>, panel)}</span>
 }
 
+const PORTRAIT = { change: '更换头像', picture: '头像', library: '头像库', upload: '上传图片', name: '名称', type: '头像只支持 PNG、JPEG 与 WebP 图片', size: '头像图片不能超过 10 MB' }
+
 /**
  * Portrait, name and the picture's own colours behind them.
  * @param {object} props `partner` carries `id`, `kind` and `avatar`; `picture` is a chosen image the Host does not have
  * yet. `onAvatar` takes a gallery value and `onUpload` `{ mediaType, data, url }`; both may refuse by rejecting.
  */
-export function Identity({ partner, picture, name, nameError, autoFocus, onAvatar, onUpload, onName, onSettle }) {
-  const [open, setOpen] = useState(false)
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-  const file = useRef(null)
+export function Identity({ partner, picture, onAvatar, ...props }) {
   const face = <Face partner={partner} picture={picture} />
   // Vora's own portrait is the default partner's empty avatar; no other partner has one to go back to.
   const faces = [...(partner.kind === 'default' ? [{ value: 'own', avatar: '', name: 'Vora 的头像' }] : []),
     ...GALLERY.map(item => ({ value: item.id, avatar: 'gallery:' + item.id, name: item.name }))]
   const current = partner.avatar?.startsWith('gallery:') ? shownFace(partner.avatar).id : faces.find(item => item.avatar === partner.avatar)?.value ?? ''
+  return <Portrait {...props} face={face} current={picture ? '' : current} onChoose={value => onAvatar(faces.find(item => item.value === value).avatar)}
+    faces={faces.map(({ value, avatar, name }) => ({ value, name, face: <PartnerAvatar partner={{ kind: partner.kind, avatar }} /> }))}><Ambience>{face}</Ambience></Portrait>
+}
+
+/**
+ * A picture that opens the choice of another, and a name beside it.
+ * @param {object} props `faces` are `{ value, name, face }` and `current` is the chosen value; `onChoose` takes one and
+ * `onUpload` `{ mediaType, data, url }`; both may refuse by rejecting. `words` name the parts, as `PORTRAIT` does.
+ */
+export function Portrait({ face, faces, current, words = PORTRAIT, placeholder = words.name, name, nameError, autoFocus, onChoose, onUpload, onName, onSettle, children }) {
+  const [open, setOpen] = useState(false)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const file = useRef(null)
   async function run(work) {
     setBusy(true)
     setError('')
@@ -168,32 +180,32 @@ export function Identity({ partner, picture, name, nameError, autoFocus, onAvata
   }
   function upload(chosen) {
     if (!chosen) return
-    if (!AVATAR_TYPES.includes(chosen.type)) return setError('头像只支持 PNG、JPEG 与 WebP 图片')
-    if (chosen.size > AVATAR_MAX_BYTES) return setError('头像图片不能超过 10 MB')
+    if (!AVATAR_TYPES.includes(chosen.type)) return setError(words.type)
+    if (chosen.size > AVATAR_MAX_BYTES) return setError(words.size)
     void run(async () => {
       const url = await readUrl(chosen)
       await onUpload({ mediaType: chosen.type, data: url.slice(url.indexOf(',') + 1), url })
     })
   }
   return <div className="partner-identity">
-    <Ambience>{face}</Ambience>
+    {children}
     <Popover.Root open={open} onOpenChange={next => { setOpen(next); setError('') }}>
-      <Tooltip label="更换头像"><Popover.Trigger asChild><button type="button" className="partner-portrait" aria-label="更换头像">{face}<i><Icon name="edit" size={14} /></i></button></Popover.Trigger></Tooltip>
-      <Popover.Portal><Popover.Content className="vora-pop vora-menu partner-faces" side="bottom" align="start" sideOffset={8} collisionPadding={12} aria-label="头像"
+      <Tooltip label={words.change}><Popover.Trigger asChild><button type="button" className="partner-portrait" aria-label={words.change}>{face}<i><Icon name="edit" size={14} /></i></button></Popover.Trigger></Tooltip>
+      <Popover.Portal><Popover.Content className="vora-pop vora-menu partner-faces" side="bottom" align="start" sideOffset={8} collisionPadding={12} aria-label={words.picture}
         onOpenAutoFocus={event => { event.preventDefault(); event.currentTarget.focus() }}>
         {/* Arrow keys only move between the faces; Space or Enter chooses, so looking around saves nothing. */}
-        <ToggleGroup.Root type="single" aria-label="头像库" loop value={picture ? '' : current}
-          onValueChange={value => { if (value && !busy) void run(() => onAvatar(faces.find(item => item.value === value).avatar)) }}>
+        <ToggleGroup.Root type="single" aria-label={words.library} loop value={current}
+          onValueChange={value => { if (value && !busy) void run(() => onChoose(value)) }}>
           {faces.map(item => <Tooltip key={item.value} label={item.name}><ToggleGroup.Item value={item.value} aria-label={item.name}>
-            <PartnerAvatar partner={{ kind: partner.kind, avatar: item.avatar }} /><i><Icon name="check" size={12} /></i></ToggleGroup.Item></Tooltip>)}
+            {item.face}<i><Icon name="check" size={12} /></i></ToggleGroup.Item></Tooltip>)}
         </ToggleGroup.Root>
         <input ref={file} type="file" hidden accept={AVATAR_TYPES.join(',')} tabIndex={-1} onChange={event => { upload(event.target.files[0]); event.target.value = '' }} />
-        <Button variant="ghost" busy={busy} onClick={() => file.current.click()}><Icon name="upload" size={16} />上传图片</Button>
+        <Button variant="ghost" busy={busy} onClick={() => file.current.click()}><Icon name="upload" size={16} />{words.upload}</Button>
         {error && <small role="alert" className="partner-error">{error}</small>}
       </Popover.Content></Popover.Portal>
     </Popover.Root>
     <div className="partner-who">
-      <input className="partner-name" aria-label="名称" placeholder="名称" maxLength={NAME_MAX} value={name} autoFocus={autoFocus} autoComplete="off" spellCheck={false}
+      <input className="partner-name" aria-label={words.name} placeholder={placeholder} maxLength={NAME_MAX} value={name} autoFocus={autoFocus} autoComplete="off" spellCheck={false}
         aria-invalid={nameError ? true : undefined} onChange={event => onName(event.target.value)} onBlur={onSettle}
         onKeyDown={event => { if (onSettle && event.key === 'Enter' && !event.nativeEvent.isComposing) event.currentTarget.blur() }} />
       {nameError && <small role="alert" className="partner-error">{nameError}</small>}

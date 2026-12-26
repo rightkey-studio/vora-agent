@@ -2,6 +2,8 @@
 const record = value => value && typeof value === 'object' && !Array.isArray(value)
 const keys = (value, allowed) => record(value) && Object.keys(value).every(key => allowed.includes(key))
 const groups = ['partners', 'projects', 'dialogues']
+// A record kept before there were groups does not say whether theirs is folded.
+const later = ['groups']
 const valid = id => typeof id === 'string' && /^[a-z][a-z0-9-]{0,63}$/.test(id)
 
 /**
@@ -9,8 +11,8 @@ const valid = id => typeof id === 'string' && /^[a-z][a-z0-9-]{0,63}$/.test(id)
  * @returns {boolean} Whether all entries have a bounded ID and known placement.
  */
 export function navigation(value) {
-  if (!keys(value, ['collapsed', 'apps']) || !keys(value.collapsed, groups) ||
-      !groups.every(key => typeof value.collapsed[key] === 'boolean') ||
+  if (!keys(value, ['collapsed', 'apps']) || !keys(value.collapsed, [...groups, ...later]) ||
+      !groups.every(key => typeof value.collapsed[key] === 'boolean') || !Object.values(value.collapsed).every(folded => typeof folded === 'boolean') ||
       !keys(value.apps, ['order', 'placement'])) return false
   const { order, placement } = value.apps
   return Array.isArray(order) && order.length <= 100 && order.every(valid) && new Set(order).size === order.length &&

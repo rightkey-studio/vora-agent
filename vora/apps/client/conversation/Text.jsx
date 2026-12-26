@@ -1,0 +1,46 @@
+/** The words of a message: the user's as they are, an agent's as safe Markdown whose files and pages open from it. */
+import React, { useContext, useMemo, useState } from 'react'
+import Markdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
+import { Button } from '../../../packages/ui/index.jsx'
+import { slashed } from '../../../packages/client-api/reply-files.mjs'
+import { maskText } from '../../../packages/client-api/tool-details.mjs'
+import { isFile, markAlone, replyAddress } from './files.mjs'
+import { ReplyContext, ReplyFile, WebLink } from './ReplyFile.jsx'
+
+/** What the user sent, its credentials covered until asked for. `draw` renders the words, plain when absent. */
+export function SentText({ text, lang, draw = text => text }) {
+  const [revealed, reveal] = useState(null)
+  const display = maskText(text)
+  if (display === text) return draw(text)
+  const open = revealed === text
+  const label = lang === 'en' ? (open ? 'Hide credentials' : 'Show credentials') : (open ? '隐藏敏感值' : '显示敏感值')
+  return <>{draw(open ? text : display)} <Button variant="ghost" size="sm" aria-pressed={open}
+    onClick={() => reveal(open ? null : text)}>{label}</Button></>
+}
+
+const PLUGINS = [markAlone]
+/**
+ * @param {object} props `messageId` is absent while the answer is still being written: its files are looked at once it is
+ * kept. `plugins` are the HTML plugins, `markAlone` among them.
+ */
+export function MarkdownText({ text, messageId, plugins = PLUGINS }) {
+  const { t, fileOf } = useContext(ReplyContext)
+  const components = useMemo(() => ({
+    a({ node, href, children }) {
+      if (isFile(href)) {
+        const file = fileOf?.(messageId, href)
+        return fileOf && !file ? children : <ReplyFile messageId={messageId} href={href} file={file} label={children} alone={'dataAlone' in node.properties} />
+      }
+      return /^https?:\/\//iu.test(href) ? <WebLink href={href}>{children}</WebLink> : children
+    },
+    img({ node, src, alt }) {
+      if (isFile(src)) {
+        const file = fileOf?.(messageId, src)
+        return fileOf && !file ? alt || t.image : <ReplyFile messageId={messageId} href={src} file={file} label={alt || t.image} alone={'dataAlone' in node.properties} picture />
+      }
+      return /^https?:\/\//iu.test(src) ? <WebLink href={src}>{alt || t.image}</WebLink> : alt || t.image
+    },
+  }), [messageId, t, fileOf])
+  return <Markdown skipHtml urlTransform={replyAddress} remarkPlugins={[remarkGfm]} rehypePlugins={plugins} components={components}>{slashed(text)}</Markdown>
+}

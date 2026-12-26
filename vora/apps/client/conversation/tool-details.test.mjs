@@ -13,7 +13,7 @@ import { PartnerRegistry } from '../../../packages/partners/core/partners/regist
 import { eventRows } from '../../../packages/partners/session-events.js'
 import { buildTimeline } from '../../../packages/partners/ui/timeline.js'
 import { ApiError } from '../../../packages/client-api/index.mjs'
-import { displayChat, maskText } from '../../../packages/client-api/tool-details.mjs'
+import { displayChat, displayGroup, maskText } from '../../../packages/client-api/tool-details.mjs'
 import { createWorkspaceChanges } from '../../../packages/runtime-adapter/index.mjs'
 import { TooltipProvider } from '../../../packages/partners/ui/controls.js'
 import { WorkItem, WorkspaceChangesCard } from './Cards.mjs'
@@ -137,6 +137,21 @@ test('live events and approval reasons are masked without altering raw rows, cur
     '-----BEGIN PRIVATE KEY-----\n' + secret + '\n-----END PRIVATE KEY-----',
   ]) assert(!maskText(raw).includes(secret), raw)
   assert.equal(maskText('count = 123, usage: 42 tokens'), 'count = 123, usage: 42 tokens')
+})
+
+test('what the work of a group asks the user is masked in the group as in the chat', () => {
+  const interactions = [{ id: 'i', kind: 'approval', toolName: 'bash', reason: 'API_KEY=' + secret, call: { name: 'bash', arguments: { command: 'curl -H "Authorization: Bearer ' + secret + '"', api_key: secret } } }]
+  const attention = { chatId: 'c', interactions, plan: null, held: null }
+  const page = { work: [{ id: 'w', attention }, { id: 'v', attention: null }], messages: [{ id: 'm', content: { text: 'hi' } }] }
+  const events = { cursor: { seq: 2 }, events: [{ seq: 1, event: { type: 'attention', workId: 'w', attention } }, { seq: 2, event: { type: 'message', message: page.messages[0] } }] }
+  for (const answer of [page, events]) {
+    const safe = displayGroup(answer)
+    assert(!JSON.stringify(safe).includes(secret))
+    assert(JSON.stringify(safe).includes('curl -H'))
+  }
+  assert.equal(displayGroup(events).events[1], events.events[1])
+  assert.equal(interactions[0].call.arguments.api_key, secret)
+  assert.deepEqual(displayGroup({ reset: true }), { reset: true })
 })
 
 test('workspace-changes adapter enforces authorization, redacts diff secrets and bounds oversized hunks', async () => {

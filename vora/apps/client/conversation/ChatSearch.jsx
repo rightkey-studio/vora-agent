@@ -4,14 +4,14 @@ import { Button, Dialog, Input } from '../../../packages/ui/index.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { plainText } from '../../../packages/partners/ui/timeline.js'
 
-/** @param {object} props Current sidebar rows, localized labels and navigation actions. A partner kept out of the sidebar is reached from here. */
-export function ChatSearch({ rows, t, target, close, failed }) {
+/** @param {object} props Current sidebar rows, the groups, localized labels and navigation actions. A partner kept out of the sidebar is reached from here. */
+export function ChatSearch({ rows, groups = [], t, target, close, failed }) {
   const [query, setQuery] = useState('')
   const [selection, setSelection] = useState(0)
   const input = useRef(null)
   const selected = useRef(null)
   const term = query.trim().toLocaleLowerCase()
-  const matches = [...rows.partners, ...rows.hidden, ...rows.dialogues].map(item => ({
+  const matches = [...groups, ...rows.partners, ...rows.hidden, ...rows.dialogues].map(item => ({
     id: item.id, title: item.name || item.title || t.untitled, project: item.project?.name,
     preview: plainText(item.preview?.text || '') || item.description || '',
   })).filter(item => [item.title, item.project, item.preview].some(value => value?.toLocaleLowerCase().includes(term)))

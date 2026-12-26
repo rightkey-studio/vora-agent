@@ -100,6 +100,16 @@ async function turn(message) {
       // [late] settles with the input still waiting, as one that came too late does.
       if (!message.includes('[late]')) { asks(queue.shift()); await reply('收到插话') }
     }
+  } else if (message.includes('[limited]')) {
+    // Refused for the rate limit once, then reads what was said meanwhile and calls a tool of the partner's.
+    await reply('', { stopReason: 'error', errorMessage: '429 rate limit exceeded' })
+    send({ type: 'auto_retry_start', attempt: 1, maxAttempts: 3, delayMs: 4000, errorMessage: '429 rate limit exceeded' })
+    while (message.includes('[wait]') && !queue.length) await sleep(5)
+    for (const words of queue.splice(0)) asks(words)
+    await reply('看一下', { stopReason: 'toolUse' })
+    send({ type: 'auto_retry_end', success: true, attempt: 1 })
+    await call('mcp__vora_partner__memory_list', {}, () => partnerTool('memory_list', {}))
+    await reply('好了。')
   } else if (message.includes('[bash]')) { const ran = await call('bash', { command: 'rm x' }); await reply(ran ? '跑了' : '没跑') }
   else if (message.includes('[key]')) await reply('', { stopReason: 'error', errorMessage: '401 Incorrect API key provided' })
   else if (message.includes('[long]')) await reply('写不完', { stopReason: 'length' })

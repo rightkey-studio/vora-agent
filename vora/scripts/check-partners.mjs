@@ -120,10 +120,10 @@ try {
   let tick = 1_000
   const registry = new PartnerRegistry(root, { now: () => (tick += 1) })
 
-  // Tables and columns from §4.1 (no group tables in this period).
+  // Tables and columns from §4.1, those of the groups included.
   const db = new DatabaseSync(join(root, DATABASE_FILE))
   const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all().map(row => row.name)
-  assert.deepEqual(tables, ['messages', 'partner_profile_versions', 'partner_profiles', 'partner_projects', 'partner_session_links', 'projects', 'sessions', 'tasks'])
+  assert.deepEqual(tables, ['group_members', 'group_messages', 'group_reads', 'group_work', 'groups', 'messages', 'partner_profile_versions', 'partner_profiles', 'partner_projects', 'partner_session_links', 'projects', 'sessions', 'tasks'])
   const required = {
     partner_profiles: ['id', 'display_name', 'description', 'avatar', 'status', 'hidden_at', 'pinned_at', 'attention_reason', 'current_version', 'canonical_session_id'],
     partner_profile_versions: ['partner_id', 'version', 'identity_source', 'capabilities_json'],
@@ -416,6 +416,9 @@ try {
   assert.throws(() => new PartnerRegistry(newerRoot), new RegExp(`版本 ${SCHEMA_VERSION + 1} 高于当前支持版本 ${SCHEMA_VERSION}`))
   assert.deepEqual(readFileSync(join(newerRoot, DATABASE_FILE)), newerBytes)
 
+  // What version 6 added, taken away for the older files.
+  const WITHOUT_GROUPS = 'DROP TRIGGER group_partner_deleted; DROP TABLE group_work; DROP TABLE group_reads; DROP TABLE group_messages; DROP TABLE group_members; DROP TABLE groups;'
+
   // A version 1 file (before Codex sessions) gains the tasks on open and keeps its partners and timeline.
   const olderRoot = join(workRoot, 'older')
   const seeded = new PartnerRegistry(olderRoot)
@@ -423,7 +426,7 @@ try {
   seeded.appendMessage(kept.canonicalSessionId, { role: 'user', content: { text: '还在' }, source: 'user' })
   seeded.close()
   const older = new DatabaseSync(join(olderRoot, DATABASE_FILE))
-  older.exec('DROP TABLE partner_projects; DROP TABLE tasks; DROP TABLE projects; ALTER TABLE sessions DROP COLUMN workspace_json; PRAGMA user_version = 1'); older.close()
+  older.exec(`${WITHOUT_GROUPS} DROP TABLE partner_projects; DROP TABLE tasks; DROP TABLE projects; ALTER TABLE sessions DROP COLUMN workspace_json; PRAGMA user_version = 1`); older.close()
   const migrated = new PartnerRegistry(olderRoot)
   const migratedDb = new DatabaseSync(join(olderRoot, DATABASE_FILE))
   assert.equal(migratedDb.prepare('PRAGMA user_version').get().user_version, SCHEMA_VERSION)
@@ -453,7 +456,7 @@ try {
   v2.close()
   renameSync(join(v2Root, 'tasks'), join(v2Root, 'direct'))
   const v2Db = new DatabaseSync(join(v2Root, DATABASE_FILE))
-  v2Db.exec(`CREATE TABLE direct_sessions (session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE, created_at INTEGER NOT NULL);
+  v2Db.exec(`${WITHOUT_GROUPS} CREATE TABLE direct_sessions (session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE, created_at INTEGER NOT NULL);
     INSERT INTO direct_sessions SELECT session_id, created_at FROM tasks;
     UPDATE sessions SET working_dir = '/tmp/project-v2' WHERE id = '${codexSession.id}';
     ALTER TABLE sessions DROP COLUMN workspace_json;
@@ -536,5 +539,5 @@ try {
       assert.ok(specifier.startsWith('node:') || specifier.startsWith('./') || specifier === 'js-yaml', `${file} imports ${specifier}`)
     }
   }
-  console.log('partners passed: isolation guards (case, links, `..` after a link, missing roots) and self-built check copy, concurrent first opens with private WAL files, six tables and columns, generated IDs beside old folders, name-only home, NFKC duplicate names, single canonical link, versioned edits with rollback, idempotent timeline, deletion with native sessions kept and resume, default partner protection, memory index, cross-partner path, symlink and hard-link refusal, names freed by pending deletions, message ID collisions, conflicts, single removal that keeps USER.md (no clear-all), foreign, empty and newer database refusal, the version 1 file migrated in place, Codex sessions (absolute project, no partner, newest first, bounded titles, private files, deletion with timeline and files) and dependency boundary')
+  console.log('partners passed: isolation guards (case, links, `..` after a link, missing roots) and self-built check copy, concurrent first opens with private WAL files, tables and columns, generated IDs beside old folders, name-only home, NFKC duplicate names, single canonical link, versioned edits with rollback, idempotent timeline, deletion with native sessions kept and resume, default partner protection, memory index, cross-partner path, symlink and hard-link refusal, names freed by pending deletions, message ID collisions, conflicts, single removal that keeps USER.md (no clear-all), foreign, empty and newer database refusal, the version 1 file migrated in place, Codex sessions (absolute project, no partner, newest first, bounded titles, private files, deletion with timeline and files) and dependency boundary')
 } finally { isolation.remove() }

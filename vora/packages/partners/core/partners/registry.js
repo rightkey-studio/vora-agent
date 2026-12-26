@@ -145,11 +145,13 @@ function toMessage(row) {
 // The rows with which the primary model took an input: the user's own, or a marker where the quick model had the
 // user's message first and passed it on (quick.js). A message only the quick model read is none.
 const TURN_INPUT = `((role = 'user' AND json_extract(content_json, '$.quick') IS NULL)
-  OR (role = 'notice' AND json_extract(content_json, '$.kind') IN ('work', 'work-note', 'relay', 'plan-approved')))`
+  OR (role = 'notice' AND json_extract(content_json, '$.kind') IN ('work', 'work-note', 'relay', 'plan-approved', 'group-work')))`
 
 // The timeline row of an input the engine takes. One that answers a message already in the timeline, or lets a plan of it go ahead, adds only a marker.
+// What a group gave the partner to do (groups/work.js) is nobody's message here; the row says who handed it over and what was said.
 function inputRow({ id, content }) {
-  const { handed, relay, approved } = content
+  const { handed, relay, approved, group } = content
+  if (group) return { role: 'notice', source: 'host', content: { kind: 'group-work', ...(handed ? { work: id } : {}), group, by: content.by, said: content.said, again: content.again, title: content.title, summary: content.summary, text: content.text } }
   if (approved) return { role: 'notice', source: 'host', content: { kind: 'plan-approved', planId: approved.planId } }
   if (handed) return { role: 'notice', source: 'host', content: { kind: 'work', work: id, messageId: handed.messageIds.at(-1), text: handed.text } }
   if (relay) return { role: 'notice', source: 'host', content: { kind: 'relay', messageId: relay.messageIds.at(-1) } }
@@ -636,14 +638,14 @@ export class PartnerRegistry {
   }
 
   // A project task belongs to a project (working_dir stays null); a dialogue task has none and works in a directory of its own.
-  createTask({ kind, title = '', projectId = null, route }) {
+  // `id` names one that must not be made twice.
+  createTask({ kind, title = '', projectId = null, route, id: sessionId = this.generateId() }) {
     if (!TASK_KINDS.includes(kind)) throw new PartnerError('invalid-session', '任务种类无效')
     if (kind === 'project') {
       if (typeof projectId !== 'string' || !projectId) throw new PartnerError('invalid-session', '项目任务必须指定项目')
       this.project(projectId)
     }
     if (kind === 'dialogue' && projectId !== null) throw new PartnerError('invalid-session', '对话不能属于项目')
-    const sessionId = this.generateId()
     const now = this.now()
     try {
       this.db.transaction(() => {
@@ -806,9 +808,10 @@ export class PartnerRegistry {
   }
 
   // The newest `limit` rows before `beforeSeq` (or the newest of all), oldest
-  // first; `roles` keeps only rows of those roles, `exceptWork` leaves out those of one task (quick.js).
+  // first; `roles` keeps only rows of those roles, `exceptWork` leaves out those of one task
+  // (quick.js), but for what a group handed over: that is what was asked, not a step of it.
   messagePage(sessionId, { beforeSeq = null, limit = 200, roles = null, exceptWork = null } = {}) {
-    const where = [beforeSeq === null ? '' : 'AND seq < ?', roles ? `AND role IN (${roles.map(() => '?').join(', ')})` : '', exceptWork ? "AND json_extract(content_json, '$.work') IS NOT ?" : ''].join(' ')
+    const where = [beforeSeq === null ? '' : 'AND seq < ?', roles ? `AND role IN (${roles.map(() => '?').join(', ')})` : '', exceptWork ? "AND (json_extract(content_json, '$.work') IS NOT ? OR json_extract(content_json, '$.kind') = 'group-work')" : ''].join(' ')
     const rows = this.db.all(`SELECT * FROM messages WHERE session_id = ? ${where} ORDER BY seq DESC LIMIT ?`,
       sessionId, ...(beforeSeq === null ? [] : [beforeSeq]), ...(roles ?? []), ...(exceptWork ? [exceptWork] : []), limit + 1)
     return { messages: rows.slice(0, limit).reverse().map(toMessage), hasMore: rows.length > limit }
@@ -852,7 +855,7 @@ export class PartnerRegistry {
       return row && JSON.parse(row.content_json)
     }
     const end = of('work-end')
-    return !end || end.outcome === 'interrupted' ? of('work')?.text ?? null : null
+    return !end || end.outcome === 'interrupted' ? of('work')?.text ?? of('group-work')?.title ?? null : null
   }
 
   // The newest `limit` voice-call notes after the primary model's latest input, oldest first (voice-call.js).
@@ -916,6 +919,14 @@ export class PartnerRegistry {
     return row ? toMessage(row) : null
   }
 
+  /** @returns {{ name: string, arguments: unknown } | null} the call an engine asks about, once it is in the timeline. */
+  toolCall(sessionId, toolUseId) {
+    const row = this.db.one("SELECT content_json FROM messages WHERE session_id = ? AND tool_use_id = ? AND role = 'tool_use'", sessionId, toolUseId)
+    if (!row) return null
+    const { name, arguments: args } = JSON.parse(row.content_json)
+    return { name, arguments: args }
+  }
+
   // Moves the oldest queued input into the timeline as the user's message (an
   // input keeps its id there, so whether an input was sent or deleted can be
   // told after it left the queue) and hands it to `deliver`, in one
@@ -944,6 +955,12 @@ export class PartnerRegistry {
       this.db.run('UPDATE sessions SET queue_json = ?, updated_at = ? WHERE id = ?', JSON.stringify(inputs.slice(1)), this.now(), sessionId)
       return inputs[0]
     })
+  }
+
+  // The inputs by which a group gave the session a piece of work, oldest first: those in the timeline, then those that wait.
+  groupInputs(sessionId, workId) {
+    const taken = this.db.all(`SELECT * FROM messages WHERE session_id = ? AND role = 'notice' AND json_extract(content_json, '$.kind') = 'group-work' AND json_extract(content_json, '$.group.workId') = ? ORDER BY seq`, sessionId, workId).map(toMessage)
+    return [...taken, ...this.queue(sessionId).inputs.filter(input => input.content.group?.workId === workId).map(input => ({ ...input, queued: true }))]
   }
 
   // Moves one queued input, wherever it waits, into the timeline as a message

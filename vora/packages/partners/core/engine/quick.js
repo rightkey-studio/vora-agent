@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { PartnerError } from '../partners/errors.js'
+import { failureOf } from './failure.js'
 import { buildHandoff } from './handoff.js'
 import { stamp } from './local-stamp.js'
 import { sentBlocks } from './message-context.js'
@@ -224,7 +225,13 @@ export class QuickLane {
   }
 
   async answer(batch) {
-    const turn = { batch, said: false, handed: false, acknowledged: false, hidden: new Set() }
+    const { conductor, partnerId } = this
+    const slot = conductor.limits?.active() ? await conductor.enter(conductor.quickAccount(partnerId)) : null
+    if (this.closed) {
+      slot?.release({ unused: true })
+      return
+    }
+    const turn = { batch, slot, said: false, handed: false, acknowledged: false, hidden: new Set() }
     turn.ended = new Promise((resolve, reject) => Object.assign(turn, { resolve, reject }))
     turn.ended.catch(() => {})
     this.turn = turn
@@ -232,6 +239,8 @@ export class QuickLane {
     try {
       await Promise.race([this.open(batch).then(input => this.handle.send(input)), turn.ended])
       const end = await turn.ended
+      const { waits, retryAfterMs } = failureOf(end.error ?? {})
+      if (waits) slot?.limited(retryAfterMs)
       if (end.outcome === 'error' || end.fault) this.drop()
       else await this.handle?.whenIdle()
       if (turn.handed) return
@@ -246,6 +255,7 @@ export class QuickLane {
     } finally {
       clearTimeout(this.silence)
       this.turn = null
+      slot?.release()
     }
   }
 
@@ -380,6 +390,12 @@ export class QuickLane {
         this.handle.respond(id, kind === 'approval' ? { decision: 'reject' } : { answers: questions.map(question => ({ id: question.id, selected: [], custom: '（直接在回复里问用户）' })) })
         return
       }
+      case 'limited':
+        turn.slot?.limited(event.retryAfterMs)
+        return
+      case 'resumed':
+        turn.slot?.resumed()
+        return
       case 'turn-end':
         turn.resolve(event)
         return

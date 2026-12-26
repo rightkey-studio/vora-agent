@@ -9,6 +9,7 @@ import { EngineConnection } from './core/engine/connection.js'
 import { DefaultModelChoice } from './core/engine/default-model.js'
 import { LastChoice } from './core/engine/last-choice.js'
 import { PartnerFeed } from './core/engine/feed.js'
+import { createGroups } from './core/groups/index.js'
 import { ModelPicks } from './core/engine/model-picks.js'
 import { ProductCapabilities } from './core/engine/products.js'
 import { ProfileStudy } from './core/engine/profile-study.js'
@@ -253,6 +254,7 @@ export function createPartnersRuntime({
   const titles = new ConversationTitles({ registry, conductor })
   const study = new ProfileStudy({ registry, conductor })
   const voice = new VoicePort({ registry, conductor })
+  const groups = createGroups({ registry, conductor, report: (error, context) => logger.warn?.(context, error) })
   codex.find()
   for (const link of links.values()) link.find()
 
@@ -263,6 +265,8 @@ export function createPartnersRuntime({
     titles.close()
     study.close()
     voice.close()
+    // What the groups' sessions do ends as the user's own does: with the engines.
+    await groups.close()
     await Promise.all([...Object.values(programs).map(program => program.close()), codex.close()])
     if (conductor.engines.has(DEFAULT_ENGINE_ID)) await conductor.detachEngine(DEFAULT_ENGINE_ID)
     feed.close()
@@ -279,6 +283,7 @@ export function createPartnersRuntime({
     suggestions,
     engines,
     voice,
+    groups,
     get dsh() { return conductor.engines.get(DEFAULT_ENGINE_ID) ?? null },
     close,
   }

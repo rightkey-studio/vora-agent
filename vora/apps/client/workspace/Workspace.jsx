@@ -227,14 +227,14 @@ function Tabs({ visible, project, projectId, chatId, lang, notify, pageRequest, 
   </section>
 }
 
-/** @param {object} props Active conversation, project and shell commands.
+/** @param {object} props Active conversation or group, project and shell commands.
  * @returns {React.ReactElement} Only visited conversations retain mounted tools.
  */
 export function Workspace({ context, visible, ...props }) {
-  const scope = JSON.stringify([context.chatId, context.projectId, context.project?.id])
+  const scope = JSON.stringify([context.chatId ?? context.groupId, context.projectId, context.project?.id])
   const [visited, setVisited] = useState(new Map())
   useLayoutEffect(() => {
-    if (visible && context.chatId) setVisited(prev => prev.get(scope) === context ? prev : new Map(prev).set(scope, context))
+    if (visible && (context.chatId || context.groupId)) setVisited(prev => prev.get(scope) === context ? prev : new Map(prev).set(scope, context))
   }, [visible, scope, context])
   return <>{[...visited].map(([key, owner]) =>
     <Tabs key={key} {...props} {...owner} visible={visible && key === scope} />)}</>

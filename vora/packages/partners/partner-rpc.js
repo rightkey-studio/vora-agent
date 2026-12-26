@@ -2,6 +2,8 @@ import { PartnerError } from './core/partners/errors.js'
 import { DEFAULT_SOUL } from './core/partners/home.js'
 import { TASK_WRITTEN } from './core/partners/registry.js'
 import { firstWords } from './core/engine/title.js'
+import { GROUP_ENDPOINTS, groupHandlers } from './group-rpc.js'
+import { fields, flag, page, text, texts } from './rpc-fields.js'
 
 // The chat's Connection RPC endpoints. Everything the browser shows comes from
 // the partner store and the conductor; live events reach it by long polling
@@ -9,7 +11,7 @@ import { firstWords } from './core/engine/title.js'
 // task's (conductor.js): the endpoints of the conversation and of what its
 // composer reads and changes name it by `chatId`; those of a partner's
 // profile, memory and roster by `partnerId`; `tasks/*` list, start, hand over,
-// rename and delete tasks.
+// rename and delete tasks; `groups/*` are in group-rpc.js.
 const PAGE_SIZE = 200
 const CHAT_ENDPOINTS = ['partners/list', 'partners/chat', 'partners/events', 'partners/send', 'partners/warm', 'partners/interrupt', 'partners/work/stop', 'partners/queue/hold', 'partners/queue/release', 'partners/queue/edit', 'partners/queue/remove', 'partners/queue/resume', 'partners/queue/steer', 'partners/respond', 'partners/attachment', 'partners/suggestion', 'partners/context', 'partners/compact', 'partners/continue', 'partners/plan/set', 'partners/plan/start']
 const TASK_ENDPOINTS = ['tasks/list', 'tasks/draft', 'tasks/assign', 'tasks/rename', 'tasks/archive', 'tasks/delete']
@@ -25,33 +27,10 @@ const SETTINGS_ENDPOINTS = ['partners/create', 'partners/profile', 'partners/pro
   'partners/pause', 'partners/hide', 'partners/pin', 'partners/delete']
 const ENDPOINTS = new Set([...CHAT_ENDPOINTS, ...TASK_ENDPOINTS, ...PROJECT_ENDPOINTS, ...SETTINGS_ENDPOINTS])
 
-export const isPartnerEndpoint = endpoint => ENDPOINTS.has(endpoint)
-
-function fields(endpoint, payload, required, optional = []) {
-  if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) throw new PartnerError('bad-request', `${endpoint} 的参数必须是对象`)
-  for (const key of Object.keys(payload)) if (!required.includes(key) && !optional.includes(key)) throw new PartnerError('bad-request', `${endpoint} 不接受参数 ${key}`)
-  for (const key of required) if (!Object.hasOwn(payload, key)) throw new PartnerError('bad-request', `${endpoint} 缺少参数 ${key}`)
-  return payload
-}
-
-const text = (value, label) => {
-  if (typeof value !== 'string' || !value) throw new PartnerError('bad-request', `${label}必须是非空文字`)
-  return value
-}
-
-const flag = (value, label) => {
-  if (typeof value !== 'boolean') throw new PartnerError('bad-request', `${label}必须是布尔值`)
-  return value
-}
+export const isPartnerEndpoint = endpoint => ENDPOINTS.has(endpoint) || GROUP_ENDPOINTS.includes(endpoint)
 
 const version = value => {
   if (!Number.isSafeInteger(value) || value < 1) throw new PartnerError('bad-request', 'expectedVersion 必须是正整数')
-  return value
-}
-
-const texts = (value, label) => {
-  if (!Array.isArray(value)) throw new PartnerError('bad-request', `${label} 必须是数组`)
-  for (const item of value) text(item, `${label} 的每一项`)
   return value
 }
 
@@ -65,7 +44,7 @@ function preview(message) {
   return { role: message.role, text: message.content.text ?? '', images: message.content.images?.length ?? 0, files: message.content.files?.length ?? 0, createdAt: message.createdAt }
 }
 
-export function createPartnerRpc({ registry, conductor, feed, settings, suggestions, engines }) {
+export function createPartnerRpc({ registry, conductor, feed, settings, suggestions, engines, groups = null }) {
   function summary(partner) {
     const session = partner.canonicalSessionId ? registry.session(partner.canonicalSessionId) : null
     return {
@@ -179,11 +158,8 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     // The cursor is read before the store, in the same tick, so no event falls between the two.
     'partners/chat': payload => {
       const { chatId, beforeSeq, limit = PAGE_SIZE } = chatOf('partners/chat', payload, [], ['beforeSeq', 'limit'])
-      if (!Number.isSafeInteger(limit) || limit < 1 || limit > PAGE_SIZE) throw new PartnerError('bad-request', `limit 必须是 1 到 ${PAGE_SIZE} 的整数`)
-      if (beforeSeq !== undefined) {
-        if (!Number.isSafeInteger(beforeSeq) || beforeSeq < 1) throw new PartnerError('bad-request', 'beforeSeq 必须是正整数')
-        return registry.messagePage(conductor.sessionIdOf(chatId), { beforeSeq, limit })
-      }
+      page(limit, beforeSeq, PAGE_SIZE)
+      if (beforeSeq !== undefined) return registry.messagePage(conductor.sessionIdOf(chatId), { beforeSeq, limit })
       const subject = registry.isTask(chatId) ? { task: taskSummary(registry.task(chatId)) } : { partner: summary(registry.get(chatId)) }
       const live = feed.watch(chatId)
       const sessionId = conductor.sessionIdOf(chatId)
@@ -299,6 +275,7 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
         ...(archived === undefined ? {} : { archived: flag(archived, 'archived ') }),
       }))
       settings.projectsChanged(new Set([...before, ...(partners ?? [])]))
+      groups?.projectChanged(groups.store.groupsOn(projectId))
       return projectSummary(project)
     },
     'projects/delete': async payload => {
@@ -308,8 +285,10 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       const taskRows = registry.db.all('SELECT session_id FROM tasks WHERE project_id = ?', projectId)
       for (const row of taskRows) await conductor.release(row.session_id)
       const partners = registry.projectPartners(projectId).map(partner => partner.id)
+      const withGroups = groups?.store.groupsOn(projectId)
       registry.deleteProject(projectId)
       settings.projectsChanged(partners)
+      groups?.projectChanged(withGroups)
       return {}
     },
     'tasks/list': payload => {
@@ -524,6 +503,8 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       return {}
     },
   }
+
+  if (groups) Object.assign(handlers, groupHandlers({ groups, settings }))
 
   return async (endpoint, payload, signal) => handlers[endpoint](payload, signal)
 }

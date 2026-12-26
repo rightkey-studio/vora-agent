@@ -414,6 +414,10 @@ class OpencodeSession extends AcpSession {
   }
 
   noted(update) {
+    const retry = update._meta?.['opencode/retry']
+    // It names the attempt it waits for, and null once that began.
+    if (retry) this.retrying(typeof retry.error === 'string' ? retry.error : retry.error?.message, Date.parse(retry.nextRetryAt) - Date.now())
+    else if (['agent_message_chunk', 'agent_thought_chunk', 'tool_call'].includes(update.sessionUpdate)) this.gotThrough()
     if (update.sessionUpdate === 'config_option_update') this.readConfig(update.configOptions)
     if (backgroundShell(update)) this.shells.push(Date.now())
     if (this.unread.length && this.turn && this.beginsStep(update)) this.readSteers()
