@@ -36,6 +36,16 @@ function crewItems({ lang, partners, linked, current, onChoose, onCreate, none =
 /** The entry of a task's menu that links a partner to it. */
 export const crewMenu = props => ({ label: (copy[props.lang] ?? copy.zh).give, className: 'crew-menu', items: crewItems(props) })
 
+/** The entry of a project's menu that says who works in it: each is ticked or not. `partners` includes those `linked`; `onChange` takes the IDs chosen now. */
+export function teamMenu({ lang, partners, linked, onChange }) {
+  const ids = linked.map(partner => partner.id)
+  return { label: (copy[lang] ?? copy.zh).give, className: 'crew-menu', disabled: !partners.length, items: partners.map(partner => {
+    const checked = ids.includes(partner.id)
+    return { id: 'team-' + partner.id, label: partner.name, note: partner.description, icon: <CrewFace partner={partner} />, checked, stay: true,
+      onSelect: () => onChange(checked ? ids.filter(id => id !== partner.id) : [...ids, partner.id]) }
+  }) }
+}
+
 /** The choice on a new conversation, above its composer: a partner shows as a face, whose name the page has already. `side` is where its menu opens. */
 export function CrewPicker({ id = 'crew', disabled, side = 'top', ...props }) {
   const { lang, current } = props

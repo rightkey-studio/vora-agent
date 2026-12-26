@@ -21,14 +21,19 @@ registerHooks({
     return { format: 'module', shortCircuit: true, source: transformSync(readFileSync(new URL(url), 'utf8'), { loader: 'jsx', jsx: 'automatic', format: 'esm' }).code }
   },
 })
-const { act, createElement: h } = await import('react')
+const { act, createElement: h, useState } = await import('react')
 const { createRoot } = await import('react-dom/client')
 const { UIProvider } = await import('../../../packages/ui/index.jsx')
 const { strings } = await import('../locale.mjs')
-const { CrewProvider } = await import('./parts.jsx')
+const { CrewProvider, GroupFace } = await import('./parts.jsx')
 const { Waiting, wantOf } = await import('./Waiting.jsx')
 const { Handed } = await import('./Handed.jsx')
 const { fileFinder } = await import('./Attached.jsx')
+const { Members, Projects } = await import('./Choices.jsx')
+const { FacePicker, GLYPHS } = await import('./FacePicker.jsx')
+const { Job } = await import('./Line.jsx')
+const { PreviewSlot, Previews, dropPreview, usePreviewed } = await import('../conversation/Preview.jsx')
+const { FaceStrip, Few, gathered } = await import('../rail-rows.jsx')
 
 const lin = { id: 'lin', name: '林一', avatar: 'gallery:mochi', description: '' }
 const t = strings.zh.group
@@ -91,7 +96,7 @@ test('work of a group stands under who handed it over, with the words as they we
   const opened = []
   const content = { kind: 'group-work', group: { groupId: 'g', groupName: '功能测试' }, by: null, again: false, said: [{ id: 'm1', author: { kind: 'user' }, text: '@林一 跑一遍', images: [], files: [] }] }
   const draw = await mount(context, h(Handed, { message: { seq: 3, content }, partners: [lin], lang: 'zh', onOpenGroup: id => opened.push(id) }))
-  assert.equal(text('.pc-divider'), '你在「功能测试」里交办')
+  assert.equal(text('.pc-divider'), '你在「功能测试」里的交办')
   assert.equal(text('.pc-user'), '@林一 跑一遍')
   assert.equal(text('.pc-user .gc-at'), '@林一')
   await act(async () => document.querySelector('.gc-from').click())
@@ -113,4 +118,131 @@ test('an address in a message finds only what that message brought', () => {
   assert.equal(find('m1', '/etc/passwd'), null)
   assert.equal(find('m2', '/work/报告.md'), null)
   assert.equal(find('m1', '/work/报告.md'), find('m1', '/work/报告.md'), 'the same object, so it is looked up once')
+})
+
+test('members are ticked on the left and taken out on the right, and a group keeps the least it needs', async context => {
+  const partners = [lin, { ...lin, id: 'zhou', name: '周明澈' }, { ...lin, id: 'he', name: '何苗' }]
+  const Form = ({ keep }) => { const [value, onChange] = useState(['lin']); return h(Members, { partners, value, onChange, keep, t }) }
+  await mount(context, h(Form, { keep: 2 }))
+  const box = name => document.querySelector(`[role=checkbox][aria-label="${name}"]`)
+  await act(async () => box('周明澈').click())
+  assert.deepEqual([...document.querySelectorAll('.gc-columns li')].map(row => row.textContent), ['林一', '周明澈'])
+  // Two are left: neither can go, and someone else still can come.
+  assert.deepEqual([box('林一').disabled, box('何苗').disabled], [true, false])
+  await act(async () => box('何苗').click())
+  await act(async () => box('林一').click())
+  assert.deepEqual([...document.querySelectorAll('.gc-columns li')].map(row => row.textContent), ['周明澈', '何苗'])
+})
+
+test('a group takes several projects, each once, in the order they were chosen', async context => {
+  let chosen
+  const Form = () => { const [value, onChange] = useState([]); chosen = value; return h(Projects, { projects: [{ id: 'a', name: '商城' }, { id: 'b', name: '官网' }], value, onChange, t }) }
+  await mount(context, h(Form))
+  await act(async () => { document.querySelector('.gc-field input').focus(); document.querySelector('.gc-field input').click() })
+  const pick = name => act(async () => document.querySelector(`[role=menuitemcheckbox][aria-label="${name}"]`).click())
+  await pick('官网')
+  await pick('商城')
+  assert.deepEqual(chosen, ['b', 'a'])
+  await pick('官网')
+  assert.deepEqual(chosen, ['a'])
+})
+
+test('a line of work says where it went and offers the ways to look at it that have room', async context => {
+  const calls = []
+  const act_ = roomy => ({ roomy, openWork: work => calls.push(['page', work.id]), openBeside: work => calls.push(['beside', work.id]), openWindow: work => calls.push(['window', work.id]) })
+  const work = { id: 'w', sessionId: 'w', partnerId: 'lin', title: '登录用例', state: 'done' }
+  const draw = await mount(context, h(Job, { work, t, act: act_(true) }))
+  assert.match(text('.gc-job'), /^已派发到新会话登录用例/)
+  for (const node of document.querySelectorAll('.gc-work button')) await act(async () => node.click())
+  assert.deepEqual(calls, [['page', 'w'], ['beside', 'w'], ['window', 'w']])
+  await draw(h(Job, { work: { ...work, sessionId: 'lin' }, t, act: act_(false) }))
+  assert.match(text('.gc-job'), /^已派发到私聊/)
+  assert.deepEqual([...document.querySelectorAll('.gc-ways button')].map(node => node.getAttribute('aria-label')), [t.openWindow])
+})
+
+test('a conversation is drawn once and goes along to the place that asked for it last', async context => {
+  const lost = [], drawn = []
+  const View = () => { useState(() => { drawn.push('new') }); return h('textarea') }
+  const Seen = () => h('output', null, String(usePreviewed('c')))
+  const page = (tab, window) => h('div', null,
+    tab && h('section', { id: 'tab' }, h(PreviewSlot, { chatId: 'c', place: 'tab', visible: true, onLost: () => lost.push('tab') })),
+    window && h('section', { id: 'window' }, h(PreviewSlot, { chatId: 'c', place: 'window', visible: true, onLost: () => lost.push('window') })),
+    h(Previews, { draw: ({ place }) => h('div', { 'data-place': place }, h(View)) }), h(Seen))
+  const draw = await mount(context, page(true, false))
+  document.querySelector('#tab textarea').value = '写到一半'
+  await draw(page(true, true))
+  assert.deepEqual(lost, ['tab'])
+  assert.equal(document.querySelector('#window [data-place=window] textarea').value, '写到一半')
+  // The tab goes away without taking what is no longer its own.
+  await draw(page(false, true))
+  assert.ok(document.querySelector('#window textarea'))
+  assert.deepEqual([drawn, text('output')], [['new'], 'true'])
+  dropPreview('c')
+  assert.deepEqual(lost, ['tab', 'window'])
+  await draw(page(false, false))
+  assert.deepEqual([document.querySelector('textarea'), text('output')], [null, 'false'])
+})
+
+test('the sidebar shows the first few, whatever matters now, and one entry for what a group handed out', async context => {
+  const words = strings.zh
+  const rows = Array.from({ length: 18 }, (_, index) => ({ kept: index === 9, draw: () => h('p', { key: index }, String(index)) }))
+  const shown = () => [...document.querySelectorAll('p')].map(row => row.textContent).join(' ')
+  await mount(context, h(Few, { rows, t: words }))
+  assert.equal(shown(), '0 1 2 3 4 9')
+  await act(async () => button(words.showMore(10)).click())
+  assert.equal(shown(), '0 1 2 3 4 5 6 7 8 9 10 11 12 13 14')
+  await act(async () => button(words.showMore(3)).click())
+  await act(async () => button(words.showFewer).click())
+  assert.equal(shown(), '0 1 2 3 4 9')
+  const group = { id: 'g', name: '测试组' }, tasks = [{ id: 1, group }, { id: 2, group: null }, { id: 3, group }]
+  assert.deepEqual(gathered(tasks), [{ group, tasks: [tasks[0], tasks[2]] }, { task: tasks[1] }])
+})
+
+test('a folded group still says which of its faces waits for the user', async context => {
+  const opened = []
+  await mount(context, h(FaceStrip, { items: [{ id: 'a', name: '甲', face: 'A' }, { id: 'b', name: '乙', face: 'B', wants: true, running: true }], current: 'a', open: id => opened.push(id), t: strings.zh }))
+  const [a, b] = document.querySelectorAll('.partner-strip button')
+  assert.deepEqual([a.getAttribute('aria-current'), a.getAttribute('aria-label'), b.getAttribute('aria-label')], ['page', '甲', '乙，' + strings.zh.wantsYou])
+  assert.ok(b.querySelector('.face-wants'))
+  await act(async () => b.click())
+  assert.deepEqual(opened, ['b'])
+})
+
+test('a group is given a glyph or words, and a colour that stays when the other changes', async context => {
+  const worn = []
+  function Worn({ from }) {
+    const [avatar, setAvatar] = useState(from)
+    return h('div', null, h(GroupFace, { id: 'g', avatar }), h(FacePicker, { avatar, t, onChange: next => { worn.push(next); setAvatar(next) } }))
+  }
+  await mount(context, h(Worn, { from: 'icon:group:255' }))
+  const pick = label => act(async () => document.querySelector(`[aria-label="${label}"]`).click())
+  const tab = kind => act(async () => document.querySelector(`[data-value=${kind}]`).click())
+  const type = (value, composing) => act(async () => {
+    const input = document.querySelector('.gc-picker input')
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(input, value)
+    input.dispatchEvent(new window.InputEvent('input', { bubbles: true, isComposing: composing }))
+  })
+  assert.ok([...document.querySelectorAll('.gc-glyphs button svg')].every(glyph => glyph.childElementCount), 'every glyph is drawn')
+  assert.equal(document.querySelector('.gc-glyphs [aria-checked=true]').getAttribute('aria-label'), t.glyphs.group)
+  await pick(t.glyphs.test)
+  await pick(t.colours[4])
+  assert.deepEqual(worn, ['icon:test:255', 'icon:test:58'])
+  await tab('text')
+  assert.equal(worn.length, 2, 'looking at the words changes nothing')
+  await type('deng', true)
+  assert.equal(worn.length, 2, 'nor do letters still being composed')
+  await type('登录功能测试')
+  assert.equal(worn.at(-1), 'text:58:登录功能')
+  assert.deepEqual([...document.querySelectorAll('.gc-tile b span')].map(node => node.textContent), ['登录', '功能'])
+  await pick(t.colours[0])
+  assert.equal(worn.at(-1), 'text:255:登录功能')
+  await type('')
+  assert.equal(worn.at(-1), 'icon:test:255', 'without words the glyph is back')
+})
+
+test('every glyph and colour on offer has a name in both languages', () => {
+  for (const { group } of Object.values(strings)) {
+    assert.deepEqual(Object.keys(group.glyphs), GLYPHS)
+    assert.equal(group.colours.length, 8)
+  }
 })

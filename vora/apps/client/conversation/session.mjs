@@ -53,10 +53,19 @@ export async function readAttachment(request, file, kept) {
   return { field, item: { kind: 'new', key: crypto.randomUUID(), data, name: blob.name, bytes: blob.size, ...(image ? { mediaType: blob.type } : {}) } }
 }
 
-export function taskSession(render, onOpen, active) {
+// What stood in a composer beside its words when its view went away: files the Host does not have until they are sent.
+const leftOver = new Map()
+
+/**
+ * @param {(view: object) => void} render
+ * @param {(destination?: string | object) => void} onOpen Another conversation is asked for; a view that stays with its own opens nothing itself.
+ * @param {() => boolean} active Whether the view is in sight.
+ * @param {{ chatId?: string, root?: () => ParentNode }} [own] `chatId` is the one conversation this view stays with, `root` what it is drawn in.
+ */
+export function taskSession(render, onOpen, active, { chatId: only, root = () => document } = {}) {
   const request = window.vora.request
   let view = initial
-  let chatId = localStorage.getItem('activeChat')
+  let chatId = only ?? localStorage.getItem('activeChat')
   let revision = 0
   let generation = 0
   let navigation = 0
@@ -97,7 +106,8 @@ export function taskSession(render, onOpen, active) {
     update({ text })
     // Only the latest queued snapshot needs a write. An in-flight write still owns its revision.
     const pending = writes.catch(() => {}).then(async () => {
-      if (!current(turn) || pending !== writes) return
+      // The last words are written even when the view has just gone.
+      if (generation !== turn || pending !== writes) return
       const result = await request('draft/save', { chatId: id, text, revision })
       if (!current(turn)) return
       revision = result.revision
@@ -141,7 +151,7 @@ export function taskSession(render, onOpen, active) {
     if (queuedRefresh) return
     queuedRefresh = setTimeout(() => {
       queuedRefresh = null
-      if (view.ready && !disposed) void refresh().catch(report)
+      if (view.ready && !disposed) void refresh().catch(error => only && error.code === 'not-found' ? onOpen() : report(error))
     }, 60)
   }
   async function older() {
@@ -165,7 +175,7 @@ export function taskSession(render, onOpen, active) {
     }
     requestAnimationFrame(() => {
       if (!current(turn)) return
-      const element = document.getElementById('pc-message-' + id)
+      const element = root().querySelector(`[id="pc-message-${id}"]`)
       if (element) element.scrollIntoView({ block: 'center' })
       else update({ status: 'missing' })
     })
@@ -210,28 +220,45 @@ export function taskSession(render, onOpen, active) {
     }
     return result
   }
-  async function open(destination) {
+  async function open(destination, arrived) {
     const turn = ++generation
     update({ ready: false, status: '', sending: false, loadingOlder: false, compacting: false, suggestion: null })
-    try { await load(destination, turn) }
+    try { await load(destination, turn, arrived) }
     catch (error) { if (current(turn)) throw error }
   }
-  async function load(destination, turn) {
+  async function load(destination, turn, arrived) {
     const id = typeof destination === 'string' ? destination : (await request('tasks/draft', destination || {})).id
     if (!current(turn)) return
     const [draft, chat] = await Promise.all([request('draft/get', { chatId: id }), request('partners/chat', { chatId: id })])
     if (!current(turn)) return
-    localStorage.setItem('activeChat', id)
-    rosterChanged()
+    if (!only) {
+      localStorage.setItem('activeChat', id)
+      rosterChanged()
+    }
     chatId = id
+    const extras = leftOver.get(id)
+    if (extras) {
+      leftOver.delete(id)
+      modify(extras)
+    }
     revision = draft.revision
     writes = Promise.resolve()
     const unsaved = drafts.get(id) ?? localStorage.getItem('unsaved:' + id)
     const unknown = Boolean(localStorage.getItem('pending:' + id))
     update({ chat, id, text: unsaved ?? draft.text, ready: true, unknown, status: unknown ? 'unknown' : '', opened: view.opened + 1 })
+    arrived?.()
     if (unsaved !== null) save(unsaved)
     void workspaces().catch(report)
     if (unknown) await query()
+  }
+  /** In sight again: its draft may have been written in another view meanwhile. */
+  async function seen() {
+    if (!view.ready || view.sending) return
+    const turn = generation, pending = writes
+    const draft = await request('draft/get', { chatId })
+    if (!current(turn) || pending !== writes || view.sending || draft.revision === revision) return
+    revision = draft.revision
+    if (!store.draft(chatId).edit) update({ text: draft.text })
   }
   // An empty new conversation nobody chose a model for follows the default model, which the settings may just have
   // changed; asking for the draft again moves it. Opening it again reads its model anew (`opened`).
@@ -248,6 +275,7 @@ export function taskSession(render, onOpen, active) {
       try { await open(chatId) }
       catch (error) {
         if (error.code !== 'not-found' || !chatId) throw error
+        if (only) return onOpen()
         await open()
       }
     } else {
@@ -255,9 +283,15 @@ export function taskSession(render, onOpen, active) {
       update({ connection: 'offline', ready: false })
     }
   }
-  /** @param {boolean} [behind] The conversation stays where it is, behind what is open. */
+  /**
+   * Opens another conversation. It comes forward once it is read, so the last one is not seen in between; when it cannot
+   * be opened, the last one comes forward and says why.
+   * @param {boolean} [behind] The conversation stays where it is, behind what is open.
+   */
   async function change(destination, behind = false) {
-    if (view.connection !== 'ready' || view.sending) return
+    let waits = !behind && !only
+    const forward = () => { if (waits) onOpen(); waits = false }
+    if (view.connection !== 'ready' || view.sending) return forward()
     const turn = generation
     const target = ++navigation
     // The editor remains usable while Host commits the previous draft.
@@ -267,9 +301,13 @@ export function taskSession(render, onOpen, active) {
       await pending
       if (!current(turn) || target !== navigation || view.sending) return
     } while (pending !== writes)
-    if (!behind) onOpen()
-    try { await open(destination) }
-    catch (error) { await open(chatId); throw error }
+    if (only) return onOpen(destination)
+    try { await open(destination, forward) }
+    catch (error) {
+      forward()
+      await open(chatId)
+      throw error
+    }
   }
   function clearExtras() {
     store.updateDraft(chatId, value => ({ ...value, images: [], files: [], quote: null }))
@@ -408,7 +446,7 @@ export function taskSession(render, onOpen, active) {
   const unsubscribe = window.vora.subscribe(event => {
     if (event.type === 'chat-changed' && event.chatId === chatId && view.ready) scheduleRefresh()
     if (event.type === 'host.status') void connect(event).catch(report)
-    if (event.type === 'desktop.command' && event.command === 'newChat') void change().catch(report)
+    if (event.type === 'desktop.command' && event.command === 'newChat' && !only) void change().catch(report)
     if (event.type === 'desktop.files' || event.type === 'desktop.error') {
       const owned = current(dropTurn) && active() && view.ready
       dropTurn = null
@@ -424,8 +462,13 @@ export function taskSession(render, onOpen, active) {
   }
   void reload().catch(report)
   return {
-    partnerRequest, save, type, suggest, send, reload, followDefault, act, assign, continueInNew, compact, plan, planFor, startPlan, retry, change, query, report, attach, refresh, modify, older, jump, respond,
+    get chatId() { return chatId },
+    partnerRequest, save, type, suggest, send, reload, followDefault, act, assign, continueInNew, compact, plan, planFor, startPlan, retry, change, query, seen, report, attach, refresh, modify, older, jump, respond,
     beginDrop() { dropTurn = generation },
-    dispose() { disposed = true; unsubscribe(); clearTimeout(queuedRefresh); store.dispose() },
+    dispose() {
+      const { images, files, quote, edit } = store.draft(chatId)
+      if (!edit && (images.length || files.length || quote)) leftOver.set(chatId, { images, files, quote })
+      disposed = true; unsubscribe(); clearTimeout(queuedRefresh); store.dispose()
+    },
   }
 }

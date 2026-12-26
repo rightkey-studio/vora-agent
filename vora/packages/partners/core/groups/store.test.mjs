@@ -26,10 +26,17 @@ function setup(t) {
   return { root, registry, store, people, lin, zhou, man, group, say }
 }
 
-// The version 5 database is made from this one by taking away what version 6 added.
+// The version 5 database is made from this one by taking away what versions 6 and 7 added.
 function toVersion5(path) {
   const db = new DatabaseSync(path)
-  db.exec('PRAGMA foreign_keys = OFF; DROP TRIGGER group_partner_deleted; DROP TABLE group_work; DROP TABLE group_reads; DROP TABLE group_messages; DROP TABLE group_members; DROP TABLE groups; PRAGMA user_version = 5')
+  db.exec('PRAGMA foreign_keys = OFF; DROP TRIGGER group_partner_deleted; DROP TABLE group_projects; DROP TABLE group_work; DROP TABLE group_reads; DROP TABLE group_messages; DROP TABLE group_members; DROP TABLE groups; PRAGMA user_version = 5')
+  db.close()
+}
+// A group had one project then, in a column of its own.
+function toVersion6(path) {
+  const db = new DatabaseSync(path)
+  db.exec(`PRAGMA foreign_keys = OFF; ALTER TABLE groups ADD COLUMN project_id TEXT REFERENCES projects(id) ON DELETE SET NULL;
+    UPDATE groups SET project_id = (SELECT project_id FROM group_projects WHERE group_id = groups.id); DROP TABLE group_projects; PRAGMA user_version = 6`)
   db.close()
 }
 const schemaOf = path => { const db = new DatabaseSync(path); try { return db.prepare('SELECT type, name, sql FROM sqlite_master ORDER BY type, name').all().map(row => ({ ...row })) } finally { db.close() } }
@@ -61,10 +68,30 @@ test('a version 5 database gains the groups and keeps everything it had', t => {
   assert.deepEqual(schemaOf(path), fresh, 'a migrated database has the tables of a new one')
   assert.deepEqual(registry.db.all('PRAGMA foreign_key_check'), [])
   assert.deepEqual(store.list(), [])
-  const group = store.create({ members: [lin.id, zhou.id], projectId: project.id })
-  assert.deepEqual([group.name, group.answers, group.waitMinutes, group.maxSpeakers, group.projectId], ['林一、周明澈', 'all', 5, 3, project.id])
+  const group = store.create({ members: [lin.id, zhou.id], projectIds: [project.id] })
+  assert.deepEqual([group.name, group.answers, group.waitMinutes, group.maxSpeakers, group.projectIds], ['林一、周明澈', 'all', 5, 3, [project.id]])
   registry.close()
   new PartnerRegistry(root).close()
+})
+
+test('a version 6 group keeps its one project, and may have more from then on', t => {
+  const root = temporary(t)
+  const path = join(root, DATABASE_FILE)
+  const before = new PartnerRegistry(root)
+  const members = ['林一', '周明澈'].map(name => before.create({ name }).id)
+  const [shop, site] = ['商城', '官网'].map(name => before.createProject({ name }).id)
+  const old = new GroupStore(before)
+  const [one, none] = [old.create({ members, projectIds: [shop] }), old.create({ members })]
+  before.close()
+  toVersion6(path)
+
+  const registry = new PartnerRegistry(root)
+  const store = new GroupStore(registry)
+  assert.deepEqual([one, none].map(({ id }) => store.get(id)), [one, none])
+  assert.deepEqual(registry.db.all('PRAGMA foreign_key_check'), [])
+  assert.ok(!registry.db.all('PRAGMA table_info(groups)').some(column => column.name === 'project_id'))
+  assert.deepEqual(store.update(one.id, { projectIds: [site, shop, site] }).projectIds, [site, shop], 'in the order chosen, each once')
+  registry.close()
 })
 
 test('a migration that fails leaves the old database as it was', t => {
@@ -85,7 +112,7 @@ test('a migration that fails leaves the old database as it was', t => {
 test('settings are checked, and a refused change changes nothing', t => {
   const { store, group, lin, zhou, people, registry } = setup(t)
   const refused = [{ name: ' ' }, { name: '长'.repeat(41) }, { waitMinutes: 3 }, { maxSpeakers: 0 }, { maxSpeakers: 9 }, { maxSpeakers: 1.5 }, { answers: 'some' }, { answers: 'one' }, { answers: 'one', answererId: people.方齐 },
-    { avatar: 'icon:paint:361' }, { avatar: 'upload:nothing.png' }, { avatar: 'gallery:claire' }, { members: [lin] }, { members: [lin, lin] }, { members: [lin, 'nobody'] }, { projectId: 'nowhere' }, { colour: 'red' }]
+    { avatar: 'icon:paint:361' }, { avatar: 'text:58:五个字太长' }, { avatar: 5 }, { avatar: 'upload:nothing.png' }, { avatar: 'gallery:claire' }, { members: [lin] }, { members: [lin, lin] }, { members: [lin, 'nobody'] }, { projectIds: ['nowhere'] }, { projectIds: 'x' }, { colour: 'red' }]
   for (const changes of refused) assert.throws(() => store.update(group.id, { name: '改了', ...changes }), Error, JSON.stringify(changes))
   assert.deepEqual(store.get(group.id), group)
   assert.throws(() => store.create({ members: [lin] }), { code: 'invalid-group' })
@@ -95,11 +122,14 @@ test('settings are checked, and a refused change changes nothing', t => {
   assert.deepEqual([changed.name, changed.avatar, changed.answers, changed.answererId, changed.waitMinutes, changed.maxSpeakers], ['新 名字', 'icon:paint:40', 'one', zhou, 0, 8])
   assert.equal(store.update(group.id, { answers: 'mentioned' }).answererId, null)
   const project = registry.createProject({ name: '官网' })
-  assert.equal(store.update(group.id, { projectId: project.id }).projectId, project.id)
+  const other = registry.createProject({ name: '商城' })
+  assert.deepEqual(store.update(group.id, { projectIds: [project.id, other.id] }).projectIds, [project.id, other.id])
   registry.updateProject(project.id, { archived: true })
-  assert.equal(store.get(group.id).projectId, null, 'an archived project gives nothing meanwhile')
+  assert.deepEqual(store.get(group.id).projectIds, [other.id], 'an archived project gives nothing meanwhile')
+  store.update(group.id, { projectIds: [] })
   registry.updateProject(project.id, { archived: false })
-  assert.equal(store.get(group.id).projectId, project.id)
+  assert.deepEqual(store.get(group.id).projectIds, [project.id], 'and is back afterwards, whatever was chosen meanwhile')
+  assert.deepEqual([store.groupsOn(project.id), store.groupsOn(other.id)], [[group.id], []])
 })
 
 test('members come, go and come back; the one who was to answer alone leaves it to everybody', t => {
@@ -159,7 +189,7 @@ test('a partner whose deletion is not finished is no member', t => {
 test('deleting a project leaves the group without one and ends the work done there', t => {
   const { registry, store, group, zhou, say } = setup(t)
   const project = registry.createProject({ name: '官网', partners: [zhou] })
-  store.update(group.id, { projectId: project.id })
+  store.update(group.id, { projectIds: [project.id] })
   const task = registry.createTask({ kind: 'project', projectId: project.id, route: { engine: 'dsh' } })
   const line = say(zhou, '我去做')
   const work = store.addWork({ groupId: group.id, partnerId: zhou, messageId: line.id, assignedBy: null, title: '改首页', request: { brief: '', messageIds: [] } })
@@ -167,7 +197,7 @@ test('deleting a project leaves the group without one and ends the work done the
   const done = store.addWork({ groupId: group.id, partnerId: zhou, messageId: line.id, assignedBy: null, title: '做完的', request: { brief: '', messageIds: [] } })
   store.updateWork(done.id, { sessionId: task.id, state: 'done', result: { text: '好了' } })
   registry.deleteProject(project.id)
-  assert.equal(store.get(group.id).projectId, null)
+  assert.deepEqual(store.get(group.id).projectIds, [])
   assert.deepEqual([store.getWork(work.id).state, store.getWork(done.id).state, store.getWork(done.id).result.text], ['stopped', 'done', '好了'])
   assert.equal(store.page(group.id).messages.length, 1)
 })
@@ -192,15 +222,21 @@ test('deleting a group takes its messages and files, not the partners nor the se
   assert.equal(registry.list().length, 5)
 })
 
-test('a group wears its members, a preset or a picture of its own, of which only the last is kept', t => {
-  const { store, group } = setup(t)
+test('a group wears a glyph in its own colour, words, or a picture of its own, of which only the last is kept', t => {
+  const { store, group, lin, zhou } = setup(t)
+  const other = store.create({ members: [lin, zhou] })
+  assert.match(group.avatar, /^icon:group:\d+$/)
+  assert.match(other.avatar, /^icon:group:\d+$/)
+  assert.notEqual(other.avatar, group.avatar)
+  store.db.run("UPDATE groups SET avatar = '' WHERE id = ?", other.id)
+  assert.match(store.get(other.id).avatar, /^icon:group:\d+$/, 'one made before that has one too')
   const first = store.saveAvatar(group.id, { mediaType: 'image/png', data: PNG }).avatar
   const second = store.saveAvatar(group.id, { mediaType: 'image/webp', data: PNG }).avatar
   assert.deepEqual(store.avatarImage(group.id), { mediaType: 'image/webp', data: PNG })
   assert.throws(() => store.update(group.id, { avatar: first }), { code: 'invalid-avatar' })
   assert.equal(store.update(group.id, { avatar: second, name: '同名' }).avatar, second)
   assert.throws(() => store.saveAvatar(group.id, { mediaType: 'image/gif', data: PNG }), { code: 'invalid-avatar' })
-  assert.equal(store.update(group.id, { avatar: '' }).avatar, '')
+  assert.equal(store.update(group.id, { avatar: 'text:58:登录' }).avatar, 'text:58:登录')
 })
 
 test('a message is kept once per clientId, in order, and refuses what cannot be sent', t => {

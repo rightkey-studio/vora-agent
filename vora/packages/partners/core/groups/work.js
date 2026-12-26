@@ -297,7 +297,8 @@ export class GroupWork {
       tool('group_share_files', `把这件工作产出的文件附在带回群里的结果上，最多 ${FILES_MAX} 个。`, {
         paths: { type: 'array', items: { type: 'string' }, description: '文件的绝对路径' },
       }, ['paths'], ({ paths }) => {
-        const { projectId } = this.store.get(working().groupId)
+        working()
+        const { projectId } = this.registry.session(state.sessionId)
         const folders = projectId ? this.registry.project(projectId).folders : []
         for (const path of paths) if (!isAbsolute(path) || leadsAway(path, folders) || !isFile(path)) throw new PartnerError('invalid-file', `不是文件的绝对路径：${path}`)
         const files = new Map([...state.group.files, ...paths.map(path => [path, { path, name: basename(path) }])])

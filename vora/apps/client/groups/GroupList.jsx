@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from 'react'
 import { Button } from '../../../packages/ui/index.jsx'
 import { timeAgo } from '../time.mjs'
-import { CrewProvider, GroupFaceOf } from './parts.jsx'
+import { GroupFaceOf } from './parts.jsx'
 import { namesOf, plain } from './state.mjs'
 
 /** The user's groups, read again whenever one of them changes. */
@@ -31,10 +31,10 @@ export function lastOf({ last }) {
   return last.author.kind === 'partner' ? last.author.name + '：' + text : text
 }
 
-/** @param {object} props `partners` is everyone, for their faces; `current` is the open group. */
-export function GroupRows({ groups, partners, avatars, current, t, open }) {
-  return <CrewProvider {...{ partners, avatars }}>{groups.map(group => <div key={group.id} className="partner-item">
+/** @param {object} props `current` is the open group. */
+export function GroupRows({ groups, current, t, open }) {
+  return groups.map(group => <div key={group.id} className="partner-item">
     <Button variant="ghost" className="partner-row" aria-current={current === group.id ? 'page' : undefined} onClick={() => open(group.id)}><GroupFaceOf group={group} />
       <span className="partner-label"><span><span>{group.name}</span>{group.asking ? <small className="gc-wants">{t.wantsYou}</small> : group.last && <small>{timeAgo(t, group.last.createdAt)}</small>}</span>
-        <small>{lastOf(group) || t.nothingSaid}</small></span></Button></div>)}</CrewProvider>
+        <small>{lastOf(group) || t.nothingSaid}</small></span></Button></div>)
 }

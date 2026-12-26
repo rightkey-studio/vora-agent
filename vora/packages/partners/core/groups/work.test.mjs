@@ -36,7 +36,7 @@ function setup(t, { project = false } = {}) {
   const { registry, engine, store, coordinator, conductor } = world
   const [lin, ming] = [['林一', '写测试用例'], ['周明澈', '审计用例']].map(([name, description]) => registry.create({ name, description }).id)
   const projectId = project ? registry.createProject({ name: '商城' }).id : null
-  const group = coordinator.create({ name: '平台功能测试', members: [lin, ming], answers: 'mentioned', projectId })
+  const group = coordinator.create({ name: '平台功能测试', members: [lin, ming], answers: 'mentioned', projectIds: projectId ? [projectId] : [] })
   const events = []
   coordinator.observe((_id, event) => events.push(event))
   let count = 0
@@ -108,6 +108,28 @@ test('with a project it gets a conversation of its own there; repeated, it is th
   await end()
   assert.equal(state(id).result.text, '好了')
   assert.equal(workers().length, 1)
+})
+
+test('with several projects it goes where the partner said, and to its own chat once that place is gone', async t => {
+  const { registry, store, coordinator, group, projectId, say, state, main, end, word, lin } = setup(t, { project: true })
+  const site = registry.createProject({ name: '官网' }).id
+  coordinator.update(group.id, { projectIds: [projectId, site] })
+  const place = async (chosen, text) => {
+    const message = say(text)
+    const work = store.addWork({ groupId: group.id, partnerId: lin, messageId: message.id, assignedBy: null, title: text, request: { brief: '', messageIds: [message.id], ...(chosen && { projectId: chosen }) } })
+    await coordinator.launch(work)
+    await settled()
+    return state(work.id).sessionId
+  }
+  const there = await place(site, '改首页')
+  assert.equal(registry.task(there).projectId, site)
+  assert.deepEqual(store.origin(there), { id: group.id, name: group.name })
+  word('改好了')
+  await end()
+  coordinator.update(group.id, { projectIds: [projectId, registry.createProject({ name: '后台' }).id] })
+  const own = await place(site, '再改首页')
+  assert.equal(own, main)
+  assert.equal(store.origin(own), null, 'the own chat of a partner comes from no group')
 })
 
 test('another partner\'s words let nothing be done in the user\'s name', async t => {

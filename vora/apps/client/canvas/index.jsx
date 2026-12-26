@@ -216,7 +216,7 @@ function Projects({ lang, place, go }) {
     <div className="side-group-actions">
       <Button size="icon" variant="ghost" aria-label={t.all} aria-pressed={place?.kind === 'all'} onClick={() => go({ kind: 'all' })}><Icon name="grid" size={14} /></Button>
       <Button id="add-canvas-project" size="icon" variant="ghost" aria-label={t.addProject} disabled={phase !== 'ready'} aria-disabled={Boolean(busy)}
-        onClick={() => actions.createProject()}><Icon name="plus" size={14} /></Button>
+        onClick={() => actions.createProject()}><Icon name="folderAdd" size={14} /></Button>
     </div>
     <div hidden={!open}>
       {phase === 'loading' ? <Waiting rows={4} />

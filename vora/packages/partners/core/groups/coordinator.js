@@ -682,7 +682,7 @@ export class GroupCoordinator {
     // The host took its work up again for these messages; it does not begin the same twice.
     else if (starts && last && !this.takenUp(groupId, partnerId, reads).length) {
       begun.push(this.store.addWork({ groupId, partnerId, messageId: message.id, assignedBy: chained ? last.author.id : null, title: begins.title?.trim() || last.content.text || '新的工作',
-        request: { brief: begins.brief ?? '', messageIds } }))
+        request: { brief: begins.brief ?? '', messageIds, ...(begins.projectId && { projectId: begins.projectId }) } }))
     }
     return begun
   }
@@ -701,13 +701,19 @@ export class GroupCoordinator {
     const inputs = messageIds.map(id => sourcedInput(this.store.message(id)))
     try {
       if (handed) await this.working.resume({ workId, sessionId, groupId, partnerId, brief, inputs })
-      const started = handed ? { sessionId } : await this.working.start({ workId, groupId, partnerId, projectId: this.store.get(groupId).projectId, title, brief, assignedBy, inputs })
+      const started = handed ? { sessionId } : await this.working.start({ workId, groupId, partnerId, projectId: this.placeOf(groupId, request.projectId), title, brief, assignedBy, inputs })
       if (!this.closed && this.store.exists(groupId)) this.workStarted(workId, started.sessionId)
     } catch (error) {
       if (this.closed || !this.store.exists(groupId)) return
       this.report(error, '群聊交办的工作没有开始')
       this.workEnded(workId, { outcome: 'failed', text: failureOf(error, this.clock.now()).words })
     }
+  }
+
+  // The group's projects may have changed since the partner chose one of them.
+  placeOf(groupId, chosen) {
+    const { projectIds } = this.store.get(groupId)
+    return projectIds.includes(chosen) ? chosen : projectIds.length === 1 ? projectIds[0] : null
   }
 
   workStarted(workId, sessionId) {

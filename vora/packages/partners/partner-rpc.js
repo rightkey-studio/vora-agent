@@ -69,8 +69,8 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     return {
       id: session.id, kind: session.taskKind, title: session.title, project,
       partner: session.partnerId ? { ...conductor.face(session.partnerId), status: registry.get(session.partnerId).status } : null,
-      archived: session.archivedAt !== null,
-      running: conductor.activity(session.id).running, engine: conductor.engineStatus(session.id),
+      archived: session.archivedAt !== null, group: groups?.store.origin(session.id) ?? null,
+      running: conductor.activity(session.id).running, waiting: conductor.waitingFor(session.id), engine: conductor.engineStatus(session.id),
       updatedAt: session.updatedAt, preview: preview(registry.lastConversationMessage(session.id)),
     }
   }

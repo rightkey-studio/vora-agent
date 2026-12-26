@@ -108,7 +108,7 @@ const group = { groupId: id }
 const groupSettings = {
   name: value => text(value) && value.length <= 255, avatar: value => text(value) && value.length <= 512,
   answers: value => ['all', 'mentioned', 'one'].includes(value), answererId: value => value === null || id(value),
-  waitMinutes: value => [0, 1, 2, 5].includes(value), maxSpeakers: value => positive(value) && value <= 8, projectId: value => value === null || id(value),
+  waitMinutes: value => [0, 1, 2, 5].includes(value), maxSpeakers: value => positive(value) && value <= 8, projectIds: list(id),
 }
 const owner = { ...chat, workspaceId: id }
 const terminal = { ...owner, terminalId: id }
