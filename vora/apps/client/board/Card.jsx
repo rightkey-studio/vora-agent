@@ -52,16 +52,17 @@ export function Card({ task, parts, near = [], open, setOpen, t, shell, act, cur
     const rows = [{ label, danger: action === 'delete', onSelect: () => act[action](task) }]
     return action === 'drop' ? [...near.map(([label, before]) => ({ label, onSelect: () => act.move(task, before) })), { separator: true }, ...rows] : rows
   })
-  const count = task.children && t.parts(task.children.done, task.children.total)
+  // A group that has not handed anything out yet has no parts to count.
+  const count = parts.length > 0 && task.children && t.parts(task.children.done, task.children.total)
   return <ContextMenu items={items}><li className="tb-card" data-id={task.id} data-flip={task.id} data-state={task.column} data-held={held || undefined} aria-current={current === task.id || undefined}
     onPointerDown={event => lift(event, task)}>
     <button type="button" className="tb-cover" aria-label={task.title} onClick={() => act.open(task)} />
     <p className="tb-title">{task.title}{task.kind === 'bug' && <Bug t={t} />}</p>
-    {(faces.length > 0 || say || mine || task.children) && <div className="tb-now">
+    {(faces.length > 0 || say || mine || count) && <div className="tb-now">
       {mine && task.column !== 'done' ? <Tooltip label={t.actions.finish}><button type="button" className="tb-tick" aria-label={t.actions.finish + t.colon + task.title} onClick={() => act.finish(task)}><StateGlyph state="todo" /></button></Tooltip>
         : faces.length > 0 && <Tooltip label={faces.map(nameOf).filter(Boolean).join(t.comma)}><span className="tb-faces">{faces.map(id => <Face key={id} id={id} />)}</span></Tooltip>}
       <span className="tb-say">{say}</span>
-      {task.children && <button type="button" className="tb-count" aria-expanded={open} aria-label={count} onClick={() => setOpen(!open)}>{task.children.done}/{task.children.total}<Icon name="chevronDown" size={12} /></button>}
+      {count && <button type="button" className="tb-count" aria-expanded={open} aria-label={count} onClick={() => setOpen(!open)}>{task.children.done}/{task.children.total}<Icon name="chevronDown" size={12} /></button>}
     </div>}
     {open && parts.length > 0 && <ul className="tb-parts">{parts.map(part => <Part key={part.id} task={part} {...{ t, act, current }} />)}</ul>}
     <span className="tb-more"><Menu align="end" items={items} trigger={<Button size="icon" variant="ghost" aria-label={t.more(task.title)}><Icon name="more" size={14} /></Button>} /></span>
