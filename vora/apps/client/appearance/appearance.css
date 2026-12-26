@@ -11,3 +11,11 @@
 .appearance-palette p { margin:0; padding:12px 0; color:var(--vora-warning); font-size:var(--vora-caption) }
 /* Keep the recovery controls legible even when the selected text and canvas coincide. */
 .appearance-palette[data-low=true] { --vora-ink:light-dark(#111,#eee); --vora-muted:var(--vora-ink); --vora-line:var(--vora-ink); margin-inline:-12px; padding:12px; border-radius:var(--vora-radius-input); color:var(--vora-ink); background:light-dark(white,#202020) }
+/* The two sides of a chat, so a color is seen where it will stand. */
+.appearance-talk { display: grid; gap: 8px; padding: 16px; font-size: var(--vora-conversation-size); line-height: 1.6; }
+.appearance-talk > p { width: fit-content; max-width: 82%; margin: 0; padding: 12px 14px; border-radius: var(--vora-radius-card); background: var(--vora-page-surface); text-box: trim-both cap alphabetic; }
+.appearance-talk > p:last-child { justify-self: end; background: var(--vora-bubble); color: var(--vora-on-bubble); }
+.appearance-bubbles { display: flex; gap: 6px; }
+.appearance-bubbles > button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; color: #fff; cursor: pointer; }
+.appearance-bubbles > button:not([aria-checked="true"]) > svg { display: none; }
+.appearance-bubbles > button:is(:hover, :focus-visible) { filter: brightness(1.1); }

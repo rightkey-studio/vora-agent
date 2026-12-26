@@ -51,3 +51,26 @@ export function applyPalette(root, colors) {
     else root.style.removeProperty('--vora-' + name)
   }
 }
+
+/** What the user says to partners, first the default. White words stand at least 4.5:1 on each. */
+export const BUBBLES = ['#0A6BEB', '#1B8445', '#7A4FE0', '#C93A78', '#B85A0B', '#5B606B']
+
+/** @returns {string | undefined} A stored bubble color other than the default. */
+export function readBubble(value) {
+  const color = hex(value)
+  return color === BUBBLES[0] ? undefined : color
+}
+
+/** @returns {string} White where it reads well or better than ink on `color`, ink elsewhere. */
+export function onBubble(color) {
+  const white = contrast(color, '#FFFFFF')
+  return white >= 4.5 || white > contrast(color, '#111111') ? '#fff' : '#111'
+}
+
+/** Color the user's bubbles in chats with partners. Without a choice the design tokens hold. */
+export function applyBubble(root, color) {
+  for (const [name, value] of [['bubble', color], ['on-bubble', color && onBubble(color)]]) {
+    if (value) root.style.setProperty('--vora-' + name, value)
+    else root.style.removeProperty('--vora-' + name)
+  }
+}

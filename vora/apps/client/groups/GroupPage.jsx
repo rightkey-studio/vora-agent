@@ -22,6 +22,7 @@ import { CrewProvider, Face, GroupFaceOf, namePlugins, useCrew } from './parts.j
 import { groupSession } from './session.mjs'
 import { asksOf, chatOf, isBusy, mentionAt, namesOf, plain, rowsOf, workOf } from './state.mjs'
 import { Waiting } from './Waiting.jsx'
+import '../talk/talk.css'
 
 const FLASH_MS = 1600
 const FIND = shortcutLabel('KeyF').split(/ (?:\+ )?/u)

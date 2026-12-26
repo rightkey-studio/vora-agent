@@ -1,4 +1,5 @@
 /** Theme, text size, colors and the Vora wallpaper gallery on the shared settings rows. */
+import { ToggleGroup } from 'radix-ui'
 import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { art, PANEL_CSS, WallpaperGallery } from 'vora-appearance:gallery'
 import { Button, Segmented, Select, Tooltip } from '../../../packages/ui/index.jsx'
@@ -6,7 +7,8 @@ import { SettingAlert, SettingGroup, SettingRow, Slider, Switch } from '../../..
 import { COLORS, CUSTOM_COLOR, DEFAULT_APPEARANCE, HUE_TRACK, PRESETS, colorFill, customColor, defaultVisibility, findColor, saturationTrack } from '../../../packages/theme/appearance.js'
 import { seasonAt, seasonEnd } from '../../../packages/theme/season/calendar.mjs'
 import { change, choose, loadAppearance, remove, snapshot, subscribe, upload } from './store.mjs'
-import { applyPalette, contrast, defaults, hex, readPalettes } from './palette.mjs'
+import { Icon } from '../../../packages/icons/index.jsx'
+import { applyBubble, applyPalette, BUBBLES, contrast, defaults, hex, readBubble, readPalettes } from './palette.mjs'
 import './appearance.css'
 
 const labels = {
@@ -19,6 +21,8 @@ const labels = {
     confirm: '确认删除', none: '无', opacity: '背景不透明度', blur: '壁纸模糊', custom: '自定义', hue: '色相', saturation: '饱和度', reduced: '减少动态效果',
     seasonal: '季节性点缀', until: date => `截至 ${date.getMonth() + 1} 月 ${date.getDate()} 日`, calm: '减少动态效果时不显示',
     error: '壁纸读取或保存失败，请检查图片格式和可用空间。', retry: '重新读取',
+    bubbles: '聊天气泡', bubblesHelp: '你在伙伴私聊和群聊里的气泡', color: '颜色', bubble: '气泡颜色', said: '标题我想了几个，要看吗？', answered: '要，发来看看',
+    bubbleNames: ['蓝', '绿', '紫', '粉', '橙', '灰'],
   },
   en: {
     theme: 'Appearance', light: 'Light', dark: 'Dark', system: 'System', font: 'Text size', help: 'Interface and conversation text', standard: 'default',
@@ -29,6 +33,8 @@ const labels = {
     confirm: 'Confirm deletion', none: 'None', opacity: 'Background opacity', blur: 'Wallpaper blur', custom: 'Custom', hue: 'Hue', saturation: 'Saturation', reduced: 'Reduce motion',
     seasonal: 'Seasonal touches', until: date => 'Until ' + date.toLocaleDateString('en', { month: 'long', day: 'numeric' }), calm: 'Not shown while motion is reduced',
     error: 'Could not read or save wallpaper. Check the image and available space.', retry: 'Reload',
+    bubbles: 'Chat bubbles', bubblesHelp: 'Your bubbles in chats with partners and in groups', color: 'Color', bubble: 'bubble color', said: 'I have a few titles. Want to see them?', answered: 'Yes, send them over',
+    bubbleNames: ['Blue', 'Green', 'Purple', 'Pink', 'Orange', 'Gray'],
     colors: ['Mist', 'Pine', 'Dusk', 'Clay', 'Moss', 'Stone'],
     presets: ['Portrait', 'Coffee', 'White blazer', 'White shirt', 'Turtleneck', 'Black blazer', 'Street', 'Window', 'Tower'],
   },
@@ -56,6 +62,7 @@ export function readAppearance(data) {
     // Keep a previous conversation-only choice until the user sets a common size.
     fontSize: Number.isInteger(data?.fontSize) && data.fontSize >= 10 && data.fontSize <= 22 ? data.fontSize : undefined,
     palettes: readPalettes(data?.palettes),
+    bubble: readBubble(data?.bubble),
     wallpaperRevision: Number.isSafeInteger(data?.wallpaperRevision) ? data.wallpaperRevision : 0,
   }
 }
@@ -81,7 +88,7 @@ export function useOutfit(preferences) {
 
 /** Apply shell choices independently of the lifetime of the settings dialog. */
 export function useAppearance(preferences) {
-  const { theme, reduced, wallpaperRevision, textSize, fontSize, palettes } = preferences
+  const { theme, reduced, wallpaperRevision, textSize, fontSize, palettes, bubble } = preferences
   const mode = useMode(theme)
   const season = useSeason(preferences)?.id
   const { config, uploads, enabled } = useSyncExternalStore(subscribe, snapshot)
@@ -99,6 +106,7 @@ export function useAppearance(preferences) {
     root.style.setProperty('--vora-conversation-size', (fontSize ?? textSize + 1) + 'px')
     applyPalette(root, palettes[mode])
   }, [mode, reduced, textSize, fontSize, palettes])
+  useLayoutEffect(() => applyBubble(document.documentElement, bubble), [bubble])
   useLayoutEffect(() => {
     if (season) document.documentElement.dataset.season = season
     else delete document.documentElement.dataset.season
@@ -121,14 +129,13 @@ export function useAppearance(preferences) {
   }, [config, uploads, enabled])
 }
 
-function ColorRow({ t, role, value, custom, changeColor }) {
+function ColorRow({ t, role, label = t[role], name = label, value, custom, changeColor }) {
   const [draft, setDraft] = useState(null)
   const invalid = draft !== null && !hex(draft)
-  const label = t[role]
-  return <SettingRow label={label} error={invalid && t.invalid} reset={custom && (() => changeColor())} resetLabel={t.restore + label}>
+  return <SettingRow label={label} error={invalid && t.invalid} reset={custom && (() => changeColor())} resetLabel={t.restore + name}>
     <span className="appearance-swatch" data-invalid={invalid || undefined}>
-      <Tooltip label={t.picker + label}><input type="color" aria-label={t.picker + label} value={value} onChange={event => changeColor(hex(event.target.value))} /></Tooltip>
-      <input type="text" id={'hex-' + role} aria-label={label} value={draft ?? value} spellCheck={false} autoComplete="off" aria-invalid={invalid}
+      <Tooltip label={t.picker + name}><input type="color" aria-label={t.picker + name} value={value} onChange={event => changeColor(hex(event.target.value))} /></Tooltip>
+      <input type="text" id={'hex-' + role} aria-label={name} value={draft ?? value} spellCheck={false} autoComplete="off" aria-invalid={invalid}
         onChange={event => {
           const input = event.target.value
           setDraft(input)
@@ -154,12 +161,27 @@ function Palette({ t, mode, palettes, update }) {
   </SettingGroup>
 }
 
+/** What the user says to partners, shown on the bubbles it colors. */
+function Bubbles({ t, color, save }) {
+  const value = color ?? BUBBLES[0]
+  return <SettingGroup title={t.bubbles} hint={t.bubblesHelp}
+    action={color && <Button id="bubble-reset" variant="ghost" onClick={() => save()}>{t.reset}</Button>}>
+    <div className="appearance-talk" aria-hidden="true"><p>{t.said}</p><p>{t.answered}</p></div>
+    <SettingRow label={t.color}>
+      <ToggleGroup.Root type="single" className="appearance-bubbles" aria-label={t.bubble} loop value={value} onValueChange={option => { if (option) save(option) }}>
+        {BUBBLES.map((option, index) => <Tooltip key={option} label={t.bubbleNames[index]}><ToggleGroup.Item value={option} aria-label={t.bubbleNames[index]} style={{ background: option }}><Icon name="check" size={14} emphasis /></ToggleGroup.Item></Tooltip>)}
+      </ToggleGroup.Root>
+    </SettingRow>
+    <ColorRow {...{ t, value }} role="bubble" label={t.custom} name={t.bubble} changeColor={save} />
+  </SettingGroup>
+}
+
 /** @returns {React.ReactElement} Theme, colors, text size, wallpaper and motion controls. */
 export function Appearance({ lang, preferences, update, notify }) {
   const t = labels[lang]
   const file = useRef(null)
   const { config, uploads, ready, error, busy, enabled } = useSyncExternalStore(subscribe, snapshot)
-  const { theme, textSize, palettes, reduced, seasonal } = preferences
+  const { theme, textSize, palettes, reduced, seasonal, bubble } = preferences
   const mode = useMode(theme)
   const ends = useToday() && seasonEnd(new Date())
   const [confirm, setConfirm] = useState('')
@@ -204,6 +226,7 @@ export function Appearance({ lang, preferences, update, notify }) {
     {ends && <SettingRow label={t.seasonal} hint={t.until(ends)}>
       <Switch id="season-toggle" label={t.seasonal} checked={seasonal && !reduced} disabled={reduced} reason={t.calm} onChange={next => update({ seasonal: next })} />
     </SettingRow>}
+    <Bubbles t={t} color={bubble} save={color => update({ bubble: readBubble(color) })} />
     <Palette key={mode} {...{ t, mode, palettes, update }} />
     <SettingGroup title={t.wallpaper} hint={t.tip} action={ready && enabled && <>
       {custom && <Button disabled={busy} variant={confirm === custom ? 'danger' : 'ghost'} onClick={() => {

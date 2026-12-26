@@ -6,7 +6,7 @@ import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
 import { preferencesClientPlugin } from '../preferences/build.mjs'
 import { appearanceClientPlugin } from './build.mjs'
-import { contrast, readPalettes } from './palette.mjs'
+import { BUBBLES, contrast, onBubble, readBubble, readPalettes } from './palette.mjs'
 import { adaptTextSizes } from '../product/build.mjs'
 import { checkSource } from '../../../independent/client.mjs'
 
@@ -16,6 +16,12 @@ test('Saved colors admit only RGB hex overrides for known roles and modes', () =
   { light: { accent: '#FFFFFF' }, dark: { accent: '#BEAD80' } })
   assert.equal(contrast('#000000', '#FFFFFF'), 21)
   assert.equal(contrast('#808080', '#808080'), 1)
+})
+
+test('Bubble colors keep a valid choice other than the default, with words that read on them', () => {
+  assert.deepEqual([readBubble('7a4fe0'), readBubble(BUBBLES[0]), readBubble('url(x)'), readBubble()], ['#7A4FE0', undefined, undefined, undefined])
+  for (const color of BUBBLES) assert.ok(onBubble(color) === '#fff' && contrast(color, '#FFFFFF') >= 4.5, color)
+  assert.deepEqual([onBubble('#FFD60A'), onBubble('#000000')], ['#111', '#fff'])
 })
 
 test('Embedded style sizes follow the common size without scaling dimensions or display type', () => {
@@ -128,6 +134,14 @@ test('The gallery keeps six backdrops, a custom one, nine built-in images, selec
   input('#hex-accent', 'fe9124')
   await until(() => style('primary') === '#FE9124')
   assert.equal(style('on-primary'), '#000')
+  assert.equal(style('bubble'), '')
+  find('.appearance-bubbles [aria-label="绿"]').click()
+  await until(() => style('bubble') === '#1B8445' && find('.appearance-bubbles [aria-checked=true]').getAttribute('aria-label') === '绿')
+  input('#hex-bubble', 'ffd60a')
+  await until(() => style('bubble') === '#FFD60A')
+  assert.equal(style('on-bubble'), '#111')
+  find('#bubble-reset').click()
+  await until(() => !style('bubble') && !style('on-bubble'))
   input('#hex-background', '#123456')
   await until(() => style('canvas') === '#123456')
   input('#hex-foreground', '#123457')

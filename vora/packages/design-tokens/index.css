@@ -100,6 +100,8 @@
   --vora-title: calc(var(--vora-text) + 3px);
   --vora-conversation-size: var(--vora-body);
   --vora-brand: #1e3fc4;
+  --vora-bubble: #0a6beb;
+  --vora-on-bubble: #fff;
   --vora-wallpaper: none;
   --vora-wallpaper-opacity: 60%;
   --vora-wallpaper-blur: 8px;

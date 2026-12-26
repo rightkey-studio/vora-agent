@@ -1,0 +1,10 @@
+/* A talk with partners, alone or in a group (DESIGN.md §7.7). Conversations that do work look as they did. */
+
+/* What the user says wears a color of its own, and all that stands on it follows. */
+:is(.gc-mine, .task-page[data-partner]) .pc-user {
+  --pc-t1: var(--vora-on-bubble); --pc-t2: color-mix(in srgb, var(--vora-on-bubble) 80%, transparent); --pc-t3: var(--pc-t2);
+  --pc-line: color-mix(in srgb, var(--vora-on-bubble) 24%, transparent); --pc-line2: color-mix(in srgb, var(--vora-on-bubble) 56%, transparent); --pc-inset: color-mix(in srgb, var(--vora-on-bubble) 14%, transparent);
+  --vora-muted: var(--pc-t2); --vora-ink: var(--vora-on-bubble); --vora-line-strong: var(--pc-line2); --vora-control: var(--pc-inset); --vora-hover: var(--pc-inset);
+  --vora-overlay: var(--pc-inset); --vora-selected: var(--pc-inset); --vora-focus: var(--vora-on-bubble);
+  background: var(--vora-bubble); color: var(--vora-on-bubble);
+}

@@ -35,6 +35,7 @@ import { CrewBadge, CrewHero, CrewPicker, crewMenu } from './partners/crew.jsx'
 import { useOutfit } from './appearance/index.jsx'
 import { Greeting } from './greeting.mjs'
 import './task.css'
+import './talk/talk.css'
 
 const labels = {
   zh: {
