@@ -293,3 +293,19 @@ test('content RPCs, openMedia and workbenchCapture v2 behave identically under D
   assert.equal(dsh.captureIdempotent, true)
   assert.equal(dsh.capturedCount, 1)
 })
+
+test('a delivered work reaches the task board (workbenchCapture v3) with its title, words and link; an unknown version takes nothing', () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'vora-content-capture-')))
+  try {
+    const sent = []
+    const at = workbenchCapture => { const library = { root }; createContentApp({ library, parse: {}, workbenchCapture }); return library.submitCapture }
+    // As SocialLibrary.execute hands it over.
+    const payload = { spaceId: 's', originKind: 'connector', contentBlocks: [{ type: 'text', text: '露营清单\n带帐篷' }, { type: 'url', url: 'https://www.douyin.com/video/999' }], contextText: '抖音 · 作者', externalRefs: [], idempotencyKey: 'social:douyin:u:999' }
+    at({ version: 3, submit: thing => sent.push(thing) })(payload)
+    at({ version: 2, submit: thing => sent.push(thing) })(payload)
+    assert.deepEqual(sent, [{ title: '露营清单', text: '露营清单\n带帐篷\n\n抖音 · 作者', links: ['https://www.douyin.com/video/999'], key: 'social:douyin:u:999' }, payload])
+    assert.equal(at({ version: 4, submit: () => {} }), undefined)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
