@@ -9,7 +9,7 @@ const labels = {
   title: ['快捷键', 'Keyboard shortcuts'], close: ['关闭快捷键', 'Close shortcuts'],
   find: ['搜索快捷键', 'Search shortcuts'], clear: ['清空搜索', 'Clear search'],
   empty: ['没有匹配的快捷键', 'No matching shortcuts'], app: ['应用操作', 'Application'],
-  shortcuts: ['快捷键速查', 'Shortcut reference'], newChat: ['新对话', 'New chat'],
+  shortcuts: ['快捷键速查', 'Shortcut reference'], newChat: ['新建对话', 'New chat'],
   collapse: ['展开 / 折叠导航', 'Toggle navigation'], search: ['搜索对话', 'Search chats'],
   addWorkspace: ['添加工作区', 'Add workspace'], rename: ['重命名对话', 'Rename chat'],
   settings: ['打开设置', 'Open settings'], openLocal: ['在本地打开', 'Open locally'],
