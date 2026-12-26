@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { FILES_PER_INPUT, IMAGE_MAX_BYTES, IMAGES_PER_INPUT, imageMediaType, readImageFile } from '../partners/attachments.js'
 import { PartnerError } from '../partners/errors.js'
+import { accountOf } from './accounts.js'
 import { disabledApps, disabledConnectors, disabledSkills, primaryRoute, quickModel, storedRoute } from './capabilities.js'
 import { PERMISSION_ASK, PERMISSION_FULL, PERMISSION_MODES, permissionOf } from './permissions.js'
 import { buildHandoff } from './handoff.js'
@@ -105,6 +106,8 @@ export class PartnerConductor {
     this.stopConnectors = connectors.onChange(() => this.refreshPartners())
     this.engines = new Map(engines.map(engine => [assertEngine(engine).id, engine]))
     this.unavailable = unavailable
+    // Told when an engine or a partner leaves, by whoever runs sessions of their own on them (groups/voice.js).
+    this.endings = new Set()
     // Engines still closing their sessions after they detached; closing the conductor waits for them.
     this.detaching = new Set()
     this.defaultRoute = defaultRoute
@@ -194,9 +197,19 @@ export class PartnerConductor {
       state.token = null
       this.endSteering(state)
     }
-    const closing = Promise.allSettled(states.map(state => state.handle?.close())).finally(() => this.detaching.delete(closing))
+    const others = [...this.endings].map(listener => listener({ engineId: id }))
+    const closing = Promise.allSettled([...others, ...states.map(state => state.handle?.close())]).finally(() => this.detaching.delete(closing))
     this.detaching.add(closing)
     return closing.then(() => {})
+  }
+
+  /**
+   * @param {(leaving: { engineId?: string, partnerId?: string }) => Promise<unknown>} listener - ends what it runs on an engine, or for a partner, that leaves.
+   * @returns {() => void} how to stop being told.
+   */
+  onEnding(listener) {
+    this.endings.add(listener)
+    return () => { this.endings.delete(listener) }
   }
 
   // Whether the engine a chat takes its next input on can take it now, and why not.
@@ -1188,6 +1201,17 @@ export class PartnerConductor {
     return { route: await this.lowEffort(found), name: listed(found)?.name ?? found.model, available: true, chosen: false }
   }
 
+  // The account that `route`, and the one the partner's quick model runs on, is charged to (accounts.js); read without asking an engine.
+  accountOf(route) {
+    const engine = this.engines.get(route.engine)
+    return accountOf(route, route.provider ? null : engine?.defaultModel?.() ?? engine?.auxiliaryDefault)
+  }
+
+  quickAccount(partnerId) {
+    const { canonicalSessionId } = this.registry.get(partnerId)
+    return this.accountOf(quickModel(this.registry.capabilities(partnerId)).route ?? this.nextRoute(canonicalSessionId ? this.registry.session(canonicalSessionId) : { partnerId }))
+  }
+
   // The route on its model's low effort when it has one; talking needs no more unless the user says so.
   async lowEffort(route) {
     const { efforts } = await this.engine(route.engine).describeModel(route).catch(() => ({ efforts: [] }))
@@ -1790,6 +1814,7 @@ export class PartnerConductor {
   async remove(partnerId) {
     if (this.registry.get(partnerId).kind === 'default') throw new PartnerError('default-partner', '默认伙伴不能删除，只能重启或暂停')
     await this.reassign(this.registry.partnerTasks(partnerId), null, 'deleted')
+    await Promise.allSettled([...this.endings].map(listener => listener({ partnerId })))
     await this.release(partnerId)
     this.registry.delete(partnerId)
     this.emit(partnerId, { type: 'removed' })
