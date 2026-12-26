@@ -84,7 +84,7 @@ type GroupWork = {
   result: { text: string; files?: { path: string; name: string }[] } | null
   createdAt: number; updatedAt: number; endedAt: number | null
 }
-/** What a work's session asks the user; answered in the chat it names with `partners/respond`, `partners/plan/start` or `partners/queue/resume`. */
+/** What a work's session asks the user (an approval with the `call` it is about, when the engine names one); answered in the chat it names with `partners/respond`, `partners/plan/start` or `partners/queue/resume`. */
 type GroupAttention = { chatId: string; interactions: Detail[]; plan: { id: string; title: string; summary: string } | null; held: { reason: string | null } | null }
 type GroupPage = { messages: GroupMessage[]; hasMore: boolean }
 type GroupSnapshot = GroupPage & {

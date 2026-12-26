@@ -55,12 +55,12 @@ export function createWorkspace() {
   const files = new Map()
   const directories = new Map()
   const lifetime = new AbortController()
-  function remember(map, path) {
+  function remember(map, path, name) {
     if (lifetime.signal.aborted) deny()
     const entry = grant(path, map === directories)
     const id = randomUUID()
-    map.set(id, entry)
-    return map === directories ? id : { fileId: id, name: basename(entry.path), size: entry.info.size }
+    map.set(id, name ? { ...entry, name } : entry)
+    return map === directories ? id : { fileId: id, name: name ?? basename(entry.path), size: entry.info.size }
   }
 
   async function upload(project, source, name, signal) {
@@ -116,7 +116,7 @@ export function createWorkspace() {
   async function media(fileId, range) {
     try {
       const entry = check(files.get(fileId))
-      const type = mediaTypes.get(extname(entry.path).toLowerCase())
+      const type = mediaTypes.get((extname(entry.path) || extname(entry.name ?? '')).toLowerCase())
       if (!type) return new Response(null, { status: 415 })
       const size = entry.info.size
       const bounds = rangeOf(range, size)
@@ -137,7 +137,8 @@ export function createWorkspace() {
   }
 
   return {
-    grantFile: path => remember(files, path),
+    /** @param {string} [name] What the file is called, when it lies on disk under another name. */
+    grantFile: (path, name) => remember(files, path, name),
     fileName: fileId => basename(check(files.get(fileId)).path),
     revokeDirectory: projectId => directories.delete(projectId),
     revokeFile: fileId => files.delete(fileId),

@@ -87,3 +87,30 @@ test('a plan’s file is reached by its row alone, wherever the app keeps it', a
   assert.equal((await files.locate({ chatId: 'c', planId: 'p' })).path, '/data/plans/a.md')
   for (const planId of ['m', 'gone']) await assert.rejects(files.locate({ chatId: 'c', planId }), { code: 'access-denied' })
 })
+
+test('a group opens only what the very message brings', async () => {
+  const [picture, file] = ['a'.repeat(64), 'b'.repeat(64)]
+  const rows = {
+    m: { groupId: 'g', content: { images: [{ id: picture, mediaType: 'image/png', name: '登录页.png' }], files: [{ id: file, name: '用例.md' }, { path: '/work/结果.md', name: '结果.md' }, { path: '//else.where/share/a.md', name: 'a.md' }] } },
+    n: { groupId: 'g', content: { text: '/work/结果.md' } },
+    o: { groupId: 'other', content: { files: [{ id: file, name: '用例.md' }] } },
+  }
+  const files = createReplyFiles({
+    chat: () => assert.fail('a group is no chat'), message: () => null, report: assert.fail,
+    workspaces: () => [{ id: 'one', path: '/work' }, { id: 'two', path: '/else' }],
+    groups: { message: id => rows[id] ?? null, folders: () => ['/work'], attachments: id => ({ path: (hash, type) => [id, hash, type].join(), filePath: hash => [id, hash].join() }) },
+  })
+  const locate = (attachment, messageId = 'm', groupId = 'g') => files.locate({ groupId, messageId, attachment })
+  assert.deepEqual(await locate({ id: picture, mediaType: 'image/png' }), { path: `g,${picture},image/png`, name: '登录页.png', stored: true, folders: [] })
+  assert.deepEqual(await locate({ id: file }), { path: 'g,' + file, name: '用例.md', stored: true, folders: [] })
+  assert.deepEqual(await locate({ path: '/work/结果.md' }), { path: '/work/结果.md', name: '结果.md', folders: [{ id: 'one', path: '/work' }] })
+  assert.equal((await locate({ path: '//else.where/share/a.md' })).path, null, 'another computer is not asked')
+  const denied = { code: 'access-denied' }
+  await assert.rejects(locate({ path: '/work/别的.md' }), denied)
+  await assert.rejects(locate({ path: '/work/结果.md' }, 'n'), denied, 'words that look like a path bring no file')
+  await assert.rejects(locate({ id: file }, 'n'), denied)
+  await assert.rejects(locate({ id: file }, 'o'), denied, 'a message of another group')
+  await assert.rejects(locate({ id: file, mediaType: 'image/png' }), denied)
+  await assert.rejects(locate({ id: picture }), denied)
+  await assert.rejects(locate({ id: file }, 'gone'), { code: 'not-found' })
+})

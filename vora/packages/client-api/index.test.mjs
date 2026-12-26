@@ -139,6 +139,13 @@ const examples = {
   'terminal/read': terminal, 'terminal/close': terminal,
 }
 
+test('the sidebar keeps whether the groups are folded; a record from before there were groups stays valid', () => {
+  const { collapsed, apps } = examples['navigation/set']
+  for (const folded of [true, false]) validate('navigation/set', { collapsed: { ...collapsed, groups: folded }, apps })
+  assert.throws(() => validate('navigation/set', { collapsed: { ...collapsed, groups: 'yes' }, apps }), { code: 'invalid-argument' })
+  assert.throws(() => validate('navigation/set', { collapsed: { ...collapsed, rooms: true }, apps }), { code: 'invalid-argument' })
+})
+
 test('only explicit operations and fields cross IPC', () => {
   assert.deepEqual(Object.keys(examples).sort(), [...operations].sort())
   assert.throws(() => validate('account/avatar', { ticket: 'https://example.org/picture' }), { code: 'invalid-argument' })
