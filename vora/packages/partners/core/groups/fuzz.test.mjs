@@ -99,7 +99,18 @@ async function run(t, seed) {
     speak: () => { const handle = one(talkers()); return handle && speak(handle) },
     work: () => { const handle = one(workers()); return handle && doWork(handle) },
     limited: () => { const handle = one(live()); if (handle) { calls.push('limited'); handle.emit({ type: 'limited', retryAfterMs: 5000 }); if (chance(0.6)) handle.emit({ type: 'resumed' }) } },
-    ask: () => { const handle = one(workers()); if (handle) handle.emit({ type: 'interaction', interaction: { id: `i${count += 1}`, kind: 'approval', toolName: 'bash', reason: '' } }) },
+    ask: () => {
+      const handle = one(workers())
+      if (!handle) return
+      calls.push('ask')
+      if (chance(0.7)) { handle.emit({ type: 'interaction', interaction: { id: `i${count += 1}`, kind: 'approval', toolName: 'bash', reason: '' } }); return }
+      const state = [...conductor.live.values()].find(state => state.handle === handle)
+      if (state) void conductor.approve(state, { toolName: 'send', reason: '' }).catch(error => { if (!['interaction-cancelled', 'rejected'].includes(error.code)) reports.push(error) })
+    },
+    answer: () => {
+      const waiting = [...conductor.live.values()].flatMap(state => [...state.asking].map(id => [state.chatId, id]))
+      if (waiting.length) { calls.push('answer'); const [chatId, id] = one(waiting); conductor.respond(chatId, id, { decision: one(['allow', 'reject']) }) }
+    },
     interrupt: () => attempt('interrupt', () => conductor.interrupt(one(chats()))),
     resume: () => attempt('resume', () => conductor.resumeQueue(one(chats()))),
     unqueue: () => attempt('unqueue', () => { const chatId = chats().find(id => conductor.queue(id).inputs.length); const input = chatId && one(conductor.queue(chatId).inputs); if (input) conductor.removeQueued(chatId, input.id) }),
@@ -118,11 +129,14 @@ async function run(t, seed) {
     members: () => attempt('members', () => groups.coordinator.update(made[0], { members: chance(0.5) ? ids : ids.slice(1) })),
     time: () => { calls.push('time'); return clock.advance(one([1000, 20_000, 120_000])) },
   }
-  const weighted = ['group', 'group', 'group', 'group', 'group', 'chat', 'chat', ...Array(12).fill('speak'), ...Array(5).fill('work'), 'limited', 'route', 'route', 'compact', 'ask', 'interrupt', 'resume', 'resume', 'unqueue', 'unqueue', 'unqueue', 'stopWork', 'stopGroup', 'carryOn', 'pause', 'dropTask', 'members', 'time', 'time']
+  const weighted = ['group', 'group', 'group', 'group', 'group', 'chat', 'chat', ...Array(12).fill('speak'), ...Array(5).fill('work'), 'limited', 'route', 'route', 'compact', 'ask', 'ask', 'ask', 'answer', 'answer', 'interrupt', 'resume', 'resume', 'unqueue', 'unqueue', 'unqueue', 'stopWork', 'stopGroup', 'carryOn', 'pause', 'dropTask', 'members', 'time', 'time']
   try {
     for (let step = 0; step < 300; step += 1) {
       await steps[one(weighted)]()
-      if (chance(0.7)) await settled()
+      if (chance(0.7)) await settled(); else continue
+      // A turn that waits for the user is not among those that ask the model.
+      const counted = [...groups.limiter.accounts.values()].flatMap(({ running }) => [...running]).filter(slot => slot.lane === null).length
+      assert.ok(counted <= [...conductor.live.values()].filter(state => state.slot && !state.asking.size).length, 'who waits for the user keeps no place')
     }
     // The user comes back to everything that waits, and the engines answer.
     calls.push('— end —')

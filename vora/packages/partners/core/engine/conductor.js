@@ -176,6 +176,7 @@ export class PartnerConductor {
   leaveTurn(state, { unused = false } = {}) {
     state.entering?.controller.abort()
     state.entering = null
+    state.asking.clear()
     state.slot?.release({ unused })
     state.slot = null
   }
@@ -309,7 +310,7 @@ export class PartnerConductor {
     const session = this.registry.session(this.sessionOf(chatId))
     const existing = this.live.get(session.id)
     if (existing) return existing
-    const state = { chatId, partnerId: session.partnerId, task: session.taskKind !== null, sessionId: session.id, handle: null, token: null, busy: false, turn: null, work: null, group: null, forGroup: false, slot: null, entering: null, rebuilding: null, staging: null, interactions: new Map(), answeredBy: new Map(), approvals: new Map(), steering: new Map(), steers: Promise.resolve(), failureStreak: 0, completedSeq: null }
+    const state = { chatId, partnerId: session.partnerId, task: session.taskKind !== null, sessionId: session.id, handle: null, token: null, busy: false, turn: null, work: null, group: null, forGroup: false, slot: null, asking: new Set(), entering: null, rebuilding: null, staging: null, interactions: new Map(), answeredBy: new Map(), approvals: new Map(), steering: new Map(), steers: Promise.resolve(), failureStreak: 0, completedSeq: null }
     const target = this.pendingSwitch(session)
     if (session.engineSessionId && target && !this.engines.has(session.engine)) {
       // The engine the session ran on is gone, and the user chose another: it opens there now.
@@ -1667,11 +1668,17 @@ export class PartnerConductor {
         return
       case 'interaction':
         state.interactions.set(event.interaction.id, event.interaction)
+        // While the turn waits for the user it asks the model nothing, so its place is for others.
+        if (state.slot) {
+          state.asking.add(event.interaction.id)
+          state.slot.stepOut()
+        }
         this.emit(state.chatId, event)
         return
       case 'interaction-settled': {
         const interaction = state.interactions.get(event.id)
         state.interactions.delete(event.id)
+        if (state.asking.delete(event.id) && !state.asking.size) state.slot?.stepIn()
         const by = state.answeredBy.get(event.id)
         state.answeredBy.delete(event.id)
         const content = {
@@ -1750,7 +1757,8 @@ export class PartnerConductor {
     state.busy = false
     const { waits, retryAfterMs } = failureOf(event.error ?? {})
     if (waits) state.slot?.limited(retryAfterMs)
-    this.leaveTurn(state)
+    // One the user stopped, maybe while it was asked something, does not say that the account answers again.
+    this.leaveTurn(state, { unused: event.outcome === 'interrupted' })
     this.cancelApprovals(state)
     this.endSteering(state)
     if (event.outcome === 'error') {
@@ -1953,9 +1961,9 @@ export class PartnerConductor {
     if (opening) await opening.catch(() => {})
     const state = this.liveOf(chatId)
     if (!state) return
+    this.leaveTurn(state)
     this.cancelApprovals(state)
     this.live.delete(state.sessionId)
-    this.leaveTurn(state)
     this.dropHolds(state.sessionId)
     state.token = null
     await state.handle?.close()
@@ -1978,7 +1986,10 @@ export class PartnerConductor {
     this.dropHolds()
     await Promise.allSettled([...this.opening.values(), ...this.detaching])
     const states = [...this.live.values()]
-    for (const state of states) this.cancelApprovals(state)
+    for (const state of states) {
+      this.leaveTurn(state)
+      this.cancelApprovals(state)
+    }
     this.live.clear()
     await Promise.allSettled(states.map(state => { state.token = null; return state.handle?.close() }))
   }
