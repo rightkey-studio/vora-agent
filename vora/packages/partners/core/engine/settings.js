@@ -50,7 +50,8 @@ export class PartnerSettings {
    * @param {object} choices
    * @param {string} choices.name
    * @param {string} [choices.avatar] - a gallery face; an uploaded picture needs the partner's home first.
-   * @param {string} [choices.description]
+   * @param {string} [choices.jobTitle]
+   * @param {string} [choices.description] - what the job is responsible for.
    * @param {string} [choices.soul] - its SOUL.md; without it the packaged one.
    * @param {string[]} [choices.projects] - project ids.
    * @param {string[]} [choices.disabledApps] - ids of the Apps it does not get.
@@ -58,7 +59,7 @@ export class PartnerSettings {
    * @param {string[]} [choices.disabledConnectors] - ids of the connectors it does not get.
    * @param {{ engine: string, provider: string, model: string, reasoningEffort?: string }} [choices.model]
    */
-  async create({ name, avatar, description, soul, projects, disabledApps: apps = [], disabledSkills: skills = [], disabledConnectors: connectors = [], model }) {
+  async create({ name, avatar, jobTitle, description, soul, projects, disabledApps: apps = [], disabledSkills: skills = [], disabledConnectors: connectors = [], model }) {
     if (avatar !== undefined && !avatar.startsWith('gallery:')) throw new PartnerError('invalid-avatar', '新建时只能选图库里的头像')
     for (const id of apps) this.assertApp(id)
     for (const id of connectors) this.assertConnector(id)
@@ -70,7 +71,7 @@ export class PartnerSettings {
       const { route } = await this.offeredRoute(this.newRoute(model.engine), model)
       capabilities = withPrimaryRoute(capabilities, route)
     }
-    const { id } = this.registry.create({ name, capabilities, ...(avatar === undefined ? {} : { avatar }), ...(description === undefined ? {} : { description }), ...(soul === undefined ? {} : { soul }), ...(projects === undefined ? {} : { projects }) })
+    const { id } = this.registry.create({ name, capabilities, ...(avatar === undefined ? {} : { avatar }), ...(jobTitle === undefined ? {} : { jobTitle }), ...(description === undefined ? {} : { description }), ...(soul === undefined ? {} : { soul }), ...(projects === undefined ? {} : { projects }) })
     return this.changed(id)
   }
 
@@ -83,7 +84,7 @@ export class PartnerSettings {
 
   update(partnerId, changes, expectedVersion) {
     const edits = {}
-    for (const key of ['name', 'description', 'avatar', 'soul']) if (changes[key] !== undefined) edits[key] = changes[key]
+    for (const key of ['name', 'jobTitle', 'description', 'avatar', 'soul']) if (changes[key] !== undefined) edits[key] = changes[key]
     if (edits.avatar !== undefined && edits.avatar.startsWith('upload:')) throw new PartnerError('invalid-avatar', '上传的头像要经头像上传保存')
     this.registry.update(partnerId, edits, { expectedVersion })
     if (edits.avatar !== undefined) this.registry.home(partnerId).avatars.prune(edits.avatar)

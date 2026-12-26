@@ -11,10 +11,14 @@ import { ABSENT_LABELS, DEFAULT_EFFORT, effortBase, effortChoices, engineName } 
 import { connectorMark, connectorStatus, voraSub } from '../connectors/mark.jsx'
 import './partners.css'
 
-export const ABOUT = '它是谁，负责做什么'
+export const JOB = '岗位'
+export const JOB_HINT = '例如：测试工程师'
+export const DUTIES = '岗位职责'
+export const DUTIES_HINT = '负责什么，不负责什么，做完交出什么'
 export const NAME_MAX = 40
 export const SOUL_HINT = '例如：说话直接，先给结论再讲理由'
-export const ABOUT_MAX = 500
+export const JOB_MAX = 40
+export const DUTIES_MAX = 500
 /** Words of a failed request as the user should read them. */
 export const reason = error => error?.message || String(error)
 

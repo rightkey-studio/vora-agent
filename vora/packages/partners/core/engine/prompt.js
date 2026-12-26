@@ -16,6 +16,7 @@ export function partnerPromptParts(registry, partnerId, sessionId) {
   const home = registry.home(partnerId)
   return {
     name: partner.name,
+    jobTitle: partner.jobTitle,
     description: partner.description.trim(),
     // The user's main assistant is the default partner's canonical session:
     // the one session other plugins hand their work to (partners-plan §9, A-110).
@@ -51,6 +52,7 @@ export function partnerPromptBlocks(parts, rules) {
     persona: written([
       { kind: 'identity', text: rules.partnerPersona },
       { kind: 'name', text: `你的名字是「${parts.name}」。` },
+      { kind: 'job-title', text: parts.jobTitle ? `你的岗位是「${parts.jobTitle}」。` : '' },
       { kind: 'description', text: parts.description ? `<profile-description>\n${parts.description}\n</profile-description>` : '' },
       { kind: 'soul', text: `<soul>\n${parts.soul}\n</soul>` },
       { kind: 'partner-instructions', text: parts.systemPrompt ? `<partner-instructions>\n${parts.systemPrompt}\n</partner-instructions>` : '' },

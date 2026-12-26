@@ -13,6 +13,7 @@ import { Attachments } from '../conversation/Attachments.jsx'
 import { Gallery, ReplyContext } from '../conversation/ReplyFile.jsx'
 import { VoiceButton } from '../conversation/VoiceButton.jsx'
 import { strings } from '../locale.mjs'
+import { jobLine } from '../partners/job.mjs'
 import { GroupSettings } from './GroupDialogs.jsx'
 import { GroupSearch } from './GroupSearch.jsx'
 import { fileFinder } from './Attached.jsx'
@@ -41,7 +42,7 @@ function Members({ state, t, act }) {
       <ul>{members.map(({ id, resting }) => {
         const work = workOf(state, id), name = act.nameOf(id)
         return <li key={id}><button type="button" aria-label={t.mention(name)} onClick={() => { chosen.current = true; setOpen(false); act.mention(id) }}><Face id={id} />
-          <span className="gc-why"><span>{name}</span><small>{resting ? t.resting : work ? t.doing(work.title) : crew.get(id)?.description}</small></span>
+          <span className="gc-why"><span>{name}</span><small>{resting ? t.resting : work ? t.doing(work.title) : jobLine(crew.get(id))}</small></span>
           {work && <WorkingLamp label={t.working} />}<i aria-hidden="true">@</i></button></li>
       })}</ul></Popover.Content></Popover.Portal></Popover.Root>
 }
@@ -53,7 +54,7 @@ function Mentions({ rows, at, choose, field, t }) {
   useLayoutEffect(() => attachMenuHighlight(layer.current.parentElement, layer.current, { keyboardSource: field }), [field])
   return <div id={MENTIONS} className="vora-pop vora-menu gc-mentions" role="menu" aria-label={t.mentions}><span ref={layer} aria-hidden="true" className="vora-highlight" />
     {rows.map(({ id }, index) => <div key={id} id={MENTIONS + '-' + index} role="menuitem" data-menu-row="" data-highlighted={index === at ? '' : undefined} className="vora-item"
-      onPointerDown={event => { event.preventDefault(); choose(id) }}><Face id={id} /><span>{crew.get(id)?.name ?? rows[index].name}</span><small>{crew.get(id)?.description}</small></div>)}</div>
+      onPointerDown={event => { event.preventDefault(); choose(id) }}><Face id={id} /><span>{crew.get(id)?.name ?? rows[index].name}</span><small>{jobLine(crew.get(id))}</small></div>)}</div>
 }
 
 /**

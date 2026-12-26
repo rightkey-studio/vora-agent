@@ -15,7 +15,7 @@ import { tool } from '../engine/tool.js'
 import { partnerTools } from '../engine/tools.js'
 import { IMAGES_PER_INPUT } from '../partners/attachments.js'
 import { PartnerError } from '../partners/errors.js'
-import { SOURCE_RULES, markedMessages, memberLine } from './context.js'
+import { SOURCE_RULES, markedMessages, memberLine, roleOf } from './context.js'
 import { systemClock } from './limiter.js'
 
 const DIRECTORY = 'group'
@@ -217,7 +217,7 @@ class VoiceSession {
     const { persona, memory } = conductor.promptBlocks(this.partnerId, null)
     const { name, members } = store.get(this.groupId)
     const projects = this.projects()
-    const roles = members.map(member => ({ ...member, role: conductor.registry.get(member.id).description }))
+    const roles = members.map(member => ({ ...member, role: roleOf(conductor.registry.get(member.id)) }))
     return composePartnerPrompt({ persona, memory: memory.filter(block => block.kind !== 'projects'), mainRules: [{ kind: 'group-rules', text: groupRules({ name, members: roles, partnerId: this.partnerId, projects }) }], project: [] })
   }
 

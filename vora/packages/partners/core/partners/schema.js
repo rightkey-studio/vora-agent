@@ -1,6 +1,6 @@
 // "DSHP"; identifies the partner database so a foreign SQLite file is never adopted.
 export const APPLICATION_ID = 0x44534850
-export const SCHEMA_VERSION = 7
+export const SCHEMA_VERSION = 8
 
 export const PARTNER_KINDS = Object.freeze(['default', 'custom'])
 export const PARTNER_STATUSES = Object.freeze(['active', 'paused', 'error', 'archived', 'deleting'])
@@ -215,6 +215,12 @@ INSERT INTO group_projects (group_id, project_id, position) SELECT id, project_i
 ALTER TABLE groups DROP COLUMN project_id;
 `
 
+// Up to version 7 a partner had its description alone, which now holds what the job is responsible for.
+const JOB_TITLES = String.raw`
+ALTER TABLE partner_profiles ADD COLUMN job_title TEXT NOT NULL DEFAULT '';
+ALTER TABLE partner_profile_versions ADD COLUMN job_title TEXT NOT NULL DEFAULT '';
+`
+
 const PROJECTS_AND_ARCHIVE = String.raw`
 ${PROJECTS}
 ALTER TABLE tasks ADD COLUMN project_id TEXT REFERENCES projects(id);
@@ -265,7 +271,7 @@ CREATE TABLE direct_sessions (
 
 // What an older database runs to reach each version, in order; a version is
 // reached inside one transaction, so a database is never left between two.
-export const MIGRATIONS = Object.freeze({ 2: DIRECT_SESSIONS, 3: TASKS_FROM_DIRECT_SESSIONS, 4: PROJECTS_AND_ARCHIVE, 5: PARTNER_PROJECTS, 6: GROUPS_V6, 7: PROJECTS_OF_GROUPS })
+export const MIGRATIONS = Object.freeze({ 2: DIRECT_SESSIONS, 3: TASKS_FROM_DIRECT_SESSIONS, 4: PROJECTS_AND_ARCHIVE, 5: PARTNER_PROJECTS, 6: GROUPS_V6, 7: PROJECTS_OF_GROUPS, 8: JOB_TITLES })
 
 // sessions.queue_json holds the inputs waiting for the engine, oldest first; the
 // queue belongs to the product session, not to an engine, so it survives Host
@@ -307,7 +313,8 @@ CREATE TABLE partner_profiles (
   current_version INTEGER NOT NULL DEFAULT 1 CHECK (current_version >= 1),
   canonical_session_id TEXT REFERENCES sessions(id) ON DELETE SET NULL,
   created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL
+  updated_at INTEGER NOT NULL,
+  job_title TEXT NOT NULL DEFAULT ''
 );
 CREATE UNIQUE INDEX uniq_partner_profiles_name ON partner_profiles(name_key) WHERE status != 'deleting';
 CREATE UNIQUE INDEX uniq_partner_profiles_default ON partner_profiles(kind) WHERE kind = 'default';
@@ -324,6 +331,7 @@ CREATE TABLE partner_profile_versions (
   system_prompt TEXT NOT NULL DEFAULT '',
   capabilities_json TEXT NOT NULL DEFAULT '{}' ${JSON_OBJECT('capabilities_json')},
   created_at INTEGER NOT NULL,
+  job_title TEXT NOT NULL DEFAULT '',
   UNIQUE (partner_id, version)
 );
 

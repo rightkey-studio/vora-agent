@@ -30,6 +30,7 @@ const TITLE_MAX_LENGTH = 80
 const PROJECT_NAME_MAX_LENGTH = 80
 const PROJECT_MAX_FOLDERS = 16
 const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+const JOB_TITLE_MAX_LENGTH = 40
 const DESCRIPTION_MAX_LENGTH = 500
 // Display-only states; `deleting` is reserved for the deletion protocol.
 const SETTABLE_STATUSES = PARTNER_STATUSES.filter(status => status !== 'deleting')
@@ -48,6 +49,12 @@ function optionalText(value, label, max) {
   if (typeof value !== 'string') throw new PartnerError('invalid-profile', `${label}必须是文字`)
   const text = value.trim()
   if ([...text].length > max) throw new PartnerError('invalid-profile', `${label}不能超过 ${max} 个字`)
+  return text
+}
+
+function jobTitleText(value) {
+  const text = optionalText(value, '岗位', JOB_TITLE_MAX_LENGTH)
+  if (/[\r\n]/.test(text)) throw new PartnerError('invalid-profile', '岗位必须是一行文字')
   return text
 }
 
@@ -98,6 +105,7 @@ function toPartner(row) {
     id: row.id,
     kind: row.kind,
     name: row.display_name,
+    jobTitle: row.job_title,
     description: row.description,
     avatar: row.avatar,
     status: row.status,
@@ -117,6 +125,7 @@ function toVersion(row) {
     partnerId: row.partner_id,
     version: row.version,
     name: row.display_name,
+    jobTitle: row.job_title,
     description: row.description,
     avatar: row.avatar,
     soul: row.identity_source,
@@ -231,10 +240,11 @@ export class PartnerRegistry {
 
   // A new partner is born with version 1, its home and its one canonical
   // session; the canonical session is never replaced afterwards.
-  create({ name, description = '', avatar = '', soul = DEFAULT_SOUL, capabilities = {}, projects = [], kind = 'custom' }) {
+  create({ name, jobTitle = '', description = '', avatar = '', soul = DEFAULT_SOUL, capabilities = {}, projects = [], kind = 'custom' }) {
     const { displayName, nameKey } = validatePartnerName(name)
     const profile = {
-      description: optionalText(description, '简介', DESCRIPTION_MAX_LENGTH),
+      jobTitle: jobTitleText(jobTitle),
+      description: optionalText(description, '岗位职责', DESCRIPTION_MAX_LENGTH),
       avatar: assertAvatarValue(avatar),
       capabilities: plainObject(capabilities, '能力'),
     }
@@ -246,8 +256,8 @@ export class PartnerRegistry {
     const now = this.now()
     try {
       this.db.transaction(() => {
-        this.db.run(`INSERT INTO partner_profiles (id, kind, display_name, name_key, description, avatar, status, current_version, created_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?, 'active', 1, ?, ?)`, home.id, kind, displayName, nameKey, profile.description, profile.avatar, now, now)
+        this.db.run(`INSERT INTO partner_profiles (id, kind, display_name, name_key, job_title, description, avatar, status, current_version, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, 'active', 1, ?, ?)`, home.id, kind, displayName, nameKey, profile.jobTitle, profile.description, profile.avatar, now, now)
         this.insertVersion(home.id, 1, { displayName, ...profile, soul, systemPrompt: '' }, now)
         const sessionId = randomUUID()
         this.db.run('INSERT INTO sessions (id, title, created_at, updated_at) VALUES (?, ?, ?, ?)', sessionId, displayName, now, now)
@@ -293,7 +303,8 @@ export class PartnerRegistry {
     const edits = {}
     const editCapabilities = typeof changes.capabilities === 'function' ? changes.capabilities : null
     if (changes.name !== undefined) Object.assign(edits, validatePartnerName(changes.name))
-    if (changes.description !== undefined) edits.description = optionalText(changes.description, '简介', DESCRIPTION_MAX_LENGTH)
+    if (changes.jobTitle !== undefined) edits.jobTitle = jobTitleText(changes.jobTitle)
+    if (changes.description !== undefined) edits.description = optionalText(changes.description, '岗位职责', DESCRIPTION_MAX_LENGTH)
     if (changes.avatar !== undefined) edits.avatar = assertAvatarValue(changes.avatar)
     if (changes.capabilities !== undefined && !editCapabilities) edits.capabilities = plainObject(changes.capabilities, '能力')
     if (changes.soul !== undefined) { assertTextSize(changes.soul); edits.soul = changes.soul }
@@ -307,15 +318,15 @@ export class PartnerRegistry {
         const current = this.version(id, row.current_version)
         const files = { soul: home.readSoul(), systemPrompt: home.readSystemPrompt() }
         if (editCapabilities) edits.capabilities = plainObject(editCapabilities(current.capabilities), '能力')
-        const next = { displayName: current.name, description: current.description, avatar: current.avatar, capabilities: JSON.stringify(current.capabilities), ...files, ...edits }
+        const next = { displayName: current.name, jobTitle: current.jobTitle, description: current.description, avatar: current.avatar, capabilities: JSON.stringify(current.capabilities), ...files, ...edits }
         if (next.nameKey) this.assertNameFree(next.nameKey, id)
-        const unchanged = next.displayName === current.name && next.description === current.description && next.avatar === current.avatar
+        const unchanged = next.displayName === current.name && next.jobTitle === current.jobTitle && next.description === current.description && next.avatar === current.avatar
           && next.soul === current.soul && next.systemPrompt === current.systemPrompt && next.capabilities === JSON.stringify(current.capabilities)
         if (unchanged) return
         const version = row.current_version + 1
         const now = this.now()
-        this.db.run(`UPDATE partner_profiles SET display_name = ?, name_key = COALESCE(?, name_key), description = ?, avatar = ?, current_version = ?, updated_at = ? WHERE id = ?`,
-          next.displayName, next.nameKey ?? null, next.description, next.avatar, version, now, id)
+        this.db.run(`UPDATE partner_profiles SET display_name = ?, name_key = COALESCE(?, name_key), job_title = ?, description = ?, avatar = ?, current_version = ?, updated_at = ? WHERE id = ?`,
+          next.displayName, next.nameKey ?? null, next.jobTitle, next.description, next.avatar, version, now, id)
         this.insertVersion(id, version, next, now)
         previousFiles = files
         if (next.soul !== files.soul) home.writeSoul(next.soul)
@@ -345,9 +356,9 @@ export class PartnerRegistry {
     return this.get(id)
   }
 
-  insertVersion(id, version, { displayName, description, avatar, soul, systemPrompt, capabilities }, now) {
-    this.db.run(`INSERT INTO partner_profile_versions (id, partner_id, version, display_name, description, avatar, identity_source, system_prompt, capabilities_json, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, randomUUID(), id, version, displayName, description, avatar, soul, systemPrompt, capabilities, now)
+  insertVersion(id, version, { displayName, jobTitle, description, avatar, soul, systemPrompt, capabilities }, now) {
+    this.db.run(`INSERT INTO partner_profile_versions (id, partner_id, version, display_name, job_title, description, avatar, identity_source, system_prompt, capabilities_json, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, randomUUID(), id, version, displayName, jobTitle, description, avatar, soul, systemPrompt, capabilities, now)
   }
 
   insertLink(partnerId, sessionId, role, routeKey, profileVersion, now) {

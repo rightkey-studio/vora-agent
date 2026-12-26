@@ -3,6 +3,7 @@ import React from 'react'
 import { Button, Menu, Tooltip } from '../../../packages/ui/index.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { PartnerAvatar } from '../../../packages/partners/ui/avatars.js'
+import { jobLine } from './job.mjs'
 import './crew.css'
 
 const copy = {
@@ -23,7 +24,7 @@ function crewItems({ lang, partners, linked, current, onChoose, onCreate, none =
   const row = partner => {
     const id = partner?.id ?? null
     const checked = id === (current?.id ?? null)
-    return { id: 'crew-' + (id ?? 'none'), label: partner?.name ?? t.none, note: partner?.description, icon: <CrewFace partner={partner} />,
+    return { id: 'crew-' + (id ?? 'none'), label: partner?.name ?? t.none, note: jobLine(partner), icon: <CrewFace partner={partner} />,
       checked, onSelect: () => { if (!checked) onChoose(id) } }
   }
   const mine = partners.filter(partner => linked.some(item => item.id === partner.id))
@@ -41,7 +42,7 @@ export function teamMenu({ lang, partners, linked, onChange }) {
   const ids = linked.map(partner => partner.id)
   return { label: (copy[lang] ?? copy.zh).give, className: 'crew-menu', disabled: !partners.length, items: partners.map(partner => {
     const checked = ids.includes(partner.id)
-    return { id: 'team-' + partner.id, label: partner.name, note: partner.description, icon: <CrewFace partner={partner} />, checked, stay: true,
+    return { id: 'team-' + partner.id, label: partner.name, note: jobLine(partner), icon: <CrewFace partner={partner} />, checked, stay: true,
       onSelect: () => onChange(checked ? ids.filter(id => id !== partner.id) : [...ids, partner.id]) }
   }) }
 }

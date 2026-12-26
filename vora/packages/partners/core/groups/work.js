@@ -23,7 +23,7 @@ import { leadsAway } from '../network-path.js'
 import { IMAGES_PER_INPUT, IMAGE_MEDIA_TYPES } from '../partners/attachments.js'
 import { PartnerError } from '../partners/errors.js'
 import { OPEN_WORK } from '../partners/schema.js'
-import { SOURCE_RULES, markedMessages, memberLine } from './context.js'
+import { SOURCE_RULES, markedMessages, memberLine, roleOf } from './context.js'
 import { systemClock } from './limiter.js'
 
 const RESULT_MAX = 20_000
@@ -178,7 +178,7 @@ export class GroupWork {
       clientId, timeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
       content: {
         title, summary: `群聊「${group.name}」${again ? '接着做' : '交办'}：${title}`,
-        text: workText({ group: { ...group, members: group.members.map(member => ({ ...member, role: registry.get(member.id).description })) }, partnerId, title, brief, assignedBy, messages, again }),
+        text: workText({ group: { ...group, members: group.members.map(member => ({ ...member, role: roleOf(registry.get(member.id)) })) }, partnerId, title, brief, assignedBy, messages, again }),
         group: { groupId, groupName: group.name, workId, messageIds: inputs.map(input => input.messageId) },
         // For the conversation's own page, which outlives the group.
         by: assignedBy && { id: assignedBy, name: [...group.members, ...said.map(row => row.author)].find(row => row.id === assignedBy)?.name ?? '' }, said, again,

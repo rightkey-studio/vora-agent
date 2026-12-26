@@ -55,8 +55,10 @@ export async function checkSettingsContracts() {
     // Profile edits name the version they were made against; each change is one version more.
     let profile = await rpc('partners/profile', { partnerId: id })
     assert.equal(profile.version, 1)
-    profile = await rpc('partners/profile/update', { partnerId: id, expectedVersion: 1, description: 'hx 简介' })
-    assert.equal(profile.version, 2)
+    profile = await rpc('partners/profile/update', { partnerId: id, expectedVersion: 1, jobTitle: ' hx 测试工程师 ', description: 'hx 职责' })
+    assert.deepEqual([profile.version, profile.jobTitle, profile.description], [2, 'hx 测试工程师', 'hx 职责'])
+    assert.equal(registry.version(id, 2).jobTitle, 'hx 测试工程师')
+    for (const jobTitle of ['两\n行', '长'.repeat(41)]) await assert.rejects(rpc('partners/profile/update', { partnerId: id, expectedVersion: 2, jobTitle }), { code: 'invalid-profile', message: /^岗位/ })
     await assert.rejects(rpc('partners/profile/update', { partnerId: id, expectedVersion: 1, name: 'hx-test-旧版' }), { code: 'version-conflict' })
     await assert.rejects(rpc('partners/profile/update', { partnerId: id, expectedVersion: 2, name: 'vora' }), { code: 'duplicate-name' })
     await assert.rejects(rpc('partners/profile/update', { partnerId: id, expectedVersion: 2, color: 'x' }), /不接受参数 color/)

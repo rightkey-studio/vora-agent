@@ -26,7 +26,7 @@ function setup(t) {
   const conductor = new PartnerConductor({ registry, engines: [engine], defaultRoute: { engine: engine.id, provider: 'hx-source', model: 'hx-model-b' }, rules: () => ({ partnerPersona: 'PERSONA', partnerMemory: 'MEMORY', mainRules: 'MAIN' }), report })
   const store = new GroupStore(registry)
   const voices = new GroupVoices({ store, conductor, clock, report })
-  const [lin, ming] = [['林一', '写测试用例'], ['周明澈', '审计用例']].map(([name, description]) => registry.create({ name, description, soul: `我是${name}` }).id)
+  const [lin, ming] = [['林一', '写测试用例', ''], ['周明澈', '审计用例', '测试工程师']].map(([name, description, jobTitle]) => registry.create({ name, jobTitle, description, soul: `我是${name}` }).id)
   const group = store.create({ name: '平台功能测试', members: [lin, ming] })
   t.after(async () => { await voices.close(); await conductor.close(); registry.close() })
   let count = 0
@@ -60,7 +60,7 @@ test('a partner speaks through a session of its own: talk only, its identity and
   const { persona, memory, mainRules } = spec.prompt()
   assert.match(persona, /我是林一/)
   assert.match(memory, /memory-index/)
-  assert.match(mainRules, /平台功能测试[\s\S]*- 周明澈：审计用例[\s\S]*<message-sources>/)
+  assert.match(mainRules, /平台功能测试[\s\S]*- 周明澈：测试工程师。审计用例[\s\S]*<message-sources>/)
   assert.doesNotMatch(mainRules, /- 林一：|MAIN/)
   assert.doesNotMatch(JSON.stringify([spec.prompt(), sent]), /私聊里的秘密/)
   word('还没有，我来写用例')

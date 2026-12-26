@@ -113,8 +113,8 @@ test('opening a v3 database turns old project tasks into dialogues and linked fo
     INSERT INTO tasks (session_id, kind, created_at) VALUES ('11111111-1111-1111-1111-111111111111', 'project', 100);
     INSERT INTO messages (id, session_id, seq, client_id, role, content_json, source, created_at)
       VALUES ('m1', '11111111-1111-1111-1111-111111111111', 1, 'c1', 'user', '{"text":"hi"}', 'user', 101);
-    INSERT INTO partner_profiles (id, display_name, name_key, created_at, updated_at) VALUES
-      ('22222222-2222-2222-2222-222222222222', '甲', '甲', 1, 1), ('33333333-3333-3333-3333-333333333333', '乙', '乙', 2, 2);
+    INSERT INTO partner_profiles (id, display_name, name_key, description, created_at, updated_at) VALUES
+      ('22222222-2222-2222-2222-222222222222', '甲', '甲', '写用例', 1, 1), ('33333333-3333-3333-3333-333333333333', '乙', '乙', '', 2, 2);
     PRAGMA user_version = 3;
   `)
   db.close()
@@ -125,6 +125,7 @@ test('opening a v3 database turns old project tasks into dialogues and linked fo
 
   let registry = new PartnerRegistry(root)
   t.after(() => registry.close())
+  assert.deepEqual(registry.list().map(row => [row.jobTitle, row.description]), [['', '写用例'], ['', '']], 'what a partner was described as stays, with no job title yet')
   const task = registry.task('11111111-1111-1111-1111-111111111111')
   assert.equal(task.taskKind, 'dialogue')
   assert.equal(task.workingDir, null)

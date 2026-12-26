@@ -15,7 +15,7 @@ import { DEFAULT_SOUL } from '../partners/home.js'
 import { PartnerError } from '../partners/errors.js'
 import { OPEN_READS } from '../partners/schema.js'
 import { mentionsIn } from './content.js'
-import { sourcedInput } from './context.js'
+import { roleOf, sourcedInput } from './context.js'
 import { assertGroupPorts } from './interface.js'
 import { judge, recheck, speakers } from './judge.js'
 import { AccountLimiter, systemClock } from './limiter.js'
@@ -396,7 +396,7 @@ export class GroupCoordinator {
     const { registry } = this.store
     return this.store.get(groupId).members.map(({ id, name }) => {
       const soul = registry.home(id).readSoul().trim()
-      return { id, name, role: registry.get(id).description, persona: soul === DEFAULT_SOUL.trim() ? '' : soul }
+      return { id, name, role: roleOf(registry.get(id)), persona: soul === DEFAULT_SOUL.trim() ? '' : soul }
     })
   }
 

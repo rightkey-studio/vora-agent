@@ -157,7 +157,7 @@ const validators = {
   'host/status': empty,
   'partners/list': empty,
   'partners/create': shape({ name: id }, {
-    avatar: text, description: text, soul: text, projects: list(id), disabledApps: list(id), disabledSkills: list(id, 512), disabledConnectors: list(id),
+    avatar: text, jobTitle: text, description: text, soul: text, projects: list(id), disabledApps: list(id), disabledSkills: list(id, 512), disabledConnectors: list(id),
     model: shape({ engine, provider: id, model: id }, { reasoningEffort: id }),
   }),
   'partners/chat': shape(chat, { beforeSeq: positive, limit: value => positive(value) && value <= 200 }),
@@ -221,7 +221,7 @@ const validators = {
   'partners/engines/codex/restore': empty,
   'partners/engines/codex/open-app': empty,
   'partners/profile': shape({ partnerId: id }),
-  'partners/profile/update': shape({ partnerId: id, expectedVersion: positive }, { name: id, avatar: text, description: text, soul: text }),
+  'partners/profile/update': shape({ partnerId: id, expectedVersion: positive }, { name: id, avatar: text, jobTitle: text, description: text, soul: text }),
   'partners/history/search': shape({ partnerId: id, query: id }),
   'partners/engines': empty,
   'partners/engines/antigravity': empty,

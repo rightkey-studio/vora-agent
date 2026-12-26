@@ -4,6 +4,7 @@ import { Popover } from 'radix-ui'
 import { Button, Input, ScrollArea } from '../../../packages/ui/index.jsx'
 import { SettingGroup } from '../../../packages/ui/settings.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
+import { jobLine } from '../partners/job.mjs'
 import { Face, Small } from './parts.jsx'
 
 const LEAST = 2
@@ -37,7 +38,7 @@ function Options({ id, rows, value, at, toggle, label, none, locked, menu }) {
 export function Members({ partners, value, onChange, keep, autoFocus, t }) {
   const list = useId()
   const [query, setQuery] = useState('')
-  const people = partners.map(row => ({ id: row.id, name: row.name, note: row.description, face: <Face id={row.id} /> }))
+  const people = partners.map(row => ({ id: row.id, name: row.name, note: jobLine(row), face: <Face id={row.id} /> }))
   const rows = matching(people, query), chosen = value.map(id => people.find(row => row.id === id)).filter(Boolean)
   const locked = keep && value.length <= LEAST
   const toggle = id => onChange(toggled(value, id))

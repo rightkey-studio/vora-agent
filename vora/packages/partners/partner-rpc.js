@@ -48,7 +48,7 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
   function summary(partner) {
     const session = partner.canonicalSessionId ? registry.session(partner.canonicalSessionId) : null
     return {
-      id: partner.id, kind: partner.kind, name: partner.name, description: partner.description, avatar: partner.avatar,
+      id: partner.id, kind: partner.kind, name: partner.name, jobTitle: partner.jobTitle, description: partner.description, avatar: partner.avatar,
       status: partner.status, pinnedAt: partner.pinnedAt, hidden: partner.hiddenAt !== null, running: conductor.activity(partner.id).running,
       waiting: conductor.waitingFor(partner.id), engine: conductor.engineStatus(partner.id),
       updatedAt: session?.updatedAt ?? partner.updatedAt, preview: preview(session && registry.lastConversationMessage(session.id, conductor.runningWork(partner.id)?.id)),
@@ -339,9 +339,9 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       return {}
     },
     'partners/create': async payload => {
-      const choices = fields('partners/create', payload, ['name'], ['avatar', 'description', 'soul', 'projects', 'disabledApps', 'disabledSkills', 'disabledConnectors', 'model'])
+      const choices = fields('partners/create', payload, ['name'], ['avatar', 'jobTitle', 'description', 'soul', 'projects', 'disabledApps', 'disabledSkills', 'disabledConnectors', 'model'])
       text(choices.name, '名字')
-      for (const [key, label] of [['avatar', '头像'], ['description', '简介'], ['soul', '性格']]) optionalText(choices[key], label)
+      for (const [key, label] of [['avatar', '头像'], ['jobTitle', '岗位'], ['description', '岗位职责'], ['soul', '性格']]) optionalText(choices[key], label)
       for (const key of ['projects', 'disabledApps', 'disabledSkills', 'disabledConnectors']) if (choices[key] !== undefined) texts(choices[key], key)
       const model = choices.model === undefined ? undefined : fields('partners/create', choices.model, ['engine', 'provider', 'model'], ['reasoningEffort'])
       if (model) for (const [key, value] of Object.entries(model)) text(value, key)
@@ -350,7 +350,7 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     },
     'partners/profile': payload => profile(registry.get(partnerOf('partners/profile', payload).partnerId)),
     'partners/profile/update': payload => {
-      const { partnerId, expectedVersion, ...changes } = partnerOf('partners/profile/update', payload, ['expectedVersion'], ['name', 'description', 'avatar', 'soul'])
+      const { partnerId, expectedVersion, ...changes } = partnerOf('partners/profile/update', payload, ['expectedVersion'], ['name', 'jobTitle', 'description', 'avatar', 'soul'])
       for (const [key, value] of Object.entries(changes)) optionalText(value, key)
       if (changes.soul?.trim() === '') changes.soul = DEFAULT_SOUL
       return profile(settings.update(partnerId, changes, version(expectedVersion)))

@@ -27,19 +27,22 @@ function setup(t) {
 }
 
 // The version 5 database is made from this one by taking away what versions 6 and 7 added.
+// Before version 8 a partner had no job title.
+const NO_JOB_TITLES = 'ALTER TABLE partner_profiles DROP COLUMN job_title; ALTER TABLE partner_profile_versions DROP COLUMN job_title;'
 function toVersion5(path) {
   const db = new DatabaseSync(path)
-  db.exec('PRAGMA foreign_keys = OFF; DROP TRIGGER group_partner_deleted; DROP TABLE group_projects; DROP TABLE group_work; DROP TABLE group_reads; DROP TABLE group_messages; DROP TABLE group_members; DROP TABLE groups; PRAGMA user_version = 5')
+  db.exec(NO_JOB_TITLES + 'PRAGMA foreign_keys = OFF; DROP TRIGGER group_partner_deleted; DROP TABLE group_projects; DROP TABLE group_work; DROP TABLE group_reads; DROP TABLE group_messages; DROP TABLE group_members; DROP TABLE groups; PRAGMA user_version = 5')
   db.close()
 }
 // A group had one project then, in a column of its own.
 function toVersion6(path) {
   const db = new DatabaseSync(path)
-  db.exec(`PRAGMA foreign_keys = OFF; ALTER TABLE groups ADD COLUMN project_id TEXT REFERENCES projects(id) ON DELETE SET NULL;
+  db.exec(`${NO_JOB_TITLES} PRAGMA foreign_keys = OFF; ALTER TABLE groups ADD COLUMN project_id TEXT REFERENCES projects(id) ON DELETE SET NULL;
     UPDATE groups SET project_id = (SELECT project_id FROM group_projects WHERE group_id = groups.id); DROP TABLE group_projects; PRAGMA user_version = 6`)
   db.close()
 }
-const schemaOf = path => { const db = new DatabaseSync(path); try { return db.prepare('SELECT type, name, sql FROM sqlite_master ORDER BY type, name').all().map(row => ({ ...row })) } finally { db.close() } }
+// A column added later is written on the line of the one before it.
+const schemaOf = path => { const db = new DatabaseSync(path); try { return db.prepare('SELECT type, name, sql FROM sqlite_master ORDER BY type, name').all().map(row => ({ ...row, sql: row.sql?.replace(/\s*,\s*/g, ', ').replace(/\s+\)$/, ')') })) } finally { db.close() } }
 const contentOf = path => {
   const db = new DatabaseSync(path)
   try { return Object.fromEntries(['partner_profiles', 'partner_profile_versions', 'partner_session_links', 'partner_projects', 'projects', 'tasks', 'sessions', 'messages'].map(table => [table, db.prepare(`SELECT * FROM ${table} ORDER BY 1, 2`).all().map(row => ({ ...row }))])) } finally { db.close() }
@@ -60,6 +63,7 @@ test('a version 5 database gains the groups and keeps everything it had', t => {
   const fresh = schemaOf(path)
   toVersion5(path)
   const old = contentOf(path)
+  for (const table of ['partner_profiles', 'partner_profile_versions']) for (const row of old[table]) row.job_title = ''
 
   const registry = new PartnerRegistry(root)
   const store = new GroupStore(registry)

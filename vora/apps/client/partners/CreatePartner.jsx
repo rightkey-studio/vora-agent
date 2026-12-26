@@ -1,11 +1,11 @@
 import React, { useState } from 'react'
-import { Button, Dialog, Keys, Textarea, useToast } from '../../../packages/ui/index.jsx'
+import { Button, Dialog, Input, Keys, Textarea, useToast } from '../../../packages/ui/index.jsx'
 import { SettingAlert, SettingRow } from '../../../packages/ui/settings.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { GALLERY } from '../../../packages/partners/ui/avatars.js'
 import { Templates, submitKeys } from './Templates.jsx'
 import { fromTemplate } from './templates.mjs'
-import { ABOUT, ABOUT_MAX, SOUL_HINT, Capabilities, EffortSelect, EngineSelect, Identity, LinkChips, ModelSelect, capabilityLine, newProject, reason, useConnectorList, useEfforts, useProjects, useRead } from './parts.jsx'
+import { DUTIES, DUTIES_HINT, DUTIES_MAX, JOB, JOB_HINT, JOB_MAX, SOUL_HINT, Capabilities, EffortSelect, EngineSelect, Identity, LinkChips, ModelSelect, capabilityLine, newProject, reason, useConnectorList, useEfforts, useProjects, useRead } from './parts.jsx'
 
 const randomFace = () => 'gallery:' + GALLERY[Math.floor(Math.random() * GALLERY.length)].id
 
@@ -20,7 +20,7 @@ export function CreatePartner({ call, projectId, onClose, onCreated }) {
   const notify = useToast()
   const [page, setPage] = useState('form')
   const [choosing, setChoosing] = useState(false)
-  const [form, setForm] = useState(() => ({ name: '', avatar: randomFace(), upload: null, description: '', soul: '', projects: projectId ? [projectId] : [], route: null, off: { app: [], skill: [], connector: [] } }))
+  const [form, setForm] = useState(() => ({ name: '', avatar: randomFace(), upload: null, jobTitle: '', description: '', soul: '', projects: projectId ? [projectId] : [], route: null, off: { app: [], skill: [], connector: [] } }))
   const [nameError, setNameError] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -48,7 +48,7 @@ export function CreatePartner({ call, projectId, onClose, onCreated }) {
       const off = { disabledApps: apps.filter(app => !app.enabled).map(app => app.id), disabledSkills: skills.filter(skill => !skill.enabled).map(skill => skill.name),
         disabledConnectors: connectors.filter(row => !row.enabled).map(row => row.id) }
       const partner = await call('partners/create', { name, avatar: form.avatar, projects: form.projects, ...off,
-        ...(form.description.trim() ? { description: form.description.trim() } : {}), ...(form.soul.trim() ? { soul: form.soul.trim() } : {}), ...(route ? { model: route } : {}) })
+        ...(form.jobTitle.trim() ? { jobTitle: form.jobTitle.trim() } : {}), ...(form.description.trim() ? { description: form.description.trim() } : {}), ...(form.soul.trim() ? { soul: form.soul.trim() } : {}), ...(route ? { model: route } : {}) })
       if (form.upload) await upload(partner.id)
       onCreated(partner)
       onClose()
@@ -85,7 +85,8 @@ export function CreatePartner({ call, projectId, onClose, onCreated }) {
         {failed.length > 0 && <SettingAlert action={<Button size="sm" onClick={() => failed.forEach(read => read.reload())}>重试</Button>}>部分选项没有读到：{failed[0].error}</SettingAlert>}
         <Identity partner={{ kind: 'partner', avatar: form.avatar }} picture={form.upload?.url} name={form.name} nameError={nameError} autoFocus
           onAvatar={async avatar => change({ avatar, upload: null })} onUpload={async upload => change({ upload })} onName={name => { change({ name }); setNameError('') }} />
-        <Textarea aria-label={ABOUT} placeholder={ABOUT} maxLength={ABOUT_MAX} value={form.description} onChange={event => change({ description: event.target.value })} />
+        <label className="project-field"><span>{JOB}</span><Input placeholder={JOB_HINT} maxLength={JOB_MAX} value={form.jobTitle} onChange={event => change({ jobTitle: event.target.value })} /></label>
+        <label className="project-field"><span>{DUTIES}</span><Textarea placeholder={DUTIES_HINT} maxLength={DUTIES_MAX} value={form.description} onChange={event => change({ description: event.target.value })} /></label>
         <div className="partner-choices">
           <SettingRow label="性格"><Button variant="ghost" className="partner-value" onClick={() => setPage('soul')}>{form.soul.trim() ? '已填写' : '未填写'}<Icon name="chevronRight" size={14} /></Button></SettingRow>
           <SettingRow label="项目"><LinkChips addLabel="关联项目" removeLabel="移除" create={newProject(link)} onAdd={link}

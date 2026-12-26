@@ -15,9 +15,12 @@ export const SOURCE_RULES = `<message-sources>
 
 const ROLE_MAX = 300
 
+/** @param {{ jobTitle: string, description: string }} partner @returns {string} What the partner is there for, as the others in a group are told. */
+export const roleOf = ({ jobTitle, description }) => [jobTitle, description.trim()].filter(Boolean).join('。')
+
 /**
  * One line of who else is in the group and what is theirs to do.
- * @param {{ name: string, role: string, resting: boolean }} member - `role`: the description in its profile.
+ * @param {{ name: string, role: string, resting: boolean }} member - `role`: as `roleOf` gives it.
  */
 export const memberLine = ({ name, role, resting }) => `- ${quoteReference(name)}：${shortened(quoteReference(role).replace(/\s+/g, ' ').trim(), ROLE_MAX) || '没有写分工'}${resting ? '（已暂停，现在不会回应）' : ''}`
 

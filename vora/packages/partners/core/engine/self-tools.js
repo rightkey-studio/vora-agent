@@ -85,6 +85,7 @@ export function selfTools(settings, partnerId) {
     const view = {
       version: partner.version,
       name: partner.name,
+      jobTitle: partner.jobTitle,
       description: partner.description,
       defaultPartner: partner.kind === 'default',
       avatar: avatarView(partner, picture),
@@ -143,11 +144,11 @@ export function selfTools(settings, partnerId) {
       const avatar = args.avatar === undefined ? null : avatarChange(args.avatar)
       // Read before anything changes, so a missing or unusable image changes nothing.
       const image = avatar?.image?.() ?? null
-      const edits = Object.fromEntries(['name', 'description', 'soul'].filter(key => args[key] !== undefined).map(key => [key, args[key]]))
+      const edits = Object.fromEntries([['name', args.name], ['jobTitle', args.job_title], ['description', args.description], ['soul', args.soul]].filter(([, value]) => value !== undefined))
       if (avatar && 'value' in avatar) edits.avatar = avatar.value
       if (Object.keys(edits).length) {
         settings.update(partnerId, edits, args.version)
-        applied.push(...Object.keys(edits).map(key => ({ name: '名字', description: '简介', soul: '性格', avatar: '头像' })[key]))
+        applied.push(...Object.keys(edits).map(key => ({ name: '名字', jobTitle: '岗位', description: '岗位职责', soul: '性格', avatar: '头像' })[key]))
       }
       if (image) {
         await settings.uploadAvatar(partnerId, image, registry.get(partnerId).version)
@@ -173,13 +174,14 @@ export function selfTools(settings, partnerId) {
   }
 
   return [
-    tool('self_profile', '读取你自己在伙伴设置里的当前资料：名字、简介、头像、模型与思考档位、工作方式、快速模型（quickReplies 是「快速模型」开关）、记忆开关、应用、技能、项目和伙伴目录。被问到自己的头像、模型或设置时每次都重新读它：用户随时可能在设置或输入框里改过，不要沿用之前读到的结果或凭印象回答。头像给出图片文件路径，要看头像时用你的看图工具（如 read_image、view_image）打开它。include_models 为 true 时另列当前引擎下可换的模型。', {
+    tool('self_profile', '读取你自己在伙伴设置里的当前资料：名字、岗位（jobTitle）、岗位职责（description）、头像、模型与思考档位、工作方式、快速模型（quickReplies 是「快速模型」开关）、记忆开关、应用、技能、项目和伙伴目录。被问到自己的头像、模型或设置时每次都重新读它：用户随时可能在设置或输入框里改过，不要沿用之前读到的结果或凭印象回答。头像给出图片文件路径，要看头像时用你的看图工具（如 read_image、view_image）打开它。include_models 为 true 时另列当前引擎下可换的模型。', {
       include_models: { type: 'boolean', description: '是否列出当前引擎下可换的模型，默认 false' },
     }, [], ({ include_models: includeModels = false }) => profile({ includeModels })),
     tool('self_profile_update', `修改你自己在伙伴设置里的资料，效果与用户在设置里改相同。只改用户在对话里明确要求改的项，不要顺手改别的；先用 self_profile 读取，把它返回的 version 原样带上。性格（soul）是 SOUL.md 全文，会整体替换。头像可以是图库 ID（${galleryList}）、${DEFAULT_AVATAR}（恢复默认）、${LATEST_IMAGE}（对话里最近的一张图片：用户发来的，或你刚生成的）或 PNG、JPEG、WebP 图片文件的绝对路径。换模型只能在当前引擎内换，provider 与 model 取自 self_profile 的 include_models；换引擎、换工作方式、快速模型和它的开关、开关记忆、开关应用、关联或取消关联项目、暂停或删除伙伴要请用户在设置里操作。`, {
       version: { type: 'integer', description: 'self_profile 返回的 version' },
       name: { ...STRING, description: '新名字' },
-      description: { ...STRING, description: '新简介' },
+      job_title: { ...STRING, description: '新岗位，一行，如「测试工程师」' },
+      description: { ...STRING, description: '新的岗位职责全文，会整体替换' },
       soul: { ...STRING, description: '新的 SOUL.md 全文' },
       avatar: { ...STRING, description: `图库 ID、${DEFAULT_AVATAR}、${LATEST_IMAGE} 或图片文件的绝对路径` },
       provider: { ...STRING, description: '模型来源 ID；省略时沿用当前的' },

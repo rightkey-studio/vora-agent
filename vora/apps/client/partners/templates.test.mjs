@@ -7,7 +7,8 @@ import { GROUPS, TEMPLATES, findTemplates, fromTemplate } from './templates.mjs'
 
 // The form's limits (parts.jsx).
 const NAME_MAX = 40
-const ABOUT_MAX = 500
+const JOB_MAX = 40
+const DUTIES_MAX = 500
 
 const named = rows => rows.map(({ id, name }) => id + ' ' + name).toSorted()
 
@@ -17,9 +18,10 @@ test('templates and gallery faces are the same partners under the same names', (
 
 test('the form takes a whole partner from any template, and the name stays out of its personality', () => {
   for (const template of TEMPLATES) {
-    const { name, avatar, description, soul } = fromTemplate(template)
+    const { name, avatar, jobTitle, description, soul } = fromTemplate(template)
     assert.ok(name && name.length <= NAME_MAX, name)
-    assert.ok(description.length <= ABOUT_MAX, name)
+    assert.ok(jobTitle && jobTitle.length <= JOB_MAX, name)
+    assert.ok(description && description.length <= DUTIES_MAX, name)
     assert.equal(assertAvatarValue(avatar), avatar)
     assert.match(soul, /^你是一.+\n\n性格：.+\n说话习惯：.+$/, name)
     // In a personality 「你」 is the partner, so these lines never mean the user by it.

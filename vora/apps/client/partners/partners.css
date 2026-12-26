@@ -1,5 +1,5 @@
 /* Creating a partner, its settings and the link chips. Colours, radii and type come from the tokens. */
-.vora-dialog.partner-create { width: min(640px, 100vw - 32px); height: min(608px, 88dvh); padding: 0; overflow: hidden; }
+.vora-dialog.partner-create { width: min(640px, 100vw - 32px); height: min(696px, 88dvh); padding: 0; overflow: hidden; }
 .partner-create > header { flex: none; min-height: 56px; margin: 0; padding: 0 16px 0 24px; }
 .partner-create > .vora-dialog-body { flex: 1; padding: 4px 24px 24px; }
 .partner-create > footer { flex: none; min-height: 64px; margin: 0; padding: 0 24px; border-top: 1px solid var(--vora-line); }
@@ -8,7 +8,7 @@
 .partner-submit kbd { background: color-mix(in srgb, var(--vora-on-primary) 14%, transparent); color: inherit; }
 .partner-title { display: inline-flex; align-items: center; gap: 4px; margin-left: -8px; }
 .partner-form { display: grid; gap: 20px; }
-.partner-create textarea { min-height: 104px; }
+.partner-create textarea { min-height: 88px; }
 .partner-create textarea.partner-soul { display: block; height: 100%; resize: none; padding-block: 10px; line-height: 1.6; }
 .partner-form textarea, .setting-item textarea { resize: none; padding-block: 10px; line-height: 1.6; }
 .partner-error { color: var(--vora-error); font-size: var(--vora-caption); font-weight: 400; line-height: 1.5; }

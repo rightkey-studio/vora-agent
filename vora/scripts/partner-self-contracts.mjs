@@ -61,13 +61,14 @@ export async function checkSelfContracts() {
     await assert.rejects(update({ name: 'ＶＯＲＡ' }), { code: 'duplicate-name' })
     assert.equal(registry.get(custom.id).version, before)
 
-    // Name, description and SOUL as one profile version; the description reaches the next model request.
-    let result = await update({ name: 'hx-test-新名', description: 'hx 写周报的伙伴', soul: '# hx 新性格\n' })
-    assert.deepEqual(result.applied, ['名字', '简介', '性格'])
+    // Name, job, responsibilities and SOUL as one profile version; the job reaches the next model request.
+    let result = await update({ name: 'hx-test-新名', job_title: 'hx 秘书', description: 'hx 写周报的伙伴', soul: '# hx 新性格\n' })
+    assert.deepEqual(result.applied, ['名字', '岗位', '岗位职责', '性格'])
     assert.equal(registry.get(custom.id).version, before + 1)
     assert.equal(registry.home(custom.id).readSoul(), '# hx 新性格\n')
-    assert.match(conductor.prompt(custom.id).persona, /<profile-description>\nhx 写周报的伙伴\n<\/profile-description>/)
-    assert.doesNotMatch(conductor.prompt(eva.id).persona, /profile-description/, 'an empty description adds nothing')
+    assert.equal(result.profile.jobTitle, 'hx 秘书')
+    assert.match(conductor.prompt(custom.id).persona, /你的岗位是「hx 秘书」。\n\n<profile-description>\nhx 写周报的伙伴\n<\/profile-description>/)
+    assert.doesNotMatch(conductor.prompt(eva.id).persona, /你的岗位是|<profile-description>/, 'what is empty adds nothing')
 
     // A gallery face becomes a file; default clears the avatar again.
     result = await update({ avatar: 'mochi' })
@@ -138,7 +139,7 @@ export async function checkSelfContracts() {
     for (const args of [{ link_projects: ['hx-项目甲'] }, { enable_apps: ['hx-app'] }]) await assert.rejects(update(args), { code: 'invalid-arguments' })
 
     // A later step failing says what already took effect.
-    await assert.rejects(update({ description: 'hx 改到一半', model: 'hx-missing' }), { code: 'invalid-route', message: /^已生效：简介；之后的改动没有完成：/ })
+    await assert.rejects(update({ description: 'hx 改到一半', model: 'hx-missing' }), { code: 'invalid-route', message: /^已生效：岗位职责；之后的改动没有完成：/ })
     assert.equal(registry.get(custom.id).description, 'hx 改到一半')
     assert.equal(registry.get(eva.id).name, 'Vora', 'nothing reached the other partner')
   } finally {

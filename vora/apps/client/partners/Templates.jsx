@@ -45,7 +45,7 @@ export function Templates({ onClose, onUse }) {
           {found.map(row => <section key={row.id} aria-label={row.name}>
             {!group && <h3>{row.name}</h3>}
             {row.templates.map(item => <button key={item.id} type="button" role="radio" data-template={item.id} aria-checked={item === current} tabIndex={item === current ? 0 : -1} onClick={() => setPicked(item.id)}>
-              <Face template={item} /><span><b>{item.name}</b><small>{item.role}</small></span></button>)}
+              <Face template={item} /><span><b>{item.name}</b><small>{item.jobTitle}</small></span></button>)}
           </section>)}
           {!current && <p className="setting-empty">没有匹配的模板</p>}
         </div>
@@ -53,7 +53,7 @@ export function Templates({ onClose, onUse }) {
       <aside aria-label={current?.name}>{current && <>
         <Ambience><Face key={current.id} template={current} /></Ambience>
         <div key={current.id} className="partner-template">
-          <header><Face template={current} /><div><h3>{current.name}</h3><p>{current.role}</p></div></header>
+          <header><Face template={current} /><div><h3>{current.name}</h3><p>{current.jobTitle}</p></div></header>
           <p className="partner-template-line">{current.line}</p>
           <blockquote>{current.greeting}</blockquote>
           <section><h4>擅长</h4><ul>{current.strengths.map(text => <li key={text}>{text}</li>)}</ul></section>
