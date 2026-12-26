@@ -201,7 +201,7 @@ button:is(.pc-work-head,.pc-step-head):hover{color:var(--pc-t1)}
 .pc-composer-chip[data-kind="switch"]{padding:5px 8px}
 .pc-composer-chip[data-leaving="true"]{animation:pc-leave var(--pc-base) var(--pc-ease-out) forwards}
 .pc-select-trigger[data-variant="bar"]{flex:0 1 auto;width:auto;max-width:200px;height:28px;padding:0 8px;border-color:transparent;color:var(--pc-t2)}
-.pc-select-trigger[data-variant="bar"]:hover:not([aria-disabled="true"]),.pc-select-trigger[data-variant="bar"][data-state="open"]{color:var(--pc-t1)}
+.pc-select-trigger[data-variant="bar"]:hover:not([aria-disabled="true"]),.pc-select-trigger[data-variant="bar"][aria-expanded="true"]{color:var(--pc-t1)}
 .pc-suggest-positioner{z-index:var(--pc-layer-float)}
 .pc-menu.pc-suggest{position:relative;width:480px;max-width:calc(100vw - 24px);max-height:min(400px,var(--available-height,400px));padding:4px;overflow-x:hidden;overflow-y:auto;border:0;border-radius:var(--pc-radius-card);background:var(--pc-glass);-webkit-backdrop-filter:var(--pc-glass-filter);backdrop-filter:var(--pc-glass-filter);box-shadow:var(--pc-glass-shadow)}
 .pc-glide{position:absolute;left:0;top:0;border-radius:var(--pc-radius-action);background:var(--pc-glide);opacity:0;pointer-events:none}
@@ -313,10 +313,9 @@ button:is(.pc-work-head,.pc-step-head):hover{color:var(--pc-t1)}
 /* One width for every Select of a column, so the arrows share one right edge (U-021). */
 .pc-select-trigger{display:inline-flex;align-items:center;gap:6px;width:200px;min-width:0;height:32px;padding:0 12px;border:1px solid var(--vora-line);border-radius:var(--pc-radius-action);background:transparent;color:var(--pc-t1);font-size:var(--vora-text);font-weight:500;text-align:left;transition:background-color var(--pc-fast) var(--pc-ease-out),scale var(--vora-motion-press)}
 :is(.pc-select-trigger,.pc-icon-button):active:not([aria-disabled="true"],:disabled){scale:.97}
-.pc-select-trigger:hover:not([aria-disabled="true"]),.pc-select-trigger[data-state="open"]{background:var(--pc-hover)}
+.pc-select-trigger:is(:hover,[aria-expanded="true"]):not([aria-disabled="true"]){background:var(--pc-hover)}
 .pc-select-trigger[aria-busy="true"]{opacity:.6}
 .pc-select-value{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pc-select-trigger[data-state="open"]>.pc-chevron{transform:rotate(180deg)}
 .pc-menu{z-index:var(--pc-layer-float);min-width:max(8em,var(--radix-select-trigger-width,0px));max-width:min(280px,calc(100vw - 24px));max-height:min(360px,var(--radix-select-content-available-height,360px));overflow:auto;padding:4px;border:0;border-radius:var(--pc-radius-card);background:var(--pc-float);-webkit-backdrop-filter:var(--pc-float-filter);backdrop-filter:var(--pc-float-filter);box-shadow:var(--pc-float-shadow);color:var(--pc-t1);font-size:var(--vora-text);transform-origin:var(--radix-select-content-transform-origin,var(--transform-origin));animation:vora-pop-in var(--vora-pop-in)}
 .pc-menu:is([data-state="closed"],[data-closed]){pointer-events:none;animation:vora-pop-out var(--vora-pop-out) forwards}
 :root[data-motion="reduced"] .pc-menu{animation-name:vora-fade;animation-duration:120ms}
