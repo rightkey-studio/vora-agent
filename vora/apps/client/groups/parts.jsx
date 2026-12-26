@@ -70,6 +70,9 @@ export function GroupFace({ id, avatar, members, picture }) {
 }
 export const GroupFaceOf = ({ group }) => <GroupFace id={group.id} avatar={group.avatar} members={group.members.map(row => row.id)} />
 
+/** Marks a conversation that a group handed out. */
+export const FromGroup = ({ name, t }) => <Tooltip label={t.from(name)}><span className="from-group" role="img" aria-label={t.from(name)}><Icon name="group" size={14} absoluteStrokeWidth={false} /></span></Tooltip>
+
 /** Names after an @, in the user's plain words. */
 export const Words = ({ text, names }) => mentionsIn(text, names).map((part, index) => part.named ? <b key={index} className="gc-at">{part.text}</b> : part.text)
 

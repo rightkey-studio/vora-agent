@@ -16,10 +16,10 @@ const copy = {
 // Close enough to the newest message to be reading it.
 const NEAR_END = 280
 
-/** Keeps the newest message in sight when a panel above the composer grows. */
-export function useKeepEnd(deps) {
+/** Keeps the newest message in sight when the panel `node` stands in, above the composer, grows. */
+export function useKeepEnd(node, deps) {
   useLayoutEffect(() => {
-    const page = document.getElementById('messages')
+    const page = node.current?.closest('.task-stage')?.querySelector('.task-scroll > .vora-scroll-view')
     if (page && page.scrollHeight - page.scrollTop - page.clientHeight < NEAR_END) page.scrollTop = page.scrollHeight
   }, deps)
 }

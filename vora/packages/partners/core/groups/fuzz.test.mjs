@@ -48,7 +48,7 @@ async function run(t, seed) {
   const names = ['林一', '周明澈', '小满']
   const ids = names.map(name => registry.create({ name }).id)
   const project = registry.createProject({ name: '商城' })
-  const made = [{ members: ids, answers: 'all', waitMinutes: 1 }, { members: ids.slice(0, 2), answers: 'mentioned', projectId: project.id }].map(choices => groups.coordinator.create(choices).id)
+  const made = [{ members: ids, answers: 'all', waitMinutes: 1 }, { members: ids.slice(0, 2), answers: 'mentioned', projectIds: [project.id] }].map(choices => groups.coordinator.create(choices).id)
   const calls = []
   let count = 0
   const handles = () => both.flatMap(({ handles }) => handles)

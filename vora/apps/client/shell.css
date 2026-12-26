@@ -90,7 +90,11 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
 .side-rail .nav-row > .vora-lamp { margin-left:auto }
 .nav-row > .partner-stack + .vora-lamp, .nav-row > .vora-lamp + .project-chevron { margin-left:0 }
 .chat-item:is(:hover,:focus-within,:has(> [data-size=icon][data-state=open])) .vora-lamp, .partner-item:is(:hover,:focus-within) .vora-lamp { display:none }
-.project-head:is(:hover,:focus-within) .vora-lamp { visibility:hidden }
+.project-head:is(:hover,:focus-within) :is(.vora-lamp,.row-wants) { visibility:hidden }
+.chat-item:is(:hover,:focus-within,:has(> [data-size=icon][data-state=open])) .row-wants { display:none }
+/* What waits for the user says so where the lamp of a chat at work is. */
+.side-rail .nav-row > .row-wants { flex:none; margin-left:auto; color:var(--vora-ink); font-size:var(--vora-caption); font-weight:500 }
+.nav-row > .partner-stack + .row-wants, .nav-row > .row-wants + .project-chevron { margin-left:0 }
 /* Both views of the partners lie on one place; the hidden one leaves the height to the other (Group moves it from one
    to the other). The two fades add up, so a face that is in both keeps its strength. */
 .group-views { position:relative; isolation:isolate; overflow:clip; overflow-clip-margin:2px }
@@ -104,6 +108,7 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
 .side-rail .partner-strip > .vora-button { position:relative; display:grid; place-items:center; flex:none; width:40px; height:40px; min-height:0; padding:0; border-radius:var(--vora-radius-input) }
 .partner-strip > .vora-button[aria-current] { background:var(--vora-selected) }
 .partner-strip .vora-lamp { --lamp-dot:2px; --lamp-gap:1.5px; position:absolute; right:-1px; bottom:0; padding:2.5px; border-radius:5px; background:var(--vora-shell) }
+.partner-strip .face-wants { position:absolute; right:1px; bottom:1px; width:8px; height:8px; border-radius:50%; background:var(--vora-ink); box-shadow:0 0 0 2.5px var(--vora-shell) }
 :is(.partner-row,.partner-strip) .dshp-assistant-avatar { display:grid; place-items:center; flex:none; width:32px; height:32px; border-radius:12px; background:var(--vora-control) }
 :is(.partner-row,.partner-strip) .dshp-assistant-avatar img { border-radius:inherit }
 .side-group { margin-top:4px; display:grid; min-width:0; grid-template-columns:minmax(0,1fr) }
@@ -207,6 +212,19 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
 .project-head:is(:hover,:focus-within) .nav-row { padding-right:56px }
 .project-head .nav-row[aria-expanded]:not([aria-current]):not(:hover) { background:transparent }
 .project-chats { display:grid; gap:4px; padding-left:20px; margin:4px 0; min-width:0 }
+/* A long list shows its first few rows; what a group handed out is one line of them. */
+.side-group .nav-row.few-more { padding-left:36px; color:var(--vora-muted); font-size:var(--vora-caption) }
+.side-group .nav-row.few-more:hover { color:var(--vora-ink) }
+.group-tasks { display:grid; min-width:0 }
+.group-tasks > .nav-row > .gc-tile { --size:18px; margin:0 -1px }
+.group-tasks > .nav-row .dshp-assistant-avatar img { display:block; width:100%; height:100%; object-fit:cover }
+.group-tasks > .nav-row > .gc-tile[data-kind=faces] { grid-template-columns:repeat(2,8px); gap:1px }
+.side-rail .nav-row > .from-group { flex:none; display:grid; place-items:center; margin-left:-4px; overflow:visible; color:var(--vora-muted) }
+.group-tasks-count { flex:none; margin-right:auto; color:var(--vora-faint); font-size:var(--vora-caption); font-weight:400; font-variant-numeric:tabular-nums }
+.group-tasks > .nav-row > .project-chevron { margin-left:0 }
+.group-tasks > .nav-row[aria-expanded=false] .project-chevron { rotate:-90deg }
+.group-tasks > .nav-row[aria-expanded]:not(:hover) { background:transparent }
+.group-tasks > .project-chats { margin-bottom:0; animation:vora-fade var(--vora-panel-in) }
 .project-chevron { flex:none; margin-left:auto; color:var(--vora-muted); transition:rotate var(--vora-fast,150ms) ease-out }
 .project-head .nav-row[aria-expanded=false] .project-chevron { rotate:-90deg }
 .project-head:is(:hover,:focus-within) .project-chevron { visibility:hidden }

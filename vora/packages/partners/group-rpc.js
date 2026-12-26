@@ -8,7 +8,7 @@ import { fields, flag, page, text } from './rpc-fields.js'
 // endpoints: `partners/respond`, `partners/plan/start`, `partners/queue/resume`.
 const PAGE_SIZE = 100
 export const GROUP_ENDPOINTS = ['groups/list', 'groups/create', 'groups/open', 'groups/events', 'groups/send', 'groups/stop', 'groups/continue', 'groups/work/stop', 'groups/update', 'groups/delete', 'groups/avatar', 'groups/avatar/upload', 'groups/read/wrong', 'groups/search', 'groups/around', 'groups/attachment', 'groups/file']
-const SETTINGS = ['name', 'avatar', 'answers', 'answererId', 'waitMinutes', 'maxSpeakers', 'projectId']
+const SETTINGS = ['name', 'avatar', 'answers', 'answererId', 'waitMinutes', 'maxSpeakers', 'projectIds']
 
 /**
  * @param {{ groups: ReturnType<import('./core/groups/index.js').createGroups>, settings: import('./core/engine/settings.js').PartnerSettings }} partners

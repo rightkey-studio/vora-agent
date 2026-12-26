@@ -16,6 +16,7 @@
 .workspace-tab:has([aria-selected=true]) { background:var(--vora-selected) }
 .workspace-tab .vora-button[role=tab] { min-width:0; flex:1; padding:0 3px 0 9px; gap:7px; min-height:30px; font-weight:400; background:transparent }
 .workspace-tab [role=tab] > svg { flex:none }
+.workspace-tab .dshp-assistant-avatar { flex:none; display:grid; place-items:center; width:16px; height:16px; border-radius:50%; overflow:hidden }
 .workspace-tab [role=tab] > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .workspace-tab [role=tab][aria-selected=true] { color:var(--vora-ink); font-weight:500 }
 .workspace-tab .vora-button.tab-close { flex:none; width:19px; height:19px; min-height:19px; border-radius:5px }

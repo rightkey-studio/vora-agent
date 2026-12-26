@@ -7,6 +7,30 @@
 .task-heading #connection { margin-left: auto; color: var(--vora-muted); font-size: var(--vora-caption); }
 .task-heading #connection[data-connected=true] { visibility: hidden; width: 0; overflow: hidden; }
 .task-page[data-compact=true] .task-heading { padding-right: 116px; }
+/* The same conversation in a tab beside the page, or in the small window over it. */
+.preview-slot, .preview-seat { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.preview-seat { --task-gutter: 16px; }
+.preview-seat .task-page { --task-gutter: 16px; }
+.preview-seat .task-stage { border-radius: 0; }
+.task-page[data-compact=true] .preview-heading { gap: 8px; height: 44px; padding: 0 8px 0 14px; }
+.preview-heading > .dshp-assistant-avatar { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; overflow: hidden; }
+.preview-title { flex: 0 1 auto; display: grid; min-width: 0; line-height: 1.35; }
+.preview-title > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.preview-title b { font-size: var(--vora-text); font-weight: 500; }
+.preview-title small { color: var(--vora-muted); font-size: var(--vora-caption); }
+.preview-acts { flex: none; display: flex; gap: 2px; margin-left: auto; }
+.preview-acts .vora-button { width: 28px; height: 28px; min-height: 28px; color: var(--vora-muted); }
+.preview-acts .vora-button:hover { color: var(--vora-ink); }
+.preview-window {
+  position: absolute; z-index: 6; display: flex; flex-direction: column; overflow: hidden; outline: 0; border-radius: var(--vora-radius-card);
+  background: var(--vora-elevate); box-shadow: 0 0 0 1px var(--vora-edge-float), var(--vora-shadow); animation: preview-in var(--vora-panel-in);
+}
+@keyframes preview-in { from { opacity: 0; transform: translateY(8px); } }
+.preview-window .task-page[data-compact=true] .preview-heading { height: 52px; cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; }
+.preview-window .preview-heading:active { cursor: grabbing; }
+.task-page.preview-layer { position: fixed; z-index: var(--vora-z-float); inset: 0; display: block; background: none; pointer-events: none; }
+.preview-layer > * { pointer-events: auto; }
+.preview-corner { position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize; touch-action: none; }
 .task-new.vora-button { width: 100%; justify-content: flex-start; gap: 10px; color: var(--vora-ink); }
 .task-stage {
   flex: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0; border-radius: var(--vora-radius-card);
@@ -88,8 +112,8 @@
 .task-dock .task-choice svg { flex: none; }
 .task-dock .pc-composer-main, .task-dock .pc-composer-add { flex: none; }
 .task-feedback { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: var(--vora-caption); color: var(--vora-muted); }
-.task-feedback:has(#status:empty) { display: none; }
-.task-feedback #status { overflow-wrap: anywhere; color: var(--vora-warning); }
+.task-feedback:has([role=status]:empty) { display: none; }
+.task-feedback [role=status] { overflow-wrap: anywhere; color: var(--vora-warning); }
 /* Endorsed horizontal mark and portrait from dsh-theme/dsh/brand.js. */
 .task-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 32px; user-select: none; container-type: inline-size; }
 /* The hair breaks out of the 42px circle: the negative margin is that overhang, so the circle centres on the wordmark. */
@@ -110,6 +134,7 @@
 @container (width < 420px) {
   .pc-composer-tools:has(.pc-select-trigger ~ .pc-select-trigger) { flex-wrap: wrap; height: auto; padding-block: 4px 8px; }
   .pc-model-controls:has(.pc-select-trigger ~ .pc-select-trigger) { order: -1; flex-basis: 100%; justify-content: space-between; }
+  .pc-composer-tools:has(.pc-select-trigger ~ .pc-select-trigger) > .pc-voice-button { margin-left: auto; }
 }
 @container (width < 310px) {
   .pc-model-controls .pc-select-trigger[data-variant="bar"] { padding-inline: 0; }
@@ -125,7 +150,7 @@
 :is(.task-page, .workspace-markdown) .pc-assistant code { font-family: var(--vora-font-mono); font-size: var(--vora-text); }
 :is(.task-page, .workspace-markdown) .pc-assistant :not(pre) > code { padding: 2px 4px; border-radius: var(--vora-radius-xs); background: var(--vora-control); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .task-page .pc-question { max-height: 48vh; overflow-y: auto; }
-.task-page #approval code { display: block; font-family: var(--vora-font-mono); }
+.task-approval code { display: block; font-family: var(--vora-font-mono); }
 .task-page .pc-thumbs .pc-thumb-remove.vora-button { position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; min-height: 20px; border-radius: 50%; border: 1px solid var(--vora-edge-float); background: var(--vora-elevate); color: var(--vora-ink); }
 .task-page .pc-composer-chip { display: flex; gap: 8px; justify-content: space-between; }
 .task-page .pc-composer-chip > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

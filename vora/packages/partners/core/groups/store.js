@@ -47,7 +47,7 @@ const toWork = row => ({
  * @property {string | null} answererId - with `one`: who.
  * @property {number} waitMinutes - how long a busy member may leave messages unread: 0, 1, 2 or 5.
  * @property {number} maxSpeakers - how many of its members answer at the same time, whatever engines they are on.
- * @property {string | null} projectId - where the work handed out here is done by default; null as well while the project is archived.
+ * @property {string[]} projectIds - where the work handed out here is done, in the order they were chosen; one that is archived is left out meanwhile.
  * @property {'asking' | 'stopped' | null} halt - `asking`: the partners talked long enough among themselves and wait for the user to say whether
  *   to go on; `stopped`: the user said no, and they wait for a word of the user's.
  * @property {{ id: string, name: string, joinedAt: number, resting: boolean }[]} members - in the order they were chosen;
@@ -99,10 +99,11 @@ export class GroupStore {
       .map(member => ({ id: member.partner_id, name: member.display_name, joinedAt: member.joined_at, resting: RESTING.has(member.status) }))
     // A partner whose deletion is not finished yet is no member any more, though its row still says so.
     const appointed = row.answers === 'one' && !members.some(member => member.id === row.answerer_id)
-    const project = row.project_id && this.db.one('SELECT id FROM projects WHERE id = ? AND archived_at IS NULL', row.project_id)
+    const projectIds = this.db.all(`SELECT g.project_id FROM group_projects g JOIN projects p ON p.id = g.project_id
+      WHERE g.group_id = ? AND p.archived_at IS NULL ORDER BY g.position`, id).map(project => project.project_id)
     return {
       id: row.id, name: row.name, avatar: row.avatar, answers: appointed ? 'all' : row.answers, answererId: appointed ? null : row.answerer_id,
-      waitMinutes: row.wait_minutes, maxSpeakers: row.max_speakers, projectId: project ? row.project_id : null, halt: row.halt, members, createdAt: row.created_at, updatedAt: row.updated_at,
+      waitMinutes: row.wait_minutes, maxSpeakers: row.max_speakers, projectIds, halt: row.halt, members, createdAt: row.created_at, updatedAt: row.updated_at,
     }
   }
 
@@ -116,11 +117,17 @@ export class GroupStore {
     return this.db.all('SELECT group_id FROM group_members WHERE partner_id = ? AND left_at IS NULL ORDER BY group_id', partnerId).map(row => row.group_id)
   }
 
+  /** @returns {{ id: string, name: string } | null} the group that began the conversation `sessionId` for a piece of its work. */
+  origin(sessionId) {
+    const row = this.db.one('SELECT g.id, g.name FROM group_work w JOIN groups g ON g.id = w.group_id WHERE w.id = ? AND w.session_id = w.id', sessionId)
+    return row ? { id: row.id, name: row.name } : null
+  }
+
   /** The groups whose work goes to a project. */
-  groupsOn(projectId) { return this.db.all('SELECT id FROM groups WHERE project_id = ? ORDER BY id', projectId).map(row => row.id) }
+  groupsOn(projectId) { return this.db.all('SELECT group_id FROM group_projects WHERE project_id = ? ORDER BY group_id', projectId).map(row => row.group_id) }
 
   /**
-   * @param {{ members: string[], name?: string, avatar?: string, answers?: string, answererId?: string | null, waitMinutes?: number, maxSpeakers?: number, projectId?: string | null }} choices -
+   * @param {{ members: string[], name?: string, avatar?: string, answers?: string, answererId?: string | null, waitMinutes?: number, maxSpeakers?: number, projectIds?: string[] }} choices -
    *   without a name it is called by its members'.
    * @returns {Group}
    */
@@ -167,7 +174,18 @@ export class GroupStore {
       ON CONFLICT (group_id, partner_id) DO UPDATE SET position = excluded.position, joined_at = CASE WHEN left_at IS NULL THEN joined_at ELSE excluded.joined_at END, left_at = NULL`, id, partnerId, position, now))
   }
 
-  change(id, { name, avatar, answers, answererId, waitMinutes, maxSpeakers, projectId, ...unknown }) {
+  // An archived project is not among those offered: it keeps its place, behind the ones chosen now.
+  setProjects(id, projectIds) {
+    if (!Array.isArray(projectIds)) throw new PartnerError('invalid-group', '项目列表必须是数组')
+    const chosen = [...new Set(projectIds)]
+    for (const projectId of chosen) this.registry.project(projectId)
+    const resting = this.db.all('SELECT g.project_id FROM group_projects g JOIN projects p ON p.id = g.project_id WHERE g.group_id = ? AND p.archived_at IS NOT NULL ORDER BY g.position', id)
+      .map(row => row.project_id).filter(projectId => !chosen.includes(projectId))
+    this.db.run('DELETE FROM group_projects WHERE group_id = ?', id)
+    ;[...chosen, ...resting].forEach((projectId, position) => this.db.run('INSERT INTO group_projects (group_id, project_id, position) VALUES (?, ?, ?)', id, projectId, position))
+  }
+
+  change(id, { name, avatar, answers, answererId, waitMinutes, maxSpeakers, projectIds, ...unknown }) {
     const [stray] = Object.keys(unknown)
     if (stray) throw new PartnerError('invalid-group', `群聊没有这项设置：${stray}`)
     const next = {}
@@ -190,10 +208,7 @@ export class GroupStore {
       if (!Number.isInteger(maxSpeakers) || maxSpeakers < 1 || maxSpeakers > GROUP_SPEAKERS_MAX) throw new PartnerError('invalid-group', `同时回答只能是 1 到 ${GROUP_SPEAKERS_MAX} 位`)
       next.max_speakers = maxSpeakers
     }
-    if (projectId !== undefined) {
-      if (projectId !== null) this.registry.project(projectId)
-      next.project_id = projectId
-    }
+    if (projectIds !== undefined) this.setProjects(id, projectIds)
     const columns = Object.keys(next)
     this.db.run(`UPDATE groups SET ${[...columns.map(column => `${column} = ?`), 'updated_at = ?'].join(', ')} WHERE id = ?`, ...Object.values(next), this.now(), id)
   }

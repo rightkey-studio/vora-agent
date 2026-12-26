@@ -1,5 +1,5 @@
 /** What a partner does while it keeps talking: the tasks above the composer, and a finished one in the conversation. */
-import React, { useMemo, useState } from 'react'
+import React, { useMemo, useRef, useState } from 'react'
 import { IconButton } from '../../../packages/partners/ui/controls.js'
 import { DeleteIcon } from '../../../packages/partners/ui/icons.js'
 import { Icon } from '../../../packages/icons/index.jsx'
@@ -23,10 +23,11 @@ function Running({ task, lang, transcript, onStop }) {
   const notes = workNotes(task.steps)
   const list = useMemo(() => taskList(task.steps ?? []), [task.steps])
   const now = list && (list.find(step => step.state === 'doing') ?? list.find(step => step.state === 'todo'))
-  useKeepEnd([open, steps.length, notes.length, list?.length])
+  const row = useRef(null)
+  useKeepEnd(row, [open, steps.length, notes.length, list?.length])
   const bodyId = 'pc-task-' + task.id
   const trace = { live: true, transcript, lang, codeView: false }
-  return <li>
+  return <li ref={row}>
     <div className="pc-queue-item" data-state={task.waiting ? 'waiting' : 'running'}>
       <DisclosureHead className="pc-task" open={open} controls={bodyId} onToggle={() => setOpen(!open)}>
         <span className="pc-queue-text">{task.text}</span>

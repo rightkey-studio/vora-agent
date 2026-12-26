@@ -4,6 +4,9 @@ import { Button, ClippedText, Dialog, Input, Tooltip } from '../../../packages/u
 import { HugeiconsIcon } from '@hugeicons/react'
 import { File01Icon, Folder01Icon, Globe02Icon, Layers01Icon, TerminalIcon, Wrench01Icon } from '@hugeicons/core-free-icons'
 import { Icon } from '../../../packages/icons/index.jsx'
+import { AvatarCache, createAvatarCache } from '../../../packages/partners/ui/avatars.js'
+import { PreviewSlot } from '../conversation/Preview.jsx'
+import { CrewFace } from '../partners/crew.jsx'
 import { Browser, webAddress } from './Browser.jsx'
 import { Context } from './Context.jsx'
 import { FilePage, Files } from './Files.jsx'
@@ -12,18 +15,22 @@ import { Terminal } from './Terminal.jsx'
 import { labels } from './labels.mjs'
 import './workspace.css'
 
+const Chat = ({ page, visible, close }) => <PreviewSlot chatId={page.key} place="tab" visible={visible} onLost={close} />
+
 const tools = {
   // Opened from the conversation only.
   file: { Panel: FilePage, icon: File01Icon, available: () => false },
   context: { Panel: Context, icon: Layers01Icon, available: () => false },
+  // Another conversation beside this one; the tab wears the face of whose it is.
+  chat: { Panel: Chat, available: () => false },
   files: { Panel: Files, icon: Folder01Icon, project: true },
   terminal: { Panel: Terminal, icon: TerminalIcon },
   browser: { Panel: Browser, icon: Globe02Icon },
   jobs: { Panel: Jobs, icon: Wrench01Icon, available: data => Boolean(data?.jobs?.length || data?.history?.length) },
 }
 
-function Glyph({ type }) {
-  return type === 'start' ? <Icon name="plus" size={16} /> :
+function Glyph({ type, page }) {
+  return type === 'chat' ? <CrewFace partner={page.partner} /> : type === 'start' ? <Icon name="plus" size={16} /> :
     <HugeiconsIcon icon={tools[type].icon} size={16} aria-hidden="true" />
 }
 
@@ -131,7 +138,8 @@ function Tabs({ visible, project, projectId, chatId, lang, notify, pageRequest, 
         const start = makeTab('start')
         setTabs([start])
         activate(start.id)
-        collapse()
+        // A tab can go while another conversation is open.
+        if (visible) collapse()
         return
       }
       const index = tabs.indexOf(tab)
@@ -195,7 +203,7 @@ function Tabs({ visible, project, projectId, chatId, lang, notify, pageRequest, 
                 document.getElementById('tab-' + tabs[next].id)?.focus()
               }
             }}>
-            <Glyph type={tab.type} /><ClippedText text={title(tab)} />
+            <Glyph type={tab.type} page={tab.page} /><ClippedText text={title(tab)} />
           </Button>
           <Button className="tab-close" variant="ghost" size="icon" aria-label={t.close + ' ' + title(tab)}
             disabled={tab.saving} onClick={() => close(tab)}>
@@ -213,7 +221,7 @@ function Tabs({ visible, project, projectId, chatId, lang, notify, pageRequest, 
         return <div role="tabpanel" id={'page-' + tab.id} key={tab.id} aria-labelledby={'tab-' + tab.id} hidden={!shown}
           data-new={fresh?.id === tab.id ? '' : undefined}>
           <Panel {...{ project, projectId, chatId, t, lang, notify, open, data, revision, refresh }} visible={shown} onRefresh={refreshJobs}
-            page={tab.page} dirty={Boolean(tab.dirty)} saving={Boolean(tab.saving)} guard={action => guard(tab, action)}
+            page={tab.page} dirty={Boolean(tab.dirty)} saving={Boolean(tab.saving)} guard={action => guard(tab, action)} close={() => close(tab)}
             setDirty={dirty => patch(tab.id, { dirty })} onSaving={saving => patch(tab.id, { saving })}
             onTitle={title => patch(tab.id, { title })} onAddress={at => patch(tab.id, { at })} />
         </div>
@@ -233,9 +241,10 @@ function Tabs({ visible, project, projectId, chatId, lang, notify, pageRequest, 
 export function Workspace({ context, visible, ...props }) {
   const scope = JSON.stringify([context.chatId ?? context.groupId, context.projectId, context.project?.id])
   const [visited, setVisited] = useState(new Map())
+  const [avatars] = useState(() => createAvatarCache(partnerId => window.vora.request('partners/avatar', { partnerId })))
   useLayoutEffect(() => {
     if (visible && (context.chatId || context.groupId)) setVisited(prev => prev.get(scope) === context ? prev : new Map(prev).set(scope, context))
   }, [visible, scope, context])
-  return <>{[...visited].map(([key, owner]) =>
-    <Tabs key={key} {...props} {...owner} visible={visible && key === scope} />)}</>
+  return <AvatarCache.Provider value={avatars}>{[...visited].map(([key, owner]) =>
+    <Tabs key={key} {...props} {...owner} visible={visible && key === scope} />)}</AvatarCache.Provider>
 }

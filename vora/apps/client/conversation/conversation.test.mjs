@@ -468,3 +468,56 @@ test('rapid navigation waits for the final keystroke and ignores stale reads aft
   await session.change('p')
   assert.equal(view.text, 'abc')
 })
+
+test('a view that stays with one conversation leaves the page alone, and hands on what was not sent', async t => {
+  const page = sessionPage(t)
+  localStorage.setItem('activeChat', 'main')
+  const drafts = { c: { revision: 1, text: '写到一半' }, main: { revision: 1, text: '' } }
+  const gone = new Set()
+  const rosters = [], asked = []
+  page.addEventListener('vora:roster-change', () => rosters.push('changed'))
+  page.vora = { subscribe: () => () => {}, async request(op, value) {
+    validate(op, value)
+    switch (op) {
+      case 'host/status': return { state: 'ready' }
+      case 'workspaces/list': return { workspaces: [] }
+      case 'projects/list': return { projects: [] }
+      case 'draft/get': return drafts[value.chatId]
+      case 'partners/chat':
+        if (gone.has(value.chatId)) throw Object.assign(new Error('gone'), { code: 'not-found' })
+        return snapshot([])
+      default: throw new Error('unexpected operation ' + op)
+    }
+  } }
+  const settle = () => new Promise(resolve => setImmediate(resolve))
+  const open = chatId => {
+    const got = {}
+    got.session = taskSession(value => { got.view = value }, destination => asked.push(destination), () => true, { chatId })
+    return got
+  }
+  const beside = open('c')
+  await settle()
+  assert.deepEqual([beside.view.id, beside.view.text, localStorage.getItem('activeChat'), rosters], ['c', '写到一半', 'main', []])
+  // Another conversation is the page's to open.
+  await beside.session.change('other')
+  assert.deepEqual([asked, beside.view.id], [['other'], 'c'])
+  // Written elsewhere meanwhile, the draft is read again when this comes back in sight.
+  drafts.c = { revision: 2, text: '写完了' }
+  await beside.session.seen()
+  assert.equal(beside.view.text, '写完了')
+  const file = { kind: 'new', key: 'f', name: '用例.md', data: 'eA==' }
+  beside.session.modify({ files: [file] })
+  beside.session.dispose()
+  const next = open('c')
+  await settle()
+  assert.deepEqual(next.view.draft.files, [file])
+  next.session.modify({ files: [] })
+  next.session.dispose()
+  // One that is no more closes instead of falling back to another.
+  gone.add('c')
+  asked.length = 0
+  const last = open('c')
+  t.after(() => last.session.dispose())
+  await settle()
+  assert.deepEqual(asked, [undefined])
+})
