@@ -15,6 +15,8 @@ import { Terminal } from './Terminal.jsx'
 import { labels } from './labels.mjs'
 import './workspace.css'
 
+/** The task board, which the shell draws: it leads to other conversations. */
+const Tasks = ({ visible, board }) => board(visible)
 const Chat = ({ page, visible, close }) => <PreviewSlot chatId={page.key} place="tab" visible={visible} onLost={close} />
 
 const tools = {
@@ -26,11 +28,12 @@ const tools = {
   files: { Panel: Files, icon: Folder01Icon, project: true },
   terminal: { Panel: Terminal, icon: TerminalIcon },
   browser: { Panel: Browser, icon: Globe02Icon },
+  board: { Panel: Tasks },
   jobs: { Panel: Jobs, icon: Wrench01Icon, available: data => Boolean(data?.jobs?.length || data?.history?.length) },
 }
 
 function Glyph({ type, page }) {
-  return type === 'chat' ? <CrewFace partner={page.partner} /> : type === 'start' ? <Icon name="plus" size={16} /> :
+  return type === 'chat' ? <CrewFace partner={page.partner} /> : type === 'start' ? <Icon name="plus" size={16} /> : type === 'board' ? <Icon name="tasks" size={16} /> :
     <HugeiconsIcon icon={tools[type].icon} size={16} aria-hidden="true" />
 }
 
@@ -61,9 +64,9 @@ function makeTab(type, number, page) {
 
 const sameAddress = (one, other) => URL.canParse(one) && URL.canParse(other) && new URL(one).href === new URL(other).href
 
-function Tabs({ visible, project, projectId, chatId, lang, notify, pageRequest, consume, collapse, setEdits }) {
+function Tabs({ visible, board, boardWith, groupId, project, projectId, chatId, lang, notify, pageRequest, consume, collapse, setEdits }) {
   const t = labels[lang]
-  const [tabs, setTabs] = useState(() => [makeTab('start')])
+  const [tabs, setTabs] = useState(() => [makeTab(boardWith && boardWith === (chatId ?? groupId) ? 'board' : 'start')])
   const [active, activate] = useState(tabs[0].id)
   // The tab that open() just made: { id, added }. `added` (the strip grew) lasts for the tab's entrance; the page keeps its
   // entrance until another tab is shown, because swapping animations on a visible page would replay one.
@@ -220,7 +223,7 @@ function Tabs({ visible, project, projectId, chatId, lang, notify, pageRequest, 
         const Panel = tools[tab.type]?.Panel ?? Start
         return <div role="tabpanel" id={'page-' + tab.id} key={tab.id} aria-labelledby={'tab-' + tab.id} hidden={!shown}
           data-new={fresh?.id === tab.id ? '' : undefined}>
-          <Panel {...{ project, projectId, chatId, t, lang, notify, open, data, revision, refresh }} visible={shown} onRefresh={refreshJobs}
+          <Panel {...{ project, projectId, chatId, t, lang, notify, open, data, revision, refresh, board }} visible={shown} onRefresh={refreshJobs}
             page={tab.page} dirty={Boolean(tab.dirty)} saving={Boolean(tab.saving)} guard={action => guard(tab, action)} close={() => close(tab)}
             setDirty={dirty => patch(tab.id, { dirty })} onSaving={saving => patch(tab.id, { saving })}
             onTitle={title => patch(tab.id, { title })} onAddress={at => patch(tab.id, { at })} />
