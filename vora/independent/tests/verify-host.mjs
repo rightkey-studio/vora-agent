@@ -6,7 +6,6 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { createAccount } from '../../packages/account/index.mjs'
-import { createAppCapabilities } from '../../apps/host/app-capabilities.mjs'
 import { readAssistantRules } from '../../packages/partners/context.js'
 import { createPartnerRpc } from '../../packages/partners/index.mjs'
 import { createPartnersHost } from '../../packages/runtime-adapter/partners-host.mjs'
@@ -149,7 +148,7 @@ async function exercise(ctx, mode, root, requests) {
   const call = createPartnerRpc(partners)
   const { registry, conductor, dsh } = partners
   assert(dsh && registry.getDefault())
-  assert(createAppCapabilities(partners).resolveMainModel().model)
+  assert(conductor.nextRoute(registry.session(registry.getDefault().canonicalSessionId)).model)
   assert.equal(ctx.get('directoryPicker').capability().kind, 'native')
   assert(!ctx.get('callMaintenance'))
   assert(!ctx.get('webApp'))

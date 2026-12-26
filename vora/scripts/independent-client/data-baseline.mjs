@@ -52,8 +52,6 @@ async function exercise() {
   syncBuiltinESMExports()
   const { VoraSession } = await import('../../packages/account/session.js')
   const { mockProvider } = await import('../../packages/account/mock-provider.js')
-  const { WorkbenchStore } = await import('../../packages/app-workbench/model/store.js')
-  const { Workbench } = await import('../../packages/app-workbench/model/workbench.js')
   const { NewsStore } = await import('../../packages/dsh-news/dsh/store.js')
   const { ParseService } = await import('../../packages/app-content/parse-service.mjs')
   const source = join(home, 'source')
@@ -62,27 +60,10 @@ async function exercise() {
   const downloads = join(home, 'Downloads')
   const media = 'a'.repeat(32)
   const clip = join(downloads, 'sample.png')
-  const actor = { kind: 'human', ref: 'preview' }
   const session = (base, name) => new VoraSession({
     file: join(base, name, 'vora', 'session.json'), guestFile: join(base, name, 'vora', 'guest.json'),
     provider: mockProvider, now: () => Date.UTC(2026, 11, 17),
   })
-  function workbench(base, operation) {
-    const folder = join(base, 'signed', 'workbench')
-    mkdirSync(folder, { recursive: true })
-    const store = new WorkbenchStore(join(folder, 'workbench.sqlite'))
-    try {
-      const result = operation(new Workbench(store))
-      assert.equal(store.db.prepare('PRAGMA integrity_check').get().integrity_check, 'ok')
-      assert.deepEqual(store.db.prepare('PRAGMA foreign_key_check').all(), [])
-      for (const table of ['spaces', 'projects', 'work_items']) {
-        assert.equal(store.db.prepare('SELECT count(*) AS n FROM ' + table).get().n, 1, table)
-      }
-      return result
-    } finally {
-      store.close()
-    }
-  }
   function news(base, articleId) {
     const store = new NewsStore(join(base, 'signed', 'news', 'news.sqlite'))
     try {
@@ -145,11 +126,6 @@ async function exercise() {
   mkdirSync(join(source, 'blank'), { recursive: true })
   session(source, 'guest').skip()
   await session(source, 'signed').signIn({ method: 'email' })
-  const item = workbench(source, board => {
-    const space = board.createSpace({ key: 'VOR', name: 'Vora' }, actor).space
-    const project = board.createProject({ spaceId: space.id, title: '发布', outcome: '完成发布', status: 'active' }, actor).project
-    return board.createItem({ spaceId: space.id, projectId: project.id, title: '核对下载' }, actor).item
-  })
   const edition = news(source)
   assert(edition.article)
   await content(source, true)
@@ -172,19 +148,13 @@ async function exercise() {
   assert(!('credentials' in signed))
   await session(restored, 'guest').signIn({ method: 'email' })
   assert.equal(session(restored, 'guest').signedIn, true)
-  workbench(restored, board => {
-    const current = board.getItem({ itemId: item.id }).item
-    assert.deepEqual(current, item)
-    board.addChecklistItem({ itemId: item.id, expectedVersion: item.version, text: '检查文件' }, actor)
-  })
-  workbench(restored, board => assert.equal(board.getItem({ itemId: item.id }).item.version, item.version + 1))
   assert.deepEqual(news(restored, edition.id), edition)
   await content(restored, false)
   assert.deepEqual(manifest(downloads), external)
   assert.deepEqual(manifest(backup), expected)
   writeFileSync(join(restored, 'signed', 'content', 'parse-downloads.json'), '{}')
   assert.notEqual(manifest(restored)[join('signed', 'content', 'parse-downloads.json')], expected[join('signed', 'content', 'parse-downloads.json')])
-  console.log(JSON.stringify({ blank: 1, guest: 1, mock: 1, spaces: 1, projects: 1, items: 1, records: 1, media: 1, downloads: 1, articles: 1, sources: edition.sources, sha256: { ...expected, ...external } }, null, 2))
+  console.log(JSON.stringify({ blank: 1, guest: 1, mock: 1, records: 1, media: 1, downloads: 1, articles: 1, sources: edition.sources, sha256: { ...expected, ...external } }, null, 2))
 }
 
 if (process.argv[2] === '--fixture') await exercise()

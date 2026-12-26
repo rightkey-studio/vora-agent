@@ -288,4 +288,4 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
 .feedback-note { display:grid; justify-items:end; gap:8px; width:280px; padding:12px }
 .feedback-note textarea { width:100%; min-height:72px; padding:8px 10px; font-size:var(--vora-text); line-height:1.5 }
 .message-feedback[aria-pressed=true] { color:var(--vora-ink); background:var(--vora-selected) }
-.content-page > .vora-workbench-page, .content-page > .vora-win-aigc-page, .content-page > .vora-skill-map-page { grid-row:1/-1 }
+.content-page > .vora-win-aigc-page, .content-page > .vora-skill-map-page { grid-row:1/-1 }

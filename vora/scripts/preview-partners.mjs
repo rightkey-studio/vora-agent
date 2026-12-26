@@ -7,8 +7,7 @@ import { STUB_MODEL, STUB_PROVIDER, createPartnerModelStub } from './partner-mod
 
 // A Host for the partner chat on the caller's isolated copy: DSH_HOME and
 // DSH_PLUGINS_HOME must both name a copy, never the user's real data. The
-// Profile carries dsh-assistant, dsh-theme and dsh-workbench (a product page
-// with a companion window over Vora); every model call goes to the partner
+// Profile carries dsh-assistant and dsh-theme; every model call goes to the partner
 // model stub, so no provider or credential is involved. Test partners are
 // created on first start (names start with hx-test-), with Vora as the default
 // partner, two registered projects and one shared skill.
@@ -45,7 +44,7 @@ const patches = Object.keys(assistant).length ? [{ id: 'dsh-assistant', ...assis
 process.env.DSH_AGENTS_HOME = join(dshHome, 'agents')
 const port = Number(process.env.DSH_PORT || 19431)
 const repository = resolve(import.meta.dirname, '..')
-const PLUGINS = ['@dsh-plugins/dsh-theme', '@dsh-plugins/dsh-assistant', '@dsh-plugins/dsh-workbench']
+const PLUGINS = ['@dsh-plugins/dsh-theme', '@dsh-plugins/dsh-assistant']
 fs.mkdirSync(pluginsHome, { recursive: true })
 fs.mkdirSync(dshHome, { recursive: true })
 fs.writeFileSync(join(dshHome, 'settings.yaml'), `agent-default-model:\n  provider: ${STUB_PROVIDER}\n  model: ${STUB_MODEL}\n`)

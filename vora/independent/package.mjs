@@ -146,11 +146,6 @@ export function copyAppSources(appDir) {
     recursive: true,
     filter: file => file === partnersSrc || (basename(file) !== 'ui' && !isExcludedAppFile(basename(file))),
   })
-  const workbenchSrc = join(VORA_ROOT, 'packages', 'app-workbench')
-  cpSync(workbenchSrc, join(appDir, 'packages', 'app-workbench'), {
-    recursive: true,
-    filter: file => file === workbenchSrc || (basename(file) !== 'ui' && !isExcludedAppFile(basename(file))),
-  })
   const winAigcSrc = join(VORA_ROOT, 'packages', 'app-win-aigc')
   const excludedWinAigcDirs = new Set(['ui', 'tests', '__pycache__', '.venv', '.pytest_cache'])
   cpSync(winAigcSrc, join(appDir, 'packages', 'app-win-aigc'), {
