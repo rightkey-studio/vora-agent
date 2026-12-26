@@ -3588,6 +3588,16 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 规则：先变成布尔值或文字再比较，如 `assert.ok(!card())`、`assert.equal(card().textContent, …)`；运行时加 `--test-timeout`。
 - 回归验证：`apps/client/updates/updates.test.mjs`。
 
+## KB-374：Codex 子 Agent 的批准请求会被自动拒绝，用户看不到
+
+- 适用：`core/codex/engine.js`、`core/codex/sub-agents.js`、`core/codex/app-server/`；2026-12-26 查明，Codex 实测用 ChatGPT 应用自带的 app-server。
+- 症状：子 Agent 要批准的事没有出现，它的过程也不显示；`check-partner-codex-engine.mjs` 在机器很忙时约 1%～3% 报「timed out waiting for what the sub-agent asks」。请求没有挂着：子线程没人订阅，宿主按规定自动回 `decline`。
+- 根因一：`await` 后面的代码要等同一次读到的所有行都处理完才运行。`turn/start` 的应答和后面的事件一起读到时，这一轮还没有 ID，主线程的事件会排队等 ID，子线程的开始和请求却已经被丢弃和拒绝。
+- 根因二：Codex 各线程的事件互不排队。真实 Codex 上，子线程的 `turn/started` 有时先于派出它的条目（并发 16 个进程时，`collabAgentToolCall` 300 次里 8 次，`subAgentActivity` 300 次里 1 次）。丢了开始通知，这个子 Agent 后面的过程和请求就全丢了。
+- 规则：应答决定后续消息归谁时，用 `request` 的 `onResult` 在处理下一条消息之前接住它，不写在 `await` 后面。不要假设两条线程之间的先后：没人订阅的线程开始一轮，且 `rootTurnId` 是正在进行的那一轮，就先接住，它的事件和请求按顺序等到派出它的条目来了再处理；这一轮先停下时，子 Agent 一起停，请求按拒绝回答。
+- 真实顺序可以不花额度地测：临时 `CODEX_HOME` 里配一个指向本机的 `model_providers`（`wire_api = "responses"`、`requires_openai_auth = false`），由假接口回 `spawn_agent` 和 `exec_command` 调用。
+- 回归验证：`check-partner-codex-engine.mjs` 的 `[sub-agent-at-once]`（一次写出，含已认识的子 Agent）、`[sub-agent-first]`（先提问后点名）、`[sub-agent-unnamed]`（一直没有点名，停止时拒绝并停下）。
+
 ## KB-375：群里交办的工作有两条落点，关联项目和不关联要各走一遍
 
 - 适用：改 `group-work` 消息、`foldWork`、`messagePage` 的 `exceptWork`，或工作会话的时间线。
@@ -3601,6 +3611,15 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 适用：只改了 `apps/`、`packages/`，引擎没变，想看真窗口。
 - 做法：`node independent/desktop.mjs <已有的 runtime> <electron 的 dist> .build/<自己的目录>` 只读引擎、几秒生成一份应用。启动时设 `VORA_INDEPENDENT_HOME`、单独的 `HOME` 和 `CODEX_HOME`，加 `--remote-debugging-port` 和 `--use-mock-keychain`；数据目录不同，可以和正在用的应用同时开。改了界面后用 `buildClient` 覆盖应用里的 `apps/client` 再重启。
 - 注意：这种目录没有签名和更新配置，不能用来验证更新、公证和首次打开。页面里的 `location.reload()` 会被外壳拦下，要用调试协议的 `Page.reload`。
+
+## KB-377：Codex 崩溃后马上关闭引擎，会留下一个新拉起的进程
+
+- 适用：`core/codex/app-server/host.js`、`core/codex/engine.js`；2026-12-26 查明。
+- 症状：`check-partner-codex-engine.mjs` 已经打印通过，偶尔（240 次里约 1 次）仍在删临时目录时报 `ENOTEMPTY`。产品里的表现是 Codex 刚崩溃就断开或退出时，关闭完成后又起了一个没人管的 Codex 进程。
+- 根因：宿主的 `request()` 对任何请求都会先启动进程。崩溃的进程还在收尾时 `hasStarted` 仍为真，调用处的判断拦不住，收尾用的 `thread/unsubscribe` 就排队启动新进程。这时 `shutdown()` 发现已有关闭在进行，直接返回它，没有取消排队的启动。
+- 确认方法：在检查删目录的那一刻数还活着的子进程，修复前 10 次里 10 次都有 1 个，修复后没有。`ENOTEMPTY` 要这个进程正好在删目录时写日志才出现，所以很少见；只看它有没有再出现，判断不了修没修好。
+- 规则：`turn/interrupt` 和 `thread/unsubscribe` 放掉的东西随进程一起消失，没有进程就算完成，由宿主统一处理（`RELEASES`），调用处不再判断。`shutdown()` 每次都取消排队的启动，之后的请求仍可重新启动；引擎关闭用 `dispose()`，之后任何请求都不再启动进程。先登记关闭，再通知订阅者，订阅者当场发出的请求才会等旧进程关完。
+- 回归验证：`check-partner-codex-client.mjs` 用可控的假连接覆盖崩溃收尾、排队启动、关闭途中的启动和彻底关闭；`check-partner-codex-engine.mjs` 末尾覆盖辅助模型那一轮崩溃后立即关闭引擎，以及不关闭时下一次请求重新启动。
 
 ## KB-378：`text-box: trim-both` 只能用在单独一段文字上
 
