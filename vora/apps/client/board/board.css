@@ -2,6 +2,8 @@
 .tb-beside { display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:48px minmax(0,1fr); height:100% }
 .tb-bar { display:flex; align-items:center; gap:8px; min-width:0; padding:0 8px 0 12px }
 .tb-bar > #board-lead { flex:none; color:var(--vora-muted); font-weight:400 }
+/* In a narrow window the search and the project give way, not the name of the page. */
+.content-band:has(> .tb-search) > h1 { flex:none }
 .tb-pick.vora-button { gap:4px; min-width:0; max-width:200px; color:var(--vora-muted); font-weight:400 }
 .tb-pick > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .tb-search.vora-input { flex:0 1 160px; min-width:72px; height:28px; min-height:28px; margin-left:auto }
