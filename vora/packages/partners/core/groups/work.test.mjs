@@ -115,6 +115,8 @@ test('another partner\'s words let nothing be done in the user\'s name', async t
   }
   await use('memory_write', { type: 'user', name: 'ok', title: '好', body: '用户说的' }, USER)
   await end()
+  // A turn the engine opens by itself afterwards has nobody's word either.
+  await assert.rejects(use('memory_delete', { filename: 'ok.md' }, NOBODY), { code: 'user-only' })
   assert.ok(id)
   await conductor.send(lin, { text: '你好' })
   await settled()

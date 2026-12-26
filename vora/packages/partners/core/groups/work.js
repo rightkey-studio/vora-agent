@@ -197,6 +197,8 @@ export class GroupWork {
   /** An input goes to the engine; `state.group` is the work its turn is on, null for any other. */
   began(state, { content }) {
     const workId = content.group?.workId ?? this.planned(state.sessionId)
+    // Still so for a turn the engine opens by itself afterwards, e.g. when a command it left running ends.
+    state.forGroup = Boolean(workId)
     state.group = workId ? { workId, since: this.conductor.latestSeq(state.sessionId) ?? 0, wait: null, files: new Map(), progress: '' } : null
   }
 
@@ -259,7 +261,7 @@ export class GroupWork {
   guarded(state, own) {
     if (!KEPT.has(own.name)) return own
     return { ...own, execute: async (args, call) => {
-      if (state.group && !call.turn().inputs.some(input => input.grants.userTask)) throw new PartnerError('user-only', '这一轮里没有用户自己说的话，不能改自己的记忆、技能和设置')
+      if (state.forGroup && !call.turn().inputs.some(input => input.grants.userTask)) throw new PartnerError('user-only', '这一轮里没有用户自己说的话，不能改自己的记忆、技能和设置')
       return own.execute(args, call)
     } }
   }

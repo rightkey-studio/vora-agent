@@ -529,7 +529,7 @@ class DshEngineHandle {
         this.limited = false
         const reason = event.data.reason
         if (reason.kind === 'error') {
-          const error = { code: reason.error?.code ?? 'unknown', message: reason.error?.message ?? '' }
+          const error = { code: reason.error?.code ?? 'unknown', message: reason.error?.message ?? '', ...(reason.error?.providerRetryAfterMs ? { retryAfterMs: reason.error.providerRetryAfterMs } : {}) }
           const fault = error.code === CONTEXT_WINDOW_EXCEEDED ? 'context-overflow' : this.turnFault
           this.emit({ type: 'turn-end', outcome: 'error', error, ...(fault ? { fault } : {}) })
         } else {
