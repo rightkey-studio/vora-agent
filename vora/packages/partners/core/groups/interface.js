@@ -44,10 +44,11 @@
  * @property {object[]} [files] - the same, or `{ path, name }`.
  * @property {string} [reason]
  * @property {string} [quoteId] - which of the messages it answers to show above a late answer; without it the last.
- * @property {{ title: string, brief: string, projectId?: string, continues?: string, checks?: string }} [work] - with `answer` only: work it begins once this is sent. `brief` is the partner's
+ * @property {{ title: string, brief: string, projectId?: string, continues?: string, checks?: string, bug?: { raisedBy: string | null } }} [work] - with `answer` only: work it begins once this is sent. `brief` is the partner's
  *   own account of it, and nobody's permission. `projectId` is where, for a group with several projects. `continues` names work of its own that waits, or that
- *   came back, to take up again instead. `checks` names the task of `review` it looks at.
+ *   came back, to take up again instead. `checks` names the task of `review` it looks at; `bug` who found what it mends, null being the user.
  * @property {{ taskId: string, passed: boolean, problem: string }[]} [reviews] - what it says of the tasks of `review`; those that did not pass go back to where they were done.
+ * @property {string} [concluded] - the lead's conclusion on the whole, for the user to look at.
  */
 
 /**
