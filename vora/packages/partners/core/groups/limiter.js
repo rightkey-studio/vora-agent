@@ -29,7 +29,7 @@ const ORDER = Object.freeze({ judge: 0, first: 1, normal: 2 })
  * @property {(retryAfterMs?: number) => void} limited - the engine says the account is limited, whether the request failed of it or the engine tries again itself.
  *   One that does not get through in time gives up its place, though the engine may go on.
  * @property {() => void} resumed - the request goes on after all.
- * @property {() => void} release
+ * @property {(options?: { unused?: boolean }) => void} release - `unused`: nothing was asked with it, so it says nothing about the account.
  */
 
 export class AccountLimiter {
@@ -105,11 +105,11 @@ export class AccountLimiter {
   slot(account, slot) {
     // Quiet begins when the last request that met the limit is through.
     const quiet = () => { if (![...account.running].some(row => row.limited)) account.quietFrom = Math.max(this.clock.now(), account.openAt) }
-    const release = () => {
+    const release = ({ unused = false } = {}) => {
       this.clock.clearTimeout(slot.held)
       if (!account.running.delete(slot)) return
       if (slot.limited) quiet()
-      else if (account.quietFrom !== null) account.refusals = 0
+      else if (!unused && account.quietFrom !== null) account.refusals = 0
       this.pump()
     }
     return {
@@ -117,7 +117,7 @@ export class AccountLimiter {
         if (!account.running.has(slot)) return
         if (!slot.limited) {
           account.refusals += 1
-          slot.held = this.clock.setTimeout(release, this.heldMs)
+          slot.held = this.clock.setTimeout(() => release(), this.heldMs)
         }
         slot.limited = true
         const pause = Math.min(this.pauseMaxMs, this.pauseMs * 2 ** (account.refusals - 1))

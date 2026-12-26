@@ -9,7 +9,8 @@ import { createGroups } from './index.js'
 import { fakeClock, settled, temporary } from './test-kit.mjs'
 
 const [from, to = from] = (process.env.GROUP_FUZZ ?? '1-12').split('-').map(Number)
-const EXPECTED = new Set(['busy', 'not-found', 'no-turn', 'already-begun', 'not-now', 'no-work', 'not-member', 'resting', 'user-only', 'partner-unavailable', 'default-partner', 'nothing-queued', 'compacting', 'group-work'])
+const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWNgAAIAAAUAAY27m/MAAAAASUVORK5CYII='
+const EXPECTED = new Set(['busy', 'not-found', 'no-turn', 'already-begun', 'not-now', 'no-work', 'not-member', 'resting', 'user-only', 'partner-unavailable', 'default-partner', 'nothing-queued', 'compacting', 'compaction-failed', 'group-work'])
 
 function randomly(seed) {
   let state = seed * 2654435761 >>> 0
@@ -22,10 +23,27 @@ async function run(t, seed) {
   const registry = new PartnerRegistry(temporary(t))
   const clock = fakeClock()
   const engine = scriptedEngine({ steer: true })
+  const other = Object.assign(scriptedEngine({ steer: true }), { id: 'hx-other' })
+  const both = [engine, other]
+  // What goes wrong before a request: an engine that does not start, a picture it cannot take.
+  let faulty = true
+  const start = other.start.bind(other)
+  other.start = async spec => { if (faulty && chance(0.4)) throw new Error('boom'); return start(spec) }
+  for (const one of both) {
+    const begin = one.start.bind(one)
+    one.start = async spec => {
+      const handle = await begin(spec)
+      const { send } = handle
+      handle.send = input => { if (faulty && chance(0.1)) throw new Error('boom'); send(input) }
+      return handle
+    }
+  }
+  for (const { capabilities } of both) capabilities.nativeCompaction = true
+  for (const one of both) one.stage = async images => { await settled(); if (faulty && chance(0.4)) throw new Error('boom'); return images.map(() => ({})) }
   engine.auxiliaryDefault = { provider: 'hx-source', model: 'hx-model-b' }
   engine.reply = async () => '{}'
   const reports = []
-  const conductor = new PartnerConductor({ registry, engines: [engine], defaultRoute: { engine: engine.id, provider: 'hx-source', model: 'hx-model-b' }, rules: () => ({ partnerPersona: 'P', partnerMemory: 'M', mainRules: 'R' }), report: error => reports.push(error) })
+  const conductor = new PartnerConductor({ registry, engines: both, defaultRoute: { engine: engine.id, provider: 'hx-source', model: 'hx-model-b' }, rules: () => ({ partnerPersona: 'P', partnerMemory: 'M', mainRules: 'R' }), report: error => reports.push(error) })
   const groups = createGroups({ registry, conductor, clock, report: error => reports.push(error) })
   const names = ['林一', '周明澈', '小满']
   const ids = names.map(name => registry.create({ name }).id)
@@ -33,13 +51,14 @@ async function run(t, seed) {
   const made = [{ members: ids, answers: 'all', waitMinutes: 1 }, { members: ids.slice(0, 2), answers: 'mentioned', projectId: project.id }].map(choices => groups.coordinator.create(choices).id)
   const calls = []
   let count = 0
-  const live = () => engine.handles.filter(handle => handle.running)
+  const handles = () => both.flatMap(({ handles }) => handles)
+  const live = () => handles().filter(handle => handle.running)
   const talkers = () => live().filter(handle => handle.spec.chatOnly)
   const workers = () => live().filter(handle => !handle.spec.chatOnly)
   const word = (handle, text) => handle.emit({ type: 'message', role: 'assistant', clientId: `w${count += 1}`, content: { text } })
   const attempt = async (name, run) => {
     calls.push(name)
-    try { await run() } catch (error) { if (!EXPECTED.has(error.code)) throw error }
+    try { await run() } catch (error) { if (!EXPECTED.has(error.code) && error.message !== 'boom') throw error }
   }
   const use = (handle, name, args) => attempt(name, async () => {
     const tool = handle.spec.tools().find(row => row.name === name)
@@ -68,7 +87,15 @@ async function run(t, seed) {
   const chats = () => [...ids.filter(id => registry.db.one('SELECT 1 FROM partner_profiles WHERE id = ?', id)), ...registry.tasks().map(task => task.id)]
   const steps = {
     group: () => attempt('group', () => groups.coordinator.send(one(made), { clientId: `u${count += 1}`, text: chance(0.6) ? `@${one(names)} 做一下` : '大家看看' })),
-    chat: () => attempt('chat', () => conductor.converse(one(chats()), { text: '在吗' })),
+    chat: () => attempt('chat', () => conductor.converse(one(chats()), { text: '在吗', ...(chance(0.2) ? { images: [{ mediaType: 'image/png', data: PIXEL }] } : {}) })),
+    route: () => attempt('route', () => conductor.changeRoute(one(chats()), { engine: one(both).id, provider: one(['hx-source', 'hx-second']), model: 'hx-model-b' })),
+    compact: () => {
+      const chatId = one(chats())
+      const { handle } = conductor.live.get(conductor.sessionIdOf(chatId)) ?? {}
+      if (handle) handle.compact = async () => { await settled(); await settled(); return { compacted: true } }
+      // It ends while other things happen.
+      if (handle) void attempt('compact', () => conductor.compact(chatId)).catch(error => reports.push(error))
+    },
     speak: () => { const handle = one(talkers()); return handle && speak(handle) },
     work: () => { const handle = one(workers()); return handle && doWork(handle) },
     limited: () => { const handle = one(live()); if (handle) { calls.push('limited'); handle.emit({ type: 'limited', retryAfterMs: 5000 }); if (chance(0.6)) handle.emit({ type: 'resumed' }) } },
@@ -91,7 +118,7 @@ async function run(t, seed) {
     members: () => attempt('members', () => groups.coordinator.update(made[0], { members: chance(0.5) ? ids : ids.slice(1) })),
     time: () => { calls.push('time'); return clock.advance(one([1000, 20_000, 120_000])) },
   }
-  const weighted = ['group', 'group', 'group', 'group', 'group', 'chat', 'chat', ...Array(12).fill('speak'), ...Array(5).fill('work'), 'limited', 'ask', 'interrupt', 'resume', 'resume', 'unqueue', 'unqueue', 'unqueue', 'stopWork', 'stopGroup', 'carryOn', 'pause', 'dropTask', 'members', 'time', 'time']
+  const weighted = ['group', 'group', 'group', 'group', 'group', 'chat', 'chat', ...Array(12).fill('speak'), ...Array(5).fill('work'), 'limited', 'route', 'route', 'compact', 'ask', 'interrupt', 'resume', 'resume', 'unqueue', 'unqueue', 'unqueue', 'stopWork', 'stopGroup', 'carryOn', 'pause', 'dropTask', 'members', 'time', 'time']
   try {
     for (let step = 0; step < 300; step += 1) {
       await steps[one(weighted)]()
@@ -99,6 +126,7 @@ async function run(t, seed) {
     }
     // The user comes back to everything that waits, and the engines answer.
     calls.push('— end —')
+    faulty = false
     for (const id of ids) if (registry.get(id).status === 'paused') { registry.setStatus(id, 'active'); conductor.resume(id); groups.coordinator.partnerChanged(id) }
     for (let round = 0, quiet = 0; round < 400 && quiet < 30; round += 1) {
       quiet = live().length ? 0 : quiet + 1

@@ -155,22 +155,28 @@ export class PartnerConductor {
   // Waits for the place of the next turn, then looks at the queue again. Work of a group's waits as long as it takes,
   // unless the user has something in line as well.
   enterTurn(state, urgent) {
-    if (state.entering && (state.entering.urgent || !urgent)) return
+    const account = this.accountOf(this.routeOf(state))
+    if (state.entering?.account === account && (state.entering.urgent || !urgent)) return
     state.entering?.controller.abort()
-    const entering = state.entering = { urgent, controller: new AbortController() }
-    this.enter(this.accountOf(this.routeOf(state)), { signal: entering.controller.signal, ...(urgent ? {} : { priority: 'normal', atMost: undefined }) }).then(slot => {
-      if (state.entering !== entering || this.live.get(state.sessionId) !== state) { slot.release(); return }
-      state.entering = null
-      state.slot = slot
+    const entering = state.entering = { account, urgent, controller: new AbortController() }
+    this.enter(account, { signal: entering.controller.signal, ...(urgent ? {} : { priority: 'normal', atMost: undefined }) }).then(slot => {
+      const current = state.entering === entering && this.live.get(state.sessionId) === state
+      if (current) state.entering = null
+      // What keeps the session busy meanwhile (a compaction, an engine switch) looks at the queue when it is through.
+      const wanted = current && !state.busy && !state.rebuilding && this.accountOf(this.routeOf(state)) === account
+      if (wanted) state.slot = slot
+      else slot.release({ unused: true })
+      if (!current) return
       this.pump(state)
-      if (!state.busy) this.leaveTurn(state)
+      // Not taken; the queue may have asked for another place already.
+      if (!state.busy && state.slot === slot) this.leaveTurn(state, { unused: true })
     }, () => { if (state.entering === entering) state.entering = null })
   }
 
-  leaveTurn(state) {
+  leaveTurn(state, { unused = false } = {}) {
     state.entering?.controller.abort()
     state.entering = null
-    state.slot?.release()
+    state.slot?.release({ unused })
     state.slot = null
   }
 
@@ -303,7 +309,7 @@ export class PartnerConductor {
     const session = this.registry.session(this.sessionOf(chatId))
     const existing = this.live.get(session.id)
     if (existing) return existing
-    const state = { chatId, partnerId: session.partnerId, task: session.taskKind !== null, sessionId: session.id, handle: null, token: null, busy: false, turn: null, work: null, group: null, slot: null, entering: null, rebuilding: null, staging: null, interactions: new Map(), answeredBy: new Map(), approvals: new Map(), steering: new Map(), steers: Promise.resolve(), failureStreak: 0, completedSeq: null }
+    const state = { chatId, partnerId: session.partnerId, task: session.taskKind !== null, sessionId: session.id, handle: null, token: null, busy: false, turn: null, work: null, group: null, forGroup: false, slot: null, entering: null, rebuilding: null, staging: null, interactions: new Map(), answeredBy: new Map(), approvals: new Map(), steering: new Map(), steers: Promise.resolve(), failureStreak: 0, completedSeq: null }
     const target = this.pendingSwitch(session)
     if (session.engineSessionId && target && !this.engines.has(session.engine)) {
       // The engine the session ran on is gone, and the user chose another: it opens there now.
@@ -1433,10 +1439,12 @@ export class PartnerConductor {
     const session = this.registry.session(state.sessionId)
     const target = this.pendingSwitch(session)
     if (target) {
+      this.leaveTurn(state, { unused: true })
       this.switchEngine(state, target)
       return
     }
     if (this.workspaceChanged(session, this.chat(state.chatId))) {
+      this.leaveTurn(state, { unused: true })
       this.rebuildWorkspace(state)
       return
     }
@@ -1453,8 +1461,15 @@ export class PartnerConductor {
     }
     state.staging = input.id
     this.emit(state.chatId, { type: 'queue', queue: this.queue(state.chatId) })
-    this.stageAttachments(state, handle, input).finally(() => { state.staging = null }).then(staged => this.dispatch(state, handle, input, staged), error => this.deliveryFailed(state, input, error))
+    this.stageAttachments(state, handle, input).finally(() => { state.staging = null }).then(staged => this.dispatch(state, handle, input, staged), error => {
+      if (this.stillOn(state, handle)) this.deliveryFailed(state, input, error)
+      else this.report(error, '投递输入失败')
+    })
   }
+
+  // Whether what began on a handle still concerns the session: one replaced meanwhile belongs to whoever replaced it, as
+  // does the turn it may be in, and a chat may have been deleted.
+  stillOn(state, handle) { return !this.closed && state.handle === handle && this.live.get(state.sessionId) === state }
 
   workspaceChanged(session, chat) {
     if (!session.taskKind || !session.workspace) return false
@@ -1517,15 +1532,11 @@ export class PartnerConductor {
 
   // `staged` is null for an input without attachments, dispatched in the same tick it was read.
   dispatch(state, handle, input, staged) {
-    // A handle replaced while attachments were staged belongs to whoever replaced it.
-    if (this.closed || state.handle !== handle) {
-      this.leaveTurn(state)
-      return
-    }
+    if (!this.stillOn(state, handle)) return
     // Held while its attachments were staged: the end of the edit pumps again.
     if (this.isHeld(state.sessionId, input.id)) {
       state.busy = false
-      this.leaveTurn(state)
+      this.leaveTurn(state, { unused: true })
       return
     }
     const route = this.routeOf(state)
@@ -1551,7 +1562,7 @@ export class PartnerConductor {
     }
     if (!dispatched) {
       state.busy = false
-      this.leaveTurn(state)
+      this.leaveTurn(state, { unused: true })
       // The staged input was edited, removed or held meanwhile; look at the queue again.
       if (staged) this.pump(state)
       return
@@ -1574,14 +1585,22 @@ export class PartnerConductor {
 
   // Nothing was handed over: the input is still first in the queue. The queue
   // holds until resumed, so one failure is not repeated on every later event.
+  // Group work is dropped instead, and what is behind it, never tried, goes on.
   deliveryFailed(state, input, error) {
     state.busy = false
     state.work = null
     state.group = null
-    this.leaveTurn(state)
+    this.leaveTurn(state, { unused: true })
     this.report(error, '投递输入失败')
     this.appendEvent(state, this.routeOf(state), { clientId: `send-failed:${randomUUID()}`, role: 'error', content: { kind: 'send-failed', clientId: input?.clientId ?? null, message: error?.message ?? String(error) } })
-    if (!this.dropGroupInput(state.chatId, state.sessionId, error)) this.setQueueHold(state.chatId, state.sessionId, true, QUEUE_HOLDS.deliveryFailed)
+    const { inputs: [first] } = this.registry.queue(state.sessionId)
+    if (!first?.content.group) {
+      this.setQueueHold(state.chatId, state.sessionId, true, QUEUE_HOLDS.deliveryFailed)
+      return
+    }
+    // Another one is first when the user withdrew this one while its attachments were staged.
+    if (first.id === input.id) this.dropGroupInput(state.chatId, state.sessionId, error)
+    this.pump(state)
   }
 
   // An engine's row with the images it produced stored in the chat's own
@@ -1729,7 +1748,8 @@ export class PartnerConductor {
 
   endTurn(state, route, event) {
     state.busy = false
-    if (failureOf(event.error ?? {}).waits) state.slot?.limited(event.error.retryAfterMs)
+    const { waits, retryAfterMs } = failureOf(event.error ?? {})
+    if (waits) state.slot?.limited(retryAfterMs)
     this.leaveTurn(state)
     this.cancelApprovals(state)
     this.endSteering(state)
@@ -1776,7 +1796,12 @@ export class PartnerConductor {
     const current = this.routeFor(session)
     const before = this.nextRoute(session)
     const next = this.withPlan(storedRoute(route), before)
-    try { await this.takeRoute(chatId, session, current, next, names) } finally {
+    try {
+      await this.takeRoute(chatId, session, current, next, names)
+      // A turn that waits for its place waits for one of the account it runs on now.
+      const state = this.liveOf(chatId)
+      if (state?.entering) this.pump(state)
+    } finally {
       // The composer shows plan mode, and whether the engine has one.
       if (Boolean(next.plan) !== Boolean(before.plan) || next.engine !== before.engine) this.emit(chatId, { type: 'plan' })
     }

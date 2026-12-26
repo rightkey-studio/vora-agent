@@ -106,6 +106,28 @@ test('while the refusals go on the pause grows to five minutes, and one that goe
   assert.equal((await refusedAfter()).waited, 42, 'the engine’s own word counts when it is longer')
 })
 
+test('a place given back unused says nothing about the account', async () => {
+  const clock = fakeClock()
+  const limiter = new AccountLimiter({ clock })
+  const refuse = async () => {
+    const asked = limiter.acquire({ account: 'a' })
+    await clock.advance(5 * 60_000)
+    const slot = await asked
+    slot.limited()
+    slot.release()
+  }
+  for (let round = 0; round < 3; round += 1) await refuse()
+  const { openAt } = limiter.account('a')
+  assert.equal(openAt - clock.now(), 60_000)
+  const asked = limiter.acquire({ account: 'a' })
+  await clock.advance(60_000)
+  ;(await asked).release({ unused: true })
+  const again = await limiter.acquire({ account: 'a' })
+  again.limited()
+  assert.equal(limiter.account('a').openAt - clock.now(), 120_000)
+  again.release()
+})
+
 test('an engine that tries again itself keeps its place and holds the others back', async () => {
   const clock = fakeClock()
   const limiter = new AccountLimiter({ clock })

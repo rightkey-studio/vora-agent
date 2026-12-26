@@ -507,6 +507,7 @@ export class GroupCoordinator {
     }
     for (let failures = 0; ;) {
       let slot = null
+      let asked = false
       try {
         const first = turn.reads.some(read => read.verdict === 'mentioned')
         slot = await this.limiter.acquire({ account: this.voice.account(partnerId), lane: groupId, limit: this.store.get(groupId).maxSpeakers, priority: first ? 'first' : 'normal', since, signal, onLater: () => show('later') })
@@ -517,6 +518,7 @@ export class GroupCoordinator {
         Object.assign(turn, now)
         show('typing')
         const upTo = this.store.latestSeq(groupId)
+        asked = true
         const draft = await this.ask(groupId, partnerId, talk, signal, turn, slot, upTo, show)
         signal.throwIfAborted()
         return { ...draft, turn }
@@ -533,7 +535,7 @@ export class GroupCoordinator {
         if (!final && failures < TRIES) continue
         this.giveUp(groupId, partnerId, talk, turn, error)
         return null
-      } finally { slot?.release() }
+      } finally { slot?.release({ unused: !asked }) }
     }
   }
 

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { PartnerError } from '../partners/errors.js'
+import { failureOf } from './failure.js'
 import { buildHandoff } from './handoff.js'
 import { stamp } from './local-stamp.js'
 import { sentBlocks } from './message-context.js'
@@ -227,7 +228,7 @@ export class QuickLane {
     const { conductor, partnerId } = this
     const slot = conductor.limits?.active() ? await conductor.enter(conductor.quickAccount(partnerId)) : null
     if (this.closed) {
-      slot?.release()
+      slot?.release({ unused: true })
       return
     }
     const turn = { batch, slot, said: false, handed: false, acknowledged: false, hidden: new Set() }
@@ -238,6 +239,8 @@ export class QuickLane {
     try {
       await Promise.race([this.open(batch).then(input => this.handle.send(input)), turn.ended])
       const end = await turn.ended
+      const { waits, retryAfterMs } = failureOf(end.error ?? {})
+      if (waits) slot?.limited(retryAfterMs)
       if (end.outcome === 'error' || end.fault) this.drop()
       else await this.handle?.whenIdle()
       if (turn.handed) return
