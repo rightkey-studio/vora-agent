@@ -57,6 +57,7 @@ const examples = {
   'host/status': {}, 'partners/list': {}, 'partners/create': { name: '伙伴' }, 'partners/chat': chat,
   'partners/status': { ...chat, clientId: 'a' }, 'partners/send': { ...chat, clientId: 'a', text: '你好' },
   'partners/respond': { ...chat, interactionId: 'approval', answer: { decision: 'reject' } },
+  'partners/group-request/answer': { requestId: 'r', decision: 'once' },
   'partners/events': { ...chat, cursor: { seq: 0, epoch: 'e' } },
   'partners/file': { ...chat, id: 'a'.repeat(64) },
   'partners/attachment': { ...chat, id: 'a', mediaType: 'image/png' },
@@ -152,6 +153,8 @@ test('only explicit operations and fields cross IPC', () => {
   assert.throws(() => validate('partners/engines/antigravity/start', { task: 'uninstall' }), { code: 'invalid-argument' })
   for (const op of ['__proto__', 'constructor', 'raw/fetch']) assert.throws(() => validate(op, {}), { code: 'unsupported-operation' })
   assert.throws(() => validate('partners/respond', { ...examples['partners/respond'], answer: { decision: 'grant-all' } }))
+  assert.throws(() => validate('partners/group-request/answer', { requestId: 'r', decision: 'yes' }))
+  assert.throws(() => validate('partners/profile/update', { partnerId: 'p', expectedVersion: 1, canOpenGroups: 'yes' }))
   assert.throws(() => validate('partners/events', { ...chat, cursor: { seq: -1, epoch: 'x' } }))
 })
 
