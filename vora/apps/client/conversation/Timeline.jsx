@@ -1,21 +1,20 @@
 /** Render the existing Vora timeline using safe Markdown; the files and pages it names open from it. */
-import React, { useContext, useEffect, useMemo, useState } from 'react'
-import Markdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
+import React, { useEffect, useMemo, useState } from 'react'
 import { Button, Dialog, Message } from '../../../packages/ui/index.jsx'
 import { IconButton } from '../../../packages/partners/ui/controls.js'
 import { ContextIcon } from '../../../packages/partners/ui/icons.js'
 import { PartnerAvatar } from '../../../packages/partners/ui/avatars.js'
 import { CrewFace } from '../partners/crew.jsx'
-import { displayRow, maskText } from '../../../packages/client-api/tool-details.mjs'
+import { displayRow } from '../../../packages/client-api/tool-details.mjs'
 import { buildTimeline, delegating, everyStep, opensTurn } from '../../../packages/partners/ui/timeline.js'
 import { useGeneral } from '../general/index.jsx'
 import { disclosures } from '../general/preferences.mjs'
 import { Feedback } from '../tools/Feedback.jsx'
 import { DecisionLine, Doing, HostNote, Images, MessageActions, PartnerSide, QuoteBlock, WorkItem, WorkspaceChangesCard } from './Cards.mjs'
-import { slashed } from '../../../packages/client-api/reply-files.mjs'
-import { isFile, markAlone, picturesIn, presented, replyAddress, sameFile } from './files.mjs'
-import { Gallery, ReplyContext, ReplyFile, WebLink } from './ReplyFile.jsx'
+import { Handed } from '../groups/Handed.jsx'
+import { picturesIn, presented, sameFile } from './files.mjs'
+import { Gallery, ReplyContext, ReplyFile } from './ReplyFile.jsx'
+import { MarkdownText, SentText } from './Text.jsx'
 import { TaskResult } from './Work.jsx'
 import { turnFailure } from './turn-failure.mjs'
 import { PlanCard } from './Plan.jsx'
@@ -24,32 +23,6 @@ import { StepList } from './Steps.mjs'
 import { foldLists, openList } from './step-list.mjs'
 import { foldWork, withoutModelNotes } from './work-rows.mjs'
 import { turnEdges, workCopy } from './work-text.mjs'
-
-function SentText({ text, lang }) {
-  const [revealed, reveal] = useState(null)
-  const display = maskText(text)
-  if (display === text) return text
-  const open = revealed === text
-  const label = lang === 'en' ? (open ? 'Hide credentials' : 'Show credentials') : (open ? '隐藏敏感值' : '显示敏感值')
-  return <>{open ? text : display} <Button variant="ghost" size="sm" aria-pressed={open}
-    onClick={() => reveal(open ? null : text)}>{label}</Button></>
-}
-
-// `messageId` is absent while the answer is still being written: its files are looked at once it is kept.
-function MarkdownText({ text, messageId }) {
-  const { t } = useContext(ReplyContext)
-  const components = useMemo(() => ({
-    a({ node, href, children }) {
-      if (isFile(href)) return <ReplyFile messageId={messageId} href={href} label={children} alone={'dataAlone' in node.properties} />
-      return /^https?:\/\//iu.test(href) ? <WebLink href={href}>{children}</WebLink> : children
-    },
-    img({ node, src, alt }) {
-      if (isFile(src)) return <ReplyFile messageId={messageId} href={src} label={alt || t.image} alone={'dataAlone' in node.properties} picture />
-      return /^https?:\/\//iu.test(src) ? <WebLink href={src}>{alt || t.image}</WebLink> : alt || t.image
-    },
-  }), [messageId, t])
-  return <Markdown skipHtml urlTransform={replyAddress} remarkPlugins={[remarkGfm]} rehypePlugins={[markAlone]} components={components}>{slashed(text)}</Markdown>
-}
 
 function Attachment({ file, chatId, t, notify }) {
   const [preview, setPreview] = useState(null)
@@ -73,7 +46,7 @@ function Attachment({ file, chatId, t, notify }) {
 }
 
 /** @param {object} props `partners` is everyone now: a reply given before its project task changed hands shows them as they are today. */
-export function Timeline({ canvas, chat: given, chatId, partners = [], store, onQuote, onJump, onRetry, onFailureAction, onOpenChat, onStartPlan, onGrow, t, lang, notify, live: busy }) {
+export function Timeline({ canvas, chat: given, chatId, partners = [], store, onQuote, onJump, onRetry, onFailureAction, onOpenChat, onOpenGroup, onStartPlan, onGrow, t, lang, notify, live: busy }) {
   // The message on its way to the engine: no turn runs yet, so what was said before it keeps its finished look.
   const departing = given.queue.inputs.find(input => input.departing)
   const { starting } = given.queue
@@ -219,7 +192,8 @@ export function Timeline({ canvas, chat: given, chatId, partners = [], store, on
           row = <PartnerSide avatar={faceOf(item)}><DecisionLine item={item} partnerName={name} /></PartnerSide>
           break
         default:
-          if (item.kind === 'error' && content.kind === 'turn-failed') {
+          if (content.kind === 'group-work') row = <Handed {...{ message, partners, lang, onOpenGroup }} />
+          else if (item.kind === 'error' && content.kind === 'turn-failed') {
             const next = items[index + 1]
             const repeated = next?.kind === 'error' && next.message.content.kind === 'turn-failed' && next.message.content.code === content.code
             const title = turnFailure(content, message.engine)?.title ?? t.turnFailed

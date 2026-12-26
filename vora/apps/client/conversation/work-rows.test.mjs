@@ -31,6 +31,14 @@ test('a partner\'s chat does not tell where its model or engine changed, but oth
   assert.deepEqual(withoutModelNotes(rows).map(({ content }) => content.text ?? content.reason), ['你好', 'context-overflow', '在'])
 })
 
+test('what a group handed over stands before the work done for it, while it goes on and after', () => {
+  const handed = row('notice', { kind: 'group-work', work: 'w', text: '跑用例', said: [] })
+  const steps = [step('tool_use', { name: 'bash', arguments: '{}' }, 't'), step('tool_result', { name: 'bash', text: 'ok' }, 't')]
+  assert.deepEqual(foldWork([handed, ...steps], [{ id: 'w' }]), [handed])
+  const rows = foldWork([handed, ...steps, step('assistant', { text: '跑完了' }), row('notice', { kind: 'work-end', work: 'w', outcome: 'completed', text: '跑用例', startedAt: handed.createdAt })])
+  assert.deepEqual([rows[0], rows[1].content.text, rows[1].content.task.item.steps.length, rows.length], [handed, '跑完了', 1, 2])
+})
+
 test('a finished task is one message with its work folded in, and quotes nothing right after the request', () => {
   const ask = said('user', '查覆盖率')
   const rows = foldWork([ask, said('assistant', '我去看'), ...task(ask)])

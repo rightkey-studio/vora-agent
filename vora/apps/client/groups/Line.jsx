@@ -1,0 +1,109 @@
+/** The rows of a group: what the user said and who read it, what a partner said and the work it began. */
+import React, { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Popover } from 'radix-ui'
+import { Button, ContextMenu, Tooltip } from '../../../packages/ui/index.jsx'
+import { still } from '../../../packages/ui/motion.mjs'
+import { Icon } from '../../../packages/icons/index.jsx'
+import { timeAgo } from '../time.mjs'
+import { MarkdownText, SentText } from '../conversation/Text.jsx'
+import { Attached } from './Attached.jsx'
+import { Face, Small, Words } from './parts.jsx'
+import { namesOf, plain, readersOf } from './state.mjs'
+
+// How long the faces stay after everyone made up their mind.
+const DECIDED_MS = 1300
+const FLIGHT = { duration: 320, easing: 'cubic-bezier(.25,1,.5,1)' }
+
+const Mark = ({ mark, t }) => <span className="gc-mark" data-state={mark}>{mark === 'done' && <Icon name="check" size={12} />}{t.marks[mark]}</span>
+
+/** Where each partner stands with a message, and why; the user may say one decided wrongly. */
+function Readers({ message, rows, trigger, t, act, wait, align = 'end' }) {
+  return <Popover.Root><Popover.Trigger asChild>{trigger}</Popover.Trigger>
+    <Popover.Portal><Popover.Content className="vora-pop vora-menu gc-pop" side="top" align={align} sideOffset={6} collisionPadding={12} aria-label={t.readers}
+      onOpenAutoFocus={event => { event.preventDefault(); event.currentTarget.focus() }}>
+      <ul>{rows.map(read => <li key={read.partnerId} data-state={read.mark}><Face id={read.partnerId} />
+        <span className="gc-why"><span>{act.nameOf(read.partnerId)}</span><small>{read.reason || read.mark === 'unread' && t.busyFor(wait)}</small></span>
+        {!['unread', 'thinking'].includes(read.mark) && <Tooltip label={read.wrong ? t.notWrong : t.wrong}><Button size="icon" variant="ghost" aria-label={(read.wrong ? t.notWrong : t.wrong) + ' ' + act.nameOf(read.partnerId)} aria-pressed={read.wrong}
+          onClick={() => act.wrong(message.id, read.partnerId, !read.wrong)}><Icon name="thumbDown" size={14} /></Button></Tooltip>}
+        <Mark mark={read.mark} t={t} /></li>)}</ul>
+    </Popover.Content></Popover.Portal></Popover.Root>
+}
+
+/** Who has read the user's message: faces while they think, one button when all have made up their mind. */
+function Reads({ message, t, act, wait }) {
+  const { rows, seen, thinking, failed } = readersOf(message)
+  const [held, hold] = useState(thinking)
+  useEffect(() => {
+    if (thinking) return hold(true)
+    if (!held) return
+    const timer = setTimeout(() => hold(false), DECIDED_MS)
+    return () => clearTimeout(timer)
+  }, [thinking, held])
+  if (!rows.length) return null
+  if (thinking || held) return <span className="gc-reads" role="status" aria-label={t.read(seen)}>{(message.reads ?? []).filter(read => read.state !== 'unread').map(read =>
+    <span key={read.partnerId} className="gc-read" data-state={read.state} data-read={message.id + ':' + read.partnerId}><Face id={read.partnerId} /></span>)}</span>
+  return <Readers {...{ message, rows, t, act, wait }} trigger={<button type="button" className="gc-seen" data-failed={failed.length > 0 || undefined}>
+    {failed.length > 0 && <b>{t.failedBy(failed.map(read => act.nameOf(read.partnerId)))}</b>}<span>{seen ? t.read(seen) : t.marks.unread}</span></button>} />
+}
+
+const Quoted = ({ quote, t, act }) => <button type="button" className="pc-quote" onClick={() => act.jump(quote.id)}>
+  <span className="pc-quote-text">{quote.message ? plain(quote.message.content.text) || namesOf(quote.message) : t.olderQuote}</span></button>
+
+function Bubble({ message, t, act, children }) {
+  const items = [
+    ...(message.content.text ? [{ label: t.copy, onSelect: () => act.copy(message.content.text) }] : []),
+    { label: t.quote, onSelect: () => act.quote(message) },
+  ]
+  return <ContextMenu items={items}>{children}</ContextMenu>
+}
+
+/** What the user said. */
+export const Mine = memo(function Mine({ message, quoteId, quoted, latest, names, lang, clock, t, act, wait }) {
+  const { text } = message.content
+  return <div id={'m-' + message.id} className="pc-row gc-mine" data-role="user" data-latest={latest || undefined}>
+    <Bubble {...{ message, t, act }}><article className="pc-user">
+      {quoteId && <Quoted quote={{ id: quoteId, message: quoted }} {...{ t, act }} />}
+      {text && <div className="pc-user-text"><SentText text={text} lang={lang} draw={text => <Words {...{ text, names }} />} /></div>}
+      <Attached message={message} /></article></Bubble>
+    <div className="gc-under"><span className="gc-acts"><time className="pc-message-time" dateTime={new Date(message.createdAt).toISOString()}>{timeAgo(clock, message.createdAt)}</time>
+      {text && <Small icon="copy" label={t.copy} onClick={() => act.copy(text)} />}</span><Reads {...{ message, t, act, wait }} /></div></div>
+})
+
+/** The work a message set off: one quiet line that opens the conversation it is done in. */
+function Job({ work, t, act }) {
+  const { state, done, total, title, attention } = work
+  const held = Boolean(attention?.held)
+  const words = held ? t.work.held : state === 'waiting' ? t.waitingFor(act.nameOf(work.waitingFor)) : state === 'running' && total ? `${done}/${total}` : t.work[state]
+  const inside = <><Icon name={state === 'done' ? 'check' : state === 'failed' || held ? 'alert' : 'folder'} size={14} /><span>{title}</span><small>{words}</small></>
+  const tone = state === 'failed' ? 'error' : held ? 'warning' : undefined
+  if (!work.sessionId) return <span className="gc-job" data-tone={tone}>{inside}</span>
+  return <button type="button" className="gc-job" data-tone={tone} aria-label={t.openWork(`${title}，${words}`)} onClick={() => act.openWork(work)}>{inside}<Icon name="chevronRight" size={12} /></button>
+}
+
+/** What a partner said, or the place where it is saying it. */
+export const Line = memo(function Line({ by, message, typing, from, first, quoteId, quoted, work, plugins, t, act, wait }) {
+  const node = useRef(null)
+  // The face of whoever answers travels from under the message to its own line.
+  useLayoutEffect(() => {
+    if (!from || still()) return
+    const face = node.current.querySelector('.dshp-assistant-avatar'), start = document.querySelector(`[data-read="${CSS.escape(from + ':' + by)}"]`)?.getBoundingClientRect(), end = face?.getBoundingClientRect()
+    if (!start?.width || !end) return
+    face.animate([{ transform: `translate(${start.x + start.width / 2 - end.x - end.width / 2}px,${start.y + start.height / 2 - end.y - end.height / 2}px) scale(${start.width / end.width})` }, { transform: 'none' }], FLIGHT)
+    node.current.querySelector('.gc-body').animate([{ opacity: 0 }, { opacity: 0, offset: .5 }, { opacity: 1 }], { duration: 360 })
+  }, [])
+  const name = act.nameOf(by, message)
+  const { rows, failed } = message ? readersOf(message) : { failed: [] }
+  const bubble = <article className="gc-bubble" data-typing={typing}>
+    {quoteId && <Quoted quote={{ id: quoteId, message: quoted }} {...{ t, act }} />}
+    {typing === 'later' ? <Tooltip label={t.laterWhy}><p className="gc-later" tabIndex={0}>{t.later}</p></Tooltip>
+      : typing ? <p className="gc-typing" role="status" aria-label={name + ' ' + t.typing}>{t.typing}<i /><i /><i /></p>
+      : <>{message.content.text && <div className="pc-assistant"><MarkdownText messageId={message.id} text={message.content.text} plugins={plugins} /></div>}<Attached message={message} /></>}
+  </article>
+  return <div ref={node} id={message && 'm-' + message.id} className="pc-row pc-side gc-line" data-role="assistant" data-first={first || undefined}>
+    {first ? <Tooltip label={t.mention(name)}><button type="button" className="gc-face" aria-label={t.mention(name)} onClick={() => act.mention(by)}><Face id={by} /></button></Tooltip> : <span className="pc-side-gap" />}
+    <div className="gc-body">{first && <span className="gc-name">{name}</span>}
+      {message ? <Bubble {...{ message, t, act }}>{bubble}</Bubble> : bubble}
+      {work.map(row => <Job key={row.id} work={row} {...{ t, act }} />)}
+      {failed.length > 0 && <Readers {...{ message, rows, t, act, wait }} align="start" trigger={<button type="button" className="gc-seen" data-failed=""><b>{t.failedBy(failed.map(read => act.nameOf(read.partnerId)))}</b></button>} />}
+    </div></div>
+}, (a, b) => Object.keys(b).every(key => key === 'work' ? a.work.length === b.work.length && a.work.every((row, index) => row === b.work[index]) : a[key] === b[key]))
