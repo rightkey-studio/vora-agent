@@ -95,6 +95,7 @@ test('a kept session is told only what is new, and asked again about what it rea
   await ask(request([first]))
   ;({ text } = last().sent[2])
   assert.match(text, /请回应下面这一条[\s\S]*第一句/)
+  assert.equal(last().refreshes, 2, 'what it is told of the group and of itself may have changed')
   assert.equal(engine.handles.length, 1)
 })
 
