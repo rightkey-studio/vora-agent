@@ -3602,7 +3602,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 做法：`node independent/desktop.mjs <已有的 runtime> <electron 的 dist> .build/<自己的目录>` 只读引擎、几秒生成一份应用。启动时设 `VORA_INDEPENDENT_HOME`、单独的 `HOME` 和 `CODEX_HOME`，加 `--remote-debugging-port` 和 `--use-mock-keychain`；数据目录不同，可以和正在用的应用同时开。改了界面后用 `buildClient` 覆盖应用里的 `apps/client` 再重启。
 - 注意：这种目录没有签名和更新配置，不能用来验证更新、公证和首次打开。页面里的 `location.reload()` 会被外壳拦下，要用调试协议的 `Page.reload`。
 
-## KB-377：`text-box: trim-both` 只能用在单独一段文字上
+## KB-378：`text-box: trim-both` 只能用在单独一段文字上
 
 - 适用：聊天气泡、任何会显示 Markdown 的容器。
 - 症状：第一段一换行，第二段就叠在它的末行上。只有一段的消息看不出来，用假数据测容易漏掉。
