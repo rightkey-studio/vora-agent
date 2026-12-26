@@ -20,6 +20,7 @@ const model = { ...chat, provider: 'example', model: 'model' }
 const owner = { ...chat, workspaceId: 'project' }
 const terminal = { ...owner, terminalId: 'pty' }
 const partner = { partnerId: 'p' }
+const group = { groupId: 'g' }
 const memoryEntry = { ...partner, filename: 'entry.md', expectedUpdatedAt: '2026-12-17T00:00:00Z' }
 const examples = {
   ...workspace, ...automation, ...contentExamples, ...workbenchExamples, ...winAigcExamples, ...skillMapExamples, ...canvasExamples, ...pluginExamples, ...appearanceExamples, ...executionExamples,
@@ -75,6 +76,15 @@ const examples = {
   'partners/avatar/upload': { ...partner, expectedVersion: 1, data: 'Zm8=', mediaType: 'image/png' },
   'partners/memory/update': { ...memoryEntry, body: '更新' },
   'partners/memory/remove': memoryEntry,
+  'groups/list': {}, 'groups/create': { members: ['a', 'b'], answers: 'one', answererId: 'a' },
+  'groups/open': group, 'groups/events': { ...group, cursor: { seq: 0, epoch: 'e' } },
+  'groups/send': { ...group, clientId: 'a', text: '@周明澈 看一下', quote: { messageId: 'm' } },
+  'groups/stop': group, 'groups/continue': group, 'groups/work/stop': { ...group, workId: 'w' },
+  'groups/update': { ...group, waitMinutes: 2, maxSpeakers: 3, projectId: null }, 'groups/delete': group,
+  'groups/avatar': group, 'groups/avatar/upload': { ...group, data: 'Zm8=', mediaType: 'image/png' },
+  'groups/read/wrong': { ...group, messageId: 'm', partnerId: 'p', wrong: true },
+  'groups/search': { ...group, kind: 'image' }, 'groups/around': { ...group, messageId: 'm' },
+  'groups/attachment': { ...group, id: 'a'.repeat(64), mediaType: 'image/png' }, 'groups/file': { ...group, id: 'a'.repeat(64) },
   'partners/user': {},
   'partners/user/set': { name: '昵称' },
   'partners/user/learned/enabled': { enabled: false },
@@ -178,6 +188,11 @@ test('conversation input keeps stored references separate from raw attachment by
   const payload = { ...chat, interactionId: 'question', answer: { answers: [{ id: 'q', selected: ['Label'], custom: 'Notes' }] } }
   validate('partners/respond', payload)
   assert.throws(() => validate('partners/respond', { ...payload, answer: { answers: [{ id: 'q', custom: {} }] } }))
+})
+
+test('a group takes only the settings it has and messages that say something', () => {
+  for (const patch of [{ answers: 'nobody' }, { waitMinutes: 3 }, { maxSpeakers: 0 }, { maxSpeakers: 9 }, { halt: null }]) assert.throws(() => validate('groups/update', { ...group, ...patch }), { code: 'invalid-argument' })
+  for (const patch of [{ text: ' ', quote: null }, { authorId: 'p' }, { files: [{ path: '/etc/passwd', name: 'passwd' }] }]) assert.throws(() => validate('groups/send', { ...group, clientId: 'a', ...patch }), { code: 'invalid-argument' })
 })
 
 test('model providers reject embedded credentials, reuse of reserved names and duplicate model IDs', () => {

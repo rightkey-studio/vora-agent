@@ -38,6 +38,63 @@ type Answer = { decision: 'allow' | 'reject' } | { answers: { id: string; select
 type Draft = Chat & { text: string; revision: number }
 type Task = { id: string; kind: 'dialogue' | 'project'; title: string; project: null | { name: string; path: string } }
 type Detail = Record<string, unknown>
+type GroupOf = { groupId: string }
+type GroupSettings = {
+  name: string
+  /** '' shows the members' faces, `icon:<name>:<hue>` a preset, `upload:<file>` the picture `groups/avatar` reads. */
+  avatar: string
+  /** Who answers a message that names nobody; with `one`, `answererId`. */
+  answers: 'all' | 'mentioned' | 'one'
+  answererId: string | null
+  waitMinutes: 0 | 1 | 2 | 5
+  maxSpeakers: number
+  projectId: string | null
+}
+type Group = GroupSettings & {
+  id: string
+  /** `asking`: the partners wait for the user to say whether they talk on; `stopped`: the user said no. */
+  halt: 'asking' | 'stopped' | null
+  members: { id: string; name: string; joinedAt: number; resting: boolean }[]
+  createdAt: number
+  updatedAt: number
+}
+/** `working` counts the work under way; `asking` is whether the user is waited for. */
+type GroupSummary = Group & { last: GroupMessage | null; working: number; asking: boolean }
+type GroupRead = {
+  messageId: string; partnerId: string; state: 'unread' | 'thinking' | 'chosen' | 'typing' | 'later' | 'done' | 'passed' | 'withdrawn' | 'failed'
+  /** Whether the user marked the decision as wrong. */
+  verdict: 'mine' | 'could' | 'no' | 'mentioned' | 'appointed' | 'fallback' | null; reason: string; late: boolean; wrong: boolean; updatedAt: number
+}
+type GroupMessage = {
+  id: string; groupId: string; seq: number; clientId: string
+  author: { kind: 'user' } | { kind: 'partner'; id: string; name: string } | { kind: 'host' }
+  /** A row of the host's says what happened in `kind`; a file of a partner's may be one on this computer, by its `path`. */
+  content: { text?: string; images?: { id: string; mediaType: Media; bytes: number; name: string }[]; files?: { id?: string; path?: string; name: string; bytes?: number }[]; links?: string[]; kind?: string }
+  mentions: string[]; answersId: string | null; quoteId: string | null; chained: boolean; createdAt: number
+  /** With the messages of `groups/open` and `groups/around`. */
+  reads?: GroupRead[]; work?: GroupWork[]
+}
+type GroupWork = {
+  id: string; groupId: string; partnerId: string; messageId: string; assignedBy: string | null; title: string
+  request: { brief: string; messageIds: string[] }; reportId: string | null
+  /** Where it is done: a project conversation, or the main session of the partner's chat. */
+  sessionId: string | null
+  state: 'pending' | 'running' | 'waiting' | 'done' | 'failed' | 'stopped'
+  done: number | null; total: number | null; now: string; waitingFor: string | null
+  result: { text: string; files?: { path: string; name: string }[] } | null
+  createdAt: number; updatedAt: number; endedAt: number | null
+}
+/** What a work's session asks the user; answered in the chat it names with `partners/respond`, `partners/plan/start` or `partners/queue/resume`. */
+type GroupAttention = { chatId: string; interactions: Detail[]; plan: { id: string; title: string; summary: string } | null; held: { reason: string | null } | null }
+type GroupPage = { messages: GroupMessage[]; hasMore: boolean }
+type GroupSnapshot = GroupPage & {
+  group: Group; work: (GroupWork & { attention: GroupAttention | null })[]; reporting: Detail[]
+  asking: { partners: string[]; count: number } | null; cursor: Cursor
+}
+type GroupEvent =
+  | { type: 'message'; message: GroupMessage } | { type: 'read'; read: GroupRead } | { type: 'work'; work: GroupWork }
+  | { type: 'attention'; workId: string; attention: GroupAttention | null } | { type: 'group'; group: Group }
+  | { type: 'reporting'; partnerId: string; reporting: Detail | null } | { type: 'deleted'; groupId: string }
 
 /** Operation to request and result tuple. Plugin-owned records retain their own fields. */
 export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCalls, WorkbenchCalls, WinAigcCalls, SkillMapCalls, CanvasCalls, ExecutionCalls, PluginCalls, AppearanceCalls {
@@ -135,6 +192,25 @@ export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCall
   'partners/engines/antigravity/disconnect': [Empty, Detail]
   'partners/engines/antigravity/restore': [Empty, Detail]
   'partners/engines/antigravity/own-config': [{ enabled: boolean }, Detail]
+  'groups/list': [Empty, { groups: GroupSummary[] }]
+  'groups/create': [Partial<GroupSettings> & { members: string[] }, Group]
+  /** With `beforeSeq`, an older page of messages; without, the group as it stands and where its events go on. */
+  'groups/open': [GroupOf & { beforeSeq?: number; limit?: number }, GroupSnapshot | GroupPage]
+  'groups/events': [GroupOf & { cursor: Cursor }, { reset: true } | { cursor: Cursor; events: { seq: number; event: GroupEvent }[] }]
+  /** Sent again with the same `clientId`, it answers with the first message and does nothing else. */
+  'groups/send': [GroupOf & Message & { clientId: string }, { message: GroupMessage }]
+  'groups/stop': [GroupOf, Empty]
+  'groups/continue': [GroupOf, Empty]
+  'groups/work/stop': [GroupOf & { workId: string }, { stopped: boolean }]
+  'groups/update': [GroupOf & Partial<GroupSettings> & { members?: string[] }, Group]
+  'groups/delete': [GroupOf, Empty]
+  'groups/avatar': [GroupOf, { data: string; mediaType: Media }]
+  'groups/avatar/upload': [GroupOf & { data: string; mediaType: Media }, Group]
+  'groups/read/wrong': [GroupOf & { messageId: string; partnerId: string; wrong: boolean }, GroupRead]
+  'groups/search': [GroupOf & { query?: string; kind?: 'text' | 'image' | 'video' | 'link' | 'file'; beforeSeq?: number; limit?: number }, GroupPage]
+  'groups/around': [GroupOf & { messageId: string }, { messages: GroupMessage[] }]
+  'groups/attachment': [GroupOf & { id: string; mediaType: Media }, { data: string }]
+  'groups/file': [GroupOf & { id: string }, { data: string }]
   'projects/list': [{ archived?: boolean }, Detail]
   'projects/create': [{ name: string; folders?: string[]; partners?: string[] }, Detail]
   'projects/update': [{ projectId: string; name?: string; folders?: string[]; partners?: string[]; pinned?: boolean; archived?: boolean }, Detail]
