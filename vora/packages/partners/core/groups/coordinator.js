@@ -274,7 +274,7 @@ export class GroupCoordinator {
       const { id: at } = known ? store.update(groupId, { members: [...known, ...fresh.map(member => member.id)] })
         : store.create({ name, members: [partnerId, ...fresh.map(member => member.id)], projectIds: projectId ? [projectId] : [] })
       const matter = known ? null : store.board.find(taskId)
-      if (matter && matter.closed === null && matter.groupId === null) store.board.update(taskId, { groupId: at, ...(matter.goal ? {} : { goal }) })
+      if (matter && matter.closed === null && matter.groupId === null) store.board.update(taskId, { groupId: at, ...(matter.goal ? {} : { goal }), ...(matter.projectId === null && projectId && { projectId }) })
       else if (!known) store.board.add({ title: name, goal, ownerId: partnerId, groupId: at, projectId, sessionId })
       const wanted = store.get(at).goal?.text || goal
       const group = store.get(at)
@@ -282,7 +282,7 @@ export class GroupCoordinator {
       const append = message => store.append(at, { clientId: `opened:${store.latestSeq(at) + 1}`, ...message }).message
       const rows = [append({ note: { kind: 'opened', by: face(partnerId), members: fresh.map(member => face(member.id)) } })]
       if (said.length) rows.push(append({ note: { kind: 'brief', said } }))
-      const text = [known ? '' : `完成标准：${wanted}`, [...fresh.map(member => `@${face(member.id).name} ${member.duty}`), own && `我来做：${own}`].filter(Boolean).join('\n')].filter(Boolean).join('\n\n')
+      const text = [known ? '' : `完成标准：${wanted}`, [...fresh.map(member => `@${face(member.id).name} ${member.duty}`), own && `我来做：${own}`].filter(Boolean).join('\n\n')].filter(Boolean).join('\n\n')
       const first = append({ authorId: partnerId, text })
       return {
         id: at, messages: [...rows, first], reads: this.name(group, first),

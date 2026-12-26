@@ -90,7 +90,7 @@ test('once: the group is opened with the goal, who does what and only what the u
   assert.deepEqual([brief.author.kind, brief.content.kind, brief.content.said.map(row => row.text)], ['host', 'brief', ['登录今天测完，重点看手机号登录']])
   assert.doesNotMatch(JSON.stringify(store.page(groupId)), /体检/, 'nothing else of the chat goes into the group')
   assert.equal(first.author.id, lin)
-  assert.equal(first.content.text, `完成标准：${LOGIN.goal}\n\n@周明澈 写登录用例\n@小满 等用例出来后执行`)
+  assert.equal(first.content.text, `完成标准：${LOGIN.goal}\n\n@周明澈 写登录用例\n\n@小满 等用例出来后执行`)
   assert.deepEqual(first.reads.map(read => [read.partnerId, read.verdict]), [[ming, 'mentioned'], [man, 'mentioned']])
   assert.equal(voices().length, 2, 'both begin to answer')
   const { ownerId, assignedBy, sessionId, goal } = board.ofGroup(groupId)
@@ -388,4 +388,48 @@ test('after a no, a word in the group is the user\'s as well, another partner\'s
   await begin(null)
   assert.equal((await ask()).waiting, true)
   assert.equal(registry.get(lin).canOpenGroups, false)
+})
+
+test('without a word of it, it is the project of the conversation or of the task', async t => {
+  const { registry, store, board, conductor, opening, call, of, lin } = await setup(t, { allowed: true })
+  const [shop, blog] = ['商城', '博客'].map(name => registry.createProject({ name, partners: [lin] }).id)
+  const talk = registry.createTask({ kind: 'project', projectId: shop, route })
+  registry.assignTask(talk.id, lin)
+  await conductor.send(talk.id, { text: '登录今天测完' })
+  await settled()
+  await call(of(talk.id), 'group_open', LOGIN)
+  assert.deepEqual(store.get(board.led(lin)[0].groupId).projectIds, [shop])
+  const matter = (projectId, title) => board.add({ title, goal: title, ownerId: lin, projectId })
+  for (const [projectId, named, expected] of [[blog, '', blog], [null, '博客', blog]]) {
+    const task = matter(projectId, `发文章${named}`)
+    opening.use({ partnerId: lin, sessionId: conductor.sessionIdOf(lin), onTask: task.id }, { ...LOGIN, name: task.title, goal: task.title, ...(named && { project: named }) })
+    const { groupId, projectId: at } = board.get(task.id)
+    assert.deepEqual([store.get(groupId).projectIds, at], [[expected], expected])
+  }
+})
+
+test('the group belongs to the project of the matter: the one named, or the only one there is when the user spoke of it', async t => {
+  const { registry, store, ask, lin, man, board, main, of } = await setup(t, { allowed: true, words: ['商城的登录今天测完'] })
+  const tool = () => of(main).spec.tools().find(row => row.name === 'group_open')
+  const projects = async (name, args = {}) => { await ask({ name, goal: name, quotes: ['商城的登录'], new_matter: true, ...args }); return store.get(board.led(lin)[0].groupId).projectIds }
+  assert.equal('project' in tool().parameters.properties, false)
+  assert.deepEqual(await projects('没有项目'), [])
+  const shop = registry.createProject({ name: '商 城', partners: [lin] }).id
+  registry.createProject({ name: '后台', partners: [man] })
+  assert.deepEqual([await projects('说到了'), board.led(lin)[0].projectId], [[shop], shop])
+  const blog = registry.createProject({ name: 'Blog', partners: [lin] }).id
+  assert.match(tool().parameters.properties.project.description, /「商 城」、「Blog」/)
+  assert.deepEqual(await projects('有两个'), [], 'which of them is for the partner to say')
+  assert.deepEqual(await projects('点了名', { project: 'blog' }), [blog])
+  await assert.rejects(ask({ name: '别人的', goal: '别人的', new_matter: true, project: '后台' }), { code: 'no-project' })
+  registry.setPartnerProject(lin, shop, false)
+  assert.deepEqual(await projects('没说到'), [], 'the only one, and the user spoke of another')
+})
+
+test('a project the partner chose is still the one when the user says yes', async t => {
+  const { registry, store, opening, ask, lin } = await setup(t)
+  const shop = registry.createProject({ name: '商城', partners: [lin] }).id
+  await ask({ project: '商城' })
+  const { groupId } = opening.answer(opening.requestsOf(lin)[0].id, 'once')
+  assert.deepEqual(store.get(groupId).projectIds, [shop])
 })
