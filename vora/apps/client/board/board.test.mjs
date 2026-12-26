@@ -1,7 +1,8 @@
 /** What the board shows, where a card may go, and that nothing the user does is sent twice. */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { COLUMNS, actionsOf, allowedFor, applyEvent, columnsOf, facesOf, guess, lineOf, moveOf, placeBefore } from './state.mjs'
+import { withTask } from './begin.mjs'
+import { COLUMNS, actionsOf, allowedFor, applyEvent, beginOf, columnsOf, facesOf, guess, lineOf, moveOf, placeBefore } from './state.mjs'
 import { boardSession } from './session.mjs'
 import { strings } from '../locale.mjs'
 
@@ -41,7 +42,8 @@ test('a card goes only where the move means something: starting it, or accepting
   // Nobody puts a task under way, back among those that wait, or among those done, by hand.
   assert.deepEqual(allowed('doing'), ['doing'])
   assert.deepEqual(allowed('done'), [])
-  assert.deepEqual(allowed('todo', { owner: me }), ['todo'], 'the user\'s own is ticked')
+  assert.deepEqual(allowed('todo', { owner: me }), ['todo', 'done'], 'the user\'s own is not started, only finished')
+  assert.equal(moveOf(task('a', 'todo', { owner: me }), 'done'), 'finish')
   assert.deepEqual(allowed('todo', { owner: null }), ['doing', 'todo'], 'with nobody\'s name on it Vora takes it')
   for (const kind of ['request', 'approval', 'question', 'plan', 'held', 'talked', 'returns', 'interrupted']) assert.deepEqual(allowed('confirm', { ask: ask(kind) }), ['confirm'], kind + ' is answered in the conversation')
   assert.deepEqual(allowed('confirm', { ask: ask('review', { taskId: 'part' }) }), ['confirm'], 'accepting a part does not accept the whole')
@@ -152,4 +154,17 @@ test('the board is read again after the Host was away, and says while it cannot 
   emit({ type: 'host.status', state: 'ready', generation: 2 })
   await settle()
   assert.equal(view().tasks.size, 2)
+})
+
+test('a plan goes out as the user left it, with every row and who does it', () => {
+  assert.deepEqual(beginOf([{ id: '1', title: '甲', goal: '', owner: lin, on: true }, { id: '2', title: '乙', goal: '', owner: me, on: false }, { id: '3', title: '丙', goal: '', owner: null, on: true }]),
+    [{ id: '1', on: true, owner: { kind: 'partner', id: 'lin' } }, { id: '2', on: false, owner: me }, { id: '3', on: true, owner: null }])
+})
+
+test('a task written into the composer keeps what the user typed, and takes the place of one that was not begun', () => {
+  const before = { taskId: 'a', title: '甲', text: '做这件任务：「甲」' }
+  assert.equal(withTask('', null, '做这件任务：「乙」'), '做这件任务：「乙」')
+  assert.equal(withTask('先看这个', null, '做这件任务：「乙」'), '先看这个\n\n做这件任务：「乙」')
+  assert.equal(withTask(before.text, before, '做这件任务：「乙」'), '做这件任务：「乙」')
+  assert.equal(withTask(before.text + ' 今天要', before, '做这件任务：「乙」'), '今天要\n\n做这件任务：「乙」')
 })

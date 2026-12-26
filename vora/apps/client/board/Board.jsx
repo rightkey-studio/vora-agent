@@ -57,7 +57,7 @@ function GoalDialog({ task, t, save, close }) {
 
 /** What the user asks of a task. Each is shown at once and taken back with the reason when the Host refuses. */
 function useActions({ t, notify, openChat }) {
-  const failed = error => notify(error.code === 'already-started' ? t.started : t.actionFailed)
+  const failed = error => notify(t.refused[error.code] ?? t.actionFailed)
   const [dialog, setDialog] = useState(null)
   const go = (op, task, change, more) => board.act(op, { taskId: task.id, ...more }, change).catch(error => { failed(error) })
   const close = () => setDialog(null)
@@ -110,7 +110,7 @@ function Columns({ t, shell, notify, chat, openChat, layout }) {
   useGlide(root, [tasks, drag?.to, projectId, query, open, all, showDone, noting, layout])
   useLayoutEffect(() => { if (room.current) room.current.scrollTop = view.scroll }, [view.ready])
   // The conversation in sight belongs to the task it was opened for, or to the one whose group it is.
-  const current = view.last?.chat === chat ? view.last.taskId : [...tasks.values()].find(task => task.groupId && 'group:' + task.groupId === chat)?.id
+  const current = view.last && view.last.chat === chat ? view.last.taskId : [...tasks.values()].find(task => task.groupId && 'group:' + task.groupId === chat)?.id
   if (!view.ready) return view.failed && <p className="tb-none" role="alert">{t.failed}</p>
   const total = COLUMNS.reduce((sum, column) => sum + columns[column].length, 0)
   if (!total && query.trim()) return <p className="tb-none">{t.noMatch}</p>

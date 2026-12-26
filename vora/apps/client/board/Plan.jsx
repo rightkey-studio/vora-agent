@@ -25,7 +25,7 @@ export function PlanCard({ plan, t, request, report, notify }) {
     try {
       const answer = await request(op, { planId: plan.id, ...payload })
       // The card goes with the event that says so; until then it stays as pressed.
-      if (answer?.started) notify(t.begun(answer.started))
+      if (answer?.started) notify(answer.failed.length ? t.notBegun(answer.failed.length) : t.begun(answer.started.length))
     } catch (error) {
       asked.current = false
       setBusy('')

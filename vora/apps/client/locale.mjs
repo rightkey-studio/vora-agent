@@ -6,13 +6,13 @@ export const strings = {
     groups: '群聊', createGroup: '新建群聊', wantsYou: '等你', nothingSaid: '还没有消息', showMore: count => `再显示 ${count} 项`, showFewer: '收起', groupTasks: (name, count) => `${name}交办的 ${count} 个会话`,
     board: {
       columns: { confirm: '等你确认', doing: '正在执行', todo: '计划待办', done: '已完成' }, colon: '：', comma: '、', me: '我', nobody: '未指定', all: '所有项目', project: '选择项目', search: '搜索', searchTasks: '搜索任务', noMatch: '没有找到匹配的任务',
-      empty: '还没有任务，在对话里派出去的事会显示在这里', failed: '任务没有读出来，正在重试', actionFailed: '操作未完成，请重试', started: '已经开工，不能再换负责人', add: '记一件事', addFailed: '没有记下来，请重试',
+      empty: '还没有任务，在对话里派出去的事会显示在这里', failed: '任务没有读出来，正在重试', actionFailed: '操作未完成，请重试', refused: { 'already-started': '已经开工，不能再换负责人', 'task-busy': '还在做，停下来以后再处理', 'partner-unavailable': '伙伴已暂停，恢复后再开工', 'model-unavailable': '还没有可用的模型，先在对话里选一个' }, add: '记一件事', addFailed: '没有记下来，请重试',
       parts: (done, total) => `小任务，完成 ${done} 件，共 ${total} 件`, more: title => '更多：' + title, bug: 'Bug', dropped: '不做', lead: '看板为主', openWindow: '小窗打开', due: { today: '今天', tomorrow: '明天', by: date => date + ' 前', late: date => date + ' 已过期' },
       actions: { start: '开始', finish: '完成', accept: '通过', assign: '换负责人', goal: '改完成标准…', up: '上移', down: '下移', drop: '不做', reopen: '重新打开', delete: '删除' }, droppedNow: '已移到「已完成」',
       goalTitle: '完成标准', goalHint: '做到什么算完', save: '保存', cancel: '取消', deleteSure: title => `删除「${title}」？`, deleteWarning: '删除后不能恢复，它的对话保留。',
       now: { working: '正在做', queued: '排队中', concluding: '正在写结论', waiting: name => name ? '在等' + name : '在等别的伙伴', reviewing: name => name ? name + '在看' : '等派活的伙伴看', returned: count => `第 ${count} 次退回，正在改` },
       asks: { request: '想拉群', approval: '要你批准', question: '有事问你', plan: '计划等你看', held: '停住了', talked: '聊了很久，要不要继续', review: '做完了', interrupted: '没做完', returns: count => `退回 ${count} 次还没修好` },
-      begins: title => '发出后开工：' + title, detach: '移除', plan: '今天的计划', begin: '开始', fold: '收起', whoDoes: name => `由${name}做，点击更换`, candidate: '还没定', begun: count => `已开始 ${count} 件`,
+      begins: title => '发出后开工：' + title, detach: '移除', plan: '今天的计划', begin: '开始', fold: '收起', whoDoes: name => `由${name}做，点击更换`, candidate: '还没定', begun: count => `已开始 ${count} 件`, notBegun: count => `${count} 件没有开工，请到看板里重试`,
     },
     group: {
       messages: '群聊消息', search: '搜索聊天记录', settings: '群设置', workspace: '打开工作区', connecting: '正在连接', offline: '连接中断，正在恢复', failed: '操作未完成，请重试', unreadable: '群聊没有读到，正在重试',
@@ -76,13 +76,13 @@ export const strings = {
     groups: 'Groups', createGroup: 'New group', wantsYou: 'Needs you', nothingSaid: 'No messages yet', showMore: count => `Show ${count} more`, showFewer: 'Show fewer', groupTasks: (name, count) => `${count} chats handed out by ${name}`,
     board: {
       columns: { confirm: 'Needs you', doing: 'In progress', todo: 'To do', done: 'Done' }, colon: ': ', comma: ', ', me: 'Me', nobody: 'Unassigned', all: 'All projects', project: 'Choose a project', search: 'Search', searchTasks: 'Search tasks', noMatch: 'No matching tasks',
-      empty: 'No tasks yet. Work you hand out in a chat shows up here.', failed: 'Could not load the tasks, retrying', actionFailed: 'That did not go through. Try again.', started: 'It has started, so it stays with its partner', add: 'Note a task', addFailed: 'Not saved. Try again.',
+      empty: 'No tasks yet. Work you hand out in a chat shows up here.', failed: 'Could not load the tasks, retrying', actionFailed: 'That did not go through. Try again.', refused: { 'already-started': 'It has started, so it stays with its partner', 'task-busy': 'Still in progress. Try again once it stops.', 'partner-unavailable': 'The partner is paused. Resume it first.', 'model-unavailable': 'No model is available. Choose one in the conversation first.' }, add: 'Note a task', addFailed: 'Not saved. Try again.',
       parts: (done, total) => `Parts, ${done} of ${total} done`, more: title => 'More: ' + title, bug: 'Bug', dropped: 'Dropped', lead: 'Board first', openWindow: 'Open in a small window', due: { today: 'Today', tomorrow: 'Tomorrow', by: date => 'By ' + date, late: date => 'Overdue since ' + date },
       actions: { start: 'Start', finish: 'Done', accept: 'Accept', assign: 'Assign to', goal: 'Edit goal…', up: 'Move up', down: 'Move down', drop: 'Drop', reopen: 'Reopen', delete: 'Delete' }, droppedNow: 'Moved to Done',
       goalTitle: 'Goal', goalHint: 'When is it done?', save: 'Save', cancel: 'Cancel', deleteSure: title => `Delete “${title}”?`, deleteWarning: 'This cannot be undone. Its chat stays.',
       now: { working: 'In progress', queued: 'In line', concluding: 'Writing the conclusion', waiting: name => 'Waiting for ' + (name || 'another partner'), reviewing: name => (name || 'A partner') + ' is checking', returned: count => `Sent back ${count} times, fixing` },
       asks: { request: 'Wants to open a group', approval: 'Needs approval', question: 'Has a question', plan: 'Plan to review', held: 'On hold', talked: 'Long talk, go on?', review: 'Finished', interrupted: 'Not finished', returns: count => `Sent back ${count} times, not fixed` },
-      begins: title => 'Starts when sent: ' + title, detach: 'Remove', plan: 'Plan for today', begin: 'Start', fold: 'Dismiss', whoDoes: name => `Done by ${name}, press to change`, candidate: 'Not decided', begun: count => `${count} started`,
+      begins: title => 'Starts when sent: ' + title, detach: 'Remove', plan: 'Plan for today', begin: 'Start', fold: 'Dismiss', whoDoes: name => `Done by ${name}, press to change`, candidate: 'Not decided', begun: count => `${count} started`, notBegun: count => `${count} did not start. Try again on the board.`,
     },
     group: {
       messages: 'Group messages', search: 'Search messages', settings: 'Group settings', workspace: 'Open workspace', connecting: 'Connecting', offline: 'Connection lost, reconnecting', failed: 'Something went wrong. Please try again.', unreadable: 'Could not load the group, retrying',

@@ -29,7 +29,7 @@ export function ownerItems({ crew, owner, t, onChoose }) {
     const checked = next.kind === owner?.kind && next.id === owner.id
     return { id: 'owner-' + (next.id ?? 'me'), label, note, checked, icon: <span className="tb-item-face"><Owner owner={next} t={t} /></span>, onSelect: () => { if (!checked) onChoose(next) } }
   }
-  return [choice({ kind: 'user' }, t.me), ...[...crew.values()].filter(row => row.kind === 'partner' && !row.hidden).map(row => choice({ kind: 'partner', id: row.id }, row.name, jobLine(row)))]
+  return [choice({ kind: 'user' }, t.me), ...[...crew.values()].filter(row => !row.hidden).map(row => choice({ kind: 'partner', id: row.id }, row.name, jobLine(row)))]
 }
 
 const Bug = ({ t, size = 14 }) => <Icon name="bug" size={size} role="img" aria-hidden={undefined} aria-label={t.bug} />

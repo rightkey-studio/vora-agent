@@ -16,7 +16,7 @@ export function applyEvent(tasks, event) {
   return next
 }
 
-const ahead = (a, b) => a.position - b.position || b.createdAt - a.createdAt
+const ahead = (a, b) => a.position - b.position || a.createdAt - b.createdAt
 const later = (a, b) => (b.closedAt ?? b.updatedAt) - (a.closedAt ?? a.updatedAt)
 
 /** Every task a task stands among, on show or not, first to last. */
@@ -58,9 +58,9 @@ export function actionsOf(task) {
   ]
 }
 
-/** What dropping a card in another column does: starting it, or accepting it. Every other column follows from the work alone. */
+/** What dropping a card in another column does: starting it, accepting it, or for the user's own, finishing it. Every other column follows from the work alone. */
 export function moveOf(task, column) {
-  const move = { doing: 'start', done: 'accept' }[column]
+  const move = { doing: 'start', done: isMine(task) ? 'finish' : 'accept' }[column]
   return column !== task.column && move && actionsOf(task).includes(move) ? move : null
 }
 

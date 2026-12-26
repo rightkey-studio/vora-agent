@@ -2,7 +2,6 @@ import { readAppearance, useAppearance } from './appearance/index.jsx'
 import { GeneralProvider, generalSettings } from './general/index.jsx'
 /** Independent desktop shell. Product registrations own their page lifetime, never the global navigation. */
 import { Board } from './board/Board.jsx'
-import { board } from './board/store.mjs'
 import { WinAigc } from './win-aigc/index.jsx'
 import { SkillMap } from './skill-map/index.jsx'
 import { AccountButton, Login } from './account/index.jsx'
@@ -547,16 +546,10 @@ function Shell() {
     if (small && spot === 'side') expand()
     else setPanel(true)
   }
-  /** Vora's own conversation: the one in sight, else today's last, else a new one. */
+  /** Vora, the default partner, is who the board's own button talks to. */
   async function openVora() {
-    const own = !groupId && context.chatId && !context.partner && !context.projectId
-    const today = new Date().setHours(0, 0, 0, 0)
-    const last = own ? null : (await request('tasks/list', {}).catch(() => ({ tasks: [] }))).tasks.find(task => !task.project && !task.partner && task.updatedAt >= today)
-    if (own || last) return openFromBoard(own ? context.chatId : last.id)
-    enterGroup(null)
-    setTarget({ renew: true })
-    if (small && spot === 'side') expand()
-    else setPanel(true)
+    const { partners } = await request('partners/list', {}).catch(() => ({ partners: [] }))
+    openFromBoard((partners.find(row => row.kind === 'default') ?? partners[0])?.id ?? context.chatId)
   }
   /** The conversation takes the page, with the board beside it where there is room. */
   function leaveBoard() {
