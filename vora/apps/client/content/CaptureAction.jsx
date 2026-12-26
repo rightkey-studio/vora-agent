@@ -3,7 +3,7 @@ import React, { useState } from 'react'
 import { call } from './request.mjs'
 
 const labels = {
-  zh: ['转入任务', '请选择空间', '请先在「任务」里创建空间', '已转入任务', '投递失败，请重试', '取消'],
+  zh: ['转入任务', '请选择空间', '请先在「任务看板」里创建空间', '已转入任务', '投递失败，请重试', '取消'],
   en: ['Send to tasks', 'Choose a space', 'Create a space in Tasks first', 'Sent to tasks', 'Delivery failed. Retry.', 'Cancel'],
 }
 

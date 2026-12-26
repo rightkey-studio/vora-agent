@@ -73,12 +73,12 @@ ensureWorkbenchRoot(); const { db } = resolveWorkbenchPaths(); new WorkbenchStor
     const after = listing(directory).filter((file) => !(probed && file.endsWith('-shm'))).map((file) => [file, digest(join(directory, file))])
     assert.deepEqual(after, before, `${name}: files unchanged`)
   }
-  refuse('legacy-organizer', (path) => copyFileSync(legacy, path), /不是「任务」的数据库/)
+  refuse('legacy-organizer', (path) => copyFileSync(legacy, path), /不是「任务看板」的数据库/)
   refuse('foreign-rollback', (path) => {
     const db = new DatabaseSync(path)
     db.exec('CREATE TABLE notes (body TEXT); INSERT INTO notes VALUES (\'x\')')
     db.close()
-  }, /不是「任务」的数据库/)
+  }, /不是「任务看板」的数据库/)
   const pendingWal = (statements) => (path) => {
     const db = new DatabaseSync(path)
     db.exec(`PRAGMA journal_mode = WAL; PRAGMA wal_autocheckpoint = 0; ${statements}`)
@@ -91,12 +91,12 @@ ensureWorkbenchRoot(); const { db } = resolveWorkbenchPaths(); new WorkbenchStor
     rmSync(`${path}.copy`)
     rmSync(`${path}.copy-wal`)
   }
-  refuse('foreign-wal-pending', pendingWal("CREATE TABLE notes (body TEXT); INSERT INTO notes VALUES ('x')"), /不是「任务」的数据库/, { probed: true })
+  refuse('foreign-wal-pending', pendingWal("CREATE TABLE notes (body TEXT); INSERT INTO notes VALUES ('x')"), /不是「任务看板」的数据库/, { probed: true })
   refuse('legacy-wal-pending', (path) => {
     copyFileSync(legacy, path)
     pendingWal("INSERT INTO items VALUES ('pending')")(path)
     assert.ok(lstatSync(`${path}-wal`).size > 0)
-  }, /不是「任务」的数据库/)
+  }, /不是「任务看板」的数据库/)
   refuse('newer-version', (path) => {
     new WorkbenchStore(path).close()
     const db = new DatabaseSync(path)
@@ -107,8 +107,8 @@ ensureWorkbenchRoot(); const { db } = resolveWorkbenchPaths(); new WorkbenchStor
     const db = new DatabaseSync(path)
     db.exec('PRAGMA application_id = 42')
     db.close()
-  }, /不是「任务」的数据库/)
-  refuse('not-sqlite', (path) => writeFileSync(path, 'just text, not a database at all '.repeat(10)), /不是「任务」的数据库/)
+  }, /不是「任务看板」的数据库/)
+  refuse('not-sqlite', (path) => writeFileSync(path, 'just text, not a database at all '.repeat(10)), /不是「任务看板」的数据库/)
   refuse('symlink', (path) => {
     copyFileSync(legacy, `${path}.target`)
     symlinkSync(`${path}.target`, path)

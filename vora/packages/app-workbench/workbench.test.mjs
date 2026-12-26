@@ -123,7 +123,7 @@ test('registers and withdraws engine-neutral capabilities and enforces tool turn
   }
   const app = createWorkbenchApp({ pluginsRoot, capabilities })
   try {
-    assert.equal(registered.owner, '任务')
+    assert.equal(registered.owner, '任务看板')
     assert.equal(registered.bundle.tools.length, 31)
     assert.deepEqual(registered.bundle.skills, [ORGANIZER_SKILL_DIRECTORY])
     assert.equal(existsSync(join(ORGANIZER_SKILL_DIRECTORY, 'SKILL.md')), true)

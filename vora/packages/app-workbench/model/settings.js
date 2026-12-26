@@ -54,7 +54,7 @@ export function getSettings(wb) {
 export function updateSettings(wb, input, actorValue) {
   closedObject(input, ['expectedVersion', 'patch'], 'updateSettings')
   const actor = wb.actor(actorValue)
-  authorize(actor, 'quoted', '修改「任务」的设置')
+  authorize(actor, 'quoted', '修改「任务看板」的设置')
   const patch = Object.fromEntries(Object.entries(patchObject(input.patch, Object.keys(DEFAULT_SETTINGS))).map(([key, value]) => [key, validateSetting(key, value)]))
   const expectedVersion = version(input.expectedVersion)
   const now = wb.now()

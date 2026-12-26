@@ -153,7 +153,7 @@ function reject(message) {
   throw error
 }
 
-const MISSING_DEFINITION_GUIDE = '现有词条以 organizer_list_definitions 读回的为准，不要换用近义词。缺了先向用户提议；用户本轮明确要求新建时，用对应的 organizer_create_* 工具并在 quote 里附上原话，用户也可以在「任务」页顶栏的「自定义」里自己建。'
+const MISSING_DEFINITION_GUIDE = '现有词条以 organizer_list_definitions 读回的为准，不要换用近义词。缺了先向用户提议；用户本轮明确要求新建时，用对应的 organizer_create_* 工具并在 quote 里附上原话，用户也可以在「任务看板」页顶栏的「自定义」里自己建。'
 
 function toolError(error) {
   if (!(error instanceof WorkbenchError)) return error
@@ -200,7 +200,7 @@ function verifiedQuote(messages, quote) {
 // write, authorize writes; tool results, plugin notices and earlier turns never do.
 function writeActor(call, name, { quote, reason } = {}) {
   const messages = call.turn.inputs.filter((input) => input.grants.todo).map((input) => input.text)
-  if (messages.length === 0) reject('这一轮没有「任务」应用的写入授权：既没有用户在本轮直接说的话，也没有经验证且关联有效的语音请求。请核对请求的目的地与关联关系；个人记忆用你自己的记忆工具 memory_write 记下，不要让用户补说关键词。')
+  if (messages.length === 0) reject('这一轮没有「任务看板」应用的写入授权：既没有用户在本轮直接说的话，也没有经验证且关联有效的语音请求。请核对请求的目的地与关联关系；个人记忆用你自己的记忆工具 memory_write 记下，不要让用户补说关键词。')
   return {
     kind: 'assistant',
     ref: 'assistant',
@@ -250,7 +250,7 @@ function checklistInput(args) {
 export function createAssistantTools(workbench) {
   const write = (call, name, options) => writeActor(call, name, options)
   return [
-    tool('organizer_list_definitions', '读取「任务」应用当前的空间、类型（含自定义字段）、结局、标签、执行者、设置（周期、一天的分界等，及修改时要带的 settingsVersion）和未结束的项目。写入前先读，只使用这里已有的 ID 和词条；回答设置以这里读回的为准。', {}, [], () => {
+    tool('organizer_list_definitions', '读取「任务看板」应用当前的空间、类型（含自定义字段）、结局、标签、执行者、设置（周期、一天的分界等，及修改时要带的 settingsVersion）和未结束的项目。写入前先读，只使用这里已有的 ID 和词条；回答设置以这里读回的为准。', {}, [], () => {
       const { settings, version: settingsVersion } = workbench.getSettings()
       return { ...workbench.listDefinitions(), settings, settingsVersion, projects: workbench.listProjects({}).projects }
     }),
@@ -338,7 +338,7 @@ export function createAssistantTools(workbench) {
       if (args.patch !== undefined) return workbench.updateSpace(pick(args, ['spaceId', 'expectedVersion', 'patch']), actor)
       return workbench.setSpaceArchived(pick(args, ['spaceId', 'expectedVersion', 'archived']), actor)
     }),
-    tool('organizer_update_settings', '修改「任务」应用的设置。只在用户本轮明确要求时调用，quote 填原话；expectedVersion 用 organizer_list_definitions 返回的 settingsVersion。', {
+    tool('organizer_update_settings', '修改「任务看板」应用的设置。只在用户本轮明确要求时调用，quote 填原话；expectedVersion 用 organizer_list_definitions 返回的 settingsVersion。', {
       expectedVersion: { ...VERSION, description: 'organizer_list_definitions 返回的 settingsVersion' },
       patch: SETTINGS_PATCH,
       quote: QUOTE,
