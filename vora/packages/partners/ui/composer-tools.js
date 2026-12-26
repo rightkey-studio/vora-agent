@@ -38,7 +38,7 @@ const ENGINE_SWITCH_CONFIRM = 'engine-switch'
 // The permission modes by id (core/engine/permissions.js): the one a route naming none means, and the one that asks nothing.
 const ASK_FIRST = 'ask'
 const FULL_ACCESS = 'full'
-const PERMISSION_ICONS = Object.freeze({ ask: LockIcon, auto: ShieldIcon, full: ShieldAlertIcon })
+export const PERMISSION_ICONS = Object.freeze({ ask: LockIcon, auto: ShieldIcon, full: ShieldAlertIcon })
 const routeKey = (engine, provider, model) => JSON.stringify([engine, provider, model])
 const failureText = error => error?.message || String(error)
 export { engineName }
@@ -325,7 +325,9 @@ function ModelPicker({ model, provider, name, current, effort, details, catalog,
 // composer can say so for a moment; while it waits, the model name stays accented.
 // `picker: false` leaves the model out (a partner's own chat, whose models belong to the partner and are chosen in
 // its settings); only when it has none does `unavailable('choose')` stand in, since nothing can be sent then.
-export function ModelControls({ picker = true, unavailable, call, chatId, permission = true, onNotice, engineSwitch, modelChange, conversed, onSwitchRegistered, onOpenEngines, onModelReady, pickRequest, onSetup }) {
+// `onPermissions` hears `{ current, options, busy, choose }` whenever it changes and shows the choice in a place of its
+// own, so it is not drawn here; asking about full access stays here.
+export function ModelControls({ picker = true, onPermissions, unavailable, call, chatId, permission = true, onNotice, engineSwitch, modelChange, conversed, onSwitchRegistered, onOpenEngines, onModelReady, pickRequest, onSetup }) {
   const [state, setState] = useState({ phase: 'loading', chatId, view: null, catalog: null, picks: null, permissions: null })
   const [details, setDetails] = useState({})
   const described = useRef({ chatId: null, keys: new Set() })
@@ -388,6 +390,12 @@ export function ModelControls({ picker = true, unavailable, call, chatId, permis
     if (state.phase === 'ready' && !state.catalog.sources.some(source => source.models.length)) onSetup?.()
   }, [pickRequest])
 
+  // Full access is asked about every time it is entered (Cindy); any other mode is taken at once.
+  const choosePermission = value => (value === FULL_ACCESS ? setConfirmingFull(true) : permit(value))
+  useEffect(() => {
+    onPermissions?.(state.permissions && { ...state.permissions, busy: busy === 'permission', choose: choosePermission })
+  }, [state.permissions, busy, chatId])
+
   if (state.phase !== 'ready') return unavailable ? h('div', { className: 'pc-model-controls' }, unavailable(state.phase)) : null
   async function change(kind, payload) {
     setBusy(kind)
@@ -443,7 +451,7 @@ export function ModelControls({ picker = true, unavailable, call, chatId, permis
     }
     change(item.key === current ? 'effort' : 'model', routeOf(item, effort))
   }
-  const shownPermission = state.permissions?.options.length > 1 && (permission || state.permissions.current !== ASK_FIRST)
+  const shownPermission = !onPermissions && state.permissions?.options.length > 1 && (permission || state.permissions.current !== ASK_FIRST)
   return h('div', { className: 'pc-model-controls' },
     !sources.length ? unavailable('empty') : !picker ? (modelId ? null : unavailable('choose')) : h(ModelPicker, {
       model: modelId, provider, name: modelName || '选择模型', current, catalog: state.catalog, picks: state.picks, busy: busy === 'model' || busy === 'effort',
@@ -457,8 +465,7 @@ export function ModelControls({ picker = true, unavailable, call, chatId, permis
       label: '审批方式', variant: 'bar', value: state.permissions.current, busy: busy === 'permission',
       tone: state.permissions.current === FULL_ACCESS ? 'caution' : undefined,
       groups: [{ options: state.permissions.options.map(mode => ({ value: mode.id, label: mode.name, description: mode.description, icon: PERMISSION_ICONS[mode.id] })) }],
-      // Full access is asked about every time it is entered (Cindy); any other mode is taken at once.
-      onValueChange: value => (value === FULL_ACCESS ? setConfirmingFull(true) : permit(value)),
+      onValueChange: choosePermission,
     }) : null,
     h(Confirm, {
       open: confirmingFull, onOpenChange: open => { if (!open && busy !== 'permission') setConfirmingFull(false) }, busy: busy === 'permission',

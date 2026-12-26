@@ -44,7 +44,10 @@ export async function installOfflineModel(ctx, runtime) {
         yield { type: 'block-end', index: 0, block: { type: 'tool-call', id, name, arguments: encoded } }
       } else {
         if (input.includes('#慢')) await delay(30000, null, { signal })
-        const text = 'offline-ok'
+        // What the test wants said, after the time it takes to write it.
+        const wanted = input.startsWith('#说 ')
+        if (wanted) await delay(1500, null, { signal })
+        const text = wanted ? input.slice('#说 '.length) : 'offline-ok'
         yield { type: 'block-start', index: 0, blockType: 'text' }
         yield { type: 'text-delta', index: 0, text }
         yield { type: 'block-end', index: 0, block: { type: 'text', text } }

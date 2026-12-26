@@ -1,0 +1,88 @@
+/** What a partner's chat shows as a talk: bubbles, the work behind them, and keys that keep a bubble in its place. */
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { buildTimeline } from '../../../packages/partners/ui/timeline.js'
+import { foldLists } from '../conversation/step-list.mjs'
+import { bubblesOf, momentText, talkKeys, talkRows } from './rows.mjs'
+
+const MINUTE = 60_000
+let seq = 0
+const row = (role, content, more) => ({ id: 'm' + ++seq, seq, role, content, createdAt: seq * MINUTE, ...more })
+const user = (text, clientId) => row('user', { text }, { clientId })
+const said = text => row('assistant', { text })
+const call = (name, args = {}) => row('tool_use', { name, arguments: JSON.stringify(args) }, { toolUseId: 't' + seq })
+const result = use => row('tool_result', { text: 'ok' }, { toolUseId: use.toolUseId })
+const talk = (messages, more) => talkRows({ items: foldLists(buildTimeline(messages)), inputs: [], paused: false, sending: [], live: false, interactions: [], lang: 'zh', ...more })
+const kinds = ({ rows }) => rows.map(item => item.kind)
+
+test('a reply is a few bubbles; what belongs together and documents stay whole', () => {
+  assert.deepEqual(bubblesOf('好。\n\n我看看。'), ['好。', '我看看。'])
+  assert.deepEqual(bubblesOf('有三个：\n\n- 甲\n- 乙\n\n选哪个？'), ['有三个：\n\n- 甲\n- 乙', '选哪个？'])
+  assert.deepEqual(bubblesOf('看这里：\n\n```js\na\n\nb\n```\n\n完'), ['看这里：\n\n```js\na\n\nb\n```', '完'])
+  assert.deepEqual(bubblesOf('给你\n\n![图](/a.png)\n\n怎么样'), ['给你', '![图](/a.png)', '怎么样'])
+  const report = '# 报告\n\n第一段\n\n第二段'
+  assert.deepEqual(bubblesOf(report), [report])
+  const cited = '见 [文][1]\n\n第二段\n\n[1]: https://example.com'
+  assert.deepEqual(bubblesOf(cited), [cited])
+  const long = Array.from({ length: 9 }, (_, index) => '第' + index + '段').join('\n\n')
+  assert.equal(bubblesOf(long).length, 5)
+  assert.equal(bubblesOf(long).join('\n\n'), long, 'nothing is lost or moved')
+})
+
+test('work stands behind the reply that follows it and not in the talk', () => {
+  const use = call('read_file', { path: '/a' })
+  const { rows } = talk([user('看一下', 'c1'), use, result(use), said('看完了。\n\n没问题。')])
+  assert.deepEqual(rows.map(item => item.kind), ['time', 'mine', 'said', 'said'])
+  assert.deepEqual([rows[1].key, rows[1].state], ['c1', 'read'])
+  assert.equal(rows[2].work[0].steps.length, 1)
+  assert.equal(rows[2].work, rows[3].work, 'either bubble shows it')
+  assert.deepEqual(rows.map(item => item.id !== undefined), [false, true, true, false], 'one element per message')
+})
+
+test('work nobody spoke of can still be seen; mere thinking leaves nothing', () => {
+  const use = call('read_file', { path: '/a' })
+  assert.deepEqual(kinds(talk([user('看'), use, result(use)])), ['time', 'mine', 'work'])
+  assert.deepEqual(kinds(talk([user('看'), row('thinking', { text: '嗯' })])), ['time', 'mine'])
+})
+
+test('while the partner is at it the talk says only what kind of thing it does', () => {
+  const messages = [user('查一下'), call('web_search', { query: '天气' })]
+  const busy = talk(messages, { live: true })
+  assert.deepEqual(kinds(busy), ['time', 'mine'])
+  assert.equal(busy.use.icon, 'globe')
+  assert.match(busy.use.label, /天气/u)
+  assert.equal(busy.work.length, 1)
+  assert.equal(talk(messages).use, null)
+})
+
+test('a message on its way stands last; one that waits its turn does so elsewhere unless it failed', () => {
+  const inputs = [{ id: 'q1', clientId: 'c1', content: { text: '走着' }, departing: 'staging' }, { id: 'q2', clientId: 'c2', content: { text: '排着' } }]
+  const sending = [{ clientId: 'c3', at: 1, text: '刚发', quote: null, images: [], files: [], state: 'sending' }, { clientId: 'c4', at: 1, text: '要排', images: [], files: [], state: 'sending', queues: true }, { clientId: 'c5', at: 1, text: '没成', images: [], files: [], state: 'failed', queues: true }]
+  const shown = list => list.rows.filter(item => item.kind === 'mine').map(item => [item.content.text, item.state])
+  assert.deepEqual(shown(talk([], { inputs, sending, live: true })), [['走着', 'sent'], ['刚发', 'sending'], ['没成', 'failed']])
+  assert.deepEqual(shown(talk([], { inputs: [inputs[1]] })), [['排着', 'sent']], 'alone in an idle queue it is about to go')
+  assert.deepEqual(shown(talk([], { inputs: [inputs[1]], paused: true })), [])
+})
+
+test('the bubble that says typing becomes what is said next, also when asked twice', () => {
+  const keys = talkKeys()
+  const wait = { work: [], use: null }
+  const place = (rows, waiting) => { const named = keys.name(rows, waiting); assert.deepEqual(keys.name(rows, waiting), named); keys.placed(named); return named.map(item => item.name) }
+  const mine = { kind: 'mine', key: 'c1' }, one = { kind: 'said', key: 'a' }, two = { kind: 'said', key: 'a:1' }, three = { kind: 'said', key: 'b' }
+  assert.deepEqual(place([mine], null), ['c1'])
+  const [, typing] = place([mine], wait)
+  assert.deepEqual(place([mine, one, two], null), ['c1', typing, 'a:1'])
+  const next = place([mine, one, two], wait).at(-1)
+  assert.notEqual(next, typing)
+  assert.deepEqual(place([mine, one, two, three], wait).slice(1, 4), [typing, 'a:1', next])
+  assert.deepEqual(place([{ kind: 'said', key: 'older' }, mine, one], null)[0], 'older', 'earlier words never take its place')
+})
+
+test('a pause is noted with when it was', () => {
+  const now = new Date(2026, 11, 27, 15, 0).getTime()
+  assert.equal(momentText(new Date(2026, 11, 27, 9, 5).getTime(), 'zh', now), '今天 09:05')
+  assert.equal(momentText(new Date(2026, 11, 26, 23, 0).getTime(), 'zh', now), '昨天 23:00')
+  assert.match(momentText(new Date(2025, 0, 2, 8, 0).getTime(), 'zh', now), /2025.*08:00/u)
+  const times = talk([{ ...user('早'), createdAt: 0 + MINUTE }, { ...said('早'), createdAt: 5 * MINUTE }, { ...user('在？'), createdAt: 200 * MINUTE }]).rows.filter(item => item.kind === 'time')
+  assert.equal(times.length, 2)
+})

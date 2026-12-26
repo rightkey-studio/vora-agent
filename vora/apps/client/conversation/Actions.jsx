@@ -1,9 +1,10 @@
 /** Actions of the open conversation, and the dialogs that create a partner and change one. */
 import React, { useState } from 'react'
-import { Button, Dialog, Input, Menu, Tooltip } from '../../../packages/ui/index.jsx'
+import { Button, Dialog, Input, Menu } from '../../../packages/ui/index.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { CreatePartner } from '../partners/CreatePartner.jsx'
 import { PartnerSettings } from '../partners/PartnerSettings.jsx'
+import { forgetOutbox } from '../talk/outbox.mjs'
 import { rosterChanged } from './session.mjs'
 
 function TaskManagement({ action, chat, t, close, run, notify }) {
@@ -58,15 +59,12 @@ export function Actions({ bare, view, t, run, call, disabled, notify, dialog, se
     {!bare && chat && entries.length > 0 && (chat.messages.length > 0 || chat.task?.project) && <Menu items={entries} trigger={
       <Button id="task-menu" aria-label={t.more} size="icon" variant="ghost" disabled={disabled}><Icon name="more" size={18} /></Button>
     } />}
-    {!bare && chat?.partner && <Tooltip label={t.manage}>
-      <Button id="partner-settings" aria-label={t.manage} size="icon" variant="ghost" disabled={disabled} onClick={() => setDialog({ action: 'manage', partnerId: id })}><Icon name="settings" size={17} /></Button>
-    </Tooltip>}
     {action === 'create' && <CreatePartner call={call} projectId={dialog.projectId} onClose={close}
       onCreated={partner => { rosterChanged(); dialog.projectId ? run('assign', partner.id) : run('change', partner.id) }} />}
     {action === 'manage' && partnerId && <PartnerSettings key={partnerId} initialPage={dialog.page} onClose={close} partnerId={partnerId} call={call} onVisit={onVisit}
       activity={{ running: live, queued: chat?.queue.inputs.length }}
       onProfile={profile => { rosterChanged(); if ([id, chat?.task?.partner?.id].includes(profile.id)) run('refresh') }}
-      onDeleted={deleted => { close(); rosterChanged(); if (deleted === id) run('change') }} />}
+      onDeleted={deleted => { close(); forgetOutbox(deleted); rosterChanged(); if (deleted === id) run('change') }} />}
     {chat?.task && ['delete', 'rename'].includes(action) && <TaskManagement key={id} action={action} chat={chat} t={t} close={close} run={run} notify={notify} />}
   </>
 }

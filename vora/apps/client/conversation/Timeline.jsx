@@ -45,6 +45,25 @@ function Attachment({ file, chatId, t, notify }) {
   </>
 }
 
+/**
+ * What the user sent, as it stands in the bubble. Pictures and files on their way are drawn from what the composer had.
+ * @param {object} props `canvas` reads the canvas a message was handed over from; `name` is who the quoted words are from.
+ */
+export function SentContent({ content, canvas, store, chatId, name, onJump, t, lang, notify }) {
+  const { quote, images = [], files = [] } = content
+  const handed = canvas?.readCanvas(content.text ?? '')
+  const text = handed ? handed.text : content.text
+  const drafted = images.filter(image => image.data)
+  return <>
+    {quote && <QuoteBlock quote={quote} partnerName={name} onJump={() => onJump(quote.messageId)} />}
+    <Images store={store} chatId={chatId} images={images.filter(image => !image.data)} />
+    {drafted.length > 0 && <div className="pc-thumbs">{drafted.map(image => <img key={image.key} className="pc-thumb" alt={image.name} src={'data:' + image.mediaType + ';base64,' + image.data} draggable={false} />)}</div>}
+    {files.map((file, index) => file.data ? <Button key={index} size="sm" disabled>{file.name}</Button> : <Attachment key={index} {...{ file, chatId, t, notify }} />)}
+    {text && <div className="pc-user-text"><SentText text={text} lang={lang} /></div>}
+    {handed && <canvas.Place lang={lang} canvas={handed.canvas} />}
+  </>
+}
+
 /** @param {object} props `partners` is everyone now: a reply given before its project task changed hands shows them as they are today. */
 export function Timeline({ canvas, chat: given, chatId, partners = [], store, onQuote, onJump, onRetry, onFailureAction, onOpenChat, onOpenGroup, onStartPlan, onGrow, t, lang, notify, live: busy }) {
   // The message on its way to the engine: no turn runs yet, so what was said before it keeps its finished look.
@@ -131,17 +150,9 @@ export function Timeline({ canvas, chat: given, chatId, partners = [], store, on
     <WorkspaceChangesCard key={summary.seq + ':' + preferences.transcript} summary={summary} chatId={chatId} lang={lang}
       defaultOpen={preferences.transcript === 'verbose'} />
   </PartnerSide>)
-  const sent = content => {
-    const handed = canvas?.readCanvas(content.text ?? '')
-    const text = handed ? handed.text : content.text
-    return <Message role="user">
-    {content.quote && <QuoteBlock quote={content.quote} partnerName={nameAt(chat.messages.find(row => row.id === content.quote.messageId)?.seq ?? Infinity)} onJump={() => onJump(content.quote.messageId)} />}
-    <Images store={store} chatId={chatId} images={content.images} />
-    {content.files?.map((file, index) => <Attachment key={index} file={file} chatId={chatId} t={t} notify={notify} />)}
-    {text && <div className="pc-user-text"><SentText text={text} lang={lang} /></div>}
-    {handed && <canvas.Place lang={lang} canvas={handed.canvas} />}
+  const sent = content => <Message role="user">
+    <SentContent {...{ content, canvas, store, chatId, onJump, t, lang, notify }} name={content.quote && nameAt(chat.messages.find(row => row.id === content.quote.messageId)?.seq ?? Infinity)} />
   </Message>
-  }
   return <ReplyContext.Provider value={reply}><Gallery>
     {items.map((item, index) => {
       const { message, key } = item

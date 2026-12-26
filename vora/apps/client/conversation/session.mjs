@@ -1,6 +1,7 @@
 /** One editor serves the full page and side panel. Reads commit only in the current conversation. */
 import { createChatStore } from '../../../packages/partners/ui/chat-store.js'
 import { ApiError } from '../../../packages/client-api/index.mjs'
+import { REFUSED, outboxOf, withoutMeta } from '../talk/outbox.mjs'
 
 export const initial = { connection: 'connecting', text: '', chat: null, ready: false, status: '', opened: 0 }
 export function rosterChanged() { window.dispatchEvent(new Event('vora:roster-change')) }
@@ -12,10 +13,7 @@ export function mergePage(messages, page) {
 }
 
 const imageTypes = ['image/png', 'image/jpeg', 'image/webp', 'image/gif']
-/** Codes that say a message was not taken, so it may be sent again. After any other failure the Host is asked (`query`). */
-export const REFUSED = new Set(['invalid-argument', 'access-denied', 'unsupported-operation', 'not-found', 'invalid-input', 'invalid-attachment', 'partner-unavailable', 'model-unavailable'])
-
-export const withoutMeta = file => ({ name: file.name, ...(file.id ? { id: file.id } : { data: file.data }), ...(file.mediaType ? { mediaType: file.mediaType } : {}) })
+export { REFUSED, withoutMeta }
 
 /** File grants from the desktop carry names and sizes. Never accept a native path from a message. */
 export async function readGrant(request, file) {
@@ -79,6 +77,9 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
   let dropTurn = null
   let warmed = null
   let asked = null
+  // What was said to a partner and is not in its chat yet; other conversations send from the composer (`send`).
+  let outbox = null
+  let unwatch = () => {}
   const store = createChatStore({
     async call(op, payload) {
       // The desktop broker passes an error's code alone; the store shows its words.
@@ -132,10 +133,35 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
   async function refresh() {
     const read = ++serial
     const turn = generation
+    const taken = outbox?.taken
     const chat = await request('partners/chat', { chatId })
     if (!current(turn) || read !== serial) return
+    settle(chat, taken)
     const older = view.chat?.messages[0]?.seq < chat.messages[0]?.seq
     update({ chat: older ? { ...chat, messages: mergePage(view.chat.messages, chat.messages), hasMore: view.chat.hasMore } : chat })
+  }
+  /** What the chat has by now is no longer on its way. */
+  function settle({ messages, queue }, taken) {
+    outbox?.settle(new Set([...messages, ...queue.inputs].map(row => row.clientId)), taken)
+  }
+  function follow(id, chat) {
+    unwatch()
+    outbox = chat.partner ? outboxOf(id, {
+      async deliver({ clientId, text, files, images, quote, steer }) {
+        const result = await request(steer ? 'partners/steer' : 'partners/send', { chatId: id, clientId, text,
+          ...(files.length ? { files: files.map(withoutMeta) } : {}),
+          ...(images.length ? { images: images.map(withoutMeta) } : {}),
+          ...(quote ? { quote: { messageId: quote.messageId } } : {}) })
+        rosterChanged()
+        return result
+      },
+      ask: clientId => request('partners/status', { chatId: id, clientId }),
+    }) : null
+    unwatch = outbox?.watch(result => {
+      update({ outbox: outbox.rows })
+      if (result) scheduleRefresh()
+    }) ?? (() => {})
+    settle(chat)
   }
   /** One line the user may send next, asked for once per answer. No answer, or one that comes too late, is no suggestion. */
   async function suggest() {
@@ -245,7 +271,8 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
     writes = Promise.resolve()
     const unsaved = drafts.get(id) ?? localStorage.getItem('unsaved:' + id)
     const unknown = Boolean(localStorage.getItem('pending:' + id))
-    update({ chat, id, text: unsaved ?? draft.text, ready: true, unknown, status: unknown ? 'unknown' : '', opened: view.opened + 1 })
+    follow(id, chat)
+    update({ chat, id, outbox: outbox?.rows, text: unsaved ?? draft.text, ready: true, unknown, status: unknown ? 'unknown' : '', opened: view.opened + 1 })
     arrived?.()
     if (unsaved !== null) save(unsaved)
     void workspaces().catch(report)
@@ -350,7 +377,33 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
       if (current(turn)) update({ sending: false })
     }
   }
+  /**
+   * Says something to a partner. It shows at once and the composer is free for the next; what becomes of it shows on the message itself.
+   * @returns {string | null} The key under which it stands in the talk.
+   */
+  function say(steer = false) {
+    const { files, images, quote, edit } = store.draft(chatId)
+    const { text, chat: { queue, quick, replying, partner } } = view
+    if (!view.ready || view.unknown || edit || !text.trim() && !images.length && !files.length) return null
+    // One that has to wait its turn shows among those that wait.
+    const queues = !steer && !quick && Boolean(queue.paused || (replying ?? partner.running))
+    clearExtras()
+    update({ status: '' })
+    void save('').catch(() => { /* `save` reports it. */ })
+    return outbox.add({ text, files, images, quote, steer, queues })
+  }
+  /** Sends one again that did not go out. Its files may be gone since, and then its words are written again. */
+  async function again(clientId) {
+    if (outbox.again(clientId)) return
+    if (view.text.trim() || store.draft(chatId).edit) return update({ status: 'finishDraft' })
+    void save(outbox.drop(clientId).text).catch(() => { /* `save` reports it. */ })
+  }
+  const drop = async clientId => outbox.drop(clientId)
   async function retry(message) {
+    if (outbox) {
+      const { text = '', quote = null, files = [], images = [] } = message.content
+      return void outbox.add({ text, quote, files, images })
+    }
     if (view.text || store.draft(chatId).edit || view.unknown || view.sending) return update({ status: 'finishDraft' })
     const turn = generation
     const { text = '', quote = null, files = [], images = [] } = message.content
@@ -463,12 +516,12 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
   void reload().catch(report)
   return {
     get chatId() { return chatId },
-    partnerRequest, save, type, suggest, send, reload, followDefault, act, assign, continueInNew, compact, plan, planFor, startPlan, retry, change, query, seen, report, attach, refresh, modify, older, jump, respond,
+    partnerRequest, save, type, suggest, send, say, again, drop, reload, followDefault, act, assign, continueInNew, compact, plan, planFor, startPlan, retry, change, query, seen, report, attach, refresh, modify, older, jump, respond,
     beginDrop() { dropTurn = generation },
     dispose() {
       const { images, files, quote, edit } = store.draft(chatId)
       if (!edit && (images.length || files.length || quote)) leftOver.set(chatId, { images, files, quote })
-      disposed = true; unsubscribe(); clearTimeout(queuedRefresh); store.dispose()
+      disposed = true; unsubscribe(); unwatch(); clearTimeout(queuedRefresh); store.dispose()
     },
   }
 }

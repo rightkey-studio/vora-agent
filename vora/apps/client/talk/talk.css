@@ -8,3 +8,84 @@
   --vora-overlay: var(--pc-inset); --vora-selected: var(--pc-inset); --vora-focus: var(--vora-on-bubble);
   background: var(--vora-bubble); color: var(--vora-on-bubble);
 }
+
+/* The talk runs on under the composer and dissolves at its upper edge, where a sent message comes out. */
+.task-stage:has(> .pt-scroll) { position: relative; }
+.pt-scroll > .vora-scroll-view {
+  container-type: inline-size;
+  mask-image: linear-gradient(transparent, #000 20px), linear-gradient(to top, transparent calc(var(--dock, 80px) - 22px), #000 var(--dock, 80px)); mask-composite: intersect;
+}
+.pt-scroll > .vora-scroll-view > div { display: flex !important; flex-direction: column; min-width: 0 !important; min-height: 100%; }
+.pt-dock.task-dock { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; pointer-events: none; }
+.pt-dock > * { pointer-events: auto; }
+.pt-dock > :is(.task-feedback, .pc-model-controls:empty) { pointer-events: none; }
+.task-page .pt-dock > .pc-model-controls { display: block; container-type: normal; }
+.task-page .pt-dock > .pc-model-controls:empty { display: none; }
+
+.pt-talk { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; padding: 24px max(var(--task-gutter), (100cqw - 748px) / 2) calc(var(--dock, 80px) + 14px); font-size: var(--vora-conversation-size); line-height: 1.6; }
+.pt-talk[data-empty] { flex: none; padding-top: 0; }
+.pt-talk > .pt-row.pc-row { gap: 0; margin: 16px 0 0; align-items: stretch; }
+.pt-talk > .pt-row[data-joined] { margin-top: 4px; }
+.pt-talk > .pt-row:is([data-kind="decision"], [data-kind="work"], [data-kind="other"]) { margin-top: 12px; }
+.pt-talk > .pt-time { margin-top: 20px; color: var(--vora-muted); font-size: var(--vora-caption); text-align: center; }
+
+:is(.pt-talk, .gc-mine) .pc-user { position: relative; isolation: isolate; padding: 12px 14px; transform-origin: 100% 50%; }
+:is(.pt-talk, .gc-mine) .pc-user[data-flying] { background: none; }
+.pt-fill { position: absolute; z-index: -1; inset: 0 0 0 auto; background: var(--vora-bubble); }
+.pt-talk .gc-bubble { width: fit-content; }
+.pt-talk .gc-bubble .pc-assistant { font-size: inherit; line-height: 1.6; }
+/* A picture is its own bubble. */
+.pt-talk .gc-bubble[data-picture] { padding: 0; background: none; }
+.pt-talk .gc-bubble[data-picture] :is(p, .pc-media-row) { margin: 0; text-box: none; }
+.pt-talk .pc-thumbs[data-produced] { margin: 0; }
+.pt-files { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.pt-files .pc-media-row { margin: 0; }
+
+.pt-said { display: flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; }
+.pt-said[data-by="me"] { justify-content: flex-end; }
+.pt-said > :is(.pc-user, .gc-bubble) { margin: 0; max-width: min(560px, 78%); }
+.pt-acts { flex: none; display: flex; opacity: 0; transition: opacity var(--vora-duration-feedback); }
+.pt-row:hover .pt-acts, .pt-acts:focus-within { opacity: 1; }
+.pt-acts .vora-button { width: 28px; height: 28px; min-height: 28px; color: var(--vora-muted); }
+.pt-acts .vora-button:hover { color: var(--vora-ink); }
+.pt-look.vora-button { align-self: flex-start; margin-left: -8px; color: var(--vora-muted); }
+
+/* The line under what was sent: how far it got. */
+.pt-under { display: flex; align-items: center; justify-content: flex-end; gap: 4px; height: 22px; margin-top: 2px; padding-right: 2px; color: var(--vora-muted); font-size: var(--vora-caption); }
+.pt-under > span { display: inline-block; transform-origin: 100% 0; animation: pt-state var(--vora-pop-in); }
+@keyframes pt-state { from { opacity: 0; scale: .9; } }
+.pt-under[data-failed] { height: 28px; color: var(--vora-error); }
+.pt-under .vora-button { height: 24px; min-height: 24px; padding: 0 8px; }
+
+/* Typing, and a small sign of what the partner is at. */
+.gc-bubble .gc-typing { display: flex; align-items: center; height: 1cap; text-box: none; white-space: nowrap; }
+.gc-typing > .pt-use { display: grid; margin-right: 6px; animation: pt-state var(--vora-pop-in); }
+
+/* One line: add, words, voice, send. It grows with what is written. */
+.pt-dock .pc-composer { flex-flow: row wrap; align-items: flex-end; gap: 0 6px; padding: 7px 8px; border-radius: 24px; container-type: normal; }
+.pt-dock .pc-composer > .pc-composer-size { display: none; }
+.pt-dock .pc-composer > :is(.pt-quote, .pc-attachments) { order: -2; flex: 0 0 100%; box-sizing: border-box; margin: 0; }
+.pt-dock .pc-composer > .pc-attachments { padding: 6px 6px 10px; }
+.pt-dock .pc-composer-tools { display: contents; }
+.pt-dock .pc-composer-add { order: -1; margin: 0; }
+.pt-dock .pc-composer-field { --field-top: 3px; flex: 1 1 0; min-width: 0; padding: 3px 0 4px; }
+.pt-dock .pc-composer-suggestion { top: 3px; left: 0; right: 0; }
+.pt-dock .pc-composer-tools :is(.vora-button[data-size="icon"], .pc-icon-button) { flex: none; width: 32px; height: 32px; min-height: 32px; }
+.pt-dock .pc-composer-tools .vora-button[data-variant="ghost"] { background: none; }
+.pt-dock .pc-composer-tools .vora-button[data-variant="ghost"]:hover { background: var(--vora-hover); }
+.pt-dock .pc-composer-tools > .vora-button[data-size="sm"] { flex: none; height: 32px; min-height: 32px; }
+.pt-dock .pc-composer-main.vora-button { background: var(--vora-bubble); color: var(--vora-on-bubble); }
+.pt-quote { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 2px 6px 10px; color: var(--vora-muted); font-size: var(--vora-text); }
+.pt-quote > svg { flex: none; }
+.pt-quote > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pt-quote > .vora-button { width: 28px; height: 28px; min-height: 28px; border-radius: 50%; }
+
+.pt-empty { flex: 1; display: grid; place-content: center; justify-items: center; gap: 2px; padding: 24px; color: var(--vora-ink); text-align: center; }
+.pt-empty > .dshp-assistant-avatar { display: grid; place-items: center; width: 64px; height: 64px; margin-bottom: 10px; border-radius: 50%; overflow: hidden; }
+.pt-empty b { font-size: var(--vora-body); font-weight: 500; }
+.pt-empty small { max-width: 40ch; color: var(--vora-muted); font-size: var(--vora-caption); }
+.pt-behind .pc-work { width: 100%; }
+
+@container (max-width: 560px) { .pt-said > :is(.pc-user, .gc-bubble) { max-width: 86%; } }
+:root[data-motion="reduced"] :is(.pt-under > span, .pt-use, .gc-typing i) { animation: none; }
+@media (prefers-reduced-motion: reduce) { .pt-under > span, .pt-use, .gc-typing i { animation: none; } }

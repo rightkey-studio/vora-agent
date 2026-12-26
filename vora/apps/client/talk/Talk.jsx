@@ -1,0 +1,200 @@
+/** A partner's own chat, read like a talk with a person: what was said stands in bubbles, and the work behind it is asked for. */
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Button, ContextMenu, Dialog, Textarea, Tooltip, useToast } from '../../../packages/ui/index.jsx'
+import { Icon } from '../../../packages/icons/index.jsx'
+import { QuoteIcon } from '../../../packages/partners/ui/icons.js'
+import { PartnerAvatar } from '../../../packages/partners/ui/avatars.js'
+import { displayRow } from '../../../packages/client-api/tool-details.mjs'
+import { buildTimeline, everyStep } from '../../../packages/partners/ui/timeline.js'
+import { useGeneral } from '../general/index.jsx'
+import { Approval } from '../conversation/Approval.jsx'
+import { DecisionLine, HostNote, Images, QuestionCard, QuoteBlock, WorkItem, WorkspaceChangesCard } from '../conversation/Cards.mjs'
+import { Gallery, ReplyContext, ReplyFile } from '../conversation/ReplyFile.jsx'
+import { SentContent } from '../conversation/Timeline.jsx'
+import { StepList } from '../conversation/Steps.mjs'
+import { MarkdownText } from '../conversation/Text.jsx'
+import { foldLists } from '../conversation/step-list.mjs'
+import { turnFailure } from '../conversation/turn-failure.mjs'
+import { foldWork, withoutModelNotes } from '../conversation/work-rows.mjs'
+import { workCopy } from '../conversation/work-text.mjs'
+import { Handed } from '../groups/Handed.jsx'
+import { jobLine } from '../partners/job.mjs'
+import { feedbackCopy, rateAnswer } from '../tools/Feedback.jsx'
+import { useTalkMotion } from './motion.mjs'
+import { isPicture, momentText, talkKeys, talkRows } from './rows.mjs'
+
+const copy = {
+  zh: { typing: '正在输入', stop: '停下', look: '查看过程', sent: '已送达', read: '已读', failed: '没发出去', again: '重发', drop: '删除', copy: '复制', quote: '引用', thanks: '已记下', nothing: '还没有可看的过程' },
+  en: { typing: 'Typing', stop: 'Stop', look: 'View work', sent: 'Delivered', read: 'Read', failed: 'Not sent', again: 'Resend', drop: 'Delete', copy: 'Copy', quote: 'Quote', thanks: 'Noted', nothing: 'Nothing to see yet' },
+}
+const ACTIONS = ['quote', 'again', 'drop', 'stop', 'answer', 'respond', 'older', 'jump', 'openChat', 'openGroup', 'fail', 'retry']
+// A person reads before writing.
+const READING_MS = 650
+
+const Small = ({ icon, label, ...props }) => <Tooltip label={label}><Button size="icon" variant="ghost" aria-label={label} {...props}>{typeof icon === 'string' ? <Icon name={icon} size={14} absoluteStrokeWidth={false} /> : icon}</Button></Tooltip>
+
+/** What stands behind a reply: the steps in full and the files they changed. `work` grows while the partner is still at it. */
+function Behind({ row, close, chatId, store, name, startOf, lang, live }) {
+  const { preferences } = useGeneral()
+  const [shut, setShut] = useState(() => new Set())
+  const [turns, setTurns] = useState([])
+  const seqs = [row.message?.seq, ...row.work.flatMap(item => item.seqs ?? [])]
+  useEffect(() => {
+    if (!preferences.codeView || preferences.transcript === 'compact') return
+    let current = true
+    window.vora.request('workspace/changes', { chatId }).then(({ turns }) => { if (current) setTurns(turns ?? []) }, () => { /* The steps are there without them. */ })
+    return () => { current = false }
+  }, [chatId])
+  const toggle = (key, open) => setShut(old => { const next = new Set(old); open ? next.delete(key) : next.add(key); return next })
+  return <Dialog open onOpenChange={close} title={copy[lang].look} description={row.message?.model} className="pt-behind">
+    {!row.work.length && <p className="pc-meta">{copy[lang].nothing}</p>}
+    {row.work.map(item => item.kind === 'steps' ? <StepList key={item.key} steps={item.list} going lang={lang} />
+      : <WorkItem key={item.key} item={{ ...item, decisions: [] }} live={live && item === row.work.at(-1)} expanded={!shut.has(item.key)} onExpanded={open => toggle(item.key, open)}
+        {...{ lang, startOf, store, chatId }} transcript={preferences.transcript} codeView={preferences.codeView} partnerName={name} />)}
+    {turns.filter(turn => turn.anchorSeq !== null && seqs.includes(turn.anchorSeq)).map(turn => <WorkspaceChangesCard key={turn.seq} summary={turn} chatId={chatId} lang={lang} />)}
+  </Dialog>
+}
+
+function Note({ save, close, lang }) {
+  const t = feedbackCopy[lang]
+  const [text, setText] = useState('')
+  return <Dialog open onOpenChange={close} title={t.negative} closeButton footer={<Button variant="primary" disabled={!text.trim()} onClick={() => { save(text.trim()); close() }}>{t.submit}</Button>}>
+    <Textarea autoFocus maxLength={500} value={text} placeholder={t.note} aria-label={t.note} onChange={event => setText(event.target.value)} />
+  </Dialog>
+}
+
+/** Something said, by the user or the partner, with what can be done with it. `latest` is the newest row, `last` the newest of the user's. */
+function Said({ row, latest, last, name, parts, act, lang }) {
+  const t = copy[lang], mine = row.kind === 'mine', typing = row.kind === 'typing', failed = row.state === 'failed'
+  const text = mine ? row.content.text : row.message?.content.text
+  const items = [
+    ...(!typing && row.at ? [{ heading: momentText(row.at, lang) }] : []),
+    ...(failed ? [{ label: t.again, onSelect: () => act.again(row) }] : []),
+    ...(text ? [{ label: t.copy, onSelect: () => act.copy(text) }] : []),
+    ...(!typing && row.id ? [{ label: t.quote, onSelect: () => act.quote(row) }] : []),
+    ...(typing || row.work?.length ? [{ label: t.look, onSelect: () => act.look(row) }] : []),
+    ...(mine && row.state === 'read' ? [{ label: workCopy[lang].context, onSelect: () => act.context(row) }] : []),
+    ...(typing || last && act.live ? [{ label: t.stop, onSelect: act.stop }] : []),
+    ...(row.kind === 'said' ? [{ separator: true }, { label: feedbackCopy[lang].positive, icon: 'thumbUp', onSelect: () => act.rate(row, 'positive') }, { label: feedbackCopy[lang].negative, icon: 'thumbDown', onSelect: () => act.rate(row, 'negative') }] : []),
+    ...(failed ? [{ separator: true }, { label: t.drop, danger: true, onSelect: () => act.drop(row) }] : []),
+  ]
+  const acts = typing ? <span className="pt-acts"><Small icon="stop" label={t.stop} onClick={act.stop} /></span>
+    : row.id && <span className="pt-acts"><Small icon={<QuoteIcon />} label={t.quote} onClick={() => act.quote(row)} /></span>
+  const bubble = mine ? <article className="pc-user"><SentContent content={row.content} name={name} {...parts} /></article>
+    : typing ? <article className="gc-bubble"><p className="gc-typing" role="status" aria-label={name + ' ' + (row.use?.label ?? t.typing)}>
+      {row.use && <Tooltip key={row.use.icon} label={row.use.label}><span className="pt-use"><Icon name={row.use.icon} size={14} absoluteStrokeWidth={false} /></span></Tooltip>}{t.typing}<i /><i /><i /></p></article>
+    : row.kind === 'pictures' ? <Images store={parts.store} chatId={parts.chatId} images={row.images} produced />
+    : row.kind === 'files' ? <div className="pt-files">{row.files.map(file => <ReplyFile key={file.href} {...file} label={file.href.split(/[\\/]/).at(-1)} alone />)}</div>
+    : <article className="gc-bubble" data-picture={isPicture(row.text) || undefined}>
+      {row.quote && <QuoteBlock quote={{ role: 'user', text: row.quote.text }} partnerName={name} onJump={() => parts.onJump(row.quote.messageId)} />}
+      <div className="pc-assistant"><MarkdownText messageId={row.message.id} text={row.text} /></div></article>
+  return <>
+    <ContextMenu items={items}><div className="pt-said" data-by={mine ? 'me' : 'partner'}>{mine && acts}{bubble}{!mine && acts}</div></ContextMenu>
+    {row.stopped && <div className="pc-meta">{parts.t.interrupted}</div>}
+    {failed ? <div className="pt-under" data-failed="" role="alert">{row.reason || t.failed}<Button size="sm" variant="ghost" onClick={() => act.again(row)}>{t.again}</Button></div>
+      : mine && latest && t[row.state] && <div className="pt-under"><span key={row.state} role="status">{t[row.state]}</span></div>}
+  </>
+}
+
+/**
+ * @param {object} props
+ * @param {object} props.chat The partner's own chat as the Host tells it.
+ * @param {object[]} props.sending What was sent and is not in it yet (outbox.mjs).
+ * @param {boolean} props.live Whether the partner is answering or waits for the user.
+ * @param {{ view: object, dock: object, sent: object }} props.refs What scrolls, what lies over its end, and the key of the message just sent.
+ * @param {object} props.on What the page does: everything in ACTIONS.
+ */
+export function Talk({ canvas, chat: given, chatId, partners, store, sending, live: busy, visible, ready, loadingOlder, refs, on, own, t, lang }) {
+  const notify = useToast()
+  const { openPage } = useGeneral()
+  const { partner, queue } = given
+  const name = partner.name
+  const list = useRef(null)
+  const departing = queue.inputs.some(input => input.departing)
+  const live = busy && !departing && !queue.starting
+  const chat = useMemo(() => ({ ...given, messages: foldWork(withoutModelNotes(given.messages), given.work) }), [given])
+  const items = useMemo(() => foldLists(buildTimeline(chat.messages.map(displayRow))), [chat.messages])
+  const approval = chat.interactions.find(row => row.kind === 'approval')
+  const interactions = useMemo(() => chat.interactions.filter(row => row.kind !== 'approval' || row === approval), [chat.interactions])
+  const { rows: said, work, use } = useMemo(() => talkRows({ items, inputs: queue.inputs, paused: queue.paused, sending, live, interactions, lang }), [items, queue, sending, live, interactions, lang])
+
+  // Read, then typing: a message that just arrived is not answered in the same instant.
+  const replies = live && !interactions.length
+  const newest = said.at(-1)
+  const unread = replies && newest?.kind === 'mine' ? newest.key : null
+  const [taken, setTaken] = useState(unread)
+  useEffect(() => {
+    if (!unread || taken === unread) return
+    const timer = setTimeout(() => setTaken(unread), READING_MS)
+    return () => clearTimeout(timer)
+  }, [unread, taken])
+  const typing = replies && (!unread || taken === unread)
+  const [keys] = useState(talkKeys)
+  const icon = use?.icon, doing = use?.label
+  const rows = useMemo(() => keys.name(said, typing ? { work, use } : null), [said, typing, icon, doing])
+  useLayoutEffect(() => { keys.placed(rows) }, [rows])
+  useTalkMotion({ view: refs.view, list, dock: refs.dock }, { rows, sent: refs.sent, chat: chatId, visible })
+
+  const [looked, look] = useState(null)
+  const [noted, note] = useState(null)
+  const shown = looked && rows.find(row => row.name === looked)
+  const latest = useRef({})
+  latest.current = { on, live: busy }
+  // Rows are drawn again only when they change, so what they do is looked up when it is done.
+  const does = useMemo(() => Object.fromEntries(ACTIONS.map(key => [key, (...args) => latest.current.on[key](...args)])), [])
+  const act = useMemo(() => ({
+    get live() { return latest.current.live },
+    copy: text => void navigator.clipboard.writeText(text).then(() => notify(t.copied), () => notify(t.failed)),
+    quote: row => does.quote(row.message ?? { id: row.id, role: 'user', content: row.content }),
+    look: row => look(row.name), context: row => openPage({ type: 'context', key: 'context', messageId: row.id }),
+    stop: () => does.stop(), again: row => does.again(row.key), drop: row => does.drop(row.key),
+    rate(row, rating, words) {
+      const { task } = row.message.content
+      void rateAnswer(chatId, task?.seq ?? row.message.seq, rating, words).then(() => { if (rating === 'negative' && !words) note(row); else notify(copy[lang].thanks) }, () => notify(feedbackCopy[lang].error))
+    },
+  }), [chatId, t, lang, notify])
+  const reply = useMemo(() => ({ chatId, t, notify, onGrow() {}, revision: chat.messages.length }), [chatId, t, notify, chat.messages.length])
+  const parts = useMemo(() => ({ canvas, store, chatId, t, lang, notify, onJump: does.jump }), [canvas, store, chatId, t, lang, notify])
+  const times = useMemo(() => new Map(chat.messages.map((row, index) => [row.id, chat.messages[index - 1]?.createdAt])), [chat.messages])
+
+  function other({ item, next, newest: last }) {
+    const { message } = item, { content } = message
+    if (content.kind === 'group-work') return <Handed {...{ message, partners, lang }} onOpenGroup={does.openGroup} />
+    if (item.kind !== 'error' || content.kind !== 'turn-failed') return <HostNote item={item} partnerName={name} onFailureAction={does.fail} onOpenChat={does.openChat} />
+    if (next?.kind === 'error' && next.message.content.kind === 'turn-failed' && next.message.content.code === content.code) {
+      const title = turnFailure(content, message.engine)?.title ?? t.turnFailed
+      return <div className="pc-divider" role="separator" aria-label={title}><span>{title}</span></div>
+    }
+    const asked = chat.messages.findLast(row => content.asked ? row.id === content.asked : row.role === 'user')
+    return <HostNote item={item} partnerName={name} onCopy={act.copy} onFailureAction={content.code !== 'thread-in-use' ? does.fail : undefined}
+      onRetry={last && !live && !queue.inputs.length && asked ? () => does.retry(asked) : undefined} />
+  }
+  function body(row, index) {
+    switch (row.kind) {
+      case 'time': return <time dateTime={new Date(row.at).toISOString()}>{momentText(row.at, lang)}</time>
+      case 'work': return <><Button size="sm" variant="ghost" className="pt-look" onClick={() => look(row.name)}>{copy[lang].look}</Button>{row.stopped && <span className="pc-meta">{t.interrupted}</span>}</>
+      case 'decision': return <DecisionLine item={row.item} partnerName={name} />
+      case 'ask': return row.interaction === approval ? <Approval interaction={approval} own={own} disabled={!ready} onAnswer={does.answer} t={t} />
+        : <QuestionCard interaction={row.interaction} onAnswer={answer => does.respond(row.interaction, answer)} />
+      case 'other': return other(row)
+      default: return <Said {...{ row, name, parts, act, lang }} latest={index === rows.length - 1} last={index === mine} />
+    }
+  }
+  const mine = rows.findLastIndex(row => row.kind === 'mine')
+  const drawn = useMemo(() => rows.map((row, index) => {
+    const before = rows[index - 1]
+    return <div key={row.name} id={row.id && 'pc-message-' + row.id} className={'pt-row pc-row' + (row.kind === 'time' ? ' pt-time' : '')} data-key={row.name} data-kind={row.kind}
+      data-role={{ me: 'user', partner: 'assistant' }[row.side]} data-typing={row.kind === 'typing' ? '' : undefined}
+      data-joined={row.side && before?.side === row.side && before.state !== 'failed' ? '' : undefined}>{body(row, index)}</div>
+  }), [rows, parts, act, ready, busy, partners])
+
+  return <ReplyContext.Provider value={reply}><Gallery>
+    {!rows.length && <div className="pt-empty"><PartnerAvatar partner={partner} /><b>{name}</b><small>{jobLine(partner)}</small></div>}
+    <div ref={list} className="pt-talk" data-empty={!rows.length || undefined}>
+      {chat.hasMore && <Button variant="ghost" className="pc-older" disabled={loadingOlder} onClick={does.older}>{t.older}</Button>}
+      {drawn}
+    </div>
+    {shown && <Behind row={shown} close={() => look(null)} live={shown.kind === 'typing'} startOf={message => times.get(message.id) ?? message.createdAt ?? NaN} {...{ chatId, store, name, lang }} />}
+    {noted && <Note lang={lang} close={() => note(null)} save={words => act.rate(noted, 'negative', words)} />}
+  </Gallery></ReplyContext.Provider>
+}

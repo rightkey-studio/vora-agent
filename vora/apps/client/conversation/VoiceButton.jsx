@@ -8,11 +8,11 @@ const labels = {
   en: { input: 'Voice input', call: 'Voice call', inputNotice: 'Voice input is not available yet', callNotice: 'Voice calls are not available yet' },
 }
 
-/** @param {object} props Locale, notification callback, draft ref and optional idle-partner action. */
+/** @param {object} props Locale, notification callback, draft ref and whether it calls the partner, from its heading. */
 export function VoiceButton({ lang, notify, input, call = false }) {
   const t = labels[lang] ?? labels.zh
   return <IconButton id={call ? 'voice-call' : 'voice-input'} label={call ? t.call : t.input}
-    variant={call ? 'primary' : 'quiet'} className="pc-voice-button" onClick={() => {
+    variant="quiet" className="pc-voice-button" onClick={() => {
       notify(call ? t.callNotice : t.inputNotice)
       input.current?.focus({ preventScroll: true })
     }}>

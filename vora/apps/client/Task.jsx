@@ -6,13 +6,14 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { createPortal } from 'react-dom'
 import { Button, ClippedText, Composer, Menu, ScrollArea, Tooltip, WorkingLamp } from '../../packages/ui/index.jsx'
 import { Icon } from '../../packages/icons/index.jsx'
-import { AddPicker, ModelControls, SuggestingInput, commandOf, engineName, planRequest } from '../../packages/partners/ui/composer-tools.js'
+import { AddPicker, ModelControls, PERMISSION_ICONS, SuggestingInput, commandOf, engineName, planRequest } from '../../packages/partners/ui/composer-tools.js'
 import { AvatarCache, PartnerAvatar, createAvatarCache } from '../../packages/partners/ui/avatars.js'
 import { PortalContainer, TooltipProvider } from '../../packages/partners/ui/controls.js'
 import { strings } from './locale.mjs'
 import { FromGroup } from './groups/parts.jsx'
 import { taskSession, initial } from './conversation/session.mjs'
 import { Attachments } from './conversation/Attachments.jsx'
+import { Approval } from './conversation/Approval.jsx'
 import { PartnerSide, QuestionCard, QueuePanel, StoredImage } from './conversation/Cards.mjs'
 import { Branch } from './conversation/Branch.jsx'
 import { Actions } from './conversation/Actions.jsx'
@@ -34,6 +35,8 @@ import { WORDMARK } from '../../packages/theme/wordmark.js'
 import { CrewBadge, CrewHero, CrewPicker, crewMenu } from './partners/crew.jsx'
 import { useOutfit } from './appearance/index.jsx'
 import { Greeting } from './greeting.mjs'
+import { Quoted } from './talk/Quoted.jsx'
+import { Talk } from './talk/Talk.jsx'
 import './task.css'
 import './talk/talk.css'
 
@@ -41,7 +44,7 @@ const labels = {
   zh: {
     workspace: '打开工作区', finishDraft: '请先处理当前草稿', manage: '伙伴设置',
     renameUnavailable: '请先打开已有的对话。', rename: '重命名', archive: '归档', delete: '删除对话', deleteWarning: '这项操作将永久删除对话记录。', more: '更多操作',
-    configure: '设置模型', reload: '重新读取模型',
+    configure: '设置模型', reload: '重新读取模型', noModel: { error: '没有读到模型', empty: '还没有可用的模型', choose: '这位伙伴还没有选模型' }, permission: '审批方式',
     copied: '已复制', preview: '预览', close: '关闭', previous: '上一个', next: '下一个', play: '播放', pause: '暂停', seek: '播放进度', turnFailed: '这一轮没有完成', missing: '找不到文件或消息，请检查项目和访问权限', unavailable: '暂时无法连接',
     compacted: '已完成上下文压缩', unchanged: '当前上下文无需压缩', paused: '伙伴已暂停', resume: '恢复',
     older: '更早的消息', steer: '插话', unread: '等待读取', opening: '正在打开会话', sending: '正在发送', queue: '排队发送', edit: '正在编辑队列中的消息', detached: '原消息已离开队列，可作为新消息发送',
@@ -66,7 +69,7 @@ const labels = {
     copied: 'Copied', preview: 'Preview', close: 'Close', previous: 'Previous', next: 'Next', play: 'Play', pause: 'Pause', seek: 'Playback position', turnFailed: 'This turn did not finish', missing: 'File or message unavailable. Check project access.', unavailable: 'Unavailable',
     compacted: 'Context compacted', unchanged: 'No compaction needed', paused: 'Partner paused', resume: 'Resume',
     older: 'Earlier messages', steer: 'Steer', unread: 'Waiting to be read', opening: 'Opening the session', sending: 'Sending', queue: 'Queue message', edit: 'Editing a queued message', detached: 'No longer queued. Send as a new message.',
-    configure: 'Set up model', reload: 'Retry models', save: 'Save changes', retry: 'Retry', replying: 'Replying', reveal: reveal.en, download: 'Save as…', openWith: 'Open in default app',
+    configure: 'Set up model', reload: 'Retry models', noModel: { error: 'Could not read the models', empty: 'No model is available yet', choose: 'This partner has no model yet' }, permission: 'Approvals', save: 'Save changes', retry: 'Retry', replying: 'Replying', reveal: reveal.en, download: 'Save as…', openWith: 'Open in default app',
     openOutside: 'Open in default browser', copyLink: 'Copy link', fileGone: 'File no longer exists', fileBlocked: 'This file is protected and cannot be opened here', fileFailed: 'Could not open the file. Try again.',
     image: 'Image', binary: 'Text preview unavailable.', registered: 'The next message will use',
     confirmChange: 'Confirm change', cancel: 'Cancel', expand: 'Expand input', shrink: 'Collapse input',
@@ -111,7 +114,7 @@ function TaskMenu({ label, items, icon, disabled }) {
 }
 
 /** Whose conversation it is and how it stands, then what can be done with the view. */
-function PreviewHeading({ preview, partner, title, name, waits, live, lang }) {
+function PreviewHeading({ preview, partner, title, name, waits, live, lang, children }) {
   const t = strings[lang]
   const state = [name, waits ? t.wantsYou : live ? t.group.work.running : ''].filter(Boolean).join(lang === 'en' ? ', ' : '，')
   const act = (icon, label, onClick) => <Tooltip label={label} side="bottom"><Button size="icon" variant="ghost" aria-label={label} onClick={onClick}><Icon name={icon} size={14} absoluteStrokeWidth={false} /></Button></Tooltip>
@@ -121,6 +124,7 @@ function PreviewHeading({ preview, partner, title, name, waits, live, lang }) {
     <span className="preview-title">{preview.place === 'window' && <ClippedText text={title} as="b" />}{state && <small>{state}</small>}</span>
     {live && !waits && <WorkingLamp label={t.working} />}
     <span className="preview-acts">
+      {children}
       {preview.place === 'window' && preview.dock && act('panelRight', t.group.openBeside, () => preview.dock({ name: title, partner }))}
       {act('expand', t.group.enterChat, () => preview.enter(preview.chatId))}
       {preview.place === 'tab' && act('pip', t.group.openWindow, preview.float)}
@@ -209,7 +213,11 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
   const live = Boolean((chat?.replying ?? subject?.running) || !tasks.length && chat?.interactions.length)
   const starting = !compact && !chat?.partner && !chat?.messages.length && !live
   const empty = !text.trim() && !files.length && !images.length
-  const stop = live && !quick && !edit && empty
+  // A partner's own chat is a talk (talk/Talk.jsx): what the user says shows at once, and stopping stands beside what is stopped.
+  const talk = Boolean(chat?.partner)
+  const sent = useRef(null), dock = useRef(null)
+  const [permissions, setPermissions] = useState(null)
+  const stop = live && !talk && !quick && !edit && empty
   const act = (method, payload) => run('act', method, payload)
   const disabled = !ready || sending || ['holding', 'saving', 'sending'].includes(edit?.phase)
   const locked = disabled || unknown
@@ -262,7 +270,7 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
   useLayoutEffect(() => { pinned.current = true; before.current = null; setMention(null) }, [id])
   useLayoutEffect(() => {
     const node = scroll.current
-    if (!visible || !node) return
+    if (!visible || !node || talk) return
     if (before.current !== null && !view.loadingOlder) {
       node.scrollTop = node.scrollHeight - before.current
       before.current = null
@@ -315,7 +323,9 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
       if (!chat.plan.supported) return notify(t.noPlan(engineName(chat.plan.engine)))
       return toPlan ? run('planFor', toPlan) : run('plan', true, '')
     }
-    run('send', canSteer && steerFirst !== alternate)
+    const steer = canSteer && steerFirst !== alternate
+    if (talk && !edit) sent.current = commands.current.say(steer)
+    else run('send', steer)
   }
   const crew = chat?.task?.project && { lang, partners: roster.partners, current: worker, onChoose: partnerId => run('assign', partnerId),
     linked: roster.projects.find(item => item.id === chat.task.project.id)?.partners ?? [],
@@ -327,10 +337,45 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
   const nav = preview ? null : document.getElementById('task-create')
   // The page's own controls are found by ID; a view beside it has none.
   const own = name => preview ? undefined : name
+  function onQuote(message) {
+    if (locked) return
+    const { text, images, files } = message.content
+    modify({ quote: { messageId: message.id, role: message.role, text: text?.slice(0, 120) ?? '', images: images?.length, files: files?.length } })
+    input.current?.focus()
+  }
+  function onFailure(action) {
+    if (action === 'switch-model') talk ? choosePartnerModel() : requestModelPick()
+    else if (action === 'continue') run('continueInNew')
+    else if (action === 'setup' || action === 'engines') openProviders()
+  }
   // A conversation in which a group's work is done, and the group the user came from to see it.
   const errand = Boolean(chat?.task) && chat.messages.some(row => row.content.kind === 'group-work')
   const from = group && group.chatId === (chat?.task?.id ?? chat?.partner?.id) ? group.id : null
   const actions = <Actions bare={Boolean(preview)} {...{ view, t, run, call, disabled, notify, dialog, setDialog, onVisit }} live={live || tasks.length > 0} crew={crew && !starting && crewMenu(crew)} />
+  // Everything about whom the user talks with, behind one button.
+  const partnerMenu = talk && <Menu align="end" trigger={<Button id={own('partner-menu')} aria-label={t.more} size="icon" variant="ghost" disabled={disabled}><Icon name="more" size={18} /></Button>} items={[
+    ...(permissions?.options.length > 1 ? [{ label: t.permission, note: permissions.options.find(mode => mode.id === permissions.current)?.name, disabled: permissions.busy, items: permissions.options.map(mode => {
+      const Mark = PERMISSION_ICONS[mode.id]
+      return { label: mode.name, icon: Mark && <Mark />, checked: mode.id === permissions.current, onSelect: () => { if (mode.id !== permissions.current) permissions.choose(mode.id) } }
+    }) }] : []),
+    { id: own('partner-settings'), label: t.manage, onSelect: () => setDialog({ action: 'manage', partnerId: id }) },
+  ]} />
+  const talkDoes = talk && {
+    quote: onQuote, jump: key => run('jump', key), again: key => run('again', key), drop: key => run('drop', key), stop: () => act('partners/interrupt'), answer,
+    respond: (row, answer) => commands.current.respond(row, answer), older: () => run('older'), openChat: chatId => run('change', chatId), openGroup: onOpenGroup, fail: onFailure, retry: message => run('retry', message),
+  }
+  const setUp = phase => <Button id={own('model-setup')} size="sm" variant="ghost" className="task-choice"
+    disabled={phase === 'loading'} onClick={phase === 'error' ? reloadModels : phase === 'choose' ? choosePartnerModel : openProviders}>
+    {phase === 'loading' ? t.connecting : phase === 'error' ? t.reload : phase === 'choose' ? t.model : t.configure}
+  </Button>
+  const modelControls = chat && <ModelControls key={[id, view.opened, modelsVersion].join(':')} call={window.vora.request}
+    unavailable={phase => !talk ? setUp(phase) : phase !== 'loading' && <div className="pc-composer-chip"><span>{t.noModel[phase]}</span>{setUp(phase)}</div>} picker={!talk} onPermissions={talk ? setPermissions : undefined} chatId={id} permission={Boolean(chat.partner || chat.task?.project)} onNotice={notify}
+    onOpenEngines={openProviders} onSetup={openProviders}
+    onModelReady={ready => setModelMissing(!ready)} pickRequest={pickRequest}
+    conversed={chat.messages.some(row => row.role === 'user')}
+    engineSwitch={chat.messages.findLast(row => row.role === 'agent_switch')?.id}
+    modelChange={[worker?.id, chat.messages.findLast(row => row.content?.kind === 'model-change')?.id].join(':')}
+    onSwitchRegistered={({ engine, model }) => notify(t.registered + ' ' + engine + ' · ' + model)} />
   return <AvatarCache.Provider value={avatars}>
     {nav && createPortal(newChat, nav)}
     <PortalContainer.Provider value={container}><TooltipProvider>
@@ -341,64 +386,51 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
         if (event.nativeEvent.isTrusted && event.dataTransfer.files.length && !locked) commands.current.beginDrop()
       }}
       data-task={chat?.task?.id} data-crew={Boolean(worker || chat?.task && chat.messages.some(row => row.content?.reason === 'partner-change'))} data-partner={chat?.partner?.id} aria-label={t.messages}>
-      {preview ? <PreviewHeading {...{ preview, title, lang }} partner={chat?.partner ?? worker} name={chat?.partner ? '' : worker?.name} waits={Boolean(chat?.interactions.length)} live={live || tasks.length > 0} /> : <header className="task-heading">
+      {preview ? <PreviewHeading {...{ preview, title, lang }} partner={chat?.partner ?? worker} name={chat?.partner ? '' : worker?.name} waits={Boolean(chat?.interactions.length)} live={!talk && (live || tasks.length > 0)}>{partnerMenu}</PreviewHeading> : <header className="task-heading">
         {!starting && <>
           {from && <Tooltip label={strings[lang].group.back}><Button size="icon" variant="ghost" aria-label={strings[lang].group.back} onClick={() => onOpenGroup(from)}><Icon name="chevronLeft" size={16} /></Button></Tooltip>}
           {chat?.partner ? <PartnerAvatar partner={chat.partner} /> : worker ? <CrewBadge partner={worker} /> : compact && <img className="task-avatar" src={avatar} alt="" />}
           <span className="task-title">{title}</span>
           {chat?.task?.group && <FromGroup name={chat.task.group.name} t={strings[lang].group} />}
-          {(live || tasks.length > 0) && <WorkingLamp label={t.replying} />}
+          {!talk && (live || tasks.length > 0) && <WorkingLamp label={t.replying} />}
         </>}
         {!nav && newChat}
         <span id="connection" data-connected={ready}>{t[view.connection]}</span>
         {actions}
+        {talk && <VoiceButton call {...{ lang, notify, input }} />}
+        {partnerMenu}
         {!compact && !workspaceOpen && onVisit && <Tooltip label={t.workspace}><Button id="open-workspace" size="icon" variant="ghost"
           aria-label={t.workspace} disabled={!ready || Boolean(primaryFolder && !workspace)} onClick={() => onVisit('workspace')}><Icon name="panelRight" size={16} absoluteStrokeWidth={false} /></Button></Tooltip>}
       </header>}
       {preview && actions}
       <div ref={stage} className="task-stage">
-        <ScrollArea id={own('messages')} ref={scroll} className="task-scroll" aria-label={t.messages} role="log"
+        <ScrollArea id={own('messages')} ref={scroll} className={talk ? 'task-scroll pt-scroll' : 'task-scroll'} aria-label={t.messages} role="log"
           onScroll={event => {
             const node = event.currentTarget
             pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight < 80
           }}>
-          <div className="task-column">
+          {talk ? <Talk key={id} {...{ canvas, chat, store, live, visible, ready, own, t, lang }} chatId={id} partners={roster.partners} sending={view.outbox} loadingOlder={view.loadingOlder}
+            refs={{ view: scroll, dock, sent }} on={talkDoes} /> : <div className="task-column">
             {chat?.hasMore && <Button variant="ghost" className="pc-older" disabled={view.loadingOlder} onClick={() => {
               before.current = scroll.current.scrollHeight - scroll.current.scrollTop
               run('older')
             }}>{t.older}</Button>}
             {chat && !chat.messages.length && !starting && !live && <p className="task-empty">{t.empty(name)}</p>}
             {chat && <Timeline canvas={canvas} key={id} {...{ chat, t, lang, store, notify, live }} partners={roster.partners} chatId={id} onGrow={follow}
-              onJump={key => run('jump', key)} onQuote={message => {
-                if (locked) return
-                const { text, images, files } = message.content
-                modify({ quote: { messageId: message.id, role: message.role, text: text?.slice(0, 120) ?? '', images: images?.length, files: files?.length } })
-                input.current?.focus()
-              }} onRetry={message => run('retry', message)} onOpenChat={chatId => run('change', chatId)} onOpenGroup={onOpenGroup} onStartPlan={planId => commands.current.startPlan(planId)} onFailureAction={action => {
-                if (action === 'switch-model') chat.partner ? choosePartnerModel() : requestModelPick()
-                else if (action === 'continue') run('continueInNew')
-                else if (action === 'setup' || action === 'engines') openProviders()
-              }} />}
+              onJump={key => run('jump', key)} onQuote={onQuote} onRetry={message => run('retry', message)} onOpenChat={chatId => run('change', chatId)} onOpenGroup={onOpenGroup} onStartPlan={planId => commands.current.startPlan(planId)} onFailureAction={onFailure} />}
             {interaction ? <PartnerSide>
-              <section id={own('approval')} className="pc-card task-approval" aria-label={t.confirm}>
-                <h3 className="pc-card-title">{t.confirm}</h3>
-                <p className="pc-card-text" id={own('reason')}>{interaction.reason}</p>
-                {interaction.toolName && <code className="pc-card-meta">{interaction.toolName}</code>}
-                <div className="pc-card-actions">
-                  <Button id={own('reject')} size="sm" disabled={!ready} onClick={() => answer('reject')}>{t.reject}</Button>
-                  <Button id={own('allow')} size="sm" variant="primary" disabled={!ready} onClick={() => answer('allow')}>{t.allow}</Button>
-                </div>
-              </section>
+              <Approval interaction={interaction} own={own} disabled={!ready} onAnswer={answer} t={t} />
             </PartnerSide> : !preview && <aside id="approval" hidden />}
             {chat?.interactions.filter(row => row.kind !== 'approval').map(row =>
               <PartnerSide key={row.id}><QuestionCard interaction={row} onAnswer={answer => commands.current.respond(row, answer)} /></PartnerSide>)}
-          </div>
+          </div>}
         </ScrollArea>
         {starting && <div className="task-hero">
           {worker ? <CrewHero key={worker.id} partner={worker} /> : <Brand live={uncovered && !preferences.reduced} typed={text} outfit={outfit} />}
           <Greeting lang={lang} />
         </div>}
-        <div className="task-column task-dock">
+        <div ref={dock} className={talk ? 'task-column task-dock pt-dock' : 'task-column task-dock'}>
+          {talk && modelControls}
           {tasks.length > 0 && <TaskPanel key={'tasks:' + id} work={tasks} transcript={preferences.transcript} lang={lang} onStop={workId => act('partners/work/stop', { workId })} />}
           {chat && <QueuePanel key={'queue:' + id} {...{ chat, store, edit, live }} chatId={id} onContinue={chat.partner ? undefined : () => commands.current.continueInNew().catch(commands.current.report)} />}
           {view.notice && <div className="pc-error" role="alert">{view.notice}<Button size="sm" onClick={() => store.dismissNotice(id)}>{t.cancel}</Button></div>}
@@ -406,7 +438,7 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
           {paused && <div className="pc-composer-chip">{t.paused}<Button size="sm" onClick={() => store.resumePartner(id, (chat.partner ?? worker).id).then(() => run('refresh'))}>{t.resume}</Button></div>}
           {edit && <div className="pc-composer-chip"><span>{edit.phase === 'detached' ? t.detached : t.edit}</span>
             <Button size="sm" disabled={disabled} onClick={() => store.cancelEdit(id)}>{t.cancel}</Button></div>}
-          {quote && <div className="pc-composer-chip"><span>{quote.text || t.image}</span>
+          {quote && !talk && <div className="pc-composer-chip"><span>{quote.text || t.image}</span>
             <Button size="sm" disabled={locked} onClick={() => modify({ quote: null })}>{t.remove}</Button></div>}
           <div className="task-feedback">
             <span id={own('status')} role="status">{t[view.status]}</span>
@@ -453,26 +485,15 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
             }}
             onChange={value => commands.current.type(value)}
             onPaste={event => { if (event.clipboardData.files.length) { event.preventDefault(); run('attach', [...event.clipboardData.files]) } }}
-            mainAction={chat?.partner && !edit && empty && (quick || !live) ? <VoiceButton call {...{ lang, notify, input }} /> : null}
             sendId={own(stop ? 'stop' : 'send')} sendLabel={stop ? t.stop : edit?.phase === 'editing' ? t.save : steerFirst ? t.steer : live && !quick ? t.queue : t.send}
             sendDisabled={!stop && (unknown || empty || (!edit && (paused || engineOff || modelMissing)))}
             onSend={send} expandLabel={t.expand} shrinkLabel={t.shrink}
-            attachments={<Attachments {...{ t, files, images }} busy={locked} onChange={modify} draw={image => <StoredImage store={store} chatId={id} image={image} />} />}
+            attachments={<>{quote && talk && <Quoted text={quote.text || t.image} label={t.remove} disabled={locked} onRemove={() => modify({ quote: null })} />}<Attachments {...{ t, files, images }} busy={locked} onChange={modify} draw={image => <StoredImage store={store} chatId={id} image={image} />} /></>}
             leading={<AddPicker key={[id, worker?.id].join(':')} call={call} chatId={id} busy={locked} request={mention}
               onInsert={insert} onRemoveMention={target => insert('', target)} onClose={() => input.current?.focus()}
               onAttach={() => fileInput.current.click()} plan={chat?.plan} onPlan={on => { run('plan', on); input.current?.focus() }}
               onLinkProject={chat?.partner && (() => setDialog({ action: 'manage', partnerId: id, page: 'environment' }))} />}>
-            {chat && <ModelControls key={[id, view.opened, modelsVersion].join(':')} call={window.vora.request}
-              unavailable={phase => <Button id={own('model-setup')} size="sm" variant="ghost" className="task-choice"
-                disabled={phase === 'loading'} onClick={phase === 'error' ? reloadModels : phase === 'choose' ? choosePartnerModel : openProviders}>
-                {phase === 'loading' ? t.connecting : phase === 'error' ? t.reload : phase === 'choose' ? t.model : t.configure}
-              </Button>} picker={!chat.partner} chatId={id} permission={Boolean(chat.partner || chat.task?.project)} onNotice={notify}
-              onOpenEngines={openProviders} onSetup={openProviders}
-              onModelReady={ready => setModelMissing(!ready)} pickRequest={pickRequest}
-              conversed={chat.messages.some(row => row.role === 'user')}
-              engineSwitch={chat.messages.findLast(row => row.role === 'agent_switch')?.id}
-              modelChange={[worker?.id, chat.messages.findLast(row => row.content?.kind === 'model-change')?.id].join(':')}
-              onSwitchRegistered={({ engine, model }) => notify(t.registered + ' ' + engine + ' · ' + model)} />}
+            {!talk && modelControls}
             {canSteer && <Button id={own('steer')} size="sm" disabled={locked || paused || engineOff || modelMissing} onClick={() => send(true)}>{steerFirst ? t.queue : t.steer}</Button>}
             <VoiceButton {...{ lang, notify, input }} />
           </Composer>

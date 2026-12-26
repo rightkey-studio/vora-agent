@@ -4,14 +4,20 @@ import { Popover } from 'radix-ui'
 import { Button, Textarea, Tooltip, useToast } from '../../../packages/ui/index.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 
-const copy = {
+export const feedbackCopy = {
   zh: { positive: '有帮助', negative: '没有帮助', note: '哪里不对？（可选）', submit: '保存', error: '反馈没有保存，请重试。' },
   en: { positive: 'Helpful', negative: 'Unhelpful', note: 'What went wrong? (optional)', submit: 'Save', error: 'Feedback was not saved. Try again.' },
 }
 
+/** Keeps what the user thinks of an answer. `rating` null takes it back; a rating given anew has no note unless `note` is given. */
+export async function rateAnswer(chatId, seq, rating, note = '') {
+  const saved = await window.vora.request('feedback/get', { chatId, seq })
+  await window.vora.request('feedback/set', { chatId, seq, version: saved?.version ?? null, rating, ...(note && rating ? { note } : {}) })
+}
+
 /** @param {object} props Conversation identity and stable timeline sequence. */
 export function Feedback({ lang, chatId, seq }) {
-  const t = copy[lang]
+  const t = feedbackCopy[lang]
   const notify = useToast()
   const [rating, setRating] = useState(null)
   const [note, setNote] = useState('')
@@ -21,8 +27,7 @@ export function Feedback({ lang, chatId, seq }) {
     if (busy) return false
     setBusy(true)
     try {
-      const saved = await window.vora.request('feedback/get', { chatId, seq })
-      await window.vora.request('feedback/set', { chatId, seq, version: saved?.version ?? null, rating: next, ...(text && next ? { note: text } : {}) })
+      await rateAnswer(chatId, seq, next, text)
       setRating(next)
       return true
     } catch { notify(t.error); return false }

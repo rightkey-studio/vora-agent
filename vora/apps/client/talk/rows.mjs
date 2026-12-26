@@ -1,0 +1,194 @@
+/** A partner's own chat as the bubbles of a talk: what was said, and behind each reply the work it took. */
+import { everyStep, opensTurn, toolState } from '../../../packages/partners/ui/timeline.js'
+import { picturesIn, presented, producedImages, sameFile } from '../conversation/files.mjs'
+import { describeTool, toolKind } from '../conversation/work-text.mjs'
+
+const MOST_BUBBLES = 5
+const PAUSE_MS = 30 * 60_000
+
+const FENCE = /^ {0,3}(`{3,}|~{3,})/u
+// What belongs to the paragraph before it: lists, tables, quotes, code, rules and indented lines.
+const BELONGS = /^(?:\s*(?:[-*+]|\d+[.)])\s|\s*\||>| {2,}|\t| {0,3}(?:`{3}|~{3})|\s*(?:-{3,}|\*{3,}|_{3,})\s*$)/u
+const TABLE = /\n\s*\|?[ \t]*:?-{3,}[ \t|:-]*(?:\n|$)/u
+const PICTURE = /^\s*!\[[^\]]*\]\([^\n]*\)\s*$/u
+/** Whether a bubble is a picture and nothing else. */
+export const isPicture = text => PICTURE.test(text)
+// A line that only leads to what follows it.
+const LEADS = /[:：]\s*(?:\*\*)?\s*$|^\*\*[^*\n]+\*\*\s*$/u
+
+/** Paragraphs, with code kept whole. */
+function paragraphs(text) {
+  const blocks = []
+  let block = [], fence = null
+  for (const line of text.split('\n')) {
+    const mark = FENCE.exec(line)?.[1]
+    if (fence) { if (mark && mark[0] === fence[0] && mark.length >= fence.length && !line.trim().slice(mark.length).trim()) fence = null }
+    else if (mark) fence = mark
+    if (fence || line.trim()) block.push(line)
+    else if (block.length) { blocks.push(block.join('\n')); block = [] }
+  }
+  if (block.length) blocks.push(block.join('\n'))
+  return blocks
+}
+
+/**
+ * A reply the way a person would send it: a few bubbles, a picture by itself. What is a document, with headings or links defined apart
+ * from where they stand, stays whole.
+ * @param {string} text Markdown.
+ * @returns {string[]} The bubbles; joined by blank lines they are the reply.
+ */
+export function bubblesOf(text) {
+  const blocks = paragraphs(text)
+  if (blocks.length < 2 || blocks.some(block => /^ {0,3}(?:#{1,6}\s|\[[^\]\n]+\]:\s)/mu.test(block) && !FENCE.test(block))) return [text]
+  const bubbles = []
+  for (const block of blocks) {
+    const last = bubbles.at(-1)
+    if (last !== undefined && !PICTURE.test(last) && !PICTURE.test(block) && (BELONGS.test(block) || TABLE.test(block) || LEADS.test(last))) bubbles[bubbles.length - 1] = last + '\n\n' + block
+    else bubbles.push(block)
+  }
+  // The shortest neighbours join until there are few enough; pictures stay by themselves.
+  while (bubbles.length > MOST_BUBBLES) {
+    let at = -1, least = Infinity
+    for (let index = 1; index < bubbles.length; index++) {
+      if (PICTURE.test(bubbles[index - 1]) || PICTURE.test(bubbles[index])) continue
+      const length = bubbles[index - 1].length + bubbles[index].length
+      if (length < least) [at, least] = [index, length]
+    }
+    if (at < 0) break
+    bubbles.splice(at - 1, 2, bubbles[at - 1] + '\n\n' + bubbles[at])
+  }
+  return bubbles
+}
+
+const ICONS = { run: 'terminal', read: 'folder', search: 'search', web: 'globe', open: 'globe', write: 'edit', edit: 'edit', skill: 'book', delegate: 'group', image: 'paint', use: 'tool' }
+/** @returns {{ icon: string, label: string } | null} The tool at work, for the small sign before "typing". */
+function toolAtWork(work, lang) {
+  const step = everyStep(work.flatMap(item => item.steps ?? [])).findLast(row => row.kind === 'tool' && toolState(row) === 'running')
+  if (!step) return null
+  const { verb, target } = describeTool(step, true, lang)
+  return { icon: ICONS[toolKind(step)], label: target ? verb + ' ' + target : verb }
+}
+
+const timeOf = item => item.message?.createdAt ?? item.steps?.flatMap(step => [step.message, step.use, step.result]).find(Boolean)?.createdAt
+const mine = (input, state) => ({ kind: 'mine', side: 'me', key: input.clientId ?? input.id, id: input.id, at: input.createdAt ?? input.at, content: input.content, state })
+
+/**
+ * The rows from first to last. `side` is who speaks, for rows that stand close to the one before.
+ * @param {object} talk
+ * @param {object[]} talk.items Timeline items with lists folded (conversation/step-list.mjs).
+ * @param {object[]} talk.inputs The queue's messages; those that wait for their turn are shown above the composer instead.
+ * @param {boolean} talk.paused Whether the queue stands still.
+ * @param {object[]} talk.sending The outbox (outbox.mjs); one that `queues` is shown only when it failed.
+ * @param {boolean} talk.live Whether the partner is answering.
+ * @param {object[]} talk.interactions What waits for the user.
+ * @returns {{ rows: object[], work: object[], use: object | null }} `work` and `use` are what the partner is at now.
+ */
+export function talkRows({ items, inputs, paused, sending, live, interactions, lang }) {
+  const rows = []
+  const pictures = new Map()
+  let turn = []
+  for (const item of items) {
+    if (opensTurn(item)) turn = []
+    if (item.kind === 'assistant') turn.push(...picturesIn(item.message.content.text ?? ''))
+    pictures.set(item.key, turn)
+  }
+  let last
+  let work = []
+  // What was done and never spoken of still shows that it was done; mere thinking does not.
+  const leave = () => {
+    if (work.some(item => item.list || everyStep(item.steps).some(step => step.kind === 'tool'))) rows.push({ kind: 'work', key: 'done:' + work[0].key, work })
+    work = []
+  }
+  const brought = (steps, item) => {
+    const shown = pictures.get(item.key)
+    const images = producedImages(everyStep(steps), shown)
+    if (images.length) rows.push({ kind: 'pictures', side: 'partner', key: 'pictures:' + item.key, images })
+    const files = presented(everyStep(steps)).filter(file => !shown.some(address => sameFile(address, file.href)))
+    if (files.length) rows.push({ kind: 'files', side: 'partner', key: 'files:' + item.key, files })
+  }
+  items.forEach((item, index) => {
+    const { message, key } = item
+    const at = timeOf(item)
+    if (at) {
+      if (last === undefined || at - last > PAUSE_MS) rows.push({ kind: 'time', key: 'time:' + key, at })
+      last = at
+    }
+    if (opensTurn(item)) leave()
+    switch (item.kind) {
+      case 'user':
+        rows.push(mine(message, 'read'))
+        break
+      case 'work':
+        work.push(item)
+        brought(item.steps, item)
+        for (const decision of item.decisions) rows.push({ kind: 'decision', key: decision.key, item: decision })
+        break
+      case 'steps':
+        work.push(item)
+        break
+      case 'assistant': {
+        const { text = '', task, interrupted } = message.content
+        const behind = task ? [...(task.item?.list ? [{ kind: 'steps', key: 'steps:' + key, list: task.item.list }] : []), ...(task.item?.steps.length ? [task.item] : [])] : work
+        if (text.trim()) {
+          const bubbles = bubblesOf(text)
+          bubbles.forEach((bubble, part) => rows.push({ kind: 'said', side: 'partner', at: message.createdAt, key: part ? key + ':' + part : key, id: part ? undefined : message.id, message, text: bubble, work: behind,
+            quote: part ? null : task?.quote ?? null, last: part === bubbles.length - 1, stopped: Boolean(interrupted) && part === bubbles.length - 1 }))
+        } else if (behind.length) rows.push({ kind: 'work', key: 'done:' + key, work: behind, stopped: Boolean(interrupted) })
+        if (!task) work = []
+        else if (task.item) brought(task.item.steps, item)
+        break
+      }
+      case 'approval':
+      case 'question':
+        rows.push({ kind: 'decision', key, item })
+        break
+      case 'start':
+        break
+      default:
+        if (item.kind === 'error' || message.content.kind === 'interrupted') leave()
+        rows.push({ kind: 'other', key, item, next: items[index + 1], newest: index === items.length - 1 })
+    }
+  })
+  if (!live) leave()
+  // Nothing keeps the one that is alone in the queue from going at once, so it does not show there for a moment.
+  for (const input of inputs) if (input.departing || input.steering || !live && !paused && inputs.length === 1) rows.push(mine(input, 'sent'))
+  for (const { clientId, at, text, quote, images, files, state, reason, queues } of sending) {
+    if (!queues || state === 'failed') rows.push({ kind: 'mine', side: 'me', key: clientId, at, content: { text, quote, images, files }, state: state === 'sent' ? 'sending' : state, reason, own: true })
+  }
+  for (const interaction of interactions) rows.push({ kind: 'ask', key: 'ask:' + interaction.id, interaction })
+  return { rows, work, use: live ? toolAtWork(work, lang) : null }
+}
+
+/**
+ * Keys under which rows stand on the page. The bubble that said "typing" becomes the first one the partner says next, so it keeps its place
+ * and grows into the words.
+ */
+export function talkKeys() {
+  const names = new Map()
+  let known = new Set()
+  let typing = null
+  let count = 0
+  return {
+    /** @returns {object[]} The rows, each with `name`; `typing` adds the row of a partner that is writing. Asked twice, it answers the same. */
+    name(rows, waiting) {
+      const seen = rows.findLastIndex(row => known.has(row.key))
+      const first = typing && rows.slice(seen + 1).find(row => (row.kind === 'said' || row.kind === 'pictures') && !names.has(row.key))
+      if (first) names.set(first.key, typing)
+      if (first || !waiting) typing = null
+      if (waiting) typing ??= 'typing:' + ++count
+      return [...rows, ...(waiting ? [{ ...waiting, kind: 'typing', side: 'partner', key: typing }] : [])].map(row => ({ ...row, name: names.get(row.key) ?? row.key }))
+    },
+    /** These are on the page now. */
+    placed(rows) { known = new Set(rows.map(row => row.key)) },
+  }
+}
+
+/** @returns {string} When something was said, as a talk notes it after a pause. */
+export function momentText(at, lang = 'zh', now = Date.now()) {
+  const date = new Date(at), today = new Date(now)
+  const time = date.toLocaleTimeString(lang === 'en' ? 'en' : 'zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
+  const days = Math.round((new Date(today).setHours(0, 0, 0, 0) - new Date(date).setHours(0, 0, 0, 0)) / 86_400_000)
+  if (days === 0) return (lang === 'en' ? 'Today ' : '今天 ') + time
+  if (days === 1) return (lang === 'en' ? 'Yesterday ' : '昨天 ') + time
+  return date.toLocaleDateString(lang === 'en' ? 'en' : 'zh-CN', { month: 'short', day: 'numeric', ...(date.getFullYear() !== today.getFullYear() && { year: 'numeric' }) }) + ' ' + time
+}
