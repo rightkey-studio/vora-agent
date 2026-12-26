@@ -95,12 +95,31 @@ type GroupRequest = { id: string; partnerId: string; chatId: string; groupId: st
 type GroupPage = { messages: GroupMessage[]; hasMore: boolean }
 type GroupSnapshot = GroupPage & {
   group: Group; work: (GroupWork & { attention: GroupAttention | null })[]; reporting: Detail[]
-  asking: { partners: string[]; count: number } | null; cursor: Cursor
+  asking: { partners: string[]; count: number } | null; task: BoardTask | null; cursor: Cursor
 }
 type GroupEvent =
   | { type: 'message'; message: GroupMessage } | { type: 'read'; read: GroupRead } | { type: 'work'; work: GroupWork }
   | { type: 'attention'; workId: string; attention: GroupAttention | null } | { type: 'group'; group: Group }
-  | { type: 'reporting'; partnerId: string; reporting: Detail | null } | { type: 'deleted'; groupId: string }
+  | { type: 'reporting'; partnerId: string; reporting: Detail | null } | { type: 'deleted'; groupId: string } | { type: 'task'; task: BoardTask | null }
+type TaskOwner = { kind: 'partner'; id: string; name: string } | { kind: 'user' } | null
+/** One task of the board, as docs/dsh-plugin/task-board.md describes it. `now` comes with `doing`, `ask` with `confirm`; `ask` names the task the user is to decide on, which may be a part of this one. */
+export type BoardTask = {
+  id: string; parentId: string | null; kind: 'task' | 'bug'; title: string; goal: string; steps: string
+  owner: TaskOwner; assignedBy: string | null; raisedBy: string | null; crew: string[]
+  projectId: string | null; groupId: string | null; chatId: string | null
+  column: 'confirm' | 'doing' | 'todo' | 'done'; dropped: boolean; returns: number; dueAt: number | null; position: number
+  now: { kind: 'working' | 'queued' | 'waiting' | 'reviewing' | 'returned' | 'concluding'; text: string; partnerId: string | null; done: number | null; total: number | null } | null
+  ask: { kind: 'request' | 'approval' | 'question' | 'plan' | 'held' | 'talked' | 'returns' | 'review' | 'interrupted'; text: string; taskId: string; title: string; returns: number } | null
+  result: { text: string; files?: { path: string; name: string }[] } | null
+  children: { done: number; total: number } | null; source: { text: string; links: string[] } | null
+  createdAt: number; updatedAt: number; closedAt: number | null
+}
+/** What a partner proposes to do, waiting for the user in its chat (`partners/chat`, `taskPlan`). */
+export type TaskPlan = { id: string; title: string; rows: { id: string; title: string; goal: string; owner: TaskOwner; on: boolean; candidate: boolean }[] }
+type TaskOf = { taskId: string }
+/** Where a task is talked of; `draft` is what to say of one nobody began on. */
+type TaskPlace = { kind: 'group'; groupId: string } | { kind: 'chat'; chatId: string; draft: string | null }
+type GivenOwner = { kind: 'partner'; id: string; name?: string } | { kind: 'user' } | null
 
 /** Operation to request and result tuple. Plugin-owned records retain their own fields. */
 export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCalls, WorkbenchCalls, WinAigcCalls, SkillMapCalls, CanvasCalls, ExecutionCalls, PluginCalls, AppearanceCalls {
@@ -140,7 +159,7 @@ export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCall
   'partners/create': [{ name: string; avatar?: string; description?: string; projects?: string[]; disabledApps?: string[]; disabledSkills?: string[]; model?: { engine: Engine; provider: string; model: string; reasoningEffort?: string } }, Detail]
   'partners/chat': [Chat & { beforeSeq?: number; limit?: number }, Detail]
   'partners/status': [Chat & { clientId: string }, Chat & { clientId: string; status: 'accepted' | 'queued' | 'unknown' }]
-  'partners/send': [Chat & Message & { clientId: string; timeZone?: string }, Detail]
+  'partners/send': [Chat & Message & { clientId: string; timeZone?: string; taskId?: string }, Detail]
   'partners/group-request/answer': [{ requestId: string; decision: 'once' | 'always' | 'refuse' }, { groupId: string | null }]
   'partners/respond': [Chat & { interactionId: string; answer: Answer; by?: string }, Empty]
   'partners/events': [Chat & { cursor: Cursor }, { reset: true } | { cursor: Cursor; events: Detail[] }]
@@ -218,6 +237,24 @@ export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCall
   'groups/around': [GroupOf & { messageId: string }, { messages: GroupMessage[] }]
   'groups/attachment': [GroupOf & { id: string; mediaType: Media }, { data: string }]
   'groups/file': [GroupOf & { id: string }, { data: string }]
+  /** The thoughts nobody decided on are left out. */
+  'board/list': [Empty, { tasks: BoardTask[]; cursor: Cursor }]
+  'board/events': [{ cursor: Cursor }, { reset: true } | { cursor: Cursor; events: { seq: number; event: { type: 'task'; task: BoardTask } | { type: 'removed'; taskId: string } }[] }]
+  'board/add': [{ title: string; projectId?: string | null; dueAt?: number | null }, BoardTask]
+  'board/update': [TaskOf & { title?: string; goal?: string; owner?: GivenOwner; projectId?: string | null; dueAt?: number | null }, BoardTask]
+  'board/move': [TaskOf & { beforeId: string | null }, BoardTask]
+  'board/open': [TaskOf, TaskPlace]
+  /** Asked again, it begins nothing twice. */
+  'board/start': [TaskOf, TaskPlace]
+  'board/accept': [TaskOf, BoardTask]
+  'board/return': [TaskOf & { text: string }, BoardTask]
+  'board/carry-on': [TaskOf, BoardTask]
+  'board/drop': [TaskOf, BoardTask]
+  'board/reopen': [TaskOf, BoardTask]
+  'board/delete': [TaskOf, Empty]
+  /** Pressed again, it answers with the tasks of the first time. */
+  'board/plan/start': [{ planId: string; rows: { id: string; on: boolean; owner: GivenOwner }[] }, { started: string[]; failed: { taskId: string; message: string }[] }]
+  'board/plan/dismiss': [{ planId: string }, Empty]
   'projects/list': [{ archived?: boolean }, Detail]
   'projects/create': [{ name: string; folders?: string[]; partners?: string[] }, Detail]
   'projects/update': [{ projectId: string; name?: string; folders?: string[]; partners?: string[]; pinned?: boolean; archived?: boolean }, Detail]

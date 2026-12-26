@@ -15,7 +15,7 @@ const SETTINGS = ['name', 'avatar', 'answers', 'answererId', 'waitMinutes', 'max
  * @returns {Record<string, (payload: object, signal?: AbortSignal) => unknown>} by endpoint.
  */
 export function groupHandlers({ groups, settings }) {
-  const { store, coordinator, work, feed } = groups
+  const { store, coordinator, work, feed, board } = groups
   const groupOf = (endpoint, payload, required = [], optional = []) => {
     const given = fields(endpoint, payload, ['groupId', ...required], optional)
     store.require(given.groupId)
@@ -40,7 +40,7 @@ export function groupHandlers({ groups, settings }) {
       if (beforeSeq !== undefined) return store.page(groupId, { beforeSeq, limit })
       const { cursor } = feed.watch(groupId)
       const snapshot = coordinator.snapshot(groupId, { limit })
-      return { ...snapshot, work: snapshot.work.map(withAttention), cursor }
+      return { ...snapshot, work: snapshot.work.map(withAttention), task: board.ofGroup(groupId), cursor }
     },
     'groups/events': (payload, signal) => {
       const { groupId, cursor } = groupOf('groups/events', payload, ['cursor'])
