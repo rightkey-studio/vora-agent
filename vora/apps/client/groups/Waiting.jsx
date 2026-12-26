@@ -29,8 +29,8 @@ export function wantOf({ reason, toolName, call }) {
   return { want, what, aim, why: why === aim ? '' : why, outside }
 }
 
-/** @param {object} props `asks` as `asksOf` gives them; `groupRequest` asks about this group; `act.fileAt(path)` says how a file that was handed in is found. */
-export function Waiting({ asks, t, act, request, groupRequest }) {
+/** @param {object} props `asks` as `asksOf` gives them; `groupRequest` asks about this group; `say(text, clientId)` says something in it; `act.fileAt(path)` says how a file that was handed in is found. */
+export function Waiting({ asks, t, act, request, groupRequest, say }) {
   // The one on show stays while others come and go around it, so nobody answers what they were not looking at.
   const shown = useRef({ id: null, index: 0 })
   const [, draw] = useReducer(count => count + 1, 0)
@@ -40,12 +40,12 @@ export function Waiting({ asks, t, act, request, groupRequest }) {
   const turnTo = index => { shown.current = { id: asks[index].id, index }; draw() }
   if (!ask) return null
   return <section className="pc-card gc-wait" aria-label={t.asks} key={ask.id}>
-    <Ask {...{ ask, t, act, request, groupRequest }}>{asks.length > 1 && <span className="gc-pager"><Small icon="chevronLeft" label={t.previousAsk} disabled={!index} onClick={() => turnTo(index - 1)} />
+    <Ask {...{ ask, t, act, request, groupRequest, say }}>{asks.length > 1 && <span className="gc-pager"><Small icon="chevronLeft" label={t.previousAsk} disabled={!index} onClick={() => turnTo(index - 1)} />
       <small>{index + 1}/{asks.length}</small><Small icon="chevronRight" label={t.nextAsk} disabled={index === asks.length - 1} onClick={() => turnTo(index + 1)} /></span>}</Ask>
   </section>
 }
 
-function Ask({ ask, t, act, request, groupRequest, children }) {
+function Ask({ ask, t, act, request, groupRequest, say, children }) {
   const [busy, setBusy] = useState(false)
   // What is wrong with the work, while the user says so.
   const [wrong, setWrong] = useState(null)
@@ -62,6 +62,12 @@ function Ask({ ask, t, act, request, groupRequest, children }) {
       setBusy(false)
     }
   }
+  // An answer that may not have arrived is the same message when it is tried again.
+  const answers = useRef(new Map())
+  const answerWith = option => settle(() => {
+    if (!answers.current.has(option)) answers.current.set(option, crypto.randomUUID())
+    return say(option, answers.current.get(option))
+  })
   const respond = answer => settle(() => request('partners/respond', { chatId, interactionId: interaction.id, answer }))
   const button = (label, run, variant) => <Button key={label} variant={variant} aria-disabled={busy || undefined} onClick={busy ? undefined : run}>{label}</Button>
   const name = ask.partnerId ? act.nameOf(ask.partnerId) : ''
@@ -80,6 +86,10 @@ function Ask({ ask, t, act, request, groupRequest, children }) {
     title = t.asksYou(name, question.question)
     body = question.detail && <p className="pc-card-text">{question.detail}</p>
     actions = question.options.map(({ label }) => button(label, () => respond({ answers: [{ id: question.id, selected: [label] }] })))
+  } else if (kind === 'led') {
+    // Without options it is answered in the composer below.
+    title = t.asksYou(name, task.ask.text)
+    actions = task.ask.options?.map(option => button(option, () => answerWith(option)))
   } else if (kind === 'question') {
     title = t.asksYou(name, work.title)
     body = <QuestionCard interaction={interaction} onAnswer={respond} />
@@ -121,6 +131,6 @@ function Ask({ ask, t, act, request, groupRequest, children }) {
   return <>
     <header><span className="gc-asker">{(ask.partners ?? [ask.partnerId]).filter(Boolean).map(id => <Face key={id} id={id} />)}</span><h3 className="pc-card-title">{title}</h3>{children}</header>
     {body && <ScrollArea className="gc-ask"><div>{body}</div></ScrollArea>}
-    <div className="pc-card-actions">{work && <Button variant="ghost" className="gc-look" onClick={() => act.openWork(work)}>{t.look}</Button>}{actions}</div>
+    {(work || actions) && <div className="pc-card-actions">{work && <Button variant="ghost" className="gc-look" onClick={() => act.openWork(work)}>{t.look}</Button>}{actions}</div>}
   </>
 }

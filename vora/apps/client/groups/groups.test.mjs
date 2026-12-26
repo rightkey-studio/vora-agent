@@ -176,6 +176,18 @@ test('a message that failed is sent again as the same one, and an edited one as 
   session.dispose()
 })
 
+test('what a button says goes into the group and leaves the composer alone', async () => {
+  const { session, now } = start()
+  await settle()
+  session.save('还没写完')
+  host.answers['groups/send'] = async ({ clientId, text }) => ({ message: said(2, user, text, { clientId }) })
+  await session.say('上线', 'c1')
+  const { groupId: _group, ...sent } = host.calls.findLast(([op]) => op === 'groups/send')[1]
+  assert.deepEqual(sent, { clientId: 'c1', text: '上线' })
+  assert.deepEqual([now().text, now().state.messages.at(-1).content.text], ['还没写完', '上线'])
+  session.dispose()
+})
+
 test('a message that arrived although its answer was lost leaves the composer, here or after opening again', async () => {
   let { session, now } = start()
   await settle()
@@ -305,8 +317,18 @@ test('a task of the group is settled there only when it came back to be looked a
   assert.deepEqual(asksOf(after(start, { type: 'task', task: back('returns', { owner: null }) })).map(ask => [ask.id, ask.partnerId]), [['task:t:returns', null]])
   const part = back('interrupted')
   assert.deepEqual(asksOf(after(start, { type: 'task', task: { ...part, ask: { ...part.ask, taskId: 'bug' } } })).map(ask => [ask.id, ask.partnerId]), [['task:bug:interrupted', null]], 'who does the part is not told')
-  for (const task of [back('approval'), back('question'), { ...back('review'), ask: null }, null]) assert.deepEqual(asksOf(after(start, { type: 'task', task })), [])
+  for (const task of [back('approval'), { ...back('review'), ask: null }, null]) assert.deepEqual(asksOf(after(start, { type: 'task', task })), [])
   assert.deepEqual(asksOf(fromSnapshot(snapshot([]))), [], 'a group without a task has nothing to settle')
+})
+
+test('whoever leads the group asks once about its task; what a part asks has its own card', () => {
+  const asking = (text, taskId = 't') => { const task = back('question'); return { ...task, ask: { ...task.ask, taskId, text, options: ['上线', '再等一天'] } } }
+  const start = fromSnapshot(snapshot([said(1, lin, '一')], { task: asking('今晚上线吗？') }))
+  const [first, ...rest] = asksOf(start)
+  assert.deepEqual([first.kind, first.partnerId, rest.length], ['led', 'lin', 0])
+  assert.notEqual(asksOf(after(start, { type: 'task', task: asking('先修哪个？') }))[0].id, first.id, 'another question is another card')
+  assert.deepEqual(asksOf(after(start, { type: 'task', task: asking('今晚上线吗？', 'part') })), [])
+  assert.deepEqual(asksOf(after(start, { type: 'task', task: { ...asking(''), column: 'doing', ask: null } })), [], 'answered, it goes')
 })
 
 test('who opened the group and what the user had said before stand apart from what is said in it', () => {

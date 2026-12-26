@@ -341,3 +341,22 @@ test('work that broke off says why, and goes on or is dropped', async context =>
   await act(async () => button(t.goOnWith).click())
   assert.deepEqual(sent, [['board/carry-on', { taskId: 't' }]])
 })
+
+test('what the leader asks is answered with a press, said in the group once; without options there is nothing to press', async context => {
+  const said = [], reported = []
+  let refuse = true
+  const led = options => ({ ...settling({ kind: 'question', text: '今晚上线吗？', options }), kind: 'led' })
+  const props = { t, act: { ...deeds, report: error => reported.push(error) }, say: async (...args) => { said.push(args); if (refuse) throw Error('offline') } }
+  const draw = await mount(context, h(Waiting, { ...props, asks: [led(['上线', '再等一天'])] }))
+  assert.equal(text('.gc-wait h3'), t.asksYou('林一', '今晚上线吗？'))
+  await act(async () => { button('上线').click() })
+  assert.equal(reported.length, 1)
+  refuse = false
+  await act(async () => { button('上线').click(); button('上线').click() })
+  await act(async () => button('再等一天').click())
+  assert.deepEqual(said.map(([words]) => words), ['上线', '上线'])
+  assert.equal(said[0][1], said[1][1], 'tried again it is the same message')
+  await draw(h(Waiting, { ...props, asks: [{ ...led(), id: 'b' }] }))
+  assert.equal(text('.gc-wait h3'), t.asksYou('林一', '今晚上线吗？'))
+  assert.equal(document.querySelector('.pc-card-actions'), null)
+})

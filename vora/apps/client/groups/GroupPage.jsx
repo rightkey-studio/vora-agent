@@ -290,7 +290,7 @@ function Chat({ groupId, visible, compact, lang, notify, workspaceOpen, onVisit,
               : <Line key={row.key} by={row.by} message={row.message} typing={row.typing} from={row.from} first={row.first} work={row.work} quoteId={row.quote?.id} quoted={row.quote?.message} wait={group.waitMinutes} {...{ plugins, t, act }} />)}
           </div></ScrollArea>}
         <div className="gc-dock task-dock" onKeyDownCapture={event => { if (event.target === input.current) keys(event) }}>
-          <Waiting {...{ asks, t, act }} request={(op, payload) => window.vora.request(op, payload)} groupRequest={(...args) => session.current.request(...args)} />
+          <Waiting {...{ asks, t, act }} request={(op, payload) => window.vora.request(op, payload)} groupRequest={(...args) => session.current.request(...args)} say={(...args) => session.current.say(...args)} />
           <div className="gc-entry">
             {word && <Mentions key={input.current ? 'on' : 'off'} {...{ at, choose, t }} rows={word.rows} field={input.current} />}
             {quote && <div className="pc-composer-chip"><span>{quote.text || t.image}</span><Button size="icon" variant="ghost" aria-label={t.remove} disabled={sending} onClick={() => session.current.modify({ quote: null })}><Icon name="close" size={12} /></Button></div>}
