@@ -5,6 +5,7 @@ import { ClippedText, Confirm, Hint, PartnerSelect, PortalContainer, confirmSkip
 import { AllIcon, AttachmentIcon, CheckIcon, ChevronIcon, FavoritesIcon, FileIcon, FolderAddIcon, PlanIcon, FolderIcon, ForwardIcon, LockIcon, ModelLogo, PlusIcon, RecentIcon, SearchIcon, ShieldAlertIcon, ShieldIcon, SourceMark, StarIcon } from './icons.js'
 import { MENU_ROW, attachMenuHighlight } from '../../ui/menu-highlight.mjs'
 import { modelNote } from './model-notes.js'
+import { engineName } from '../core/engine/engine-names.js'
 
 const h = React.createElement
 
@@ -40,8 +41,7 @@ const FULL_ACCESS = 'full'
 const PERMISSION_ICONS = Object.freeze({ ask: LockIcon, auto: ShieldIcon, full: ShieldAlertIcon })
 const routeKey = (engine, provider, model) => JSON.stringify([engine, provider, model])
 const failureText = error => error?.message || String(error)
-const ENGINE_NAMES = Object.freeze({ dsh: 'DSH', codex: 'ChatGPT', antigravity: 'Antigravity', opencode: 'OpenCode', pi: 'Pi' })
-export const engineName = id => ENGINE_NAMES[id] ?? id
+export { engineName }
 // A source that offers nothing now is named in the picker by why, with what
 // the engine says can be done about it on this computer (EngineCatalog
 // failures); choosing that row opens Settings · Models.

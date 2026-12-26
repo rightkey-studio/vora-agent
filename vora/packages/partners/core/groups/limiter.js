@@ -1,6 +1,8 @@
-// How many requests an engine account gets at once. Engines limit by account,
-// so the count is kept per account over every group and the partners' own
-// chats, and one account that is held up holds up nobody on another.
+// How many requests go out at once. Two counts hold a request back. An engine
+// limits by account, so its count is kept per account over every group and the
+// partners' own chats, and one account that is held up holds up nobody on
+// another. A group's own count (`lane`, `limit`) is of the whole group,
+// whatever accounts its members are on.
 //
 // After an account answered "too many requests" it gets one request at a time,
 // the first after a pause that grows while the answer stays the same; then, for
@@ -10,13 +12,12 @@
 /** Real time; tests bring their own. */
 export const systemClock = Object.freeze({ now: () => Date.now(), setTimeout: (run, ms) => { const timer = setTimeout(run, ms); timer.unref?.(); return timer }, clearTimeout: timer => clearTimeout(timer) })
 
-/** Whether an engine refused because of the account's rate limit. Adapters throw `EngineError('rate-limited')`, with `retryAfterMs` when the engine says it. */
-export const isRateLimited = error => error?.code === 'rate-limited' || (error?.failure?.status ?? error?.status) === 429
-
 const LATER_MS = 15_000
 const RECOVER_MS = 60_000
 const PAUSE_MS = 15_000
 const PAUSE_MAX_MS = 5 * 60_000
+// How long a request that an engine tries again itself keeps its place.
+const HELD_MS = 2 * 60_000
 // What an account gets at once unless a group asks for more.
 const SHARED = 3
 // Past the most a group may ask for, an account counts as recovered.
@@ -26,17 +27,18 @@ const ORDER = Object.freeze({ judge: 0, first: 1, normal: 2 })
 /**
  * @typedef {object} Slot - the right to have one request running. Always released.
  * @property {(retryAfterMs?: number) => void} limited - the engine says the account is limited, whether the request failed of it or the engine tries again itself.
+ *   One that does not get through in time gives up its place, though the engine may go on.
  * @property {() => void} resumed - the request goes on after all.
  * @property {() => void} release
  */
 
 export class AccountLimiter {
   /**
-   * @param {{ clock?: typeof systemClock, laterMs?: number, recoverMs?: number, pauseMs?: number, pauseMaxMs?: number }} [options] - `laterMs`: how
-   *   long a request waits before whoever made it says so; `recoverMs`: the quiet spell for one more at once.
+   * @param {{ clock?: typeof systemClock, laterMs?: number, recoverMs?: number, pauseMs?: number, pauseMaxMs?: number, heldMs?: number }} [options] - `laterMs`: how
+   *   long a request waits before whoever made it says so; `recoverMs`: the quiet spell for one more at once; `heldMs`: how long a limited one keeps its place.
    */
-  constructor({ clock = systemClock, laterMs = LATER_MS, recoverMs = RECOVER_MS, pauseMs = PAUSE_MS, pauseMaxMs = PAUSE_MAX_MS } = {}) {
-    Object.assign(this, { clock, laterMs, recoverMs, pauseMs, pauseMaxMs })
+  constructor({ clock = systemClock, laterMs = LATER_MS, recoverMs = RECOVER_MS, pauseMs = PAUSE_MS, pauseMaxMs = PAUSE_MAX_MS, heldMs = HELD_MS } = {}) {
+    Object.assign(this, { clock, laterMs, recoverMs, pauseMs, pauseMaxMs, heldMs })
     this.accounts = new Map()
     this.count = 0
   }
@@ -59,50 +61,64 @@ export class AccountLimiter {
    * @param {object} request
    * @param {string} request.account
    * @param {string | null} [request.lane] - what `limit` counts within: a group's id. Null for a partner's own chat.
-   * @param {number} [request.limit] - at most this many of the lane at once on the account; without it only the account's own rate limit holds it back.
+   * @param {number} [request.limit] - at most this many of the lane at once, on all accounts together; without it only the account's own rate limit holds it back.
    * @param {'judge' | 'first' | 'normal'} [request.priority] - `judge`: the short requests everything waits for; `first`: a partner named with an @, and
    *   the partners' own chats.
    * @param {number} [request.since] - when it began to wait, for one that comes back after a refusal.
+   * @param {number} [request.atMost] - it goes after this many ms at the latest, whatever the account's limit says: what the user says to a
+   *   partner alone is not held up for minutes by the groups.
    * @param {AbortSignal} [request.signal]
    * @param {() => void} [request.onLater] - it has waited too long to say nothing.
    * @returns {Promise<Slot>}
    */
-  acquire({ account: id, lane = null, limit = Infinity, priority = 'normal', since = this.clock.now(), signal, onLater }) {
+  acquire({ account: id, lane = null, limit = Infinity, priority = 'normal', since = this.clock.now(), atMost, signal, onLater }) {
     const account = this.account(id)
     return new Promise((resolve, reject) => {
       if (signal?.aborted) { reject(signal.reason); return }
       const entry = { lane, limit, rank: ORDER[priority], since, order: this.count += 1 }
       const settle = () => {
         this.clock.clearTimeout(entry.later)
+        this.clock.clearTimeout(entry.latest)
         signal?.removeEventListener('abort', gone)
       }
       const gone = () => {
         settle()
         account.waiting.splice(account.waiting.indexOf(entry), 1)
         reject(signal.reason)
-        this.pump(account)
+        this.pump()
       }
       entry.grant = () => {
         settle()
+        account.waiting.splice(account.waiting.indexOf(entry), 1)
         const slot = { lane, limited: false }
         account.running.add(slot)
         resolve(this.slot(account, slot))
       }
       signal?.addEventListener('abort', gone, { once: true })
       if (onLater) entry.later = this.clock.setTimeout(onLater, Math.max(0, since + this.laterMs - this.clock.now()))
-      const before = account.waiting.findIndex(row => row.rank > entry.rank || row.rank === entry.rank && row.since > entry.since)
-      account.waiting.splice(before === -1 ? account.waiting.length : before, 0, entry)
-      this.pump(account)
+      if (atMost !== undefined) entry.latest = this.clock.setTimeout(entry.grant, atMost)
+      account.waiting.push(entry)
+      this.pump()
     })
   }
 
   slot(account, slot) {
     // Quiet begins when the last request that met the limit is through.
     const quiet = () => { if (![...account.running].some(row => row.limited)) account.quietFrom = Math.max(this.clock.now(), account.openAt) }
+    const release = () => {
+      this.clock.clearTimeout(slot.held)
+      if (!account.running.delete(slot)) return
+      if (slot.limited) quiet()
+      else if (account.quietFrom !== null) account.refusals = 0
+      this.pump()
+    }
     return {
       limited: retryAfterMs => {
         if (!account.running.has(slot)) return
-        if (!slot.limited) account.refusals += 1
+        if (!slot.limited) {
+          account.refusals += 1
+          slot.held = this.clock.setTimeout(release, this.heldMs)
+        }
         slot.limited = true
         const pause = Math.min(this.pauseMaxMs, this.pauseMs * 2 ** (account.refusals - 1))
         account.openAt = Math.max(account.openAt, this.clock.now() + Math.max(retryAfterMs ?? 0, pause))
@@ -110,17 +126,13 @@ export class AccountLimiter {
       },
       resumed: () => {
         if (!slot.limited || !account.running.has(slot)) return
+        this.clock.clearTimeout(slot.held)
         slot.limited = false
         Object.assign(account, { refusals: 0, openAt: this.clock.now() })
         quiet()
-        this.pump(account)
+        this.pump()
       },
-      release: () => {
-        if (!account.running.delete(slot)) return
-        if (slot.limited) quiet()
-        else if (account.quietFrom !== null) account.refusals = 0
-        this.pump(account)
-      },
+      release,
     }
   }
 
@@ -134,24 +146,39 @@ export class AccountLimiter {
     return Infinity
   }
 
-  pump(account) {
-    this.clock.clearTimeout(account.timer)
-    account.timer = null
+  // Lets go whoever may, over all accounts: a place in a group is for the next in its line, whatever account that one is on.
+  pump() {
     const now = this.clock.now()
-    if (account.waiting.length && now < account.openAt) {
-      account.timer = this.clock.setTimeout(() => this.pump(account), account.openAt - now)
-      return
-    }
-    const allowed = this.allowed(account)
-    for (const entry of [...account.waiting]) {
-      if ([...account.running].filter(slot => slot.lane === entry.lane).length >= entry.limit) continue
+    const accounts = [...this.accounts.values()].filter(account => account.waiting.length)
+    const held = new Set(accounts.filter(account => now < account.openAt))
+    const line = accounts.flatMap(account => account.waiting.map(entry => ({ account, entry }))).sort((a, b) => a.entry.rank - b.entry.rank || a.entry.since - b.entry.since || a.entry.order - b.entry.order)
+    for (const { account, entry } of line) {
+      if (held.has(account) || this.inLane(entry.lane) >= entry.limit) continue
+      const inGroups = [...account.running].filter(slot => slot.lane !== null).length
       // A lane that asks for little is not overtaken for ever by one that asks for much: the first in line holds the rest.
-      if (account.running.size >= Math.min(allowed, Math.max(SHARED, entry.limit))) break
-      account.waiting.splice(account.waiting.indexOf(entry), 1)
+      if (account.running.size >= this.allowed(account) || entry.lane !== null && inGroups >= Math.max(SHARED, entry.limit)) {
+        held.add(account)
+        continue
+      }
       entry.grant()
     }
-    if (account.waiting.length && allowed !== Infinity && ![...account.running].some(row => row.limited)) {
-      account.timer = this.clock.setTimeout(() => this.pump(account), Math.max(1, account.quietFrom + allowed * this.recoverMs - now))
-    }
+    for (const account of accounts) this.lookAgain(account, now)
+  }
+
+  inLane(lane) {
+    let count = 0
+    for (const { running } of this.accounts.values()) for (const slot of running) if (slot.lane === lane) count += 1
+    return count
+  }
+
+  // An account that opens or recovers has nobody else to say so.
+  lookAgain(account, now) {
+    this.clock.clearTimeout(account.timer)
+    account.timer = null
+    if (!account.waiting.length) return
+    const allowed = this.allowed(account)
+    const at = now < account.openAt ? account.openAt
+      : allowed === Infinity || [...account.running].some(row => row.limited) ? null : Math.max(now + 1, account.quietFrom + allowed * this.recoverMs)
+    if (at !== null) account.timer = this.clock.setTimeout(() => this.pump(), at - now)
   }
 }
