@@ -27,7 +27,11 @@
 .gc-body { display:grid; justify-items:start; gap:4px; min-width:0; max-width:min(560px,86%) }
 .gc-name { color:var(--vora-muted); font-size:var(--vora-caption); line-height:1.5 }
 .gc-bubble { display:grid; gap:12px; min-width:0; padding:12px 14px; border-radius:var(--vora-radius-card); background:var(--vora-surface) }
-.gc-bubble p { margin:0; line-height:1.6; overflow-wrap:anywhere; text-box:trim-both cap alphabetic }
+.gc-bubble p { line-height:1.6; overflow-wrap:anywhere }
+.gc-bubble > p { margin:0; text-box:trim-both cap alphabetic }
+.gc-bubble .pc-assistant > p:first-child { text-box:trim-start cap alphabetic }
+.gc-bubble .pc-assistant > p:last-child { text-box:trim-end cap alphabetic }
+.gc-bubble .pc-assistant > p:only-child { text-box:trim-both cap alphabetic }
 .gc-bubble .pc-link, .gc-from { padding:0; border:0; background:none; color:inherit; font:inherit; text-decoration:underline; text-decoration-color:var(--vora-line-strong); text-underline-offset:3px; cursor:pointer }
 .gc-mine .pc-user { padding:12px 14px }
 .gc-at { font-weight:600 }
