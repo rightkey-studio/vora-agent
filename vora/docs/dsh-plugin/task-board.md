@@ -82,7 +82,7 @@ type BoardTask = {
 | 在哪 | 加什么 |
 | --- | --- |
 | `partners/send` | 可选 `taskId`：这句话就是开工，或是对这件任务说的 |
-| `partners/chat` 与它的事件 | `requests: GroupRequest[]`（事件 `requests`）、`task: BoardTask \| null`（这段对话正在做或等确认的那件，事件 `task`）、`taskPlan`（事件 `task-plan`） |
+| `partners/chat` 与它的事件 | `requests: GroupRequest[]`（事件 `requests`）、`boardTask: BoardTask \| null`（这段对话正在做或等确认的那件，事件 `board-task`；`task` 已经是项目会话本身）、`taskPlan`（事件 `task-plan`） |
 | `partners/profile`、`partners/profile/update` | `canOpenGroups: boolean` |
 | `partners/group-request/answer` | `requestId`、`decision: 'once' \| 'always' \| 'refuse'`，返回 `{ groupId }`；已经处理过的返回当时的结果 |
 | 群对象（列表、快照、`group` 事件） | `goal: { taskId, text, done, total } \| null`，没有目标是 `null`；`openedBy: string \| null` |
