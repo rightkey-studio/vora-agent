@@ -123,7 +123,7 @@ try {
   // Tables and columns from §4.1, those of the groups included.
   const db = new DatabaseSync(join(root, DATABASE_FILE))
   const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all().map(row => row.name)
-  assert.deepEqual(tables, ['group_members', 'group_messages', 'group_reads', 'group_work', 'groups', 'messages', 'partner_profile_versions', 'partner_profiles', 'partner_projects', 'partner_session_links', 'projects', 'sessions', 'tasks'])
+  assert.deepEqual(tables, ['group_members', 'group_messages', 'group_projects', 'group_reads', 'group_work', 'groups', 'messages', 'partner_profile_versions', 'partner_profiles', 'partner_projects', 'partner_session_links', 'projects', 'sessions', 'tasks'])
   const required = {
     partner_profiles: ['id', 'display_name', 'description', 'avatar', 'status', 'hidden_at', 'pinned_at', 'attention_reason', 'current_version', 'canonical_session_id'],
     partner_profile_versions: ['partner_id', 'version', 'identity_source', 'capabilities_json'],
@@ -416,8 +416,8 @@ try {
   assert.throws(() => new PartnerRegistry(newerRoot), new RegExp(`版本 ${SCHEMA_VERSION + 1} 高于当前支持版本 ${SCHEMA_VERSION}`))
   assert.deepEqual(readFileSync(join(newerRoot, DATABASE_FILE)), newerBytes)
 
-  // What version 6 added, taken away for the older files.
-  const WITHOUT_GROUPS = 'DROP TRIGGER group_partner_deleted; DROP TABLE group_work; DROP TABLE group_reads; DROP TABLE group_messages; DROP TABLE group_members; DROP TABLE groups;'
+  // What the versions after 5 added, taken away for the older files.
+  const TO_V5 = 'DROP TRIGGER group_partner_deleted; DROP TABLE group_projects; DROP TABLE group_work; DROP TABLE group_reads; DROP TABLE group_messages; DROP TABLE group_members; DROP TABLE groups;'
 
   // A version 1 file (before Codex sessions) gains the tasks on open and keeps its partners and timeline.
   const olderRoot = join(workRoot, 'older')
@@ -426,7 +426,7 @@ try {
   seeded.appendMessage(kept.canonicalSessionId, { role: 'user', content: { text: '还在' }, source: 'user' })
   seeded.close()
   const older = new DatabaseSync(join(olderRoot, DATABASE_FILE))
-  older.exec(`${WITHOUT_GROUPS} DROP TABLE partner_projects; DROP TABLE tasks; DROP TABLE projects; ALTER TABLE sessions DROP COLUMN workspace_json; PRAGMA user_version = 1`); older.close()
+  older.exec(`${TO_V5} DROP TABLE partner_projects; DROP TABLE tasks; DROP TABLE projects; ALTER TABLE sessions DROP COLUMN workspace_json; PRAGMA user_version = 1`); older.close()
   const migrated = new PartnerRegistry(olderRoot)
   const migratedDb = new DatabaseSync(join(olderRoot, DATABASE_FILE))
   assert.equal(migratedDb.prepare('PRAGMA user_version').get().user_version, SCHEMA_VERSION)
@@ -456,7 +456,7 @@ try {
   v2.close()
   renameSync(join(v2Root, 'tasks'), join(v2Root, 'direct'))
   const v2Db = new DatabaseSync(join(v2Root, DATABASE_FILE))
-  v2Db.exec(`${WITHOUT_GROUPS} CREATE TABLE direct_sessions (session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE, created_at INTEGER NOT NULL);
+  v2Db.exec(`${TO_V5} CREATE TABLE direct_sessions (session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE, created_at INTEGER NOT NULL);
     INSERT INTO direct_sessions SELECT session_id, created_at FROM tasks;
     UPDATE sessions SET working_dir = '/tmp/project-v2' WHERE id = '${codexSession.id}';
     ALTER TABLE sessions DROP COLUMN workspace_json;

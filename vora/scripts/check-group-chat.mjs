@@ -50,7 +50,7 @@ async function host(phase) {
     const [lin, ming] = await Promise.all(['林一', '周明澈'].map(async name => (await rpc('partners/create', { name })).id))
     for (const partnerId of [lin, ming]) await rpc('partners/quick-model/set', { partnerId, enabled: true, route: { engine: 'dsh', provider: STUB_PROVIDER, model: STUB_MODEL } })
     const project = await rpc('projects/create', { name: '商城', partners: [lin, ming] })
-    const { id: groupId } = await rpc('groups/create', { name: '功能测试', members: [lin, ming], answers: 'mentioned', projectId: project.id })
+    const { id: groupId } = await rpc('groups/create', { name: '功能测试', members: [lin, ming], answers: 'mentioned', projectIds: [project.id] })
     // The quick session and the work's session both speak as 林一, one after the other.
     scripts.set('林一', [
       () => callChunks('g1', 'start_work', { title: '测登录', brief: '手机号登录' }), () => textChunks('好，我去测登录'),
