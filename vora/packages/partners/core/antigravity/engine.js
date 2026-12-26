@@ -22,6 +22,7 @@ import { join } from 'node:path'
 import { AcpError } from '../acp/client.js'
 import { AcpSession, optionOf } from '../acp/session.js'
 import { EngineError } from '../engine/interface.js'
+import { deletesFiles } from '../engine/delete-commands.js'
 import { PARTNER_MCP_SERVER } from '../engine/partner-mcp.js'
 import { PERMISSION_ASK, PERMISSION_AUTO, PERMISSION_FULL, permissionOf } from '../engine/permissions.js'
 import { ProgramEngine, unlessAborted } from '../engine/program-engine.js'
@@ -29,8 +30,8 @@ import { isInside, skillsText, textBlock } from '../engine/program-session.js'
 import { addUsage } from '../engine/program-translator.js'
 import { clockText, partnerInstructions, replacedInstructions } from '../engine/turn-input.js'
 import { AGY_MINIMUM_VERSION, agySignedIn, agyVersion, versionAtLeast } from './cli.js'
-import { AntigravityHost, agySessionsDir } from './host.js'
-import { AntigravitySubAgents } from './sub-agents.js'
+import { AGY_SANDBOX_VERSION, AntigravityHost, agySessionsDir } from './host.js'
+import { AntigravitySubAgents, conversationOf } from './sub-agents.js'
 import { AntigravityTranslator, classifyAgyError, partnerToolOf } from './translator.js'
 
 export const ANTIGRAVITY_ENGINE_ID = 'antigravity'
@@ -61,6 +62,22 @@ const NATIVE_TOOLS = Object.freeze([
 ])
 // A session is let go when idle, so what `agy` would do in it later never happens.
 const HOST_NOTE = '不要用 schedule 安排以后的工作：这段会话空闲后会关闭，到时不会执行。'
+
+// What a command call says that this engine can read; one that says more is asked about.
+const COMMAND_ARGUMENTS = new Set(['CommandLine', 'Cwd', 'WaitMsBeforeAsync', 'IsDaemon', 'BypassSandbox', 'toolAction', 'toolSummary'])
+
+const LEAVES_SANDBOX = '这条命令要在沙盒外运行，可以联网，也可以改动项目外的文件。'
+const MAY_DELETE = '这条命令可能会删除文件。'
+
+/**
+ * Why a command `agy` runs in its sandbox still needs an answer: it leaves the sandbox, is seen to delete files, or says
+ * something this engine cannot read (''); null when it needs none.
+ */
+export function commandConcern(args) {
+  if (Object.keys(args ?? {}).some(key => !COMMAND_ARGUMENTS.has(key))) return ''
+  if (args?.BypassSandbox !== undefined && args.BypassSandbox !== false) return LEAVES_SANDBOX
+  return deletesFiles(args?.CommandLine) ? MAY_DELETE : null
+}
 
 const PLAN_MODE = 'plan'
 const PLAN_FILE = 'implementation_plan.md'
@@ -97,7 +114,7 @@ class AntigravitySession extends AcpSession {
   // A session with background commands stays: letting it go would end them.
   get background() { return this.translator.calls.size > 0 || [...this.agents.runs.values()].some(run => run.translator.calls.size > 0) }
   get working() { return super.working || this.agents.working }
-  get stale() { return this.host !== null && this.host !== this.engine.host }
+  get stale() { return this.host !== null && !this.engine.isCurrent(this.host) }
 
   get brainDir() { return join(agySessionsDir(this.engine.dataDir), 'brain') }
   // Where it writes the plan of this session.
@@ -105,6 +122,12 @@ class AntigravitySession extends AcpSession {
 
   ownsCall(call) { return partnerToolOf(call) !== null || this.translator.writesPlan(call) }
   agentOf(call) { return this.agents?.runOf(call.toolCallId) ?? null }
+  // A command in the sandbox can do no more than what needs no answer; that of a sub-agent nobody knows is asked about.
+  concernOf(call) {
+    if (!this.host?.sandboxed || call.name !== 'run_command') return ''
+    const concern = commandConcern(call.args)
+    return concern === null && conversationOf(call.toolCallId) !== null && this.agentOf(call) === null ? '' : concern
+  }
   // While a sub-agent has not reported, the model has more to say.
   replied(update) { return super.replied(update) && !this.agents.open }
 
@@ -112,7 +135,7 @@ class AntigravitySession extends AcpSession {
 
   /** Opens a new session, or the one with `nativeId`. */
   async attach(nativeId = null) {
-    const host = this.engine.currentHost()
+    const host = this.engine.currentHost(await this.wantsSandbox())
     const instructions = sessionInstructions(this.spec)
     const roots = this.spec.writableRoots()
     const params = {
@@ -159,11 +182,28 @@ class AntigravitySession extends AcpSession {
     this.config.effort = optionOf(options, 'thought_level')?.currentValue ?? null
   }
 
+  // Whether the turn that runs, or else the next one, plans.
+  get plans() { return this.turn?.plan ?? Boolean(this.spec.currentRoute().plan) }
+
+  // Only what asks before leaving its folders is sandboxed: full access leaves them unasked, `agy`'s reviewer sets the
+  // sandbox by itself, and a turn that plans must not find a rule that lets it write.
+  async wantsSandbox() {
+    const route = this.spec.currentRoute()
+    return !this.spec.chatOnly && !this.plans && permissionOf(route, await this.engine.permissionModes()) === PERMISSION_ASK && this.engine.canSandbox()
+  }
+
+  // Whether the session is on the process its next turn needs. Its background commands would end with a move, so it
+  // stays while they run, unless the turn plans: on either process what leaves the folders is asked about.
+  async placed() {
+    if (await this.wantsSandbox() === this.host.sandboxed) return true
+    return this.background && !this.plans
+  }
+
   // Ready for a prompt on the engine's current process with the session's current tools and folders.
   async load() {
     clearTimeout(this.idleTimer)
     await this.releasing
-    if (this.loaded && this.host === this.engine.host && !this.outdated) return
+    if (this.loaded && !this.stale && !this.outdated && await this.placed()) return
     await this.release()
     await this.attach(this.id)
   }
@@ -352,32 +392,49 @@ export class AntigravityEngine extends ProgramEngine {
   auxiliaryDefault = Object.freeze({ provider: ANTIGRAVITY_SOURCE.id, model: 'gemini-4-hydrogen' })
 
   /**
-   * @param {ConstructorParameters<typeof ProgramEngine>[0] & { home?: string, timeouts?: Partial<typeof ANTIGRAVITY_TIMEOUTS> }} options -
+   * @param {ConstructorParameters<typeof ProgramEngine>[0] & { home?: string, platform?: NodeJS.Platform, timeouts?: Partial<typeof ANTIGRAVITY_TIMEOUTS> }} options -
    *   `binaryPath` is the official `agy` (cli.js), `dataDir` where it keeps the partners' sessions (host.js), and `home`
    *   the user's home, instead of the system's answer.
    */
-  constructor({ home, timeouts, ...options }) {
+  constructor({ home, platform = process.platform, timeouts, ...options }) {
     super({ ...options, timeouts: { ...ANTIGRAVITY_TIMEOUTS, ...timeouts } })
     this.home = home
-    // The process new and reopened sessions run on; an earlier one ends when its last session has left it.
-    this.host = null
+    this.platform = platform
+    // The processes new and reopened sessions run on, by whether they are sandboxed; an earlier one ends when its last
+    // session has left it.
+    this.current = new Map()
     this.hosts = new Set()
+    this.sandbox = null
     this.skillLists = new Map()
   }
 
   createSession(spec) { return new AntigravitySession(this, spec) }
   classify(error) { return classifyAgyError(error) }
 
-  currentHost() {
+  /**
+   * Whether `agy` can keep a session's commands in its sandbox. Seen to work only on macOS, and with the user's own
+   * setup what the sandbox lets through is theirs to set, so elsewhere every command is asked about.
+   */
+  async canSandbox() {
+    if (this.platform !== 'darwin' || this.ownConfig()) return false
+    this.sandbox ??= agyVersion(this.binaryPath, { env: this.env }).then(({ version }) => Boolean(version) && versionAtLeast(version, AGY_SANDBOX_VERSION))
+    return this.sandbox
+  }
+
+  isCurrent(host) { return this.current.get(host.sandboxed) === host }
+
+  currentHost(sandboxed = false) {
     if (this.closed) throw new EngineError('engine-closed', 'Antigravity 已关闭')
-    if (!this.host) {
-      this.host = new AntigravityHost({
-        binaryPath: this.binaryPath, dataDir: this.dataDir, ownConfig: this.ownConfig(), env: this.env, home: this.home, logger: this.logger,
+    let host = this.current.get(sandboxed)
+    if (!host) {
+      host = new AntigravityHost({
+        binaryPath: this.binaryPath, dataDir: this.dataDir, ownConfig: this.ownConfig(), sandboxed, env: this.env, home: this.home, logger: this.logger,
         startTimeoutMs: this.timeouts.start, onUnused: host => this.unused(host),
       })
-      this.hosts.add(this.host)
+      this.current.set(sandboxed, host)
+      this.hosts.add(host)
     }
-    return this.host
+    return host
   }
 
   // Called when a process serves nobody any more.
@@ -385,11 +442,11 @@ export class AntigravityEngine extends ProgramEngine {
     clearTimeout(host.lingerTimer)
     const end = () => {
       if (host.busy) return
-      if (this.host === host) this.host = null
+      if (this.isCurrent(host)) this.current.delete(host.sandboxed)
       this.hosts.delete(host)
       host.close().catch(error => this.logger.warn('agy did not exit', { message: error.message }))
     }
-    if (host !== this.host) end()
+    if (!this.isCurrent(host)) end()
     else {
       host.lingerTimer = setTimeout(end, this.timeouts.linger)
       host.lingerTimer.unref?.()
@@ -398,13 +455,13 @@ export class AntigravityEngine extends ProgramEngine {
 
   /** The user's setup was kept or left out, or `agy` was updated: every session moves to a new process, a running one after its turn. */
   renew() {
-    const { host } = this
-    this.host = null
+    const hosts = [...this.current.values()]
+    this.current.clear()
+    this.sandbox = null
     this.skillLists.clear()
     this.forgetModels()
-    if (!host) return
-    for (const handle of this.handles) if (handle.host === host && !handle.running) void handle.release()
-    if (!host.busy) this.unused(host)
+    for (const handle of this.handles) if (hosts.includes(handle.host) && !handle.running) void handle.release()
+    for (const host of hosts) if (!host.busy) this.unused(host)
   }
 
   // A session of its own that no partner sees, closed when `run` is done.
@@ -525,7 +582,7 @@ export class AntigravityEngine extends ProgramEngine {
   async stopProgram() {
     const hosts = [...this.hosts]
     this.hosts.clear()
-    this.host = null
+    this.current.clear()
     await Promise.all(hosts.map(host => {
       clearTimeout(host.lingerTimer)
       return host.close()

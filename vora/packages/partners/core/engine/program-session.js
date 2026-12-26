@@ -361,19 +361,19 @@ export class ProgramSession {
   /**
    * Whether a call may run: 'allow', 'reject' or CANCELLED. No answer of the user's is needed for the partner's own
    * tools (each keeps its own rules), for anything under full access unless the turn plans, and for reading what the partner was given: the
-   * files of its messages and its skills. A session that only talks is refused all but the partner's tools.
-   * @param {{ id?: string, call: { name: string, arguments: any }, title?: string, own: boolean, reads?: string[], asker?: string }} request -
-   *   `id`: the call's row in the timeline, when it has one; `own`: a tool of the partner's; `reads`: the paths of a call that only reads files;
+   * files of its messages and its skills. Nor for a call of no concern, unless the turn plans. A session that only talks is refused all but the partner's tools.
+   * @param {{ id?: string, call: { name: string, arguments: any }, title?: string, own: boolean, concern?: string | null, reads?: string[], asker?: string }} request -
+   *   `id`: the call's row in the timeline, when it has one; `own`: a tool of the partner's; `concern`: why it needs an answer, in words for the user, or null when the program's sandbox keeps it from doing more than needs none; `reads`: the paths of a call that only reads files;
    *   `asker`: a line that says who asks, when it is not the partner itself.
    */
-  async decide({ id, call, title, own, reads = [], asker = '' }) {
+  async decide({ id, call, title, own, concern = '', reads = [], asker = '' }) {
     if (this.spec.chatOnly) return own ? 'allow' : 'reject'
-    if (own || !this.turn?.plan && this.spec.currentRoute().permission === PERMISSION_FULL) return 'allow'
+    if (own || !this.turn?.plan && (concern === null || this.spec.currentRoute().permission === PERMISSION_FULL)) return 'allow'
     if (reads.length) {
       const given = [this.spec.filesDir, ...this.spec.skills().enabled.map(skill => dirname(skill.path))]
       if (reads.every(path => isInside(path, given))) return 'allow'
     }
-    const reason = [asker, approvalReason(call.arguments, title)].filter(Boolean).join('\n')
+    const reason = [asker, concern, approvalReason(call.arguments, title)].filter(Boolean).join('\n')
     const answer = await this.ask({ kind: 'approval', toolName: call.name, ...(reason ? { reason } : {}), ...(id ? { toolUseId: id } : {}) }, { aside: Boolean(asker) })
     return answer === CANCELLED ? CANCELLED : answer.decision === 'allow' ? 'allow' : 'reject'
   }
