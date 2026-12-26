@@ -322,6 +322,117 @@ try {
   await handle.close()
   await until(() => log.spawned().filter(row => row.args.includes(`--gemini-dir=${dataDir}`)).every(row => !alive(row.pid)), 'the earlier process to end once no session is on it')
 
+  // ── asking before what leaves the folders: a sandboxed command runs unasked ──
+  {
+    const seenArgs = () => log.spawned().map(row => row.args)
+    const isSandboxed = args => args.includes('--sandbox')
+    const boxDir = join(isolation.root, 'boxed-data')
+    let own = false
+    const openEngine = (extra = {}, version = '1.6.4') => new AntigravityEngine({ binaryPath: engine.binaryPath, dataDir: boxDir, env: { ...env, AGY_STUB_VERSION: version }, home, platform: 'darwin', ownConfig: () => own, timeouts: { control: 700, quiet: 120, linger: 100 }, ...extra })
+    const boxed = openEngine()
+    let chosen = {}
+    const boxSpec = extra => spec({ currentRoute: () => ({ ...route, ...chosen }), ...extra })
+    // What the user is asked while the commands run; each question is answered with yes.
+    const askedFor = async (session, seen, text) => {
+      const from = seen.length
+      const questions = () => seen.slice(from).filter(event => event.type === 'interaction').map(event => event.interaction)
+      session.send(input(text))
+      const answering = setInterval(() => { for (const { id } of questions()) if (session.pending.has(id)) session.respond(id, { decision: 'allow' }) }, 5)
+      await session.whenIdle()
+      clearInterval(answering)
+      assert.equal(seen.filter(event => event.type === 'turn-end').at(-1).outcome, 'completed', text)
+      return questions().map(row => row.reason)
+    }
+    const commands = (...rows) => ['[commands]', ...rows.map(row => JSON.stringify(typeof row === 'string' ? { CommandLine: row } : row))].join('\n')
+    const main = boxSpec()
+    const session = await boxed.start(main)
+    const run = (...rows) => askedFor(session, main.seen, commands(...rows))
+    assert.deepEqual(seenArgs().at(-1), ['acp', '--process-per-session', `--gemini-dir=${boxDir}`, '--sandbox', '--cli_dir_name=sandboxed'])
+    const settings = JSON.parse(readFileSync(join(boxDir, 'antigravity-cli', 'sandboxed', 'settings.json'), 'utf8'))
+    assert.deepEqual(settings.permissions.allow, ['write_file(.)'])
+    for (const name of ['.git', '.vscode', '.env', '.env.local', '.npmrc']) assert.ok(settings.permissions.ask.includes(`write_file(${name})`), `a file tool still asks before it changes ${name}`)
+    assert.ok(!existsSync(join(boxDir, 'antigravity-cli', 'settings.json')), 'the other process keeps its own settings')
+
+    assert.deepEqual(await run('ls -la', 'npm test', { CommandLine: 'npm run build', BypassSandbox: false, Cwd: '/x', WaitMsBeforeAsync: 1, toolSummary: 's' }), [])
+    assert.deepEqual(await run('rm a.txt', "ls && sh -c 'rm a'"), ['这条命令可能会删除文件。\n命令：rm a.txt', "这条命令可能会删除文件。\n命令：ls && sh -c 'rm a'"])
+    assert.deepEqual(await run({ CommandLine: 'curl x', BypassSandbox: true }), ['这条命令要在沙盒外运行，可以联网，也可以改动项目外的文件。\n命令：curl x'])
+    for (const unreadable of [{ CommandLine: 'ls', BypassSandbox: 'false' }, { CommandLine: 'ls', RunPersistent: true }, { CommandLine: 'echo "a' }, {}]) assert.equal((await run(unreadable)).length, 1, `asked about ${JSON.stringify(unreadable)}`)
+    assert.equal((await askedFor(session, main.seen, '[read] /etc/hosts')).length, 1, 'a file outside is asked about')
+    assert.equal((await run({ CommandLine: 'ls', agent: 'aaaaaaaa-1111-4111-8111-111111111111' })).length, 1, 'so is a sub-agent nobody knows')
+    assert.deepEqual(await askedFor(session, main.seen, '[sub-agents]'), [], 'a known one works by the same rule')
+
+    // The other modes run where nothing is sandboxed, in the same conversation, and keep to their own rules.
+    const processOf = () => session.host.sandboxed
+    const openedSessions = log.requests('session/new').length
+    chosen = { plan: true }
+    assert.equal((await run('ls')).length, 1, 'a turn that plans is asked about everything')
+    assert.equal(processOf(), false)
+    chosen = {}
+    assert.deepEqual(await run('ls'), [])
+    assert.equal(processOf(), true)
+    // It plans to its end, whatever the user switches before the session is where the turn needs it.
+    chosen = { plan: true }
+    const planned = run('ls')
+    chosen = {}
+    assert.equal((await planned).length, 1)
+    assert.equal(processOf(), false)
+    assert.equal(await session.decide({ call: { name: 'exec', arguments: {} }, own: false, concern: null }), 'allow')
+    session.turn = { plan: true }
+    const undecided = session.decide({ call: { name: 'exec', arguments: { command: 'ls' } }, own: false, concern: null })
+    session.cancelInteractions()
+    session.turn = null
+    assert.notEqual(await undecided, 'allow', 'no sandbox answers for a turn that plans')
+    chosen = { permission: 'full' }
+    assert.deepEqual(await run('rm a', { CommandLine: 'curl x', BypassSandbox: true }), [])
+    assert.equal(processOf(), false)
+    chosen = { permission: 'auto' }
+    assert.equal((await run('ls')).length, 1, 'what its reviewer passes on is the user’s to answer')
+    assert.equal(processOf(), false)
+    assert.equal(log.requests('session/new').length, openedSessions, 'moving between them opens no other conversation')
+
+    // A background command keeps the session where it is, but not where a turn that plans could write.
+    chosen = {}
+    session.send(input('[wait] 开着'))
+    await until(() => session.turn?.opened, 'the turn')
+    session.translator.update({ sessionUpdate: 'tool_call', toolCallId: 'kept', name: 'run_command', args: { CommandLine: 'dev', IsDaemon: true }, status: 'in_progress' })
+    session.steer(input('[note] 好'))
+    await session.whenIdle()
+    assert.equal(session.background, true)
+    chosen = { permission: 'full' }
+    await askedFor(session, main.seen, '一')
+    assert.equal(processOf(), true)
+    // What full access was asked while it stayed there runs unasked, and back at asking the rule applies again.
+    assert.deepEqual(await run('rm a'), [])
+    chosen = {}
+    assert.equal((await run('rm a')).length, 1)
+    chosen = { plan: true }
+    assert.equal((await run('ls')).length, 1)
+    assert.equal(processOf(), false)
+    chosen = {}
+
+    // A session that only talks is refused, wherever it runs.
+    const talkBox = boxSpec({ chatOnly: true })
+    const quiet = await boxed.start(talkBox)
+    assert.equal(quiet.host.sandboxed, false)
+    assert.deepEqual(await askedFor(quiet, talkBox.seen, commands('ls')), [])
+    assert.ok(talkBox.seen.some(event => event.role === 'tool_result' && event.content.isError))
+
+    // The user's setup is theirs: kept, it is run as before and asks about every command. So does an `agy` or a system whose sandbox was never seen to work.
+    own = true
+    boxed.renew()
+    assert.equal((await run('ls')).length, 1)
+    assert.ok(!isSandboxed(seenArgs().at(-1)))
+    own = false
+    await boxed.shutdown()
+    for (const other of [openEngine({ platform: 'win32' }), openEngine({ platform: 'linux' }), openEngine({}, '1.6.3')]) {
+      const plain = boxSpec()
+      const unboxed = await other.start(plain)
+      assert.equal((await askedFor(unboxed, plain.seen, commands('ls'))).length, 1)
+      assert.ok(!isSandboxed(seenArgs().at(-1)))
+      await other.shutdown()
+    }
+  }
+
   // ── signed out: said as such, never from the kept list ──
   writeFileSync(signedOut, '')
   engine.forgetModels()

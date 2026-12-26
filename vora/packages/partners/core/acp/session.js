@@ -18,10 +18,12 @@ export const optionOf = (options, id) => options?.find(option => option.id === i
 /**
  * Beside what ProgramSession asks for, a subclass gives `noted(update)`, what an
  * update says of the session itself, `ownsCall(call)`, whether a call is one of
- * the partner's own tools, and `otherSuffix` (elicitation.js).
+ * the partner's own tools, `concernOf(call)`, why a call needs an answer, '' when there is nothing
+ * to add to the call itself and null when the agent's sandbox keeps it within what needs none, and `otherSuffix` (elicitation.js).
  */
 export class AcpSession extends ProgramSession {
   noted() {}
+  concernOf() { return '' }
   /** Whether an update says that the agent has likely finished a turn it opened itself. */
   replied(update) { return update.sessionUpdate === 'usage_update' }
 
@@ -72,7 +74,7 @@ export class AcpSession extends ProgramSession {
     translator?.update({ ...toolCall, sessionUpdate: 'tool_call' })
     const call = translator?.calls.get(id) ?? toolCall
     const paths = (toolCall.locations ?? []).map(location => location.path)
-    const decision = await this.decide({ ...(translator ? { id } : {}), ...(agent ? { asker: askedBy(agent.label) } : {}), call: this.translator.describe(call), title: toolCall.title, own: this.ownsCall(call), reads: call.kind === 'read' ? paths : [] })
+    const decision = await this.decide({ ...(translator ? { id } : {}), ...(agent ? { asker: askedBy(agent.label) } : {}), call: this.translator.describe(call), title: toolCall.title, own: this.ownsCall(call), concern: this.concernOf(toolCall), reads: call.kind === 'read' ? paths : [] })
     // Only this one call: what the user allows for good is Vora's own to keep.
     const option = decision === CANCELLED ? null : options.find(row => row.kind === `${decision}_once`) ?? options.find(row => row.kind?.startsWith(decision))
     return { outcome: option ? { outcome: 'selected', optionId: option.optionId } : { outcome: 'cancelled' } }

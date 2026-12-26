@@ -13,7 +13,7 @@ import { AcpSubAgents } from '../acp/sub-agents.js'
 const SUB_AGENT_CALL_RE = /^([\da-f]{8}-[\da-f-]{27}):/i
 const ID_RE = /^[\w-]+$/
 // The sub-agent whose call it is; null for the partner's own.
-const conversationOf = callId => SUB_AGENT_CALL_RE.exec(callId ?? '')?.[1] ?? null
+export const conversationOf = callId => SUB_AGENT_CALL_RE.exec(callId ?? '')?.[1] ?? null
 const READ_MARKS = 'read.json'
 
 export class AntigravitySubAgents extends AcpSubAgents {
