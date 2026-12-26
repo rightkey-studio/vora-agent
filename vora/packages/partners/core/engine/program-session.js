@@ -49,11 +49,12 @@ function approvalReason({ command, path, url, changes }, title) {
  * A subclass gives:
  * - `load()`: ready for a prompt, with the session's current tools and folders;
  * - `release()`: lets the program's side go; the session is resumed by its ID;
- * - `configure()`: the model and mode of the route;
+ * - `configure(turn)`: the model and mode of the route, plan mode by `turn.plan`;
  * - `prompt(turn, blocks)`: starts the turn's work and ends the turn when it is done;
  * - `deliverSteer(turn, input)`: hands an input to the running turn, `turn.kind` `wake` included;
  * - `stopNative()`: asks the program to stop;
  * - `compactPrompt`: what `prompt` is given to compact the session;
+ * - `planOf(turn)`, with plan mode: the plan the turn came up with, in Markdown;
  * - `background`: whether the session still works with no turn, so letting it go would end that;
  * - `stale`: whether the engine has moved on from the program the session runs on;
  * and sets `translator` (program-translator.js) once the session is open.
@@ -82,15 +83,21 @@ export class ProgramSession {
   get name() { return this.engine.source.name }
   get timeouts() { return this.engine.timeouts }
   get running() { return this.turn !== null }
+  /** Whether something of the turn is still at work, so that silence does not end it. */
+  get working() { return this.translator.working }
   get missingMessage() { return `${this.name} 里已经找不到这段对话。伙伴会按聊天记录接上一段新对话，这条消息需要再发一次。` }
 
   /** Text that goes before the turn's input. */
   preamble() { return [] }
+  planOf() { return null }
   /** The session's earlier messages were summarized. */
   compacted() {}
 
   emit(event) {
-    if (!this.closed) this.spec.onEvent(event)
+    if (this.closed) return
+    // A call the user's stop cut off did not fail.
+    const cut = event.type === 'message' && event.role === 'tool_result' && event.content.isError && this.turn?.interruptRequested
+    this.spec.onEvent(cut ? { ...event, content: { ...event.content, stopped: true } } : event)
   }
 
   awaitIdle() {
@@ -115,8 +122,9 @@ export class ProgramSession {
   }
 
   // `kind`: `turn` (the user's), `wake` (the program went on by itself) or `compaction`.
+  // `plan`: whether it plans (EngineRoute.plan), whatever the user switches while it runs.
   newTurn(kind, input = null) {
-    const turn = { kind, key: randomUUID(), inputs: input ? [input.text] : [], opened: false, steers: [], usage: null, context: null, interruptRequested: false, timer: null }
+    const turn = { kind, plan: Boolean(this.spec.currentRoute().plan), key: randomUUID(), inputs: input ? [input.text] : [], opened: false, steers: [], usage: null, context: null, interruptRequested: false, timer: null }
     turn.done = new Promise(resolve => { turn.settle = resolve })
     this.turn = turn
     clearTimeout(this.idleTimer)
@@ -154,7 +162,7 @@ export class ProgramSession {
   async ready(turn) {
     await this.load()
     if (this.stoppedBeforeStart(turn)) return false
-    await this.configure()
+    await this.configure(turn)
     return !this.stoppedBeforeStart(turn)
   }
 
@@ -162,7 +170,7 @@ export class ProgramSession {
     if (!await this.ready(turn)) return
     turn.context = this.context
     const blocks = [
-      ...this.preamble(),
+      ...this.preamble(turn),
       ...(turn.context ? [textBlock(turn.context)] : []),
       textBlock(clockText(input.timeZone)),
       ...this.inputBlocks(input),
@@ -295,6 +303,8 @@ export class ProgramSession {
     } else {
       // A turn that failed while the session was being opened has said nothing.
       this.translator?.finish({ usage: turn.usage, interrupted: outcome === 'interrupted' })
+      const plan = turn.plan ? this.planOf(turn)?.trim() : ''
+      if (plan) this.translator.message(`plan:${turn.key}`, 'plan', { text: plan })
       for (const steer of turn.steers.splice(0)) steer.reject(new EngineError('steer-refused', TURN_OVER))
       this.turn = null
       this.cancelInteractions()
@@ -325,7 +335,7 @@ export class ProgramSession {
     if (turn?.kind !== 'wake') return
     clearTimeout(turn.timer)
     turn.timer = null
-    if (this.translator.working || this.pending.size) return
+    if (this.working || this.pending.size) return
     turn.timer = setTimeout(() => this.endTurn(turn, 'completed'), replied ? this.timeouts.quiet : this.timeouts.unanswered)
     turn.timer.unref?.()
   }
@@ -334,27 +344,29 @@ export class ProgramSession {
 
   /**
    * Whether a call may run: 'allow', 'reject' or CANCELLED. No answer of the user's is needed for the partner's own
-   * tools (each keeps its own rules), for anything under full access, and for reading what the partner was given: the
+   * tools (each keeps its own rules), for anything under full access unless the turn plans, and for reading what the partner was given: the
    * files of its messages and its skills. A session that only talks is refused all but the partner's tools.
-   * @param {{ id?: string, call: { name: string, arguments: any }, title?: string, own: boolean, reads?: string[] }} request -
-   *   `id`: the call's row in the timeline, when it has one; `own`: a tool of the partner's; `reads`: the paths of a call that only reads files.
+   * @param {{ id?: string, call: { name: string, arguments: any }, title?: string, own: boolean, reads?: string[], asker?: string }} request -
+   *   `id`: the call's row in the timeline, when it has one; `own`: a tool of the partner's; `reads`: the paths of a call that only reads files;
+   *   `asker`: a line that says who asks, when it is not the partner itself.
    */
-  async decide({ id, call, title, own, reads = [] }) {
+  async decide({ id, call, title, own, reads = [], asker = '' }) {
     if (this.spec.chatOnly) return own ? 'allow' : 'reject'
-    if (own || this.spec.currentRoute().permission === PERMISSION_FULL) return 'allow'
+    if (own || !this.turn?.plan && this.spec.currentRoute().permission === PERMISSION_FULL) return 'allow'
     if (reads.length) {
       const given = [this.spec.filesDir, ...this.spec.skills().enabled.map(skill => dirname(skill.path))]
       if (reads.every(path => isInside(path, given))) return 'allow'
     }
-    const reason = approvalReason(call.arguments, title)
-    const answer = await this.ask({ kind: 'approval', toolName: call.name, ...(reason ? { reason } : {}), ...(id ? { toolUseId: id } : {}) })
+    const reason = [asker, approvalReason(call.arguments, title)].filter(Boolean).join('\n')
+    const answer = await this.ask({ kind: 'approval', toolName: call.name, ...(reason ? { reason } : {}), ...(id ? { toolUseId: id } : {}) }, { aside: Boolean(asker) })
     return answer === CANCELLED ? CANCELLED : answer.decision === 'allow' ? 'allow' : 'reject'
   }
 
-  // Resolves with the answer, or CANCELLED when the turn stops or the session closes first.
-  ask(interaction) {
+  // Resolves with the answer, or CANCELLED when the turn stops or the session closes first. `aside`: someone else than
+  // the model asks, so what it is saying goes on.
+  ask(interaction, { aside = false } = {}) {
     const id = randomUUID()
-    this.translator.flush()
+    if (!aside) this.translator.flush()
     return new Promise(resolve => {
       const settle = (value, outcome, answer) => {
         this.pending.delete(id)

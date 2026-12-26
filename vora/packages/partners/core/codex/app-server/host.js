@@ -8,7 +8,8 @@
 // with Cindy's refusals for a thread nobody subscribes to. Cindy's notification
 // buffering for late subscribers, sub-agent lineage, rate-limit replay, managed
 // credentials, remote hosts and provider proxies are not ported: a subscriber
-// here subscribes before it opens a turn, and threads have no descendants.
+// here subscribes before it opens a turn, and to a sub-agent's thread when Codex
+// names it, before that thread's first turn (sub-agents.js).
 
 import { AppServerClient, AppServerRequestTimeoutError, silentLogger } from './client.js'
 import { Method, Notification, ServerRequest } from './protocol.js'

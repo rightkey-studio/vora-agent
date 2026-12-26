@@ -418,7 +418,7 @@ const defaultEffort = efforts => DEFAULT_LEVELS.find(level => efforts.includes(l
 export class PiEngine extends ProgramEngine {
   id = PI_ENGINE_ID
   source = PI_SOURCE
-  capabilities = Object.freeze({ steer: true, imageInput: true, nativeCompaction: true, nativeSubagents: false, mcp: true })
+  capabilities = Object.freeze({ steer: true, imageInput: true, nativeCompaction: true, nativeSubagents: false, mcp: true, plan: false })
   // The models are those of the user's keys, so the catalog names the quick one.
   auxiliaryDefault = null
 

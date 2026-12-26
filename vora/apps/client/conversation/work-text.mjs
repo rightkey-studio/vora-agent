@@ -1,5 +1,5 @@
 /** Words, grouping and timing of the work an agent does between its messages. */
-import { toolName, toolState, workSummary } from '../../../packages/partners/ui/timeline.js'
+import { opensTurn, toolName, toolState, workSummary } from '../../../packages/partners/ui/timeline.js'
 
 const KINDS = {
   bash: 'run', pwsh: 'run', exec: 'run', exec_command: 'run', shell_command: 'run',
@@ -25,11 +25,11 @@ const EXPLORING = new Set(['read', 'search'])
 /** Labels shared by the work rows. */
 export const workCopy = {
   zh: {
-    working: '正在工作', thinking: '正在思考', thought: '思考', plan: '计划', failed: '失败', done: '完成', unfinished: '未完成',
+    working: '正在工作', thinking: '正在思考', thought: '思考', failed: '失败', done: '完成', unfinished: '未完成',
     command: '命令', args: '调用参数', output: '返回结果', none: '（无输出）', copy: '复制', quote: '引用回复', context: '查看上下文',
   },
   en: {
-    working: 'Working', thinking: 'Thinking', thought: 'Thought', plan: 'Plan', failed: 'Failed', done: 'Done', unfinished: 'Unfinished',
+    working: 'Working', thinking: 'Thinking', thought: 'Thought', failed: 'Failed', done: 'Done', unfinished: 'Unfinished',
     command: 'Command', args: 'Arguments', output: 'Result', none: '(no output)', copy: 'Copy', quote: 'Quote', context: 'View context',
   },
 }
@@ -66,7 +66,7 @@ export function describeTool(step, running, lang = 'zh') {
       : kind === 'web' ? oneLine(args.query)
         : kind === 'open' ? oneLine(args.url)
           : kind === 'skill' ? oneLine(args.name ?? args.skill)
-            : kind === 'delegate' ? oneLine(args.description)
+            : kind === 'delegate' ? oneLine(args.description) || oneLine(args.prompt)
               : kind === 'use' ? toolName(step)
                 : files.length ? files.join(lang === 'en' ? ', ' : '、') : fileName(args.file_path ?? args.path)
   return { verb: VERBS[lang][kind][running ? 0 : 1], target }
@@ -116,7 +116,7 @@ export function ageText(at, lang = 'zh', now = Date.now()) {
   return new Date(at).toLocaleDateString(lang === 'en' ? 'en' : 'zh-CN', { month: 'short', day: 'numeric' })
 }
 
-const rowsOf = step => (step.kind === 'tool' ? [step.use, step.result] : [step.message]).filter(Boolean)
+const rowsOf = step => (step.message ? [step.message] : [step.use, step.result]).filter(Boolean)
 
 /** @returns {number} When the last recorded row of these steps arrived; NaN without stored times. */
 export const finishedAt = steps => Math.max(...steps.flatMap(rowsOf).map(row => row.createdAt ?? NaN))
@@ -138,7 +138,7 @@ export function activity(steps, reasoning, lang = 'zh') {
 }
 
 /**
- * Roles of the items within each turn. A turn runs from one user message to the next.
+ * Roles of the items within each turn. A turn runs from one user message, or a plan let go ahead, to the next.
  * @param {object[]} items Timeline items.
  * @param {boolean} live Whether the last turn is still running.
  * @param {Set<string>} hidden Keys of items folded away.
@@ -152,10 +152,10 @@ export function turnEdges(items, live, hidden) {
   let reply = null
   for (const item of items) {
     if (hidden.has(item.key)) continue
-    if (item.kind === 'user') {
+    if (item.kind === 'user' || item.kind === 'start') {
       started = false
       // A steered message joins the turn under way; what was said before it is not the turn's last word.
-      if (item.message.content.steer) continue
+      if (!opensTurn(item)) continue
       if (reply) last.add(reply)
       reply = null
       continue
@@ -166,11 +166,13 @@ export function turnEdges(items, live, hidden) {
       reply = null
       started = false
     }
-    if (!started && ['work', 'assistant', 'approval', 'question'].includes(item.kind)) {
+    if (!started && ['work', 'steps', 'plan', 'assistant', 'approval', 'question'].includes(item.kind)) {
       first.add(item.key)
       started = true
     }
     if (item.kind === 'assistant' && item.message.content.text) reply = item.key
+    // A plan is the answer; what was said on the way to it has no actions of its own.
+    if (item.kind === 'plan') reply = null
   }
   if (reply && !live) last.add(reply)
   return { first, last, open: started }

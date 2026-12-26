@@ -1,19 +1,21 @@
 /** The tasks a partner does while it keeps talking: their rows folded into what the conversation shows of them. */
 import { buildTimeline } from '../../../packages/partners/ui/timeline.js'
+import { foldLists } from './step-list.mjs'
 
-const STEP_ROLES = new Set(['thinking', 'tool_use', 'tool_result', 'plan', 'approval', 'ask_user'])
+const STEP_ROLES = new Set(['thinking', 'tool_use', 'tool_result', 'approval', 'ask_user'])
 // Rows by which the Host keeps count; the user's own messages stand where they were sent.
 const COUNTING = new Set(['work', 'work-end', 'work-note', 'relay'])
 
 /** @returns {object | null} All of a task's steps as one work item: what it said on the way is one of them. */
 export function workItem(id, rows) {
   const steps = rows.flatMap(row => row.role === 'assistant' && row.content.text ? [{ ...row, role: 'thinking' }] : STEP_ROLES.has(row.role) ? [row] : [])
-  const items = buildTimeline(steps)
+  const items = foldLists(buildTimeline(steps))
   if (!items.length) return null
   const works = items.filter(item => item.kind === 'work')
   return {
     kind: 'work', key: 'work:' + id, seqs: items.flatMap(item => item.seqs), steps: works.flatMap(item => item.steps),
-    decisions: items.flatMap(item => item.kind === 'work' ? item.decisions : [item]),
+    decisions: items.flatMap(item => item.kind === 'work' ? item.decisions : item.kind === 'steps' ? [] : [item]),
+    list: items.find(item => item.kind === 'steps')?.list ?? null,
   }
 }
 

@@ -2,7 +2,7 @@ import * as React from 'react'
 import { Autocomplete } from '@base-ui/react/autocomplete'
 import { Combobox } from '@base-ui/react/combobox'
 import { ClippedText, Confirm, Hint, PartnerSelect, PortalContainer, confirmSkipped } from './controls.js'
-import { AllIcon, AttachmentIcon, CheckIcon, ChevronIcon, FavoritesIcon, FileIcon, FolderAddIcon, FolderIcon, ForwardIcon, LockIcon, ModelLogo, PlusIcon, RecentIcon, SearchIcon, ShieldAlertIcon, ShieldIcon, SourceMark, StarIcon } from './icons.js'
+import { AllIcon, AttachmentIcon, CheckIcon, ChevronIcon, FavoritesIcon, FileIcon, FolderAddIcon, PlanIcon, FolderIcon, ForwardIcon, LockIcon, ModelLogo, PlusIcon, RecentIcon, SearchIcon, ShieldAlertIcon, ShieldIcon, SourceMark, StarIcon } from './icons.js'
 import { MENU_ROW, attachMenuHighlight } from '../../ui/menu-highlight.mjs'
 import { modelNote } from './model-notes.js'
 
@@ -489,6 +489,7 @@ export function ModelControls({ picker = true, unavailable, call, chatId, permis
 // instead of being sent; in the `/` list they come first, and only for a word
 // at the start of the draft. A skill of the same name is not offered.
 export const PARTNER_COMMANDS = Object.freeze([
+  { name: 'plan', label: '计划模式' },
   { name: 'compact', label: '上下文压缩' },
 ])
 
@@ -496,6 +497,9 @@ export function commandOf(text) {
   const name = /^\/([a-z0-9-]+)$/.exec(text.trim())?.[1]
   return PARTNER_COMMANDS.find(command => command.name === name) ?? null
 }
+
+/** @returns {string | null} What `/plan` is asked to plan, when words follow it. */
+export const planRequest = text => /^\/plan\s+(\S[\s\S]*)$/.exec(text.trim())?.[1] ?? null
 
 // dsh-tool-skill's gesture grammar: only such a name loads its skill from a `/name` in the input.
 const SKILL_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
@@ -514,10 +518,16 @@ function wordAt(text, caret) {
   return null
 }
 
-function commandItems(query, leading) {
+// What a conversation's plan mode is to the composer: `on`, and the engine when that has none. Null where there is no plan mode at all.
+const planAbsent = plan => plan.supported ? null : `${engineName(plan.engine)} 没有计划模式`
+
+function commandItems(query, leading, plan) {
   if (!leading) return []
-  return PARTNER_COMMANDS.filter(command => command.name.includes(query) || command.label.includes(query))
-    .map(command => ({ key: `command:${command.name}`, kind: 'insert', label: `/${command.name}`, note: command.label, insert: `/${command.name}` }))
+  return PARTNER_COMMANDS.filter(command => (command.name.includes(query) || command.label.includes(query)) && (command.name !== 'plan' || plan && !plan.on))
+    .map(command => {
+      const absent = command.name === 'plan' ? planAbsent(plan) : null
+      return { key: `command:${command.name}`, kind: command.name === 'plan' ? 'plan' : 'insert', label: `/${command.name}`, note: absent ?? command.label, disabled: Boolean(absent), insert: `/${command.name}` }
+    })
 }
 
 function skillItems(skills, query) {
@@ -556,11 +566,13 @@ const LINK_PROJECT = Object.freeze({ key: 'action:link', kind: 'link', icon: 'fo
 
 const PICK_ASSET = Object.freeze({ key: 'action:asset', kind: 'asset', icon: 'folder', label: '从资产里选…' })
 
-function referenceGroups(query, { files, folders, linkable, assets }) {
+const planRow = plan => ({ key: 'action:plan', kind: 'plan', icon: 'plan', label: plan.on ? '关闭计划模式' : '计划模式', note: planAbsent(plan) ?? undefined, disabled: !plan.supported })
+
+function referenceGroups(query, { files, folders, linkable, assets, plan }) {
   if (query) return [{ value: 'files', label: null, items: fileItems(files, query) }]
   const rows = folders.map(folder => ({ key: `folder:${folder.base}`, kind: 'insert', icon: 'folder', label: folder.name, note: folder.project && folder.project !== folder.name ? folder.project : undefined, insert: `@${folder.base}` }))
   return [
-    { value: 'add', label: '添加', items: assets ? [ATTACH, PICK_ASSET] : [ATTACH] },
+    { value: 'add', label: '添加', items: [ATTACH, ...(assets ? [PICK_ASSET] : []), ...(plan ? [planRow(plan)] : [])] },
     { value: 'folders', label: '文件夹', items: linkable ? [...rows, LINK_PROJECT] : rows },
   ]
 }
@@ -598,7 +610,7 @@ function useSources(call, chatId, kind) {
   return state
 }
 
-const ROW_ICONS = { attach: AttachmentIcon, folder: FolderIcon, 'folder-add': FolderAddIcon, file: FileIcon }
+const ROW_ICONS = { attach: AttachmentIcon, folder: FolderIcon, 'folder-add': FolderAddIcon, file: FileIcon, plan: PlanIcon }
 
 // The panel shared by `/`, `@` and the +: Cindy's glass card with one
 // highlight gliding between rows (menu-highlight.js), labelled groups and a
@@ -621,7 +633,7 @@ function SuggestPanel({ label, groups, empty, search = null, keyboardSource = nu
         group.label ? h(Autocomplete.GroupLabel, { className: 'pc-suggest-label' }, group.label) : null,
         h(Autocomplete.Collection, null, item => {
           const Icon = ROW_ICONS[item.icon]
-          return h(Autocomplete.Item, { key: item.key, value: item, className: 'pc-suggest-row', [MENU_ROW]: '', 'data-kind': item.icon ?? 'text', onClick: () => onChoose(item) },
+          return h(Autocomplete.Item, { key: item.key, value: item, disabled: item.disabled, className: 'pc-suggest-row', [MENU_ROW]: '', 'data-kind': item.icon ?? 'text', onClick: () => onChoose(item) },
             Icon ? h(Icon) : null,
             h('span', { className: 'pc-menu-text' }, h('span', null, item.label), item.note ? h('span', { className: 'pc-menu-note' }, item.note) : null))
         })))))
@@ -633,9 +645,9 @@ function SuggestPanel({ label, groups, empty, search = null, keyboardSource = nu
 // written into the draft (in place of the `@`, or at the end); an action adds
 // files from this computer, or leaves to link a project (`onLinkProject`, a
 // partner's chat only) or to pick from the cloud library (`onPickAsset`, the
-// canvas home only), and takes the `@` away; closing it
+// canvas home only) or turns plan mode on or off (`plan`, a task only), and takes the `@` away; closing it
 // without a choice leaves the `@` as written.
-export function AddPicker({ call, chatId, busy, request, onInsert, onRemoveMention, onClose, onAttach, onLinkProject, onPickAsset }) {
+export function AddPicker({ call, chatId, busy, request, onInsert, onRemoveMention, onClose, onAttach, onLinkProject, onPickAsset, plan, onPlan }) {
   const container = useContext(PortalContainer)
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -649,7 +661,7 @@ export function AddPicker({ call, chatId, busy, request, onInsert, onRemoveMenti
   const sources = useSources(call, chatId, open ? 'reference' : null)
   const search = query.trim().toLowerCase()
   const source = search ? sources.files : sources.folders
-  const groups = referenceGroups(search, { files: sources.files?.rows ?? [], folders: sources.folders?.rows ?? [], linkable: Boolean(onLinkProject), assets: Boolean(onPickAsset) }).filter(group => group.items.length > 0)
+  const groups = referenceGroups(search, { files: sources.files?.rows ?? [], folders: sources.folders?.rows ?? [], linkable: Boolean(onLinkProject), assets: Boolean(onPickAsset), plan }).filter(group => group.items.length > 0)
 
   function change(next, details) {
     setOpen(next && !busy)
@@ -661,6 +673,7 @@ export function AddPicker({ call, chatId, busy, request, onInsert, onRemoveMenti
   }
 
   function choose(item) {
+    if (item.disabled) return
     const mention = target.current
     target.current = null
     setOpen(false)
@@ -670,6 +683,7 @@ export function AddPicker({ call, chatId, busy, request, onInsert, onRemoveMenti
       if (mention) onRemoveMention(mention)
       if (item.kind === 'attach') onAttach()
       else if (item.kind === 'asset') onPickAsset()
+      else if (item.kind === 'plan') onPlan(!plan.on)
       else onLinkProject()
     }
   }
@@ -706,7 +720,7 @@ export function AddPicker({ call, chatId, busy, request, onInsert, onRemoveMenti
 // while it is open, Base UI moves the highlight and Enter picks, and Tab picks
 // too. The text is the draft's: Base UI's own value changes (Esc clearing, a
 // pick replacing the whole text) are ignored.
-export function SuggestingInput({ call, chatId, value, onText, inputRef, onKeyDown, readOnly, onMention, ...textareaProps }) {
+export function SuggestingInput({ call, chatId, value, onText, inputRef, onKeyDown, readOnly, onMention, plan, onPlan, ...textareaProps }) {
   const container = useContext(PortalContainer)
   const [caret, setCaret] = useState(null)
   const [dismissed, setDismissed] = useState(null)
@@ -727,11 +741,21 @@ export function SuggestingInput({ call, chatId, value, onText, inputRef, onKeyDo
   }, [value])
 
   // Commands and skills are listed in groups of their own, each under its label.
-  const groups = !kind ? [] : [{ value: 'command', label: '命令', items: commandItems(word.query, word.start === 0) }, { value: 'skill', label: '技能', items: skillItems(sources.skill?.rows ?? [], word.query) }].filter(group => group.items.length > 0)
+  const groups = !kind ? [] : [{ value: 'command', label: '命令', items: commandItems(word.query, word.start === 0, plan) }, { value: 'skill', label: '技能', items: skillItems(sources.skill?.rows ?? [], word.query) }].filter(group => group.items.length > 0)
   const empty = kind ? emptyText(SKILL_EMPTY, sources.skill, word.query) : ''
 
+  function plans(rest) {
+    const text = rest.trimStart()
+    nextCaret.current = 0
+    setCaret(0)
+    onPlan(text)
+  }
+
   function choose(item) {
+    if (item.disabled) return
     const after = value.slice(word.end)
+    // Plan mode is a mark, not words: it takes the place of what was typed for it.
+    if (item.kind === 'plan') return plans(after)
     const inserted = `${item.insert}${after.startsWith(' ') ? '' : ' '}`
     nextCaret.current = word.start + inserted.length + (after.startsWith(' ') ? 1 : 0)
     setCaret(nextCaret.current)
@@ -751,6 +775,10 @@ export function SuggestingInput({ call, chatId, value, onText, inputRef, onKeyDo
     onChange: event => {
       const next = event.target.value
       const at = event.target.selectionStart
+      if (plan?.supported && !event.nativeEvent.isComposing && /^\/plan\s/.test(next)) {
+        event.preventBaseUIHandler()
+        return plans(next.slice(5))
+      }
       onText(next)
       setCaret(at)
       // Base UI shows an IME's composing text from its own state, set at composition start;

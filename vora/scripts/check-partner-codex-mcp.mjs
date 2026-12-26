@@ -111,6 +111,7 @@ try {
   const yiUrl = configOf(yi)[key('url')]
   assert.deepEqual(configOf(jia), {
     'features.image_generation': true,
+    'tools.update_plan': { enabled: true },
     [key('url')]: jiaUrl, [key('bearer_token_env_var')]: PARTNER_MCP_TOKEN_ENV, [key('enabled')]: true,
     [key('startup_timeout_sec')]: 600, [key('tool_timeout_sec')]: 600, [key('default_tools_approval_mode')]: 'approve',
   })

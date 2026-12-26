@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createCheckEnvironment } from './isolated-environment.mjs'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { alive, opencodeProgram, programLog, until } from './program-stub.mjs'
 
 // The OpenCode engine behind the partner conductor, against the scripted
@@ -31,6 +32,7 @@ try {
   const { PartnerRegistry } = await import('../packages/partners/core/partners/registry.js')
   const { PartnerConductor } = await import('../packages/partners/core/engine/conductor.js')
   const { assertEngine } = await import('../packages/partners/core/engine/interface.js')
+  const { buildTimeline } = await import('../packages/partners/ui/timeline.js')
   const { OpencodeEngine, OPENCODE_ENGINE_ID, permissionRules } = await import('../packages/partners/core/opencode/engine.js')
 
   let ownConfig = false
@@ -52,7 +54,7 @@ try {
   assert.ok(existsSync(join(dataDir, 'models.json')))
   const [server] = log.spawned()
   assert.deepEqual(server.args, ['serve', '--stdio', '--port', '0'])
-  assert.deepEqual([server.configDir, server.projectConfig, server.config], [join(dataDir, 'config'), false, { update: 'disable', automations: false }], 'apart from the user’s own setup')
+  assert.deepEqual([server.configDir, server.projectConfig, server.config], [join(dataDir, 'config'), false, { update: 'disable', automations: false, experimental: { todo: true } }], 'apart from the user’s own setup')
 
   registry = new PartnerRegistry(join(isolation.pluginsHome, 'assistant'))
   const route = { engine: OPENCODE_ENGINE_ID, provider: 'opencode', model: 'team/glm-6' }
@@ -99,7 +101,7 @@ try {
   assert.ok(process1.cwd.endsWith(join('oc-data', 'run')))
   assert.deepEqual([process1.configDir, process1.projectConfig], [join(dataDir, 'config'), false])
   const { instructions, ...rules } = process1.config
-  assert.deepEqual(rules, { update: 'disable', automations: false, ...permissionRules() })
+  assert.deepEqual(rules, { update: 'disable', automations: false, experimental: { todo: true }, ...permissionRules() })
   const told = () => readFileSync(instructions[0], 'utf8')
   for (const part of ['hx-人设规则', 'hx-SOUL：说话简短', 'hx-记忆规则', 'hx-USER：在上海']) assert.ok(told().includes(part), `the session is told ${part}`)
   assert.match(words(prompts()[0])[0], /^<current-time time-zone="Asia\/Shanghai">/, 'the clock opens the turn, so no words of the user’s are a command')
@@ -202,10 +204,57 @@ try {
     return list
   }
   await later('[daemon] 起服务', ['已启动。', '后台任务已退出。'])
-  const delegated = await later('[child] 派出去', ['交给子代理了。', '子代理做完了。'])
-  assert.deepEqual(delegated.filter(row => row.role === 'tool_use').map(row => row.content.name), ['subagent'], 'the sub-agent’s own call has no row')
-  assert.equal(delegated.find(row => row.role === 'approval').toolUseId ?? null, null)
-  assert.ok(!JSON.stringify(delegated).includes('子代理的话'))
+
+  // ── sub-agents: their work reads under the call that sent them off, and the turn lasts until they are done ──
+  const turns = ends().length
+  const delegated = await newRows(async () => {
+    done = await start('[child] 派出去')
+    await until(() => pending().length === 1, 'what the sub-agent asks')
+    assert.deepEqual([pending()[0].toolName, pending()[0].reason], ['exec', '来自子 Agent「找文件」\n命令：find .'])
+    assert.ok(pending()[0].toolUseId, 'the call it asks for has a row')
+    assert.equal(ends().length, turns, 'the turn goes on after the partner’s first reply')
+    await answer('allow')
+    assert.equal((await done()).outcome, 'completed')
+  })
+  assert.equal(ends().length, turns + 1, 'one turn in all')
+  assert.deepEqual(textsOf(delegated).slice(1), ['交给子 Agent 了。', '还在等。', '都做完了。', '没有变化。'], 'only the partner speaks as itself')
+  const outline = steps => steps.map(step => step.kind === 'tool'
+    ? [step.use.content.arguments.description ?? step.use.content.name, step.result?.content.text, step.result?.content.isError, ...(step.children ? [outline(step.children)] : [])] : step.message.content.text)
+  const items = buildTimeline(delegated)
+  assert.deepEqual(items.filter(item => item.kind === 'work').map(item => outline(item.steps)), [
+    [
+      ['找文件', '找到三个', false, ['先看看。', '我来找。', ['exec', 'ran find .', false], ['数一数', '三个', false, []], '等它数。']],
+      ['查日期', '没有完成。', true, ['查不到']],
+    ],
+    [['再找一次', '还是三个', false, []]],
+  ])
+  assert.deepEqual(items.flatMap(item => item.seqs), delegated.map(row => row.seq), 'every row is accounted for, in order')
+
+  // A stop ends the process they run in, whether or not the prompt has returned; an input goes to the model meanwhile.
+  for (const text of ['[slow-child] 停', '[slow-child] 等着停']) {
+    const stopped = await newRows(async () => {
+      done = await start(text)
+      await until(() => pending().length === 1, 'what the slow sub-agent asks')
+      if (!text.includes('等着')) {
+        await until(() => rows().some(row => row.content.text === '派出去了。') || events.some(event => event.type === 'delta' && event.text?.includes('派出去')), 'the first reply')
+        await sleep(50)
+        await conductor.steer(partner.id, { text: '顺便问一句', clientId: 'hx-meanwhile' })
+        await until(() => events.some(event => event.type === 'delta' && event.text?.includes('顺便')), 'the answer to the input')
+      }
+      await conductor.interrupt(partner.id)
+      assert.equal((await done()).outcome, 'interrupted')
+    })
+    assert.deepEqual(outline(buildTimeline(stopped).find(item => item.kind === 'work').steps), [['慢慢查', '已停止。', true, [['exec', '已停止。', true]]]])
+    assert.ok(stopped.filter(row => row.role === 'tool_result').every(row => row.content.stopped), 'cut off, not failed')
+    if (!text.includes('等着')) assert.ok(textsOf(stopped).some(words => words.includes('收到：顺便问一句')))
+    assert.equal(pending().length, 0)
+    await until(() => !alive(acps().at(-1).pid), 'the process of the stopped sub-agent to end')
+    await conductor.resumeQueue(partner.id)
+    assert.equal((await turnOf('停掉子 Agent 之后')).outcome, 'completed')
+    assert.equal(log.requests('session/resume').at(-1).sessionId, nativeId)
+  }
+
+  await later('[daemon] 再起服务', ['已启动。', '后台任务已退出。'])
   assert.equal((await turnOf('后台之后')).outcome, 'completed')
 
   assert.deepEqual((await newRows(() => turnOf('[image] 画'))).filter(row => row.content.images).map(row => row.content.images.length), [1])

@@ -116,14 +116,14 @@
   .pc-model-controls .pc-select-trigger > .pc-chevron { display: none; }
 }
 .task-page .pc-composer-tools .pc-composer-main { flex: none; }
-.task-page .pc-user-text, .task-page .pc-assistant { overflow-wrap: anywhere; }
-.task-page .pc-assistant { white-space: normal; }
-.task-page .pc-assistant > :first-child { margin-top: 0; }
-.task-page .pc-assistant > :last-child { margin-bottom: 0; }
-.task-page .pc-assistant :is(table,pre) { display: block; overflow: auto; }
-.task-page .pc-assistant :is(td,th) { border-bottom: 1px solid var(--vora-line); padding: 4px 8px; }
-.task-page .pc-assistant code { font-family: var(--vora-font-mono); font-size: var(--vora-text); }
-.task-page .pc-assistant :not(pre) > code { padding: 2px 4px; border-radius: var(--vora-radius-xs); background: var(--vora-control); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.task-page .pc-user-text, :is(.task-page, .workspace-markdown) .pc-assistant { overflow-wrap: anywhere; }
+:is(.task-page, .workspace-markdown) .pc-assistant { white-space: normal; }
+:is(.task-page, .workspace-markdown) .pc-assistant > :first-child { margin-top: 0; }
+:is(.task-page, .workspace-markdown) .pc-assistant > :last-child { margin-bottom: 0; }
+:is(.task-page, .workspace-markdown) .pc-assistant :is(table,pre) { display: block; overflow: auto; }
+:is(.task-page, .workspace-markdown) .pc-assistant :is(td,th) { border-bottom: 1px solid var(--vora-line); padding: 4px 8px; }
+:is(.task-page, .workspace-markdown) .pc-assistant code { font-family: var(--vora-font-mono); font-size: var(--vora-text); }
+:is(.task-page, .workspace-markdown) .pc-assistant :not(pre) > code { padding: 2px 4px; border-radius: var(--vora-radius-xs); background: var(--vora-control); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .task-page .pc-question { max-height: 48vh; overflow-y: auto; }
 .task-page #approval code { display: block; font-family: var(--vora-font-mono); }
 .task-page .pc-thumbs .pc-thumb-remove.vora-button { position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; min-height: 20px; border-radius: 50%; border: 1px solid var(--vora-edge-float); background: var(--vora-elevate); color: var(--vora-ink); }

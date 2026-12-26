@@ -17,6 +17,7 @@
  * @property {boolean} nativeCompaction - compacts its own context.
  * @property {boolean} nativeSubagents - can run sub-agents itself.
  * @property {boolean} mcp - can mount MCP servers.
+ * @property {boolean} plan - has a plan mode (`EngineRoute.plan`).
  */
 
 /**
@@ -28,6 +29,9 @@
  * @property {string} [model]
  * @property {string} [reasoningEffort]
  * @property {string} [permission] - how far the session acts without asking (permissions.js); unset is `ask`.
+ * @property {boolean} [plan] - plan mode (plan.js), read when a turn opens: the turn reads and asks, changes nothing
+ *   whatever `permission` says, and answers with a `plan` message, after which it ends; the user may instead ask for changes to it. `false` says it was on
+ *   before, for an engine whose sessions keep it. Only with the `plan` capability.
  */
 
 /**
@@ -162,8 +166,12 @@
  * `status` are live only. A message's `content.images` are images the engine
  * produced, each `{ data }` (base64) or `{ path }` (a file on this computer);
  * the conductor stores them with the partner and the row keeps references.
+ * A `tool_result` with `content.stopped` is of a call the user's stop cut off.
+ * What a sub-agent does is a `thinking`, `tool_use` or `tool_result` row whose
+ * `content.agent` is the `toolUseId` of the `subagent` call that sent it off.
+ * A `plan` has the whole plan in Markdown as `content.text`; the conductor adds the rest (plan.js).
  * @typedef {(
- *   { type: 'message', clientId: string, role: 'user' | 'assistant' | 'thinking' | 'tool_use' | 'tool_result' | 'error' | 'notice', content: object, toolUseId?: string, model?: string, source?: string } |
+ *   { type: 'message', clientId: string, role: 'user' | 'assistant' | 'plan' | 'thinking' | 'tool_use' | 'tool_result' | 'error' | 'notice', content: object, toolUseId?: string, model?: string, source?: string } |
  *   { type: 'delta', block: 'text' | 'reasoning', text: string } |
  *   { type: 'interaction', interaction: { id: string, kind: 'approval', toolName: string, reason?: string, toolUseId?: string } | { id: string, kind: 'question', questions: InteractionQuestion[] } } |
  *   { type: 'interaction-settled', id: string, kind: 'approval' | 'question', outcome: string, answer?: object } |
@@ -267,7 +275,7 @@
  * @property {(request: { route: EngineRoute, system: string, prompt: string, maxTokens: number, signal: AbortSignal }) => Promise<string>} completeText - one reply to `prompt` on `route`'s model, with reasoning off where the model allows it, no tools and no session; throws `EngineError('empty-response')` when the model says nothing.
  */
 
-export const CAPABILITY_KEYS = Object.freeze(['steer', 'imageInput', 'nativeCompaction', 'nativeSubagents', 'mcp'])
+export const CAPABILITY_KEYS = Object.freeze(['steer', 'imageInput', 'nativeCompaction', 'nativeSubagents', 'mcp', 'plan'])
 const ENGINE_METHODS = Object.freeze(['start', 'resume', 'catalog', 'describeModel', 'workModes', 'permissionModes', 'sharedSkills', 'completeText'])
 
 export class EngineError extends Error {

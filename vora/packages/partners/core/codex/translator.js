@@ -8,7 +8,7 @@
 // command, file-change, MCP and dynamic tool items, the file-citation
 // normalization of the final reply and the error classification. Cindy's
 // sampling-retry bookkeeping, token-speed meter, web-citation stripping,
-// sub-agent cards and rollout plan recovery are not ported; a generated image
+// sub-agent cards (sub-agents.js) and rollout plan recovery are not ported; a generated image
 // is a tool call whose result carries the image, as Cindy keeps its bytes
 // apart from the saved path; a turn's usage goes on its last reply as the DSH
 // engine puts it on a step's reply.
@@ -338,6 +338,12 @@ export class CodexTranslator {
       this.reasoningStarted.delete(item.id)
       const text = reasoningText(item)
       if (text) this.message(this.key(item.id, 'thinking'), 'thinking', { text })
+      return
+    }
+    if (item.type === 'plan') {
+      if (!completed || !item.text?.trim()) return
+      this.flushReply()
+      this.message(this.key(item.id), 'plan', { text: item.text })
       return
     }
     const tool = TOOL_ITEMS[item.type]

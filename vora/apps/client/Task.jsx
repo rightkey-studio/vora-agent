@@ -6,7 +6,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { createPortal } from 'react-dom'
 import { Button, Composer, Menu, ScrollArea, Tooltip, WorkingLamp } from '../../packages/ui/index.jsx'
 import { Icon } from '../../packages/icons/index.jsx'
-import { AddPicker, ModelControls, SuggestingInput, commandOf } from '../../packages/partners/ui/composer-tools.js'
+import { AddPicker, ModelControls, SuggestingInput, commandOf, engineName, planRequest } from '../../packages/partners/ui/composer-tools.js'
 import { AvatarCache, PartnerAvatar, createAvatarCache } from '../../packages/partners/ui/avatars.js'
 import { PortalContainer, TooltipProvider } from '../../packages/partners/ui/controls.js'
 import { taskSession, initial } from './conversation/session.mjs'
@@ -17,6 +17,8 @@ import { Actions } from './conversation/Actions.jsx'
 import { VoiceButton } from './conversation/VoiceButton.jsx'
 import { TaskPanel } from './conversation/Work.jsx'
 import { Timeline } from './conversation/Timeline.jsx'
+import { PlanToken } from './conversation/Plan.jsx'
+import { openPlan, planPage } from './conversation/plan-state.mjs'
 import { reveal } from './workspace/labels.mjs'
 import './conversation/conversation.css'
 import avatar from '../../packages/theme/assets/brand/vora-agent-avatar.webp'
@@ -46,7 +48,7 @@ const labels = {
     confirmChange: '确认更改', cancel: '取消', expand: '放大输入框', shrink: '缩小输入框',
     fullWarning: '完全访问可修改任意文件并联网执行命令，后续操作将无需审批。', switchEngine: '切换引擎会新开一段底层会话，仅带入最近的对话及摘要。',
     connecting: '正在连接', ready: '已连接', offline: '连接中断，正在恢复', untitled: '新对话', create: '新建对话',
-    placeholder: name => name ? '给 ' + name + ' 发消息' : '发消息', meanwhile: '继续聊天，不影响后台任务', empty: name => '和 ' + name + ' 说点什么吧',
+    placeholder: name => name ? '给 ' + name + ' 发消息' : '发消息', meanwhile: '继续聊天，不影响后台任务', toPlan: '说说要做什么，先出计划', toRevise: '说说计划哪里要改', noPlan: name => name + ' 没有计划模式', planGone: name => name + ' 没有计划模式，已关闭', empty: name => '和 ' + name + ' 说点什么吧',
     send: '发送', stop: '停止', reject: '拒绝', allow: '批准', confirm: '需要批准',
     messages: '对话消息',
     unknown: '正在确认消息是否送达', undelivered: '消息未送达，请重新发送', queued: '消息已排队',
@@ -67,7 +69,7 @@ const labels = {
     confirmChange: 'Confirm change', cancel: 'Cancel', expand: 'Expand input', shrink: 'Collapse input',
     fullWarning: 'Full access allows file changes and network commands without approval.', switchEngine: 'Switching engines creates a new session with recent messages and a summary.',
     connecting: 'Connecting', ready: 'Connected', offline: 'Reconnecting', untitled: 'New chat', create: 'New chat',
-    placeholder: name => name ? 'Message ' + name : 'Message', meanwhile: 'Keep chatting, the background task goes on', empty: name => 'Say something to ' + name,
+    placeholder: name => name ? 'Message ' + name : 'Message', meanwhile: 'Keep chatting, the background task goes on', toPlan: 'Describe the task to plan it first', toRevise: 'Say what to change in the plan', noPlan: name => name + ' has no plan mode', planGone: name => name + ' has no plan mode, so it is off', empty: name => 'Say something to ' + name,
     send: 'Send', stop: 'Stop', reject: 'Reject', allow: 'Allow', confirm: 'Allow this action?',
     messages: 'Task messages',
     unknown: 'Checking whether the message arrived', undelivered: 'Message not delivered. Send it again.', queued: 'Message queued',
@@ -106,9 +108,9 @@ function TaskMenu({ label, items, icon, disabled }) {
 }
 
 /** Keep one editor and one Host subscription while the shell changes its placement. */
-export function Task({ canvas, onContext, edits, lang, openProviders, settingsOpen, visible, compact, workspaceOpen, onOpen, target, notify, onVisit }) {
+export function Task({ canvas, onContext, edits, lang, openProviders, settingsOpen, visible, compact, workspaceOpen, onOpen, target, notify, onVisit, roomy }) {
   const t = labels[lang]
-  const { preferences } = useGeneral()
+  const { preferences, openPage } = useGeneral()
   const [view, render] = useState(initial)
   const [modelsVersion, reloadModels] = React.useReducer(value => value + 1, 0)
   const [modelMissing, setModelMissing] = useState(false)
@@ -188,13 +190,25 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
   const engineOff = subject?.engine?.available === false
   const name = chat?.partner?.name || worker?.name || (compact ? 'Vora' : '')
   const title = chat?.partner?.name || chat?.task?.title || (compact ? 'Vora' : t.untitled)
+  const planning = Boolean(chat?.plan?.on)
+  const plan = chat ? openPlan(chat.messages, chat.queue.starting?.planId) : null
   // What the user may say next, once the last round is answered and nothing is in the composer.
   const answered = chat?.messages.at(-1)?.seq
-  const suggestible = Boolean(preferences.suggestions && visible && answered && empty && !quote && !edit && !live && !tasks.length && !locked && !paused && !engineOff)
+  const suggestible = Boolean(preferences.suggestions && visible && answered && empty && !quote && !edit && !live && !tasks.length && !planning && !locked && !paused && !engineOff)
   const suggestion = suggestible && view.suggestion?.revision === answered ? view.suggestion.text : null
   useEffect(() => {
     if (suggestible) void commands.current.suggest().catch(() => { /* No suggestion then. */ })
   }, [suggestible, id, answered])
+  // A plan just written opens beside the conversation when there is room; one that was there when the conversation opened does not.
+  const seen = useRef({})
+  useEffect(() => {
+    if (!ready) return
+    const known = seen.current
+    seen.current = { opened: view.opened, plan: plan?.id, mode: chat.plan }
+    if (known.opened !== view.opened) return
+    if (plan?.content.path && plan.id !== known.plan && visible && roomy && !compact) openPage(planPage(id, plan))
+    if (known.mode?.on && !chat.plan?.supported) notify(t.planGone(engineName(chat.plan.engine)))
+  }, [ready, view.opened, plan?.id, planning, chat?.plan?.engine])
   const answer = decision => run('respond', interaction, { decision })
   const modify = patch => commands.current.modify(patch)
   const call = commands.current?.partnerRequest ?? window.vora.request
@@ -239,19 +253,33 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
   // A partner's models are its own, not this chat's: they are chosen in its settings.
   const choosePartnerModel = () => setDialog({ action: 'manage', partnerId: id, page: 'model' })
   const createProject = () => window.dispatchEvent(new Event('vora:create-project'))
-  // What is typed so far follows the choice of where to work; a change that does not happen puts it back.
+  // What is typed so far, and plan mode, follow the choice of where to work; a change that does not happen puts them back.
   function startIn(destination) {
     const session = commands.current
     const typed = edit ? '' : text
     if (typed) session.save('')
-    void session.change(destination).catch(session.report).then(() => { if (typed) session.save(typed) })
+    if (planning) void session.plan(false).catch(session.report)
+    void session.change(destination).catch(session.report).then(() => {
+      if (typed) session.save(typed)
+      if (planning) return session.plan(true)
+    }).catch(session.report)
+  }
+  function leavePlan() {
+    run('plan', false)
+    input.current?.focus()
   }
   const canSteer = live && !quick && !stop && !edit && chat.queue.steerable
   const steerFirst = canSteer && preferences.busyAction === 'steer'
   function send(alternate = false) {
     if (stop) return act('partners/interrupt')
     pinned.current = true
-    if (!edit && !files.length && !images.length && !quote && commandOf(text)) return run('compact', true)
+    const command = !edit && !files.length && !images.length && !quote && commandOf(text)?.name
+    if (command === 'compact') return run('compact', true)
+    const toPlan = !edit && planRequest(text)
+    if (chat.plan && (command === 'plan' || toPlan)) {
+      if (!chat.plan.supported) return notify(t.noPlan(engineName(chat.plan.engine)))
+      return toPlan ? run('planFor', toPlan) : run('plan', true, '')
+    }
     run('send', canSteer && steerFirst !== alternate)
   }
   const crew = chat?.task?.project && { lang, partners: roster.partners, current: worker, onChoose: partnerId => run('assign', partnerId),
@@ -300,7 +328,7 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
                 const { text, images, files } = message.content
                 modify({ quote: { messageId: message.id, role: message.role, text: text?.slice(0, 120) ?? '', images: images?.length, files: files?.length } })
                 input.current?.focus()
-              }} onRetry={message => run('retry', message)} onOpenChat={chatId => run('change', chatId)} onFailureAction={action => {
+              }} onRetry={message => run('retry', message)} onOpenChat={chatId => run('change', chatId)} onStartPlan={planId => commands.current.startPlan(planId)} onFailureAction={action => {
                 if (action === 'switch-model') chat.partner ? choosePartnerModel() : requestModelPick()
                 else if (action === 'continue') run('continueInNew')
                 else if (action === 'setup' || action === 'engines') openProviders()
@@ -359,7 +387,8 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
               dirty={edits && [...edits.values()].flat().includes(workspace.id)} />}
             {crew && <CrewPicker {...crew} disabled={disabled} />}
           </div>}
-          <Composer id="draft" ref={input} value={text} disabled={locked} placeholder={tasks.length > 0 ? t.meanwhile : t.placeholder(name)}
+          <Composer id="draft" ref={input} value={text} disabled={locked} placeholder={tasks.length > 0 ? t.meanwhile : planning ? plan ? t.toRevise : t.toPlan : t.placeholder(name)} plan={edit ? null : chat?.plan} onPlan={text => run('plan', true, text)}
+            token={planning && <PlanToken lang={lang} disabled={locked} onLeave={leavePlan} />} onRemoveToken={leavePlan}
             suggestion={suggestion} onTakeSuggestion={() => { run('save', suggestion); input.current?.focus() }}
             chatId={id} lang={lang} InputComponent={SuggestingInput} onMention={target => setMention({ id: Date.now(), target })} onNotice={notify}
             onKeyDownCapture={event => {
@@ -385,7 +414,7 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
             attachments={<Attachments {...{ t, files, images }} busy={locked} onChange={modify} draw={image => <StoredImage store={store} chatId={id} image={image} />} />}
             leading={<AddPicker key={[id, worker?.id].join(':')} call={call} chatId={id} busy={locked} request={mention}
               onInsert={insert} onRemoveMention={target => insert('', target)} onClose={() => input.current?.focus()}
-              onAttach={() => fileInput.current.click()}
+              onAttach={() => fileInput.current.click()} plan={chat?.plan} onPlan={on => { run('plan', on); input.current?.focus() }}
               onLinkProject={chat?.partner && (() => setDialog({ action: 'manage', partnerId: id, page: 'environment' }))} />}>
             {chat && <ModelControls key={[id, view.opened, modelsVersion].join(':')} call={window.vora.request}
               unavailable={phase => <Button id="model-setup" size="sm" variant="ghost" className="task-choice"

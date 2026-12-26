@@ -65,7 +65,7 @@ function reduce(chat, event) {
   switch (event.type) {
     case 'message': {
       const { message } = event
-      const streaming = message.role === 'assistant' ? { ...chat.streaming, text: '' } : message.role === 'thinking' ? { ...chat.streaming, reasoning: '' } : chat.streaming
+      const streaming = message.role === 'assistant' ? { ...chat.streaming, text: '' } : message.role === 'thinking' && !message.content.agent ? { ...chat.streaming, reasoning: '' } : chat.streaming
       return { ...chat, messages: insertMessage(chat.messages, message), streaming, running: chat.running || message.role === 'user' }
     }
     case 'queue':

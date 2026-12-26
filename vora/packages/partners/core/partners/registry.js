@@ -145,11 +145,12 @@ function toMessage(row) {
 // The rows with which the primary model took an input: the user's own, or a marker where the quick model had the
 // user's message first and passed it on (quick.js). A message only the quick model read is none.
 const TURN_INPUT = `((role = 'user' AND json_extract(content_json, '$.quick') IS NULL)
-  OR (role = 'notice' AND json_extract(content_json, '$.kind') IN ('work', 'work-note', 'relay')))`
+  OR (role = 'notice' AND json_extract(content_json, '$.kind') IN ('work', 'work-note', 'relay', 'plan-approved')))`
 
-// The timeline row of an input the engine takes. One that answers a message already in the timeline adds only a marker.
+// The timeline row of an input the engine takes. One that answers a message already in the timeline, or lets a plan of it go ahead, adds only a marker.
 function inputRow({ id, content }) {
-  const { handed, relay } = content
+  const { handed, relay, approved } = content
+  if (approved) return { role: 'notice', source: 'host', content: { kind: 'plan-approved', planId: approved.planId } }
   if (handed) return { role: 'notice', source: 'host', content: { kind: 'work', work: id, messageId: handed.messageIds.at(-1), text: handed.text } }
   if (relay) return { role: 'notice', source: 'host', content: { kind: 'relay', messageId: relay.messageIds.at(-1) } }
   return { role: 'user', source: 'user', content }
@@ -757,6 +758,13 @@ export class PartnerRegistry {
   taskRoot(sessionId) {
     if (!SESSION_ID.test(sessionId)) throw new PartnerError('not-found', '任务不存在')
     return join(this.root, TASKS_DIRECTORY, sessionId)
+  }
+
+  // The newest plan of a session that the user has not let go ahead; null when there is none.
+  openPlan(sessionId) {
+    const row = this.db.one(`SELECT * FROM messages WHERE session_id = ?1 AND role = 'plan'
+      AND seq > COALESCE((SELECT MAX(seq) FROM messages WHERE session_id = ?1 AND role = 'notice' AND json_extract(content_json, '$.kind') = 'plan-approved'), 0) ORDER BY seq DESC LIMIT 1`, sessionId)
+    return row ? toMessage(row) : null
   }
 
   // Created on first use, private to the user, as a partner home is.

@@ -194,6 +194,29 @@ test('DshEngine.catalog tells the DeepSeek account from its key and keeps the na
   assert.deepEqual(failures, [{ id: 'my-provider', name: 'my-provider', message: 'offline' }])
 })
 
+test('on a DeepSeek account the quick model is the Flash model the account lists, whatever the chat runs on', async t => {
+  const engine = new DshEngine({
+    llm: {
+      listProviders: () => [{ id: 'deepseek-account', name: 'DeepSeek Account' }, { id: 'deepseek-official', name: 'DeepSeek' }],
+      listModels: async id => (id === 'deepseek-account' ? [{ id: 'deepseek-flash', name: 'DeepSeek-V4.1-Flash' }, { id: 'deepseek-v4-pro', name: 'DeepSeek-V4-Pro' }] : []),
+      resolveModelInfo: async () => ({}),
+    },
+    agentDefaultModel: { currentSelection: () => ({ provider: 'deepseek-account', model: 'deepseek-v4-pro' }) },
+  })
+  assert.deepEqual((await engine.catalog()).small, { provider: 'deepseek-account', model: 'deepseek-flash' })
+  const root = mkdtempSync(join(tmpdir(), 'vora-quick-account-'))
+  const registry = new PartnerRegistry(root)
+  const conductor = new PartnerConductor({ registry, engines: [engine], defaultRoute: { engine: 'dsh' } })
+  t.after(async () => {
+    await conductor.close()
+    registry.close()
+    rmSync(root, { recursive: true, force: true, maxRetries: 5 })
+  })
+  const task = registry.createTask({ kind: 'dialogue', title: '', route: { engine: 'dsh', provider: 'deepseek-account', model: 'deepseek-v4-pro' } })
+  const { route, available } = await conductor.quickRoute(task.id)
+  assert.deepEqual([route.provider, route.model, available], ['deepseek-account', 'deepseek-flash', true])
+})
+
 test('Conductor.send rejects with model-unavailable and leaves queue empty when engine has no fallback', async t => {
   const root = mkdtempSync(join(tmpdir(), 'vora-conductor-no-model-'))
   const registry = new PartnerRegistry(root)
@@ -204,7 +227,7 @@ test('Conductor.send rejects with model-unavailable and leaves queue empty when 
   const task = registry.createTask({ kind: 'dialogue', title: 'No model', route: { engine: 'dsh' } })
   const emptyEngine = {
     id: 'dsh',
-    capabilities: { steer: true, imageInput: true, nativeCompaction: false, nativeSubagents: false, mcp: false },
+    capabilities: { steer: true, imageInput: true, nativeCompaction: false, nativeSubagents: false, mcp: false, plan: false },
     start: async () => { throw new Error('unexpected start') },
     resume: async () => { throw new Error('unexpected resume') },
     catalog: async () => ({ sources: [], fallback: null, failures: [] }),
@@ -277,4 +300,85 @@ test('DshEngine wiring tells a task of no partner of the user and its project, a
   assert.deepEqual([...granted], [realpathSync.native(folderA)], 'a running session follows its folders')
   await handle.close()
   assert.deepEqual(sections.map(({ name, text }) => [name, text()]), [['assistant:partner-memory', 'user profile'], ['vora:project-folders', projectPrompt]])
+})
+
+// The parts of DSH that plan mode goes through: its /plan command, the session's sandbox, and the review that ends a turn.
+function planningDsh() {
+  const calls = []
+  const listeners = new Map()
+  const answerers = new Map()
+  let agent = null
+  let plan = false
+  let sandbox = 'workspace-write'
+  let held = null
+  const policy = { registerWritableRoot: () => () => {}, overrideOf: () => sandbox }
+  const agentCtx = { get: key => (key === 'sandboxPolicy' ? policy : null), on: (event, handler) => { answerers.set(event, handler); return () => {} } }
+  const ctx = {
+    agentPresets: { resolve: async () => ({ id: 'base' }), mount: async () => {} },
+    agents: {
+      create: async ({ sessionId, setup }) => {
+        agent = {
+          id: sessionId, status: 'idle', cancel() { calls.push('cancel') }, whenIdle: async () => {},
+          session: { id: sessionId, append: (type, data) => { calls.push([type, data.mode]); sandbox = data.mode } },
+          followup: message => { calls.push(['turn', message.content[0].text]) },
+        }
+        await setup(agentCtx, agent)
+        return { agent, dispose: async () => {} }
+      },
+    },
+    agentDefaultModel: { currentSelection: () => ({ provider: 'p', model: 'm' }) },
+    sessionController: { rename: async () => {} },
+    sessionProjections: { stateOf: (_session, key) => (key === 'plan' ? { active: plan } : undefined) },
+    commands: { execute: async (_agent, command) => { await held; calls.push(command); plan = command === '/plan'; return { result: { kind: 'success', text: '' } } } },
+    on: (event, handler) => { listeners.set(event, handler); return () => {} },
+    get: key => (key === 'permissionPresets' ? {
+      names: ['workspace-write', 'danger-full-access'],
+      resolve: name => (name === 'workspace-write' ? { sandbox: name, approval: 'ask' } : { sandbox: name, approval: 'never' }),
+      set: (_session, name) => { calls.push(['preset', name]); sandbox = name },
+    } : null),
+  }
+  return { ctx, calls, answerers, event: event => listeners.get('session/event')({ id: agent.id }, event), hold: promise => { held = promise } }
+}
+
+test('a DSH turn that plans runs in /plan with a sandbox that writes nothing, and its review becomes the plan', async t => {
+  const host = planningDsh()
+  const dsh = new DshEngine(host.ctx)
+  dsh.mountClock = async () => {}
+  const events = []
+  let route = { engine: 'dsh', permission: 'full' }
+  const handle = await dsh.start({ partnerId: null, sessionId: 's1', title: '', workingDir: tmpdir(), writableRoots: () => [], route, currentRoute: () => route, prompt: () => ({}), onEvent: event => events.push(event) })
+  t.after(() => handle.close())
+  const send = async text => { host.calls.length = 0; handle.send({ clientId: text, text }); await new Promise(resolve => setTimeout(resolve, 5)); return [...host.calls] }
+
+  assert.deepEqual(await send('一'), [['preset', 'danger-full-access'], ['turn', '一']], 'a session that never planned starts at once')
+  route = { ...route, plan: true }
+  assert.deepEqual(await send('二'), ['/plan', ['preset', 'workspace-write'], ['sandbox/mode', 'read-only'], ['turn', '二']])
+  assert.deepEqual(await send('三'), [['turn', '三']], 'the next one is in plan mode already')
+
+  const review = { id: 'plan-review', question: 'Approve?', detail: '# 计划\n\n做一件事。', options: [], intent: { kind: 'plan-review', approve: 'Approve', callId: 'c1' } }
+  await assert.rejects(host.answerers.get('user-questions/request')({ questions: [review] }), { name: 'UserQuestionError', code: 'ASK_CANCELLED' })
+  const plan = events.find(event => event.role === 'plan')
+  assert.deepEqual(plan.content, { text: '# 计划\n\n做一件事。' })
+  assert(!events.some(event => event.type === 'interaction'))
+  const before = events.length
+  host.event({ type: 'assistant/message', seq: 5, data: { message: { id: 'm', content: [{ type: 'tool-call', id: 'c1', name: 'exit_plan_mode', arguments: '{}' }] } } })
+  host.event({ type: 'tool/result', seq: 6, data: { message: { id: 'r', toolCallId: 'c1', content: [{ type: 'text', text: 'dismissed' }] } } })
+  assert.equal(events.length, before, 'how the plan was handed over does not show')
+
+  route = { ...route, plan: false }
+  assert.deepEqual(await send('四'), ['/plan off', ['preset', 'danger-full-access'], ['turn', '四']])
+
+  // Stopped while plan mode is still being switched: nothing reaches the model.
+  let release
+  host.hold(new Promise(resolve => { release = resolve }))
+  route = { ...route, plan: true }
+  host.calls.length = 0
+  handle.send({ clientId: '五', text: '五' })
+  assert.equal(handle.running, true)
+  handle.interrupt()
+  release()
+  await handle.whenIdle()
+  assert.deepEqual(host.calls, ['/plan'])
+  assert.equal(events.findLast(event => event.type === 'turn-end').outcome, 'interrupted')
+  assert.equal(handle.running, false)
 })

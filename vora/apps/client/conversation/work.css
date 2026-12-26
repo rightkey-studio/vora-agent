@@ -9,5 +9,46 @@
 .pc-task>.pc-elapsed{font-size:var(--vora-caption)}
 [data-state="waiting"] .pc-task-now{color:var(--pc-t1);font-weight:500}
 [data-state="queued"]>.pc-task-now{color:var(--pc-t3)}
-.pc-task-steps{max-height:200px;overflow-y:auto;padding-bottom:4px}
+.pc-task-steps{padding-bottom:4px}
+.pc-task>.pc-steps-count{color:var(--pc-t2)}
 @container (max-width:460px){.pc-task-now{display:none}}
+
+/* The agent's list of steps: a row of its own in the conversation, open while it works. */
+.pc-steps-list .pc-steps-count{color:var(--pc-t3)}
+.pc-steps-list>.pc-steps{padding:4px 0}
+.pc-steps-count{flex:none;font-size:var(--vora-caption);font-variant-numeric:tabular-nums}
+/* A cut-off row says there is more. */
+.pc-steps-scroll{position:relative;max-height:min(238px,32vh);overflow-y:auto;overscroll-behavior:contain;animation:pc-reveal var(--pc-base) var(--pc-ease-out)}
+.pc-steps{margin:0;padding:0 0 4px;list-style:none}
+.pc-steps>li{display:flex;gap:8px;padding:4px 0;color:var(--pc-t2);font-size:var(--vora-text);line-height:1.5}
+.pc-steps>li>span{min-width:0;overflow-wrap:anywhere}
+.pc-steps>li>small{flex:none;color:var(--pc-error);font-size:var(--vora-caption);line-height:inherit}
+.pc-steps>li[data-state="doing"]{color:var(--pc-t1);font-weight:500}
+.pc-steps>li:is([data-state="done"],[data-state="dropped"]){color:var(--pc-t3)}
+/* The state glyphs of 任务 in the conversation's colours. A finished step is muted: a column of solid ink discs would outshine the current one (DESIGN.md §6.14). */
+.pc-steps .wb-glyph{display:block;flex:none;overflow:visible}
+.pc-steps .wb-glyph{margin-top:calc((1.5em - 16px) / 2)}
+.pc-steps .wb-glyph-ring{fill:none;stroke:var(--pc-t3);stroke-width:1.5}
+.pc-steps .wb-glyph-fill{fill:var(--pc-t2)}
+.pc-steps .wb-glyph-check{fill:none;stroke:var(--pc-surface);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.pc-steps [data-state-glyph="doing"] .wb-glyph-ring{stroke:var(--pc-t1)}
+.pc-steps [data-state-glyph="doing"] .wb-glyph-fill{fill:var(--pc-t1)}
+.pc-steps [data-state-glyph="dropped"] .wb-glyph-fill{fill:var(--pc-t3)}
+.pc-steps>[data-state="failed"] .wb-glyph-fill{fill:var(--pc-error)}
+:root[data-motion="reduced"] .pc-steps-scroll{animation:none}
+@media (prefers-reduced-motion:reduce){.pc-steps-scroll{animation:none}}
+
+/* A plan: what it is about, its file in the workspace, and letting it go ahead. */
+.pc-plan{gap:8px}
+.pc-plan-head{display:flex;align-items:flex-start;gap:8px;color:var(--pc-t2)}
+.pc-plan-head>svg{flex:none;margin-top:calc((var(--vora-body) * 1.5 - 16px) / 2)}
+.pc-plan-head>h3{flex:1;min-width:0;margin:0;color:var(--pc-t1);font-size:var(--vora-body);font-weight:500;line-height:1.5;overflow-wrap:anywhere}
+.pc-plan-gist{display:-webkit-box;margin:0;overflow:hidden;color:var(--pc-t2);font-size:var(--vora-text);line-height:1.6;overflow-wrap:anywhere;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.pc-plan-line .pc-doing{text-decoration:underline;text-decoration-color:var(--vora-line-strong);text-underline-offset:3px}
+/* 20px high in the first line, it lies 16px from the composer's edges, so its corner is the composer's 20px less 16.
+   Blue is the mark's alone: amber and green already say warning and done. */
+.pc-plan-token{display:inline-flex;align-items:center;gap:4px;height:20px;min-height:0;padding:0 5px 0 4px;border:0;border-radius:var(--vora-radius-xs);background:color-mix(in srgb,var(--vora-brand) 12%,transparent);color:var(--vora-ink);font-size:inherit;font-weight:500;line-height:1;white-space:nowrap;cursor:pointer}
+.pc-plan-token:hover{background:color-mix(in srgb,var(--vora-brand) 18%,transparent)}
+.pc-plan-token>svg{flex:none;color:var(--vora-brand)}
+.pc-plan-token>svg:last-of-type,.pc-plan-token:is(:hover,:focus-visible)>svg:first-of-type{display:none}
+.pc-plan-token:is(:hover,:focus-visible)>svg:last-of-type{display:block}

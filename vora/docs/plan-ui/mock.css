@@ -1,0 +1,44 @@
+/* Review frame, as in docs/steps-ui. */
+.mock-review { flex-wrap:wrap; gap:8px 16px }
+.mock-window { width:100%; justify-self:center }
+.mock-window[data-size=narrow] { width:460px }
+.mock-window .app-shell { height:100%; min-height:0 }
+.mock-band h1 { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.pl-panel { margin-left:auto }
+.is-collapsed .mock-band { padding-left:84px }
+.is-collapsed .workspace-panel .content-band { padding-left:84px }
+.content-band.mock-band > .vora-lamp { padding:0; background:none }
+
+/* What this proposal adds. */
+.pl-place { align-self:stretch }
+.pl-place > .pc-work { width:100%; max-width:none }
+.pc-composer-tools > .pc-composer-add { display:flex; align-items:center; gap:4px }
+.pc-composer-tools > .pl-mic { margin-left:auto }
+.pc-composer-tools > .pl-mic:not(:hover) { background:none }
+.pl-card { gap:8px; align-self:stretch }
+.pl-head { display:flex; align-items:center; gap:8px; min-width:0; color:var(--vora-muted); font-size:var(--vora-text) }
+.pl-head > svg { flex:none }
+.pl-head h3 { flex:1; min-width:0; margin:0; color:var(--vora-ink); font-size:var(--vora-body); font-weight:500; line-height:1.5; overflow-wrap:anywhere }
+.pl-gist { display:-webkit-box; margin:0; overflow:hidden; color:var(--vora-muted); font-size:var(--vora-text); line-height:1.6; -webkit-box-orient:vertical; -webkit-line-clamp:2 }
+.pl-line .pc-doing { text-decoration:underline; text-decoration-color:var(--vora-line-strong); text-underline-offset:3px }
+.pl-line:hover { color:var(--vora-ink) }
+.pl-steps { align-self:stretch; max-width:none }
+.pl-steps .pc-steps-count { color:var(--vora-faint) }
+.pl-steps > .pc-steps { padding:4px 0 }
+.pl-markdown { flex:1; min-height:0; border-top:1px solid var(--vora-line) }
+.pl-markdown .vora-scroll-view > div { display:block !important; min-width:0 !important }
+.pl-markdown-in { max-width:760px; margin:0 auto; padding:16px 24px 40px }
+.pl-markdown-in .pc-assistant { max-width:none }
+/* task.css scopes these to the conversation; the workspace takes the same. */
+.pl-markdown-in .pc-assistant { white-space: normal; }
+.pl-markdown-in .pc-assistant > :first-child { margin-top: 0; }
+.pl-markdown-in .pc-assistant > :last-child { margin-bottom: 0; }
+.pl-markdown-in .pc-assistant :is(table,pre) { display: block; overflow: auto; }
+.pl-markdown-in .pc-assistant :is(td,th) { border-bottom: 1px solid var(--vora-line); padding: 4px 8px; }
+.pl-markdown-in .pc-assistant code { font-family: var(--vora-font-mono); font-size: var(--vora-text); }
+.pl-markdown-in .pc-assistant :not(pre) > code { padding: 2px 4px; border-radius: var(--vora-radius-xs); background: var(--vora-control); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.pl-chip { display:inline-flex; flex:none; align-items:center; gap:6px; height:28px; min-height:0; padding:0 10px 0 8px; border:0; border-radius:var(--radius-full, 999px); background:var(--vora-selected); color:var(--vora-ink); font-size:var(--vora-caption); white-space:nowrap }
+.pl-chip:hover { background:var(--vora-hover) }
+.pl-chip > svg:last-of-type, .pl-chip:is(:hover,:focus-visible) > svg:first-of-type { display:none }
+.pl-chip:is(:hover,:focus-visible) > svg:last-of-type { display:block }
+.pc-suggest-row[aria-disabled=true] { color:var(--vora-faint); cursor:default }
