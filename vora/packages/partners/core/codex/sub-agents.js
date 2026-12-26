@@ -1,10 +1,11 @@
 // The sub-agents a Codex thread sends off, each a thread of its own on the
 // same connection. Every turn of one is a `subagent` call in the timeline: its
 // work is the rows that name the call in `content.agent`, its last words are
-// the result. Codex names a sub-agent before its first turn starts, in one of
-// two items by model: `collabAgentToolCall` (with the prompt, without a name)
-// or `subAgentActivity` (with a name, without the prompt). A sub-agent may
-// send off its own, whose calls then belong to its call.
+// the result. Codex names a sub-agent in one of two items by model:
+// `collabAgentToolCall` (with the prompt, without a name) or `subAgentActivity`
+// (with a name, without the prompt). Codex reports each thread on its own, so
+// a sub-agent's first turn may start, and ask, before the item that names it
+// (KB-374). A sub-agent may send off its own, whose calls then belong to its call.
 
 import { STOPPED, SubAgentRows, nameFrom } from '../engine/sub-agent-rows.js'
 import { classifyCodexError, CodexTranslator } from './translator.js'
@@ -80,21 +81,48 @@ export class CodexSubAgents {
   }
 
   know(threadId, { parent, ...facts }) {
-    let agent = this.threads.get(threadId)
-    if (!agent) {
-      agent = { threadId, parent, name: '', prompt: '', model: null, run: null }
-      this.threads.set(threadId, agent)
-      agent.unsubscribe = this.subscribe(threadId, {
-        notify: (method, params) => this.notify(agent, method, params),
-        request: async (method, params) => {
-          if (!agent.run || params.turnId !== agent.run.turnId) throw new Error(`no running sub-agent turn ${params.turnId}`)
-          return this.answer(method, params, agent.run)
-        },
-        disconnected: () => {},
-      })
-    }
+    const agent = this.threads.get(threadId) ?? this.join(threadId)
     agent.parent = parent
     for (const [key, value] of Object.entries(facts)) if (value) agent[key] = value
+    this.catchUp(agent)
+  }
+
+  /**
+   * A thread nobody knows starts a turn for the running one: a sub-agent no item has named yet. What it reports and
+   * asks waits, in order, until one does (know) or the turn is over (stop). One the turn no longer admits is not
+   * waited for: its start is handled at once, which asks it to stop.
+   */
+  hold(threadId, rootTurnId) {
+    const agent = this.join(threadId)
+    if (this.admits(rootTurnId)) agent.waiting = []
+  }
+
+  join(threadId) {
+    // `waiting` holds what came from it before its name; null once it is known.
+    const agent = { threadId, parent: null, name: '', prompt: '', model: null, run: null, waiting: null }
+    this.threads.set(threadId, agent)
+    agent.unsubscribe = this.subscribe(threadId, {
+      notify: (method, params) => {
+        if (agent.waiting) agent.waiting.push(() => this.notify(agent, method, params))
+        else this.notify(agent, method, params)
+      },
+      request: (method, params) => agent.waiting
+        ? new Promise((resolve, reject) => { agent.waiting.push(() => this.request(agent, method, params).then(resolve, reject)) })
+        : this.request(agent, method, params),
+      disconnected: () => {},
+    })
+    return agent
+  }
+
+  catchUp(agent) {
+    const { waiting } = agent
+    agent.waiting = null
+    for (const handle of waiting ?? []) handle()
+  }
+
+  async request(agent, method, params) {
+    if (!agent.run || params.turnId !== agent.run.turnId) throw new Error(`no running sub-agent turn ${params.turnId}`)
+    return this.answer(method, params, agent.run)
   }
 
   notify(agent, method, params) {
@@ -129,9 +157,13 @@ export class CodexSubAgents {
     }
   }
 
-  /** Stops those at work. Their calls get no result, as any call a stop cuts off. */
+  /**
+   * Stops those at work, once the running turn admits none. Their calls get no result, as any call a stop cuts off;
+   * one still without a name is asked to stop when its start is handled, and what it asks is refused.
+   */
   stop() {
     for (const agent of this.threads.values()) {
+      this.catchUp(agent)
       const { run } = agent
       if (!run) continue
       agent.run = null

@@ -3587,3 +3587,13 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 根因：`assert.equal(node, null)` 失败时要把整个节点展开成文字，节点连着 window 和 React 的内部结构，内存被撑爆。
 - 规则：先变成布尔值或文字再比较，如 `assert.ok(!card())`、`assert.equal(card().textContent, …)`；运行时加 `--test-timeout`。
 - 回归验证：`apps/client/updates/updates.test.mjs`。
+
+## KB-374：Codex 子 Agent 的批准请求会被自动拒绝，用户看不到
+
+- 适用：`core/codex/engine.js`、`core/codex/sub-agents.js`、`core/codex/app-server/`；2026-12-26 查明，Codex 实测用 ChatGPT 应用自带的 app-server。
+- 症状：子 Agent 要批准的事没有出现，它的过程也不显示；`check-partner-codex-engine.mjs` 在机器很忙时约 1%～3% 报「timed out waiting for what the sub-agent asks」。请求没有挂着：子线程没人订阅，宿主按规定自动回 `decline`。
+- 根因一：`await` 后面的代码要等同一次读到的所有行都处理完才运行。`turn/start` 的应答和后面的事件一起读到时，这一轮还没有 ID，主线程的事件会排队等 ID，子线程的开始和请求却已经被丢弃和拒绝。
+- 根因二：Codex 各线程的事件互不排队。真实 Codex 上，子线程的 `turn/started` 有时先于派出它的条目（并发 16 个进程时，`collabAgentToolCall` 300 次里 8 次，`subAgentActivity` 300 次里 1 次）。丢了开始通知，这个子 Agent 后面的过程和请求就全丢了。
+- 规则：应答决定后续消息归谁时，用 `request` 的 `onResult` 在处理下一条消息之前接住它，不写在 `await` 后面。不要假设两条线程之间的先后：没人订阅的线程开始一轮，且 `rootTurnId` 是正在进行的那一轮，就先接住，它的事件和请求按顺序等到派出它的条目来了再处理；这一轮先停下时，子 Agent 一起停，请求按拒绝回答。
+- 真实顺序可以不花额度地测：临时 `CODEX_HOME` 里配一个指向本机的 `model_providers`（`wire_api = "responses"`、`requires_openai_auth = false`），由假接口回 `spawn_agent` 和 `exec_command` 调用。
+- 回归验证：`check-partner-codex-engine.mjs` 的 `[sub-agent-at-once]`（一次写出，含已认识的子 Agent）、`[sub-agent-first]`（先提问后点名）、`[sub-agent-unnamed]`（一直没有点名，停止时拒绝并停下）。

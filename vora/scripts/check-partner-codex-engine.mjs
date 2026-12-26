@@ -302,6 +302,39 @@ try {
   assert.equal(conductor.pendingInteractions(partner.id).length, 0)
   await conductor.resumeQueue(partner.id)
 
+  // What a sub-agent asks reaches the user in whatever order Codex's messages come (KB-374). First, all read together with
+  // the answer to turn/start; the second time the sub-agent is one known from before.
+  const answered = key => entries().filter(entry => entry[key]).map(entry => entry[key])
+  const asksOnce = async (words, reason) => {
+    const from = rows().at(-1).seq
+    const ended = await send(words)
+    await until(() => conductor.pendingInteractions(partner.id).length === 1, `what the sub-agent of ${words} asks`)
+    const [ask] = conductor.pendingInteractions(partner.id)
+    assert.equal(ask.reason, reason)
+    conductor.respond(partner.id, ask.id, { decision: 'allow' })
+    await until(ended, `the end of ${words}`)
+    assert.equal(turnEnds().at(-1).outcome, 'completed')
+    return outline(buildTimeline(rows().filter(row => row.seq > from)).find(item => item.kind === 'work').steps)
+  }
+  for (const times of [1, 2]) {
+    assert.deepEqual(await asksOnce('[sub-agent-at-once] 快查', '来自子 Agent「swift」\n命令：uptime'), [['swift', '很快', false, [['exec', undefined, undefined]]]])
+    assert.deepEqual(answered('swiftSubAgent'), Array(times).fill({ decision: 'accept' }))
+  }
+  // Then a sub-agent that starts, speaks and asks before Codex names it: its work waits for the name, in order.
+  assert.deepEqual(await asksOnce('[sub-agent-first] 抢先查', '来自子 Agent「抢先的」\n命令：pwd'), [['抢先的', '抢先的结果', false, ['先说一句', ['exec', undefined, undefined]]]])
+  assert.deepEqual(answered('earlySubAgent'), [{ decision: 'accept' }])
+  // One never named is stopped with the turn, and what it asked refused.
+  const namelessEnded = await send('[sub-agent-unnamed] 没有名字')
+  await until(() => events.some(event => event.type === 'delta' && event.text === '问过了'), 'what the partner says after the nameless sub-agent asked')
+  assert.deepEqual([conductor.pendingInteractions(partner.id).length, answered('namelessSubAgent').length], [0, 0], 'it waits for its name')
+  await conductor.interrupt(partner.id)
+  await until(namelessEnded, 'the stopped turn with a nameless sub-agent')
+  await until(() => answered('namelessSubAgent').length === 1, 'the refusal of what the nameless sub-agent asked')
+  assert.deepEqual(answered('namelessSubAgent'), [{ decision: 'decline' }])
+  await until(() => requests('turn/interrupt').some(({ params }) => params.threadId === 'sub-n'), 'the nameless sub-agent asked to stop')
+  assert.equal(conductor.pendingInteractions(partner.id).length, 0)
+  await conductor.resumeQueue(partner.id)
+
   // Steering joins the running turn once Codex has given it an id.
   const steerEnded = await send('[steer] 等插话')
   await until(() => requests('turn/start').at(-1).params.input.at(-1).text === '[steer] 等插话' && conductor.activity(partner.id).running, 'the steerable turn')

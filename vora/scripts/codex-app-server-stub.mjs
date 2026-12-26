@@ -24,7 +24,21 @@ import { createInterface } from 'node:readline'
 // disconnected when the thread is unsubscribed or stdin closes.
 const mode = process.env.CODEX_STUB_MODE || 'ready'
 const record = entry => appendFileSync(process.env.CODEX_STUB_LOG, `${JSON.stringify(entry)}\n`)
-const send = message => process.stdout.write(`${JSON.stringify(message)}\n`)
+// Lines held back to leave in one write; null writes each at once.
+let together = null
+const send = message => {
+  const line = `${JSON.stringify(message)}\n`
+  if (together) together.push(line)
+  else process.stdout.write(line)
+}
+// What `work` sends before it first waits reaches the client in one read.
+const inOneWrite = work => {
+  together = []
+  work()
+  const lines = together.join('')
+  together = null
+  process.stdout.write(lines)
+}
 record({ spawn: process.pid, argv: process.argv.slice(2), mode })
 
 if (mode === 'ignore-eof') process.on('SIGTERM', () => record({ sigterm: process.pid }))
@@ -246,6 +260,36 @@ const TURN_SCRIPTS = {
     record({ subAgentStopped: await ask('item/commandExecution/requestApproval', { threadId: 'sub-h', turnId: slow.turnId, itemId: 'sub-h-cmd', command: 'sleep 9' }) })
     record({ lateSubAgent: subAgent(turn, 'sub-h').turnId })
   },
+  // A sub-agent asks before Codex names it, as a real one may: each thread is reported on its own.
+  async 'sub-agent-first'(turn) {
+    const spawn = { type: 'collabAgentToolCall', id: `sp-${turn.turnId}`, senderThreadId: turn.threadId, tool: 'spawnAgent', status: 'inProgress', prompt: '抢先的\n只报结果', model: null, agentsStates: {}, receiverThreadIds: [] }
+    item('started', turn, spawn)
+    const early = subAgent(turn, 'sub-e')
+    reply(early, 'sub-e-msg', '先说一句')
+    const asked = ask('item/commandExecution/requestApproval', { threadId: 'sub-e', turnId: early.turnId, itemId: 'sub-e-cmd', command: 'pwd' })
+    await pause(60)
+    item('completed', turn, { ...spawn, status: 'completed', receiverThreadIds: ['sub-e'] })
+    record({ earlySubAgent: await asked })
+    reply(early, 'sub-e-end', '抢先的结果')
+    complete(early, 'completed')
+    complete(turn, 'completed')
+  },
+  // A sub-agent asks and is never named.
+  async 'sub-agent-unnamed'(turn) {
+    const nameless = subAgent(turn, 'sub-n')
+    const asked = ask('item/commandExecution/requestApproval', { threadId: 'sub-n', turnId: nameless.turnId, itemId: 'sub-n-cmd', command: 'sleep 9' })
+    delta(turn, `msg-n-${turn.turnId}`, '问过了')
+    record({ namelessSubAgent: await asked })
+  },
+  // Codex answers turn/start, sends a sub-agent off (the same one each time) and lets it ask, all in one write (startTurn).
+  async 'sub-agent-at-once'(turn) {
+    item('completed', turn, { type: 'subAgentActivity', id: `sp-${turn.turnId}`, kind: 'started', agentThreadId: 'sub-o', agentPath: '/root/swift' })
+    const swift = subAgent(turn, 'sub-o')
+    record({ swiftSubAgent: await ask('item/commandExecution/requestApproval', { threadId: 'sub-o', turnId: swift.turnId, itemId: `sub-o-${swift.turnId}`, command: 'uptime' }) })
+    reply(swift, `sub-o-end-${swift.turnId}`, '很快')
+    complete(swift, 'completed')
+    complete(turn, 'completed')
+  },
   // Writes part of a reply, then waits for a stop.
   async hang(turn) {
     delta(turn, `msg-h-${turn.turnId}`, '写到一半')
@@ -368,11 +412,15 @@ function startTurn(id, params) {
     setTimeout(() => send({ id, result: { turn: { id: turn.turnId, status: 'inProgress', items: [], error: null } } }), 100)
     return
   }
-  send({ id, result: { turn: { id: turn.turnId, status: 'inProgress', items: [], error: null } } })
-  notify('turn/started', { threadId: turn.threadId, turn: { id: turn.turnId, status: 'inProgress', items: [], error: null } })
-  userMessage(turn, params)
-  const script = TURN_SCRIPTS[tag] ?? TURN_SCRIPTS.plain
-  void script(turn, words)
+  const play = () => {
+    send({ id, result: { turn: { id: turn.turnId, status: 'inProgress', items: [], error: null } } })
+    notify('turn/started', { threadId: turn.threadId, turn: { id: turn.turnId, status: 'inProgress', items: [], error: null } })
+    userMessage(turn, params)
+    const script = TURN_SCRIPTS[tag] ?? TURN_SCRIPTS.plain
+    void script(turn, words)
+  }
+  if (tag === 'sub-agent-at-once') inOneWrite(play)
+  else play()
 }
 
 // `thread/compact/start` plays the mode written in the file CODEX_STUB_COMPACT
