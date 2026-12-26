@@ -481,18 +481,35 @@ export class GroupStore {
    * @param {{ groupId: string, partnerId: string, messageId: string, assignedBy: string | null, title: string,
    *   request: { brief: string, messageIds: string[], projectId?: string, checks?: boolean, returned?: number }, taskId?: string, sessionId?: string | null, own?: boolean }} work - `messageIds`: what
    *   asked for it; `checks`: it looks at what another partner did for the task; `returned`: the task came back, for the how manieth time (0: the user's word),
-   *   and goes on in `sessionId`; `own`: the partner that leads kept it for itself, so nobody is to look at it.
+   *   and goes on in `sessionId`; `own`: the partner that leads kept it for itself, so nobody is to look at it; `bug`: it mends what somebody found wrong, null being the user.
    */
-  addWork({ groupId, partnerId, messageId, assignedBy, title, request, taskId = null, sessionId = null, own = false }) {
+  addWork({ groupId, partnerId, messageId, assignedBy, title, request, taskId = null, sessionId = null, own = false, bug = null }) {
     const [id, now] = [randomUUID(), this.now()]
     const name = cut(title.replace(/\s+/g, ' ').trim(), WORK_TITLE_MAX)
     return this.db.transaction(() => {
       const whole = this.board.ofGroup(groupId)
-      const task = taskId ?? this.board.add({ parentId: whole?.closed === null ? whole.id : null, title: name || '新的工作', goal: request.brief, ownerId: partnerId, assignedBy: own ? partnerId : assignedBy, projectId: request.projectId ?? this.onlyProject(groupId) }).id
+      const parentId = whole?.closed === null ? whole.id : null
+      // There is more to do than what the lead concluded from.
+      if (parentId) this.board.takenBack(parentId)
+      const task = taskId ?? (bug && this.reported(parentId, partnerId, name, bug.raisedBy)) ?? this.board.add({ parentId, title: name || '新的工作', goal: request.brief, ownerId: partnerId,
+        assignedBy: own ? partnerId : assignedBy, projectId: request.projectId ?? this.onlyProject(groupId), ...(bug && { kind: 'bug', raisedBy: bug.raisedBy, steps: bug.steps }) }).id
       this.db.run(`INSERT INTO group_work (id, group_id, partner_id, message_id, assigned_by, session_id, title, request_json, task_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         id, groupId, partnerId, messageId, assignedBy, sessionId, name, JSON.stringify(request), task, now, now)
       return this.getWork(id)
     })
+  }
+
+  // A fault that is on the board already and nobody works on: the one of that name, else the only one there is. Whoever begins on it has it.
+  reported(parentId, partnerId, title, raisedBy) {
+    const open = parentId ? this.board.parts(parentId).filter(task => task.kind === 'bug' && task.closed === null && task.raisedBy === raisedBy && [null, partnerId].includes(task.ownerId) && !this.lastRun(task.id)) : []
+    const packed = text => text.replace(/\s+/g, '')
+    const task = open.find(row => packed(row.title) === packed(title)) ?? (open.length === 1 ? open[0] : null)
+    return task && this.board.update(task.id, { owner: { kind: 'partner', id: partnerId } }).id
+  }
+
+  /** The last thing somebody said in a group, null being the user; for how a fault shows. */
+  lastWordOf(groupId, authorId) {
+    return this.select('m.group_id = ? AND m.origin = ? AND m.author_id IS ? ORDER BY m.seq DESC LIMIT 1', groupId, authorId === null ? 'user' : 'partner', authorId)[0] ?? null
   }
 
   onlyProject(groupId) {
@@ -506,10 +523,13 @@ export class GroupStore {
     return row ? toWork(row) : null
   }
 
-  /** Whether somebody is looking at what was handed in for a task. */
-  checking(taskId) {
-    return Boolean(this.db.one(`SELECT 1 FROM group_work WHERE task_id = ? AND json_extract(request_json, '$.checks') = 1 AND state IN (${marks(OPEN_WORK)})`, taskId, ...OPEN_WORK))
+  /** The open work of whoever looks at what was handed in for a task. */
+  checkRun(taskId) {
+    const row = this.db.one(`SELECT * FROM group_work WHERE task_id = ? AND json_extract(request_json, '$.checks') = 1 AND state IN (${marks(OPEN_WORK)}) ORDER BY created_at DESC LIMIT 1`, taskId, ...OPEN_WORK)
+    return row ? toWork(row) : null
   }
+
+  checking(taskId) { return this.checkRun(taskId) !== null }
 
   /** The last message another partner named this one in, after the message `sinceId`. */
   lastWordTo(groupId, partnerId, sinceId) {
@@ -528,12 +548,20 @@ export class GroupStore {
     return this.parts(groupId).filter(({ task, work }) => work.partnerId === partnerId && !OPEN_WORK.includes(work.state) && task.closed !== 'dropped').slice(-FINISHED_MAX)
   }
 
-  /** What others handed in and this partner is to look at: what it asked for, and as the lead what was asked for by somebody who is gone. */
+  /**
+   * Who looks at what was handed in for a task: whoever found the fault, else whoever gave the work out; the lead for somebody who is gone. Nobody looks at their own work.
+   * @returns {string | null} a member of the group; null is the user.
+   */
+  reviewer(groupId, task, work) {
+    const asked = task.kind === 'bug' ? task.raisedBy : task.assignedBy
+    if (asked === null) return null
+    const present = new Set(this.get(groupId).members.filter(member => !member.resting && member.id !== work.partnerId).map(member => member.id))
+    return [asked, this.board.ofGroup(groupId)?.ownerId].find(id => present.has(id)) ?? null
+  }
+
+  /** What others handed in and this partner is to look at. */
   toReview(groupId, partnerId) {
-    const lead = this.board.ofGroup(groupId)?.ownerId === partnerId
-    const present = new Set(this.get(groupId).members.filter(member => !member.resting).map(member => member.id))
-    return this.parts(groupId).filter(({ task, work }) => task.closed === null && task.deliveredAt !== null && work.partnerId !== partnerId
-      && (task.assignedBy === partnerId || lead && task.assignedBy !== null && !present.has(task.assignedBy)))
+    return this.parts(groupId).filter(({ task, work }) => task.closed === null && task.deliveredAt !== null && work.partnerId !== partnerId && this.reviewer(groupId, task, work) === partnerId)
   }
 
   /**
@@ -555,7 +583,11 @@ export class GroupStore {
         JSON.stringify(request ?? current.request), untold ? null : current.reportId, at, OPEN_WORK.includes(next) ? null : at, id)
       if (current.taskId && !current.request.checks) {
         if (sessionId && sessionId !== current.sessionId) this.board.inSession(current.taskId, sessionId)
-        if (next === 'done') this.board.delivered(current.taskId, result ?? current.result)
+        if (next === 'done') {
+          this.board.delivered(current.taskId, result ?? current.result)
+          // Where nobody leads, whoever asked has the answer in the group, and that is the end of it.
+          if (this.board.get(current.taskId).assignedBy !== null && !this.board.ofGroup(current.groupId)) this.board.close(current.taskId)
+        }
       }
       return this.getWork(id)
     })

@@ -4,8 +4,16 @@
 export const RETURNS_MAX = 3
 export const TITLE_MAX = 80
 export const GOAL_MAX = 2000
+export const STEPS_MAX = 4000
 export const DUTY_MAX = 1000
 export const REASON_MAX = 300
 /** How many of the user's messages go into a group a partner opens, and how far back they are looked for. */
 export const SAID_MAX = 5
 export const SAID_WINDOW = 200
+/** How much of a result, and of what is asked, a card carries: the rest is in the conversation. */
+export const RESULT_SHOWN = 2000
+export const ASK_SHOWN = 300
+/** How many rows a plan has at most, those the host adds (thoughts nobody decided on) included. */
+export const PLAN_ROWS = 20
+/** How long what happens is gathered before the board is worked out again. */
+export const LOOK_MS = 120

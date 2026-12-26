@@ -16,6 +16,7 @@ import { partnerTools } from '../engine/tools.js'
 import { IMAGES_PER_INPUT } from '../partners/attachments.js'
 import { RETURNS_MAX } from '../board/limits.js'
 import { PartnerError } from '../partners/errors.js'
+import { OPEN_WORK } from '../partners/schema.js'
 import { SOURCE_RULES, markedMessages, memberLine, progressText, purposeText, roleOf } from './context.js'
 import { systemClock } from './limiter.js'
 
@@ -50,10 +51,11 @@ ${purposeText(purpose, { partnerId, members })}
 为这件事一起做时：
 - 谁派的活谁来看，谁提的问题谁复测，做的人不能自己说通过。
 - <to-review> 里是交给你看的活。要动手检查的，先用 start_work 开始，checks 填它的序号，查完再说结果；看得出结论时用 review_work 写明通过还是没通过，再说话。
+- 要改别人提出的问题（Bug）时，start_work 的 fixes 写提它的人；改完由 TA 复测，不是你说了算。
 - 没通过的写清哪里不对。宿主会把它送回原来做它的那个会话接着改，并记下第几次退回，你不用再派一次。
 - 你做过的活要补要改，用 continue_work 填它的序号，接着原来的过程做；start_work 只用来开始一件新的。
 - 只说完成标准里要的事，不要给自己和别人加活。
-${purpose.leadId === partnerId ? '- 你是负责人：盯着每件都有人做、有人看。全部做完后，由你对照完成标准写出结论告诉用户，没做成的和没验证的也要写明。完成标准要改，先问用户。' : lead ? `- 你的部分做完、也没有别人接着做时，@${lead.name} 说一声，由 TA 给用户结论。` : '- 你的部分做完、也没有别人接着做时，直接告诉用户。'}`
+${purpose.leadId === partnerId ? '- 你是负责人：盯着每件都有人做、有人看。全部做完后，由你对照完成标准写出结论告诉用户，并用 conclude 交给用户确认；没做成的和没验证的也要写明。完成标准要改，先问用户。' : lead ? `- 你的部分做完、也没有别人接着做时，@${lead.name} 说一声，由 TA 给用户结论。` : '- 你的部分做完、也没有别人接着做时，直接告诉用户。'}`
 }
 
 /** What a partner is told of talking in a group. `members` are all of its members, `projects` those its work is done in, `purpose` what it was opened for, if anything. */
@@ -114,16 +116,20 @@ export function speakText({ kind, partnerId, group, messages, inputs, work, open
   const parts = [unseen.length ? markedMessages(unseen, { reader: partnerId }) : '']
   if (purpose) {
     const over = purpose.total && purpose.done === purpose.total && purpose.leadId === partnerId
-    parts.push([progressText(purpose), over && '看看完成标准里还有没有没人做的：有就派下去，没有就写出结论告诉用户。'].filter(Boolean).join(''), reviewText(review, group.members))
+    const last = !over && purpose.leadId === partnerId && review.length > 0 && purpose.total - purpose.done === review.length
+    parts.push([progressText(purpose), over && '看看完成标准里还有没有没人做的：有就派下去，没有就写出结论告诉用户，并调用 conclude。',
+      last && '<to-review> 里的都通过，就全部做完了：这次就对照完成标准写出结论告诉用户，并调用 conclude。'].filter(Boolean).join(''), reviewText(review, group.members))
   }
   if (kind === 'answer') {
     parts.push(workText(openWork, group.members, finished))
     const last = unseen.at(-1)
     const only = inputs.length === 1 && inputs[0].messageId === last?.id
     const asked = messages.filter(message => inputs.some(input => input.messageId === message.id))
-    const taken = openWork.filter(row => continued.includes(row.id) && row.request?.returned === undefined).map(row => `「${quoteReference(row.title)}」`)
+    const taken = openWork.filter(row => continued.includes(row.id) && row.request?.returned === undefined && !row.request?.given).map(row => `「${quoteReference(row.title)}」`)
     const back = openWork.filter(row => continued.includes(row.id) && row.request?.returned !== undefined).map(row => `「${quoteReference(row.title)}」`)
     if (back.length) parts.push(`（你做的${back.join('、')}已经带着这些消息回到原来的会话，正在接着改。不用再开始，回一句就行。）`)
+    const given = openWork.filter(row => continued.includes(row.id) && row.request?.given).map(row => `「${quoteReference(row.title)}」`)
+    if (given.length) parts.push(`（用户把${given.join('、')}直接交给了你，已经在你的工作会话里开始做。不用再开始，回一句就行。）`)
     if (taken.length) parts.push(`（你停下来在等的${taken.join('、')}已经拿到这些消息，正在接着做。不用再开始，回一句就行。）`)
     parts.push(only ? '请回应最后一条消息。' : `请回应下面${inputs.length > 1 ? '这几条，合在一起说' : '这一条'}：\n${markedMessages(asked, { reader: partnerId })}`)
   } else {
@@ -148,7 +154,7 @@ class VoiceSession {
   /** @param {import('./interface.js').SpeakRequest} request @returns {Promise<import('./interface.js').Draft>} */
   async speak(request) {
     const { clock, retryMs } = this.voices
-    const turn = { request, said: [], earlier: [], silent: null, work: null, reviews: [], retrying: null }
+    const turn = { request, said: [], earlier: [], silent: null, work: null, reviews: [], concluded: '', retrying: null }
     turn.ended = new Promise((resolve, reject) => Object.assign(turn, { resolve, reject }))
     turn.ended.catch(() => {})
     turn.limited = retryAfterMs => {
@@ -173,9 +179,9 @@ class VoiceSession {
       if (end.fault) this.drop()
       else await Promise.race([this.handle?.whenIdle(), stopped])
       const text = (turn.said.length ? turn.said : turn.earlier).join('\n\n').trim()
-      const reviewed = turn.reviews.length ? { reviews: turn.reviews } : {}
+      const reviewed = { ...(turn.reviews.length && { reviews: turn.reviews }), ...(turn.concluded && { concluded: turn.concluded }) }
       if (turn.silent !== null && !turn.work) return { text: '', reason: turn.silent, ...reviewed }
-      if (!text && !turn.work && !turn.reviews.length && request.kind === 'answer') throw new PartnerError('voice-silent', '模型没有给出回复')
+      if (!text && !turn.work && !turn.reviews.length && !turn.concluded && request.kind === 'answer') throw new PartnerError('voice-silent', '模型没有给出回复')
       this.seen = request.messages.at(-1)?.seq ?? this.seen
       return { text, ...(turn.work ? { work: turn.work } : {}), ...reviewed }
     } catch (error) {
@@ -277,11 +283,21 @@ class VoiceSession {
     }
     const projects = this.projects()
     const several = projects.length > 1
-    const goal = this.voices.store.get(this.groupId).goal !== null
+    const { goal: aim, members } = this.voices.store.get(this.groupId)
+    const goal = aim !== null
+    const leads = goal && this.voices.store.purpose(this.groupId).leadId === this.partnerId
     const reviewed = (turn, number) => {
       const row = (turn.request.review ?? [])[number - 1]
       if (!row) throw new PartnerError('no-work', '<to-review> 里没有这个序号')
       return row
+    }
+    // Who found the fault, by the name the model gives; null is the user.
+    const finder = name => {
+      const wanted = name.replace(/^[@＠]/, '').replace(/\s+/g, '')
+      if (wanted === '用户') return null
+      const found = members.find(member => member.name.replace(/\s+/g, '') === wanted)
+      if (!found) throw new PartnerError('not-member', `群里没有「${name}」。fixes 写提出这个问题的人；不是改 Bug 就留空`)
+      return found.id
     }
     // Its own work of before under the same name is the same work, not another.
     const before = (turn, title) => (turn.request.finished ?? []).find(({ work }) => work.title.replace(/\s+/g, '') === title.replace(/\s+/g, ''))
@@ -296,14 +312,16 @@ class VoiceSession {
         title: { type: 'string', description: '这件事的名字，不超过 20 个字' },
         brief: { type: 'string', description: '你对这件事的理解：要做什么、用到群里提过的哪些东西、做到什么算完。不要编造没说过的要求' },
         ...(several && { project: { type: 'integer', description: `在群关联的哪个项目里做，填序号：${projects.map((project, index) => `${index + 1} 是「${project.name}」`).join('，')}` } }),
-        ...(goal && { checks: { type: 'integer', description: '这件事是不是去检查 <to-review> 里别人做完的活：是就填它的序号，不是就填 0' } }),
-      }, ['title', 'brief', ...(several ? ['project'] : []), ...(goal ? ['checks'] : [])], ({ title, brief, project, checks = 0 }) => {
+        ...(goal && { checks: { type: 'integer', description: '这件事是不是去检查 <to-review> 里别人做完的活：是就填它的序号，不是就填 0' },
+          fixes: { type: 'string', description: '这件事是不是去改别人发现的问题（Bug）：是就写提出它的人的名字，用户提的写「用户」；不是就留空' } }),
+      }, ['title', 'brief', ...(several ? ['project'] : []), ...(goal ? ['checks'] : [])], ({ title, brief, project, checks = 0, fixes = '' }) => {
         const turn = answering()
         const mine = goal && !checks && turn.request.kind === 'answer' && before(turn, title)
         if (mine && !turn.request.continued.includes(mine.work.id)) return again(turn, mine, brief)
         const looks = goal && checks ? reviewed(turn, checks).task.id : null
+        const bug = goal && !checks && fixes.trim() ? { raisedBy: finder(fixes) } : null
         if (several && !projects[project - 1]) throw new PartnerError('no-project', '没有这个序号的项目，看不出该去哪个就先在群里问用户')
-        return begin(turn, { title, brief, ...(several && { projectId: projects[project - 1].id }), ...(looks && { checks: looks }) })
+        return begin(turn, { title, brief, ...(several && { projectId: projects[project - 1].id }), ...(looks && { checks: looks }), ...(bug && { bug }) })
       }),
       tool('continue_work', goal ? '接着做你自己的一件工作，回到它原来的会话，前面的过程都在。用在两种时候：停下来等人的，等到了要的东西；做过的，被退回或要补要改。' : '接着做你停下来在等人的那件工作。只在等到了要的东西时用。', {
         work: { type: 'integer', description: '<your-work> 里的序号' },
@@ -329,6 +347,15 @@ class VoiceSession {
         turn.reviews = [...turn.reviews.filter(row => row.taskId !== task.id), { taskId: task.id, passed, problem: problem.trim() }]
         const stops = !passed && task.returns === RETURNS_MAX - 1
         return { noted: true, note: passed ? '已经记下通过。现在在群里说一句结论。' : stops ? `这是第 ${RETURNS_MAX} 次退回，宿主会停下来等用户决定。现在在群里说清哪里还不对。` : '已经记下没通过，你的话发出去后它就接着改。现在在群里说清哪里不对。' }
+      })] : []),
+      ...(leads ? [tool('conclude', '这件事全部做完、也看过了，把结论交给用户确认。只有你这位负责人能交；交了以后由用户说通过还是退回。还有人在做时不要用。', {
+        summary: { type: 'string', description: '对照完成标准的结论，两三句：做成了什么，没做成和没验证的是什么' },
+      }, ['summary'], ({ summary }) => {
+        const turn = answering()
+        if (!summary.trim()) throw new PartnerError('invalid-input', '要写出结论')
+        if (turn.work || this.voices.store.work(this.groupId, { states: OPEN_WORK }).length) throw new PartnerError('not-now', '还有工作没做完，等做完再交结论')
+        turn.concluded = summary.trim()
+        return { noted: true, note: '你的话发出去后，这件事就交给用户确认。现在在群里把结论说给用户听。' }
       })] : []),
       tool('stay_silent', '这次不在群里说话。用户看得到理由，别人看不到。', { reason: { type: 'string', description: '为什么不说，不超过 20 个字，用你自己的口吻' } }, ['reason'], ({ reason }) => {
         const turn = answering()

@@ -214,6 +214,9 @@ export class GroupOpening {
     if (here.length || twin) throw new PartnerError('group-exists', `这段对话里已经拉过群：${(twin ? [twin] : here).map(task => `「${store.get(task.groupId).name}」（${shortened(task.goal, 80)}）`).join('、')}。是同一件事，就填 group 往里加人，或者直接在群里说；${twin ? '' : '确实是另一件不相干的事，才填 new_matter: true。'}`)
     if (!groupId && (!name.trim() || !goal.trim())) throw new PartnerError('invalid-group', '新拉群要写群名（name）和完成标准（goal）')
 
+    // The task this turn is on is what the group is for, and becomes the one it does.
+    const on = !groupId && !another ? store.board.find(state.onTask) : null
+    const matter = on && on.closed === null && on.parentId === null && on.groupId === null && on.ownerId === partnerId ? on : null
     const { members, own } = this.wanted(partner, wanted)
     const known = groupId ? store.get(groupId).members.map(member => member.id) : []
     const fresh = members.filter(member => !known.includes(member.id))
@@ -223,7 +226,7 @@ export class GroupOpening {
     }
     const content = {
       name: groupId ? store.get(groupId).name : cut(name.replace(/\s+/g, ' '), GROUP_NAME_MAX), goal: groupId ? store.get(groupId).goal?.text ?? '' : cut(goal, GOAL_MAX), reason: cut(reason, REASON_MAX),
-      members: fresh, own: work ? '' : own, said: groupId ? [] : this.said(sessionId, quotes), projectId: groupId ? null : registry.session(sessionId).projectId ?? null,
+      ...(matter && { taskId: matter.id }), members: fresh, own: work ? '' : own, said: groupId ? [] : this.said(sessionId, quotes), projectId: groupId ? null : registry.session(sessionId).projectId ?? null,
     }
     if (!partner.canOpenGroups) {
       this.ask({ partnerId, sessionId, workId: work?.id ?? null, groupId, ...content })
