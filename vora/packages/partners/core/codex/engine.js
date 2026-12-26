@@ -32,7 +32,7 @@ import { PERMISSION_ASK, PERMISSION_AUTO, PERMISSION_FULL, permissionOf } from '
 import { PARTNER_MCP_SERVER, PartnerMcpBridge } from '../engine/partner-mcp.js'
 import { createStdioTransport } from '../engine/stdio-transport.js'
 import { askedBy } from '../engine/sub-agent-rows.js'
-import { clockText, fitTurnImages, parseLeadingSlash, partnerInstructions, referencedFilesText, replacedInstructions, writeTurnFiles } from '../engine/turn-input.js'
+import { clockText, fitTurnImages, inputsOf, parseLeadingSlash, partnerInstructions, referencedFilesText, replacedInstructions, writeTurnFiles } from '../engine/turn-input.js'
 import { silentLogger } from './app-server/client.js'
 import { AppServerHost } from './app-server/host.js'
 import { Method, Notification, ServerRequest } from './app-server/protocol.js'
@@ -41,7 +41,7 @@ import { CODEX_CLIENT_INFO, codexSignIn } from './discovery.js'
 import { resolveCodexProxyEnv } from './proxy.js'
 import { emptyUserInputResponse, normalizeRequestUserInputQuestions, responseFromPartnerAnswer, toPartnerQuestions } from './request-user-input.js'
 import { CodexSubAgents } from './sub-agents.js'
-import { CodexTranslator, classifyCodexError } from './translator.js'
+import { CodexTranslator, classifyCodexError, isCodexRateLimit } from './translator.js'
 
 export const CODEX_ENGINE_ID = 'codex'
 const NO_TURN = '这项工具只能在伙伴正在进行的这一轮里用'
@@ -424,12 +424,12 @@ class CodexEngineHandle {
   }
 
   newTurn(kind, input = null) {
-    // `inputs` are the words the conductor handed in: the one that opened the turn and those steered in.
+    // `inputs` are the words the conductor handed in (EngineTurn.inputs): those that opened the turn and those steered in.
     // `unread` holds, by client id, the inputs handed to the turn that Codex has not recorded as read.
     // `replied` says the partner is done and the turn goes on for its sub-agents (completed).
     // `plan` says whether it plans, whatever the user switches while it runs.
     // `policy` is the approval policy and sandbox the turn runs with, `policyChange` the last change asked of it.
-    const turn = { id: null, kind, key: randomUUID(), inputs: input ? [input.text] : [], interruptRequested: false, steers: [], unread: new Map(), error: null, compacted: false, replied: false, plan: false, policy: null, policyChange: Promise.resolve() }
+    const turn = { id: null, kind, key: randomUUID(), inputs: input ? inputsOf(input) : [], limited: false, interruptRequested: false, steers: [], unread: new Map(), error: null, compacted: false, replied: false, plan: false, policy: null, policyChange: Promise.resolve() }
     turn.done = new Promise(resolve => { turn.settle = resolve })
     turn.identified = new Promise(resolve => { turn.identify = resolve })
     this.turn = turn
@@ -617,17 +617,16 @@ class CodexEngineHandle {
   }
 
   // The running turn a partner tool's call belongs to. Every input of a Codex
-  // turn comes through the conductor, so each is the partner's own input and
-  // grants everything (interface.js EngineTurn).
+  // turn comes through the conductor, which says whose words it is.
   currentTurn() {
     const turn = this.turn
     if (this.closed || !turn || turn.kind !== 'turn') throw new EngineError('no-turn', NO_TURN)
-    return { id: `${this.id}:${turn.key}`, inputs: turn.inputs.map(text => ({ text, grants: { userTask: true, todo: true } })) }
+    return { id: `${this.id}:${turn.key}`, inputs: [...turn.inputs] }
   }
 
   async deliverSteer(turn, input) {
     // Before the request: Codex may report the message read ahead of its answer.
-    const handed = { text: input.text, accepted: false }
+    const handed = { inputs: inputsOf(input), accepted: false }
     turn.unread.set(input.clientId, handed)
     try {
       await this.host.request(Method.TurnSteer, {
@@ -647,7 +646,7 @@ class CodexEngineHandle {
   steerRead(turn, clientId) {
     const handed = turn.unread.get(clientId)
     turn.unread.delete(clientId)
-    if (handed) turn.inputs.push(handed.text)
+    if (handed) turn.inputs.push(...handed.inputs)
     this.emit({ type: 'steered', clientId })
   }
 
@@ -716,8 +715,17 @@ class CodexEngineHandle {
       case Notification.Error:
         // Codex retries what it says it will; the final error comes with the turn's end.
         if (!params.willRetry) turn.error = params.error
+        else if (isCodexRateLimit(params.error)) {
+          turn.limited = true
+          this.emit({ type: 'limited' })
+        }
         return
       default:
+        // An item is the model's again; what the user said is one too, but comes before it answers.
+        if (turn.limited && method.startsWith('item/') && params.item?.type !== 'userMessage') {
+          turn.limited = false
+          this.emit({ type: 'resumed' })
+        }
         if (isCompaction(method, params)) this.compacted()
         this.translator.notify(method, params)
         this.agents.item(method, params.item)
@@ -1183,7 +1191,7 @@ export class CodexEngine {
   // no more of the user's quota. Codex takes no output limit, so `maxTokens`
   // goes unused (Cindy). Reasoning is off where the model has an effort for
   // that; Cindy leaves the model's default.
-  async completeText({ route, system, prompt, signal }) {
+  async completeText({ route, system, prompt, signal, onLimited }) {
     signal.throwIfAborted()
     let onAbort
     const aborted = new Promise((_, reject) => {
@@ -1208,6 +1216,7 @@ export class CodexEngine {
         notify: (method, params) => {
           if (method === Notification.ItemCompleted && params.item?.type === 'agentMessage') settle({ text: params.item.text ?? '' })
           else if (method === Notification.Error && params.willRetry === false) settle({ error: params.error })
+          else if (method === Notification.Error && isCodexRateLimit(params.error)) onLimited?.()
           else if (method === Notification.TurnCompleted) {
             finished = true
             settle(params.turn?.status === 'failed' ? { error: params.turn.error } : { text: '' })
@@ -1224,8 +1233,8 @@ export class CodexEngine {
       const result = await within(outcome)
       if (result.exited) throw new EngineError('codex-exited', 'ChatGPT 进程意外退出')
       if (result.error) {
-        const { code, message } = classifyCodexError(result.error)
-        throw new EngineError(code, message)
+        const { code, message, status } = classifyCodexError(result.error)
+        throw Object.assign(new EngineError(code, message), status ? { status } : {})
       }
       const reply = result.text.trim()
       if (!reply) throw new EngineError('empty-response', 'ChatGPT 没有返回内容')

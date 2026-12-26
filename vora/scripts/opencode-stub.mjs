@@ -245,6 +245,18 @@ function acp() {
       }
       case 'tool': await partnerTool(session, 'memory_write', { type: 'user', name: 'hx-tea', title: 'hx-爱喝茶', description: '口味', body: '用户爱喝乌龙茶。' }); step(session); say(session, '记住了。'); return
       case 'plan': step(session); await partnerTool(session, 'present_plan', { title: '加英文问候', plan: '加一个函数。\n\n1. 改 greet.js' }); say(session, '计划写好了。'); return
+      // Refused for the rate limit once, then reads what was said meanwhile and calls a tool of the partner's.
+      case 'limited': {
+        update(session, { sessionUpdate: 'session_info_update', _meta: { 'opencode/retry': { attempt: 1, nextRetryAt: new Date(Date.now() + 4000).toISOString(), error: 'Too Many Requests' } } })
+        if (words.includes('[wait]')) await turn.waiting
+        update(session, { sessionUpdate: 'session_info_update', _meta: { 'opencode/retry': null } })
+        session.inbox.length = 0
+        await partnerTool(session, 'memory_list', {})
+        step(session)
+        await partnerTool(session, 'memory_list', {})
+        say(session, '好了。')
+        return
+      }
       case 'exit': process.exit(3)
       // eslint-disable-next-line no-fallthrough -- process.exit does not return
       case 'quota': throw { code: -32003, message: 'Usage limit reached', data: { errorName: 'provider.quota' } }

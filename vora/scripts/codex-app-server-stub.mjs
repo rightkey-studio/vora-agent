@@ -312,6 +312,16 @@ const TURN_SCRIPTS = {
     }
     complete(turn, 'completed')
   },
+  // Refused for the rate limit once, then reads what was said meanwhile and calls a tool of the partner's.
+  async limited(turn, text) {
+    notify('error', { threadId: turn.threadId, turnId: turn.turnId, willRetry: true, error: { message: 'Reconnecting... 1/5', codexErrorInfo: { responseStreamDisconnected: { httpStatusCode: 429 } } } })
+    if (text.includes('[wait]')) await new Promise(resolve => { turn.onSteer = (_, read) => { read(); resolve() } })
+    await TURN_SCRIPTS.mcp(turn, '[mcp] vora_partner memory_list {}')
+  },
+  // Gives up on the rate limit.
+  async 'limited-out'(turn) {
+    complete(turn, 'failed', { message: 'exceeded retry limit, last status: 429 Too Many Requests', codexErrorInfo: { responseTooManyFailedAttempts: { httpStatusCode: 429 } } })
+  },
   // Ends the turn without a word.
   async silent(turn) {
     complete(turn, 'completed')

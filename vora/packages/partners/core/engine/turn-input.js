@@ -38,6 +38,9 @@ export function clockText(timeZone, now = new Date()) {
   return `<current-time time-zone="${zone}">${reading}${note}</current-time>`
 }
 
+/** Whose words an input is and what they let tools do (EngineInput.inputs), for EngineTurn.inputs. */
+export const inputsOf = ({ text, inputs }) => [...inputs ?? [{ text, grants: { userTask: true, todo: true } }]]
+
 /** A leading `/name` and the rest of the text, or null. */
 export function parseLeadingSlash(value) {
   const match = /^\/([^\s/]+)(?:\s+([\s\S]*))?$/.exec(value)
