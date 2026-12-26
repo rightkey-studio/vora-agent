@@ -6,6 +6,9 @@ const STEP_ROLES = new Set(['thinking', 'tool_use', 'tool_result', 'approval', '
 // Rows by which the Host keeps count; the user's own messages stand where they were sent.
 const COUNTING = new Set(['work', 'work-end', 'work-note', 'relay'])
 
+// Belongs to a task and folds into it. What a group handed over stays where it came in, as the user's own request does.
+const folds = ({ content }) => content.work && content.kind !== 'group-work'
+
 /** @returns {object | null} All of a task's steps as one work item: what it said on the way is one of them. */
 export function workItem(id, rows) {
   const steps = rows.flatMap(row => row.role === 'assistant' && row.content.text ? [{ ...row, role: 'thinking' }] : STEP_ROLES.has(row.role) ? [row] : [])
@@ -40,8 +43,8 @@ export function foldWork(messages, work = []) {
   if (!messages.some(row => row.content.work || COUNTING.has(row.content.kind))) return messages
   const open = new Set(work.map(task => task.id))
   const tasks = new Map()
-  for (const row of messages) if (row.content.work && !open.has(row.content.work)) tasks.set(row.content.work, [...tasks.get(row.content.work) ?? [], row])
-  const shown = messages.filter(row => !row.content.work && !COUNTING.has(row.content.kind))
+  for (const row of messages) if (folds(row) && !open.has(row.content.work)) tasks.set(row.content.work, [...tasks.get(row.content.work) ?? [], row])
+  const shown = messages.filter(row => !folds(row) && !COUNTING.has(row.content.kind))
   for (const [id, rows] of tasks) {
     const end = rows.find(row => row.content.kind === 'work-end') ?? null
     const facts = end?.content ?? rows.find(row => row.content.kind === 'work')?.content ?? {}

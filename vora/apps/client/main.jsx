@@ -5,7 +5,7 @@ import { Workbench } from './workbench/index.jsx'
 import { WinAigc } from './win-aigc/index.jsx'
 import { SkillMap } from './skill-map/index.jsx'
 import { AccountButton, Login } from './account/index.jsx'
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { attachSideScroll } from '../../packages/ui/side-scroll.mjs'
@@ -28,6 +28,9 @@ import { NavigationEditor } from './NavigationEditor.jsx'
 import { Settings } from './Settings.jsx'
 import { ProjectDialog } from './projects/ProjectDialog.jsx'
 import { AvatarStack } from './partners/parts.jsx'
+import { CreateGroup } from './groups/GroupDialogs.jsx'
+import { GroupRows, lastOf, useGroups } from './groups/GroupList.jsx'
+import { GroupPage } from './groups/GroupPage.jsx'
 import { CrewFace, crewMenu } from './partners/crew.jsx'
 import { RequiredBanner, RequiredPage, UpdateCard, UpdateRow, WhatsNew } from './updates/index.jsx'
 import { strings } from './locale.mjs'
@@ -48,6 +51,8 @@ const skillMap = { companion: true, id: 'dsh-skill-map', placement: 'more', icon
 const narrow = matchMedia('(max-width: 880px)')
 const request = window.vora.request
 const storageKey = 'vora.shell.v1'
+// How a group stands where otherwise the ID of a chat does.
+const GROUP = 'group:'
 const focus = id => requestAnimationFrame(() => document.getElementById(id)?.focus({ preventScroll: true }))
 
 function readPreferences() {
@@ -147,11 +152,14 @@ function PartnerStrip({ partners, current, target, t }) {
   </div>
 }
 
-// `openProject` is the project of the open chat, which `rows` does not know while that chat is still an empty draft.
-function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidden, visit, target, openProject, manage, showSettings, setPortal, edit, setEdit, desk }) {
+// `openProject` is the project of the open chat, which `rows` does not know while that chat is still an empty draft; `renew` puts a new
+// chat in its place.
+function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidden, visit, target, groupId, openGroup, openProject, renew, manage, showSettings, setPortal, edit, setEdit, desk }) {
   const [avatars] = useState(() => createAvatarCache(partnerId => window.vora.request('partners/avatar', { partnerId })))
   const [rows, setRows] = useState({ partners: [], hidden: [], projects: [], dialogues: [] })
   const [failed, setFailed] = useState(false)
+  const groups = useGroups()
+  const [groupDialog, setGroupDialog] = useState(false)
   const [projectDialog, setProjectDialog] = useState(null)
   const [deleteConfirm, setDeleteConfirm] = useState(null)
   const [taskDialog, setTaskDialog] = useState(null)
@@ -204,7 +212,7 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
     try {
       await request('projects/update', { projectId, ...patch })
       rosterChanged()
-      if (patch.archived && openProject === projectId) document.getElementById('new')?.click()
+      if (patch.archived && openProject === projectId) renew()
     } catch { notify(t.generalError) }
   }
   async function confirmDeleteProject() {
@@ -214,7 +222,7 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
     try {
       await request('projects/delete', { projectId: item.id })
       rosterChanged()
-      if (openProject === item.id) document.getElementById('new')?.click()
+      if (openProject === item.id) renew()
     } catch { notify(t.generalError) }
   }
   async function changeTask(action, task, title) {
@@ -223,7 +231,7 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
       if (action === 'delete') for (const prefix of ['pending:', 'unsaved:', 'lastSend:']) localStorage.removeItem(prefix + task.id)
       setTaskDialog(null)
       rosterChanged()
-      if (action !== 'rename' && localStorage.activeChat === task.id) document.getElementById('new')?.click()
+      if (action !== 'rename' && localStorage.activeChat === task.id) renew()
     } catch { notify(t.generalError) }
   }
   async function assignTask(task, partnerId) {
@@ -249,6 +257,7 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
     { separator: true },
     { label: t.deleteProject, danger: true, onSelect: () => setDeleteConfirm({ ...item, taskCount: count }) },
   ]
+  const everyone = useMemo(() => [...rows.partners, ...rows.hidden], [rows])
   const standaloneDialogues = rows.dialogues.filter(item => !item.project)
   function row(id, label, icon, selected, action, menu, running) {
     const mark = typeof icon === 'string' ? <Icon name={icon} size={16} absoluteStrokeWidth={false} /> : icon
@@ -283,6 +292,10 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
                 onSelect: () => { setEdit(true) } }]} />
         </nav>}
       {failed && <span role="alert">{t.unable}</span>}
+      {!drawing && <Group id="groups" {...{ t, prefs, save }} action={<Tool id="add-group" label={t.createGroup} icon="plus" action={() => setGroupDialog(true)} />}>
+        <GroupRows {...{ groups, avatars, t }} partners={everyone} current={active === 'group' ? groupId : null} open={openGroup} />
+        {!groups.length && <p className="no-chats">{t.noGroups}</p>}
+      </Group>}
       <Group id="partners" {...{ t, prefs, save }} action={<Tool id="add-partner" label={t.createPartner} icon="plus" action={() => manage({ createPartner: true })} />}
         strip={rows.partners.length > 0 && <PartnerStrip partners={rows.partners} current={active === 'partners' ? localStorage.activeChat : null} {...{ target, t }} />}>
         {rows.partners.map((item, index) =>
@@ -338,7 +351,8 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
         {!standaloneDialogues.length && <p className="no-chats">{t.none}</p>}
       </Group></>}
     </ScrollArea>
-    {search && <ChatSearch {...{ rows, t, failed }} target={id => target(id, rows.dialogues.some(item => item.id === id))} close={() => setSearch(false)} />}
+    {search && <ChatSearch {...{ rows, t, failed }} groups={groups.map(row => ({ ...row, description: lastOf(row) }))} target={id => groups.some(item => item.id === id) ? openGroup(id) : target(id, rows.dialogues.some(item => item.id === id))} close={() => setSearch(false)} />}
+    {groupDialog && <CreateGroup partners={rows.partners} avatars={avatars} t={t.group} close={() => setGroupDialog(false)} done={group => { setGroupDialog(false); openGroup(group.id) }} />}
     {projectDialog && <ProjectDialog mode={projectDialog.mode} project={projectDialog.project} lang={lang} notify={notify} avatars={avatars} nested={Boolean(projectDialog.done)}
       close={() => setProjectDialog(null)} onSaved={project => { rosterChanged(); projectDialog.done?.(project) }} />}
     {deleteConfirm && <Dialog open onOpenChange={open => { if (!open) setDeleteConfirm(null) }}
@@ -401,7 +415,21 @@ function Shell() {
   const [mounted, setMounted] = useState([])
   const inContent = pages.some(page => page.companion && page.id === active)
   const compact = Boolean(inContent && panel)
+  // A group takes the conversation's place on its page; the conversation stays as it is behind it.
+  const [groupId, setGroupId] = useState(() => localStorage.activeGroup || null)
+  const [groupContext, setGroupContext] = useState({})
+  // The group whose work was opened, and the conversation it is done in, for the way back.
+  const [cameFrom, setCameFrom] = useState(null)
+  const [groupSettings, askGroupSettings] = React.useReducer(count => count + 1, 0)
+  const enterGroup = useCallback(id => {
+    if (id) localStorage.activeGroup = id
+    else delete localStorage.activeGroup
+    setGroupId(id)
+  }, [])
   const openTask = useCallback(() => { setPanel(false); setActive('partners'); setBack(false) }, [])
+  const openConversation = useCallback(() => { enterGroup(null); openTask() }, [])
+  // Before the group is read its context is still that of the last one.
+  const place = !groupId ? context : groupContext.groupId === groupId ? groupContext : { groupId }
   const workspaceOpen = active === 'workspace'
   const [canSplit, setCanSplit] = useState(innerWidth >= 1120)
   useEffect(() => {
@@ -425,18 +453,26 @@ function Shell() {
     if (pages.some(page => page.companion && page.id === id)) setMounted(ids => ids.includes(id) ? ids : [...ids, id])
     setActive(id); setPanel(false); setBack(false); setEdit(false)
   }
-  const desk = canvas.useDesk({ active, chat: context, show(id, chatId) {
-    if (chatId && chatId !== localStorage.activeChat) setTarget({ chatId })
+  const desk = canvas.useDesk({ active, chat: groupId ? { chatId: GROUP + groupId } : context, show(id, chatId) {
+    if (chatId?.startsWith(GROUP)) enterGroup(chatId.slice(GROUP.length))
+    else if (chatId) {
+      enterGroup(null)
+      if (chatId !== localStorage.activeChat) setTarget({ chatId })
+    }
     visit(id)
   } })
   // A partner's dialogs open over the canvas page; whatever they lead to opens the chat itself.
   function manage(next) { setTarget(next); if (active !== 'canvas') openTask() }
-  function targetChat(chatId, work) { if (work) desk.enter('work'); setTarget({ chatId }); openTask() }
+  function targetChat(chatId, work) { if (work) desk.enter('work'); setTarget({ chatId }); openConversation() }
+  // Behind a group the conversation is replaced without coming forward.
+  function renew() { if (groupId) setTarget({ renew: true }); else document.getElementById('new')?.click() }
+  function openGroup(id) { desk.enter('work'); enterGroup(id); openTask() }
   function update(patch) {
     setPreferences(prev => ({ ...prev, ...patch }))
     if (patch.content === false) openTask()
   }
-  function expand() { setActive('partners'); setBack(active); setPanel(false); focus('draft') }
+  const composer = groupId ? 'group-draft' : 'draft'
+  function expand() { setActive('partners'); setBack(active); setPanel(false); focus(composer) }
   // Beside the chat it was opened from: out of the panel next to another page, the whole conversation comes along.
   const showPage = page => {
     if (!workspaceOpen) visit('workspace')
@@ -455,12 +491,12 @@ function Shell() {
       case 'settings': return showSettings()
       case 'focus':
         if (!taskVisible) openTask()
-        return focus('draft')
+        return focus(composer)
       case 'addWorkspace': return window.dispatchEvent(new Event('vora:create-project'))
       case 'search': return setSearch(true)
-      case 'rename': return manage({ rename: true })
+      case 'rename': return groupId ? askGroupSettings() : manage({ rename: true })
       case 'openLocal': {
-        const workspaceId = context.project?.id
+        const workspaceId = place.project?.id
         if (!workspaceId) return notify(t.chooseProject)
         return void request('project-files/reveal', { workspaceId, path: '' }).catch(() => notify(t.generalError))
       }
@@ -575,9 +611,9 @@ function Shell() {
     <div className={'app-shell' + (collapsed ? ' is-collapsed' : '')}>
     <Login />
     <div className="rail-top"><Tool id="collapse" icon="panelLeft" label={collapsed ? t.expand : t.collapse} action={() => update({ collapsed: !collapsed })} /></div>
-    <Sidebar {...{ t, search, setSearch, pages, prefs, save, active, visit, manage, showSettings, setPortal, edit, setEdit }}
+    <Sidebar {...{ t, search, setSearch, pages, prefs, save, visit, manage, showSettings, setPortal, edit, setEdit, groupId, openGroup }} active={active === 'partners' && groupId ? 'group' : active}
       desk={{ ...desk, place: active === 'canvas' ? desk.place : null }}
-      lang={preferences.lang} target={targetChat} openProject={context.projectId} hidden={collapsed} />
+      lang={preferences.lang} target={targetChat} openProject={context.projectId} renew={renew} hidden={collapsed} />
     {!collapsed && <RailDivider lang={preferences.lang} />}
     <canvas.Area {...{ desk, active, workspaceOpen }} lang={preferences.lang}><main className="app-stage" data-panel={compact} data-split={split} data-full={(workspaceOpen && !split) || undefined} data-banded={Boolean(other) || workspaceOpen || active === 'canvas' || undefined}>
       {desk.opened && <section className="content-page canvas-page" hidden={active !== 'canvas'}>
@@ -597,10 +633,12 @@ function Shell() {
         </section>)}
       <div className="task-holder" hidden={!taskVisible} data-compact={compact}>
         {portal && <Recover t={t}><Task canvas={canvas} onContext={setContext} edits={edits} lang={preferences.lang} settingsOpen={settings}
-          openProviders={() => { setSettingsTab('providers'); setSettings(true) }} visible={taskVisible} compact={compact}
+          openProviders={() => { setSettingsTab('providers'); setSettings(true) }} visible={taskVisible && !groupId} compact={compact}
           workspaceOpen={workspaceOpen}
-          onVisit={visit} roomy={canSplit}
-          notify={notify} onOpen={openTask} target={target} /></Recover>}
+          onVisit={groupId ? undefined : visit} roomy={canSplit}
+          notify={notify} onOpen={openConversation} onOpenGroup={openGroup} group={cameFrom} target={target} /></Recover>}
+        {groupId && <Recover t={t}><GroupPage {...{ groupId, compact, workspaceOpen, notify }} lang={preferences.lang} visible={taskVisible} onVisit={visit} onContext={setGroupContext} onOpenChat={chatId => { setCameFrom({ id: groupId, chatId }); targetChat(chatId) }}
+          onGone={() => enterGroup(null)} settingsRequest={groupSettings} /></Recover>}
         {compact && <div className="panel-tools">
           <Tool id="panel-expand" label={t.full} icon="expand" action={expand} />
           <Tool id="panel-close" label={t.close} icon="close" action={closePanel} />
@@ -610,7 +648,7 @@ function Shell() {
       </div>
       {split && <Splitter lang={preferences.lang} />}
       {workspaceMounted && <div className="workspace-panel" hidden={!workspaceOpen}>
-        <Recover t={t}><Workspace lang={preferences.lang} context={context} visible={workspaceOpen} notify={notify}
+        <Recover t={t}><Workspace lang={preferences.lang} context={place} visible={workspaceOpen} notify={notify}
           pageRequest={workspacePage} setEdits={setEdits} consume={setWorkspacePage} collapse={openTask} /></Recover>
         <div className="panel-tools">
           {canSplit && <Tool id="workspace-expand" label={split ? t.fullPanel : t.split} icon={split ? 'maximizePanel' : 'restorePanel'} action={() => setFull(!full)} />}

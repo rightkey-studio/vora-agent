@@ -9,7 +9,10 @@ import { GalleryContext } from './files.mjs'
 
 const request = (...args) => window.vora.request(...args)
 
-/** What every file of the conversation needs: `{ chatId, t, notify, onGrow, revision }`. */
+/**
+ * What every file of the conversation needs: `{ chatId, t, notify, onGrow, revision }`. In a group `fileOf(messageId, href)`
+ * says which attachment of the message an address names, null for none; only those are opened there.
+ */
 export const ReplyContext = createContext(null)
 
 /** Actions on a file of the conversation. `file` is what the desktop process finds it by. */
@@ -115,25 +118,13 @@ function Preview({ info, src, name, id, onOpen, onError, menu }) {
 }
 
 /**
- * @param {object} props
- * @param {string} [props.messageId] The answer that names it; none while the answer is still being written.
- * @param {string} props.href The address as the answer has it.
- * @param {React.ReactNode} props.label
- * @param {boolean} [props.alone] It has a paragraph to itself.
- * @param {boolean} [props.picture] The answer means to show it, so its place is kept from the start.
+ * Looks a file up and lets the window at it while it is shown.
+ * @param {object | null | undefined} file What the desktop process finds it by.
+ * @param {number} [tries] Looks again when it changes.
+ * @returns {[object | null, (info: object) => void]} What there is; `kind` says why there is nothing to show.
  */
-export function ReplyFile({ messageId, href, label, alone = false, picture = false }) {
-  const { chatId, t, revision } = useContext(ReplyContext)
-  const { openPage } = useGeneral()
-  const gallery = useContext(GalleryContext)
-  const { act, menu } = useActions()
-  const id = useId()
-  const file = useMemo(() => messageId && { chatId, messageId, href }, [chatId, messageId, href])
+export function useLook(file, tries = 0) {
   const [info, setInfo] = useState(null)
-  const [tries, setTries] = useState(0)
-  const reread = useRef(false)
-  const again = useCallback(() => setTries(count => count + 1), [])
-
   useEffect(() => {
     if (!file) return
     let live = true, fileId
@@ -145,13 +136,37 @@ export function ReplyFile({ messageId, href, label, alone = false, picture = fal
     }, ({ code }) => { if (live) setInfo({ kind: code === 'not-found' ? 'missing' : ['access-denied', 'forbidden'].includes(code) ? 'blocked' : 'failed' }) })
     return () => { live = false; release() }
   }, [file, tries])
+  return [info, setInfo]
+}
+
+/**
+ * @param {object} props
+ * @param {string} [props.messageId] The answer that names it; none while the answer is still being written.
+ * @param {string} props.href The address as the answer has it.
+ * @param {object} [props.file] What finds it instead, for a file kept with a group.
+ * @param {React.ReactNode} props.label
+ * @param {boolean} [props.alone] It has a paragraph to itself.
+ * @param {boolean} [props.picture] The answer means to show it, so its place is kept from the start.
+ */
+export function ReplyFile({ messageId, href, file: given, label, alone = false, picture = false }) {
+  const { chatId, t, revision } = useContext(ReplyContext)
+  const { openPage } = useGeneral()
+  const gallery = useContext(GalleryContext)
+  const { act, menu } = useActions()
+  const id = useId()
+  const file = useMemo(() => given ?? (messageId && { chatId, messageId, href }), [given, chatId, messageId, href])
+  const [tries, setTries] = useState(0)
+  const [info, setInfo] = useLook(file, tries)
+  const reread = useRef(false)
+  const again = useCallback(() => setTries(count => count + 1), [])
+
   // A file that was not there is looked for again as the conversation goes on: an answer may name what it makes next.
   useEffect(() => { if (info?.kind === 'missing') again() }, [revision])
 
   const kind = info?.kind
   const name = info?.name ?? String(label)
   const src = info?.fileId && '/media/' + info.fileId
-  const items = useMemo(() => info?.shown ? menu(file, { external: info.external, save: kind !== 'directory' }) : [], [menu, file, info])
+  const items = useMemo(() => info?.shown ? menu(file, { external: info.external, reveal: !info.stored, save: kind !== 'directory' }) : [], [menu, file, info])
   useEffect(() => src ? gallery.add(id, { kind, name, src, same: info.shown, menu: items }) : undefined, [gallery, id, kind, name, src, items])
 
   if (alone && picture && (!info || !file)) return <span className="pc-media"><span className="pc-media-wait" role="img" aria-label={name} /></span>
@@ -169,12 +184,13 @@ export function ReplyFile({ messageId, href, label, alone = false, picture = fal
   if (alone && kind === 'audio') return <ContextMenu items={items}><span className="pc-media" data-kind="audio"><span className="pc-media-name">{name}</span><Player sound src={src} name={name} t={t} onError={onError} /></span></ContextMenu>
 
   function open(event) {
-    const page = { name, key: (info.workspaceId ?? '') + ':' + (info.path ?? info.shown), file, shown: info.shown }
+    // Two messages may each keep a file of the same name.
+    const page = { name, key: info.stored ? file.messageId + ':' + name : (info.workspaceId ?? '') + ':' + (info.path ?? info.shown), file, shown: info.shown }
     if (kind === 'failed') again()
     else if (src) gallery.open(id, event.currentTarget)
     else if (kind === 'page') openPage({ ...page, type: 'browser' })
     else if (kind === 'text') openPage({ ...page, type: 'file', line: info.line, workspaceId: info.workspaceId, path: info.path })
-    else void act(kind === 'document' ? 'open' : 'reveal', file)
+    else void act(kind === 'document' ? 'open' : info.stored ? 'save' : 'reveal', file)
   }
   const place = info.shown && info.shown !== String(label) ? info.shown : null
   return <Tooltip label={place}><span className="pc-link-place"><ContextMenu items={items}>
