@@ -8,7 +8,7 @@ import { SettingGroup, SettingItem, SettingRow } from '../../packages/ui/setting
 import { attachMenuHighlight } from '../../packages/ui/menu-highlight.mjs'
 import { Icon } from '../../packages/icons/index.jsx'
 import { PartnerAvatar } from '../../packages/partners/ui/avatars.js'
-import { AvatarStack, EffortSelect, EngineSelect, Identity, LinkChips, ModelSelect } from '../../apps/client/partners/parts.jsx'
+import { EffortSelect, EngineSelect, Identity, LinkChips, ModelSelect } from '../../apps/client/partners/parts.jsx'
 import { ModelControls } from '../../packages/partners/ui/composer-tools.js'
 import { CrewFace, CrewPicker } from '../../apps/client/partners/crew.jsx'
 import '../../apps/client/shell.css'
@@ -120,7 +120,7 @@ function CanvasProjects({ at, go, data }) {
           <ContextMenu items={menu(item)}>
             <Button variant="ghost" className="nav-row" data-menu-row="" aria-expanded={expanded} onClick={() => setOpen({ ...open, [item.id]: !expanded })}>
               {item.pics.length ? <img className="mock-thumb" src={src(item.pics[0])} alt="" /> : <span className="mock-thumb mock-thumb-empty"><Glyph name="layers" size={14} /></span>}
-              <span>{item.name}</span><AvatarStack partners={data.crewOf(item.id)} label="伙伴：" /><Icon name="chevronDown" size={12} className="project-chevron" />
+              <span>{item.name}</span><Icon name="chevronDown" size={12} className="project-chevron" />
             </Button>
           </ContextMenu>
           <div className="project-head-actions">
@@ -145,7 +145,7 @@ function WorkProjects({ at, go, data }) {
       {works.map(item => <div key={item.id} className="project-item">
         <div className="project-head">
           <Button variant="ghost" className="nav-row" data-menu-row="" aria-expanded={!folded[item.id]} onClick={() => setFolded({ ...folded, [item.id]: !folded[item.id] })}>
-            <Glyph name="folder" /><span>{item.name}</span><AvatarStack partners={data.partners.filter(row => row.work.includes(item.id))} label="伙伴：" /><Icon name="chevronDown" size={12} className="project-chevron" />
+            <Glyph name="folder" /><span>{item.name}</span><Icon name="chevronDown" size={12} className="project-chevron" />
           </Button>
           <div className="project-head-actions">
             <Menu align="end" items={itemMenu('项目')(data.notify)} trigger={<Button size="icon" variant="ghost" aria-label="项目操作"><Icon name="more" size={14} /></Button>} />

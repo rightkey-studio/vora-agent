@@ -97,6 +97,56 @@ test('an empty new conversation asks for its draft again to follow the default m
   assert.equal(view.opened, opened + 1, 'opening the same conversation again reads its model anew')
 })
 
+test('another conversation comes forward once it is read, and the last one does when it cannot be', async t => {
+  const page = sessionPage(t)
+  let release
+  page.vora = { subscribe: () => () => {}, async request(op, value) {
+    validate(op, value)
+    switch (op) {
+      case 'host/status': return { state: 'ready' }
+      case 'workspaces/list': return { workspaces: [] }
+      case 'projects/list': return { projects: [] }
+      case 'tasks/draft': return { id: 'first' }
+      case 'draft/get': return { revision: 0, text: '' }
+      case 'partners/chat':
+        if (value.chatId === 'gone') throw Object.assign(new Error(), { code: 'not-found' })
+        if (value.chatId === 'slow') await new Promise(resolve => { release = resolve })
+        return snapshot([])
+      default: throw new Error('unexpected operation ' + op)
+    }
+  } }
+  let view
+  const shown = []
+  const session = taskSession(value => { view = value }, () => shown.push(view.id), () => true)
+  t.after(() => session.dispose())
+  const settled = () => new Promise(resolve => setImmediate(resolve))
+  await settled()
+  assert.deepEqual(shown, [])
+
+  const opening = session.change('slow')
+  await settled()
+  assert.deepEqual(shown, [], 'the last one stays out of sight meanwhile')
+  release()
+  await opening
+  assert.deepEqual(shown, ['slow'])
+
+  const slow = session.change('slow')
+  await settled()
+  const { chatId } = session
+  await session.change('other')
+  release()
+  await slow
+  assert.deepEqual(shown, ['slow', 'other'], 'one that was given up for another never comes forward')
+  assert.equal(chatId, 'slow')
+
+  await session.change(undefined, true)
+  assert.deepEqual(shown, ['slow', 'other'], 'behind a group it stays there')
+
+  await assert.rejects(session.change('gone'))
+  assert.deepEqual(shown, ['slow', 'other', 'first'])
+  assert.equal(view.id, 'first')
+})
+
 test('a suggestion is asked for once per answer, and one for an earlier answer or another conversation is dropped', async t => {
   const page = sessionPage(t)
   const chats = { a: [row(1, 'user', { text: 'hi' }), row(2, 'assistant', { text: 'ok' })], b: [row(5, 'assistant', { text: 'yes' })] }
@@ -467,4 +517,57 @@ test('rapid navigation waits for the final keystroke and ignores stale reads aft
   assert.deepEqual(drafts.get('new'), { text: '恢复', revision: 4 })
   await session.change('p')
   assert.equal(view.text, 'abc')
+})
+
+test('a view that stays with one conversation leaves the page alone, and hands on what was not sent', async t => {
+  const page = sessionPage(t)
+  localStorage.setItem('activeChat', 'main')
+  const drafts = { c: { revision: 1, text: '写到一半' }, main: { revision: 1, text: '' } }
+  const gone = new Set()
+  const rosters = [], asked = []
+  page.addEventListener('vora:roster-change', () => rosters.push('changed'))
+  page.vora = { subscribe: () => () => {}, async request(op, value) {
+    validate(op, value)
+    switch (op) {
+      case 'host/status': return { state: 'ready' }
+      case 'workspaces/list': return { workspaces: [] }
+      case 'projects/list': return { projects: [] }
+      case 'draft/get': return drafts[value.chatId]
+      case 'partners/chat':
+        if (gone.has(value.chatId)) throw Object.assign(new Error('gone'), { code: 'not-found' })
+        return snapshot([])
+      default: throw new Error('unexpected operation ' + op)
+    }
+  } }
+  const settle = () => new Promise(resolve => setImmediate(resolve))
+  const open = chatId => {
+    const got = {}
+    got.session = taskSession(value => { got.view = value }, destination => asked.push(destination), () => true, { chatId })
+    return got
+  }
+  const beside = open('c')
+  await settle()
+  assert.deepEqual([beside.view.id, beside.view.text, localStorage.getItem('activeChat'), rosters], ['c', '写到一半', 'main', []])
+  // Another conversation is the page's to open.
+  await beside.session.change('other')
+  assert.deepEqual([asked, beside.view.id], [['other'], 'c'])
+  // Written elsewhere meanwhile, the draft is read again when this comes back in sight.
+  drafts.c = { revision: 2, text: '写完了' }
+  await beside.session.seen()
+  assert.equal(beside.view.text, '写完了')
+  const file = { kind: 'new', key: 'f', name: '用例.md', data: 'eA==' }
+  beside.session.modify({ files: [file] })
+  beside.session.dispose()
+  const next = open('c')
+  await settle()
+  assert.deepEqual(next.view.draft.files, [file])
+  next.session.modify({ files: [] })
+  next.session.dispose()
+  // One that is no more closes instead of falling back to another.
+  gone.add('c')
+  asked.length = 0
+  const last = open('c')
+  t.after(() => last.session.dispose())
+  await settle()
+  assert.deepEqual(asked, [undefined])
 })

@@ -125,9 +125,5 @@ body > .vora-dialog ~ .vora-scrim { z-index: var(--vora-z-modal); }
 .partner-hit small { display: flex; gap: 8px; color: var(--vora-muted); font-size: var(--vora-caption); }
 .partner-hit p { display: -webkit-box; margin: 4px 0 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-height: 1.6; overflow-wrap: anywhere; }
 
-.side-rail .project-head .nav-row > .partner-stack { display: inline-flex; flex: none; align-items: center; margin-left: auto; overflow: visible; }
-.partner-stack + .project-chevron { margin-left: 0; }
 .partner-stack .dshp-assistant-avatar { flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--vora-control); box-shadow: 0 0 0 2px var(--vora-shell); }
 .partner-stack .dshp-assistant-avatar + * { margin-left: -4px; }
-.partner-stack i { min-width: 20px; padding: 0 4px 0 8px; color: var(--vora-muted); font-size: var(--vora-micro); font-style: normal; }
-.project-head:is(:hover, :focus-within) .partner-stack { visibility: hidden; }

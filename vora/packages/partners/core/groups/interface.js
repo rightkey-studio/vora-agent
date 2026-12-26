@@ -41,8 +41,8 @@
  * @property {object[]} [files] - the same, or `{ path, name }`.
  * @property {string} [reason]
  * @property {string} [quoteId] - which of the messages it answers to show above a late answer; without it the last.
- * @property {{ title: string, brief: string, continues?: string }} [work] - with `answer` only: work it begins once this is sent. `brief` is the partner's
- *   own account of it, and nobody's permission. `continues` names work of its own that waits, to take up again instead.
+ * @property {{ title: string, brief: string, projectId?: string, continues?: string }} [work] - with `answer` only: work it begins once this is sent. `brief` is the partner's
+ *   own account of it, and nobody's permission. `projectId` is where, for a group with several projects. `continues` names work of its own that waits, to take up again instead.
  */
 
 /**

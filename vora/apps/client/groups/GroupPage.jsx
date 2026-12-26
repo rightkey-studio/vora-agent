@@ -60,6 +60,8 @@ function Mentions({ rows, at, choose, field, t }) {
  * @param {object} props
  * @param {string} props.groupId
  * @param {(chatId: string) => void} props.onOpenChat Opens the conversation a piece of work is done in.
+ * @param {(chatId: string, page: { name: string, partner: object }) => void} props.onOpenBeside The same in a tab beside the group, for which `roomy` says there is room.
+ * @param {(chatId: string, name: string) => void} props.onOpenWindow The same in the small window over it.
  * @param {(deleted: boolean) => void} props.onGone The group is no more.
  * @param {number} props.settingsRequest Opens the group's settings when it changes.
  */
@@ -67,7 +69,7 @@ export function GroupPage(props) {
   return <CrewProvider><Chat key={props.groupId} {...props} /></CrewProvider>
 }
 
-function Chat({ groupId, visible, compact, lang, notify, workspaceOpen, onVisit, onContext, onOpenChat, onGone, settingsRequest }) {
+function Chat({ groupId, visible, compact, lang, notify, workspaceOpen, onVisit, roomy, onContext, onOpenChat, onOpenBeside, onOpenWindow, onGone, settingsRequest }) {
   const clock = strings[lang], t = clock.group
   const { preferences } = useGeneral()
   const crew = useCrew()
@@ -97,7 +99,8 @@ function Chat({ groupId, visible, compact, lang, notify, workspaceOpen, onVisit,
   }, [settingsRequest, group])
 
   // ── where its files lie ──
-  const projectId = group?.projectId ?? null
+  // Of several projects the first is the one whose files stand beside the group.
+  const projectId = group?.projectIds[0] ?? null
   const [folder, setFolder] = useState(null)
   useEffect(() => {
     if (!projectId) return setFolder(null)
@@ -116,7 +119,7 @@ function Chat({ groupId, visible, compact, lang, notify, workspaceOpen, onVisit,
 
   // ── what the rows do ──
   const now = useRef({})
-  now.current = { view, notify, t, onOpenChat, onVisit }
+  now.current = { view, notify, t, onOpenChat, onOpenBeside, onOpenWindow, onVisit }
   const roster = group?.members.map(row => row.id + ':' + row.name).join('\n') ?? ''
   const act = useMemo(() => {
     const names = new Map(group?.members.map(row => [row.id, row.name]))
@@ -126,6 +129,7 @@ function Chat({ groupId, visible, compact, lang, notify, workspaceOpen, onVisit,
       node?.setSelectionRange(node.value.length, node.value.length)
     })
     const nameOf = (id, message) => crew.get(id)?.name ?? names.get(id) ?? message?.author.name ?? ''
+    const chatName = work => chatOf(work) === work.id ? work.title : nameOf(work.partnerId)
     const report = error => now.current.notify(error?.message || now.current.t.failed)
     const show = (id, flash) => {
       const node = document.getElementById('m-' + id)
@@ -149,7 +153,10 @@ function Chat({ groupId, visible, compact, lang, notify, workspaceOpen, onVisit,
         focus()
       },
       wrong: (messageId, partnerId, wrong) => void session.current.request('groups/read/wrong', { messageId, partnerId, wrong }).then(session.current.marked, report),
+      roomy,
       openWork: work => now.current.onOpenChat(chatOf(work)),
+      openBeside: work => now.current.onOpenBeside(chatOf(work), { name: chatName(work), partner: crew.get(work.partnerId) }),
+      openWindow: work => now.current.onOpenWindow(chatOf(work), chatName(work)),
       /** Goes to a message, however long ago it was said. */
       async jump(id, flash = false) {
         const loaded = Boolean(document.getElementById('m-' + id))
@@ -159,7 +166,7 @@ function Chat({ groupId, visible, compact, lang, notify, workspaceOpen, onVisit,
         requestAnimationFrame(() => show(id, flash || !loaded))
       },
     }
-  }, [crew, roster])
+  }, [crew, roster, roomy])
   const names = useMemo(() => [...new Set(group?.members.flatMap(row => [row.name, crew.get(row.id)?.name ?? row.name]))], [crew, roster])
   const plugins = useMemo(() => namePlugins(names), [names])
   const messages = useRef([])

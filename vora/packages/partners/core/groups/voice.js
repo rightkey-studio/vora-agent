@@ -32,12 +32,20 @@ const IDLE_MS = 15 * 60_000
 const oneLine = (text, max) => shortened(text.replace(/\s+/g, ' ').trim(), max)
 const quoted = (text, max) => quoteReference(shortened(text, max))
 
-/** What a partner is told of talking in a group. `members` are all of its members. */
-export function groupRules({ name, members, partnerId }) {
+/** Where the work of the group is done: the numbers are those of `start_work`. */
+function projectText(projects) {
+  if (!projects.length) return ''
+  const named = projects.map(({ name, folders }, index) => `${projects.length > 1 ? `${index + 1}. ` : ''}「${quoteReference(name)}」${folders.length ? `（${quoteReference(folders.join('、'))}）` : ''}`)
+  return projects.length === 1 ? `\n\n这个群关联的项目是${named[0]}，群里开始的工作都在这个项目里做。你自己关联的项目是另一回事，别人问起群的项目时说这一个。`
+    : `\n\n这个群关联了这几个项目，群里开始的工作在其中一个里做：\n${named.join('\n')}\n开始工作时按这件事的内容选一个。从消息里看不出该去哪个项目时，不要猜，也不要开始，先在群里问用户。你自己关联的项目是另一回事，别人问起群的项目时说这几个。`
+}
+
+/** What a partner is told of talking in a group. `members` are all of its members, `projects` those its work is done in. */
+export function groupRules({ name, members, partnerId, projects = [] }) {
   const others = members.filter(member => member.id !== partnerId)
   return `<group-chat>
 你在群聊「${quoted(name, ROLE_MAX)}」里。群里有用户、你，还有这几位伙伴：
-${others.map(memberLine).join('\n')}
+${others.map(memberLine).join('\n')}${projectText(projects)}
 
 每次轮到你说话时，宿主把你还没看过的群消息给你。你写的话会原样发到群里，所有人都看得到。from="you" 的是你真的发出去的话；你写过但没有出现在里面的，群里没有人看到。
 
@@ -208,8 +216,14 @@ class VoiceSession {
     // No session of the partner's: a project or the user's main task has no part in a group.
     const { persona, memory } = conductor.promptBlocks(this.partnerId, null)
     const { name, members } = store.get(this.groupId)
+    const projects = this.projects()
     const roles = members.map(member => ({ ...member, role: conductor.registry.get(member.id).description }))
-    return composePartnerPrompt({ persona, memory: memory.filter(block => block.kind !== 'projects'), mainRules: [{ kind: 'group-rules', text: groupRules({ name, members: roles, partnerId: this.partnerId }) }], project: [] })
+    return composePartnerPrompt({ persona, memory: memory.filter(block => block.kind !== 'projects'), mainRules: [{ kind: 'group-rules', text: groupRules({ name, members: roles, partnerId: this.partnerId, projects }) }], project: [] })
+  }
+
+  projects() {
+    const { conductor, store } = this.voices
+    return store.get(this.groupId).projectIds.map(id => conductor.registry.project(id))
   }
 
   tools() {
@@ -227,11 +241,18 @@ class VoiceSession {
       turn.work = work
       return { started: true, note: '发出你的话之后就开始做。现在用一句话告诉群里。' }
     }
+    const projects = this.projects()
+    const several = projects.length > 1
     return [
       tool('start_work', '开始做群里交给你的一件事。你会在自己的工作会话里做完，再回群里说结果。交代这件事的群消息会原样带过去。', {
         title: { type: 'string', description: '这件事的名字，不超过 20 个字' },
         brief: { type: 'string', description: '你对这件事的理解：要做什么、用到群里提过的哪些东西、做到什么算完。不要编造没说过的要求' },
-      }, ['title', 'brief'], ({ title, brief }) => begin(answering(), { title, brief })),
+        ...(several && { project: { type: 'integer', description: `在群关联的哪个项目里做，填序号：${projects.map((project, index) => `${index + 1} 是「${project.name}」`).join('，')}` } }),
+      }, ['title', 'brief', ...(several ? ['project'] : [])], ({ title, brief, project }) => {
+        const turn = answering()
+        if (several && !projects[project - 1]) throw new PartnerError('no-project', '没有这个序号的项目，看不出该去哪个就先在群里问用户')
+        return begin(turn, { title, brief, ...(several && { projectId: projects[project - 1].id }) })
+      }),
       tool('continue_work', '接着做你停下来在等人的那件工作。只在等到了要的东西时用。', {
         work: { type: 'integer', description: '<your-work> 里的序号' },
         brief: { type: 'string', description: '等到了什么，接下来怎么做' },

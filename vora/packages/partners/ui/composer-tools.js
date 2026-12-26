@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { Autocomplete } from '@base-ui/react/autocomplete'
 import { Combobox } from '@base-ui/react/combobox'
-import { ClippedText, Confirm, Hint, PartnerSelect, PortalContainer, confirmSkipped } from './controls.js'
+import { ClippedText, Confirm, Hint, PartnerSelect, PortalContainer, Shortened, confirmSkipped } from './controls.js'
 import { AllIcon, AttachmentIcon, CheckIcon, ChevronIcon, FavoritesIcon, FileIcon, FolderAddIcon, PlanIcon, FolderIcon, ForwardIcon, LockIcon, ModelLogo, PlusIcon, RecentIcon, SearchIcon, ShieldAlertIcon, ShieldIcon, SourceMark, StarIcon } from './icons.js'
 import { MENU_ROW, attachMenuHighlight } from '../../ui/menu-highlight.mjs'
 import { modelNote } from './model-notes.js'
@@ -204,7 +204,7 @@ function ModelPicker({ model, provider, name, current, effort, details, catalog,
     },
     isItemEqualToValue: (item, value) => item.key === value?.key, itemToStringLabel: item => item?.name ?? '', itemToStringValue: item => item?.key ?? '',
   },
-  h(Combobox.Trigger, {
+  h(Shortened, { label: effortLabel ? `${name} ${effortLabel}` : name }, h(Combobox.Trigger, {
     ref: trigger, className: 'pc-select-trigger pc-model-trigger', 'data-variant': 'bar', 'data-tone': tone, 'data-pending': pending ? 'true' : undefined,
     onPointerDown: () => { openedBy.current = 'pointer' }, onKeyDown: () => { openedBy.current = 'keyboard' },
     'aria-label': effortLabel ? `模型：${name}，思考档位：${effortLabel}` : `模型：${name}`, 'aria-busy': busy ? 'true' : undefined, 'aria-disabled': busy ? 'true' : undefined,
@@ -212,7 +212,7 @@ function ModelPicker({ model, provider, name, current, effort, details, catalog,
   model ? h(ModelLogo, { model, name, provider }) : null,
   h('span', { className: 'pc-select-value' }, name),
   effortLabel ? h('span', { className: 'pc-model-effort' }, effortLabel) : null,
-  h(ChevronIcon, { className: 'pc-chevron' })),
+  h(ChevronIcon, { className: 'pc-chevron' }))),
   h(Combobox.Portal, { container },
     h(Combobox.Positioner, { ref: frame, className: 'pc-suggest-positioner', anchor: trigger, side: 'top', align: 'start', sideOffset: 8, collisionPadding: 12 },
       h(Combobox.Popup, { className: 'pc-menu pc-model-panel', 'aria-label': '选择模型', initialFocus: input, finalFocus: giveBackFocus },

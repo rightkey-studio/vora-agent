@@ -133,7 +133,7 @@ test('the partners and projects a group has change with the settings', async t =
   const { rpc, partners, engine } = open(t, temporary(t), script)
   const [lin, ming, xiao] = await Promise.all(['林一', '周明澈', '小满'].map(async name => (await rpc('partners/create', { name })).id))
   const project = await rpc('projects/create', { name: '商城', partners: [lin] })
-  const { id: groupId } = await rpc('groups/create', { name: '测试', members: [lin, ming, xiao], projectId: project.id })
+  const { id: groupId } = await rpc('groups/create', { name: '测试', members: [lin, ming, xiao], projectIds: [project.id] })
   const talk = await follow(rpc, groupId)
   const group = check => event => event.type === 'group' && check(event.group)
   const { version } = await rpc('partners/profile', { partnerId: lin })
@@ -157,7 +157,7 @@ test('the partners and projects a group has change with the settings', async t =
   const [talker] = engine.handles.filter(handle => handle.spec.partnerId === ming)
   talker.close = async () => { closed.push(ming) }
   await rpc('projects/delete', { projectId: project.id })
-  await talk.until(group(({ projectId }) => projectId === null), 'the end of the project')
+  await talk.until(group(({ projectIds }) => !projectIds.length), 'the end of the project')
   await rpc('groups/avatar/upload', { groupId, mediaType: 'image/png', data: PIXEL })
   await talk.until(group(({ avatar }) => avatar.startsWith('upload:')), 'the picture')
   assert.equal((await rpc('groups/avatar', { groupId })).data, PIXEL)

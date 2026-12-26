@@ -76,11 +76,11 @@ const examples = {
   'partners/avatar/upload': { ...partner, expectedVersion: 1, data: 'Zm8=', mediaType: 'image/png' },
   'partners/memory/update': { ...memoryEntry, body: '更新' },
   'partners/memory/remove': memoryEntry,
-  'groups/list': {}, 'groups/create': { members: ['a', 'b'], answers: 'one', answererId: 'a' },
+  'groups/list': {}, 'groups/create': { members: ['a', 'b'], answers: 'one', answererId: 'a', projectIds: ['p', 'q'] },
   'groups/open': group, 'groups/events': { ...group, cursor: { seq: 0, epoch: 'e' } },
   'groups/send': { ...group, clientId: 'a', text: '@周明澈 看一下', quote: { messageId: 'm' } },
   'groups/stop': group, 'groups/continue': group, 'groups/work/stop': { ...group, workId: 'w' },
-  'groups/update': { ...group, waitMinutes: 2, maxSpeakers: 3, projectId: null }, 'groups/delete': group,
+  'groups/update': { ...group, waitMinutes: 2, maxSpeakers: 3, projectIds: [] }, 'groups/delete': group,
   'groups/avatar': group, 'groups/avatar/upload': { ...group, data: 'Zm8=', mediaType: 'image/png' },
   'groups/read/wrong': { ...group, messageId: 'm', partnerId: 'p', wrong: true },
   'groups/search': { ...group, kind: 'image' }, 'groups/around': { ...group, messageId: 'm' },
@@ -198,7 +198,7 @@ test('conversation input keeps stored references separate from raw attachment by
 })
 
 test('a group takes only the settings it has and messages that say something', () => {
-  for (const patch of [{ answers: 'nobody' }, { waitMinutes: 3 }, { maxSpeakers: 0 }, { maxSpeakers: 9 }, { halt: null }]) assert.throws(() => validate('groups/update', { ...group, ...patch }), { code: 'invalid-argument' })
+  for (const patch of [{ answers: 'nobody' }, { waitMinutes: 3 }, { maxSpeakers: 0 }, { maxSpeakers: 9 }, { halt: null }, { projectIds: 'p' }]) assert.throws(() => validate('groups/update', { ...group, ...patch }), { code: 'invalid-argument' })
   for (const patch of [{ text: ' ', quote: null }, { authorId: 'p' }, { files: [{ path: '/etc/passwd', name: 'passwd' }] }]) assert.throws(() => validate('groups/send', { ...group, clientId: 'a', ...patch }), { code: 'invalid-argument' })
 })
 

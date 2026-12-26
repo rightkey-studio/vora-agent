@@ -1,17 +1,23 @@
 /* A group's own parts. The page, its band and its dock are the conversation's (task.css); a message is laid out as there too. */
 .gc-tile { --size:32px; flex:none; display:grid; place-items:center; width:var(--size); height:var(--size); border-radius:calc(var(--size) * .375); overflow:hidden; background:color-mix(in srgb,var(--vora-ink) 9%,transparent) }
 .gc-tile > img { width:100%; height:100%; object-fit:cover }
-.gc-tile > svg { width:56%; height:56%; color:var(--vora-muted) }
-/* The hues are the window colours' own (packages/theme/appearance.js); the glyph is always white on them. */
-.gc-tile[data-kind=icon] { background:oklch(.5 .075 var(--hue)) }
-.gc-tile[data-kind=icon] > svg { color:#fff }
-.gc-tile[data-kind=faces] { grid-template-columns:repeat(2,40%); place-content:center; gap:6% }
-.gc-tile[data-kind=faces]:has(> svg) { grid-template-columns:1fr }
-.gc-tile[data-kind=faces] > .dshp-assistant-avatar { display:block; width:100%; height:auto; aspect-ratio:1; border-radius:50%; overflow:hidden }
-.gc-tile[data-count="3"] > :first-child { grid-column:1/3; justify-self:center; width:45% }
+/* A pale ground of a hue with the same hue deep on it. */
+.gc-tile[data-kind], .gc-hues > button { background:light-dark(oklch(.9 .055 var(--hue)),oklch(.36 .065 var(--hue))); color:light-dark(oklch(.42 .12 var(--hue)),oklch(.85 .095 var(--hue))) }
+.gc-tile > svg { width:58%; height:58% }
+.gc-tile > b { display:grid; font-weight:600; font-size:calc(var(--size) * .54); line-height:1.12; text-align:center; white-space:nowrap }
+.gc-tile > b[data-fit="2"] { font-size:calc(var(--size) * .38) }
+.gc-tile > b[data-fit="3"] { font-size:calc(var(--size) * .31) }
 .partner-portrait > .gc-tile { --size:88px; border-radius:inherit }
-.partner-faces .gc-tile { --size:100%; width:100%; height:100%; border-radius:inherit }
-.partner-faces > div > button:hover .gc-tile { filter:brightness(1.08) }
+.partner-faces > .gc-picker { display:grid; grid-template-columns:none; gap:10px }
+.gc-picker > .vora-segmented { display:grid; grid-template-columns:1fr 1fr }
+:is(.gc-glyphs,.gc-hues) { display:grid; grid-template-columns:repeat(8,1fr); gap:4px }
+:is(.gc-glyphs,.gc-hues) > button { display:grid; place-items:center; min-height:0; aspect-ratio:1; padding:0; border:0; cursor:pointer }
+.gc-glyphs > button { border-radius:var(--vora-radius-input); background:transparent; color:var(--vora-muted) }
+.gc-glyphs > button:hover { background:var(--vora-hover); color:var(--vora-ink) }
+.gc-glyphs > button[aria-checked=true] { background:var(--vora-selected); color:var(--vora-ink) }
+.gc-hues > button { width:28px; margin:auto; border-radius:50% }
+.gc-hues > button:hover { filter:brightness(1.06) }
+.gc-hues > button:not([aria-checked=true]) > svg { display:none }
 .gc-wants { color:var(--vora-ink) !important; font-weight:500 !important }
 
 .gc-scroll .vora-scroll-view { container-type:inline-size }
@@ -21,7 +27,7 @@
 .gc-line[data-first] { margin-top:6px }
 .gc-line:not([data-first]) { margin-top:-6px }
 .gc-face { flex:none; width:28px; height:28px; margin-top:2px; padding:0; border:0; border-radius:50%; background:none; cursor:pointer }
-.gc-page .dshp-assistant-avatar, .gc-pop .dshp-assistant-avatar, .gc-pick .dshp-assistant-avatar, .gc-mentions .dshp-assistant-avatar { flex:none; display:grid; place-items:center; width:28px; height:28px; border-radius:50%; overflow:hidden; background:var(--vora-control) }
+.gc-page .dshp-assistant-avatar, .gc-pop .dshp-assistant-avatar, .gc-options .dshp-assistant-avatar, .gc-mentions .dshp-assistant-avatar { flex:none; display:grid; place-items:center; width:28px; height:28px; border-radius:50%; overflow:hidden; background:var(--vora-control) }
 
 /* In a group everyone speaks in a bubble, as the user does. */
 .gc-body { display:grid; justify-items:start; gap:4px; min-width:0; max-width:min(560px,86%) }
@@ -57,7 +63,7 @@
 @keyframes gc-in { from { opacity:0; scale:.6 } }
 @keyframes gc-think { 50% { translate:0 -2px } }
 .gc-pop.vora-menu { width:320px; max-height:none; padding:6px; outline:none; font-size:var(--vora-text) }
-.gc-pop ul, .gc-pick { margin:0; padding:0; list-style:none }
+.gc-pop ul, .gc-options { margin:0; padding:0; list-style:none }
 .gc-pop ul { max-height:min(420px,60vh); overflow:auto }
 .gc-pop li { display:flex; align-items:center; gap:10px; min-height:48px; padding:6px 4px 6px 8px }
 .gc-why { flex:1; display:grid; min-width:0; line-height:1.5; text-align:left }
@@ -71,13 +77,21 @@
 .gc-job { display:inline-flex; align-items:center; gap:6px; max-width:100%; height:28px; padding:0 8px; border:0; border-radius:var(--vora-radius-sm); background:none; color:var(--vora-muted); font:inherit; font-size:var(--vora-caption); cursor:pointer }
 .gc-job:hover { background:var(--vora-hover); color:var(--vora-ink) }
 .gc-job span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-.gc-job small { font-size:inherit; font-variant-numeric:tabular-nums }
+.gc-job small { flex:none; font-size:inherit; font-variant-numeric:tabular-nums }
+.gc-job em { flex:none; font-style:normal }
+.gc-job:not([data-tone]) > span { color:var(--vora-ink) }
+.gc-work { display:flex; align-items:center; gap:2px; max-width:100% }
+.gc-work > .gc-job { min-width:0 }
+.gc-work[data-shown] > .gc-job { background:var(--vora-selected); color:var(--vora-ink) }
+.gc-ways { flex:none; display:flex; opacity:0; transition:opacity var(--vora-duration-feedback) }
+.gc-work:is(:hover,:focus-within,[data-state=open]) > .gc-ways { opacity:1 }
+.gc-ways .vora-button { width:28px; height:28px; min-height:28px; color:var(--vora-muted) }
+.gc-ways .vora-button:hover { color:var(--vora-ink) }
 
 .gc-dock { display:grid; width:100%; max-width:808px; margin:0 auto; padding:0 24px 16px; box-sizing:border-box }
 .gc-entry { position:relative; display:grid; gap:8px; min-width:0 }
 .gc-mentions { position:absolute; left:0; bottom:calc(100% + 6px); z-index:5; min-width:260px }
 .gc-mentions .dshp-assistant-avatar { width:20px; height:20px }
-.gc-people .dshp-assistant-avatar { width:20px; height:20px; border-radius:50%; overflow:hidden }
 .gc-wait.pc-card { gap:10px; padding:12px }
 .gc-wait header { display:flex; align-items:center; gap:10px; min-height:28px }
 .gc-wait h3 { flex:1; min-width:0 }
@@ -116,17 +130,35 @@
 .gc-roster button:hover > :nth-last-child(2):not(.gc-why) { opacity:0 }
 .gc-pop.gc-roster { width:280px }
 /* As the partner dialogs: the body keeps the side padding, so a select that reaches past its row for alignment stays inside it. */
-.gc-dialog.vora-dialog { width:min(488px,calc(100vw - 32px)); padding:0; overflow:hidden }
+.gc-dialog.vora-dialog { width:min(640px,calc(100vw - 32px)); padding:0; overflow:hidden }
 .gc-dialog > header { flex:none; min-height:56px; margin:0; padding:0 16px 0 24px }
 .gc-dialog > .vora-dialog-body { flex:1; padding:4px 24px 24px }
 .gc-dialog > footer { flex:none; min-height:64px; margin:0; padding:0 24px; border-top:1px solid var(--vora-line) }
 .gc-form { display:grid }
 .gc-form .setting-group { margin-top:20px }
-.gc-form .setting-group + .setting-row { margin-top:8px }
-.gc-pick li > * { display:flex; align-items:center; gap:10px; width:100%; min-height:48px; padding:4px 8px; border:0; border-radius:var(--vora-radius-input); background:none; color:inherit; font:inherit; font-size:var(--vora-text); box-sizing:border-box }
-.gc-pick button[role] { cursor:pointer }
-.gc-pick button[role]:hover { background:var(--vora-hover) }
-.gc-pick svg { flex:none }
+.gc-columns { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); border:1px solid var(--vora-line); border-radius:var(--vora-radius-card); overflow:hidden }
+.gc-columns > div { min-width:0; padding:10px 14px }
+.gc-columns > div + div { border-left:1px solid var(--vora-line) }
+.gc-columns p { display:flex; align-items:center; height:32px; margin:0; color:var(--vora-muted); font-size:var(--vora-caption) }
+.gc-find { position:relative; display:block }
+.gc-find > svg { position:absolute; left:10px; top:9px; color:var(--vora-muted) }
+.gc-find .vora-input { width:100%; height:32px; min-height:32px; padding-left:32px; box-sizing:border-box }
+.gc-list { height:232px; margin:6px -8px 0 }
+.gc-options > :is(li,button) { display:flex; align-items:center; gap:10px; width:100%; min-height:44px; padding:4px 8px; border:0; border-radius:var(--vora-radius-input); background:none; color:inherit; font:inherit; font-size:var(--vora-text); box-sizing:border-box }
+.gc-options > button:enabled { cursor:pointer }
+.gc-options > button:enabled:hover, .gc-options > [data-at] { background:var(--vora-hover) }
+.gc-options > :disabled .gc-check { opacity:.4 }
+.gc-options > * > svg { flex:none; color:var(--vora-muted) }
+.gc-options > p { margin:0; padding:10px 8px; color:var(--vora-muted) }
+.gc-check { flex:none; display:grid; place-items:center; width:16px; height:16px; border:1.5px solid var(--vora-line-strong); border-radius:4px; box-sizing:border-box }
+.gc-check[data-on] { border-color:var(--vora-primary); background:var(--vora-primary); color:var(--vora-on-primary) }
+.gc-field { display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-height:40px; max-height:112px; overflow:auto; padding:5px 6px; border:1px solid var(--vora-line); border-radius:var(--vora-radius-input); background:var(--vora-surface); box-sizing:border-box; cursor:text }
+.gc-field:focus-within { border-color:var(--vora-line-strong) }
+.gc-field > input { flex:1; min-width:120px; height:28px; padding:0 6px; border:0; outline:0; background:none; color:inherit; font:inherit; font-size:var(--vora-text) }
+.gc-field > input::placeholder { color:var(--vora-muted) }
+.gc-field .link-chip { padding-left:8px; background:var(--vora-selected) }
+.gc-choices.vora-menu { width:var(--radix-popover-trigger-width); max-width:none; max-height:220px; padding:6px; overflow:auto; overscroll-behavior:contain; box-sizing:border-box }
+.gc-choices .gc-options > button { min-height:40px }
 .gc-remove.vora-button { justify-self:start; margin:12px 0 0 -12px; color:var(--vora-error) }
 @media (prefers-reduced-motion:reduce) { .gc-typing i, .gc-read, .gc-read .dshp-assistant-avatar { animation:none } }
 
@@ -158,9 +190,7 @@
 .gc-sure.vora-dialog { width:min(400px,calc(100vw - 32px)) }
 .gc-sure p { margin:0; color:var(--vora-muted) }
 .gc-form > .partner-identity { margin-bottom:12px }
-/* The footer draws the line under the last row. */
-.gc-form > .setting-row:last-child { border-bottom:0; box-shadow:none }
-.gc-dialog:has(> footer) > .vora-dialog-body { padding-bottom:8px }
+.gc-dialog:has(> footer) > .vora-dialog-body { padding-bottom:20px }
 
 /* What the proposal had no picture of: an answer that failed, and work that stands still. */
 .gc-mark[data-state=failed] { background:var(--vora-error-soft); color:var(--vora-error) }
@@ -189,3 +219,4 @@ span.gc-job:not([data-tone]):hover { color:var(--vora-muted) }
 .gc-line[data-flash=true] .gc-bubble .pc-assistant { box-shadow:none }
 .pc-divider > span:has(> .gc-from) { gap:0 }
 .gc-search input::-webkit-search-cancel-button { appearance:none }
+.from-group { flex:none; display:grid; place-items:center; color:var(--vora-muted) }

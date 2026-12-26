@@ -1,6 +1,6 @@
 // "DSHP"; identifies the partner database so a foreign SQLite file is never adopted.
 export const APPLICATION_ID = 0x44534850
-export const SCHEMA_VERSION = 6
+export const SCHEMA_VERSION = 7
 
 export const PARTNER_KINDS = Object.freeze(['default', 'custom'])
 export const PARTNER_STATUSES = Object.freeze(['active', 'paused', 'error', 'archived', 'deleting'])
@@ -85,7 +85,9 @@ CREATE INDEX partner_projects_by_project ON partner_projects(project_id);
 // `answers_id` and `quote_id` name messages of the same group, none of which
 // is ever deleted alone.
 const NOW_MS = "CAST(unixepoch('subsec') * 1000 AS INTEGER)"
-const GROUPS = String.raw`
+const GROUPS = groups('')
+const GROUPS_V6 = groups('project_id TEXT REFERENCES projects(id) ON DELETE SET NULL,\n  ')
+function groups(project) { return String.raw`
 CREATE TABLE groups (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND ${GROUP_NAME_MAX}),
@@ -94,8 +96,7 @@ CREATE TABLE groups (
   answerer_id TEXT REFERENCES partner_profiles(id),
   wait_minutes INTEGER NOT NULL DEFAULT 5 CHECK (wait_minutes IN (${GROUP_WAIT_MINUTES.join(', ')})),
   max_speakers INTEGER NOT NULL DEFAULT 3 CHECK (max_speakers BETWEEN 1 AND ${GROUP_SPEAKERS_MAX}),
-  project_id TEXT REFERENCES projects(id) ON DELETE SET NULL,
-  halt TEXT CHECK (halt IN ('asking', 'stopped')),
+  ${project}halt TEXT CHECK (halt IN ('asking', 'stopped')),
   counted_from INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
@@ -194,6 +195,24 @@ END;
 CREATE TRIGGER group_work_session_deleted AFTER UPDATE OF session_id ON group_work
 WHEN NEW.session_id IS NULL AND OLD.session_id IS NOT NULL AND NEW.state IN (${list(OPEN_WORK)})
 BEGIN UPDATE group_work SET state = 'stopped', waiting_for = NULL, updated_at = ${NOW_MS}, ended_at = ${NOW_MS} WHERE id = NEW.id; END;
+` }
+
+// The projects the work handed out in a group is done in, in the order they were chosen.
+const GROUP_PROJECTS = String.raw`
+CREATE TABLE group_projects (
+  group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+  project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  position INTEGER NOT NULL,
+  PRIMARY KEY (group_id, project_id)
+) WITHOUT ROWID;
+CREATE INDEX group_projects_by_project ON group_projects(project_id);
+`
+
+// In version 6 a group had one project at most.
+const PROJECTS_OF_GROUPS = String.raw`
+${GROUP_PROJECTS}
+INSERT INTO group_projects (group_id, project_id, position) SELECT id, project_id, 0 FROM groups WHERE project_id IS NOT NULL;
+ALTER TABLE groups DROP COLUMN project_id;
 `
 
 const PROJECTS_AND_ARCHIVE = String.raw`
@@ -246,7 +265,7 @@ CREATE TABLE direct_sessions (
 
 // What an older database runs to reach each version, in order; a version is
 // reached inside one transaction, so a database is never left between two.
-export const MIGRATIONS = Object.freeze({ 2: DIRECT_SESSIONS, 3: TASKS_FROM_DIRECT_SESSIONS, 4: PROJECTS_AND_ARCHIVE, 5: PARTNER_PROJECTS, 6: GROUPS })
+export const MIGRATIONS = Object.freeze({ 2: DIRECT_SESSIONS, 3: TASKS_FROM_DIRECT_SESSIONS, 4: PROJECTS_AND_ARCHIVE, 5: PARTNER_PROJECTS, 6: GROUPS_V6, 7: PROJECTS_OF_GROUPS })
 
 // sessions.queue_json holds the inputs waiting for the engine, oldest first; the
 // queue belongs to the product session, not to an engine, so it survives Host
@@ -358,4 +377,5 @@ BEGIN UPDATE partner_profiles SET canonical_session_id = NULL WHERE id = OLD.par
 ${PROJECTS}
 ${TASKS}
 ${PARTNER_PROJECTS}
-${GROUPS}`
+${GROUPS}
+${GROUP_PROJECTS}`

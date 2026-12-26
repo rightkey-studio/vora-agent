@@ -4,12 +4,13 @@ import { nativeMenuShortcut, shortcutLabel } from './general/preferences.mjs'
 import { Examples, modelSession } from './account/index.jsx'
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Button, Composer, Menu, ScrollArea, Tooltip, WorkingLamp } from '../../packages/ui/index.jsx'
+import { Button, ClippedText, Composer, Menu, ScrollArea, Tooltip, WorkingLamp } from '../../packages/ui/index.jsx'
 import { Icon } from '../../packages/icons/index.jsx'
 import { AddPicker, ModelControls, SuggestingInput, commandOf, engineName, planRequest } from '../../packages/partners/ui/composer-tools.js'
 import { AvatarCache, PartnerAvatar, createAvatarCache } from '../../packages/partners/ui/avatars.js'
 import { PortalContainer, TooltipProvider } from '../../packages/partners/ui/controls.js'
 import { strings } from './locale.mjs'
+import { FromGroup } from './groups/parts.jsx'
 import { taskSession, initial } from './conversation/session.mjs'
 import { Attachments } from './conversation/Attachments.jsx'
 import { PartnerSide, QuestionCard, QueuePanel, StoredImage } from './conversation/Cards.mjs'
@@ -108,8 +109,31 @@ function TaskMenu({ label, items, icon, disabled }) {
   } />
 }
 
-/** Keep one editor and one Host subscription while the shell changes its placement. */
-export function Task({ canvas, onContext, edits, lang, openProviders, settingsOpen, visible, compact, workspaceOpen, onOpen, onOpenGroup, group, target, notify, onVisit, roomy }) {
+/** Whose conversation it is and how it stands, then what can be done with the view. */
+function PreviewHeading({ preview, partner, title, name, waits, live, lang }) {
+  const t = strings[lang]
+  const state = [name, waits ? t.wantsYou : live ? t.group.work.running : ''].filter(Boolean).join(lang === 'en' ? ', ' : '，')
+  const act = (icon, label, onClick) => <Tooltip label={label} side="bottom"><Button size="icon" variant="ghost" aria-label={label} onClick={onClick}><Icon name={icon} size={14} absoluteStrokeWidth={false} /></Button></Tooltip>
+  return <header className="task-heading preview-heading">
+    {/* A tab already wears the face and the title. */}
+    {preview.place === 'window' && partner && <PartnerAvatar partner={partner} />}
+    <span className="preview-title">{preview.place === 'window' && <ClippedText text={title} as="b" />}{state && <small>{state}</small>}</span>
+    {live && !waits && <WorkingLamp label={t.working} />}
+    <span className="preview-acts">
+      {preview.place === 'window' && preview.dock && act('panelRight', t.group.openBeside, () => preview.dock({ name: title, partner }))}
+      {act('expand', t.group.enterChat, () => preview.enter(preview.chatId))}
+      {preview.place === 'tab' && act('pip', t.group.openWindow, preview.float)}
+      {preview.place === 'window' && act('close', t.group.closeWindow, preview.close)}
+    </span>
+  </header>
+}
+
+/**
+ * Keep one editor and one Host subscription while the shell changes its placement.
+ * @param {object} props `preview` shows one conversation beside or over the page, with that place's own heading:
+ *   `{ chatId, place, enter, dock, float, close }`, where `dock` is missing without room for it. The page itself has none.
+ */
+export function Task({ preview, canvas, onContext, edits, lang, openProviders, settingsOpen, visible, compact, workspaceOpen, onOpen, onOpenGroup, group, target, notify, onVisit, roomy }) {
   const t = labels[lang]
   const { preferences, openPage } = useGeneral()
   const [view, render] = useState(initial)
@@ -139,6 +163,7 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
   const [mention, setMention] = useState(null)
   const [avatars] = useState(() => createAvatarCache(partnerId => window.vora.request('partners/avatar', { partnerId })))
   const input = useRef(null)
+  const wrote = useRef(false)
   const fileInput = useRef(null)
   const scroll = useRef(null)
   const pinned = useRef(true)
@@ -149,12 +174,13 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
   open.current = onOpen
   active.current = visible
   useEffect(() => {
-    const session = taskSession(render, () => open.current?.(), () => active.current)
+    const session = taskSession(render, destination => open.current?.(destination), () => active.current, preview && { chatId: preview.chatId, root: () => stage.current })
     commands.current = session
     const onReload = () => void session.reload().catch(session.report)
     window.addEventListener('vora:task-reload', onReload)
     return () => { window.removeEventListener('vora:task-reload', onReload); session.dispose() }
   }, [])
+  useEffect(() => { if (visible) void commands.current.seen().catch(() => { /* Saving says so when the Host is away. */ }) }, [visible])
   const run = (name, ...args) => {
     const session = commands.current
     if (session) void session[name](...args).catch(session.report)
@@ -224,8 +250,13 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
   const outfit = useOutfit(preferences)
   useEffect(() => starting && uncovered ? mountSeason(stage.current, '.task-entry, .task-desk[data-outfit]') : undefined, [starting, uncovered])
   useLayoutEffect(() => {
-    if (ready) document.body.dataset.ready = 'yes'
-    if (visible && ready && uncovered && !sending && !document.querySelector('[role="dialog"]')) input.current?.focus({ preventScroll: true })
+    if (ready && !preview) document.body.dataset.ready = 'yes'
+    // Opened beside the page it leaves the focus where the user has it, until something is sent from here.
+    if (preview && !wrote.current && !edit) return
+    if (visible && ready && uncovered && !sending && !document.querySelector('[role="dialog"]')) {
+      input.current?.focus({ preventScroll: true })
+      wrote.current = false
+    }
   }, [visible, compact, ready, uncovered, sending, id, edit?.phase])
   useLayoutEffect(() => { pinned.current = true; before.current = null; setMention(null) }, [id])
   useLayoutEffect(() => {
@@ -246,7 +277,7 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
     const inserted = reference ? separator + reference + (after.startsWith(' ') ? '' : ' ') : ''
     run('save', prefix + inserted + after)
     requestAnimationFrame(() => {
-      if (localStorage.activeChat !== id) return
+      if (commands.current.chatId !== id) return
       input.current?.focus()
       input.current?.setSelectionRange(at + inserted.length, at + inserted.length)
     })
@@ -274,6 +305,7 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
   const steerFirst = canSteer && preferences.busyAction === 'steer'
   function send(alternate = false) {
     if (stop) return act('partners/interrupt')
+    wrote.current = true
     pinned.current = true
     const command = !edit && !files.length && !images.length && !quote && commandOf(text)?.name
     if (command === 'compact') return run('compact', true)
@@ -291,33 +323,40 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
     <Icon name="addCircle" size={16} absoluteStrokeWidth={false} /><span>{t.create}</span>
     <kbd aria-hidden="true">{shortcutLabel(preferences.shortcuts.newChat || (nativeMenuShortcut('KeyN') && 'KeyN'))}</kbd>
   </Button>
-  const nav = document.getElementById('task-create')
+  const nav = preview ? null : document.getElementById('task-create')
+  // The page's own controls are found by ID; a view beside it has none.
+  const own = name => preview ? undefined : name
   // A conversation in which a group's work is done, and the group the user came from to see it.
   const errand = Boolean(chat?.task) && chat.messages.some(row => row.content.kind === 'group-work')
   const from = group && group.chatId === (chat?.task?.id ?? chat?.partner?.id) ? group.id : null
+  const actions = <Actions bare={Boolean(preview)} {...{ view, t, run, call, disabled, notify, dialog, setDialog, onVisit }} live={live || tasks.length > 0} crew={crew && !starting && crewMenu(crew)} />
   return <AvatarCache.Provider value={avatars}>
     {nav && createPortal(newChat, nav)}
     <PortalContainer.Provider value={container}><TooltipProvider>
-    <section ref={setContainer} className="task-page" hidden={!visible} data-compact={!!compact} data-start={starting}
+    {/* Menus and dialogs of a view this small open over the whole app. */}
+    {preview && createPortal(<div ref={setContainer} className="task-page preview-layer" />, document.body)}
+    <section ref={preview ? undefined : setContainer} className="task-page" hidden={!visible} data-compact={!!compact} data-start={starting}
       onDropCapture={event => {
         if (event.nativeEvent.isTrusted && event.dataTransfer.files.length && !locked) commands.current.beginDrop()
       }}
       data-task={chat?.task?.id} data-crew={Boolean(worker || chat?.task && chat.messages.some(row => row.content?.reason === 'partner-change'))} data-partner={chat?.partner?.id} aria-label={t.messages}>
-      <header className="task-heading">
+      {preview ? <PreviewHeading {...{ preview, title, lang }} partner={chat?.partner ?? worker} name={chat?.partner ? '' : worker?.name} waits={Boolean(chat?.interactions.length)} live={live || tasks.length > 0} /> : <header className="task-heading">
         {!starting && <>
           {from && <Tooltip label={strings[lang].group.back}><Button size="icon" variant="ghost" aria-label={strings[lang].group.back} onClick={() => onOpenGroup(from)}><Icon name="chevronLeft" size={16} /></Button></Tooltip>}
           {chat?.partner ? <PartnerAvatar partner={chat.partner} /> : worker ? <CrewBadge partner={worker} /> : compact && <img className="task-avatar" src={avatar} alt="" />}
           <span className="task-title">{title}</span>
+          {chat?.task?.group && <FromGroup name={chat.task.group.name} t={strings[lang].group} />}
           {(live || tasks.length > 0) && <WorkingLamp label={t.replying} />}
         </>}
         {!nav && newChat}
         <span id="connection" data-connected={ready}>{t[view.connection]}</span>
-        <Actions {...{ view, t, run, call, disabled, notify, dialog, setDialog, onVisit }} live={live || tasks.length > 0} crew={crew && !starting && crewMenu(crew)} />
+        {actions}
         {!compact && !workspaceOpen && onVisit && <Tooltip label={t.workspace}><Button id="open-workspace" size="icon" variant="ghost"
           aria-label={t.workspace} disabled={!ready || Boolean(primaryFolder && !workspace)} onClick={() => onVisit('workspace')}><Icon name="panelRight" size={16} absoluteStrokeWidth={false} /></Button></Tooltip>}
-      </header>
+      </header>}
+      {preview && actions}
       <div ref={stage} className="task-stage">
-        <ScrollArea id="messages" ref={scroll} className="task-scroll" aria-label={t.messages} role="log"
+        <ScrollArea id={own('messages')} ref={scroll} className="task-scroll" aria-label={t.messages} role="log"
           onScroll={event => {
             const node = event.currentTarget
             pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight < 80
@@ -340,16 +379,16 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
                 else if (action === 'setup' || action === 'engines') openProviders()
               }} />}
             {interaction ? <PartnerSide>
-              <section id="approval" className="pc-card" aria-label={t.confirm}>
+              <section id={own('approval')} className="pc-card task-approval" aria-label={t.confirm}>
                 <h3 className="pc-card-title">{t.confirm}</h3>
-                <p className="pc-card-text" id="reason">{interaction.reason}</p>
+                <p className="pc-card-text" id={own('reason')}>{interaction.reason}</p>
                 {interaction.toolName && <code className="pc-card-meta">{interaction.toolName}</code>}
                 <div className="pc-card-actions">
-                  <Button id="reject" size="sm" disabled={!ready} onClick={() => answer('reject')}>{t.reject}</Button>
-                  <Button id="allow" size="sm" variant="primary" disabled={!ready} onClick={() => answer('allow')}>{t.allow}</Button>
+                  <Button id={own('reject')} size="sm" disabled={!ready} onClick={() => answer('reject')}>{t.reject}</Button>
+                  <Button id={own('allow')} size="sm" variant="primary" disabled={!ready} onClick={() => answer('allow')}>{t.allow}</Button>
                 </div>
               </section>
-            </PartnerSide> : <aside id="approval" hidden />}
+            </PartnerSide> : !preview && <aside id="approval" hidden />}
             {chat?.interactions.filter(row => row.kind !== 'approval').map(row =>
               <PartnerSide key={row.id}><QuestionCard interaction={row} onAnswer={answer => commands.current.respond(row, answer)} /></PartnerSide>)}
           </div>
@@ -369,7 +408,7 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
           {quote && <div className="pc-composer-chip"><span>{quote.text || t.image}</span>
             <Button size="sm" disabled={locked} onClick={() => modify({ quote: null })}>{t.remove}</Button></div>}
           <div className="task-feedback">
-            <span id="status" role="status">{t[view.status]}</span>
+            <span id={own('status')} role="status">{t[view.status]}</span>
           </div>
           <input hidden type="file" multiple ref={fileInput} onChange={event => {
             run('attach', [...event.target.files])
@@ -393,7 +432,7 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
               dirty={edits && [...edits.values()].flat().includes(workspace.id)} />}
             {crew && <CrewPicker {...crew} disabled={disabled} />}
           </div>}
-          <Composer id="draft" ref={input} value={text} disabled={locked} placeholder={tasks.length > 0 ? t.meanwhile : planning ? plan ? t.toRevise : t.toPlan : errand ? strings[lang].group.demand(name) : t.placeholder(name)} plan={edit ? null : chat?.plan} onPlan={text => run('plan', true, text)}
+          <Composer id={own('draft')} ref={input} value={text} disabled={locked} placeholder={tasks.length > 0 ? t.meanwhile : planning ? plan ? t.toRevise : t.toPlan : errand ? strings[lang].group.demand(name) : t.placeholder(name)} plan={edit ? null : chat?.plan} onPlan={text => run('plan', true, text)}
             token={planning && <PlanToken lang={lang} disabled={locked} onLeave={leavePlan} />} onRemoveToken={leavePlan}
             suggestion={suggestion} onTakeSuggestion={() => { run('save', suggestion); input.current?.focus() }}
             chatId={id} lang={lang} InputComponent={SuggestingInput} onMention={target => setMention({ id: Date.now(), target })} onNotice={notify}
@@ -414,7 +453,7 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
             onChange={value => commands.current.type(value)}
             onPaste={event => { if (event.clipboardData.files.length) { event.preventDefault(); run('attach', [...event.clipboardData.files]) } }}
             mainAction={chat?.partner && !edit && empty && (quick || !live) ? <VoiceButton call {...{ lang, notify, input }} /> : null}
-            sendId={stop ? 'stop' : 'send'} sendLabel={stop ? t.stop : edit?.phase === 'editing' ? t.save : steerFirst ? t.steer : live && !quick ? t.queue : t.send}
+            sendId={own(stop ? 'stop' : 'send')} sendLabel={stop ? t.stop : edit?.phase === 'editing' ? t.save : steerFirst ? t.steer : live && !quick ? t.queue : t.send}
             sendDisabled={!stop && (unknown || empty || (!edit && (paused || engineOff || modelMissing)))}
             onSend={send} expandLabel={t.expand} shrinkLabel={t.shrink}
             attachments={<Attachments {...{ t, files, images }} busy={locked} onChange={modify} draw={image => <StoredImage store={store} chatId={id} image={image} />} />}
@@ -423,7 +462,7 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
               onAttach={() => fileInput.current.click()} plan={chat?.plan} onPlan={on => { run('plan', on); input.current?.focus() }}
               onLinkProject={chat?.partner && (() => setDialog({ action: 'manage', partnerId: id, page: 'environment' }))} />}>
             {chat && <ModelControls key={[id, view.opened, modelsVersion].join(':')} call={window.vora.request}
-              unavailable={phase => <Button id="model-setup" size="sm" variant="ghost" className="task-choice"
+              unavailable={phase => <Button id={own('model-setup')} size="sm" variant="ghost" className="task-choice"
                 disabled={phase === 'loading'} onClick={phase === 'error' ? reloadModels : phase === 'choose' ? choosePartnerModel : openProviders}>
                 {phase === 'loading' ? t.connecting : phase === 'error' ? t.reload : phase === 'choose' ? t.model : t.configure}
               </Button>} picker={!chat.partner} chatId={id} permission={Boolean(chat.partner || chat.task?.project)} onNotice={notify}
@@ -433,7 +472,7 @@ export function Task({ canvas, onContext, edits, lang, openProviders, settingsOp
               engineSwitch={chat.messages.findLast(row => row.role === 'agent_switch')?.id}
               modelChange={[worker?.id, chat.messages.findLast(row => row.content?.kind === 'model-change')?.id].join(':')}
               onSwitchRegistered={({ engine, model }) => notify(t.registered + ' ' + engine + ' · ' + model)} />}
-            {canSteer && <Button id="steer" size="sm" disabled={locked || paused || engineOff || modelMissing} onClick={() => send(true)}>{steerFirst ? t.queue : t.steer}</Button>}
+            {canSteer && <Button id={own('steer')} size="sm" disabled={locked || paused || engineOff || modelMissing} onClick={() => send(true)}>{steerFirst ? t.queue : t.steer}</Button>}
             <VoiceButton {...{ lang, notify, input }} />
           </Composer>
           </div>

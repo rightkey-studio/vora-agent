@@ -6,9 +6,10 @@ import { still } from '../../../packages/ui/motion.mjs'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { timeAgo } from '../time.mjs'
 import { MarkdownText, SentText } from '../conversation/Text.jsx'
+import { usePreviewed } from '../conversation/Preview.jsx'
 import { Attached } from './Attached.jsx'
 import { Face, Small, Words } from './parts.jsx'
-import { namesOf, plain, readersOf } from './state.mjs'
+import { chatOf, namesOf, plain, readersOf } from './state.mjs'
 
 // How long the faces stay after everyone made up their mind.
 const DECIDED_MS = 1300
@@ -69,15 +70,24 @@ export const Mine = memo(function Mine({ message, quoteId, quoted, latest, names
       {text && <Small icon="copy" label={t.copy} onClick={() => act.copy(text)} />}</span><Reads {...{ message, t, act, wait }} /></div></div>
 })
 
-/** The work a message set off: one quiet line that opens the conversation it is done in. */
-function Job({ work, t, act }) {
+/** The work a message set off: one quiet line that opens the conversation it is done in, on the page or beside the group. */
+export function Job({ work, t, act }) {
   const { state, done, total, title, attention } = work
   const held = Boolean(attention?.held)
   const words = held ? t.work.held : state === 'waiting' ? t.waitingFor(act.nameOf(work.waitingFor)) : state === 'running' && total ? `${done}/${total}` : t.work[state]
-  const inside = <><Icon name={state === 'done' ? 'check' : state === 'failed' || held ? 'alert' : 'folder'} size={14} /><span>{title}</span><small>{words}</small></>
+  const verb = work.sessionId && work.sessionId !== work.id ? t.sentToOwnChat : t.sentToNewChat
+  const shown = usePreviewed(chatOf(work))
+  const inside = <><Icon name={state === 'done' ? 'check' : state === 'failed' || held ? 'alert' : 'message'} size={14} absoluteStrokeWidth={false} /><em>{verb}</em><span>{title}</span><small>{words}</small></>
   const tone = state === 'failed' ? 'error' : held ? 'warning' : undefined
   if (!work.sessionId) return <span className="gc-job" data-tone={tone}>{inside}</span>
-  return <button type="button" className="gc-job" data-tone={tone} aria-label={t.openWork(`${title}，${words}`)} onClick={() => act.openWork(work)}>{inside}<Icon name="chevronRight" size={12} /></button>
+  const beside = () => act.openBeside(work), over = () => act.openWindow(work)
+  return <ContextMenu items={[
+    { label: t.enterChat, icon: 'message', onSelect: () => act.openWork(work) },
+    ...(act.roomy ? [{ label: t.openBeside, icon: 'panelRight', onSelect: beside }] : []),
+    { label: t.openWindow, icon: 'pip', onSelect: over },
+  ]}><div className="gc-work" data-shown={shown || undefined}>
+    <button type="button" className="gc-job" data-tone={tone} aria-label={t.openWork(`${verb} ${title}，${words}`)} onClick={() => act.openWork(work)}>{inside}<Icon name="chevronRight" size={12} /></button>
+    <span className="gc-ways">{act.roomy && <Small icon="panelRight" label={t.openBeside} onClick={beside} />}<Small icon="pip" label={t.openWindow} onClick={over} /></span></div></ContextMenu>
 }
 
 /** What a partner said, or the place where it is saying it. */
