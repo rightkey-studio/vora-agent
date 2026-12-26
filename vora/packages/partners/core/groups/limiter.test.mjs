@@ -1,7 +1,7 @@
 // How many requests an engine account gets at once, and how it recovers from a rate limit.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { AccountLimiter, isRateLimited } from './limiter.js'
+import { AccountLimiter } from './limiter.js'
 import { fakeClock, settled } from './test-kit.mjs'
 
 const SECOND = 1000
@@ -114,7 +114,7 @@ test('an engine that tries again itself keeps its place and holds the others bac
   await settled()
   slots.a.limited()
   void ask('b')
-  await clock.advance(5 * MINUTE)
+  await clock.advance(MINUTE)
   assert.deepEqual(order, ['a'])
   slots.a.resumed()
   await settled()
@@ -145,10 +145,73 @@ test('one that waits too long says so once, and one that is stopped leaves the l
   await assert.rejects(limiter.acquire({ account: 'x', signal: controller.signal }), { message: '停' })
 })
 
-test('a rate limit is known by the adapters’ code or by the status', () => {
-  assert.ok(isRateLimited(Object.assign(new Error(''), { code: 'rate-limited' })))
-  assert.ok(isRateLimited(Object.assign(new Error(''), { status: 429 })))
-  assert.ok(isRateLimited(Object.assign(new Error(''), { failure: { status: 429 } })))
-  assert.ok(!isRateLimited(new Error('429')))
-  assert.ok(!isRateLimited(undefined))
+test('a group’s own limit is of the whole group, whatever accounts its members are on', async () => {
+  const limiter = new AccountLimiter({ clock: fakeClock() })
+  const { slots, order, ask } = line(limiter)
+  void ask('a', { account: 'deepseek' })
+  void ask('b', { account: 'codex' })
+  void ask('c', { account: 'gemini' })
+  void ask('d', { account: 'deepseek' })
+  void ask('e', { account: 'codex', priority: 'first' })
+  void ask('other', { account: 'codex', lane: 'another' })
+  await settled()
+  assert.deepEqual(order, ['a', 'b', 'c', 'other'], 'another group on the same account is not held back')
+  slots.c.release()
+  await settled()
+  assert.deepEqual(order.slice(4), ['e'], 'the place goes to the first in the group’s line, on whatever account')
+  slots.a.release()
+  await settled()
+  assert.deepEqual(order.slice(5), ['d'])
+})
+
+test('one that leaves the line, and an account that opens again, let the others of the group go', async () => {
+  const clock = fakeClock()
+  const limiter = new AccountLimiter({ clock })
+  const { slots, order, ask } = line(limiter)
+  void ask('a', { limit: 1, account: 'codex' })
+  await settled()
+  slots.a.limited()
+  slots.a.release()
+  void ask('held', { limit: 1, account: 'codex', since: 0 })
+  void ask('free', { limit: 1, account: 'gemini' })
+  await settled()
+  assert.deepEqual(order, ['a', 'free'], 'an account that is held up does not keep the group’s place')
+  slots.free.release()
+  await clock.advance(MINUTE)
+  assert.deepEqual(order, ['a', 'free', 'held'])
+})
+
+test('an engine that goes on trying loses its place in the end', async () => {
+  const clock = fakeClock()
+  const limiter = new AccountLimiter({ clock })
+  const { slots, order, ask } = line(limiter)
+  void ask('stuck', { limit: 1 })
+  void ask('next', { limit: 1 })
+  await settled()
+  slots.stuck.limited()
+  await clock.advance(MINUTE)
+  assert.deepEqual(order, ['stuck'])
+  await clock.advance(MINUTE)
+  assert.deepEqual([order, limiter.state('deepseek').running], [['stuck', 'next'], 1])
+  slots.stuck.resumed()
+  slots.stuck.release()
+  assert.equal(limiter.state('deepseek').running, 1, 'what it says later changes nothing')
+})
+
+test('the partners’ own chats take no place from the groups, and are not held up for minutes', async () => {
+  const clock = fakeClock()
+  const limiter = new AccountLimiter({ clock })
+  const { slots, order, ask } = line(limiter)
+  for (const name of ['chat1', 'chat2', 'chat3']) void ask(name, { lane: null, limit: undefined })
+  void ask('a')
+  await settled()
+  assert.deepEqual(order, ['chat1', 'chat2', 'chat3', 'a'])
+  slots.a.limited(5 * MINUTE)
+  slots.a.release()
+  void ask('chat4', { lane: null, limit: undefined, atMost: 10 * SECOND })
+  void ask('b')
+  await clock.advance(9 * SECOND)
+  assert.equal(order.length, 4)
+  await clock.advance(SECOND)
+  assert.deepEqual(order.slice(4), ['chat4'])
 })

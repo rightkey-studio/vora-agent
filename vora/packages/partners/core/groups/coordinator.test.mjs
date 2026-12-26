@@ -3,6 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PartnerFeed } from '../engine/feed.js'
+import { PartnerError } from '../partners/errors.js'
 import { CHAIN_MAX } from './coordinator.js'
 import { markedMessages } from './context.js'
 import { settled } from './test-kit.mjs'
@@ -294,6 +295,32 @@ test('partners on another account are not held up', async t => {
   assert.deepEqual(talk.reads(asked), { 林一: 'later', 方齐: 'done' })
 })
 
+test('at most three answer at once in a group whose partners are on several accounts', async t => {
+  const talk = room(t)
+  for (const name of ['小满', '方齐', '苏可颂']) talk.script.accounts[talk.people[name]] = 'codex'
+  talk.script.hold = true
+  await talk.say('@林一 @周明澈 @小满 @方齐 @苏可颂 都说说')
+  assert.equal(talk.script.replies.length, 3)
+  talk.script.replies[0].say('说完了')
+  await settled()
+  assert.equal(talk.script.replies.length, 4)
+})
+
+test('a partner whose quota is gone has not answered, says so, and is not asked again', async t => {
+  const talk = room(t)
+  let quota = 'You have hit your usage limit.'
+  talk.script.speak = () => { throw Object.assign(new Error(quota), { code: 'codex-usage-limit-exceeded', engine: 'codex' }) }
+  const asked = await talk.say('@林一 看一下')
+  await talk.clock.advance(30 * MINUTE)
+  assert.deepEqual([talk.read(asked, '林一').state, talk.read(asked, '林一').reason, spoken(talk, '林一').length], ['failed', 'ChatGPT 额度已用完', 1])
+  quota += ` Try again at ${new Date(talk.clock.now() + 3 * MINUTE).toLocaleTimeString('en-US')}`
+  const again = await talk.say('@林一 再看')
+  assert.equal(talk.reads(again).林一, 'later', 'back within minutes, it is waited for')
+  talk.script.speak = () => ({ text: '看了' })
+  await talk.clock.advance(4 * MINUTE)
+  assert.equal(talk.lines().at(-1), '林一：看了')
+})
+
 test('one that waits in line too long is shown to answer later, and then does', async t => {
   const talk = room(t, { maxSpeakers: 1 })
   talk.script.hold = true
@@ -323,9 +350,9 @@ test('an engine that waits out the limit itself is not taken for dead', async t 
 
 test('a model that fails twice, or says nothing for too long, has not answered; the next message is answered again', async t => {
   const talk = room(t)
-  talk.script.speak = () => { throw new Error('连接断开') }
+  talk.script.speak = () => { throw Object.assign(new Error('stream disconnected before completion'), { code: 'codex-error' }) }
   const asked = await talk.say('@林一 看一下')
-  assert.deepEqual([talk.read(asked, '林一').state, talk.read(asked, '林一').reason, spoken(talk, '林一').length], ['failed', '连接断开', 2])
+  assert.deepEqual([talk.read(asked, '林一').state, talk.read(asked, '林一').reason, spoken(talk, '林一').length], ['failed', '这一轮没有完成', 2], 'and nobody reads the engine’s own words')
   talk.script.hold = true
   const again = await talk.say('@林一 再看')
   await talk.clock.advance(80_000)
@@ -392,10 +419,39 @@ test('work stopped by the user is not reported; work that could not start is', a
   talk.coordinator.workEnded(talk.store.work(talk.group.id)[0].id, { outcome: 'stopped' })
   await settled()
   assert.equal(talk.lines().length, 2)
-  talk.script.start = async () => { throw new Error('项目文件夹不在了') }
+  talk.script.start = async () => { throw new PartnerError('invalid-project', '项目文件夹不在了') }
   await talk.say('@小满 再做')
   assert.equal(talk.lines().at(-1), '小满：「活」没有做成：项目文件夹不在了')
   assert.equal(talk.store.work(talk.group.id)[1].state, 'failed')
+})
+
+test('work that waits for somebody who leaves or is deleted ends, and whoever does it says so', async t => {
+  const talk = room(t)
+  talk.script.speak = request => (request.kind === 'answer' && ['小满', '周明澈'].includes(talk.nameOf(request.partnerId)) ? { text: '我去做', work: { title: '活', brief: '' } } : { text: '' })
+  for (const [name, waitsFor] of [['小满', '林一'], ['周明澈', '方齐']]) {
+    await talk.say(`@${name} 做一下`)
+    talk.coordinator.workWaiting(talk.store.work(talk.group.id).at(-1).id, { forId: talk.people[waitsFor], text: '要用例' })
+    await settled()
+  }
+  talk.coordinator.update(talk.group.id, { members: ['小满', '周明澈', '方齐'].map(name => talk.people[name]) })
+  await settled()
+  assert.equal(talk.lines().at(-1), '小满：「活」没有做成：要等的「林一」已经不在群里了')
+  talk.registry.delete(talk.people.方齐)
+  talk.coordinator.partnerChanged(talk.people.方齐)
+  await settled()
+  assert.equal(talk.lines().at(-1), '周明澈：「活」没有做成：要等的「方齐」已经不在群里了')
+  assert.deepEqual(talk.store.work(talk.group.id).map(work => [work.state, work.waitingFor]), [['failed', null], ['failed', null]])
+})
+
+test('work of a partner that leaves while it waits is over', async t => {
+  const talk = room(t)
+  talk.script.speak = request => (request.kind === 'answer' ? { text: '我去做', work: { title: '活', brief: '' } } : { text: '' })
+  await talk.say('@小满 做一下')
+  talk.coordinator.workWaiting(talk.store.work(talk.group.id)[0].id, { forId: talk.people.林一 })
+  await settled()
+  talk.coordinator.update(talk.group.id, { members: [talk.people.林一, talk.people.方齐] })
+  await settled()
+  assert.equal(talk.store.work(talk.group.id)[0].state, 'stopped')
 })
 
 test('work that ends before its start is confirmed keeps its end and its session', async t => {

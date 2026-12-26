@@ -49,8 +49,8 @@
  * The partners' quick models, each in a session of its own per group.
  * @typedef {object} GroupVoice
  * @property {(partnerId: string) => string} account - the engine account its quick model runs on; requests are counted by it.
- * @property {(request: SpeakRequest) => Promise<Draft | null>} speak - throws `EngineError('rate-limited')`, with `retryAfterMs` when known, when the account's
- *   limit ended the request; it is then asked again later. Nothing it does before resolving may be visible to anybody.
+ * @property {(request: SpeakRequest) => Promise<Draft | null>} speak - a failure keeps the engine's code and names the `engine` (engine/failure.js): one of the
+ *   account's rate limit is asked again later, one of its quota is not. Nothing it does before resolving may be visible to anybody.
  */
 
 /**
@@ -58,7 +58,7 @@
  * @typedef {object} GroupJudge
  * @property {(groupId: string) => string} account
  * @property {(request: { groupId: string, system: string, prompt: string, maxTokens: number, signal: AbortSignal }) => Promise<string>} complete - as
- *   `Engine.completeText`; `rate-limited` as in GroupVoice.
+ *   `Engine.completeText`; failures as in GroupVoice.
  */
 
 /**

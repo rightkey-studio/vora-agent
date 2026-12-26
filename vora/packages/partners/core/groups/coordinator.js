@@ -9,6 +9,7 @@
 // answering says nothing, and after a restart everything unsettled is taken up
 // from the last step that was finished. What a partner said, the end of its
 // reads, the work it begins and whom it wakes are written together.
+import { failureOf } from '../engine/failure.js'
 import { shortened } from '../engine/suggestion.js'
 import { DEFAULT_SOUL } from '../partners/home.js'
 import { PartnerError } from '../partners/errors.js'
@@ -17,7 +18,7 @@ import { mentionsIn } from './content.js'
 import { sourcedInput } from './context.js'
 import { assertGroupPorts } from './interface.js'
 import { judge, recheck, speakers } from './judge.js'
-import { AccountLimiter, isRateLimited, systemClock } from './limiter.js'
+import { AccountLimiter, systemClock } from './limiter.js'
 import { readable, whoReadsNow } from './reading.js'
 
 // Without a word of the user's, this many messages on one another's say end in asking the user.
@@ -163,6 +164,7 @@ export class GroupCoordinator {
     this.assertOpen()
     const group = this.store.update(groupId, changes)
     this.release(group)
+    this.endWaits(group)
     this.groupChanged(groupId)
     this.look(groupId)
     this.wake(groupId)
@@ -184,6 +186,7 @@ export class GroupCoordinator {
       const group = this.store.get(groupId)
       this.release(group)
       this.settleResting(group)
+      this.endWaits(group)
       this.groupChanged(groupId)
       this.look(groupId)
       this.wake(groupId)
@@ -240,6 +243,7 @@ export class GroupCoordinator {
         for (const read of this.store.reads(id, ['thinking', 'typing', 'later'])) this.store.moveRead(read.messageId, read.partnerId, [read.state], { state: read.state === 'thinking' ? 'unread' : 'chosen' })
       })
       this.settleResting(this.store.get(id))
+      this.endWaits(this.store.get(id))
       for (const work of this.store.work(id, { states: ['pending'] })) this.launch(work)
       for (const work of this.store.work(id, { states: ['running'] })) this.catchUp(work)
       this.look(id)
@@ -254,7 +258,7 @@ export class GroupCoordinator {
       if (status === null) this.workEnded(work.id, { outcome: 'stopped' })
       else if (status.state === 'running') this.workProgress(work.id, status)
       else if (status.state === 'waiting' && this.canWaitFor(work, status.forId)) this.workWaiting(work.id, status)
-      else if (status.state === 'waiting') this.workEnded(work.id, { outcome: 'failed', text: '要等的伙伴不在群里' })
+      else if (status.state === 'waiting') this.workEnded(work.id, { outcome: 'failed', text: this.goneText(work.groupId, status.forId) })
       else this.workEnded(work.id, { ...status, outcome: status.state })
     } catch (error) { if (!this.closed) this.report(error, '查看群聊工作的进度失败') }
   }
@@ -294,6 +298,20 @@ export class GroupCoordinator {
   // A paused partner answers nothing it had not answered yet.
   settleResting(group) {
     for (const { id } of group.members.filter(member => member.resting)) for (const read of this.store.reads(group.id, OPEN_READS, id)) this.move(group.id, [read], { state: 'passed', reason: REASONS.resting })
+  }
+
+  // Work that waits for somebody who is no longer in the group would wait for ever: whoever does it tells the group. Whoever left cannot tell it anything.
+  endWaits(group) {
+    const present = new Set(group.members.map(member => member.id))
+    for (const work of this.store.work(group.id, { states: ['waiting'] })) {
+      if (!present.has(work.partnerId)) this.workEnded(work.id, { outcome: 'stopped' })
+      else if (!present.has(work.waitingFor)) this.workEnded(work.id, { outcome: 'failed', text: this.goneText(group.id, work.waitingFor) })
+    }
+  }
+
+  goneText(groupId, partnerId) {
+    const { name } = this.store.authors(groupId).find(author => author.id === partnerId) ?? {}
+    return name ? `要等的「${name}」已经不在群里了` : '要等的伙伴不在群里'
   }
 
   /** Moves the reads that are still where `reads` has them open, and says so. */
@@ -376,7 +394,8 @@ export class GroupCoordinator {
           if (text === null) throw new PartnerError('judge-timeout', '判断模型没有及时回应')
           return text
         } catch (error) {
-          if (isRateLimited(error)) slot.limited(error.retryAfterMs)
+          const { waits, retryAfterMs } = failureOf(error, this.clock.now())
+          if (waits) slot.limited(retryAfterMs)
           throw error
         } finally { slot.release() }
       },
@@ -485,14 +504,15 @@ export class GroupCoordinator {
         return { ...draft, turn }
       } catch (error) {
         if (signal.aborted || !this.store.exists(groupId)) return null
-        if (isRateLimited(error)) {
-          slot?.limited(error.retryAfterMs)
+        const { waits, retryAfterMs, final } = failureOf(error, this.clock.now())
+        if (waits) {
+          slot?.limited(retryAfterMs)
           show('later')
           continue
         }
         failures += 1
         this.report(error, '群聊的回复失败')
-        if (failures < TRIES) continue
+        if (!final && failures < TRIES) continue
         this.giveUp(groupId, partnerId, talk, turn, error)
         return null
       } finally { slot?.release() }
@@ -529,7 +549,7 @@ export class GroupCoordinator {
   giveUp(groupId, partnerId, talk, turn, error) {
     if (!this.store.exists(groupId)) return
     if (turn.kind === 'answer') {
-      this.move(groupId, turn.reads, { state: 'failed', reason: error.message }, DECIDED)
+      this.move(groupId, turn.reads, { state: 'failed', reason: failureOf(error, this.clock.now()).words }, DECIDED)
       return
     }
     this.showReport(groupId, partnerId, talk, null)
@@ -666,7 +686,7 @@ export class GroupCoordinator {
     } catch (error) {
       if (this.closed || !this.store.exists(groupId)) return
       this.report(error, '群聊交办的工作没有开始')
-      this.workEnded(workId, { outcome: 'failed', text: error.message })
+      this.workEnded(workId, { outcome: 'failed', text: failureOf(error, this.clock.now()).words })
     }
   }
 

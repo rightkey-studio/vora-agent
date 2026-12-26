@@ -46,7 +46,7 @@ const toWork = row => ({
  * @property {'all' | 'mentioned' | 'one'} answers - who answers a message that names nobody.
  * @property {string | null} answererId - with `one`: who.
  * @property {number} waitMinutes - how long a busy member may leave messages unread: 0, 1, 2 or 5.
- * @property {number} maxSpeakers - how many answer at the same time on one engine account.
+ * @property {number} maxSpeakers - how many of its members answer at the same time, whatever engines they are on.
  * @property {string | null} projectId - where the work handed out here is done by default; null as well while the project is archived.
  * @property {'asking' | 'stopped' | null} halt - `asking`: the partners talked long enough among themselves and wait for the user to say whether
  *   to go on; `stopped`: the user said no, and they wait for a word of the user's.
