@@ -369,7 +369,6 @@ test('what a task leaves out of the words is told before them, and no material p
 
 test('an App sends something in once', async t => {
   const { board, rpc } = await setup(t)
-  assert.equal(board.capture.version, 3)
   const first = board.capture.submit({ title: '', text: '标题行\n正文', links: [], key: 'social:1' })
   assert.deepEqual([first.title, first.created], ['标题行', true])
   assert.deepEqual(board.capture.submit({ title: '换个标题', key: 'social:1' }), { id: first.id, title: '标题行', created: false })

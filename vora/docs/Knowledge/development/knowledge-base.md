@@ -3668,3 +3668,11 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 根因：推导时先看「有没有会话、有没有执行记录」，再看「交付过没有」。前两样会跟着群和会话一起删，交付时间和结果写在任务自己身上，还在。
 - 规则：写推导表时，每一种依据都补一行「它被删了算什么」，并各测一次：删群、删伙伴、删会话、重启。写在任务自己身上的事实（交付、关闭）先于从别处查来的。默认落在「正在执行」的分支要能说出是谁在做，说不出就是中断，否则停下以后会一直显示在做。
 - 回归验证：`packages/partners/core/board/board.test.mjs` 的「a group, a partner or a conversation goes」「a team is at it while somebody reads」和「in a project it gets a conversation of its own」。
+
+## KB-384：共用菜单放进自带应用的弹窗，要先看两边是不是同一套层级
+
+- 适用：`packages/app-content/ui/`，以及任何从 DSH 插件迁过来、自己声明层级令牌的页面。
+- 症状：点「转入任务」没有反应。菜单其实打开了，压在作品弹窗下面，看不见也点不到；单元测试和构建都通过。
+- 根因：内容运营的弹窗层级还是嵌在 DSH 页面里时的 1000 多，共用菜单用的是 DESIGN.md §5.3 的 70。
+- 规则：自带应用的层级令牌一律指到 `--vora-z-scrim`、`--vora-z-modal`、`--vora-z-float`，不写数字，也不为某一个菜单单独抬高。在弹窗里新放一个共用控件后，用构建出来的客户端真点一次。
+- 回归验证：`packages/app-content/app-content.test.mjs` 的「the dialogs of content take the layers every App shares」。

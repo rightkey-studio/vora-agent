@@ -9,7 +9,7 @@ import { createMediaStreams } from '../media.mjs'
  * @param {{
  *   pluginsRoot?: string,
  *   nativeDir?: string,
- *   workbenchCapture?: { version: number, submit: (payload: object) => Promise<unknown> } | null,
+ *   boardCapture?: { submit: (thing: object) => unknown } | null,
  *   downloads?: string,
  *   reveal?: (path: string) => Promise<void>,
  *   capabilities?: ReturnType<typeof import('../app-capabilities.mjs').createAppCapabilities> | null,
@@ -17,9 +17,9 @@ import { createMediaStreams } from '../media.mjs'
  * }} [options]
  * @returns {Function & { app: ReturnType<typeof createContentApp>, close: () => Promise<void> }}
  */
-export function createContent({ pluginsRoot, nativeDir, workbenchCapture = null, downloads, reveal, capabilities = null, app: providedApp } = {}) {
+export function createContent({ pluginsRoot, nativeDir, boardCapture = null, downloads, reveal, capabilities = null, app: providedApp } = {}) {
   const ownsApp = !providedApp
-  const app = providedApp ?? createContentApp({ pluginsRoot, nativeDir, workbenchCapture, downloads, reveal, capabilities })
+  const app = providedApp ?? createContentApp({ pluginsRoot, nativeDir, boardCapture, downloads, reveal, capabilities })
   const media = createMediaStreams(app, 'content')
   async function request(operation, payload, signal = new AbortController().signal) {
     signal.throwIfAborted()

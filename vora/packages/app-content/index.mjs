@@ -38,15 +38,14 @@ export function createContentRpcHandler(library, parse) {
   }
 }
 
-// Where a delivered work goes: the old workbench takes the library's payload as it is (v2); the task board
-// (v3, packages/partners/core/board/capture.js) takes a title, text and links, and knows no spaces.
-function captureWith(capture) {
-  if (capture?.version === 2) return payload => capture.submit(payload)
-  if (capture?.version !== 3) return null
-  return ({ contentBlocks, contextText = '', idempotencyKey }) => {
-    const texts = contentBlocks.filter(block => block.type === 'text').map(block => block.text)
-    const title = texts.join('\n').split('\n').find(line => line.trim()) ?? ''
-    return capture.submit({ title, text: [...texts, contextText].filter(Boolean).join('\n\n'), links: contentBlocks.filter(block => block.type === 'url').map(block => block.url), ...(idempotencyKey ? { key: idempotencyKey } : {}) })
+// Hands a work the user picked to the task board; a project that was deleted meanwhile is said, not hidden behind a general failure.
+function submitTo(capture) {
+  return thing => {
+    try { return capture.submit(thing) }
+    catch (error) {
+      if (error.code === 'not-found') throw new SocialError('not-found', '这个项目已经不在了，请重新选择')
+      throw error
+    }
   }
 }
 
@@ -55,7 +54,7 @@ function captureWith(capture) {
  * @param {{
  *   pluginsRoot?: string,
  *   nativeDir?: string,
- *   workbenchCapture?: { version: number, submit: (payload: object) => unknown } | null,
+ *   boardCapture?: Pick<import('../partners/core/board/capture.js').BoardCapture, 'submit'> | null,
  *   downloads?: string,
  *   reveal?: (path: string) => Promise<void>,
  *   library?: SocialLibrary,
@@ -74,7 +73,7 @@ function captureWith(capture) {
 export function createContentApp({
   pluginsRoot,
   nativeDir,
-  workbenchCapture = null,
+  boardCapture = null,
   downloads,
   reveal,
   library: injectedLibrary,
@@ -82,7 +81,7 @@ export function createContentApp({
   capabilities = null,
 } = {}) {
   const root = injectedLibrary?.root ?? ensureContentRoot(resolvePluginsRoot(pluginsRoot))
-  const submitCapture = captureWith(workbenchCapture)
+  const submitCapture = boardCapture && submitTo(boardCapture)
   const library = injectedLibrary ?? new SocialLibrary({ root, nativeDir, submitCapture })
   if (injectedLibrary && submitCapture) library.submitCapture = submitCapture
   const parse = injectedParse ?? new ParseService({ root, nativeDir, ...(downloads ? { downloads } : {}), ...(reveal ? { reveal } : {}) })

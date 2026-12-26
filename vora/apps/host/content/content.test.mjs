@@ -23,7 +23,7 @@ test('Content requests reject arbitrary URLs, paths, commands and export names',
   assert(!contentOperations['content/social/works']({ platform: 'douyin', scope: 'folder' }))
 })
 
-test('Built-in Content App serves library, link parser, in-process media, downloads and workbench capture without loopback HTTP', async t => {
+test('Built-in Content App serves library, link parser, in-process media, downloads and delivery to the task board without loopback HTTP', async t => {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'vora-content-test-')))
   const env = { DSH_HOME: root, DSH_PLUGINS_HOME: root, HOME: root, USERPROFILE: root }
   const before = { ...process.env }
@@ -32,13 +32,13 @@ test('Built-in Content App serves library, link parser, in-process media, downlo
   let parser
   let content
   let contentApp
-  let workbenchApp
+  let partners
   t.after(async () => {
     try {
       browser?.dispose()
       parser?.dispose()
       await content?.close()
-      await Promise.all([contentApp?.close(), workbenchApp?.close()])
+      await Promise.all([contentApp?.close(), partners?.close()])
     } finally {
       for (const key of Object.keys(env)) {
         if (Object.hasOwn(before, key)) process.env[key] = before[key]
@@ -51,9 +51,10 @@ test('Built-in Content App serves library, link parser, in-process media, downlo
   const { createContentApp, SocialLibrary, ParseService, detectLinks } = await import('../../../packages/app-content/index.mjs')
   const { SocialBrowserState } = await import('../../../packages/app-content/social-state.mjs')
   const { ParseStore, mediaUrl } = await import('../../../packages/app-content/parse-state.mjs')
-  const { createWorkbenchApp } = await import('../../../packages/app-workbench/index.mjs')
-  workbenchApp = createWorkbenchApp({ pluginsRoot: root })
-  const { space } = workbenchApp.workbench.createSpace({ key: 'DEMO', name: '演练空间' }, { kind: 'human', ref: 'ui' })
+  const { open } = await import('../../../packages/partners/core/board/board-kit.mjs')
+  // Closed above, before the directory goes.
+  partners = open({ after() {} }, join(root, 'partners'))
+  const project = partners.registry.createProject({ name: '露营专题' })
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1cAAAAASUVORK5CYII=', 'base64')
   const work = { aweme_id: '123', desc: '作品', author: { nickname: '作者' }, video: {
     cover: { url_list: ['https://p3.douyinpic.com/example.png'] }, play_addr: { url_list: ['https://v.douyinvod.com/example.mp4'] },
@@ -110,7 +111,7 @@ test('Built-in Content App serves library, link parser, in-process media, downlo
   contentApp = createContentApp({
     library,
     parse,
-    workbenchCapture: workbenchApp.capture,
+    boardCapture: partners.board.capture,
   })
   content = createContent({ app: contentApp })
   browser = new SocialBrowserState(call, () => {})
@@ -144,11 +145,14 @@ test('Built-in Content App serves library, link parser, in-process media, downlo
     assert.deepEqual(Buffer.from(await (await media(items[0].cover)).arrayBuffer()), png)
   }
   assert.equal(fetchCount, 1, 'second cover read hits in-process MediaImageCache')
-  const payload = { platform: 'douyin', id: work.aweme_id, spaceId: space.id }
+  const payload = { platform: 'douyin', id: work.aweme_id, projectId: project.id }
   const first = await call('social/capture', payload)
-  assert.equal((await call('social/capture', payload)).item.id, first.item.id)
-  const result = await workbenchApp.dispatch('space/get', { spaceId: space.id }, new AbortController().signal)
-  assert.deepEqual(result.value.items.map(item => item.id), [first.item.id])
+  assert.equal((await call('social/capture', payload)).id, first.id)
+  partners.tasks.delete(first.id)
+  await assert.rejects(call('social/capture', { ...payload, projectId: 'gone' }), /这个项目已经不在了/)
+  assert.equal((await call('social/capture', { platform: 'douyin', id: work.aweme_id })).created, true, 'no project is needed')
+  const { tasks } = await partners.rpc('board/list', {})
+  assert.deepEqual(tasks.map(task => [task.title, task.projectId, task.column, task.source.links]), [['作品', null, 'todo', ['https://www.douyin.com/video/123']]])
   await browser.control('disconnect')
   assert.equal(browser.source.status.state, 'disconnected')
   await parser.submit('https://v.douyin.com/a https://xhslink.com/b https://b23.tv/c https://www.tiktok.com/d')

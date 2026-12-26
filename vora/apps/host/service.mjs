@@ -9,7 +9,6 @@ import { createAppCapabilities } from './app-capabilities.mjs'
 import { createContent } from './content/index.mjs'
 import { createConnectors } from './connectors/index.mjs'
 import { loadMcp } from './connectors/connection.mjs'
-import { createWorkbench } from './workbench/index.mjs'
 import { createWinAigc } from './win-aigc/index.mjs'
 import { createSkillMap } from './skill-map/index.mjs'
 import { createRequire } from 'node:module'
@@ -47,8 +46,7 @@ export async function createService({ ctx, home, runtime, emit = () => {}, onInt
   const plugins = createPlugins({ ctx, home, runtime, partners })
   const execution = createExecution({ctx, home, runtime})
   const capabilities = createAppCapabilities(partners)
-  const workbench = createWorkbench({ pluginsRoot, capabilities })
-  const content = createContent({ pluginsRoot, workbenchCapture: workbench.capture, capabilities })
+  const content = createContent({ pluginsRoot, boardCapture: partners.groups.board.capture, capabilities })
   const winAigc = createWinAigc({ pluginsRoot, capabilities })
   const skillMap = createSkillMap({ pluginsRoot, capabilities })
   const rpc = createPartnerRpc(partners)
@@ -213,7 +211,6 @@ export async function createService({ ctx, home, runtime, emit = () => {}, onInt
     if (operation.startsWith('execution/')) return execution(operation, payload, signal)
     if (operation.startsWith('connectors/')) return connectors.request(operation, payload)
     if (operation.startsWith('content/')) return content(operation, payload, signal)
-    if (operation.startsWith('workbench/')) return workbench(operation, payload, signal)
     if (operation.startsWith('win-aigc/')) return winAigc(operation, payload, signal)
     if (operation.startsWith('skill-map/')) return skillMap(operation, payload, signal)
     const owner = chatId ?? payload.sessionId
@@ -328,12 +325,10 @@ export async function createService({ ctx, home, runtime, emit = () => {}, onInt
       for (const unsubscribe of subscriptions.values()) unsubscribe()
       await Promise.allSettled([...pending])
       try { await Promise.all([content.close(), winAigc.close(), Promise.resolve().then(() => skillMap.close())]) } finally {
-        try { await workbench.close() } finally {
-          try { await automation.close() } finally {
-            try { await terminal.close() } finally {
-              try { await partners.close() } finally {
-                try { await connectors.close() } finally { state.close() }
-              }
+        try { await automation.close() } finally {
+          try { await terminal.close() } finally {
+            try { await partners.close() } finally {
+              try { await connectors.close() } finally { state.close() }
             }
           }
         }
