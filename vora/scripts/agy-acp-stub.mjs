@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -57,8 +58,10 @@ const approve = async (session, call) => {
 }
 const command = (line, extra = {}) => callOf('run_command', { CommandLine: line, ...extra }, { kind: 'execute', title: line })
 const ran = (output, code = 0) => ({ rawOutput: { output: `Command exited with code ${code}.\n\nCommand output:\n${output}\r\n`, exit_code: code } })
-async function run(session, line, extra) {
+// `agent`: the sub-agent whose command it is.
+async function run(session, line, extra, agent = null) {
   const call = command(line, extra)
+  if (agent) call.toolCallId = `${agent}:${call.toolCallId}`
   begin(session, call)
   if (!await approve(session, call)) { end(session, call, { status: 'failed', content: [{ type: 'content', content: { type: 'text', text: 'User denied' } }] }); return false }
   end(session, call, ran(line))
@@ -138,7 +141,56 @@ async function work(session, words, turn) {
       say(session, `画好了：[red.png](${pathToFileURL(path)})，不是 [别处](file:///etc/x.png)`)
       return
     }
+    // The prompt returns once they are done. Which call sent one off, and what it reports, are only in the messages kept on disk.
+    case 'sub-agents': {
+      const message = (to, from, content, tool, at) => {
+        const dir = join(dataDir, 'brain', to, '.system_generated', 'messages')
+        mkdirSync(dir, { recursive: true })
+        writeFileSync(join(dir, `${randomUUID()}.json`), JSON.stringify({ recipient: to, sender: from, timestamp: new Date(at ?? Date.now()).toISOString(), content, sourceMetadata: { tool: { conversationId: from, toolCall: tool } } }))
+        writeFileSync(join(dir, 'read.json'), '{}')
+      }
+      const delegate = (Role, Prompt, sender = null) => {
+        const id = randomUUID()
+        const plain = callOf('invoke_subagent', { ...(Role ? { Role } : {}), Prompt, TypeName: 'self' })
+        const call = sender ? { ...plain, toolCallId: `${sender}:${plain.toolCallId}` } : plain
+        begin(session, call)
+        message(id, sender ?? session.id, Prompt, { id: plain.toolCallId, name: 'invoke_subagent' })
+        end(session, call)
+        return id
+      }
+      const work = (id, line) => run(session, line, {}, id)
+      const slow = words.includes('慢慢')
+      const first = delegate('查日期', '运行 date')
+      const second = delegate('数文件', '数一数')
+      say(session, '派出去了。')
+      // The later one works first: only its messages tell whose call it is.
+      await work(second, slow ? 'sleep 60' : 'ls')
+      if (turn.cancelled) return
+      const inner = delegate('复核', '再数一次', second)
+      await work(inner, 'ls -a')
+      message(second, inner, '没错', { id: 'x', name: 'send_message' })
+      message(session.id, second, '三个', { id: 'x', name: 'send_message' })
+      session.step++
+      say(session, '一个好了。')
+      await work(first, 'date')
+      message(session.id, first, '今天', { id: 'x', name: 'send_message' })
+      message(session.id, first, '补充：周六', { id: 'x', name: 'send_message' }, Date.now() + 5)
+      session.step++
+      say(session, '都好了。')
+      return
+    }
     case 'tool': { await partnerTool(session, 'memory_write', { type: 'user', name: 'hx-tea', title: 'hx-爱喝茶', description: '口味', body: '用户爱喝乌龙茶。' }); say(session, '记住了。'); return }
+    case 'plan': {
+      const path = join(dataDir, 'brain', session.id, 'implementation_plan.md')
+      const Content = `# 加英文问候\n\n加一个函数。\n\n1. 改 greet.js（${words.split('\n').at(-1)}）\n`
+      const call = callOf('write_file', { Path: path, Content, ArtifactMetadata: { RequestFeedback: true, UserFacing: true, Summary: '计划' } }, { kind: 'edit' })
+      begin(session, call)
+      mkdirSync(dirname(path), { recursive: true })
+      writeFileSync(path, Content)
+      end(session, call)
+      say(session, '计划写好了。')
+      return
+    }
     case 'exit': process.exit(3)
     // eslint-disable-next-line no-fallthrough -- process.exit does not return
     case 'quota': throw { code: -32603, message: 'RESOURCE_EXHAUSTED (code 429): You have exhausted your quota on this model.' }

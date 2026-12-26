@@ -21,7 +21,7 @@ export function scriptedEngine() {
   const handles = []
   const engine = {
     id: 'hx-scripted',
-    capabilities: { steer: false, imageInput: true, nativeCompaction: false, nativeSubagents: false, mcp: false },
+    capabilities: { steer: false, imageInput: true, nativeCompaction: false, nativeSubagents: false, mcp: false, plan: false },
     handles,
     async start(spec) {
       const handle = {

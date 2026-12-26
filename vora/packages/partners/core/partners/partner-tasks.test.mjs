@@ -18,7 +18,7 @@ function scriptedEngine(id) {
   const started = []
   const engine = {
     id, hold: false,
-    capabilities: { steer: false, imageInput: false, nativeCompaction: false, nativeSubagents: false, mcp: false },
+    capabilities: { steer: false, imageInput: false, nativeCompaction: false, nativeSubagents: false, mcp: false, plan: false },
     async catalog() { return { sources: [{ id, models: [{ id: 'm1', name: 'M1' }, { id: 'm2', name: 'M2' }] }], fallback: { provider: id, model: 'm1' }, failures: [] } },
     async describeModel() { return { efforts: [] } },
     async completeText() { return 'ok' },

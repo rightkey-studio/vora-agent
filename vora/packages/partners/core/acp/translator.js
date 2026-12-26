@@ -51,8 +51,11 @@ export class AcpTranslator extends ProgramTranslator {
     this.calls.set(id, call)
     if (!settled) return
     this.calls.delete(id)
-    this.resultRow(id, this.resultOf(call))
+    this.settled(id, call)
   }
+
+  /** A call returned; one that sent off a sub-agent has its result when that one is done (sub-agents.js). */
+  settled(id, call) { this.resultRow(id, this.resultOf(call)) }
 
   dropCall(id) {
     const { shown } = this.calls.get(id)

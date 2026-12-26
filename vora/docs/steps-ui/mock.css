@@ -1,0 +1,48 @@
+/* Review frame, then the parts this proposal adds. */
+.mock-review { flex-wrap:wrap; gap:8px 16px }
+.mock-acts { display:flex; gap:6px }
+.mock-window { width:100%; justify-self:center }
+.mock-window[data-size=narrow] { width:460px }
+.mock-window .app-shell, .mock-area, .mock-main { height:100%; min-height:0 }
+.mock-main { grid-template-columns:minmax(0,1fr) }
+.mock-area { min-width:0 }
+.mock-main .task-page { height:auto }
+.is-collapsed .mock-main { padding-left:8px }
+.is-collapsed .mock-band { padding-left:72px }
+.mock-band h1 { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.content-band.mock-band > .vora-lamp { padding:0; background:none }
+.st-gap { flex:1 }
+
+/* Status glyphs are the shared ones of the 任务 plugin; here they read the client's own colours. */
+.wb-glyph { --wb-t2:var(--vora-muted); --wb-t3:var(--vora-faint); --wb-accent:var(--vora-ink); --wb-on-accent:var(--vora-surface); display:block; flex:none; overflow:visible }
+.wb-glyph-ring { fill:none; stroke:var(--wb-t3); stroke-width:1.5 }
+.wb-glyph-fill { fill:var(--wb-t2) }
+.wb-glyph-check { fill:none; stroke:var(--wb-on-accent); stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round }
+/* A finished step is muted, not ink as in 任务: a column of solid discs would outshine the current step. */
+[data-state-glyph=doing] .wb-glyph-ring { stroke:var(--wb-accent) }
+[data-state-glyph=doing] .wb-glyph-fill { fill:var(--wb-accent) }
+[data-state-glyph=dropped] .wb-glyph-fill { fill:var(--wb-t3) }
+
+.st-dock { animation:st-rise var(--vora-panel-in) }
+@keyframes st-rise { from { opacity:0; transform:translateY(12px) } }
+.st-inline { align-self:stretch }
+.pc-queue.st-panel { gap:0; padding:4px 12px; animation:none }
+.st-head { display:flex; align-items:center; gap:8px; width:100%; min-width:0; min-height:32px; padding:0; border:0; background:none; color:var(--vora-muted); text-align:left; transition:color var(--vora-duration-feedback) }
+.st-head:hover { color:var(--vora-ink) }
+.st-now { display:flex; flex:1; align-items:center; gap:8px; min-width:0; animation:st-next var(--vora-panel-in) }
+@keyframes st-next { from { opacity:0; transform:translateY(6px) } }
+.st-now > .pc-queue-text { flex:0 1 auto; color:var(--vora-ink) }
+.st-now small { flex:none; font-size:var(--vora-caption) }
+.st-now i { margin-right:6px; color:var(--vora-muted); font-style:normal }
+[data-halted] .st-now > .pc-queue-text { color:var(--vora-muted) }
+.st-count { flex:none; font-size:var(--vora-caption); font-variant-numeric:tabular-nums }
+
+.st-rows { position:relative; max-height:min(238px,32vh); margin:0; padding:0 0 4px; overflow-y:auto; overscroll-behavior:contain; list-style:none; animation:pc-reveal var(--pc-base) var(--pc-ease-out) }
+.st-rows > li { display:flex; gap:8px; padding:4px 0; color:var(--vora-muted); font-size:var(--vora-text); line-height:1.5 }
+.st-rows .wb-glyph { margin-top:calc((1.5em - 16px) / 2) }
+.st-rows > li > span { min-width:0; overflow-wrap:anywhere }
+.st-rows > li[data-state=doing] { color:var(--vora-ink); font-weight:500 }
+.st-rows > li:is([data-state=done],[data-state=dropped]) { color:var(--vora-faint) }
+.pc-step > .st-rows { max-height:none; padding-left:12px }
+.pc-task > .st-count { color:var(--vora-muted) }
+@media (prefers-reduced-motion:reduce) { .st-dock, .st-now, .st-rows { animation:none } }

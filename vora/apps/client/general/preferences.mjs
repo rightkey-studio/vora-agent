@@ -114,7 +114,7 @@ export function disclosures(items, live, settings, overrides) {
     replies = []
   }
   for (const item of items) {
-    if (item.kind === 'user') finish(false)
+    if (item.kind === 'user' || item.kind === 'start') finish(false)
     if (item.kind === 'work') work.push(item.key)
     if (item.kind === 'assistant') replies.push(item.key)
   }

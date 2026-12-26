@@ -1,0 +1,97 @@
+/* Layout of the 任务 page and the parts this proposal adds. The window frame comes from the canvas mock, everything else from the product styles. */
+.tk-badge { margin-left:auto; color:var(--vora-ink); font-size:var(--vora-caption); font-weight:500; font-variant-numeric:tabular-nums }
+.mock-window .partner-label .vora-lamp { margin-left:auto }
+
+.tk-page { --tk-gutter:max(24px,(100% - 760px) / 2); display:flex; flex-direction:column; height:100%; min-height:0 }
+.tk-scroll { flex:1; min-height:0 }
+.tk-list { position:relative; display:grid; gap:28px; padding:28px var(--tk-side) 32px }
+.tk-scroll .vora-scroll-view { container-type:inline-size }
+.tk-list, .tk-talk { --tk-side:max(24px,(100cqw - 760px) / 2) }
+.tk-list section { min-width:0 }
+.tk-list h2 { display:flex; align-items:center; gap:6px; margin:0 0 6px; padding:0 12px; font-size:var(--vora-text); font-weight:600; line-height:1.5 }
+.tk-list h2 small { color:var(--vora-muted); font-size:var(--vora-caption); font-weight:400; font-variant-numeric:tabular-nums }
+.tk-list section:not([data-group=wait]) h2 { color:var(--vora-muted); font-weight:500 }
+.tk-list ul { margin:0; padding:0; list-style:none }
+
+/* What waits for the user is the one framed block of the page. */
+[data-group=wait] ul { overflow:hidden; border-radius:var(--vora-radius-card); background:var(--vora-surface); box-shadow:inset 0 0 0 1px var(--vora-edge-card) }
+[data-group=wait] .tk-row + .tk-row::before { content:""; position:absolute; top:0; left:52px; right:12px; height:1px; background:var(--vora-edge-inner) }
+
+.tk-row { position:relative; display:flex; align-items:center; gap:12px; min-height:40px; padding:0 12px; border-radius:var(--vora-radius-input) }
+.tk-row:is([data-state=wait],[data-state=doing]) { min-height:56px }
+[data-group=wait] .tk-row { min-height:60px; border-radius:0 }
+.tk-row:is(:hover,[data-state=open]):not([data-state=wait]):has(.tk-open:hover,.tk-more:hover), [data-group=wait] .tk-row:has(.tk-open:hover) { background:var(--vora-hover) }
+.tk-row[data-dragging] { z-index:2; background:var(--vora-selected) }
+.tk-open { position:absolute; inset:0; padding:0; border:0; border-radius:inherit; background:none; cursor:pointer }
+.tk-face { flex:none; display:grid; place-items:center; width:28px; pointer-events:none }
+.tk-face .dshp-assistant-avatar, .tk-item-face .dshp-assistant-avatar, .tk-who .dshp-assistant-avatar { display:grid; place-items:center; width:28px; height:28px; border-radius:50%; overflow:hidden; background:var(--vora-control) }
+.tk-row:is([data-state=next],[data-state=done]) .dshp-assistant-avatar { width:20px; height:20px }
+.dshp-assistant-avatar img { width:100%; height:100%; object-fit:cover }
+.tk-text { flex:1; display:grid; gap:2px; min-width:0; pointer-events:none }
+.tk-text > * { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.tk-title { font-size:var(--vora-body); font-weight:500; line-height:1.5 }
+[data-state=next] .tk-title, [data-state=done] .tk-title { font-weight:400 }
+[data-state=done] .tk-title { color:var(--vora-muted) }
+.tk-said { color:var(--vora-muted); font-size:var(--vora-caption); line-height:1.5 }
+.tk-note { flex:none; display:flex; align-items:center; gap:10px; color:var(--vora-muted); font-size:var(--vora-caption); font-variant-numeric:tabular-nums; pointer-events:none }
+.tk-pics { flex:none; display:flex; gap:4px; pointer-events:none }
+.tk-pics img { width:30px; height:40px; border-radius:var(--vora-radius-xs); object-fit:cover }
+.tk-settle { position:relative; flex:none; display:flex; gap:6px }
+/* The menu takes the place of the note, so nothing in the row moves. */
+.tk-more { position:absolute; right:8px; opacity:0 }
+.tk-row:is(:hover,:focus-within,:has([data-state=open])) .tk-more { opacity:1 }
+.tk-row:is(:hover,:focus-within,:has([data-state=open])) .tk-note { visibility:hidden }
+.tk-grip { position:absolute; left:-16px; z-index:1; display:grid; place-items:center; width:24px; height:32px; color:var(--vora-faint); opacity:0; cursor:grab; touch-action:none }
+.tk-row:hover .tk-grip, [data-dragging] .tk-grip { opacity:1 }
+[data-dragging] .tk-grip { cursor:grabbing }
+.tk-rest.vora-button { margin:2px 0 0 44px }
+.tk-fold { display:inline-flex; align-items:center; gap:6px; padding:0; border:0; background:none; color:inherit; font:inherit; cursor:pointer }
+.tk-fold:hover { color:var(--vora-ink) }
+.tk-fold svg { transition:rotate var(--vora-duration-feedback) }
+.tk-fold[aria-expanded=true] svg { rotate:90deg }
+.tk-none, .tk-blank { color:var(--vora-muted); text-align:center }
+.tk-none { margin:18vh 0 0 }
+.tk-blank { display:grid; place-content:center; justify-items:center; gap:12px; height:100% }
+.tk-blank p { margin:0 }
+
+.tk-dock { flex:none; display:grid; gap:8px; width:100%; max-width:808px; margin:0 auto; padding:0 24px 16px }
+.tk-dock .pc-composer { border-radius:var(--vora-radius-composer); border-color:var(--vora-edge-float) }
+.tk-page[data-empty] { justify-content:center; gap:20px; padding-bottom:8vh }
+.tk-hello { display:grid; justify-items:center; gap:14px }
+.tk-hello .dshp-assistant-avatar { width:64px; height:64px; border-radius:50%; overflow:hidden }
+.tk-hello h1 { margin:0; font-size:24px; font-weight:600; line-height:1.35 }
+
+.tk-splitting { padding:0 12px }
+.tk-plan.pc-card { gap:8px; padding:8px 12px 12px }
+.tk-plan ol { margin:0; padding:0; list-style:none; max-height:min(320px,40vh); overflow:auto }
+.tk-plan li { display:flex; align-items:center; gap:8px; min-height:56px; padding-left:4px }
+.tk-plan li + li { border-top:1px solid var(--vora-edge-inner) }
+.tk-who.vora-button { flex:none; gap:6px; font-weight:500 }
+.tk-who .dshp-assistant-avatar, .tk-item-face .dshp-assistant-avatar { width:20px; height:20px }
+.tk-item-face { display:grid }
+
+.mock-band h1 { flex:0 1 auto }
+.tk-goal { min-width:0; margin-left:4px; overflow:hidden; color:var(--vora-muted); font-size:var(--vora-caption); text-overflow:ellipsis; white-space:nowrap }
+.tk-talk { display:flex; flex-direction:column; gap:20px; padding:24px var(--tk-side) 28px; font-size:var(--vora-conversation-size); line-height:1.7 }
+.tk-talk .pc-row[data-role=user] { margin-bottom:0 }
+.tk-talk .pc-assistant p { margin:0 }
+.tk-talk .pc-side + .pc-side { margin-top:-12px }
+.tk-gallery { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px }
+.tk-gallery .pc-media-open img { display:block; width:100%; aspect-ratio:3/4; border-radius:var(--vora-radius-button); object-fit:cover }
+.tk-checks { display:grid; gap:6px; margin:0; padding:0; list-style:none; font-size:var(--vora-text); line-height:1.5 }
+.tk-checks li { display:flex; align-items:flex-start; gap:8px }
+.tk-checks svg { flex:none; margin-top:3px; color:var(--vora-muted) }
+.tk-checks svg[data-ok] { color:var(--vora-success) }
+.tk-checks .pc-link { margin-inline:8px }
+.tk-checks li:last-child:has(> svg:not([data-ok])) .pc-link { margin-left:0 }
+.tk-checks li[data-gap] svg { color:var(--vora-warning) }
+.tk-handed .pc-card-actions { align-items:center }
+.tk-passed { display:flex; align-items:center; gap:6px; margin-right:auto; color:var(--vora-muted); font-size:var(--vora-text) }
+.tk-passed svg { color:var(--vora-success) }
+.tk-undo { display:flex; align-items:center; gap:8px }
+@media (prefers-reduced-motion:reduce) { .tk-fold svg { transition:none } }
+.content-band.mock-band > .tk-goal { padding:0; background:none }
+.task-new .vora-keys { margin-left:auto }
+.tk-said b { margin-right:8px; color:var(--vora-ink); font-weight:400 }
+.tk-note b { color:var(--vora-ink); font-weight:400 }
+.tk-dock .mock-mic.vora-button { width:28px; height:28px }

@@ -8,6 +8,8 @@ import { PARTNER_MCP_SERVER } from '../engine/partner-mcp.js'
 import { classifyFailure } from '../engine/program-translator.js'
 
 const PARTNER_TOOL_PREFIX = `${PARTNER_MCP_SERVER}_`
+/** The tool a plan is handed over with (engine.js). */
+export const PRESENT_PLAN = 'present_plan'
 const QUOTA_EXCEEDED = -32003
 const PATCH_FILE_RE = /^\*\*\* (Add|Update|Delete) File: (.+)$/gm
 const PATCH_KINDS = Object.freeze({ Add: 'write', Update: 'update', Delete: 'delete' })
@@ -19,6 +21,8 @@ const search = name => args => ({ name, arguments: named({ pattern: args.pattern
 const command = args => ({ name: 'exec', arguments: named({ command: args.command ?? args.cmd, cwd: args.workdir ?? args.cwd }) })
 const delegate = args => ({ name: 'subagent', arguments: named({ description: args.description, prompt: args.prompt }) })
 const patch = args => ({ name: 'file_change', arguments: { changes: [...String(args.patchText ?? '').matchAll(PATCH_FILE_RE)].map(([, kind, path]) => ({ path: path.trim(), kind: PATCH_KINDS[kind] })) } })
+
+const stepList = args => ({ name: 'update_plan', arguments: { plan: (args.todos ?? []).map(({ content, status }) => ({ step: content, status })) } })
 
 const TOOLS = {
   shell: command,
@@ -35,6 +39,7 @@ const TOOLS = {
   generate_image: args => ({ name: 'image_generation', arguments: named({ prompt: args.prompt }) }),
   subagent: delegate,
   task: delegate,
+  todowrite: stepList,
   skill: args => ({ name: 'skill', arguments: named({ name: args.name ?? args.id }) }),
 }
 
@@ -55,6 +60,12 @@ export function backgroundShell(update) {
   return update.sessionUpdate === 'tool_call_update' && update.status === 'completed' && metadata?.status === 'running' ? metadata.shellID ?? null : null
 }
 
+/** The session of the sub-agent a call set to work, by its ID. */
+function delegatedTo(call) {
+  const metadata = call.rawOutput?.metadata
+  return call.status === 'completed' && metadata?.status === 'running' ? metadata.sessionID ?? null : null
+}
+
 /** A failed turn's error as the conductor records it (program-translator.js). */
 export function classifyOpencodeError(error) {
   const failure = classifyFailure(error, { engine: 'opencode', name: 'OpenCode', signedOut: error?.rpcCode === AcpError.authRequired })
@@ -62,11 +73,23 @@ export function classifyOpencodeError(error) {
 }
 
 export class OpencodeTranslator extends AcpTranslator {
-  // A question is shown by the partner's own card; its call adds nothing.
-  isHidden(call) { return call.name === 'question' }
-  // A call is announced while the model still writes its arguments.
-  isTold(call) { return call.status !== 'pending' || Object.keys(call.rawInput ?? {}).length > 0 }
+  /** @param {ConstructorParameters<typeof AcpTranslator>[0] & { onDelegated: (call: object) => void }} options - `onDelegated`: a call set a sub-agent to work (sub-agents.js). */
+  constructor({ onDelegated, ...options }) {
+    super(options)
+    this.onDelegated = onDelegated
+  }
+
+  // A question is shown by the partner's own card, a plan by its own row; their calls add nothing.
+  isHidden(call) { return call.name === 'question' || call.name === `${PARTNER_TOOL_PREFIX}${PRESENT_PLAN}` }
+  // A call is announced while the model still writes its arguments; a command's then has only the folder it runs in.
+  isTold(call) { return call.status !== 'pending' || Object.keys(call.rawInput ?? {}).some(key => key !== 'cwd') }
   describe(call) { return describeCall(call) }
+
+  settled(id, call) {
+    const sessionId = delegatedTo(call)
+    if (sessionId) this.onDelegated({ id, given: this.describe(call).arguments, sender: this, sessionId })
+    else super.settled(id, call)
+  }
 
   resultOf(call) {
     const { error, metadata } = call.rawOutput ?? {}

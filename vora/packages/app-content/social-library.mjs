@@ -468,7 +468,7 @@ export class SocialLibrary {
       this.cacheWork(session, detail)
       return this.publicWork(session, detail)
     }
-    if (!this.submitCapture) throw new SocialError('unavailable', '「任务」暂不可用，无法投递作品')
+    if (!this.submitCapture) throw new SocialError('unavailable', '「任务看板」暂不可用，无法投递作品')
     signal.throwIfAborted(); this.assertCurrent(session)
     return this.submitCapture({
       spaceId: payload.spaceId, originKind: 'connector', contentBlocks: [{ type: 'text', text: work.description.startsWith(work.title) ? work.description : [work.title, work.description].filter(Boolean).join('\n') }, { type: 'url', url: work.sourceUrl }],

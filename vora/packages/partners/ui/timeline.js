@@ -1,23 +1,43 @@
 // Turns the partner timeline (one row per stored message, in seq order) into
 // what the chat shows. The user's and the partner's words stand on their own;
-// consecutive steps of work (thinking, tool calls and their results, plans)
-// fold into one 工作过程 item. A decision the user made for a call still in
+// consecutive steps of work (thinking, tool calls and their results) fold
+// into one 工作过程 item. A plan the user is to approve stands on its own, and letting it go ahead starts a turn (`start`). A decision the user made for a call still in
 // flight (a refusal, an answer) belongs to that work item but stays visible
 // under its header. An approval the user granted says nothing the call it let
 // through does not show, so the work item counts its row and shows no line,
 // unless it was granted on a phone: the user here has not seen it happen.
+// What a sub-agent does (`content.agent`) goes under the call that sent it
+// off, and its result to that call, also when the partner spoke in between;
+// such a row's seq goes to the last item.
 // What the host noted (stops, errors, rebuilt contexts) stands alone. Every item lists the seqs it shows, and items and their seqs
 // keep the stored order, so the chat accounts for every row in order.
-const WORK_ROLES = new Set(['thinking', 'tool_use', 'tool_result', 'plan'])
+const WORK_ROLES = new Set(['thinking', 'tool_use', 'tool_result'])
 const DECISION_ROLES = new Set(['approval', 'ask_user'])
-const ITEM_KINDS = { user: 'user', assistant: 'assistant', approval: 'approval', ask_user: 'question', notice: 'notice', error: 'error', agent_switch: 'switch' }
+// What starts a turn: the user's words, or their letting a plan go ahead. Words steered into a running turn start none.
+export const opensTurn = item => item.kind === 'start' || item.kind === 'user' && !item.message.content.steer
+
+const ITEM_KINDS = { user: 'user', assistant: 'assistant', plan: 'plan', approval: 'approval', ask_user: 'question', notice: 'notice', error: 'error', agent_switch: 'switch' }
 
 export function buildTimeline(messages) {
   const items = []
   let work = null
+  // The calls that sent off a sub-agent, by ID, and those of this turn without a result.
+  const agents = new Map()
+  const atWork = new Set()
   for (const message of messages) {
-    if (work && message.role === 'approval' && message.content.outcome === 'allowed' && !message.content.by) {
-      work.seqs.push(message.seq)
+    const start = message.role === 'notice' && message.content.kind === 'plan-approved'
+    if (start || message.role === 'user' && !message.content.steer) atWork.clear()
+    if ((work || atWork.size) && message.role === 'approval' && message.content.outcome === 'allowed' && !message.content.by) {
+      items.at(-1).seqs.push(message.seq)
+      continue
+    }
+    const sender = agents.get(message.content.agent)
+    if (sender || message.role === 'tool_result' && atWork.has(message.toolUseId)) {
+      items.at(-1).seqs.push(message.seq)
+      if (sender) addStep(sender.children, message)
+      else agents.get(message.toolUseId).result = message
+      atWork.delete(message.role === 'tool_result' ? message.toolUseId : null)
+      if (isDelegation(message)) enlist(sender.children.at(-1))
       continue
     }
     if (DECISION_ROLES.has(message.role) && work?.steps.some(step => step.kind === 'tool' && step.use && !step.result)) {
@@ -27,7 +47,7 @@ export function buildTimeline(messages) {
     }
     if (!WORK_ROLES.has(message.role)) {
       work = null
-      items.push({ kind: ITEM_KINDS[message.role] ?? 'notice', key: message.id, seqs: [message.seq], message })
+      items.push({ kind: start ? 'start' : ITEM_KINDS[message.role] ?? 'notice', key: message.id, seqs: [message.seq], message })
       continue
     }
     if (!work) {
@@ -35,16 +55,35 @@ export function buildTimeline(messages) {
       items.push(work)
     }
     work.seqs.push(message.seq)
-    const paired = message.role === 'tool_result' && message.toolUseId
-      ? work.steps.find(step => step.kind === 'tool' && step.use?.toolUseId === message.toolUseId && !step.result)
-      : undefined
-    if (paired) paired.result = message
-    else if (message.role === 'tool_use') work.steps.push({ kind: 'tool', key: message.id, use: message, result: null })
-    else if (message.role === 'tool_result') work.steps.push({ kind: 'tool', key: message.id, use: null, result: message })
-    else work.steps.push({ kind: message.role, key: message.id, message })
+    addStep(work.steps, message)
+    if (isDelegation(message)) enlist(work.steps.at(-1))
   }
   return items
+
+  function enlist(step) {
+    step.children = []
+    agents.set(step.use.toolUseId, step)
+    atWork.add(step.use.toolUseId)
+  }
 }
+
+const isDelegation = message => message.role === 'tool_use' && message.content.name === 'subagent' && Boolean(message.toolUseId)
+
+function addStep(steps, message) {
+  const paired = message.role === 'tool_result' && message.toolUseId
+    ? steps.find(step => step.kind === 'tool' && step.use?.toolUseId === message.toolUseId && !step.result)
+    : undefined
+  if (paired) paired.result = message
+  else if (message.role === 'tool_use') steps.push({ kind: 'tool', key: message.id, use: message, result: null })
+  else if (message.role === 'tool_result') steps.push({ kind: 'tool', key: message.id, use: null, result: message })
+  else steps.push({ kind: message.role, key: message.id, message })
+}
+
+/** Whether a step, or one under it, sent off a sub-agent that is still at work. */
+export const delegating = steps => everyStep(steps).some(step => step.children && !step.result)
+
+/** The steps with what sub-agents did among them. */
+export const everyStep = steps => steps.flatMap(step => step.children?.length ? [step, ...everyStep(step.children)] : [step])
 
 // A short line for a work item's header: what it did, counted.
 export function workSummary(steps) {
@@ -62,6 +101,7 @@ export function toolName(step) {
 
 export function toolState(step) {
   if (!step.result) return 'running'
+  if (step.result.content.stopped) return 'unfinished'
   return step.result.content.isError ? 'failed' : 'done'
 }
 

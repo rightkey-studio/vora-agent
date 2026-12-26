@@ -7,7 +7,7 @@ import { GalleryContext, producedImages } from './files.mjs'
 import { turnFailure } from './turn-failure.mjs'
 import { AlertIcon, ApprovedIcon, CloseIcon, CopyIcon, DeleteIcon, EditIcon, FileIcon, ForwardIcon, QuestionIcon, QuoteIcon,
   RebuiltIcon, RejectedIcon, SteerIcon } from '../../../packages/partners/ui/icons.js'
-import { plainText, toolState } from '../../../packages/partners/ui/timeline.js'
+import { delegating, everyStep, plainText, toolState } from '../../../packages/partners/ui/timeline.js'
 import { activity, ageText, describeTool, durationText, exploreText, fileName, groupSteps, toolArguments, toolKind, workCopy, workLabel } from './work-text.mjs'
 
 const h = React.createElement
@@ -112,12 +112,19 @@ function ToolStep({ step, live, transcript, codeView, lang }) {
   const args = toolArguments(step)
   const command = toolKind(step) === 'run' && typeof args.command === 'string' ? args.command : null
   const folder = fileName(args.workdir ?? args.cwd)
+  const output = step.result && !step.result.content.stopped ? h('pre', { className: 'pc-code', 'data-error': step.result.content.isError ? 'true' : undefined, 'aria-label': t.output },
+    clip(step.result.content.text || t.none)) : null
+  // A sub-agent: what it was asked, what it did, what it came back with.
+  const errand = step.children?.length > 0
   return h('li', { className: 'pc-step', 'data-kind': 'tool', 'data-state': state },
     h(DisclosureHead, { className: 'pc-step-head', open, controls: detailId, onToggle: () => setOpen(!open) },
       h(Doing, { ...describeTool(step, state === 'running', lang), busy: state === 'running' }),
       state === 'failed' || state === 'unfinished' ? h('span', { className: 'pc-step-state' }, t[state]) : null),
     open ? h('div', { id: detailId, className: 'pc-step-detail' },
-      h('div', { className: 'pc-call' },
+      errand ? h(React.Fragment, null,
+        args.prompt ? h('div', { className: 'pc-call' }, h('pre', { className: 'pc-code', 'aria-label': t.args }, clip(args.prompt))) : null,
+        h('ol', { className: 'pc-work-body' }, stepRows(step.children, { live: live && (!step.result || delegating(step.children)), transcript, codeView, lang })),
+        output && h('div', { className: 'pc-call' }, output)) : h('div', { className: 'pc-call' },
         change ? h(React.Fragment, null,
           h('div', { className: 'pc-call-path' }, change.path),
           h('pre', { className: 'pc-code general-before' }, clip(change.old)),
@@ -125,10 +132,19 @@ function ToolStep({ step, live, transcript, codeView, lang }) {
           : command !== null ? h('pre', { className: 'pc-code', 'aria-label': t.command },
             h('span', { className: 'pc-call-prompt' }, `${folder && folder + ' '}$ `), clip(command))
             : step.use ? h('pre', { className: 'pc-code', 'aria-label': t.args }, clip(prettyArguments(step.use.content.arguments))) : null,
-        step.result ? h('pre', { className: 'pc-code', 'data-error': step.result.content.isError ? 'true' : undefined, 'aria-label': t.output },
-          clip(step.result.content.text || t.none)) : null),
+        output),
       codeView && h('div', { className: 'pc-meta' }, [first.engine, records.map(row => '#' + row.seq).join(' → '),
         first.createdAt && new Date(first.createdAt).toLocaleString()].filter(Boolean).join(' · '))) : null)
+}
+
+// Rows for a run of steps; `startOf` gives when a thought began.
+function stepRows(steps, trace, startOf = () => NaN) {
+  return groupSteps(steps).map(step => {
+    const key = step.key + ':' + trace.transcript
+    if (step.kind === 'explore') return h(ExploreStep, { key, steps: step.steps, ...trace })
+    if (step.kind === 'tool') return h(ToolStep, { key, step, ...trace })
+    return h(ThoughtStep, { key, step, startedAt: startOf(step.message), transcript: trace.transcript, lang: trace.lang })
+  })
 }
 
 function ExploreStep({ steps, ...props }) {
@@ -144,7 +160,7 @@ function ExploreStep({ steps, ...props }) {
 function ThoughtStep({ step, startedAt, transcript, lang }) {
   const [open, setOpen] = useState(transcript === 'verbose')
   const words = step.message.content.text ?? ''
-  const label = step.kind === 'plan' ? workCopy[lang].plan : workLabel([step], startedAt, lang)
+  const label = workLabel([step], startedAt, lang)
   const bodyId = `pc-thought-${step.key}`
   return h('li', { className: 'pc-step', 'data-kind': step.kind },
     words ? h(DisclosureHead, { className: 'pc-step-head', open, controls: bodyId, onToggle: () => setOpen(!open) }, h(Doing, { verb: label }))
@@ -187,15 +203,10 @@ function WorkItem({ item, live, streamingReasoning, partnerName, store, chatId, 
         : open ? h(Doing, { verb: workCopy[lang].working }) : h(Doing, { ...now, busy: true }),
       live ? h(Elapsed, { startedAt, lang }) : null),
     !open ? null : thought ? h('p', { id: bodyId, className: 'pc-thought' }, thought) : h('ol', { id: bodyId, className: 'pc-work-body' },
-      groupSteps(steps).map(step => {
-        const key = step.key + ':' + transcript
-        if (step.kind === 'explore') return h(ExploreStep, { key, steps: step.steps, ...trace })
-        if (step.kind === 'tool') return h(ToolStep, { key, step, ...trace })
-        return h(ThoughtStep, { key, step, startedAt: startOf(step.message), transcript, lang })
-      }),
+      stepRows(steps, trace, startOf),
       live && !running ? h('li', { className: 'pc-step', 'data-kind': 'now' },
         h('div', { className: 'pc-step-head', 'data-static': 'true' }, h(Doing, { ...now, busy: true }))) : null),
-    h(Images, { store, chatId, images: producedImages(steps, shown), produced: true }),
+    h(Images, { store, chatId, images: producedImages(everyStep(steps), shown), produced: true }),
     item.decisions.map(decision => h(DecisionLine, { key: decision.key, item: decision, partnerName, nested: true })))
 }
 
@@ -369,7 +380,7 @@ function QueuePanel({ chat, store, chatId, edit, live, onContinue }) {
         h('span', { className: 'pc-queue-text' }, input.content.text || [input.content.images?.length ? `${input.content.images.length} 张图片` : '', input.content.files?.length ? `${input.content.files.length} 个文件` : ''].filter(Boolean).join('，')),
         live && steerable && !paused && !input.content.voice && input.id !== editingId
           ? h(IconButton, { label: '插话', onClick: () => store.steerQueued(chatId, input.id) }, h(SteerIcon)) : null,
-        h(IconButton, { label: '编辑这条消息', 'aria-disabled': locked ? 'true' : undefined, onClick: () => { if (!locked) store.startEdit(chatId, input) } }, h(EditIcon)),
+        input.content.approved ? null : h(IconButton, { label: '编辑这条消息', 'aria-disabled': locked ? 'true' : undefined, onClick: () => { if (!locked) store.startEdit(chatId, input) } }, h(EditIcon)),
         h(IconButton, { label: '删除这条消息', 'aria-disabled': fixed ? 'true' : undefined, onClick: () => { if (!fixed) store.removeQueued(chatId, input.id) } }, h(DeleteIcon)))
     })))
 }
