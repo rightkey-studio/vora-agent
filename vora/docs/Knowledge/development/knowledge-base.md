@@ -3652,3 +3652,18 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 症状：Host 和界面都改用 `projectIds` 后，单元测试全过，真的建群却报「请求参数无效」。
 - 根因：客户端请求先按 `client-api` 的参数表检查，两边的单元测试都直接调用各自的函数，绕过了它。
 - 规则：增删或改名请求字段时，同时改参数表和 `client-api/index.test.mjs` 里的样例。
+
+## KB-382：压缩也算「引擎在运行」，插话要单独排除
+
+- 适用：`conductor.js` 的 `canSteer()`、`queue().steerable`，以及以后按 `handle.running` 判断的地方。
+- 症状：压缩期间发消息，出现「插话没有送达」的红色提示，像卡住了；压缩结束后消息才一起得到回复。
+- 根因：压缩时引擎的 `running` 为真，`canSteer()` 就认为能插话，但引擎拒绝把消息插进压缩。提示不会自己消失，消息离开队列后仍说「还在队列里」。
+- 规则：`state.turn === 'compaction'` 时只排队。说某条排队消息的提示，在它离开队列时一起消失（`chat-store.js` 的 `waiting`）。没人等的空闲整理（`state.tidying`）对外一律算空闲。
+- 验证：`chat-clear.test.mjs`；真实 Codex 上压缩开始后 0、1.5、4 秒各打断一次，3～5 毫秒停下，之前的上下文完好（2026-12-27）。
+
+## KB-383：清空一个会话时留一行标记，序号不能从头数
+
+- 适用：`registry.js` 的 `clearSession()`。
+- 根因：评价、翻页和客户端合并都按消息的 `seq` 认消息，序号按现有最大值加一。全部删掉后会从 1 重新开始，新消息会顶替旧消息的位置，客户端也会把旧消息并回来。
+- 规则：清空时先写一行 `cleared` 再删更早的，接口不返回这一行，只在 `partners/chat` 里给出它的序号 `cleared`；客户端只保留序号更大的消息。清空后事件流从头开始，拿着旧游标的客户端（含手机）会收到 `reset` 并整页重读。
+- 验证：`chat-clear.test.mjs`、`apps/client/talk/talk.test.mjs`。

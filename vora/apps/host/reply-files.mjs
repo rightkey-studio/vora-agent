@@ -107,8 +107,9 @@ export function createReplyFiles({ chat, message, workspaces, groups, report }) 
   }
 
   // One copy for each message and place, so a file written over later does not change what an earlier answer showed.
+  const copies = place => join(place.attachments().home, 'kept')
   const copyOf = (place, messageId, path) =>
-    join(place.attachments().home, 'kept', createHash('sha256').update(messageId + '\0' + path).digest('hex') + extname(path).toLowerCase())
+    join(copies(place), createHash('sha256').update(messageId + '\0' + path).digest('hex') + extname(path).toLowerCase())
 
   async function copy(place, path, target) {
     const real = await realpath(path)
@@ -154,6 +155,12 @@ export function createReplyFiles({ chat, message, workspaces, groups, report }) 
   }
 
   return {
+    /** Drops the copies made for a chat whose messages are gone. */
+    async forget(chatId) {
+      const folder = copies(chat(chatId))
+      await Promise.all([...copying].filter(([target]) => inside(folder, target)).map(([, copied]) => copied))
+      await rm(folder, { recursive: true, force: true }).catch(report)
+    },
     /** Copies what a new answer shows from outside its project, before a cleanup of temporary folders takes it. */
     keep(chatId, row) {
       const place = chat(chatId)

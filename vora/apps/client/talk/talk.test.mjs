@@ -33,7 +33,7 @@ async function until(check) {
 }
 
 /** A page with one partner, whose Host does with a message what `send` says. */
-async function page(t, { messages = [], running = false, send, status = 'unknown', kept }) {
+async function page(t, { messages = [], running = false, send, clear, status = 'unknown', kept }) {
   const { window } = new JSDOM('<div id="root"></div>', { url: 'https://fixture.invalid/', pretendToBeVisual: true, runScripts: 'outside-only' })
   const { document } = window
   t.after(() => { window.dispose?.(); window.close() })
@@ -43,7 +43,7 @@ async function page(t, { messages = [], running = false, send, status = 'unknown
   if (kept) window.localStorage.setItem('outbox:clara', JSON.stringify(kept))
   let tell = () => {}
   const host = { calls: [], chat: { partner: { id: 'clara', name: '知夏', jobTitle: '内容策划', running, status: 'active' }, messages, hasMore: false, interactions: [], work: [],
-    queue: { inputs: [], paused: false }, streaming: { text: '', reasoning: '' }, cursor: { epoch: 'e', seq: 0 } } }
+    cleared: 0, queue: { inputs: [], paused: false }, streaming: { text: '', reasoning: '' }, cursor: { epoch: 'e', seq: 0 } } }
   window.vora = { subscribe: fn => { tell = fn; return () => {} }, async request(method, payload) {
     host.calls.push([method, payload])
     switch (method) {
@@ -55,6 +55,8 @@ async function page(t, { messages = [], running = false, send, status = 'unknown
       case 'partners/warm': case 'partners/interrupt': return {}
       case 'partners/status': return { status }
       case 'partners/send': return send(payload)
+      case 'partners/clear': return clear()
+      case 'partners/respond': return {}
       case 'workspaces/list': return { workspaces: [] }
       case 'projects/list': return { projects: [] }
       case 'partners/list': return { partners: [] }
@@ -134,4 +136,36 @@ test('the work shows as typing alone, and stopping stands beside it', async t =>
   assert.match(document.querySelector('.gc-typing').getAttribute('aria-label'), /知夏 .*天气/u)
   document.querySelector('.pt-acts button[aria-label="停下"]').click()
   await until(() => host.calls.some(([method]) => method === 'partners/interrupt'))
+})
+
+const talked = [
+  { id: 'm1', seq: 1, role: 'user', clientId: 'c1', content: { text: '你好' }, createdAt: 1000 },
+  { id: 'm2', seq: 2, role: 'assistant', content: { text: '在的' }, createdAt: 2000 },
+  { id: 'm3', seq: 3, role: 'notice', content: { kind: 'compacted' }, createdAt: 3000 },
+]
+const button = (document, text) => [...document.querySelectorAll('button')].find(node => node.textContent === text)
+
+test('a chat cleared by the partner is empty here as well, and nothing of it comes back with what is said next', async t => {
+  const failed = { clientId: 'lost', text: '没发出去的', quote: null, at: 1, steer: false, lost: false }
+  const { document, change, mine } = await page(t, { messages: talked, kept: [failed] })
+  assert.deepEqual(mine(), ['你好', '没发出去的'])
+  assert.equal(document.body.textContent.includes('压缩'), false, 'a talk has no line about the context')
+  change({ interactions: [{ id: 'host:1', kind: 'approval', confirm: 'clear', toolName: 'chat_clear', reason: '原话' }] })
+  await until(() => document.getElementById('approval')?.textContent)
+  assert.equal(document.getElementById('approval').textContent, '清空聊天记录聊天记录会删除，知夏 记住的事会保留。取消清空')
+  change({ interactions: [], messages: [], cleared: 4 })
+  await until(() => document.querySelector('.pt-empty'))
+  assert.deepEqual(mine(), [])
+  change({ messages: [{ id: 'm5', seq: 5, role: 'user', clientId: 'c5', content: { text: '重新开始' }, createdAt: 5000 }] })
+  await until(() => mine().length)
+  assert.deepEqual(mine(), ['重新开始'])
+})
+
+test('summing up older parts while the user waits is not called typing', async t => {
+  const { document, change } = await page(t, { messages: talked })
+  change({ compacting: true })
+  await until(() => document.querySelector('.gc-typing'))
+  assert.equal(document.querySelector('.gc-typing').textContent, '正在回顾之前的聊天')
+  change({ compacting: false, replying: true })
+  await until(() => document.querySelector('.gc-typing')?.textContent === '正在输入')
 })

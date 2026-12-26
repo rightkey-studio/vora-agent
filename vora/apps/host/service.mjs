@@ -96,7 +96,10 @@ export async function createService({ ctx, home, runtime, emit = () => {}, onInt
     },
     report: error => console.warn('A picture of an answer was not kept', error.code ?? error.name),
   })
-  const stopKeeping = conductor.observe((chatId, event) => { if (event.type === 'message') replyFiles.keep(chatId, event.message) })
+  const stopKeeping = conductor.observe((chatId, event) => {
+    if (event.type === 'message') replyFiles.keep(chatId, event.message)
+    else if (event.type === 'cleared') void replyFiles.forget(chatId)
+  })
   const workspaceChanges = createWorkspaceChanges({
     ctx,
     resolveSession(chatId) {

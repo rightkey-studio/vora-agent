@@ -2,15 +2,18 @@
 import React from 'react'
 import { Button } from '../../../packages/ui/index.jsx'
 
-/** @param {object} props `own` names the page's own controls, `t` has `confirm`, `reject` and `allow`. */
-export function Approval({ interaction, own, disabled, onAnswer, t }) {
-  return <section id={own('approval')} className="pc-card task-approval" aria-label={t.confirm}>
-    <h3 className="pc-card-title">{t.confirm}</h3>
-    <p className="pc-card-text" id={own('reason')}>{interaction.reason}</p>
-    {interaction.toolName && <code className="pc-card-meta">{interaction.toolName}</code>}
+/** @param {object} props `own` names the page's own controls; `name` is the partner who asks to clear the chat. */
+export function Approval({ interaction, own, disabled, onAnswer, t, name }) {
+  const words = interaction.confirm === 'clear'
+    ? { title: t.clearChat, text: t.clearWarning(name), no: t.cancel, yes: t.clear, danger: true }
+    : { title: t.confirm, text: interaction.reason, tool: interaction.toolName, no: t.reject, yes: t.allow }
+  return <section id={own('approval')} className="pc-card task-approval" aria-label={words.title}>
+    <h3 className="pc-card-title">{words.title}</h3>
+    <p className="pc-card-text" id={own('reason')}>{words.text}</p>
+    {words.tool && <code className="pc-card-meta">{words.tool}</code>}
     <div className="pc-card-actions">
-      <Button id={own('reject')} size="sm" disabled={disabled} onClick={() => onAnswer('reject')}>{t.reject}</Button>
-      <Button id={own('allow')} size="sm" variant="primary" disabled={disabled} onClick={() => onAnswer('allow')}>{t.allow}</Button>
+      <Button id={own('reject')} size="sm" disabled={disabled} onClick={() => onAnswer('reject')}>{words.no}</Button>
+      <Button id={own('allow')} size="sm" variant={words.danger ? 'danger' : 'primary'} disabled={disabled} onClick={() => onAnswer('allow')}>{words.yes}</Button>
     </div>
   </section>
 }

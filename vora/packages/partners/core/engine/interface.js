@@ -179,17 +179,18 @@
  * `content.agent` is the `toolUseId` of the `subagent` call that sent it off.
  * A `plan` has the whole plan in Markdown as `content.text`; the conductor adds the rest (plan.js).
  * `limited` says the provider refused for its rate limit and the engine tries again by itself, `resumed` that it got through: an engine that
- * cannot tell reports neither. A turn that fails of the limit ends as an error.
+ * cannot tell reports neither. `compacting` says that the engine sums up the older history by itself in the middle of a turn, for one that can tell when. A turn that fails of the limit ends as an error.
  * @typedef {(
  *   { type: 'message', clientId: string, role: 'user' | 'assistant' | 'plan' | 'thinking' | 'tool_use' | 'tool_result' | 'error' | 'notice', content: object, toolUseId?: string, model?: string, source?: string } |
  *   { type: 'delta', block: 'text' | 'reasoning', text: string } |
- *   { type: 'interaction', interaction: { id: string, kind: 'approval', toolName: string, reason?: string, toolUseId?: string } | { id: string, kind: 'question', questions: InteractionQuestion[] } } |
+ *   { type: 'interaction', interaction: { id: string, kind: 'approval', toolName: string, reason?: string, toolUseId?: string, confirm?: 'clear' } | { id: string, kind: 'question', questions: InteractionQuestion[] } } |
  *   { type: 'interaction-settled', id: string, kind: 'approval' | 'question', outcome: string, answer?: object } |
  *   { type: 'steered', clientId: string } |
  *   { type: 'turn-end', outcome: 'completed' | 'interrupted' | 'error' | 'rejected', error?: { code: string, message: string }, fault?: 'context-overflow' | 'compaction-failed' | 'native-session-recovery' } |
  *   { type: 'status', running: boolean } |
  *   { type: 'limited', retryAfterMs?: number } |
- *   { type: 'resumed' }
+ *   { type: 'resumed' } |
+ *   { type: 'compacting', running: boolean }
  * )} EngineEvent
  */
 
@@ -218,6 +219,7 @@
  * @typedef {object} EngineHandle
  * @property {string} id - the engine's native session ID.
  * @property {boolean} running
+ * @property {{ used: number, window: number } | null} [contextUse] - how many tokens of the model's window the session fills, once the engine said so.
  * @property {(images: EngineImage[]) => Promise<unknown[]>} stageImages - prepares a turn's images (only with `imageInput`); throws `invalid-image` when the engine refuses one, before anything is sent.
  * @property {(files: { data: Buffer, name?: string }[]) => Promise<unknown[]>} [stageFiles] - prepares a turn's other files byte for byte, for the model to read with its tools; an engine without it cannot take files.
  * @property {(input: EngineInput) => void} send - starts a turn; only while idle.

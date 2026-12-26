@@ -290,6 +290,10 @@ test('a waiting message can be steered only into a turn that takes it, and its c
     refusal = 'steer-refused'
     await store.steerQueued('p', 'i')
     assert.equal(store.get('p').notice, '插话没有送达，消息还在队列里')
+    store.waiting('p', [{ id: 'i' }])
+    assert.ok(store.get('p').notice)
+    store.waiting('p', [])
+    assert.equal(store.get('p').notice, '', 'it is over once the input went')
   } finally { store.dispose() }
 })
 
@@ -444,9 +448,10 @@ test('switching from a project preserves only its own state; an unknown outcome 
   await session.send(true)
   assert.equal(actions.find(([op]) => op === 'partners/steer')[1].text, 'steer')
   await session.save('/compact')
-  await session.compact(true)
-  assert.equal(view.text, '')
-  assert.equal(view.status, 'compacted')
+  const compacting = session.compact()
+  assert.equal(view.text, '', 'the command leaves the composer at once')
+  await compacting
+  assert.equal(view.status, '', 'the conversation itself shows it')
   await Promise.all(['allow', 'reject'].map(decision => session.respond({ id: 'i' }, { decision })))
   assert.equal(actions.filter(([op]) => op === 'partners/respond').length, 1)
   await session.save('left here')

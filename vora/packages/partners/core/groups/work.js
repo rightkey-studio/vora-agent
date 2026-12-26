@@ -249,6 +249,9 @@ export class GroupWork {
     for (const work of this.store.workOfSession(sessionId)) this.tells.workEnded(work.id, { outcome: 'stopped' })
   }
 
+  /** Whether work that is not over stands in this session. */
+  holds(sessionId) { return this.store.workOfSession(sessionId).length > 0 }
+
   settle(workId, sessionId, { outcome, error }) {
     if (outcome === 'interrupted') { this.tells.workEnded(workId, { outcome: 'stopped' }); return }
     const cause = error instanceof Error ? error : Object.assign(new Error(error?.message ?? ''), error)

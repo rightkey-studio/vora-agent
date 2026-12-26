@@ -519,10 +519,18 @@ class DshEngineHandle {
         this.emit({ type: 'limited', retryAfterMs: Math.max(delayMs, failure.providerRetryAfterMs ?? 0) })
         return
       }
-      case 'assistant/message':
+      case 'assistant/message': {
         this.gotThrough()
+        const used = event.data.usage?.totalTokens
+        const window = used && this.agent.session.requestContext()?.contextWindow
+        if (window) this.contextUse = { used, window }
+        return
+      }
+      case 'compaction/start':
+        this.emit({ type: 'compacting', running: true })
         return
       case 'compaction/end':
+        this.emit({ type: 'compacting', running: false })
         if (event.data.error) this.turnFault = 'compaction-failed'
         return
       case 'turn/end': {

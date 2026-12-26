@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { FILES_PER_INPUT, IMAGE_MAX_BYTES, IMAGES_PER_INPUT, imageMediaType, readImageFile } from '../partners/attachments.js'
 import { PartnerError } from '../partners/errors.js'
 import { accountOf } from './accounts.js'
+import { clearTool } from './chat-clear.js'
 import { disabledApps, disabledConnectors, disabledSkills, primaryRoute, quickModel, storedRoute } from './capabilities.js'
 import { PERMISSION_ASK, PERMISSION_FULL, PERMISSION_MODES, permissionOf } from './permissions.js'
 import { buildHandoff } from './handoff.js'
@@ -42,6 +43,9 @@ const ALONE_WAIT_MS = 15_000
 const APPROVAL_ARGUMENTS_MAX = 400
 // How many of a running task's newest steps are read at once.
 const WORK_STEPS = 200
+// When a partner's own chat has its older history summed up while nobody waits for it: this long after the last reply,
+// once the model's context is this full.
+const IDLE_COMPACTION = Object.freeze({ afterMs: 5 * 60_000, share: 0.6 })
 
 // Why a queue holds, as `queue()` reports it.
 export const QUEUE_HOLDS = Object.freeze({
@@ -93,10 +97,12 @@ export class PartnerConductor {
    * @param {ProductCapabilities} [options.products] - what the built-in Apps and product plugins give the partners.
    * @param {import('./connectors.js').PartnerConnectors} [options.connectors] - the services the user connected.
    * @param {{ silenceMs?: number, offMs?: number }} [options.quickTiming] - when the primary model answers for the quick one (quick.js).
+   * @param {{ afterMs: number, share: number }} [options.idleCompaction] - when a partner's own chat is compacted unasked.
    */
-  constructor({ registry, engines = [], unavailable = () => null, defaultRoute, rules, report = (error, context) => console.error(`伙伴运行时：${context}`, error), editHoldMs = EDIT_HOLD_MS, projects = { list: () => [] }, products = new ProductCapabilities(), connectors = NO_CONNECTORS, quickTiming = {} }) {
+  constructor({ registry, engines = [], unavailable = () => null, defaultRoute, rules, report = (error, context) => console.error(`伙伴运行时：${context}`, error), editHoldMs = EDIT_HOLD_MS, projects = { list: () => [] }, products = new ProductCapabilities(), connectors = NO_CONNECTORS, idleCompaction = IDLE_COMPACTION, quickTiming = {} }) {
     this.registry = registry
     this.quickTiming = quickTiming
+    this.idleCompaction = idleCompaction
     // partnerId → the quick model's side of its chat, while this Host has used it.
     this.lanes = new Map()
     this.projects = projects
@@ -310,7 +316,7 @@ export class PartnerConductor {
     const session = this.registry.session(this.sessionOf(chatId))
     const existing = this.live.get(session.id)
     if (existing) return existing
-    const state = { chatId, partnerId: session.partnerId, task: session.taskKind !== null, sessionId: session.id, handle: null, token: null, busy: false, turn: null, work: null, group: null, forGroup: false, slot: null, asking: new Set(), entering: null, rebuilding: null, staging: null, interactions: new Map(), answeredBy: new Map(), approvals: new Map(), steering: new Map(), steers: Promise.resolve(), failureStreak: 0, completedSeq: null }
+    const state = { chatId, partnerId: session.partnerId, task: session.taskKind !== null, sessionId: session.id, handle: null, token: null, busy: false, turn: null, work: null, group: null, forGroup: false, slot: null, asking: new Set(), entering: null, rebuilding: null, staging: null, interactions: new Map(), answeredBy: new Map(), approvals: new Map(), steering: new Map(), steers: Promise.resolve(), failureStreak: 0, completedSeq: null, tidying: false, yielding: false, compacting: false, tidyTimer: null }
     const target = this.pendingSwitch(session)
     if (session.engineSessionId && target && !this.engines.has(session.engine)) {
       // The engine the session ran on is gone, and the user chose another: it opens there now.
@@ -402,7 +408,7 @@ export class PartnerConductor {
   // A task has none of the host's: null, so an engine mounts nothing.
   sessionTools(state) {
     if (!state.partnerId) return null
-    const composed = partnerTools(this.registry, state.partnerId, () => this.refresh(state.partnerId), this.settings)
+    const composed = [...partnerTools(this.registry, state.partnerId, () => this.refresh(state.partnerId), this.settings), ...(state.task ? [] : [clearTool(this, state)])]
     return () => {
       const own = this.groups ? [...composed.map(tool => this.groups.guarded(state, tool)), ...this.groups.tools(state)] : composed
       const names = new Set(own.map(tool => tool.name))
@@ -473,7 +479,8 @@ export class PartnerConductor {
 
   // Asks the user on the host's behalf, in the chat like an engine's own
   // request. The call waits; ending the turn or the session answers it as cancelled.
-  approve(state, { toolName, reason, toolUseId }, signal) {
+  // `confirm` names a question whose words and buttons the clients have themselves.
+  approve(state, { toolName, reason, toolUseId, confirm }, signal) {
     signal?.throwIfAborted()
     if (this.live.get(state.sessionId) !== state) throw new PartnerError('interaction-cancelled', '这项确认已取消')
     const id = `host:${randomUUID()}`
@@ -489,7 +496,7 @@ export class PartnerConductor {
       const cancel = () => settle('cancelled')
       signal?.addEventListener('abort', cancel, { once: true })
       state.approvals.set(id, settle)
-      this.handle(state, route, { type: 'interaction', interaction: { id, kind: 'approval', toolName, reason, toolUseId } })
+      this.handle(state, route, { type: 'interaction', interaction: { id, kind: 'approval', toolName, reason, toolUseId, ...(confirm ? { confirm } : {}) } })
     })
   }
 
@@ -643,7 +650,7 @@ export class PartnerConductor {
     const { duplicate } = this.registry.enqueueInput(sessionId, { clientId, content, timeZone: zone })
     if (!duplicate) {
       const { paused, inputs } = this.registry.queue(sessionId)
-      if (paused && inputs.length === 1 && !this.liveOf(chatId)?.busy) this.setPaused(sessionId, false)
+      if (paused && inputs.length === 1 && !this.turnUnderWay(this.liveOf(chatId))) this.setPaused(sessionId, false)
       this.emit(chatId, { type: 'queue', queue: this.queue(chatId) })
     }
     return { sessionId, clientId, duplicate }
@@ -689,7 +696,14 @@ export class PartnerConductor {
   }
 
   turnUnderWay(state) {
-    return Boolean(state && (state.busy || state.rebuilding || state.handle?.running))
+    return Boolean(state && !state.tidying && (state.busy || state.rebuilding || state.handle?.running))
+  }
+
+  // Whether the older history is being summed up while somebody waits for it. Done unasked it shows nowhere, until the
+  // user writes and has to wait for it to stop.
+  compacting(chatId) {
+    const state = this.liveOf(chatId)
+    return Boolean(state && (state.compacting || state.turn === 'compaction' && (!state.tidying || state.yielding)))
   }
 
   // Whether what the primary model is busy with is a task, one still being delivered included.
@@ -734,7 +748,7 @@ export class PartnerConductor {
     if (this.closed) throw new PartnerError('runtime-closed', '伙伴运行时已停止')
     this.registry.enqueueInput(sessionId, { clientId, content, timeZone })
     const { paused, inputs } = this.registry.queue(sessionId)
-    if (paused && inputs.length === 1 && !this.liveOf(chatId)?.busy) this.setPaused(sessionId, false)
+    if (paused && inputs.length === 1 && !this.turnUnderWay(this.liveOf(chatId))) this.setPaused(sessionId, false)
     this.emit(chatId, { type: 'queue', queue: this.queue(chatId) })
     void this.pumpChat(chatId, sessionId)
   }
@@ -1012,7 +1026,7 @@ export class PartnerConductor {
   }
 
   canSteer(state) {
-    return Boolean(state && !state.rebuilding && state.handle?.running && this.engine(this.routeOf(state).engine).capabilities.steer)
+    return Boolean(state && !state.rebuilding && state.turn !== 'compaction' && state.handle?.running && this.engine(this.routeOf(state).engine).capabilities.steer)
   }
 
   isSteering(sessionId, inputId) {
@@ -1097,6 +1111,10 @@ export class PartnerConductor {
       this.setQueueHold(chatId, this.sessionIdOf(chatId), true, QUEUE_HOLDS.stopped)
       return { interrupted: true }
     }
+    if (state?.tidying && !state.yielding) {
+      state.handle.interrupt()
+      return { interrupted: false }
+    }
     if (!state?.handle || !(state.busy || state.handle.running)) return { interrupted: false }
     if (holdQueue) this.setQueueHold(chatId, state.sessionId, true, QUEUE_HOLDS.stopped)
     this.cancelApprovals(state)
@@ -1118,25 +1136,105 @@ export class PartnerConductor {
       await this.rebuild(chatId, { reason: 'compact' })
       return { compacted: true }
     }
-    state.busy = true
-    state.turn = 'compaction'
-    this.emit(chatId, { type: 'status', running: true })
+    return this.compactNative(state)
+  }
+
+  // `tidying`: nobody asked for it, so nothing of it shows and the next input stops it (pump).
+  async compactNative(state, { tidying = false } = {}) {
+    const { chatId, handle } = state
+    const route = this.routeOf(state)
+    const note = (id, kind) => { if (!tidying) this.appendEvent(state, route, { clientId: `${id}:${randomUUID()}`, role: 'notice', source: 'host', content: { kind } }) }
+    Object.assign(state, { busy: true, turn: 'compaction', tidying })
+    if (!tidying) this.emit(chatId, { type: 'status', running: true })
     try {
-      const { compacted } = await state.handle.compact()
-      if (compacted) this.appendEvent(state, route, { clientId: `compacted:${randomUUID()}`, role: 'notice', source: 'host', content: { kind: 'compacted' } })
+      const { compacted } = await handle.compact()
+      if (compacted && this.stillOn(state, handle)) note('compacted', 'compacted')
       return { compacted }
     } catch (error) {
+      // The chat was cleared or closed meanwhile.
+      if (!this.stillOn(state, handle)) return { compacted: false }
       // A stop ends it like a stopped turn: noted in the timeline, not an error.
       if (error?.code === 'compaction-cancelled') {
-        this.appendEvent(state, route, { clientId: `compaction-stopped:${randomUUID()}`, role: 'notice', source: 'host', content: { kind: 'interrupted' } })
-        return { compacted: false }
+        note('compaction-stopped', 'interrupted')
+        return { compacted: false, stopped: true }
       }
       throw new PartnerError('compaction-failed', `上下文压缩失败：${error?.message ?? error}`)
     } finally {
-      state.busy = false
-      this.emit(chatId, { type: 'status', running: false })
+      const shown = !tidying || state.yielding
+      Object.assign(state, { busy: false, turn: null, tidying: false, yielding: false })
+      if (shown && this.stillOn(state, handle)) this.emit(chatId, tidying ? { type: 'compacting', running: false } : { type: 'status', running: false })
       this.pump(state)
     }
+  }
+
+  // Sums up a partner's own chat while the user is away, so that it need not happen while they wait.
+  tidyLater(state) {
+    clearTimeout(state.tidyTimer)
+    if (state.task) return
+    state.tidyTimer = setTimeout(() => {
+      this.tidy(state).catch(error => this.report(error, '空闲时压缩上下文失败'))
+    }, this.idleCompaction.afterMs)
+    state.tidyTimer.unref?.()
+  }
+
+  async tidy(state) {
+    if (this.closed || this.live.get(state.sessionId) !== state || this.limits?.active() || this.completedRevision(state.chatId) === null) return
+    const { used = 0, window = 0 } = state.handle.contextUse ?? {}
+    if (!window || used < window * this.idleCompaction.share || !this.engine(this.routeOf(state).engine).capabilities.nativeCompaction) return
+    await this.compactNative(state, { tidying: true })
+  }
+
+  // The user comes before the tidying: it stops, and the input goes as soon as the engine is free (compactNative).
+  giveWay(state) {
+    const { paused, inputs: [input] } = this.registry.queue(state.sessionId)
+    if (state.yielding || paused || !input || this.isHeld(state.sessionId, input.id)) return
+    state.yielding = true
+    state.handle.interrupt()
+    this.emit(state.chatId, { type: 'compacting', running: true })
+  }
+
+  /** Refuses while the partner's own chat holds work of a group's: the group still waits for what stands there. */
+  assertClearable(chatId) {
+    if (this.registry.isTask(chatId)) throw new PartnerError('access-denied', '只有和伙伴的聊天可以清空')
+    if (this.groups?.holds(this.sessionOf(chatId))) throw new PartnerError('clear-group-work', '正在做群里交办的工作，做完再清空')
+  }
+
+  // Begins a partner's own chat anew: its messages, its queue and what was kept for them go, and so does the engine's
+  // context, of which nothing is handed on. Whatever runs stops. The partner itself (memory, profile, files, model)
+  // stays. The engine keeps its own record of the old session, as when a partner is deleted. Settles once the chat is
+  // empty, without waiting for the engine to close: a tool of the turn that ends here may have asked for it.
+  async clear(chatId) {
+    this.assertClearable(chatId)
+    const sessionId = this.sessionOf(chatId)
+    for (let pending; (pending = this.opening.get(chatId) ?? this.live.get(sessionId)?.rebuilding);) await pending.catch(() => {})
+    this.assertClearable(chatId)
+    this.dropLane(chatId)
+    const state = this.live.get(sessionId)
+    const handle = state?.handle
+    const running = this.turnUnderWay(state)
+    if (state) {
+      clearTimeout(state.tidyTimer)
+      this.leaveTurn(state)
+      this.cancelApprovals(state)
+      state.steering.clear()
+      this.live.delete(sessionId)
+      Object.assign(state, { token: null, handle: null })
+    }
+    this.dropHolds(sessionId)
+    this.holdReasons.delete(sessionId)
+    this.registry.clearSession(sessionId, { route: this.nextRoute(this.registry.session(sessionId)) })
+    try {
+      this.contexts.forget(chatId)
+      this.registry.dropUnusedAttachments(chatId)
+    } catch (error) { this.report(error, '清理聊天的附件失败') }
+    // Whoever waits for the turn hears that it is over.
+    if (running) this.emit(chatId, { type: 'turn-end', outcome: 'interrupted' })
+    this.emit(chatId, { type: 'cleared' })
+    if (handle) {
+      const closing = Promise.resolve(handle.close()).catch(error => this.report(error, '关闭引擎会话失败')).finally(() => this.detaching.delete(closing))
+      this.detaching.add(closing)
+    }
+    return { cleared: true }
   }
 
   // The inputs waiting for the chat's session, why they wait when the queue
@@ -1163,7 +1261,7 @@ export class PartnerConductor {
       paused, inputs: inputs.map(marked).filter(input => !said(input) || paused && !input.steering).map(shown),
       ...(starting && { starting: { planId: starting.planId, at: departing.at } }),
       reason: paused ? this.holdReasons.get(sessionId) ?? null : null,
-      steerable: !departing && (this.engines.get(engine)?.capabilities.steer ?? false),
+      steerable: !departing && this.liveOf(chatId)?.turn !== 'compaction' && (this.engines.get(engine)?.capabilities.steer ?? false),
     }
   }
 
@@ -1424,6 +1522,10 @@ export class PartnerConductor {
   // with the engine first; the input is then taken only if it is still the
   // one that was staged and nobody started editing it meanwhile.
   pump(state) {
+    if (!this.closed && state.tidying) {
+      this.giveWay(state)
+      return
+    }
     if (this.closed || state.busy || state.rebuilding || !state.handle || state.handle.running || this.isPaused(state)) return
     const { paused, inputs } = this.registry.queue(state.sessionId)
     const [input] = inputs
@@ -1709,6 +1811,13 @@ export class PartnerConductor {
       case 'resumed':
         state.slot?.resumed()
         return
+      // The engine makes room by itself before it goes on with the turn.
+      case 'compacting':
+        // One that was asked for is known by its turn.
+        if (state.turn === 'compaction') return
+        state.compacting = event.running
+        this.emit(state.chatId, event)
+        return
       case 'delta':
         // A task says what came of it when it is done.
         if (!state.work) this.emit(state.chatId, event)
@@ -1755,6 +1864,7 @@ export class PartnerConductor {
 
   endTurn(state, route, event) {
     state.busy = false
+    state.compacting = false
     const { waits, retryAfterMs } = failureOf(event.error ?? {})
     if (waits) state.slot?.limited(retryAfterMs)
     // One the user stopped, maybe while it was asked something, does not say that the account answers again.
@@ -1775,6 +1885,7 @@ export class PartnerConductor {
     state.work = null
     this.groups?.ended(state, event)
     state.completedSeq = event.outcome === 'completed' && !event.fault ? this.latestSeq(state.sessionId) : null
+    if (state.completedSeq) this.tidyLater(state)
     this.emit(state.chatId, work ? { type: 'work' } : event)
     // A broken engine context is rebuilt from the timeline; the failed request
     // is not sent again, the next queued input goes to the rebuilt context.

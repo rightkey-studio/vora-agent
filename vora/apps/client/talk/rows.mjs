@@ -108,6 +108,8 @@ export function talkRows({ items, inputs, paused, sending, live, interactions, l
   }
   items.forEach((item, index) => {
     const { message, key } = item
+    // How much of the chat the model still has word for word is no part of the talk.
+    if (message?.content.kind === 'compacted') return
     const at = timeOf(item)
     if (at) {
       if (last === undefined || at - last > PAUSE_MS) rows.push({ kind: 'time', key: 'time:' + key, at })

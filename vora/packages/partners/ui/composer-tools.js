@@ -500,9 +500,12 @@ export const PARTNER_COMMANDS = Object.freeze([
   { name: 'compact', label: '上下文压缩' },
 ])
 
-export function commandOf(text) {
+// A partner's own chat makes room by itself, so there is nothing to ask for.
+export const TALK_COMMANDS = Object.freeze(PARTNER_COMMANDS.filter(command => command.name !== 'compact'))
+
+export function commandOf(text, commands = PARTNER_COMMANDS) {
   const name = /^\/([a-z0-9-]+)$/.exec(text.trim())?.[1]
-  return PARTNER_COMMANDS.find(command => command.name === name) ?? null
+  return commands.find(command => command.name === name) ?? null
 }
 
 /** @returns {string | null} What `/plan` is asked to plan, when words follow it. */
@@ -528,9 +531,9 @@ function wordAt(text, caret) {
 // What a conversation's plan mode is to the composer: `on`, and the engine when that has none. Null where there is no plan mode at all.
 const planAbsent = plan => plan.supported ? null : `${engineName(plan.engine)} 没有计划模式`
 
-function commandItems(query, leading, plan) {
+function commandItems(query, leading, plan, commands) {
   if (!leading) return []
-  return PARTNER_COMMANDS.filter(command => (command.name.includes(query) || command.label.includes(query)) && (command.name !== 'plan' || plan && !plan.on))
+  return commands.filter(command => (command.name.includes(query) || command.label.includes(query)) && (command.name !== 'plan' || plan && !plan.on))
     .map(command => {
       const absent = command.name === 'plan' ? planAbsent(plan) : null
       return { key: `command:${command.name}`, kind: command.name === 'plan' ? 'plan' : 'insert', label: `/${command.name}`, note: absent ?? command.label, disabled: Boolean(absent), insert: `/${command.name}` }
@@ -727,7 +730,7 @@ export function AddPicker({ call, chatId, busy, request, onInsert, onRemoveMenti
 // while it is open, Base UI moves the highlight and Enter picks, and Tab picks
 // too. The text is the draft's: Base UI's own value changes (Esc clearing, a
 // pick replacing the whole text) are ignored.
-export function SuggestingInput({ call, chatId, value, onText, inputRef, onKeyDown, readOnly, onMention, plan, onPlan, ...textareaProps }) {
+export function SuggestingInput({ call, chatId, value, onText, inputRef, onKeyDown, readOnly, onMention, plan, onPlan, commands = PARTNER_COMMANDS, ...textareaProps }) {
   const container = useContext(PortalContainer)
   const [caret, setCaret] = useState(null)
   const [dismissed, setDismissed] = useState(null)
@@ -748,7 +751,7 @@ export function SuggestingInput({ call, chatId, value, onText, inputRef, onKeyDo
   }, [value])
 
   // Commands and skills are listed in groups of their own, each under its label.
-  const groups = !kind ? [] : [{ value: 'command', label: '命令', items: commandItems(word.query, word.start === 0, plan) }, { value: 'skill', label: '技能', items: skillItems(sources.skill?.rows ?? [], word.query) }].filter(group => group.items.length > 0)
+  const groups = !kind ? [] : [{ value: 'command', label: '命令', items: commandItems(word.query, word.start === 0, plan, commands) }, { value: 'skill', label: '技能', items: skillItems(sources.skill?.rows ?? [], word.query) }].filter(group => group.items.length > 0)
   const empty = kind ? emptyText(SKILL_EMPTY, sources.skill, word.query) : ''
 
   function plans(rest) {

@@ -18,7 +18,7 @@ const RETRY_MS = 2000
 const EMPTY_QUEUE = Object.freeze({ paused: false, inputs: [] })
 const IDLE_STREAM = Object.freeze({ text: '', reasoning: '' })
 export const EMPTY_CHAT = Object.freeze({
-  phase: 'loading', error: '', notice: '', partner: null, task: null, messages: [], hasMore: false, loadingOlder: false,
+  phase: 'loading', error: '', notice: '', noticeInput: null, partner: null, task: null, messages: [], hasMore: false, loadingOlder: false,
   queue: EMPTY_QUEUE, interactions: [], running: false, streaming: IDLE_STREAM,
 })
 export const EMPTY_DRAFT = Object.freeze({ text: '', images: [], files: [], quote: null, focus: 0, edit: null })
@@ -262,8 +262,14 @@ export function createChatStore({ call, onActivity = () => {}, document: page = 
   // An input that left the queue while the click was on its way went to the agent as asked, or was deleted elsewhere.
   function steerQueued(chatId, inputId) {
     return call('partners/queue/steer', { chatId, inputId }).catch(error => {
-      if (!LEFT_QUEUE.has(error?.code)) patch(chatId, { notice: error.message || String(error) })
+      if (!LEFT_QUEUE.has(error?.code)) patch(chatId, { notice: error.message || String(error), noticeInput: inputId })
     })
+  }
+
+  // What is said about a waiting input is over once it no longer waits.
+  function waiting(chatId, inputs) {
+    const { notice, noticeInput } = get(chatId)
+    if (notice && noticeInput && !inputs.some(input => input.id === noticeInput)) patch(chatId, { notice: '', noticeInput: null })
   }
 
   // A closing page cannot finish its edits; the inputs go on instead of waiting out their holds.
@@ -278,7 +284,7 @@ export function createChatStore({ call, onActivity = () => {}, document: page = 
   async function load(chatId, signal) {
     const snapshot = await call('partners/chat', { chatId }, signal)
     set(chatId, {
-      ...EMPTY_CHAT, phase: 'ready', notice: get(chatId).notice, partner: snapshot.partner ?? null, task: snapshot.task ?? null, messages: snapshot.messages, hasMore: snapshot.hasMore,
+      ...EMPTY_CHAT, phase: 'ready', notice: get(chatId).notice, noticeInput: get(chatId).noticeInput, partner: snapshot.partner ?? null, task: snapshot.task ?? null, messages: snapshot.messages, hasMore: snapshot.hasMore,
       queue: snapshot.queue, interactions: snapshot.interactions, running: (snapshot.partner ?? snapshot.task).running, streaming: snapshot.streaming,
     })
     return snapshot.cursor
@@ -376,6 +382,7 @@ export function createChatStore({ call, onActivity = () => {}, document: page = 
     cancelEdit,
     removeQueued,
     steerQueued,
+    waiting,
     act,
     interrupt: chatId => act(chatId, 'partners/interrupt', {}),
     // A command clears the draft at once, like a send; its failure is the chat's notice.
@@ -388,7 +395,7 @@ export function createChatStore({ call, onActivity = () => {}, document: page = 
     // The partner of a project task is not its chat.
     resumePartner: (chatId, partnerId = chatId) => act(chatId, 'partners/pause', { paused: false }, { partnerId }),
     respond: (chatId, interactionId, answer) => act(chatId, 'partners/respond', { interactionId, answer }),
-    notify: (chatId, notice) => patch(chatId, { notice }),
+    notify: (chatId, notice) => patch(chatId, { notice, noticeInput: null }),
     dismissNotice: chatId => patch(chatId, { notice: '' }),
     // One page before the oldest row shown; callers asking while it loads share the request.
     loadOlder(chatId) {

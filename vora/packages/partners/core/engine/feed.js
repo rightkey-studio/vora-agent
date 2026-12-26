@@ -39,7 +39,12 @@ export class PartnerFeed {
     else if (event.type === 'message' && event.message.role === 'thinking') streaming.reasoning = ''
     else if (event.type === 'turn-end' || event.type === 'quick' && !event.running || event.type === 'assigned') Object.assign(streaming, { text: '', reasoning: '' })
     channel.last += 1
-    channel.events.push({ seq: channel.last, event })
+    // What a client has of a chat that was cleared is gone, so it loads the chat again.
+    if (event.type === 'cleared') {
+      Object.assign(streaming, { text: '', reasoning: '' })
+      channel.events = []
+      channel.first = channel.last + 1
+    } else channel.events.push({ seq: channel.last, event })
     if (channel.events.length > this.capacity) {
       channel.events.shift()
       channel.first += 1

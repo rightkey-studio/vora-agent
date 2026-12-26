@@ -6,7 +6,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { createPortal } from 'react-dom'
 import { Button, ClippedText, Composer, Menu, ScrollArea, Tooltip, WorkingLamp } from '../../packages/ui/index.jsx'
 import { Icon } from '../../packages/icons/index.jsx'
-import { AddPicker, ModelControls, PERMISSION_ICONS, SuggestingInput, commandOf, engineName, planRequest } from '../../packages/partners/ui/composer-tools.js'
+import { AddPicker, ModelControls, PERMISSION_ICONS, SuggestingInput, TALK_COMMANDS, commandOf, engineName, planRequest } from '../../packages/partners/ui/composer-tools.js'
 import { AvatarCache, PartnerAvatar, createAvatarCache } from '../../packages/partners/ui/avatars.js'
 import { PortalContainer, TooltipProvider } from '../../packages/partners/ui/controls.js'
 import { strings } from './locale.mjs'
@@ -46,7 +46,8 @@ const labels = {
     renameUnavailable: '请先打开已有的对话。', rename: '重命名', archive: '归档', delete: '删除对话', deleteWarning: '这项操作将永久删除对话记录。', more: '更多操作',
     configure: '设置模型', reload: '重新读取模型', noModel: { error: '没有读到模型', empty: '还没有可用的模型', choose: '这位伙伴还没有选模型' }, permission: '审批方式',
     copied: '已复制', preview: '预览', close: '关闭', previous: '上一个', next: '下一个', play: '播放', pause: '暂停', seek: '播放进度', turnFailed: '这一轮没有完成', missing: '找不到文件或消息，请检查项目和访问权限', unavailable: '暂时无法连接',
-    compacted: '已完成上下文压缩', unchanged: '当前上下文无需压缩', paused: '伙伴已暂停', resume: '恢复',
+    clearChat: '清空聊天记录', clear: '清空', clearWarning: name => `聊天记录会删除，${name} 记住的事会保留。`, clearBusy: name => name + ' 正在做群里交办的工作，做完再清空',
+    compacting: '正在压缩上下文', unchanged: '当前上下文无需压缩', paused: '伙伴已暂停', resume: '恢复',
     older: '更早的消息', steer: '插话', unread: '等待读取', opening: '正在打开会话', sending: '正在发送', queue: '排队发送', edit: '正在编辑队列中的消息', detached: '原消息已离开队列，可作为新消息发送',
     save: '保存更改', retry: '重新发送', replying: '正在回复', reveal: reveal.zh, download: '另存为…', openWith: '用默认应用打开',
     openOutside: '在默认浏览器打开', copyLink: '复制链接', fileGone: '文件已不存在', fileBlocked: '此文件受保护，不能在这里打开', fileFailed: '文件没有打开，请重试',
@@ -67,7 +68,8 @@ const labels = {
     workspace: 'Open workspace', finishDraft: 'Finish your current draft first', manage: 'Partner settings',
     renameUnavailable: 'Open an existing chat first.', rename: 'Rename', archive: 'Archive', delete: 'Delete chat', deleteWarning: 'This permanently deletes chat history.', more: 'More actions',
     copied: 'Copied', preview: 'Preview', close: 'Close', previous: 'Previous', next: 'Next', play: 'Play', pause: 'Pause', seek: 'Playback position', turnFailed: 'This turn did not finish', missing: 'File or message unavailable. Check project access.', unavailable: 'Unavailable',
-    compacted: 'Context compacted', unchanged: 'No compaction needed', paused: 'Partner paused', resume: 'Resume',
+    clearChat: 'Clear chat history', clear: 'Clear', clearWarning: name => `This deletes the chat history. ${name} keeps what is in memory.`, clearBusy: name => name + ' is working for a group. Clear the chat once that is done.',
+    compacting: 'Compacting context', unchanged: 'No compaction needed', paused: 'Partner paused', resume: 'Resume',
     older: 'Earlier messages', steer: 'Steer', unread: 'Waiting to be read', opening: 'Opening the session', sending: 'Sending', queue: 'Queue message', edit: 'Editing a queued message', detached: 'No longer queued. Send as a new message.',
     configure: 'Set up model', reload: 'Retry models', noModel: { error: 'Could not read the models', empty: 'No model is available yet', choose: 'This partner has no model yet' }, permission: 'Approvals', save: 'Save changes', retry: 'Retry', replying: 'Replying', reveal: reveal.en, download: 'Save as…', openWith: 'Open in default app',
     openOutside: 'Open in default browser', copyLink: 'Copy link', fileGone: 'File no longer exists', fileBlocked: 'This file is protected and cannot be opened here', fileFailed: 'Could not open the file. Try again.',
@@ -215,6 +217,7 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
   const empty = !text.trim() && !files.length && !images.length
   // A partner's own chat is a talk (talk/Talk.jsx): what the user says shows at once, and stopping stands beside what is stopped.
   const talk = Boolean(chat?.partner)
+  const commandList = talk ? TALK_COMMANDS : undefined
   const sent = useRef(null), dock = useRef(null)
   const [permissions, setPermissions] = useState(null)
   const stop = live && !talk && !quick && !edit && empty
@@ -316,8 +319,8 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
     if (stop) return act('partners/interrupt')
     wrote.current = true
     pinned.current = true
-    const command = !edit && !files.length && !images.length && !quote && commandOf(text)?.name
-    if (command === 'compact') return run('compact', true)
+    const command = !edit && !files.length && !images.length && !quote && commandOf(text, commandList)?.name
+    if (command === 'compact') return run('compact')
     const toPlan = !edit && planRequest(text)
     if (chat.plan && (command === 'plan' || toPlan)) {
       if (!chat.plan.supported) return notify(t.noPlan(engineName(chat.plan.engine)))
@@ -359,6 +362,8 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
       return { label: mode.name, icon: Mark && <Mark />, checked: mode.id === permissions.current, onSelect: () => { if (mode.id !== permissions.current) permissions.choose(mode.id) } }
     }) }] : []),
     { id: own('partner-settings'), label: t.manage, onSelect: () => setDialog({ action: 'manage', partnerId: id }) },
+    { separator: true },
+    { label: t.clearChat, danger: true, disabled: !chat.messages.length && !chat.queue.inputs.length, onSelect: () => setDialog({ action: 'clear' }) },
   ]} />
   const talkDoes = talk && {
     quote: onQuote, jump: key => run('jump', key), again: key => run('again', key), drop: key => run('drop', key), stop: () => act('partners/interrupt'), answer,
@@ -433,7 +438,7 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
           {talk && modelControls}
           {tasks.length > 0 && <TaskPanel key={'tasks:' + id} work={tasks} transcript={preferences.transcript} lang={lang} onStop={workId => act('partners/work/stop', { workId })} />}
           {chat && <QueuePanel key={'queue:' + id} {...{ chat, store, edit, live }} chatId={id} onContinue={chat.partner ? undefined : () => commands.current.continueInNew().catch(commands.current.report)} />}
-          {view.notice && <div className="pc-error" role="alert">{view.notice}<Button size="sm" onClick={() => store.dismissNotice(id)}>{t.cancel}</Button></div>}
+          {view.notice && <div className="pc-error" role="alert">{view.notice}<Button size="sm" onClick={() => store.dismissNotice(id)}>{t.close}</Button></div>}
           {engineOff && <div className="pc-error" role="status">{subject.engine.message}<Button size="sm" onClick={openProviders}>{t.configure}</Button></div>}
           {paused && <div className="pc-composer-chip">{t.paused}<Button size="sm" onClick={() => store.resumePartner(id, (chat.partner ?? worker).id).then(() => run('refresh'))}>{t.resume}</Button></div>}
           {edit && <div className="pc-composer-chip"><span>{edit.phase === 'detached' ? t.detached : t.edit}</span>
@@ -468,7 +473,7 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
           <Composer id={own('draft')} ref={input} value={text} disabled={locked} placeholder={tasks.length > 0 ? t.meanwhile : planning ? plan ? t.toRevise : t.toPlan : errand ? strings[lang].group.demand(name) : t.placeholder(name)} plan={edit ? null : chat?.plan} onPlan={text => run('plan', true, text)}
             token={planning && <PlanToken lang={lang} disabled={locked} onLeave={leavePlan} />} onRemoveToken={leavePlan}
             suggestion={suggestion} onTakeSuggestion={() => { run('save', suggestion); input.current?.focus() }}
-            chatId={id} lang={lang} InputComponent={SuggestingInput} onMention={target => setMention({ id: Date.now(), target })} onNotice={notify}
+            chatId={id} lang={lang} InputComponent={SuggestingInput} commands={commandList} onMention={target => setMention({ id: Date.now(), target })} onNotice={notify}
             onKeyDownCapture={event => {
               if (event.altKey && event.key === 'Enter') { event.stopPropagation(); return }
               if (canSteer && preferences.sendKey === 'enter' && event.key === 'Enter' && !event.shiftKey &&

@@ -36,6 +36,7 @@ export class AcpSession extends ProgramSession {
 
   update(update) {
     if (this.closed || !update) return
+    if (update.sessionUpdate === 'usage_update' && update.size > 0 && Number.isFinite(update.used)) this.contextUse = { used: update.used, window: update.size }
     this.noted(update)
     if (this.turn?.kind === 'compaction') return
     if (isWork(update)) {

@@ -82,6 +82,11 @@ function open(id, { deliver, ask }) {
       if (row) set(rows.filter(item => item !== row))
       return row
     },
+    /** The conversation was cleared: what did not go out belonged to it. */
+    clear() {
+      const next = rows.filter(row => row.state !== 'failed')
+      if (next.length !== rows.length) set(next)
+    },
     /**
      * What a reading of the conversation holds.
      * @param {Set<string>} ids The `clientId`s in it.

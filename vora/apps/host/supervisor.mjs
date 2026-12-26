@@ -7,7 +7,7 @@ import { ApiError, validate } from '../../packages/client-api/index.mjs'
 
 const protocol = 1
 const failure = code => Object.assign(new Error(code), { code })
-const uncertain = operation => /\/(send|steer|create|save|respond|interrupt|compact|set|execute|write|remove|delete|submit|resume)$/.test(operation)
+const uncertain = operation => /\/(send|steer|create|save|respond|interrupt|compact|clear|set|execute|write|remove|delete|submit|resume)$/.test(operation)
 
 /**
  * Own the child lifetime independently of window reloads and renderer requests. `onInterface` receives who is signed in

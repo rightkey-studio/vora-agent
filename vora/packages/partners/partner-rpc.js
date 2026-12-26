@@ -13,7 +13,7 @@ import { fields, flag, page, text, texts } from './rpc-fields.js'
 // profile, memory and roster by `partnerId`; `tasks/*` list, start, hand over,
 // rename and delete tasks; `groups/*` are in group-rpc.js.
 const PAGE_SIZE = 200
-const CHAT_ENDPOINTS = ['partners/list', 'partners/chat', 'partners/events', 'partners/send', 'partners/warm', 'partners/interrupt', 'partners/work/stop', 'partners/queue/hold', 'partners/queue/release', 'partners/queue/edit', 'partners/queue/remove', 'partners/queue/resume', 'partners/queue/steer', 'partners/respond', 'partners/attachment', 'partners/suggestion', 'partners/context', 'partners/compact', 'partners/continue', 'partners/plan/set', 'partners/plan/start']
+const CHAT_ENDPOINTS = ['partners/list', 'partners/chat', 'partners/events', 'partners/send', 'partners/warm', 'partners/interrupt', 'partners/clear', 'partners/work/stop', 'partners/queue/hold', 'partners/queue/release', 'partners/queue/edit', 'partners/queue/remove', 'partners/queue/resume', 'partners/queue/steer', 'partners/respond', 'partners/attachment', 'partners/suggestion', 'partners/context', 'partners/compact', 'partners/continue', 'partners/plan/set', 'partners/plan/start']
 const TASK_ENDPOINTS = ['tasks/list', 'tasks/draft', 'tasks/assign', 'tasks/rename', 'tasks/archive', 'tasks/delete']
 const PROJECT_ENDPOINTS = ['projects/list', 'projects/create', 'projects/update', 'projects/delete']
 // The official programs the user installs (program-access.js), by engine ID.
@@ -159,14 +159,17 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     'partners/chat': payload => {
       const { chatId, beforeSeq, limit = PAGE_SIZE } = chatOf('partners/chat', payload, [], ['beforeSeq', 'limit'])
       page(limit, beforeSeq, PAGE_SIZE)
-      if (beforeSeq !== undefined) return registry.messagePage(conductor.sessionIdOf(chatId), { beforeSeq, limit })
+      // The row that stands where the chat was cleared is no message of it.
+      const cleared = registry.clearedSeq(conductor.sessionIdOf(chatId))
+      const shown = page => ({ ...page, messages: page.messages.filter(row => row.seq !== cleared) })
+      if (beforeSeq !== undefined) return shown(registry.messagePage(conductor.sessionIdOf(chatId), { beforeSeq, limit }))
       const subject = registry.isTask(chatId) ? { task: taskSummary(registry.task(chatId)) } : { partner: summary(registry.get(chatId)) }
       const live = feed.watch(chatId)
       const sessionId = conductor.sessionIdOf(chatId)
       // The steps of the task under way come with the task: they are no part of the conversation until it is done.
       return {
-        ...subject, ...registry.messagePage(sessionId, { limit, exceptWork: conductor.runningWork(chatId)?.id }), queue: conductor.queue(chatId),
-        quick: conductor.quickActive(chatId), replying: conductor.replying(chatId), work: conductor.work(chatId),
+        ...subject, ...shown(registry.messagePage(sessionId, { limit, exceptWork: conductor.runningWork(chatId)?.id })), cleared, queue: conductor.queue(chatId),
+        quick: conductor.quickActive(chatId), replying: conductor.replying(chatId), compacting: conductor.compacting(chatId), work: conductor.work(chatId),
         interactions: conductor.pendingInteractions(chatId), ...(subject.task && { plan: settings.plan(chatId) }), ...live,
       }
     },
@@ -187,6 +190,8 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       return {}
     },
     'partners/interrupt': payload => conductor.interrupt(chatOf('partners/interrupt', payload).chatId),
+    // A partner's own chat begins anew.
+    'partners/clear': payload => conductor.clear(chatOf('partners/clear', payload).chatId),
     // One task of a partner that answers with its quick model: the one it is on, or one that waits.
     'partners/work/stop': payload => {
       const { chatId, workId } = chatOf('partners/work/stop', payload, ['workId'])

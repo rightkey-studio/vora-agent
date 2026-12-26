@@ -127,7 +127,7 @@ async function engineAlone() {
     const hanging = conductor.compact(partner.id)
     await until(() => log.entries().some(entry => entry.compact?.behavior === 'hang') && conductor.activity(partner.id).running, 'the compaction running')
     await conductor.interrupt(partner.id)
-    assert.deepEqual(await hanging, { compacted: false })
+    assert.deepEqual(await hanging, { compacted: false, stopped: true })
     assert.equal(rows().at(-1).content.kind, 'interrupted')
     assert.equal(log.requests('turn/interrupt').length, 1, 'the compaction turn is interrupted in Codex')
     assert.equal(conductor.queue(partner.id).reason, 'stopped')

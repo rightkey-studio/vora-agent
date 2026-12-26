@@ -27,6 +27,8 @@ export const PROJECTS_DIRECTORY = 'projects'
 // or still waits for the engine.
 export const TASK_WRITTEN = "(s.queue_json != '[]' OR EXISTS (SELECT 1 FROM messages m WHERE m.session_id = t.session_id))"
 const TITLE_MAX_LENGTH = 80
+// The one row that stands where a session was cleared; no client is shown it.
+const CLEARED = 'cleared'
 const PROJECT_NAME_MAX_LENGTH = 80
 const PROJECT_MAX_FOLDERS = 16
 const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
@@ -490,6 +492,30 @@ export class PartnerRegistry {
         return { historySessionId }
       })
     } catch (error) { throw this.translate(error) }
+  }
+
+  // Empties a session for good: its messages, what waits and the engine's context. One row stays in their place, so
+  // positions go on from the last one: feedback and what clients hold name a message by its position (clearedSeq).
+  clearSession(sessionId, { route }) {
+    this.db.transaction(() => {
+      const { seq } = this.appendMessage(sessionId, { role: 'notice', source: 'host', content: { kind: CLEARED } })
+      this.db.run('DELETE FROM messages WHERE session_id = ? AND seq < ?', sessionId, seq)
+      this.releaseEngineHandle(sessionId)
+      this.setRoute(sessionId, route)
+      this.db.run("UPDATE sessions SET queue_json = '[]', queue_paused = 0 WHERE id = ?", sessionId)
+    })
+  }
+
+  // Where the messages of a session begin after it was last cleared, 0 for one that never was.
+  clearedSeq(sessionId) {
+    return this.db.one("SELECT seq FROM messages WHERE session_id = ? AND role = 'notice' AND json_extract(content_json, '$.kind') = ?", sessionId, CLEARED)?.seq ?? 0
+  }
+
+  // The images and files kept in a partner's home that none of its own chats names any more.
+  dropUnusedAttachments(partnerId) {
+    const named = this.db.all(`SELECT m.content_json AS json FROM messages m JOIN partner_session_links l ON l.session_id = m.session_id WHERE l.partner_id = ?1
+      UNION ALL SELECT s.queue_json FROM sessions s JOIN partner_session_links l ON l.session_id = s.id WHERE l.partner_id = ?1`, partnerId).map(row => row.json).join('\n')
+    this.home(partnerId).attachments.removeUnless(id => named.includes(id))
   }
 
   // Only a canonical session that is really gone is replaced. Concurrent

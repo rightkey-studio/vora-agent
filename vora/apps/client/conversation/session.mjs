@@ -136,12 +136,18 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
     const taken = outbox?.taken
     const chat = await request('partners/chat', { chatId })
     if (!current(turn) || read !== serial) return
+    if (chat.cleared > view.chat.cleared) {
+      outbox?.clear()
+      modify({ quote: null })
+    }
     settle(chat, taken)
-    const older = view.chat?.messages[0]?.seq < chat.messages[0]?.seq
-    update({ chat: older ? { ...chat, messages: mergePage(view.chat.messages, chat.messages), hasMore: view.chat.hasMore } : chat })
+    const known = view.chat.messages.filter(row => row.seq > chat.cleared)
+    const older = known[0]?.seq < chat.messages[0]?.seq
+    update({ chat: older ? { ...chat, messages: mergePage(known, chat.messages), hasMore: view.chat.hasMore } : chat })
   }
   /** What the chat has by now is no longer on its way. */
   function settle({ messages, queue }, taken) {
+    store.waiting(chatId, queue.inputs)
     outbox?.settle(new Set([...messages, ...queue.inputs].map(row => row.clientId)), taken)
   }
   function follow(id, chat) {
@@ -187,7 +193,7 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
     update({ loadingOlder: true })
     try {
       const page = await request('partners/chat', { chatId, beforeSeq })
-      if (!current(turn)) return
+      if (!current(turn) || page.messages[0]?.seq < view.chat.cleared) return
       update({ chat: { ...view.chat, messages: mergePage(page.messages, view.chat.messages), hasMore: page.hasMore } })
       return page.messages.length > 0 && page.messages[0].seq < beforeSeq
     } finally {
@@ -413,16 +419,18 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
     await save(text)
     if (current(turn) && view.text === text) await send()
   }
-  async function compact(clear = false) {
+  /** Has the older history summed up. The command leaves the composer at once; the conversation shows how it goes. */
+  async function compact() {
     if (view.compacting || !view.ready || view.sending) return
     const turn = generation
-    const text = view.text
-    update({ compacting: true })
+    update({ compacting: true, status: '' })
+    void save('').catch(() => { /* `save` reports it. */ })
     try {
-      const result = await act('partners/compact')
-      if (!current(turn)) return
-      update({ status: result.compacted ? 'compacted' : 'unchanged' })
-      if (clear && view.text === text && !store.draft(chatId).edit) await save('')
+      const { compacted, stopped } = await act('partners/compact')
+      if (current(turn) && !compacted && !stopped) update({ status: 'unchanged' })
+    } catch (error) {
+      // It can outlast one request.
+      if (error.code !== 'unknown-outcome') throw error
     } finally {
       if (current(turn)) update({ compacting: false })
     }

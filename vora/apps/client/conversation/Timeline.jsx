@@ -225,7 +225,8 @@ export function Timeline({ canvas, chat: given, chatId, partners = [], store, on
     {chat.streaming?.text && <PartnerSide avatar={liveFace} className="pc-row" data-role="assistant">
       <Message role="stream"><MarkdownText text={chat.streaming.text} /></Message>
     </PartnerSide>}
-    {live && !chat.streaming?.text && !working.size && !chat.interactions.length && <PartnerSide avatar={liveFace}>
+    {chat.compacting && <div className="pc-divider" role="status"><span><Doing verb={t.compacting} busy /></span></div>}
+    {live && !chat.compacting && !chat.streaming?.text && !working.size && !chat.interactions.length && <PartnerSide avatar={liveFace}>
       <div className="pc-pending" role="status"><Doing verb={chat.streaming?.reasoning ? workCopy[lang].thinking : t.replying} busy /></div>
     </PartnerSide>}
     {departing && <>

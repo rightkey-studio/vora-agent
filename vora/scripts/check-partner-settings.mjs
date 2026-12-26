@@ -240,7 +240,7 @@ async function runHost(root) {
     await waitFor(() => requests.length > summaryAsked, 'the summary request')
     assert.equal(conductor.activity(b.id).running, true, 'a compaction runs like a turn')
     assert.deepEqual(await conductor.interrupt(b.id), { interrupted: true })
-    assert.deepEqual(await compacting, { compacted: false })
+    assert.deepEqual(await compacting, { compacted: false, stopped: true })
     assert.deepEqual(timeline(b.id).slice(rowsBeforeStop).map(row => [row.role, row.content.kind]), [['notice', 'interrupted']])
     assert.equal(canonical(b.id).engineSessionId, nativeB)
     await conductor.resumeQueue(b.id)

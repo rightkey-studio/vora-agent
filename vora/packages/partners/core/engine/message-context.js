@@ -6,7 +6,7 @@
 // history as the model had it after compactions, and the count of tokens.
 
 import { createHash } from 'node:crypto'
-import { appendFileSync, mkdirSync, readFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { PartnerError } from '../partners/errors.js'
 import { clockText } from './turn-input.js'
@@ -82,6 +82,13 @@ export class SentContexts {
     mkdirSync(dirname(this.path), { recursive: true, mode: 0o700 })
     // The leading line break ends a line a crash cut short.
     appendFileSync(this.path, `\n${[...fresh, row].map(line => JSON.stringify(line)).join('\n')}`, { mode: 0o600 })
+  }
+
+  /** Forgets every message, on disk as well. */
+  clear() {
+    this.blocks.clear()
+    this.messages.clear()
+    rmSync(this.path, { force: true })
   }
 
   get(clientId) {
@@ -163,6 +170,9 @@ export class MessageContexts {
     if (!contexts) this.chats.set(chatId, contexts = new SentContexts(this.registry.isTask(chatId) ? this.registry.taskRoot(chatId) : this.registry.home(chatId).root))
     return contexts
   }
+
+  /** @param {string} chatId - a chat whose messages are gone. */
+  forget(chatId) { this.of(chatId).clear() }
 
   /**
    * Keeps what Vora sent with a message. A failure is reported and costs only this view, never the message.

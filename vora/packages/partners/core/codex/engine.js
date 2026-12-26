@@ -207,6 +207,7 @@ const sameConfig = (left, right) => JSON.stringify(left) === JSON.stringify(righ
 
 // The Codex turn an event is about.
 const isCompaction = (method, params) => method === Notification.ContextCompacted || (method === Notification.ItemCompleted && params?.item?.type === 'contextCompaction')
+const startsCompaction = (method, params) => method === Notification.ItemStarted && params?.item?.type === 'contextCompaction'
 const turnIdOf = (method, params) => method === Notification.TurnStarted || method === Notification.TurnCompleted ? params?.turn?.id : params?.turnId
 
 // The model a thread runs on when none was chosen; the composer shows it as the session's model.
@@ -712,6 +713,9 @@ class CodexEngineHandle {
 
   dispatch(method, params) {
     const turn = this.turn
+    if (method === Notification.TokenUsageUpdated && params.tokenUsage?.modelContextWindow) {
+      this.contextUse = { used: params.tokenUsage.last?.totalTokens ?? 0, window: params.tokenUsage.modelContextWindow }
+    }
     if (turn.kind === 'compaction') {
       this.compactionEvent(turn, method, params)
       return
@@ -737,7 +741,11 @@ class CodexEngineHandle {
           turn.limited = false
           this.emit({ type: 'resumed' })
         }
-        if (isCompaction(method, params)) this.compacted()
+        if (startsCompaction(method, params)) this.emit({ type: 'compacting', running: true })
+        if (isCompaction(method, params)) {
+          this.compacted()
+          this.emit({ type: 'compacting', running: false })
+        }
         this.translator.notify(method, params)
         this.agents.item(method, params.item)
         if (method === Notification.ItemCompleted && params.item?.type === 'userMessage' && params.item.clientId) this.steerRead(turn, params.item.clientId)

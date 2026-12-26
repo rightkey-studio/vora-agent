@@ -216,6 +216,10 @@ function DecisionLine({ item, partnerName, nested = false }) {
   const seq = nested ? undefined : item.message.seq
   if (item.kind === 'approval') {
     const outcome = APPROVAL_OUTCOMES[content.outcome] ?? content.outcome
+    // A chat that was cleared shows nothing of it, so this one was turned down.
+    if (content.toolName === 'chat_clear') {
+      return h('div', { className: 'pc-decision', 'data-kind': 'approval', 'data-outcome': content.outcome, 'data-seq': seq }, h(RejectedIcon), h('span', null, '没有清空聊天记录'))
+    }
     return h('div', { className: 'pc-decision', 'data-kind': 'approval', 'data-outcome': content.outcome, 'data-seq': seq },
       content.outcome === 'allowed' ? h(ApprovedIcon) : h(RejectedIcon),
       h('span', null, `${answeredFrom(content, outcome)}：${content.reason || content.toolName || '操作'}`))

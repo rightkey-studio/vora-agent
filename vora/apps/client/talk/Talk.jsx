@@ -24,8 +24,8 @@ import { useTalkMotion } from './motion.mjs'
 import { isPicture, momentText, talkKeys, talkRows } from './rows.mjs'
 
 const copy = {
-  zh: { typing: '正在输入', stop: '停下', look: '查看过程', sent: '已送达', read: '已读', failed: '没发出去', again: '重发', drop: '删除', copy: '复制', quote: '引用', thanks: '已记下', nothing: '还没有可看的过程' },
-  en: { typing: 'Typing', stop: 'Stop', look: 'View work', sent: 'Delivered', read: 'Read', failed: 'Not sent', again: 'Resend', drop: 'Delete', copy: 'Copy', quote: 'Quote', thanks: 'Noted', nothing: 'Nothing to see yet' },
+  zh: { typing: '正在输入', recalling: '正在回顾之前的聊天', stop: '停下', look: '查看过程', sent: '已送达', read: '已读', failed: '没发出去', again: '重发', drop: '删除', copy: '复制', quote: '引用', thanks: '已记下', nothing: '还没有可看的过程' },
+  en: { typing: 'Typing', recalling: 'Looking back over the chat', stop: 'Stop', look: 'View work', sent: 'Delivered', read: 'Read', failed: 'Not sent', again: 'Resend', drop: 'Delete', copy: 'Copy', quote: 'Quote', thanks: 'Noted', nothing: 'Nothing to see yet' },
 }
 const ACTIONS = ['quote', 'again', 'drop', 'stop', 'answer', 'respond', 'older', 'jump', 'openChat', 'openGroup', 'fail', 'retry']
 // A person reads before writing.
@@ -81,8 +81,8 @@ function Said({ row, latest, last, name, parts, act, lang }) {
   const acts = typing ? <span className="pt-acts"><Small icon="stop" label={t.stop} onClick={act.stop} /></span>
     : row.id && <span className="pt-acts"><Small icon={<QuoteIcon />} label={t.quote} onClick={() => act.quote(row)} /></span>
   const bubble = mine ? <article className="pc-user"><SentContent content={row.content} name={name} {...parts} /></article>
-    : typing ? <article className="gc-bubble"><p className="gc-typing" role="status" aria-label={name + ' ' + (row.use?.label ?? t.typing)}>
-      {row.use && <Tooltip key={row.use.icon} label={row.use.label}><span className="pt-use"><Icon name={row.use.icon} size={14} absoluteStrokeWidth={false} /></span></Tooltip>}{t.typing}<i /><i /><i /></p></article>
+    : typing ? <article className="gc-bubble"><p className="gc-typing" role="status" aria-label={name + ' ' + (row.recalls ? t.recalling : row.use?.label ?? t.typing)}>
+      {row.use && <Tooltip key={row.use.icon} label={row.use.label}><span className="pt-use"><Icon name={row.use.icon} size={14} absoluteStrokeWidth={false} /></span></Tooltip>}{row.recalls ? t.recalling : t.typing}<i /><i /><i /></p></article>
     : row.kind === 'pictures' ? <Images store={parts.store} chatId={parts.chatId} images={row.images} produced />
     : row.kind === 'files' ? <div className="pt-files">{row.files.map(file => <ReplyFile key={file.href} {...file} label={file.href.split(/[\\/]/).at(-1)} alone />)}</div>
     : <article className="gc-bubble" data-picture={isPicture(row.text) || undefined}>
@@ -128,10 +128,12 @@ export function Talk({ canvas, chat: given, chatId, partners, store, sending, li
     const timer = setTimeout(() => setTaken(unread), READING_MS)
     return () => clearTimeout(timer)
   }, [unread, taken])
-  const typing = replies && (!unread || taken === unread)
+  // Older parts of the chat are being summed up while the user waits: that is not writing.
+  const recalls = Boolean(chat.compacting)
+  const typing = recalls || replies && (!unread || taken === unread)
   const [keys] = useState(talkKeys)
   const icon = use?.icon, doing = use?.label
-  const rows = useMemo(() => keys.name(said, typing ? { work, use } : null), [said, typing, icon, doing])
+  const rows = useMemo(() => keys.name(said, typing ? { work, use: recalls ? null : use, recalls } : null), [said, typing, recalls, icon, doing])
   useLayoutEffect(() => { keys.placed(rows) }, [rows])
   useTalkMotion({ view: refs.view, list, dock: refs.dock }, { rows, sent: refs.sent, chat: chatId, visible })
 
@@ -174,7 +176,7 @@ export function Talk({ canvas, chat: given, chatId, partners, store, sending, li
       case 'time': return <time dateTime={new Date(row.at).toISOString()}>{momentText(row.at, lang)}</time>
       case 'work': return <><Button size="sm" variant="ghost" className="pt-look" onClick={() => look(row.name)}>{copy[lang].look}</Button>{row.stopped && <span className="pc-meta">{t.interrupted}</span>}</>
       case 'decision': return <DecisionLine item={row.item} partnerName={name} />
-      case 'ask': return row.interaction === approval ? <Approval interaction={approval} own={own} disabled={!ready} onAnswer={does.answer} t={t} />
+      case 'ask': return row.interaction === approval ? <Approval interaction={approval} name={name} own={own} disabled={!ready} onAnswer={does.answer} t={t} />
         : <QuestionCard interaction={row.interaction} onAnswer={answer => does.respond(row.interaction, answer)} />
       case 'other': return other(row)
       default: return <Said {...{ row, name, parts, act, lang }} latest={index === rows.length - 1} last={index === mine} />

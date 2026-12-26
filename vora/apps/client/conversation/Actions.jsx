@@ -35,6 +35,25 @@ function TaskManagement({ action, chat, t, close, run, notify }) {
   </Dialog>
 }
 
+/** Asks before the chat with a partner begins anew. */
+function ClearChat({ chat, t, close, run, call, notify }) {
+  const [busy, setBusy] = useState(false)
+  async function clear() {
+    if (busy) return
+    setBusy(true)
+    try {
+      await call('partners/clear', { chatId: chat.partner.id })
+      run('refresh')
+      rosterChanged()
+    } catch (error) { notify(error.code === 'clear-group-work' ? t.clearBusy(chat.partner.name) : t.failed) }
+    close()
+  }
+  return <Dialog open onOpenChange={close} title={t.clearChat} closeLabel={t.cancel} description={t.clearWarning(chat.partner.name)} footer={<>
+    <Button onClick={close}>{t.cancel}</Button>
+    <Button variant="danger" disabled={busy} onClick={clear}>{t.clear}</Button>
+  </>} />
+}
+
 /** @param {object} props `crew` are the choices of who does the open project task, where it may change hands; `bare` has the dialogs alone. */
 export function Actions({ bare, view, t, run, call, disabled, notify, dialog, setDialog, live, onVisit, crew }) {
   const { id, chat } = view
@@ -65,6 +84,7 @@ export function Actions({ bare, view, t, run, call, disabled, notify, dialog, se
       activity={{ running: live, queued: chat?.queue.inputs.length }}
       onProfile={profile => { rosterChanged(); if ([id, chat?.task?.partner?.id].includes(profile.id)) run('refresh') }}
       onDeleted={deleted => { close(); forgetOutbox(deleted); rosterChanged(); if (deleted === id) run('change') }} />}
+    {action === 'clear' && chat?.partner && <ClearChat key={id} {...{ chat, t, close, run, call, notify }} />}
     {chat?.task && ['delete', 'rename'].includes(action) && <TaskManagement key={id} action={action} chat={chat} t={t} close={close} run={run} notify={notify} />}
   </>
 }

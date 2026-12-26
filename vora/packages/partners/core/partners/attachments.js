@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
 import { PartnerError } from './errors.js'
 import { assertRealDirectory, isMissing } from './files.js'
@@ -157,6 +157,22 @@ export class PartnerAttachments {
   // only the hash and type are trusted, the size comes from the file.
   ref({ id, mediaType, name = '' }) {
     return { id, mediaType, bytes: this.statFile(this.path(id, mediaType), '图片').size, name: displayName(name) }
+  }
+
+  /** @param {(id: string) => boolean} wanted - which of the stored images and files stay. */
+  removeUnless(wanted) {
+    for (const directory of [this.directory, this.files]) {
+      let names
+      try { names = readdirSync(directory) } catch (error) {
+        if (isMissing(error)) continue
+        throw error
+      }
+      assertRealDirectory(directory)
+      for (const name of names) {
+        const id = name.split('.')[0]
+        if (IMAGE_ID.test(id) && !wanted(id)) rmSync(join(directory, name), { force: true })
+      }
+    }
   }
 
   exists(path) {

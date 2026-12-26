@@ -145,7 +145,7 @@ async function runPhase(phase, root) {
   const requests = []
   const scripts = new Map()
   const overflowing = new Set()
-  const textChunks = text => [{ type: 'block-start', index: 0, blockType: 'text' }, { type: 'text-delta', index: 0, text }, { type: 'block-end', index: 0, block: { type: 'text', text } }, { type: 'usage', usage: { inputTokens: 10, outputTokens: 2 } }, { type: 'finish', reason: { kind: 'stop' } }]
+  const textChunks = text => [{ type: 'block-start', index: 0, blockType: 'text' }, { type: 'text-delta', index: 0, text }, { type: 'block-end', index: 0, block: { type: 'text', text } }, { type: 'usage', usage: { inputTokens: 10, outputTokens: 2, totalTokens: 12 } }, { type: 'finish', reason: { kind: 'stop' } }]
   const callChunks = (id, name, args) => [{ type: 'block-start', index: 0, blockType: 'tool-call' }, { type: 'tool-call-delta', index: 0, id, name, argumentsDelta: JSON.stringify(args) }, { type: 'block-end', index: 0, block: { type: 'tool-call', id, name, arguments: JSON.stringify(args) } }, { type: 'finish', reason: { kind: 'tool-calls' } }]
   const flat = message => (message.content ?? []).map(block => block.text ?? (block.type === 'tool-result' ? flat({ content: block.content }) : '')).join('')
   class Stub extends LlmAdapter {
@@ -565,11 +565,16 @@ async function runPhase(phase, root) {
       // AC4 compaction: a real /compact on the partner's DSH session; the IDs stay and the next turn is normal.
       const agentA = ctx.agents.get(nativeA)
       await agentA.whenIdle()
+      const summing = []
+      const unwatch = conductor.subscribe(a.id, event => { if (event.type === 'compacting') summing.push(event.running) })
       const compacted = await api.commands.execute(agentA, '/compact', [], new AbortController().signal)
       await agentA.whenIdle()
+      unwatch()
+      assert.deepEqual(summing, [true, false], 'a compaction DSH starts itself is told while it runs')
       assert.equal(compacted?.result?.kind, 'success', JSON.stringify(compacted))
       assert.ok(agentA.session.snapshotEvents().some(event => event.type === 'compaction/summary'), 'dsh-compaction produced a summary')
       assert.equal((await turn(a.id, 'hx-压缩后的一轮')).outcome, 'completed')
+      assert.equal(conductor.liveOf(a.id).handle.contextUse?.window, 200000)
       assert.deepEqual([canonical(a.id).id, canonical(a.id).engineSessionId], [canonicalA, nativeA])
 
       // Permission modes on a real DSH session: the route's mode is the session's DSH permission preset, taken at
