@@ -3652,3 +3652,11 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 症状：Host 和界面都改用 `projectIds` 后，单元测试全过，真的建群却报「请求参数无效」。
 - 根因：客户端请求先按 `client-api` 的参数表检查，两边的单元测试都直接调用各自的函数，绕过了它。
 - 规则：增删或改名请求字段时，同时改参数表和 `client-api/index.test.mjs` 里的样例。
+
+## KB-382：宿主送进会话的消息，要逐处写明它不是用户说的
+
+- 适用：给 `core/engine/conductor.js` 的队列新增一种由宿主发起的输入，例如 `group-work`、`group-answer`。
+- 症状：漏掉一处，表面上能用，但伙伴会把宿主的话当成用户说的，或者一次「结果」被当成用户刚发的消息去命名、插话、编辑。
+- 根因：队列默认把输入当成用户消息。来源不是一处决定的：入队时的 `inputs[].grants`、落库的 `inputRow`、`TURN_INPUT`、交接文字、队列里的显示、编辑和插话，各有一份判断。
+- 规则：新增一种时一起改这几处：`registry.js` 的 `inputRow`、`TURN_INPUT`；`conductor.js` 的 `dispatch`（要传 `inputs`，否则没有 `grants`）、`queue`、`steerQueued`、`editQueued`、`work`；`handoff.js` 的 `HANDED`。`grants` 一律给 `false`，再测一次换引擎后的交接文字。
+- 回归验证：`packages/partners/core/groups/opening.test.mjs` 的「once」一项。

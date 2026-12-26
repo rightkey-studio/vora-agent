@@ -7,14 +7,14 @@
 | 代码里 | 指什么 |
 | --- | --- |
 | board task（`board_tasks`） | 看板上的一件任务。库里已有的 `tasks` 表是项目会话，两者不混用 |
-| run（`group_work`） | 群里交办的一次工作，是某件任务的一次执行。退回重做是同一件任务的又一次执行，用同一个会话 |
+| run（`group_work`） | 群里交办的一次工作，是某件任务的一次执行。退回重做是同一件任务的又一次执行，用同一个会话，会话已删才新开。检查别人的活也是一次执行，`request.checks` 为真，挂在被检查的任务下，不另成任务 |
 | lead | 大任务的负责人，也就是 `ownerId` |
 
 ## 数据（伙伴库第 9 版，只升这一次）
 
-- `partner_profiles.can_open_groups`：「可以拉群」，默认 0，旧伙伴也是 0。不进资料版本，伙伴的任何工具都改不了它。
-- `group_requests`：拉群或往群里加人的请求。记是谁、在哪个会话提的、想拉谁和各自分工、群名、目标、原因、用户原话的消息编号、状态（`open`、`granted`、`refused`、`void`）、建成的群。同一个会话最多一条 `open`，由唯一索引保证；会话或伙伴删除时一起删，伙伴暂停时转为 `void`。
-- `board_tasks`：`parent_id`（最多两级，触发器拦第三级）、`kind`（`task`、`bug`）、`title`、`goal`、`steps`（怎么复现）、`raised_by`、`owner_kind`（`partner`、`user`、空）、`owner_id`、`assigned_by`（空是用户）、`project_id`、`group_id`（一个群最多属于一件大任务）、`session_id`、`due_at`、`source_json`、`candidate`、`position`、`returns`、`delivered_at`、`result_json`、`closed`（空、`done`、`dropped`）、`closed_at`。**没有状态列。**
+- `partner_profiles.can_open_groups`：「可以拉群」，默认 0，旧伙伴也是 0。不进资料版本，伙伴的任何工具都改不了它，只有 `partners/profile/update` 和拉群请求选「总是允许」能改。单独改它时不检查、也不增加资料版本。
+- `group_requests`：拉群或往群里加人的请求。记是谁、在哪个会话提的、想拉谁和各自分工、群名、目标、原因、用户原话的消息编号、状态（`open`、`granted`、`refused`、`void`）、建成的群。同一个会话最多一条 `open`，由唯一索引保证；会话或伙伴删除时一起删，伙伴暂停、群被删、那件群工作结束时转为 `void`。想拉的人都暂停或删除了，也转为 `void`，并告诉提请求的会话；只少了几位，就拉剩下的。同一个会话里换了人或目标再提一次，旧的转为 `void`，出一条新编号的请求，用户不会同意到没看过的内容。
+- `board_tasks`：`parent_id`（最多两级，触发器拦第三级）、`kind`（`task`、`bug`）、`title`、`goal`、`steps`（怎么复现）、`raised_by`、`owner_kind`（`partner`、`user`、空）、`owner_id`、`owner_name`（伙伴删除后，已关闭的任务靠它显示名字；没关闭的清空负责人）、`assigned_by`（空是用户；等于负责人自己的，是它给自己留的那部分，做完就关闭）、`project_id`、`group_id`（一个群最多属于一件大任务）、`session_id`、`due_at`、`source_json`、`candidate`、`position`、`returns`、`delivered_at`、`result_json`、`closed`（空、`done`、`dropped`）、`closed_at`。**没有状态列。**
 - `group_work.task_id`：这次执行属于哪件任务。群里开始的每件工作都有任务；群有大任务时挂在它下面。
 - `board_plans`：对话里的计划卡片。同一个会话最多一张 `open`，伙伴再提一次就替换它。
 
@@ -45,7 +45,8 @@ type BoardTask = {
   column: 'confirm' | 'doing' | 'todo' | 'done',
   dropped: boolean, returns: number, dueAt: number | null, position: number,
   now: { kind: 'working' | 'queued' | 'waiting' | 'reviewing' | 'returned' | 'concluding', text: string, partnerId: string | null, done: number | null, total: number | null } | null, // 只在 doing 有
-  ask: { kind: 'request' | 'approval' | 'question' | 'plan' | 'held' | 'talked' | 'returns' | 'review' | 'interrupted', text: string, taskId: string } | null,       // 只在 confirm 有
+  ask: { kind: 'request' | 'approval' | 'question' | 'plan' | 'held' | 'talked' | 'returns' | 'review' | 'interrupted', text: string,
+    taskId: string, title: string, returns: number } | null,  // 只在 confirm 有；后三项说的是要确认的那一件，可能是大任务下的小任务
   result: { text: string, files?: object[] } | null,
   children: { done: number, total: number } | null,          // 大任务才有
   source: { text: string, links: string[] } | null,
@@ -88,7 +89,9 @@ type BoardTask = {
 | 群对象（列表、快照、`group` 事件） | `goal: { taskId, text, done, total } \| null`，没有目标是 `null`；`openedBy: string \| null` |
 | 群工作的 `attention` | `requests: GroupRequest[]` |
 | `groups/open` 与它的事件 | `task: BoardTask \| null`（事件 `task`）：大任务等确认时，输入框上方用它出「通过、退回」 |
-| 群消息 | `content.kind: 'opened'`，`by` 是拉群的伙伴、`members` 是一起进来的；`content.kind: 'brief'`，`said` 是用户原来交代这件事的几句 |
+| 群消息 | `content.kind: 'opened'`，`by` 是拉群的伙伴、`members` 是一起进来的；`content.kind: 'brief'`，`said: { id, text }[]` 是用户原来交代这件事的几句。只带文字，附件不带 |
+| 会话消息 | `content.kind: 'group-answer'`（`role: 'notice'`，`source: 'host'`）：拉群请求的结果，`state` 是 `granted`、`refused`、`void`，`groupId`、`name`；`text` 是给伙伴看的，界面按 `state` 走文案。进私聊时带 `work`，和 `group-work` 一样是要求不是步骤，要始终显示 |
+| 名单和项目会话的 `waiting` | 有拉群请求时也是 `'approval'` |
 
 ```ts
 type GroupRequest = { id: string, partnerId: string, chatId: string, groupId: string | null, name: string, goal: string, reason: string,
@@ -106,6 +109,18 @@ type TaskPlan = { id: string, title: string, rows: { id: string, title: string, 
 | `task_update` | 改标题、补复现步骤、换自己派出去的小任务的负责人、移出大任务 |
 | `task_deliver` | 交结论，或对自己派出、自己提的那件说通过、退回 |
 
+群里说话的快速模型用另一组工具，只在有目标的群里出现：
+
+| 工具 | 做什么 |
+| --- | --- |
+| `review_work` | 对 `<to-review>` 里的一件说通过或没通过。没通过的由宿主 @ 做的人、送回原会话并记一次退回，模型不用再派 |
+| `start_work` 的 `checks` | 必填：检查第几件，不是检查就填 0 |
+| `continue_work` | 除了接着做在等人的工作，也能接着做自己做过的；由别的伙伴引起的算一次退回 |
+
+派活的人读了交付，没有退回、没有 @ 做的人、也没有开始检查，就算通过。没有目标的群，提示词、工具和行为都和原来一样，只是每件工作在库里自动成为一件任务。
+
 用户点头只认 RPC。伙伴在同一个会话里被拒绝后，用户没有再说话之前再次调用 `group_open` 直接返回上次的拒绝。
 
-常量集中在 `core/board/limits.js`：Bug 最多退回 `RETURNS_MAX = 3` 次。
+常量集中在 `core/board/limits.js`。`RETURNS_MAX = 3`：任何一件任务（不只 Bug）第 3 次被退回时，宿主不再开工，把群的 `halt` 设成 `asking`。用户点继续（`groups/continue`）就清零并自动接着改；用户在群里说了话也重新数。
+
+拉群的流程在 `core/groups/opening.js`，群里的目标、退回和续聊在 `core/groups/coordinator.js`，任务表在 `core/board/store.js`。
