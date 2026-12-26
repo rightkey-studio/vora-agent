@@ -6,7 +6,7 @@
 const DELETES = new Set(['rm', 'rmdir', 'unlink'])
 const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish'])
 // Programs that run the command named after their own options.
-const RUNS_ANOTHER = new Set(['sudo', 'doas', 'env', 'command', 'builtin', 'exec', 'nohup', 'time', 'nice', 'timeout', 'stdbuf', 'xargs', 'parallel', 'busybox', 'caffeinate'])
+const RUNS_ANOTHER = new Set(['sudo', 'doas', 'env', 'command', 'builtin', 'exec', 'nohup', 'time', 'nice', 'timeout', 'stdbuf', 'xargs', 'parallel', 'busybox', 'caffeinate', 'noglob', 'nocorrect', 'coproc', 'repeat', 'watch'])
 // Words of the shell's own that stand before a command.
 const KEYWORDS = new Set(['do', 'then', 'else', 'elif', 'if', 'while', 'until', '!', '{', '('])
 const GIT_DELETES = new Set(['clean', 'rm'])
@@ -14,6 +14,8 @@ const GIT_DELETES = new Set(['clean', 'rm'])
 const GIT_VALUES = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--exec-path', '--config-env'])
 const FIND_RUNS = new Set(['-exec', '-execdir', '-ok', '-okdir'])
 const ASSIGNMENT_RE = /^[A-Za-z_]\w*\+?=/
+// A redirection may stand before the command; the file it names is in the same word or the next.
+const REDIRECT_RE = /^(?:\d*|&)[<>]+[&|]?/
 
 const UNREADABLE = Symbol('unreadable')
 
@@ -142,11 +144,16 @@ const nameOf = word => word.slice(word.lastIndexOf('/') + 1)
 
 function commandDeletes(words) {
   const rest = [...words]
-  while (rest.length && (KEYWORDS.has(rest[0]) || ASSIGNMENT_RE.test(rest[0]))) rest.shift()
+  for (;;) {
+    const redirect = REDIRECT_RE.exec(rest[0] ?? '')
+    if (redirect) rest.splice(0, redirect[0] === rest[0] ? 2 : 1)
+    else if (KEYWORDS.has(rest[0]) || ASSIGNMENT_RE.test(rest[0] ?? '')) rest.shift()
+    else break
+  }
   if (!rest.length) return false
   const [program, ...args] = rest
   // Which program it is, only the running shell knows.
-  if (program.includes('$')) return true
+  if (program.includes('$') || /\{.*,/.test(program)) return true
   const name = nameOf(program)
   if (DELETES.has(name)) return true
   if (name === 'git') {
