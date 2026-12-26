@@ -67,8 +67,12 @@ export function gathered(tasks) {
 
 /** The line of a group in a project. It opens by itself when one of its conversations is opened, and stays as the user leaves it. */
 export function GroupedTasks({ group, count, t, wants, running, holdsCurrent, children }) {
-  const [open, setOpen] = useState(holdsCurrent)
-  useEffect(() => { if (holdsCurrent) setOpen(true) }, [holdsCurrent])
+  const [open, setOpen] = useState(holdsCurrent), [held, setHeld] = useState(holdsCurrent)
+  // Opened in the same step, so the row is there for whoever looks for it.
+  if (held !== holdsCurrent) {
+    setHeld(holdsCurrent)
+    if (holdsCurrent) setOpen(true)
+  }
   return <div className="group-tasks">
     <Button variant="ghost" className="nav-row" data-menu-row="" aria-expanded={open} aria-label={t.groupTasks(group.name, count)} onClick={() => setOpen(!open)}>
       <GroupFaceOf group={group} small /><span>{group.name}</span><FromGroup name={group.name} t={t.group} /><small className="group-tasks-count">{count}</small>

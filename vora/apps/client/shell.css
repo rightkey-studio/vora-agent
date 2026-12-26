@@ -88,13 +88,12 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
 /* A chat at work says so at the end of its row, where the row's own button takes over on hover. */
 .side-rail .vora-button .vora-lamp { flex:none; animation:vora-fade var(--vora-panel-in) }
 .side-rail .nav-row > .vora-lamp { margin-left:auto }
-.nav-row > .partner-stack + .vora-lamp, .nav-row > .vora-lamp + .project-chevron { margin-left:0 }
-.chat-item:is(:hover,:focus-within,:has(> [data-size=icon][data-state=open])) .vora-lamp, .partner-item:is(:hover,:focus-within) .vora-lamp { display:none }
-.project-head:is(:hover,:focus-within) :is(.vora-lamp,.row-wants) { visibility:hidden }
-.chat-item:is(:hover,:focus-within,:has(> [data-size=icon][data-state=open])) .row-wants { display:none }
+.nav-row > .vora-lamp + .project-chevron { margin-left:0 }
+.chat-item:is(:hover,:has(:focus-visible),:has(> [data-size=icon][data-state=open])) .vora-lamp, .partner-item:is(:hover,:has(:focus-visible)) .vora-lamp { display:none }
+.chat-item:is(:hover,:has(:focus-visible),:has(> [data-size=icon][data-state=open])) .row-wants { display:none }
 /* What waits for the user says so where the lamp of a chat at work is. */
 .side-rail .nav-row > .row-wants { flex:none; margin-left:auto; color:var(--vora-ink); font-size:var(--vora-caption); font-weight:500 }
-.nav-row > .partner-stack + .row-wants, .nav-row > .row-wants + .project-chevron { margin-left:0 }
+.nav-row > .row-wants + .project-chevron { margin-left:0 }
 /* Both views of the partners lie on one place; the hidden one leaves the height to the other (Group moves it from one
    to the other). The two fades add up, so a face that is in both keeps its strength. */
 .group-views { position:relative; isolation:isolate; overflow:clip; overflow-clip-margin:2px }
@@ -190,6 +189,18 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
   .org-parse-field-error { max-width:100%; right:0 }
   .org-parse-hero h2 { margin-bottom:54px }
 }
+/* One page of the stage gives way to another (page-turn.mjs). Only the stage is a picture meanwhile; a small window stays above it. */
+:root[data-turn] { view-transition-name:none }
+:root[data-turn] .task-holder { view-transition-name:page }
+:root[data-turn] .preview-window { view-transition-name:preview }
+::view-transition { pointer-events:none }
+::view-transition-group(page), ::view-transition-group(preview) { animation:none }
+::view-transition-group(preview) { z-index:1 }
+::view-transition-old(page) { animation:vora-unfade var(--vora-panel-out) both; mix-blend-mode:normal }
+::view-transition-new(page) { animation:page-in var(--vora-panel-in) both; mix-blend-mode:normal }
+:root[data-turn=in] { --turn-from:12px }
+:root[data-turn=out] { --turn-from:-12px }
+@keyframes page-in { from { opacity:0; transform:translateX(var(--turn-from,0px)) } }
 @keyframes shell-in { from { opacity:0; transform:translateY(4px) } }
 :root[data-motion=reduced] .app-shell *, :root[data-motion=reduced] .app-shell { transition:none; animation:none }
 @media (prefers-reduced-motion:reduce) { .app-shell *, .app-shell { transition:none; animation:none } }
@@ -198,9 +209,9 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
 .side-group > .vora-button[data-size=icon]:not(:hover) { color:var(--vora-faint) }
 .side-group > .vora-button[data-size=icon] svg { width:14px; height:14px }
 .partner-item > .vora-button[data-size=icon] { top:12px }
-.partner-item:not(:hover,:focus-within) > .vora-button[data-size=icon] { opacity:0 }
-.partner-item:is(:hover,:focus-within) .partner-row { padding-right:36px }
-.partner-item:is(:hover,:focus-within) .partner-label > span > small { display:none }
+.partner-item:not(:hover,:has(:focus-visible)) > .vora-button[data-size=icon] { opacity:0 }
+.partner-item:is(:hover,:has(:focus-visible)) .partner-row { padding-right:36px }
+.partner-item:is(:hover,:has(:focus-visible)) .partner-label > span > small { display:none }
 .partner-item .partner-row[aria-current] { background:var(--vora-selected) }
 .project-item { display:grid; min-width:0 }
 .project-head { position:relative; display:flex; align-items:center; min-width:0 }
@@ -208,8 +219,10 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
 .project-head-actions { position:absolute; right:4px; top:4px; z-index:2; display:flex; align-items:center; gap:2px }
 .project-head-actions .vora-button[data-size=icon] { min-height:24px; height:24px; width:24px; color:var(--vora-muted) }
 .project-head-actions .vora-button[data-size=icon]:hover { color:var(--vora-ink) }
-.project-head:not(:hover,:focus-within) .project-head-actions { opacity:0 }
-.project-head:is(:hover,:focus-within) .nav-row { padding-right:56px }
+/* While the row's own buttons are there, nothing else stands at its end, and the name has all the room up to them. */
+.project-head:not(:hover,:has(:focus-visible),:has(.project-head-actions [aria-expanded=true])) .project-head-actions { opacity:0 }
+.project-head:is(:hover,:has(:focus-visible),:has(.project-head-actions [aria-expanded=true])) .nav-row { padding-right:60px }
+.project-head:is(:hover,:has(:focus-visible),:has(.project-head-actions [aria-expanded=true])) :is(.vora-lamp,.row-wants,.project-chevron) { display:none }
 .project-head .nav-row[aria-expanded]:not([aria-current]):not(:hover) { background:transparent }
 .project-chats { display:grid; gap:4px; padding-left:20px; margin:4px 0; min-width:0 }
 /* A long list shows its first few rows; what a group handed out is one line of them. */
@@ -226,15 +239,14 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
 .group-tasks > .project-chats { margin-bottom:0; animation:vora-fade var(--vora-panel-in) }
 .project-chevron { flex:none; margin-left:auto; color:var(--vora-muted); transition:rotate var(--vora-fast,150ms) ease-out }
 .project-head .nav-row[aria-expanded=false] .project-chevron { rotate:-90deg }
-.project-head:is(:hover,:focus-within) .project-chevron { visibility:hidden }
-.project-head .nav-row > span:not(.project-pin-dot,.vora-lamp) { flex:0 1 auto }
+.project-head .nav-row > span:not(.project-pin,.vora-lamp) { flex:0 1 auto }
 .chat-item { position:relative; min-width:0 }
 .chat-item > .nav-row { width:100% }
 .chat-item > .vora-button[data-size=icon] { position:absolute; right:4px; top:4px; z-index:2; min-height:24px; height:24px; width:24px; color:var(--vora-muted) }
 .chat-item > .vora-button[data-size=icon]:hover { color:var(--vora-ink) }
-.chat-item:not(:hover,:focus-within) > .vora-button[data-size=icon]:not([data-state=open]) { opacity:0 }
-.chat-item:is(:hover,:focus-within) > .nav-row { padding-right:32px }
-.project-pin-dot { width:5px; height:5px; border-radius:50%; background:var(--vora-muted); flex:none }
+.chat-item:not(:hover,:has(:focus-visible)) > .vora-button[data-size=icon]:not([data-state=open]) { opacity:0 }
+.chat-item:is(:hover,:has(:focus-visible)) > .nav-row { padding-right:32px }
+.side-rail .nav-row > .project-pin { flex:none; display:grid; place-items:center; margin-left:-4px; overflow:visible; color:var(--vora-faint) }
 .workspace-panel .project-page { height:100% }
 .app-stage[data-split=true] { grid-template-columns:clamp(420px,var(--chat-width,50%),100% - 340px) 0 minmax(0,1fr) }
 .app-stage[data-split=true]::before {

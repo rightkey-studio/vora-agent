@@ -220,13 +220,13 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
     }
     return result
   }
-  async function open(destination) {
+  async function open(destination, arrived) {
     const turn = ++generation
     update({ ready: false, status: '', sending: false, loadingOlder: false, compacting: false, suggestion: null })
-    try { await load(destination, turn) }
+    try { await load(destination, turn, arrived) }
     catch (error) { if (current(turn)) throw error }
   }
-  async function load(destination, turn) {
+  async function load(destination, turn, arrived) {
     const id = typeof destination === 'string' ? destination : (await request('tasks/draft', destination || {})).id
     if (!current(turn)) return
     const [draft, chat] = await Promise.all([request('draft/get', { chatId: id }), request('partners/chat', { chatId: id })])
@@ -246,6 +246,7 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
     const unsaved = drafts.get(id) ?? localStorage.getItem('unsaved:' + id)
     const unknown = Boolean(localStorage.getItem('pending:' + id))
     update({ chat, id, text: unsaved ?? draft.text, ready: true, unknown, status: unknown ? 'unknown' : '', opened: view.opened + 1 })
+    arrived?.()
     if (unsaved !== null) save(unsaved)
     void workspaces().catch(report)
     if (unknown) await query()
@@ -282,9 +283,15 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
       update({ connection: 'offline', ready: false })
     }
   }
-  /** @param {boolean} [behind] The conversation stays where it is, behind what is open. */
+  /**
+   * Opens another conversation. It comes forward once it is read, so the last one is not seen in between; when it cannot
+   * be opened, the last one comes forward and says why.
+   * @param {boolean} [behind] The conversation stays where it is, behind what is open.
+   */
   async function change(destination, behind = false) {
-    if (view.connection !== 'ready' || view.sending) return
+    let waits = !behind && !only
+    const forward = () => { if (waits) onOpen(); waits = false }
+    if (view.connection !== 'ready' || view.sending) return forward()
     const turn = generation
     const target = ++navigation
     // The editor remains usable while Host commits the previous draft.
@@ -295,9 +302,12 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
       if (!current(turn) || target !== navigation || view.sending) return
     } while (pending !== writes)
     if (only) return onOpen(destination)
-    if (!behind) onOpen()
-    try { await open(destination) }
-    catch (error) { await open(chatId); throw error }
+    try { await open(destination, forward) }
+    catch (error) {
+      forward()
+      await open(chatId)
+      throw error
+    }
   }
   function clearExtras() {
     store.updateDraft(chatId, value => ({ ...value, images: [], files: [], quote: null }))

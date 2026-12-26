@@ -97,6 +97,56 @@ test('an empty new conversation asks for its draft again to follow the default m
   assert.equal(view.opened, opened + 1, 'opening the same conversation again reads its model anew')
 })
 
+test('another conversation comes forward once it is read, and the last one does when it cannot be', async t => {
+  const page = sessionPage(t)
+  let release
+  page.vora = { subscribe: () => () => {}, async request(op, value) {
+    validate(op, value)
+    switch (op) {
+      case 'host/status': return { state: 'ready' }
+      case 'workspaces/list': return { workspaces: [] }
+      case 'projects/list': return { projects: [] }
+      case 'tasks/draft': return { id: 'first' }
+      case 'draft/get': return { revision: 0, text: '' }
+      case 'partners/chat':
+        if (value.chatId === 'gone') throw Object.assign(new Error(), { code: 'not-found' })
+        if (value.chatId === 'slow') await new Promise(resolve => { release = resolve })
+        return snapshot([])
+      default: throw new Error('unexpected operation ' + op)
+    }
+  } }
+  let view
+  const shown = []
+  const session = taskSession(value => { view = value }, () => shown.push(view.id), () => true)
+  t.after(() => session.dispose())
+  const settled = () => new Promise(resolve => setImmediate(resolve))
+  await settled()
+  assert.deepEqual(shown, [])
+
+  const opening = session.change('slow')
+  await settled()
+  assert.deepEqual(shown, [], 'the last one stays out of sight meanwhile')
+  release()
+  await opening
+  assert.deepEqual(shown, ['slow'])
+
+  const slow = session.change('slow')
+  await settled()
+  const { chatId } = session
+  await session.change('other')
+  release()
+  await slow
+  assert.deepEqual(shown, ['slow', 'other'], 'one that was given up for another never comes forward')
+  assert.equal(chatId, 'slow')
+
+  await session.change(undefined, true)
+  assert.deepEqual(shown, ['slow', 'other'], 'behind a group it stays there')
+
+  await assert.rejects(session.change('gone'))
+  assert.deepEqual(shown, ['slow', 'other', 'first'])
+  assert.equal(view.id, 'first')
+})
+
 test('a suggestion is asked for once per answer, and one for an earlier answer or another conversation is dropped', async t => {
   const page = sessionPage(t)
   const chats = { a: [row(1, 'user', { text: 'hi' }), row(2, 'assistant', { text: 'ok' })], b: [row(5, 'assistant', { text: 'yes' })] }

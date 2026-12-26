@@ -9,7 +9,7 @@ import {
   PauseIcon, PlayIcon, Search01Icon, Settings02Icon, StopIcon, ThumbsDownIcon, ThumbsUpIcon, Tick02Icon, ArrowTurnBackwardIcon, Wrench01Icon,
   UserIcon, UserAccountIcon, PencilEdit02Icon, BrainIcon, Upload02Icon, SlidersHorizontalIcon, ComputerTerminal01Icon, Globe02Icon, CheckListIcon,
   Copy01Icon, DragDropVerticalIcon, FavouriteIcon, StarIcon, MusicNote01Icon, TextAlignLeftIcon,
-  Analytics01Icon, BookOpen01Icon, Briefcase01Icon, Bug01Icon, Idea01Icon, Megaphone01Icon, Rocket01Icon, Shield01Icon, ShoppingBag01Icon, SourceCodeIcon, TestTube01Icon, Video01Icon,
+  Analytics01Icon, BookOpen01Icon, Briefcase01Icon, Bug01Icon, Idea01Icon, Megaphone01Icon, PinIcon, Rocket01Icon, Shield01Icon, ShoppingBag01Icon, SourceCodeIcon, TestTube01Icon, Video01Icon,
   FoldersIcon, FrameIcon, GridViewIcon, LaptopIcon, Layers01Icon, LinkSquare02Icon, PictureInPictureOnIcon, SmartPhone01Icon, StackStarIcon,
 } from '@hugeicons/core-free-icons'
 
@@ -35,7 +35,7 @@ const glyphs = {
   canvas: FrameIcon, work: LaptopIcon, assets: FoldersIcon, featured: StackStarIcon, grid: GridViewIcon, layers: Layers01Icon,
   copy: Copy01Icon, grip: DragDropVerticalIcon, heart: FavouriteIcon, star: StarIcon, music: MusicNote01Icon, text: TextAlignLeftIcon, phone: SmartPhone01Icon,
   test: TestTube01Icon, bug: Bug01Icon, code: SourceCodeIcon, video: Video01Icon, book: BookOpen01Icon, rocket: Rocket01Icon, shop: ShoppingBag01Icon, data: Analytics01Icon,
-  megaphone: Megaphone01Icon, briefcase: Briefcase01Icon, idea: Idea01Icon, shield: Shield01Icon,
+  megaphone: Megaphone01Icon, briefcase: Briefcase01Icon, idea: Idea01Icon, shield: Shield01Icon, pin: PinIcon,
 }
 
 /** Use 20px alone, 16px alongside text, and 14px for carets and markers. */
