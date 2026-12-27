@@ -1,4 +1,5 @@
 /** Private Electron child. Renderer processes have no handle to this channel. */
+import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -8,6 +9,7 @@ import { verifyRuntimeAsync } from './runtime-check.mjs'
 import { createService } from './service.mjs'
 
 const active = new Map()
+const asked = new Map()
 let app, service, closing, lock
 const send = message => { if (process.connected) process.send(message) }
 
@@ -27,12 +29,17 @@ async function close() {
 }
 process.once('disconnect', () => { if (!closing) void close() })
 
-process.once('message', async ({ type, nonce, protocol, runtime, home, testMode, withInterface }) => {
+process.once('message', async ({ type, nonce, protocol, runtime, home, testMode, withInterface, withDesktop }) => {
   const reply = message => send({ nonce, ...message })
   if (type !== 'init' || !nonce || home !== process.env.DSH_HOME || protocol !== 1) {
     reply({ type: 'failure', code: 'protocol-mismatch' })
     return
   }
+  const desktop = withDesktop ? (operation, payload) => new Promise((resolve, reject) => {
+    const id = randomUUID()
+    asked.set(id, ({ code, value }) => code ? reject(Object.assign(new Error(code), { code })) : resolve(value))
+    reply({ type: 'ask', id, operation, payload })
+  }) : undefined
   let stage = 'invalid-runtime'
   try {
     const manifest = JSON.parse(readFileSync(join(runtime, 'runtime.json')))
@@ -59,11 +66,12 @@ process.once('message', async ({ type, nonce, protocol, runtime, home, testMode,
     for (const plugin of JSON.parse(readFileSync(join(runtime, 'profile/node_modules/@dsh-plugins/inventory.json'))).plugins) {
       if (!entries.some(entry => entry.moduleName === plugin && entry.enabled && entry.fiberPhase === 'active')) throw Error(stage)
     }
-    service = await createService({ ctx: app.ctx, runtime, home, testMode, emit: event => reply({ type: 'event', event }),
+    service = await createService({ ctx: app.ctx, runtime, home, testMode, desktop, emit: event => reply({ type: 'event', event }),
       ...(withInterface && { onInterface: change => reply({ type: 'interface', change }) }) })
     if (closing) return
     process.on('message', async message => {
       if (message.type === 'shutdown') return close()
+      if (message.type === 'answer') { asked.get(message.id)?.(message); asked.delete(message.id); return }
       if (message.type === 'cancel') { active.get(message.id)?.abort(); return }
       if (closing || message.type !== 'request' || active.has(message.id)) return
       const { id, operation, payload } = message

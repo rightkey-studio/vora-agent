@@ -21,7 +21,6 @@ import { parseArgs } from 'node:util'
 import release from '../release.json' with { type: 'json' }
 import { buildParseBinaries } from '../packages/app-content/native/build-parse.mjs'
 import { verifyParseBundle } from '../packages/app-content/parse-service.mjs'
-import { verifyBrowserBundle, verifyWindowsBrowser } from '../packages/app-content/social-browser.mjs'
 import { checkAppBoundary } from './check-app-boundary.mjs'
 import {
   PRODUCT_APP_ID,
@@ -362,44 +361,30 @@ export function resolveElectronVersion(electronDist, engineDir) {
 }
 
 /**
- * Stage, build, and (on macOS) pre-sign Content App native binaries outside `runtime/`.
+ * Stage, build, and (on macOS) pre-sign the Content App's download service outside `runtime/`.
  * Signing happens before `afterPack`, with `--options runtime` on macOS, and refreshes
- * each `manifest.json` `binaryHash` so `verifyBrowserBundle` and `verifyParseBundle` pass.
+ * its `manifest.json` `binaryHash` so `verifyParseBundle` passes.
  */
 export async function stageContentNative({ target, outputDir, signed = false, identity = '-' }) {
   const tuple = CONTENT_NATIVE_TARGETS[target]
   if (!tuple) throw new Error(`package: unsupported content native target "${target}"`)
-  const source = join(VORA_ROOT, 'packages', 'app-content', 'native')
   const dest = resolve(outputDir)
   rmSync(dest, { recursive: true, force: true, maxRetries: 4, retryDelay: 100 })
   mkdirSync(dest, { recursive: true })
 
   const mac = tuple.startsWith('darwin-')
-  const arch = tuple.split('-')[1]
-  const browser = join(dest, 'binaries', tuple)
   const parse = join(dest, 'content-parse')
-  const code = mac ? 'SocialBrowser.swift' : 'SocialBrowser.cs'
-  cpSync(join(source, 'binaries', tuple), browser, { recursive: true })
-  copyFileSync(join(source, code), join(dest, code))
-
   await buildParseBinaries({ targets: [tuple], output: parse })
 
   if (mac) {
-    const signBinary = (binaryPath, manifestPath) => {
-      const args = ['--force', '--sign', identity, '--options', 'runtime']
-      if (signed) args.push('--timestamp', '--entitlements', MACOS_ENTITLEMENTS)
-      args.push(binaryPath)
-      execFileSync('codesign', args, { stdio: 'inherit' })
-      const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-      manifest.binaryHash = createHash('sha256').update(readFileSync(binaryPath)).digest('hex')
-      writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8')
-    }
-    signBinary(join(browser, 'DSHContentBrowser'), join(browser, 'manifest.json'))
-    signBinary(join(parse, tuple, 'content-parse'), join(parse, tuple, 'manifest.json'))
-    await verifyBrowserBundle(browser, { arch })
-  } else {
-    await verifyWindowsBrowser(browser)
-    for (const file of ['LICENSE.txt', 'NOTICE.txt']) assert.ok(lstatSync(join(browser, file)).size)
+    const binary = join(parse, tuple, 'content-parse'), record = join(parse, tuple, 'manifest.json')
+    const args = ['--force', '--sign', identity, '--options', 'runtime']
+    if (signed) args.push('--timestamp', '--entitlements', MACOS_ENTITLEMENTS)
+    args.push(binary)
+    execFileSync('codesign', args, { stdio: 'inherit' })
+    const manifest = JSON.parse(readFileSync(record, 'utf8'))
+    manifest.binaryHash = createHash('sha256').update(readFileSync(binary)).digest('hex')
+    writeFileSync(record, JSON.stringify(manifest, null, 2) + '\n', 'utf8')
   }
 
   const executable = await verifyParseBundle(join(parse, tuple), tuple)

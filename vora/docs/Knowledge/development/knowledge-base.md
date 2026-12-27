@@ -2970,7 +2970,7 @@
 
 ## KB-300：插件自带的可执行文件：安装包里要从 `app.asar` 解包，二进制构建时编译、不入库
 
-- 适用：dsh-content 的内容解析器 `native/content-parse/` 与连接窗口程序 `native/`，以及以后任何插件自带的本机程序；electron-builder 打包的 Vora Agent。设计见[内容运营 · 内容解析](../../dsh-plugin/content.md#实现)。
+- 适用：dsh-content 的内容解析器 `native/content-parse/` 与连接窗口程序 `native/`，以及以后任何插件自带的本机程序；electron-builder 打包的 Vora Agent。设计见[内容运营 · 下载程序](../../dsh-plugin/content.md#下载程序)。连接窗口程序已于 2026-12-27 删除，官方页面改为应用内显示（KB-393）。
 - 坑：安装包里预装插件在 `app.asar` 里，`child_process.spawn` 不能启动 asar 内的文件。做法：`apps/desktop/scripts/electron-builder-config.mjs` 的解包列表加 `**/node_modules/@dsh-plugins/*/native/**/*`（`VORA-PATCH(plugin-native)`），Host 解析程序路径时把 `app.asar` 换成 `app.asar.unpacked`；连接窗口程序原来也有同样的问题，一并改了。
 - 规则：Go 二进制是构建产物，不入库。`build:clients` 只编译本机平台供开发；`pack-plugins` 在暂存目录里为 darwin-arm64、darwin-x64、win32-x64 交叉编译（`CGO_ENABLED=0 -trimpath -buildvcs=false`）。每个平台目录写 `manifest.json`（目标、源码哈希、二进制 SHA-256），源码哈希没变且二进制校验通过就跳过编译；Host 启动前按清单校验，对不上就不启动。
 - 坑：第三方声明要按目标系统分别收集：`go list -deps` 的结果随 `GOOS`/`GOARCH` 变化，`golang.org/x/sys` 只在 Windows 构建里出现，在 macOS 上跑一次会漏掉它。找不到许可证文件的模块直接让构建失败，不生成不完整的声明。
@@ -3060,9 +3060,9 @@
 - Codex 的无 shell 传输不能直接启动 npm 的 `codex.cmd`，会收到 `spawn EINVAL`。Windows 桌面版在 `%LOCALAPPDATA%\OpenAI\Codex\bin` 下可同时存在多个版本，忽略暂存目录，优先选择修改时间最新的可执行文件。
 - 运行 `node vora/scripts/check-desktop-platform.mjs` 检查目录、登录状态和显示设置读写、链接拒绝与程序发现。在隔离的桌面配置下另验伙伴、模型目录、工作台及内容运营，区分未配置凭据的空模型目录和接口未注册。
 
-## KB-311：Windows 内容运营连接窗口验收
+## KB-311：Windows 内容运营连接窗口验收（已失效）
 
-`social/status` 成功只表示插件已注册。Windows x64 要用真实 WebView2 跑 `social/connect` 并确认二维码能解码，再检查打开窗口、隐藏、重启恢复和断开清理。WebView2 的 `ExecuteScriptAsync` 不会等待页面 Promise，应等待当前文档内的异步结果并允许取消请求并发执行。WebView2 在 FormClosing 之前处理 WM_CLOSE，改用子面板仍会释放控制器。控制器创建后再挂接关闭消息，隐藏窗口并保留网页。回归测试需实际关闭窗口后再执行页面脚本。窗口宿主关闭后，浏览器进程可能仍短暂占用资料文件。离线测试见 `scripts/check-content-browser.mjs`。
+独立的 WebView2 连接窗口已于 2026-12-27 删除，登录改在应用窗口里显示官方页面，见 KB-393。
 
 ## KB-312：Windows 桌面顶栏验收
 
@@ -3735,3 +3735,14 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 适用：从项目外的脚本调用 electron-builder 打测试包。
 - 症状：`package.json not found at <脚本所在目录>`，目录里只剩半个应用。
 - 规则：先切到 `vora/` 再运行打包脚本。
+
+## KB-393：在应用窗口里显示第三方登录页要注意的几件事
+
+- 适用：`apps/desktop/sites.mjs`，以及以后任何把第三方官方页面嵌进应用窗口的登录。
+- 裁切：登录面板按桌面宽度排版，窄于约 1100 时会横向溢出。按「舞台宽度 / 1100」缩放页面，最大 1。
+- 二维码空白：窗口被别的窗口完全挡住时，Chromium 会节流并停止绘制。创建页面时关掉 `backgroundThrottling`；隐藏的页面也要给一个正常的尺寸，否则读不到渲染结果。
+- 加载被打断：抖音首次访问先返回一个会自己刷新的过渡页，正在执行的脚本永远不会返回，`loadURL` 会报 `ERR_ABORTED`（-3）。等待时同时监听跳转和进程退出，-3 不当作失败，以 `dom-ready` 算打开。
+- 外部应用：抖音登录后会反复请求 `openExternal`，不拒绝就会弹系统提示。权限请求和检查都直接拒绝。
+- 判断登录成功看页面自己的登录状态，不看登录面板有没有消失；平台可能已经不认页面记着的登录，这时清掉分区再打开一次。
+- 原生页面永远盖在网页上面。要显示弹窗、切换页面时先把它隐藏，不要指望层级。
+- 回归验证：`node --test apps/desktop/sites.test.mjs packages/app-content/social-library.test.mjs`；2026-12-27 在 macOS 用真实账号走过扫码、两步认证、读取和重开。Windows 未验证。

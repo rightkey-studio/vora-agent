@@ -158,13 +158,6 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
 .share-stage .vora-scroll-view > div { height:100% }
 .share-stage { min-height:0; overflow:hidden }
 #open-workspace[aria-pressed=true] { background:var(--vora-selected); color:var(--vora-ink) }
-.org-parse-hero { grid-template-columns:minmax(0,1fr); padding-bottom:72px }
-.org-parse-hero-inner { min-width:0; grid-template-columns:minmax(0,1fr); transform:none }
-.org-parse-paste { min-width:0; background:transparent }
-.org-parse-paste .org-parse-go { height:36px; flex:none; padding:0 14px 0 16px }
-.org-parse-mark { display:block; flex:none; border-radius:4px; object-fit:cover }
-.org-parse-chips { overflow:auto; max-width:42% }
-.org-parse-field-error { pointer-events:none; line-height:1.5 }
 .found-links { overflow-wrap:anywhere }
 .chat-pill.vora-button { position:absolute; bottom:10px; right:10px; height:36px; border-radius:var(--vora-radius-full); background:var(--vora-glass-panel); backdrop-filter:var(--vora-blur-panel); box-shadow:var(--vora-shadow) }
 .panel-tools { position:absolute; right:46px; top:0; gap:4px }
@@ -184,14 +177,6 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
 .preferences-body nav button { justify-content:flex-start; min-height:36px; border-radius:var(--vora-radius-input); font-size:var(--vora-text); font-weight:500; gap:10px; color:var(--vora-ink) }
 /* The inset leaves room for the hover fill of a row, which reaches past its text. */
 .pref-content .vora-scroll-view > div { padding:0 12px 20px; container:settings / inline-size }
-@container (max-width:520px) {
-  .org-parse-hero { padding:20px 12px 72px }
-  .org-parse-hero-inner { padding-top:56px }
-  .org-parse-paste { flex-wrap:wrap }
-  .org-parse-chips:not(:empty) { order:3; width:100%; max-width:100% }
-  .org-parse-field-error { max-width:100%; right:0 }
-  .org-parse-hero h2 { margin-bottom:54px }
-}
 /* One page of the stage gives way to another (page-turn.mjs). Only the stage is a picture meanwhile; a small window stays above it. */
 :root[data-turn] { view-transition-name:none }
 :root[data-turn] .task-holder { view-transition-name:page }

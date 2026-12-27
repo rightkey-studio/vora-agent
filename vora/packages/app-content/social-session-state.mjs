@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto'
 import { ensureOwnedDirectory } from './config.mjs'
 import { SocialError } from './social-platforms.mjs'
 
-const FILE = 'dsh-auth-state.json'
+const FILE = 'login.json'
 const windows = process.platform === 'win32'
 const ownedDirectory = stat => stat.isDirectory() && !stat.isSymbolicLink() && (windows || stat.uid === process.getuid())
 const privateFile = stat => stat.isFile() && (windows || (stat.uid === process.getuid() && (stat.mode & 0o7777) === 0o600))
@@ -43,12 +43,12 @@ export function loadSessionState(root, platform) {
       if (windows && !privateFile(lstatSync(path))) throw new Error('Unsafe state file')
       descriptor = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW)
     }
-    catch (error) { if (error.code === 'ENOENT') return { hasSavedSession: true, value: empty() }; throw error }
+    catch (error) { if (error.code === 'ENOENT') return { hasSavedSession: false, value: empty() }; throw error }
     const stat = fstatSync(descriptor)
     if (!privateFile(stat) || stat.size > 16384) throw new Error('Unsafe state file')
     return { hasSavedSession: true, value: validate(JSON.parse(readFileSync(descriptor, 'utf8'))) }
   } catch {
-    throw new SocialError('state-unavailable', '无法安全读取本机登录状态，请检查专用资料目录或清除该平台登录资料')
+    throw new SocialError('state-unavailable', '无法安全读取本机登录状态，请检查内容运营的资料目录，或退出登录后重新登录')
   } finally { if (descriptor !== undefined) closeSync(descriptor) }
 }
 
@@ -71,7 +71,7 @@ export function saveSessionState(root, platform, value) {
       fsyncSync(descriptor)
     }
   } catch {
-    throw new SocialError('state-unavailable', '无法保存本机登录状态，读取已暂停，请检查专用资料目录')
+    throw new SocialError('state-unavailable', '无法保存本机登录状态，读取已暂停，请检查内容运营的资料目录')
   } finally {
     if (descriptor !== undefined) closeSync(descriptor)
     if (temporary) { try { unlinkSync(temporary) } catch {} }

@@ -27,7 +27,7 @@ import { createTerminalService } from '../../packages/runtime-adapter/terminal.m
 import { failure, openState } from './state.mjs'
 
 /** Attach to one settled Profile. The caller owns the Profile and shuts it down after close(). */
-export async function createService({ ctx, home, runtime, emit = () => {}, onInterface, testMode = false }) {
+export async function createService({ ctx, home, runtime, emit = () => {}, onInterface, desktop, testMode = false }) {
   const pluginsRoot = process.env.DSH_PLUGINS_HOME
   const account = createAccount({ pluginsRoot, onInterface })
   const fromRuntime = createRequire(join(runtime, 'package.json'))
@@ -46,7 +46,7 @@ export async function createService({ ctx, home, runtime, emit = () => {}, onInt
   const plugins = createPlugins({ ctx, home, runtime, partners })
   const execution = createExecution({ctx, home, runtime})
   const capabilities = createAppCapabilities(partners)
-  const content = createContent({ pluginsRoot, boardCapture: partners.groups.board.capture, capabilities })
+  const content = createContent({ pluginsRoot, desktop, capabilities })
   const winAigc = createWinAigc({ pluginsRoot, capabilities })
   const skillMap = createSkillMap({ pluginsRoot, capabilities })
   const rpc = createPartnerRpc(partners)

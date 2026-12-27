@@ -3,8 +3,8 @@
  *
  * Packs `app/` into `app.asar` and copies the verified `runtime/` tree into Resources from `afterPack`
  * (electron-builder drops `node_modules` from `extraResources`), so native addons and executables
- * (`pty.node`, `conpty.node`, `spawn-helper`, `dsoffice`, `rg`, `system.node`, `content-parse`,
- * `DSHContentBrowser`) remain directly executable on disk. macOS signing skips that tree: the Host checks
+ * (`pty.node`, `conpty.node`, `spawn-helper`, `dsoffice`, `rg`, `system.node`, `content-parse`)
+ * remain directly executable on disk. macOS signing skips that tree: the Host checks
  * the runtime digest at every start, so `sign-runtime.mjs` signs it before the digest is recorded.
  */
 import { createHash } from 'node:crypto'

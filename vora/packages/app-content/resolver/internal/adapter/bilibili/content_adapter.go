@@ -62,10 +62,11 @@ func (a *ContentAdapter) Resolve(ctx context.Context, input adapter.Input) (adap
 	if strings.TrimSpace(view.BVID) != "" {
 		bvid = view.BVID
 	}
-	cid, err := selectCID(pageURL, view.Pages)
+	page, err := selectPage(pageURL, view.Pages)
 	if err != nil {
 		return adapter.ResolvedContent{}, err
 	}
+	cid := page.CID
 	canonicalURL := canonicalVideoURL(bvid, pageURL)
 	probed, err := a.client.collectProbedPlayVariants(ctx, bvid, cid, canonicalURL)
 	if err != nil {
@@ -73,7 +74,12 @@ func (a *ContentAdapter) Resolve(ctx context.Context, input adapter.Input) (adap
 	}
 
 	mediaID := fmt.Sprintf("bilibili:%s:cid:%d:video:primary", bvid, cid)
-	durationMS := int64(view.Duration) * 1000
+	// The work's own duration adds up all its parts; this is one of them.
+	duration := page.Duration
+	if duration <= 0 {
+		duration = view.Duration
+	}
+	durationMS := int64(duration) * 1000
 	variants := make([]adapter.MediaURLVariant, 0, len(probed))
 	for index, candidate := range probed {
 		formatID := "qn_" + candidate.QN

@@ -2,7 +2,6 @@ package main
 
 import (
 	"bufio"
-	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -16,7 +15,7 @@ import (
 
 var errStoreInUse = errors.New("解析记录目录正被另一个进程使用")
 
-// store keeps the records as an append-only journal of put and delete events next to the saved media. Opening it
+// store keeps the records as an append-only journal of put and delete events next to the pictures they are shown with. Opening it
 // takes an exclusive lock, replays the journal and rewrites it compacted, so the file only grows within one run.
 type store struct {
 	dir  string
@@ -35,7 +34,7 @@ func openStore(dir string) (*store, []stored, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	if err = os.MkdirAll(filepath.Join(abs, "media"), 0o700); err != nil {
+	if err = os.MkdirAll(filepath.Join(abs, "covers"), 0o700); err != nil {
 		return nil, nil, err
 	}
 	lock, err := os.OpenFile(filepath.Join(abs, "records.lock"), os.O_CREATE|os.O_RDWR, 0o600)
@@ -66,6 +65,10 @@ func openStore(dir string) (*store, []stored, error) {
 		_ = unlockFile(lock)
 		lock.Close()
 		return nil, nil, err
+	}
+	// Earlier versions kept a private copy of every file here.
+	if err = os.RemoveAll(filepath.Join(abs, "media")); err != nil {
+		log.Printf("旧的媒体缓存没有清掉：%v", err)
 	}
 	return &store{dir: abs, log: f, lock: lock}, records, nil
 }
@@ -168,11 +171,7 @@ func (s *store) put(rec stored) error { return s.append(journalEvent{Put: &rec})
 
 func (s *store) remove(ids []string) error { return s.append(journalEvent{Delete: ids}) }
 
-// A saved file is named after its source address, so the same file shared by two records is stored once.
-func (s *store) mediaPath(a asset) string {
-	sum := sha256.Sum256([]byte(a.URL))
-	return filepath.Join(s.dir, "media", hex.EncodeToString(sum[:])+".media")
-}
+func (s *store) coverPath(id string) string { return filepath.Join(s.dir, "covers", id) }
 
 func (s *store) close() {
 	_ = s.log.Close()

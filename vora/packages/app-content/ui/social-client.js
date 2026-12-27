@@ -1,19 +1,21 @@
 import * as React from 'react'
 import { Dialog, DropdownMenu, RadioGroup, Tabs, Tooltip } from 'radix-ui'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { Album02Icon, ArrowDown01Icon, ArrowLeft01Icon, ArrowRight01Icon, ArrowUp01Icon, Cancel01Icon, Download04Icon, FavouriteIcon, LinkSquare01Icon, PlayIcon, RefreshIcon, Search01Icon, Settings01Icon, StarIcon, Tick02Icon } from '@hugeicons/core-free-icons'
+import { Album02Icon, ArrowDown01Icon, ArrowLeft01Icon, ArrowRight01Icon, ArrowUp01Icon, Cancel01Icon, FavouriteIcon, LinkSquare01Icon, PlayIcon, RefreshIcon, Search01Icon, Settings01Icon, SquareLock02Icon, StarIcon, Tick02Icon } from '@hugeicons/core-free-icons'
 import { SocialBrowserState } from '../social-state.mjs'
 import { PLATFORM_CATALOG, closedMessage, isPlatformOpen } from '../social-catalog.mjs'
-import { ParseStore } from '../parse-state.mjs'
-import { PARSE_PLATFORMS, ParseToast, ParseTools, ParseView, parseUi, reveal, toast } from './parse-client.js'
+import { PARSE_PLATFORM_NAMES, ParseStore, isKept, isWorking } from '../parse-state.mjs'
+import { CardFoot, DownloadTools, Downloads, IconButton, ReaderFoot, Toast, actionsOf, shownRecords, toast, uiOf, workOf } from './downloads.jsx'
+import { Dock } from './dock.jsx'
+import { SignIn, SignedOut } from './login.jsx'
 import { VideoStage } from './video-stage.js'
 import { Hint, TIP_TIMING } from './tip.js'
-import { ParseDock, STAGES } from './parse-dock.js'
-export { SOCIAL_CSS } from './social-styles.js'
 const h = React.createElement
 const { useState, useEffect, useLayoutEffect, useRef, useReducer } = React
 const LABELS = Object.fromEntries(Object.entries(PLATFORM_CATALOG).map(([id, entry]) => [id, entry.name]))
 const ALL_FAVORITES = 'favorites:'
+// Where a work's own link may lead.
+const WORK_HOSTS = { douyin: /(^|\.)douyin\.com$/u, xiaohongshu: /(^|\.)xiaohongshu\.com$/u, bilibili: /(^|\.)bilibili\.com$/u, tiktok: /(^|\.)tiktok\.com$/u }
 const icon = (value, size = 16) => h(HugeiconsIcon, { icon: value, size, strokeWidth: 1.5, 'aria-hidden': true })
 // The same Hugeicons outline, filled: the source switch reads at a glance as 收藏 (star) and 喜欢 (heart).
 const solid = value => h(HugeiconsIcon, { icon: value, size: 14, strokeWidth: 1.5, fill: 'currentColor', 'aria-hidden': true })
@@ -24,10 +26,6 @@ const compact = value => new Intl.NumberFormat('zh-CN', { notation: 'compact', m
 const dateOf = ms => { const date = new Date(ms); return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-') }
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
 const matches = (work, needle) => [work.title, work.author, work.description].some(text => typeof text === 'string' && text.toLowerCase().includes(needle))
-
-const IconButton = React.forwardRef(function IconButton({ label, hint = label, side, children, className = '', ...props }, ref) {
-  return h(Hint, { label: hint, side }, h('button', { ref, type: 'button', className: ('org-social-icon ' + className).trim(), 'aria-label': label, ...props }, children))
-})
 
 // In the band (`band`) the choice is the page's view tabs: the host draws them as the band's segmented control and slides
 // its selected block (DESIGN.md §7.2), so the product renders no thumb and no item look of its own there.
@@ -50,31 +48,27 @@ function WholeState({ title, text, action, onAction, primary = false, busy = fal
       action ? h('button', { type: 'button', className: 'org-social-button' + (primary ? ' org-social-primary' : ''), onClick: busy ? undefined : onAction, 'aria-disabled': busy || undefined }, action) : null))
 }
 
-function WorkCard({ work, selected, onOpen, parse }) {
+function WorkCard({ work, selected, onOpen, downloads }) {
   const [broken, setBroken] = useState(false)
   useEffect(() => setBroken(false), [work.cover])
   const images = work.type === 'images' && work.images?.length > 1 ? work.images.length : 0
-  // A submitted link with no record yet is still being recognised: the card shows that first stage at once.
-  const record = parse?.recordOf(work), sending = parse?.sending(work)
-  const stage = sending ? 'recognizing' : record && ['parsing', 'saving'].includes(record.state) ? record.state : null
-  const working = stage !== null, parsed = record && ['done', 'partial'].includes(record.state)
-  return h('article', { className: 'org-social-card', 'data-work-id': work.id },
+  const record = downloads?.recordOf(work), sending = downloads?.sending(work)
+  const taken = sending || isWorking(record) || (record && !record.gone && ['failed', 'partial'].includes(record.state))
+  return h('article', { className: 'org-social-card', 'data-work-id': work.id, 'data-busy': taken || undefined },
     h('button', { type: 'button', className: 'org-social-card-open', onClick: event => onOpen(work, event), 'aria-label': '预览 ' + nameOf(work), 'aria-current': selected ? 'true' : undefined },
-      h('span', { className: 'org-social-cover', 'data-parsing': working || undefined },
+      h('span', { className: 'org-social-cover' },
         work.cover && !broken ? h('img', { src: work.cover, alt: '', loading: 'lazy', onError: () => setBroken(true) }) : h('span', { className: 'org-social-cover-missing' }, '封面不可用'),
         h('span', { className: 'org-social-kind', 'aria-label': work.type === 'video' ? '视频' : images ? '图文，' + images + ' 张' : '图文' }, icon(work.type === 'video' ? PlayIcon : Album02Icon, 12), images ? images : null),
-        work.author ? h('span', { className: 'org-social-hover-author', 'aria-hidden': true },
+        work.author && !taken ? h('span', { className: 'org-social-hover-author', 'aria-hidden': true },
           work.authorAvatar ? h('img', { src: work.authorAvatar, alt: '' }) : h('span', { className: 'org-social-avatar' }, work.author.slice(0, 1)), h('span', null, work.author)) : null,
-        parsed ? h('span', { className: 'org-social-parsed' }, '已解析') : null,
-        working ? h('span', { className: 'org-social-parsing', role: 'status' }, STAGES[stage === 'recognizing' ? 0 : stage === 'parsing' ? 1 : 2], h('i', { 'data-state': stage })) : null),
+        isKept(record) && !taken ? h('span', { className: 'org-social-parsed' }, record.only ? '已下载 ' + record.only.length + ' 张' : '已下载') : null),
       h('span', { className: 'org-social-card-title' }, titleOf(work))),
     // Beside the card's button, never inside it: one button cannot hold another.
-    parse && !working ? h(Hint, { label: record ? '在解析里查看和下载' : '将尝试无水印解析后下载原素材' },
-      h('button', { type: 'button', className: 'org-social-parse-act', onClick: event => parse.download(work, event.currentTarget.getBoundingClientRect()) }, '下载')) : null)
+    downloads ? h(CardFoot, { name: nameOf(work), record, sending, act: downloads.act, onDownload: event => downloads.start(work, event.currentTarget.getBoundingClientRect()) }) : null)
 }
 
-function WorkGrid({ items, selected, onOpen, parse }) {
-  return h('div', { className: 'org-social-grid' }, ...items.map(work => h(WorkCard, { key: work.id, work, selected: selected?.work.id === work.id, onOpen, parse })))
+function WorkGrid({ items, selected, onOpen, downloads }) {
+  return h('div', { className: 'org-social-grid' }, ...items.map(work => h(WorkCard, { key: work.id, work, selected: selected?.work.id === work.id, onOpen, downloads })))
 }
 
 // ⌘K on macOS and Ctrl+K elsewhere, as the platform's own apps use it; the keycap shows the one that applies.
@@ -154,19 +148,21 @@ function FolderStrip({ browser, disabled }) {
       source.folderError ? h('button', { type: 'button', className: 'org-social-chip org-social-chip-error', onClick: () => void browser.loadFolders() }, '收藏夹读取失败，重试') : null))
 }
 
-export function SocialLibraryView({ call, active = true, floatSlot = null }) {
+/** @param {object} props `desktop(operation, payload)` places the platform's own page in the window; `floatSlot` is its floating corner. */
+export function SocialLibraryView({ call, desktop, active = true, floatSlot = null }) {
   const [, render] = useReducer(value => value + 1, 0)
   const settingsFocus = useMenuFocus()
   const [browser] = useState(() => new SocialBrowserState(call, render))
-  const [parse] = useState(() => new ParseStore(call, render))
-  const parseSearchRef = useRef(null)
+  const [store] = useState(() => new ParseStore(call, render))
+  const [act] = useState(() => actionsOf(store))
+  const downloadSearchRef = useRef(null)
   const [now, setNow] = useState(Date.now()), [confirmOpen, setConfirmOpen] = useState(false)
   const [search, setSearch] = useState(''), [searchOpen, setSearchOpen] = useState(false)
-  // 素材 reads the account's own favourites and likes; 解析 keeps works read from share links; 对标 (tracking other
-  // accounts) is listed but not open yet.
+  // 素材 reads the account's own favourites and likes; 下载 keeps every download, from there or from a pasted link; 对标
+  // (tracking other accounts) is listed but not open yet.
   const [view, setView] = useState('material')
-  const parsing = view === 'parse'
-  const searchRef = useRef(null), searchAvailable = useRef(false)
+  const downloading = view === 'parse'
+  const searchRef = useRef(null), searchAvailable = useRef(null)
   const crumbsRef = useRef(null)
   useClippedEdges(crumbsRef)
   useEffect(() => {
@@ -177,7 +173,7 @@ export function SocialLibraryView({ call, active = true, floatSlot = null }) {
     const onKey = event => {
       if (!isSearchShortcut(event)) return
       event.preventDefault(); event.stopImmediatePropagation()
-      if (searchAvailable.current) (searchAvailable.current === 'parse' ? parseSearchRef : searchRef).current?.open()
+      searchAvailable.current?.current?.open()
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
@@ -186,7 +182,7 @@ export function SocialLibraryView({ call, active = true, floatSlot = null }) {
   const dockRef = useRef(null), [sending, setSending] = useState([])
   const [showSkeleton, setShowSkeleton] = useState(false)
   const source = browser.source, query = browser.query(), status = source.status, connected = status.state === 'connected'
-  const open = isPlatformOpen(source.platform)
+  const open = isPlatformOpen(source.platform), name = LABELS[source.platform]
   const selected = source.selected
   const needle = search.trim().toLowerCase()
   const items = needle ? query.items.filter(work => matches(work, needle)) : query.items
@@ -196,24 +192,28 @@ export function SocialLibraryView({ call, active = true, floatSlot = null }) {
     browser.disposed = false
     return () => { clearTimeout(closeTimerRef.current); browser.dispose() }
   }, [browser])
-  // Parse records refresh while the page is in front (a card's progress shows under 素材 too) and stop polling behind it.
-  useEffect(() => { parse.setActive(active); return () => parse.setActive(false) }, [parse, active])
-  useEffect(() => () => parse.dispose(), [parse])
+  // Downloads refresh while the page is in front (a card's progress shows under 素材 too) and stop polling behind it.
+  useEffect(() => { store.setActive(active); return () => store.setActive(false) }, [store, active])
+  useEffect(() => () => store.dispose(), [store])
+  useEffect(() => {
+    if (!store.repeated) return
+    store.repeated = false
+    toast(store, '已经下载过了')
+  })
   useEffect(() => {
     if (!active) { browser.suspend(); return }
     void browser.initialize()
   }, [browser, browser.platform, active])
   useEffect(() => {
-    if (!source.qrOpen || !active || status.state !== 'authorizing') return
+    if (!active || status.state !== 'authorizing') return
     const controller = new AbortController(); let timer
     const poll = async () => {
-      try { await browser.pollAuth(controller.signal) }
-      catch (error) { if (!controller.signal.aborted) { source.authError = error.message; browser.notify() } }
+      try { await browser.pollAuth(controller.signal) } catch { /* A look that failed is followed by the next one. */ }
       if (!controller.signal.aborted) timer = setTimeout(poll, 1000)
     }
-    timer = setTimeout(poll, 1000)
+    timer = setTimeout(poll, 500)
     return () => { controller.abort(); clearTimeout(timer) }
-  }, [browser, source, source.qrOpen, status.state, active])
+  }, [browser, source, status.state, active])
   useEffect(() => {
     if (!status.retryAt) return
     const timer = setInterval(() => setNow(Date.now()), 1000)
@@ -225,8 +225,8 @@ export function SocialLibraryView({ call, active = true, floatSlot = null }) {
     const timer = setTimeout(() => setShowSkeleton(true), 150)
     return () => clearTimeout(timer)
   }, [query, query.loading, query.loaded])
-  // The list unmounts under 解析, so coming back puts it where it was.
-  useLayoutEffect(() => { if (listRef.current) listRef.current.scrollTop = query.scrollTop }, [query, parsing])
+  // The list unmounts under 下载, so coming back puts it where it was.
+  useLayoutEffect(() => { if (listRef.current) listRef.current.scrollTop = query.scrollTop }, [query, downloading])
   // Searching needs the whole list: the platform has no search for favorites, so the remaining pages load in turn.
   useEffect(() => {
     if (active && connected && needle && query.loaded && query.cursor && !query.loading && !query.moreError && !query.error) void browser.loadWorks()
@@ -250,18 +250,21 @@ export function SocialLibraryView({ call, active = true, floatSlot = null }) {
   }
   function onKeyDown(event) {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.target.closest?.('input, textarea, [contenteditable="true"], [role="menu"], [role="dialog"]')) return
-    if (!parsing && (event.key === '[' || event.key === ']')) { event.preventDefault(); stepFolder(event.key === '[' ? -1 : 1) }
+    if (!downloading && (event.key === '[' || event.key === ']')) { event.preventDefault(); stepFolder(event.key === '[' ? -1 : 1) }
   }
-  function openDetail(work, event) {
+  // A work from the wall is read in full once it is open; a download (`record`) already has all there is to show.
+  function openDetail(work, event, record) {
     clearTimeout(closeTimerRef.current)
-    source.selected = { work, trigger: event.currentTarget, keyboard: event.detail === 0, index: 0, scrollTop: 0, detail: null, error: '' }; browser.notify()
+    source.selected = { work, record, trigger: event.currentTarget, keyboard: event.detail === 0, index: 0, scrollTop: 0, detail: null, error: '' }; browser.notify()
   }
+  const openRecord = (record, event) => openDetail(workOf(record), event, record.id)
+  const readable = selected?.record ? (downloading ? shownRecords(store) : store.visible).filter(record => record.content).map(record => ({ id: record.id, record })) : items
   function stepDetail(delta) {
-    const index = items.findIndex(work => work.id === selected?.work.id) + delta
-    const work = items[index]
-    if (!work) return
-    const trigger = rootRef.current?.querySelector(`[data-work-id="${work.id}"] .org-social-card-open`) || selected.trigger
-    source.selected = { work, trigger, keyboard: selected.keyboard, index: 0, scrollTop: 0, detail: null, error: '', entered: true }; browser.notify()
+    const next = readable[readable.findIndex(item => item.id === selected?.work.id) + delta]
+    if (!next) return
+    const work = next.record ? workOf(next.record) : next
+    const trigger = rootRef.current?.querySelector(next.record ? `[data-row="${work.id}"] .org-dl-hit` : `[data-work-id="${work.id}"] .org-social-card-open`) || selected.trigger
+    source.selected = { work, record: next.record?.id, trigger, keyboard: selected.keyboard, index: 0, scrollTop: 0, detail: null, error: '', entered: true }; browser.notify()
   }
   function closeDetail() {
     if (!selected || selected.closing) return
@@ -272,113 +275,131 @@ export function SocialLibraryView({ call, active = true, floatSlot = null }) {
     }, reducedMotion() ? 0 : 200)
   }
 
-  const settings = h(DropdownMenu.Root, { modal: false },
-    h(DropdownMenu.Trigger, { ...settingsFocus.trigger, asChild: true }, h(IconButton, { label: '连接设置' }, icon(Settings01Icon, 18))),
-    h(DropdownMenu.Portal, null, h(DropdownMenu.Content, { ...settingsFocus.content, className: 'org-social-menu', sideOffset: 6, align: 'end', collisionPadding: 12 },
-      open ? h(DropdownMenu.Item, { className: 'org-social-menu-item', disabled: Boolean(source.busy), onSelect: () => void browser.control('open-window') }, '打开登录窗口') : null,
-      open ? h(DropdownMenu.Item, { className: 'org-social-menu-item', disabled: Boolean(source.busy) || status.state === 'paused', onSelect: () => void browser.control('connect') }, '扫码登录') : null,
-      open && status.state === 'paused' ? h(DropdownMenu.Item, { className: 'org-social-menu-item', disabled: retrySeconds > 0 || Boolean(source.busy), onSelect: () => void browser.control('verify') }, '继续读取') : null,
-      open ? h(DropdownMenu.Separator, { className: 'org-social-menu-separator' }) : null,
-      h(DropdownMenu.Item, { className: 'org-social-menu-item org-social-menu-danger', disabled: !status.hasSavedSession || Boolean(source.busy), onSelect: () => setConfirmOpen(true) }, '清除登录资料'))))
-  const confirmDialog = h(Dialog.Root, { open: confirmOpen, onOpenChange: setConfirmOpen }, h(Dialog.Portal, null, h(Dialog.Overlay, { className: 'org-social-overlay' }), h(Dialog.Content, { className: 'org-social-dialog org-social-auth', 'aria-describedby': undefined, onPointerDownOutside: event => event.preventDefault() },
-    h(Dialog.Title, null, '清除' + LABELS[source.platform] + '登录资料'), h(Feedback, { message: source.notice }),
-    h('div', { className: 'org-social-auth-actions' }, h(Dialog.Close, { asChild: true }, h('button', { type: 'button', className: 'org-social-button' }, '取消')),
-      h('button', { type: 'button', className: 'org-social-button org-social-danger', 'aria-disabled': Boolean(source.busy) || undefined, onClick: async () => { if (source.busy) return; await browser.control('disconnect'); if (browser.source.status.state === 'disconnected') setConfirmOpen(false) } }, '退出并清除登录')))))
-
-  const login = ['disconnected', 'login-required', 'authorizing'].includes(status.state) || (!status.hasSavedSession && !connected)
+  // Signing in stands on the platform's own page. A pause it asks to be settled there is the same page, and there only
+  // the person can say it is settled.
+  const signingIn = open && (status.state === 'authorizing' || source.busy === 'connect'), shown = signingIn && Boolean(status.auth?.shown)
+  const signIn = () => void browser.control('connect')
+  const failed = status.error && status.error.code !== 'authentication' ? status.error.code : ''
+  const why = failed === 'network-error' ? '检查网络后再试' : status.message
+  const signedOut = !signingIn && !query.loaded && (['disconnected', 'login-required'].includes(status.state) || (!status.hasSavedSession && !connected && status.state !== 'paused'))
   const material = view === 'material'
-  const showBrowse = open && !login && material
-  const parseUiState = parseUi(parse)
-  searchAvailable.current = parsing ? (parse.visible.length && !parseUiState.viewer ? 'parse' : false) : showBrowse && query.loaded && !selected && !source.qrOpen && !confirmOpen
+  const showBrowse = open && !signingIn && !signedOut && material
+  const downloadUi = uiOf(store)
+  searchAvailable.current = selected || confirmOpen ? null : downloading ? (store.visible.length ? downloadSearchRef : null) : showBrowse && query.loaded ? searchRef : null
   function pickView(next) { setView(next); setSearchOpen(false); setSearch('') }
-  const openRecord = id => { pickView('parse'); reveal(parse, id) }
-  // 下载 is how a person thinks of it; the files come from 内容解析. A new work is parsed where it is: the card shows its
-  // stage and a dot flies into the parse ball, and the page stays on 素材, since the person rarely wants the files right
-  // then. A work already parsed goes to its record. Only platforms 内容解析 reads take part.
-  const cardParse = Object.hasOwn(PARSE_PLATFORMS, source.platform) ? {
-    recordOf: work => parse.forWork(source.platform, work.id, work.sourceUrl),
-    sending: work => sending.some(item => item.key === work.id),
-    download: (work, from) => {
-      const record = parse.forWork(source.platform, work.id, work.sourceUrl)
-      if (record) return openRecord(record.id)
-      if (sending.some(item => item.key === work.id)) return
-      setSending(list => [{ key: work.id, title: nameOf(work), cover: work.cover, platform: source.platform }, ...list])
-      requestAnimationFrame(() => dockRef.current?.receive(from))
-      parse.submit(work.sourceUrl).catch(error => toast(parse, error.message)).finally(() => setSending(list => list.filter(item => item.key !== work.id)))
+
+  // One press is the whole download. The card tells how it goes, a dot flies to the corner that tells it for all of them,
+  // and the page stays where it is. Only platforms whose links can be downloaded take part.
+  const downloads = Object.hasOwn(PARSE_PLATFORM_NAMES, source.platform) ? {
+    act,
+    recordOf: work => store.forWork(source.platform, work.id, work.sourceUrl),
+    sending: work => sending.includes(work.id),
+    start(work, from, only) {
+      if (sending.includes(work.id)) return
+      setSending(list => [...list, work.id])
+      dockRef.current?.receive(from)
+      store.submit(work.sourceUrl, only).catch(error => toast(store, error.message)).finally(() => setSending(list => list.filter(id => id !== work.id)))
     },
   } : null
-  // The viewer shrinks back into its card, and the dot leaves from that card's 下载.
-  const downloadDetail = cardParse && selected ? () => {
-    const work = selected.work
-    closeDetail()
-    const card = [...(rootRef.current?.querySelectorAll('[data-work-id]') || [])].find(node => node.dataset.workId === String(work.id))
-    cardParse.download(work, card?.querySelector('.org-social-cover')?.getBoundingClientRect())
+
+  const pause = status.state === 'paused' ? {
+    text: status.reason === 'verification-required' ? name + '要求安全验证，完成后继续读取' : status.message,
+    action: retrySeconds ? retrySeconds + ' 秒后可继续' : status.reason === 'verification-required' ? '去验证' : '继续读取',
+    busy: retrySeconds > 0 || Boolean(source.busy),
+    run: () => void browser.control(status.reason === 'verification-required' ? 'connect' : 'verify'),
   } : null
+  const settings = h(DropdownMenu.Root, { modal: false },
+    h(DropdownMenu.Trigger, { ...settingsFocus.trigger, asChild: true }, h(IconButton, { label: '账号' }, icon(Settings01Icon, 18))),
+    h(DropdownMenu.Portal, null, h(DropdownMenu.Content, { ...settingsFocus.content, className: 'org-social-menu', sideOffset: 6, align: 'end', collisionPadding: 12 },
+      status.account?.name ? h(DropdownMenu.Label, { className: 'org-parse-menu-head' }, status.account.name) : null,
+      h(DropdownMenu.Item, { className: 'org-social-menu-item org-social-menu-danger', disabled: Boolean(source.busy), onSelect: () => setConfirmOpen(true) }, '退出登录'))))
+  const confirmDialog = h(Dialog.Root, { open: confirmOpen, onOpenChange: setConfirmOpen }, h(Dialog.Portal, null, h(Dialog.Overlay, { className: 'org-social-overlay' }), h(Dialog.Content, { className: 'org-social-dialog org-social-auth', 'aria-describedby': undefined, onPointerDownOutside: event => event.preventDefault() },
+    h(Dialog.Title, null, '退出' + name + '登录'), h('p', null, '会清除这台电脑上的登录信息，下载好的文件还在。'), h(Feedback, { message: source.notice }),
+    h('div', { className: 'org-social-auth-actions' }, h(Dialog.Close, { asChild: true }, h('button', { type: 'button', className: 'org-social-button' }, '取消')),
+      h('button', { type: 'button', className: 'org-social-button org-social-danger', 'aria-disabled': Boolean(source.busy) || undefined, onClick: async () => { if (source.busy) return; await browser.control('disconnect'); if (browser.source.status.state === 'disconnected') setConfirmOpen(false) } }, '退出登录')))))
+
   const refreshHint = readError ? '刷新，上次读取失败：' + readError : '刷新'
   const bar = h('header', { className: 'org-social-top', 'data-window-drag': true, 'data-vora-band': true },
     h('nav', { className: 'org-social-crumbs', ref: crumbsRef, 'aria-label': '位置' },
       h('h1', { 'data-vora-band-title': true }, '内容运营'),
-      h(Segment, { band: true, label: '视图', value: view, onChange: pickView, options: [{ value: 'material', label: '素材' }, { value: 'parse', label: '解析' }, { value: 'bench', label: '对标', pending: true }] }),
-      parsing ? null : h('span', { className: 'org-social-slash', 'aria-hidden': true }, '/'), parsing ? null : h(PlatformMenu, { browser }),
+      h(Segment, { band: true, label: '视图', value: view, onChange: pickView, options: [{ value: 'material', label: '素材' }, { value: 'parse', label: '下载' }, { value: 'bench', label: '对标', pending: true }] }),
+      material ? h('span', { className: 'org-social-slash', 'aria-hidden': true }, '/') : null, material ? h(PlatformMenu, { browser }) : null,
+      material && shown ? h('span', { className: 'org-social-host' }, icon(SquareLock02Icon, 14), PLATFORM_CATALOG[source.platform].host) : null,
       showBrowse && (connected || query.loaded) ? h(Segment, { label: '来源', value: query.scope === 'likes' ? 'likes' : 'favorites', onChange: pickSource, disabled: !connected,
         options: [{ value: 'favorites', label: h(React.Fragment, null, solid(StarIcon), '收藏') }, { value: 'likes', label: h(React.Fragment, null, solid(FavouriteIcon), '喜欢') }] }) : null),
     h('span', { className: 'org-social-grow' }),
-    parsing ? h(ParseTools, { store: parse, SearchBox, searchRef: parseSearchRef }) : null,
+    downloading ? h(DownloadTools, { store, SearchBox, searchRef: downloadSearchRef }) : null,
     showBrowse && query.loaded ? h(SearchBox, { ref: searchRef, value: search, open: searchOpen, onChange: setSearch, onOpenChange: next => { setSearchOpen(next); if (!next) setSearch('') } }) : null,
     showBrowse ? h(IconButton, { label: readError ? '刷新，上次读取失败' : '刷新', hint: refreshHint, className: 'org-social-refresh', 'aria-busy': query.loading || undefined, onClick: () => { if (!query.loading) void browser.refresh() } },
       icon(RefreshIcon, 18), readError ? h('span', { className: 'org-social-dot', 'aria-hidden': true }) : null) : null,
-    parsing ? null : settings)
+    material && signingIn ? h(React.Fragment, null,
+      shown ? h(IconButton, { label: '重新加载', onClick: () => void desktop('reload', { platform: source.platform }).catch(() => { /* The next look at the page tells that it is gone. */ }) }, icon(RefreshIcon, 18)) : null,
+      h('button', { type: 'button', className: 'org-social-quiet', onClick: () => void browser.control('cancel-auth') }, '取消'),
+      shown && status.auth.checking ? h('button', { type: 'button', className: 'org-social-button org-social-primary', onClick: () => void browser.control('verify') }, '继续读取') : null) : null,
+    material && !signingIn && status.hasSavedSession ? settings : null)
 
   let content
-  if (!material) content = h(WholeState, { title: '对标账号暂未开放', text: '' })
-  else if (!open) content = h(WholeState, { title: closedMessage(source.platform), text: status.hasSavedSession ? '此前保存的登录资料可以在连接设置里清除' : '' })
-  else if (login) content = h(WholeState, { title: '登录' + LABELS[source.platform], text: status.message || '扫码后读取你的收藏和喜欢', action: '扫码登录', primary: true, busy: Boolean(source.busy), onAction: () => void browser.control('connect') })
-  else if (!query.loaded && query.loading) content = showSkeleton ? h('div', { className: 'org-social-grid', 'aria-hidden': true }, ...Array.from({ length: 10 }, (_, i) => h('div', { key: i, className: 'org-social-skeleton' }))) : null
-  else if (!query.items.length && (query.error || status.state === 'unavailable' || (status.state === 'paused' && !query.loaded))) {
-    content = status.state === 'paused'
-      ? h(WholeState, { title: '读取已暂停', text: status.message, action: retrySeconds ? retrySeconds + ' 秒后可继续' : '继续读取', busy: retrySeconds > 0 || Boolean(source.busy), onAction: () => void browser.control('verify') })
+  if (!material) content = h(WholeState, { title: '对标账号暂未开放' })
+  else if (!open) content = h(WholeState, { title: closedMessage(source.platform), text: status.hasSavedSession ? '这台电脑上还留着以前的登录信息，可以在账号里退出登录' : '' })
+  else if (signedOut) content = failed
+    ? h(WholeState, { title: '没能打开' + name + '登录页', text: why, action: '重试', primary: true, busy: Boolean(source.busy), onAction: signIn })
+    : h(SignedOut, { name, text: status.state === 'login-required' ? name + '登录已过期，重新登录后继续读取' : '登录后读取你的收藏和喜欢。登录信息只存在这台电脑。', busy: Boolean(source.busy), onLogin: signIn, onLinks: () => pickView('parse') })
+  else if (!query.loaded && query.loading) content = showSkeleton || source.arrived ? h(React.Fragment, null,
+    source.arrived ? h('div', { className: 'org-social-results', role: 'status' }, '已登录，正在读取收藏') : null,
+    h('div', { className: 'org-social-grid', 'aria-hidden': true }, ...Array.from({ length: 10 }, (_, i) => h('div', { key: i, className: 'org-social-skeleton' })))) : null
+  else if (!query.items.length && (query.error || status.state === 'unavailable' || (pause && !query.loaded))) {
+    content = pause
+      ? h(WholeState, { title: '读取已暂停', text: pause.text, action: pause.action, busy: pause.busy, onAction: pause.run })
       : h(WholeState, { title: '没能读到' + (query.scope === 'likes' ? '喜欢' : '收藏'), text: query.error || status.message, action: '重试', busy: query.loading, onAction: () => void browser.refresh() })
-  } else if (!query.loaded && !connected) content = h(WholeState, { title: '正在恢复连接', text: '' })
+  } else if (!query.loaded && !connected) content = h(WholeState, { title: '正在恢复连接' })
   else {
+    const banner = (text, action, busy, run) => h('div', { className: 'org-social-banner', role: 'alert' }, h('p', null, text),
+      h('button', { type: 'button', className: 'org-social-quiet', 'aria-disabled': busy || undefined, onClick: () => { if (!busy) run() } }, action))
     content = h(React.Fragment, null,
-      status.state === 'paused' ? h('div', { className: 'org-social-banner', role: 'alert' }, h('p', null, status.message),
-        h('button', { type: 'button', className: 'org-social-quiet', 'aria-disabled': retrySeconds > 0 || Boolean(source.busy) || undefined, onClick: () => { if (!retrySeconds && !source.busy) void browser.control('verify') } }, retrySeconds ? retrySeconds + ' 秒后可继续' : '继续读取')) : null,
+      pause ? banner(pause.text, pause.action, pause.busy, pause.run) : null,
+      status.state === 'login-required' ? failed ? banner('没能打开' + name + '登录页，' + why, '重试', Boolean(source.busy), signIn)
+        : banner(name + '登录已过期，这里是上次读到的内容', '重新登录', Boolean(source.busy), signIn) : null,
       source.notice ? h('p', { className: 'org-social-notice', role: 'status' }, source.notice) : null,
       needle ? h('div', { className: 'org-social-results', role: 'status' },
         h('span', null, items.length ? '找到 ' + items.length + ' 个作品' : '没有找到「' + search.trim() + '」相关的作品'),
         query.cursor && !query.moreError ? h('span', { className: 'org-social-results-more' }, '正在读取更多收藏…') : null,
         query.scope === 'folder' ? h('button', { type: 'button', className: 'org-social-quiet', onClick: () => { source.favourite = ALL_FAVORITES; void browser.select('favorites') } }, '在全部收藏中搜索') : null) : null,
-      h(Feedback, { message: query.error, retry: () => void browser.refresh() }),
-      items.length ? h(WorkGrid, { items, selected, onOpen: openDetail, parse: cardParse })
+      status.state === 'login-required' ? null : h(Feedback, { message: query.error, retry: () => void browser.refresh() }),
+      items.length ? h(WorkGrid, { items, selected, onOpen: openDetail, downloads })
         : !needle && query.loaded ? h('p', { className: 'org-social-list-empty' }, query.scope === 'folder' ? '这个收藏夹还没有作品' : query.scope === 'likes' ? '还没有喜欢的作品' : '还没有收藏的作品') : null,
       query.loaded && (query.loading || query.moreError) ? h('div', { className: 'org-social-more', role: 'status' }, query.moreError ? h(Feedback, { message: query.moreError, retry: () => void browser.retryWorks() }) : '正在读取更多…') : null)
   }
 
-  return h(Tooltip.Provider, TIP_TIMING, h('section', { className: 'org-social', ref: rootRef, tabIndex: -1, 'aria-label': '内容运营', 'data-searching': (parsing ? parseUiState.searchOpen : searchOpen) || undefined, onKeyDown },
+  let reader = null
+  if (selected) {
+    const record = selected.record ? store.record(selected.record) : downloads?.recordOf(selected.work)
+    // A download that is being read again has nothing to show until it is read; the work stays as it was opened.
+    const work = selected.record ? (record?.content ? workOf(record) : selected.work) : selected.detail || selected.work
+    reader = h(Dialog.Root, { open: true, onOpenChange: next => { if (!next) closeDetail() } },
+      h(WorkReader, { selection: selected, work, platform: selected.record ? work.platform : source.platform, items: readable, active: active && !selected.closing, onStep: stepDetail, onClose: closeDetail, fallbackFocus: rootRef,
+        onRead: render, read: selected.record || !connected ? null : signal => browser.request('detail', source, { id: selected.work.id }, signal),
+        notice: selected.record || connected ? '' : status.state === 'login-required' ? '重新登录后可以读取详情' : status.message || '连接恢复后可以读取详情',
+        footer: selected.record || downloads ? at => h(ReaderFoot, { work, record, sending: !selected.record && downloads.sending(selected.work), at, act, onDownload: only => downloads.start(selected.work, null, only) }) : null }))
+  }
+
+  return h(Tooltip.Provider, TIP_TIMING, h('section', { className: 'org-social', ref: rootRef, tabIndex: -1, 'aria-label': '内容运营', 'data-searching': (downloading ? downloadUi.searchOpen : searchOpen) || undefined, onKeyDown },
     bar,
     h('div', { className: 'org-social-panel', 'data-vora-stage-panel': true },
-      parsing ? h(ParseView, { store: parse, active }) : h(React.Fragment, null,
-        showBrowse && (connected || query.loaded) && query.scope !== 'likes' ? h(FolderStrip, { browser, disabled: !connected }) : null,
-        h('main', { className: 'org-social-main', ref: listRef, 'aria-busy': query.loading || undefined, onScroll: () => { query.scrollTop = listRef.current.scrollTop; maybeLoad() } }, content)),
-      h(ParseToast, { store: parse })),
-    material ? h(ParseDock, { ref: dockRef, store: parse, slot: floatSlot, pending: sending, onOpenRecord: openRecord, onOpenAll: () => pickView('parse') }) : null,
-    selected ? h(Dialog.Root, { open: true, onOpenChange: next => { if (!next) closeDetail() } },
-      h(WorkReader, { selection: selected, source, call: browser.request.bind(browser), active: active && !selected.closing, blocked: !connected, items, onStep: stepDetail, onClose: closeDetail, onDownload: downloadDetail, fallbackFocus: rootRef })) : null,
-    h(Dialog.Root, { open: source.qrOpen, onOpenChange: next => { if (!next) void browser.closeAuth() } }, h(Dialog.Portal, null,
-      h(Dialog.Overlay, { className: 'org-social-overlay' }), h(Dialog.Content, { className: 'org-social-dialog org-social-auth', 'aria-describedby': undefined, onPointerDownOutside: event => event.preventDefault() },
-        h(Dialog.Title, null, LABELS[source.platform] + '扫码登录'),
-        h('div', { className: 'org-social-qr' }, status.auth?.imageUrl ? h('img', { src: status.auth.imageUrl, alt: LABELS[source.platform] + '官网登录二维码', onError: () => { source.authError = '二维码图片加载失败，请重新生成'; browser.notify() } }) : h('span', null, source.busy === 'connect' || status.state === 'authorizing' ? '正在读取官网二维码…' : '二维码暂不可用')),
-        h('p', { role: 'status' }, status.auth?.imageUrl ? '等待扫码…' : status.message || '请在手机端确认'),
-        h(Feedback, { message: source.authError || (status.state !== 'authorizing' && !connected ? status.message : ''), retry: !source.busy ? () => void browser.control('connect') : null, label: '重新生成二维码' }),
-        h('div', { className: 'org-social-auth-actions' }, h('button', { type: 'button', className: 'org-social-button', onClick: () => void browser.closeAuth(), 'aria-label': '取消扫码登录' }, '取消'), h('button', { type: 'button', className: 'org-social-button', 'aria-disabled': Boolean(source.busy) || undefined, onClick: () => { if (!source.busy) void browser.control('open-window') } }, '打开登录窗口'))))),
-    confirmDialog))
+      downloading ? h(Downloads, { store, act, active: active && !selected, onOpen: openRecord })
+        : material && signingIn ? h(SignIn, { platform: source.platform, name, shown, active, desktop })
+          : h(React.Fragment, null,
+            showBrowse && (connected || query.loaded) && query.scope !== 'likes' ? h(FolderStrip, { browser, disabled: !connected }) : null,
+            h('main', { className: 'org-social-main', ref: listRef, 'aria-busy': query.loading || undefined, onScroll: () => { query.scrollTop = listRef.current.scrollTop; maybeLoad() } }, content)),
+      h(Toast, { store })),
+    material && !signingIn ? h(Dock, { ref: dockRef, store, act, slot: floatSlot, sending: sending.length, onOpen: openRecord, onAll: () => pickView('parse') }) : null,
+    reader, confirmDialog))
 }
 
 // An image set is a track of the previous, current and next image side by side, so a drag pulls the neighbour into view
 // instead of exposing the black stage. Letting go past a short distance (or an arrow, a key) slides the track one
 // image and only then moves the index; short of it, the track springs back. At either end the drag gives way only a
 // little, and the images two away are fetched ahead so quick successive turns stay filled too.
-const ImageGallery = React.forwardRef(function ImageGallery({ images, index, onChange, title, onExpand, onRatio, fullscreen = false }, ref) {
+const ImageGallery = React.forwardRef(function ImageGallery({ images, index, onChange, title, onExpand, onRatio, over = null, fullscreen = false }, ref) {
   const [failed, setFailed] = useState(false), [retry, setRetry] = useState(0)
   const [offset, setOffset] = useState(0), [moving, setMoving] = useState(0), [animate, setAnimate] = useState(false)
   const drag = useRef(null), dragged = useRef(false), timer = useRef(null), preloaded = useRef(new Map()), container = useRef(null)
@@ -423,7 +444,7 @@ const ImageGallery = React.forwardRef(function ImageGallery({ images, index, onC
   const slides = [-1, 0, 1].map(step => index + step).filter(position => position >= 0 && position < images.length).map(position => {
     const current = position === index
     return h('div', { key: position, className: 'org-social-gallery-slide', style: { transform: 'translateX(' + (position - index) * 100 + '%)' }, 'aria-hidden': current ? undefined : true },
-      current && failed ? null
+      !images[position] || (current && failed) ? null
         : h('img', { key: current && retry ? 'retry-' + retry : 'image', src: images[position], alt: current ? title + '，第' + (index + 1) + '张' : '', draggable: false, 'data-current': current || undefined,
           onLoad: event => { const image = event.currentTarget; if (image.hasAttribute('data-current') && image.naturalWidth && image.naturalHeight) onRatio?.(image.naturalWidth / image.naturalHeight) },
           onError: current ? () => setFailed(true) : undefined }))
@@ -434,7 +455,7 @@ const ImageGallery = React.forwardRef(function ImageGallery({ images, index, onC
       if (['ArrowLeft', 'ArrowRight'].includes(event.key)) { event.preventDefault(); event.stopPropagation(); go(index + (event.key === 'ArrowLeft' ? -1 : 1)) }
     },
     onPointerDown: event => {
-      if (!many || moving || event.button !== 0 || event.target.closest('.org-social-gallery-controls, .org-social-gallery-dots, .org-social-media-error')) return
+      if (!many || moving || event.button !== 0 || event.target.closest('.org-social-gallery-controls, .org-social-gallery-dots, .org-social-gallery-over, .org-social-media-error')) return
       drag.current = { id: event.pointerId, x: event.clientX, moved: false }
     },
     onPointerMove: event => {
@@ -450,8 +471,9 @@ const ImageGallery = React.forwardRef(function ImageGallery({ images, index, onC
     // A drag ends with a click on the image; it turned the page, so it must not also open the full-screen view.
     onClickCapture: event => { if (dragged.current) { event.preventDefault(); event.stopPropagation() } } },
     fullscreen ? h('div', { className: 'org-social-gallery-viewport' }, track) : h('button', { type: 'button', className: 'org-social-image-open', onClick: onExpand, 'aria-label': '全屏查看图片' }, track),
+    over ? h('div', { className: 'org-social-gallery-over' }, over) : null,
     // The retry sits over the stage beside the full-screen button, never inside it: a button cannot hold another.
-    failed ? h('div', { className: 'org-social-media-error' }, h('p', { role: 'alert' }, '图片加载失败'), h('button', { type: 'button', className: 'org-social-button', onClick: () => { setFailed(false); setRetry(value => value + 1) } }, '重试读取媒体')) : null,
+    failed && !over ? h('div', { className: 'org-social-media-error' }, h('p', { role: 'alert' }, '图片加载失败'), h('button', { type: 'button', className: 'org-social-button', onClick: () => { setFailed(false); setRetry(value => value + 1) } }, '重试读取媒体')) : null,
     many ? h('div', { className: 'org-social-gallery-controls' },
       h('button', { type: 'button', className: 'org-social-gallery-arrow', 'data-side': 'previous', onClick: () => go(index - 1), disabled: index === 0, 'aria-label': '上一张图片' }, icon(ArrowLeft01Icon)),
       h('button', { type: 'button', className: 'org-social-gallery-arrow', 'data-side': 'next', onClick: () => go(index + 1), disabled: index === images.length - 1, 'aria-label': '下一张图片' }, icon(ArrowRight01Icon))) : null,
@@ -488,7 +510,8 @@ function useCardMorph(node, selection) {
   }, [selection, selection.closing])
 }
 
-function WorkReader({ selection, source, call, onClose, onStep, onDownload, items, active, blocked, fallbackFocus }) {
+/** The open work, from the wall or from the downloads. `read` reads it in full where there is more to read; `footer(at)` is what can be done with it, told which picture is in view. */
+function WorkReader({ selection, work, platform, read, notice, footer, onClose, onStep, onRead, items, active, fallbackFocus }) {
   const [, render] = useReducer(value => value + 1, 0), [loading, setLoading] = useState(false), [mediaError, setMediaError] = useState(false), [detailRetry, setDetailRetry] = useState(0), [mediaRetry, setMediaRetry] = useState(0)
   const panelRef = useRef(null), closeRef = useRef(null), scrollRef = useRef(null), videoRef = useRef(null), imageTriggerRef = useRef(null), imageKeyboard = useRef(false), galleryRef = useRef(null), fullGalleryRef = useRef(null)
   // The text starts open; a choice to hide it holds while stepping through works in this reader.
@@ -514,7 +537,9 @@ function WorkReader({ selection, source, call, onClose, onStep, onDownload, item
   const [ratio, setRatio] = useState(selection.work.coverWidth > 0 && selection.work.coverHeight > 0 ? selection.work.coverWidth / selection.work.coverHeight : 4 / 5)
   const measured = useRef(false)
   function measure(value) { if (!measured.current) { measured.current = true; setRatio(value) } }
-  const detail = selection.detail, work = detail || selection.work, images = work.type === 'video' ? [] : work.images?.length ? work.images : work.cover ? [work.cover] : [], index = Math.min(selection.index, Math.max(0, images.length - 1))
+  const images = work.type === 'video' ? [] : work.images?.length ? work.images : work.cover ? [work.cover] : [], index = Math.min(selection.index, Math.max(0, images.length - 1)), [live, setLive] = useState(false)
+  const clip = work.clips?.[index] || (live && work.lives?.[index])
+  useEffect(() => setLive(false), [selection, index])
   const position = items.findIndex(row => row.id === selection.work.id)
   // Douyin keeps one text (its title is the text); a separate title only shows when it differs from the body.
   const body = work.description || titleOf(work), heading = work.title && work.title !== body ? work.title : ''
@@ -527,13 +552,13 @@ function WorkReader({ selection, source, call, onClose, onStep, onDownload, item
   useCardMorph(panelRef, selection)
   useEffect(() => {
     const controller = new AbortController()
-    if (!active || blocked || (selection.detail && !selection.error)) return () => controller.abort()
+    if (!active || !read || (selection.detail && !selection.error)) return () => controller.abort()
     setLoading(true); selection.error = ''
-    call('detail', source, { id: selection.work.id }, controller.signal).then(result => {
-      if (!controller.signal.aborted && source.selected === selection) { selection.detail = result; render() }
+    read(controller.signal).then(result => {
+      if (!controller.signal.aborted) { selection.detail = result; onRead() }
     }).catch(error => { if (!controller.signal.aborted) { selection.error = error.message; render() } }).finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [selection, detailRetry, active, blocked])
+  }, [selection, detailRetry, active, !read])
   useLayoutEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = selection.scrollTop
     return () => {
@@ -541,19 +566,19 @@ function WorkReader({ selection, source, call, onClose, onStep, onDownload, item
       const video = videoRef.current; if (video) { video.pause(); video.removeAttribute('src'); video.load() }
     }
   }, [selection])
-  useEffect(() => { if (!active || blocked) videoRef.current?.pause() }, [active, blocked])
+  useEffect(() => { if (!active) videoRef.current?.pause() }, [active])
   useEffect(() => { if (!active) setExpanded(false) }, [active])
   useEffect(() => setMediaError(false), [selection, index, mediaRetry])
   function change(next) { if (next >= 0 && next < images.length) { selection.index = next; render() } }
   let link = ''
-  try { const url = new URL(work.sourceUrl); if (url.protocol === 'https:' && !url.username && !url.password && ['www.douyin.com', 'www.xiaohongshu.com'].includes(url.hostname)) link = url.href } catch {}
+  try { const url = new URL(work.sourceUrl); if (url.protocol === 'https:' && !url.username && !url.password && WORK_HOSTS[platform].test(url.hostname)) link = url.href } catch {}
   const stage = work.type !== 'video' && images.length
-    ? h(ImageGallery, { ref: galleryRef, images, index, onChange: change, title: titleOf(work), onRatio: measure, onExpand: event => { imageTriggerRef.current = event.currentTarget; imageKeyboard.current = event.detail === 0; setExpanded(true) } })
+    ? h(ImageGallery, { ref: galleryRef, images, index, onChange: change, title: titleOf(work), onRatio: measure, over: clip ? h(VideoStage, { key: clip, src: clip, poster: images[index] || undefined, title: live ? '实况' : titleOf(work), autoPlay: live, onRatio: measure }) : null, onExpand: event => { imageTriggerRef.current = event.currentTarget; imageKeyboard.current = event.detail === 0; setExpanded(true) } })
     : h('div', { className: 'org-social-media', 'aria-label': '作品媒体' },
       mediaError ? h('div', { className: 'org-social-media-error' }, h('p', { role: 'alert' }, '视频加载失败'), h('button', { type: 'button', className: 'org-social-button', onClick: () => { setMediaError(false); setMediaRetry(value => value + 1) } }, '重试读取媒体'))
         : work.type === 'video' && work.video ? h(VideoStage, { key: work.video + mediaRetry, ref: videoRef, src: work.video, poster: work.cover || undefined, title: titleOf(work), autoPlay: false, onRatio: measure, onError: () => setMediaError(true) })
           : work.cover ? h('img', { className: 'org-social-preview-poster', src: work.cover, alt: titleOf(work) })
-            : h('p', { role: 'status' }, loading ? '正在加载预览…' : detail ? '平台未提供可预览媒体' : '媒体等待加载'))
+            : h('p', { role: 'status' }, loading ? '正在加载预览…' : selection.detail || !read ? '平台未提供可预览媒体' : '媒体等待加载'))
   return h(Dialog.Portal, null,
     h(Dialog.Overlay, { className: 'org-social-overlay org-social-reader-overlay', 'data-leaving': selection.closing || undefined }),
     h(Dialog.Content, { ref: panelRef, className: 'org-social-dialog org-social-reader', style: { '--reader-media-ratio': ratio }, 'aria-describedby': undefined,
@@ -575,6 +600,7 @@ function WorkReader({ selection, source, call, onClose, onStep, onDownload, item
     h(Dialog.Title, { className: 'org-social-sr-only' }, nameOf(work)),
     h('div', { className: 'org-social-detail' },
       h('div', { className: 'org-social-detail-stage' }, stage,
+        work.lives?.[index] ? h('button', { type: 'button', className: 'org-parse-live', 'aria-pressed': live, onClick: () => setLive(!live) }, live ? '看照片' : '播放实况') : null,
         items.length > 1 ? h('div', { className: 'org-social-steps' },
           h(IconButton, { label: '上一个作品', side: 'left', className: 'org-social-step', 'aria-keyshortcuts': 'ArrowUp', 'aria-disabled': position <= 0 || undefined, onClick: () => { if (position > 0) onStep(-1) } }, icon(ArrowUp01Icon, 18)),
           h(IconButton, { label: '下一个作品', side: 'left', className: 'org-social-step', 'aria-keyshortcuts': 'ArrowDown', 'aria-disabled': position >= items.length - 1 || undefined, onClick: () => { if (position < items.length - 1) onStep(1) } }, icon(ArrowDown01Icon, 18))) : null),
@@ -582,11 +608,10 @@ function WorkReader({ selection, source, call, onClose, onStep, onDownload, item
         h('header', { className: 'org-social-detail-head' },
           work.authorAvatar ? h('img', { className: 'org-social-detail-avatar', src: work.authorAvatar, alt: '' }) : h('span', { className: 'org-social-detail-avatar', 'aria-hidden': true }, (work.author || '?').slice(0, 1)),
           h('span', { className: 'org-social-detail-author' }, work.author || '未知作者'),
-          onDownload ? h(IconButton, { label: '下载', onClick: onDownload }, icon(Download04Icon, 18)) : null,
-          link ? h(Hint, { label: '在' + LABELS[source.platform] + '打开' }, h('a', { className: 'org-social-icon', href: link, target: '_blank', rel: 'noopener noreferrer', 'aria-label': '在' + LABELS[source.platform] + '打开' }, icon(LinkSquare01Icon, 18))) : null,
+          link ? h(Hint, { label: '在' + PARSE_PLATFORM_NAMES[platform] + '打开' }, h('a', { className: 'org-social-icon', href: link, target: '_blank', rel: 'noopener noreferrer', 'aria-label': '在' + PARSE_PLATFORM_NAMES[platform] + '打开' }, icon(LinkSquare01Icon, 18))) : null,
           h(IconButton, { label: '关闭预览', ref: closeRef, onClick: onClose }, icon(Cancel01Icon, 18))),
         h('div', { className: 'org-social-detail-scroll', ref: scrollRef, onScroll: () => { selection.scrollTop = scrollRef.current.scrollTop } },
-          h(Feedback, { message: selection.error || (blocked ? source.status.message || '连接恢复后可以读取详情' : ''), retry: !blocked ? () => setDetailRetry(value => value + 1) : null, label: '重试读取详情' }),
+          h(Feedback, { message: selection.error || notice, retry: read ? () => setDetailRetry(value => value + 1) : null, label: '重试读取详情' }),
           facts.length ? h('dl', { className: 'org-social-meta' }, facts.map(([label, value]) => h('div', { key: label, className: 'org-social-meta-row' },
             h('dt', null, label), h('span', { className: 'org-social-meta-leader', 'aria-hidden': true }), h('dd', null, value)))) : null,
           h('section', { className: 'org-social-text' },
@@ -594,7 +619,7 @@ function WorkReader({ selection, source, call, onClose, onStep, onDownload, item
               h('span', null, textOpen ? '收起正文' : '显示正文'), icon(ArrowDown01Icon, 16)),
             textShown ? h('div', { id: textId, ref: textBody, className: 'org-social-text-body', 'data-state': textOpen ? 'open' : 'closed' },
               heading ? h('h2', { className: 'org-social-detail-title' }, heading) : null,
-              h('p', { className: 'org-social-description' }, body)) : null)))),
+              h('p', { className: 'org-social-description' }, body)) : null)), footer?.(index))),
     h(Dialog.Root, { open: expanded, onOpenChange: setExpanded }, h(Dialog.Portal, null,
       h(Dialog.Overlay, { className: 'org-social-overlay org-social-image-overlay' }),
       h(Dialog.Content, { className: 'org-social-dialog org-social-image-viewer', 'data-image-viewer': true, 'aria-describedby': undefined,

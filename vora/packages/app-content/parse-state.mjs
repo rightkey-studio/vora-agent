@@ -1,5 +1,5 @@
-// 内容解析's page state: the records the Host's parse service keeps, refreshed while any of them is still working, and
-// the person's pending choices on them (a deletion waits out its undo window here before it reaches the service).
+// The page's downloads: the records the Host's service keeps, read again while any of them is under way, and a removal
+// that waits out its undo here before it reaches the service.
 export const PARSE_MEDIA_PATH = '/dsh-content/parse-media'
 export const PARSE_PLATFORM_NAMES = { douyin: '抖音', xiaohongshu: '小红书', bilibili: '哔哩哔哩', tiktok: 'TikTok' }
 const WORKING = new Set(['parsing', 'saving'])
@@ -14,7 +14,7 @@ export function mediaOf(record) {
   const motion = new Map(media.map((item, index) => [item, index]).filter(([item]) => item.role === 'live-motion' && item.pair).map(([item, index]) => [item.pair, index]))
   const views = []
   media.forEach((item, index) => {
-    if (item.role === 'live-motion' || (item.role === 'cover' && record.content?.kind === 'video')) return
+    if (item.role === 'live-motion' || item.role === 'cover') return
     views.push({ index, type: item.type, live: item.role === 'live-still' && item.pair ? motion.get(item.pair) : undefined })
   })
   const cover = media.findIndex(item => item.role === 'cover')
@@ -22,13 +22,17 @@ export function mediaOf(record) {
   return { views, cover: cover >= 0 ? cover : firstImage, poster: cover >= 0 ? cover : undefined }
 }
 
-export function countsOf(record) {
-  const media = record.media || []
-  return {
-    images: media.filter(item => item.type === 'image' && item.role !== 'cover').length,
-    videos: media.filter(item => item.type === 'video' && item.role !== 'live-motion').length,
-    live: media.filter(item => item.role === 'live-still').length,
-  }
+export const isWorking = record => WORKING.has(record?.state)
+/** Whether a record's files are there to be shown. */
+export const isKept = record => Boolean(record) && ['done', 'partial'].includes(record.state) && !record.gone
+
+const MB = 1024 * 1024
+/** @returns {{ part: number, text: string }} How far a download is, as a share of its line and in words. */
+export function progressOf(record) {
+  const { got = 0, total = 0, unit } = record.progress ?? {}
+  if (!total) return { part: 0, text: '准备中' }
+  const text = unit === 'items' ? `${got} / ${total} 张` : total < MB ? `${Math.round(got / 1024)} / ${Math.max(1, Math.round(total / 1024))} KB` : `${Math.floor(got / MB)} / ${Math.round(total / MB)} MB`
+  return { part: Math.min(1, got / total), text }
 }
 
 export class ParseStore {
@@ -41,16 +45,21 @@ export class ParseStore {
     this.active = false
     this.hidden = new Set()
     this.undo = null
-    this.focus = null
     this.timer = null
     this.reading = null
+    // What was under way together, so one ring can say how far all of it is, and what of it arrived last.
+    this.batch = new Set()
+    this.news = null
+    // What ended without all its files and has not been looked at.
+    this.missed = new Set()
+    this.repeated = false
   }
 
   get visible() { return this.records.filter(record => !this.hidden.has(record.id)) }
-  get working() { return this.records.some(record => WORKING.has(record.state)) }
+  get working() { return this.records.some(isWorking) }
   record(id) { return this.records.find(record => record.id === id) }
 
-  // Records a material card points at: the same work on the same platform, or the very link it was pasted from.
+  // The record of a work on the wall: the same work on the same platform, or the very link it was downloaded from.
   forWork(platform, contentId, url) {
     return this.visible.find(record => record.platform === platform && ((contentId && record.content?.id === contentId) || (url && record.input === url)))
   }
@@ -61,18 +70,18 @@ export class ParseStore {
     else clearTimeout(this.timer)
   }
 
-  async refresh() {
+  /** @param {boolean} [fresh] Whether an answer already on its way may be too old to do. */
+  async refresh(fresh = false) {
+    if (this.reading) { if (!fresh) return this.reading; await this.reading }
     if (this.reading) return this.reading
     clearTimeout(this.timer)
     this.reading = (async () => {
       try {
         const value = await this.call('parse/records', {})
-        if (!Array.isArray(value?.records)) throw new Error('内容解析返回的记录无法读取')
-        this.records = value.records
-        this.moved = value.moved || {}
+        if (!Array.isArray(value?.records)) throw new Error('下载记录无法读取')
+        this.take(value.records, value.moved ?? {})
         this.loaded = true
         this.error = ''
-        if (this.focus && this.moved[this.focus]) this.focus = this.moved[this.focus]
       } catch (error) {
         this.error = error.message
       } finally {
@@ -84,18 +93,38 @@ export class ParseStore {
     return this.reading
   }
 
-  async submit(text) {
-    const value = await this.call('parse/submit', { text })
-    await this.refresh()
+  take(records, moved) {
+    const before = new Map(this.records.map(record => [record.id, record]))
+    this.records = records
+    const arrived = []
+    for (const record of records) {
+      if (isWorking(record)) { this.batch.add(record.id); this.missed.delete(record.id) }
+      else if (this.batch.has(record.id) && isWorking(before.get(record.id))) {
+        if (record.state === 'done' && !record.problem) arrived.push(record.id)
+        else if (record.state !== 'stopped') this.missed.add(record.id)
+      }
+    }
+    for (const id of this.missed) if (!this.record(id)) this.missed.delete(id)
+    // A link that turned out to lead to a work already here ends as that work's record.
+    for (const id of this.batch) if (!this.record(id)) { this.batch.delete(id); if (moved[id] && !isWorking(this.record(moved[id]))) this.repeated = true }
+    if (arrived.length) this.news = { id: arrived[0], more: [...this.batch].filter(id => this.record(id).state === 'done').length - 1 }
+    if (!this.working) this.batch.clear()
+  }
+
+  async submit(text, only) {
+    const value = await this.call('parse/submit', { text, ...(only !== undefined && { only }) })
+    if (value.created.length) this.news = null
+    await this.refresh(true)
     return value
   }
 
-  async act(command, id) {
-    await this.call('parse/' + command, { id })
-    await this.refresh()
+  async act(command, id, ask) {
+    await this.call('parse/' + command, { id, ...ask })
+    if (command === 'again') this.news = null
+    await this.refresh(true)
   }
 
-  // Deleting hides the records at once and gives the person a few seconds to take it back.
+  // Removing hides the records at once and gives the person a few seconds to take it back.
   remove(ids) {
     this.commitUndo()
     for (const id of ids) this.hidden.add(id)
@@ -126,7 +155,7 @@ export class ParseStore {
     }).finally(() => { for (const id of undo.ids) if (!this.record(id)) this.hidden.delete(id) })
   }
 
-  // TikTok sign-in runs in a browser window the service opens; its result re-reads the records that needed it.
+  // TikTok sign-in runs in a browser window the service opens; the downloads that waited for it then go on.
   async loginTikTok() {
     if (this.tiktok?.running) return
     this.tiktok = await this.call('parse/tiktok-login', {})
@@ -140,13 +169,7 @@ export class ParseStore {
     await this.refresh()
   }
 
-  // A download is remembered on its record, so the list reads the records again to show where the files went.
-  async download(files) {
-    const value = await this.call('parse/export', { files })
-    await this.refresh()
-    return value
-  }
-  async reveal(path) { return this.call('parse/reveal', { path }) }
+  async reveal(id) { return this.call('parse/reveal', { id }) }
 
   dispose() {
     clearTimeout(this.timer)

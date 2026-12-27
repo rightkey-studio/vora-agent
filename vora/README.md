@@ -16,7 +16,7 @@ Vora Agent 是 Vora 的本地 Agent 桌面客户端。界面、账号、伙伴�
 | `packages/account` | Vora 账号登录与访客会话 | [Vora 连接](docs/dsh-plugin/vora.md) |
 | `packages/theme`、`packages/ui`、`packages/icons`、`packages/design-tokens` | 外观配置、组件、图标与设计令牌 | [设计系统](DESIGN.md) |
 | `packages/migration` | 把旧版 Super DSH 的数据迁入独立客户端，可回滚 | [迁移计划](docs/Knowledge/development/independent-client-migration.md) |
-| `packages/app-content` | 内容运营：抖音收藏、内容解析、媒体预览 | [内容运营](docs/dsh-plugin/content.md) |
+| `packages/app-content` | 内容运营：抖音收藏、链接下载、媒体预览 | [内容运营](docs/dsh-plugin/content.md) |
 | `packages/app-win-aigc` | 本地生成：Windows 上的 ComfyUI 与 Tela | [本地生成](docs/dsh-plugin/win-aigc-plan.md) |
 | `packages/app-skill-map` | 技能地图：本机各 Agent 的技能与关系 | [技能地图](docs/dsh-plugin/skill-map.md) |
 

@@ -4,9 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -37,11 +40,27 @@ func (f *fakeResolver) Resolve(ctx context.Context, in adapter.Input) (adapter.R
 	return result, err
 }
 
+// gives sets what a link answers from now on.
+func (f *fakeResolver) gives(link string, result adapter.ResolvedContent, err error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.results[link], f.errs[link], f.block[link] = result, err, false
+}
+
 func newFixture(t *testing.T) (*service, *fakeResolver, *httptest.Server) {
 	t.Helper()
 	files := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Path, "/expired.jpg") {
 			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		// Half of it arrives; the rest never does.
+		if strings.HasSuffix(r.URL.Path, "/slow.mp4") {
+			w.Header().Set("Content-Type", "video/mp4")
+			w.Header().Set("Content-Length", "10")
+			_, _ = w.Write([]byte("01234"))
+			w.(http.Flusher).Flush()
+			<-r.Context().Done()
 			return
 		}
 		w.Header().Set("Content-Type", "image/jpeg")
@@ -51,7 +70,7 @@ func newFixture(t *testing.T) (*service, *fakeResolver, *httptest.Server) {
 	fake := &fakeResolver{results: map[string]adapter.ResolvedContent{}, errs: map[string]error{}, block: map[string]bool{}, calls: map[string]int{}}
 	e := engine{http: files.Client(), mediaAllowed: func(string) bool { return true }, resolvers: map[adapter.Platform]adapter.ContentResolver{
 		adapter.PlatformBilibili: fake, adapter.PlatformXiaohongshu: fake, tiktok.Platform: fake}}
-	svc, err := openService(t.TempDir(), e)
+	svc, err := openService(t.TempDir(), filepath.Join(t.TempDir(), "Vora"), e)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,170 +112,377 @@ func settled(records []Record) bool {
 
 const linkA, linkB = "https://www.bilibili.com/video/BV1aa411c7aa", "https://www.bilibili.com/video/BV1bb411c7bb"
 
-func TestSubmitReadsEachLinkAndSavesDefaultFiles(t *testing.T) {
+// names lists the download folder.
+func names(t *testing.T, svc *service) []string {
+	t.Helper()
+	entries, err := os.ReadDir(svc.downloads)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		t.Fatal(err)
+	}
+	out := []string{}
+	for _, entry := range entries {
+		out = append(out, entry.Name())
+	}
+	return out
+}
+
+func video(id string, files string, name string) adapter.ResolvedContent {
+	return adapter.ResolvedContent{Platform: adapter.PlatformBilibili, PlatformContentID: id, ContentKind: adapter.ContentKindVideo, Title: "视频 " + id, Media: []adapter.ContentMedia{
+		{MediaType: adapter.MediaTypeVideo, URLVariants: []adapter.MediaURLVariant{
+			{URL: files + "/" + name, MimeType: "video/mp4", Quality: "1080p", Filename: id + ".mp4"},
+			{URL: files + "/small.mp4", MimeType: "video/mp4", Quality: "720p", Filename: id + "_720p.mp4"}}},
+		{MediaType: adapter.MediaTypeImage, Role: adapter.MediaRoleCover, URLVariants: []adapter.MediaURLVariant{{URL: files + "/cover.jpg", MimeType: "image/jpeg", Filename: "cover.jpg"}}},
+	}}
+}
+
+func TestSubmitPutsEveryFileIntoTheDownloadFolder(t *testing.T) {
 	svc, fake, files := newFixture(t)
-	fake.results[linkA] = work("A", files.URL, "a1.jpg", "a2.jpg")
-	fake.results[linkB] = work("B", files.URL, "b1.jpg")
-	created, existing, problem := svc.submit("看看 " + linkA + " 还有 " + linkB)
+	fake.gives(linkA, work("A", files.URL, "a1.jpg", "a2.jpg"), nil)
+	fake.gives(linkB, video("B", files.URL, "b.mp4"), nil)
+	created, existing, problem := svc.submit("看看 "+linkA+" 还有 "+linkB, nil)
 	if problem != nil || len(created) != 2 || len(existing) != 0 {
 		t.Fatalf("submit = %v %v %v", created, existing, problem)
 	}
-	if created[0].State != stateParsing || created[0].CreatedAt.Before(created[1].CreatedAt) {
+	if created[0].State != stateParsing || !created[0].UpdatedAt.After(created[1].UpdatedAt) {
 		t.Fatalf("new records keep pasted order at the top: %+v", created)
 	}
-	records := waitFor(t, svc, settled)
-	for _, r := range records {
-		if r.State != stateDone || r.Content == nil {
+	for _, r := range waitFor(t, svc, settled) {
+		if r.State != stateDone || r.Content == nil || r.Gone || r.Progress != nil {
 			t.Fatalf("record not done: %+v", r)
 		}
-		for _, m := range r.Media {
-			if !m.Saved {
-				t.Fatalf("media not saved: %+v", r)
-			}
-		}
 	}
-	again, existing, _ := svc.submit(linkA)
+	// A video's cover is only what its record is shown with.
+	if got := strings.Join(names(t, svc), " "); got != "A_01.jpg A_02.jpg B.mp4" {
+		t.Fatalf("download folder: %s", got)
+	}
+	if _, err := os.Stat(svc.store.coverPath(created[1].ID)); err != nil {
+		t.Fatal("the cover is kept beside the record")
+	}
+	again, existing, _ := svc.submit(linkA, nil)
 	if len(again) != 0 || len(existing) != 1 || fake.calls[linkA] != 1 {
-		t.Fatalf("a known link is named, not read again: %v %v calls=%d", again, existing, fake.calls[linkA])
+		t.Fatalf("a downloaded link is named, not read again: %v %v calls=%d", again, existing, fake.calls[linkA])
 	}
 }
 
-func TestPartialSaveAndRereadRenewsAddresses(t *testing.T) {
+func TestAMissingPictureIsSaidAndOnlyItIsDownloadedAgain(t *testing.T) {
 	svc, fake, files := newFixture(t)
-	fake.results[linkA] = work("A", files.URL, "a1.jpg", "expired.jpg")
-	svc.submit(linkA)
-	records := waitFor(t, svc, settled)
-	if records[0].State != statePartial || records[0].Problem == nil || records[0].Problem.Code != "unsaved" {
-		t.Fatalf("an unsaved file makes the record partial: %+v", records[0])
+	fake.gives(linkA, work("A", files.URL, "a1.jpg", "expired.jpg"), nil)
+	svc.submit(linkA, nil)
+	record := waitFor(t, svc, settled)[0]
+	if record.State != statePartial || record.Problem == nil || record.Problem.Message != "1 张下载失败" {
+		t.Fatalf("a missing picture makes the record partial: %+v", record)
 	}
-	fake.results[linkA] = work("A", files.URL, "a1.jpg", "fresh.jpg")
-	if _, problem := svc.reread(records[0].ID); problem != nil {
+	fake.gives(linkA, work("A", files.URL, "a1.jpg", "fresh.jpg"), nil)
+	if _, problem := svc.restart(record.ID, again{}); problem != nil {
 		t.Fatal(problem)
 	}
-	records = waitFor(t, svc, func(r []Record) bool { return settled(r) && r[0].State == stateDone })
-	if records[0].Problem != nil || !records[0].Media[1].Saved {
-		t.Fatalf("re-read saves the fresh file: %+v", records[0])
+	record = waitFor(t, svc, settled)[0]
+	if record.State != stateDone || record.Problem != nil {
+		t.Fatalf("the retry fills it in: %+v", record)
+	}
+	if got := strings.Join(names(t, svc), " "); got != "A_01.jpg A_02.jpg" {
+		t.Fatalf("what was there is not downloaded twice: %s", got)
 	}
 }
 
-func TestFailureIsSaidInWordsAndAFailedRereadKeepsTheResult(t *testing.T) {
+func TestAgainMakesACopyAndFillsInWhatWasMovedAway(t *testing.T) {
+	svc, fake, files := newFixture(t)
+	fake.gives(linkA, work("A", files.URL, "a1.jpg", "a2.jpg"), nil)
+	created, _, _ := svc.submit(linkA, nil)
+	id := created[0].ID
+	waitFor(t, svc, settled)
+	svc.restart(id, again{})
+	waitFor(t, svc, settled)
+	if got := strings.Join(names(t, svc), " "); got != "A_01 (1).jpg A_01.jpg A_02 (1).jpg A_02.jpg" {
+		t.Fatalf("a second download never replaces a file: %s", got)
+	}
+	paths, _ := svc.files(id)
+	if len(paths) != 2 || filepath.Base(paths[0]) != "A_01 (1).jpg" {
+		t.Fatalf("the record points at the latest copy: %v", paths)
+	}
+	for _, path := range paths {
+		_ = os.Remove(path)
+	}
+	if records, _ := svc.list(); !records[0].Gone || records[0].State != stateDone {
+		t.Fatalf("moved files are noticed: %+v", records[0])
+	}
+	created, existing, _ := svc.submit(linkA, nil)
+	if len(created) != 1 || len(existing) != 0 || created[0].ID != id {
+		t.Fatalf("pasting its link downloads it again: %v %v", created, existing)
+	}
+	if record := waitFor(t, svc, settled)[0]; record.Gone || record.State != stateDone {
+		t.Fatalf("and it is there: %+v", record)
+	}
+}
+
+func TestOnePictureThenTheRest(t *testing.T) {
+	svc, fake, files := newFixture(t)
+	fake.gives(linkA, work("A", files.URL, "a1.jpg", "a2.jpg", "a3.jpg"), nil)
+	one, two := 1, 2
+	created, _, _ := svc.submit(linkA, &one)
+	id := created[0].ID
+	record := waitFor(t, svc, settled)[0]
+	if got := strings.Join(names(t, svc), " "); got != "A_02.jpg" || record.State != stateDone || len(record.Only) != 1 {
+		t.Fatalf("one picture: %s %+v", got, record)
+	}
+	svc.restart(id, again{Only: &two})
+	if record = waitFor(t, svc, settled)[0]; len(record.Only) != 2 {
+		t.Fatalf("a second one: %+v", record)
+	}
+	svc.restart(id, again{All: true})
+	record = waitFor(t, svc, settled)[0]
+	if got := strings.Join(names(t, svc), " "); got != "A_01.jpg A_02.jpg A_03.jpg" || len(record.Only) != 0 {
+		t.Fatalf("the rest, each once: %s %+v", got, record)
+	}
+}
+
+func TestAnotherVersionIsRemembered(t *testing.T) {
+	svc, fake, files := newFixture(t)
+	fake.gives(linkB, video("B", files.URL, "b.mp4"), nil)
+	created, _, _ := svc.submit(linkB, nil)
+	waitFor(t, svc, settled)
+	small := 1
+	if _, problem := svc.restart(created[0].ID, again{Variant: &small}); problem != nil {
+		t.Fatal(problem)
+	}
+	record := waitFor(t, svc, settled)[0]
+	if record.Media[0].Default != 1 || strings.Join(names(t, svc), " ") != "B.mp4 B_720p.mp4" {
+		t.Fatalf("the chosen version: %+v %v", record, names(t, svc))
+	}
+	outside := 9
+	if _, problem := svc.restart(record.ID, again{Variant: &outside}); problem == nil {
+		t.Fatal("an unknown version is refused")
+	}
+}
+
+func TestFailureIsSaidInWordsAndAFailedCopyKeepsTheFirst(t *testing.T) {
 	svc, fake, files := newFixture(t)
 	const tiktokLink = "https://www.tiktok.com/@someone/video/7312345678901234567"
-	fake.errs[tiktokLink] = tiktok.ErrAgeRestricted
-	svc.submit(tiktokLink)
+	fake.gives(tiktokLink, adapter.ResolvedContent{}, tiktok.ErrAgeRestricted)
+	svc.submit(tiktokLink, nil)
 	records := waitFor(t, svc, settled)
 	if records[0].State != stateFailed || records[0].Problem.Code != "tiktok-login" || strings.Contains(records[0].Problem.Message, "tiktok:") {
 		t.Fatalf("age restriction asks for a TikTok sign-in: %+v", records[0].Problem)
 	}
 
-	fake.results[linkA] = work("A", files.URL, "a1.jpg")
-	svc.submit(linkA)
-	records = waitFor(t, svc, func(r []Record) bool { return settled(r) && len(r) == 2 })
-	id := records[0].ID
-	fake.errs[linkA] = errors.New("bilibili: api request failed")
-	svc.reread(id)
-	records = waitFor(t, svc, func(r []Record) bool { return settled(r) && r[0].Problem != nil })
-	if records[0].State != stateDone || records[0].Content == nil || records[0].Problem.Code != "network" {
-		t.Fatalf("a failed re-read keeps the earlier result: %+v", records[0])
+	fake.gives(linkA, work("A", files.URL, "a1.jpg"), nil)
+	created, _, _ := svc.submit(linkA, nil)
+	waitFor(t, svc, settled)
+	fake.gives(linkA, adapter.ResolvedContent{}, errors.New("bilibili: api request failed"))
+	svc.restart(created[0].ID, again{})
+	record := waitFor(t, svc, settled)[0]
+	if record.State != stateDone || record.Gone || record.Problem == nil || record.Problem.Code != "network" {
+		t.Fatalf("the first download is still there: %+v", record)
 	}
 }
 
-func TestStopRemovesANewLinkAndRestoresAReread(t *testing.T) {
+func TestStopWorksWhileReadingAndWhileSaving(t *testing.T) {
 	svc, fake, files := newFixture(t)
 	fake.block[linkA] = true
-	created, _, _ := svc.submit(linkA)
-	if !svc.stop(created[0].ID) {
-		t.Fatal("stop found no reading")
+	created, _, _ := svc.submit(linkA, nil)
+	if !svc.stop(created[0].ID) || svc.stop(created[0].ID) {
+		t.Fatal("a download is stopped once")
 	}
-	if records, _ := svc.list(); len(records) != 0 {
-		t.Fatalf("a stopped new link leaves no record: %+v", records)
+	if records, _ := svc.list(); records[0].State != stateStopped {
+		t.Fatalf("a stopped download stays on the list: %+v", records)
 	}
 
-	fake.block[linkA] = false
-	fake.results[linkA] = work("A", files.URL, "a1.jpg")
-	created, _, _ = svc.submit(linkA)
-	waitFor(t, svc, settled)
-	fake.block[linkA] = true
-	svc.reread(created[0].ID)
+	fake.gives(linkB, video("B", files.URL, "slow.mp4"), nil)
+	created, _, _ = svc.submit(linkB, nil)
+	record := waitFor(t, svc, func(r []Record) bool { return r[0].Progress != nil && r[0].Progress.Got > 0 })[0]
+	if *record.Progress != (Progress{Got: 5, Total: 10, Unit: "bytes"}) {
+		t.Fatalf("progress = %+v", record.Progress)
+	}
 	svc.stop(created[0].ID)
-	records, _ := svc.list()
-	if records[0].State != stateDone || records[0].Content == nil {
-		t.Fatalf("a stopped re-read returns to its result: %+v", records[0])
+	svc.wg.Wait()
+	if records, _ := svc.list(); records[0].State != stateStopped || len(names(t, svc)) != 0 {
+		t.Fatalf("nothing half written is left: %+v %v", records[0], names(t, svc))
+	}
+
+	// Stopping a second copy goes back to the first.
+	fake.gives(linkB, video("B", files.URL, "b.mp4"), nil)
+	svc.restart(created[0].ID, again{})
+	waitFor(t, svc, settled)
+	fake.gives(linkB, video("B", files.URL, "slow.mp4"), nil)
+	svc.restart(created[0].ID, again{})
+	waitFor(t, svc, func(r []Record) bool { return r[0].Progress != nil && r[0].Progress.Got > 0 })
+	svc.stop(created[0].ID)
+	if records, _ := svc.list(); records[0].State != stateDone || records[0].Gone {
+		t.Fatalf("the finished download is back: %+v", records[0])
+	}
+}
+
+// brokenSource sends at most part bytes per connection. It goes on from a range only when resumes is set.
+func brokenSource(t *testing.T, body string, part int, resumes bool) (*httptest.Server, func() []string) {
+	t.Helper()
+	var mu sync.Mutex
+	asked := []string{}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		asked = append(asked, r.Header.Get("Range"))
+		mu.Unlock()
+		from := 0
+		w.Header().Set("Content-Type", "video/mp4")
+		if _, err := fmt.Sscanf(r.Header.Get("Range"), "bytes=%d-", &from); err == nil && resumes {
+			w.Header().Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", from, len(body)-1, len(body)))
+			w.Header().Set("Content-Length", fmt.Sprint(len(body)-from))
+			w.WriteHeader(http.StatusPartialContent)
+		} else {
+			from = 0
+			w.Header().Set("Content-Length", fmt.Sprint(len(body)))
+		}
+		_, _ = w.Write([]byte(body[from:min(from+part, len(body))]))
+	}))
+	t.Cleanup(server.Close)
+	return server, func() []string { mu.Lock(); defer mu.Unlock(); return slices.Clone(asked) }
+}
+
+func TestABrokenConnectionGoesOnWhereItBroke(t *testing.T) {
+	svc, _, _ := newFixture(t)
+	source, asked := brokenSource(t, "0123456789", 3, true)
+	var got int64
+	path, err := svc.saveFile(context.Background(), asset{URL: source.URL, Filename: "a.mp4"}, nil, func(n int64) {
+		if n < 0 {
+			t.Errorf("progress went back by %d", -n)
+		}
+		got += n
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(path); string(data) != "0123456789" || got != 10 {
+		t.Fatalf("file = %q, progress = %d", data, got)
+	}
+	if want := []string{"", "bytes=3-", "bytes=6-", "bytes=9-"}; !slices.Equal(asked(), want) {
+		t.Fatalf("ranges = %q, want %q", asked(), want)
+	}
+}
+
+func TestASourceThatCannotGoOnIsGivenUp(t *testing.T) {
+	svc, _, _ := newFixture(t)
+	source, asked := brokenSource(t, "0123456789", 3, false)
+	var got int64
+	if path, err := svc.saveFile(context.Background(), asset{URL: source.URL, Filename: "a.mp4"}, nil, func(n int64) { got += n }); err == nil {
+		t.Fatalf("saved a broken file to %s", path)
+	}
+	if n := len(asked()); n > 3 {
+		t.Fatalf("asked %d times", n)
+	}
+	if got != 0 || len(names(t, svc)) != 0 {
+		t.Fatalf("left progress %d and files %v", got, names(t, svc))
 	}
 }
 
 func TestSameWorkThroughTwoLinksIsOneRecord(t *testing.T) {
 	svc, fake, files := newFixture(t)
-	fake.results[linkA] = work("same", files.URL, "a1.jpg")
-	first, _, _ := svc.submit(linkA)
+	fake.gives(linkA, work("same", files.URL, "a1.jpg", "a2.jpg"), nil)
+	fake.gives(linkB, work("same", files.URL, "a1.jpg", "a2.jpg"), nil)
+	zero := 0
+	first, _, _ := svc.submit(linkA, &zero)
 	waitFor(t, svc, settled)
-	fake.results[linkB] = work("same", files.URL, "a1.jpg")
-	second, _, _ := svc.submit(linkB)
+	second, _, _ := svc.submit(linkB, nil)
 	records := waitFor(t, svc, func(r []Record) bool { return settled(r) && len(r) == 1 })
 	_, moved := svc.list()
-	if records[0].ID != first[0].ID || moved[second[0].ID] != first[0].ID {
+	if records[0].ID != first[0].ID || moved[second[0].ID] != first[0].ID || len(records[0].Only) != 0 {
 		t.Fatalf("the second link points at the first record: %+v %v", records, moved)
+	}
+	svc.remove([]string{first[0].ID})
+	svc.submit(linkA, nil)
+	waitFor(t, svc, settled)
+	svc.submit(linkB, nil)
+	waitFor(t, svc, func(r []Record) bool { return settled(r) && len(r) == 1 })
+	if got := len(names(t, svc)); got != 4 {
+		t.Fatalf("a work that is there is not saved once more: %v", names(t, svc))
 	}
 }
 
-func TestDeleteRemovesFilesNoOtherRecordUses(t *testing.T) {
+func TestRemovingARecordLeavesItsFiles(t *testing.T) {
 	svc, fake, files := newFixture(t)
-	fake.results[linkA] = work("A", files.URL, "shared.jpg", "own.jpg")
-	fake.results[linkB] = work("B", files.URL, "shared.jpg")
-	svc.submit(linkA + " " + linkB)
-	records := waitFor(t, svc, settled)
-	var a *stored
-	for _, rec := range svc.records {
-		if rec.Content.ID == "A" {
-			a = rec
-		}
-	}
-	shared, own := svc.store.mediaPath(a.Assets["0/0"]), svc.store.mediaPath(a.Assets["1/0"])
-	if err := svc.remove([]string{a.ID}); err != nil {
+	fake.gives(linkA, work("A", files.URL, "a1.jpg"), nil)
+	created, _, _ := svc.submit(linkA, nil)
+	waitFor(t, svc, settled)
+	if err := svc.remove([]string{created[0].ID}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(own); !os.IsNotExist(err) {
-		t.Fatal("the record's own file is removed")
+	if left, _ := svc.list(); len(left) != 0 || len(names(t, svc)) != 1 {
+		t.Fatalf("left: %v %v", left, names(t, svc))
 	}
-	if _, err := os.Stat(shared); err != nil {
-		t.Fatal("a file another record uses stays")
-	}
-	if left, _ := svc.list(); len(left) != len(records)-1 {
-		t.Fatalf("one record left: %+v", left)
+	if _, err := os.Stat(svc.store.coverPath(created[0].ID)); !os.IsNotExist(err) {
+		t.Fatal("the cover goes with the record")
 	}
 }
 
 func TestJournalSurvivesRestart(t *testing.T) {
-	dir := t.TempDir()
+	dir, downloads := t.TempDir(), t.TempDir()
 	fake := &fakeResolver{results: map[string]adapter.ResolvedContent{}, errs: map[string]error{}, block: map[string]bool{linkA: true}, calls: map[string]int{}}
 	e := engine{http: http.DefaultClient, mediaAllowed: func(string) bool { return true }, resolvers: map[adapter.Platform]adapter.ContentResolver{adapter.PlatformBilibili: fake}}
-	svc, err := openService(dir, e)
+	svc, err := openService(dir, downloads, e)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := openService(dir, e); !errors.Is(err, errStoreInUse) {
+	if _, err := openService(dir, downloads, e); !errors.Is(err, errStoreInUse) {
 		t.Fatalf("a second service on the same directory is refused: %v", err)
 	}
-	created, _, _ := svc.submit(linkA + " " + linkB)
+	created, _, _ := svc.submit(linkA+" "+linkB, nil)
 	svc.remove([]string{created[1].ID})
 	svc.close()
-	svc, err = openService(dir, e)
+	// A record of an earlier version, whose files went to a private store.
+	line := `{"put":{"id":"` + strings.Repeat("a", 32) + `","platform":"bilibili","state":"done","media":[{"type":"image","role":"primary","saved":true,"variants":[{}]}],"source":{}}}` + "\n"
+	journal, err := os.OpenFile(filepath.Join(dir, "records.jsonl"), os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = journal.WriteString(line); err != nil {
+		t.Fatal(err)
+	}
+	journal.Close()
+	fake.mu.Lock()
+	reads := fake.calls[linkA]
+	fake.mu.Unlock()
+	svc, err = openService(dir, downloads, e)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer svc.close()
 	records, _ := svc.list()
-	if len(records) != 1 || records[0].State != stateFailed || records[0].Problem.Code != "interrupted" {
-		t.Fatalf("an interrupted reading reloads as failed, the deleted one stays gone: %+v", records)
+	if len(records) != 2 || records[0].State != stateParsing || records[1].State != stateStopped {
+		t.Fatalf("an interrupted download goes on, the removed one stays gone: %+v", records)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		fake.mu.Lock()
+		now := fake.calls[linkA]
+		fake.mu.Unlock()
+		if now > reads {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("its link is read again")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func TestAFullDownloadFolderIsSaid(t *testing.T) {
+	svc, fake, files := newFixture(t)
+	// A file stands where the folder should be.
+	if err := os.WriteFile(svc.downloads, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	fake.gives(linkA, work("A", files.URL, "a1.jpg"), nil)
+	svc.submit(linkA, nil)
+	if record := waitFor(t, svc, settled)[0]; record.State != stateFailed || record.Problem.Code != "storage" {
+		t.Fatalf("the disk is named, not the platform: %+v", record)
 	}
 }
 
 func TestGuardAndMediaServing(t *testing.T) {
 	svc, fake, files := newFixture(t)
-	fake.results[linkA] = work("A", files.URL, "a1.jpg")
-	created, _, _ := svc.submit(linkA)
+	fake.gives(linkA, work("A", files.URL, "a1.jpg"), nil)
+	created, _, _ := svc.submit(linkA, nil)
 	waitFor(t, svc, settled)
-	handler := guard(strings.Repeat("k", 32), svc.handler())
+	key := strings.Repeat("k", 32)
+	handler := guard(key, svc.handler())
 	request := func(token, path string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:1"+path, nil)
 		if token != "" {
@@ -269,33 +495,39 @@ func TestGuardAndMediaServing(t *testing.T) {
 	if request("", "/records").Code != http.StatusForbidden || request("wrong", "/records").Code != http.StatusForbidden {
 		t.Fatal("requests without this run's token are refused")
 	}
-	ok := request(strings.Repeat("k", 32), "/media/"+created[0].ID+"/0/0")
-	if ok.Code != http.StatusOK || !strings.HasPrefix(ok.Body.String(), "jpeg:") {
-		t.Fatalf("saved media is served: %d %s", ok.Code, ok.Body.String())
+	files.Close()
+	picture := "/media/" + created[0].ID + "/0/0"
+	if ok := request(key, picture); ok.Code != http.StatusOK || !strings.HasPrefix(ok.Body.String(), "jpeg:") {
+		t.Fatalf("a downloaded file is served: %d %s", ok.Code, ok.Body.String())
 	}
-	if request(strings.Repeat("k", 32), "/media/"+created[0].ID+"/9/0").Code != http.StatusNotFound {
+	paths, _ := svc.files(created[0].ID)
+	_ = os.Remove(paths[0])
+	if ok := request(key, picture); ok.Code != http.StatusOK {
+		t.Fatal("the cover outlives the file")
+	}
+	if request(key, "/media/"+created[0].ID+"/9/0").Code != http.StatusNotFound {
 		t.Fatal("an unknown file is not found")
 	}
-	body := request(strings.Repeat("k", 32), "/records").Body.Bytes()
-	if strings.Contains(string(body), files.URL) {
-		t.Fatal("source addresses never leave the service")
+	body := request(key, "/records").Body.String()
+	if strings.Contains(body, files.URL) || strings.Contains(body, svc.downloads) {
+		t.Fatal("source addresses and paths are not part of a record")
 	}
 	var list struct{ Records []Record }
-	if json.Unmarshal(body, &list) != nil || len(list.Records) != 1 {
+	if json.Unmarshal([]byte(body), &list) != nil || len(list.Records) != 1 {
 		t.Fatalf("records list: %s", body)
 	}
 }
 
 func TestSubmitRefusesTextWithoutLinksOrTooManyLinks(t *testing.T) {
 	svc, _, _ := newFixture(t)
-	if _, _, p := svc.submit("今天天气不错"); p == nil || p.Code != "no-link" {
+	if _, _, p := svc.submit("今天天气不错", nil); p == nil || p.Code != "no-link" {
 		t.Fatalf("no link: %+v", p)
 	}
-	many := strings.Repeat(linkA+"?p=1 ", 1)
+	many := linkA + "?p=1 "
 	for i := 0; i < maxLinks+1; i++ {
 		many += " https://b23.tv/x" + strings.Repeat("a", i+1)
 	}
-	if _, _, p := svc.submit(many); p == nil || p.Code != "too-many-links" {
+	if _, _, p := svc.submit(many, nil); p == nil || p.Code != "too-many-links" {
 		t.Fatalf("too many: %+v", p)
 	}
 }

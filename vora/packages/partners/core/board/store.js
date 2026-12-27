@@ -96,12 +96,6 @@ export class BoardStore {
 
   delete(id) { this.db.run('DELETE FROM board_tasks WHERE id = ?', id) }
 
-  /** A task with this key of its source, closed or not: the same thing sent in twice is one task. */
-  ofSource(key) {
-    const row = this.db.one("SELECT * FROM board_tasks WHERE json_extract(source_json, '$.key') = ? ORDER BY created_at DESC LIMIT 1", key)
-    return row ? toTask(row) : null
-  }
-
   /** @returns {BoardRow[]} the open tasks last worked on in a session, without those a group does; the newest first. */
   ofSession(sessionId) {
     return this.db.all('SELECT * FROM board_tasks WHERE session_id = ? AND group_id IS NULL AND closed IS NULL AND candidate = 0 ORDER BY updated_at DESC, rowid DESC', sessionId).map(toTask)

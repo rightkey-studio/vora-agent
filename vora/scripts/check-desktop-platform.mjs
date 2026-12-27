@@ -43,7 +43,7 @@ try {
   if (!windows) {
     chmodSync(config, 0o644)
     await assert.rejects(readHomeConfig(config))
-    chmodSync(join(content, 'test', 'dsh-auth-state.json'), 0o644)
+    chmodSync(join(content, 'test', 'login.json'), 0o644)
     assert.throws(() => loadSessionState(content, 'test'))
   }
   const file = join(root, 'presentation.json')

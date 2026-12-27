@@ -3,7 +3,9 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { PLATFORM_CATALOG } from './social-catalog.mjs'
 
 const HOMES = { douyin: 'https://www.douyin.com/', xiaohongshu: 'https://www.xiaohongshu.com/explore' }
-export const PLATFORMS = Object.fromEntries(Object.entries(PLATFORM_CATALOG).map(([id, entry]) => [id, { ...entry, home: HOMES[id] }]))
+// Douyin opens its sign-in panel by itself where a page needs an account, which spares looking for the entry on its home.
+const LOGINS = { ...HOMES, douyin: 'https://www.douyin.com/user/self?showTab=favorite_collection' }
+export const PLATFORMS = Object.fromEntries(Object.entries(PLATFORM_CATALOG).map(([id, entry]) => [id, { ...entry, home: HOMES[id], login: LOGINS[id] }]))
 
 export class SocialError extends Error {
   constructor(code, message, details = {}) { super(message); this.code = code; this.details = details }
@@ -76,9 +78,9 @@ export function pageResult(items, hasMore, cursor, previous) {
 }
 
 export function assertResponse(platform, status, json, retryAfter, now = Date.now()) {
-  if (status === 401) throw new SocialError('authentication', '登录已失效，请扫码登录')
-  if ([461, 471].includes(status)) throw new SocialError('verification-required', '平台要求安全验证，请打开登录窗口完成验证后继续读取')
-  if (status === 403) throw new SocialError('restricted', '平台限制了当前访问，读取已暂停，请在登录窗口检查账号状态')
+  if (status === 401) throw new SocialError('authentication', '登录已过期')
+  if ([461, 471].includes(status)) throw new SocialError('verification-required', '平台要求安全验证，完成后继续读取')
+  if (status === 403) throw new SocialError('restricted', '平台限制了当前访问，读取已暂停，请检查账号状态')
   if (status === 429) {
     const value = typeof retryAfter === 'string' ? retryAfter.trim() : ''
     let retryAt = now + 60000
@@ -91,13 +93,13 @@ export function assertResponse(platform, status, json, retryAfter, now = Date.no
     }
     throw new SocialError('rate-limited', '平台请求过于频繁，读取已暂停，请等待后手动重试', { retryAt })
   }
-  if (status === 0) throw new SocialError('network-error', '网络请求未完成，登录资料已保留，请稍后重试')
+  if (status === 0) throw new SocialError('network-error', '网络请求未完成，请稍后重试')
   if (status !== 200) throw new SocialError('platform-error', `平台请求失败（HTTP ${status}），请稍后重试`)
-  if (!json || typeof json !== 'object') throw new SocialError('invalid-response', '平台未返回可读取的数据，请检查登录窗口')
+  if (!json || typeof json !== 'object') throw new SocialError('invalid-response', '平台未返回可读取的数据，请稍后重试')
   const code = platform === 'douyin' ? json.status_code : json.code
   if (code !== 0) {
-    if (platform === 'xiaohongshu' && [300011, 300012].includes(code)) throw new SocialError('restricted', '平台限制了当前账号或网络访问，读取已暂停，请在登录窗口检查')
-    throw new SocialError('platform-error', `平台拒绝读取（${typeof code === 'number' ? code : '未知状态'}），请检查登录窗口或稍后重试`)
+    if (platform === 'xiaohongshu' && [300011, 300012].includes(code)) throw new SocialError('restricted', '平台限制了当前账号或网络访问，读取已暂停')
+    throw new SocialError('platform-error', `平台拒绝读取（${typeof code === 'number' ? code : '未知状态'}），请稍后重试`)
   }
   return json
 }
@@ -124,10 +126,10 @@ export async function waitForOfficialPage(session, signal, { timeout = 20000, in
   const { home, name } = PLATFORMS[platform]
   for (const end = Date.now() + timeout; ;) {
     signal?.throwIfAborted()
-    if (new URL(page.url()).origin !== new URL(home).origin) throw new SocialError('page-unavailable', `请回到${name}登录窗口后重试`)
+    if (new URL(page.url()).origin !== new URL(home).origin) throw new SocialError('page-unavailable', `${name}页面跳到了别处，请重试`)
     // A look in progress is discarded when the page replaces itself; the next look sees the new page.
     if (await page.evaluate(officialPageLoaded, platform).catch(() => false)) return
-    if (Date.now() >= end) throw new SocialError('network-error', `${name}官网未完成加载，登录资料已保留，请稍后重试`)
+    if (Date.now() >= end) throw new SocialError('network-error', `${name}官网未完成加载，请稍后重试`)
     await delay(interval, undefined, { signal })
   }
 }
@@ -176,7 +178,7 @@ export async function platformRequest(session, path, params = {}, method = 'GET'
   const abort = () => { stopPageRequest(); rejectRequest(new SocialError('aborted', '内容运营请求已取消')) }
   signal?.addEventListener('abort', abort, { once: true })
   // The official website wrapper can stall or discard its fetch timeout options.
-  const timer = setTimeout(() => { stopPageRequest(); rejectRequest(new SocialError('network-error', '平台读取超时，登录资料已保留，请打开登录窗口检查后重试')) }, session.requestTimeout ?? 25000)
+  const timer = setTimeout(() => { stopPageRequest(); rejectRequest(new SocialError('network-error', '平台读取超时，请稍后重试')) }, session.requestTimeout ?? 25000)
   try {
     let result
     if (platform === 'douyin') {
@@ -210,7 +212,7 @@ export async function readAccount(session, signal) {
   const json = await platformRequest(session, session.platform === 'douyin' ? '/aweme/v1/web/user/profile/self/' : '/api/sns/web/v2/user/me', {}, 'GET', signal)
   const user = session.platform === 'douyin' ? json.user : json.data
   const id = idOf(session.platform === 'douyin' ? user?.sec_uid : user?.user_id)
-  if (!id || user?.guest || user?.is_guest) throw new SocialError('authentication', '尚未读到已登录账号，请先扫码登录')
+  if (!id || user?.guest || user?.is_guest) throw new SocialError('authentication', '尚未读到已登录的账号，请先登录')
   return { id, name: string(user.nickname || user.nick_name, 200) || '已登录账号' }
 }
 
@@ -280,7 +282,7 @@ export async function readWorks(session, scope, folderId, cursor, signal) {
   }
   if (!Array.isArray(rows)) {
     console.warn('[content/social] Unexpected works schema', { platform: session.platform, scope, fields: Object.keys(json || {}).map(key => key.slice(0,60)).slice(0,30) })
-    throw new SocialError('invalid-response', '平台未返回作品列表，请检查登录或稍后重试')
+    throw new SocialError('invalid-response', '平台未返回作品列表，请稍后重试')
   }
   return pageResult(rows.map(row => normalizeWork(session.platform, row)), more, next, cursor || (session.platform === 'douyin' ? '0' : ''))
 }

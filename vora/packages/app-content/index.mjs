@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import { ensureContentRoot } from './config.mjs'
 import { resolvePluginsRoot } from './paths.mjs'
 import { SocialLibrary, MEDIA_PATH } from './social-library.mjs'
@@ -11,16 +12,15 @@ export { SocialLibrary, MEDIA_PATH, safeMediaUrl } from './social-library.mjs'
 export { ParseService, PARSE_MEDIA_PATH, PARSE_BINARY, PARSE_TARGET, PARSE_BUNDLES, verifyParseBundle } from './parse-service.mjs'
 export { SocialError, PLATFORMS } from './social-platforms.mjs'
 export { PLATFORM_CATALOG, isPlatformOpen, closedMessage } from './social-catalog.mjs'
-export { verifyBrowserBundle, verifyWindowsBrowser, storeIdentifier, storeDirectory, adoptPreviousStores, BINARY, WIRE_PROTOCOL } from './social-browser.mjs'
 export { MediaImageCache, createHttpsMediaFetch } from './social-media.mjs'
 export { loadSessionState, saveSessionState } from './social-session-state.mjs'
 export { detectLinks } from './parse-links.mjs'
 export { createContentTools } from './tools.mjs'
 
 const OWNER = '内容运营'
-const CAPABILITY = { id: 'content', description: '读抖音收藏和喜欢，解析链接并下载' }
+const CAPABILITY = { id: 'content', description: '读取抖音收藏和喜欢，下载分享链接里的作品' }
 
-// 素材 and 对标 commands go to the library (`social/…`), 内容解析 commands to the parse service (`parse/…`).
+// 素材 commands go to the library (`social/…`), downloads to the parse service (`parse/…`).
 export function createContentRpcHandler(library, parse) {
   return async (endpoint, payload, signal) => {
     try {
@@ -38,25 +38,14 @@ export function createContentRpcHandler(library, parse) {
   }
 }
 
-// Hands a work the user picked to the task board; a project that was deleted meanwhile is said, not hidden behind a general failure.
-function submitTo(capture) {
-  return thing => {
-    try { return capture.submit(thing) }
-    catch (error) {
-      if (error.code === 'not-found') throw new SocialError('not-found', '这个项目已经不在了，请重新选择')
-      throw error
-    }
-  }
-}
-
 /**
  * Instantiate the built-in Vora Content App (no Cordis or DSH service dependencies).
  * @param {{
  *   pluginsRoot?: string,
  *   nativeDir?: string,
- *   boardCapture?: Pick<import('../partners/core/board/capture.js').BoardCapture, 'submit'> | null,
+ *   desktop?: (operation: string, payload: object) => Promise<unknown>,
  *   downloads?: string,
- *   reveal?: (path: string) => Promise<void>,
+ *   reveal?: (paths: string[]) => Promise<void>,
  *   library?: SocialLibrary,
  *   parse?: ParseService,
  *   capabilities?: { provideCapabilities?: Function } | null,
@@ -73,7 +62,7 @@ function submitTo(capture) {
 export function createContentApp({
   pluginsRoot,
   nativeDir,
-  boardCapture = null,
+  desktop,
   downloads,
   reveal,
   library: injectedLibrary,
@@ -81,9 +70,9 @@ export function createContentApp({
   capabilities = null,
 } = {}) {
   const root = injectedLibrary?.root ?? ensureContentRoot(resolvePluginsRoot(pluginsRoot))
-  const submitCapture = boardCapture && submitTo(boardCapture)
-  const library = injectedLibrary ?? new SocialLibrary({ root, nativeDir, submitCapture })
-  if (injectedLibrary && submitCapture) library.submitCapture = submitCapture
+  const library = injectedLibrary ?? new SocialLibrary({ root, desktop })
+  // The system knows where the user keeps downloads; on Windows that is often another drive.
+  if (desktop) downloads ??= async () => join(await desktop('folder/downloads', {}), 'Vora')
   const parse = injectedParse ?? new ParseService({ root, nativeDir, ...(downloads ? { downloads } : {}), ...(reveal ? { reveal } : {}) })
   const dispatch = createContentRpcHandler(library, parse)
   const withdrawCapabilities = capabilities?.provideCapabilities?.(OWNER, { ...CAPABILITY, tools: createContentTools({ library, parse }) })

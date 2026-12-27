@@ -20,7 +20,7 @@ export function resolvePluginsRoot(override) {
 export const PLUGINS_ROOT = resolvePluginsRoot()
 
 /**
- * Resolve the directory containing content native helpers (`binaries/` and `content-parse/`).
+ * Resolve the directory containing the content native helper (`content-parse/`).
  * Order: explicit override / `VORA_CONTENT_NATIVE_DIR` -> packaged `process.resourcesPath/apps/content/native`
  * -> local `packages/app-content/native/`.
  * @param {string} [override] Optional explicit native directory.

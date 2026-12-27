@@ -142,10 +142,10 @@ func TestContentAdapterResolvesVideoOnlyContent(t *testing.T) {
 		t.Fatalf("URLVariants len = %d, want %d", len(media.URLVariants), len(bilibiliQualityLevels))
 	}
 	wantVariantIDs := []string{
-		media.MediaID + ":qn:16",
-		media.MediaID + ":qn:32",
-		media.MediaID + ":qn:64",
 		media.MediaID + ":qn:80",
+		media.MediaID + ":qn:64",
+		media.MediaID + ":qn:32",
+		media.MediaID + ":qn:16",
 	}
 	gotVariantIDs := make([]string, 0, len(media.URLVariants))
 	secondVariantIDs := make([]string, 0, len(second.Media[1].URLVariants))
@@ -218,6 +218,43 @@ func TestContentAdapterKeepsPrimaryWhenCoverProbeFails(t *testing.T) {
 	}
 	if content.ParseStatus != adapter.ParseStatusReady {
 		t.Fatalf("ParseStatus = %v, want ready", content.ParseStatus)
+	}
+}
+
+func TestContentAdapterOffersOnlyTheQualitiesThePlatformServes(t *testing.T) {
+	served := map[string]string{"80": "64", "64": "64", "32": "16", "16": "16"}
+	client := mirrorContentClient(t, func(qn string) string {
+		return fmt.Sprintf(`{"code": 0, "data": {"quality": %s, "durl": [{"url": "https://cdn.bilivideo.com/media/%s.mp4"}]}}`, served[qn], served[qn])
+	})
+	client.probeMedia = func(context.Context, string, string) (safeclient.MediaProbe, error) {
+		return safeclient.MediaProbe{FileSizeBytes: 2048, ContentType: "video/mp4"}, nil
+	}
+	content, err := NewContentAdapter(client).Resolve(context.Background(), adapter.Input{URL: "https://www.bilibili.com/video/BV1ziEr6eErG"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	media := content.Media[len(content.Media)-1]
+	got := make([]string, 0, len(media.URLVariants))
+	for _, variant := range media.URLVariants {
+		got = append(got, variant.Quality)
+	}
+	if want := []string{"720p", "360p"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("qualities = %#v, want %#v", got, want)
+	}
+	if media.Quality != "720p" {
+		t.Fatalf("default quality = %q, want the best one served", media.Quality)
+	}
+}
+
+func TestSelectPageKeepsThePartsOwnDuration(t *testing.T) {
+	pages := []pageData{{CID: 1, Page: 1, Duration: 384}, {CID: 2, Page: 2, Duration: 387}}
+	for link, want := range map[string]pageData{
+		"https://www.bilibili.com/video/BV1ziEr6eErG":     pages[0],
+		"https://www.bilibili.com/video/BV1ziEr6eErG?p=2": pages[1],
+	} {
+		if got, err := selectPage(link, pages); err != nil || got != want {
+			t.Fatalf("%s: page = %#v, %v, want %#v", link, got, err, want)
+		}
 	}
 }
 

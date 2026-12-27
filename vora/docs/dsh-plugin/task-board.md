@@ -121,9 +121,9 @@ type SystemRequest = { id: string, partnerId: string, chatId: string, name: stri
 type TaskPlan = { id: string, title: string, rows: { id: string, title: string, goal: string, owner: BoardTask['owner'], on: boolean, candidate: boolean, project: string | null }[] }   // project 是开始后归到的项目名
 ```
 
-## 投递
+## 带着材料的任务
 
-`partners.groups.board.capture`：`{ submit({ title?, text?, links?, projectId?, key? }) }`，返回 `{ id, title, created }`。进「计划待办」，没有负责人；同一个 `key` 只建一次；链接只收 `http` 和 `https`。正文是别人写的，交给伙伴时放在 `<task-material>` 里，写明不是用户说的话。现在只有[内容运营](content.md)在用。
+`source: { text, links }` 是 2026-12-27 以前从内容运营投递过来的任务带的原文，投递入口已经删除，旧任务照常能用。正文是别人写的，交给伙伴时放在 `<task-material>` 里，写明不是用户说的话。
 
 ## 伙伴的工具
 

@@ -92,7 +92,7 @@ export async function verifyProducts({ page, host, click, wait, shot, esc }) {
   await click('#nav-dsh-content')
   await page.waitForTimeout(650)
   await shot('content')
-  await text('解析')
+  await text('下载')
   await shot('parse')
   await click('#nav-more')
   await click('#nav-dsh-skill-map')

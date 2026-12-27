@@ -6,13 +6,11 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"io"
-	"log"
 	"net"
 	"net/http"
 	"os"
-	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -24,10 +22,11 @@ import (
 
 const maxLinks = 20
 
-// service owns the records: it starts one job per link, saves each record's default files, and answers the Host.
+// service owns the records: it runs one job per download and answers the Host.
 type service struct {
 	engine
 	store     *store
+	downloads string
 	ctx       context.Context
 	cancel    context.CancelFunc
 	mu        sync.Mutex
@@ -36,44 +35,35 @@ type service struct {
 	moved     map[string]string
 	readSlots chan struct{}
 	saveSlots chan struct{}
+	naming    sync.Mutex
 	wg        sync.WaitGroup
 	login     loginState
 }
 
-// job is one reading in flight. restore is the record as it was before a re-read, nil for a new link.
-type job struct {
-	cancel  context.CancelFunc
-	restore *stored
-}
-
-func openService(dir string, e engine) (*service, error) {
+func openService(dir, downloads string, e engine) (*service, error) {
 	st, records, err := openStore(dir)
 	if err != nil {
 		return nil, err
 	}
+	sweep(downloads)
 	ctx, cancel := context.WithCancel(context.Background())
-	s := &service{engine: e, store: st, ctx: ctx, cancel: cancel, records: map[string]*stored{}, jobs: map[string]*job{}, moved: map[string]string{},
+	s := &service{engine: e, store: st, downloads: downloads, ctx: ctx, cancel: cancel, records: map[string]*stored{}, jobs: map[string]*job{}, moved: map[string]string{},
 		readSlots: make(chan struct{}, 4), saveSlots: make(chan struct{}, 2)}
 	if e.tiktok != nil {
 		e.tiktok.LoginCookie = s.tiktokCookie
 	}
 	for i := range records {
-		rec := records[i]
-		s.records[rec.ID] = &rec
+		rec := &records[i]
+		s.records[rec.ID] = rec
 		switch rec.State {
-		case stateParsing:
-			// The run that was reading it ended; the reading is lost, the link is not.
-			if rec.Content == nil {
-				rec.State, rec.Problem = stateFailed, &Problem{Code: "interrupted", Message: "解析被中断了，重新解析即可。"}
-			} else {
-				rec.State, rec.Problem = statePartial, saveProblem(rec.Media)
-				if rec.Problem == nil {
-					rec.State = stateDone
-				}
+		case stateParsing, stateSaving:
+			// The last run ended in the middle of it. Addresses may have expired since, so it starts with the link again.
+			_ = s.start(rec, nil)
+		case stateDone, statePartial:
+			// Read by an earlier version, which put no files into the download folder.
+			if len(rec.Files) == 0 {
+				rec.State, rec.Problem = stateStopped, nil
 			}
-			_ = st.put(rec)
-		case stateSaving:
-			s.startSave(rec.ID)
 		}
 	}
 	return s, nil
@@ -100,220 +90,71 @@ func sourceKey(in adapter.Input) string {
 	return string(in.Platform) + "\x00" + in.URL
 }
 
-// submit creates a parsing record per new link. A link already on the list is not read twice: its record is named
-// instead, and the client takes the person to it.
-func (s *service) submit(text string) (created []Record, existing []string, problem *Problem) {
+// submit downloads every link in the text. A link whose files are all there is only named, so the client can lead to it;
+// one that was stopped, failed or lost its files is taken up again. `only` asks for one picture of a single link.
+func (s *service) submit(text string, only *int) (created []Record, existing []string, problem *Problem) {
 	inputs := extract(text)
 	if len(inputs) == 0 {
-		return nil, nil, &Problem{Code: "no-link", Message: "没有找到能解析的链接。粘贴抖音、小红书、哔哩哔哩或 TikTok 的分享链接或整段分享文案。"}
+		return nil, nil, &Problem{Code: "no-link", Message: "没有找到能下载的链接"}
 	}
 	if len(inputs) > maxLinks {
-		return nil, nil, &Problem{Code: "too-many-links", Message: "一次最多解析 " + strconv.Itoa(maxLinks) + " 个链接，这次有 " + strconv.Itoa(len(inputs)) + " 个。分几次粘贴即可。"}
+		return nil, nil, &Problem{Code: "too-many-links", Message: "一次最多下载 " + strconv.Itoa(maxLinks) + " 个链接，这次有 " + strconv.Itoa(len(inputs)) + " 个"}
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	known := map[string]string{}
 	for id, rec := range s.records {
-		if rec.State != stateFailed {
-			known[sourceKey(rec.Source)] = id
-		}
+		known[sourceKey(rec.Source)] = id
+	}
+	full := &Problem{Code: "storage", Message: "没能写入下载记录，检查磁盘空间后重试"}
+	var asked []int
+	if only != nil {
+		asked = []int{*only}
 	}
 	now := time.Now()
 	for i, input := range inputs {
+		// Links pasted together keep their pasted order at the top of the list.
+		at := now.Add(-time.Duration(i) * time.Millisecond)
 		if id, ok := known[sourceKey(input)]; ok {
-			existing = append(existing, id)
+			rec := s.records[id]
+			_, busy := s.jobs[id]
+			if busy || rec.has(asked) {
+				existing = append(existing, id)
+				continue
+			}
+			rec.want(only)
+			rec.UpdatedAt = at
+			if s.start(rec, nil) != nil {
+				return nil, nil, full
+			}
+			created = append(created, s.view(rec))
 			continue
 		}
-		rec := &stored{Record: Record{ID: newID(), Input: input.URL, Platform: string(input.Platform), State: stateParsing, Media: []Media{},
-			// Links pasted together keep their pasted order at the top of the list.
-			CreatedAt: now.Add(-time.Duration(i) * time.Millisecond), UpdatedAt: now}, Source: input}
-		if err := s.store.put(*rec); err != nil {
-			return nil, nil, &Problem{Code: "storage", Message: "解析记录没能写入本机，这次没有开始解析。检查磁盘空间后重试。"}
-		}
+		rec := &stored{Record: Record{ID: newID(), Input: input.URL, Platform: string(input.Platform), Media: []Media{}, Only: asked, CreatedAt: at, UpdatedAt: at}, Source: input}
 		s.records[rec.ID] = rec
+		if s.start(rec, nil) != nil {
+			delete(s.records, rec.ID)
+			return nil, nil, full
+		}
 		known[sourceKey(input)] = rec.ID
-		s.startRead(rec.ID, nil)
-		created = append(created, rec.Record)
+		created = append(created, s.view(rec))
 	}
 	return created, existing, nil
 }
 
-// startRead must be called with s.mu held.
-func (s *service) startRead(id string, restore *stored) {
-	ctx, cancel := context.WithTimeout(s.ctx, 5*time.Minute)
-	s.jobs[id] = &job{cancel: cancel, restore: restore}
-	s.wg.Add(1)
-	go func() {
-		defer s.wg.Done()
-		defer cancel()
-		select {
-		case s.readSlots <- struct{}{}:
-		case <-ctx.Done():
-			return
-		}
-		defer func() { <-s.readSlots }()
-		s.mu.Lock()
-		rec, ok := s.records[id]
-		var input adapter.Input
-		if ok {
-			input = rec.Source
-		}
-		s.mu.Unlock()
-		if !ok {
-			return
-		}
-		content, err := s.resolve(ctx, input)
-		s.finishRead(id, ctx, content, err)
-	}()
+// want widens what the record is to have: one more picture, or without one the whole work.
+func (rec *stored) want(only *int) {
+	switch {
+	case only == nil:
+		rec.Only = nil
+	case len(rec.Only) > 0 && !slices.Contains(rec.Only, *only):
+		rec.Only = append(slices.Clone(rec.Only), *only)
+	case len(rec.Only) == 0 && len(rec.here()) == 0:
+		rec.Only = []int{*only}
+	}
 }
 
-func (s *service) finishRead(id string, ctx context.Context, content adapter.ResolvedContent, err error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	j, ok := s.jobs[id]
-	rec, exists := s.records[id]
-	// A stopped or deleted reading has already been settled by whoever stopped it.
-	if !ok || !exists || ctx.Err() == context.Canceled {
-		return
-	}
-	delete(s.jobs, id)
-	now := time.Now()
-	if err != nil {
-		log.Printf("read %s %s: %v", rec.Platform, rec.Input, err)
-		if j.restore != nil {
-			*rec = *j.restore
-		}
-		rec.State, rec.Problem, rec.UpdatedAt = stateFailed, problemOf(rec.Platform, err), now
-		if rec.Content != nil {
-			// A re-read that fails leaves the earlier result in place and says why the new reading failed.
-			rec.State = statePartial
-			if saveProblem(rec.Media) == nil {
-				rec.State = stateDone
-			}
-		}
-		_ = s.store.put(*rec)
-		return
-	}
-	var cookie func(string) string
-	if s.tiktok != nil {
-		cookie = s.tiktok.MediaCookie
-	}
-	rec.fill(content, s.mediaAllowed, cookie)
-	rec.State, rec.Problem, rec.UpdatedAt = stateSaving, nil, now
-	// The same work reached through another link is one record: the earlier one takes the fresh reading.
-	if content.PlatformContentID != "" {
-		for otherID, other := range s.records {
-			if otherID == id || other.Platform != rec.Platform || other.Content == nil || other.Content.ID != content.PlatformContentID {
-				continue
-			}
-			if _, busy := s.jobs[otherID]; busy {
-				continue
-			}
-			kept := *rec
-			kept.ID, kept.CreatedAt, kept.Source = other.ID, other.CreatedAt, other.Source
-			*other = kept
-			delete(s.records, id)
-			s.moved[id] = otherID
-			_ = s.store.put(*other)
-			_ = s.store.remove([]string{id})
-			s.startSave(otherID)
-			return
-		}
-	}
-	_ = s.store.put(*rec)
-	s.startSave(id)
-}
-
-// startSave copies the default file of every media into the data directory: the platform's addresses expire, the
-// saved copy does not. Called with s.mu held or before the service is shared.
-func (s *service) startSave(id string) {
-	s.wg.Add(1)
-	go func() {
-		defer s.wg.Done()
-		select {
-		case s.saveSlots <- struct{}{}:
-		case <-s.ctx.Done():
-			return
-		}
-		defer func() { <-s.saveSlots }()
-		s.mu.Lock()
-		rec, ok := s.records[id]
-		if !ok || rec.State != stateSaving {
-			s.mu.Unlock()
-			return
-		}
-		media := append([]Media(nil), rec.Media...)
-		assets := rec.Assets
-		s.mu.Unlock()
-		for i := range media {
-			a, ok := assets[assetKey(i, media[i].Default)]
-			if !ok {
-				continue
-			}
-			ctx, cancel := context.WithTimeout(s.ctx, 10*time.Minute)
-			err := s.saveFile(ctx, a)
-			cancel()
-			if s.ctx.Err() != nil {
-				return
-			}
-			if err != nil {
-				log.Printf("save %s: %v", a.Filename, err)
-			}
-			media[i].Saved = err == nil
-		}
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		rec, ok = s.records[id]
-		// A re-read or delete that began meanwhile owns the record now.
-		if !ok || rec.State != stateSaving || len(rec.Media) != len(media) {
-			return
-		}
-		rec.Media, rec.UpdatedAt = media, time.Now()
-		rec.State, rec.Problem = stateDone, saveProblem(media)
-		if rec.Problem != nil {
-			rec.State = statePartial
-		}
-		_ = s.store.put(*rec)
-	}()
-}
-
-func (s *service) saveFile(ctx context.Context, a asset) error {
-	path := s.store.mediaPath(a)
-	if info, err := os.Stat(path); err == nil && info.Size() > 0 {
-		return nil
-	}
-	resp, err := s.openMedia(ctx, a, "")
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	tmp, err := os.CreateTemp(filepath.Dir(path), "pending-*")
-	if err != nil {
-		return err
-	}
-	name := tmp.Name()
-	defer os.Remove(name)
-	defer tmp.Close()
-	n, err := io.Copy(tmp, io.LimitReader(resp.Body, (2<<30)+1))
-	if err != nil {
-		return err
-	}
-	if n == 0 || n > 2<<30 {
-		return errors.New("media is empty or larger than 2 GB")
-	}
-	if resp.ContentLength >= 0 && n != resp.ContentLength {
-		return errors.New("media download incomplete")
-	}
-	if err = tmp.Sync(); err != nil {
-		return err
-	}
-	if err = tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(name, path)
-}
-
-// stop ends a reading. A new link disappears; a re-read returns to the result it had.
+// stop ends a download. What already arrived stays; a fresh copy of a finished one goes back to that.
 func (s *service) stop(id string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -323,90 +164,126 @@ func (s *service) stop(id string) bool {
 	}
 	j.cancel()
 	delete(s.jobs, id)
-	if j.restore == nil {
-		delete(s.records, id)
-		_ = s.store.remove([]string{id})
-		return true
-	}
 	rec := s.records[id]
-	*rec = *j.restore
+	if j.restore != nil {
+		*rec = *j.restore
+	} else {
+		rec.State, rec.Problem, rec.UpdatedAt = stateStopped, nil, time.Now()
+	}
 	_ = s.store.put(*rec)
 	return true
 }
 
-// reread reads a record's link again, which also renews every file address; 重新保存 is this too.
-func (s *service) reread(id string) (*Record, *Problem) {
+// again is what a record is asked for once more: nothing for what is missing (or a fresh copy when nothing is), All for
+// the whole work, Only for one more picture, Variant for another version of the video.
+type again struct {
+	All     bool `json:"all"`
+	Only    *int `json:"only"`
+	Variant *int `json:"variant"`
+}
+
+// restart downloads a record again. It reads the link anew, because the platforms' addresses expire.
+func (s *service) restart(id string, ask again) (*Record, *Problem) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	rec, ok := s.records[id]
 	if !ok {
-		return nil, &Problem{Code: "missing", Message: "这条记录已经删除。"}
+		return nil, &Problem{Code: "missing", Message: "这条记录已经移除"}
 	}
 	if _, busy := s.jobs[id]; busy {
-		view := rec.Record
+		view := s.view(rec)
 		return &view, nil
 	}
 	var restore *stored
-	if rec.Content != nil {
-		before := *rec
-		before.State = stateDone
-		if p := saveProblem(before.Media); p != nil {
-			before.State, before.Problem = statePartial, p
-		} else {
-			before.Problem = nil
+	before := *rec
+	switch {
+	case ask.All || ask.Only != nil:
+		rec.want(ask.Only)
+	case ask.Variant != nil || rec.complete():
+		if ask.Variant != nil {
+			chosen := -1
+			for i, m := range rec.Media {
+				if m.Type == "video" && m.Role != "live-motion" && *ask.Variant >= 0 && *ask.Variant < len(m.Variants) {
+					chosen = i
+					break
+				}
+			}
+			if chosen < 0 {
+				return nil, &Problem{Code: "missing", Message: "没有这个版本"}
+			}
+			version := pickOf(rec.Media[chosen].Variants[*ask.Variant])
+			rec.Pick = &version
 		}
-		restore = &before
+		if before.complete() {
+			before.State, before.Problem = stateDone, nil
+			restore = &before
+		}
+		rec.Files = nil
 	}
-	rec.State, rec.Problem, rec.UpdatedAt = stateParsing, nil, time.Now()
-	_ = s.store.put(*rec)
-	s.startRead(id, restore)
-	view := rec.Record
+	rec.UpdatedAt = time.Now()
+	if s.start(rec, restore) != nil {
+		*rec = before
+		return nil, &Problem{Code: "storage", Message: "没能写入下载记录，检查磁盘空间后重试"}
+	}
+	view := s.view(rec)
 	return &view, nil
 }
 
-// remove deletes records and every saved file no remaining record uses.
+// remove forgets records. The files in the download folder are the person's and stay.
 func (s *service) remove(ids []string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	gone := map[string]bool{}
-	removed := []*stored{}
+	known := []string{}
 	for _, id := range ids {
-		rec, ok := s.records[id]
-		if !ok || gone[id] {
-			continue
+		if _, ok := s.records[id]; ok && !slices.Contains(known, id) {
+			known = append(known, id)
 		}
+	}
+	if len(known) == 0 {
+		return nil
+	}
+	if err := s.store.remove(known); err != nil {
+		return err
+	}
+	for _, id := range known {
 		if j, busy := s.jobs[id]; busy {
 			j.cancel()
 			delete(s.jobs, id)
 		}
-		gone[id] = true
-		removed = append(removed, rec)
 		delete(s.records, id)
-	}
-	if len(removed) == 0 {
-		return nil
-	}
-	list := make([]string, 0, len(gone))
-	for id := range gone {
-		list = append(list, id)
-	}
-	if err := s.store.remove(list); err != nil {
-		return err
-	}
-	inUse := map[string]bool{}
-	for _, rec := range s.records {
-		for _, a := range rec.Assets {
-			inUse[s.store.mediaPath(a)] = true
-		}
-	}
-	for _, rec := range removed {
-		for _, a := range rec.Assets {
-			if path := s.store.mediaPath(a); !inUse[path] {
-				_ = os.Remove(path)
-			}
-		}
+		_ = os.Remove(s.store.coverPath(id))
 	}
 	return nil
+}
+
+// view is the record as the client sees it now. Called with s.mu held.
+func (s *service) view(rec *stored) Record {
+	out := rec.Record
+	out.Media = slices.Clone(rec.Media)
+	here := false
+	for i := range out.Media {
+		out.Media[i].Saved = exists(rec.Files[i])
+		here = here || out.Media[i].Saved
+	}
+	out.Gone = (rec.State == stateDone || rec.State == statePartial) && !here
+	if j, busy := s.jobs[rec.ID]; busy && rec.State == stateSaving {
+		out.Progress = &Progress{Got: j.got.Load(), Total: j.total.Load(), Unit: "items"}
+		if rec.Content.Kind == "video" {
+			out.Progress.Unit = "bytes"
+		}
+	}
+	return out
+}
+
+// files is where a record's files are. Only the Host asks; the page never learns a path.
+func (s *service) files(id string) ([]string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	rec, ok := s.records[id]
+	if !ok {
+		return nil, false
+	}
+	return rec.here(), true
 }
 
 func (s *service) list() ([]Record, map[string]string) {
@@ -414,13 +291,13 @@ func (s *service) list() ([]Record, map[string]string) {
 	defer s.mu.Unlock()
 	out := make([]Record, 0, len(s.records))
 	for _, rec := range s.records {
-		out = append(out, rec.Record)
+		out = append(out, s.view(rec))
 	}
 	sort.Slice(out, func(i, j int) bool {
-		if out[i].CreatedAt.Equal(out[j].CreatedAt) {
+		if out[i].UpdatedAt.Equal(out[j].UpdatedAt) {
 			return out[i].ID > out[j].ID
 		}
-		return out[i].CreatedAt.After(out[j].CreatedAt)
+		return out[i].UpdatedAt.After(out[j].UpdatedAt)
 	})
 	moved := make(map[string]string, len(s.moved))
 	for from, to := range s.moved {
@@ -441,12 +318,13 @@ func (s *service) handler() http.Handler {
 	mux.HandleFunc("POST /parse", func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			Text string `json:"text"`
+			Only *int   `json:"only"`
 		}
 		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&body) != nil {
-			writeProblem(w, http.StatusBadRequest, &Problem{Code: "too-long", Message: "粘贴的内容超过 64 KB，分几次粘贴即可。"})
+			writeProblem(w, http.StatusBadRequest, &Problem{Code: "too-long", Message: "粘贴的内容太长，分几次粘贴"})
 			return
 		}
-		created, existing, problem := s.submit(body.Text)
+		created, existing, problem := s.submit(body.Text, body.Only)
 		if problem != nil {
 			writeProblem(w, http.StatusBadRequest, problem)
 			return
@@ -456,24 +334,37 @@ func (s *service) handler() http.Handler {
 	mux.HandleFunc("POST /records/{id}/stop", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"stopped": s.stop(r.PathValue("id"))})
 	})
-	mux.HandleFunc("POST /records/{id}/reread", func(w http.ResponseWriter, r *http.Request) {
-		rec, problem := s.reread(r.PathValue("id"))
+	mux.HandleFunc("POST /records/{id}/again", func(w http.ResponseWriter, r *http.Request) {
+		var ask again
+		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&ask) != nil {
+			writeProblem(w, http.StatusBadRequest, &Problem{Code: "invalid", Message: "下载请求无效"})
+			return
+		}
+		rec, problem := s.restart(r.PathValue("id"), ask)
 		if problem != nil {
-			writeProblem(w, http.StatusNotFound, problem)
+			writeProblem(w, http.StatusConflict, problem)
 			return
 		}
 		writeJSON(w, http.StatusOK, rec)
+	})
+	mux.HandleFunc("GET /records/{id}/files", func(w http.ResponseWriter, r *http.Request) {
+		paths, ok := s.files(r.PathValue("id"))
+		if !ok {
+			writeProblem(w, http.StatusNotFound, &Problem{Code: "missing", Message: "这条记录已经移除"})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"paths": paths})
 	})
 	mux.HandleFunc("POST /records/delete", func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			IDs []string `json:"ids"`
 		}
 		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&body) != nil {
-			writeProblem(w, http.StatusBadRequest, &Problem{Code: "invalid", Message: "删除请求无效。"})
+			writeProblem(w, http.StatusBadRequest, &Problem{Code: "invalid", Message: "移除请求无效"})
 			return
 		}
 		if err := s.remove(body.IDs); err != nil {
-			writeProblem(w, http.StatusInternalServerError, &Problem{Code: "storage", Message: "没能从本机删除，检查磁盘后重试。"})
+			writeProblem(w, http.StatusInternalServerError, &Problem{Code: "storage", Message: "没能移除记录，检查磁盘后重试"})
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
@@ -485,7 +376,8 @@ func (s *service) handler() http.Handler {
 	return mux
 }
 
-// media serves one file: the saved copy when there is one, otherwise the platform's, with ranges for seeking.
+// media serves one file: the saved one when it is there, a cover from its own copy, anything else from the platform,
+// with ranges for seeking.
 func (s *service) media(w http.ResponseWriter, r *http.Request) {
 	mi, err1 := strconv.Atoi(r.PathValue("media"))
 	vi, err2 := strconv.Atoi(r.PathValue("variant"))
@@ -493,27 +385,31 @@ func (s *service) media(w http.ResponseWriter, r *http.Request) {
 	rec, ok := s.records[r.PathValue("id")]
 	var a asset
 	var found bool
+	local := []string{}
 	if ok && err1 == nil && err2 == nil {
-		a, found = rec.Assets[assetKey(mi, vi)]
+		if a, found = rec.Assets[assetKey(mi, vi)]; found && rec.Media[mi].Default == vi {
+			local = append(local, rec.Files[mi])
+			if mi == rec.cover() {
+				local = append(local, s.store.coverPath(rec.ID))
+			}
+		}
 	}
 	s.mu.Unlock()
 	if !found {
-		writeProblem(w, http.StatusNotFound, &Problem{Code: "missing", Message: "找不到这个文件，记录可能已经删除。"})
+		writeProblem(w, http.StatusNotFound, &Problem{Code: "missing", Message: "找不到这个文件，记录可能已经移除"})
 		return
 	}
 	if a.Mime != "" {
 		w.Header().Set("Content-Type", a.Mime)
 	}
-	if f, err := os.Open(s.store.mediaPath(a)); err == nil {
-		defer f.Close()
-		if info, err := f.Stat(); err == nil {
-			http.ServeContent(w, r, a.Filename, info.ModTime(), f)
+	for _, path := range local {
+		if serveLocal(w, r, path) {
 			return
 		}
 	}
 	resp, err := s.openMedia(r.Context(), a, r.Header.Get("Range"))
 	if err != nil {
-		writeProblem(w, http.StatusBadGateway, &Problem{Code: "expired", Message: "这个文件没有保存在本机，平台的地址也已失效。重新保存后再试。"})
+		writeProblem(w, http.StatusBadGateway, &Problem{Code: "expired", Message: "文件不在这台电脑上，平台的地址也已失效"})
 		return
 	}
 	defer resp.Body.Close()
@@ -524,6 +420,23 @@ func (s *service) media(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(resp.StatusCode)
 	_, _ = io.Copy(w, resp.Body)
+}
+
+func serveLocal(w http.ResponseWriter, r *http.Request, path string) bool {
+	if path == "" {
+		return false
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		return false
+	}
+	http.ServeContent(w, r, "", info.ModTime(), f)
+	return true
 }
 
 func orEmpty[T any](items []T) []T {

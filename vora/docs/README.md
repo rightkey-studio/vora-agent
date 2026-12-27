@@ -9,6 +9,7 @@
 - [把一段对话交给别人接着用](conversation-share/README.md)：复制链接和 Markdown、用 `@` 引用以前的对话、伙伴自己新建对话。
 - [定时任务方案](scheduled-tasks/README.md)：定时任务的规则、出现在哪些地方，它怎么运转，以及旧「自动化」页的功能去向；已做完
 - [伙伴聊天](partner-chat/README.md)：私聊和群聊像和真人聊天，气泡、输入框、发送动效与发送的保证。
+- [内容运营改版](content-ops/README.md)：应用内登录、一步下载和下载页的规则，以及去掉了什么；已做完。
 - [发行](distribution.md)：仓库结构、换品牌边界、版本、更新日志与更新发布。
 - [发布](release.md)：定版本、由 GitHub Actions 打包发布、本机验收的执行手册。
 - [更新与更新日志](dsh-plugin/updates.md)：版本号、最低可用版本与更新日志。

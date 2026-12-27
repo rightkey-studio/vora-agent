@@ -7,7 +7,7 @@ export const SOCIAL_CSS = `
 .org-social-top :is(.org-social-crumb,.org-social-search,.org-social-segment){height:var(--vora-band-control,28px)}
 .org-social-top .org-social-icon{width:var(--vora-band-control,28px);height:var(--vora-band-control,28px)}
 .org-social-top .org-social-search>.org-social-icon{width:calc(var(--vora-band-control,28px) - 2px);height:calc(var(--vora-band-control,28px) - 2px)}
-.org-social-views{margin-inline-start:8px}
+.org-social-views{margin-inline-start:8px;overflow:clip}
 .org-social-top .org-social-views>[data-pending]:not([data-state=checked]){color:var(--org-text-tertiary)}
 .org-social-panel{flex:1;display:flex;flex-direction:column;min-height:0;min-width:0}
 .org-social-crumbs{display:flex;align-items:center;gap:4px;min-width:0;overflow-x:auto;scrollbar-width:none;padding:4px;margin:-4px}
@@ -23,6 +23,7 @@ export const SOCIAL_CSS = `
 .org-social-crumb[aria-disabled=true]{cursor:default;background:transparent;border-color:transparent}
 .org-social-crumb svg{flex:none;color:var(--org-text-secondary);transition:transform var(--org-base) var(--org-ease-move)}
 .org-social-crumb[data-state=open] svg{transform:rotate(180deg)}
+.org-social-platform-crumb{flex:none}
 .org-social-crumb-name{min-width:0;max-width:240px;overflow:hidden;text-overflow:ellipsis;font-size:14px;font-weight:600}
 .org-social-grow{flex:1;min-width:0}
 .org-social-icon{position:relative;flex:none;display:inline-grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--org-text-secondary);transition:background-color var(--org-instant),color var(--org-instant)}
@@ -135,8 +136,6 @@ export const SOCIAL_CSS = `
 .org-social-auth{width:min(400px,calc(100vw - 32px));padding:20px}
 .org-social-auth h2{margin:0 0 8px;font-size:16px;font-weight:600}
 .org-social-auth p{margin:10px 0;line-height:1.6;color:var(--org-text-secondary)}
-.org-social-qr{width:min(240px,100%);aspect-ratio:1;margin:20px auto;padding:12px;display:grid;place-items:center;background:white;color:#13100f}
-.org-social-qr img{display:block;width:100%;height:100%;object-fit:contain}
 .org-social-auth-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:20px}
 .org-social-auth .org-social-feedback{margin:12px 0 0}
 
@@ -201,6 +200,14 @@ export const SOCIAL_CSS = `
 .org-social-image-close{position:absolute;right:12px;top:8px;bottom:auto;margin-top:0;width:36px;height:36px;z-index:1}
 .org-social-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 
+/* 登录: the window draws the platform's page over .org-social-site. */
+.org-social-host{flex:none;display:flex;align-items:center;gap:4px;color:var(--org-text-secondary);font-size:12px}
+.org-social-top .org-social-button{height:var(--vora-band-control,28px);padding:0 14px}
+.org-social-pair{display:flex;gap:8px}
+.org-social-opening{flex:1;display:flex;align-items:center;justify-content:center;gap:10px;color:var(--org-text-secondary)}
+.org-social-site{flex:1;min-height:0}
+.org-social-gallery-over{position:absolute;inset:0;background:var(--org-media-bg)}
+
 @container page (min-width:600px){.org-social-grid{--org-columns:3}}
 @container page (min-width:840px){.org-social-grid{--org-columns:4}}
 @container page (min-width:1100px){.org-social-grid{--org-columns:5}}
@@ -227,6 +234,8 @@ export const SOCIAL_CSS = `
   :root[data-windows-titlebar] body .org-social-top:has(.org-social-search[data-open=false]) .org-social-crumbs { flex-basis: 100% }
 }
 :root:is([data-mac-desktop], [data-windows-titlebar]) body .org-social-crumbs[data-clip] { -webkit-app-region: no-drag }
+/* The shortcut gives way before the platform's name does. */
+@container bar (max-width:700px){.org-social-search-key{display:none}}
 @container bar (max-width:520px){.org-social-crumbs h1,.org-social-crumbs .org-social-slash,.org-social-platform-crumb{display:none}.org-social-crumbs .org-social-segment{margin-left:0}}
 @media(max-width:767px){.org-social-reader{inset:0;transform:none;translate:none;width:100%;height:100dvh;border-radius:0;border:0}.org-social-reader .org-social-detail{flex-direction:column}.org-social-reader .org-social-detail-stage{flex:0 0 min(46dvh,calc(100vw / var(--reader-media-ratio,.8)))}.org-social-reader .org-social-detail-side{width:auto;flex:1;border-left:0;border-top:1px solid var(--org-border)}}
 @media(hover:none),(pointer:coarse){.org-social-gallery-controls{opacity:1;visibility:visible}.org-social-icon::after,.org-social-crumb::after,.org-social-chip::after{content:'';position:absolute;inset:-6px}}

@@ -10,6 +10,19 @@ const GESTURE_MS = 1000
 const gestures = new Set(['mouseDown', 'mouseUp', 'rawKeyDown', 'keyDown', 'gestureTap'])
 
 /**
+ * @param {object} window BrowserWindow a page is shown in.
+ * @param {object} bounds Where the renderer wants it.
+ * @returns {object} The same place, when it lies inside the window and below the band that moves it.
+ */
+export function stageArea(window, bounds) {
+  const { x, y, width, height } = bounds ?? {}
+  const [w, h] = window.getContentSize()
+  if (![x,y,width,height].every(n => Number.isSafeInteger(n) && n >= 0) ||
+    x + width > w + 1 || y + height > h + 1 || y < 44) reject()
+  return { x, y, width, height }
+}
+
+/**
  * @param {object} services BrowserWindow and lazy Electron loader, injected for policy tests.
  * @returns {object} Isolated guests with one visible view per window.
  */
@@ -41,11 +54,7 @@ export function createPreview({ window, electron = () => import('electron') }) {
 
   function place(view, bounds) {
     if (bounds === null) return detach(view)
-    const { x, y, width, height } = bounds ?? {}
-    const [w, h] = window.getContentSize()
-    if (![x,y,width,height].every(n => Number.isSafeInteger(n) && n >= 0) ||
-      x + width > w + 1 || y + height > h + 1 || y < 44) reject()
-    view.setBounds({ x, y, width, height })
+    view.setBounds(stageArea(window, bounds))
     if (attached !== view) {
       if (attached) detach(attached)
       window.contentView.addChildView(view)

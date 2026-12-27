@@ -23,7 +23,7 @@ function identifier(id) {
  * @param {object} services Primary window, local grants, supervisor and native dialog.
  * @returns {object} IPC handlers and synchronous cancellation for window teardown.
  */
-export function createBridge({ window, workspace, supervisor, canvas, runtime, choose, saveAs, show, openSettings, updates, relaunch, remote }) {
+export function createBridge({ window, workspace, supervisor, canvas, sites, runtime, choose, saveAs, show, openSettings, updates, relaunch, remote }) {
   const authorized = authorizationReturn(show)
   const pending = new Map()
   let closed = false
@@ -148,6 +148,7 @@ export function createBridge({ window, workspace, supervisor, canvas, runtime, c
         if (operation.startsWith('project-files/')) return projectFiles.request(operation, payload, signal)
         if (operation.startsWith('desktop/remote/')) return remote ? remote.request(operation.slice('desktop/remote/'.length), payload, signal) : reject('unsupported-operation')
         if (operation.startsWith('desktop/terminal/')) return terminals.request(operation, payload, signal)
+        if (operation.startsWith('desktop/site/')) return sites ? sites.request(operation, payload) : reject('unsupported-operation')
         if (operation.startsWith('desktop/preview')) {
           if (operation === 'desktop/previewWeb') {
             const { id, url, file, bounds } = payload

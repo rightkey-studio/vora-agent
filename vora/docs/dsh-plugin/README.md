@@ -8,7 +8,7 @@
 | 任务看板 | [规则](../task-board/README.md)、[接口约定](task-board.md)、[被替换的旧版留下了什么](workbench.md) |
 | dsh-health | [首版使用与能力边界](../../packages/dsh-health/README.md)、[完整研发方案](health-plan.md) |
 | dsh-news | [资讯热点：采集、精选、事件与报告](news.md) |
-| dsh-content | [内容运营：收藏浏览与内容解析](content.md) |
+| dsh-content | [内容运营：收藏浏览与下载](content.md) |
 | app-win-aigc（内置 App） | [本地生成：Windows 本机生图与图生视频，第一版方案](win-aigc-plan.md) |
 | app-skill-map | [技能地图：本机技能、关系与安装](skill-map.md) |
 | DSH Call | [语音架构与配置](dsh-call.md)、[能力边界](dsh-call-capabilities.md)、[交互预览](voice-ui-demo.md)、[云端线路改用 MOSS-Live 的重构方案](dsh-call-moss-plan.md) |

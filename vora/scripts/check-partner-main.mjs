@@ -72,11 +72,11 @@ async function host() {
     assert.equal(extraReadings.length, 0, 'one reading on the step')
     assert.match(firstReading, new RegExp(`^Time sampled while preparing turn 1, step 1: (?:${dateIn(hostZone)}|${dateIn(hostZone, Date.now() - 120_000)})T.*\\[${hostZone.replace('+', '\\+')}\\]\\nBrowser time zone for this request: unavailable\\. Ask the user`))
     // Product tools: every partner has them until its App is switched off; a project session never does.
-    const TOOLS = ['content_list_records']
+    const TOOLS = ['content_list_downloads']
     for (const name of TOOLS) assert.ok(ctx.tools.get(name, binding.agent), `${name} is registered for Vora`)
     const otherTurn = runtime.nextEvent(other.id, event => event.type === 'turn-end')
-    scripts.set('hx-test-其他伙伴', [() => callChunks('hx-other-call', 'content_list_records', {}), () => textChunks('hx-其他伙伴说完了')])
-    await conductor.send(other.id, { text: 'hx-看看解析记录' })
+    scripts.set('hx-test-其他伙伴', [() => callChunks('hx-other-call', 'content_list_downloads', {}), () => textChunks('hx-其他伙伴说完了')])
+    await conductor.send(other.id, { text: 'hx-看看下载记录' })
     await otherTurn
     const otherAgent = ctx.agents.get(registry.session(other.canonicalSessionId).engineSessionId)
     for (const name of TOOLS) assert.ok(ctx.tools.get(name, otherAgent), `${name} is offered to another partner`)
@@ -106,20 +106,20 @@ async function host() {
     assert.ok(ctx.tools.get('hx_late_tool', otherAgent), 'and on every other partner\'s')
     withdrawLate()
     assert.equal(ctx.tools.get('hx_late_tool', binding.agent), undefined, 'a withdrawn product tool leaves her Agent')
-    assert.ok(ctx.tools.get('content_list_records', binding.agent), 'the other products stay')
+    assert.ok(ctx.tools.get('content_list_downloads', binding.agent), 'the other products stay')
     // Inside a running turn of Vora the same tools answer.
-    scripts.set('Vora', [() => callChunks('hx-eva-1', 'content_list_records', {}), () => textChunks('hx-看完了')])
+    scripts.set('Vora', [() => callChunks('hx-eva-1', 'content_list_downloads', {}), () => textChunks('hx-看完了')])
     const evaTurn = runtime.nextEvent(eva.id, event => event.type === 'turn-end')
-    await conductor.send(eva.id, { text: 'hx-看看解析记录' })
+    await conductor.send(eva.id, { text: 'hx-看看下载记录' })
     assert.equal((await evaTurn).outcome, 'completed')
     const results = registry.messages(eva.canonicalSessionId).filter(row => row.role === 'tool_result' && row.toolUseId === 'hx-eva-1')
     assert.deepEqual(results.map(row => row.content.isError), [false], 'Vora\'s running turn uses the content tools')
 
     // The product page's companion is Vora's chat: it sends through the partner RPC, and the turn it opens uses the product tools.
     const partnerRpc = createPartnerRpc(runtime.partners)
-    scripts.set('Vora', [() => callChunks('hx-eva-2', 'content_list_records', {}), () => textChunks('hx-小窗里看完了')])
+    scripts.set('Vora', [() => callChunks('hx-eva-2', 'content_list_downloads', {}), () => textChunks('hx-小窗里看完了')])
     const companionTurn = runtime.nextEvent(eva.id, event => event.type === 'turn-end')
-    await partnerRpc('partners/send', { chatId: eva.id, clientId: 'hx-companion-1', text: 'hx-小窗：看看解析记录', timeZone: 'America/New_York' })
+    await partnerRpc('partners/send', { chatId: eva.id, clientId: 'hx-companion-1', text: 'hx-小窗：看看下载记录', timeZone: 'America/New_York' })
     assert.equal((await companionTurn).outcome, 'completed')
     // Both steps of the companion's turn read the clock in the browser's zone.
     const companionReadings = steps.filter(step => step.agentId === binding.sessionId).slice(-2).map(step => clockReadings(step.messages))
@@ -128,7 +128,7 @@ async function host() {
     await assert.rejects(partnerRpc('partners/send', { chatId: eva.id, clientId: 'hx-companion-2', text: 'hx-时区不对', timeZone: 'Mars/Olympus' }), error => error.code === 'invalid-time-zone')
     assert.equal(registry.messages(eva.canonicalSessionId).some(row => row.content.text === 'hx-时区不对'), false, 'a refused zone sends nothing')
     const companionRows = registry.messages(eva.canonicalSessionId)
-    assert.ok(companionRows.some(row => row.role === 'user' && row.content.text === 'hx-小窗：看看解析记录'), 'the companion message is in Vora\'s timeline')
+    assert.ok(companionRows.some(row => row.role === 'user' && row.content.text === 'hx-小窗：看看下载记录'), 'the companion message is in Vora\'s timeline')
     assert.deepEqual(companionRows.filter(row => row.role === 'tool_result' && row.toolUseId === 'hx-eva-2').map(row => row.content.isError), [false], 'the companion\'s turn uses the content tools')
 
     // The Main's rules are Vora's main task's: in her requests, in no other partner's.

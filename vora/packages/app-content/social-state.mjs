@@ -2,7 +2,7 @@ import { PLATFORM_CATALOG, isPlatformOpen } from './social-catalog.mjs'
 
 const queryKey = (scope, folderId = '') => scope + ':' + (scope === 'folder' ? folderId : '')
 const newQuery = (scope = 'favorites', folderId = '') => ({ scope, folderId, items: [], cursor: null, loaded: false, loading: false, error: '', moreError: '', scrollTop: 0 })
-const newSource = platform => ({ platform, status: { platform, state: 'disconnected' }, accountId: null, epoch: 0, authVersion: 0, queries: new Map(), selection: queryKey('favorites'), favourite: queryKey('favorites'), folders: [], folderCursor: null, foldersLoaded: false, folderError: '', folderLoading: false, notice: '', qrOpen: false, authError: '', busy: '', selected: null })
+const newSource = platform => ({ platform, status: { platform, state: 'disconnected' }, accountId: null, epoch: 0, queries: new Map(), selection: queryKey('favorites'), favourite: queryKey('favorites'), folders: [], folderCursor: null, foldersLoaded: false, folderError: '', folderLoading: false, notice: '', arrived: false, busy: '', selected: null })
 
 export class SocialBrowserState {
   constructor(call, changed) {
@@ -33,13 +33,15 @@ export class SocialBrowserState {
     if (!status || !this.sources.has(status.platform)) return
     const source = this.sources.get(status.platform), id = status.account?.id || null
     if (id && source.accountId && source.accountId !== id) this.reset(source)
-    if (id) source.accountId = id; source.status = status
+    if (id) source.accountId = id
+    // Signed in just now: whatever is on show was read before, if anything is.
+    if (source.status.state === 'authorizing' && status.state === 'connected') source.arrived = true
+    source.status = status
   }
   async request(method, source, payload = {}, signal) {
     const epoch = source.epoch
-    const authVersion = source.authVersion
     try { return await this.call('social/' + method, { platform: source.platform, ...payload }, signal) }
-    catch (error) { if (!signal?.aborted && !this.disposed && source.epoch === epoch && source.authVersion === authVersion) { this.consume(error.details?.status); this.notify() }; throw error }
+    catch (error) { if (!signal?.aborted && !this.disposed && source.epoch === epoch) { this.consume(error.details?.status); this.notify() }; throw error }
   }
   async job(channel, source, operation) {
     const key = source.platform + ':' + channel
@@ -59,15 +61,14 @@ export class SocialBrowserState {
         if (!current()) return
         for (const status of statuses) this.consume(status)
         this.notify()
-        if (source.status.state === 'authorizing') { source.qrOpen = true; this.notify() }
-        else if (source.status.hasSavedSession && !['paused', 'login-required', 'unavailable'].includes(source.status.state) && !this.query(source).loaded) await this.refresh(source)
+        if (source.arrived || (source.status.hasSavedSession && !['paused', 'login-required', 'unavailable', 'authorizing'].includes(source.status.state) && !this.query(source).loaded)) await this.refresh(source)
       } catch (error) { if (!signal.aborted) { source.notice = error.message; this.notify() } }
     })
   }
   switchPlatform(platform) {
     if (platform === this.platform) return
     const old = this.source
-    if (old.qrOpen) void this.closeAuth(old)
+    if (old.status.state === 'authorizing') void this.control('cancel-auth', old)
     old.selected = null; this.cancelReads(); this.platform = platform; this.notify()
   }
   async select(scope, folderId = '') {
@@ -106,7 +107,7 @@ export class SocialBrowserState {
         if (result.works.error) target.error = result.works.error.message
         else { target.items = this.unique(result.works.items); target.cursor = result.works.cursor; target.loaded = true; target.scrollTop = 0; target.moreError = ''; target.error = '' }
       } catch (error) { if (current()) query.error = error.message }
-      finally { if (query.requestSignal === signal) query.loading = false }
+      finally { if (query.requestSignal === signal) { query.loading = false; source.arrived = false } }
     })
     if (foldersFollow && this.source === source) await this.loadFolders()
   }
@@ -149,39 +150,32 @@ export class SocialBrowserState {
       finally { if (source.folderSignal === signal) source.folderLoading = false }
     })
   }
+  /** Signs in, stops signing in, goes on after a pause, or signs out. Signing in then runs on the platform's page (`pollAuth`). */
   async control(command, source = this.source) {
     if (source.busy) return
-    const authVersion = ['connect', 'disconnect'].includes(command) ? ++source.authVersion : source.authVersion
-    source.busy = command; source.authError = ''; source.notice = ''
-    if (command === 'connect') source.qrOpen = true
+    source.busy = command; source.notice = ''
     this.notify()
     try {
       const statuses = await this.request(command, source)
-      if (this.disposed || source.authVersion !== authVersion) return
-      for (const status of statuses) this.consume(status)
+      if (this.disposed) return
       if (command === 'disconnect') { this.reset(source); source.accountId = null }
-      if (source.status.state === 'connected' && ['verify', 'connect'].includes(command)) {
-        source.qrOpen = false; await this.refresh(source)
-      }
-    } catch (error) { if (!this.disposed && source.authVersion === authVersion) { if (source.qrOpen) source.authError = error.message; else source.notice = error.message } }
-    finally { if (source.authVersion === authVersion) source.busy = ''; this.notify() }
-  }
-  async closeAuth(source = this.source) {
-    const authVersion = ++source.authVersion
-    source.qrOpen = false; source.authError = ''; source.busy = 'cancel-auth'; this.notify()
-    try { const statuses = await this.request('cancel-auth', source); if (!this.disposed && source.authVersion === authVersion) { for (const status of statuses) this.consume(status) } }
-    catch (error) { if (!this.disposed && source.authVersion === authVersion) source.notice = error.message }
-    finally { if (source.authVersion === authVersion) source.busy = '' }
-    this.notify()
+      for (const status of statuses) this.consume(status)
+      if (source.status.state === 'connected' && ['verify', 'connect'].includes(command)) await this.refresh(source)
+    } catch (error) { if (!this.disposed) source.notice = error.message }
+    finally { source.busy = ''; this.notify() }
   }
   async pollAuth(signal) {
     const source = this.source
     const statuses = await this.call('social/status', {}, signal)
-    if (signal.aborted || this.disposed || source !== this.source || !source.qrOpen) return
+    if (signal.aborted || this.disposed || source !== this.source || source.busy) return
     for (const status of statuses) this.consume(status)
     this.notify()
-    if (source.status.state === 'connected') { source.qrOpen = false; this.notify(); await this.refresh(source) }
+    if (source.arrived) await this.refresh(source)
   }
-  suspend() { this.cancelReads(); if (this.source.qrOpen) void this.closeAuth() }
-  dispose() { this.suspend(); this.disposed = true }
+  // The platform's page is only covered meanwhile, so a message with the code can be looked up elsewhere in the app.
+  suspend() { this.cancelReads() }
+  dispose() {
+    for (const source of this.sources.values()) if (source.status.state === 'authorizing') void this.call('social/cancel-auth', { platform: source.platform }).catch(() => { /* The page goes with the window. */ })
+    this.suspend(); this.disposed = true
+  }
 }

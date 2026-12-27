@@ -16,6 +16,7 @@ import { openSettingsDocument } from './settings-document.mjs'
 import { createBridge } from './bridge.mjs'
 import { linkedConversation } from '../../packages/partners/core/conversations/link.js'
 import { createCanvas } from './canvas/index.mjs'
+import { createSites } from './sites.mjs'
 import { createInterfaceToken } from './canvas/token.mjs'
 import { voraOrigin } from '../../packages/account/config.js'
 import { createVoraProvider } from '../../packages/account/vora-provider.js'
@@ -45,7 +46,7 @@ const appManifest = (() => {
 const shellVersion = typeof appManifest.version === 'string' && /^\d+\.\d+\.\d+$/u.test(appManifest.version)
   ? appManifest.version
   : '0.0.0'
-let window, supervisor, canvas, remote, workspace, bridge, tray, timeout, updates
+let window, supervisor, canvas, sites, remote, workspace, bridge, tray, timeout, updates
 const updateLock = createUpdateLock()
 let stopping = false
 let finished = false
@@ -212,6 +213,7 @@ async function shutdown(code) {
   try {
     updates?.dispose()
     bridge?.close()
+    sites?.close()
     canvas?.close()
     remote?.close()
     await workspace?.close()
@@ -409,12 +411,19 @@ async function start() {
   canvas = createCanvas({ account: token })
   supervisor = createSupervisor({ runtime, home, pluginsHome, testMode,
     emit(event) { send(event); remote?.hostEvent(event) },
-    onInterface(change) { token.accept(change); remote?.accountChanged(change) } })
+    onInterface(change) { token.accept(change); remote?.accountChanged(change) },
+    // Host is up before the window that shows the pages it asks for.
+    desktop: async (operation, payload) => {
+      if (operation === 'folder/downloads') return app.getPath('downloads')
+      if (!sites) throw Object.assign(new Error('site-closed'), { code: 'site-closed' })
+      return sites.host(operation, payload)
+    } })
   await supervisor.start()
   if (stopping) return
   report.phase = 'window'
   workspace = createWorkspace()
   window = createWindow()
+  sites = createSites({ window })
   tray = installMenu({ icon, show, send })
   remote = createRemote({
     files: { settings: join(userData, 'remote.json'), key: join(userData, 'remote-device.json') },
@@ -423,7 +432,7 @@ async function start() {
   })
   remote.start()
   const test = testMode ? await import('./self-test.mjs') : undefined
-  bridge = createBridge({ window, workspace, supervisor, canvas, runtime, show, updates, relaunch, remote,
+  bridge = createBridge({ window, workspace, supervisor, canvas, sites, runtime, show, updates, relaunch, remote,
     openSettings: signal => openSettingsDocument(home, signal),
     choose: test ? test.picker(root) : dialog.showOpenDialog,
     saveAs: test ? async (_window, { defaultPath }) => ({ canceled: false, filePath: join(root, 'saved-' + defaultPath) }) : dialog.showSaveDialog })

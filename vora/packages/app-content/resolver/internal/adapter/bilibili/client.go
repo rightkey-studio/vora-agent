@@ -51,14 +51,17 @@ func NewClient() *Client {
 	}
 }
 
-var bilibiliQualityLevels = []struct {
+type qualityLevel struct {
 	qn    string
 	label string
-}{
-	{qn: "16", label: "360p"},
-	{qn: "32", label: "480p"},
-	{qn: "64", label: "720p"},
+}
+
+// Best first: the first one the platform serves is the one downloaded.
+var bilibiliQualityLevels = []qualityLevel{
 	{qn: "80", label: "1080p"},
+	{qn: "64", label: "720p"},
+	{qn: "32", label: "480p"},
+	{qn: "16", label: "360p"},
 }
 
 type probedPlayVariant struct {
@@ -91,9 +94,18 @@ const (
 
 func (c *Client) collectProbedPlayVariants(ctx context.Context, bvid string, cid int64, referer string) ([]probedPlayVariant, error) {
 	variants := make([]probedPlayVariant, 0, len(bilibiliQualityLevels))
+	served := make(map[string]bool, len(bilibiliQualityLevels))
 	for _, level := range bilibiliQualityLevels {
+		if served[level.qn] {
+			continue
+		}
 		playURL, err := c.fetchPlayURL(ctx, bvid, cid, level.qn)
 		if err != nil {
+			continue
+		}
+		// Asked for a quality it does not give a guest, the platform answers with a lower one.
+		level = servedLevel(playURL.Quality, level)
+		if served[level.qn] {
 			continue
 		}
 		group := make([]probedPlayVariant, 0)
@@ -121,6 +133,7 @@ func (c *Client) collectProbedPlayVariants(ctx context.Context, bvid string, cid
 				Duration:       probe.Duration,
 			})
 		}
+		served[level.qn] = len(group) > 0
 		sortProbedPlayVariantsWithinDeliveryGroups(group)
 		variants = append(variants, group...)
 	}
@@ -128,6 +141,15 @@ func (c *Client) collectProbedPlayVariants(ctx context.Context, bvid string, cid
 		return nil, errors.New("bilibili: no media format found")
 	}
 	return variants, nil
+}
+
+func servedLevel(quality int, asked qualityLevel) qualityLevel {
+	for _, level := range bilibiliQualityLevels {
+		if level.qn == strconv.Itoa(quality) {
+			return level
+		}
+	}
+	return asked
 }
 
 func sortProbedPlayVariantsWithinDeliveryGroups(variants []probedPlayVariant) {
@@ -411,9 +433,9 @@ func extractBVID(rawURL string) string {
 	return bvidRE.FindString(rawURL)
 }
 
-func selectCID(pageURL string, pages []pageData) (int64, error) {
+func selectPage(pageURL string, pages []pageData) (pageData, error) {
 	if len(pages) == 0 {
-		return 0, errors.New("bilibili: cid is required")
+		return pageData{}, errors.New("bilibili: cid is required")
 	}
 	pageNumber := 1
 	parsed, err := url.Parse(pageURL)
@@ -424,15 +446,15 @@ func selectCID(pageURL string, pages []pageData) (int64, error) {
 	}
 	for _, page := range pages {
 		if page.Page == pageNumber && page.CID > 0 {
-			return page.CID, nil
+			return page, nil
 		}
 	}
 	for _, page := range pages {
 		if page.CID > 0 {
-			return page.CID, nil
+			return page, nil
 		}
 	}
-	return 0, errors.New("bilibili: cid is required")
+	return pageData{}, errors.New("bilibili: cid is required")
 }
 
 func canonicalVideoURL(bvid, pageURL string) string {
@@ -505,8 +527,9 @@ type statData struct {
 }
 
 type pageData struct {
-	CID  int64 `json:"cid"`
-	Page int   `json:"page"`
+	CID      int64 `json:"cid"`
+	Page     int   `json:"page"`
+	Duration int   `json:"duration"`
 }
 
 type playResp struct {
@@ -516,7 +539,8 @@ type playResp struct {
 }
 
 type playData struct {
-	Durl []durlData `json:"durl"`
+	Quality int        `json:"quality"`
+	Durl    []durlData `json:"durl"`
 }
 
 type durlData struct {

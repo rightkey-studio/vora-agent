@@ -1,6 +1,7 @@
 /** Each guest owns its navigation history while only the active one is attached to the window. */
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Button, Input, Tooltip } from '../../../packages/ui/index.jsx'
+import { useNativePlace } from '../../../packages/ui/native-place.mjs'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { useGeneral } from '../general/index.jsx'
 
@@ -13,11 +14,6 @@ export function webAddress(value) {
   const input = value.trim()
   if (/^[a-z]+:\/\//iu.test(input)) return input
   return (/^(?:localhost|127\.0\.0\.1|\[::1\])(?:[:/?#]|$)/iu.test(input) ? 'http://' : 'https://') + input
-}
-
-function bounds(element) {
-  const { x, y, width, height } = element.getBoundingClientRect()
-  return { x: Math.round(x), y: Math.round(y), width: Math.floor(width), height: Math.floor(height) }
 }
 
 /**
@@ -80,36 +76,9 @@ export function Browser({ t, notify, page: first, idPrefix = 'preview', visible 
     }
   }, [page])
 
-  useLayoutEffect(() => {
-    if (!visible) return
-    if (!page) { input.current?.focus(); return }
-    if (loaded !== page.id) return
-    const element = area.current
-    let previous
-    let live = true
-    function place() {
-      const covered = [...document.querySelectorAll('[role=dialog], [role=alertdialog], [role=menu], [role=listbox]')]
-        .some(node => !node.contains(element) && node.getClientRects().length)
-      const rect = covered ? null : bounds(element)
-      const key = JSON.stringify(rect)
-      if (previous === key) return
-      previous = key
-      request('desktop/previewBounds', { id: loaded, bounds: rect }).catch(() => {
-        if (live && previous === key) setError(true)
-      })
-    }
-    const resize = new ResizeObserver(place)
-    resize.observe(element)
-    const overlays = new MutationObserver(place)
-    overlays.observe(document.body, { childList: true, subtree: true })
-    place()
-    return () => {
-      live = false
-      resize.disconnect()
-      overlays.disconnect()
-      void request('desktop/previewBounds', { id: loaded, bounds: null }).catch(() => { /* A closed guest is already detached. */ })
-    }
-  }, [visible, page, loaded])
+  useLayoutEffect(() => { if (visible && !page) input.current?.focus() }, [visible, page])
+  useNativePlace(area, visible && page && loaded === page.id ? loaded : null,
+    bounds => request('desktop/previewBounds', { id: loaded, bounds }), () => setError(true))
 
   function navigate(action) {
     request('desktop/previewNavigate', { id: page.id, action }).catch(() => action === 'outside' ? notify(t.failed) : setError(true))

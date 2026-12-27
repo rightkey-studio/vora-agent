@@ -55,7 +55,7 @@ func (s *service) loginStatus(w http.ResponseWriter, _ *http.Request) {
 
 func (s *service) startLogin(w http.ResponseWriter, _ *http.Request) {
 	if s.browserPath == "" {
-		writeProblem(w, http.StatusConflict, &Problem{Code: "needs-browser", Message: "登录 TikTok 需要本机装有 Google Chrome 或 Microsoft Edge。"})
+		writeProblem(w, http.StatusConflict, &Problem{Code: "needs-browser", Message: "登录 TikTok 需要先装 Google Chrome 或 Microsoft Edge"})
 		return
 	}
 	s.login.mu.Lock()
@@ -105,7 +105,7 @@ func (s *service) rereadWaitingForLogin() {
 	}
 	s.mu.Unlock()
 	for _, id := range ids {
-		_, _ = s.reread(id)
+		_, _ = s.restart(id, again{})
 	}
 }
 

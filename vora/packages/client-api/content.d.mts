@@ -8,7 +8,6 @@ type Operation<T> = [T, { ok: true; value: unknown } | { ok: false; error: { cod
 export interface ContentCalls {
   'content/social/status': Operation<Empty>
   'content/social/connect': Operation<Source>
-  'content/social/open-window': Operation<Source>
   'content/social/cancel-auth': Operation<Source>
   'content/social/verify': Operation<Source>
   'content/social/disconnect': Operation<Source>
@@ -16,14 +15,12 @@ export interface ContentCalls {
   'content/social/works': Operation<Works & { cursor?: string }>
   'content/social/refresh': Operation<Works>
   'content/social/detail': Operation<Source & Item>
-  'content/social/capture': Operation<Source & Item & { projectId?: string }>
   'content/parse/records': Operation<Empty>
-  'content/parse/submit': Operation<{ text: string }>
+  'content/parse/submit': Operation<{ text: string; only?: number }>
   'content/parse/stop': Operation<Item>
-  'content/parse/reread': Operation<Item>
+  'content/parse/again': Operation<Item & { all?: true; only?: number; variant?: number }>
   'content/parse/delete': Operation<{ ids: string[] }>
-  'content/parse/export': Operation<{ files: (Item & { media: number; variant: number })[] }>
-  'content/parse/reveal': Operation<{ path: string }>
+  'content/parse/reveal': Operation<Item>
   'content/parse/tiktok-status': Operation<Empty>
   'content/parse/tiktok-login': Operation<Empty>
   'content/parse/tiktok-logout': Operation<Empty>

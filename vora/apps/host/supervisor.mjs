@@ -12,10 +12,11 @@ const uncertain = operation => /\/(send|steer|create|save|respond|interrupt|comp
 /**
  * Own the child lifetime independently of window reloads and renderer requests. `onInterface` receives who is signed in
  * and the interface token issued with it (packages/account/session.js); it never travels with `emit`, which pages hear.
+ * `desktop` answers what Host asks of the app around it, such as a platform's page (apps/desktop/sites.mjs).
  * A Host that exits is started again at most three times in a row; one that ran for `stableMs` starts the count anew, so
  * exits days apart do not add up in an app that is never quit.
  */
-export function createSupervisor({ runtime, home, pluginsHome = join(home, 'plugins'), emit = () => {}, onInterface, testMode = false, stableMs = 5 * 60_000 }) {
+export function createSupervisor({ runtime, home, pluginsHome = join(home, 'plugins'), emit = () => {}, onInterface, desktop, testMode = false, stableMs = 5 * 60_000 }) {
   if (!isAbsolute(runtime) || !isAbsolute(home) || !isAbsolute(pluginsHome)) throw failure('invalid-home')
   let state = 'stopped'
   let child, ready, stopped, generation, restart, stable
@@ -70,6 +71,10 @@ export function createSupervisor({ runtime, home, pluginsHome = join(home, 'plug
       if (worker !== child || message?.nonce !== nonce || state === 'stopping') return
       if (message.type === 'failure') return abort(message.code)
       if (message.type === 'interface') return onInterface?.(message.change)
+      if (message.type === 'ask') {
+        const answer = result => { if (worker.connected) worker.send({ type: 'answer', id: message.id, ...result }) }
+        return void desktop(message.operation, message.payload).then(value => answer({ value }), error => answer({ code: error.code ?? 'request-failed' }))
+      }
       if (message.type === 'ready' && state === 'starting') {
         if (message.protocol !== protocol || !Array.isArray(message.capabilities)) return abort('protocol-mismatch')
         clearTimeout(deadline)
@@ -84,7 +89,7 @@ export function createSupervisor({ runtime, home, pluginsHome = join(home, 'plug
       if (message.type === 'event') emit(message.event)
       if (message.type === 'reply') pending.get(message.id)?.finish(message.code, message.value)
     })
-    worker.send({ type: 'init', nonce, protocol, runtime, home, testMode, withInterface: Boolean(onInterface) })
+    worker.send({ type: 'init', nonce, protocol, runtime, home, testMode, withInterface: Boolean(onInterface), withDesktop: Boolean(desktop) })
     return ready
   }
 
@@ -101,7 +106,7 @@ export function createSupervisor({ runtime, home, pluginsHome = join(home, 'plug
         if (worker.connected) worker.send({ type: 'cancel', id })
         finish(uncertain(operation) ? 'unknown-outcome' : signal?.aborted ? 'cancelled' : 'timeout')
       }
-      const timer = setTimeout(cancel, operation === 'content/parse/export' ? 120000 : 60000)
+      const timer = setTimeout(cancel, 60000)
       function finish(code, value) {
         if (!pending.delete(id)) return
         clearTimeout(timer)

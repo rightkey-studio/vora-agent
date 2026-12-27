@@ -4,7 +4,6 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import process from 'node:process'
 import { buildCompanionBundles } from '../packages/dsh-call/companion/build.js'
-import { buildBrowserBundles } from '../packages/app-content/native/build.mjs'
 import { PARSE_TARGETS, buildParseBinaries } from '../packages/app-content/native/build-parse.mjs'
 import { buildContextModules } from './build-context-modules.mjs'
 
@@ -78,8 +77,7 @@ export async function compile(client) {
 
 if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
   await buildCompanionBundles({ check: process.argv.includes('--check') })
-  await buildBrowserBundles({ check: process.argv.includes('--check') })
-  // 内容解析's service is build output, not a committed bundle: the checkout builds its own platform's, packing builds all.
+  // 内容运营's download service is build output, not a committed bundle: the checkout builds its own platform's, packing builds all.
   const parseTarget = process.platform + '-' + process.arch
   if (!process.argv.includes('--check') && PARSE_TARGETS[parseTarget]) await buildParseBinaries({ targets: [parseTarget] })
   await buildContextModules({ check: process.argv.includes('--check') })

@@ -8,7 +8,6 @@
 import { PartnerFeed } from '../engine/feed.js'
 import { quoteReference } from '../engine/suggestion.js'
 import { PartnerError } from '../partners/errors.js'
-import { BoardCapture } from './capture.js'
 import { LOOK_MS } from './limits.js'
 import { BoardPlans } from './plans.js'
 import { boardTools } from './tools.js'
@@ -51,7 +50,6 @@ export class TaskBoard {
     this.starting = new Map()
     this.listeners = new Set()
     this.plans = new BoardPlans(this)
-    this.capture = new BoardCapture(this)
     this.look()
     this.feed = new PartnerFeed(this)
     this.stops = [

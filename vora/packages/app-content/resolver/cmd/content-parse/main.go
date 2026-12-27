@@ -1,6 +1,6 @@
 // Command content-parse is 内容运营's local parsing service. The plugin Host starts it as a child process, reads the
 // ready line from its stdout and talks to it over loopback HTTP with a per-run token; closing stdin stops it, so it
-// never outlives the Host. Parsed records and their media stay in the data directory on this machine.
+// never outlives the Host. Files go to the person's download folder; records of them stay in the data directory.
 package main
 
 import (
@@ -14,20 +14,22 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"time"
 )
 
 const tokenEnv = "CONTENT_PARSE_TOKEN"
 
 func main() {
-	dataDir := flag.String("data-dir", "", "解析记录与媒体的保存目录")
+	dataDir := flag.String("data-dir", "", "下载记录的保存目录")
+	downloads := flag.String("download-dir", "", "文件的下载目录")
 	listen := flag.String("listen", "127.0.0.1:0", "本机监听地址")
 	flag.Parse()
 	token := os.Getenv(tokenEnv)
-	if *dataDir == "" || len(token) < 32 {
-		log.Fatal("需要 -data-dir 和至少 32 个字符的 " + tokenEnv)
+	if *dataDir == "" || !filepath.IsAbs(*downloads) || len(token) < 32 {
+		log.Fatal("需要 -data-dir、绝对路径的 -download-dir 和至少 32 个字符的 " + tokenEnv)
 	}
-	svc, err := openService(*dataDir, newResolvers())
+	svc, err := openService(*dataDir, *downloads, newResolvers())
 	if err != nil {
 		if errors.Is(err, errStoreInUse) {
 			announce(map[string]any{"type": "busy"})

@@ -6,11 +6,8 @@ export async function call(endpoint, payload = {}, signal) {
   signal?.throwIfAborted()
   if (endpoint === 'parse/submit' && !detectLinks(payload.text).length) {
     throw Error(document.documentElement.lang === 'en'
-      ? 'No supported links found. Paste a share link or the full share text from one of the platforms below.'
-      : '没有找到能解析的链接。粘贴抖音、小红书、哔哩哔哩或 TikTok 的分享链接或整段分享文案。')
-  }
-  if (endpoint === 'parse/export') {
-    payload = { files: payload.files.map(({ id, media, variant }) => ({ id, media, variant })) }
+      ? 'No link to download. Paste a share link from Douyin, Xiaohongshu, Bilibili or TikTok.'
+      : '没有找到能下载的链接，支持抖音、小红书、哔哩哔哩和 TikTok')
   }
   const id = crypto.randomUUID()
   const abort = () => {

@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 import {
-  BINARY,
   MEDIA_PATH,
   PARSE_MEDIA_PATH,
   createContentApp,
@@ -15,55 +14,56 @@ import {
   resolvePluginsRoot,
   safeMediaUrl,
   saveSessionState,
-  storeDirectory,
-  storeIdentifier,
-  verifyBrowserBundle,
-  verifyWindowsBrowser,
 } from './index.mjs'
 
-test('app-content preserves exact data paths, legacy inspiration adoption, conflict halt and symlink rejection', () => {
+test('the data directory moves along from its former name, never over another one, and is a real directory', () => {
   const root = mkdtempSync(join(tmpdir(), 'vora-app-content-paths-'))
   try {
     const plugins = join(root, 'plugins')
-    const webkit = join(root, 'webkit')
-    mkdirSync(join(plugins, 'inspiration', 'douyin'), { recursive: true, mode: 0o700 })
-    writeFileSync(join(plugins, 'inspiration', 'parse-downloads.json'), '{}', { mode: 0o600 })
-    const oldStore = join(webkit, 'DSHInspirationBrowser', 'WebsiteDataStore', 'legacy-check')
-    mkdirSync(oldStore, { recursive: true })
+    mkdirSync(join(plugins, 'inspiration', 'parse'), { recursive: true, mode: 0o700 })
+    writeFileSync(join(plugins, 'inspiration', 'parse', 'kept'), '')
 
-    const resolved = ensureContentRoot(plugins, { webkit })
+    const resolved = ensureContentRoot(plugins)
     assert.equal(resolved, join(plugins, 'content'))
     assert.equal(existsSync(join(plugins, 'inspiration')), false)
-    assert.equal(existsSync(join(plugins, 'content', 'parse-downloads.json')), true)
-    if (process.platform !== 'win32') {
-      assert.equal(lstatSync(resolved).mode & 0o777, 0o700)
-    }
+    assert.equal(existsSync(join(resolved, 'parse', 'kept')), true)
+    if (process.platform !== 'win32') assert.equal(lstatSync(resolved).mode & 0o777, 0o700)
 
-    // Conflict when both legacy inspiration and content exist
     mkdirSync(join(plugins, 'inspiration'), { recursive: true, mode: 0o700 })
-    assert.throws(() => ensureContentRoot(plugins, { webkit }), /同时存在/)
-    rmSync(join(plugins, 'inspiration'), { recursive: true, force: true })
+    assert.throws(() => ensureContentRoot(plugins), /同时存在/)
 
-    // Symlink rejection
     const linkBase = join(root, 'link-plugins')
     mkdirSync(linkBase, { mode: 0o700 })
     symlinkSync(resolved, join(linkBase, 'content'))
-    assert.throws(() => ensureContentRoot(linkBase, { webkit }), /真实目录/)
-
-    // Relative DSH_PLUGINS_HOME rejection
+    assert.throws(() => ensureContentRoot(linkBase), /真实目录/)
     assert.throws(() => resolvePluginsRoot('relative/path'), /absolute/)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
 })
 
-test('WebKit store identifiers and auth state file format remain byte-compatible with dsh-content', () => {
-  assert.equal(BINARY, 'DSHContentBrowser')
-  assert.match(storeIdentifier('douyin'), /^[0-9A-F]{8}-[0-9A-F]{4}-5[0-9A-F]{3}-[89AB][0-9A-F]{3}-[0-9A-F]{12}$/u)
-  assert.equal(storeIdentifier('douyin'), storeIdentifier('douyin'))
-  assert.notEqual(storeIdentifier('douyin'), storeIdentifier('xiaohongshu'))
-  assert.ok(storeDirectory(storeIdentifier('douyin'), BINARY, '/tmp/webkit').endsWith(join('DSHContentBrowser', 'WebsiteDataStore', storeIdentifier('douyin').toLowerCase())))
+test('sign-ins made in the former connection window are removed once, and a sign-in of the app itself stays', () => {
+  const root = mkdtempSync(join(tmpdir(), 'vora-app-content-former-'))
+  try {
+    const plugins = join(root, 'plugins'), webkit = join(root, 'webkit'), content = ensureContentRoot(plugins)
+    const store = join(webkit, 'DSHContentBrowser', 'WebsiteDataStore')
+    for (const path of [store, join(webkit, 'other.app'), join(content, 'douyin'), join(content, 'xiaohongshu', 'WebView2'), join(content, 'parse')]) mkdirSync(path, { recursive: true })
+    writeFileSync(join(content, 'douyin', 'dsh-auth-state.json'), '{}')
+    ensureContentRoot(plugins, { webkit })
+    assert.deepEqual(readdirSync(webkit), ['other.app'])
+    assert.deepEqual(readdirSync(content), ['parse'])
 
+    saveSessionState(content, 'douyin', { version: 1, account: null, confirmedAt: 1, pause: null })
+    mkdirSync(store, { recursive: true })
+    ensureContentRoot(plugins, { webkit })
+    assert.equal(loadSessionState(content, 'douyin').hasSavedSession, true)
+    assert.ok(existsSync(store), 'nothing former is left here, so nothing is looked for')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('what is known of a sign-in is kept in a private file', () => {
   const root = mkdtempSync(join(tmpdir(), 'vora-app-content-auth-'))
   try {
     const contentRoot = ensureContentRoot(root)
@@ -71,14 +71,8 @@ test('WebKit store identifiers and auth state file format remain byte-compatible
       hasSavedSession: false,
       value: { version: 1, account: null, confirmedAt: null, pause: null },
     })
-    saveSessionState(contentRoot, 'douyin', {
-      version: 1,
-      account: { id: 'sec-1', name: '演示账号' },
-      confirmedAt: 1700000000000,
-      pause: null,
-    })
-    const stateFile = join(contentRoot, 'douyin', 'dsh-auth-state.json')
-    assert.equal(existsSync(stateFile), true)
+    saveSessionState(contentRoot, 'douyin', { version: 1, account: { id: 'sec-1', name: '演示账号' }, confirmedAt: 1700000000000, pause: null })
+    const stateFile = join(contentRoot, 'douyin', 'login.json')
     if (process.platform !== 'win32') {
       assert.equal(lstatSync(stateFile).mode & 0o777, 0o600)
       chmodSync(stateFile, 0o644)
@@ -93,7 +87,7 @@ test('WebKit store identifiers and auth state file format remain byte-compatible
   }
 })
 
-test('Native binary discovery order and prebuilt browser bundles verify cleanly', async () => {
+test('the native helper is looked for where it was named, then in the packaged app, then in the checkout', () => {
   const root = mkdtempSync(join(tmpdir(), 'vora-app-content-native-'))
   const prevEnv = process.env.VORA_CONTENT_NATIVE_DIR
   const prevResources = process.resourcesPath
@@ -114,12 +108,6 @@ test('Native binary discovery order and prebuilt browser bundles verify cleanly'
     Object.defineProperty(process, 'resourcesPath', { value: undefined, configurable: true })
     const fallback = resolveNativeRoot()
     assert.ok(fallback.endsWith(join('packages', 'app-content', 'native')) || fallback.endsWith(join('packages', 'app-content', 'native') + '/'))
-
-    await verifyWindowsBrowser(join(fallback, 'binaries', 'win32-x64'))
-    if (process.platform === 'darwin' && ['arm64', 'x64'].includes(process.arch)) {
-      const bin = await verifyBrowserBundle(join(fallback, 'binaries', 'darwin-' + process.arch), { arch: process.arch })
-      assert.ok(existsSync(bin))
-    }
   } finally {
     if (prevEnv === undefined) delete process.env.VORA_CONTENT_NATIVE_DIR
     else process.env.VORA_CONTENT_NATIVE_DIR = prevEnv
@@ -141,7 +129,7 @@ test('Media URL allowlist, node:https fetcher abort/cleanup, and createContentAp
 
   const root = mkdtempSync(join(tmpdir(), 'vora-app-content-app-'))
   try {
-    const app = createContentApp({ pluginsRoot: root })
+    const app = createContentApp({ pluginsRoot: root, downloads: join(root, 'downloads') })
     const status = await app.dispatch('social/status', {})
     assert.equal(status.ok, true)
     assert.equal(status.value.length, 2)
@@ -206,90 +194,6 @@ test('createHttpsMediaFetch does not reject fake-IP proxy (198.18.0.0/15) DNS an
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
-})
-
-test('content RPCs, openMedia and delivery to the task board behave identically under DSH and Codex engine configs', async () => {
-  const { open } = await import('../partners/core/board/board-kit.mjs')
-  const { createContent } = await import('../../apps/host/content/index.mjs')
-  const { SocialLibrary, ParseService } = await import('./index.mjs')
-  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1cAAAAASUVORK5CYII=', 'base64')
-
-  async function runWithEngine(engineName) {
-    const root = realpathSync(mkdtempSync(join(tmpdir(), `vora-content-parity-${engineName}-`)))
-    try {
-      const capabilities = {
-        provideCapabilities: () => () => {},
-      }
-      const partners = open({ after() {} }, join(root, 'partners'))
-      const projectId = partners.registry.createProject({ name: '引擎对等' }).id
-      const work = { aweme_id: '999', desc: '对等测试作品', author: { nickname: '作者' }, video: {
-        cover: { url_list: ['https://p3.douyinpic.com/parity.png'] }, play_addr: { url_list: ['https://v.douyinvod.com/parity.mp4'] },
-      } }
-      const page = {
-        url: () => 'https://www.douyin.com/', goto: async () => {}, isClosed: () => false,
-        evaluate: async (fn, input) => {
-          if (fn.name === 'officialPageLoaded') return true
-          if (!input) return null
-          if (input.path.includes('/user/profile/')) return { status: 200, json: { status_code: 0, user: { sec_uid: 'u-parity', nickname: '对等用户' } } }
-          return { status: 200, json: { status_code: 0, aweme_list: [work], has_more: false, cursor: '0' } }
-        },
-      }
-      const library = new SocialLibrary({
-        root: join(root, 'content'), pollInterval: 10, requestInterval: 0, clearConnectionData: async () => {},
-        launch: async () => ({ pages: () => [page], on() {}, close: async () => {} }),
-        authPage: { visibility: async () => true, inspect: async () => ({ loggedIn: true }), prepare: async () => ({ bytes: png }) },
-        mediaFetch: async () => new Response(png, { headers: { 'content-type': 'image/png' } }),
-      })
-      const parse = new ParseService({ root: join(root, 'content'), downloads: join(root, 'downloads') })
-      parse.call = async path => (path === '/records' ? { records: [], moved: {} } : {})
-      const contentApp = createContentApp({ library, parse, boardCapture: partners.board.capture, capabilities })
-      const content = createContent({ app: contentApp })
-      try {
-        const status = await content('content/social/status', {})
-        await content('content/social/connect', { platform: 'douyin' })
-        for (let n = 0; n < 50; n++) {
-          const cur = await content('content/social/status', {})
-          const dy = cur.value.find(p => p.platform === 'douyin')
-          if (dy?.state === 'connected' && !dy.auth) break
-          await new Promise(resolve => setTimeout(resolve, 10))
-        }
-        const works = await content('content/social/works', { platform: 'douyin', scope: 'likes' })
-        assert.equal(works.ok, true, JSON.stringify(works.error))
-        const mediaOpen = await content('content/media/open', { path: works.value.items[0].cover })
-        const mediaChunk = await content('content/media/read', { streamId: mediaOpen.streamId })
-        await content('content/media/close', { streamId: mediaOpen.streamId })
-        const cap1 = await content('content/social/capture', { platform: 'douyin', id: '999', projectId })
-        const cap2 = await content('content/social/capture', { platform: 'douyin', id: '999', projectId })
-        const records = await content('content/parse/records', {})
-        const { tasks } = await partners.rpc('board/list', {})
-        return {
-          platforms: status.value.map(p => ({ platform: p.platform, open: p.open })),
-          workId: works.value.items[0].id,
-          mediaStatus: mediaOpen.status,
-          mediaBytes: mediaChunk.data,
-          captureIdempotent: cap1.value.id === cap2.value.id && !cap2.value.created,
-          capturedCount: tasks.length,
-          captured: tasks.map(task => [task.title, task.projectId === projectId, task.source]),
-          recordsCount: records.value.records.length,
-        }
-      } finally {
-        await content.close()
-        await contentApp.close()
-        await partners.close()
-      }
-    } finally {
-      rmSync(root, { recursive: true, force: true })
-    }
-  }
-
-  const dsh = await runWithEngine('dsh')
-  const codex = await runWithEngine('codex')
-  assert.deepEqual(codex, dsh)
-  assert.equal(dsh.mediaStatus, 200)
-  assert.equal(dsh.mediaBytes, png.toString('base64'))
-  assert.equal(dsh.captureIdempotent, true)
-  assert.equal(dsh.capturedCount, 1)
-  assert.deepEqual(dsh.captured, [['对等测试作品', true, { text: '对等测试作品\n\n抖音 · 作者', links: ['https://www.douyin.com/video/999'] }]])
 })
 
 test('the dialogs of content take the layers every App shares, so a shared menu opens above them', async () => {

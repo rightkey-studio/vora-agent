@@ -48,7 +48,7 @@ func newResolvers() engine {
 			t.Browser = tiktok.NewBrowserPageFetcher(runner)
 		}
 	}
-	return engine{tiktok: t, browserPath: path, browserAvailable: d.WebDetail != nil, http: safeclient.NewSafeHTTPClient(10*time.Minute, false),
+	return engine{tiktok: t, browserPath: path, browserAvailable: d.WebDetail != nil, http: safeclient.NewSafeHTTPClient(2*time.Hour, false),
 		mediaAllowed: func(u string) bool { return safeclient.AllowedMediaURL(u, false) },
 		resolvers: map[adapter.Platform]adapter.ContentResolver{
 			adapter.PlatformDouyin:      douyin.NewContentAdapter(d),
