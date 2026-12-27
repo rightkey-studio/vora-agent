@@ -1,0 +1,77 @@
+{
+  "frame": {
+    "width": 512,
+    "height": 832,
+    "ms": 120,
+    "foot": [256, 800]
+  },
+  "scale": { "min": 50, "max": 200, "step": 5 },
+  "turnMs": 220,
+  "outfits": [
+    {
+      "id": "tee",
+      "name": {
+        "zh": "短袖",
+        "en": "T-shirt"
+      },
+      "headTop": 130,
+      "blink": [6, 10],
+      "turns": [
+        [-0.5, -1],
+        [0.5, -1],
+        [-1, -0.5],
+        [-0.5, -0.5],
+        [0, -0.5],
+        [0.5, -0.5],
+        [1, -0.5],
+        [-0.5, 0],
+        [0.5, 0],
+        [-1, 0.5],
+        [-0.5, 0.5],
+        [0, 0.5],
+        [0.5, 0.5],
+        [1, 0.5],
+        [-0.5, 1],
+        [0.5, 1]
+      ]
+    },
+    {
+      "id": "cardigan",
+      "name": {
+        "zh": "开衫",
+        "en": "Cardigan"
+      },
+      "headTop": 124,
+      "blink": [6, 10]
+    },
+    {
+      "id": "hoodie",
+      "name": {
+        "zh": "卫衣",
+        "en": "Hoodie"
+      },
+      "headTop": 128,
+      "blink": [6, 10]
+    },
+    {
+      "id": "sweater",
+      "name": {
+        "zh": "毛衣",
+        "en": "Sweater"
+      },
+      "headTop": 123,
+      "blink": [6, 10]
+    }
+  ],
+  "accessories": [
+    {
+      "id": "santa",
+      "season": "christmas",
+      "name": {
+        "zh": "圣诞帽",
+        "en": "Santa hat"
+      },
+      "headTop": 56
+    }
+  ]
+}
