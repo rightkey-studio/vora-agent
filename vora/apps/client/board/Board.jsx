@@ -132,10 +132,10 @@ function Columns({ t, shell, notify, chat, openChat, layout }) {
         const at = order.indexOf(id), last = tasks.get(order.at(-1))
         return column === 'done' ? [] : [...(at > 0 ? [[t.actions.up, order[at - 1]]] : []), ...(tasks.get(id) !== last && at >= 0 ? [[t.actions.down, order[at + 2] ?? placeBefore(orderOf(tasks, last), order, id, null)]] : [])]
       }
-      return <section key={column} data-column={column} data-empty={!rows.length && column !== 'todo' && !drag || undefined} data-open={column !== 'done' || showDone || undefined}
+      return <section key={column} data-column={column} data-empty={!rows.length && column !== 'todo' && !drag || undefined} data-open={column !== 'done' || showDone || Boolean(query.trim()) || undefined}
         data-allowed={drag ? drag.allowed.includes(column) : undefined} data-over={drag?.to.column === column || undefined} aria-label={t.columns[column]}>
         <h2 data-flip={'head-' + column}>{column === 'done'
-          ? <button type="button" className="tb-fold" aria-expanded={showDone} onClick={() => board.set({ showDone: !showDone })}>{t.columns.done}{rows.length > 0 && <small>{rows.length}</small>}<Icon name="chevronRight" size={12} /></button>
+          ? <button type="button" className="tb-fold" aria-expanded={showDone || Boolean(query.trim())} onClick={() => board.set({ showDone: !showDone })}>{t.columns.done}{rows.length > 0 && <small>{rows.length}</small>}<Icon name="chevronRight" size={12} /></button>
           : <>{t.columns[column]}{rows.length > 0 && <small>{rows.length}</small>}</>}
         {column === 'todo' && <Small icon="plus" label={t.add} onClick={() => setNoting(true)} />}</h2>
         <ul>

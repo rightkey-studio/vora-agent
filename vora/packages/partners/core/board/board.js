@@ -33,6 +33,8 @@ export function taskText(task, whole = null) {
   ].filter(Boolean).join('\n')
 }
 
+const alike = text => text.replace(/\s+/g, '').toLowerCase()
+
 export class TaskBoard {
   /**
    * @param {{ groups: { store: import('../groups/store.js').GroupStore, coordinator: import('../groups/coordinator.js').GroupCoordinator, work: import('../groups/work.js').GroupWork, opening: import('../groups/opening.js').GroupOpening },
@@ -311,14 +313,17 @@ export class TaskBoard {
     return { id, ...(known ? {} : { lead: `（下面的话说的是任务看板上的这一件：${taskText(task, task.parentId && this.store.find(task.parentId))}）` }) }
   }
 
-  /** The user is content with it. What is left open of a whole goes on by itself. */
+  /** The user is content with it, and with what its parts handed in. A part not finished goes on by itself. */
   accept(id) {
     const task = this.store.get(id)
     if (task.closed !== null) return this.shown(id)
     if (this.view().busy(task)) throw new PartnerError('task-busy', '这件任务还在做，停下来以后再处理')
     const run = this.groups.store.lastRun(id)
+    const view = this.view()
+    const handedIn = part => { const { column, ask } = view.of(part); return column === 'confirm' && ask.kind === 'review' }
+    const parts = this.store.parts(id).filter(part => part.closed === null).map(part => ({ id: part.id, over: handedIn(part) }))
     this.registry.db.transaction(() => {
-      for (const part of this.store.parts(id)) if (part.closed === null) this.store.update(part.id, { parentId: null })
+      for (const part of parts) part.over ? this.store.close(part.id) : this.store.update(part.id, { parentId: null })
       this.store.close(id)
     })
     const groupId = task.groupId ?? this.groupOf(task)
@@ -473,6 +478,26 @@ export class TaskBoard {
 
   // Whoever it was given to; what was given to nobody is Vora's to arrange.
   partnerFor(task) { return task.ownerId ?? this.registry.getDefault()?.id ?? this.registry.list()[0].id }
+
+  /**
+   * The project a matter belongs to: the one a partner names, else the one of its conversation, else the only one the user's last words name.
+   * @returns {string | null}
+   */
+  placeFor({ sessionId, name = '' }) {
+    const projects = this.registry.projects()
+    if (alike(name)) {
+      const found = projects.find(project => alike(project.name) === alike(name))
+      if (!found) throw new PartnerError('no-project', `没有叫「${name}」的项目。${projects.length ? `现有的项目：${projects.map(project => `「${project.name}」`).join('、')}` : '现在没有项目'}，不确定就把 project 留空`)
+      return found.id
+    }
+    const { projectId } = this.registry.session(sessionId)
+    if (projectId) return projectId
+    const said = alike(this.registry.wordsOfUser(sessionId, 1).map(message => message.content.text ?? '').join(''))
+    const spoken = projects.filter(project => said.includes(alike(project.name)))
+    // Of 「登录」 and 「登录页」, the longer one is what was said.
+    const [only, ...more] = spoken.filter(one => !spoken.some(other => other !== one && alike(other.name) !== alike(one.name) && alike(other.name).includes(alike(one.name))))
+    return only && !more.length ? only.id : null
+  }
 
   projectOf(projectId) {
     const project = this.registry.project(projectId)

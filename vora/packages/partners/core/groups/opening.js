@@ -235,7 +235,7 @@ export class GroupOpening {
     }
     if (!partner.canOpenGroups) {
       this.ask({ partnerId, sessionId, workId: work?.id ?? null, groupId, ...content })
-      return { opened: false, waiting: true, note: '还没有拉：要用户先点同意，请求卡片已经放在这段对话里。现在用一句话告诉用户你想拉谁、为什么，等 TA 点同意，然后结束这一轮。有了结果你会收到。' }
+      return { opened: false, waiting: true, note: '还没有拉：要用户先点「允许」，请求卡片已经放在这段对话里。现在用一句话告诉用户你想拉谁、为什么，等 TA 点「允许」，然后结束这一轮。有了结果你会收到。' }
     }
     const { group, announce } = this.coordinator.openFor({ partnerId, sessionId, groupId, ...content })
     announce()

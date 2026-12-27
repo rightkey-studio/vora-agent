@@ -1,5 +1,7 @@
 /** What the board shows and what may be done to a task, apart from how it is read. The Host says in which column a task stands (docs/dsh-plugin/task-board.md). */
 
+import { plain } from '../groups/state.mjs'
+
 export const COLUMNS = ['confirm', 'doing', 'todo', 'done']
 /** How many of `todo` and `done` stand there at first. */
 export const SHORT = 5
@@ -53,14 +55,14 @@ export function actionsOf(task) {
   const { column } = task
   if (column === 'done') return ['reopen', 'delete']
   return [
-    ...(column === 'todo' && !isMine(task) ? ['start'] : []), ...(isMine(task) ? ['finish'] : []), ...(toLookAt(task) ? ['accept'] : []),
+    ...(column === 'todo' && !isMine(task) ? ['start'] : []), ...(isMine(task) || column === 'todo' && !task.owner ? ['finish'] : []), ...(toLookAt(task) ? ['accept'] : []),
     ...(column === 'todo' ? ['assign'] : []), ...(task.children || task.groupId ? ['goal'] : []), 'drop',
   ]
 }
 
 /** What dropping a card in another column does: starting it, accepting it, or for the user's own, finishing it. Every other column follows from the work alone. */
 export function moveOf(task, column) {
-  const move = { doing: 'start', done: isMine(task) ? 'finish' : 'accept' }[column]
+  const move = { doing: 'start', done: actionsOf(task).includes('finish') ? 'finish' : 'accept' }[column]
   return column !== task.column && move && actionsOf(task).includes(move) ? move : null
 }
 
@@ -99,12 +101,12 @@ export function lineOf(task, t, { nameOf, ago, due }) {
   if (task.column === 'confirm') {
     const { kind, text, taskId, title, returns } = task.ask ?? {}
     if (!kind) return ''
-    return [kind === 'returns' ? t.asks.returns(returns) : t.asks[kind], taskId === task.id ? text : title].filter(Boolean).join(t.colon)
+    return [kind === 'returns' ? t.asks.returns(returns) : t.asks[kind], taskId === task.id ? plain(text ?? '') : title].filter(Boolean).join(t.colon)
   }
   if (task.column === 'doing') {
     const { kind, text, partnerId, done, total } = task.now ?? { kind: 'working' }
     const name = partnerId && nameOf(partnerId)
-    const say = kind === 'working' ? text || t.now.working : kind === 'returned' ? t.now.returned(task.returns) : ['waiting', 'reviewing'].includes(kind) ? t.now[kind](name) : t.now[kind]
+    const say = kind === 'working' ? plain(text ?? '') || t.now.working : kind === 'returned' ? t.now.returned(task.returns) : ['waiting', 'reviewing'].includes(kind) ? t.now[kind](name) : t.now[kind]
     return say + (total ? ` ${done}/${total}` : '')
   }
   return [isMine(task) ? '' : task.owner?.name, task.dueAt && due(task.dueAt)].filter(Boolean).join(' · ')

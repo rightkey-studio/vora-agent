@@ -84,7 +84,7 @@ type BoardTask = {
 | `board/move` | `taskId`、`beforeId`（空是最后） | 任务，只在同一列、同一层里排先后 |
 | `board/open` | `taskId` | `{ kind: 'group', groupId }` 或 `{ kind: 'chat', chatId, draft }`；没开工时 `draft` 是写好的任务，没有负责人的打开 Vora。草稿发出时用 `partners/send` 带上 `taskId`，才算开工 |
 | `board/start` | `taskId` | 同 `board/open`，并把任务直接发出去；重复调用只开工一次 |
-| `board/accept` | `taskId` | 通过；用户自己的事打勾也用它。还在做时返回 `task-busy` |
+| `board/accept` | `taskId` | 通过；用户自己的事、没有负责人的事打勾也用它。通过大任务时，交上来等用户看的小任务一起通过，其余没关闭的脱离它单独留着。还在做时返回 `task-busy` |
 | `board/return` | `taskId`、`text` | 退回，话送进原来的群或会话，退回次数重新数。大任务的话 @ 负责人；会话删了就新开一个 |
 | `board/carry-on` | `taskId` | 按 `ask.kind`：`returns` 接着改并重新数，`interrupted` 接着做，`talked` 让群继续，`held` 恢复队列；其他返回 `conflict`。传大任务时，处理的是 `ask.taskId` 那一件 |
 | `board/drop`、`board/reopen`、`board/delete` | `taskId` | 不做、重新打开、删除。不做和删除会停下正在做它的会话，小任务一起 |
@@ -114,7 +114,7 @@ type BoardTask = {
 ```ts
 type GroupRequest = { id: string, partnerId: string, chatId: string, groupId: string | null, name: string, goal: string, reason: string, projectName: string | null,
   members: { id: string, name: string, duty: string }[], createdAt: number }   // groupId 不为空是往这个群里加人；projectName 是新群会归到的项目，没有或已归档是 null
-type TaskPlan = { id: string, title: string, rows: { id: string, title: string, goal: string, owner: BoardTask['owner'], on: boolean, candidate: boolean }[] }
+type TaskPlan = { id: string, title: string, rows: { id: string, title: string, goal: string, owner: BoardTask['owner'], on: boolean, candidate: boolean, project: string | null }[] }   // project 是开始后归到的项目名
 ```
 
 ## 投递
@@ -127,7 +127,7 @@ type TaskPlan = { id: string, title: string, rows: { id: string, title: string, 
 | --- | --- |
 | `group_open` | 拉群或往这件任务的群里加人。没有权限时由宿主记下请求并让伙伴结束这一轮，结果由宿主作为一条输入送回来。可选 `project`：写伙伴自己关联的项目名，没有关联的返回 `no-project`；不写时依次用这段对话的项目、这件任务的项目，再没有而伙伴只关联了一个项目、用户的原话又提到它，就用那一个。请求卡片会写出是哪个项目 |
 | `task_view` | 看任务和候选；看板内容不自动进对话，只有查了才有 |
-| `task_create` | `start` 把用户刚交代的事记上并由自己开始做，`note` 记进待办，`bug` 提 Bug，`candidate` 留候选，`plan` 出计划卡片（`with_candidates` 由宿主把候选附在后面，一律不勾） |
+| `task_create` | `start` 把用户刚交代的事记上并由自己开始做，`note` 记进待办，`bug` 提 Bug，`candidate` 留候选，`plan` 出计划卡片（`with_candidates` 由宿主把候选附在后面，一律不勾）。可选 `project`（计划里每行一个）：写项目名，没有的返回 `no-project`；不写时用这段对话的项目，再没有就用用户这次原话里提到的那一个项目，提到几个又分不清时不归项目。计划卡片写出是哪个项目 |
 | `task_update` | 改标题、补复现步骤；自己派的还能改完成标准、换没开工的人、不做；负责人能把小任务移出大任务 |
 | `task_deliver` | 交结论，或对自己派出、自己提的那件说通过、退回 |
 

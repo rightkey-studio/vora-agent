@@ -5,7 +5,7 @@ export const strings = {
   zh: {
     groups: '群聊', createGroup: '新建群聊', wantsYou: '等你', nothingSaid: '还没有消息', showMore: count => `再显示 ${count} 项`, showFewer: '收起', groupTasks: (name, count) => `${name}交办的 ${count} 个会话`,
     board: {
-      columns: { confirm: '等你确认', doing: '正在执行', todo: '计划待办', done: '已完成' }, colon: '：', comma: '、', me: '我', nobody: '未指定', all: '所有项目', project: '选择项目', search: '搜索', searchTasks: '搜索任务', noMatch: '没有找到匹配的任务',
+      columns: { confirm: '等你确认', doing: '正在执行', todo: '计划待办', done: '已完成' }, colon: '：', comma: '、', me: '我', nobody: '未指定', all: '所有项目', project: '选择项目', inProject: '项目', search: '搜索', searchTasks: '搜索任务', noMatch: '没有找到匹配的任务',
       empty: '还没有任务，在对话里派出去的事会显示在这里', failed: '任务没有读出来，正在重试', actionFailed: '操作未完成，请重试', refused: { 'already-started': '已经开工，不能再换负责人', 'task-busy': '还在做，停下来以后再处理', 'partner-unavailable': '伙伴已暂停，恢复后再开工', 'model-unavailable': '还没有可用的模型，先在对话里选一个' }, add: '记一件事', addFailed: '没有记下来，请重试',
       parts: (done, total) => `小任务，完成 ${done} 件，共 ${total} 件`, more: title => '更多：' + title, bug: 'Bug', dropped: '不做', lead: '看板为主', openWindow: '小窗打开', due: { today: '今天', tomorrow: '明天', by: date => date + ' 前', late: date => date + ' 已过期' },
       actions: { start: '开始', finish: '完成', accept: '通过', assign: '换负责人', goal: '改完成标准…', up: '上移', down: '下移', drop: '不做', reopen: '重新打开', delete: '删除' }, droppedNow: '已移到「已完成」',
@@ -75,7 +75,7 @@ export const strings = {
   en: {
     groups: 'Groups', createGroup: 'New group', wantsYou: 'Needs you', nothingSaid: 'No messages yet', showMore: count => `Show ${count} more`, showFewer: 'Show fewer', groupTasks: (name, count) => `${count} chats handed out by ${name}`,
     board: {
-      columns: { confirm: 'Needs you', doing: 'In progress', todo: 'To do', done: 'Done' }, colon: ': ', comma: ', ', me: 'Me', nobody: 'Unassigned', all: 'All projects', project: 'Choose a project', search: 'Search', searchTasks: 'Search tasks', noMatch: 'No matching tasks',
+      columns: { confirm: 'Needs you', doing: 'In progress', todo: 'To do', done: 'Done' }, colon: ': ', comma: ', ', me: 'Me', nobody: 'Unassigned', all: 'All projects', project: 'Choose a project', inProject: 'Project', search: 'Search', searchTasks: 'Search tasks', noMatch: 'No matching tasks',
       empty: 'No tasks yet. Work you hand out in a chat shows up here.', failed: 'Could not load the tasks, retrying', actionFailed: 'That did not go through. Try again.', refused: { 'already-started': 'It has started, so it stays with its partner', 'task-busy': 'Still in progress. Try again once it stops.', 'partner-unavailable': 'The partner is paused. Resume it first.', 'model-unavailable': 'No model is available. Choose one in the conversation first.' }, add: 'Note a task', addFailed: 'Not saved. Try again.',
       parts: (done, total) => `Parts, ${done} of ${total} done`, more: title => 'More: ' + title, bug: 'Bug', dropped: 'Dropped', lead: 'Board first', openWindow: 'Open in a small window', due: { today: 'Today', tomorrow: 'Tomorrow', by: date => 'By ' + date, late: date => 'Overdue since ' + date },
       actions: { start: 'Start', finish: 'Done', accept: 'Accept', assign: 'Assign to', goal: 'Edit goal…', up: 'Move up', down: 'Move down', drop: 'Drop', reopen: 'Reopen', delete: 'Delete' }, droppedNow: 'Moved to Done',

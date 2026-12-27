@@ -421,10 +421,15 @@ function Shell() {
   const [mounted, setMounted] = useState([])
   const inContent = pages.some(page => page.companion && page.id === active)
   const boardLeads = active === BOARD
-  // Where the conversation stands when the board leads: beside it, or in the small window over it. The last choice stays.
+  const [canSplit, setCanSplit] = useState(innerWidth >= 1120)
+  // Where the conversation stands when the board leads: a tab of the workspace, or the small window over the board, which is
+  // all a window too narrow for the workspace has room for. The last choice stays.
   const [spot, setSpot] = useState(() => localStorage.boardChat === 'window' ? 'window' : 'side')
   const compact = Boolean(inContent && panel)
-  const windowed = compact && boardLeads && spot === 'window'
+  const windowed = compact && boardLeads && (spot === 'window' || !canSplit)
+  const beside = compact && boardLeads && !windowed
+  // Whether the conversation is the tab in front there; a file it opened may be.
+  const [chatInFront, setChatInFront] = useState(true)
   const holder = useRef(null)
   const windowPlace = useWindow(holder, { on: windowed, close: () => closePanel() })
   // The conversation opened from the board beside it: the board comes along (`boardWith`), and the page stays as it is (`quiet`).
@@ -461,14 +466,13 @@ function Shell() {
   // Before the group is read its context is still that of the last one.
   const place = !groupId ? context : groupContext.groupId === groupId ? groupContext : { groupId }
   const workspaceOpen = active === 'workspace'
-  const [canSplit, setCanSplit] = useState(innerWidth >= 1120)
   useEffect(() => {
     const resize = () => setCanSplit(innerWidth >= 1120)
     window.addEventListener('resize', resize)
     return () => window.removeEventListener('resize', resize)
   }, [])
   const split = workspaceOpen && !full && canSplit
-  const taskVisible = active === 'partners' || compact || split
+  const taskVisible = active === 'partners' || compact && (!beside || chatInFront) || split
   Object.assign(stage.current, { groupId, seen: taskVisible })
   const other = pages.find(item => item.id === active && item.id === 'schedules')
   function visit(id) {
@@ -519,7 +523,9 @@ function Shell() {
   function expand() { setActive('partners'); setBack(active); setPanel(false); focus(composer) }
   // Beside the chat it was opened from: out of the panel next to another page, the whole conversation comes along.
   const showPage = page => {
-    if (!workspaceOpen) visit('workspace')
+    // The board goes on leading: what the conversation opens is a tab next to it.
+    if (windowed && canSplit) setSpot('side')
+    else if (!workspaceOpen && !beside) visit('workspace')
     setWorkspacePage({ action: 'show', page })
   }
   function enterChat(chatId) {
@@ -544,8 +550,8 @@ function Shell() {
       setTarget({ chatId: id })
     }
     if (!boardLeads) return
-    if (small && spot === 'side') expand()
-    else setPanel(true)
+    setPanel(true)
+    if (id === inSight) setWorkspacePage({ action: 'chat' })
   }
   /** Vora, the default partner, is who the board's own button talks to. */
   async function openVora() {
@@ -556,7 +562,8 @@ function Shell() {
   function leaveBoard() {
     if (!canSplit) return expand()
     setBoardWith(groupId ?? context.chatId)
-    showPage({ type: 'board' })
+    visit('workspace')
+    setWorkspacePage({ action: 'show', page: { type: 'board' } })
   }
   function openBeside(chatId, { name, partner }) { showPage({ type: 'chat', key: chatId, name, partner }) }
   function closeFloating() {
@@ -565,8 +572,13 @@ function Shell() {
   }
   const inSight = place.groupId ?? place.chatId
   // One that was open before has its own tabs already; the board comes forward among them.
-  useLayoutEffect(() => { if (workspaceOpen && boardWith && boardWith === inSight) setWorkspacePage({ action: 'show', page: { type: 'board' } }) }, [inSight])
-  const canDock = canSplit && taskVisible && !compact
+  useLayoutEffect(() => {
+    if (!boardWith || boardWith !== inSight) return
+    if (workspaceOpen) setWorkspacePage({ action: 'show', page: { type: 'board' } })
+    else if (beside) setWorkspacePage({ action: 'chat' })
+  }, [inSight])
+  useEffect(() => { if (beside) setWorkspaceMounted(true) }, [beside])
+  const canDock = canSplit && taskVisible && (!compact || beside)
   const onPage = taskVisible && !groupId ? context.chatId : null
   useEffect(() => { if (onPage) setFloating(old => old?.chatId === onPage ? null : old) }, [onPage])
   function closePanel() { setPanel(false); focus('panel-toggle') }
@@ -593,7 +605,7 @@ function Shell() {
       }
       case 'toggleRight':
         if (workspaceOpen) return openTask()
-        if (inContent) return panel ? closePanel() : small ? expand() : setPanel(true)
+        if (inContent) return panel ? closePanel() : small && !boardLeads ? expand() : setPanel(true)
         return visit('workspace')
       case 'split':
       case 'fullscreen':
@@ -603,17 +615,17 @@ function Shell() {
       case 'files':
       case 'browser':
       case 'terminal':
-        if (!workspaceOpen) visit('workspace')
+        if (!workspaceOpen && !beside) visit('workspace')
         return setWorkspacePage({ action })
       case 'closePage':
-        if (workspaceOpen) return setWorkspacePage({ action })
+        if (workspaceOpen || beside) return setWorkspacePage({ action })
         if (panel) return closePanel()
         if (back) return visit(back)
         return false
       case 'refreshPage': {
         const reload = document.getElementById('preview-reload')
-        if (workspaceOpen && reload && !reload.disabled && reload.getClientRects().length) return reload.click()
-        if (workspaceOpen) return setWorkspacePage({ action })
+        if ((workspaceOpen || beside) && reload && !reload.disabled && reload.getClientRects().length) return reload.click()
+        if (workspaceOpen || beside && !chatInFront) return setWorkspacePage({ action })
         if (taskVisible) return window.dispatchEvent(new Event('vora:task-reload'))
         return notify(t.panelRequired)
       }
@@ -663,11 +675,11 @@ function Shell() {
   useEffect(() => {
     const resize = () => {
       setSmall(narrow.matches)
-      if (narrow.matches && panel) expand()
+      if (narrow.matches && panel && !boardLeads) expand()
     }
     narrow.addEventListener('change', resize)
     return () => narrow.removeEventListener('change', resize)
-  }, [panel])
+  }, [panel, boardLeads])
   useEffect(() => {
     let disconnected = false
     return window.vora.subscribe(event => {
@@ -707,7 +719,7 @@ function Shell() {
       desk={{ ...desk, place: active === 'canvas' ? desk.place : null }}
       lang={preferences.lang} target={targetChat} openProject={context.projectId} renew={renew} hidden={collapsed} />
     {!collapsed && <RailDivider lang={preferences.lang} />}
-    <canvas.Area {...{ desk, active, workspaceOpen }} lang={preferences.lang}><main className="app-stage" data-panel={compact && !windowed} data-split={split} data-full={(workspaceOpen && !split) || undefined} data-banded={Boolean(other) || workspaceOpen || boardLeads || active === 'canvas' || undefined}>
+    <canvas.Area {...{ desk, active, workspaceOpen }} lang={preferences.lang}><main className="app-stage" data-panel={compact && !boardLeads} data-split={split || beside} data-lead={beside ? 'board' : undefined} data-full={(workspaceOpen && !split) || undefined} data-banded={Boolean(other) || workspaceOpen || boardLeads || active === 'canvas' || undefined}>
       {desk.opened && <section className="content-page canvas-page" hidden={active !== 'canvas'}>
         <Recover t={t}><canvas.Page lang={preferences.lang} place={desk.place} labels={t} visible={active === 'canvas'} go={desk.go} showAssets={desk.showAssets} openChat={targetChat} manage={manage} settingsOpen={settings}
           openProviders={() => { setSettingsTab('providers'); setSettings(true) }} /></Recover>
@@ -723,7 +735,7 @@ function Shell() {
             <Icon name="message" size={16} />{t.chat}
           </Button>}
         </section>)}
-      <div ref={holder} className={windowed ? 'task-holder preview-window' : 'task-holder'} style={windowPlace} hidden={!taskVisible} data-compact={compact} data-board={compact && boardLeads || undefined}>
+      <div ref={holder} id="conversation" className={windowed ? 'task-holder preview-window' : 'task-holder'} style={windowPlace} hidden={!taskVisible} data-compact={compact} data-board={beside ? 'tab' : windowed ? 'window' : undefined}>
         {portal && <Recover t={t}><Task canvas={canvas} onContext={setContext} edits={edits} lang={preferences.lang} settingsOpen={settings}
           openProviders={() => { setSettingsTab('providers'); setSettings(true) }} visible={taskVisible && !groupId} compact={compact}
           workspaceOpen={workspaceOpen}
@@ -732,22 +744,22 @@ function Shell() {
         {groupId && <Recover t={t}><GroupPage {...{ groupId, compact, workspaceOpen, notify }} lang={preferences.lang} visible={taskVisible} onVisit={visit} onContext={setGroupContext} roomy={canDock} onOpenChat={enterChat} onOpenBeside={openBeside} onOpenWindow={(chatId, name) => setFloating({ chatId, name })}
           onGone={() => enterGroup(null)} settingsRequest={groupSettings} /></Recover>}
         {compact && <div className="panel-tools">
-          {boardLeads && (windowed ? !small && <Tool id="panel-dock" label={t.group.openBeside} icon="panelRight" action={() => placeChat('side')} /> : <Tool id="panel-float" label={t.group.openWindow} icon="pip" action={() => placeChat('window')} />)}
+          {windowed && canSplit && <Tool id="panel-dock" label={t.group.openBeside} icon="panelRight" action={() => placeChat('side')} />}
           <Tool id="panel-expand" label={boardLeads ? t.group.enterChat : t.full} icon="expand" action={boardLeads ? leaveBoard : expand} />
-          <Tool id="panel-close" label={t.close} icon="close" action={closePanel} />
+          {beside ? <Tool id="panel-float" label={t.group.openWindow} icon="pip" action={() => placeChat('window')} /> : <Tool id="panel-close" label={t.close} icon="close" action={closePanel} />}
         </div>}
         {windowed && <i className="preview-corner" aria-hidden="true" />}
         {back && <Button id="content-back" className="back-link" size="sm" onClick={() => visit(back)}>
           <Icon name="chevronLeft" size={14} />{preferences.lang === 'zh' ? '返回' : 'Back to '}{t[back]}</Button>}
       </div>
-      {split && <Splitter lang={preferences.lang} />}
-      {workspaceMounted && <div className="workspace-panel" hidden={!workspaceOpen}>
-        <Recover t={t}><Workspace lang={preferences.lang} context={place} visible={workspaceOpen} notify={notify}
-          pageRequest={workspacePage} setEdits={setEdits} consume={setWorkspacePage} collapse={openTask} boardWith={boardWith}
-          board={visible => <Board {...boardProps} beside visible={visible} lead={() => { visit(BOARD); setPanel(true) }} />} /></Recover>
+      {(split || beside) && <Splitter key={beside ? 'board' : 'chat'} lang={preferences.lang} board={beside} />}
+      {(workspaceMounted || beside) && <div className="workspace-panel" hidden={!workspaceOpen && !beside}>
+        <Recover t={t}><Workspace lang={preferences.lang} context={place} visible={workspaceOpen || beside} chatInFront={beside ? setChatInFront : null} notify={notify}
+          pageRequest={workspacePage} setEdits={setEdits} consume={setWorkspacePage} collapse={beside ? closePanel : openTask} boardWith={boardWith}
+          board={visible => <Board {...boardProps} beside visible={visible} lead={() => { visit(BOARD); setPanel(true); setWorkspacePage({ action: 'chat' }) }} />} /></Recover>
         <div className="panel-tools">
-          {canSplit && <Tool id="workspace-expand" label={split ? t.fullPanel : t.split} icon={split ? 'maximizePanel' : 'restorePanel'} action={() => setFull(!full)} />}
-          <Tool id="workspace-close" label={t.closePanel} icon="panelRight" action={openTask} />
+          {canSplit && !beside && <Tool id="workspace-expand" label={split ? t.fullPanel : t.split} icon={split ? 'maximizePanel' : 'restorePanel'} action={() => setFull(!full)} />}
+          <Tool id="workspace-close" label={t.closePanel} icon="panelRight" action={beside ? closePanel : openTask} />
         </div>
       </div>}
       {navError && <div role="alert" className="nav-failure">{t.unable}<Button onClick={load}>{t.retry}</Button></div>}

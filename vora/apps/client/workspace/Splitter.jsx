@@ -1,11 +1,12 @@
-/** The stored fraction applies to the two panes, excluding the navigation rail. */
+/** The stored fraction applies to the two panes, excluding the navigation rail. A leading board has one of its own, wider than a conversation's. */
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { watchResizeIntent } from '../resize-intent.mjs'
 
-/** @param {object} props Interface language. @returns {React.ReactElement} Keyboard and pointer resize handle. */
-export function Splitter({ lang }) {
+/** @param {object} props Interface language; `board` is on when the board leads. @returns {React.ReactElement} Keyboard and pointer resize handle. */
+export function Splitter({ lang, board }) {
+  const kept = board ? 'boardRatio' : 'workspaceRatio', usual = board ? 0.66 : 0.5
   const handle = useRef(null)
-  const [ratio, setRatio] = useState(() => Number(localStorage.workspaceRatio) || 0.5)
+  const [ratio, setRatio] = useState(() => Number(localStorage[kept]) || usual)
   const [width, setWidth] = useState(1000)
   const clamp = value => Math.max(420 / width, Math.min(1 - 340 / width, value))
   const actual = clamp(ratio)
@@ -24,12 +25,12 @@ export function Splitter({ lang }) {
   function update(value) {
     const next = clamp(value)
     setRatio(next)
-    localStorage.workspaceRatio = String(next)
+    localStorage[kept] = String(next)
   }
   // The panes follow the pointer at once; their widths only ease when the workspace opens, closes or changes size.
   const dragging = on => { handle.current.parentElement.toggleAttribute('data-resizing', on) }
   return <div className="workspace-divider" ref={handle} role="separator" aria-orientation="vertical" tabIndex={0}
-    aria-label={lang === 'zh' ? '调整对话与工作区宽度' : 'Resize conversation and workspace'}
+    aria-label={lang === 'zh' ? board ? '调整看板与工作区宽度' : '调整对话与工作区宽度' : board ? 'Resize board and workspace' : 'Resize conversation and workspace'}
     aria-valuemin={Math.round(42000 / width)} aria-valuemax={Math.round(100 - 34000 / width)} aria-valuenow={Math.round(actual * 100)}
     onPointerDown={e => {
       if (e.button !== 0) return
@@ -42,10 +43,10 @@ export function Splitter({ lang }) {
     }}
     onPointerUp={() => dragging(false)}
     onPointerCancel={() => dragging(false)}
-    onDoubleClick={() => update(0.5)}
+    onDoubleClick={() => update(usual)}
     onKeyDown={e => {
       if (!['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter'].includes(e.key)) return
       e.preventDefault()
-      update(({ Home: 0, End: 1, Enter: 0.5, ArrowLeft: actual - 16 / width, ArrowRight: actual + 16 / width })[e.key])
+      update(({ Home: 0, End: 1, Enter: usual, ArrowLeft: actual - 16 / width, ArrowRight: actual + 16 / width })[e.key])
     }} />
 }

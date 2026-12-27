@@ -2,9 +2,11 @@
 import React, { useReducer, useRef, useState } from 'react'
 import { Button, ScrollArea, Tooltip } from '../../../packages/ui/index.jsx'
 import { QuestionCard } from '../conversation/Cards.mjs'
+import { MarkdownText } from '../conversation/Text.jsx'
 import { ReplyFile } from '../conversation/ReplyFile.jsx'
-import { bareCommand, toolArguments, toolKind } from '../conversation/work-text.mjs'
+import { bareCommand, seen, toolArguments, toolKind } from '../conversation/work-text.mjs'
 import { Face, Small } from './parts.jsx'
+import { plain } from './state.mjs'
 
 // What an engine asks to do begins its reason (conductor), and names what it is about.
 const WANTS = { 命令: 'command', 网址: 'url', 路径: 'path', 文件: 'files' }
@@ -13,9 +15,12 @@ const WANTS = { 命令: 'command', 网址: 'url', 路径: 'path', 文件: 'files
 const ESCALATES = /^escalate sandbox to [\w-]+: /u
 const text = value => typeof value === 'string' ? value.trim() : ''
 
+/** What a partner handed in, as it reads in a conversation. */
+const Said = ({ id, text }) => <div className="pc-assistant"><MarkdownText messageId={'task:' + id} text={text} /></div>
+
 /** What an approval is for: `want` names the kind of act, `what` is the act itself, `aim` the partner's words for it, `why` its reason and `outside` that it leaves the sandbox. */
 export function wantOf({ reason, toolName, call }) {
-  const given = text(reason), why = given.replace(ESCALATES, ''), outside = why !== given
+  const given = seen(text(reason)), why = given.replace(ESCALATES, ''), outside = why !== given
   const [, about, named] = /^(命令|网址|路径|文件)：([\s\S]+)$/u.exec(why) ?? []
   if (about) return { want: WANTS[about], what: named, aim: '', why: '', outside }
   const step = { use: { content: call } }
@@ -29,8 +34,8 @@ export function wantOf({ reason, toolName, call }) {
   return { want, what, aim, why: why === aim ? '' : why, outside }
 }
 
-/** @param {object} props `asks` as `asksOf` gives them; `groupRequest` asks about this group; `say(text, clientId)` says something in it; `act.fileAt(path)` says how a file that was handed in is found. */
-export function Waiting({ asks, t, act, request, groupRequest, say }) {
+/** @param {object} props `asks` as `asksOf` gives them; `groupRequest` asks about this group; `say(text, clientId)` says something in it; `act.fileAt(path)` says how a file that was handed in is found; `above` is what was said last, right over the cards. */
+export function Waiting({ asks, t, act, request, groupRequest, say, above }) {
   // The one on show stays while others come and go around it, so nobody answers what they were not looking at.
   const shown = useRef({ id: null, index: 0 })
   const [, draw] = useReducer(count => count + 1, 0)
@@ -40,12 +45,12 @@ export function Waiting({ asks, t, act, request, groupRequest, say }) {
   const turnTo = index => { shown.current = { id: asks[index].id, index }; draw() }
   if (!ask) return null
   return <section className="pc-card gc-wait" aria-label={t.asks} key={ask.id}>
-    <Ask {...{ ask, t, act, request, groupRequest, say }}>{asks.length > 1 && <span className="gc-pager"><Small icon="chevronLeft" label={t.previousAsk} disabled={!index} onClick={() => turnTo(index - 1)} />
+    <Ask {...{ ask, t, act, request, groupRequest, say, above }}>{asks.length > 1 && <span className="gc-pager"><Small icon="chevronLeft" label={t.previousAsk} disabled={!index} onClick={() => turnTo(index - 1)} />
       <small>{index + 1}/{asks.length}</small><Small icon="chevronRight" label={t.nextAsk} disabled={index === asks.length - 1} onClick={() => turnTo(index + 1)} /></span>}</Ask>
   </section>
 }
 
-function Ask({ ask, t, act, request, groupRequest, say, children }) {
+function Ask({ ask, t, act, request, groupRequest, say, above, children }) {
   const [busy, setBusy] = useState(false)
   // What is wrong with the work, while the user says so.
   const [wrong, setWrong] = useState(null)
@@ -88,7 +93,7 @@ function Ask({ ask, t, act, request, groupRequest, say, children }) {
     actions = question.options.map(({ label }) => button(label, () => respond({ answers: [{ id: question.id, selected: [label] }] })))
   } else if (kind === 'led') {
     // Without options it is answered in the composer below.
-    title = t.asksYou(name, task.ask.text)
+    title = t.asksYou(name, plain(task.ask.text))
     actions = task.ask.options?.map(option => button(option, () => answerWith(option)))
   } else if (kind === 'question') {
     title = t.asksYou(name, work.title)
@@ -109,7 +114,7 @@ function Ask({ ask, t, act, request, groupRequest, say, children }) {
     // Of a part of the task only what is asked is known, not what it came to.
     const result = task.ask.taskId === task.id ? task.result : null, said = result?.text || task.ask.text
     title = t.finished(name, task.ask.title)
-    body = <>{said && <p className="pc-card-text">{said}</p>}
+    body = <>{said && said.trim() !== above?.trim() && <Said id={task.id} text={said} />}
       {result?.files?.length > 0 && <div className="gc-files">{result.files.map(file => <ReplyFile key={file.path} {...act.fileAt(file.path)} label={file.name} />)}</div>}
       {wrong !== null && <textarea className="pc-textarea" rows={2} autoFocus value={wrong} placeholder={t.whatIsWrong} aria-label={t.whatIsWrong} onChange={event => setWrong(event.target.value)}
         onKeyDown={event => {
@@ -122,7 +127,7 @@ function Ask({ ask, t, act, request, groupRequest, say, children }) {
       : <>{button(t.cancel, () => setWrong(null))}<Button variant="primary" disabled={!wrong.trim()} aria-disabled={busy || undefined} onClick={busy ? undefined : () => settleTask('board/return', { text: wrong.trim() })}>{t.giveBack}</Button></>
   } else if (kind === 'returns' || kind === 'interrupted') {
     title = kind === 'returns' ? t.returned(task.ask.title, task.ask.returns) : t.broken(task.ask.title)
-    body = task.ask.text && <p className="pc-card-text">{task.ask.text}</p>
+    body = task.ask.text && <Said id={task.id} text={task.ask.text} />
     actions = <>{button(t.drop, () => settleTask('board/drop'))}{button(kind === 'returns' ? t.carryOn : t.goOnWith, () => settleTask('board/carry-on'), 'primary')}</>
   } else {
     title = t.held(name, work.title)

@@ -7,6 +7,7 @@ import { Icon } from '../../../packages/icons/index.jsx'
 import { AvatarCache, createAvatarCache } from '../../../packages/partners/ui/avatars.js'
 import { PreviewSlot } from '../conversation/Preview.jsx'
 import { CrewFace } from '../partners/crew.jsx'
+import { GroupFaceOf } from '../groups/parts.jsx'
 import { Browser, webAddress } from './Browser.jsx'
 import { Context } from './Context.jsx'
 import { FilePage, Files } from './Files.jsx'
@@ -32,7 +33,11 @@ const tools = {
   jobs: { Panel: Jobs, icon: Wrench01Icon, available: data => Boolean(data?.jobs?.length || data?.history?.length) },
 }
 
+/** The conversation beside a leading board is a tab too. The shell draws it over the stage, so it is not a page of this one. */
+const OWN = 'conversation'
+
 function Glyph({ type, page }) {
+  if (type === OWN) return page.group ? <GroupFaceOf group={page.group} /> : page.face ? <CrewFace partner={page.face} /> : <Icon name="message" size={16} />
   return type === 'chat' ? <CrewFace partner={page.partner} /> : type === 'start' ? <Icon name="plus" size={16} /> : type === 'board' ? <Icon name="tasks" size={16} /> :
     <HugeiconsIcon icon={tools[type].icon} size={16} aria-hidden="true" />
 }
@@ -58,16 +63,22 @@ function Start({ t, open, data, project, visible }) {
   </div>
 }
 
+/** The empty tab nobody asked for, there while nothing is open. */
+const firstTab = () => ({ ...makeTab('start'), first: true })
+
 function makeTab(type, number, page) {
   return { type, number, page, id: crypto.randomUUID() }
 }
 
 const sameAddress = (one, other) => URL.canParse(one) && URL.canParse(other) && new URL(one).href === new URL(other).href
 
-function Tabs({ visible, board, boardWith, groupId, project, projectId, chatId, lang, notify, pageRequest, consume, collapse, setEdits }) {
+function Tabs({ visible, board, boardWith, groupId, project, projectId, chatId, title: name, face, group, chatInFront, lang, notify, pageRequest, consume, collapse, setEdits }) {
   const t = labels[lang]
-  const [tabs, setTabs] = useState(() => [makeTab(boardWith && boardWith === (chatId ?? groupId) ? 'board' : 'start')])
+  const [tabs, setTabs] = useState(() => [boardWith && boardWith === (chatId ?? groupId) ? makeTab('board') : firstTab()])
   const [active, activate] = useState(tabs[0].id)
+  // Beside a leading board its own tab would show it twice, and the conversation comes first.
+  const own = visible && chatInFront ? { id: OWN, type: OWN, page: { name, face, group } } : null
+  const strip = own ? [own, ...tabs.filter(tab => tab.type !== 'board' && !tab.first)] : tabs
   // The tab that open() just made: { id, added }. `added` (the strip grew) lasts for the tab's entrance; the page keeps its
   // entrance until another tab is shown, because swapping animations on a visible page would replay one.
   const [fresh, setFresh] = useState(null)
@@ -89,7 +100,8 @@ function Tabs({ visible, board, boardWith, groupId, project, projectId, chatId, 
       return next
     })
   }, [dirty, setEdits])
-  const current = tabs.find(tab => tab.id === active)
+  const current = strip.find(tab => tab.id === active) ?? strip[0]
+  useLayoutEffect(() => { if (own) chatInFront(current === own) }, [Boolean(own), current === own])
   const refresh = () => setRevision(value => value + 1)
   const refreshJobs = useCallback(async () => {
     const token = ++ticket.current
@@ -116,7 +128,7 @@ function Tabs({ visible, board, boardWith, groupId, project, projectId, chatId, 
     const number = 1 + Math.max(0, ...tabs.filter(tab => tab.type === type).map(tab => tab.number))
     const tab = makeTab(type, number, page)
     const replaces = current.type === 'start' && type !== 'start'
-    setTabs(replaces ? tabs.map(item => item === current ? tab : item) : [...tabs, tab])
+    setTabs(replaces ? tabs.map(item => item === current ? tab : item) : [...tabs.filter(item => !own || !item.first), tab])
     setFresh({ id: tab.id, added: !replaces })
     activate(tab.id)
   }
@@ -136,18 +148,20 @@ function Tabs({ visible, board, boardWith, groupId, project, projectId, chatId, 
   }
   function close(tab) {
     if (tab.saving) return
+    if (tab === own) return collapse()
     guard(tab, () => {
       if (tabs.length === 1) {
-        const start = makeTab('start')
+        const start = firstTab()
         setTabs([start])
-        activate(start.id)
+        activate(own ? OWN : start.id)
+        if (own) return
         // A tab can go while another conversation is open.
         if (visible) collapse()
         return
       }
-      const index = tabs.indexOf(tab)
+      const index = strip.indexOf(tab)
       setTabs(list => list.filter(item => item.id !== tab.id))
-      if (tab === current) activate((tabs[index + 1] ?? tabs[index - 1]).id)
+      if (tab === current) activate((strip[index + 1] ?? strip[index - 1]).id)
     })
   }
   useLayoutEffect(() => {
@@ -157,6 +171,7 @@ function Tabs({ visible, board, boardWith, groupId, project, projectId, chatId, 
     if (action === 'refreshPage') refresh()
     else if (action === 'closePage') close(current)
     else if (action === 'show') show(page)
+    else if (action === 'chat') { if (own) activate(OWN) }
     else open(action)
   }, [visible, pageRequest])
   useLayoutEffect(() => {
@@ -169,7 +184,9 @@ function Tabs({ visible, board, boardWith, groupId, project, projectId, chatId, 
     return () => observer.disconnect()
   }, [visible, active, current.title])
 
-  function move(from, to) {
+  // The conversation stays first.
+  function move(tab, place) {
+    const from = tabs.findIndex(item => item.id === tab?.id), to = tabs.findIndex(item => item.id === place?.id)
     if (from === to || from < 0 || to < 0) return
     const list = [...tabs]
     list.splice(to, 0, ...list.splice(from, 1))
@@ -179,9 +196,9 @@ function Tabs({ visible, board, boardWith, groupId, project, projectId, chatId, 
     <header className="content-band">
       <div className="project-tabs" ref={rail} role="tablist" aria-label={t.tabs}
         onWheel={e => { if (!e.deltaX) rail.current.scrollLeft += e.deltaY }}>
-        {tabs.map((tab, index) => <div className="workspace-tab" key={tab.id} data-type={tab.type} data-new={fresh?.added && fresh.id === tab.id ? '' : undefined}
+        {strip.map((tab, index) => <div className="workspace-tab" key={tab.id} data-type={tab.type} data-new={fresh?.added && fresh.id === tab.id ? '' : undefined}
           onAnimationEnd={e => { if (e.target === e.currentTarget) setFresh(value => value && { ...value, added: false }) }}
-          draggable onDragStart={e => {
+          draggable={tab !== own} onDragStart={e => {
             moving.current = tab.id
             e.dataTransfer.effectAllowed = 'move'
             e.dataTransfer.setData('text/plain', title(tab))
@@ -189,21 +206,21 @@ function Tabs({ visible, board, boardWith, groupId, project, projectId, chatId, 
           onDragOver={e => { if (moving.current) e.preventDefault() }}
           onDrop={e => {
             e.preventDefault()
-            move(tabs.findIndex(item => item.id === moving.current), index)
+            move({ id: moving.current }, tab)
             moving.current = null
           }}>
-          <Button role="tab" id={'tab-' + tab.id} aria-selected={tab === current} aria-controls={'page-' + tab.id}
+          <Button role="tab" id={'tab-' + tab.id} aria-selected={tab === current} aria-controls={tab === own ? 'conversation' : 'page-' + tab.id}
             variant="ghost" tabIndex={tab === current ? 0 : -1} onClick={() => activate(tab.id)}
             onKeyDown={event => {
               if (event.key === 'Delete') return close(tab)
-              const count = tabs.length
+              const count = strip.length
               const next = { ArrowLeft: (index + count - 1) % count, ArrowRight: (index + 1) % count, Home: 0, End: count - 1 }[event.key]
               if (next === undefined) return
               event.preventDefault()
-              if (event.shiftKey) move(index, next)
+              if (event.shiftKey) move(tab, strip[next])
               else {
-                activate(tabs[next].id)
-                document.getElementById('tab-' + tabs[next].id)?.focus()
+                activate(strip[next].id)
+                document.getElementById('tab-' + strip[next].id)?.focus()
               }
             }}>
             <Glyph type={tab.type} page={tab.page} /><ClippedText text={title(tab)} />
