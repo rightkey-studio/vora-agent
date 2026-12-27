@@ -2,6 +2,9 @@
 import { toolArguments } from '../../../packages/partners/core/engine/step-list.js'
 import { opensTurn, toolName, toolState, workSummary } from '../../../packages/partners/ui/timeline.js'
 
+/** Keys sent to a program have no picture of their own: Ctrl+C would read as nothing. */
+export const seen = text => text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/gu, key => 'Ctrl+' + String.fromCharCode(key.charCodeAt(0) + 64))
+
 const KINDS = {
   bash: 'run', pwsh: 'run', exec: 'run', exec_command: 'run', shell_command: 'run',
   read: 'read', read_image: 'read', view_image: 'read',

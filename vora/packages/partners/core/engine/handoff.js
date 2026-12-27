@@ -11,6 +11,9 @@
 import { stamp } from './local-stamp.js'
 import { isVoiceCall, voiceCallText } from './voice-call.js'
 
+// The rows by which the host hands over what is nobody's message here: a group's work, and what became of a request to open one.
+const HANDED = ['group-work', 'group-answer']
+
 export const HANDOFF_BUDGET = 16000
 const RECENT_TURNS = 4
 const DIGEST_LINE_MAX = 120
@@ -95,12 +98,12 @@ function turnsOf(messages, current, nobody) {
     if (work) {
       if (!works.has(work)) works.set(work, { rows: [], speaker })
       const turn = works.get(work)
-      if (message.role === 'thinking' || message.role === 'notice' && !['work', 'work-note', 'group-work'].includes(kind)) continue
-      turn.rows.push(message.role === 'notice' && kind !== 'group-work' ? { ...message, role: 'user' } : message)
+      if (message.role === 'thinking' || message.role === 'notice' && !['work', 'work-note', ...HANDED].includes(kind)) continue
+      turn.rows.push(message.role === 'notice' && !HANDED.includes(kind) ? { ...message, role: 'user' } : message)
       Object.assign(turn, { at: message.createdAt, seq: message.seq })
       continue
     }
-    const approved = message.role === 'notice' && ['plan-approved', 'group-work'].includes(kind)
+    const approved = message.role === 'notice' && ['plan-approved', ...HANDED].includes(kind)
     if (!approved && ['agent_switch', 'thinking', 'notice'].includes(message.role)) continue
     if (message.role === 'user' || approved || turns.length === 0 || isVoiceCall(turns.at(-1).rows[0])) turns.push({ at: message.createdAt, rows: [], speaker })
     turns.at(-1).rows.push(message)
@@ -127,6 +130,7 @@ function verbatim(turn) {
   for (const row of turn.rows) {
     if (isVoiceCall(row)) lines.push(`### 语音通话（${stamp(row.createdAt)}）\n${textOf(row)}`)
     else if (row.content.kind === 'group-work') lines.push(`### 群里交办的工作（${stamp(row.createdAt)}）\n${textOf(row)}`)
+    else if (row.content.kind === 'group-answer') lines.push(`### 宿主通知（${stamp(row.createdAt)}）\n${textOf(row)}`)
     else if (row.role === 'notice') lines.push(`### 用户（${stamp(row.createdAt)}）\n${PLAN_APPROVED}`)
     else if (row.role === 'plan') lines.push(`### ${turn.speaker}给出的计划\n${textOf(row)}`)
     else if (row.role === 'user') lines.push(`### 用户（${stamp(row.createdAt)}）\n${textOf(row)}`)
@@ -145,8 +149,8 @@ function digest(turn) {
   const reply = turn.rows.findLast(row => row.role === 'assistant')
   const plan = turn.rows.findLast(row => row.role === 'plan')
   const approved = turn.rows.some(row => row.content.kind === 'plan-approved')
-  const given = turn.rows.find(row => row.content.kind === 'group-work')
-  const parts = [user ? `用户：${oneLine(textOf(user))}` : given ? oneLine(given.content.summary) : approved ? PLAN_APPROVED : null, plan ? `计划：${plan.content.title}` : null, reply ? `${turn.speaker}：${oneLine(textOf(reply))}` : null].filter(Boolean)
+  const given = turn.rows.find(row => HANDED.includes(row.content.kind))
+  const parts = [user ? `用户：${oneLine(textOf(user))}` : given ? oneLine(given.content.summary ?? textOf(given)) : approved ? PLAN_APPROVED : null, plan ? `计划：${plan.content.title}` : null, reply ? `${turn.speaker}：${oneLine(textOf(reply))}` : null].filter(Boolean)
   return clip(`- ${stamp(turn.at)} ${parts.join(' → ') || '（工具操作）'}`, DIGEST_LINE_MAX)
 }
 

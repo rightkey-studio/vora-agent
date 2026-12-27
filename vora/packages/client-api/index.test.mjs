@@ -3,7 +3,6 @@ import { pluginExamples } from './plugins.mjs'
 import { executionExamples } from './execution.mjs'
 /** Every public operation crosses the same validation, deadline and cancellation boundaries. */
 import { contentExamples } from './content.mjs'
-import { workbenchExamples } from './workbench.mjs'
 import { winAigcExamples } from './win-aigc.mjs'
 import { skillMapExamples } from './skill-map.mjs'
 import { canvasExamples } from './canvas.mjs'
@@ -23,7 +22,7 @@ const partner = { partnerId: 'p' }
 const group = { groupId: 'g' }
 const memoryEntry = { ...partner, filename: 'entry.md', expectedUpdatedAt: '2026-12-17T00:00:00Z' }
 const examples = {
-  ...workspace, ...automation, ...contentExamples, ...workbenchExamples, ...winAigcExamples, ...skillMapExamples, ...canvasExamples, ...pluginExamples, ...appearanceExamples, ...executionExamples,
+  ...workspace, ...automation, ...contentExamples, ...winAigcExamples, ...skillMapExamples, ...canvasExamples, ...pluginExamples, ...appearanceExamples, ...executionExamples,
   'preferences/plugins': {},
   'preferences/changes': {},
   'preferences/presets': {},
@@ -55,8 +54,9 @@ const examples = {
   'tools/mcp': chat, 'feedback/get': { ...chat, seq: 2 },
   'feedback/set': { ...chat, seq: 2, rating: 'positive', version: null },
   'host/status': {}, 'partners/list': {}, 'partners/create': { name: '伙伴' }, 'partners/chat': chat,
-  'partners/status': { ...chat, clientId: 'a' }, 'partners/send': { ...chat, clientId: 'a', text: '你好' },
+  'partners/status': { ...chat, clientId: 'a' }, 'partners/send': { ...chat, clientId: 'a', text: '你好', taskId: 't' },
   'partners/respond': { ...chat, interactionId: 'approval', answer: { decision: 'reject' } },
+  'partners/group-request/answer': { requestId: 'r', decision: 'once' },
   'partners/events': { ...chat, cursor: { seq: 0, epoch: 'e' } },
   'partners/file': { ...chat, id: 'a'.repeat(64) },
   'partners/attachment': { ...chat, id: 'a', mediaType: 'image/png' },
@@ -85,6 +85,11 @@ const examples = {
   'groups/read/wrong': { ...group, messageId: 'm', partnerId: 'p', wrong: true },
   'groups/search': { ...group, kind: 'image' }, 'groups/around': { ...group, messageId: 'm' },
   'groups/attachment': { ...group, id: 'a'.repeat(64), mediaType: 'image/png' }, 'groups/file': { ...group, id: 'a'.repeat(64) },
+  'board/list': {}, 'board/events': { cursor: { seq: 0, epoch: 'e' } }, 'board/add': { title: '给域名续费', dueAt: 1 },
+  'board/update': { taskId: 't', owner: { kind: 'partner', id: 'p', name: '陈野' }, projectId: null }, 'board/move': { taskId: 't', beforeId: null },
+  'board/open': { taskId: 't' }, 'board/start': { taskId: 't' }, 'board/accept': { taskId: 't' }, 'board/return': { taskId: 't', text: '还没好' }, 'board/carry-on': { taskId: 't' },
+  'board/drop': { taskId: 't' }, 'board/reopen': { taskId: 't' }, 'board/delete': { taskId: 't' },
+  'board/plan/start': { planId: 'n', rows: [{ id: 'r', on: true, owner: { kind: 'user' } }, { id: 's', on: false, owner: null }] }, 'board/plan/dismiss': { planId: 'n' },
   'partners/user': {},
   'partners/user/set': { name: '昵称' },
   'partners/user/learned/enabled': { enabled: false },
@@ -94,7 +99,7 @@ const examples = {
   'partners/quick-model/set': { ...partner, enabled: true, route: { engine: 'codex', provider: 'vendor', model: 'model', reasoningEffort: null } },
   'partners/work-mode/set': { ...partner, preset: 'test' },
   'partners/apps': partner,
-  'partners/apps/set': { ...partner, apps: ['workbench'], enabled: false },
+  'partners/apps/set': { ...partner, apps: ['content'], enabled: false },
   'partners/connectors': partner,
   'partners/connectors/set': { ...partner, connectors: ['vora'], enabled: false },
   'connectors/list': {},
@@ -152,6 +157,8 @@ test('only explicit operations and fields cross IPC', () => {
   assert.throws(() => validate('partners/engines/antigravity/start', { task: 'uninstall' }), { code: 'invalid-argument' })
   for (const op of ['__proto__', 'constructor', 'raw/fetch']) assert.throws(() => validate(op, {}), { code: 'unsupported-operation' })
   assert.throws(() => validate('partners/respond', { ...examples['partners/respond'], answer: { decision: 'grant-all' } }))
+  assert.throws(() => validate('partners/group-request/answer', { requestId: 'r', decision: 'yes' }))
+  assert.throws(() => validate('partners/profile/update', { partnerId: 'p', expectedVersion: 1, canOpenGroups: 'yes' }))
   assert.throws(() => validate('partners/events', { ...chat, cursor: { seq: -1, epoch: 'x' } }))
 })
 

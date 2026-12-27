@@ -187,6 +187,11 @@ export function groupSession(groupId, render) {
     if (view.text.trim()) return update({ status: 'finishDraft' })
     write({ text: outbox.drop(clientId).text })
   }
+  /** Says something in the group by a button; what stands in the composer stays there. The same `clientId` is the same message. */
+  async function say(text, clientId) {
+    const { message } = await request('groups/send', { clientId, text })
+    if (!disposed) show(applyEvent(view.state, { type: 'message', message }))
+  }
   function attach(chosen) {
     reading = reading.then(async () => {
       for (const file of chosen) {
@@ -203,7 +208,7 @@ export function groupSession(groupId, render) {
   render(view)
   void reload()
   return {
-    request, send, again, drop: clientId => outbox.drop(clientId), attach, older, reach, reload, gone,
+    request, send, say, again, drop: clientId => outbox.drop(clientId), attach, older, reach, reload, gone,
     save: text => write({ text }),
     modify: write,
     /** What `groups/update` answers, before its event does. */

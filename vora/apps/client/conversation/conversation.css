@@ -179,7 +179,7 @@ button:is(.pc-work-head,.pc-step-head):hover{color:var(--pc-t1)}
 .pc-option[aria-pressed="true"]{background:var(--pc-selected)}
 .pc-option-label{font-size:var(--vora-text);font-weight:500}
 .pc-option-description{color:var(--pc-t3);font-size:var(--vora-caption)}
-.pc-textarea{width:100%;min-height:56px;padding:8px 10px;border:1px solid var(--pc-line2);border-radius:var(--pc-radius-input);background:var(--pc-surface);color:var(--pc-t1);font:inherit;font-size:var(--vora-text);resize:vertical}
+.pc-textarea{width:100%;min-height:56px;padding:8px 10px;border:1px solid var(--pc-line2);border-radius:var(--pc-radius-input);background:var(--pc-surface);color:var(--pc-t1);font:inherit;font-size:var(--vora-text);resize:none;field-sizing:content;max-height:200px}
 .pc-textarea::placeholder,.pc-input::placeholder{color:var(--pc-t3)}
 
 .pc-queue{display:flex;flex-direction:column;gap:4px;padding:8px 8px 8px 12px;border:1px solid var(--pc-line);border-radius:var(--pc-radius-card);background:var(--pc-surface);animation:pc-reveal var(--pc-base) var(--pc-ease-out)}

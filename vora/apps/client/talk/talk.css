@@ -1,7 +1,7 @@
 /* A talk with partners, alone or in a group (DESIGN.md §7.7). Conversations that do work look as they did. */
 
 /* What the user says wears a color of its own, and all that stands on it follows. */
-:is(.gc-mine, .task-page[data-partner]) .pc-user {
+:is(.gc-mine, .gc-brief, .task-page[data-partner]) .pc-user {
   --pc-t1: var(--vora-on-bubble); --pc-t2: color-mix(in srgb, var(--vora-on-bubble) 80%, transparent); --pc-t3: var(--pc-t2);
   --pc-line: color-mix(in srgb, var(--vora-on-bubble) 24%, transparent); --pc-line2: color-mix(in srgb, var(--vora-on-bubble) 56%, transparent); --pc-inset: color-mix(in srgb, var(--vora-on-bubble) 14%, transparent);
   --vora-muted: var(--pc-t2); --vora-ink: var(--vora-on-bubble); --vora-line-strong: var(--pc-line2); --vora-control: var(--pc-inset); --vora-hover: var(--pc-inset);
@@ -30,6 +30,7 @@
 .pt-talk > .pt-row.pc-row { gap: 0; margin: 16px 0 0; align-items: stretch; }
 .pt-talk > .pt-row[data-joined] { margin-top: 4px; }
 .pt-talk > .pt-row:is([data-kind="decision"], [data-kind="work"], [data-kind="other"]) { margin-top: 12px; }
+.pt-talk > .pt-row[data-kind="other"] { gap: 8px; }
 .pt-talk > .pt-time { margin-top: 20px; color: var(--vora-muted); font-size: var(--vora-caption); text-align: center; }
 
 :is(.pt-talk, .gc-mine) .pc-user { position: relative; isolation: isolate; padding: 12px 14px; transform-origin: 100% 50%; }

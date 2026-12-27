@@ -4,6 +4,16 @@ import { reveal } from './workspace/labels.mjs'
 export const strings = {
   zh: {
     groups: '群聊', createGroup: '新建群聊', wantsYou: '等你', nothingSaid: '还没有消息', showMore: count => `再显示 ${count} 项`, showFewer: '收起', groupTasks: (name, count) => `${name}交办的 ${count} 个会话`,
+    board: {
+      columns: { confirm: '等你确认', doing: '正在执行', todo: '计划待办', done: '已完成' }, colon: '：', comma: '、', me: '我', nobody: '未指定', all: '所有项目', project: '选择项目', inProject: '项目', search: '搜索', searchTasks: '搜索任务', noMatch: '没有找到匹配的任务',
+      empty: '还没有任务，在对话里派出去的事会显示在这里', failed: '任务没有读出来，正在重试', actionFailed: '操作未完成，请重试', refused: { 'already-started': '已经开工，不能再换负责人', 'task-busy': '还在做，停下来以后再处理', 'partner-unavailable': '伙伴已暂停，恢复后再开工', 'model-unavailable': '还没有可用的模型，先在对话里选一个' }, add: '记一件事', addFailed: '没有记下来，请重试',
+      parts: (done, total) => `小任务，完成 ${done} 件，共 ${total} 件`, more: title => '更多：' + title, bug: 'Bug', dropped: '不做', lead: '看板为主', openWindow: '小窗打开', due: { today: '今天', tomorrow: '明天', by: date => date + ' 前', late: date => date + ' 已过期' },
+      actions: { start: '开始', finish: '完成', accept: '通过', assign: '换负责人', goal: '改完成标准…', up: '上移', down: '下移', drop: '不做', reopen: '重新打开', delete: '删除' }, droppedNow: '已移到「已完成」',
+      goalTitle: '完成标准', goalHint: '做到什么算完', save: '保存', cancel: '取消', deleteSure: title => `删除「${title}」？`, deleteWarning: '删除后不能恢复，它的对话保留。',
+      now: { working: '正在做', queued: '排队中', concluding: '正在写结论', waiting: name => name ? '在等' + name : '在等别的伙伴', reviewing: name => name ? name + '在看' : '等派活的伙伴看', returned: count => `第 ${count} 次退回，正在改` },
+      asks: { request: '想拉群', approval: '要你批准', question: '有事问你', plan: '计划等你看', held: '停住了', talked: '聊了很久，要不要继续', review: '做完了', interrupted: '没做完', returns: count => `退回 ${count} 次还没修好` },
+      begins: title => '发出后开工：' + title, detach: '移除', plan: '今天的计划', begin: '开始', fold: '收起', whoDoes: name => `由${name}做，点击更换`, candidate: '还没定', begun: count => `已开始 ${count} 件`, notBegun: count => `${count} 件没有开工，请到看板里重试`,
+    },
     group: {
       messages: '群聊消息', search: '搜索聊天记录', settings: '群设置', workspace: '打开工作区', connecting: '正在连接', offline: '连接中断，正在恢复', failed: '操作未完成，请重试', unreadable: '群聊没有读到，正在重试',
       you: '我', older: '更早的消息', olderQuote: '更早的消息', missing: '找不到这条消息', olderFailed: '更早的消息没有读到，请重试', more: '更多操作', close: '关闭', previous: '上一个', next: '下一个', play: '播放', pause: '暂停', seek: '播放进度',
@@ -18,6 +28,10 @@ export const strings = {
       wantsTo: { command: '要执行命令', url: '要打开网页', path: '要读写文件', files: '要改文件', other: '要你批准' }, aimsTo: (name, aim) => name + '要' + aim, handed: (name, again) => again ? ['在「', '」里等到了回复'] : [(name ?? '你') + '在「', '」里的交办'], back: '返回群聊', outside: '不受沙盒限制', demand: name => '给 ' + name + ' 补充要求', asksYou: (name, question) => name + '：' + question, plans: (name, title) => name + '的计划：' + title,
       held: (name, title) => `${name}的工作停住了：${title}`, holds: { 'thread-in-use': '正在 ChatGPT 或 Codex 中使用，完全退出后再继续', 'host-restart': '应用重启过，点继续接着做', 'consecutive-errors': '连着几次没成功，查看过程后再继续', other: '工作暂停了，点继续接着做' },
       talked: (names, count) => `${names.join('和')}已经连着聊了 ${count} 条`,
+      goal: '目标', project: '项目', goalDone: (done, total) => `完成 ${done} 件，共 ${total} 件`, opened: (name, others) => `${name}拉${others.join('、')}进群`, briefed: '你原来的话',
+      asksToOpen: (name, group) => `${name}想拉群「${group}」`, asksToAdd: (name, group) => `${name}想拉人进群「${group}」`, allowOnce: '允许', allowAlways: '总是允许', allowAlwaysWhy: name => `以后${name}拉群不再问你`,
+      finished: (name, title) => `${name}做完了：${title}`, accept: '通过', giveBack: '退回', whatIsWrong: '哪里不对',
+      returned: (title, count) => `「${title}」退回 ${count} 次还没修好`, broken: title => `没做完：${title}`, goOnWith: '接着做', answered: { granted: '已同意拉群请求：', refused: '已拒绝拉群请求：', void: '拉群请求已失效：' }, drop: '不做', carryOn: '继续改',
       say: '和大家说，@ 可以指定谁来答', sayMentioned: '@ 一位伙伴，它才会回答', sayOne: name => name + '来回答，@ 可以换别人',
       mentions: '提到伙伴', add: '添加', addFiles: '添加文件、图片或视频…', remove: '移除', preview: '预览', image: '图片', send: '发送', stopAll: '全部停下', expand: '放大输入框', shrink: '缩小输入框',
       notSent: '没发出去', again: '重发', drop: '删除', finishDraft: '请先处理当前草稿', tooLarge: '附件过大或太多，请减少后重试',
@@ -60,6 +74,16 @@ export const strings = {
   },
   en: {
     groups: 'Groups', createGroup: 'New group', wantsYou: 'Needs you', nothingSaid: 'No messages yet', showMore: count => `Show ${count} more`, showFewer: 'Show fewer', groupTasks: (name, count) => `${count} chats handed out by ${name}`,
+    board: {
+      columns: { confirm: 'Needs you', doing: 'In progress', todo: 'To do', done: 'Done' }, colon: ': ', comma: ', ', me: 'Me', nobody: 'Unassigned', all: 'All projects', project: 'Choose a project', inProject: 'Project', search: 'Search', searchTasks: 'Search tasks', noMatch: 'No matching tasks',
+      empty: 'No tasks yet. Work you hand out in a chat shows up here.', failed: 'Could not load the tasks, retrying', actionFailed: 'That did not go through. Try again.', refused: { 'already-started': 'It has started, so it stays with its partner', 'task-busy': 'Still in progress. Try again once it stops.', 'partner-unavailable': 'The partner is paused. Resume it first.', 'model-unavailable': 'No model is available. Choose one in the conversation first.' }, add: 'Note a task', addFailed: 'Not saved. Try again.',
+      parts: (done, total) => `Parts, ${done} of ${total} done`, more: title => 'More: ' + title, bug: 'Bug', dropped: 'Dropped', lead: 'Board first', openWindow: 'Open in a small window', due: { today: 'Today', tomorrow: 'Tomorrow', by: date => 'By ' + date, late: date => 'Overdue since ' + date },
+      actions: { start: 'Start', finish: 'Done', accept: 'Accept', assign: 'Assign to', goal: 'Edit goal…', up: 'Move up', down: 'Move down', drop: 'Drop', reopen: 'Reopen', delete: 'Delete' }, droppedNow: 'Moved to Done',
+      goalTitle: 'Goal', goalHint: 'When is it done?', save: 'Save', cancel: 'Cancel', deleteSure: title => `Delete “${title}”?`, deleteWarning: 'This cannot be undone. Its chat stays.',
+      now: { working: 'In progress', queued: 'In line', concluding: 'Writing the conclusion', waiting: name => 'Waiting for ' + (name || 'another partner'), reviewing: name => (name || 'A partner') + ' is checking', returned: count => `Sent back ${count} times, fixing` },
+      asks: { request: 'Wants to open a group', approval: 'Needs approval', question: 'Has a question', plan: 'Plan to review', held: 'On hold', talked: 'Long talk, go on?', review: 'Finished', interrupted: 'Not finished', returns: count => `Sent back ${count} times, not fixed` },
+      begins: title => 'Starts when sent: ' + title, detach: 'Remove', plan: 'Plan for today', begin: 'Start', fold: 'Dismiss', whoDoes: name => `Done by ${name}, press to change`, candidate: 'Not decided', begun: count => `${count} started`, notBegun: count => `${count} did not start. Try again on the board.`,
+    },
     group: {
       messages: 'Group messages', search: 'Search messages', settings: 'Group settings', workspace: 'Open workspace', connecting: 'Connecting', offline: 'Connection lost, reconnecting', failed: 'Something went wrong. Please try again.', unreadable: 'Could not load the group, retrying',
       you: 'Me', older: 'Earlier messages', olderQuote: 'An earlier message', missing: 'Message not found', olderFailed: 'Could not load earlier messages. Please try again.', more: 'More actions', close: 'Close', previous: 'Previous', next: 'Next', play: 'Play', pause: 'Pause', seek: 'Playback position',
@@ -74,6 +98,10 @@ export const strings = {
       wantsTo: { command: ' wants to run a command', url: ' wants to open a web page', path: ' wants to access a file', files: ' wants to change files', other: ' asks for approval' }, aimsTo: (name, aim) => name + ': ' + aim, handed: (name, again) => again ? ['Got an answer in “', '”'] : ['Handed over by ' + (name ?? 'you') + ' in “', '”'], back: 'Back to the group', outside: 'Runs outside the sandbox', demand: name => 'Add details for ' + name, asksYou: (name, question) => name + ': ' + question, plans: (name, title) => name + '’s plan: ' + title,
       held: (name, title) => `${name}’s work is on hold: ${title}`, holds: { 'thread-in-use': 'In use in ChatGPT or Codex. Quit it, then continue.', 'host-restart': 'The app was restarted. Continue to go on.', 'consecutive-errors': 'It failed several times in a row. View the work before going on.', other: 'The work is paused. Continue to go on.' },
       talked: (names, count) => `${names.join(' and ')} have exchanged ${count} messages`,
+      goal: 'Goal', project: 'Project', goalDone: (done, total) => `${done} of ${total} done`, opened: (name, others) => `${name} brought in ${others.join(', ')}`, briefed: 'Your own words',
+      asksToOpen: (name, group) => `${name} wants to open the group “${group}”`, asksToAdd: (name, group) => `${name} wants to add partners to “${group}”`, allowOnce: 'Allow', allowAlways: 'Always allow', allowAlwaysWhy: name => name + ' opens groups without asking from now on',
+      finished: (name, title) => `${name || 'Your partner'} finished: ${title}`, accept: 'Accept', giveBack: 'Send back', whatIsWrong: 'What is wrong?',
+      returned: (title, count) => `“${title}” was sent back ${count} times and is still not fixed`, broken: title => 'Not finished: ' + title, goOnWith: 'Continue', answered: { granted: 'You allowed the group ', refused: 'You did not allow the group ', void: 'No longer needed: the group ' }, drop: 'Drop', carryOn: 'Keep fixing',
       say: 'Message everyone, @ picks who answers', sayMentioned: '@ a partner to get an answer', sayOne: name => name + ' answers, @ picks someone else',
       mentions: 'Mention a partner', add: 'Add', addFiles: 'Add files, images or videos…', remove: 'Remove', preview: 'Preview', image: 'Image', send: 'Send', stopAll: 'Stop all', expand: 'Expand input', shrink: 'Collapse input',
       notSent: 'Not sent', again: 'Resend', drop: 'Delete', finishDraft: 'Finish your current draft first', tooLarge: 'Attachments are too large or too many.',

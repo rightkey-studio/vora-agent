@@ -38,12 +38,23 @@ export function createContentRpcHandler(library, parse) {
   }
 }
 
+// Hands a work the user picked to the task board; a project that was deleted meanwhile is said, not hidden behind a general failure.
+function submitTo(capture) {
+  return thing => {
+    try { return capture.submit(thing) }
+    catch (error) {
+      if (error.code === 'not-found') throw new SocialError('not-found', '这个项目已经不在了，请重新选择')
+      throw error
+    }
+  }
+}
+
 /**
  * Instantiate the built-in Vora Content App (no Cordis or DSH service dependencies).
  * @param {{
  *   pluginsRoot?: string,
  *   nativeDir?: string,
- *   workbenchCapture?: { version: number, submit: (payload: object) => Promise<unknown> } | null,
+ *   boardCapture?: Pick<import('../partners/core/board/capture.js').BoardCapture, 'submit'> | null,
  *   downloads?: string,
  *   reveal?: (path: string) => Promise<void>,
  *   library?: SocialLibrary,
@@ -62,7 +73,7 @@ export function createContentRpcHandler(library, parse) {
 export function createContentApp({
   pluginsRoot,
   nativeDir,
-  workbenchCapture = null,
+  boardCapture = null,
   downloads,
   reveal,
   library: injectedLibrary,
@@ -70,7 +81,7 @@ export function createContentApp({
   capabilities = null,
 } = {}) {
   const root = injectedLibrary?.root ?? ensureContentRoot(resolvePluginsRoot(pluginsRoot))
-  const submitCapture = workbenchCapture?.version === 2 ? payload => workbenchCapture.submit(payload) : null
+  const submitCapture = boardCapture && submitTo(boardCapture)
   const library = injectedLibrary ?? new SocialLibrary({ root, nativeDir, submitCapture })
   if (injectedLibrary && submitCapture) library.submitCapture = submitCapture
   const parse = injectedParse ?? new ParseService({ root, nativeDir, ...(downloads ? { downloads } : {}), ...(reveal ? { reveal } : {}) })

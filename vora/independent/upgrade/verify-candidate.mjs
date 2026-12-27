@@ -69,7 +69,6 @@ export const SUITES = Object.freeze({
     { id: 'm5:preferences-test', script: 'vora/independent/preferences-test.mjs', kind: 'smoke' },
     { id: 'm5:plugins-policy-smoke', script: 'vora/apps/host/plugins/policy-smoke.mjs', kind: 'smoke' },
     { id: 'm5:plugins-smoke', script: 'vora/apps/host/plugins/smoke.mjs', kind: 'smoke' },
-    { id: 'm5:workbench-smoke', script: 'vora/apps/client/workbench/smoke.mjs', kind: 'smoke' },
     { id: 'm5:content-smoke', script: 'vora/apps/host/content/smoke.mjs', kind: 'smoke' },
     { id: 'm5:appearance-smoke', script: 'vora/apps/host/appearance/smoke.mjs', kind: 'smoke' },
     { id: 'm5:execution-smoke', script: 'vora/apps/host/execution/smoke.mjs', kind: 'smoke' },

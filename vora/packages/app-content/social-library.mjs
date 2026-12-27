@@ -30,7 +30,7 @@ export function safeMediaUrl(platform, value) {
 
 function validatePayload(payload, allowed) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload) || Object.keys(payload).some(key => !allowed.includes(key))) throw new SocialError('bad-request', '收藏请求参数无效')
-  for (const key of ['platform', 'scope', 'folderId', 'cursor', 'id']) {
+  for (const key of ['platform', 'scope', 'folderId', 'cursor', 'id', 'projectId']) {
     if (payload[key] !== undefined && (typeof payload[key] !== 'string' || payload[key].length > 2000)) throw new SocialError('bad-request', '收藏请求参数无效')
   }
 }
@@ -150,7 +150,7 @@ export class SocialLibrary {
     if (this.disposed) throw new SocialError('unavailable', '收藏服务已关闭')
     signal?.throwIfAborted()
     const fields = { status: [], connect: ['platform'], 'open-window': ['platform'], 'cancel-auth': ['platform'], verify: ['platform'], disconnect: ['platform'],
-      refresh: ['platform', 'scope', 'folderId'], folders: ['platform', 'cursor'], works: ['platform', 'scope', 'folderId', 'cursor'], detail: ['platform', 'id'], capture: ['platform', 'id', 'spaceId'] }
+      refresh: ['platform', 'scope', 'folderId'], folders: ['platform', 'cursor'], works: ['platform', 'scope', 'folderId', 'cursor'], detail: ['platform', 'id'], capture: ['platform', 'id', 'projectId'] }
     const command = typeof endpoint === 'string' && endpoint.startsWith('social/') ? endpoint.slice('social/'.length) : ''
     if (!Object.hasOwn(fields, command)) throw new SocialError('bad-request', '未知收藏操作')
     validatePayload(payload, fields[command])
@@ -470,17 +470,18 @@ export class SocialLibrary {
     }
     if (!this.submitCapture) throw new SocialError('unavailable', '「任务看板」暂不可用，无法投递作品')
     signal.throwIfAborted(); this.assertCurrent(session)
+    const text = work.description.startsWith(work.title) ? work.description : [work.title, work.description].filter(Boolean).join('\n')
     return this.submitCapture({
-      spaceId: payload.spaceId, originKind: 'connector', contentBlocks: [{ type: 'text', text: work.description.startsWith(work.title) ? work.description : [work.title, work.description].filter(Boolean).join('\n') }, { type: 'url', url: work.sourceUrl }],
-      contextText: PLATFORMS[platform].name + ' · ' + work.author,
-      externalRefs: [{ platform, accountId: session.account.id, contentId: work.id }],
-      idempotencyKey: 'social:' + platform + ':' + session.account.id + ':' + work.id,
+      title: text.split('\n').find(line => line.trim()) ?? '',
+      text: [text, PLATFORMS[platform].name + ' · ' + work.author].filter(Boolean).join('\n\n'),
+      links: [work.sourceUrl], projectId: payload.projectId ?? null,
+      key: 'social:' + platform + ':' + session.account.id + ':' + work.id,
     })
   }
 
   cacheWork(session, work) {
     session.works.set(work.id, work)
-    // Bounded browsing cache; captures are owned by the workbench.
+    // Bounded browsing cache; what was delivered is kept by the task board.
     if (session.works.size > 5000) session.works.delete(session.works.keys().next().value)
   }
 

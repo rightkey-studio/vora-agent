@@ -15,7 +15,7 @@ try {
   const revision = baseline.revisions.production.commit
   assert.match(revision, /^[a-f0-9]{40}$/)
   execFileSync('git', ['archive', '--output', archive, revision, '--', 'vora/package.json',
-    ...['assistant', 'vora', 'workbench', 'news', 'content'].map(name => 'vora/packages/dsh-' + name)], { cwd: repo })
+    ...['assistant', 'vora', 'news', 'content'].map(name => 'vora/packages/dsh-' + name)], { cwd: repo })
   execFileSync('tar', ['-xf', archive, '-C', root])
   const lock = JSON.parse(execFileSync('git', ['show', revision + ':vora/package-lock.json'], { cwd: repo }))
   for (const name of ['js-yaml', 'argparse']) {

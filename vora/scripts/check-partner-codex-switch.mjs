@@ -333,11 +333,12 @@ async function host(root) {
     // DSH keeps the handoff in its own history; it is not given again.
     for (const record of requests.slice(later)) assert.equal(record.input.split(back.content.handoff.slice(0, 40)).length - 1, 1, 'the handoff goes once')
 
-    // Vora starts on DSH; the built-in Apps take whichever engine and model she is on.
+    // Vora starts on DSH and can be moved like anyone.
     const eva = registry.getDefault()
     assert.equal(conductor.routeFor(registry.session(eva.canonicalSessionId)).engine, 'dsh', 'Vora starts on DSH')
     await rpc('partners/model/set', { chatId: eva.id, engine: 'codex', provider: 'codex', model: 'gpt-5.5-mini' })
-    assert.deepEqual(runtime.capabilities.resolveMainModel(), { engine: 'codex', provider: 'codex', model: 'gpt-5.5-mini' })
+    const { engine: evaEngine, model: evaModel } = conductor.nextRoute(registry.session(eva.canonicalSessionId))
+    assert.deepEqual([evaEngine, evaModel], ['codex', 'gpt-5.5-mini'])
     assert.ok(log.spawned().length > 0, 'Codex ran')
 
     // The Settings · Models row: where Codex comes from and who is signed in; disconnecting keeps Codex's own sign-in,

@@ -171,3 +171,59 @@ test('the partners and projects a group has change with the settings', async t =
   assert.equal((await rpc('groups/list', {})).groups.length, 0)
   assert.equal(partners.registry.get(lin).name, '林一一')
 })
+
+test('a partner asks to open a group, the user says yes, and the group goes to work', async t => {
+  const root = temporary(t)
+  const script = {
+    judge: async () => { throw new Error('nobody is judged here') },
+    speak: async (name, { text }, use) => {
+      if (text.includes('做完了。结果')) return '写完了 22 条 @林一'
+      if (name === '林一') { if (text.includes('<to-review>')) { await use('review_work', { work: 1, passed: true, problem: '' }); return '用例没问题' } await use('stay_silent', { reason: '在等' }); return '' }
+      await use('start_work', { title: '写登录用例', brief: '', checks: 0 })
+      return '我来写'
+    },
+  }
+  const { rpc, partners, warnings, workers } = open(t, root, script)
+  const [lin, ming] = await Promise.all(['林一', '周明澈'].map(async name => (await rpc('partners/create', { name })).id))
+  assert.equal((await rpc('partners/profile', { partnerId: lin })).canOpenGroups, false)
+  await rpc('partners/send', { chatId: lin, clientId: 'c1', text: '登录今天测完' })
+  await until(() => workers().length === 1, 'the turn')
+  const [worker] = workers()
+  let { cursor, requests } = await rpc('partners/chat', { chatId: lin })
+  assert.deepEqual(requests, [])
+  const result = await worker.spec.tools().find(tool => tool.name === 'group_open').execute({ name: '登录今天测完', goal: '22 条跑完', reason: '要有人写用例', members: [{ name: '周明澈', duty: '写用例' }], quotes: ['登录今天测完'] }, { callId: 'c', turn: () => ({ id: 't', inputs: [] }) })
+  assert.equal(result.waiting, true)
+  const { events } = await rpc('partners/events', { chatId: lin, cursor }, AbortSignal.timeout(1000))
+  const told = events.map(row => row.event).find(event => event.type === 'requests')
+  const chat = await rpc('partners/chat', { chatId: lin })
+  assert.deepEqual([told.requests, chat.partner.waiting, chat.requests.length], [chat.requests, 'approval', 1])
+  assert.equal((await rpc('partners/list', {})).partners.find(row => row.id === lin).waiting, 'approval')
+  worker.finish()
+  await assert.rejects(async () => rpc('partners/group-request/answer', { requestId: told.requests[0].id, decision: 'yes' }), { code: 'invalid-input' })
+  await assert.rejects(async () => rpc('partners/group-request/answer', { requestId: told.requests[0].id, decision: 'once', by: 'me' }), /不接受参数/)
+  const { groupId } = await rpc('partners/group-request/answer', { requestId: told.requests[0].id, decision: 'once' })
+  assert.deepEqual(await rpc('partners/group-request/answer', { requestId: told.requests[0].id, decision: 'refuse' }), { groupId })
+  assert.deepEqual((await rpc('partners/chat', { chatId: lin })).requests, [])
+  const talk = await follow(rpc, groupId)
+  assert.deepEqual([talk.snapshot.group.openedBy, talk.snapshot.group.goal.text], [lin, '22 条跑完'])
+  assert.equal((await rpc('groups/list', {})).groups.find(row => row.id === groupId).goal.taskId, talk.snapshot.group.goal.taskId)
+  const writer = () => workers().find(handle => handle.spec.partnerId === ming)
+  await until(writer, 'the work')
+  writer().emit({ type: 'message', role: 'assistant', clientId: 'r', content: { text: '22 条' } })
+  writer().finish()
+  await until(() => partners.groups.store.get(groupId).goal.done === 1, 'the yes of the lead')
+  assert.deepEqual(warnings, [])
+  // The switch, as the settings turn it.
+  const { version } = await rpc('partners/profile', { partnerId: ming })
+  const changed = await rpc('partners/profile/update', { partnerId: ming, expectedVersion: version, canOpenGroups: true })
+  assert.deepEqual([changed.canOpenGroups, changed.version], [true, version])
+  const both = await rpc('partners/profile/update', { partnerId: ming, expectedVersion: version, canOpenGroups: false, description: '写用例' })
+  assert.deepEqual([both.canOpenGroups, both.description], [false, '写用例'])
+  await assert.rejects(async () => rpc('partners/profile/update', { partnerId: ming, expectedVersion: both.version, canOpenGroups: 'yes' }), { code: 'bad-request' })
+  await assert.rejects(async () => rpc('partners/profile/update', { partnerId: ming, expectedVersion: version, canOpenGroups: true, description: '旧的' }), { code: 'version-conflict' })
+  assert.equal((await rpc('partners/profile', { partnerId: ming })).canOpenGroups, false)
+  // It can be chosen when the partner is made, and is part of no version.
+  const { id: made } = await rpc('partners/create', { name: '许雾', canOpenGroups: true })
+  assert.deepEqual((({ canOpenGroups, version }) => [canOpenGroups, version])(await rpc('partners/profile', { partnerId: made })), [true, 1])
+  await assert.rejects(async () => rpc('partners/create', { name: '许岚', canOpenGroups: 'yes' }), { code: 'bad-request' })
+})

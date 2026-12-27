@@ -16,7 +16,7 @@ export interface ContentCalls {
   'content/social/works': Operation<Works & { cursor?: string }>
   'content/social/refresh': Operation<Works>
   'content/social/detail': Operation<Source & Item>
-  'content/social/capture': Operation<Source & Item & { spaceId: string }>
+  'content/social/capture': Operation<Source & Item & { projectId?: string }>
   'content/parse/records': Operation<Empty>
   'content/parse/submit': Operation<{ text: string }>
   'content/parse/stop': Operation<Item>

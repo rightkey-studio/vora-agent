@@ -17,7 +17,7 @@ import { foldLists } from '../conversation/step-list.mjs'
 import { turnFailure } from '../conversation/turn-failure.mjs'
 import { foldWork, withoutModelNotes } from '../conversation/work-rows.mjs'
 import { workCopy } from '../conversation/work-text.mjs'
-import { Handed } from '../groups/Handed.jsx'
+import { Answered, Handed } from '../groups/Handed.jsx'
 import { jobLine } from '../partners/job.mjs'
 import { feedbackCopy, rateAnswer } from '../tools/Feedback.jsx'
 import { useTalkMotion } from './motion.mjs'
@@ -103,8 +103,9 @@ function Said({ row, latest, last, name, parts, act, lang }) {
  * @param {boolean} props.live Whether the partner is answering or waits for the user.
  * @param {{ view: object, dock: object, sent: object }} props.refs What scrolls, what lies over its end, and the key of the message just sent.
  * @param {object} props.on What the page does: everything in ACTIONS.
+ * @param {{ key: string, node: object }[]} props.cards What else waits for the user, after everything said.
  */
-export function Talk({ canvas, chat: given, chatId, partners, store, sending, live: busy, visible, ready, loadingOlder, refs, on, own, t, lang }) {
+export function Talk({ canvas, chat: given, chatId, partners, store, sending, live: busy, visible, ready, loadingOlder, refs, on, cards, own, t, lang }) {
   const notify = useToast()
   const { openPage } = useGeneral()
   const { partner, queue } = given
@@ -135,7 +136,10 @@ export function Talk({ canvas, chat: given, chatId, partners, store, sending, li
   const icon = use?.icon, doing = use?.label
   const rows = useMemo(() => keys.name(said, typing ? { work, use: recalls ? null : use, recalls } : null), [said, typing, recalls, icon, doing])
   useLayoutEffect(() => { keys.placed(rows) }, [rows])
-  useTalkMotion({ view: refs.view, list, dock: refs.dock }, { rows, sent: refs.sent, chat: chatId, visible })
+  // A card comes and goes like a message.
+  const waiting = cards.map(card => card.key).join('\n')
+  const moving = useMemo(() => [...rows, ...waiting ? waiting.split('\n') : []], [rows, waiting])
+  useTalkMotion({ view: refs.view, list, dock: refs.dock }, { rows: moving, sent: refs.sent, chat: chatId, visible })
 
   const [looked, look] = useState(null)
   const [noted, note] = useState(null)
@@ -162,6 +166,7 @@ export function Talk({ canvas, chat: given, chatId, partners, store, sending, li
   function other({ item, next, newest: last }) {
     const { message } = item, { content } = message
     if (content.kind === 'group-work') return <Handed {...{ message, partners, lang }} onOpenGroup={does.openGroup} />
+    if (content.kind === 'group-answer') return <Answered {...{ message, lang }} onOpenGroup={does.openGroup} />
     if (item.kind !== 'error' || content.kind !== 'turn-failed') return <HostNote item={item} partnerName={name} onFailureAction={does.fail} onOpenChat={does.openChat} />
     if (next?.kind === 'error' && next.message.content.kind === 'turn-failed' && next.message.content.code === content.code) {
       const title = turnFailure(content, message.engine)?.title ?? t.turnFailed
@@ -191,10 +196,11 @@ export function Talk({ canvas, chat: given, chatId, partners, store, sending, li
   }), [rows, parts, act, ready, busy, partners])
 
   return <ReplyContext.Provider value={reply}><Gallery>
-    {!rows.length && <div className="pt-empty"><PartnerAvatar partner={partner} /><b>{name}</b><small>{jobLine(partner)}</small></div>}
-    <div ref={list} className="pt-talk" data-empty={!rows.length || undefined}>
+    {!moving.length && <div className="pt-empty"><PartnerAvatar partner={partner} /><b>{name}</b><small>{jobLine(partner)}</small></div>}
+    <div ref={list} className="pt-talk" data-empty={!moving.length || undefined}>
       {chat.hasMore && <Button variant="ghost" className="pc-older" disabled={loadingOlder} onClick={does.older}>{t.older}</Button>}
       {drawn}
+      {cards.map(({ key, node }) => <div key={key} className="pt-row pc-row" data-key={key} data-kind="ask">{node}</div>)}
     </div>
     {shown && <Behind row={shown} close={() => look(null)} live={shown.kind === 'typing'} startOf={message => times.get(message.id) ?? message.createdAt ?? NaN} {...{ chatId, store, name, lang }} />}
     {noted && <Note lang={lang} close={() => note(null)} save={words => act.rate(noted, 'negative', words)} />}

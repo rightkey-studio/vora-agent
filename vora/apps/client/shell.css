@@ -168,6 +168,8 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
 .chat-pill.vora-button { position:absolute; bottom:10px; right:10px; height:36px; border-radius:var(--vora-radius-full); background:var(--vora-glass-panel); backdrop-filter:var(--vora-blur-panel); box-shadow:var(--vora-shadow) }
 .panel-tools { position:absolute; right:46px; top:0; gap:4px }
 .back-link { position:absolute; right:90px; top:8px }
+/* A group has one more button at the end of its heading. */
+.task-holder:has(> .gc-page:not([hidden])) > .back-link { right:calc(126px + var(--vora-win-caption,0px)) }
 .nav-failure, .shell-recovery { display:flex; align-items:center; justify-content:center; gap:12px; flex-wrap:wrap }
 .nav-failure { position:absolute; inset:var(--vora-band) auto auto 16px; background:var(--vora-elevate); border-radius:12px; padding:10px }
 .vora-dialog.preferences { display:flex; flex-direction:column; width:min(800px,calc(100vw - 40px)); height:min(760px,calc(100vh - 48px)); max-width:none; padding:20px; border-radius:var(--vora-radius-card); border-color:var(--vora-edge-float) }
@@ -286,4 +288,4 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
 .feedback-note { display:grid; justify-items:end; gap:8px; width:280px; padding:12px }
 .feedback-note textarea { width:100%; min-height:72px; padding:8px 10px; font-size:var(--vora-text); line-height:1.5 }
 .message-feedback[aria-pressed=true] { color:var(--vora-ink); background:var(--vora-selected) }
-.content-page > .vora-workbench-page, .content-page > .vora-win-aigc-page, .content-page > .vora-skill-map-page { grid-row:1/-1 }
+.content-page > .vora-win-aigc-page, .content-page > .vora-skill-map-page { grid-row:1/-1 }

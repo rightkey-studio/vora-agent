@@ -196,7 +196,6 @@ function makePassingContractDiff() {
         },
         voraSqliteSchemas: {
           assistant: { schemaVersion: 3 },
-          workbench: { schemaVersion: 5 },
           news: { schemaVersion: 1 },
           content: { sessionStateVersion: 1, serviceVersion: 2 },
         },

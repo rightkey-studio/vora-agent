@@ -59,7 +59,7 @@ export class PartnerSettings {
    * @param {string[]} [choices.disabledConnectors] - ids of the connectors it does not get.
    * @param {{ engine: string, provider: string, model: string, reasoningEffort?: string }} [choices.model]
    */
-  async create({ name, avatar, jobTitle, description, soul, projects, disabledApps: apps = [], disabledSkills: skills = [], disabledConnectors: connectors = [], model }) {
+  async create({ name, avatar, jobTitle, description, soul, projects, disabledApps: apps = [], disabledSkills: skills = [], disabledConnectors: connectors = [], model, canOpenGroups = false }) {
     if (avatar !== undefined && !avatar.startsWith('gallery:')) throw new PartnerError('invalid-avatar', '新建时只能选图库里的头像')
     for (const id of apps) this.assertApp(id)
     for (const id of connectors) this.assertConnector(id)
@@ -72,6 +72,7 @@ export class PartnerSettings {
       capabilities = withPrimaryRoute(capabilities, route)
     }
     const { id } = this.registry.create({ name, capabilities, ...(avatar === undefined ? {} : { avatar }), ...(jobTitle === undefined ? {} : { jobTitle }), ...(description === undefined ? {} : { description }), ...(soul === undefined ? {} : { soul }), ...(projects === undefined ? {} : { projects }) })
+    if (canOpenGroups) this.registry.setCanOpenGroups(id, true)
     return this.changed(id)
   }
 
@@ -158,6 +159,7 @@ export class PartnerSettings {
       const { current } = await this.defaultModel()
       return { route: current, catalog: await this.catalog(current?.engine) }
     }
+    await this.conductor.settleStart(chatId)
     const view = this.routeView(chatId)
     const engine = this.conductor.engines.get(view.route.engine)
     const [catalog, workModes, permissionModes] = await Promise.all([this.catalog(view.route.engine), engine ? engine.workModes() : [], this.permissionModes(view.route)])
@@ -221,6 +223,7 @@ export class PartnerSettings {
       if (fallback?.provider !== current.provider || fallback?.model !== current.model) await this.adoptDefault(current)
       break
     }
+    this.conductor.startEngine = current && current.engine !== defaultRoute.engine ? current.engine : null
     return { chosen, current }
   }
 
@@ -355,6 +358,7 @@ export class PartnerSettings {
   // engine: it needs not run where the primary one does.
   async quickModel(partnerId) {
     const { enabled } = quickModel(this.registry.capabilities(partnerId))
+    await this.conductor.settleStart(partnerId)
     const [quick, catalog] = await Promise.all([this.conductor.quickRoute(partnerId), this.catalog(this.routeView(partnerId).route.engine)])
     return { enabled, ...quick, catalog }
   }
@@ -593,6 +597,12 @@ export class PartnerSettings {
 
   setPinned(partnerId, pinned) {
     this.registry.setPinned(partnerId, pinned)
+    return this.changed(partnerId)
+  }
+
+  // Takes effect with the partner's next call: `group_open` looks at it every time.
+  setCanOpenGroups(partnerId, allowed) {
+    this.registry.setCanOpenGroups(partnerId, allowed)
     return this.changed(partnerId)
   }
 

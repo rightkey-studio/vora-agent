@@ -6,7 +6,7 @@
   display:flex; min-width:0; align-items:center; gap:3px; overflow-x:auto; scrollbar-width:none;
   user-select:none; overscroll-behavior-x:contain;
 }
-.workspace-tab { display:flex; align-items:center; flex:none; max-width:min(190px,100%); min-width:0; border-radius:9px; padding-right:4px; gap:1px }
+.workspace-tab { display:flex; align-items:center; flex:none; max-width:190px; min-width:0; border-radius:9px; padding-right:4px; gap:1px }
 /* A tab added to the strip grows into place and pushes the new-tab button along; its page rises in. Switching tabs only fades. */
 .workspace-tab[data-new] { overflow:hidden; animation:tab-in var(--vora-panel-in) }
 @keyframes tab-in { from { max-width:0; padding-right:0; opacity:0 } }
@@ -17,7 +17,8 @@
 .workspace-tab .vora-button[role=tab] { min-width:0; flex:1; padding:0 3px 0 9px; gap:7px; min-height:30px; font-weight:400; background:transparent }
 .workspace-tab [role=tab] > svg { flex:none }
 .workspace-tab .dshp-assistant-avatar { flex:none; display:grid; place-items:center; width:16px; height:16px; border-radius:50%; overflow:hidden }
-.workspace-tab [role=tab] > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.workspace-tab .gc-tile { --size:16px }
+.workspace-tab [role=tab] > span:not(.gc-tile) { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .workspace-tab [role=tab][aria-selected=true] { color:var(--vora-ink); font-weight:500 }
 .workspace-tab .vora-button.tab-close { flex:none; width:19px; height:19px; min-height:19px; border-radius:5px }
 .workspace-tab:not(:hover,:focus-within,:has([aria-selected=true])) .tab-close svg, .tab-close:has(.tab-dirty):not(:hover,:focus-visible) svg { opacity:0 }
@@ -112,5 +113,5 @@ button.context-head:hover { background:var(--vora-overlay) }
   .project-tree { border-right:0 }
 }
 @container (max-width:390px) {
-  .workspace-tab { max-width:min(150px,100%) }
+  .workspace-tab { max-width:150px }
 }

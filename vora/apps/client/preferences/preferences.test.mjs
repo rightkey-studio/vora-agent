@@ -111,7 +111,7 @@ test('Personal settings and rules save as they change, a way of working is chose
   assert.deepEqual([lines(), user.learned.enabled], [[], false])
   // Each rule opens in place, says when it was rewritten and goes back to the shipped text.
   await until('[data-rule=agentRules]')
-  assert.deepEqual([...document.querySelectorAll('[data-rule]')].map(node => node.dataset.rule), ['partnerPersona', 'partnerMemory', 'agentRules', 'recordDestination'])
+  assert.deepEqual([...document.querySelectorAll('[data-rule]')].map(node => node.dataset.rule), ['partnerPersona', 'partnerMemory', 'taskBoard', 'agentRules', 'recordDestination'])
   find('[data-rule=agentRules] .setting-item-head').click()
   await write(await until('[data-rule=agentRules] textarea'), '先列计划')
   assert.equal(find('[data-rule=agentRules] .setting-status').textContent, '已修改')

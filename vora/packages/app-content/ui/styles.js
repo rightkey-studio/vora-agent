@@ -26,7 +26,7 @@ export const CSS = `
  --org-instant:80ms;--org-fast:150ms;--org-base:200ms;--org-enter:250ms;
  --org-ease-out:cubic-bezier(0.16,1,0.3,1);--org-ease-in:cubic-bezier(0.4,0,1,1);--org-ease-move:cubic-bezier(0.4,0,0.2,1);
  /* Portals go to body (a glass ancestor would contain fixed layers), so the layers sit above the host page. */
- --org-layer-scrim:1000;--org-layer-modal:1001;--org-layer-float:1002;
+ --org-layer-scrim:var(--vora-z-scrim);--org-layer-modal:var(--vora-z-modal);--org-layer-float:var(--vora-z-float);
  color:var(--org-text);font-family:var(--dsw-font-family,-apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif);font-size:13px;line-height:1.5
 }
 /* On the page, panels are surface; portaled dialogs and menus keep the elevated layer above. */

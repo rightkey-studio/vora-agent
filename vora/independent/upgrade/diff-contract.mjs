@@ -325,10 +325,6 @@ function extractVoraSqliteSchemas(voraRoot) {
     file: 'vora/packages/partners/core/partners/schema.js',
     schemaVersion: readVersion('packages/partners/core/partners/schema.js', /export\s+const\s+SCHEMA_VERSION\s*=\s*(\d+)/u),
   }
-  schemas.workbench = {
-    file: 'vora/packages/app-workbench/model/schema.js',
-    schemaVersion: readVersion('packages/app-workbench/model/schema.js', /export\s+const\s+SCHEMA_VERSION\s*=\s*(\d+)/u),
-  }
   // News is archived; keep schema read for legacy migration compatibility.
   const newsStorePath = join(voraRoot, 'packages/dsh-news/dsh/store.js')
   let newsVersion = null

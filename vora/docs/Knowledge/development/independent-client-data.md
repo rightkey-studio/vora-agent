@@ -33,7 +33,7 @@ OS --> permissions, browser encryption, WebKit stores
 | `H/settings.yaml`、用户补丁与启动时的 `--patch` | Host 识别[历史设置迁移](../../../../packages/settings/settings/src/index.ts)。按插件条目 ID 和字段映射。保留原始补丁、顺序、禁用状态与作用域。记录启动参数来源。禁止将临时参数写回永久配置 |
 | `H/sessions`、`H/attachments/v1`、`H/storages`、`H/.anonymous-user-id` | Host 保持[会话和存储目录](../../../../packages/bundle/base/cordis.patch.yml)及[附件引用](../../../../packages/attachment/attachment-local/src/index.ts)。恢复时核对会话、工作区、附件和任务关联。只重建明确可再生的缓存 |
 | `P/config.json`、`P/vora/` | 各插件只更新自己的配置字段。账户模块保留 `session.json`、`device.json`、`guest.json`、`login-methods.json`。按提供方和格式验证登录。失效记录交给账户模块处理 |
-| `P/assistant/`、`P/workbench/workbench.sqlite`、`P/news/news.sqlite` | 伙伴模块保留导航、工作目录与原会话关联。[工作台](../../../packages/dsh-workbench/dsh/model/store.js)和[资讯](../../../packages/dsh-news/dsh/store.js)分别检查 SQLite 应用 ID、版本和外键。保留任务编号、审计历史、文章来源及阅读状态 |
+| `P/assistant/`、`P/workbench/workbench.sqlite`、`P/news/news.sqlite` | 伙伴模块保留导航、工作目录与原会话关联。[资讯](../../../packages/dsh-news/dsh/store.js)检查 SQLite 应用 ID、版本和外键，保留文章来源及阅读状态。旧任务看板的 `workbench.sqlite` 不打开，原样复制 |
 | `P/content/`、`~/Downloads` | 内容模块保留平台子目录、[解析记录和媒体](../../../packages/dsh-content/resolver/cmd/content-parse/store.go)及[下载台账](../../../packages/dsh-content/dsh/parse-service.js)。下载路径仅指向授权下载目录。移动或缺失时提示重新定位。旧 `P/inspiration` 和新目录同时存在时按[原规则](../../../packages/dsh-content/dsh/config.js)停止迁移 |
 | `P/hub/updates.json`、`P/theme/wallpapers`、`P/dsh-call/` 及其他扩展目录 | 更新模块核验版本。主题模块核对壁纸文件。保留通话、技能和其他扩展数据，按实际安装清单归属。未知目录原样备份并记录 |
 
@@ -74,7 +74,6 @@ OS --> permissions, browser encryption, WebKit stores
 | 样本 | 恢复操作和验收证据 |
 | --- | --- |
 | 空白、访客和模拟登录各 1 份 | 空白目录为空，访客标记可读取，访客可登录并重新打开。模拟账号为 `mock-local`。公开视图不含凭据。访客文件 SHA-256 为 `31d3e8b8ec22df0d60a958fe0cd41f617a5c6540a1addf02d36f18ffb1185c03` |
-| 工作台空间、项目和任务各 1 个 | 恢复后核对任务、项目和空间 ID。写入检查项，重新打开并核对版本增加一次。执行完整性和外键检查 |
 | 资讯来源 18 个、文章 1 篇 | 核对文章内容及来源关联，检查外键和来源数量 |
 | 解析记录、媒体文件、下载文件各 1 份 | 通过记录 ID 和资源 URL 关联文件。恢复后核对下载台账及显示路径。拒绝越界路径，识别被修改的台账。原媒体及下载副本 SHA-256 均为 `431ced6916a2a21a156e38701afe55bbd7f88969fbbfc56d7fe099d47f265460` |
 

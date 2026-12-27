@@ -1,6 +1,6 @@
 /** The agent's list of steps, in the conversation and in a background task (DESIGN.md §7.7). */
 import * as React from 'react'
-import { StateGlyph } from '../../../packages/app-workbench/ui/icons.js'
+import { StateGlyph } from '../product/StateGlyph.mjs'
 import { still } from '../../../packages/ui/motion.mjs'
 import { DisclosureHead, Doing } from './Cards.mjs'
 import { countOf } from './step-list.mjs'

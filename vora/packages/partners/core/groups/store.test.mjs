@@ -28,24 +28,34 @@ function setup(t) {
 
 // The version 5 database is made from this one by taking away what versions 6 and 7 added.
 // Before version 8 a partner had no job title.
+// Before version 9 there was no task board, and no partner opened groups.
+const NO_BOARD = `PRAGMA foreign_keys = OFF; DROP TRIGGER board_owner_deleted; DROP TRIGGER group_request_partner_rests; DROP TRIGGER group_request_group_deleted; DROP TRIGGER group_request_work_over;
+  DROP INDEX group_work_by_task; ALTER TABLE group_work DROP COLUMN task_id; ALTER TABLE partner_profiles DROP COLUMN can_open_groups; DROP TABLE board_plans; DROP TABLE group_requests; DROP TABLE board_tasks;`
+function toVersion8(path) {
+  const db = new DatabaseSync(path)
+  db.exec(`${NO_BOARD} PRAGMA user_version = 8`)
+  db.close()
+}
 const NO_JOB_TITLES = 'ALTER TABLE partner_profiles DROP COLUMN job_title; ALTER TABLE partner_profile_versions DROP COLUMN job_title;'
 function toVersion5(path) {
   const db = new DatabaseSync(path)
-  db.exec(NO_JOB_TITLES + 'PRAGMA foreign_keys = OFF; DROP TRIGGER group_partner_deleted; DROP TABLE group_projects; DROP TABLE group_work; DROP TABLE group_reads; DROP TABLE group_messages; DROP TABLE group_members; DROP TABLE groups; PRAGMA user_version = 5')
+  db.exec(NO_BOARD + NO_JOB_TITLES + 'PRAGMA foreign_keys = OFF; DROP TRIGGER group_partner_deleted; DROP TABLE group_projects; DROP TABLE group_work; DROP TABLE group_reads; DROP TABLE group_messages; DROP TABLE group_members; DROP TABLE groups; PRAGMA user_version = 5')
   db.close()
 }
 // A group had one project then, in a column of its own.
 function toVersion6(path) {
   const db = new DatabaseSync(path)
-  db.exec(`${NO_JOB_TITLES} PRAGMA foreign_keys = OFF; ALTER TABLE groups ADD COLUMN project_id TEXT REFERENCES projects(id) ON DELETE SET NULL;
+  db.exec(`${NO_BOARD} ${NO_JOB_TITLES} PRAGMA foreign_keys = OFF; ALTER TABLE groups ADD COLUMN project_id TEXT REFERENCES projects(id) ON DELETE SET NULL;
     UPDATE groups SET project_id = (SELECT project_id FROM group_projects WHERE group_id = groups.id); DROP TABLE group_projects; PRAGMA user_version = 6`)
   db.close()
 }
 // A column added later is written on the line of the one before it.
 const schemaOf = path => { const db = new DatabaseSync(path); try { return db.prepare('SELECT type, name, sql FROM sqlite_master ORDER BY type, name').all().map(row => ({ ...row, sql: row.sql?.replace(/\s*,\s*/g, ', ').replace(/\s+\)$/, ')') })) } finally { db.close() } }
-const contentOf = path => {
+const KEPT_TABLES = ['partner_profiles', 'partner_profile_versions', 'partner_session_links', 'partner_projects', 'projects', 'tasks', 'sessions', 'messages']
+const GROUP_TABLES = ['groups', 'group_members', 'group_messages', 'group_reads', 'group_work', 'group_projects']
+const contentOf = (path, more = []) => {
   const db = new DatabaseSync(path)
-  try { return Object.fromEntries(['partner_profiles', 'partner_profile_versions', 'partner_session_links', 'partner_projects', 'projects', 'tasks', 'sessions', 'messages'].map(table => [table, db.prepare(`SELECT * FROM ${table} ORDER BY 1, 2`).all().map(row => ({ ...row }))])) } finally { db.close() }
+  try { return Object.fromEntries([...KEPT_TABLES, ...more].map(table => [table, db.prepare(`SELECT * FROM ${table} ORDER BY 1, 2`).all().map(row => ({ ...row }))])) } finally { db.close() }
 }
 
 test('a version 5 database gains the groups and keeps everything it had', t => {
@@ -64,6 +74,7 @@ test('a version 5 database gains the groups and keeps everything it had', t => {
   toVersion5(path)
   const old = contentOf(path)
   for (const table of ['partner_profiles', 'partner_profile_versions']) for (const row of old[table]) row.job_title = ''
+  for (const row of old.partner_profiles) row.can_open_groups = 0
 
   const registry = new PartnerRegistry(root)
   const store = new GroupStore(registry)
@@ -96,6 +107,55 @@ test('a version 6 group keeps its one project, and may have more from then on', 
   assert.ok(!registry.db.all('PRAGMA table_info(groups)').some(column => column.name === 'project_id'))
   assert.deepEqual(store.update(one.id, { projectIds: [site, shop, site] }).projectIds, [site, shop], 'in the order chosen, each once')
   registry.close()
+})
+
+// A version 8 database with something in every table it had.
+function version8(t) {
+  const root = temporary(t)
+  const path = join(root, DATABASE_FILE)
+  const before = new PartnerRegistry(root)
+  const [lin, zhou] = ['林一', '周明澈'].map(name => before.create({ name, jobTitle: '测试' }))
+  const project = before.createProject({ name: '商城', partners: [lin.id] })
+  const old = new GroupStore(before)
+  const group = old.create({ name: '测试群', members: [lin.id, zhou.id], projectIds: [project.id] })
+  const said = old.append(group.id, { clientId: 'u', text: '@林一 测登录' }).message
+  old.addRead(said.id, lin.id, { state: 'done', verdict: 'mentioned' })
+  const work = old.addWork({ groupId: group.id, partnerId: lin.id, messageId: said.id, assignedBy: null, title: '测登录', request: { brief: '', messageIds: [said.id] } })
+  old.updateWork(work.id, { state: 'running', sessionId: lin.canonicalSessionId, done: 1, total: 2 })
+  before.appendMessage(lin.canonicalSessionId, { role: 'user', content: { text: '还在' }, source: 'user' })
+  before.enqueueInput(zhou.canonicalSessionId, { clientId: 'q', content: { text: '排着的' } })
+  before.close()
+  const fresh = schemaOf(path)
+  toVersion8(path)
+  return { root, path, fresh, groupId: group.id, workId: work.id }
+}
+
+test('a version 8 database gains the board and keeps every row, and no partner may open groups yet', t => {
+  const { root, path, fresh, groupId, workId } = version8(t)
+  const old = contentOf(path, GROUP_TABLES)
+  for (const table of [...KEPT_TABLES, ...GROUP_TABLES]) assert.ok(old[table].length || table === 'tasks', `${table} has something to keep`)
+  for (const row of old.partner_profiles) row.can_open_groups = 0
+  for (const row of old.group_work) row.task_id = null
+  const registry = new PartnerRegistry(root)
+  assert.equal(registry.db.one('PRAGMA user_version').user_version, SCHEMA_VERSION)
+  assert.deepEqual(contentOf(path, GROUP_TABLES), old)
+  assert.deepEqual(schemaOf(path), fresh)
+  assert.deepEqual(registry.db.all('PRAGMA foreign_key_check'), [])
+  const store = new GroupStore(registry)
+  assert.deepEqual([store.getWork(workId).title, store.updateWork(workId, { state: 'done', result: { text: '好了' } }).state], ['测登录', 'done'], 'work from before has no task and goes on')
+  assert.equal(store.get(groupId).goal, null)
+  registry.close()
+})
+
+test('the step to version 9 that fails half way changes nothing', t => {
+  const { root, path } = version8(t)
+  const db = new DatabaseSync(path)
+  // The last table it makes is there already, after both columns were added.
+  db.exec('CREATE TABLE board_plans (x)')
+  db.close()
+  const [schema, content] = [schemaOf(path), contentOf(path, GROUP_TABLES)]
+  assert.throws(() => new PartnerRegistry(root), /board_plans/)
+  assert.deepEqual([schemaOf(path), contentOf(path, GROUP_TABLES)], [schema, content])
 })
 
 test('a migration that fails leaves the old database as it was', t => {

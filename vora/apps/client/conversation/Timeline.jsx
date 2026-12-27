@@ -11,7 +11,7 @@ import { useGeneral } from '../general/index.jsx'
 import { disclosures } from '../general/preferences.mjs'
 import { Feedback } from '../tools/Feedback.jsx'
 import { DecisionLine, Doing, HostNote, Images, MessageActions, PartnerSide, QuoteBlock, WorkItem, WorkspaceChangesCard } from './Cards.mjs'
-import { Handed } from '../groups/Handed.jsx'
+import { Answered, Handed } from '../groups/Handed.jsx'
 import { picturesIn, presented, sameFile } from './files.mjs'
 import { Gallery, ReplyContext, ReplyFile } from './ReplyFile.jsx'
 import { MarkdownText, SentText } from './Text.jsx'
@@ -204,6 +204,7 @@ export function Timeline({ canvas, chat: given, chatId, partners = [], store, on
           break
         default:
           if (content.kind === 'group-work') row = <Handed {...{ message, partners, lang, onOpenGroup }} />
+          else if (content.kind === 'group-answer') row = <Answered {...{ message, lang, onOpenGroup }} />
           else if (item.kind === 'error' && content.kind === 'turn-failed') {
             const next = items[index + 1]
             const repeated = next?.kind === 'error' && next.message.content.kind === 'turn-failed' && next.message.content.code === content.code

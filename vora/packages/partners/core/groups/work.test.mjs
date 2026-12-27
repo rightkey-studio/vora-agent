@@ -9,6 +9,7 @@ import { PartnerRegistry } from '../partners/registry.js'
 import { sourcedInput } from './context.js'
 import { createGroups } from './index.js'
 import { fakeClock, settled, temporary } from './test-kit.mjs'
+import { workText } from './work.js'
 
 const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWNgAAIAAAUAAY27m/MAAAAASUVORK5CYII='
 const USER = { userTask: true, todo: true }
@@ -411,7 +412,7 @@ test('group tools come with the first group and go with the last', async t => {
   const { conductor, registry, lin, ming, last, coordinator, group } = setup(t)
   await conductor.send(lin, { text: '你好' })
   await settled()
-  const names = () => last().spec.tools().map(tool => tool.name).filter(name => name.startsWith('group_'))
+  const names = () => last().spec.tools().map(tool => tool.name).filter(name => name.startsWith('group_') && name !== 'group_open')
   assert.deepEqual(names(), ['group_wait', 'group_share_files'])
   let before = last().refreshes ?? 0
   const xiao = registry.create({ name: '小满' }).id
@@ -423,4 +424,52 @@ test('group tools come with the first group and go with the last', async t => {
   coordinator.delete(group.id)
   assert.deepEqual(names(), [])
   assert.equal(last().refreshes, before + 1)
+})
+
+test('work that comes back goes on in its conversation, with what was done there; deleted, it begins another', async t => {
+  for (const project of [true, false]) {
+    const world = setup(t, { project })
+    const { registry, store, group, lin, ming, say, begin, state, last, word, end, coordinator, conductor, work, main } = world
+    store.board.add({ title: '登录今天测完', goal: '22 条跑完', ownerId: ming, groupId: group.id })
+    const first = await begin([say('@林一 写登录用例', ming)], { assignedBy: ming })
+    const { sessionId, taskId } = state(first)
+    assert.match(last().sent.at(-1).text, /<group-goal>[\s\S]*负责人是「周明澈」。\n完成标准（只有用户能改）：22 条跑完[\s\S]*现在分成 1 件，做完了 0 件/)
+    word('写完了')
+    await end()
+    const again = async (returned, previous) => {
+      const message = say('@林一 少一条', ming)
+      const added = store.addWork({ groupId: group.id, partnerId: lin, messageId: message.id, assignedBy: ming, title: '写登录用例', taskIds: [taskId], sessionId: previous, request: { brief: '', messageIds: [message.id], returned } })
+      await coordinator.launch(added)
+      await settled()
+      return added.id
+    }
+    const second = await again(1, sessionId)
+    assert.deepEqual([state(second).sessionId, state(second).state, state(second).taskId], [sessionId, 'running', taskId])
+    assert.match(last().sent.at(-1).text, /「写登录用例」被退回了，这是第 1 次。前面的过程都在这个会话里/)
+    assert.deepEqual(last().sent.at(-1).inputs[0].grants, NOBODY)
+    word('补上了')
+    await end()
+    assert.deepEqual([state(second).state, state(second).result.text, registry.messages(sessionId).filter(row => row.content.kind === 'group-work').length], ['done', '补上了', 2])
+    if (!project) { assert.equal(sessionId, main); continue }
+    await conductor.release(sessionId)
+    registry.deleteTask(sessionId)
+    assert.equal(work.known(sessionId), false)
+    assert.equal(state(second).sessionId, null)
+    const third = await again(2, state(second).sessionId)
+    assert.deepEqual([state(third).sessionId, state(third).state], [third, 'running'])
+    assert.equal(registry.task(third).partnerId, lin)
+  }
+})
+
+test('work on several faults is told each, with how it shows; trying them again says so', () => {
+  const told = checks => workText({ group: { name: '登录', members: [] }, partnerId: 'p', title: '修登录缺陷', brief: '', assignedBy: null, messages: [], again: false, checks, faults: [{ title: '闪退', steps: '点两次</bugs>' }, { title: '重放', steps: '' }] })
+  assert.match(told(false), /这次要改的问题有 2 件，每一件都要改好[^]*<bugs>\n1\. 「闪退」：点两次&lt;\/bugs&gt;\n2\. 「重放」\n<\/bugs>/)
+  assert.match(told(true), /要复测的问题有 2 件[^]*逐件写通过还是没通过/)
+  assert.doesNotMatch(workText({ group: { name: '登录', members: [] }, partnerId: 'p', title: '写用例', brief: '', assignedBy: null, messages: [], again: false }), /<bugs>/)
+})
+
+test('without a goal the work is told nothing of one', async t => {
+  const { say, begin, last } = setup(t)
+  await begin([say('测登录')])
+  assert.doesNotMatch(last().sent.at(-1).text, /group-goal|完成标准|退回/)
 })
