@@ -12,7 +12,7 @@
 
 ## 数据（伙伴库第 9 版，只升这一次）
 
-- `partner_profiles.can_open_groups`：「可以拉群」，默认 0，旧伙伴也是 0。不进资料版本，伙伴的任何工具都改不了它，只有 `partners/profile/update` 和拉群请求选「总是允许」能改。单独改它时不检查、也不增加资料版本。
+- `partner_profiles.can_open_groups`：伙伴设置「能力 · 系统」里的「拉群」是不是「总是允许」，默认 0（先问我），旧伙伴也是 0。不进资料版本，伙伴的任何工具都改不了它，只有用户经 `partners/create`、`partners/profile/update` 和拉群请求选「总是允许」能改。单独改它时不检查、也不增加资料版本。
 - `group_requests`：拉群或往群里加人的请求。记是谁、在哪个会话提的、想拉谁和各自分工、群名、目标、原因、用户原话的消息编号、状态（`open`、`granted`、`refused`、`void`）、建成的群。同一个会话最多一条 `open`，由唯一索引保证；会话或伙伴删除时一起删，伙伴暂停、群被删、那件群工作结束时转为 `void`。想拉的人都暂停或删除了，也转为 `void`，并告诉提请求的会话；只少了几位，就拉剩下的。同一个会话里换了人或目标再提一次，旧的转为 `void`，出一条新编号的请求，用户不会同意到没看过的内容。
 - `board_tasks`：`parent_id`（最多两级，触发器拦第三级）、`kind`（`task`、`bug`）、`title`、`goal`、`steps`（怎么复现）、`raised_by`、`owner_kind`（`partner`、`user`、空）、`owner_id`、`owner_name`（伙伴删除后，已关闭的任务靠它显示名字；没关闭的清空负责人）、`assigned_by`（空是用户；等于负责人自己的，是它给自己留的那部分，做完就关闭）、`project_id`、`group_id`（一个群最多属于一件大任务）、`session_id`、`due_at`、`source_json`、`candidate`、`position`、`returns`、`delivered_at`、`result_json`、`closed`（空、`done`、`dropped`）、`closed_at`。**没有状态列。**
 - `group_work.task_id`：这次执行属于哪件任务。群里开始的每件工作都有任务；群有大任务时挂在它下面。
@@ -100,7 +100,7 @@ type BoardTask = {
 | 应用事件 `board.changed` | 看板有变化，200 毫秒合并一次；收到后重读 `board/list` 或接着长轮询 |
 | `partners/send` | 可选 `taskId`：这句话就是开工，或是对这件任务说的 |
 | `partners/chat` 与它的事件 | `requests: GroupRequest[]`（事件 `requests`）、`boardTask: BoardTask \| null`（这段对话正在做或等确认的那件，事件 `board-task`；`task` 已经是项目会话本身）、`taskPlan`（事件 `task-plan`） |
-| `partners/profile`、`partners/profile/update` | `canOpenGroups: boolean` |
+| `partners/profile`、`partners/profile/update`、`partners/create`（可选） | `canOpenGroups: boolean` |
 | `partners/group-request/answer` | `requestId`、`decision: 'once' \| 'always' \| 'refuse'`，返回 `{ groupId }`；已经处理过的返回当时的结果 |
 | 群对象（列表、快照、`group` 事件） | `goal: { taskId, text, done, total } \| null`，没有目标是 `null`；`openedBy: string \| null` |
 | 群工作的 `attention` | `requests: GroupRequest[]` |

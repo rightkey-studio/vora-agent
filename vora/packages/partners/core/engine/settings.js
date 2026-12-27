@@ -59,7 +59,7 @@ export class PartnerSettings {
    * @param {string[]} [choices.disabledConnectors] - ids of the connectors it does not get.
    * @param {{ engine: string, provider: string, model: string, reasoningEffort?: string }} [choices.model]
    */
-  async create({ name, avatar, jobTitle, description, soul, projects, disabledApps: apps = [], disabledSkills: skills = [], disabledConnectors: connectors = [], model }) {
+  async create({ name, avatar, jobTitle, description, soul, projects, disabledApps: apps = [], disabledSkills: skills = [], disabledConnectors: connectors = [], model, canOpenGroups = false }) {
     if (avatar !== undefined && !avatar.startsWith('gallery:')) throw new PartnerError('invalid-avatar', '新建时只能选图库里的头像')
     for (const id of apps) this.assertApp(id)
     for (const id of connectors) this.assertConnector(id)
@@ -72,6 +72,7 @@ export class PartnerSettings {
       capabilities = withPrimaryRoute(capabilities, route)
     }
     const { id } = this.registry.create({ name, capabilities, ...(avatar === undefined ? {} : { avatar }), ...(jobTitle === undefined ? {} : { jobTitle }), ...(description === undefined ? {} : { description }), ...(soul === undefined ? {} : { soul }), ...(projects === undefined ? {} : { projects }) })
+    if (canOpenGroups) this.registry.setCanOpenGroups(id, true)
     return this.changed(id)
   }
 

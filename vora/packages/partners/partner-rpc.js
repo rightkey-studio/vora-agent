@@ -350,10 +350,11 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       return {}
     },
     'partners/create': async payload => {
-      const choices = fields('partners/create', payload, ['name'], ['avatar', 'jobTitle', 'description', 'soul', 'projects', 'disabledApps', 'disabledSkills', 'disabledConnectors', 'model'])
+      const choices = fields('partners/create', payload, ['name'], ['avatar', 'jobTitle', 'description', 'soul', 'projects', 'disabledApps', 'disabledSkills', 'disabledConnectors', 'model', 'canOpenGroups'])
       text(choices.name, '名字')
       for (const [key, label] of [['avatar', '头像'], ['jobTitle', '岗位'], ['description', '岗位职责'], ['soul', '性格']]) optionalText(choices[key], label)
       for (const key of ['projects', 'disabledApps', 'disabledSkills', 'disabledConnectors']) if (choices[key] !== undefined) texts(choices[key], key)
+      if (choices.canOpenGroups !== undefined) flag(choices.canOpenGroups, 'canOpenGroups ')
       const model = choices.model === undefined ? undefined : fields('partners/create', choices.model, ['engine', 'provider', 'model'], ['reasoningEffort'])
       if (model) for (const [key, value] of Object.entries(model)) text(value, key)
       if (choices.soul?.trim() === '') delete choices.soul

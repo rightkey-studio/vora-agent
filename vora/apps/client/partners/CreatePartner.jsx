@@ -5,14 +5,14 @@ import { Icon } from '../../../packages/icons/index.jsx'
 import { GALLERY } from '../../../packages/partners/ui/avatars.js'
 import { Templates, submitKeys } from './Templates.jsx'
 import { fromTemplate } from './templates.mjs'
-import { DUTIES, DUTIES_HINT, DUTIES_MAX, JOB, JOB_HINT, JOB_MAX, SOUL_HINT, Capabilities, EffortSelect, EngineSelect, Identity, LinkChips, ModelSelect, capabilityLine, newProject, reason, useConnectorList, useEfforts, useProjects, useRead } from './parts.jsx'
+import { DUTIES, DUTIES_HINT, DUTIES_MAX, JOB, JOB_HINT, JOB_MAX, SOUL_HINT, Capabilities, SYSTEM, EffortSelect, EngineSelect, Identity, LinkChips, ModelSelect, capabilityLine, newProject, reason, useConnectorList, useEfforts, useProjects, useRead } from './parts.jsx'
 
 const randomFace = () => 'gallery:' + GALLERY[Math.floor(Math.random() * GALLERY.length)].id
 
 const PAGES = { capabilities: '能力', soul: '性格与说话习惯' }
 
 /**
- * A new partner: only its name is required. Everything it could be given starts switched on, and the model is the one
+ * A new partner: only its name is required. Everything it could be given starts switched on, what the system lets it do is asked about first, and the model is the one
  * new tasks take. A template fills in who it is and leaves the rest of the form alone.
  * @param {object} props `onCreated` gets the partner before the dialog closes; `projectId` is a project it starts with.
  */
@@ -20,7 +20,7 @@ export function CreatePartner({ call, projectId, onClose, onCreated }) {
   const notify = useToast()
   const [page, setPage] = useState('form')
   const [choosing, setChoosing] = useState(false)
-  const [form, setForm] = useState(() => ({ name: '', avatar: randomFace(), upload: null, jobTitle: '', description: '', soul: '', projects: projectId ? [projectId] : [], route: null, off: { app: [], skill: [], connector: [] } }))
+  const [form, setForm] = useState(() => ({ name: '', avatar: randomFace(), upload: null, jobTitle: '', description: '', soul: '', projects: projectId ? [projectId] : [], route: null, off: { app: [], skill: [], connector: [], system: SYSTEM.map(row => row.id) } }))
   const [nameError, setNameError] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -36,6 +36,7 @@ export function CreatePartner({ call, projectId, onClose, onCreated }) {
   // A skill an App brings goes with the App.
   const skills = (skillList.value ?? []).filter(skill => !form.off.app.includes(skill.app)).map(skill => ({ ...skill, enabled: !form.off.skill.includes(skill.name) }))
   const connectors = (connectorList.value ?? []).map(row => ({ ...row, enabled: !form.off.connector.includes(row.id) }))
+  const system = Object.fromEntries(SYSTEM.map(row => [row.id, !form.off.system.includes(row.id)]))
   const known = appList.value && connectorList.value && (skillList.value || !route)
   const failed = [models, appList, skillList, connectorList, projects].filter(read => read.error)
   const name = form.name.trim()
@@ -47,7 +48,7 @@ export function CreatePartner({ call, projectId, onClose, onCreated }) {
     try {
       const off = { disabledApps: apps.filter(app => !app.enabled).map(app => app.id), disabledSkills: skills.filter(skill => !skill.enabled).map(skill => skill.name),
         disabledConnectors: connectors.filter(row => !row.enabled).map(row => row.id) }
-      const partner = await call('partners/create', { name, avatar: form.avatar, projects: form.projects, ...off,
+      const partner = await call('partners/create', { name, avatar: form.avatar, projects: form.projects, ...off, ...Object.fromEntries(SYSTEM.filter(row => system[row.id]).map(row => [row.field, true])),
         ...(form.jobTitle.trim() ? { jobTitle: form.jobTitle.trim() } : {}), ...(form.description.trim() ? { description: form.description.trim() } : {}), ...(form.soul.trim() ? { soul: form.soul.trim() } : {}), ...(route ? { model: route } : {}) })
       if (form.upload) await upload(partner.id)
       onCreated(partner)
@@ -75,7 +76,7 @@ export function CreatePartner({ call, projectId, onClose, onCreated }) {
       ? <><Button disabled={busy} onClick={() => setChoosing(true)}><Icon name="grid" size={16} />模板</Button>
         <Button variant="primary" className="partner-submit" busy={busy} disabled={!name} onClick={submit}>创建<Keys keys={submitKeys} /></Button></>
       : <Button variant="primary" className="partner-submit" onClick={back}>完成</Button>}>
-    {page === 'capabilities' ? <Capabilities {...{ apps, skills, connectors }} onChange={(kind, names, enabled) => setForm(old => ({ ...old,
+    {page === 'capabilities' ? <Capabilities {...{ apps, skills, connectors, system }} onChange={(kind, names, enabled) => setForm(old => ({ ...old,
       off: { ...old.off, [kind]: enabled ? old.off[kind].filter(id => !names.includes(id)) : [...new Set([...old.off[kind], ...names])] } }))} />
       : page === 'soul' ? <Textarea className="partner-soul" aria-label={PAGES.soul} placeholder={SOUL_HINT} autoFocus value={form.soul} onChange={event => change({ soul: event.target.value })} />
       : <div className="partner-form" onKeyDown={event => {

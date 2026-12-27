@@ -222,4 +222,8 @@ test('a partner asks to open a group, the user says yes, and the group goes to w
   await assert.rejects(async () => rpc('partners/profile/update', { partnerId: ming, expectedVersion: both.version, canOpenGroups: 'yes' }), { code: 'bad-request' })
   await assert.rejects(async () => rpc('partners/profile/update', { partnerId: ming, expectedVersion: version, canOpenGroups: true, description: '旧的' }), { code: 'version-conflict' })
   assert.equal((await rpc('partners/profile', { partnerId: ming })).canOpenGroups, false)
+  // It can be chosen when the partner is made, and is part of no version.
+  const { id: made } = await rpc('partners/create', { name: '许雾', canOpenGroups: true })
+  assert.deepEqual((({ canOpenGroups, version }) => [canOpenGroups, version])(await rpc('partners/profile', { partnerId: made })), [true, 1])
+  await assert.rejects(async () => rpc('partners/create', { name: '许岚', canOpenGroups: 'yes' }), { code: 'bad-request' })
 })

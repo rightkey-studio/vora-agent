@@ -3,7 +3,7 @@ import { Button, Dialog, Input, Menu, ScrollArea, Select, useToast } from '../..
 import { SettingAlert, SettingGroup, SettingItem, SettingRow, Switch } from '../../../packages/ui/settings.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { engineName } from '../../../packages/partners/ui/composer-tools.js'
-import { DUTIES, DUTIES_HINT, DUTIES_MAX, JOB, JOB_HINT, JOB_MAX, SOUL_HINT, Capabilities, EffortSelect, EngineSelect, Identity, ModelSelect, SavedText, newProject, reason, useConnectorList, useEfforts, useProjects, useRead, useSavedText } from './parts.jsx'
+import { DUTIES, DUTIES_HINT, DUTIES_MAX, JOB, JOB_HINT, JOB_MAX, SOUL_HINT, Capabilities, SYSTEM, EffortSelect, EngineSelect, Identity, ModelSelect, SavedText, newProject, reason, useConnectorList, useEfforts, useProjects, useRead, useSavedText } from './parts.jsx'
 
 const PAGES = [['profile', '资料', 'user'], ['environment', '环境', 'folder'], ['capabilities', '能力', 'puzzle'], ['model', '模型', 'model'],
   ['memory', '记忆', 'memory'], ['history', '历史检索', 'history'], ['advanced', '高级', 'sliders']]
@@ -22,18 +22,6 @@ function Ask({ title, description, action, danger, run, onClose }) {
       <Button variant={danger ? 'danger' : 'primary'} busy={busy} onClick={async () => { setBusy(true); await run(); onClose() }}>{action}</Button></>} />
 }
 
-/** Whether it may open a group by itself. The switch moves once the Host has it. */
-function OpensGroups({ on, save }) {
-  const [busy, setBusy] = useState(false), [error, setError] = useState('')
-  async function set(canOpenGroups) {
-    setBusy(true)
-    setError('')
-    try { await save({ canOpenGroups }) } catch (failure) { setError(reason(failure)) }
-    setBusy(false)
-  }
-  return <SettingRow label="可以拉群" hint="关着时，它拉群前先问你" error={error}><Switch label="可以拉群" checked={on} busy={busy} onChange={set} /></SettingRow>
-}
-
 function Profile({ profile, save, upload }) {
   const name = useSavedText(profile.name, async text => { if (text.trim()) await save({ name: text.trim() }) })
   return <div className="partner-form">
@@ -42,7 +30,6 @@ function Profile({ profile, save, upload }) {
     <SavedText label={JOB} maxLength={JOB_MAX} placeholder={JOB_HINT} value={profile.jobTitle} onSave={jobTitle => save({ jobTitle })} />
     <SavedText label={DUTIES} rows={3} maxLength={DUTIES_MAX} placeholder={DUTIES_HINT} value={profile.description} onSave={description => save({ description })} />
     <SavedText label="性格与说话习惯" rows={8} placeholder={SOUL_HINT} value={profile.soul} onSave={soul => save({ soul })} />
-    <OpensGroups on={profile.canOpenGroups} save={save} />
   </div>
 }
 
@@ -65,7 +52,7 @@ function Environment({ partnerId, call, act }) {
   </SettingGroup>
 }
 
-function CapabilityPage({ partnerId, call, act, onManage }) {
+function CapabilityPage({ partnerId, profile, call, act, onManage }) {
   const apps = useRead(async () => (await call('partners/apps', { partnerId })).apps)
   const skills = useRead(async () => (await call('partners/skills', { chatId: partnerId })).skills)
   const connectors = useConnectorList(call, { partnerId })
@@ -74,6 +61,7 @@ function CapabilityPage({ partnerId, call, act, onManage }) {
   if (Object.values(lists).some(list => !list.value)) return <Unread read={Object.values(lists).find(list => list.error) ?? apps} />
   // A switch moves at once and the Host follows; a refusal reads back what the partner really has.
   async function change(kind, names, enabled) {
+    if (kind === 'system') return void act('partners/profile/update', { partnerId, expectedVersion: profile.version, ...Object.fromEntries(SYSTEM.filter(row => names.includes(row.id)).map(row => [row.field, enabled])) })
     const list = lists[kind]
     const id = row => kind === 'skill' ? row.name : row.id
     list.set(rows => rows.map(row => names.includes(id(row)) ? { ...row, enabled } : row))
@@ -83,7 +71,7 @@ function CapabilityPage({ partnerId, call, act, onManage }) {
     if (kind === 'app') skills.reload()
   }
   return <>
-    <Capabilities apps={apps.value} skills={skills.value} connectors={connectors.value} onChange={change} onManage={onManage}
+    <Capabilities apps={apps.value} skills={skills.value} connectors={connectors.value} system={Object.fromEntries(SYSTEM.map(row => [row.id, profile[row.field]]))} onChange={change} onManage={onManage}
       details={skill => skill.origin === 'own' && <div className="partner-own"><span>它自己写的技能</span><Button size="sm" variant="danger" onClick={() => setRemoving(skill)}>删除</Button></div>} />
     {removing && <Ask title={'删除技能「' + removing.name + '」？'} description="会从它的技能文件夹里删除，无法恢复。" action="删除" danger onClose={() => setRemoving(null)}
       run={async () => { if (await act('partners/skills/remove', { partnerId, name: removing.name })) skills.reload() }} />}
@@ -294,7 +282,7 @@ export function PartnerSettings({ partnerId, initialPage, call, activity, onClos
         {!profile ? <Unread read={{ error, reload: read }} /> : <>
           {page === 'profile' && <Profile profile={profile} save={changes => edit('partners/profile/update', changes)} upload={({ mediaType, data }) => edit('partners/avatar/upload', { mediaType, data })} />}
           {page === 'environment' && <Environment {...shared} />}
-          {page === 'capabilities' && <CapabilityPage {...shared} onManage={kind => { onClose(); onVisit(kind === 'skill' ? 'dsh-skill-map' : 'connectors') }} />}
+          {page === 'capabilities' && <CapabilityPage {...shared} profile={profile} onManage={kind => { onClose(); onVisit(kind === 'skill' ? 'dsh-skill-map' : 'connectors') }} />}
           {page === 'model' && <ModelPage {...shared} activity={activity} />}
           {page === 'memory' && <MemoryPage {...shared} name={profile.name} run={run} />}
           {page === 'history' && <HistoryPage {...shared} />}

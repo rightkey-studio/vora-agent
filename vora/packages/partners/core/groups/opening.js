@@ -188,7 +188,7 @@ export class GroupOpening {
     const others = this.roster(state.partnerId)
     const places = this.registry.partnerProjects(state.partnerId)
     const lines = others.map(partner => `- ${partner.name}${roleOf(partner) ? `：${shortened(roleOf(partner), ROLE_MAX)}` : ''}`).join('\n')
-    return [tool('group_open', `拉一个群，和别的伙伴一起做完用户交代给你的一件事；你是负责人，用户也在群里。只在这件事要两位以上一起做时用，自己能做完就不拉。已经为这件事拉过群，就用 group 往里加人。拉好以后目标和分工会自动发到群里，大家在群里推进。你还不能自己拉群时，用户会看到一张请求卡片，这时说一句想拉谁、等 TA 点同意，就结束这一轮。${lines ? `\n现在能拉的伙伴：\n${lines}` : '\n现在没有能拉的伙伴。'}`, {
+    return [tool('group_open', `拉一个群，和别的伙伴一起做完用户交代给你的一件事；你是负责人，用户也在群里。只在这件事要两位以上一起做时用，自己能做完就不拉。已经为这件事拉过群，就用 group 往里加人。拉好以后目标和分工会自动发到群里，大家在群里推进。你还不能自己拉群时，用户会看到一张请求卡片，这时说一句想拉谁、等 TA 点「允许」，就结束这一轮。${lines ? `\n现在能拉的伙伴：\n${lines}` : '\n现在没有能拉的伙伴。'}`, {
       members: { type: 'array', description: '要拉的伙伴和各自做什么。你自己不用写，除非你也要在群里做一部分', items: { type: 'object', properties: { name: { type: 'string', description: '伙伴的名字' }, duty: { type: 'string', description: 'TA 做什么、交出什么；要等别人先做完的，写明等谁' } }, required: ['name', 'duty'], additionalProperties: false } },
       reason: { type: 'string', description: '为什么要 TA 们一起做，一句话，给用户看' },
       name: { type: 'string', description: `群名，就是这件事的标题，不超过 ${GROUP_NAME_MAX} 个字。新拉群时必填` },
