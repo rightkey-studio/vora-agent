@@ -57,7 +57,7 @@ test('a pending action retains focus and Select uses an accessible trigger', asy
   const button = document.querySelector('button')
   button.focus()
   button.click()
-  assert.equal(document.activeElement, button)
+  assert.ok(document.activeElement === button)
   assert.equal(button.getAttribute('aria-busy'), 'true')
   assert.equal(document.querySelector('[role=combobox]').getAttribute('aria-label'), '语言')
   await act(() => root.unmount())
@@ -78,7 +78,7 @@ test('Escape closes the dialog while a tooltip inside it is visible', async () =
   assert.equal(close.getAttribute('aria-describedby'), tooltip.id)
   await act(() => { close.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })) })
   assert.deepEqual(changes, [false])
-  assert.equal(document.querySelector('[role=tooltip]'), null)
+  assert.ok(!document.querySelector('[role=tooltip]'))
   await act(() => root.unmount())
 })
 

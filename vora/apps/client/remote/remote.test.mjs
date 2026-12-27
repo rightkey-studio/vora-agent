@@ -62,7 +62,7 @@ async function open(t, start = {}, phones = [], refuse = {}) {
 test('Off, only the switch and opening at login show; on, what keeps the computer awake follows', async t => {
   const page = await open(t)
   assert.equal(page.toggle('enabled').getAttribute('aria-checked'), 'false')
-  assert.equal(page.toggle('awakeOnPower'), null)
+  assert.ok(!page.toggle('awakeOnPower'))
   assert(page.toggle('openAtLogin'))
   await page.until(() => /在手机上用 同一个 Vora 账号 登录后/.test(page.text()))
   page.toggle('enabled').click()

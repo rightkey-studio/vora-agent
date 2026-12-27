@@ -83,7 +83,7 @@ test('one thing waits at a time, is answered once in the chat it names, and can 
   // Settled, the one that is left takes its place.
   await draw(h(Waiting, { asks: [ask('a')], t, act: act_, request }))
   assert.equal(text('.pc-code'), 'run a')
-  assert.equal(document.querySelector('.gc-pager'), null)
+  assert.ok(!document.querySelector('.gc-pager'))
   // What is on show stays when something comes in before it.
   await draw(h(Waiting, { asks: [ask('new'), ask('a'), ask('c')], t, act: act_, request }))
   assert.deepEqual([text('.pc-code'), text('.gc-pager small')], ['run a', '2/3'])
@@ -181,7 +181,8 @@ test('a conversation is drawn once and goes along to the place that asked for it
   dropPreview('c')
   assert.deepEqual(lost, ['tab', 'window'])
   await draw(page(false, false))
-  assert.deepEqual([document.querySelector('textarea'), text('output')], [null, 'false'])
+  assert.ok(!document.querySelector('textarea'))
+  assert.equal(text('output'), 'false')
 })
 
 test('the sidebar shows the first few, whatever matters now, and one entry for what a group handed out', async context => {
@@ -300,7 +301,7 @@ test('work is accepted once; leaving the field for what is wrong brings the choi
   await mount(context, h(Waiting, { asks: [settling({ kind: 'review' })], t, act: deeds, request: async (...args) => { sent.push(args) } }))
   await act(async () => button(t.giveBack).click())
   await act(async () => document.querySelector('.gc-wait textarea').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
-  assert.equal(document.querySelector('.gc-wait textarea'), null)
+  assert.ok(!document.querySelector('.gc-wait textarea'))
   await act(async () => { button(t.accept).click(); button(t.accept).click() })
   assert.deepEqual(sent, [['board/accept', { taskId: 't' }]])
 })
@@ -361,7 +362,7 @@ test('what the leader asks is answered with a press, said in the group once; wit
   assert.equal(said[0][1], said[1][1], 'tried again it is the same message')
   await draw(h(Waiting, { ...props, asks: [{ ...led(), id: 'b' }] }))
   assert.equal(text('.gc-wait h3'), t.asksYou('林一', '今晚上线吗？'))
-  assert.equal(document.querySelector('.pc-card-actions'), null)
+  assert.ok(!document.querySelector('.pc-card-actions'))
 })
 
 test('what was handed in reads as it does in a conversation, and a key sent to a program has a name', async context => {
@@ -370,7 +371,7 @@ test('what was handed in reads as it does in a conversation, and a key sent to a
   assert.equal(text('.gc-ask strong'), '可以上线')
   assert.equal(text('.gc-ask td'), '登录')
   await draw(h(Waiting, { asks: [settling({ kind: 'review' })], above: '可以上线\n', t, act: deeds, request: async () => {} }))
-  assert.equal(document.querySelector('.gc-ask .pc-assistant'), null, 'what stands right above is not said twice')
+  assert.ok(!document.querySelector('.gc-ask .pc-assistant'), 'what stands right above is not said twice')
   assert.ok(button(t.accept))
   assert.equal(wantOf({ toolName: 'shell', reason: 'Send "\u0003" to the session?' }).why, 'Send "Ctrl+C" to the session?')
 })

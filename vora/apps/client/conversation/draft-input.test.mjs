@@ -79,14 +79,15 @@ for (const kind of ['task', 'partner']) test('typed and composing text survives 
     await until(() => document.querySelector('[role="menu"]')?.textContent.includes('审批方式请求批准'))
     assert.ok(document.getElementById('partner-settings'))
     document.activeElement.dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }))
-    await until(() => !document.querySelector('[role="menu"]'))
+    // The menu hands the focus back a tick after it is gone; the field takes it only then.
+    await until(() => !document.querySelector('[role="menu"]') && document.activeElement === menu)
   } else assert.doesNotMatch(document.body.textContent, /请求批准/u)
   const field = input()
   field.focus()
   function type(value, isComposing = false) {
     Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set.call(field, value)
     field.dispatchEvent(new window.InputEvent('input', { bubbles: true, inputType: isComposing ? 'insertCompositionText' : 'insertText', isComposing }))
-    assert.equal(input(), field)
+    assert.ok(input() === field, 'the field was replaced')
     assert.equal(field.value, value)
   }
   for (const text of ['a', 'ab', 'abc']) type(text)
@@ -106,7 +107,7 @@ for (const kind of ['task', 'partner']) test('typed and composing text survives 
   assert.deepEqual(drafts, ['abc', 'abc你'])
   assert.deepEqual(warms, [kind], 'the first word has the session open, once')
   assert.equal(sends, 0)
-  assert.equal(document.activeElement, field)
+  assert.ok(document.activeElement === field, 'the focus went to ' + (document.activeElement?.id || document.activeElement?.className))
   assert.equal(field.value, 'abc你')
   assert.equal(document.getElementById('status').textContent, '')
   conflict = true
@@ -158,7 +159,7 @@ test('a message whose session still opens shows in the conversation, can be stop
   await until(() => document.getElementById('messages')?.textContent.includes('正在打开会话'))
   assert.match(messages(), /继续.*正在打开会话/u)
   assert.doesNotMatch(messages(), /正在回复/u)
-  assert.equal(document.querySelector('.pc-queue'), null, 'it is not one of those that wait')
+  assert.ok(!document.querySelector('.pc-queue'), 'it is not one of those that wait')
   assert.ok(document.querySelector('.pc-row[data-role="assistant"] .pc-message-actions'), 'the last reply keeps its actions')
   assert.equal(document.getElementById('draft').disabled, false)
   assert.equal(document.getElementById('draft').value, '')

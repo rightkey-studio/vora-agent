@@ -147,7 +147,7 @@ assert.equal(foodRows[2].querySelector('[title]').title, '主动不计')
 for (const [index, state] of [[3, '未食用'], [4, '待确认'], [5, '计划']]) assert.match(foodRows[index].textContent, new RegExp(state))
 assert.equal(foods.querySelector('[aria-label="食物营养明细"]').tabIndex, 0)
 assert.equal(JSON.stringify(foodData), foodSnapshot, 'nutrition detail must not alter ledger snapshots')
-assert.equal(foods.querySelector('.dshp-health-food-source,.dshp-health-food-state,.dshp-health-food-legend'), null, 'notes and metadata must not occupy extra rows')
+assert.ok(!foods.querySelector('.dshp-health-food-source,.dshp-health-food-state,.dshp-health-food-legend'), 'notes and metadata must not occupy extra rows')
 assert.ok(foods.querySelector('[aria-label="营养明细说明"]'))
 assert.equal(foodRows[0].querySelector('th').textContent, '能量 kcal')
 const shares = new JSDOM(renderToStaticMarkup(React.createElement(NutritionDetails, { meals: {
@@ -160,7 +160,7 @@ const shares = new JSDOM(renderToStaticMarkup(React.createElement(NutritionDetai
   ] }], plans: [{ items: [{ name: '计划', nutrients: { energy_kcal: '250' } }] }],
 } }))).window.document
 assert.deepEqual([...shares.querySelectorAll('.dshp-health-food-share')].map(el => el.textContent.trim()), ['25.0%', '0.0%'], 'only consumed, counted food contributes to the known daily energy subtotal')
-assert.equal(foods.querySelector('.dshp-health-food-share'), null, 'missing denominator must not manufacture an energy share')
+assert.ok(!foods.querySelector('.dshp-health-food-share'), 'missing denominator must not manufacture an energy share')
 
 const bodyIcons = renderTraining({ sessions: [{ status: 'completed', items: [
   { name: '直臂下压', bodyParts: ['背'], sets: [] }, { name: '蝴蝶机后束', bodyParts: ['肩'], sets: [] }, { name: '屈臂动作', bodyParts: ['臂'], sets: [] },
@@ -222,7 +222,7 @@ async function checkCalendarFlow(date) {
     assert.equal(calendar.querySelectorAll('button[data-date]').length, 42, 'read failure preserves calendar navigation')
     failRange = false
     await click(find('button', '重试'))
-    assert.equal(document.querySelector('[role="alert"]'), null)
+    assert.ok(!document.querySelector('[role="alert"]'))
     await click(find('button', '今天'))
     const outside = find('button[data-outside="true"]')
     const outsideDate = outside.dataset.date
@@ -279,7 +279,7 @@ async function checkCalendarFlow(date) {
     assert.ok(document.querySelector('[data-dshp-health] [role="dialog"]'), 'detail stays inside the app surface so the companion remains above it')
     assert.notEqual(document.querySelector('[role="dialog"]').getAttribute('aria-modal'), 'true', 'native companion must remain interactive while reading the day')
     await act(async () => root.render(React.createElement(App, { active: false })))
-    assert.equal(document.querySelector('[role="dialog"]'), null, 'inactive app releases its dialog and keyboard layer')
+    assert.ok(!document.querySelector('[role="dialog"]'), 'inactive app releases its dialog and keyboard layer')
     await act(async () => root.render(React.createElement(App, { active: true }))); await settle()
     assert.ok(document.querySelector('[role="dialog"]'), 'returning to the app restores the selected date')
     await click(find('[aria-label="后一天"]'))
@@ -288,12 +288,12 @@ async function checkCalendarFlow(date) {
     assert.ok([...document.querySelectorAll('.dshp-health-nutrient-number strong')].every(x => x.textContent === '—'))
     await click(find('[aria-label="前一天"]'))
     await key(document.activeElement, 'Escape')
-    assert.equal(document.querySelector('[role="dialog"]'), null)
+    assert.ok(!document.querySelector('[role="dialog"]'))
     assert.equal(writes.length, 0, 'navigation never writes business records')
     assert.equal(document.activeElement.dataset.date, date, 'closing detail returns focus to the selected day')
     assert.equal(focusVisibleOf(document.activeElement), true, 'a keyboard-opened detail hands focus back with a ring')
     await pointerClick(find(`[data-date="${date}"]`))
-    assert.equal(document.activeElement, document.querySelector('.dshp-health-dialog'), 'a pointer open focuses the panel, not 前一天')
+    assert.ok(document.activeElement === document.querySelector('.dshp-health-dialog'), 'a pointer open focuses the panel, not 前一天')
     await key(document.activeElement, 'ArrowRight')
     await key(document.activeElement, 'Escape')
     assert.equal(document.activeElement.dataset.date, date)

@@ -48,7 +48,7 @@ try {
  assert.equal(navEntry.id, 'dsh-remote'); assert.equal(navEntry.label, '连接手机')
  assert.equal(navEntry.component, undefined, 'an action entry, not a product page')
  await React.act(async () => root.render(React.createElement(Entry)))
- assert.equal(document.querySelector('[role="dialog"]'), null, 'nothing shows until the entry is chosen')
+ assert.ok(!document.querySelector('[role="dialog"]'), 'nothing shows until the entry is chosen')
  await openPanel()
  assert.ok(document.querySelector('[role="dialog"] .dshr-qr-frame svg'), 'generated client renders a QR code in the official Dialog')
  await click('重新生成');assert.equal(requests.filter(x=>x.endpoint==='invite').length,2)

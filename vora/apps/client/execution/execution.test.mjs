@@ -65,9 +65,9 @@ test('Run settings queue on the latest revision, reload after a conflict and res
   await until(() => find('#subagent-maxDepth'))
   // Only the chosen search provider's fields show, and a key shared with the models page is edited there.
   assert.ok(find('#execution-search-base'))
-  assert.equal(find('#web-deepseek-api-count'), null)
-  assert.equal(find('#execution-search-key'), null)
-  assert.equal(find('[data-execution=child] header button'), null)
+  assert.ok(!find('#web-deepseek-api-count'))
+  assert.ok(!find('#execution-search-key'))
+  assert.ok(!find('[data-execution=child] header button'))
 
   await enter('#subagent-maxDepth', '2')
   await enter('#subagent-maxActiveSubagents', '4')

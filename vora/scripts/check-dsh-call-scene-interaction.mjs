@@ -90,12 +90,12 @@ let completed = false
 try {
   await act(async () => root.render(React.createElement(context.module.exports.Experience, props)))
   assert.equal(requests.length, 1)
-  assert.equal(document.querySelector('.eva-chat-panel'), null)
+  assert.ok(!document.querySelector('.eva-chat-panel'))
   await tick(); await tick()
   window.dispatchEvent(new Event('focus')); document.dispatchEvent(new Event('visibilitychange'))
   assert.equal(chatMounts, 0, 'a hidden chat is not mounted')
   for (const label of ['打开聊天', '禁用麦克风输入', '静音助理声音', '更多', '退出沉浸界面']) assert.ok(button(label))
-  assert.equal(document.querySelector('[aria-label="选择背景"]'), null, 'background follows the selected character without a competing manual override')
+  assert.ok(!document.querySelector('[aria-label="选择背景"]'), 'background follows the selected character without a competing manual override')
   assert.equal(normalizeView({ background: 'lavender' }).background, undefined, 'legacy background preferences cannot override character palettes')
   assert.equal(document.querySelectorAll('[aria-label="打开聊天"]').length, 1)
   assert.ok(button('打开聊天').closest('.eva-dock'), 'chat sits in the dock with the other controls')
@@ -116,7 +116,7 @@ try {
   assert.equal(menuRow('深色场景').getAttribute('aria-checked'), 'true')
   await click(menuRow('深色场景'))
   await click(button('更多'))
-  assert.equal(document.querySelector('[role=menu]'), null)
+  assert.ok(!document.querySelector('[role=menu]'))
 
   await finishManifest(requests[0], 'eva')
   const initial = stages[0]
@@ -157,7 +157,7 @@ try {
   assert.equal(paintedStage.options.manifest.layout.frameHeight, 416)
   await click(menuRow('Vora 像素'))
   await click(button('更多'))
-  assert.equal(document.querySelector('[role=menu]'), null)
+  assert.ok(!document.querySelector('[role=menu]'))
   // The floating capsule's menu lists the looks by name; choosing one reports its id, and the menu stays open.
   const switchHost = document.createElement('div'); document.body.append(switchHost)
   const switchRoot = createRoot(switchHost), switched = [], chosen = []
@@ -201,7 +201,7 @@ try {
   assert.equal(node('.eva-experience').dataset.chat, 'true')
   await click(button('收起聊天'))
   assert.equal(button('打开聊天').getAttribute('aria-expanded'), 'false')
-  assert.equal(document.querySelector('.eva-chat-panel'), null)
+  assert.ok(!document.querySelector('.eva-chat-panel'))
   assert.equal(chatMounts, 0, 'closing the panel unmounts the chat')
   await click(button('打开聊天'))
   assert.equal(chatMounts, 1)

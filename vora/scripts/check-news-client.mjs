@@ -197,7 +197,7 @@ try {
       await act(async()=>{document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));await settle()})
       // The panel unmounts when the act above flushes, and Radix hands focus back a task later.
       await act(settle)
-      assert.equal(document.querySelector('[role="dialog"]'), null)
+      assert.ok(!document.querySelector('[role="dialog"]'))
       assert.ok(document.activeElement === pause, 'focus returns to the opener')
       assert.equal(focusCalls.findLast(entry => entry.element === pause)?.options?.focusVisible, ring, ring ? 'a keyboard open hands focus back with a ring' : 'Escape after a pointer open lights nothing up')
     }
@@ -208,7 +208,7 @@ try {
       assert.ok(document.querySelector('[role="listbox"]'), 'the Select opens')
       await act(async()=>{document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));await settle()})
       await act(settle)
-      assert.equal(document.querySelector('[role="listbox"]'), null)
+      assert.ok(!document.querySelector('[role="listbox"]'))
       assert.ok(document.activeElement === combo, 'focus returns to the Select trigger')
       assert.equal(focusCalls.findLast(entry => entry.element === combo)?.options?.focusVisible, ring, ring ? 'a keyboard-opened Select hands focus back with a ring' : 'Escape after a pointer open hands focus back without a ring')
     }

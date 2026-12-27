@@ -90,7 +90,7 @@ test('the original Hub form saves a revision, switches tabs and explains legacy 
   }
   window.eval(script)
   await waitFor(() => find('#run-settings'))
-  assert.equal(find('#plugins-install'), null)
+  assert.ok(!find('#plugins-install'))
   ;(await waitFor(() => find('#plugins-view [data-value=local]'))).click()
   ;(await waitFor(() => find('.dshp-card-toggle'))).click()
   ;(await waitFor(() => find('.dshp-card-body [role=switch]'))).click()

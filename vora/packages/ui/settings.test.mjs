@@ -79,7 +79,7 @@ test('a reset control appears only for a customised row and an item without deta
   assert.equal(document.querySelectorAll('.setting-row button').length, 1)
   assert.ok(find('[aria-label=重置强调色]'))
   assert.equal(document.querySelectorAll('button.setting-item-head').length, 1)
-  assert.equal(find('#details'), null)
+  assert.ok(!find('#details'))
   await act(() => find('button.setting-item-head').click())
   assert.ok(find('#details'))
   assert.equal(find('button.setting-item-head').getAttribute('aria-expanded'), 'true')

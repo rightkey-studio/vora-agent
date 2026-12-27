@@ -124,7 +124,7 @@ test('Provider writes, browser attempt, account balances and local engine remain
   // Nothing chosen and nothing usable: no model is shown, so none looks like a broken choice.
   await until(() => find('#default-model')?.textContent === '暂无可用模型')
   assert.equal(find('#default-model').disabled, true)
-  assert.equal(find('.setting-text small[data-tone=error]'), null)
+  assert.ok(!find('.setting-text small[data-tone=error]'))
   const type = (selector, value) => {
     const node = find(selector)
     node.focus()
@@ -162,7 +162,7 @@ test('Provider writes, browser attempt, account balances and local engine remain
   const piRow = () => [...document.querySelectorAll('[data-sources=engines] .setting-item')].at(-1)
   ;[...piRow().querySelectorAll('button')].find(node => node.textContent === '安装').click()
   await until(() => piRow().textContent.includes('已安装') && deepseekRow().textContent.includes('只影响新对话'))
-  assert.equal(piRow().querySelector('button'), null, 'nothing to disconnect or set')
+  assert.ok(!piRow().querySelector('button'), 'nothing to disconnect or set')
   const [, available] = await options()
   available.focus()
   available.dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, key: 'Enter' }))
@@ -238,7 +238,7 @@ test('Provider writes, browser attempt, account balances and local engine remain
   opencode = { ...opencode, state: 'connected', step: null, account: true, names: ['OpenCode'], usage: [{ label: '5 小时额度', usedPercent: 12.5, resetsAt: null }] }
   ;(await until(() => row('已接入 OpenCode')?.querySelector('button.setting-item-head'))).click()
   await until(() => row('5 小时额度'))
-  assert.equal(row('OpenCode 账号'), undefined)
+  assert.ok(!row('OpenCode 账号'))
   assert.ok(sent('preferences/default-model').length > listed, 'what the account adds is read')
   assert.equal(button('开通').getAttribute('aria-disabled'), 'true')
 })

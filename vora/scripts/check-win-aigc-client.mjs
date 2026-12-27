@@ -617,9 +617,9 @@ async function mountWithBackend(backend) {
   assert.deepEqual(all('.wa-intro-grid', intro)[0].querySelectorAll('.wa-intro-card-title').length, 6)
   assert.deepEqual(all('.wa-intro-grid', intro)[1].querySelectorAll('.wa-intro-card-title').length, 3)
   assert.doesNotMatch(textOf(intro), /·|——/, 'introduction copy uses no dot or dash separators')
-  assert.equal(document.querySelector('.wa-tabs'), null, 'gallery filters must not render on unsupported platform')
-  assert.equal(document.querySelector('.wa-composer'), null, 'composer must not render on unsupported platform')
-  assert.equal(document.querySelector('.wa-checklist'), null, 'checklist must not render on unsupported platform')
+  assert.ok(!document.querySelector('.wa-tabs'), 'gallery filters must not render on unsupported platform')
+  assert.ok(!document.querySelector('.wa-composer'), 'composer must not render on unsupported platform')
+  assert.ok(!document.querySelector('.wa-checklist'), 'checklist must not render on unsupported platform')
   await unmount()
 }
 
@@ -631,7 +631,7 @@ async function mountWithBackend(backend) {
   assert.match(textOf(document.body), /环境检查清单/)
   assert.match(textOf(document.body), /krea2_turbo_fp8_scaled\.safetensors/)
   assert.match(textOf(document.body), /models\/diffusion_models/)
-  assert.equal(document.querySelector('.wa-composer'), null, 'composer hidden while blocked')
+  assert.ok(!document.querySelector('.wa-composer'), 'composer hidden while blocked')
 
   backend.state.doctorOk = true
   await click(find('button', /重新检测/))
@@ -658,7 +658,7 @@ async function mountWithBackend(backend) {
   const unmount = await mountWithBackend(backend)
 
   // Verify zero native <select> elements
-  assert.equal(document.querySelector('select'), null, 'zero native <select>')
+  assert.ok(!document.querySelector('select'), 'zero native <select>')
   // Verify top band attributes
   const bar = document.querySelector('header[data-vora-band][data-window-drag]')
   assert.ok(bar, 'top bar must have data-vora-band and data-window-drag')
@@ -728,7 +728,7 @@ async function mountWithBackend(backend) {
   await click(find('button', /再来一次/, viewer))
   const rerunCall = backend.state.calls.findLast((c) => c.endpoint === 'jobs/submit')
   assert.equal(rerunCall.payload.seed, undefined, '再来一次 must omit old seed so core picks a new one')
-  assert.equal(document.querySelector('.wa-viewer'), null, 'viewer closes after rerun')
+  assert.ok(!document.querySelector('.wa-viewer'), 'viewer closes after rerun')
 
   // Open image again -> 用同样参数 populates composer with exact seed
   await click(document.querySelector('[data-asset-id="ast_img_1"] .wa-card-hit'))
@@ -747,7 +747,7 @@ async function mountWithBackend(backend) {
   await act(async () => { document.querySelector('main.vora-win-aigc').dispatchEvent(escViewer) })
   await settle()
   assert.equal(escViewer.defaultPrevented, true, 'Escape closing viewer prevents host close')
-  assert.equal(document.querySelector('.wa-viewer'), null)
+  assert.ok(!document.querySelector('.wa-viewer'))
 
   // Second Escape when nothing is open must NOT claim event
   const escIdle = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
@@ -758,7 +758,7 @@ async function mountWithBackend(backend) {
   await click(document.querySelector('[data-asset-id="ast_img_1"] .wa-card-hit'))
   await click(find('button', /删除/, document.querySelector('.wa-viewer')))
   assert.ok(backend.state.calls.some((c) => c.endpoint === 'assets/delete' && c.payload.id === 'ast_img_1'))
-  assert.equal(document.querySelector('[data-asset-id="ast_img_1"]'), null)
+  assert.ok(!document.querySelector('[data-asset-id="ast_img_1"]'))
   const undoBtn = find('button', '撤销', document.querySelector('.wa-toast'))
   await click(undoBtn)
   assert.ok(backend.state.calls.some((c) => c.endpoint === 'assets/restore' && c.payload.id === 'ast_img_1'))
@@ -861,7 +861,7 @@ async function mountWithBackend(backend) {
   await typeInto(dialog.querySelector('#wa-setting-telaBin'), 'D:\\Tela\\tela.exe')
   const doctorRuns = backend.state.calls.filter((call) => call.endpoint === 'doctor/run').length
   await click(find('button', '保存', dialog))
-  assert.equal(document.querySelector('.wa-dialog'), null, 'dialog closes after saving')
+  assert.ok(!document.querySelector('.wa-dialog'), 'dialog closes after saving')
   assert.deepEqual(backend.state.settings, { comfyuiUrl: 'http://127.0.0.1:8188', comfyuiDir: '', telaBin: 'D:\\Tela\\tela.exe', telaModelsDir: '', assetsDir: '' })
   assert.ok(backend.state.calls.filter((call) => call.endpoint === 'doctor/run').length > doctorRuns, 'saving reruns the environment check')
   assert.match(textOf(document.body), /设置已保存/)

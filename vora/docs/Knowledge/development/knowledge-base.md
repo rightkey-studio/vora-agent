@@ -3699,3 +3699,19 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 根因：评价、翻页和客户端合并都按消息的 `seq` 认消息，序号按现有最大值加一。全部删掉后会从 1 重新开始，新消息会顶替旧消息的位置，客户端也会把旧消息并回来。
 - 规则：清空时先写一行 `cleared` 再删更早的，接口不返回这一行，只在 `partners/chat` 里给出它的序号 `cleared`；客户端只保留序号更大的消息。清空后事件流从头开始，拿着旧游标的客户端（含手机）会收到 `reset` 并整页重读。
 - 验证：`chat-clear.test.mjs`、`apps/client/talk/talk.test.mjs`。
+
+## KB-388：断言不要直接比较两个 DOM 节点，超时要连子进程一起结束
+
+- 适用：所有用 jsdom 的测试和 `scripts/check-*-client.mjs`，以及自己包一层超时去跑 `node --test` 的时候。
+- 症状：`draft-input.test.mjs` 空闲时每次都过，机器忙时偶尔不结束，既不报失败也不停涨内存；几份叠在一起后整台电脑内存告急并重启（2026-12-27）。
+- 根因：两件事叠加。`assert.equal(document.activeElement, field)` 不相等时，Node 为了写出差异会展开整棵 jsdom 与 React 对象图，约 1 秒涨 2 GB。不相等的原因是 Radix 菜单关闭后用 `setTimeout(0)` 归还焦点，测试只等菜单消失就去聚焦输入框，忙的时候会排在归还之前。另外，只杀外层 `node --test`，它拉起的测试进程会变成孤儿继续涨。
+- 规则：节点只比是不是同一个，写 `assert.ok(a === b, '说明')`、`assert.ok(!document.querySelector(…))`，或者比 `id`、文字。菜单、弹窗关闭后要接着操作焦点，先等焦点回到原来的按钮。跑测试的超时要结束整个进程组，并看住总内存；不并行压测。
+- 回归验证：`draft-input.test.mjs` 降到后台优先级连跑；在菜单消失的那一刻就聚焦，会在 1 秒内报「the focus went to partner-menu」，内存不涨。
+
+## KB-389：`package.mjs --dir` 不认 `--output`，会覆盖开发版
+
+- 适用：想打一个单独的测试包，又不想动用户正在用的开发版时。
+- 症状：执行 `node vora/scripts/package.mjs darwin-arm64 --dir --output <自己的目录>`，自己的目录是空的，`.build/independent/mac-arm64/unsigned-out/` 里的开发版被换成了新代码（2026-12-27）。
+- 根因：`--dir` 模式直接返回固定工作目录 `unsigned-out` 里的应用，`--output` 只决定正式安装包放在哪。`dev-mac.mjs` 启动的正是这个目录。
+- 规则：测试包不要用 `--dir --output`。要单独打包，就复制暂存目录，再让 electron-builder 输出到自己的目录。改动升了伙伴库版本时，先备份 `partners.db`，因为旧版应用读不了升级后的库。
+- 回归验证：打包前后各看一次 `unsigned-out` 的修改时间，应该不变。

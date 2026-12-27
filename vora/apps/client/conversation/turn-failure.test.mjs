@@ -101,7 +101,7 @@ test('HostNote renders the quota title, the recovery time and the switch-model b
     root.render(React.createElement(HostNote, { item: unknownItem, partnerName: 'Vora', onFailureAction: id => actions.push(id) }))
   })
   assert.equal(container.textContent, '这一轮没有完成')
-  assert.equal(container.querySelector('button'), null)
+  assert.ok(!container.querySelector('button'))
 })
 
 test('a turn refused by a conversation in use elsewhere offers to go on in a new one', () => {

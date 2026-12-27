@@ -140,10 +140,10 @@ try {
       response = { ok: true, json: async () => manifest }
       await act(async () => document.querySelector('.eva-model-status button').click())
       assert.equal(document.querySelector('.eva-experience')?.dataset.stage, 'ready', 'retry recovers after the manifest is repaired')
-      assert.equal(document.querySelector('.eva-model-status'), null)
-      assert.equal(document.querySelector('.eva-chat-panel'), null, 'chat is hidden by default')
+      assert.ok(!document.querySelector('.eva-model-status'))
+      assert.ok(!document.querySelector('.eva-chat-panel'), 'chat is hidden by default')
       assert.ok(document.querySelector('.eva-dock .dsh-call-rail'), 'voice controls remain outside the hidden chat panel')
-      assert.equal(document.querySelector('input[aria-label="X"], input[aria-label="Y"], button[aria-label="调整 X 轴"], button[aria-label="调整 Y 轴"]'), null, 'position sliders are replaced by direct dragging')
+      assert.ok(!document.querySelector('input[aria-label="X"], input[aria-label="Y"], button[aria-label="调整 X 轴"], button[aria-label="调整 Y 轴"]'), 'position sliders are replaced by direct dragging')
     } finally { await act(async () => root.unmount()) }
     assert.equal(starts, releases, 'recovered stages dispose when closed')
   }

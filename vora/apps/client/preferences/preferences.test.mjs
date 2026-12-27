@@ -79,7 +79,7 @@ test('Personal settings and rules save as they change, a way of working is chose
   }
   window.eval(script)
   const button = text => [...document.querySelectorAll('button')].find(node => node.textContent === text)
-  assert.equal(button('恢复默认'), undefined)
+  assert.ok(!button('恢复默认'))
   // What the user says of themself: the account's name stands in for theirs, and each field is saved on leaving it.
   const name = await until('#user-name')
   assert.deepEqual([name.value, name.placeholder], ['', '账号名'])
@@ -118,7 +118,7 @@ test('Personal settings and rules save as they change, a way of working is chose
   button('恢复默认').click()
   await delay(30)
   assert.equal(find('[data-rule=agentRules] textarea').value, '默认：agentRules')
-  assert.equal(find('[data-rule=agentRules] .setting-status'), null)
+  assert.ok(!find('[data-rule=agentRules] .setting-status'))
   const saves = JSON.parse(JSON.stringify(calls.filter(([op]) => op === 'preferences/configure').map(([, payload]) => payload)))
   assert.deepEqual(saves.map(row => row.config), [{ agentRules: '先列计划' }, { agentRules: '' }])
   assert.notEqual(saves[0].revision, saves[1].revision)
@@ -126,7 +126,7 @@ test('Personal settings and rules save as they change, a way of working is chose
   await until('[data-preset=ptc]')
   find('[data-preset=ptc] .setting-item-action button').click()
   await until('[data-preset=ptc][data-active=true]')
-  assert.equal(find('[data-preset=ptc] .setting-item-action'), null)
+  assert.ok(!find('[data-preset=ptc] .setting-item-action'))
   find('[data-preset=ptc] .setting-item-head').click()
   ;(await until('[data-preset=ptc] .setting-item-details button')).click()
   assert.equal((await until('.work-mode-source')).textContent, 'plugin: example')
