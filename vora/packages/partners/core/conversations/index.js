@@ -135,9 +135,9 @@ export class Conversations {
     const sessionId = kind === 'task' ? id : this.registry.get(id).canonicalSessionId
     const other = partner?.name ?? AGENT
     return this.db.all(`SELECT role, content_json, created_at FROM messages WHERE session_id = ?
-      AND (role IN ('user', 'assistant', 'plan') OR (role = 'notice' AND json_extract(content_json, '$.kind') IN ('group-work', 'conversation-opened'))) ORDER BY seq`, sessionId).map(row => {
+      AND (role IN ('user', 'assistant', 'plan') OR (role = 'notice' AND json_extract(content_json, '$.kind') IN ('group-work', 'conversation-opened', 'schedule-fired'))) ORDER BY seq`, sessionId).map(row => {
       const content = JSON.parse(row.content_json)
-      return row.role === 'notice' ? { by: content.kind === 'group-work' ? '群里交办' : `${other}新开的对话`, at: row.created_at, text: content.title ?? '' } : { by: row.role === 'user' ? '用户' : other, at: row.created_at, text: spokenText(content) }
+      return row.role === 'notice' ? { by: content.kind === 'group-work' ? '群里交办' : content.kind === 'schedule-fired' ? '定时任务' : `${other}新开的对话`, at: row.created_at, text: content.title ?? '' } : { by: row.role === 'user' ? '用户' : other, at: row.created_at, text: spokenText(content) }
     })
   }
 

@@ -85,6 +85,8 @@ const examples = {
   'groups/read/wrong': { ...group, messageId: 'm', partnerId: 'p', wrong: true },
   'groups/search': { ...group, kind: 'image' }, 'groups/around': { ...group, messageId: 'm' },
   'groups/attachment': { ...group, id: 'a'.repeat(64), mediaType: 'image/png' }, 'groups/file': { ...group, id: 'a'.repeat(64) },
+  'schedules/list': {}, 'schedules/events': { cursor: { seq: 0, epoch: 'e' } }, 'schedules/update': { taskId: 't', rule: { repeat: 'week', time: '17:00', days: [1, 5] } },
+  'schedules/delete': { taskId: 't' }, 'schedules/restore': { taskId: 't' }, 'schedules/run': { taskId: 't' },
   'board/list': {}, 'board/events': { cursor: { seq: 0, epoch: 'e' } }, 'board/add': { title: '给域名续费', dueAt: 1 },
   'board/update': { taskId: 't', owner: { kind: 'partner', id: 'p', name: '陈野' }, projectId: null }, 'board/move': { taskId: 't', beforeId: null },
   'board/open': { taskId: 't' }, 'board/start': { taskId: 't' }, 'board/accept': { taskId: 't' }, 'board/return': { taskId: 't', text: '还没好' }, 'board/carry-on': { taskId: 't' },
@@ -161,6 +163,7 @@ test('only explicit operations and fields cross IPC', () => {
   assert.throws(() => validate('partners/request/answer', { requestId: 'r', decision: 'yes' }))
   assert.throws(() => validate('partners/profile/update', { partnerId: 'p', expectedVersion: 1, system: { groups: 'yes' } }))
   assert.doesNotThrow(() => validate('partners/profile/update', { partnerId: 'p', expectedVersion: 1, system: { groups: 'off' } }))
+  for (const rule of [{ repeat: 'day', time: '9:00' }, { repeat: 'week', time: '09:00', days: [] }, { repeat: 'once', time: '09:00' }, { repeat: 'day', time: '09:00', days: [1] }]) assert.throws(() => validate('schedules/update', { taskId: 't', rule }), JSON.stringify(rule))
   assert.throws(() => validate('partners/events', { ...chat, cursor: { seq: -1, epoch: 'x' } }))
 })
 

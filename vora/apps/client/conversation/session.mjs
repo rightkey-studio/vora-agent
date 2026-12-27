@@ -323,8 +323,9 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
    * Opens another conversation. It comes forward once it is read, so the last one is not seen in between; when it cannot
    * be opened, the last one comes forward and says why.
    * @param {boolean} [behind] The conversation stays where it is, behind what is open.
+   * @param {string} [messageId] Shown once it is open.
    */
-  async function change(destination, behind = false) {
+  async function change(destination, behind = false, messageId = undefined) {
     let waits = !behind && !only
     const forward = () => { if (waits) onOpen(); waits = false }
     if (view.connection !== 'ready' || view.sending) return forward()
@@ -338,7 +339,10 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
       if (!current(turn) || target !== navigation || view.sending) return
     } while (pending !== writes)
     if (only) return onOpen(destination)
-    try { await open(destination, forward) }
+    try {
+      await open(destination, forward)
+      if (messageId && chatId === destination) await jump(messageId)
+    }
     catch (error) {
       forward()
       await open(chatId)

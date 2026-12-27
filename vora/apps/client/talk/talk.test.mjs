@@ -42,10 +42,10 @@ async function page(t, { messages = [], running = false, send, clear, status = '
   window.Element.prototype.animate = () => ({ finished: Promise.resolve() })
   if (kept) window.localStorage.setItem('outbox:clara', JSON.stringify(kept))
   if (begins) window.localStorage.setItem('begins:clara', JSON.stringify(begins))
-  let tell = () => {}
+  const told = new Set(), tell = event => { for (const fn of told) fn(event) }
   const host = { calls: [], chat: { partner: { id: 'clara', name: '知夏', jobTitle: '内容策划', running, status: 'active' }, messages, hasMore: false, interactions: [], work: [],
     cleared: 0, queue: { inputs: [], paused: false }, streaming: { text: '', reasoning: '' }, cursor: { epoch: 'e', seq: 0 } } }
-  window.vora = { subscribe: fn => { tell = fn; return () => {} }, async request(method, payload) {
+  window.vora = { subscribe: fn => { told.add(fn); return () => told.delete(fn) }, async request(method, payload) {
     host.calls.push([method, payload])
     switch (method) {
       case 'host/status': return { state: 'ready' }

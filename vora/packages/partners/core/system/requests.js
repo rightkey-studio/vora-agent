@@ -28,7 +28,7 @@ const toRequest = row => ({
  */
 /**
  * What an ability made: where the user is led to.
- * @typedef {{ kind: 'group' | 'conversation' | 'project' | 'partner', id: string }} Made
+ * @typedef {{ kind: 'group' | 'conversation' | 'project' | 'partner' | 'schedule', id: string }} Made
  */
 /**
  * One ability, as its owner provides it.
@@ -73,6 +73,9 @@ export class SystemRequests {
 
   leave(partnerId, ability) { return this.registry.get(partnerId).system[ability] }
 
+  // Nobody is there while a scheduled task is done, so what it would make waits for the user, whatever is allowed otherwise.
+  mayGoAhead({ partnerId, sessionId, ability }) { return this.leave(partnerId, ability) === 'always' && !this.conductor.live.get(sessionId)?.scheduled }
+
   tools(state) { return [...this.provided].flatMap(([ability, provider]) => this.leave(state.partnerId, ability) === 'off' ? [] : provider.tools(state)) }
 
   /**
@@ -110,7 +113,7 @@ export class SystemRequests {
    * @returns {ReturnType<Provided['grant']> | null} null while the user is asked.
    */
   act(wanted) {
-    if (this.leave(wanted.partnerId, wanted.ability) !== 'always') { this.ask(wanted); return null }
+    if (!this.mayGoAhead(wanted)) { this.ask(wanted); return null }
     const done = this.provided.get(wanted.ability).grant(wanted)
     done.announce?.()
     return done
@@ -131,7 +134,7 @@ export class SystemRequests {
   /** What the user is asked, as clients see it (`SystemRequest` of the client API). */
   shown(request) {
     const { id, ability, partnerId, createdAt } = request
-    return { id, ability, partnerId, chatId: this.chatOf(request), createdAt, ...this.provided.get(ability).shown(request) }
+    return { id, ability, partnerId, chatId: this.chatOf(request), createdAt, ...(this.leave(partnerId, ability) === 'always' && { always: true }), ...this.provided.get(ability).shown(request) }
   }
 
   /** What a chat waits for the user to answer. */

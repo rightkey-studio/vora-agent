@@ -116,7 +116,7 @@ function Ask({ ask, t, act, request, groupRequest, say, above, children }) {
     const { asked: row } = ask, { title: titleOf, Body } = REQUESTS[row.ability], answer = decision => settle(() => request('partners/request/answer', { requestId: row.id, decision, ...(folder && decision !== 'refuse' && { folders: [folder.path] }) }))
     title = titleOf(name, row, t)
     body = <Body {...{ row, t, folder, busy, choose: chooseFolder }} />
-    actions = <>{button(t.reject, () => answer('refuse'))}{button(t.allowOnce, () => answer('once'), 'primary')}<Tooltip label={t.abilities[row.ability].always(name)}>{button(t.allowAlways, () => answer('always'))}</Tooltip></>
+    actions = <>{button(t.reject, () => answer('refuse'))}{button(t.allowOnce, () => answer('once'), 'primary')}{!row.always && <Tooltip label={t.abilities[row.ability].always(name)}>{button(t.allowAlways, () => answer('always'))}</Tooltip>}</>
   } else if (kind === 'review') {
     // Of a part of the task only what is asked is known, not what it came to.
     const result = task.ask.taskId === task.id ? task.result : null, said = result?.text || task.ask.text

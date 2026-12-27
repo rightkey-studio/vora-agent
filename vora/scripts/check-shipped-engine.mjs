@@ -71,7 +71,10 @@ for (const { tools, system } of quick) {
   assert(tools.includes('start_work'))
   assert.doesNotMatch(system, /DeepSeek Harness|`?present`? to publish/i, 'and reads nothing about the tools it lacks')
 }
-assert(requests.find(request => request.model === 'main').tools.includes('bash'), 'the primary model keeps its work mode')
+const main = requests.find(request => request.model === 'main')
+assert(main.tools.includes('bash'), 'the primary model keeps its work mode')
+assert.deepEqual(main.tools.filter(name => /schedule/.test(name)), ['scheduled_task_change', 'scheduled_task_create', 'scheduled_task_list', 'scheduled_task_result'], 'Vora keeps the scheduled tasks, not the engine')
+assert.doesNotMatch(main.system, /schedule_create/, 'nor is the partner told of the engine\'s own')
 
 // What the model read for a message, from what was kept as it went and from the session's own log.
 const asked = rows().filter(row => row.role === 'user')

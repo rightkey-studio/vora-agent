@@ -6,8 +6,8 @@ const STEP_ROLES = new Set(['thinking', 'tool_use', 'tool_result', 'approval', '
 // Rows by which the Host keeps count; the user's own messages stand where they were sent.
 const COUNTING = new Set(['work', 'work-end', 'work-note', 'relay'])
 
-// Belongs to a task and folds into it. What a group handed over, or what became of a wish to open one stays where it came in, as the user's own request does.
-const folds = ({ content }) => content.work && !['group-work', 'request-answer'].includes(content.kind)
+// Belongs to a task and folds into it. What a group handed over, what became of a wish to open one, or a scheduled task that began stays where it came in, as the user's own request does.
+const folds = ({ content }) => content.work && !['group-work', 'request-answer', 'schedule-fired'].includes(content.kind)
 
 /** @returns {object | null} All of a task's steps as one work item: what it said on the way is one of them. */
 export function workItem(id, rows) {

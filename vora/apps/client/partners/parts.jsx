@@ -219,7 +219,8 @@ const APP_ICONS = { 'skill-map': 'maps', 'win-aigc': 'sparkles', content: 'play'
 const KINDS = [{ value: 'app', label: '应用' }, { value: 'skill', label: '技能' }, { value: 'connector', label: '连接器' }, { value: 'system', label: '系统' }]
 /** What Vora itself lets a partner do (core/partners/abilities.js). What is chosen of each is how far it may go: not at all, after asking, or always. */
 export const SYSTEM = [{ id: 'groups', name: '拉群', sub: '拉上别的伙伴，一起做完一件事', icon: 'group' }, { id: 'conversations', name: '新建对话', sub: '在关联的项目里另开一个对话，单独做一件事', icon: 'message' },
-  { id: 'projects', name: '新建项目', sub: '文件夹始终由你自己选', icon: 'folderAdd' }, { id: 'partners', name: '新建伙伴', sub: '新伙伴的系统能力从「先问我」开始', icon: 'user' }]
+  { id: 'projects', name: '新建项目', sub: '文件夹始终由你自己选', icon: 'folderAdd' }, { id: 'partners', name: '新建伙伴', sub: '新伙伴的系统能力从「先问我」开始', icon: 'user' },
+  { id: 'schedules', name: '设定时任务', sub: '到点在原来的对话里做，做完告诉你', icon: 'schedule' }]
 const LEAVES = [{ value: 'off', label: '关闭' }, { value: 'ask', label: '先问我' }, { value: 'always', label: '总是允许' }]
 const MANAGE = { skill: '管理技能', connector: '管理连接器' }
 const SEARCH_FROM = 9

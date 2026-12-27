@@ -40,6 +40,7 @@ import { WORDMARK } from '../../packages/theme/wordmark.js'
 import { CrewBadge, CrewHero, CrewPicker, crewMenu } from './partners/crew.jsx'
 import { useOutfit } from './appearance/index.jsx'
 import { Greeting } from './greeting.mjs'
+import { TasksButton } from './schedules/Told.jsx'
 import { Quoted } from './talk/Quoted.jsx'
 import { Talk } from './talk/Talk.jsx'
 import './task.css'
@@ -199,7 +200,7 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
   }
   useEffect(() => {
     setDialog(null)
-    if (target?.chatId) run('change', target.chatId)
+    if (target?.chatId) run('change', target.chatId, false, target.messageId)
     if (target?.renew) run('change', undefined, true)
     if (target?.rename) {
       if (chat?.task && (chat.messages.length || chat.task.project) && ready && !sending) setDialog({ action: 'rename' })
@@ -429,6 +430,7 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
         </>}
         {!nav && newChat}
         <span id="connection" data-connected={ready}>{t[view.connection]}</span>
+        {!starting && <TasksButton chatId={id} lang={lang} />}
         {actions}
         {talk && <VoiceButton call {...{ lang, notify, input }} />}
         {partnerMenu}

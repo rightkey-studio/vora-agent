@@ -13,8 +13,8 @@
 // keep the stored order, so the chat accounts for every row in order.
 const WORK_ROLES = new Set(['thinking', 'tool_use', 'tool_result'])
 const DECISION_ROLES = new Set(['approval', 'ask_user'])
-// What the host passes on to the partner as its next input: work a group gave it, what became of a request of its, or what the conversation it opened is for.
-const PASSED_ON = new Set(['group-work', 'request-answer', 'conversation-opened'])
+// What the host passes on to the partner as its next input: work a group gave it, what became of a request of its, what the conversation it opened is for, or a scheduled task whose time has come.
+const PASSED_ON = new Set(['group-work', 'request-answer', 'conversation-opened', 'schedule-fired'])
 // What starts a turn: the user's words, their letting a plan go ahead, or what the host passes on. Words steered into a running turn start none.
 export const opensTurn = item => item.kind === 'start' || item.kind === 'user' && !item.message.content.steer || item.kind === 'notice' && PASSED_ON.has(item.message.content.kind)
 

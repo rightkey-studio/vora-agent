@@ -91,13 +91,24 @@ type GroupWork = {
 /** What a work's session asks the user (an approval with the `call` it is about, when the engine names one); answered in the chat it names with `partners/respond`, `partners/plan/start` or `partners/queue/resume`. */
 type GroupAttention = { chatId: string; interactions: Detail[]; plan: { id: string; title: string; summary: string } | null; held: { reason: string | null } | null; requests: SystemRequest[] }
 /** How far a partner may go with each system ability: not at all, after asking, or always. */
-type SystemLeaves = Record<'groups' | 'conversations' | 'projects' | 'partners', 'off' | 'ask' | 'always'>
-/** What a partner asks for with a system ability; answered with `partners/request/answer`. `groups`: to open a group, or to bring others into the one `groupId` names. `conversations`: to open a conversation of its own in a project. `projects`: to make a project, which `members` work in. `partners`: to make another partner. */
-type SystemRequest = { id: string; partnerId: string; chatId: string; name: string; reason: string; createdAt: number } & (
+type SystemLeaves = Record<'groups' | 'conversations' | 'projects' | 'partners' | 'schedules', 'off' | 'ask' | 'always'>
+/** What a partner asks for with a system ability; answered with `partners/request/answer`. `groups`: to open a group, or to bring others into the one `groupId` names. `conversations`: to open a conversation of its own in a project. `projects`: to make a project, which `members` work in. `partners`: to make another partner. `schedules`: to set a scheduled task, or change one; of a change only what is another is given. `always` says that it may do so unasked, but is asking because the user is not there. */
+type SystemRequest = { id: string; partnerId: string; chatId: string; name: string; reason: string; createdAt: number; always?: boolean } & (
   | { ability: 'groups'; goal: string; groupId: string | null; projectName: string | null; members: { id: string; name: string; duty: string }[] }
   | { ability: 'conversations'; goal: string; projectName: string }
   | { ability: 'projects'; members: { id: string; name: string }[] }
-  | { ability: 'partners'; jobTitle: string; description: string; personality: string; projectName: string })
+  | { ability: 'partners'; jobTitle: string; description: string; personality: string; projectName: string }
+  | { ability: 'schedules'; change: 'create' | 'update' | 'pause' | 'resume' | 'delete'; rule: ScheduleRule | null; words: string | null })
+/** When a scheduled task is due, on the clock of the computer. `days` counts from Monday, 1; `monthDay` is the last day in a shorter month; `every` counts from `from`. */
+export type ScheduleRule =
+  | { repeat: 'once'; time: string; date: string } | { repeat: 'day' | 'work'; time: string } | { repeat: 'week'; time: string; days: number[] }
+  | { repeat: 'month'; time: string; monthDay: number } | { repeat: 'every'; minutes: number; from: number }
+/** A scheduled task (docs/scheduled-tasks/README.md). `conversation` is the title of the conversation it belongs to, null in a partner's own chat; `nextAt` is null while it is off; `resting` says what keeps it from being done though it is on. `runs` are the last times, newest first: `at` is when it was due, `messageId` the row that began it. */
+export type ScheduledTask = {
+  id: string; chatId: string; partnerId: string | null; conversation: string | null; title: string; words: string; rule: ScheduleRule
+  nextAt: number | null; resting: 'partner' | 'conversation' | null; createdAt: number
+  runs: { id: string; at: number; late: boolean; state: 'waiting' | 'running' | 'done' | 'failed' | 'stopped'; messageId: string | null; result: string }[]
+}
 type GroupPage = { messages: GroupMessage[]; hasMore: boolean }
 type GroupSnapshot = GroupPage & {
   group: Group; work: (GroupWork & { attention: GroupAttention | null })[]; reporting: Detail[]
@@ -166,7 +177,7 @@ export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCall
   'partners/chat': [Chat & { beforeSeq?: number; limit?: number }, Detail]
   'partners/status': [Chat & { clientId: string }, Chat & { clientId: string; status: 'accepted' | 'queued' | 'unknown' }]
   'partners/send': [Chat & Message & { clientId: string; timeZone?: string; taskId?: string }, Detail]
-  'partners/request/answer': [{ requestId: string; decision: 'once' | 'always' | 'refuse'; folders?: string[] }, { state: 'granted' | 'refused' | 'void'; made: { kind: 'group' | 'conversation' | 'project' | 'partner'; id: string } | null }]
+  'partners/request/answer': [{ requestId: string; decision: 'once' | 'always' | 'refuse'; folders?: string[] }, { state: 'granted' | 'refused' | 'void'; made: { kind: 'group' | 'conversation' | 'project' | 'partner' | 'schedule'; id: string } | null }]
   'partners/respond': [Chat & { interactionId: string; answer: Answer; by?: string }, Empty]
   'partners/events': [Chat & { cursor: Cursor }, { reset: true } | { cursor: Cursor; events: Detail[] }]
   'partners/file': [Chat & { id: string }, { data: string }],
@@ -245,6 +256,15 @@ export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCall
   'groups/attachment': [GroupOf & { id: string; mediaType: Media }, { data: string }]
   'groups/file': [GroupOf & { id: string }, { data: string }]
   /** The thoughts nobody decided on are left out. */
+  'schedules/list': [Empty, { tasks: ScheduledTask[]; cursor: Cursor }]
+  'schedules/events': [{ cursor: Cursor }, { reset: true } | { cursor: Cursor; events: { seq: number; event: { type: 'task'; task: ScheduledTask } | { type: 'removed'; taskId: string } }[] }]
+  /** Another `rule` turns it on. */
+  'schedules/update': [TaskOf & { on?: boolean; rule?: ScheduleRule }, ScheduledTask]
+  'schedules/delete': [TaskOf, Empty]
+  /** Takes a deletion back until the app is closed. */
+  'schedules/restore': [TaskOf, ScheduledTask]
+  /** Has it done now; while it is under way, it leads there. */
+  'schedules/run': [TaskOf, { chatId: string; messageId: string }]
   'board/list': [Empty, { tasks: BoardTask[]; cursor: Cursor }]
   'board/events': [{ cursor: Cursor }, { reset: true } | { cursor: Cursor; events: { seq: number; event: { type: 'task'; task: BoardTask } | { type: 'removed'; taskId: string } }[] }]
   'board/add': [{ title: string; projectId?: string | null; dueAt?: number | null }, BoardTask]

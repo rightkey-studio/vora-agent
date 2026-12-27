@@ -49,7 +49,7 @@ export async function checkSelfContracts() {
     assert.equal(view.model.modelName, '引擎默认模型')
     assert.equal(view.model.workMode, '标准')
     assert.equal(view.memoryEnabled, true)
-    assert.deepEqual(view.systemAbilities, [{ name: '拉群', leave: '先问我' }, { name: '新建对话', leave: '先问我' }, { name: '新建项目', leave: '先问我' }, { name: '新建伙伴', leave: '先问我' }])
+    assert.deepEqual(view.systemAbilities, [{ name: '拉群', leave: '先问我' }, { name: '新建对话', leave: '先问我' }, { name: '新建项目', leave: '先问我' }, { name: '新建伙伴', leave: '先问我' }, { name: '设定时任务', leave: '先问我' }])
     assert.deepEqual(view.skills, [{ name: 'hx-shared-skill', origin: 'shared', enabled: true, description: '共享的测试技能' }])
     assert.deepEqual([view.projects, view.apps], [[], []])
     assert.equal(view.models, undefined, 'models only when asked')

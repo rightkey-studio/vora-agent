@@ -10,6 +10,8 @@ import { buildTimeline, delegating, everyStep, opensTurn } from '../../../packag
 import { useGeneral } from '../general/index.jsx'
 import { disclosures } from '../general/preferences.mjs'
 import { Feedback } from '../tools/Feedback.jsx'
+import { Failed, Fired, useRetry, useTasksOf } from '../schedules/Told.jsx'
+import { failedAt } from '../schedules/words.mjs'
 import { DecisionLine, Doing, HostNote, Images, MessageActions, PartnerSide, QuoteBlock, WorkItem, WorkspaceChangesCard } from './Cards.mjs'
 import { Answered, Handed, Opened } from '../groups/Handed.jsx'
 import { picturesIn, presented, sameFile } from './files.mjs'
@@ -146,6 +148,8 @@ export function Timeline({ canvas, chat: given, chatId, partners = [], store, on
   const working = new Set(items.slice(lastTurn + 1).filter(item => item.kind === 'work' && (item === liveWork || delegating(item.steps))))
   const going = openList(items, live)
   const plans = planStates(items, starting?.planId)
+  const scheduled = useTasksOf(chatId), again = useRetry()
+  const failed = useMemo(() => failedAt(items, scheduled, opensTurn), [items, scheduled])
   const lastUser = chat.messages.findLast(row => row.role === 'user')
   const renderChanges = list => list?.map(summary => <PartnerSide key={'changes:' + summary.seq}>
     <WorkspaceChangesCard key={summary.seq + ':' + preferences.transcript} summary={summary} chatId={chatId} lang={lang}
@@ -207,6 +211,7 @@ export function Timeline({ canvas, chat: given, chatId, partners = [], store, on
           if (content.kind === 'group-work') row = <Handed {...{ message, partners, lang, onOpenGroup }} />
           else if (content.kind === 'request-answer') row = <Answered {...{ message, lang, onOpenGroup }} />
           else if (content.kind === 'conversation-opened') row = <Opened {...{ message, partners, lang }} />
+          else if (['schedule-fired', 'schedule-missed'].includes(content.kind)) row = <div id={'pc-message-' + message.id} className="pc-row sc-row-time" data-seq={message.seq}><Fired message={message} lang={lang} /></div>
           else if (item.kind === 'error' && content.kind === 'turn-failed') {
             const next = items[index + 1]
             const repeated = next?.kind === 'error' && next.message.content.kind === 'turn-failed' && next.message.content.code === content.code
@@ -216,13 +221,14 @@ export function Timeline({ canvas, chat: given, chatId, partners = [], store, on
             row = repeated
               ? <div className="pc-divider" role="separator" data-seq={message.seq} aria-label={title}><span>{title}</span></div>
               : <PartnerSide><HostNote item={item} partnerName={name} onFailureAction={!chat.partner || content.code !== 'thread-in-use' ? onFailureAction : undefined}
-                onRetry={last ? () => onRetry(asked) : undefined}
+                onRetry={failed.has(key) ? () => void again(failed.get(key)) : last ? () => onRetry(asked) : undefined}
                 onCopy={copyText} /></PartnerSide>
           } else if (handovers.includes(message) && handovers.includes(items[index + 1]?.message)) row = null // Nobody spoke before the next change.
           else row = <HostNote item={item} partnerName={name} face={handovers.includes(message) ? <CrewFace partner={today(content.to)} /> : undefined} onFailureAction={onFailureAction} onOpenChat={onOpenChat} />
           break
       }
-      return <React.Fragment key={key}>{row}{renderChanges(changes)}</React.Fragment>
+      const broken = content?.kind !== 'turn-failed' && failed.get(key)
+      return <React.Fragment key={key}>{row}{broken && <PartnerSide><Failed task={broken} silent={item.kind === 'notice'} lang={lang} /></PartnerSide>}{renderChanges(changes)}</React.Fragment>
     })}
     {renderChanges(trailingTurns)}
     {chat.streaming?.text && <PartnerSide avatar={liveFace} className="pc-row" data-role="assistant">

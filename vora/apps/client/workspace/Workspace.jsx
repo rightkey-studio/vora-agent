@@ -16,8 +16,9 @@ import { Terminal } from './Terminal.jsx'
 import { labels } from './labels.mjs'
 import './workspace.css'
 
-/** The task board, which the shell draws: it leads to other conversations. */
+/** The task board and the scheduled tasks, which the shell draws: they lead to other conversations. */
 const Tasks = ({ visible, board }) => board(visible)
+const Schedules = ({ visible, schedules }) => schedules(visible)
 const Chat = ({ page, visible, close }) => <PreviewSlot chatId={page.key} place="tab" visible={visible} onLost={close} />
 
 const tools = {
@@ -30,6 +31,7 @@ const tools = {
   terminal: { Panel: Terminal, icon: TerminalIcon },
   browser: { Panel: Browser, icon: Globe02Icon },
   board: { Panel: Tasks },
+  schedules: { Panel: Schedules },
   jobs: { Panel: Jobs, icon: Wrench01Icon, available: data => Boolean(data?.jobs?.length || data?.history?.length) },
 }
 
@@ -38,7 +40,7 @@ const OWN = 'conversation'
 
 function Glyph({ type, page }) {
   if (type === OWN) return page.group ? <GroupFaceOf group={page.group} /> : page.face ? <CrewFace partner={page.face} /> : <Icon name="message" size={16} />
-  return type === 'chat' ? <CrewFace partner={page.partner} /> : type === 'start' ? <Icon name="plus" size={16} /> : type === 'board' ? <Icon name="tasks" size={16} /> :
+  return type === 'chat' ? <CrewFace partner={page.partner} /> : type === 'start' ? <Icon name="plus" size={16} /> : type === 'board' ? <Icon name="tasks" size={16} /> : type === 'schedules' ? <Icon name="schedule" size={16} /> :
     <HugeiconsIcon icon={tools[type].icon} size={16} aria-hidden="true" />
 }
 
@@ -72,7 +74,7 @@ function makeTab(type, number, page) {
 
 const sameAddress = (one, other) => URL.canParse(one) && URL.canParse(other) && new URL(one).href === new URL(other).href
 
-function Tabs({ visible, board, boardWith, groupId, project, projectId, chatId, title: name, face, group, chatInFront, lang, notify, pageRequest, consume, collapse, setEdits }) {
+function Tabs({ visible, board, schedules, boardWith, groupId, project, projectId, chatId, title: name, face, group, chatInFront, lang, notify, pageRequest, consume, collapse, setEdits }) {
   const t = labels[lang]
   const [tabs, setTabs] = useState(() => [boardWith && boardWith === (chatId ?? groupId) ? makeTab('board') : firstTab()])
   const [active, activate] = useState(tabs[0].id)
@@ -240,7 +242,7 @@ function Tabs({ visible, board, boardWith, groupId, project, projectId, chatId, 
         const Panel = tools[tab.type]?.Panel ?? Start
         return <div role="tabpanel" id={'page-' + tab.id} key={tab.id} aria-labelledby={'tab-' + tab.id} hidden={!shown}
           data-new={fresh?.id === tab.id ? '' : undefined}>
-          <Panel {...{ project, projectId, chatId, t, lang, notify, open, data, revision, refresh, board }} visible={shown} onRefresh={refreshJobs}
+          <Panel {...{ project, projectId, chatId, t, lang, notify, open, data, revision, refresh, board, schedules }} visible={shown} onRefresh={refreshJobs}
             page={tab.page} dirty={Boolean(tab.dirty)} saving={Boolean(tab.saving)} guard={action => guard(tab, action)} close={() => close(tab)}
             setDirty={dirty => patch(tab.id, { dirty })} onSaving={saving => patch(tab.id, { saving })}
             onTitle={title => patch(tab.id, { title })} onAddress={at => patch(tab.id, { at })} />

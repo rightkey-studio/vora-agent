@@ -1,0 +1,65 @@
+/* Scheduled tasks (docs/scheduled-tasks/README.md). */
+.sc-side { display:flex; flex-direction:column; height:100%; min-width:0; min-height:0; container:schedules / inline-size }
+.sc-bar { flex:none; display:flex; align-items:center; justify-content:space-between; gap:8px; height:48px; padding:0 12px }
+.sc-bar b { font-weight:500 }
+.sc-tools { display:flex; align-items:center; gap:8px; margin-left:auto }
+.sc-tools .vora-input { width:200px; height:32px; min-height:32px }
+
+/* Where a task began: the time line of the conversation, with what it was for. */
+.sc-from { display:inline-flex; align-items:center; gap:6px; max-width:100%; padding:0; border:0; background:none; color:inherit; font:inherit; cursor:pointer }
+.sc-from > svg { flex:none }
+.sc-from:disabled { cursor:default }
+.sc-from:enabled:hover { color:var(--vora-ink) }
+.pt-talk > .pt-row.pt-time[data-kind=fired] { align-items:center }
+/* Outside a talk it is a line of its own (talk/talk.css has the talk's). */
+.pc-row.sc-row-time { align-items:center; color:var(--vora-muted); font-size:var(--vora-caption); text-align:center }
+.sc-failed { display:flex; align-items:center; gap:4px; min-height:24px; color:var(--vora-error); font-size:var(--vora-caption) }
+.sc-failed .vora-button { min-height:22px; height:22px; padding:0 6px; font-size:var(--vora-caption) }
+
+/* The list reads like an alarm clock: when, what, on or off. */
+.sc-scroll { flex:1; min-height:0; height:100% }
+.sc-scroll .vora-scroll-view > div { display:block !important; min-width:0 !important }
+.sc-list { display:grid; gap:20px; width:min(720px,100%); margin:0 auto; padding:0 12px 24px }
+.sc-page .sc-list { padding:24px 20px 40px }
+.sc-list h2 { margin:0 0 4px; padding:0 12px; color:var(--vora-muted); font-size:var(--vora-caption); font-weight:500 }
+.sc-list ul { display:grid; gap:4px; margin:0; padding:0; list-style:none }
+.sc-item { border-radius:12px; transition:background var(--vora-duration-feedback) }
+.sc-item:hover { background:var(--vora-hover) }
+.sc-item[data-open] { background:var(--vora-surface); box-shadow:inset 0 0 0 1px var(--vora-edge-card) }
+.sc-row { position:relative; display:grid; grid-template-columns:72px minmax(0,1fr) auto auto; align-items:center; gap:12px; min-height:60px; padding:8px 12px }
+.sc-cover { position:absolute; inset:0; padding:0; border:0; border-radius:12px; background:none; cursor:pointer }
+.sc-row > :not(.sc-cover) { position:relative; pointer-events:none }
+.sc-row :is(.sc-clip,.sc-more,.vora-switch) { pointer-events:auto }
+/* Hovering what does not fit shows it whole; a press does what the row does. */
+.sc-clip { overflow:hidden; min-width:0; text-overflow:ellipsis; white-space:nowrap; cursor:pointer }
+.sc-when, .sc-what { display:grid; gap:2px; min-width:0 }
+.sc-when b { font-size:16px; font-weight:500; line-height:22px; font-variant-numeric:tabular-nums }
+.sc-when small, .sc-what small { color:var(--vora-muted); font-size:var(--vora-caption); line-height:18px; white-space:nowrap }
+.sc-what > :first-child { overflow:hidden; font-size:var(--vora-body); line-height:22px; text-overflow:ellipsis; white-space:nowrap }
+.sc-what small { display:flex; align-items:center; gap:6px; min-width:0 }
+.sc-what small > span:last-child { min-width:0; overflow:hidden; text-overflow:ellipsis }
+.sc-what .dshp-assistant-avatar { flex:none; display:grid; place-items:center; width:16px; height:16px; border-radius:50%; overflow:hidden }
+.sc-what .sc-name { flex:0 1 auto; max-width:45%; overflow:hidden; margin-right:6px; text-overflow:ellipsis }
+.sc-what small > svg { flex:none }
+.sc-item[data-off] :is(.sc-when,.sc-what) { opacity:.5 }
+.sc-bad { color:var(--vora-error) }
+.sc-more { opacity:0 }
+.sc-more .vora-button { width:28px; height:28px; min-height:28px }
+.sc-item:is(:hover,[data-open],:has(:focus-visible),:has([data-state=open])) .sc-more { opacity:1 }
+.sc-in { display:grid; gap:12px; padding:0 12px 12px 96px; animation:vora-fade var(--vora-panel-in) }
+.sc-in p { margin:0; color:var(--vora-muted); font-size:var(--vora-text); line-height:1.6 }
+.sc-in ul { gap:0; margin:0 -8px }
+.sc-run { display:grid; grid-template-columns:76px minmax(0,1fr); gap:8px; width:100%; min-height:32px; align-items:center; padding:0 8px; border:0; border-radius:8px; background:none; color:var(--vora-ink); font:inherit; font-size:var(--vora-text); text-align:left; cursor:pointer }
+.sc-run:hover { background:var(--vora-hover) }
+.sc-run time { color:var(--vora-muted); font-variant-numeric:tabular-nums; white-space:nowrap }
+.sc-run span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.sc-edit { margin-left:-12px; display:flex; flex-wrap:wrap; align-items:center; gap:8px }
+.sc-edit .vora-input::-webkit-calendar-picker-indicator { display:none }
+.sc-edit .vora-input { width:104px; height:32px; min-height:32px }
+.sc-edit .vora-input.sc-date { width:136px }
+.sc-edit > :last-child { margin-left:auto }
+.sc-none { display:grid; place-content:center; justify-items:center; gap:12px; height:100%; min-height:220px; color:var(--vora-muted); text-align:center }
+.sc-none p { margin:0 }
+.sc-undo { display:flex; align-items:center; gap:8px }
+@container schedules (max-width:340px) { .sc-in { padding-left:12px } }
+@media (prefers-reduced-motion:reduce) { .sc-in { animation:none } }

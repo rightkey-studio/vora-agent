@@ -50,8 +50,8 @@ export function boardTools(board, state) {
   }
   const nameOf = id => (id === partnerId ? '你' : registry.db.one('SELECT display_name AS name FROM partner_profiles WHERE id = ?', id)?.name ?? '一位已删除的伙伴')
   const asked = id => (id === null ? '用户' : nameOf(id))
-  // The user's words of this turn; a host's notice and another partner's words are none.
-  const byUser = call => call.turn().inputs.some(input => input.grants.userTask)
+  // The user's words of this turn; a host's notice and another partner's words are none, nor is a scheduled task whose time has come.
+  const byUser = call => !state.scheduled && call.turn().inputs.some(input => input.grants.userTask)
   const ownerOf = name => {
     const wanted = packed((name ?? '').replace(/^[@＠]/, ''))
     if (!wanted) return null

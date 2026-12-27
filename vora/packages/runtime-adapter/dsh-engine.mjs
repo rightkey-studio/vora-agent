@@ -63,6 +63,9 @@ const MEMORY_SECTION = 'assistant:partner-memory'
 // The `main.rules` position (context-modules.md); its text is empty outside Vora's canonical session.
 const MAIN_RULES_SECTION = 'assistant:task-rules'
 const MAIN_RULES_ORDER = 30
+// DSH's own schedule tools and what it says of them (dsh-tool-schedule).
+const DSH_SCHEDULE_TOOLS = new Set(['schedule_create', 'schedule_list', 'schedule_view', 'schedule_edit'])
+const DSH_SCHEDULE_SECTION = 'tool:schedule'
 const PERSONA_PREFIX_SECTION = 'deployment:persona-prefix'
 const PROJECT_FOLDERS_SECTION = 'vora:project-folders'
 const CONTEXT_WINDOW_EXCEEDED = 'CONTEXT_WINDOW_EXCEEDED'
@@ -264,6 +267,7 @@ class DshEngineHandle {
     this.mountTools()
     this.composeSkills(agentCtx)
     if (this.spec.chatOnly) this.keepOwnTools(agentCtx)
+    else this.leaveOutSchedules(agentCtx)
     if (this.spec.projectId) return
     agentCtx.on('agent/pre-step', async (_payload, next) => {
       const decision = await next()
@@ -287,6 +291,20 @@ class DshEngineHandle {
         sections: sections.filter(section => own.has(section.name)),
         ...(tools ? { tools: tools.filter(tool => this.mountedTools.has(tool.name)) } : {}),
       }
+    }, { prepend: true })
+  }
+
+  // Vora keeps the scheduled tasks of a partner itself (partners/core/schedules), the same on every engine. DSH's own would
+  // be a second list with no leave asked for. They come with the work mode: in a scope above the session's, where a
+  // restriction reaches, or, in DSH before 0.2, in the session's own, where only the assembly can drop them.
+  leaveOutSchedules(agentCtx) {
+    for (const name of DSH_SCHEDULE_TOOLS) {
+      try { agentCtx.tools.restrict({ deny: [name] }) } catch { /* This line or work mode has no such tool above the session. */ }
+    }
+    agentCtx.tools.guard(exec => (DSH_SCHEDULE_TOOLS.has(exec.name) ? '定时任务用 scheduled_task_create 和 scheduled_task_change' : undefined))
+    agentCtx.on('system-prompt/assemble', async (_assembly, _context, next) => {
+      const { sections, tools, ...assembly } = await next()
+      return { ...assembly, sections: sections.filter(section => section.name !== DSH_SCHEDULE_SECTION), ...(tools ? { tools: tools.filter(tool => !DSH_SCHEDULE_TOOLS.has(tool.name)) } : {}) }
     }, { prepend: true })
   }
 

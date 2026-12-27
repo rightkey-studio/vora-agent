@@ -12,7 +12,7 @@ import { stamp } from './local-stamp.js'
 import { isVoiceCall, voiceCallText } from './voice-call.js'
 
 // The rows by which the host hands over what is nobody's message here: a group's work, what became of a request, and what a conversation a partner opened is for.
-const HANDED = ['group-work', 'request-answer', 'conversation-opened']
+const HANDED = ['group-work', 'request-answer', 'conversation-opened', 'schedule-fired']
 
 export const HANDOFF_BUDGET = 16000
 const RECENT_TURNS = 4
@@ -130,7 +130,7 @@ function verbatim(turn) {
   for (const row of turn.rows) {
     if (isVoiceCall(row)) lines.push(`### 语音通话（${stamp(row.createdAt)}）\n${textOf(row)}`)
     else if (row.content.kind === 'group-work') lines.push(`### 群里交办的工作（${stamp(row.createdAt)}）\n${textOf(row)}`)
-    else if (['request-answer', 'conversation-opened'].includes(row.content.kind)) lines.push(`### 宿主通知（${stamp(row.createdAt)}）\n${textOf(row)}`)
+    else if (['request-answer', 'conversation-opened', 'schedule-fired'].includes(row.content.kind)) lines.push(`### 宿主通知（${stamp(row.createdAt)}）\n${textOf(row)}`)
     else if (row.role === 'notice') lines.push(`### 用户（${stamp(row.createdAt)}）\n${PLAN_APPROVED}`)
     else if (row.role === 'plan') lines.push(`### ${turn.speaker}给出的计划\n${textOf(row)}`)
     else if (row.role === 'user') lines.push(`### 用户（${stamp(row.createdAt)}）\n${textOf(row)}`)

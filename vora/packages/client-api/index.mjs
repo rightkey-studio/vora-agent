@@ -37,6 +37,11 @@ const messages = {
   'conversation-opened': '这是伙伴自己开的对话，请直接发一条消息',
   'already-started': '这件任务已经开工，不能再换负责人',
   'task-busy': '这件任务还在做，停下来以后再处理',
+  'schedule-past': '这个时间已经过了，换一个以后的时间',
+  'schedule-resting': '伙伴已暂停，或者对话已归档，恢复以后再执行',
+  'schedule-exists': '这段对话里已经有同名的定时任务',
+  'invalid-schedule': '请检查定时任务的时间',
+  scheduled: '这是定时任务到点要做的事，在定时任务里重新执行',
   'invalid-task': '任务要有标题，也要交给能做它的伙伴',
   'plan-changed': '计划已经更新或已经批准，请看最新一版',
   'host-closed': '运行服务已关闭',
@@ -121,6 +126,13 @@ const nullableId = value => value === null || id(value)
 const task = { taskId: id }
 const taskOwner = value => value === null || shape({ kind: kind => kind === 'user' })(value) || shape({ kind: kind => kind === 'partner', id }, { name: text })(value)
 const taskTitle = value => text(value) && value.trim().length > 0 && value.length <= 2000
+// When a scheduled task is due; whether it is a time there is, the Host knows.
+const clock = value => text(value) && /^([01]\d|2[0-3]):[0-5]\d$/.test(value)
+const scheduleRule = value => [
+  shape({ repeat: kind => kind === 'once', time: clock, date: value => text(value) && /^\d{4}-\d{2}-\d{2}$/.test(value) }), shape({ repeat: kind => ['day', 'work'].includes(kind), time: clock }),
+  shape({ repeat: kind => kind === 'week', time: clock, days: value => list(day => positive(day) && day <= 7)(value) && value.length > 0 }), shape({ repeat: kind => kind === 'month', time: clock, monthDay: day => positive(day) && day <= 31 }),
+  shape({ repeat: kind => kind === 'every', minutes: positive, from: count }),
+].some(check => check(value))
 const due = value => value === null || positive(value)
 const owner = { ...chat, workspaceId: id }
 const terminal = { ...owner, terminalId: id }
@@ -272,6 +284,12 @@ const validators = {
   'groups/around': shape({ ...group, messageId: id }),
   'groups/attachment': shape({ ...group, id: attachmentId, mediaType }),
   'groups/file': shape({ ...group, id: attachmentId }),
+  'schedules/list': empty,
+  'schedules/events': shape({ cursor: shape({ epoch: id, seq: count }) }),
+  'schedules/update': shape(task, { on: booleanFlag, rule: scheduleRule }),
+  'schedules/delete': shape(task),
+  'schedules/restore': shape(task),
+  'schedules/run': shape(task),
   'board/list': empty,
   'board/events': shape({ cursor: shape({ epoch: id, seq: count }) }),
   'board/add': shape({ title: taskTitle }, { projectId: nullableId, dueAt: due }),

@@ -2,6 +2,7 @@
 import { everyStep, opensTurn, toolState } from '../../../packages/partners/ui/timeline.js'
 import { picturesIn, presented, producedImages, sameFile } from '../conversation/files.mjs'
 import { describeTool, toolKind } from '../conversation/work-text.mjs'
+import { failedAt } from '../schedules/words.mjs'
 
 const MOST_BUBBLES = 5
 const PAUSE_MS = 30 * 60_000
@@ -81,10 +82,12 @@ const mine = (input, state) => ({ kind: 'mine', side: 'me', key: input.clientId 
  * @param {object[]} talk.sending The outbox (outbox.mjs); one that `queues` is shown only when it failed.
  * @param {boolean} talk.live Whether the partner is answering.
  * @param {object[]} talk.interactions What waits for the user.
+ * @param {object[]} [talk.scheduled] The scheduled tasks of the chat.
  * @returns {{ rows: object[], work: object[], use: object | null }} `work` and `use` are what the partner is at now.
  */
-export function talkRows({ items, inputs, paused, sending, live, interactions, lang }) {
+export function talkRows({ items, inputs, paused, sending, live, interactions, scheduled = [], lang }) {
   const rows = []
+  const failed = failedAt(items, scheduled, opensTurn)
   const pictures = new Map()
   let turn = []
   for (const item of items) {
@@ -111,8 +114,9 @@ export function talkRows({ items, inputs, paused, sending, live, interactions, l
     // How much of the chat the model still has word for word is no part of the talk.
     if (message?.content.kind === 'compacted') return
     const at = timeOf(item)
+    const fired = ['schedule-fired', 'schedule-missed'].includes(message?.content.kind)
     if (at) {
-      if (last === undefined || at - last > PAUSE_MS) rows.push({ kind: 'time', key: 'time:' + key, at })
+      if (!fired && (last === undefined || at - last > PAUSE_MS)) rows.push({ kind: 'time', key: 'time:' + key, at })
       last = at
     }
     if (opensTurn(item)) leave()
@@ -148,7 +152,13 @@ export function talkRows({ items, inputs, paused, sending, live, interactions, l
         break
       default:
         if (item.kind === 'error' || message.content.kind === 'interrupted') leave()
-        rows.push({ kind: 'other', key, item, next: items[index + 1], newest: index === items.length - 1 })
+        if (fired) rows.push({ kind: 'fired', key, id: message.id, message })
+        else rows.push({ kind: 'other', key, item, next: items[index + 1], newest: index === items.length - 1, scheduled: failed.get(key) })
+    }
+    // An error offers to try again itself.
+    if (failed.has(key) && message?.content.kind !== 'turn-failed') {
+      leave()
+      rows.push({ kind: 'failed', key: 'failed:' + key, task: failed.get(key), silent: message?.content.kind === 'schedule-missed' || message?.content.kind === 'schedule-fired' })
     }
   })
   if (!live) leave()

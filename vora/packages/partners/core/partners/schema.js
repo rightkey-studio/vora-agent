@@ -1,6 +1,6 @@
 // "DSHP"; identifies the partner database so a foreign SQLite file is never adopted.
 export const APPLICATION_ID = 0x44534850
-export const SCHEMA_VERSION = 10
+export const SCHEMA_VERSION = 11
 
 export const PARTNER_KINDS = Object.freeze(['default', 'custom'])
 export const PARTNER_STATUSES = Object.freeze(['active', 'paused', 'error', 'archived', 'deleting'])
@@ -26,6 +26,9 @@ export const REQUEST_STATES = Object.freeze(['open', 'granted', 'refused', 'void
 export const BOARD_KINDS = Object.freeze(['task', 'bug'])
 export const BOARD_ENDS = Object.freeze(['done', 'dropped'])
 export const PLAN_STATES = Object.freeze(['open', 'started', 'dismissed'])
+// How far one time of a scheduled task is: in line in its conversation, being done, or over.
+export const OPEN_RUNS = Object.freeze(['waiting', 'running'])
+export const RUN_STATES = Object.freeze([...OPEN_RUNS, 'done', 'failed', 'stopped'])
 
 const list = values => values.map(value => `'${value}'`).join(', ')
 const JSON_OBJECT = column => `CHECK (json_valid(${column}) AND json_type(${column}) = 'object')`
@@ -333,6 +336,38 @@ CREATE TRIGGER system_request_work_over AFTER UPDATE OF state ON group_work WHEN
 BEGIN UPDATE system_requests SET state = 'void', updated_at = NEW.updated_at WHERE work_id = NEW.id AND state = 'open'; END;
 `
 
+// What a partner is to do at a time the user set (schedules/schedules.js). It belongs to a conversation: as `partner_id` in the partner's own
+// chat, whose session may be replaced, as `session_id` in any other. `next_at` is the time it waits for, none while it is off.
+const SCHEDULES = String.raw`
+CREATE TABLE scheduled_tasks (
+  id TEXT PRIMARY KEY,
+  partner_id TEXT REFERENCES partner_profiles(id) ON DELETE CASCADE,
+  session_id TEXT REFERENCES sessions(id) ON DELETE CASCADE,
+  title TEXT NOT NULL CHECK (length(title) >= 1),
+  words TEXT NOT NULL CHECK (length(words) >= 1),
+  rule_json TEXT NOT NULL ${JSON_OBJECT('rule_json')},
+  next_at INTEGER,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  CHECK ((partner_id IS NULL) != (session_id IS NULL))
+);
+CREATE INDEX scheduled_tasks_by_partner ON scheduled_tasks(partner_id);
+CREATE INDEX scheduled_tasks_by_session ON scheduled_tasks(session_id);
+
+CREATE TABLE scheduled_runs (
+  id TEXT PRIMARY KEY,
+  task_id TEXT NOT NULL REFERENCES scheduled_tasks(id) ON DELETE CASCADE,
+  due_at INTEGER NOT NULL,
+  asked INTEGER NOT NULL DEFAULT 0 CHECK (asked IN (0, 1)),
+  state TEXT NOT NULL DEFAULT 'waiting' CHECK (state IN (${list(RUN_STATES)})),
+  message_id TEXT,
+  result TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  ended_at INTEGER
+);
+CREATE INDEX scheduled_runs_by_task ON scheduled_runs(task_id, created_at);
+`
+
 // What version 9 had in its place: one ability, with a table and a switch of its own.
 const GROUP_REQUESTS_V9 = String.raw`
 CREATE TABLE group_requests (
@@ -432,7 +467,7 @@ CREATE TABLE direct_sessions (
 
 // What an older database runs to reach each version, in order; a version is
 // reached inside one transaction, so a database is never left between two.
-export const MIGRATIONS = Object.freeze({ 2: DIRECT_SESSIONS, 3: TASKS_FROM_DIRECT_SESSIONS, 4: PROJECTS_AND_ARCHIVE, 5: PARTNER_PROJECTS, 6: GROUPS_V6, 7: PROJECTS_OF_GROUPS, 8: JOB_TITLES, 9: TASK_BOARD, 10: SYSTEM_ABILITIES })
+export const MIGRATIONS = Object.freeze({ 2: DIRECT_SESSIONS, 3: TASKS_FROM_DIRECT_SESSIONS, 4: PROJECTS_AND_ARCHIVE, 5: PARTNER_PROJECTS, 6: GROUPS_V6, 7: PROJECTS_OF_GROUPS, 8: JOB_TITLES, 9: TASK_BOARD, 10: SYSTEM_ABILITIES, 11: SCHEDULES })
 
 // sessions.queue_json holds the inputs waiting for the engine, oldest first; the
 // queue belongs to the product session, not to an engine, so it survives Host
@@ -550,4 +585,5 @@ ${PARTNER_PROJECTS}
 ${GROUPS}
 ${GROUP_PROJECTS}
 ${BOARD}
-${SYSTEM_REQUESTS}`
+${SYSTEM_REQUESTS}
+${SCHEDULES}`

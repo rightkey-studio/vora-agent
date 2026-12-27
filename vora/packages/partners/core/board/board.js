@@ -417,7 +417,8 @@ export class TaskBoard {
   began(state, { content }) {
     const named = content.task && this.store.find(content.task.id)
     const ofGroup = content.group || content.answered?.workId
-    const task = named ? this.taken(state, named) : ofGroup ? null : this.current(state.sessionId)
+    // A scheduled task moves none of the board's.
+    const task = named ? this.taken(state, named) : ofGroup || content.scheduled ? null : this.current(state.sessionId)
     Object.assign(state, { onTask: task?.id ?? null, taskNamed: Boolean(named), taskSince: this.conductor.latestSeq(state.sessionId) ?? 0, taskResult: null })
   }
 

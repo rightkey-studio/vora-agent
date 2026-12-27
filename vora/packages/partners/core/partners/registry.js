@@ -158,12 +158,13 @@ function toMessage(row) {
 // The rows with which the primary model took an input: the user's own, or a marker where the quick model had the
 // user's message first and passed it on (quick.js). A message only the quick model read is none.
 const TURN_INPUT = `((role = 'user' AND json_extract(content_json, '$.quick') IS NULL)
-  OR (role = 'notice' AND json_extract(content_json, '$.kind') IN ('work', 'work-note', 'relay', 'plan-approved', 'group-work', 'request-answer', 'conversation-opened')))`
+  OR (role = 'notice' AND json_extract(content_json, '$.kind') IN ('work', 'work-note', 'relay', 'plan-approved', 'group-work', 'request-answer', 'conversation-opened', 'schedule-fired')))`
 
 // The timeline row of an input the engine takes. One that answers a message already in the timeline, or lets a plan of it go ahead, adds only a marker.
 // What a group gave the partner to do (groups/work.js) is nobody's message here; the row says who handed it over and what was said.
 function inputRow({ id, content }) {
-  const { handed, relay, approved, group, answered, opened } = content
+  const { handed, relay, approved, group, answered, opened, scheduled } = content
+  if (scheduled) return { role: 'notice', source: 'host', content: { kind: 'schedule-fired', ...(handed ? { work: id } : {}), ...scheduled, text: content.text } }
   if (opened) return { role: 'notice', source: 'host', content: { kind: 'conversation-opened', ...opened, text: content.text } }
   if (answered) return { role: 'notice', source: 'host', content: { kind: 'request-answer', ...(handed ? { work: id } : {}), ...answered, text: content.text } }
   if (group) return { role: 'notice', source: 'host', content: { kind: 'group-work', ...(handed ? { work: id } : {}), group, by: content.by, said: content.said, again: content.again, title: content.title, summary: content.summary, text: content.text } }
@@ -872,7 +873,7 @@ export class PartnerRegistry {
   // first; `roles` keeps only rows of those roles, `exceptWork` leaves out those of one task
   // (quick.js), but for what a group handed over: that is what was asked, not a step of it.
   messagePage(sessionId, { beforeSeq = null, limit = 200, roles = null, exceptWork = null } = {}) {
-    const where = [beforeSeq === null ? '' : 'AND seq < ?', roles ? `AND role IN (${roles.map(() => '?').join(', ')})` : '', exceptWork ? "AND (json_extract(content_json, '$.work') IS NOT ? OR json_extract(content_json, '$.kind') IN ('group-work', 'request-answer'))" : ''].join(' ')
+    const where = [beforeSeq === null ? '' : 'AND seq < ?', roles ? `AND role IN (${roles.map(() => '?').join(', ')})` : '', exceptWork ? "AND (json_extract(content_json, '$.work') IS NOT ? OR json_extract(content_json, '$.kind') IN ('group-work', 'request-answer', 'schedule-fired'))" : ''].join(' ')
     const rows = this.db.all(`SELECT * FROM messages WHERE session_id = ? ${where} ORDER BY seq DESC LIMIT ?`,
       sessionId, ...(beforeSeq === null ? [] : [beforeSeq]), ...(roles ?? []), ...(exceptWork ? [exceptWork] : []), limit + 1)
     return { messages: rows.slice(0, limit).reverse().map(toMessage), hasMore: rows.length > limit }
@@ -927,7 +928,7 @@ export class PartnerRegistry {
       return row && JSON.parse(row.content_json)
     }
     const end = of('work-end')
-    return !end || end.outcome === 'interrupted' ? of('work')?.text ?? of('group-work')?.title ?? of('request-answer')?.name ?? null : null
+    return !end || end.outcome === 'interrupted' ? of('work')?.text ?? of('group-work')?.title ?? of('request-answer')?.name ?? of('schedule-fired')?.title ?? null : null
   }
 
   // The newest `limit` voice-call notes after the primary model's latest input, oldest first (voice-call.js).

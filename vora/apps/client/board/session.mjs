@@ -1,8 +1,8 @@
 /** The board, read once and then followed by long polling, for as long as the window lives. What the user does shows at once and is sent once. */
 import { ApiError } from '../../../packages/client-api/index.mjs'
+import { follow } from '../follow.mjs'
 import { applyEvent, guess } from './state.mjs'
 
-const RETRY_MS = 1000
 /** How long a card waits where it was put for the Host to say the same. */
 const SETTLE_MS = 5000
 const request = (op, payload = {}) => window.vora.request(op, payload).catch(error => { throw new ApiError(error.code) })
@@ -13,14 +13,10 @@ const request = (op, payload = {}) => window.vora.request(op, payload).catch(err
 export function boardSession(render) {
   let known = new Map()
   let view = { tasks: known, ready: false, failed: false }
-  let generation = 0
-  let hostGeneration
   let disposed = false
-  let timer = null
   // What is asked for and not yet told back, by task.
   const guesses = new Map()
   const sending = new Set()
-  const current = turn => !disposed && turn === generation
 
   function show(change = {}) {
     if (disposed) return
@@ -39,54 +35,20 @@ export function boardSession(render) {
     // One told before the Host took up what was asked says nothing of it.
     if (!column || !event.task || event.task.column === column) settle(id)
   }
-  async function load(turn) {
-    const { tasks, cursor } = await request('board/list')
-    if (!current(turn)) return null
-    known = new Map(tasks.map(task => [task.id, task]))
-    for (const id of [...guesses.keys()]) if (!sending.has(id)) settle(id)
-    show({ ready: true, failed: false })
-    return cursor
-  }
-  async function follow(turn, cursor) {
-    while (cursor && current(turn)) {
-      let result
-      try { result = await request('board/events', { cursor }) }
-      catch (error) {
-        if (error.code === 'timeout') continue
-        throw error
-      }
-      if (!current(turn)) return
-      if (result.reset) cursor = await load(turn)
-      else {
-        cursor = result.cursor
-        for (const { event } of result.events) take(event)
-        if (result.events.length) show()
-      }
-    }
-  }
-  function open() {
-    clearTimeout(timer)
-    const turn = ++generation
-    void load(turn).then(cursor => follow(turn, cursor)).catch(() => {
-      if (!current(turn)) return
-      show({ failed: true })
-      timer = setTimeout(open, RETRY_MS)
-    })
-  }
-  function connect({ type, state, generation: of }) {
-    if (state !== 'ready') {
-      generation++
-      clearTimeout(timer)
-      hostGeneration = undefined
-      return
-    }
-    if (type === 'host.status' && of === hostGeneration) return
-    hostGeneration = of
-    open()
-  }
-  const unsubscribe = window.vora.subscribe(event => { if (event.type === 'host.status') connect(event) })
   render(view)
-  window.vora.request('host/status', {}).then(connect, () => { if (!disposed) show({ failed: true }) /* The next `host.status` opens it. */ })
+  const stop = follow({
+    request, name: 'board',
+    load({ tasks }) {
+      known = new Map(tasks.map(task => [task.id, task]))
+      for (const id of [...guesses.keys()]) if (!sending.has(id)) settle(id)
+      show({ ready: true, failed: false })
+    },
+    take(events) {
+      for (const event of events) take(event)
+      show()
+    },
+    fail: () => show({ failed: true }),
+  })
 
   return {
     /**
@@ -122,9 +84,8 @@ export function boardSession(render) {
     },
     dispose() {
       disposed = true
-      clearTimeout(timer)
       for (const id of [...guesses.keys()]) settle(id)
-      unsubscribe()
+      stop()
     },
   }
 }

@@ -333,8 +333,10 @@ test('Timeline displays workspace snapshot changes only when codeView is active 
   const dom = new JSDOM('<div id="root"></div>', { runScripts: 'outside-only', url: 'https://vora.test/' })
   const calls = []
   dom.window.vora = {
+    subscribe: () => () => {},
     async request(op, payload) {
       calls.push([op, payload])
+      if (op === 'host/status') return { state: 'starting' }
       if (op === 'workspace/changes') {
         return {
           turns: [{

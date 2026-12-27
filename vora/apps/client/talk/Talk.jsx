@@ -20,6 +20,7 @@ import { workCopy } from '../conversation/work-text.mjs'
 import { Answered, Handed } from '../groups/Handed.jsx'
 import { jobLine } from '../partners/job.mjs'
 import { feedbackCopy, rateAnswer } from '../tools/Feedback.jsx'
+import { Failed, Fired, useRetry, useTasksOf } from '../schedules/Told.jsx'
 import { useTalkMotion } from './motion.mjs'
 import { isPicture, momentText, talkKeys, talkRows } from './rows.mjs'
 
@@ -117,7 +118,8 @@ export function Talk({ canvas, chat: given, chatId, partners, store, sending, li
   const items = useMemo(() => foldLists(buildTimeline(chat.messages.map(displayRow))), [chat.messages])
   const approval = chat.interactions.find(row => row.kind === 'approval')
   const interactions = useMemo(() => chat.interactions.filter(row => row.kind !== 'approval' || row === approval), [chat.interactions])
-  const { rows: said, work, use } = useMemo(() => talkRows({ items, inputs: queue.inputs, paused: queue.paused, sending, live, interactions, lang }), [items, queue, sending, live, interactions, lang])
+  const scheduled = useTasksOf(chatId), again = useRetry()
+  const { rows: said, work, use } = useMemo(() => talkRows({ items, inputs: queue.inputs, paused: queue.paused, sending, live, interactions, scheduled, lang }), [items, queue, sending, live, interactions, scheduled, lang])
 
   // Read, then typing: a message that just arrived is not answered in the same instant.
   const replies = live && !interactions.length
@@ -163,7 +165,7 @@ export function Talk({ canvas, chat: given, chatId, partners, store, sending, li
   const parts = useMemo(() => ({ canvas, store, chatId, t, lang, notify, onJump: does.jump }), [canvas, store, chatId, t, lang, notify])
   const times = useMemo(() => new Map(chat.messages.map((row, index) => [row.id, chat.messages[index - 1]?.createdAt])), [chat.messages])
 
-  function other({ item, next, newest: last }) {
+  function other({ item, next, newest: last, scheduled: task }) {
     const { message } = item, { content } = message
     if (content.kind === 'group-work') return <Handed {...{ message, partners, lang }} onOpenGroup={does.openGroup} />
     if (content.kind === 'request-answer') return <Answered {...{ message, lang }} onOpenGroup={does.openGroup} />
@@ -174,7 +176,7 @@ export function Talk({ canvas, chat: given, chatId, partners, store, sending, li
     }
     const asked = chat.messages.findLast(row => content.asked ? row.id === content.asked : row.role === 'user')
     return <HostNote item={item} partnerName={name} onCopy={act.copy} onFailureAction={content.code !== 'thread-in-use' ? does.fail : undefined}
-      onRetry={last && !live && !queue.inputs.length && asked ? () => does.retry(asked) : undefined} />
+      onRetry={task ? () => void again(task) : last && !live && !queue.inputs.length && asked ? () => does.retry(asked) : undefined} />
   }
   function body(row, index) {
     switch (row.kind) {
@@ -184,13 +186,15 @@ export function Talk({ canvas, chat: given, chatId, partners, store, sending, li
       case 'ask': return row.interaction === approval ? <Approval interaction={approval} name={name} own={own} disabled={!ready} onAnswer={does.answer} t={t} />
         : <QuestionCard interaction={row.interaction} onAnswer={answer => does.respond(row.interaction, answer)} />
       case 'other': return other(row)
+      case 'fired': return <Fired message={row.message} lang={lang} />
+      case 'failed': return <Failed task={row.task} silent={row.silent} lang={lang} />
       default: return <Said {...{ row, name, parts, act, lang }} latest={index === rows.length - 1} last={index === mine} />
     }
   }
   const mine = rows.findLastIndex(row => row.kind === 'mine')
   const drawn = useMemo(() => rows.map((row, index) => {
     const before = rows[index - 1]
-    return <div key={row.name} id={row.id && 'pc-message-' + row.id} className={'pt-row pc-row' + (row.kind === 'time' ? ' pt-time' : '')} data-key={row.name} data-kind={row.kind} data-seq={row.message?.seq}
+    return <div key={row.name} id={row.id && 'pc-message-' + row.id} className={'pt-row pc-row' + (['time', 'fired'].includes(row.kind) ? ' pt-time' : '')} data-key={row.name} data-kind={row.kind} data-seq={row.message?.seq}
       data-role={{ me: 'user', partner: 'assistant' }[row.side]} data-typing={row.kind === 'typing' ? '' : undefined}
       data-joined={row.side && before?.side === row.side && before.state !== 'failed' ? '' : undefined}>{body(row, index)}</div>
   }), [rows, parts, act, ready, busy, partners])

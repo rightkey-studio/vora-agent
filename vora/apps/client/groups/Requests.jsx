@@ -2,6 +2,7 @@
 import React from 'react'
 import { Button, Tooltip } from '../../../packages/ui/index.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
+import { ruleText } from '../schedules/words.mjs'
 import { Face } from './parts.jsx'
 
 const Detail = ({ label, text }) => <p className="pc-card-text">{label && <b>{label}</b>}{text}</p>
@@ -34,5 +35,9 @@ export const REQUESTS = {
     title: (name, row, t) => t.asksForPartner(name, row.name),
     Body: ({ row, t }) => <>{row.reason && <Detail text={row.reason} />}
       {[[t.jobTitle, row.jobTitle], [t.duties, row.description], [t.personality, row.personality], [t.project, row.projectName]].map(([label, text]) => text && <Detail key={label} {...{ label, text }} />)}</>,
+  },
+  schedules: {
+    title: (name, row, t) => t.asksToSchedule[row.change](name, row.name),
+    Body: ({ row, t }) => (row.rule || row.words) && <>{row.rule && <Detail label={t.when} text={ruleText(row.rule, t.lang)} />}{row.words && <Detail label={t.toDo} text={row.words} />}</>,
   },
 }

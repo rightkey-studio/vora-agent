@@ -19,7 +19,9 @@ import { plainText } from '../../packages/partners/ui/timeline.js'
 import { Splitter } from './workspace/Splitter.jsx'
 import { RailDivider } from './RailDivider.jsx'
 import { Workspace } from './workspace/Workspace.jsx'
-import { Automation } from './automation/index.jsx'
+import { Beside, Page as SchedulesPage } from './schedules/List.jsx'
+import { schedules, useSchedules, writeWords } from './schedules/store.mjs'
+import { clockOf, copy as scheduleCopy, daysTo, nextOf, whenText } from './schedules/words.mjs'
 import { ChatSearch } from './conversation/ChatSearch.jsx'
 import { copyMenu, copyRows, openLinked } from './conversation/references.jsx'
 import { PreviewWindow, Previews, dropPreview, useWindow } from './conversation/Preview.jsx'
@@ -50,7 +52,7 @@ registry.register({ id: 'settings', icon: 'settings', Page: Settings })
 // The id is kept from the board before this one: users' saved navigation refers to it.
 const BOARD = 'dsh-workbench'
 registry.register({ id: BOARD, icon: 'tasks', Page: Board, companion: true })
-registry.register({ id: 'schedules', placement: 'more', icon: 'schedule', Page: Automation })
+registry.register({ id: 'schedules', placement: 'more', icon: 'schedule', Page: SchedulesPage })
 const content = { companion: true, id: 'dsh-content', placement: 'more', icon: 'link', Page: Content }
 const winAigc = { companion: true, id: 'win-aigc', placement: 'more', icon: 'sparkles', Page: WinAigc }
 const skillMap = { companion: true, id: 'dsh-skill-map', placement: 'more', icon: 'maps', Page: SkillMap }
@@ -139,6 +141,7 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
   const [rows, setRows] = useState({ partners: [], hidden: [], projects: [], dialogues: [] })
   const [failed, setFailed] = useState(false)
   const groups = useGroups()
+  const due = nextOf(useSchedules().tasks)
   const [groupDialog, setGroupDialog] = useState(false)
   const [projectDialog, setProjectDialog] = useState(null)
   const [deleteConfirm, setDeleteConfirm] = useState(null)
@@ -248,11 +251,11 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
   ]
   const everyone = useMemo(() => [...rows.partners, ...rows.hidden], [rows])
   const standaloneDialogues = rows.dialogues.filter(item => !item.project)
-  function row(id, label, icon, selected, action, menu, { running, waiting, group } = {}) {
+  function row(id, label, icon, selected, action, menu, { running, waiting, group, note } = {}) {
     const mark = typeof icon === 'string' ? <Icon name={icon} size={16} absoluteStrokeWidth={false} /> : icon
     const button = <Button id={id} variant="ghost" className="nav-row" aria-label={waiting ? label + '，' + t.wantsYou : running ? label + '，' + t.working : label}
       aria-current={selected ? 'page' : undefined} data-menu-row="" onClick={action}>
-      {mark}<span>{label}</span>{group && <FromGroup name={group.name} t={t.group} />}{waiting ? <small className="row-wants">{t.wantsYou}</small> : running && <WorkingLamp />}
+      {mark}<span>{label}</span>{group && <FromGroup name={group.name} t={t.group} />}{waiting ? <small className="row-wants">{t.wantsYou}</small> : running ? <WorkingLamp /> : note}
     </Button>
     if (!menu) return React.cloneElement(button, { key: id })
     return <div key={id} className="chat-item">
@@ -290,7 +293,7 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
         : <nav className="nav-rows" aria-label={t.navigation}>
           <span ref={glide} className="vora-highlight" aria-hidden="true" />
           {apps.filter(page => page.placement === 'top').map(page =>
-            row('nav-' + page.id, t[page.id], page.icon, active === page.id, () => visit(page.id)))}
+            row('nav-' + page.id, t[page.id], page.icon, active === page.id, () => visit(page.id), undefined, page.id === 'schedules' && due ? { note: <Tooltip label={scheduleCopy[lang].upcoming(due.title)}><small className="nav-note">{daysTo(due.nextAt, Date.now()) === 0 ? clockOf(due.nextAt) : whenText(due.nextAt, lang)}</small></Tooltip> } : undefined))}
           <Menu side="right" align="start"
             trigger={<Button id="nav-more" variant="ghost" className="nav-row" data-menu-row="" aria-label={t.more}
               aria-current={more.some(item => item.id === active) ? 'page' : undefined}>
@@ -396,12 +399,6 @@ function Shell() {
   const [workspacePage, setWorkspacePage] = useState(null)
   const [full, setFull] = useState(false)
   const [workspaceMounted, setWorkspaceMounted] = useState(false)
-  const [chatId, setChatId] = useState(localStorage.activeChat)
-  useEffect(() => {
-    const updateChat = () => setChatId(localStorage.activeChat)
-    window.addEventListener('vora:roster-change', updateChat)
-    return () => window.removeEventListener('vora:roster-change', updateChat)
-  }, [])
   const [preferences, setPreferences] = useState(readPreferences)
   useAppearance(preferences)
   const [portal, setPortal] = useState(null)
@@ -501,11 +498,11 @@ function Shell() {
   // A partner's dialogs open over the canvas page; whatever they lead to opens the chat itself.
   function manage(next) { quiet.current = null; setTarget(next); if (active !== 'canvas') openTask() }
   // On the page a conversation needs no window of its own.
-  function targetChat(chatId, work) {
+  function targetChat(chatId, work, messageId) {
     quiet.current = null
     setFloating(old => old?.chatId === chatId ? null : old)
     if (work) desk.enter('work')
-    setTarget({ chatId })
+    setTarget({ chatId, messageId })
     // Another one comes forward by itself once it is read (`onOpen` of the conversation).
     if (chatId === context.chatId) openConversation()
   }
@@ -580,6 +577,36 @@ function Shell() {
     visit('workspace')
     setWorkspacePage({ action: 'show', page: { type: 'board' } })
   }
+  /** Leaves the user at the end of these words in the composer of a conversation; without one, of Vora's. */
+  async function compose(chatId, words) {
+    if (!chatId) {
+      const { partners } = await request('partners/list', {})
+      chatId = (partners.find(row => row.kind === 'default') ?? partners[0])?.id
+      if (!chatId) return notify(scheduleCopy[preferences.lang].noPartner)
+    }
+    await writeWords(chatId, words)
+    const beside = taskVisible && !groupId && chatId === context.chatId
+    if (!beside) targetChat(chatId, true)
+    // The menu it was asked from gives the focus back first, and another conversation is read first.
+    const end = Date.now() + 3000, place = () => {
+      const input = document.getElementById('draft')
+      if (localStorage.activeChat !== chatId || input?.value.endsWith(words) !== true) return Date.now() < end && setTimeout(place, 60)
+      input.focus()
+      input.setSelectionRange(input.value.length, input.value.length)
+    }
+    setTimeout(place, 240)
+  }
+  const openSchedule = useRef(null)
+  openSchedule.current = taskId => {
+    schedules.set({ open: taskId })
+    showPage({ type: 'schedules' })
+  }
+  useEffect(() => {
+    const open = event => openSchedule.current(event.detail)
+    window.addEventListener('vora:open-schedule', open)
+    return () => window.removeEventListener('vora:open-schedule', open)
+  }, [])
+  const scheduleProps = { lang: preferences.lang, notify, compose, openChat: (chatId, messageId) => targetChat(chatId, true, messageId) }
   function openBeside(chatId, { name, partner }) { showPage({ type: 'chat', key: chatId, name, partner }) }
   function closeFloating() {
     setFloating(null)
@@ -741,8 +768,7 @@ function Shell() {
           openProviders={() => { setSettingsTab('providers'); setSettings(true) }} /></Recover>
       </section>}
       {other && <section className="content-page" data-compact-side={compact || undefined}>
-        <header className="content-band"><h1>{t[other.id]}</h1></header>
-        <div className="share-stage"><Recover key={active} t={t}><other.Page lang={preferences.lang} chatId={chatId} onOpenChat={targetChat} /></Recover></div>
+        <Recover key={active} t={t}><other.Page {...scheduleProps} /></Recover>
       </section>}
       {pages.filter(page => page.companion && mounted.includes(page.id)).map(product =>
         <section key={product.id} className="content-page" hidden={active !== product.id}>
@@ -772,6 +798,7 @@ function Shell() {
       {(workspaceMounted || beside) && <div className="workspace-panel" hidden={!workspaceOpen && !beside}>
         <Recover t={t}><Workspace lang={preferences.lang} context={place} visible={workspaceOpen || beside} chatInFront={beside ? setChatInFront : null} notify={notify}
           pageRequest={workspacePage} setEdits={setEdits} consume={setWorkspacePage} collapse={beside ? closePanel : openTask} boardWith={boardWith}
+          schedules={visible => <Beside {...scheduleProps} visible={visible} chat={groupId ? null : { id: context.chatId, name: context.face?.name, partner: Boolean(context.face) }} />}
           board={visible => <Board {...boardProps} beside visible={visible} lead={() => { visit(BOARD); setPanel(true); setWorkspacePage({ action: 'chat' }) }} />} /></Recover>
         <div className="panel-tools">
           {canSplit && !beside && <Tool id="workspace-expand" label={split ? t.fullPanel : t.split} icon={split ? 'maximizePanel' : 'restorePanel'} action={() => setFull(!full)} />}

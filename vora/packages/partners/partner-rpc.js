@@ -5,6 +5,7 @@ import { TASK_WRITTEN } from './core/partners/registry.js'
 import { firstWords } from './core/engine/title.js'
 import { BOARD_ENDPOINTS, boardHandlers } from './board-rpc.js'
 import { GROUP_ENDPOINTS, groupHandlers } from './group-rpc.js'
+import { SCHEDULE_ENDPOINTS, scheduleHandlers } from './schedules-rpc.js'
 import { fields, flag, page, text, texts } from './rpc-fields.js'
 
 // The chat's Connection RPC endpoints. Everything the browser shows comes from
@@ -31,7 +32,10 @@ const SETTINGS_ENDPOINTS = ['partners/create', 'partners/profile', 'partners/pro
   'partners/pause', 'partners/hide', 'partners/pin', 'partners/delete']
 const ENDPOINTS = new Set([...CHAT_ENDPOINTS, ...TASK_ENDPOINTS, ...CONVERSATION_ENDPOINTS, ...PROJECT_ENDPOINTS, ...SETTINGS_ENDPOINTS])
 
-export const isPartnerEndpoint = endpoint => ENDPOINTS.has(endpoint) || GROUP_ENDPOINTS.includes(endpoint) || BOARD_ENDPOINTS.includes(endpoint)
+// What puts a conversation away, brings it back or names it otherwise: the scheduled tasks in it are shown with it.
+const PLACES_CHANGED = new Set(['tasks/archive', 'tasks/rename', 'tasks/delete', 'projects/update', 'projects/delete'])
+
+export const isPartnerEndpoint = endpoint => ENDPOINTS.has(endpoint) || GROUP_ENDPOINTS.includes(endpoint) || BOARD_ENDPOINTS.includes(endpoint) || SCHEDULE_ENDPOINTS.includes(endpoint)
 
 const version = value => {
   if (!Number.isSafeInteger(value) || value < 1) throw new PartnerError('bad-request', 'expectedVersion 必须是正整数')
@@ -539,7 +543,11 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     },
   }
 
-  if (groups) Object.assign(handlers, groupHandlers({ groups, settings, conversations }), boardHandlers({ board: groups.board }))
+  if (groups) Object.assign(handlers, groupHandlers({ groups, settings, conversations }), boardHandlers({ board: groups.board }), scheduleHandlers({ schedules: groups.schedules }))
 
-  return async (endpoint, payload, signal) => handlers[endpoint](payload, signal)
+  return async (endpoint, payload, signal) => {
+    const result = await handlers[endpoint](payload, signal)
+    if (PLACES_CHANGED.has(endpoint)) groups?.schedules.lookSoon()
+    return result
+  }
 }

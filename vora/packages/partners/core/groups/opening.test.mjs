@@ -457,5 +457,5 @@ test('a leave nobody knows is refused, and the others stay as they are', async t
   const { registry, settings, lin } = await setup(t)
   for (const system of [{ groups: true }, { groups: 'never' }, { flying: 'ask' }, null, ['groups']]) assert.throws(() => settings.setSystem(lin, system), { code: 'bad-request' }, JSON.stringify(system))
   registry.db.run('UPDATE partner_profiles SET system_json = ? WHERE id = ?', JSON.stringify({ groups: 'sometimes' }), lin)
-  assert.deepEqual(registry.get(lin).system, { groups: 'ask', conversations: 'ask', projects: 'ask', partners: 'ask' }, 'what cannot be read is asked first')
+  assert.deepEqual(registry.get(lin).system, { groups: 'ask', conversations: 'ask', projects: 'ask', partners: 'ask', schedules: 'ask' }, 'what cannot be read is asked first')
 })

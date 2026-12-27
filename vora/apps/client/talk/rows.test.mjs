@@ -86,3 +86,21 @@ test('a pause is noted with when it was', () => {
   const times = talk([{ ...user('早'), createdAt: 0 + MINUTE }, { ...said('早'), createdAt: 5 * MINUTE }, { ...user('在？'), createdAt: 200 * MINUTE }]).rows.filter(item => item.kind === 'time')
   assert.equal(times.length, 2)
 })
+
+test('a scheduled task that began stands in the place of the time, and one that did not work can be done again', () => {
+  const fired = more => row('notice', { kind: 'schedule-fired', taskId: 's', title: '整理反馈', dueAt: 1, late: false, ...more })
+  const failing = messageId => [{ id: 's', runs: [{ id: 'r', state: 'failed', messageId, result: '打不开' }] }]
+  const [first, answer, second, sorry] = [fired(), said('12 条'), fired(), said('反馈表打不开')]
+  assert.deepEqual(kinds(talk([first, answer])), ['fired', 'said'])
+  const { rows } = talk([first, answer, second, sorry], { scheduled: failing(second.id) })
+  assert.deepEqual(rows.map(item => item.kind), ['fired', 'said', 'fired', 'said', 'failed'])
+  assert.deepEqual([rows[4].task.id, rows[4].silent], ['s', false])
+  assert.deepEqual(kinds(talk([first, answer, second, sorry, user('再试试', 'c')], { scheduled: failing(second.id) })), ['fired', 'said', 'fired', 'said', 'failed', 'mine'], 'it stays where it ended')
+  const broke = row('error', { kind: 'turn-failed', code: 'x' })
+  const { rows: errors } = talk([fired(), broke].map((item, index, all) => index ? item : all[0]), { scheduled: failing('none') })
+  assert.equal(errors.at(-1).scheduled, undefined)
+  const again = fired()
+  assert.deepEqual(talk([again, broke], { scheduled: failing(again.id) }).rows.map(item => [item.kind, item.scheduled?.id]), [['fired', undefined], ['other', 's']], 'an error offers it itself')
+  const missed = row('notice', { kind: 'schedule-missed', taskId: 's', title: '整理反馈', dueAt: 1, late: false })
+  assert.deepEqual(talk([first, answer, missed], { scheduled: failing(missed.id) }).rows.map(item => [item.kind, item.silent]), [['fired', undefined], ['said', undefined], ['fired', undefined], ['failed', true]], 'nobody said why')
+})

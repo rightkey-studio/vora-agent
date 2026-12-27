@@ -10,6 +10,7 @@ export const ABILITIES = Object.freeze({
   conversations: Object.freeze({ name: '新建对话' }),
   projects: Object.freeze({ name: '新建项目' }),
   partners: Object.freeze({ name: '新建伙伴' }),
+  schedules: Object.freeze({ name: '设定时任务' }),
 })
 
 /** How far the user lets a partner go with one: `off`, it does not have it; `ask`, the user is asked each time; `always`, it goes ahead. */

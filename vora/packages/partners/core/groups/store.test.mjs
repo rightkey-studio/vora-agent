@@ -28,8 +28,8 @@ function setup(t) {
 
 // The version 5 database is made from this one by taking away what versions 6 and 7 added.
 // Before version 8 a partner had no job title.
-// Before version 9 there was no task board, and no partner asked for anything by itself.
-const NO_BOARD = `PRAGMA foreign_keys = OFF; DROP TRIGGER board_owner_deleted; DROP TRIGGER system_request_partner_rests; DROP TRIGGER system_request_group_deleted; DROP TRIGGER system_request_work_over;
+// Before version 9 there was no task board, and no partner asked for anything by itself. Before version 11 nothing was scheduled.
+const NO_BOARD = `PRAGMA foreign_keys = OFF; DROP TABLE scheduled_runs; DROP TABLE scheduled_tasks; DROP TRIGGER board_owner_deleted; DROP TRIGGER system_request_partner_rests; DROP TRIGGER system_request_group_deleted; DROP TRIGGER system_request_work_over;
   DROP INDEX group_work_by_task; ALTER TABLE group_work DROP COLUMN task_id; ALTER TABLE partner_profiles DROP COLUMN system_json; DROP TABLE board_plans; DROP TABLE system_requests; DROP TABLE board_tasks;`
 function toVersion8(path) {
   const db = new DatabaseSync(path)

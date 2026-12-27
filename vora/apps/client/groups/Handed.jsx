@@ -3,6 +3,7 @@ import React, { useContext, useMemo } from 'react'
 import { MarkdownText, SentText } from '../conversation/Text.jsx'
 import { ReplyContext } from '../conversation/ReplyFile.jsx'
 import { openLinked } from '../conversation/references.jsx'
+import { showTask } from '../schedules/Told.jsx'
 import { CrewFace } from '../partners/crew.jsx'
 import { strings } from '../locale.mjs'
 import { Attached, fileFinder } from './Attached.jsx'
@@ -53,5 +54,5 @@ export function Opened({ message, partners, lang }) {
 export function Answered({ message, lang, onOpenGroup }) {
   const { ability, state, made, name } = message.content
   return <div className="pc-divider" role="separator" data-seq={message.seq}><span>{strings[lang].group.abilities[ability][state]}{made && made.kind !== 'project'
-    ? <button type="button" className="gc-from" onClick={() => made.kind === 'group' ? onOpenGroup(made.id) : openLinked(made.id)}>{name}</button> : name}</span></div>
+    ? <button type="button" className="gc-from" onClick={() => made.kind === 'group' ? onOpenGroup(made.id) : made.kind === 'schedule' ? showTask(made.id) : openLinked(made.id)}>{name}</button> : name}</span></div>
 }

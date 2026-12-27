@@ -93,6 +93,7 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
 .chat-item:is(:hover,:has(:focus-visible),:has(> [data-size=icon][data-state=open])) .row-wants { display:none }
 /* What waits for the user says so where the lamp of a chat at work is. */
 .side-rail .nav-row > .row-wants { flex:none; margin-left:auto; color:var(--vora-ink); font-size:var(--vora-caption); font-weight:500 }
+.side-rail .nav-row > .nav-note { flex:none; margin-left:auto; color:var(--vora-muted); font-size:var(--vora-caption); font-variant-numeric:tabular-nums }
 .nav-row > .row-wants + .project-chevron { margin-left:0 }
 /* Both views of the partners lie on one place; the hidden one leaves the height to the other (Group moves it from one
    to the other). The two fades add up, so a face that is in both keeps its strength. */
