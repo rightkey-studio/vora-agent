@@ -17,6 +17,7 @@ import { createBridge } from './bridge.mjs'
 import { linkedConversation } from '../../packages/partners/core/conversations/link.js'
 import { createCanvas } from './canvas/index.mjs'
 import { createSites } from './sites.mjs'
+import { createCompanion } from './companion/index.mjs'
 import { createInterfaceToken } from './canvas/token.mjs'
 import { voraOrigin } from '../../packages/account/config.js'
 import { createVoraProvider } from '../../packages/account/vora-provider.js'
@@ -46,7 +47,7 @@ const appManifest = (() => {
 const shellVersion = typeof appManifest.version === 'string' && /^\d+\.\d+\.\d+$/u.test(appManifest.version)
   ? appManifest.version
   : '0.0.0'
-let window, supervisor, canvas, sites, remote, workspace, bridge, tray, timeout, updates
+let window, supervisor, canvas, sites, companion, remote, workspace, bridge, tray, timeout, updates
 const updateLock = createUpdateLock()
 let stopping = false
 let finished = false
@@ -215,6 +216,7 @@ async function shutdown(code) {
     bridge?.close()
     sites?.close()
     canvas?.close()
+    companion?.close()
     remote?.close()
     await workspace?.close()
     await supervisor?.stop()
@@ -410,7 +412,7 @@ async function start() {
   })
   canvas = createCanvas({ account: token })
   supervisor = createSupervisor({ runtime, home, pluginsHome, testMode,
-    emit(event) { send(event); remote?.hostEvent(event) },
+    emit(event) { send(event); remote?.hostEvent(event); companion?.hostEvent(event) },
     onInterface(change) { token.accept(change); remote?.accountChanged(change) },
     // Host is up before the window that shows the pages it asks for.
     desktop: async (operation, payload) => {
@@ -424,7 +426,13 @@ async function start() {
   workspace = createWorkspace()
   window = createWindow()
   sites = createSites({ window })
-  tray = installMenu({ icon, show, send })
+  const command = id => () => { show(); send({ type: 'desktop.command', command: id }) }
+  companion = createCompanion({
+    electron: { BrowserWindow, screen, ipcMain }, file: join(userData, 'companion.json'),
+    session: session.fromPartition('persist:vora-ui'), lang: app.getLocale().startsWith('zh') ? 'zh' : 'en', host: supervisor,
+    openChat: command('vora'), openSettings: command('companion'), emit: send, onChange: () => tray.refresh(),
+  })
+  tray = installMenu({ icon, show, send, companion })
   remote = createRemote({
     files: { settings: join(userData, 'remote.json'), key: join(userData, 'remote-device.json') },
     account: token, cipher: safeStorage, host: supervisor, loginItem, version: shellVersion, emit: send,
@@ -432,7 +440,7 @@ async function start() {
   })
   remote.start()
   const test = testMode ? await import('./self-test.mjs') : undefined
-  bridge = createBridge({ window, workspace, supervisor, canvas, sites, runtime, show, updates, relaunch, remote,
+  bridge = createBridge({ window, workspace, supervisor, canvas, sites, runtime, show, updates, relaunch, remote, companion,
     openSettings: signal => openSettingsDocument(home, signal),
     choose: test ? test.picker(root) : dialog.showOpenDialog,
     saveAs: test ? async (_window, { defaultPath }) => ({ canceled: false, filePath: join(root, 'saved-' + defaultPath) }) : dialog.showSaveDialog })
@@ -450,6 +458,7 @@ async function start() {
   await window.loadURL(entry)
   // Opened by the system at sign-in to the computer, the app stays out of the way until the user asks for it.
   if (!background) show()
+  companion.start()
   if (macApp && !testMode) {
     try {
       markLaunchHealthy({ appPath: macApp, version: shellVersion, ...swapFiles })

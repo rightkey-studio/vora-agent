@@ -3,6 +3,7 @@ import React from 'react'
 import { Button, Dialog, ScrollArea, Select } from '../../packages/ui/index.jsx'
 import { SettingRow, Switch } from '../../packages/ui/settings.jsx'
 import { Icon } from '../../packages/icons/index.jsx'
+import { Companion } from './companion/index.jsx'
 import { AccountSettings } from './account/index.jsx'
 import { Appearance } from './appearance/index.jsx'
 import { Connectors } from './connectors/index.jsx'
@@ -17,7 +18,7 @@ import { Remote } from './remote/index.jsx'
 
 // The app itself, what the agents work with, the ways in from outside, and what is only looked up.
 const sections = [
-  ['groupApp', { general: 'settings', appearance: 'paint', conversation: 'chat' }],
+  ['groupApp', { general: 'settings', appearance: 'paint', conversation: 'chat', companion: 'smile' }],
   ['groupAgent', { personal: 'account', providers: 'model', connectors: 'link', plugins: 'sliders' }],
   ['groupDevice', { remote: 'phone', voice: 'mic' }],
   [null, { changes: 'history', archived: 'archive' }],
@@ -45,6 +46,7 @@ export function Settings({ t, open, setOpen, tab, setTab, preferences, update, n
         </>}
         {tab === 'appearance' && <Appearance {...{ lang, preferences, update, notify }} />}
         {tab === 'conversation' && <Conversation {...{ lang, preferences, update }} />}
+        {tab === 'companion' && <Companion {...{ lang, notify }} />}
         {tab === 'personal' && <Personalization {...{ lang, notify }} />}
         {tab === 'providers' && <Models {...{ lang, notify }} />}
         {tab === 'connectors' && <Connectors {...{ lang, notify }} close={() => setOpen(false)} />}

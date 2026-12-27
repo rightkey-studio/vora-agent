@@ -11,6 +11,8 @@
 - [伙伴聊天](partner-chat/README.md)：私聊和群聊像和真人聊天，气泡、输入框、发送动效与发送的保证。
 - [内容运营改版](content-ops/README.md)：应用内登录、一步下载和下载页的规则，以及去掉了什么；已做完。
 - [新手引导方案](onboarding/README.md)：第一次打开的流程、问卷、两种模式的引导和帮助，待确认。
+- [桌面伙伴](desktop-companion/README.md)：桌面上的 Q 版形象，换装、配饰、头顶的气泡和分批，第一批已做。
+- [语音](voice/README.md)：实时语音、语音转文字和声纹怎么拆、从哪里触发，待确认。
 - [发行](distribution.md)：仓库结构、换品牌边界、版本、更新日志与更新发布。
 - [发布](release.md)：定版本、由 GitHub Actions 打包发布、本机验收的执行手册。
 - [更新与更新日志](dsh-plugin/updates.md)：版本号、最低可用版本与更新日志。

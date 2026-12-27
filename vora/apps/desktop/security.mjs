@@ -50,6 +50,8 @@ export function bounds(state, displays) {
   return { width: Math.min(1180, displays[0].width), height: Math.min(800, displays[0].height) }
 }
 
+/** The documents of the app: the main window, the desktop companion and its menu. */
+const pages = new Set(['index.html', 'companion.html', 'companion-menu.html'])
 const types = new Map(Object.entries({
   html: 'text/html', css: 'text/css', mjs: 'text/javascript', js: 'text/javascript', json: 'application/json',
   png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', svg: 'image/svg+xml',
@@ -99,7 +101,7 @@ export async function resource(directory, workspace, request, supervisor) {
     if (media) return await workspace.media(media[1], request.headers.get('range'))
     const name = decodeURIComponent(url.pathname.slice(1))
     const type = types.get(name.split('.').at(-1))
-    if (!type || (type === 'text/html' && name !== 'index.html') ||
+    if (!type || (type === 'text/html' && !pages.has(name)) ||
         !name.split('/').every(part => /^[\w-][\w.-]*$/u.test(part))) return new Response(null, { status: 404 })
     const file = await realpath(join(directory, name))
     const rel = relative(await realpath(directory), file)
