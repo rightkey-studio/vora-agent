@@ -26,15 +26,15 @@
 .pc-steps>li[data-state="doing"]{color:var(--pc-t1);font-weight:500}
 .pc-steps>li:is([data-state="done"],[data-state="dropped"]){color:var(--pc-t3)}
 /* The state glyphs of 任务 in the conversation's colours. A finished step is muted: a column of solid ink discs would outshine the current one (DESIGN.md §6.14). */
-.pc-steps .wb-glyph{display:block;flex:none;overflow:visible}
-.pc-steps .wb-glyph{margin-top:calc((1.5em - 16px) / 2)}
-.pc-steps .wb-glyph-ring{fill:none;stroke:var(--pc-t3);stroke-width:1.5}
-.pc-steps .wb-glyph-fill{fill:var(--pc-t2)}
-.pc-steps .wb-glyph-check{fill:none;stroke:var(--pc-surface);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.pc-steps [data-state-glyph="doing"] .wb-glyph-ring{stroke:var(--pc-t1)}
-.pc-steps [data-state-glyph="doing"] .wb-glyph-fill{fill:var(--pc-t1)}
-.pc-steps [data-state-glyph="dropped"] .wb-glyph-fill{fill:var(--pc-t3)}
-.pc-steps>[data-state="failed"] .wb-glyph-fill{fill:var(--pc-error)}
+.pc-steps .state-glyph{display:block;flex:none;overflow:visible}
+.pc-steps .state-glyph{margin-top:calc((1.5em - 16px) / 2)}
+.pc-steps .state-ring{fill:none;stroke:var(--pc-t3);stroke-width:1.5}
+.pc-steps .state-fill{fill:var(--pc-t2)}
+.pc-steps .state-check{fill:none;stroke:var(--pc-surface);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.pc-steps [data-state-glyph="doing"] .state-ring{stroke:var(--pc-t1)}
+.pc-steps [data-state-glyph="doing"] .state-fill{fill:var(--pc-t1)}
+.pc-steps [data-state-glyph="dropped"] .state-fill{fill:var(--pc-t3)}
+.pc-steps>[data-state="failed"] .state-fill{fill:var(--pc-error)}
 :root[data-motion="reduced"] .pc-steps-scroll{animation:none}
 @media (prefers-reduced-motion:reduce){.pc-steps-scroll{animation:none}}
 

@@ -3652,3 +3652,35 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 症状：Host 和界面都改用 `projectIds` 后，单元测试全过，真的建群却报「请求参数无效」。
 - 根因：客户端请求先按 `client-api` 的参数表检查，两边的单元测试都直接调用各自的函数，绕过了它。
 - 规则：增删或改名请求字段时，同时改参数表和 `client-api/index.test.mjs` 里的样例。
+
+## KB-382：宿主送进会话的消息，要逐处写明它不是用户说的
+
+- 适用：给 `core/engine/conductor.js` 的队列新增一种由宿主发起的输入，例如 `group-work`、`group-answer`。
+- 症状：漏掉一处，表面上能用，但伙伴会把宿主的话当成用户说的，或者一次「结果」被当成用户刚发的消息去命名、插话、编辑。
+- 根因：队列默认把输入当成用户消息。来源不是一处决定的：入队时的 `inputs[].grants`、落库的 `inputRow`、`TURN_INPUT`、交接文字、队列里的显示、编辑和插话，各有一份判断。
+- 规则：新增一种时一起改这几处：`registry.js` 的 `inputRow`、`TURN_INPUT`；`conductor.js` 的 `dispatch`（要传 `inputs`，否则没有 `grants`）、`queue`、`steerQueued`、`editQueued`、`work`；`handoff.js` 的 `HANDED`。`grants` 一律给 `false`，再测一次换引擎后的交接文字。
+- 回归验证：`packages/partners/core/groups/opening.test.mjs` 的「once」一项。
+
+## KB-383：从别处推导出来的状态，要先列清「证据没了」时怎么算
+
+- 适用：`packages/partners/core/board/view.js`，以及以后任何不存状态、靠会话或工作记录现算的界面。
+- 症状：群或会话一删，已经交付、等用户看的任务悄悄回到「计划待办」，像是没人做过。
+- 根因：推导时先看「有没有会话、有没有执行记录」，再看「交付过没有」。前两样会跟着群和会话一起删，交付时间和结果写在任务自己身上，还在。
+- 规则：写推导表时，每一种依据都补一行「它被删了算什么」，并各测一次：删群、删伙伴、删会话、重启。写在任务自己身上的事实（交付、关闭）先于从别处查来的。默认落在「正在执行」的分支要能说出是谁在做，说不出就是中断，否则停下以后会一直显示在做。
+- 回归验证：`packages/partners/core/board/board.test.mjs` 的「a group, a partner or a conversation goes」「a team is at it while somebody reads」和「in a project it gets a conversation of its own」。
+
+## KB-384：共用菜单放进自带应用的弹窗，要先看两边是不是同一套层级
+
+- 适用：`packages/app-content/ui/`，以及任何从 DSH 插件迁过来、自己声明层级令牌的页面。
+- 症状：点「转入任务」没有反应。菜单其实打开了，压在作品弹窗下面，看不见也点不到；单元测试和构建都通过。
+- 根因：内容运营的弹窗层级还是嵌在 DSH 页面里时的 1000 多，共用菜单用的是 DESIGN.md §5.3 的 70。
+- 规则：自带应用的层级令牌一律指到 `--vora-z-scrim`、`--vora-z-modal`、`--vora-z-float`，不写数字，也不为某一个菜单单独抬高。在弹窗里新放一个共用控件后，用构建出来的客户端真点一次。
+- 回归验证：`packages/app-content/app-content.test.mjs` 的「the dialogs of content take the layers every App shares」。
+
+## KB-385：模型要用已有的东西时，给它编号，不让宿主按名字猜
+
+- 适用：`packages/partners/core/groups/voice.js`，以及任何让模型「接着用已有那一件」的工具。
+- 症状：看板上记了三件 Bug，伙伴一次改完，却多出第四件「修复三个登录缺陷」；复测通过后那三件还在待办，大任务停在 2/5。
+- 根因：工具只收提出人的名字，宿主按标题去配。标题几乎不会一样，开着的又不止一件，配不上就悄悄新建。
+- 规则：把已有的列成编号给模型看，工具收编号，允许一次选几件。该选没选时返回提醒并写出编号，不替它猜，也不悄悄新建。一次执行带几件时，状态、复测、退回和「停下来」都要按整组想一遍：只停其中一件，不能把别的也停掉。
+- 回归验证：`packages/partners/core/groups/goal.test.mjs` 的「several faults mended in one go」等三项，`voice.test.mjs` 的「it says which faults on the board it mends」，`packages/partners/core/board/board.test.mjs` 的「faults mended in one go stand in one place」。

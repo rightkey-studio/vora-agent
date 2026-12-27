@@ -4,7 +4,6 @@ import { executionOperations } from './execution.mjs'
 /** Browser-safe operations shared by the renderer, desktop broker and Host. */
 import { contentOperations } from './content.mjs'
 import { connectorOperations } from './connectors.mjs'
-import { workbenchOperations } from './workbench.mjs'
 import { winAigcOperations } from './win-aigc.mjs'
 import { skillMapOperations } from './skill-map.mjs'
 import { canvasOperations } from './canvas.mjs'
@@ -34,6 +33,9 @@ const messages = {
   'invalid-group': '群聊的设置无效，请检查名称、成员和回答方式',
   'not-member': '这位伙伴不在群里',
   'group-work': '这是群里交办的工作，请到群里处理',
+  'already-started': '这件任务已经开工，不能再换负责人',
+  'task-busy': '这件任务还在做，停下来以后再处理',
+  'invalid-task': '任务要有标题，也要交给能做它的伙伴',
   'plan-changed': '计划已经更新或已经批准，请看最新一版',
   'host-closed': '运行服务已关闭',
   'invalid-argument': '请求参数无效',
@@ -110,6 +112,11 @@ const groupSettings = {
   answers: value => ['all', 'mentioned', 'one'].includes(value), answererId: value => value === null || id(value),
   waitMinutes: value => [0, 1, 2, 5].includes(value), maxSpeakers: value => positive(value) && value <= 8, projectIds: list(id),
 }
+const nullableId = value => value === null || id(value)
+const task = { taskId: id }
+const taskOwner = value => value === null || shape({ kind: kind => kind === 'user' })(value) || shape({ kind: kind => kind === 'partner', id }, { name: text })(value)
+const taskTitle = value => text(value) && value.trim().length > 0 && value.length <= 2000
+const due = value => value === null || positive(value)
 const owner = { ...chat, workspaceId: id }
 const terminal = { ...owner, terminalId: id }
 const providerName = value => id(value) && /^[a-z][a-z0-9-]{0,47}$/.test(value) && !Object.hasOwn(Object.prototype, value)
@@ -120,7 +127,7 @@ function providerURL(value) {
   return url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash
 }
 const validators = {
-  ...workspace, ...replyFiles, ...automation, ...contentOperations, ...workbenchOperations, ...winAigcOperations, ...skillMapOperations, ...canvasOperations, ...pluginOperations, ...appearanceOperations, ...executionOperations, ...connectorOperations,
+  ...workspace, ...replyFiles, ...automation, ...contentOperations, ...winAigcOperations, ...skillMapOperations, ...canvasOperations, ...pluginOperations, ...appearanceOperations, ...executionOperations, ...connectorOperations,
   'preferences/plugins': empty,
   'preferences/changes': empty,
   'preferences/presets': empty,
@@ -162,8 +169,9 @@ const validators = {
   }),
   'partners/chat': shape(chat, { beforeSeq: positive, limit: value => positive(value) && value <= 200 }),
   'partners/status': shape({ ...chat, clientId: id }),
-  'partners/send': message({ ...chat, clientId: id }, { timeZone: id }),
+  'partners/send': message({ ...chat, clientId: id }, { timeZone: id, taskId: id }),
   'partners/respond': shape({ ...chat, interactionId: id, answer: value => approval(value) || questions(value) }, { by: value => id(value) && value.length <= 80 }),
+  'partners/group-request/answer': shape({ requestId: id, decision: value => ['once', 'always', 'refuse'].includes(value) }),
   'partners/events': shape({ ...chat, cursor: shape({ epoch: id, seq: count }) }),
   'partners/file': shape({ ...chat, id: attachmentId }),
   'partners/attachment': shape({ ...chat, id, mediaType }),
@@ -221,7 +229,7 @@ const validators = {
   'partners/engines/codex/restore': empty,
   'partners/engines/codex/open-app': empty,
   'partners/profile': shape({ partnerId: id }),
-  'partners/profile/update': shape({ partnerId: id, expectedVersion: positive }, { name: id, avatar: text, jobTitle: text, description: text, soul: text }),
+  'partners/profile/update': shape({ partnerId: id, expectedVersion: positive }, { name: id, avatar: text, jobTitle: text, description: text, soul: text, canOpenGroups: booleanFlag }),
   'partners/history/search': shape({ partnerId: id, query: id }),
   'partners/engines': empty,
   'partners/engines/antigravity': empty,
@@ -256,6 +264,21 @@ const validators = {
   'groups/around': shape({ ...group, messageId: id }),
   'groups/attachment': shape({ ...group, id: attachmentId, mediaType }),
   'groups/file': shape({ ...group, id: attachmentId }),
+  'board/list': empty,
+  'board/events': shape({ cursor: shape({ epoch: id, seq: count }) }),
+  'board/add': shape({ title: taskTitle }, { projectId: nullableId, dueAt: due }),
+  'board/update': shape(task, { title: taskTitle, goal: value => text(value) && value.length <= 10_000, owner: taskOwner, projectId: nullableId, dueAt: due }),
+  'board/move': shape({ ...task, beforeId: nullableId }),
+  'board/open': shape(task),
+  'board/start': shape(task),
+  'board/accept': shape(task),
+  'board/return': shape({ ...task, text: value => text(value) && value.trim().length > 0 && value.length <= 100_000 }),
+  'board/carry-on': shape(task),
+  'board/drop': shape(task),
+  'board/reopen': shape(task),
+  'board/delete': shape(task),
+  'board/plan/start': shape({ planId: id, rows: list(shape({ id, on: booleanFlag, owner: taskOwner })) }),
+  'board/plan/dismiss': shape({ planId: id }),
   'projects/list': shape({}, { archived: booleanFlag }),
   'projects/create': shape({ name: id }, { folders: list(value => text(value) && value.length > 0 && !value.includes('\0'), 16), partners: list(id) }),
   'projects/update': shape({ projectId: id }, {

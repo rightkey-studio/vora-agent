@@ -42,7 +42,6 @@ function makeFixtureRepo(root) {
   mkdirSync(join(repoRoot, 'vora', 'apps', 'host', 'appearance'), { recursive: true })
   mkdirSync(join(repoRoot, 'vora', 'apps', 'host', 'execution'), { recursive: true })
   mkdirSync(join(repoRoot, 'vora', 'apps', 'client', 'conversation'), { recursive: true })
-  mkdirSync(join(repoRoot, 'vora', 'apps', 'client', 'workbench'), { recursive: true })
   mkdirSync(join(repoRoot, 'vora', 'packages', 'runtime-adapter'), { recursive: true })
 
   const lockContent = JSON.stringify({
@@ -69,7 +68,6 @@ function makeFixtureRepo(root) {
     'vora/independent/preferences-test.mjs',
     'vora/apps/host/plugins/policy-smoke.mjs',
     'vora/apps/host/plugins/smoke.mjs',
-    'vora/apps/client/workbench/smoke.mjs',
     'vora/apps/host/content/smoke.mjs',
     'vora/apps/host/news/smoke.mjs',
     'vora/apps/host/appearance/smoke.mjs',
@@ -123,8 +121,8 @@ test('selectSteps separates min-format default from full matrix and appends opt-
 
   const full = selectSteps(parseArgs(['/tmp/rt', '--mode', 'candidate', '--full', '--with-provider']))
   assert.deepEqual(full.suitesSelected, [...CORE_SUITE_ORDER, 'provider'])
-  assert.equal(full.steps.length, 18)
-  assert.equal(full.steps.filter(s => s.suite === 'm5').length, 7)
+  assert.equal(full.steps.length, 17)
+  assert.equal(full.steps.filter(s => s.suite === 'm5').length, 6)
   assert.equal(full.steps.filter(s => s.suite === 'provider').length, 2)
 })
 

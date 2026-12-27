@@ -17,6 +17,7 @@ const labels = {
     rules: {
       partnerPersona: ['Identity and limits', 'Who a partner is, and what it asks you before doing'],
       partnerMemory: ['Memory', 'When to remember something, and how to look up the past'],
+      taskBoard: ['Task board', 'What goes on the task board, and how a plan is agreed with you'],
       agentRules: ['Getting things done', 'Pick up where it stopped, and report only what really happened'],
       recordDestination: ['Where notes go', 'Whether something you ask it to note becomes a task or a memory'],
     } },

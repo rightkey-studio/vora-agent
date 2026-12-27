@@ -12,16 +12,15 @@ process.env.DSH_PLUGINS_HOME = join(root, 'plugins')
 const windows = process.platform === 'win32'
 try {
   const { ensureAssistantHome } = await import('../packages/partners/config.js')
-  const { ensureWorkbenchRoot } = await import('../packages/app-workbench/model/location.js')
   const { ensureContentRoot, ensureOwnedDirectory } = await import('../packages/app-content/config.mjs')
   const { loadSessionState, saveSessionState } = await import('../packages/app-content/social-session-state.mjs')
   const { readHomeConfig } = await import('../packages/dsh-home/dsh/home.js')
   const linked = join(root, 'linked')
   mkdirSync(linked)
   symlinkSync(linked, process.env.DSH_PLUGINS_HOME, windows ? 'junction' : 'dir')
-  for (const ensure of [ensureAssistantHome, ensureWorkbenchRoot, ensureContentRoot]) assert.throws(() => ensure())
+  for (const ensure of [ensureAssistantHome, ensureContentRoot]) assert.throws(() => ensure())
   rmSync(process.env.DSH_PLUGINS_HOME)
-  for (const ensure of [ensureAssistantHome, ensureWorkbenchRoot, ensureContentRoot]) {
+  for (const ensure of [ensureAssistantHome, ensureContentRoot]) {
     const path = ensure()
     assert(lstatSync(path).isDirectory())
     if (!windows) chmodSync(path, 0o755)

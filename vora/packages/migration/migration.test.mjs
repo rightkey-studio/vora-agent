@@ -16,8 +16,6 @@ import {
 import { detectPendingOperations, rmWithRetry } from './lock.mjs'
 import { verifyAssistantIntegrity } from './verify.mjs'
 import { PartnerDatabase } from '../partners/core/partners/database.js'
-import { WorkbenchStore } from '../app-workbench/model/store.js'
-import { Workbench } from '../app-workbench/model/workbench.js'
 import { NewsStore } from '../dsh-news/dsh/store.js'
 
 async function withTempWorkspace(fn) {
@@ -144,7 +142,7 @@ function seedFixture(root, { version = '0.1.8', includeLegacyInspiration = false
   })
   writeFileSync(join(customProfile, 'cordis.patch.yml'), '- id: lab-flag\n  config:\n    enabled: true\n')
 
-  // P: config.json (with panel: nav IDs), vora auth, assistant partners.db, workbench.sqlite, news.sqlite, content, hub, theme, dsh-call, unknown plugin
+  // P: config.json (with panel: nav IDs), vora auth, assistant partners.db, the retired board's file, news.sqlite, content, hub, theme, dsh-call, unknown plugin
   writeJson(join(P, 'config.json'), {
     assistant: {
       apps: {
@@ -201,18 +199,9 @@ function seedFixture(root, { version = '0.1.8', includeLegacyInspiration = false
     partnerDb.close()
   }
 
-  // Workbench SQLite
+  // The retired task board's file: nothing opens it, so it need not even be a database.
   mkdirSync(join(P, 'workbench'), { recursive: true })
-  const wbStore = new WorkbenchStore(join(P, 'workbench', 'workbench.sqlite'))
-  try {
-    const board = new Workbench(wbStore)
-    const actor = { kind: 'human', ref: 'test' }
-    const space = board.createSpace({ key: 'MIG', name: 'Migration' }, actor).space
-    const project = board.createProject({ spaceId: space.id, title: 'Ship', outcome: 'Done', status: 'active' }, actor).project
-    board.createItem({ spaceId: space.id, projectId: project.id, title: 'Verify' }, actor)
-  } finally {
-    wbStore.close()
-  }
+  writeFileSync(join(P, 'workbench', 'workbench.sqlite'), RETIRED)
 
   // News SQLite
   const newsStore = new NewsStore(join(P, 'news', 'news.sqlite'))
@@ -244,6 +233,8 @@ function seedFixture(root, { version = '0.1.8', includeLegacyInspiration = false
 
   return { U, H, P, downloads, workspace, stateDir }
 }
+
+const RETIRED = 'the retired board, whatever is in it'
 
 describe('M6-A User Data Migration Engine', () => {
   it('migrates a 0.1.7 fixture (legacy P/inspiration, settings.yaml, panel: nav IDs, browser prefs, 0600 secrets)', async () => {
@@ -304,6 +295,8 @@ describe('M6-A User Data Migration Engine', () => {
         assert.equal(lstatSync(join(P, 'config.json')).mode & 0o777, 0o600)
       }
 
+      assert.equal(readFileSync(join(P, 'workbench', 'workbench.sqlite'), 'utf8'), RETIRED, 'the retired board is carried along unread')
+
       // P conversions (legacy inspiration adopted into content; panel: nav IDs preserved; unknown plugin preserved)
       assert.equal(existsSync(join(P, 'content', 'parse-downloads.json')), true)
       assert.equal(existsSync(join(P, 'inspiration')), false)
@@ -354,7 +347,7 @@ describe('M6-A User Data Migration Engine', () => {
   it('halts on corrupt SQLite and corrupt JSON without mutating live directories', async () => {
     await withTempWorkspace(async root => {
       const { U, H, P, stateDir } = seedFixture(root)
-      writeFileSync(join(P, 'workbench', 'workbench.sqlite'), 'NOT A SQLITE FILE')
+      writeFileSync(join(P, 'news', 'news.sqlite'), 'NOT A SQLITE FILE')
 
       await assert.rejects(
         runMigration({ userDataDir: U, homeDir: H, pluginsDir: P, stateDir }),

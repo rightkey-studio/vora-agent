@@ -1,7 +1,7 @@
 import { readAppearance, useAppearance } from './appearance/index.jsx'
 import { GeneralProvider, generalSettings } from './general/index.jsx'
 /** Independent desktop shell. Product registrations own their page lifetime, never the global navigation. */
-import { Workbench } from './workbench/index.jsx'
+import { Board } from './board/Board.jsx'
 import { WinAigc } from './win-aigc/index.jsx'
 import { SkillMap } from './skill-map/index.jsx'
 import { AccountButton, Login } from './account/index.jsx'
@@ -21,7 +21,7 @@ import { RailDivider } from './RailDivider.jsx'
 import { Workspace } from './workspace/Workspace.jsx'
 import { Automation } from './automation/index.jsx'
 import { ChatSearch } from './conversation/ChatSearch.jsx'
-import { PreviewWindow, Previews, dropPreview } from './conversation/Preview.jsx'
+import { PreviewWindow, Previews, dropPreview, useWindow } from './conversation/Preview.jsx'
 import { Task } from './Task.jsx'
 import { Content } from './Content.jsx'
 import { NavigationEditor } from './NavigationEditor.jsx'
@@ -46,7 +46,9 @@ const registry = createRegistry()
 registry.register({ id: 'partners', icon: 'message', Page: Task })
 registry.register({ id: 'settings', icon: 'settings', Page: Settings })
 // First, so it leads the rows until the user arranges them.
-registry.register({ id: 'dsh-workbench', icon: 'tasks', Page: Workbench, companion: true })
+// The id is kept from the board before this one: users' saved navigation refers to it.
+const BOARD = 'dsh-workbench'
+registry.register({ id: BOARD, icon: 'tasks', Page: Board, companion: true })
 registry.register({ id: 'schedules', placement: 'more', icon: 'schedule', Page: Automation })
 const content = { companion: true, id: 'dsh-content', placement: 'more', icon: 'link', Page: Content }
 const winAigc = { companion: true, id: 'win-aigc', placement: 'more', icon: 'sparkles', Page: WinAigc }
@@ -418,7 +420,16 @@ function Shell() {
   const collapsed = !edit && (preferences.collapsed || small)
   const [mounted, setMounted] = useState([])
   const inContent = pages.some(page => page.companion && page.id === active)
+  const boardLeads = active === BOARD
+  // Where the conversation stands when the board leads: beside it, or in the small window over it. The last choice stays.
+  const [spot, setSpot] = useState(() => localStorage.boardChat === 'window' ? 'window' : 'side')
   const compact = Boolean(inContent && panel)
+  const windowed = compact && boardLeads && spot === 'window'
+  const holder = useRef(null)
+  const windowPlace = useWindow(holder, { on: windowed, close: () => closePanel() })
+  // The conversation opened from the board beside it: the board comes along (`boardWith`), and the page stays as it is (`quiet`).
+  const [boardWith, setBoardWith] = useState(null)
+  const quiet = useRef(null)
   // A group takes the conversation's place on its page; the conversation stays as it is behind it.
   const [groupId, setGroupId] = useState(() => localStorage.activeGroup || null)
   const [groupContext, setGroupContext] = useState({})
@@ -439,7 +450,14 @@ function Shell() {
   // Whether the open conversation is work of this group, entered from it.
   const isWork = id => stage.current.cameFrom?.id === id && stage.current.cameFrom.chatId === localStorage.activeChat
   const openTask = useCallback(() => { setPanel(false); setActive('partners'); setBack(false) }, [])
-  const openConversation = useCallback(() => { enterGroup(null, isWork(stage.current.groupId) ? 'in' : undefined); openTask() }, [])
+  const openConversation = useCallback(() => {
+    if (quiet.current) {
+      quiet.current = null
+      return enterGroup(null)
+    }
+    enterGroup(null, isWork(stage.current.groupId) ? 'in' : undefined)
+    openTask()
+  }, [])
   // Before the group is read its context is still that of the last one.
   const place = !groupId ? context : groupContext.groupId === groupId ? groupContext : { groupId }
   const workspaceOpen = active === 'workspace'
@@ -475,9 +493,10 @@ function Shell() {
     visit(id)
   } })
   // A partner's dialogs open over the canvas page; whatever they lead to opens the chat itself.
-  function manage(next) { setTarget(next); if (active !== 'canvas') openTask() }
+  function manage(next) { quiet.current = null; setTarget(next); if (active !== 'canvas') openTask() }
   // On the page a conversation needs no window of its own.
   function targetChat(chatId, work) {
+    quiet.current = null
     setFloating(old => old?.chatId === chatId ? null : old)
     if (work) desk.enter('work')
     setTarget({ chatId })
@@ -487,6 +506,7 @@ function Shell() {
   // Behind a group the conversation is replaced without coming forward.
   function renew() { if (groupId) setTarget({ renew: true }); else document.getElementById('new')?.click() }
   function openGroup(id) {
+    quiet.current = null
     desk.enter('work')
     enterGroup(id, isWork(id) ? 'out' : undefined)
     openTask()
@@ -506,11 +526,46 @@ function Shell() {
     if (groupId) setCameFrom(stage.current.cameFrom = { id: groupId, chatId })
     targetChat(chatId, true)
   }
+  function placeChat(where) {
+    localStorage.boardChat = where
+    setSpot(where)
+    setPanel(true)
+  }
+  /** Shows the conversation of a task where conversations stand now; what leads the page goes on leading it. */
+  function openFromBoard(chat) {
+    const id = chat.startsWith(GROUP) ? chat.slice(GROUP.length) : chat
+    setBoardWith(id)
+    if (id !== chat) {
+      quiet.current = null
+      enterGroup(id)
+    } else if (id === context.chatId) enterGroup(null)
+    else {
+      quiet.current = id
+      setTarget({ chatId: id })
+    }
+    if (!boardLeads) return
+    if (small && spot === 'side') expand()
+    else setPanel(true)
+  }
+  /** Vora, the default partner, is who the board's own button talks to. */
+  async function openVora() {
+    const { partners } = await request('partners/list', {}).catch(() => ({ partners: [] }))
+    openFromBoard((partners.find(row => row.kind === 'default') ?? partners[0])?.id ?? context.chatId)
+  }
+  /** The conversation takes the page, with the board beside it where there is room. */
+  function leaveBoard() {
+    if (!canSplit) return expand()
+    setBoardWith(groupId ?? context.chatId)
+    showPage({ type: 'board' })
+  }
   function openBeside(chatId, { name, partner }) { showPage({ type: 'chat', key: chatId, name, partner }) }
   function closeFloating() {
     setFloating(null)
     if (taskVisible) focus(composer)
   }
+  const inSight = place.groupId ?? place.chatId
+  // One that was open before has its own tabs already; the board comes forward among them.
+  useLayoutEffect(() => { if (workspaceOpen && boardWith && boardWith === inSight) setWorkspacePage({ action: 'show', page: { type: 'board' } }) }, [inSight])
   const canDock = canSplit && taskVisible && !compact
   const onPage = taskVisible && !groupId ? context.chatId : null
   useEffect(() => { if (onPage) setFloating(old => old?.chatId === onPage ? null : old) }, [onPage])
@@ -643,6 +698,7 @@ function Shell() {
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [settings, collapsed, panel, edit, back, workspaceOpen])
+  const boardProps = { lang: preferences.lang, notify, chat: place.groupId ? GROUP + place.groupId : place.chatId, openChat: openFromBoard, layout: `${canSplit} ${compact && spot} ${collapsed}` }
   return <GeneralProvider {...{ preferences, notify, update }} onCommand={command} onPage={showPage}>
     <div className={'app-shell' + (collapsed ? ' is-collapsed' : '')}>
     <Login />
@@ -651,7 +707,7 @@ function Shell() {
       desk={{ ...desk, place: active === 'canvas' ? desk.place : null }}
       lang={preferences.lang} target={targetChat} openProject={context.projectId} renew={renew} hidden={collapsed} />
     {!collapsed && <RailDivider lang={preferences.lang} />}
-    <canvas.Area {...{ desk, active, workspaceOpen }} lang={preferences.lang}><main className="app-stage" data-panel={compact} data-split={split} data-full={(workspaceOpen && !split) || undefined} data-banded={Boolean(other) || workspaceOpen || active === 'canvas' || undefined}>
+    <canvas.Area {...{ desk, active, workspaceOpen }} lang={preferences.lang}><main className="app-stage" data-panel={compact && !windowed} data-split={split} data-full={(workspaceOpen && !split) || undefined} data-banded={Boolean(other) || workspaceOpen || boardLeads || active === 'canvas' || undefined}>
       {desk.opened && <section className="content-page canvas-page" hidden={active !== 'canvas'}>
         <Recover t={t}><canvas.Page lang={preferences.lang} place={desk.place} labels={t} visible={active === 'canvas'} go={desk.go} showAssets={desk.showAssets} openChat={targetChat} manage={manage} settingsOpen={settings}
           openProviders={() => { setSettingsTab('providers'); setSettings(true) }} /></Recover>
@@ -662,12 +718,12 @@ function Shell() {
       </section>}
       {pages.filter(page => page.companion && mounted.includes(page.id)).map(product =>
         <section key={product.id} className="content-page" hidden={active !== product.id}>
-          <Recover t={t}><product.Page lang={preferences.lang} visible={active === product.id} notify={notify} onOpenChat={targetChat} /></Recover>
-          {active === product.id && !compact && <Button id="panel-toggle" className="chat-pill" onClick={() => small ? expand() : setPanel(true)}>
+          <Recover t={t}><product.Page lang={preferences.lang} visible={active === product.id} notify={notify} onOpenChat={targetChat} {...product.id === BOARD && boardProps} /></Recover>
+          {active === product.id && !compact && <Button id="panel-toggle" className="chat-pill" onClick={() => boardLeads ? openVora() : small ? expand() : setPanel(true)}>
             <Icon name="message" size={16} />{t.chat}
           </Button>}
         </section>)}
-      <div className="task-holder" hidden={!taskVisible} data-compact={compact}>
+      <div ref={holder} className={windowed ? 'task-holder preview-window' : 'task-holder'} style={windowPlace} hidden={!taskVisible} data-compact={compact} data-board={compact && boardLeads || undefined}>
         {portal && <Recover t={t}><Task canvas={canvas} onContext={setContext} edits={edits} lang={preferences.lang} settingsOpen={settings}
           openProviders={() => { setSettingsTab('providers'); setSettings(true) }} visible={taskVisible && !groupId} compact={compact}
           workspaceOpen={workspaceOpen}
@@ -676,16 +732,19 @@ function Shell() {
         {groupId && <Recover t={t}><GroupPage {...{ groupId, compact, workspaceOpen, notify }} lang={preferences.lang} visible={taskVisible} onVisit={visit} onContext={setGroupContext} roomy={canDock} onOpenChat={enterChat} onOpenBeside={openBeside} onOpenWindow={(chatId, name) => setFloating({ chatId, name })}
           onGone={() => enterGroup(null)} settingsRequest={groupSettings} /></Recover>}
         {compact && <div className="panel-tools">
-          <Tool id="panel-expand" label={t.full} icon="expand" action={expand} />
+          {boardLeads && (windowed ? !small && <Tool id="panel-dock" label={t.group.openBeside} icon="panelRight" action={() => placeChat('side')} /> : <Tool id="panel-float" label={t.group.openWindow} icon="pip" action={() => placeChat('window')} />)}
+          <Tool id="panel-expand" label={boardLeads ? t.group.enterChat : t.full} icon="expand" action={boardLeads ? leaveBoard : expand} />
           <Tool id="panel-close" label={t.close} icon="close" action={closePanel} />
         </div>}
+        {windowed && <i className="preview-corner" aria-hidden="true" />}
         {back && <Button id="content-back" className="back-link" size="sm" onClick={() => visit(back)}>
           <Icon name="chevronLeft" size={14} />{preferences.lang === 'zh' ? '返回' : 'Back to '}{t[back]}</Button>}
       </div>
       {split && <Splitter lang={preferences.lang} />}
       {workspaceMounted && <div className="workspace-panel" hidden={!workspaceOpen}>
         <Recover t={t}><Workspace lang={preferences.lang} context={place} visible={workspaceOpen} notify={notify}
-          pageRequest={workspacePage} setEdits={setEdits} consume={setWorkspacePage} collapse={openTask} /></Recover>
+          pageRequest={workspacePage} setEdits={setEdits} consume={setWorkspacePage} collapse={openTask} boardWith={boardWith}
+          board={visible => <Board {...boardProps} beside visible={visible} lead={() => { visit(BOARD); setPanel(true) }} />} /></Recover>
         <div className="panel-tools">
           {canSplit && <Tool id="workspace-expand" label={split ? t.fullPanel : t.split} icon={split ? 'maximizePanel' : 'restorePanel'} action={() => setFull(!full)} />}
           <Tool id="workspace-close" label={t.closePanel} icon="panelRight" action={openTask} />

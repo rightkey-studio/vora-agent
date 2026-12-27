@@ -596,6 +596,12 @@ export class PartnerSettings {
     return this.changed(partnerId)
   }
 
+  // Takes effect with the partner's next call: `group_open` looks at it every time.
+  setCanOpenGroups(partnerId, allowed) {
+    this.registry.setCanOpenGroups(partnerId, allowed)
+    return this.changed(partnerId)
+  }
+
   // The settings' history page searches the same store as history_search.
   searchHistory(partnerId, query) {
     if (typeof query !== 'string' || !query.trim()) throw new PartnerError('invalid-query', '检索词不能为空')

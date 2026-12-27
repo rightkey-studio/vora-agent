@@ -70,6 +70,14 @@ export const Mine = memo(function Mine({ message, quoteId, quoted, latest, names
       {text && <Small icon="copy" label={t.copy} onClick={() => act.copy(text)} />}</span><Reads {...{ message, t, act, wait }} /></div></div>
 })
 
+/** What the user had said elsewhere to the partner that opened the group, word for word. */
+export const Brief = memo(function Brief({ message, names, lang, t }) {
+  return <section id={'m-' + message.id} className="gc-brief" aria-label={t.briefed}><span className="gc-name">{t.briefed}</span>
+    {message.content.said.map(({ id, text, images, files }) => <div key={id} className="pc-row gc-said" data-role="user"><article className="pc-user">
+      {text && <div className="pc-user-text"><SentText text={text} lang={lang} draw={text => <Words {...{ text, names }} />} /></div>}
+      <Attached message={{ ...message, content: { images, files } }} /></article></div>)}</section>
+})
+
 /** The work a message set off: one quiet line that opens the conversation it is done in, on the page or beside the group. */
 export function Job({ work, t, act }) {
   const { state, done, total, title, attention } = work

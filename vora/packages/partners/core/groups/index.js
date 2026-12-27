@@ -1,12 +1,14 @@
 // The groups of a partner system, put together: the store, the four ports the
-// coordinator speaks through and the count of requests they share with the
-// partners' own chats.
+// coordinator speaks through, the count of requests they share with the
+// partners' own chats, and the board that shows what all of them do.
 import { GroupJudging } from './asking.js'
 import { GroupCoordinator } from './coordinator.js'
 import { AccountLimiter, systemClock } from './limiter.js'
 import { PartnerPresence } from './presence.js'
 import { PartnerFeed } from '../engine/feed.js'
+import { GroupOpening } from './opening.js'
 import { GroupStore } from './store.js'
+import { TaskBoard } from '../board/board.js'
 import { GroupVoices } from './voice.js'
 import { GroupWork } from './work.js'
 
@@ -26,7 +28,9 @@ export function createGroups({ registry, conductor, clock = systemClock, report 
   const work = new GroupWork({ store, conductor, clock, report })
   const presence = new PartnerPresence({ conductor })
   const coordinator = new GroupCoordinator({ store, voice, judge, work, presence, clock, limiter, report, timing })
-  work.attach(coordinator)
+  const opening = new GroupOpening({ store, conductor, coordinator, report })
+  work.attach(coordinator, opening)
+  const board = new TaskBoard({ groups: { store, coordinator, work, opening }, conductor, clock, report })
   // Whoever is no longer in a group keeps no session of it.
   coordinator.observe((groupId, event) => {
     if (!['group', 'deleted'].includes(event.type)) return
@@ -39,7 +43,7 @@ export function createGroups({ registry, conductor, clock = systemClock, report 
   // Without a group nobody counts, and the partners' own chats go as they always did.
   conductor.attachLimits({ active: () => !coordinator.closed && Boolean(registry.db.one('SELECT 1 FROM groups LIMIT 1')), acquire: request => limiter.acquire(request) })
   return {
-    store, coordinator, work, limiter, feed,
+    store, coordinator, work, opening, board, limiter, feed,
     /** Goes on where the app stopped; once, when the engines are there and before anything new is said. */
     recover() { coordinator.recover() },
     /** A project was renamed, archived or deleted: `groupIds` work, or worked, in it (GroupStore.groupsOn). */
@@ -48,6 +52,8 @@ export function createGroups({ registry, conductor, clock = systemClock, report 
     async close() {
       stopObserving()
       feed.close()
+      board.close()
+      opening.close()
       work.close()
       presence.close()
       await coordinator.close()

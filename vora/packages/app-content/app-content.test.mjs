@@ -208,8 +208,8 @@ test('createHttpsMediaFetch does not reject fake-IP proxy (198.18.0.0/15) DNS an
   }
 })
 
-test('content RPCs, openMedia and workbenchCapture v2 behave identically under DSH and Codex engine configs', async () => {
-  const { createWorkbenchApp } = await import('../app-workbench/index.mjs')
+test('content RPCs, openMedia and delivery to the task board behave identically under DSH and Codex engine configs', async () => {
+  const { open } = await import('../partners/core/board/board-kit.mjs')
   const { createContent } = await import('../../apps/host/content/index.mjs')
   const { SocialLibrary, ParseService } = await import('./index.mjs')
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1cAAAAASUVORK5CYII=', 'base64')
@@ -219,12 +219,9 @@ test('content RPCs, openMedia and workbenchCapture v2 behave identically under D
     try {
       const capabilities = {
         provideCapabilities: () => () => {},
-        resolveMainModel: () => ({ engine: engineName, provider: engineName === 'codex' ? 'openai' : 'deepseek-official', model: 'test-model' }),
-        completeMainText: async () => ({ text: '{}', model: `${engineName}/test-model` }),
       }
-      const workbench = createWorkbenchApp({ pluginsRoot: root, capabilities })
-      const { space: createdSpace } = workbench.workbench.createSpace({ key: 'PARITY', name: '引擎对等' }, { kind: 'human', ref: 'ui' })
-      const spaceId = createdSpace.id
+      const partners = open({ after() {} }, join(root, 'partners'))
+      const projectId = partners.registry.createProject({ name: '引擎对等' }).id
       const work = { aweme_id: '999', desc: '对等测试作品', author: { nickname: '作者' }, video: {
         cover: { url_list: ['https://p3.douyinpic.com/parity.png'] }, play_addr: { url_list: ['https://v.douyinvod.com/parity.mp4'] },
       } }
@@ -245,7 +242,7 @@ test('content RPCs, openMedia and workbenchCapture v2 behave identically under D
       })
       const parse = new ParseService({ root: join(root, 'content'), downloads: join(root, 'downloads') })
       parse.call = async path => (path === '/records' ? { records: [], moved: {} } : {})
-      const contentApp = createContentApp({ library, parse, workbenchCapture: workbench.capture })
+      const contentApp = createContentApp({ library, parse, boardCapture: partners.board.capture, capabilities })
       const content = createContent({ app: contentApp })
       try {
         const status = await content('content/social/status', {})
@@ -261,24 +258,24 @@ test('content RPCs, openMedia and workbenchCapture v2 behave identically under D
         const mediaOpen = await content('content/media/open', { path: works.value.items[0].cover })
         const mediaChunk = await content('content/media/read', { streamId: mediaOpen.streamId })
         await content('content/media/close', { streamId: mediaOpen.streamId })
-        const cap1 = await content('content/social/capture', { platform: 'douyin', id: '999', spaceId })
-        const cap2 = await content('content/social/capture', { platform: 'douyin', id: '999', spaceId })
+        const cap1 = await content('content/social/capture', { platform: 'douyin', id: '999', projectId })
+        const cap2 = await content('content/social/capture', { platform: 'douyin', id: '999', projectId })
         const records = await content('content/parse/records', {})
-        const space = await workbench.dispatch('space/get', { spaceId }, new AbortController().signal)
+        const { tasks } = await partners.rpc('board/list', {})
         return {
           platforms: status.value.map(p => ({ platform: p.platform, open: p.open })),
           workId: works.value.items[0].id,
           mediaStatus: mediaOpen.status,
           mediaBytes: mediaChunk.data,
-          captureIdempotent: cap1.value.item.id === cap2.value.item.id,
-          capturedCount: space.value.items.length,
-          capturedTitle: space.value.items[0].title,
+          captureIdempotent: cap1.value.id === cap2.value.id && !cap2.value.created,
+          capturedCount: tasks.length,
+          captured: tasks.map(task => [task.title, task.projectId === projectId, task.source]),
           recordsCount: records.value.records.length,
         }
       } finally {
         await content.close()
         await contentApp.close()
-        await workbench.close()
+        await partners.close()
       }
     } finally {
       rmSync(root, { recursive: true, force: true })
@@ -292,4 +289,10 @@ test('content RPCs, openMedia and workbenchCapture v2 behave identically under D
   assert.equal(dsh.mediaBytes, png.toString('base64'))
   assert.equal(dsh.captureIdempotent, true)
   assert.equal(dsh.capturedCount, 1)
+  assert.deepEqual(dsh.captured, [['对等测试作品', true, { text: '对等测试作品\n\n抖音 · 作者', links: ['https://www.douyin.com/video/999'] }]])
+})
+
+test('the dialogs of content take the layers every App shares, so a shared menu opens above them', async () => {
+  const { CSS } = await import('./ui/styles.js')
+  for (const layer of ['scrim', 'modal', 'float']) assert.ok(CSS.includes(`--org-layer-${layer}:var(--vora-z-${layer})`), layer)
 })

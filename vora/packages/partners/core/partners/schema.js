@@ -1,6 +1,6 @@
 // "DSHP"; identifies the partner database so a foreign SQLite file is never adopted.
 export const APPLICATION_ID = 0x44534850
-export const SCHEMA_VERSION = 8
+export const SCHEMA_VERSION = 9
 
 export const PARTNER_KINDS = Object.freeze(['default', 'custom'])
 export const PARTNER_STATUSES = Object.freeze(['active', 'paused', 'error', 'archived', 'deleting'])
@@ -21,6 +21,11 @@ export const READ_STATES = Object.freeze([...OPEN_READS, 'done', 'passed', 'with
 export const READ_VERDICTS = Object.freeze(['mine', 'could', 'no', 'mentioned', 'appointed', 'fallback'])
 export const OPEN_WORK = Object.freeze(['pending', 'running', 'waiting'])
 export const WORK_STATES = Object.freeze([...OPEN_WORK, 'done', 'failed', 'stopped'])
+// What became of a partner's request to open a group. `void`: nobody can answer it any more, or a later one took its place.
+export const REQUEST_STATES = Object.freeze(['open', 'granted', 'refused', 'void'])
+export const BOARD_KINDS = Object.freeze(['task', 'bug'])
+export const BOARD_ENDS = Object.freeze(['done', 'dropped'])
+export const PLAN_STATES = Object.freeze(['open', 'started', 'dismissed'])
 
 const list = values => values.map(value => `'${value}'`).join(', ')
 const JSON_OBJECT = column => `CHECK (json_valid(${column}) AND json_type(${column}) = 'object')`
@@ -85,9 +90,10 @@ CREATE INDEX partner_projects_by_project ON partner_projects(project_id);
 // `answers_id` and `quote_id` name messages of the same group, none of which
 // is ever deleted alone.
 const NOW_MS = "CAST(unixepoch('subsec') * 1000 AS INTEGER)"
-const GROUPS = groups('')
-const GROUPS_V6 = groups('project_id TEXT REFERENCES projects(id) ON DELETE SET NULL,\n  ')
-function groups(project) { return String.raw`
+const TASK_OF_WORK = 'task_id TEXT REFERENCES board_tasks(id) ON DELETE SET NULL'
+const GROUPS = groups({ work: `,\n  ${TASK_OF_WORK}` })
+const GROUPS_V6 = groups({ project: 'project_id TEXT REFERENCES projects(id) ON DELETE SET NULL,\n  ' })
+function groups({ project = '', work = '' }) { return String.raw`
 CREATE TABLE groups (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND ${GROUP_NAME_MAX}),
@@ -168,7 +174,7 @@ CREATE TABLE group_work (
   report_id TEXT,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
-  ended_at INTEGER,
+  ended_at INTEGER${work},
   CHECK ((state = 'waiting') = (waiting_for IS NOT NULL))
 );
 CREATE INDEX group_work_by_group ON group_work(group_id, created_at);
@@ -221,6 +227,115 @@ ALTER TABLE partner_profiles ADD COLUMN job_title TEXT NOT NULL DEFAULT '';
 ALTER TABLE partner_profile_versions ADD COLUMN job_title TEXT NOT NULL DEFAULT '';
 `
 
+// The task board (docs/task-board), and the partners opening groups by themselves.
+//
+// A task has no column that says where it stands: that follows from the
+// sessions and the work of the groups (core/board). `group_id` is the group a
+// task with parts is done in, one at most; what its parts are done in is told
+// by their `group_work`. `assigned_by` and `raised_by` are partners, null being
+// the user; they stay when the partner goes, and so does the name of whoever
+// owned a task that is closed. `delivered_at` says the last run was handed in,
+// `returns` how often it was sent back since the user last had a say.
+//
+// A request is about one session, and `work_id` names the group's work it was
+// made in; `group_id` is the group to add to, `opened_id` the one it led to.
+const BOARD = String.raw`
+CREATE TABLE board_tasks (
+  id TEXT PRIMARY KEY,
+  parent_id TEXT REFERENCES board_tasks(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL DEFAULT 'task' CHECK (kind IN (${list(BOARD_KINDS)})),
+  title TEXT NOT NULL CHECK (length(title) >= 1),
+  goal TEXT NOT NULL DEFAULT '',
+  steps TEXT NOT NULL DEFAULT '',
+  raised_by TEXT,
+  owner_kind TEXT CHECK (owner_kind IN ('partner', 'user')),
+  owner_id TEXT,
+  owner_name TEXT,
+  assigned_by TEXT,
+  project_id TEXT REFERENCES projects(id) ON DELETE SET NULL,
+  group_id TEXT REFERENCES groups(id) ON DELETE SET NULL,
+  session_id TEXT REFERENCES sessions(id) ON DELETE SET NULL,
+  due_at INTEGER,
+  source_json TEXT ${OPTIONAL_JSON_OBJECT('source_json')},
+  candidate INTEGER NOT NULL DEFAULT 0 CHECK (candidate IN (0, 1)),
+  position REAL NOT NULL DEFAULT 0,
+  returns INTEGER NOT NULL DEFAULT 0 CHECK (returns >= 0),
+  delivered_at INTEGER,
+  result_json TEXT ${OPTIONAL_JSON_OBJECT('result_json')},
+  closed TEXT CHECK (closed IN (${list(BOARD_ENDS)})),
+  closed_at INTEGER,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  CHECK ((owner_kind IS 'partner') = (owner_id IS NOT NULL)),
+  CHECK ((closed IS NULL) = (closed_at IS NULL)),
+  CHECK (parent_id IS NULL OR (group_id IS NULL AND parent_id != id))
+);
+CREATE UNIQUE INDEX uniq_board_tasks_group ON board_tasks(group_id) WHERE group_id IS NOT NULL;
+CREATE INDEX board_tasks_by_parent ON board_tasks(parent_id);
+CREATE INDEX board_tasks_by_session ON board_tasks(session_id);
+CREATE INDEX group_work_by_task ON group_work(task_id);
+
+CREATE TRIGGER board_task_depth_added BEFORE INSERT ON board_tasks
+WHEN NEW.parent_id IS NOT NULL AND EXISTS (SELECT 1 FROM board_tasks WHERE id = NEW.parent_id AND parent_id IS NOT NULL)
+BEGIN SELECT RAISE(ABORT, 'a part of a task has no parts of its own'); END;
+
+CREATE TRIGGER board_task_depth_moved BEFORE UPDATE OF parent_id ON board_tasks
+WHEN NEW.parent_id IS NOT NULL AND EXISTS (SELECT 1 FROM board_tasks WHERE (id = NEW.parent_id AND parent_id IS NOT NULL) OR parent_id = NEW.id)
+BEGIN SELECT RAISE(ABORT, 'a part of a task has no parts of its own'); END;
+
+CREATE TRIGGER board_owner_deleted BEFORE DELETE ON partner_profiles
+BEGIN
+  UPDATE board_tasks SET owner_name = OLD.display_name WHERE owner_id = OLD.id AND closed IS NOT NULL;
+  UPDATE board_tasks SET owner_kind = NULL, owner_id = NULL, updated_at = OLD.updated_at WHERE owner_id = OLD.id AND closed IS NULL;
+END;
+
+CREATE TABLE group_requests (
+  id TEXT PRIMARY KEY,
+  partner_id TEXT NOT NULL REFERENCES partner_profiles(id) ON DELETE CASCADE,
+  session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+  work_id TEXT REFERENCES group_work(id) ON DELETE SET NULL,
+  group_id TEXT REFERENCES groups(id) ON DELETE SET NULL,
+  content_json TEXT NOT NULL ${JSON_OBJECT('content_json')},
+  state TEXT NOT NULL DEFAULT 'open' CHECK (state IN (${list(REQUEST_STATES)})),
+  opened_id TEXT REFERENCES groups(id) ON DELETE SET NULL,
+  answered_seq INTEGER,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX uniq_group_requests_open ON group_requests(session_id) WHERE state = 'open';
+CREATE INDEX group_requests_by_partner ON group_requests(partner_id);
+
+CREATE TRIGGER group_request_partner_rests AFTER UPDATE OF status ON partner_profiles WHEN NEW.status IN ('paused', 'archived', 'deleting')
+BEGIN UPDATE group_requests SET state = 'void', updated_at = NEW.updated_at WHERE partner_id = NEW.id AND state = 'open'; END;
+
+CREATE TRIGGER group_request_group_deleted BEFORE DELETE ON groups
+BEGIN
+  UPDATE group_requests SET state = 'void', updated_at = ${NOW_MS} WHERE state = 'open'
+    AND (group_id = OLD.id OR work_id IN (SELECT id FROM group_work WHERE group_id = OLD.id));
+END;
+
+CREATE TRIGGER group_request_work_over AFTER UPDATE OF state ON group_work WHEN NEW.state NOT IN (${list(OPEN_WORK)})
+BEGIN UPDATE group_requests SET state = 'void', updated_at = NEW.updated_at WHERE work_id = NEW.id AND state = 'open'; END;
+
+CREATE TABLE board_plans (
+  id TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+  partner_id TEXT NOT NULL REFERENCES partner_profiles(id) ON DELETE CASCADE,
+  content_json TEXT NOT NULL ${JSON_OBJECT('content_json')},
+  state TEXT NOT NULL DEFAULT 'open' CHECK (state IN (${list(PLAN_STATES)})),
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX uniq_board_plans_open ON board_plans(session_id) WHERE state = 'open';
+`
+
+// Whether a partner may open groups without asking. No profile version has it: it is the user's switch, not who the partner is.
+const OPENS_GROUPS = 'can_open_groups INTEGER NOT NULL DEFAULT 0 CHECK (can_open_groups IN (0, 1))'
+const TASK_BOARD = String.raw`
+ALTER TABLE partner_profiles ADD COLUMN ${OPENS_GROUPS};
+ALTER TABLE group_work ADD COLUMN ${TASK_OF_WORK};
+${BOARD}`
+
 const PROJECTS_AND_ARCHIVE = String.raw`
 ${PROJECTS}
 ALTER TABLE tasks ADD COLUMN project_id TEXT REFERENCES projects(id);
@@ -271,7 +386,7 @@ CREATE TABLE direct_sessions (
 
 // What an older database runs to reach each version, in order; a version is
 // reached inside one transaction, so a database is never left between two.
-export const MIGRATIONS = Object.freeze({ 2: DIRECT_SESSIONS, 3: TASKS_FROM_DIRECT_SESSIONS, 4: PROJECTS_AND_ARCHIVE, 5: PARTNER_PROJECTS, 6: GROUPS_V6, 7: PROJECTS_OF_GROUPS, 8: JOB_TITLES })
+export const MIGRATIONS = Object.freeze({ 2: DIRECT_SESSIONS, 3: TASKS_FROM_DIRECT_SESSIONS, 4: PROJECTS_AND_ARCHIVE, 5: PARTNER_PROJECTS, 6: GROUPS_V6, 7: PROJECTS_OF_GROUPS, 8: JOB_TITLES, 9: TASK_BOARD })
 
 // sessions.queue_json holds the inputs waiting for the engine, oldest first; the
 // queue belongs to the product session, not to an engine, so it survives Host
@@ -314,7 +429,8 @@ CREATE TABLE partner_profiles (
   canonical_session_id TEXT REFERENCES sessions(id) ON DELETE SET NULL,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
-  job_title TEXT NOT NULL DEFAULT ''
+  job_title TEXT NOT NULL DEFAULT '',
+  ${OPENS_GROUPS}
 );
 CREATE UNIQUE INDEX uniq_partner_profiles_name ON partner_profiles(name_key) WHERE status != 'deleting';
 CREATE UNIQUE INDEX uniq_partner_profiles_default ON partner_profiles(kind) WHERE kind = 'default';
@@ -386,4 +502,5 @@ ${PROJECTS}
 ${TASKS}
 ${PARTNER_PROJECTS}
 ${GROUPS}
-${GROUP_PROJECTS}`
+${GROUP_PROJECTS}
+${BOARD}`

@@ -5,7 +5,7 @@
 | 插件 | 说明 |
 | --- | --- |
 | Assistant | [身份、主会话与 Home](assistant.md)、[伙伴系统与执行引擎总规划](partners-plan.md) |
-| dsh-workbench | [任务：空间、项目、任务与周期](workbench.md) |
+| 任务看板 | [规则](../task-board/README.md)、[接口约定](task-board.md)、[被替换的旧版留下了什么](workbench.md) |
 | dsh-health | [首版使用与能力边界](../../packages/dsh-health/README.md)、[完整研发方案](health-plan.md) |
 | dsh-news | [资讯热点：采集、精选、事件与报告](news.md) |
 | dsh-content | [内容运营：收藏浏览与内容解析](content.md) |
