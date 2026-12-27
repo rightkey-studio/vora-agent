@@ -11,10 +11,10 @@ export const GROUP_ENDPOINTS = ['groups/list', 'groups/create', 'groups/open', '
 const SETTINGS = ['name', 'avatar', 'answers', 'answererId', 'waitMinutes', 'maxSpeakers', 'projectIds']
 
 /**
- * @param {{ groups: ReturnType<import('./core/groups/index.js').createGroups>, settings: import('./core/engine/settings.js').PartnerSettings }} partners
+ * @param {{ groups: ReturnType<import('./core/groups/index.js').createGroups>, settings: import('./core/engine/settings.js').PartnerSettings, conversations: import('./core/conversations/index.js').Conversations }} partners
  * @returns {Record<string, (payload: object, signal?: AbortSignal) => unknown>} by endpoint.
  */
-export function groupHandlers({ groups, settings }) {
+export function groupHandlers({ groups, settings, conversations }) {
   const { store, coordinator, work, feed, board } = groups
   const groupOf = (endpoint, payload, required = [], optional = []) => {
     const given = fields(endpoint, payload, ['groupId', ...required], optional)
@@ -56,7 +56,7 @@ export function groupHandlers({ groups, settings }) {
       const attachments = store.attachments(groupId)
       return { message: coordinator.send(groupId, {
         clientId: text(clientId, 'clientId '), text: words, quoteId: quote?.messageId ?? null,
-        images: images.map(image => (typeof image?.id === 'string' ? image : attachments.save(image ?? {}))), files: files.map(file => (typeof file?.id === 'string' ? file : attachments.saveFile(file ?? {}))),
+        images: images.map(image => (typeof image?.id === 'string' ? image : attachments.save(image ?? {}))), files: conversations.files({ text: words, files }, () => attachments, groupId),
       }) }
     },
     // Stops whoever is thinking or writing; the work under way goes on (groups/work/stop).

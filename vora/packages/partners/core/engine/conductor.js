@@ -13,6 +13,7 @@ import { MessageContexts, sentBlocks } from './message-context.js'
 import { composePartnerPrompt, composeProjectPrompt, composeUserPrompt, partnerPromptBlocks, partnerPromptParts } from './prompt.js'
 import { LEAD_MESSAGES, QuickLane, handedContent, quickChatLead, stoppedWorkLead } from './quick.js'
 import { failureOf } from './failure.js'
+import { Conversations } from '../conversations/index.js'
 import { approvedText, planFacts, writePlan } from './plan.js'
 import { inputTimeZone } from './time-zone.js'
 import { partnerTools } from './tools.js'
@@ -131,6 +132,7 @@ export class PartnerConductor {
     this.rules = rules
     this.report = report
     this.contexts = new MessageContexts({ registry, conductor: this, report })
+    this.conversations = new Conversations(registry)
     this.live = new Map()
     this.opening = new Map()
     this.listeners = new Map()
@@ -425,7 +427,7 @@ export class PartnerConductor {
   // A task has none of the host's: null, so an engine mounts nothing.
   sessionTools(state) {
     if (!state.partnerId) return null
-    const composed = [...partnerTools(this.registry, state.partnerId, () => this.refresh(state.partnerId), this.settings), ...(state.task ? [] : [clearTool(this, state)])]
+    const composed = [...partnerTools(this.registry, state.partnerId, () => this.refresh(state.partnerId), this.settings, this.conversations), ...(state.task ? [] : [clearTool(this, state)])]
     return () => {
       const own = this.groups ? [...composed.map(tool => this.groups.guarded(state, tool)), ...this.groups.tools(state), ...this.board?.tools(state) ?? []] : composed
       const names = new Set(own.map(tool => tool.name))
@@ -601,6 +603,7 @@ export class PartnerConductor {
 
   // The stored form of a user input: the user's own words, images by
   // reference to the chat's attachments, and the quoted message by excerpt.
+  // A conversation it refers to is kept among the files (conversations/index.js).
   // An image is either new (`data` in base64) or one already stored (`id`).
   // `voice` marks a task the user handed over in a voice call.
   inputContent(chatId, sessionId, { text = '', images = [], files = [], quote = null, voice = false, task = null }) {
@@ -609,9 +612,9 @@ export class PartnerConductor {
     if (!Array.isArray(images) || images.length > IMAGES_PER_INPUT) throw new PartnerError('invalid-input', `一条消息最多带 ${IMAGES_PER_INPUT} 张图片`)
     if (!Array.isArray(files) || files.length > FILES_PER_INPUT) throw new PartnerError('invalid-input', `一条消息最多带 ${FILES_PER_INPUT} 个文件`)
     if (!text.trim() && images.length === 0 && files.length === 0) throw new PartnerError('invalid-input', '消息不能为空')
-    const attachments = images.length || files.length ? this.chat(chatId).attachments() : null
-    const imageRefs = images.map(image => (typeof image?.id === 'string' ? attachments.ref(image) : attachments.save(image ?? {})))
-    const fileRefs = files.map(file => (typeof file?.id === 'string' ? attachments.fileRef(file) : attachments.saveFile(file ?? {})))
+    const attachments = () => this.chat(chatId).attachments()
+    const imageRefs = images.map(image => (typeof image?.id === 'string' ? attachments().ref(image) : attachments().save(image ?? {})))
+    const fileRefs = this.conversations.files({ text, files }, attachments, chatId)
     return { text, ...(imageRefs.length ? { images: imageRefs } : {}), ...(fileRefs.length ? { files: fileRefs } : {}), ...(quote === null ? {} : { quote: this.quoteOf(sessionId, quote) }), ...(voice === true ? { voice: true } : {}), ...(task ? { task } : {}) }
   }
 

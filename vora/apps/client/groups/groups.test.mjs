@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { afterEach, beforeEach, test } from 'node:test'
-import { applyEvent, asksOf, foundIn, fromSnapshot, isBusy, lacksAsking, mentionAt, mentionsIn, plain, readersOf, rowsOf, workOf } from './state.mjs'
+import { applyEvent, asksOf, foundIn, fromSnapshot, isBusy, lacksAsking, mentionAt, mentionsIn, plain, readersOf, referAt, rowsOf, workOf } from './state.mjs'
 import { forgetGroup, groupSession } from './session.mjs'
 
 const user = { kind: 'user' }
@@ -84,6 +84,8 @@ test('names after an @ are found while typing and marked once sent', () => {
   assert.equal(mentionAt('@林一', 3, group.members), null)
   assert.equal(mentionAt('@林 一', 4, group.members), null)
   assert.equal(mentionAt('@谁', 2, group.members), null)
+  assert.deepEqual(referAt('看 @登录', 5, group.members), { start: 2, end: 5, query: '登录' })
+  for (const text of ['@', '@林一', '@林一看下', '登录']) assert.equal(referAt(text, text.length, group.members), null)
   const names = ['Ann', 'Ann Lee', '林一']
   assert.deepEqual(mentionsIn('@ann lee 和 ＠林一ok，别管 @Anna 和 me@ann', names).filter(part => part.named).map(part => part.text), ['@ann lee', '＠林一'])
   assert.deepEqual(mentionsIn('没有人', names), [{ text: '没有人' }])

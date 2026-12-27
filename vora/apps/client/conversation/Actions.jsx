@@ -54,8 +54,8 @@ function ClearChat({ chat, t, close, run, call, notify }) {
   </>} />
 }
 
-/** @param {object} props `crew` are the choices of who does the open project task, where it may change hands; `bare` has the dialogs alone. */
-export function Actions({ bare, view, t, run, call, disabled, notify, dialog, setDialog, live, onVisit, crew }) {
+/** @param {object} props `crew` are the choices of who does the open project task, where it may change hands, `copy` what it can be copied as; `bare` has the dialogs alone. */
+export function Actions({ bare, view, t, run, call, disabled, notify, dialog, setDialog, live, onVisit, crew, copy }) {
   const { id, chat } = view
   const close = () => setDialog(null)
   const action = dialog?.action
@@ -71,6 +71,7 @@ export function Actions({ bare, view, t, run, call, disabled, notify, dialog, se
   const entries = chat?.task ? [
     { label: t.rename, onSelect: () => setDialog({ action: 'rename' }) },
     ...(crew ? [{ ...crew, disabled: live }] : []),
+    copy,
     { label: t.archive, disabled: live, onSelect: archiveTask },
     { label: t.delete, danger: true, disabled: live, onSelect: () => setDialog({ action: 'delete' }) },
   ] : []

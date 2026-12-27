@@ -531,12 +531,18 @@ try {
   assert.deepEqual(taskRegistry.tasks().map(task => task.id), [projectB.id])
   taskRegistry.close()
 
-  // The data and memory modules depend on Node built-ins and js-yaml only, never DSH or Cordis.
+  // The data and memory modules, and whatever of the core they reach, depend on Node built-ins and js-yaml only, never DSH or Cordis.
   const moduleRoot = new URL('../packages/partners/core/partners/', import.meta.url)
-  for (const file of readdirSync(moduleRoot).filter(name => name.endsWith('.js'))) {
-    const source = readFileSync(new URL(file, moduleRoot), 'utf8')
-    for (const [, specifier] of source.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)) {
-      assert.ok(specifier.startsWith('node:') || specifier.startsWith('./') || specifier === 'js-yaml', `${file} imports ${specifier}`)
+  const reached = new Set(readdirSync(moduleRoot).filter(name => name.endsWith('.js')).map(name => new URL(name, moduleRoot).href))
+  for (const file of reached) {
+    const source = readFileSync(new URL(file), 'utf8')
+    for (const [, specifier] of source.matchAll(/(?:\bfrom\s+|\bimport\s+|\bimport\(\s*)['"]([^'"]+)['"]/g)) {
+      if (specifier.endsWith('.d.mts')) continue // A type in a comment.
+      if (specifier.startsWith('./') || specifier.startsWith('../')) {
+        const target = new URL(specifier, file).href
+        assert.ok(target.startsWith(new URL('../', moduleRoot).href), `${file} imports ${specifier}, outside the core`)
+        reached.add(target)
+      } else assert.ok(specifier.startsWith('node:') || specifier === 'js-yaml', `${file} imports ${specifier}`)
     }
   }
   console.log('partners passed: isolation guards (case, links, `..` after a link, missing roots) and self-built check copy, concurrent first opens with private WAL files, tables and columns, generated IDs beside old folders, name-only home, NFKC duplicate names, single canonical link, versioned edits with rollback, idempotent timeline, deletion with native sessions kept and resume, default partner protection, memory index, cross-partner path, symlink and hard-link refusal, names freed by pending deletions, message ID collisions, conflicts, single removal that keeps USER.md (no clear-all), foreign, empty and newer database refusal, the version 1 file migrated in place, Codex sessions (absolute project, no partner, newest first, bounded titles, private files, deletion with timeline and files) and dependency boundary')

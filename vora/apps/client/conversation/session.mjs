@@ -1,6 +1,7 @@
 /** One editor serves the full page and side panel. Reads commit only in the current conversation. */
 import { createChatStore } from '../../../packages/partners/ui/chat-store.js'
 import { ApiError } from '../../../packages/client-api/index.mjs'
+import { withReference } from '../../../packages/partners/core/conversations/link.js'
 import { REFUSED, outboxOf, withoutMeta } from '../talk/outbox.mjs'
 import { beginsOf, setBegins } from '../board/begin.mjs'
 
@@ -504,6 +505,8 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
     update({})
   }
   function modify(change) { store.updateDraft(chatId, value => ({ ...value, ...change })) }
+  /** Another conversation goes along with the message being written. */
+  function refer(conversation) { modify({ files: withReference(store.draft(chatId).files, conversation) }) }
   let reading = Promise.resolve()
   function attach(files) {
     const turn = generation
@@ -543,7 +546,7 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
   void reload().catch(report)
   return {
     get chatId() { return chatId },
-    partnerRequest, save, detach, type, suggest, send, say, again, drop, reload, followDefault, act, assign, continueInNew, compact, plan, planFor, startPlan, retry, change, query, seen, report, attach, refresh, modify, older, jump, respond,
+    partnerRequest, save, detach, type, suggest, send, say, again, drop, reload, followDefault, act, assign, continueInNew, compact, plan, planFor, startPlan, retry, change, query, seen, report, attach, refresh, modify, refer, older, jump, respond,
     beginDrop() { dropTurn = generation },
     dispose() {
       const { images, files, quote, edit } = store.draft(chatId)

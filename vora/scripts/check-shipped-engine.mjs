@@ -67,7 +67,7 @@ assert.deepEqual(rows().filter(row => row.role === 'assistant').map(row => [row.
 const quick = requests.filter(request => request.model === 'quick')
 assert.equal(quick.length, 3)
 for (const { tools, system } of quick) {
-  assert.deepEqual(tools.filter(name => !/^(?:start_work|add_to_work|stop_work|memory_|history_|self_profile$)/.test(name)), [], 'a session that only talks has the partner\'s tools alone')
+  assert.deepEqual(tools.filter(name => !/^(?:start_work|add_to_work|stop_work|memory_|history_|conversation_read$|self_profile$)/.test(name)), [], 'a session that only talks has the partner\'s tools alone')
   assert(tools.includes('start_work'))
   assert.doesNotMatch(system, /DeepSeek Harness|`?present`? to publish/i, 'and reads nothing about the tools it lacks')
 }

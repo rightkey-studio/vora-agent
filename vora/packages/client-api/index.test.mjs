@@ -133,6 +133,7 @@ const examples = {
   'partners/engines/pi': {}, 'partners/engines/pi/start': { task: 'install' }, 'partners/engines/pi/cancel': {},
   'projects/list': {}, 'projects/create': { name: '项目', folders: [], partners: ['p'] },
   'projects/update': { projectId: 'p', pinned: true }, 'projects/delete': { projectId: 'p' },
+  'conversations/search': { query: '弹窗', except: 'a', limit: 20 }, 'conversations/get': chat, 'conversations/markdown': chat,
   'tasks/list': {}, 'tasks/draft': {}, 'tasks/assign': { sessionId: 's', partnerId: null }, 'tasks/rename': { sessionId: 's', title: '任务' }, 'tasks/archive': { sessionId: 's', archived: true }, 'tasks/delete': { sessionId: 's' },
   'navigation/get': {}, 'navigation/set': { collapsed: { partners: false, projects: false, dialogues: false }, apps: { order: [], placement: {} } },
   'draft/get': chat, 'draft/save': { ...chat, text: '', revision: 0 }, 'models/list': {}, 'settings/list': {},
@@ -196,6 +197,8 @@ test('conversation input keeps stored references separate from raw attachment by
   for (const bad of [{ ...file, data: 'QQ==' }, { ...file, name: '../test.txt' }, { ...file, id: '../../secret' }]) {
     assert.throws(() => validate('partners/queue/edit', { ...good, files: [bad] }), { code: 'invalid-argument' })
   }
+  validate('partners/queue/edit', { ...good, files: [{ ...file, conversation: { id: 'c', title: '排查' } }, { conversation: 'c' }] })
+  assert.throws(() => validate('partners/queue/edit', { ...good, files: [{ conversation: 'c', name: 'c.md' }] }))
   assert.throws(() => validate('partners/queue/edit', { ...good, images: Array(5).fill(image) }))
   assert.throws(() => validate('partners/file', { ...chat, id: '../files' }))
   assert.throws(() => validate('partners/memory/remove', { ...memoryEntry, filename: '../another.md' }))

@@ -5,7 +5,9 @@ import remarkGfm from 'remark-gfm'
 import { Button } from '../../../packages/ui/index.jsx'
 import { slashed } from '../../../packages/client-api/reply-files.mjs'
 import { maskText } from '../../../packages/client-api/tool-details.mjs'
-import { isFile, markAlone, replyAddress } from './files.mjs'
+import { linkedConversation } from '../../../packages/partners/core/conversations/link.js'
+import { isFile, linkConversations, markAlone, replyAddress } from './files.mjs'
+import { ConversationLink } from './references.jsx'
 import { ReplyContext, ReplyFile, WebLink } from './ReplyFile.jsx'
 
 /** What the user sent, its credentials covered until asked for. `draw` renders the words, plain when absent. */
@@ -20,6 +22,7 @@ export function SentText({ text, lang, draw = text => text }) {
 }
 
 const PLUGINS = [markAlone]
+const WORDS = [remarkGfm, linkConversations]
 /**
  * @param {object} props `messageId` is absent while the answer is still being written: its files are looked at once it is
  * kept. `plugins` are the HTML plugins, `markAlone` among them.
@@ -28,6 +31,8 @@ export function MarkdownText({ text, messageId, plugins = PLUGINS }) {
   const { t, fileOf } = useContext(ReplyContext)
   const components = useMemo(() => ({
     a({ node, href, children }) {
+      const conversation = linkedConversation(href)
+      if (conversation) return <ConversationLink id={conversation}>{children}</ConversationLink>
       if (isFile(href)) {
         const file = fileOf?.(messageId, href)
         return fileOf && !file ? children : <ReplyFile messageId={messageId} href={href} file={file} label={children} alone={'dataAlone' in node.properties} />
@@ -42,5 +47,5 @@ export function MarkdownText({ text, messageId, plugins = PLUGINS }) {
       return /^https?:\/\//iu.test(src) ? <WebLink href={src}>{alt || t.image}</WebLink> : alt || t.image
     },
   }), [messageId, t, fileOf])
-  return <Markdown skipHtml urlTransform={replyAddress} remarkPlugins={[remarkGfm]} rehypePlugins={plugins} components={components}>{slashed(text)}</Markdown>
+  return <Markdown skipHtml urlTransform={replyAddress} remarkPlugins={WORDS} rehypePlugins={plugins} components={components}>{slashed(text)}</Markdown>
 }

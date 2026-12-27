@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
+import { FILES_MAX } from '../conversations/link.js'
 import { PartnerError } from './errors.js'
 import { assertRealDirectory, isMissing } from './files.js'
 
@@ -40,7 +41,7 @@ export function readImageFile(path, maxBytes) {
 export const IMAGES_PER_INPUT = 4
 // Other files travel as base64 over the chat's RPC, which bounds their size.
 export const FILE_MAX_BYTES = 20 * 1024 * 1024
-export const FILES_PER_INPUT = 10
+export const FILES_PER_INPUT = FILES_MAX
 const NAME_MAX_LENGTH = 120
 const IMAGE_ID = /^[0-9a-f]{64}$/
 const FILE_ID = IMAGE_ID
@@ -99,9 +100,15 @@ export class PartnerAttachments {
     return { id, bytes: bytes.length, name: displayName(name) }
   }
 
+  /** The record of a conversation as a file, which says what it is the record of. */
+  saveConversation({ id, title }, file) {
+    return { ...this.saveFile(file), conversation: { id, title } }
+  }
+
   // A reference to a file already stored here, as sent back by a client; the size comes from the file.
-  fileRef({ id, name = '' }) {
-    return { id, bytes: this.statFile(this.filePath(id), '文件').size, name: displayName(name) }
+  fileRef({ id, name = '', conversation }) {
+    const of = typeof conversation?.id === 'string' && typeof conversation.title === 'string' ? { conversation: { id: conversation.id, title: displayName(conversation.title) } } : {}
+    return { id, bytes: this.statFile(this.filePath(id), '文件').size, name: displayName(name), ...of }
   }
 
   readFile({ id }) {

@@ -1,10 +1,11 @@
 /** One group: what is said in it, what waits for the user, and the composer. */
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Popover } from 'radix-ui'
-import { Button, ClippedText, Composer, Menu, ScrollArea, Tooltip, WorkingLamp } from '../../../packages/ui/index.jsx'
+import { Button, ClippedText, Composer, ScrollArea, Tooltip, WorkingLamp } from '../../../packages/ui/index.jsx'
 import { still } from '../../../packages/ui/motion.mjs'
 import { attachMenuHighlight } from '../../../packages/ui/menu-highlight.mjs'
 import { Icon } from '../../../packages/icons/index.jsx'
+import { AddPicker, conversationNote, useConversations } from '../../../packages/partners/ui/composer-tools.js'
 import { PortalContainer, TooltipProvider } from '../../../packages/partners/ui/controls.js'
 import { useGeneral } from '../general/index.jsx'
 import { shortcutLabel } from '../general/preferences.mjs'
@@ -12,6 +13,7 @@ import { useGateClear } from '../gate.mjs'
 import { Attachments } from '../conversation/Attachments.jsx'
 import { Gallery, ReplyContext } from '../conversation/ReplyFile.jsx'
 import { VoiceButton } from '../conversation/VoiceButton.jsx'
+import { pasteReference } from '../conversation/references.jsx'
 import { strings } from '../locale.mjs'
 import { jobLine } from '../partners/job.mjs'
 import { GroupSettings } from './GroupDialogs.jsx'
@@ -20,7 +22,7 @@ import { fileFinder } from './Attached.jsx'
 import { Brief, Line, Mine } from './Line.jsx'
 import { CrewProvider, Face, GroupFaceOf, namePlugins, useCrew } from './parts.jsx'
 import { groupSession } from './session.mjs'
-import { asksOf, chatOf, isBusy, mentionAt, namesOf, plain, rowsOf, workOf } from './state.mjs'
+import { asksOf, chatOf, isBusy, mentionAt, namesOf, plain, referAt, rowsOf, workOf } from './state.mjs'
 import { Waiting } from './Waiting.jsx'
 import { Quoted } from '../talk/Quoted.jsx'
 import { useTalkMotion } from '../talk/motion.mjs'
@@ -57,14 +59,16 @@ const Goal = ({ goal, t }) => <div className="gc-goal"><b>{t.goal}</b><ClippedTe
 /** What the host says of the group. */
 const noteOf = ({ content }, t, act) => content.kind === 'opened' ? t.opened(act.nameOf(content.by.id) || content.by.name, content.members.map(row => act.nameOf(row.id) || row.name)) : t[content.kind] ?? content.text
 
-/** Members offered while a word starting with @ is typed. The focus stays in the field, which names the row it stands on. */
+/** Members, and conversations to bring along, offered while a word starting with @ is typed. The focus stays in the field, which names the row it stands on. */
 function Mentions({ rows, at, choose, field, t }) {
   const layer = useRef(null)
   const crew = useCrew()
   useLayoutEffect(() => attachMenuHighlight(layer.current.parentElement, layer.current, { keyboardSource: field }), [field])
   return <div id={MENTIONS} className="vora-pop vora-menu gc-mentions" role="menu" aria-label={t.mentions}><span ref={layer} aria-hidden="true" className="vora-highlight" />
-    {rows.map(({ id }, index) => <div key={id} id={MENTIONS + '-' + index} role="menuitem" data-menu-row="" data-highlighted={index === at ? '' : undefined} className="vora-item"
-      onPointerDown={event => { event.preventDefault(); choose(id) }}><Face id={id} /><span>{crew.get(id)?.name ?? rows[index].name}</span><small>{jobLine(crew.get(id))}</small></div>)}</div>
+    {rows.map((row, index) => <div key={row.id} id={MENTIONS + '-' + index} role="menuitem" data-menu-row="" data-highlighted={index === at ? '' : undefined} className="vora-item"
+      onPointerDown={event => { event.preventDefault(); choose(row) }}>{row.conversation
+        ? <><Icon name="message" size={16} /><span>{row.conversation.title}</span><small>{conversationNote(row.conversation)}</small></>
+        : <><Face id={row.id} /><span>{crew.get(row.id)?.name ?? row.name}</span><small>{jobLine(crew.get(row.id))}</small></>}</div>)}</div>
 }
 
 /**
@@ -204,14 +208,24 @@ function Chat({ groupId, visible, compact, lang, notify, workspaceOpen, onVisit,
   const [at, setAt] = useState(0)
   const [shut, setShut] = useState(null)
   const locked = !ready
-  const word = group && !locked && shut !== text ? mentionAt(text, caret, group.members) : null
+  const typing = group && !locked && shut !== text
+  const named = typing ? mentionAt(text, caret, group.members) : null
+  const sought = typing ? referAt(text, caret, group.members) : null
+  const talks = useConversations(window.vora.request, { on: Boolean(sought), query: sought?.query ?? '', except: groupId }).rows
+  const offered = [...(named?.rows ?? []), ...(sought ? talks.map(row => ({ id: row.id, conversation: row })) : [])]
+  const word = offered.length ? { ...(named ?? sought), rows: offered } : null
   const typed = word && text.slice(word.start, word.end)
   useEffect(() => { setAt(0) }, [typed])
   useLayoutEffect(() => {
     if (visible && ready && uncovered && !document.querySelector('[role="dialog"]')) input.current?.focus({ preventScroll: true })
   }, [visible, ready, uncovered])
-  function choose(id) {
-    const before = text.slice(0, word.start) + '@' + act.nameOf(id) + ' '
+  function refer(conversation) {
+    session.current.refer(conversation)
+    input.current?.focus()
+  }
+  function choose({ id, conversation }) {
+    if (conversation) refer(conversation)
+    const before = text.slice(0, word.start) + (conversation ? '' : '@' + act.nameOf(id) + ' ')
     const after = text.slice(word.end).replace(/^ /u, '')
     session.current.save(before + after)
     setCaret(before.length)
@@ -222,7 +236,7 @@ function Chat({ groupId, visible, compact, lang, notify, workspaceOpen, onVisit,
     if (word) {
       const move = { ArrowDown: 1, ArrowUp: -1 }[event.key], total = word.rows.length
       if (move) setAt((at + move + total) % total)
-      else if (['Enter', 'Tab'].includes(event.key) && !event.shiftKey) choose(word.rows[Math.min(at, total - 1)].id)
+      else if (['Enter', 'Tab'].includes(event.key) && !event.shiftKey) choose(word.rows[Math.min(at, total - 1)])
       else if (event.key === 'Escape') setShut(text)
       else return
       event.preventDefault()
@@ -273,10 +287,15 @@ function Chat({ groupId, visible, compact, lang, notify, workspaceOpen, onVisit,
             <Composer id="group-draft" ref={input} value={text} disabled={locked} placeholder={placeholder} expandLabel={t.expand} shrinkLabel={t.shrink}
               aria-controls={word ? MENTIONS : undefined} aria-activedescendant={word ? MENTIONS + '-' + Math.min(at, word.rows.length - 1) : undefined}
               onChange={value => { session.current.save(value); setCaret(input.current.selectionStart); setShut(null) }} onSelect={event => setCaret(event.currentTarget.selectionStart)}
-              onPaste={event => { if (event.clipboardData.files.length) { event.preventDefault(); void session.current.attach([...event.clipboardData.files]) } }}
+              onPaste={event => {
+                if (event.clipboardData.files.length) { event.preventDefault(); void session.current.attach([...event.clipboardData.files]); return }
+                const { selectionStart: start, selectionEnd: end, value } = event.currentTarget
+                pasteReference(event, { chatId: groupId, refer: session.current.refer, insert: words => session.current.save(value.slice(0, start) + words + value.slice(end)), notify, t: clock.references })
+              }}
               sendId="send" sendLabel={t.send} sendDisabled={nothing} onSend={() => { sent.current = session.current.send() }}
               attachments={<>{quote && <Quoted text={quote.text || t.image} label={t.remove} onRemove={() => session.current.modify({ quote: null })} />}<Attachments {...{ t, files, images }} onChange={patch => session.current.modify(patch)} /></>}
-              leading={<Menu side="top" trigger={<Button size="icon" variant="ghost" aria-label={t.add} disabled={locked}><Icon name="plus" size={16} /></Button>} items={[{ label: t.addFiles, icon: 'attachment', onSelect: () => chooser.current.click() }]} />}>
+              leading={<AddPicker call={window.vora.request} except={groupId} busy={locked} onClose={() => input.current?.focus()}
+                onRefer={refer} onAttach={() => chooser.current.click()} />}>
               <VoiceButton {...{ lang, notify, input }} /></Composer>
           </div>
         </div>

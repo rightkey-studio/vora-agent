@@ -89,7 +89,7 @@ test('the quick model answers what is only talk, with nothing but its own few to
   const { say, reply, quick, main, chat, events } = await setup(t)
   await say('你好')
   const { spec, sent } = quick()
-  assert.deepEqual(spec.tools().map(tool => tool.name), ['start_work', 'add_to_work', 'stop_work', 'memory_list', 'memory_search', 'memory_read', 'memory_write', 'memory_delete', 'history_search', 'history_read', 'self_profile'])
+  assert.deepEqual(spec.tools().map(tool => tool.name), ['start_work', 'add_to_work', 'stop_work', 'memory_list', 'memory_search', 'memory_read', 'memory_write', 'memory_delete', 'history_search', 'history_read', 'conversation_read', 'self_profile'])
   assert.deepEqual([spec.skills(), spec.writableRoots()], [{ enabled: [], disabled: [] }, []])
   assert.match(spec.prompt().mainRules, /start_work/)
   assert.match(sent[0].text, /现在没有在做的事[\s\S]*你好$/)

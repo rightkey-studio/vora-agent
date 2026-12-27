@@ -2,6 +2,7 @@
 import { appMedia, mediaNamespace } from './app-media.mjs'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import { readFile, realpath } from 'node:fs/promises'
+import { linkedConversation } from '../../packages/partners/core/conversations/link.js'
 import { rangeOf } from '../../packages/runtime-adapter/index.mjs'
 
 /** Only this top-level document owns desktop IPC. */
@@ -10,10 +11,10 @@ export const entry = 'vora-ui://app/index.html'
 /**
  * Accept delivered legacy open requests without changing the legacy protocol owner.
  * @param {unknown} value OS-supplied argument.
- * @returns {boolean} Whether the request may activate the application.
+ * @returns {boolean} Whether the request may activate the application: the link of a conversation does as well.
  */
 export function isOpenLink(value) {
-  return typeof value === 'string' && /^(?:vora-agent|dsh):\/\/open\/?$/u.test(value)
+  return typeof value === 'string' && /^(?:vora-agent|dsh):\/\/open\/?$/u.test(value) || linkedConversation(value) !== null
 }
 
 /**

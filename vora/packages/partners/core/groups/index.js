@@ -22,6 +22,7 @@ import { GroupWork } from './work.js'
  */
 export function createGroups({ registry, conductor, clock = systemClock, report = () => {}, timing }) {
   const store = new GroupStore(registry)
+  conductor.conversations.attachGroups(store)
   const limiter = new AccountLimiter({ clock })
   const voice = new GroupVoices({ store, conductor, clock, report })
   const judge = new GroupJudging({ store, conductor, clock })

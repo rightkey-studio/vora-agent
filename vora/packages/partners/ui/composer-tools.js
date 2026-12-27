@@ -2,7 +2,7 @@ import * as React from 'react'
 import { Autocomplete } from '@base-ui/react/autocomplete'
 import { Combobox } from '@base-ui/react/combobox'
 import { ClippedText, Confirm, Hint, PartnerSelect, PortalContainer, Shortened, confirmSkipped } from './controls.js'
-import { AllIcon, AttachmentIcon, CheckIcon, ChevronIcon, FavoritesIcon, FileIcon, FolderAddIcon, PlanIcon, FolderIcon, ForwardIcon, LockIcon, ModelLogo, PlusIcon, RecentIcon, SearchIcon, ShieldAlertIcon, ShieldIcon, SourceMark, StarIcon } from './icons.js'
+import { AllIcon, AttachmentIcon, CheckIcon, ChevronIcon, ConversationIcon, FavoritesIcon, FileIcon, FolderAddIcon, PlanIcon, FolderIcon, ForwardIcon, LockIcon, ModelLogo, PlusIcon, RecentIcon, SearchIcon, ShieldAlertIcon, ShieldIcon, SourceMark, StarIcon } from './icons.js'
 import { MENU_ROW, attachMenuHighlight } from '../../ui/menu-highlight.mjs'
 import { modelNote } from './model-notes.js'
 import { engineName } from '../core/engine/engine-names.js'
@@ -578,17 +578,24 @@ const PICK_ASSET = Object.freeze({ key: 'action:asset', kind: 'asset', icon: 'fo
 
 const planRow = plan => ({ key: 'action:plan', kind: 'plan', icon: 'plan', label: plan.on ? '关闭计划模式' : '计划模式', note: planAbsent(plan) ?? undefined, disabled: !plan.supported })
 
-function referenceGroups(query, { files, folders, linkable, assets, plan }) {
-  if (query) return [{ value: 'files', label: null, items: fileItems(files, query) }]
+/** What tells a conversation from others of its name: the words a search found, else where or with whom it is. */
+export const conversationNote = row => row.excerpt ?? (row.project || (row.kind === 'task' ? row.partner?.name : undefined))
+const conversationRow = row => ({ key: `conversation:${row.id}`, kind: 'conversation', icon: 'conversation', label: row.title, note: conversationNote(row), conversation: row })
+
+function referenceGroups(query, { files, folders, conversations, linkable, assets, plan }) {
+  const talks = conversations.map(conversationRow)
+  if (query) return [{ value: 'conversations', label: '对话', items: talks }, { value: 'files', label: talks.length ? '文件' : null, items: fileItems(files, query) }]
   const rows = folders.map(folder => ({ key: `folder:${folder.base}`, kind: 'insert', icon: 'folder', label: folder.name, note: folder.project && folder.project !== folder.name ? folder.project : undefined, insert: `@${folder.base}` }))
   return [
     { value: 'add', label: '添加', items: [ATTACH, ...(assets ? [PICK_ASSET] : []), ...(plan ? [planRow(plan)] : [])] },
     { value: 'folders', label: '文件夹', items: linkable ? [...rows, LINK_PROJECT] : rows },
+    { value: 'conversations', label: '最近的对话', items: talks },
   ]
 }
 
 const SKILL_EMPTY = { loading: '正在读取技能…', none: '没有可用的技能', miss: '没有匹配的技能' }
 const REFERENCE_EMPTY = { loading: '正在读取项目文件…', none: '还没有可用的文件', miss: '没有匹配的文件' }
+const REFER_EMPTY = { loading: '正在搜索…', none: '没有匹配的对话或文件', miss: '没有匹配的对话或文件' }
 
 function emptyText(texts, source, query) {
   if (source?.phase === 'error') return source.error
@@ -601,7 +608,7 @@ function emptyText(texts, source, query) {
 function useSources(call, chatId, kind) {
   const [state, setState] = useState({ skill: null, files: null, folders: null })
   useEffect(() => {
-    if (!kind) return
+    if (!kind || !chatId) return
     let live = true
     const read = (key, endpoint, pick) => {
       setState(current => ({ ...current, [key]: { phase: current[key]?.phase === 'ready' ? 'ready' : 'loading', rows: current[key]?.rows ?? [] } }))
@@ -620,7 +627,31 @@ function useSources(call, chatId, kind) {
   return state
 }
 
-const ROW_ICONS = { attach: AttachmentIcon, folder: FolderIcon, 'folder-add': FolderAddIcon, file: FileIcon, plan: PlanIcon }
+const RECENT_TALKS = 5
+const FOUND_TALKS = 8
+const SEARCH_MS = 120
+
+/**
+ * The conversations a search finds, or the recent ones; those shown stay until the next are there.
+ * @param {Function} call
+ * @param {{ on: boolean, query: string, except?: string }} search
+ * @returns {{ phase: 'loading' | 'ready', rows: object[] }} An answer that did not come is an empty one: the other groups go on.
+ */
+export function useConversations(call, { on, query, except }) {
+  const [state, setState] = useState({ phase: 'loading', rows: [], query: null })
+  useEffect(() => {
+    if (!on) return
+    let live = true
+    const show = rows => { if (live) setState({ phase: 'ready', rows, query }) }
+    const timer = setTimeout(() => call('conversations/search', { query, limit: query ? FOUND_TALKS : RECENT_TALKS, ...(except ? { except } : {}) }).then(({ conversations }) => show(conversations), () => show([])), query ? SEARCH_MS : 0)
+    return () => { live = false; clearTimeout(timer) }
+  }, [on, query, except])
+  // Recent ones never stand for what is searched for, nor the other way round.
+  const fits = state.query !== null && Boolean(state.query) === Boolean(query)
+  return { phase: state.query === query ? state.phase : 'loading', rows: fits ? state.rows : [] }
+}
+
+const ROW_ICONS = { conversation: ConversationIcon, attach: AttachmentIcon, folder: FolderIcon, 'folder-add': FolderAddIcon, file: FileIcon, plan: PlanIcon }
 
 // The panel shared by `/`, `@` and the +: Cindy's glass card with one
 // highlight gliding between rows (menu-highlight.js), labelled groups and a
@@ -656,8 +687,9 @@ function SuggestPanel({ label, groups, empty, search = null, keyboardSource = nu
 // files from this computer, or leaves to link a project (`onLinkProject`, a
 // partner's chat only) or to pick from the cloud library (`onPickAsset`, the
 // canvas home only) or turns plan mode on or off (`plan`, a task only), and takes the `@` away; closing it
-// without a choice leaves the `@` as written.
-export function AddPicker({ call, chatId, busy, request, onInsert, onRemoveMention, onClose, onAttach, onLinkProject, onPickAsset, plan, onPlan }) {
+// without a choice leaves the `@` as written. Where another conversation may go along with the message (`onRefer`),
+// they are found here too, by title and by what was said. Without a `chatId` (a group) there are no folders.
+export function AddPicker({ call, chatId, busy, request, onInsert, onRemoveMention, onClose, onAttach, onLinkProject, onPickAsset, onRefer, except = chatId, plan, onPlan }) {
   const container = useContext(PortalContainer)
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -670,8 +702,9 @@ export function AddPicker({ call, chatId, busy, request, onInsert, onRemoveMenti
   }, [request?.id])
   const sources = useSources(call, chatId, open ? 'reference' : null)
   const search = query.trim().toLowerCase()
+  const conversations = useConversations(call, { on: open && Boolean(onRefer), query: search, except })
   const source = search ? sources.files : sources.folders
-  const groups = referenceGroups(search, { files: sources.files?.rows ?? [], folders: sources.folders?.rows ?? [], linkable: Boolean(onLinkProject), assets: Boolean(onPickAsset), plan }).filter(group => group.items.length > 0)
+  const groups = referenceGroups(search, { files: sources.files?.rows ?? [], folders: sources.folders?.rows ?? [], conversations: onRefer ? conversations.rows : [], linkable: Boolean(onLinkProject), assets: Boolean(onPickAsset), plan }).filter(group => group.items.length > 0)
 
   function change(next, details) {
     setOpen(next && !busy)
@@ -692,6 +725,7 @@ export function AddPicker({ call, chatId, busy, request, onInsert, onRemoveMenti
     else {
       if (mention) onRemoveMention(mention)
       if (item.kind === 'attach') onAttach()
+      else if (item.kind === 'conversation') onRefer(item.conversation)
       else if (item.kind === 'asset') onPickAsset()
       else if (item.kind === 'plan') onPlan(!plan.on)
       else onLinkProject()
@@ -713,10 +747,10 @@ export function AddPicker({ call, chatId, busy, request, onInsert, onRemoveMenti
       h(SuggestPanel, {
         label: '添加',
         groups,
-        empty: emptyText(REFERENCE_EMPTY, source, search),
+        empty: onRefer ? emptyText(REFER_EMPTY, conversations, search) : emptyText(REFERENCE_EMPTY, source, search),
         search: h('label', { className: 'pc-suggest-search' },
           h(SearchIcon),
-          h(Autocomplete.Input, { className: 'pc-suggest-field', placeholder: '输入关键字搜索文件', 'aria-label': '搜索文件', autoFocus: true })),
+          h(Autocomplete.Input, { className: 'pc-suggest-field', placeholder: onRefer ? chatId ? '搜索对话和文件' : '搜索对话' : '输入关键字搜索文件', 'aria-label': onRefer ? '搜索对话和文件' : '搜索文件', autoFocus: true })),
         onChoose: choose,
       }))))
 }

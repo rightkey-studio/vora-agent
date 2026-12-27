@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { conversationLink } from '../conversations/link.js'
 import { PartnerError } from '../partners/errors.js'
 import { failureOf } from './failure.js'
 import { buildHandoff } from './handoff.js'
@@ -29,7 +30,7 @@ const SILENCE_MS = 90_000
 const OFF_MS = 10 * 60_000
 const DIRECTORY = 'quick'
 // What it may use of the partner's own tools: reading and keeping its memory, its history, its own profile.
-const OWN_TOOLS = /^(memory_|history_|self_profile$)/
+const OWN_TOOLS = /^(memory_|history_|conversation_read$|self_profile$)/
 const TEXT_MAX = 200
 const RESULT_MAX = 3000
 const RECENT_STEPS = 4
@@ -48,7 +49,7 @@ const clip = (text, max) => cut(text.replace(/\s+/g, ' ').trim(), max)
 const ends = (text, max) => { const chars = [...text]; return chars.length > max ? `${chars.slice(0, max / 3).join('')}\n…\n${chars.slice(-max * 2 / 3).join('')}` : text }
 
 function attachmentsText({ images, files }) {
-  return [images?.length ? `（${images.length} 张图片）` : '', files?.length ? `（文件：${files.map(file => file.name || '未命名').join('、')}）` : ''].filter(Boolean).join('')
+  return [images?.length ? `（${images.length} 张图片）` : '', files?.length ? `（文件：${files.map(file => (file.conversation ? `对话「${file.conversation.title}」，链接 ${conversationLink(file.conversation.id)}` : file.name || '未命名')).join('、')}）` : ''].filter(Boolean).join('')
 }
 
 /** A message in one text: what it brings by name, then its words. */
@@ -291,7 +292,7 @@ export class QuickLane {
     const seen = pictures.length > 0 && engine.capabilities.imageInput
     const attachments = seen ? conductor.chat(partnerId).attachments() : null
     const images = seen ? await this.handle.stageImages(pictures.map(image => ({ mediaType: image.mediaType, data: attachments.read(image), ...(image.name ? { name: image.name } : {}) }))) : []
-    const lead = [this.status(sessionId), attachmentsText({ images: seen ? [] : pictures, files: contents.flatMap(content => content.files ?? []) }) && '（用户带来的图片或文件你在这里打不开，要看内容就用 start_work）'].filter(Boolean).join('\n\n')
+    const lead = [this.status(sessionId), attachmentsText({ images: seen ? [] : pictures, files: contents.flatMap(content => content.files ?? []).filter(file => !file.conversation) }) && '（用户带来的图片或文件你在这里打不开，要看内容就用 start_work）'].filter(Boolean).join('\n\n')
     const words = contents.map(content => [attachmentsText(content), conductor.words(content)].filter(Boolean).join('\n')).join('\n\n')
     const text = [lead, words].filter(Boolean).join('\n\n')
     const { timeZone } = batch.at(-1)

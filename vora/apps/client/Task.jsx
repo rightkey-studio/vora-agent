@@ -22,6 +22,7 @@ import { PartnerSide, QuestionCard, QueuePanel, StoredImage } from './conversati
 import { Branch } from './conversation/Branch.jsx'
 import { Actions } from './conversation/Actions.jsx'
 import { VoiceButton } from './conversation/VoiceButton.jsx'
+import { copyMenu, pasteReference } from './conversation/references.jsx'
 import { TaskPanel } from './conversation/Work.jsx'
 import { Timeline } from './conversation/Timeline.jsx'
 import { PlanToken } from './conversation/Plan.jsx'
@@ -370,13 +371,15 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
   // A conversation in which a group's work is done, and the group the user came from to see it.
   const errand = Boolean(chat?.task) && chat.messages.some(row => row.content.kind === 'group-work')
   const from = group && group.chatId === (chat?.task?.id ?? chat?.partner?.id) ? group.id : null
-  const actions = <Actions bare={Boolean(preview)} {...{ view, t, run, call, disabled, notify, dialog, setDialog, onVisit }} live={live || tasks.length > 0} crew={crew && !starting && crewMenu(crew)} />
+  const actions = <Actions bare={Boolean(preview)} {...{ view, t, run, call, disabled, notify, dialog, setDialog, onVisit }} live={live || tasks.length > 0} crew={crew && !starting && crewMenu(crew)}
+    copy={chat?.task && copyMenu({ id, folder: chat.task.project?.folders?.[0]?.path, t: strings[lang].references, notify })} />
   // Everything about whom the user talks with, behind one button.
   const partnerMenu = talk && <Menu align="end" trigger={<Button id={own('partner-menu')} aria-label={t.more} size="icon" variant="ghost" disabled={disabled}><Icon name="more" size={18} /></Button>} items={[
     ...(permissions?.options.length > 1 ? [{ label: t.permission, note: permissions.options.find(mode => mode.id === permissions.current)?.name, disabled: permissions.busy, items: permissions.options.map(mode => {
       const Mark = PERMISSION_ICONS[mode.id]
       return { label: mode.name, icon: Mark && <Mark />, checked: mode.id === permissions.current, onSelect: () => { if (mode.id !== permissions.current) permissions.choose(mode.id) } }
     }) }] : []),
+    copyMenu({ id, t: strings[lang].references, notify }),
     { id: own('partner-settings'), label: t.manage, onSelect: () => setDialog({ action: 'manage', partnerId: id }) },
     { separator: true },
     { label: t.clearChat, danger: true, disabled: !chat.messages.length && !chat.queue.inputs.length, onSelect: () => setDialog({ action: 'clear' }) },
@@ -517,13 +520,18 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
               if (!event.ctrlKey && !event.metaKey) event.stopPropagation()
             }}
             onChange={value => commands.current.type(value)}
-            onPaste={event => { if (event.clipboardData.files.length) { event.preventDefault(); run('attach', [...event.clipboardData.files]) } }}
+            onPaste={event => {
+              if (event.clipboardData.files.length) { event.preventDefault(); run('attach', [...event.clipboardData.files]); return }
+              const { selectionStart: start, selectionEnd: end } = event.currentTarget
+              pasteReference(event, { chatId: id, refer: commands.current.refer, insert: words => insert(words, { start, end }), notify, t: strings[lang].references })
+            }}
             sendId={own(stop ? 'stop' : 'send')} sendLabel={stop ? t.stop : edit?.phase === 'editing' ? t.save : steerFirst ? t.steer : live && !quick ? t.queue : t.send}
             sendDisabled={!stop && (unknown || empty || (!edit && (paused || engineOff || modelMissing)))}
             onSend={send} expandLabel={t.expand} shrinkLabel={t.shrink}
             attachments={<>{quote && talk && <Quoted text={quote.text || t.image} label={t.remove} disabled={locked} onRemove={() => modify({ quote: null })} />}<Attachments {...{ t, files, images }} busy={locked} onChange={modify} draw={image => <StoredImage store={store} chatId={id} image={image} />} /></>}
             leading={<AddPicker key={[id, worker?.id].join(':')} call={call} chatId={id} busy={locked} request={mention}
               onInsert={insert} onRemoveMention={target => insert('', target)} onClose={() => input.current?.focus()}
+              onRefer={conversation => { commands.current.refer(conversation); input.current?.focus() }}
               onAttach={() => fileInput.current.click()} plan={chat?.plan} onPlan={on => { run('plan', on); input.current?.focus() }}
               onLinkProject={chat?.partner && (() => setDialog({ action: 'manage', partnerId: id, page: 'environment' }))} />}>
             {!talk && modelControls}

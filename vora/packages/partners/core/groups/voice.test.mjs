@@ -56,7 +56,7 @@ test('a partner speaks through a session of its own: talk only, its identity and
   assert.equal(spec.chatOnly, true)
   assert.equal(spec.sessionId, `group:${group.id}:${lin}`)
   assert.equal(spec.route.reasoningEffort, 'low')
-  assert.deepEqual(spec.tools().map(tool => tool.name).sort(), ['continue_work', 'memory_delete', 'memory_list', 'memory_read', 'memory_search', 'memory_write', 'start_work', 'stay_silent'])
+  assert.deepEqual(spec.tools().map(tool => tool.name).sort(), ['continue_work', 'conversation_read', 'memory_delete', 'memory_list', 'memory_read', 'memory_search', 'memory_write', 'start_work', 'stay_silent'])
   const { persona, memory, mainRules } = spec.prompt()
   assert.match(persona, /我是林一/)
   assert.match(memory, /memory-index/)

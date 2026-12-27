@@ -6,6 +6,7 @@
 - [Knowledge](Knowledge/README.md)：全局架构、工程规范与已验证的开发知识。
 - [dsh-plugin](dsh-plugin/README.md)：单插件说明、使用入口与验收边界。
 - [群聊设计方案](group-chat/README.md)：群聊怎么运作、为什么这样定，不懂技术也能看。
+- [把一段对话交给别人接着用](conversation-share/README.md)：复制链接和 Markdown、用 `@` 引用以前的对话。
 - [伙伴聊天](partner-chat/README.md)：私聊和群聊像和真人聊天，气泡、输入框、发送动效与发送的保证。
 - [发行](distribution.md)：仓库结构、换品牌边界、版本、更新日志与更新发布。
 - [发布](release.md)：定版本、由 GitHub Actions 打包发布、本机验收的执行手册。

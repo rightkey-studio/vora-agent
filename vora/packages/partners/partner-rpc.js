@@ -12,10 +12,12 @@ import { fields, flag, page, text, texts } from './rpc-fields.js'
 // task's (conductor.js): the endpoints of the conversation and of what its
 // composer reads and changes name it by `chatId`; those of a partner's
 // profile, memory and roster by `partnerId`; `tasks/*` list, start, hand over,
-// rename and delete tasks; `groups/*` are in group-rpc.js, `board/*` in board-rpc.js.
+// rename and delete tasks; `conversations/*` find and hand on conversations of any
+// kind; `groups/*` are in group-rpc.js, `board/*` in board-rpc.js.
 const PAGE_SIZE = 200
 const CHAT_ENDPOINTS = ['partners/list', 'partners/chat', 'partners/events', 'partners/send', 'partners/warm', 'partners/interrupt', 'partners/clear', 'partners/work/stop', 'partners/queue/hold', 'partners/queue/release', 'partners/queue/edit', 'partners/queue/remove', 'partners/queue/resume', 'partners/queue/steer', 'partners/respond', 'partners/group-request/answer', 'partners/attachment', 'partners/suggestion', 'partners/context', 'partners/compact', 'partners/continue', 'partners/plan/set', 'partners/plan/start']
 const TASK_ENDPOINTS = ['tasks/list', 'tasks/draft', 'tasks/assign', 'tasks/rename', 'tasks/archive', 'tasks/delete']
+const CONVERSATION_ENDPOINTS = ['conversations/search', 'conversations/get', 'conversations/markdown']
 const PROJECT_ENDPOINTS = ['projects/list', 'projects/create', 'projects/update', 'projects/delete']
 // The official programs the user installs (program-access.js), by engine ID.
 const PROGRAMS = ['antigravity', 'opencode']
@@ -26,7 +28,7 @@ const SETTINGS_ENDPOINTS = ['partners/create', 'partners/profile', 'partners/pro
   'partners/history/search', 'partners/folder', 'partners/folder/open',
   'partners/engines', 'partners/engines/codex/disconnect', 'partners/engines/codex/restore', 'partners/engines/codex/open-app', 'partners/engines/codex/own-config', ...PROGRAMS.flatMap(id => ['', '/start', '/cancel', '/disconnect', '/restore', '/own-config'].map(path => `partners/engines/${id}${path}`)), ...PI_ENDPOINTS,
   'partners/pause', 'partners/hide', 'partners/pin', 'partners/delete']
-const ENDPOINTS = new Set([...CHAT_ENDPOINTS, ...TASK_ENDPOINTS, ...PROJECT_ENDPOINTS, ...SETTINGS_ENDPOINTS])
+const ENDPOINTS = new Set([...CHAT_ENDPOINTS, ...TASK_ENDPOINTS, ...CONVERSATION_ENDPOINTS, ...PROJECT_ENDPOINTS, ...SETTINGS_ENDPOINTS])
 
 export const isPartnerEndpoint = endpoint => ENDPOINTS.has(endpoint) || GROUP_ENDPOINTS.includes(endpoint) || BOARD_ENDPOINTS.includes(endpoint)
 
@@ -46,6 +48,7 @@ function preview(message) {
 }
 
 export function createPartnerRpc({ registry, conductor, feed, settings, suggestions, engines, groups = null }) {
+  const { conversations } = conductor
   // What a chat waits for from the user, a request to open a group included.
   const waitingFor = chatId => conductor.waitingFor(chatId) ?? (groups?.opening.requestsOf(chatId).length ? 'approval' : null)
 
@@ -346,6 +349,15 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       const { sessionId, archived } = taskOf('tasks/archive', payload, ['archived'])
       return taskSummary(registry.setTaskArchived(text(sessionId, 'sessionId '), flag(archived, 'archived ')))
     },
+    'conversations/search': payload => {
+      const { query, except, limit } = fields('conversations/search', payload, [], ['query', 'except', 'limit'])
+      if (limit !== undefined) page(limit, undefined, 50)
+      return { conversations: conversations.search({ query, except, limit }) }
+    },
+    // What a link leads to.
+    'conversations/get': payload => ({ conversation: conversations.get(chatOf('conversations/get', payload).chatId) }),
+    // For the clipboard: it may go to somebody else, so it names no folder of this computer.
+    'conversations/markdown': payload => conversations.markdown(chatOf('conversations/markdown', payload).chatId),
     // Its live engine session ends first; each engine keeps its own copy of the native session.
     'tasks/delete': async payload => {
       const { sessionId } = taskOf('tasks/delete', payload)
@@ -525,7 +537,7 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     },
   }
 
-  if (groups) Object.assign(handlers, groupHandlers({ groups, settings }), boardHandlers({ board: groups.board }))
+  if (groups) Object.assign(handlers, groupHandlers({ groups, settings, conversations }), boardHandlers({ board: groups.board }))
 
   return async (endpoint, payload, signal) => handlers[endpoint](payload, signal)
 }

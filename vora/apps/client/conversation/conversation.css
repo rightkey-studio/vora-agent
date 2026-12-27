@@ -278,6 +278,11 @@ button:is(.pc-work-head,.pc-step-head):hover{color:var(--pc-t1)}
 .pc-attachments .pc-thumb{width:56px;height:56px}
 .pc-attachments+.pc-composer-field{--field-top:10px}
 .pc-user .pc-files{justify-content:flex-end}
+/* A conversation a message brought along, and one linked to within words. */
+.pc-reference{max-width:260px}
+.pc-reference>svg{flex:none}
+.pc-reference>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc-conversation-link>svg{display:inline-block;margin-right:3px;vertical-align:-2px}
 
 .pc-button{position:relative;display:inline-flex;flex:none;align-items:center;justify-content:center;gap:8px;height:36px;padding:0 12px;border:1px solid transparent;border-radius:var(--pc-radius-action);background:transparent;color:var(--pc-t1);font-size:var(--vora-text);font-weight:500;line-height:1.5;white-space:nowrap;transition:background-color var(--pc-fast) var(--pc-ease-out),color var(--pc-fast) var(--pc-ease-out)}
 .pc-button[data-variant="primary"]{background:var(--pc-primary);color:var(--pc-on-primary)}

@@ -22,7 +22,7 @@ import { systemClock } from './limiter.js'
 
 const DIRECTORY = 'group'
 // Its history tools would bring the partner's own chat into the group.
-const OWN_TOOLS = /^(memory_|self_profile$)/
+const OWN_TOOLS = /^(memory_|conversation_read$|self_profile$)/
 const NONE = Object.freeze({ enabled: [], disabled: [] })
 const NOBODY = Object.freeze({ userTask: false, todo: false })
 const RESULT_MAX = 3000
@@ -234,7 +234,7 @@ class VoiceSession {
     const images = pictures.length && engine.capabilities.imageInput
       ? await this.handle.stageImages(pictures.map(image => ({ mediaType: image.mediaType, data: attachments.read(image), ...(image.name ? { name: image.name } : {}) }))) : []
     this.assertCurrent(turn)
-    const closed = [pictures.length > images.length ? '图片' : '', brought('files').length ? '文件' : ''].filter(Boolean).join('和')
+    const closed = [pictures.length > images.length ? '图片' : '', brought('files').some(file => !file.conversation) ? '文件' : ''].filter(Boolean).join('和')
     const text = [speakText(request, unseen), closed && `（消息里的${closed}你在这里打不开，要看内容就用 start_work。）`].filter(Boolean).join('\n\n')
     const inputs = request.inputs.length ? request.inputs.map(({ text: words, grants, source }) => ({ text: words, grants, source })) : [{ text, grants: NOBODY, source: { kind: 'host' } }]
     return { clientId: randomUUID(), text, inputs, timeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone, ...(images.length ? { staged: { images, files: [] } } : {}) }
@@ -281,7 +281,7 @@ class VoiceSession {
   tools() {
     const { conductor } = this.voices
     const { registry } = conductor
-    const own = partnerTools(registry, this.partnerId, () => conductor.refresh(this.partnerId), conductor.settings).filter(({ name }) => OWN_TOOLS.test(name)).map(userOnly)
+    const own = partnerTools(registry, this.partnerId, () => conductor.refresh(this.partnerId), conductor.settings, conductor.conversations).filter(({ name }) => OWN_TOOLS.test(name)).map(userOnly)
     const answering = () => {
       const { turn } = this
       if (!turn) throw new PartnerError('no-turn', '现在没有要处理的消息')

@@ -83,13 +83,15 @@ const data = value => typeof value === 'string' && value.length <= 32 * 1024 * 1
 const mediaType = value => ['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(value)
 const attachmentId = value => typeof value === 'string' && /^[0-9a-f]{64}$/u.test(value)
 const storedImage = shape({ id: attachmentId, mediaType }, { name })
-const storedFile = shape({ id: attachmentId, name })
+// A file kept as the record of a conversation says which; a conversation chosen for a message is only named (partners/core/conversations).
+const storedFile = shape({ id: attachmentId, name }, { conversation: shape({ id, title: text }) })
+const newConversation = shape({ conversation: id })
 const newImage = shape({ data, mediaType }, { name })
 const newFile = shape({ data, name }, { mediaType: id })
 const content = {
   text: value => text(value) && value.length <= 100_000,
   images: list(item => storedImage(item) || newImage(item), 4),
-  files: list(item => storedFile(item) || newFile(item), 10),
+  files: list(item => storedFile(item) || newFile(item) || newConversation(item), 10),
   quote: value => value === null || shape({ messageId: id })(value),
 }
 const message = (required, extra) => {
@@ -291,6 +293,9 @@ const validators = {
     archived: booleanFlag,
   }),
   'projects/delete': shape({ projectId: id }),
+  'conversations/search': shape({}, { query: text, except: id, limit: value => positive(value) && value <= 50 }),
+  'conversations/get': shape(chat),
+  'conversations/markdown': shape(chat),
   'tasks/list': shape({}, { archived: booleanFlag }),
   'tasks/draft': shape({}, { projectId: value => value === null || id(value), engine }),
   'tasks/assign': shape({ sessionId: id, partnerId: value => value === null || id(value) }),

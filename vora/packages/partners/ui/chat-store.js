@@ -14,6 +14,8 @@
 //   detached  the input left the queue (sent or deleted) while the draft held
 //             changes; the draft can go as a new message or be discarded
 //   sending   a detached draft is on its way as a new message
+import { sentReference } from '../core/conversations/link.js'
+
 const RETRY_MS = 2000
 const EMPTY_QUEUE = Object.freeze({ paused: false, inputs: [] })
 const IDLE_STREAM = Object.freeze({ text: '', reasoning: '' })
@@ -42,7 +44,7 @@ function payloadOf(draft) {
   return {
     text: draft.text,
     images: draft.images.map(image => (image.kind === 'new' ? { data: image.data, mediaType: image.mediaType, name: image.name } : { id: image.id, mediaType: image.mediaType, name: image.name })),
-    files: draft.files.map(file => (file.kind === 'new' ? { data: file.data, name: file.name } : { id: file.id, name: file.name })),
+    files: draft.files.map(file => (file.conversation ? sentReference(file) : file.kind === 'new' ? { data: file.data, name: file.name } : { id: file.id, name: file.name })),
     quote: draft.quote ? { messageId: draft.quote.messageId } : null,
   }
 }

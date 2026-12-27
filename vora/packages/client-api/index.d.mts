@@ -30,9 +30,10 @@ type Media = 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif'
 type Message = {
   text?: string
   images?: ({ mediaType: Media; name?: string } & ({ data: string } | { id: string }))[]
-  files?: ({ name: string } & ({ data: string; mediaType?: string } | { id: string }))[]
+  files?: (({ name: string } & ({ data: string; mediaType?: string } | { id: string; conversation?: { id: string; title: string } })) | { conversation: string })[]
   quote?: { messageId: string } | null
 }
+type Conversation = { id: string; kind: 'partner' | 'task' | 'group'; title: string; project: string | null; partner: { id: string; name: string; avatar: string } | null; archived: boolean; updatedAt: number }
 type Answer = { decision: 'allow' | 'reject' } | { answers: { id: string; selected?: string[]; custom?: string }[] }
 type Draft = Chat & { text: string; revision: number }
 type Task = { id: string; kind: 'dialogue' | 'project'; title: string; project: null | { name: string; path: string } }
@@ -259,6 +260,9 @@ export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCall
   'projects/create': [{ name: string; folders?: string[]; partners?: string[] }, Detail]
   'projects/update': [{ projectId: string; name?: string; folders?: string[]; partners?: string[]; pinned?: boolean; archived?: boolean }, Detail]
   'projects/delete': [{ projectId: string }, Empty]
+  'conversations/search': [{ query?: string; except?: string; limit?: number }, { conversations: (Conversation & { excerpt: string | null })[] }]
+  'conversations/get': [Chat, { conversation: Conversation }]
+  'conversations/markdown': [Chat, { title: string; markdown: string }]
   'tasks/list': [{ archived?: boolean }, Detail]
   'tasks/draft': [{ projectId?: string | null; engine?: Engine }, Task]
   'tasks/rename': [{ sessionId: string; title: string }, Task]

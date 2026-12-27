@@ -4,11 +4,12 @@
  * by the time it arrives. Tried again it is the same message, by its `clientId`, so it is never there twice.
  */
 import { ApiError } from '../../../packages/client-api/index.mjs'
+import { sentReference } from '../../../packages/partners/core/conversations/link.js'
 
 /** Codes that say a message was not taken. After any other failure the Host is asked what became of it. */
 export const REFUSED = new Set(['invalid-argument', 'access-denied', 'unsupported-operation', 'not-found', 'invalid-input', 'invalid-attachment', 'partner-unavailable', 'model-unavailable'])
 
-export const withoutMeta = file => ({ name: file.name, ...(file.id ? { id: file.id } : { data: file.data }), ...(file.mediaType ? { mediaType: file.mediaType } : {}) })
+export const withoutMeta = file => file.conversation ? sentReference(file) : ({ name: file.name, ...(file.id ? { id: file.id } : { data: file.data }), ...(file.mediaType ? { mediaType: file.mediaType } : {}) })
 
 const boxes = new Map()
 const keyOf = id => 'outbox:' + id

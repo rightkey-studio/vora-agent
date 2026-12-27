@@ -5,7 +5,7 @@ import { Button, ClippedText, Hint, IconButton } from '../../../packages/partner
 import { engineName } from '../../../packages/partners/ui/composer-tools.js'
 import { GalleryContext, producedImages } from './files.mjs'
 import { turnFailure } from './turn-failure.mjs'
-import { AlertIcon, ApprovedIcon, CloseIcon, CopyIcon, DeleteIcon, EditIcon, FileIcon, ForwardIcon, QuestionIcon, QuoteIcon,
+import { AlertIcon, ApprovedIcon, CloseIcon, ConversationIcon, CopyIcon, DeleteIcon, EditIcon, FileIcon, ForwardIcon, QuestionIcon, QuoteIcon,
   RebuiltIcon, RejectedIcon, SteerIcon } from '../../../packages/partners/ui/icons.js'
 import { delegating, everyStep, plainText, toolState } from '../../../packages/partners/ui/timeline.js'
 import { activity, ageText, describeTool, durationText, exploreText, fileName, groupSteps, toolArguments, toolKind, workCopy, workLabel } from './work-text.mjs'
@@ -45,12 +45,12 @@ function StoredImage({ store, chatId, image }) {
 
 const sizeText = bytes => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`)
 
-// Files other than images, by name and size; the partner reads them with its tools.
+// Files other than images, by name and size, and conversations by their title; the partner reads them with its tools.
 function Files({ files, onRemove = null, busy = false }) {
   if (!files?.length) return null
   return h('ul', { className: 'pc-files' }, files.map(file => h('li', { key: file.key ?? file.id, className: 'pc-file' },
-    h(FileIcon), h('span', { className: 'pc-file-name' }, file.name || '文件'), h('span', { className: 'pc-file-size' }, sizeText(file.bytes ?? file.size ?? 0)),
-    onRemove ? h(IconButton, { label: `移除${file.name || '文件'}`, className: 'pc-file-remove', 'aria-disabled': busy ? 'true' : undefined, onClick: () => { if (!busy) onRemove(file) } }, h(CloseIcon)) : null)))
+    h(file.conversation ? ConversationIcon : FileIcon), h('span', { className: 'pc-file-name' }, file.conversation?.title ?? (file.name || '文件')), file.conversation ? null : h('span', { className: 'pc-file-size' }, sizeText(file.bytes ?? file.size ?? 0)),
+    onRemove ? h(IconButton, { label: `移除${file.conversation?.title ?? (file.name || '文件')}`, className: 'pc-file-remove', 'aria-disabled': busy ? 'true' : undefined, onClick: () => { if (!busy) onRemove(file) } }, h(CloseIcon)) : null)))
 }
 
 function Images({ store, chatId, images, produced = false }) {

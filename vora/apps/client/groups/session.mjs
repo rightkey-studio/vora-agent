@@ -1,5 +1,6 @@
 /** One open group: read once, then followed by long polling. What is said here goes out through its outbox. */
 import { ApiError } from '../../../packages/client-api/index.mjs'
+import { withReference } from '../../../packages/partners/core/conversations/link.js'
 import { readAttachment, withoutMeta } from '../conversation/session.mjs'
 import { forgetOutbox, outboxOf } from '../talk/outbox.mjs'
 import { applyEvent, fromSnapshot, lacksAsking, withOlder } from './state.mjs'
@@ -211,6 +212,8 @@ export function groupSession(groupId, render) {
     request, send, say, again, drop: clientId => outbox.drop(clientId), attach, older, reach, reload, gone,
     save: text => write({ text }),
     modify: write,
+    /** Another conversation goes along with the message being written. */
+    refer: conversation => write({ files: withReference(view.files, conversation) }),
     /** What `groups/update` answers, before its event does. */
     changed(group) { if (view.state) update({ state: applyEvent(view.state, { type: 'group', group }) }) },
     marked(read) { if (view.state) update({ state: applyEvent(view.state, { type: 'read', read }) }) },

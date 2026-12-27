@@ -15,6 +15,7 @@ import { Answered, Handed } from '../groups/Handed.jsx'
 import { picturesIn, presented, sameFile } from './files.mjs'
 import { Gallery, ReplyContext, ReplyFile } from './ReplyFile.jsx'
 import { MarkdownText, SentText } from './Text.jsx'
+import { Reference } from './references.jsx'
 import { TaskResult } from './Work.jsx'
 import { turnFailure } from './turn-failure.mjs'
 import { PlanCard } from './Plan.jsx'
@@ -58,7 +59,7 @@ export function SentContent({ content, canvas, store, chatId, name, onJump, t, l
     {quote && <QuoteBlock quote={quote} partnerName={name} onJump={() => onJump(quote.messageId)} />}
     <Images store={store} chatId={chatId} images={images.filter(image => !image.data)} />
     {drafted.length > 0 && <div className="pc-thumbs">{drafted.map(image => <img key={image.key} className="pc-thumb" alt={image.name} src={'data:' + image.mediaType + ';base64,' + image.data} draggable={false} />)}</div>}
-    {files.map((file, index) => file.data ? <Button key={index} size="sm" disabled>{file.name}</Button> : <Attachment key={index} {...{ file, chatId, t, notify }} />)}
+    {files.map((file, index) => file.conversation ? <Reference key={index} conversation={file.conversation} /> : file.data ? <Button key={index} size="sm" disabled>{file.name}</Button> : <Attachment key={index} {...{ file, chatId, t, notify }} />)}
     {text && <div className="pc-user-text"><SentText text={text} lang={lang} /></div>}
     {handed && <canvas.Place lang={lang} canvas={handed.canvas} />}
   </>

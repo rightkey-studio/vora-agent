@@ -14,6 +14,7 @@ import { createSupervisor } from '../host/supervisor.mjs'
 import { createWorkspace } from '../../packages/runtime-adapter/index.mjs'
 import { openSettingsDocument } from './settings-document.mjs'
 import { createBridge } from './bridge.mjs'
+import { linkedConversation } from '../../packages/partners/core/conversations/link.js'
 import { createCanvas } from './canvas/index.mjs'
 import { createInterfaceToken } from './canvas/token.mjs'
 import { voraOrigin } from '../../packages/account/config.js'
@@ -48,7 +49,7 @@ let window, supervisor, canvas, remote, workspace, bridge, tray, timeout, update
 const updateLock = createUpdateLock()
 let stopping = false
 let finished = false
-let linkPending = process.argv.some(isOpenLink)
+let linkPending = process.argv.find(isOpenLink)
 
 function resolvePaths() {
   if (testMode) {
@@ -184,10 +185,11 @@ function show() {
 
 function openLink(value) {
   if (!isOpenLink(value)) return false
-  if (!window || window.webContents.isLoadingMainFrame()) linkPending = true
+  if (!window || window.webContents.isLoadingMainFrame()) linkPending = value
   else {
     show()
-    send({ type: 'desktop.link', action: 'open' })
+    const conversation = linkedConversation(value)
+    send({ type: 'desktop.link', action: 'open', ...(conversation && { conversation }) })
   }
   return true
 }
@@ -452,8 +454,9 @@ async function start() {
     powerMonitor.on('resume', () => updates?.nudge())
   }
   if (linkPending) {
-    linkPending = false
-    openLink('vora-agent://open')
+    const link = linkPending
+    linkPending = undefined
+    openLink(link)
   }
   if (test) {
     await test.run({ window, tray, root, report, openLink, bridge, saveState, loadState, testPid: supervisor.testPid })

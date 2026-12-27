@@ -21,6 +21,7 @@ import { RailDivider } from './RailDivider.jsx'
 import { Workspace } from './workspace/Workspace.jsx'
 import { Automation } from './automation/index.jsx'
 import { ChatSearch } from './conversation/ChatSearch.jsx'
+import { copyMenu, copyRows, openLinked } from './conversation/references.jsx'
 import { PreviewWindow, Previews, dropPreview, useWindow } from './conversation/Preview.jsx'
 import { Task } from './Task.jsx'
 import { Content } from './Content.jsx'
@@ -230,6 +231,7 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
     ...(task.project ? [{ ...crewMenu({ lang, partners: rows.partners, current: task.partner, onChoose: partnerId => assignTask(task, partnerId),
       onCreate: () => manage({ chatId: task.id, createPartner: true, projectId: task.project.id }),
       linked: rows.projects.find(item => item.id === task.project.id)?.partners ?? [] }), disabled: task.running }] : []),
+    copyMenu({ id: task.id, folder: task.project?.folders?.[0]?.path, t: t.references, notify }),
     { label: t.archiveTask, onSelect: () => changeTask('archive', task) },
     { separator: true },
     { label: t.deleteTask, danger: true, onSelect: () => setTaskDialog({ action: 'delete', task }) },
@@ -302,18 +304,18 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
       {failed && <span role="alert">{t.unable}</span>}
       {!drawing && <Group id="groups" {...{ t, prefs, save }} action={<Tool id="add-group" label={t.createGroup} icon="plus" action={() => setGroupDialog(true)} />}
         strip={groups.length > 0 && <FaceStrip current={active === 'group' ? groupId : null} open={openGroup} t={t} items={groups.map(group => ({ id: group.id, name: group.name, face: <GroupFaceOf group={group} />, running: group.working > 0, wants: group.asking }))} />}>
-        <GroupRows {...{ groups, t }} current={active === 'group' ? groupId : null} open={openGroup} />
+        <GroupRows {...{ groups, t }} menu={group => copyRows({ id: group.id, t: t.references, notify })} current={active === 'group' ? groupId : null} open={openGroup} />
         {!groups.length && <p className="no-chats">{t.noGroups}</p>}
       </Group>}
       <Group id="partners" {...{ t, prefs, save }} action={<Tool id="add-partner" label={t.createPartner} icon="plus" action={() => manage({ createPartner: true })} />}
         strip={rows.partners.length > 0 && <FaceStrip current={active === 'partners' ? localStorage.activeChat : null} open={target} t={t} items={rows.partners.map(item => ({ id: item.id, name: item.name, face: <PartnerAvatar partner={item} />, running: item.running }))} />}>
         {rows.partners.map((item, index) =>
           <div key={item.id} className="partner-item">
-          <Button aria-current={active === 'partners' && localStorage.activeChat === item.id ? 'page' : undefined} id={index ? undefined : 'nav-partners'} variant="ghost" className="partner-row"
+          <ContextMenu items={[{ label: t.manage, onSelect: () => manage({ managePartner: item.id }) }, copyMenu({ id: item.id, t: t.references, notify })]}><Button aria-current={active === 'partners' && localStorage.activeChat === item.id ? 'page' : undefined} id={index ? undefined : 'nav-partners'} variant="ghost" className="partner-row"
             onClick={() => target(item.id)}>
             <PartnerAvatar partner={item} />
             <PartnerLabel item={item} t={t} />
-          </Button>
+          </Button></ContextMenu>
           <Tool label={t.manage} icon="settings" action={() => manage({ managePartner: item.id })} />
           </div>)}
         {!rows.partners.length && row('nav-partners', t.chat, 'message', active === 'partners', () => visit('partners'))}
@@ -515,6 +517,19 @@ function Shell() {
     enterGroup(id, isWork(id) ? 'out' : undefined)
     openTask()
   }
+  // A link to a conversation, from words, from a message that brought one, or from outside the app.
+  const follow = useRef(null)
+  follow.current = async id => {
+    try {
+      const { conversation } = await window.vora.request('conversations/get', { chatId: id })
+      conversation.kind === 'group' ? openGroup(id) : targetChat(id, true)
+    } catch (error) { notify(error.code === 'not-found' ? t.references.gone : t.unavailable) }
+  }
+  useEffect(() => {
+    const open = event => void follow.current(event.detail)
+    window.addEventListener('vora:open-conversation', open)
+    return () => window.removeEventListener('vora:open-conversation', open)
+  }, [])
   function update(patch) {
     setPreferences(prev => ({ ...prev, ...patch }))
     if (patch.content === false) openTask()
@@ -685,6 +700,7 @@ function Shell() {
     return window.vora.subscribe(event => {
       if (event.type === 'desktop.command' && event.command === 'settings') showSettings()
       if (event.type === 'desktop.error') notify(t.generalError)
+      if (event.type === 'desktop.link' && event.conversation) openLinked(event.conversation)
       if (event.type === 'host.error') notify(t.unavailable)
       if (event.type === 'host.status' && event.state === 'disconnected') { disconnected = true; notify(t.offline) }
       if (event.type === 'host.status' && event.state === 'ready' && disconnected) {

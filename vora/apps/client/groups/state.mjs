@@ -174,6 +174,16 @@ export function mentionAt(text, caret, members) {
   return rows.length && !rows.some(row => row.name.toLocaleLowerCase() === query && rows.length === 1) ? { start: word.index, end: caret, rows } : null
 }
 
+/**
+ * What is typed after an @ as words to find a conversation by; null once they begin with a member's name.
+ * @returns {{ start: number, end: number, query: string } | null}
+ */
+export function referAt(text, caret, members) {
+  const word = text.slice(0, caret).match(/@([^\s@]+)$/u)
+  if (!word || members.some(row => word[1].toLocaleLowerCase().startsWith(row.name.toLocaleLowerCase()))) return null
+  return { start: word.index, end: caret, query: word[1] }
+}
+
 const LATIN = '[A-Za-z0-9_]'
 /** Text in pieces, those that name a member marked, as the Host reads them: the longest name counts, a mail address names nobody. */
 export function mentionsIn(text, names) {
@@ -204,4 +214,4 @@ export function foundIn(text, term, before = 24) {
 export const plain = text => plainText(maskText(text).replace(/!?\[([^\]\n]*)\]\([^)\n]*\)/gu, '$1').replace(/^[ \t]*\|?[ \t]*:?-{3,}[ \t|:-]*$/gmu, ''))
 
 /** The names of what a message brings, where its words are missing. */
-export const namesOf = ({ content: { images = [], files = [] } }) => [...images, ...files].map(row => row.name).join('、')
+export const namesOf = ({ content: { images = [], files = [] } }) => [...images, ...files].map(row => row.conversation?.title ?? row.name).join('、')

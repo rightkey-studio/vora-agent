@@ -14,6 +14,7 @@ export const strings = {
       asks: { request: '想拉群', approval: '要你批准', question: '有事问你', plan: '计划等你看', held: '停住了', talked: '聊了很久，要不要继续', review: '做完了', interrupted: '没做完', returns: count => `退回 ${count} 次还没修好` },
       begins: title => '发出后开工：' + title, detach: '移除', plan: '今天的计划', begin: '开始', fold: '收起', whoDoes: name => `由${name}做，点击更换`, candidate: '还没定', begun: count => `已开始 ${count} 件`, notBegun: count => `${count} 件没有开工，请到看板里重试`,
     },
+    references: { copy: '复制', link: '对话链接', markdown: 'Markdown', folder: '工作目录', copyLink: '复制链接', copyMarkdown: '复制 Markdown', copied: '已复制', copyFailed: '没有复制成功', gone: '本机没有这段对话' },
     group: {
       messages: '群聊消息', search: '搜索聊天记录', settings: '群设置', workspace: '打开工作区', connecting: '正在连接', offline: '连接中断，正在恢复', failed: '操作未完成，请重试', unreadable: '群聊没有读到，正在重试',
       you: '我', older: '更早的消息', olderQuote: '更早的消息', missing: '找不到这条消息', olderFailed: '更早的消息没有读到，请重试', more: '更多操作', close: '关闭', previous: '上一个', next: '下一个', play: '播放', pause: '暂停', seek: '播放进度',
@@ -84,6 +85,7 @@ export const strings = {
       asks: { request: 'Wants to open a group', approval: 'Needs approval', question: 'Has a question', plan: 'Plan to review', held: 'On hold', talked: 'Long talk, go on?', review: 'Finished', interrupted: 'Not finished', returns: count => `Sent back ${count} times, not fixed` },
       begins: title => 'Starts when sent: ' + title, detach: 'Remove', plan: 'Plan for today', begin: 'Start', fold: 'Dismiss', whoDoes: name => `Done by ${name}, press to change`, candidate: 'Not decided', begun: count => `${count} started`, notBegun: count => `${count} did not start. Try again on the board.`,
     },
+    references: { copy: 'Copy', link: 'Chat link', markdown: 'Markdown', folder: 'Working folder', copyLink: 'Copy link', copyMarkdown: 'Copy Markdown', copied: 'Copied', copyFailed: 'Could not copy', gone: 'This chat is not on this computer' },
     group: {
       messages: 'Group messages', search: 'Search messages', settings: 'Group settings', workspace: 'Open workspace', connecting: 'Connecting', offline: 'Connection lost, reconnecting', failed: 'Something went wrong. Please try again.', unreadable: 'Could not load the group, retrying',
       you: 'Me', older: 'Earlier messages', olderQuote: 'An earlier message', missing: 'Message not found', olderFailed: 'Could not load earlier messages. Please try again.', more: 'More actions', close: 'Close', previous: 'Previous', next: 'Next', play: 'Play', pause: 'Pause', seek: 'Playback position',

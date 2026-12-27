@@ -306,7 +306,7 @@ async function runPhase(phase, root) {
       await conductor.converse(quick.id, { text: 'hx-查一下日志', clientId: 'quick-1' })
       await waitFor(() => timeline(quick.id).some(row => row.content.kind === 'work-end') && !conductor.replying(quick.id), 'the handed task')
       const [talking, working] = [true, false].map(talks => requestsOf('hx-test-快').find(record => record.toolNames.includes('start_work') === talks))
-      assert.deepEqual([...talking.toolNames].sort(), ['add_to_work', 'history_read', 'history_search', 'memory_delete', 'memory_list', 'memory_read', 'memory_search', 'memory_write', 'self_profile', 'start_work', 'stop_work'])
+      assert.deepEqual([...talking.toolNames].sort(), ['add_to_work', 'conversation_read', 'history_read', 'history_search', 'memory_delete', 'memory_list', 'memory_read', 'memory_search', 'memory_write', 'self_profile', 'start_work', 'stop_work'])
       assert.match(talking.system, /<talking-while-working>/)
       assert(!/subagent/i.test(talking.system), 'nor is it told how to use one it does not have')
       assert(working.toolNames.length > talking.toolNames.length && !working.system.includes('<talking-while-working>'))

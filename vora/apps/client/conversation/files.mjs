@@ -1,6 +1,7 @@
 /** What the addresses in an answer stand for, and which of them the answer shows in place. */
 import { createContext } from 'react'
 import { defaultUrlTransform } from 'react-markdown'
+import { conversationsIn, linkedConversation } from '../../../packages/partners/core/conversations/link.js'
 
 /**
  * Opens a picture or video of the conversation over the whole window; null outside a conversation.
@@ -10,12 +11,12 @@ import { defaultUrlTransform } from 'react-markdown'
 export const GalleryContext = createContext(null)
 
 /**
- * Keeps the addresses that name files beside the web ones; Markdown itself lets no other scheme through.
+ * Keeps the addresses that name files or conversations beside the web ones; Markdown itself lets no other scheme through.
  * @param {string} address
  * @returns {string} The address, or an empty one.
  */
 export function replyAddress(address) {
-  if (/^(?:file:|[a-z]:(?:[\\/]|%5C))/iu.test(address) || /^[^:/\\]+\.\w+:\d+(?:[:-]\d+)?$/u.test(address)) return address
+  if (linkedConversation(address) || /^(?:file:|[a-z]:(?:[\\/]|%5C))/iu.test(address) || /^[^:/\\]+\.\w+:\d+(?:[:-]\d+)?$/u.test(address)) return address
   return defaultUrlTransform(address)
 }
 
@@ -34,6 +35,19 @@ const full = path => /^(?:\/|~\/|[a-z]:\/)/iu.test(path)
 export function sameFile(one, other) {
   const [a, b] = [plain(one), plain(other)]
   return a === b || full(a) && !full(b) && a.endsWith('/' + b) || full(b) && !full(a) && b.endsWith('/' + a)
+}
+
+/** Markdown plugin. Makes a link of a conversation's address that stands in the words by itself. @returns {(tree: object) => void} */
+export function linkConversations() {
+  return function walk(node) {
+    if (node.type === 'link' || !node.children) return
+    node.children = node.children.flatMap(child => {
+      walk(child)
+      if (child.type !== 'text' || !conversationsIn(child.value).length) return [child]
+      return child.value.split(/(vora-agent:\/\/conversation\/[0-9a-f-]{36})/iu).filter(Boolean)
+        .map(value => linkedConversation(value) ? { type: 'link', url: value, children: [{ type: 'text', value }] } : { type: 'text', value })
+    })
+  }
 }
 
 const blank = node => (node.type === 'text' && !node.value.trim()) || node.tagName === 'br'

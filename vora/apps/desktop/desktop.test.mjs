@@ -28,8 +28,8 @@ function fixture(services = {}) {
 }
 
 test('Only fixed activation URLs can bring the window forward', () => {
-  for (const url of ['dsh://open', 'vora-agent://open/', 'vora-agent://open']) assert(isOpenLink(url))
-  for (const url of ['https://open', 'vora-agent://open?q=a', 'dsh://open/extra', 'vora-agent://user@open']) assert(!isOpenLink(url))
+  for (const url of ['dsh://open', 'vora-agent://open/', 'vora-agent://open', 'vora-agent://conversation/01a2b3a4-0a0c-4313-9f20-5ed010eb80e0']) assert(isOpenLink(url))
+  for (const url of ['https://open', 'vora-agent://open?q=a', 'dsh://open/extra', 'vora-agent://conversation/../x', 'dsh://conversation/01a2b3a4-0a0c-4313-9f20-5ed010eb80e0', 'vora-agent://user@open']) assert(!isOpenLink(url))
 })
 
 test('Off-screen state and oversized bounds move to the current work area', () => {

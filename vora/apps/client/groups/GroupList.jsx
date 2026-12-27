@@ -1,6 +1,6 @@
 /** The groups in the sidebar. */
 import React, { useEffect, useState } from 'react'
-import { Button } from '../../../packages/ui/index.jsx'
+import { Button, ContextMenu } from '../../../packages/ui/index.jsx'
 import { timeAgo } from '../time.mjs'
 import { GroupFaceOf } from './parts.jsx'
 import { namesOf, plain } from './state.mjs'
@@ -32,9 +32,9 @@ export function lastOf({ last }) {
 }
 
 /** @param {object} props `current` is the open group. */
-export function GroupRows({ groups, current, t, open }) {
+export function GroupRows({ groups, current, t, open, menu }) {
   return groups.map(group => <div key={group.id} className="partner-item">
-    <Button variant="ghost" className="partner-row" aria-current={current === group.id ? 'page' : undefined} onClick={() => open(group.id)}><GroupFaceOf group={group} />
+    <ContextMenu items={menu(group)}><Button variant="ghost" className="partner-row" aria-current={current === group.id ? 'page' : undefined} onClick={() => open(group.id)}><GroupFaceOf group={group} />
       <span className="partner-label"><span><span>{group.name}</span>{group.asking ? <small className="gc-wants">{t.wantsYou}</small> : group.last && <small>{timeAgo(t, group.last.createdAt)}</small>}</span>
-        <small>{lastOf(group) || t.nothingSaid}</small></span></Button></div>)
+        <small>{lastOf(group) || t.nothingSaid}</small></span></Button></ContextMenu></div>)
 }

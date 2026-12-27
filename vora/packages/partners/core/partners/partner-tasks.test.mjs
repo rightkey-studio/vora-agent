@@ -225,3 +225,28 @@ test('pausing a partner stops its project tasks too', async t => {
   await say(id, '继续')
   assert.equal(dsh.started[0].sent.length, 2)
 })
+
+test('another conversation goes along with a message as a file the engine reads, and stays through an edit', async t => {
+  const { conductor, rpc, dsh, project, say } = setup(t)
+  const first = await rpc('tasks/draft', { projectId: project.id })
+  await say(first.id, '登录页点了没反应')
+  const { conversations: [found] } = await rpc('conversations/search', { query: '登录页' })
+  assert.deepEqual([found.id, found.project], [first.id, '官网'])
+  assert.match((await rpc('conversations/markdown', { chatId: first.id })).markdown, /登录页点了没反应/)
+  const next = await rpc('tasks/draft', { projectId: project.id })
+  const staged = []
+  const start = dsh.engine.start
+  dsh.engine.start = async spec => Object.assign(await start(spec), { async stageFiles(files) { staged.push(...files); return files.map(({ name }) => ({ name })) } })
+  dsh.engine.hold = true
+  await say(next.id, '先看一眼')
+  await rpc('partners/send', { chatId: next.id, clientId: 'b', text: '看下这个会话，继续做', files: [{ conversation: first.id }] })
+  const { inputs: [waiting] } = conductor.queue(next.id)
+  assert.deepEqual(waiting.content.files[0].conversation, { id: first.id, title: first.title || '登录页点了没反应' })
+  const [{ id, name, conversation }] = waiting.content.files
+  await rpc('partners/queue/edit', { chatId: next.id, inputId: waiting.id, text: '接着做', files: [{ id, name, conversation }] })
+  assert.deepEqual(conductor.queue(next.id).inputs[0].content.files, waiting.content.files)
+  dsh.started.at(-1).finish('好')
+  await settled()
+  assert.equal(staged.length, 1)
+  assert.match(Buffer.from(staged[0].data, 'base64').toString(), /登录页点了没反应/)
+})
