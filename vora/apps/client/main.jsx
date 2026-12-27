@@ -554,9 +554,17 @@ function Shell() {
     if (id === inSight) setWorkspacePage({ action: 'chat' })
   }
   /** Vora, the default partner, is who the board's own button talks to. */
-  async function openVora() {
+  async function voraChat() {
     const { partners } = await request('partners/list', {}).catch(() => ({ partners: [] }))
-    openFromBoard((partners.find(row => row.kind === 'default') ?? partners[0])?.id ?? context.chatId)
+    return (partners.find(row => row.kind === 'default') ?? partners[0])?.id ?? context.chatId
+  }
+  async function openVora() { openFromBoard(await voraChat()) }
+  /** From the figure on the desktop: her chat takes the page, whatever was there. */
+  async function enterVora() {
+    const chatId = await voraChat()
+    setSettings(false)
+    enterGroup(null)
+    targetChat(chatId, true)
   }
   /** The conversation takes the page, with the board beside it where there is room. */
   function leaveBoard() {
@@ -684,6 +692,8 @@ function Shell() {
     let disconnected = false
     return window.vora.subscribe(event => {
       if (event.type === 'desktop.command' && event.command === 'settings') showSettings()
+      if (event.type === 'desktop.command' && event.command === 'companion') { setSettingsTab('companion'); showSettings() }
+      if (event.type === 'desktop.command' && event.command === 'vora') void enterVora()
       if (event.type === 'desktop.error') notify(t.generalError)
       if (event.type === 'host.error') notify(t.unavailable)
       if (event.type === 'host.status' && event.state === 'disconnected') { disconnected = true; notify(t.offline) }

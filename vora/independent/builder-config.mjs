@@ -226,6 +226,7 @@ export function createBuilderConfig(options) {
       'packages/account/**/*',
       'packages/remote-link/**/*',
       'packages/theme/**/*',
+      'packages/companion/**/*',
       'packages/partners/**/*',
       'packages/client-api/**/*',
       'packages/runtime-adapter/**/*',

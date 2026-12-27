@@ -1,0 +1,9 @@
+html, body { height: 100%; margin: 0; overflow: hidden; background: none; user-select: none; -webkit-user-select: none; font-family: var(--vora-font); color: var(--vora-ink); }
+.cp-anchor { position: fixed; pointer-events: none; }
+/* Glass shows nothing of the desktop through a page: the panel is solid, as her bubble is. */
+.vora-menu { background: var(--vora-elevate); backdrop-filter: none; box-shadow: 0 0 0 .5px color-mix(in srgb, #000 28%, transparent), 0 8px 28px rgb(0 0 0 / 22%); }
+.cp-menu .setting-slider { width: 132px; gap: 8px; }
+.cp-menu span.vora-item-end { padding-left: 12px; }
+.cp-outfits .vora-item { min-height: 40px; }
+/* What she wears, not her face: that is the same in every row. */
+.cp-outfits .vora-item > img { flex: none; width: 36px; height: 36px; border-radius: 8px; object-fit: cover; object-view-box: inset(46% 23% 0 23%); }

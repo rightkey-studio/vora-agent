@@ -18,10 +18,10 @@ export function messages() {
 }
 
 /**
- * @param {object} actions Native icon path, window activation and command dispatch.
- * @returns {Electron.Tray} Owned tray handle.
+ * @param {object} actions Native icon path, window activation, command dispatch and the desktop companion.
+ * @returns {Electron.Tray & { refresh: () => void }} Owned tray handle; `refresh` shows the companion's switch as it is now.
  */
-export function installMenu({ icon, show, send }) {
+export function installMenu({ icon, show, send, companion }) {
   const text = messages()
   const quit = { label: text.quit, accelerator: 'CmdOrCtrl+Q', click: () => app.quit() }
   const open = { label: text.open, click: show }
@@ -50,7 +50,10 @@ export function installMenu({ icon, show, send }) {
   if (image.isEmpty()) throw new Error('ICON_UNAVAILABLE')
   const tray = new Tray(image.resize({ width: 18, height: 18 }))
   tray.setToolTip('Vora Agent')
-  tray.setContextMenu(Menu.buildFromTemplate([open, { type: 'separator' }, quit]))
+  tray.refresh = () => tray.setContextMenu(Menu.buildFromTemplate([
+    open, { label: companion.label, type: 'checkbox', checked: companion.enabled, click: companion.toggle }, { type: 'separator' }, quit,
+  ]))
+  tray.refresh()
   tray.on('click', show)
   return tray
 }

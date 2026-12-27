@@ -7,6 +7,7 @@
 - [dsh-plugin](dsh-plugin/README.md)：单插件说明、使用入口与验收边界。
 - [群聊设计方案](group-chat/README.md)：群聊怎么运作、为什么这样定，不懂技术也能看。
 - [伙伴聊天](partner-chat/README.md)：私聊和群聊像和真人聊天，气泡、输入框、发送动效与发送的保证。
+- [桌面伙伴](desktop-companion/README.md)：桌面上的 Q 版形象，换装、配饰、头顶的气泡和分批，第一批已做。
 - [语音](voice/README.md)：实时语音、语音转文字和声纹怎么拆、从哪里触发，待确认。
 - [发行](distribution.md)：仓库结构、换品牌边界、版本、更新日志与更新发布。
 - [发布](release.md)：定版本、由 GitHub Actions 打包发布、本机验收的执行手册。

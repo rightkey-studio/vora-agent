@@ -9,7 +9,7 @@ import {
   PauseIcon, PlayIcon, Search01Icon, Settings02Icon, StopIcon, ThumbsDownIcon, ThumbsUpIcon, Tick02Icon, ArrowTurnBackwardIcon, Wrench01Icon,
   UserIcon, UserAccountIcon, PencilEdit02Icon, BrainIcon, Upload02Icon, SlidersHorizontalIcon, ComputerTerminal01Icon, Globe02Icon, CheckListIcon,
   Copy01Icon, DragDropVerticalIcon, FavouriteIcon, StarIcon, MusicNote01Icon, TextAlignLeftIcon,
-  Analytics01Icon, BookOpen01Icon, Briefcase01Icon, Bug01Icon, Idea01Icon, Megaphone01Icon, PinIcon, Rocket01Icon, Shield01Icon, ShoppingBag01Icon, SourceCodeIcon, TestTube01Icon, Video01Icon,
+  Analytics01Icon, BookOpen01Icon, Briefcase01Icon, Bug01Icon, Idea01Icon, Megaphone01Icon, PinIcon, Rocket01Icon, Shield01Icon, ShoppingBag01Icon, SmileIcon, TShirtIcon, ViewIcon, SourceCodeIcon, TestTube01Icon, Video01Icon,
   FoldersIcon, FrameIcon, GridViewIcon, LaptopIcon, Layers01Icon, LinkSquare02Icon, PictureInPictureOnIcon, SmartPhone01Icon, StackStarIcon,
 } from '@hugeicons/core-free-icons'
 
@@ -24,7 +24,7 @@ const glyphs = {
     ['path', { d: 'M18 14.5C20.1 14.5 21.5 15.9 21.5 17.75C21.5 18.75 20.8 19.5 19.75 19.5H18.5', key: 'body-behind' }],
   ].map(([tag, shape]) => [tag, { ...shape, stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round' }]),
   addCircle: AddCircleIcon, model: AiMagicIcon, archive: Archive03Icon, help: HelpCircleIcon, chat: BubbleChatIcon, folderAdd: FolderAddIcon, history: HistoryIcon, maps: MapsIcon,
-  paint: PaintBoardIcon, puzzle: PuzzleIcon, sparkles: SparklesIcon,
+  paint: PaintBoardIcon, puzzle: PuzzleIcon, smile: SmileIcon, shirt: TShirtIcon, eye: ViewIcon, sparkles: SparklesIcon,
   schedule: Clock01Icon, tasks: CheckListIcon, folder: Folder01Icon, folderOpen: FolderOpenIcon, panelLeft: PanelLeftIcon, panelRight: PanelRightIcon, settings: Settings02Icon, message: Message01Icon,
   link: Link01Icon, openOutside: LinkSquare02Icon, pip: PictureInPictureOnIcon, more: MoreHorizontalIcon, close: Cancel01Icon, expand: ArrowExpand01Icon, arrowUp: ArrowUp02Icon,
   arrowDown: ArrowDown02Icon, chevronLeft: ArrowLeft01Icon, chevronRight: ArrowRight01Icon, chevronDown: ArrowDown01Icon,

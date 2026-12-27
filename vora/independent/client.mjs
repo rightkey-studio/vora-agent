@@ -8,7 +8,7 @@ import { winAigcClientPlugin } from '../apps/client/win-aigc/build.mjs'
 import { skillMapClientPlugin } from '../apps/client/skill-map/build.mjs'
 import { build } from 'esbuild'
 import { copyFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 
 const root = resolve(import.meta.dirname, '..')
 
@@ -31,14 +31,14 @@ export function checkSource(file, source) {
 export async function buildClient(directory) {
   const result = await build({
     plugins: [appearanceClientPlugin, preferencesClientPlugin, pluginsClientPlugin, contentClientPlugin, accountClientPlugin, winAigcClientPlugin, skillMapClientPlugin].map(plugin => plugin(checkSource)),
-    absWorkingDir: root, entryPoints: { app: 'apps/client/main.jsx' }, outdir: directory ?? 'output/client',
+    absWorkingDir: root, entryPoints: { app: 'apps/client/main.jsx', companion: 'apps/client/companion/page/main.jsx', 'companion-menu': 'apps/client/companion/menu/main.jsx' }, outdir: directory ?? 'output/client',
     outExtension: { '.js': '.mjs' }, format: 'esm', bundle: true, platform: 'browser',
     jsx: 'automatic', target: 'chrome140', minify: true, metafile: true, write: false,
     assetNames: 'assets/[hash]', legalComments: 'external',
     loader: { '.woff2': 'file', '.ttf': 'file', '.svg': 'file', '.png': 'file', '.webp': 'file' },
   })
-  const html = join(root, 'apps/client/index.html')
-  checkSource('index.html', readFileSync(html, 'utf8'))
+  const pages = ['apps/client/index.html', 'apps/client/companion/page/companion.html', 'apps/client/companion/menu/companion-menu.html'].map(file => join(root, file))
+  for (const page of pages) checkSource(basename(page), readFileSync(page, 'utf8'))
   for (const path of Object.keys(result.metafile.inputs)) {
     // Each virtual source is checked by its loader after adaptation.
     if (/^vora-(appearance|preferences|plugins|account|content|win-aigc|skill-map):/.test(path)) continue
@@ -46,10 +46,11 @@ export async function buildClient(directory) {
   }
   if (!directory) return
   mkdirSync(join(directory, 'assets'), { recursive: true })
-  copyFileSync(html, join(directory, 'index.html'))
+  for (const page of pages) copyFileSync(page, join(directory, basename(page)))
   for (const file of result.outputFiles) writeFileSync(file.path, file.contents)
   copyFileSync(join(root, 'NOTICE'), join(directory, 'NOTICE'))
   cpSync(join(root, 'packages/theme/live2d/packs'), join(directory, 'live2d'), { recursive: true })
+  cpSync(join(root, 'packages/companion/art'), join(directory, 'companion'), { recursive: true })
   copyFileSync(join(root, 'packages/theme/live2d/LICENSE'), join(directory, 'live2d-studio-LICENSE.txt'))
   for (const name of ['xterm', 'addon-fit']) {
     copyFileSync(join(root, 'node_modules/@xterm', name, 'LICENSE'), join(directory, name + '-LICENSE.txt'))

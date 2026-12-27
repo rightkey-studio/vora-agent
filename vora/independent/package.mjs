@@ -50,7 +50,8 @@ const CLIENT_SOURCES = new Set([
     'model-sources', 'session-store', 'stage-art', 'stage', 'styles'].map(name => `packages/account/${name}.js`),
   'packages/theme/wallpaper.js',
   'packages/theme/live2d',
-  'packages/theme/season',
+  'packages/theme/season/scene.js',
+  ...['art', 'figure.mjs', 'follow.mjs', 'import.mjs'].map(name => 'packages/companion/' + name),
 ])
 const CONTENT_NATIVE_TARGETS = { 'mac-arm64': 'darwin-arm64', 'mac-x64': 'darwin-x64', 'win-x64': 'win32-x64' }
 
@@ -135,7 +136,7 @@ export function assembleRuntime(target, workDir) {
  * @param {string} appDir Target `app/` directory.
  */
 export function copyAppSources(appDir) {
-  for (const rel of ['apps/desktop', 'apps/host', 'packages/account', 'packages/remote-link', 'packages/theme', 'packages/client-api', 'packages/runtime-adapter', 'packages/migration']) {
+  for (const rel of ['apps/desktop', 'apps/host', 'packages/account', 'packages/remote-link', 'packages/theme', 'packages/companion', 'packages/client-api', 'packages/runtime-adapter', 'packages/migration']) {
     cpSync(join(VORA_ROOT, rel), join(appDir, rel), {
       recursive: true,
       filter: file => !isExcludedAppFile(basename(file)) && !CLIENT_SOURCES.has(relative(VORA_ROOT, file).split(sep).join('/')),

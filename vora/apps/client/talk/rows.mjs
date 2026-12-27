@@ -62,7 +62,7 @@ export function bubblesOf(text) {
 
 const ICONS = { run: 'terminal', read: 'folder', search: 'search', web: 'globe', open: 'globe', write: 'edit', edit: 'edit', skill: 'book', delegate: 'group', image: 'paint', use: 'tool' }
 /** @returns {{ icon: string, label: string } | null} The tool at work, for the small sign before "typing". */
-function toolAtWork(work, lang) {
+export function toolAtWork(work, lang) {
   const step = everyStep(work.flatMap(item => item.steps ?? [])).findLast(row => row.kind === 'tool' && toolState(row) === 'running')
   if (!step) return null
   const { verb, target } = describeTool(step, true, lang)

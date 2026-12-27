@@ -1,0 +1,6 @@
+.companion-outfits { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 4px 0 12px; }
+.companion-outfits > button { display: grid; justify-items: center; gap: 8px; min-width: 0; padding: 12px 8px 10px; border: 1px solid var(--vora-line); border-radius: var(--vora-radius-card); background: none; color: var(--vora-muted); font: inherit; cursor: pointer; transition: border-color var(--vora-duration-feedback), color var(--vora-duration-feedback), background-color var(--vora-duration-feedback); }
+.companion-outfits > button:hover { border-color: var(--vora-line-strong); color: var(--vora-ink); }
+.companion-outfits > button[data-state="on"] { border-color: var(--vora-ink); background: var(--vora-hover); color: var(--vora-ink); }
+.companion-outfits > button:focus-visible { outline: 2px solid var(--vora-ink); outline-offset: 2px; }
+.companion-outfits img { width: 96px; max-width: 100%; aspect-ratio: 1; object-fit: contain; }

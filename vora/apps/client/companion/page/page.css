@@ -1,0 +1,51 @@
+/* The window is clear: only she and her bubble are drawn. `--figure` is the height of a frame, `--head` how far down in it her head begins. */
+html, body { height: 100%; margin: 0; overflow: hidden; background: none; user-select: none; -webkit-user-select: none; }
+body { position: relative; }
+#figure { position: absolute; left: 50%; bottom: 0; height: var(--figure); aspect-ratio: 8 / 13; transform: translateX(-50%); }
+[data-under="figure"] body { cursor: grab; }
+[data-under="bubble"] body { cursor: pointer; }
+[data-dragged] body { cursor: grabbing; }
+
+.cp-bubble { --room: 256px; position: absolute; left: 50%; bottom: calc(var(--figure) - var(--head) + 14px); width: max-content; max-width: var(--room); transform: translateX(-50%);
+  filter: drop-shadow(0 0 .5px color-mix(in srgb, #000 28%, transparent)) drop-shadow(0 4px 10px rgb(0 0 0 / 16%)); transform-origin: 50% calc(100% + 12px); animation: cp-in var(--vora-pop-in); }
+.cp-bubble[data-leaving] { animation: cp-out var(--vora-pop-out) both; }
+.cp-words { overflow: hidden; padding: 10px 14px; border-radius: var(--vora-radius-card); background: var(--vora-elevate); color: var(--vora-ink); font: 13px / 1.5 var(--vora-font); }
+.cp-words p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 4; margin: 0; overflow-wrap: anywhere; text-wrap: pretty; animation: cp-text var(--vora-duration-feedback); }
+.cp-words .cp-doing { display: flex; align-items: center; gap: 6px; min-height: 1.5em; color: var(--vora-muted); }
+.cp-doing > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-doing > svg { flex: none; }
+.cp-doing b { flex: none; display: flex; gap: 4px; }
+.cp-doing b i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; animation: cp-dot 1.2s infinite both; }
+.cp-doing b i:nth-child(2) { animation-delay: .16s; }
+.cp-doing b i:nth-child(3) { animation-delay: .32s; }
+
+/* Words come to a point at her head; a thought drifts up from it. */
+.cp-tail { position: absolute; top: 100%; left: 50%; }
+.cp-tail i { position: absolute; background: var(--vora-elevate); }
+.cp-bubble:not([data-kind="thinking"]) .cp-tail i:first-child { left: -6px; top: -7px; width: 12px; height: 12px; border-radius: 0 0 3px; transform: rotate(45deg); }
+.cp-bubble[data-kind="thinking"] .cp-tail i { border-radius: 50%; }
+.cp-bubble[data-kind="thinking"] .cp-tail i:first-child { left: -6px; top: 2px; width: 7px; height: 7px; }
+.cp-bubble[data-kind="thinking"] .cp-tail i:last-child { left: 1px; top: 9px; width: 4px; height: 4px; }
+
+/* Near the top of the screen there is no room over her head: the bubble stands beside it. */
+[data-side="left"] .cp-bubble, [data-side="right"] .cp-bubble { bottom: auto; top: calc(100% - var(--figure) + var(--head) + 8px); }
+[data-side="left"] .cp-bubble { left: auto; right: calc(50% + var(--figure) * .24); transform: none; transform-origin: 100% 24px; }
+[data-side="right"] .cp-bubble { left: calc(50% + var(--figure) * .24); transform: none; transform-origin: 0 24px; }
+[data-side="left"] .cp-bubble .cp-tail { top: 24px; left: 100%; }
+[data-side="right"] .cp-bubble .cp-tail { top: 24px; left: 0; }
+[data-side="left"] .cp-bubble:not([data-kind="thinking"]) .cp-tail i:first-child { left: -7px; top: -6px; }
+[data-side="right"] .cp-bubble:not([data-kind="thinking"]) .cp-tail i:first-child { left: -5px; top: -6px; }
+[data-side="left"] .cp-bubble[data-kind="thinking"] .cp-tail i:first-child { left: 2px; top: -6px; }
+[data-side="left"] .cp-bubble[data-kind="thinking"] .cp-tail i:last-child { left: 10px; top: 0; }
+[data-side="right"] .cp-bubble[data-kind="thinking"] .cp-tail i:first-child { left: -9px; top: -6px; }
+[data-side="right"] .cp-bubble[data-kind="thinking"] .cp-tail i:last-child { left: -14px; top: 0; }
+
+@keyframes cp-in { from { opacity: 0; scale: .9; } }
+@keyframes cp-out { to { opacity: 0; scale: .95; } }
+@keyframes cp-text { from { opacity: 0; } }
+@keyframes cp-dot { 0%, 60%, 100% { opacity: .3; } 30% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .cp-doing b i { animation: none; opacity: .6; }
+  @keyframes cp-in { from { opacity: 0; } }
+  @keyframes cp-out { to { opacity: 0; } }
+}
