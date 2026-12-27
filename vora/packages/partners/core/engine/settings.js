@@ -158,6 +158,7 @@ export class PartnerSettings {
       const { current } = await this.defaultModel()
       return { route: current, catalog: await this.catalog(current?.engine) }
     }
+    await this.conductor.settleStart(chatId)
     const view = this.routeView(chatId)
     const engine = this.conductor.engines.get(view.route.engine)
     const [catalog, workModes, permissionModes] = await Promise.all([this.catalog(view.route.engine), engine ? engine.workModes() : [], this.permissionModes(view.route)])
@@ -221,6 +222,7 @@ export class PartnerSettings {
       if (fallback?.provider !== current.provider || fallback?.model !== current.model) await this.adoptDefault(current)
       break
     }
+    this.conductor.startEngine = current && current.engine !== defaultRoute.engine ? current.engine : null
     return { chosen, current }
   }
 
@@ -355,6 +357,7 @@ export class PartnerSettings {
   // engine: it needs not run where the primary one does.
   async quickModel(partnerId) {
     const { enabled } = quickModel(this.registry.capabilities(partnerId))
+    await this.conductor.settleStart(partnerId)
     const [quick, catalog] = await Promise.all([this.conductor.quickRoute(partnerId), this.catalog(this.routeView(partnerId).route.engine)])
     return { enabled, ...quick, catalog }
   }

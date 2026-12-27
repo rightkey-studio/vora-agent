@@ -304,3 +304,20 @@ test('a quick model the user never chose follows the primary one from the next m
   assert.equal(quick().spec.currentRoute().model, 'hx-model-b')
   assert.equal((await rpc('partners/quick-model', { partnerId: id })).route.model, 'hx-model-b')
 })
+
+test('while the default engine has no model, a chat nobody chose one for runs on an engine that has', async t => {
+  const { conductor, registry, rpc, id, engine } = await setup(t, { enabled: false })
+  const empty = { ...scriptedEngine(), id: 'hx-empty', catalog: async () => ({ sources: [], fallback: null, failures: [] }), auxiliaryDefault: { provider: 'hx-gone', model: 'gone-flash' } }
+  conductor.attachEngine(empty)
+  conductor.defaultRoute = { engine: 'hx-empty' }
+  const unset = await rpc('partners/quick-model', { partnerId: id })
+  assert.deepEqual([unset.route.engine, unset.name, unset.available], ['hx-scripted', '桩模型甲', true], 'nor does the quick model name one that is not there')
+  assert.equal((await rpc('partners/model', { chatId: id })).route.engine, 'hx-scripted')
+  await rpc('partners/send', { chatId: id, clientId: 'first', text: '你好' })
+  await settled()
+  assert.equal(engine.handles.length, 1)
+  assert.equal(registry.session(conductor.sessionIdOf(id)).engine, 'hx-scripted')
+  await conductor.detachEngine('hx-scripted')
+  const other = registry.create({ name: '许雾' }).id
+  assert.deepEqual(Object.values((({ route, name, available }) => ({ route, name, available }))(await rpc('partners/quick-model', { partnerId: other }))), [null, null, false], 'with none anywhere nothing is named')
+})

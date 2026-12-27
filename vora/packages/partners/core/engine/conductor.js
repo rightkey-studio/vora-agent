@@ -120,6 +120,8 @@ export class PartnerConductor {
     // Engines still closing their sessions after they detached; closing the conductor waits for them.
     this.detaching = new Set()
     this.defaultRoute = defaultRoute
+    // The engine new conversations run on now, when it is not the default one (PartnerSettings.defaultModel).
+    this.startEngine = null
     this.rules = rules
     this.report = report
     this.contexts = new MessageContexts({ registry, conductor: this, report })
@@ -356,9 +358,18 @@ export class PartnerConductor {
   }
 
   // The route a session runs on: its own, else its partner's configured one
-  // (a canonical session restored after a loss has none yet), else the default.
+  // (a canonical session restored after a loss has none yet), else where new conversations start now, else the default.
   routeFor(session) {
-    return session.route ?? (session.partnerId ? primaryRoute(this.registry.capabilities(session.partnerId)) : null) ?? this.defaultRoute
+    const own = session.route ?? (session.partnerId ? primaryRoute(this.registry.capabilities(session.partnerId)) : null)
+    return own ?? (this.startEngine && !session.engineSessionId && !this.defaultRoute.model ? { engine: this.startEngine } : this.defaultRoute)
+  }
+
+  // A chat nobody chose a model for runs on one that is there now: the default engine may have none, or be gone.
+  async settleStart(chatId) {
+    if (this.defaultRoute.model || !this.settings) return
+    const { sessionId, partnerId } = this.chat(chatId)
+    const session = sessionId ? this.registry.session(sessionId) : { partnerId }
+    if (!session.route && !session.engineSessionId && !(partnerId && primaryRoute(this.registry.capabilities(partnerId)))) await this.settings.defaultModel()
   }
 
   // A route on another engine the user chose for a session that runs on one:
@@ -639,6 +650,7 @@ export class PartnerConductor {
     this.assertSendable(chatId)
     const zone = inputTimeZone(timeZone)
     const sessionId = this.sessionOf(chatId)
+    await this.settleStart(chatId)
     const route = this.nextRoute(this.registry.session(sessionId))
     const engine = this.engine(route.engine)
     if (!route.model) {
@@ -1270,6 +1282,7 @@ export class PartnerConductor {
   async quickRoute(chatId) {
     const { partnerId } = this.chat(chatId)
     const chosen = partnerId ? quickModel(this.registry.capabilities(partnerId)).route : null
+    if (!chosen) await this.settleStart(chatId)
     const next = this.nextRoute(this.registry.session(this.sessionIdOf(chatId)))
     const engine = this.engines.get(chosen?.engine ?? next.engine)
     const catalog = await engine?.catalog().catch(() => null)
@@ -1280,7 +1293,7 @@ export class PartnerConductor {
     const offers = [!own || small?.provider === own.provider ? small : null, own].filter(offer => offer?.provider && offer.model).map(({ provider, model }) => ({ engine: engine.id, provider, model }))
     // The model the chat runs on works whether or not its provider lists it.
     const found = offers.find(listed) ?? (engine && own === next ? offers.at(-1) : null)
-    if (!found) return { route: offers[0] ?? null, name: offers[0]?.model ?? null, available: false, chosen: false }
+    if (!found) return { route: null, name: null, available: false, chosen: false }
     return { route: await this.lowEffort(found), name: listed(found)?.name ?? found.model, available: true, chosen: false }
   }
 
