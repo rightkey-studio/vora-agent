@@ -30,7 +30,7 @@
 .gc-page .dshp-assistant-avatar, .gc-pop .dshp-assistant-avatar, .gc-options .dshp-assistant-avatar, .gc-mentions .dshp-assistant-avatar { flex:none; display:grid; place-items:center; width:28px; height:28px; border-radius:50%; overflow:hidden; background:var(--vora-control) }
 
 /* In a group everyone speaks in a bubble, as the user does. */
-.gc-body { display:grid; justify-items:start; gap:4px; min-width:0; max-width:min(560px,86%) }
+.gc-body { display:grid; grid-template-columns:minmax(0,1fr); justify-items:start; gap:4px; min-width:0; max-width:min(560px,86%) }
 .gc-name { color:var(--vora-muted); font-size:var(--vora-caption); line-height:1.5 }
 .gc-bubble { display:grid; gap:12px; min-width:0; padding:12px 14px; border-radius:var(--vora-radius-card); background:var(--vora-surface) }
 .gc-bubble p { line-height:1.6; overflow-wrap:anywhere }
@@ -111,7 +111,7 @@
 .gc-called .dshp-assistant-avatar { display:grid; place-items:center; width:20px; height:20px; border-radius:50%; overflow:hidden; background:var(--vora-control) }
 .gc-called b { font-weight:500 }
 .gc-called span:last-child { color:var(--vora-muted); overflow-wrap:anywhere }
-.gc-ask .pc-card-text > b { margin-right:8px; color:var(--vora-ink); font-weight:500 }
+:is(.gc-ask,.tb-plan) .pc-card-text > b { margin-right:8px; color:var(--vora-ink); font-weight:500 }
 /* In a conversation with one partner its face already stands beside the card. */
 .task-page:not(.gc-page) .gc-asker { display:none }
 
@@ -235,6 +235,6 @@ span.gc-job:not([data-tone]):hover { color:var(--vora-muted) }
 /* On top of the work: the words that set it off, without the line of actions a message has below it. */
 .gc-said.pc-row[data-role] { margin-bottom:0 }
 .gc-line[data-flash=true] .gc-bubble .pc-assistant { box-shadow:none }
-.pc-divider > span:has(> .gc-from) { gap:0 }
+.pc-divider > span:has(> .gc-from) { display:block; text-wrap:balance; overflow-wrap:anywhere }
 .gc-search input::-webkit-search-cancel-button { appearance:none }
 .from-group { flex:none; display:grid; place-items:center; color:var(--vora-muted) }

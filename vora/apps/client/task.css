@@ -23,7 +23,7 @@
 .preview-acts .vora-button:hover { color: var(--vora-ink); }
 .preview-window {
   position: absolute; z-index: 6; display: flex; flex-direction: column; overflow: hidden; outline: 0; border-radius: var(--vora-radius-card);
-  background: var(--vora-elevate); box-shadow: 0 0 0 1px var(--vora-edge-float), var(--vora-shadow); animation: preview-in var(--vora-panel-in);
+  background: var(--vora-stage); box-shadow: 0 0 0 1px var(--vora-edge-rail), var(--vora-shadow); animation: preview-in var(--vora-panel-in);
 }
 @keyframes preview-in { from { opacity: 0; transform: translateY(8px); } }
 .preview-window .task-page[data-compact=true] .preview-heading { height: 52px; cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; }
@@ -106,6 +106,8 @@
 .draft-branch > span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 .draft-branch > svg { flex:none }
 .task-dock .task-choice.vora-button { flex: 0 1 auto; min-width: 0; max-width: 180px; gap: 6px; font-weight: 500; }
+/* Where there is no model to name, it stands in the place of one and looks the same. */
+.pc-composer-tools .task-choice.vora-button:not(:hover, [data-state=open]) { background: transparent; }
 .task-page[data-compact=true] .pc-composer-tools { gap: 2px; }
 .task-page[data-compact=true] .task-choice.vora-button { padding: 0 3px; gap: 2px; }
 .task-dock .task-choice span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

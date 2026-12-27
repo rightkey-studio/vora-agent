@@ -13,6 +13,7 @@ import { strings } from './locale.mjs'
 import { CrewProvider, FromGroup } from './groups/parts.jsx'
 import { requestsOf, settlesOf } from './groups/state.mjs'
 import { Waiting } from './groups/Waiting.jsx'
+import { seen } from './conversation/work-text.mjs'
 import { PlanCard } from './board/Plan.jsx'
 import { taskSession, initial } from './conversation/session.mjs'
 import { Attachments } from './conversation/Attachments.jsx'
@@ -207,7 +208,7 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
   const interaction = chat?.interactions.find(row => row.kind === 'approval')
   const subject = chat?.partner ?? chat?.task
   const asks = useMemo(() => [...requestsOf(chat?.requests), ...settlesOf(chat?.boardTask)], [chat?.requests, chat?.boardTask])
-  const lastSaid = chat?.messages.findLast(row => row.role === 'assistant')?.id
+  const lastReply = chat?.messages.findLast(row => row.role === 'assistant'), lastSaid = lastReply?.id
   const asked = useMemo(() => ({ chatId: id, t, notify, revision: lastSaid }), [id, t, notify, lastSaid])
   // A partner with quick replies answers while its tasks go on, so neither they nor what they ask hold up the composer.
   const quick = Boolean(chat?.quick)
@@ -221,6 +222,7 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
   const locked = disabled || unknown
   // The partner linked to a project task.
   const worker = chat?.task?.partner ?? null
+  const face = chat?.partner ?? worker
   const paused = (chat?.partner ?? worker)?.status === 'paused'
   const engineOff = subject?.engine?.available === false
   const name = chat?.partner?.name || worker?.name || (compact ? 'Vora' : '')
@@ -250,8 +252,8 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
   const primaryFolder = chat?.task?.project?.folders?.[0]?.path
   const workspace = view.workspaces?.find(row => row.path === primaryFolder)
   useLayoutEffect(() => {
-    if (ready) onContext?.({ chatId: id, project: workspace && { ...workspace, projectId: chat.task.project.id }, projectId: chat?.task?.project?.id, partner: Boolean(chat?.partner) })
-  }, [onContext, ready, id, workspace, chat?.task?.project?.id, Boolean(chat?.partner)])
+    if (ready) onContext?.({ chatId: id, project: workspace && { ...workspace, projectId: chat.task.project.id }, projectId: chat?.task?.project?.id, partner: Boolean(chat?.partner), title, face })
+  }, [onContext, ready, id, workspace, chat?.task?.project?.id, Boolean(chat?.partner), title, face?.id, face?.avatar])
   const uncovered = useGateClear()
   const stage = useRef(null)
   const outfit = useOutfit(preferences)
@@ -276,6 +278,12 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
   }, [chat, visible, compact, view.loadingOlder])
   // A picture that takes its place late does not push the newest words out of sight.
   const follow = useCallback(() => { if (pinned.current) scroll.current.scrollTop = scroll.current.scrollHeight }, [])
+  // Nor does a smaller window, where the buttons of what waits would be out of sight.
+  useEffect(() => {
+    const watch = new ResizeObserver(follow)
+    watch.observe(scroll.current)
+    return () => watch.disconnect()
+  }, [follow])
   function insert(reference, target) {
     const at = target?.start ?? text.length
     const after = text.slice(target?.end ?? at)
@@ -388,7 +396,7 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
             {interaction ? <PartnerSide>
               <section id={own('approval')} className="pc-card task-approval" aria-label={t.confirm}>
                 <h3 className="pc-card-title">{t.confirm}</h3>
-                <p className="pc-card-text" id={own('reason')}>{interaction.reason}</p>
+                <p className="pc-card-text" id={own('reason')}>{seen(interaction.reason ?? '')}</p>
                 {interaction.toolName && <code className="pc-card-meta">{interaction.toolName}</code>}
                 <div className="pc-card-actions">
                   <Button id={own('reject')} size="sm" disabled={!ready} onClick={() => answer('reject')}>{t.reject}</Button>
@@ -399,7 +407,7 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
             {chat?.interactions.filter(row => row.kind !== 'approval').map(row =>
               <PartnerSide key={row.id}><QuestionCard interaction={row} onAnswer={answer => commands.current.respond(row, answer)} /></PartnerSide>)}
             {asks.length > 0 && <PartnerSide><CrewProvider partners={roster.partners} avatars={avatars}><ReplyContext.Provider value={asked}><Gallery>
-              <Waiting asks={asks} t={strings[lang].group} act={{ nameOf: id => roster.partners.find(row => row.id === id)?.name ?? name, report: commands.current.report, fileAt: href => ({ href, messageId: lastSaid }) }} request={call} />
+              <Waiting asks={asks} above={lastReply?.content.text} t={strings[lang].group} act={{ nameOf: id => roster.partners.find(row => row.id === id)?.name ?? name, report: commands.current.report, fileAt: href => ({ href, messageId: lastSaid }) }} request={call} />
             </Gallery></ReplyContext.Provider></CrewProvider></PartnerSide>}
             {chat?.taskPlan && <PartnerSide key={chat.taskPlan.id}><CrewProvider partners={roster.partners} avatars={avatars}>
               <PlanCard plan={chat.taskPlan} t={strings[lang].board} request={call} report={error => commands.current.report(error)} notify={notify} />

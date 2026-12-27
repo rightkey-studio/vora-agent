@@ -30,6 +30,7 @@ const { Waiting, wantOf } = await import('./Waiting.jsx')
 const { Answered, Handed } = await import('./Handed.jsx')
 const { fileFinder } = await import('./Attached.jsx')
 const { Members, Projects } = await import('./Choices.jsx')
+const { ReplyContext } = await import('../conversation/ReplyFile.jsx')
 const { FacePicker, GLYPHS } = await import('./FacePicker.jsx')
 const { Brief, Job } = await import('./Line.jsx')
 const { PreviewSlot, Previews, dropPreview, usePreviewed } = await import('../conversation/Preview.jsx')
@@ -42,7 +43,7 @@ const button = label => [...document.querySelectorAll('button')].find(node => no
 async function mount(context, node) {
   const place = document.querySelector('main').appendChild(document.createElement('div'))
   const root = createRoot(place)
-  const draw = async node => act(async () => { root.render(h(UIProvider, null, h(CrewProvider, { partners: [lin] }, node))) })
+  const draw = async node => act(async () => { root.render(h(UIProvider, null, h(ReplyContext.Provider, { value: { t: {} } }, h(CrewProvider, { partners: [lin] }, node)))) })
   context.after(() => { act(() => root.unmount()); place.remove() })
   await draw(node)
   return draw
@@ -361,4 +362,15 @@ test('what the leader asks is answered with a press, said in the group once; wit
   await draw(h(Waiting, { ...props, asks: [{ ...led(), id: 'b' }] }))
   assert.equal(text('.gc-wait h3'), t.asksYou('林一', '今晚上线吗？'))
   assert.equal(document.querySelector('.pc-card-actions'), null)
+})
+
+test('what was handed in reads as it does in a conversation, and a key sent to a program has a name', async context => {
+  const draw = await mount(context, h(Waiting, { asks: [settling({ kind: 'review' }, { result: { text: '## 结论\n\n**可以上线**\n\n| 项 | 结果 |\n| --- | --- |\n| 登录 | 通过 |' } })], t, act: deeds, request: async () => {} }))
+  assert.equal(text('.gc-ask h2'), '结论')
+  assert.equal(text('.gc-ask strong'), '可以上线')
+  assert.equal(text('.gc-ask td'), '登录')
+  await draw(h(Waiting, { asks: [settling({ kind: 'review' })], above: '可以上线\n', t, act: deeds, request: async () => {} }))
+  assert.equal(document.querySelector('.gc-ask .pc-assistant'), null, 'what stands right above is not said twice')
+  assert.ok(button(t.accept))
+  assert.equal(wantOf({ toolName: 'shell', reason: 'Send "\u0003" to the session?' }).why, 'Send "Ctrl+C" to the session?')
 })
