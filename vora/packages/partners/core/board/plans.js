@@ -23,18 +23,18 @@ export class BoardPlans {
 
   /**
    * Puts a plan before the user in place of the one that stood there.
-   * @param {{ sessionId: string, partnerId: string, title: string, rows: { title: string, goal: string, owner: object | null, on: boolean, taskId?: string }[], thoughts: boolean, taskId?: string | null }} plan -
+   * @param {{ sessionId: string, partnerId: string, title: string, rows: { title: string, goal: string, owner: object | null, on: boolean, taskId?: string, projectId?: string | null }[], thoughts: boolean, taskId?: string | null }} plan -
    *   `rows[].taskId` names a task that is there already, `taskId` the one the plan is made for, whose parts it becomes; `thoughts` adds what nobody decided on yet, unticked.
    */
   propose({ sessionId, partnerId, title, rows, thoughts, taskId = null }) {
     const { store } = this.board
     const listed = new Set(rows.map(row => row.taskId).filter(Boolean))
-    const loose = thoughts ? store.all().filter(task => task.candidate && !listed.has(task.id)).map(task => ({ taskId: task.id, title: task.title, goal: task.goal, owner: this.owner(task) })) : []
+    const loose = thoughts ? store.all().filter(task => task.candidate && !listed.has(task.id)).map(task => ({ taskId: task.id, title: task.title, goal: task.goal, owner: this.owner(task), projectId: task.projectId })) : []
     const kept = [...rows.map(row => {
       const candidate = Boolean(row.taskId && store.get(row.taskId).candidate)
       return { ...row, on: row.on && !candidate, candidate }
     }), ...loose.map(row => ({ ...row, on: false, candidate: true }))].slice(0, PLAN_ROWS)
-      .map(({ taskId = null, ...row }) => ({ id: randomUUID(), taskId, title: cut(row.title.replace(/\s+/g, ' '), TITLE_MAX), goal: cut(row.goal, GOAL_MAX), owner: row.owner, on: row.on, candidate: row.candidate }))
+      .map(({ taskId = null, projectId = null, ...row }) => ({ id: randomUUID(), taskId, projectId, title: cut(row.title.replace(/\s+/g, ' '), TITLE_MAX), goal: cut(row.goal, GOAL_MAX), owner: row.owner, on: row.on, candidate: row.candidate }))
     const [id, now] = [randomUUID(), this.board.registry.now()]
     this.db.transaction(() => {
       this.db.run("UPDATE board_plans SET state = 'dismissed', updated_at = ? WHERE session_id = ? AND state = 'open'", now, sessionId)
@@ -59,7 +59,7 @@ export class BoardPlans {
     const row = sessionId && this.db.one("SELECT id FROM board_plans WHERE session_id = ? AND state = 'open'", sessionId)
     if (!row) return null
     const { id, title, rows } = this.find(row.id)
-    return { id, title, rows: rows.filter(line => this.stands(line)).map(({ id: lineId, title: words, goal, owner, on, candidate }) => ({ id: lineId, title: words, goal, owner: this.face(owner), on, candidate })) }
+    return { id, title, rows: rows.filter(line => this.stands(line)).map(({ id: lineId, title: words, goal, owner, on, candidate, projectId }) => ({ id: lineId, title: words, goal, owner: this.face(owner), on, candidate, project: this.named(projectId) })) }
   }
 
   stands({ taskId }) {
@@ -93,12 +93,12 @@ export class BoardPlans {
     const matter = plan.taskId ? store.find(plan.taskId) : null
     const parentId = matter && matter.closed === null && matter.parentId === null ? matter.id : null
     const started = db.transaction(() => {
-      const ids = chosen.map(({ taskId, title, goal, owner }) => {
+      const ids = chosen.map(({ taskId, title, goal, owner, projectId }) => {
         if (owner?.kind === 'partner') registry.get(owner.id)
         const existing = taskId && store.get(taskId)
         // One that began meanwhile stays with whoever does it; a thought the user picks is the user's from now on.
-        if (existing) return board.shown(taskId).column === 'todo' || existing.candidate ? store.update(taskId, { candidate: false, owner, sessionId: null, ...(existing.candidate && { assignedBy: null }) }).id : taskId
-        return store.add({ title, goal, parentId, ownerId: owner?.kind === 'partner' ? owner.id : null, mine: owner?.kind === 'user', projectId: this.place(plan.sessionId) }).id
+        if (existing) return board.shown(taskId).column === 'todo' || existing.candidate ? store.update(taskId, { candidate: false, owner, sessionId: null, ...(existing.candidate && { assignedBy: null }), ...(existing.projectId === null && this.named(projectId) !== null && { projectId }) }).id : taskId
+        return store.add({ title, goal, parentId, ownerId: owner?.kind === 'partner' ? owner.id : null, mine: owner?.kind === 'user', projectId: this.named(projectId) === null ? this.place(plan.sessionId) : projectId }).id
       })
       db.run("UPDATE board_plans SET state = 'started', content_json = ?, updated_at = ? WHERE id = ?", JSON.stringify({ title: plan.title, rows: plan.rows, taskId: plan.taskId, started: ids }), registry.now(), id)
       return ids
@@ -124,6 +124,11 @@ export class BoardPlans {
   here({ sessionId, partnerId }) {
     const { registry } = this.board
     return registry.isTask(sessionId) && registry.session(sessionId).partnerId === partnerId && !this.board.current(sessionId) ? sessionId : null
+  }
+
+  /** The name of a project that is still there. */
+  named(projectId) {
+    return projectId ? this.db.one('SELECT name FROM projects WHERE id = ? AND archived_at IS NULL', projectId)?.name ?? null : null
   }
 
   place(sessionId) {

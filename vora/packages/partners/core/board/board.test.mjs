@@ -398,3 +398,18 @@ test('an App sends something in once', async t => {
   for (const wrong of [{}, { title: 'a', links: ['javascript:alert(1)'] }]) assert.throws(() => board.capture.submit(wrong), refused('invalid-input'))
   assert.throws(() => board.capture.submit({ title: 'a', projectId: 'gone' }), refused('not-found'))
 })
+
+test('accepting a whole accepts what its parts handed in; the rest goes on by itself', async t => {
+  const { rpc, team, give, store, tasks, row, column } = await setup(t)
+  const groupId = team(), whole = tasks.ofGroup(groupId).id
+  const [handed, waiting] = [give(groupId, { by: null }), give(groupId, { title: '跑一遍' })]
+  store.updateWork(handed.id, { state: 'done', result: { text: '好了' } })
+  store.updateWork(waiting.id, { state: 'stopped' })
+  tasks.delivered(handed.taskId, { text: '好了' })
+  tasks.delivered(whole, { text: '## 结论\n\n能上线' })
+  assert.equal(row(handed.taskId).ask.kind, 'review')
+  assert.deepEqual([row(whole).result.text, row(whole).ask.text], ['## 结论\n\n能上线', '## 结论\n\n能上线'], 'in the lines it was written in')
+  await rpc('board/accept', { taskId: whole })
+  assert.deepEqual([column(whole), column(handed.taskId), row(handed.taskId).parentId], ['done', 'done', whole], 'not asked about once more')
+  assert.deepEqual([row(waiting.taskId).parentId, column(waiting.taskId) === 'done'], [null, false])
+})

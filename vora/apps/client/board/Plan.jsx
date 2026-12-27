@@ -17,6 +17,8 @@ export function PlanCard({ plan, t, request, report, notify }) {
   const [busy, setBusy] = useState('')
   const asked = useRef(false)
   const rows = plan.rows.map(row => ({ ...row, ...edits[row.id] }))
+  // One project for the whole plan is said once, several stand at their rows.
+  const places = new Set(rows.map(row => row.project)), [place] = places.size === 1 ? places : []
   const edit = (id, change) => setEdits(old => ({ ...old, [id]: { ...old[id], ...change } }))
   async function send(op, payload) {
     if (asked.current) return
@@ -34,9 +36,10 @@ export function PlanCard({ plan, t, request, report, notify }) {
   }
   return <section className="pc-card tb-plan" aria-label={plan.title || t.plan}>
     {plan.title && <h3 className="pc-card-title">{plan.title}</h3>}
+    {place && <p className="pc-card-text"><b>{t.inProject}</b>{place}</p>}
     <ul>{rows.map(row => <li key={row.id}>
       <Tooltip label={row.goal}><button type="button" role="checkbox" aria-checked={row.on} className="tb-check" disabled={Boolean(busy)} onClick={() => edit(row.id, { on: !row.on })}>
-        <i aria-hidden="true">{row.on && <Icon name="check" size={12} emphasis />}</i><span>{row.title}</span>{row.candidate && <small>{t.candidate}</small>}</button></Tooltip>
+        <i aria-hidden="true">{row.on && <Icon name="check" size={12} emphasis />}</i><span>{row.title}</span>{!place && row.project && <small>{row.project}</small>}{row.candidate && <small>{t.candidate}</small>}</button></Tooltip>
       <Menu align="end" className="crew-menu" items={ownerItems({ crew, owner: row.owner, t, onChoose: owner => edit(row.id, { owner }) })}
         trigger={<Button size="sm" variant="ghost" className="tb-who" disabled={Boolean(busy)} aria-label={t.whoDoes(nameOf(row.owner))}><Owner owner={row.owner} t={t} />{nameOf(row.owner)}</Button>} />
     </li>)}</ul>

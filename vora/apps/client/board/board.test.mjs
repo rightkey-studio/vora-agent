@@ -44,7 +44,7 @@ test('a card goes only where the move means something: starting it, or accepting
   assert.deepEqual(allowed('done'), [])
   assert.deepEqual(allowed('todo', { owner: me }), ['todo', 'done'], 'the user\'s own is not started, only finished')
   assert.equal(moveOf(task('a', 'todo', { owner: me }), 'done'), 'finish')
-  assert.deepEqual(allowed('todo', { owner: null }), ['doing', 'todo'], 'with nobody\'s name on it Vora takes it')
+  assert.deepEqual(allowed('todo', { owner: null }), ['doing', 'todo', 'done'], 'with nobody\'s name on it Vora takes it, or the user has done it already')
   for (const kind of ['request', 'approval', 'question', 'plan', 'held', 'talked', 'returns', 'interrupted']) assert.deepEqual(allowed('confirm', { ask: ask(kind) }), ['confirm'], kind + ' is answered in the conversation')
   assert.deepEqual(allowed('confirm', { ask: ask('review', { taskId: 'part' }) }), ['confirm'], 'accepting a part does not accept the whole')
   for (const from of COLUMNS) for (const to of COLUMNS) {
@@ -56,6 +56,7 @@ test('the menu of a card has what its move does, and what no move does', () => {
   const of = (column, more) => actionsOf(task('a', column, more)).join()
   assert.equal(of('todo'), 'start,assign,drop')
   assert.equal(of('todo', { owner: me }), 'finish,assign,drop')
+  assert.equal(of('todo', { owner: null }), 'start,finish,assign,drop')
   assert.equal(of('doing'), 'drop', 'once begun it changes hands no more')
   assert.equal(of('doing', { groupId: 'g' }), 'goal,drop')
   assert.equal(of('confirm', { ask: ask('review') }), 'accept,drop')
@@ -167,4 +168,9 @@ test('a task written into the composer keeps what the user typed, and takes the 
   assert.equal(withTask('先看这个', null, '做这件任务：「乙」'), '先看这个\n\n做这件任务：「乙」')
   assert.equal(withTask(before.text, before, '做这件任务：「乙」'), '做这件任务：「乙」')
   assert.equal(withTask(before.text + ' 今天要', before, '做这件任务：「乙」'), '今天要\n\n做这件任务：「乙」')
+})
+
+test('the line of a card has none of the signs of Markdown', () => {
+  const ask = { kind: 'review', taskId: 'a', title: '登录', returns: 0, text: '## 结论\n\n**可以上线** 见 `login.js`' }
+  assert.equal(lineOf(task('a', 'confirm', { ask }), strings.zh.board, { nameOf: () => '', ago: () => '', due: () => '' }), strings.zh.board.asks.review + '：结论 可以上线 见 login.js')
 })

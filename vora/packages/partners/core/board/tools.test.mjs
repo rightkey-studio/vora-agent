@@ -242,3 +242,22 @@ test('with a quick model in front, words about a task go straight to whoever doe
   const heard = [...of(conductor.sessionIdOf(lin)).sent, ...of(conductor.sessionIdOf(lin)).steered].map(input => input.text).join('\n')
   assert.match(heard + JSON.stringify(registry.queue(conductor.sessionIdOf(lin)).inputs), /短一点/)
 })
+
+test('a plan made in a partner\'s own chat goes to the project it is about', async t => {
+  const world = await setup(t)
+  const { registry, rpc, conductor, tasks, vora } = world
+  const [login, page, shop] = ['登录', '登录 页示例', '商城'].map(name => registry.createProject({ name, folders: [], partners: [] }).id)
+  const turn = async words => {
+    await rpc('partners/send', { chatId: vora, clientId: words, text: words })
+    await settled()
+  }
+  await turn('登录页示例的登录要测完，程骁负责')
+  const main = conductor.sessionIdOf(vora), use = args => world.call(world.of(main), 'task_create', args)
+  await use({ mode: 'plan', title: '今天', rows: [{ title: '测登录', goal: '', owner: '林一' }, { title: '改价格', goal: '', owner: '周明澈', project: '商城' }] })
+  const { taskPlan } = await rpc('partners/chat', { chatId: vora })
+  assert.deepEqual(taskPlan.rows.map(row => row.project), ['登录 页示例', '商城'], 'the longer of two names that were said, unless the partner names one')
+  await rpc('board/plan/start', { planId: taskPlan.id, rows: taskPlan.rows.map(({ id, owner }) => ({ id, on: true, owner: { kind: 'partner', id: owner.id } })) })
+  assert.deepEqual(Object.fromEntries(tasks.all().map(task => [task.title, task.projectId])), { 测登录: page, 改价格: shop })
+  await assert.rejects(use({ mode: 'plan', title: 'x', rows: [{ title: 'x', goal: '', owner: '', project: '没有的' }] }), refused('no-project'))
+  assert.ok(login)
+})

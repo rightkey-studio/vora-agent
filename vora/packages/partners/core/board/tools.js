@@ -14,6 +14,7 @@ import { CANDIDATES_MAX, PLAN_ROWS, RETURNS_MAX, VIEW_ROWS } from './limits.js'
 const REF = 8
 const packed = text => text.replace(/\s+/g, '')
 const day = ms => { const at = new Date(ms); return [at.getFullYear(), at.getMonth() + 1, at.getDate()].map(part => String(part).padStart(2, '0')).join('-') }
+const PLACES = 30
 const text = description => ({ type: 'string', description })
 
 const NOW = { working: '正在做', queued: '排着队', waiting: '在等别的伙伴', reviewing: '做完了，等派活的伙伴看', returned: '退回来重做', concluding: '都做完了，等负责人写结论' }
@@ -61,6 +62,8 @@ export function boardTools(board, state) {
     if (['paused', 'archived'].includes(found.status)) throw new PartnerError('resting', `「${found.name}」已暂停，现在不能接活`)
     return { kind: 'partner', id: found.id }
   }
+  const places = registry.projects().slice(0, PLACES)
+  const place = places.length ? { project: text(`这件事属于哪个项目，写项目名：${places.map(row => `「${row.name}」`).join('、')}。大家会在这个项目的文件夹里做；看不出来就留空`) } : {}
   const owned = owner => (owner?.kind === 'partner' ? { ownerId: owner.id } : { mine: owner?.kind === 'user' })
   const wholeOf = task => (task.parentId ? store.find(task.parentId) : null)
   // Who gave it out may still change it, and whoever found a fault or noted a thought is who gave that out.
@@ -107,7 +110,7 @@ export function boardTools(board, state) {
     tool('task_create', `往任务看板上写。mode 选一种：
 start：用户在这段对话里交代了一件要跟到底的事，由你现在开始做。做完这一轮，用户会在看板上看到它等确认。
 note：用户让你记下一件以后要做的事，先不开始。
-bug：做事时发现的问题，写清怎么复现。
+bug：做事时发现的问题，一个问题记一件，写清怎么复现。
 candidate：你自己觉得值得做、用户没说过的事。只留着，不会有人做，等用户挑。
 plan：一次要派出去几件时，把计划放到用户面前，用户勾选、点开始以后才会有人做。
 随口一问、几句话就答完的事不用记。`, {
@@ -116,12 +119,12 @@ plan：一次要派出去几件时，把计划放到用户面前，用户勾选�
       goal: text('完成标准：做到什么算完。只写用户说过的，不要自己加要求'),
       steps: text('bug 必填：怎么复现，看到了什么，应该是什么'),
       owner: text('谁来做：伙伴的名字，用户自己做写「用户」，没定留空。start 总是你自己'),
-      due: text('截止日期，写成 2026-12-31；用户没说就留空'),
+      due: text('截止日期，写成 2026-12-31；用户没说就留空'), ...place,
       rows: { type: 'array', description: `plan 必填，最多 ${PLAN_ROWS} 行，一行一件`, items: { type: 'object', properties: {
-        title: text('这件的名字'), goal: text('做到什么算完'), owner: text('建议谁来做，写法同上'), id: text('看板上已经有这件任务或候选时，填它的编号'),
+        title: text('这件的名字'), goal: text('做到什么算完'), owner: text('建议谁来做，写法同上'), ...place, id: text('看板上已经有这件任务或候选时，填它的编号'),
       }, required: ['title', 'goal', 'owner'], additionalProperties: false } },
       with_candidates: { type: 'boolean', description: 'plan 时填 true，把还没定要不要做的候选附在后面给用户挑，默认都不勾。和用户对当天计划时用' },
-    }, ['mode', 'title'], ({ mode, title, goal = '', steps = '', owner: who = '', due = '', rows = [], with_candidates: thoughts = false }, call) => {
+    }, ['mode', 'title'], ({ mode, title, goal = '', steps = '', owner: who = '', due = '', project = '', rows = [], with_candidates: thoughts = false }, call) => {
       const work = inGroup()
       if (work && !['bug', 'candidate'].includes(mode)) throw new PartnerError('not-now', '你在做群里交办的工作，这里只能提 Bug 和候选。要派活就回群里 @ 伙伴')
       if (['start', 'note'].includes(mode) && !byUser(call)) throw new PartnerError('user-only', '这一轮里没有用户自己说的话，不能替用户建任务。你自己觉得值得做的用 candidate')
@@ -133,14 +136,14 @@ plan：一次要派出去几件时，把计划放到用户面前，用户勾选�
             const known = row.id?.trim() ? taskOf(row.id) : null
             if (known && known.closed !== null) throw new PartnerError('conflict', `「${known.title}」已经结束，不能再排进计划`)
             // What the user asked of a task of theirs stays as they said it.
-            return { title: known && !known.candidate ? known.title : row.title, goal: known && !known.candidate ? known.goal : row.goal, owner: ownerOf(row.owner), on: true, ...(known && { taskId: known.id }) }
+            return { title: known && !known.candidate ? known.title : row.title, goal: known && !known.candidate ? known.goal : row.goal, owner: ownerOf(row.owner), on: true, projectId: board.placeFor({ sessionId: state.sessionId, name: row.project?.trim() || project }), ...(known && { taskId: known.id }) }
           }),
         })
         if (!plan.rows.length) throw new PartnerError('invalid-input', '现在没有候选，计划里也没有写任务')
         return { shown: true, rows: plan.rows.length, note: '计划已经放在用户面前。用一两句话说清为什么这样排，然后结束这一轮。用户没有点开始之前，谁都不要开始做。' }
       }
       const dueAt = dueOf(due.trim())
-      const { projectId } = registry.session(state.sessionId)
+      const projectId = board.placeFor({ sessionId: state.sessionId, name: project })
       if (mode === 'start') {
         if (state.taskNamed && state.onTask) throw new PartnerError('conflict', `这一轮就在做「${store.get(state.onTask).title}」，不用再建一件`)
         const task = board.takeOn(state, { title, goal, dueAt, projectId })

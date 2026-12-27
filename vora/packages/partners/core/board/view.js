@@ -9,6 +9,9 @@ import { countOf, taskList } from '../engine/step-list.js'
 import { shortened } from '../engine/suggestion.js'
 import { ASK_SHOWN, RESULT_SHOWN, RETURNS_MAX } from './limits.js'
 
+// What somebody wrote, in the lines it was written in: the user reads it as Markdown. A long one keeps its start and its end.
+const written = (text, max) => text.length <= max ? text : `${text.slice(0, max * 0.4)}\n\n…\n\n${text.slice(-max * 0.6)}`
+
 const NOW = Object.freeze({ text: '', partnerId: null, done: null, total: null })
 const todo = Object.freeze({ column: 'todo' })
 const doing = now => ({ column: 'doing', now: { ...NOW, ...now } })
@@ -62,7 +65,7 @@ export class BoardView {
       id: task.id, parentId: task.parentId, kind: task.kind, title: task.title, goal: task.goal, steps: task.steps, owner, assignedBy: task.assignedBy, raisedBy: task.raisedBy,
       crew: this.crew(task, parts, state), projectId: task.projectId, groupId: task.groupId, chatId: sessionId && this.chatOf(sessionId, task.ownerId),
       column, dropped: task.closed === 'dropped', returns: task.returns, dueAt: task.dueAt, position: task.position, now: column === 'doing' ? now : null, ask: column === 'confirm' ? ask : null,
-      result: task.result && { text: shortened(text, RESULT_SHOWN), ...(files.length ? { files } : {}) }, children: whole ? this.board.progress(task.id) : null,
+      result: task.result && { text: written(text, RESULT_SHOWN), ...(files.length ? { files } : {}) }, children: whole ? this.board.progress(task.id) : null,
       source: task.source && { text: task.source.text, links: task.source.links }, createdAt: task.createdAt, updatedAt: task.updatedAt, closedAt: task.closedAt,
     }
   }
@@ -185,7 +188,7 @@ export class BoardView {
   }
 
   ask(task, kind, text = '', options = []) {
-    return { column: 'confirm', ask: { kind, text: shortened(text ?? '', ASK_SHOWN), taskId: task.id, title: task.title, returns: task.returns, options } }
+    return { column: 'confirm', ask: { kind, text: written(text ?? '', ASK_SHOWN), taskId: task.id, title: task.title, returns: task.returns, options } }
   }
 
   chatOf(sessionId, ownerId) {
