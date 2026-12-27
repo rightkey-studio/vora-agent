@@ -199,7 +199,7 @@ export class Schedules {
 
   // ── what clients see ──
 
-  /** @returns {import('../../../client-api/index.d.mts').ScheduledTask} */
+  /** @returns {object} A `ScheduledTask` as `client-api` declares it; declarations stay out of the package, so nothing here imports them. */
   shown(task) {
     const { partnerId } = this.conductor.chat(task.chatId)
     return {
