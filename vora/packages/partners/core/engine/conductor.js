@@ -17,6 +17,7 @@ import { Conversations } from '../conversations/index.js'
 import { approvedText, planFacts, writePlan } from './plan.js'
 import { inputTimeZone } from './time-zone.js'
 import { partnerTools } from './tools.js'
+import { ABILITIES } from '../partners/abilities.js'
 import { NO_CONNECTORS } from './connectors.js'
 import { LEAD_NOTES, voiceCallContent, voiceCallLead } from './voice-call.js'
 
@@ -757,7 +758,7 @@ export class PartnerConductor {
     const state = this.liveOf(chatId)
     const { paused, inputs } = this.registry.queue(this.sessionIdOf(chatId))
     return [
-      ...(state?.work ? [{ ...state.work, waiting: this.waitingFor(chatId), steps: this.registry.workRows(state.sessionId, state.work.id, WORK_STEPS).filter(row => !['work', 'group-work', 'group-answer'].includes(row.content.kind)) }] : []),
+      ...(state?.work ? [{ ...state.work, waiting: this.waitingFor(chatId), steps: this.registry.workRows(state.sessionId, state.work.id, WORK_STEPS).filter(row => !['work', 'group-work', 'request-answer'].includes(row.content.kind)) }] : []),
       ...(paused ? [] : inputs.filter(input => input.content.handed && !state?.steering.has(input.id)).map(input => ({ id: input.id, text: input.content.handed.text, messageId: input.content.handed.messageIds.at(-1) }))),
     ]
   }
@@ -770,7 +771,7 @@ export class PartnerConductor {
     return ahead ? { started: false, note: `前面还有 ${ahead} 件，做完就轮到这件。现在简短回应用户。` } : { started: true, note: '已经开始做。现在简短回应用户。' }
   }
 
-  // Puts in line work a group gave the partner (groups/work.js), or what became of its request to open one (groups/opening.js). As in enqueue(), a held queue with nothing else in it goes on.
+  // Puts in line work a group gave the partner (groups/work.js), or what became of a request of its (system/requests.js). As in enqueue(), a held queue with nothing else in it goes on.
   takeGroupWork(chatId, sessionId, { clientId, content, timeZone }) {
     if (this.closed) throw new PartnerError('runtime-closed', '伙伴运行时已停止')
     this.registry.enqueueInput(sessionId, { clientId, content, timeZone })
@@ -826,7 +827,8 @@ export class PartnerConductor {
     if (this.holdReasons.get(taskId) === QUEUE_HOLDS.threadInUse && inputs.length) return { inputs, messages }
     const last = messages.at(-1)
     if (last?.content.kind !== 'turn-failed' || last.content.code !== QUEUE_HOLDS.threadInUse) throw new PartnerError('not-held', '这个对话没有被其他程序占用')
-    const at = messages.findLastIndex(message => message.role === 'user' || message.content.kind === 'group-work')
+    const at = messages.findLastIndex(message => message.role === 'user' || ['group-work', 'conversation-opened'].includes(message.content.kind))
+    if (messages[at].content.kind === 'conversation-opened') throw new PartnerError('conversation-opened', '这是伙伴自己开的对话，请直接发一条消息让它接着做')
     if (messages[at].role !== 'user') throw new PartnerError('group-work', '这是群里交办的工作，回到群里重新交办')
     return { inputs: [{ clientId: messages[at].clientId, content: messages[at].content }, ...inputs], messages: messages.slice(0, at) }
   }
@@ -966,8 +968,9 @@ export class PartnerConductor {
   editQueued(chatId, inputId, { text, images, files, quote }) {
     const sessionId = this.sessionIdOf(chatId)
     if (this.isSteering(sessionId, inputId)) throw new PartnerError('input-sent', '这条消息已经发出')
-    const { handed, group, answered, task } = this.registry.queue(sessionId).inputs.find(row => row.id === inputId)?.content ?? {}
+    const { handed, group, answered, opened, task } = this.registry.queue(sessionId).inputs.find(row => row.id === inputId)?.content ?? {}
     if (group || answered) throw new PartnerError('group-work', '这是群里交办的工作，不能在这里改')
+    if (opened) throw new PartnerError('conversation-opened', '这是伙伴开对话时要做的事，不能改，可以直接再发一条')
     // A task stays one: its message is in the timeline already. So does what it says of a task of the board.
     const content = this.inputContent(chatId, sessionId, { text, images, files, quote, task })
     const input = this.registry.updateInput(sessionId, inputId, handed ? { ...content, handed: { ...handed, text: content.text } } : content)
@@ -1075,7 +1078,7 @@ export class PartnerConductor {
     const state = this.live.get(sessionId)
     if (this.isSteering(sessionId, inputId)) return { steering: true }
     if (this.isHeld(sessionId, inputId)) throw new PartnerError('input-held', '这条消息正在编辑，保存后才能插话')
-    if (input.content.voice || input.content.group || input.content.answered || !this.canSteer(state)) throw new PartnerError('steer-unavailable', '现在不能插话，这条消息会按顺序发送')
+    if (input.content.voice || input.content.group || input.content.answered || input.content.opened || !this.canSteer(state)) throw new PartnerError('steer-unavailable', '现在不能插话，这条消息会按顺序发送')
     const mark = {}
     state.steering.set(inputId, mark)
     this.emit(chatId, { type: 'queue', queue: this.queue(chatId) })
@@ -1275,7 +1278,7 @@ export class PartnerConductor {
     const sessionId = this.sessionIdOf(chatId)
     const { paused, inputs } = this.registry.queue(sessionId)
     const { engine } = this.routeFor(this.registry.session(sessionId))
-    const said = ({ content }) => Boolean(content.handed || content.relay || content.approved || content.group || content.answered)
+    const said = ({ content }) => Boolean(content.handed || content.relay || content.approved || content.group || content.answered || content.opened)
     const departing = this.departing(chatId)
     const marked = input => {
       if (this.isSteering(sessionId, input.id)) return { ...input, steering: true }
@@ -1283,7 +1286,8 @@ export class PartnerConductor {
     }
     // What the model is told of an approved plan is the whole plan; the user sees what they pressed.
     const shown = input => input.content.approved ? { ...input, content: { text: '执行计划', approved: input.content.approved } }
-      : input.content.answered ? { ...input, content: { text: `拉群「${input.content.answered.name}」的结果`, answered: input.content.answered, ...(input.content.handed ? { handed: input.content.handed } : {}) } }
+      : input.content.answered ? { ...input, content: { text: `${ABILITIES[input.content.answered.ability].name}「${input.content.answered.name}」的结果`, answered: input.content.answered, ...(input.content.handed ? { handed: input.content.handed } : {}) } }
+      : input.content.opened ? { ...input, content: { text: input.content.opened.title, opened: input.content.opened } }
       : input.content.group ? { ...input, content: { text: input.content.summary, group: input.content.group, ...(input.content.handed ? { handed: input.content.handed } : {}) } } : input
     const starting = departing?.input.content.approved
     return {
@@ -1636,14 +1640,14 @@ export class PartnerConductor {
     let attempted = null
     const deliver = ({ input: taken }) => {
       attempted = taken
-      const { handed, relay, group, answered } = taken.content
+      const { handed, relay, group, answered, opened } = taken.content
       state.turn = handed ? 'work' : 'ordinary'
       state.work = handed ? { id: taken.id, text: handed.text, messageId: handed.messageIds.at(-1), startedAt: Date.now() } : null
       this.groups?.began(state, taken)
       this.board?.began(state, taken)
       // It was not told of this turn; one it passed on itself, it was.
       if (!handed && !relay) this.lanes.get(state.chatId)?.outdate()
-      handle.send({ clientId: taken.clientId, text: lead + modelText(taken.content), ...(group || answered ? { inputs: taken.content.inputs } : {}), ...(staged ? { staged } : {}), ...(taken.timeZone ? { timeZone: taken.timeZone } : {}) })
+      handle.send({ clientId: taken.clientId, text: lead + modelText(taken.content), ...(group || answered || opened ? { inputs: taken.content.inputs } : {}), ...(staged ? { staged } : {}), ...(taken.timeZone ? { timeZone: taken.timeZone } : {}) })
     }
     let dispatched
     try {
@@ -1963,6 +1967,20 @@ export class PartnerConductor {
   // The live sessions a partner works in: its own chat and the project tasks it does.
   statesOf(partnerId) {
     return [...this.live.values()].filter(state => state.partnerId === partnerId)
+  }
+
+  /**
+   * A conversation of a project that a partner does, on the model its own chat runs on. Whether that one plans first stays there.
+   * Its other sessions work in the project's folders too from now on.
+   */
+  startInProject({ id, projectId, partnerId, title }) {
+    const { plan: _plan, ...route } = this.nextRoute(this.registry.session(this.sessionOf(partnerId)))
+    const task = this.registry.db.transaction(() => {
+      const { id: chatId } = this.registry.createTask({ id, kind: 'project', projectId, title, route })
+      return this.registry.assignTask(chatId, partnerId)
+    })
+    this.refresh(partnerId)
+    return task
   }
 
   // The partner's skills, Apps, connectors or projects changed: its live sessions read them again before their next request.

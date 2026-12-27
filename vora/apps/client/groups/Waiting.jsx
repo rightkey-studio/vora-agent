@@ -6,6 +6,7 @@ import { MarkdownText } from '../conversation/Text.jsx'
 import { ReplyFile } from '../conversation/ReplyFile.jsx'
 import { bareCommand, seen, toolArguments, toolKind } from '../conversation/work-text.mjs'
 import { Face, Small } from './parts.jsx'
+import { REQUESTS } from './Requests.jsx'
 import { plain } from './state.mjs'
 
 // What an engine asks to do begins its reason (conductor), and names what it is about.
@@ -67,6 +68,15 @@ function Ask({ ask, t, act, request, groupRequest, say, above, children }) {
       setBusy(false)
     }
   }
+  // The folder of a project a partner asks for: picked in the system's own dialog, and sent with the yes.
+  const [folder, setFolder] = useState(null)
+  const chooseFolder = async (none = false) => {
+    if (none === null) return setFolder(null)
+    try {
+      const picked = await request('desktop/addProject', {})
+      if (picked?.path) setFolder({ path: picked.path, name: picked.title || picked.path })
+    } catch (error) { act.report(error) }
+  }
   // An answer that may not have arrived is the same message when it is tried again.
   const answers = useRef(new Map())
   const answerWith = option => settle(() => {
@@ -103,13 +113,10 @@ function Ask({ ask, t, act, request, groupRequest, say, above, children }) {
     body = ask.plan.summary && <p className="pc-card-text">{ask.plan.summary}</p>
     actions = button(t.start, () => settle(() => request('partners/plan/start', { chatId, planId: ask.plan.id })), 'primary')
   } else if (kind === 'request') {
-    const { asked: row } = ask, answer = decision => settle(() => request('partners/group-request/answer', { requestId: row.id, decision }))
-    title = row.groupId ? t.asksToAdd(name, row.name) : t.asksToOpen(name, row.name)
-    body = <>{row.reason && <p className="pc-card-text">{row.reason}</p>}
-      <ul className="gc-called">{row.members.map(member => <li key={member.id}><Face id={member.id} /><b>{member.name}</b><span>{member.duty}</span></li>)}</ul>
-      {row.goal && <p className="pc-card-text"><b>{t.goal}</b>{row.goal}</p>}
-      {row.projectName && <p className="pc-card-text"><b>{t.project}</b>{row.projectName}</p>}</>
-    actions = <>{button(t.reject, () => answer('refuse'))}{button(t.allowOnce, () => answer('once'), 'primary')}<Tooltip label={t.allowAlwaysWhy(name)}>{button(t.allowAlways, () => answer('always'))}</Tooltip></>
+    const { asked: row } = ask, { title: titleOf, Body } = REQUESTS[row.ability], answer = decision => settle(() => request('partners/request/answer', { requestId: row.id, decision, ...(folder && decision !== 'refuse' && { folders: [folder.path] }) }))
+    title = titleOf(name, row, t)
+    body = <Body {...{ row, t, folder, busy, choose: chooseFolder }} />
+    actions = <>{button(t.reject, () => answer('refuse'))}{button(t.allowOnce, () => answer('once'), 'primary')}<Tooltip label={t.abilities[row.ability].always(name)}>{button(t.allowAlways, () => answer('always'))}</Tooltip></>
   } else if (kind === 'review') {
     // Of a part of the task only what is asked is known, not what it came to.
     const result = task.ask.taskId === task.id ? task.result : null, said = result?.text || task.ask.text
@@ -128,7 +135,7 @@ function Ask({ ask, t, act, request, groupRequest, say, above, children }) {
   } else if (kind === 'returns' || kind === 'interrupted') {
     title = kind === 'returns' ? t.returned(task.ask.title, task.ask.returns) : t.broken(task.ask.title)
     body = task.ask.text && <Said id={task.id} text={task.ask.text} />
-    actions = <>{button(t.drop, () => settleTask('board/drop'))}{button(kind === 'returns' ? t.carryOn : t.goOnWith, () => settleTask('board/carry-on'), 'primary')}</>
+    actions = <>{button(t.giveUp, () => settleTask('board/drop'))}{button(kind === 'returns' ? t.carryOn : t.goOnWith, () => settleTask('board/carry-on'), 'primary')}</>
   } else {
     title = t.held(name, work.title)
     body = <p className="pc-card-text">{t.holds[ask.held.reason] ?? t.holds.other}</p>

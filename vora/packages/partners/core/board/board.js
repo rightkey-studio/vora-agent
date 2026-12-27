@@ -37,7 +37,7 @@ const alike = text => text.replace(/\s+/g, '').toLowerCase()
 
 export class TaskBoard {
   /**
-   * @param {{ groups: { store: import('../groups/store.js').GroupStore, coordinator: import('../groups/coordinator.js').GroupCoordinator, work: import('../groups/work.js').GroupWork, opening: import('../groups/opening.js').GroupOpening },
+   * @param {{ groups: { store: import('../groups/store.js').GroupStore, coordinator: import('../groups/coordinator.js').GroupCoordinator, work: import('../groups/work.js').GroupWork, requests: import('../system/requests.js').SystemRequests },
    *   conductor: import('../engine/conductor.js').PartnerConductor, clock: typeof import('../groups/limiter.js').systemClock, report?: (error: Error, what: string) => void }} options
    */
   constructor({ groups, conductor, clock, report = () => {} }) {
@@ -267,8 +267,7 @@ export class TaskBoard {
       const text = this.startText(task)
       await this.conductor.converse(target, { text, clientId: `task:${task.id}:${task.updatedAt}`, task: this.about(task.id, target, text) })
     } finally {
-      // An empty conversation would come up as the user's next draft.
-      if (target === task.id && !this.registry.messages(target).length && !this.registry.queue(target).inputs.length) this.registry.deleteTask(target)
+      if (target === task.id) this.registry.dropEmptyTask(target)
     }
   }
 
@@ -280,13 +279,7 @@ export class TaskBoard {
   // A conversation of the task's own in its project, made once.
   conversationFor(task, partnerId) {
     this.projectOf(task.projectId)
-    if (this.registry.isTask(task.id)) return task.id
-    const { plan: _plan, ...route } = this.conductor.nextRoute(this.registry.session(this.conductor.sessionOf(partnerId)))
-    this.registry.db.transaction(() => {
-      this.registry.createTask({ id: task.id, kind: 'project', projectId: task.projectId, title: task.title, route })
-      this.registry.assignTask(task.id, partnerId)
-    })
-    this.conductor.refresh(partnerId)
+    if (!this.registry.isTask(task.id)) this.conductor.startInProject({ id: task.id, projectId: task.projectId, partnerId, title: task.title })
     return task.id
   }
 
@@ -297,7 +290,7 @@ export class TaskBoard {
   }
 
   startText(task) {
-    return `${task.ownerId === null ? '安排这件任务。你自己能做就直接做，要别的伙伴一起做就拉群：' : '做这件任务：'}${taskText(task, task.parentId && this.store.find(task.parentId))}`
+    return `${task.ownerId === null ? this.groups.requests.leave(this.partnerFor(task), 'groups') === 'off' ? '安排这件任务：' : '安排这件任务。你自己能做就直接做，要别的伙伴一起做就拉群：' : '做这件任务：'}${taskText(task, task.parentId && this.store.find(task.parentId))}`
   }
 
   /**
@@ -455,11 +448,12 @@ export class TaskBoard {
     const { onTask, taskNamed, taskSince, taskResult, sessionId } = state
     state.onTask = null
     const task = onTask && !this.closed && this.store.find(onTask)
-    if (!task || task.closed !== null || task.groupId !== null) return
+    // Its partner opened a group or a conversation for it meanwhile: it goes on there.
+    if (!task || task.closed !== null || task.groupId !== null || task.sessionId !== sessionId) return
     // In a partner's own chat much else is said: a result once handed in stays until somebody speaks of the task.
     if (task.deliveredAt !== null && !taskNamed && !taskResult && !this.registry.isTask(sessionId)) return
     // The user is to say something first, and then it goes on.
-    const waits = this.groups.opening.open().some(request => request.sessionId === sessionId && request.workId === null) || this.groups.work.planning(sessionId, 0) || this.plans.ofTask(task.id) !== null
+    const waits = this.groups.requests.open().some(request => request.sessionId === sessionId && request.workId === null) || this.groups.work.planning(sessionId, 0) || this.plans.ofTask(task.id) !== null
     if (outcome !== 'completed' || waits) { this.store.takenBack(task.id); return }
     const said = this.registry.messagesAfter(sessionId, taskSince).findLast(row => row.role === 'assistant' && !row.content.agent && !row.content.quick && row.content.text?.trim())
     this.store.delivered(task.id, { text: taskResult ?? said?.content.text.trim() ?? '' })

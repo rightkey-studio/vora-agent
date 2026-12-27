@@ -70,7 +70,7 @@ export class GroupWork {
    * @param {{ store: import('./store.js').GroupStore, conductor: import('../engine/conductor.js').PartnerConductor, clock?: typeof systemClock, report?: (error: Error, what: string) => void }} options
    */
   constructor({ store, conductor, clock = systemClock, report = () => {} }) {
-    Object.assign(this, { store, conductor, clock, report, tells: null, opening: null, closed: false })
+    Object.assign(this, { store, conductor, clock, report, tells: null, requests: null, closed: false })
     // workId → what the group was last told the user is asked.
     this.asked = new Map()
     this.grouped = new Set(this.inGroups())
@@ -83,11 +83,11 @@ export class GroupWork {
 
   /**
    * @param {import('./coordinator.js').GroupCoordinator} coordinator - told how work goes.
-   * @param {import('./opening.js').GroupOpening} opening - what the partners ask to open a group for.
+   * @param {import('../system/requests.js').SystemRequests} requests - what the partners may do besides, and what they ask the user for.
    */
-  attach(coordinator, opening) {
+  attach(coordinator, requests) {
     this.tells = coordinator
-    this.opening = opening
+    this.requests = requests
     this.stopListening = coordinator.observe((_groupId, event) => {
       if (['group', 'deleted'].includes(event.type)) this.membersChanged()
       // Known by its session only from now on, or over without the chat having said anything.
@@ -117,20 +117,13 @@ export class GroupWork {
       return { sessionId: main.id }
     }
     if (!registry.isTask(workId)) {
-      const { plan: _plan, ...route } = conductor.nextRoute(main)
-      await this.assertRunnable(route)
-      registry.db.transaction(() => {
-        registry.createTask({ id: workId, kind: 'project', projectId, title, route })
-        registry.assignTask(workId, partnerId)
-      })
-      // Its other sessions work in this project's folders too from now on.
-      conductor.refresh(partnerId)
+      await this.assertRunnable(conductor.nextRoute(main))
+      conductor.startInProject({ id: workId, projectId, partnerId, title })
     }
     try {
       await this.hand({ ...work, chatId: workId, sessionId: workId })
     } finally {
-      // An empty conversation would come up as the user's next draft.
-      if (this.known(workId) && !registry.messages(workId).length && !registry.queue(workId).inputs.length) registry.deleteTask(workId)
+      registry.dropEmptyTask(workId)
     }
     // Stopped while it was handed over, it has none.
     return { sessionId: this.known(workId) ? workId : null }
@@ -293,17 +286,17 @@ export class GroupWork {
     } }
   }
 
-  /** What a partner has besides: opening a group; and in one, what its turns on the group's work need. */
+  /** What a partner has besides: the system abilities; and in a group, what its turns on the group's work need. */
   tools(state) {
-    const opening = this.opening?.tools(state) ?? []
-    if (!this.store.groupsOf(state.partnerId).length) return opening
+    const system = this.requests?.tools(state) ?? []
+    if (!this.store.groupsOf(state.partnerId).length) return system
     const working = () => {
       const work = state.group && this.open(state.group.workId)
       if (!work) throw new PartnerError('not-now', '现在做的不是群里交办的工作')
       return work
     }
     return [
-      ...opening,
+      ...system,
       tool('group_wait', '停下群里交办的这件工作，等群里另一位伙伴。只在缺 TA 手里的东西、自己做不下去时用。这一轮说完就停，群里会 @ TA，TA 给出来后你接着做。', {
         partner: { type: 'string', description: '那位伙伴的名字' },
         reason: { type: 'string', description: '要 TA 给你什么，为什么没有它做不下去' },
@@ -345,7 +338,7 @@ export class GroupWork {
   /**
    * What work waits for from the user, and in which chat the answer goes (partners/respond, partners/plan/start, partners/queue/resume).
    * An approval brings the `call` it is about, which the group's page does not have.
-   * @returns {{ chatId: string, interactions: object[], plan: { id: string, title: string, summary: string } | null, held: { reason: string | null } | null, requests: import('./opening.js').GroupRequest[] } | null}
+   * @returns {{ chatId: string, interactions: object[], plan: { id: string, title: string, summary: string } | null, held: { reason: string | null } | null, requests: object[] } | null}
    */
   attentionOf({ id, state, sessionId, partnerId }) {
     if (state !== 'running' || !this.known(sessionId)) return null
@@ -358,7 +351,7 @@ export class GroupWork {
       chatId, interactions: on ? this.conductor.pendingInteractions(chatId).map(row => this.withCall(sessionId, row)) : [],
       plan: plan && { id: plan.id, title: plan.content.title, summary: plan.content.summary },
       held: paused && queued ? { reason: this.conductor.holdReasons.get(sessionId) ?? null } : null,
-      requests: this.opening?.requestsOfWork(id) ?? [],
+      requests: this.requests?.requestsOfWork(id) ?? [],
     }
     return asks.interactions.length || asks.plan || asks.held || asks.requests.length ? asks : null
   }
@@ -408,7 +401,7 @@ export class GroupWork {
 
   // Whether it goes on once the user said whether others may join, or with what the user said.
   asking(workId, sessionId) {
-    return Boolean(this.opening?.requestsOfWork(workId).length) || this.registry.queue(sessionId).inputs.some(input => input.content.answered?.workId === workId)
+    return Boolean(this.requests?.requestsOfWork(workId).length) || this.registry.queue(sessionId).inputs.some(input => input.content.answered?.workId === workId)
   }
 
   turnOn(workId, sessionId) { return this.conductor.live.get(sessionId)?.group?.workId === workId }

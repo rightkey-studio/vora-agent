@@ -1,6 +1,6 @@
 // "DSHP"; identifies the partner database so a foreign SQLite file is never adopted.
 export const APPLICATION_ID = 0x44534850
-export const SCHEMA_VERSION = 9
+export const SCHEMA_VERSION = 10
 
 export const PARTNER_KINDS = Object.freeze(['default', 'custom'])
 export const PARTNER_STATUSES = Object.freeze(['active', 'paused', 'error', 'archived', 'deleting'])
@@ -21,7 +21,7 @@ export const READ_STATES = Object.freeze([...OPEN_READS, 'done', 'passed', 'with
 export const READ_VERDICTS = Object.freeze(['mine', 'could', 'no', 'mentioned', 'appointed', 'fallback'])
 export const OPEN_WORK = Object.freeze(['pending', 'running', 'waiting'])
 export const WORK_STATES = Object.freeze([...OPEN_WORK, 'done', 'failed', 'stopped'])
-// What became of a partner's request to open a group. `void`: nobody can answer it any more, or a later one took its place.
+// What became of what a partner asked the user for. `void`: nobody can answer it any more, or a later one took its place.
 export const REQUEST_STATES = Object.freeze(['open', 'granted', 'refused', 'void'])
 export const BOARD_KINDS = Object.freeze(['task', 'bug'])
 export const BOARD_ENDS = Object.freeze(['done', 'dropped'])
@@ -289,6 +289,52 @@ BEGIN
   UPDATE board_tasks SET owner_kind = NULL, owner_id = NULL, updated_at = OLD.updated_at WHERE owner_id = OLD.id AND closed IS NULL;
 END;
 
+CREATE TABLE board_plans (
+  id TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+  partner_id TEXT NOT NULL REFERENCES partner_profiles(id) ON DELETE CASCADE,
+  content_json TEXT NOT NULL ${JSON_OBJECT('content_json')},
+  state TEXT NOT NULL DEFAULT 'open' CHECK (state IN (${list(PLAN_STATES)})),
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX uniq_board_plans_open ON board_plans(session_id) WHERE state = 'open';
+`
+
+// What the partners ask the user for with a system ability (system/requests.js). `ability` is checked in code, so a new one needs no new table.
+const SYSTEM_REQUESTS = String.raw`
+CREATE TABLE system_requests (
+  id TEXT PRIMARY KEY,
+  ability TEXT NOT NULL,
+  partner_id TEXT NOT NULL REFERENCES partner_profiles(id) ON DELETE CASCADE,
+  session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+  work_id TEXT REFERENCES group_work(id) ON DELETE SET NULL,
+  group_id TEXT REFERENCES groups(id) ON DELETE SET NULL,
+  content_json TEXT NOT NULL ${JSON_OBJECT('content_json')},
+  state TEXT NOT NULL DEFAULT 'open' CHECK (state IN (${list(REQUEST_STATES)})),
+  made_json TEXT ${OPTIONAL_JSON_OBJECT('made_json')},
+  answered_seq INTEGER,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX uniq_system_requests_open ON system_requests(session_id, ability) WHERE state = 'open';
+CREATE INDEX system_requests_by_partner ON system_requests(partner_id);
+
+CREATE TRIGGER system_request_partner_rests AFTER UPDATE OF status ON partner_profiles WHEN NEW.status IN ('paused', 'archived', 'deleting')
+BEGIN UPDATE system_requests SET state = 'void', updated_at = NEW.updated_at WHERE partner_id = NEW.id AND state = 'open'; END;
+
+CREATE TRIGGER system_request_group_deleted BEFORE DELETE ON groups
+BEGIN
+  UPDATE system_requests SET state = 'void', updated_at = ${NOW_MS} WHERE state = 'open'
+    AND (group_id = OLD.id OR work_id IN (SELECT id FROM group_work WHERE group_id = OLD.id));
+END;
+
+CREATE TRIGGER system_request_work_over AFTER UPDATE OF state ON group_work WHEN NEW.state NOT IN (${list(OPEN_WORK)})
+BEGIN UPDATE system_requests SET state = 'void', updated_at = NEW.updated_at WHERE work_id = NEW.id AND state = 'open'; END;
+`
+
+// What version 9 had in its place: one ability, with a table and a switch of its own.
+const GROUP_REQUESTS_V9 = String.raw`
 CREATE TABLE group_requests (
   id TEXT PRIMARY KEY,
   partner_id TEXT NOT NULL REFERENCES partner_profiles(id) ON DELETE CASCADE,
@@ -316,25 +362,25 @@ END;
 
 CREATE TRIGGER group_request_work_over AFTER UPDATE OF state ON group_work WHEN NEW.state NOT IN (${list(OPEN_WORK)})
 BEGIN UPDATE group_requests SET state = 'void', updated_at = NEW.updated_at WHERE work_id = NEW.id AND state = 'open'; END;
-
-CREATE TABLE board_plans (
-  id TEXT PRIMARY KEY,
-  session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
-  partner_id TEXT NOT NULL REFERENCES partner_profiles(id) ON DELETE CASCADE,
-  content_json TEXT NOT NULL ${JSON_OBJECT('content_json')},
-  state TEXT NOT NULL DEFAULT 'open' CHECK (state IN (${list(PLAN_STATES)})),
-  created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL
-);
-CREATE UNIQUE INDEX uniq_board_plans_open ON board_plans(session_id) WHERE state = 'open';
 `
-
-// Whether a partner may open groups without asking. No profile version has it: it is the user's switch, not who the partner is.
-const OPENS_GROUPS = 'can_open_groups INTEGER NOT NULL DEFAULT 0 CHECK (can_open_groups IN (0, 1))'
 const TASK_BOARD = String.raw`
-ALTER TABLE partner_profiles ADD COLUMN ${OPENS_GROUPS};
+ALTER TABLE partner_profiles ADD COLUMN can_open_groups INTEGER NOT NULL DEFAULT 0 CHECK (can_open_groups IN (0, 1));
 ALTER TABLE group_work ADD COLUMN ${TASK_OF_WORK};
-${BOARD}`
+${BOARD}
+${GROUP_REQUESTS_V9}`
+
+// How far the user lets a partner go with each system ability (abilities.js). No profile version has it: it is the user's choice, not who the partner is.
+const SYSTEM_LEAVES = `system_json TEXT NOT NULL DEFAULT '{}' ${JSON_OBJECT('system_json')}`
+// No released app had version 9, so what was asked then is not kept; what the user chose is.
+const SYSTEM_ABILITIES = String.raw`
+ALTER TABLE partner_profiles ADD COLUMN ${SYSTEM_LEAVES};
+UPDATE partner_profiles SET system_json = '{"groups":"always"}' WHERE can_open_groups = 1;
+DROP TRIGGER group_request_partner_rests;
+DROP TRIGGER group_request_group_deleted;
+DROP TRIGGER group_request_work_over;
+DROP TABLE group_requests;
+ALTER TABLE partner_profiles DROP COLUMN can_open_groups;
+${SYSTEM_REQUESTS}`
 
 const PROJECTS_AND_ARCHIVE = String.raw`
 ${PROJECTS}
@@ -386,7 +432,7 @@ CREATE TABLE direct_sessions (
 
 // What an older database runs to reach each version, in order; a version is
 // reached inside one transaction, so a database is never left between two.
-export const MIGRATIONS = Object.freeze({ 2: DIRECT_SESSIONS, 3: TASKS_FROM_DIRECT_SESSIONS, 4: PROJECTS_AND_ARCHIVE, 5: PARTNER_PROJECTS, 6: GROUPS_V6, 7: PROJECTS_OF_GROUPS, 8: JOB_TITLES, 9: TASK_BOARD })
+export const MIGRATIONS = Object.freeze({ 2: DIRECT_SESSIONS, 3: TASKS_FROM_DIRECT_SESSIONS, 4: PROJECTS_AND_ARCHIVE, 5: PARTNER_PROJECTS, 6: GROUPS_V6, 7: PROJECTS_OF_GROUPS, 8: JOB_TITLES, 9: TASK_BOARD, 10: SYSTEM_ABILITIES })
 
 // sessions.queue_json holds the inputs waiting for the engine, oldest first; the
 // queue belongs to the product session, not to an engine, so it survives Host
@@ -430,7 +476,7 @@ CREATE TABLE partner_profiles (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
   job_title TEXT NOT NULL DEFAULT '',
-  ${OPENS_GROUPS}
+  ${SYSTEM_LEAVES}
 );
 CREATE UNIQUE INDEX uniq_partner_profiles_name ON partner_profiles(name_key) WHERE status != 'deleting';
 CREATE UNIQUE INDEX uniq_partner_profiles_default ON partner_profiles(kind) WHERE kind = 'default';
@@ -503,4 +549,5 @@ ${TASKS}
 ${PARTNER_PROJECTS}
 ${GROUPS}
 ${GROUP_PROJECTS}
-${BOARD}`
+${BOARD}
+${SYSTEM_REQUESTS}`

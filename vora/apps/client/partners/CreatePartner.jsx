@@ -20,7 +20,7 @@ export function CreatePartner({ call, projectId, onClose, onCreated }) {
   const notify = useToast()
   const [page, setPage] = useState('form')
   const [choosing, setChoosing] = useState(false)
-  const [form, setForm] = useState(() => ({ name: '', avatar: randomFace(), upload: null, jobTitle: '', description: '', soul: '', projects: projectId ? [projectId] : [], route: null, off: { app: [], skill: [], connector: [], system: SYSTEM.map(row => row.id) } }))
+  const [form, setForm] = useState(() => ({ name: '', avatar: randomFace(), upload: null, jobTitle: '', description: '', soul: '', projects: projectId ? [projectId] : [], route: null, off: { app: [], skill: [], connector: [] }, system: Object.fromEntries(SYSTEM.map(row => [row.id, 'ask'])) }))
   const [nameError, setNameError] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -36,7 +36,6 @@ export function CreatePartner({ call, projectId, onClose, onCreated }) {
   // A skill an App brings goes with the App.
   const skills = (skillList.value ?? []).filter(skill => !form.off.app.includes(skill.app)).map(skill => ({ ...skill, enabled: !form.off.skill.includes(skill.name) }))
   const connectors = (connectorList.value ?? []).map(row => ({ ...row, enabled: !form.off.connector.includes(row.id) }))
-  const system = Object.fromEntries(SYSTEM.map(row => [row.id, !form.off.system.includes(row.id)]))
   const known = appList.value && connectorList.value && (skillList.value || !route)
   const failed = [models, appList, skillList, connectorList, projects].filter(read => read.error)
   const name = form.name.trim()
@@ -48,7 +47,7 @@ export function CreatePartner({ call, projectId, onClose, onCreated }) {
     try {
       const off = { disabledApps: apps.filter(app => !app.enabled).map(app => app.id), disabledSkills: skills.filter(skill => !skill.enabled).map(skill => skill.name),
         disabledConnectors: connectors.filter(row => !row.enabled).map(row => row.id) }
-      const partner = await call('partners/create', { name, avatar: form.avatar, projects: form.projects, ...off, ...Object.fromEntries(SYSTEM.filter(row => system[row.id]).map(row => [row.field, true])),
+      const partner = await call('partners/create', { name, avatar: form.avatar, projects: form.projects, ...off, system: form.system,
         ...(form.jobTitle.trim() ? { jobTitle: form.jobTitle.trim() } : {}), ...(form.description.trim() ? { description: form.description.trim() } : {}), ...(form.soul.trim() ? { soul: form.soul.trim() } : {}), ...(route ? { model: route } : {}) })
       if (form.upload) await upload(partner.id)
       onCreated(partner)
@@ -76,7 +75,7 @@ export function CreatePartner({ call, projectId, onClose, onCreated }) {
       ? <><Button disabled={busy} onClick={() => setChoosing(true)}><Icon name="grid" size={16} />模板</Button>
         <Button variant="primary" className="partner-submit" busy={busy} disabled={!name} onClick={submit}>创建<Keys keys={submitKeys} /></Button></>
       : <Button variant="primary" className="partner-submit" onClick={back}>完成</Button>}>
-    {page === 'capabilities' ? <Capabilities {...{ apps, skills, connectors, system }} onChange={(kind, names, enabled) => setForm(old => ({ ...old,
+    {page === 'capabilities' ? <Capabilities {...{ apps, skills, connectors }} system={form.system} onChange={(kind, names, enabled) => setForm(old => kind === 'system' ? { ...old, system: { ...old.system, ...Object.fromEntries(names.map(id => [id, enabled])) } } : ({ ...old,
       off: { ...old.off, [kind]: enabled ? old.off[kind].filter(id => !names.includes(id)) : [...new Set([...old.off[kind], ...names])] } }))} />
       : page === 'soul' ? <Textarea className="partner-soul" aria-label={PAGES.soul} placeholder={SOUL_HINT} autoFocus value={form.soul} onChange={event => change({ soul: event.target.value })} />
       : <div className="partner-form" onKeyDown={event => {

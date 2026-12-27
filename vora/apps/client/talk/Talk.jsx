@@ -166,7 +166,7 @@ export function Talk({ canvas, chat: given, chatId, partners, store, sending, li
   function other({ item, next, newest: last }) {
     const { message } = item, { content } = message
     if (content.kind === 'group-work') return <Handed {...{ message, partners, lang }} onOpenGroup={does.openGroup} />
-    if (content.kind === 'group-answer') return <Answered {...{ message, lang }} onOpenGroup={does.openGroup} />
+    if (content.kind === 'request-answer') return <Answered {...{ message, lang }} onOpenGroup={does.openGroup} />
     if (item.kind !== 'error' || content.kind !== 'turn-failed') return <HostNote item={item} partnerName={name} onFailureAction={does.fail} onOpenChat={does.openChat} />
     if (next?.kind === 'error' && next.message.content.kind === 'turn-failed' && next.message.content.code === content.code) {
       const title = turnFailure(content, message.engine)?.title ?? t.turnFailed

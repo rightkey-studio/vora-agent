@@ -10,10 +10,10 @@
 | run（`group_work`） | 群里交办的一次工作，是某件任务的一次执行。退回重做是同一件任务的又一次执行，用同一个会话，会话已删才新开。检查别人的活也是一次执行，`request.checks` 为真，挂在被检查的任务下，不另成任务 |
 | lead | 大任务的负责人，也就是 `ownerId` |
 
-## 数据（伙伴库第 9 版，只升这一次）
+## 数据（伙伴库第 9 版；系统能力的两处在第 10 版）
 
-- `partner_profiles.can_open_groups`：伙伴设置「能力 · 系统」里的「拉群」是不是「总是允许」，默认 0（先问我），旧伙伴也是 0。不进资料版本，伙伴的任何工具都改不了它，只有用户经 `partners/create`、`partners/profile/update` 和拉群请求选「总是允许」能改。单独改它时不检查、也不增加资料版本。
-- `group_requests`：拉群或往群里加人的请求。记是谁、在哪个会话提的、想拉谁和各自分工、群名、目标、原因、用户原话的消息编号、状态（`open`、`granted`、`refused`、`void`）、建成的群。同一个会话最多一条 `open`，由唯一索引保证；会话或伙伴删除时一起删，伙伴暂停、群被删、那件群工作结束时转为 `void`。想拉的人都暂停或删除了，也转为 `void`，并告诉提请求的会话；只少了几位，就拉剩下的。同一个会话里换了人或目标再提一次，旧的转为 `void`，出一条新编号的请求，用户不会同意到没看过的内容。
+- `partner_profiles.system_json`（第 10 版）：伙伴设置「能力 · 系统」里每一项选的是 `off`（关闭）、`ask`（先问我）还是 `always`（总是允许），例如 `{"groups":"ask","conversations":"always"}`，还有 `projects`、`partners`；没有选过的按 `ask` 算，旧伙伴也是。不进资料版本，伙伴的任何工具都改不了它，只有用户经 `partners/create`、`partners/profile/update` 和请求卡片选「总是允许」能改。单独改它时不检查、也不增加资料版本。
+- `system_requests`（第 10 版，取代第 9 版的 `group_requests`）：伙伴要用某项系统能力、等用户点头的请求。`ability` 是哪一项，`content_json` 是这一项自己的内容（拉群是想拉谁和各自分工、群名、目标、原因、用户原话的消息编号；新建对话是标题、目标、原因、项目和用户原话；新建项目是名字、原因、一起关联的伙伴；新建伙伴是名字、岗位、职责、性格、原因和项目），另记是谁、在哪个会话提的、状态（`open`、`granted`、`refused`、`void`）、做成了什么（`made_json`，如 `{"kind":"group","id":"…"}`，`kind` 是 `group`、`conversation`、`project` 或 `partner`）。同一个会话里同一项能力最多一条 `open`，由唯一索引保证；会话或伙伴删除时一起删，伙伴暂停、群被删、那件群工作结束时转为 `void`。这项能力被关掉了，或者已经做不成了（拉群是想拉的人都暂停或删除了），也转为 `void`，并告诉提请求的会话；拉群只少了几位，就拉剩下的。同一个会话里换了内容再提一次，旧的转为 `void`，出一条新编号的请求，用户不会同意到没看过的内容。
 - `board_tasks`：`parent_id`（最多两级，触发器拦第三级）、`kind`（`task`、`bug`）、`title`、`goal`、`steps`（怎么复现）、`raised_by`、`owner_kind`（`partner`、`user`、空）、`owner_id`、`owner_name`（伙伴删除后，已关闭的任务靠它显示名字；没关闭的清空负责人）、`assigned_by`（空是用户；等于负责人自己的，是它给自己留的那部分，做完就关闭）、`project_id`、`group_id`（一个群最多属于一件大任务）、`session_id`、`due_at`、`source_json`、`candidate`、`position`、`returns`、`delivered_at`、`result_json`、`closed`（空、`done`、`dropped`）、`closed_at`。**没有状态列。**
 - `group_work.task_id`：这次执行属于哪件任务。群里开始的每件工作都有任务；群有大任务时挂在它下面。
 - `board_plans`：对话里的计划卡片。同一个会话最多一张 `open`，伙伴再提一次就替换它。
@@ -25,7 +25,7 @@
 | 列 | 条件 |
 | --- | --- |
 | `done` | `closed` 不为空 |
-| `confirm` | 有拉群请求、批准、提问、计划（引擎的计划模式或计划卡片）、停住的队列在等用户；群停下来问要不要继续；退回到上限；做完了由用户看；中断了没人接着做 |
+| `confirm` | 有系统能力的请求、批准、提问、计划（引擎的计划模式或计划卡片）、停住的队列在等用户；群停下来问要不要继续；退回到上限；做完了由用户看；中断了没人接着做 |
 | `doing` | 会话正在做或排着队；在等别的伙伴；做完了等派活的伙伴看；大任务的群里有人在看消息或正要说话，或有小任务正在做 |
 | `todo` | 其余 |
 
@@ -99,21 +99,25 @@ type BoardTask = {
 | --- | --- |
 | 应用事件 `board.changed` | 看板有变化，200 毫秒合并一次；收到后重读 `board/list` 或接着长轮询 |
 | `partners/send` | 可选 `taskId`：这句话就是开工，或是对这件任务说的 |
-| `partners/chat` 与它的事件 | `requests: GroupRequest[]`（事件 `requests`）、`boardTask: BoardTask \| null`（这段对话正在做或等确认的那件，事件 `board-task`；`task` 已经是项目会话本身）、`taskPlan`（事件 `task-plan`） |
-| `partners/profile`、`partners/profile/update`、`partners/create`（可选） | `canOpenGroups: boolean` |
-| `partners/group-request/answer` | `requestId`、`decision: 'once' \| 'always' \| 'refuse'`，返回 `{ groupId }`；已经处理过的返回当时的结果 |
+| `partners/chat` 与它的事件 | `requests: SystemRequest[]`（事件 `requests`）、`boardTask: BoardTask \| null`（这段对话正在做或等确认的那件，事件 `board-task`；`task` 已经是项目会话本身）、`taskPlan`（事件 `task-plan`） |
+| `partners/profile`、`partners/profile/update`、`partners/create`（可选） | `system: Record<'groups' \| 'conversations' \| 'projects' \| 'partners', 'off' \| 'ask' \| 'always'>`；改的时候只写要改的项 |
+| `partners/request/answer` | `requestId`、`decision: 'once' \| 'always' \| 'refuse'`、可选 `folders`（只有新建项目能带，要先经 `desktop/addProject` 由用户选过，否则 `access-denied`），返回 `{ state, made }`；已经处理过的返回当时的结果 |
 | 群对象（列表、快照、`group` 事件） | `goal: { taskId, text, done, total } \| null`，没有目标是 `null`；`openedBy: string \| null` |
-| 群工作的 `attention` | `requests: GroupRequest[]` |
+| 群工作的 `attention` | `requests: SystemRequest[]` |
 | `groups/open` 与它的事件 | `task: BoardTask \| null`（事件 `task`）：大任务等确认时，输入框上方用它出「通过、退回」 |
 | 群消息 | `content.kind: 'opened'`，`by` 是拉群的伙伴、`members` 是一起进来的；`content.kind: 'brief'`，`said: { id, text }[]` 是用户原来交代这件事的几句。只带文字，附件不带 |
 | 群消息 | `content.asks: { question, options }`：负责人用这条消息问了用户。问题还开着没有，以 `task.ask` 为准 |
 | 群列表的 `asking` | 负责人的问题没有回答时也是 `true` |
-| 会话消息 | `content.kind: 'group-answer'`（`role: 'notice'`，`source: 'host'`）：拉群请求的结果，`state` 是 `granted`、`refused`、`void`，`groupId`、`name`；`text` 是给伙伴看的，界面按 `state` 走文案。进私聊时带 `work`，和 `group-work` 一样是要求不是步骤，要始终显示 |
-| 名单和项目会话的 `waiting` | 有拉群请求时也是 `'approval'` |
+| 会话消息 | `content.kind: 'request-answer'`（`role: 'notice'`，`source: 'host'`）：系统能力请求的结果，`ability` 是哪一项，`state` 是 `granted`、`refused`、`void`，`made` 是做成的东西（没有做成是 `null`），`name`；`text` 是给伙伴看的，界面按 `ability` 和 `state` 走文案。进私聊时带 `work`，和 `group-work` 一样是要求不是步骤，要始终显示 |
+| 会话消息 | `content.kind: 'conversation-opened'`（`role: 'notice'`）：伙伴新开的对话里的第一条，带 `title`、`goal`、`by`（哪位伙伴）、`from`（从哪段对话开的）、`said: { id, text }[]`（用户的原话）；`text` 是给伙伴看的，界面不显示。它不算用户说的话，不能改也不能重发，改它返回 `conversation-opened` |
+| 名单和项目会话的 `waiting` | 有系统能力的请求时也是 `'approval'` |
 
 ```ts
-type GroupRequest = { id: string, partnerId: string, chatId: string, groupId: string | null, name: string, goal: string, reason: string, projectName: string | null,
-  members: { id: string, name: string, duty: string }[], createdAt: number }   // groupId 不为空是往这个群里加人；projectName 是新群会归到的项目，没有或已归档是 null
+type SystemRequest = { id: string, partnerId: string, chatId: string, name: string, reason: string, createdAt: number } & (   // 每项能力有自己的字段
+  | { ability: 'groups', goal: string, groupId: string | null, projectName: string | null, members: { id: string, name: string, duty: string }[] }   // groupId 不为空是往这个群里加人；projectName 是新群会归到的项目，没有或已归档是 null
+  | { ability: 'conversations', goal: string, projectName: string }
+  | { ability: 'projects', members: { id: string, name: string }[] }   // 会关联的伙伴，含提出的那位
+  | { ability: 'partners', jobTitle: string, description: string, personality: string, projectName: string })
 type TaskPlan = { id: string, title: string, rows: { id: string, title: string, goal: string, owner: BoardTask['owner'], on: boolean, candidate: boolean, project: string | null }[] }   // project 是开始后归到的项目名
 ```
 
@@ -125,7 +129,11 @@ type TaskPlan = { id: string, title: string, rows: { id: string, title: string, 
 
 | 工具 | 做什么 |
 | --- | --- |
-| `group_open` | 拉群或往这件任务的群里加人。没有权限时由宿主记下请求并让伙伴结束这一轮，结果由宿主作为一条输入送回来。可选 `project`：写伙伴自己关联的项目名，没有关联的返回 `no-project`；不写时依次用这段对话的项目、这件任务的项目，再没有而伙伴只关联了一个项目、用户的原话又提到它，就用那一个。请求卡片会写出是哪个项目 |
+| `group_open` | 拉群或往这件任务的群里加人。「拉群」关闭时没有这个工具；选「先问我」时由宿主记下请求并让伙伴结束这一轮，结果由宿主作为一条输入送回来。可选 `project`：写伙伴自己关联的项目名，没有关联的返回 `no-project`；不写时依次用这段对话的项目、这件任务的项目，再没有而伙伴只关联了一个项目、用户的原话又提到它，就用那一个。请求卡片会写出是哪个项目 |
+| `conversation_open` | 在自己关联的项目里新建一个由自己做的对话，写标题、完成标准、原因和项目，引用用户的原话。「新建对话」关闭、没有关联项目，或者本对话就是这样开出来的，都没有这个工具。这一轮没有用户的话返回 `user-only`；同名的还没结束返回 `conversation-exists` 和它的链接；还有别的请求在等时返回 `not-now`；做群里交办的工作时不能用。这一轮正在做的看板任务直接移过去，不建第二件 |
+| `project_create` | 新建项目，写名字、原因，可选一起关联的伙伴；自己自动关联。没有文件夹参数：伙伴能读写关联项目的文件夹，所以只有用户能选，在请求卡片上或项目设置里。已有同名项目返回 `project-exists` |
+| `partner_create` | 新建伙伴，写名字、岗位、职责、性格、原因，可选项目（只能是自己关联的）。头像从图库里挑没人用的；新伙伴的系统能力都是「先问我」，模型用默认的。重名返回 `duplicate-name` |
+| `conversation_read` | 按链接读一段对话，长的分页。没有链接不能搜别的伙伴的历史，规则见[对话的引用与分享](../conversation-share/README.md) |
 | `task_view` | 看任务和候选；看板内容不自动进对话，只有查了才有 |
 | `task_create` | `start` 把用户刚交代的事记上并由自己开始做，`note` 记进待办，`bug` 提 Bug，`candidate` 留候选，`plan` 出计划卡片（`with_candidates` 由宿主把候选附在后面，一律不勾）。可选 `project`（计划里每行一个）：写项目名，没有的返回 `no-project`；不写时用这段对话的项目，再没有就用用户这次原话里提到的那一个项目，提到几个又分不清时不归项目。计划卡片写出是哪个项目 |
 | `task_update` | 改标题、补复现步骤；自己派的还能改完成标准、换没开工的人、不做；负责人能把小任务移出大任务 |
@@ -157,8 +165,12 @@ type TaskPlan = { id: string, title: string, rows: { id: string, title: string, 
 
 派活的人读了交付，没有退回、没有 @ 做的人、也没有开始检查，就算通过。Bug 例外：提它的人只读了、没有复测，宿主自动为 TA 开一次复测。全部小任务完成而负责人没有交结论时，宿主叫负责人来写；负责人这时说的话就是结论。没有目标的群，提示词、工具和行为都和原来一样，只是每件工作在库里自动成为一件任务。
 
-用户点头只认 RPC。伙伴在同一个会话里被拒绝后，用户没有再说话之前再次调用 `group_open` 直接返回上次的拒绝。
+用户点头只认 RPC。伙伴在同一个会话里被拒绝后，用户没有再说话之前再次调用同一项能力的工具直接返回上次的拒绝。新建对话、项目、伙伴共用 `SystemRequests.mayMake`：做群里交办的工作时不能用、这一轮要有用户的话、一次只等一个请求。
 
 常量集中在 `core/board/limits.js`。`RETURNS_MAX = 3`：任何一件任务（不只 Bug）第 3 次被退回时，宿主不再开工，把群的 `halt` 设成 `asking`。用户点继续（`groups/continue`）就清零并自动接着改；用户在群里说了话也重新数。
 
-拉群的流程在 `core/groups/opening.js`，群里的目标、退回和续聊在 `core/groups/coordinator.js`，任务表在 `core/board/store.js`。
+系统能力的统一流程在 `core/system/requests.js`：查这位伙伴的选择，该问就记下请求，用户回答后执行，把结果送回原会话。有哪些能力登记在 `core/partners/abilities.js`，每一项自己的工具和做法由它的模块提供，拉群是 `core/groups/opening.js`，新建对话是 `core/conversations/opening.js`，新建项目和伙伴是 `core/partners/making.js`，共用的查名字、取用户原话在 `core/system/matter.js`。加一项要做五件事：登记名字、向 `SystemRequests.provide` 提供做法、`parts.jsx` 的 `SYSTEM` 加一行、`apps/client/groups/Requests.jsx` 加一张卡片、`locale.mjs` 的 `group.abilities` 加文案；漏了界面那三处，`capabilities.test.mjs` 会报错。
+
+在项目里给伙伴开会话只有 `PartnerConductor.startInProject` 一处，看板开工、群里交办和伙伴新建对话都用它。
+
+群里的目标、退回和续聊在 `core/groups/coordinator.js`，任务表在 `core/board/store.js`。

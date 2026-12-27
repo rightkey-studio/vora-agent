@@ -192,11 +192,11 @@ test('a wish to open a group, its answer and a plan stand in the talk after what
   const said = { id: 'm', seq: 1, role: 'assistant', content: { text: '我想拉上林舟。' }, createdAt: 1 }
   const { document, change } = await page(t, { messages: [said] })
   const kinds = () => [...document.querySelectorAll('.pt-row')].map(node => node.dataset.kind)
-  change({ requests: [{ id: 'r', partnerId: 'clara', chatId: 'clara', groupId: null, name: '周报', goal: '写完', reason: '两个人快', projectName: null, members: [{ id: 'lin', name: '林舟', duty: '写数据' }], createdAt: 2 }] })
+  change({ requests: [{ id: 'r', ability: 'groups', partnerId: 'clara', chatId: 'clara', groupId: null, name: '周报', goal: '写完', reason: '两个人快', projectName: null, members: [{ id: 'lin', name: '林舟', duty: '写数据' }], createdAt: 2 }] })
   await until(() => document.querySelector('.gc-wait'))
   assert.deepEqual(kinds(), ['time', 'said', 'ask'])
   assert.equal(document.querySelectorAll('.gc-typing').length, 0, 'nobody writes while the user is asked')
-  change({ requests: [], messages: [said, { id: 'n', seq: 2, role: 'notice', source: 'host', content: { kind: 'group-answer', requestId: 'r', state: 'granted', groupId: 'g', name: '周报', text: '' }, createdAt: 3 }],
+  change({ requests: [], messages: [said, { id: 'n', seq: 2, role: 'notice', source: 'host', content: { kind: 'request-answer', requestId: 'r', ability: 'groups', state: 'granted', made: { kind: 'group', id: 'g' }, name: '周报', text: '' }, createdAt: 3 }],
     taskPlan: { id: 'p', title: '今天', rows: [{ id: 'x', title: '写周报', goal: '', owner: null, on: true, candidate: false, project: null }] } })
   await until(() => document.querySelector('.tb-plan'))
   assert.deepEqual(kinds(), ['time', 'said', 'other', 'ask'])

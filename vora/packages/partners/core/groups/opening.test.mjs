@@ -11,6 +11,7 @@ import { fakeClock, settled, temporary } from './test-kit.mjs'
 
 const route = { engine: 'hx-scripted', provider: 'hx-source', model: 'hx-model-b' }
 const NOBODY = { userTask: false, todo: false }
+const VOID = { state: 'void', made: null }
 
 function open(t, root = temporary(t)) {
   const registry = new PartnerRegistry(root)
@@ -29,8 +30,8 @@ function open(t, root = temporary(t)) {
   const workers = () => engine.handles.filter(handle => !handle.spec.chatOnly)
   const of = sessionId => workers().findLast(handle => handle.spec.sessionId === sessionId)
   const call = (handle, name, args, grants = { userTask: true, todo: true }) => handle.spec.tools().find(tool => tool.name === name).execute(args, { callId: 'c', turn: () => ({ id: 't', inputs: [{ text: '', grants }] }) })
-  return { root, registry, engine, conductor, settings, groups, store: groups.store, board: groups.store.board, opening: groups.opening, coordinator: groups.coordinator, reports, events, close, workers, of, call,
-    requests: () => events.filter(([, event]) => event.type === 'requests').map(([chatId, event]) => [chatId, event.requests.length]),
+  return { root, registry, engine, conductor, settings, groups, store: groups.store, board: groups.store.board, asked: groups.requests, coordinator: groups.coordinator, reports, events, close, workers, of, call,
+    told: () => events.filter(([, event]) => event.type === 'requests').map(([chatId, event]) => [chatId, event.requests.length]),
     voices: () => engine.handles.filter(handle => handle.spec.chatOnly) }
 }
 
@@ -41,7 +42,7 @@ async function setup(t, { allowed = false, words = ['我的体检报告很吓人
   const world = open(t)
   const { registry, conductor } = world
   const [lin, ming, man] = [['林一', '测试负责人'], ['周明澈', '写用例'], ['小满', '执行']].map(([name, jobTitle]) => registry.create({ name, jobTitle }).id)
-  if (allowed) registry.setCanOpenGroups(lin, true)
+  if (allowed) registry.setSystem(lin, { groups: 'always' })
   const main = conductor.sessionIdOf(lin)
   for (const text of words) {
     await conductor.send(lin, { text })
@@ -52,35 +53,35 @@ async function setup(t, { allowed = false, words = ['我的体检报告很吓人
   const end = async (outcome, handle = world.of(main)) => { handle.finish(outcome); await settled() }
   return { ...world, lin, ming, man, main, ask, end }
 }
-const answered = (registry, sessionId) => registry.messages(sessionId).filter(row => row.content.kind === 'group-answer')
+const answered = (registry, sessionId) => registry.messages(sessionId).filter(row => row.content.kind === 'request-answer')
 
-test('without the switch nothing is opened: the user is asked, once, and the turn is to end', async t => {
-  const { registry, store, opening, ask, lin, ming, man, main, requests, conductor } = await setup(t)
+test('where it is to ask first nothing is opened: the user is asked, once, and the turn is to end', async t => {
+  const { registry, store, asked, ask, lin, ming, man, main, told, conductor } = await setup(t)
   const result = await ask()
   assert.deepEqual([result.opened, result.waiting], [false, true])
   assert.match(result.note, /结束这一轮/)
   assert.deepEqual([store.list(), registry.db.all('SELECT * FROM board_tasks')], [[], []], 'nobody opened anything')
-  const [request] = opening.requestsOf(lin)
-  assert.deepEqual({ ...request, id: 0, createdAt: 0 }, { id: 0, createdAt: 0, partnerId: lin, chatId: lin, groupId: null, name: LOGIN.name, goal: LOGIN.goal, reason: LOGIN.reason, projectName: null,
+  const [request] = asked.requestsOf(lin)
+  assert.deepEqual({ ...request, id: 0, createdAt: 0 }, { id: 0, createdAt: 0, ability: 'groups', partnerId: lin, chatId: lin, groupId: null, name: LOGIN.name, goal: LOGIN.goal, reason: LOGIN.reason, projectName: null,
     members: [{ id: ming, name: '周明澈', duty: '写登录用例' }, { id: man, name: '小满', duty: '等用例出来后执行' }] })
   await ask()
-  assert.deepEqual(opening.requestsOf(lin).map(row => row.id), [request.id], 'the same asked again is the same request')
-  assert.deepEqual(requests(), [[lin, 1]])
+  assert.deepEqual(asked.requestsOf(lin).map(row => row.id), [request.id], 'the same asked again is the same request')
+  assert.deepEqual(told(), [[lin, 1]])
   // What the user is looking at never changes under their hand.
   await ask({ goal: '冒烟跑完就行' })
-  const [changed] = opening.requestsOf(lin)
+  const [changed] = asked.requestsOf(lin)
   assert.notEqual(changed.id, request.id)
-  assert.deepEqual([opening.answer(request.id, 'once'), store.list().length], [{ groupId: null }, 0], 'a yes to what was replaced opens nothing')
-  assert.throws(() => registry.db.run("UPDATE group_requests SET state = 'open' WHERE session_id = ?", main), /UNIQUE/)
+  assert.deepEqual([asked.answer(request.id, 'once'), store.list().length], [VOID, 0], 'a yes to what was replaced opens nothing')
+  assert.throws(() => registry.db.run("UPDATE system_requests SET state = 'open' WHERE session_id = ?", main), /UNIQUE/)
   assert.equal(conductor.waitingFor(lin), null, 'no engine waits meanwhile')
 })
 
 test('once: the group is opened with the goal, who does what and only what the user said of it, and the partner hears of it', async t => {
-  const { registry, store, board, opening, ask, end, lin, ming, man, main, of, requests, voices, reports } = await setup(t)
+  const { registry, store, board, asked, ask, end, lin, ming, man, main, of, told, voices, reports } = await setup(t)
   await ask()
   await end()
-  const [{ id }] = opening.requestsOf(lin)
-  const { groupId } = opening.answer(id, 'once')
+  const [{ id }] = asked.requestsOf(lin)
+  const { made: { id: groupId } } = asked.answer(id, 'once')
   await settled()
   const group = store.get(groupId)
   assert.deepEqual([group.name, group.members.map(member => member.id), group.openedBy], [LOGIN.name, [lin, ming, man], lin])
@@ -99,74 +100,74 @@ test('once: the group is opened with the goal, who does what and only what the u
   const sent = of(main).sent.at(-1)
   assert.match(sent.text, /用户同意了。群「登录今天测完」已经拉好/)
   assert.deepEqual(sent.inputs.map(row => [row.grants, row.source.kind]), [[NOBODY, 'host']])
-  assert.deepEqual(answered(registry, main).map(({ role, source, content }) => [role, source, content.state, content.groupId]), [['notice', 'host', 'granted', groupId]])
-  assert.deepEqual(requests(), [[lin, 1], [lin, 0]])
-  assert.deepEqual([registry.get(lin).canOpenGroups, reports], [false, []], 'once is once')
+  assert.deepEqual(answered(registry, main).map(({ role, source, content }) => [role, source, content.state, content.made]), [['notice', 'host', 'granted', { kind: 'group', id: groupId }]])
+  assert.deepEqual(told(), [[lin, 1], [lin, 0]])
+  assert.deepEqual([registry.get(lin).system.groups, reports], ['ask', []], 'once is once')
   // Another engine that takes over reads it as the host's word, not the user's.
   const { text: handoff } = buildHandoff(registry.messages(main), { reason: 'engine-switch' })
   assert.match(handoff, /### 宿主通知（[^\n]*\n[\s\S]*用户同意了。群「登录今天测完」/)
 })
 
 test('pressed twice, or answered otherwise later, it is one group and one word to the partner', async t => {
-  const { registry, store, opening, ask, end, lin, main } = await setup(t)
+  const { registry, store, asked, ask, end, lin, main } = await setup(t)
   await ask()
   await end()
-  const [{ id }] = opening.requestsOf(lin)
-  const first = opening.answer(id, 'once')
-  assert.deepEqual([opening.answer(id, 'once'), opening.answer(id, 'refuse'), opening.answer(id, 'always')], [first, first, first])
+  const [{ id }] = asked.requestsOf(lin)
+  const first = asked.answer(id, 'once')
+  assert.deepEqual([asked.answer(id, 'once'), asked.answer(id, 'refuse'), asked.answer(id, 'always')], [first, first, first])
   await settled()
-  assert.deepEqual([store.list().length, answered(registry, main).length, registry.get(lin).canOpenGroups], [1, 1, false])
-  assert.throws(() => opening.answer(id, 'yes'), { code: 'invalid-input' })
-  assert.throws(() => opening.answer('nothing', 'once'), { code: 'not-found' })
+  assert.deepEqual([store.list().length, answered(registry, main).length, registry.get(lin).system.groups], [1, 1, 'ask'])
+  assert.throws(() => asked.answer(id, 'yes'), { code: 'invalid-input' })
+  assert.throws(() => asked.answer('nothing', 'once'), { code: 'not-found' })
 })
 
-test('always opens the switch, and the next group needs no asking', async t => {
-  const { registry, store, opening, ask, end, lin, events } = await setup(t)
+test('always is kept, and the next group needs no asking', async t => {
+  const { registry, store, asked, ask, end, lin, events } = await setup(t)
   const { version } = registry.get(lin)
   await ask()
   await end()
-  opening.answer(opening.requestsOf(lin)[0].id, 'always')
+  asked.answer(asked.requestsOf(lin)[0].id, 'always')
   await settled()
-  assert.deepEqual([registry.get(lin).canOpenGroups, registry.get(lin).version], [true, version])
-  assert.ok(events.some(([chatId, event]) => chatId === lin && event.type === 'profile' && event.partner.canOpenGroups))
+  assert.deepEqual([registry.get(lin).system.groups, registry.get(lin).version], ['always', version])
+  assert.ok(events.some(([chatId, event]) => chatId === lin && event.type === 'profile' && event.partner.system.groups === 'always'))
   const other = await ask({ name: '支付回归', goal: '支付主流程没有问题', new_matter: true })
-  assert.deepEqual([other.opened, store.list().length, opening.requestsOf(lin)], [true, 2, []])
+  assert.deepEqual([other.opened, store.list().length, asked.requestsOf(lin)], [true, 2, []])
 })
 
 test('a no holds until the user says something again', async t => {
-  const { registry, conductor, store, opening, ask, end, lin, main, of } = await setup(t)
+  const { registry, conductor, store, asked, ask, end, lin, main, of } = await setup(t)
   await ask()
   await end()
-  const [{ id }] = opening.requestsOf(lin)
-  assert.deepEqual(opening.answer(id, 'refuse'), { groupId: null })
+  const [{ id }] = asked.requestsOf(lin)
+  assert.deepEqual(asked.answer(id, 'refuse'), { state: 'refused', made: null })
   await settled()
   assert.match(of(main).sent.at(-1).text, /用户没有同意拉群/)
-  for (const args of [{}, { name: '换个名字', goal: '换个说法' }]) assert.deepEqual([(await ask(args)).refused, opening.requestsOf(lin)], [true, []])
+  for (const args of [{}, { name: '换个名字', goal: '换个说法' }]) assert.deepEqual([(await ask(args)).refused, asked.requestsOf(lin)], [true, []])
   // However the partner's turn is marked, only what the user wrote counts.
   assert.equal((await ask({}, { userTask: true, todo: true })).refused, true)
   await end()
   await conductor.send(lin, { text: '那还是拉吧' })
   await settled()
   assert.equal((await ask()).waiting, true)
-  assert.deepEqual([opening.requestsOf(lin).length, store.list().length], [1, 0])
+  assert.deepEqual([asked.requestsOf(lin).length, store.list().length], [1, 0])
   assert.equal(answered(registry, main).length, 1)
 })
 
-test('no tool of the partner\'s turns the switch on', async t => {
+test('no tool of the partner\'s changes how far it may go', async t => {
   const { registry, settings, conductor, lin, main, of, call } = await setup(t)
   const update = of(main).spec.tools().find(tool => tool.name === 'self_profile_update')
   assert.ok(update, 'the tool that changes its own profile is there')
-  for (const key of ['canOpenGroups', 'can_open_groups']) {
-    await assert.rejects(async () => call(of(main), 'self_profile_update', { [key]: true }), { code: 'invalid-arguments' })
-    assert.equal(registry.get(lin).canOpenGroups, false)
+  for (const key of ['system', 'system_json']) {
+    await assert.rejects(async () => call(of(main), 'self_profile_update', { [key]: { groups: 'always' } }), { code: 'invalid-arguments' })
+    assert.equal(registry.get(lin).system.groups, 'ask')
   }
-  for (const tool of of(main).spec.tools()) assert.doesNotMatch(JSON.stringify(tool.parameters), /open_?groups/i, tool.name)
+  for (const tool of of(main).spec.tools()) assert.equal('system' in tool.parameters.properties, false, tool.name)
   // Nor does what such a tool stands on.
   const { version } = registry.get(lin)
-  settings.update(lin, { description: '改了', canOpenGroups: true }, version)
-  assert.equal(registry.get(lin).canOpenGroups, false)
-  assert.equal(settings.setCanOpenGroups(lin, true).canOpenGroups, true)
-  assert.equal(registry.get(lin).version, version + 1, 'the switch itself makes no version')
+  settings.update(lin, { description: '改了', system: { groups: 'always' } }, version)
+  assert.equal(registry.get(lin).system.groups, 'ask')
+  assert.equal(settings.setSystem(lin, { groups: 'always' }).system.groups, 'always')
+  assert.equal(registry.get(lin).version, version + 1, 'by itself it makes no version')
   assert.equal(conductor.closed, false)
 })
 
@@ -174,12 +175,12 @@ test('a request outlives the app, and is answered after it', async t => {
   const first = await setup(t)
   await first.ask()
   await first.end()
-  const [request] = first.opening.requestsOf(first.lin)
+  const [request] = first.asked.requestsOf(first.lin)
   await first.close()
   const second = open(t, first.root)
   second.groups.recover()
-  assert.deepEqual(second.opening.requestsOf(first.lin), [request])
-  const { groupId } = second.opening.answer(request.id, 'once')
+  assert.deepEqual(second.asked.requestsOf(first.lin), [request])
+  const { made: { id: groupId } } = second.asked.answer(request.id, 'once')
   await settled()
   assert.equal(second.store.get(groupId).name, LOGIN.name)
   assert.match(second.of(first.main).sent.at(-1).text, /用户同意了/)
@@ -187,13 +188,13 @@ test('a request outlives the app, and is answered after it', async t => {
 })
 
 test('the asking partner pauses, is deleted, or its conversation goes: nobody can say yes any more', async t => {
-  const { registry, settings, conductor, store, opening, ask, end, lin, ming, man, requests, call, of } = await setup(t)
+  const { registry, settings, conductor, store, asked, ask, end, lin, ming, man, told, call, of } = await setup(t)
   await ask()
   await end()
-  const [paused] = opening.requestsOf(lin)
+  const [paused] = asked.requestsOf(lin)
   await settings.setPaused(lin, true)
   await settled()
-  assert.deepEqual([opening.requestsOf(lin), requests().at(-1), opening.answer(paused.id, 'once'), store.list()], [[], [lin, 0], { groupId: null }, []])
+  assert.deepEqual([asked.requestsOf(lin), told().at(-1), asked.answer(paused.id, 'once'), store.list()], [[], [lin, 0], VOID, []])
   await settings.setPaused(lin, false)
   // A conversation of its own in a project, deleted while it waits.
   const project = registry.createProject({ name: '商城', partners: [lin] })
@@ -203,29 +204,29 @@ test('the asking partner pauses, is deleted, or its conversation goes: nobody ca
   await settled()
   await call(of(task.id), 'group_open', LOGIN)
   await end(undefined, of(task.id))
-  assert.deepEqual([opening.requestsOf(task.id).length, opening.requestsOf(task.id)[0].chatId, opening.requestsOf(lin).length], [1, task.id, 0])
+  assert.deepEqual([asked.requestsOf(task.id).length, asked.requestsOf(task.id)[0].chatId, asked.requestsOf(lin).length], [1, task.id, 0])
   await conductor.release(task.id)
   registry.deleteTask(task.id)
-  assert.deepEqual(opening.open(), [])
+  assert.deepEqual(asked.open(), [])
   // And the partner itself.
   await conductor.send(ming, { text: '登录今天测完' })
   await settled()
   await call(of(conductor.sessionIdOf(ming)), 'group_open', { ...LOGIN, members: [{ name: '小满', duty: '执行' }] })
-  const [gone] = opening.requestsOf(ming)
+  const [gone] = asked.requestsOf(ming)
   await settings.remove(ming)
-  assert.throws(() => opening.answer(gone.id, 'once'), { code: 'not-found' })
+  assert.throws(() => asked.answer(gone.id, 'once'), { code: 'not-found' })
   assert.deepEqual([store.list(), registry.db.all('PRAGMA foreign_key_check'), registry.get(man).status], [[], [], 'active'])
 })
 
 test('whoever was to come and rests by then stays out; with nobody left nothing is opened, and the partner is told', async t => {
-  const { settings, store, opening, ask, end, lin, ming, man, main, of } = await setup(t)
+  const { settings, store, asked, ask, end, lin, ming, man, main, of } = await setup(t)
   await ask()
   await end()
   await settings.setPaused(man, true)
   await settled()
-  const [request] = opening.requestsOf(lin)
+  const [request] = asked.requestsOf(lin)
   assert.deepEqual(request.members.map(member => member.name), ['周明澈'])
-  const { groupId } = opening.answer(request.id, 'once')
+  const { made: { id: groupId } } = asked.answer(request.id, 'once')
   await settled()
   assert.deepEqual(store.get(groupId).members.map(member => member.id), [lin, ming])
   assert.match(of(main).sent.at(-1).text, /另外 1 位已经暂停或删除/)
@@ -235,7 +236,7 @@ test('whoever was to come and rests by then stays out; with nobody left nothing 
   await settings.setPaused(ming, true)
   await end()
   await settled()
-  assert.deepEqual([opening.requestsOf(lin), store.list().length], [[], 1])
+  assert.deepEqual([asked.requestsOf(lin), store.list().length], [[], 1])
   assert.match(of(main).sent.at(-1).text, /没有拉成群「另一件」/)
 })
 
@@ -254,18 +255,18 @@ test('one matter, one group: the same again brings in whoever is missing, and no
   assert.equal(store.page(group.id).messages.filter(row => row.content.kind === 'opened').length, 2)
   assert.equal(store.get(group.id).openedBy, lin)
   // Another partner's group is none it can add to.
-  registry.setCanOpenGroups(ming, true)
+  registry.setSystem(ming, { groups: 'always' })
   await conductor.send(ming, { text: '登录今天测完' })
   await settled()
   await assert.rejects(async () => call(of(conductor.sessionIdOf(ming)), 'group_open', { ...LOGIN, group: LOGIN.name }), { code: 'not-found' })
 })
 
 test('what a call gets wrong is said, and nothing is opened', async t => {
-  const { store, ask, opening, lin } = await setup(t, { allowed: true })
+  const { store, ask, asked, lin } = await setup(t, { allowed: true })
   const wrong = [[{ members: [{ name: '张三', duty: '看看' }] }, 'not-found'], [{ members: [{ name: '林一', duty: '自己来' }] }, 'invalid-group'], [{ members: [] }, 'invalid-group'], [{ name: ' ' }, 'invalid-group'], [{ goal: '' }, 'invalid-group'],
     [{ members: [{ name: '小满', duty: ' ' }] }, 'invalid-group'], [{ members: [{ name: '小满' }] }, 'invalid-arguments']]
   for (const [args, code] of wrong) await assert.rejects(async () => ask(args), { code }, JSON.stringify(args))
-  assert.deepEqual([store.list(), opening.requestsOf(lin)], [[], []])
+  assert.deepEqual([store.list(), asked.requestsOf(lin)], [[], []])
 })
 
 test('the user\'s words are the user\'s: a quote nobody said brings the last message instead', async t => {
@@ -291,7 +292,7 @@ test('the lead\'s own part begins with the group, as a part of the same task', a
 })
 
 test('work of a group brings others into that group, and waits meanwhile', async t => {
-  const { registry, conductor, coordinator, store, opening, groups, lin, ming, man, end, of, call, events } = await setup(t)
+  const { registry, conductor, coordinator, store, asked, groups, lin, ming, man, end, of, call, events } = await setup(t)
   await end()
   const project = registry.createProject({ name: '商城' })
   for (const projectIds of [[project.id], []]) {
@@ -302,16 +303,15 @@ test('work of a group brings others into that group, and waits meanwhile', async
     await settled()
     const { sessionId } = store.getWork(work.id)
     const chatId = projectIds.length ? sessionId : lin
-    const asked = await call(of(sessionId), 'group_open', { members: [{ name: '小满', duty: '执行' }], reason: '要有人执行' })
-    assert.equal(asked.waiting, true)
+    assert.equal((await call(of(sessionId), 'group_open', { members: [{ name: '小满', duty: '执行' }], reason: '要有人执行' })).waiting, true)
     of(sessionId).emit({ type: 'message', role: 'assistant', clientId: `w${work.id}`, content: { text: '在等你同意' } })
     await end(undefined, of(sessionId))
     assert.equal(store.getWork(work.id).state, 'running', 'its turn ended, its work did not')
     const { requests, chatId: where } = groups.work.attentionOf(store.getWork(work.id))
     assert.deepEqual([requests.map(row => [row.groupId, row.name]), where], [[[group.id, '平台测试']], chatId])
-    assert.deepEqual([await groups.work.inspect(store.getWork(work.id)), opening.requestsOf(chatId).length], [{ state: 'running' }, 1])
+    assert.deepEqual([await groups.work.inspect(store.getWork(work.id)), asked.requestsOf(chatId).length], [{ state: 'running' }, 1])
     const before = store.list().length
-    assert.deepEqual(opening.answer(requests[0].id, 'once'), { groupId: group.id })
+    assert.deepEqual(asked.answer(requests[0].id, 'once'), { state: 'granted', made: { kind: 'group', id: group.id } })
     await settled()
     assert.deepEqual([store.list().length, store.get(group.id).members.map(member => member.id), store.get(group.id).goal, store.get(group.id).openedBy], [before, [lin, ming, man], null, null])
     assert.equal(groups.work.attentionOf(store.getWork(work.id)), null)
@@ -325,7 +325,7 @@ test('work of a group brings others into that group, and waits meanwhile', async
 })
 
 test('stopping the work, or deleting its group, takes the request with it', async t => {
-  const { coordinator, store, opening, groups, lin, ming, end, of, call, main } = await setup(t)
+  const { coordinator, store, asked, groups, lin, ming, end, of, call, main } = await setup(t)
   await end()
   const begin = async () => {
     const group = coordinator.create({ name: '平台测试', members: [lin, ming], answers: 'mentioned' })
@@ -335,16 +335,16 @@ test('stopping the work, or deleting its group, takes the request with it', asyn
     await settled()
     await call(of(main), 'group_open', { members: [{ name: '小满', duty: '执行' }], reason: '要有人执行' })
     await end(undefined, of(main))
-    return { group, work, request: opening.requestsOf(lin)[0] }
+    return { group, work, request: asked.requestsOf(lin)[0] }
   }
   const stopped = await begin()
   await groups.work.stop(stopped.work.id)
   await settled()
-  assert.deepEqual([store.getWork(stopped.work.id).state, opening.requestsOf(lin)], ['stopped', []])
+  assert.deepEqual([store.getWork(stopped.work.id).state, asked.requestsOf(lin)], ['stopped', []])
   const deleted = await begin()
   coordinator.delete(deleted.group.id)
   await settled()
-  assert.deepEqual([opening.requestsOf(lin), opening.answer(deleted.request.id, 'once')], [[], { groupId: null }])
+  assert.deepEqual([asked.requestsOf(lin), asked.answer(deleted.request.id, 'once')], [[], VOID])
 })
 
 test('deleting a group, a partner or a conversation leaves the board whole', async t => {
@@ -367,7 +367,7 @@ test('deleting a group, a partner or a conversation leaves the board whole', asy
 })
 
 test('after a no, a word in the group is the user\'s as well, another partner\'s is not', async t => {
-  const { registry, coordinator, store, opening, lin, ming, end, of, call, main } = await setup(t)
+  const { registry, coordinator, store, asked, lin, ming, end, of, call, main } = await setup(t)
   await end()
   const group = coordinator.create({ name: '平台测试', members: [lin, ming], answers: 'mentioned' })
   const begin = async authorId => {
@@ -379,7 +379,7 @@ test('after a no, a word in the group is the user\'s as well, another partner\'s
   await begin(null)
   await ask()
   await end()
-  opening.answer(opening.requestsOf(lin)[0].id, 'refuse')
+  asked.answer(asked.requestsOf(lin)[0].id, 'refuse')
   await settled()
   await end()
   await begin(ming)
@@ -387,11 +387,11 @@ test('after a no, a word in the group is the user\'s as well, another partner\'s
   await end()
   await begin(null)
   assert.equal((await ask()).waiting, true)
-  assert.equal(registry.get(lin).canOpenGroups, false)
+  assert.equal(registry.get(lin).system.groups, 'ask')
 })
 
 test('without a word of it, it is the project of the conversation or of the task', async t => {
-  const { registry, store, board, conductor, opening, call, of, lin } = await setup(t, { allowed: true })
+  const { registry, store, board, conductor, asked, call, of, lin } = await setup(t, { allowed: true })
   const [shop, blog] = ['商城', '博客'].map(name => registry.createProject({ name, partners: [lin] }).id)
   const talk = registry.createTask({ kind: 'project', projectId: shop, route })
   registry.assignTask(talk.id, lin)
@@ -402,7 +402,7 @@ test('without a word of it, it is the project of the conversation or of the task
   const matter = (projectId, title) => board.add({ title, goal: title, ownerId: lin, projectId })
   for (const [projectId, named, expected] of [[blog, '', blog], [null, '博客', blog]]) {
     const task = matter(projectId, `发文章${named}`)
-    opening.use({ partnerId: lin, sessionId: conductor.sessionIdOf(lin), onTask: task.id }, { ...LOGIN, name: task.title, goal: task.title, ...(named && { project: named }) })
+    asked.provided.get('groups').use({ partnerId: lin, sessionId: conductor.sessionIdOf(lin), onTask: task.id }, { ...LOGIN, name: task.title, goal: task.title, ...(named && { project: named }) })
     const { groupId, projectId: at } = board.get(task.id)
     assert.deepEqual([store.get(groupId).projectIds, at], [[expected], expected])
   }
@@ -427,10 +427,35 @@ test('the group belongs to the project of the matter: the one named, or the only
 })
 
 test('a project the partner chose is still the one when the user says yes', async t => {
-  const { registry, store, opening, ask, lin } = await setup(t)
+  const { registry, store, asked, ask, lin } = await setup(t)
   const shop = registry.createProject({ name: '商城', partners: [lin] }).id
   await ask({ project: '商城' })
-  assert.equal(opening.requestsOf(lin)[0].projectName, '商城', 'the user sees which project before saying yes')
-  const { groupId } = opening.answer(opening.requestsOf(lin)[0].id, 'once')
+  assert.equal(asked.requestsOf(lin)[0].projectName, '商城', 'the user sees which project before saying yes')
+  const { made: { id: groupId } } = asked.answer(asked.requestsOf(lin)[0].id, 'once')
   assert.deepEqual(store.get(groupId).projectIds, [shop])
+})
+
+test('switched off the partner has no such tool, one an engine still holds does nothing, and what was asked is settled', async t => {
+  const { registry, settings, store, asked, ask, end, lin, main, of, told } = await setup(t)
+  const names = () => of(main).spec.tools().map(tool => tool.name)
+  const held = of(main).spec.tools().find(tool => tool.name === 'group_open')
+  await ask()
+  await end()
+  const [{ id }] = asked.requestsOf(lin)
+  settings.setSystem(lin, { groups: 'off' })
+  await settled()
+  assert.deepEqual([names().includes('group_open'), asked.requestsOf(lin), told().at(-1)], [false, [], [lin, 0]])
+  assert.deepEqual([asked.answer(id, 'always'), registry.get(lin).system.groups, store.list()], [VOID, 'off', []], 'a yes to it any more changes nothing')
+  assert.match(of(main).sent.at(-1).text, /没有做成拉群「登录今天测完」：用户关掉了你的「拉群」能力/)
+  await assert.rejects(async () => held.execute(LOGIN, { callId: 'c', turn: () => ({ id: 't', inputs: [] }) }), { code: 'ability-off' })
+  assert.deepEqual([store.list(), asked.requestsOf(lin)], [[], []])
+  settings.setSystem(lin, { groups: 'ask' })
+  assert.equal((await ask()).waiting, true, 'back on, it asks as before')
+})
+
+test('a leave nobody knows is refused, and the others stay as they are', async t => {
+  const { registry, settings, lin } = await setup(t)
+  for (const system of [{ groups: true }, { groups: 'never' }, { flying: 'ask' }, null, ['groups']]) assert.throws(() => settings.setSystem(lin, system), { code: 'bad-request' }, JSON.stringify(system))
+  registry.db.run('UPDATE partner_profiles SET system_json = ? WHERE id = ?', JSON.stringify({ groups: 'sometimes' }), lin)
+  assert.deepEqual(registry.get(lin).system, { groups: 'ask', conversations: 'ask', projects: 'ask', partners: 'ask' }, 'what cannot be read is asked first')
 })

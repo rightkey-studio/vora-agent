@@ -38,7 +38,7 @@ test('what a group handed over stands before the work done for it, while it goes
   const rows = foldWork([handed, ...steps, step('assistant', { text: '跑完了' }), row('notice', { kind: 'work-end', work: 'w', outcome: 'completed', text: '跑用例', startedAt: handed.createdAt })])
   assert.deepEqual([rows[0], rows[1].content.text, rows[1].content.task.item.steps.length, rows.length], [handed, '跑完了', 1, 2])
   // Nor is the answer to its wish for a group a step of what it does next.
-  const answered = row('notice', { kind: 'group-answer', work: 'w', state: 'granted', groupId: 'g', name: '登录测试', text: '用户同意了' })
+  const answered = row('notice', { kind: 'request-answer', work: 'w', ability: 'groups', state: 'granted', made: { kind: 'group', id: 'g' }, name: '登录测试', text: '用户同意了' })
   assert.deepEqual(foldWork([answered, ...steps], [{ id: 'w' }]), [answered])
   assert.equal(opensTurn(buildTimeline([answered])[0]), true)
 })

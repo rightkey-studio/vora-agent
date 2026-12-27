@@ -121,7 +121,7 @@ export function readersOf(message) {
 export const isBusy = state => state.messages.some(row => row.reads?.some(read => read.state === 'thinking' || read.state === 'typing')) ||
   [...state.reporting.values()].some(row => row.state !== 'later')
 
-/** Partners who ask to open a group, or to bring others into one. */
+/** What partners ask for with a system ability, e.g. to open a group. */
 export const requestsOf = requests => (requests ?? []).map(row => ({ id: 'request:' + row.id, kind: 'request', partnerId: row.partnerId, asked: row }))
 
 /**

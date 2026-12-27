@@ -12,6 +12,7 @@ import { assertTextSize } from './files.js'
 import { assertAvatarValue } from './avatars.js'
 import { adoptLinkedFolders } from './linked-folders.js'
 import { PartnerAttachments } from './attachments.js'
+import { assertLeaves, leavesOf } from './abilities.js'
 
 export const DATABASE_FILE = 'partners.db'
 export const PARTNERS_DIRECTORY = 'partners'
@@ -29,11 +30,11 @@ export const TASK_WRITTEN = "(s.queue_json != '[]' OR EXISTS (SELECT 1 FROM mess
 const TITLE_MAX_LENGTH = 80
 // The one row that stands where a session was cleared; no client is shown it.
 const CLEARED = 'cleared'
-const PROJECT_NAME_MAX_LENGTH = 80
+export const PROJECT_NAME_MAX_LENGTH = 80
 const PROJECT_MAX_FOLDERS = 16
 const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
-const JOB_TITLE_MAX_LENGTH = 40
-const DESCRIPTION_MAX_LENGTH = 500
+export const JOB_TITLE_MAX_LENGTH = 40
+export const DESCRIPTION_MAX_LENGTH = 500
 // Display-only states; `deleting` is reserved for the deletion protocol.
 const SETTABLE_STATUSES = PARTNER_STATUSES.filter(status => status !== 'deleting')
 
@@ -113,7 +114,7 @@ function toPartner(row) {
     status: row.status,
     hiddenAt: row.hidden_at,
     pinnedAt: row.pinned_at,
-    canOpenGroups: row.can_open_groups === 1,
+    system: leavesOf(JSON.parse(row.system_json)),
     attentionReason: row.attention_reason,
     attentionAt: row.attention_at,
     version: row.current_version,
@@ -157,13 +158,14 @@ function toMessage(row) {
 // The rows with which the primary model took an input: the user's own, or a marker where the quick model had the
 // user's message first and passed it on (quick.js). A message only the quick model read is none.
 const TURN_INPUT = `((role = 'user' AND json_extract(content_json, '$.quick') IS NULL)
-  OR (role = 'notice' AND json_extract(content_json, '$.kind') IN ('work', 'work-note', 'relay', 'plan-approved', 'group-work', 'group-answer')))`
+  OR (role = 'notice' AND json_extract(content_json, '$.kind') IN ('work', 'work-note', 'relay', 'plan-approved', 'group-work', 'request-answer', 'conversation-opened')))`
 
 // The timeline row of an input the engine takes. One that answers a message already in the timeline, or lets a plan of it go ahead, adds only a marker.
 // What a group gave the partner to do (groups/work.js) is nobody's message here; the row says who handed it over and what was said.
 function inputRow({ id, content }) {
-  const { handed, relay, approved, group, answered } = content
-  if (answered) return { role: 'notice', source: 'host', content: { kind: 'group-answer', ...(handed ? { work: id } : {}), ...answered, text: content.text } }
+  const { handed, relay, approved, group, answered, opened } = content
+  if (opened) return { role: 'notice', source: 'host', content: { kind: 'conversation-opened', ...opened, text: content.text } }
+  if (answered) return { role: 'notice', source: 'host', content: { kind: 'request-answer', ...(handed ? { work: id } : {}), ...answered, text: content.text } }
   if (group) return { role: 'notice', source: 'host', content: { kind: 'group-work', ...(handed ? { work: id } : {}), group, by: content.by, said: content.said, again: content.again, title: content.title, summary: content.summary, text: content.text } }
   if (approved) return { role: 'notice', source: 'host', content: { kind: 'plan-approved', planId: approved.planId } }
   if (handed) return { role: 'notice', source: 'host', content: { kind: 'work', work: id, messageId: handed.messageIds.at(-1), text: handed.text } }
@@ -354,8 +356,11 @@ export class PartnerRegistry {
   setHidden(id, hidden) { return this.touch(id, 'hidden_at = ?', hidden ? this.now() : null) }
   setPinned(id, pinned) { return this.touch(id, 'pinned_at = ?', pinned ? this.now() : null) }
 
-  /** Whether the partner may open groups without asking. The user's switch: it is no part of the profile's versions, and no tool of the partner's sets it. */
-  setCanOpenGroups(id, allowed) { return this.touch(id, 'can_open_groups = ?', allowed ? 1 : 0) }
+  /**
+   * How far the partner may go with some of the system abilities (abilities.js); the others stay as they are. The user's
+   * choice: it is no part of the profile's versions, and no tool of the partner's makes it.
+   */
+  setSystem(id, changes) { return this.touch(id, 'system_json = ?', JSON.stringify({ ...this.get(id).system, ...assertLeaves(changes) })) }
 
   touch(id, assignment, value) {
     this.require(id)
@@ -501,12 +506,12 @@ export class PartnerRegistry {
 
   // Empties a session for good: its messages, what waits and the engine's context. One row stays in their place, so
   // positions go on from the last one: feedback and what clients hold name a message by its position (clearedSeq).
-  // What the partner had put before the user there, a group to open or a plan to start, goes with the talk it came from.
+  // What the partner had put before the user there, something it asked for or a plan to start, goes with the talk it came from.
   clearSession(sessionId, { route }) {
     this.db.transaction(() => {
       const { seq } = this.appendMessage(sessionId, { role: 'notice', source: 'host', content: { kind: CLEARED } })
       this.db.run('DELETE FROM messages WHERE session_id = ? AND seq < ?', sessionId, seq)
-      this.db.run("UPDATE group_requests SET state = 'void', updated_at = ? WHERE session_id = ? AND state = 'open'", this.now(), sessionId)
+      this.db.run("UPDATE system_requests SET state = 'void', updated_at = ? WHERE session_id = ? AND state = 'open'", this.now(), sessionId)
       this.db.run("UPDATE board_plans SET state = 'dismissed', updated_at = ? WHERE session_id = ? AND state = 'open'", this.now(), sessionId)
       this.releaseEngineHandle(sessionId)
       this.setRoute(sessionId, route)
@@ -753,6 +758,12 @@ export class PartnerRegistry {
       WHERE l.partner_id = ? AND t.project_id = COALESCE(?, t.project_id) ORDER BY t.created_at, t.session_id`, partnerId, projectId).map(row => this.session(row.session_id))
   }
 
+  /** Whether a partner opened this conversation for itself (conversations/opening.js): its first input says so, taken or still waiting. */
+  openedByPartner(sessionId) {
+    return Boolean(this.db.one(`SELECT 1 FROM messages WHERE session_id = ? AND role = 'notice' AND json_extract(content_json, '$.kind') = 'conversation-opened' LIMIT 1`, sessionId))
+      || this.queue(sessionId).inputs.some(input => input.content.opened)
+  }
+
   renameTask(sessionId, title) {
     this.task(sessionId)
     this.db.run('UPDATE sessions SET title = ? WHERE id = ?', taskTitle(title), sessionId)
@@ -773,6 +784,11 @@ export class PartnerRegistry {
     this.db.transaction(() => this.db.run('DELETE FROM sessions WHERE id = ?', sessionId))
     rmSync(this.taskRoot(sessionId), { recursive: true, force: true })
     if (dialogue) rmSync(dialogue, { recursive: true, force: true })
+  }
+
+  // One nothing was said in, or put in line for, would come up as the user's next draft.
+  dropEmptyTask(sessionId) {
+    if (this.isTask(sessionId) && !this.messages(sessionId).length && !this.queue(sessionId).inputs.length) this.deleteTask(sessionId)
   }
 
   // Where a task's engine works: its project's primary folder (or Vora private dir if empty), or its dialogue directory.
@@ -856,7 +872,7 @@ export class PartnerRegistry {
   // first; `roles` keeps only rows of those roles, `exceptWork` leaves out those of one task
   // (quick.js), but for what a group handed over: that is what was asked, not a step of it.
   messagePage(sessionId, { beforeSeq = null, limit = 200, roles = null, exceptWork = null } = {}) {
-    const where = [beforeSeq === null ? '' : 'AND seq < ?', roles ? `AND role IN (${roles.map(() => '?').join(', ')})` : '', exceptWork ? "AND (json_extract(content_json, '$.work') IS NOT ? OR json_extract(content_json, '$.kind') IN ('group-work', 'group-answer'))" : ''].join(' ')
+    const where = [beforeSeq === null ? '' : 'AND seq < ?', roles ? `AND role IN (${roles.map(() => '?').join(', ')})` : '', exceptWork ? "AND (json_extract(content_json, '$.work') IS NOT ? OR json_extract(content_json, '$.kind') IN ('group-work', 'request-answer'))" : ''].join(' ')
     const rows = this.db.all(`SELECT * FROM messages WHERE session_id = ? ${where} ORDER BY seq DESC LIMIT ?`,
       sessionId, ...(beforeSeq === null ? [] : [beforeSeq]), ...(roles ?? []), ...(exceptWork ? [exceptWork] : []), limit + 1)
     return { messages: rows.slice(0, limit).reverse().map(toMessage), hasMore: rows.length > limit }
@@ -911,7 +927,7 @@ export class PartnerRegistry {
       return row && JSON.parse(row.content_json)
     }
     const end = of('work-end')
-    return !end || end.outcome === 'interrupted' ? of('work')?.text ?? of('group-work')?.title ?? of('group-answer')?.name ?? null : null
+    return !end || end.outcome === 'interrupted' ? of('work')?.text ?? of('group-work')?.title ?? of('request-answer')?.name ?? null : null
   }
 
   // The newest `limit` voice-call notes after the primary model's latest input, oldest first (voice-call.js).

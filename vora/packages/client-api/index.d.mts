@@ -89,9 +89,15 @@ type GroupWork = {
   createdAt: number; updatedAt: number; endedAt: number | null
 }
 /** What a work's session asks the user (an approval with the `call` it is about, when the engine names one); answered in the chat it names with `partners/respond`, `partners/plan/start` or `partners/queue/resume`. */
-type GroupAttention = { chatId: string; interactions: Detail[]; plan: { id: string; title: string; summary: string } | null; held: { reason: string | null } | null; requests: GroupRequest[] }
-/** A partner asks to open a group, or to bring others into the one `groupId` names; answered with `partners/group-request/answer`. */
-type GroupRequest = { id: string; partnerId: string; chatId: string; groupId: string | null; name: string; goal: string; reason: string; projectName: string | null; members: { id: string; name: string; duty: string }[]; createdAt: number }
+type GroupAttention = { chatId: string; interactions: Detail[]; plan: { id: string; title: string; summary: string } | null; held: { reason: string | null } | null; requests: SystemRequest[] }
+/** How far a partner may go with each system ability: not at all, after asking, or always. */
+type SystemLeaves = Record<'groups' | 'conversations' | 'projects' | 'partners', 'off' | 'ask' | 'always'>
+/** What a partner asks for with a system ability; answered with `partners/request/answer`. `groups`: to open a group, or to bring others into the one `groupId` names. `conversations`: to open a conversation of its own in a project. `projects`: to make a project, which `members` work in. `partners`: to make another partner. */
+type SystemRequest = { id: string; partnerId: string; chatId: string; name: string; reason: string; createdAt: number } & (
+  | { ability: 'groups'; goal: string; groupId: string | null; projectName: string | null; members: { id: string; name: string; duty: string }[] }
+  | { ability: 'conversations'; goal: string; projectName: string }
+  | { ability: 'projects'; members: { id: string; name: string }[] }
+  | { ability: 'partners'; jobTitle: string; description: string; personality: string; projectName: string })
 type GroupPage = { messages: GroupMessage[]; hasMore: boolean }
 type GroupSnapshot = GroupPage & {
   group: Group; work: (GroupWork & { attention: GroupAttention | null })[]; reporting: Detail[]
@@ -156,11 +162,11 @@ export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCall
   'feedback/set': [Chat & { seq: number; rating: Feedback['rating'] | null; note?: string; version: string | null }, Feedback | null]
   'host/status': [Empty, { state: string; protocol: number; capabilities: string[]; generation?: string }]
   'partners/list': [Empty, { partners: Detail[]; hidden: Detail[] }]
-  'partners/create': [{ name: string; avatar?: string; description?: string; projects?: string[]; disabledApps?: string[]; disabledSkills?: string[]; canOpenGroups?: boolean; model?: { engine: Engine; provider: string; model: string; reasoningEffort?: string } }, Detail]
+  'partners/create': [{ name: string; avatar?: string; description?: string; projects?: string[]; disabledApps?: string[]; disabledSkills?: string[]; system?: Partial<SystemLeaves>; model?: { engine: Engine; provider: string; model: string; reasoningEffort?: string } }, Detail]
   'partners/chat': [Chat & { beforeSeq?: number; limit?: number }, Detail]
   'partners/status': [Chat & { clientId: string }, Chat & { clientId: string; status: 'accepted' | 'queued' | 'unknown' }]
   'partners/send': [Chat & Message & { clientId: string; timeZone?: string; taskId?: string }, Detail]
-  'partners/group-request/answer': [{ requestId: string; decision: 'once' | 'always' | 'refuse' }, { groupId: string | null }]
+  'partners/request/answer': [{ requestId: string; decision: 'once' | 'always' | 'refuse'; folders?: string[] }, { state: 'granted' | 'refused' | 'void'; made: { kind: 'group' | 'conversation' | 'project' | 'partner'; id: string } | null }]
   'partners/respond': [Chat & { interactionId: string; answer: Answer; by?: string }, Empty]
   'partners/events': [Chat & { cursor: Cursor }, { reset: true } | { cursor: Cursor; events: Detail[] }]
   'partners/file': [Chat & { id: string }, { data: string }],
@@ -210,7 +216,7 @@ export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCall
   'partners/engines/codex/restore': [Empty, Detail],
   'partners/engines/codex/open-app': [Empty, Detail],
   'partners/profile': [{ partnerId: string }, Detail]
-  'partners/profile/update': [{ partnerId: string; expectedVersion: number; name?: string; avatar?: string; description?: string; soul?: string; canOpenGroups?: boolean }, Detail]
+  'partners/profile/update': [{ partnerId: string; expectedVersion: number; name?: string; avatar?: string; description?: string; soul?: string; system?: Partial<SystemLeaves> }, Detail]
   'partners/history/search': [{ partnerId: string; query: string }, Detail]
   'partners/engines': [Empty, Detail]
   'partners/engines/antigravity': [Empty, Detail]

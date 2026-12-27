@@ -34,6 +34,7 @@ const messages = {
   'not-member': '这位伙伴不在群里',
   'clear-group-work': '正在做群里交办的工作，做完再清空',
   'group-work': '这是群里交办的工作，请到群里处理',
+  'conversation-opened': '这是伙伴自己开的对话，请直接发一条消息',
   'already-started': '这件任务已经开工，不能再换负责人',
   'task-busy': '这件任务还在做，停下来以后再处理',
   'invalid-task': '任务要有标题，也要交给能做它的伙伴',
@@ -72,6 +73,7 @@ const shape = (required = {}, optional = {}) => {
     Object.keys(payload).every(key => Object.hasOwn(fields, key) && fields[key](payload[key]))
 }
 const list = (check, limit = 64) => value => Array.isArray(value) && value.length <= limit && value.every(check)
+const FOLDERS = list(value => text(value) && value.length > 0 && !value.includes('\0'), 16)
 const text = value => typeof value === 'string' && value.length <= 1024 * 1024
 const id = value => typeof value === 'string' && value.trim().length > 0 && value.length <= 512 && !value.includes('\0')
 const count = value => Number.isSafeInteger(value) && value >= 0
@@ -129,6 +131,8 @@ function providerURL(value) {
   const url = new URL(value)
   return url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash
 }
+// How far a partner may go with each system ability; the Host knows which there are.
+const leaves = value => record(value) && Object.values(value).every(leave => ['off', 'ask', 'always'].includes(leave))
 const validators = {
   ...workspace, ...replyFiles, ...automation, ...contentOperations, ...winAigcOperations, ...skillMapOperations, ...canvasOperations, ...pluginOperations, ...appearanceOperations, ...executionOperations, ...connectorOperations,
   'preferences/plugins': empty,
@@ -167,14 +171,14 @@ const validators = {
   'host/status': empty,
   'partners/list': empty,
   'partners/create': shape({ name: id }, {
-    avatar: text, jobTitle: text, description: text, soul: text, projects: list(id), disabledApps: list(id), disabledSkills: list(id, 512), disabledConnectors: list(id), canOpenGroups: booleanFlag,
+    avatar: text, jobTitle: text, description: text, soul: text, projects: list(id), disabledApps: list(id), disabledSkills: list(id, 512), disabledConnectors: list(id), system: leaves,
     model: shape({ engine, provider: id, model: id }, { reasoningEffort: id }),
   }),
   'partners/chat': shape(chat, { beforeSeq: positive, limit: value => positive(value) && value <= 200 }),
   'partners/status': shape({ ...chat, clientId: id }),
   'partners/send': message({ ...chat, clientId: id }, { timeZone: id, taskId: id }),
   'partners/respond': shape({ ...chat, interactionId: id, answer: value => approval(value) || questions(value) }, { by: value => id(value) && value.length <= 80 }),
-  'partners/group-request/answer': shape({ requestId: id, decision: value => ['once', 'always', 'refuse'].includes(value) }),
+  'partners/request/answer': shape({ requestId: id, decision: value => ['once', 'always', 'refuse'].includes(value) }, { folders: FOLDERS }),
   'partners/events': shape({ ...chat, cursor: shape({ epoch: id, seq: count }) }),
   'partners/file': shape({ ...chat, id: attachmentId }),
   'partners/attachment': shape({ ...chat, id, mediaType }),
@@ -233,7 +237,7 @@ const validators = {
   'partners/engines/codex/restore': empty,
   'partners/engines/codex/open-app': empty,
   'partners/profile': shape({ partnerId: id }),
-  'partners/profile/update': shape({ partnerId: id, expectedVersion: positive }, { name: id, avatar: text, jobTitle: text, description: text, soul: text, canOpenGroups: booleanFlag }),
+  'partners/profile/update': shape({ partnerId: id, expectedVersion: positive }, { name: id, avatar: text, jobTitle: text, description: text, soul: text, system: leaves }),
   'partners/history/search': shape({ partnerId: id, query: id }),
   'partners/engines': empty,
   'partners/engines/antigravity': empty,
@@ -284,10 +288,10 @@ const validators = {
   'board/plan/start': shape({ planId: id, rows: list(shape({ id, on: booleanFlag, owner: taskOwner })) }),
   'board/plan/dismiss': shape({ planId: id }),
   'projects/list': shape({}, { archived: booleanFlag }),
-  'projects/create': shape({ name: id }, { folders: list(value => text(value) && value.length > 0 && !value.includes('\0'), 16), partners: list(id) }),
+  'projects/create': shape({ name: id }, { folders: FOLDERS, partners: list(id) }),
   'projects/update': shape({ projectId: id }, {
     name: id,
-    folders: list(value => text(value) && value.length > 0 && !value.includes('\0'), 16),
+    folders: FOLDERS,
     partners: list(id),
     pinned: booleanFlag,
     archived: booleanFlag,

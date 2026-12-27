@@ -422,7 +422,7 @@ test('a chat that is cleared takes along what was put before the user in it, and
   await rpc('partners/send', { chatId: lin, clientId: 'c1', text: '写登录用例', taskId: id })
   await settled()
   assert.equal(column(id), 'doing')
-  groups.opening.ask({ partnerId: lin, sessionId, workId: null, groupId: null, name: '登录测试', goal: '测完', reason: '一起测', members: [{ id: ming, duty: '写用例' }], own: '', said: [], projectId: null })
+  groups.requests.ask({ ability: 'groups', partnerId: lin, sessionId, workId: null, groupId: null, name: '登录测试', goal: '测完', reason: '一起测', members: [{ id: ming, duty: '写用例' }], own: '', said: [], projectId: null })
   board.plans.propose({ sessionId, partnerId: lin, title: '今天', rows: [{ title: '写周报', goal: '', owner: null, on: true }], thoughts: false })
   const waits = async () => { const chat = await rpc('partners/chat', { chatId: lin }); return [chat.requests.length, Boolean(chat.taskPlan)] }
   assert.deepEqual(await waits(), [1, true])

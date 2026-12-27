@@ -3655,7 +3655,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 
 ## KB-382：宿主送进会话的消息，要逐处写明它不是用户说的
 
-- 适用：给 `core/engine/conductor.js` 的队列新增一种由宿主发起的输入，例如 `group-work`、`group-answer`。
+- 适用：给 `core/engine/conductor.js` 的队列新增一种由宿主发起的输入，例如 `group-work`、`request-answer`。
 - 症状：漏掉一处，表面上能用，但伙伴会把宿主的话当成用户说的，或者一次「结果」被当成用户刚发的消息去命名、插话、编辑。
 - 根因：队列默认把输入当成用户消息。来源不是一处决定的：入队时的 `inputs[].grants`、落库的 `inputRow`、`TURN_INPUT`、交接文字、队列里的显示、编辑和插话，各有一份判断。
 - 规则：新增一种时一起改这几处：`registry.js` 的 `inputRow`、`TURN_INPUT`；`conductor.js` 的 `dispatch`（要传 `inputs`，否则没有 `grants`）、`queue`、`steerQueued`、`editQueued`、`work`；`handoff.js` 的 `HANDED`。`grants` 一律给 `false`，再测一次换引擎后的交接文字。

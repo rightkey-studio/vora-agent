@@ -110,6 +110,8 @@
 .gc-called .dshp-assistant-avatar { display:grid; place-items:center; width:20px; height:20px; border-radius:50%; overflow:hidden; background:var(--vora-control) }
 .gc-called b { font-weight:500 }
 .gc-called span:last-child { color:var(--vora-muted); overflow-wrap:anywhere }
+.gc-folder { display:flex; align-items:center; min-height:28px }
+.gc-folder > b { flex:none }
 :is(.gc-ask,.tb-plan) .pc-card-text > b { margin-right:8px; color:var(--vora-ink); font-weight:500 }
 /* In a conversation with one partner its face already stands beside the card. */
 .task-page:not(.gc-page) .gc-asker { display:none }

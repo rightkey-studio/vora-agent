@@ -18,7 +18,7 @@ const PLACES = 30
 const text = description => ({ type: 'string', description })
 
 const NOW = { working: '正在做', queued: '排着队', waiting: '在等别的伙伴', reviewing: '做完了，等派活的伙伴看', returned: '退回来重做', concluding: '都做完了，等负责人写结论' }
-const ASK = { request: '等用户同意拉群', approval: '等用户批准一项操作', question: '等用户回答', plan: '等用户看计划', held: '队列停着，等用户恢复', talked: '群里停下来，等用户说要不要继续', returns: `退回满 ${RETURNS_MAX} 次，等用户决定`, review: '做完了，等用户确认', interrupted: '中断了，等用户决定' }
+const ASK = { request: '等用户同意一个请求', approval: '等用户批准一项操作', question: '等用户回答', plan: '等用户看计划', held: '队列停着，等用户恢复', talked: '群里停下来，等用户说要不要继续', returns: `退回满 ${RETURNS_MAX} 次，等用户决定`, review: '做完了，等用户确认', interrupted: '中断了，等用户决定' }
 const statusOf = ({ column, dropped, now, ask }) => (column === 'done' ? dropped ? '不做了' : '已完成' : column === 'doing' ? NOW[now.kind] : column === 'confirm' ? ASK[ask.kind] : '待办')
 
 function dueOf(value) {

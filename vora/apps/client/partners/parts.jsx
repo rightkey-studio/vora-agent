@@ -217,17 +217,15 @@ export function capabilityLine(apps, skills, connectors) {
 
 const APP_ICONS = { 'skill-map': 'maps', 'win-aigc': 'sparkles', content: 'play' }
 const KINDS = [{ value: 'app', label: '应用' }, { value: 'skill', label: '技能' }, { value: 'connector', label: '连接器' }, { value: 'system', label: '系统' }]
-/**
- * What Vora itself lets a partner do. It can do each of these anyway; what is chosen is whether it asks first.
- * `field` is the one of the profile that says it need not.
- */
-export const SYSTEM = [{ id: 'groups', field: 'canOpenGroups', name: '拉群', sub: '拉上别的伙伴，一起做完一件事', icon: 'group' }]
-const LEAVE = [{ value: 'ask', label: '先问我' }, { value: 'always', label: '总是允许' }]
+/** What Vora itself lets a partner do (core/partners/abilities.js). What is chosen of each is how far it may go: not at all, after asking, or always. */
+export const SYSTEM = [{ id: 'groups', name: '拉群', sub: '拉上别的伙伴，一起做完一件事', icon: 'group' }, { id: 'conversations', name: '新建对话', sub: '在关联的项目里另开一个对话，单独做一件事', icon: 'message' },
+  { id: 'projects', name: '新建项目', sub: '文件夹始终由你自己选', icon: 'folderAdd' }, { id: 'partners', name: '新建伙伴', sub: '新伙伴的系统能力从「先问我」开始', icon: 'user' }]
+const LEAVES = [{ value: 'off', label: '关闭' }, { value: 'ask', label: '先问我' }, { value: 'always', label: '总是允许' }]
 const MANAGE = { skill: '管理技能', connector: '管理连接器' }
 const SEARCH_FROM = 9
 /**
  * Apps, skills and connectors with one switch each, and what the system lets it do; the same part when creating a partner and in its settings.
- * @param {object} props `system` maps each of `SYSTEM` to whether it need not ask; `onChange(kind, names, enabled)` switches one row or a whole kind; `details` renders what a skill
+ * @param {object} props `system` maps each of `SYSTEM` to how far it may go; `onChange(kind, names, enabled)` switches one row or a whole kind, and for the system `enabled` is that choice; `details` renders what a skill
  * opens to, and `onManage(kind)` leaves for the page where skills are installed or connectors added.
  */
 export function Capabilities({ apps, skills, connectors, system, onChange, details, onManage }) {
@@ -236,7 +234,7 @@ export function Capabilities({ apps, skills, connectors, system, onChange, detai
   const rows = kind === 'connector'
     ? connectors.map(row => ({ id: row.id, name: row.name, sub: row.builtin ? voraSub.zh : row.count ? row.count + ' 个工具' : undefined, enabled: row.enabled, mark: connectorMark(row), status: row.status === 'on' ? null : connectorStatus(row.status) }))
     : kind === 'app' ? apps.map(app => ({ id: app.id, name: app.name, sub: app.description, enabled: app.enabled, mark: <Icon name={APP_ICONS[app.id] ?? 'puzzle'} size={16} /> }))
-    : kind === 'system' ? SYSTEM.map(row => ({ ...row, enabled: system[row.id], mark: <Icon name={row.icon} size={16} /> }))
+    : kind === 'system' ? SYSTEM.map(row => ({ ...row, leave: system[row.id], mark: <Icon name={row.icon} size={16} /> }))
     : skills.map(skill => ({ id: skill.name, name: skill.name, sub: skill.description, enabled: skill.enabled, details: details?.(skill) }))
   const words = kind === 'skill' ? query.trim().toLowerCase() : ''
   const shown = rows.filter(row => (row.name + ' ' + (row.sub ?? '')).toLowerCase().includes(words))
@@ -250,7 +248,7 @@ export function Capabilities({ apps, skills, connectors, system, onChange, detai
     </div>
     {kind === 'skill' && skills.length >= SEARCH_FROM && <Input type="search" aria-label="搜索技能" placeholder="搜索技能" value={query} onChange={event => setQuery(event.target.value)} />}
     {shown.map(row => <SettingItem key={kind + row.id} mark={row.mark} name={row.name} sub={row.sub} status={row.status}
-      action={kind === 'system' ? <Select aria-label={row.name} value={row.enabled ? 'always' : 'ask'} options={LEAVE} onValueChange={value => onChange(kind, [row.id], value === 'always')} />
+      action={kind === 'system' ? <Select aria-label={row.name} value={row.leave} options={LEAVES} onValueChange={leave => onChange(kind, [row.id], leave)} />
         : <Switch label={row.name} checked={row.enabled} onChange={enabled => onChange(kind, [row.id], enabled)} />}>{row.details}</SettingItem>)}
     {!shown.length && <p className="setting-empty">{words ? '没有匹配的技能' : { app: '还没有应用', skill: '还没有安装技能', connector: '还没有连接器' }[kind]}</p>}
   </div>

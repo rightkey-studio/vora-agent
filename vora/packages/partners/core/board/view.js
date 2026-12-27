@@ -27,7 +27,7 @@ export class BoardView {
   /** @param {{ groups: ReturnType<import('../groups/index.js').createGroups>, conductor: import('../engine/conductor.js').PartnerConductor, plans: import('./plans.js').BoardPlans }} from */
   constructor({ groups, conductor, plans }) {
     Object.assign(this, { conductor, plans, registry: conductor.registry, coordinator: groups.coordinator, store: groups.store, board: groups.store.board, work: groups.work })
-    this.requests = groups.opening.open().map(request => ({ ...request, shown: groups.opening.shown(request) }))
+    this.requests = groups.requests.open()
     this.queued = new Map()
     for (const row of this.registry.db.all(`SELECT id, queue_json, queue_paused FROM sessions WHERE queue_json LIKE '%"task":{"id":%'`)) {
       for (const input of JSON.parse(row.queue_json)) if (input.content.task) this.queued.set(input.content.task.id, { sessionId: row.id, paused: row.queue_paused === 1 })

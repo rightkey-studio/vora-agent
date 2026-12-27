@@ -290,7 +290,7 @@ test('a deleted group ends the session and leaves nothing behind', async () => {
   assert.equal(start().now().state, null)
 })
 
-const wanted = { id: 'q', partnerId: 'lin', chatId: 'w', groupId: null, name: '登录测试', goal: '给出结论', reason: '一个人做不完', members: [{ id: 'ming', name: '周明澈', duty: '修 Bug' }], createdAt: 1 }
+const wanted = { id: 'q', ability: 'groups', partnerId: 'lin', chatId: 'w', groupId: null, name: '登录测试', goal: '给出结论', reason: '一个人做不完', members: [{ id: 'ming', name: '周明澈', duty: '修 Bug' }], createdAt: 1 }
 const back = (kind, more = {}) => ({ id: 't', title: '登录测完', owner: { kind: 'partner', id: 'lin', name: '林一' }, returns: 0, result: null, ask: { kind, text: '', taskId: 't', title: '登录测完', returns: 0 }, ...more })
 
 test('a partner that asks to open a group waits with its work, until the user has answered', () => {

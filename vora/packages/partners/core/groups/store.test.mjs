@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { DATABASE_FILE, PartnerRegistry } from '../partners/registry.js'
-import { SCHEMA_VERSION } from '../partners/schema.js'
+import { MIGRATIONS, SCHEMA_VERSION } from '../partners/schema.js'
 import { mentionsIn } from './content.js'
 import { GroupStore } from './store.js'
 import { TEAM, temporary } from './test-kit.mjs'
@@ -28,9 +28,9 @@ function setup(t) {
 
 // The version 5 database is made from this one by taking away what versions 6 and 7 added.
 // Before version 8 a partner had no job title.
-// Before version 9 there was no task board, and no partner opened groups.
-const NO_BOARD = `PRAGMA foreign_keys = OFF; DROP TRIGGER board_owner_deleted; DROP TRIGGER group_request_partner_rests; DROP TRIGGER group_request_group_deleted; DROP TRIGGER group_request_work_over;
-  DROP INDEX group_work_by_task; ALTER TABLE group_work DROP COLUMN task_id; ALTER TABLE partner_profiles DROP COLUMN can_open_groups; DROP TABLE board_plans; DROP TABLE group_requests; DROP TABLE board_tasks;`
+// Before version 9 there was no task board, and no partner asked for anything by itself.
+const NO_BOARD = `PRAGMA foreign_keys = OFF; DROP TRIGGER board_owner_deleted; DROP TRIGGER system_request_partner_rests; DROP TRIGGER system_request_group_deleted; DROP TRIGGER system_request_work_over;
+  DROP INDEX group_work_by_task; ALTER TABLE group_work DROP COLUMN task_id; ALTER TABLE partner_profiles DROP COLUMN system_json; DROP TABLE board_plans; DROP TABLE system_requests; DROP TABLE board_tasks;`
 function toVersion8(path) {
   const db = new DatabaseSync(path)
   db.exec(`${NO_BOARD} PRAGMA user_version = 8`)
@@ -74,7 +74,7 @@ test('a version 5 database gains the groups and keeps everything it had', t => {
   toVersion5(path)
   const old = contentOf(path)
   for (const table of ['partner_profiles', 'partner_profile_versions']) for (const row of old[table]) row.job_title = ''
-  for (const row of old.partner_profiles) row.can_open_groups = 0
+  for (const row of old.partner_profiles) row.system_json = '{}'
 
   const registry = new PartnerRegistry(root)
   const store = new GroupStore(registry)
@@ -130,11 +130,25 @@ function version8(t) {
   return { root, path, fresh, groupId: group.id, workId: work.id }
 }
 
-test('a version 8 database gains the board and keeps every row, and no partner may open groups yet', t => {
+test('a version 9 database keeps who may always open groups, and takes requests of every ability', t => {
+  const { root, path, fresh, groupId } = version8(t)
+  const db = new DatabaseSync(path)
+  // As the app that had version 9 left it.
+  db.exec(MIGRATIONS[9])
+  db.exec("UPDATE partner_profiles SET can_open_groups = 1 WHERE display_name = '林一'; PRAGMA user_version = 9")
+  db.close()
+  const registry = new PartnerRegistry(root)
+  assert.deepEqual(registry.list().filter(partner => partner.kind === 'custom').map(partner => [partner.name, partner.system.groups]).sort(), [['周明澈', 'ask'], ['林一', 'always']])
+  assert.deepEqual([schemaOf(path), registry.db.all('PRAGMA foreign_key_check'), registry.db.all('SELECT * FROM system_requests')], [fresh, [], []])
+  assert.equal(new GroupStore(registry).get(groupId).name, '测试群')
+  registry.close()
+})
+
+test('a version 8 database gains the board and keeps every row, and every partner asks first', t => {
   const { root, path, fresh, groupId, workId } = version8(t)
   const old = contentOf(path, GROUP_TABLES)
   for (const table of [...KEPT_TABLES, ...GROUP_TABLES]) assert.ok(old[table].length || table === 'tasks', `${table} has something to keep`)
-  for (const row of old.partner_profiles) row.can_open_groups = 0
+  for (const row of old.partner_profiles) row.system_json = '{}'
   for (const row of old.group_work) row.task_id = null
   const registry = new PartnerRegistry(root)
   assert.equal(registry.db.one('PRAGMA user_version').user_version, SCHEMA_VERSION)

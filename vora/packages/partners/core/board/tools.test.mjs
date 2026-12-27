@@ -212,7 +212,7 @@ test('a group opened in the middle of a task is what that task is done in', asyn
   await finish(main, 'completed', '等你同意')
   assert.deepEqual([column(id), row(id).ask.kind, row(id).ask.text], ['confirm', 'request', '一起测'], 'asking is no result')
   const [request] = (await rpc('partners/chat', { chatId: lin })).requests
-  const { groupId } = await rpc('partners/group-request/answer', { requestId: request.id, decision: 'once' })
+  const { made: { id: groupId } } = await rpc('partners/request/answer', { requestId: request.id, decision: 'once' })
   await settled()
   assert.deepEqual([tasks.all().length, tasks.get(id).groupId, store.get(groupId).goal.text], [1, groupId, '给出能不能上线'], 'it is one matter, in the user\'s words')
   assert.deepEqual([column(id), row(id).chatId !== null], ['doing', true])

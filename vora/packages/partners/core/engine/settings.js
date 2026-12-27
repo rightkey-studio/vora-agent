@@ -1,5 +1,6 @@
 import { AVATAR_MAX_BYTES, AVATAR_SOURCE_MAX_BYTES } from '../partners/avatars.js'
 import { PartnerError } from '../partners/errors.js'
+import { assertLeaves } from '../partners/abilities.js'
 import { spawn } from 'node:child_process'
 import { basename } from 'node:path'
 import { disabledApps, disabledConnectors, disabledSkills, memoryEnabled, quickModel, withApp, withConnector, withMemory, withPrimaryRoute, withQuickModel, withSkill } from './capabilities.js'
@@ -58,9 +59,11 @@ export class PartnerSettings {
    * @param {string[]} [choices.disabledSkills]
    * @param {string[]} [choices.disabledConnectors] - ids of the connectors it does not get.
    * @param {{ engine: string, provider: string, model: string, reasoningEffort?: string }} [choices.model]
+   * @param {Record<string, 'off' | 'ask' | 'always'>} [choices.system] - how far it may go with the system abilities; asked first where nothing is said.
    */
-  async create({ name, avatar, jobTitle, description, soul, projects, disabledApps: apps = [], disabledSkills: skills = [], disabledConnectors: connectors = [], model, canOpenGroups = false }) {
+  async create({ name, avatar, jobTitle, description, soul, projects, disabledApps: apps = [], disabledSkills: skills = [], disabledConnectors: connectors = [], model, system }) {
     if (avatar !== undefined && !avatar.startsWith('gallery:')) throw new PartnerError('invalid-avatar', '新建时只能选图库里的头像')
+    if (system) assertLeaves(system)
     for (const id of apps) this.assertApp(id)
     for (const id of connectors) this.assertConnector(id)
     let capabilities = {}
@@ -71,9 +74,19 @@ export class PartnerSettings {
       const { route } = await this.offeredRoute(this.newRoute(model.engine), model)
       capabilities = withPrimaryRoute(capabilities, route)
     }
-    const { id } = this.registry.create({ name, capabilities, ...(avatar === undefined ? {} : { avatar }), ...(jobTitle === undefined ? {} : { jobTitle }), ...(description === undefined ? {} : { description }), ...(soul === undefined ? {} : { soul }), ...(projects === undefined ? {} : { projects }) })
-    if (canOpenGroups) this.registry.setCanOpenGroups(id, true)
+    const { id } = this.make({ name, capabilities, ...(avatar === undefined ? {} : { avatar }), ...(jobTitle === undefined ? {} : { jobTitle }), ...(description === undefined ? {} : { description }), ...(soul === undefined ? {} : { soul }), ...(projects === undefined ? {} : { projects }) }, system)
     return this.changed(id)
+  }
+
+  /**
+   * Writes a new partner down, for the user's dialog and for a partner the user let make one; `changed` tells of it.
+   * @param {object} profile - as `PartnerRegistry.create` takes it.
+   * @param {Record<string, 'off' | 'ask' | 'always'>} [system]
+   */
+  make(profile, system) {
+    const partner = this.registry.create(profile)
+    if (system) this.registry.setSystem(partner.id, system)
+    return partner
   }
 
   // The profile as the settings show it. `version` is what an edit sends back
@@ -600,9 +613,10 @@ export class PartnerSettings {
     return this.changed(partnerId)
   }
 
-  // Takes effect with the partner's next call: `group_open` looks at it every time.
-  setCanOpenGroups(partnerId, allowed) {
-    this.registry.setCanOpenGroups(partnerId, allowed)
+  // An ability that is off is no tool of the partner's from its next request on; one the engine still holds is refused.
+  setSystem(partnerId, changes) {
+    this.registry.setSystem(partnerId, changes)
+    this.conductor.refresh(partnerId)
     return this.changed(partnerId)
   }
 
